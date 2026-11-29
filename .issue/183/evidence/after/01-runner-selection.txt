@@ -1,0 +1,37 @@
+$ node skills/issue-merge/scripts/issue-merge.mjs resolver runner   # 이 머신: codex·claude 둘 다 설치, 설정 없음
+{
+  "runner": null,
+  "needsChoice": true,
+  "choices": [
+    "codex",
+    "claude"
+  ],
+  "recommended": "codex",
+  "installed": {
+    "codex": true,
+    "claude": true
+  },
+  "configured": null
+}
+
+$ PATH=<claude 만 있는 디렉터리> node .../issue-merge.mjs resolver runner
+{
+  "runner": "claude",
+  "source": "only-installed",
+  "installed": {
+    "codex": false,
+    "claude": true
+  },
+  "configured": null
+}
+
+$ PATH=<codex 만 있는 디렉터리> node .../issue-merge.mjs resolver runner
+{
+  "runner": "codex",
+  "source": "only-installed",
+  "installed": {
+    "codex": true,
+    "claude": false
+  },
+  "configured": null
+}
