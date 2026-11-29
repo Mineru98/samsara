@@ -250,17 +250,29 @@ export function cmdResolver(args) {
       const shown = command.args.map((a) => (a === command.input || a.length > 200 ? '<지침>' : a));
       const summary = { runner, ...step, worktree, out, command: [command.cmd, ...shown] };
       if (args.dryRun) print({ dryRun: true, ...summary });
-      // resolver 는 커밋하지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니 HEAD 가 움직였는지로 한 번 더 막는다.
-      const headOf = () => git(['rev-parse', 'HEAD'], { cwd: worktree }).out;
-      const before = headOf();
+      // resolver 는 커밋하지 않고 merge 상태도 지우지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니
+      // HEAD 와 MERGE_HEAD 를 실행 전후로 비교해 한 번 더 막는다.
+      const state = () => ({
+        head: git(['rev-parse', '--verify', 'HEAD'], { cwd: worktree }),
+        merging: git(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], { cwd: worktree }).code === 0,
+      });
+      const before = state();
+      if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했습니다: ${before.head.err}` }, 2);
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
-      const headChanged = before !== headOf();
-      const ok = r.code === 0 && !headChanged;
+      const after = state();
+      const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
+      const mergeLost = before.merging && !after.merging;
+      const ok = r.code === 0 && !headChanged && !mergeLost;
       print({
         ok, code: r.code, ...summary,
         headChanged: headChanged || undefined,
-        error: headChanged ? 'resolver 가 커밋해 HEAD 가 바뀌었습니다. 해소 실패로 세고 resolve --abort 로 되돌리세요.' : undefined,
+        mergeLost: mergeLost || undefined,
+        headBefore: headChanged || mergeLost ? before.head.out : undefined,
+        error: headChanged || mergeLost
+          ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}습니다. 해소 실패로 세고 `
+            + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 까세요.`
+          : undefined,
         stderr: r.code === 0 ? undefined : r.err.slice(-2000),
       }, ok ? 0 : 3);
     }

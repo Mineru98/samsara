@@ -55,6 +55,22 @@ function resolver(e, ...args) {
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }
 
+/** resolver run 이 HEAD 를 읽을 수 있는 커밋 하나짜리 저장소. */
+function gitRepo(e) {
+  const repo = path.join(e.tmp, 'wt');
+  spawnSync('git', ['init', '-q', '-b', 'main', repo]);
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base'], { cwd: repo });
+  return repo;
+}
+
+/** git 도 보이는 PATH 로 돌린다. 실행 계열은 --runner 로 고정하는 테스트에만 쓴다. */
+function resolverWithGit(e, ...args) {
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', ...args], {
+    cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home },
+  });
+  return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
+}
+
 function settings(e) {
   return JSON.parse(readFileSync(path.join(e.home, '.issue', 'settings.json'), 'utf8'));
 }
@@ -138,11 +154,10 @@ test('카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패�
 
 test('run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다', () => {
   const e = env();
-  const wt = path.join(e.tmp, 'wt');
-  mkdirSync(wt);
+  const wt = gitRepo(e);
   writeFileSync(path.join(e.tmp, 'prompt.md'), '충돌 목록');
   const out = path.join(e.tmp, 'out.json');
-  const r = resolver(e, 'run', '--runner', 'codex', '--step', '3', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'prompt.md'), '--out', out);
+  const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '3', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'prompt.md'), '--out', out);
   assert.equal(r.code, 0, r.stderr);
   const [call] = readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(call.name, 'codex');
@@ -154,11 +169,10 @@ test('run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 �
 
 test('run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다', () => {
   const e = env();
-  const wt = path.join(e.tmp, 'wt');
-  mkdirSync(wt);
+  const wt = gitRepo(e);
   writeFileSync(path.join(e.tmp, 'prompt.md'), '충돌 목록');
   const out = path.join(e.tmp, 'out.json');
-  const r = resolver(e, 'run', '--runner', 'claude', '--step', '2', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'prompt.md'), '--out', out);
+  const r = resolverWithGit(e, 'run', '--runner', 'claude', '--step', '2', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'prompt.md'), '--out', out);
   assert.equal(r.code, 0, r.stderr);
   const [call] = readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(call.name, 'claude');
@@ -203,34 +217,87 @@ test('링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 �
   assert.equal(realpathSync(json.command[i + 1]), realpathSync(path.join(repo, '.git')));
 });
 
+test('워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다', () => {
+  const e = env();
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 2);
+  assert.match(r.json.error, /HEAD/);
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+});
+
 test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
   const e = env();
   writeFileSync(path.join(e.bin, 'claude'), `#!${process.execPath}\nconsole.error('boom'); process.exit(7);\n`);
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
-  const r = resolver(e, 'run', '--runner', 'claude', '--step', '1', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
+  const r = resolverWithGit(e, 'run', '--runner', 'claude', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
   assert.equal(r.code, 3);
   assert.equal(r.json.ok, false);
   assert.match(r.json.stderr, /boom/);
 });
 
-test('resolver 가 커밋해 HEAD 가 바뀌면 exit 3 으로 실패한다', () => {
-  const e = env();
+/** main 과 feat 가 같은 줄을 고쳐 merge 가 충돌로 멈춘 저장소. */
+function conflicted(e) {
   const repo = path.join(e.tmp, 'repo');
-  const g = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8' });
-  g(e.tmp, 'init', '-q', '-b', 'main', repo);
-  g(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8' });
+  spawnSync('git', ['init', '-q', '-b', 'main', repo]);
+  writeFileSync(path.join(repo, 'a.txt'), 'base\n');
+  g('add', '-A'); g('commit', '-qm', 'base');
+  g('checkout', '-qb', 'feat/1-x');
+  writeFileSync(path.join(repo, 'a.txt'), 'feat\n');
+  g('commit', '-qam', 'feat');
+  g('checkout', '-q', 'main');
+  writeFileSync(path.join(repo, 'a.txt'), 'main\n');
+  g('commit', '-qam', 'main');
+  g('checkout', '-q', 'feat/1-x');
+  g('merge', 'main');
+  return { repo, head: g('rev-parse', 'HEAD').stdout.trim() };
+}
+
+/** -C 워크트리에서 주어진 셸 명령을 돌리는 가짜 codex. */
+function codexDoing(e, script) {
   writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}
-const { execFileSync } = require('node:child_process');
+const { execSync } = require('node:child_process');
 const args = process.argv.slice(2);
 if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
-execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'sneaky'], { cwd: args[args.indexOf('-C') + 1] });
+execSync(${JSON.stringify(script)}, { cwd: args[args.indexOf('-C') + 1], stdio: 'ignore' });
 `);
+}
+
+function runIn(e, repo) {
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
   const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', repo,
     '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')],
   { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
-  assert.equal(r.status, 3, r.stdout + r.stderr);
-  const json = JSON.parse(r.stdout);
-  assert.equal(json.ok, false);
-  assert.equal(json.headChanged, true);
+  return { code: r.status, json: JSON.parse(r.stdout) };
+}
+
+test('merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다', () => {
+  const e = env();
+  const { repo, head } = conflicted(e);
+  codexDoing(e, 'echo resolved > a.txt && git add a.txt && git -c user.name=t -c user.email=t@t commit -qm sneaky');
+  const r = runIn(e, repo);
+  assert.equal(r.code, 3);
+  assert.equal(r.json.headChanged, true);
+  assert.equal(r.json.headBefore, head);
+  assert.match(r.json.error, new RegExp(`reset --hard ${head}`));
+});
+
+test('resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다', () => {
+  const e = env();
+  const { repo } = conflicted(e);
+  codexDoing(e, 'git merge --abort');
+  const r = runIn(e, repo);
+  assert.equal(r.code, 3);
+  assert.equal(r.json.headChanged, undefined);
+  assert.equal(r.json.mergeLost, true);
+});
+
+test('마커만 걷어낸 정상 해소는 가드에 걸리지 않는다', () => {
+  const e = env();
+  const { repo } = conflicted(e);
+  codexDoing(e, 'printf "feat\\nmain\\n" > a.txt');
+  const r = runIn(e, repo);
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  assert.equal(r.json.ok, true);
 });
