@@ -21,8 +21,11 @@ case "$1 $2" in
   "pr checks")
     case "$FAKE_CHECKS" in
       zero) echo "no checks reported on the 'feat/7-x' branch" >&2; exit 1 ;;
-      fail) echo '[{"state":"FAILURE"},{"state":"SUCCESS"}]' ;;
-      pass) echo '[{"state":"SUCCESS"}]' ;;
+      fail) echo '[{"state":"FAILURE","bucket":"fail"},{"state":"SUCCESS","bucket":"pass"}]' ;;
+      timeout) echo '[{"state":"TIMED_OUT","bucket":"fail"}]' ;;
+      cancel) echo '[{"state":"CANCELLED","bucket":"cancel"}]' ;;
+      pending) echo '[{"state":"QUEUED","bucket":"pending"},{"state":"SUCCESS","bucket":"pass"}]' ;;
+      pass) echo '[{"state":"SUCCESS","bucket":"pass"},{"state":"SKIPPED","bucket":"skipping"}]' ;;
       error) echo "error connecting to api.github.com" >&2; exit 1 ;;
     esac ;;
   *) exit 1 ;;
@@ -101,7 +104,9 @@ test('CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통
   const ctx = setup();
   try {
     cli(ctx, ['ci', '--set', 'none']);
-    assert.equal(candidate(ctx, 'fail').ciGate, 'hold');
+    for (const checks of ['fail', 'timeout', 'cancel', 'pending']) {
+      assert.equal(candidate(ctx, checks).ciGate, 'hold', checks);
+    }
     const err = candidate(ctx, 'error');
     assert.equal(err.checks, null);
     assert.equal(err.ciGate, 'hold');

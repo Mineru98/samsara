@@ -32,7 +32,7 @@ issue           브랜치에서 추론한 이슈 번호 (null 이면 연결 불�
 issueState      OPEN / CLOSED
 pr              { number, state, isDraft, mergeable } 또는 null
 checks          pass / fail / pending / none(check 0개) / null(조회 실패)
-ciGate          CI 판정 — pass / no-checks / ask / hold. 아래 `CI 판정` 참고
+ciGate          CI 판정 — pass / no-checks / ask / hold. PR 이 없거나 gh 미로그인이면 null. 아래 `CI 판정` 참고
 evidence        { dir, before, after, report }
 ahead           기본 브랜치 대비 앞선 커밋 수
 changedFiles    기본 브랜치와의 diff 파일 목록
