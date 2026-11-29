@@ -1,0 +1,14 @@
+$ node --test scripts/*.test.mjs skills/*/scripts/*.test.mjs
+✔ attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문장은 남긴다 (1.597523ms)
+✔ 리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시킨다 (2.328856ms)
+✔ create --dry-run 은 제거 예정 줄을 출력하고 본문 파일은 바꾸지 않는다 (43.255393ms)
+✔ pr-body-check 는 PR 본문에서 푸터 줄만 지운다 (56.994879ms)
+✔ guard --message 는 attribution 줄이 든 커밋 메시지를 막는다 (101.094813ms)
+ℹ tests 153
+ℹ pass 153
+ℹ fail 0
+
+$ sh scripts/check-shared.sh && node scripts/build-phase-capability-bundle.mjs --check
+shared block: 4 copies match
+closure: 42/42 match
+capability bundle: 3 copies match

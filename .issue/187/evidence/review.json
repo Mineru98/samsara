@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 187,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "644dea61892bdf4b4611a3c7f2c0ca1898deed1b",
+  "reviewedSha": "10220a7551ed422f2b48282fe1fa7bd9186d8672",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 12,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/attribution-cleanup.mjs",
+      "start_line": 57,
+      "end_line": 63,
+      "category": "bug",
+      "severity": "low",
+      "content": "`--repo` 다음 값이 플래그인지 확인하지 않는다. `--repo --apply` 로 부르면 repo 가 '--apply' 가 되고 apply 도 true 가 된다. unknown 필터는 repoIndex+1 위치를 빼므로 사용법 오류가 나지 않고, `gh api repos/--apply/issues...` 호출이 실패한 뒤에야 끝난다. 데이터 손상은 없지만 인자 오류를 사용법 메시지로 잡지 못한다. repo 가 '--' 로 시작하면 사용법 오류로 처리하면 된다."
+    }
+  ]
+}

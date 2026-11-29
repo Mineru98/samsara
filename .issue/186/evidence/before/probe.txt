@@ -1,0 +1,5 @@
+ciGate 모듈: 없음 (check 0개 판정 규칙이 스크립트에 없다)
+zero     prChecks=none  -
+fail     prChecks=fail  -
+timeout  prChecks=pass  -
+error    prChecks=none  -

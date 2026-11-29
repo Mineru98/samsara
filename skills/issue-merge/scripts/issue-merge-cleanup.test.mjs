@@ -17,7 +17,7 @@ function sh(cwd, cmd, ...args) {
   assert.equal(r.status, 0, `${cmd} ${args.join(' ')}: ${r.stderr}`);
 }
 
-function setup({ issueState = 'CLOSED', prState = 'MERGED', settings } = {}) {
+function setup({ issueState = 'CLOSED', prState = 'MERGED', labels = [], settings } = {}) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-cleanup-'));
   const bin = path.join(tmp, 'bin');
   const repo = path.join(tmp, 'repo');
@@ -27,7 +27,7 @@ function setup({ issueState = 'CLOSED', prState = 'MERGED', settings } = {}) {
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0;;
-  "issue view") echo '{"number":185,"state":"${issueState}","labels":[]}';;
+  "issue view") echo '{"number":185,"state":"${issueState}","labels":${JSON.stringify(labels)}}';;
   "pr list") echo '[{"number":9,"state":"${prState}"}]';;
 esac
 exit 0
@@ -67,6 +67,7 @@ test('merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지�
 test('조건 밖의 워크트리는 사유와 함께 질문으로 남는다', () => {
   const cases = [
     [{ issueState: 'OPEN' }, '이슈가 열려 있음'],
+    [{ issueState: 'OPEN', labels: [{ name: 'status:close' }] }, '이슈가 열려 있음'],
     [{ prState: 'OPEN' }, 'PR 이 merge 되지 않음'],
     [{ settings: { merge: { autoProceed: false } } }, 'merge.autoProceed 가 false'],
   ];

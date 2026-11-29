@@ -27,7 +27,7 @@ import { mkdirSync, existsSync, rmSync, readFileSync, realpathSync, statSync } f
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings, isIssueDone,
+  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings,
   inferIssue, listWorktrees, listEvidence, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
@@ -641,7 +641,7 @@ function cleanupFacts(root, wt, branch) {
   const askReasons = [
     !autoProceed() && 'merge.autoProceed 가 false',
     !view && '이슈 상태를 확인하지 못함',
-    view && !isIssueDone(view) && '이슈가 열려 있음',
+    view && view.state !== 'CLOSED' && '이슈가 열려 있음',
     pr?.state !== 'MERGED' && 'PR 이 merge 되지 않음',
     dirty === null && '작업 트리 상태를 읽지 못함',
     dirty?.length && '미커밋 변경 있음',

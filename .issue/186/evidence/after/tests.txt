@@ -1,0 +1,13 @@
+✔ 설정이 없으면 check 0개는 ask 로 한 번 묻게 한다 (111.237783ms)
+✔ ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다 (186.192465ms)
+✔ CI 있음으로 기록한 저장소에서 check 0개는 보류한다 (180.346161ms)
+✔ CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다 (491.209673ms)
+✔ ci --set 은 모르는 값을 기록하지 않는다 (124.660945ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1147.403249
