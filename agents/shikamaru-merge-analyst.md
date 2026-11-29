@@ -36,7 +36,7 @@ JSON 하나만 출력한다. 앞뒤에 설명을 붙이지 않는다.
   "changedFiles": ["<경로>"],
   "commits": 0,
   "evidence": { "before": 0, "after": 0, "report": false, "commented": false },
-  "pr": { "number": 0, "state": "OPEN|MERGED|CLOSED|null", "checks": "pass|fail|pending|none" },
+  "pr": { "number": 0, "state": "OPEN|MERGED|CLOSED|null", "checks": "pass|fail|pending|none|null", "ciGate": "pass|no-checks|ask|hold|null" },
   "resolved": true,
   "resolvedReason": "<이슈의 완료 기준을 증거로 대조한 근거 한 문장>",
   "conflictsWith": ["<겹치는 다른 브랜치>"],
@@ -51,6 +51,7 @@ JSON 하나만 출력한다. 앞뒤에 설명을 붙이지 않는다.
 - 증거가 없으면 `resolved: false`, `recommendation: "hold"` 다. 추측으로 채우지 않는다.
 - `conflictsWith` 는 같은 파일을 건드렸다는 사실만으로 채운다. 실제 충돌 여부는 호출자가 merge 로 확인한다.
 - 확인 못 한 항목은 `null` 로 둔다. 그럴듯한 값을 지어내지 않는다.
+- **CI 판정은 inventory 의 `checks`·`ciGate` 를 그대로 옮겨 적는다.** 직접 다시 판정하지 않는다. `checks: none` 은 check 0개일 뿐 통과가 아니고, `checks: null` 은 조회 실패다. `ciGate` 가 `pass`·`no-checks` 가 아니면(`ask`·`hold`·`null`) `recommendation: "merge"` 를 내지 않는다.
 
 # 주술 (페르소나 연출)
 
