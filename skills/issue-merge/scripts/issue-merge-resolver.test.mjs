@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+/*
+ * 이슈 #183. resolver 실행 계열을 설정 → 설치 상태 → 질문 순으로 정하고,
+ * 사다리 모델을 실행 시점 최신 버전으로 해석하는지 가짜 codex/claude 로 확인한다.
+ */
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
+
+const CATALOG = {
+  models: [
+    { slug: 'gpt-6.2-sol', visibility: 'list' },
+    { slug: 'gpt-6.1-sol', visibility: 'list' },
+    { slug: 'gpt-6-astra', visibility: 'list' },
+    { slug: 'gpt-6.2-astra', visibility: 'list' },
+    { slug: 'gpt-6.1-terra', visibility: 'list' },
+  ],
+};
+
+/** 받은 인자와 stdin 을 calls.jsonl 에 남기는 가짜 CLI. */
+function fakeCli(bin, name, catalog) {
+  const file = path.join(bin, name);
+  writeFileSync(file, `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'debug' && args[1] === 'models') { console.log(${JSON.stringify(JSON.stringify(catalog ?? CATALOG))}); process.exit(0); }
+let input = ''; try { input = fs.readFileSync(0, 'utf8'); } catch {}
+fs.appendFileSync(${JSON.stringify(path.join(bin, 'calls.jsonl'))}, JSON.stringify({ name: ${JSON.stringify(name)}, args, input }) + '\\n');
+const o = args.indexOf('-o'); if (o >= 0) fs.writeFileSync(args[o + 1], '{"verdict":"resolved"}');
+console.log('{"verdict":"resolved"}');
+`);
+  chmodSync(file, 0o755);
+}
+
+function env({ codex = true, claude = true, catalog } = {}) {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolver-'));
+  const bin = path.join(tmp, 'bin');
+  const home = path.join(tmp, 'home');
+  mkdirSync(bin);
+  mkdirSync(home);
+  if (codex) fakeCli(bin, 'codex', catalog);
+  if (claude) fakeCli(bin, 'claude');
+  return { tmp, bin, home };
+}
+
+function resolver(e, ...args) {
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', ...args], {
+    cwd: e.tmp, encoding: 'utf8', env: { PATH: e.bin, HOME: e.home },
+  });
+  return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
+}
+
+function settings(e) {
+  return JSON.parse(readFileSync(path.join(e.home, '.issue', 'settings.json'), 'utf8'));
+}
+
+test('둘 다 설치돼 있고 설정이 없으면 codex 를 권장하며 묻게 한다', () => {
+  const r = resolver(env(), 'runner');
+  assert.equal(r.code, 0);
+  assert.equal(r.json.runner, null);
+  assert.equal(r.json.needsChoice, true);
+  assert.equal(r.json.recommended, 'codex');
+});
+
+test('--set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다', () => {
+  const e = env();
+  assert.equal(resolver(e, 'runner', '--set', 'claude').json.runner, 'claude');
+  assert.equal(settings(e).merge.resolverRunner, 'claude');
+  const again = resolver(e, 'runner');
+  assert.equal(again.json.runner, 'claude');
+  assert.equal(again.json.source, 'settings');
+});
+
+test('하나만 설치돼 있으면 묻지 않고 그것으로 진행한다', () => {
+  const onlyClaude = resolver(env({ codex: false }), 'runner');
+  assert.equal(onlyClaude.json.runner, 'claude');
+  assert.equal(onlyClaude.json.source, 'only-installed');
+  const onlyCodex = resolver(env({ claude: false }), 'runner');
+  assert.equal(onlyCodex.json.runner, 'codex');
+  assert.equal(onlyCodex.json.source, 'only-installed');
+});
+
+test('설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다', () => {
+  const e = env({ codex: false });
+  mkdirSync(path.join(e.home, '.issue'));
+  writeFileSync(path.join(e.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'codex' } }));
+  const r = resolver(e, 'runner');
+  assert.equal(r.json.runner, 'claude');
+  assert.equal(r.json.source, 'fallback');
+  assert.match(r.json.warning, /codex/);
+});
+
+test('둘 다 없으면 실패한다', () => {
+  const r = resolver(env({ codex: false, claude: false }), 'runner');
+  assert.equal(r.code, 2);
+  assert.equal(r.json.runner, null);
+  assert.ok(r.json.error);
+});
+
+test('codex 사다리는 계열별 최신 버전으로 해석된다', () => {
+  const r = resolver(env(), 'ladder', '--runner', 'codex');
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.json.steps.map((s) => [s.model, s.effort]), [
+    ['gpt-6.2-sol', 'medium'], ['gpt-6.2-sol', 'high'], ['gpt-6.2-astra', 'low'], ['gpt-6.2-astra', 'medium'],
+  ]);
+});
+
+test('더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다', () => {
+  const catalog = {
+    models: [
+      ...CATALOG.models,
+      { slug: 'gpt-6.3-sol', visibility: 'list' },
+      { slug: 'gpt-6.10-astra', visibility: 'list' },
+      { slug: 'gpt-7-sol', visibility: 'hide' },
+    ],
+  };
+  const r = resolver(env({ catalog }), 'ladder', '--runner', 'codex');
+  assert.deepEqual(r.json.steps.map((s) => s.model), ['gpt-6.3-sol', 'gpt-6.3-sol', 'gpt-6.10-astra', 'gpt-6.10-astra']);
+});
+
+test('claude 사다리는 별칭 그대로 opus high → fable low·medium·high', () => {
+  const r = resolver(env(), 'ladder', '--runner', 'claude');
+  assert.deepEqual(r.json.steps.map((s) => [s.model, s.effort]), [
+    ['opus', 'high'], ['fable', 'low'], ['fable', 'medium'], ['fable', 'high'],
+  ]);
+});
+
+test('카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다', () => {
+  const r = resolver(env({ catalog: { models: [{ slug: 'gpt-6.2-sol' }] } }), 'ladder', '--runner', 'codex');
+  assert.equal(r.code, 2);
+  assert.match(r.json.error, /astra/);
+});
+
+test('run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다', () => {
+  const e = env();
+  const wt = path.join(e.tmp, 'wt');
+  mkdirSync(wt);
+  writeFileSync(path.join(e.tmp, 'prompt.md'), '충돌 목록');
+  const out = path.join(e.tmp, 'out.json');
+  const r = resolver(e, 'run', '--runner', 'codex', '--step', '3', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'prompt.md'), '--out', out);
+  assert.equal(r.code, 0, r.stderr);
+  const [call] = readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(call.name, 'codex');
+  assert.deepEqual(call.args.slice(0, 7), ['exec', '-C', wt, '-m', 'gpt-6.2-astra', '-c', 'model_reasoning_effort="low"']);
+  assert.match(call.input, /yamato-merge-resolver/);
+  assert.match(call.input, /충돌 목록/);
+  assert.equal(readFileSync(out, 'utf8'), '{"verdict":"resolved"}');
+});
+
+test('run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다', () => {
+  const e = env();
+  const wt = path.join(e.tmp, 'wt');
+  mkdirSync(wt);
+  writeFileSync(path.join(e.tmp, 'prompt.md'), '충돌 목록');
+  const out = path.join(e.tmp, 'out.json');
+  const r = resolver(e, 'run', '--runner', 'claude', '--step', '2', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'prompt.md'), '--out', out);
+  assert.equal(r.code, 0, r.stderr);
+  const [call] = readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(call.name, 'claude');
+  assert.deepEqual(call.args.slice(0, 5), ['-p', '--model', 'fable', '--effort', 'low']);
+  assert.equal(call.input, '충돌 목록');
+  assert.match(readFileSync(out, 'utf8'), /resolved/);
+});
+
+test('사다리 밖 단계는 거부한다', () => {
+  const e = env();
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = resolver(e, 'run', '--runner', 'claude', '--step', '5', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 1);
+  assert.match(r.json.error, /1~4/);
+});
