@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 185,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "644dea61892bdf4b4611a3c7f2c0ca1898deed1b",
+  "reviewedSha": "e3835d84c8ccf4c3d6cda16f0407a9168699cbb1",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 635,
+      "end_line": 645,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`gh` 인증이 실패하거나 PR 조회가 실패해 `pr` 이 null 이 되어도 askReasons 에는 'PR 이 merge 되지 않음' 이 들어간다. 이슈 쪽은 '이슈 상태를 확인하지 못함' 으로 조회 실패와 열린 상태를 구분하는데, PR 쪽은 조회 실패와 실제 미merge, PR 없음을 같은 사유로 보고한다. 그래서 사용자에게 올라가는 정리 질문의 사유가 틀릴 수 있다. `pr === null` 일 때는 'PR 상태를 확인하지 못함' 처럼 따로 구분하는 편이 좋다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 636,
+      "end_line": 637,
+      "category": "bug",
+      "severity": "medium",
+      "content": "미커밋 판정에 쓰는 `git status --porcelain` 은 .gitignore 대상 파일을 보여주지 않는다. 그런데 `git worktree remove` 는 ignored 파일이 있어도 --force 없이 워크트리를 지운다. 그 결과 워크트리에만 있던 `.env`, 로컬 설정, 빌드 산출물 같은 ignored 파일이 있어도 `auto: true` 로 판정되어 묻지 않고 함께 삭제된다. 예전에는 정리 전에 항상 확인을 받았으므로 이번 변경으로 새로 생긴 위험이다. `--ignored` 를 함께 보거나, ignored 파일이 있으면 askReasons 에 넣는 방안을 검토할 필요가 있다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 627,
+      "end_line": 653,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`cleanupFacts` 한 번에 `autoProceed()` 를 두 번 호출해(askReasons 에서 한 번, 반환 객체에서 한 번) 설정 파일을 두 번 읽는다. 게다가 `readIssueSettings()` 는 레거시 설정을 복사하는 부수효과가 있어서, '아무것도 지우지 않는' 판정용 dry-run 도 파일 시스템을 바꿀 수 있다. 값을 한 번만 읽어 지역 변수에 담아 쓰는 편이 좋다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 443,
+      "end_line": 443,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`resolve --continue` 가 성공하면 출력에 `autoProceed` 가 들어가지만, push 가 거부된 경로(`pushed: false`)의 출력에는 이 필드가 없다. merge-plan.md 는 '--continue 출력의 autoProceed' 를 기준으로 자동 진행 여부를 정하라고 안내하므로, 두 출력의 스키마가 다르면 호출하는 쪽이 분기를 따로 처리해야 한다. 실패 출력에도 같은 필드를 넣어 맞추는 편이 좋다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+      "start_line": 67,
+      "end_line": 83,
+      "category": "test",
+      "severity": "low",
+      "content": "테스트가 열린 이슈, 열린 PR, autoProceed=false, 미커밋 변경, 현재 워크트리 사유만 다룬다. 다음 경우는 검증하지 않는다: gh 인증이나 조회가 실패해 `이슈 상태를 확인하지 못함` 이 나오는 경우, 브랜치 이름에 이슈 번호가 없는 경우, `status:close` 라벨로 닫힌 것으로 보는 `isIssueDone` 경로. 이 중 조회 실패는 자동 삭제를 막는 안전장치라 회귀 테스트가 있는 편이 좋다."
+    }
+  ]
+}
