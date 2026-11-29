@@ -43,6 +43,7 @@ node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method 
   그 사이 push 된 커밋이 있으면 스크립트와 `gh --match-head-commit` 이 merge 를 거부한다.
 
 - **CI 가 실패한 PR 은 merge 하지 않는다.** 계획에서 빼고 사유를 기록한다.
+- check 0개는 실패가 아니다. inventory 의 `ciGate` 가 `no-checks` 면 진행하고, `hold` 면 계획에서 뺀다(`references/inventory.md` 의 `CI 판정`).
 - `--method` 는 저장소의 기존 관행을 따른다. `git log --merges -5` 로 확인한다. 기본은 `squash`.
 - `--delete-branch` 를 붙이지 않는다. 증거 URL 이 브랜치에 의존할 수 있다.
 

@@ -92,7 +92,8 @@ export const gitHost = {
   /** 'pass' | 'fail' | 'pending' | 'none' | null(조회 실패) */
   prChecks(number, opts = {}) {
     const r = run('gh', ['pr', 'checks', String(number), '--json', 'state'], opts);
-    if (r.code !== 0) return 'none';
+    // gh 는 check 0개도 exit 1 로 알린다. 그 밖의 실패는 조회 실패라 "0개" 와 섞지 않는다.
+    if (r.code !== 0) return /no checks reported/.test(r.err) ? 'none' : null;
     try {
       const states = JSON.parse(r.out).map((c) => c.state);
       if (states.some((s) => s === 'FAILURE' || s === 'ERROR')) return 'fail';
