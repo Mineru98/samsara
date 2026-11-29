@@ -1,0 +1,20 @@
+# skills/issue-merge/SKILL.md (resolver 관련)
+37:    <agent name="yamato-merge-resolver" claude-model="opus" codex-model="사다리: gpt-6.1-sol low → medium → high → gpt-6-astra low → medium">
+53:    <rule>같은 PR 의 해소 재시도는 Codex 에서 resolver 사다리 5단계, Claude 에서 최대 2회까지다. 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
+156:        agents/yamato-merge-resolver.md     (model: opus)
+159:        agents/yamato-merge-resolver.toml   (model 없음. 스폰할 때 사다리 단계로 지정)
+166:## Codex resolver 사다리
+178:`spawn_agent` 를 부를 때마다 `agent_type: "yamato-merge-resolver"` 와 함께 그 단계의 `model`, `reasoning_effort` 를 **반드시 넘긴다.**
+182:Claude 에서는 `opus` 고정이고 모델 사다리가 없다. 재시도는 최대 2회이며 첫 시도가 1단계, 재시도가 2·3단계다.
+189:sh <migrate-skill-agent>/scripts/migrate-skill-agent.sh --agent yamato-merge-resolver  --target home --link --clone
+
+# references/merge-plan.md
+
+충돌이 있는 워크트리마다 `yamato-merge-resolver` 를 띄운다. 여러 개면 병렬.
+Codex 에서는 `SKILL.md` 의 resolver 사다리 1단계(`gpt-6.1-sol` · `low`)로 띄우고, `model` 과 `reasoning_effort` 를 스폰 인자로 넘긴다.
+
+| 실행 계열 | 상한 | 다 쓴 뒤 |
+| --- | --- | --- |
+| Codex | 사다리 5단계 (`gpt-6.1-sol` low → medium → high → `gpt-6-astra` low → medium) | 그 PR 을 보류하고 단계별 실패 사유를 계획에 적은 뒤 사용자에게 묻는다 |
+| Claude | 최대 2회 재시도 (`opus` 고정. 첫 시도가 1단계, 재시도가 2·3단계) | 그 PR 을 보류하고 사유를 계획에 적는다 |
+

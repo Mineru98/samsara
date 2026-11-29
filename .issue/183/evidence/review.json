@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "issue": 183,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a7974b9d3ba8a6f41e3bc3e66e2e668a094b148a",
+  "reviewedSha": "d511cc73c22607501585b77e0101852a06713776",
+  "coverage": {
+    "total_files": 6,
+    "reviewed_files": 3,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs --check 통과: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs --check 통과: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs --check 통과: 3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolver.mjs",
+      "start_line": 255,
+      "end_line": 274,
+      "category": "bug",
+      "severity": "low",
+      "content": "가드는 HEAD 의 커밋 sha 만 기록하고 심볼릭 ref(현재 브랜치)는 기록하지 않는다. resolver 가 커밋으로 merge 를 끝낸 뒤 다른 브랜치로 switch/checkout 하면(merge 가 끝나면 git 이 막지 않는다) headChanged 로는 잡히지만, 안내하는 `git -C <wt> reset --hard <before>` 는 지금 체크아웃된 다른 브랜치를 작업 브랜치의 이전 sha 로 옮겨 버리고 작업 브랜치는 sneaky 커밋을 그대로 가진다. 실행 전 `git symbolic-ref -q HEAD` 를 함께 기록해 바뀌었으면 브랜치 복귀(`git checkout <branch>`)를 먼저 안내하거나 `reset --hard` 대신 `git update-ref`/브랜치 명시 복구를 제시하는 편이 안전하다. 드문 경로라 low."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolver.mjs",
+      "start_line": 273,
+      "end_line": 274,
+      "category": "other",
+      "severity": "low",
+      "content": "error 문자열의 복구 명령 `git -C ${worktree} reset --hard ...` 에서 워크트리 경로를 따옴표로 감싸지 않는다. 경로에 공백·셸 메타문자가 있으면 호출부(에이전트)가 그대로 복사해 실행할 때 다른 경로로 해석되거나 실패한다. JSON 의 headBefore·worktree 필드는 정확하므로 기능 손실은 없지만, 명령 문자열을 실행용으로 내놓는 이상 셸 인용(예: JSON.stringify 또는 작은따옴표 이스케이프)을 적용하는 것이 낫다."
+    }
+  ]
+}

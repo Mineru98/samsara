@@ -1,0 +1,61 @@
+$ node skills/issue-merge/scripts/issue-merge.mjs resolver ladder --runner codex   # 실제 codex debug models 카탈로그
+{
+  "runner": "codex",
+  "steps": [
+    {
+      "step": 1,
+      "family": "sol",
+      "model": "gpt-6.2-sol",
+      "effort": "medium"
+    },
+    {
+      "step": 2,
+      "family": "sol",
+      "model": "gpt-6.2-sol",
+      "effort": "high"
+    },
+    {
+      "step": 3,
+      "family": "astra",
+      "model": "gpt-6.2-astra",
+      "effort": "low"
+    },
+    {
+      "step": 4,
+      "family": "astra",
+      "model": "gpt-6.2-astra",
+      "effort": "medium"
+    }
+  ]
+}
+
+$ node skills/issue-merge/scripts/issue-merge.mjs resolver ladder --runner claude
+{
+  "runner": "claude",
+  "steps": [
+    {
+      "step": 1,
+      "family": "opus",
+      "model": "opus",
+      "effort": "high"
+    },
+    {
+      "step": 2,
+      "family": "fable",
+      "model": "fable",
+      "effort": "low"
+    },
+    {
+      "step": 3,
+      "family": "fable",
+      "model": "fable",
+      "effort": "medium"
+    },
+    {
+      "step": 4,
+      "family": "fable",
+      "model": "fable",
+      "effort": "high"
+    }
+  ]
+}
