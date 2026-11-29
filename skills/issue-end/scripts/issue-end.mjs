@@ -32,7 +32,7 @@
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import {
-  mkdirSync, existsSync, readFileSync, rmSync,
+  mkdirSync, existsSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -43,7 +43,7 @@ import {
 } from './issue-common.mjs';
 import { createTracker, gitHost, evidenceUrls, setTrackerStatus } from './issue-tracker.mjs';
 import { publishDocumentation } from './issue-docs.mjs';
-import { validateEvidenceReport } from './issue-media.mjs';
+import { stripAttribution, validateEvidenceReport } from './issue-media.mjs';
 import {
   PHASE_API_VERSION,
   PHASE_CONTRACT_ID,
@@ -54,7 +54,7 @@ import {
 } from './issue-phase-contract.mjs';
 import { gateAction, ontologyStatus } from './issue-ontology.mjs';
 
-const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|ontology-guard|pure-tree|sync-base|status> [options]
+const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|pure-tree|sync-base|status> [options]
 
   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
   --base <branch>    기준 브랜치 고정
@@ -221,6 +221,17 @@ function cmdReportCheck(args) {
   console.log(JSON.stringify(result, null, 2));
   // 5 는 "리포트를 고쳐라", 6 은 "사람이 이미지를 올려야 한다". 스킬이 둘을 다르게 처리한다.
   if (!result.ok) process.exit(result.needsManualUpload ? 6 : 5);
+}
+
+// PR 본문은 스크립트를 거치지 않고 gh pr create 로 올라가 푸터가 그대로 남았다. 올리기 직전에 걷어낸다.
+function cmdPrBodyCheck(args) {
+  const root = repoRoot();
+  const { key } = evidenceKey(args, currentBranch());
+  const bodyFile = path.join(evidenceDir(root, key), 'pr-body.md');
+  if (!existsSync(bodyFile)) fail(`PR 본문이 없습니다: ${path.relative(root, bodyFile)}`);
+  const { text, removed } = stripAttribution(readFileSync(bodyFile, 'utf8'));
+  if (removed.length) writeFileSync(bodyFile, text);
+  console.log(JSON.stringify({ bodyFile: path.relative(root, bodyFile), removed }, null, 2));
 }
 
 function cmdCommit(args) {
@@ -804,6 +815,7 @@ switch (sub) {
   case 'mirror': cmdMirror(args); break;
   case 'urls': cmdUrls(args); break;
   case 'report-check': cmdReportCheck(args); break;
+  case 'pr-body-check': cmdPrBodyCheck(args); break;
   case 'ontology-guard': cmdOntologyGuard(args); break;
   case 'sync-base': cmdSyncBase(args); break;
   case 'status': cmdStatus(args); break;

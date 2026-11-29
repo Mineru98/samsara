@@ -51,7 +51,7 @@ import {
 } from './issue-tracker.mjs';
 import { publishDocumentation } from './issue-docs.mjs';
 import {
-  collectImageReferences, downloadImageReference, validateEvidenceReport,
+  collectImageReferences, downloadImageReference, findAttribution, validateEvidenceReport,
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -448,11 +448,16 @@ function cmdGuard(root, opts) {
   };
   const closingKeywords = opts.message === undefined ? [] : findClosingKeywords(opts.message);
   if (opts.message !== undefined) checks.noClosingKeyword = closingKeywords.length === 0;
+  const attribution = opts.message === undefined ? [] : findAttribution(opts.message);
+  if (opts.message !== undefined) checks.noAttribution = attribution.length === 0;
   const ok = Object.values(checks).every(Boolean);
 
   const reasons = [];
   if (closingKeywords.length) {
     reasons.push(`커밋 메시지에 자동 종료 문구가 있습니다(${closingKeywords.join(', ')}) — 지우고 다시 검사하세요. 이슈는 issue-merge 가 닫습니다.`);
+  }
+  if (attribution.length) {
+    reasons.push(`커밋 메시지에 Claude Code attribution 줄이 있습니다(${attribution.map((item) => item.text).join(', ')}) — 지우고 다시 검사하세요.`);
   }
   if (!checks.isLinkedWorktree || !checks.notOnBaseBranch || !checks.branchHasIssueNumber) {
     reasons.push('무확인 커밋 조건 미충족 — 사용자에게 확인을 받고 진행하세요.');

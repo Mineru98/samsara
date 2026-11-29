@@ -35,6 +35,7 @@ import { cmdPhase } from './issue-merge-phase.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
+import { findAttribution } from './issue-media.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|status|cleanup> [options]
 
@@ -529,8 +530,8 @@ const MERGE_HINT = {
   unknown: 'gh pr checks 와 gh pr view 로 확인하세요.',
 };
 
-function prHead(root, number) {
-  const result = run('gh', ['pr', 'view', String(number), '--json', 'headRefName,headRefOid'], { cwd: root });
+function prDetails(root, number) {
+  const result = run('gh', ['pr', 'view', String(number), '--json', 'headRefName,headRefOid,baseRefOid,title,body,commits'], { cwd: root });
   if (result.code !== 0) {
     fail('PR head branch 조회 실패: ' + (result.err || result.out));
   }
@@ -541,7 +542,27 @@ function prHead(root, number) {
     fail('PR head branch 응답이 JSON이 아닙니다.');
   }
   if (!data.headRefName) fail('PR head branch가 비어 있어 merge하지 않습니다.');
-  return { ref: data.headRefName, sha: data.headRefOid || null };
+  if (typeof data.title !== 'string' || typeof data.body !== 'string' || !Array.isArray(data.commits)) {
+    fail('PR 제목, 본문 또는 커밋 메시지를 확인할 수 없어 merge하지 않습니다.');
+  }
+  return data;
+}
+
+const GH_PR_VIEW_COMMIT_LIMIT = 100;
+
+function prCommitMessages(root, pr) {
+  if (pr.commits.length < GH_PR_VIEW_COMMIT_LIMIT) {
+    return pr.commits.map(({ messageHeadline, messageBody }) => `${messageHeadline}\n\n${messageBody}`);
+  }
+  const commitOid = /^[a-f0-9]{40}$/i;
+  if (!commitOid.test(pr.baseRefOid) || !commitOid.test(pr.headRefOid)) {
+    fail('PR의 전체 커밋 메시지를 확인할 수 없어 merge하지 않습니다.');
+  }
+  const messages = git(['log', '--format=%B%x00', `${pr.baseRefOid}..${pr.headRefOid}`], { cwd: root });
+  if (messages.code !== 0) {
+    fail('PR의 전체 커밋 메시지를 읽을 수 없습니다. 기본 브랜치와 PR 브랜치를 fetch한 뒤 다시 실행하세요.');
+  }
+  return messages.out.split('\0');
 }
 
 function reportMergeFailure(pr, method, reason, head) {
@@ -564,8 +585,8 @@ function cmdMerge(args) {
   }
 
   // 증거 URL 이 브랜치에 의존할 수 있으므로 --delete-branch 를 붙이지 않는다.
-  const head = prHead(root, args.pr);
-  const issue = inferIssue(head.ref);
+  const pr = prDetails(root, args.pr);
+  const issue = inferIssue(pr.headRefName);
   if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
   const evidence = listEvidence(root, issue);
   const hasBefore = evidence.some((file) => file.includes('/before/'));
@@ -586,9 +607,13 @@ function cmdMerge(args) {
   });
   if (!guard.ok) fail('merge 온톨로지 guard 실패: ' + guard.error);
 
-  const heads = { expectedHead: args.head, currentHead: head.sha };
-  if (head.sha && head.sha !== args.head) {
+  const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
+  if (pr.headRefOid && pr.headRefOid !== args.head) {
     reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', heads);
+  }
+  const sources = [pr.title, pr.body, ...prCommitMessages(root, pr)];
+  if (sources.some((source) => findAttribution(source).length > 0)) {
+    fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
   }
   const r = gitHost.prMerge(args.pr, method, { matchHead: args.head });
   if (!r.ok) reportMergeFailure(args.pr, method, r.err || r.out, heads);
@@ -599,13 +624,17 @@ function cmdMerge(args) {
 
 function cmdClose(args) {
   if (!args.issue) fail('--issue <번호> 가 필요합니다.');
+  const commentFile = args['comment-file'];
+  if (commentFile && findAttribution(readFileSync(commentFile, 'utf8')).length) {
+    fail('close 코멘트에 attribution 줄이 있습니다. 해당 줄을 제거한 뒤 다시 실행하세요.');
+  }
   const tracker = createTracker(repoRoot());
   if (!args['no-status']) {
     const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
     if (!status.ok) fail(`status:close 전환 실패: ${status.err}`);
   }
-  if (args['comment-file']) {
-    const c = tracker.issueComment(args.issue, args['comment-file']);
+  if (commentFile) {
+    const c = tracker.issueComment(args.issue, commentFile);
     if (!c.ok) fail(`이슈 코멘트 실패: ${c.err}`);
   }
   const r = tracker.issueClose(args.issue);

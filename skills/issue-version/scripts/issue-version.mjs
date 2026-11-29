@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { stripAttribution } from '../../issue-create/scripts/issue-media.mjs';
 
 // 버전이 박혀 있는 파일 전부. 하나라도 빠지면 태그와 매니페스트가 어긋난다.
 // path 의 '*' 는 배열 전체를 뜻한다 (marketplace 의 plugins[] 처럼 항목이 늘 수 있다).
@@ -759,7 +760,7 @@ function cmdPr(root, versionArg, options) {
 
   const notes = buildNotes(root, { version: `v${versionText}` });
   const body = `버전을 v${versionText} 로 올린다.\n\n${notes.body}\n\n---\n\n버전 소스 ${VERSION_SOURCES.length}개 파일을 함께 갱신했다.\n`;
-  const created = spawnSync('gh', ['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body', body], {
+  const created = spawnSync('gh', ['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body', stripAttribution(body).text], {
     cwd: root, encoding: 'utf8',
   });
   if (created.status !== 0) fail(`PR 을 만들지 못했다: ${created.stderr.trim()}`, 3);
@@ -827,7 +828,7 @@ function cmdRelease(root, versionArg, options) {
 
   const previous = latestTag(root, base);
   const notesPath = options.notesFile ? path.resolve(root, options.notesFile) : null;
-  const body = notesPath && existsSync(notesPath)
+  const notes = notesPath && existsSync(notesPath)
     ? readFileSync(notesPath, 'utf8')
     : renderNotes({
         version: tag,
@@ -835,6 +836,7 @@ function cmdRelease(root, versionArg, options) {
         commits: readCommits(root, previous ? previous.tag : null, 'HEAD'),
         slug: remoteSlug(root),
       });
+  const { text: body } = stripAttribution(notes);
 
   if (options.dryRun) {
     console.log(body);

@@ -327,6 +327,80 @@ export function downloadImageReference(reference, dir, index, auth) {
   };
 }
 
+// 이슈 #187. Claude Code 런타임이 본문·커밋 메시지 끝에 붙이는 attribution 푸터와 세션 링크.
+// 줄 전체가 이 형태일 때만 잡는다. 규칙을 설명하는 문장이나 코드 펜스 안의 예시는 그대로 둔다.
+const ATTRIBUTION_LINE_RES = [
+  /^[_*\s]*(?:🤖\s*)?Generated (?:with|by) (?:\[Claude Code\]\([^)\s]*\)|Claude Code)[_*\s]*\.?$/i,
+  /^(?:\[[^\]]*\]\()?<?https?:\/\/claude\.ai\/code\/session_[\w-]+\/?>?\)?\.?$/i,
+  /^Co-Authored-By:\s*Claude\b[^<]*<[^>\s]*@anthropic\.com>$/i,
+];
+const QUOTE_PREFIX_RE = /^ {0,3}>[ \t]?/;
+const LIST_PREFIX_RE = /^ {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S)/;
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const INDENTED_CODE_RE = /^(?: {4}|\t)/;
+
+function continuedContainers(line, containers) {
+  let depth = 0;
+  let text = line;
+  for (const indent of containers) {
+    if (indent === null) {
+      const quote = text.match(QUOTE_PREFIX_RE);
+      if (!quote) break;
+      text = text.slice(quote[0].length);
+    } else {
+      if (text.trim() && !text.startsWith(indent)) break;
+      text = text.slice(indent.length);
+    }
+    depth++;
+  }
+  return { depth, text };
+}
+
+export function findAttribution(markdown) {
+  const found = [];
+  let containers = [];
+  let fence = null;
+  for (const [index, line] of String(markdown ?? '').split('\n').entries()) {
+    let { depth, text } = continuedContainers(line.replace(/\r$/, ''), containers);
+    if (fence && depth === containers.length) {
+      const match = text.match(FENCE_RE);
+      if (match && match[1][0] === fence[0] && match[1].length >= fence.length && !match[2].trim()) {
+        fence = null;
+      }
+      continue;
+    }
+    fence = null;
+    containers = containers.slice(0, depth);
+    for (;;) {
+      const quote = text.match(QUOTE_PREFIX_RE);
+      const list = quote ? null : text.match(LIST_PREFIX_RE);
+      const prefix = quote ?? list;
+      if (!prefix) break;
+      containers.push(quote ? null : ' '.repeat(prefix[0].length));
+      text = text.slice(prefix[0].length);
+    }
+    const match = text.match(FENCE_RE);
+    if (match && (match[1][0] === '~' || !match[2].includes('`'))) {
+      fence = match[1];
+      continue;
+    }
+    if (!INDENTED_CODE_RE.test(text) && ATTRIBUTION_LINE_RES.some((re) => re.test(text.trim()))) {
+      found.push({ line: index + 1, text: line.trim() });
+    }
+  }
+  return found;
+}
+
+export function stripAttribution(markdown) {
+  const source = String(markdown ?? '');
+  const removed = findAttribution(source);
+  if (!removed.length) return { text: source, removed };
+  const drop = new Set(removed.map((item) => item.line - 1));
+  const lines = source.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const kept = lines.filter((_, index) => !drop.has(index));
+  return { text: kept.join(''), removed };
+}
+
 export function validateEvidenceReport(markdown, { isPrivate = false } = {}) {
   const refs = collectImageReferences([{
     text: markdown,
@@ -340,6 +414,10 @@ export function validateEvidenceReport(markdown, { isPrivate = false } = {}) {
     && ref.syntax === 'markdown-link'
     && ['raw', 'release', 'blob'].includes(ref.kind);
   const pendingUploads = [];
+
+  for (const item of findAttribution(markdown)) {
+    errors.push(`Claude Code attribution 푸터·세션 링크는 GitHub 에 남기지 않습니다 (${item.line}행): ${item.text}`);
+  }
 
   for (const ref of refs) {
     if (isAuxLink(ref)) continue;
