@@ -1,0 +1,8 @@
+inventory checks=fail|none|null|pass|pending  ciGate=ask|hold|no-checks|null|pass
+agents/shikamaru-merge-analyst.md  checks=pass|fail|pending|none|null  일치
+agents/shikamaru-merge-analyst.md  ciGate=pass|no-checks|ask|hold|null  일치
+agents/shikamaru-merge-analyst.md  ciGate 판단 원칙: 있음
+agents/shikamaru-merge-analyst.toml  checks=pass|fail|pending|none|null  일치
+agents/shikamaru-merge-analyst.toml  ciGate=pass|no-checks|ask|hold|null  일치
+agents/shikamaru-merge-analyst.toml  ciGate 판단 원칙: 있음
+RESULT=match
