@@ -134,7 +134,9 @@ flowchart TD
 <absolute-canonical-json>`만 사용한다. 요청 스키마는
 `contracts/issue-merge-phase-api-v1.json`, 전체 9단계 능력·효과·승인·체크포인트·
 재조정 계약과 raw-byte 폐쇄는 `contracts/issue-phase-capability-bundle-v1.json`이다.
-누적 preflight, PR별 승인, 통합 검증 뒤 close, 마지막 cleanup 순서는 유지하며,
+누적 preflight 후 일괄 merge 승인을 받는다. PR을 하나씩 merge하고 통합 검증을 통과한 이슈를 닫는다. 마지막으로 cleanup한다.
+자동 오케스트레이터는 한 번의 승인 결과를 승인된 각 PR의 head SHA에 연결한다.
+각 merge 효과는 해당 PR의 head와 승인 상태를 검사한다.
 계약 또는 폐쇄 검증이 실패하면 active 실행을 시작하지 않는다.
 폐쇄 경로는 플러그인 루트(`skills/<name>/…` 가 있는 폴더) 기준이며 `node <플러그인 루트>/scripts/build-phase-capability-bundle.mjs --check` 로 검증한다.
 
