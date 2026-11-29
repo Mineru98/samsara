@@ -1,0 +1,20 @@
+# after — 2f03b9a
+skills/issue-merge/SKILL.md:61:    <rule>merge 는 승인받은 뒤에 한다. 6단계 merge 승인은 후보 전체를 표 한 장으로 보여 주고 한 번에 받는다. 재승인은 `head-changed` 가 난 PR 만 받는다.</rule>
+skills/issue-merge/SKILL.md:62:    <rule>merge 는 승인받은 head 로 고정한다(`merge --pr <n> --head <sha>`). 스크립트 merge 가 실패하면 `gh pr merge` 를 직접 호출하지 않는다. `head-changed` 면 새 head 로 재검사하고 그 PR 승인을 다시 받는다.</rule>
+skills/issue-merge/references/ask.md:94:- 한 번에 **하나의 결정만** 묻는다. 여러 승인을 묶지 않는다. 6단계 merge 일괄 승인은 "이 후보들을 merge 할지" 하나의 결정이다(`verify-and-close.md` 1절).
+skills/issue-merge/references/ask.md:95:- 이미 확정된 것은 다시 묻지 않는다.
+skills/issue-merge/references/verify-and-close.md:51:1. 전부 승인 (권장)   #53 → #16 → #21 을 표의 head 로 merge 합니다
+skills/issue-merge/references/verify-and-close.md:52:2. 일부만 승인        merge 할 PR 번호를 직접 알려주세요
+skills/issue-merge/references/verify-and-close.md:67:node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method squash
+skills/issue-merge/references/verify-and-close.md:70:- **`--head` 는 preflight·CI·critic 을 돌리고 승인받은 그 head 다.** merge 직전에 다시 조회한 값을 넣지 않는다.
+skills/issue-merge/references/verify-and-close.md:81:| `head-changed` | 검사한 뒤 PR head 가 바뀌었다 | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인만 다시 받는다. 나머지 승인 PR 은 다시 묻지 않는다 |
+skills/issue-merge/references/verify-and-close.md:87:**스크립트 merge 가 어떤 이유로 실패해도 `gh pr merge` 를 직접 호출하지 않는다.** 우회하면 head 고정과 승인한 head 결속이 함께 빠진다.
+skills/issue-merge/references/verify-and-close.md:88:일괄 승인한 PR 은 다음 PR 로 넘어갈 때 다시 묻지 않는다. 승인 시점 head 와 달라진 PR 만 `head-changed` 로 걸러 재승인한다.
+skills/issue-merge/references/merge-plan.md:124:| 3 | `merge --pr 103 --head <검사한 sha>` | `merged: true` |
+skills/issue-merge/references/merge-plan.md:277:`--abort` 는 index 에 반영된 결정까지 되돌리므로, 결정을 일찍 적용하면 다음 단계로 올라갈 때 지워진다. abort 뒤 `resolve` 로 다시 깔았으면 적어 둔 결정을 같은 시점에 다시 적용한다. 사용자에게 다시 묻지 않는다.
+
+✔ one batch approval proposes every approved PR and re-asks only the PR whose head changed (230.318455ms)
+ℹ pass 8
+ℹ fail 0
+closure: 42/42 match
+capability bundle: 3 copies match
