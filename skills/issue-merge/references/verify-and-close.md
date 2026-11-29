@@ -209,10 +209,24 @@ gh issue reopen <번호> --comment "통합 후 재검증 실패로 재오픈합�
 
 통합이 끝난 워크트리를 제거한다. 이슈가 닫힌 것만 대상이다.
 
+먼저 대상마다 `--dry-run` 으로 판정만 받는다. 아무것도 지우지 않는다.
+
+```bash
+node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치> --dry-run
+```
+
+| `--dry-run` 출력 | 행동 |
+| --- | --- |
+| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않다는 뜻이다 |
+| `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다 |
+
 ```bash
 node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치>
 node <skill>/scripts/issue-merge.mjs base-tree --remove
 ```
+
+`.issue/merge/base`(base-tree)는 이번 회차의 임시 워크트리라 `autoProceed` 가 켜져 있으면 묻지 않고 지운다.
+자동으로 지운 워크트리·로컬 브랜치·base-tree 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
 
 ### 지우지 않는 것
 
@@ -221,7 +235,7 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 - **통합되지 않은 워크트리** — 보류된 것은 다음 회차 대상이다.
 - **`.issue/<번호>/evidence/`** — 기본 브랜치에 커밋된 증거는 영구 보존이다.
 
-정리 전에 무엇을 지울지 목록으로 보여주고 확인받는다. 경로는 `inventory` 의 `display` 값을 쓴다 — 그래야 사용자가 `ctrl+클릭` 으로 열어 내용을 확인한 뒤 결정할 수 있다. 여기에는 인벤토리에서 넘어온 "이슈가 이미 닫힌 워크트리"도 함께 올린다.
+`auto: false` 인 대상이 있으면 정리 전에 무엇을 지울지 목록으로 보여주고 확인받는다. 이미 자동으로 지운 것은 `지운 것` 으로 따로 보고하고 다시 묻지 않는다. 경로는 `inventory` 의 `display` 값을 쓴다 — 그래야 사용자가 `ctrl+클릭` 으로 열어 내용을 확인한 뒤 결정할 수 있다. 인벤토리에서 넘어온 "이슈가 이미 닫힌 워크트리"도 같은 `--dry-run` 판정을 거친다.
 
 ```text
 지울 것

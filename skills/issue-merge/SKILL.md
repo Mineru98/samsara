@@ -49,7 +49,7 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>비판 서브에이전트가 `block` 을 내면 계획을 고치기 전에는 merge 하지 않는다.</rule>
     <rule>`preflight` 로 충돌을 확정하기 전에 merge 하지 않는다. `overlapsWith` 는 추측이지 확인이 아니다.</rule>
     <rule>충돌 해소는 작업 브랜치의 워크트리에서 한다. base 브랜치나 base 워크트리에서 해소하지 않는다.</rule>
-    <rule>해소 결과는 diff 를 보여주고 승인받은 뒤에만 push 한다. 해소한 쪽이 스스로 승인하지 않는다 — 비판 서브에이전트도 함께 본다.</rule>
+    <rule>해소 결과는 push 전에 비판 서브에이전트가 diff 를 본다. 해소한 쪽이 스스로 승인하지 않는다는 원칙은 이 critic 의 PASS(`proceed`, blocking·warnings 0건)로 지킨다. PASS 이고 한쪽 경로 결정이 없고 fast-forward push 면 묻지 않고 push 한 뒤 diff 요약을 보고한다. critic 지적, 경로 결정, force 필요, `~/.issue/settings.json` 의 `merge.autoProceed: false` 중 하나라도 있으면 diff 를 보여주고 승인받은 뒤에만 push 한다.</rule>
     <rule>해소 서브에이전트가 `escalate` 한 파일은 자동으로 합치지 않는다. 그 PR 을 보류한다.</rule>
     <rule>같은 PR 의 해소 시도는 실행 계열의 resolver 사다리 4단계까지다(1단계가 첫 시도). 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
     <rule>resolver 의 실행 계열은 `resolver runner` 로만 정한다. `needsChoice` 일 때만 `references/ask.md` 의 질문 블록으로 한 번 묻고 `--set` 으로 저장한다. 모델 이름을 문서에서 옮겨 적지 않고 `resolver ladder` 가 해석한 값을 쓴다.</rule>

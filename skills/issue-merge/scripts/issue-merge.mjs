@@ -27,7 +27,7 @@ import { mkdirSync, existsSync, rmSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase,
+  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings, isIssueDone,
   inferIssue, listWorktrees, listEvidence, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
@@ -49,7 +49,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   close --issue <n> [--comment-file <f>]
   unblocked --issue <n>
   status <n> <open|plan|in-process|review|close>
-  cleanup --worktree <path> [--branch <name>]
+  cleanup --worktree <path> [--branch <name>] [--dry-run]
 
   --base <branch>   기준 브랜치 고정`;
 
@@ -445,7 +445,7 @@ function cmdResolve(args) {
       }
     }
     console.log(JSON.stringify({
-      committed: true, worktree: wt, branch, pushed,
+      committed: true, worktree: wt, branch, pushed, autoProceed: autoProceed(),
       note: pushed === null ? '아직 push 하지 않았습니다. 승인 후 --continue --push 로 올리세요.' : null,
     }, null, 2));
     return;
@@ -623,10 +623,45 @@ function cmdUnblocked(args) {
 
 /* ---------------------------------------------------------------- cleanup */
 
+/** `~/.issue/settings.json` 의 `merge.autoProceed`. 명시적으로 false 일 때만 끈다. */
+function autoProceed() {
+  return readIssueSettings().merge?.autoProceed !== false;
+}
+
+function cleanupFacts(root, wt, branch) {
+  const issue = branch ? inferIssue(branch) : null;
+  const tracker = createTracker(root);
+  const view = issue && tracker.auth().ok ? tracker.issueView(issue) : null;
+  const pr = branch && gitHost.auth().ok ? gitHost.prForBranch(branch) : null;
+  const status = git(['status', '--porcelain'], { cwd: wt });
+  const dirty = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
+  const here = path.resolve(process.cwd());
+  const current = here === wt || here.startsWith(wt + path.sep);
+  const askReasons = [
+    !autoProceed() && 'merge.autoProceed 가 false',
+    !view && '이슈 상태를 확인하지 못함',
+    view && !isIssueDone(view) && '이슈가 열려 있음',
+    pr?.state !== 'MERGED' && 'PR 이 merge 되지 않음',
+    dirty === null && '작업 트리 상태를 읽지 못함',
+    dirty?.length && '미커밋 변경 있음',
+    current && '현재 작업 중인 워크트리',
+  ].filter(Boolean);
+  return {
+    dryRun: true, worktree: wt, branch: branch ?? null, issue,
+    issueState: view?.state ?? null, prState: pr?.state ?? null, dirty,
+    autoProceed: autoProceed(), auto: askReasons.length === 0, askReasons,
+  };
+}
+
 function cmdCleanup(args) {
   const root = repoRoot();
   if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
   const wt = path.resolve(args.worktree);
+  if (args.dryRun) {
+    if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
+    console.log(JSON.stringify(cleanupFacts(root, wt, args.branch ?? currentBranch(wt)), null, 2));
+    return;
+  }
 
   const r = git(['worktree', 'remove', args.force ? '--force' : '--', wt].filter(Boolean), { cwd: root });
   const removed = r.code === 0;
@@ -658,7 +693,7 @@ const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status',
 const ALLOWED_OPTIONS = {
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status'],
-  cleanup: ['worktree', 'branch', 'force'],
+  cleanup: ['worktree', 'branch', 'force', 'dry-run'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
 };
