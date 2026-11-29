@@ -38,3 +38,16 @@ test('no checks does not bypass approval, preflight, or failed CI', () => {
     assert.equal(result.proposedEffect, null);
   }
 });
+test('one batch approval proposes every approved PR and re-asks only the PR whose head changed', () => {
+  const batch = [{ pr: 157, head: 'a'.repeat(40) }, { pr: 158, head: 'b'.repeat(40) }, { pr: 159, head: 'c'.repeat(40) }];
+  const approvedHeads = new Map(batch.map(({ pr, head }) => [pr, head]));
+  const run = (pushed = {}) => batch.map(({ pr, head }) => phase({
+    ...gates, ci: 'success', pr, headSha: approvedHeads.get(pr), expectedHeadSha: pushed[pr] ?? head, mergeApproved: approvedHeads.has(pr),
+  }));
+  const unchanged = run();
+  assert.deepEqual(unchanged.map(r => r.data.holdCode), ['EFFECT_PROPOSED', 'EFFECT_PROPOSED', 'EFFECT_PROPOSED']);
+  assert.deepEqual(unchanged.map(r => r.proposedEffect.request.argv.slice(2, 5)), batch.map(({ pr, head }) => [String(pr), '--head', head]));
+  const changed = run({ 158: 'd'.repeat(40) });
+  assert.deepEqual(changed.map(r => r.data.holdCode), ['EFFECT_PROPOSED', 'STALE_HEAD', 'EFFECT_PROPOSED']);
+  assert.equal(changed[1].proposedEffect, null);
+});
