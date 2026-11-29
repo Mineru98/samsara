@@ -660,10 +660,10 @@ const ALLOWED_OPTIONS = {
   close: ['issue', 'comment-file', 'no-status'],
   cleanup: ['worktree', 'branch', 'force'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
-  resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out'],
+  resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
 };
 if (ALLOWED_OPTIONS[sub]) {
-  const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && k !== 'dry-run' && !ALLOWED_OPTIONS[sub].includes(k));
+  const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
   if (unknown.length) {
     console.error(`✗ ${sub} 가 받지 않는 옵션입니다: ${unknown.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
     process.exit(1);
