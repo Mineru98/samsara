@@ -255,18 +255,29 @@ resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이�
 
 ### 결과를 보여주고 승인받는다
 
-**해소한 diff 를 사용자에게 보여준 뒤에만 push 한다.** resolver 결과를 그대로 밀지 않는다.
+**resolver 결과를 검토 없이 밀지 않는다.** push 전에 해소 diff 를 6절의 `itachi-merge-critic` 에 넘긴다.
+"해소한 쪽이 스스로 승인하지 않는다"는 원칙은 이 critic 의 PASS 로 지킨다. PASS 는 `verdict: proceed` 이고 `blocking`·`warnings` 가 0건인 것이다.
 
 ```bash
 git -C <워크트리> diff --stat
 git -C <워크트리> diff        # 파일이 적으면 전문, 많으면 파일별로 나눠서
 ```
 
+| 조건 | 행동 |
+| --- | --- |
+| critic PASS · 한쪽 경로 결정 없음 · `--continue` 출력의 `autoProceed: true` | 묻지 않고 `--continue --push` 한 뒤 `diff --stat` 요약과 critic 판정을 보고한다 |
+| critic 이 `block`·`revise` 이거나 warnings 가 있다 | diff 와 지적을 보여주고 승인받는다 |
+| 한쪽에만 있는 경로의 남김/지움 결정이 필요하다 | 아래대로 경로마다 묻는다 |
+| push 가 fast-forward 가 아니라 거부됐다(force 가 필요) | force 하지 않고 거부 사유를 보여주고 묻는다 |
+| `autoProceed: false` (`~/.issue/settings.json` 의 `merge.autoProceed: false`) | 예전처럼 매번 diff 를 보여주고 승인받는다 |
+
+`--push` 는 `git push origin HEAD:refs/heads/<브랜치>` 라 force 가 아니다. fast-forward 가 아니면 원격이 거부해 `pushed: false` 로 끝난다.
+
 승인 전까지는 커밋만 하고 멈출 수 있다. 한쪽에만 있는 경로가 남아 있으면 결정을 적용하기 전이라 `--continue` 가 거부되므로, 그때는 승인과 결정 적용을 마친 뒤에 돌린다.
 
 ```bash
 node <skill>/scripts/issue-merge.mjs resolve --worktree <경로> --continue           # 커밋만
-node <skill>/scripts/issue-merge.mjs resolve --worktree <경로> --continue --push    # 승인 후
+node <skill>/scripts/issue-merge.mjs resolve --worktree <경로> --continue --push    # critic PASS 또는 승인 후
 ```
 
 `--continue` 는 충돌 마커가 하나라도 남았거나, 한쪽에만 있는 경로(`deleted-by-*`, `added-by-*`, `both-deleted`)를 아직 `git add`/`git rm` 으로 정하지 않았으면 커밋하지 않고 거부한다. 남은 파일과 줄 번호를 돌려준다.
@@ -317,7 +328,7 @@ abort 후 다시 깔고 위 네 항목을 넘기는 재시도 절차는 실행 �
 ## 6. 비판 서브에이전트
 
 `plan.md` 를 `itachi-merge-critic` 에 넘긴다. **이 단계를 건너뛰지 않는다.**
-해소를 했으면 그 결과도 함께 넘긴다 — **해소한 쪽이 스스로 승인하지 않는다.**
+해소를 했으면 그 결과도 push 전에 함께 넘긴다 — **해소한 쪽이 스스로 승인하지 않는다.** 이 critic 의 PASS 가 해소 push 의 승인을 대신한다(5절 "결과를 보여주고 승인받는다").
 
 프롬프트에 넣을 것:
 

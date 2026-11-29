@@ -49,7 +49,7 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>비판 서브에이전트가 `block` 을 내면 계획을 고치기 전에는 merge 하지 않는다.</rule>
     <rule>`preflight` 로 충돌을 확정하기 전에 merge 하지 않는다. `overlapsWith` 는 추측이지 확인이 아니다.</rule>
     <rule>충돌 해소는 작업 브랜치의 워크트리에서 한다. base 브랜치나 base 워크트리에서 해소하지 않는다.</rule>
-    <rule>해소 결과는 diff 를 보여주고 승인받은 뒤에만 push 한다. 해소한 쪽이 스스로 승인하지 않는다 — 비판 서브에이전트도 함께 본다.</rule>
+    <rule>해소 결과는 push 전에 비판 서브에이전트가 diff 를 본다. 해소한 쪽이 스스로 승인하지 않는다는 원칙은 이 critic 의 PASS(`proceed`, blocking·warnings 0건)로 지킨다. PASS 이고 한쪽 경로 결정이 없고 fast-forward push 면 묻지 않고 push 한 뒤 diff 요약을 보고한다. critic 지적, 경로 결정, force 필요, `~/.issue/settings.json` 의 `merge.autoProceed: false` 중 하나라도 있으면 diff 를 보여주고 승인받은 뒤에만 push 한다.</rule>
     <rule>해소 서브에이전트가 `escalate` 한 파일은 자동으로 합치지 않는다. 그 PR 을 보류한다.</rule>
     <rule>같은 PR 의 해소 시도는 실행 계열의 resolver 사다리 4단계까지다(1단계가 첫 시도). 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
     <rule>resolver 의 실행 계열은 `resolver runner` 로만 정한다. `needsChoice` 일 때만 `references/ask.md` 의 질문 블록으로 한 번 묻고 `--set` 으로 저장한다. 모델 이름을 문서에서 옮겨 적지 않고 `resolver ladder` 가 해석한 값을 쓴다.</rule>
@@ -107,9 +107,11 @@ flowchart TD
     P -- 있음 --> R0[resolve: 작업 브랜치에서 판 깔기]
     R0 --> R1[해소 서브에이전트 병렬]
     R1 -- escalate --> R2[해당 PR 보류 · 사용자 확인] --> I
-    R1 -- resolved --> R3{diff 승인}
-    R3 -- 거부 --> R4[resolve --abort] --> R2
-    R3 -- 승인 --> R5[--continue --push] --> R6[preflight 재확인]
+    R1 -- resolved --> R3{critic 검토와 자동 push 조건 확인}
+    R3 -- 조건 충족 --> R5[--continue --push] --> R6[preflight 재확인]
+    R3 -- 조건 미충족 --> R8{diff 승인}
+    R8 -- 승인 --> R5
+    R8 -- 거부 --> R4[resolve --abort] --> R2
     R6 -- 여전히 충돌 --> R7[resolve --abort · resolver 다음 단계 · 이전 결과 전달] --> R0
     R6 -- clean --> I
 
@@ -268,7 +270,7 @@ node <skill>/scripts/issue-merge.mjs preflight --branch <브랜치> --onto <comm
 **`preflight` 를 먼저 돌린다.** merge 순서는 파일 수가 아니라 여기서 확정된 충돌 관계로 정한다.
 `--onto` 로 앞 회차의 `commit` 을 이어 넘겨야 "혼자서는 통과하는데 순서 때문에 깨지는" 경우가 잡힌다.
 
-충돌이 있으면 `resolve` 로 작업 브랜치 쪽에서 해소하고, diff 를 승인받은 뒤에 push 한다.
+충돌이 있으면 `resolve`로 작업 브랜치에서 해소한다. 비판 검토 뒤 `merge-plan.md` 5절의 자동 push 조건을 확인한다. 조건이 하나라도 빠지면 diff를 보여주고 승인을 받는다.
 충돌이 0건이면 해소 절을 통째로 건너뛴다.
 
 세부는 `references/merge-plan.md`.
