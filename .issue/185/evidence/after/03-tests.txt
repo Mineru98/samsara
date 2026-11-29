@@ -1,0 +1,27 @@
+$ node --test skills/issue-merge/scripts/issue-merge-cleanup.test.mjs skills/issue-merge/scripts/issue-merge-args.test.mjs
+✔ 도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다 (222.972178ms)
+✔ 모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다 (183.337172ms)
+✔ 허용된 옵션만 쓰면 merge 는 그대로 실행된다 (43.685672ms)
+✔ merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다 (52.720971ms)
+✔ 조건 밖의 워크트리는 사유와 함께 질문으로 남는다 (182.088527ms)
+✔ 미커밋 변경과 작업 중인 워크트리는 질문으로 남는다 (120.005417ms)
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+
+$ node --test <저장소 전체 *.test.mjs>
+✖ create has only git and tracker preconditions (0.162837ms)
+✖ end and merge require complete before and after evidence (0.254237ms)
+✖ failing tests:
+ℹ fail 3
+ℹ pass 153
+ℹ tests 156
+✖ start requires an open tracker issue and a ready result when checked (0.667135ms)
+(실패 3건은 tools/issue-ontology 의 ajv 미설치로 main 에서도 동일하게 실패한다)
+
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 42/42 match
+capability bundle: 3 copies match
+
+$ sh scripts/check-shared.sh
+shared block: 4 copies match

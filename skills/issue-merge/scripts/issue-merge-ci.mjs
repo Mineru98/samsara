@@ -34,7 +34,7 @@ export function readNoCi(root) {
 export function cmdCi(args) {
   const root = repoRoot();
   if (args.set !== undefined) {
-    if (!(args.set in SET_VALUES)) fail(`알 수 없는 값: ${args.set} (가능: none, present)`);
+    if (!Object.hasOwn(SET_VALUES, args.set)) fail(`알 수 없는 값: ${args.set} (가능: none, present)`);
     const prev = readProjectSettings(root).merge ?? {};
     if (!writeProjectSettings(root, { merge: { ...prev, noCi: SET_VALUES[args.set] } })) {
       fail('.issue/settings.json 을 기록하지 못했습니다.');

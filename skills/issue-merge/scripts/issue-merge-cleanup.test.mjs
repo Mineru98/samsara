@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+/*
+ * 이슈 #185. `cleanup --dry-run` 이 묻지 않고 지워도 되는 워크트리만 `auto: true` 로 판정하는지,
+ * `merge.autoProceed: false` 로 끄면 전부 질문으로 돌아가는지 가짜 gh 로 확인한다.
+ */
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
+
+function sh(cwd, cmd, ...args) {
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
+  assert.equal(r.status, 0, `${cmd} ${args.join(' ')}: ${r.stderr}`);
+}
+
+function setup({ issueState = 'CLOSED', prState = 'MERGED', labels = [], settings } = {}) {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-cleanup-'));
+  const bin = path.join(tmp, 'bin');
+  const repo = path.join(tmp, 'repo');
+  const wt = path.join(tmp, 'wt');
+  mkdirSync(bin);
+  mkdirSync(repo);
+  writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
+case "$1 $2" in
+  "auth status") exit 0;;
+  "issue view") echo '{"number":185,"state":"${issueState}","labels":${JSON.stringify(labels)}}';;
+  "pr list") echo '[{"number":9,"state":"${prState}"}]';;
+esac
+exit 0
+`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  if (settings) {
+    mkdirSync(path.join(tmp, '.issue'));
+    writeFileSync(path.join(tmp, '.issue', 'settings.json'), JSON.stringify(settings));
+  }
+
+  sh(repo, 'git', 'init', '-q', '-b', 'main');
+  sh(repo, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  sh(repo, 'git', 'worktree', 'add', '-q', '-b', 'feat/185-x', wt);
+
+  const env = { ...process.env, HOME: tmp, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  const dryRun = (cwd = repo) => {
+    const r = spawnSync('node', [SCRIPT, 'cleanup', '--worktree', wt, '--branch', 'feat/185-x', '--dry-run'], { cwd, env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  return { wt, dryRun, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+}
+
+test('merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다', () => {
+  const t = setup();
+  try {
+    const r = t.dryRun();
+    assert.equal(r.auto, true, JSON.stringify(r));
+    assert.deepEqual(r.askReasons, []);
+    assert.equal(r.autoProceed, true);
+    assert.ok(existsSync(t.wt), 'dry-run 이 워크트리를 지우지 않는다');
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('조건 밖의 워크트리는 사유와 함께 질문으로 남는다', () => {
+  const cases = [
+    [{ issueState: 'OPEN' }, '이슈가 열려 있음'],
+    [{ issueState: 'OPEN', labels: [{ name: 'status:close' }] }, '이슈가 열려 있음'],
+    [{ prState: 'OPEN' }, 'PR 이 merge 되지 않음'],
+    [{ settings: { merge: { autoProceed: false } } }, 'merge.autoProceed 가 false'],
+  ];
+  for (const [opts, reason] of cases) {
+    const t = setup(opts);
+    try {
+      const r = t.dryRun();
+      assert.equal(r.auto, false, reason);
+      assert.ok(r.askReasons.includes(reason), JSON.stringify(r.askReasons));
+    } finally {
+      t.cleanup();
+    }
+  }
+});
+
+test('미커밋 변경과 작업 중인 워크트리는 질문으로 남는다', () => {
+  const t = setup();
+  try {
+    writeFileSync(path.join(t.wt, 'wip.txt'), 'wip\n');
+    const dirty = t.dryRun();
+    assert.equal(dirty.auto, false);
+    assert.ok(dirty.askReasons.includes('미커밋 변경 있음'));
+
+    rmSync(path.join(t.wt, 'wip.txt'));
+    const here = t.dryRun(t.wt);
+    assert.equal(here.auto, false);
+    assert.ok(here.askReasons.includes('현재 작업 중인 워크트리'));
+  } finally {
+    t.cleanup();
+  }
+});

@@ -117,10 +117,12 @@ test('CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통
 test('ci --set 은 모르는 값을 기록하지 않는다', () => {
   const ctx = setup();
   try {
-    const r = spawnSync('node', [SCRIPT, 'ci', '--set', 'yes'], {
-      cwd: ctx.root, encoding: 'utf8', env: { ...process.env, HOME: ctx.tmp },
-    });
-    assert.notEqual(r.status, 0);
+    for (const value of ['yes', 'constructor', '__proto__']) {
+      const r = spawnSync('node', [SCRIPT, 'ci', '--set', value], {
+        cwd: ctx.root, encoding: 'utf8', env: { ...process.env, HOME: ctx.tmp },
+      });
+      assert.notEqual(r.status, 0, value);
+    }
     assert.deepEqual(cli(ctx, ['ci']), { noCi: null });
   } finally { ctx.cleanup(); }
 });

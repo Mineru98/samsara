@@ -1,0 +1,17 @@
+$ grep -n "해소 결과는\|묶어서" skills/issue-merge/SKILL.md
+52:    <rule>해소 결과는 diff 를 보여주고 승인받은 뒤에만 push 한다. 해소한 쪽이 스스로 승인하지 않는다 — 비판 서브에이전트도 함께 본다.</rule>
+
+$ grep -n "결과를 보여주고 승인받는다" -A2 skills/issue-merge/references/merge-plan.md
+178:| `deleted-by-us` | 이 브랜치가 지웠고 base 가 수정 | 마커가 없다. 사용자에게 묻고 `git add`(남김) 또는 `git rm`(지움). 적용 시점은 아래 "결과를 보여주고 승인받는다" |
+179-| `deleted-by-them` | base 가 지웠고 이 브랜치가 수정 | 위와 같다 |
+180-| `both-deleted` · `added-by-us` · `added-by-them` | 한쪽에만 남은 경로 (이름 변경, 디렉터리/파일 충돌) | 위와 같다 |
+--
+256:### 결과를 보여주고 승인받는다
+257-
+258-**해소한 diff 를 사용자에게 보여준 뒤에만 push 한다.** resolver 결과를 그대로 밀지 않는다.
+
+$ grep -n "정리 전에 무엇을 지울지" skills/issue-merge/references/verify-and-close.md
+224:정리 전에 무엇을 지울지 목록으로 보여주고 확인받는다. 경로는 `inventory` 의 `display` 값을 쓴다 — 그래야 사용자가 `ctrl+클릭` 으로 열어 내용을 확인한 뒤 결정할 수 있다. 여기에는 인벤토리에서 넘어온 "이슈가 이미 닫힌 워크트리"도 함께 올린다.
+
+$ grep -n "autoProceed" -r skills/issue-merge   # 자동 진행 설정 없음
+(일치 없음)

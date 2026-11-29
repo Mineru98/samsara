@@ -1,0 +1,8 @@
+$ node skills/issue-create/scripts/issue-create.mjs create --title t --body-file footer-body.md --label enhancement --skip-duplicate-review --no-version --dry-run
+(dry-run) gh issue create --title t --body-file footer-body.md --label enhancement
+
+아무것도 생성하지 않았다.
+VERSION_LABEL=
+
+$ grep -rn "attribution" skills/*/SKILL.md skills/*/references/*.md skills/*/scripts/*.mjs
+(일치 없음)

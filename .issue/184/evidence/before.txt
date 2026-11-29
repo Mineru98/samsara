@@ -1,0 +1,6 @@
+# before — main 644dea6
+skills/issue-merge/references/ask.md:94:- 한 번에 **하나의 결정만** 묻는다. 여러 승인을 묶지 않는다.
+skills/issue-merge/references/verify-and-close.md:59:**스크립트 merge 가 어떤 이유로 실패해도 `gh pr merge` 를 직접 호출하지 않는다.** 우회하면 head 고정과 PR 별 승인이 함께 빠진다.
+skills/issue-merge/references/verify-and-close.md:60:다음 PR 로 넘어가기 전에도 그 PR 의 승인 질문을 따로 받는다.
+skills/issue-merge/SKILL.md:61:    <rule>merge 는 승인받은 뒤에 한다. 여러 PR 을 묶어서 한 번에 승인받지 않는다.</rule>
+skills/issue-merge/SKILL.md:62:    <rule>merge 는 승인받은 head 로 고정한다(`merge --pr <n> --head <sha>`). 스크립트 merge 가 실패하면 `gh pr merge` 를 직접 호출하지 않는다. `head-changed` 면 새 head 로 재검사하고 그 PR 승인을 다시 받는다.</rule>

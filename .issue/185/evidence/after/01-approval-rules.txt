@@ -1,0 +1,62 @@
+$ grep -n "해소 결과는" skills/issue-merge/SKILL.md
+52:    <rule>해소 결과는 push 전에 비판 서브에이전트가 diff 를 본다. 해소한 쪽이 스스로 승인하지 않는다는 원칙은 이 critic 의 PASS(`proceed`, blocking·warnings 0건)로 지킨다. PASS 이고 한쪽 경로 결정이 없고 fast-forward push 면 묻지 않고 push 한 뒤 diff 요약을 보고한다. critic 지적, 경로 결정, force 필요, `~/.issue/settings.json` 의 `merge.autoProceed: false` 중 하나라도 있으면 diff 를 보여주고 승인받은 뒤에만 push 한다.</rule>
+
+$ sed -n "/### 결과를 보여주고 승인받는다/,/^승인 전까지/p" skills/issue-merge/references/merge-plan.md
+### 결과를 보여주고 승인받는다
+
+**resolver 결과를 검토 없이 밀지 않는다.** push 전에 해소 diff 를 6절의 `itachi-merge-critic` 에 넘긴다.
+"해소한 쪽이 스스로 승인하지 않는다"는 원칙은 이 critic 의 PASS 로 지킨다. PASS 는 `verdict: proceed` 이고 `blocking`·`warnings` 가 0건인 것이다.
+
+```bash
+git -C <워크트리> diff --stat
+git -C <워크트리> diff        # 파일이 적으면 전문, 많으면 파일별로 나눠서
+```
+
+| 조건 | 행동 |
+| --- | --- |
+| critic PASS · 한쪽 경로 결정 없음 · `--continue` 출력의 `autoProceed: true` | 묻지 않고 `--continue --push` 한 뒤 `diff --stat` 요약과 critic 판정을 보고한다 |
+| critic 이 `block`·`revise` 이거나 warnings 가 있다 | diff 와 지적을 보여주고 승인받는다 |
+| 한쪽에만 있는 경로의 남김/지움 결정이 필요하다 | 아래대로 경로마다 묻는다 |
+| push 가 fast-forward 가 아니라 거부됐다(force 가 필요) | force 하지 않고 거부 사유를 보여주고 묻는다 |
+| `autoProceed: false` (`~/.issue/settings.json` 의 `merge.autoProceed: false`) | 예전처럼 매번 diff 를 보여주고 승인받는다 |
+
+`--push` 는 `git push origin HEAD:refs/heads/<브랜치>` 라 force 가 아니다. fast-forward 가 아니면 원격이 거부해 `pushed: false` 로 끝난다.
+
+승인 전까지는 커밋만 하고 멈출 수 있다. 한쪽에만 있는 경로가 남아 있으면 결정을 적용하기 전이라 `--continue` 가 거부되므로, 그때는 승인과 결정 적용을 마친 뒤에 돌린다.
+
+$ grep -n "PASS 가 해소 push" skills/issue-merge/references/merge-plan.md
+331:해소를 했으면 그 결과도 push 전에 함께 넘긴다 — **해소한 쪽이 스스로 승인하지 않는다.** 이 critic 의 PASS 가 해소 push 의 승인을 대신한다(5절 "결과를 보여주고 승인받는다").
+
+$ sed -n "/^## 6. 정리/,/^### 지우지 않는 것/p" skills/issue-merge/references/verify-and-close.md
+## 6. 정리
+
+통합이 끝난 워크트리를 제거한다. 이슈가 닫힌 것만 대상이다.
+
+먼저 대상마다 `--dry-run` 으로 판정만 받는다. 아무것도 지우지 않는다.
+
+```bash
+node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치> --dry-run
+```
+
+| `--dry-run` 출력 | 행동 |
+| --- | --- |
+| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않다는 뜻이다 |
+| `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다 |
+
+```bash
+node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치>
+node <skill>/scripts/issue-merge.mjs base-tree --remove
+```
+
+`.issue/merge/base`(base-tree)는 이번 회차의 임시 워크트리라 `autoProceed` 가 켜져 있으면 묻지 않고 지운다.
+자동으로 지운 워크트리·로컬 브랜치·base-tree 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
+
+### 지우지 않는 것
+
+$ grep -rn "autoProceed" skills/issue-merge/scripts/issue-merge.mjs
+448:      committed: true, worktree: wt, branch, pushed, autoProceed: autoProceed(),
+626:/** `~/.issue/settings.json` 의 `merge.autoProceed`. 명시적으로 false 일 때만 끈다. */
+627:function autoProceed() {
+628:  return readIssueSettings().merge?.autoProceed !== false;
+642:    !autoProceed() && 'merge.autoProceed 가 false',
+653:    autoProceed: autoProceed(), auto: askReasons.length === 0, askReasons,

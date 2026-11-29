@@ -49,7 +49,7 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>비판 서브에이전트가 `block` 을 내면 계획을 고치기 전에는 merge 하지 않는다.</rule>
     <rule>`preflight` 로 충돌을 확정하기 전에 merge 하지 않는다. `overlapsWith` 는 추측이지 확인이 아니다.</rule>
     <rule>충돌 해소는 작업 브랜치의 워크트리에서 한다. base 브랜치나 base 워크트리에서 해소하지 않는다.</rule>
-    <rule>해소 결과는 diff 를 보여주고 승인받은 뒤에만 push 한다. 해소한 쪽이 스스로 승인하지 않는다 — 비판 서브에이전트도 함께 본다.</rule>
+    <rule>해소 결과는 push 전에 비판 서브에이전트가 diff 를 본다. 해소한 쪽이 스스로 승인하지 않는다는 원칙은 이 critic 의 PASS(`proceed`, blocking·warnings 0건)로 지킨다. PASS 이고 한쪽 경로 결정이 없고 fast-forward push 면 묻지 않고 push 한 뒤 diff 요약을 보고한다. critic 지적, 경로 결정, force 필요, `~/.issue/settings.json` 의 `merge.autoProceed: false` 중 하나라도 있으면 diff 를 보여주고 승인받은 뒤에만 push 한다.</rule>
     <rule>해소 서브에이전트가 `escalate` 한 파일은 자동으로 합치지 않는다. 그 PR 을 보류한다.</rule>
     <rule>같은 PR 의 해소 시도는 실행 계열의 resolver 사다리 4단계까지다(1단계가 첫 시도). 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
     <rule>resolver 의 실행 계열은 `resolver runner` 로만 정한다. `needsChoice` 일 때만 `references/ask.md` 의 질문 블록으로 한 번 묻고 `--set` 으로 저장한다. 모델 이름을 문서에서 옮겨 적지 않고 `resolver ladder` 가 해석한 값을 쓴다.</rule>
@@ -58,7 +58,7 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>CI 가 실패한 PR 은 merge 하지 않는다. check 0개는 inventory 의 `ciGate` 를 따른다(`references/inventory.md`).</rule>
     <rule>`evidence/issue-*` 브랜치는 삭제하지 않는다. 증거 URL 이 의존한다.</rule>
     <rule>사용자가 정해야 할 것은 전부 `references/ask.md` 의 질문 블록으로 묻는다. 형식을 즉석에서 만들지 않는다.</rule>
-    <rule>merge 는 승인받은 뒤에 한다. 여러 PR 을 묶어서 한 번에 승인받지 않는다.</rule>
+    <rule>merge 는 승인받은 뒤에 한다. 6단계 merge 승인은 후보 전체를 표 한 장으로 보여 주고 한 번에 받는다. 재승인은 `head-changed` 가 난 PR 만 받는다.</rule>
     <rule>merge 는 승인받은 head 로 고정한다(`merge --pr <n> --head <sha>`). 스크립트 merge 가 실패하면 `gh pr merge` 를 직접 호출하지 않는다. `head-changed` 면 새 head 로 재검사하고 그 PR 승인을 다시 받는다.</rule>
     <rule>사용자에게 말을 걸 때는 — 전이 보고든 질문이든 — 현재 단계를 반드시 함께 밝힌다. `references/ask.md` 를 따른다.</rule>
     <rule>AskUserQuestion 으로 정할 내용이 화면에서 어떻게 보이는지가 선택지를 가르는 시각적 결정이면, 말로만 설명하지 않는다. 먼저 `references/visual-decision.md` 대로 시안을 만들어 띄우고, 본문에 링크를 먼저 쓴 뒤 AskUserQuestion 을 호출한다. 질문·선택지에는 링크를 넣지 않는다.</rule>
@@ -107,9 +107,11 @@ flowchart TD
     P -- 있음 --> R0[resolve: 작업 브랜치에서 판 깔기]
     R0 --> R1[해소 서브에이전트 병렬]
     R1 -- escalate --> R2[해당 PR 보류 · 사용자 확인] --> I
-    R1 -- resolved --> R3{diff 승인}
-    R3 -- 거부 --> R4[resolve --abort] --> R2
-    R3 -- 승인 --> R5[--continue --push] --> R6[preflight 재확인]
+    R1 -- resolved --> R3{critic 검토와 자동 push 조건 확인}
+    R3 -- 조건 충족 --> R5[--continue --push] --> R6[preflight 재확인]
+    R3 -- 조건 미충족 --> R8{diff 승인}
+    R8 -- 승인 --> R5
+    R8 -- 거부 --> R4[resolve --abort] --> R2
     R6 -- 여전히 충돌 --> R7[resolve --abort · resolver 다음 단계 · 이전 결과 전달] --> R0
     R6 -- clean --> I
 
@@ -134,7 +136,9 @@ flowchart TD
 <absolute-canonical-json>`만 사용한다. 요청 스키마는
 `contracts/issue-merge-phase-api-v1.json`, 전체 9단계 능력·효과·승인·체크포인트·
 재조정 계약과 raw-byte 폐쇄는 `contracts/issue-phase-capability-bundle-v1.json`이다.
-누적 preflight, PR별 승인, 통합 검증 뒤 close, 마지막 cleanup 순서는 유지하며,
+누적 preflight 후 일괄 merge 승인을 받는다. PR을 하나씩 merge하고 통합 검증을 통과한 이슈를 닫는다. 마지막으로 cleanup한다.
+자동 오케스트레이터는 한 번의 승인 결과를 승인된 각 PR의 head SHA에 연결한다.
+각 merge 효과는 해당 PR의 head와 승인 상태를 검사한다.
 계약 또는 폐쇄 검증이 실패하면 active 실행을 시작하지 않는다.
 폐쇄 경로는 플러그인 루트(`skills/<name>/…` 가 있는 폴더) 기준이며 `node <플러그인 루트>/scripts/build-phase-capability-bundle.mjs --check` 로 검증한다.
 
@@ -266,7 +270,7 @@ node <skill>/scripts/issue-merge.mjs preflight --branch <브랜치> --onto <comm
 **`preflight` 를 먼저 돌린다.** merge 순서는 파일 수가 아니라 여기서 확정된 충돌 관계로 정한다.
 `--onto` 로 앞 회차의 `commit` 을 이어 넘겨야 "혼자서는 통과하는데 순서 때문에 깨지는" 경우가 잡힌다.
 
-충돌이 있으면 `resolve` 로 작업 브랜치 쪽에서 해소하고, diff 를 승인받은 뒤에 push 한다.
+충돌이 있으면 `resolve`로 작업 브랜치에서 해소한다. 비판 검토 뒤 `merge-plan.md` 5절의 자동 push 조건을 확인한다. 조건이 하나라도 빠지면 diff를 보여주고 승인을 받는다.
 충돌이 0건이면 해소 절을 통째로 건너뛴다.
 
 세부는 `references/merge-plan.md`.

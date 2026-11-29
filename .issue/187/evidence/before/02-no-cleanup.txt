@@ -1,0 +1,10 @@
+$ ls skills/issue-create/scripts/ | grep -i attribution
+(정리 명령 없음)
+
+$ node skills/issue-end/scripts/issue-end.mjs pr-body-check
+Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|ontology-guard|pure-tree|sync-base|status> [options]
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+
+$ gh pr list --state all --limit 200 --json number,body  (본문에 푸터가 있는 PR 수)
+34
