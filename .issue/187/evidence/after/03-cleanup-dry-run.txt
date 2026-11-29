@@ -1,0 +1,106 @@
+$ node skills/issue-create/scripts/attribution-cleanup.mjs   (검색·dry-run, 이 저장소)
+pr      #192  https://github.com/Mineru98/samsara/pull/192
+    23행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+pr      #189  https://github.com/Mineru98/samsara/pull/189
+    33행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+pr      #188  https://github.com/Mineru98/samsara/pull/188
+    20행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+pr      #181  https://github.com/Mineru98/samsara/pull/181
+    16행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+pr      #178  https://github.com/Mineru98/samsara/pull/178
+    24행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    26행: https://claude.ai/code/session_01QBwewgWHWvqVRTHb3w1AE9
+pr      #176  https://github.com/Mineru98/samsara/pull/176
+    17행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    19행: https://claude.ai/code/session_01QBwewiFzbMxxqR5CGuPXyF
+pr      #174  https://github.com/Mineru98/samsara/pull/174
+    25행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    27행: https://claude.ai/code/session_01QBwewfiXx39QrpG8uEhbNE
+pr      #172  https://github.com/Mineru98/samsara/pull/172
+    28행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    30행: https://claude.ai/code/session_01QBwewgjQp7bBHHYUQSgDNa
+pr      #170  https://github.com/Mineru98/samsara/pull/170
+    16행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    18행: https://claude.ai/code/session_01QBwewkJLo5vrCfuHgApFvz
+pr      #168  https://github.com/Mineru98/samsara/pull/168
+    15행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    17행: https://claude.ai/code/session_01QBwewhnV8P9LzArwKDgVMj
+pr      #167  https://github.com/Mineru98/samsara/pull/167
+    14행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    16행: https://claude.ai/code/session_01QBwewiurAuiHCngq1KKUY4
+pr      #166  https://github.com/Mineru98/samsara/pull/166
+    20행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    22행: https://claude.ai/code/session_01QBwewhHMg2aKhz41wxBnfa
+pr      #165  https://github.com/Mineru98/samsara/pull/165
+    20행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    22행: https://claude.ai/code/session_01QBwewhVFJFZbAcLayhteXR
+pr      #161  https://github.com/Mineru98/samsara/pull/161
+    21행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    23행: https://claude.ai/code/session_01QBwewj7PCU1odhPrVhCtrt
+pr      #160  https://github.com/Mineru98/samsara/pull/160
+    24행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    26행: https://claude.ai/code/session_01QBwewgmrPzbXncVNqCtojb
+pr      #159  https://github.com/Mineru98/samsara/pull/159
+    17행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    19행: https://claude.ai/code/session_01QBwewkPDV9TzVGMdiLjCvL
+pr      #158  https://github.com/Mineru98/samsara/pull/158
+    22행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    24행: https://claude.ai/code/session_01QBwewhn741pqB4L5WF6bKg
+pr      #157  https://github.com/Mineru98/samsara/pull/157
+    31행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    33행: https://claude.ai/code/session_01QBwewhqUiM5f8Kzygr8yUQ
+pr      #156  https://github.com/Mineru98/samsara/pull/156
+    24행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    26행: https://claude.ai/code/session_01QBwewiXeRrU48P7GJxy4e2
+pr      #155  https://github.com/Mineru98/samsara/pull/155
+    14행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    16행: https://claude.ai/code/session_01QBwewiAibBK6QiTNNHZMsA
+pr      #152  https://github.com/Mineru98/samsara/pull/152
+    26행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    28행: https://claude.ai/code/session_01QBwewhTtSaDMobGWuvC4ST
+pr      #151  https://github.com/Mineru98/samsara/pull/151
+    23행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    25행: https://claude.ai/code/session_01QBwewhTtSaDMobGWuvC4ST
+pr      #143  https://github.com/Mineru98/samsara/pull/143
+    15행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    17행: https://claude.ai/code/session_01QBwewjucofXaTx5Z6XBqX2
+pr      #142  https://github.com/Mineru98/samsara/pull/142
+    17행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    19행: https://claude.ai/code/session_01QBwewiyjpV15u8hiuWdWoF
+pr      #141  https://github.com/Mineru98/samsara/pull/141
+    14행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    16행: https://claude.ai/code/session_01QBwewjvBncPTseSvkvae6V
+pr      #140  https://github.com/Mineru98/samsara/pull/140
+    13행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    15행: https://claude.ai/code/session_01QBwewhbuPi2utbnhMmWmQT
+pr      #124  https://github.com/Mineru98/samsara/pull/124
+    12행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+pr      #121  https://github.com/Mineru98/samsara/pull/121
+    57행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    59행: https://claude.ai/code/session_01AgmeLja5VU1wAVNkTg399C
+pr      #120  https://github.com/Mineru98/samsara/pull/120
+    13행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    15행: https://claude.ai/code/session_01AgmeLoNGCV5DxwqgCAfRXg
+pr      #118  https://github.com/Mineru98/samsara/pull/118
+    36행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    38행: https://claude.ai/code/session_01AgmeLndD5pgwGhhnYREL4b
+pr      #117  https://github.com/Mineru98/samsara/pull/117
+    21행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    23행: https://claude.ai/code/session_01AgmeLjZMKjpwgCss9LojNq
+pr      #116  https://github.com/Mineru98/samsara/pull/116
+    24행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    26행: https://claude.ai/code/session_01AgmeLj3FbPgzzkBhr6DLvP
+pr      #115  https://github.com/Mineru98/samsara/pull/115
+    21행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    23행: https://claude.ai/code/session_01AgmeLnPXKNixHqoSCCg9Gy
+pr      #113  https://github.com/Mineru98/samsara/pull/113
+    27행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    29행: https://claude.ai/code/session_01AgmeLmAuWqV2jWonW1HZA5
+pr      #112  https://github.com/Mineru98/samsara/pull/112
+    15행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    17행: https://claude.ai/code/session_01AgmeLjQqNRgfbm4RrFnc9g
+pr      #93  https://github.com/Mineru98/samsara/pull/93
+    18행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+    20행: https://claude.ai/code/session_01AgmeLkR72AHytyE7Q7pGL3
+FOUND=36
+(dry-run) 아무것도 바꾸지 않았다. 승인받은 뒤 --apply 로 다시 실행한다.
