@@ -12,6 +12,7 @@
  *   close --issue <n> [--comment-file <f>]  이슈를 닫는다
  *   unblocked --issue <n>  닫은 이슈를 선행으로 둔 열린 이슈와 착수 가능 여부
  *   cleanup                통합이 끝난 워크트리와 base-tree 를 정리
+ *   resolver <runner|ladder|run>  충돌 해소 서브에이전트의 실행 계열·모델 사다리·실행 (issue-merge-resolver.mjs)
  *
  * 이 스크립트는 판단하지 않는다. 사실 수집과 단일 동작 실행만 한다.
  * merge 여부·순서·이슈 해결 판정은 SKILL.md 의 흐름과 서브에이전트가 정한다.
@@ -31,15 +32,19 @@ import {
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase } from './issue-merge-phase.mjs';
+import { cmdResolver } from './issue-merge-resolver.mjs';
 import { gateAction } from './issue-ontology.mjs';
 
-const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|merge|close|unblocked|status|cleanup> [options]
+const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|merge|close|unblocked|status|cleanup> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
   preflight --branch <b> [--onto <commit>]
   resolve --worktree <path> [--continue [--push] | --abort]
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]
   close --issue <n> [--comment-file <f>]
   unblocked --issue <n>
@@ -655,6 +660,7 @@ const ALLOWED_OPTIONS = {
   close: ['issue', 'comment-file', 'no-status'],
   cleanup: ['worktree', 'branch', 'force'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
+  resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
 };
 if (ALLOWED_OPTIONS[sub]) {
   const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
@@ -671,6 +677,7 @@ switch (sub) {
   case 'plan-dir': cmdPlanDir(args._); break;
   case 'preflight': cmdPreflight(args); break;
   case 'resolve': cmdResolve(args); break;
+  case 'resolver': cmdResolver(args); break;
   case 'merge': cmdMerge(args); break;
   case 'close': cmdClose(args); break;
   case 'unblocked': cmdUnblocked(args); break;

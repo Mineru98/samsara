@@ -34,8 +34,9 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <agent name="shikamaru-merge-analyst" claude-model="opus" codex-model="gpt-6.1-terra medium">
       워크트리 하나씩 분석. 워크트리 개수만큼 병렬로 스폰
     </agent>
-    <agent name="yamato-merge-resolver" claude-model="opus" codex-model="사다리: gpt-6.1-sol low → medium → high → gpt-6-astra low → medium">
-      충돌 헌크를 양쪽 의도를 보존하는 방향으로 해소. 충돌이 있는 워크트리마다 스폰
+    <agent name="yamato-merge-resolver" claude-model="사다리: opus high → fable low → medium → high" codex-model="사다리: sol medium → high → astra low → medium (계열별 최신 버전)">
+      충돌 헌크를 양쪽 의도를 보존하는 방향으로 해소. 충돌이 있는 워크트리마다 `resolver run` 으로 띄운다.
+      실행 계열은 호스트가 아니라 `resolver runner` 가 정한다
     </agent>
     <agent name="itachi-merge-critic" claude-model="opus" codex-model="gpt-6.1-sol high">
       계획의 모호성·검증되지 않은 전제·되돌릴 수 없는 순서를 지적. 해소 결과도 검토
@@ -50,7 +51,8 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>충돌 해소는 작업 브랜치의 워크트리에서 한다. base 브랜치나 base 워크트리에서 해소하지 않는다.</rule>
     <rule>해소 결과는 diff 를 보여주고 승인받은 뒤에만 push 한다. 해소한 쪽이 스스로 승인하지 않는다 — 비판 서브에이전트도 함께 본다.</rule>
     <rule>해소 서브에이전트가 `escalate` 한 파일은 자동으로 합치지 않는다. 그 PR 을 보류한다.</rule>
-    <rule>같은 PR 의 해소 재시도는 Codex 에서 resolver 사다리 5단계, Claude 에서 최대 2회까지다. 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
+    <rule>같은 PR 의 해소 시도는 실행 계열의 resolver 사다리 4단계까지다(1단계가 첫 시도). 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
+    <rule>resolver 의 실행 계열은 `resolver runner` 로만 정한다. `needsChoice` 일 때만 `references/ask.md` 의 질문 블록으로 한 번 묻고 `--set` 으로 저장한다. 모델 이름을 문서에서 옮겨 적지 않고 `resolver ladder` 가 해석한 값을 쓴다.</rule>
     <rule>이슈 close 는 통합 테스트 뒤에 한다. 순서를 바꾸지 않는다.</rule>
     <rule>merge 전에 PR 본문의 `Closes/Fixes/Resolves #N` 을 제거한다. 두면 merge 순간 자동 close 되어 위 순서가 깨진다. 제거 실패 시 merge 하지 않는다.</rule>
     <rule>CI 가 실패한 PR 은 merge 하지 않는다.</rule>
@@ -153,34 +155,58 @@ skills/issue-merge              # 플러그인 루트 (Claude Code / Codex)
 
 ```text
 claude  agents/shikamaru-merge-analyst.md   (model: opus)
-        agents/yamato-merge-resolver.md     (model: opus)
+        agents/yamato-merge-resolver.md     (지침 원본. 모델은 아래 사다리가 정한다)
         agents/itachi-merge-critic.md       (model: opus)
 codex   agents/shikamaru-merge-analyst.toml (model = "gpt-6.1-terra", effort = "medium")
-        agents/yamato-merge-resolver.toml   (model 없음. 스폰할 때 사다리 단계로 지정)
+        agents/yamato-merge-resolver.toml   (model 없음. 아래 사다리가 정한다)
         agents/itachi-merge-critic.toml     (model = "gpt-6.1-sol", effort = "high")
 ```
 
 analyst 는 판정만 하므로 중간 설정으로 충분하다. critic 은 해소 결과에서 버려진 변경을 찾아야 해서 effort 를 높인다.
 **resolver 는 코드를 고친다.** 잘못 합치면 아무도 모르는 회귀가 남는다.
 
-## Codex resolver 사다리
+## resolver 실행 계열과 사다리
 
-Codex 에서는 resolver 를 낮은 설정에서 시작해, 해소가 실패할 때마다 한 단계씩 올린다.
+resolver 는 호스트의 서브에이전트로 스폰하지 않는다. `resolver run` 이 실행 계열의 CLI(`codex exec` 또는 `claude -p`)로
+`agents/yamato-merge-resolver.md` 의 지침을 붙여 워크트리에서 한 번 돌린다. 그래서 Claude 호스트에서도 codex 로 돌 수 있다.
 
-| 단계 | model | reasoning_effort |
+### 실행 계열 정하기
+
+```bash
+node <skill>/scripts/issue-merge.mjs resolver runner
+```
+
+| 상황 | 결과 |
+| --- | --- |
+| `~/.issue/settings.json` 의 `merge.resolverRunner` 가 있고 그 명령이 설치됨 | 그 계열 (`source: settings`) |
+| 설정값 명령이 설치돼 있지 않음 | 설치된 다른 계열로 진행하고 `warning` 을 보고 (`source: fallback`) |
+| 설정이 없고 `codex`·`claude` 중 하나만 설치됨 | 묻지 않고 그 계열 (`source: only-installed`) |
+| 설정이 없고 둘 다 설치됨 | `needsChoice: true`. `references/ask.md` 3절 형식으로 한 번 묻는다. 권장은 codex |
+| 둘 다 없음 | exit 2. 해소하지 않고 그 PR 을 보류한다 |
+
+답을 받으면 `resolver runner --set codex|claude` 로 저장한다. 이후로는 묻지 않는다.
+설치 여부는 PATH 의 `codex`·`claude` 명령으로 본다. 셸 별칭(`cx`·`cc`)은 보지 않는다.
+
+### 사다리
+
+모델은 버전 없는 계열로 정의한다. 실행 시점에 최신 버전으로 해석되므로 새 버전이 나오면 따로 고치지 않아도 올라간다.
+
+| 단계 | codex | claude |
 | --- | --- | --- |
-| 1 | `gpt-6.1-sol` | `low` |
-| 2 | `gpt-6.1-sol` | `medium` |
-| 3 | `gpt-6.1-sol` | `high` |
-| 4 | `gpt-6-astra` | `low` |
-| 5 | `gpt-6-astra` | `medium` |
+| 1 | sol · `medium` | opus · `high` |
+| 2 | sol · `high` | fable · `low` |
+| 3 | astra · `low` | fable · `medium` |
+| 4 | astra · `medium` | fable · `high` |
 
-`spawn_agent` 를 부를 때마다 `agent_type: "yamato-merge-resolver"` 와 함께 그 단계의 `model`, `reasoning_effort` 를 **반드시 넘긴다.**
-`.toml` 에 model 을 고정하면 `spawn_agent` 의 덮어쓰기가 무시되므로 resolver `.toml` 에는 model 을 적지 않는다.
-넘기지 않으면 부모 세션의 모델을 물려받는다. 단계를 올리는 조건과 넘길 맥락은 `references/merge-plan.md` 5절.
+```bash
+node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 model · effort
+```
 
-Claude 에서는 `opus` 고정이고 모델 사다리가 없다. 재시도는 최대 2회이며 첫 시도가 1단계, 재시도가 2·3단계다.
-재시도 절차는 Codex 와 같다. abort 후 다시 깔고, resolver 를 "2단계 이상" 으로 부르며 이전 출력·해소 diff·실패 사유를 넘긴다.
+- codex 는 `codex debug models` 카탈로그에서 `gpt-<버전>-<계열>` 중 숨김이 아닌 최고 버전을 고른다. 지금은 sol → `gpt-6.2-sol`, astra → `gpt-6.2-astra`.
+  카탈로그를 못 읽거나 계열이 없으면 추측 모델로 돌지 않고 exit 2 로 멈춘다. 그 PR 을 보류하고 사유를 보고한다.
+- claude 는 `opus`·`fable` 별칭을 그대로 넘긴다. CLI 가 별칭을 최신 버전으로 해석한다.
+
+단계를 올리는 조건과 넘길 맥락은 `references/merge-plan.md` 5절.
 
 없으면 설치한다.
 

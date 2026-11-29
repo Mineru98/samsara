@@ -1,0 +1,283 @@
+/**
+ * issue-merge-resolver.mjs — 충돌 해소 서브에이전트(yamato-merge-resolver)를 어느 CLI 로, 어떤 모델로 돌릴지.
+ *
+ *   resolver runner [--set codex|claude]   실행 계열을 정한다 (설정 → 설치 상태 → 사용자 질문)
+ *   resolver ladder [--runner <r>]         사다리 단계별 모델을 실행 시점 최신 버전으로 해석한다
+ *   resolver run --worktree <p> --step <n> --prompt-file <f> --out <f> [--runner <r>] [--dry-run]
+ *                                          해당 단계 모델로 resolver 를 한 번 돌린다
+ *
+ * 실행 계열은 호스트와 무관하다. Claude 호스트에서도 codex 가 설치돼 있으면 codex 로 돈다.
+ * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
+ * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
+ */
+import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { git, run, readIssueSettings, writeIssueSettings } from './issue-common.mjs';
+
+export const RUNNERS = ['codex', 'claude'];
+export const DEFAULT_RUNNER = 'codex';
+
+/** 단계 순서가 곧 재시도 순서다. 계열만 적고 버전은 실행 시점에 정한다. */
+export const LADDERS = {
+  codex: [
+    { family: 'sol', effort: 'medium' },
+    { family: 'sol', effort: 'high' },
+    { family: 'astra', effort: 'low' },
+    { family: 'astra', effort: 'medium' },
+  ],
+  claude: [
+    { family: 'opus', effort: 'high' },
+    { family: 'fable', effort: 'low' },
+    { family: 'fable', effort: 'medium' },
+    { family: 'fable', effort: 'high' },
+  ],
+};
+
+const RESOLVER_AGENT = 'yamato-merge-resolver';
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+/* ------------------------------------------------------------- 실행 계열 */
+
+function isExecutable(file) {
+  try {
+    if (!statSync(file).isFile()) return false;
+    accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** PATH 에서 명령을 찾는다. 셸 별칭(cx·cc)은 보이지 않으므로 실제 명령 이름으로 찾는다. */
+export function findCommand(name, env = process.env) {
+  const exts = process.platform === 'win32' ? (env.PATHEXT || '.EXE;.CMD;.BAT').split(';') : [''];
+  for (const dir of (env.PATH || '').split(path.delimiter)) {
+    if (!dir) continue;
+    for (const ext of exts) {
+      const file = path.join(dir, name + ext);
+      if (isExecutable(file)) return file;
+    }
+  }
+  return null;
+}
+
+export function detectRunners(env = process.env) {
+  return Object.fromEntries(RUNNERS.map((r) => [r, Boolean(findCommand(r, env))]));
+}
+
+function configuredRunner() {
+  const value = readIssueSettings().merge?.resolverRunner;
+  return RUNNERS.includes(value) ? value : null;
+}
+
+/**
+ * 설정 → 설치 상태 순으로 정한다. 둘 다 설치돼 있고 설정이 없을 때만 needsChoice 를 돌려
+ * 호출부가 한 번 묻고 `--set` 으로 저장하게 한다.
+ */
+export function chooseRunner(env = process.env) {
+  const installed = detectRunners(env);
+  const available = RUNNERS.filter((r) => installed[r]);
+  const configured = configuredRunner();
+
+  if (!available.length) {
+    return { runner: null, installed, configured, error: 'codex 와 claude 가 모두 설치돼 있지 않습니다.' };
+  }
+  if (configured && installed[configured]) {
+    return { runner: configured, source: 'settings', installed, configured };
+  }
+  if (configured) {
+    const runner = available[0];
+    return {
+      runner, source: 'fallback', installed, configured,
+      warning: `설정된 ${configured} 가 설치돼 있지 않아 ${runner} 로 진행합니다.`,
+    };
+  }
+  if (available.length === 1) {
+    return { runner: available[0], source: 'only-installed', installed, configured };
+  }
+  return { runner: null, needsChoice: true, choices: RUNNERS, recommended: DEFAULT_RUNNER, installed, configured };
+}
+
+export function setRunner(runner) {
+  if (!RUNNERS.includes(runner)) throw new Error(`알 수 없는 실행 계열: ${runner} (가능: ${RUNNERS.join(', ')})`);
+  const prev = readIssueSettings().merge ?? {};
+  writeIssueSettings({ merge: { ...prev, resolverRunner: runner, decidedAt: new Date().toISOString() } });
+}
+
+/* --------------------------------------------------------- 최신 모델 해석 */
+
+function compareVersion(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/** 카탈로그에서 `gpt-<버전>-<계열>` 중 숨김이 아닌 최고 버전 slug. 없으면 null. */
+export function latestCodexModel(catalog, family) {
+  const pattern = new RegExp(`^gpt-(\\d+(?:\\.\\d+)*)-${family}$`);
+  let best = null;
+  for (const m of catalog?.models ?? []) {
+    const slug = m.slug ?? m.id;
+    const hit = typeof slug === 'string' && slug.match(pattern);
+    if (!hit || m.visibility === 'hide') continue;
+    if (!best || compareVersion(hit[1], best.version) > 0) best = { slug, version: hit[1] };
+  }
+  return best?.slug ?? null;
+}
+
+function codexCatalog() {
+  const r = run('codex', ['debug', 'models'], { timeout: 60_000 });
+  if (r.code !== 0) throw new Error(`codex debug models 실패: ${r.err || r.out}`);
+  try {
+    return JSON.parse(r.out);
+  } catch {
+    throw new Error('codex debug models 출력이 JSON 이 아닙니다.');
+  }
+}
+
+/** 단계별 실제 모델. codex 는 추측 모델로 돌지 않도록 해석에 실패하면 예외를 던진다. */
+export function resolveLadder(runner) {
+  const ladder = LADDERS[runner];
+  if (!ladder) throw new Error(`알 수 없는 실행 계열: ${runner}`);
+  const catalog = runner === 'codex' ? codexCatalog() : null;
+  return ladder.map(({ family, effort }, i) => {
+    const model = runner === 'codex' ? latestCodexModel(catalog, family) : family;
+    if (!model) throw new Error(`codex 카탈로그에 ${family} 계열 모델이 없습니다.`);
+    return { step: i + 1, family, model, effort };
+  });
+}
+
+/* ---------------------------------------------------------------- 실행 */
+
+/** resolver 지침. 플러그인 루트의 agents/ → 홈 설치(claude .md, codex .toml) 순. 모델 설정은 빼고 본문만. */
+export function resolverInstructions() {
+  const candidates = [
+    path.resolve(SCRIPT_DIR, '..', '..', '..', 'agents', `${RESOLVER_AGENT}.md`),
+    path.join(os.homedir(), '.claude', 'agents', `${RESOLVER_AGENT}.md`),
+    path.join(os.homedir(), '.codex', 'agents', `${RESOLVER_AGENT}.toml`),
+  ];
+  const file = candidates.find((f) => existsSync(f));
+  if (!file) throw new Error(`${RESOLVER_AGENT} 지침을 찾지 못했습니다: ${candidates.join(', ')}`);
+  const text = readFileSync(file, 'utf8');
+  if (file.endsWith('.toml')) {
+    const body = text.match(/developer_instructions\s*=\s*"""\n?([\s\S]*?)"""/);
+    if (!body) throw new Error(`${file} 에 developer_instructions 가 없습니다.`);
+    return body[1].trim();
+  }
+  return text.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+}
+
+/** 실행할 명령. stdin 으로 넘길 본문도 함께 돌려준다. */
+export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions, gitDir }) {
+  if (runner === 'codex') {
+    // 링크된 워크트리의 index·merge 상태는 주 저장소 .git 아래에 있어 샌드박스 쓰기 범위에 따로 넣는다.
+    const extra = gitDir ? ['--add-dir', gitDir] : [];
+    return {
+      cmd: 'codex',
+      args: ['exec', '-C', worktree, '-m', model, '-c', `model_reasoning_effort="${effort}"`,
+        '-s', 'workspace-write', ...extra, '-o', out, '-'],
+      input: `${instructions}\n\n# 이번 작업\n\n${prompt}`,
+      cwd: worktree,
+    };
+  }
+  return {
+    cmd: 'claude',
+    args: ['-p', '--model', model, '--effort', effort, '--permission-mode', 'acceptEdits',
+      '--allowedTools', 'Read Edit Write Grep Glob Bash',
+      // resolver 는 커밋·push·merge 를 하지 않는다. 지침만이 아니라 권한으로도 막는다.
+      '--disallowedTools', 'Bash(git commit *),Bash(git push *),Bash(git merge *)',
+      '--append-system-prompt', instructions],
+    input: prompt,
+    cwd: worktree,
+    stdoutTo: out,
+  };
+}
+
+/* ------------------------------------------------------------ 서브커맨드 */
+
+function print(obj, code = 0) {
+  console.log(JSON.stringify(obj, null, 2));
+  process.exit(code);
+}
+
+function runnerOrExit(explicit) {
+  if (explicit) {
+    if (!RUNNERS.includes(explicit)) print({ error: `알 수 없는 실행 계열: ${explicit}` }, 1);
+    return explicit;
+  }
+  const choice = chooseRunner();
+  if (choice.warning) console.error(`! ${choice.warning}`);
+  if (choice.runner) return choice.runner;
+  print({ ...choice, error: choice.error ?? '실행 계열이 정해지지 않았습니다. resolver runner --set <codex|claude> 로 정하세요.' }, 2);
+  return null;
+}
+
+export function cmdResolver(args) {
+  const [action] = args._;
+  try {
+    if (action === 'runner') {
+      if (args.set) setRunner(args.set);
+      const choice = chooseRunner();
+      print(choice, choice.runner || choice.needsChoice ? 0 : 2);
+    }
+    if (action === 'ladder') {
+      const runner = runnerOrExit(args.runner);
+      print({ runner, steps: resolveLadder(runner) });
+    }
+    if (action === 'run') {
+      for (const key of ['worktree', 'step', 'prompt-file', 'out']) {
+        if (!args[key]) print({ error: `--${key} 가 필요합니다.` }, 1);
+      }
+      const runner = runnerOrExit(args.runner);
+      const steps = resolveLadder(runner);
+      const step = steps[Number(args.step) - 1];
+      if (!step) print({ error: `${runner} 사다리는 1~${steps.length} 단계입니다: ${args.step}` }, 1);
+      const worktree = path.resolve(args.worktree);
+      const out = path.resolve(args.out);
+      const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
+      const command = buildCommand(runner, step, {
+        worktree, out, prompt: readFileSync(args['prompt-file'], 'utf8'), instructions: resolverInstructions(),
+        gitDir: gitDir.code === 0 ? gitDir.out : null,
+      });
+      // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
+      const shown = command.args.map((a) => (a === command.input || a.length > 200 ? '<지침>' : a));
+      const summary = { runner, ...step, worktree, out, command: [command.cmd, ...shown] };
+      if (args.dryRun) print({ dryRun: true, ...summary });
+      // resolver 는 커밋하지 않고 merge 상태도 지우지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니
+      // HEAD 와 MERGE_HEAD 를 실행 전후로 비교해 한 번 더 막는다.
+      const state = () => ({
+        head: git(['rev-parse', '--verify', 'HEAD'], { cwd: worktree }),
+        merging: git(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], { cwd: worktree }).code === 0,
+      });
+      const before = state();
+      if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했습니다: ${before.head.err}` }, 2);
+      const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
+      if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
+      const after = state();
+      const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
+      const mergeLost = before.merging && !after.merging;
+      const ok = r.code === 0 && !headChanged && !mergeLost;
+      print({
+        ok, code: r.code, ...summary,
+        headChanged: headChanged || undefined,
+        mergeLost: mergeLost || undefined,
+        headBefore: headChanged || mergeLost ? before.head.out : undefined,
+        error: headChanged || mergeLost
+          ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}습니다. 해소 실패로 세고 `
+            + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 까세요.`
+          : undefined,
+        stderr: r.code === 0 ? undefined : r.err.slice(-2000),
+      }, ok ? 0 : 3);
+    }
+    print({ error: 'Usage: resolver <runner [--set codex|claude] | ladder [--runner <r>] | run --worktree <p> --step <n> --prompt-file <f> --out <f> [--runner <r>] [--dry-run]>' }, 1);
+  } catch (e) {
+    print({ error: e.message }, 2);
+  }
+}
