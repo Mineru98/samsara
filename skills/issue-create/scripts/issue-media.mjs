@@ -348,7 +348,7 @@ export function findAttribution(markdown) {
     if (ATTRIBUTION_LINE_RES.some((re) => re.test(text))) found.push({ line: index + 1, text: line.trim() });
   };
   String(markdown ?? '').split('\n').forEach((line, index) => {
-    const match = line.match(FENCE_RE);
+    const match = line.replace(/\r$/, '').match(FENCE_RE);
     if (fence) {
       // 닫는 펜스는 같은 문자·같거나 긴 길이이고 info string 이 없어야 한다 (CommonMark).
       if (match && match[1][0] === fence[0] && match[1].length >= fence.length && !match[2].trim()) {

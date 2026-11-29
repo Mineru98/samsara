@@ -56,7 +56,7 @@ function main() {
   const apply = argv.includes('--apply');
   const repoIndex = argv.indexOf('--repo');
   const repo = repoIndex >= 0 ? argv[repoIndex + 1] : '{owner}/{repo}';
-  const unknown = argv.filter((arg, index) => arg !== '--apply' && index !== repoIndex && index !== repoIndex + 1);
+  const unknown = argv.filter((arg, index) => arg !== '--apply' && (repoIndex < 0 || (index !== repoIndex && index !== repoIndex + 1)));
   if (unknown.length || !repo) {
     console.error('Usage: node attribution-cleanup.mjs [--apply] [--repo owner/name]');
     process.exit(1);

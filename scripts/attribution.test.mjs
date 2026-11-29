@@ -80,6 +80,7 @@ test('펜스·들여쓰기·접두어 경계 케이스', () => {
     ['들여쓴 코드 블록 예시는 건드리지 않는다', `    ${SESSION}`, 0],
     ['인용·목록 접두어', `> ${SESSION}\n- ${SESSION}`, 2],
     ['CRLF 줄바꿈', `본문\r\n${FOOTERS[0]}\r\n`, 1],
+    ['CRLF 본문의 펜스 안 예시는 남긴다', `\`\`\`text\r\n${FOOTERS[0]}\r\n\`\`\`\r\n${FOOTERS[0]}\r\n`, 1],
     ['Claude 가 아닌 공동 작성자', 'Co-Authored-By: Jane <jane@example.com>', 0],
   ];
   for (const { skill, media } of copies) {
