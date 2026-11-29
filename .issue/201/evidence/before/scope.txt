@@ -1,0 +1,15 @@
+픽스처: 이슈 본문·이슈 코멘트·PR 리뷰 본문·리뷰 코멘트·릴리즈 노트에 attribution 줄 1개씩 (총 5곳)
+
+$ node attribution-cleanup.mjs --repo o/r
+exit=0
+--- stdout
+issue   #1  https://github.com/o/r/issues/1
+    3행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+comment comment 10  https://github.com/o/r/issues/1#issuecomment-10
+    2행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+FOUND=2
+(dry-run) 아무것도 바꾸지 않았다. 승인받은 뒤 --apply 로 다시 실행한다.
+--- gh 호출
+api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_request != null), body}
+api --paginate repos/o/r/issues/comments?per_page=100 --jq .[] | {id, url: .html_url, body}
+
