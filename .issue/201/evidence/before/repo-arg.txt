@@ -1,0 +1,23 @@
+$ node attribution-cleanup.mjs --repo --apply
+exit=0
+--- stdout
+FOUND=0
+APPLIED=0
+--- gh 호출
+api --paginate repos/--apply/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_request != null), body}
+api --paginate repos/--apply/issues/comments?per_page=100 --jq .[] | {id, url: .html_url, body}
+
+$ node attribution-cleanup.mjs --repo
+exit=1
+--- stderr
+Usage: node attribution-cleanup.mjs [--apply] [--repo owner/name]
+--- gh 호출
+(없음)
+
+$ node attribution-cleanup.mjs --repo 
+exit=1
+--- stderr
+Usage: node attribution-cleanup.mjs [--apply] [--repo owner/name]
+--- gh 호출
+(없음)
+

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 201,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "ec775794d4815fb0e39f039ce2a039e483057428",
+  "reviewedSha": "989b530e365e74a119d27c604df88a457a39b3f0",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/attribution-cleanup.mjs",
+      "start_line": 51,
+      "end_line": 59,
+      "category": "performance",
+      "severity": "low",
+      "content": "리뷰 목록을 PR마다 spawnSync로 gh api를 한 번씩 순차 호출하므로 PR이 수백 개인 저장소에서는 호출 수가 PR 수에 비례해 늘어나 dry-run 검색만으로도 매우 느려진다(GraphQL 일괄 조회 등 고려)."
+    },
+    {
+      "path": "skills/issue-create/scripts/attribution-cleanup.mjs",
+      "start_line": 49,
+      "end_line": 56,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "PR 번호를 표시용 문자열 ref('#N')에서 pr.ref.slice(1)로 역파싱해 API 경로를 만들고 있어 ref 형식이 바뀌면 리뷰 경로가 조용히 깨지므로 issues 대상에 number 필드를 따로 보존해 쓰는 편이 안전하다."
+    },
+    {
+      "path": "skills/issue-create/scripts/attribution-cleanup.mjs",
+      "start_line": 94,
+      "end_line": 94,
+      "category": "style",
+      "severity": "low",
+      "content": "kind 열을 padEnd(7)로 맞추는데 새로 추가된 'review-comment'(14자)는 폭을 넘어 dry-run 출력의 열 정렬이 깨진다."
+    },
+    {
+      "path": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+      "start_line": 12,
+      "end_line": 52,
+      "category": "test",
+      "severity": "low",
+      "content": "가짜 gh가 --jq를 해석하지 않고 이미 투영된 픽스처를 돌려주므로 새로 추가한 jq 투영식('{id, url: .html_url, body}')이 실제 API 응답 필드와 맞는지는 테스트로 검증되지 않는다."
+    }
+  ]
+}
