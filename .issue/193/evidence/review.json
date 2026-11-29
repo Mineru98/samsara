@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 193,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "ec775794d4815fb0e39f039ce2a039e483057428",
+  "reviewedSha": "f7d7ab9dad2b846ca5434ce7f6077b1b12b58c80",
+  "coverage": {
+    "total_files": 1,
+    "reviewed_files": 1,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "agents/shikamaru-merge-analyst.toml",
+      "start_line": 52,
+      "end_line": 52,
+      "category": "documentation",
+      "severity": "low",
+      "content": "`ciGate` 가 `ask` 인 경우도 `recommendation: \"merge\"` 를 금지하는데, inventory.md 의 `CI 판정` 은 ask 를 사용자 질문(\"CI 없음 · 이번만\" 등)으로 해소해 merge 를 진행할 수 있게 한다. 분석가가 `ask` 에서 `hold` 로 적으면 호출자가 사용자 답변 뒤에 이를 뒤집어야 하는지 불분명하다. 또한 PR 이 없어 `ciGate: null` 인 워크트리도 일괄 merge 금지가 된다. 의도라면 `ask` 는 `hold` 대신 '질문 후 판정' 임을 reasons 등에 표기하라고 한 줄 보강하는 편이 안전하다. 기능상 결함은 아니며 .md 와는 문구가 동일해 동기화는 맞다."
+    }
+  ]
+}
