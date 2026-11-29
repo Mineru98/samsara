@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ISSUE_START_PHASES } from '../skills/issue-start/scripts/issue-start-phase.mjs';
+import { canonicalJsonBytes } from '../skills/issue-start/scripts/issue-phase-contract.mjs';
 
 /*
  * 이슈 #187. Claude Code attribution 푸터·세션 링크는 GitHub 본문과 커밋 메시지에 남기지 않는다.
@@ -56,7 +58,8 @@ test('attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문�
     assert.ok(text.includes(FENCED), `issue-${skill}: 펜스 안 예시가 지워졌다`);
     assert.ok(text.includes(PROSE), `issue-${skill}: 설명 문장이 지워졌다`);
     assert.equal(media.findAttribution(text).length, 0, `issue-${skill}`);
-    assert.ok(text.endsWith('```\n'), `issue-${skill}: 끝 공백 정리`);
+    const tail = FOOTERS.length + 2;
+    assert.equal(text, `## 배경\n\n${PROSE}\n\n${FENCED}${'\n'.repeat(tail)}`, `issue-${skill}: 푸터 외의 줄은 그대로`);
     const clean = `## 배경\n\n${PROSE}\n\n${FENCED}\n`;
     assert.equal(media.stripAttribution(clean).text, clean, `issue-${skill}: 푸터 없는 본문은 그대로`);
   }
@@ -76,7 +79,7 @@ test('리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시�
 test('펜스·들여쓰기·접두어 경계 케이스', () => {
   const cases = [
     ['info string 있는 줄은 펜스를 닫지 않는다', `\`\`\`\n\`\`\`js\nx\n\`\`\`\n${SESSION}`, 1],
-    ['닫히지 않은 펜스 뒤 푸터도 잡는다', `\`\`\`\nx\n${SESSION}`, 1],
+    ['닫히지 않은 펜스의 내용도 남긴다', `\`\`\`\nx\n${SESSION}`, 0],
     ['들여쓴 코드 블록 예시는 건드리지 않는다', `    ${SESSION}`, 0],
     ['인용·목록 접두어', `> ${SESSION}\n- ${SESSION}`, 2],
     ['CRLF 줄바꿈', `본문\r\n${FOOTERS[0]}\r\n`, 1],
@@ -86,6 +89,26 @@ test('펜스·들여쓰기·접두어 경계 케이스', () => {
   for (const { skill, media } of copies) {
     for (const [name, body, count] of cases) {
       assert.equal(media.findAttribution(body).length, count, `issue-${skill}: ${name}`);
+    }
+  }
+});
+
+test('인용과 목록의 펜스 안 예시 및 푸터 외의 바이트를 보존한다', () => {
+  const examples = [
+    ['> ```', `> ${SESSION}`, '> ```'],
+    ['> > ```', `> > ${SESSION}`, '> > ```'],
+    ['10. ```', `    ${SESSION}`, '    ```'],
+    ['- 예시', '  ~~~', `  ${SESSION}`, '  ~~~'],
+    ['> - ```', `>   ${SESSION}`, '>   ```'],
+    ['- > ```', `  > ${SESSION}`, '  > ```'],
+    ['> ```', `> ${SESSION}`],
+  ];
+  for (const { skill, media } of copies) {
+    for (const example of examples) {
+      const excerpt = [...example, '', '본문  ', ''].join('\r\n');
+      const { text, removed } = media.stripAttribution(excerpt + SESSION);
+      assert.deepEqual(removed, [{ line: example.length + 3, text: SESSION }], `issue-${skill}: ${example[0]}`);
+      assert.equal(text, excerpt);
     }
   }
 });
@@ -121,4 +144,43 @@ test('guard --message 는 attribution 줄이 든 커밋 메시지를 막는다',
   assert.equal(bad.code, 3);
   assert.equal(JSON.parse(bad.out).checks.noAttribution, false);
   assert.equal(JSON.parse(guard('feat(x): 요약').out).checks.noAttribution, true);
+});
+
+test('issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다', (t) => {
+  const workspace = mkdtempSync(path.join(os.tmpdir(), 'attribution-phase-'));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  const baseCheckout = path.join(workspace, 'base');
+  const issueWorktree = path.join(workspace, 'issue-59');
+  mkdirSync(baseCheckout);
+  mkdirSync(issueWorktree);
+  const commentFile = path.join(issueWorktree, 'comment.md');
+  const branch = 'feat/59-x';
+  const phaseId = 'issue-start.comment';
+  const completedPhases = ISSUE_START_PHASES.slice(0, ISSUE_START_PHASES.indexOf(phaseId));
+  const request = path.join(workspace, 'request.json');
+  writeFileSync(request, canonicalJsonBytes({
+    apiVersion: 'issue-phase/v1', contractId: 'issue-start-phase-api-v1', phaseId,
+    checkpoint: { id: `${phaseId}:${completedPhases.length}`, owner: 'issue-start', attempt: 1 },
+    state: {
+      issue: 59, baseCheckout, issueWorktree, branch, completedPhases, beforeCaptured: true,
+      implementationCommitted: true, evidenceCommitted: true, evidencePushed: true,
+      commentPublished: false, baseSynced: false,
+    },
+    input: {
+      baseDirty: false, issueBody: 'issue', classification: 'neither', planPath: path.join(baseCheckout, 'plan.md'),
+      intendedWorktree: issueWorktree, intendedBranch: branch, commitMessage: 'fix: 요약', baseBranch: 'main',
+      beforeArtifact: path.join(issueWorktree, 'before'), afterArtifact: path.join(issueWorktree, 'after'), commentFile,
+    },
+    effectResult: null,
+  }));
+  const effect = (comment) => {
+    writeFileSync(commentFile, comment);
+    const result = run(baseCheckout, 'node', [script('start', 'issue-start.mjs'), 'phase', '--request', request]);
+    assert.equal(result.code, 3, result.err);
+    return JSON.parse(result.out);
+  };
+  const blocked = effect(BODY);
+  assert.equal(blocked.data.reason, 'COMMENT_ATTRIBUTION');
+  assert.equal(blocked.proposedEffect, null);
+  assert.equal(effect(FENCED).proposedEffect.type, 'tracker-comment');
 });

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 184,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "644dea61892bdf4b4611a3c7f2c0ca1898deed1b",
+  "reviewedSha": "2f03b9abafce55dc56e15da4911112a0780ebc32",
+  "coverage": {
+    "total_files": 4,
+    "reviewed_files": 4,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs",
+      "start_line": 43,
+      "end_line": 45,
+      "category": "test",
+      "severity": "low",
+      "content": "approvedHeads 는 batch 와 동일한 내용으로만 만들어져 approvedHeads.has(pr) 는 항상 true, approvedHeads.get(pr) 는 항상 head 와 같다. 즉 mergeApproved 가 상수 true 라 '일부만 승인' 경로(승인에서 빠진 PR → MERGE_APPROVAL_REQUIRED, proposedEffect null)는 검증되지 않는다. batch 의 부분 집합으로 approvedHeads 를 만들어 제외된 PR 이 hold 되는지 함께 단언하면 Map 이 의미를 갖고 문서의 '일부만 승인' 규칙까지 덮는다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs",
+      "start_line": 41,
+      "end_line": 53,
+      "category": "test",
+      "severity": "low",
+      "content": "테스트명은 '한 번의 일괄 승인'과 'head 가 바뀐 PR 만 재승인'을 주장하지만, phase API 의 mergeApproved 는 PR 별 boolean 이라 테스트는 PR 마다 mergeApproved:true 를 넣어 각각 호출할 뿐 승인 횟수(1회)를 관찰하지 않는다. 또 head-changed 케이스는 staleMergeCode 의 STALE_HEAD hold 만 확인하며 재승인 흐름은 검증하지 않는다. 동작상 문제는 아니나, 테스트명/주석을 '승인 head 고정과 STALE_HEAD 격리' 수준으로 맞추거나 한계를 명시하는 편이 정확하다."
+    }
+  ]
+}

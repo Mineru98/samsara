@@ -1,0 +1,51 @@
+# 가짜 gh: 이슈 #185 CLOSED, PR MERGED. 임시 저장소의 워크트리 feat/185-x
+
+## 1) 조건 충족 → auto: true (지우지 않음)
+$ issue-merge.mjs cleanup --worktree <wt> --branch feat/185-x --dry-run
+{
+  "dryRun": true,
+  "worktree": "<tmp>/wt",
+  "branch": "feat/185-x",
+  "issue": "185",
+  "issueState": "CLOSED",
+  "prState": "MERGED",
+  "dirty": [],
+  "autoProceed": true,
+  "auto": true,
+  "askReasons": []
+}
+worktree 존재: yes
+
+## 2) 미커밋 변경 → auto: false
+{
+  "dryRun": true,
+  "worktree": "<tmp>/wt",
+  "branch": "feat/185-x",
+  "issue": "185",
+  "issueState": "CLOSED",
+  "prState": "MERGED",
+  "dirty": [
+    "?? wip.txt"
+  ],
+  "autoProceed": true,
+  "auto": false,
+  "askReasons": [
+    "미커밋 변경 있음"
+  ]
+}
+
+## 3) ~/.issue/settings.json {"merge":{"autoProceed":false}} → auto: false
+{
+  "dryRun": true,
+  "worktree": "<tmp>/wt",
+  "branch": "feat/185-x",
+  "issue": "185",
+  "issueState": "CLOSED",
+  "prState": "MERGED",
+  "dirty": [],
+  "autoProceed": false,
+  "auto": false,
+  "askReasons": [
+    "merge.autoProceed 가 false"
+  ]
+}

@@ -23,25 +23,28 @@
  *
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
-import { mkdirSync, existsSync, rmSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync, existsSync, rmSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase,
+  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings,
   inferIssue, listWorktrees, listEvidence, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase } from './issue-merge-phase.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
+import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
+import { findAttribution } from './issue-media.mjs';
 
-const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|merge|close|unblocked|status|cleanup> [options]
+const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|status|cleanup> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
   preflight --branch <b> [--onto <commit>]
   resolve --worktree <path> [--continue [--push] | --abort]
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
   resolver runner [--set codex|claude]
   resolver ladder [--runner codex|claude]
   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
@@ -49,7 +52,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   close --issue <n> [--comment-file <f>]
   unblocked --issue <n>
   status <n> <open|plan|in-process|review|close>
-  cleanup --worktree <path> [--branch <name>]
+  cleanup --worktree <path> [--branch <name>] [--dry-run]
 
   --base <branch>   기준 브랜치 고정`;
 
@@ -65,6 +68,7 @@ function cmdInventory(args) {
   const tracker = createTracker(root);
   const trackerAuth = tracker.auth().ok;
   const ghAuth = gitHost.auth().ok;
+  const noCi = readNoCi(root);
 
   const seen = listWorktrees(root)
     // base 워크트리(주 체크아웃)와 이 스크립트가 만든 보조 트리는 통합 대상이 아니다.
@@ -116,6 +120,7 @@ function cmdInventory(args) {
         issueUrl: null,
         pr: null,
         checks: null,
+        ciGate: null,
         evidence: {
           dir: key ? evidenceRel(root, key) : null,
           before: evidence.filter((f) => phase(f) === 'before').length,
@@ -141,7 +146,10 @@ function cmdInventory(args) {
       // PR 은 코드 호스트 소관이다. 트래커가 Jira 여도 여기는 GitHub 을 본다.
       if (ghAuth && w.branch) {
         item.pr = gitHost.prForBranch(w.branch);
-        if (item.pr) item.checks = gitHost.prChecks(item.pr.number);
+        if (item.pr) {
+          item.checks = gitHost.prChecks(item.pr.number);
+          item.ciGate = ciGate(item.checks, noCi);
+        }
       }
 
       return item;
@@ -158,6 +166,7 @@ function cmdInventory(args) {
   console.log(JSON.stringify({
     repoRoot: root,
     baseBranch: base,
+    noCi,
     currentBranch: currentBranch(),
     provider: tracker.provider,
     trackerAuth,
@@ -445,8 +454,8 @@ function cmdResolve(args) {
       }
     }
     console.log(JSON.stringify({
-      committed: true, worktree: wt, branch, pushed,
-      note: pushed === null ? '아직 push 하지 않았습니다. 승인 후 --continue --push 로 올리세요.' : null,
+      committed: true, worktree: wt, branch, pushed, autoProceed: autoProceed(),
+      note: pushed === null ? '아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 --continue --push 로 올리세요.' : null,
     }, null, 2));
     return;
   }
@@ -521,8 +530,8 @@ const MERGE_HINT = {
   unknown: 'gh pr checks 와 gh pr view 로 확인하세요.',
 };
 
-function prHead(root, number) {
-  const result = run('gh', ['pr', 'view', String(number), '--json', 'headRefName,headRefOid'], { cwd: root });
+function prDetails(root, number) {
+  const result = run('gh', ['pr', 'view', String(number), '--json', 'headRefName,headRefOid,baseRefOid,title,body,commits'], { cwd: root });
   if (result.code !== 0) {
     fail('PR head branch 조회 실패: ' + (result.err || result.out));
   }
@@ -533,7 +542,27 @@ function prHead(root, number) {
     fail('PR head branch 응답이 JSON이 아닙니다.');
   }
   if (!data.headRefName) fail('PR head branch가 비어 있어 merge하지 않습니다.');
-  return { ref: data.headRefName, sha: data.headRefOid || null };
+  if (typeof data.title !== 'string' || typeof data.body !== 'string' || !Array.isArray(data.commits)) {
+    fail('PR 제목, 본문 또는 커밋 메시지를 확인할 수 없어 merge하지 않습니다.');
+  }
+  return data;
+}
+
+const GH_PR_VIEW_COMMIT_LIMIT = 100;
+
+function prCommitMessages(root, pr) {
+  if (pr.commits.length < GH_PR_VIEW_COMMIT_LIMIT) {
+    return pr.commits.map(({ messageHeadline, messageBody }) => `${messageHeadline}\n\n${messageBody}`);
+  }
+  const commitOid = /^[a-f0-9]{40}$/i;
+  if (!commitOid.test(pr.baseRefOid) || !commitOid.test(pr.headRefOid)) {
+    fail('PR의 전체 커밋 메시지를 확인할 수 없어 merge하지 않습니다.');
+  }
+  const messages = git(['log', '--format=%B%x00', `${pr.baseRefOid}..${pr.headRefOid}`], { cwd: root });
+  if (messages.code !== 0) {
+    fail('PR의 전체 커밋 메시지를 읽을 수 없습니다. 기본 브랜치와 PR 브랜치를 fetch한 뒤 다시 실행하세요.');
+  }
+  return messages.out.split('\0');
 }
 
 function reportMergeFailure(pr, method, reason, head) {
@@ -556,8 +585,8 @@ function cmdMerge(args) {
   }
 
   // 증거 URL 이 브랜치에 의존할 수 있으므로 --delete-branch 를 붙이지 않는다.
-  const head = prHead(root, args.pr);
-  const issue = inferIssue(head.ref);
+  const pr = prDetails(root, args.pr);
+  const issue = inferIssue(pr.headRefName);
   if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
   const evidence = listEvidence(root, issue);
   const hasBefore = evidence.some((file) => file.includes('/before/'));
@@ -578,9 +607,13 @@ function cmdMerge(args) {
   });
   if (!guard.ok) fail('merge 온톨로지 guard 실패: ' + guard.error);
 
-  const heads = { expectedHead: args.head, currentHead: head.sha };
-  if (head.sha && head.sha !== args.head) {
+  const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
+  if (pr.headRefOid && pr.headRefOid !== args.head) {
     reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', heads);
+  }
+  const sources = [pr.title, pr.body, ...prCommitMessages(root, pr)];
+  if (sources.some((source) => findAttribution(source).length > 0)) {
+    fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
   }
   const r = gitHost.prMerge(args.pr, method, { matchHead: args.head });
   if (!r.ok) reportMergeFailure(args.pr, method, r.err || r.out, heads);
@@ -591,13 +624,17 @@ function cmdMerge(args) {
 
 function cmdClose(args) {
   if (!args.issue) fail('--issue <번호> 가 필요합니다.');
+  const commentFile = args['comment-file'];
+  if (commentFile && findAttribution(readFileSync(commentFile, 'utf8')).length) {
+    fail('close 코멘트에 attribution 줄이 있습니다. 해당 줄을 제거한 뒤 다시 실행하세요.');
+  }
   const tracker = createTracker(repoRoot());
   if (!args['no-status']) {
     const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
     if (!status.ok) fail(`status:close 전환 실패: ${status.err}`);
   }
-  if (args['comment-file']) {
-    const c = tracker.issueComment(args.issue, args['comment-file']);
+  if (commentFile) {
+    const c = tracker.issueComment(args.issue, commentFile);
     if (!c.ok) fail(`이슈 코멘트 실패: ${c.err}`);
   }
   const r = tracker.issueClose(args.issue);
@@ -623,10 +660,46 @@ function cmdUnblocked(args) {
 
 /* ---------------------------------------------------------------- cleanup */
 
+/** `~/.issue/settings.json` 의 `merge.autoProceed`. 명시적으로 false 일 때만 끈다. */
+function autoProceed() {
+  return readIssueSettings().merge?.autoProceed !== false;
+}
+
+function cleanupFacts(root, wt, branch) {
+  const issue = branch ? inferIssue(branch) : null;
+  const tracker = createTracker(root);
+  const view = issue && tracker.auth().ok ? tracker.issueView(issue) : null;
+  const pr = branch && gitHost.auth().ok ? gitHost.prForBranch(branch) : null;
+  const status = git(['status', '--porcelain'], { cwd: wt });
+  const dirty = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
+  const here = realpathSync(process.cwd());
+  const real = realpathSync(wt);
+  const current = here === real || here.startsWith(real + path.sep);
+  const askReasons = [
+    !autoProceed() && 'merge.autoProceed 가 false',
+    !view && '이슈 상태를 확인하지 못함',
+    view && view.state !== 'CLOSED' && '이슈가 열려 있음',
+    pr?.state !== 'MERGED' && 'PR 이 merge 되지 않음',
+    dirty === null && '작업 트리 상태를 읽지 못함',
+    dirty?.length && '미커밋 변경 있음',
+    current && '현재 작업 중인 워크트리',
+  ].filter(Boolean);
+  return {
+    dryRun: true, worktree: wt, branch: branch ?? null, issue,
+    issueState: view?.state ?? null, prState: pr?.state ?? null, dirty,
+    autoProceed: autoProceed(), auto: askReasons.length === 0, askReasons,
+  };
+}
+
 function cmdCleanup(args) {
   const root = repoRoot();
   if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
   const wt = path.resolve(args.worktree);
+  if (args.dryRun) {
+    if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
+    console.log(JSON.stringify(cleanupFacts(root, wt, args.branch ?? currentBranch(wt)), null, 2));
+    return;
+  }
 
   const r = git(['worktree', 'remove', args.force ? '--force' : '--', wt].filter(Boolean), { cwd: root });
   const removed = r.code === 0;
@@ -658,9 +731,10 @@ const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status',
 const ALLOWED_OPTIONS = {
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status'],
-  cleanup: ['worktree', 'branch', 'force'],
+  cleanup: ['worktree', 'branch', 'force', 'dry-run'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
+  ci: ['set'],
 };
 if (ALLOWED_OPTIONS[sub]) {
   const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
@@ -678,6 +752,7 @@ switch (sub) {
   case 'preflight': cmdPreflight(args); break;
   case 'resolve': cmdResolve(args); break;
   case 'resolver': cmdResolver(args); break;
+  case 'ci': cmdCi(args); break;
   case 'merge': cmdMerge(args); break;
   case 'close': cmdClose(args); break;
   case 'unblocked': cmdUnblocked(args); break;

@@ -1,0 +1,5 @@
+ciGate 모듈: issue-merge-ci.mjs 있음
+zero     prChecks=none  noCi=true→no-checks  noCi=false→hold  noCi=null→ask
+fail     prChecks=fail  noCi=true→hold  noCi=false→hold  noCi=null→hold
+timeout  prChecks=fail  noCi=true→hold  noCi=false→hold  noCi=null→hold
+error    prChecks=null  noCi=true→hold  noCi=false→hold  noCi=null→hold

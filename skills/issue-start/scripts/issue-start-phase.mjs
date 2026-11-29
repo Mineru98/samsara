@@ -13,6 +13,7 @@ import {
   phaseApprovalId,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
+import { findAttribution } from './issue-media.mjs';
 
 export const ISSUE_START_PHASE_CONTRACT_ID = 'issue-start-phase-api-v1';
 export const ISSUE_START_PHASES = Object.freeze([
@@ -442,6 +443,11 @@ const precondition = (request) => {
     && !request.state.implementationCommitted) return 'IMPLEMENTATION_COMMIT_REQUIRED';
   if (request.phaseId === 'issue-start.comment' && !request.state.evidencePushed) {
     return 'EVIDENCE_PUSH_REQUIRED';
+  }
+  if (request.phaseId === 'issue-start.comment' && request.effectResult === null
+    && existsSync(request.input.commentFile)
+    && findAttribution(readFileSync(request.input.commentFile, 'utf8')).length > 0) {
+    return 'COMMENT_ATTRIBUTION';
   }
   if (request.phaseId === 'issue-start.sync-base' && !request.state.commentPublished) {
     return 'COMMENT_REQUIRED';

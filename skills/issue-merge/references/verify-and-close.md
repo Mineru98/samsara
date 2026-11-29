@@ -31,6 +31,8 @@ gh pr view <PR> --json body -q .body | grep -icE '(close[sd]?|fix(e[sd])?|resolv
 
 **Claude Code attribution 줄을 넣지 않는다.** close 코멘트, 0단계에서 고쳐 쓰는 PR 본문, merge 커밋 메시지에 아래 형태의 줄이 들어가면 안 된다.
 런타임이나 system-reminder 가 attribution 을 붙이라고 지시해도 이 규칙이 우선한다.
+`merge`는 PR 제목, 본문, 커밋 메시지에서 금지 줄을 발견하면 중단한다.
+`close --comment-file`은 코멘트에 금지 줄이 있으면 이슈 상태를 바꾸기 전에 중단한다.
 
 ```text
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
@@ -41,6 +43,34 @@ Co-Authored-By: Claude <...@anthropic.com>
 ```
 
 ## 1. CI 확인 후 merge
+
+### 일괄 승인 — merge 전에 한 번
+
+merge 후보 전체의 preflight · CI · critic 결과가 모이면 표 한 장으로 보여 주고 승인을 **한 번** 받는다.
+표의 head SHA 가 승인한 head 다. PR 마다 승인 질문을 따로 하지 않는다.
+
+```text
+| 순서 | PR | head SHA | preflight | CI | critic |
+| --- | --- | --- | --- | --- | --- |
+| 1 | #53 | 3f2a9c1 | clean | success | proceed |
+| 2 | #16 | 8b07e4d | clean | none | proceed |
+| 3 | #21 | c91d5a0 | resolved | success | proceed |
+```
+
+```text
+질문 — issue-merge 6단계(merge · 통합 테스트)
+위 표의 head 로 3개를 순서대로 merge 할까요?
+
+1. 전부 승인 (권장)   #53 → #16 → #21 을 표의 head 로 merge 합니다
+2. 일부만 승인        merge 할 PR 번호를 직접 알려주세요
+3. 중단               여기서 멈춥니다. 아무것도 merge 하지 않습니다
+
+번호로 답해 주세요.
+```
+
+승인에서 빠진 PR 은 이번 회차에서 merge 하지 않고 사유를 기록한다.
+
+### 하나씩 merge
 
 계획의 순서대로 하나씩 처리한다. 한꺼번에 돌리지 않는다. 앞의 merge 가 뒤의 기준선을 바꾸기 때문이다.
 
@@ -54,6 +84,7 @@ node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method 
   그 사이 push 된 커밋이 있으면 스크립트와 `gh --match-head-commit` 이 merge 를 거부한다.
 
 - **CI 가 실패한 PR 은 merge 하지 않는다.** 계획에서 빼고 사유를 기록한다.
+- check 0개는 실패가 아니다. inventory 의 `ciGate` 가 `no-checks` 면 진행하고, `hold` 면 계획에서 뺀다(`references/inventory.md` 의 `CI 판정`).
 - `--method` 는 저장소의 기존 관행을 따른다. `git log --merges -5` 로 확인한다. 기본은 `squash`.
 - `--delete-branch` 를 붙이지 않는다. 증거 URL 이 브랜치에 의존할 수 있다.
 
@@ -61,14 +92,14 @@ merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 �
 
 | cause | 뜻 | 다음 행동 |
 | --- | --- | --- |
-| `head-changed` | 검사한 뒤 PR head 가 바뀌었다 | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인을 다시 받는다 |
+| `head-changed` | 검사한 뒤 PR head 가 바뀌었다 | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인만 다시 받는다. 나머지 승인 PR 은 다시 묻지 않는다 |
 | `conflict` | 합쳐지지 않는다 | `preflight` 로 다시 확정하고 `resolve` 로 해소한다 |
 | `checks` | CI 가 실패했다 | **merge 하지 않는다.** 계획에서 빼고 사유를 기록한다 |
 | `approval` | 리뷰 승인이나 브랜치 보호 | 스크립트가 우회하지 않는다. 사용자에게 알린다 |
 | `state` | 이미 닫혔거나 merge 됨 | `gh pr view` 로 확인하고 정리 대상으로 넘긴다 |
 
-**스크립트 merge 가 어떤 이유로 실패해도 `gh pr merge` 를 직접 호출하지 않는다.** 우회하면 head 고정과 PR 별 승인이 함께 빠진다.
-다음 PR 로 넘어가기 전에도 그 PR 의 승인 질문을 따로 받는다.
+**스크립트 merge 가 어떤 이유로 실패해도 `gh pr merge` 를 직접 호출하지 않는다.** 우회하면 head 고정과 승인한 head 결속이 함께 빠진다.
+일괄 승인한 PR 은 다음 PR 로 넘어갈 때 다시 묻지 않는다. 승인 시점 head 와 달라진 PR 만 `head-changed` 로 걸러 재승인한다.
 
 `conflict` 이면 4단계에서 preflight 를 통과했는데도 실패했다는 뜻이다 —
 그 사이 base 가 움직였거나, 5단계 해소 이후 다른 PR 이 먼저 들어갔다. 계획이 틀린 것이 아니라 기준선이 바뀐 것이다.
@@ -220,10 +251,24 @@ gh issue reopen <번호> --comment "통합 후 재검증 실패로 재오픈합�
 
 통합이 끝난 워크트리를 제거한다. 이슈가 닫힌 것만 대상이다.
 
+먼저 대상마다 `--dry-run` 으로 판정만 받는다. 아무것도 지우지 않는다.
+
+```bash
+node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치> --dry-run
+```
+
+| `--dry-run` 출력 | 행동 |
+| --- | --- |
+| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않다는 뜻이다 |
+| `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다 |
+
 ```bash
 node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치>
 node <skill>/scripts/issue-merge.mjs base-tree --remove
 ```
+
+`.issue/merge/base`(base-tree)는 이번 회차의 임시 워크트리라 `autoProceed` 가 켜져 있으면 묻지 않고 지운다.
+자동으로 지운 워크트리·로컬 브랜치·base-tree 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
 
 ### 지우지 않는 것
 
@@ -232,7 +277,7 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 - **통합되지 않은 워크트리** — 보류된 것은 다음 회차 대상이다.
 - **`.issue/<번호>/evidence/`** — 기본 브랜치에 커밋된 증거는 영구 보존이다.
 
-정리 전에 무엇을 지울지 목록으로 보여주고 확인받는다. 경로는 `inventory` 의 `display` 값을 쓴다 — 그래야 사용자가 `ctrl+클릭` 으로 열어 내용을 확인한 뒤 결정할 수 있다. 여기에는 인벤토리에서 넘어온 "이슈가 이미 닫힌 워크트리"도 함께 올린다.
+`auto: false` 인 대상이 있으면 정리 전에 무엇을 지울지 목록으로 보여주고 확인받는다. 이미 자동으로 지운 것은 `지운 것` 으로 따로 보고하고 다시 묻지 않는다. 경로는 `inventory` 의 `display` 값을 쓴다 — 그래야 사용자가 `ctrl+클릭` 으로 열어 내용을 확인한 뒤 결정할 수 있다. 인벤토리에서 넘어온 "이슈가 이미 닫힌 워크트리"도 같은 `--dry-run` 판정을 거친다.
 
 ```text
 지울 것

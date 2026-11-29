@@ -334,41 +334,59 @@ const ATTRIBUTION_LINE_RES = [
   /^(?:\[[^\]]*\]\()?<?https?:\/\/claude\.ai\/code\/session_[\w-]+\/?>?\)?\.?$/i,
   /^Co-Authored-By:\s*Claude\b[^<]*<[^>\s]*@anthropic\.com>$/i,
 ];
-// 인용(`>`)·목록(`-` `*` `+` `1.`) 접두어는 벗겨 내고 본다.
-const LINE_PREFIX_RE = /^(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?/;
+const QUOTE_PREFIX_RE = /^ {0,3}>[ \t]?/;
+const LIST_PREFIX_RE = /^ {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S)/;
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const INDENTED_CODE_RE = /^(?: {4}|\t)/;
 
+function continuedContainers(line, containers) {
+  let depth = 0;
+  let text = line;
+  for (const indent of containers) {
+    if (indent === null) {
+      const quote = text.match(QUOTE_PREFIX_RE);
+      if (!quote) break;
+      text = text.slice(quote[0].length);
+    } else {
+      if (text.trim() && !text.startsWith(indent)) break;
+      text = text.slice(indent.length);
+    }
+    depth++;
+  }
+  return { depth, text };
+}
+
 export function findAttribution(markdown) {
   const found = [];
+  let containers = [];
   let fence = null;
-  let fenced = [];
-  const check = (line, index) => {
-    const text = line.trim().replace(LINE_PREFIX_RE, '').trim();
-    if (ATTRIBUTION_LINE_RES.some((re) => re.test(text))) found.push({ line: index + 1, text: line.trim() });
-  };
-  String(markdown ?? '').split('\n').forEach((line, index) => {
-    const match = line.replace(/\r$/, '').match(FENCE_RE);
-    if (fence) {
-      // 닫는 펜스는 같은 문자·같거나 긴 길이이고 info string 이 없어야 한다 (CommonMark).
+  for (const [index, line] of String(markdown ?? '').split('\n').entries()) {
+    let { depth, text } = continuedContainers(line.replace(/\r$/, ''), containers);
+    if (fence && depth === containers.length) {
+      const match = text.match(FENCE_RE);
       if (match && match[1][0] === fence[0] && match[1].length >= fence.length && !match[2].trim()) {
         fence = null;
-        fenced = [];
-      } else {
-        fenced.push([line, index]);
       }
-      return;
+      continue;
     }
-    if (match) {
+    fence = null;
+    containers = containers.slice(0, depth);
+    for (;;) {
+      const quote = text.match(QUOTE_PREFIX_RE);
+      const list = quote ? null : text.match(LIST_PREFIX_RE);
+      const prefix = quote ?? list;
+      if (!prefix) break;
+      containers.push(quote ? null : ' '.repeat(prefix[0].length));
+      text = text.slice(prefix[0].length);
+    }
+    const match = text.match(FENCE_RE);
+    if (match && (match[1][0] === '~' || !match[2].includes('`'))) {
       fence = match[1];
-      return;
+      continue;
     }
-    if (INDENTED_CODE_RE.test(line)) return;
-    check(line, index);
-  });
-  // 닫히지 않은 펜스 뒤에 붙은 푸터를 펜스 안으로 오인해 놓치지 않는다.
-  for (const [line, index] of fenced) {
-    if (!INDENTED_CODE_RE.test(line)) check(line, index);
+    if (!INDENTED_CODE_RE.test(text) && ATTRIBUTION_LINE_RES.some((re) => re.test(text.trim()))) {
+      found.push({ line: index + 1, text: line.trim() });
+    }
   }
   return found;
 }
@@ -378,8 +396,9 @@ export function stripAttribution(markdown) {
   const removed = findAttribution(source);
   if (!removed.length) return { text: source, removed };
   const drop = new Set(removed.map((item) => item.line - 1));
-  const kept = source.split('\n').filter((_, index) => !drop.has(index));
-  return { text: `${kept.join('\n').trimEnd()}\n`, removed };
+  const lines = source.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const kept = lines.filter((_, index) => !drop.has(index));
+  return { text: kept.join(''), removed };
 }
 
 export function validateEvidenceReport(markdown, { isPrivate = false } = {}) {

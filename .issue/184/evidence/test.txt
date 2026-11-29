@@ -1,0 +1,277 @@
+✔ 저장소의 번들 세 사본은 실제 파일과 일치한다 (29.649102ms)
+✔ closure 경로는 모두 플러그인 루트의 skills/ 또는 생성기다 (0.614242ms)
+✔ 다시 생성해도 같은 바이트가 나온다 (41.347241ms)
+✔ 스킬 파일만 바꾸고 번들을 안 바꾸면 검사가 실패한다 (30.515841ms)
+✔ scripts/ 하위 폴더에 스크립트를 추가해도 검사가 실패한다 (32.210727ms)
+✔ 번들 사본 하나만 달라도 검사가 실패한다 (48.213827ms)
+✔ closure 대상 파일이 없으면 검사가 실패한다 (43.486289ms)
+✔ 현재 사본은 공유 블록 검사를 통과한다 (20.428124ms)
+✔ 공유 블록이 한 사본에서만 달라지면 drift 로 실패한다 (17.78733ms)
+✔ 공유 블록 시작 표식이 없으면 not found 로 실패한다 (19.98289ms)
+✔ parseSemver 는 v 접두와 세 자리 숫자만 받는다 (0.836467ms)
+✔ versionLabelFor 는 기본이 패치 올림이다 (0.107232ms)
+✔ natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다 (0.135889ms)
+✔ detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다 (52.405234ms)
+✔ 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다 (56.324705ms)
+✔ version-label 은 패치를 기본으로, 마이너를 후보로 출력한다 (127.876665ms)
+✔ create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다 (155.611056ms)
+✔ detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다 (61.078674ms)
+✔ ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다 (0.242576ms)
+✔ create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다 (118.943288ms)
+✔ 도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다 (237.356399ms)
+✔ 모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다 (197.533131ms)
+✔ 허용된 옵션만 쓰면 merge 는 그대로 실행된다 (63.66814ms)
+✔ merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다 (50.472107ms)
+✔ PR head 가 검사한 head 와 다르면 gh merge 를 부르지 않고 head-changed 로 실패한다 (45.142071ms)
+✔ gh 의 Head branch was modified 는 approval 이 아니라 head-changed 다 (44.051763ms)
+✔ 리뷰 승인 부족은 여전히 approval 이다 (41.327225ms)
+✔ --head 없이는 merge 하지 않는다 (29.137692ms)
+✔ CI checkpoint preserves success and only accepts success or no checks (31.220644ms)
+✔ CI checkpoint preserves none and only accepts success or no checks (48.962869ms)
+✔ CI checkpoint preserves failure and only accepts success or no checks (45.619225ms)
+✔ CI checkpoint preserves pending and only accepts success or no checks (28.803355ms)
+✔ CI checkpoint preserves unknown and only accepts success or no checks (49.996073ms)
+✔ no checks proposes the requested merge and records none honestly (48.93439ms)
+✔ no checks does not bypass approval, preflight, or failed CI (102.254314ms)
+✔ one batch approval proposes every approved PR and re-asks only the PR whose head changed (222.026534ms)
+✔ resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다 (176.399229ms)
+✔ --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다 (201.213833ms)
+✔ --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다 (292.984077ms)
+✔ 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다 (178.848631ms)
+✔ 둘 다 설치돼 있고 설정이 없으면 codex 를 권장하며 묻게 한다 (45.801577ms)
+✔ --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다 (94.0563ms)
+✔ 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다 (54.446346ms)
+✔ 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다 (43.2908ms)
+✔ 둘 다 없으면 실패한다 (41.869147ms)
+✔ codex 사다리는 계열별 최신 버전으로 해석된다 (50.227546ms)
+✔ 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다 (56.78837ms)
+✔ claude 사다리는 별칭 그대로 opus high → fable low·medium·high (32.95713ms)
+✔ 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다 (62.812408ms)
+✔ run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다 (105.601624ms)
+✔ run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다 (80.963564ms)
+✔ 사다리 밖 단계는 거부한다 (25.921856ms)
+✔ --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다 (57.975047ms)
+✔ 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다 (74.988918ms)
+✔ 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다 (64.682175ms)
+✔ CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다 (79.035285ms)
+✔ merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다 (115.547852ms)
+✔ resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다 (137.376125ms)
+✔ 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다 (108.590082ms)
+✔ 닫은 이슈만 선행으로 둔 열린 이슈는 ready 로 나온다 (2.524457ms)
+✔ 다른 선행이 남아 있으면 후보지만 ready 가 아니다 (0.441986ms)
+✔ 선행 섹션 밖에서만 번호를 언급한 이슈는 후보가 아니다 (0.240769ms)
+✔ status:close 라벨도 끝난 것으로 보고, 조회 실패한 선행은 ready 를 막는다 (0.266449ms)
+✔ 검색이 실패하면 ok:false 로 알린다 (1.771959ms)
+✔ unblocked 명령은 번호 없이 부르면 실패한다 (28.703674ms)
+✔ record 뒤 check 는 통과하고 blocking 개수를 알린다 (99.837362ms)
+✔ 증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다 (95.259313ms)
+✔ 하위 디렉터리에서 실행해도 그 밖의 코드 커밋을 잡는다 (137.621822ms)
+✔ target 뒤에 커밋이 끼면 record 가 exit 4 로 거부한다 (71.231416ms)
+✔ 커밋되지 않은 코드 변경이 있으면 check 가 exit 4 다 (103.548016ms)
+✔ 형식이 맞지 않는 review.json 은 check 가 exit 3 이다 (77.587007ms)
+✔ 리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다 (99.105183ms)
+✔ 리뷰 결과가 없으면 check 가 exit 3 이다 (59.849901ms)
+✔ ocr 이 없으면 target 이 OCR=0 을 내고 skip 기록은 check 를 통과한다 (121.765955ms)
+✔ 커버리지 합이 맞지 않는 입력은 record 가 거부한다 (46.683197ms)
+✔ affectedPaths 는 영향 범위 섹션의 경로만 뽑는다 (1.487045ms)
+✔ 낡은 기준 브랜치에 영향 경로가 없으면 워크트리를 만들기 전에 멈춘다 (212.083665ms)
+✔ origin/HEAD 가 없어도 main 으로 폴백해 낡은 기준을 잡는다 (158.607035ms)
+✔ 어느 브랜치에도 없는 경로(새 파일·상대 경로)만 빠지면 막지 않는다 (249.774989ms)
+✔ base --set 으로 기준을 고치면 바로 워크트리가 만들어진다 (372.469972ms)
+✔ base 는 기록이 없으면 원격에서 판별해 SOURCE=detected 로 남긴다 (199.415331ms)
+✔ base 는 .issue 가 무시 대상이 아니어서 기록을 못 해도 SOURCE=detected 다 (126.173683ms)
+✔ 워크트리에서도 주 체크아웃의 기준 브랜치 기록을 읽고 쓰며 주 체크아웃 브랜치는 그대로다 (384.582064ms)
+✔ 자동 종료 문구를 찾는다 (1.62815ms)
+✔ 관련 이슈 언급은 자동 종료 문구가 아니다 (1.078004ms)
+✔ 증거 텍스트 파일 링크만 있는 리포트는 통과한다 (1.199844ms)
+✔ 깨진 이미지 링크는 여전히 실패한다 (0.943251ms)
+✔ 정상 이미지와 user-attachments 는 통과한다 (0.332609ms)
+✔ 증거 목록은 숨김 파일과 세션 json 만 제외하고 기존 증거 형식은 남긴다 (4.86429ms)
+✔ 증거 스테이징은 파일 단위로 넣고 사라진 추적 증거는 삭제로 스테이징한다 (29.957807ms)
+✔ 이미지 증거 판별은 이미지 확장자만 true 다 (0.240641ms)
+✔ semver 를 파싱하고 v 접두사를 허용한다 (2.664778ms)
+✔ 단계별로 한 자리만 올리고 아래 자리는 0 으로 내린다 (0.217681ms)
+✔ 태그는 문자열 순서가 아니라 숫자 순서로 고른다 (0.251553ms)
+✔ conventional commit 제목을 type·scope·설명으로 나눈다 (0.472082ms)
+✔ 제목 끝의 squash PR 번호는 설명에서 떼어내 참조로만 남긴다 (0.53109ms)
+✔ 이슈·PR 번호를 중복 없이 뽑는다 (0.172304ms)
+✔ 커밋을 type 별 섹션으로 묶고 호환성 파괴를 맨 위로 올린다 (0.921091ms)
+✔ 릴리즈 노트에 이전 태그·커밋 수·compare 링크가 들어간다 (0.437874ms)
+✔ 첫 릴리즈 노트에는 compare 링크가 없다 (0.236081ms)
+✔ JSON 은 version 필드만 바꾸고 다른 같은 숫자는 남긴다 (0.51589ms)
+✔ 배열 안의 모든 plugins[].version 을 갱신한다 (0.251473ms)
+✔ 포맷이 특이한 JSON 은 텍스트 폴백으로 version 만 바꾼다 (0.688051ms)
+✔ VERSION 텍스트 파일은 개행을 보존한다 (0.110672ms)
+✔ 쓰기 도중 실패해도 반쯤 bump 된 트리를 남기지 않는다 (80.54449ms)
+✔ 원격 조회가 실패하면 stale tracking ref 로 대신하지 않는다 (97.553465ms)
+✔ remote-tracking ref 가 없어도 ls-remote 로 원격과 대조한다 (227.721835ms)
+✔ 원격 위치를 확인할 수 없으면 태그를 달지 않는다 (204.80671ms)
+✔ remoteState 는 remote-tracking ref 가 없어도 ls-remote 로 원격 head 를 짚는다 (106.40505ms)
+✔ 원격에만 태그가 있으면 날 git 오류 대신 이유를 알려 준다 (222.334967ms)
+✔ 한 파일이라도 렌더에 실패하면 아무 파일도 바꾸지 않는다 (59.859102ms)
+✔ pr 도 버전 소스가 온전하지 않으면 거부한다 (99.169263ms)
+✔ 원격 태그를 지우지 못하면 로컬 태그를 남기고 gh api 를 안내한다 (266.711148ms)
+✔ drift 는 방향으로 구분한다 — 파일이 앞서면 사고가 아니라 릴리즈할 상태다 (0.135505ms)
+✔ 파일이 태그보다 앞서면 RELEASE_READY=1 이 나온다 (125.156767ms)
+✔ 파일이 앞선 상태의 bump 는 release 로 가라고 알려 준다 (109.927895ms)
+✔ 버전 소스 파일이 사라지면 drift 가 0 이어도 release 를 막는다 (159.159966ms)
+✔ 로컬 기본 브랜치가 origin 보다 앞서 있으면 태그를 달지 않는다 (210.897613ms)
+✔ 릴리즈 생성이 실패하면 원격·로컬 태그를 되돌린다 (226.669736ms)
+✔ 되돌린 뒤 같은 버전으로 다시 릴리즈할 수 있다 (313.367113ms)
+✔ 폴백 치환 개수가 기대와 다르면 파일을 쓰지 않고 던진다 (0.462754ms)
+✔ current 는 태그와 버전 소스 파일 버전을 함께 보고한다 (82.952899ms)
+✔ plan 은 파일을 건드리지 않고 세 단계를 계산한다 (154.884206ms)
+✔ 태그도 파일 버전도 없으면 단계와 무관하게 v0.1.0 에서 시작한다 (172.341966ms)
+✔ 태그가 없어도 파일 버전이 하나면 그 값에서 올린다 (첫 릴리즈가 아니다) (67.282393ms)
+✔ VERSION 파일이 비어도 나머지 파일 버전을 불일치로 오판하지 않는다 (70.873399ms)
+✔ bump --dry-run 은 아무 파일도 바꾸지 않는다 (77.979185ms)
+✔ bump 는 버전 소스 파일을 모두 새 버전으로 맞춘다 (66.386694ms)
+✔ 태그가 파일보다 앞서면 bump 를 막고 --force 로만 통과시킨다 (106.614619ms)
+✔ 태그가 있어도 파일끼리 버전이 다르면 bump 를 막는다 (205.081384ms)
+✔ set 은 버전 소스 파일을 지정한 값으로 맞춰 불일치에서 빠져나오게 한다 (191.650326ms)
+✔ set 은 값이 빈 파일도 채운다 — 고칠 수 있는 상태를 거부하지 않는다 (65.525107ms)
+✔ set 이 고칠 수 없는 것은 이유를 대고 막는다 (73.843362ms)
+✔ set 은 올리지 않는다 — 지정한 값을 그대로 쓴다 (100.987415ms)
+✔ 파일끼리 버전이 다르면 태그가 없어도 bump 를 막는다 (139.205204ms)
+✔ 파일끼리 버전이 다르면 plan 이 v0.1.0 을 제안하지 않는다 (62.745464ms)
+✔ 알 수 없는 단계는 거부한다 (113.235507ms)
+✔ notes 는 직전 태그 이후 커밋만 type 별로 묶는다 (79.998504ms)
+✔ notes --out 은 파일로 저장한다 (65.474275ms)
+✔ release 는 기본 브랜치의 버전이 안 맞으면 태그를 만들지 않는다 (73.251232ms)
+✔ release --dry-run 은 노트만 출력하고 태그를 남기지 않는다 (127.556601ms)
+✔ 이미 있는 태그로는 릴리즈하지 않는다 (75.401143ms)
+✔ pr 은 기본 브랜치에서 실행되면 거부한다 (108.091024ms)
+✔ bump --branch 는 release 브랜치를 만들고 pr --dry-run 이 통과한다 (107.122125ms)
+✔ pr 은 버전 소스가 목표 버전과 다르면 거부한다 (102.768205ms)
+✔ package-lock.json 은 루트 버전 두 곳만 올리고 의존성 버전은 그대로 둔다 (89.352251ms)
+✔ package-lock.json 의 두 버전 자리가 서로 다르면 files-inconsistent 로 본다 (86.955266ms)
+! 선행 이슈 #15 이 아직 끝나지 않았습니다.
+! 선행 이슈 #15 조회 실패로 ready 판정을 생략합니다.
+✖ start requires an open tracker issue and a ready result when checked (1.480006ms)
+✖ create has only git and tracker preconditions (0.342034ms)
+✖ end and merge require complete before and after evidence (0.55109ms)
+✔ missing island is an explicit skip for the human end guard (34.446176ms)
+✔ sibling skills resolve from the plugin root without hidden install directories (0.248369ms)
+✔ start ready is unchecked when the body has no predecessors (0.792851ms)
+✔ start ready follows predecessor issues read from the tracker (0.503042ms)
+ℹ tests 154
+ℹ suites 0
+ℹ pass 151
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5296.137351
+
+✖ failing tests:
+
+test at tools/issue-ontology/ontology.test.mjs:18:1
+✖ start requires an open tracker issue and a ready result when checked (1.480006ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted exception.
+  Actual message: "Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요."
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/ontology.test.mjs:25:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: Error: Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.
+        at unavailable (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:20:17)
+        at loadOntology (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:55:23)
+        at assertAction (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:89:21)
+        at file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/ontology.test.mjs:25:29
+        at getActual (node:assert:611:5)
+        at strict.doesNotThrow (node:assert:779:32)
+        at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/ontology.test.mjs:25:10)
+        at Test.runInAsyncScope (node:async_hooks:227:14)
+        at Test.run (node:internal/test_runner/test:1402:25)
+        at Test.start (node:internal/test_runner/test:1262:17) {
+      [cause]: Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'ajv' imported from /home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs
+          at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+          at packageResolve (node:internal/modules/esm/resolve:784:25)
+          at moduleResolve (node:internal/modules/esm/resolve:873:18)
+          at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+          at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+          at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+          at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+          at #resolve (node:internal/modules/esm/loader:687:17)
+          at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+          at node:internal/modules/esm/loader:636:32
+    },
+    expected: undefined,
+    operator: 'doesNotThrow',
+    diff: 'simple'
+  }
+
+test at tools/issue-ontology/ontology.test.mjs:39:1
+✖ create has only git and tracker preconditions (0.342034ms)
+  Error: Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.
+      at unavailable (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:20:17)
+      at loadOntology (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:55:23)
+      at validateActionDocument (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:72:21)
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/ontology.test.mjs:45:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    code: 'ONTOLOGY_UNAVAILABLE',
+    cause: Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'ajv' imported from /home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs
+        at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+        at packageResolve (node:internal/modules/esm/resolve:784:25)
+        at moduleResolve (node:internal/modules/esm/resolve:873:18)
+        at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+        at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+        at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+        at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+        at #resolve (node:internal/modules/esm/loader:687:17)
+        at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+        at node:internal/modules/esm/loader:636:32 {
+      code: 'ERR_MODULE_NOT_FOUND'
+    }
+  }
+
+test at tools/issue-ontology/ontology.test.mjs:55:1
+✖ end and merge require complete before and after evidence (0.55109ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /schema validation failed/. Input:
+  
+  'Error: Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.'
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/ontology.test.mjs:57:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: Error: Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.
+        at unavailable (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:20:17)
+        at loadOntology (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:55:23)
+        at assertAction (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs:89:21)
+        at file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/ontology.test.mjs:57:23
+        at getActual (node:assert:611:5)
+        at strict.throws (node:assert:759:24)
+        at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/ontology.test.mjs:57:10)
+        at Test.runInAsyncScope (node:async_hooks:227:14)
+        at Test.run (node:internal/test_runner/test:1402:25)
+        at Test.processPendingSubtests (node:internal/test_runner/test:974:18) {
+      [cause]: Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'ajv' imported from /home/mineru/Documents/Github/samsara-issue-184/tools/issue-ontology/validate.mjs
+          at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+          at packageResolve (node:internal/modules/esm/resolve:784:25)
+          at moduleResolve (node:internal/modules/esm/resolve:873:18)
+          at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+          at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+          at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+          at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+          at #resolve (node:internal/modules/esm/loader:687:17)
+          at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+          at node:internal/modules/esm/loader:636:32
+    },
+    expected: /schema validation failed/,
+    operator: 'throws',
+    diff: 'simple'
+  }
