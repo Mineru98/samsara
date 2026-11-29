@@ -1,6 +1,6 @@
 # 기존 글의 attribution 줄 정리
 
-이미 GitHub 에 올라간 이슈 본문, PR 본문, 이슈·PR 코멘트에서 Claude Code attribution 줄만 지운다.
+이미 GitHub 에 올라간 이슈 본문, PR 본문, 이슈·PR 코멘트, PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트에서 Claude Code attribution 줄만 지운다.
 대상 형태는 `create-and-handoff.md` 의 금지 목록과 같다. 줄 전체가 그 형태일 때만 지우고, 코드 펜스 안의 예시와 나머지 본문은 그대로 둔다.
 PR 본문까지 다루므로 GitHub 저장소에서만 쓴다. `gh` 로그인이 필요하다.
 
@@ -11,7 +11,9 @@ node <skill>/scripts/attribution-cleanup.mjs                    # 현재 저장�
 node <skill>/scripts/attribution-cleanup.mjs --repo owner/name  # 다른 저장소
 ```
 
-아무것도 바꾸지 않는다. 찾은 글마다 종류(`issue` / `pr` / `comment`), 번호, 주소, 지울 줄을 출력하고 마지막에 `FOUND=<글 수>` 를 남긴다.
+`--repo` 값이 없거나 `--` 로 시작하면 아무것도 조회하지 않고 사용법 오류(exit 1)로 끝난다.
+
+아무것도 바꾸지 않는다. 찾은 글마다 종류(`issue` / `pr` / `comment` / `review` / `review-comment` / `release`), 번호, 주소, 지울 줄을 출력하고 마지막에 `FOUND=<글 수>` 를 남긴다.
 
 ```text
 pr      #181  https://github.com/owner/repo/pull/181
