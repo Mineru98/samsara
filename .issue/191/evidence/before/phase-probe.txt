@@ -1,0 +1,20 @@
+## resolve-review push
+[A] 기존 요청 (승인 없음, 자동 판정 필드 없음)
+  exit=3 holdCode=CONFLICT_PUSH_APPROVAL_REQUIRED disposition=held classification=approval-required approvalId=set
+[B] critic PASS + autoProceed + 경로 결정 0
+  exit=2 ERROR: invalid phase request: Unknown data property: autoProceed
+[C] critic PASS 이나 warnings 1
+  exit=2 ERROR: invalid phase request: Unknown data property: autoProceed
+[D] 경로 결정 1건 남음
+  exit=2 ERROR: invalid phase request: Unknown data property: autoProceed
+[E] merge.autoProceed=false
+  exit=2 ERROR: invalid phase request: Unknown data property: autoProceed
+## close-cleanup cleanup
+[F] 기존 요청 (승인 없음, 자동 판정 필드 없음)
+  exit=3 holdCode=CLEANUP_APPROVAL_REQUIRED disposition=held classification=approval-required approvalId=set
+[G] dry-run auto:true + autoProceed
+  exit=2 ERROR: invalid phase request: Unknown data property: autoProceed
+[H] dry-run auto:false
+  exit=2 ERROR: invalid phase request: Unknown data property: autoProceed
+[I] 자동 정리 후 worktreeRemoved=true 재호출
+  exit=2 ERROR: invalid phase request: Unknown data property: autoProceed

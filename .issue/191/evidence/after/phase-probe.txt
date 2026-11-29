@@ -1,0 +1,20 @@
+## resolve-review push
+[A] 기존 요청 (승인 없음, 자동 판정 필드 없음)
+  exit=3 holdCode=CONFLICT_PUSH_APPROVAL_REQUIRED disposition=held classification=approval-required approvalId=set
+[B] critic PASS + autoProceed + 경로 결정 0
+  exit=3 holdCode=EFFECT_PROPOSED disposition=held classification=local-idempotent approvalId=null
+[C] critic PASS 이나 warnings 1
+  exit=3 holdCode=CONFLICT_PUSH_APPROVAL_REQUIRED disposition=held classification=approval-required approvalId=set
+[D] 경로 결정 1건 남음
+  exit=3 holdCode=CONFLICT_PUSH_APPROVAL_REQUIRED disposition=held classification=approval-required approvalId=set
+[E] merge.autoProceed=false
+  exit=3 holdCode=CONFLICT_PUSH_APPROVAL_REQUIRED disposition=held classification=approval-required approvalId=set
+## close-cleanup cleanup
+[F] 기존 요청 (승인 없음, 자동 판정 필드 없음)
+  exit=3 holdCode=CLEANUP_APPROVAL_REQUIRED disposition=held classification=approval-required approvalId=set
+[G] dry-run auto:true + autoProceed
+  exit=3 holdCode=EFFECT_PROPOSED disposition=held classification=local-idempotent approvalId=null
+[H] dry-run auto:false
+  exit=3 holdCode=CLEANUP_APPROVAL_REQUIRED disposition=held classification=approval-required approvalId=set
+[I] 자동 정리 후 worktreeRemoved=true 재호출
+  exit=0 holdCode=- disposition=complete classification=- approvalId=null
