@@ -31,6 +31,34 @@ gh pr view <PR> --json body -q .body | grep -icE '(close[sd]?|fix(e[sd])?|resolv
 
 ## 1. CI 확인 후 merge
 
+### 일괄 승인 — merge 전에 한 번
+
+merge 후보 전체의 preflight · CI · critic 결과가 모이면 표 한 장으로 보여 주고 승인을 **한 번** 받는다.
+표의 head SHA 가 승인한 head 다. PR 마다 승인 질문을 따로 하지 않는다.
+
+```text
+| 순서 | PR | head SHA | preflight | CI | critic |
+| --- | --- | --- | --- | --- | --- |
+| 1 | #53 | 3f2a9c1 | clean | success | proceed |
+| 2 | #16 | 8b07e4d | clean | none | proceed |
+| 3 | #21 | c91d5a0 | resolved | success | proceed |
+```
+
+```text
+질문 — issue-merge 6단계(merge · 통합 테스트)
+위 표의 head 로 3개를 순서대로 merge 할까요?
+
+1. 전부 승인 (권장)   #53 → #16 → #21 을 표의 head 로 merge 합니다
+2. 일부만 승인        merge 할 PR 번호를 직접 알려주세요
+3. 중단               여기서 멈춥니다. 아무것도 merge 하지 않습니다
+
+번호로 답해 주세요.
+```
+
+승인에서 빠진 PR 은 이번 회차에서 merge 하지 않고 사유를 기록한다.
+
+### 하나씩 merge
+
 계획의 순서대로 하나씩 처리한다. 한꺼번에 돌리지 않는다. 앞의 merge 가 뒤의 기준선을 바꾸기 때문이다.
 
 ```bash
@@ -50,14 +78,14 @@ merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 �
 
 | cause | 뜻 | 다음 행동 |
 | --- | --- | --- |
-| `head-changed` | 검사한 뒤 PR head 가 바뀌었다 | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인을 다시 받는다 |
+| `head-changed` | 검사한 뒤 PR head 가 바뀌었다 | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인만 다시 받는다. 나머지 승인 PR 은 다시 묻지 않는다 |
 | `conflict` | 합쳐지지 않는다 | `preflight` 로 다시 확정하고 `resolve` 로 해소한다 |
 | `checks` | CI 가 실패했다 | **merge 하지 않는다.** 계획에서 빼고 사유를 기록한다 |
 | `approval` | 리뷰 승인이나 브랜치 보호 | 스크립트가 우회하지 않는다. 사용자에게 알린다 |
 | `state` | 이미 닫혔거나 merge 됨 | `gh pr view` 로 확인하고 정리 대상으로 넘긴다 |
 
-**스크립트 merge 가 어떤 이유로 실패해도 `gh pr merge` 를 직접 호출하지 않는다.** 우회하면 head 고정과 PR 별 승인이 함께 빠진다.
-다음 PR 로 넘어가기 전에도 그 PR 의 승인 질문을 따로 받는다.
+**스크립트 merge 가 어떤 이유로 실패해도 `gh pr merge` 를 직접 호출하지 않는다.** 우회하면 head 고정과 승인한 head 결속이 함께 빠진다.
+일괄 승인한 PR 은 다음 PR 로 넘어갈 때 다시 묻지 않는다. 승인 시점 head 와 달라진 PR 만 `head-changed` 로 걸러 재승인한다.
 
 `conflict` 이면 4단계에서 preflight 를 통과했는데도 실패했다는 뜻이다 —
 그 사이 base 가 움직였거나, 5단계 해소 이후 다른 PR 이 먼저 들어갔다. 계획이 틀린 것이 아니라 기준선이 바뀐 것이다.
