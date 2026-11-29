@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 190,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개 (변경 2개 모두 .md, ocr unsupported_ext)",
+  "base": "main",
+  "mergeBase": "ec775794d4815fb0e39f039ce2a039e483057428",
+  "reviewedSha": "7d9a2d14b60455c2e3e676cd08523b6df2b4714b",
+  "findings": []
+}
