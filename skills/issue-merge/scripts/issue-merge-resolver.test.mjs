@@ -212,3 +212,25 @@ test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
   assert.equal(r.json.ok, false);
   assert.match(r.json.stderr, /boom/);
 });
+
+test('resolver 가 커밋해 HEAD 가 바뀌면 exit 3 으로 실패한다', () => {
+  const e = env();
+  const repo = path.join(e.tmp, 'repo');
+  const g = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8' });
+  g(e.tmp, 'init', '-q', '-b', 'main', repo);
+  g(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}
+const { execFileSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
+execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'sneaky'], { cwd: args[args.indexOf('-C') + 1] });
+`);
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', repo,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')],
+  { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  const json = JSON.parse(r.stdout);
+  assert.equal(json.ok, false);
+  assert.equal(json.headChanged, true);
+});

@@ -250,9 +250,19 @@ export function cmdResolver(args) {
       const shown = command.args.map((a) => (a === command.input || a.length > 200 ? '<지침>' : a));
       const summary = { runner, ...step, worktree, out, command: [command.cmd, ...shown] };
       if (args.dryRun) print({ dryRun: true, ...summary });
+      // resolver 는 커밋하지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니 HEAD 가 움직였는지로 한 번 더 막는다.
+      const headOf = () => git(['rev-parse', 'HEAD'], { cwd: worktree }).out;
+      const before = headOf();
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
-      print({ ok: r.code === 0, code: r.code, ...summary, stderr: r.code === 0 ? undefined : r.err.slice(-2000) }, r.code === 0 ? 0 : 3);
+      const headChanged = before !== headOf();
+      const ok = r.code === 0 && !headChanged;
+      print({
+        ok, code: r.code, ...summary,
+        headChanged: headChanged || undefined,
+        error: headChanged ? 'resolver 가 커밋해 HEAD 가 바뀌었습니다. 해소 실패로 세고 resolve --abort 로 되돌리세요.' : undefined,
+        stderr: r.code === 0 ? undefined : r.err.slice(-2000),
+      }, ok ? 0 : 3);
     }
     print({ error: 'Usage: resolver <runner [--set codex|claude] | ladder [--runner <r>] | run --worktree <p> --step <n> --prompt-file <f> --out <f> [--runner <r>] [--dry-run]>' }, 1);
   } catch (e) {
