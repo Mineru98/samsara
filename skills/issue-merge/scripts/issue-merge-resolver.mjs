@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { run, readIssueSettings, writeIssueSettings } from './issue-common.mjs';
+import { git, run, readIssueSettings, writeIssueSettings } from './issue-common.mjs';
 
 export const RUNNERS = ['codex', 'claude'];
 export const DEFAULT_RUNNER = 'codex';
@@ -175,12 +175,14 @@ export function resolverInstructions() {
 }
 
 /** 실행할 명령. stdin 으로 넘길 본문도 함께 돌려준다. */
-export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions }) {
+export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions, gitDir }) {
   if (runner === 'codex') {
+    // 링크된 워크트리의 index·merge 상태는 주 저장소 .git 아래에 있어 샌드박스 쓰기 범위에 따로 넣는다.
+    const extra = gitDir ? ['--add-dir', gitDir] : [];
     return {
       cmd: 'codex',
       args: ['exec', '-C', worktree, '-m', model, '-c', `model_reasoning_effort="${effort}"`,
-        '-s', 'workspace-write', '-o', out, '-'],
+        '-s', 'workspace-write', ...extra, '-o', out, '-'],
       input: `${instructions}\n\n# 이번 작업\n\n${prompt}`,
       cwd: worktree,
     };
@@ -188,7 +190,10 @@ export function buildCommand(runner, { model, effort }, { worktree, prompt, out,
   return {
     cmd: 'claude',
     args: ['-p', '--model', model, '--effort', effort, '--permission-mode', 'acceptEdits',
-      '--allowedTools', 'Read Edit Write Grep Glob Bash', '--append-system-prompt', instructions],
+      '--allowedTools', 'Read Edit Write Grep Glob Bash',
+      // resolver 는 커밋·push·merge 를 하지 않는다. 지침만이 아니라 권한으로도 막는다.
+      '--disallowedTools', 'Bash(git commit *),Bash(git push *),Bash(git merge *)',
+      '--append-system-prompt', instructions],
     input: prompt,
     cwd: worktree,
     stdoutTo: out,
@@ -236,8 +241,10 @@ export function cmdResolver(args) {
       if (!step) print({ error: `${runner} 사다리는 1~${steps.length} 단계입니다: ${args.step}` }, 1);
       const worktree = path.resolve(args.worktree);
       const out = path.resolve(args.out);
+      const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
       const command = buildCommand(runner, step, {
         worktree, out, prompt: readFileSync(args['prompt-file'], 'utf8'), instructions: resolverInstructions(),
+        gitDir: gitDir.code === 0 ? gitDir.out : null,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
       const shown = command.args.map((a) => (a === command.input || a.length > 200 ? '<지침>' : a));

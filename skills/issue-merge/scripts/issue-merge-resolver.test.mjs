@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -173,4 +173,42 @@ test('사다리 밖 단계는 거부한다', () => {
   const r = resolver(e, 'run', '--runner', 'claude', '--step', '5', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
   assert.equal(r.code, 1);
   assert.match(r.json.error, /1~4/);
+});
+
+test('--dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다', () => {
+  const e = env();
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = resolver(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'), '--dry-run');
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.json.dryRun, true);
+  assert.equal(r.json.model, 'gpt-6.2-sol');
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+});
+
+test('링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다', () => {
+  const e = env();
+  const repo = path.join(e.tmp, 'repo');
+  const wt = path.join(e.tmp, 'repo-wt');
+  const g = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8' });
+  g(e.tmp, 'init', '-q', '-b', 'main', repo);
+  g(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  g(repo, 'worktree', 'add', '-q', '-b', 'feat/1-x', wt);
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', wt,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'), '--dry-run'],
+  { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
+  const json = JSON.parse(r.stdout);
+  const i = json.command.indexOf('--add-dir');
+  assert.ok(i > 0, r.stdout);
+  assert.equal(realpathSync(json.command[i + 1]), realpathSync(path.join(repo, '.git')));
+});
+
+test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
+  const e = env();
+  writeFileSync(path.join(e.bin, 'claude'), `#!${process.execPath}\nconsole.error('boom'); process.exit(7);\n`);
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = resolver(e, 'run', '--runner', 'claude', '--step', '1', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+  assert.match(r.json.stderr, /boom/);
 });
