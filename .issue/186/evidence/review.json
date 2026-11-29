@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "issue": 186,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "644dea61892bdf4b4611a3c7f2c0ca1898deed1b",
+  "reviewedSha": "47456ed94aba12c293fdddecd0195a82768097f1",
+  "coverage": {
+    "total_files": 14,
+    "reviewed_files": 11,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      }
+    ]
+  },
+  "findings": []
+}
