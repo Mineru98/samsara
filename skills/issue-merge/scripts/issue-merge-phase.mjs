@@ -30,10 +30,10 @@ const PHASE_IDS = [
 const REQUEST_KEYS = ['apiVersion', 'checkpoint', 'contractId', 'data', 'phaseId'];
 const CHECKPOINT_KEYS = ['attempt', 'id'];
 const DATA_KEYS = new Set([
-  'action', 'accumulatedOnto', 'approvalId', 'autoClosed', 'baseBranch', 'baseCommit', 'baseHead',
-  'body', 'bodySha256', 'branch', 'candidate', 'checksSha256', 'ci', 'cleanupApproved',
-  'closedIssues', 'conflictAttempt', 'criticVerdict', 'decision', 'decisionApproved',
-  'detached', 'evidence', 'expectedBaseHead', 'expectedBodySha256', 'expectedChecksSha256',
+  'action', 'accumulatedOnto', 'approvalId', 'autoClosed', 'autoProceed', 'baseBranch', 'baseCommit',
+  'baseHead', 'body', 'bodySha256', 'branch', 'candidate', 'checksSha256', 'ci', 'cleanupApproved',
+  'cleanupAuto', 'closedIssues', 'conflictAttempt', 'criticBlocking', 'criticVerdict', 'criticWarnings',
+  'decision', 'decisionApproved', 'detached', 'evidence', 'pathDecisions', 'expectedBaseHead', 'expectedBodySha256', 'expectedChecksSha256',
   'expectedHeadSha', 'expectedOnto', 'headSha', 'integrationPassed', 'issue', 'issueClosed',
   'issueState', 'mapped', 'mergeApproved', 'mergeObserved', 'mergeSha', 'mergedSha', 'mode',
   'onto', 'order', 'pr', 'preflightClean', 'preflightCommit', 'pushApproved', 'reopenApproved',
@@ -49,12 +49,14 @@ const STRING_DATA_KEYS = new Set([
   'registeredWorktree', 'repositoryRoot', 'subcheckpoint', 'worktree', 'worktreeRoot',
 ]);
 const BOOLEAN_DATA_KEYS = new Set([
-  'autoClosed', 'candidate', 'cleanupApproved', 'decisionApproved', 'detached',
+  'autoClosed', 'autoProceed', 'candidate', 'cleanupApproved', 'cleanupAuto', 'decisionApproved', 'detached',
   'integrationPassed', 'issueClosed', 'mapped', 'mergeApproved', 'mergeObserved',
   'preflightClean', 'pushApproved', 'reopenApproved', 'retainEvidenceBranches', 'reviewed',
   'triggerRepairApproved', 'worktreeRemoved',
 ]);
-const INTEGER_DATA_KEYS = new Set(['conflictAttempt', 'issue', 'triggerCount']);
+const INTEGER_DATA_KEYS = new Set([
+  'conflictAttempt', 'criticBlocking', 'criticWarnings', 'issue', 'pathDecisions', 'triggerCount',
+]);
 const ARRAY_DATA_KEYS = new Set(['closedIssues', 'order', 'verifiedIssues', 'worktrees']);
 
 const exactKeys = (value, keys, label) => {
@@ -386,10 +388,19 @@ const phaseResolveReview = (request) => {
   const worktree = requiredString(data.worktree, 'worktree');
   if (data.action === 'push') {
     const branch = requiredString(data.branch, 'branch');
+    const effectRequest = { argv: ['resolve', '--worktree', worktree, '--continue', '--push'] };
+    // critic PASS, no one-sided path decision and merge.autoProceed: push without asking.
+    // The push is never forced, so a non-fast-forward is rejected by the remote.
+    if (data.autoProceed === true && data.criticVerdict === 'proceed' && data.criticBlocking === 0
+      && data.criticWarnings === 0 && data.pathDecisions === 0) {
+      return hold(request, 'EFFECT_PROPOSED', { conflictAttempt: attempt }, effect(
+        'conflict-resolution-push', 'local-idempotent', null, effectRequest,
+      ));
+    }
     return hold(request, data.pushApproved === true ? 'EFFECT_PROPOSED' : 'CONFLICT_PUSH_APPROVAL_REQUIRED', {
       conflictAttempt: attempt,
     }, approvalEffect({
-      effectRequest: { argv: ['resolve', '--worktree', worktree, '--continue', '--push'] },
+      effectRequest,
       immutableState: { branch, conflictAttempt: attempt, worktree },
       request,
       type: 'conflict-resolution-push',
@@ -563,28 +574,33 @@ const phaseCloseCleanup = (request) => {
   if (data.subcheckpoint !== 'cleanup') return hold(request, 'UNKNOWN_CLEANUP_SUBCHECKPOINT');
   if (data.issueClosed !== true) return hold(request, 'ISSUE_NOT_CLOSED');
   const authority = verifiedCleanupTarget(data, { allowRemoved: data.worktreeRemoved === true });
-  const cleanupEffect = approvalEffect({
-    effectRequest: {
-      argv: [
-        'cleanup', '--worktree', authority.worktree,
-        '--branch', authority.branch,
-      ],
-      retainRemoteBranches: true,
-    },
-    immutableState: {
-      integrationPassed: true,
-      issue,
-      issueClosed: true,
-      repositoryRoot: authority.repositoryRoot,
-      worktreeRoot: authority.worktreeRoot,
-    },
-    request,
-    type: 'closed-issue-worktree-cleanup',
-  });
-  if (data.cleanupApproved !== true) {
+  const effectRequest = {
+    argv: [
+      'cleanup', '--worktree', authority.worktree,
+      '--branch', authority.branch,
+    ],
+    retainRemoteBranches: true,
+  };
+  // `cleanup --dry-run` judged it safe (auto: true) and merge.autoProceed is on: remove without asking.
+  const autoCleanup = data.autoProceed === true && data.cleanupAuto === true;
+  const cleanupEffect = autoCleanup
+    ? effect('closed-issue-worktree-cleanup', 'local-idempotent', null, effectRequest)
+    : approvalEffect({
+      effectRequest,
+      immutableState: {
+        integrationPassed: true,
+        issue,
+        issueClosed: true,
+        repositoryRoot: authority.repositoryRoot,
+        worktreeRoot: authority.worktreeRoot,
+      },
+      request,
+      type: 'closed-issue-worktree-cleanup',
+    });
+  if (!autoCleanup && data.cleanupApproved !== true) {
     return hold(request, 'CLEANUP_APPROVAL_REQUIRED', {}, cleanupEffect);
   }
-  if (data.approvalId !== cleanupEffect.approvalId) {
+  if (!autoCleanup && data.approvalId !== cleanupEffect.approvalId) {
     return hold(request, 'CLEANUP_APPROVAL_MISMATCH');
   }
   if (data.worktreeRemoved === true) {
