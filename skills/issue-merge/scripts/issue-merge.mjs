@@ -23,7 +23,7 @@
  *
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
-import { mkdirSync, existsSync, rmSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync, existsSync, rmSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
@@ -446,7 +446,7 @@ function cmdResolve(args) {
     }
     console.log(JSON.stringify({
       committed: true, worktree: wt, branch, pushed, autoProceed: autoProceed(),
-      note: pushed === null ? '아직 push 하지 않았습니다. 승인 후 --continue --push 로 올리세요.' : null,
+      note: pushed === null ? '아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 --continue --push 로 올리세요.' : null,
     }, null, 2));
     return;
   }
@@ -635,8 +635,9 @@ function cleanupFacts(root, wt, branch) {
   const pr = branch && gitHost.auth().ok ? gitHost.prForBranch(branch) : null;
   const status = git(['status', '--porcelain'], { cwd: wt });
   const dirty = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
-  const here = path.resolve(process.cwd());
-  const current = here === wt || here.startsWith(wt + path.sep);
+  const here = realpathSync(process.cwd());
+  const real = realpathSync(wt);
+  const current = here === real || here.startsWith(real + path.sep);
   const askReasons = [
     !autoProceed() && 'merge.autoProceed 가 false',
     !view && '이슈 상태를 확인하지 못함',
