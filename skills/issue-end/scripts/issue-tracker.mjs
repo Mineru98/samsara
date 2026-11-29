@@ -91,13 +91,16 @@ export const gitHost = {
 
   /** 'pass' | 'fail' | 'pending' | 'none' | null(조회 실패) */
   prChecks(number, opts = {}) {
-    const r = run('gh', ['pr', 'checks', String(number), '--json', 'state'], opts);
-    if (r.code !== 0) return 'none';
+    const r = run('gh', ['pr', 'checks', String(number), '--json', 'bucket'], opts);
+    // gh 는 check 0개도 exit 1 로 알린다. 그 밖의 실패는 조회 실패라 "0개" 와 섞지 않는다.
+    if (r.code !== 0) return /no checks reported/.test(r.err) ? 'none' : null;
     try {
-      const states = JSON.parse(r.out).map((c) => c.state);
-      if (states.some((s) => s === 'FAILURE' || s === 'ERROR')) return 'fail';
-      if (states.some((s) => s === 'PENDING' || s === 'IN_PROGRESS')) return 'pending';
-      return states.length ? 'pass' : 'none';
+      // bucket 은 gh 가 state(TIMED_OUT·CANCELLED 등)를 pass/fail/pending/skipping/cancel 로 묶은 값이다.
+      const buckets = JSON.parse(r.out).map((c) => c.bucket);
+      if (buckets.some((b) => b === 'fail' || b === 'cancel')) return 'fail';
+      if (buckets.some((b) => b === 'pending')) return 'pending';
+      if (!buckets.every((b) => b === 'pass' || b === 'skipping')) return null;
+      return buckets.length ? 'pass' : 'none';
     } catch {
       return null;
     }

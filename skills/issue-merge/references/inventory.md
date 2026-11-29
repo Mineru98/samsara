@@ -19,6 +19,7 @@ count           merge 후보 수
 worktrees       후보 목록
 excludedCount   자동으로 제외된 수
 excluded        제외 목록 — { path, branch, reason }
+noCi            이 저장소의 CI 유무 설정 — true(CI 없음) / false(CI 있음) / null(미정, 기본값)
 ```
 
 후보 하나하나는 이렇게 생겼다.
@@ -30,7 +31,8 @@ branch          브랜치 이름
 issue           브랜치에서 추론한 이슈 번호 (null 이면 연결 불명)
 issueState      OPEN / CLOSED
 pr              { number, state, isDraft, mergeable } 또는 null
-checks          pass / fail / pending / none
+checks          pass / fail / pending / none(check 0개) / null(조회 실패)
+ciGate          CI 판정 — pass / no-checks / ask / hold. PR 이 없거나 gh 미로그인이면 null. 아래 `CI 판정` 참고
 evidence        { dir, before, after, report }
 ahead           기본 브랜치 대비 앞선 커밋 수
 changedFiles    기본 브랜치와의 diff 파일 목록
@@ -93,8 +95,42 @@ gh issue view <번호> --json number,title,state,body,labels,comments
    - 프론트엔드: before/after webp 가 짝을 이루고, after 에 변경 구간 박스가 있는가
    - 백엔드: before/after 측정 원본이 같은 조건으로 재현됐는가
 2. 이슈에 그 증거가 렌더링된 코멘트가 실제로 달려 있는가
-3. PR 이 있고 CI 가 통과했는가
+3. PR 이 있고 `ciGate` 가 `pass` 또는 `no-checks` 인가
 ```
+
+### CI 판정
+
+`ciGate` 는 `checks` 와 `<repo>/.issue/settings.json` 의 `merge.noCi` 로 정해진다.
+
+```text
+pass        모든 check 통과
+no-checks   check 0개 + CI 없음(noCi: true). 실패가 아니라 검사 없음이다. merge 근거는 base-tree 누적 검증과 이슈 증거다
+ask         check 0개 + 설정 미정. 아래 질문을 한 번만 한다
+hold        check 실패·진행 중·조회 실패, 또는 CI 있음(noCi: false)인데 check 0개. merge 후보에서 뺀다
+```
+
+check 가 하나라도 있으면 설정은 판정에 쓰이지 않는다. 실패한 check 는 언제나 `hold` 다.
+
+`ask` 인 PR 이 있으면 판정 표보다 먼저 묻는다. 여러 PR 이 `ask` 여도 저장소 설정이라 한 번만 묻는다.
+
+```text
+질문 — issue-merge 3단계(증거 기반 해결 여부 판정 → merge 후보 확정)
+이 저장소에는 GitHub CI 가 없어 PR check 가 0개인가요?
+
+1. CI 없음 · 설정에 기록 (권장)   check 0개를 검사 없음으로 보고 진행합니다. 다음부터 묻지 않습니다
+2. CI 없음 · 이번만               이번 실행만 검사 없음으로 진행합니다. 다음에 다시 묻습니다
+3. CI 있음 · 설정에 기록          check 0개 PR 을 보류합니다. 다음부터 묻지 않습니다
+4. CI 있음 · 이번만               이번 실행만 check 0개 PR 을 보류합니다
+
+번호로 답해 주세요.
+```
+
+```bash
+node <skill>/scripts/issue-merge.mjs ci --set none      # 1번
+node <skill>/scripts/issue-merge.mjs ci --set present   # 3번
+```
+
+2번·4번은 기록하지 않고 이번 판정에서만 `ask` 를 `no-checks` / `hold` 로 읽는다.
 
 판정 결과를 **항목별 마크다운 표**로 정리해 사용자에게 보여준다.
 

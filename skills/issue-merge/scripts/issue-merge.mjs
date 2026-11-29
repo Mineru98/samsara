@@ -33,15 +33,17 @@ import {
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase } from './issue-merge-phase.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
+import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 
-const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|merge|close|unblocked|status|cleanup> [options]
+const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|status|cleanup> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
   preflight --branch <b> [--onto <commit>]
   resolve --worktree <path> [--continue [--push] | --abort]
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
   resolver runner [--set codex|claude]
   resolver ladder [--runner codex|claude]
   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
@@ -65,6 +67,7 @@ function cmdInventory(args) {
   const tracker = createTracker(root);
   const trackerAuth = tracker.auth().ok;
   const ghAuth = gitHost.auth().ok;
+  const noCi = readNoCi(root);
 
   const seen = listWorktrees(root)
     // base 워크트리(주 체크아웃)와 이 스크립트가 만든 보조 트리는 통합 대상이 아니다.
@@ -116,6 +119,7 @@ function cmdInventory(args) {
         issueUrl: null,
         pr: null,
         checks: null,
+        ciGate: null,
         evidence: {
           dir: key ? evidenceRel(root, key) : null,
           before: evidence.filter((f) => phase(f) === 'before').length,
@@ -141,7 +145,10 @@ function cmdInventory(args) {
       // PR 은 코드 호스트 소관이다. 트래커가 Jira 여도 여기는 GitHub 을 본다.
       if (ghAuth && w.branch) {
         item.pr = gitHost.prForBranch(w.branch);
-        if (item.pr) item.checks = gitHost.prChecks(item.pr.number);
+        if (item.pr) {
+          item.checks = gitHost.prChecks(item.pr.number);
+          item.ciGate = ciGate(item.checks, noCi);
+        }
       }
 
       return item;
@@ -158,6 +165,7 @@ function cmdInventory(args) {
   console.log(JSON.stringify({
     repoRoot: root,
     baseBranch: base,
+    noCi,
     currentBranch: currentBranch(),
     provider: tracker.provider,
     trackerAuth,
@@ -697,6 +705,7 @@ const ALLOWED_OPTIONS = {
   cleanup: ['worktree', 'branch', 'force', 'dry-run'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
+  ci: ['set'],
 };
 if (ALLOWED_OPTIONS[sub]) {
   const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
@@ -714,6 +723,7 @@ switch (sub) {
   case 'preflight': cmdPreflight(args); break;
   case 'resolve': cmdResolve(args); break;
   case 'resolver': cmdResolver(args); break;
+  case 'ci': cmdCi(args); break;
   case 'merge': cmdMerge(args); break;
   case 'close': cmdClose(args); break;
   case 'unblocked': cmdUnblocked(args); break;
