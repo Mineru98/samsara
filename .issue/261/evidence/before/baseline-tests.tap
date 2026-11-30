@@ -1,0 +1,1358 @@
+TAP version 13
+# Subtest: issue-media.mjs 사본 네 벌은 바이트가 같다
+ok 1 - issue-media.mjs 사본 네 벌은 바이트가 같다
+  ---
+  duration_ms: 0.97514
+  type: 'test'
+  ...
+# Subtest: attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문장은 남긴다
+ok 2 - attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문장은 남긴다
+  ---
+  duration_ms: 2.000008
+  type: 'test'
+  ...
+# Subtest: 리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시킨다
+ok 3 - 리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시킨다
+  ---
+  duration_ms: 1.47343
+  type: 'test'
+  ...
+# Subtest: 펜스·들여쓰기·접두어 경계 케이스
+ok 4 - 펜스·들여쓰기·접두어 경계 케이스
+  ---
+  duration_ms: 0.223393
+  type: 'test'
+  ...
+# Subtest: 인용과 목록의 펜스 안 예시 및 푸터 외의 바이트를 보존한다
+ok 5 - 인용과 목록의 펜스 안 예시 및 푸터 외의 바이트를 보존한다
+  ---
+  duration_ms: 0.461378
+  type: 'test'
+  ...
+# Subtest: create --dry-run 은 제거 예정 줄을 출력하고 본문 파일은 바꾸지 않는다
+ok 6 - create --dry-run 은 제거 예정 줄을 출력하고 본문 파일은 바꾸지 않는다
+  ---
+  duration_ms: 72.753391
+  type: 'test'
+  ...
+# Subtest: pr-body-check 는 PR 본문에서 푸터 줄만 지운다
+ok 7 - pr-body-check 는 PR 본문에서 푸터 줄만 지운다
+  ---
+  duration_ms: 59.139929
+  type: 'test'
+  ...
+# Subtest: guard --message 는 attribution 줄이 든 커밋 메시지를 막는다
+ok 8 - guard --message 는 attribution 줄이 든 커밋 메시지를 막는다
+  ---
+  duration_ms: 113.925889
+  type: 'test'
+  ...
+# Subtest: issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다
+ok 9 - issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다
+  ---
+  duration_ms: 83.447273
+  type: 'test'
+  ...
+# Subtest: 저장소의 번들 세 사본은 실제 파일과 일치한다
+ok 10 - 저장소의 번들 세 사본은 실제 파일과 일치한다
+  ---
+  duration_ms: 33.059298
+  type: 'test'
+  ...
+# Subtest: closure 경로는 모두 플러그인 루트의 skills/ 또는 생성기다
+ok 11 - closure 경로는 모두 플러그인 루트의 skills/ 또는 생성기다
+  ---
+  duration_ms: 0.610642
+  type: 'test'
+  ...
+# Subtest: 다시 생성해도 같은 바이트가 나온다
+ok 12 - 다시 생성해도 같은 바이트가 나온다
+  ---
+  duration_ms: 50.37079
+  type: 'test'
+  ...
+# Subtest: 스킬 파일만 바꾸고 번들을 안 바꾸면 검사가 실패한다
+ok 13 - 스킬 파일만 바꾸고 번들을 안 바꾸면 검사가 실패한다
+  ---
+  duration_ms: 54.488582
+  type: 'test'
+  ...
+# Subtest: scripts/ 하위 폴더에 스크립트를 추가해도 검사가 실패한다
+ok 14 - scripts/ 하위 폴더에 스크립트를 추가해도 검사가 실패한다
+  ---
+  duration_ms: 43.978574
+  type: 'test'
+  ...
+# Subtest: 번들 사본 하나만 달라도 검사가 실패한다
+ok 15 - 번들 사본 하나만 달라도 검사가 실패한다
+  ---
+  duration_ms: 34.935321
+  type: 'test'
+  ...
+# Subtest: closure 대상 파일이 없으면 검사가 실패한다
+ok 16 - closure 대상 파일이 없으면 검사가 실패한다
+  ---
+  duration_ms: 29.728997
+  type: 'test'
+  ...
+# Subtest: 현재 사본은 공유 블록 검사를 통과한다
+ok 17 - 현재 사본은 공유 블록 검사를 통과한다
+  ---
+  duration_ms: 22.2806
+  type: 'test'
+  ...
+# Subtest: 공유 블록이 한 사본에서만 달라지면 drift 로 실패한다
+ok 18 - 공유 블록이 한 사본에서만 달라지면 drift 로 실패한다
+  ---
+  duration_ms: 34.700329
+  type: 'test'
+  ...
+# Subtest: 공유 블록 시작 표식이 없으면 not found 로 실패한다
+ok 19 - 공유 블록 시작 표식이 없으면 not found 로 실패한다
+  ---
+  duration_ms: 24.362528
+  type: 'test'
+  ...
+# Subtest: starts one watchdog tab with the batch arguments and exits the shell after it
+ok 20 - starts one watchdog tab with the batch arguments and exits the shell after it
+  ---
+  duration_ms: 77.69061
+  type: 'test'
+  ...
+# Subtest: reuses an open watchdog tab for the same version instead of opening another
+ok 21 - reuses an open watchdog tab for the same version instead of opening another
+  ---
+  duration_ms: 21.994071
+  type: 'test'
+  ...
+# Subtest: a watchdog tab for another version does not block a new batch
+ok 22 - a watchdog tab for another version does not block a new batch
+  ---
+  duration_ms: 74.953239
+  type: 'test'
+  ...
+# Subtest: closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS
+ok 23 - closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS
+  ---
+  duration_ms: 103.764056
+  type: 'test'
+  ...
+# Subtest: closes the new tab when the create response has no pane id
+ok 24 - closes the new tab when the create response has no pane id
+  ---
+  duration_ms: 99.872938
+  type: 'test'
+  ...
+# Subtest: missing arguments print usage and exit 2
+ok 25 - missing arguments print usage and exit 2
+  ---
+  duration_ms: 3.572318
+  type: 'test'
+  ...
+# Subtest: PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾는다
+ok 26 - PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾는다
+  ---
+  duration_ms: 168.020854
+  type: 'test'
+  ...
+# Subtest: --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다
+ok 27 - --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다
+  ---
+  duration_ms: 198.787694
+  type: 'test'
+  ...
+# Subtest: --repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 gh 를 부르지 않는다
+ok 28 - --repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 gh 를 부르지 않는다
+  ---
+  duration_ms: 85.806178
+  type: 'test'
+  ...
+# Subtest: parseSemver 는 v 접두와 세 자리 숫자만 받는다
+ok 29 - parseSemver 는 v 접두와 세 자리 숫자만 받는다
+  ---
+  duration_ms: 0.813779
+  type: 'test'
+  ...
+# Subtest: versionLabelFor 는 기본이 패치 올림이다
+ok 30 - versionLabelFor 는 기본이 패치 올림이다
+  ---
+  duration_ms: 0.111617
+  type: 'test'
+  ...
+# Subtest: natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다
+ok 31 - natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다
+  ---
+  duration_ms: 0.132448
+  type: 'test'
+  ...
+# Subtest: detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다
+ok 32 - detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다
+  ---
+  duration_ms: 66.217301
+  type: 'test'
+  ...
+# Subtest: 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다
+ok 33 - 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다
+  ---
+  duration_ms: 56.851904
+  type: 'test'
+  ...
+# Subtest: version-label 은 패치를 기본으로, 마이너를 후보로 출력한다
+ok 34 - version-label 은 패치를 기본으로, 마이너를 후보로 출력한다
+  ---
+  duration_ms: 138.638706
+  type: 'test'
+  ...
+# Subtest: create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다
+ok 35 - create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다
+  ---
+  duration_ms: 216.908294
+  type: 'test'
+  ...
+# Subtest: detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다
+ok 36 - detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다
+  ---
+  duration_ms: 55.751323
+  type: 'test'
+  ...
+# Subtest: ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다
+ok 37 - ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다
+  ---
+  duration_ms: 0.237713
+  type: 'test'
+  ...
+# Subtest: create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다
+ok 38 - create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다
+  ---
+  duration_ms: 138.894019
+  type: 'test'
+  ...
+# Subtest: 도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다
+ok 39 - 도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다
+  ---
+  duration_ms: 223.177279
+  type: 'test'
+  ...
+# Subtest: close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다
+ok 40 - close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다
+  ---
+  duration_ms: 51.10769
+  type: 'test'
+  ...
+# Subtest: 모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다
+ok 41 - 모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다
+  ---
+  duration_ms: 228.651508
+  type: 'test'
+  ...
+# Subtest: 허용된 옵션만 쓰면 merge 는 그대로 실행된다
+ok 42 - 허용된 옵션만 쓰면 merge 는 그대로 실행된다
+  ---
+  duration_ms: 50.84708
+  type: 'test'
+  ...
+# Subtest: 설정이 없으면 check 0개는 ask 로 한 번 묻게 한다
+ok 43 - 설정이 없으면 check 0개는 ask 로 한 번 묻게 한다
+  ---
+  duration_ms: 156.050454
+  type: 'test'
+  ...
+# Subtest: ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다
+ok 44 - ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다
+  ---
+  duration_ms: 206.050619
+  type: 'test'
+  ...
+# Subtest: CI 있음으로 기록한 저장소에서 check 0개는 보류한다
+ok 45 - CI 있음으로 기록한 저장소에서 check 0개는 보류한다
+  ---
+  duration_ms: 166.282606
+  type: 'test'
+  ...
+# Subtest: CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다
+ok 46 - CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다
+  ---
+  duration_ms: 449.135944
+  type: 'test'
+  ...
+# Subtest: ci --set 은 모르는 값을 기록하지 않는다
+ok 47 - ci --set 은 모르는 값을 기록하지 않는다
+  ---
+  duration_ms: 155.621349
+  type: 'test'
+  ...
+# Subtest: merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다
+ok 48 - merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다
+  ---
+  duration_ms: 74.572405
+  type: 'test'
+  ...
+# Subtest: 조건 밖의 워크트리는 사유와 함께 질문으로 남는다
+ok 49 - 조건 밖의 워크트리는 사유와 함께 질문으로 남는다
+  ---
+  duration_ms: 309.681971
+  type: 'test'
+  ...
+# Subtest: 미커밋 변경과 작업 중인 워크트리는 질문으로 남는다
+ok 50 - 미커밋 변경과 작업 중인 워크트리는 질문으로 남는다
+  ---
+  duration_ms: 138.908115
+  type: 'test'
+  ...
+# Subtest: 조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다
+ok 51 - 조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다
+  ---
+  duration_ms: 206.983359
+  type: 'test'
+  ...
+# Subtest: 증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원격을 남기고 사유를 보고한다
+ok 52 - 증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원격을 남기고 사유를 보고한다
+  ---
+  duration_ms: 1444.237174
+  type: 'test'
+  ...
+# Subtest: evidence/issue-* 브랜치는 로컬과 원격 모두 지우지 않는다
+ok 53 - evidence/issue-* 브랜치는 로컬과 원격 모두 지우지 않는다
+  ---
+  duration_ms: 114.813572
+  type: 'test'
+  ...
+# Subtest: 원격 삭제가 실패해도 정리는 끝까지 진행하고 결과만 보고한다
+ok 54 - 원격 삭제가 실패해도 정리는 끝까지 진행하고 결과만 보고한다
+  ---
+  duration_ms: 119.488647
+  type: 'test'
+  ...
+# Subtest: --branch 없이 실행해도 워크트리의 브랜치로 원격을 판정한다
+ok 55 - --branch 없이 실행해도 워크트리의 브랜치로 원격을 판정한다
+  ---
+  duration_ms: 107.113413
+  type: 'test'
+  ...
+# Subtest: --branch 없이 조건을 통과하면 로컬과 원격 브랜치를 모두 지운다
+ok 56 - --branch 없이 조건을 통과하면 로컬과 원격 브랜치를 모두 지운다
+  ---
+  duration_ms: 133.62131
+  type: 'test'
+  ...
+# Subtest: evidence/issue-* 브랜치와 origin 없음은 gh 를 부르지 않고 끝난다
+ok 57 - evidence/issue-* 브랜치와 origin 없음은 gh 를 부르지 않고 끝난다
+  ---
+  duration_ms: 219.567136
+  type: 'test'
+  ...
+# Subtest: merge 되지 않은 PR 은 같은 원인을 한 번만 보고하고 원격을 남긴다
+ok 58 - merge 되지 않은 PR 은 같은 원인을 한 번만 보고하고 원격을 남긴다
+  ---
+  duration_ms: 176.156741
+  type: 'test'
+  ...
+# Subtest: 원격이 이미 지워졌으면 로컬만 정리하고 원격 없음으로 보고한다
+ok 59 - 원격이 이미 지워졌으면 로컬만 정리하고 원격 없음으로 보고한다
+  ---
+  duration_ms: 102.07509
+  type: 'test'
+  ...
+# Subtest: gh pr view 가 실패하면 원격을 남기고 사유를 보고한다
+ok 60 - gh pr view 가 실패하면 원격을 남기고 사유를 보고한다
+  ---
+  duration_ms: 118.049137
+  type: 'test'
+  ...
+# Subtest: merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다
+ok 61 - merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다
+  ---
+  duration_ms: 76.744366
+  type: 'test'
+  ...
+# Subtest: PR head 가 검사한 head 와 다르면 gh merge 를 부르지 않고 head-changed 로 실패한다
+ok 62 - PR head 가 검사한 head 와 다르면 gh merge 를 부르지 않고 head-changed 로 실패한다
+  ---
+  duration_ms: 61.645251
+  type: 'test'
+  ...
+# Subtest: PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다
+ok 63 - PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다
+  ---
+  duration_ms: 109.616768
+  type: 'test'
+  ...
+# Subtest: gh 의 Head branch was modified 는 approval 이 아니라 head-changed 다
+ok 64 - gh 의 Head branch was modified 는 approval 이 아니라 head-changed 다
+  ---
+  duration_ms: 58.206245
+  type: 'test'
+  ...
+# Subtest: gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다
+ok 65 - gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다
+  ---
+  duration_ms: 60.657791
+  type: 'test'
+  ...
+# Subtest: 리뷰 승인 부족은 여전히 approval 이다
+ok 66 - 리뷰 승인 부족은 여전히 approval 이다
+  ---
+  duration_ms: 44.953745
+  type: 'test'
+  ...
+# Subtest: --head 없이는 merge 하지 않는다
+ok 67 - --head 없이는 merge 하지 않는다
+  ---
+  duration_ms: 48.604064
+  type: 'test'
+  ...
+# Subtest: critic PASS push proposes the unforced push without approval as a remote effect
+ok 68 - critic PASS push proposes the unforced push without approval as a remote effect
+  ---
+  duration_ms: 40.099758
+  type: 'test'
+  ...
+# Subtest: push stays approval-required when any auto condition is missing
+ok 69 - push stays approval-required when any auto condition is missing
+  ---
+  duration_ms: 273.675894
+  type: 'test'
+  ...
+# Subtest: critic block or revise still holds before any push effect
+ok 70 - critic block or revise still holds before any push effect
+  ---
+  duration_ms: 58.781399
+  type: 'test'
+  ...
+# Subtest: explicit push approval keeps the approval-required effect
+ok 71 - explicit push approval keeps the approval-required effect
+  ---
+  duration_ms: 36.390303
+  type: 'test'
+  ...
+# Subtest: dry-run auto cleanup proposes removal without approval and completes once removed
+ok 72 - dry-run auto cleanup proposes removal without approval and completes once removed
+  ---
+  duration_ms: 95.861802
+  type: 'test'
+  ...
+# Subtest: cleanup stays approval-required without dry-run auto or with autoProceed off
+ok 73 - cleanup stays approval-required without dry-run auto or with autoProceed off
+  ---
+  duration_ms: 97.648096
+  type: 'test'
+  ...
+# Subtest: auto cleanup does not bypass the closed-issue gate
+ok 74 - auto cleanup does not bypass the closed-issue gate
+  ---
+  duration_ms: 47.048601
+  type: 'test'
+  ...
+# Subtest: a dry-run verdict for another worktree never auto-cleans the target
+ok 75 - a dry-run verdict for another worktree never auto-cleans the target
+  ---
+  duration_ms: 51.794316
+  type: 'test'
+  ...
+# Subtest: a dry-run verdict taken at another HEAD never auto-cleans the target
+ok 76 - a dry-run verdict taken at another HEAD never auto-cleans the target
+  ---
+  duration_ms: 47.751532
+  type: 'test'
+  ...
+# Subtest: a bare boolean cleanupAuto is rejected as an invalid request
+ok 77 - a bare boolean cleanupAuto is rejected as an invalid request
+  ---
+  duration_ms: 47.815245
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves success and only accepts success or no checks
+ok 78 - CI checkpoint preserves success and only accepts success or no checks
+  ---
+  duration_ms: 39.245386
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves none and only accepts success or no checks
+ok 79 - CI checkpoint preserves none and only accepts success or no checks
+  ---
+  duration_ms: 36.901249
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves failure and only accepts success or no checks
+ok 80 - CI checkpoint preserves failure and only accepts success or no checks
+  ---
+  duration_ms: 33.368131
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves pending and only accepts success or no checks
+ok 81 - CI checkpoint preserves pending and only accepts success or no checks
+  ---
+  duration_ms: 36.307647
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves unknown and only accepts success or no checks
+ok 82 - CI checkpoint preserves unknown and only accepts success or no checks
+  ---
+  duration_ms: 36.123663
+  type: 'test'
+  ...
+# Subtest: no checks proposes the requested merge and records none honestly
+ok 83 - no checks proposes the requested merge and records none honestly
+  ---
+  duration_ms: 37.514404
+  type: 'test'
+  ...
+# Subtest: no checks does not bypass approval, preflight, or failed CI
+ok 84 - no checks does not bypass approval, preflight, or failed CI
+  ---
+  duration_ms: 136.338537
+  type: 'test'
+  ...
+# Subtest: one approval result can authorize multiple PR heads and leave others blocked
+ok 85 - one approval result can authorize multiple PR heads and leave others blocked
+  ---
+  duration_ms: 252.150417
+  type: 'test'
+  ...
+# Subtest: resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다
+ok 86 - resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다
+  ---
+  duration_ms: 197.307113
+  type: 'test'
+  ...
+# Subtest: --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다
+ok 87 - --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다
+  ---
+  duration_ms: 239.009533
+  type: 'test'
+  ...
+# Subtest: --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다
+ok 88 - --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다
+  ---
+  duration_ms: 307.346154
+  type: 'test'
+  ...
+# Subtest: 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다
+ok 89 - 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다
+  ---
+  duration_ms: 212.375077
+  type: 'test'
+  ...
+# Subtest: 둘 다 설치돼 있고 설정이 없으면 codex 를 권장하며 묻게 한다
+ok 90 - 둘 다 설치돼 있고 설정이 없으면 codex 를 권장하며 묻게 한다
+  ---
+  duration_ms: 54.500694
+  type: 'test'
+  ...
+# Subtest: --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다
+ok 91 - --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다
+  ---
+  duration_ms: 86.671109
+  type: 'test'
+  ...
+# Subtest: 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다
+ok 92 - 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다
+  ---
+  duration_ms: 69.258961
+  type: 'test'
+  ...
+# Subtest: 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다
+ok 93 - 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다
+  ---
+  duration_ms: 31.573676
+  type: 'test'
+  ...
+# Subtest: 둘 다 없으면 실패한다
+ok 94 - 둘 다 없으면 실패한다
+  ---
+  duration_ms: 28.802337
+  type: 'test'
+  ...
+# Subtest: codex 사다리는 계열별 최신 버전으로 해석된다
+ok 95 - codex 사다리는 계열별 최신 버전으로 해석된다
+  ---
+  duration_ms: 47.797676
+  type: 'test'
+  ...
+# Subtest: 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다
+ok 96 - 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다
+  ---
+  duration_ms: 75.961387
+  type: 'test'
+  ...
+# Subtest: claude 사다리는 별칭 그대로 opus high → fable low·medium·high
+ok 97 - claude 사다리는 별칭 그대로 opus high → fable low·medium·high
+  ---
+  duration_ms: 44.82856
+  type: 'test'
+  ...
+# Subtest: 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다
+ok 98 - 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다
+  ---
+  duration_ms: 48.831553
+  type: 'test'
+  ...
+# Subtest: run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다
+ok 99 - run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다
+  ---
+  duration_ms: 115.204773
+  type: 'test'
+  ...
+# Subtest: run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다
+ok 100 - run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다
+  ---
+  duration_ms: 82.908854
+  type: 'test'
+  ...
+# Subtest: 사다리 밖 단계는 거부한다
+ok 101 - 사다리 밖 단계는 거부한다
+  ---
+  duration_ms: 27.648669
+  type: 'test'
+  ...
+# Subtest: --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다
+ok 102 - --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다
+  ---
+  duration_ms: 75.237449
+  type: 'test'
+  ...
+# Subtest: 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다
+ok 103 - 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다
+  ---
+  duration_ms: 67.510553
+  type: 'test'
+  ...
+# Subtest: 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다
+ok 104 - 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다
+  ---
+  duration_ms: 77.419856
+  type: 'test'
+  ...
+# Subtest: CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다
+ok 105 - CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다
+  ---
+  duration_ms: 90.876101
+  type: 'test'
+  ...
+# Subtest: merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다
+ok 106 - merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다
+  ---
+  duration_ms: 123.17266
+  type: 'test'
+  ...
+# Subtest: resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다
+ok 107 - resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다
+  ---
+  duration_ms: 142.179984
+  type: 'test'
+  ...
+# Subtest: 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다
+ok 108 - 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다
+  ---
+  duration_ms: 131.875415
+  type: 'test'
+  ...
+# Subtest: 닫은 이슈만 선행으로 둔 열린 이슈는 ready 로 나온다
+ok 109 - 닫은 이슈만 선행으로 둔 열린 이슈는 ready 로 나온다
+  ---
+  duration_ms: 2.494682
+  type: 'test'
+  ...
+# Subtest: 다른 선행이 남아 있으면 후보지만 ready 가 아니다
+ok 110 - 다른 선행이 남아 있으면 후보지만 ready 가 아니다
+  ---
+  duration_ms: 0.384225
+  type: 'test'
+  ...
+# Subtest: 선행 섹션 밖에서만 번호를 언급한 이슈는 후보가 아니다
+ok 111 - 선행 섹션 밖에서만 번호를 언급한 이슈는 후보가 아니다
+  ---
+  duration_ms: 0.213825
+  type: 'test'
+  ...
+# Subtest: status:close 라벨도 끝난 것으로 보고, 조회 실패한 선행은 ready 를 막는다
+ok 112 - status:close 라벨도 끝난 것으로 보고, 조회 실패한 선행은 ready 를 막는다
+  ---
+  duration_ms: 0.257345
+  type: 'test'
+  ...
+# Subtest: 검색이 실패하면 ok:false 로 알린다
+ok 113 - 검색이 실패하면 ok:false 로 알린다
+  ---
+  duration_ms: 0.928563
+  type: 'test'
+  ...
+# Subtest: unblocked 명령은 번호 없이 부르면 실패한다
+ok 114 - unblocked 명령은 번호 없이 부르면 실패한다
+  ---
+  duration_ms: 33.074402
+  type: 'test'
+  ...
+# Subtest: record 뒤 check 는 통과하고 blocking 개수를 알린다
+ok 115 - record 뒤 check 는 통과하고 blocking 개수를 알린다
+  ---
+  duration_ms: 112.364074
+  type: 'test'
+  ...
+# Subtest: 증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다
+ok 116 - 증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다
+  ---
+  duration_ms: 119.35727
+  type: 'test'
+  ...
+# Subtest: 하위 디렉터리에서 실행해도 그 밖의 코드 커밋을 잡는다
+ok 117 - 하위 디렉터리에서 실행해도 그 밖의 코드 커밋을 잡는다
+  ---
+  duration_ms: 141.775454
+  type: 'test'
+  ...
+# Subtest: target 뒤에 커밋이 끼면 record 가 exit 4 로 거부한다
+ok 118 - target 뒤에 커밋이 끼면 record 가 exit 4 로 거부한다
+  ---
+  duration_ms: 72.839806
+  type: 'test'
+  ...
+# Subtest: 커밋되지 않은 코드 변경이 있으면 check 가 exit 4 다
+ok 119 - 커밋되지 않은 코드 변경이 있으면 check 가 exit 4 다
+  ---
+  duration_ms: 111.982552
+  type: 'test'
+  ...
+# Subtest: 형식이 맞지 않는 review.json 은 check 가 exit 3 이다
+ok 120 - 형식이 맞지 않는 review.json 은 check 가 exit 3 이다
+  ---
+  duration_ms: 90.527204
+  type: 'test'
+  ...
+# Subtest: 리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다
+ok 121 - 리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다
+  ---
+  duration_ms: 103.869001
+  type: 'test'
+  ...
+# Subtest: 리뷰 결과가 없으면 check 가 exit 3 이다
+ok 122 - 리뷰 결과가 없으면 check 가 exit 3 이다
+  ---
+  duration_ms: 58.728935
+  type: 'test'
+  ...
+# Subtest: ocr 이 없으면 target 이 OCR=0 을 내고 skip 기록은 check 를 통과한다
+ok 123 - ocr 이 없으면 target 이 OCR=0 을 내고 skip 기록은 check 를 통과한다
+  ---
+  duration_ms: 130.60709
+  type: 'test'
+  ...
+# Subtest: 커버리지 합이 맞지 않는 입력은 record 가 거부한다
+ok 124 - 커버리지 합이 맞지 않는 입력은 record 가 거부한다
+  ---
+  duration_ms: 65.393137
+  type: 'test'
+  ...
+# Subtest: affectedPaths 는 영향 범위 섹션의 경로만 뽑는다
+ok 125 - affectedPaths 는 영향 범위 섹션의 경로만 뽑는다
+  ---
+  duration_ms: 1.287557
+  type: 'test'
+  ...
+# Subtest: 낡은 기준 브랜치에 영향 경로가 없으면 워크트리를 만들기 전에 멈춘다
+ok 126 - 낡은 기준 브랜치에 영향 경로가 없으면 워크트리를 만들기 전에 멈춘다
+  ---
+  duration_ms: 259.346797
+  type: 'test'
+  ...
+# Subtest: origin/HEAD 가 없어도 main 으로 폴백해 낡은 기준을 잡는다
+ok 127 - origin/HEAD 가 없어도 main 으로 폴백해 낡은 기준을 잡는다
+  ---
+  duration_ms: 149.751294
+  type: 'test'
+  ...
+# Subtest: 어느 브랜치에도 없는 경로(새 파일·상대 경로)만 빠지면 막지 않는다
+ok 128 - 어느 브랜치에도 없는 경로(새 파일·상대 경로)만 빠지면 막지 않는다
+  ---
+  duration_ms: 231.686896
+  type: 'test'
+  ...
+# Subtest: base --set 으로 기준을 고치면 바로 워크트리가 만들어진다
+ok 129 - base --set 으로 기준을 고치면 바로 워크트리가 만들어진다
+  ---
+  duration_ms: 338.694325
+  type: 'test'
+  ...
+# Subtest: base 는 기록이 없으면 원격에서 판별해 SOURCE=detected 로 남긴다
+ok 130 - base 는 기록이 없으면 원격에서 판별해 SOURCE=detected 로 남긴다
+  ---
+  duration_ms: 189.799116
+  type: 'test'
+  ...
+# Subtest: base 는 .issue 가 무시 대상이 아니어서 기록을 못 해도 SOURCE=detected 다
+ok 131 - base 는 .issue 가 무시 대상이 아니어서 기록을 못 해도 SOURCE=detected 다
+  ---
+  duration_ms: 124.330761
+  type: 'test'
+  ...
+# Subtest: 워크트리에서도 주 체크아웃의 기준 브랜치 기록을 읽고 쓰며 주 체크아웃 브랜치는 그대로다
+ok 132 - 워크트리에서도 주 체크아웃의 기준 브랜치 기록을 읽고 쓰며 주 체크아웃 브랜치는 그대로다
+  ---
+  duration_ms: 405.376172
+  type: 'test'
+  ...
+# Subtest: 자동 종료 문구를 찾는다
+ok 133 - 자동 종료 문구를 찾는다
+  ---
+  duration_ms: 0.736915
+  type: 'test'
+  ...
+# Subtest: 관련 이슈 언급은 자동 종료 문구가 아니다
+ok 134 - 관련 이슈 언급은 자동 종료 문구가 아니다
+  ---
+  duration_ms: 0.492706
+  type: 'test'
+  ...
+# Subtest: 증거 텍스트 파일 링크만 있는 리포트는 통과한다
+ok 135 - 증거 텍스트 파일 링크만 있는 리포트는 통과한다
+  ---
+  duration_ms: 1.618518
+  type: 'test'
+  ...
+# Subtest: 깨진 이미지 링크는 여전히 실패한다
+ok 136 - 깨진 이미지 링크는 여전히 실패한다
+  ---
+  duration_ms: 0.589186
+  type: 'test'
+  ...
+# Subtest: 정상 이미지와 user-attachments 는 통과한다
+ok 137 - 정상 이미지와 user-attachments 는 통과한다
+  ---
+  duration_ms: 0.1096
+  type: 'test'
+  ...
+# Subtest: 증거 목록은 숨김 파일과 세션 json 만 제외하고 기존 증거 형식은 남긴다
+ok 138 - 증거 목록은 숨김 파일과 세션 json 만 제외하고 기존 증거 형식은 남긴다
+  ---
+  duration_ms: 1.974968
+  type: 'test'
+  ...
+# Subtest: 증거 스테이징은 파일 단위로 넣고 사라진 추적 증거는 삭제로 스테이징한다
+ok 139 - 증거 스테이징은 파일 단위로 넣고 사라진 추적 증거는 삭제로 스테이징한다
+  ---
+  duration_ms: 45.129922
+  type: 'test'
+  ...
+# Subtest: 이미지 증거 판별은 이미지 확장자만 true 다
+ok 140 - 이미지 증거 판별은 이미지 확장자만 true 다
+  ---
+  duration_ms: 0.229297
+  type: 'test'
+  ...
+# Subtest: semver 를 파싱하고 v 접두사를 허용한다
+ok 141 - semver 를 파싱하고 v 접두사를 허용한다
+  ---
+  duration_ms: 1.012868
+  type: 'test'
+  ...
+# Subtest: 단계별로 한 자리만 올리고 아래 자리는 0 으로 내린다
+ok 142 - 단계별로 한 자리만 올리고 아래 자리는 0 으로 내린다
+  ---
+  duration_ms: 0.096384
+  type: 'test'
+  ...
+# Subtest: 태그는 문자열 순서가 아니라 숫자 순서로 고른다
+ok 143 - 태그는 문자열 순서가 아니라 숫자 순서로 고른다
+  ---
+  duration_ms: 0.093745
+  type: 'test'
+  ...
+# Subtest: conventional commit 제목을 type·scope·설명으로 나눈다
+ok 144 - conventional commit 제목을 type·scope·설명으로 나눈다
+  ---
+  duration_ms: 0.199905
+  type: 'test'
+  ...
+# Subtest: 제목 끝의 squash PR 번호는 설명에서 떼어내 참조로만 남긴다
+ok 145 - 제목 끝의 squash PR 번호는 설명에서 떼어내 참조로만 남긴다
+  ---
+  duration_ms: 0.205969
+  type: 'test'
+  ...
+# Subtest: 이슈·PR 번호를 중복 없이 뽑는다
+ok 146 - 이슈·PR 번호를 중복 없이 뽑는다
+  ---
+  duration_ms: 0.069568
+  type: 'test'
+  ...
+# Subtest: 커밋을 type 별 섹션으로 묶고 호환성 파괴를 맨 위로 올린다
+ok 147 - 커밋을 type 별 섹션으로 묶고 호환성 파괴를 맨 위로 올린다
+  ---
+  duration_ms: 0.140225
+  type: 'test'
+  ...
+# Subtest: 릴리즈 노트에 이전 태그·커밋 수·compare 링크가 들어간다
+ok 148 - 릴리즈 노트에 이전 태그·커밋 수·compare 링크가 들어간다
+  ---
+  duration_ms: 0.181344
+  type: 'test'
+  ...
+# Subtest: 첫 릴리즈 노트에는 compare 링크가 없다
+ok 149 - 첫 릴리즈 노트에는 compare 링크가 없다
+  ---
+  duration_ms: 0.080273
+  type: 'test'
+  ...
+# Subtest: JSON 은 version 필드만 바꾸고 다른 같은 숫자는 남긴다
+ok 150 - JSON 은 version 필드만 바꾸고 다른 같은 숫자는 남긴다
+  ---
+  duration_ms: 0.221249
+  type: 'test'
+  ...
+# Subtest: 배열 안의 모든 plugins[].version 을 갱신한다
+ok 151 - 배열 안의 모든 plugins[].version 을 갱신한다
+  ---
+  duration_ms: 0.090176
+  type: 'test'
+  ...
+# Subtest: 포맷이 특이한 JSON 은 텍스트 폴백으로 version 만 바꾼다
+ok 152 - 포맷이 특이한 JSON 은 텍스트 폴백으로 version 만 바꾼다
+  ---
+  duration_ms: 0.290737
+  type: 'test'
+  ...
+# Subtest: VERSION 텍스트 파일은 개행을 보존한다
+ok 153 - VERSION 텍스트 파일은 개행을 보존한다
+  ---
+  duration_ms: 0.036417
+  type: 'test'
+  ...
+# Subtest: 쓰기 도중 실패해도 반쯤 bump 된 트리를 남기지 않는다
+ok 154 - 쓰기 도중 실패해도 반쯤 bump 된 트리를 남기지 않는다
+  ---
+  duration_ms: 96.106378
+  type: 'test'
+  ...
+# Subtest: 원격 조회가 실패하면 stale tracking ref 로 대신하지 않는다
+ok 155 - 원격 조회가 실패하면 stale tracking ref 로 대신하지 않는다
+  ---
+  duration_ms: 113.001341
+  type: 'test'
+  ...
+# Subtest: remote-tracking ref 가 없어도 ls-remote 로 원격과 대조한다
+ok 156 - remote-tracking ref 가 없어도 ls-remote 로 원격과 대조한다
+  ---
+  duration_ms: 217.583417
+  type: 'test'
+  ...
+# Subtest: 원격 위치를 확인할 수 없으면 태그를 달지 않는다
+ok 157 - 원격 위치를 확인할 수 없으면 태그를 달지 않는다
+  ---
+  duration_ms: 206.740398
+  type: 'test'
+  ...
+# Subtest: remoteState 는 remote-tracking ref 가 없어도 ls-remote 로 원격 head 를 짚는다
+ok 158 - remoteState 는 remote-tracking ref 가 없어도 ls-remote 로 원격 head 를 짚는다
+  ---
+  duration_ms: 102.748405
+  type: 'test'
+  ...
+# Subtest: 원격에만 태그가 있으면 날 git 오류 대신 이유를 알려 준다
+ok 159 - 원격에만 태그가 있으면 날 git 오류 대신 이유를 알려 준다
+  ---
+  duration_ms: 202.424957
+  type: 'test'
+  ...
+# Subtest: 한 파일이라도 렌더에 실패하면 아무 파일도 바꾸지 않는다
+ok 160 - 한 파일이라도 렌더에 실패하면 아무 파일도 바꾸지 않는다
+  ---
+  duration_ms: 67.960972
+  type: 'test'
+  ...
+# Subtest: pr 도 버전 소스가 온전하지 않으면 거부한다
+ok 161 - pr 도 버전 소스가 온전하지 않으면 거부한다
+  ---
+  duration_ms: 130.747251
+  type: 'test'
+  ...
+# Subtest: 원격 태그를 지우지 못하면 로컬 태그를 남기고 gh api 를 안내한다
+ok 162 - 원격 태그를 지우지 못하면 로컬 태그를 남기고 gh api 를 안내한다
+  ---
+  duration_ms: 222.706141
+  type: 'test'
+  ...
+# Subtest: drift 는 방향으로 구분한다 — 파일이 앞서면 사고가 아니라 릴리즈할 상태다
+ok 163 - drift 는 방향으로 구분한다 — 파일이 앞서면 사고가 아니라 릴리즈할 상태다
+  ---
+  duration_ms: 0.211809
+  type: 'test'
+  ...
+# Subtest: 파일이 태그보다 앞서면 RELEASE_READY=1 이 나온다
+ok 164 - 파일이 태그보다 앞서면 RELEASE_READY=1 이 나온다
+  ---
+  duration_ms: 154.123454
+  type: 'test'
+  ...
+# Subtest: 파일이 앞선 상태의 bump 는 release 로 가라고 알려 준다
+ok 165 - 파일이 앞선 상태의 bump 는 release 로 가라고 알려 준다
+  ---
+  duration_ms: 118.757267
+  type: 'test'
+  ...
+# Subtest: 버전 소스 파일이 사라지면 drift 가 0 이어도 release 를 막는다
+ok 166 - 버전 소스 파일이 사라지면 drift 가 0 이어도 release 를 막는다
+  ---
+  duration_ms: 175.339683
+  type: 'test'
+  ...
+# Subtest: 로컬 기본 브랜치가 origin 보다 앞서 있으면 태그를 달지 않는다
+ok 167 - 로컬 기본 브랜치가 origin 보다 앞서 있으면 태그를 달지 않는다
+  ---
+  duration_ms: 205.22412
+  type: 'test'
+  ...
+# Subtest: 릴리즈 생성이 실패하면 원격·로컬 태그를 되돌린다
+ok 168 - 릴리즈 생성이 실패하면 원격·로컬 태그를 되돌린다
+  ---
+  duration_ms: 267.484813
+  type: 'test'
+  ...
+# Subtest: 되돌린 뒤 같은 버전으로 다시 릴리즈할 수 있다
+ok 169 - 되돌린 뒤 같은 버전으로 다시 릴리즈할 수 있다
+  ---
+  duration_ms: 358.077602
+  type: 'test'
+  ...
+# Subtest: 폴백 치환 개수가 기대와 다르면 파일을 쓰지 않고 던진다
+ok 170 - 폴백 치환 개수가 기대와 다르면 파일을 쓰지 않고 던진다
+  ---
+  duration_ms: 0.337857
+  type: 'test'
+  ...
+# Subtest: current 는 태그와 버전 소스 파일 버전을 함께 보고한다
+ok 171 - current 는 태그와 버전 소스 파일 버전을 함께 보고한다
+  ---
+  duration_ms: 84.255308
+  type: 'test'
+  ...
+# Subtest: plan 은 파일을 건드리지 않고 세 단계를 계산한다
+ok 172 - plan 은 파일을 건드리지 않고 세 단계를 계산한다
+  ---
+  duration_ms: 144.472569
+  type: 'test'
+  ...
+# Subtest: 태그도 파일 버전도 없으면 단계와 무관하게 v0.1.0 에서 시작한다
+ok 173 - 태그도 파일 버전도 없으면 단계와 무관하게 v0.1.0 에서 시작한다
+  ---
+  duration_ms: 156.868154
+  type: 'test'
+  ...
+# Subtest: 태그가 없어도 파일 버전이 하나면 그 값에서 올린다 (첫 릴리즈가 아니다)
+ok 174 - 태그가 없어도 파일 버전이 하나면 그 값에서 올린다 (첫 릴리즈가 아니다)
+  ---
+  duration_ms: 55.137129
+  type: 'test'
+  ...
+# Subtest: VERSION 파일이 비어도 나머지 파일 버전을 불일치로 오판하지 않는다
+ok 175 - VERSION 파일이 비어도 나머지 파일 버전을 불일치로 오판하지 않는다
+  ---
+  duration_ms: 58.790583
+  type: 'test'
+  ...
+# Subtest: bump --dry-run 은 아무 파일도 바꾸지 않는다
+ok 176 - bump --dry-run 은 아무 파일도 바꾸지 않는다
+  ---
+  duration_ms: 74.051443
+  type: 'test'
+  ...
+# Subtest: bump 는 버전 소스 파일을 모두 새 버전으로 맞춘다
+ok 177 - bump 는 버전 소스 파일을 모두 새 버전으로 맞춘다
+  ---
+  duration_ms: 76.470125
+  type: 'test'
+  ...
+# Subtest: 태그가 파일보다 앞서면 bump 를 막고 --force 로만 통과시킨다
+ok 178 - 태그가 파일보다 앞서면 bump 를 막고 --force 로만 통과시킨다
+  ---
+  duration_ms: 87.517384
+  type: 'test'
+  ...
+# Subtest: 태그가 있어도 파일끼리 버전이 다르면 bump 를 막는다
+ok 179 - 태그가 있어도 파일끼리 버전이 다르면 bump 를 막는다
+  ---
+  duration_ms: 230.736301
+  type: 'test'
+  ...
+# Subtest: set 은 버전 소스 파일을 지정한 값으로 맞춰 불일치에서 빠져나오게 한다
+ok 180 - set 은 버전 소스 파일을 지정한 값으로 맞춰 불일치에서 빠져나오게 한다
+  ---
+  duration_ms: 191.528194
+  type: 'test'
+  ...
+# Subtest: set 은 값이 빈 파일도 채운다 — 고칠 수 있는 상태를 거부하지 않는다
+ok 181 - set 은 값이 빈 파일도 채운다 — 고칠 수 있는 상태를 거부하지 않는다
+  ---
+  duration_ms: 62.979176
+  type: 'test'
+  ...
+# Subtest: set 이 고칠 수 없는 것은 이유를 대고 막는다
+ok 182 - set 이 고칠 수 없는 것은 이유를 대고 막는다
+  ---
+  duration_ms: 73.458049
+  type: 'test'
+  ...
+# Subtest: set 은 올리지 않는다 — 지정한 값을 그대로 쓴다
+ok 183 - set 은 올리지 않는다 — 지정한 값을 그대로 쓴다
+  ---
+  duration_ms: 92.630381
+  type: 'test'
+  ...
+# Subtest: 파일끼리 버전이 다르면 태그가 없어도 bump 를 막는다
+ok 184 - 파일끼리 버전이 다르면 태그가 없어도 bump 를 막는다
+  ---
+  duration_ms: 149.814046
+  type: 'test'
+  ...
+# Subtest: 파일끼리 버전이 다르면 plan 이 v0.1.0 을 제안하지 않는다
+ok 185 - 파일끼리 버전이 다르면 plan 이 v0.1.0 을 제안하지 않는다
+  ---
+  duration_ms: 54.831608
+  type: 'test'
+  ...
+# Subtest: 알 수 없는 단계는 거부한다
+ok 186 - 알 수 없는 단계는 거부한다
+  ---
+  duration_ms: 111.426999
+  type: 'test'
+  ...
+# Subtest: notes 는 직전 태그 이후 커밋만 type 별로 묶는다
+ok 187 - notes 는 직전 태그 이후 커밋만 type 별로 묶는다
+  ---
+  duration_ms: 79.978971
+  type: 'test'
+  ...
+# Subtest: notes --out 은 파일로 저장한다
+ok 188 - notes --out 은 파일로 저장한다
+  ---
+  duration_ms: 87.041622
+  type: 'test'
+  ...
+# Subtest: release 는 기본 브랜치의 버전이 안 맞으면 태그를 만들지 않는다
+ok 189 - release 는 기본 브랜치의 버전이 안 맞으면 태그를 만들지 않는다
+  ---
+  duration_ms: 95.092903
+  type: 'test'
+  ...
+# Subtest: release --dry-run 은 노트만 출력하고 태그를 남기지 않는다
+ok 190 - release --dry-run 은 노트만 출력하고 태그를 남기지 않는다
+  ---
+  duration_ms: 128.438217
+  type: 'test'
+  ...
+# Subtest: 이미 있는 태그로는 릴리즈하지 않는다
+ok 191 - 이미 있는 태그로는 릴리즈하지 않는다
+  ---
+  duration_ms: 93.048318
+  type: 'test'
+  ...
+# Subtest: release는 지정한 노트의 attribution을 빼고 펜스 안 예시를 남긴다
+ok 192 - release는 지정한 노트의 attribution을 빼고 펜스 안 예시를 남긴다
+  ---
+  duration_ms: 125.769711
+  type: 'test'
+  ...
+# Subtest: pr 은 기본 브랜치에서 실행되면 거부한다
+ok 193 - pr 은 기본 브랜치에서 실행되면 거부한다
+  ---
+  duration_ms: 97.842177
+  type: 'test'
+  ...
+# Subtest: bump --branch 는 release 브랜치를 만들고 pr --dry-run 이 통과한다
+ok 194 - bump --branch 는 release 브랜치를 만들고 pr --dry-run 이 통과한다
+  ---
+  duration_ms: 118.061089
+  type: 'test'
+  ...
+# Subtest: pr 은 버전 소스가 목표 버전과 다르면 거부한다
+ok 195 - pr 은 버전 소스가 목표 버전과 다르면 거부한다
+  ---
+  duration_ms: 132.07428
+  type: 'test'
+  ...
+# Subtest: package-lock.json 은 루트 버전 두 곳만 올리고 의존성 버전은 그대로 둔다
+ok 196 - package-lock.json 은 루트 버전 두 곳만 올리고 의존성 버전은 그대로 둔다
+  ---
+  duration_ms: 84.501901
+  type: 'test'
+  ...
+# Subtest: package-lock.json 의 두 버전 자리가 서로 다르면 files-inconsistent 로 본다
+ok 197 - package-lock.json 의 두 버전 자리가 서로 다르면 files-inconsistent 로 본다
+  ---
+  duration_ms: 88.491932
+  type: 'test'
+  ...
+# Subtest: 필수 인자가 빠지면 한국어 사용법을 내고 exit 2
+ok 198 - 필수 인자가 빠지면 한국어 사용법을 내고 exit 2
+  ---
+  duration_ms: 65.429506
+  type: 'test'
+  ...
+# Subtest: 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다
+ok 199 - 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다
+  ---
+  duration_ms: 238.655115
+  type: 'test'
+  ...
+# Subtest: 실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다
+ok 200 - 실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다
+  ---
+  duration_ms: 3262.085178
+  type: 'test'
+  ...
+# Subtest: issues.txt 파싱: 쉼표·여러 줄·\# 접두·--issues 중복은 합치고 잘못된 줄은 버린다
+ok 201 - issues.txt 파싱: 쉼표·여러 줄·\# 접두·--issues 중복은 합치고 잘못된 줄은 버린다
+  ---
+  duration_ms: 225.507992
+  type: 'test'
+  ...
+# Subtest: 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다
+ok 202 - 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다
+  ---
+  duration_ms: 2615.562502
+  type: 'test'
+  ...
+# Subtest: 완료는 오류 없는 조회 2회 연속에서만 선언한다
+ok 203 - 완료는 오류 없는 조회 2회 연속에서만 선언한다
+  ---
+  duration_ms: 5791.408404
+  type: 'test'
+  ...
+# Subtest: 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다
+ok 204 - 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다
+  ---
+  duration_ms: 1255.431147
+  type: 'test'
+  ...
+# Subtest: 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다
+ok 205 - 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다
+  ---
+  duration_ms: 3318.970847
+  type: 'test'
+  ...
+# ! 선행 이슈 \#15 이 아직 끝나지 않았습니다.
+# ! 선행 이슈 \#15 조회 실패로 ready 판정을 생략합니다.
+# Subtest: start requires an open tracker issue and a ready result when checked
+not ok 206 - start requires an open tracker issue and a ready result when checked
+  ---
+  duration_ms: 0.693043
+  type: 'test'
+  location: '/home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:18:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted exception.
+    Actual message: "Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요."
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.'
+  stack: |-
+    unavailable (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:20:17)
+    loadOntology (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:55:23)
+    assertAction (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:89:21)
+    file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:25:29
+    getActual (node:assert:611:5)
+    strict.doesNotThrow (node:assert:779:32)
+    TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:25:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+  operator: 'doesNotThrow'
+  stack: |-
+    TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:25:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+  ...
+# Subtest: create has only git and tracker preconditions
+not ok 207 - create has only git and tracker preconditions
+  ---
+  duration_ms: 0.157664
+  type: 'test'
+  location: '/home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:39:1'
+  failureType: 'testCodeFailure'
+  error: 'Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.'
+  code: 'ONTOLOGY_UNAVAILABLE'
+  stack: |-
+    unavailable (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:20:17)
+    loadOntology (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:55:23)
+    validateActionDocument (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:72:21)
+    TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:45:16)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: end and merge require complete before and after evidence
+not ok 208 - end and merge require complete before and after evidence
+  ---
+  duration_ms: 0.266273
+  type: 'test'
+  location: '/home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:55:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /schema validation failed/. Input:
+    
+    'Error: Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+  error: 'Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.'
+  stack: |-
+    unavailable (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:20:17)
+    loadOntology (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:55:23)
+    assertAction (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/validate.mjs:89:21)
+    file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:57:23
+    getActual (node:assert:611:5)
+    strict.throws (node:assert:759:24)
+    TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:57:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+  operator: 'throws'
+  stack: |-
+    TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-261/tools/issue-ontology/ontology.test.mjs:57:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: missing island is an explicit skip for the human end guard
+ok 209 - missing island is an explicit skip for the human end guard
+  ---
+  duration_ms: 58.120245
+  type: 'test'
+  ...
+# Subtest: sibling skills resolve from the plugin root without hidden install directories
+ok 210 - sibling skills resolve from the plugin root without hidden install directories
+  ---
+  duration_ms: 0.238353
+  type: 'test'
+  ...
+# Subtest: start ready is unchecked when the body has no predecessors
+ok 211 - start ready is unchecked when the body has no predecessors
+  ---
+  duration_ms: 0.843699
+  type: 'test'
+  ...
+# Subtest: start ready follows predecessor issues read from the tracker
+ok 212 - start ready follows predecessor issues read from the tracker
+  ---
+  duration_ms: 0.528994
+  type: 'test'
+  ...
+1..212
+# tests 212
+# suites 0
+# pass 209
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16935.783028
