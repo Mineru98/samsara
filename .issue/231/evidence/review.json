@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 231,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "c76d83a47743eadb9192300bb06791cdf09788d0",
+  "reviewedSha": "b0b255da4c8f0ebcf6daab4d1396ea0037e52689",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+      "start_line": 40,
+      "end_line": 40,
+      "category": "test",
+      "severity": "low",
+      "content": "리뷰가 100개를 넘는 PR 3 픽스처가 `pr(3, [], true)` 라서 GraphQL 첫 페이지 nodes 가 비어 있다. 실제로는 hasNextPage=true 면 첫 100개가 함께 온다. 지금 픽스처로는 listReviews 가 `pr.more` 일 때 GraphQL nodes 를 버리고 REST 결과만 쓰는지 검증되지 않는다. 구현이 두 결과를 합쳐도(같은 리뷰가 두 번 잡혀 PUT 이 두 번 나가도) 테스트가 통과한다. PR 3 의 GraphQL nodes 에 REST 쪽과 같은 id 의 footer 리뷰를 넣고 FOUND·PUT 횟수가 늘지 않는지 확인해야 한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+      "start_line": 12,
+      "end_line": 13,
+      "category": "test",
+      "severity": "low",
+      "content": "헤더 주석은 '투영식이 실제 필드 이름과 어긋나면 테스트가 깨진다'고 하지만, GraphQL 쪽은 가짜 gh 가 `query=` 값을 보지 않고 픽스처를 그대로 돌려준다. 그래서 REVIEWS_QUERY(attribution-cleanup.mjs 37-44행)에서 `databaseId`·`url`·`body` 를 빼거나 철자를 틀려도, 같은 이름을 쓰는 --jq 와 픽스처만 맞으면 테스트가 통과한다. 이 테스트가 막는 것은 jq 와 픽스처 사이의 불일치뿐이고, 쿼리와 jq 사이의 불일치는 못 잡는다. 117행 근처에서 query 문자열에 jq 가 읽는 필드(`number`, `pageInfo { hasNextPage }`, `databaseId`, `url`, `body`)가 들어 있는지 확인하거나, 주석 범위를 줄여야 한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+      "start_line": 100,
+      "end_line": 101,
+      "category": "test",
+      "severity": "low",
+      "content": "종류 칸 정렬은 `/^(review|release)/` 줄만 모아서 본다. 픽스처의 이슈·PR 본문과 코멘트에는 footer 가 없어서 `pr`·`issue`·`comment` 줄이 출력되지 않는다. 그런데 정렬 변경이 가장 크게 바뀐 것은 짧은 종류인 `pr`(문서 예시 `pr             #181`)과 `issue` 다. 이 종류의 칸 위치는 검증되지 않는다. PR 2 본문에 footer 를 넣고 필터를 모든 종류로 넓혀야 한다."
+    }
+  ]
+}
