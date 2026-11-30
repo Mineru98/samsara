@@ -171,12 +171,13 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: worktrunk 모드에서 Worktrunk 를 쓸 수 없을 때 어떻게 할지.
 - **Considered Alternatives**: ① 실패로 멈춤 ② 실행 전 capability 판정이 실패하면 native 로 되돌아가기 ③ 실행 중 실패해도 native 로 재시도.
 - **Decision**: ②. 실행이 시작된 뒤의 실패는 되돌아가지 않고 재조정한다(③ 금지).
+- **#210 확정**: ②의 대체는 `git.provider=auto` 에서만 한다. `worktrunk` 는 사용자가 명시한 선택이므로 판정이 실패하면 HOLD(exit 8)한다. 대체를 허용하는 별도 설정 키는 두지 않는다(설계 22.3). 대체 사실은 stderr 와 Journal `providerSelection` 에 남는다.
 - **Rationale**: ③은 같은 워크트리를 두 Provider 가 만들게 되어 부분 상태가 생긴다(설계 14.9).
 - **Trade-offs**: 사용자가 worktrunk 를 명시했는데 native 로 돌 수 있다. 출력에 사실을 남긴다.
 - **Risks**: 되돌아간 사실을 놓치면 사용자가 혼란스럽다.
 - **Compatibility Impact**: 없음.
 - **Validation Method**: `wt` 가 없는 PATH 와 플래그가 없는 가짜 `wt` 로 판정 실패 → native 경로를 테스트한다.
-- **Status**: proposed.
+- **Status**: accepted (#210. `worktree-provider.test.mjs` 의 선택 테스트, `issue-start-worktree.test.mjs` 의 exit 8·auto 대체·T07).
 
 ## ADR-011 Hook and Environment Trust Boundary
 

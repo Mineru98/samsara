@@ -231,6 +231,30 @@ partially-executed 일 때
 `base --set`·`--default` 도 같은 원칙을 따른다. 이미 같은 값이면 다시 쓰지 않고, 설정 파일을 읽을 수 없으면 덮지 않고
 `RECOVERY=settings unknown-state …` 와 exit 7 로 멈춘다. 파일을 고치거나 지운 뒤 다시 실행한다.
 
+## 워크트리를 만드는 도구 — `git.provider`
+
+설정 `git.provider` 가 실행 전에 도구를 고른다. 브랜치 이름·기준 브랜치·경로·배치는 어느 도구든 이 문서의 규칙 그대로다.
+
+| 값 | 동작 | 출력 |
+| --- | --- | --- |
+| 없음 · `native` (기본) | `git worktree` 로 만든다. 지금까지와 같다 | 기존 세 키만 |
+| `worktrunk` | Worktrunk(`wt`, v0.81.0~v0.83.0 검증)로 만든다. 필요한 기능을 확인하지 못하면 아무것도 만들지 않는다 | `PROVIDER=worktrunk` 또는 `PROVIDER_HOLD=<사유>` · exit 8 |
+| `auto` | 확인되면 Worktrunk, 아니면 실행 전에 native 로 대체하고 사유를 stderr 와 Journal 에 남긴다 | `PROVIDER=worktrunk` 또는 `PROVIDER=native` |
+
+native 대체를 허용하는 설정은 `auto` 하나다. 실행이 시작된 뒤의 실패(Worktrunk 오류, 시간 초과, JSON 해석 실패, 결과 불일치)는
+어느 모드에서도 native 로 다시 만들지 않는다. 다시 실행하면 위 `중단된 생성의 재조정` 이 실제 상태를 분류한다(exit 7).
+
+exit 8 이면 AskUserQuestion 으로 묻는다.
+
+```text
+질문   issue-start 5단계(워크트리 생성)입니다. git.provider=worktrunk 인데 Worktrunk 를 쓸 수 없습니다(<PROVIDER_HOLD 값>).
+       워크트리는 만들지 않았습니다. 어떻게 할까요?
+
+1. 이번 저장소는 auto 로 (권장)   Worktrunk 를 쓸 수 없을 때 실행 전에 native 로 대체합니다.
+2. Worktrunk 설치·갱신 뒤 다시   wt v0.81.0 이상을 설치한 뒤 같은 명령을 다시 실행합니다.
+3. native 로 되돌리기             git.provider 를 native 로 둡니다.
+```
+
 ## 주의
 
 - 같은 이슈의 워크트리가 이미 있으면 새로 만들지 않고 그 경로를 쓴다. 스크립트가 알아서 재사용한다.

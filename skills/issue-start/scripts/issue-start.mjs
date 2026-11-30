@@ -27,6 +27,8 @@
  *   - 이미 존재하는 브랜치/워크트리는 재사용(멱등)
  *   - 이 이슈의 끝나지 않은 워크트리 생성 기록이 있으면 실제 상태로 재조정한다. 이어서 실행하려면
  *     --recover 승인이 필요하고, 남이 바꾼 상태나 확정할 수 없는 상태면 RECOVERY_HOLD=1 · exit 7 로 멈춘다.
+ *   - 워크트리를 만드는 도구는 설정 git.provider(native 기본 | worktrunk | auto)가 실행 전에 정한다.
+ *     worktrunk 인데 쓸 수 없으면 PROVIDER_HOLD=<사유> · exit 8 로 멈춘다. native 가 아니면 PROVIDER=<선택> 을 출력한다.
  *
  * 이슈 백엔드는 ~/.issue/settings.json 의 provider 설정이 정한다 (github 기본 | jira).
  * 트래커 호출은 전부 issue-tracker.mjs 를 거친다. 이 파일은 gh 를 직접 부르지 않는다.
@@ -47,7 +49,7 @@ import {
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
-  getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
+  getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -59,7 +61,7 @@ import {
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
-import { nativeGitProvider } from './worktree-provider.mjs';
+import { providerFor, selectProvider } from './worktree-provider.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { withLocks } from './issue-lock.mjs';
 import {
@@ -339,7 +341,9 @@ function cmdWorktree(number, root, opts) {
     process.exit(2);
   }
 
-  const plan = nativeGitProvider.planCreate({
+  const selection = chooseProvider(root);
+  const provider = providerFor(selection);
+  const plan = provider.planCreate({
     repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath,
   });
   // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
@@ -407,8 +411,32 @@ function cmdWorktree(number, root, opts) {
   // 설정 쓰기(shared-settings lock)는 planWorktree·ensureIgnoreBlock 에서 끝났으므로 이 안에서 하지 않는다.
   withLocks([{ scope: 'issue', id: number }], () => {
     const resumed = reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: true, branch, wtPath, dismiss: opts.dismiss });
-    createWorktree(root, number, opts, { plan, remote, base, branch, wtPath, pathTaken, resumed });
+    createWorktree(root, number, opts, {
+      provider, selection, plan, remote, base, branch, wtPath, pathTaken, resumed,
+    });
   }, { cwd: root, operation: 'issue-start worktree' });
+}
+
+/**
+ * git.provider 로 실행 전에 Provider 를 고른다(dry-run 포함). native(기본)면 아무것도 출력하지 않는다.
+ * worktrunk 인데 필요한 기능을 쓸 수 없으면 아무것도 만들지 않고 PROVIDER_HOLD · exit 8 로 멈춘다.
+ * native 대체는 auto 일 때만, 실행 전에만 일어나고 그 사실을 알린다.
+ */
+function chooseProvider(root) {
+  const mode = resolveSetting('git.provider', { root }).value;
+  const selection = selectProvider({ mode });
+  if (mode === 'native') return selection;
+  if (selection.status === 'held') {
+    console.error(`✗ git.provider=${mode} 인데 Worktrunk 를 쓸 수 없습니다(${selection.errorCode}): ${selection.reason}`);
+    console.error('  워크트리를 만들지 않았습니다. Worktrunk 를 설치·갱신하거나, 실행 전 native 대체를 허용하려면 git.provider 를 auto 로 둡니다.');
+    console.log(`PROVIDER_HOLD=${selection.errorCode}`);
+    process.exit(8);
+  }
+  if (selection.fellBack) {
+    console.error(`! git.provider=auto: Worktrunk 를 쓸 수 없어 native 로 실행합니다(${selection.errorCode}): ${selection.reason}`);
+  }
+  console.log(`PROVIDER=${selection.provider}`);
+  return selection;
 }
 
 /**
@@ -470,7 +498,9 @@ function reconcileWorktree(root, number, { approved, settle, pendingMetadata, br
   return resumed;
 }
 
-function createWorktree(root, number, opts, { plan, remote, base, branch, wtPath, pathTaken, resumed }) {
+function createWorktree(root, number, opts, {
+  provider, selection, plan, remote, base, branch, wtPath, pathTaken, resumed,
+}) {
   let operation = null;
   if (plan.creationMode !== 'existing-worktree') {
     operation = beginOperation({
@@ -479,6 +509,14 @@ function createWorktree(root, number, opts, { plan, remote, base, branch, wtPath
       idempotencyKey: `worktree-create:${number}:${branch}`,
       issueId: number,
       provider: plan.provider,
+      providerSelection: {
+        mode: selection.mode,
+        provider: selection.provider,
+        version: selection.version,
+        fellBack: selection.fellBack,
+        errorCode: selection.errorCode,
+        reason: selection.reason,
+      },
       branch,
       worktreePath: wtPath,
       creationMode: plan.creationMode,
@@ -486,12 +524,10 @@ function createWorktree(root, number, opts, { plan, remote, base, branch, wtPath
     operation = transition(operation, 'prepared');
   }
 
-  const result = nativeGitProvider.create(plan, {
-    beforeCreate: ({ creationMode }) => {
+  const result = provider.create(plan, {
+    beforeCreate: ({ creationMode, expectedBaseSha }) => {
       if (creationMode === 'new-branch' && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
-      const startRef = { 'new-branch': `${remote}/${base}`, 'remote-branch': `${remote}/${branch}`, 'local-branch': branch }[creationMode];
-      const sha = git(['rev-parse', '--verify', '--quiet', `${startRef}^{commit}`], { cwd: root });
-      operation = transition(operation, 'running', { creationMode, expectedBaseSha: sha.code === 0 ? sha.out : null });
+      operation = transition(operation, 'running', { creationMode, expectedBaseSha });
     },
   });
   // journal 은 정본이 아니다. 워크트리는 이미 결과대로 있으므로 기록 실패가 남은 준비를 막지 않는다.
@@ -506,6 +542,10 @@ function createWorktree(root, number, opts, { plan, remote, base, branch, wtPath
   if (result.status !== 'ok') {
     if (operation) journalSafely(() => finishWorktreeOperation(root, operation, result), operation);
     if (result.errorCode === 'PATH_EXISTS') pathTaken();
+    if (result.recoveryRequired) {
+      console.error(`! ${result.provider} 실행이 일부 상태를 남겼을 수 있습니다. 다른 Provider 로 다시 시도하지 않았습니다.`);
+      console.error('  다시 실행하면 재조정이 실제 Git 상태를 분류합니다(RECOVERY_HOLD · exit 7).');
+    }
     fail(result.detail);
   }
 
