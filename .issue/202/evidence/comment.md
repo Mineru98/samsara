@@ -16,7 +16,7 @@
 | capability bundle 폐쇄 | 53/53 | 53/53 (변화 없음) |
 | `scripts/*.test.mjs` | 27 통과 | 27 통과 (변화 없음) |
 
-원본: [before/lock-probe.txt](https://github.com/Mineru98/samsara/blob/feat/202-repo-issue-worktree-lock/.issue/202/evidence/before/lock-probe.txt) · [after/lock-tests.txt](https://github.com/Mineru98/samsara/blob/feat/202-repo-issue-worktree-lock/.issue/202/evidence/after/lock-tests.txt)
+원본: [before/lock-probe.txt](https://github.com/Mineru98/samsara/blob/main/.issue/202/evidence/before/lock-probe.txt) · [after/lock-tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/202/evidence/after/lock-tests.txt)
 
 ## 완료 기준 대응
 
