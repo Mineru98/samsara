@@ -39,7 +39,7 @@ export const LOCK_SCOPES = Object.keys(SCOPES);
 /** 자식 프로세스가 물려받는 환경변수. 지금 쥔 lock 들의 token 을 담아, 소유자가 죽은 뒤 남은 자식을 찾는 데 쓴다. */
 export const OWNER_ENV = 'SAMSARA_LOCK_OWNERS';
 
-const RECORD_VERSION = 1;
+const RECORD_VERSION = 2;
 /** 지금 실행 흐름(동기 중첩·async 콜백)이 쥔 lock. 순서 검사에 쓴다. */
 const heldInFlow = new AsyncLocalStorage();
 /** 이 프로세스가 쥔 모든 lock. 종료 시 해제와 환경변수 정리에 쓴다. */

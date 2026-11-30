@@ -378,6 +378,7 @@ describe('same process', () => {
     assert.equal(error?.code, 'LOCK_HELD_IN_PROCESS');
     assert.ok(Date.now() - started < 1000);
   });
+
   test('a worker thread of the same process still waits for the main thread to release', async () => {
     const { main } = repoWithWorktree('same-process-thread');
     const key = [{ scope: 'issue', id: 33 }];
@@ -385,25 +386,36 @@ describe('same process', () => {
     const code = `
       const { workerData, parentPort } = require('node:worker_threads');
       import(workerData.module).then(({ withLocks }) => {
+        parentPort.postMessage({ trying: true });
+        const started = Date.now();
         try {
           withLocks(workerData.key, () => {}, { cwd: workerData.cwd, timeoutMs: 5000, pollMs: 20 });
-          parentPort.postMessage({ acquired: true });
+          parentPort.postMessage({ acquired: true, waitedMs: Date.now() - started });
         } catch (error) {
           parentPort.postMessage({ error: error.code });
         }
       });
     `;
+    const messages = [];
     let thread;
-    let reply;
+    let answered;
     await withLocks(key, async () => {
       thread = new Worker(code, { eval: true, workerData: { module: MODULE_URL, key, cwd: main } });
-      reply = new Promise((resolve) => thread.once('message', resolve));
-      await new Promise((r) => setTimeout(r, 300));
+      const trying = new Promise((resolve) => {
+        answered = new Promise((done) => thread.on('message', (m) => {
+          messages.push(m);
+          if (m.trying) resolve();
+          else done(m);
+        }));
+      });
+      await trying;
+      await new Promise((r) => setTimeout(r, 200));
     }, { cwd: main });
-    const answer = await reply;
+    const answer = await answered;
     await thread.terminate();
 
-    assert.deepEqual(answer, { acquired: true });
+    assert.equal(answer.acquired, true, JSON.stringify(messages));
+    assert.ok(answer.waitedMs >= 150, `the worker waited ${answer.waitedMs}ms for the main thread`);
   });
 });
 
@@ -417,11 +429,11 @@ describe('child marker per lock', { skip: LINUX_ONLY }, () => {
       child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });
       child.unref();
     }, { cwd: main });
-    const record = ownRecord(b, main);
-    const file = lockPath(b, { cwd: main });
-    fs.writeFileSync(file, JSON.stringify({ ...record, pid: await exitedPid() }));
 
     try {
+      const record = ownRecord(b, main);
+      const file = lockPath(b, { cwd: main });
+      fs.writeFileSync(file, JSON.stringify({ ...record, pid: await exitedPid() }));
       const result = attempt([b], { cwd: main, timeoutMs: 300 });
       assert.equal(result.ok, true, result.error?.message);
     } finally {
