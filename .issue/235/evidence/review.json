@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 235,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "561112d48c4f30980c84d92c4792d4a63000afb9",
+  "reviewedSha": "068b1c20309b6ce609dfa8e8c57f161c13923d43",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 161,
+      "end_line": 166,
+      "category": "bug",
+      "severity": "medium",
+      "content": "issues.txt 에 잘못된 번호(오타·없는 이슈)가 한 번 들어가면 매 회차 gh issue view 가 실패해 err 가 비지 않으므로 진척 판정(349행)과 완료 판정(272행)이 영구히 막히고 정체 깨우기·교체 spawn 이 반복되는데, 실행 중 추가 경로라 시작 시 검증도 없고 경고 외에 제외 수단이 없다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.test.mjs",
+      "start_line": 170,
+      "end_line": 185,
+      "category": "test",
+      "severity": "medium",
+      "content": "status.txt 를 기다리는 while 루프와 await exited 에 시간 제한이 없고 finally 에서 child 를 종료하지 않아, 스크립트가 status.txt 를 쓰기 전에 실패하거나 멈추면 테스트가 무한 대기하고 프로세스가 남는다(다른 테스트의 spawnSync timeout 60000 과도 불일치)."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.test.mjs",
+      "start_line": 178,
+      "end_line": 178,
+      "category": "test",
+      "severity": "low",
+      "content": "issues.txt 파싱(tr -s ', #\\t' 로 쉼표·공백·# 구분, 숫자 아닌 줄 무시, --issues 와 중복 제거)이 '#860' 한 줄로만 검증되어 쉼표 구분·여러 줄·잡음 줄·중복 경계가 테스트되지 않는다."
+    }
+  ]
+}
