@@ -607,7 +607,7 @@ describe('brief locks (#301)', () => {
   test('a lock taken after a wait is dated from when it was taken, not from when the wait began', async () => {
     const { main } = repoWithWorktree('brief-dated');
     const key = [{ scope: 'shared-settings' }];
-    const w = worker({ cwd: main, keys: key, holdMs: 600 });
+    const w = worker({ cwd: main, keys: key, holdMs: 1500 });
     await w.waitFor((m) => m.acquired);
     const asked = Date.now();
     let dated;
