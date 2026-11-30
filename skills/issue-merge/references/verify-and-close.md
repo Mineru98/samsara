@@ -70,6 +70,21 @@ merge 후보 전체의 preflight · CI · critic 결과가 모이면 표 한 장
 
 승인에서 빠진 PR 은 이번 회차에서 merge 하지 않고 사유를 기록한다.
 
+질문 직전, 표 바로 아래에 기계 판독용 승인 근거 줄을 평문으로 출력한다. 코드 펜스·표·질문 안에 넣지 않는다.
+herdr-orch 의 `handle.sh` 는 화면의 표와 문장을 읽지 않고 이 줄만 읽어 "전부 승인" 을 자동으로 고를지 정한다.
+
+```text
+MERGE-BATCH pr=#53 head=3f2a9c1 preflight=clean ci=success critic=proceed
+MERGE-BATCH pr=#16 head=8b07e4d preflight=clean ci=none critic=proceed
+MERGE-BATCH pr=#21 head=c91d5a0 preflight=resolved ci=success critic=proceed
+MERGE-BATCH integration=4/4
+```
+
+- 표의 PR 마다 `pr=` 줄 하나. 값은 표와 같다. head 는 7~40자 소문자 16진수, 나머지 값은 소문자 영단어다.
+- `integration=<통과>/<전체>` 줄은 정확히 하나. merge 전에 누적 트리에서 돌린 검사 명령(타입체크·린트·테스트)의 통과 수와 전체 수다. 돌리지 못했으면 `integration=0/0` 이다.
+- 칸 사이 공백은 하나, 줄 끝에 다른 글을 붙이지 않는다. 다른 문장에 `MERGE-BATCH` 를 쓰지 않는다.
+- 줄이 없거나 하나라도 형식이 어긋나면 자동 승인되지 않고 사람에게 넘어간다. 승인 화면을 다시 띄우면 줄도 새로 출력한다.
+
 ### 하나씩 merge
 
 계획의 순서대로 하나씩 처리한다. 한꺼번에 돌리지 않는다. 앞의 merge 가 뒤의 기준선을 바꾸기 때문이다.

@@ -58,15 +58,23 @@ function writePr(root, pr, fields) {
   writeFileSync(file, JSON.stringify({ mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', ...prev, ...fields }));
 }
 
-function batchScreen(rows, { count = rows.length, box = true, report = '● 사전 통합 테스트: 4/4 통과' } = {}) {
+function batchLines(rows, integration = '4/4') {
+  return [
+    ...rows.map((r) => `MERGE-BATCH pr=#${r.pr} head=${r.sha} preflight=${r.preflight ?? 'clean'} ci=${r.ci ?? 'success'} critic=${r.critic ?? 'proceed'}`),
+    `MERGE-BATCH integration=${integration}`,
+  ];
+}
+
+function batchScreen(rows, { count = rows.length, box = true, report = '● 사전 통합 테스트: 4/4 통과', batch = batchLines(rows), table = rows } = {}) {
   const line = (cells) => (box ? `│ ${cells.join(' │ ')} │` : `| ${cells.join(' | ')} |`);
   return [
     report,
     '',
     line(['순서', 'PR', 'head SHA', 'preflight', 'CI', 'critic']),
     box ? '├──────┼─────┼──────────┼───────────┼─────────┼─────────┤' : '| --- | --- | --- | --- | --- | --- |',
-    ...rows.map((r, i) => line([String(i + 1), `#${r.pr}`, r.sha, r.preflight ?? 'clean', r.ci ?? 'success', r.critic ?? 'proceed'])),
+    ...table.map((r, i) => line([String(i + 1), `#${r.pr}`, r.sha, r.preflight ?? 'clean', r.ci ?? 'success', r.critic ?? 'proceed'])),
     '',
+    ...batch,
     ` issue-merge 6단계(merge · 통합 테스트)입니다. 위 표의 head 로 ${count}개를 순서대로 merge 할까요?`,
     '',
     '❯ 1. 전부 승인 (권장)',
@@ -168,105 +176,105 @@ test('batch approval: PR whose issue is outside merge_issues → NEEDS', () => {
 
 test('batch approval: an issue of merge_issues missing from the table → NEEDS', () => {
   const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f).slice(0, 1))), /#66 의 PR 이 표에 없음/);
+  assertNeeds(run(f, batchScreen(okRows(f).slice(0, 1))), /#66 의 PR 이 MERGE-BATCH 에 없음/);
 });
 
-test('batch approval: row count differs from the question count → NEEDS', () => {
+test('batch approval: no MERGE-BATCH line on screen → NEEDS', () => {
   const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f), { count: 3 })), /2행 ≠ 질문 3개/);
+  assertNeeds(run(f, batchScreen(okRows(f), { batch: [] })), /MERGE-BATCH\) 없음/);
 });
 
-test('batch approval: no integration test report on screen → NEEDS', () => {
+test('batch approval: no integration line → NEEDS', () => {
   const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f), { report: '' })), /사전 통합 테스트 보고 없음/);
+  assertNeeds(run(f, batchScreen(okRows(f), { batch: batchLines(okRows(f)).slice(0, -1) })), /integration=\) 0개/);
 });
 
-for (const report of [
-  '● 사전 통합 테스트: 3/4 통과, #66 실패',
-  '● 사전 통합 테스트: 3/4 통과',
-  '● 사전 통합 테스트: 3/4개 통과',
-  '● 사전 통합 테스트: 3 / 4 통과',
-  '● 사전 통합 테스트: 0/0 통과',
-  '● 사전 통합 테스트: 4/4 통과, 1/2 통과',
-  '● 사전 통합 테스트: 4/4 통과 (이전 head 기준), 새 head 는 아직 실행 전',
-  '● 사전 통합 테스트: 1건 미통과',
-  '● 사전 통합 테스트: 미실행 (preflight 통과)',
-  '● 사전 통합 테스트: 오류 (timeout) — preflight 통과',
-  '● 사전 통합 테스트: 일부 건너뜀 — 4/4 통과',
-  '● 사전 통합 테스트: base-tree 누적 검증 4/4 통과',
-  '● 이전 head 기준 사전 통합 테스트: 4/4 통과',
-  '● #64 만 사전 통합 테스트: 2/2 통과',
-]) {
-  test(`batch approval: integration test not passed (${report}) → NEEDS`, () => {
-    const f = fixture();
-    assertNeeds(run(f, batchScreen(okRows(f), { report })), /N\/N 통과가 아님/);
-  });
-}
-
-for (const extra of ['● 통합 테스트(누적 e2e): FAILED', '● 통합 테스트 생략(시간 초과)', '● 통합 테스트 #66 timeout']) {
-  test(`batch approval: another integration test line blocks (${extra}) → NEEDS`, () => {
-    const f = fixture();
-    assertNeeds(run(f, batchScreen(okRows(f), { report: `${extra}\n● 사전 통합 테스트: 4/4 통과` })), /N\/N 통과가 아님/);
-  });
-}
-
-test('batch approval: stale row above the table cannot stand in for an unparsable row → NEEDS', () => {
+test('batch approval: two integration lines → NEEDS', () => {
   const f = fixture();
-  const stale = `| 1 | #102 | ${f.heads[102].sha.slice(0, 7)} | resolved | none | proceed |`;
-  const screen = batchScreen([{ pr: 101, sha: f.heads[101].sha.slice(0, 7) }, { pr: 103, sha: '(pending)', critic: 'block' }]);
-  assertNeeds(run(f, `${stale}\n${screen}`), /해석할 수 없는 행/);
+  const batch = [...batchLines(okRows(f)), 'MERGE-BATCH integration=1/2'];
+  assertNeeds(run(f, batchScreen(okRows(f), { batch })), /integration=\) 2개/);
 });
 
-for (const extra of ['● 누적 통합테스트 재실행: #66 실패', '● integration tests (cumulative): 1 failed']) {
-  test(`batch approval: integration failure in another spelling blocks (${extra}) → NEEDS`, () => {
+test('batch approval: only the integration line, no PR line → NEEDS', () => {
+  const f = fixture();
+  assertNeeds(run(f, batchScreen(okRows(f), { batch: ['MERGE-BATCH integration=4/4'] })), /PR 줄\(MERGE-BATCH pr=\) 없음/);
+});
+
+for (const integration of ['3/4', '0/0', '0/4']) {
+  test(`batch approval: integration=${integration} → NEEDS`, () => {
     const f = fixture();
-    assertNeeds(run(f, batchScreen(okRows(f), { report: `● 사전 통합 테스트: 4/4 통과\n${extra}` })), /N\/N 통과가 아님/);
+    assertNeeds(run(f, batchScreen(okRows(f), { batch: batchLines(okRows(f), integration) })), /N\/N 통과가 아님/);
   });
 }
 
 for (const [name, edit] of [
-  ['status cells merged by a space', (l) => l.replace(/│ success │ proceed │$/, '│ success proceed │  │')],
-  ['text after the closing pipe', (l) => `${l} ← 보류: critic 재검토 필요`],
+  ['integration with spaces', () => 'MERGE-BATCH integration=4 / 4'],
+  ['integration with a unit', () => 'MERGE-BATCH integration=4/4개'],
+  ['integration with a note', () => 'MERGE-BATCH integration=4/4 (이전 head 기준)'],
+  ['text after a PR line', (l) => `${l} ← 보류: critic 재검토 필요`],
+  ['two spaces between fields', (l) => l.replace(' ci=', '  ci=')],
+  ['a missing field', (l) => l.replace(/ critic=\w+/, '')],
+  ['an upper-case value', (l) => l.replace('critic=proceed', 'critic=PROCEED')],
+  ['a 6-char head', (l) => l.replace(/head=(\w{6})\w*/, 'head=$1')],
+  ['a line wrapped by the terminal', (l) => l.replace(' critic=', '\n  critic=')],
+  ['MERGE-BATCH mentioned in prose', (l) => `${l}\n위 MERGE-BATCH 줄은 이전 head 기준입니다`],
 ]) {
-  test(`batch approval: ${name} → NEEDS`, () => {
+  test(`batch approval: malformed MERGE-BATCH line (${name}) → NEEDS`, () => {
     const f = fixture();
-    const screen = batchScreen(okRows(f)).split('\n').map((l) => (l.includes('#101 │') ? edit(l) : l)).join('\n');
-    assertNeeds(run(f, screen), /해석할 수 없는 행/);
+    const batch = batchLines(okRows(f));
+    const at = name.startsWith('integration') ? batch.length - 1 : 0;
+    batch[at] = edit(batch[at]);
+    assertNeeds(run(f, batchScreen(okRows(f), { batch })), /형식이 어긋난 승인 근거 줄/);
   });
 }
 
-test('batch approval: a later re-printed table under another header blocks the earlier one → NEEDS', () => {
+test('batch approval: MERGE-BATCH, not the table, decides (table clean, line says critic=block) → NEEDS', () => {
   const f = fixture();
   const rows = okRows(f);
-  const reprint = `| 순서 | PR | head | preflight | CI | critic |\n| 2 | #102 | ${rows[1].sha} | resolved | none | block |`;
-  const screen = batchScreen(rows).replace(' issue-merge 6단계', `critic 재검토 결과 #102 가 block\n${reprint}\n issue-merge 6단계`);
-  assertNeeds(run(f, screen), /해석할 수 없는 행/);
+  const batch = batchLines([rows[0], { ...rows[1], critic: 'block' }]);
+  assertNeeds(run(f, batchScreen(rows, { batch })), /#102 preflight=resolved CI=none critic=block/);
 });
 
-test('batch approval: a borderless row after the table → NEEDS', () => {
+test('batch approval: MERGE-BATCH lines with bullet, indent and trailing spaces → picks 전부 승인', () => {
+  const f = fixture();
+  const batch = batchLines(okRows(f)).map((l, i) => (i === 0 ? `⏺ ${l}  ` : `  ${l}`));
+  assertAuto(run(f, batchScreen(okRows(f), { batch })));
+});
+
+const LOW_250 = [
+  ['failure text after the step-6 heading', (scr) => scr.replace('통합 테스트)입니다.', '통합 테스트)입니다. #66 integration test FAILED, 사전 통합 테스트 1 실패.')],
+  ['a │ line right under the last row (box)', (scr) => scr.replace(/(#102 │[^\n]*\n)/, '$1주의 │ #102 critic block 재검토 필요\n')],
+  ['a | line right under the last row (pipe)', (scr) => scr.replace(/(\| #102 \|[^\n]*\n)/, '$1#102 | critic: block (stale table)\n'), { box: false }],
+  ['통합  테스트 with two spaces', (scr) => scr.replace('● 사전 통합 테스트: 4/4 통과', '● 사전 통합 테스트: 4/4 통과\n● 누적 통합  테스트: #66 실패')],
+];
+for (const [name, edit, opts] of LOW_250) {
+  test(`batch approval: #250 low screen without MERGE-BATCH (${name}) → NEEDS`, () => {
+    const f = fixture();
+    const before = batchScreen(okRows(f), { ...opts, batch: [] });
+    const screen = edit(before);
+    assert.notEqual(screen, before);
+    assertNeeds(run(f, screen), /MERGE-BATCH\) 없음/);
+  });
+}
+
+test('batch approval: question merges more PRs than MERGE-BATCH lists → NEEDS', () => {
   const f = fixture();
   const rows = okRows(f);
-  const screen = batchScreen(rows).replace(' issue-merge 6단계', `2 │ #102 │ ${rows[1].sha} │ resolved │ none │ block\n issue-merge 6단계`);
-  assertNeeds(run(f, screen), /해석할 수 없는 행/);
+  const table = [...rows, { pr: 103, sha: 'abcdef1', critic: 'block' }];
+  assertNeeds(run(f, batchScreen(rows, { count: 3, table })), /PR 2줄 ≠ 질문 3개/);
+});
+
+test('batch approval: question count missing → NEEDS', () => {
+  const f = fixture();
+  const screen = batchScreen(okRows(f)).replace('head 로 2개를', 'head 로 모두');
+  assertNeeds(run(f, screen), /PR 2줄 ≠ 질문 \?개/);
 });
 
 test('batch approval: the same PR listed twice → NEEDS', () => {
   const f = fixture();
   const rows = okRows(f);
-  assertNeeds(run(f, batchScreen([...rows, rows[0]])), /#101 가 표에 두 번/);
+  assertNeeds(run(f, batchScreen([...rows, rows[0]])), /#101 가 MERGE-BATCH 에 두 번/);
 });
-
-test('batch approval: integration test mentioned only outside the pre-merge report → NEEDS', () => {
-  const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f), { report: '● preflight 통과 · 통합 테스트는 merge 후 실행' })), /N\/N 통과가 아님/);
-});
-
-for (const report of ['● 사전 통합 테스트: 4/4개 통과', '  사전 통합 테스트 4 / 4 통과']) {
-  test(`batch approval: integration test passed (${report}) → picks 전부 승인`, () => {
-    const f = fixture();
-    assertAuto(run(f, batchScreen(okRows(f), { report })));
-  });
-}
 
 test('batch approval: cursor not on 전부 승인 → NEEDS', () => {
   const f = fixture();

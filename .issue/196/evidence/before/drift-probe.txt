@@ -1,0 +1,16 @@
+### skills/issue-end/scripts/issue-tracker.mjs 3번째 줄 끝에 공백 1개 추가
+shared block: 4 copies match
+exit=0
+
+### skills/issue-start/scripts/issue-common.mjs 1번째 줄 끝에 공백 1개 추가
+shared block: 4 copies match
+exit=0
+
+### skills/issue-merge/scripts/issue-phase-contract.mjs 2번째 줄 끝에 공백 1개 추가
+shared block: 4 copies match
+exit=0
+
+### skills/issue-create/scripts/prototype-serve.sh 5번째 줄 끝에 공백 1개 추가
+shared block: 4 copies match
+exit=0
+

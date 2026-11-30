@@ -340,8 +340,9 @@ gh issue view 59 --json comments \
 
 ## 10단계 — PR 생성
 
-PR 생성 직전에 end action fact guard를 실행한다. island이 없는 복사 설치에서는 guard가
-skip하고, island이 있으면 tracker 인증·이슈 식별·before/after evidence 완결성을 검증한다.
+PR 생성 직전에 end action fact guard를 실행한다. tracker 인증·이슈 식별·evidence 완결성을 검증한다.
+evidence 는 before·after 가 둘 다 있거나, 둘 다 없고 `comment.md` 가 있으면 완결이다(issue-merge 와 같은 규칙).
+검증기(플러그인 루트의 `tools/issue-ontology`)를 찾지 못하면 통과시키지 않고 exit 2 로 막는다.
 
     node <skill>/scripts/issue-end.mjs ontology-guard --issue {n}
 

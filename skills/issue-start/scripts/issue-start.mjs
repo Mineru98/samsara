@@ -46,6 +46,7 @@ import {
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, readProjectSettings, writeProjectSettings,
   getDefaultBaseBranch, setDefaultBaseBranch, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
+  IGNORE_MARKER,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -277,8 +278,9 @@ function checkBasePaths(root, remote, base, number) {
 }
 
 function cmdWorktree(number, root, opts) {
+  const persist = !opts.dryRun;
   const remote = detectRemote(root);
-  const base = detectBase(root, remote, opts.base);
+  const base = detectBase(root, remote, opts.base, { persist });
   const labels = labelsOf(root, number);
   const slug = slugify(opts.slug || `issue-${number}`);
 
@@ -287,12 +289,12 @@ function cmdWorktree(number, root, opts) {
   let wtPath;
   if (opts.path) {
     wtPath = path.resolve(opts.path);
-    const layout = opts.layout || getWorktreeLayout();
+    const layout = opts.layout || getWorktreeLayout({ persist });
     if (layout && wtPath !== resolveWorktreePath(root, number, opts.slug, layout)) {
       console.error(`! 설정(layout=${layout})과 다른 경로를 강제합니다: ${wtPath}`);
     }
   } else {
-    const layout = opts.layout || getWorktreeLayout();
+    const layout = opts.layout || getWorktreeLayout({ persist });
     if (!layout) {
       // 배치 방식이 아직 정해지지 않았다. 스킬이 사용자에게 1회 물어 고정해야 한다.
       console.error('✗ 워크트리 배치 방식이 결정되지 않았습니다.');
@@ -305,9 +307,14 @@ function cmdWorktree(number, root, opts) {
     // children 은 워크트리 사본이 부모 저장소 안에 생긴다.
     // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
     if (layout === 'children') {
-      ensureIgnoreBlock(root);
+      if (persist) ensureIgnoreBlock(root);
       const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
-      if (!isIgnored(root, probe)) {
+      const gitignore = path.join(root, '.gitignore');
+      const blockPending = !persist
+        && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
+      if (blockPending) {
+        console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
+      } else if (!isIgnored(root, probe)) {
         fail(
           `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
           + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
@@ -424,7 +431,7 @@ function cmdGuard(root, opts) {
   const checks = {
     isLinkedWorktree: isLinkedWorktree(),
     notOnBaseBranch: Boolean(branch) && branch !== base,
-    branchHasIssueNumber: /(?:^|[/_-])\d{1,6}(?:[/_-]|$)/.test(branch || ''),
+    branchHasIssueNumber: inferIssue(branch) !== null,
   };
   const closingKeywords = opts.message === undefined ? [] : findClosingKeywords(opts.message);
   if (opts.message !== undefined) checks.noClosingKeyword = closingKeywords.length === 0;

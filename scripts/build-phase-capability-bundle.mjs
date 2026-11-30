@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sharedCopies } from './build-shared-modules.mjs';
 
 const SKILLS = ['issue-start', 'issue-end', 'issue-merge'];
 const BUNDLE = 'contracts/issue-phase-capability-bundle-v1.json';
@@ -34,7 +35,7 @@ function listFiles(root, rel, accept) {
 }
 
 export function closurePaths(root) {
-  const paths = [GENERATOR];
+  const paths = [GENERATOR, ...sharedCopies().map(({ copy }) => copy)];
   for (const skill of SKILLS) {
     const base = posix('skills', skill);
     paths.push(

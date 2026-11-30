@@ -1,0 +1,6 @@
+T22 실제 텍스트 충돌: feat/2-right onto feat/1-left => confirmed cumulative=true ["git-conflict:text.js:confirmed","semantic:-:unknown","verification:-:unknown"]
+T23 같은 파일, merge clean: feat/3-overlap onto feat/1-left => potential cumulative=true ["git-conflict:-:none-detected","file-overlap:shared.js:potential","semantic:-:unknown","verification:-:unknown"]
+T24 누적: feat/4-solo 단독 → 그 commit 위에 feat/1-left → 그 위에 feat/2-right => unknown cumulative=true ["git-conflict:-:none-detected","file-overlap:-:none-detected","semantic:-:unknown","verification:-:unknown"]
+T24 단독으로는 clean: feat/2-right => unknown cumulative=false ["git-conflict:-:none-detected","file-overlap:-:none-detected","semantic:-:unknown","verification:-:unknown"]
+T24 누적 위에서는 충돌: feat/2-right --onto <commit-left> => confirmed cumulative=true ["git-conflict:text.js:confirmed","semantic:-:unknown","verification:-:unknown"]
+unknown: 충돌·겹침 없음 feat/4-solo => unknown cumulative=false ["git-conflict:-:none-detected","file-overlap:-:none-detected","semantic:-:unknown","verification:-:unknown"]

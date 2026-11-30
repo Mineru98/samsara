@@ -53,7 +53,7 @@ import {
   phaseApprovalId,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
-import { gateAction, ontologyStatus } from './issue-ontology.mjs';
+import { gateAction } from './issue-ontology.mjs';
 import { runCommitCheckCli } from './commit-check.mjs';
 
 const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|pure-tree|sync-base|status> [options]
@@ -349,24 +349,22 @@ function cmdPureTree(args) {
   }, null, 2));
 }
 
-function cmdOntologyGuard(args) {
-  const root = repoRoot();
-  const status = ontologyStatus();
-  if (!status.available) {
-    if (args['skip-ok']) console.log('ONTOLOGY_SKIPPED=1');
-    return;
-  }
-
-  const { key, issue } = evidenceKey(args, currentBranch());
-  const tracker = createTracker(root);
-  const trackerAuth = tracker.auth();
+function endOntologyGuard(root, args) {
+  const { key, issue } = evidenceKey(args, currentBranch(root));
   const evidence = evidenceSummary(root, key);
-  const guard = gateAction('end', {
+  const before = evidence.before > 0;
+  const after = evidence.after > 0;
+  return gateAction('end', {
     gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
-    trackerAuth: trackerAuth.ok,
+    trackerAuth: createTracker(root).auth().ok,
     issueExists: Boolean(issue),
-    evidenceComplete: evidence.before > 0 && evidence.after > 0,
+    // issue-merge 와 같은 규칙: 문서·설정 이슈는 캡처 없이 comment.md 만으로 증거를 갖춘다.
+    evidenceComplete: (before && after) || (!before && !after && evidence.hasComment),
   });
+}
+
+function cmdOntologyGuard(args) {
+  const guard = endOntologyGuard(repoRoot(), args);
   if (!guard.ok) {
     console.error('✗ end 온톨로지 guard 실패: ' + guard.error);
     process.exit(2);
@@ -406,17 +404,7 @@ function failedOntologyEnvelope(request, message) {
 }
 
 function phaseOntologyFailure(request) {
-  if (ontologyStatus().available === false) return null;
-  const root = repoRoot();
-  const { key, issue } = evidenceKey({}, currentBranch(root));
-  const trackerAuth = createTracker(root).auth();
-  const evidence = evidenceSummary(root, key);
-  const guard = gateAction('end', {
-    gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
-    trackerAuth: trackerAuth.ok,
-    issueExists: Boolean(issue),
-    evidenceComplete: evidence.before > 0 && evidence.after > 0,
-  });
+  const guard = endOntologyGuard(repoRoot(), {});
   return guard.ok ? null : failedOntologyEnvelope(request, guard.error);
 }
 
@@ -825,7 +813,7 @@ function cmdPhase(args) {
 // ---------------------------------------------------------------- entry
 
 const [, , sub, ...rest] = process.argv;
-const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove', 'skip-ok']);
+const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
 
 switch (sub) {
   case 'context': cmdContext(args); break;
