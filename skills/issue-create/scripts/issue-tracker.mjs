@@ -91,19 +91,26 @@ export const gitHost = {
 
   /** 'pass' | 'fail' | 'pending' | 'none' | null(조회 실패) */
   prChecks(number, opts = {}) {
-    const r = run('gh', ['pr', 'checks', String(number), '--json', 'bucket'], opts);
+    return this.prCheckRuns(number, opts).summary;
+  },
+
+  /** prChecks 의 요약과 그 근거가 된 check 목록. 목록은 승인 레코드의 checks digest 에 쓴다. 조회 실패면 runs 가 null 이다. */
+  prCheckRuns(number, opts = {}) {
+    const r = run('gh', ['pr', 'checks', String(number), '--json', 'name,bucket'], opts);
     // gh 는 check 0개도 exit 1 로 알린다. 그 밖의 실패는 조회 실패라 "0개" 와 섞지 않는다.
-    if (r.code !== 0) return /no checks reported/.test(r.err) ? 'none' : null;
+    if (r.code !== 0) return /no checks reported/.test(r.err) ? { summary: 'none', runs: [] } : { summary: null, runs: null };
+    let runs;
     try {
-      // bucket 은 gh 가 state(TIMED_OUT·CANCELLED 등)를 pass/fail/pending/skipping/cancel 로 묶은 값이다.
-      const buckets = JSON.parse(r.out).map((c) => c.bucket);
-      if (buckets.some((b) => b === 'fail' || b === 'cancel')) return 'fail';
-      if (buckets.some((b) => b === 'pending')) return 'pending';
-      if (!buckets.every((b) => b === 'pass' || b === 'skipping')) return null;
-      return buckets.length ? 'pass' : 'none';
+      runs = JSON.parse(r.out).map((c) => ({ name: c.name ?? null, bucket: c.bucket }));
     } catch {
-      return null;
+      return { summary: null, runs: null };
     }
+    // bucket 은 gh 가 state(TIMED_OUT·CANCELLED 등)를 pass/fail/pending/skipping/cancel 로 묶은 값이다.
+    const buckets = runs.map((c) => c.bucket);
+    if (buckets.some((b) => b === 'fail' || b === 'cancel')) return { summary: 'fail', runs };
+    if (buckets.some((b) => b === 'pending')) return { summary: 'pending', runs };
+    if (!buckets.every((b) => b === 'pass' || b === 'skipping')) return { summary: null, runs: null };
+    return { summary: buckets.length ? 'pass' : 'none', runs };
   },
 
   /** matchHead 를 주면 그 커밋이 PR head 일 때만 merge 된다. 다르면 gh 가 거부한다. */
