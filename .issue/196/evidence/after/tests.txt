@@ -1,7 +1,9 @@
 hooks/check-cli.test.mjs # tests 13 # pass 13 # fail 0 
 scripts/attribution.test.mjs # tests 9 # pass 9 # fail 0 
 scripts/build-phase-capability-bundle.test.mjs # tests 9 # pass 9 # fail 0 
+scripts/build-shared-modules.test.mjs # tests 2 # pass 2 # fail 0 
 scripts/check-shared.test.mjs # tests 6 # pass 6 # fail 0 
+scripts/issue-number-inference.test.mjs # tests 1 # pass 1 # fail 0 
 skills/herdr-orch/scripts/handle.test.mjs # tests 43 # pass 43 # fail 0 
 skills/herdr-orch/scripts/watch-tab.test.mjs # tests 6 # pass 6 # fail 0 
 skills/issue-create/scripts/attribution-cleanup.test.mjs # tests 4 # pass 4 # fail 0 
@@ -20,6 +22,5 @@ skills/issue-start/scripts/issue-start-base.test.mjs # tests 8 # pass 8 # fail 0
 skills/issue-start/scripts/issue-start.test.mjs # tests 8 # pass 8 # fail 0 
 skills/issue-version/scripts/issue-version.test.mjs # tests 57 # pass 57 # fail 0 
 skills/issue-watch/scripts/watchdog.test.mjs # tests 8 # pass 8 # fail 0 
-tools/issue-ontology/ontology.test.mjs # tests 7 # pass 4 # fail 3 
-scripts/build-shared-modules.test.mjs # tests 2 # pass 2 # fail 0 
-TOTAL tests=277 pass=274 fail=3
+tools/issue-ontology/ontology.test.mjs # tests 10 # pass 10 # fail 0 
+TOTAL tests=281 pass=281 fail=0
