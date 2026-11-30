@@ -23,6 +23,7 @@ import process from 'node:process';
 import { currentBranch, fail, git, inferIssue, run } from './issue-common.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { repoIdentity, withLocks } from './issue-lock.mjs';
+import { revalidateFor, reviewState } from './issue-history.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
 import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, phaseApprovalId } from './issue-phase-contract.mjs';
@@ -81,6 +82,9 @@ const HINT = {
   STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
+  REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',
+  REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소는 여기에 들지 않습니다.',
+  REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했습니다. 모르는 리뷰를 통과로 보지 않습니다.',
 };
 
 /** 실행하지 않고 멈춘다. phase 의 held 와 같은 exit 3 이다. */
@@ -274,27 +278,78 @@ function preflightAgainst(root, pr) {
   return r.code === 0 ? 'clean' : 'conflict';
 }
 
+/** 충돌 해소 merge 커밋을 critic 이 보고 승인한 conflict-push 레코드가 있는지. 해소 diff 까지 같아야 한다. */
+function criticReviewed(root, branch, commit) {
+  const [head, mergeHead] = commit.parents;
+  const diff = git(['diff', '--binary', head, commit.sha], { cwd: root });
+  if (diff.code !== 0) return false;
+  const digest = sha256(diff.out);
+  return Boolean(findApproval(root, 'conflict-push', (t) => (t.branch === branch && t.expectedHeadSha === head
+    && t.expectedMergeHead === mergeHead && t.expectedDiffDigest === digest && t.critic === 'proceed') || 'other-content').target);
+}
+
+const REVIEW_HOLD = { stale: 'REVIEW_STALE', missing: 'REVIEW_MISSING', unknown: 'REVIEW_UNKNOWN' };
+
+/**
+ * PR head 커밋에 실린 review.json 이 그 head 의 코드에 유효한지(ADR-009, R-11). issue-review check 와 같은 판정이다.
+ * 리뷰 뒤의 증거 커밋과 충돌 없는 base merge 는 리뷰를 무효화하지 않는다. 충돌 해소는 critic 승인이 리뷰 재검증이다.
+ * failed·skipped-with-reason 은 기존 정책대로 막지 않고 상태만 구분해 낸다.
+ */
+export function reviewGate(root, live, issue) {
+  const head = live.headRefOid;
+  if (git(['cat-file', '-e', `${head}^{commit}`], { cwd: root }).code !== 0) {
+    git(['fetch', '--quiet', 'origin', live.headRefName], { cwd: root });
+  }
+  if (git(['cat-file', '-e', `${head}^{commit}`], { cwd: root }).code !== 0) {
+    return { holdCode: REVIEW_HOLD.unknown, review: { state: 'unknown', reason: 'head-unavailable' } };
+  }
+  const shown = git(['show', `${head}:.issue/${issue}/evidence/review.json`], { cwd: root });
+  const verdict = reviewState(root, shown.code === 0 ? shown.out : null, {
+    head,
+    baseRef: live.baseRefOid,
+    reviewedElsewhere: (commit) => commit.change === 'conflict-resolution' && criticReviewed(root, live.headRefName, commit),
+  });
+  const review = {
+    state: verdict.state,
+    reviewedSha: verdict.review?.reviewedSha ?? null,
+    prHeadSha: head,
+    ...(verdict.reason ? { reason: verdict.reason } : {}),
+    ...(verdict.changes?.length ? { changes: verdict.changes, invalidates: verdict.revalidate } : {}),
+    ...(verdict.criticReviewed?.length ? { criticReviewed: verdict.criticReviewed } : {}),
+  };
+  return { holdCode: REVIEW_HOLD[verdict.state] ?? null, review };
+}
+
 /**
  * 승인 대상과 지금 PR 을 비교해 phase 와 같은 guard 코드를 낸다(staleMergeCode 재사용).
- * 무효화는 변경 종류별로 다르다(설계 11.4, 17.3).
- *   head 변경    승인 무효
- *   base 변경    preflight 만 다시 계산. 깨끗하면 승인은 유지
- *   본문 변경    자동 종료 문구만 다시 검사
+ * 무엇을 다시 계산할지는 변경 유형별 표(REVALIDATE, 설계 11.4·17.3)가 정한다. head 변경은 호출부가 먼저 막는다.
+ *   base 변경    merge-preflight 를 다시 계산. 깨끗하면 승인은 유지
+ *   본문 변경    자동 종료 문구를 다시 검사
  *   checks 변경  CI 판정을 다시 계산. 승인 때 있던 check 가 하나라도 사라졌으면 STALE_CHECKS
+ * 리뷰는 head 가 승인 때와 같아도 매번 본다. 승인 전에 기록된 레코드도 같은 기준을 거치게 하려는 것이다.
  */
 export function mergeVerdict(root, target, live) {
   if (live.baseRefName !== target.baseBranch) return { code: 'STALE_BASE_BRANCH', facts: { baseBranch: live.baseRefName } };
   const checks = readChecks(root, target.pr);
+  const changed = {
+    base: live.baseRefOid !== target.expectedBaseSha,
+    'pr-body': sha256(live.body) !== target.expectedPrBodyDigest,
+    ci: checks.digest !== target.expectedChecksDigest,
+  };
+  const changes = Object.keys(changed).filter((change) => changed[change]);
+  const revalidate = revalidateFor(changes);
   const facts = {
     ci: checks.ci,
     headChanged: live.headRefOid !== target.expectedHeadSha,
-    baseChanged: live.baseRefOid !== target.expectedBaseSha,
-    bodyChanged: sha256(live.body) !== target.expectedPrBodyDigest,
-    checksChanged: checks.digest !== target.expectedChecksDigest,
+    baseChanged: changed.base,
+    bodyChanged: changed['pr-body'],
+    checksChanged: changed.ci,
+    changes,
+    revalidate,
     preflight: target.preflight,
   };
   let expectedBaseHead = target.expectedBaseSha;
-  if (facts.baseChanged) {
+  if (revalidate.includes('merge-preflight')) {
     facts.preflight = preflightAgainst(root, live);
     if (facts.preflight !== null) expectedBaseHead = live.baseRefOid;
   }
@@ -316,7 +371,9 @@ export function mergeVerdict(root, target, live) {
     ci: checks.ci,
     mergeApproved: true,
   });
-  return { code, facts };
+  if (code) return { code, facts };
+  const { holdCode, review } = reviewGate(root, live, target.issue);
+  return { code: holdCode, facts: { ...facts, review } };
 }
 
 /* ------------------------------------------------------------- 실행 경계 */
@@ -370,6 +427,8 @@ function mergeTarget(root, item) {
   const preflight = preflightAgainst(root, live);
   if (preflight === null) return { refused: 'STALE_BASE' };
   if (preflight !== 'clean') return { refused: 'PREFLIGHT_NOT_CLEAN' };
+  const { holdCode, review } = reviewGate(root, live, Number(issue));
+  if (holdCode) return { refused: holdCode, review };
   const checks = readChecks(root, item.pr);
   if (!['success', 'none'].includes(checks.ci)) return { refused: 'CI_NOT_SUCCESSFUL' };
   if (checks.ci !== item.ci) return { refused: 'STALE_CHECKS' };

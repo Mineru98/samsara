@@ -45,7 +45,7 @@ import {
   cleanupPlan, cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr,
 } from './issue-merge-guard.mjs';
 import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
-import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
+import { REWRITE_REVALIDATE, classifyCommits, historyRelation, revalidateFor } from './issue-history.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
 
@@ -690,14 +690,21 @@ function reportMergeFailure(pr, method, reason, head) {
   process.exit(1);
 }
 
-/** 검사·승인한 head 와 지금 PR head 의 관계(#212). rewrite 면 다시 검증할 상태를 함께 낸다. */
-function headHistory(root, branch, expectedHead, currentHead) {
+/**
+ * 검사·승인한 head 와 지금 PR head 의 관계(#212). rewrite 면 다시 검증할 상태를 함께 낸다.
+ * 커밋이 뒤에 붙었으면 그 커밋의 변경 유형(changes)과 그 유형이 무효화한 검증(invalidates)을 낸다(#213).
+ */
+function headHistory(root, branch, expectedHead, currentHead, baseRef) {
   let history = historyRelation(root, expectedHead, currentHead);
   if (history === 'unknown') {
     git(['fetch', '--quiet', 'origin', `refs/heads/${branch}`], { cwd: root });
     history = historyRelation(root, expectedHead, currentHead);
   }
-  return history === 'appended' ? { history } : { history, revalidate: [...REWRITE_REVALIDATE] };
+  if (history !== 'appended') return { history, revalidate: [...REWRITE_REVALIDATE] };
+  const commits = classifyCommits(root, expectedHead, currentHead, { baseRef });
+  if (!commits) return { history };
+  const changes = [...new Set(commits.map((c) => c.change))];
+  return { history, changes, invalidates: revalidateFor(changes) };
 }
 
 function cmdMerge(args) {
@@ -729,7 +736,7 @@ function cmdMerge(args) {
   const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
   if (pr.headRefOid && pr.headRefOid !== args.head) {
     reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
-      ...heads, holdCode: 'STALE_HEAD', ...headHistory(root, pr.headRefName, args.head, pr.headRefOid),
+      ...heads, holdCode: 'STALE_HEAD', ...headHistory(root, pr.headRefName, args.head, pr.headRefOid, pr.baseRefOid),
     });
   }
   const sources = [pr.title, pr.body, ...prCommitMessages(root, pr)];
@@ -744,6 +751,7 @@ function cmdMerge(args) {
   });
   if (!approval.target) hold('MERGE_APPROVAL_REQUIRED', { merged: false, pr: number, method, rejected: approval.rejected });
 
+  let review = null;
   const outcome = guarded(root, {
     locks: [{ scope: 'issue', id: issue }],
     journal: { operationType: 'pr-merge', idempotencyKey: `pr-merge:${number}:${args.head}`, issueId: issue, branch: pr.headRefName },
@@ -752,6 +760,7 @@ function cmdMerge(args) {
     if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
     if (live.headRefOid !== args.head) return { headChanged: live.headRefOid };
     const { code, facts } = mergeVerdict(root, approval.target, live);
+    review = facts.review ?? null;
     return code ? { holdCode: code, facts } : null;
   }, () => {
     const r = gitHost.prMerge(args.pr, method, { matchHead: args.head });
@@ -767,14 +776,14 @@ function cmdMerge(args) {
   if (outcome.headChanged) {
     reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
       ...heads, currentHead: outcome.headChanged, holdCode: 'STALE_HEAD',
-      ...headHistory(root, pr.headRefName, args.head, outcome.headChanged),
+      ...headHistory(root, pr.headRefName, args.head, outcome.headChanged, pr.baseRefOid),
     });
   }
   if (outcome.holdCode) hold(outcome.holdCode, { merged: false, pr: number, method, approvalId: approval.record.approvalId, ...outcome.facts });
   const { r, after } = outcome.result;
   if (!r.ok) reportMergeFailure(args.pr, method, r.err || r.out, heads);
   console.log(JSON.stringify({
-    merged: true, pr: number, method, head: args.head, approvalId: approval.record.approvalId,
+    merged: true, pr: number, method, head: args.head, approvalId: approval.record.approvalId, review,
     mergeObserved: after?.state === 'MERGED', mergeCommit: after?.mergeCommit?.oid ?? null,
   }, null, 2));
 }

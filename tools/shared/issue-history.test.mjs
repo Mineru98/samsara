@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { REWRITE_REVALIDATE, historyRelation, leasePush, pushBranch, remoteBranchHead } from './issue-history.mjs';
+import {
+  REVALIDATE, REWRITE_REVALIDATE, classifyCommits, historyRelation, leasePush, pushBranch, remoteBranchHead, revalidateFor,
+} from './issue-history.mjs';
 
 const COMMON_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-common.mjs')).href;
 const HISTORY_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-history.mjs')).href;
@@ -209,4 +211,30 @@ test('증거 브랜치 폴백은 기대 SHA lease 로 push 하고 이전 증거 
   for (const file of ['one.txt', 'two.txt']) {
     assert.equal(f.git(f.tmp, '--git-dir', f.remote, 'show', `${secondHead}:.issue/7/evidence/after/${file}`), file);
   }
+});
+
+test('#213 변경 유형별 무효화 표는 설계 17.3 대로 다시 검증할 상태를 낸다', () => {
+  assert.deepEqual(revalidateFor(['code']), ['review', 'evidence', 'pr-head', 'merge-approval', 'ci']);
+  assert.deepEqual(revalidateFor(['evidence']), ['evidence', 'pr-head', 'merge-approval']);
+  assert.deepEqual(revalidateFor(['base']), ['merge-preflight']);
+  assert.deepEqual(revalidateFor(['conflict-resolution']),
+    ['review', 'evidence', 'pr-head', 'merge-approval', 'ci', 'merge-preflight']);
+  assert.deepEqual(revalidateFor(['pr-body']), ['merge-approval', 'auto-close-trigger']);
+  assert.deepEqual(revalidateFor(['ci']), ['merge-approval', 'ci']);
+  assert.deepEqual(revalidateFor(['evidence', 'base']), ['evidence', 'pr-head', 'merge-approval', 'merge-preflight']);
+  assert.deepEqual(revalidateFor([]), []);
+  assert.deepEqual(revalidateFor(['not-a-change']), revalidateFor(['code']), '모르는 유형은 코드 변경으로 본다');
+  assert.equal(REWRITE_REVALIDATE, REVALIDATE.rewrite);
+});
+
+test('#213 base 가 아닌 브랜치를 합친 merge 커밋은 충돌이 없어도 코드 변경이다', (t) => {
+  const f = fixture(t);
+  const reviewed = f.git(f.repo, 'rev-parse', 'HEAD');
+  f.git(f.repo, 'checkout', '-q', '-b', 'other', 'main');
+  f.commit(f.repo, 'other.js', 'x\n', 'other work');
+  f.git(f.repo, 'checkout', '-q', BRANCH);
+  f.git(f.repo, 'merge', '-q', '--no-edit', 'other');
+  const [merge] = classifyCommits(f.repo, reviewed, 'HEAD', { baseRef: 'main' });
+  assert.equal(merge.change, 'code');
+  assert.equal(merge.parents.length, 2);
 });

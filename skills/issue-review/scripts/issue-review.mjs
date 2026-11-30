@@ -2,14 +2,14 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
+import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 
 const USAGE = `Usage:
   node issue-review.mjs target [--base <branch>]
   node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--base <branch>]
   node issue-review.mjs skip   --issue <n> --reason <사유> [--base <branch>]
-  node issue-review.mjs check  --issue <n>
+  node issue-review.mjs check  --issue <n> [--base <branch>]
 
 target  리뷰 대상 커밋·기준 브랜치·ocr 설치 여부를 출력한다.
 record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.json 으로 확정한다.
@@ -17,6 +17,9 @@ record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.j
 skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
 check   review.json 이 현재 코드에 대한 것인지 확인한다.
         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
+        REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · stale · missing · unknown 이다.
+        CHANGES= 는 리뷰한 커밋 뒤에 붙은 변경 유형(code, evidence, base, conflict-resolution),
+        INVALIDATES= 는 그 변경으로 다시 검증할 상태다. 증거·base 변경만 있으면 리뷰는 유효하다
         exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
         rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니고, unknown 은 리뷰한 커밋을 찾지 못했다.
         두 경우 REVALIDATE= 를 함께 낸다
@@ -24,8 +27,6 @@ check   review.json 이 현재 코드에 대한 것인지 확인한다.
 exit 2 는 인자·입력 오류다.`;
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low'];
-const BLOCKING = ['critical', 'high'];
-const CODE_PATHS = [':/', ':(top,exclude).issue'];
 
 function fail(message, code = 2) {
   console.error(`✗ ${message}`);
@@ -58,15 +59,21 @@ function recordedBase() {
   return readSettingsFile(repoSettingsLocation().file).git?.baseBranch ?? '';
 }
 
-function resolveBase(explicit) {
+function findBase(explicit) {
   const base = explicit
     || recordedBase()
     || git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { allowFail: true }).replace(/^origin\//, '');
-  if (!base) fail('기준 브랜치를 판별하지 못했다. --base <branch> 로 넘긴다');
+  if (!base) return { error: '기준 브랜치를 판별하지 못했다. --base <branch> 로 넘긴다' };
   for (const ref of [`origin/${base}`, base]) {
     if (git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { allowFail: true })) return { base, ref };
   }
-  fail(`기준 브랜치 ${base} 를 찾지 못했다`);
+  return { error: `기준 브랜치 ${base} 를 찾지 못했다` };
+}
+
+function resolveBase(explicit) {
+  const found = findBase(explicit);
+  if (found.error) fail(found.error);
+  return found;
 }
 
 /** 증거 커밋은 .issue 만 건드리므로 리뷰 대상에서 뺀다. */
@@ -115,7 +122,7 @@ function printSummary(review, file) {
   console.log(`REVIEWED_SHA=${review.reviewedSha}`);
   if (review.status === 'skipped') console.log(`SKIP_REASON=${review.skipReason}`);
   console.log(`FINDINGS=${SEVERITIES.map((s) => `${s}:${counts[s]}`).join(',')}`);
-  console.log(`BLOCKING=${BLOCKING.reduce((sum, s) => sum + counts[s], 0)}`);
+  console.log(`BLOCKING=${BLOCKING_SEVERITIES.reduce((sum, s) => sum + counts[s], 0)}`);
 }
 
 function cmdTarget(opts) {
@@ -172,38 +179,45 @@ function cmdSkip(opts) {
 
 function cmdCheck(opts) {
   const file = reviewFile(opts.issue);
-  if (!existsSync(file)) {
+  const dirty = uncommittedCode();
+  const head = git(['rev-parse', 'HEAD']);
+  const verdict = reviewState(process.cwd(), existsSync(file) ? readFileSync(file, 'utf8') : null, {
+    head, baseRef: findBase(opts.base).ref ?? null, dirty: dirty.length > 0,
+  });
+  console.log(`REVIEW_STATE=${verdict.state}`);
+  if (verdict.state === 'missing') {
     console.log('STATUS=missing');
     fail(`리뷰 결과가 없다: ${file}`, 3);
   }
-  let review;
-  try {
-    review = JSON.parse(readFileSync(file, 'utf8'));
-  } catch (error) {
-    fail(`review.json 을 읽지 못했다: ${error.message}`, 3);
-  }
-  if (!['reviewed', 'skipped'].includes(review?.status) || typeof review.reviewedSha !== 'string') {
+  if (verdict.reason === 'unreadable') fail(`review.json 을 읽지 못했다: ${verdict.error}`, 3);
+  if (verdict.reason === 'malformed') {
     console.log('STATUS=missing');
     fail(`review.json 형식이 맞지 않는다: ${file}`, 3);
   }
-  const current = reviewTarget();
-  const dirty = uncommittedCode();
-  if (review.reviewedSha !== current || dirty.length > 0) {
+  const changes = () => {
+    if (verdict.changes?.length) console.log(`CHANGES=${verdict.changes.join(',')}`);
+    if (verdict.revalidate?.length) console.log(`INVALIDATES=${verdict.revalidate.join(',')}`);
+  };
+  if (verdict.state === 'stale' || verdict.state === 'unknown') {
     console.log('STATUS=stale');
-    console.log(`REVIEWED_SHA=${review.reviewedSha}`);
-    console.log(`CURRENT_SHA=${current}`);
+    console.log(`REVIEWED_SHA=${verdict.review.reviewedSha}`);
+    console.log(`CURRENT_SHA=${reviewTarget()}`);
     console.log(`UNCOMMITTED=${dirty.length}`);
-    const history = historyRelation(process.cwd(), review.reviewedSha, current);
-    console.log(`HISTORY=${history}`);
-    if (history === 'rewritten' || history === 'unknown') {
-      console.log(`REVALIDATE=${REWRITE_REVALIDATE.join(',')}`);
-      fail(history === 'rewritten'
+    console.log(`HISTORY=${verdict.history}`);
+    if (verdict.history === 'rewritten' || verdict.history === 'unknown') {
+      console.log(`REVALIDATE=${verdict.revalidate.join(',')}`);
+      fail(verdict.history === 'rewritten'
         ? '리뷰한 커밋이 지금 브랜치의 조상이 아니다(rebase·amend 같은 history rewrite). 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다'
         : '리뷰한 커밋을 이 저장소에서 찾지 못해 history 를 확인하지 못했다. 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다', 4);
     }
-    fail('리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다', 4);
+    changes();
+    fail(verdict.changes?.includes('conflict-resolution')
+      ? '리뷰 뒤에 base 를 합치며 코드를 손으로 고쳤다(충돌 해소). issue-review 를 다시 돌린다'
+      : '리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다', 4);
   }
-  printSummary(review, file);
+  printSummary(verdict.review, file);
+  console.log(`HEAD_SHA=${head}`);
+  changes();
 }
 
 const [command, ...rest] = process.argv.slice(2);

@@ -13,12 +13,16 @@ node <issue-review>/scripts/issue-review.mjs check --issue 59
 ```
 
 ```text
-exit 0   최신. STATUS=skipped 면 SKIP_REASON 을 마무리 보고의 리뷰 행에 옮긴다
-exit 3   리뷰 결과가 없다            → issue-review 스킬 실행
-exit 4   리뷰 뒤에 코드 커밋이 쌓였다  → issue-review 스킬 재실행
+exit 0   최신. REVIEW_STATE 를 마무리 보고의 리뷰 행에 그대로 옮긴다
+         reviewed               통과한 리뷰
+         failed                 critical·high 가 남은 채 진행하기로 한 리뷰. 남은 지적을 보고한다
+         skipped-with-reason    건너뛴 기록. SKIP_REASON 을 함께 옮긴다. 통과한 리뷰처럼 적지 않는다
+exit 3   리뷰 결과가 없다(missing)·읽지 못했다(unknown)  → issue-review 스킬 실행
+exit 4   리뷰 뒤에 코드가 바뀌었다(stale)               → issue-review 스킬 재실행
 ```
 
-비교 기준은 HEAD 가 아니라 `.issue/` 밖을 건드린 마지막 커밋이다. 증거 커밋만 얹힌 정상 인계는 exit 0 이다.
+비교 기준은 HEAD 가 아니라 리뷰한 커밋 뒤에 붙은 커밋의 종류다(`CHANGES=`). 증거 커밋(`evidence`)이나 충돌 없이 base 를 합친 커밋(`base`)만 얹혔으면 exit 0 이다.
+`HEAD_SHA` 와 `REVIEWED_SHA` 가 다른 것은 정상이다. 그 변경이 다시 검증하게 만든 것은 `INVALIDATES=` 에 나온다.
 
 다시 돌린 리뷰가 critical / high 지적을 내면 고쳐서 커밋하고 `issue-review` 를 한 번 더 돌린다.
 이때는 코드가 바뀌었으므로 2절대로 after 를 다시 찍고, `review.json` 이 바뀌었으니 6~8단계의 재게시와 코멘트 갱신을 수행한다.

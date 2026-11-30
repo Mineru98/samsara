@@ -118,6 +118,8 @@ node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method 
 - `--delete-branch` 를 붙이지 않는다. 원격 작업 브랜치는 7단계 `cleanup` 이 안전 조건을 확인한 뒤 지운다.
 
 merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. 아무것도 바꾸지 않은 상태다.
+`approve` 도 같은 코드로 그 PR 을 `refused` 에 남기고 기록하지 않는다. 리뷰 판정은 `refused[].review` 에 있다.
+merge 가 끝나면 출력의 `review.state` 를 마무리 보고에 옮긴다. `skipped-with-reason`·`failed` 는 막지 않지만 통과한 리뷰(`reviewed`)와 구분해 적는다.
 
 | holdCode | 뜻 | 다음 행동 |
 | --- | --- | --- |
@@ -130,12 +132,15 @@ merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. �
 | `AUTO_CLOSE_TRIGGER_REMAINS` | PR 본문에 자동 종료 문구가 생겼다 | 0절대로 지우고 다시 실행한다 |
 | `CRITIC_BLOCK` | 승인 기록의 critic 이 proceed 가 아니다 | 승인 기록부터 잘못됐다. 다시 검토한다 |
 | `PR_STATE_UNAVAILABLE` | PR 을 조회하지 못했다 | 잠시 뒤 다시 실행한다 |
+| `REVIEW_STALE` | PR head 의 `review.json` 뒤에 리뷰하지 않은 코드 변경이 있다(`review.changes`). 증거 커밋과 충돌 없는 base merge 는 여기 들지 않고, 충돌 해소는 그 해소를 critic 이 본 conflict-push 승인이 있으면 들지 않는다 | **merge 하지 않는다.** 그 워크트리에서 `issue-review` 를 다시 돌려 올린 뒤 이 PR 승인만 다시 받는다 |
+| `REVIEW_MISSING` | PR head 에 이 이슈의 `review.json` 이 없다 | `issue-end` 가 빠뜨린 것이다. `issue-review` 를 돌려 올린 뒤 다시 승인받는다 |
+| `REVIEW_UNKNOWN` | `review.json` 을 읽지 못했거나 리뷰한 커밋·PR head 커밋을 찾지 못했다 | 모르는 리뷰를 통과로 보지 않는다. 원인을 보고하고 묻는다 |
 
 merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 갈라 놓았으므로 다시 조사하지 않는다.
 
 | cause | 뜻 | 다음 행동 |
 | --- | --- | --- |
-| `head-changed` | 검사한 뒤 PR head 가 바뀌었다 | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인만 다시 받는다. 나머지 승인 PR 은 다시 묻지 않는다 |
+| `head-changed` | 검사한 뒤 PR head 가 바뀌었다. 커밋이 뒤에 붙었으면 `changes` 와 다시 볼 검증 `invalidates` 가 함께 나온다(증거 커밋이면 `evidence, pr-head, merge-approval` 뿐이다) | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인만 다시 받는다. 나머지 승인 PR 은 다시 묻지 않는다 |
 | `conflict` | 합쳐지지 않는다 | `preflight` 로 다시 확정하고 `resolve` 로 해소한다 |
 | `checks` | CI 가 실패했다 | **merge 하지 않는다.** 계획에서 빼고 사유를 기록한다 |
 | `approval` | 리뷰 승인이나 브랜치 보호 | 스크립트가 우회하지 않는다. 사용자에게 알린다 |

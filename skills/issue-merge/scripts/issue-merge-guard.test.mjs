@@ -43,6 +43,15 @@ function git(cwd, ...args) {
   return r.stdout.trim();
 }
 
+// #213: merge 는 PR head 에 실린 review.json 이 그 head 의 코드에 유효해야 한다. issue-review record 와 같은 형식이다.
+function writeReview(cwd, issue, reviewedSha) {
+  mkdirSync(path.join(cwd, '.issue', String(issue), 'evidence'), { recursive: true });
+  writeFileSync(path.join(cwd, '.issue', String(issue), 'evidence', 'review.json'), `${JSON.stringify({
+    schemaVersion: 1, issue, mode: 'delegate', status: 'reviewed', base: 'main', mergeBase: null, reviewedSha,
+    coverage: { total_files: 1, reviewed_files: 1, skipped_files: [] }, findings: [],
+  }, null, 2)}\n`);
+}
+
 function world() {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-guard-'));
   const bin = path.join(tmp, 'bin');
@@ -60,6 +69,9 @@ function world() {
   writeFileSync(path.join(wt, 'b.txt'), 'work\n');
   git(wt, 'add', 'b.txt');
   git(wt, 'commit', '-q', '-m', 'work');
+  writeReview(wt, 7, git(wt, 'rev-parse', 'HEAD'));
+  git(wt, 'add', '-f', '.issue');
+  git(wt, 'commit', '-q', '-m', 'docs(issue-7): review');
   git(wt, 'push', '-q', 'origin', 'feat/7-x');
   mkdirSync(path.join(repo, '.issue', '7', 'evidence'), { recursive: true });
   writeFileSync(path.join(repo, '.issue', '7', 'evidence', 'comment.md'), '# report\n');
@@ -299,6 +311,8 @@ test('T20 T58 승인 뒤 base 가 바뀌면 preflight 를 다시 계산하고 �
     assert.equal(conflict.approveMerge().code, 0);
     writeFileSync(path.join(conflict.wt, 'a.txt'), 'branch side\n');
     conflict.git(conflict.wt, 'commit', '-q', '-am', 'branch edits a');
+    writeReview(conflict.wt, 7, conflict.git(conflict.wt, 'rev-parse', 'HEAD'));
+    conflict.git(conflict.wt, 'commit', '-q', '-am', 'docs(issue-7): review');
     conflict.git(conflict.wt, 'push', '-q', 'origin', 'feat/7-x');
     conflict.setPr({ headRefOid: conflict.git(conflict.wt, 'rev-parse', 'HEAD') });
     assert.equal(conflict.approveMerge().code, 0);
@@ -497,10 +511,14 @@ test('approve 는 만료된 승인 레코드를 지운다', () => {
   }
 });
 
-function conflictWorld() {
+function conflictWorld({ reviewed = false } = {}) {
   const w = world();
   writeFileSync(path.join(w.wt, 'a.txt'), 'branch side\n');
   w.git(w.wt, 'commit', '-q', '-am', 'branch edits a');
+  if (reviewed) {
+    writeReview(w.wt, 7, w.git(w.wt, 'rev-parse', 'HEAD'));
+    w.git(w.wt, 'commit', '-q', '-am', 'docs(issue-7): review');
+  }
   w.git(w.wt, 'push', '-q', 'origin', 'feat/7-x');
   writeFileSync(path.join(w.repo, 'a.txt'), 'base side\n');
   w.git(w.repo, 'commit', '-q', '-am', 'base edits a');
@@ -563,5 +581,130 @@ test('resolve --continue 는 커밋이 실패하면 committed 로 보고하지 �
     assert.match(r.stderr, /커밋 실패/);
   } finally {
     w.done();
+  }
+});
+
+/* #213: merge 는 PR head 의 review.json 을 변경 유형별 표로 판정한다(R-11, ADR-009). */
+
+const pushReviewChange = (w, file, content, message) => {
+  mkdirSync(path.dirname(path.join(w.wt, file)), { recursive: true });
+  writeFileSync(path.join(w.wt, file), content);
+  w.git(w.wt, 'add', '-f', file);
+  w.git(w.wt, 'commit', '-q', '-m', message);
+  w.git(w.wt, 'push', '-q', 'origin', 'feat/7-x');
+  w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD') });
+};
+
+test('T18 R-11 리뷰 뒤 코드 커밋이 올라오면 approve 가 기록하지 않고 merge 도 하지 않는다', () => {
+  const w = world();
+  try {
+    pushReviewChange(w, 'b.txt', 'work after review\n', 'more work');
+    const a = w.approveMerge();
+    assert.equal(a.code, HELD, a.stdout + a.stderr);
+    const [refused] = a.json.refused;
+    assert.equal(refused.refused, 'REVIEW_STALE');
+    assert.equal(refused.review.state, 'stale');
+    assert.ok(refused.review.changes.includes('code'));
+    assert.ok(refused.review.invalidates.includes('review'));
+    assert.equal(a.json.recorded, false);
+    const m = w.merge();
+    assert.equal(m.json.holdCode, 'MERGE_APPROVAL_REQUIRED');
+    assert.deepEqual(mutations(m.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('T44 T45 증거 전용 커밋 뒤에는 리뷰가 유효하고 PR head 와 merge 승인만 다시 받는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    const approved = w.head();
+    pushReviewChange(w, '.issue/7/evidence/comment.md', '# report v2\n', 'docs(issue-7): evidence');
+
+    const stale = w.merge(approved);
+    assert.equal(stale.json.holdCode, 'STALE_HEAD');
+    assert.equal(stale.json.history, 'appended');
+    assert.deepEqual(stale.json.changes, ['evidence']);
+    assert.deepEqual(stale.json.invalidates, ['evidence', 'pr-head', 'merge-approval']);
+    assert.deepEqual(mutations(stale.calls), []);
+
+    assert.equal(w.approveMerge().code, 0, '증거 커밋만으로 리뷰를 다시 요구하지 않는다');
+    const r = w.merge();
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(r.json.merged, true);
+    assert.equal(r.json.review.state, 'reviewed');
+    assert.equal(r.json.review.prHeadSha, w.head());
+    assert.notEqual(r.json.review.reviewedSha, r.json.review.prHeadSha, '리뷰 대상과 PR head 가 달라도 정상이다');
+    assert.deepEqual(r.json.review.changes, ['evidence']);
+  } finally {
+    w.done();
+  }
+});
+
+test('PR head 에 review.json 이 없거나 읽을 수 없으면 approve 가 기록하지 않는다', () => {
+  const w = world();
+  try {
+    w.git(w.wt, 'rm', '-q', '.issue/7/evidence/review.json');
+    w.git(w.wt, 'commit', '-q', '-m', 'drop review');
+    w.git(w.wt, 'push', '-q', 'origin', 'feat/7-x');
+    w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD') });
+    const missing = w.approveMerge();
+    assert.equal(missing.code, HELD);
+    assert.equal(missing.json.refused[0].refused, 'REVIEW_MISSING');
+
+    pushReviewChange(w, '.issue/7/evidence/review.json', '{broken', 'broken review');
+    const unknown = w.approveMerge();
+    assert.equal(unknown.code, HELD);
+    assert.equal(unknown.json.refused[0].refused, 'REVIEW_UNKNOWN');
+    assert.equal(unknown.json.refused[0].review.reason, 'unreadable');
+  } finally {
+    w.done();
+  }
+});
+
+test('T68 skip 기록은 기존 정책대로 merge 를 막지 않고 skipped-with-reason 으로 보고한다', () => {
+  const w = world();
+  try {
+    const file = path.join(w.wt, '.issue', '7', 'evidence', 'review.json');
+    const review = JSON.parse(readFileSync(file, 'utf8'));
+    pushReviewChange(w, '.issue/7/evidence/review.json',
+      JSON.stringify({ ...review, status: 'skipped', skipReason: 'ocr 미설치', coverage: undefined }), 'docs(issue-7): review skipped');
+    assert.equal(w.approveMerge().code, 0);
+    const r = w.merge();
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(r.json.review.state, 'skipped-with-reason');
+  } finally {
+    w.done();
+  }
+});
+
+test('충돌 해소 merge 커밋은 그 해소를 critic 이 승인한 기록이 있을 때만 리뷰를 다시 요구하지 않는다', () => {
+  for (const keepCriticRecord of [true, false]) {
+    const w = conflictWorld({ reviewed: true });
+    try {
+      assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+      const pushed = w.cli('resolve', '--worktree', w.wt, '--continue', '--push');
+      assert.equal(pushed.code, 0, pushed.stdout + pushed.stderr);
+      const resolution = w.git(w.wt, 'rev-parse', 'HEAD');
+      w.setPr({ headRefOid: resolution, baseRefOid: w.git(w.repo, 'rev-parse', 'HEAD') });
+      if (!keepCriticRecord) approvalFiles(w).forEach((file) => rmSync(file));
+
+      const a = w.approveMerge();
+      if (keepCriticRecord) {
+        assert.equal(a.code, 0, a.stdout + a.stderr);
+        const r = w.merge();
+        assert.equal(r.code, 0, r.stdout + r.stderr);
+        assert.equal(r.json.review.state, 'reviewed');
+        assert.ok(r.json.review.changes.includes('conflict-resolution'));
+        assert.deepEqual(r.json.review.criticReviewed, [resolution]);
+      } else {
+        assert.equal(a.code, HELD, a.stdout + a.stderr);
+        assert.equal(a.json.refused[0].refused, 'REVIEW_STALE');
+        assert.ok(a.json.refused[0].review.changes.includes('conflict-resolution'));
+      }
+    } finally {
+      w.done();
+    }
   }
 });
