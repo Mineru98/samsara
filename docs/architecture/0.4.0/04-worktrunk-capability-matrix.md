@@ -113,7 +113,7 @@ v0.80.0 은 `--path` 를 쓰는 모든 생성 명령이 exit 2 로 실행되지 
 | 선택 | `native`(기본) 는 Worktrunk 를 찾지 않는다. `worktrunk` 는 작업별 필요 항목(`WORKTRUNK_REQUIREMENTS`)이 모두 `supported` 일 때만 쓰고, 아니면 `PROVIDER_HOLD` · exit 8. `auto` 는 같은 판정에서 실패하면 실행 전에 native 로 대체하고 사유를 stderr 와 Journal `providerSelection` 에 남긴다 | 설계 14.8, ADR-010. 대체 허용을 별도 키로 두지 않은 것은 설계 22.3 (같은 기능을 두 설정으로 제어하지 않는다) |
 | 신규 브랜치 base | 받아온 뒤 `<remote>/<base>` 를 SHA 로 한 번 해석하고(Journal `running` 의 `expectedBaseSha`), `wt switch --create <b> --base <SHA>` 로 만든다. 그 사이 원격 ref 가 움직여도 기대 SHA 에서 만든다 | T65. `--base <SHA>` 는 v0.83.0 에서 실측(JSON `base_branch` 가 SHA) |
 | postcondition | Native Git 으로 다시 본다. 같은 git common dir, 경로 등록, 브랜치, detached 아님, HEAD = 생성 모드별 기대 SHA(신규는 기대 base, 로컬은 로컬 tip, 원격은 원격 tip), 원격 브랜치는 upstream `<remote>/<branch>`. 하나라도 어긋나면 `POSTCONDITION_FAILED` 이고 성공이 아니다. native 는 생성 명령을 바꾸지 않았으므로 ref 가 움직이는 경합에서 이 검사로 실패를 알린다 | 설계 10.8, 14.6 |
-| 실행 뒤 실패 | 0 이 아닌 exit(`PROVIDER_COMMAND_FAILED`), 시간 초과(`PROVIDER_TIMEOUT`, 120초), JSON 해석 실패(`JSON_PARSE_FAILED`), 모르는 모양(`JSON_SCHEMA_UNSUPPORTED`)은 native 로 다시 시도하지 않는다. 실제 상태를 다시 보고 무언가 남았으면 `recoveryRequired: true` 다. issue-start 는 Journal 을 `recovery-required` 로 닫고, 다음 실행의 재조정(#205)이 exit 7 로 넘긴다 | 설계 14.9, T07, T38 |
+| 실행 뒤 실패 | 0 이 아닌 exit(`PROVIDER_COMMAND_FAILED`), 시간 초과(`PROVIDER_TIMEOUT`, 120초. 테스트만 `SAMSARA_WORKTRUNK_TIMEOUT_MS` 로 줄인다), JSON 해석 실패(`JSON_PARSE_FAILED`), 모르는 모양(`JSON_SCHEMA_UNSUPPORTED`)은 native 로 다시 시도하지 않는다. 실제 상태를 다시 보고 무언가 남았으면 `recoveryRequired: true` 다. issue-start 는 Journal 을 `recovery-required` 로 닫고, 다음 실행의 재조정(#205)이 exit 7 로 넘긴다 | 설계 14.9, T07, T38 |
 | JSON | `switch` 는 `schema` 없는 `{ action, branch, path }` 객체, `remove` 는 `{ kind, branch_outcome }` 배열, `list` 는 스키마 2 envelope 만 받는다. 사람이 읽는 출력은 해석하지 않는다 | 14.4, T46 |
 | 격리 | 매 호출 `wt --config <빈 임시 파일>`, `WORKTRUNK_*` 환경변수 제거, `--path`, `--no-cd`, `--no-hooks`, `--format=json`. 제거는 `--no-delete-branch --foreground`. `--yes`·force·prune 은 쓰지 않는다. 격리 파일을 만들 수 없으면 `PROVIDER_ENV_UNPREDICTABLE` 로 쓰지 않는다 | 14.5, 14.7, T15, T62 |
 | 제거 | 차단 판정은 native 와 같고 detached 워크트리는 `DETACHED_UNSUPPORTED` 로 막는다. `branch_outcome` 이 `not_attempted` 가 아니거나 제거 뒤 브랜치가 없으면 성공이 아니다. 브랜치 삭제는 `preserveBranch: false` 일 때만 별도 `git branch -d` 다 | 14.7, T47 |
@@ -132,4 +132,4 @@ v0.80.0 은 `--path` 를 쓰는 모든 생성 명령이 exit 2 로 실행되지 
 
 ### 테스트와 not-run
 
-실제 wt 가 필요한 테스트는 `SAMSARA_TEST_WT=<wt 경로>` 나 PATH 의 `wt` 를 쓴다. 없으면 `node --test` 가 `# not-run: Worktrunk(wt) 없음` 사유로 skip 으로 보고하고 pass 로 세지 않는다. 실패 경로(T07, T38, T47 의 브랜치 삭제 보고)와 인자·환경 격리(T15, T62)는 Worktrunk 처럼 동작하는 가짜 `wt` 로 언제나 돈다.
+실제 wt 가 필요한 테스트는 `SAMSARA_TEST_WT=<wt 경로>` 나 PATH 의 `wt` 를 쓴다. 없으면 `node --test` 가 `# not-run: Worktrunk(wt) 없음` 사유로 skip 으로 보고하고 pass 로 세지 않는다. 실패 경로(T07 생성 실패·시간 초과와 Journal 기록, T38, T47 의 브랜치 삭제 보고·조용한 브랜치 소실·제거 중 브랜치만 지운 실패·제거 시간 초과)와 인자·환경 격리(T15, T62)는 Worktrunk 처럼 동작하는 가짜 `wt` 로 언제나 돈다.

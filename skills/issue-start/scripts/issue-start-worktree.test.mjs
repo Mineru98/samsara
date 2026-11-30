@@ -503,6 +503,7 @@ const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2);
 require('node:fs').appendFileSync(${JSON.stringify(log)}, args.join(' ') + '\\n');
 if (args.includes('--version')) { console.log('wt v0.83.0'); process.exit(0); }
+if (${JSON.stringify(mode)} === 'hang') { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000); process.exit(0); }
 const opt = (name) => args[args.indexOf(name) + 1];
 if (${JSON.stringify(mode)} === 'fail-after-create' && args.includes('switch')) {
   spawnSync('git', ['worktree', 'add', '-b', opt('--create'), opt('--path'), opt('--base')]);
@@ -577,6 +578,22 @@ test('T07 Worktrunk 실행 중 실패는 native 로 다시 만들지 않고, 재
   assert.equal(f.worktreeCount(), 2);
   assert.equal(shim.calls().filter((c) => c.includes(' switch ')).length, 1);
   assert.ok(existsSync(path.join(f.dir, 'repo-issue-7', '.issue/7/issue.json')));
+});
+
+test('T07 Worktrunk 생성이 시간 초과면 남은 흔적이 없어도 Journal 을 recovery-required 로 남기고 재조정이 분류한다', (t) => {
+  const shim = wtShim(t, 'hang');
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: shim.PATH, SAMSARA_WORKTRUNK_TIMEOUT_MS: '1000' } });
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 1, first.err);
+  assert.match(first.err, /1000ms 안에 끝나지 않았다/);
+  assert.match(first.err, /다른 Provider 로 다시 시도하지 않았습니다/);
+  assert.equal(f.worktreeCount(), 1);
+  const [record] = journalRecords(f);
+  assert.deepEqual([record.status, record.errorCode, record.provider], ['recovery-required', 'PROVIDER_TIMEOUT', 'worktrunk']);
+
+  const preview = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(preview.code, 0, preview.err);
+  assert.match(preview.out, new RegExp(`RECOVERY=${record.operationId} not-executed`));
 });
 
 test('T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다', { skip: NEEDS_WT }, (t) => {

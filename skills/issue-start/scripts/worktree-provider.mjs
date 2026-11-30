@@ -400,6 +400,9 @@ export const WORKTRUNK_MIN_VERSION = '0.81.0';
 export const WORKTRUNK_VERIFIED_THROUGH = '0.83.0';
 export const WORKTRUNK_LIST_JSON_SCHEMA = 2;
 const WORKTRUNK_TIMEOUT_MS = 120_000;
+/** 테스트가 시간 초과 경로를 짧게 재현하는 자리. 양의 정수 밀리초만 받고 그 밖의 값은 기본값을 쓴다. */
+const WORKTRUNK_TIMEOUT_ENV = 'SAMSARA_WORKTRUNK_TIMEOUT_MS';
+const timeoutFrom = (env) => (/^[1-9]\d*$/.test(env[WORKTRUNK_TIMEOUT_ENV] ?? '') ? Number(env[WORKTRUNK_TIMEOUT_ENV]) : WORKTRUNK_TIMEOUT_MS);
 const WORKTRUNK_DEFAULT_COMMAND = process.platform === 'win32' ? 'git-wt' : 'wt';
 
 /**
@@ -584,7 +587,7 @@ function runWorktrunk({ command, env, timeout }, args, cwd) {
  * 신규 브랜치는 `--base <기대 SHA>` 로 만든다. 그래서 받아온 뒤 원격이 움직여도 다른 base 에서 만들지 않는다.
  * 기존 워크트리 재사용은 `wt` 를 부르지 않고 Native Git 으로 확인만 한다.
  */
-export function createWorktrunkProvider({ command = WORKTRUNK_DEFAULT_COMMAND, env = process.env, timeout = WORKTRUNK_TIMEOUT_MS } = {}) {
+export function createWorktrunkProvider({ command = WORKTRUNK_DEFAULT_COMMAND, env = process.env, timeout = timeoutFrom(env) } = {}) {
   const ctx = { command, env, timeout };
   const wt = (args, cwd) => runWorktrunk(ctx, args, cwd);
 
