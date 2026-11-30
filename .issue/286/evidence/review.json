@@ -5,28 +5,11 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "97a09fc6323bd428b8bdd164b44f8f890712b001",
-  "reviewedSha": "30569c399eff1cd93ba9d7cc986a16beabb00a4c",
+  "reviewedSha": "14806c930f0fd0375cf2f52b5c21d762427cda33",
   "coverage": {
     "total_files": 8,
     "reviewed_files": 8,
     "skipped_files": []
   },
-  "findings": [
-    {
-      "path": "skills/issue-start/scripts/issue-start.mjs",
-      "start_line": 359,
-      "end_line": 364,
-      "category": "maintainability",
-      "severity": "low",
-      "content": "기존 워크트리를 재사용하는 경우 dry-run 은 WORKTREE_PATH 로 요청 경로(wtPath)를 출력하지만, 실제 실행은 result.path(plan.existingPath)를 출력한다. 이번 변경으로 안전장치 판정은 plan.existingPath ?? wtPath 기준으로 바뀌었는데 dry-run 출력만 요청 경로로 남아 있어, dry-run 결과를 믿고 쓰는 호출자에게 다른 경로가 전달된다. dry-run 도 plan.existingPath ?? wtPath 를 출력하는 편이 일관된다(재사용 경로 출력 자체는 기존부터 있던 차이다)."
-    },
-    {
-      "path": "skills/issue-start/scripts/issue-start.mjs",
-      "start_line": 403,
-      "end_line": 409,
-      "category": "bug",
-      "severity": "low",
-      "content": "재사용할 때 carryIssueDir 는 최상위 항목 단위로만 '없으면 복사'를 판정한다. 워크트리에 같은 이름의 디렉터리(예: 하위 폴더)가 이미 있으면 메인 체크아웃에서 그 안에 새로 생긴 파일은 복사되지 않는다. 현재 .issue/<n>/ 아래 항목이 주로 파일이라 영향은 작지만, 주석의 '빠진 항목만 채운다'와 실제 동작의 범위(최상위만)가 다르다."
-    }
-  ]
+  "findings": []
 }

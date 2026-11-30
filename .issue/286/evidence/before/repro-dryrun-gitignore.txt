@@ -1,0 +1,37 @@
+✖ #286 .issue 블록이 없을 때 저장소 안 .issue 밖 경로는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다 (162.835019ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 198.958675
+
+✖ failing tests:
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:364:1
+✖ #286 .issue 블록이 없을 때 저장소 안 .issue 밖 경로는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다 (162.835019ms)
+  AssertionError [ERR_ASSERTION]:   브랜치 : fix/7-demo (신규, origin/main 기준)
+    워크트리: /tmp/issue-start-worktree-g9xhfr/repo/foo
+  
+  (dry-run) 아무것도 생성하지 않았다.
+  WORKTREE_PATH=/tmp/issue-start-worktree-g9xhfr/repo/foo
+  WORKTREE_DISPLAY=foo
+  BRANCH=fix/7-demo
+  
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:372:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
