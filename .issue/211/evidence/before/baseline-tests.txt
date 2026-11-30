@@ -1,0 +1,33 @@
+b7f7634522e2b51ca4205a34181ce747b8b1a16f
+capture.mjs
+commit-check.mjs
+issue-common.mjs
+issue-docs.mjs
+issue-history.mjs
+issue-history.test.mjs
+issue-journal.mjs
+issue-journal.test.mjs
+issue-lock.mjs
+issue-lock.test.mjs
+issue-media.mjs
+issue-ontology.mjs
+issue-phase-contract.mjs
+issue-recovery.mjs
+issue-recovery.test.mjs
+issue-settings.mjs
+issue-settings.test.mjs
+issue-tracker.mjs
+prototype-serve.sh
+worktree-provider.mjs
+✔ 명시적 override 가 있으면 손상되거나 읽을 수 없는 설정 파일에 막히지 않는다 (143.048358ms)
+✔ docs 게시는 손상·읽을 수 없는 설정에서도 던지지 않고 경고로 돌린다 (114.636946ms)
+✔ 저장소 설정의 접속 설정은 읽지 않는다고 경고하고, 사용자 접속 설정을 가리지 않는다 (106.043517ms)
+✔ 승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중 한 곳이라도 안전한 값이면 그 값이다 (366.086176ms)
+ℹ tests 640
+ℹ suites 17
+ℹ pass 633
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 7
+ℹ todo 0
+ℹ duration_ms 20384.832523

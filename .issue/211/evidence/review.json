@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 211,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3f5a00236a99a7f5d1735ba2b6cd7b1be6589048",
+  "reviewedSha": "8792a17b1bdc64a226a74c8d6d24e0c7daa38760",
+  "coverage": {
+    "total_files": 23,
+    "reviewed_files": 23,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/worktree-environment.mjs",
+      "start_line": 494,
+      "end_line": 500,
+      "category": "bug",
+      "severity": "low",
+      "content": "재실행 시작 시 writeJsonAtomic(file, record) 가 cache: [] 인 running 기록으로 이전 failed 기록을 덮어쓴다. ownedBefore 는 메모리에만 있고, 복사 루프(515행)의 record.cache 는 hooksEnabled 가 꺼져 있으면 finish 전까지 디스크에 쓰지 않는다. 루프 도중 프로세스가 SIGKILL·정전으로 죽으면 앞선 실행이 복사한 항목과 이번에 복사한 항목이 모두 기록에서 사라져 teardown 이 지우지 못한다. 8792a17 이 막으려던 소유 기록 유실의 같은 계열이다. 시작 기록에 inherited cache 를 넣거나 항목마다 기록을 쓰면 닫힌다. 예외 경로(SETUP_ERROR)는 이번 수정으로 정상이다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 793,
+      "end_line": 795,
+      "category": "bug",
+      "severity": "low",
+      "content": "cmdGuard 가 readEnvironment 를 try/catch 없이 부른다. environment.json 이 깨졌거나 손으로 편집돼 JSON 이 잘못되면 guard 가 스택과 함께 던져 exit 1 이 된다. capture.mjs 는 같은 호출을 try/catch 로 SETUP_UNKNOWN 으로 막는데 guard 는 그렇지 않아 두 게이트의 동작이 어긋난다. 깨진 기록은 ENVIRONMENT 실패(차단)로 보고해야 한다."
+    }
+  ]
+}
