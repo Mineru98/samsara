@@ -1,0 +1,12 @@
+# 원본 watchdog 로그 — 오케스트레이터 idle, 깨우기(agent prompt) 실패, 정체 판정 0초로 단축해 돌린 결과
+
+2026-11-30 22:35:09 WAKE-FAIL orch-0221 (stall-0s) #1
+2026-11-30 22:35:11 WAKE-FAIL orch-0221 (stall-1s) #2
+2026-11-30 22:35:12 WAKE-FAIL orch-0221 (stall-3s) #3
+2026-11-30 22:35:12 SPAWN replacement orchestrator (stall-3s)
+2026-11-30 22:35:13 WAKE-FAIL orch-0221 (stall-4s) #1
+2026-11-30 22:35:14 WAKE-FAIL orch-0221 (stall-5s) #2
+2026-11-30 22:35:15 WAKE-FAIL orch-0221 (stall-6s) #3
+2026-11-30 22:35:15 SPAWN replacement orchestrator (stall-6s)
+2026-11-30 22:35:17 WAKE-FAIL orch-0221 (stall-7s) #1
+2026-11-30 22:35:18 WAKE-FAIL orch-0221 (stall-9s) #2

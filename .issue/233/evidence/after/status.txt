@@ -1,0 +1,42 @@
+# 새 watchdog 을 원본과 같은 stub 데이터로 1회 점검한 status.txt
+# 실행: watchdog.sh --repo <tmp>/repo --version 0.2.21 --orch orch-0221 --workspace w9 --issues 850,852,853,854,857,858 --rounds 1
+# PR·merge·CI 는 같은 GitHub JSON 을 각 스크립트의 실제 jq 식으로 변환한 값을 stub 이 돌려준다
+
+=== 2026-11-30 22:46:50 · version:0.2.21 배치 감시
+진척 없음 0분 0초 · 상태 서명 39fecba10b89
+조회 오류: 이슈 #858 상태 — 이번 회차는 진척·완료로 세지 않음
+
+[오케스트레이터]
+  orch-0221 — 작업 중(working)
+
+[에이전트] workspace w9
+  orch-0221 — 작업 중(working)
+  issue-850 — 질문 대기(blocked)
+
+[처음 배치 이슈]
+  #850 열림 · #852 닫힘 · #853 열림 · #854 열림 · #857 닫힘 · #858 조회 실패
+
+[미해결 이슈] version:0.2.21 + 처음 배치
+  #850 #853 #854 #858
+
+[착수 가능 / 선행 대기]
+  착수 가능: #853 #854 #858
+  선행 대기:
+    #850 ← #853
+
+[열린 PR]
+  PR #901 feat/850-x (abc1234)
+    merge: 충돌 없음 · 바로 merge 가능 (MERGEABLE/CLEAN)
+    체크: 실패 1 · 성공 3
+
+[최근 merge]
+  #899 (2026-11-30 10:00)
+
+[기준 브랜치]
+  origin/main 2f8fefb · CI: def5678 완료/성공
+
+[워크트리]
+  <tmp>/repo-issue-850@2f8fefb refs/heads/feat/850-x
+
+[릴리즈]
+  v0.2.21 — 아직 없음
