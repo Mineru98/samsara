@@ -23,8 +23,8 @@
 
 | 계약 | 정의 위치 | 분류 | 비고 |
 | --- | --- | --- | --- |
-| 브랜치 `<prefix>/<n>-<slug>`, prefix 는 라벨에서 추론 | `prefixFromLabels`, `LABEL_PREFIX` (`issue-common.mjs:56-58, 445-452`), `references/worktree.md` | intentional-contract | issue-end·issue-merge 가 브랜치 이름으로 이슈 번호를 역추론한다 |
-| 이슈 번호 추론 | `inferIssue` (`issue-common.mjs:543-547`) | intentional-contract | `guard` (`issue-start.mjs:447`)와 `merge-candidates.py:18` 의 정규식이 다르다. existing-defect |
+| 브랜치 `<prefix>/<n>-<slug>`, prefix 는 라벨에서 추론 | `prefixFromLabels`, `LABEL_PREFIX` (`issue-common.mjs:56-61, 445-452`), `references/worktree.md` | intentional-contract | issue-end·issue-merge 가 브랜치 이름으로 이슈 번호를 역추론한다 |
+| 이슈 번호 추론 | `inferIssue` (`issue-common.mjs:543-547`) | intentional-contract | `guard` (`issue-start.mjs:447`)와 `merge-candidates.py:19` 의 정규식이 다르다. existing-defect |
 | 워크트리 layout `sibling` = `<repo 부모>/<repo>-issue-<n>`, `children` = `<repo>/.issue/worktrees/<n>-<slug>` | `resolveWorktreePath` (`issue-common.mjs:809-818`) | intentional-contract | `nested` 값은 알 수 없는 값으로 처리하고 다시 묻는다 |
 | 증거 경로 `.issue/<n>/evidence/{before,after,comment.md,review.json}` | `issue-common.mjs` `evidenceDir`, `.gitignore` 블록 | intentional-contract | `.issue/**` 무시, `evidence/**` 만 예외 |
 | 증거 폴백 브랜치 `evidence/issue-<n>` | `mirrorEvidence` (`issue-common.mjs:875-884`) | intentional-contract | 어느 단계에서도 지우지 않는다 |

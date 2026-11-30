@@ -12,7 +12,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Problem**: Provider 를 도입할 때 기본값을 무엇으로 둘지.
 - **Considered Alternatives**: ① native 기본 ② auto(설치되어 있으면 worktrunk) ③ worktrunk 기본.
 - **Decision**: ① native 를 기본으로 둔다. `auto` 는 사용자·저장소 설정으로 명시했을 때만 쓴다.
-- **Rationale**: 설계 5.4. 기존 테스트 197건이 native 경로를 검증한다([08](08-baseline-test-report.md)). auto 를 기본으로 두면 같은 저장소가 기계마다 다르게 동작한다.
+- **Rationale**: 설계 5.4. 워크트리 생성·base 판별 경로는 기존 테스트 16건(`issue-start-base.test.mjs` 8건, `issue-start.test.mjs` 8건)이 native git 으로 검증한다([08](08-baseline-test-report.md)). auto 를 기본으로 두면 같은 저장소가 기계마다 다르게 동작한다.
 - **Trade-offs**: Worktrunk 의 hook·백업 기능을 쓰려면 사용자가 설정해야 한다.
 - **Risks**: 없음(현재 동작 유지).
 - **Compatibility Impact**: 없음.

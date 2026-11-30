@@ -10,7 +10,7 @@
 | R-02 | 실행 하위 명령(`merge`, `close`, `cleanup`, `resolve --push`)을 직접 호출하면 phase 의 승인·checkpoint 검사가 빠진다 | security-risk | 중간 (에이전트가 SKILL.md 순서를 벗어날 때) | 높음 (원격 merge, 이슈 종료, 브랜치 삭제) | 07 D | 실행 명령이 승인 레코드를 받아 실행 시점에 재검증한다(설계 11장) | #206 |
 | R-03 | `merge-candidates.py` 에서 `git worktree list`·`git status`·`rev-parse` 가 실패하면 로컬 검사가 빠지고 MERGE 로 판정된다. push 안 된 커밋이 빠진 채 merge 될 수 있다 | existing-defect | 낮음 | 높음 | 07 G ① | 조회 실패를 `unknown` → HOLD 로 바꾼다. 회귀 테스트를 추가한다 | #215 |
 | R-04 | check 가 0개인 PR 을 `merge-candidates.py` 는 MERGE 로, `ciGate` 는 ask/hold 로 본다. 두 판정기가 다르다 | existing-defect | 중간 | 중간 | 07 G ② | 판정 규칙을 하나로 합친다 | #215 |
-| R-05 | 실제 `cleanup` 은 `askReasons`(이슈 열림, 현재 워크트리, autoProceed)를 다시 보지 않는다 | requires-hardening | 낮음 (문서가 dry-run 을 먼저 요구) | 중간 (로컬 브랜치·워크트리 손실. dirty 면 git 이 막는다) | 07 H ① | 실제 실행 전에 `cleanupFacts` 를 다시 평가한다 | #208 |
+| R-05 | 실제 `cleanup` 은 `askReasons`(이슈 열림, 현재 워크트리, autoProceed)를 다시 보지 않는다 | requires-hardening | 낮음 (문서가 dry-run 을 먼저 요구) | 중간 (워크트리 손실. dirty 면 `--force` 없이는 git 이 막고, 로컬 브랜치는 `git branch -d` 라 merge 안 된 것은 남는다) | 07 H ① | 실제 실행 전에 `cleanupFacts` 를 다시 평가한다 | #208 |
 | R-06 | 증거 URL 이 작업 브랜치 SHA 나 `branchUrl` 을 가리키면 cleanup 뒤에 깨진다. `evidenceUrls` 는 ref 가 원격에 있는지 확인하지 않는다 | requires-hardening | 낮음 | 중간 | 07 H ②③④ | SHA URL, PR 코멘트까지 검사하고 `mirrorRef` 의 원격 존재를 확인한다 | #208 |
 | R-07 | `gh-env.sh`·`gh-env.ps1` 폴백이 `~/.issue/settings.json` 전체를 덮어써서 `worktree.layout`, `provider`, `merge.*` 를 지운다 | existing-defect | 낮음 (node·python 이 없을 때만) | 중간 | 07 F | 기존 키를 보존하도록 고친다 | #204 |
 | R-08 | 설정 쓰기에 lock 과 원자적 rename 이 없다. 병렬 tab 에서 lost update 가 생기거나, 잘린 JSON 을 `{}` 로 읽은 뒤 다시 써서 설정이 지워질 수 있다 | requires-hardening | 중간 (herdr-orch 병렬 실행) | 중간 | 07 F | temp+rename, lockfile, 파싱 실패를 드러내기 | #204, #202 |

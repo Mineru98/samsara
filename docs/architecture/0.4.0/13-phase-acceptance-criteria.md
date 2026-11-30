@@ -1,6 +1,6 @@
 # 13. Phase별 Acceptance Criteria
 
-설계 27장의 Phase Gate 와 32장의 DoD 를 현재 저장소에서 확인할 수 있는 조건으로 바꿨다. 각 조건에는 확인 방법을 붙였다. 조건을 판단하는 기준선은 [08 Baseline](08-baseline-test-report.md) 이다. 테스트 197건, `check-shared.sh` exit 0, `build-phase-capability-bundle.mjs --check` exit 0 이다. Phase 와 이슈의 대응은 [12 Backlog](12-backlog.md) 를 따른다.
+설계 27장의 Phase Gate 와 32장의 DoD 를 현재 저장소에서 확인할 수 있는 조건으로 바꿨다. 각 조건에는 확인 방법을 붙였다. 조건을 판단하는 기준선은 [08 Baseline](08-baseline-test-report.md) 이다. 테스트 209건, `check-shared.sh` exit 0, `build-phase-capability-bundle.mjs --check` exit 0 이다. Phase 와 이슈의 대응은 [12 Backlog](12-backlog.md) 를 따른다.
 
 ## 모든 Phase 공통 (설계 32.4)
 
