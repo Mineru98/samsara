@@ -181,8 +181,14 @@ function cmdCheck(opts) {
   const file = reviewFile(opts.issue);
   const dirty = uncommittedCode();
   const head = git(['rev-parse', 'HEAD']);
+  let baseRef = null;
+  try {
+    baseRef = findBase(opts.base).ref ?? null;
+  } catch {
+    // 설정 파일을 읽지 못해도 check 의 exit 계약(0·3·4)을 지킨다. base 를 모르면 merge 커밋은 코드 변경으로 본다.
+  }
   const verdict = reviewState(process.cwd(), existsSync(file) ? readFileSync(file, 'utf8') : null, {
-    head, baseRef: findBase(opts.base).ref ?? null, dirty: dirty.length > 0,
+    head, baseRef, dirty: dirty.length > 0,
   });
   console.log(`REVIEW_STATE=${verdict.state}`);
   if (verdict.state === 'missing') {

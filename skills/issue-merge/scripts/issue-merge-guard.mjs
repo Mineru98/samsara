@@ -83,7 +83,7 @@ const HINT = {
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
   REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',
-  REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소는 여기에 들지 않습니다.',
+  REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소는 여기에 들지 않지만, 그 conflict-push 승인이 만료(12시간)됐거나 다른 clone 에서 기록됐으면 리뷰를 다시 돌려야 합니다.',
   REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했습니다. 모르는 리뷰를 통과로 보지 않습니다.',
 };
 
@@ -278,10 +278,13 @@ function preflightAgainst(root, pr) {
   return r.code === 0 ? 'clean' : 'conflict';
 }
 
+// 승인 때(작업 트리 대 HEAD)와 merge 때(커밋 대 커밋) 같은 지문이 나오게 diff.mnemonicPrefix·noprefix 설정을 무시한다.
+const DIFF_DIGEST_ARGS = ['--binary', '--src-prefix=a/', '--dst-prefix=b/'];
+
 /** 충돌 해소 merge 커밋을 critic 이 보고 승인한 conflict-push 레코드가 있는지. 해소 diff 까지 같아야 한다. */
 function criticReviewed(root, branch, commit) {
   const [head, mergeHead] = commit.parents;
-  const diff = git(['diff', '--binary', head, commit.sha], { cwd: root });
+  const diff = git(['diff', ...DIFF_DIGEST_ARGS, head, commit.sha], { cwd: root });
   if (diff.code !== 0) return false;
   const digest = sha256(diff.out);
   return Boolean(findApproval(root, 'conflict-push', (t) => (t.branch === branch && t.expectedHeadSha === head
@@ -454,7 +457,7 @@ function mergeTarget(root, item) {
 export function conflictPushState(wt) {
   const head = git(['rev-parse', 'HEAD'], { cwd: wt });
   const mergeHead = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt });
-  const diff = git(['diff', '--binary', 'HEAD'], { cwd: wt });
+  const diff = git(['diff', ...DIFF_DIGEST_ARGS, 'HEAD'], { cwd: wt });
   if (head.code !== 0 || diff.code !== 0) return null;
   return {
     worktree: fs.realpathSync(wt),

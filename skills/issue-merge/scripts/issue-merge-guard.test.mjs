@@ -708,3 +708,55 @@ test('충돌 해소 merge 커밋은 그 해소를 critic 이 승인한 기록이
     }
   }
 });
+
+test('리뷰 뒤 base 를 충돌 없이 합친 PR head 는 리뷰를 다시 요구하지 않고 preflight 만 다시 본다', () => {
+  const w = world();
+  try {
+    writeFileSync(path.join(w.repo, 'other.txt'), 'other\n');
+    w.git(w.repo, 'add', 'other.txt');
+    w.git(w.repo, 'commit', '-q', '-m', 'other merged first');
+    w.git(w.repo, 'push', '-q', 'origin', 'main');
+    w.git(w.wt, 'fetch', '-q', 'origin', 'main');
+    w.git(w.wt, 'merge', '-q', '--no-edit', 'origin/main');
+    w.git(w.wt, 'push', '-q', 'origin', 'feat/7-x');
+    w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD'), baseRefOid: w.git(w.repo, 'rev-parse', 'HEAD') });
+    assert.equal(w.approveMerge().code, 0);
+    const r = w.merge();
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(r.json.review.state, 'reviewed');
+    assert.ok(r.json.review.changes.includes('base'));
+    assert.ok(!r.json.review.invalidates.includes('review'));
+  } finally {
+    w.done();
+  }
+});
+
+test('critic 승인 뒤 해소 내용이 바뀐 merge 커밋은 리뷰를 다시 요구한다', () => {
+  const w = conflictWorld({ reviewed: true });
+  try {
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+    writeFileSync(path.join(w.wt, 'a.txt'), 'changed after critic\n');
+    w.git(w.wt, 'commit', '-q', '-am', 'resolve differently');
+    w.git(w.wt, 'push', '-q', 'origin', 'feat/7-x');
+    w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD'), baseRefOid: w.git(w.repo, 'rev-parse', 'HEAD') });
+    const a = w.approveMerge();
+    assert.equal(a.code, HELD, a.stdout + a.stderr);
+    assert.equal(a.json.refused[0].refused, 'REVIEW_STALE');
+  } finally {
+    w.done();
+  }
+});
+
+test('diff.mnemonicPrefix 설정이 있어도 critic 승인한 해소를 알아본다', () => {
+  const w = conflictWorld({ reviewed: true });
+  try {
+    w.git(w.repo, 'config', 'diff.mnemonicPrefix', 'true');
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+    assert.equal(w.cli('resolve', '--worktree', w.wt, '--continue', '--push').code, 0);
+    w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD'), baseRefOid: w.git(w.repo, 'rev-parse', 'HEAD') });
+    const a = w.approveMerge();
+    assert.equal(a.code, 0, a.stdout + a.stderr);
+  } finally {
+    w.done();
+  }
+});

@@ -252,3 +252,12 @@ test('base 를 충돌 없이 합친 merge 커밋은 리뷰를 무효화하지 �
   assert.equal(line(resolved.stdout, 'REVIEW_STATE'), 'stale');
   assert.equal(line(resolved.stdout, 'CHANGES'), 'base,conflict-resolution');
 });
+
+test('저장소 설정 파일이 손상돼도 check 는 exit 0·3·4 계약을 지킨다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  writeFileSync(path.join(f.dir, '.issue/settings.json'), '{broken');
+  const check = f.run(['check', '--issue', '7']);
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+  assert.equal(line(check.stdout, 'REVIEW_STATE'), 'reviewed');
+});
