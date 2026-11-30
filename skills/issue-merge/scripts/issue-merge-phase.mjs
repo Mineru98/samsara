@@ -600,7 +600,6 @@ const phaseCloseCleanup = (request) => {
       'cleanup', '--worktree', authority.worktree,
       '--branch', authority.branch,
     ],
-    retainRemoteBranches: true,
   };
   // `cleanup --dry-run` judged this worktree at this HEAD safe and merge.autoProceed is on: remove without asking.
   // cleanup may also delete the remote work branch under a lease, so the unapproved effect is a remote one.

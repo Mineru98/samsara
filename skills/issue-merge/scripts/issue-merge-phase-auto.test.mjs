@@ -88,7 +88,7 @@ test('dry-run auto cleanup proposes removal without approval and completes once 
   assert.equal(proposed.proposedEffect.type, 'closed-issue-worktree-cleanup');
   assert.equal(proposed.proposedEffect.classification, 'remote-idempotent');
   assert.equal(proposed.proposedEffect.approvalId, null);
-  assert.deepEqual(proposed.proposedEffect.request.argv, ['cleanup', '--worktree', worktree, '--branch', 'feat/7-x']);
+  assert.deepEqual(proposed.proposedEffect.request, { argv: ['cleanup', '--worktree', worktree, '--branch', 'feat/7-x'] });
 
   const done = phase('issue-merge.close-cleanup', {
     ...cleanup, autoProceed: true, cleanupAuto: verdict, worktreeRemoved: true,
@@ -120,6 +120,27 @@ test('a dry-run verdict for another worktree never auto-cleans the target', () =
   assert.equal(result.data.holdCode, 'CLEANUP_APPROVAL_REQUIRED');
   assert.equal(result.proposedEffect.classification, 'approval-required');
   assert.ok(result.proposedEffect.approvalId);
+});
+
+test('a removed worktree completes only on a dry-run verdict for that same worktree', () => {
+  const removed = path.join(worktreeRoot, 'repo-issue-9');
+  git('worktree', 'add', '-q', '-b', 'feat/9-z', removed);
+  git('worktree', 'remove', removed);
+  const target = { ...cleanup, issue: 9, branch: 'feat/9-z', worktree: removed, registeredWorktree: removed };
+
+  const other = phase('issue-merge.close-cleanup', {
+    ...target, autoProceed: true, cleanupAuto: { ...verdict, worktree: otherWorktree }, worktreeRemoved: true,
+  });
+  assert.equal(other.handback.disposition, 'held');
+  assert.equal(other.data.holdCode, 'CLEANUP_APPROVAL_REQUIRED');
+  assert.equal(other.proposedEffect.classification, 'approval-required');
+  assert.ok(other.proposedEffect.approvalId);
+
+  const same = phase('issue-merge.close-cleanup', {
+    ...target, autoProceed: true, cleanupAuto: { ...verdict, worktree: removed }, worktreeRemoved: true,
+  });
+  assert.equal(same.handback.disposition, 'complete');
+  assert.equal(same.data.worktreeRemoved, true);
 });
 
 test('a dry-run verdict taken at another HEAD never auto-cleans the target', () => {
