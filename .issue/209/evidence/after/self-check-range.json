@@ -1,0 +1,156 @@
+{
+  "issue": "209",
+  "mode": "report-only",
+  "source": "range",
+  "base": "origin/main",
+  "scope": {
+    "basis": {
+      "affected": [
+        "skills/issue-start/scripts",
+        "skills/issue-end/scripts"
+      ],
+      "estimated": true,
+      "related": [
+        "issue body: .omc/architectures/0.4.0.md",
+        "plan.md: docs/architecture/0.4.0/12-backlog.md",
+        "plan.md: skills/issue-start/scripts/issue-start.mjs",
+        "plan.md: skills/issue-start/SKILL.md",
+        "plan.md: skills/issue-end/references/report-and-pr.md",
+        "plan.md: skills/issue-start/scripts/commit-check.mjs",
+        "plan.md: skills/issue-end/scripts/commit-check.mjs",
+        "plan.md: references/implementation.md",
+        "plan.md: skills/issue-end/SKILL.md",
+        "plan.md: references/report-and-pr.md",
+        "plan.md: skills/issue-start/scripts/commit-check.test.mjs",
+        "plan.md: skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "plan.md: skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "plan.md: skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "plan.md: before/state.txt",
+        "plan.md: after/commit-check-cases.txt",
+        "plan.md: after/self-check.txt",
+        "plan.md: after/tests.txt"
+      ],
+      "approved": []
+    },
+    "entries": [
+      {
+        "path": "skills/issue-end/SKILL.md",
+        "change": "M",
+        "classification": "related",
+        "reason": "이슈 영향 범위 밖이지만 근거 문서가 언급한 경로",
+        "evidence": "plan.md: skills/issue-end/SKILL.md",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "change": "M",
+        "classification": "related",
+        "reason": "이슈 영향 범위 밖이지만 근거 문서가 언급한 경로",
+        "evidence": "plan.md: skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-end/references/report-and-pr.md",
+        "change": "M",
+        "classification": "related",
+        "reason": "이슈 영향 범위 밖이지만 근거 문서가 언급한 경로",
+        "evidence": "plan.md: skills/issue-end/references/report-and-pr.md",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-end/scripts/commit-check.mjs",
+        "change": "A",
+        "classification": "in-scope",
+        "reason": "이슈 영향 범위 안",
+        "evidence": "issue body 영향 범위: skills/issue-end/scripts",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-end.mjs",
+        "change": "M",
+        "classification": "in-scope",
+        "reason": "이슈 영향 범위 안",
+        "evidence": "issue body 영향 범위: skills/issue-end/scripts",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "change": "M",
+        "classification": "related",
+        "reason": "이슈 영향 범위 밖이지만 근거 문서가 언급한 경로",
+        "evidence": "plan.md: skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-start/SKILL.md",
+        "change": "M",
+        "classification": "related",
+        "reason": "이슈 영향 범위 밖이지만 근거 문서가 언급한 경로",
+        "evidence": "plan.md: skills/issue-start/SKILL.md",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "change": "M",
+        "classification": "related",
+        "reason": "이슈 영향 범위 밖이지만 근거 문서가 언급한 경로",
+        "evidence": "plan.md: skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-start/references/implementation.md",
+        "change": "M",
+        "classification": "documentation",
+        "reason": "이슈 범위 근거에 없는 문서 파일",
+        "evidence": "path type rule",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-start/scripts/commit-check.mjs",
+        "change": "A",
+        "classification": "in-scope",
+        "reason": "이슈 영향 범위 안",
+        "evidence": "issue body 영향 범위: skills/issue-start/scripts",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-start/scripts/commit-check.test.mjs",
+        "change": "A",
+        "classification": "in-scope",
+        "reason": "이슈 영향 범위 안",
+        "evidence": "issue body 영향 범위: skills/issue-start/scripts",
+        "confidence": "medium",
+        "requiresApproval": false
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start.mjs",
+        "change": "M",
+        "classification": "in-scope",
+        "reason": "이슈 영향 범위 안",
+        "evidence": "issue body 영향 범위: skills/issue-start/scripts",
+        "confidence": "medium",
+        "requiresApproval": false
+      }
+    ]
+  },
+  "secrets": {
+    "status": "clean-within-scanner-scope",
+    "scanner": {
+      "name": "builtin",
+      "ran": true,
+      "scope": "추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"
+    },
+    "findings": []
+  },
+  "requiresApproval": false
+}
