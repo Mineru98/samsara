@@ -698,3 +698,18 @@ test('release 는 merge 가 아직 도는 항목을 busy 로 알리고, 끝난 �
   const e = w.entry(w.schedule(['--owned', '1']).json, 101);
   assert.deepEqual([e.status, e.retryCount], ['ready', 1]);
 });
+
+test('merge 기록 없이 원격에서 merge 된 PR 은 지난 close 기록이 아니라 실제 이슈 상태로 완료를 판정한다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'completed']);
+  w.state.prState[101] = 'MERGED';
+  w.save();
+  let r = w.schedule(['--owned', '1']).json;
+  assert.deepEqual([w.entry(r, 101).status, r.resume.map((x) => x.next)], ['verifying', ['issue-merge close --issue 1']]);
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  r = w.schedule(['--owned', '1']).json;
+  assert.equal(w.entry(r, 101).status, 'completed');
+});

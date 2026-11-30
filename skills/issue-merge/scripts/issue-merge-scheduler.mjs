@@ -169,12 +169,13 @@ const latest = (ops, key) => ops.filter((op) => op.idempotencyKey === key).at(-1
 
 /**
  * 이 PR 의 merge 뒤에 시작한 issue-close 작업. 키가 이슈 번호뿐이라 이슈를 다시 열고 새 PR 을 merge 하면
- * 지난 회차의 close 가 남아 있다. 같은 브랜치이고 이 head 의 merge 작업보다 늦게 시작한 것만 본다.
+ * 지난 회차의 close 가 남아 있다. 이 PR 의 merge 작업(head 무관)보다 늦게 시작한 것만 본다.
+ * merge 작업이 없으면(GitHub 에서 직접 merge) 어느 close 가 이번 것인지 모르므로 실제 이슈 상태만 믿는다.
  */
 function closeOperation(ctx, entry) {
-  const merge = latest(ctx.ops, `pr-merge:${entry.prNumber}:${entry.expectedHeadSha}`);
-  return ctx.ops.filter((op) => op.idempotencyKey === `issue-close:${entry.issueId}` && op.branch === entry.branch
-    && (!merge || op.startedAt >= merge.startedAt)).at(-1) ?? null;
+  const merge = ctx.ops.filter((op) => op.idempotencyKey?.startsWith(`pr-merge:${entry.prNumber}:`)).at(-1);
+  if (!merge) return null;
+  return ctx.ops.filter((op) => op.idempotencyKey === `issue-close:${entry.issueId}` && op.startedAt >= merge.startedAt).at(-1) ?? null;
 }
 
 /** 그 이슈 lock 을 지금 누가 쥐고 있는지. 쥔 프로세스가 죽었으면 lock 을 회수하고 false 다. */
