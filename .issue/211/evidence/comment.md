@@ -14,6 +14,8 @@
 | 승인 없는 `pre-start` 로 `worktree` | 환경 준비 단계 없음 | **exit 9** `ENVIRONMENT_HOLD=HOOK_NOT_APPROVED`, hook 실행 안 됨 |
 | 그 상태에서 before 캡처 | 제한 없음 | **exit 9** `BEFORE_BLOCKED=HOOK_NOT_APPROVED` |
 | 그 상태에서 `guard` | `checks` 3개 | **exit 3** `environmentReady: false` |
+| `environment.json` 이 깨진 상태에서 `guard` | - | **exit 3** `environmentReady: false`, 사유 `SETUP_UNKNOWN: <원인>`(스택 없음). `capture.mjs` 는 `BEFORE_BLOCKED=SETUP_UNKNOWN` |
+| `environment --check --teardown` 등 배타 옵션 동시 지정, 값 없는 `--approve-hook` | - | **exit 1** 충돌 옵션·값 누락을 이름으로 알리고 아무것도 하지 않음 |
 | 승인 뒤 준비가 도는 중 before 캡처 | 제한 없음 | **exit 9** `BEFORE_BLOCKED=SETUP_RUNNING` |
 | 준비 완료 뒤 | - | `ENVIRONMENT=completed`, `BEFORE_GATE=ok` |
 | `post-start` | - | 실행 안 함, `unsupported (hook-type-unverified)` |
@@ -50,8 +52,8 @@
 - `tools/shared/worktree-environment.test.mjs`: 단위 29건(1건 root 에서 skip)
 - `tools/shared/capture.mjs`: before 경로면 `beforeEvidenceGate` 확인, `BEFORE_BLOCKED` · exit 9
 - `tools/shared/issue-settings.mjs`: `git.worktrunk.hooksEnabled`·`autoSetup` (boolean, 기본 false, 정책 키)
-- `skills/issue-start/scripts/issue-start.mjs`: `worktree` 뒤 자동 준비, `environment` 하위 명령, guard `environmentReady`
-- `skills/issue-start/scripts/issue-start-worktree.test.mjs`: `#211` 통합 7건(1건 `[real]` not-run)
+- `skills/issue-start/scripts/issue-start.mjs`: `worktree` 뒤 자동 준비, `environment` 하위 명령(배타 옵션·값 누락 거부), guard `environmentReady`(읽기 실패는 `SETUP_UNKNOWN`)
+- `skills/issue-start/scripts/issue-start-worktree.test.mjs`: `#211` 통합 9건(1건 `[real]` not-run)
 - `scripts/build-shared-modules.mjs` 와 두 테스트: 새 공통 모듈 등록(16 sources, 58 copies)
 - `skills/issue-start/SKILL.md`, `references/worktree.md`, `references/evidence-capture.md`: exit 9 대응과 환경 준비 절차
 - `docs/architecture/0.4.0/14-environment-trust-boundary.md`(신규), `11-adr.md`(ADR-011 accepted, ADR-002 trade-off), `13-phase-acceptance-criteria.md`, `09-risk-register.md`, `02-existing-contract-inventory.md`, `README.md`
@@ -59,9 +61,10 @@
 
 ## 검증
 
-- 전체 테스트 695건 중 687건 통과, 실패 0. skip 8건은 모두 Worktrunk(`wt`)가 이 기계에 없어 **not-run** 이고 통과로 세지 않았습니다(기준선 7건 + 새 `#211 [real]` 1건). 착수 전 기준선은 640건 중 633건 통과, skip 7. [before/baseline-tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/before/baseline-tests.txt), [after/full-suite.txt](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/after/full-suite.txt), [after/environment-tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/after/environment-tests.txt)
+- 전체 테스트 697건 중 689건 통과, 실패 0. skip 8건은 모두 Worktrunk(`wt`)가 이 기계에 없어 **not-run** 이고 통과로 세지 않았습니다(기준선 7건 + 새 `#211 [real]` 1건). 착수 전 기준선은 640건 중 633건 통과, skip 7. [before/baseline-tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/before/baseline-tests.txt), [after/full-suite.txt](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/after/full-suite.txt), [after/environment-tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/after/environment-tests.txt)
 - `scripts/check-shared.sh` 16 sources·58 copies 일치, `build-phase-capability-bundle.mjs --check` 82/82 일치
-- 구현과 분리된 코드 리뷰를 4회 돌렸습니다(1차는 사용량 한도로 중단되어 다시 실행). critical·high 는 한 번도 없었고, medium 5건과 그에 붙은 low 일부(timeout 상한, 신호 종료 시 hook 그룹 고아, 주 체크아웃 실행, 준비 중 예외의 running 고착, 부분 복사, 워크트리 밖 링크로 쓰기, teardown 경로 재검증, torn-down 뒤 소유 승계)는 모두 이 이슈에서 고치고 회귀 테스트를 붙였습니다. 최종 리뷰는 low 2건입니다. [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/review.json)
+- 구현과 분리된 코드 리뷰를 6회 돌렸습니다(1차는 사용량 한도로 중단되어 다시 실행). critical·high 는 한 번도 없었고, medium 5건과 그에 붙은 low 일부(timeout 상한, 신호 종료 시 hook 그룹 고아, 주 체크아웃 실행, 준비 중 예외의 running 고착, 부분 복사, 워크트리 밖 링크로 쓰기, teardown 경로 재검증, torn-down 뒤 소유 승계)는 모두 이 이슈에서 고치고 회귀 테스트를 붙였습니다.
+- 첫 리포트 뒤 검토에서 결함으로 판정된 두 건(guard 가 깨진 `environment.json` 에서 예외로 끝남, `environment` 배타 옵션을 조용히 하나만 실행)과 리뷰가 찾은 값 누락 옵션 무시를 `18d6422`·`7f46b81` 에서 고쳤습니다. 회귀 테스트는 수정 전 코드에서 실패하고 수정 후 통과하는 것을 확인했습니다. 최종 리뷰는 지적 0건입니다. [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/review.json)
 - 작업 중 main 에 #208 이 들어와 rebase 했습니다. 겹친 곳은 공통 모듈 목록 한 줄이었고 두 변경(`worktree-provider` 를 issue-merge 에, `worktree-environment` 를 issue-end 에)을 모두 살렸습니다.
 - 화면 변경이 없어 증거는 캡처 대신 명령 출력입니다.
 - **not-run**: 실제 Worktrunk 로 `wt.toml` 의 `pre-start` 가 SAMSARA 생성에서 돌지 않는지(`#211 [real]`), Git LFS 저장소, `post-start` 의 실제 실행 시점.
@@ -71,8 +74,6 @@
 완료 기준과 무관한 개선입니다.
 
 - guard 는 `torn-down` 기록에서도 `environmentReady=false` 로 막습니다. teardown 은 정리 단계라 실제로 커밋이 막힐 일은 드물지만, 필요하면 torn-down 을 통과로 볼지 정해야 합니다.
-- guard 는 깨진 `environment.json` 을 만나면 예외로 끝납니다(막히는 쪽). `capture.mjs` 처럼 `SETUP_UNKNOWN` 으로 보고하면 더 읽기 쉽습니다.
-- `environment` 에 서로 배타인 옵션을 함께 주면 앞의 하나만 실행합니다.
 - 준비 도중 SIGKILL 로 죽으면 그 실행이 복사한 cache 기록이 남지 않아 teardown 이 지우지 못합니다(워크트리 제거 때 함께 사라집니다).
 - hook 출력은 메모리에 모았다가 끝날 때 로그로 씁니다. 신호로 끝나면 로그가 남지 않습니다.
 - 문서 14 의 4절 "한계"(`setsid` 이탈, 명령이 부르는 스크립트 내용은 sha256 에 들지 않음, 사용자 환경변수 전달, 동시 시작의 짧은 경쟁 구간)는 설계상 남긴 한계입니다.
