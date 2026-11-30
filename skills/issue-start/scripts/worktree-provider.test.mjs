@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import { planWorktree } from './issue-start.mjs';
+import { CREATION_MODES, nativeGitProvider as provider, parseWorktreeList } from './worktree-provider.mjs';
+
+const BRANCH = 'fix/7-demo';
+
+function fixture(t) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'worktree-provider-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = path.join(dir, 'repo');
+  const origin = path.join(dir, 'origin.git');
+  const gitIn = (cwd, ...args) => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' });
+    assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  const g = (...args) => gitIn(repo, ...args);
+  gitIn(dir, 'init', '--bare', '-b', 'main', origin);
+  gitIn(dir, 'init', '-b', 'main', repo);
+  writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
+  writeFileSync(path.join(repo, 'README.md'), 'x\n');
+  g('add', '-A'); g('commit', '-m', 'init');
+  g('remote', 'add', 'origin', origin);
+  g('push', 'origin', 'main'); g('fetch', 'origin');
+  mkdirSync(path.join(repo, '.issue/7'), { recursive: true });
+  writeFileSync(path.join(repo, '.issue/7/issue.json'), JSON.stringify({ number: 7, labels: [{ name: 'bug' }] }));
+
+  const wtPath = path.join(dir, 'repo-issue-7');
+  const plan = () => provider.planCreate({
+    repositoryRoot: repo, remote: 'origin', branch: BRANCH, baseRef: 'main', worktreePath: wtPath,
+  });
+  return { dir, repo, origin, wtPath, g, gitIn, plan };
+}
+
+test('detect·capabilities·healthCheck 는 구조화된 결과를 돌려준다', (t) => {
+  const f = fixture(t);
+  const found = provider.detect();
+  assert.equal(found.provider, 'native');
+  assert.equal(found.available, true);
+  assert.match(found.version, /^\d+\.\d+/);
+  assert.deepEqual(provider.capabilities().creationModes, CREATION_MODES);
+  const health = provider.healthCheck({ repositoryRoot: f.repo });
+  assert.equal(health.ok, true);
+  assert.deepEqual(health.problems, []);
+  assert.equal(health.gitCommonDir, path.join(f.repo, '.git'));
+  assert.equal(provider.healthCheck({ repositoryRoot: f.dir }).ok, false);
+});
+
+test('planWorktree 와 dry-run 계획의 경로·브랜치·생성 모드가 실제 생성 결과와 같다', (t) => {
+  const f = fixture(t);
+  const policy = planWorktree(7, f.repo, { dryRun: true, slug: 'demo', layout: 'sibling', base: 'main' });
+  assert.deepEqual(
+    { branch: policy.branch, worktreePath: policy.worktreePath, remote: policy.remote, base: policy.base },
+    { branch: BRANCH, worktreePath: f.wtPath, remote: 'origin', base: 'main' },
+  );
+  const plan = provider.planCreate({
+    repositoryRoot: f.repo, remote: policy.remote, branch: policy.branch, baseRef: policy.base, worktreePath: policy.worktreePath,
+  });
+  const result = provider.create(plan);
+  assert.equal(result.status, 'ok', result.detail);
+  assert.deepEqual(
+    { path: result.path, branch: result.branch, creationMode: result.creationMode },
+    { path: plan.worktreePath, branch: plan.branch, creationMode: plan.creationMode },
+  );
+  assert.equal(result.creationMode, 'new-branch');
+  assert.equal(result.created, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.headSha, f.g('rev-parse', 'origin/main'));
+  assert.equal(result.requestedBaseRef, 'origin/main');
+});
+
+test('기존 워크트리·로컬 브랜치·원격 브랜치·신규 생성을 결과에서 구분한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.plan().creationMode, 'new-branch');
+
+  const other = path.join(f.dir, 'other');
+  f.gitIn(f.dir, 'clone', f.origin, other);
+  f.gitIn(other, 'switch', '-c', BRANCH);
+  f.gitIn(other, 'push', 'origin', BRANCH);
+  f.g('fetch', 'origin');
+  assert.equal(f.plan().creationMode, 'remote-branch');
+
+  f.g('branch', BRANCH, 'main');
+  assert.equal(f.plan().creationMode, 'local-branch');
+  const created = provider.create(f.plan());
+  assert.equal(created.creationMode, 'local-branch');
+  assert.deepEqual([created.created, created.reused], [true, false]);
+
+  const again = f.plan();
+  assert.equal(again.creationMode, 'existing-worktree');
+  assert.equal(again.existingPath, created.path);
+  const reused = provider.create(again);
+  assert.equal(reused.status, 'ok');
+  assert.deepEqual([reused.created, reused.reused, reused.verified], [false, true, true]);
+  assert.equal(provider.list({ repositoryRoot: f.repo }).length, 2);
+});
+
+test('원격 브랜치를 쓰면 추적 브랜치를 만든다', (t) => {
+  const f = fixture(t);
+  const other = path.join(f.dir, 'other');
+  f.gitIn(f.dir, 'clone', f.origin, other);
+  f.gitIn(other, 'switch', '-c', BRANCH);
+  f.gitIn(other, 'push', 'origin', BRANCH);
+  f.g('fetch', 'origin');
+  const result = provider.create(f.plan());
+  assert.equal(result.creationMode, 'remote-branch');
+  assert.equal(result.verified, true);
+  assert.equal(f.gitIn(result.path, 'rev-parse', '--abbrev-ref', `${BRANCH}@{upstream}`), `origin/${BRANCH}`);
+});
+
+test('postcondition 을 확인하지 못하면 성공으로 처리하지 않는다', (t) => {
+  const f = fixture(t);
+  const fake = path.join(f.dir, 'not-a-worktree');
+  mkdirSync(fake);
+  const result = provider.create({ ...f.plan(), creationMode: 'existing-worktree', existingPath: fake });
+  assert.equal(result.status, 'failed');
+  assert.equal(result.verified, false);
+  assert.equal(result.errorCode, 'POSTCONDITION_FAILED');
+});
+
+test('실패는 예외 대신 errorCode 로 알리고 beforeCreate 는 만들기 직전에 한 번 불린다', (t) => {
+  const f = fixture(t);
+  mkdirSync(f.wtPath);
+  assert.equal(provider.create(f.plan()).errorCode, 'PATH_EXISTS');
+  rmSync(f.wtPath, { recursive: true });
+
+  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  const seen = [];
+  const offline = provider.create(f.plan(), { beforeCreate: (p) => seen.push(p.creationMode) });
+  assert.equal(offline.errorCode, 'FETCH_FAILED');
+  assert.deepEqual(seen, []);
+  assert.equal(existsSync(f.wtPath), false);
+
+  f.g('remote', 'set-url', 'origin', f.origin);
+  const ok = provider.create(f.plan(), { beforeCreate: (p) => seen.push(p.creationMode) });
+  assert.equal(ok.status, 'ok');
+  assert.deepEqual(seen, ['new-branch']);
+});
+
+test('inspect 와 planRemove 는 dirty·주 체크아웃·브랜치 불일치를 막는다', (t) => {
+  const f = fixture(t);
+  const created = provider.create(f.plan());
+  assert.equal(provider.inspect({ repositoryRoot: f.repo, worktreePath: f.wtPath }).dirty, false);
+
+  writeFileSync(path.join(f.wtPath, 'wip.txt'), 'wip\n');
+  const dirty = provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, expectedBranch: BRANCH });
+  assert.deepEqual(dirty.blockers, ['DIRTY']);
+  const refused = provider.remove(dirty);
+  assert.equal(refused.errorCode, 'DIRTY');
+  assert.equal(existsSync(path.join(f.wtPath, 'wip.txt')), true);
+
+  assert.deepEqual(
+    provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.repo }).blockers.includes('MAIN_CHECKOUT'),
+    true,
+  );
+  assert.deepEqual(
+    provider.planRemove({ repositoryRoot: f.repo, worktreePath: created.path, expectedBranch: 'fix/8-x' }).blockers,
+    ['BRANCH_MISMATCH', 'DIRTY'],
+  );
+  assert.deepEqual(
+    provider.planRemove({ repositoryRoot: f.repo, worktreePath: path.join(f.dir, 'nope') }).blockers,
+    ['NOT_A_WORKTREE'],
+  );
+});
+
+test('remove 는 깨끗한 워크트리를 지우고 브랜치는 preserveBranch 에 따른다', (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  const kept = provider.remove(provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath }));
+  assert.deepEqual([kept.status, kept.worktreeRemoved, kept.branchDeleted, kept.verified], ['ok', true, false, true]);
+  assert.equal(f.g('branch', '--list', BRANCH).includes(BRANCH), true);
+
+  provider.create(f.plan());
+  const dropped = provider.remove(provider.planRemove({
+    repositoryRoot: f.repo, worktreePath: f.wtPath, expectedBranch: BRANCH, preserveBranch: false,
+  }));
+  assert.deepEqual([dropped.status, dropped.branchDeleted, dropped.verified], ['ok', true, true]);
+  assert.equal(f.g('branch', '--list', BRANCH), '');
+});
+
+test('parseWorktreeList 는 -z 출력을 경로의 개행까지 그대로 읽는다', () => {
+  const raw = [
+    'worktree /r', 'HEAD aaa', 'branch refs/heads/main', '',
+    'worktree /r-issue\n7', 'HEAD bbb', 'detached', 'locked', 'prunable gitdir file points to non-existent location', '',
+  ].join('\0');
+  assert.deepEqual(parseWorktreeList(raw), [
+    { path: '/r', head: 'aaa', branch: 'main', detached: false, bare: false, locked: false, prunable: false },
+    { path: '/r-issue\n7', head: 'bbb', branch: null, detached: true, bare: false, locked: true, prunable: true },
+  ]);
+});
