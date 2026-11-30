@@ -287,6 +287,18 @@ test('영향 범위에 적은 루트 파일은 in-scope 다', (t) => {
   assert.equal(entryOf(report, 'NOTES.md').classification, 'documentation');
 });
 
+test('확장자 없는 루트 파일도 영향 범위에 적으면 in-scope 다', (t) => {
+  const f = fixture(t, '## 영향 범위\n\n- `Makefile`\n- `Dockerfile`\n- `LICENSE`\n');
+  for (const file of ['Makefile', 'Dockerfile', 'LICENSE']) f.write(file, 'x\n');
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7']);
+
+  for (const file of ['Makefile', 'Dockerfile', 'LICENSE']) {
+    assert.deepEqual([entryOf(report, file).classification, entryOf(report, file).requiresApproval], ['in-scope', false], file);
+  }
+});
+
 test('git 이 따옴표로 감싼 경로도 검출·notScanned 에 실제 경로로 나온다', (t) => {
   const f = fixture(t, SCOPED);
   f.write('src/app/a"b.js', `export const auth = '${`ghp_${'Ab3'.repeat(12)}`}';\n`);

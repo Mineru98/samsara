@@ -21,11 +21,12 @@ const AFFECTED_HEADING = /^#{1,6}\s*영향\s*범위/;
 
 /**
  * 한 줄에서 백틱으로 감싼 저장소 경로를 뽑는다.
- * `/` 가 없는 토큰은 `README.md`, `.gitignore` 처럼 파일 이름 모양일 때만 루트 파일로 받는다.
- * 명령·식별자, URL, glob·중괄호, 홈·절대 경로, 옵션은 경로로 보지 않는다.
+ * `/` 가 없는 토큰은 확장자와 관계없이 루트 파일로 받는다(`README.md`, `Makefile`, `LICENSE`).
+ * 식별자도 함께 들어오지만 실제 파일과 이름이 같을 때만 분류·기준 브랜치 판정에 쓰인다.
+ * 공백이 든 명령, URL, glob·중괄호, 홈·절대 경로, 옵션은 경로로 보지 않는다.
  * `path:line`, `path#L10`, `path::fn` 은 위치 표시를 뗀다.
  */
-const ROOT_FILE = /^(?:[\w-]+(?:\.[\w-]+)*\.[A-Za-z]\w*|\.[A-Za-z][\w.-]*)$/;
+const ROOT_FILE = /^[\w.-]*\w[\w.-]*$/;
 
 function pathTokens(line) {
   const paths = [];
