@@ -9,6 +9,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { classifyPath } from './commit-check.mjs';
+
 const START = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const END = fileURLToPath(new URL('../../issue-end/scripts/issue-end.mjs', import.meta.url));
 const GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
@@ -317,6 +319,17 @@ test('영향 범위의 glob(*, **, {a,b})을 해석해 맞는 경로를 in-scope
 
   for (const file of inside) assert.equal(entryOf(report, file).classification, 'in-scope', file);
   for (const file of outside) assert.equal(entryOf(report, file).classification, 'out-of-scope', file);
+});
+
+test('범위 glob 은 길고 별이 많아도 바로 끝나고, 닫히지 않은 중괄호는 글자 그대로다', () => {
+  const basis = (affected) => ({ issue: '7', affected, estimated: false, related: [], approved: [] });
+  const started = Date.now();
+
+  assert.equal(classifyPath('a'.repeat(60), basis(['*a*a*a*a*a*a*a*a*a*a*a*a*c'])).classification, 'out-of-scope');
+  assert.equal(classifyPath('x'.repeat(40), basis(['{a,b}'.repeat(30)])).classification, 'out-of-scope');
+  assert.ok(Date.now() - started < 1000, `${Date.now() - started}ms`);
+  assert.equal(classifyPath('a{b', basis(['a{b'])).classification, 'in-scope');
+  assert.equal(classifyPath('ab', basis(['a{b'])).classification, 'out-of-scope');
 });
 
 test('git 이 따옴표로 감싼 경로도 검출·notScanned 에 실제 경로로 나온다', (t) => {

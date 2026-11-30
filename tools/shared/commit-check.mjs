@@ -23,7 +23,7 @@ const AFFECTED_HEADING = /^#{1,6}\s*영향\s*범위/;
  * 한 줄에서 백틱으로 감싼 저장소 경로를 뽑는다.
  * `/` 가 없는 토큰은 확장자와 관계없이 루트 파일로 받는다(`README.md`, `Makefile`, `LICENSE`).
  * 식별자도 함께 들어오지만 실제 파일과 이름이 같을 때만 분류·기준 브랜치 판정에 쓰인다.
- * glob(`*`, `**`, `?`, `{a,b}`)은 그대로 두고 분류할 때 `matchesScope` 가 해석한다.
+ * glob(`*`, `**`, `?`, `{a,b}`)은 그대로 두고 분류할 때 `within` 이 해석한다.
  * 공백이 든 명령, URL, 홈·절대 경로, 옵션은 경로로 보지 않는다.
  * `path:line`, `path#L10`, `path::fn` 은 위치 표시를 뗀다.
  */
@@ -112,28 +112,67 @@ export function scopeBasis(root, issue) {
 
 const NEEDS_APPROVAL = new Set(['out-of-scope', 'unknown', 'sensitive', 'generated', 'configuration']);
 
-/** glob 을 정규식 본문으로 바꾼다. `**` 는 디렉터리를 건너고, `*`·`?` 는 한 단계 안에서만 맞는다. */
-function globSource(glob) {
-  let out = '';
+/** `{a,b}` 를 펼친다. 닫히지 않은 `{` 는 글자 그대로 둔다. */
+function expandBraces(glob) {
   let depth = 0;
+  let open = -1;
+  const commas = [];
   for (let i = 0; i < glob.length; i += 1) {
-    const c = glob[i];
-    if (glob.startsWith('**/', i)) { out += '(?:.*/)?'; i += 2; }
-    else if (glob.startsWith('**', i)) { out += '.*'; i += 1; }
-    else if (c === '*') out += '[^/]*';
-    else if (c === '?') out += '[^/]';
-    else if (c === '{') { out += '(?:'; depth += 1; }
-    else if (c === '}' && depth) { out += ')'; depth -= 1; }
-    else if (c === ',' && depth) out += '|';
-    else out += c.replace(/[.+^$()|[\]\\]/g, '\\$&');
+    if (glob[i] === '{') { if (depth === 0) open = i; depth += 1; }
+    else if (glob[i] === ',' && depth === 1) commas.push(i);
+    else if (glob[i] === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0) {
+        const cuts = [open, ...commas, i];
+        const head = glob.slice(0, open);
+        const tail = glob.slice(i + 1);
+        return cuts.slice(1).flatMap((cut, k) => expandBraces(head + glob.slice(cuts[k] + 1, cut) + tail));
+      }
+    }
   }
-  return out + ')'.repeat(depth);
+  return [glob];
 }
+
+/** 경로 조각 하나를 `*`·`?` 로 맞춘다. 마지막 `*` 로만 되돌아가므로 길이에 비례해 끝난다. */
+function matchSegment(pattern, text) {
+  let p = 0;
+  let t = 0;
+  let star = -1;
+  let mark = 0;
+  while (t < text.length) {
+    if (p < pattern.length && (pattern[p] === '?' || pattern[p] === text[t])) { p += 1; t += 1; }
+    else if (p < pattern.length && pattern[p] === '*') { star = p; mark = t; p += 1; }
+    else if (star !== -1) { p = star + 1; mark += 1; t = mark; }
+    else return false;
+  }
+  while (pattern[p] === '*') p += 1;
+  return p === pattern.length;
+}
+
+/** glob 조각 목록이 경로 조각의 앞부분과 맞는지 본다. `**` 는 0개 이상의 조각이다. 뒤에 남은 조각은 그 디렉터리 안이다. */
+function matchGlob(parts, segments) {
+  let states = new Set([0]);
+  for (const part of parts) {
+    const next = new Set();
+    for (const j of states) {
+      if (part === '**') for (let k = j; k <= segments.length; k += 1) next.add(k);
+      else if (j < segments.length && matchSegment(part, segments[j])) next.add(j + 1);
+    }
+    if (!next.size) return false;
+    states = next;
+  }
+  return true;
+}
+
+/** 중괄호 그룹마다 펼친 수가 곱해지므로, 이보다 많으면 펼치지 않고 글자 그대로 맞춘다. */
+const MAX_BRACE_GROUPS = 8;
 
 /** 경로가 범위 항목 안에 있는지 본다. 항목은 파일·디렉터리 경로 또는 glob 이다. */
 function within(file, p) {
   if (!GLOB.test(p)) return file === p || file.startsWith(`${p}/`);
-  return new RegExp(`^${globSource(p)}(?:/.*)?$`).test(file);
+  const segments = file.split('/');
+  const globs = (p.match(/\{/g) ?? []).length > MAX_BRACE_GROUPS ? [p] : expandBraces(p);
+  return globs.some((glob) => matchGlob(glob.split('/'), segments));
 }
 
 function isSensitivePath(file) {
