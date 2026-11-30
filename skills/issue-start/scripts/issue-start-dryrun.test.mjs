@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -34,8 +34,14 @@ function contents(dir, skip = []) {
 /**
  * 원격·clone·가짜 HOME 을 가진 격리 저장소. 기본 브랜치 기록(.issue/settings.json)은 없다.
  * layout: 홈 설정의 worktree.layout, legacy: 홈 설정을 ~/.issue-plugin 에만 둔다, block: .gitignore 에 .issue 블록을 커밋한다.
+ * negation: .issue/worktrees/.gitignore 에 블록을 되돌리는 `!*` 규칙을 커밋한다.
+ * linkedIgnore: 루트 .gitignore 를 cfg/gi 를 가리키는 심볼릭 링크로 커밋한다.
+ * linkedWorkspace: .issue 를 저장소 밖 디렉터리를 가리키는 심볼릭 링크로 커밋한다.
+ * ignoreDir: .issue/worktrees/.gitignore 를 파일이 아닌 디렉터리로 커밋한다.
  */
-function fixture(t, { layout, legacy = false, block = true }) {
+function fixture(t, {
+  layout, legacy = false, block = true, negation = false, linkedIgnore = false, linkedWorkspace = false, ignoreDir = false,
+}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-dryrun-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
@@ -52,6 +58,23 @@ function fixture(t, { layout, legacy = false, block = true }) {
   sh(dir, 'git', ['init', '-b', 'main', repo], env);
   writeFileSync(path.join(repo, 'README.md'), 'x\n');
   if (block) writeFileSync(path.join(repo, '.gitignore'), `${IGNORE_BLOCK.join('\n')}\n`);
+  if (negation) {
+    mkdirSync(path.join(repo, '.issue/worktrees'), { recursive: true });
+    writeFileSync(path.join(repo, '.issue/worktrees/.gitignore'), '!*\n');
+  }
+  if (linkedIgnore) {
+    mkdirSync(path.join(repo, 'cfg'));
+    writeFileSync(path.join(repo, 'cfg/gi'), 'node_modules\n');
+    symlinkSync('cfg/gi', path.join(repo, '.gitignore'));
+  }
+  if (ignoreDir) {
+    mkdirSync(path.join(repo, '.issue/worktrees/.gitignore'), { recursive: true });
+    writeFileSync(path.join(repo, '.issue/worktrees/.gitignore/keep'), 'x\n');
+  }
+  if (linkedWorkspace) {
+    mkdirSync(path.join(dir, 'workspace'));
+    symlinkSync(path.join(dir, 'workspace'), path.join(repo, '.issue'));
+  }
   g('add', '-A'); g('commit', '-m', 'init');
   g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
   g('push', 'origin', 'main'); g('fetch', 'origin'); g('remote', 'set-head', 'origin', 'main');
@@ -91,6 +114,84 @@ for (const [name, state, expectedPath] of STATES) {
     assert.deepEqual(f.snapshot(), before);
   });
 }
+
+test('블록 없는 children 배치에서 하위 .gitignore negation 이 있으면 dry-run 도 실제 실행처럼 실패한다', (t) => {
+  const f = fixture(t, { layout: 'children', block: false, negation: true });
+  const before = f.snapshot();
+  const plan = f.worktree('--dry-run');
+  assert.deepEqual(f.snapshot(), before);
+  const real = f.worktree();
+  assert.notEqual(real.code, 0, real.out);
+  assert.equal(plan.code, real.code, plan.out);
+  assert.match(plan.err, /\.issue\/worktrees\/902-x\/\.git 가 무시되지 않습니다/);
+});
+
+test('루트 .gitignore 가 심볼릭 링크면 dry-run 은 링크 대상을 고치지 않고 실제 실행과 같은 판정을 낸다', (t) => {
+  const f = fixture(t, { layout: 'children', block: false, linkedIgnore: true });
+  const before = f.snapshot();
+  const plan = f.worktree('--dry-run');
+  assert.deepEqual(f.snapshot(), before);
+  const real = f.worktree();
+  assert.notEqual(real.code, 0, real.out);
+  assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
+});
+
+test('경로상의 하위 .gitignore 가 디렉터리면 dry-run 도 실제 실행처럼 성공한다', (t) => {
+  const f = fixture(t, { layout: 'children', block: false, ignoreDir: true });
+  const before = f.snapshot();
+  const plan = f.worktree('--dry-run');
+  assert.deepEqual(f.snapshot(), before);
+  assert.equal(plan.code, 0, plan.err);
+  const real = f.worktree();
+  assert.equal(real.code, 0, real.err);
+});
+
+for (const [name, occupy] of [
+  ['디렉터리가', (p) => mkdirSync(p)],
+  ['깨진 심볼릭 링크가', (p) => symlinkSync(`${p}-missing`, p)],
+]) {
+  test(`워크트리 경로에 ${name} 있으면 dry-run 도 실제 실행처럼 PATH_EXISTS 로 실패한다`, (t) => {
+    const f = fixture(t, { layout: 'sibling' });
+    occupy(SIBLING(f));
+    const before = f.snapshot();
+    const plan = f.worktree('--dry-run');
+    assert.deepEqual(f.snapshot(), before);
+    const real = f.worktree();
+    assert.notEqual(real.code, 0, real.out);
+    assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
+    assert.match(plan.err, /경로가 이미 존재한다/);
+    assert.match(real.err, /경로가 이미 존재한다/);
+  });
+}
+
+test('블록 없는 children 경로를 일반 파일이 차지하면 dry-run 도 PATH_EXISTS 로 실패한다', (t) => {
+  for (const explicit of [false, true]) {
+    const f = fixture(t, { layout: 'children', block: false });
+    const target = CHILDREN(f);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, 'occupied\n');
+    const args = explicit ? ['--path', target] : [];
+    const before = f.snapshot();
+
+    const plan = f.worktree(...args, '--dry-run');
+    assert.deepEqual(f.snapshot(), before);
+    const real = f.worktree(...args);
+    assert.equal(plan.code, 1, plan.err);
+    assert.equal(real.code, 1, real.err);
+    assert.match(plan.err, /경로가 이미 존재한다/);
+    assert.match(real.err, /경로가 이미 존재한다/);
+  }
+});
+
+test('.issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다', (t) => {
+  const f = fixture(t, { layout: 'children', block: false, linkedWorkspace: true });
+  const before = f.snapshot();
+  const plan = f.worktree('--dry-run');
+  assert.deepEqual(f.snapshot(), before);
+  const real = f.worktree();
+  assert.notEqual(real.code, 0, real.out);
+  assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
+});
 
 test('실제 실행은 기본 브랜치를 .issue/settings.json 에 기록한다', (t) => {
   const f = fixture(t, { layout: 'sibling' });

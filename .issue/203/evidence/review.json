@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "issue": 203,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "d817e6a8d2c41adf81737c04bf92f216f91cee55",
+  "reviewedSha": "cbb8387f14bafd05cd8138b44104b76ef70f165d",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 7,
+    "skipped_files": [
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "build output identical to source (tools/shared/issue-journal.mjs; sh scripts/check-shared.sh 통과: 12 sources, 35 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "build output identical to source (tools/shared/issue-lock.mjs; check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build output identical to source (node scripts/build-phase-capability-bundle.mjs --check 통과: closure 58/58, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build output identical to source (build-phase-capability-bundle.mjs --check 통과)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build output identical to source (build-phase-capability-bundle.mjs --check 통과)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 375,
+      "end_line": 382,
+      "category": "bug",
+      "severity": "low",
+      "content": "이전 low 1 은 고쳐졌다. 결과 기록이 실패해도 경고만 내고 .issue/<번호>/ 복사와 WORKTREE_PATH 출력이 이어진다. 종료 코드는 그 뒤의 PATH_EXISTS 분기와 result.status 판정을 그대로 따른다. 실패에 journal 손상이 겹친 경우도 직접 확인했다(hook 이 레코드를 자르고 exit 1 → 경고 출력, 종료 코드 1, WORKTREE_PATH 없음). 남은 문제가 하나 있다. completed 전이가 일시적으로 실패하면(rename EBUSY·ENOSPC 등) issue-journal.mjs 의 open 맵에는 running 레코드가 그대로 남는다. track 은 commit 이 성공할 때만 불리기 때문이다(issue-journal.mjs 319-321행). 그러면 명령이 정상 종료(exit 0)할 때 exit 훅이 그 레코드를 interrupted/PROCESS_EXITED 로 덮어쓴다. 실험에서 renameSync 를 한 번만 실패시키자 history 가 requested→prepared→running→interrupted, errorCode 가 PROCESS_EXITED 로 남았다. 워크트리는 provider 가 검증해 만들어졌고 명령도 성공했는데, journal 은 '프로세스가 실행 중에 끝났다'고 기록한다. 재조정(#205)이 실제 상태로 바로잡을 수는 있지만 오해를 부르는 기록이다. 경고를 낸 뒤에는 이 작업을 exit 훅 대상에서 빼거나(예: 훅이 덮어쓰지 않게 표시) 훅이 다른 errorCode 를 쓰게 해야 한다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 314,
+      "end_line": 332,
+      "category": "documentation",
+      "severity": "low",
+      "content": "(이전 low 2, 의도적으로 남겨 둠, 여전히 유효) 종료 처리는 process 'exit' 이벤트에만 걸려 있다. running 상태에서 자기 자신에게 SIGINT 를 보내 보니 종료 코드 130 으로 끝났고 레코드는 running 으로 남았다. 317행 주석과 ADR-005 결정문(11-adr.md 67행)은 'SIGKILL 은 running 으로 남는다'고만 적는다. 그래서 가장 흔한 중단인 Ctrl+C·SIGTERM 은 interrupted 로 닫힌다고 오해하기 쉽다. 신호 처리기를 두거나, SIGINT/SIGTERM 도 running 으로 남아 #205 의 몫이라고 문서에 밝혀야 한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 414,
+      "end_line": 420,
+      "category": "test",
+      "severity": "low",
+      "content": "이전 low 3 의 핵심은 고쳐졌다. 새 통합 테스트(issue-start-base.test.mjs 302-317행)는 post-checkout hook 으로 common HEAD 를 망가뜨린다. 그러면 ADD_FAILED 뒤 observeWorktree 가 던져 interrupted 로 남고, observedState 는 null, history 는 requested→prepared→running→interrupted 인지 확인한다. 직접 돌려 통과도 확인했다. 다만 성공 분기에서 관측이 실패해도 completed 로 닫는 경로(416-420행의 try/catch)와 prune 의 lstat ENOENT 무시(issue-journal.mjs 288-294행)에는 여전히 회귀 테스트가 없다."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+journal dir: <git-common-dir>/samsara/journal  (exists before any run: false)
+
+$ worktree 11 --slug ok --no-status --dry-run  # dry-run
+  exit=0  journal=absent
+  dry-run unchanged: true
+$ worktree 11 --slug ok --no-status  # success
+  exit=0  journal=absent
+$ worktree 12 --slug taken --no-status  # path exists (fails before running)
+  exit=1  journal=absent
+$ worktree 13 --slug hook --no-status  # git worktree add fails after creating the branch
+  exit=1  journal=absent
+$ worktree 14 --slug dry --no-status --dry-run  # dry-run again
+  exit=0  journal=absent
+  dry-run unchanged: true
+
+records:
+
+secret values in journal: GH_TOKEN=false  SAMSARA_PROBE_API_KEY=false

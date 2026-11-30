@@ -306,6 +306,24 @@ test('#286 저장소 안 기존 워크트리를 재사용하면 요청 경로가
   assert.ok(readFileSync(path.join(f.repo, '.gitignore'), 'utf8').includes(IGNORE_MARKER));
 });
 
+test('디렉터리 전용 ignore 패턴으로 무시된 기존 워크트리는 dry-run 에서도 재사용한다', (t) => {
+  const f = fixture(t);
+  const gitignore = path.join(f.repo, '.gitignore');
+  writeFileSync(gitignore, 'inside/\n');
+  f.g('add', '.gitignore'); f.g('commit', '-m', 'ignore inside worktree');
+  const wt = path.join(f.repo, 'inside');
+  f.g('worktree', 'add', '-b', BRANCH, wt);
+
+  const plan = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(plan.code, 0, plan.err);
+  assert.equal(readFileSync(gitignore, 'utf8'), 'inside/\n');
+
+  const real = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(real.code, 0, real.err);
+  assert.deepEqual(keys(plan.out), keys(real.out));
+  assert.equal(keys(plan.out).WORKTREE_PATH, wt);
+});
+
 test('#294 재사용할 때 이미 있는 폴더 안의 새 파일도 채우고 기존 파일은 덮어쓰지 않는다', (t) => {
   const f = fixture(t);
   const src = path.join(f.repo, '.issue/7');

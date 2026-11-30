@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
 import { planWorktree } from './issue-start.mjs';
-import { CREATION_MODES, nativeGitProvider as provider, parseWorktreeList } from './worktree-provider.mjs';
+import {
+  CREATION_MODES,
+  nativeGitProvider as provider,
+  parseWorktreeList,
+  parseWorktrunkListJson,
+  WORKTRUNK_CAPABILITY_IDS,
+  worktrunkDetection as worktrunk,
+} from './worktree-provider.mjs';
 
 const BRANCH = 'fix/7-demo';
 
@@ -126,7 +133,9 @@ test('postcondition 을 확인하지 못하면 성공으로 처리하지 않는�
 
 test('실패는 예외 대신 errorCode 로 알리고 beforeCreate 는 만들기 직전에 한 번 불린다', (t) => {
   const f = fixture(t);
+  assert.equal(f.plan().pathExists, false);
   mkdirSync(f.wtPath);
+  assert.equal(f.plan().pathExists, true);
   assert.equal(provider.create(f.plan()).errorCode, 'PATH_EXISTS');
   rmSync(f.wtPath, { recursive: true });
 
@@ -224,4 +233,84 @@ test('parseWorktreeList 는 -z 출력을 경로의 개행까지 그대로 읽는
     { path: '/r', head: 'aaa', branch: 'main', detached: false, bare: false, locked: false, prunable: false },
     { path: '/r-issue\n7', head: 'bbb', branch: null, detached: true, bare: false, locked: true, prunable: true },
   ]);
+});
+
+/** PATH 에 가짜 wt 하나만 둔다. 가짜 wt 는 받은 인자를 기록하고 `versionLine` 을 출력한다. */
+function fakeWt(t, versionLine) {
+  const bin = mkdtempSync(path.join(tmpdir(), 'fake-wt-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const calls = path.join(bin, 'calls.log');
+  if (versionLine !== null) {
+    writeFileSync(path.join(bin, 'wt'), `#!/bin/sh\necho "$*" >> "${calls}"\necho "${versionLine}"\n`);
+    chmodSync(path.join(bin, 'wt'), 0o755);
+  }
+  const env = { PATH: bin };
+  return { env, calls: () => (existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []) };
+}
+
+test('Worktrunk 미설치면 PROVIDER_UNAVAILABLE 을 구조화 결과로 돌려주고 모든 항목을 지원하지 않는다', (t) => {
+  const { env } = fakeWt(t, null);
+  const found = worktrunk.detect({ command: 'wt', env });
+  assert.equal(found.status, 'failed');
+  assert.equal(found.errorCode, 'PROVIDER_UNAVAILABLE');
+  assert.equal(found.available, false);
+  const caps = worktrunk.capabilities(found);
+  assert.deepEqual(new Set(Object.values(caps.items)), new Set(['unsupported']));
+});
+
+test('Worktrunk 가 최소 지원 버전보다 낮으면 PROVIDER_VERSION_UNSUPPORTED 다', (t) => {
+  const { env } = fakeWt(t, 'wt v0.80.0');
+  const found = worktrunk.detect({ command: 'wt', env });
+  assert.equal(found.errorCode, 'PROVIDER_VERSION_UNSUPPORTED');
+  assert.equal(found.version, '0.80.0');
+  assert.equal(found.available, true);
+  assert.equal(worktrunk.capabilities(found).items.customPath, 'unsupported');
+});
+
+test('실측한 지원 버전이면 ok 이고 실측 결과대로 항목을 돌려준다', (t) => {
+  const { env, calls } = fakeWt(t, 'wt v0.81.0');
+  const found = worktrunk.detect({ command: 'wt', env });
+  assert.equal(found.status, 'ok');
+  assert.equal(found.errorCode, null);
+  assert.equal(found.verified, true);
+  const { items } = worktrunk.capabilities(found);
+  assert.deepEqual(Object.keys(items).sort(), [...WORKTRUNK_CAPABILITY_IDS].sort());
+  for (const id of ['worktreeCreation', 'customPath', 'baseRef', 'preserveBranch', 'foregroundRemoval', 'hookSuppression']) {
+    assert.equal(items[id], 'supported', id);
+  }
+  for (const id of ['dryRun', 'detachedWorktree', 'structuredError']) assert.equal(items[id], 'unsupported', id);
+  assert.deepEqual(calls(), ['--version'], '판정은 --version 만 실행한다');
+});
+
+test('실측 범위보다 새 버전은 동작하되 항목을 unknown 으로 두고 지원으로 치지 않는다', (t) => {
+  const { env } = fakeWt(t, 'wt v0.84.0');
+  const found = worktrunk.detect({ command: 'wt', env });
+  assert.equal(found.status, 'ok');
+  assert.equal(found.verified, false);
+  assert.deepEqual(new Set(Object.values(worktrunk.capabilities(found).items)), new Set(['unknown']));
+});
+
+test('같은 이름의 다른 프로그램은 Worktrunk 로 보지 않는다', (t) => {
+  const { env } = fakeWt(t, 'Windows Terminal 1.21');
+  assert.equal(worktrunk.detect({ command: 'wt', env }).errorCode, 'PROVIDER_UNAVAILABLE');
+});
+
+test('T46: list JSON 은 스키마 2 envelope 만 정상으로 받는다', () => {
+  const ok = parseWorktrunkListJson(JSON.stringify({ schema: 2, repo: {}, items: [{ branch: 'main' }] }));
+  assert.equal(ok.status, 'ok');
+  assert.deepEqual(ok.items, [{ branch: 'main' }]);
+
+  const rejected = [
+    ['schema 1 bare array', JSON.stringify([{ branch: 'main' }])],
+    ['unknown schema 3', JSON.stringify({ schema: 3, items: [] })],
+    ['missing schema', JSON.stringify({ items: [] })],
+    ['schema 2 without items', JSON.stringify({ schema: 2 })],
+  ];
+  for (const [name, text] of rejected) {
+    const r = parseWorktrunkListJson(text);
+    assert.equal(r.status, 'failed', name);
+    assert.equal(r.errorCode, 'JSON_SCHEMA_UNSUPPORTED', name);
+    assert.equal(r.items, null, name);
+  }
+  assert.equal(parseWorktrunkListJson('✓ Created worktree').errorCode, 'JSON_PARSE_FAILED');
 });

@@ -267,8 +267,50 @@ test('batch approval: question merges more PRs than MERGE-BATCH lists → NEEDS'
 test('batch approval: question count missing → NEEDS', () => {
   const f = fixture();
   const screen = batchScreen(okRows(f)).replace('head 로 2개를', 'head 로 모두');
-  assertNeeds(run(f, screen), /PR 2줄 ≠ 질문 \?개/);
+  assertNeeds(run(f, screen), /질문\(head 로 N개\) 0개/);
 });
+
+const QUESTION = / issue-merge 6단계[^\n]*\n/;
+
+test('batch approval: Claude Code question layout (rule, header chip, two-line question) → picks 전부 승인', () => {
+  const f = fixture();
+  const screen = batchScreen(okRows(f)).replace(QUESTION, '\n────────────────────\n ☐ 승인\n\n issue-merge 6단계(merge · 통합 테스트)\n 위 표의 head 로 2개를 순서대로 merge 할까요?\n');
+  assertAuto(run(f, screen));
+});
+
+test('batch approval: re-asked question still shows the previous block and question → NEEDS', () => {
+  const f = fixture();
+  const first = batchScreen(okRows(f)).replace('❯ 1. 전부 승인', '  1. 전부 승인');
+  const again = batchScreen(okRows(f), { batch: [] }).split('\n').slice(-6).join('\n');
+  assertNeeds(run(f, `${first}\n⏺ User answered: 2. 일부만 승인\n⏺ #102 를 다시 확인했습니다.\n${again}`), /질문\(head 로 N개\) 2개/);
+});
+
+test('batch approval: re-asked question with the previous question scrolled off, previous block left → NEEDS', () => {
+  const f = fixture();
+  const screen = batchScreen(okRows(f)).replace(QUESTION, (q) => `\n⏺ #102 를 다시 확인했습니다.\n${q}`);
+  assertNeeds(run(f, screen), /블록 밖의 승인 근거 줄/);
+});
+
+for (const [name, gap] of [
+  ['prose naming the step', '⏺ #102 를 다시 확인했고 issue-merge 6단계 질문을 다시 띄웁니다.'],
+  ['✔/☐ lines without the question rule', '  ✔ #102 재확인 완료, 이전 표대로 진행\n  ☐ 사용자 재승인'],
+  ['a rule and chip under prose', '⏺ #102 를 다시 확인했습니다.\n────────────────────\n ☐ 승인'],
+]) {
+  test(`batch approval: previous block left, ${name} before the re-asked question → NEEDS`, () => {
+    const f = fixture();
+    const screen = batchScreen(okRows(f)).replace(QUESTION, (q) => `\n${gap}\n${q}`);
+    assertNeeds(run(f, screen), /블록 밖의 승인 근거 줄/);
+  });
+}
+
+for (const [name, before] of [['block only below the question', false], ['an extra line below the question', true]]) {
+  test(`batch approval: MERGE-BATCH ${name} → NEEDS`, () => {
+    const f = fixture();
+    const batch = batchLines(okRows(f));
+    const screen = batchScreen(okRows(f), { batch: before ? batch : [] });
+    assertNeeds(run(f, `${screen}\n${before ? batch[0] : batch.join('\n')}`), /블록 밖의 승인 근거 줄/);
+  });
+}
 
 test('batch approval: the same PR listed twice → NEEDS', () => {
   const f = fixture();

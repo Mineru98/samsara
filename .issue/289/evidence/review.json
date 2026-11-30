@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 289,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "d817e6a8d2c41adf81737c04bf92f216f91cee55",
+  "reviewedSha": "9fae9b658422b879bb602ca2059775e5ca0090f1",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 315,
+      "end_line": 322,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "markChildren 은 token 을 프로세스 전역인 process.env[SAMSARA_LOCK_OWNERS] 에 덧붙이므로, 이 모듈이 허용하는 '나란히 도는 async 콜백' 상황에서 흐름 A 가 띄운 자식은 그 순간 흐름 B 가 쥔 lock 의 token 까지 물려받는다. 소유 프로세스가 죽으면 B 의 lock 은 A 쪽 자식이 살아 있는 동안 child-alive 로 판정돼 회수되지 않는다(이번 이슈가 고친 'lock A 아래 자식이 lock B 회수를 막는' 증상이 동시 흐름에서는 남는다). 보수적인 방향이라 상호배제는 깨지지 않지만, 주석의 '이 lock 을 쥔 동안 띄운 자식이 lock token 을 물려받는다' 는 실제보다 좁게 서술돼 있다. 한계를 주석·ADR-007 에 적거나, 이 경우를 다루는 테스트로 의도를 고정하는 것을 권한다."
+    }
+  ]
+}

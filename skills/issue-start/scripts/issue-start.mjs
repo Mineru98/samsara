@@ -40,13 +40,12 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
   git, fail, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
-  remoteBranchExists, isIgnored,
+  remoteBranchExists, isIgnored, isIgnoredWithBlock, hasIgnoreBlock,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
-  setTerminalTitle, predecessorNumbers, isIssueDone, readProjectSettings, writeProjectSettings,
+  setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
   getDefaultBaseBranch, setDefaultBaseBranch, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
-  IGNORE_MARKER,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -124,6 +123,10 @@ export function readyFact(issue, tracker) {
     if (!pred) {
       console.error(`! 선행 이슈 #${n} 조회 실패로 ready 판정을 생략합니다.`);
       return { readyChecked: false };
+    }
+    if (isPullRequestUrl(pred.url)) {
+      console.error(`! 선행 #${n} 은 이슈가 아닌 PR 번호입니다. merge·닫힘과 무관하게 끝난 선행으로 보지 않습니다.`);
+      return { readyChecked: true, ready: false };
     }
     if (!isIssueDone(pred)) {
       console.error(`! 선행 이슈 #${n} 이 아직 끝나지 않았습니다.`);
@@ -332,14 +335,26 @@ function cmdWorktree(number, root, opts) {
   // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
   // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
-  const pathInRepository = repositoryRelative(root, plan.existingPath ?? wtPath);
+  const plannedPath = plan.existingPath ?? wtPath;
+  const pathInRepository = repositoryRelative(root, plannedPath);
+  const childrenPath = !plan.existingPath && !opts.path && layout === 'children'
+    ? path.relative(root, wtPath).split(path.sep).join('/')
+    : null;
+  const notIgnored = (probe = `${pathInRepository}/`) => fail(
+    childrenPath
+      ? `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
+        + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.'
+      : `저장소 안 워크트리인데 ${pathInRepository}/ 가 무시되지 않습니다.\n`
+        + `  저장소 안이면 ${WORKSPACE_DIR}/worktrees/<이름> 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
+        + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
+  );
+  // 기본 children 위치가 링크를 통해 다른 위치로 바뀌면 Git 이 원래 경로를 무시하지 않는다.
+  if (childrenPath && childrenPath !== pathInRepository) notIgnored(`${childrenPath}/.git`);
   if (pathInRepository) {
-    const ignored = () => [pathInRepository, `${pathInRepository}/.git`].every((probe) => isIgnored(root, probe));
-    const notIgnored = () => fail(
-      `저장소 안 워크트리인데 ${pathInRepository}/ 가 무시되지 않습니다.\n`
-      + `  저장소 안이면 ${WORKSPACE_DIR}/worktrees/<이름> 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
-      + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
-    );
+    const directoryExists = lstatSync(path.join(root, pathInRepository), { throwIfNoEntry: false })?.isDirectory();
+    // 임시 워크트리에서도 기존 디렉터리 전용 ignore 패턴을 적용한다.
+    const directoryProbe = directoryExists ? `${pathInRepository}/` : pathInRepository;
+    const probes = [`${pathInRepository}/.git`, directoryProbe];
     // .issue/ 안에서 블록이 폴더째 무시하는 워크트리 자리는 children 위치(.issue/worktrees/<이름>)뿐이다.
     // .issue/<n>/ 같은 자리는 블록이 일부러 무시를 풀고, 아직 없는 폴더는 check-ignore 로 미리 판정할 수 없다.
     // .issue/ 밖은 블록을 쓰기 전에 이미 무시되고 있어야 한다. 그래야 dry-run 과 실제 실행이 같은 결과를 내고,
@@ -348,16 +363,12 @@ function cmdWorktree(number, root, opts) {
     const inWorkspace = top === WORKSPACE_DIR;
     // 블록의 !.issue/*/evidence/** 가 .issue/worktrees/evidence 도 무시를 풀므로 그 이름은 자리에서 뺀다.
     const childrenSlot = inWorkspace && middle === 'worktrees' && rest.length === 1 && rest[0] !== 'evidence';
-    if (inWorkspace ? !childrenSlot : !ignored()) notIgnored();
-    const gitignore = path.join(root, '.gitignore');
+    if (inWorkspace ? !childrenSlot : !probes.every((probe) => isIgnored(root, probe))) notIgnored();
+
     if (persist) ensureIgnoreBlock(root);
-    const blockPending = !persist
-      && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
-    if (blockPending) {
-      console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
-    } else if (!ignored()) {
-      notIgnored();
-    }
+    else if (!hasIgnoreBlock(root)) console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
+    const unignored = probes.find((probe) => !isIgnoredWithBlock(root, probe));
+    if (unignored) notIgnored(unignored);
   }
 
   const reusesBranch = plan.creationMode === 'existing-worktree' || plan.creationMode === 'local-branch';
@@ -366,8 +377,13 @@ function cmdWorktree(number, root, opts) {
     `  워크트리: ${wtPath}${plan.existingPath ? ` (이미 ${plan.existingPath} 에 연결됨)` : ''}`,
   ].join('\n'));
 
+  const pathTaken = () => {
+    console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
+    process.exit(1);
+  };
+
   if (opts.dryRun) {
-    const plannedPath = plan.existingPath ?? wtPath;
+    if (plan.pathExists) pathTaken();
     console.log('\n(dry-run) 아무것도 생성하지 않았다.');
     console.log(`WORKTREE_PATH=${plannedPath}`);
     console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, plannedPath)}`);
@@ -380,10 +396,7 @@ function cmdWorktree(number, root, opts) {
       if (creationMode === 'new-branch' && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
     },
   });
-  if (result.errorCode === 'PATH_EXISTS') {
-    console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
-    process.exit(1);
-  }
+  if (result.errorCode === 'PATH_EXISTS') pathTaken();
   for (const warning of result.warnings) console.error(`! ${warning}`);
   if (result.status !== 'ok') fail(result.detail);
 

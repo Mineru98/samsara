@@ -2,45 +2,104 @@
 
 설계 문서 14장(Worktrunk Integration)이 요구하는 Provider 동작을 Worktrunk 가 실제로 제공하는지 정리한다. 설계 33장의 "Worktrunk Integration Analysis" 와 "Provider Capability Matrix" 를 이 문서 하나로 묶었다.
 
+처음 판(#194)은 문서만 읽고 썼다. #207 에서 공식 릴리즈 바이너리를 임시 저장소에서 실제로 실행해 판정을 확정했다. 판정 코드는 `tools/shared/worktree-provider.mjs` 의 `worktrunkDetection` 이다.
+
 ## 확인 범위
 
 | 항목 | 값 | 근거 |
 | --- | --- | --- |
-| 대상 버전 | v0.83.0 (2026-11-21 릴리즈) | `gh release view -R max-sixty/worktrunk`, `Cargo.toml` `version = "0.83.0"` |
-| 이 환경 설치 여부 | 설치 안 됨 (`wt: command not found`). 이 기계의 Worktrunk 버전은 `unknown` | `which wt` |
-| 확인 방식 | 저장소의 문서 원문(`docs/src/content/docs/*.md`)과 공개 문서 페이지 | 아래 각 행의 URL |
-| 로컬 실행 검증 | **미실행**. 아래 모든 행은 "문서 확인, 로컬 미검증" 상태다 | Phase 1C #207 에서 실제 CLI 로 검증한다 |
+| 실측한 버전 | v0.80.0, v0.81.0, v0.82.0, v0.83.0 (2026-11-21, 최신) | 아래 버전표 |
+| 최소 지원 버전 | **v0.81.0** | `switch --path` 가 이 버전에 들어왔다. v0.80.0 은 `--path` 를 exit 2 로 거부한다 |
+| 검증 상한 | v0.83.0. 이보다 새 버전은 항목을 `unknown` 으로 돌려준다 | `WORKTRUNK_VERIFIED_THROUGH` |
+| 확인 방식 | 공식 문서, 각 태그의 소스·CHANGELOG, `wt <cmd> --help`, 임시 저장소 실행 | 아래 각 절 |
+| 실행 환경 | Linux aarch64, Node v24.22.1, git 2.43.0. `HOME`·`XDG_CONFIG_HOME` 을 빈 임시 폴더로 바꾸고 `WORKTRUNK_*`·`GIT_*` 환경변수를 지운 상태 | `scripts/probe-worktrunk.mjs` |
+| 원본 결과 | `docs/architecture/0.4.0/worktrunk-probe/v<버전>.json`. 명령, exit, stdout, stderr, 판정이 항목마다 남아 있다 | 같은 폴더 |
+| 이 개발 머신 설치 여부 | 설치 안 됨. 바이너리는 작업 폴더에 내려받아 경로로만 실행했다 | `which wt` |
 
-바이너리 이름은 `wt` 와 `git-wt` 다. Windows 에서 `wt` 는 Windows Terminal 과 이름이 겹친다. 배포 경로는 brew, cargo, winget 이다. Rust 바이너리라서 SAMSARA 의 필수 의존성으로 넣지 않는다는 설계 5.4 와 맞는다. SAMSARA 는 이 바이너리를 외부 CLI 로만 호출한다.
+### 실측 바이너리
 
-## Provider 요구 동작 대비
+| 버전 | 태그 커밋 | 배포 파일 | sha256 (`wt`) |
+| --- | --- | --- | --- |
+| v0.80.0 | `b49ca7eea9b03145791a5b94eccaf9c59412ed37` | `worktrunk-aarch64-unknown-linux-musl.tar.xz` | `6526cd84779ed778301ba6bea30c68b2663534619d215b11157107c02f3e948d` |
+| v0.81.0 | `e42f0f6fef2fdbd98fc92e5cd6c3cbea55b65b38` | 같음 | `f8204c64bf8d0d379e650bf95459f6223fe66f891163e7eaea4027b9e596add4` |
+| v0.82.0 | `66f0bf981ec2fad1feef8a1d816f20710d2bdb0d` | 같음 | `82143673f2663c3b5eee04349ee26de1bcada93cf1263a2bbdfbc6b4d5493262` |
+| v0.83.0 | `da19a7ac8fc58b33e49ae840e5bb24f4de0661cc` | 같음 | `f1654092cb235874bb28c76db83e12faa1102b3a2a41d7ceacaceebd873a6503` |
 
-열 설명은 다음과 같다. "Native 현재" 는 `skills/issue-start/scripts/issue-start.mjs` 의 `cmdWorktree` 와 `skills/issue-merge/scripts/issue-merge.mjs` 의 `cmdCleanup` 이 지금 하는 일이다. "Worktrunk" 는 v0.83.0 문서 기준이다.
+배포 파일은 `gh release download <tag> -R max-sixty/worktrunk` 로 받았고 릴리즈의 `.sha256` 과 대조했다. `--path` 도입 커밋은 `1a2015bfc feat(switch): add --path to create a worktree outside the worktree-path template (#4317)` 이고, 이 커밋을 포함한 첫 태그는 v0.81.0 이다(`git tag --contains`).
 
-| 요구 동작 (설계 절) | Native 현재 | Worktrunk v0.83.0 | 판정 | 출처 |
+### 다시 돌리는 법
+
+```bash
+gh release download v0.83.0 -R max-sixty/worktrunk -p 'worktrunk-<arch>-unknown-linux-musl.tar.xz*'
+tar xf worktrunk-<arch>-unknown-linux-musl.tar.xz
+node scripts/probe-worktrunk.mjs --wt worktrunk-<arch>-unknown-linux-musl/wt --out docs/architecture/0.4.0/worktrunk-probe/v0.83.0.json
+```
+
+probe 는 임시 저장소를 만든다. `origin/main` 은 커밋 A, 로컬 `main` 은 그 다음 커밋 B 다. 그래서 새 브랜치가 `--base origin/main` 대로 A 에서 시작했는지 구분된다. 원격에만 있는 `feat/3-remote`, 워크트리 없는 로컬 브랜치 `feat/2-local`, `pre-start` hook 을 가진 프로젝트 설정 `.config/wt.toml` 을 둔다. 끝나면 임시 폴더를 지우고, 출력의 임시 경로는 `<tmp>` 로 바꾼다.
+
+## 판정표
+
+판정 값은 `supported`, `unsupported`, `unknown` 셋이다. 확인하지 못한 항목은 `unknown` 이고 지원으로 취급하지 않는다. v0.81.0 ~ v0.83.0 세 버전의 판정은 모든 항목에서 같았다.
+
+| 항목 (`capabilities().items` 키) | 설계 절 | 실행한 명령 (probe id) | v0.81.0 ~ v0.83.0 결과 | 판정 |
 | --- | --- | --- | --- | --- |
-| 새 브랜치로 워크트리 생성, base 지정 (10.2, 14.3) | `git worktree add -b <branch> <path> <remote>/<base>` | `wt switch -c <branch> -b <base>` | 제공 | https://worktrunk.dev/switch/ |
-| 기존 로컬 브랜치로 생성 (14.3) | `git worktree add <path> <branch>` | `wt switch <branch>` (`--create` 없이) | 제공 | 같음 |
-| 원격 브랜치만 있을 때 추적 브랜치 생성 | `git worktree add --track -b <branch> <path> <remote>/<branch>` | `wt switch <branch>` 가 `origin/<branch>` 에서 로컬 추적 브랜치를 만든다 | 제공 | 같음 |
-| 기존 워크트리 재사용 (10.6) | `existingWorktreeFor` 로 찾아 그 경로를 출력 | 이미 있으면 이동만 한다 | 제공 | 같음 |
-| 경로 결정 (SAMSARA layout: sibling `<repo>-issue-<n>`, children `.issue/worktrees/<n>-<slug>`) | `resolveWorktreePath` | 기본 템플릿 `{{ repo_path }}/../{{ repo }}.{{ branch \| sanitize }}` 는 SAMSARA 경로와 다르다. `--path` (experimental) 로 한 번만 덮어쓸 수 있다. 설정 키 `worktree-path`, 환경변수 `WORKTRUNK_WORKTREE_PATH` | 부분 제공. 경로 일치를 위해 매 호출에 `--path` 가 필요하고, 이 플래그가 experimental 이다 | https://worktrunk.dev/switch/ , https://worktrunk.dev/config/ |
-| 상태 조회 (10.1 list/status) | `git worktree list --porcelain` | `wt list --format=json` (envelope 안에 `items[]`) | 제공 | https://worktrunk.dev/list/ |
-| 브랜치를 보존한 제거 (14.7, 17장 증거 보존) | `git worktree remove` 후 `git branch -d` (`evidence/issue-*` 는 제외) | `wt remove --no-delete-branch` | 제공 | https://worktrunk.dev/remove/ |
-| dirty 워크트리 강제 제거 | `git worktree remove --force` | `wt remove -f`. 지우기 전에 `refs/wt-backup/<branch>` 로 백업한다 | 제공 (Native 보다 안전) | 같음 |
-| 제거 결과의 구조화 출력 (14.4) | 없음. 성공 여부를 exit code 로만 판단 | `wt remove --format json` 의 `branch_outcome`: `deleted`, `deferred`, `not_attempted`, `retained_unmerged`, `retained_checked_out`, `retained_raced`, `retained_failed` | 제공 | 같음 |
-| 생성 결과의 구조화 출력 (14.4) | `WORKTREE_PATH=`, `BRANCH=` 같은 KEY=VALUE 줄 | `wt switch --format json`. 실패해도 이미 만든 워크트리를 결과에 담는다 | 제공 | https://worktrunk.dev/switch/ |
-| 백그라운드 제거 여부 | 동기 실행 | 기본이 백그라운드 제거다. `--foreground` 로 동기 실행 | 주의. postcondition 검증(10.8) 전에 `--foreground` 가 필요하다 | https://worktrunk.dev/remove/ |
-| dry-run (10.9) | `--dry-run` 이 있지만 파일을 쓴다([07 Gap Analysis B](07-gap-analysis.md#b-dry-run-side-effects)) | `switch`, `merge`, `remove` 에는 없다. `wt hook <type> --dry-run`, 일부 `wt step` 하위 명령에만 있다 | 미제공. dry-run 계획은 SAMSARA 가 직접 계산해야 한다 | https://worktrunk.dev/hook/ , https://worktrunk.dev/step/ |
-| hook 생략 (15.2) | 해당 없음 (Native 는 git hook 외에 hook 이 없다) | `--no-hooks` (switch, merge, remove, step commit, step squash). `wt hook` 에는 없다 | 제공 | https://worktrunk.dev/hook/ |
-| hook 종류 | - | `pre-`/`post-` × switch, start, commit, merge, remove. `pre-*` 는 동기이고 실패하면 작업을 중단한다. `post-*` 는 백그라운드다. `post-create` 라는 이름은 없다 | 15.4 "Before Evidence Barrier" 는 `post-start` 가 백그라운드라는 점을 고려해야 한다 | 같음 |
-| hook 신뢰 모델 (15.2, 24.5) | - | 프로젝트 hook 은 처음 실행할 때 승인이 필요하다. 승인 기록은 `~/.config/worktrunk/approvals.toml` 에 남고, 템플릿이 바뀌면 다시 승인해야 한다. `-y/--yes` 는 이번 실행만 승인한다 | 제공. SAMSARA 는 `--yes` 를 자동으로 붙이지 않아야 한다 | https://worktrunk.dev/hook/ , https://worktrunk.dev/config/ |
-| 설정 격리 (14.5) | `~/.issue/settings.json`, `<repo>/.issue/settings.json` | 사용자 `~/.config/worktrunk/config.toml` (`WORKTRUNK_CONFIG_PATH`), 프로젝트 `.config/wt.toml` (`WORKTRUNK_PROJECT_CONFIG_PATH`), 전역 `--config <path>`, `--config-set <toml>` | 제공. 호출마다 `--config` 로 SAMSARA 전용 설정을 줄 수 있다 | https://worktrunk.dev/config/ |
-| 로컬 merge (19장과 겹침) | issue-merge 가 `gh pr merge` 로 원격 merge | `wt merge` 는 로컬 squash/rebase/fast-forward 후 cleanup 한다 | 사용하지 않음. 설계 14.10 대로 merge 는 SAMSARA 거버넌스에 남긴다 | https://worktrunk.dev/merge/ |
-| 이슈 번호 기반 브랜치 계약 (6장) | `<prefix>/<n>-<slug>` 를 스크립트가 만든다 | 브랜치 이름은 호출자가 준다 | 호환. 이름은 SAMSARA 가 정하고 Worktrunk 에 넘긴다 | - |
+| 워크트리 생성 `worktreeCreation` | 14.2, 14.3 | `wt switch --create feat/1-new --base origin/main --path <p1> --no-cd --no-hooks --format=json` (`create-new-branch`) | exit 0. `git worktree list` 에 `<p1>` 이 `feat/1-new` 로 잡힌다. JSON `action=created` | supported |
+| base ref 지정 `baseRef` | 14.3 신규 Branch 시작 SHA | 위 명령 후 `git worktree list --porcelain` (`create-base-sha`) | 새 워크트리 HEAD 가 `origin/main`(A)과 같고 로컬 `main`(B)과 다르다 | supported |
+| 사용자 지정 경로 `customPath` | 14.3 | 위 명령 (`create-custom-path`) | 요청한 `<p1>` 과 실제 경로가 같다. help 에 `[experimental]` 표시가 있다 | supported |
+| 기존 브랜치 전환 `existingBranchSwitch` | 14.3 | `wt switch feat/2-local --path <p2> --no-cd --no-hooks --format=json` (`switch-existing-branch`) | exit 0, `created_branch=false`, 워크트리가 `<p2>` 에 생긴다 | supported |
+| 원격 브랜치 처리 `remoteBranchHandling` | 14.3 Tracking 설정 | `wt switch feat/3-remote --path <p3> ...` (`switch-remote-branch`) | `from_remote=origin/feat/3-remote`. `branch.feat/3-remote.remote=origin`, `merge=refs/heads/feat/3-remote` 로 Native 의 `--track -b` 와 같은 upstream 이 잡힌다 | supported |
+| 기존 워크트리 재사용 | 10.6 | `wt switch feat/1-new --no-cd --no-hooks --format=json` (`switch-reuse-existing`) | exit 0, `action=existing`, 같은 경로 | 판정 키 없음. `worktreeCreation` 계열로 본다 |
+| JSON 출력 `jsonOutput` | 14.4 | `switch`·`remove` 의 `--format=json` (`switch-json-shape`, `remove-json-shape`) | `switch` 는 객체(`action`, `branch`, `path`, 생성 시 `created_branch`, `base_branch` 또는 `from_remote`). `remove` 는 배열(`kind`, `branch`, `path`, `branch_outcome`, `branch_checked_out_at`). 둘 다 `schema` 필드가 없다 | supported |
+| JSON 스키마 버전 `jsonSchemaVersion` | 14.4 | `wt list --format=json` (`list-json`) | envelope `{ schema: 2, repo, collected, items[] }`. `items[].head.sha`, `items[].worktree.path`·`detached`·`changes` 가 있다 | supported. 스키마 2 만 받는다 |
+| hook 억제 `hookSuppression` | 15.2 | 대조군 `wt switch --create feat/11-yes ... --yes` (`hook-control-yes`), 실험군 `... --yes --no-hooks` (`hook-suppressed-yes`) | 대조군은 프로젝트 `pre-start` 가 표식 파일을 만든다. 같은 조건에 `--no-hooks` 만 더하면 표식이 생기지 않는다. `create-no-hooks` 단독 결과는 승인 안 된 hook 이 원래 돌지 않아 판정에 쓰지 않았다(`unknown`) | supported |
+| 디렉터리 이동 없음 `noDirectoryChange` | 14.3 | `--no-cd` (`create-no-cd`) | 플래그를 받고 exit 0. 하위 프로세스라 호출자 cwd 는 원래 바뀌지 않는다. 셸 통합의 이동 지시만 억제한다 | supported |
+| 브랜치 보존 제거 `preserveBranch` | 14.7 | `wt remove feat/1-new --no-delete-branch --foreground --no-hooks --format=json` (`remove-preserve-foreground`) | exit 0, 브랜치가 남는다. `branch_outcome=not_attempted` | supported |
+| foreground 제거 `foregroundRemoval` | 10.8 postcondition | 위 명령이 반환한 직후 확인 (`remove-foreground-postcondition`) | 경로가 없고 `git worktree list` 에도 없다 | supported |
+| exit code 의미 `exitCodeSemantics` | 14.2 | 성공, 잘못된 base (`error-bad-base`), 없는 플래그 (`error-usage`) | 성공 0, 실행 오류 1, 사용법 오류 2. 소스 `src/main.rs` `handle_command_failure` 는 신호 종료를 128+N 으로, 하위 명령의 exit code 를 그대로 전달한다 | supported |
+| dry-run `dryRun` | 10.9 | `wt switch --create feat/8 --dry-run`, `wt remove feat/2-local --dry-run` (`switch-dry-run`, `remove-dry-run`) | 둘 다 `unexpected argument '--dry-run'`, exit 2 | unsupported. 계획은 SAMSARA 가 계산한다 |
+| detached 워크트리 `detachedWorktree` | 14.2 | `wt switch --detach x` (`switch-detach-flag`), detached 워크트리를 둔 `wt list` (`list-detached`) | 생성 플래그가 없다(exit 2). 조회는 `worktree.detached=true`, `branch=null` 로 보인다 | unsupported (생성). 조회만 된다 |
+| 구조화 오류 `structuredError` | 14.4 Error Representation | 이미 있는 브랜치로 `--create` (`error-branch-exists`) | exit 1, stdout 비어 있음, stderr 에 사람용 문장 `✗ Branch feat/1-new already exists` | unsupported. 오류는 exit code 와 stderr 로만 온다 |
+| dirty 워크트리 제거 거부 | 14.7 | 추적 안 된 파일이 있는 워크트리 제거 (`remove-dirty-refused`) | exit 1, 워크트리가 남는다 | 판정 키 없음. Native 와 같은 안전 동작 |
 
-## 판정 요약
+v0.80.0 은 `--path` 를 쓰는 모든 생성 명령이 exit 2 로 실행되지 않아 해당 항목이 `unknown` 이다. 따라서 최소 지원 버전 아래로 판정한다. v0.80.0 에서도 `list --format=json` 은 스키마 2 를 냈다(v0.77.0 부터 기본값, CHANGELOG).
 
-- Worktrunk 는 생성, 재사용, 조회, 브랜치 보존 제거를 모두 제공하고, 구조화 출력도 지원한다. 문서 기준으로 설계 10.1 의 Provider 인터페이스를 덮는다.
-- SAMSARA 가 계속 맡아야 하는 것은 세 가지다. dry-run 계획 계산, 경로 결정(layout), 실행 후 postcondition 검증이다. 이유는 각각 다음과 같다. `switch`/`remove` 에 dry-run 이 없다. 기본 경로 템플릿이 SAMSARA layout 과 다르다. 제거가 기본으로 백그라운드라서 반환 직후에는 상태가 확정되지 않는다.
-- 최소 지원 버전은 아직 정하지 않았다. `--path` 가 experimental 이므로 #207 에서 실제 CLI 로 확인한 뒤 정한다.
-- 이 문서의 모든 판정은 로컬 실행으로 확인하지 않았다. 설치 후 `wt --version`, `wt switch --format json`, `wt remove --no-delete-branch --foreground --format json` 을 임시 저장소에서 실행해 확정하는 것이 #207 의 완료 조건이다.
+문서와 CHANGELOG 로만 확인하고 실행하지 않은 동작은 판정에 넣지 않았다. v0.82.0 CHANGELOG 의 "JSON survives later failures"(생성 뒤 hook·`--execute` 가 실패해도 `switch --format=json` 이 결과를 낸다)가 여기에 해당한다. 실측한 실패는 생성 전 실패뿐이라, 생성 후 실패의 출력 형태는 #210 의 postcondition 검증에서 다룬다.
+
+## 설정이 실행 결과에 주는 영향 (설계 14.5)
+
+| 영향 요인 | 실행한 명령 (probe id) | 결과 | SAMSARA 가 지킬 것 |
+| --- | --- | --- | --- |
+| 환경변수 `WORKTRUNK_WORKTREE_PATH` | `--path` 와 함께 생성 (`config-env-path-vs-flag`), `--path` 없이 생성 (`config-env-path-default`) | `--path` 가 있으면 `--path` 가 이긴다. 없으면 환경변수 템플릿 경로(`<tmp>/from-env/feat-6-env`)에 만든다 | 매 호출에 `--path` 로 SAMSARA layout 경로를 준다 |
+| 사용자 설정 파일 `worktree-path` (`--config <file>`, 기본 `~/.config/worktrunk/config.toml`, `WORKTRUNK_CONFIG_PATH`) | `wt --config <file> switch --create ...` (`config-user-file-path`) | `--path` 가 없으면 설정 템플릿 경로에 만든다 | 위와 같다. 사용자 설정 파일은 읽기만 하고 고치지 않는다 |
+| 사용자 설정 `[remove] delete-branch` | `delete-branch = false` 로 플래그 없이 제거 (`config-remove-delete-branch`) | 브랜치가 남는다 | 설정에 기대지 않고 `--no-delete-branch` 를 항상 붙인다 |
+| 기본 브랜치 삭제 정책 | 기본 설정, 플래그 없이 통합된 브랜치 제거 (`remove-default-deletes-integrated`) | 브랜치가 지워진다(`branch_outcome=deleted`) | 증거 보존(17장)을 위해 `--no-delete-branch` 가 필수다 |
+| 사용자 설정 `[list] json-schema` | `wt --config-set list.json-schema=1 list --format=json` (`list-json-schema1-config`) | 스키마 1 bare array 가 나온다 | `parseWorktrunkListJson` 이 `JSON_SCHEMA_UNSUPPORTED` 로 거른다(T46). 호출 시 `--config-set list.json-schema=2` 를 줄 수 있다 |
+| 프로젝트 hook (`.config/wt.toml`, `WORKTRUNK_PROJECT_CONFIG_PATH`) 과 승인 기록(`~/.config/worktrunk/approvals.toml`) | `--no-hooks` 없이 비대화 생성 (`hook-without-no-hooks`) | 승인되지 않은 hook 이 있으면 exit 1 로 멈추고 `--yes` 나 승인 추가를 안내한다. hook 은 실행되지 않았다 | 저장소 hook 이 SAMSARA 흐름을 막거나 우회하지 않게 `--no-hooks` 를 붙인다. `--yes` 는 자동으로 붙이지 않는다 |
+| 백그라운드 제거 | `--foreground` 없이 제거 (`remove-background-default`) | 이 환경(비대화)에서는 반환 직후 경로와 목록 항목이 이미 없었다 | 문서상 기본이 백그라운드이므로 관측에 기대지 않고 `--foreground` 를 붙인다 |
+| 셸 통합 | `--no-cd` 로 생성 | 셸 함수 없이 실행한 바이너리는 cwd 를 바꾸지 못한다 | `--no-cd` 를 붙여 셸 통합이 설치된 사용자 환경에서도 같게 동작시킨다 |
+| 판정 자체의 부작용 | 격리 HOME 에서 probe 전체 실행 후 `~/.config/worktrunk` 확인 (`user-config-untouched`) | 만들어지지 않았다. `--yes` 실행도 승인 기록을 남기지 않았다 | `detect()` 는 `wt --version` 만 실행한다. 가짜 실행 파일 테스트가 인자를 기록해 이를 고정한다 |
+
+설정 우선순위는 공식 문서 기준 `--config-set` > `WORKTRUNK_*` 환경변수 > 프로젝트 항목 > 사용자 설정 전역 키다(https://worktrunk.dev/config/). 위 실측은 그중 `--path`·환경변수·`--config`·`--config-set` 을 확인했다.
+
+## Native 대비 요약
+
+| 요구 동작 | Native 현재 | Worktrunk (v0.81.0 이상) |
+| --- | --- | --- |
+| 새 브랜치 생성, base 지정 | `git worktree add -b <branch> <path> <remote>/<base>` | `wt switch --create <branch> --base <remote>/<base> --path <path> --no-cd --no-hooks --format=json` |
+| 기존 로컬 브랜치 | `git worktree add <path> <branch>` | `wt switch <branch> --path <path> ...` |
+| 원격 브랜치 추적 | `git worktree add --track -b <branch> <path> <remote>/<branch>` | `wt switch <branch> --path <path> ...` (같은 upstream 설정) |
+| 상태 조회 | `git worktree list --porcelain -z` | `wt list --format=json` (스키마 2) |
+| 브랜치 보존 제거 | `git worktree remove` | `wt remove <branch> --no-delete-branch --foreground --no-hooks --format=json` |
+| dry-run | 없음(SAMSARA 가 계획) | 없음(SAMSARA 가 계획) |
+| 오류 표현 | exit code + stderr | exit code + stderr (구조화 오류 없음) |
+| 로컬 merge | 쓰지 않음 | `wt merge` 있음. 설계 14.10 대로 쓰지 않는다 |
+
+바이너리 이름은 `wt` 와 `git-wt` 다. Windows 에서 `wt` 는 Windows Terminal 과 이름이 겹치므로 `detect()` 의 기본 명령은 Windows 에서 `git-wt` 다. 두 이름 모두 `wt vX.Y.Z` 를 출력한다(v0.83.0 실측). `--version` 출력이 이 형식이 아니면 Worktrunk 로 보지 않는다.
+
+## 판정 코드와 CLI 점검
+
+- `worktrunkDetection.detect({ command, env })` 는 `<command> --version` 만 실행한다. 미설치이거나 Worktrunk 출력이 아니면 `PROVIDER_UNAVAILABLE`, 최소 버전 미만이면 `PROVIDER_VERSION_UNSUPPORTED` 를 `status: 'failed'` 와 함께 돌려준다. 예외를 던지지 않는다.
+- `worktrunkDetection.capabilities(detection)` 는 위 판정표의 키를 돌려준다. 검증 상한보다 새 버전이면 모든 항목이 `unknown` 이다. 실패한 판정이면 모든 항목이 `unsupported` 다.
+- `parseWorktrunkListJson(text)` 는 스키마 2 envelope 만 `ok` 로 받는다. 파싱 실패는 `JSON_PARSE_FAILED`, 그 밖의 형태는 `JSON_SCHEMA_UNSUPPORTED` 다. 사람용 출력을 파싱해 성공을 추정하지 않는다.
+- `hooks/check-cli.mjs` 의 `wt` 최소 버전은 같은 상수 `WORKTRUNK_MIN_VERSION` 을 읽는다. v0.81.0 미만이면 `outdated` 로 기록하고, `git.provider` 가 `worktrunk`·`auto` 일 때 업데이트를 안내한다.
+- 지금은 판정부만 있고 이를 부르는 실행 경로가 없다. Provider 선택과 실행(#210)이 이 결과를 쓴다. 그래서 `wt` 가 없는 환경의 기존 흐름(T01)은 바뀌지 않는다.

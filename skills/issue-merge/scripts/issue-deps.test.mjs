@@ -5,18 +5,19 @@ import { analyzeDependencies, dependencyGraph, transitivePredecessors } from './
 
 /*
  * 이슈 #221. 본문 `## 선행 이슈` 로 의존 그래프를 계산한다.
- * 트래커는 issueLookup 만 흉내 낸다. fails 에 든 번호는 조회 실패, issues 에 없는 번호는 없는 이슈다.
+ * 트래커는 issueLookup 만 흉내 낸다. fails 에 든 번호는 조회 실패, pulls 에 든 번호는 PR, issues 에 없는 번호는 없는 이슈다.
  */
 
 const body = (preds) => `## 배경\n\n설명\n\n## 선행 이슈\n\n${preds.length ? preds.map((n) => `- [ ] [#${n}](https://github.com/o/r/issues/${n}) 제목`).join('\n') : '없음'}\n\n## 후행 이슈\n\n없음\n`;
 
-function fakeTracker(issues, { fails = [] } = {}) {
+function fakeTracker(issues, { fails = [], pulls = [] } = {}) {
   const calls = [];
   return {
     calls,
     issueLookup(n) {
       calls.push(n);
       if (fails.includes(n)) return { error: 'HTTP 502' };
+      if (pulls.includes(n)) return { notIssue: true };
       const issue = issues[n];
       return issue ? { issue: { number: n, labels: [], ...issue } } : { missing: true };
     },
@@ -44,6 +45,13 @@ test('없는 번호를 선행으로 적으면 missing 이고 후행을 막는다
   assert.deepEqual(r.missing, [999]);
   assert.deepEqual(r.unknown, []);
   assert.deepEqual(r.blocked, [{ number: 10, waitingOn: [999] }]);
+  assert.deepEqual(r.ready, []);
+});
+
+test('PR 번호를 선행으로 적으면 missing 과 구분된 notIssue 로 보고되고, 완료로 보지 않아 후행을 막는다(#281)', () => {
+  const r = analyzeDependencies(dependencyGraph(fakeTracker({ 1: closed(), 10: open(1, 272) }, { pulls: [272] }), [10]));
+  assert.deepEqual([r.notIssue, r.missing, r.unknown], [[272], [], []]);
+  assert.deepEqual(r.blocked, [{ number: 10, waitingOn: [272] }]);
   assert.deepEqual(r.ready, []);
 });
 
@@ -92,7 +100,7 @@ test('끝난 이슈의 선행은 따라가지 않아 지난 기록의 순환·�
   assert.deepEqual([reentry.cycles, reentry.ready, reentry.transitive, reentry.edges], [[], [6, 9], { 6: [5], 9: [7] }, 2]);
 });
 
-test('deps 명령은 순환·없는 번호·조회 실패면 exit 2, 아니면 order 를 낸다', async (t) => {
+test('deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 아니면 order 를 낸다', async (t) => {
   const { spawnSync } = await import('node:child_process');
   const { chmodSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -100,8 +108,11 @@ test('deps 명령은 순환·없는 번호·조회 실패면 exit 2, 아니면 o
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-deps-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   spawnSync('git', ['init', '-q'], { cwd: dir });
-  const issues = { 1: closed(), 2: open(1), 3: open(2), 4: open(5), 5: open(4), 6: open(404), 7: open(500) };
-  writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(Object.fromEntries(Object.entries(issues).map(([n, i]) => [n, { number: Number(n), labels: [], ...i }]))));
+  const issues = {
+    1: closed(), 2: open(1), 3: open(2), 4: open(5), 5: open(4), 6: open(404), 7: open(500), 8: open(272),
+    272: { state: 'MERGED', body: 'PR', url: 'https://github.com/o/r/pull/272' },
+  };
+  writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(Object.fromEntries(Object.entries(issues).map(([n, i]) => [n, { number: Number(n), labels: [], url: `https://github.com/o/r/issues/${n}`, ...i }]))));
   writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
 n=$3
 [ "$n" = 500 ] && { echo "HTTP 502" >&2; exit 1; }
@@ -120,5 +131,7 @@ node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error
   assert.equal(deps('4').status, 2);
   assert.deepEqual([deps('6').status, JSON.parse(deps('6').stdout).missing], [2, [404]]);
   assert.deepEqual([deps('7').status, JSON.parse(deps('7').stdout).unknown], [2, [500]]);
+  const pr = JSON.parse(deps('8').stdout);
+  assert.deepEqual([deps('8').status, pr.notIssue, pr.missing, pr.ready], [2, [272], [], []]);
   assert.equal(deps('3', 'abc').status, 1);
 });

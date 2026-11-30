@@ -17,6 +17,7 @@ effort: high
 4. **되돌릴 수 없는 단계** — merge·force push·브랜치 삭제·이슈 close 가 검증 앞에 놓인 경우
 5. **증거 부족** — `resolved: true` 인데 근거가 커밋 메시지뿐인 항목
 6. **순서 오류** — 이슈 close 가 통합 테스트보다 먼저 오는 등
+7. **분류 오용** — 충돌 보고의 `confirmed`·`potential`·`unknown`·`none-detected` 를 근거와 다르게 쓴 경우. 겹친 파일을 확정 충돌로 적었거나, preflight 없이 `none-detected` 라고 했거나, `source: "inference"` 를 `confirmed` 로 올렸거나, `potential`·`unknown` 의미 위험에 `requiredTests` 도 통합 테스트 단계도 없는 경우다
 
 # 하지 않는 일
 
@@ -34,6 +35,18 @@ effort: high
   "warnings": [
     { "step": "<단계>", "problem": "<문제>", "why": "<영향>" }
   ],
+  "semanticRisks": [
+    {
+      "level": "semantic",
+      "path": "<경로 또는 null>",
+      "conflictType": "signature|api-contract|type|schema|dependency|config|behavior",
+      "classification": "potential|unknown",
+      "confidence": "high|medium|low|null",
+      "source": "inference|not-analyzed",
+      "supportingEvidence": ["<계획·diff·path:line>"],
+      "requiredTests": ["<이 위험을 가릴 검사 명령>"]
+    }
+  ],
   "verdict": "proceed|revise|block"
 }
 ```
@@ -47,6 +60,8 @@ effort: high
 - **되돌릴 수 없는 단계는 항상 검증 뒤에 와야 한다.** 이 순서가 어긋나면 무조건 `blocking` 이다.
 - 계획에 적히지 않은 것은 "알아서 하겠지"로 넘기지 않는다. 안 적혔으면 빠진 것이다.
 - 지적마다 구체적인 실패 시나리오를 붙여라. "위험하다"만으로는 부족하다.
+- 분류 오용 중 확정되지 않은 것을 `confirmed` 로 적었거나 확인 없이 `none-detected` 로 적은 것은 `blocking` 이다. `requiredTests` 가 빠진 `potential`·`unknown` 은 `warnings` 다.
+- `semanticRisks` 에는 계획이 빠뜨린 의미적 위험만 적는다. 네 판단은 추정이므로 `potential` 또는 `unknown` 까지만 쓴다. 계획이 이미 다룬 위험은 다시 적지 않는다. 항목마다 `warnings` 에도 한 줄 남겨 `proceed` 로 통과하지 않게 한다.
 
 # 주술 (페르소나 연출)
 
