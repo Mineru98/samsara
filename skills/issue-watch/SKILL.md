@@ -16,15 +16,18 @@ watchdog 은 코드를 고치거나 merge 하지 않는다. 상태를 읽고, �
 - `herdr-orch` 가 버전 라벨(`version:X.Y.Z`) 배치를 진행 중이고, 끝까지 사람 없이 굴러가야 할 때.
 - 오케스트레이터 pane 은 그대로 두고, watchdog 은 다른 tab 에서 띄운다. 같은 pane 에서 돌리지 않는다.
 
-## 띄우기 [미검증: 실제 herdr tab]
+## 띄우기 [검증: 실제 herdr tab, #234]
+
+`herdr-orch` 배치는 `skills/herdr-orch/scripts/watch-tab.sh` 가 아래 절차를 대신하고, 같은 버전 tab 이 이미 있으면 새로 띄우지 않는다. 손으로 띄울 때는 다음과 같다.
 
 ```bash
 R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "watchdog 0.3.13" --no-focus)
 P=<R 의 .result.root_pane.pane_id>
-herdr pane run "$P" "bash <이 스킬 폴더>/scripts/watchdog.sh --repo $PWD --version 0.3.13 --orch orch-0313 --issues 233,234,235"
+herdr pane run "$P" "bash <이 스킬 폴더>/scripts/watchdog.sh --repo $PWD --version 0.3.13 --orch orch-0313 --issues 233,234,235; exit"
 ```
 
 `<이 스킬 폴더>` 는 플러그인 설치 위치의 `skills/issue-watch` 다.
+끝의 `; exit` 때문에 watchdog 이 완료나 오류로 끝나면 셸과 tab 이 함께 사라진다.
 
 ## 인자 [검증]
 
