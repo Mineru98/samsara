@@ -33,7 +33,7 @@
  */
 import {
   mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, cpSync,
-  realpathSync,
+  realpathSync, statSync,
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -383,7 +383,7 @@ function cmdWorktree(number, root, opts) {
   const copied = carryIssueDir(root, finalPath, number);
 
   console.log(result.reused ? `\n✓ 이미 워크트리가 있다: ${finalPath}` : '\n✓ 워크트리 준비 완료');
-  if (copied) console.log(`  ${WORKSPACE_DIR}/${number}/ 를 워크트리로 복사했다 (${copied}개 항목)`);
+  if (copied) console.log(`  ${WORKSPACE_DIR}/${number}/ 를 워크트리로 복사했다 (${copied}개 파일)`);
   console.log(`WORKTREE_PATH=${finalPath}`);
   console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, finalPath)}`);
   console.log(`BRANCH=${branch}`);
@@ -398,21 +398,30 @@ function cmdWorktree(number, root, opts) {
  */
 function carryIssueDir(root, wtPath, number) {
   const src = issueDir(root, number);
-  if (!existsSync(src) || path.resolve(src).startsWith(path.resolve(wtPath))) return 0;
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
+  if (!existsSync(src) || isWithin(src, wtPath) || isWithin(wtPath, src)) return 0;
 
+  // 심볼릭 링크는 따라 들어가지 않고 링크 그대로 옮긴다. 이름이 같은데 한쪽만 폴더면 건드리지 않는다.
   const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
     .filter((entry) => !skip.includes(entry.name))
     .reduce((count, entry) => {
       const source = path.join(from, entry.name);
       const target = path.join(to, entry.name);
-      if (entry.isDirectory()) return count + fill(source, target);
+      if (entry.isDirectory()) {
+        if (existsSync(target) && !statSync(target).isDirectory()) return count;
+        return count + fill(source, target);
+      }
       if (existsSync(target)) return count;
       mkdirSync(to, { recursive: true });
-      cpSync(source, target);
+      cpSync(source, target, { recursive: true });
       return count + 1;
     }, 0);
   return fill(src, dest, ['evidence', 'pure-tree']);
+}
+
+function isWithin(child, parent) {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel === '' || !(rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel));
 }
 
 /* ------------------------------------------------------------------ guard */

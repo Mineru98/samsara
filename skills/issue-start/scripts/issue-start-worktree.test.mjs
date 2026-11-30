@@ -166,7 +166,7 @@ test('T12 .issue/<n>/ 를 복사하되 evidence·pure-tree 는 빼고 기존 파
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
   const dest = path.join(keys(r.out).WORKTREE_PATH, '.issue/7');
-  assert.match(r.out, /\.issue\/7\/ 를 워크트리로 복사했다 \(2개 항목\)/);
+  assert.match(r.out, /\.issue\/7\/ 를 워크트리로 복사했다 \(2개 파일\)/);
   assert.equal(readFileSync(path.join(dest, 'issue.json'), 'utf8'), readFileSync(path.join(src, 'issue.json'), 'utf8'));
   assert.equal(readFileSync(path.join(dest, 'images/1.png'), 'utf8'), 'png');
   assert.equal(readFileSync(path.join(dest, 'plan.md'), 'utf8'), 'branch plan\n');
@@ -338,4 +338,25 @@ test('#294 기존 워크트리를 재사용할 때 dry-run 의 세 키는 실제
   assert.equal(real.code, 0, real.err);
   assert.deepEqual(keys(plan.out), keys(real.out));
   assert.equal(keys(plan.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+});
+
+test('#294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다', (t) => {
+  const f = fixture(t);
+  const src = path.join(f.repo, '.issue/7');
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+
+  mkdirSync(path.join(f.dir, 'shared'));
+  writeFileSync(path.join(f.dir, 'shared/s.txt'), 's\n');
+  symlinkSync(path.join(f.dir, 'shared'), path.join(src, 'linked'));
+  mkdirSync(path.join(src, 'notes'));
+  writeFileSync(path.join(src, 'notes/n.md'), 'n\n');
+  writeFileSync(path.join(dest, 'notes'), 'worktree file\n');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(keys(again.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+  assert.equal(readFileSync(path.join(dest, 'linked/s.txt'), 'utf8'), 's\n');
+  assert.equal(readFileSync(path.join(dest, 'notes'), 'utf8'), 'worktree file\n');
 });
