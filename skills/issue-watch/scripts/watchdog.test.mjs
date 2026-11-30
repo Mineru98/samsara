@@ -10,6 +10,7 @@ const SCRIPT = fileURLToPath(new URL('./watchdog.sh', import.meta.url));
 
 // herdr·gh stub: 데이터는 $STUB_FIX/<파일>, 회차별 덮어쓰기는 $STUB_FIX/r<회차>/<파일>.
 // 회차는 매 점검의 첫 조회인 `herdr agent list` 가 올린다. fail-<키> 파일이 있으면 그 조회가 실패한다.
+// missing-issue-<번호> 가 있으면 그 이슈 상태 조회가 실제 gh 처럼 not found 로 실패한다.
 const STUB_COMMON = `F=\${STUB_FIX:?}
 echo "$(basename "$0") $*" >> "$F/calls.log"
 pick() { r=$(cat "$F/round" 2>/dev/null || echo 0); if [ -e "$F/r$r/$1" ]; then echo "$F/r$r/$1"; else echo "$F/$1"; fi; }
@@ -35,7 +36,9 @@ case "$1 $2" in
   "issue view")
     case "$*" in
       *"--json body"*) out "issue-body-$3" "issue-$3-body";;
-      *) failed "issue-$3" && exit 1; f=$(pick "issue-$3-state"); if [ -e "$f" ]; then cat "$f"; else echo OPEN; fi;;
+      *) failed "issue-$3" && exit 1
+         [ -e "$(pick "missing-issue-$3")" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2; exit 1; }
+         f=$(pick "issue-$3-state"); if [ -e "$f" ]; then cat "$f"; else echo OPEN; fi;;
     esac;;
   "pr list") case "$*" in *merged*) out pr-merged merged.txt;; *) out pr-open prs.txt;; esac;;
   "run list") out run runs.txt;;
@@ -92,6 +95,13 @@ const base = (ctx, extra = []) => [
   '--repo', ctx.repo, '--version', '9.9.9', '--orch', 'orch-1', '--workspace', 'w9', '--interval', '1', ...extra,
 ];
 const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : '');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function within(promise, ms, what) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} 대기 시간 초과 (${ms}ms)`)), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
 
 const OPEN_BATCH = {
   'agents.json': agentsJson('working', [['issue-850', 'blocked']]),
@@ -165,21 +175,46 @@ test('실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 statu
     'r2/agents.json': agentsJson('working', [['issue-860', 'working']]),
     'issues-label.txt': '850:OPEN\n',
   });
+  let child;
   try {
     const env = { ...process.env, STUB_FIX: ctx.fix, PATH: `${ctx.bin}:${process.env.PATH}` };
-    const child = spawn('bash', [SCRIPT, ...base(ctx, ['--interval', '3', '--rounds', '2'])], { env });
-    const exited = new Promise((resolve) => child.on('exit', resolve));
+    child = spawn('bash', [SCRIPT, ...base(ctx, ['--interval', '3', '--rounds', '2'])], { env, stdio: 'ignore' });
+    let ended = null;
+    const exited = new Promise((resolve) => child.on('exit', (code, signal) => { ended = code ?? signal; resolve(code); }));
     const status = path.join(ctx.state, 'status.txt');
-    while (!read(status)) await new Promise((r) => setTimeout(r, 100));
+    await within((async () => {
+      while (!read(status)) {
+        assert.equal(ended, null, `status.txt 를 쓰기 전에 스크립트가 끝남 (exit ${ended})`);
+        await sleep(100);
+      }
+    })(), 20000, 'status.txt');
     const first = read(status);
     assert.doesNotMatch(first, /#860/);
     assert.doesNotMatch(first, /issue-860/);
     writeFileSync(path.join(ctx.state, 'issues.txt'), '#860\n');
-    assert.equal(await exited, 0);
+    assert.equal(await within(exited, 20000, '스크립트 종료'), 0);
     const s = read(status);
     assert.match(s, /^ {2}#860 열림$/m);
     assert.match(s, /^ {2}#850 #860$/m);
     assert.match(s, /issue-860 — 작업 중\(working\)/);
+  } finally {
+    child?.kill();
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+test('issues.txt 파싱: 쉼표·여러 줄·# 접두·--issues 중복은 합치고 잘못된 줄은 버린다', () => {
+  const ctx = setup({ 'agents.json': agentsJson('working'), 'issues-label.txt': '' });
+  try {
+    mkdirSync(ctx.state, { recursive: true });
+    writeFileSync(path.join(ctx.state, 'issues.txt'), '#860, 861\n862,#863\n\tabc\n 850 \n12x\n\n#860\n');
+    const r = run(ctx, base(ctx, ['--issues', '850,#861', '--rounds', '1']));
+    assert.equal(r.status, 0, r.stderr);
+    const s = read(path.join(ctx.state, 'status.txt'));
+    assert.match(s, /^ {2}#850 열림 · #860 열림 · #861 열림 · #862 열림 · #863 열림$/m);
+    assert.match(s, /^조회 오류: 없음$/m);
+    const views = read(path.join(ctx.fix, 'calls.log')).match(/^gh issue view \d+ --json state/gm);
+    assert.equal(views.length, 5);
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }
@@ -224,6 +259,22 @@ test('완료는 오류 없는 조회 2회 연속에서만 선언한다', () => {
   } finally {
     rmSync(done.root, { recursive: true, force: true });
     rmSync(broken.root, { recursive: true, force: true });
+  }
+});
+
+test('추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다', () => {
+  const ctx = setup({ ...DONE_BATCH, 'missing-issue-999': '' });
+  try {
+    const r = run(ctx, base(ctx, ['--issues', '850,999', '--rounds', '5']));
+    assert.equal(r.status, 0, r.stderr);
+    const s = read(path.join(ctx.state, 'status.txt'));
+    assert.match(s, /^ {2}#850 닫힘 · #999 없음\(not found\)$/m);
+    assert.match(s, /^조회 오류: 없음$/m);
+    assert.match(s, /^\[미해결 이슈\].*\n {2}없음$/m);
+    assert.equal(read(path.join(ctx.fix, 'round')).trim(), '2');
+    assert.match(read(path.join(ctx.state, 'DONE')), /^DONE .* v9\.9\.9 /);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
   }
 });
 

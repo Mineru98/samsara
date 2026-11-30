@@ -66,7 +66,7 @@ echo 860 >> .issue/watchdog/issues.txt   # 기본 state-dir 기준
 ## 점검 항목 [검증]
 
 1. herdr 에이전트 상태 — 지정 workspace 의 에이전트만 본다.
-2. 배치 이슈 — 버전 라벨 이슈 + `--issues` 목록 + `<state-dir>/issues.txt`. 조회 실패한 이슈는 미해결로 남긴다.
+2. 배치 이슈 — 버전 라벨 이슈 + `--issues` 목록 + `<state-dir>/issues.txt`. 조회 실패한 이슈는 미해결로 남긴다. GitHub 에 없는 번호는 `없음(not found)` 으로 표시만 하고 미해결·완료 판정에서 뺀다.
 3. 선행 이슈 게이트 — 미해결 이슈 본문의 `## 선행 이슈` 섹션에 있는 `#번호` 가 모두 닫혔으면 착수 가능, 아니면 선행 대기.
 4. 열린 PR · 체크 · merge 상태, 최근 merge 15개, 기준 브랜치 CI 최근 3개.
 5. 워크트리(메인 체크아웃 제외) · `origin/<base>` HEAD · 릴리즈 `vX.Y.Z`.
