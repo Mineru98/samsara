@@ -176,7 +176,7 @@ oha -n 200 -c 10 http://localhost:8180/api/orders | tee .issue/merge/16-21-53-64
 충돌 검증은 PR 을 하나 merge 하고 2절로 base-tree 를 갱신할 때마다 그 PR 에 대해 돌린다. 뒤 PR 이 들어오기 전에 돌려야 실패를 올바른 PR 에 묶을 수 있다. neji 에 넘기는 세 트리는 아래와 같다.
 - merge 결과: 갱신한 뒤의 base-tree HEAD
 - merge 전: 갱신하기 전의 base-tree HEAD (첫 PR 이면 통합 시작 시점의 `origin/<base>`)
-- 브랜치 단독: 1절 `merge --head` 에 넘긴 PR head sha. 단, 그 PR 에 `resolve --continue` 로 base 를 합친 merge 커밋이 있으면 그 커밋의 첫 부모(`<merge 커밋>^1`)를 쓴다. 합친 뒤의 head 에는 base 가 섞여 있어 merge 가 만든 실패가 브랜치 단독에서도 나타난다. 해소 뒤에 추가 커밋이 있으면 base 가 섞이지 않은 커밋을 고를 수 없으므로 브랜치 단독은 `못 돌림` 으로 넘긴다
+- 브랜치 단독: 1절 `merge --head` 에 넘긴 PR head sha. 단, `git rev-list --merges <merge 전>..<head>` 가 비어 있지 않으면(resolve·GitHub "Update branch" 등으로 base 를 합친 커밋이 있으면) 그 head 에는 base 가 섞여 merge 가 만든 실패가 단독에서도 나타난다. base 가 섞이지 않은 커밋을 고르지 않고 브랜치 단독을 `못 돌림` 으로 넘긴다. 표에서 `비교 불가` 가 된다
 
 merge 결과는 base-tree 에서 돌린다. merge 전과 브랜치 단독은 base-tree 를 옮기지 않고 sha 마다 `git worktree add --detach .issue/merge/.verify-<sha> <sha>` 로 임시 워크트리를 만들어 base-tree 와 같은 의존성 설치·빌드 명령을 거친 뒤 돌린다. 끝나면 `git worktree remove --force` 로 지운다. 이 세 워크트리를 neji 에 넘긴다.
 
