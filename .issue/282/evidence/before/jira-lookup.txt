@@ -1,0 +1,3 @@
+hidden (issue security, ACME-7)    -> missing
+nonexistent (ACME-999)             -> missing
+no browse permission (ACME-7)      -> missing
