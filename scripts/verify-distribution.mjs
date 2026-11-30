@@ -2,7 +2,7 @@
 /**
  * verify-distribution.mjs — 설치본 형태의 배포·보안 통합 검사 (#264, 설계 32.1 · GIT-34).
  *
- *   node scripts/verify-distribution.mjs                   git 이 추적하는(또는 무시하지 않는 새) 파일로 플러그인 캐시 사본을 만들어 검사한다
+ *   node scripts/verify-distribution.mjs                   커밋된 HEAD 트리로 플러그인 캐시 사본을 만들어 검사한다(커밋 전 수정은 보지 않는다)
  *   node scripts/verify-distribution.mjs --plugin <dir>    설치된 플러그인 폴더를 그대로 검사한다
  *                                                          (예: ~/.claude/plugins/cache/samsara/samsara/<version>)
  *   --skip-tests   보안 테스트 묶음을 돌리지 않는다. 그 항목은 not-run 으로 남는다
@@ -47,15 +47,16 @@ const GUARD_CASES = [
 
 /* ---------------------------------------------------------------- 설치본 */
 
-export function pluginCacheCopy(work) {
+/** 마켓플레이스가 받는 것은 커밋된 트리다. 커밋하지 않은 수정·새 파일이 검사를 통과시키지 않게 HEAD 를 그대로 푼다. */
+export function pluginCacheCopy(work, ref = 'HEAD') {
   const plugin = path.join(work, 'plugin');
-  const tracked = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (tracked.status !== 0) throw new Error(`git ls-files 실패: ${tracked.stderr}`);
-  for (const rel of tracked.stdout.split('\0').filter(Boolean)) {
-    if (!existsSync(path.join(REPO, rel))) continue;
-    mkdirSync(path.dirname(path.join(plugin, rel)), { recursive: true });
-    cpSync(path.join(REPO, rel), path.join(plugin, rel));
-  }
+  mkdirSync(plugin, { recursive: true });
+  const archive = path.join(work, 'plugin.tar');
+  const a = spawnSync('git', ['archive', '--format=tar', '-o', archive, ref], { cwd: REPO, encoding: 'utf8' });
+  if (a.status !== 0) throw new Error(`git archive ${ref} 실패: ${a.stderr}`);
+  const x = spawnSync('tar', ['-xf', archive, '-C', plugin], { encoding: 'utf8' });
+  if (x.status !== 0) throw new Error(`tar 실패: ${x.stderr}`);
+  rmSync(archive);
   return plugin;
 }
 
@@ -173,6 +174,8 @@ function standaloneImports(ctx) {
 }
 
 const LOAD_ERROR = /ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|ERR_UNSUPPORTED|SyntaxError|does not provide an export|Cannot find module/;
+/** 잡히지 않은 예외의 스택. 사용법을 출력하고 exit 1 로 끝나는 진입점과 로드 중 예외를 가른다. */
+const UNCAUGHT = /^\s+at .+:\d+:\d+\)?$/m;
 
 /** 스킬 단독 설치에서 모든 스크립트를 실제로 불러온다. 진입점 판정이 돌지 않게 argv[1] 은 다른 경로로 둔다. */
 function standaloneLoad(ctx) {
@@ -188,7 +191,9 @@ function standaloneLoad(ctx) {
         cwd, env, encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'],
       });
       const text = `${r.stdout}\n${r.stderr}`;
-      if (r.error || LOAD_ERROR.test(text)) problems.push(`${path.relative(ctx.standalone, file)}: ${(r.error?.message ?? text.match(LOAD_ERROR)?.[0])}`);
+      if (r.error || LOAD_ERROR.test(text) || (r.status !== 0 && UNCAUGHT.test(r.stderr))) {
+        problems.push(`${path.relative(ctx.standalone, file)}: ${r.error?.message ?? text.match(LOAD_ERROR)?.[0] ?? r.stderr.trim().split('\n').find((line) => /Error/.test(line))}`);
+      }
       else loaded += 1;
     }
     for (const file of scriptsOf(skillDir, '.sh')) {
@@ -241,7 +246,7 @@ function guardStandalone(ctx) {
 function isolatedEnv(ctx, name) {
   const home = mkdtempSync(path.join(ctx.work, `${name}-`));
   const env = { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share') };
-  for (const key of Object.keys(env)) if (/^(GH_|GITHUB_|ISSUE_|SAMSARA_|CLAUDE_|CODEX_|GROK_)/.test(key)) delete env[key];
+  for (const key of Object.keys(env)) if (/^(GH_|GITHUB_|GIT_|ISSUE_|SAMSARA_|CLAUDE_|CODEX_|GROK_)/.test(key)) delete env[key];
   return env;
 }
 
@@ -341,7 +346,7 @@ export async function verifyDistribution({ plugin: given, skipTests = false } = 
       }
       results.push({ id: check.id, t: check.t, title: check.title, ...outcome });
     }
-    return { plugin: given ? plugin : `git ls-files 사본 (${REPO})`, platform: process.platform, node: process.version, results };
+    return { plugin: given ? plugin : `HEAD 사본 (${REPO})`, platform: process.platform, node: process.version, results };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -360,6 +365,10 @@ function render(report) {
 
 async function main(argv) {
   const index = argv.indexOf('--plugin');
+  if (index >= 0 && (!argv[index + 1] || argv[index + 1].startsWith('--'))) {
+    console.error('--plugin <설치된 플러그인 폴더> 가 필요합니다');
+    process.exit(2);
+  }
   const report = await verifyDistribution({ plugin: index >= 0 ? argv[index + 1] : undefined, skipTests: argv.includes('--skip-tests') });
   console.log(argv.includes('--json') ? JSON.stringify(report, null, 2) : render(report));
   if (report.results.some((r) => r.status === 'fail')) process.exitCode = 1;

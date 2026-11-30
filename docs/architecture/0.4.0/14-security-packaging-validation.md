@@ -5,7 +5,7 @@
 ## 실행
 
 ```bash
-node scripts/verify-distribution.mjs                    # git 추적 파일로 만든 플러그인 캐시 사본을 검사
+node scripts/verify-distribution.mjs                    # 커밋된 HEAD 로 만든 플러그인 캐시 사본을 검사
 node scripts/verify-distribution.mjs --plugin <dir>     # 설치된 플러그인 폴더를 그대로 검사
 node scripts/verify-distribution.mjs --skip-tests       # 보안 테스트 묶음은 not-run 으로 남긴다
 node scripts/verify-distribution.mjs --json
@@ -13,7 +13,7 @@ node scripts/verify-distribution.mjs --json
 
 fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2단계 태그 직전)에 저장소에서 한 번 돌린다. CI 도입 여부는 #219(R-17)가 정한다. 검사는 임시 폴더와 격리한 `HOME` 에서만 쓰고, `--plugin` 으로 준 폴더는 바꾸지 않는다. 보안 테스트는 대상을 임시 폴더로 복사해 git 저장소로 만든 뒤 그 안에서 돌린다. 설치본에는 `.git` 이 없고 테스트 일부가 git 으로 자기 파일을 고르기 때문이다.
 
-플러그인 캐시 사본은 `git ls-files --cached --others --exclude-standard` 로 고른 파일만 복사한다. 마켓플레이스가 받는 구성과 같고 `node_modules` 는 들어가지 않는다. 스킬 단독 설치는 `skills/<skill>` 폴더만 `~/.claude/skills/<skill>` 자리에 복사한 형태다. 플러그인 루트의 `tools/`, `scripts/`, `hooks/` 가 없다.
+플러그인 캐시 사본은 `git archive HEAD` 로 커밋된 트리를 그대로 푼다. 마켓플레이스가 받는 구성과 같고 `node_modules` 는 들어가지 않는다. 커밋하지 않은 수정과 새 파일은 보지 않으므로 커밋한 뒤 돌린다. 스킬 단독 설치는 `skills/<skill>` 폴더만 `~/.claude/skills/<skill>` 자리에 복사한 형태다. 플러그인 루트의 `tools/`, `scripts/`, `hooks/` 가 없다.
 
 ## 결과 (2026-12-01, linux · node v24.22.1)
 

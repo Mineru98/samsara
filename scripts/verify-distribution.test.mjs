@@ -16,7 +16,7 @@ test('저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌
   }
 });
 
-test('버전 불일치, 스킬 밖 import, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다', async () => {
+test('버전 불일치, 스킬 밖 import, 로드 중 예외, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다', async () => {
   const work = mkdtempSync(path.join(tmpdir(), 'verify-broken-'));
   try {
     const plugin = pluginCacheCopy(work);
@@ -25,6 +25,7 @@ test('버전 불일치, 스킬 밖 import, 빠진 검증기, 깨진 hook 경로�
     edit('skills/issue-review/scripts/issue-review.mjs', (text) => `import '../../issue-start/scripts/issue-common.mjs';\n${text}`);
     edit('hooks/hooks.json', (text) => text.replace('hooks/check-cli.sh', 'hooks/missing.sh'));
     rmSync(path.join(plugin, 'tools/issue-ontology/validate.mjs'));
+    writeFileSync(path.join(plugin, 'skills/issue-watch/scripts/boom.mjs'), 'const settings = null;\nexport const mode = settings.mode;\n');
 
     const report = byId(await verifyDistribution({ plugin, skipTests: true }));
     for (const id of ['manifest-version', 'manifest-paths', 'standalone-imports', 'standalone-load', 'guard-plugin', 'guard-standalone', 'hook']) {
@@ -33,6 +34,7 @@ test('버전 불일치, 스킬 밖 import, 빠진 검증기, 깨진 hook 경로�
     assert.match(report['manifest-version'].detail, /9\.9\.9/);
     assert.match(report['standalone-imports'].detail, /issue-review\/scripts\/issue-review\.mjs: 스킬 밖 import/);
     assert.match(report['guard-plugin'].detail, /기대 ok:true/);
+    assert.match(report['standalone-load'].detail, /issue-watch\/scripts\/boom\.mjs: TypeError/);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
