@@ -1,11 +1,10 @@
-// !!! VENDORED FILE — DO NOT EDIT !!!
-// canonical: tools/issue-tracker.mjs
-// resync   : sh scripts/sync-shared.sh
+// !!! SHARED FILE — 4 byte-identical copies !!!
+// copies: skills/issue-{create,end,merge,start}/scripts/issue-tracker.mjs
+// edit  : change every copy the same way
 /**
  * issue-tracker.mjs — issue-create / issue-start / issue-end / issue-merge 공용 프로바이더 계층.
  *
- * 이 파일이 정본이다. 각 스킬의 scripts/ 아래 사본은 scripts/sync-shared.sh 가 만든다.
- * 사본을 직접 고치지 말고 이 파일을 고친 뒤 sync 를 다시 돌려라.
+ * 네 스킬의 scripts/ 아래에 같은 사본이 있다. 하나를 고치면 나머지 사본도 똑같이 고친다.
  *
  * ## 왜 축이 둘인가
  *
