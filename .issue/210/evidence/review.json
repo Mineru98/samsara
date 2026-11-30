@@ -5,61 +5,45 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "e06fd573e4e449fe367e95f2d491c3438cd20973",
-  "reviewedSha": "87e236fb3d6a83bf6a22e0d13dcdaa5b7ecb0d62",
+  "reviewedSha": "7aac1a1c7229790a8670a6ee5ab8308b7664c602",
   "coverage": {
     "total_files": 11,
     "reviewed_files": 5,
     "skipped_files": [
       {
         "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시). 원본 변경은 tools/shared 에서 검토"
+        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시 한 줄). 원본 변경은 tools/shared 에서 검토"
       },
       {
         "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시)"
+        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시 한 줄)"
       },
       {
         "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시)"
+        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시 한 줄)"
       },
       {
         "path": "skills/issue-merge/scripts/issue-journal.mjs",
-        "reason": "87e236f 에서 tools/shared/issue-journal.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
+        "reason": "7aac1a1 에서 tools/shared/issue-journal.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
       },
       {
         "path": "skills/issue-start/scripts/issue-journal.mjs",
-        "reason": "87e236f 에서 tools/shared/issue-journal.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
+        "reason": "7aac1a1 에서 tools/shared/issue-journal.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
       },
       {
         "path": "skills/issue-start/scripts/worktree-provider.mjs",
-        "reason": "87e236f 에서 tools/shared/worktree-provider.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
+        "reason": "7aac1a1 에서 tools/shared/worktree-provider.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
       }
     ]
   },
   "findings": [
     {
-      "path": "skills/issue-start/scripts/worktree-provider.test.mjs",
-      "start_line": 586,
-      "end_line": 593,
-      "category": "test",
-      "severity": "low",
-      "content": "새 테스트 '제거가 실패해도 브랜치가 사라졌으면 복구 대상으로 알린다' 는 80aa5d4 의 branchLost 수정(tools/shared/worktree-provider.mjs:326-330)을 판별하지 못한다. 가짜 wt 의 delete-branch-fail 모드는 git worktree remove 를 먼저 성공시킨 뒤 branch -D 하고 exit 1 하므로, 실패 시점에 이미 등록·경로가 사라져 findEntry/existsSync 조건만으로 untouched=false → recoveryRequired=true 가 된다. branchLost() 검사를 지워도 이 테스트는 통과한다(git 은 체크아웃된 브랜치 삭제를 거부하므로 '워크트리는 남고 브랜치만 사라진' 상태는 branch -D 로 만들 수 없다). 판별하려면 워크트리를 남긴 채 `git update-ref -d refs/heads/<branch>` 로 ref 만 지우고 exit 1 하는 모드를 쓰고 worktreeRemoved=false·recoveryRequired=true 를 단언해야 한다. 또한 제거 쪽 PROVIDER_TIMEOUT(remove hang) 시나리오 테스트는 여전히 없다."
-    },
-    {
       "path": "skills/issue-start/scripts/issue-start.mjs",
-      "start_line": 596,
-      "end_line": 598,
-      "category": "test",
-      "severity": "low",
-      "content": "medium 지적(시간 초과 시 Journal 이 failed 로 닫힘)은 87e236f 에서 untouched 판정에 !result.recoveryRequired 를 더해 올바르게 해소되었다. 재실행 시 아무것도 관측되지 않으면 classify 가 not-executed → settleOperation 이 recovery-required 를 cancelled 로 닫으므로 재시도도 막히지 않는다. 다만 이 분기를 issue-start 수준에서 고정하는 테스트(Provider timeout 직후 아무 흔적이 없을 때 Journal status=recovery-required, 재실행 시 RECOVERY_HOLD 또는 cancelled 처리)가 issue-start-worktree.test.mjs 에 없다. wtShim 에 hang 모드를 두고 짧은 timeout 으로 회귀 테스트를 추가하길 권한다."
-    },
-    {
-      "path": "skills/issue-start/scripts/issue-start.mjs",
-      "start_line": 556,
+      "start_line": 553,
       "end_line": 557,
       "category": "other",
       "severity": "low",
-      "content": "(재기록, 작성자 결정: 유지) 완료 기준의 '메타데이터' 계약은 Provider postcondition 으로 검증되지 않고 carryIssueDir 결과에 대한 별도 실패 검사도 없다. #294 계약과의 충돌로 되돌린 결정과 Journal completed 시점·재조정 copy-issue-metadata 로 완결성을 지킨다는 근거가 plan.md 4절에 기록되어 있어 수용 가능하다."
+      "content": "(재기록, 작성자 결정: 유지) 완료 기준의 '메타데이터' 계약은 Provider postcondition 으로 검증되지 않고 carryIssueDir 결과(556행)에 대한 별도 실패 검사도 없다. #294 계약과의 충돌로 되돌린 결정과 Journal completed 시점·재조정 pendingMetadata(399행, copy-issue-metadata)로 완결성을 지킨다는 근거가 plan.md 4절에 기록되어 있어 수용 가능하다."
     }
   ]
 }
