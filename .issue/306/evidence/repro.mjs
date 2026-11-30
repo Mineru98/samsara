@@ -161,4 +161,15 @@ syncBuiltinESMExports();
   show('8. 설정 링크 루프 — issue-start base', r, (l) => /ELOOP|SETTINGS_|^\s+at /.test(l));
 }
 
+// 9. #312 설정 lock 폴더 링크 루프 — gh_env.py config set
+{
+  const h = home('py-lockdir');
+  fs.writeFileSync(path.join(h, '.issue', 'settings.json'), '{}');
+  fs.symlinkSync(path.join(tmp, 'lock-b'), path.join(tmp, 'lock-a'));
+  fs.symlinkSync(path.join(tmp, 'lock-a'), path.join(tmp, 'lock-b'));
+  fs.symlinkSync(path.join(tmp, 'lock-a'), path.join(h, '.issue', 'locks'));
+  const r = PYTHON ? run(PYTHON, [path.join(ROOT, 'skills/gh-setup/scripts/gh_env.py'), 'config', 'set', 'terminals', 'kitty'], { env: { ...process.env, HOME: h } }) : { code: null, out: 'python 없음', ms: 0 };
+  show('9. #312 lock 폴더 링크 루프 — gh_env.py config set', r, (l) => /Traceback|Error|✗/.test(l));
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });

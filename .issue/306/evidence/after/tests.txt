@@ -1,6 +1,7 @@
-# PATH 에 pwsh 7.4.6 을 둔 전체 테스트 (69b0aea)
+# PATH 에 pwsh 7.4.6 을 둔 전체 테스트 (6afa190)
 node --test tools/shared/*.test.mjs skills/*/scripts/*.test.mjs hooks/*.test.mjs scripts/*.test.mjs
-ℹ tests 531
+ℹ tests 532
 ℹ pass 531
-ℹ fail 0
+ℹ fail 1
 ℹ skipped 0
+실패 1건: skills/issue-watch/scripts/watchdog.test.mjs '1회 점검' 의 경과 시간 단언(0분 0초 기대, 0분 1초). 이 브랜치가 바꾸지 않은 파일이며 단독 재실행 3회 모두 8/8 통과.
