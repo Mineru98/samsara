@@ -15,7 +15,7 @@ herdr-orch 오케스트레이터가 issue-merge 6단계 일괄 승인을 자동�
 | 재질문: 이전 질문은 스크롤로 사라지고 이전 블록만 남음 | **AUTO** | NEEDS (블록 밖 줄) |
 | 질문 뒤에 MERGE-BATCH 줄 | **AUTO** | NEEDS (블록 밖 줄) |
 
-원본: [before/repro.txt](before/repro.txt) · [after/repro.txt](after/repro.txt) · [repro.mjs](repro.mjs)
+원본: [before/repro.txt](https://github.com/Mineru98/samsara/blob/main/.issue/276/evidence/before/repro.txt) · [after/repro.txt](https://github.com/Mineru98/samsara/blob/main/.issue/276/evidence/after/repro.txt) · [repro.mjs](https://github.com/Mineru98/samsara/blob/main/.issue/276/evidence/repro.mjs)
 
 ## 변경 파일
 
@@ -28,9 +28,9 @@ herdr-orch 오케스트레이터가 issue-merge 6단계 일괄 승인을 자동�
 | --- | ---: | ---: |
 | `node --test skills/herdr-orch/scripts/handle.test.mjs` | 39/39 | **47/47** |
 
-- 새 테스트를 수정 전 `handle.sh` 에 돌리면 5건이 실패합니다(새 NEEDS 4건과 사유 문구 1건). 원본: [before/test.txt](before/test.txt) · [after/test.txt](after/test.txt)
+- 새 테스트를 수정 전 `handle.sh` 에 돌리면 5건이 실패합니다(새 NEEDS 4건과 사유 문구 1건). 원본: [before/test.txt](https://github.com/Mineru98/samsara/blob/main/.issue/276/evidence/before/test.txt) · [after/test.txt](https://github.com/Mineru98/samsara/blob/main/.issue/276/evidence/after/test.txt)
 - gawk `C.UTF-8` / `C` 로케일과 mawk 에서 47/47 통과. 처음 구현의 멀티바이트 대괄호 정규식이 C 로케일에서 `⏺` 줄을 틈으로 받던 문제를 alternation 으로 바꿔 막았습니다.
-- 코드 리뷰 2회. 1차 high 1건(틈 허용이 넓어 `issue-merge 6단계` 언급 문장·`✔` 줄로 이전 블록이 통과)은 틈을 질문 화면 모양으로 좁히고 회귀 테스트 3건으로 고쳤습니다. 2차는 critical 0 / high 0 / medium 0 / low 2. 결과: [review.json](review.json)
+- 코드 리뷰 2회. 1차 high 1건(틈 허용이 넓어 `issue-merge 6단계` 언급 문장·`✔` 줄로 이전 블록이 통과)은 틈을 질문 화면 모양으로 좁히고 회귀 테스트 3건으로 고쳤습니다. 2차는 critical 0 / high 0 / medium 0 / low 2. 결과: [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/276/evidence/review.json)
 
 ## 남은 이슈
 
