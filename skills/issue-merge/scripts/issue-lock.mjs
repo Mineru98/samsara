@@ -15,6 +15,9 @@
  *   withLocks([{ scope: 'issue', id: 202 }, { scope: 'shared-settings' }], () => {
  *     ...짧은 공유 상태 변경...
  *   }, { operation: 'issue-start worktree' });
+ *
+ * brief: true 는 콜백이 짧고 자식 프로세스를 띄우지 않는다는 선언이다(설정 쓰기). token 을 자식에게 물려주지 않으므로
+ * 소유자가 죽으면 자식 스캔 없이 회수한다. 자식 스캔이 없는 비 Linux 에서도 회수되는 이유다(#301).
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawnSync } from 'node:child_process';
@@ -48,11 +51,16 @@ let exitHookInstalled = false;
 
 export class LockError extends Error {
   constructor(code, detail) {
-    super(`${code}: ${detail.scope}${detail.id ? ` ${detail.id}` : ''} (${detail.path})`);
+    super(`${code}: ${detail.scope}${detail.id ? ` ${detail.id}` : ''} (${detail.path})${code === 'LOCK_OWNER_UNKNOWN' ? unknownOwnerHint(detail) : ''}`);
     this.name = 'LockError';
     this.code = code;
     Object.assign(this, detail);
   }
+}
+
+function unknownOwnerHint({ owner, path: file, claim }) {
+  const who = claim ? '회수 claim 을 잡은 프로세스' : owner ? `pid ${owner.pid} @ ${owner.host}` : '기록을 읽을 수 없는 소유자';
+  return ` — 소유자(${who})를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 ${claim ?? file} 를 지우고 다시 실행한다.`;
 }
 
 /** 로컬 저장소 식별자. linked worktree 는 같은 값, 다른 clone 은 다른 값이 나온다. */
@@ -71,7 +79,7 @@ export function lockPath(key, opts = {}) {
  * keys 를 고정 순서로 모두 잡고 fn 을 실행한 뒤 역순으로 놓는다.
  * fn 이 Promise 를 돌려주면 settle 된 뒤에 놓는다.
  *
- * opts: cwd, home, operation, timeoutMs(기본 10000), pollMs(기본 50)
+ * opts: cwd, home, operation, timeoutMs(기본 10000), pollMs(기본 50), brief
  */
 export function withLocks(keys, fn, opts = {}) {
   const ordered = orderKeys(keys, opts);
@@ -177,6 +185,7 @@ function acquire(key, opts, started, deadline) {
     startToken: processStart(process.pid)?.token ?? null,
     acquiredAt: new Date().toISOString(),
     token: randomUUID(),
+    ...(opts.brief ? { brief: true } : {}),
   };
   const temp = `${key.path}.${record.token}.tmp`;
   fs.writeFileSync(temp, JSON.stringify(record), { flag: 'wx', mode: 0o600 });
@@ -185,12 +194,14 @@ function acquire(key, opts, started, deadline) {
     for (;;) {
       if (tryLink(temp, key.path)) {
         try {
+          // 기록은 대기 전에 썼다. 파일 시각을 잡은 순간으로 맞춰야 brief 대기자가 오래된 lock 을 가린다.
+          fs.utimesSync(key.path, new Date(), new Date());
           removeLeftovers(key.path, temp);
         } catch (error) {
           removeIfExists(key.path);
           throw error;
         }
-        markChildren(record.token);
+        markChildren(record.token, opts.brief);
         return { ...key, token: record.token };
       }
 
@@ -214,7 +225,8 @@ function acquire(key, opts, started, deadline) {
       }
 
       const now = Date.now();
-      if (now >= deadline) {
+      // brief lock 은 기한보다 오래 쥐지 않는다. 그보다 오래된 확인 불가 소유자는 기다려도 풀리지 않는다.
+      if (now >= deadline || (state === 'unknown' && opts.brief && heldLongerThan(key.path, deadline - started))) {
         throw new LockError(state === 'unknown' ? 'LOCK_OWNER_UNKNOWN' : 'LOCK_TIMEOUT', {
           scope: key.scope, id: key.id, path: key.path, owner: owner.corrupt ? null : owner, ownerState: state, waitedMs: now - started, claim,
         });
@@ -223,6 +235,14 @@ function acquire(key, opts, started, deadline) {
     }
   } finally {
     removeIfExists(temp);
+  }
+}
+
+function heldLongerThan(file, ms) {
+  try {
+    return Date.now() - fs.statSync(file).mtimeMs > ms;
+  } catch {
+    return false;
   }
 }
 
@@ -313,10 +333,12 @@ function throwFirst(errors) {
   if (errors.length > 0) throw errors[0];
 }
 
-/** 이 lock 을 쥔 동안 띄운 자식이 lock token 을 물려받게 한다. */
-function markChildren(token) {
-  const owners = (process.env[OWNER_ENV] ?? '').split(',').filter(Boolean);
-  process.env[OWNER_ENV] = [...owners, token].join(',');
+/** 이 lock 을 쥔 동안 띄운 자식이 lock token 을 물려받게 한다. brief lock 은 자식을 띄우지 않으므로 물려주지 않는다. */
+function markChildren(token, brief) {
+  if (!brief) {
+    const owners = (process.env[OWNER_ENV] ?? '').split(',').filter(Boolean);
+    process.env[OWNER_ENV] = [...owners, token].join(',');
+  }
   if (exitHookInstalled) return;
   exitHookInstalled = true;
   process.on('exit', () => { releaseAll([...live]); });
@@ -369,6 +391,7 @@ function judgeOwner(owner) {
 }
 
 function afterOwnerGone(owner, state) {
+  if (owner.brief === true) return state;
   const children = childrenAlive(owner.token);
   if (children === null) return 'unknown';
   return children ? 'child-alive' : state;

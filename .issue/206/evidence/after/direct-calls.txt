@@ -1,0 +1,23 @@
+# after — 99ab4b5 (feat/206), direct calls without phase
+
+## 1. merge --pr 42 --head <sha> without approval record
+exit: 3
+holdCode: MERGE_APPROVAL_REQUIRED
+state-changing gh calls: (none)
+
+## 2. close --issue 7 without approval record
+exit: 3
+holdCode: CLOSE_APPROVAL_REQUIRED
+state-changing gh calls: (none)
+
+## 3. cleanup --force on a worktree whose PR is open and issue is open, without approval record
+exit: 3
+holdCode: CLEANUP_APPROVAL_REQUIRED
+state-changing gh calls: (none)
+worktree still exists: true
+
+## 4. merge when gh pr checks fails (lookup error)
+exit: 3
+holdCode: MERGE_APPROVAL_REQUIRED
+state-changing gh calls: (none)
+

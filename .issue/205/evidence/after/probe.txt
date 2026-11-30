@@ -1,0 +1,141 @@
+probe /home/mineru/Documents/Github/samsara-issue-205/skills/issue-start/scripts/issue-start.mjs
+recovery 모듈: 있음
+
+S1 브랜치 생성 후 SIGKILL
+    중단 실행: exit=signal SIGKILL
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=0 path=false
+    metadata=false journal=[running]
+    재실행: exit=7
+      RECOVERY=20261130T194620499Z-62c63a5e partially-executed retryable=true action=attach-worktree
+      RECOVERY_HOLD=1
+      ✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+    재실행 --recover: exit=0
+      RECOVERY=20261130T194620499Z-62c63a5e partially-executed retryable=true action=attach-worktree
+      ✓ 워크트리 준비 완료
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[completed(RECOVERED), completed]
+
+S2 worktree add 후 SIGKILL
+    중단 실행: exit=signal SIGKILL
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[running]
+    재실행: exit=7
+      RECOVERY=20261130T194620855Z-fc30521b partially-executed retryable=true action=copy-issue-metadata
+      RECOVERY_HOLD=1
+      ✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+    재실행 --recover: exit=0
+      RECOVERY=20261130T194620855Z-fc30521b partially-executed retryable=true action=copy-issue-metadata
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[completed(RECOVERED)]
+
+S3 메타데이터 복사 전 SIGKILL
+    중단 실행: exit=signal SIGKILL
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[running]
+    재실행: exit=7
+      RECOVERY=20261130T194621148Z-bd7817c3 partially-executed retryable=true action=copy-issue-metadata
+      RECOVERY_HOLD=1
+      ✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+    재실행 --recover: exit=0
+      RECOVERY=20261130T194621148Z-bd7817c3 partially-executed retryable=true action=copy-issue-metadata
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[completed(RECOVERED)]
+
+S4 브랜치 생성 후 중단, 다른 주체가 브랜치에 커밋
+    중단 실행: exit=signal SIGKILL
+    외부 커밋 7049b9d
+    재실행: exit=7
+      RECOVERY=20261130T194621461Z-875f6507 externally-modified retryable=false action=inspect
+      RECOVERY_HOLD=1
+      ✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+    재실행 --recover: exit=7
+      RECOVERY=20261130T194621461Z-875f6507 externally-modified retryable=false action=inspect
+      RECOVERY_HOLD=1
+      ✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+    재실행 --recover(직접): exit=7
+      RECOVERY=20261130T194621461Z-875f6507 externally-modified retryable=false action=inspect
+      RECOVERY_HOLD=1
+      ✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+    브랜치 HEAD 유지=true
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=0 path=false
+    metadata=false journal=[recovery-required(EXTERNALLY_MODIFIED)]
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=0 path=false
+    metadata=false journal=[recovery-required(EXTERNALLY_MODIFIED)]
+
+S5 worktree add 후 중단, 사용자가 워크트리 파일 수정(dirty)
+    중단 실행: exit=signal SIGKILL
+    재실행: exit=7
+      RECOVERY=20261130T194621801Z-43c25ebb externally-modified retryable=false action=inspect
+      RECOVERY_HOLD=1
+      ✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+    재실행 --recover: exit=7
+      RECOVERY=20261130T194621801Z-43c25ebb externally-modified retryable=false action=inspect
+      RECOVERY_HOLD=1
+      ✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+    재실행 --recover(직접): exit=7
+      RECOVERY=20261130T194621801Z-43c25ebb externally-modified retryable=false action=inspect
+      RECOVERY_HOLD=1
+      ✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+    사용자 변경 보존=true
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[recovery-required(EXTERNALLY_MODIFIED)]
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[recovery-required(EXTERNALLY_MODIFIED)]
+
+S6 worktree add 후 중단, 재실행 때 git status 조회 실패
+    중단 실행: exit=signal SIGKILL
+    재실행(status 실패): exit=7
+      RECOVERY=20261130T194622180Z-864987ef unknown-state retryable=false action=inspect
+      RECOVERY_HOLD=1
+      ✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[running]
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[running]
+
+S7 worktree add 후 SIGTERM
+    중단 실행: exit=signal SIGTERM
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[running]
+    재실행: exit=7
+      RECOVERY=20261130T194622410Z-0ba3d6fd partially-executed retryable=true action=copy-issue-metadata
+      RECOVERY_HOLD=1
+      ✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+    재실행 --recover: exit=0
+      RECOVERY=20261130T194622410Z-0ba3d6fd partially-executed retryable=true action=copy-issue-metadata
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[completed(RECOVERED)]
+
+S8 생성 완료 뒤 completed 기록 실패로 interrupted(PROCESS_EXITED) 가 남음
+    정상 생성: exit=0
+      ✓ 워크트리 준비 완료
+      WORKTREE_PATH=<tmp>/repo-issue-129
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[interrupted(PROCESS_EXITED)]
+    재실행: exit=0
+      RECOVERY=20261130T194622786Z-be351b15 already-completed retryable=false action=none
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[completed(RECONCILED)]
+
+S9 checkpoint ref 전송
+    생성 refs/samsara/checkpoints/129/probe-op
+    git push: exit=0 원격 refs/samsara=없음
+    git push --all: exit=0 원격 refs/samsara=없음
+    git push --mirror: exit=0 원격 refs/samsara=refs/samsara/checkpoints/129/probe-op

@@ -1,0 +1,23 @@
+## 1. 손상 사용자 설정에서 issue-create mode
+exit=1 lines=1 stack=0
+✗ SETTINGS_CORRUPT: <tmp>/home/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+
+## 2. 세 스킬이 읽는 저장소 설정 (git.baseBranch)
+주 체크아웃:
+  common=trunk | review=BASE=trunk | version=trunk
+linked worktree:
+  common=trunk | review=BASE=trunk | version=trunk
+worktree 하위 폴더:
+  common=trunk | review=BASE=trunk | version=trunk
+bare 주 저장소의 워크트리 b1 에서 writeProjectSettings 로 기록(trunk) 후:
+ b1:
+  common=trunk | review=BASE=trunk | version=trunk
+ b2:
+  common=trunk | review=BASE=trunk | version=trunk
+
+## 3. 손상 저장소 설정에서 issue-review·issue-version
+review exit=1 ✗ SETTINGS_CORRUPT: <tmp>/main/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+version exit=1 ✗ SETTINGS_CORRUPT: <tmp>/main/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+
+## 4. gh-env.sh 폴백: 확인 뒤 다른 프로세스가 만든 설정
+worktree 키 보존: 1

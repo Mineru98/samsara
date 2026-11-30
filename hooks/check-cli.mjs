@@ -176,7 +176,7 @@ function describe(tool, record) {
  * 세션마다 기록하고 issue-*·gh-setup 도 같은 파일을 쓰므로, 공유 설정 저장(lock + 임시 파일 rename)으로 cli 키만 바꾼다.
  * 쓰기 실패(권한·디스크·Windows 잠금)는 가이드를 막지 않도록 결과로 돌려준다.
  *
- * @returns {'written' | 'corrupt' | 'unwritable' | 'stranded'}  stranded: 기록도 못 했고 임시 파일도 지우지 못했다
+ * @returns {'written' | 'corrupt' | 'locked' | 'unwritable' | 'stranded'}  stranded: 기록도 못 했고 임시 파일도 지우지 못했다
  */
 function recordResults(records) {
   try {
@@ -184,9 +184,16 @@ function recordResults(records) {
     return 'written';
   } catch (error) {
     if (error instanceof SettingsError && error.code === 'SETTINGS_CORRUPT') return 'corrupt';
+    if (error?.code === 'LOCK_OWNER_UNKNOWN') {
+      lockedFile = error.claim ?? error.path;
+      return 'locked';
+    }
     return leftoverTemp() ? 'stranded' : 'unwritable';
   }
 }
+
+/** 소유자를 확인할 수 없어 남은 설정 lock. */
+let lockedFile = null;
 
 /** 이 프로세스가 쓰다 남긴 임시 파일. */
 function leftoverTemp() {
@@ -201,6 +208,7 @@ function recordNote(recorded) {
   return {
     written: `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
     corrupt: `! ${SETTINGS_PATH} 의 JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다.`,
+    locked: `! 설정 lock 을 잡은 프로세스를 확인할 수 없어 점검 결과를 기록하지 않았습니다. 그 프로세스가 끝났다면 ${lockedFile} 를 지우세요.`,
     unwritable: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.`,
     stranded: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았고, 임시 파일 ${leftoverTemp()} 도 지우지 못했습니다.`,
   }[recorded];
@@ -259,6 +267,7 @@ function main() {
       return status === 'outdated' ? `${tool.name} ${version} < ${tool.min}` : `${tool.name} 미설치`;
     });
     if (recorded === 'corrupt') problems.push('settings.json 이 깨져 기록 못 함');
+    if (recorded === 'locked') problems.push(`남은 설정 lock ${lockedFile} 때문에 기록 못 함`);
     if (recorded === 'unwritable' || recorded === 'stranded') problems.push('settings.json 에 쓸 수 없어 기록 못 함');
     console.error(
       `[samsara] CLI 점검: ${problems.join(', ')}. 설치 안내는 sh "${ENTRY}" 를 직접 실행해 확인하세요 (기록: ${SETTINGS_PATH} 의 cli 키)`,

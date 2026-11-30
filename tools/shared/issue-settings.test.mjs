@@ -132,6 +132,31 @@ test('issue-common 의 쓰기 함수도 손상된 파일을 덮지 않는다', (
   assert.equal(fs.readFileSync(s.project, 'utf8'), broken);
 });
 
+test('자식 스캔이 없는 플랫폼에서도 설정 쓰기 도중 죽은 프로세스의 lock 은 다음 쓰기가 바로 회수한다', async (t) => {
+  const s = sandbox(t);
+  const asDarwin = ['--import', `data:text/javascript,Object.defineProperty(process,'platform',{value:'darwin'})`];
+  const inside = path.join(s.dir, 'inside');
+  const child = spawn(process.execPath, [...asDarwin, '--input-type=module', '-e', `
+    const fs = await import('node:fs');
+    const m = await import(${JSON.stringify(SETTINGS_URL)});
+    m.updateSettingsFile(${JSON.stringify(s.user)}, () => {
+      fs.writeFileSync(${JSON.stringify(inside)}, '');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000);
+      return {};
+    }, [{ scope: 'global-user-settings' }], { home: ${JSON.stringify(s.home)} });`], { env: s.env, stdio: 'ignore' });
+  while (!fs.existsSync(inside)) await new Promise((resolve) => setTimeout(resolve, 20));
+  child.kill('SIGKILL');
+  await new Promise((resolve) => child.on('exit', resolve));
+
+  const r = spawnSync(process.execPath, [...asDarwin, '--input-type=module', '-e', `
+    const m = await import(${JSON.stringify(SETTINGS_URL)});
+    m.updateSettingsFile(${JSON.stringify(s.user)}, { after: 'crash' }, [{ scope: 'global-user-settings' }], { home: ${JSON.stringify(s.home)}, timeoutMs: 0 });`], { env: s.env, encoding: 'utf8' });
+
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(json(s.user).after, 'crash');
+  assert.deepEqual(fs.readdirSync(path.join(s.home, '.issue', 'locks')), []);
+});
+
 test('쓰기 도중 프로세스를 죽여도 파일은 이전 내용 또는 새 내용이고, 남은 임시 파일은 다음 쓰기가 치운다', async (t) => {
   const s = sandbox(t);
   const size = 8 * 1024 * 1024;
