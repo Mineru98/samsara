@@ -11,7 +11,7 @@
  * Worktrunk(`wt`)는 아직 판정부만 있다. 어떤 버전이 무엇을 지원하는지는
  * docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이 근거다.
  */
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
 
@@ -27,6 +27,9 @@ function canonical(p) {
     return abs;
   }
 }
+
+/** 깨진 심볼릭 링크도 자리를 차지한 것으로 본다. `git worktree add` 가 그렇게 판정한다. */
+const occupied = (p) => Boolean(lstatSync(p, { throwIfNoEntry: false }));
 
 const refExists = (root, ref) => git(['show-ref', '--verify', '--quiet', ref], { cwd: root }).code === 0;
 
@@ -100,6 +103,7 @@ function resolveMode(root, remote, branch) {
 /**
  * 무엇을 만들지 정한다. 읽기만 한다.
  * 기존 워크트리가 있으면 요청 경로가 달라도 그 워크트리를 쓴다.
+ * `pathExists` 는 `create` 가 PATH_EXISTS 로 멈출 상태인지다. `create` 는 실행 직전에 다시 확인한다.
  */
 function planCreate({ repositoryRoot, remote, branch, baseRef, worktreePath }) {
   const existing = list({ repositoryRoot }).find((e) => e.branch === branch) ?? null;
@@ -111,6 +115,7 @@ function planCreate({ repositoryRoot, remote, branch, baseRef, worktreePath }) {
     baseRef,
     worktreePath,
     existingPath: existing?.path ?? null,
+    pathExists: !existing && occupied(worktreePath),
     creationMode: existing ? 'existing-worktree' : resolveMode(repositoryRoot, remote, branch),
   };
 }
@@ -156,7 +161,7 @@ function create(plan, { beforeCreate } = {}) {
   if (plan.creationMode === 'existing-worktree') {
     return verify(plan.existingPath, { reused: true });
   }
-  if (existsSync(plan.worktreePath)) {
+  if (occupied(plan.worktreePath)) {
     return result({ errorCode: 'PATH_EXISTS', detail: `경로가 이미 존재한다: ${plan.worktreePath}` });
   }
 

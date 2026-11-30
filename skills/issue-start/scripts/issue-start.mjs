@@ -40,13 +40,12 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
   git, fail, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
-  remoteBranchExists, isIgnored,
+  remoteBranchExists, isIgnoredWithBlock, hasIgnoreBlock,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
   getDefaultBaseBranch, setDefaultBaseBranch, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
-  IGNORE_MARKER,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -318,14 +317,10 @@ function cmdWorktree(number, root, opts) {
     // children 은 워크트리 사본이 부모 저장소 안에 생긴다.
     // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
     if (layout === 'children') {
-      if (persist) ensureIgnoreBlock(root);
       const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
-      const gitignore = path.join(root, '.gitignore');
-      const blockPending = !persist
-        && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
-      if (blockPending) {
-        console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
-      } else if (!isIgnored(root, probe)) {
+      if (persist) ensureIgnoreBlock(root);
+      else if (!hasIgnoreBlock(root)) console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
+      if (!isIgnoredWithBlock(root, probe)) {
         fail(
           `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
           + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
@@ -343,7 +338,13 @@ function cmdWorktree(number, root, opts) {
     `  워크트리: ${wtPath}${plan.existingPath ? ` (이미 ${plan.existingPath} 에 연결됨)` : ''}`,
   ].join('\n'));
 
+  const pathTaken = () => {
+    console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
+    process.exit(1);
+  };
+
   if (opts.dryRun) {
+    if (plan.pathExists) pathTaken();
     console.log('\n(dry-run) 아무것도 생성하지 않았다.');
     console.log(`WORKTREE_PATH=${wtPath}`);
     console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, wtPath)}`);
@@ -356,10 +357,7 @@ function cmdWorktree(number, root, opts) {
       if (creationMode === 'new-branch' && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
     },
   });
-  if (result.errorCode === 'PATH_EXISTS') {
-    console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
-    process.exit(1);
-  }
+  if (result.errorCode === 'PATH_EXISTS') pathTaken();
   if (result.status !== 'ok') fail(result.detail);
 
   if (result.reused) {
