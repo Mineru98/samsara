@@ -112,7 +112,7 @@ test('deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 
     1: closed(), 2: open(1), 3: open(2), 4: open(5), 5: open(4), 6: open(404), 7: open(500), 8: open(272),
     272: { state: 'MERGED', body: 'PR', url: 'https://github.com/o/r/pull/272' },
   };
-  writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(Object.fromEntries(Object.entries(issues).map(([n, i]) => [n, { number: Number(n), labels: [], ...i }]))));
+  writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(Object.fromEntries(Object.entries(issues).map(([n, i]) => [n, { number: Number(n), labels: [], url: `https://github.com/o/r/issues/${n}`, ...i }]))));
   writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
 n=$3
 [ "$n" = 500 ] && { echo "HTTP 502" >&2; exit 1; }

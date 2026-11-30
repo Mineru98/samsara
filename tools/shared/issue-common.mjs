@@ -492,8 +492,17 @@ function sectionIssueNumbers(body, title) {
   return numbers;
 }
 
-/** 트래커 이슈가 끝났는지. 닫혔거나 `status:close` 라벨이면 끝난 것이다. */
+/** gh issue view 는 PR 번호도 실패 없이 읽는다. 이슈와는 url 이 /pull/N 으로 끝나는 것만 다르다. */
+export function isPullRequestUrl(url) {
+  return /\/pull\/\d+$/.test(String(url ?? ''));
+}
+
+/**
+ * 트래커 이슈가 끝났는지. 닫혔거나 `status:close` 라벨이면 끝난 것이다.
+ * PR 번호는 이슈가 아니므로 merge 했든 merge 없이 닫혔든 끝난 선행으로 보지 않는다.
+ */
 export function isIssueDone(issue) {
+  if (isPullRequestUrl(issue?.url)) return false;
   return String(issue?.state ?? '').toUpperCase() === 'CLOSED'
     || (issue?.labels ?? []).some((label) => (label?.name ?? label) === 'status:close');
 }
@@ -542,7 +551,9 @@ export function dependencyGraph(tracker, roots) {
     if (graph.has(n)) continue;
     const found = tracker.issueLookup(n);
     if (!found.issue) {
-      const status = found.missing ? 'missing' : found.notIssue ? 'not-issue' : 'unknown';
+      let status = 'unknown';
+      if (found.missing) status = 'missing';
+      else if (found.notIssue) status = 'not-issue';
       graph.set(n, { status, predecessors: [] });
       continue;
     }

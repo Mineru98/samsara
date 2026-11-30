@@ -32,7 +32,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
-  isStatusLabel, resolveStatus, STATUS_LABELS,
+  isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
 } from './issue-common.mjs';
 
 export const PROVIDERS = ['github', 'jira'];
@@ -217,9 +217,7 @@ function githubTracker(root, cfg) {
       }
       try {
         const issue = JSON.parse(r.out);
-        // gh issue view 는 PR 번호도 실패 없이 읽고 state 를 MERGED 로 준다. url 만 /pull/ 로 다르다.
-        if (/\/pull\/\d+/.test(issue.url ?? '')) return { notIssue: true };
-        return { issue: normalize(issue) };
+        return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
       } catch {
         return { error: 'gh 출력이 JSON 이 아님' };
       }

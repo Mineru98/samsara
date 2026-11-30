@@ -44,7 +44,7 @@ import {
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
-  setTerminalTitle, predecessorNumbers, isIssueDone, readProjectSettings, writeProjectSettings,
+  setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
   getDefaultBaseBranch, setDefaultBaseBranch, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
   IGNORE_MARKER,
 } from './issue-common.mjs';
@@ -123,6 +123,10 @@ export function readyFact(issue, tracker) {
     if (!pred) {
       console.error(`! 선행 이슈 #${n} 조회 실패로 ready 판정을 생략합니다.`);
       return { readyChecked: false };
+    }
+    if (isPullRequestUrl(pred.url)) {
+      console.error(`! 선행 #${n} 은 이슈가 아닌 PR 번호입니다. merge·닫힘과 무관하게 끝난 선행으로 보지 않습니다.`);
+      return { readyChecked: true, ready: false };
     }
     if (!isIssueDone(pred)) {
       console.error(`! 선행 이슈 #${n} 이 아직 끝나지 않았습니다.`);

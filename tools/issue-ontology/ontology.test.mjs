@@ -189,3 +189,12 @@ test('start ready follows predecessor issues read from the tracker', () => {
   const broken = { issueView: (n) => (n === 15 ? null : states[n]) };
   assert.deepEqual(readyFact({ body }, broken), { readyChecked: false });
 });
+
+test('start ready does not treat a predecessor PR number as done, merged or closed without merge (#281)', () => {
+  const body = '## 선행 이슈\n\n- [ ] #12\n- [ ] #58\n';
+  const issue12 = { state: 'CLOSED', labels: [], url: 'https://github.com/o/r/issues/12' };
+  for (const state of ['CLOSED', 'MERGED']) {
+    const tracker = { issueView: (n) => (n === 12 ? issue12 : { state, labels: [], url: 'https://github.com/o/r/pull/58' }) };
+    assert.deepEqual(readyFact({ body }, tracker), { readyChecked: true, ready: false }, state);
+  }
+});
