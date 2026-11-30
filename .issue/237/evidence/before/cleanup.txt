@@ -1,0 +1,23 @@
+$ cleanup --dry-run
+{
+  "dryRun": true,
+  "worktree": "<tmp>/wt",
+  "branch": "feat/185-x",
+  "issue": "185",
+  "issueState": "CLOSED",
+  "prState": "MERGED",
+  "dirty": [],
+  "autoProceed": true,
+  "auto": true,
+  "askReasons": []
+}
+$ cleanup
+{
+  "worktreeRemoved": true,
+  "reason": null,
+  "branchDeleted": true,
+  "note": "evidence/issue-* 브랜치와 원격 브랜치는 증거 URL 이 의존하므로 여기서 지우지 않습니다."
+}
+$ git branch --list feat/185-x
+$ git ls-remote origin refs/heads/feat/185-x
+<sha>	refs/heads/feat/185-x

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 237,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "561112d48c4f30980c84d92c4792d4a63000afb9",
+  "reviewedSha": "b8a2127ead1c1a0b9b126c9932d94e592f350f7b",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 745,
+      "end_line": 746,
+      "category": "bug",
+      "severity": "low",
+      "content": "Real-run cleanup only evaluates the remote when --branch is passed (dry-run falls back to currentBranch(wt)). Without --branch the output is remoteBranchDeleted:false with remoteBranchReason:null, so the remote branch is silently kept with no reason, contrary to the 'report the reason' criterion. Set a reason such as 'no --branch given' in that case."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 685,
+      "end_line": 687,
+      "category": "bug",
+      "severity": "low",
+      "content": "The evidence-reference regex only matches the branch when it comes right after '/' and only matches the encoded form as uppercase '%2F'. References like '?ref=feat/185-x', 'compare/main...feat/185-x' or a lowercase 'feat%2f185-x' are not detected, so the remote branch could be deleted while still referenced. Make the match case-insensitive for the encoded form and allow '=' or '...' before the branch name."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 680,
+      "end_line": 680,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "When the PR is not merged, dry-run askReasons lists both 'PR 이 merge 되지 않음' (from cleanupFacts) and 'PR 이 merge 되지 않아 원격 브랜치를 남김'. Dedupe uses exact string equality, so the same cause is reported twice."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 746,
+      "end_line": 749,
+      "category": "performance",
+      "severity": "low",
+      "content": "The real-run path calls issueView and prForBranch (network gh calls) before remoteBranchFacts, even for evidence/issue-* branches or a repo with no origin, where remoteBranchFacts returns early without using them. Check the cheap early exits before fetching."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+      "start_line": 217,
+      "end_line": 230,
+      "category": "test",
+      "severity": "low",
+      "content": "Criterion 4 names 'already deleted' as a failure mode, but no test covers a remote branch that is missing at cleanup time ('원격 브랜치가 없음'). No test covers gh pr view failing ('PR·이슈 본문을 확인하지 못해 원격 브랜치를 남김') either. Both branches of remoteBranchFacts/cmdCleanup are untested."
+    }
+  ]
+}
