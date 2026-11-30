@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 282,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b303e966695c84b75367ce6270ea66eea50b2bb2",
+  "reviewedSha": "c5b4f8cb4dc800db5c5de59ac5c18f7270860d7f",
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 9,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-tracker.mjs",
+      "start_line": 518,
+      "end_line": 522,
+      "category": "documentation",
+      "severity": "low",
+      "content": "사용자가 결정한 두 가지 중 '빈 levels 면 숨겨진 이슈가 missing 으로 남는 한계'는 3번째 줄에 정확히 적혀 있지만, '보이는 level 이 있는 프로젝트에서는 정말 없는 키도 unknown(error)이 되는 것은 못 가르면 unknown 이라는 요구에 따른 의도된 동작'이라는 점은 2번째 줄('보이지 않을 때만 missing')로 간접적으로만 드러난다. 나중에 이 분기를 버그로 오해하고 고치지 않도록 한 줄을 명시적으로 덧붙이길 권한다. 사본 4개(skills/issue-{create,start,end,merge}/scripts/issue-tracker.mjs)에도 같이 해당한다."
+    },
+    {
+      "path": "tools/shared/issue-tracker.mjs",
+      "start_line": 528,
+      "end_line": 528,
+      "category": "performance",
+      "severity": "low",
+      "content": "issueLookup 이 404 를 받을 때마다 같은 projectKey 의 /project/{key}/securitylevel 을 다시 부른다. dependencyGraph 는 이슈 번호별로만 결과를 캐시하므로, 선행 그래프에 404 번호가 여럿이면 프로젝트 단위로는 결과가 같은 호출(각 최대 30초 timeout)이 번호 수만큼 반복된다. jiraTracker 클로저 안에 프로젝트 키별로 결과를 memo 해 두면 된다. 정확성에는 영향이 없다."
+    }
+  ]
+}
