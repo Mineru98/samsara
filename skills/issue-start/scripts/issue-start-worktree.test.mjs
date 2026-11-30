@@ -279,3 +279,29 @@ test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재�
   assert.match(fresh.err, /git fetch origin main --prune 실패/);
   assert.notEqual(sh(f.repo, 'git', ['show-ref', '--verify', '--quiet', 'refs/heads/fix/8-other']).code, 0);
 });
+
+test('#286 저장소 밖 기존 워크트리를 재사용하면 요청한 저장소 안 경로로 안전장치를 판정하지 않는다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const gitignore = readFileSync(path.join(f.repo, '.gitignore'), 'utf8');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(f.repo, 'inside'), '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(keys(again.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+  assert.equal(existsSync(path.join(f.repo, 'inside')), false);
+  assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), gitignore);
+});
+
+test('#286 저장소 안 기존 워크트리를 재사용하면 요청 경로가 밖이어도 안전장치를 건다', (t) => {
+  const f = fixture(t, { layout: 'children' });
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  writeFileSync(path.join(f.repo, '.gitignore'), 'node_modules\n');
+  f.g('add', '.gitignore'); f.g('commit', '-m', 'drop issue block');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(f.dir, 'outside'), '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(keys(again.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+  assert.ok(readFileSync(path.join(f.repo, '.gitignore'), 'utf8').includes(IGNORE_MARKER));
+});

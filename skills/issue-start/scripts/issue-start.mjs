@@ -281,8 +281,6 @@ function checkBasePaths(root, remote, base, number) {
 /**
  * 워크트리 정책을 계획한다. 브랜치 이름, 배치, 경로, 원격, 기준 브랜치를 정할 뿐 git 실행은 하지 않는다.
  * layout 이 정해지지 않았고 --path 도 없으면 worktreePath 는 null 이다.
- * pathInRepository 는 워크트리가 저장소 안에 생길 때의 저장소 기준 상대 경로(아니면 null)다.
- * layout 이 아니라 실제 경로로 정한다. --path 로 저장소 안을 가리켜도 children 과 같은 위험이 있다.
  */
 export function planWorktree(number, root, opts) {
   const persist = !opts.dryRun;
@@ -293,12 +291,13 @@ export function planWorktree(number, root, opts) {
   const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
   const layout = opts.layout || getWorktreeLayout({ persist });
   const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
-  return {
-    remote, base, branch, layout, worktreePath, pathInRepository: worktreePath && repositoryRelative(root, worktreePath),
-  };
+  return { remote, base, branch, layout, worktreePath };
 }
 
-/** 심볼릭 링크를 거쳐도 같은 판정이 나오도록, 아직 없는 경로는 존재하는 가장 가까운 조상까지 실제 경로로 푼다. */
+/**
+ * 워크트리가 저장소 안이면 저장소 기준 상대 경로를, 아니면 null 을 돌려준다.
+ * 심볼릭 링크를 거쳐도 같은 판정이 나오도록, 아직 없는 경로는 존재하는 가장 가까운 조상까지 실제 경로로 푼다.
+ */
 function repositoryRelative(root, target) {
   const missing = [];
   let existing = target;
@@ -313,9 +312,7 @@ function repositoryRelative(root, target) {
 
 function cmdWorktree(number, root, opts) {
   const persist = !opts.dryRun;
-  const {
-    remote, base, branch, layout, worktreePath: wtPath, pathInRepository,
-  } = planWorktree(number, root, opts);
+  const { remote, base, branch, layout, worktreePath: wtPath } = planWorktree(number, root, opts);
 
   if (opts.path) {
     if (layout && wtPath !== resolveWorktreePath(root, number, opts.slug, layout)) {
@@ -329,8 +326,13 @@ function cmdWorktree(number, root, opts) {
     process.exit(2);
   }
 
-  // 저장소 안에 생기는 워크트리(children 이나 저장소 안 --path)는 부모가 사본 전체를 추적할 수 있다.
+  const plan = nativeGitProvider.planCreate({
+    repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath,
+  });
+  // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
+  // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
+  const pathInRepository = repositoryRelative(root, plan.existingPath ?? wtPath);
   if (pathInRepository) {
     if (persist) ensureIgnoreBlock(root);
     const probe = `${pathInRepository}/.git`;
@@ -348,9 +350,6 @@ function cmdWorktree(number, root, opts) {
     }
   }
 
-  const plan = nativeGitProvider.planCreate({
-    repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath,
-  });
   const reusesBranch = plan.creationMode === 'existing-worktree' || plan.creationMode === 'local-branch';
   console.log([
     `  브랜치 : ${branch}${reusesBranch ? ' (기존 재사용)' : ` (신규, ${remote}/${base} 기준)`}`,
