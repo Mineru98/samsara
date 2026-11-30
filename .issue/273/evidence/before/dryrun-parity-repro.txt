@@ -1,0 +1,18 @@
+
+## A. children, 블록 없음, .issue/worktrees/.gitignore 가 디렉터리
+  dry-run   exit=1 Error: EISDIR: illegal operation on a directory, read
+  실제 실행 exit=0 
+  dry-run 전후 파일·ref·홈 설정 동일: true
+  판정 일치: false
+
+## B. sibling, 워크트리 경로가 이미 있음
+  dry-run   exit=0 
+  실제 실행 exit=1 ✗ 경로가 이미 존재한다: /tmp/issue-295-repro-ll7pJa/repo-issue-902 — --path 로 다른 경로를 지정하라.
+  dry-run 전후 파일·ref·홈 설정 동일: true
+  판정 일치: false
+
+## C. sibling, 워크트리 경로에 깨진 심볼릭 링크가 있음
+  dry-run   exit=0 
+  실제 실행 exit=1 ERROR: git worktree add -b fix/902-x /tmp/issue-295-repro-17HrDq/repo-issue-902 origin/main 실패: Preparing worktree (new branch 'fix/902-x')
+  dry-run 전후 파일·ref·홈 설정 동일: true
+  판정 일치: false

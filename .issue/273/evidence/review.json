@@ -5,28 +5,11 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "97a09fc6323bd428b8bdd164b44f8f890712b001",
-  "reviewedSha": "d38cf779f5ace1b474a6f41cbed3af0ba3fc23f4",
+  "reviewedSha": "0e50758bce0a9475d16b70ef4fb91f17be669cec",
   "coverage": {
-    "total_files": 10,
-    "reviewed_files": 10,
+    "total_files": 13,
+    "reviewed_files": 13,
     "skipped_files": []
   },
-  "findings": [
-    {
-      "path": "tools/shared/issue-common.mjs",
-      "start_line": 387,
-      "end_line": 392,
-      "category": "bug",
-      "severity": "low",
-      "content": "copyContent 는 existsSync 와 isLink 만 확인한 뒤 readFileSync 를 부른다. 경로상의 하위 `.gitignore` 가 디렉터리면(예: `.issue/.gitignore/` 디렉터리) EISDIR 예외가 그대로 터져 dry-run 이 스택 트레이스와 함께 exit 1 로 끝난다. 같은 저장소에서 실제 실행은 git 이 그 항목을 건너뛰므로 exit 0 이다(임시 저장소 실험 결과 dry=1, real=0). 아주 드문 경우라 영향은 작지만 '실제 실행과 같은 판정'이라는 함수 계약을 어긴다. `statSync(from).isFile()` 이 아닐 때는 건너뛰면 git 과 같아진다. 예외가 나도 finally 가 임시 디렉터리를 지우므로 남는 파일은 없다."
-    },
-    {
-      "path": "skills/issue-start/scripts/issue-start-dryrun.test.mjs",
-      "start_line": 122,
-      "end_line": 129,
-      "category": "test",
-      "severity": "low",
-      "content": "심볼릭 링크 루트 `.gitignore` 테스트는 `plan.code === real.code` 만 확인하고 기대 결과는 고정하지 않는다. git 이 링크된 `.gitignore` 를 읽지 않으므로 이 fixture 에서 기대 결과는 실패(non-zero)이다. 그런데 dry-run 과 실제 실행이 함께 잘못 성공하도록 회귀해도 테스트는 통과한다. 다른 두 테스트처럼 `assert.notEqual(real.code, 0, ...)` 을 더하면 판정 자체가 고정된다."
-    }
-  ]
+  "findings": []
 }
