@@ -28,7 +28,8 @@ export const SHARED_MODULES = [
   { file: 'commit-check.mjs', skills: ['issue-end', 'issue-start'] },
   { file: 'capture.mjs', skills: ['issue-end', 'issue-start'] },
   { file: 'worktree-provider.mjs', skills: ['issue-start'] },
-  { file: 'issue-journal.mjs', skills: ['issue-start'] },
+  { file: 'issue-journal.mjs', skills: ['issue-merge', 'issue-start'] },
+  { file: 'issue-recovery.mjs', skills: ['issue-start'] },
   { file: 'prototype-serve.sh', skills: ISSUE_SKILLS },
 ];
 

@@ -86,7 +86,8 @@ test('missing island blocks the human end guard', () => {
 const HEAD = 'a'.repeat(40);
 const FAKE_GH = `#!/bin/sh
 case "$1 $2" in
-  "pr view") printf '%s\\n' '{"headRefName":"docs/999-only-docs","headRefOid":"${HEAD}","title":"PR","body":"","commits":[]}' ;;
+  "pr view") h=$(git rev-parse HEAD); printf '{"headRefName":"docs/999-only-docs","baseRefName":"main","headRefOid":"%s","baseRefOid":"%s","title":"PR","body":"","commits":[]}\\n' "$h" "$h" ;;
+  "pr checks") printf '%s\\n' '[{"name":"ci","bucket":"pass"}]' ;;
 esac
 exit 0
 `;
@@ -117,11 +118,19 @@ function evidenceRepo(files) {
   return { repo, run };
 }
 
-function verdicts({ run }) {
+function verdicts(ctx) {
+  const { run } = ctx;
   const context = run('issue-end', ['context']);
   assert.equal(context.status, 0, context.stderr);
   const guard = run('issue-end', ['ontology-guard']);
-  const merge = run('issue-merge', ['merge', '--pr', '42', '--head', HEAD]);
+  // #206: merge 는 승인 레코드가 있어야 실행되고, approve 는 base 와 head 를 실제로 합쳐 본다.
+  // 증거 판정만 비교하도록 저장소의 실제 커밋으로 승인을 먼저 기록한다.
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ctx.repo, encoding: 'utf8' }).trim();
+  const batch = path.join(ctx.repo, '..', 'batch.txt');
+  writeFileSync(batch, `MERGE-BATCH pr=#42 head=${head} preflight=clean ci=success critic=proceed\n`);
+  const approve = run('issue-merge', ['approve', '--operation', 'pr-merge', '--batch-file', batch]);
+  assert.equal(approve.status, 0, approve.stdout + approve.stderr);
+  const merge = run('issue-merge', ['merge', '--pr', '42', '--head', head]);
   if (merge.status !== 0) assert.match(merge.stderr, /merge 온톨로지 guard 실패/);
   return {
     context: JSON.parse(context.stdout).evidenceComplete,

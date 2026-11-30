@@ -64,8 +64,9 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Problem**: 부분 실패를 어떻게 다룰지.
 - **Considered Alternatives**: ① 전역 트랜잭션 흉내(2PC) ② 작업별 journal + 실제 상태 재조정 ③ 현상 유지(매번 실제 상태에서 추론).
 - **Decision**: ②. journal 은 의도와 단계만 기록하고, 판정은 실제 상태로 한다.
-- **Decision (journal, #203)**: 구현은 `tools/shared/issue-journal.mjs` 다(사본은 `scripts/build-shared-modules.mjs` 가 만든다). 작업 하나가 레코드 하나이고, 상태는 `requested`, `prepared`, `running`, `completed`, `failed`, `interrupted`, `recovery-required`, `compensating`, `compensated`, `cancelled` 다. 허용 전이는 `TRANSITIONS` 표 하나가 정하고 표에 없는 전이는 `JOURNAL_INVALID_TRANSITION` 이다. 전이는 넘겨받은 레코드가 아니라 디스크에 기록된 상태를 기준으로 판정한다. `failed` 는 외부 변경이 없었다고 확인된 실패에만 쓴다. 실행 단계에 들어간 뒤 실패하면 실제 상태를 다시 관측해 변화가 없으면 `failed`, 일부가 남았으면 `recovery-required`, 관측하지 못하면 `interrupted` 로 남긴다. `process.exit` 나 잡히지 않은 예외로 끝나면 `running` 은 `interrupted`, 그 앞 단계는 `failed`(`PROCESS_EXITED`)로 닫는다. SIGKILL 은 `running` 으로 남고 재조정(#205)이 다룬다. `status` 는 기록한 상태, `observedState` 는 기록 시점의 관측(branch 존재, 워크트리 등록, 경로 존재, HEAD)이다. 둘이 어긋나면 실제 Git 상태가 맞다. journal 은 승인 여부를 정하지 않는다. 첫 연결은 `issue-start worktree` 의 생성 경로다. dry-run 과 기존 워크트리 재사용은 기록하지 않는다. 생성 전 기록(시작·`running` 전이)이 실패하면 아무것도 만들지 않고 멈추고, 생성 뒤 결과 기록이 실패하면 경고만 내고 `.issue/<번호>/` 복사 등 나머지 준비를 이어 간다.
+- **Decision (journal, #203)**: 구현은 `tools/shared/issue-journal.mjs` 다(사본은 `scripts/build-shared-modules.mjs` 가 만든다). 작업 하나가 레코드 하나이고, 상태는 `requested`, `prepared`, `running`, `completed`, `failed`, `interrupted`, `recovery-required`, `compensating`, `compensated`, `cancelled` 다. 허용 전이는 `TRANSITIONS` 표 하나가 정하고 표에 없는 전이는 `JOURNAL_INVALID_TRANSITION` 이다. 전이는 넘겨받은 레코드가 아니라 디스크에 기록된 상태를 기준으로 판정한다. `failed` 는 외부 변경이 없었다고 확인된 실패에만 쓴다. 실행 단계에 들어간 뒤 실패하면 실제 상태를 다시 관측해 변화가 없으면 `failed`, 일부가 남았으면 `recovery-required`, 관측하지 못하면 `interrupted` 로 남긴다. `process.exit` 나 잡히지 않은 예외로 끝나면 `running` 은 `interrupted`, 그 앞 단계는 `failed`(`PROCESS_EXITED`)로 닫는다. SIGKILL·SIGINT·SIGTERM 은 `exit` 이벤트를 거치지 않아 `running` 으로 남고 재조정(#205)이 다룬다. `status` 는 기록한 상태, `observedState` 는 기록 시점의 관측(branch 존재, 워크트리 등록, 경로 존재, HEAD)이다. 둘이 어긋나면 실제 Git 상태가 맞다. journal 은 승인 여부를 정하지 않는다. 첫 연결은 `issue-start worktree` 의 생성 경로다. dry-run 과 기존 워크트리 재사용은 기록하지 않는다. 생성 전 기록(시작·`running` 전이)이 실패하면 아무것도 만들지 않고 멈추고, 생성 뒤 결과 기록이 실패하면 경고만 내고 `.issue/<번호>/` 복사 등 나머지 준비를 이어 간다.
 - **이벤트 메타데이터 (#203, 설계 21.2)**: 별도 이벤트 저장소를 두지 않는다. 레코드의 `history[i]` 하나가 이벤트 하나다. `eventId` = `<operationId>#<i>`, `timestamp` = `history[i].at`, `eventType` = `OPERATION_<STATUS>`, `status`·`errorCode` = `history[i]` 값, `correlationId` = `idempotencyKey`, `headSha` = `headAfter`, `baseSha` = `expectedBaseSha`, 나머지(`repositoryId`, `issueId`, `operationId`, `provider`, `branch`, `worktreePath`)는 레코드 필드를 그대로 쓴다. `agentId` 는 아직 쓰는 곳이 없어 기록하지 않는다.
+- **Decision (재조정, #205)**: 구현은 `tools/shared/issue-recovery.mjs` 다. 끝나지 않은 레코드(`requested`, `prepared`, `running`, `interrupted`, `recovery-required`)를 실제 상태로 `not-executed`, `partially-executed`, `already-completed`, `externally-modified`, `conflicting-state`, `unknown-state` 로 나눈다. 처리기는 작업별이다. 워크트리 생성은 브랜치, 워크트리 등록, 경로, HEAD(`expectedBaseSha` 대조), 사용자 변경(`git status`), `.issue/<n>/` 복사 여부를 본다. 설정 갱신은 기대 값이 파일에 있는지 보고, 읽을 수 없는 파일은 덮지 않는다. 범용 rollback 은 없다. Journal 정리는 `already-completed` → `completed`(`RECONCILED`), `not-executed` → `failed`(`recovery-required` 면 `cancelled`), 보류 → `recovery-required` 이고 `unknown-state` 는 쓰지 않는다. `partially-executed` 는 `--recover` 승인이 있을 때만 남은 단계를 이어서 하고, 끝나면 옛 레코드를 `completed`(`RECOVERED`)로 닫는다. 나머지 보류는 승인이 있어도 진행하지 않는다(exit 7, `RECOVERY_HOLD=1`). `issue-start worktree` 는 재조정부터 결과 기록까지 `issue` lock 안에서 해서, 남은 `running` 레코드가 살아 있는 프로세스의 것이 아님을 보장한다. 생성의 `completed` 는 `.issue/<n>/` 복사 뒤에 기록한다. 그래서 `completed` 기록이 실패한 뒤 정상 종료해 `interrupted`(`PROCESS_EXITED`)가 남아도 다음 실행이 `already-completed` 로 닫는다.
 - **Rationale**: 현재 재실행 방식(③)은 이미 실제 상태 기반이다. 무엇을 하다 멈췄는지만 빠져 있다. 설계 5.3 의 이중 정본 금지.
 - **Trade-offs**: journal 이 낡아도 무해하도록 설계해야 한다.
 - **Risks**: R-26.
@@ -116,16 +117,40 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 
 ## ADR-008 Execution-time Approval Validation
 
-- **Context**: `approvalId` 는 결정적 해시라서 호출자가 직접 계산할 수 있다. merge 단계는 approvalId 를 검사하지 않는다. 실행 명령은 승인을 받지 않는다(07 D).
-- **Problem**: 승인을 언제, 무엇에 결속할지.
-- **Considered Alternatives**: ① 판정 시점 승인만(현재) ② 실행 시점에 승인 레코드와 현재 상태(head, base, body hash)를 다시 대조 ③ 서명 토큰.
-- **Decision**: ②. 승인 레코드는 승인 당시 상태 해시를 담고, 실행 직전 상태가 다르면 무효로 본다. 0.3.11 의 일괄 승인(승인 결과 하나가 여러 PR head 를 허가)과 `merge.autoProceed` 의 무확인 진행은 레코드 형식이 표현할 수 있어야 한다(#259).
-- **Rationale**: `staleMergeCode` 가 이미 같은 대조를 판정 시점에 한다. ③은 키 관리가 필요해서 지금 범위를 넘는다.
-- **Trade-offs**: 승인 뒤 상태가 조금만 바뀌어도 다시 승인해야 한다.
-- **Risks**: R-21.
-- **Compatibility Impact**: 대화형 흐름에 승인 기록 단계가 추가된다.
-- **Validation Method**: 승인 뒤 head 를 바꾸면 실행이 held 되는지 본다(`issue-merge-phase-ci.test.mjs:41` 의 STALE_HEAD 를 실행 경로로 확장).
-- **Status**: accepted.
+- **Context**: `approvalId` 는 결정적 해시라서 호출자가 직접 계산할 수 있다. merge 단계는 approvalId 를 검사하지 않는다. 실행 명령은 승인을 받지 않는다(07 D). `merge --pr --head` 를 직접 부르면 head 일치·증거·attribution 만 보고 merge 했고, `close` 는 attribution 만, `cleanup` 은 dry-run 판정을 다시 보지 않았다.
+- **Problem**: 승인을 언제, 무엇에 결속할지. 그리고 요청자가 만든 JSON 이나 해시 일치만으로 승인이 성립하지 않게 하려면 승인이 어떤 경로로 들어와야 하는지.
+- **Considered Alternatives**: ① 판정 시점 승인만(현재) ② 실행 시점에 승인 레코드와 현재 상태(head, base, body hash)를 다시 대조 ③ 서명 토큰(사용자만 가진 키).
+- **Decision**: ②. 세부는 다음과 같다(#206).
+  - 승인 전달 경로는 `issue-merge approve` 하나다. 사용자가 승인한 뒤에만 부른다. merge 는 6단계 일괄 승인의 `MERGE-BATCH` 줄을 `--batch-file` 로 받고, cleanup 은 `--worktree`·`--branch` 를, 충돌 해소 push 는 `--worktree`·`--critic` 을 받는다. approve 는 그 시점의 실제 상태를 읽어 사용자가 본 값과 같을 때만 기록한다. merge 는 기록할 base 로 `merge-tree` 를 다시 돌려 깨끗할 때만 기록한다. 사용자가 본 preflight 가 그 base 에 묶이게 하려는 것이다. head 가 이미 바뀌었거나 CI·preflight·critic 이 통과가 아니면 그 대상은 `refused` 로 남기고 exit 3 이다.
+  - 레코드는 `<git-common-dir>/samsara/approvals/` 에 쓰고 `<git-common-dir>/samsara/approval.key`(0600)로 HMAC-SHA256 서명한다. 실행 명령은 레코드 파일을 경로나 JSON 인자로 받지 않는다. 저장소에서 대상에 맞는 레코드를 스스로 찾는다.
+  - 레코드 필드는 `schemaVersion, approvalId, repositoryId, effect{type, classification}, allowedOperations, targets, approvedBy, approvalChannel, approvedAt, expiresAt(12시간), policyVersion, mac` 이다. `approvalId` 는 phase 와 같은 `phaseApprovalId` 로 만들고 `effect.type` 은 phase 의 effect 이름(`pr-merge`, `closed-issue-worktree-cleanup`)을 쓴다. 대상 필드는 작업별 표(`APPROVALS`, `issue-merge-guard.mjs`)가 정한다. merge 대상은 `pr, issue, branch, baseBranch, expectedHeadSha, expectedBaseSha, expectedPrBodyDigest, expectedChecksDigest, ci, preflight, critic`, `checkNames` 도 함께 둔다. cleanup 대상은 `worktree, branch, expectedHeadSha`, 해소 push 대상은 `worktree, branch, expectedHeadSha, expectedMergeHead, expectedDiffDigest, critic` 이다. approve 는 기록할 때 만료된 레코드를 지운다.
+  - 허용 작업. merge 승인은 `pr-merge` 와 그 PR 이 merge 된 뒤의 `issue-close` 를 허가한다. 지금 흐름이 통합 검증 뒤 close 를 따로 묻지 않기 때문이다. cleanup 승인은 `worktree-cleanup` 만, 해소 push 승인은 `conflict-push` 만 허가한다.
+  - 거부 사유는 `malformed`(형식), `signature-invalid`(서명 불일치, 손으로 만들거나 고친 레코드), `other-repository`, `expired`, `other-pr`, `other-head`, `other-issue`, `other-worktree`, `other-branch`, `other-content` 다. 실행 명령은 레코드가 없거나 모두 거부되면 실행하지 않고 `MERGE_APPROVAL_REQUIRED`·`CLOSE_APPROVAL_REQUIRED`·`CLEANUP_APPROVAL_REQUIRED`·`CONFLICT_PUSH_APPROVAL_REQUIRED` 로 exit 3 한다.
+  - 실행 순서는 레코드 확인 → lock(issue, cleanup 은 worktree 도) → 최신 상태 재검증 → Journal(`prepared`→`running`) → 실행 → postcondition → Journal 종료다. 승인을 기다리는 동안 lock 은 없다. 재검증에서 걸리면 Journal 을 열지 않는다.
+  - 재검증은 phase 의 `staleMergeCode` 를 그대로 부른다. 변경 종류별로 무효화가 다르다(설계 11.4, 17.3). head 나 base 브랜치가 바뀌면 승인이 무효다(`STALE_HEAD`, `STALE_BASE_BRANCH`). base SHA 가 바뀌면 새 base 로 `merge-tree` 를 다시 돌려 깨끗하면 진행하고 충돌이면 `PREFLIGHT_NOT_CLEAN`, 계산하지 못하면 `STALE_BASE` 다. 본문이 바뀌면 자동 종료 문구만 다시 본다(`AUTO_CLOSE_TRIGGER_REMAINS`). checks 가 바뀌면 CI 판정을 다시 계산한다. 조회 실패는 `ci: unavailable` 로 `CI_NOT_SUCCESSFUL` 이고, 승인 때 있던 check 가 하나라도 사라지면 `STALE_CHECKS` 다.
+  - close 는 승인한 PR 이 지금 `MERGED` 이고 그 head 가 승인한 head 일 때만 닫는다(`MERGE_NOT_OBSERVED`, `STALE_HEAD`). cleanup 은 승인이 있으면 워크트리의 브랜치·HEAD 가 승인 때와 같은지 보고(`CLEANUP_APPROVAL_MISMATCH`), 승인이 없으면 dry-run 과 같은 `cleanupFacts` 를 다시 계산해 `auto: true` 일 때만 진행한다. `cleanupFacts` 는 워크트리의 실제 브랜치가 `--branch` 와 다르면 `auto` 를 내지 않으므로 dry-run 과 실행이 같은 판정을 낸다. `merge.autoProceed` 계약은 이 경로로 유지된다.
+  - `resolve --continue --push` 는 해소 push 승인이 지금 워크트리의 HEAD·`MERGE_HEAD`·`git diff HEAD` 와 같을 때만 커밋하고 push 한다. critic 이 `proceed` 가 아니면 approve 가 기록하지 않는다. 묻지 않는 해소 push(critic PASS·`merge.autoProceed`)는 critic 판정을 approve 로 기록하는 것으로 유지된다.
+  - 0.3.11 의 일괄 승인은 레코드 하나의 `targets` 여러 개로 표현한다. 다음 PR 로 넘어가며 base 가 바뀌는 것은 재검증으로 흡수하므로 다시 묻지 않는다. head 가 바뀐 PR 만 다시 승인받는다.
+- **Rationale**: `staleMergeCode` 가 이미 같은 대조를 판정 시점에 한다. 판정 함수를 실행 명령이 다시 부르면 guard 가 두 벌이 되지 않는다(ADR-004, 설계 19.5). ③은 사용자만 쥔 키를 에이전트와 분리할 실행 환경이 없어서 지금 범위를 넘는다. 같은 OS 사용자로 도는 에이전트는 어떤 로컬 키든 읽을 수 있다.
+- **Trade-offs**: 승인 뒤 head 가 바뀌면 다시 승인해야 한다. 대화형 흐름에 `approve` 한 단계가 늘었다. 기존 테스트는 직접 merge·close·cleanup 을 부르던 fixture 에 이 단계를 넣었다(단언은 그대로다).
+- **Risks**: R-21. 신뢰 경계의 한계가 남는다. MAC 은 레코드가 `approve` 를 거쳐 만들어졌고 이후 바뀌지 않았다는 것만 보장한다. 사람이 실제로 승인했는지는 증명하지 못한다. 같은 OS 사용자 권한의 에이전트는 키를 읽어 서명하거나 `approve` 를 직접 부를 수 있고, `git`·`gh` 를 직접 실행해 이 스크립트를 아예 거치지 않을 수도 있다. 스킬 코드로는 이것을 막을 수 없다.
+- **Compatibility Impact**: `merge`·`close`·`resolve --continue --push` 는 레코드 없이는 exit 3 이다. `cleanup` 은 dry-run `auto: true` 인 워크트리만 레코드 없이 지운다. 기존 실패 출력(`cause`, exit 1)과 guard 이름은 그대로이고, head 불일치 출력에 `holdCode: STALE_HEAD` 가 붙었다. phase 계약과 phase 출력은 바뀌지 않았다.
+- **Validation Method**: `node --test skills/issue-merge/scripts/issue-merge-guard.test.mjs`. T42(merge·close·cleanup·해소 push 직접 호출 held), T43(다른 PR·head, 위조·변조·만료 레코드), T19(승인 뒤 head 변경), T20·T58(base 변경 재검증, 승인 대기 중 head·base 변경), T21(checks 변경·일부 소실 재평가), T70(checks 조회 실패 보류), dry-run 과 실행 판정 일치, 만료 레코드 정리. 기존 merge 테스트 전체가 통과한다.
+- **Status**: accepted (#206).
+
+### 강제 범위와 한계
+
+SAMSARA 가 강제하는 것과 서버에 맡기는 것을 나눈다(설계 11.5, 19.7).
+
+| 범위 | SAMSARA 스크립트가 강제 | 서버 측 보호에 맡김 |
+| --- | --- | --- |
+| PR merge | `issue-merge merge` 경로에서 승인 레코드, head·base·본문·checks 재검증, `--match-head-commit` | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 고정만 원자적이다). branch protection, ruleset, required checks, required review, required up-to-date, merge queue |
+| 이슈 close | `issue-merge close` 경로에서 merge 승인과 PR `MERGED` 확인 | `gh issue close`·웹 UI. 닫기 키워드에 의한 자동 close 는 phase 0절과 #216 |
+| 충돌 해소 push | `issue-merge resolve --continue --push` 경로에서 승인 레코드와 해소 내용 대조, force 없는 push | `git push` 직접 실행. 보호 브랜치 규칙 |
+| 워크트리 cleanup | `issue-merge cleanup` 경로에서 승인 또는 dry-run `auto` 재판정, 원격 삭제 lease | `git worktree remove`·`git push --delete` 직접 실행. 원격 브랜치 삭제 권한은 ruleset 의 삭제 제한 |
+| 승인 주체 | 레코드 무결성(MAC), 대상·만료·저장소 결속 | 실제 사람이 승인했는지. 강한 보장이 필요하면 credential 분리, 최소 권한 토큰, 보호된 실행 환경, required review 를 쓴다 |
+
+lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로 막는다(ADR-006). 다른 clone, 사용자 터미널, GitHub 웹 UI·Actions 와의 경쟁은 조건부 원격 연산(`--match-head-commit`, `--force-with-lease`)과 서버 규칙이 막는다.
 
 ## ADR-009 Review Target and PR Head Separation
 
@@ -213,4 +238,4 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 | --- | --- | --- | --- |
 | ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 는 미리보기만 다룬다 | deferred |
 | ADR-016 | Shared Module Packaging Strategy | 복제 8종, 정본·동기화 스크립트 없음, 검사 범위 일부(07 C). 단일 원본에서 사본을 생성하고 전체 비교를 권한다 | proposed (#196) |
-| ADR-017 | Recovery Data and Checkpoint Protection | journal·checkpoint 가 없다. Worktrunk 는 강제 제거 전 `refs/wt-backup/<branch>` 를 남긴다. Native 에도 같은 백업을 둘지는 #205 에서 정한다 | proposed (#205) |
+| ADR-017 | Recovery Data and Checkpoint Protection | #205 결정: checkpoint 는 `refs/samsara/checkpoints/<이슈>/<operation>` 에 커밋을 가리키는 로컬 ref 로만 둔다(`issue-recovery.mjs` 의 `createCheckpoint`, 이미 있으면 덮지 않음). 미커밋 변경·untracked·ignored 파일의 자동 snapshot 은 하지 않는다. `refs/heads`·`refs/tags` 밖이라 `git push`, `git push --all` 로 나가지 않는다(테스트로 확인). `git push --mirror` 는 `refs/*` 를 모두 보내므로 이 ref 도 원격에 나간다. mirror 백업을 쓰는 저장소는 그 원격에 checkpoint 가 복제된다는 것을 알고 써야 한다. Native 워크트리 제거 전 백업 ref 는 제거 기능 이슈(#208)에서 정한다 | accepted (#205) |

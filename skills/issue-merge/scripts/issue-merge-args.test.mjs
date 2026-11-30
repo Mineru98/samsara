@@ -28,7 +28,8 @@ function setup() {
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
-  "pr view") echo '{"headRefName":"fix/151-x","title":"PR","body":"","commits":[]}';;
+  "pr view") h=$(git rev-parse HEAD); echo "{\\"headRefName\\":\\"fix/151-x\\",\\"baseRefName\\":\\"main\\",\\"headRefOid\\":\\"$h\\",\\"baseRefOid\\":\\"$h\\",\\"title\\":\\"PR\\",\\"body\\":\\"\\",\\"commits\\":[]}";;
+  "pr checks") echo '[{"name":"ci","bucket":"pass"}]';;
 esac
 exit 0
 `);
@@ -110,10 +111,15 @@ test('모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다', () =
 test('허용된 옵션만 쓰면 merge 는 그대로 실행된다', () => {
   const t = setup();
   try {
-    const r = t.runCli('merge', '--pr', '151', '--head', 'a'.repeat(40), '--method', 'squash');
+    // #206: merge 는 승인 레코드가 있어야 실행된다.
+    const batch = path.join(t.tmp, 'batch.txt');
+    const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: t.repo, encoding: 'utf8' }).stdout.trim();
+    writeFileSync(batch, `MERGE-BATCH pr=#151 head=${head} preflight=clean ci=success critic=proceed\n`);
+    assert.equal(t.runCli('approve', '--operation', 'pr-merge', '--batch-file', batch).code, 0);
+    const r = t.runCli('merge', '--pr', '151', '--head', head, '--method', 'squash');
     assert.equal(r.code, 0, r.stderr);
     assert.equal(JSON.parse(r.stdout).merged, true);
-    assert.ok(r.calls.includes(`pr merge 151 --squash --match-head-commit ${'a'.repeat(40)}`));
+    assert.ok(r.calls.includes(`pr merge 151 --squash --match-head-commit ${head}`));
   } finally {
     t.cleanup();
   }
