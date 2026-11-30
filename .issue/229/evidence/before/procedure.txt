@@ -1,0 +1,9 @@
+# before — origin/main c76d83a
+## skills/herdr-orch/SKILL.md:249-251
+- issue-merge 6단계 "PR #X 를 merge 할까요?" 도 오케스트레이터가 답한다. 답하기 전에 직접 확인한다:
+  PR 이 `merge_issues` 에 있음 · tab 이 고정한 head = `gh pr view` 의 headRefOid = 워크트리 HEAD · `MERGEABLE`+`CLEAN` · tab 이 보고한 사전 통합 테스트 통과.
+  모두 맞으면 "merge 진행", 하나라도 다르면 답하지 않고 사용자에게 대신 묻는다(실측: PR #83 head 67d91ff).
+## skills/herdr-orch/references/codex.md:233-235
+- issue-merge 6단계 "PR #X 를 merge 할까요?" 도 오케스트레이터가 답한다. 답하기 전에 직접 확인한다:
+  PR 이 `merge_issues` 에 있음 · tab 이 고정한 head = `gh pr view` 의 headRefOid = 워크트리 HEAD · `MERGEABLE`+`CLEAN` · tab 이 보고한 사전 통합 테스트 통과.
+  모두 맞으면 "merge 진행", 하나라도 다르면 답하지 않고 사용자에게 대신 묻는다(실측: PR #83 head 67d91ff).
