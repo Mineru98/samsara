@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 238,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e775d14ded346be9b1ecfd6df48068cf5075a569",
+  "reviewedSha": "c154b60c276f75918d68b417de7bf4f21a97112a",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 738,
+      "end_line": 744,
+      "category": "bug",
+      "severity": "medium",
+      "content": "실제 cleanup 에서 브랜치를 워크트리에서 추론한 `branch` 로 원격 판정·삭제는 하지만, 로컬 브랜치 삭제(742-744행)는 여전히 `args.branch` 만 본다. 그래서 --branch 없이 실행하면 조건을 통과했을 때 원격 브랜치는 지워지고 로컬 브랜치는 남는 비대칭 결과가 나온다(이전에는 둘 다 건드리지 않았다). 로컬 삭제도 추론한 `branch` 를 쓰거나, 의도적으로 남긴다면 결과 JSON 에 그 사유를 드러내는 편이 일관된다. 관련 테스트(240행)도 branchDeleted 를 확인하지 않는다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 686,
+      "end_line": 688,
+      "category": "bug",
+      "severity": "low",
+      "content": "참조 정규식의 뒤쪽 경계 `(?![\\w.-])` 때문에 브랜치 뒤에 `.` 이 바로 붙는 형태는 잡지 못한다. 예: `compare/feat/185-x...main`(브랜치가 base 쪽), 문장 끝 마침표가 붙은 `.../blob/feat/185-x.` 같은 URL. 요구사항의 `compare/<base>...<브랜치>` 형태는 잡히므로 완료 기준 밖의 보강 사항이다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+      "start_line": 211,
+      "end_line": 224,
+      "category": "test",
+      "severity": "low",
+      "content": "요구사항 4(evidence/issue-*·origin 없음 같은 조기 종료를 gh 호출보다 먼저 함)는 코드상 load() 지연 호출로 충족되지만, gh 가 호출되지 않았음을 확인하는 테스트는 없다. 가짜 gh 가 호출 기록을 남기게 하거나 pr list 에서 실패하게 해 두면 회귀를 막을 수 있다."
+    }
+  ]
+}
