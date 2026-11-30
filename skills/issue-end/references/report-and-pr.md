@@ -93,9 +93,12 @@ Confluence 설정·권한·네트워크 오류는 경고로만 출력합니다. 
 ```bash
 node <skill>/scripts/issue-end.mjs report-check --issue 59
 node <skill>/scripts/issue-end.mjs commit --issue 59
-git push -u origin "$(git branch --show-current)"        # 사용자 확인 후
+node <skill>/scripts/issue-end.mjs branch-push           # 사용자 확인 후
 node <skill>/scripts/issue-end.mjs mirror --issue 59 --push
 ```
+
+`branch-push` 가 exit 3(`REMOTE_HISTORY_REWRITE`)이면 push 하지 않았다. 처리는 issue-start `references/evidence-capture.md` 5절과 같다.
+스스로 force push 하지 않고 AskUserQuestion 으로 묻는다. 승인되면 출력의 `forcePushCommand` 를 실행하고 `revalidate` 의 상태를 다시 검증한다.
 
 ### 언제 다시 미러하는가
 

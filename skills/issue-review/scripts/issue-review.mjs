@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 
 const USAGE = `Usage:
@@ -16,6 +17,9 @@ record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.j
 skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
 check   review.json 이 현재 코드에 대한 것인지 확인한다.
         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
+        exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
+        rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니고, unknown 은 리뷰한 커밋을 찾지 못했다.
+        두 경우 REVALIDATE= 를 함께 낸다
 
 exit 2 는 인자·입력 오류다.`;
 
@@ -189,6 +193,14 @@ function cmdCheck(opts) {
     console.log(`REVIEWED_SHA=${review.reviewedSha}`);
     console.log(`CURRENT_SHA=${current}`);
     console.log(`UNCOMMITTED=${dirty.length}`);
+    const history = historyRelation(process.cwd(), review.reviewedSha, current);
+    console.log(`HISTORY=${history}`);
+    if (history === 'rewritten' || history === 'unknown') {
+      console.log(`REVALIDATE=${REWRITE_REVALIDATE.join(',')}`);
+      fail(history === 'rewritten'
+        ? '리뷰한 커밋이 지금 브랜치의 조상이 아니다(rebase·amend 같은 history rewrite). 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다'
+        : '리뷰한 커밋을 이 저장소에서 찾지 못해 history 를 확인하지 못했다. 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다', 4);
+    }
     fail('리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다', 4);
   }
   printSummary(review, file);

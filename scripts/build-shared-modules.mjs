@@ -30,6 +30,7 @@ export const SHARED_MODULES = [
   { file: 'worktree-provider.mjs', skills: ['issue-start'] },
   { file: 'issue-journal.mjs', skills: ['issue-merge', 'issue-start'] },
   { file: 'issue-recovery.mjs', skills: ['issue-start'] },
+  { file: 'issue-history.mjs', skills: [...ISSUE_SKILLS, 'issue-review'] },
   { file: 'prototype-serve.sh', skills: ISSUE_SKILLS },
 ];
 
