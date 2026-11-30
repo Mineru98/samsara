@@ -10,7 +10,7 @@
 | R-02 | 실행 하위 명령(`merge`, `close`, `cleanup`, `resolve --push`)을 직접 호출하면 phase 의 승인·checkpoint 검사가 빠진다 | security-risk | 중간 (에이전트가 SKILL.md 순서를 벗어날 때) | 높음 (원격 merge, 이슈 종료, 브랜치 삭제) | 07 D | 실행 명령이 승인 레코드를 받아 실행 시점에 재검증한다(설계 11장) | #206 |
 | R-03 | `merge-candidates.py` 에서 `git worktree list`·`git status`·`rev-parse` 가 실패하면 로컬 검사가 빠지고 MERGE 로 판정된다. push 안 된 커밋이 빠진 채 merge 될 수 있다 | existing-defect | 낮음 | 높음 | 07 G ① | 조회 실패를 `unknown` → HOLD 로 바꾼다. 회귀 테스트를 추가한다 | #215 |
 | R-04 | check 가 0개인 PR 을 `merge-candidates.py` 는 MERGE 로, `ciGate` 는 ask/hold 로 본다. 두 판정기가 다르다 | existing-defect | 중간 | 중간 | 07 G ② | 판정 규칙을 하나로 합친다 | #215 |
-| R-05 | 실제 `cleanup` 은 `askReasons`(이슈 열림, 현재 워크트리, autoProceed)를 다시 보지 않는다 | requires-hardening | 낮음 (문서가 dry-run 을 먼저 요구) | 중간 (워크트리 손실. dirty 면 `--force` 없이는 git 이 막고, 로컬 브랜치는 `git branch -d` 라 merge 안 된 것은 남는다) | 07 H ① | 실제 실행 전에 `cleanupFacts` 를 다시 평가한다 | #208 |
+| R-05 | 실제 `cleanup` 은 `askReasons`(이슈 열림, 현재 워크트리, autoProceed)를 다시 보지 않는다. phase 의 자동 cleanup 은 #253 으로 dry-run 판정·HEAD 에 묶였지만 직접 실행 경로는 그대로다 | requires-hardening | 낮음 (문서가 dry-run 을 먼저 요구) | 중간 (워크트리 손실. dirty 면 `--force` 없이는 git 이 막고, 로컬 브랜치는 `git branch -d` 라 merge 안 된 것은 남는다) | 07 H ① | 실제 실행 전에 `cleanupFacts` 를 다시 평가한다 | #208, #256 |
 | R-06 | 증거 URL 이 작업 브랜치 SHA 나 `branchUrl` 을 가리키면 cleanup 뒤에 깨진다. `evidenceUrls` 는 ref 가 원격에 있는지 확인하지 않는다 | requires-hardening | 낮음 | 중간 | 07 H ②③④ | SHA URL, PR 코멘트까지 검사하고 `mirrorRef` 의 원격 존재를 확인한다 | #208 |
 | R-07 | `gh-env.sh`·`gh-env.ps1` 폴백이 `~/.issue/settings.json` 전체를 덮어써서 `worktree.layout`, `provider`, `merge.*` 를 지운다 | existing-defect | 낮음 (node·python 이 없을 때만) | 중간 | 07 F | 기존 키를 보존하도록 고친다 | #204 |
 | R-08 | 설정 쓰기에 lock 과 원자적 rename 이 없다. 병렬 tab 에서 lost update 가 생기거나, 잘린 JSON 을 `{}` 로 읽은 뒤 다시 써서 설정이 지워질 수 있다 | requires-hardening | 중간 (herdr-orch 병렬 실행) | 중간 | 07 F | temp+rename, lockfile, 파싱 실패를 드러내기 | #204, #202 |
@@ -29,10 +29,11 @@
 | ID | 위험 | 가능성 | 영향 | 완화 | 담당 이슈 |
 | --- | --- | --- | --- | --- | --- |
 | R-20 | Provider 추출이 stdout 키나 exit code 를 바꿔 SKILL.md 분기와 phase 계약이 깨진다 | 중간 | 높음 | [02 계약](02-existing-contract-inventory.md) 1절의 키·exit 를 회귀 테스트로 고정한 뒤 추출한다 | #199 |
-| R-21 | 실행 명령에 승인 레코드를 필수로 넣으면 기존 대화형 흐름과 테스트 35건(merge 관련)이 깨진다 | 높음 | 중간 | 설계 5.5 순서대로 도입한다(관찰 → 경고 → 강제) | #206 |
+| R-21 | 실행 명령에 승인 레코드를 필수로 넣으면 기존 대화형 흐름과 테스트 38건(merge 관련: phase-auto 10, phase-ci 8, head 7, cleanup 13)이 깨진다 | 높음 | 중간 | 설계 5.5 순서대로 도입한다(관찰 → 경고 → 강제) | #206 |
 | R-22 | Worktrunk `--path` 는 experimental 이고 `switch`/`remove` 에 dry-run 이 없다. 버전에 따라 동작이 달라질 수 있다 | 중간 | 중간 | 최소 지원 버전을 고정하고, capability 판정이 실패하면 native 로 되돌아간다 | #207, #210 |
 | R-23 | Worktrunk 의 `wt remove` 는 기본이 백그라운드 제거다. 반환 직후 postcondition 검사가 틀린 결과를 낸다 | 높음 (기본 동작) | 중간 | `--foreground` 를 강제하고 `git worktree list` 로 재확인한다 | #210 |
 | R-24 | Worktrunk 프로젝트 hook(`.config/wt.toml`)이 SAMSARA 워크트리에서 승인 없이 돌거나, SAMSARA 가 `--yes` 를 붙여 승인을 우회한다 | 중간 | 높음 | `--no-hooks` 를 기본으로 두고 승인된 setup 만 실행한다 | #211 |
 | R-25 | GitButler 코드를 참고하다가 FSL 조건의 코드가 섞인다 | 낮음 | 높음 (MIT 배포 불가) | 공개 문서 개념만 참고한다. [06 License](06-license-analysis.md) | 전체 |
 | R-26 | operation journal 이 Git·GitHub 상태보다 우선시되어 이중 정본이 생긴다 | 중간 | 높음 | 설계 5.3 대로 journal 은 의도와 진행만 기록하고, 판정은 실제 상태로 한다 | #203, #205 |
 | R-27 | 공통 모듈 단일 원본화가 스킬 단독 설치를 깨뜨린다 | 중간 | 높음 | 배포 산출물에서 스킬 단독 설치 테스트를 돌린다 | #196 |
+| R-28 | 0.4.0 의 승인 레코드·설정 저장·cleanup 재구성이 0.3.11~0.3.15 계약을 잃는다. 일괄 승인 1회, `merge.autoProceed` 의 무확인 진행, `merge.noCi`, attribution 차단, 원격 작업 브랜치 삭제, watchdog 추적이 대상이다 | 중간 | 중간 | [02 계약](02-existing-contract-inventory.md) 7절의 각 계약을 회귀 테스트로 고정한 뒤 바꾼다. 기존 테스트(`issue-merge-phase-ci.test.mjs:41`, `issue-merge-ci.test.mjs`, `issue-merge-cleanup.test.mjs`, `scripts/attribution.test.mjs`, `watchdog.test.mjs`)를 회귀 기준으로 쓴다 | #256, #257, #259 |

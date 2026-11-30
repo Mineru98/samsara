@@ -1,6 +1,6 @@
 # 02. Existing Contract Inventory
 
-0.4.0 변경이 깨뜨리면 안 되는 기존 계약을 모았다. 각 행의 "분류" 는 설계 3장의 분류다. `intentional-contract` 는 의도된 계약, `implementation-detail` 은 구현 세부, `undocumented-behavior` 는 문서화되지 않은 동작, `existing-defect` 는 기존 결함이다. 줄 번호는 `c76d83a` 기준이다.
+0.4.0 변경이 깨뜨리면 안 되는 기존 계약을 모았다. 각 행의 "분류" 는 설계 3장의 분류다. `intentional-contract` 는 의도된 계약, `implementation-detail` 은 구현 세부, `undocumented-behavior` 는 문서화되지 않은 동작, `existing-defect` 는 기존 결함이다. 줄 번호는 `main` `58c9350` 기준이다(코드 마지막 변경 `d874fe8`, #253). 처음 분석한 `c76d83a`(v0.3.15) 이후 바뀐 코드는 #253 하나다.
 
 ## 1. 하위 명령과 출력 계약
 
@@ -10,7 +10,7 @@
 | issue-start | `scripts/issue-start.mjs` | fetch, worktree, guard, evidence-init, evidence-commit, evidence-mirror, evidence-urls, report-check, migrate, sync-base, status, base, phase | KEY=VALUE (`SUGGESTED_PREFIX`, `ISSUE_DIR`, `IMAGE_FILES`, `WORKTREE_PATH`, `WORKTREE_DISPLAY`, `BRANCH`, `BASE`, `SOURCE`, `DETECTED_AT`, `BASE_PATHS_MISSING`, `BASE_CANDIDATE`, `WORKTREE_LAYOUT_UNSET`, `STATUS`). 나머지는 JSON | 2 layout 미정·ontology 실패·status 실패 / 3 guard 실패 / 4 트래커 인증 / 5 영향 경로 없음·report-check 형식 오류 / 6 수동 업로드 필요 / 1 `fail()` |
 | issue-review | `scripts/issue-review.mjs` | target, record, skip, check | KEY=VALUE (`BASE`, `MERGE_BASE`, `REVIEW_TARGET`, `OCR`, `STATUS`, `REVIEWED_SHA`, `FINDINGS`, `BLOCKING`) | 0 최신 / 3 리뷰 없음·손상 / 4 리뷰 뒤 코드 변경 / 2 인자 오류 |
 | issue-end | `scripts/issue-end.mjs` | context, init, commit, mirror, urls, report-check, pr-body-check, ontology-guard, sync-base, status, pure-tree, phase | 대부분 JSON | 5·6 report-check / 2 ontology·status·잘못된 phase 요청 / 3 phase held / 1 알 수 없는 명령 |
-| issue-merge | `scripts/issue-merge.mjs` | phase, inventory, base-tree, plan-dir, preflight, resolve, resolver(runner, ladder, run), ci, merge, close, unblocked, status, cleanup | JSON | 1 preflight 충돌·resolve 진행 중·merge 실패 / 2 unblocked 조회 실패 / phase 0·2·3. 되돌리기 어려운 명령은 `ALLOWED_OPTIONS`(`:788-802`) 밖의 옵션을 받으면 exit 1 |
+| issue-merge | `scripts/issue-merge.mjs` | phase, inventory, base-tree, plan-dir, preflight, resolve, resolver(runner, ladder, run), ci, merge, close, unblocked, status, cleanup | JSON | 1 preflight 충돌·resolve 진행 중·merge 실패 / 2 unblocked 조회 실패 / phase 0·2·3. 되돌리기 어려운 명령은 `ALLOWED_OPTIONS`(`:791-805`) 밖의 옵션을 받으면 exit 1 |
 | issue-version | `scripts/issue-version.mjs` | current, plan, bump, set, notes, pr, release | KEY=VALUE (`NEXT_VERSION`, `VERSION_DRIFT`, `RELEASE_READY`, `PR_URL`, `RELEASE_TAG`, `RELEASE_ROLLED_BACK`) | 3 git·상태 오류 / 2 인자 오류 |
 | gh-setup | `scripts/gh-env.sh` → node/python 구현, 폴백 sh/ps1 | detect, status, plan, install, login, config get/set | KEY=VALUE (`PLAN_STEPS`, `AUTO_STEPS`, `NEEDS_SUDO`, `INSTALLED`) | - |
 | github-issue-pr-convention | `scripts/convention.mjs` | 단일 (`--flavor`, `--cwd`) | JSON, `CLAUDE.local.md`/`AGENTS.local.md` 블록 | - |
@@ -39,7 +39,7 @@
 | `skills/issue-end/contracts/issue-end-phase-api-v1.json` | `issue-end-phase-api-v1` | phase 11개, 효과, 승인 경계(branch-push, tracker-comment, review-approval, pr-create), `uncertainPrOutcome: reconcile-only` |
 | `skills/issue-merge/contracts/issue-merge-phase-api-v1.json` | `issue-merge-phase-api-v1` | merge phase 9종과 `data` 허용 키 |
 | `schemas/issue-phase/phase-envelope-v1.schema.json` | `issue-phase-api-v1` | 응답 envelope(ok, data, observedFacts, proposedEffect, handback, error), phaseId 33종 |
-| `schemas/issue-phase/phase-protocol-v1.json` | `issue-phase/v1` | RFC 8785 정규화, exit 0 완료·1 내부 오류·2 잘못된 요청·3 held, 효과 분류 3종, checkpoint 소유권, handback 규칙 |
+| `schemas/issue-phase/phase-protocol-v1.json` | `issue-phase/v1` | RFC 8785 정규화, exit 0 완료·1 내부 오류·2 잘못된 요청·3 held, 효과 분류 4종(`local-idempotent`, `remote-idempotent`, `approval-required`, `uncertain-non-idempotent`. `remote-idempotent` 는 #253 에서 추가), checkpoint 소유권, handback 규칙 |
 | `schemas/issue-phase/capability-bundle-v1.schema.json` | `issue-phase-capability-bundle-v1` | `repositoryOrigin` 고정, mirrors 2개(claude, codex), phases 33개 |
 | `contracts/issue-phase-capability-bundle-v1.json` (3사본, 동일) | 생성물 | phase 33개의 invocation·effects·approvalClasses, closure 43개 파일 sha256 |
 | `scripts/build-phase-capability-bundle.mjs --check` | - | 번들 세 사본이 같은지, closure 가 최신인지. 기준선 exit 0 |
@@ -67,7 +67,7 @@
 | `reviewedSha` = `.issue` 밖 마지막 커밋. 증거만 바꾼 커밋은 리뷰를 낡게 만들지 않는다 | `issue-review.mjs:23, 75-77`, `issue-review.test.mjs:53` | intentional-contract |
 | merge 는 `--match-head-commit` 으로 head 를 고정하고 `--delete-branch` 를 쓰지 않는다 | `issue-merge.mjs:587`, `issue-tracker.mjs:110-116` | intentional-contract |
 | 이슈 종료는 통합 검증 뒤 issue-merge 가 한다 | issue-start/issue-merge SKILL.md, `references/verify-and-close.md` | intentional-contract (스크립트로 강제하지 않음) |
-| cleanup 은 `evidence/issue-*` 를 남기고, 증거 URL 이 참조하는 원격 브랜치를 남긴다 | `issue-merge.mjs:672-697, 742` | intentional-contract |
+| cleanup 은 `evidence/issue-*` 를 남기고, 증거 URL 이 참조하는 원격 브랜치를 남긴다 | `issue-merge.mjs:672-697, 745` | intentional-contract |
 | cleanup 전 dry-run 으로 `askReasons` 확인 | `references/verify-and-close.md:255-266` | intentional-contract (문서로만 강제) |
 | 상태 라벨 전이 `status:open → plan → in-process → review → close` | `resolveStatus`, `setTrackerStatus` | intentional-contract |
 | `issue-create` direct 모드(`issue.createMode: direct`)와 저장소 성숙도 판정 | issue-create SKILL.md, `issue-create.mjs` `mode`, `gate` | intentional-contract |
@@ -82,3 +82,19 @@
 | Claude 는 `.md` 에이전트, Codex 는 `.toml` 에이전트 | `.claude-plugin/plugin.json`, `agents/*.toml` | intentional-contract. `yamato-merge-resolver.toml` 에 `model` 이 없다 |
 | 저장소 루트에 `package.json` 이 없다. 테스트는 파일 단위 `node --test` | 저장소 구조 | implementation-detail |
 | CI 워크플로가 없다(`.github/` 없음) | 저장소 구조 | implementation-detail. drift·번들 검사가 수동이다 |
+
+## 7. 0.3.11~0.3.15 에서 들어온 계약
+
+0.4.0 설계 문서와 첫 이슈 묶음은 2026-11-30 01시(KST) 기준으로 작성됐다. 그 뒤 0.3.11~0.3.15 에 아래 계약이 들어왔다. 모두 분석 기준 커밋에 포함돼 있고(`git merge-base --is-ancestor` 로 PR 커밋을 확인), 0.4.0 변경이 보존해야 할 intentional-contract 다. 0.4.0 쪽 수용 이슈는 #256, #257, #259 다([12 Backlog](12-backlog.md)).
+
+| 계약 | 이슈 → PR | 코드 위치 | 현재 동작 | 0.4.0 수용 |
+| --- | --- | --- | --- | --- |
+| merge 일괄 승인 | #184 → #189, 문서 #225·#251(#229) | `issue-merge-phase.mjs:455` (`MERGE_APPROVAL_REQUIRED`), `:570`. 테스트 `issue-merge-phase-ci.test.mjs:41` "one approval result can authorize multiple PR heads and leave others blocked" | issue-merge 6단계 merge 승인을 후보 전체에 대해 한 번 받는다. 승인 결과 하나가 여러 PR head 를 허가하고, 승인 뒤 head 가 바뀐 PR 은 막힌다 | #259 (승인 레코드 #206) |
+| `merge.autoProceed` | #185 → #192, #191 → #228 | 사용자 설정 `~/.issue/settings.json` `merge.autoProceed`. `autoProceed()` (`issue-merge.mjs:664`), `cleanupFacts` (`:711`), phase resolve-review (`issue-merge-phase.mjs:415`), close-cleanup (`:607`) | 위험이 낮은 정리와 critic PASS 해소 push 는 묻지 않고 진행한 뒤 보고한다. phase 도 같은 조건이면 승인 없이 효과를 제안한다 | #259 (설정 #204, 승인 #206) |
+| 자동 정리를 dry-run 판정과 HEAD 에 묶기, `remote-idempotent` 효과 분류 | #230 → #253 | `cleanupVerdictMatches` (`issue-merge-phase.mjs:287`), `cleanupFacts` 의 `headSha` (`issue-merge.mjs:706-707`), `EFFECT_CLASSIFICATIONS` (`issue-phase-contract.mjs:38`) | phase 의 자동 cleanup 은 `cleanup --dry-run` 이 같은 워크트리·같은 HEAD 에서 `auto: true` 를 낸 경우에만 제안된다. 원격 브랜치 삭제가 걸린 효과는 `remote-idempotent` 로 분류한다 | #256 |
+| `merge.noCi` 와 `ciGate` | #186 → #200, #193 → #226 | 저장소 설정 `<main checkout>/.issue/settings.json` `merge.noCi`. `ciGate` (`issue-merge-ci.mjs:21-27`), `readNoCi` (`:30`), `ci` 하위 명령 (`issue-merge.mjs:815`). merge-analyst 출력 형식(`agents/shikamaru-merge-analyst.toml`) | check 가 0개인 PR 은 `noCi === true` 면 검사 없음으로 통과하고, `false` 면 hold, 설정이 없으면 묻는다 | #259 (설정 #204, 원격 merge #216) |
+| attribution 금지 | #187 → #197, #201 → #227 | `findAttribution`/`stripAttribution` (`issue-media.mjs:359, 394`), `guard` `noAttribution`, `report-check`, `cmdMerge` (`issue-merge.mjs:614-617`), `cmdClose` (`:627-630`), `issue-create/scripts/attribution-cleanup.mjs`. 테스트 `scripts/attribution.test.mjs` | 커밋 메시지, 리포트, PR 제목·본문, merge 커밋 메시지, 이슈 코멘트의 attribution 줄을 막거나 지운다. 기존 글은 정리 명령으로 찾는다 | #259 (guard #206) |
+| issue-watch watchdog | #233 → #236, #239 → #246 | `skills/issue-watch/scripts/watchdog.sh` (359줄), 상태 `<repo>/.issue/watchdog/` | 30초마다 herdr 에이전트·이슈·PR·체크·릴리즈를 확인해 오케스트레이터를 깨우거나 교체한다. 없는 이슈 번호는 not found 로 표시하고 완료 판정에서 뺀다 | #257 (상태 조회 #217, scheduler #215, lock #202) |
+| herdr 착수 연동 | #234 → #241, #235 → #242 | `skills/herdr-orch/scripts/watch-tab.sh` (27줄), `watchdog.sh` 추적 목록 | herdr-orch 배치 시작 시 감시 tab 을 띄운다. issue-create 가 herdr 안에서 바로 착수하면 새 tab 을 열고 watchdog 추적 목록에 이슈를 넣는다 | #257 |
+| cleanup 의 로컬·원격 작업 브랜치 삭제 | #237 → #240, #238 → #245, #244 → #248 | `cmdCleanup` (`issue-merge.mjs:731-776`), `remoteBranchFacts` (`:672-697`) | 워크트리를 지운 뒤 로컬 브랜치를 `git branch -d` 로 지운다(브랜치 이름은 `--branch` 가 없으면 워크트리에서 읽음, #244). 원격 작업 브랜치는 PR MERGED, 증거 URL 참조 없음(브랜치명 뒤 마침표 경계 포함, #244), 원격 HEAD 일치를 모두 만족할 때 `--force-with-lease` 로 지운다 | #256 (cleanup #208, Provider 제거 #210, force push 거버넌스 #212) |
+

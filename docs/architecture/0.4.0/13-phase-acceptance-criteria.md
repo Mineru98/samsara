@@ -1,6 +1,6 @@
 # 13. Phase별 Acceptance Criteria
 
-설계 27장의 Phase Gate 와 32장의 DoD 를 현재 저장소에서 확인할 수 있는 조건으로 바꿨다. 각 조건에는 확인 방법을 붙였다. 조건을 판단하는 기준선은 [08 Baseline](08-baseline-test-report.md) 이다. 테스트 209건, `check-shared.sh` exit 0, `build-phase-capability-bundle.mjs --check` exit 0 이다. Phase 와 이슈의 대응은 [12 Backlog](12-backlog.md) 를 따른다.
+설계 27장의 Phase Gate 와 32장의 DoD 를 현재 저장소에서 확인할 수 있는 조건으로 바꿨다. 각 조건에는 확인 방법을 붙였다. 조건을 판단하는 기준선은 [08 Baseline](08-baseline-test-report.md) 이다. 테스트 212건, `check-shared.sh` exit 0, `build-phase-capability-bundle.mjs --check` exit 0 이다. Phase 와 이슈의 대응은 [12 Backlog](12-backlog.md) 를 따른다.
 
 ## 모든 Phase 공통 (설계 32.4)
 
@@ -65,7 +65,7 @@ Gate: Native/Worktrunk Provider 가 기존 SAMSARA 계약을 똑같이 만족한
 | cleanup 이 실제 실행 전에 `cleanupFacts` 를 다시 평가하고 증거를 보존한다 | 열린 이슈, 현재 워크트리, SHA URL 참조에서 실제 cleanup 이 멈춘다. `evidence/issue-*` 는 남는다 | #208, R-05, R-06 |
 | Worktrunk 가 없어도 Phase 1A 조건이 그대로 통과한다 | Phase 1A 표 재실행 | ADR-001 |
 
-## Phase 2 Workflow Intelligence (#209, #211~#217)
+## Phase 2 Workflow Intelligence (#209, #211~#217, #256, #257, #259)
 
 Gate: 기존 거버넌스를 우회하지 않으며 실제 운영 효용이 확인된다.
 
@@ -79,6 +79,9 @@ Gate: 기존 거버넌스를 우회하지 않으며 실제 운영 효용이 확�
 | merge 후보 판정이 조회 실패를 HOLD 로 보낸다 | 실패 stub 테스트에서 MERGE 가 나오지 않는다. 판정 규칙이 한 곳에 있다 | #215, R-03, R-04 |
 | 원격 merge 경쟁을 재검증하고 자동 종료 문구를 막는다 | 승인 뒤 base 가 바뀌면 held. squash 메시지에 `Closes #N` 이 없다 | #216 |
 | 작업·lock·복구 상태를 조회할 수 있다 | `doctor` 가 남은 lock, 중단된 journal, 라벨·state 불일치를 보고한다 | #217 |
+| cleanup 의 로컬·원격 작업 브랜치 삭제 계약이 Provider 제거와 cleanup 검증에 통합된다 | `issue-merge-cleanup.test.mjs` 13건 유지. native·worktrunk Provider 양쪽에서 원격 삭제 조건(`remoteBranchFacts`)과 증거 URL 보호가 같다. 직접 실행도 dry-run 판정을 다시 평가한다 | #256, R-05 |
+| watchdog·herdr 착수 연동이 상태 조회·scheduler·lock 과 같은 상태를 읽는다 | `watchdog.test.mjs` 8건 유지. watchdog 의 진척 판정과 `doctor`·scheduler 의 상태가 같은 이슈 집합에서 일치한다 | #257 |
+| 일괄 승인·`merge.autoProceed`·`merge.noCi`·attribution 계약이 guard·승인 레코드·설정 저장 뒤에도 유지된다 | `issue-merge-phase-ci.test.mjs` 8건, `issue-merge-phase-auto.test.mjs` 10건, `issue-merge-ci.test.mjs` 5건, `scripts/attribution.test.mjs` 9건 유지. 원자적 설정 저장 뒤에도 `merge.autoProceed`, `merge.noCi` 가 남는다 | #259, R-28 |
 
 ## Phase 3 Optional Advanced Workflow (#221, #222, #223)
 

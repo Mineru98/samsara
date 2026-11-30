@@ -1,10 +1,10 @@
 # 07. Gap Analysis
 
-설계 문서 7.3 의 조사 후보 A~H 를 현재 커밋 `c76d83a` 에서 다시 확인하고, 7.4 의 분류로 판정한다. 7.2 의 조사 기능 전체에 대한 요약 판정은 뒤쪽 표에 있다.
+설계 문서 7.3 의 조사 후보 A~H 를 현재 커밋 `main` `58c9350` (코드 마지막 변경 `d874fe8`, #253) 에서 다시 확인하고, 7.4 의 분류로 판정한다. 처음에는 `c76d83a`(v0.3.15)에서 분석했고, 그 뒤 들어온 #253 을 반영해 다시 확인했다. 0.3.11~0.3.15 의 merge 일괄 승인·`merge.autoProceed`·`merge.noCi`/`ciGate`·attribution 금지, issue-watch watchdog·herdr 착수 연동, cleanup 의 로컬·원격 작업 브랜치 삭제는 모두 이 기준에 포함돼 있다. 해당 계약은 [02 계약](02-existing-contract-inventory.md) 7절에 모았다. 7.2 의 조사 기능 전체에 대한 요약 판정은 뒤쪽 표에 있다.
 
 ## 읽는 법
 
-- 경로는 저장소 루트 기준이고 줄 번호는 `c76d83a` 기준이다. 공통 모듈은 네 스킬에 같은 사본이 있다. 그래서 `issue-common.mjs:N` 은 `skills/issue-start/scripts/issue-common.mjs` 를 대표로 적었다.
+- 경로는 저장소 루트 기준이고 줄 번호는 `main` `58c9350` (코드 마지막 변경 `d874fe8`, #253) 기준이다. 공통 모듈은 네 스킬에 같은 사본이 있다. 그래서 `issue-common.mjs:N` 은 `skills/issue-start/scripts/issue-common.mjs` 를 대표로 적었다.
 - 근거 표시는 세 가지다. **확인(코드)** 은 코드를 읽어 확인한 것이고, **확인(실행)** 은 임시 저장소나 실제 명령으로 재현한 것이며, **추정** 은 확인하지 못한 추론이다.
 - 분류는 7.4 의 9종을 쓴다. implemented, partially-implemented, requires-hardening, requires-refactoring, new-feature, external-delegation, deprecated-or-unnecessary, incompatible, unknown.
 
@@ -15,11 +15,11 @@
 | A. Worktree Lifecycle | requires-refactoring | 기능은 전부 있다. 정책 계산과 실행이 한 함수(`cmdWorktree`)에 섞여 있다 | #199 |
 | B. Dry-run Side Effects | requires-hardening | dry-run 이 `.issue/settings.json`, `.gitignore`, `~/.issue/settings.json` 을 쓴다 | #198 |
 | C. Shared Module Drift | requires-hardening | 사본 8종은 지금 모두 같다. 검사는 `issue-common.mjs` 한 파일의 일부 블록만 본다 | #196 |
-| D. Phase Guard와 Execution Boundary | requires-refactoring | phase API 는 판정만 한다. 실행 하위 명령을 직접 부르면 승인·checkpoint 검사가 빠진다 | #206 |
+| D. Phase Guard와 Execution Boundary | requires-refactoring | phase API 는 판정만 한다. 실행 하위 명령을 직접 부르면 승인·checkpoint 검사가 빠진다 | #206, #259 |
 | E. Review Target Semantics | partially-implemented | `reviewedSha` 는 `.issue` 밖 마지막 커밋이고 테스트로 보장된다. issue-end·issue-merge 스크립트는 이 값을 검사하지 않는다 | #213 |
-| F. Shared Settings | requires-hardening | 얕은 병합, 직접 `writeFileSync`, lock 없음. `gh-env.sh`/`gh-env.ps1` 폴백은 파일 전체를 덮어쓴다 | #204 |
-| G. Merge Candidate Classification | requires-hardening | 로컬 git 조회 실패가 검사 생략으로 바뀐다. check 0개와 증거 존재 판정은 정책이 약하다 | #215 |
-| H. Evidence Protection | partially-implemented | `evidence/issue-*` 와 브랜치명 URL 은 보호된다. 실제 cleanup 은 dry-run 판정을 다시 보지 않는다 | #208 |
+| F. Shared Settings | requires-hardening | 얕은 병합, 직접 `writeFileSync`, lock 없음. `gh-env.sh`/`gh-env.ps1` 폴백은 파일 전체를 덮어쓴다 | #204, #259 |
+| G. Merge Candidate Classification | requires-hardening | 로컬 git 조회 실패가 검사 생략으로 바뀐다. check 0개와 증거 존재 판정은 정책이 약하다 | #215, #257 |
+| H. Evidence Protection | partially-implemented | `evidence/issue-*` 와 브랜치명 URL 은 보호된다. 실제 cleanup 은 dry-run 판정을 다시 보지 않는다 | #208, #256 |
 
 ---
 
@@ -38,6 +38,7 @@
 | 예상 영향 범위 | `issue-start.mjs` `cmdWorktree`, `issue-start-phase.mjs:255-259` (`create-issue-worktree` effect), 공통 모듈 4개 사본 |
 | 회귀 위험 | 중간. stdout 키와 exit 2/5/1 을 SKILL.md 와 phase 계약이 소비한다 |
 | 부수 발견 | `--path` 분기는 children 안전장치(`ensureIgnoreBlock`, `check-ignore`)를 건너뛴다(`:308-313`). issue-start phase 의 worktree effect 는 항상 `--branch` 와 `--path` 를 넘기므로(`issue-start-phase.mjs:255-261`) 자동 오케스트레이션 경로에서는 이 안전장치가 늘 빠진다. 기존 워크트리를 재사용할 때는 `.issue/<n>/` 을 복사하지 않는다(`:353-359`). 로컬 브랜치를 재사용할 때도 `git fetch` 를 `must` 로 실행해서 오프라인이면 실패한다(`:365`) |
+| 0.3.11~0.3.15 영향 | 영향 없음. `git log v0.3.10..origin/main -L '/^function cmdWorktree/,/^}/:skills/issue-start/scripts/issue-start.mjs'` 결과가 0건이다 |
 | 검증 방법 | `node --test skills/issue-start/scripts/issue-start-base.test.mjs skills/issue-start/scripts/issue-start.test.mjs` (기준선 16건 통과). 분리 후에는 `planWorktree()` 결과가 dry-run 출력과 실제 실행에서 같은지 비교하는 테스트를 추가한다 |
 
 ## B. Dry-run Side Effects
@@ -54,6 +55,7 @@
 | 재사용 가능성 | 높음. 두 방법이 있다. `detectBase` 와 `readIssueSettings` 에 기록·이관을 끄는 옵션을 두거나, 읽기 함수와 기록 함수를 나눈다. children 의 `ensureIgnoreBlock` 은 dry-run 에서 `isIgnored` 결과만 보고하면 된다 |
 | 예상 영향 범위 | `issue-common.mjs` 4개 사본의 `detectBase`, `readIssueSettings`. 호출하는 쪽은 issue-start, issue-end, issue-merge, issue-create 전부다 |
 | 회귀 위험 | 낮음~중간. 실제 실행의 첫 호출이 같은 기록을 하므로 dry-run 에서만 막으면 동작 차이는 작다(추정) |
+| 0.3.11~0.3.15 영향 | 영향 없음. `v0.3.10..origin/main` 에서 `detectBase`, `recordBaseBranch`, `readIssueSettings`, `ensureIgnoreBlock`, `writeIssueSettings`, `writeProjectSettings` 를 바꾼 커밋이 0건이다(`git log -L` 로 함수별 확인) |
 | 검증 방법 | 임시 저장소에서 `git status --porcelain --ignored` 와 HOME 파일 목록을 dry-run 전후로 비교한다. 재현 명령은 다음과 같다. `git init --bare` 로 원격을 만들고 clone 한 뒤, `IGNORE_BLOCK` 을 `.gitignore` 로 커밋하고, `HOME=<tmp> node skills/issue-start/scripts/issue-start.mjs worktree 902 --slug x --dry-run` 을 실행한다. 수정 전에는 `.issue/settings.json` 이 생긴다. 수정 후에는 전후 출력이 같아야 한다 |
 
 ## C. Shared Module Drift
@@ -71,9 +73,10 @@
 | 예상 영향 범위 | `scripts/check-shared.sh`, 테스트, 복제 파일 8종 |
 | 회귀 위험 | 낮음. 1-465줄 "스킬별 차이 허용" 구역에 실제로 차이가 없으므로 전체 비교로 바꿔도 지금은 깨지지 않는다 |
 | 부수 발견 | `issue-tracker.mjs:2-7` 의 머리 주석은 정본이 `tools/issue-tracker.mjs` 이고 `scripts/sync-shared.sh` 가 사본을 만든다고 적는다. 두 파일 모두 저장소에 없다. `skills/issue-create/references/provider-settings.md:134-135` 도 없는 파일을 가리킨다. `evidenceUrls` 는 `issue-common.mjs:1029` 와 `issue-tracker.mjs:633` 두 곳에 구현돼 있고, issue-start 는 tracker 쪽(gh-attach 자동 업로드 포함)을 import 한다(`issue-start.mjs:50`). `issue-version.mjs:7` 은 `../../issue-create/scripts/issue-media.mjs` 를 import 해서 스킬 간 import 금지 원칙(`issue-common.mjs:1-12` 주석)을 어긴다 |
+| 0.3.11~0.3.15 영향 | #253 이 `issue-phase-contract.mjs` 세 사본을 함께 바꿨다(해시 `fe2a17bb` → `9f07c60e`). 사본끼리는 여전히 같다. 이 파일은 `check-shared.sh` 대상이 아니라서 같은지 여부를 손으로 맞췄다. 범위 확대가 필요하다는 판정을 뒷받침한다 |
 | 검증 방법 | `sh scripts/check-shared.sh && node --test scripts/check-shared.test.mjs` (기준선 exit 0, 3/3). 전체 사본 비교는 다음 명령으로 한다. `for f in issue-common.mjs issue-tracker.mjs issue-docs.mjs issue-media.mjs issue-ontology.mjs issue-phase-contract.mjs capture.mjs prototype-serve.sh; do echo "$f $(sha256sum skills/*/scripts/$f \| cut -d' ' -f1 \| sort -u \| wc -l)"; done`. 모든 줄이 1 이어야 한다 |
 
-복제 모듈 현황(sha256 앞 8자, 2026-11-30)
+복제 모듈 현황(sha256 앞 8자, 2026-11-30, `58c9350`)
 
 | 파일 | issue-create | issue-end | issue-merge | issue-start | 같은가 | check-shared 대상 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -82,7 +85,7 @@
 | `issue-docs.mjs` | 77e754b6 | 77e754b6 | 77e754b6 | 77e754b6 | 같음 | 아님 |
 | `issue-media.mjs` | ebf9ea60 | ebf9ea60 | ebf9ea60 | ebf9ea60 | 같음 | 아님 |
 | `issue-ontology.mjs` | 8699f9f3 | 8699f9f3 | 8699f9f3 | 8699f9f3 | 같음 | 아님 |
-| `issue-phase-contract.mjs` | - | fe2a17bb | fe2a17bb | fe2a17bb | 같음 | 아님 |
+| `issue-phase-contract.mjs` | - | 9f07c60e | 9f07c60e | 9f07c60e | 같음 | 아님 |
 | `capture.mjs` | - | 3fb71903 | - | 3fb71903 | 같음 | 아님 |
 | `prototype-serve.sh` | 1b27229a | 1b27229a | 1b27229a | 1b27229a | 같음 | 아님 |
 
@@ -93,8 +96,8 @@
 | 필드 | 내용 |
 | --- | --- |
 | 구현 파일 | `skills/issue-merge/scripts/issue-merge-phase.mjs`, `skills/issue-merge/scripts/issue-merge.mjs`, `skills/*/scripts/issue-phase-contract.mjs`, `skills/issue-start/scripts/issue-start-phase.mjs`, `skills/issue-end/scripts/issue-end.mjs`, `skills/*/scripts/issue-ontology.mjs` |
-| 함수·실행 경로 | phase 경로는 `issue-merge.mjs:805` `case 'phase'` → `cmdPhase` (`issue-merge-phase.mjs:636`) → `parseRequest` (`:73-125`) → 단계별 판정(candidate `:336`, preflight-plan `:353`, resolve-review `:377`, merge `staleMergeCode` `:424`, close-cleanup `:555-616`) → envelope 검증(`issue-phase-contract.mjs:291-359`) 순이다. 실행 경로는 `issue-merge.mjs` 의 `merge`(`cmdMerge` `:577`), `close`(`cmdClose` `:625`), `cleanup`(`cmdCleanup` `:728`), `resolve --continue --push` 다 |
-| 현재 계약 | phase 는 순수 판정기다. `proposedEffect.request.argv`(예: `['merge','--pr',…,'--head',…]`)를 제안하고 held 면 exit 3 한다. 실제 실행은 호출자가 같은 스크립트의 하위 명령을 따로 불러서 한다. 승인 근거(`mergeApproved`, `cleanupApproved`, `integrationPassed`, `issueClosed`, `ci`, `criticVerdict`)는 호출자가 넣는 값이다. `phaseApprovalId` (`issue-phase-contract.mjs:249-264`)는 checkpoint, effect, immutableState 의 sha256 이라서 인증이 아니라 결속이다 |
+| 함수·실행 경로 | phase 경로는 `issue-merge.mjs:808` `case 'phase'` → `cmdPhase` (`issue-merge-phase.mjs:659`) → `parseRequest` (`:73-133`) → 단계별 판정(candidate `:357`, preflight-plan `:374`, resolve-review `:398`, merge `staleMergeCode` `:445`, close-cleanup `:576-639`) → envelope 검증(`issue-phase-contract.mjs:292-360`) 순이다. 실행 경로는 `issue-merge.mjs` 의 `merge`(`cmdMerge` `:577`), `close`(`cmdClose` `:625`), `cleanup`(`cmdCleanup` `:731`), `resolve --continue --push` 다 |
+| 현재 계약 | phase 는 순수 판정기다. `proposedEffect.request.argv`(예: `['merge','--pr',…,'--head',…]`)를 제안하고 held 면 exit 3 한다. 실제 실행은 호출자가 같은 스크립트의 하위 명령을 따로 불러서 한다. 승인 근거(`mergeApproved`, `cleanupApproved`, `integrationPassed`, `issueClosed`, `ci`, `criticVerdict`)는 호출자가 넣는 값이다. `phaseApprovalId` (`issue-phase-contract.mjs:250`)는 checkpoint, effect, immutableState 의 sha256 이라서 인증이 아니라 결속이다 |
 | 신규 요구사항 | 설계 11장: 승인과 상태를 **실행 시점에** 다시 검증하는 Guarded Execution Gateway. 기존 Effect Request·Approval 구조가 그 역할을 하면 재사용한다(8장) |
 | 분류 | **requires-refactoring**. 판정 로직(envelope, 정규 JSON, `staleMergeCode`, `verifiedCleanupTarget`)은 implemented 이고 재사용할 수 있다. 실행 결합이 없다 |
 | 근거 | 확인(코드). 하위 명령을 직접 호출하면 아래 검사만 남는다. **확인(실행)**: 설치된 플러그인 v0.3.15(`~/.claude/plugins/cache/samsara/samsara/0.3.15/tools/issue-ontology`)에는 `node_modules` 가 없다. 같은 조건에서 `gateAction('end', {gitRepo:true})` 는 `ok: true, skipped: true, reason: "Ajv missing"` 을 담은 객체(`document` 키 포함)를 돌려준다. 즉 실제 설치 환경에서 ontology guard(증거 완결성 포함)는 꺼진 상태로 동작한다 |
@@ -102,16 +105,17 @@
 | 재사용 가능성 | 높음. `parseRequest`, `staleMergeCode`, `verifiedCleanupTarget` 을 실행 명령의 사전 검사로 옮겨 쓸 수 있다 |
 | 예상 영향 범위 | `issue-merge.mjs` 실행 명령 4종, `issue-start.mjs` 의 `worktree`/`evidence-mirror --push`/`sync-base`, `issue-ontology.mjs` 의 `gateAction` |
 | 회귀 위험 | 중간~높음. 실행 명령에 승인 레코드를 필수로 넣으면 현재 SKILL.md 흐름(직접 `merge --pr --head` 호출)과 `issue-merge-head.test.mjs`, `issue-merge-cleanup.test.mjs` 가 깨진다. 단계적 도입(5.5)이 필요하다 |
-| 검증 방법 | `node --test skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs skills/issue-merge/scripts/issue-merge-head.test.mjs skills/issue-merge/scripts/issue-merge-cleanup.test.mjs` (기준선 35/35). 우회 재현은 `issue-merge-cleanup.test.mjs` 의 PATH stub 패턴으로 `node skills/issue-merge/scripts/issue-merge.mjs close --issue 1` 을 phase 없이 실행해서 성공하는지 본다. fail-open 재현은 `node -e "import('./skills/issue-end/scripts/issue-ontology.mjs').then(m=>console.log(JSON.stringify(m.gateAction('end',{gitRepo:true}))))"` 를 `node_modules` 없이 실행한다 |
+| 0.3.11~0.3.15 영향 | phase 에 승인 없는 효과가 늘었다. `merge.autoProceed` 가 켜져 있으면 critic PASS 해소 push(`issue-merge-phase.mjs:415`)와 dry-run 이 `auto: true` 를 낸 cleanup(`:607`)은 승인 없이 제안된다(#185, #191). #253 은 이 자동 cleanup 을 같은 워크트리·같은 HEAD 의 dry-run 판정에 묶었고(`cleanupVerdictMatches` `:287`), 원격 브랜치 삭제가 걸린 효과를 `remote-idempotent` 로 분류했다. merge 승인은 후보 전체 일괄 승인 1회다(#184, `issue-merge-phase-ci.test.mjs:41`). 이 결속은 모두 phase 판정 안에만 있다. 실행 하위 명령을 직접 부르면 여전히 적용되지 않으므로 분류는 그대로다. 이 계약의 보존은 #259 가 맡는다 |
+| 검증 방법 | `node --test skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs skills/issue-merge/scripts/issue-merge-head.test.mjs skills/issue-merge/scripts/issue-merge-cleanup.test.mjs` (기준선 38/38). 우회 재현은 `issue-merge-cleanup.test.mjs` 의 PATH stub 패턴으로 `node skills/issue-merge/scripts/issue-merge.mjs close --issue 1` 을 phase 없이 실행해서 성공하는지 본다. fail-open 재현은 `node -e "import('./skills/issue-end/scripts/issue-ontology.mjs').then(m=>console.log(JSON.stringify(m.gateAction('end',{gitRepo:true}))))"` 를 `node_modules` 없이 실행한다 |
 
 하위 명령을 직접 호출할 때 남는 검사
 
 | 명령 | 남는 검사 (근거) | 빠지는 검사 |
 | --- | --- | --- |
-| 공통 | 허용 외 옵션 거부 `issue-merge.mjs:796-802` | approvalId, checkpoint |
+| 공통 | 허용 외 옵션 거부 `issue-merge.mjs:799-805` | approvalId, checkpoint |
 | `merge` | `--pr`·`--head` 필수 `:578-580`, 증거 완결성과 ontology `gateAction` `:591-608` (ontology 는 fail-open), PR head 불일치 시 `head-changed` 로 실패 `:610-613`, attribution 차단 `:614-617`, `gh pr merge --match-head-commit` `:618` | 승인, review 최신성, CI 상태(브랜치 보호에 맡김), preflight 결과 |
 | `close` | 코멘트 attribution 차단 `:627-630` | merge 여부, 통합 검증(`integrationPassed`), 승인 |
-| `cleanup` (dry-run 아님) | `git worktree remove` (`--force` 를 주지 않으면 dirty 면 git 이 거부), `evidence/issue-*` 로컬 브랜치 보존 `:742`, 원격 삭제는 `remoteBranchFacts` 와 `--force-with-lease` | 이슈 닫힘, 현재 작업 중인 워크트리, `autoProceed`. 이 검사들(`askReasons`, `:709-717`)은 `--dry-run` 에서만 계산된다. worktreeRoot 포함·symlink 검사는 phase 에만 있다 |
+| `cleanup` (dry-run 아님) | `git worktree remove` (`--force` 를 주지 않으면 dirty 면 git 이 거부), `evidence/issue-*` 로컬 브랜치 보존 `:745`, 원격 삭제는 `remoteBranchFacts` 와 `--force-with-lease` | 이슈 닫힘, 현재 작업 중인 워크트리, `autoProceed`. 이 검사들(`askReasons`, `:711-720`)은 `--dry-run` 에서만 계산된다. worktreeRoot 포함·symlink 검사는 phase 에만 있다 |
 | `resolve --continue --push` | 충돌 마커와 한쪽에만 있는 경로 검사 `:429-438`, force 없는 push `:449` | critic 결과, 승인 |
 | issue-start `worktree`, `evidence-mirror --push`, `sync-base` | 각 명령 자체의 안전 검사. `guard` (`:439-474`)는 커밋 명령과 묶여 있지 않아서 호출자가 따로 불러야 한다 | phase 순서(`PHASE_SEQUENCE`), approvalId |
 
@@ -129,6 +133,7 @@
 | 재사용 가능성 | 높음. `reviewTarget()` 과 `cmdCheck` 를 그대로 merge 사전 검사에 쓸 수 있다 |
 | 예상 영향 범위 | `issue-merge.mjs` `cmdMerge`, `issue-merge-phase.mjs` merge 판정, `issue-end.mjs` phase |
 | 회귀 위험 | 중간. `resolve` 가 만드는 merge 커밋도 `.issue` 밖을 바꾸므로 `reviewTarget` 이 된다. 그대로 merge 에 review 검사를 넣으면 충돌을 해소할 때마다 재리뷰가 필요해진다(추정). `stageEvidence` (`issue-common.mjs:642`)는 `.gitignore` 도 스테이징한다. 증거 커밋 시점에 `.gitignore` 가 바뀌면 그 커밋이 코드 커밋으로 계산된다(추정) |
+| 0.3.11~0.3.15 영향 | 영향 없음. `issue-review.mjs` 와 merge 단계의 review 검사 부재는 그대로다 |
 | 검증 방법 | `node --test skills/issue-review/scripts/issue-review.test.mjs` (기준선 10/10). 부재 확인은 `grep -n "review.json\|reviewedSha" skills/issue-merge/scripts/issue-merge.mjs skills/issue-end/scripts/issue-end.mjs` 의 결과가 0건인지 본다 |
 
 ## F. Shared Settings
@@ -145,6 +150,7 @@
 | 재사용 가능성 | 높음. 읽기·쓰기 API 모양은 그대로 두고, 내부만 temp+rename 과 lockfile 로 바꾸면 된다 |
 | 예상 영향 범위 | 공통 모듈 4개 사본, gh-setup 구현 4종, issue-review, issue-version |
 | 회귀 위험 | 중간. 파싱 실패를 `{}` 로 숨기던 동작을 바꾸면 깨진 파일을 가진 사용자 환경에서 오류가 드러난다 |
+| 0.3.11~0.3.15 영향 | 설정 키가 늘었다. 사용자 설정에 `merge.autoProceed`(#185), 저장소 설정에 `merge.noCi`(#186, `issue-merge-ci.mjs:6, 30`)가 들어왔다. 둘 다 이 절의 얕은 병합·직접 쓰기·lock 없음 경로를 쓴다. `gh-env.sh` 폴백이 사용자 설정을 덮어쓰면 `merge.autoProceed` 도 사라진다(코드 근거). 보존은 #259 와 #204 가 맡는다 |
 | 검증 방법 | `node --test skills/issue-start/scripts/issue-start-base.test.mjs skills/issue-merge/scripts/issue-merge-ci.test.mjs skills/issue-merge/scripts/issue-merge-resolver.test.mjs` (기준선 32/32). 폴백 덮어쓰기 재현은 다음과 같다. `T=$(mktemp -d); mkdir -p $T/.issue; echo '{"worktree":{"layout":"sibling"}}' > $T/.issue/settings.json; HOME=$T sh skills/gh-setup/scripts/gh-env.sh detect`. 실행 뒤 `worktree` 키가 사라지면 결함이다. 이 재현은 node/python 이 PATH 에 없을 때만 폴백을 타므로 PATH 를 좁혀야 한다. 이번에는 실행하지 않았다 |
 
 ## G. Merge Candidate Classification
@@ -161,6 +167,7 @@
 | 재사용 가능성 | 높음. 규칙 구조는 그대로 두고, 조회 실패를 `unknown` 으로 바꿔 HOLD 로 보내면 된다 |
 | 예상 영향 범위 | `merge-candidates.py`, herdr-orch SKILL.md 의 후보 판정 절, #215 scheduler |
 | 회귀 위험 | 낮음~중간. HOLD 가 늘어 자동 merge 가 덜 진행된다 |
+| 0.3.11~0.3.15 영향 | issue-merge 쪽에는 `merge.noCi` 와 `ciGate` 가 들어왔다(#186, #193). 그래서 check 0개 PR 은 설정이 없으면 묻고, `false` 면 hold 한다. `merge-candidates.py` 는 이 설정을 읽지 않아서 두 판정기의 차이가 0.3.11 이후 더 분명해졌다. #257 은 watchdog·herdr 착수 연동을 scheduler(#215)와 합치는 범위다 |
 | 검증 방법 | 지금은 테스트가 없다. 다음 절차로 회귀 테스트를 만든다. 실패하는 `git`/`gh` stub 을 PATH 앞에 두고 `python3 skills/herdr-orch/scripts/merge-candidates.py --base main --owned <N>` 을 실행한 뒤, `rows[].verdict` 에 MERGE 가 나오지 않는지 본다. 이번에는 실행하지 않았다 |
 
 ## H. Evidence Protection
@@ -168,15 +175,16 @@
 | 필드 | 내용 |
 | --- | --- |
 | 구현 파일 | `skills/*/scripts/issue-common.mjs` (`mirrorEvidence`, `evidenceUrls`), `skills/issue-end/scripts/issue-end.mjs` (`evidencePublication`), `skills/issue-merge/scripts/issue-merge.mjs` (`cmdMerge`, `cleanupFacts`, `cmdCleanup`, `remoteBranchFacts`) |
-| 함수·실행 경로 | 미러는 `mirrorEvidence` (`issue-common.mjs:829-898`)가 한다. 임시 detached 워크트리에서 `HEAD:<base>` 로 push 하고, 거부되면 `--force-with-lease` 로 `evidence/issue-<n>` 에 push 한다. 게시 확인은 `evidencePublication` (`issue-end.mjs:80-117`)이 로컬 blob 과 `origin/<base>` 또는 `origin/evidence/issue-<n>` 의 blob 을 비교한다. merge 는 `gh pr merge --squash --match-head-commit` 이고 `--delete-branch` 는 붙이지 않는다(`issue-merge.mjs:587`). cleanup 은 `issue-merge.mjs:668-773` 이다 |
-| 현재 계약 | 이미지 URL 은 기본 브랜치(또는 `evidence/issue-<n>`)에 직접 올린 미러 커밋을 가리킨다. 그래서 작업 브랜치를 지우거나 squash merge 를 해도 URL 이 유지된다. cleanup 은 `evidence/issue-*` 브랜치를 로컬(`:742`)과 원격(`remoteBranchFacts` `:674`) 모두 지우지 않는다. 원격 작업 브랜치는 PR `MERGED`, PR·이슈 본문·이슈 코멘트에 브랜치명 URL 없음, 원격 HEAD 가 merge 된 head 와 같음을 모두 만족할 때만 지운다. 조회가 실패하면 지우지 않는다 |
+| 함수·실행 경로 | 미러는 `mirrorEvidence` (`issue-common.mjs:829-898`)가 한다. 임시 detached 워크트리에서 `HEAD:<base>` 로 push 하고, 거부되면 `--force-with-lease` 로 `evidence/issue-<n>` 에 push 한다. 게시 확인은 `evidencePublication` (`issue-end.mjs:80-117`)이 로컬 blob 과 `origin/<base>` 또는 `origin/evidence/issue-<n>` 의 blob 을 비교한다. merge 는 `gh pr merge --squash --match-head-commit` 이고 `--delete-branch` 는 붙이지 않는다(`issue-merge.mjs:587`). cleanup 은 `issue-merge.mjs:668-776` 이다 |
+| 현재 계약 | 이미지 URL 은 기본 브랜치(또는 `evidence/issue-<n>`)에 직접 올린 미러 커밋을 가리킨다. 그래서 작업 브랜치를 지우거나 squash merge 를 해도 URL 이 유지된다. cleanup 은 `evidence/issue-*` 브랜치를 로컬(`:745`)과 원격(`remoteBranchFacts` `:674`) 모두 지우지 않는다. 원격 작업 브랜치는 PR `MERGED`, PR·이슈 본문·이슈 코멘트에 브랜치명 URL 없음, 원격 HEAD 가 merge 된 head 와 같음을 모두 만족할 때만 지운다. 조회가 실패하면 지우지 않는다 |
 | 신규 요구사항 | 설계 7.3 H, 14.7, GIT-17: 워크트리 제거, 브랜치 제거, PR merge 에서 증거 URL 과 증거 브랜치를 보존한다. 제거 전 검증 |
 | 분류 | **partially-implemented**. `evidence/issue-*` 보존과 브랜치명 URL 보호는 implemented 다. 아래 네 가지 틈은 requires-hardening 이다 |
-| 근거 | 확인(코드). ① 실제 cleanup(`--dry-run` 없음, `:737` 이후)은 `askReasons` 를 계산하지 않는다. 이슈가 열려 있거나 `autoProceed=false` 여도 워크트리를 지우고 `git branch -d` 로 로컬 브랜치 삭제를 시도한다(`:737-743`). `-d` 라서 merge 되지 않은 브랜치는 git 이 거부한다. dry-run 을 먼저 돌리는 것은 문서 계약(`references/verify-and-close.md:255-266`)뿐이다. ② URL 참조 검사는 브랜치 이름만 본다. `blob/<sha>/…` 같은 SHA URL 과 PR 코멘트는 검사하지 않는다. ③ `evidenceUrls` 는 `mirrorRef` 가 원격에 실제로 있는지 확인하지 않는다. `push=false` 면 `mirrorRef` 가 `issue-mirror/<key> (local only)` 가 된다(`issue-common.mjs:888`). ④ `evidenceUrls` 는 작업 브랜치 기준 `branchUrl` 도 함께 낸다(`issue-common.mjs:1053`). 어느 문서에서도 쓰지 않지만 에이전트가 쓰면 브랜치 삭제 뒤 깨진다. 확인 못 한 것은 두 가지다. squash 뒤 도달할 수 없게 된 SHA 의 raw URL 이 얼마나 유지되는지는 `unknown` 이다(GitHub GC 정책). base 브랜치 자체를 지우는 것을 막는 코드는 없다 |
+| 근거 | 확인(코드). ① 실제 cleanup(`--dry-run` 없음, `:740` 이후)은 `askReasons` 를 계산하지 않는다. 이슈가 열려 있거나 `autoProceed=false` 여도 워크트리를 지우고 `git branch -d` 로 로컬 브랜치 삭제를 시도한다(`:740-746`). `-d` 라서 merge 되지 않은 브랜치는 git 이 거부한다. dry-run 을 먼저 돌리는 것은 문서 계약(`references/verify-and-close.md:255-266`)뿐이다. ② URL 참조 검사는 브랜치 이름만 본다. `blob/<sha>/…` 같은 SHA URL 과 PR 코멘트는 검사하지 않는다. ③ `evidenceUrls` 는 `mirrorRef` 가 원격에 실제로 있는지 확인하지 않는다. `push=false` 면 `mirrorRef` 가 `issue-mirror/<key> (local only)` 가 된다(`issue-common.mjs:888`). ④ `evidenceUrls` 는 작업 브랜치 기준 `branchUrl` 도 함께 낸다(`issue-common.mjs:1053`). 어느 문서에서도 쓰지 않지만 에이전트가 쓰면 브랜치 삭제 뒤 깨진다. 확인 못 한 것은 두 가지다. squash 뒤 도달할 수 없게 된 SHA 의 raw URL 이 얼마나 유지되는지는 `unknown` 이다(GitHub GC 정책). base 브랜치 자체를 지우는 것을 막는 코드는 없다 |
 | 변경 필요성 | 중간. 주 경로(미러 커밋)는 안전하다. 틈은 비정상 경로에 있다 |
 | 재사용 가능성 | 높음. `remoteBranchFacts`, `evidencePublication`, `cleanupFacts` 를 실제 cleanup 의 사전 검사로 그대로 부를 수 있다 |
 | 예상 영향 범위 | `issue-merge.mjs` `cmdCleanup`, `issue-common.mjs` `evidenceUrls`, issue-merge `references/verify-and-close.md` |
 | 회귀 위험 | 낮음. 막는 조건이 늘면 남는 브랜치가 늘고 수동 정리가 늘어난다 |
+| 0.3.11~0.3.15 영향 | 0.3.13~0.3.15 에 cleanup 이 원격 작업 브랜치도 지우게 됐다(#237 → #240). 이어서 원격 판정 보강(#238 → #245), 로컬 브랜치 이름을 워크트리에서 읽는 기준과 증거 URL 의 마침표 경계(#244 → #248)가 들어왔다. #253 은 phase 의 자동 cleanup 을 dry-run 판정과 HEAD 에 묶었다. 다만 `cmdCleanup` 을 직접 실행하면 `askReasons` 를 다시 보지 않는다는 ① 은 그대로다. 원격 삭제가 생기면서 ① 의 영향 범위가 로컬에서 원격 작업 브랜치까지 넓어졌다. 원격 삭제 자체는 `remoteBranchFacts` 차단 조건을 다시 거친다. 통합은 #256 이 맡는다 |
 | 검증 방법 | `node --test skills/issue-merge/scripts/issue-merge-cleanup.test.mjs` (기준선 13/13). 추가로 두 가지를 확인한다. `node skills/issue-merge/scripts/issue-merge.mjs cleanup --worktree <wt> --branch <br> --dry-run` 의 `askReasons` 와 실제 실행 결과를 비교한다. `grep -rn branchUrl skills` 로 사용처가 없는지 확인한다 |
 
 ---

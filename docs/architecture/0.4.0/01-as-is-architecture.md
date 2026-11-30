@@ -1,6 +1,6 @@
 # 01. AS-IS Architecture
 
-커밋 `c76d83a` (v0.3.15) 의 SAMSARA 구조를 있는 그대로 적는다. 0.4.0 목표 구조는 [10 TO-BE](10-to-be-architecture.md) 에 있다.
+커밋 `main` `58c9350` (코드 마지막 변경 `d874fe8`, #253) 의 SAMSARA 구조를 있는 그대로 적는다. 릴리즈로는 v0.3.15 이후 #251(문서)과 #253 이 더해진 상태다. 0.4.0 목표 구조는 [10 TO-BE](10-to-be-architecture.md) 에 있다.
 
 ## 한 줄 요약
 
@@ -81,6 +81,20 @@ SAMSARA plugin (v0.3.15, MIT)
 2. 에이전트가 SKILL.md 의 순서대로 `node <skill>/scripts/<skill>.mjs <하위 명령>` 을 부른다. 하위 명령은 KEY=VALUE 줄이나 JSON 을 내고, exit code 로 다음 분기를 정한다.
 3. 커밋, push, PR 생성, 이슈 코멘트 같은 일부 단계는 스크립트가 아니라 SKILL.md 의 셸 지시로 실행된다.
 4. phase API(`<skill>.mjs phase --request <json>`)는 같은 절차를 자동 오케스트레이터가 판정받는 경로다. phase 는 git·gh 를 실행하지 않는다. 예외는 issue-merge phase 의 경로 검증용 `git rev-parse`, `git worktree list` 다. phase 는 다음 효과를 제안하고, 실행은 호출자가 하위 명령으로 한다.
+
+## 0.3.11~0.3.15 에서 달라진 구조
+
+0.4.0 설계 문서는 2026-11-30 01시(KST) 기준으로 작성됐다. 그 뒤 들어온 변경은 구조를 새로 만들지 않았다. 기존 계층 위에 판정 규칙과 설정 키를 얹은 것이다. 계약 단위 목록과 코드 위치는 [02 계약](02-existing-contract-inventory.md) 7절에 있다.
+
+| 영역 | 변경 | 어느 계층에 얹혔나 |
+| --- | --- | --- |
+| merge 승인 | 후보 전체 일괄 승인 1회(#184), `merge.autoProceed` 로 위험 낮은 정리·해소 push 무확인 진행(#185, #191), 자동 정리를 dry-run 판정·HEAD 에 묶고 `remote-idempotent` 효과 분류 추가(#253) | Control Plane 의 phase 판정(`issue-merge-phase.mjs`)과 사용자 설정 |
+| CI 판정 | check 0개 PR 을 `merge.noCi` 로 판정하는 `ciGate`(#186), merge-analyst 출력에 반영(#193) | issue-merge `ci` 하위 명령과 저장소 설정 |
+| attribution | 커밋·리포트·PR·merge·코멘트의 attribution 줄 차단과 제거, 기존 글 정리 명령(#187, #201) | Evidence Governance(`issue-media.mjs`)와 각 실행 명령의 사전 검사 |
+| 관측·런타임 | issue-watch watchdog(#233, #239), herdr-orch 배치 시작 시 감시 tab(#234), issue-create 의 herdr 안 바로 착수와 추적 목록 연동(#235) | Agent Runtime(herdr)과 Observability(`.issue/watchdog/`) |
+| cleanup | 로컬 작업 브랜치에 더해 원격 작업 브랜치도 안전 조건에서 삭제(#237, #238, #244) | issue-merge `cleanup` 실행 명령 |
+
+이 변경들 덕분에 사람이 확인하는 횟수는 줄었다. 대신 승인·설정·원격 삭제에 걸린 판정이 늘었다. 그 판정의 대부분은 phase 안에만 있고 실행 명령과 묶여 있지 않다. 이것이 [07 D](07-gap-analysis.md#d-phase-guard와-execution-boundary) 와 [09 R-28](09-risk-register.md) 의 근거다.
 
 ## 공통 모듈 배포 방식
 

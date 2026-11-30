@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Repository URL | https://github.com/Mineru98/samsara | `gh repo view --json url` |
 | Default Branch | `main` | `gh repo view --json defaultBranchRef` |
-| Commit SHA | `c76d83a47743eadb9192300bb06791cdf09788d0` | `git rev-parse HEAD` (워크트리 생성 직후, `origin/main` 과 같음) |
+| Commit SHA | `58c9350864219b75b3adfbfc44cc454fbdf11266` (`main`). 코드가 마지막으로 바뀐 커밋은 `d874fe8` (#253) 이다. 처음 분석은 `c76d83a47743eadb9192300bb06791cdf09788d0` (v0.3.15) 에서 했고, 그 뒤 들어온 #251·#253 을 반영해 다시 확인했다 | `git rev-parse origin/main`, `git log c76d83a..origin/main` |
 | Release Version | v0.3.15 (2026-11-30 릴리즈, Latest) | `gh release list`, `VERSION` |
 | Installed Version | samsara 플러그인 0.3.15 (`~/.claude/plugins/cache/samsara/samsara/0.3.15`) | 캐시 디렉터리 |
 | Git | 2.43.0 | `git --version` |
@@ -25,7 +25,7 @@
 | License | MIT (`LICENSE`, `.claude-plugin/plugin.json`). GitHub `licenseInfo` 는 빈 값 | 파일, `gh repo view --json licenseInfo` |
 | 분석 일자 | 2026-11-30 (UTC) | - |
 
-저장소 개발 브랜치(`main`)와 설치된 릴리즈가 같은 커밋(v0.3.15)이다.
+저장소 개발 브랜치(`main`)는 설치된 릴리즈 v0.3.15 보다 #251(문서), #253(issue-merge phase) 만큼 앞서 있다. 0.3.11~0.3.15 에서 들어온 계약(merge 일괄 승인, `merge.autoProceed`, `merge.noCi`/`ciGate`, attribution 금지, issue-watch watchdog, herdr 착수 연동, cleanup 의 로컬·원격 작업 브랜치 삭제)은 모두 이 기준에 포함되어 있고, [02 계약](02-existing-contract-inventory.md) 7절에 정리했다.
 
 ## 산출물 (설계 7.6)
 
@@ -51,8 +51,9 @@
 
 1. 0.4.0 이 새로 만들 것보다 이미 있는 것을 정리할 것이 많다. 7.3 A~H 중 new-feature 로 분류된 항목은 없다. 워크트리 수명주기는 기능이 모두 있고, 정책과 실행을 나누는 경계만 없다([07 A](07-gap-analysis.md#a-worktree-lifecycle)).
 2. 가장 큰 위험은 실행 경계다. 설치된 플러그인 v0.3.15 에서 ontology guard 는 `ajv` 가 없어 꺼진 상태로 동작한다(실측). 실행 하위 명령은 phase 의 승인 검사를 거치지 않는다([09 R-01, R-02](09-risk-register.md)).
-3. 기존 테스트 209건은 `ajv` 를 설치하고 git 저장소에서 실행하면 모두 통과한다. 새 워크트리 그대로면 ontology 테스트 3건이 실패한다([08](08-baseline-test-report.md)).
-4. 백로그에 대응한 0.4.0 이슈 27개(#194 포함)의 의존 관계에는 cycle 이 없다. 설계 백로그 중 5개 항목(GIT-05, 30, 32, 33, 34)은 독립 이슈가 없다([12](12-backlog.md)).
+3. 기존 테스트 212건은 `ajv` 를 설치하고 git 저장소에서 실행하면 모두 통과한다. 새 워크트리 그대로면 ontology 테스트 3건이 실패한다([08](08-baseline-test-report.md)).
+4. `version:0.4.0` 의 열린 이슈 34개(설계 백로그 대응 27개, 0.3.x 계약 수용 #256·#257·#259, 0.3.x 후속 정리 4개) 의 의존 관계에는 cycle 이 없다. 설계 백로그 중 5개 항목(GIT-05, 30, 32, 33, 34)은 독립 이슈가 없다([12](12-backlog.md)).
+5. 0.3.11~0.3.15 에서 들어온 계약은 대부분 phase 판정과 설정에 얹혀 있다. 실행 경계와 설정 저장을 바꾸는 0.4.0 작업(#204, #206, #208)이 이 계약을 깨지 않도록 #256·#257·#259 가 회귀 기준을 맡는다([02](02-existing-contract-inventory.md) 7절, [09 R-28](09-risk-register.md)).
 
 ## 근거 원본
 
@@ -62,8 +63,8 @@
 | --- | --- |
 | `before/state.txt` | 워크트리 생성 직후 상태(문서 디렉터리 없음) |
 | `after/baseline.sh` | 기준선 테스트 러너 |
-| `after/baseline-tests.txt` | 기준선 실행 로그(파일별 TAP 요약, exit code) |
-| `after/baseline-ontology-with-deps.txt` | 의존성을 갖춘 사본에서 ontology 재실행 로그 |
+| `after/baseline-tests.txt` | 기준선 실행 로그(파일별 TAP 요약, exit code). 처음 기준 로그는 `after/baseline-tests-c76d83a.txt` |
+| `after/baseline-ontology-with-deps.txt` | 의존성을 갖춘 사본에서 ontology 재실행 로그. 처음 기준 로그는 `after/baseline-ontology-with-deps-c76d83a.txt` |
 | `after/backlog-dag-check.mjs`, `after/backlog-dag-check.txt` | 백로그 DAG 검사 도구와 결과 |
 
 설계 요구 문서(`.omc/architectures/0.4.0.md`)는 git 무시 대상이라 저장소에 없다. 이 문서들은 그 문서의 장·절 번호를 인용한다.

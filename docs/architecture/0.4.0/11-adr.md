@@ -55,7 +55,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Trade-offs**: phase 와 실행 명령이 같은 함수를 공유해야 하므로 공통 모듈 정리(#196)가 먼저다.
 - **Risks**: R-20, R-21.
 - **Compatibility Impact**: 실행 명령의 사전 검사가 늘어난다. 기존 호출이 held 될 수 있다.
-- **Validation Method**: 직접 호출 재현(`close --issue` 를 phase 없이 실행)이 held 로 바뀌는지 테스트한다. 기존 merge 테스트 35건이 통과하는지 본다.
+- **Validation Method**: 직접 호출 재현(`close --issue` 를 phase 없이 실행)이 held 로 바뀌는지 테스트한다. 기존 merge 테스트 38건이 통과하는지 본다.
 - **Status**: accepted.
 
 ## ADR-005 Operation Journal instead of Global ACID Transaction
@@ -102,7 +102,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Context**: `approvalId` 는 결정적 해시라서 호출자가 직접 계산할 수 있다. merge 단계는 approvalId 를 검사하지 않는다. 실행 명령은 승인을 받지 않는다(07 D).
 - **Problem**: 승인을 언제, 무엇에 결속할지.
 - **Considered Alternatives**: ① 판정 시점 승인만(현재) ② 실행 시점에 승인 레코드와 현재 상태(head, base, body hash)를 다시 대조 ③ 서명 토큰.
-- **Decision**: ②. 승인 레코드는 승인 당시 상태 해시를 담고, 실행 직전 상태가 다르면 무효로 본다.
+- **Decision**: ②. 승인 레코드는 승인 당시 상태 해시를 담고, 실행 직전 상태가 다르면 무효로 본다. 0.3.11 의 일괄 승인(승인 결과 하나가 여러 PR head 를 허가)과 `merge.autoProceed` 의 무확인 진행은 레코드 형식이 표현할 수 있어야 한다(#259).
 - **Rationale**: `staleMergeCode` 가 이미 같은 대조를 판정 시점에 한다. ③은 키 관리가 필요해서 지금 범위를 넘는다.
 - **Trade-offs**: 승인 뒤 상태가 조금만 바뀌어도 다시 승인해야 한다.
 - **Risks**: R-21.
@@ -164,7 +164,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 
 ## ADR-013 Existing Merge Governance Reuse
 
-- **Context**: issue-merge 에는 누적 preflight, resolver 에이전트, critic, `--match-head-commit`, 통합 검증 뒤 종료 절차가 있다. 테스트 73건이 이를 덮는다([08](08-baseline-test-report.md) issue-merge 행 합계).
+- **Context**: issue-merge 에는 누적 preflight, resolver 에이전트, critic, `--match-head-commit`, 통합 검증 뒤 종료 절차가 있다. 테스트 76건이 이를 덮는다([08](08-baseline-test-report.md) issue-merge 행 합계). 0.3.11~0.3.15 에 일괄 승인, `merge.autoProceed`, `merge.noCi`/`ciGate`, cleanup 원격 삭제가 이 위에 더해졌다.
 - **Problem**: 0.4.0 scheduler·conflict 기능을 새로 만들지 기존에 얹을지.
 - **Considered Alternatives**: ① 새 merge 엔진 ② 기존 issue-merge 하위 명령과 에이전트를 재사용하고 상태만 영속화 ③ Worktrunk `wt merge`.
 - **Decision**: ②.

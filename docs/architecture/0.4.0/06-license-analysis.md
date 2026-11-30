@@ -6,7 +6,7 @@ SAMSARA 가 0.4.0 에서 다루는 외부 도구의 라이선스와, 각 도구�
 
 | 대상 | 버전 | 라이선스 | 근거 | SAMSARA 의 사용 방식 |
 | --- | --- | --- | --- | --- |
-| SAMSARA | 0.3.15 (`c76d83a`) | MIT | 저장소 `LICENSE` 첫 줄 "MIT License", `.claude-plugin/plugin.json` `"license": "MIT"`. GitHub `licenseInfo` API 는 빈 값을 돌려준다(2026-11-30 `gh repo view --json licenseInfo`) | - |
+| SAMSARA | 0.3.15 (`main` `58c9350`) | MIT | 저장소 `LICENSE` 첫 줄 "MIT License", `.claude-plugin/plugin.json` `"license": "MIT"`. GitHub `licenseInfo` API 는 빈 값을 돌려준다(2026-11-30 `gh repo view --json licenseInfo`) | - |
 | Worktrunk | v0.83.0 | `MIT OR Apache-2.0` | `Cargo.toml` `license = "MIT OR Apache-2.0"`, 저장소에 `LICENSE-MIT` 와 `LICENSE-APACHE` 둘 다 있음. GitHub 메타데이터는 Apache-2.0 만 표시한다 | 별도 설치된 CLI 를 프로세스로 호출한다. 코드를 포함하거나 배포하지 않는다 |
 | GitButler | release/0.23.5 | FSL-1.1-MIT (Functional Source License 1.1, MIT Future License) | 저장소 `LICENSE.md` | 공개 문서의 개념만 참고한다. 코드를 읽거나 복제하거나 호출하지 않는다 |
 | herdr | 0.9.3 (이 기계에 설치된 버전) | `unknown` | 이번 분석에서 확인하지 않았다 | 별도 설치된 CLI 를 호출한다(`herdr-orch`, `issue-watch`). 코드를 포함하지 않는다 |

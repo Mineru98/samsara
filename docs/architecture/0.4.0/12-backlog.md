@@ -1,6 +1,6 @@
 # 12. Dependency-aware Backlog
 
-설계 문서 28장의 GIT-00~GIT-37 을 이미 등록된 `version:0.4.0` 이슈와 대응시켰다. 의존 관계는 각 이슈 본문의 `## 선행 이슈` 를 2026-11-30 에 `gh issue view` 로 읽은 값이다. 이 문서는 원격 이슈를 바꾸지 않는다. 의존 관계를 고칠 필요가 있으면 아래 "설계 DAG 와 다른 점" 에 적고 해당 이슈에서 처리한다.
+설계 문서 28장의 GIT-00~GIT-37 을 이미 등록된 `version:0.4.0` 이슈와 대응시켰다. 의존 관계는 각 이슈 본문의 `## 선행 이슈` 를 `gh issue view` 로 읽은 값이다. 2026-11-30 에 처음 읽었고, 오케스트레이터 요청(#256·#257·#259 추가)에 맞춰 같은 날 다시 읽었다. 이 문서는 원격 이슈를 바꾸지 않는다. 의존 관계를 고칠 필요가 있으면 아래 "설계 DAG 와 다른 점" 에 적고 해당 이슈에서 처리한다.
 
 ## 백로그와 의존 관계
 
@@ -31,25 +31,48 @@
 | #216 | GIT-26 | 원격 merge 경쟁 조건 재검증과 자동 종료 방지 | 2 | P1 | #206, #215 |
 | #217 | GIT-27 | 작업·lock·복구 상태 조회 명령과 doctor | 2 | P1 | #202, #203, #205, #215 |
 | #221 | GIT-28 | 이슈 의존 그래프 계산과 순환 감지 | 3 | P2 | #194 |
-| #222 | GIT-29 | 의존 관계 기반 stacked branch 미리보기 모드 | 3 | P2 | #205, #210, #212, #213, #214, #215 |
+| #222 | GIT-29 | 의존 관계 기반 stacked branch 미리보기 모드 | 3 | P2 | #205, #210, #212, #213, #214, #215, #221 |
 | #223 | GIT-31 | 의존 관계를 포함한 통합 status 조회 | 3 | P2 | #217, #221 |
 | #218 | GIT-35 | Native Git 대비 Worktrunk 벤치마크 | 4 | P1 | #210, #211 |
-| #219 | GIT-36 | 0.4.0 복잡도 점검과 아키텍처 리뷰 | 4 | P1 | #210, #213, #215, #216, #218 |
-| #220 | GIT-37 | 0.4.0 사용자 문서와 마이그레이션 가이드 | 4 | P1 | #204, #210, #215, #219 |
+| #219 | GIT-36 | 0.4.0 복잡도 점검과 아키텍처 리뷰 | 4 | P1 | #210, #213, #215, #216, #218, #256, #257, #259 |
+| #220 | GIT-37 | 0.4.0 사용자 문서와 마이그레이션 가이드 | 4 | P1 | #204, #210, #215, #219, #256, #257, #259 |
+| #256 | GIT-17 보강 | 0.3.13~0.3.15 cleanup 로컬·원격 작업 브랜치 삭제 계약을 0.4.0 cleanup 검증·Provider 제거와 통합 | 2 | P1 | #208, #210, #212 |
+| #257 | GIT-25, GIT-27 보강 | issue-watch watchdog·herdr 착수 연동(0.3.13~0.3.14)을 0.4.0 상태 조회·scheduler·lock 과 통합 | 2 | P1 | #202, #215, #217 |
+| #259 | GIT-07, GIT-12, GIT-26 보강 | 0.3.11~0.3.12 merge 일괄 승인·autoProceed·noCi·attribution 계약을 0.4.0 guard·승인 레코드·설정 저장에 보존 | 2 | P1 | #204, #206, #213, #216 |
+| #231 | - | 0.3.12 리뷰 low 정리: merge-analyst ciGate ask·null 규칙, attribution-cleanup 조회·출력·테스트 | M | P2 | #193, #201 |
+| #250 | - | herdr-orch handle.sh 의 issue-merge 6단계 자동 응답을 일괄 승인 화면 기준으로 갱신 | M | P2 | #229 |
+| #252 | - | issue-merge phase 정리 효과의 retainRemoteBranches 필드와 실제 원격 브랜치 삭제 동작 정합 | M | P2 | #230 |
+| #254 | - | 세션 시작 CLI 점검 hook 견고성 보강 (#195 후속) | M | P2 | #195 |
 <!-- backlog-dag:end -->
+
+`M` 은 0.3.x 후속 정리 이슈다. 설계 GIT 백로그에 대응하지 않지만 `version:0.4.0` 라벨이 붙어 있어 의존 검사에 함께 넣었다. 우선순위 `P2` 는 이 문서가 붙인 값이다. 아래 이슈는 이미 닫힌 선행이라 표 밖에 두고 검사에서 충족으로 본다.
+
+<!-- backlog-external-done:start -->
+완료된 외부 선행: #190, #191, #193, #201, #229, #230 (2026-11-30 `gh issue view` 로 모두 CLOSED 확인)
+<!-- backlog-external-done:end -->
+
+## 0.3.11~0.3.15 계약 수용 이슈
+
+설계 요구 문서와 처음 등록한 0.4.0 이슈는 2026-11-30 01시(KST) 기준으로 작성됐다. 그 뒤 0.3.11~0.3.15 에 들어온 계약을 0.4.0 구조에 맞춰 보존하려고 세 이슈가 추가됐다. 각 계약의 코드 위치와 현재 동작은 [02 계약](02-existing-contract-inventory.md) 7절에 있다.
+
+| 이슈 | 보존할 0.3.x 계약 | 0.4.0 에서 닿는 이슈 | 선행 근거 |
+| --- | --- | --- | --- |
+| #256 | cleanup 의 로컬·원격 작업 브랜치 삭제(#237 #238 #244), 자동 정리를 dry-run 판정과 HEAD 에 묶기(#253) | #208 cleanup 검증, #210 Provider 제거, #212 force push 거버넌스(`--force-with-lease` 삭제) | 제거 경로가 Provider 로 옮겨 간 뒤에 통합해야 한다 |
+| #257 | issue-watch watchdog(#233 #239), herdr-orch 배치 시작 시 감시 tab 기동(#234), herdr 안 바로 착수와 추적 목록 연동(#235) | #202 lock, #215 scheduler, #217 상태 조회 | watchdog 이 읽는 상태를 scheduler·lock 상태와 하나로 맞춘다 |
+| #259 | merge 일괄 승인(#184), `merge.autoProceed`(#185, #191), `merge.noCi`/`ciGate`(#186, #193), attribution 금지(#187, #201) | #204 설정 저장, #206 승인 레코드, #213 무효화, #216 원격 merge 재검증 | 승인 레코드와 설정 저장이 이 계약을 깨지 않아야 한다 |
 
 ## Cycle 검사
 
 검사 도구(`.issue/194/evidence/after/backlog-dag-check.mjs`)는 위 표를 파싱해 Kahn 위상 정렬을 돌린다. 함께 두 가지를 더 확인한다. 선행 이슈가 표 안에 있는지, 선행 이슈의 Phase 가 같거나 앞서는지다. 실행 명령과 결과 원본은 이슈 증거 `.issue/194/evidence/after/backlog-dag-check.txt` 에 있다.
 
-결과(2026-11-30 실행, `node .issue/194/evidence/after/backlog-dag-check.mjs docs/architecture/0.4.0/12-backlog.md`, exit 0). 같은 Phase 안에서는 번호 순으로 정렬한다.
+결과(2026-11-30 재실행, `node .issue/194/evidence/after/backlog-dag-check.mjs docs/architecture/0.4.0/12-backlog.md`, exit 0). 같은 Phase 안에서는 번호 순으로 정렬한다.
 
 ```text
-nodes=27 edges=64
+nodes=34 edges=86 external-done=#190 #191 #193 #201 #229 #230
 unknown predecessors: none
 phase order violations: none
 cycle: none
-topological order: #194 #195 #196 #198 #199 #202 #203 #204 #205 #206 #207 #208 #210 #209 #211 #212 #213 #214 #215 #216 #217 #221 #222 #223 #218 #219 #220
+topological order: #194 #195 #196 #198 #199 #202 #203 #204 #205 #206 #207 #208 #210 #209 #211 #212 #213 #214 #215 #216 #217 #256 #257 #259 #221 #222 #223 #218 #219 #220 #231 #250 #252 #254
 ```
 
 ## 대응되지 않은 설계 백로그
@@ -68,13 +91,12 @@ topological order: #194 #195 #196 #198 #199 #202 #203 #204 #205 #206 #207 #208 #
 
 ## 설계 DAG(28.1) 와 다른 점
 
-실제 이슈 의존 관계는 cycle 이 없지만, 설계 문서의 DAG 와 다른 곳이 있다. 착수 순서에 영향을 주는 것만 적는다.
+실제 이슈 의존 관계는 cycle 이 없지만, 설계 문서의 DAG 와 다른 곳이 있다. 착수 순서에 영향을 주는 것만 적는다. 처음 조회 때는 #222 선행에 #221 이 없었다. 재조회 때는 추가되어 있어서 표에서 뺐다.
 
 | 위치 | 설계 28.1 | 실제 이슈 | 영향 |
 | --- | --- | --- | --- |
 | Commit Scope (#209) | Provider Contract Verification 뒤 | #194 만 선행 | Phase 2 항목이 Phase 1 보다 먼저 착수될 수 있다. 코드 접점이 커밋 guard 라서 Provider 와 충돌할 가능성은 낮다(추정) |
 | Conflict Intelligence (#214) | Provider Contract Verification 뒤 | #194 만 선행 | 위와 같다. merge-resolver 출력만 바꾸므로 Provider 와 독립적이다(추정) |
-| Stacked Branch (#222) | Dependency Graph 를 선행으로 둔다 | #221 이 선행에 없다 | #222 가 의존 그래프 계산 없이 착수될 수 있다. #222 선행에 #221 추가를 권한다 |
 | Native Regression | Native Provider 뒤 별도 단계 | 독립 이슈 없음 | #199 완료 기준의 회귀 테스트로 대체한다 |
 | Approval Validation (#206) | Journal·Lock·Recovery 뒤 | #202·#203 뒤, #205 와는 병렬 | Recovery 없이 승인 재검증이 먼저 들어갈 수 있다. 서로 다른 파일을 건드려 문제는 작다(추정) |
 
