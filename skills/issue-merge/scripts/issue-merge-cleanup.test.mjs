@@ -510,6 +510,19 @@ test('base 에 들어간 커밋의 SHA URL 은 원격 삭제를 막지 않는다
   }
 });
 
+test('원격에서 이미 지워진 브랜치의 낡은 추적 ref 는 SHA URL 커밋을 담은 것으로 보지 않는다', () => {
+  const t = setupRemote({ comments: ['![후](https://github.com/o/r/blob/<HEAD>/a.webp)'] });
+  try {
+    sh(t.repo, 'git', 'push', '-q', 'origin', 'feat/185-x:refs/heads/stacked');
+    sh(t.repo, 'git', 'push', '-q', 'origin', '--delete', 'stacked');
+    sh(t.repo, 'git', 'update-ref', 'refs/remotes/origin/stacked', t.head);
+    const dry = t.runCleanup('--dry-run');
+    assert.deepEqual(dry.askReasons, ['증거 URL 이 원격 브랜치에만 있는 커밋을 참조함']);
+  } finally {
+    t.cleanup();
+  }
+});
+
 test('T13 제거 뒤 evidence/issue-* 브랜치가 로컬·원격에 남고 evidencePreserved 로 확인된다', () => {
   const t = setupRemote({ evidenceBranch: true });
   try {

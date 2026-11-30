@@ -855,21 +855,26 @@ function autoProceed() {
 
 /**
  * URL 안의 커밋 SHA 중 원격에서는 이 작업 브랜치에만 있는 커밋이 있는지. squash merge 뒤 그 브랜치를 지우면 이런 URL 은 깨진다.
- * 로컬에 없는 SHA 는 이 저장소의 커밋으로 볼 근거가 없어 넘긴다. 원격 추적 ref 를 읽지 못하면 참조로 본다.
+ * 다른 원격 브랜치가 담고 있는지는 로컬 추적 ref 가 아니라 `ls-remote` 로 받은 지금의 원격 head 로 판정한다.
+ * 로컬에 없는 head 는 담고 있다고 볼 근거가 없어 세지 않는다. 로컬에 없는 SHA 는 이 저장소의 커밋으로 볼 근거가 없어 넘긴다.
  */
 function branchOnlyCommitUrl(root, branch, texts) {
   const shas = new Set();
   for (const url of texts.flatMap((t) => (t ?? '').match(/https?:\/\/[^\s)<>"']+/g) ?? [])) {
     for (const part of url.split(/[/?#&=.]/)) if (/^[0-9a-f]{7,40}$/.test(part)) shas.add(part);
   }
-  return [...shas].some((sha) => {
-    const commit = git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd: root });
-    if (commit.code !== 0) return false;
-    const holders = git(['for-each-ref', '--contains', commit.out, '--format=%(refname)', 'refs/remotes/origin'], { cwd: root });
-    if (holders.code !== 0) return true;
-    const others = holders.out.split('\n').filter((ref) => ref && ref !== `refs/remotes/origin/${branch}` && ref !== 'refs/remotes/origin/HEAD');
-    return others.length === 0;
-  });
+  const commits = [...shas]
+    .map((sha) => git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd: root }))
+    .filter((r) => r.code === 0)
+    .map((r) => r.out);
+  if (!commits.length) return false;
+  const heads = git(['ls-remote', '--heads', 'origin'], { cwd: root });
+  if (heads.code !== 0) return true;
+  const others = heads.out.split('\n').filter(Boolean).map((line) => line.split(/\s+/))
+    .filter(([, ref]) => ref !== `refs/heads/${branch}`)
+    .map(([sha]) => sha);
+  const holds = (head, commit) => git(['merge-base', '--is-ancestor', commit, head], { cwd: root }).code === 0;
+  return commits.some((commit) => !others.some((head) => holds(head, commit)));
 }
 
 /**
