@@ -14,7 +14,7 @@ echo "herdr $*" >> "$STUB_FIX/calls.log"
 case "$1 $2" in
   "tab list") cat "$STUB_FIX/tabs.json";;
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
-  "pane run") printf '%s' "$4" > "$STUB_FIX/run.txt";;
+  "pane run") [ -e "$STUB_FIX/fail-run" ] && exit 1; printf '%s' "$4" > "$STUB_FIX/run.txt";;
   *) :;;
 esac
 `;
@@ -25,12 +25,13 @@ function argv(cmd) {
   return r.stdout.trimEnd().split('\n');
 }
 
-function run(tabs, args) {
+function run(tabs, args, failRun = false) {
   const root = mkdtempSync(path.join(tmpdir(), 'watch-tab-'));
   const bin = path.join(root, 'bin');
   mkdirSync(bin);
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB, { mode: 0o755 });
   writeFileSync(path.join(root, 'tabs.json'), JSON.stringify({ result: { tabs } }));
+  if (failRun) writeFileSync(path.join(root, 'fail-run'), '');
   const r = spawnSync('bash', [SCRIPT, ...args], {
     cwd: root,
     encoding: 'utf8',
@@ -63,6 +64,12 @@ test('a watchdog tab for another version does not block a new batch', () => {
   const r = run([{ tab_id: 'w9:t7', label: 'watchdog 0.3.12', workspace_id: 'w9' }], ['0.3.13', 'orch-0313']);
   assert.equal(r.stdout.trim(), 'STARTED w9:tNEW w9:pNEW');
   assert.ok(!argv(r.cmd).includes('--issues'));
+});
+
+test('closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS', () => {
+  const r = run([], ['0.3.13', 'orch-0313'], true);
+  assert.notEqual(r.status, 0);
+  assert.match(r.calls, /herdr tab close w9:tNEW/);
 });
 
 test('missing arguments print usage and exit 2', () => {
