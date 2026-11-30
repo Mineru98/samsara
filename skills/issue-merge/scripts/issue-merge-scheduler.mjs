@@ -42,16 +42,16 @@ const MARKABLE = DISPATCHED.slice(1);
  * analyzing~awaiting-approval   --claim 으로 merge tab 에 넘긴 뒤 issue-merge 진행. mark 로 기록한다.
  *             release 전까지 다른 실행이 다시 넘기지 않는다(T25)
  * merging·verifying·completed·recovery-required   Journal(pr-merge·issue-close)과 원격 상태에서 파생
- * failed      재시도 상한을 넘었다. 새 commit 이 와야 다시 판정한다
+ * failed      재시도 상한을 넘었다. 새 commit 이 와야 다시 판정한다. 재시도는 어느 대기 상태에서든 상한에 닿을 수 있다
  * cancelled   PR 이 닫혔거나 EXCLUDE 가 됐다
  * 실행은 scheduler 밖(issue-merge 직접 실행)에서도 일어난다. 그래서 Journal 이 관측한 실행(merging·
  * recovery-required)과 원격 merge(verifying)는 completed 가 아닌 어느 상태에서든 들어온다.
  */
 export const TRANSITIONS = Object.freeze({
-  discovered: ['waiting', 'blocked', 'ready', 'merging', 'verifying', 'recovery-required', 'cancelled'],
-  waiting: ['discovered', 'blocked', 'ready', 'merging', 'verifying', 'recovery-required', 'cancelled'],
-  blocked: ['discovered', 'waiting', 'ready', 'merging', 'verifying', 'recovery-required', 'cancelled'],
-  ready: ['discovered', 'waiting', 'blocked', 'analyzing', 'merging', 'verifying', 'recovery-required', 'cancelled'],
+  discovered: ['waiting', 'blocked', 'ready', 'merging', 'verifying', 'recovery-required', 'failed', 'cancelled'],
+  waiting: ['discovered', 'blocked', 'ready', 'merging', 'verifying', 'recovery-required', 'failed', 'cancelled'],
+  blocked: ['discovered', 'waiting', 'ready', 'merging', 'verifying', 'recovery-required', 'failed', 'cancelled'],
+  ready: ['discovered', 'waiting', 'blocked', 'analyzing', 'merging', 'verifying', 'recovery-required', 'failed', 'cancelled'],
   analyzing: ['discovered', 'preflight', 'resolving', 'reviewing', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
   preflight: ['discovered', 'resolving', 'reviewing', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
   resolving: ['discovered', 'preflight', 'reviewing', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
@@ -61,7 +61,7 @@ export const TRANSITIONS = Object.freeze({
   verifying: ['completed', 'recovery-required'],
   'recovery-required': ['discovered', 'merging', 'verifying', 'completed', 'cancelled'],
   completed: [],
-  failed: ['discovered', 'merging', 'verifying', 'recovery-required'],
+  failed: ['discovered', 'merging', 'verifying', 'recovery-required', 'cancelled'],
   cancelled: ['discovered', 'merging', 'verifying', 'recovery-required'],
 });
 
@@ -337,23 +337,11 @@ function blockOnPredecessors(entries, deps) {
   }
 }
 
-const STALE_RETRIES = 3;
-
 /**
- * 외부 조회는 lock 밖에서 한다. 그 사이 다른 실행이 더 새 조회로 저장했으면 이 조회는 낡았으므로
- * 저장하지 않고 다시 조회한다. 낡은 조회로 새 head 를 되돌리거나 보류를 지우지 않게 한다.
+ * 외부 조회는 lock 밖에서 한다. 그 사이 다른 실행이 더 새 조회로 저장한 항목(observedAt)은 이 실행의
+ * 낡은 조회로 다시 판정하지 않는다. 새 head 를 되돌리거나 보류를 지우지 않게 한다. 다른 항목은 그대로 진행한다.
  */
 export function syncSchedule(root, opts) {
-  for (let attempt = 1; ; attempt += 1) {
-    const result = syncOnce(root, opts);
-    if (result !== STALE) return result;
-    if (attempt >= STALE_RETRIES) throw new SchedulerError('SCHEDULER_BUSY', `다른 실행이 계속 먼저 저장했다(${STALE_RETRIES}회). 잠시 뒤 다시 실행하세요`);
-  }
-}
-
-const STALE = Symbol('stale');
-
-function syncOnce(root, opts) {
   const { base, live = [], owned = [], merging = false, claim = false, skill = '/issue-merge' } = opts;
   const snapshotAt = new Date().toISOString();
   const classified = classifyCandidates(root, opts);
@@ -364,8 +352,7 @@ function syncOnce(root, opts) {
   const ops = journal.filter((x) => x.record).map((x) => x.record);
 
   return withStore(root, base, (store) => {
-    if (store.snapshotAt && store.snapshotAt > snapshotAt) return STALE;
-    store.snapshotAt = snapshotAt;
+    const fresh = (entry) => !(entry.observedAt > snapshotAt);
     const ctx = { root, ops, deps, errors: [], resume: [], issueStates: classified.issueStates };
     for (const bad of journal.filter((x) => x.error)) ctx.errors.push({ pr: null, code: bad.error, detail: `Journal 파일을 읽지 못함: ${bad.file}` });
     const open = new Set(classified.rows.filter((r) => r.kind === 'pr').map((r) => String(r.pr)));
@@ -376,12 +363,18 @@ function syncOnce(root, opts) {
         entry = newEntry(store, row);
         store.entries[row.pr] = entry;
       }
+      if (!fresh(entry)) continue;
       entry.dependencyIds = deps.predecessors.get(entry.issueId) ?? entry.dependencyIds;
       reconcileOpen(ctx, entry, row);
+      entry.observedAt = snapshotAt;
     }
-    for (const [pr, entry] of Object.entries(store.entries)) if (!open.has(pr) && owned.includes(entry.issueId)) reconcileGone(ctx, entry);
+    for (const [pr, entry] of Object.entries(store.entries)) {
+      if (open.has(pr) || !owned.includes(entry.issueId) || !fresh(entry)) continue;
+      reconcileGone(ctx, entry);
+      entry.observedAt = snapshotAt;
+    }
     blockOnPredecessors(Object.values(store.entries).filter((e) => owned.includes(e.issueId)), deps);
-    for (const entry of Object.values(store.entries)) {
+    for (const entry of Object.values(store.entries).filter((e) => owned.includes(e.issueId))) {
       entry.approvalReference = ['completed', 'cancelled'].includes(entry.status) ? entry.approvalReference : approvalReference(root, entry);
       entry.updatedAt = new Date().toISOString();
     }
@@ -394,6 +387,8 @@ function syncOnce(root, opts) {
       plan = { ...plan, action: 'wait', action_reason: `이미 merge 단계에 있는 항목이 있다: ${inFlight.map((e) => `#${e.issueId}`).join(' ')}` };
     }
     const claimed = [];
+    // 조회하지 못한 PR 이 있으면 merge 상태를 모르는 채 넘기지 않는다.
+    if (ctx.errors.length && plan.action === 'merge') plan = { ...plan, action: 'wait', action_reason: '조회 실패가 있어 넘기지 않는다(errors 참고)' };
     if (claim && plan.action === 'merge') {
       for (const n of readyIssues) {
         const entry = entries.find((e) => e.issueId === n && e.status === 'ready');
@@ -451,6 +446,11 @@ export function releaseEntries(root, { base, pr, owned = [] }) {
     const targets = pr ? [entryFor(store, pr)] : Object.values(store.entries).filter((e) => DISPATCHED.includes(e.status) && owned.includes(e.issueId));
     for (const entry of targets) {
       if (!DISPATCHED.includes(entry.status)) throw new SchedulerError('SCHEDULER_INVALID_TRANSITION', `PR #${entry.prNumber} 가 ${entry.status} 라 release 하지 않는다`);
+      // merge tab 이 남긴 같은 head 의 실패 작업은 이 release 로 셌다. 다음 sync 가 다시 세지 않는다.
+      const done = listOperations(root).map((x) => x.record)
+        .filter((op) => op?.idempotencyKey === `pr-merge:${entry.prNumber}:${entry.expectedHeadSha}` && ['failed', 'interrupted', 'cancelled', 'compensated'].includes(op.status))
+        .map((op) => op.operationId);
+      entry.settledOperations = [...new Set([...entry.settledOperations, ...done])].slice(-HISTORY_LIMIT);
       retry(entry, 'DISPATCH_RELEASED');
     }
     return { released: targets.map(summary) };

@@ -202,6 +202,7 @@ export function parseCandidateArgs(argv) {
       i += 1;
       list = null;
     } else if (list && /^\d+$/.test(a)) list.push(Number(a));
+    else if (list) throw new CandidatesError('USAGE', `이슈 번호가 아닙니다: ${a} (--live·--owned 는 숫자만 받는다)`);
     else out._.push(a);
   }
   return out;

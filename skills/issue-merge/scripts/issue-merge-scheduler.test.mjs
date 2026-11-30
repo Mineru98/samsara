@@ -542,3 +542,49 @@ test('같은 base 의 다른 오케스트레이터가 맡은 항목은 취소·�
   assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'analyzing');
   assert.equal(w.exec(['schedule', 'release', '--base', 'main']).code, 2, '범위 없는 release 는 거부');
 });
+
+test('실패한 merge 뒤 release 는 한 번만 세고 상한에 닿으면 failed, 닫히면 cancelled 다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  const key = { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' };
+  for (let i = 1; i <= 4; i += 1) {
+    assert.deepEqual(w.schedule(['--owned', '1', '--claim']).json.claimed, [1], `회차 ${i}`);
+    journalOp(w, key, ['prepared', 'running', 'failed']);
+    assert.equal(w.exec(['schedule', 'release', '--base', 'main', '--owned', '1']).code, 0);
+    const r = w.schedule(['--owned', '1']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(w.entry(r.json, 101).retryCount, i, '같은 실패를 두 번 세지 않는다');
+  }
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'failed');
+  w.state.prState[101] = 'CLOSED';
+  w.save();
+  const closed = w.schedule(['--owned', '1']);
+  assert.equal(closed.code, 0, closed.stderr);
+  assert.equal(w.entry(closed.json, 101).status, 'cancelled');
+});
+
+test('조회 실패가 있으면 --claim 해도 넘기지 않는다', (t) => {
+  const w = world({ branches: ['feat/1-a', 'feat/2-b'] });
+  t.after(w.cleanup);
+  w.addIssue(1);
+  w.addIssue(2);
+  w.addPr(101, 'feat/1-a');
+  w.addPr(102, 'feat/2-b');
+  w.save();
+  w.schedule(['--owned', '1', '2']);
+  w.state.prState[102] = 'MERGED';
+  w.state.fail = { 'pr view': 'HTTP 502' };
+  w.save();
+  const r = w.schedule(['--owned', '1', '2', '--claim']);
+  assert.equal(r.code, 2);
+  assert.deepEqual([r.json.claimed, r.json.action], [[], 'wait']);
+  assert.equal(w.entry(r.json, 101).status, 'ready');
+});
+
+test('--live·--owned 에 숫자가 아닌 값이 오면 조용히 무시하지 않고 실패한다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  const r = w.exec(['candidates', '--base', 'main', '--owned', '1', '--live', '#1']);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /USAGE: 이슈 번호가 아닙니다: #1/);
+});
