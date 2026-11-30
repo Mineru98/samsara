@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "issue": 210,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e06fd573e4e449fe367e95f2d491c3438cd20973",
+  "reviewedSha": "7aac1a1c7229790a8670a6ee5ab8308b7664c602",
+  "coverage": {
+    "total_files": 11,
+    "reviewed_files": 5,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시 한 줄). 원본 변경은 tools/shared 에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시 한 줄)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일(build-phase-capability-bundle.mjs 산출 closure 해시 한 줄)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "7aac1a1 에서 tools/shared/issue-journal.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "7aac1a1 에서 tools/shared/issue-journal.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.mjs",
+        "reason": "7aac1a1 에서 tools/shared/worktree-provider.mjs 와 바이트 동일함을 cmp 로 확인. 원본에서 검토"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 553,
+      "end_line": 557,
+      "category": "other",
+      "severity": "low",
+      "content": "(재기록, 작성자 결정: 유지) 완료 기준의 '메타데이터' 계약은 Provider postcondition 으로 검증되지 않고 carryIssueDir 결과(556행)에 대한 별도 실패 검사도 없다. #294 계약과의 충돌로 되돌린 결정과 Journal completed 시점·재조정 pendingMetadata(399행, copy-issue-metadata)로 완결성을 지킨다는 근거가 plan.md 4절에 기록되어 있어 수용 가능하다."
+    }
+  ]
+}

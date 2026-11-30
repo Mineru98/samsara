@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -116,6 +116,26 @@ test('낡은 기준 브랜치에 영향 경로가 없으면 워크트리를 만�
 
   const allowed = f.run('worktree', '129', '--slug', 'herdr-tab', '--no-status', '--allow-missing-paths');
   assert.equal(allowed.code, 0, allowed.err);
+});
+
+test('bare 주 저장소에서 낡은 기준을 알릴 때 기준 출처로 실제 설정 파일 위치를 보여 준다', (t) => {
+  const f = fixture(t);
+  const bare = path.join(f.dir, 'bare.git');
+  const wt = path.join(f.dir, 'bare-wt');
+  assert.equal(sh(f.dir, 'git', ['clone', '-q', '--bare', path.join(f.dir, 'origin.git'), bare]).code, 0);
+  assert.equal(sh(bare, 'git', ['config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*']).code, 0);
+  assert.equal(sh(bare, 'git', ['fetch', '-q', 'origin']).code, 0);
+  assert.equal(sh(bare, 'git', ['worktree', 'add', '-q', wt, 'main']).code, 0);
+  const settings = path.join(realpathSync(bare), 'samsara', 'settings.json');
+  mkdirSync(path.dirname(settings));
+  writeFileSync(settings, JSON.stringify({ git: { baseBranch: STALE, detectedAt: '2026-09-28T00:00:00.000Z' } }));
+  mkdirSync(path.join(wt, '.issue/129'), { recursive: true });
+  writeFileSync(path.join(wt, '.issue/129/issue.json'), readFileSync(path.join(f.repo, '.issue/129/issue.json')));
+
+  const r = f.runIn(wt, 'worktree', '129', '--slug', 'herdr-tab', '--no-status');
+
+  assert.equal(r.code, 5, r.err);
+  assert.ok(r.err.includes(`  기준 출처: ${settings} git.baseBranch (기록 시각 2026-09-28T00:00:00.000Z)`), r.err);
 });
 
 test('origin/HEAD 가 없어도 main 으로 폴백해 낡은 기준을 잡는다', (t) => {

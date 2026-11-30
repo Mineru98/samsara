@@ -1,0 +1,42 @@
+
+## 1. gh_env.py — 죽은 회수자가 남긴 claim
+exit=1 elapsed=10103ms
+  ✗ LOCK_TIMEOUT: /tmp/repro-306-uoTsVR/py-claim/.issue/locks/global-user-settings.lock — 다른 프로세스가 설정을 쓰는 중이다. 잠시 뒤 다시 실행한다. 쥔 프로세스(pid 3559026)가 없으면 이 파일을 지운다.
+  남은 파일: global-user-settings.lock, global-user-settings.lock.reclaim-dead-owner
+
+## 2. check-cli — 해제 단계 LOCK_NOT_OWNER
+exit=0 elapsed=210ms
+  ! 다른 프로세스가 설정 lock(/tmp/repro-306-uoTsVR/check-cli/.issue/locks/global-user-settings.lock) 을 쥐고 있어 점검 결과를 기록하지 않았습니다 (LOCK_NOT_OWNER).
+  settings.json 에 cli 키 저장됨: true
+
+## 3. detectBase — 해제 단계 LOCK_NOT_OWNER
+exit=0 elapsed=63ms
+  BASE=main
+  ! 기준 브랜치 main 를 판별했지만 기록하지 못했습니다. 다음 실행에서 다시 판별합니다: LOCK_NOT_OWNER: shared-settings (/tmp/repro-306-uoTsVR/detect/.git/samsara/locks/shared-settings.lock)
+  .issue/settings.json 에 baseBranch 저장됨: main
+
+## 4. gh-env.sh — ln 이 권한 문제로 실패
+exit=0 elapsed=10ms
+  ! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: /tmp/repro-306-uoTsVR/sh-fallback/.issue/settings.json
+  설정 파일 존재: false
+
+## 5. issue-end context — 손상 설정
+exit=1 elapsed=55ms
+  ✗ SETTINGS_CORRUPT: /tmp/repro-306-uoTsVR/end-corrupt/.issue/settings.json — JSON 이 아니다(Expected property name or '}' in JSON at position 2 (line 1 column 3)). 원본은 그대로 두었다. 고치거나 지운…
+
+## 6. bare 주 저장소 — issue-start worktree 기준 출처
+exit=5 elapsed=98ms
+    기준 출처: .issue/settings.json git.baseBranch (기록 시각 2026-11-01T00:00:00Z)
+  실제 설정 파일: /tmp/repro-306-uoTsVR/bare.git/samsara/settings.json
+
+## 7. issue-merge ci --set — 기록 실패 안내
+exit=1 elapsed=36ms
+  ! .issue/settings.json 이 .gitignore 에 걸리지 않아 설정을 기록하지 않습니다.
+  ERROR: .issue/settings.json 을 기록하지 못했습니다.
+
+## 8. 설정 링크 루프 — issue-start base
+exit=1 elapsed=46ms
+  Error: ELOOP: too many symbolic links encountered, open '/tmp/repro-306-uoTsVR/eloop/.issue/settings.json'
+      at Object.readFileSync (node:fs:483:20)
+      at parseSettingsFile (file:///home/mineru/Documents/Github/samsara-issue-306/skills/issue-start/scripts/issue-settings.mjs:306:15)
+      at readSettingsFile (file:///home/mineru/Documents/Github/samsara-issue-306/skills/issue-start/scripts/issue-settings.mjs:70:20)

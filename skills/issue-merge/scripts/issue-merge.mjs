@@ -852,13 +852,13 @@ function cmdDeps(args) {
 
 /**
  * 설정 `merge.autoProceed`. 저장소·사용자 설정 중 한 곳이라도 false 면 끈다.
- * 설정을 읽지 못하면 승인 정책의 안전한 쪽(false)으로 본다. commit·push 뒤에도 불리므로 멈추지 않는다.
+ * 설정을 읽지 못하면(SettingsError, 권한·EISDIR 같은 파일 오류) 승인 정책의 안전한 쪽(false)으로 본다. commit·push 뒤에도 불리므로 멈추지 않는다.
  */
 function autoProceed() {
   try {
     return resolveSetting('merge.autoProceed', { root: repoRoot() }).value;
   } catch (error) {
-    if (!(error instanceof SettingsError)) throw error;
+    if (!(error instanceof SettingsError) && !error?.syscall) throw error;
     console.error(`! ${error.message} — merge.autoProceed 를 false 로 보고 매번 묻습니다.`);
     return false;
   }

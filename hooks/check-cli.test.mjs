@@ -30,7 +30,11 @@ function fixture(t, { tools = HEALTHY, settings = {}, attach = true, node = true
 
   for (const [name, output] of Object.entries(tools)) {
     const file = path.join(bin, name);
-    writeFileSync(file, output.startsWith('#!') ? output : `#!/bin/sh\necho "${output}"\n`);
+    // hook 이 git rev-parse 로 세션 저장소를 찾는다. 가짜 git 은 --version 밖에서는 저장소 밖처럼 실패한다.
+    const body = output.startsWith('#!') ? output
+      : name === 'git' ? `#!/bin/sh\n[ "$1" = --version ] || exit 128\necho "${output}"\n`
+        : `#!/bin/sh\necho "${output}"\n`;
+    writeFileSync(file, body);
     chmodSync(file, 0o755);
   }
   if (node) symlinkSync(process.execPath, path.join(bin, 'node'));
@@ -94,6 +98,54 @@ test('wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다', (
   assert.match(res.stdout, /✗ wt: 설치되어 있지 않습니다/);
   assert.match(res.stdout, /cargo install worktrunk/);
   assert.equal(read().cli.wt.status, 'missing');
+});
+
+/** 세션을 연 저장소에서 hook 을 돌린다. 가짜 git 은 --version 만 흉내 내고 나머지는 실제 git 에 넘긴다. */
+function hookInRepo(t, { user, repo }) {
+  const realGit = spawnSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  const git = `#!/bin/sh\nif [ "$1" = --version ]; then echo "git version 2.43.0"; else exec ${realGit} "$@"; fi\n`;
+  const { home, bin, root, read } = fixture(t, { tools: { ...HEALTHY, git }, settings: user });
+  const dir = path.join(root, 'repo');
+  spawnSync(realGit, ['init', '-q', dir]);
+  mkdirSync(path.join(dir, '.issue'));
+  if (repo === null) mkdirSync(path.join(dir, '.issue', 'settings.json'));
+  else writeFileSync(path.join(dir, '.issue', 'settings.json'), JSON.stringify(repo));
+  const res = spawnSync('/bin/sh', [hook], { cwd: dir, encoding: 'utf8', env: { HOME: home, PATH: bin }, timeout: 30_000 });
+  return { res, read };
+}
+
+test('wt 가 없으면 사용자 설정보다 저장소 설정의 git.provider 로 가이드 여부를 정한다', (t) => {
+  const worktrunk = hookInRepo(t, { user: { git: { provider: 'native' } }, repo: { git: { provider: 'worktrunk' } } });
+  assert.match(worktrunk.res.stdout, /cargo install worktrunk/);
+  const native = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: { git: { provider: 'native' } } });
+  assert.equal(native.res.stdout, '');
+});
+
+test('허용되지 않는 git.provider 는 기본값 native 로 보고 점검을 계속한다', (t) => {
+  const { res, read } = hookInRepo(t, { user: {}, repo: { git: { provider: 'wortkrunk' } } });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout, '');
+  assert.equal(read().cli.wt.status, 'missing');
+});
+
+test('세션 저장소의 설정 파일을 읽을 수 없어도 기본값 native 로 점검을 계속한다', (t) => {
+  const { res } = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: {} });
+  assert.match(res.stdout, /cargo install worktrunk/, '정상 저장소 설정이면 사용자 값을 쓴다');
+  const broken = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: null });
+  assert.equal(broken.res.status, 0, broken.res.stderr);
+  assert.equal(broken.res.stdout, '');
+  assert.equal(broken.read().cli.wt.status, 'missing');
+});
+
+test('사용자 설정 파일을 읽을 수 없어도 hook 은 멈추지 않고 git.provider 를 native 로 본다', (t) => {
+  const { runHook, settingsPath } = fixture(t, { settings: { git: { provider: 'worktrunk' } } });
+  rmSync(settingsPath);
+  mkdirSync(settingsPath);
+  const res = runHook();
+  assert.equal(res.status, 0, res.stderr);
+  assert.doesNotMatch(res.stderr, /at .*check-cli\.mjs/, '스택 트레이스 없이 끝난다');
+  assert.doesNotMatch(res.stdout, /cargo install worktrunk/);
+  assert.match(res.stdout, /설정을 읽지 못해/);
 });
 
 test('미설치: git 이 없으면 git 설치 가이드를 내고 missing 으로 기록한다', (t) => {
@@ -342,6 +394,30 @@ test('확인할 수 없는 소유자가 오래전에 남긴 설정 lock 이 있�
   assert.ok(res.stdout.includes(`${lock} 를 지우세요`), res.stdout);
   assert.equal(readFileSync(settingsPath, 'utf8'), before);
   assert.ok(readdirSync(path.dirname(lock)).includes('global-user-settings.lock'), 'unverifiable lock is left in place');
+});
+
+test('기록을 마친 뒤 설정 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 않았다고 하지 않는다', (t) => {
+  const { runHook, read, home, root } = fixture(t);
+  const lock = path.join(home, '.issue', 'locks', 'global-user-settings.lock');
+  const preload = path.join(root, 'lose-lock.mjs');
+  writeFileSync(preload, [
+    "import fs from 'node:fs';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    'const real = fs.renameSync;',
+    'fs.renameSync = (from, to, ...rest) => {',
+    '  real(from, to, ...rest);',
+    `  if (String(to).endsWith('settings.json')) fs.rmSync(${JSON.stringify(lock)});`,
+    '};',
+    'syncBuiltinESMExports();',
+  ].join('\n'));
+
+  const res = runHook({ NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` });
+
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout.trim().split('\n').length, 1, res.stdout);
+  assert.match(res.stdout, /^! 점검 결과는 .* cli 키에 기록했지만, 기록하는 동안 설정 lock\(.*\) 이 다른 프로세스에 의해 지워지거나 바뀌었습니다 \(LOCK_NOT_OWNER\)\.$/m);
+  assert.doesNotMatch(res.stdout, /기록하지 않았습니다/);
+  assert.equal(read().cli.git.status, 'ok');
 });
 
 test('잠금으로 남은 .tmp 마저 지우지 못해도 가이드를 내고 경고 한 줄에 그 파일을 알린 뒤 exit 0 으로 끝난다', (t) => {
