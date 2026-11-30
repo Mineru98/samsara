@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 196,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e81940875b3a8f4d184afb708251348348e85bce",
+  "reviewedSha": "99da36288342c597f2f54e8a9f2a7bba3163f173",
+  "coverage": {
+    "total_files": 38,
+    "reviewed_files": 38,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "scripts/build-shared-modules.mjs",
+      "start_line": 58,
+      "end_line": 65,
+      "category": "bug",
+      "severity": "low",
+      "content": "buildShared 는 copyFileSync 로 사본을 쓰기 전에 대상 디렉터리(skills/<skill>/scripts/)를 만들지 않는다. SHARED_MODULES 표에 scripts/ 폴더가 아직 없는 스킬을 추가하면 빌드가 ENOENT 원문 오류로 실패하고, 일부 사본만 쓰인 채 중단된다. 쓰기 전에 mkdirSync(path.dirname(to), { recursive: true }) 를 두거나, 쓰기 전에 대상 디렉터리 존재를 한꺼번에 검사해 missing source 와 같은 형식으로 알리는 편이 표 하나로 배포를 관리한다는 목표에 맞는다."
+    },
+    {
+      "path": "tools/shared/capture.mjs",
+      "start_line": 1,
+      "end_line": 3,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "issue-common/tracker/docs/media/phase-contract 원본에는 '!!! SHARED MODULE — edit tools/shared/<file> only !!!' 머리 주석을 넣었지만 capture.mjs, issue-ontology.mjs, prototype-serve.sh 원본과 사본에는 없다(base 사본과 바이트 동일). 이 세 파일의 사본(skills/issue-*/scripts/)을 연 사람은 원본이 tools/shared/ 에 있고 빌드로 덮어써진다는 사실을 알 수 없어 사본을 직접 고친 뒤 check-shared 에서야 실패를 보게 된다. 8종 모두 같은 머리 주석으로 맞추는 것을 권한다(capture.mjs 는 shebang 다음 줄, prototype-serve.sh 는 '#' 주석)."
+    },
+    {
+      "path": "scripts/build-shared-modules.test.mjs",
+      "start_line": 54,
+      "end_line": 63,
+      "category": "test",
+      "severity": "low",
+      "content": "T36 단독 실행 테스트는 stderr 에 ERR_MODULE_NOT_FOUND|Cannot find module|SyntaxError 가 없는지만 보고 exit code 와 다른 오류는 확인하지 않는다. 다른 스킬 파일을 import 가 아니라 최상위 readFileSync 등으로 읽는 의존이 생기면 'ENOENT' 로 실패해도 테스트가 통과한다. 현재 코드에는 그런 의존이 없음을 확인했다(issue-version.mjs --help 는 기존부터 exit 2). 스크립트별 기대 exit code 표를 두거나 적어도 ENOENT·'../../' 경로 오류도 패턴에 넣는 편이 회귀를 더 잘 잡는다."
+    }
+  ]
+}
