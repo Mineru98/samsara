@@ -319,7 +319,7 @@ test('설정 파일이 잠겨 rename 이 실패해도 가이드와 경고 한 �
   assert.equal(res.stdout.match(/^! .*$/gm).length, 1);
   assert.match(res.stdout, UNWRITABLE);
   assert.equal(readFileSync(settingsPath, 'utf8'), before);
-  assert.deepEqual(readdirSync(path.join(home, '.issue')), ['settings.json']);
+  assert.deepEqual(readdirSync(path.join(home, '.issue')).filter((name) => name.endsWith('.tmp')), []);
 });
 
 test('잠금으로 남은 .tmp 마저 지우지 못해도 가이드를 내고 경고 한 줄에 그 파일을 알린 뒤 exit 0 으로 끝난다', (t) => {

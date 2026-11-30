@@ -114,12 +114,19 @@ migrate_settings() {
   fi
 }
 
+# JSON 을 병합할 수단이 없으므로 파일이 없을 때만 만든다. 있는 파일을 덮으면
+# issue-* 가 쓴 worktree·provider·merge 설정이 사라진다.
 write_settings() {
   migrate_settings
+  if [ -f "$SETTINGS_PATH" ]; then
+    echo "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SETTINGS_PATH"
+    return 0
+  fi
   mkdir -p "$SETTINGS_DIR"
   # 다운로더가 하나도 없으면 빈 배열로 둔다. "none" 을 선호값으로 남기지 않는다.
   if [ "$DOWNLOADER" = none ]; then DL_JSON='[]'; else DL_JSON="[\"$DOWNLOADER\"]"; fi
-  cat > "$SETTINGS_PATH" <<EOF
+  TMP_PATH="$SETTINGS_DIR/.settings.json.$$.tmp"
+  cat > "$TMP_PATH" <<EOF
 {
   "version": 1,
   "platform": { "os": "$OS", "distro": null, "family": "$FAMILY", "arch": "$ARCH" },
@@ -136,6 +143,7 @@ write_settings() {
   }
 }
 EOF
+  mv -f "$TMP_PATH" "$SETTINGS_PATH"
   echo "! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: $SETTINGS_PATH"
 }
 

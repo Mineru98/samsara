@@ -72,8 +72,14 @@ function Move-LegacySettings {
   }
 }
 
+# JSON 병합 없이 통째로 쓰므로 파일이 없을 때만 만든다. 있는 파일을 덮으면
+# issue-* 가 쓴 worktree·provider·merge 설정이 사라진다.
 function Write-Settings {
   Move-LegacySettings
+  if (Test-Path $SettingsPath) {
+    Write-Output "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SettingsPath"
+    return
+  }
   New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
   $settings = [ordered]@{
     version         = 1
@@ -91,7 +97,9 @@ function Write-Settings {
     }
     updatedAt       = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
   }
-  $settings | ConvertTo-Json -Depth 5 | Set-Content -Path $SettingsPath -Encoding UTF8
+  $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
+  $settings | ConvertTo-Json -Depth 5 | Set-Content -Path $tmpPath -Encoding UTF8
+  Move-Item -Force -Path $tmpPath -Destination $SettingsPath
   Write-Output "! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: $SettingsPath"
 }
 

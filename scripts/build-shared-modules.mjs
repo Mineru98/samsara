@@ -18,6 +18,8 @@ const ISSUE_SKILLS = ['issue-create', 'issue-end', 'issue-merge', 'issue-start']
 
 export const SHARED_MODULES = [
   { file: 'issue-common.mjs', skills: ISSUE_SKILLS },
+  { file: 'issue-lock.mjs', skills: [...ISSUE_SKILLS, 'gh-setup'] },
+  { file: 'issue-settings.mjs', skills: [...ISSUE_SKILLS, 'gh-setup'] },
   { file: 'issue-tracker.mjs', skills: ISSUE_SKILLS },
   { file: 'issue-docs.mjs', skills: ISSUE_SKILLS },
   { file: 'issue-media.mjs', skills: [...ISSUE_SKILLS, 'issue-version'] },
@@ -26,7 +28,6 @@ export const SHARED_MODULES = [
   { file: 'commit-check.mjs', skills: ['issue-end', 'issue-start'] },
   { file: 'capture.mjs', skills: ['issue-end', 'issue-start'] },
   { file: 'worktree-provider.mjs', skills: ['issue-start'] },
-  { file: 'issue-lock.mjs', skills: ['issue-start'] },
   { file: 'issue-journal.mjs', skills: ['issue-start'] },
   { file: 'prototype-serve.sh', skills: ISSUE_SKILLS },
 ];

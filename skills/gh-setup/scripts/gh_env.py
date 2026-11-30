@@ -70,11 +70,34 @@ def has(cmd):
 
 
 def _parse_settings(path):
+    """JSON 이 깨졌으면 멈춘다. 빈 설정으로 보고 다시 쓰면 issue-* 설정이 사라진다."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (ValueError, OSError):
-        sys.stderr.write("! 설정 파일을 읽지 못했다(JSON 오류): %s\n" % path)
-        return None
+        value = json.loads(path.read_text(encoding="utf-8-sig"))
+    except ValueError as error:
+        sys.exit("✗ 설정 파일이 JSON 이 아니다(%s): %s — 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % (error, path))
+    if not isinstance(value, dict):
+        sys.exit("✗ 설정 파일이 JSON 객체가 아니다: %s — 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % path)
+    return value
+
+
+def _write_atomic(path, text):
+    """옆에 임시 파일로 쓰고 rename 한다. 도중에 죽어도 path 는 이전 내용 또는 새 내용이다.
+    심볼릭 링크면 링크를 남기고 대상 파일을 바꾼다."""
+    path = Path(os.path.realpath(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(".%s.%d.%s.tmp" % (path.name, os.getpid(), os.urandom(4).hex()))
+    try:
+        with open(tmp, "x", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if path.exists():
+            os.chmod(tmp, path.stat().st_mode & 0o777)
+        os.replace(tmp, path)
+    except BaseException:
+        if tmp.exists():
+            tmp.unlink()
+        raise
 
 
 def migrate_settings():
@@ -82,10 +105,7 @@ def migrate_settings():
     if SETTINGS_PATH.exists() or not LEGACY_SETTINGS_PATH.exists():
         return False
     prev = _parse_settings(LEGACY_SETTINGS_PATH)
-    if prev is None:
-        return False
-    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
-    SETTINGS_PATH.write_text(json.dumps(prev, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    _write_atomic(SETTINGS_PATH, json.dumps(prev, indent=2, ensure_ascii=False) + "\n")
     sys.stderr.write(
         "! 설정을 %s 에서 %s 로 옮겼다. 구 파일은 그대로 둔다.\n" % (LEGACY_SETTINGS_PATH, SETTINGS_PATH)
     )
@@ -102,9 +122,8 @@ def read_settings():
 
 
 def write_settings(settings):
-    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
     settings["updatedAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    SETTINGS_PATH.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    _write_atomic(SETTINGS_PATH, json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     return settings
 
 

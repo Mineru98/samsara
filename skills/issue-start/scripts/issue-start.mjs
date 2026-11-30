@@ -688,10 +688,7 @@ function cmdBase(root, opts) {
     const branch = branchArg('--set', opts.set);
     if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
     if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
-    const prev = readProjectSettings(root).git ?? {};
-    const saved = writeProjectSettings(root, {
-      git: { ...prev, baseBranch: branch, detectedAt: new Date().toISOString() },
-    });
+    const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });
     if (!saved) fail(`${WORKSPACE_DIR}/settings.json 에 기록하지 못했습니다.`);
   }
 

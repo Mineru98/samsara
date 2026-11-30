@@ -40,7 +40,7 @@ test('저장소의 번들 세 사본은 실제 파일과 일치한다', () => {
 test('closure 경로는 모두 플러그인 루트의 skills/ 또는 생성기다', () => {
   const bundle = JSON.parse(readFileSync(path.join(repo, BUNDLE('issue-merge')), 'utf8'));
   for (const { path: rel } of bundle.closure.entries) {
-    assert.ok(rel.startsWith('skills/issue-') || rel === 'scripts/build-phase-capability-bundle.mjs', rel);
+    assert.ok(rel.startsWith('skills/') || rel === 'scripts/build-phase-capability-bundle.mjs', rel);
   }
   assert.deepEqual(bundle.mirrors.map((mirror) => mirror.root), ['.', '.']);
 });
