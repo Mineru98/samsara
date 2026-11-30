@@ -1,0 +1,4 @@
+## 9. #312 lock 폴더 링크 루프 — gh_env.py config set
+exit=1 elapsed=64ms
+  Traceback (most recent call last):
+  FileExistsError: [Errno 17] File exists: '/tmp/repro-306-FcJC2a/py-lockdir/.issue/locks'

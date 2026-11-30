@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "949d93b984885f2dadfd4bb572e5111057c42752",
-  "reviewedSha": "69b0aeab895729e2934be0ee798f581c29e46e36",
+  "reviewedSha": "6afa190261ac4814148f33c61967a47f4839d82b",
   "coverage": {
     "total_files": 27,
     "reviewed_files": 13,
@@ -71,11 +71,11 @@
   "findings": [
     {
       "path": "skills/gh-setup/scripts/gh_env.py",
-      "start_line": 196,
-      "end_line": 196,
-      "category": "bug",
+      "start_line": 212,
+      "end_line": 217,
+      "category": "maintainability",
       "severity": "low",
-      "content": "설정 파일·설정 폴더 링크 루프는 이번 변경으로 모든 모드(status/detect/config get·set/plan/install)에서 SETTINGS_SYMLINK_LOOP 로 끝나는 것을 직접 재현해 확인했다. 다만 그 아래의 lock 폴더 ~/.issue/locks 자체가 순환 링크이면 write 경로(config set 등)에서 _acquire_lock 의 LOCK_PATH.parent.mkdir(parents=True, exist_ok=True) 가 FileExistsError 원시 traceback 으로 끝난다(재현: ~/.issue/locks -> x, x -> y, y -> x 후 `gh_env.py config set terminals x`). 같은 상황에서 node(hooks/check-cli.mjs)는 traceback 없이 '쓸 수 없어 기록하지 않았습니다' 로 끝난다. 이번 변경 전부터 있던 동작이고 이슈의 6개 항목(설정 파일/폴더 루프) 범위 밖이라 우선순위는 낮지만, _check_symlink_loop(LOCK_PATH.parent) 를 함께 보거나 mkdir 실패를 한 줄 오류로 바꾸면 python 경로도 node 와 같아진다."
+      "content": "LOCK_DIR_UNAVAILABLE 안내의 괄호 속 사유가 링크 루프일 때 실제 원인과 다르다. ~/.issue/locks 가 순환 링크(또는 끊긴 링크·일반 파일)이면 Path.mkdir(exist_ok=True) 가 EEXIST 를 받고 is_dir() 가 ELOOP 를 삼켜 False 를 돌려주므로 FileExistsError 가 그대로 올라와, 실제 출력은 '설정 lock 폴더를 만들거나 열 수 없다(File exists)' 가 된다(HOME 샌드박스에서 locks -> locks 링크로 재현). 경로와 조치 문구는 #312 완료 조건을 충족하고 조치 문구가 링크 순환을 언급하므로 사용자가 길을 잃지는 않지만, 사유를 실제 원인으로 보이려면 except 안에서 os.stat(LOCK_PATH.parent) 의 errno 를 다시 확인해 ELOOP 면 그 사유(또는 SETTINGS_SYMLINK_LOOP 계열 코드)를 쓰는 편이 정확하다. 참고로 except OSError 범위는 mkdir 과 임시 파일 O_EXCL open 두 호출뿐이고, 임시 파일 이름이 uuid4 토큰이라 O_EXCL 충돌로 인한 FileExistsError 를 오인할 가능성은 사실상 없으며, 루프 안의 os.link 의 FileExistsError 처리에는 영향을 주지 않는다."
     }
   ]
 }
