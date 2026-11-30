@@ -1,0 +1,94 @@
+# 12. Dependency-aware Backlog
+
+설계 문서 28장의 GIT-00~GIT-37 을 이미 등록된 `version:0.4.0` 이슈와 대응시켰다. 의존 관계는 각 이슈 본문의 `## 선행 이슈` 를 2026-11-30 에 `gh issue view` 로 읽은 값이다. 이 문서는 원격 이슈를 바꾸지 않는다. 의존 관계를 고칠 필요가 있으면 아래 "설계 DAG 와 다른 점" 에 적고 해당 이슈에서 처리한다.
+
+## 백로그와 의존 관계
+
+아래 표가 DAG 의 정본이다. `선행` 칸은 `#번호` 를 쉼표로 나열하고, 없으면 `-` 다. 검사 도구는 이 표만 읽는다.
+
+<!-- backlog-dag:start -->
+| 이슈 | GIT | 제목 | Phase | 우선순위 | 선행 |
+| --- | --- | --- | --- | --- | --- |
+| #194 | GIT-00 | 0.4.0 Architecture Discovery와 기준선 분석 | 0 | P0 | - |
+| #195 | - | 필수 CLI 설치·버전 점검 hook 추가 | 1A | P0 | - |
+| #196 | GIT-01 | 공통 모듈 단일 원본화와 drift 검증 범위 확대 | 1A | P0 | #194 |
+| #198 | GIT-04 | 워크트리 dry-run 부작용 제거 | 1A | P0 | #194 |
+| #199 | GIT-02, GIT-03 | WorktreeProvider 계약과 NativeGitProvider 추출 | 1A | P0 | #194, #196, #198 |
+| #202 | GIT-11 | 저장소·이슈·워크트리 단위 lock 추가 | 1B | P0 | #194, #196 |
+| #203 | GIT-08 | Operation Journal 추가 | 1B | P0 | #194, #196, #202 |
+| #204 | GIT-05(일부), GIT-12 | 설정 파일 저장의 원자성·중첩 키 보존·동시 갱신 보호 | 1B | P0 | #194, #196, #202 |
+| #205 | GIT-09, GIT-10 | 중단된 작업의 상태 재조정과 최소 복구 | 1B | P0 | #194, #202, #203 |
+| #206 | GIT-06, GIT-07 | 실행 시점 guard 재검증과 승인 레코드 결합 | 1B | P0 | #194, #202, #203 |
+| #207 | GIT-13 | Worktrunk capability 판정과 최소 지원 버전 확정 | 1C | P0 | #194, #195, #199 |
+| #208 | GIT-17 | 워크트리 제거 전 검증과 증거 보존 cleanup | 1C | P0 | #199, #206 |
+| #210 | GIT-14, GIT-15, GIT-16 | WorktrunkProvider와 Provider 선택·postcondition 검증 | 1C | P0 | #199, #203, #205, #207 |
+| #209 | GIT-20 | 커밋 전 이슈 범위 대조와 secret 검사 | 2 | P1 | #194 |
+| #211 | GIT-18, GIT-19 | 승인된 환경 setup과 cache 복사 정책 | 2 | P1 | #210 |
+| #212 | GIT-21 | history rewrite 감지와 force push 거버넌스 | 2 | P1 | #194, #206 |
+| #213 | GIT-22 | review·evidence·approval 상태 구분과 변경 유형별 무효화 | 2 | P1 | #194, #206, #212 |
+| #214 | GIT-23, GIT-24 | merge 충돌 보고의 확정·추정 구분과 에이전트 출력 구조화 | 2 | P1 | #194 |
+| #215 | GIT-25 | merge 후보 분류의 영속 scheduler 화 | 2 | P1 | #203, #206 |
+| #216 | GIT-26 | 원격 merge 경쟁 조건 재검증과 자동 종료 방지 | 2 | P1 | #206, #215 |
+| #217 | GIT-27 | 작업·lock·복구 상태 조회 명령과 doctor | 2 | P1 | #202, #203, #205, #215 |
+| #221 | GIT-28 | 이슈 의존 그래프 계산과 순환 감지 | 3 | P2 | #194 |
+| #222 | GIT-29 | 의존 관계 기반 stacked branch 미리보기 모드 | 3 | P2 | #205, #210, #212, #213, #214, #215 |
+| #223 | GIT-31 | 의존 관계를 포함한 통합 status 조회 | 3 | P2 | #217, #221 |
+| #218 | GIT-35 | Native Git 대비 Worktrunk 벤치마크 | 4 | P1 | #210, #211 |
+| #219 | GIT-36 | 0.4.0 복잡도 점검과 아키텍처 리뷰 | 4 | P1 | #210, #213, #215, #216, #218 |
+| #220 | GIT-37 | 0.4.0 사용자 문서와 마이그레이션 가이드 | 4 | P1 | #204, #210, #215, #219 |
+<!-- backlog-dag:end -->
+
+## Cycle 검사
+
+검사 도구(`.issue/194/evidence/after/backlog-dag-check.mjs`)는 위 표를 파싱해 Kahn 위상 정렬을 돌린다. 함께 두 가지를 더 확인한다. 선행 이슈가 표 안에 있는지, 선행 이슈의 Phase 가 같거나 앞서는지다. 실행 명령과 결과 원본은 이슈 증거 `.issue/194/evidence/after/backlog-dag-check.txt` 에 있다.
+
+결과(2026-11-30 실행, `node .issue/194/evidence/after/backlog-dag-check.mjs docs/architecture/0.4.0/12-backlog.md`, exit 0). 같은 Phase 안에서는 번호 순으로 정렬한다.
+
+```text
+nodes=27 edges=64
+unknown predecessors: none
+phase order violations: none
+cycle: none
+topological order: #194 #195 #196 #198 #199 #202 #203 #204 #205 #206 #207 #208 #210 #209 #211 #212 #213 #214 #215 #216 #217 #221 #222 #223 #218 #219 #220
+```
+
+## 대응되지 않은 설계 백로그
+
+설계 28장 항목 중 독립 이슈가 없는 것들이다. Phase 0 은 원격 이슈를 만들지 않는다(7.6). 아래 항목은 Phase 1 착수 전에 이슈로 등록할지 정해야 한다.
+
+| GIT | 항목 | 현재 상태 | 판단 |
+| --- | --- | --- | --- |
+| GIT-05 | Configuration Schema and Compatibility (provider mode `native`/`worktrunk`/`auto`, 22장) | #204 는 저장 방식만 다룬다. 설정 스키마와 provider mode 키는 다루는 이슈가 없다 | #210 의 Provider 선택이 이 키를 읽는다. #210 범위에 포함하거나 별도 이슈로 등록한다 |
+| GIT-30 | Stacked PR Restack and Retargeting | #222 는 미리보기 모드만 다룬다 | 32.3 에 따라 별도 승인이 있을 때만 필요하다. 지금은 등록하지 않는다 |
+| GIT-32 | Provider Contract and Regression Tests | #199·#210 의 완료 기준에 일부 들어 있다 | 별도 이슈 없이 #199·#210 에서 충족한다. #219 에서 누락 여부를 점검한다 |
+| GIT-33 | Concurrency and Recovery Tests | #202·#205 의 완료 기준에 일부 들어 있다 | 32.1 의 "최소 10개 병렬 Worktree 실행 검증" 을 담는 이슈가 없다. 별도 등록 후보 |
+| GIT-34 | Security and Packaging Validation | #196 이 공통 모듈 배포를 다룬다. 보안 검증 전담 이슈는 없다 | 별도 등록 후보 |
+
+`#195` 는 설계 28장에 없는 항목이다. #207 의 선행으로 등록되어 있어서 Phase 1A 에 두었다.
+
+## 설계 DAG(28.1) 와 다른 점
+
+실제 이슈 의존 관계는 cycle 이 없지만, 설계 문서의 DAG 와 다른 곳이 있다. 착수 순서에 영향을 주는 것만 적는다.
+
+| 위치 | 설계 28.1 | 실제 이슈 | 영향 |
+| --- | --- | --- | --- |
+| Commit Scope (#209) | Provider Contract Verification 뒤 | #194 만 선행 | Phase 2 항목이 Phase 1 보다 먼저 착수될 수 있다. 코드 접점이 커밋 guard 라서 Provider 와 충돌할 가능성은 낮다(추정) |
+| Conflict Intelligence (#214) | Provider Contract Verification 뒤 | #194 만 선행 | 위와 같다. merge-resolver 출력만 바꾸므로 Provider 와 독립적이다(추정) |
+| Stacked Branch (#222) | Dependency Graph 를 선행으로 둔다 | #221 이 선행에 없다 | #222 가 의존 그래프 계산 없이 착수될 수 있다. #222 선행에 #221 추가를 권한다 |
+| Native Regression | Native Provider 뒤 별도 단계 | 독립 이슈 없음 | #199 완료 기준의 회귀 테스트로 대체한다 |
+| Approval Validation (#206) | Journal·Lock·Recovery 뒤 | #202·#203 뒤, #205 와는 병렬 | Recovery 없이 승인 재검증이 먼저 들어갈 수 있다. 서로 다른 파일을 건드려 문제는 작다(추정) |
+
+## 개발 이슈의 필수 항목
+
+설계 28장은 모든 개발 이슈에 Objective, Existing Implementation, Scope, Out of Scope, Dependencies, Design Contract, Acceptance Criteria, Test Plan, Security Considerations, Migration Impact, Rollback or Recovery Plan, Evidence Requirement 를 요구한다. 현재 이슈는 `issue-create` 템플릿(배경, 요구사항, 현재/기대 동작, 완료 기준, 영향 범위, 선행/후행 이슈, 참고)을 쓴다.
+
+| 설계 항목 | 이슈 템플릿에서 대응하는 절 |
+| --- | --- |
+| Objective | 배경, 요구사항 |
+| Existing Implementation | 현재 동작 |
+| Scope / Out of Scope | 요구사항, 영향 범위 (Out of Scope 는 전용 절이 없다) |
+| Dependencies | 선행 이슈, 후행 이슈 |
+| Acceptance Criteria | 완료 기준 |
+| Design Contract, Test Plan, Security, Migration, Rollback, Evidence | 전용 절이 없다. 착수 시 `plan.md` 의 검증 방법·증거 계획에서 채운다 |
+
+각 이슈의 Existing Implementation 근거는 이 문서 묶음의 [Gap Analysis](07-gap-analysis.md) 를 인용하면 된다.
