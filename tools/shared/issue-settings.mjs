@@ -154,7 +154,9 @@ const SECRET_KEY = /(token|password|passwd|secret|api[-_]?key|credentials?|priva
 const SECRET_VALUE = /^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/;
 
 function secretProblem(key, value) {
-  const filled = Array.isArray(value) ? value.length > 0 : value !== null && value !== '' && !isPlainObject(value);
+  const filled = Array.isArray(value) ? value.length > 0
+    : isPlainObject(value) ? Object.keys(value).length > 0
+      : typeof value === 'string' ? value !== '' : typeof value === 'number';
   if (filled && SECRET_KEY.test(key)) return 'credential 은 설정 파일에 쓰지 않는다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적는다';
   if (typeof value === 'string' && SECRET_VALUE.test(value)) return 'GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다';
   return null;

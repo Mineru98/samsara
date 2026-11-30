@@ -274,6 +274,8 @@ test('credential 은 설정 파일에 쓰지 않고, 토큰 환경변수 이름�
   }
   assert.equal(fs.readFileSync(s.user, 'utf8'), before);
   assert.equal(json(s.user).provider.jira.tokenEnv, 'JIRA_API_TOKEN');
+  updateSettingsFile(s.user, { gh: { storeToken: false } }, ...s.userLock);
+  assert.equal(json(s.user).gh.storeToken, false);
 });
 
 test('같은 자리에 이미 잘못된 값이나 credential 이 있어도 새 값으로 바꾸는 쓰기는 거부한다', (t) => {
@@ -288,6 +290,7 @@ test('같은 자리에 이미 잘못된 값이나 credential 이 있어도 새 �
     { provider: { jira: { password: 123456 } } },
     { docs: { confluence: { token: ['plain'] } } },
     { downloaders: [[`github_pat_${'c'.repeat(30)}`]] },
+    { provider: { jira: { token: { value: 'plain' } } } },
   ]) {
     assert.throws(() => updateSettingsFile(s.user, patch, ...s.userLock), (e) => e.code === 'SETTINGS_SECRET', JSON.stringify(patch));
   }

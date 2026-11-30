@@ -795,8 +795,9 @@ function cleanupFacts(root, wt, branch) {
   const here = realpathSync(process.cwd());
   const real = realpathSync(wt);
   const current = here === real || here.startsWith(real + path.sep);
+  const proceed = autoProceed();
   const askReasons = [
-    !autoProceed() && 'merge.autoProceed 가 false',
+    !proceed && 'merge.autoProceed 가 false',
     !view && '이슈 상태를 확인하지 못함',
     view && view.state !== 'CLOSED' && '이슈가 열려 있음',
     pr?.state !== 'MERGED' && 'PR 이 merge 되지 않음',
@@ -811,7 +812,7 @@ function cleanupFacts(root, wt, branch) {
     dryRun: true, worktree: wt, branch: branch ?? null, issue,
     issueState: view?.state ?? null, prState: pr?.state ?? null, dirty,
     headSha, remoteHead: remote.remoteHead,
-    autoProceed: autoProceed(), auto: askReasons.length === 0, askReasons,
+    autoProceed: proceed, auto: askReasons.length === 0, askReasons,
   };
 }
 
