@@ -1,0 +1,31 @@
+# probe-readers @ 6d499f9
+
+## A. 사용자 설정과 저장소 설정이 다르면 저장소 설정이 이긴다
+기대: 저장소 값: direct / jira / confluence / children / codex / worktrunk
+- issue.createMode (issue-create mode): MODE=direct | MODE_SOURCE=repo
+- provider.type (createTracker): jira
+- docs.type (publishDocumentation): confluence (리포트 파일이 없습니다: /nonexistent/report.md)
+- worktree.layout (getWorktreeLayout): children
+- merge.resolverRunner (chooseRunner): codex (source=settings)
+- git.provider (check-cli, wt 미설치): wt 설치 안내 있음 → worktrunk·auto 로 읽음
+- merge.autoProceed (issue-merge resolve --continue): committed=true autoProceed=true
+
+## B. 사용자 설정의 잘못된 값
+기대: createMode 경고+issue-first, provider 는 SETTINGS_INVALID 로 멈춤, docs 는 게시 경고, layout null(다시 묻기), runner 경고 뒤 질문, git.provider native
+- issue.createMode (issue-create mode): ! SETTINGS_INVALID: <tmp>/home/.issue/settings.json — issue.createMode: "issue_first" 는 허용되지 않는다 (가능: issue-first, direct) — issue-first 로 동작합니다. | MODE=issue-first | MODE_SOURCE=invalid | INVALID_MODE=1
+- provider.type (createTracker): exit 1: SettingsError: SETTINGS_INVALID: <tmp>/home/.issue/settings.json — provider.type: "jria" 는 허용되지 않는다 (가능: github, jira)
+- docs.type (publishDocumentation): 경고: SETTINGS_INVALID: <tmp>/home/.issue/settings.json — docs.type: "confluense" 는 허용되지 않는다 (가능: none, confluence)
+- worktree.layout (getWorktreeLayout): null | ! SETTINGS_INVALID: <tmp>/home/.issue/settings.json — worktree.layout: "nested" 는 허용되지 않는다 (가능: sibling, children) — 배치를 다시 정해야 합니다. 이 파일의 값을 고치거나 지웁니다.
+- merge.resolverRunner (chooseRunner): null (source=needsChoice) | ! SETTINGS_INVALID: <tmp>/home/.issue/settings.json — merge.resolverRunner: "gpt" 는 허용되지 않는다 (가능: codex, claude) — 설정이 없는 것으로 보고 설치 상태로 정합니다.
+- git.provider (check-cli, wt 미설치): wt 설치 안내 없음 → native 로 읽음
+
+## C. merge.autoProceed 가 허용되지 않는 값
+기대: 경고 뒤 false
+- merge.autoProceed (issue-merge resolve --continue): committed=true autoProceed=false | ! SETTINGS_INVALID: <tmp>/home/.issue/settings.json — merge.autoProceed: boolean 이어야 한다. 받은 값: "no" — merge.autoProceed 를 false 로 보고 매번 묻습니다.
+
+## C2. 저장소 설정을 읽을 수 없음(EISDIR)
+기대: merge.autoProceed 는 경고 뒤 false
+- merge.autoProceed (issue-merge resolve --continue): committed=true autoProceed=false | ! EISDIR: illegal operation on a directory, read — merge.autoProceed 를 false 로 보고 매번 묻습니다.
+
+## D. 스키마 밖에 남은 허용값·기본값 (git grep)
+(없음)
