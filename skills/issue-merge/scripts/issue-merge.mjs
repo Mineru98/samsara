@@ -29,7 +29,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings,
-  inferIssue, listWorktrees, listEvidence, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
+  inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
   dependencyGraph, analyzeDependencies, parseIssueNumber,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
@@ -110,8 +110,7 @@ function cmdInventory(args) {
     .map((w) => {
       const issue = w.branch ? inferIssue(w.branch) : null;
       const key = issue ?? null;
-      const evidence = key ? listEvidence(root, key) : [];
-      const phase = (p) => (p.includes('/before/') ? 'before' : p.includes('/after/') ? 'after' : 'other');
+      const evidence = key ? evidenceSummary(root, key) : null;
 
       const item = {
         path: w.path,
@@ -126,9 +125,9 @@ function cmdInventory(args) {
         ciGate: null,
         evidence: {
           dir: key ? evidenceRel(root, key) : null,
-          before: evidence.filter((f) => phase(f) === 'before').length,
-          after: evidence.filter((f) => phase(f) === 'after').length,
-          report: evidence.some((f) => f.endsWith('/comment.md')),
+          before: evidence?.before ?? 0,
+          after: evidence?.after ?? 0,
+          report: evidence?.hasComment ?? false,
         },
         // "해결됐다"는 판정은 서브에이전트가 이슈 완료 기준과 대조해서 내린다.
         // 여기서는 판정에 필요한 재료만 모은다.
@@ -591,18 +590,11 @@ function cmdMerge(args) {
   const pr = prDetails(root, args.pr);
   const issue = inferIssue(pr.headRefName);
   if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
-  const evidence = listEvidence(root, issue);
-  const hasBefore = evidence.some((file) => file.includes('/before/'));
-  const hasAfter = evidence.some((file) => file.includes('/after/'));
-  const hasReport = evidence.some((file) => file.endsWith('comment.md'));
   const observed = {
     gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
     trackerAuth: createTracker(root).auth().ok,
     issueExists: Boolean(issue),
-    // 문서·설정(neither) 변경은 before/after 캡처가 없는 게 정상이다.
-    // 스크린샷이 하나도 없고 리포트(comment.md)만 있으면 문서 증거로 인정한다.
-    // before/after 중 하나라도 있으면 UI/백엔드로 보고 둘 다 요구한다(회귀 방지).
-    evidenceComplete: (hasBefore && hasAfter) || (!hasBefore && !hasAfter && hasReport),
+    evidenceComplete: evidenceSummary(root, issue).complete,
   };
   const guard = gateAction({
     action: 'merge',

@@ -34,7 +34,8 @@ exit 4   리뷰 뒤에 코드 커밋이 쌓였다  → issue-review 스킬 재�
 }
 ```
 
-`evidenceComplete` 는 `before > 0 && after > 0` 이다. 이것만으로는 부족하니 `neji-verifier` 에 아래를 확인시킨다.
+`evidenceComplete` 는 before·after 가 둘 다 있거나, 둘 다 없고 `comment.md` 만 있을 때 true 다. `ontology-guard` 와 issue-merge 의 merge guard 도 같은 함수(`evidenceSummary`)로 판정한다.
+캡처가 없는 문서·설정 이슈는 아래 5번만 본다. 캡처가 있으면 이것만으로는 부족하니 `neji-verifier` 에 아래를 확인시킨다.
 
 ```text
 1. before 와 after 의 파일명이 짝을 이루는가        (orders.webp ↔ orders.webp)
