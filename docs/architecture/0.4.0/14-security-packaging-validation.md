@@ -55,7 +55,7 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 | --- | --- | --- |
 | `<git-common-dir>/samsara/locks` 나 `samsara/` 가 symlink 면 그 대상에 lock 을 만들었다. lock 파일이 symlink 면 대상 파일의 기록으로 소유자를 판정했다. Journal 은 막고 있었지만 lock 은 막지 않았다 | `issue-lock.mjs` `ensureLockDir`, `readRecord` 의 `O_NOFOLLOW`. 코드 `LOCK_UNSAFE_PATH` | `unsafe lock paths` |
 | `.gitattributes` 에 `*.txt -diff` 를 두면 토큰이 든 텍스트 파일이 `notScanned` 로만 남고 결과는 `clean-within-scanner-scope` 였다 | `commit-check.mjs` `scanSecrets`. binary 로 보고된 파일을 `--text` 로 다시 읽고, NUL 이 있는 실제 binary 만 `notScanned` 로 남긴다 | `.gitattributes 로 binary 처리한 ...` |
-| merge 승인 레코드는 close 를 위해 merge 뒤에도 남는다. 같은 레코드로 merge 를 다시 부르면 이미 merge 된 PR 에 `gh pr merge` 를 다시 실행했다. close 를 다시 부르면 라벨·코멘트·close 를 되풀이해 코멘트가 두 번 달렸다 | `issue-merge.mjs` merge 재검증의 `PR_NOT_OPEN`, close 재검증의 `alreadyClosed` | `T43 merge 에 쓴 ...`, `T43 같은 승인 레코드로 close ...` |
+| merge 승인 레코드는 close 를 위해 merge 뒤에도 남는다. 같은 레코드로 merge 를 다시 부르면 이미 merge 된 PR 에 `gh pr merge` 를 다시 실행했다. close 를 다시 부르면 라벨·코멘트·close 를 되풀이해 코멘트가 두 번 달렸다 | `issue-merge.mjs` merge 재검증의 `PR_NOT_OPEN`, close 재검증의 `alreadyClosed`(이 저장소의 close 가 끝낸 Journal 기록이 있을 때만. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다) | `T43 merge 에 쓴 ...`, `T43 같은 승인 레코드로 close ...` |
 
 ## 강제 범위
 
@@ -82,4 +82,3 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 
 - 실행 명령의 실패 출력(예: `merge` 의 `reason`)은 외부 CLI 의 stderr 를 그대로 옮긴다. gh 가 토큰을 섞은 오류를 내면 출력에 보인다. 0.4.0 이 추가한 기록·조회 출력이 아니어서 이 검사 범위 밖이고, 후속 이슈로 남긴다.
 - T40(실제 설치·다른 플랫폼), T49(#211 cache 복사), T66(checkpoint ref 외부 전송)은 이 검사에서 확인하지 않았다. T15·T62 의 실제 `wt` 사례는 `wt` 가 있는 환경에서 다시 돌려야 한다.
-- 이슈가 이 close 와 무관하게 먼저 닫혀 있어도 `close` 는 `alreadyClosed` 로 끝나 `status:close` 라벨과 통합 검증 코멘트를 남기지 않는다. 재사용 거부를 우선한 결과이고, 출력의 `alreadyClosed`·`commented:false` 로 드러난다.
