@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 281,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b303e966695c84b75367ce6270ea66eea50b2bb2",
+  "reviewedSha": "e8c78bb4a5f7e783055ef1f6fa98cd268ccd4ac8",
+  "coverage": {
+    "total_files": 20,
+    "reviewed_files": 20,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 522,
+      "end_line": 531,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "unblockedSuccessors 는 PR 번호 선행을 isIssueDone 경유로 { number, done: false } 로만 보고해, 열린 이슈 선행과 출력상 구분되지 않는다. `issue-merge unblocked` 결과만 보는 사용자/오케스트레이터는 PR 번호가 원인임을 알 수 없어 '아직 안 끝난 선행'을 계속 기다리게 된다. deps·issue-start 처럼 notIssue(또는 kind:'pr') 표시를 predecessors 항목에 붙이는 편이 일관된다. 완료 기준(완료로 보지 않음)은 충족하므로 차단 사항은 아니다."
+    }
+  ]
+}

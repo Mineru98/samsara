@@ -11,6 +11,7 @@
  *   merge --pr <n>         PR merge 래퍼. 실패 사유를 구조화해 출력
  *   close --issue <n> [--comment-file <f>]  이슈를 닫는다
  *   unblocked --issue <n>  닫은 이슈를 선행으로 둔 열린 이슈와 착수 가능 여부
+ *   deps <n> [<n>...]      선행 이슈 의존 그래프: 순환·missing·조회 실패·막힘·위상 정렬
  *   cleanup                통합이 끝난 워크트리와 base-tree 를 정리
  *   resolver <runner|ladder|run>  충돌 해소 서브에이전트의 실행 계열·모델 사다리·실행 (issue-merge-resolver.mjs)
  *
@@ -28,7 +29,8 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings,
-  inferIssue, listWorktrees, listEvidence, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
+  inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
+  dependencyGraph, analyzeDependencies, parseIssueNumber,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase } from './issue-merge-phase.mjs';
@@ -37,7 +39,7 @@ import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
 
-const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|status|cleanup> [options]
+const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|deps|status|cleanup> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
@@ -51,6 +53,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]
   close --issue <n> [--comment-file <f>]
   unblocked --issue <n>
+  deps <n> [<n>...]            의존 그래프. 순환·missing·조회 실패면 exit 2
   status <n> <open|plan|in-process|review|close>
   cleanup --worktree <path> [--branch <name>] [--dry-run]
 
@@ -107,8 +110,7 @@ function cmdInventory(args) {
     .map((w) => {
       const issue = w.branch ? inferIssue(w.branch) : null;
       const key = issue ?? null;
-      const evidence = key ? listEvidence(root, key) : [];
-      const phase = (p) => (p.includes('/before/') ? 'before' : p.includes('/after/') ? 'after' : 'other');
+      const evidence = key ? evidenceSummary(root, key) : null;
 
       const item = {
         path: w.path,
@@ -123,9 +125,9 @@ function cmdInventory(args) {
         ciGate: null,
         evidence: {
           dir: key ? evidenceRel(root, key) : null,
-          before: evidence.filter((f) => phase(f) === 'before').length,
-          after: evidence.filter((f) => phase(f) === 'after').length,
-          report: evidence.some((f) => f.endsWith('/comment.md')),
+          before: evidence?.before ?? 0,
+          after: evidence?.after ?? 0,
+          report: evidence?.hasComment ?? false,
         },
         // "해결됐다"는 판정은 서브에이전트가 이슈 완료 기준과 대조해서 내린다.
         // 여기서는 판정에 필요한 재료만 모은다.
@@ -588,18 +590,11 @@ function cmdMerge(args) {
   const pr = prDetails(root, args.pr);
   const issue = inferIssue(pr.headRefName);
   if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
-  const evidence = listEvidence(root, issue);
-  const hasBefore = evidence.some((file) => file.includes('/before/'));
-  const hasAfter = evidence.some((file) => file.includes('/after/'));
-  const hasReport = evidence.some((file) => file.endsWith('comment.md'));
   const observed = {
     gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
     trackerAuth: createTracker(root).auth().ok,
     issueExists: Boolean(issue),
-    // 문서·설정(neither) 변경은 before/after 캡처가 없는 게 정상이다.
-    // 스크린샷이 하나도 없고 리포트(comment.md)만 있으면 문서 증거로 인정한다.
-    // before/after 중 하나라도 있으면 UI/백엔드로 보고 둘 다 요구한다(회귀 방지).
-    evidenceComplete: (hasBefore && hasAfter) || (!hasBefore && !hasAfter && hasReport),
+    evidenceComplete: evidenceSummary(root, issue).complete,
   };
   const guard = gateAction({
     action: 'merge',
@@ -656,6 +651,17 @@ function cmdUnblocked(args) {
   const result = unblockedSuccessors(createTracker(repoRoot()), number);
   console.log(JSON.stringify(result, null, 2));
   if (!result.ok) process.exit(2);
+}
+
+/* ------------------------------------------------------------------- deps */
+
+function cmdDeps(args) {
+  const roots = args._.map(parseIssueNumber);
+  if (!roots.length || roots.includes(null)) fail(`deps <번호> [<번호>...] 가 필요합니다. 받은 값: ${args._.join(' ') || '(없음)'}`);
+  const graph = dependencyGraph(createTracker(repoRoot()), roots);
+  const result = analyzeDependencies(graph, roots);
+  console.log(JSON.stringify({ roots, ...result }, null, 2));
+  if (result.cycles.length || result.missing.length || result.unknown.length) process.exit(2);
 }
 
 /* ---------------------------------------------------------------- cleanup */
@@ -816,6 +822,7 @@ switch (sub) {
   case 'merge': cmdMerge(args); break;
   case 'close': cmdClose(args); break;
   case 'unblocked': cmdUnblocked(args); break;
+  case 'deps': cmdDeps(args); break;
   case 'status': {
     const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
     if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }

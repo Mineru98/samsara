@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { analyzeDependencies, dependencyGraph, transitivePredecessors } from './issue-common.mjs';
+
+/*
+ * 이슈 #221. 본문 `## 선행 이슈` 로 의존 그래프를 계산한다.
+ * 트래커는 issueLookup 만 흉내 낸다. fails 에 든 번호는 조회 실패, issues 에 없는 번호는 없는 이슈다.
+ */
+
+const body = (preds) => `## 배경\n\n설명\n\n## 선행 이슈\n\n${preds.length ? preds.map((n) => `- [ ] [#${n}](https://github.com/o/r/issues/${n}) 제목`).join('\n') : '없음'}\n\n## 후행 이슈\n\n없음\n`;
+
+function fakeTracker(issues, { fails = [] } = {}) {
+  const calls = [];
+  return {
+    calls,
+    issueLookup(n) {
+      calls.push(n);
+      if (fails.includes(n)) return { error: 'HTTP 502' };
+      const issue = issues[n];
+      return issue ? { issue: { number: n, labels: [], ...issue } } : { missing: true };
+    },
+  };
+}
+
+const open = (...preds) => ({ state: 'OPEN', body: body(preds) });
+const closed = (...preds) => ({ state: 'CLOSED', body: body(preds) });
+
+test('서로를 선행으로 적은 이슈 묶음은 순환으로 보고되고 순서를 내지 않는다(T29)', () => {
+  const graph = dependencyGraph(fakeTracker({ 1: open(3), 2: open(1), 3: open(2), 4: open(1) }), [4]);
+  const r = analyzeDependencies(graph, [4]);
+  assert.deepEqual(r.cycles, [[1, 2, 3]]);
+  assert.equal(r.order, null);
+  assert.deepEqual(r.transitive, { 4: [1, 2, 3] });
+});
+
+test('자기 자신을 선행으로 적어도 순환이다', () => {
+  const r = analyzeDependencies(dependencyGraph(fakeTracker({ 7: open(7) }), [7]));
+  assert.deepEqual(r.cycles, [[7]]);
+});
+
+test('없는 번호를 선행으로 적으면 missing 이고 후행을 막는다', () => {
+  const r = analyzeDependencies(dependencyGraph(fakeTracker({ 10: open(999) }), [10]));
+  assert.deepEqual(r.missing, [999]);
+  assert.deepEqual(r.unknown, []);
+  assert.deepEqual(r.blocked, [{ number: 10, waitingOn: [999] }]);
+  assert.deepEqual(r.ready, []);
+});
+
+test('조회에 실패한 이슈는 완료로 보지 않고 unknown 으로 남겨 후행을 막는다', () => {
+  const r = analyzeDependencies(dependencyGraph(fakeTracker({ 1: closed(), 2: closed(), 10: open(1, 2) }, { fails: [2] }), [10]));
+  assert.deepEqual(r.unknown, [2]);
+  assert.deepEqual(r.missing, []);
+  assert.deepEqual(r.blocked, [{ number: 10, waitingOn: [2] }]);
+  assert.deepEqual(r.ready, []);
+});
+
+test('선행이 모두 닫혔거나 status:close 면 ready 다', () => {
+  const issues = { 1: closed(), 2: { state: 'OPEN', labels: [{ name: 'status:close' }], body: body([]) }, 10: open(1, 2) };
+  const r = analyzeDependencies(dependencyGraph(fakeTracker(issues), [10]));
+  assert.deepEqual(r.ready, [10]);
+  assert.deepEqual(r.blocked, []);
+});
+
+test('위상 정렬은 모든 선행을 후행보다 앞에 두고, 동률은 번호 순이다', () => {
+  const issues = {
+    5: closed(), 9: open(5), 3: open(9, 5), 8: open(5), 2: open(3, 8), 7: open(2), 1: open(7, 9),
+  };
+  const graph = dependencyGraph(fakeTracker(issues), [1]);
+  const r = analyzeDependencies(graph, [1]);
+  assert.equal(r.nodes, 7);
+  assert.equal(r.edges, 9);
+  assert.deepEqual(r.order, [5, 8, 9, 3, 2, 7, 1]);
+  const at = new Map(r.order.map((n, i) => [n, i]));
+  for (const [n, node] of graph) for (const p of node.predecessors) assert.ok(at.get(p) < at.get(n), `#${p} 가 #${n} 보다 앞`);
+  assert.deepEqual(transitivePredecessors(graph, 2), [3, 5, 8, 9]);
+});
+
+test('같은 이슈는 한 번만 조회한다', () => {
+  const tracker = fakeTracker({ 1: closed(), 2: open(1), 3: open(1, 2), 4: open(2, 3) });
+  dependencyGraph(tracker, [4, 3]);
+  assert.deepEqual([...tracker.calls].sort(), [1, 2, 3, 4]);
+});
+
+test('끝난 이슈의 선행은 따라가지 않아 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않는다', () => {
+  const tracker = fakeTracker({ 1: closed(3, 999), 3: closed(1), 2: open(1) });
+  const r = analyzeDependencies(dependencyGraph(tracker, [2]), [2]);
+  assert.deepEqual([r.cycles, r.missing, r.ready, r.order], [[], [], [2], [1, 2]]);
+  assert.deepEqual(tracker.calls, [2, 1]);
+
+  const reentry = analyzeDependencies(dependencyGraph(fakeTracker({ 5: closed(6), 6: open(5), 9: open(7), 7: closed(8) }), [6, 9]), [6, 9]);
+  assert.deepEqual([reentry.cycles, reentry.ready, reentry.transitive, reentry.edges], [[], [6, 9], { 6: [5], 9: [7] }, 2]);
+});
+
+test('deps 명령은 순환·없는 번호·조회 실패면 exit 2, 아니면 order 를 낸다', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const { chmodSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const dir = mkdtempSync(path.join(tmpdir(), 'issue-deps-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  const issues = { 1: closed(), 2: open(1), 3: open(2), 4: open(5), 5: open(4), 6: open(404), 7: open(500) };
+  writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(Object.fromEntries(Object.entries(issues).map(([n, i]) => [n, { number: Number(n), labels: [], ...i }]))));
+  writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+n=$3
+[ "$n" = 500 ] && { echo "HTTP 502" >&2; exit 1; }
+node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error("GraphQL: Could not resolve to an issue or pull request with the number of "+process.argv[2]+".");process.exit(1)} console.log(JSON.stringify(i))' "${dir}/issues.json" "$n"
+`);
+  chmodSync(path.join(dir, 'gh'), 0o755);
+  const script = new URL('./issue-merge.mjs', import.meta.url).pathname;
+  const deps = (...args) => spawnSync('node', [script, 'deps', ...args], {
+    cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HOME: dir },
+  });
+
+  const ok = deps('3', '#2');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(JSON.parse(ok.stdout).order, [1, 2, 3]);
+  assert.deepEqual(JSON.parse(deps('4').stdout).cycles, [[4, 5]]);
+  assert.equal(deps('4').status, 2);
+  assert.deepEqual([deps('6').status, JSON.parse(deps('6').stdout).missing], [2, [404]]);
+  assert.deepEqual([deps('7').status, JSON.parse(deps('7').stdout).unknown], [2, [500]]);
+  assert.equal(deps('3', 'abc').status, 1);
+});

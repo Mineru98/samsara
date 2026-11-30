@@ -1,0 +1,8 @@
+2c2
+< {"affected":["src/app"],"entries":[["README.md","documentation",false]]}
+---
+> {"affected":["README.md","src/app"],"entries":[["README.md","in-scope",false]]}
+4c4
+< {"entries":["src/a\"b.js","src/c\"d.bin"],"findings":["\"b/src/a\\\"b.js\""],"notScanned":[]}
+---
+> {"entries":["src/a\"b.js","src/c\"d.bin"],"findings":["src/a\"b.js"],"notScanned":["src/c\"d.bin"]}

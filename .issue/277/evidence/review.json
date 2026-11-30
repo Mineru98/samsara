@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 277,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a309088e5c28601e538320d2d625b0bbcfe65317",
+  "reviewedSha": "a2d0fc103d961335adb5d8d8d6cbe6e4bb3de555",
+  "coverage": {
+    "total_files": 8,
+    "reviewed_files": 8,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/commit-check.mjs",
+      "start_line": 28,
+      "end_line": 35,
+      "category": "bug",
+      "severity": "low",
+      "content": "ROOT_FILE 은 마지막에 `.확장자` 가 있거나 `.` 으로 시작하는 토큰만 루트 파일로 받습니다. 그래서 영향 범위에 `Makefile`, `Dockerfile`, `LICENSE` 처럼 확장자 없는 루트 파일을 적어도 affectedPaths 에서 빠집니다. 확인 결과 affectedPaths('## 영향 범위\\n- `Makefile`, `Dockerfile`, `LICENSE`') 는 [] 를 돌려줍니다. 결국 Makefile·Dockerfile 은 TYPE_RULES 의 configuration 으로 분류돼 requiresApproval=true 가 됩니다. 이슈가 명시한 루트 파일인데도 승인을 요구하는 것입니다. 반대로 `JSON.parse`, `process.env`, `1.x` 같은 식별자·버전 표기는 경로로 받습니다. 이 오탐은 존재하지 않는 경로라 checkBasePaths 가 무시하므로 실해는 적습니다. 완료 기준(README.md)은 충족하지만, 확장자 없는 관용 루트 파일 이름(Makefile|Dockerfile|LICENSE 등)도 받는 편이 '파일 이름 모양' 이라는 문서 설명과 맞습니다."
+    },
+    {
+      "path": "tools/shared/commit-check.mjs",
+      "start_line": 376,
+      "end_line": 380,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "rename 항목은 원래 경로(from) 때문에 승인이 필요해져도 최상위 classification/reason/evidence 가 도착 경로 기준(예: in-scope, '이슈 영향 범위 안')으로 남습니다. requiresApproval 만 true 로 바뀝니다. issue-start SKILL.md 466행은 'requiresApproval: true 인 경로·분류·이유' 를 보고하라고 지시합니다. 그대로 따르면 'in-scope / 이슈 영향 범위 안' 인데 승인이 필요하다는 모순된 보고가 나가고, 승인 사유가 fromClassification 에 있다는 점과 approved-scope.json 에 넣어야 할 경로가 from 이라는 점이 드러나지 않습니다. 승인 사유를 reason 에 덧붙이거나 SKILL.md 보고 지시에 from/fromClassification 을 함께 보고하라는 문구를 넣는 것을 권합니다."
+    }
+  ]
+}

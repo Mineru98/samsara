@@ -6,6 +6,7 @@
  *   fetch <n>            이슈 본문/코멘트/라벨/첨부 이미지를 .issue/<n>/ 로 수집
  *   worktree <n>         이슈 번호 + 영문 slug 로 브랜치와 워크트리 생성
  *   guard                무확인 커밋 전 안전장치 3종 검사
+ *   commit-check [<n>]   staged 변경의 이슈 범위 대조와 secret 검사 (보고 전용)
  *   evidence-init <n>    증거 디렉터리 생성 + .gitignore 블록 보장
  *   evidence-commit <n>  증거 파일을 강제 add 하고 커밋
  *   evidence-mirror <n>  기본 브랜치에 증거만 커밋 (코멘트 이미지가 렌더링되게)
@@ -56,13 +57,17 @@ import {
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
+import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { nativeGitProvider } from './worktree-provider.mjs';
+
+export { affectedPaths };
 
 function usage(exitCode = 1) {
   console.error(`Usage:
   node issue-start.mjs fetch <issue-number> [--repo <owner/name>]
   node issue-start.mjs worktree <issue-number> [options]
   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
   node issue-start.mjs migrate [--dry-run]
   node issue-start.mjs sync-base [--base <branch>]
@@ -235,31 +240,6 @@ function issueJson(root, number) {
 
 function labelsOf(root, number) {
   return (issueJson(root, number).labels ?? []).map((l) => l.name);
-}
-
-/**
- * 본문의 `## 영향 범위` 섹션에서 백틱으로 감싼 저장소 경로를 뽑는다.
- * `/` 가 없는 토큰(명령·식별자), URL, glob·중괄호, 홈·절대 경로, 옵션은 경로로 보지 않는다.
- * `path:line`, `path#L10`, `path::fn` 은 위치 표시를 뗀다. 섹션은 같은 단계 이상의 다음 제목에서 끝난다.
- */
-export function affectedPaths(body) {
-  const lines = String(body ?? '').split(/\r?\n/);
-  const start = lines.findIndex((line) => /^#{1,6}\s*영향\s*범위/.test(line));
-  if (start === -1) return [];
-  const level = lines[start].match(/^#+/)[0].length;
-  const paths = new Set();
-  let fenced = false;
-  for (const line of lines.slice(start + 1)) {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    const heading = !fenced && line.match(/^(#{1,6})\s/);
-    if (heading && heading[1].length <= level) break;
-    for (const [, raw] of line.matchAll(/`([^`\s]+)`/g)) {
-      if (!raw.includes('/') || /^[a-z]+:\/\//i.test(raw) || /[*?{}]/.test(raw) || /^[~/-]/.test(raw)) continue;
-      const token = raw.replace(/(::|#).*$/, '').replace(/(:\d+)+(-\d+)?$/, '').replace(/^\.\//, '').replace(/\/+$/, '');
-      if (token.includes('/')) paths.add(token);
-    }
-  }
-  return [...paths];
 }
 
 /**
@@ -651,7 +631,7 @@ function cmdMigrate(root, opts) {
 const NEEDS_NUMBER = new Set([
   'fetch', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check',
 ]);
-const MODES = new Set([...NEEDS_NUMBER, 'guard', 'migrate', 'sync-base', 'status', 'base']);
+const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'migrate', 'sync-base', 'status', 'base']);
 
 function main() {
   const argv = process.argv.slice(2);
@@ -698,6 +678,7 @@ function main() {
     else if (arg === '--issue') number = parseIssueNumber(argv[++i]);
     else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];
     else if (arg === '--message') opts.message = argv[++i] ?? '';
+    else if (arg === '--scanner') opts.scanner = argv[++i];
     else if (arg.startsWith('-')) {
       console.error(`✗ 알 수 없는 옵션: ${arg}`);
       usage();
@@ -735,6 +716,11 @@ function main() {
       break;
     }
     case 'guard': cmdGuard(root, { ...opts, issue: number }); break;
+    case 'commit-check':
+      runCommitCheckCli({
+        root, issue: number || inferIssue(currentBranch()), source: 'staged', scanner: opts.scanner,
+      });
+      break;
     case 'evidence-init': cmdEvidenceInit(number, root); break;
     case 'evidence-commit': cmdEvidenceCommit(number, root); break;
     case 'evidence-mirror': cmdEvidenceMirror(number, root, opts); break;
