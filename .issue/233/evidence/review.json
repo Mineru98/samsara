@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "issue": 233,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "18d05c4bec5dd59680297bff4ce277b54754858f",
+  "reviewedSha": "2686b749174071357acaabcb873faa0737166ee4",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 172,
+      "end_line": 180,
+      "category": "bug",
+      "severity": "low",
+      "content": "이슈 본문 조회가 실패하면 body=\"\" 로 두고 선행 이슈 목록이 비어 그 이슈가 '착수 가능'으로 분류된다. err 에는 들어가 진척·완료 판정은 막히지만, status.txt 와 오케스트레이터 깨우기 메시지(ready)에는 확인되지 않은 이슈가 착수 가능으로 나간다. 조회 실패 이슈는 별도 표시(예: '선행 확인 실패')로 분리하거나 ready 에서 빼는 편이 '조회 실패는 진척으로 세지 않는다' 원칙과 맞다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 189,
+      "end_line": 189,
+      "category": "bug",
+      "severity": "low",
+      "content": "statusCheckRollup 의 진행 중 CheckRun 은 gh 가 conclusion 을 null 이 아닌 빈 문자열(\"\")로 주는 경우가 있어 `.conclusion // .status` 가 \"\" 를 고르고, checks_ko(111행)는 이를 '결과 없음'으로 표기한다. 실제로는 진행 중인 체크가 '결과 없음'으로 보인다. jq 에서 `(if (.conclusion // \"\") == \"\" then (.status // .state) else .conclusion end)` 처럼 빈 문자열도 걸러야 한국어 표기가 의도대로 나온다. 테스트 픽스처는 IN_PROGRESS 를 직접 넣어 이 경로를 확인하지 못한다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 274,
+      "end_line": 274,
+      "category": "bug",
+      "severity": "low",
+      "content": "완료 알림 `herdr agent prompt` 와 교체 스폰의 `herdr pane run`(292행)·`herdr agent rename`(294행)에는 timeout 이 없다. 다른 herdr 호출은 timeout 20 으로 감싸는데 이 세 곳만 빠져 herdr 가 응답하지 않으면 watchdog 이 멈춘다(특히 274행은 DONE 을 쓴 뒤 exit 0 에 도달하지 못함). 원본에서 이어진 문제지만 일반화하면서 함께 정리할 만하다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 160,
+      "end_line": 164,
+      "category": "bug",
+      "severity": "low",
+      "content": "--issues 를 주지 않으면 INITIAL·init_states 가 빈 배열인데 `set -u` 아래에서 \"${INITIAL[@]}\"(160행)·\"${init_states[@]}\"(164·212행)을 전개한다. bash 4.4 이상에서는 괜찮지만 macOS 기본 bash 3.2 에서는 'unbound variable' 로 죽는다. --issues 가 선택 인자가 되면서 생긴 경로이므로 `${INITIAL[@]+\"${INITIAL[@]}\"}` 형태로 쓰거나 SKILL.md 에 bash 4.4+·GNU coreutils(timeout, md5sum) 전제를 명시하는 것이 안전하다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 200,
+      "end_line": 201,
+      "category": "bug",
+      "severity": "low",
+      "content": "워크트리 목록이 `branch` 줄에서만 출력하므로 detached HEAD 워크트리는 빠지고, 그 상태로도 '워크트리 0' 으로 완료가 선언될 수 있다. 또 `git worktree list` 자체 실패는 err 에 들어가지 않아 조회 실패가 '워크트리 없음'으로 보일 수 있다(원본에서 이어진 동작). 주 체크아웃 제외도 `grep -vF \"$REPO_DIR@\"` 로 앵커 없이 부분 문자열 비교라 원본(`^` 앵커)보다 느슨하다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.test.mjs",
+      "start_line": 214,
+      "end_line": 242,
+      "category": "test",
+      "severity": "low",
+      "content": "정체 처리 테스트의 run() 결과(idle·working·blocked·missing·spawnFail·herdrDown) 대부분에서 exit status 를 확인하지 않는다. 스크립트가 로그를 남긴 뒤 비정상 종료해도 통과한다. 다른 테스트처럼 `assert.equal(r.status, 0, r.stderr)` 를 붙이는 편이 좋다. 또 이슈 본문 조회 실패(fail-issue-body-N) 경로와 HERDR_WORKSPACE_ID 대체 경로는 검증되지 않는다."
+    }
+  ]
+}

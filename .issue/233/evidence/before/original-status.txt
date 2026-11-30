@@ -1,0 +1,17 @@
+# 원본 watchdog(.issue/233/request.md) 을 herdr·gh stub 으로 1회 돌린 status.txt
+# 변경점: REPO_DIR 만 임시 저장소로 바꿈. 하드코딩: VERSION=0.2.21, INITIAL=(850 852 853 854 857 858), ORCH=orch-0221, workspace w9
+# stub: 오케스트레이터 working, #858 조회 실패, #850 선행 #852(닫힘)·#853(열림)
+
+=== 2026-11-30 22:48:56  sig=90032e0c258b  no-progress=0s  errors=gh-issue-858
+orchestrator: orch-0221=working
+agents: orch-0221:working issue-850:blocked 
+initial: 850:OPEN 852:CLOSED 853:OPEN 854:OPEN 857:CLOSED 858:ERR 
+open(version:0.2.21+initial): 850 853 854 858 
+ready: #853 #854 #858    blocked: #850<-#853 
+open PRs:
+PR#901 feat/850-x abc1234 draft=false MERGEABLE/CLEAN checks=SUCCESS:3,FAILURE:1
+recent merged: 899@2026-11-30T10:00:00Z 
+main=2f8fefb ci: def5678:completed/success 
+worktrees:
+<tmp>/repo-issue-850@2f8fefb refs/heads/feat/850-x
+release v0.2.21: not yet

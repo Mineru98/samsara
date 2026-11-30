@@ -1,0 +1,17 @@
+$ git rev-parse --short HEAD
+18d05c4
+$ ls skills/
+gh-setup
+github-issue-pr-convention
+herdr-orch
+issue-create
+issue-end
+issue-merge
+issue-review
+issue-start
+issue-version
+$ ls skills/issue-watch
+ls: cannot access 'skills/issue-watch': No such file or directory
+exit=2
+$ grep -rn 'issue-watch' README.md skills/herdr-orch/SKILL.md
+exit=1

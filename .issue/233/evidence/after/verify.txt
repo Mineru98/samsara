@@ -1,0 +1,25 @@
+$ git rev-parse --short HEAD
+2686b74
+$ bash -n skills/issue-watch/scripts/watchdog.sh
+exit=0
+$ shellcheck skills/issue-watch/scripts/watchdog.sh   # ShellCheck version: 0.11.0
+exit=0
+$ env -u HERDR_WORKSPACE_ID bash skills/issue-watch/scripts/watchdog.sh
+필수 인자가 빠졌습니다: --repo --version --orch --workspace(또는 HERDR_WORKSPACE_ID)
+사용법: watchdog.sh --repo <저장소 경로> --version <X.Y.Z> --orch <오케스트레이터 에이전트 이름> [옵션]
+
+exit=2
+$ bash skills/issue-watch/scripts/watchdog.sh --repo . --version 0.3.13 --orch o --workspace w --spawn-after 0
+--interval·--spawn-after·--timeout 은 1 이상이어야 합니다: 0
+exit=2
+$ grep -nE 'OpenManyfast|w9|0\.2\.21|orch-0221|/home/' skills/issue-watch/scripts/watchdog.sh
+exit=1 (1 = 하드코딩 없음)
+$ node --test skills/issue-watch/scripts/watchdog.test.mjs
+✔ 필수 인자가 빠지면 한국어 사용법을 내고 exit 2 (55.351242ms)
+✔ 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다 (209.833789ms)
+✔ 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다 (2597.917466ms)
+✔ 완료는 오류 없는 조회 2회 연속에서만 선언한다 (5773.626499ms)
+✔ 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다 (3353.111108ms)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
