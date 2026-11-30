@@ -18,9 +18,10 @@ WD=$(cd "$(dirname "$0")/../../issue-watch/scripts" && pwd)/watchdog.sh
 CMD="bash $(printf %q "$WD") --repo $(printf %q "$PWD") --version $(printf %q "$VER") --orch $(printf %q "$ORCH") --workspace $(printf %q "$WS")"
 [ -n "$ISSUES" ] && CMD+=" --issues $(printf %q "$ISSUES")"
 R=$(herdr tab create --workspace "$WS" --cwd "$PWD" --label "$LABEL" --no-focus)
-T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]'); P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]')
+T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]')
 # a labelled tab without a running watchdog would make every later call report EXISTS
 trap 'herdr tab close "$T" >/dev/null 2>&1' ERR
+P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]')
 herdr pane rename "$P" "$LABEL" >/dev/null
 herdr pane run "$P" "$CMD; exit" >/dev/null
 echo "STARTED $T $P"

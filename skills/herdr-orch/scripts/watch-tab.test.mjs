@@ -13,7 +13,7 @@ const HERDR_STUB = `#!/usr/bin/env bash
 echo "herdr $*" >> "$STUB_FIX/calls.log"
 case "$1 $2" in
   "tab list") cat "$STUB_FIX/tabs.json";;
-  "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
+  "tab create") [ -e "$STUB_FIX/no-pane" ] && { echo '{"result":{"tab":{"tab_id":"w9:tNEW"}}}'; exit 0; }; echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "pane run") [ -e "$STUB_FIX/fail-run" ] && exit 1; printf '%s' "$4" > "$STUB_FIX/run.txt";;
   *) :;;
 esac
@@ -25,13 +25,14 @@ function argv(cmd) {
   return r.stdout.trimEnd().split('\n');
 }
 
-function run(tabs, args, failRun = false) {
+function run(tabs, args, failRun = false, noPane = false) {
   const root = mkdtempSync(path.join(tmpdir(), 'watch-tab-'));
   const bin = path.join(root, 'bin');
   mkdirSync(bin);
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB, { mode: 0o755 });
   writeFileSync(path.join(root, 'tabs.json'), JSON.stringify({ result: { tabs } }));
   if (failRun) writeFileSync(path.join(root, 'fail-run'), '');
+  if (noPane) writeFileSync(path.join(root, 'no-pane'), '');
   const r = spawnSync('bash', [SCRIPT, ...args], {
     cwd: root,
     encoding: 'utf8',
@@ -68,6 +69,12 @@ test('a watchdog tab for another version does not block a new batch', () => {
 
 test('closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS', () => {
   const r = run([], ['0.3.13', 'orch-0313'], true);
+  assert.notEqual(r.status, 0);
+  assert.match(r.calls, /herdr tab close w9:tNEW/);
+});
+
+test('closes the new tab when the create response has no pane id', () => {
+  const r = run([], ['0.3.13', 'orch-0313'], false, true);
   assert.notEqual(r.status, 0);
   assert.match(r.calls, /herdr tab close w9:tNEW/);
 });
