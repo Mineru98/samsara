@@ -284,6 +284,9 @@ test('T08 force 는 계획한 미커밋 상태만 버리고, 계획 뒤 상태�
   assert.deepEqual(plan.blockers, ['DIRTY']);
   assert.equal(provider.remove(plan).errorCode, 'DIRTY', 'force 없이는 dirty 를 지우지 않는다');
 
+  writeFileSync(path.join(f.wtPath, 'wip.txt'), 'wip changed\n');
+  assert.equal(provider.remove(plan, { force: true }).errorCode, 'PLAN_STALE', '계획 뒤 바뀐 미커밋 내용은 버리지 않는다');
+  writeFileSync(path.join(f.wtPath, 'wip.txt'), 'wip\n');
   f.g('-C', f.wtPath, 'commit', '--allow-empty', '-m', 'moved');
   const stale = provider.remove(plan, { force: true });
   assert.equal(stale.errorCode, 'PLAN_STALE');

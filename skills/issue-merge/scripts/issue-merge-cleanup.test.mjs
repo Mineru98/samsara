@@ -396,6 +396,12 @@ test('T08 승인한 미커밋 변경은 --force 가 있을 때만 버린다', ()
   try {
     writeFileSync(path.join(t.wt, 'wip.txt'), 'wip\n');
     t.approve();
+    writeFileSync(path.join(t.wt, 'wip.txt'), 'wip changed after approval\n');
+    const changed = t.cli(['cleanup', '--worktree', t.wt, '--force']);
+    assert.equal(changed.code, HELD);
+    assert.equal(changed.json.holdCode, 'CLEANUP_APPROVAL_MISMATCH', '승인한 뒤 바뀐 미커밋 내용은 버리지 않는다');
+    writeFileSync(path.join(t.wt, 'wip.txt'), 'wip\n');
+
     const noForce = t.cli(['cleanup', '--worktree', t.wt]);
     assert.equal(noForce.code, HELD);
     assert.equal(noForce.json.holdCode, 'CLEANUP_FORCE_REQUIRED');

@@ -860,7 +860,7 @@ function autoProceed() {
 function branchOnlyCommitUrl(root, branch, texts) {
   const shas = new Set();
   for (const url of texts.flatMap((t) => (t ?? '').match(/https?:\/\/[^\s)<>"']+/g) ?? [])) {
-    for (const part of url.split(/[/?#&=]/)) if (/^[0-9a-f]{7,40}$/.test(part)) shas.add(part);
+    for (const part of url.split(/[/?#&=.]/)) if (/^[0-9a-f]{7,40}$/.test(part)) shas.add(part);
   }
   return [...shas].some((sha) => {
     const commit = git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd: root });
@@ -988,7 +988,9 @@ function cmdCleanup(args) {
     return null;
   }, () => {
     const result = removeWorktree(root, planned, branch, Boolean(approval.target && args.force));
-    if (!result.worktreeRemoved) return { status: 'failed', update: { errorCode: 'WORKTREE_REMOVE_FAILED', errorSummary: result.reason }, result };
+    if (!result.worktreeRemoved && !result.recoveryRequired) {
+      return { status: 'failed', update: { errorCode: 'WORKTREE_REMOVE_FAILED', errorSummary: result.reason }, result };
+    }
     return { status: result.verified ? 'completed' : 'recovery-required', update: { observedState: { worktreeExists: existsSync(wt) } }, result };
   });
   if (outcome.holdCode) {
@@ -1056,6 +1058,7 @@ function removeWorktree(root, plan, branch, force) {
     evidencePreserved: Boolean(expected && evidenceAfter && expected.every((ref) => evidenceAfter.includes(ref))),
     remainingFiles: removal.remainingFiles,
     verified: removal.verified,
+    recoveryRequired: removal.recoveryRequired,
     errorCode: removal.errorCode,
     note: 'evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않습니다.',
   };

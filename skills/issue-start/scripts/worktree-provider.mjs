@@ -11,7 +11,8 @@
  * Worktrunk(`wt`)는 아직 판정부만 있다. 어떤 버전이 무엇을 지원하는지는
  * docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이 근거다.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
 
@@ -206,6 +207,24 @@ const ignoredFiles = (worktreePath) => {
   return r.code === 0 ? r.out.split('\0').filter(Boolean) : [];
 };
 
+/**
+ * 작업 트리 내용(추적 파일과 ignore 되지 않은 미추적 파일)의 tree id. 실제 index 는 건드리지 않는다.
+ * 미커밋 변경의 내용이 한 바이트만 바뀌어도 값이 달라진다. 읽지 못하면 null 이다.
+ */
+function contentTree(worktreePath) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'samsara-tree-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') };
+    for (const args of [['read-tree', 'HEAD'], ['add', '-A', '--', '.']]) {
+      if (git(args, { cwd: worktreePath, env }).code !== 0) return null;
+    }
+    const tree = git(['write-tree'], { cwd: worktreePath, env });
+    return tree.code === 0 ? tree.out : null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** 제거를 시도한 뒤 경로에 남은 최상위 항목. 경로가 없으면 빈 배열이다. */
 function remainingFiles(worktreePath) {
   if (!occupied(worktreePath)) return [];
@@ -220,6 +239,7 @@ function remainingFiles(worktreePath) {
  * 제거 가능 여부를 판정한다. 읽기만 한다. `blockers` 가 비어 있어야 remove 가 실행된다.
  * 대상은 요청 경로 문자열이 아니라 그 경로와 같은 디렉터리로 등록된 워크트리다. 요청 경로 자체가 symlink 면 따라가지 않는다.
  * `ignoredFiles` 는 제거하면 함께 지워지는 gitignore 대상이다. git 은 이것을 dirty 로 보지 않는다.
+ * `contentTree` 는 미커밋 변경까지 담은 작업 트리 내용이다. remove 가 실행 직전에 다시 계산해 비교한다.
  */
 function planRemove({
   repositoryRoot, worktreePath, expectedBranch, expectedHeadSha, preserveBranch = true, discardIssueData = false,
@@ -252,6 +272,7 @@ function planRemove({
     headSha: entry?.head ?? null,
     dirty: entry?.dirty ?? null,
     locked: entry?.locked ?? null,
+    contentTree: entry ? contentTree(entry.path) : null,
     ignoredFiles: entry ? ignoredFiles(entry.path) : [],
     preserveBranch,
     blockers,
@@ -260,7 +281,7 @@ function planRemove({
 
 /**
  * 계획을 실행한다. `force` 는 FORCE_OVERRIDABLE 만 넘기고, 그때만 `git worktree remove --force` 를 붙인다(lock 은 두 번).
- * 실행 직전에 등록 상태를 다시 읽어 계획 뒤에 브랜치·HEAD·미커밋 상태가 바뀌었으면 PLAN_STALE 로 멈춘다.
+ * 실행 직전에 등록 상태와 작업 트리 내용을 다시 읽어 계획 뒤에 브랜치·HEAD·미커밋 내용·잠금이 바뀌었으면 PLAN_STALE 로 멈춘다.
  * 브랜치는 preserveBranch 가 false 일 때만 `-d` 로 지운다.
  */
 function remove(plan, { force = false } = {}) {
@@ -282,13 +303,21 @@ function remove(plan, { force = false } = {}) {
   if (blocking.length) return result({ errorCode: blocking[0], detail: plan.blockers.join(',') });
 
   const now = inspect({ repositoryRoot: root, worktreePath });
-  if (!now || now.branch !== branch || now.head !== plan.headSha || now.dirty !== plan.dirty || now.locked !== plan.locked) {
+  const changed = !now || now.branch !== branch || now.head !== plan.headSha || now.dirty !== plan.dirty
+    || now.locked !== plan.locked || !plan.contentTree || contentTree(worktreePath) !== plan.contentTree;
+  if (changed) {
     return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
   }
   const forceFlags = !force ? [] : plan.locked ? ['--force', '--force'] : plan.dirty ? ['--force'] : [];
   const removed = git(['worktree', 'remove', ...forceFlags, '--', worktreePath], { cwd: root });
   if (removed.code !== 0) {
-    return result({ errorCode: 'REMOVE_FAILED', detail: removed.err || removed.out, remainingFiles: remainingFiles(worktreePath) });
+    // --force 는 파일을 지우다 실패할 수 있다. 그때는 무엇이 남았는지 확인이 필요한 상태다.
+    return result({
+      errorCode: 'REMOVE_FAILED',
+      detail: removed.err || removed.out,
+      remainingFiles: remainingFiles(worktreePath),
+      recoveryRequired: forceFlags.length > 0,
+    });
   }
 
   const warnings = [];

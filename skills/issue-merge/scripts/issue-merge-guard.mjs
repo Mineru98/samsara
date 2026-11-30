@@ -427,19 +427,27 @@ const TARGET_BLOCKERS = {
 
 /** SAMSARA 배치(sibling `<repo>-issue-<n>`, children `.issue/worktrees/<n>-…`)로 만든 경로가 가리키는 이슈. */
 function layoutIssue(mainCheckout, worktreePath) {
-  const parent = path.dirname(worktreePath);
+  const real = (p) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  const main = real(mainCheckout);
+  const parent = real(path.dirname(worktreePath));
   const name = path.basename(worktreePath);
-  const repo = path.basename(mainCheckout);
-  if (parent === path.dirname(mainCheckout) && name.startsWith(`${repo}-issue-`)) {
+  const repo = path.basename(main);
+  if (parent === path.dirname(main) && name.startsWith(`${repo}-issue-`)) {
     return name.slice(repo.length + '-issue-'.length).match(/^(\d+)$/)?.[1] ?? null;
   }
-  if (parent === path.join(mainCheckout, '.issue', 'worktrees')) return name.match(/^(\d+)(?:-|$)/)?.[1] ?? null;
+  if (parent === path.join(main, '.issue', 'worktrees')) return name.match(/^(\d+)(?:-|$)/)?.[1] ?? null;
   return null;
 }
 
 /**
  * cleanup 이 지울 워크트리의 제거 계획. 승인 단계와 실행 단계가 같은 판정을 쓴다.
- * `invalid` 는 어떤 승인으로도 지울 수 없는 사유다. `stateDigest` 는 미커밋 변경 목록과 잠금 상태를 묶는다.
+ * `invalid` 는 어떤 승인으로도 지울 수 없는 사유다. `stateDigest` 는 미커밋 변경의 내용(작업 트리 tree id)과 잠금 상태를 묶는다.
  * 워크트리의 gitignore 대상(.issue/ 사본 포함)은 기존 cleanup 처럼 함께 지운다. 증거는 커밋돼 있어야 깨끗한 상태다.
  */
 export function cleanupPlan(root, worktree, branch, { expectedHeadSha } = {}) {
@@ -450,8 +458,7 @@ export function cleanupPlan(root, worktree, branch, { expectedHeadSha } = {}) {
   const owner = plan.blockers.includes('NOT_A_WORKTREE') ? null : layoutIssue(mainCheckout, plan.worktreePath);
   if (owner && owner !== inferIssue(plan.branch)) plan.blockers.push('OWNER_MISMATCH');
   const invalid = plan.blockers.filter((code) => Object.hasOwn(TARGET_BLOCKERS, code));
-  const status = invalid.length ? null : git(['status', '--porcelain=v1', '-z', '--untracked-files=all'], { cwd: plan.worktreePath });
-  const stateDigest = status?.code === 0 ? canonicalJsonSha256({ status: status.out, locked: plan.locked }) : null;
+  const stateDigest = invalid.length || !plan.contentTree ? null : canonicalJsonSha256({ tree: plan.contentTree, locked: plan.locked });
   return { plan, invalid, invalidReasons: invalid.map((code) => TARGET_BLOCKERS[code]), stateDigest };
 }
 

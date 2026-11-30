@@ -334,7 +334,7 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 | `CLEANUP_APPROVAL_MISMATCH` | 승인 뒤 워크트리의 브랜치·HEAD·미커밋 변경 목록·잠금 상태가 바뀌었다 | 다시 dry-run 하고 승인받는다 |
 | `CLEANUP_FORCE_REQUIRED` | 승인한 워크트리에 미커밋 변경이나 잠금이 있다 | 사용자가 그 변경을 버리기로 승인했으면 같은 명령에 `--force` 를 붙인다 |
 
-승인 레코드는 승인할 때의 미커밋 변경 목록과 잠금 상태까지 묶는다. 그래서 `--force` 는 사용자가 본 그 변경만 버린다. 승인 뒤 새로 생긴 파일이 있으면 지우지 않고 멈춘다.
+승인 레코드는 승인할 때의 미커밋 변경 내용과 잠금 상태까지 묶는다. 그래서 `--force` 는 사용자가 본 그 변경만 버린다. 승인 뒤 새 파일이 생기거나 이미 바뀐 파일의 내용이 더 바뀌면 지우지 않고 멈춘다. 제거를 시도했지만 경로가 남았으면 `recoveryRequired: true` 다. 남은 경로를 정리 보고에 올린다.
 
 ```bash
 node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치>
