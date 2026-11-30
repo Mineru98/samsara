@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT = fileURLToPath(new URL('./watchdog.sh', import.meta.url));
+
+// herdr·gh stub: 데이터는 $STUB_FIX/<파일>, 회차별 덮어쓰기는 $STUB_FIX/r<회차>/<파일>.
+// 회차는 매 점검의 첫 조회인 `herdr agent list` 가 올린다. fail-<키> 파일이 있으면 그 조회가 실패한다.
+const STUB_COMMON = `F=\${STUB_FIX:?}
+echo "$(basename "$0") $*" >> "$F/calls.log"
+pick() { r=$(cat "$F/round" 2>/dev/null || echo 0); if [ -e "$F/r$r/$1" ]; then echo "$F/r$r/$1"; else echo "$F/$1"; fi; }
+failed() { [ -e "$(pick "fail-$1")" ]; }
+`;
+
+const HERDR_STUB = `#!/usr/bin/env bash
+${STUB_COMMON}case "$1 $2" in
+  "agent list")
+    r=$(( $(cat "$F/round" 2>/dev/null || echo 0) + 1 )); echo "$r" > "$F/round"
+    failed agent-list && exit 1
+    cat "$(pick agents.json)";;
+  "agent prompt") failed agent-prompt && exit 1; printf '%s\\t%s\\n' "$3" "$4" >> "$F/prompts.log";;
+  "tab create") echo '{"result":{"root_pane":{"pane_id":"p-new"}}}';;
+  *) :;;
+esac
+`;
+
+const GH_STUB = `#!/usr/bin/env bash
+${STUB_COMMON}out() { failed "$1" && exit 1; f=$(pick "$2"); [ -e "$f" ] && cat "$f"; exit 0; }
+case "$1 $2" in
+  "issue list") out issue-list issues-label.txt;;
+  "issue view")
+    case "$*" in
+      *"--json body"*) out "issue-body-$3" "issue-$3-body";;
+      *) failed "issue-$3" && exit 1; f=$(pick "issue-$3-state"); if [ -e "$f" ]; then cat "$f"; else echo OPEN; fi;;
+    esac;;
+  "pr list") case "$*" in *merged*) out pr-merged merged.txt;; *) out pr-open prs.txt;; esac;;
+  "run list") out run runs.txt;;
+  "release view") f=$(pick release.txt); [ -e "$f" ] || exit 1; cat "$f";;
+  *) :;;
+esac
+`;
+
+function git(cwd, ...args) {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+}
+
+function agentsJson(orchStatus, extra = []) {
+  const agents = [
+    ...(orchStatus ? [{ workspace_id: 'w9', name: 'orch-1', pane_id: 'p1', agent_status: orchStatus }] : []),
+    ...extra.map(([name, st]) => ({ workspace_id: 'w9', name, pane_id: `p-${name}`, agent_status: st })),
+    { workspace_id: 'w1', name: 'other-ws', pane_id: 'p9', agent_status: 'idle' },
+  ];
+  return JSON.stringify({ result: { agents } });
+}
+
+/** 임시 저장소(bare origin 포함) + stub bin + 픽스처 폴더. files 는 {상대경로: 내용}. */
+function setup(files) {
+  const root = mkdtempSync(path.join(tmpdir(), 'issue-watch-'));
+  const bin = path.join(root, 'bin');
+  const fix = path.join(root, 'fix');
+  const repo = path.join(root, 'repo');
+  mkdirSync(bin);
+  mkdirSync(fix);
+  writeFileSync(path.join(bin, 'herdr'), HERDR_STUB);
+  writeFileSync(path.join(bin, 'gh'), GH_STUB);
+  chmodSync(path.join(bin, 'herdr'), 0o755);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  git(root, 'init', '-q', '--bare', 'origin.git');
+  git(root, 'init', '-q', '-b', 'main', 'repo');
+  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+  git(repo, 'remote', 'add', 'origin', path.join(root, 'origin.git'));
+  git(repo, 'push', '-q', 'origin', 'main');
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(fix, rel)), { recursive: true });
+    writeFileSync(path.join(fix, rel), body);
+  }
+  return { root, fix, repo, bin, state: path.join(repo, '.issue', 'watchdog') };
+}
+
+function run(ctx, args) {
+  const env = { ...process.env, STUB_FIX: ctx.fix, PATH: `${ctx.bin}:${process.env.PATH}` };
+  delete env.HERDR_WORKSPACE_ID;
+  return spawnSync('bash', [SCRIPT, ...args], { env, encoding: 'utf8', timeout: 60000 });
+}
+
+const base = (ctx, extra = []) => [
+  '--repo', ctx.repo, '--version', '9.9.9', '--orch', 'orch-1', '--workspace', 'w9', '--interval', '1', ...extra,
+];
+const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : '');
+
+const OPEN_BATCH = {
+  'agents.json': agentsJson('working', [['issue-850', 'blocked']]),
+  'issues-label.txt': '850:OPEN\n852:CLOSED\n',
+  'issue-852-state': 'CLOSED\n',
+  'issue-850-body': '## 배경\n\n#999 참고\n\n## 선행 이슈\n\n- #852\n- #853\n\n## 후행 이슈\n\n- #854\n',
+  'prs.txt': '901\tfeat/850-x\tabc1234\tfalse\tMERGEABLE\tCLEAN\tFAILURE:1,IN_PROGRESS:1,SUCCESS:2\n',
+  'merged.txt': '#899 (2026-11-30 10:00)\n',
+  'runs.txt': 'def5678 completed success\n',
+  'fail-issue-858': '',
+};
+
+const DONE_BATCH = {
+  'agents.json': agentsJson('idle'),
+  'issues-label.txt': '850:CLOSED\n',
+  'issue-850-state': 'CLOSED\n',
+  'release.txt': 'v9.9.9 https://example.test/releases/v9.9.9\n',
+};
+
+test('필수 인자가 빠지면 한국어 사용법을 내고 exit 2', () => {
+  const ctx = setup({});
+  try {
+    const r = run(ctx, ['--repo', ctx.repo]);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /필수 인자가 빠졌습니다: --version --orch --workspace/);
+    assert.match(r.stderr, /사용법: watchdog\.sh/);
+    assert.equal(run(ctx, [...base(ctx), '--interval', '3s']).status, 2);
+    assert.equal(run(ctx, [...base(ctx), '--issues', '850,abc']).status, 2);
+    assert.equal(run(ctx, [...base(ctx), '--bogus']).status, 2);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+test('1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다', () => {
+  const ctx = setup(OPEN_BATCH);
+  try {
+    const r = run(ctx, base(ctx, ['--issues', '850,852,853,858', '--rounds', '1']));
+    assert.equal(r.status, 0, r.stderr);
+    const s = read(path.join(ctx.state, 'status.txt'));
+    for (const h of ['[오케스트레이터]', '[에이전트] workspace w9', '[처음 배치 이슈]', '[미해결 이슈] version:9.9.9 + 처음 배치',
+      '[착수 가능 / 선행 대기]', '[열린 PR]', '[최근 merge]', '[기준 브랜치]', '[워크트리]', '[릴리즈]']) {
+      assert.ok(s.includes(h), `섹션 누락: ${h}\n${s}`);
+    }
+    assert.match(s, /^진척 없음 0분 0초 · 상태 서명 [0-9a-f]{12}$/m);
+    assert.match(s, /^조회 오류: 이슈 #858 상태 — 이번 회차는 진척·완료로 세지 않음$/m);
+    assert.match(s, /orch-1 — 작업 중\(working\)/);
+    assert.match(s, /issue-850 — 질문 대기\(blocked\)/);
+    assert.doesNotMatch(s, /other-ws/);
+    assert.match(s, /#850 열림 · #852 닫힘 · #853 열림 · #858 조회 실패/);
+    assert.match(s, /^ {2}#850 #853 #858$/m);
+    assert.match(s, /착수 가능: #853 #858/);
+    assert.match(s, /^ {4}#850 ← #853$/m);
+    assert.match(s, /PR #901 feat\/850-x \(abc1234\)/);
+    assert.match(s, /merge: 충돌 없음 · 바로 merge 가능 \(MERGEABLE\/CLEAN\)/);
+    assert.match(s, /체크: 실패 1 · 진행 중 1 · 성공 2/);
+    assert.match(s, /CI: def5678 완료\/성공/);
+    assert.match(s, /v9\.9\.9 — 아직 없음/);
+    assert.equal(existsSync(path.join(ctx.state, 'DONE')), false);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+test('조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다', () => {
+  const changed = { 'r2/issues-label.txt': '850:OPEN\n852:CLOSED\n860:OPEN\n' };
+  const ok = setup({ ...OPEN_BATCH, ...changed });
+  const bad = setup({ ...OPEN_BATCH, ...changed, 'r2/fail-pr-merged': '' });
+  try {
+    assert.equal(run(ok, base(ok, ['--rounds', '2'])).status, 0);
+    assert.match(read(path.join(ok.state, 'status.txt')), /^진척 없음 0분 0초/m);
+
+    assert.equal(run(bad, base(bad, ['--rounds', '2'])).status, 0);
+    const s = read(path.join(bad.state, 'status.txt'));
+    assert.match(s, /^조회 오류: 최근 merge/m);
+    assert.match(s, /#860/);
+    assert.doesNotMatch(s, /^진척 없음 0분 0초/m);
+  } finally {
+    rmSync(ok.root, { recursive: true, force: true });
+    rmSync(bad.root, { recursive: true, force: true });
+  }
+});
+
+test('완료는 오류 없는 조회 2회 연속에서만 선언한다', () => {
+  const done = setup(DONE_BATCH);
+  const broken = setup({ ...DONE_BATCH, 'r2/fail-pr-open': '', 'r4/fail-agent-list': '' });
+  try {
+    const r = run(done, base(done, ['--issues', '850', '--rounds', '5']));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(read(path.join(done.fix, 'round')).trim(), '2');
+    assert.match(read(path.join(done.state, 'DONE')), /^DONE .* v9\.9\.9 /);
+    assert.match(read(path.join(done.state, 'watchdog.log')), /완료 검증: 오류 없는 조회 2회 연속/);
+    assert.match(read(path.join(done.fix, 'prompts.log')), /^orch-1\t\[watchdog\] 완료 검증/);
+
+    // 회차: 정상 → PR 조회 실패 → 정상 → herdr 조회 실패 → 정상. 연속 2회가 없어 끝까지 완료가 아니다
+    const b = run(broken, base(broken, ['--issues', '850', '--rounds', '5']));
+    assert.equal(b.status, 0, b.stderr);
+    assert.equal(read(path.join(broken.fix, 'round')).trim(), '5');
+    assert.equal(existsSync(path.join(broken.state, 'DONE')), false);
+    assert.doesNotMatch(read(path.join(broken.state, 'watchdog.log')), /완료 검증/);
+  } finally {
+    rmSync(done.root, { recursive: true, force: true });
+    rmSync(broken.root, { recursive: true, force: true });
+  }
+});
+
+test('정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다', () => {
+  const fast = ['--stall', '0', '--wake-cooldown', '0', '--spawn-after', '2'];
+  const idle = setup({ ...OPEN_BATCH, 'agents.json': agentsJson('idle'), 'fail-agent-prompt': '' });
+  const working = setup(OPEN_BATCH);
+  const blocked = setup({ ...OPEN_BATCH, 'agents.json': agentsJson('blocked') });
+  const missing = setup({ ...OPEN_BATCH, 'agents.json': agentsJson(null) });
+  const herdrDown = setup({ ...OPEN_BATCH, 'fail-agent-list': '' });
+  try {
+    run(idle, base(idle, [...fast, '--rounds', '2', '--plan', 'plans/batch.md']));
+    const log = read(path.join(idle.state, 'watchdog.log'));
+    assert.match(log, /깨우기 실패 #1 orch-1 \(사유: 진척 없음 0분 0초\)/);
+    assert.match(log, /깨우기 실패 #2 orch-1/);
+    assert.match(log, /교체 오케스트레이터 스폰 \(사유: 진척 없음/);
+    const calls = read(path.join(idle.fix, 'calls.log'));
+    assert.match(calls, /herdr tab create --workspace w9 --cwd .* --label 오케스트레이터 9\.9\.9 \(교체\) --no-focus/);
+    assert.match(calls, /herdr pane run p-new cc --mode=dev --model=opus/);
+    assert.match(calls, /herdr agent prompt orch-1 \/samsara:herdr-orch .*plans\/batch\.md 와 .*status\.txt 를 읽고 version:9\.9\.9 배치/);
+
+    run(working, base(working, [...fast, '--rounds', '1']));
+    assert.match(read(path.join(working.state, 'watchdog.log')), /작업 중 — 방해하지 않음 orch-1/);
+    run(blocked, base(blocked, [...fast, '--rounds', '1']));
+    assert.match(read(path.join(blocked.state, 'watchdog.log')), /질문 대기 중 — 건드리지 않음 orch-1/);
+    for (const ctx of [working, blocked]) {
+      assert.doesNotMatch(read(path.join(ctx.fix, 'calls.log')), /agent prompt|tab create/);
+    }
+
+    run(missing, base(missing, [...fast, '--rounds', '1']));
+    assert.match(read(path.join(missing.state, 'watchdog.log')), /교체 오케스트레이터 스폰 \(사유: 오케스트레이터 없음\)/);
+
+    run(herdrDown, base(herdrDown, [...fast, '--rounds', '1']));
+    assert.match(read(path.join(herdrDown.state, 'watchdog.log')), /herdr 조회 실패 — 깨우기·교체 보류/);
+    assert.match(read(path.join(herdrDown.state, 'status.txt')), /orch-1 — 알 수 없음 \(herdr 조회 실패\)/);
+    assert.doesNotMatch(read(path.join(herdrDown.fix, 'calls.log')), /tab create/);
+  } finally {
+    for (const ctx of [idle, working, blocked, missing, herdrDown]) rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
