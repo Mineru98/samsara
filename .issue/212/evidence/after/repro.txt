@@ -1,0 +1,50 @@
+
+## 1. 리뷰 뒤 amend → issue-review check
+reviewedSha=8b65657fe0bf7cd35cc8de9163a4db0defacbd11
+HEAD=6c591aed33b499be0209f133e4042ce74e7f73d2
+exit=4
+STATUS=stale
+REVIEWED_SHA=8b65657fe0bf7cd35cc8de9163a4db0defacbd11
+CURRENT_SHA=6c591aed33b499be0209f133e4042ce74e7f73d2
+UNCOMMITTED=0
+HISTORY=rewritten
+REVALIDATE=review,evidence,pr-head,merge-approval,ci
+✗ 리뷰한 커밋이 지금 브랜치의 조상이 아니다(rebase·amend 같은 history rewrite). 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다
+
+## 2. amend 뒤 작업 브랜치 push
+경로=issue-start.mjs branch-push
+exit=3
+{
+  "held": true,
+  "holdCode": "REMOTE_HISTORY_REWRITE",
+  "hint": "원격 브랜치 head 가 로컬 HEAD 의 조상이 아닙니다. push 하면 원격 history 를 다시 쓰게 되므로 스크립트는 하지 않습니다. remoteOnlyCommits 가 force push 로 사라질 커밋입니다. 전부 rebase·amend 전의 내 커밋일 때만 사용자 승인을 받아 forcePushCommand 를 직접 실행하고 revalidate 의 상태를 다시 검증하세요. 다른 작업자의 커밋이 있으면 먼저 받아서 합치세요.",
+  "pushed": false,
+  "branch": "feat/7-x",
+  "localSha": "6c591aed33b499be0209f133e4042ce74e7f73d2",
+  "remoteSha": "8b65657fe0bf7cd35cc8de9163a4db0defacbd11",
+  "remoteOnlyCommits": [
+    "8b65657fe0bf7cd35cc8de9163a4db0defacbd11 t impl"
+  ],
+  "revalidate": [
+    "review",
+    "evidence",
+    "pr-head",
+    "merge-approval",
+    "ci"
+  ],
+  "forcePushCommand": "'git' 'push' '--force-with-lease=refs/heads/feat/7-x:8b65657fe0bf7cd35cc8de9163a4db0defacbd11' 'origin' 'HEAD:refs/heads/feat/7-x'"
+}
+원격 head 변경 전=8b65657fe0bf7cd35cc8de9163a4db0defacbd11
+원격 head 변경 후=8b65657fe0bf7cd35cc8de9163a4db0defacbd11
+원격 보존=true
+
+## 3. 증거 미러 두 번 (base push 거부 → evidence 브랜치)
+1회차 exit=0 {"mirrorRef":"evidence/issue-7","fallback":true}
+2회차 exit=0 {"mirrorRef":"evidence/issue-7","fallback":true}
+1회차 evidence head=25ca0a84a898106116908efcb918c829b8226e06
+2회차 evidence head=f9395a55738626a2f7db64e9602193a943850ede
+1회차 증거 커밋이 2회차 브랜치에 남음=true
+실행된 push 명령:
+  git push origin HEAD:main
+  git push --force-with-lease=refs/heads/evidence/issue-7: origin HEAD:refs/heads/evidence/issue-7
+  git push --force-with-lease=refs/heads/evidence/issue-7:25ca0a84a898106116908efcb918c829b8226e06 origin HEAD:refs/heads/evidence/issue-7
