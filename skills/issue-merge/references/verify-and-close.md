@@ -123,6 +123,7 @@ merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. �
 | `MERGE_APPROVAL_REQUIRED` | 이 PR·head 를 허가하는 레코드가 없다. `rejected` 에 거른 레코드와 사유가 있다 | 승인을 받았으면 `approve` 로 기록한다. 받지 않았으면 묻는다 |
 | `PREFLIGHT_NOT_CLEAN` | 바뀐 base 와 합치면 충돌한다 | 아래 `conflict` 와 같다 |
 | `STALE_BASE` | base 가 바뀌었는데 새 base 로 합쳐 보지 못했다 | `preflight` 를 다시 돌린다 |
+| `STALE_BASE_BRANCH` | 승인 뒤 PR 의 base 브랜치가 바뀌었다 | 새 base 로 다시 검사하고 그 PR 승인을 다시 받는다 |
 | `CI_NOT_SUCCESSFUL` | CI 가 성공·check 없음이 아니다. `ci: unavailable` 은 조회 실패다 | 계획에서 빼거나 CI 를 기다린다. 조회 실패를 통과로 보지 않는다 |
 | `STALE_CHECKS` | 승인 때 있던 check 가 사라졌다 | 필수 check 정책을 확인하고 그 PR 승인을 다시 받는다 |
 | `AUTO_CLOSE_TRIGGER_REMAINS` | PR 본문에 자동 종료 문구가 생겼다 | 0절대로 지우고 다시 실행한다 |

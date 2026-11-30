@@ -392,3 +392,33 @@ test('cleanup 승인 뒤 워크트리 HEAD 가 바뀌면 지우지 않는다', (
     w.done();
   }
 });
+
+test('승인 뒤 PR 의 base 브랜치가 바뀌면 merge 를 막는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    w.setPr({ baseRefName: 'release' });
+    const r = w.merge();
+    assert.equal(r.code, HELD);
+    assert.equal(r.json.holdCode, 'STALE_BASE_BRANCH');
+    assert.deepEqual(mutations(r.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('승인 없는 cleanup 은 --branch 이름만 바꿔서 auto 판정을 빌릴 수 없다', () => {
+  const w = world();
+  try {
+    w.setPr({ state: 'MERGED' });
+    w.setState({ issueState: 'CLOSED' });
+    w.git(w.repo, 'branch', 'feat/8-done');
+    const r = w.cli('cleanup', '--worktree', w.wt, '--branch', 'feat/8-done');
+    assert.equal(r.code, HELD, r.stdout + r.stderr);
+    assert.equal(r.json.holdCode, 'CLEANUP_APPROVAL_REQUIRED');
+    assert.deepEqual(r.json.askReasons, ['워크트리 브랜치가 --branch 와 다름']);
+    assert.ok(existsSync(w.wt));
+  } finally {
+    w.done();
+  }
+});

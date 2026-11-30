@@ -899,6 +899,8 @@ function cmdCleanup(args) {
       return same ? null : { holdCode: 'CLEANUP_APPROVAL_MISMATCH' };
     }
     if (!existsSync(wt)) return { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: ['워크트리 경로가 없음'] } };
+    // dry-run 판정은 --branch 를 믿는다. 워크트리가 실제로 그 브랜치가 아니면 남의 판정으로 지우게 된다.
+    if (currentBranch(wt) !== branch) return { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: ['워크트리 브랜치가 --branch 와 다름'] } };
     const facts = cleanupFacts(root, wt, branch);
     return facts.auto ? null : { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: facts.askReasons } };
   }, () => {

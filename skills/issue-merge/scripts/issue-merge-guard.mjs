@@ -44,7 +44,7 @@ const APPROVALS = {
     effectType: 'pr-merge',
     allows: ['pr-merge', 'issue-close'],
     target: [
-      'pr', 'issue', 'branch', 'expectedHeadSha', 'expectedBaseSha', 'expectedPrBodyDigest',
+      'pr', 'issue', 'branch', 'baseBranch', 'expectedHeadSha', 'expectedBaseSha', 'expectedPrBodyDigest',
       'expectedChecksDigest', 'ci', 'preflight', 'critic',
     ],
   },
@@ -58,7 +58,7 @@ const APPROVAL_BY_EFFECT = Object.fromEntries(Object.values(APPROVALS).map((spec
 
 const HINT = {
   MERGE_APPROVAL_REQUIRED: '이 PR 과 head 를 허가하는 승인 레코드가 없습니다. 사용자 승인을 받은 뒤 approve --operation pr-merge --batch-file <MERGE-BATCH 파일> 로 기록하세요.',
-  CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없습니다. close 는 승인받아 merge 한 PR 의 이슈만 닫습니다.',
+  CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없습니다(만료 12시간 포함). close 는 승인받아 merge 한 PR 의 이슈만 닫습니다. 만료됐으면 통합 검증 결과를 보여 주고 close 를 다시 승인받아 같은 MERGE-BATCH 줄로 approve 합니다.',
   CLEANUP_APPROVAL_REQUIRED: 'cleanup --dry-run 이 auto 가 아닙니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록하세요.',
   CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치나 HEAD 가 바뀌었습니다. 다시 dry-run 하고 승인받으세요.',
   STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했습니다. preflight 를 다시 돌리세요.',
@@ -68,6 +68,7 @@ const HINT = {
   CRITIC_BLOCK: 'critic 판정이 proceed 가 아닙니다.',
   AUTO_CLOSE_TRIGGER_REMAINS: 'PR 본문에 이슈 자동 종료 문구가 있습니다. 본문을 고친 뒤 다시 실행하세요.',
   STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
+  STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
 };
@@ -259,6 +260,7 @@ function preflightAgainst(root, pr) {
  *   checks 변경  CI 판정을 다시 계산. 승인 때 있던 check 가 사라졌으면 STALE_CHECKS
  */
 export function mergeVerdict(root, target, live) {
+  if (live.baseRefName !== target.baseBranch) return { code: 'STALE_BASE_BRANCH', facts: { baseBranch: live.baseRefName } };
   const checks = readChecks(root, target.pr);
   const facts = {
     ci: checks.ci,
@@ -349,6 +351,7 @@ function mergeTarget(root, item) {
       pr: item.pr,
       issue: Number(issue),
       branch: live.headRefName,
+      baseBranch: live.baseRefName,
       expectedHeadSha: live.headRefOid,
       expectedBaseSha: live.baseRefOid,
       expectedPrBodyDigest: sha256(live.body),
