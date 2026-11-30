@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "issue": 206,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "6b211204fa6abb4cfac1acbb967211cdd969438a",
+  "reviewedSha": "99ab4b54ae820ee7b562d92c36ea5f2f7c323d6b",
+  "coverage": {
+    "total_files": 20,
+    "reviewed_files": 12,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 338,
+      "end_line": 363,
+      "category": "bug",
+      "severity": "low",
+      "content": "승인 레코드의 expectedBaseSha 는 preflight 를 계산한 base 가 아니라 approve 를 실행한 순간의 live.baseRefOid 다(356행). MERGE-BATCH 줄에는 base 값이 없어서, preflight·사용자 확인 뒤 approve 전에 base 가 움직이면 그 새 base 가 '검사한 base' 로 기록되고 preflight=clean 은 옛 base 기준인 채로 남는다. 이후 base 가 더 움직이지 않으면 mergeVerdict 의 baseChanged 가 false 라 merge-tree 재계산(T20/T58 경로)을 건너뛴다. head 는 STALE_HEAD 로 막지만 base 는 승인 대기 중 변화가 감지되지 않는다. 텍스트 충돌은 GitHub 서버가 merge 를 거부하므로 피해는 held(exit 3) 대신 merge 실패(exit 1)로 끝나는 정도다. approve 때 base 가 바뀌었는지 알 수 없으면 approve 시점에 preflightAgainst(root, live) 를 한 번 돌려 결과를 기록하거나, MERGE-BATCH 에 base sha 를 넣어 대조해야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 877,
+      "end_line": 880,
+      "category": "bug",
+      "severity": "low",
+      "content": "99ab4b5 의 수정은 실행 경로(903행)에만 currentBranch(wt) === branch 대조를 넣었고 --dry-run 경로는 그대로 args.branch 를 믿어 cleanupFacts 를 낸다. 그래서 `cleanup --dry-run --worktree <열린 이슈 워크트리> --branch <닫힌 merge 브랜치>` 는 auto:true, askReasons:[] 를 내놓고 같은 인자로 실행하면 CLEANUP_APPROVAL_REQUIRED(askReasons '워크트리 브랜치가 --branch 와 다름')로 멈춘다. 890행 주석이 말하는 'dry-run 과 같은 판정' 이 깨지고, 7단계 흐름은 dry-run 이 auto 라서 묻지 않았다가 실행에서 held 를 받는다. 이어 HINT 대로 approve 하면 cleanupTarget 이 CLEANUP_APPROVAL_MISMATCH 로 거부한다. 지우는 쪽으로 새는 결함은 아니지만, 대조를 cleanupFacts 안(또는 dry-run 경로)으로 옮겨 두 경로가 같은 askReasons 를 내게 해야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 278,
+      "end_line": 289,
+      "category": "bug",
+      "severity": "low",
+      "content": "(1차 리뷰에서 이어짐, 99ab4b5 에서 의도적으로 남김) checks digest 비교가 사실상 success→none 한 경우에만 쓰인다. checksDropped 가 아니면 expectedChecksSha256 에 현재 digest 를 그대로 넣어 STALE_CHECKS 가 나지 않는다. 승인 때 3개 check 중 필수 check 하나가 사라지고 나머지가 pass 면 ci 는 여전히 success 라 그대로 merge 된다. 기록한 expectedChecksDigest(name·bucket 목록)는 '승인 때 있던 check 가 빠졌는지' 를 판정할 수 있는데 쓰지 않는다. 승인 때 이름 목록이 현재 목록의 부분집합인지 보도록 하거나, 현재 동작(전부 사라질 때만)을 문서에 한계로 명시해야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 108,
+      "end_line": 128,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(1차 리뷰에서 이어짐, 99ab4b5 에서 의도적으로 남김) 승인 레코드를 지우는 코드가 없다. writeRecord 는 approvals/ 에 계속 쌓기만 하고 readRecords 는 매 실행마다 전부 읽고 HMAC 검증한다. 만료된 레코드도 매번 rejected 에 'expired' 로 실려 held 출력이 커지고, 거부 사유를 읽는 에이전트에게 잡음이 된다. Journal 처럼 만료 후 일정 기간이 지난 레코드를 prune 해야 한다."
+    }
+  ]
+}
