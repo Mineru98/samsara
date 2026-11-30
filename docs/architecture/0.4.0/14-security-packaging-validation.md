@@ -44,7 +44,7 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 | `skills/issue-start/scripts/commit-check.test.mjs` | T16, T17(secret 검사 #209). `.gitattributes` 의 `-diff`·`binary` 로 숨긴 텍스트 파일도 검사. T63: 저장소 설정의 textconv·external diff 를 실행하지 않는다 |
 | `skills/issue-start/scripts/worktree-provider.test.mjs` | T15·T62(#210): `wt` 호출이 격리 설정·`--no-hooks`·SAMSARA 경로·브랜치 보존을 강제한다. 실제 `wt` 로 사용자·저장소 설정이 정책을 못 바꾸는지 보는 사례는 `wt` 가 있을 때만 돈다 |
 | `skills/issue-merge/scripts/issue-merge-guard.test.mjs` | T19·T20·T21·T42·T58·T70. T43: 손으로 만들거나 고친 레코드, 만료 레코드, 다른 PR·head 레코드, 다른 clone 으로 복사한 레코드를 거부. 같은 레코드를 다시 써도 merge·close 를 되풀이하지 않는다. 서명 키·레코드 권한 |
-| `scripts/security-secrets.test.mjs` | 실제 CLI(hook, approve, merge, inventory, base, worktree dry-run)를 토큰 환경변수와 토큰이 든 push URL 로 돌린 뒤 `HOME` 과 `<git-common-dir>/samsara` 의 모든 파일, 조회 명령 출력에 토큰이 없는지 본다. gh 가 토큰을 섞은 오류를 내도 Journal 에는 가린 값만 남는다 |
+| `scripts/security-secrets.test.mjs` | 실제 CLI(hook, approve, merge, inventory, base, worktree dry-run)를 토큰 환경변수와 토큰이 든 push URL 로 돌린 뒤 `HOME` 과 `<git-common-dir>/samsara` 의 모든 파일, 조회·실행 명령 출력에 토큰이 없는지 본다. gh 가 토큰(환경변수 값과 환경변수에 없는 토큰 형식)을 섞은 오류를 내도 Journal 과 `merge` 실패 출력, 공통 `fail()` 에는 가린 값만 남는다(#321) |
 | `tools/issue-ontology/ontology.test.mjs` | T36: `ajv` 없는 캐시 사본에서 guard 가 실제로 판정하고, 검증기를 못 쓰면 막는다 |
 
 설치된 v0.3.15(`~/.claude/plugins/cache/samsara/samsara/0.3.15`)에 같은 검사를 돌리면 guard-plugin 이 fail 이다. start guard 가 닫힌 이슈 착수에 `ok:true, skipped:true` 를 돌려준다. R-01 이 이 검사로 드러난다는 확인이고, 다음 릴리즈 뒤 같은 명령으로 해소를 확인한다. 원본은 `.issue/264/evidence/after/verify-installed-0.3.15.txt` 다.
@@ -54,7 +54,7 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 | 결함 | 고친 곳 | 테스트 |
 | --- | --- | --- |
 | `<git-common-dir>/samsara/locks` 나 `samsara/` 가 symlink 면 그 대상에 lock 을 만들었다. lock 파일이 symlink 면 대상 파일의 기록으로 소유자를 판정했다. Journal 은 막고 있었지만 lock 은 막지 않았다 | `issue-lock.mjs` `ensureLockDir`, `readRecord` 의 `O_NOFOLLOW`. 코드 `LOCK_UNSAFE_PATH` | `unsafe lock paths` |
-| `.gitattributes` 에 `*.txt -diff` 를 두면 토큰이 든 텍스트 파일이 `notScanned` 로만 남고 결과는 `clean-within-scanner-scope` 였다 | `commit-check.mjs` `scanSecrets`. binary 로 보고된 파일을 `--text` 로 다시 읽고, NUL 이 있는 실제 binary 만 `notScanned` 로 남긴다 | `.gitattributes 로 binary 처리한 ...` |
+| `.gitattributes` 에 `*.txt -diff` 를 두면 토큰이 든 텍스트 파일이 `notScanned` 로만 남고 결과는 `clean-within-scanner-scope` 였다 | `commit-check.mjs` `scanSecrets`. binary 로 보고된 파일을 하나씩 `--text` 로 다시 읽고, NUL 이 있는 실제 binary 와 출력 한도를 넘는 파일만 `notScanned` 로 남긴다 | `.gitattributes 로 binary 처리한 ...` |
 | merge 승인 레코드는 close 를 위해 merge 뒤에도 남는다. 같은 레코드로 merge 를 다시 부르면 이미 merge 된 PR 에 `gh pr merge` 를 다시 실행했다. close 를 다시 부르면 라벨·코멘트·close 를 되풀이해 코멘트가 두 번 달렸다 | `issue-merge.mjs` merge 재검증의 `PR_NOT_OPEN`, close 재검증의 `alreadyClosed`(이 저장소의 close 가 끝낸 Journal 기록이 있을 때만. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다) | `T43 merge 에 쓴 ...`, `T43 같은 승인 레코드로 close ...` |
 
 ## 강제 범위
@@ -66,8 +66,8 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 | ontology guard | 검증기·island 를 못 쓰면 막는다. 스킬 단독 설치도 `ISSUE_ONTOLOGY_ROOT` 없이는 막는다 | guard 가 받는 사실(`observed`)은 호출 스크립트가 만든다. 사실 수집이 틀리면 guard 도 틀린다 |
 | 실행 경계(merge·close·cleanup·해소 push) | 승인 레코드(HMAC)와 실행 직전 재검증 없이는 실행하지 않는다. 다른 저장소의 레코드, 열려 있지 않은 PR, 이미 닫힌 이슈에는 쓰지 않는다 | 사람이 실제로 승인했는지는 증명하지 못한다(아래 신뢰 경계) |
 | history | 승인 없는 force push·rewrite 를 held 로 멈춘다 | 사용자가 터미널에서 직접 하는 `git push --force` |
-| secret 검사 | staged·range 의 추가된 줄에서 내장 패턴 8종, 민감 파일 경로. `.gitattributes`·textconv·external diff 로 가리지 못한다. 선언한 scanner 를 못 쓰면 통과로 보지 않는다 | 패턴 밖 형식, 압축·암호화된 binary(`notScanned` 로 보고). 결과는 보고 전용이라 커밋을 막지 않는다(`requiresApproval`) |
-| 기록 파일 | Journal·lock 은 symlink·다른 사용자 소유 디렉터리를 거부한다. Journal·lock·승인 레코드·서명 키는 소유자 전용 권한이다. Journal 은 토큰 형식과 민감 환경변수 값을 가린다 | 승인 저장소(`samsara/approvals`, `approval.key`)는 symlink 를 따로 검사하지 않는다. 같은 OS 사용자가 쓸 수 있는 자리라 같은 사용자 범위 안의 신뢰로 본다 |
+| secret 검사 | staged·range 의 추가된 줄에서 내장 패턴 8종, 민감 파일 경로. `.gitattributes`·textconv·external diff 로 가리지 못한다. 선언한 scanner 를 못 쓰면 통과로 보지 않는다 | 패턴 밖 형식, 압축·암호화된 binary, 다시 읽을 수 없을 만큼 큰 파일(모두 `notScanned` 로 보고). 결과는 보고 전용이라 커밋을 막지 않는다(`requiresApproval`) |
+| 기록 파일 | Journal·lock 은 symlink·다른 사용자 소유 디렉터리를 거부한다. Journal·lock·승인 레코드·서명 키는 소유자 전용 권한이다. Journal, 공통 `fail()`, issue-merge 실행 명령(merge·resolve·cleanup)의 실패 출력은 `tools/shared/issue-redact.mjs` 한 규칙으로 토큰 형식·민감 환경변수 값·URL 자격 증명을 가린다(#321) | 승인 저장소(`samsara/approvals`, `approval.key`)는 symlink 를 따로 검사하지 않는다. 같은 OS 사용자가 쓸 수 있는 자리라 같은 사용자 범위 안의 신뢰로 본다 |
 | 설정 | credential 키 쓰기를 거부하고 오류 메시지에 값을 싣지 않는다 | 사용자가 이미 손으로 넣어 둔 값은 다른 키 기록을 막지 않으려고 그대로 둔다 |
 
 ## 신뢰 경계
@@ -80,5 +80,6 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 
 ## 남은 것
 
-- 실행 명령의 실패 출력(예: `merge` 의 `reason`)은 외부 CLI 의 stderr 를 그대로 옮긴다. gh 가 토큰을 섞은 오류를 내면 출력에 보인다. 0.4.0 이 추가한 기록·조회 출력이 아니어서 이 검사 범위 밖이고, 후속 이슈로 남긴다.
+- 가림은 알려진 토큰 형식과 이름이 민감한 환경변수의 값에만 적용된다. 형식이 알려지지 않은 비밀값이 다른 이름의 환경변수에 있으면 가리지 못한다.
+- lock 디렉터리의 소유자 검사는 Journal 과 같은 규칙이라 `core.sharedRepository` 로 여러 사용자가 쓰는 저장소나 sudo 실행에서는 lock 을 잡지 못한다. 사본을 풀 때 쓰는 `tar` 는 macOS·Windows 에서 돌려 보지 않았다(T40).
 - T40(실제 설치·다른 플랫폼), T49(#211 cache 복사), T66(checkpoint ref 외부 전송)은 이 검사에서 확인하지 않았다. T15·T62 의 실제 `wt` 사례는 `wt` 가 있는 환경에서 다시 돌려야 한다.

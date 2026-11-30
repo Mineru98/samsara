@@ -431,3 +431,18 @@ test('저장소 설정의 textconv·external diff 는 검사 중에 실행되지
   assert.deepEqual(report.secrets.findings.map((x) => x.path), ['src/app/config.js']);
   assert.equal(existsSync(marker), false);
 });
+
+test('다시 읽을 수 없을 만큼 큰 binary 는 notScanned 로만 남고 나머지 검사 결과를 unknown 으로 만들지 않는다', (t) => {
+  const f = fixture(t, SCOPED);
+  f.write('.gitattributes', 'src/app/*.txt -diff\n');
+  f.write('src/app/notes.txt', `auth ghp_${'Kl8'.repeat(12)}\n`);
+  writeFileSync(path.join(f.repo, 'src/app/huge.bin'), Buffer.alloc(70 * 1024 * 1024));
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7']);
+
+  assert.equal(report.secrets.status, 'suspected-secret');
+  assert.equal(report.secrets.scanner.ran, true);
+  assert.deepEqual(report.secrets.findings.map((x) => x.path), ['src/app/notes.txt']);
+  assert.deepEqual(report.secrets.scanner.notScanned, ['src/app/huge.bin']);
+});

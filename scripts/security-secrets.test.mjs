@@ -4,7 +4,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { updateSettingsFile } from '../tools/shared/issue-settings.mjs';
 
 /*
@@ -23,6 +23,8 @@ const SECRETS = {
   SAMSARA_JIRA_TOKEN: 'jira-api-token-Lm7Lm7Lm7Lm7',
 };
 const PUSH_URL_SECRET = `ghs_${'Pk3'.repeat(12)}`;
+/** 환경변수에 없는 토큰. 값 대조가 아니라 토큰 형식으로 가려야 한다. */
+const UNLISTED_TOKEN = `ghp_${'Rt5'.repeat(12)}`;
 
 const FAKE_GH = `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -36,7 +38,7 @@ switch (argv.slice(0, 2).join(' ')) {
   case 'pr list': out([]); break;
   case 'pr checks': out([{ name: 'test', bucket: 'pass' }]); break;
   case 'pr merge':
-    process.stderr.write('HTTP 401: Bad credentials (Authorization: token ' + process.env.GH_TOKEN + ') via https://x-access-token:' + process.env.GITHUB_TOKEN + '@github.com/acme/demo\\n');
+    process.stderr.write('HTTP 401: Bad credentials (Authorization: token ' + process.env.GH_TOKEN + ') via https://x-access-token:' + process.env.GITHUB_TOKEN + '@github.com/acme/demo; cached ${UNLISTED_TOKEN}\\n');
     process.exit(1);
   case 'issue view': out({ number: 7, title: 't', state: 'OPEN', labels: [], comments: [], body: '' }); break;
   case 'issue list': out([]); break;
@@ -61,7 +63,7 @@ function files(dir) {
 }
 
 function leaks(text) {
-  return [...Object.values(SECRETS), PUSH_URL_SECRET].filter((secret) => text.includes(secret));
+  return [...Object.values(SECRETS), PUSH_URL_SECRET, UNLISTED_TOKEN].filter((secret) => text.includes(secret));
 }
 
 test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수 값이 남지 않는다', () => {
@@ -127,6 +129,13 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
     assert.equal(cli('node', [MERGE, 'approve', '--operation', 'pr-merge', '--batch-file', batch]).status, 0);
     const failed = cli('node', [MERGE, 'merge', '--pr', '42', '--head', head, '--method', 'squash']);
     assert.notEqual(failed.status, 0, 'gh pr merge 실패가 성공으로 보고되지 않는다');
+    assert.match(failed.stdout, /"reason": "HTTP 401: Bad credentials .*\[REDACTED\]/, 'gh 오류는 원인을 남기고 토큰만 가린다 (#321)');
+
+    const common = path.join(ROOT, 'skills/issue-merge/scripts/issue-common.mjs');
+    const failed2 = cli('node', ['--input-type=module', '-e',
+      `const { fail } = await import(${JSON.stringify(pathToFileURL(common).href)}); fail('push 실패: ' + process.env.GH_TOKEN + ' ${UNLISTED_TOKEN}');`]);
+    assert.equal(failed2.status, 1);
+    assert.match(failed2.stderr, /^ERROR: push 실패: \[REDACTED\] \[REDACTED\]$/m, '공통 fail() 도 같은 규칙으로 가린다');
 
     for (const args of [[MERGE, 'inventory'], [START, 'base'], [START, 'worktree', '7', '--slug', 'x', '--layout', 'sibling', '--dry-run']]) {
       const r = cli('node', args);
@@ -146,8 +155,8 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
         assert.equal(lstatSync(file).mode & 0o077, 0, `소유자 전용 권한: ${file}`);
       }
     }
-    for (const { args, text } of outputs.filter((o) => !o.args.startsWith('merge '))) {
-      assert.deepEqual(leaks(text), [], `조회·기록 명령 출력: ${args}`);
+    for (const { args, text } of outputs) {
+      assert.deepEqual(leaks(text), [], `조회·실행 명령 출력: ${args}`);
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });

@@ -47,6 +47,7 @@ import {
 import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
 import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
 import { listOperations } from './issue-journal.mjs';
+import { redact } from './issue-redact.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
 
@@ -505,7 +506,7 @@ function cmdResolve(args) {
 
   if (args.abort) {
     const r = git(['merge', '--abort'], { cwd: wt });
-    console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : r.err }, null, 2));
+    console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : redact(r.err) }, null, 2));
     if (r.code !== 0) process.exitCode = 1;
     return;
   }
@@ -619,7 +620,7 @@ function continuePush(root, wt, branch) {
   if (outcome.result.error) fail(outcome.result.error);
   console.log(JSON.stringify({
     committed: true, worktree: wt, branch, pushed: outcome.result.pushed, autoProceed: autoProceed(),
-    approvalId: approval.record.approvalId, reason: outcome.result.reason ?? null, note: null,
+    approvalId: approval.record.approvalId, reason: redact(outcome.result.reason ?? null), note: null,
   }, null, 2));
   if (!outcome.result.pushed) process.exit(1);
 }
@@ -686,7 +687,7 @@ function reportMergeFailure(pr, method, reason, head) {
   const cause = mergeFailureCause(reason);
   console.log(JSON.stringify({
     merged: false, pr: Number(pr), method,
-    cause, reason, hint: MERGE_HINT[cause], ...head,
+    cause, reason: redact(reason), hint: MERGE_HINT[cause], ...head,
   }, null, 2));
   process.exit(1);
 }
@@ -1030,7 +1031,7 @@ function cmdCleanup(args) {
       approvalId: approval.record?.approvalId ?? null, rejected: approval.rejected, ...outcome.facts,
     });
   }
-  console.log(JSON.stringify({ ...outcome.result, approvalId: approval.record?.approvalId ?? null }, null, 2));
+  console.log(JSON.stringify(redact({ ...outcome.result, approvalId: approval.record?.approvalId ?? null }), null, 2));
 }
 
 /** 증거가 의존하는 ref 중 지금 있는 것. 로컬 `evidence/issue-<n>` 과 원격의 같은 브랜치, 그리고 넘겨받은 원격 브랜치. */

@@ -422,15 +422,21 @@ export function scanSecrets(root, { source, base, scanner = 'auto', changes }) {
         ...diffTarget(source, base),
       ];
       const { findings, binary } = scanDiff(readGit(root, diff));
-      // `.gitattributes` 의 -diff·binary 는 텍스트 파일도 binary 로 보고하게 만든다. 내용으로 다시 읽어 검사하고,
-      // NUL 이 있는 실제 binary 만 검사하지 못한 파일로 남긴다.
-      const forced = binary.length ? scanDiff(readGit(root, [...diff, '--text', '--', ...binary])) : null;
-      ran = {
-        ok: true,
-        findings: [...findings, ...(forced?.findings ?? [])],
-        notScanned: binary.filter((file) => forced.nul.has(file)),
-        scope: BUILTIN_SCOPE,
-      };
+      // `.gitattributes` 의 -diff·binary 는 텍스트 파일도 binary 로 보고하게 만든다. 파일마다 내용으로 다시 읽어 검사하고,
+      // NUL 이 있는 실제 binary 와 출력 한도를 넘어 읽지 못한 파일만 검사하지 못한 파일로 남긴다.
+      const notScanned = [];
+      for (const file of binary) {
+        let forced;
+        try {
+          forced = scanDiff(readGit(root, [...diff, '--text', '--', file]));
+        } catch {
+          notScanned.push(file);
+          continue;
+        }
+        findings.push(...forced.findings);
+        if (forced.nul.has(file)) notScanned.push(file);
+      }
+      ran = { ok: true, findings, notScanned, scope: BUILTIN_SCOPE };
     } catch (error) {
       ran = { ok: false, detail: error.message, scope: BUILTIN_SCOPE };
     }
