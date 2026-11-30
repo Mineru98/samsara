@@ -1,0 +1,179 @@
+▶ repository identity
+  ✔ linked worktree and subdirectory share the identity, a bare repo has its own (46.904699ms)
+  ✔ repository locks live under <git-common-dir>/samsara/locks, user settings lock under home (23.518509ms)
+✔ repository identity (71.130308ms)
+▶ T52 same repository through linked worktrees
+  ✔ simultaneous requests from two linked worktrees: exactly one acquires (1544.068619ms)
+  ✔ a lock held from the main checkout blocks the same scope from the linked worktree (452.509654ms)
+✔ T52 same repository through linked worktrees (1997.045088ms)
+▶ T69 separate clones
+  ✔ two clones of one origin do not block each other (74.027965ms)
+✔ T69 separate clones (74.326619ms)
+▶ T27 T28 owner liveness
+  ✔ T27 a lock whose owner process was killed is reclaimed (85.423757ms)
+  ✔ T27 several processes reclaiming the same dead lock: exactly one acquires (1580.099542ms)
+  ✔ T28 a lock held by a live owner is never force-released (387.665337ms)
+  ✔ an owner that exits inside the callback still releases (59.455308ms)
+✔ T27 T28 owner liveness (2113.358998ms)
+▶ T53 PID reuse and surviving children
+  ✔ a live PID that started at a different time is treated as a reused PID and reclaimed (79.818041ms)
+  ✔ a dead owner whose child is still running is not reclaimed until the child ends (409.176905ms)
+✔ T53 PID reuse and surviving children (489.355521ms)
+▶ same process
+  ✖ a second async flow asking for a key this process holds fails at once instead of waiting out the timeout (5033.906902ms)
+  ✖ another copy of the module loaded in the same process also fails at once (5023.922533ms)
+✖ same process (10058.02881ms)
+▶ child marker per lock
+  ✖ a child started under lock A does not hold back reclaiming lock B (354.474317ms)
+✖ child marker per lock (354.709116ms)
+▶ leftover files after a crash
+  ✖ a claim left by a reclaimer that died is itself reclaimed, so the dead owner lock is taken (408.743011ms)
+  ✖ a claim whose claimant cannot be verified holds the lock as LOCK_OWNER_UNKNOWN and names the claim (262.497698ms)
+  ✖ taking a lock clears its leftover temp records and claims of dead processes, and keeps those of live ones (108.823653ms)
+✖ leftover files after a crash (780.670456ms)
+▶ owners that cannot be verified
+  ✔ a lock from another host is held as LOCK_OWNER_UNKNOWN even when its PID is gone (247.361115ms)
+  ✔ an unreadable owner record is held as LOCK_OWNER_UNKNOWN and left in place (125.068024ms)
+✔ owners that cannot be verified (372.703827ms)
+▶ timeout, ordering and release
+  ✔ timeout returns a structured LOCK_TIMEOUT error (323.224514ms)
+  ✔ nested acquisition must follow the canonical order (27.780072ms)
+  ✔ issue ids are ordered numerically, so issue 10 nests inside issue 9 (18.956217ms)
+  ✔ a timeout on a later key gives back the keys already taken (286.023857ms)
+  ✔ unrelated async callbacks running side by side are not ordering violations (64.085696ms)
+  ✔ a worktree path names one lock before and after it exists, through symlinks and relative to cwd (27.183402ms)
+  ✔ the owner token is not handed to processes started after the last release (16.854945ms)
+  ✔ release refuses to delete a lock someone else now owns (19.382824ms)
+  ✔ global-user-settings lock lives under the given home and needs no repository (0.238031ms)
+  ✔ an async callback keeps the lock until it settles (39.986698ms)
+✔ timeout, ordering and release (824.413838ms)
+ℹ tests 29
+ℹ suites 10
+ℹ pass 23
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17209.737255
+
+✖ failing tests:
+
+test at tools/shared/issue-lock.test.mjs:348:3
+✖ a second async flow asking for a key this process holds fails at once instead of waiting out the timeout (5033.906902ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'LOCK_TIMEOUT'
+  - 'LOCK_HELD_IN_PROCESS'
+          ^
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-289/tools/shared/issue-lock.test.mjs:357:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'LOCK_TIMEOUT',
+    expected: 'LOCK_HELD_IN_PROCESS',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/shared/issue-lock.test.mjs:364:3
+✖ another copy of the module loaded in the same process also fails at once (5023.922533ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'LOCK_TIMEOUT'
+  - 'LOCK_HELD_IN_PROCESS'
+          ^
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-289/tools/shared/issue-lock.test.mjs:378:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'LOCK_TIMEOUT',
+    expected: 'LOCK_HELD_IN_PROCESS',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/shared/issue-lock.test.mjs:384:3
+✖ a child started under lock A does not hold back reclaiming lock B (354.474317ms)
+  AssertionError [ERR_ASSERTION]: LOCK_TIMEOUT: issue 42 (/tmp/samsara-lock-7nkFVl/marker/main/.git/samsara/locks/issue-42.lock)
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-289/tools/shared/issue-lock.test.mjs:399:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/shared/issue-lock.test.mjs:407:3
+✖ a claim left by a reclaimer that died is itself reclaimed, so the dead owner lock is taken (408.743011ms)
+  AssertionError [ERR_ASSERTION]: LOCK_OWNER_UNKNOWN: issue 61 (/tmp/samsara-lock-7nkFVl/stale-claim/main/.git/samsara/locks/issue-61.lock)
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-289/tools/shared/issue-lock.test.mjs:418:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/shared/issue-lock.test.mjs:422:3
+✖ a claim whose claimant cannot be verified holds the lock as LOCK_OWNER_UNKNOWN and names the claim (262.497698ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - '/tmp/samsara-lock-7nkFVl/unknown-claim/main/.git/samsara/locks/issue-62.lock.reclaim-dead-owner'
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-289/tools/shared/issue-lock.test.mjs:434:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '/tmp/samsara-lock-7nkFVl/unknown-claim/main/.git/samsara/locks/issue-62.lock.reclaim-dead-owner',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tools/shared/issue-lock.test.mjs:438:3
+✖ taking a lock clears its leftover temp records and claims of dead processes, and keeps those of live ones (108.823653ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-289/tools/shared/issue-lock.test.mjs:456:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
