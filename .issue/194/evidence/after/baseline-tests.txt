@@ -1,4 +1,4 @@
-baseline commit: c76d83a47743eadb9192300bb06791cdf09788d0
+baseline commit: 7d6b1b818a657cbf4ee03ad164ed7ecfe332a349
 node: v24.22.1 / git: git version 2.43.0 / os: Linux 7.0.0-1019-nvidia aarch64
 ontology node_modules present: no
 
@@ -10,7 +10,7 @@ ontology node_modules present: no
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 332.950359
+# duration_ms 347.637704
 exit=0 elapsed=0s
 
 === $ node --test --test-reporter=tap scripts/build-phase-capability-bundle.test.mjs
@@ -21,7 +21,7 @@ exit=0 elapsed=0s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 288.152854
+# duration_ms 274.844144
 exit=0 elapsed=0s
 
 === $ node --test --test-reporter=tap scripts/check-shared.test.mjs
@@ -32,8 +32,8 @@ exit=0 elapsed=0s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 98.033594
-exit=0 elapsed=1s
+# duration_ms 78.256894
+exit=0 elapsed=0s
 
 === $ node --test --test-reporter=tap skills/herdr-orch/scripts/watch-tab.test.mjs
 # tests 6
@@ -43,8 +43,8 @@ exit=0 elapsed=1s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 371.292233
-exit=0 elapsed=0s
+# duration_ms 363.806554
+exit=0 elapsed=1s
 
 === $ node --test --test-reporter=tap skills/issue-create/scripts/attribution-cleanup.test.mjs
 # tests 3
@@ -54,7 +54,7 @@ exit=0 elapsed=0s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 475.358667
+# duration_ms 423.670093
 exit=0 elapsed=0s
 
 === $ node --test --test-reporter=tap skills/issue-create/scripts/issue-create.test.mjs
@@ -65,7 +65,7 @@ exit=0 elapsed=0s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 688.820064
+# duration_ms 669.232614
 exit=0 elapsed=1s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-args.test.mjs
@@ -76,7 +76,7 @@ exit=0 elapsed=1s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 537.828447
+# duration_ms 574.754004
 exit=0 elapsed=1s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-ci.test.mjs
@@ -87,7 +87,7 @@ exit=0 elapsed=1s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1178.996996
+# duration_ms 1241.831505
 exit=0 elapsed=1s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-cleanup.test.mjs
@@ -98,7 +98,7 @@ exit=0 elapsed=1s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 3287.783271
+# duration_ms 3241.100489
 exit=0 elapsed=3s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-head.test.mjs
@@ -109,18 +109,18 @@ exit=0 elapsed=3s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 482.770875
+# duration_ms 456.586098
 exit=0 elapsed=1s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs
-# tests 7
+# tests 10
 # suites 0
-# pass 7
+# pass 10
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 750.689993
+# duration_ms 848.080251
 exit=0 elapsed=1s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs
@@ -131,7 +131,7 @@ exit=0 elapsed=1s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 587.76201
+# duration_ms 604.924206
 exit=0 elapsed=0s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-resolver.test.mjs
@@ -142,7 +142,7 @@ exit=0 elapsed=0s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1327.243886
+# duration_ms 1459.969396
 exit=0 elapsed=2s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-resolve.test.mjs
@@ -153,7 +153,7 @@ exit=0 elapsed=2s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 938.772319
+# duration_ms 903.131321
 exit=0 elapsed=1s
 
 === $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-unblocked.test.mjs
@@ -164,7 +164,7 @@ exit=0 elapsed=1s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 88.691076
+# duration_ms 94.468224
 exit=0 elapsed=0s
 
 === $ node --test --test-reporter=tap skills/issue-review/scripts/issue-review.test.mjs
@@ -175,7 +175,7 @@ exit=0 elapsed=0s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1021.41594
+# duration_ms 1007.22624
 exit=0 elapsed=1s
 
 === $ node --test --test-reporter=tap skills/issue-start/scripts/issue-start-base.test.mjs
@@ -186,7 +186,7 @@ exit=0 elapsed=1s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1917.754831
+# duration_ms 1847.248695
 exit=0 elapsed=2s
 
 === $ node --test --test-reporter=tap skills/issue-start/scripts/issue-start.test.mjs
@@ -197,7 +197,7 @@ exit=0 elapsed=2s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 91.957593
+# duration_ms 69.792428
 exit=0 elapsed=0s
 
 === $ node --test --test-reporter=tap skills/issue-version/scripts/issue-version.test.mjs
@@ -208,7 +208,7 @@ exit=0 elapsed=0s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 5481.44274
+# duration_ms 5257.063705
 exit=0 elapsed=5s
 
 === $ node --test --test-reporter=tap skills/issue-watch/scripts/watchdog.test.mjs
@@ -219,7 +219,7 @@ exit=0 elapsed=5s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 16872.141773
+# duration_ms 16886.003407
 exit=0 elapsed=17s
 
 === $ node --test --test-reporter=tap tools/issue-ontology/ontology.test.mjs
@@ -230,29 +230,29 @@ exit=0 elapsed=17s
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 103.560234
+# duration_ms 104.984265
 not ok 1 - start requires an open tracker issue and a ready result when checked
 not ok 2 - create has only git and tracker preconditions
 not ok 3 - end and merge require complete before and after evidence
-    |   duration_ms: 33.985376
+    |   duration_ms: 43.544609
     |   type: 'test'
     |   ...
     | # Subtest: sibling skills resolve from the plugin root without hidden install directories
     | ok 5 - sibling skills resolve from the plugin root without hidden install directories
     |   ---
-    |   duration_ms: 0.242401
+    |   duration_ms: 0.210017
     |   type: 'test'
     |   ...
     | # Subtest: start ready is unchecked when the body has no predecessors
     | ok 6 - start ready is unchecked when the body has no predecessors
     |   ---
-    |   duration_ms: 0.755029
+    |   duration_ms: 0.716355
     |   type: 'test'
     |   ...
     | # Subtest: start ready follows predecessor issues read from the tracker
     | ok 7 - start ready follows predecessor issues read from the tracker
     |   ---
-    |   duration_ms: 0.501683
+    |   duration_ms: 0.49261
     |   type: 'test'
     |   ...
     | 1..7
@@ -263,7 +263,7 @@ not ok 3 - end and merge require complete before and after evidence
     | # cancelled 0
     | # skipped 0
     | # todo 0
-    | # duration_ms 103.560234
+    | # duration_ms 104.984265
 exit=1 elapsed=0s
 
 === $ sh scripts/check-shared.sh

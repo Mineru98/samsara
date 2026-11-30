@@ -1,4 +1,4 @@
-# after — #194 (커밋 e2eed77)
+# after — #194 (커밋 276c5ef, main 85e1504 반영)
 $ ls docs/architecture/0.4.0
 01-as-is-architecture.md
 02-existing-contract-inventory.md
@@ -15,8 +15,8 @@ $ ls docs/architecture/0.4.0
 13-phase-acceptance-criteria.md
 README.md
 
-$ git diff --stat origin/main...HEAD
- 14 files changed, 1259 insertions(+)
+$ git diff --stat origin/main...HEAD -- docs
+ 14 files changed, 1342 insertions(+)
 
 $ git diff --name-only origin/main...HEAD
 docs/architecture/0.4.0/01-as-is-architecture.md

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 250,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "4f9bb7f55954cb31d5ed1522150c04bf0b2cb711",
+  "reviewedSha": "500cf383b1d1ea22b5f29d4a43c531f60e79d604",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/handle.sh",
+      "start_line": 16,
+      "end_line": 16,
+      "category": "bug",
+      "severity": "low",
+      "content": "The step-6 heading exemption matches the substring anywhere in the line and then skips the whole line with `next`. Any integration-test text on the same line is never checked. Reproduced: the default batchScreen with the question line changed to ` issue-merge 6단계(merge · 통합 테스트)입니다. #66 integration test FAILED, 사전 통합 테스트 1 실패. 위 표의 head 로 2개를 ...`, plus the normal `● 사전 통합 테스트: 4/4 통과` report, gives AUTO and sends enter. Fix: anchor the exemption so the rest of the line can hold no integration-test mention, for example by removing the heading substring and re-testing the remainder against /통합 ?테스트/ and /integration/."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/handle.sh",
+      "start_line": 25,
+      "end_line": 33,
+      "category": "bug",
+      "severity": "low",
+      "content": "The design says any `|` line after the parsed table block makes the result NEEDS. The first non-row line after the rows is the exception. It runs the `!t && out != \"\" && /\\|/` check while t is still 1, so it is not flagged, and only then does `out != \"\" { t = 0 }` close the block. A line that contains a pipe but does not start with one, placed directly under the last row, is silently ignored. Reproduced with both the box and the pipe tables: `주의 │ #102 critic block 재검토 필요` or `#102 | critic: block (stale table)` right after the last row gives AUTO and sends enter. Fix: in the `out != \"\"` branch, set bad=1 when the line contains `|`, or order the rules so the closing line is checked too."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/handle.sh",
+      "start_line": 15,
+      "end_line": 15,
+      "category": "bug",
+      "severity": "low",
+      "content": "The integration-test line filter `/통합 ?테스트/` allows only zero or one space. A failure line written with two spaces or a tab, such as `● 누적 통합  테스트: #66 실패`, passes through as unrelated text, and next to a `사전 통합 테스트: 4/4 통과` report it gives AUTO. Reproduced. Fix: use `/통합[ \\t]*테스트/`, which the report regex already tolerates for its own separators."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/handle.test.mjs",
+      "start_line": 238,
+      "end_line": 262,
+      "category": "test",
+      "severity": "low",
+      "content": "There are no regression tests for the three evasions above: extra failure text on the step-6 heading line, a pipe-bearing line directly under the last table row (not separated by a blank line), and `통합` and `테스트` separated by several spaces. Add NEEDS cases for each one next to the existing 'borderless row after the table' and 'another spelling' tests."
+    }
+  ]
+}

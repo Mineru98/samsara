@@ -1,7 +1,7 @@
 $ node .issue/194/evidence/after/backlog-dag-check.mjs docs/architecture/0.4.0/12-backlog.md
-nodes=27 edges=64
+nodes=38 edges=96 external-done=#190 #191 #193 #201 #229 #230 #231
 unknown predecessors: none
 phase order violations: none
 cycle: none
-topological order: #194 #195 #196 #198 #199 #202 #203 #204 #205 #206 #207 #208 #210 #209 #211 #212 #213 #214 #215 #216 #217 #221 #222 #223 #218 #219 #220
+topological order: #194 #195 #196 #198 #199 #260 #202 #203 #204 #205 #206 #261 #262 #207 #208 #210 #263 #209 #211 #212 #213 #214 #215 #216 #217 #256 #257 #259 #221 #222 #223 #218 #264 #219 #220 #250 #252 #254
 exit=0

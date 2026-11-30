@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "issue": 254,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "18d38b9d7c2e06c65cc3d16bd668ec4978b879d3",
+  "reviewedSha": "fc110dc8a545b01eeb6e6a7531aa2db12c0a3e8e",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/check-cli.test.mjs",
+      "start_line": 235,
+      "end_line": 262,
+      "category": "test",
+      "severity": "medium",
+      "content": "읽기 전용 시나리오 테스트(235-262, 331-342)는 chmod 0o555 로 쓰기를 막는데, root 로 도는 CI·컨테이너에서는 권한 검사가 무시되어 settings 쓰기가 성공하므로 status·경고 줄 단언이 실패합니다. process.getuid?.() === 0 이면 t.skip 하거나, 쓰기 불가를 권한 대신 다른 방식(예: HOME 을 파일 경로로 지정해 mkdir 이 ENOTDIR 로 실패하게 하기)으로 만드는 편이 환경 독립적입니다."
+    },
+    {
+      "path": "hooks/check-cli.test.mjs",
+      "start_line": 235,
+      "end_line": 251,
+      "category": "test",
+      "severity": "low",
+      "content": "요구사항 (1) 의 '남은 .tmp 제거' 를 readdirSync(dir) === ['settings.json'] 로 확인하지만, 이 시나리오는 폴더가 읽기 전용이라 writeFileSync(tmp) 단계에서 이미 실패해 .tmp 가 처음부터 만들어지지 않습니다. 즉 check-cli.mjs 195행 rmSync(tmp) 정리 경로(쓰기 성공 후 rename 실패)는 실제로 실행되지 않으므로, 이 단언은 정리 로직을 증명하지 못합니다. rename 만 실패하는 경우를 재현하는 케이스를 추가하거나 단언의 의미를 주석으로 한정해야 합니다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 194,
+      "end_line": 197,
+      "category": "bug",
+      "severity": "low",
+      "content": "catch 안의 rmSync(tmp, { force: true }) 는 ENOENT 만 무시합니다. Windows 잠금(EPERM/EBUSY)이나 tmp 경로가 디렉터리인 경우 rmSync 자체가 던지면 main 이 잡지 않은 예외로 끝나 가이드가 출력되지 않습니다. '쓰기 실패가 가이드를 막지 않는다' 는 목표를 지키려면 정리 호출도 try/catch 로 감싸는 편이 안전합니다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 211,
+      "end_line": 213,
+      "category": "bug",
+      "severity": "low",
+      "content": "wt 프로브의 OS 판정(73행)이 settings.platform?.os 를 detectOs() 보다 우선합니다. settings.json 이 다른 머신에서 동기화됐거나 오래된 값이면 Windows 에서 'wt'(Windows Terminal)를 Worktrunk 로 잘못 보거나 그 반대가 됩니다. 같은 파일의 probeGhAttach 는 process.platform 을 직접 쓰므로 판정 기준도 일관되지 않습니다. 실행 파일 이름 선택은 실제 실행 환경 문제이므로 detectOs()(또는 process.platform) 를 쓰는 것이 맞아 보입니다. 다만 테스트(201-220행)가 settings 로 Windows 를 흉내 내므로 바꾸려면 테스트용 주입 경로가 필요합니다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 243,
+      "end_line": 254,
+      "category": "other",
+      "severity": "low",
+      "content": "Grok 실행에서는 모든 CLI 가 정상이고 settings 기록만 실패해도(unwritable/corrupt) exitCode 1 과 stderr 요약을 냅니다. 읽기 전용 설정 환경에서는 매 세션 hook 실패로 표시되며, 완료 기준 '읽기 전용이어도 exit 0' 과도 Grok 에서는 어긋납니다. Grok 관례상 의도된 것이라면 README·주석에 예외로 명시해 두는 것이 좋습니다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 128,
+      "end_line": 153,
+      "category": "style",
+      "severity": "low",
+      "content": "probeGhAttach 의 dataDir(128-132행)과 check 의 status(153행)가 중첩 삼항식입니다. 규칙상 중첩 삼항은 금지이며, 특히 status 는 4갈래 판정이라 if/return 이나 작은 함수로 풀면 위 주석의 status 표와 1:1 로 읽힙니다."
+    },
+    {
+      "path": "hooks/check-cli.sh",
+      "start_line": 39,
+      "end_line": 47,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "JSON 을 printf 로 직접 조립하며 줄바꿈만 이스케이프합니다(fc110dc 에서 awk 를 sh while/read 루프로 바꿨지만 이스케이프 범위는 그대로). 현재 guide 문구에는 따옴표·역슬래시·탭이 없어 정상 동작(테스트 291-298행에서 hookJson 으로 파싱 확인)하지만, 이후 guide 에 \" 나 \\ 가 들어가면 조용히 깨진 JSON 이 나가 Claude Code 가 출력을 버립니다. while 루프 안에서 case 나 매개변수 치환으로 \\ 와 \" 도 함께 이스케이프하거나, 최소한 39행 주석의 전제를 깨는 문구를 막는 테스트를 두면 주석에 의존하지 않게 됩니다."
+    },
+    {
+      "path": "hooks/check-cli.test.mjs",
+      "start_line": 291,
+      "end_line": 298,
+      "category": "test",
+      "severity": "low",
+      "content": "fc110dc 에서 sh 진입점의 줄 잇기를 awk 에서 while/read 루프로 바꿨는데, 이 테스트는 한 줄짜리 부분 문자열(/✗ node: .../, /nodejs\\.org/)만 확인합니다. 루프가 줄 사이 구분자를 빠뜨리거나 빈 줄을 잃어도(예: sep 갱신 순서 실수) 두 단언은 그대로 통과하므로, 바뀐 로직 자체는 검증되지 않습니다. 파싱한 message 가 guide 의 빈 줄을 포함한 줄 구조(예: '\\n\\n' 포함, 첫 줄이 '[samsara] 세션 시작 CLI 점검' 으로 시작, 마지막 줄이 '건너뛰었습니다.' 로 끝남)를 유지하는지 단언하면 회귀를 잡을 수 있습니다."
+    }
+  ]
+}

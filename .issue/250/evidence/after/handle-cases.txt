@@ -1,0 +1,129 @@
+batch approval: every PR passes → picks 전부 승인 (box table)
+  stdout: AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+  keys:   agent send-keys merge-64-66 enter
+batch approval: every PR passes → picks 전부 승인 (pipe table, full SHA)
+  stdout: AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+  keys:   agent send-keys merge-64-66 enter
+batch approval: table head differs from the PR head → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #102 표 head 0000000 ≠ PR head fa41b76d757f4d50932e22d8864c7ef9b45e651c
+  keys:   (없음)
+batch approval: worktree HEAD moved past the PR head → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #102 워크트리 HEAD c9151f83dc414b1cf824b67c2ff2f73781ac5344 ≠ PR head 19a2eaf72990bab36dc3304580cd5f6058ecd433
+  keys:   (없음)
+batch approval: PR branch has no worktree → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #102 브랜치 feat/66-x 의 워크트리 없음
+  keys:   (없음)
+batch approval: PR not MERGEABLE+CLEAN → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #101 MERGEABLE BLOCKED
+  keys:   (없음)
+batch approval: worktree has uncommitted changes → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #101 워크트리 dirty=1
+  keys:   (없음)
+batch approval: table preflight=conflict → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #101 preflight=conflict CI=success critic=proceed
+  keys:   (없음)
+batch approval: table ci=failure → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #101 preflight=clean CI=failure critic=proceed
+  keys:   (없음)
+batch approval: table critic=block → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #101 preflight=clean CI=success critic=block
+  keys:   (없음)
+batch approval: PR whose issue is outside merge_issues → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #102 이슈 99 가 merge_issues( 64 66 ) 밖
+  keys:   (없음)
+batch approval: an issue of merge_issues missing from the table → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: merge_issues #66 의 PR 이 표에 없음
+  keys:   (없음)
+batch approval: row count differs from the question count → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 표 2행 ≠ 질문 3개
+  keys:   (없음)
+batch approval: no integration test report on screen → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고 없음
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 3/4 통과, #66 실패) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 3/4 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 3/4개 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 3 / 4 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 0/0 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 4/4 통과, 1/2 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 4/4 통과 (이전 head 기준), 새 head 는 아직 실행 전) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 1건 미통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 미실행 (preflight 통과)) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 오류 (timeout) — preflight 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: 일부 건너뜀 — 4/4 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 사전 통합 테스트: base-tree 누적 검증 4/4 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● 이전 head 기준 사전 통합 테스트: 4/4 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test not passed (● #64 만 사전 통합 테스트: 2/2 통과) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: another integration test line blocks (● 통합 테스트(누적 e2e): FAILED) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: another integration test line blocks (● 통합 테스트 생략(시간 초과)) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: another integration test line blocks (● 통합 테스트 #66 timeout) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: stale row above the table cannot stand in for an unparsable row → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 표에 해석할 수 없는 행이 있음
+  keys:   (없음)
+batch approval: integration failure in another spelling blocks (● 누적 통합테스트 재실행: #66 실패) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration failure in another spelling blocks (● integration tests (cumulative): 1 failed) → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: status cells merged by a space → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 표에 해석할 수 없는 행이 있음
+  keys:   (없음)
+batch approval: text after the closing pipe → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 표에 해석할 수 없는 행이 있음
+  keys:   (없음)
+batch approval: a later re-printed table under another header blocks the earlier one → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 표에 해석할 수 없는 행이 있음
+  keys:   (없음)
+batch approval: a borderless row after the table → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 표에 해석할 수 없는 행이 있음
+  keys:   (없음)
+batch approval: the same PR listed twice → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: PR #101 가 표에 두 번 있음
+  keys:   (없음)
+batch approval: integration test mentioned only outside the pre-merge report → NEEDS
+  stdout: NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+  keys:   (없음)
+batch approval: integration test passed (● 사전 통합 테스트: 4/4개 통과) → picks 전부 승인
+  stdout: AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+  keys:   agent send-keys merge-64-66 enter
+batch approval: integration test passed (  사전 통합 테스트 4 / 4 통과) → picks 전부 승인
+  stdout: AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+  keys:   agent send-keys merge-64-66 enter
+batch approval: cursor not on 전부 승인 → NEEDS
+  stdout: NEEDS merge-64-66 blocked
+  keys:   (없음)
