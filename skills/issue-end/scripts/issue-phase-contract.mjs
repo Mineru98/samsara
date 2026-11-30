@@ -37,6 +37,7 @@ export const LEGAL_EXIT_CODES = Object.freeze({
 
 export const EFFECT_CLASSIFICATIONS = Object.freeze([
   'local-idempotent',
+  'remote-idempotent',
   'approval-required',
   'uncertain-non-idempotent',
 ]);

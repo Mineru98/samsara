@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "issue-merge-phase-api-v1",
   "title": "Issue merge machine phase request v1",
+  "$comment": "Proposed effects separate local from remote changes. local-idempotent touches only this machine (worktree, local refs). remote-idempotent changes the remote without approval and is limited to two effects under merge.autoProceed: the unforced conflict-resolution push after a clean critic PASS, and closed-issue-worktree-cleanup (which may delete the remote work branch under a lease) when cleanupAuto is the cleanup --dry-run verdict for the same worktree path and HEAD. approval-required covers every other remote or destructive effect.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "contractId", "phaseId", "checkpoint", "data"],
@@ -49,7 +50,16 @@
         "checksSha256": { "type": "string" },
         "ci": { "type": "string" },
         "cleanupApproved": { "type": "boolean" },
-        "cleanupAuto": { "type": "boolean" },
+        "cleanupAuto": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["auto", "worktree", "headSha"],
+          "properties": {
+            "auto": { "type": "boolean" },
+            "worktree": { "type": "string", "minLength": 1 },
+            "headSha": { "type": "string", "minLength": 1 }
+          }
+        },
         "closedIssues": { "type": "array" },
         "conflictAttempt": { "type": "integer", "minimum": 1 },
         "criticBlocking": { "type": "integer", "minimum": 0 },

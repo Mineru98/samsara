@@ -56,6 +56,7 @@ test('merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지�
   try {
     const r = t.dryRun();
     assert.equal(r.auto, true, JSON.stringify(r));
+    assert.match(r.headSha, /^[0-9a-f]{40}$/, 'dry-run 은 판정한 HEAD 를 함께 낸다');
     assert.deepEqual(r.askReasons, []);
     assert.equal(r.autoProceed, true);
     assert.ok(existsSync(t.wt), 'dry-run 이 워크트리를 지우지 않는다');

@@ -142,7 +142,7 @@ flowchart TD
 누적 preflight 후 일괄 merge 승인을 받는다. PR을 하나씩 merge하고 통합 검증을 통과한 이슈를 닫는다. 마지막으로 cleanup한다.
 자동 오케스트레이터는 한 번의 승인 결과를 승인된 각 PR의 head SHA에 연결한다.
 각 merge 효과는 해당 PR의 head와 승인 상태를 검사한다.
-해소 push는 `autoProceed: true`, `criticVerdict: proceed`, `criticBlocking`·`criticWarnings`·`pathDecisions`가 모두 0일 때, 정리는 `autoProceed: true`와 `cleanup --dry-run`의 `auto`를 옮긴 `cleanupAuto: true`일 때 승인 없는 `local-idempotent` 효과로 나온다. 하나라도 빠지면 지금처럼 `approval-required`다.
+해소 push는 `autoProceed: true`, `criticVerdict: proceed`, `criticBlocking`·`criticWarnings`·`pathDecisions`가 모두 0일 때 승인 없는 `remote-idempotent` 효과로 나온다. 정리는 `autoProceed: true`이고 `cleanup --dry-run`의 `auto`·`worktree`·`headSha`를 옮긴 `cleanupAuto`가 정리 대상 경로와 현재 HEAD에 맞을 때 승인 없는 `remote-idempotent` 효과로 나온다. 정리는 원격 작업 브랜치를 lease 조건으로 지울 수 있기 때문이다. 하나라도 빠지거나 어긋나면 지금처럼 `approval-required`다.
 계약 또는 폐쇄 검증이 실패하면 active 실행을 시작하지 않는다.
 폐쇄 경로는 플러그인 루트(`skills/<name>/…` 가 있는 폴더) 기준이며 `node <플러그인 루트>/scripts/build-phase-capability-bundle.mjs --check` 로 검증한다.
 
