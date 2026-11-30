@@ -1,0 +1,25 @@
+$ node skills/issue-merge/scripts/issue-merge.mjs deps --issue 221,222,223
+Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|status|cleanup> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]
+  close --issue <n> [--comment-file <f>]
+  unblocked --issue <n>
+  status <n> <open|plan|in-process|review|close>
+  cleanup --worktree <path> [--branch <name>] [--dry-run]
+
+  --base <branch>   기준 브랜치 고정
+exit=1
+
+$ grep -n "export function" skills/issue-start/scripts/issue-common.mjs | grep -i "predecessor\|successor\|depend"
+475:export function predecessorNumbers(body) {
+489:export function isIssueDone(issue) {
+499:export function unblockedSuccessors(tracker, number, { limit = 100 } = {}) {
