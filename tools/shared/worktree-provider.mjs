@@ -7,10 +7,13 @@
  *
  *   creationMode   existing-worktree | local-branch | remote-branch | new-branch
  *   status         ok | failed
+ *
+ * Worktrunk(`wt`)는 아직 판정부만 있다. 어떤 버전이 무엇을 지원하는지는
+ * docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이 근거다.
  */
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { git, WORKSPACE_DIR } from './issue-common.mjs';
+import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
 
 export const PROVIDER_NATIVE = 'native';
 
@@ -275,4 +278,121 @@ export const nativeGitProvider = Object.freeze({
   planRemove,
   remove,
   healthCheck,
+});
+
+export const PROVIDER_WORKTRUNK = 'worktrunk';
+
+/** `switch --path` 가 v0.81.0 에 들어왔다. SAMSARA layout 경로를 지키려면 이 플래그가 필요하다. */
+export const WORKTRUNK_MIN_VERSION = '0.81.0';
+/** 실측한 가장 높은 버전. 이보다 새 버전은 항목을 unknown 으로 돌려준다. */
+export const WORKTRUNK_VERIFIED_THROUGH = '0.83.0';
+export const WORKTRUNK_LIST_JSON_SCHEMA = 2;
+
+/**
+ * WORKTRUNK_MIN_VERSION ~ WORKTRUNK_VERIFIED_THROUGH 에서 실측한 판정. 세 버전(0.81.0·0.82.0·0.83.0)의 결과가 같다.
+ *   supported    임시 저장소에서 기대대로 동작했다
+ *   unsupported  플래그가 없거나(exit 2) 기대한 출력이 없다
+ */
+const WORKTRUNK_VERIFIED = Object.freeze({
+  worktreeCreation: 'supported',
+  existingBranchSwitch: 'supported',
+  remoteBranchHandling: 'supported',
+  customPath: 'supported',
+  baseRef: 'supported',
+  jsonOutput: 'supported',
+  jsonSchemaVersion: 'supported',
+  hookSuppression: 'supported',
+  noDirectoryChange: 'supported',
+  preserveBranch: 'supported',
+  foregroundRemoval: 'supported',
+  exitCodeSemantics: 'supported',
+  dryRun: 'unsupported',
+  detachedWorktree: 'unsupported',
+  structuredError: 'unsupported',
+});
+
+export const WORKTRUNK_CAPABILITY_IDS = Object.freeze(Object.keys(WORKTRUNK_VERIFIED));
+
+function compareVersions(a, b) {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+  return 0;
+}
+
+/**
+ * 설치된 Worktrunk 를 찾고 버전을 판정한다. `<command> --version` 만 실행하므로 설정·저장소를 건드리지 않는다.
+ * Windows 의 `wt` 는 Windows Terminal 이라 기본 명령이 `git-wt` 다.
+ */
+function detectWorktrunk({ command = process.platform === 'win32' ? 'git-wt' : 'wt', env = process.env } = {}) {
+  const r = run(command, ['--version'], { env, timeout: 5000 });
+  const version = r.code === 0 ? r.out.match(/^(?:git-)?wt v?(\d+\.\d+\.\d+)\b/m)?.[1] ?? null : null;
+  const result = (fields) => ({
+    provider: PROVIDER_WORKTRUNK,
+    command,
+    available: false,
+    version,
+    verified: false,
+    status: 'failed',
+    errorCode: null,
+    detail: null,
+    ...fields,
+  });
+  if (!version) {
+    return result({
+      errorCode: 'PROVIDER_UNAVAILABLE',
+      detail: r.code === 0 ? `${command} --version 출력이 Worktrunk 형식이 아니다: ${r.out.split('\n')[0]}` : `${command} 를 실행하지 못했다`,
+    });
+  }
+  if (compareVersions(version, WORKTRUNK_MIN_VERSION) < 0) {
+    return result({
+      available: true,
+      errorCode: 'PROVIDER_VERSION_UNSUPPORTED',
+      detail: `Worktrunk ${version} 은 최소 지원 버전 ${WORKTRUNK_MIN_VERSION} 보다 낮다`,
+    });
+  }
+  return result({
+    available: true,
+    verified: compareVersions(version, WORKTRUNK_VERIFIED_THROUGH) <= 0,
+    status: 'ok',
+  });
+}
+
+/** detect 결과로 항목별 지원 여부를 돌려준다. 실측하지 않은 버전의 항목은 unknown 이고 지원으로 치지 않는다. */
+function worktrunkCapabilities(detection) {
+  const fill = (value) => Object.fromEntries(WORKTRUNK_CAPABILITY_IDS.map((id) => [id, value]));
+  const items = detection.status !== 'ok' ? fill('unsupported') : detection.verified ? { ...WORKTRUNK_VERIFIED } : fill('unknown');
+  return {
+    provider: PROVIDER_WORKTRUNK,
+    version: detection.version,
+    minVersion: WORKTRUNK_MIN_VERSION,
+    verifiedThrough: WORKTRUNK_VERIFIED_THROUGH,
+    listJsonSchema: WORKTRUNK_LIST_JSON_SCHEMA,
+    errorCode: detection.errorCode,
+    items,
+  };
+}
+
+/**
+ * `wt list --format=json` 출력을 읽는다. 지원하는 스키마(2)의 envelope 만 정상으로 받는다.
+ * 사용자 설정 `[list] json-schema = 1` 은 bare array 를 내므로 여기서 거른다.
+ */
+export function parseWorktrunkListJson(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return { status: 'failed', errorCode: 'JSON_PARSE_FAILED', schema: null, items: null };
+  }
+  const schema = value !== null && typeof value === 'object' && !Array.isArray(value) ? value.schema ?? null : null;
+  if (schema !== WORKTRUNK_LIST_JSON_SCHEMA || !Array.isArray(value.items)) {
+    return { status: 'failed', errorCode: 'JSON_SCHEMA_UNSUPPORTED', schema, items: null };
+  }
+  return { status: 'ok', errorCode: null, schema, items: value.items };
+}
+
+export const worktrunkDetection = Object.freeze({
+  id: PROVIDER_WORKTRUNK,
+  detect: detectWorktrunk,
+  capabilities: worktrunkCapabilities,
 });

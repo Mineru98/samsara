@@ -1,0 +1,326 @@
+{
+  "probedAt": "2026-11-30T18:10:50.294Z",
+  "wt": {
+    "versionOutput": "wt v0.83.0",
+    "version": "0.83.0",
+    "sha256": "f1654092cb235874bb28c76db83e12faa1102b3a2a41d7ceacaceebd873a6503"
+  },
+  "host": {
+    "platform": "linux",
+    "arch": "arm64",
+    "node": "v24.22.1",
+    "git": "git version 2.43.0"
+  },
+  "probes": [
+    {
+      "id": "help-switch",
+      "capability": "cliHelp",
+      "command": "wt switch --help",
+      "exit": 0,
+      "stdout": "wt switch - Switch to a worktree; create if needed\n\nUsage: wt switch [OPTIONS] [BRANCH] [-- <EXECUTE_ARGS>...]\n\nArguments:\n  [BRANCH]\n          Branch, worktree path, shortcut, or PR/MR URL\n          \n          Opens interactive picker if omitted. Shortcuts: ^ (default branch), - (previous), @ (current), pr:{N} (GitHub PR), mr:{N} (GitLab MR)\n\n  [EXECUTE_ARGS]...\n          Additional arguments for --execute command (after --)\n          \n          Each argument is expanded for templates and passed directly to the program.\n\nOptions:\n  -c, --create\n          Create a new branch\n\n  -b, --base <BASE>\n          Base branch\n          \n          Defaults to default branch. Supports the same shortcuts as the branch argument: ^, @, -, pr:{N}, mr:{N}.\n\n      --path <PATH>\n          Worktree directory for a new worktree [experimental]\n          \n          Overrides the worktree-path template for this worktree. Relative paths resolve from the current directory, as with git worktree add. The branch keeps its own name; afterwards, switch by branch or by path.\n\n  -x, --execute <EXECUTE>\n          Program to run after switch\n          \n          Runs one external program after switching, with full terminal control. Arguments after -- go directly to that program without Worktrunk shell parsing. Program lookup and argument decoding follow the operating system. Shell syntax requires an explicit shell, for example -x sh -- -c 'npm install && npm test'. On Windows, shell shims need their extension (-x code.cmd) or an explicit shell such as -x cmd.exe -- /C code.\n          \n          Without a branch argument, the interactive picker opens and the command runs against the selected worktree — so wt switch -x claude picks a worktree, then launches Claude Code there.\n          \n          The program starts in the worktree the switch selected, whether or not your shell follows it there: --no-cd governs only the shell.\n          \n          Supports hook template variables ({{ branch }}, {{ worktree_path }}, etc.) and filters. {{ base }} and {{ base_worktree_path }} describe the source: the selected base with --create, or the invoking worktree when switching to an existing worktree.\n          \n          A variable inside a shell body is substituted before that shell parses it, so a path with spaces splits into several arguments. Pass it as a separate argument instead — sh binds the first one to $0, so the path arrives as $1:\n          \n            wt switch feature -x sh -- -c 'cd \"$1\" && npm test' sh '{{ worktree_path }}'\n          \n          Especially useful with shell aliases:\n          \n            alias wsc='wt switch --create -x claude'\n            wsc feature-branch -- 'Fix GH #322'\n          \n          Then wsc feature-branch creates the worktree and launches Claude Code. Arguments after -- are passed to the command, so wsc feature -- 'Fix GH #322' runs claude 'Fix GH #322', starting Claude with a prompt.\n          \n          Template example: -x code -- '{{ worktree_path }}' opens VS Code at the worktree, -x tmux -- new -s '{{ branch | sanitize }}' starts a tmux session named after the branch.\n\n      --clobber\n          Remove stale paths at target\n\n      --no-cd\n          Skip directory change after switching\n          \n          Hooks still run normally, and an --execute program still starts in the worktree — only your shell stays put, so wt switch feature --no-cd -x code -- . opens the worktree in an editor and leaves your terminal where it was. Useful when hooks handle navigation (e.g., tmux workflows) or for CI/automation. Use --cd to override.\n\n  -h, --help\n          Print help (see a summary with '-h')\n\nPicker Options:\n      --branches\n          Include branches without worktrees\n\n      --remotes\n          Include remote branches\n\n      --prs\n          Include open PRs/MRs\n\nAutomation:\n      --no-hooks\n          Skip hooks\n\n      --format <FORMAT>\n          Output format\n          \n          JSON prints one structured result to stdout once",
+      "stderr": "",
+      "verdict": "supported",
+      "observed": "--create:listed --base:listed --path:listed --no-cd:listed --no-hooks:listed --format:listed --dry-run:absent --detach:absent"
+    },
+    {
+      "id": "help-remove",
+      "capability": "cliHelp",
+      "command": "wt remove --help",
+      "exit": 0,
+      "stdout": "wt remove - Remove worktree; delete branch if merged\n\nDefaults to the current worktree.\n\nUsage: wt remove [OPTIONS] [BRANCHES]...\n\nArguments:\n  [BRANCHES]...\n          Branch name or worktree path [default: current]\n\nOptions:\n      --no-delete-branch\n          Keep branch after removal\n\n      --delete-branch\n          Delete branch after removal (overrides config [remove] delete-branch = false)\n\n  -D, --force-delete\n          Delete unmerged branches\n\n      --foreground\n          Run removal in foreground (block until complete)\n\n      --reap\n          Kill processes started in the worktree [experimental]\n          \n          Before removal, terminate processes whose working directory is under the worktree — dev servers, watchers, language servers. Processes holding a controlling terminal (interactive shells, terminal editors) are left alone. Unix only.\n\n  -f, --force\n          Force worktree removal\n          \n          Remove a dirty worktree, including staged, modified, and untracked files. Without this flag, removal fails if the worktree has any uncommitted changes.\n\n  -h, --help\n          Print help (see a summary with '-h')\n\nAutomation:\n      --no-hooks\n          Skip hooks\n\n      --format <FORMAT>\n          Output format\n          \n          JSON prints structured result to stdout after removal completes.\n          \n          [default: text]\n          [possible values: text, json]\n\nGlobal Options:\n  -C <path>\n          Working directory for this command\n\n      --config <path>\n          User config file path\n\n      --config-set <toml>\n          Override config with inline TOML, e.g. --config-set list.full=true (repeatable)\n\n  -v, --verbose...\n          Verbose output (-v: info logs + hook/alias template variables on stderr; -vv: also debug logs and raw subprocess output written to .git/wt/logs/). Set WORKTRUNK_VERBOSE=0|1|2 to apply the same level everywhere — including shell completion, which no flag can reach\n\n  -y, --yes\n          Skip approval prompts\n\nExamples\n\nRemove current worktree:\n\n  wt remove\n  ◎ Running pre-remove project:cleanup\n    flyctl scale count 0\n  Scaling app to 0 machines\n  ◎ Removing api worktree & branch in background (same commit as main, _)\n  ○ Switched to worktree for main @ ~/repo\n\nRemove specific worktrees / branches:\n\n  wt remove feature-branch\n  wt remove old-feature another-branch\n\nTo choose interactively, open the wt switch picker and press Alt-x on a row.\n\nKeep the branch:\n\n  wt remove --no-delete-branch feature-branch\n\nIf [remove] delete-branch = false is configured, use --delete-branch to delete a branch for one removal:\n\n  wt remove --delete-branch feature-branch\n\nForce-delete an unmerged branch:\n\n  wt remove -D experimental\n\nBranch cleanup\n\nBy default, branches are deleted when they would add no changes to the default branch if merged. This works with both unchanged git histories, and squash-merge or rebase workflows where commit history differs but file changes match.\n\nWorktrunk checks six conditions:\n\n1. Same commit — Branch HEAD equals the default branch. Shows _ in wt list.\n2. Ancestor — Branch is in target's history (fast-forward or rebase case). Shows ⊂.\n3. No added changes — Three-dot diff (target...branch) is empty. Shows ⊂.\n4. Trees match — Branch tree SHA equals target tree SHA. Shows ⊂.\n5. Merge adds nothing — Simulated merge produces the same tree as target. Handles squash-merged branches where target has advanced with changes to different files. Shows ⊂.\n6. Patch-id match — Branch's entire diff matches a single squash-merge commit on target. Fallback for when the simulated merge conflicts because target later modified the same files the branch touched. Shows ⊂.\n\nThe default-branch walk is capped so a single check stays fast; a squash merge with hundreds of commits landed since the merge point falls outside the cap and needs -D to remove.\n\nThe 'same commit' check uses the local default branch; for other checks, 'target' means the default branch, or its upstream (e.g., orig",
+      "stderr": "",
+      "verdict": "supported",
+      "observed": "--no-delete-branch:listed --foreground:listed --no-hooks:listed --format:listed --dry-run:absent --force:listed"
+    },
+    {
+      "id": "create-new-branch",
+      "capability": "worktreeCreation",
+      "command": "wt switch --create feat/1-new --base origin/main --path <tmp>/repo-issue-1 --no-cd --no-hooks --format=json",
+      "exit": 0,
+      "stdout": "{\n  \"action\": \"created\",\n  \"branch\": \"feat/1-new\",\n  \"path\": \"<tmp>/repo-issue-1\",\n  \"created_branch\": true,\n  \"base_branch\": \"origin/main\"\n}",
+      "stderr": "✓ Created branch feat/1-new from origin/main and worktree @ <tmp>/repo-issue-1\n↳ To customize worktree locations, run wt config create",
+      "verdict": "supported",
+      "observed": "exit=0 worktree=repo-issue-1@feat/1-new json.action=created"
+    },
+    {
+      "id": "create-base-sha",
+      "capability": "baseRef",
+      "command": "git worktree list --porcelain",
+      "exit": 0,
+      "verdict": "supported",
+      "observed": "head=41d7be5 origin/main=41d7be5 local-main=bad81c6"
+    },
+    {
+      "id": "create-custom-path",
+      "capability": "customPath",
+      "command": "git worktree list --porcelain",
+      "exit": 0,
+      "verdict": "supported",
+      "observed": "requested=repo-issue-1 actual=repo-issue-1"
+    },
+    {
+      "id": "create-no-hooks",
+      "capability": "hookSuppression",
+      "command": "test -e hook-ran",
+      "exit": 0,
+      "verdict": "supported",
+      "observed": "pre-start marker absent with --no-hooks"
+    },
+    {
+      "id": "create-no-cd",
+      "capability": "noDirectoryChange",
+      "command": "(flag accepted by create-new-branch)",
+      "exit": 0,
+      "verdict": "supported",
+      "observed": "wt 는 하위 프로세스라 호출자 cwd 를 바꿀 수 없다. --no-cd 는 셸 통합 지시 파일만 억제한다"
+    },
+    {
+      "id": "switch-json-shape",
+      "capability": "jsonOutput",
+      "command": "(stdout of create-new-branch)",
+      "exit": 0,
+      "verdict": "supported",
+      "observed": "json=true keys=action,branch,path,created_branch,base_branch schemaField=false"
+    },
+    {
+      "id": "switch-reuse-existing",
+      "capability": "existingWorktreeReuse",
+      "command": "wt switch feat/1-new --no-cd --no-hooks --format=json",
+      "exit": 0,
+      "stdout": "{\n  \"action\": \"existing\",\n  \"branch\": \"feat/1-new\",\n  \"path\": \"<tmp>/repo-issue-1\"\n}",
+      "stderr": "○ Worktree for feat/1-new @ <tmp>/repo-issue-1 (directory change disabled)",
+      "verdict": "supported",
+      "observed": "exit=0 action=existing path=same"
+    },
+    {
+      "id": "switch-existing-branch",
+      "capability": "existingBranchSwitch",
+      "command": "wt switch feat/2-local --path <tmp>/repo-issue-2 --no-cd --no-hooks --format=json",
+      "exit": 0,
+      "stdout": "{\n  \"action\": \"created\",\n  \"branch\": \"feat/2-local\",\n  \"path\": \"<tmp>/repo-issue-2\",\n  \"created_branch\": false\n}",
+      "stderr": "✓ Created worktree for feat/2-local @ <tmp>/repo-issue-2",
+      "verdict": "supported",
+      "observed": "exit=0 worktree=repo-issue-2 created_branch=false"
+    },
+    {
+      "id": "switch-remote-branch",
+      "capability": "remoteBranchHandling",
+      "command": "wt switch feat/3-remote --path <tmp>/repo-issue-3 --no-cd --no-hooks --format=json",
+      "exit": 0,
+      "stdout": "{\n  \"action\": \"created\",\n  \"branch\": \"feat/3-remote\",\n  \"path\": \"<tmp>/repo-issue-3\",\n  \"created_branch\": false,\n  \"from_remote\": \"origin/feat/3-remote\"\n}",
+      "stderr": "✓ Created branch feat/3-remote (tracking origin/feat/3-remote) and worktree @ <tmp>/repo-issue-3",
+      "verdict": "supported",
+      "observed": "exit=0 from_remote=origin/feat/3-remote upstream=origin/refs/heads/feat/3-remote"
+    },
+    {
+      "id": "list-json",
+      "capability": "jsonSchemaVersion",
+      "command": "wt list --format=json",
+      "exit": 0,
+      "stdout": "{\n  \"schema\": 2,\n  \"repo\": {\n    \"default_branch\": \"main\"\n  },\n  \"collected\": {\n    \"ci\": false,\n    \"summary\": false\n  },\n  \"items\": [\n    {\n      \"branch\": \"main\",\n      \"head\": {\n        \"sha\": \"bad81c6754458704e0697cfd4b8ef8d982bf1965\",\n        \"short_sha\": \"bad81c6\",\n        \"subject\": \"B\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": true,\n        \"current\": true,\n        \"previous\": true,\n        \"detached\": false,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"display\": {\n        \"state\": \"is_main\",\n        \"symbols\": \"^\",\n        \"statusline\": \"main  \\u001b[2m^\\u001b[22m\"\n      }\n    },\n    {\n      \"branch\": \"feat/1-new\",\n      \"head\": {\n        \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n        \"short_sha\": \"41d7be5\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-issue-1\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": true,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⚐⊂\",\n        \"statusline\": \"feat/1-new  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    },\n    {\n      \"branch\": \"feat/2-local\",\n      \"head\": {\n        \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n        \"short_sha\": \"41d7be5\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-issue-2\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": true,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⚐⊂\",\n        \"statusline\": \"feat/2-local  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    },\n    {\n      \"branch\": \"feat/3-remote\",\n      \"head\": {\n        \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n        \"short_sha\": \"41d7be5\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-issue-3\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": true,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"upstream\": {\n        \"remote\": \"origin\",\n        \"branch\": \"feat/3-remote\",\n        \"ahead\": 0,\n        \"behind\": 0\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⚐⊂|\",\n        \"statusline\": \"feat/3-remote  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m\\u001b[2m|\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    }\n  ]\n}",
+      "stderr": "",
+      "verdict": "supported",
+      "observed": "schema=2 envelope=true item.branch=feat/1-new item.head.sha=41d7be5 item.worktree.detached=false"
+    },
+    {
+      "id": "list-json-schema1-config",
+      "capability": "jsonSchemaVersion",
+      "command": "wt --config-set list.json-schema=1 list --format=json",
+      "exit": 0,
+      "stdout": "[\n  {\n    \"branch\": \"main\",\n    \"path\": \"<tmp>/repo\",\n    \"kind\": \"worktree\",\n    \"commit\": {\n      \"sha\": \"bad81c6754458704e0697cfd4b8ef8d982bf1965\",\n      \"short_sha\": \"bad81c6\",\n      \"message\": \"B\",\n      \"timestamp\": 1796062249\n    },\n    \"working_tree\": {\n      \"staged\": false,\n      \"modified\": false,\n      \"untracked\": false,\n      \"renamed\": false,\n      \"deleted\": false,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"main_state\": \"is_main\",\n    \"worktree\": {\n      \"detached\": false\n    },\n    \"is_main\": true,\n    \"is_current\": true,\n    \"is_previous\": true,\n    \"statusline\": \"main  \\u001b[2m^\\u001b[22m\",\n    \"symbols\": \"^\"\n  },\n  {\n    \"branch\": \"feat/1-new\",\n    \"path\": \"<tmp>/repo-issue-1\",\n    \"kind\": \"worktree\",\n    \"commit\": {\n      \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n      \"short_sha\": \"41d7be5\",\n      \"message\": \"A\",\n      \"timestamp\": 1796062249\n    },\n    \"working_tree\": {\n      \"staged\": false,\n      \"modified\": false,\n      \"untracked\": false,\n      \"renamed\": false,\n      \"deleted\": false,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"main_state\": \"integrated\",\n    \"integration_reason\": \"ancestor\",\n    \"main\": {\n      \"ahead\": 0,\n      \"behind\": 1,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"worktree\": {\n      \"state\": \"branch_worktree_mismatch\",\n      \"detached\": false\n    },\n    \"is_main\": false,\n    \"is_current\": false,\n    \"is_previous\": false,\n    \"statusline\": \"feat/1-new  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\",\n    \"symbols\": \"⚐⊂\"\n  },\n  {\n    \"branch\": \"feat/2-local\",\n    \"path\": \"<tmp>/repo-issue-2\",\n    \"kind\": \"worktree\",\n    \"commit\": {\n      \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n      \"short_sha\": \"41d7be5\",\n      \"message\": \"A\",\n      \"timestamp\": 1796062249\n    },\n    \"working_tree\": {\n      \"staged\": false,\n      \"modified\": false,\n      \"untracked\": false,\n      \"renamed\": false,\n      \"deleted\": false,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"main_state\": \"integrated\",\n    \"integration_reason\": \"ancestor\",\n    \"main\": {\n      \"ahead\": 0,\n      \"behind\": 1,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"worktree\": {\n      \"state\": \"branch_worktree_mismatch\",\n      \"detached\": false\n    },\n    \"is_main\": false,\n    \"is_current\": false,\n    \"is_previous\": false,\n    \"statusline\": \"feat/2-local  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\",\n    \"symbols\": \"⚐⊂\"\n  },\n  {\n    \"branch\": \"feat/3-remote\",\n    \"path\": \"<tmp>/repo-issue-3\",\n    \"kind\": \"worktree\",\n    \"commit\": {\n      \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n      \"short_sha\": \"41d7be5\",\n      \"message\": \"A\",\n      \"timestamp\": 1796062249\n    },\n    \"working_tree\": {\n      \"staged\": false,\n      \"modified\": false,\n      \"untracked\": false,\n      \"renamed\": false,\n      \"deleted\": false,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"main_state\": \"integrated\",\n    \"integration_reason\": \"ancestor\",\n    \"main\": {\n      \"ahead\": 0,\n      \"behind\": 1,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"remote\": {\n      \"name\": \"origin\",\n      \"branch\": \"feat/3-remote\",\n      \"ahead\": 0,\n      \"behind\": 0\n    },\n    \"worktree\": {\n      \"state\": \"branch_worktree_mismatch\",\n      \"detached\": false\n    },\n    \"is_main\": false,\n    \"is_current\": false,\n    \"is_previous\": false,\n    \"statusline\": \"feat/3-remote  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m\\u001b[2m|\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\",\n    \"symbols\": \"⚐⊂|\"\n  }\n]",
+      "stderr": "",
+      "verdict": "supported",
+      "observed": "config list.json-schema=1 → bare array (schema 1)"
+    },
+    {
+      "id": "list-detached",
+      "capability": "detachedWorktree",
+      "command": "wt list --format=json",
+      "exit": 0,
+      "stdout": "{\n  \"schema\": 2,\n  \"repo\": {\n    \"default_branch\": \"main\"\n  },\n  \"collected\": {\n    \"ci\": false,\n    \"summary\": false\n  },\n  \"items\": [\n    {\n      \"branch\": \"main\",\n      \"head\": {\n        \"sha\": \"bad81c6754458704e0697cfd4b8ef8d982bf1965\",\n        \"short_sha\": \"bad81c6\",\n        \"subject\": \"B\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": true,\n        \"current\": true,\n        \"previous\": true,\n        \"detached\": false,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"display\": {\n        \"state\": \"is_main\",\n        \"symbols\": \"^\",\n        \"statusline\": \"main  \\u001b[2m^\\u001b[22m\"\n      }\n    },\n    {\n      \"branch\": null,\n      \"head\": {\n        \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n        \"short_sha\": \"41d7be5\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-detached\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": true,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⊘⊂\",\n        \"statusline\": \"41d7be5  \\u001b[33m⊘\\u001b[39m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    },\n    {\n      \"branch\": \"feat/1-new\",\n      \"head\": {\n        \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n        \"short_sha\": \"41d7be5\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-issue-1\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": true,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⚐⊂\",\n        \"statusline\": \"feat/1-new  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    },\n    {\n      \"branch\": \"feat/2-local\",\n      \"head\": {\n        \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n        \"short_sha\": \"41d7be5\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-issue-2\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": true,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⚐⊂\",\n        \"statusline\": \"feat/2-local  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    },\n    {\n      \"branch\": \"feat/3-remote\",\n      \"head\": {\n        \"sha\": \"41d7be5bd78a1cc41b0c2280a786640518e9de1f\",\n        \"short_sha\": \"41d7be5\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:10:49Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-issue-3\",\n        \"modified_at\": \"2026-11-30T18:10:49Z\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": true,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"upstream\": {\n        \"remote\": \"origin\",\n        \"branch\": \"feat/3-remote\",\n        \"ahead\": 0,\n        \"behind\": 0\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⚐⊂|\",\n        \"statusline\": \"feat/3-remote  \\u001b[2m⚐\\u001b[22m\\u001b[2m⊂\\u001b[22m\\u001b[2m|\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    }\n  ]\n}",
+      "stderr": "",
+      "verdict": "unsupported",
+      "observed": "생성 플래그 없음(--detach 는 help 에 없다). list 는 detached=true branch=null"
+    },
+    {
+      "id": "switch-detach-flag",
+      "capability": "detachedWorktree",
+      "command": "wt switch --detach x --no-cd",
+      "exit": 2,
+      "stdout": "",
+      "stderr": "error: unexpected argument '--detach' found\n\n  tip: to pass '--detach' as a value, use '-- --detach'\n\nUsage: wt switch [OPTIONS] [BRANCH] [-- <EXECUTE_ARGS>...]\n\nFor more information, try '--help'.",
+      "verdict": "unsupported",
+      "observed": "exit=2"
+    },
+    {
+      "id": "error-branch-exists",
+      "capability": "structuredError",
+      "command": "wt switch --create feat/1-new --path <tmp>/repo-dup --no-cd --no-hooks --format=json",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "✗ Branch feat/1-new already exists\n↳ To switch to the existing branch, run without --create: wt switch feat/1-new --path=<tmp>/repo-dup",
+      "verdict": "unsupported",
+      "observed": "exit=1 stdout.json=false stdout.empty=true stderr=\"✗ Branch feat/1-new already exists\""
+    },
+    {
+      "id": "error-bad-base",
+      "capability": "exitCodeSemantics",
+      "command": "wt switch --create feat/9 --base origin/nope --path <tmp>/repo-9 --no-cd --no-hooks --format=json",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "✗ No branch, tag, or commit named origin/nope (--base)",
+      "verdict": "supported",
+      "observed": "runtime error exit=1"
+    },
+    {
+      "id": "error-usage",
+      "capability": "exitCodeSemantics",
+      "command": "wt switch --no-such-flag",
+      "exit": 2,
+      "stdout": "",
+      "stderr": "error: unexpected argument '--no-such-flag' found\n\n  tip: a similar argument exists: '--no-cd'\n  tip: to pass '--no-such-flag' as a value, use '-- --no-such-flag'\n\nUsage: wt switch --no-cd [BRANCH] [-- <EXECUTE_ARGS>...]\n\nFor more information, try '--help'.",
+      "verdict": "supported",
+      "observed": "usage error exit=2"
+    },
+    {
+      "id": "switch-dry-run",
+      "capability": "dryRun",
+      "command": "wt switch --create feat/8 --dry-run",
+      "exit": 2,
+      "stdout": "",
+      "stderr": "error: unexpected argument '--dry-run' found\n\n  tip: to pass '--dry-run' as a value, use '-- --dry-run'\n\nUsage: wt switch --create <BRANCH> [-- <EXECUTE_ARGS>...]\n\nFor more information, try '--help'.",
+      "verdict": "unsupported",
+      "observed": "exit=2"
+    },
+    {
+      "id": "remove-dry-run",
+      "capability": "dryRun",
+      "command": "wt remove feat/2-local --dry-run",
+      "exit": 2,
+      "stdout": "",
+      "stderr": "error: unexpected argument '--dry-run' found\n\n  tip: to pass '--dry-run' as a value, use '-- --dry-run'\n\nUsage: wt remove <BRANCHES>...\n\nFor more information, try '--help'.",
+      "verdict": "unsupported",
+      "observed": "exit=2"
+    },
+    {
+      "id": "remove-dirty-refused",
+      "capability": "dirtyRemovalRefused",
+      "command": "wt remove feat/3-remote --no-delete-branch --foreground --no-hooks --format=json",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "✗ Cannot remove worktree: feat/3-remote has uncommitted changes\n  ?? dirty.txt\n↳ Commit or run git stash -u in the dirty worktree first, or to lose uncommitted changes, run wt remove --force feat/3-remote",
+      "verdict": "supported",
+      "observed": "exit=1 path-kept=true"
+    },
+    {
+      "id": "remove-preserve-foreground",
+      "capability": "preserveBranch",
+      "command": "wt remove feat/1-new --no-delete-branch --foreground --no-hooks --format=json",
+      "exit": 0,
+      "stdout": "[\n  {\n    \"kind\": \"worktree\",\n    \"branch\": \"feat/1-new\",\n    \"path\": \"<tmp>/repo-issue-1\",\n    \"branch_outcome\": \"not_attempted\",\n    \"branch_checked_out_at\": null\n  }\n]",
+      "stderr": "◎ Removing feat/1-new worktree...\n✓ Removed feat/1-new worktree (3 files · 114 B)\n↳ Branch integrated (ancestor of main, ⊂); retained with --no-delete-branch",
+      "verdict": "supported",
+      "observed": "exit=0 branch-kept=true branch_outcome=not_attempted"
+    },
+    {
+      "id": "remove-foreground-postcondition",
+      "capability": "foregroundRemoval",
+      "command": "(immediately after remove-preserve-foreground returned)",
+      "exit": 0,
+      "verdict": "supported",
+      "observed": "path-exists=false in-worktree-list=false"
+    },
+    {
+      "id": "remove-json-shape",
+      "capability": "jsonOutput",
+      "command": "(stdout of remove-preserve-foreground)",
+      "exit": 0,
+      "verdict": "supported",
+      "observed": "remove --format=json 은 배열을 낸다. schema 필드는 없다"
+    },
+    {
+      "id": "remove-background-default",
+      "capability": "backgroundExecution",
+      "command": "wt remove feat/2-local --no-delete-branch --no-hooks",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "◎ Removing feat/2-local worktree in background\n↳ Branch integrated (ancestor of main, ⊂); retained with --no-delete-branch",
+      "verdict": "supported",
+      "observed": "exit=0 반환 직후 path-exists=false in-worktree-list=false"
+    },
+    {
+      "id": "config-env-path-vs-flag",
+      "capability": "pathPrecedence",
+      "command": "wt switch --create feat/5-env --base origin/main --path <tmp>/repo-issue-5 --no-cd --no-hooks --format=json",
+      "env": {
+        "WORKTRUNK_WORKTREE_PATH": "<tmp>/from-env/{{ branch | sanitize }}"
+      },
+      "exit": 0,
+      "stdout": "{\n  \"action\": \"created\",\n  \"branch\": \"feat/5-env\",\n  \"path\": \"<tmp>/repo-issue-5\",\n  \"created_branch\": true,\n  \"base_branch\": \"origin/main\"\n}",
+      "stderr": "✓ Created branch feat/5-env from origin/main and worktree @ <tmp>/repo-issue-5",
+      "verdict": "supported",
+      "observed": "WORKTRUNK_WORKTREE_PATH 설정 상태에서 path=<tmp>/repo-issue-5"
+    },
+    {
+      "id": "config-env-path-default",
+      "capability": "pathPrecedence",
+      "command": "wt switch --create feat/6-env --base origin/main --no-cd --no-hooks --format=json",
+      "env": {
+        "WORKTRUNK_WORKTREE_PATH": "<tmp>/from-env/{{ branch | sanitize }}"
+      },
+      "exit": 0,
+      "stdout": "{\n  \"action\": \"created\",\n  \"branch\": \"feat/6-env\",\n  \"path\": \"<tmp>/from-env/feat-6-env\",\n  \"created_branch\": true,\n  \"base_branch\": \"origin/main\"\n}",
+      "stderr": "✓ Created branch feat/6-env from origin/main and worktree @ <tmp>/from-env/feat-6-env",
+      "verdict": "supported",
+      "observed": "--path 없이 path=<tmp>/from-env/feat-6-env"
+    },
+    {
+      "id": "config-user-file-path",
+      "capability": "pathPrecedence",
+      "command": "wt --config <tmp>/home/samsara-wt.toml switch --create feat/7-cfg --base origin/main --no-cd --no-hooks --format=json",
+      "exit": 0,
+      "stdout": "{\n  \"action\": \"created\",\n  \"branch\": \"feat/7-cfg\",\n  \"path\": \"<tmp>/from-config/feat-7-cfg\",\n  \"created_branch\": true,\n  \"base_branch\": \"origin/main\"\n}",
+      "stderr": "✓ Created branch feat/7-cfg from origin/main and worktree @ <tmp>/from-config/feat-7-cfg",
+      "verdict": "supported",
+      "observed": "--config 의 worktree-path 로 path=<tmp>/from-config/feat-7-cfg"
+    },
+    {
+      "id": "config-remove-delete-branch",
+      "capability": "branchRemovalPolicy",
+      "command": "wt --config <tmp>/home/samsara-wt.toml remove feat/7-cfg --foreground --no-hooks --format=json",
+      "exit": 0,
+      "stdout": "[\n  {\n    \"kind\": \"worktree\",\n    \"branch\": \"feat/7-cfg\",\n    \"path\": \"<tmp>/from-config/feat-7-cfg\",\n    \"branch_outcome\": \"not_attempted\",\n    \"branch_checked_out_at\": null\n  }\n]",
+      "stderr": "◎ Removing feat/7-cfg worktree...\n✓ Removed feat/7-cfg worktree (3 files · 112 B)\n↳ Branch integrated (ancestor of main, ⊂); retained with --no-delete-branch",
+      "verdict": "supported",
+      "observed": "[remove] delete-branch=false, 플래그 없이 제거 → branch-kept=true"
+    },
+    {
+      "id": "remove-default-deletes-integrated",
+      "capability": "branchRemovalPolicy",
+      "command": "wt remove feat/6-env --foreground --no-hooks --format=json",
+      "exit": 0,
+      "stdout": "[\n  {\n    \"kind\": \"worktree\",\n    \"branch\": \"feat/6-env\",\n    \"path\": \"<tmp>/from-env/feat-6-env\",\n    \"branch_outcome\": \"deleted\",\n    \"branch_checked_out_at\": null\n  }\n]",
+      "stderr": "◎ Removing feat/6-env worktree...\n✓ Removed feat/6-env worktree & branch (ancestor of main, ⊂) (3 files · 112 B)",
+      "verdict": "supported",
+      "observed": "기본 설정, 플래그 없이 통합된 브랜치 제거 → branch-kept=false branch_outcome=deleted"
+    },
+    {
+      "id": "hook-without-no-hooks",
+      "capability": "hookApproval",
+      "command": "wt switch --create feat/10-hook --base origin/main --path <tmp>/repo-issue-10 --no-cd --format=json",
+      "exit": 1,
+      "stdout": "",
+      "stderr": "▲ origin needs approval to execute 1 command:\n○ pre-start:\n  touch <tmp>/hook-ran\n✗ Cannot prompt for approval in non-interactive environment\n↳ To skip prompts in CI/CD, add --yes; to pre-approve commands, run wt config approvals add --yes",
+      "verdict": "supported",
+      "observed": "--no-hooks 없이 비대화 실행: exit=1 marker=false stderr=\"↳ To skip prompts in CI/CD, add --yes; to pre-approve commands, run wt config approvals add --yes\""
+    },
+    {
+      "id": "user-config-untouched",
+      "capability": "readOnlyDetection",
+      "command": "test -e home/.config/worktrunk",
+      "exit": 0,
+      "verdict": "supported",
+      "observed": "격리 HOME 아래 ~/.config/worktrunk 생성 여부=false"
+    }
+  ]
+}
