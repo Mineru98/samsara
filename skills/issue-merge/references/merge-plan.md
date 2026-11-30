@@ -60,7 +60,7 @@ level           file-overlap  양쪽이 merge-base 이후 함께 바꾼 파일
                 verification  정적 분석·빌드·테스트
 classification  confirmed     사실로 확인한 충돌. source 가 git 이거나, base 에서 통과하던 검사가 merge 결과에서 실패한 check 일 때만
                 potential     근거는 있지만 확인하지 못함. 겹친 파일, 에이전트의 추정
-                unknown       그 단계를 분석하지 못함. source 는 not-analyzed
+                unknown       그 단계를 분석하지 못했거나 원인을 가리지 못함. source 는 not-analyzed, 기존 실패·비교 불가인 검사면 check
                 none-detected 분석했고 찾지 못함. 없다는 증명이 아니다
 source          git · check · inference(에이전트 추정) · not-analyzed
 cumulative      onto 가 origin/<base> 가 아니면 true. 누적 시뮬레이션 결과라는 뜻
@@ -70,7 +70,7 @@ cumulative      onto 가 origin/<base> 가 아니면 true. 누적 시뮬레이�
 - 시험 merge 가 충돌 파일 없이 실패했거나(공통 조상 없음 등) merge-base 를 못 찾으면 그 단계는 `unknown` 이다. 비교하지 못한 것을 `none-detected` 로 적지 않는다.
 - preflight 는 의미·검증 단계를 분석하지 않는다. 그래서 merge 가 깨끗해도 보고 전체 `classification` 은 `none-detected` 가 아니라 `unknown` 이다. 이 값은 분석 에이전트와 통합 테스트가 채운다.
 - 에이전트의 추정(`source: "inference"`)은 `potential`·`none-detected` 까지만 쓴다. 확정은 Git 과 실제로 돌린 검사만 한다.
-- base 에서도 실패하는 검사는 merge 가 만든 실패가 아니다. `confirmed` 로 세지 않고 `unknown` 에 `pre-existing` 으로 표시한다. base 와 대조하지 못한 실패도 `unknown` 이다. 대조는 neji 충돌 검증이 한다(`verify-and-close.md` 3절).
+- merge 전(`origin/<base>` 또는 앞 회차까지의 통합 트리)과 브랜치 단독에서 모두 실패하던 검사는 merge 가 만든 실패가 아니다. `confirmed` 로 세지 않고 `unknown` 에 `pre-existing` 으로 표시한다. 브랜치 단독에서만 실패하면 `branch-regression`, 대조하지 못했으면 `비교 불가` 이고 둘 다 `unknown` 이다. 판정 표는 neji 충돌 검증이 가진다(`verify-and-close.md` 3절).
 - 보고 전체 `classification` 은 `confirmed` > `potential` > `unknown` > `none-detected` 순으로 가장 무거운 항목 값이다.
 - merge 진행 판정은 지금처럼 `clean` 과 phase 의 `preflightClean` 이 한다. `report` 는 계획과 비평의 재료다.
 
@@ -270,6 +270,7 @@ resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이�
 - 이 브랜치가 연결된 이슈의 완료 기준
 - 반대쪽(이미 base 에 들어간) 변경이 무엇을 하려던 것인지 — 그쪽 이슈의 완료 기준. incoming 커밋 제목의 이슈 번호로 찾는다
 - 워크트리에서 돌릴 수 있는 검사 명령 (타입체크·린트·테스트 스크립트)
+- 검사 기준선 — 각 검사를 base-tree(`origin/<base>`)와 `resolve` 전 이 워크트리에서 돌린 exit code. 이미 실패하던 검사를 해소 실패로 세지 않기 위해서다
 - (2단계부터) 이전 단계의 resolver 출력, 해소 diff, 실패 사유 — 아래 "다시 확인한다" 참고
 ```
 
@@ -281,7 +282,7 @@ resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이�
 | `partial` | 남은 것을 `escalate` 로 보고 아래 질문으로 간다 |
 | `escalate` | 해당 PR 을 보류한다. 억지로 합치지 않는다 |
 
-resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 항목은 해소 뒤 실패한 검사이고, base 와 대조하기 전이라 `unknown` 이다. 그 파일은 `resolved` 에 없으므로 `verdict` 가 `partial` 이 되어 아래 "다시 확인한다" 기준을 따른다. 검사 명령은 통합 테스트의 충돌 검증에 넣어 base 와 대조한다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
+resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 항목은 해소 뒤 실패한 검사를 프롬프트의 검사 기준선과 대조한 결과다. `confirmed` 나 `비교 불가` 실패가 닿는 파일은 `resolved` 에 없으므로 `verdict` 가 `partial` 이 되어 아래 "다시 확인한다" 기준을 따른다. `pre-existing`·`branch-regression` 은 해소 실패로 세지 않고 `plan.md` 에 그대로 적는다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
 충돌 보고의 `resolutionStatus` 는 `verdict` 로 채운다. `resolved` 면 `resolved`, `partial`·`escalate` 면 `escalated` 다.
 
 `escalate` 가 하나라도 있으면 `references/ask.md` 3절 형식으로 묻는다.

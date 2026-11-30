@@ -59,7 +59,6 @@ test('merge 에이전트의 추정 위험은 preflight 보고와 같은 항목 �
   assert.deepEqual(Object.keys(yamato.semanticRisks[0]), shape);
   assert.deepEqual(Object.keys(itachi.semanticRisks[0]), shape);
   assert.ok(!itachi.semanticRisks[0].classification.split('|').includes('confirmed'), '비평 에이전트의 추정은 확정이 될 수 없다');
-  assert.ok(!yamato.semanticRisks[0].classification.split('|').includes('confirmed'), '해소 에이전트는 base 대조 없이 확정하지 않는다');
 });
 
 function verdictTable(body) {
@@ -68,22 +67,26 @@ function verdictTable(body) {
   return cells.map((c) => Object.fromEntries(head.map((h, i) => [h, c[i]])));
 }
 
+const RESULTS = ['통과', '실패', '못 돌림'];
+
 for (const copy of ['md', 'toml']) {
-  test(`neji 충돌 검증(${copy})은 base 에서도 실패하던 검사를 confirmed 로 세지 않는다`, () => {
+  test(`neji 충돌 검증(${copy})은 merge 전과 브랜치 단독에서 이미 실패하던 검사를 confirmed 로 세지 않는다`, () => {
     const rows = verdictTable(copies('neji-verifier')[copy].body);
     const fits = (cell, value) => cell === value || cell === '무관';
-    const verdictOf = (merged, base, branch) => rows.find((r) => r['merge 결과'] === merged
-      && fits(r.base, base) && fits(r['브랜치 단독'], branch));
+    const verdictOf = (merged, before, branch) => {
+      const hit = rows.filter((r) => fits(r['merge 결과'], merged) && fits(r['merge 전'], before) && fits(r['브랜치 단독'], branch));
+      assert.equal(hit.length, 1, `${merged}/${before}/${branch} 에 맞는 행은 정확히 하나`);
+      return hit[0];
+    };
 
-    const preExisting = verdictOf('실패', '실패', '통과');
-    assert.equal(preExisting.VERDICT, 'unknown');
-    assert.match(preExisting['REASON 머리'], /^pre-existing/);
-    assert.equal(verdictOf('실패', '실패', '실패').VERDICT, 'unknown');
-    assert.equal(verdictOf('실패', '통과', '실패').VERDICT, 'unknown');
-    assert.equal(verdictOf('실패', '못 돌림', '통과').VERDICT, 'unknown');
-    assert.equal(verdictOf('실패', '통과', '못 돌림').VERDICT, 'unknown');
-    assert.equal(verdictOf('실패', '통과', '통과').VERDICT, 'confirmed', 'merge 가 만든 실패만 확정');
-    assert.equal(verdictOf('통과', '실패', '실패').VERDICT, 'none-detected');
-    assert.deepEqual(rows.filter((r) => r.VERDICT === 'confirmed').length, 1);
+    for (const merged of RESULTS) for (const before of RESULTS) for (const branch of RESULTS) {
+      const row = verdictOf(merged, before, branch);
+      const mergeCaused = merged === '실패' && branch === '통과' && before !== '못 돌림';
+      assert.equal(row.VERDICT === 'confirmed', mergeCaused, `${merged}/${before}/${branch} → ${row.VERDICT}`);
+      if (merged === '통과') assert.equal(row.VERDICT, 'none-detected');
+      if (merged !== '통과' && !mergeCaused) assert.equal(row.VERDICT, 'unknown');
+    }
+    assert.match(verdictOf('실패', '실패', '실패')['REASON 머리'], /^pre-existing/);
+    assert.match(verdictOf('실패', '통과', '실패')['REASON 머리'], /^branch-regression/);
   });
 }
