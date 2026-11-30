@@ -13,8 +13,12 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 import sys
+import time
+import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,6 +28,15 @@ SETTINGS_PATH = SETTINGS_DIR / "settings.json"
 # 구 경로. 새 경로가 없을 때만 읽어서 1회 옮긴다. gh-env.mjs 와 같은 규칙이다.
 LEGACY_SETTINGS_PATH = Path.home() / ".issue-plugin" / "settings.json"
 SETTINGS_VERSION = 1
+# issue-settings.mjs 의 SETTINGS_SCHEMA_VERSION. 이보다 새 파일은 쓰지 않는다.
+SETTINGS_SCHEMA_VERSION = 1
+# gh-env.mjs 의 OWNED_KEYS. 이 스크립트가 바꾸는 키만 다시 읽은 설정 위에 얹는다.
+OWNED_KEYS = ("version", "platform", "runtime", "terminals", "downloaders", "packageManagers", "gh")
+# issue-lock.mjs 의 global-user-settings lock. 같은 파일·같은 기록 형식이라 node 와 서로 줄을 선다.
+LOCK_PATH = SETTINGS_DIR / "locks" / "global-user-settings.lock"
+LOCK_RECORD_VERSION = 2
+LOCK_TIMEOUT_S = 10
+LOCK_OWNERS_ENV = "SAMSARA_LOCK_OWNERS"
 
 TERMINAL_PROGRAMS = {
     "iTerm.app": "iterm",
@@ -101,11 +114,21 @@ def _write_atomic(path, text):
 
 
 def migrate_settings():
-    """구 경로의 설정을 새 경로로 복사한다. 원본은 지우지 않는다."""
+    """구 경로의 설정을 새 경로로 복사한다. 원본은 지우지 않는다.
+    임시 파일을 link 해서, 확인 뒤 다른 프로세스가 만든 새 경로 파일을 덮지 않는다."""
     if SETTINGS_PATH.exists() or not LEGACY_SETTINGS_PATH.exists():
         return False
-    prev = _parse_settings(LEGACY_SETTINGS_PATH)
-    _write_atomic(SETTINGS_PATH, json.dumps(prev, indent=2, ensure_ascii=False) + "\n")
+    _parse_settings(LEGACY_SETTINGS_PATH)
+    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = SETTINGS_DIR / (".%s.%d.%s.tmp" % (SETTINGS_PATH.name, os.getpid(), os.urandom(4).hex()))
+    try:
+        shutil.copyfile(LEGACY_SETTINGS_PATH, tmp)
+        os.link(tmp, SETTINGS_PATH)
+    except FileExistsError:
+        return False
+    finally:
+        if tmp.exists():
+            tmp.unlink()
     sys.stderr.write(
         "! 설정을 %s 에서 %s 로 옮겼다. 구 파일은 그대로 둔다.\n" % (LEGACY_SETTINGS_PATH, SETTINGS_PATH)
     )
@@ -122,9 +145,175 @@ def read_settings():
 
 
 def write_settings(settings):
-    settings["updatedAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    _write_atomic(SETTINGS_PATH, json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
+    """lock 안에서 현재 파일을 다시 읽고 이 스크립트의 키만 얹어 쓴다. settings 를 저장한 전체 값으로 바꾼다."""
+    patch = {key: settings[key] for key in OWNED_KEYS if key in settings}
+    with settings_lock():
+        current = _parse_settings(SETTINGS_PATH) if SETTINGS_PATH.exists() else {}
+        version = current.get("schemaVersion", 0)
+        if isinstance(version, bool) or not isinstance(version, int) or version < 0:
+            sys.exit("✗ SETTINGS_CORRUPT: %s — schemaVersion 이 0 이상의 정수가 아니다: %r" % (SETTINGS_PATH, version))
+        if version > SETTINGS_SCHEMA_VERSION:
+            sys.exit("✗ SETTINGS_SCHEMA_NEWER: %s — schemaVersion %d 은 이 플러그인(%d)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다."
+                     % (SETTINGS_PATH, version, SETTINGS_SCHEMA_VERSION))
+        current.update(patch)
+        current["schemaVersion"] = SETTINGS_SCHEMA_VERSION
+        current["updatedAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        _write_atomic(SETTINGS_PATH, json.dumps(current, indent=2, ensure_ascii=False) + "\n")
+    settings.clear()
+    settings.update(current)
     return settings
+
+
+# ---------------------------------------------------------------------- lock
+# issue-lock.mjs 의 획득·회수 규칙을 따른다. 소유 프로세스를 확인할 수 없으면 회수하지 않고 기다린다.
+
+
+@contextmanager
+def settings_lock():
+    token = _acquire_lock()
+    try:
+        yield
+    finally:
+        if (_read_lock(LOCK_PATH) or {}).get("token") == token:
+            LOCK_PATH.unlink()
+
+
+def _acquire_lock():
+    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    pid = os.getpid()
+    record = {
+        "version": LOCK_RECORD_VERSION,
+        "scope": "global-user-settings",
+        "id": None,
+        "operation": "gh_env.py",
+        "pid": pid,
+        "thread": 0,
+        "host": socket.gethostname(),
+        "startToken": (_process_start(pid) or (None,))[0],
+        "acquiredAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "token": str(uuid.uuid4()),
+    }
+    temp = Path("%s.%s.tmp" % (LOCK_PATH, record["token"]))
+    fd = os.open(str(temp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(record))
+    deadline = time.monotonic() + LOCK_TIMEOUT_S
+    try:
+        while True:
+            try:
+                os.link(str(temp), str(LOCK_PATH))
+                return record["token"]
+            except FileExistsError:
+                pass
+            owner = _read_lock(LOCK_PATH)
+            if owner is _MISSING:
+                continue
+            if _judge_owner(owner) in ("dead", "reused-pid") and _reclaim(owner, temp):
+                continue
+            if time.monotonic() >= deadline:
+                sys.exit("✗ LOCK_TIMEOUT: %s — 다른 프로세스가 설정을 쓰는 중이다. 잠시 뒤 다시 실행한다. 쥔 프로세스(pid %s)가 없으면 이 파일을 지운다."
+                         % (LOCK_PATH, (owner or {}).get("pid", "알 수 없음")))
+            time.sleep(0.05)
+    finally:
+        if temp.exists():
+            temp.unlink()
+
+
+_MISSING = object()
+
+
+def _read_lock(path):
+    """없으면 _MISSING, 형식이 틀리면 None."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return _MISSING
+    try:
+        record = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(record, dict):
+        return None
+    pid = record.get("pid")
+    valid = (record.get("version") == LOCK_RECORD_VERSION and type(pid) is int and pid > 0
+             and isinstance(record.get("host"), str) and isinstance(record.get("token"), str))
+    return record if valid else None
+
+
+def _reclaim(owner, temp):
+    """죽은 소유자의 lock 을 지운다. claim 을 잡은 한 프로세스만 지워서 그사이 새로 잡힌 lock 을 지우지 않는다."""
+    claim = Path("%s.reclaim-%s" % (LOCK_PATH, owner["token"]))
+    try:
+        os.link(str(temp), str(claim))
+    except FileExistsError:
+        return False
+    try:
+        current = _read_lock(LOCK_PATH)
+        if current is not _MISSING and (current or {}).get("token") == owner["token"]:
+            LOCK_PATH.unlink()
+        return True
+    finally:
+        claim.unlink()
+
+
+def _judge_owner(owner):
+    """issue-lock.mjs judgeOwner 와 같다. Windows 의 os.kill 은 신호 확인이 아니라 종료라서 판정하지 않는다."""
+    if owner is None or os.name == "nt" or owner["host"] != socket.gethostname():
+        return "unknown"
+    state = None
+    try:
+        os.kill(owner["pid"], 0)
+    except ProcessLookupError:
+        state = "dead"
+    except PermissionError:
+        pass
+    if state is None:
+        current = _process_start(owner["pid"])
+        if not current or not owner.get("startToken"):
+            return "unknown"
+        token, zombie = current
+        if zombie:
+            state = "dead"
+        elif token != owner["startToken"]:
+            state = "reused-pid"
+        else:
+            return "alive"
+    children = _children_alive(owner["token"])
+    if children is None:
+        return "unknown"
+    return "child-alive" if children else state
+
+
+def _process_start(pid):
+    """(시작 토큰, zombie). issue-lock.mjs processStart 와 같은 값을 만든다. 읽을 수 없으면 None."""
+    if sys.platform.startswith("linux"):
+        try:
+            boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+            stat = Path("/proc/%d/stat" % pid).read_text()
+            fields = stat[stat.rindex(")") + 2:].split(" ")
+            return "%s:%s" % (boot, fields[19]), fields[0] == "Z"
+        except (OSError, ValueError, IndexError):
+            return None
+    code, out, _ = run(["ps", "-o", "lstart=", "-p", str(pid)])
+    out = out.strip()
+    return (out, False) if code == 0 and out else None
+
+
+def _children_alive(token):
+    """lock token 을 물려받은 프로세스가 남았는지. Linux 밖에서는 None."""
+    if not sys.platform.startswith("linux"):
+        return None
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit() or int(entry) == os.getpid():
+            continue
+        try:
+            environ = Path("/proc/%s/environ" % entry).read_bytes().split(b"\0")
+        except OSError:
+            continue
+        for line in environ:
+            if line.startswith(LOCK_OWNERS_ENV.encode() + b"=") and token.encode() in line.split(b"=", 1)[1].split(b","):
+                return True
+    return False
 
 
 def merge_preference(existing, detected):

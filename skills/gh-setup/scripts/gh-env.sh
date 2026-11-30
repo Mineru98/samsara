@@ -106,11 +106,20 @@ fi
 # 존재 여부만 본다. 값은 절대 출력·저장하지 않는다 — 헤드리스 서버용 대안 인증 경로다.
 if [ -n "${GH_ATTACH_SESSION_TOKEN:-}" ]; then GH_ATTACH_SESSION_TOKEN_SET=1; else GH_ATTACH_SESSION_TOKEN_SET=0; fi
 
+# tmp 를 SETTINGS_PATH 로 link 한다. 이미 있으면 실패한다(확인과 생성이 한 번에 일어난다). tmp 는 지운다.
+link_if_absent() {
+  ln "$1" "$SETTINGS_PATH" 2>/dev/null
+  linked=$?
+  rm -f "$1"
+  return $linked
+}
+
 migrate_settings() {
   if [ ! -f "$SETTINGS_PATH" ] && [ -f "$LEGACY_SETTINGS_PATH" ]; then
     mkdir -p "$SETTINGS_DIR"
-    cp "$LEGACY_SETTINGS_PATH" "$SETTINGS_PATH"
-    echo "! 설정을 $LEGACY_SETTINGS_PATH 에서 $SETTINGS_PATH 로 옮겼다. 구 파일은 그대로 둔다." >&2
+    TMP_PATH="$SETTINGS_DIR/.settings.json.$$.tmp"
+    cp "$LEGACY_SETTINGS_PATH" "$TMP_PATH" && link_if_absent "$TMP_PATH" &&
+      echo "! 설정을 $LEGACY_SETTINGS_PATH 에서 $SETTINGS_PATH 로 옮겼다. 구 파일은 그대로 둔다." >&2
   fi
 }
 
@@ -143,7 +152,10 @@ write_settings() {
   }
 }
 EOF
-  mv -f "$TMP_PATH" "$SETTINGS_PATH"
+  if ! link_if_absent "$TMP_PATH"; then
+    echo "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SETTINGS_PATH"
+    return 0
+  fi
   echo "! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: $SETTINGS_PATH"
 }
 

@@ -38,6 +38,7 @@ import { cmdResolver } from './issue-merge-resolver.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
+import { reportSettingsError } from './issue-settings.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|deps|status|cleanup> [options]
 
@@ -881,27 +882,29 @@ if (ALLOWED_OPTIONS[sub]) {
   }
 }
 
-switch (sub) {
-  case 'phase': cmdPhase(args); break;
-  case 'inventory': cmdInventory(args); break;
-  case 'base-tree': cmdBaseTree(args); break;
-  case 'plan-dir': cmdPlanDir(args._); break;
-  case 'preflight': cmdPreflight(args); break;
-  case 'resolve': cmdResolve(args); break;
-  case 'resolver': cmdResolver(args); break;
-  case 'ci': cmdCi(args); break;
-  case 'merge': cmdMerge(args); break;
-  case 'close': cmdClose(args); break;
-  case 'unblocked': cmdUnblocked(args); break;
-  case 'deps': cmdDeps(args); break;
-  case 'status': {
-    const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
-    if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
-    if (!result.ok) console.log('STATUS_FAILED=1');
-    break;
+reportSettingsError(() => {
+  switch (sub) {
+    case 'phase': cmdPhase(args); break;
+    case 'inventory': cmdInventory(args); break;
+    case 'base-tree': cmdBaseTree(args); break;
+    case 'plan-dir': cmdPlanDir(args._); break;
+    case 'preflight': cmdPreflight(args); break;
+    case 'resolve': cmdResolve(args); break;
+    case 'resolver': cmdResolver(args); break;
+    case 'ci': cmdCi(args); break;
+    case 'merge': cmdMerge(args); break;
+    case 'close': cmdClose(args); break;
+    case 'unblocked': cmdUnblocked(args); break;
+    case 'deps': cmdDeps(args); break;
+    case 'status': {
+      const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
+      if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+      if (!result.ok) console.log('STATUS_FAILED=1');
+      break;
+    }
+    case 'cleanup': cmdCleanup(args); break;
+    default:
+      console.error(USAGE);
+      process.exit(1);
   }
-  case 'cleanup': cmdCleanup(args); break;
-  default:
-    console.error(USAGE);
-    process.exit(1);
-}
+});

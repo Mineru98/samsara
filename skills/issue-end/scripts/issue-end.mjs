@@ -55,6 +55,7 @@ import {
 } from './issue-phase-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { runCommitCheckCli } from './commit-check.mjs';
+import { reportSettingsError } from './issue-settings.mjs';
 
 const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|pure-tree|sync-base|status> [options]
 
@@ -798,21 +799,23 @@ function cmdPhase(args) {
 const [, , sub, ...rest] = process.argv;
 const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
 
-switch (sub) {
-  case 'context': cmdContext(args); break;
-  case 'init': cmdInit(args); break;
-  case 'commit': cmdCommit(args); break;
-  case 'mirror': cmdMirror(args); break;
-  case 'urls': cmdUrls(args); break;
-  case 'report-check': cmdReportCheck(args); break;
-  case 'pr-body-check': cmdPrBodyCheck(args); break;
-  case 'ontology-guard': cmdOntologyGuard(args); break;
-  case 'commit-check': cmdCommitCheck(args); break;
-  case 'sync-base': cmdSyncBase(args); break;
-  case 'status': cmdStatus(args); break;
-  case 'pure-tree': cmdPureTree(args); break;
-  case 'phase': cmdPhase(args); break;
-  default:
-    console.error(USAGE);
-    process.exit(1);
-}
+reportSettingsError(() => {
+  switch (sub) {
+    case 'context': cmdContext(args); break;
+    case 'init': cmdInit(args); break;
+    case 'commit': cmdCommit(args); break;
+    case 'mirror': cmdMirror(args); break;
+    case 'urls': cmdUrls(args); break;
+    case 'report-check': cmdReportCheck(args); break;
+    case 'pr-body-check': cmdPrBodyCheck(args); break;
+    case 'ontology-guard': cmdOntologyGuard(args); break;
+    case 'commit-check': cmdCommitCheck(args); break;
+    case 'sync-base': cmdSyncBase(args); break;
+    case 'status': cmdStatus(args); break;
+    case 'pure-tree': cmdPureTree(args); break;
+    case 'phase': cmdPhase(args); break;
+    default:
+      console.error(USAGE);
+      process.exit(1);
+  }
+});

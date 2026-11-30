@@ -64,11 +64,26 @@ if (Test-Cmd 'gh') {
 # 존재 여부만 본다. 값은 절대 출력·저장하지 않는다 — 헤드리스 서버용 대안 인증 경로다.
 $GhAttachSessionTokenSet = if ($env:GH_ATTACH_SESSION_TOKEN) { 1 } else { 0 }
 
+# tmp 를 SettingsPath 로 옮긴다. 이미 있으면 실패한다(확인과 생성이 한 번에 일어난다). 실패하면 tmp 를 지운다.
+function Move-IfAbsent([string]$tmpPath) {
+  try {
+    [System.IO.File]::Move($tmpPath, $SettingsPath)
+    return $true
+  }
+  catch {
+    Remove-Item -Force -ErrorAction SilentlyContinue -Path $tmpPath
+    return $false
+  }
+}
+
 function Move-LegacySettings {
   if ((-not (Test-Path $SettingsPath)) -and (Test-Path $LegacySettingsPath)) {
     New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
-    Copy-Item -Path $LegacySettingsPath -Destination $SettingsPath
-    Write-Output "! 설정을 $LegacySettingsPath 에서 $SettingsPath 로 옮겼다. 구 파일은 그대로 둔다."
+    $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
+    Copy-Item -Path $LegacySettingsPath -Destination $tmpPath
+    if (Move-IfAbsent $tmpPath) {
+      Write-Output "! 설정을 $LegacySettingsPath 에서 $SettingsPath 로 옮겼다. 구 파일은 그대로 둔다."
+    }
   }
 }
 
@@ -99,7 +114,10 @@ function Write-Settings {
   }
   $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
   $settings | ConvertTo-Json -Depth 5 | Set-Content -Path $tmpPath -Encoding UTF8
-  Move-Item -Force -Path $tmpPath -Destination $SettingsPath
+  if (-not (Move-IfAbsent $tmpPath)) {
+    Write-Output "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SettingsPath"
+    return
+  }
   Write-Output "! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: $SettingsPath"
 }
 

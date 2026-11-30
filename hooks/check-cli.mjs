@@ -13,6 +13,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
 import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/issue-common.mjs';
+import { LockError } from '../skills/issue-start/scripts/issue-lock.mjs';
 import { SettingsError, updateSettingsFile } from '../skills/issue-start/scripts/issue-settings.mjs';
 import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
 
@@ -174,17 +175,21 @@ function describe(tool, record) {
 
 /**
  * 세션마다 기록하고 issue-*·gh-setup 도 같은 파일을 쓰므로, 공유 설정 저장(lock + 임시 파일 rename)으로 cli 키만 바꾼다.
- * 쓰기 실패(권한·디스크·Windows 잠금)는 가이드를 막지 않도록 결과로 돌려준다.
+ * cli 는 통째로 바꿔 TOOLS 에서 빠진 도구의 기록이 남지 않게 한다.
+ * 쓰기 실패는 가이드를 막지 않도록 결과로 돌려준다.
  *
- * @returns {'written' | 'corrupt' | 'unwritable' | 'stranded'}  stranded: 기록도 못 했고 임시 파일도 지우지 못했다
+ * @returns {{ result: 'written' | 'corrupt' | 'newer' | 'locked' | 'unwritable' | 'stranded', error?: Error }}
+ *   stranded: 기록도 못 했고 임시 파일도 지우지 못했다
  */
 function recordResults(records) {
   try {
-    updateSettingsFile(SETTINGS_PATH, { cli: records }, [{ scope: 'global-user-settings' }]);
-    return 'written';
+    updateSettingsFile(SETTINGS_PATH, (current) => ({ ...current, cli: records }), [{ scope: 'global-user-settings' }]);
+    return { result: 'written' };
   } catch (error) {
-    if (error instanceof SettingsError && error.code === 'SETTINGS_CORRUPT') return 'corrupt';
-    return leftoverTemp() ? 'stranded' : 'unwritable';
+    if (error instanceof SettingsError && error.code === 'SETTINGS_CORRUPT') return { result: 'corrupt', error };
+    if (error instanceof SettingsError && error.code === 'SETTINGS_SCHEMA_NEWER') return { result: 'newer', error };
+    if (error instanceof LockError) return { result: 'locked', error };
+    return { result: leftoverTemp() ? 'stranded' : 'unwritable', error };
   }
 }
 
@@ -197,13 +202,15 @@ function leftoverTemp() {
   return name ? path.join(dir, name) : null;
 }
 
-function recordNote(recorded) {
+function recordNote({ result, error }) {
   return {
     written: `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
     corrupt: `! ${SETTINGS_PATH} 의 JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다.`,
+    newer: `! ${SETTINGS_PATH} 가 이 플러그인보다 새 schemaVersion 이라 점검 결과를 기록하지 않았습니다. 플러그인을 업데이트하세요.`,
+    locked: `! 다른 프로세스가 설정 lock(${error?.path}) 을 쥐고 있어 점검 결과를 기록하지 않았습니다 (${error?.code}).`,
     unwritable: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.`,
     stranded: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았고, 임시 파일 ${leftoverTemp()} 도 지우지 못했습니다.`,
-  }[recorded];
+  }[result];
 }
 
 /** 깨진 설정이어도 점검은 계속한다. 기록 단계가 같은 파일을 다시 읽고 깨졌다고 알린다. */
@@ -228,7 +235,7 @@ function main() {
 
   const recorded = recordResults(records);
 
-  if (!failing.length && recorded === 'written') return;
+  if (!failing.length && recorded.result === 'written') return;
 
   const lines = [];
   if (failing.length) {
@@ -258,8 +265,14 @@ function main() {
       const { status, version } = records[tool.name];
       return status === 'outdated' ? `${tool.name} ${version} < ${tool.min}` : `${tool.name} 미설치`;
     });
-    if (recorded === 'corrupt') problems.push('settings.json 이 깨져 기록 못 함');
-    if (recorded === 'unwritable' || recorded === 'stranded') problems.push('settings.json 에 쓸 수 없어 기록 못 함');
+    const why = {
+      corrupt: 'settings.json 이 깨져 기록 못 함',
+      newer: 'settings.json 이 새 schemaVersion 이라 기록 못 함',
+      locked: '설정 lock 을 다른 프로세스가 쥐고 있어 기록 못 함',
+      unwritable: 'settings.json 에 쓸 수 없어 기록 못 함',
+      stranded: 'settings.json 에 쓸 수 없어 기록 못 함',
+    }[recorded.result];
+    if (why) problems.push(why);
     console.error(
       `[samsara] CLI 점검: ${problems.join(', ')}. 설치 안내는 sh "${ENTRY}" 를 직접 실행해 확인하세요 (기록: ${SETTINGS_PATH} 의 cli 키)`,
     );

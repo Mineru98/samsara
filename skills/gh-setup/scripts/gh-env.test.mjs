@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,7 +26,7 @@ const issueKeysOf = (settings) => ({ worktree: settings.worktree, provider: sett
 function fallbackPath(dir) {
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  for (const tool of ['sh', 'uname', 'grep', 'cat', 'mkdir', 'cp', 'mv', 'rm', 'date', 'sed', 'tr', 'head', 'dirname']) {
+  for (const tool of ['sh', 'uname', 'grep', 'cat', 'mkdir', 'cp', 'mv', 'ln', 'rm', 'date', 'sed', 'tr', 'head', 'dirname']) {
     const found = spawnSync('sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim();
     if (found) fs.symlinkSync(found, path.join(bin, tool));
   }
@@ -121,4 +121,118 @@ test('R-07 gh-env.sh 폴백은 기존 설정을 덮지 않고, 없을 때만 만
   assert.equal(created.status, 0, created.stderr);
   assert.equal(json(s.file).runtime, 'sh');
   assert.deepEqual(fs.readdirSync(path.dirname(s.file)).filter((name) => name.endsWith('.tmp')), []);
+});
+
+/* ------------------------------------------------------------------ #302 */
+
+const SETTINGS_URL = pathToFileURL(path.join(DIR, 'issue-settings.mjs')).href;
+
+test('gh_env.py 는 설정 lock 을 기다렸다가 다시 읽어, 그사이 node 가 쓴 키를 지우지 않는다', { skip: !PYTHON && 'python 없음' }, async (t) => {
+  const s = sandbox(t);
+  fs.writeFileSync(s.file, JSON.stringify(ISSUE_KEYS));
+  const marker = path.join(s.dir, 'locked');
+  const holder = spawn(process.execPath, ['--input-type=module', '-e', `
+    import fs from 'node:fs';
+    const { updateSettingsFile } = await import(${JSON.stringify(SETTINGS_URL)});
+    updateSettingsFile(${JSON.stringify(s.file)}, (current) => {
+      fs.writeFileSync(${JSON.stringify(marker)}, '');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+      return { ...current, merge: { autoProceed: true } };
+    }, [{ scope: 'global-user-settings' }]);`], { env: s.env, stdio: ['ignore', 'ignore', 'inherit'] });
+  const holderExit = new Promise((resolve) => holder.on('exit', resolve));
+  while (!fs.existsSync(marker)) await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(await holderExit, 0);
+  const after = json(s.file);
+  assert.equal(after.merge.autoProceed, true);
+  assert.equal(after.runtime, 'python');
+  assert.deepEqual(after.worktree, ISSUE_KEYS.worktree);
+});
+
+test('gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 쓴다', { skip: (!PYTHON && 'python 없음') || (process.platform !== 'linux' && '소유자 판정은 Linux 만') }, (t) => {
+  const s = sandbox(t);
+  fs.writeFileSync(s.file, JSON.stringify(ISSUE_KEYS));
+  const dead = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout;
+  const lock = path.join(s.home, '.issue', 'locks', 'global-user-settings.lock');
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  fs.writeFileSync(lock, JSON.stringify({ version: 2, scope: 'global-user-settings', id: null, pid: Number(dead), thread: 0, host: os.hostname(), startToken: 'gone', token: 'dead-owner' }));
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8', timeout: 5000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(json(s.file).runtime, 'python');
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('gh_env.py 는 이 플러그인보다 새 schemaVersion 설정을 덮지 않는다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  const s = sandbox(t);
+  const newer = JSON.stringify({ ...ISSUE_KEYS, schemaVersion: 2 });
+  fs.writeFileSync(s.file, newer);
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /SETTINGS_SCHEMA_NEWER/);
+  assert.equal(fs.readFileSync(s.file, 'utf8'), newer);
+});
+
+/** mkdir 를 감싸, 폴백이 "없음" 을 확인한 뒤 쓰기 전에 다른 프로세스가 설정을 만든 상황을 만든다. */
+function racingMkdir(bin, file, content) {
+  const real = fs.readlinkSync(path.join(bin, 'mkdir'));
+  fs.rmSync(path.join(bin, 'mkdir'));
+  fs.writeFileSync(path.join(bin, 'mkdir'), `#!${fs.readlinkSync(path.join(bin, 'sh'))}\n"${real}" "$@"\n[ -f "${file}" ] || cat > "${file}" <<'EOF'\n${content}\nEOF\n`);
+  fs.chmodSync(path.join(bin, 'mkdir'), 0o755);
+}
+
+test('gh-env.sh 폴백은 "없음" 확인 뒤 다른 프로세스가 만든 설정을 덮지 않는다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
+  const s = sandbox(t);
+  fs.rmSync(path.dirname(s.file), { recursive: true });
+  const bin = fallbackPath(s.dir);
+  const theirs = JSON.stringify(ISSUE_KEYS);
+  racingMkdir(bin, s.file, theirs);
+  const r = spawnSync(path.join(bin, 'sh'), [path.join(DIR, 'gh-env.sh'), 'detect'], { env: { HOME: s.home, PATH: bin }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(s.file, 'utf8').trim(), theirs);
+  assert.deepEqual(fs.readdirSync(path.dirname(s.file)).filter((name) => name.endsWith('.tmp')), []);
+});
+
+test('gh-env.sh 폴백의 legacy 이관도 그사이 생긴 설정을 덮지 않는다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
+  const s = sandbox(t);
+  fs.rmSync(path.dirname(s.file), { recursive: true });
+  const legacy = path.join(s.home, '.issue-plugin', 'settings.json');
+  fs.mkdirSync(path.dirname(legacy));
+  fs.writeFileSync(legacy, JSON.stringify({ runtime: 'legacy' }));
+  const bin = fallbackPath(s.dir);
+  const theirs = JSON.stringify(ISSUE_KEYS);
+  racingMkdir(bin, s.file, theirs);
+  const r = spawnSync(path.join(bin, 'sh'), [path.join(DIR, 'gh-env.sh'), 'detect'], { env: { HOME: s.home, PATH: bin }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(s.file, 'utf8').trim(), theirs);
+  assert.deepEqual(fs.readdirSync(path.dirname(s.file)).filter((name) => name.endsWith('.tmp')), []);
+});
+
+test('gh-env.sh 폴백의 legacy 이관은 설정이 없으면 그대로 옮긴다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
+  const s = sandbox(t);
+  fs.rmSync(path.dirname(s.file), { recursive: true });
+  const legacy = path.join(s.home, '.issue-plugin', 'settings.json');
+  fs.mkdirSync(path.dirname(legacy));
+  fs.writeFileSync(legacy, JSON.stringify(ISSUE_KEYS));
+  const bin = fallbackPath(s.dir);
+  const r = spawnSync(path.join(bin, 'sh'), [path.join(DIR, 'gh-env.sh'), 'detect'], { env: { HOME: s.home, PATH: bin }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(s.file, 'utf8'), JSON.stringify(ISSUE_KEYS));
+});
+
+test('gh_env.py 가 쥔 설정 lock 을 node 는 살아 있는 소유자로 보고 기다린다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '소유자 판정 불가') }, (t) => {
+  const s = sandbox(t);
+  const probe = `const { withLocks } = await import(${JSON.stringify(pathToFileURL(path.join(DIR, 'issue-lock.mjs')).href)});
+try { withLocks([{ scope: 'global-user-settings' }], () => {}, { timeoutMs: 300 }); console.log('acquired'); } catch (e) { console.log(e.code, e.ownerState); }`;
+  const r = spawnSync(PYTHON, ['-c', `
+import subprocess, sys
+sys.argv = ["gh_env.py"]
+import gh_env
+with gh_env.settings_lock():
+    print(subprocess.run([${JSON.stringify(process.execPath)}, "--input-type=module", "-e", ${JSON.stringify(probe)}], capture_output=True, text=True).stdout.strip())
+`], { cwd: DIR, env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'LOCK_TIMEOUT alive');
+  assert.equal(fs.existsSync(path.join(s.home, '.issue', 'locks', 'global-user-settings.lock')), false);
 });
