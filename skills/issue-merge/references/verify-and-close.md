@@ -25,6 +25,18 @@ gh pr edit <PR> --body-file /tmp/pr-body.md
 gh pr view <PR> --json body -q .body | grep -icE '(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]+'   # 0 이어야 한다
 ```
 
+`merge` 는 gh 를 부르기 전에 merge 방식별로 GitHub 이 닫기 문구를 읽는 곳을 모두 검사한다. 하나라도 걸리면 `AUTO_CLOSE_TRIGGER_REMAINS`(exit 3)로 멈추고 `triggerSources` 에 출처와 이슈 번호를 남긴다.
+
+| 출처 | squash | merge | rebase | 이유 |
+| --- | :-: | :-: | :-: | --- |
+| PR 제목 (`title`) | 검사 | 검사 | - | squash 커밋 제목과 merge 커밋 본문의 기본값이다. rebase 는 커밋만 옮긴다 |
+| PR 본문 (`body`) | 검사 | 검사 | 검사 | GitHub 은 방식과 무관하게 PR 본문 문구로 이슈를 닫는다. squash·merge 메시지 설정이 본문일 수도 있다 |
+| 커밋 메시지 (`commits`) | 검사 | 검사 | 검사 | squash 기본 본문이 커밋 메시지 목록이고, merge·rebase 는 커밋이 그대로 기본 브랜치에 들어간다 |
+| 수동 연결 (`linked`) | 검사 | 검사 | 검사 | PR 의 Development 에 연결한 이슈는 문구 없이도 닫힌다. `closingIssuesReferences` 로 읽는다 |
+
+GitHub 이 스스로 붙이는 부분(squash 제목 끝의 `(#PR)`, `Merge pull request #PR from <브랜치>`)에는 닫기 동사가 없어 따로 막을 것이 없다.
+커밋 메시지에서 걸리면 커밋을 고쳐야 하므로 head 가 바뀐다. 다시 검사하고 그 PR 승인을 다시 받는다. 수동 연결은 PR 화면의 Development 에서 끊는다.
+
 - **PR 본문 수정은 허용된다.** 이 스킬의 non-goal 은 "이슈 본문 수정"이며 PR 본문은 여기에 해당하지 않는다.
 - 권한이 없거나 수정이 실패하면 merge 를 멈추고 사용자에게 알린다. 자동 close 를 사후 수용하지 않는다.
 - 이미 자동 close 된 뒤에 발견했다면 6절의 사후 처리를 따른다.
@@ -117,19 +129,21 @@ node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method 
 - `--method` 는 저장소의 기존 관행을 따른다. `git log --merges -5` 로 확인한다. 기본은 `squash`.
 - `--delete-branch` 를 붙이지 않는다. 원격 작업 브랜치는 7단계 `cleanup` 이 안전 조건을 확인한 뒤 지운다.
 
-merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. 아무것도 바꾸지 않은 상태다.
+merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. `MERGE_QUEUED` 말고는 아무것도 바꾸지 않은 상태다.
 
 | holdCode | 뜻 | 다음 행동 |
 | --- | --- | --- |
 | `MERGE_APPROVAL_REQUIRED` | 이 PR·head 를 허가하는 레코드가 없다. `rejected` 에 거른 레코드와 사유가 있다 | 승인을 받았으면 `approve` 로 기록한다. 받지 않았으면 묻는다 |
 | `PREFLIGHT_NOT_CLEAN` | 바뀐 base 와 합치면 충돌한다 | 아래 `conflict` 와 같다 |
-| `STALE_BASE` | base 가 바뀌었는데 새 base 로 합쳐 보지 못했다 | `preflight` 를 다시 돌린다 |
+| `STALE_BASE` | base 가 바뀌었는데 새 base 로 합쳐 보지 못했다. 또는 gh 가 준 base 와 `git ls-remote` 의 base 가 달라 방금 검증한 base 가 이미 낡았다(`remoteBase`) | `preflight` 를 다시 돌리고 다시 실행한다 |
 | `STALE_BASE_BRANCH` | 승인 뒤 PR 의 base 브랜치가 바뀌었다 | 새 base 로 다시 검사하고 그 PR 승인을 다시 받는다 |
 | `CI_NOT_SUCCESSFUL` | CI 가 성공·check 없음이 아니다. `ci: unavailable` 은 조회 실패다 | 계획에서 빼거나 CI 를 기다린다. 조회 실패를 통과로 보지 않는다 |
 | `STALE_CHECKS` | 승인 때 있던 check 가 하나라도 사라졌다 | 필수 check 정책을 확인하고 그 PR 승인을 다시 받는다 |
 | `AUTO_CLOSE_TRIGGER_REMAINS` | PR 본문에 자동 종료 문구가 생겼다 | 0절대로 지우고 다시 실행한다 |
 | `CRITIC_BLOCK` | 승인 기록의 critic 이 proceed 가 아니다 | 승인 기록부터 잘못됐다. 다시 검토한다 |
 | `PR_STATE_UNAVAILABLE` | PR 을 조회하지 못했다 | 잠시 뒤 다시 실행한다 |
+| `PR_NOT_OPEN` | PR 이 merge 되지 않은 채 닫혔다 | merge 하지 않는다. 계획에서 빼고 사유를 기록한다 |
+| `MERGE_QUEUED` | merge queue 에 들어갔고 아직 merge 되지 않았다. 이것만은 원격이 바뀐 상태다 | queue 가 끝난 뒤 같은 명령을 다시 실행한다. merge 됐으면 확인만 하고 완료한다 |
 
 merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 갈라 놓았으므로 다시 조사하지 않는다.
 
@@ -140,6 +154,43 @@ merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 �
 | `checks` | CI 가 실패했다 | **merge 하지 않는다.** 계획에서 빼고 사유를 기록한다 |
 | `approval` | 리뷰 승인이나 브랜치 보호 | 스크립트가 우회하지 않는다. 사용자에게 알린다 |
 | `state` | 이미 닫혔거나 merge 됨 | `gh pr view` 로 확인하고 정리 대상으로 넘긴다 |
+
+### merge 결과 확인
+
+`merge` 는 gh 가 성공해도 그것만 믿지 않는다. PR 을 다시 조회해 `MERGED` 이고 merge commit 이 조회될 때만 완료다(T60).
+
+| 출력 | exit | 뜻 | 다음 행동 |
+| --- | :-: | --- | --- |
+| `merged: true`, `mergeCommit` | 0 | merge commit 을 확인했고 Journal 에 기록했다 | 2절로 넘어간다 |
+| `merged: false`, `recoveryRequired: true`, `cause: not-observed` | 1 | merge 를 요청했지만 merge commit 과 함께 `MERGED` 로 보이지 않는다. merge 됐는지 모른다 | **완료로 보지 않는다.** 같은 `merge` 명령을 다시 실행한다. 통합 검증과 close 로 넘어가지 않는다 |
+
+- 같은 명령의 재실행은 PR 이 이미 `MERGED` 이고 head 가 승인한 head 면 `gh pr merge` 를 다시 부르지 않고 확인만 한다(`reconciled: true`). merge 직후 프로세스가 죽었을 때(T55)와 merge queue 가 끝난 뒤가 여기에 해당한다. 이미 merge 된 PR 을 로컬 reset 으로 되돌리지 않는다.
+- `baseAtMerge` 는 merge commit 이 실제로 올라간 base(squash·merge 는 첫 부모, rebase 는 옮긴 커밋 수만큼 거슬러 간 커밋)이고 `verifiedBase` 는 실행 직전에 검증한 base 다. `baseRaced: true` 면 그 사이 다른 merge 가 먼저 들어갔다. merge 는 이미 일어났으므로 2~3절 통합 검증이 실제 base 위에서 그 결과를 확인한다. 계산하지 못하면 `null` 이다.
+- `issueAutoClosed: true` 면 0절을 거쳤는데도 이슈가 닫혔다. 5절 "이미 자동으로 닫혀 있다면" 대로 처리한다.
+- `close` 도 PR 이 `MERGED` 이고 merge commit 이 조회될 때만 닫는다.
+
+### 로컬 강제 범위와 서버 측 강제 범위
+
+`merge` 출력의 `governance` 는 base 브랜치의 서버 측 보호를 조회한 결과다. 값은 `enabled`·`none`·`unknown` 이고, 조회 실패와 권한 부족은 `unknown` 이다. 설정을 대신 바꾸지 않는다.
+
+| 항목 | 조회 |
+| --- | --- |
+| `branchProtection` | `gh api repos/{owner}/{repo}/branches/<base>` 의 `protected` |
+| `rulesets` | `gh api repos/{owner}/{repo}/rules/branches/<base>` 에 적용 규칙이 있는지 |
+| `requiredUpToDate` | classic protection 의 `required_status_checks.strict`(관리자만 읽힌다) 또는 ruleset 의 `strict_required_status_checks_policy` |
+| `mergeQueue` | GraphQL `repository.mergeQueue(branch)` 또는 ruleset 의 `merge_queue` 규칙 |
+
+| 보장 | SAMSARA `merge` 가 강제 | 서버 측 보호에 맡김 |
+| --- | --- | --- |
+| head 고정 | 승인한 head 와 PR head 비교, `--match-head-commit`. GitHub 이 원자적으로 거부한다 | - |
+| base 고정 | 승인 뒤 base 가 바뀌면 새 base 로 다시 합쳐 보고, 실행 직전 `git ls-remote` 로 한 번 더 비교한다. merge 뒤 `baseAtMerge` 로 실제 base 를 확인한다 | head 와 달리 base 는 원자적으로 고정되지 않는다. 마지막 비교와 서버 merge 사이의 틈은 required up-to-date, merge queue, ruleset 만 닫는다 |
+| required checks·review | 승인 레코드의 checks digest 와 CI 판정 재계산 | 필수 check·필수 review·branch protection |
+| merge 순서 | 이슈 의존 순서, 증거, 리뷰, 승인, 누적 시뮬레이션(scheduler, ADR-014) | merge queue 의 merge group 검증과 서버 측 순서 |
+| 자동 종료 | 0절의 방식별 출처 검사, merge 뒤 이슈 상태 확인 | - |
+| merge 확인 | merge commit 조회, 미관측은 완료가 아님 | - |
+
+로컬 scheduler 는 원격 merge 의 전역 원자성을 주지 않는다. merge queue 가 켜진 저장소에서는 `gh pr merge` 가 PR 을 queue 에 넣는 데서 멈추고(`MERGE_QUEUED`), 순서와 merge group 검증은 GitHub 이 한다. queue 가 없는 저장소에서는 지금 흐름 그대로다.
+`requiredUpToDate`·`mergeQueue` 가 모두 `none`·`unknown` 인 저장소는 base 경쟁을 막는 서버 측 보장이 없다. 이때 남는 틈은 실행 직전 base 비교부터 서버 merge 까지이고, 그 결과는 `baseRaced` 와 통합 검증이 잡는다. 이 위험을 받아들일 수 없는 저장소는 required up-to-date 나 merge queue 를 켠다.
 
 **스크립트 merge 가 어떤 이유로 실패해도 `gh pr merge` 를 직접 호출하지 않는다.** 우회하면 head 고정과 승인한 head 결속이 함께 빠진다.
 일괄 승인한 PR 은 다음 PR 로 넘어갈 때 다시 묻지 않는다. 승인 시점 head 와 달라진 PR 만 `head-changed` 로 걸러 재승인한다.
@@ -275,7 +326,7 @@ git -C .issue/merge/base revert <merge commit>
 node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merge/16-21-53-64/verify/53-result.md
 ```
 
-`close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 `MERGED` 일 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
+`close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 merge commit 과 함께 `MERGED` 로 조회될 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
 통합 검증 통과 여부는 스크립트가 볼 수 없다. 통과한 것만 닫는 순서는 이 문서가 지킨다.
 
 `close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.

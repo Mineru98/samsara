@@ -72,7 +72,7 @@ function world() {
     pr: {
       number: 42, state: 'OPEN', headRefName: 'feat/7-x', baseRefName: 'main',
       headRefOid: git(wt, 'rev-parse', 'HEAD'), baseRefOid: git(repo, 'rev-parse', 'HEAD'),
-      title: 'feat: work', body: '작업 요약', commits: [], mergeCommit: null,
+      title: 'feat: work', body: '작업 요약', commits: [], mergeCommit: null, closingIssuesReferences: [],
     },
     checks: [{ name: 'test', bucket: 'pass' }],
     issueState: 'OPEN',

@@ -18,8 +18,8 @@ let BASE;
 const FAKE_GH = `#!/bin/sh
 echo "gh $*" >> "$FAKE_GH_LOG"
 case "$1 $2" in
-  "pr view") printf '%s\\n' "$FAKE_PR" ;;
-  "pr merge") if [ -n "$FAKE_MERGE_FAIL" ]; then echo "$FAKE_MERGE_FAIL" >&2; exit 1; fi ;;
+  "pr view") if [ -f "$FAKE_GH_LOG.merged" ]; then printf '%s\\n' "$FAKE_PR_MERGED"; else printf '%s\\n' "$FAKE_PR"; fi ;;
+  "pr merge") if [ -n "$FAKE_MERGE_FAIL" ]; then echo "$FAKE_MERGE_FAIL" >&2; exit 1; fi; touch "$FAKE_GH_LOG.merged" ;;
   "pr checks") echo '[{"name":"ci","bucket":"pass"}]' ;;
 esac
 exit 0
@@ -49,7 +49,8 @@ function env(ctx, pr, mergeFail = '') {
     ...process.env,
     PATH: `${ctx.bin}${path.delimiter}${process.env.PATH}`,
     FAKE_GH_LOG: ctx.log,
-    FAKE_PR: JSON.stringify({ headRefName: 'fix/7-x', baseRefName: 'main', ...pr }),
+    FAKE_PR: JSON.stringify({ state: 'OPEN', headRefName: 'fix/7-x', baseRefName: 'main', closingIssuesReferences: [], ...pr }),
+    FAKE_PR_MERGED: JSON.stringify({ headRefName: 'fix/7-x', baseRefName: 'main', closingIssuesReferences: [], ...pr, state: 'MERGED', mergeCommit: { oid: 'c'.repeat(40) } }),
     FAKE_MERGE_FAIL: mergeFail,
   };
 }
