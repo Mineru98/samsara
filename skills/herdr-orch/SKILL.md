@@ -246,9 +246,10 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 - MERGE 판정 이슈만 묶어 새 tab 을 연다. 이름 `#<N> #<M> merge: <각 이슈 요지>`, agent 이름 `merge-<N>-<M>`.
 - 첫 프롬프트는 사다리의 `PROMPT`(cc 는 `/issue-merge #<N> #<M>`, cx 는 `$issue-merge #<N> #<M>`, 번호 오름차순)다. `scripts/watch.sh --interval 15 merge-<N>-<M>` 으로 감시하고, 그동안 판정을 다시 돌릴 때는 `merge-candidates.py` 에 `--merging` 을 붙인다.
 - issue-merge 3단계 "후보 확정" 질문은 오케스트레이터가 답한다. tab 이 고른 대상이 `merge_issues` 와 정확히 같으면 "이대로 진행". preflight 가 이 질문 뒤에 돌더라도 충돌은 6단계 일괄 승인에서 다시 걸러지므로 기다리지 않는다(실측: #64 #66 #67 #70 #71). 다르면 "일부 제외" 로 판정 밖 이슈를 빼거나, 판정 대상이 빠졌으면 사용자에게 알린다(실측: #68 #82, tab 도 #55 를 스스로 뺐다).
-- issue-merge 6단계 "PR #X 를 merge 할까요?" 도 오케스트레이터가 답한다. 답하기 전에 직접 확인한다:
-  PR 이 `merge_issues` 에 있음 · tab 이 고정한 head = `gh pr view` 의 headRefOid = 워크트리 HEAD · `MERGEABLE`+`CLEAN` · tab 이 보고한 사전 통합 테스트 통과.
-  모두 맞으면 "merge 진행", 하나라도 다르면 답하지 않고 사용자에게 대신 묻는다(실측: PR #83 head 67d91ff).
+- issue-merge 6단계 일괄 승인 질문("위 표의 head 로 N개를 순서대로 merge 할까요?" · 전부 승인 / 일부만 승인 / 중단)도 오케스트레이터가 답한다. 답하기 전에 표의 PR 전부를 하나씩 직접 확인한다:
+  PR 이 `merge_issues` 에 있음 · 표의 head SHA(짧은 SHA, 접두 일치) = `gh pr view` 의 headRefOid = 워크트리 HEAD · `MERGEABLE`+`CLEAN` · 표의 preflight 가 `clean`/`resolved`, CI 가 `success`/`none`, critic 이 `proceed` · tab 이 보고한 사전 통합 테스트 통과.
+  전부 맞으면 "전부 승인". 하나라도 어긋나면 "전부 승인" 을 고르지 않는다. 어긋난 PR 이 `merge_issues` 밖이거나 head·`MERGEABLE`+`CLEAN`·표의 칸이 어긋난 것뿐이면 "일부만 승인" 을 고른 뒤 전부 맞는 PR 번호만 보내고, 뺀 PR 과 사유를 사용자에게 알린다. 전부 맞는 PR 이 0개면 답하지 않고 사용자에게 대신 묻는다. 통합 테스트가 실패했거나 보고가 없거나, `merge_issues` 의 PR 이 표에서 빠졌거나, 어긋난 원인을 가릴 수 없으면 답하지 않고 사용자에게 대신 묻는다(실측: PR #83 head 67d91ff).
+  merge 도중 `head-changed` 로 한 PR 의 재승인 질문이 오면 tab 이 새 head 로 preflight·CI·critic 을 다시 돌렸는지, 질문의 새 head = headRefOid = 워크트리 HEAD 인지를 포함해 같은 항목을 그 PR 하나에 대해 확인한다. 모두 맞으면 승인하고, 하나라도 어긋나면 답하지 않고 사용자에게 대신 묻는다.
 - issue-merge 7단계 "워크트리 정리" 도 오케스트레이터가 답한다. 대상 PR 이 모두 `MERGED` 이고 워크트리가 clean 이면 "전부 정리"(merge 한 이슈만). 맡지 않은 이슈의 워크트리(예: #55)까지 지우는 선택지는 고르지 않는다.
 - issue-merge 의 "보정 커밋 push" 승인도 오케스트레이터가 답한다. 답하기 전에 직접 확인한다:
   push 대상이 그 이슈의 작업 브랜치(`feat/·fix/·chore/<N>-…`)이고 `main`·작업 기준 브랜치가 아님 · force push 아님 ·
