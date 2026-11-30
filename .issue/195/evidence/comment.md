@@ -1,6 +1,6 @@
 ## 작업 요약
 
-[오케스트레이터 검토](https://github.com/Mineru98/samsara/issues/195#issuecomment-placeholder)에서 지적한 Grok Build 표시 문제를 보완했습니다.
+[오케스트레이터 검토](https://github.com/Mineru98/samsara/issues/195#issuecomment-7284687702)에서 지적한 Grok Build 표시 문제를 보완했습니다.
 Grok 은 SessionStart hook 의 표준 출력을 버리지만, 실패한 hook 의 stderr 첫 줄은 scrollback 에 한 줄로 남깁니다([Grok hooks 문서 · Hooks in the Status Row and Scrollback](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/10-hooks.md#hooks-in-the-status-row-and-scrollback)). Grok 이 지원하는 표시 경로는 이것 하나라서 이 경로를 씁니다.
 Grok 에서 실행될 때(`GROK_HOOK_EVENT` 가 있을 때)만, 안내가 필요하면 요약 한 줄을 stderr 로 내고 exit 1 로 끝냅니다. Grok 은 hook 실패를 무시하고 세션을 잇습니다. Claude Code·Codex 동작은 그대로입니다.
 한 줄에 담기지 않는 전체 설치 명령은 README 에 확인 방법 두 가지(스크립트 수동 실행, `settings.json` 의 `cli` 키)를 적었습니다.
