@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "issue": 209,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e81940875b3a8f4d184afb708251348348e85bce",
+  "reviewedSha": "ba9bb4ec5ba1805575105d96cc71780e3fd80cb9",
+  "coverage": {
+    "total_files": 8,
+    "reviewed_files": 8,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/commit-check.mjs",
+      "start_line": 252,
+      "end_line": 254,
+      "category": "bug",
+      "severity": "low",
+      "content": "1차 리뷰의 high 두 건(gitleaks exit 1 + 리포트 없음이 통과로 보고됨, -U0 diff 에서 '++ ' 추가 줄이 헤더로 오인돼 값이 path 로 노출)과 medium 접두사 지적은 ba9bb4e 에서 고쳐졌습니다. 이제 헤더는 'diff --git' 줄부터 첫 '@@' 전까지만 받고, gitleaks 는 리포트가 없거나 배열이 아니거나 exit 1 인데 검출이 없으면 ok:false 로 처리하며, git diff 에 --no-textconv --src-prefix=a/ --dst-prefix=b/ 가 붙었습니다. 회귀 테스트 3개를 더해 14개 테스트가 모두 통과하고, 두 사본은 바이트까지 같으며, capability bundle --check 도 45/45 일치합니다. 고친 줄에 남은 결함이 하나 있습니다(새로 생긴 것은 아님). core.quotePath=false 를 써도 git 은 '\"', '\\\\', 탭, 줄바꿈이 든 경로를 '+++ \"b/a\\\"b.txt\"' 처럼 따옴표로 감쌉니다. 그러면 file 이 '\"b/a\\\"b.txt\"' 로 남아 finding.path 가 scope.entries 경로와 맞지 않고, 253행의 Binary 정규식('and b/(.+) differ')도 맞지 않아 그 바이너리가 notScanned 에 빠집니다. 그 결과 status 는 clean-within-scanner-scope 인데 검사하지 않은 파일이 있다는 사실이 드러나지 않습니다. 재현: 빈 저장소에 'a\"b.txt'(ghp_ 토큰)와 'c\"d.bin'(바이너리)을 stage 하고 scanDiff 를 돌리면 path 가 '\"b/a\\\"b.txt\"' 로 나오고 binary 는 [] 입니다. 값은 새지 않습니다. 수정안: 따옴표로 감싼 경로를 C-style 로 풀어 쓰거나, 파일 경로는 listChanges(-z) 결과와 맞추세요."
+    },
+    {
+      "path": "skills/issue-start/scripts/commit-check.mjs",
+      "start_line": 27,
+      "end_line": 35,
+      "category": "bug",
+      "severity": "medium",
+      "content": "1차 지적이 아직 고쳐지지 않았습니다. pathTokens 는 '/' 가 없는 토큰을 모두 버리므로, 영향 범위에 백틱으로 적은 루트 파일(`README.md`, `package.json`, `Makefile` 등)이 basis.affected 에 들어가지 않습니다. 그래서 그 파일들은 in-scope 가 아니라 documentation/configuration 또는 out-of-scope 로 잘못 분류되고, 근거에는 'path type rule' 이 남습니다. 범위 분류에 쓰려면 확장자가 있는 파일명 같은 루트 경로도 받아야 합니다."
+    },
+    {
+      "path": "skills/issue-start/scripts/commit-check.mjs",
+      "start_line": 179,
+      "end_line": 184,
+      "category": "bug",
+      "severity": "low",
+      "content": "1차 지적이 그대로입니다. 영향 범위가 있어도 test/documentation 타입 규칙이 out-of-scope 판정보다 먼저 적용됩니다. 그래서 이슈와 무관한 모듈의 문서·테스트 변경(예: 루트 other.md)이 requiresApproval=false 로 지나가고, 완료 기준 (1) '영향 범위 밖 파일 → out-of-scope' 는 타입 규칙에 걸리지 않는 파일에만 성립합니다. 의도한 동작이라면 문서에 이 예외를 적고, 아니라면 affected 가 있을 때 test/documentation 도 승인 대상으로 두세요."
+    },
+    {
+      "path": "skills/issue-start/scripts/commit-check.mjs",
+      "start_line": 357,
+      "end_line": 359,
+      "category": "bug",
+      "severity": "low",
+      "content": "1차 지적이 그대로입니다. rename/copy 의 원래 경로 from 은 결과에 붙기만 하고 classifyPath 를 거치지 않습니다. 범위 밖 파일(lib/core.js)을 영향 범위 안(src/app/core.js)으로 옮기면 in-scope 하나로만 보고되어, 범위 밖 경로가 사라지는 변경을 승인 대상으로 잡지 못합니다."
+    },
+    {
+      "path": "skills/issue-end/scripts/commit-check.mjs",
+      "start_line": 27,
+      "end_line": 359,
+      "category": "bug",
+      "severity": "medium",
+      "content": "issue-start/scripts/commit-check.mjs 와 바이트까지 같은 사본입니다. ba9bb4e 의 high/medium 수정(gitleaks 오류 처리, 헤더 상태, diff 접두사·textconv 고정)은 이 사본에도 똑같이 들어갔습니다. 다만 위에서 남은 결함(따옴표 경로 252-254행, 루트 파일 영향 범위 27-35행, 타입 규칙 순서 179-184행, rename from 미분류 357-359행)도 똑같이 남아 있어, 고칠 때 두 사본과 bundle closure 해시를 함께 갱신해야 합니다."
+    },
+    {
+      "path": "skills/issue-start/scripts/commit-check.test.mjs",
+      "start_line": 204,
+      "end_line": 245,
+      "category": "test",
+      "severity": "low",
+      "content": "새 회귀 테스트는 1차 high/medium 결함을 실제로 재현합니다. '-- 토큰' 을 '++ 토큰' 으로 바꾼 diff, 리포트 없는 exit 1, mnemonicPrefix 를 다루며 모두 통과합니다. gitleaks 분기 가운데 남은 경우는 아직 테스트가 없습니다. exit 2 이상, exit 0 인데 리포트 없음, exit 1 + '[]' 리포트, 배열이 아닌 리포트입니다. 루트 파일 영향 범위, rename from, 따옴표로 감싼 경로도 테스트가 없습니다."
+    }
+  ]
+}

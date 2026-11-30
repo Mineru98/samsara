@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 221,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e81940875b3a8f4d184afb708251348348e85bce",
+  "reviewedSha": "a7280d6e28b286446232a705be48faa4a1311665",
+  "coverage": {
+    "total_files": 15,
+    "reviewed_files": 15,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-tracker.mjs",
+      "start_line": 213,
+      "end_line": 223,
+      "category": "bug",
+      "severity": "low",
+      "content": "GitHub issueLookup 은 `gh issue view` 를 쓰는데, gh 는 PR 번호에도 성공을 돌려준다(실측: `gh issue view 272 --json number,state` → {\"number\":272,\"state\":\"MERGED\"}). 그래서 `## 선행 이슈` 에 PR 번호를 잘못 적으면 missing 으로 잡히지 않고, isIssueDone 이 'MERGED' 를 끝난 것으로 보지 않아 dependencyGraph(issue-common.mjs:545-556)에서 영원히 open 노드가 된다. issue-create 는 이 번호를 writtenMissing 으로 막지 못하고, 후행은 계속 blocked 로 남는다. 응답의 state 가 MERGED 이거나 PR 인 경우(isPullRequest 등)는 missing(또는 별도 상태)으로 분류하는 편이 '없는 이슈 번호 검출' 목적에 맞다. 동일 코드가 issue-end/issue-merge/issue-start 사본에도 있다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-tracker.mjs",
+      "start_line": 518,
+      "end_line": 522,
+      "category": "bug",
+      "severity": "low",
+      "content": "Jira issueLookup 은 HTTP 404 를 무조건 { missing: true } 로 본다. Jira REST `GET /issue/{key}` 는 이슈가 없을 때뿐 아니라 조회 권한이 없을 때도 404 를 돌려준다(Jira 문서: 'the issue is not found or the user does not have permission to view it'). 권한 문제로 못 읽은 이슈가 unknown(조회 실패) 이 아니라 missing 으로 분류되어, issue-create 는 실제로 존재하는 선행을 '없는 이슈' 로 판정해 등록을 exit 2 로 막는다. 완료로 취급하지는 않으므로 수용 기준 3 은 지키지만, 분류가 틀린 차단이 생긴다. 동일 코드가 나머지 3개 사본에도 있다."
+    }
+  ]
+}

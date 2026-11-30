@@ -1,0 +1,39 @@
+# before — e819408 (feat/209-commit-scope-secret-check)
+
+$ git status --porcelain
+?? .issue/209/
+(exit 0)
+
+$ node skills/issue-start/scripts/issue-start.mjs commit-check 209
+✗ 알 수 없는 모드: commit-check
+Usage:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+(exit 1)
+
+$ node skills/issue-end/scripts/issue-end.mjs commit-check --issue 209
+Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|pure-tree|sync-base|status> [options]
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+(exit 1)
+
+$ grep -rn "commit-check\|scanner\|suspected-secret" skills/issue-start skills/issue-end
+(exit 1 — 1 이면 일치 없음)
+
+$ node skills/issue-start/scripts/issue-start.mjs guard   # 현재 커밋 전 검사는 이것뿐
+{
+  "ok": true,
+  "branch": "feat/209-commit-scope-secret-check",
+  "baseBranch": "main",
+  "issue": "209",
+  "checks": {
+    "isLinkedWorktree": true,
+    "notOnBaseBranch": true,
+    "branchHasIssueNumber": true,
+    "noClosingKeyword": true,
+    "noAttribution": true
+  },
+  "reason": null
+}
+(exit 0)

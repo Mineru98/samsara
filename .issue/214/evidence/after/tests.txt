@@ -1,0 +1,34 @@
+# HEAD 2a3f8b3
+exit=0 pass=13 fail=0 hooks/check-cli.test.mjs
+exit=0 pass=6 fail=0 scripts/agent-copies.test.mjs
+exit=0 pass=9 fail=0 scripts/attribution.test.mjs
+exit=0 pass=7 fail=0 scripts/build-phase-capability-bundle.test.mjs
+exit=0 pass=3 fail=0 scripts/check-shared.test.mjs
+exit=0 pass=43 fail=0 skills/herdr-orch/scripts/handle.test.mjs
+exit=0 pass=6 fail=0 skills/herdr-orch/scripts/watch-tab.test.mjs
+exit=0 pass=4 fail=0 skills/issue-create/scripts/attribution-cleanup.test.mjs
+exit=0 pass=10 fail=0 skills/issue-create/scripts/issue-create.test.mjs
+exit=0 pass=4 fail=0 skills/issue-merge/scripts/issue-merge-args.test.mjs
+exit=0 pass=5 fail=0 skills/issue-merge/scripts/issue-merge-ci.test.mjs
+exit=0 pass=13 fail=0 skills/issue-merge/scripts/issue-merge-cleanup.test.mjs
+exit=0 pass=7 fail=0 skills/issue-merge/scripts/issue-merge-head.test.mjs
+exit=0 pass=11 fail=0 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs
+exit=0 pass=8 fail=0 skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs
+exit=0 pass=5 fail=0 skills/issue-merge/scripts/issue-merge-preflight.test.mjs
+exit=0 pass=4 fail=0 skills/issue-merge/scripts/issue-merge-resolve.test.mjs
+exit=0 pass=19 fail=0 skills/issue-merge/scripts/issue-merge-resolver.test.mjs
+exit=0 pass=6 fail=0 skills/issue-merge/scripts/issue-unblocked.test.mjs
+exit=0 pass=10 fail=0 skills/issue-review/scripts/issue-review.test.mjs
+exit=0 pass=8 fail=0 skills/issue-start/scripts/issue-start-base.test.mjs
+exit=0 pass=8 fail=0 skills/issue-start/scripts/issue-start.test.mjs
+exit=0 pass=57 fail=0 skills/issue-version/scripts/issue-version.test.mjs
+exit=0 pass=8 fail=0 skills/issue-watch/scripts/watchdog.test.mjs
+exit=1 pass=4 fail=3 tools/issue-ontology/ontology.test.mjs
+
+$ sh scripts/check-shared.sh
+shared block: 4 copies match
+exit=0
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 43/43 match
+capability bundle: 3 copies match
+exit=0

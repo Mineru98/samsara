@@ -1,0 +1,22 @@
+$ node skills/issue-merge/scripts/issue-merge.mjs deps 221 222 223 99999   (JSON 요약)
+nodes=22 edges=50
+cycles=[]
+missing=[99999]
+unknown=[]
+ready=[196,198,214,221]
+blocked(222,223)=[{"number":222,"waitingOn":[210,205,212,213,214,215,221]},{"number":223,"waitingOn":[217,221]}]
+transitive[221]=[194]
+order=194,195,196,198,199,202,203,204,205,206,207,212,213,214,215,217,221,223,262,210,222,99999
+exit=2
+
+$ issue-create.mjs create --dry-run --body-file cycle.md ...
+✗ 선행·후행 의존이 순환한다: 새 이슈, #194, #221
+exit=2
+$ issue-create.mjs create --dry-run --body-file missing.md ...
+✗ 없는 이슈를 선행·후행으로 적었다: #99999
+exit=2
+$ issue-create.mjs create --dry-run --body-file ok.md ...
+DEPENDENCY_CHECK=ok
+아무것도 생성하지 않았다.
+VERSION_LABEL=version:0.3.16
+exit=0

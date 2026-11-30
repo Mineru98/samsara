@@ -269,7 +269,7 @@ export function detectRemote(root) {
  * 3 으로 알아낸 값은 2 에 적어 둔다. 다음 실행부터는 판별 비용이 사라진다.
  * 저장소 상태가 사용자 습관보다 우선이므로 4 는 3 이 아무것도 못 찾을 때만 쓴다.
  */
-export function detectBase(root, remote = 'origin', explicit) {
+export function detectBase(root, remote = 'origin', explicit, { persist = true } = {}) {
   if (explicit) return String(explicit).replace(new RegExp(`^${remote}/`), '');
 
   const recorded = readProjectSettings(root).git?.baseBranch;
@@ -289,10 +289,10 @@ export function detectBase(root, remote = 'origin', explicit) {
   }
 
   if (detected) {
-    recordBaseBranch(root, detected);
+    if (persist) recordBaseBranch(root, detected);
     return detected;
   }
-  return getDefaultBaseBranch() ?? 'main';
+  return getDefaultBaseBranch({ persist }) ?? 'main';
 }
 
 /**
@@ -676,7 +676,15 @@ export const SETTINGS_DIR = path.join(os.homedir(), '.issue');
 export const SETTINGS_PATH = path.join(SETTINGS_DIR, 'settings.json');
 export const LEGACY_SETTINGS_PATH = path.join(os.homedir(), '.issue-plugin', 'settings.json');
 
-export function readIssueSettings() {
+/** persist: false 면 legacy 를 옮기지 않고 그 자리에서 읽는다. dry-run 이 홈 디렉터리를 바꾸지 않게 한다. */
+export function readIssueSettings({ persist = true } = {}) {
+  if (!persist && !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH)) {
+    try {
+      return JSON.parse(readFileSync(LEGACY_SETTINGS_PATH, 'utf8'));
+    } catch {
+      return {};
+    }
+  }
   if (!existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH)) {
     try {
       mkdirSync(SETTINGS_DIR, { recursive: true });
@@ -765,8 +773,8 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
 }
 
 /** 사용자가 보통 쓰는 기본 브랜치. 미결정이면 null — 호출부가 1회만 물어야 한다. */
-export function getDefaultBaseBranch() {
-  const branch = readIssueSettings().git?.defaultBaseBranch;
+export function getDefaultBaseBranch(opts) {
+  const branch = readIssueSettings(opts).git?.defaultBaseBranch;
   return typeof branch === 'string' && branch ? branch : null;
 }
 
@@ -777,8 +785,8 @@ export function setDefaultBaseBranch(branch) {
 }
 
 /** 미결정이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다. */
-export function getWorktreeLayout() {
-  const layout = readIssueSettings().worktree?.layout;
+export function getWorktreeLayout(opts) {
+  const layout = readIssueSettings(opts).worktree?.layout;
   return WORKTREE_LAYOUTS.includes(layout) ? layout : null;
 }
 

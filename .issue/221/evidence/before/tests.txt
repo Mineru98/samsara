@@ -1,0 +1,13 @@
+$ node --test skills/issue-start/scripts/*.test.mjs skills/issue-merge/scripts/issue-unblocked.test.mjs skills/issue-create/scripts/issue-create.test.mjs
+✔ 이미지 증거 판별은 이미지 확장자만 true 다 (0.121249ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1783.633291
+
+$ sh scripts/check-shared.sh
+shared block: 4 copies match
