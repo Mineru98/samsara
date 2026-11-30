@@ -1,10 +1,11 @@
-// !!! SHARED FILE — 4 byte-identical copies !!!
-// copies: skills/issue-{create,end,merge,start}/scripts/issue-tracker.mjs
-// edit  : change every copy the same way
+// !!! SHARED MODULE — edit tools/shared/issue-tracker.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-tracker.mjs — issue-create / issue-start / issue-end / issue-merge 공용 프로바이더 계층.
  *
- * 네 스킬의 scripts/ 아래에 같은 사본이 있다. 하나를 고치면 나머지 사본도 똑같이 고친다.
+ * 원본은 tools/shared/issue-tracker.mjs 하나다. 각 스킬의 scripts/ 사본은 scripts/build-shared-modules.mjs 가 만든다.
+ * 사본을 직접 고치지 말고 원본을 고친 뒤 빌드를 다시 돌려라.
  *
  * ## 왜 축이 둘인가
  *

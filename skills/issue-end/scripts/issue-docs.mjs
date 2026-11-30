@@ -1,6 +1,6 @@
-// !!! SHARED FILE — 4 byte-identical copies !!!
-// copies: skills/issue-{create,end,merge,start}/scripts/issue-docs.mjs
-// edit  : change every copy the same way
+// !!! SHARED MODULE — edit tools/shared/issue-docs.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-docs.mjs — 선택적 문서 게시 대상.
  *

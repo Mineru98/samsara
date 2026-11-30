@@ -1,10 +1,10 @@
-// !!! SHARED FILE — 3 byte-identical copies !!!
-// copies: skills/issue-{end,merge,start}/scripts/issue-phase-contract.mjs
-// edit  : change every copy the same way
+// !!! SHARED MODULE — edit tools/shared/issue-phase-contract.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * Versioned machine-phase envelope and RFC 8785 JSON Canonicalization Scheme boundary.
  *
- * issue-start, issue-end and issue-merge carry identical copies. Change all three together.
+ * Source of truth: tools/shared/issue-phase-contract.mjs. Run scripts/build-shared-modules.mjs after changing it.
  * No runtime dependency beyond Node.js is used.
  */
 // allow: SIZE_OK — the dependency-free JSON parser and its phase boundary ship as one vendored module.

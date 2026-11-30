@@ -131,5 +131,5 @@ export JIRA_API_TOKEN='...'   # https://id.atlassian.com/manage-profile/security
 
 ## 참고
 
-- 구현: 각 스킬의 `scripts/issue-tracker.mjs`. 네 사본은 같은 내용이며 함께 고친다
+- 구현: `tools/shared/issue-tracker.mjs` (원본), 각 스킬의 `scripts/issue-tracker.mjs` (`node scripts/build-shared-modules.mjs` 가 만든 사본)
 - 워크트리 배치도 같은 파일의 `worktree.layout` 이 정한다. `issue-start/references/worktree.md` 참고

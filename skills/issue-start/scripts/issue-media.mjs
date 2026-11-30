@@ -1,10 +1,10 @@
-// !!! SHARED FILE — 4 byte-identical copies !!!
-// copies: skills/issue-{create,end,merge,start}/scripts/issue-media.mjs
-// edit  : change every copy the same way
+// !!! SHARED MODULE — edit tools/shared/issue-media.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-media.mjs — 이슈 이미지 링크 수집, 다운로드, 리포트 검증 공용 모듈.
  *
- * 네 스킬의 scripts/ 아래에 같은 사본이 있다. 하나를 고치면 나머지 사본도 똑같이 고친다.
+ * 원본은 tools/shared/issue-media.mjs 하나다. scripts/build-shared-modules.mjs 로 각 스킬에 배포한다.
  */
 import { spawnSync } from 'node:child_process';
 import {
