@@ -11,7 +11,9 @@ import { fileURLToPath } from 'node:url';
  * head-changed 로 분류돼야 한다. gh 는 argv 를 기록하는 가짜로 바꿔 끼운다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
-const INSPECTED = 'a'.repeat(40);
+// #206/#309: approve 가 base 와 head 를 실제로 합쳐 보므로 둘 다 저장소에 있는 커밋이어야 한다. setup 이 정한다.
+let INSPECTED;
+let BASE;
 
 const FAKE_GH = `#!/bin/sh
 echo "gh $*" >> "$FAKE_GH_LOG"
@@ -33,10 +35,14 @@ function setup() {
   mkdirSync(path.join(root, '.issue', '7', 'evidence'), { recursive: true });
   writeFileSync(path.join(root, '.issue', '7', 'evidence', 'comment.md'), '# report\n');
   spawnSync('git', ['init', '-q', '-b', 'main', root]);
+  const commit = (m) => {
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', m], { cwd: root });
+    return spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+  };
+  BASE = commit('base');
+  INSPECTED = commit('inspected');
   return { tmp, bin, root, log: path.join(tmp, 'gh.log'), cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
-
-const BASE = 'c'.repeat(40);
 
 function env(ctx, pr, mergeFail = '') {
   return {

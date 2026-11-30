@@ -84,14 +84,15 @@ function world() {
   const setPr = (patch) => setState({ pr: { ...JSON.parse(readFileSync(stateFile, 'utf8')).pr, ...patch } });
   writeFileSync(stateFile, JSON.stringify(state));
 
-  const env = { ...process.env, HOME: tmp, GH_STATE: stateFile, GH_LOG: log, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  const identity = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const env = { ...process.env, ...identity, HOME: tmp, GH_STATE: stateFile, GH_LOG: log, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   const cli = (...args) => {
     rmSync(log, { force: true });
     const r = spawnSync('node', [SCRIPT, ...args], { cwd: repo, env, encoding: 'utf8' });
     let json = null;
     try { json = JSON.parse(r.stdout); } catch { json = null; }
     const calls = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
-    return { code: r.status, json, stderr: r.stderr, calls };
+    return { code: r.status, json, stdout: r.stdout, stderr: r.stderr, calls };
   };
   const batch = (lines) => {
     const file = path.join(tmp, 'batch.txt');
@@ -418,6 +419,135 @@ test('승인 없는 cleanup 은 --branch 이름만 바꿔서 auto 판정을 빌�
     assert.equal(r.json.holdCode, 'CLEANUP_APPROVAL_REQUIRED');
     assert.deepEqual(r.json.askReasons, ['워크트리 브랜치가 --branch 와 다름']);
     assert.ok(existsSync(w.wt));
+  } finally {
+    w.done();
+  }
+});
+
+/* #309 항목을 #206 에서 함께 고친다. */
+
+test('cleanup --dry-run 도 워크트리 브랜치가 --branch 와 다르면 auto 가 아니다', () => {
+  const w = world();
+  try {
+    w.setPr({ state: 'MERGED' });
+    w.setState({ issueState: 'CLOSED' });
+    w.git(w.repo, 'branch', 'feat/8-done');
+    const dry = w.cli('cleanup', '--worktree', w.wt, '--branch', 'feat/8-done', '--dry-run');
+    assert.equal(dry.code, 0, dry.stderr);
+    assert.equal(dry.json.auto, false, 'dry-run 과 실행이 같은 판정을 낸다');
+    assert.ok(dry.json.askReasons.includes('워크트리 브랜치가 --branch 와 다름'), JSON.stringify(dry.json.askReasons));
+  } finally {
+    w.done();
+  }
+});
+
+test('T20 T58 preflight 를 본 뒤 승인 전에 base 가 움직여 충돌하면 approve 가 기록하지 않는다', () => {
+  const w = world();
+  try {
+    writeFileSync(path.join(w.wt, 'a.txt'), 'branch side\n');
+    w.git(w.wt, 'commit', '-q', '-am', 'branch edits a');
+    w.git(w.wt, 'push', '-q', 'origin', 'feat/7-x');
+    w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD') });
+    writeFileSync(path.join(w.repo, 'a.txt'), 'base side\n');
+    w.git(w.repo, 'commit', '-q', '-am', 'base edits a while user reads the table');
+    w.git(w.repo, 'push', '-q', 'origin', 'main');
+    w.setPr({ baseRefOid: w.git(w.repo, 'rev-parse', 'HEAD') });
+
+    const a = w.approveMerge();
+    assert.equal(a.code, HELD, JSON.stringify(a.json));
+    assert.deepEqual(a.json.refused, [{ pr: 42, refused: 'PREFLIGHT_NOT_CLEAN' }]);
+    const m = w.merge();
+    assert.equal(m.code, HELD);
+    assert.deepEqual(mutations(m.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('T21 승인 때 있던 check 일부만 사라져도 STALE_CHECKS 로 멈춘다', () => {
+  const w = world();
+  try {
+    w.setState({ checks: [{ name: 'test', bucket: 'pass' }, { name: 'lint', bucket: 'pass' }] });
+    assert.equal(w.approveMerge().code, 0);
+    w.setState({ checks: [{ name: 'test', bucket: 'pass' }] });
+    const r = w.merge();
+    assert.equal(r.code, HELD, r.stdout);
+    assert.equal(r.json.holdCode, 'STALE_CHECKS');
+    assert.deepEqual(mutations(r.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('approve 는 만료된 승인 레코드를 지운다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    const [file] = approvalFiles(w);
+    const { mac, ...body } = JSON.parse(readFileSync(file, 'utf8'));
+    const key = Buffer.from(readFileSync(path.join(w.commonDir, 'samsara', 'approval.key'), 'utf8').trim(), 'hex');
+    const expired = { ...body, expiresAt: new Date(Date.now() - 1000).toISOString() };
+    writeFileSync(file, JSON.stringify({ ...expired, mac: createHmac('sha256', key).update(canonicalJsonBytes(expired)).digest('hex') }));
+
+    assert.equal(w.cli('approve', '--operation', 'worktree-cleanup', '--worktree', w.wt).code, 0);
+    assert.equal(existsSync(file), false, '만료 레코드가 남아 있다');
+    assert.equal(approvalFiles(w).length, 1);
+  } finally {
+    w.done();
+  }
+});
+
+function conflictWorld() {
+  const w = world();
+  writeFileSync(path.join(w.wt, 'a.txt'), 'branch side\n');
+  w.git(w.wt, 'commit', '-q', '-am', 'branch edits a');
+  w.git(w.wt, 'push', '-q', 'origin', 'feat/7-x');
+  writeFileSync(path.join(w.repo, 'a.txt'), 'base side\n');
+  w.git(w.repo, 'commit', '-q', '-am', 'base edits a');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  const start = w.cli('resolve', '--worktree', w.wt);
+  assert.equal(start.json?.clean, false, start.stdout + start.stderr + start.code);
+  writeFileSync(path.join(w.wt, 'a.txt'), 'both sides\n');
+  const remoteHead = () => w.git(w.repo, 'ls-remote', 'origin', 'refs/heads/feat/7-x').split(/\s/)[0];
+  return { ...w, remoteHead };
+}
+
+test('resolve --continue --push 는 승인 레코드 없이 push 하지 않는다', () => {
+  const w = conflictWorld();
+  try {
+    const before = w.remoteHead();
+    const r = w.cli('resolve', '--worktree', w.wt, '--continue', '--push');
+    assert.equal(r.code, HELD, r.stdout + r.stderr);
+    assert.equal(r.json.holdCode, 'CONFLICT_PUSH_APPROVAL_REQUIRED');
+    assert.equal(w.remoteHead(), before);
+
+    const a = w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed');
+    assert.equal(a.code, 0, a.stdout + a.stderr);
+    const pushed = w.cli('resolve', '--worktree', w.wt, '--continue', '--push');
+    assert.equal(pushed.code, 0, pushed.stdout + pushed.stderr);
+    assert.equal(pushed.json.pushed, true);
+    assert.equal(w.remoteHead(), w.git(w.wt, 'rev-parse', 'HEAD'));
+    assert.equal(journal(w).find((op) => op.operationType === 'conflict-push').status, 'completed');
+  } finally {
+    w.done();
+  }
+});
+
+test('resolve push 승인 뒤 해소 내용이 바뀌거나 critic 이 proceed 가 아니면 push 하지 않는다', () => {
+  const w = conflictWorld();
+  try {
+    const before = w.remoteHead();
+    const revise = w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'revise');
+    assert.equal(revise.code, HELD);
+    assert.deepEqual(revise.json.refused.map((x) => x.refused), ['CRITIC_BLOCK']);
+
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+    writeFileSync(path.join(w.wt, 'a.txt'), 'changed after critic\n');
+    const r = w.cli('resolve', '--worktree', w.wt, '--continue', '--push');
+    assert.equal(r.code, HELD, r.stdout + r.stderr);
+    assert.equal(r.json.holdCode, 'CONFLICT_PUSH_APPROVAL_REQUIRED');
+    assert.deepEqual(r.json.rejected.map((x) => x.reason), ['other-content']);
+    assert.equal(w.remoteHead(), before);
   } finally {
     w.done();
   }

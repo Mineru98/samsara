@@ -79,6 +79,7 @@ node <skill>/scripts/issue-merge.mjs approve --operation pr-merge --batch-file .
 ```
 
 - `approve` 는 지금 상태를 다시 읽어 표와 같을 때만 기록한다. head 가 그새 바뀌었거나 CI·preflight·critic 이 통과가 아니면 그 PR 은 `refused` 에 사유(`STALE_HEAD` 등)와 함께 남고 exit 3 이다. 그 PR 만 다시 검사하고 다시 묻는다.
+- preflight 는 `approve` 가 기록하는 base 로 한 번 더 합쳐 본다. 표를 보는 사이 base 가 움직여 충돌하면 `PREFLIGHT_NOT_CLEAN`, 합쳐 보지 못하면 `STALE_BASE` 로 기록하지 않는다. 만료된 레코드는 `approve` 가 지운다.
 - 레코드는 12시간 뒤 만료된다. 하나의 레코드가 승인한 PR 전부의 merge 와, merge 된 뒤 그 이슈의 close 를 허가한다.
 - **사용자가 승인하지 않은 PR 을 approve 하지 않는다.** 레코드는 "사용자가 이 head 를 승인했다"는 기록이다.
 
@@ -125,7 +126,7 @@ merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. �
 | `STALE_BASE` | base 가 바뀌었는데 새 base 로 합쳐 보지 못했다 | `preflight` 를 다시 돌린다 |
 | `STALE_BASE_BRANCH` | 승인 뒤 PR 의 base 브랜치가 바뀌었다 | 새 base 로 다시 검사하고 그 PR 승인을 다시 받는다 |
 | `CI_NOT_SUCCESSFUL` | CI 가 성공·check 없음이 아니다. `ci: unavailable` 은 조회 실패다 | 계획에서 빼거나 CI 를 기다린다. 조회 실패를 통과로 보지 않는다 |
-| `STALE_CHECKS` | 승인 때 있던 check 가 사라졌다 | 필수 check 정책을 확인하고 그 PR 승인을 다시 받는다 |
+| `STALE_CHECKS` | 승인 때 있던 check 가 하나라도 사라졌다 | 필수 check 정책을 확인하고 그 PR 승인을 다시 받는다 |
 | `AUTO_CLOSE_TRIGGER_REMAINS` | PR 본문에 자동 종료 문구가 생겼다 | 0절대로 지우고 다시 실행한다 |
 | `CRITIC_BLOCK` | 승인 기록의 critic 이 proceed 가 아니다 | 승인 기록부터 잘못됐다. 다시 검토한다 |
 | `PR_STATE_UNAVAILABLE` | PR 을 조회하지 못했다 | 잠시 뒤 다시 실행한다 |

@@ -40,7 +40,7 @@ import { cmdResolver } from './issue-merge-resolver.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
-import { cmdApprove, findApproval, guarded, hold, mergeVerdict, readPr } from './issue-merge-guard.mjs';
+import { cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr } from './issue-merge-guard.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
 
@@ -48,13 +48,14 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
   preflight --branch <b> [--onto <commit>]
-  resolve --worktree <path> [--continue [--push] | --abort]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
   resolver runner [--set codex|claude]
   resolver ladder [--runner codex|claude]
   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
   approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
   close --issue <n> [--comment-file <f>]                                  merge 승인 레코드 필요
   unblocked --issue <n>
@@ -514,26 +515,14 @@ function cmdResolve(args) {
       }, null, 2));
       process.exit(1);
     }
-    // 추적 중인 파일만 담는다. 의미 충돌 수정·재생성한 생성물은 들어가고, 검사가 남긴 새 파일은 빠진다.
-    const add = git(['add', '-u'], { cwd: wt });
-    if (add.code !== 0) fail(`git add 실패: ${add.err}`);
-    const c = git(['commit', '--no-edit'], { cwd: wt });
-    // 해소 결과가 base 와 동일하면 커밋할 것이 없다. 실패가 아니다.
-    const nothing = /nothing to commit|no changes added/i.test(c.out + c.err);
-    if (c.code !== 0 && !nothing) fail(`커밋 실패: ${c.err || c.out}`);
-
-    let pushed = null;
     if (args.push) {
-      const p = git(['push', 'origin', `HEAD:refs/heads/${branch}`], { cwd: wt });
-      pushed = p.code === 0;
-      if (!pushed) {
-        console.log(JSON.stringify({ committed: true, worktree: wt, branch, pushed: false, reason: p.err || p.out }, null, 2));
-        process.exit(1);
-      }
+      continuePush(root, wt, branch);
+      return;
     }
+    commitResolution(wt);
     console.log(JSON.stringify({
-      committed: true, worktree: wt, branch, pushed, autoProceed: autoProceed(),
-      note: pushed === null ? '아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 --continue --push 로 올리세요.' : null,
+      committed: true, worktree: wt, branch, pushed: null, autoProceed: autoProceed(),
+      note: '아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요.',
     }, null, 2));
     return;
   }
@@ -583,6 +572,49 @@ function cmdResolve(args) {
     note: 'merge 를 진행 중 상태로 멈춰 두었습니다. 해소 후 --continue, 되돌리려면 --abort.',
   }, null, 2));
   process.exitCode = 1;
+}
+
+/** 추적 중인 파일만 담는다. 의미 충돌 수정·재생성한 생성물은 들어가고, 검사가 남긴 새 파일은 빠진다. */
+function commitResolution(wt) {
+  const add = git(['add', '-u'], { cwd: wt });
+  if (add.code !== 0) return `git add 실패: ${add.err}`;
+  const c = git(['commit', '--no-edit'], { cwd: wt });
+  // 해소 결과가 base 와 동일하면 커밋할 것이 없다. 실패가 아니다.
+  const nothing = /nothing to commit|no changes added/i.test(c.out + c.err);
+  return c.code !== 0 && !nothing ? `커밋 실패: ${c.err || c.out}` : null;
+}
+
+/** critic 이 본 해소 내용 그대로일 때만 커밋하고 push 한다. push 는 force 가 아니라서 원격이 앞서 있으면 거부된다. */
+function continuePush(root, wt, branch) {
+  const matches = (state) => (t) => {
+    if (t.worktree !== state?.worktree) return 'other-worktree';
+    if (t.branch !== branch) return 'other-branch';
+    if (t.expectedHeadSha !== state.expectedHeadSha || t.expectedMergeHead !== state.expectedMergeHead) return 'other-head';
+    return t.expectedDiffDigest === state.expectedDiffDigest || 'other-content';
+  };
+  const approval = findApproval(root, 'conflict-push', matches(conflictPushState(wt)));
+  if (!approval.target) hold('CONFLICT_PUSH_APPROVAL_REQUIRED', { committed: false, pushed: false, worktree: wt, branch, rejected: approval.rejected });
+  const issue = inferIssue(branch);
+  const outcome = guarded(root, {
+    locks: [...(issue ? [{ scope: 'issue', id: issue }] : []), { scope: 'worktree', id: wt }],
+    journal: { operationType: 'conflict-push', idempotencyKey: `conflict-push:${approval.target.expectedDiffDigest}`, issueId: issue, branch, worktreePath: approval.target.worktree },
+  }, () => (matches(conflictPushState(wt))(approval.target) === true ? null : { holdCode: 'CONFLICT_PUSH_APPROVAL_REQUIRED' }), () => {
+    const error = commitResolution(wt);
+    if (error) return { status: 'failed', update: { errorCode: 'COMMIT_FAILED', errorSummary: error }, result: { error } };
+    const p = git(['push', 'origin', `HEAD:refs/heads/${branch}`], { cwd: wt });
+    const head = git(['rev-parse', 'HEAD'], { cwd: wt }).out;
+    const remote = git(['ls-remote', 'origin', `refs/heads/${branch}`], { cwd: wt }).out.split(/\s/)[0] || null;
+    if (p.code === 0 && remote === head) return { status: 'completed', update: { headAfter: head }, result: { pushed: true } };
+    if (p.code !== 0 && remote !== head) return { status: 'failed', update: { errorCode: 'PUSH_FAILED', errorSummary: p.err || p.out }, result: { pushed: false, reason: p.err || p.out } };
+    return { status: 'recovery-required', update: { errorCode: 'PUSH_NOT_OBSERVED', observedState: { remote, head } }, result: { pushed: p.code === 0, reason: p.err || p.out || null } };
+  });
+  if (outcome.holdCode) hold(outcome.holdCode, { committed: false, pushed: false, worktree: wt, branch, approvalId: approval.record.approvalId });
+  if (outcome.result.error) fail(outcome.result.error);
+  console.log(JSON.stringify({
+    committed: true, worktree: wt, branch, pushed: outcome.result.pushed, autoProceed: autoProceed(),
+    approvalId: approval.record.approvalId, reason: outcome.result.reason ?? null, note: null,
+  }, null, 2));
+  if (!outcome.result.pushed) process.exit(1);
 }
 
 /* ------------------------------------------------------------------ merge */
@@ -859,6 +891,8 @@ function cleanupFacts(root, wt, branch) {
     !headSha && '작업 트리 HEAD 를 읽지 못함',
     dirty?.length && '미커밋 변경 있음',
     current && '현재 작업 중인 워크트리',
+    // 판정은 branch 인자로 이슈·PR 을 고른다. 워크트리가 그 브랜치가 아니면 남의 판정을 빌리게 된다.
+    branch && currentBranch(wt) !== branch && '워크트리 브랜치가 --branch 와 다름',
   ].filter(Boolean);
   const remote = remoteBranchFacts(root, branch, () => ({ pr, view }));
   askReasons.push(...remote.blockers.filter((reason) => !askReasons.includes(reason)));
@@ -899,8 +933,6 @@ function cmdCleanup(args) {
       return same ? null : { holdCode: 'CLEANUP_APPROVAL_MISMATCH' };
     }
     if (!existsSync(wt)) return { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: ['워크트리 경로가 없음'] } };
-    // dry-run 판정은 --branch 를 믿는다. 워크트리가 실제로 그 브랜치가 아니면 남의 판정으로 지우게 된다.
-    if (currentBranch(wt) !== branch) return { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: ['워크트리 브랜치가 --branch 와 다름'] } };
     const facts = cleanupFacts(root, wt, branch);
     return facts.auto ? null : { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: facts.askReasons } };
   }, () => {
@@ -968,7 +1000,7 @@ const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status',
 
 // 되돌리기 어려운 서브커맨드는 받는 옵션만 허용한다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
 const ALLOWED_OPTIONS = {
-  approve: ['operation', 'batch-file', 'worktree', 'branch'],
+  approve: ['operation', 'batch-file', 'worktree', 'branch', 'critic'],
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status'],
   cleanup: ['worktree', 'branch', 'force', 'dry-run'],
