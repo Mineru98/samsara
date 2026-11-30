@@ -99,7 +99,8 @@ test('T31: amend 뒤 branch push 는 held 로 멈추고 원격 history 를 바�
   assert.equal(result.holdCode, 'REMOTE_HISTORY_REWRITE');
   assert.equal(result.remoteSha, f.impl);
   assert.deepEqual(result.revalidate, [...REWRITE_REVALIDATE]);
-  assert.equal(result.forcePushCommand, `git push --force-with-lease=refs/heads/${BRANCH}:${f.impl} origin HEAD:refs/heads/${BRANCH}`);
+  assert.equal(result.forcePushCommand, `'git' 'push' '--force-with-lease=refs/heads/${BRANCH}:${f.impl}' 'origin' 'HEAD:refs/heads/${BRANCH}'`);
+  assert.deepEqual(result.remoteOnlyCommits.map((line) => line.split(' ')[0]), [f.impl]);
   assert.equal(f.remoteHead(), f.impl, 'remote untouched');
 });
 
@@ -114,6 +115,22 @@ test('다른 작업자가 올린 커밋을 덮어쓰게 되는 push 도 held 다
 
   const result = pushBranch(f.repo);
   assert.equal(result.holdCode, 'REMOTE_HISTORY_REWRITE');
+  assert.deepEqual(result.remoteOnlyCommits.map((line) => line.split(' ')[0]), [theirs]);
+  assert.equal(f.remoteHead(), theirs, 'remote untouched');
+});
+
+test('원격이 앞서 있기만 하면 force 명령 없이 REMOTE_AHEAD 로 멈춘다', (t) => {
+  const f = fixture(t);
+  assert.equal(pushBranch(f.repo).pushed, true);
+  const other = path.join(f.tmp, 'other');
+  f.git(f.tmp, 'clone', '-q', '-b', BRANCH, f.remote, other);
+  const theirs = f.commit(other, 'theirs.js', '1\n', 'theirs');
+  f.git(other, 'push', '-q', 'origin', BRANCH);
+
+  const result = pushBranch(f.repo);
+  assert.equal(result.held, true);
+  assert.equal(result.holdCode, 'REMOTE_AHEAD');
+  assert.equal(result.forcePushCommand, undefined);
   assert.equal(f.remoteHead(), theirs, 'remote untouched');
 });
 

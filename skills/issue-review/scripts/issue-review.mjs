@@ -196,7 +196,9 @@ function cmdCheck(opts) {
     console.log(`HISTORY=${history}`);
     if (history === 'rewritten' || history === 'unknown') {
       console.log(`REVALIDATE=${REWRITE_REVALIDATE.join(',')}`);
-      fail('리뷰한 커밋이 지금 브랜치의 조상이 아니다(rebase·amend 같은 history rewrite). 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다', 4);
+      fail(history === 'rewritten'
+        ? '리뷰한 커밋이 지금 브랜치의 조상이 아니다(rebase·amend 같은 history rewrite). 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다'
+        : '리뷰한 커밋을 이 저장소에서 찾지 못해 history 를 확인하지 못했다. 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다', 4);
     }
     fail('리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다', 4);
   }

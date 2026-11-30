@@ -141,7 +141,9 @@ node <skill>/scripts/issue-start.mjs evidence-mirror {issue_number} --push
 `branch-push` 가 exit 3(`REMOTE_HISTORY_REWRITE`)이면 push 하지 않은 것이다. rebase·amend 로 원격 브랜치 head 가
 로컬 HEAD 의 조상이 아니게 됐거나, 원격에 로컬에 없는 커밋이 올라왔다. **스스로 force push 하지 않는다.**
 AskUserQuestion 으로 묻고, 사용자가 승인하면 출력의 `forcePushCommand`(직접 확인한 원격 SHA 를 명시한 lease)를
-실행한 뒤 `revalidate` 의 review·증거·PR head·merge 승인·CI 를 다시 검증한다. 원격 커밋이 원인이면 먼저 받아서 합친다.
+실행한 뒤 `revalidate` 의 review·증거·PR head·merge 승인·CI 를 다시 검증한다. `remoteOnlyCommits` 가 force push 로 사라질
+커밋이다. 그중 다른 작업자의 커밋이 있으면 force push 하지 말고 먼저 받아서 합친다. holdCode 가 `REMOTE_AHEAD` 면 원격이 앞서
+있을 뿐이라 force 명령을 내지 않는다. 받아 온 뒤 다시 실행한다.
 
 `evidence-mirror` 는 임시 detached 워크트리에서 기본 브랜치 사본을 만들고 증거만 담은 커밋을 얹는다. **현재 워크트리는 건드리지 않는다.**
 
