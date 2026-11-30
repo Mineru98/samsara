@@ -1,5 +1,5 @@
 /**
- * worktree-provider.mjs — Worktree Provider 계약과 Native Git 구현.
+ * worktree-provider.mjs — Worktree Provider 계약과 Native Git·Worktrunk 구현.
  *
  * Provider 는 승인된 계획을 실행하고 구조화된 결과를 돌려준다. 브랜치 이름·경로·배치 같은
  * 정책 결정, 사람이 읽는 출력, exit code 는 스킬 경계(issue-start.mjs)의 몫이다.
@@ -8,23 +8,32 @@
  *   creationMode   existing-worktree | local-branch | remote-branch | new-branch
  *   status         ok | failed
  *
- * Worktrunk(`wt`)는 아직 판정부만 있다. 어떤 버전이 무엇을 지원하는지는
- * docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이 근거다.
+ * 두 Provider 는 생성·제거의 공통 단계(받아오기, 기대 SHA 해석, postcondition)를 공유하고
+ * 실제로 만들고 지우는 명령만 다르다. postcondition 은 언제나 Native Git 출력으로 확인한다.
+ * Worktrunk 판정 근거는 docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이다.
  */
-import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
 
 export const PROVIDER_NATIVE = 'native';
+export const PROVIDER_WORKTRUNK = 'worktrunk';
 
 export const CREATION_MODES = ['existing-worktree', 'local-branch', 'remote-branch', 'new-branch'];
 
+/** 실제 경로. 이미 지워진 경로는 부모를 실제 경로로 풀어 같은 위치가 같은 문자열이 되게 한다. */
 function canonical(p) {
   const abs = path.resolve(p);
   try {
     return realpathSync(abs);
   } catch {
-    return abs;
+    try {
+      return path.join(realpathSync(path.dirname(abs)), path.basename(abs));
+    } catch {
+      return abs;
+    }
   }
 }
 
@@ -32,6 +41,16 @@ function canonical(p) {
 const occupied = (p) => Boolean(lstatSync(p, { throwIfNoEntry: false }));
 
 const refExists = (root, ref) => git(['show-ref', '--verify', '--quiet', ref], { cwd: root }).code === 0;
+
+const revParse = (cwd, rev) => {
+  const r = git(['rev-parse', '--verify', '--quiet', `${rev}^{commit}`], { cwd });
+  return r.code === 0 ? r.out : null;
+};
+
+const commonDir = (cwd) => {
+  const r = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd });
+  return r.code === 0 ? canonical(r.out) : null;
+};
 
 /** `git worktree list --porcelain -z` 를 항목 배열로. 경로에 개행이 있어도 깨지지 않는다. */
 export function parseWorktreeList(raw) {
@@ -100,177 +119,261 @@ function resolveMode(root, remote, branch) {
   return 'new-branch';
 }
 
+/** 생성 모드별로 새 워크트리 HEAD 가 가리켜야 할 커밋. 신규 브랜치는 이 SHA 가 기대 base SHA 다. */
+const START_REF = {
+  'new-branch': ({ remote, baseRef }) => `${remote}/${baseRef}`,
+  'remote-branch': ({ remote, branch }) => `${remote}/${branch}`,
+  'local-branch': ({ branch }) => `refs/heads/${branch}`,
+};
+
 /**
  * 무엇을 만들지 정한다. 읽기만 한다.
  * 기존 워크트리가 있으면 요청 경로가 달라도 그 워크트리를 쓴다.
  * `pathExists` 는 `create` 가 PATH_EXISTS 로 멈출 상태인지다. `create` 는 실행 직전에 다시 확인한다.
  */
-function planCreate({ repositoryRoot, remote, branch, baseRef, worktreePath }) {
-  const existing = list({ repositoryRoot }).find((e) => e.branch === branch) ?? null;
-  return {
-    provider: PROVIDER_NATIVE,
-    repositoryRoot,
-    remote,
-    branch,
-    baseRef,
-    worktreePath,
-    existingPath: existing?.path ?? null,
-    pathExists: !existing && occupied(worktreePath),
-    creationMode: existing ? 'existing-worktree' : resolveMode(repositoryRoot, remote, branch),
+function planCreateWith(provider) {
+  return ({ repositoryRoot, remote, branch, baseRef, worktreePath }) => {
+    const existing = list({ repositoryRoot }).find((e) => e.branch === branch) ?? null;
+    return {
+      provider,
+      repositoryRoot,
+      remote,
+      branch,
+      baseRef,
+      worktreePath,
+      existingPath: existing?.path ?? null,
+      pathExists: !existing && occupied(worktreePath),
+      creationMode: existing ? 'existing-worktree' : resolveMode(repositoryRoot, remote, branch),
+    };
   };
 }
 
 /**
- * 계획을 실행한다. 원격을 받아온 뒤 생성 모드를 다시 판정하고, `beforeCreate` 를 부른 다음 만든다.
- * 받아오기 실패는 로컬 브랜치를 쓸 때만 `warnings` 로 낮춘다. 나머지 모드는 원격 기준이 필요하다.
- * `beforeCreate(resolved)` 는 디렉터리·브랜치를 만들기 직전에 스킬 정책을 끼워 넣는 자리다.
+ * 생성 결과를 Native Git 출력으로 확인한다(설계 10.8, 14.6). 어긋난 항목을 문장으로 돌려준다.
+ * 같은 저장소, 실제 경로 등록, 브랜치, detached 아님, HEAD, remote-branch 의 upstream 을 본다.
+ * expectedSha 가 null 이면(기존 워크트리 재사용) HEAD 는 비교하지 않는다. 재사용은 기준 SHA 를 가정하지 않는다.
  */
-function create(plan, { beforeCreate } = {}) {
-  const { repositoryRoot: root, remote, branch, baseRef } = plan;
-  const requestedBaseRef = `${remote}/${baseRef}`;
-  const result = (fields) => ({
-    provider: PROVIDER_NATIVE,
-    branch,
-    path: plan.worktreePath,
-    requestedBaseRef,
-    headSha: null,
-    creationMode: plan.creationMode,
-    created: false,
-    reused: false,
-    verified: false,
-    status: 'failed',
-    errorCode: null,
-    detail: null,
-    warnings: [],
-    ...fields,
-  });
+function postconditionProblems(root, { remote, branch, creationMode, expectedSha }, target) {
+  const entry = findEntry(root, target);
+  if (!entry) return { entry, problems: [`${target} 가 이 저장소의 워크트리로 등록되지 않았다`] };
+  const problems = [];
+  if (entry.detached || entry.branch !== branch) problems.push(`브랜치 ${branch} 가 아니라 ${entry.branch ?? 'detached HEAD'} 다`);
+  if (!entry.head) problems.push('HEAD 를 읽지 못했다');
+  else if (expectedSha && entry.head !== expectedSha) problems.push(`HEAD ${entry.head} 가 기대 SHA ${expectedSha} 와 다르다`);
+  if (commonDir(entry.path) !== commonDir(root)) problems.push(`${entry.path} 가 다른 저장소를 가리킨다`);
+  if (creationMode === 'remote-branch') {
+    const upstream = ['remote', 'merge'].map((key) => git(['config', '--get', `branch.${branch}.${key}`], { cwd: root }).out);
+    if (upstream[0] !== remote || upstream[1] !== `refs/heads/${branch}`) {
+      problems.push(`upstream 이 ${remote}/${branch} 가 아니다 (${upstream.filter(Boolean).join(' ') || '없음'})`);
+    }
+  }
+  return { entry, problems };
+}
 
-  const verify = (target, fields) => {
-    const entry = findEntry(root, target);
-    const ok = Boolean(entry && entry.branch === branch && !entry.detached && entry.head);
-    if (!ok) {
+/** 실패 뒤 실제 상태를 다시 본다. 브랜치·워크트리·경로 중 하나라도 생겼거나 모르면 복구 대상이다. */
+function leftovers(root, { branch, worktreePath, creationMode }) {
+  try {
+    const branchCreated = creationMode !== 'local-branch' && refExists(root, `refs/heads/${branch}`);
+    return branchCreated || Boolean(findEntry(root, worktreePath)) || occupied(worktreePath);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * 계획을 실행하는 create 를 만든다. `add(resolved)` 만 Provider 마다 다르다.
+ * 원격을 받아온 뒤 생성 모드와 기대 SHA 를 다시 정하고, `beforeCreate(resolved)` 를 부른 다음 만든다.
+ * 받아오기 실패는 로컬 브랜치를 쓸 때만 `warnings` 로 낮춘다. 나머지 모드는 원격 기준이 필요하다.
+ * `beforeCreate` 는 디렉터리·브랜치를 만들기 직전에 스킬 정책을 끼워 넣는 자리다.
+ * 실행이 시작된 뒤의 실패는 다른 Provider 로 다시 시도하지 않는다. 남은 상태를 `recoveryRequired` 로 알린다.
+ */
+function createWith(provider, add) {
+  return (plan, { beforeCreate } = {}) => {
+    const { repositoryRoot: root, remote, branch, baseRef } = plan;
+    const result = (fields) => ({
+      provider,
+      branch,
+      path: plan.worktreePath,
+      requestedBaseRef: `${remote}/${baseRef}`,
+      expectedBaseSha: null,
+      headSha: null,
+      creationMode: plan.creationMode,
+      created: false,
+      reused: false,
+      verified: false,
+      status: 'failed',
+      errorCode: null,
+      detail: null,
+      recoveryRequired: false,
+      warnings: [],
+      ...fields,
+    });
+
+    const verify = (target, fields, expectedSha) => {
+      const { entry, problems } = postconditionProblems(root, { remote, branch, creationMode: fields.creationMode, expectedSha }, target);
+      if (problems.length) {
+        return result({
+          ...fields,
+          path: target,
+          errorCode: 'POSTCONDITION_FAILED',
+          detail: `워크트리 ${target}: ${problems.join('; ')}`,
+          recoveryRequired: Boolean(fields.created),
+        });
+      }
+      return result({ ...fields, path: entry.path, headSha: entry.head, verified: true, status: 'ok' });
+    };
+
+    if (plan.creationMode === 'existing-worktree') {
+      return verify(plan.existingPath, { reused: true, creationMode: 'existing-worktree' }, null);
+    }
+    if (occupied(plan.worktreePath)) {
+      return result({ errorCode: 'PATH_EXISTS', detail: `경로가 이미 존재한다: ${plan.worktreePath}` });
+    }
+
+    const fetchArgs = ['fetch', remote, baseRef, '--prune'];
+    const fetched = git(fetchArgs, { cwd: root });
+    const fetchError = fetched.code === 0 ? null : `git ${fetchArgs.join(' ')} 실패: ${fetched.err || fetched.out}`;
+    const creationMode = resolveMode(root, remote, branch);
+    if (fetchError && creationMode !== 'local-branch') {
+      return result({ creationMode, errorCode: 'FETCH_FAILED', detail: fetchError });
+    }
+    const warnings = fetchError ? [fetchError] : [];
+    const startRef = START_REF[creationMode](plan);
+    const expectedBaseSha = revParse(root, startRef);
+    if (!expectedBaseSha) {
+      return result({ creationMode, errorCode: 'BASE_UNRESOLVED', detail: `${startRef} 를 커밋으로 해석하지 못했다`, warnings });
+    }
+
+    const resolved = { ...plan, creationMode, expectedBaseSha };
+    beforeCreate?.(resolved);
+    mkdirSync(path.dirname(plan.worktreePath), { recursive: true });
+
+    const failure = add(resolved);
+    if (failure) {
       return result({
-        ...fields,
-        path: target,
-        errorCode: 'POSTCONDITION_FAILED',
-        detail: `워크트리 ${target} 가 브랜치 ${branch} 를 체크아웃한 상태로 확인되지 않습니다`,
+        creationMode, expectedBaseSha, ...failure, warnings, recoveryRequired: failure.errorCode === 'PROVIDER_TIMEOUT' || leftovers(root, resolved),
       });
     }
-    return result({ ...fields, path: entry.path, headSha: entry.head, verified: true, status: 'ok' });
+    return verify(plan.worktreePath, { creationMode, expectedBaseSha, created: true, warnings }, expectedBaseSha);
   };
+}
 
-  if (plan.creationMode === 'existing-worktree') {
-    return verify(plan.existingPath, { reused: true });
-  }
-  if (occupied(plan.worktreePath)) {
-    return result({ errorCode: 'PATH_EXISTS', detail: `경로가 이미 존재한다: ${plan.worktreePath}` });
-  }
-
-  const step = (args) => {
-    const r = git(args, { cwd: root });
-    return r.code === 0 ? null : `git ${args.join(' ')} 실패: ${r.err || r.out}`;
-  };
-  const fetchError = step(['fetch', remote, baseRef, '--prune']);
-  const creationMode = resolveMode(root, remote, branch);
-  if (fetchError && creationMode !== 'local-branch') {
-    return result({ errorCode: 'FETCH_FAILED', detail: fetchError });
-  }
-  const warnings = fetchError ? [fetchError] : [];
-
-  beforeCreate?.({ ...plan, creationMode });
-  mkdirSync(path.dirname(plan.worktreePath), { recursive: true });
-
-  const wt = plan.worktreePath;
-  const addArgs = {
+function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath: wt, creationMode }) {
+  const args = {
     'local-branch': ['worktree', 'add', wt, branch],
     'remote-branch': ['worktree', 'add', '--track', '-b', branch, wt, `${remote}/${branch}`],
-    'new-branch': ['worktree', 'add', '-b', branch, wt, requestedBaseRef],
+    'new-branch': ['worktree', 'add', '-b', branch, wt, `${remote}/${baseRef}`],
   }[creationMode];
-  const addError = step(addArgs);
-  if (addError) return result({ creationMode, errorCode: 'ADD_FAILED', detail: addError, warnings });
-
-  return verify(wt, { creationMode, created: true, warnings });
+  const r = git(args, { cwd: root });
+  return r.code === 0 ? null : { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${r.err || r.out}` };
 }
 
 /** 제거 가능 여부를 판정한다. 읽기만 한다. `blockers` 가 비어 있어야 remove 가 실행된다. */
-function planRemove({ repositoryRoot, worktreePath, expectedBranch, preserveBranch = true }) {
-  const entries = list({ repositoryRoot });
-  const entry = inspect({ repositoryRoot, worktreePath });
-  const blockers = [];
-  if (!entry) blockers.push('NOT_A_WORKTREE');
-  else {
-    if (entries[0] && canonical(entries[0].path) === canonical(entry.path)) blockers.push('MAIN_CHECKOUT');
-    if (expectedBranch && entry.branch !== expectedBranch) blockers.push('BRANCH_MISMATCH');
-    if (entry.dirty) blockers.push('DIRTY');
-    if (entry.locked) blockers.push('LOCKED');
-    // .issue/ 는 gitignore 대상이라 dirty 로 잡히지 않는데 git worktree remove 는 --force 없이도 지운다.
-    if (existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
-  }
-  return {
-    provider: PROVIDER_NATIVE,
-    repositoryRoot,
-    worktreePath: entry?.path ?? worktreePath,
-    branch: entry?.branch ?? null,
-    headSha: entry?.head ?? null,
-    preserveBranch,
-    blockers,
+function planRemoveWith(provider) {
+  return ({ repositoryRoot, worktreePath, expectedBranch, preserveBranch = true }) => {
+    const entries = list({ repositoryRoot });
+    const entry = inspect({ repositoryRoot, worktreePath });
+    const blockers = [];
+    if (!entry) blockers.push('NOT_A_WORKTREE');
+    else {
+      if (entries[0] && canonical(entries[0].path) === canonical(entry.path)) blockers.push('MAIN_CHECKOUT');
+      if (expectedBranch && entry.branch !== expectedBranch) blockers.push('BRANCH_MISMATCH');
+      if (entry.dirty) blockers.push('DIRTY');
+      if (entry.locked) blockers.push('LOCKED');
+      // .issue/ 는 gitignore 대상이라 dirty 로 잡히지 않는데 git worktree remove 는 --force 없이도 지운다.
+      if (existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
+      // detached 워크트리는 Native Git 영역이다(설계 14.10). Worktrunk 는 브랜치 이름으로만 지운다.
+      if (provider === PROVIDER_WORKTRUNK && !entry.branch) blockers.push('DETACHED_UNSUPPORTED');
+    }
+    return {
+      provider,
+      repositoryRoot,
+      worktreePath: entry?.path ?? worktreePath,
+      branch: entry?.branch ?? null,
+      headSha: entry?.head ?? null,
+      preserveBranch,
+      blockers,
+    };
   };
 }
 
-/** 깨끗하고 `.issue/` 자료가 없는 워크트리만 지운다(--force 없음). 브랜치는 preserveBranch 가 false 일 때만 `-d` 로 지운다. */
-function remove(plan) {
-  const { repositoryRoot: root, worktreePath, branch, preserveBranch } = plan;
-  const result = (fields) => ({
-    provider: PROVIDER_NATIVE,
-    worktreeRemoved: false,
-    branchDeleted: false,
-    verified: false,
-    status: 'failed',
-    errorCode: null,
-    detail: null,
-    warnings: [],
-    ...fields,
-  });
-  if (plan.blockers.length) return result({ errorCode: plan.blockers[0], detail: plan.blockers.join(',') });
+/**
+ * 깨끗하고 `.issue/` 자료가 없는 워크트리만 지운다. force 제거·prune 은 쓰지 않는다. `drop(plan)` 만 Provider 마다 다르다.
+ * 브랜치는 워크트리 제거와 분리된 단계로, preserveBranch 가 false 일 때만 `git branch -d` 로 지운다.
+ * preserveBranch 면 제거 뒤에도 브랜치가 남아 있어야 성공이다.
+ */
+function removeWith(provider, drop) {
+  return (plan) => {
+    const { repositoryRoot: root, worktreePath, branch, preserveBranch } = plan;
+    const result = (fields) => ({
+      provider,
+      worktreeRemoved: false,
+      branchDeleted: false,
+      verified: false,
+      status: 'failed',
+      errorCode: null,
+      detail: null,
+      recoveryRequired: false,
+      warnings: [],
+      ...fields,
+    });
+    if (plan.blockers.length) return result({ errorCode: plan.blockers[0], detail: plan.blockers.join(',') });
 
+    const failure = drop(plan);
+    const gone = () => !inspect({ repositoryRoot: root, worktreePath }) && !existsSync(worktreePath);
+    const branchLost = () => Boolean(branch) && !refExists(root, `refs/heads/${branch}`);
+    if (failure) {
+      // 실패해도 일부가 바뀌었을 수 있다. 등록·경로·브랜치가 실행 전 그대로일 때만 복구가 필요 없다.
+      // 시간 초과는 멈춘 뒤에도 하위 git 이 상태를 바꿀 수 있어 확정할 수 없다.
+      const untouched = failure.errorCode !== 'PROVIDER_TIMEOUT'
+        && Boolean(findEntry(root, worktreePath)) && existsSync(worktreePath) && !branchLost();
+      return result({ ...failure, worktreeRemoved: gone(), recoveryRequired: !untouched });
+    }
+
+    const warnings = [];
+    let branchDeleted = false;
+    if (!preserveBranch && branch) {
+      const deleted = git(['branch', '-d', branch], { cwd: root });
+      if (deleted.code === 0) branchDeleted = true;
+      else warnings.push(`브랜치 ${branch} 를 지우지 않았습니다: ${deleted.err || deleted.out}`);
+    }
+
+    const removed = gone();
+    const lost = branchLost();
+    const verified = removed && (preserveBranch ? !lost : (!branchDeleted || lost));
+    return result({
+      worktreeRemoved: removed,
+      branchDeleted,
+      verified,
+      status: verified ? 'ok' : 'failed',
+      errorCode: verified ? null : 'POSTCONDITION_FAILED',
+      detail: verified ? null : `제거 뒤 상태가 기대와 다르다 (워크트리 제거 ${removed}, 브랜치 ${branch ?? '-'} ${lost ? '없음' : '있음'})`,
+      recoveryRequired: !verified,
+      warnings,
+    });
+  };
+}
+
+function nativeDrop({ repositoryRoot: root, worktreePath }) {
   const removed = git(['worktree', 'remove', worktreePath], { cwd: root });
-  if (removed.code !== 0) return result({ errorCode: 'REMOVE_FAILED', detail: removed.err || removed.out });
-
-  const warnings = [];
-  let branchDeleted = false;
-  if (!preserveBranch && branch) {
-    const deleted = git(['branch', '-d', branch], { cwd: root });
-    if (deleted.code === 0) branchDeleted = true;
-    else warnings.push(`브랜치 ${branch} 를 지우지 않았습니다: ${deleted.err || deleted.out}`);
-  }
-
-  const gone = !inspect({ repositoryRoot: root, worktreePath }) && !existsSync(worktreePath);
-  const verified = gone && (!branchDeleted || !refExists(root, `refs/heads/${branch}`));
-  return result({
-    worktreeRemoved: gone,
-    branchDeleted,
-    verified,
-    status: verified ? 'ok' : 'failed',
-    errorCode: verified ? null : 'POSTCONDITION_FAILED',
-    warnings,
-  });
+  return removed.code === 0 ? null : { errorCode: 'REMOVE_FAILED', detail: removed.err || removed.out };
 }
 
 /** 저장소와 워크트리 목록이 Provider 가 다룰 수 있는 상태인지 본다. */
 function healthCheck({ repositoryRoot }) {
   const tool = detect();
-  const commonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repositoryRoot });
+  const gitCommonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repositoryRoot });
   const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: repositoryRoot });
   const problems = [];
   if (!tool.available) problems.push('GIT_UNAVAILABLE');
-  if (commonDir.code !== 0) problems.push('NOT_A_REPOSITORY');
+  if (gitCommonDir.code !== 0) problems.push('NOT_A_REPOSITORY');
   if (listed.code !== 0) problems.push('WORKTREE_LIST_FAILED');
   const entries = listed.code === 0 ? parseWorktreeList(listed.out) : [];
   return {
     provider: PROVIDER_NATIVE,
     ok: problems.length === 0,
     gitVersion: tool.version,
-    gitCommonDir: commonDir.code === 0 ? commonDir.out : null,
+    gitCommonDir: gitCommonDir.code === 0 ? gitCommonDir.out : null,
     prunable: entries.filter((e) => e.prunable).map((e) => e.path),
     problems,
   };
@@ -280,22 +383,29 @@ export const nativeGitProvider = Object.freeze({
   id: PROVIDER_NATIVE,
   detect,
   capabilities,
-  planCreate,
-  create,
+  planCreate: planCreateWith(PROVIDER_NATIVE),
+  create: createWith(PROVIDER_NATIVE, nativeAdd),
   list,
   inspect,
-  planRemove,
-  remove,
+  planRemove: planRemoveWith(PROVIDER_NATIVE),
+  remove: removeWith(PROVIDER_NATIVE, nativeDrop),
   healthCheck,
 });
 
-export const PROVIDER_WORKTRUNK = 'worktrunk';
+/* ------------------------------------------------------------------ Worktrunk */
 
 /** `switch --path` 가 v0.81.0 에 들어왔다. SAMSARA layout 경로를 지키려면 이 플래그가 필요하다. */
 export const WORKTRUNK_MIN_VERSION = '0.81.0';
 /** 실측한 가장 높은 버전. 이보다 새 버전은 항목을 unknown 으로 돌려준다. */
 export const WORKTRUNK_VERIFIED_THROUGH = '0.83.0';
 export const WORKTRUNK_LIST_JSON_SCHEMA = 2;
+const WORKTRUNK_TIMEOUT_MS = 120_000;
+/** 테스트가 시간 초과 경로를 짧게 재현하는 자리. 양의 정수 밀리초만 받고 기본값보다 늘릴 수는 없다. */
+const WORKTRUNK_TIMEOUT_ENV = 'SAMSARA_WORKTRUNK_TIMEOUT_MS';
+const timeoutFrom = (env) => (/^[1-9]\d*$/.test(env[WORKTRUNK_TIMEOUT_ENV] ?? '')
+  ? Math.min(Number(env[WORKTRUNK_TIMEOUT_ENV]), WORKTRUNK_TIMEOUT_MS)
+  : WORKTRUNK_TIMEOUT_MS);
+const WORKTRUNK_DEFAULT_COMMAND = process.platform === 'win32' ? 'git-wt' : 'wt';
 
 /**
  * WORKTRUNK_MIN_VERSION ~ WORKTRUNK_VERIFIED_THROUGH 에서 실측한 판정. 세 버전(0.81.0·0.82.0·0.83.0)의 결과가 같다.
@@ -322,6 +432,15 @@ const WORKTRUNK_VERIFIED = Object.freeze({
 
 export const WORKTRUNK_CAPABILITY_IDS = Object.freeze(Object.keys(WORKTRUNK_VERIFIED));
 
+/** 작업마다 Worktrunk 에 맡기기 전에 supported 여야 하는 항목. 하나라도 아니면 그 작업에 Worktrunk 를 쓰지 않는다. */
+export const WORKTRUNK_REQUIREMENTS = Object.freeze({
+  create: Object.freeze([
+    'worktreeCreation', 'existingBranchSwitch', 'remoteBranchHandling', 'customPath', 'baseRef',
+    'jsonOutput', 'hookSuppression', 'noDirectoryChange', 'exitCodeSemantics',
+  ]),
+  remove: Object.freeze(['preserveBranch', 'foregroundRemoval', 'hookSuppression', 'jsonOutput', 'exitCodeSemantics']),
+});
+
 function compareVersions(a, b) {
   const x = a.split('.').map(Number);
   const y = b.split('.').map(Number);
@@ -333,7 +452,7 @@ function compareVersions(a, b) {
  * 설치된 Worktrunk 를 찾고 버전을 판정한다. `<command> --version` 만 실행하므로 설정·저장소를 건드리지 않는다.
  * Windows 의 `wt` 는 Windows Terminal 이라 기본 명령이 `git-wt` 다.
  */
-function detectWorktrunk({ command = process.platform === 'win32' ? 'git-wt' : 'wt', env = process.env } = {}) {
+function detectWorktrunk({ command = WORKTRUNK_DEFAULT_COMMAND, env = process.env } = {}) {
   const r = run(command, ['--version'], { env, timeout: 5000 });
   const version = r.code === 0 ? r.out.match(/^(?:git-)?wt v?(\d+\.\d+\.\d+)\b/m)?.[1] ?? null : null;
   const result = (fields) => ({
@@ -382,22 +501,160 @@ function worktrunkCapabilities(detection) {
   };
 }
 
+const parseJson = (text) => {
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false, value: undefined };
+  }
+};
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
 /**
  * `wt list --format=json` 출력을 읽는다. 지원하는 스키마(2)의 envelope 만 정상으로 받는다.
  * 사용자 설정 `[list] json-schema = 1` 은 bare array 를 내므로 여기서 거른다.
  */
 export function parseWorktrunkListJson(text) {
-  let value;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return { status: 'failed', errorCode: 'JSON_PARSE_FAILED', schema: null, items: null };
-  }
-  const schema = value !== null && typeof value === 'object' && !Array.isArray(value) ? value.schema ?? null : null;
+  const parsed = parseJson(text);
+  if (!parsed.ok) return { status: 'failed', errorCode: 'JSON_PARSE_FAILED', schema: null, items: null };
+  const value = parsed.value;
+  const schema = isObject(value) ? value.schema ?? null : null;
   if (schema !== WORKTRUNK_LIST_JSON_SCHEMA || !Array.isArray(value.items)) {
     return { status: 'failed', errorCode: 'JSON_SCHEMA_UNSUPPORTED', schema, items: null };
   }
   return { status: 'ok', errorCode: null, schema, items: value.items };
+}
+
+/**
+ * `wt switch --format=json` 출력. v0.81.0~v0.83.0 은 `schema` 필드 없이 `{ action, branch, path, ... }` 객체를 낸다.
+ * 이 모양이 아니면 성공으로 보지 않는다. 사람이 읽는 출력은 해석하지 않는다.
+ */
+export function parseWorktrunkSwitchJson(text) {
+  const parsed = parseJson(text);
+  if (!parsed.ok) return { status: 'failed', errorCode: 'JSON_PARSE_FAILED', value: null };
+  const v = parsed.value;
+  const known = isObject(v) && !('schema' in v) && typeof v.action === 'string' && typeof v.branch === 'string' && typeof v.path === 'string';
+  return known ? { status: 'ok', errorCode: null, value: v } : { status: 'failed', errorCode: 'JSON_SCHEMA_UNSUPPORTED', value: null };
+}
+
+/** `wt remove --format=json` 출력. 같은 버전 범위에서 `{ kind, branch, path, branch_outcome }` 배열이다. */
+export function parseWorktrunkRemoveJson(text) {
+  const parsed = parseJson(text);
+  if (!parsed.ok) return { status: 'failed', errorCode: 'JSON_PARSE_FAILED', items: null };
+  const v = parsed.value;
+  const known = Array.isArray(v) && v.every((item) => isObject(item) && typeof item.kind === 'string' && typeof item.branch_outcome === 'string');
+  return known ? { status: 'ok', errorCode: null, items: v } : { status: 'failed', errorCode: 'JSON_SCHEMA_UNSUPPORTED', items: null };
+}
+
+/**
+ * 예측 가능한 실행 환경(설계 14.5). 사용자 설정 파일 대신 빈 설정 파일을 주고 `WORKTRUNK_*` 환경변수를 지운다.
+ * 경로·hook·브랜치 삭제는 매 호출의 플래그(`--path`, `--no-hooks`, `--no-delete-branch`)로 고정한다.
+ * 사용자의 Worktrunk 설정 파일은 읽지도 고치지도 않는다.
+ */
+function isolatedEnvironment(env) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'samsara-wt-'));
+  const config = path.join(dir, 'config.toml');
+  writeFileSync(config, '');
+  return {
+    dir,
+    config,
+    env: Object.fromEntries(Object.entries(env).filter(([key]) => !/^WORKTRUNK_/i.test(key))),
+  };
+}
+
+function runWorktrunk({ command, env, timeout }, args, cwd) {
+  let isolation;
+  try {
+    isolation = isolatedEnvironment(env);
+  } catch (error) {
+    return { errorCode: 'PROVIDER_ENV_UNPREDICTABLE', detail: `Worktrunk 격리 설정을 만들지 못했다: ${error.message}` };
+  }
+  try {
+    const r = spawnSync(command, ['--config', isolation.config, ...args], {
+      cwd, env: isolation.env, encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024,
+    });
+    const label = `${command} ${args.join(' ')}`;
+    if (r.error?.code === 'ETIMEDOUT') return { errorCode: 'PROVIDER_TIMEOUT', detail: `${label} 이 ${timeout}ms 안에 끝나지 않았다` };
+    if (r.error) return { errorCode: 'PROVIDER_EXEC_FAILED', detail: `${label} 실행 실패: ${r.error.message}` };
+    if (r.status !== 0) return { errorCode: 'PROVIDER_COMMAND_FAILED', detail: `${label} exit ${r.status ?? r.signal}: ${(r.stderr || '').trim()}` };
+    return { errorCode: null, out: r.stdout };
+  } finally {
+    rmSync(isolation.dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Worktrunk Provider. 생성·제거 명령만 `wt` 로 실행하고 계획·차단 판정·postcondition 은 native 와 같다.
+ * 신규 브랜치는 `--base <기대 SHA>` 로 만든다. 그래서 받아온 뒤 원격이 움직여도 다른 base 에서 만들지 않는다.
+ * 기존 워크트리 재사용은 `wt` 를 부르지 않고 Native Git 으로 확인만 한다.
+ */
+export function createWorktrunkProvider({ command = WORKTRUNK_DEFAULT_COMMAND, env = process.env, timeout = timeoutFrom(env) } = {}) {
+  const ctx = { command, env, timeout };
+  const wt = (args, cwd) => runWorktrunk(ctx, args, cwd);
+
+  const add = ({ repositoryRoot: root, branch, worktreePath, creationMode, expectedBaseSha }) => {
+    const target = creationMode === 'new-branch' ? ['--create', branch, '--base', expectedBaseSha] : [branch];
+    const r = wt(['switch', ...target, '--path', worktreePath, '--no-cd', '--no-hooks', '--format=json'], root);
+    if (r.errorCode) return r;
+    const parsed = parseWorktrunkSwitchJson(r.out);
+    if (parsed.status !== 'ok') return { errorCode: parsed.errorCode, detail: `wt switch 출력을 해석하지 못했다: ${r.out.slice(0, 200)}` };
+    const { action, branch: got, path: at } = parsed.value;
+    if (action !== 'created' || got !== branch || canonical(at) !== canonical(worktreePath)) {
+      return { errorCode: 'POSTCONDITION_FAILED', detail: `wt switch 가 다른 결과를 알렸다: action=${action} branch=${got} path=${at}` };
+    }
+    return null;
+  };
+
+  const drop = ({ repositoryRoot: root, worktreePath, branch }) => {
+    const r = wt(['remove', branch, '--no-delete-branch', '--foreground', '--no-hooks', '--format=json'], root);
+    if (r.errorCode) return r;
+    const parsed = parseWorktrunkRemoveJson(r.out);
+    if (parsed.status !== 'ok') return { errorCode: parsed.errorCode, detail: `wt remove 출력을 해석하지 못했다: ${r.out.slice(0, 200)}` };
+    const item = parsed.items.find((i) => i.kind === 'worktree' && i.branch === branch && typeof i.path === 'string' && canonical(i.path) === canonical(worktreePath));
+    if (!item) return { errorCode: 'POSTCONDITION_FAILED', detail: `wt remove 결과에 ${branch} (${worktreePath}) 가 없다` };
+    if (item.branch_outcome !== 'not_attempted') {
+      return { errorCode: 'POSTCONDITION_FAILED', detail: `wt remove 가 브랜치를 건드렸다: branch_outcome=${item.branch_outcome}` };
+    }
+    return null;
+  };
+
+  /** `wt list --format=json` 을 native 와 같은 항목 모양으로. 읽지 못하면 null 이다(빈 목록과 구분한다). 모르는 값은 null. */
+  const listWorktrees = ({ repositoryRoot }) => {
+    const r = wt(['list', '--format=json'], repositoryRoot);
+    if (r.errorCode) return null;
+    const parsed = parseWorktrunkListJson(r.out);
+    if (parsed.status !== 'ok') return null;
+    return parsed.items.filter((item) => isObject(item?.worktree)).map((item) => ({
+      path: item.worktree.path ?? null,
+      head: item.head?.sha ?? null,
+      branch: item.branch ?? null,
+      detached: typeof item.worktree.detached === 'boolean' ? item.worktree.detached : null,
+      bare: null,
+      locked: null,
+      prunable: null,
+    }));
+  };
+
+  const detectThis = () => detectWorktrunk({ command, env });
+
+  return Object.freeze({
+    id: PROVIDER_WORKTRUNK,
+    detect: detectThis,
+    capabilities: () => worktrunkCapabilities(detectThis()),
+    planCreate: planCreateWith(PROVIDER_WORKTRUNK),
+    create: createWith(PROVIDER_WORKTRUNK, add),
+    list: listWorktrees,
+    inspect,
+    planRemove: planRemoveWith(PROVIDER_WORKTRUNK),
+    remove: removeWith(PROVIDER_WORKTRUNK, drop),
+    healthCheck: ({ repositoryRoot }) => {
+      const base = healthCheck({ repositoryRoot });
+      const found = detectThis();
+      const problems = found.errorCode ? [...base.problems, found.errorCode] : base.problems;
+      return { ...base, provider: PROVIDER_WORKTRUNK, providerVersion: found.version, ok: problems.length === 0, problems };
+    },
+  });
 }
 
 export const worktrunkDetection = Object.freeze({
@@ -405,3 +662,45 @@ export const worktrunkDetection = Object.freeze({
   detect: detectWorktrunk,
   capabilities: worktrunkCapabilities,
 });
+
+/* ------------------------------------------------------------------ 선택 */
+
+/**
+ * 실행 전에 Provider 를 고른다(설계 14.8, ADR-010). 실행을 시작하기 전에만 부른다.
+ *   native      Native Git 만 쓴다. Worktrunk 를 찾지도 않는다
+ *   worktrunk   작업에 필요한 항목이 모두 supported 일 때만 Worktrunk. 아니면 held
+ *   auto        같은 판정에서 맞으면 Worktrunk, 아니면 native 로 대체하고 그 사유를 남긴다
+ * native 대체를 허용하는 명시적 정책은 auto 하나다. 같은 기능을 두 설정으로 나눠 제어하지 않는다(설계 22.3).
+ * 실행이 시작된 뒤의 실패는 이 함수로 다시 고르지 않는다.
+ */
+export function selectProvider({ mode = PROVIDER_NATIVE, operation = 'create', command = WORKTRUNK_DEFAULT_COMMAND, env = process.env } = {}) {
+  const selection = (fields) => ({
+    mode, operation, command, provider: PROVIDER_NATIVE, status: 'selected', fellBack: false, errorCode: null, reason: null, version: null, missing: [], ...fields,
+  });
+  if (mode === PROVIDER_NATIVE) return selection({});
+
+  const found = detectWorktrunk({ command, env });
+  const { items } = worktrunkCapabilities(found);
+  const missing = WORKTRUNK_REQUIREMENTS[operation].filter((id) => items[id] !== 'supported');
+  let errorCode = found.errorCode ?? (missing.length ? 'PROVIDER_CAPABILITY_MISSING' : null);
+  let reason = found.detail ?? (missing.length
+    ? `Worktrunk ${found.version} 에서 ${operation} 에 필요한 기능이 확인되지 않았다: ${missing.join(', ')}`
+    : null);
+  if (!errorCode) {
+    try {
+      rmSync(isolatedEnvironment(env).dir, { recursive: true, force: true });
+    } catch (error) {
+      errorCode = 'PROVIDER_ENV_UNPREDICTABLE';
+      reason = `Worktrunk 격리 설정을 만들 수 없다: ${error.message}`;
+    }
+  }
+  if (!errorCode) return selection({ provider: PROVIDER_WORKTRUNK, version: found.version });
+  if (mode === 'auto') return selection({ fellBack: true, errorCode, reason, version: found.version, missing });
+  return selection({ provider: null, status: 'held', errorCode, reason, version: found.version, missing });
+}
+
+/** 선택 결과에 맞는 Provider. held 선택은 실행할 Provider 가 없다. */
+export function providerFor(selection, { env = process.env } = {}) {
+  if (selection.status !== 'selected') throw new Error(`Provider 가 선택되지 않았다: ${selection.errorCode}`);
+  return selection.provider === PROVIDER_WORKTRUNK ? createWorktrunkProvider({ command: selection.command, env }) : nativeGitProvider;
+}

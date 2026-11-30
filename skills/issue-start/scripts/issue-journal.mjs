@@ -43,7 +43,7 @@ export const TRANSITIONS = Object.freeze({
 
 export const OPERATION_STATUSES = Object.keys(TRANSITIONS);
 
-const START_FIELDS = ['operationType', 'idempotencyKey', 'issueId', 'provider', 'branch', 'worktreePath', 'creationMode'];
+const START_FIELDS = ['operationType', 'idempotencyKey', 'issueId', 'provider', 'providerSelection', 'branch', 'worktreePath', 'creationMode'];
 const UPDATE_FIELDS = ['creationMode', 'expectedBaseSha', 'headAfter', 'errorCode', 'errorSummary', 'recoveryAction', 'observedState'];
 
 const RETENTION = { maxAgeMs: 30 * 24 * 60 * 60 * 1000, maxTerminal: 200, tempAgeMs: 60 * 60 * 1000 };
@@ -83,6 +83,7 @@ export function beginOperation({ cwd, ...fields }) {
     gitCommonDir,
     issueId: fields.issueId ?? null,
     provider: fields.provider ?? null,
+    providerSelection: fields.providerSelection ?? null,
     branch: fields.branch ?? null,
     worktreePath: fields.worktreePath ?? null,
     creationMode: fields.creationMode ?? null,

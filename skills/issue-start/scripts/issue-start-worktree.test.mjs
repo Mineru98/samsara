@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -27,15 +27,15 @@ function keys(out) {
 }
 
 /** 원격·origin/HEAD·가짜 HOME 을 가진 격리 저장소. 이슈 #7 은 bug 라벨이라 브랜치 prefix 가 fix 다. */
-function fixture(t, { layout = 'sibling' } = {}) {
+function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-worktree-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   mkdirSync(path.join(home, '.issue'), { recursive: true });
-  const settings = layout ? { worktree: { layout } } : {};
+  const settings = { ...(layout ? { worktree: { layout } } : {}), ...(git ? { git } : {}) };
   writeFileSync(path.join(home, '.issue', 'settings.json'), `${JSON.stringify(settings)}\n`);
   const env = {
-    ...process.env, HOME: home,
+    ...process.env, HOME: home, ...extraEnv,
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   };
   const repo = path.join(dir, 'repo');
@@ -483,4 +483,130 @@ test('#294 원본의 빈 하위 폴더도 워크트리로 옮긴다', (t) => {
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
   assert.equal(existsSync(path.join(keys(r.out).WORKTREE_PATH, '.issue/7/notes/empty')), true);
+});
+
+/* ------------------------------------------------------------------ git.provider (#210) */
+
+const PATH_WITHOUT_WT = (process.env.PATH ?? '').split(path.delimiter)
+  .filter((dir) => dir && !existsSync(path.join(dir, 'wt'))).join(path.delimiter);
+const REAL_WT = [process.env.SAMSARA_TEST_WT, 'wt'].filter(Boolean)
+  .find((cmd) => /^wt v\d/m.test(spawnSync(cmd, ['--version'], { encoding: 'utf8' }).stdout ?? '')) ?? null;
+const NEEDS_WT = REAL_WT ? false : 'not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다';
+
+/** PATH 에 둘 wt. 받은 인자를 기록하고, mode 가 fail-after-create 면 git 으로 만든 뒤 exit 1 로 끝난다. */
+function wtShim(t, mode) {
+  const bin = mkdtempSync(path.join(tmpdir(), 'wt-shim-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const log = path.join(bin, 'calls.log');
+  writeFileSync(path.join(bin, 'wt'), `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+require('node:fs').appendFileSync(${JSON.stringify(log)}, args.join(' ') + '\\n');
+if (args.includes('--version')) { console.log('wt v0.83.0'); process.exit(0); }
+if (${JSON.stringify(mode)} === 'hang') { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000); process.exit(0); }
+const opt = (name) => args[args.indexOf(name) + 1];
+if (${JSON.stringify(mode)} === 'fail-after-create' && args.includes('switch')) {
+  spawnSync('git', ['worktree', 'add', '-b', opt('--create'), opt('--path'), opt('--base')]);
+  process.stderr.write('✗ post-switch hook failed\\n');
+  process.exit(1);
+}
+process.exit(2);
+`, { mode: 0o755 });
+  return { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []) };
+}
+
+const journalRecords = (f) => {
+  const dir = path.join(f.repo, '.git', 'samsara', 'journal');
+  return existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.json')).map((n) => JSON.parse(readFileSync(path.join(dir, n), 'utf8'))) : [];
+};
+
+test('T01·T67 git.provider 가 native 면 미설정과 같은 출력이고 wt 를 부르지 않는다', (t) => {
+  const shim = wtShim(t, 'record');
+  const outputs = [null, { provider: 'native' }].map((gitSettings) => {
+    const f = fixture(t, { git: gitSettings, env: { PATH: shim.PATH } });
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+    assert.equal(r.code, 0, r.err);
+    return { out: r.out.replaceAll(f.dir, '<dir>'), err: r.err.replaceAll(f.dir, '<dir>'), keys: Object.keys(keys(r.out)) };
+  });
+  assert.deepEqual(outputs[1], outputs[0]);
+  assert.deepEqual(outputs[0].keys, ['WORKTREE_PATH', 'WORKTREE_DISPLAY', 'BRANCH']);
+  assert.deepEqual(shim.calls(), []);
+});
+
+test('git.provider=worktrunk 인데 wt 가 없으면 아무것도 만들지 않고 PROVIDER_HOLD · exit 8 로 멈춘다', (t) => {
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: PATH_WITHOUT_WT } });
+  for (const args of [['--dry-run'], []]) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...args);
+    assert.equal(r.code, 8, r.err);
+    assert.deepEqual(keys(r.out), { PROVIDER_HOLD: 'PROVIDER_UNAVAILABLE' });
+    assert.match(r.err, /git\.provider 를 auto 로/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+  assert.equal(f.g('branch', '--list', BRANCH), '');
+  assert.deepEqual(journalRecords(f), []);
+});
+
+test('git.provider=auto 는 실행 전에만 native 로 대체하고 그 사실을 출력과 Journal 에 남긴다', (t) => {
+  const f = fixture(t, { git: { provider: 'auto' }, env: { PATH: PATH_WITHOUT_WT } });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(keys(r.out).PROVIDER, 'native');
+  assert.match(r.err, /Worktrunk 를 쓸 수 없어 native 로 실행합니다\(PROVIDER_UNAVAILABLE\)/);
+  const [record] = journalRecords(f);
+  assert.equal(record.provider, 'native');
+  assert.equal(record.status, 'completed');
+  assert.deepEqual(
+    { mode: record.providerSelection.mode, fellBack: record.providerSelection.fellBack, errorCode: record.providerSelection.errorCode },
+    { mode: 'auto', fellBack: true, errorCode: 'PROVIDER_UNAVAILABLE' },
+  );
+});
+
+test('T07 Worktrunk 실행 중 실패는 native 로 다시 만들지 않고, 재실행은 재조정으로 넘어가 중복 생성이 없다', (t) => {
+  const shim = wtShim(t, 'fail-after-create');
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: shim.PATH } });
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 1, first.err);
+  assert.match(first.err, /다른 Provider 로 다시 시도하지 않았습니다/);
+  assert.equal(f.worktreeCount(), 2);
+  assert.equal(journalRecords(f)[0].status, 'recovery-required');
+
+  const second = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(second.code, 7, second.err);
+  assert.equal(keys(second.out).RECOVERY_HOLD, '1');
+  const third = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--recover');
+  assert.equal(third.code, 0, third.err);
+  assert.equal(f.worktreeCount(), 2);
+  assert.equal(shim.calls().filter((c) => c.includes(' switch ')).length, 1);
+  assert.ok(existsSync(path.join(f.dir, 'repo-issue-7', '.issue/7/issue.json')));
+});
+
+test('T07 Worktrunk 생성이 시간 초과면 남은 흔적이 없어도 Journal 을 recovery-required 로 남기고 재조정이 분류한다', (t) => {
+  const shim = wtShim(t, 'hang');
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: shim.PATH, SAMSARA_WORKTRUNK_TIMEOUT_MS: '1000' } });
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 1, first.err);
+  assert.match(first.err, /1000ms 안에 끝나지 않았다/);
+  assert.match(first.err, /다른 Provider 로 다시 시도하지 않았습니다/);
+  assert.equal(f.worktreeCount(), 1);
+  const [record] = journalRecords(f);
+  assert.deepEqual([record.status, record.errorCode, record.provider], ['recovery-required', 'PROVIDER_TIMEOUT', 'worktrunk']);
+
+  const preview = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(preview.code, 0, preview.err);
+  assert.match(preview.out, new RegExp(`RECOVERY=${record.operationId} not-executed`));
+});
+
+test('T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다', { skip: NEEDS_WT }, (t) => {
+  const home = mkdtempSync(path.join(tmpdir(), 'wt-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = path.dirname(path.resolve(REAL_WT === 'wt' ? spawnSync('sh', ['-c', 'command -v wt'], { encoding: 'utf8' }).stdout.trim() : REAL_WT));
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, XDG_CONFIG_HOME: home } });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const wt = path.join(f.dir, 'repo-issue-7');
+  assert.deepEqual(keys(r.out), { PROVIDER: 'worktrunk', WORKTREE_PATH: wt, WORKTREE_DISPLAY: wt, BRANCH });
+  assert.equal(f.gitIn(wt, 'rev-parse', 'HEAD'), f.g('rev-parse', 'origin/main'));
+  assert.ok(existsSync(path.join(wt, '.issue/7/issue.json')));
+  const [record] = journalRecords(f);
+  assert.deepEqual([record.provider, record.status, record.expectedBaseSha], ['worktrunk', 'completed', f.g('rev-parse', 'origin/main')]);
 });

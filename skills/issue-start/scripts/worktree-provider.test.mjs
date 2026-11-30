@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -8,10 +10,14 @@ import test from 'node:test';
 import { planWorktree } from './issue-start.mjs';
 import {
   CREATION_MODES,
+  createWorktrunkProvider,
   nativeGitProvider as provider,
   parseWorktreeList,
   parseWorktrunkListJson,
+  providerFor,
+  selectProvider,
   WORKTRUNK_CAPABILITY_IDS,
+  WORKTRUNK_REQUIREMENTS,
   worktrunkDetection as worktrunk,
 } from './worktree-provider.mjs';
 
@@ -313,4 +319,361 @@ test('T46: list JSON 은 스키마 2 envelope 만 정상으로 받는다', () =>
     assert.equal(r.items, null, name);
   }
   assert.equal(parseWorktrunkListJson('✓ Created worktree').errorCode, 'JSON_PARSE_FAILED');
+});
+
+/* ------------------------------------------------------------------ Provider 선택 (ADR-010, 설계 14.8) */
+
+test('native 모드는 Worktrunk 를 찾지 않는다', (t) => {
+  const { env, calls } = fakeWt(t, 'wt v0.83.0');
+  const s = selectProvider({ mode: 'native', command: 'wt', env });
+  assert.deepEqual([s.status, s.provider, s.fellBack], ['selected', 'native', false]);
+  assert.deepEqual(calls(), []);
+  assert.equal(providerFor(s), provider);
+});
+
+test('worktrunk 모드는 필요한 기능을 확인하지 못하면 native 로 대체하지 않고 held 다', (t) => {
+  const cases = [
+    [null, 'PROVIDER_UNAVAILABLE', []],
+    ['wt v0.80.0', 'PROVIDER_VERSION_UNSUPPORTED', [...WORKTRUNK_REQUIREMENTS.create]],
+    ['wt v0.84.0', 'PROVIDER_CAPABILITY_MISSING', [...WORKTRUNK_REQUIREMENTS.create]],
+  ];
+  for (const [versionLine, errorCode, missing] of cases) {
+    const { env } = fakeWt(t, versionLine);
+    const s = selectProvider({ mode: 'worktrunk', command: 'wt', env });
+    assert.deepEqual([s.status, s.provider, s.fellBack, s.errorCode], ['held', null, false, errorCode], versionLine);
+    if (missing.length) assert.deepEqual(s.missing, missing, versionLine);
+    assert.throws(() => providerFor(s), /선택되지 않았다/);
+  }
+  const { env } = fakeWt(t, 'wt v0.83.0');
+  const ok = selectProvider({ mode: 'worktrunk', command: 'wt', env });
+  assert.deepEqual([ok.status, ok.provider, ok.version, ok.errorCode], ['selected', 'worktrunk', '0.83.0', null]);
+  assert.equal(providerFor(ok, { env }).id, 'worktrunk');
+});
+
+test('auto 모드는 실행 전 판정이 실패하면 native 로 대체하고 사유를 남긴다', (t) => {
+  const missing = fakeWt(t, null);
+  const fell = selectProvider({ mode: 'auto', command: 'wt', env: missing.env });
+  assert.deepEqual([fell.status, fell.provider, fell.fellBack, fell.errorCode], ['selected', 'native', true, 'PROVIDER_UNAVAILABLE']);
+  assert.match(fell.reason, /실행하지 못했다/);
+
+  const ok = fakeWt(t, 'wt v0.82.0');
+  const chosen = selectProvider({ mode: 'auto', command: 'wt', env: ok.env });
+  assert.deepEqual([chosen.provider, chosen.fellBack], ['worktrunk', false]);
+});
+
+/* ------------------------------------------------------------------ Worktrunk 실행 */
+
+/**
+ * 실제 Worktrunk. SAMSARA_TEST_WT 나 PATH 의 wt 를 쓴다. 없으면 이 테스트들은 skip(not-run) 으로 보고되고 통과로 세지 않는다.
+ */
+const REAL_WT = [process.env.SAMSARA_TEST_WT, 'wt'].filter(Boolean)
+  .find((cmd) => /^wt v\d/m.test(spawnSync(cmd, ['--version'], { encoding: 'utf8' }).stdout ?? '')) ?? null;
+const NEEDS_WT = REAL_WT ? false : 'not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다';
+
+/** 사용자 설정을 건드리지 않도록 HOME 을 임시 폴더로 둔 환경. */
+function wtHome(t) {
+  const home = mkdtempSync(path.join(tmpdir(), 'wt-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  return { home, env: { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config') } };
+}
+
+/**
+ * Worktrunk 처럼 행동하는 가짜 wt. 실제 생성·제거는 git 으로 하고, 받은 인자·WORKTRUNK_* 환경변수·--config 내용을 기록한다.
+ * FAKE_WT_MODE 로 실패를 흉내 낸다: fail-after-create, garbage, schema3, hang, delete-branch, silent-delete, drop-branch-fail.
+ */
+function scriptedWt(t, mode = 'ok') {
+  const bin = mkdtempSync(path.join(tmpdir(), 'scripted-wt-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const log = path.join(bin, 'calls.jsonl');
+  const command = path.join(bin, 'wt');
+  writeFileSync(command, `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const mode = process.env.FAKE_WT_MODE || 'ok';
+const at = args.indexOf('--config');
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
+  args, worktrunkEnv: Object.keys(process.env).filter((k) => /^WORKTRUNK_/i.test(k)),
+  config: at >= 0 && fs.existsSync(args[at + 1]) ? fs.readFileSync(args[at + 1], 'utf8') : null,
+}) + '\\n');
+if (args.includes('--version')) { console.log('wt v0.83.0'); process.exit(0); }
+const rest = at >= 0 ? args.filter((_, i) => i !== at && i !== at + 1) : args;
+const opt = (name) => rest[rest.indexOf(name) + 1];
+const git = (...a) => spawnSync('git', a, { encoding: 'utf8' });
+if (mode === 'hang') { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000); process.exit(0); }
+if (rest[0] === 'switch') {
+  const p = opt('--path');
+  const branch = rest.includes('--create') ? opt('--create') : rest[1];
+  const local = git('show-ref', '--verify', '--quiet', 'refs/heads/' + branch).status === 0;
+  const r = rest.includes('--create') ? git('worktree', 'add', '-b', branch, p, opt('--base'))
+    : local ? git('worktree', 'add', p, branch) : git('worktree', 'add', '--track', '-b', branch, p, 'origin/' + branch);
+  if (r.status !== 0) { process.stderr.write(r.stderr); process.exit(1); }
+  if (mode === 'fail-after-create') { process.stderr.write('✗ post-switch hook failed\\n'); process.exit(1); }
+  if (mode === 'garbage') { process.stdout.write('✓ Created branch ' + branch + '\\n'); process.exit(0); }
+  const out = { action: 'created', branch, path: p, created_branch: rest.includes('--create') };
+  console.log(JSON.stringify(mode === 'schema3' ? { schema: 3, ...out } : out));
+  process.exit(0);
+}
+if (rest[0] === 'remove') {
+  const branch = rest[1];
+  if (mode === 'drop-branch-fail') {
+    git('update-ref', '-d', 'refs/heads/' + branch);
+    process.stderr.write('✗ remove failed\\n');
+    process.exit(1);
+  }
+  const blocks = git('worktree', 'list', '--porcelain').stdout.split('\\n\\n');
+  const p = blocks.find((b) => b.includes('branch refs/heads/' + branch)).split('\\n')[0].slice('worktree '.length);
+  const r = git('worktree', 'remove', p);
+  if (r.status !== 0) { process.stderr.write(r.stderr); process.exit(1); }
+  if (mode === 'delete-branch' || mode === 'silent-delete') git('branch', '-D', branch);
+  console.log(JSON.stringify([{ kind: 'worktree', branch, path: p, branch_outcome: mode === 'delete-branch' ? 'deleted' : 'not_attempted', branch_checked_out_at: null }]));
+  process.exit(0);
+}
+if (rest[0] === 'list') {
+  const items = git('worktree', 'list', '--porcelain').stdout.trim().split('\\n\\n').map((block) => {
+    const field = (key) => block.split('\\n').find((l) => l.startsWith(key + ' '))?.slice(key.length + 1);
+    return {
+      branch: field('branch')?.replace('refs/heads/', '') ?? null,
+      head: { sha: field('HEAD') },
+      worktree: { path: field('worktree'), detached: block.split('\\n').includes('detached') },
+    };
+  });
+  console.log(JSON.stringify({ schema: 2, repo: {}, items }));
+  process.exit(0);
+}
+process.exit(2);
+`);
+  chmodSync(command, 0o755);
+  const env = { ...process.env, FAKE_WT_MODE: mode, WORKTRUNK_WORKTREE_PATH: path.join(bin, 'from-env', '{{ branch }}') };
+  const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  return { command, env, calls };
+}
+
+const WORKTRUNK_KINDS = [
+  ['native', () => ({ make: () => provider, skip: false })],
+  ['worktrunk(scripted)', (t) => {
+    const fake = scriptedWt(t);
+    return { make: () => createWorktrunkProvider({ command: fake.command, env: fake.env }), skip: false };
+  }],
+  ['worktrunk(real)', (t) => ({ make: () => createWorktrunkProvider({ command: REAL_WT, env: wtHome(t).env }), skip: NEEDS_WT })],
+];
+
+/**
+ * 같은 계약 묶음(T02, T03). 로컬 main(B)은 origin/main(A)보다 한 커밋 앞서고, 원격에만 있는 브랜치는 R 이다.
+ * 기대값은 요구사항에서 나온다: 신규는 A, 로컬 브랜치는 B, 원격 브랜치는 R 에서 시작하고 upstream 을 갖는다.
+ */
+function contractTranscript(t, p) {
+  const f = fixture(t);
+  writeFileSync(path.join(f.repo, 'local.txt'), 'b\n');
+  f.g('add', '-A'); f.g('commit', '-m', 'local');
+  const other = path.join(f.dir, 'other');
+  f.gitIn(f.dir, 'clone', f.origin, other);
+  f.gitIn(other, 'switch', '-c', 'fix/9-remote');
+  writeFileSync(path.join(other, 'r.txt'), 'r\n');
+  f.gitIn(other, 'add', '-A'); f.gitIn(other, 'commit', '-m', 'remote');
+  f.gitIn(other, 'push', 'origin', 'fix/9-remote');
+  f.g('fetch', 'origin');
+  f.g('branch', 'fix/8-local', 'main');
+  const label = { [f.g('rev-parse', 'origin/main')]: 'A', [f.g('rev-parse', 'main')]: 'B', [f.g('rev-parse', 'origin/fix/9-remote')]: 'R' };
+  const rel = (p2) => path.relative(realpathSync(f.dir), realpathSync(p2));
+  const created = (r) => ({
+    status: r.status, errorCode: r.errorCode, creationMode: r.creationMode, created: r.created, reused: r.reused, verified: r.verified,
+    head: label[r.headSha] ?? r.headSha, expectedBase: label[r.expectedBaseSha] ?? r.expectedBaseSha, path: rel(r.path), recoveryRequired: r.recoveryRequired,
+  });
+  const make = (branch, n) => p.create(p.planCreate({
+    repositoryRoot: f.repo, remote: 'origin', branch, baseRef: 'main', worktreePath: path.join(f.dir, `repo-issue-${n}`),
+  }));
+  const out = {
+    newBranch: created(make(BRANCH, 7)),
+    reuse: created(make(BRANCH, 7)),
+    local: created(make('fix/8-local', 8)),
+    remote: created(make('fix/9-remote', 9)),
+    remoteUpstream: f.g('rev-parse', '--abbrev-ref', 'fix/9-remote@{upstream}'),
+  };
+  out.list = p.list({ repositoryRoot: f.repo })
+    .map((e) => ({ path: rel(e.path), branch: e.branch, head: label[e.head] ?? e.head, detached: e.detached }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+  writeFileSync(path.join(f.dir, 'repo-issue-8', 'wip.txt'), 'wip\n');
+  out.dirtyBlockers = p.planRemove({ repositoryRoot: f.repo, worktreePath: path.join(f.dir, 'repo-issue-8') }).blockers;
+  const removed = p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: path.join(f.dir, 'repo-issue-7'), expectedBranch: BRANCH }));
+  out.removed = { status: removed.status, worktreeRemoved: removed.worktreeRemoved, branchDeleted: removed.branchDeleted, verified: removed.verified };
+  out.afterRemove = {
+    branchKept: f.g('branch', '--list', BRANCH) !== '',
+    registered: parseWorktreeList(f.g('worktree', 'list', '--porcelain', '-z')).map((e) => e.branch).sort(),
+    pathExists: existsSync(path.join(f.dir, 'repo-issue-7')),
+  };
+  return out;
+}
+
+const ok = { status: 'ok', errorCode: null, verified: true, recoveryRequired: false };
+const CONTRACT = {
+  newBranch: { ...ok, creationMode: 'new-branch', created: true, reused: false, head: 'A', expectedBase: 'A', path: 'repo-issue-7' },
+  reuse: { ...ok, creationMode: 'existing-worktree', created: false, reused: true, head: 'A', expectedBase: null, path: 'repo-issue-7' },
+  local: { ...ok, creationMode: 'local-branch', created: true, reused: false, head: 'B', expectedBase: 'B', path: 'repo-issue-8' },
+  remote: { ...ok, creationMode: 'remote-branch', created: true, reused: false, head: 'R', expectedBase: 'R', path: 'repo-issue-9' },
+  remoteUpstream: 'origin/fix/9-remote',
+  list: [
+    { path: 'repo', branch: 'main', head: 'B', detached: false },
+    { path: 'repo-issue-7', branch: BRANCH, head: 'A', detached: false },
+    { path: 'repo-issue-8', branch: 'fix/8-local', head: 'B', detached: false },
+    { path: 'repo-issue-9', branch: 'fix/9-remote', head: 'R', detached: false },
+  ],
+  dirtyBlockers: ['DIRTY'],
+  removed: { status: 'ok', worktreeRemoved: true, branchDeleted: false, verified: true },
+  afterRemove: { branchKept: true, registered: ['fix/8-local', 'fix/9-remote', 'main'], pathExists: false },
+};
+
+for (const [kind, setup] of WORKTRUNK_KINDS) {
+  test(`T02·T03·T47 [${kind}] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다`, { skip: kind === 'worktrunk(real)' && NEEDS_WT }, (t) => {
+    assert.deepEqual(contractTranscript(t, setup(t).make()), CONTRACT);
+  });
+
+  test(`T65 [${kind}] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다`, { skip: kind === 'worktrunk(real)' && NEEDS_WT }, (t) => {
+    const p = setup(t).make();
+    const f = fixture(t);
+    const expected = f.g('rev-parse', 'origin/main');
+    writeFileSync(path.join(f.repo, 'moved.txt'), 'm\n');
+    f.g('add', '-A'); f.g('commit', '-m', 'moved');
+    const moved = f.g('rev-parse', 'HEAD');
+    const result = p.create(p.planCreate({
+      repositoryRoot: f.repo, remote: 'origin', branch: BRANCH, baseRef: 'main', worktreePath: f.wtPath,
+    }), { beforeCreate: () => f.g('update-ref', 'refs/remotes/origin/main', moved) });
+    assert.equal(result.expectedBaseSha, expected);
+    if (p.id === 'worktrunk') {
+      assert.deepEqual([result.status, result.headSha], ['ok', expected], 'Worktrunk 는 기대 SHA 로 만든다');
+    } else {
+      assert.deepEqual([result.status, result.errorCode, result.recoveryRequired], ['failed', 'POSTCONDITION_FAILED', true],
+        'native 는 움직인 ref 로 만들었으므로 성공으로 처리하지 않는다');
+    }
+  });
+}
+
+test('T64 신규 브랜치의 upstream 은 Provider 마다 다르다: native 는 기준 원격 브랜치, Worktrunk 는 없음', { skip: NEEDS_WT }, (t) => {
+  const upstreamOf = (p) => {
+    const f = fixture(t);
+    const result = p.create(f.plan());
+    assert.equal(result.status, 'ok', result.detail);
+    return ['remote', 'merge'].map((key) => spawnSync('git', ['config', '--get', `branch.${BRANCH}.${key}`], { cwd: f.repo, encoding: 'utf8' }).stdout.trim());
+  };
+  assert.deepEqual(upstreamOf(provider), ['origin', 'refs/heads/main']);
+  assert.deepEqual(upstreamOf(createWorktrunkProvider({ command: REAL_WT, env: wtHome(t).env })), ['', '']);
+});
+
+test('T07·T38 실행 중 실패는 성공으로 보지 않고 native 로 다시 만들지 않는다', (t) => {
+  const cases = [
+    ['fail-after-create', 'PROVIDER_COMMAND_FAILED', true, true],
+    ['garbage', 'JSON_PARSE_FAILED', true, true],
+    ['schema3', 'JSON_SCHEMA_UNSUPPORTED', true, true],
+    ['hang', 'PROVIDER_TIMEOUT', false, true],
+  ];
+  for (const [mode, errorCode, leftover, recovery] of cases) {
+    const fake = scriptedWt(t, mode);
+    const p = createWorktrunkProvider({ command: fake.command, env: fake.env, timeout: 1000 });
+    const f = fixture(t);
+    const result = p.create(f.plan());
+    assert.deepEqual([result.status, result.verified, result.errorCode, result.recoveryRequired], ['failed', false, errorCode, recovery], mode);
+    const registered = parseWorktreeList(f.g('worktree', 'list', '--porcelain', '-z')).filter((e) => e.branch === BRANCH);
+    assert.equal(registered.length, leftover ? 1 : 0, `${mode}: 한 번만 만들었다`);
+    assert.equal(fake.calls().filter((c) => c.args.includes('switch')).length, 1, `${mode}: wt switch 는 한 번만`);
+  }
+});
+
+test('T47 Worktrunk 가 브랜치를 지웠다고 알리면 제거를 성공으로 보지 않는다', (t) => {
+  const fake = scriptedWt(t, 'delete-branch');
+  const p = createWorktrunkProvider({ command: fake.command, env: fake.env });
+  const f = fixture(t);
+  assert.equal(p.create(f.plan()).status, 'ok');
+  const removed = p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath }));
+  assert.deepEqual([removed.status, removed.errorCode, removed.recoveryRequired], ['failed', 'POSTCONDITION_FAILED', true]);
+});
+
+/** native 로 만든 워크트리를 mode 의 가짜 wt 로 지운다. 생성은 정상이어야 제거 경로만 볼 수 있다. */
+function removeWith(t, mode, { preserveBranch = true } = {}) {
+  const fake = scriptedWt(t, mode);
+  const p = createWorktrunkProvider({ command: fake.command, env: fake.env, timeout: 1000 });
+  const f = fixture(t);
+  assert.equal(provider.create(f.plan()).status, 'ok');
+  const removed = p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, preserveBranch }));
+  return { f, removed, branchLeft: f.g('branch', '--list', BRANCH) !== '', pathLeft: existsSync(f.wtPath) };
+}
+
+test('T47 wt 가 브랜치를 건드리지 않았다고 알려도 제거 뒤 브랜치가 없으면 성공이 아니다', (t) => {
+  const { removed, branchLeft } = removeWith(t, 'silent-delete');
+  assert.equal(branchLeft, false, '가짜 wt 가 브랜치를 지웠다');
+  assert.deepEqual([removed.status, removed.errorCode, removed.verified, removed.recoveryRequired], ['failed', 'POSTCONDITION_FAILED', false, true]);
+});
+
+test('T47 제거가 실패하며 워크트리는 남기고 브랜치만 지웠으면 preserveBranch 와 무관하게 복구 대상이다', (t) => {
+  for (const preserveBranch of [true, false]) {
+    const { removed, branchLeft, pathLeft } = removeWith(t, 'drop-branch-fail', { preserveBranch });
+    assert.deepEqual([branchLeft, pathLeft], [false, true], `preserveBranch=${preserveBranch}: 워크트리는 남고 브랜치만 없다`);
+    assert.deepEqual([removed.status, removed.errorCode, removed.recoveryRequired], ['failed', 'PROVIDER_COMMAND_FAILED', true], `preserveBranch=${preserveBranch}`);
+  }
+});
+
+test('T47 제거가 시간 초과면 상태가 그대로 보여도 복구 대상이고 브랜치는 남는다', (t) => {
+  const { removed, branchLeft, pathLeft } = removeWith(t, 'hang');
+  assert.deepEqual([branchLeft, pathLeft], [true, true]);
+  assert.deepEqual([removed.status, removed.errorCode, removed.recoveryRequired], ['failed', 'PROVIDER_TIMEOUT', true]);
+});
+
+test('T15·T62 wt 호출은 격리 설정·hook 억제·SAMSARA 경로·브랜치 보존을 강제하고 일괄 승인을 쓰지 않는다', (t) => {
+  const fake = scriptedWt(t);
+  const p = createWorktrunkProvider({ command: fake.command, env: fake.env });
+  const f = fixture(t);
+  assert.equal(p.create(f.plan()).status, 'ok');
+  assert.equal(p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath })).status, 'ok');
+  const [sw, rm] = fake.calls();
+  for (const call of [sw, rm]) {
+    assert.deepEqual(call.worktrunkEnv, [], 'WORKTRUNK_* 환경변수를 넘기지 않는다');
+    assert.equal(call.config, '', '사용자 설정 대신 빈 설정 파일을 준다');
+    assert.ok(call.args.includes('--no-hooks'));
+    assert.ok(!call.args.some((a) => ['--yes', '-y', '--force', '-f', '-D', '--force-delete'].includes(a)), call.args.join(' '));
+  }
+  assert.deepEqual(sw.args.slice(2), ['switch', '--create', BRANCH, '--base', f.g('rev-parse', 'origin/main'), '--path', f.wtPath, '--no-cd', '--no-hooks', '--format=json']);
+  assert.deepEqual(rm.args.slice(2), ['remove', BRANCH, '--no-delete-branch', '--foreground', '--no-hooks', '--format=json']);
+});
+
+test('T15·T62 [real] 사용자·저장소 Worktrunk 설정과 hook 이 경로·hook·브랜치 정책을 바꾸지 못한다', { skip: NEEDS_WT }, (t) => {
+  const { home, env } = wtHome(t);
+  const f = fixture(t);
+  const userHook = path.join(f.dir, 'user-hook');
+  const projectHook = path.join(f.dir, 'project-hook');
+  const elsewhere = path.join(f.dir, 'elsewhere');
+  mkdirSync(path.join(home, '.config', 'worktrunk'), { recursive: true });
+  writeFileSync(path.join(home, '.config', 'worktrunk', 'config.toml'),
+    `worktree-path = "${elsewhere}/{{ branch | sanitize }}"\npre-start = "touch ${userHook}"\n[remove]\ndelete-branch = true\n[list]\njson-schema = 1\n`);
+  mkdirSync(path.join(f.repo, '.config'));
+  writeFileSync(path.join(f.repo, '.config', 'wt.toml'), `pre-start = "touch ${projectHook}"\n`);
+  const hostile = { ...env, WORKTRUNK_WORKTREE_PATH: `${elsewhere}/env/{{ branch }}` };
+  const approve = spawnSync(REAL_WT, ['config', 'approvals', 'add', '--yes'], { cwd: f.repo, env: hostile, encoding: 'utf8' });
+  assert.equal(approve.status, 0, `저장소 hook 을 미리 승인해 둔다: ${approve.stderr}`);
+
+  const control = spawnSync(REAL_WT, ['switch', '--create', 'fix/1-control', '--base', 'origin/main', '--no-cd', '--format=json'], { cwd: f.repo, env: hostile, encoding: 'utf8' });
+  assert.equal(control.status, 0, control.stderr);
+  assert.ok(existsSync(userHook), '대조군: 사용자 hook 은 원래 실행된다');
+  assert.ok(existsSync(projectHook), '대조군: 승인된 저장소 hook 은 원래 실행된다');
+  assert.ok(existsSync(elsewhere), '대조군: 설정이 경로를 바꾼다');
+  rmSync(userHook);
+  rmSync(projectHook);
+
+  const p = createWorktrunkProvider({ command: REAL_WT, env: hostile });
+  const created = p.create(f.plan());
+  assert.deepEqual([created.status, created.path], ['ok', realpathSync(f.wtPath)]);
+  const listed = p.list({ repositoryRoot: f.repo });
+  assert.ok(Array.isArray(listed) && listed.some((e) => e.branch === BRANCH), '사용자 설정의 list.json-schema=1 이 조회를 바꾸지 못한다');
+  const removed = p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath }));
+  assert.equal(removed.status, 'ok', removed.detail);
+  assert.equal(existsSync(userHook), false, '사용자 hook 이 돌지 않았다');
+  assert.equal(existsSync(projectHook), false, '저장소 hook 이 돌지 않았다');
+  assert.notEqual(f.g('branch', '--list', BRANCH), '', 'delete-branch=true 설정에도 브랜치가 남는다');
+});
+
+test('T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다', { skip: NEEDS_WT }, (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  const p = createWorktrunkProvider({ command: REAL_WT, env: wtHome(t).env });
+  const pick = (entries) => entries.map((e) => ({ path: realpathSync(e.path), branch: e.branch, head: e.head, detached: e.detached }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+  assert.deepEqual(pick(p.list({ repositoryRoot: f.repo })), pick(provider.list({ repositoryRoot: f.repo })));
 });
