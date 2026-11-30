@@ -86,7 +86,7 @@ node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method 
 - **CI 가 실패한 PR 은 merge 하지 않는다.** 계획에서 빼고 사유를 기록한다.
 - check 0개는 실패가 아니다. inventory 의 `ciGate` 가 `no-checks` 면 진행하고, `hold` 면 계획에서 뺀다(`references/inventory.md` 의 `CI 판정`).
 - `--method` 는 저장소의 기존 관행을 따른다. `git log --merges -5` 로 확인한다. 기본은 `squash`.
-- `--delete-branch` 를 붙이지 않는다. 증거 URL 이 브랜치에 의존할 수 있다.
+- `--delete-branch` 를 붙이지 않는다. 원격 작업 브랜치는 7단계 `cleanup` 이 안전 조건을 확인한 뒤 지운다.
 
 merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 갈라 놓았으므로 다시 조사하지 않는다.
 
@@ -259,7 +259,7 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 
 | `--dry-run` 출력 | 행동 |
 | --- | --- |
-| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않다는 뜻이다 |
+| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않고, 원격 작업 브랜치가 없거나 지워도 안전하다는 뜻이다 |
 | `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다 |
 
 ```bash
@@ -268,12 +268,21 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 ```
 
 `.issue/merge/base`(base-tree)는 이번 회차의 임시 워크트리라 `autoProceed` 가 켜져 있으면 묻지 않고 지운다.
-자동으로 지운 워크트리·로컬 브랜치·base-tree 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
+`cleanup` 은 워크트리와 로컬 브랜치를 지운 뒤 원격 작업 브랜치도 `git push origin --delete` 로 지운다. 지우기 직전에 아래 조건을 다시 확인하고, 하나라도 걸리면 원격을 남긴다. 걸린 조건은 `--dry-run` 의 `askReasons` 에도 같은 문구로 실린다.
+
+- PR 이 `MERGED` 다.
+- PR 본문과 이슈 코멘트의 URL 중 이 브랜치를 가리키는 것이 없다. 증거는 기본 브랜치·`evidence/issue-*`·user-attachments 에 있어야 한다.
+- 원격 브랜치 HEAD 가 merge 된 PR 의 head SHA 와 같다. merge 뒤 추가 push 가 있으면 남긴다.
+- `evidence/issue-*` 브랜치가 아니다.
+
+결과는 출력의 `remoteBranchDeleted` 와 `remoteBranchReason` 에 있다. 원격 삭제 실패(권한, 이미 삭제됨)는 `remoteBranchReason` 에 사유만 남기고 정리를 계속한다. exit code 는 바뀌지 않는다.
+
+자동으로 지운 워크트리·로컬 브랜치·원격 브랜치·base-tree 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
 
 ### 지우지 않는 것
 
 - **`evidence/issue-*` 브랜치** — 기본 브랜치 보호로 폴백된 증거가 여기 있다. 지우면 이슈 코멘트의 이미지가 전부 깨진다.
-- **원격 작업 브랜치** — 삭제는 아래 정리 질문과 **따로** 확인받는다. 증거 URL 이 의존할 수 있다.
+- **안전 조건에 걸린 원격 작업 브랜치** — `remoteBranchReason` 을 정리 보고에 남긴다. 사람이 확인한 뒤 손으로 지운다.
 - **통합되지 않은 워크트리** — 보류된 것은 다음 회차 대상이다.
 - **`.issue/<번호>/evidence/`** — 기본 브랜치에 커밋된 증거는 영구 보존이다.
 
@@ -287,13 +296,14 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 남길 것
 - `/Users/me/work/repo-issue-64`            [#64](url) — 보류, 다음 회차 대상
 - `evidence/issue-*` 브랜치                  증거 URL 이 의존
+- 원격 `feat/64-x`                          증거 URL 이 원격 브랜치를 참조함
 ```
 
 ```text
 질문 — issue-merge 7단계(이슈 close · 정리)
 위 2개 워크트리를 정리할까요?
 
-1. 전부 정리 (권장)   목록의 워크트리와 로컬 브랜치를 제거합니다
+1. 전부 정리 (권장)   목록의 워크트리와 로컬 브랜치, 안전 조건을 통과한 원격 브랜치를 제거합니다
 2. 일부만 정리        남길 것을 직접 알려주세요
 3. 정리하지 않음      전부 그대로 둡니다
 
