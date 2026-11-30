@@ -214,6 +214,30 @@ test('batch approval: stale row above the table cannot stand in for an unparsabl
   assertNeeds(run(f, `${stale}\n${screen}`), /해석할 수 없는 행/);
 });
 
+for (const extra of ['● 누적 통합테스트 재실행: #66 실패', '● integration tests (cumulative): 1 failed']) {
+  test(`batch approval: integration failure in another spelling blocks (${extra}) → NEEDS`, () => {
+    const f = fixture();
+    assertNeeds(run(f, batchScreen(okRows(f), { report: `● 사전 통합 테스트: 4/4 통과\n${extra}` })), /N\/N 통과가 아님/);
+  });
+}
+
+for (const [name, edit] of [
+  ['status cells merged by a space', (l) => l.replace(/│ success │ proceed │$/, '│ success proceed │  │')],
+  ['text after the closing pipe', (l) => `${l} ← 보류: critic 재검토 필요`],
+]) {
+  test(`batch approval: ${name} → NEEDS`, () => {
+    const f = fixture();
+    const screen = batchScreen(okRows(f)).split('\n').map((l) => (l.includes('#101 │') ? edit(l) : l)).join('\n');
+    assertNeeds(run(f, screen), /해석할 수 없는 행/);
+  });
+}
+
+test('batch approval: the same PR listed twice → NEEDS', () => {
+  const f = fixture();
+  const rows = okRows(f);
+  assertNeeds(run(f, batchScreen([...rows, rows[0]])), /#101 가 표에 두 번/);
+});
+
 test('batch approval: integration test mentioned only outside the pre-merge report → NEEDS', () => {
   const f = fixture();
   assertNeeds(run(f, batchScreen(okRows(f), { report: '● preflight 통과 · 통합 테스트는 merge 후 실행' })), /사전 통합 테스트 보고 없음/);
