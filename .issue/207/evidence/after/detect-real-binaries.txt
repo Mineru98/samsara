@@ -1,0 +1,4 @@
+{"version":"0.80.0","status":"failed","errorCode":"PROVIDER_VERSION_UNSUPPORTED","verified":false}
+{"version":"0.81.0","status":"ok","errorCode":null,"verified":true}
+{"version":"0.83.0","status":"ok","errorCode":null,"verified":true}
+{"version":null,"status":"failed","errorCode":"PROVIDER_UNAVAILABLE"}
