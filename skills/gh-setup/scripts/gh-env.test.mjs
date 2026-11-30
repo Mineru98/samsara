@@ -351,6 +351,22 @@ test('gh_env.py 는 설정 폴더가 링크 루프이고 구 설정이 있어도
   assert.doesNotMatch(r.stderr, /Traceback/);
 });
 
+test('#312 gh_env.py 는 설정 lock 폴더가 링크 루프면 스택 트레이스 없이 경로와 조치를 한 줄로 알린다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '심볼릭 링크 권한 필요') }, (t) => {
+  const s = sandbox(t);
+  fs.writeFileSync(s.file, JSON.stringify(ISSUE_KEYS));
+  const locks = path.join(s.home, '.issue', 'locks');
+  fs.symlinkSync(path.join(s.dir, 'loop-b'), path.join(s.dir, 'loop-a'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.join(s.dir, 'loop-b'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), locks);
+  const before = fs.readFileSync(s.file, 'utf8');
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'config', 'set', 'terminals', 'kitty'], { env: s.env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.doesNotMatch(r.stderr, /Traceback/);
+  assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
+  assert.ok(r.stderr.includes(`✗ LOCK_DIR_UNAVAILABLE: ${locks} — `), r.stderr);
+  assert.equal(fs.readFileSync(s.file, 'utf8'), before);
+});
+
 test('gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
   const s = sandbox(t);
   fs.rmSync(path.dirname(s.file), { recursive: true });

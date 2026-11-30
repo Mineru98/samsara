@@ -193,7 +193,6 @@ def settings_lock(*, brief=False):
 
 
 def _acquire_lock(*, brief):
-    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     pid = os.getpid()
     record = {
         "version": LOCK_RECORD_VERSION,
@@ -210,7 +209,12 @@ def _acquire_lock(*, brief):
     if brief:
         record["brief"] = True
     temp = Path("%s.%s.tmp" % (LOCK_PATH, record["token"]))
-    fd = os.open(str(temp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        LOCK_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(str(temp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except OSError as error:
+        sys.exit("✗ LOCK_DIR_UNAVAILABLE: %s — 설정 lock 폴더를 만들거나 열 수 없다(%s). 이 경로가 폴더인지, 링크라면 순환하지 않는지 확인하고 다시 실행한다."
+                 % (LOCK_PATH.parent, error.strerror or error))
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(json.dumps(record))
     deadline = time.monotonic() + LOCK_TIMEOUT_S
