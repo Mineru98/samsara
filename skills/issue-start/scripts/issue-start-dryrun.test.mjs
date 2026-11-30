@@ -34,8 +34,9 @@ function contents(dir, skip = []) {
 /**
  * 원격·clone·가짜 HOME 을 가진 격리 저장소. 기본 브랜치 기록(.issue/settings.json)은 없다.
  * layout: 홈 설정의 worktree.layout, legacy: 홈 설정을 ~/.issue-plugin 에만 둔다, block: .gitignore 에 .issue 블록을 커밋한다.
+ * negation: .issue/worktrees/.gitignore 에 블록을 되돌리는 `!*` 규칙을 커밋한다.
  */
-function fixture(t, { layout, legacy = false, block = true }) {
+function fixture(t, { layout, legacy = false, block = true, negation = false }) {
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-dryrun-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
@@ -52,6 +53,10 @@ function fixture(t, { layout, legacy = false, block = true }) {
   sh(dir, 'git', ['init', '-b', 'main', repo], env);
   writeFileSync(path.join(repo, 'README.md'), 'x\n');
   if (block) writeFileSync(path.join(repo, '.gitignore'), `${IGNORE_BLOCK.join('\n')}\n`);
+  if (negation) {
+    mkdirSync(path.join(repo, '.issue/worktrees'), { recursive: true });
+    writeFileSync(path.join(repo, '.issue/worktrees/.gitignore'), '!*\n');
+  }
   g('add', '-A'); g('commit', '-m', 'init');
   g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
   g('push', 'origin', 'main'); g('fetch', 'origin'); g('remote', 'set-head', 'origin', 'main');
@@ -91,6 +96,17 @@ for (const [name, state, expectedPath] of STATES) {
     assert.deepEqual(f.snapshot(), before);
   });
 }
+
+test('블록 없는 children 배치에서 하위 .gitignore negation 이 있으면 dry-run 도 실제 실행처럼 실패한다', (t) => {
+  const f = fixture(t, { layout: 'children', block: false, negation: true });
+  const before = f.snapshot();
+  const plan = f.worktree('--dry-run');
+  assert.deepEqual(f.snapshot(), before);
+  const real = f.worktree();
+  assert.notEqual(real.code, 0, real.out);
+  assert.equal(plan.code, real.code, plan.out);
+  assert.match(plan.err, /\.issue\/worktrees\/902-x\/\.git 가 무시되지 않습니다/);
+});
 
 test('실제 실행은 기본 브랜치를 .issue/settings.json 에 기록한다', (t) => {
   const f = fixture(t, { layout: 'sibling' });

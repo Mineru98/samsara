@@ -13,7 +13,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import {
-  mkdirSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync,
+  mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync,
 } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -264,7 +264,7 @@ export function detectRemote(root) {
  *   1. explicit 인자                                    이번 실행만
  *   2. <repo>/.issue/settings.json  git.baseBranch      프로젝트 기록 — 있으면 여기서 끝
  *   3. origin/HEAD → main → master                      실제 저장소에서 판별
- *   4. ~/.issue-plugin/settings.json  git.defaultBaseBranch   사용자 습관, 최후 폴백
+ *   4. ~/.issue/settings.json  git.defaultBaseBranch   사용자 습관, 최후 폴백
  *
  * 3 으로 알아낸 값은 2 에 적어 둔다. 다음 실행부터는 판별 비용이 사라진다.
  * 저장소 상태가 사용자 습관보다 우선이므로 4 는 3 이 아무것도 못 찾을 때만 쓴다.
@@ -364,6 +364,36 @@ export function repoSlug(root) {
 /** 경로가 실제로 git 에게 무시되는지 확인. children 워크트리 안전장치의 근거. */
 export function isIgnored(root, relPath) {
   return git(['check-ignore', '-q', '--', relPath], { cwd: root }).code === 0;
+}
+
+/**
+ * `ensureIgnoreBlock(root)` 를 돌린 뒤라면 relPath 가 무시되는지 본다. 저장소에는 아무것도 쓰지 않는다.
+ *
+ * 블록이 아직 없으면 임시 작업 트리에 블록을 더한 루트 `.gitignore` 와 relPath 경로상의
+ * 하위 `.gitignore` 를 옮겨 두고 실제 git 디렉터리로 `check-ignore` 를 돌린다.
+ * 하위 negation 과 info/exclude·전역 exclude 까지 git 이 직접 판정하므로 실제 실행과 결과가 같다.
+ */
+export function isIgnoredWithBlock(root, relPath) {
+  const gitignore = path.join(root, '.gitignore');
+  if (existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER)) return isIgnored(root, relPath);
+
+  const gitDir = git(['rev-parse', '--absolute-git-dir'], { cwd: root }).out;
+  const sandbox = mkdtempSync(path.join(os.tmpdir(), 'issue-ignore-'));
+  try {
+    if (existsSync(gitignore)) cpSync(gitignore, path.join(sandbox, '.gitignore'));
+    ensureIgnoreBlock(sandbox);
+    const dirs = relPath.split('/').slice(0, -1);
+    for (let i = 1; i <= dirs.length; i += 1) {
+      const rel = path.join(...dirs.slice(0, i), '.gitignore');
+      if (!existsSync(path.join(root, rel))) continue;
+      mkdirSync(path.dirname(path.join(sandbox, rel)), { recursive: true });
+      cpSync(path.join(root, rel), path.join(sandbox, rel));
+    }
+    const args = [`--git-dir=${gitDir}`, `--work-tree=${sandbox}`, 'check-ignore', '-q', '--', relPath];
+    return git(args, { cwd: sandbox }).code === 0;
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+  }
 }
 
 /* ------------------------------------------------------------------ 표시 */
@@ -870,7 +900,7 @@ export function writeIssueSettings(patch) {
 /**
  * 저장소별 설정. `<repo>/.issue/settings.json`
  *
- * 홈 설정(`~/.issue-plugin/settings.json`)은 "사용자가 보통 어떻게 하는가"를 담고,
+ * 홈 설정(`~/.issue/settings.json`)은 "사용자가 보통 어떻게 하는가"를 담고,
  * 이 파일은 "이 저장소에서는 실제로 무엇을 쓰는가"를 담는다. 저장소 쪽이 우선이다.
  *
  * 저장소에 하나만 둔다. 링크된 워크트리에서 불러도 주 체크아웃의 파일을 읽고 쓴다.

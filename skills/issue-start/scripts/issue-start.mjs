@@ -40,7 +40,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
   git, fail, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
-  remoteBranchExists, isIgnored,
+  remoteBranchExists, isIgnoredWithBlock,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
@@ -314,14 +314,13 @@ function cmdWorktree(number, root, opts) {
     // children 은 워크트리 사본이 부모 저장소 안에 생긴다.
     // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
     if (layout === 'children') {
-      if (persist) ensureIgnoreBlock(root);
       const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
       const gitignore = path.join(root, '.gitignore');
-      const blockPending = !persist
-        && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
-      if (blockPending) {
+      if (persist) ensureIgnoreBlock(root);
+      else if (!(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER))) {
         console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
-      } else if (!isIgnored(root, probe)) {
+      }
+      if (!isIgnoredWithBlock(root, probe)) {
         fail(
           `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
           + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
