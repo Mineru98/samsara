@@ -82,7 +82,8 @@ export function observeWorktreeCreate(root, record, { pendingMetadata = () => 0 
   if (entry) {
     const status = git(['status', '--porcelain=v2', '-z'], { cwd: entry.path });
     if (status.code !== 0) throw new Error(`워크트리 상태를 조회하지 못했다: ${status.err}`);
-    dirty = status.out !== '';
+    // 옮겨 온 .issue/ 는 기준 브랜치가 무시 블록을 커밋하지 않았으면 untracked 로 보인다. 사용자 변경이 아니다.
+    dirty = status.out.split('\0').some((item) => item !== '' && !/^\? \.issue(\/|$)/.test(item));
   }
   return {
     branchExists: ref.code === 0,

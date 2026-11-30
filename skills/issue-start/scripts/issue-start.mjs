@@ -92,6 +92,7 @@ worktree options:
   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
+  --dismiss <id>   직접 확인하고 정리한 보류 기록(recovery-required)을 닫는다. Git 상태는 바꾸지 않는다
   --dry-run        실행 계획과 재조정 분류만 출력
 
 base options:
@@ -392,7 +393,7 @@ function cmdWorktree(number, root, opts) {
 
   const reconcileOpts = { pendingMetadata: (target) => carryIssueDir(root, target, number, { dryRun: true }) };
   if (opts.dryRun) {
-    reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: false, branch, wtPath });
+    reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: false, branch, wtPath, dismiss: opts.dismiss });
     if (plan.pathExists) pathTaken();
     console.log('\n(dry-run) 아무것도 생성하지 않았다.');
     console.log(`WORKTREE_PATH=${plannedPath}`);
@@ -404,7 +405,7 @@ function cmdWorktree(number, root, opts) {
   // 재조정부터 결과 기록까지 이슈 lock 안에서 한다. 남은 running 기록은 lock 을 쥔 프로세스가 죽은 뒤의 것이다.
   // 설정 쓰기(shared-settings lock)는 planWorktree·ensureIgnoreBlock 에서 끝났으므로 이 안에서 하지 않는다.
   withLocks([{ scope: 'issue', id: number }], () => {
-    const resumed = reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: true, branch, wtPath });
+    const resumed = reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: true, branch, wtPath, dismiss: opts.dismiss });
     createWorktree(root, number, opts, { plan, remote, base, branch, wtPath, pathTaken, resumed });
   }, { cwd: root, operation: 'issue-start worktree' });
 }
@@ -413,10 +414,21 @@ function cmdWorktree(number, root, opts) {
  * 이 이슈의 끝나지 않은 워크트리 생성 기록을 실제 상태로 분류해 알린다.
  * 보류(남이 바꾼 상태, 확정할 수 없는 상태, 승인 없는 부분 실행)가 하나라도 있으면 exit 7 로 멈춘다(dry-run 은 알리기만 한다).
  * 승인된 부분 실행은 이번 요청과 브랜치·경로가 같을 때만 이어서 실행할 기록으로 돌려준다.
- * 이미 끝났거나 실행되지 않은 기록은 Journal 에서 닫는다.
+ * 이미 끝났거나 실행되지 않은 기록은 Journal 에서 닫는다. dismiss 에 든 보류 기록은 재조정하지 않고 cancelled 로 닫는다.
  */
-function reconcileWorktree(root, number, { approved, settle, pendingMetadata, branch, wtPath }) {
-  const { pending, unreadable } = pendingOperations(root, { operationType: 'worktree-create', issueId: number });
+function reconcileWorktree(root, number, { approved, settle, pendingMetadata, branch, wtPath, dismiss = [] }) {
+  const found = pendingOperations(root, { operationType: 'worktree-create', issueId: number });
+  const { unreadable } = found;
+  const pending = found.pending.filter((record) => {
+    if (!dismiss.includes(record.operationId)) return true;
+    if (!settle) return false;
+    if (record.status !== 'recovery-required') {
+      fail(`${record.operationId} 는 ${record.status} 상태라 닫지 않는다. recovery-required 로 보류된 기록만 --dismiss 로 닫는다.`);
+    }
+    transition(record, 'cancelled', { errorCode: 'DISMISSED' });
+    console.error(`! 보류 기록을 닫았다: ${record.operationId} (실제 브랜치·워크트리는 그대로다)`);
+    return false;
+  });
   for (const item of unreadable) console.error(`! journal 파일을 읽지 못해 재조정에서 뺐다(${item.error}): ${item.file}`);
   const settleQuietly = (record, result) => {
     if (!settle) return;
@@ -433,7 +445,7 @@ function reconcileWorktree(root, number, { approved, settle, pendingMetadata, br
     const result = reconcileWorktreeCreate(root, record, { pendingMetadata });
     if (result.classification === 'partially-executed'
       && (record.branch !== branch || path.resolve(record.worktreePath) !== path.resolve(wtPath))) {
-      result.hold = true;
+      Object.assign(result, { hold: true, retryable: false, action: 'inspect' });
       result.reasons.push(`기록(${record.branch}, ${record.worktreePath})과 이번 요청(${branch}, ${wtPath})이 달라 이어서 실행하지 않는다`);
     }
     console.log(`RECOVERY=${record.operationId} ${result.classification} retryable=${result.retryable} action=${result.action}`);
@@ -884,6 +896,7 @@ function main() {
     else if (arg === '--default') opts.setDefault = argv[++i];
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
     else if (arg === '--recover') opts.recover = true;
+    else if (arg === '--dismiss') opts.dismiss = [...(opts.dismiss ?? []), argv[++i]];
     else if (arg === '--repo') opts.repo = argv[++i];
     else if (arg === '--issue') number = parseIssueNumber(argv[++i]);
     else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];

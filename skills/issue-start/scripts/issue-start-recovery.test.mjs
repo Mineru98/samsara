@@ -40,7 +40,7 @@ function sh(cwd, cmd, args, env) {
   return { code: r.status, signal: r.signal, out: r.stdout, err: r.stderr };
 }
 
-function fixture(t) {
+function fixture(t, { ignoreCommitted = true } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-recovery-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
@@ -62,9 +62,10 @@ function fixture(t) {
   };
   sh(dir, REAL_GIT, ['init', '-q', '--bare', '-b', 'main', path.join(dir, 'origin.git')], env);
   sh(dir, REAL_GIT, ['init', '-q', '-b', 'main', repo], env);
-  writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
+  if (ignoreCommitted) writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
   writeFileSync(path.join(repo, 'a.txt'), 'a\n');
   g('add', '-A'); g('commit', '-qm', 'init');
+  if (!ignoreCommitted) writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
   g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
   g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin'); g('remote', 'set-head', 'origin', 'main');
   mkdirSync(path.join(repo, '.issue/129'), { recursive: true });
@@ -256,4 +257,48 @@ test('base --set 은 이미 같은 값이면 다시 쓰지 않고, 읽을 수 �
   writeFileSync(home, '{"worktree":');
   assert.equal(base('--default', 'main').code, 7);
   assert.equal(readFileSync(home, 'utf8'), '{"worktree":');
+});
+
+test('기준 브랜치가 .issue 무시를 커밋하지 않아도 옮겨 온 메타데이터를 사용자 변경으로 보지 않는다', (t) => {
+  const f = fixture(t, { ignoreCommitted: false });
+  assert.equal(f.run().code, 0);
+  assert.match(f.g('-C', f.wt, 'status', '--porcelain'), /\.issue/);
+  for (const r of f.records()) rmSync(path.join(journalDir(f.repo), `${r.operationId}.json`));
+  let op = beginOperation({
+    cwd: f.repo, operationType: 'worktree-create', idempotencyKey: `worktree-create:129:${BRANCH}`,
+    issueId: 129, provider: 'native', branch: BRANCH, worktreePath: f.wt, creationMode: 'new-branch',
+  });
+  op = transition(transition(op, 'prepared'), 'running', { expectedBaseSha: f.g('rev-parse', BRANCH) });
+
+  const r = f.run();
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(recoveryLine(r.out), ['already-completed', 'false', 'none']);
+  assertCompletedOnce(f);
+});
+
+test('직접 확인한 보류 기록은 --dismiss 로 닫고, Git 상태는 그대로 둔 채 다시 진행한다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-branch' });
+  const moved = f.g('commit-tree', f.g('rev-parse', `${BRANCH}^{tree}`), '-p', BRANCH, '-m', 'mine');
+  f.g('update-ref', `refs/heads/${BRANCH}`, moved);
+  assert.equal(f.run().code, 7);
+  const [held] = f.records();
+  assert.equal(held.status, 'recovery-required');
+
+  const r = f.run(['--dismiss', held.operationId]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(f.g('rev-parse', BRANCH), moved);
+  assert.equal(f.attachedWorktrees(), 1);
+  const byId = Object.fromEntries(f.records().map((rec) => [rec.operationId, rec]));
+  assert.equal(byId[held.operationId].status, 'cancelled');
+  assert.equal(byId[held.operationId].errorCode, 'DISMISSED');
+});
+
+test('--dismiss 는 보류로 정리되지 않은 기록을 닫지 않는다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-add' });
+  const [running] = f.records();
+  const r = f.run(['--dismiss', running.operationId]);
+  assert.equal(r.code, 1);
+  assert.equal(f.records()[0].status, 'running');
 });

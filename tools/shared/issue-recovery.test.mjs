@@ -156,3 +156,21 @@ test('checkpoint ref 는 덮어쓰지 않고, git push 와 push --all 로 나가
   assert.equal(remoteRefs(['push', '--all']), '');
   assert.equal(remoteRefs(['push', '--mirror']), ref);
 });
+
+test('interrupted·recovery-required 에서 출발해도 전이표 안에서만 닫는다', (t) => {
+  const { root } = repo(t);
+  const interrupted = transition(runningOperation(root), 'interrupted', { errorCode: 'PROCESS_EXITED' });
+  assert.equal(settleOperation(interrupted, classifyWorktreeCreate(record(), attached())).status, 'completed');
+
+  const held = settleOperation(runningOperation(root), classifyWorktreeCreate(record(), attached({ dirty: true })));
+  assert.equal(held.status, 'recovery-required');
+  assert.equal(settleOperation(held, classifyWorktreeCreate(record(), observed())).status, 'cancelled');
+
+  const again = settleOperation(runningOperation(root), classifyWorktreeCreate(record(), attached({ dirty: true })));
+  assert.equal(settleOperation(again, classifyWorktreeCreate(record(), attached({ dirty: true }))).status, 'recovery-required');
+
+  const prepared = transition(beginOperation({
+    cwd: root, operationType: 'worktree-create', idempotencyKey: 'k', issueId: 9, branch: 'fix/9-x', worktreePath: '/w/x', creationMode: 'new-branch',
+  }), 'prepared');
+  assert.throws(() => settleOperation(prepared, classifyWorktreeCreate(record(), attached())), /JOURNAL_INVALID_TRANSITION/);
+});
