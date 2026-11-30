@@ -76,7 +76,7 @@ JSON 하나만 출력한다. 앞뒤에 설명을 붙이지 않는다.
 - 증거가 없으면 `resolved: false`, `recommendation: "hold"` 다. 추측으로 채우지 않는다.
 - `conflictsWith` 는 같은 파일을 건드렸다는 사실만으로 채운다. 이름과 달리 확정 충돌이 아니다. 실제 충돌 여부는 `conflictReport` 에 적는다.
 - **`conflictReport` 는 확정과 추정을 나눈다.** 분류 네 가지의 뜻은 이렇다.
-  - `confirmed`: 사실로 확인한 충돌이다. `source` 가 `git`(preflight·resolve 가 낸 충돌) 이거나 `check`(merge 전과 브랜치 단독에서 통과하던 검사가 merge 결과에서 실패. neji 충돌 검증 표 기준) 일 때만 쓴다. 이미 실패하던 검사는 `unknown` 이다.
+  - `confirmed`: 사실로 확인한 충돌이다. `source` 가 `git`(preflight·resolve 가 낸 충돌) 이거나 `check`(neji 충돌 검증 표가 `confirmed` 로 판정한 검사 실패) 일 때만 쓴다. 그 표가 `unknown` 으로 본 실패(기존 실패, 브랜치 회귀, 비교 불가)는 `unknown` 이다.
   - `potential`: 충돌할 수 있다는 근거가 있지만 확인하지 못했다. 겹친 파일, diff 를 읽고 추정한 의미적 위험이 여기다.
   - `unknown`: 그 단계를 분석하지 못했거나 원인을 가리지 못했다. `source` 는 `not-analyzed`, 또는 기존 실패·비교 불가인 검사면 `check` 다.
   - `none-detected`: 분석했고 찾지 못했다. 없다는 증명이 아니다.

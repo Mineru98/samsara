@@ -136,7 +136,7 @@ lockfile 과 빌드 산출물은 **손으로 합치지 않는다.** 헌크를 �
   - 검사가 실패하면 호출자가 준 검사 기준선(같은 명령의 `origin/<base>` 결과와 merge 전 이 브랜치 결과)과 대조한다. 판정은 neji 충돌 검증 표와 같다. 여기서 merge 결과는 해소한 워크트리, merge 전은 `origin/<base>`, 브랜치 단독은 해소 전 이 브랜치다.
   - `confirmed` 면 `level: "verification"`, `source: "check"` 로 적고, 그 실패가 닿는 충돌 파일(실패 출력에 나온 파일, 없으면 이 검사가 다루는 충돌 파일 전부)은 `resolved` 에 올리지 않는다.
   - `pre-existing`·`branch-regression` 이면 해소가 만든 실패가 아니다. `classification: "unknown"`, `source: "check"`, `supportingEvidence` 첫 줄에 표의 REASON 머리를 적고, 충돌 파일은 다른 근거로 판정한다.
-  - 기준선을 받지 못했으면 `unknown`, `source: "check"`, 첫 줄 `"비교 불가 — 검사 기준선 없음"` 이다. 이때는 기존 실패인지 모르므로 관련 충돌 파일을 `resolved` 에 올리지 않는다.
+  - 기준선을 받지 못했거나 일부가 없어 표가 `비교 불가` 로 판정하면 `unknown`, `source: "check"`, 첫 줄에 표의 REASON 머리를 적는다(기준선이 아예 없으면 `"비교 불가 — 검사 기준선 없음"`). 기존 실패인지 모르므로 관련 충돌 파일을 `resolved` 에 올리지 않는다.
   - 코드를 읽고 추정한 위험은 `source: "inference"` 이고 `potential` 까지만 쓴다. 추정을 `confirmed` 로 올리지 않는다.
   - 검사 명령이 없어서 확인하지 못한 위험은 `unknown`, `source: "not-analyzed"` 다.
   - 찾지 못했으면 빈 배열이다. 빈 배열은 "본 범위에서 찾지 못함"이지 "의미 충돌 없음"이 아니다.

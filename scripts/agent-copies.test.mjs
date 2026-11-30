@@ -90,3 +90,9 @@ for (const copy of ['md', 'toml']) {
     assert.match(verdictOf('실패', '통과', '실패')['REASON 머리'], /^branch-regression/);
   });
 }
+
+test('검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다', () => {
+  for (const name of ['shikamaru-merge-analyst', 'yamato-merge-resolver']) {
+    assert.match(copies(name).toml.body, /neji 충돌 검증 표/, `${name} 가 판정을 다시 풀어 쓰지 않고 neji 표를 따른다`);
+  }
+});

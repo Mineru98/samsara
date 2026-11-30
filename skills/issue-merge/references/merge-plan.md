@@ -58,7 +58,7 @@ level           file-overlap  양쪽이 merge-base 이후 함께 바꾼 파일
                 git-conflict  merge-tree(또는 폴백 시험 merge)가 낸 충돌
                 semantic      시그니처·API 계약·타입·스키마·의존성 버전·설정·동작 변화
                 verification  정적 분석·빌드·테스트
-classification  confirmed     사실로 확인한 충돌. source 가 git 이거나, base 에서 통과하던 검사가 merge 결과에서 실패한 check 일 때만
+classification  confirmed     사실로 확인한 충돌. source 가 git 이거나, neji 충돌 검증 표가 confirmed 로 판정한 check 실패일 때만
                 potential     근거는 있지만 확인하지 못함. 겹친 파일, 에이전트의 추정
                 unknown       그 단계를 분석하지 못했거나 원인을 가리지 못함. source 는 not-analyzed, 기존 실패·비교 불가인 검사면 check
                 none-detected 분석했고 찾지 못함. 없다는 증명이 아니다
@@ -70,7 +70,7 @@ cumulative      onto 가 origin/<base> 가 아니면 true. 누적 시뮬레이�
 - 시험 merge 가 충돌 파일 없이 실패했거나(공통 조상 없음 등) merge-base 를 못 찾으면 그 단계는 `unknown` 이다. 비교하지 못한 것을 `none-detected` 로 적지 않는다.
 - preflight 는 의미·검증 단계를 분석하지 않는다. 그래서 merge 가 깨끗해도 보고 전체 `classification` 은 `none-detected` 가 아니라 `unknown` 이다. 이 값은 분석 에이전트와 통합 테스트가 채운다.
 - 에이전트의 추정(`source: "inference"`)은 `potential`·`none-detected` 까지만 쓴다. 확정은 Git 과 실제로 돌린 검사만 한다.
-- merge 전(`origin/<base>` 또는 앞 회차까지의 통합 트리)과 브랜치 단독에서 모두 실패하던 검사는 merge 가 만든 실패가 아니다. `confirmed` 로 세지 않고 `unknown` 에 `pre-existing` 으로 표시한다. 브랜치 단독에서만 실패하면 `branch-regression`, 대조하지 못했으면 `비교 불가` 이고 둘 다 `unknown` 이다. 판정 표는 neji 충돌 검증이 가진다(`verify-and-close.md` 3절).
+- 검사 실패가 merge 때문인지는 merge 결과·merge 전·브랜치 단독 세 곳을 대조해 정한다. 판정 표는 `neji-verifier` 정의 한 곳에만 있고, 다른 문서와 에이전트는 그 표의 결과를 따른다. merge 전과 브랜치 단독에서 모두 실패하던 검사(`pre-existing`), 브랜치 단독에서만 실패하는 검사(`branch-regression`), 대조하지 못한 검사(`비교 불가`)는 `confirmed` 가 아니라 `unknown` 이다.
 - 보고 전체 `classification` 은 `confirmed` > `potential` > `unknown` > `none-detected` 순으로 가장 무거운 항목 값이다.
 - merge 진행 판정은 지금처럼 `clean` 과 phase 의 `preflightClean` 이 한다. `report` 는 계획과 비평의 재료다.
 
