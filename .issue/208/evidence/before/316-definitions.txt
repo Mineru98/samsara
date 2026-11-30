@@ -1,0 +1,6 @@
+$ git grep -n "export function evidenceUrls" e06fd57 -- tools/shared
+e06fd57:tools/shared/issue-common.mjs:1242:export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
+e06fd57:tools/shared/issue-tracker.mjs:672:export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
+$ git grep -n "evidenceUrls" e06fd57 -- "skills/*/scripts/issue-start.mjs" "skills/*/scripts/issue-end.mjs"
+e06fd57:skills/issue-end/scripts/issue-end.mjs:45:import { createTracker, gitHost, evidenceUrls, setTrackerStatus } from './issue-tracker.mjs';
+e06fd57:skills/issue-start/scripts/issue-start.mjs:53:  createTracker, evidenceUrls, gitHost, setTrackerStatus,
