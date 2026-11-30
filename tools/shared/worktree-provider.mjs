@@ -251,7 +251,7 @@ function createWith(provider, add) {
     const failure = add(resolved);
     if (failure) {
       return result({
-        creationMode, expectedBaseSha, ...failure, warnings, recoveryRequired: leftovers(root, resolved),
+        creationMode, expectedBaseSha, ...failure, warnings, recoveryRequired: failure.errorCode === 'PROVIDER_TIMEOUT' || leftovers(root, resolved),
       });
     }
     return verify(plan.worktreePath, { creationMode, expectedBaseSha, created: true, warnings }, expectedBaseSha);
@@ -324,7 +324,9 @@ function removeWith(provider, drop) {
     const branchLost = () => Boolean(branch) && !refExists(root, `refs/heads/${branch}`);
     if (failure) {
       // 실패해도 일부가 바뀌었을 수 있다. 등록·경로·브랜치가 실행 전 그대로일 때만 복구가 필요 없다.
-      const untouched = Boolean(findEntry(root, worktreePath)) && existsSync(worktreePath) && !(preserveBranch && branchLost());
+      // 시간 초과는 멈춘 뒤에도 하위 git 이 상태를 바꿀 수 있어 확정할 수 없다.
+      const untouched = failure.errorCode !== 'PROVIDER_TIMEOUT'
+        && Boolean(findEntry(root, worktreePath)) && existsSync(worktreePath) && !branchLost();
       return result({ ...failure, worktreeRemoved: gone(), recoveryRequired: !untouched });
     }
 
@@ -657,8 +659,6 @@ export const worktrunkDetection = Object.freeze({
 });
 
 /* ------------------------------------------------------------------ 선택 */
-
-export const PROVIDER_MODES = Object.freeze(['native', 'worktrunk', 'auto']);
 
 /**
  * 실행 전에 Provider 를 고른다(설계 14.8, ADR-010). 실행을 시작하기 전에만 부른다.

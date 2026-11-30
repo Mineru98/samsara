@@ -556,17 +556,17 @@ test('T64 신규 브랜치의 upstream 은 Provider 마다 다르다: native 는
 
 test('T07·T38 실행 중 실패는 성공으로 보지 않고 native 로 다시 만들지 않는다', (t) => {
   const cases = [
-    ['fail-after-create', 'PROVIDER_COMMAND_FAILED', true],
-    ['garbage', 'JSON_PARSE_FAILED', true],
-    ['schema3', 'JSON_SCHEMA_UNSUPPORTED', true],
-    ['hang', 'PROVIDER_TIMEOUT', false],
+    ['fail-after-create', 'PROVIDER_COMMAND_FAILED', true, true],
+    ['garbage', 'JSON_PARSE_FAILED', true, true],
+    ['schema3', 'JSON_SCHEMA_UNSUPPORTED', true, true],
+    ['hang', 'PROVIDER_TIMEOUT', false, true],
   ];
-  for (const [mode, errorCode, leftover] of cases) {
+  for (const [mode, errorCode, leftover, recovery] of cases) {
     const fake = scriptedWt(t, mode);
     const p = createWorktrunkProvider({ command: fake.command, env: fake.env, timeout: 1000 });
     const f = fixture(t);
     const result = p.create(f.plan());
-    assert.deepEqual([result.status, result.verified, result.errorCode, result.recoveryRequired], ['failed', false, errorCode, leftover], mode);
+    assert.deepEqual([result.status, result.verified, result.errorCode, result.recoveryRequired], ['failed', false, errorCode, recovery], mode);
     const registered = parseWorktreeList(f.g('worktree', 'list', '--porcelain', '-z')).filter((e) => e.branch === BRANCH);
     assert.equal(registered.length, leftover ? 1 : 0, `${mode}: 한 번만 만들었다`);
     assert.equal(fake.calls().filter((c) => c.args.includes('switch')).length, 1, `${mode}: wt switch 는 한 번만`);
