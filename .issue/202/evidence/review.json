@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "issue": 202,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "bf044ea722edc38063be32bf4fd2a1ce48dcf328",
+  "reviewedSha": "e8b57d7f92b99a0e02b53e5e062c3a8e44c12d86",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 382,
+      "end_line": 384,
+      "category": "bug",
+      "severity": "medium",
+      "content": "대기 sleep 이 Atomics.wait 로 메인 스레드를 막는데, withLocks 는 Promise 콜백을 공식 지원한다(105-110행). 같은 프로세스에서 async 흐름 둘이 같은 key 를 잡으면 두 번째가 이벤트 루프를 timeout 내내 막아서, 첫 콜백이 끝나 lock 을 놓을 수 없다. judgeOwner 는 자기 PID 를 'alive' 로 보므로 두 번째는 반드시 timeout 끝까지 기다린 뒤 LOCK_TIMEOUT 으로 실패한다(재현: 50ms 짜리 async 콜백 두 개를 같은 issue key 로 동시에 부르면 2000ms 뒤 LOCK_TIMEOUT alive). 프로세스 안에서 같은 key 경쟁을 감지해 바로 오류를 내거나 async 경로에서는 비동기로 대기해야 한다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 270,
+      "end_line": 276,
+      "category": "bug",
+      "severity": "medium",
+      "content": "자식 생존 판정에 쓰는 토큰이 lock 마다가 아니라 프로세스마다 하나(PROCESS_TOKEN, 42행)다. lock A 를 잡고 있는 동안 띄운 오래 사는 자식(세션·dev 서버 등)은 A 를 놓은 뒤에도 SAMSARA_LOCK_OWNERS 에 그 토큰을 그대로 갖고 있다. 나중에 같은 프로세스가 lock B 를 잡은 채 죽으면 childrenAlive(owner.processToken)(325, 358-371행)가 그 무관한 자식을 찾아 B 를 'child-alive' 로 보고, 자식이 끝날 때까지 B 를 회수하지 못한다. 같은 프로세스에서 병렬로 도는 async 코드가 띄운 자식도 마찬가지다. 획득마다 토큰을 따로 쓰거나 기록에 그 토큰을 남겨야 T27 회수가 의도대로 동작한다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 224,
+      "end_line": 238,
+      "category": "bug",
+      "severity": "low",
+      "content": "회수자가 claim 을 link 한 뒤 unlink 전에 죽으면(SIGKILL 등) `<lock>.reclaim-<token>` 이 영구히 남는다. 그 뒤 회수자는 모두 claimant 가 'alive' 가 아니어서 'stuck' → 'unknown'(194행)으로 보고 LOCK_OWNER_UNKNOWN 만 던지며, 이 상태를 정리하는 경로가 없다. 오류의 path 는 lock 파일만 가리키고 남은 claim 파일 경로는 알려 주지 않아 수동 복구도 어렵다. 안전한 방향이긴 하지만 오류 정보에 claim 경로를 넣거나, claimant 가 죽은 claim 은 같은 원자적 방식으로 정리하는 것이 좋다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 181,
+      "end_line": 182,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "임시 소유자 기록 `<lock>.<uuid>.tmp` 는 finally(206행)에서만 지운다. 획득을 기다리는 동안 SIGKILL 되거나 SIGINT 로 끝나서 finally 가 돌지 않으면 locks 디렉터리에 .tmp 파일이 정리되지 않고 쌓인다. 쌓인 파일을 치우는 경로가 없다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 358,
+      "end_line": 371,
+      "category": "performance",
+      "severity": "low",
+      "content": "소유자가 죽었다고 판정될 때마다 /proc 전체를 훑으며 모든 프로세스의 environ 을 읽는다. acquire 루프(185-204행)는 pollMs(기본 50ms)마다 judgeOwner 를 다시 부르므로, 'child-alive' 상태를 기다리는 동안 초당 약 20번 전체 스캔이 돈다. 판정 결과를 짧게 캐시하거나, 소유자가 죽은 상태에서는 poll 간격을 늘리는 것이 좋다."
+    },
+    {
+      "path": "tools/shared/issue-lock.test.mjs",
+      "start_line": 426,
+      "end_line": 434,
+      "category": "test",
+      "severity": "low",
+      "content": "async 병렬 테스트는 서로 다른 key(issue 20, repository)만 써서 순서 위반이 없는지만 본다. 같은 프로세스에서 같은 key 를 두고 async 흐름이 경쟁하는 경우(이벤트 루프가 막혀 timeout 까지 가는 경우)는 검증하지 않는다. 회수 claim 의 'busy'/'stuck' 분기(reclaim 226-230행), zombie 소유자를 'dead' 로 보는 분기(319행), 무관한 자식이 토큰을 물려받는 경우도 테스트가 없다."
+    }
+  ]
+}
