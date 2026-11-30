@@ -334,19 +334,23 @@ function cmdWorktree(number, root, opts) {
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
   const pathInRepository = repositoryRelative(root, plan.existingPath ?? wtPath);
   if (pathInRepository) {
-    if (persist) ensureIgnoreBlock(root);
     const probe = `${pathInRepository}/.git`;
+    const notIgnored = () => fail(
+      `저장소 안 워크트리인데 ${probe} 가 무시되지 않습니다.\n`
+      + `  저장소 안이면 ${WORKSPACE_DIR}/ 아래 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
+      + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
+    );
+    // .issue 블록이 무시하는 것은 .issue/ 아래뿐이다. 그 밖의 경로는 블록을 쓰기 전에 판정해
+    // dry-run 과 실제 실행이 같은 결과를 내고, 실패할 실행이 .gitignore 를 바꾸지 않게 한다.
+    if (!pathInRepository.startsWith(`${WORKSPACE_DIR}/`) && !isIgnored(root, probe)) notIgnored();
     const gitignore = path.join(root, '.gitignore');
+    if (persist) ensureIgnoreBlock(root);
     const blockPending = !persist
       && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
     if (blockPending) {
       console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
     } else if (!isIgnored(root, probe)) {
-      fail(
-        `저장소 안 워크트리인데 ${probe} 가 무시되지 않습니다.\n`
-        + `  저장소 안이면 ${WORKSPACE_DIR}/ 아래 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
-        + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
-      );
+      notIgnored();
     }
   }
 
