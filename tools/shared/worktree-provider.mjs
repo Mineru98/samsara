@@ -11,6 +11,7 @@
  * Worktrunk(`wt`)는 아직 판정부만 있다. 어떤 버전이 무엇을 지원하는지는
  * docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이 근거다.
  */
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -208,7 +209,7 @@ const ignoredFiles = (worktreePath) => {
 };
 
 /**
- * 미커밋 상태의 id. stage 된 index 의 tree 와 작업 트리 내용(추적 파일과 ignore 되지 않은 미추적 파일)의 tree 를 잇는다.
+ * 미커밋 상태의 id. stage 된 index 항목 목록의 해시와 작업 트리 내용(추적 파일과 ignore 되지 않은 미추적 파일)의 tree 를 잇는다.
  * stage 된 내용이나 작업 트리 내용이 한 바이트만 바뀌어도 값이 달라진다.
  * 실제 index 의 사본으로 계산해서 index 는 바꾸지 않고, 바뀌지 않은 파일은 다시 해시하지 않는다.
  * 바뀐 파일의 blob 은 object DB 에 도달할 수 없는 객체로 남고 gc 가 치운다. 읽지 못하면 null 이다.
@@ -221,10 +222,11 @@ function contentTree(worktreePath) {
     const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') };
     if (existsSync(index.out)) copyFileSync(index.out, env.GIT_INDEX_FILE);
     else if (git(['read-tree', 'HEAD'], { cwd: worktreePath, env }).code !== 0) return null;
-    const staged = git(['write-tree'], { cwd: worktreePath, env });
+    // write-tree 는 충돌 항목이 있으면 실패하므로 stage 쪽은 stage 번호를 담은 index 목록으로 잰다.
+    const staged = git(['ls-files', '-s', '-z'], { cwd: worktreePath, env });
     if (staged.code !== 0 || git(['add', '-A', '--', '.'], { cwd: worktreePath, env }).code !== 0) return null;
     const tree = git(['write-tree'], { cwd: worktreePath, env });
-    return tree.code === 0 ? `${staged.out}:${tree.out}` : null;
+    return tree.code === 0 ? `${createHash('sha256').update(staged.out).digest('hex')}:${tree.out}` : null;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

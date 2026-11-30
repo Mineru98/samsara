@@ -321,6 +321,27 @@ test('remove 가 중간에 실패해 일부만 지웠으면 recoveryRequired 로
   assert.ok(r.remainingFiles.length > 0);
 });
 
+test('충돌이 남은 워크트리도 계획할 수 있고 승인된 force 로 지운다', (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  const commitIn = (cwd, branchArgs, text) => {
+    if (branchArgs) f.gitIn(cwd, ...branchArgs);
+    writeFileSync(path.join(cwd, 'README.md'), text);
+    f.gitIn(cwd, 'commit', '-qam', text.trim());
+  };
+  commitIn(f.repo, ['checkout', '-q', '-b', 'side'], 'side\n');
+  f.gitIn(f.repo, 'checkout', '-q', 'main');
+  commitIn(f.wtPath, null, 'work\n');
+  const merge = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', 'side'], { cwd: f.wtPath, encoding: 'utf8' });
+  assert.notEqual(merge.status, 0, 'README.md 가 충돌한다');
+
+  const plan = provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath });
+  assert.deepEqual(plan.blockers, ['DIRTY']);
+  assert.match(plan.contentTree, /^[0-9a-f]{64}:[0-9a-f]{40}$/);
+  const r = provider.remove(plan, { force: true });
+  assert.deepEqual([r.status, r.worktreeRemoved], ['ok', true], JSON.stringify(r));
+});
+
 test('discardIssueData 는 .issue/ 차단만 풀고 지워질 ignored 파일을 보고한다', (t) => {
   const f = fixture(t);
   provider.create(f.plan());
