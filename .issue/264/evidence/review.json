@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "issue": 264,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3f5a00236a99a7f5d1735ba2b6cd7b1be6589048",
+  "reviewedSha": "415a3d421483f8181346d4642f2630d006741115",
+  "coverage": {
+    "total_files": 41,
+    "reviewed_files": 38,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs 산출물, 해시 갱신만)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs 산출물, 해시 갱신만)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs 산출물, 해시 갱신만)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 244,
+      "end_line": 259,
+      "category": "bug",
+      "severity": "low",
+      "content": "ensureLockDir 의 uid 비교는 기존 lock 디렉터리가 현재 프로세스 uid 소유가 아니면 LOCK_UNSAFE_PATH 로 멈춘다. core.sharedRepository 로 여러 사용자가 같은 git common dir 을 쓰는 저장소나, 사용자 HOME 을 유지한 채 sudo 로 실행하는 경우 이전에는 동작하던 lock 획득이 막힌다. 위협 모델상 의도라면 ADR·14 문서에 '공유 저장소 미지원' 을 명시하고 오류 힌트에 소유자 불일치를 구분해 주는 것이 좋다. 정상 경로(~/.issue 자체 symlink, 기존 lock 회수·leftover 정리, wx 로 만든 temp 와 linkSync)는 O_NOFOLLOW 도입 후에도 유지됨을 코드와 테스트로 확인했다."
+    },
+    {
+      "path": "scripts/verify-distribution.mjs",
+      "start_line": 50,
+      "end_line": 60,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "pluginCacheCopy 가 git archive + tar 에 의존한다. git 은 이미 필수라 문제없지만 tar 는 Windows 기본 환경(구형 포함)이나 최소 컨테이너에 없을 수 있어 그 환경에선 검사가 설치본 문제가 아닌 'tar 실패' 로 중단된다(other-platforms 가 not-run 이라 현재 드러나지 않음). 또 git archive 는 .gitattributes export-ignore 를 따르므로 마켓플레이스가 같은 방식으로 받는지 확인되지 않은 채 '같은 사본' 이라 단정한다. (이전 지적 중 not-run 문구의 'git 추적 파일 사본' 은 '커밋된 HEAD 트리(git archive)' 로 고쳐졌고, hook pass 문구도 '점검 대상 CLI N종' 으로 좁혀졌다.)"
+    },
+    {
+      "path": "scripts/security-secrets.test.mjs",
+      "start_line": 128,
+      "end_line": 160,
+      "category": "test",
+      "severity": "low",
+      "content": "merge 출력의 누출 검사와 fail() 가림은 테스트가 확인한다. 그러나 redact 를 건 resolve --abort, continuePush(reason), cleanup(reason·remoteBranchReason), preflight mergeTreeError 는 이 테스트가 실행하지 않아 해당 줄에서 redact 를 빼도 통과한다. 또 redact 가 정상 필드(경로·브랜치)를 건드리지 않는다는 반대 방향 테스트도 없어, 이번 수정(cleanup 을 사유 필드에만 적용)이 회귀해도 못 잡는다."
+    }
+  ]
+}

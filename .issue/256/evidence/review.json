@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 256,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3efd64b76a16c1543e61a9dba9b870ff53f26682",
+  "reviewedSha": "847c4910c0a5548e3e1fe59ec71dd0f84e2bab27",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 12,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1007,
+      "end_line": 1009,
+      "category": "other",
+      "severity": "low",
+      "content": "git.provider 가 auto 이고 wt 가 설치돼 있으면 selectProvider 가 Worktrunk 를 고르므로, 사용자가 승인한 dirty·locked 워크트리 cleanup(--force)은 CLEANUP_FORCE_UNSUPPORTED 로 멈춘다. auto 는 '맞지 않으면 native 로 대체'하는 정책인데, 이 경우엔 native 로 대체하지 않고 사용자에게 설정을 native 로 바꾸라고 안내한다. 의도한 설계라면 문제 없지만(문서 04-matrix 에 명시), auto 모드에서 승인된 강제 제거만 native 로 fallback 하는 선택지가 auto 정책과 더 일관된다. 기본값이 native 라 영향 범위는 auto 사용자에 한정된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+      "start_line": 105,
+      "end_line": 127,
+      "category": "test",
+      "severity": "low",
+      "content": "native·worktrunk parity 테스트(PARITY, 'issue-start 워크트리(.issue 사본 포함)')의 worktrunk 쪽은 fakeWt 가 내부에서 `git worktree remove` 를 그대로 호출하므로 .issue/ 같은 gitignore 대상 삭제 동작이 native 와 같다는 결론이 구성상 자명하다. 실제 wt v0.83.0 의 동작(무시 파일이 있어도 --force 없이 지움)은 SAMSARA_TEST_WT 를 줄 때만 검증되고 기본 실행에서는 확인되지 않는다. worktree-provider.test.mjs 의 새 테스트도 worktrunk(real) 은 NEEDS_WT 로 skip(이 환경에서 6건 skip). 완료 기준 5(Provider 동등성)와 planRemove 의 discardIssueData 허용 근거('v0.83.0 실측')를 증거로 남길 때 실제 wt 실행 로그를 함께 첨부할 필요가 있다."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 348,
+      "end_line": 349,
+      "category": "other",
+      "severity": "low",
+      "content": "Worktrunk Provider 에서도 discardIssueData 를 그대로 받아 ISSUE_DATA 차단을 푼다. 근거는 주석의 'wt remove(v0.83.0 실측)' 뿐이고 버전 범위 가드가 없다. WORKTRUNK_REQUIREMENTS.remove 에 ignored 파일 처리 동작이 capability 로 들어가 있지 않으면, 이후 wt 버전이 무시 파일 있는 워크트리 제거를 거부·변경해도 selectProvider 는 그대로 Worktrunk 를 고르고 실행 단계에서야 REMOVE_FAILED 가 난다(데이터 손실 방향은 아니고 실패 방향이라 심각도는 낮음)."
+    }
+  ]
+}

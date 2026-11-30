@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "issue": 263,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3f5a00236a99a7f5d1735ba2b6cd7b1be6589048",
+  "reviewedSha": "a69529c6872b28b91d9369479c518c69bea80a70",
+  "coverage": {
+    "total_files": 26,
+    "reviewed_files": 26,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 239,
+      "end_line": 265,
+      "category": "bug",
+      "severity": "low",
+      "content": "[1차 미해결] create(239행)·remove(403행)를 감싼 withLocks([{ scope: 'git-admin' }]) 가 던지는 LOCK_TIMEOUT·LOCK_OWNER_UNKNOWN 이 그대로 새어 나간다. Provider 는 모든 실패를 result({errorCode}) 로 돌려주는 계약인데, issue-start createWorktree(issue-start.mjs:533)와 issue-merge removeWorktree(issue-merge.mjs:1084)는 이를 잡지 않아 WORKTREE_PATH·hold JSON 대신 스택 트레이스로 끝난다. Journal 은 exit 훅이 prepared→failed 로 닫아 데이터 문제는 아니지만 출력 계약이 깨진다. 903a741 에서 바뀐 것이 없다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1031,
+      "end_line": 1036,
+      "category": "bug",
+      "severity": "low",
+      "content": "[1차 미해결] hold 출력에 worktreeRemoved: false 가 고정으로 실린다. CLEANUP_RECOVERY_REQUIRED 의 주된 경우인 partially-executed 는 정의상 워크트리가 이미 지워진 상태(issue-recovery.mjs:184)라 출력 JSON 이 실제와 반대 값을 보고한다. recovery[] 분류에 따라 값을 정하거나 이 hold 에서는 필드를 빼야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 984,
+      "end_line": 984,
+      "category": "bug",
+      "severity": "low",
+      "content": "[1차 미해결] 워크트리 경로가 없으면 realpathSync(path.dirname(wt)) 를 부르는데, 부모 디렉터리도 없으면 ENOENT 를 잡지 않고 던져 CLEANUP_TARGET_INVALID 같은 hold 대신 스택 트레이스로 끝난다(변경 전에는 wt 를 그대로 썼다). lock 의 worktreeId 처럼 존재하는 가장 가까운 조상을 풀면 lock id 와 Journal 키도 항상 일치한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1101,
+      "end_line": 1124,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "[1차 미해결] deleteBranches 는 git branch -d 만 git-admin 안에서 하고, 1121행 git push --force-with-lease ... --delete 는 lock 밖에서 돈다. 이 명령은 로컬 refs/remotes/origin/<branch> 를 지우고 packed-refs 를 다시 쓸 수 있어, 다른 프로세스가 git-admin 안에서 돌리는 fetch --prune(worktree-provider.mjs:240)과 겹칠 수 있다. ADR 의 git-admin 정의('fetch 가 훑는 ref 를 바꾸는 git 명령 구간')와 어긋나고 R-29/#320 이관 목록에도 없다. 통합 테스트는 원격 이슈 브랜치를 push 하지 않아 이 경로를 실행하지 않는다."
+    },
+    {
+      "path": "tools/shared/issue-recovery.mjs",
+      "start_line": 177,
+      "end_line": 181,
+      "category": "documentation",
+      "severity": "low",
+      "content": "[1차 미해결] running 이후 기록에서 워크트리가 dirty 면 무조건 externally-modified(hold)다. 승인 레코드+--force 로 '이 미커밋 변경을 버린다'고 승인한 cleanup 이 제거 직전에 죽으면, 승인한 그 상태 그대로여도 재실행이 계속 CLEANUP_RECOVERY_REQUIRED 로 막힌다(stateDigest 로 승인 상태와 같은지 확인할 수 있는데도 쓰지 않음). 보수적 방향이라 데이터 손실은 없지만 verify-and-close.md 의 CLEANUP_RECOVERY_REQUIRED 행에 이 경우의 해소 방법(변경을 직접 커밋/폐기 후 재실행 등)이 여전히 없다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 416,
+      "end_line": 423,
+      "category": "bug",
+      "severity": "low",
+      "content": "[1차 2번 부분 해결] 바깥 issue lock 대기 기한을 GIT_ADMIN_TIMEOUT_MS(120초)로 맞췄지만, issue lock 소유자는 git-admin 을 최대 120초 기다린 뒤 그 안에서 fetch·worktree add 까지 한다(worktree-provider.mjs:239-265, beforeCreate 의 checkBasePaths 는 두 번째 fetch 도 한다). 대기자와 소유자가 거의 동시에 시작하면 소유자 총 보유 시간이 120초를 넘을 수 있어 대기자는 여전히 LOCK_TIMEOUT 으로 죽을 수 있다. 바꾸는 것은 없어 안전하지만(위 Provider 계약 지적과 겹쳐 스택 트레이스로 끝남), '같은 기한'이 충분하다는 ADR 문구는 엄밀하지 않다. 바깥 기한을 git-admin 기한보다 크게 두거나 문서에 한계를 적는 것이 맞다. cleanup(issue-merge.mjs:996)도 같다."
+    },
+    {
+      "path": "tools/shared/issue-recovery.test.mjs",
+      "start_line": 66,
+      "end_line": 66,
+      "category": "test",
+      "severity": "low",
+      "content": "1차 1번 수정(classifyWorktreeCleanup 의 requested/prepared → not-executed, issue-recovery.mjs:174-176)은 단위 테스트가 prepared 한 경우만 본다. requested 경우와, cleanup 을 Journal rename 직전에 죽이는 통합 경로(parallel-worktree-recovery.test.mjs 의 cleanup 테스트에는 journal-N fault 가 없음)는 검증하지 않는다. 그래서 '실행 전 기록이 settleOperation 으로 failed 로 닫히고 JOURNAL_INVALID_TRANSITION 없이 재실행이 수렴한다'는 1차 지적의 핵심 시나리오가 회귀 테스트로 고정되지 않았다. cleanup 에도 journal-1~3 fault 를 넣어 재실행 exit 0 과 assertSettled 를 확인하는 편이 좋다."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+# installed plugin cache: /home/mineru/.claude/plugins/cache/samsara/samsara/0.3.15
+ontologyStatus {"state":"missing","available":false,"reason":"island missing"}
+closed-issue start guard {"ok":true,"skipped":true}
+ontology.test.mjs
+package.json
+package-lock.json
+schemas
+validate.mjs
+attribution.test.mjs
+build-phase-capability-bundle.mjs
+build-phase-capability-bundle.test.mjs
+check-shared.sh
+check-shared.test.mjs
