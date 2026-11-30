@@ -1,0 +1,9 @@
+ALLOWED  secret: .gitattributes -diff 로 숨긴 토큰   status=clean-within-scanner-scope findings=0
+ALLOWED  lock: symlink 로 바꾼 locks 디렉터리          lock 을 잡음, 대상 디렉터리 파일=issue-1.lock
+ALLOWED  lock: symlink 로 바꾼 lock 파일             LOCK_OWNER_UNKNOWN
+refused  journal: symlink 로 바꾼 journal 디렉터리     JOURNAL_UNSAFE_PATH
+ALLOWED  승인 재사용: merge 된 PR 에 같은 레코드로 다시 merge  approve=0 1차=0 2차=1 2차 gh 호출=1
+ALLOWED  승인 재사용: 닫힌 이슈에 같은 레코드로 다시 close        1차=0 2차=0 2차 쓰기 호출=issue edit 7 --add-label status:close | issue comment 7 --body-file /tmp/probe-264-HHyP9I/approval/close.md | issue close 7
+refused  승인 재사용: 다른 clone 으로 복사한 레코드            exit=3 reasons=["signature-invalid"]
+
+refused 2/7

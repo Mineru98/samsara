@@ -1,0 +1,127 @@
+### wt 없음
+## git.provider=(미설정)  wt=없음
+exit=0
+stdout:
+브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+stderr:
+(없음)
+git worktree 브랜치: refs/heads/main, refs/heads/fix/7-demo
+fix/7-demo upstream: refs/heads/main
+
+## git.provider=native  wt=없음
+exit=0
+stdout:
+브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+stderr:
+(없음)
+git worktree 브랜치: refs/heads/main, refs/heads/fix/7-demo
+fix/7-demo upstream: refs/heads/main
+
+## git.provider=worktrunk  wt=없음
+exit=8
+stdout:
+PROVIDER_HOLD=PROVIDER_UNAVAILABLE
+stderr:
+✗ git.provider=worktrunk 인데 Worktrunk 를 쓸 수 없습니다(PROVIDER_UNAVAILABLE): wt 를 실행하지 못했다
+  워크트리를 만들지 않았습니다. Worktrunk 를 설치·갱신하거나, 실행 전 native 대체를 허용하려면 git.provider 를 auto 로 둡니다.
+git worktree 브랜치: refs/heads/main
+fix/7-demo upstream: (없음)
+
+## git.provider=auto  wt=없음
+exit=0
+stdout:
+PROVIDER=native
+  브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+stderr:
+! git.provider=auto: Worktrunk 를 쓸 수 없어 native 로 실행합니다(PROVIDER_UNAVAILABLE): wt 를 실행하지 못했다
+git worktree 브랜치: refs/heads/main, refs/heads/fix/7-demo
+fix/7-demo upstream: refs/heads/main
+
+### 실제 wt v0.83.0 을 PATH 에
+## git.provider=(미설정)  wt=PATH 에 있음
+exit=0
+stdout:
+브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+stderr:
+(없음)
+git worktree 브랜치: refs/heads/main, refs/heads/fix/7-demo
+fix/7-demo upstream: refs/heads/main
+
+## git.provider=native  wt=PATH 에 있음
+exit=0
+stdout:
+브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+stderr:
+(없음)
+git worktree 브랜치: refs/heads/main, refs/heads/fix/7-demo
+fix/7-demo upstream: refs/heads/main
+
+## git.provider=worktrunk  wt=PATH 에 있음
+exit=0
+stdout:
+PROVIDER=worktrunk
+  브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+stderr:
+(없음)
+git worktree 브랜치: refs/heads/main, refs/heads/fix/7-demo
+fix/7-demo upstream: (없음)
+
+## git.provider=auto  wt=PATH 에 있음
+exit=0
+stdout:
+PROVIDER=worktrunk
+  브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+stderr:
+(없음)
+git worktree 브랜치: refs/heads/main, refs/heads/fix/7-demo
+fix/7-demo upstream: (없음)
+

@@ -1,0 +1,40 @@
+# probe-readers @ 949d93b
+
+## A. 사용자 설정과 저장소 설정이 다르면 저장소 설정이 이긴다
+기대: 저장소 값: direct / jira / confluence / children / codex / worktrunk
+- issue.createMode (issue-create mode): MODE=issue-first | MODE_SOURCE=settings
+- provider.type (createTracker): github
+- docs.type (publishDocumentation): none (게시 건너뜀)
+- worktree.layout (getWorktreeLayout): sibling
+- merge.resolverRunner (chooseRunner): claude (source=settings)
+- git.provider (check-cli, wt 미설치): wt 설치 안내 없음 → native 로 읽음
+- merge.autoProceed (issue-merge resolve --continue): committed=true autoProceed=true
+
+## B. 사용자 설정의 잘못된 값
+기대: createMode 경고+issue-first, provider 는 SETTINGS_INVALID 로 멈춤, docs 는 게시 경고, layout null(다시 묻기), runner 경고 뒤 질문, git.provider native
+- issue.createMode (issue-create mode): ! 알 수 없는 issue.createMode "issue_first" — issue-first 로 동작합니다. | MODE=issue-first | MODE_SOURCE=invalid | INVALID_MODE=1
+- provider.type (createTracker): github
+- docs.type (publishDocumentation): none (게시 건너뜀)
+- worktree.layout (getWorktreeLayout): null
+- merge.resolverRunner (chooseRunner): null (source=needsChoice)
+- git.provider (check-cli, wt 미설치): wt 설치 안내 없음 → native 로 읽음
+
+## C. merge.autoProceed 가 허용되지 않는 값
+기대: 경고 뒤 false
+- merge.autoProceed (issue-merge resolve --continue): committed=true autoProceed=false | ! SETTINGS_INVALID: <tmp>/home/.issue/settings.json — merge.autoProceed: boolean 이어야 한다. 받은 값: "no" — merge.autoProceed 를 false 로 보고 매번 묻습니다.
+
+## C2. 저장소 설정을 읽을 수 없음(EISDIR)
+기대: merge.autoProceed 는 경고 뒤 false
+- merge.autoProceed (issue-merge resolve --continue): exit 1: Error: EISDIR: illegal operation on a directory, read
+
+## D. 스키마 밖에 남은 허용값·기본값 (git grep)
+hooks/check-cli.mjs:232:  const provider = settings.git?.provider ?? 'native';
+skills/issue-create/scripts/issue-create.mjs:75:const CREATE_MODES = ['issue-first', 'direct'];
+skills/issue-create/scripts/issue-create.mjs:80:    return { mode: 'issue-first', source: 'default', valid: true };
+skills/issue-create/scripts/issue-create.mjs:85:  return { mode: 'issue-first', source: 'invalid', valid: false, configured };
+skills/issue-merge/scripts/issue-merge-resolver.mjs:20:export const RUNNERS = ['codex', 'claude'];
+tools/shared/issue-common.mjs:101:export const WORKTREE_LAYOUTS = ['sibling', 'children'];
+tools/shared/issue-docs.mjs:16:export const DOC_TYPES = ['none', 'confluence'];
+tools/shared/issue-docs.mjs:20:  const type = DOC_TYPES.includes(raw.type) ? raw.type : 'none';
+tools/shared/issue-tracker.mjs:38:export const PROVIDERS = ['github', 'jira'];
+tools/shared/issue-tracker.mjs:45:  const type = PROVIDERS.includes(raw.type) ? raw.type : 'github';

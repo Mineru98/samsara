@@ -31,7 +31,7 @@ function fixture(t) {
     writeFileSync(file, JSON.stringify({ coverage: { total_files: 1, reviewed_files: 1, skipped_files: [] }, findings: list }));
     return file;
   };
-  return { dir, inputs, commit, run, record, head };
+  return { dir, inputs, git, commit, run, record, head };
 }
 
 test('record 뒤 check 는 통과하고 blocking 개수를 알린다', (t) => {
@@ -99,6 +99,29 @@ test('리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다', (t)
   const check = f.run(['check', '--issue', '7']);
   assert.equal(check.status, 4);
   assert.match(check.stdout, /STATUS=stale/);
+  assert.match(check.stdout, /HISTORY=appended/);
+  assert.doesNotMatch(check.stdout, /REVALIDATE=/);
+});
+
+test('리뷰 뒤 amend·rebase 는 history rewrite 로 알리고 재검증 대상을 낸다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  writeFileSync(path.join(f.dir, 'a.js'), '2 amended\n');
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-a', '--amend', '-m', 'impl (amended)');
+  const amended = f.run(['check', '--issue', '7']);
+  assert.equal(amended.status, 4);
+  assert.match(amended.stdout, /HISTORY=rewritten/);
+  assert.match(amended.stdout, /REVALIDATE=review,evidence,pr-head,merge-approval,ci/);
+  assert.match(amended.stderr, /history rewrite/);
+
+  f.git('checkout', '-q', 'main');
+  f.commit('b.js', '1\n', 'main moved');
+  f.git('checkout', '-q', 'feat/7-x');
+  f.git('reset', '-q', '--hard', f.head);
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'rebase', '-q', 'main');
+  const rebased = f.run(['check', '--issue', '7']);
+  assert.equal(rebased.status, 4);
+  assert.match(rebased.stdout, /HISTORY=rewritten/);
 });
 
 test('리뷰 결과가 없으면 check 가 exit 3 이다', (t) => {

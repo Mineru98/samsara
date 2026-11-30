@@ -1,0 +1,32 @@
+## T08 승인 뒤 생긴 미커밋 파일을 --force 로 지우려 함
+exit=0 {"worktreeRemoved":true,"branchDeleted":true,"remoteBranchDeleted":true,"remoteBranchReason":null}
+unsaved.txt 남음=false
+
+## T08 승인 없이 dirty 워크트리를 --force 로 지우려 함
+exit=3 {"held":true,"holdCode":"CLEANUP_APPROVAL_REQUIRED","worktreeRemoved":false,"askReasons":["미커밋 변경 있음"]}
+wip.txt 남음=true
+
+## 소유 불일치 repo-issue-12 경로에 이슈 13 브랜치
+exit=0 {"worktreeRemoved":true,"branchDeleted":true,"remoteBranchDeleted":true,"remoteBranchReason":null}
+워크트리 남음=false
+
+## T37 symlink 경로로 워크트리 지정
+exit=0 {"worktreeRemoved":true,"branchDeleted":true,"remoteBranchDeleted":true,"remoteBranchReason":null}
+워크트리 남음=false
+
+## T37 .. 로 워크트리 밖 디렉터리 지정
+exit=3 {"held":true,"holdCode":"CLEANUP_APPROVAL_REQUIRED","worktreeRemoved":false,"askReasons":["이슈 상태를 확인하지 못함","PR 이 merge 되지 않음","작업 트리 상태를 읽지 못함","작업 트리 HEAD 를 읽지 못함"]}
+outside/keep.txt 남음=true
+
+## R-06 이슈 코멘트 증거 URL 이 작업 브랜치 커밋 SHA 를 가리킴
+exit=0 {"worktreeRemoved":true,"branchDeleted":true,"remoteBranchDeleted":true,"remoteBranchReason":null}
+dry-run askReasons=[] 원격 브랜치 남음=false
+
+## R-06 PR 코멘트 증거 URL 이 작업 브랜치를 가리킴
+exit=0 {"worktreeRemoved":true,"branchDeleted":true,"remoteBranchDeleted":true,"remoteBranchReason":null}
+원격 브랜치 남음=false
+
+## 정상 흐름 merge·close 된 깨끗한 워크트리
+exit=0 {"worktreeRemoved":true,"branchDeleted":true,"remoteBranchDeleted":true,"remoteBranchReason":null}
+워크트리 남음=false 원격 브랜치 남음=false
+

@@ -62,7 +62,7 @@ Gate: Native/Worktrunk Provider 가 기존 SAMSARA 계약을 똑같이 만족한
 | --- | --- | --- |
 | capability 판정이 실제 CLI 로 최소 지원 버전을 확정한다 | `wt --version`, `wt switch --format json`, `wt remove --no-delete-branch --foreground --format json` 을 임시 저장소에서 실행한 결과를 증거로 남긴다 | #207, [04](04-worktrunk-capability-matrix.md) |
 | Provider 계약 테스트가 native·worktrunk 에서 같은 기대값으로 통과한다 | 생성, 재사용, 조회, 브랜치 보존 제거 | #210, ADR-002 |
-| 판정 실패 시 native 로 되돌아가고 그 사실을 출력한다 | `wt` 없는 PATH, 플래그 없는 가짜 `wt` | #210, ADR-010 |
+| 판정 실패 시 native 로 되돌아가고 그 사실을 출력한다(`git.provider=auto`. `worktrunk` 는 HOLD, exit 8) | `wt` 없는 PATH, 플래그 없는 가짜 `wt` | #210, ADR-010 |
 | 실행 뒤 postcondition 을 git 으로 다시 확인한다 | `wt remove` 반환 직후 `git worktree list --porcelain` 으로 제거를 확인한다 | #210, R-23 |
 | cleanup 이 실제 실행 전에 `cleanupFacts` 를 다시 평가하고 증거를 보존한다 | 열린 이슈, 현재 워크트리, SHA URL 참조에서 실제 cleanup 이 멈춘다. `evidence/issue-*` 는 남는다 | #208, R-05, R-06 |
 | Worktrunk 가 없어도 Phase 1A 조건이 그대로 통과한다 | Phase 1A 표 재실행 | ADR-001 |

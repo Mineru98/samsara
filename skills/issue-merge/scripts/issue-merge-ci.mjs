@@ -3,12 +3,12 @@
  *
  *   ci [--set none|present]   이 저장소의 CI 유무 설정을 보여주거나 기록한다
  *
- * 설정은 `<repo>/.issue/settings.json` 의 `merge.noCi` 다.
+ * 설정은 저장소 설정(projectSettingsPath)의 `merge.noCi` 다.
  *   true   CI 없음 — check 0개는 "검사 없음" 이라 막지 않는다
  *   false  CI 있음 — check 0개는 CI 가 돌지 않은 것이라 보류한다
  *   없음   미정(기본값) — check 0개를 만나면 한 번 묻는다
  */
-import { fail, readProjectSettings, repoRoot, writeProjectSettings } from './issue-common.mjs';
+import { fail, projectSettingsPath, readProjectSettings, repoRoot, writeProjectSettings } from './issue-common.mjs';
 
 const SET_VALUES = { none: true, present: false };
 
@@ -36,7 +36,7 @@ export function cmdCi(args) {
   if (args.set !== undefined) {
     if (!Object.hasOwn(SET_VALUES, args.set)) fail(`알 수 없는 값: ${args.set} (가능: none, present)`);
     if (!writeProjectSettings(root, { merge: { noCi: SET_VALUES[args.set] } })) {
-      fail('.issue/settings.json 을 기록하지 못했습니다.');
+      fail(`${projectSettingsPath(root)} 에 기록하지 못했습니다.`);
     }
   }
   console.log(JSON.stringify({ noCi: readNoCi(root) }, null, 2));

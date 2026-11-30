@@ -92,6 +92,16 @@ test('ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후�
   } finally { ctx.cleanup(); }
 });
 
+test('ci --set 이 저장소 설정을 기록하지 못하면 실제 설정 파일 경로를 알린다', () => {
+  const ctx = setup();
+  try {
+    writeFileSync(path.join(ctx.root, '.gitignore'), '# issue-* workspace — evidence only stays committed so issue comments render\n');
+    const r = spawnSync('node', [SCRIPT, 'ci', '--set', 'none'], { cwd: ctx.root, encoding: 'utf8', env: { ...process.env, HOME: ctx.tmp } });
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stderr.includes(`${path.join(ctx.root, '.issue', 'settings.json')} 에 기록하지 못했습니다.`), r.stderr);
+  } finally { ctx.cleanup(); }
+});
+
 test('CI 있음으로 기록한 저장소에서 check 0개는 보류한다', () => {
   const ctx = setup();
   try {

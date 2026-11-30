@@ -31,23 +31,25 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
+  git, run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
+  resolveSetting, warnRepoOnlyKeys,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
 } from './issue-common.mjs';
 
-export const PROVIDERS = ['github', 'jira'];
-
 /* ------------------------------------------------------------------ 설정 */
 
-/** settings.provider 를 정규화한다. 미설정이면 github. */
-export function resolveProviderConfig(settings = readIssueSettings()) {
-  const raw = settings.provider ?? {};
-  const type = PROVIDERS.includes(raw.type) ? raw.type : 'github';
-  return { type, github: raw.github ?? {}, jira: raw.jira ?? {} };
+/**
+ * provider.type 은 resolveSetting 순서(저장소 → 사용자 → 기본값 github)로 읽는다. 허용되지 않는 값이면
+ * SettingsError 로 멈춘다. 다른 트래커에 쓰는 것보다 낫다. 하위 설정(github·jira)은 사용자 설정에서 읽는다.
+ */
+export function resolveProviderConfig(settings, { root } = {}) {
+  if (!settings) warnRepoOnlyKeys(root, 'provider', ['github', 'jira']);
+  const raw = (settings ?? readIssueSettings()).provider ?? {};
+  return { type: resolveSetting('provider.type', { root, settings }).value, github: raw.github ?? {}, jira: raw.jira ?? {} };
 }
 
-export function providerType(settings) {
-  return resolveProviderConfig(settings).type;
+export function providerType(settings, opts) {
+  return resolveProviderConfig(settings, opts).type;
 }
 
 /* ------------------------------------------------------------------ gitHost */
@@ -615,7 +617,7 @@ function jiraTracker(cfg) {
 /* ------------------------------------------------------------- 팩토리 */
 
 export function createTracker(root, { settings, repo } = {}) {
-  const cfg = resolveProviderConfig(settings);
+  const cfg = resolveProviderConfig(settings, { root });
   if (cfg.type === 'jira') return jiraTracker(cfg.jira);
   return githubTracker(root, { ...cfg.github, repo: repo ?? cfg.github.repo });
 }
@@ -675,6 +677,10 @@ export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
   const ref = mirrorRef || detectBase(root, 'origin', base);
   const files = listEvidence(root, key);
   if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  // URL 은 원격 브랜치 이름을 가리킨다. 원격에 없는 ref(push 안 된 미러, `(local only)`)로 만든 URL 은 열리지 않는다.
+  if (git(['ls-remote', '--exit-code', 'origin', `refs/heads/${ref}`], { cwd: root }).code !== 0) {
+    fail(`미러 ref ${ref} 가 origin 에 없습니다. evidence-mirror --push 가 성공했는지 확인한 뒤 그 출력의 mirrorRef 로 다시 실행하세요.`);
+  }
 
   const raw = (r, p) => `https://raw.githubusercontent.com/${repo.nameWithOwner}/${r}/${p}`;
   // private 저장소는 GitHub 이 Sec-Fetch-Site 로 응답을 가른다.

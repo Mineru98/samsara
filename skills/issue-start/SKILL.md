@@ -439,6 +439,8 @@ neither         문서·설정만 바뀜 — 캡처 대신 변경 근거를 글�
 
 `worktree` 가 exit 7(`RECOVERY_HOLD=1`)로 빠지면 이 이슈의 워크트리 생성이 전에 중간에 끊긴 것이다. `references/worktree.md` 의 `중단된 생성의 재조정` 대로 분류를 보고 묻는다. `--recover` 는 사용자가 고른 뒤에만 붙인다.
 
+`worktree` 가 exit 8(`PROVIDER_HOLD=`)로 빠지면 `git.provider=worktrunk` 인데 Worktrunk 를 쓸 수 없는 것이다. 아무것도 만들지 않았다. `references/worktree.md` 의 `워크트리를 만드는 도구` 대로 묻는다.
+
 ## 6단계 — before 캡처
 
 **워크트리를 만든 직후, 파일을 하나도 고치기 전에** 찍는다. 이 순간의 워크트리는 정의상 pure 하다.
@@ -500,7 +502,7 @@ before 와 같은 URL·상태·뷰포트로 찍고, 변경 구간에 `--box` 를
 
 ```bash
 node <skill>/scripts/issue-start.mjs evidence-commit {issue_number}
-git push -u origin "$(git branch --show-current)"
+node <skill>/scripts/issue-start.mjs branch-push
 node <skill>/scripts/issue-start.mjs evidence-mirror {issue_number} --push
 node <skill>/scripts/issue-start.mjs evidence-urls {issue_number} --mirrorRef <mirror 출력의 mirrorRef>
 gh repo view --json visibility --jq .visibility
@@ -509,6 +511,7 @@ node <skill>/scripts/issue-start.mjs report-check {issue_number} \
 ```
 
 **`report-check` 가 실패하면(exit ≠ 0) 게시하지 않는다.** 두 명령을 `&&` 로 묶어 실패가 게시로 새지 않게 한다.
+`branch-push` 가 exit 3 이면 원격 history 를 다시 써야 하는 상태라 push 하지 않았다. 직접 force push 하지 말고 `references/evidence-capture.md` 의 5절을 따른다.
 exit 5 면 `errors` 대로 `comment.md` 를 고쳐 다시 검사하고, exit 6 이면 아래 수동 업로드 절차를 따른다.
 
 `evidence-urls` 의 `renderMode` 가 `auto-upload` 면(= `isPrivate: true` 이고 gh-attach 가 전부 성공)

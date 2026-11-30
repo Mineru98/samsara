@@ -318,7 +318,7 @@ const proposedEffect = (request, scriptPath) => {
           },
           {
             kind: 'branch-push',
-            ...command(['git', 'push', '-u', 'origin', state.branch], state.issueWorktree),
+            ...command([process.execPath, scriptPath, 'branch-push'], state.issueWorktree),
           },
           {
             kind: 'evidence-mirror-push',

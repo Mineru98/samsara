@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -27,6 +27,32 @@ function fixture(t, { files = {}, tags = [] } = {}) {
   for (const tag of tags) sh(dir, 'git', ['tag', tag]);
   return dir;
 }
+
+function modeIn(t, cwd, { user, repo } = {}) {
+  const home = mkdtempSync(path.join(tmpdir(), 'issue-create-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  for (const [dir, settings] of [[home, user], [cwd, repo]]) {
+    if (!settings) continue;
+    mkdirSync(path.join(dir, '.issue'), { recursive: true });
+    writeFileSync(path.join(dir, '.issue', 'settings.json'), JSON.stringify(settings));
+  }
+  const r = spawnSync(process.execPath, [SCRIPT, 'mode'], { cwd, env: { ...process.env, HOME: home, USERPROFILE: home }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return { out: r.stdout, err: r.stderr };
+}
+
+test('mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 먼저 본다', (t) => {
+  const dir = fixture(t);
+  assert.match(modeIn(t, dir).out, /MODE=issue-first\nMODE_SOURCE=default/);
+  assert.match(modeIn(t, dir, { user: { issue: { createMode: 'direct' } } }).out, /MODE=direct\nMODE_SOURCE=user/);
+  assert.match(modeIn(t, dir, { user: { issue: { createMode: 'issue-first' } }, repo: { issue: { createMode: 'direct' } } }).out, /MODE=direct\nMODE_SOURCE=repo/);
+});
+
+test('mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다', (t) => {
+  const r = modeIn(t, fixture(t), { user: { issue: { createMode: 'issue_first' } } });
+  assert.match(r.out, /MODE=issue-first\nMODE_SOURCE=invalid\nINVALID_MODE=1/);
+  assert.match(r.err, /SETTINGS_INVALID.*issue\.createMode.*issue-first 로 동작합니다/);
+});
 
 test('parseSemver 는 v 접두와 세 자리 숫자만 받는다', () => {
   assert.deepEqual(parseSemver('v0.3.8'), [0, 3, 8]);

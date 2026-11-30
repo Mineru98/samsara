@@ -19,7 +19,10 @@ import path from 'node:path';
 import os from 'node:os';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile } from './issue-settings.mjs';
+import {
+  SETTINGS_SCHEMA, SettingsError, copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile,
+} from './issue-settings.mjs';
+import { leasePush, remoteBranchHead } from './issue-history.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -98,7 +101,7 @@ export const STATUS_LABELS = {
  * 예전 이름 `nested` 는 더 쓰지 않는다. 화이트리스트에 없으므로 `getWorktreeLayout()` 이
  * null 을 돌려주고, 스킬이 배치를 한 번 더 묻는다.
  */
-export const WORKTREE_LAYOUTS = ['sibling', 'children'];
+export const WORKTREE_LAYOUTS = SETTINGS_SCHEMA.worktree.layout.values;
 
 /** 프로젝트 단위 설정 파일. `.issue/settings.json` — 기존 `.issue/**` 무시 규칙에 그대로 걸린다. */
 export const PROJECT_SETTINGS_FILE = 'settings.json';
@@ -235,10 +238,14 @@ export function parseArgs(argv, flags = ['push', 'json', 'dry-run', 'force']) {
 
 /* ------------------------------------------------------------------- git */
 
-export function repoRoot(cwd) {
+/** cwd 가 git 저장소 안이면 최상위 경로, 아니면 null. */
+export function findRepoRoot(cwd) {
   const r = git(['rev-parse', '--show-toplevel'], cwd ? { cwd } : {});
-  if (r.code !== 0) fail('git 저장소가 아닙니다. 저장소 안에서 실행하세요.');
-  return r.out;
+  return r.code === 0 ? r.out : null;
+}
+
+export function repoRoot(cwd) {
+  return findRepoRoot(cwd) ?? fail('git 저장소가 아닙니다. 저장소 안에서 실행하세요.');
 }
 
 export function currentBranch(cwd) {
@@ -263,7 +270,7 @@ export function detectRemote(root) {
  * 기본 브랜치 판별. main 인지 master 인지를 매번 다시 알아내지 않게 한다.
  *
  *   1. explicit 인자                                    이번 실행만
- *   2. <repo>/.issue/settings.json  git.baseBranch      프로젝트 기록 — 있으면 여기서 끝
+ *   2. 저장소 설정(projectSettingsPath) git.baseBranch  프로젝트 기록 — 있으면 여기서 끝
  *   3. origin/HEAD → main → master                      실제 저장소에서 판별
  *   4. ~/.issue/settings.json  git.defaultBaseBranch   사용자 습관, 최후 폴백
  *
@@ -294,7 +301,9 @@ export function detectBase(root, remote = 'origin', explicit, { persist = true }
       try {
         recordBaseBranch(root, detected);
       } catch (error) {
-        console.error(`! 기준 브랜치 ${detected} 를 판별했지만 기록하지 못했습니다. 다음 실행에서 다시 판별합니다: ${error.message}`);
+        console.error(error.code === 'LOCK_NOT_OWNER'
+          ? `! 기준 브랜치 ${detected} 를 ${projectSettingsPath(root)} 에 기록했지만, 기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었습니다: ${error.message}`
+          : `! 기준 브랜치 ${detected} 를 판별했지만 기록하지 못했습니다. 다음 실행에서 다시 판별합니다: ${error.message}`);
       }
     }
     return detected;
@@ -966,19 +975,52 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
 /**
  * 설정 키 하나를 명시적 override → 저장소 설정 → 사용자 설정 → 기본값 순서로 정한다.
  * 결과는 { value, source: 'override'|'repo'|'user'|'default', file? }. 값이 스키마에 맞지 않으면 SettingsError.
+ * override 가 있으면 파일을 읽지 않는다. 손상된 설정이 명시적 값을 막지 않게 한다.
+ * 정책 키의 override 는 안전값만 허용되므로 파일에 안전값이 있는지 볼 필요가 없다.
+ * settings 를 넘기면 파일을 읽지 않고 그 객체 하나를 사용자 설정으로 본다.
+ * persist 면 legacy 사용자 설정을 ~/.issue 로 옮긴 뒤 읽는다(readIssueSettings 와 같다).
  */
-export function resolveSetting(key, { root, override } = {}) {
-  return resolveSettingValue(key, {
-    override,
-    sources: [
-      ...(root ? [{ source: 'repo', file: projectSettingsPath(root), settings: readProjectSettings(root) }] : []),
-      {
-        source: 'user',
-        file: !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH) ? LEGACY_SETTINGS_PATH : SETTINGS_PATH,
-        settings: readIssueSettings({ persist: false }),
-      },
-    ],
-  });
+export function resolveSetting(key, { root, override, settings, persist = false } = {}) {
+  if (override != null) return resolveSettingValue(key, { override });
+  const user = settings ?? readIssueSettings({ persist });
+  const sources = settings ? [{ source: 'user', file: 'settings', settings }] : [
+    ...(root ? [{ source: 'repo', file: projectSettingsPath(root), settings: readProjectSettings(root) }] : []),
+    {
+      source: 'user',
+      file: !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH) ? LEGACY_SETTINGS_PATH : SETTINGS_PATH,
+      settings: user,
+    },
+  ];
+  return resolveSettingValue(key, { override, sources });
+}
+
+/**
+ * resolveSetting 과 같지만 허용되지 않는 값이면 던지지 않고 { value: null, source: 'invalid', error } 를 돌려준다.
+ * 잘못된 값을 미설정처럼 다루고 기본값이나 질문으로 넘어가는 reader 가 쓴다. 손상·읽기 오류는 그대로 던진다.
+ */
+export function resolveSettingOrInvalid(key, opts) {
+  try {
+    return resolveSetting(key, opts);
+  } catch (error) {
+    if (error instanceof SettingsError && error.code === 'SETTINGS_INVALID') return { value: null, source: 'invalid', error };
+    throw error;
+  }
+}
+
+/**
+ * 사용자 설정에서만 읽는 하위 키(접속 설정)가 저장소 설정에 있으면 반영되지 않는다고 알린다.
+ * 저장소 설정을 읽지 못하면 조용히 넘어간다. 그 오류는 같은 파일을 읽는 type 해석이 알린다.
+ */
+export function warnRepoOnlyKeys(root, section, keys) {
+  if (!root) return;
+  let repo;
+  try {
+    repo = readProjectSettings(root)[section];
+  } catch {
+    return;
+  }
+  const found = keys.filter((k) => repo?.[k] != null).map((k) => `${section}.${k}`);
+  if (found.length) console.error(`! ${projectSettingsPath(root)} 의 ${found.join(', ')} 는 읽지 않습니다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둡니다.`);
 }
 
 /** 사용자가 보통 쓰는 기본 브랜치. 미결정이면 null — 호출부가 1회만 물어야 한다. */
@@ -992,10 +1034,14 @@ export function setDefaultBaseBranch(branch) {
   return writeIssueSettings({ git: { defaultBaseBranch: branch, decidedAt: new Date().toISOString() } });
 }
 
-/** 미결정이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다. */
-export function getWorktreeLayout(opts) {
-  const layout = readIssueSettings(opts).worktree?.layout;
-  return WORKTREE_LAYOUTS.includes(layout) ? layout : null;
+/**
+ * 미결정이거나 허용되지 않는 값이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다.
+ * 답은 사용자 설정에 저장되므로, 저장소 설정의 잘못된 값은 고칠 파일을 경고로 알린다.
+ */
+export function getWorktreeLayout({ root, override, persist } = {}) {
+  const { value, error } = resolveSettingOrInvalid('worktree.layout', { root, override, persist });
+  if (error) console.error(`! ${error.message} — 배치를 다시 정해야 합니다. 이 파일의 값을 고치거나 지웁니다.`);
+  return value ?? null;
 }
 
 export function setWorktreeLayout(layout) {
@@ -1019,7 +1065,7 @@ export function getSubagentModel(flavor) {
  *
  * layout 이 미결정이면 null 을 돌려준다. 호출부가 사용자에게 물어야 한다.
  */
-export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayout()) {
+export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayout({ root })) {
   // 모르는 값(예: 폐기된 `nested`)은 조용히 sibling 으로 떨어뜨리지 않는다.
   // 사용자가 기대한 위치와 다른 곳에 워크트리가 생기는 것이 더 나쁘다.
   if (!WORKTREE_LAYOUTS.includes(layout)) return null;
@@ -1038,6 +1084,8 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
  * 사용자의 작업 트리를 건드리지 않으려고 임시 detached 워크트리에서 수행한다.
  * push 가 base 에서 거부되면 evidence/issue-<n> 브랜치로 폴백한다
  * (이 경우 이미지 URL 기준이 base 가 아니므로 호출부가 코멘트에 그 사실을 남겨야 한다).
+ * 폴백 브랜치가 이미 있으면 그 위에 커밋을 쌓아 이전 증거 커밋을 지우지 않는다(#212).
+ * push 는 ls-remote 로 직접 읽은 원격 SHA 를 명시한 lease 라서, 그 사이 원격이 바뀌면 덮어쓰지 않는다.
  */
 export function mirrorEvidence({ root, key, issue, push = false, base: explicitBase, extraFiles = [] }) {
   const files = [...new Set([...listEvidence(root, key), ...extraFiles])];
@@ -1059,7 +1107,7 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
     if (existsSync(tmp)) rmSync(tmp, { recursive: true, force: true });
   };
 
-  try {
+  const commitEvidence = () => {
     for (const rel of files) {
       const src = path.join(root, rel);
       if (!existsSync(src)) continue;
@@ -1068,7 +1116,6 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
       cpSync(src, dest);
     }
     ensureIgnoreBlock(tmp);
-    git(['checkout', '-B', tmpBranch], { cwd: tmp });
     const a = git(['add', '-f', '--', ...files, '.gitignore'], { cwd: tmp });
     if (a.code !== 0) throw new Error(`미러 add 실패: ${a.err}`);
 
@@ -1078,9 +1125,14 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
         : `docs(evidence): ${key} 증거 자료 ${base} 반영`;
       const c = git(['commit', '-m', subject], { cwd: tmp });
       if (c.code !== 0) throw new Error(`미러 commit 실패: ${c.err || c.out}`);
-    } else {
-      result.noChange = true;
+      return true;
     }
+    return false;
+  };
+
+  try {
+    git(['checkout', '-B', tmpBranch], { cwd: tmp });
+    if (!commitEvidence()) result.noChange = true;
 
     if (push) {
       const p = git(['push', 'origin', `HEAD:${base}`], { cwd: tmp });
@@ -1089,8 +1141,19 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
         result.pushed = true;
       } else {
         const evidenceBranch = issue ? `evidence/issue-${issue}` : `evidence/${key}`;
-        const p2 = git(['push', '--force-with-lease', 'origin', `HEAD:${evidenceBranch}`], { cwd: tmp });
-        if (p2.code !== 0) throw new Error(`${base} / ${evidenceBranch} 양쪽 push 실패:\n${p.err}\n${p2.err}`);
+        const expected = remoteBranchHead(tmp, evidenceBranch);
+        if (expected) {
+          const f = git(['fetch', '--quiet', 'origin', `refs/heads/${evidenceBranch}`], { cwd: tmp });
+          if (f.code !== 0) throw new Error(`${evidenceBranch} 를 받아 오지 못했다: ${f.err}`);
+          const co = git(['checkout', '-B', tmpBranch, expected], { cwd: tmp });
+          if (co.code !== 0) throw new Error(`${evidenceBranch} 위로 옮기지 못했다: ${co.err}`);
+          if (commitEvidence()) delete result.noChange;
+          else result.noChange = true;
+        }
+        const p2 = leasePush(tmp, evidenceBranch, expected);
+        if (p2.code !== 0) {
+          throw new Error(`${base} 는 거부됐고 ${evidenceBranch} 는 원격이 ${expected ?? '(없음)'} 에서 바뀌었거나 push 가 거부돼 덮어쓰지 않았다:\n${p.err}\n${p2.err}`);
+        }
         result.mirrorRef = evidenceBranch;
         result.pushed = true;
         result.fallback = true;
@@ -1236,37 +1299,4 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     ? 0
     : Number(git(['rev-list', '--count', `${before}..${after}`], { cwd: target }).out || 0);
   return result;
-}
-
-/** 증거 파일들의 raw.githubusercontent URL 을 만든다. */
-export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
-  const repo = repoSlug(root);
-  if (!repo?.nameWithOwner) fail('저장소 식별 실패. gh 로그인 상태 또는 origin 설정을 확인하세요.');
-  const ref = mirrorRef || detectBase(root, 'origin', base);
-  const files = listEvidence(root, key);
-  if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
-
-  const raw = (r, p) => `https://raw.githubusercontent.com/${repo.nameWithOwner}/${r}/${p}`;
-  return {
-    repo: repo.nameWithOwner,
-    isPrivate: repo.isPrivate,
-    issue,
-    branch,
-    mirrorRef: ref,
-    renderMode: repo.isPrivate ? 'manual-upload' : 'raw',
-    uploadUrl: repo.isPrivate && issue ? `https://github.com/${repo.nameWithOwner}/issues/${issue}` : null,
-    note: repo.isPrivate
-      ? 'private 저장소는 raw URL 이 <img> 로 렌더링되지 않습니다. 이미지를 웹 UI 로 직접 첨부하고 raw URL 은 보조 링크로만 남기세요.'
-      : null,
-    others: files.filter((p) => !isImageEvidence(p)).map((p) => ({ path: p, localPath: path.join(root, p), mirrorUrl: raw(ref, p) })),
-    images: files.filter(isImageEvidence).map((p) => ({
-      path: p,
-      localPath: path.join(root, p),
-      phase: p.includes('/before/') ? 'before' : p.includes('/after/') ? 'after' : 'other',
-      branchUrl: branch ? raw(branch, p) : null,
-      mirrorUrl: raw(ref, p),
-      inlineUrl: repo.isPrivate ? null : raw(ref, p),
-      auxUrl: repo.isPrivate ? raw(ref, p) : null,
-    })),
-  };
 }
