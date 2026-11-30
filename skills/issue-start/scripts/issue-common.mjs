@@ -19,6 +19,7 @@ import path from 'node:path';
 import os from 'node:os';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { copySettingsIfAbsent, readSettingsFile, updateSettingsFile } from './issue-settings.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -304,13 +305,8 @@ export function detectBase(root, remote = 'origin', explicit, { persist = true }
  */
 function recordBaseBranch(root, branch) {
   if (!root) return;
-  const prev = readProjectSettings(root).git ?? {};
-  if (prev.baseBranch === branch) return;
-  writeProjectSettings(
-    root,
-    { git: { ...prev, baseBranch: branch, detectedAt: new Date().toISOString() } },
-    { ensureIgnored: false },
-  );
+  if (readProjectSettings(root).git?.baseBranch === branch) return;
+  writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } }, { ensureIgnored: false });
 }
 
 /** 주 체크아웃 경로. `git worktree list` 의 첫 항목이 항상 주 체크아웃이다. */
@@ -883,42 +879,32 @@ export const SETTINGS_DIR = path.join(os.homedir(), '.issue');
 export const SETTINGS_PATH = path.join(SETTINGS_DIR, 'settings.json');
 export const LEGACY_SETTINGS_PATH = path.join(os.homedir(), '.issue-plugin', 'settings.json');
 
-/** persist: false 면 legacy 를 옮기지 않고 그 자리에서 읽는다. dry-run 이 홈 디렉터리를 바꾸지 않게 한다. */
+/**
+ * persist: false 면 legacy 를 옮기지 않고 그 자리에서 읽는다. dry-run 이 홈 디렉터리를 바꾸지 않게 한다.
+ * JSON 이 깨진 파일은 SettingsError 로 멈춘다. {} 로 읽으면 승인 설정이 기본값으로 풀린다.
+ */
 export function readIssueSettings({ persist = true } = {}) {
   if (!persist && !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH)) {
-    try {
-      return JSON.parse(readFileSync(LEGACY_SETTINGS_PATH, 'utf8'));
-    } catch {
-      return {};
-    }
+    return readSettingsFile(LEGACY_SETTINGS_PATH);
   }
-  if (!existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH)) {
-    try {
-      mkdirSync(SETTINGS_DIR, { recursive: true });
-      cpSync(LEGACY_SETTINGS_PATH, SETTINGS_PATH);
-      console.error(`! 기존 설정을 ${SETTINGS_PATH} 로 한 번 옮겼습니다.`);
-    } catch {
-      return {};
-    }
-  }
-  if (!existsSync(SETTINGS_PATH)) return {};
-  try {
-    return JSON.parse(readFileSync(SETTINGS_PATH, 'utf8'));
-  } catch {
-    return {};
-  }
+  if (persist) adoptLegacySettings();
+  return readSettingsFile(SETTINGS_PATH);
 }
 
 /**
- * 기존 내용을 보존한 채 최상위 키만 병합한다.
- * gh-setup 이 같은 파일을 쓰므로 통째로 덮어쓰면 안 된다.
+ * 기존 내용에 patch 를 중첩 병합해 저장한다. 호출부는 바꿀 키만 넘긴다.
+ * gh-setup 이 같은 파일을 쓰므로 사용자 설정 lock(global-user-settings) 안에서 다시 읽고 쓴다.
  */
 export function writeIssueSettings(patch) {
-  mkdirSync(SETTINGS_DIR, { recursive: true });
-  const prev = readIssueSettings();
-  const next = { ...prev, ...patch, updatedAt: new Date().toISOString() };
-  writeFileSync(SETTINGS_PATH, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
-  return next;
+  adoptLegacySettings();
+  return updateSettingsFile(SETTINGS_PATH, patch, [{ scope: 'global-user-settings' }]);
+}
+
+function adoptLegacySettings() {
+  if (existsSync(SETTINGS_PATH) || !existsSync(LEGACY_SETTINGS_PATH)) return;
+  if (copySettingsIfAbsent(LEGACY_SETTINGS_PATH, SETTINGS_PATH)) {
+    console.error(`! 기존 설정을 ${SETTINGS_PATH} 로 한 번 옮겼습니다.`);
+  }
 }
 
 /* ------------------------------------------------------- 프로젝트 settings */
@@ -945,17 +931,11 @@ function projectSettingsRoot(root) {
 
 export function readProjectSettings(root) {
   if (!root) return {};
-  const file = projectSettingsPath(root);
-  if (!existsSync(file)) return {};
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    return {};
-  }
+  return readSettingsFile(projectSettingsPath(root));
 }
 
 /**
- * 최상위 키만 병합해 저장한다.
+ * 기존 내용에 patch 를 중첩 병합해 저장한다. 같은 저장소의 워크트리끼리는 shared-settings lock 으로 줄 세운다.
  *
  * `.issue/settings.json` 이 실제로 무시되는지 확인한 뒤에만 쓴다.
  * 무시되지 않는 상태에서 쓰면 사용자의 커밋에 설정 파일이 딸려 들어간다.
@@ -973,10 +953,7 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
       return null;
     }
   }
-  mkdirSync(path.dirname(projectSettingsPath(root)), { recursive: true });
-  const next = { ...readProjectSettings(root), ...patch, updatedAt: new Date().toISOString() };
-  writeFileSync(projectSettingsPath(root), `${JSON.stringify(next, null, 2)}\n`, 'utf8');
-  return next;
+  return updateSettingsFile(projectSettingsPath(root), patch, [{ scope: 'shared-settings' }], { cwd: home });
 }
 
 /** 사용자가 보통 쓰는 기본 브랜치. 미결정이면 null — 호출부가 1회만 물어야 한다. */
@@ -987,8 +964,7 @@ export function getDefaultBaseBranch(opts) {
 
 export function setDefaultBaseBranch(branch) {
   if (!branch || typeof branch !== 'string') fail(`기본 브랜치 이름이 필요하다: ${branch}`);
-  const prev = readIssueSettings().git ?? {};
-  return writeIssueSettings({ git: { ...prev, defaultBaseBranch: branch, decidedAt: new Date().toISOString() } });
+  return writeIssueSettings({ git: { defaultBaseBranch: branch, decidedAt: new Date().toISOString() } });
 }
 
 /** 미결정이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다. */
@@ -1001,8 +977,7 @@ export function setWorktreeLayout(layout) {
   if (!WORKTREE_LAYOUTS.includes(layout)) {
     fail(`알 수 없는 워크트리 배치: ${layout} (가능: ${WORKTREE_LAYOUTS.join(', ')})`);
   }
-  const prev = readIssueSettings().worktree ?? {};
-  return writeIssueSettings({ worktree: { ...prev, layout, decidedAt: new Date().toISOString() } });
+  return writeIssueSettings({ worktree: { layout, decidedAt: new Date().toISOString() } });
 }
 
 export function getSubagentModel(flavor) {

@@ -17,13 +17,13 @@
  *   }, { operation: 'issue-start worktree' });
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { threadId } from 'node:worker_threads';
-import { git, run } from './issue-common.mjs';
 
 /** 획득 순서. 순위가 낮은 것부터 잡는다. 범위끼리 포함 관계는 없다. */
 const SCOPES = {
@@ -57,9 +57,10 @@ export class LockError extends Error {
 
 /** 로컬 저장소 식별자. linked worktree 는 같은 값, 다른 clone 은 다른 값이 나온다. */
 export function repoIdentity(cwd = process.cwd()) {
-  const r = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd });
-  if (r.code !== 0 || !r.out) throw new Error(`git 저장소가 아니다: ${cwd}`);
-  return fs.realpathSync(r.out);
+  const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' });
+  const out = (r.stdout || '').trim();
+  if (r.status !== 0 || !out) throw new Error(`git 저장소가 아니다: ${cwd}`);
+  return fs.realpathSync(out);
 }
 
 export function lockPath(key, opts = {}) {
@@ -396,8 +397,9 @@ function processStart(pid) {
       return null;
     }
   }
-  const r = run('ps', ['-o', 'lstart=', '-p', String(pid)]);
-  return r.code === 0 && r.out ? { token: r.out, zombie: false } : null;
+  const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' });
+  const out = (r.stdout || '').trim();
+  return r.status === 0 && out ? { token: out, zombie: false } : null;
 }
 
 /** token 별로 마지막에 찾은 자식. child-alive 대기 중 poll 마다 /proc 전체를 다시 훑지 않게 먼저 확인한다. */

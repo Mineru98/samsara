@@ -103,8 +103,7 @@ export function chooseRunner(env = process.env) {
 
 export function setRunner(runner) {
   if (!RUNNERS.includes(runner)) throw new Error(`알 수 없는 실행 계열: ${runner} (가능: ${RUNNERS.join(', ')})`);
-  const prev = readIssueSettings().merge ?? {};
-  writeIssueSettings({ merge: { ...prev, resolverRunner: runner, decidedAt: new Date().toISOString() } });
+  writeIssueSettings({ merge: { resolverRunner: runner, decidedAt: new Date().toISOString() } });
 }
 
 /* --------------------------------------------------------- 최신 모델 해석 */

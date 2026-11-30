@@ -19,11 +19,12 @@
  * 요구사항: Node 18+
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
+import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { copySettingsIfAbsent, readSettingsFile, SettingsError, updateSettingsFile } from './issue-settings.mjs';
 
 const RUNTIME = 'node';
 const SETTINGS_DIR = path.join(os.homedir(), '.issue');
@@ -71,38 +72,26 @@ function has(cmd) {
 
 /* --------------------------------------------------------------- settings */
 
-function parseSettingsFile(file) {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    console.error(`! 설정 파일을 읽지 못했다(JSON 오류): ${file}`);
-    return null;
-  }
-}
+/** gh-setup 이 쓰는 키. 나머지(issue-* 의 worktree·provider·merge 등)는 넘기지 않아 lock 안에서 읽은 최신 값이 남는다. */
+const OWNED_KEYS = ['version', 'platform', 'runtime', 'terminals', 'downloaders', 'packageManagers', 'gh'];
 
 /** 구 경로의 설정을 새 경로로 복사한다. 원본은 지우지 않는다. */
 function migrateSettings() {
   if (existsSync(SETTINGS_PATH) || !existsSync(LEGACY_SETTINGS_PATH)) return false;
-  const prev = parseSettingsFile(LEGACY_SETTINGS_PATH);
-  if (!prev) return false;
-  mkdirSync(SETTINGS_DIR, { recursive: true });
-  writeFileSync(SETTINGS_PATH, `${JSON.stringify(prev, null, 2)}\n`);
+  if (!copySettingsIfAbsent(LEGACY_SETTINGS_PATH, SETTINGS_PATH)) return false;
   console.error(`! 설정을 ${LEGACY_SETTINGS_PATH} 에서 ${SETTINGS_PATH} 로 옮겼다. 구 파일은 그대로 둔다.`);
   return true;
 }
 
+/** 파일이 없으면 null. JSON 이 깨졌으면 SettingsError 로 멈춘다 — 새로 만들면 issue-* 설정이 사라진다. */
 function readSettings() {
   migrateSettings();
-  if (existsSync(SETTINGS_PATH)) return parseSettingsFile(SETTINGS_PATH);
-  if (existsSync(LEGACY_SETTINGS_PATH)) return parseSettingsFile(LEGACY_SETTINGS_PATH);
-  return null;
+  return existsSync(SETTINGS_PATH) ? readSettingsFile(SETTINGS_PATH) : null;
 }
 
 function writeSettings(settings) {
-  mkdirSync(SETTINGS_DIR, { recursive: true });
-  settings.updatedAt = new Date().toISOString();
-  writeFileSync(SETTINGS_PATH, `${JSON.stringify(settings, null, 2)}\n`);
-  return settings;
+  const patch = Object.fromEntries(OWNED_KEYS.filter((key) => key in settings).map((key) => [key, settings[key]]));
+  return Object.assign(settings, updateSettingsFile(SETTINGS_PATH, patch, [{ scope: 'global-user-settings' }]));
 }
 
 /** 기존 순서를 보존하고, 감지값 중 없는 것만 뒤에 덧붙인다. */
@@ -579,15 +568,21 @@ function main() {
     } else positional.push(arg);
   }
 
-  if (mode === 'detect') cmdDetect(opts);
-  else if (mode === 'status') cmdStatus();
-  else if (mode === 'plan') cmdPlan(opts);
-  else if (mode === 'install') cmdInstall(opts);
-  else if (mode === 'login') cmdLogin();
-  else if (mode === 'config') cmdConfig(positional[0], positional[1], positional[2]);
-  else {
-    console.error(`✗ 알 수 없는 모드: ${mode}`);
-    usage();
+  try {
+    if (mode === 'detect') cmdDetect(opts);
+    else if (mode === 'status') cmdStatus();
+    else if (mode === 'plan') cmdPlan(opts);
+    else if (mode === 'install') cmdInstall(opts);
+    else if (mode === 'login') cmdLogin();
+    else if (mode === 'config') cmdConfig(positional[0], positional[1], positional[2]);
+    else {
+      console.error(`✗ 알 수 없는 모드: ${mode}`);
+      usage();
+    }
+  } catch (error) {
+    if (!(error instanceof SettingsError)) throw error;
+    console.error(`✗ ${error.message}`);
+    process.exit(1);
   }
 }
 

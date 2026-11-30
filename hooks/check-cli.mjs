@@ -6,18 +6,18 @@
  * 그 명령을 실행하지는 않는다.
  */
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
 import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/issue-common.mjs';
+import { SettingsError, updateSettingsFile } from '../skills/issue-start/scripts/issue-settings.mjs';
 import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
 const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-cli.sh');
-const TMP_PATH = `${SETTINGS_PATH}.${process.pid}.tmp`;
 
 const GIT_INSTALL = {
   macos: 'brew install git',
@@ -173,46 +173,52 @@ function describe(tool, record) {
 }
 
 /**
- * 세션마다 기록하므로 동시에 시작한 세션이 반쯤 쓰인 파일을 읽을 수 있다.
- * 쓰기 직전에 다시 읽어 JSON 이 깨져 있으면 기록을 건너뛰고, 임시 파일을 rename 해 다른 키를 잃지 않는다.
+ * 세션마다 기록하고 issue-*·gh-setup 도 같은 파일을 쓰므로, 공유 설정 저장(lock + 임시 파일 rename)으로 cli 키만 바꾼다.
  * 쓰기 실패(권한·디스크·Windows 잠금)는 가이드를 막지 않도록 결과로 돌려준다.
  *
  * @returns {'written' | 'corrupt' | 'unwritable' | 'stranded'}  stranded: 기록도 못 했고 임시 파일도 지우지 못했다
  */
 function recordResults(records) {
-  let prev = {};
-  if (existsSync(SETTINGS_PATH)) {
-    try {
-      prev = JSON.parse(readFileSync(SETTINGS_PATH, 'utf8'));
-    } catch {
-      return 'corrupt';
-    }
-  }
   try {
-    mkdirSync(path.dirname(SETTINGS_PATH), { recursive: true });
-    writeFileSync(TMP_PATH, `${JSON.stringify({ ...prev, cli: records, updatedAt: new Date().toISOString() }, null, 2)}\n`);
-    renameSync(TMP_PATH, SETTINGS_PATH);
+    updateSettingsFile(SETTINGS_PATH, { cli: records }, [{ scope: 'global-user-settings' }]);
     return 'written';
-  } catch {
-    try {
-      if (existsSync(TMP_PATH)) rmSync(TMP_PATH);
-    } catch {
-      return 'stranded';
-    }
-    return 'unwritable';
+  } catch (error) {
+    if (error instanceof SettingsError && error.code === 'SETTINGS_CORRUPT') return 'corrupt';
+    return leftoverTemp() ? 'stranded' : 'unwritable';
   }
 }
 
-const RECORD_NOTE = {
-  written: `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
-  corrupt: `! ${SETTINGS_PATH} 의 JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다.`,
-  unwritable: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.`,
-  stranded: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았고, 임시 파일 ${TMP_PATH} 도 지우지 못했습니다.`,
-};
+/** 이 프로세스가 쓰다 남긴 임시 파일. */
+function leftoverTemp() {
+  const dir = path.dirname(SETTINGS_PATH);
+  const prefix = `.${path.basename(SETTINGS_PATH)}.${process.pid}.`;
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
+  const name = readdirSync(dir).find((entry) => entry.startsWith(prefix) && entry.endsWith('.tmp'));
+  return name ? path.join(dir, name) : null;
+}
+
+function recordNote(recorded) {
+  return {
+    written: `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
+    corrupt: `! ${SETTINGS_PATH} 의 JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다.`,
+    unwritable: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.`,
+    stranded: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았고, 임시 파일 ${leftoverTemp()} 도 지우지 못했습니다.`,
+  }[recorded];
+}
+
+/** 깨진 설정이어도 점검은 계속한다. 기록 단계가 같은 파일을 다시 읽고 깨졌다고 알린다. */
+function settingsForCheck() {
+  try {
+    return readIssueSettings();
+  } catch (error) {
+    if (error instanceof SettingsError) return {};
+    throw error;
+  }
+}
 
 function main() {
   const checkedAt = new Date().toISOString();
-  const settings = readIssueSettings();
+  const settings = settingsForCheck();
   const provider = settings.git?.provider ?? 'native';
 
   const env = { os: settings.platform?.os ?? detectOs() };
@@ -237,7 +243,7 @@ function main() {
       lines.push('');
     }
   }
-  lines.push(RECORD_NOTE[recorded]);
+  lines.push(recordNote(recorded));
   const text = lines.join('\n');
 
   // Claude Code·Codex 는 SessionStart 의 평문 stdout 을 모델에게만 넘긴다. systemMessage 라야 사용자 화면에 보인다.
