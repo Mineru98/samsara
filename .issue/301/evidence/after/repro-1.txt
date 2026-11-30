@@ -1,0 +1,64 @@
+platform=darwin (simulated on linux), node=v24.22.1, root=/home/mineru/Documents/Github/samsara-issue-301
+commit=b093b2b
+
+## A0 lock 없이 설정 쓰기(기준)
+elapsed_ms=71
+locks_after=[]
+> write ok
+
+crash left: ["global-user-settings.lock"]
+## A1 강제 종료 직후 다음 설정 쓰기
+elapsed_ms=54
+locks_after=[]
+> write ok
+
+## A2 그다음 설정 쓰기
+elapsed_ms=57
+locks_after=[]
+> write ok
+
+## B0 lock 없이 check-cli 훅(기준)
+elapsed_ms=182
+locks_after=[]
+> [samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+> 
+> ✗ gh-attach: 설치되어 있지 않습니다 (기능별: private 저장소 증거 이미지 업로드)
+>   gh extension install sudosubin/gh-attach
+> 
+> 점검 결과는 /tmp/repro-301-hook-clean-08PUiS/.issue/settings.json 의 cli 키에 기록했습니다.
+
+## B1 강제 종료 뒤 첫 세션 check-cli 훅
+elapsed_ms=150
+locks_after=[]
+> [samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+> 
+> ✗ gh-attach: 설치되어 있지 않습니다 (기능별: private 저장소 증거 이미지 업로드)
+>   gh extension install sudosubin/gh-attach
+> 
+> 점검 결과는 /tmp/repro-301-hook-crash-qMo8PG/.issue/settings.json 의 cli 키에 기록했습니다.
+
+## B2 그다음 세션 check-cli 훅
+elapsed_ms=154
+locks_after=[]
+> [samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+> 
+> ✗ gh-attach: 설치되어 있지 않습니다 (기능별: private 저장소 증거 이미지 업로드)
+>   gh extension install sudosubin/gh-attach
+> 
+> 점검 결과는 /tmp/repro-301-hook-crash-qMo8PG/.issue/settings.json 의 cli 키에 기록했습니다.
+
+## C1 확인할 수 없는 소유자(살아 있는 PID·시작 시각 없음, 10분 전 기록)
+elapsed_ms=52
+locks_after=["global-user-settings.lock"]
+> write failed: LOCK_OWNER_UNKNOWN: global-user-settings (/tmp/repro-301-unverifiable-4vWQ7P/.issue/locks/global-user-settings.lock) — 소유자(pid 2541280 @ spark-dbf4)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 /tmp/repro-301-unverifiable-4vWQ7P/.issue/locks/global-user-settings.lock 를 지우고 다시 실행한다.
+
+## C2 확인할 수 없는 소유자가 남긴 lock 에서 check-cli 훅
+elapsed_ms=164
+locks_after=["global-user-settings.lock"]
+> [samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+> 
+> ✗ gh-attach: 설치되어 있지 않습니다 (기능별: private 저장소 증거 이미지 업로드)
+>   gh extension install sudosubin/gh-attach
+> 
+> ! 설정 lock 을 잡은 프로세스를 확인할 수 없어 점검 결과를 기록하지 않았습니다. 그 프로세스가 끝났다면 /tmp/repro-301-hook-unverifiable-GX8M1S/.issue/locks/global-user-settings.lock 를 지우세요.
+
