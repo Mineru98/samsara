@@ -1,0 +1,11 @@
+# issue-merge candidates (.)
+- T59 gh pr list 실패
+  exit=2 ERROR: GH_QUERY_FAILED: gh pr list: HTTP 502
+- T59 gh issue list 실패
+  exit=2 ERROR: GH_QUERY_FAILED: gh issue list: HTTP 502
+- R-03 git worktree list 실패(미push 커밋 있음)
+  exit=0 pr #7 HOLD [워크트리 목록을 조회하지 못함(미push 커밋·저장 안 된 변경 확인 불가)] action=none
+- R-03 git rev-parse 실패(미push 커밋 있음)
+  exit=0 pr #7 HOLD [워크트리 HEAD 를 조회하지 못함] action=none
+- R-04 check 0개, merge.noCi 미정
+  exit=0 pr #7 HOLD [check 0개, merge.noCi 미정(issue-merge ci --set none|present 로 정한다)] action=none
