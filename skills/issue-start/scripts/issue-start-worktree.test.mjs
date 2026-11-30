@@ -688,10 +688,14 @@ test('#211 environment 는 서로 배타인 옵션을 함께 받으면 충돌하
     [['--approve-hook', 'pre-start', '--check'], /--approve-hook, --check/],
     [['--timeout', '30'], /--timeout 은 --approve-hook 과 함께만/],
     [['--check', '--timeout', '30'], /--timeout 은 --approve-hook 과 함께만/],
+    [['--approve-hook'], /--approve-hook 에 값이 없습니다/],
+    [['--approve-cache', ''], /--approve-cache 에 값이 없습니다/],
+    [['--approve-hook', '--check'], /--approve-hook, --check|--approve-hook 에 값이 없습니다/],
+    [['--approve-hook', 'pre-start', '--timeout'], /--timeout 에 값이 없습니다/],
   ]) {
     const c = runIn(f, wt, 'environment', '7', ...args);
     assert.equal(c.code, 1, `${args.join(' ')}: ${c.out}${c.err}`);
-    assert.match(c.err, /environment 옵션이 충돌합니다/);
+    assert.match(c.err, /environment 옵션(이 충돌합니다| --[a-z-]+ 에 값이 없습니다)/);
     assert.match(c.err, flags);
     assert.doesNotMatch(c.out, /BEFORE_GATE|ENVIRONMENT=|APPROVED_/);
   }

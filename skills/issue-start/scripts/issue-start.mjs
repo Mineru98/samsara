@@ -712,6 +712,9 @@ async function cmdEnvironment(number, root, opts) {
   ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
   if (actions.length > 1) fail(`environment 옵션이 충돌합니다: ${actions.join(', ')} — 한 번에 하나만 씁니다.`);
   if (opts.timeout !== undefined && opts.approveHook === undefined) fail('environment 옵션이 충돌합니다: --timeout 은 --approve-hook 과 함께만 씁니다.');
+  for (const [flag, value] of [['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--timeout', opts.timeout]]) {
+    if (value !== undefined && (value === '' || value.startsWith('-'))) fail(`environment 옵션 ${flag} 에 값이 없습니다.`);
+  }
   // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
   if ((opts.approveHook || !(opts.approveCache || opts.teardown || opts.check)) && !isLinkedWorktree(root)) {
     fail('environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--check 만 쓴다.');
@@ -1075,9 +1078,9 @@ function main() {
     else if (arg === '--scanner') opts.scanner = argv[++i];
     else if (arg === '--check') opts.check = true;
     else if (arg === '--teardown') opts.teardown = true;
-    else if (arg === '--approve-hook') opts.approveHook = argv[++i];
-    else if (arg === '--approve-cache') opts.approveCache = argv[++i];
-    else if (arg === '--timeout') opts.timeout = argv[++i];
+    else if (arg === '--approve-hook') opts.approveHook = argv[++i] ?? '';
+    else if (arg === '--approve-cache') opts.approveCache = argv[++i] ?? '';
+    else if (arg === '--timeout') opts.timeout = argv[++i] ?? '';
     else if (arg.startsWith('-')) {
       console.error(`✗ 알 수 없는 옵션: ${arg}`);
       usage();
