@@ -122,6 +122,7 @@ function planCreate({ repositoryRoot, remote, branch, baseRef, worktreePath }) {
 
 /**
  * 계획을 실행한다. 원격을 받아온 뒤 생성 모드를 다시 판정하고, `beforeCreate` 를 부른 다음 만든다.
+ * 받아오기 실패는 로컬 브랜치를 쓸 때만 `warnings` 로 낮춘다. 나머지 모드는 원격 기준이 필요하다.
  * `beforeCreate(resolved)` 는 디렉터리·브랜치를 만들기 직전에 스킬 정책을 끼워 넣는 자리다.
  */
 function create(plan, { beforeCreate } = {}) {
@@ -170,9 +171,12 @@ function create(plan, { beforeCreate } = {}) {
     return r.code === 0 ? null : `git ${args.join(' ')} 실패: ${r.err || r.out}`;
   };
   const fetchError = step(['fetch', remote, baseRef, '--prune']);
-  if (fetchError) return result({ errorCode: 'FETCH_FAILED', detail: fetchError });
-
   const creationMode = resolveMode(root, remote, branch);
+  if (fetchError && creationMode !== 'local-branch') {
+    return result({ errorCode: 'FETCH_FAILED', detail: fetchError });
+  }
+  const warnings = fetchError ? [fetchError] : [];
+
   beforeCreate?.({ ...plan, creationMode });
   mkdirSync(path.dirname(plan.worktreePath), { recursive: true });
 
@@ -183,9 +187,9 @@ function create(plan, { beforeCreate } = {}) {
     'new-branch': ['worktree', 'add', '-b', branch, wt, requestedBaseRef],
   }[creationMode];
   const addError = step(addArgs);
-  if (addError) return result({ creationMode, errorCode: 'ADD_FAILED', detail: addError });
+  if (addError) return result({ creationMode, errorCode: 'ADD_FAILED', detail: addError, warnings });
 
-  return verify(wt, { creationMode, created: true });
+  return verify(wt, { creationMode, created: true, warnings });
 }
 
 /** 제거 가능 여부를 판정한다. 읽기만 한다. `blockers` 가 비어 있어야 remove 가 실행된다. */

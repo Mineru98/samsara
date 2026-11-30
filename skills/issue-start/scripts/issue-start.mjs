@@ -33,14 +33,14 @@
  */
 import {
   mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, cpSync,
-  realpathSync,
+  realpathSync, lstatSync, readlinkSync, symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
   git, fail, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
-  remoteBranchExists, isIgnoredWithBlock, hasIgnoreBlock,
+  remoteBranchExists, isIgnored, isIgnoredWithBlock, hasIgnoreBlock,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
@@ -297,6 +297,22 @@ export function planWorktree(number, root, opts) {
   return { remote, base, branch, layout, worktreePath };
 }
 
+/**
+ * 워크트리가 저장소 안이면 저장소 기준 상대 경로를, 아니면 null 을 돌려준다.
+ * 심볼릭 링크를 거쳐도 같은 판정이 나오도록, 아직 없는 경로는 존재하는 가장 가까운 조상까지 실제 경로로 푼다.
+ */
+function repositoryRelative(root, target) {
+  const missing = [];
+  let existing = target;
+  while (!existsSync(existing) && path.dirname(existing) !== existing) {
+    missing.unshift(path.basename(existing));
+    existing = path.dirname(existing);
+  }
+  const rel = path.relative(realpathSync(root), path.join(realpathSync(existing), ...missing));
+  const outside = !rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+  return outside ? null : rel.split(path.sep).join('/');
+}
+
 function cmdWorktree(number, root, opts) {
   const persist = !opts.dryRun;
   const { remote, base, branch, layout, worktreePath: wtPath } = planWorktree(number, root, opts);
@@ -305,33 +321,56 @@ function cmdWorktree(number, root, opts) {
     if (layout && wtPath !== resolveWorktreePath(root, number, opts.slug, layout)) {
       console.error(`! 설정(layout=${layout})과 다른 경로를 강제합니다: ${wtPath}`);
     }
-  } else {
-    if (!layout) {
-      // 배치 방식이 아직 정해지지 않았다. 스킬이 사용자에게 1회 물어 고정해야 한다.
-      console.error('✗ 워크트리 배치 방식이 결정되지 않았습니다.');
-      console.log('WORKTREE_LAYOUT_UNSET=1');
-      console.log(`WORKTREE_LAYOUT_CHOICES=${WORKTREE_LAYOUTS.join(',')}`);
-      process.exit(2);
-    }
-
-    // children 은 워크트리 사본이 부모 저장소 안에 생긴다.
-    // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
-    if (layout === 'children') {
-      const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
-      if (persist) ensureIgnoreBlock(root);
-      else if (!hasIgnoreBlock(root)) console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
-      if (!isIgnoredWithBlock(root, probe)) {
-        fail(
-          `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
-          + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
-        );
-      }
-    }
+  } else if (!layout) {
+    // 배치 방식이 아직 정해지지 않았다. 스킬이 사용자에게 1회 물어 고정해야 한다.
+    console.error('✗ 워크트리 배치 방식이 결정되지 않았습니다.');
+    console.log('WORKTREE_LAYOUT_UNSET=1');
+    console.log(`WORKTREE_LAYOUT_CHOICES=${WORKTREE_LAYOUTS.join(',')}`);
+    process.exit(2);
   }
 
   const plan = nativeGitProvider.planCreate({
     repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath,
   });
+  // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
+  // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.
+  // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
+  const plannedPath = plan.existingPath ?? wtPath;
+  const pathInRepository = repositoryRelative(root, plannedPath);
+  const childrenPath = !plan.existingPath && !opts.path && layout === 'children'
+    ? path.relative(root, wtPath).split(path.sep).join('/')
+    : null;
+  const notIgnored = (probe = `${pathInRepository}/`) => fail(
+    childrenPath
+      ? `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
+        + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.'
+      : `저장소 안 워크트리인데 ${pathInRepository}/ 가 무시되지 않습니다.\n`
+        + `  저장소 안이면 ${WORKSPACE_DIR}/worktrees/<이름> 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
+        + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
+  );
+  // 기본 children 위치가 링크를 통해 다른 위치로 바뀌면 Git 이 원래 경로를 무시하지 않는다.
+  if (childrenPath && childrenPath !== pathInRepository) notIgnored(`${childrenPath}/.git`);
+  if (pathInRepository) {
+    const directoryExists = lstatSync(path.join(root, pathInRepository), { throwIfNoEntry: false })?.isDirectory();
+    // 임시 워크트리에서도 기존 디렉터리 전용 ignore 패턴을 적용한다.
+    const directoryProbe = directoryExists ? `${pathInRepository}/` : pathInRepository;
+    const probes = [`${pathInRepository}/.git`, directoryProbe];
+    // .issue/ 안에서 블록이 폴더째 무시하는 워크트리 자리는 children 위치(.issue/worktrees/<이름>)뿐이다.
+    // .issue/<n>/ 같은 자리는 블록이 일부러 무시를 풀고, 아직 없는 폴더는 check-ignore 로 미리 판정할 수 없다.
+    // .issue/ 밖은 블록을 쓰기 전에 이미 무시되고 있어야 한다. 그래야 dry-run 과 실제 실행이 같은 결과를 내고,
+    // 실패할 실행이 .gitignore 를 바꾸지 않는다.
+    const [top, middle, ...rest] = pathInRepository.split('/');
+    const inWorkspace = top === WORKSPACE_DIR;
+    // 블록의 !.issue/*/evidence/** 가 .issue/worktrees/evidence 도 무시를 풀므로 그 이름은 자리에서 뺀다.
+    const childrenSlot = inWorkspace && middle === 'worktrees' && rest.length === 1 && rest[0] !== 'evidence';
+    if (inWorkspace ? !childrenSlot : !probes.every((probe) => isIgnored(root, probe))) notIgnored();
+
+    if (persist) ensureIgnoreBlock(root);
+    else if (!hasIgnoreBlock(root)) console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
+    const unignored = probes.find((probe) => !isIgnoredWithBlock(root, probe));
+    if (unignored) notIgnored(unignored);
+  }
+
   const reusesBranch = plan.creationMode === 'existing-worktree' || plan.creationMode === 'local-branch';
   console.log([
     `  브랜치 : ${branch}${reusesBranch ? ' (기존 재사용)' : ` (신규, ${remote}/${base} 기준)`}`,
@@ -346,8 +385,8 @@ function cmdWorktree(number, root, opts) {
   if (opts.dryRun) {
     if (plan.pathExists) pathTaken();
     console.log('\n(dry-run) 아무것도 생성하지 않았다.');
-    console.log(`WORKTREE_PATH=${wtPath}`);
-    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, wtPath)}`);
+    console.log(`WORKTREE_PATH=${plannedPath}`);
+    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, plannedPath)}`);
     console.log(`BRANCH=${branch}`);
     return;
   }
@@ -358,48 +397,68 @@ function cmdWorktree(number, root, opts) {
     },
   });
   if (result.errorCode === 'PATH_EXISTS') pathTaken();
+  for (const warning of result.warnings) console.error(`! ${warning}`);
   if (result.status !== 'ok') fail(result.detail);
 
-  if (result.reused) {
-    console.log(`\n✓ 이미 워크트리가 있다: ${result.path}`);
-    console.log(`WORKTREE_PATH=${result.path}`);
-    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, result.path)}`);
-    console.log(`BRANCH=${branch}`);
-    return;
-  }
-
+  const finalPath = result.reused ? result.path : wtPath;
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
-  // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다.
-  const copied = carryIssueDir(root, wtPath, number);
+  // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다. 재사용할 때는 빠진 파일만 채운다.
+  const copied = carryIssueDir(root, finalPath, number);
 
-  console.log('\n✓ 워크트리 준비 완료');
-  if (copied) console.log(`  ${WORKSPACE_DIR}/${number}/ 를 워크트리로 복사했다 (${copied}개 항목)`);
-  console.log(`WORKTREE_PATH=${wtPath}`);
-  console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, wtPath)}`);
+  console.log(result.reused ? `\n✓ 이미 워크트리가 있다: ${finalPath}` : '\n✓ 워크트리 준비 완료');
+  if (copied) console.log(`  ${WORKSPACE_DIR}/${number}/ 를 워크트리로 복사했다 (${copied}개 파일)`);
+  console.log(`WORKTREE_PATH=${finalPath}`);
+  console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, finalPath)}`);
   console.log(`BRANCH=${branch}`);
 }
 
 /**
- * 원본 체크아웃의 `.issue/<번호>/` 를 새 워크트리로 옮겨 담는다.
+ * 원본 체크아웃의 `.issue/<번호>/` 를 워크트리로 옮겨 담고 옮긴 파일 수를 돌려준다.
+ * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 파일은 덮어쓰지 않는다.
  *
  * evidence/ 는 제외한다. 증거는 워크트리 브랜치에서 새로 만들어 커밋해야 하고,
  * 원본에 남아 있던 이전 회차 증거를 끌고 오면 before/after 가 뒤섞인다.
  */
 function carryIssueDir(root, wtPath, number) {
   const src = issueDir(root, number);
-  if (!existsSync(src) || path.resolve(src).startsWith(path.resolve(wtPath))) return 0;
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
+  if (!existsSync(src) || isWithin(src, wtPath) || isWithin(wtPath, src)) return 0;
 
-  let count = 0;
-  for (const entry of readdirSync(src)) {
-    if (entry === 'evidence' || entry === 'pure-tree') continue;
-    const to = path.join(dest, entry);
-    if (existsSync(to)) continue;
-    mkdirSync(path.dirname(to), { recursive: true });
-    cpSync(path.join(src, entry), to, { recursive: true });
-    count += 1;
-  }
-  return count;
+  // 심볼릭 링크는 양쪽 모두 따라 들어가지 않는다. 원본의 링크는 링크 그대로 옮기고, 워크트리 쪽에 같은 이름이
+  // 무엇이든(깨진 링크 포함) 있으면 건드리지 않는다. 이름이 같은데 한쪽만 폴더여도 건너뛴다.
+  const present = (p) => {
+    try {
+      return lstatSync(p);
+    } catch {
+      return null;
+    }
+  };
+  const realDirOrAbsent = (p) => !present(p) || present(p).isDirectory();
+  if (![path.join(wtPath, WORKSPACE_DIR), dest].every(realDirOrAbsent)) return 0;
+  mkdirSync(dest, { recursive: true });
+
+  const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
+    .filter((entry) => !skip.includes(entry.name))
+    .reduce((count, entry) => {
+      const source = path.join(from, entry.name);
+      const target = path.join(to, entry.name);
+      const existing = present(target);
+      if (entry.isDirectory()) {
+        if (existing && !existing.isDirectory()) return count;
+        if (!existing) mkdirSync(target);
+        return count + fill(source, target);
+      }
+      if (existing) return count;
+      if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
+      else cpSync(source, target);
+      return count + 1;
+    }, 0);
+  return fill(src, dest, ['evidence', 'pure-tree']);
+}
+
+function isWithin(child, parent) {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel === '' || !(rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel));
 }
 
 /* ------------------------------------------------------------------ guard */

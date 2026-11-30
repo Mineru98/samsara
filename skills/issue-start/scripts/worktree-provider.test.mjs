@@ -152,6 +152,26 @@ test('실패는 예외 대신 errorCode 로 알리고 beforeCreate 는 만들기
   assert.deepEqual(seen, ['new-branch']);
 });
 
+test('원격에 닿지 않으면 로컬 브랜치만 경고와 함께 만들고 나머지 모드는 FETCH_FAILED 다', (t) => {
+  const f = fixture(t);
+  f.g('branch', BRANCH, 'main');
+  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  const r = provider.create(f.plan());
+  assert.equal(r.status, 'ok');
+  assert.equal(r.creationMode, 'local-branch');
+  assert.equal(r.verified, true);
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], /git fetch origin main --prune 실패/);
+
+  const other = 'fix/8-other';
+  f.g('update-ref', `refs/remotes/origin/${other}`, 'main');
+  const remoteOnly = provider.create(provider.planCreate({
+    repositoryRoot: f.repo, remote: 'origin', branch: other, baseRef: 'main', worktreePath: path.join(f.dir, 'repo-issue-8'),
+  }));
+  assert.equal(remoteOnly.errorCode, 'FETCH_FAILED');
+  assert.equal(existsSync(path.join(f.dir, 'repo-issue-8')), false);
+});
+
 test('inspect 와 planRemove 는 dirty·주 체크아웃·브랜치 불일치를 막는다', (t) => {
   const f = fixture(t);
   const created = provider.create(f.plan());
