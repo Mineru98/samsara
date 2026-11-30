@@ -8,7 +8,7 @@
  *   creationMode   existing-worktree | local-branch | remote-branch | new-branch
  *   status         ok | failed
  */
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { git, WORKSPACE_DIR } from './issue-common.mjs';
 
@@ -24,6 +24,9 @@ function canonical(p) {
     return abs;
   }
 }
+
+/** 깨진 심볼릭 링크도 자리를 차지한 것으로 본다. `git worktree add` 가 그렇게 판정한다. */
+const occupied = (p) => Boolean(lstatSync(p, { throwIfNoEntry: false }));
 
 const refExists = (root, ref) => git(['show-ref', '--verify', '--quiet', ref], { cwd: root }).code === 0;
 
@@ -109,7 +112,7 @@ function planCreate({ repositoryRoot, remote, branch, baseRef, worktreePath }) {
     baseRef,
     worktreePath,
     existingPath: existing?.path ?? null,
-    pathExists: !existing && existsSync(worktreePath),
+    pathExists: !existing && occupied(worktreePath),
     creationMode: existing ? 'existing-worktree' : resolveMode(repositoryRoot, remote, branch),
   };
 }
@@ -155,7 +158,7 @@ function create(plan, { beforeCreate } = {}) {
   if (plan.creationMode === 'existing-worktree') {
     return verify(plan.existingPath, { reused: true });
   }
-  if (existsSync(plan.worktreePath)) {
+  if (occupied(plan.worktreePath)) {
     return result({ errorCode: 'PATH_EXISTS', detail: `경로가 이미 존재한다: ${plan.worktreePath}` });
   }
 

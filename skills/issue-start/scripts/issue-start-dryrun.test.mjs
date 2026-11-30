@@ -146,17 +146,23 @@ test('경로상의 하위 .gitignore 가 디렉터리면 dry-run 도 실제 실�
   assert.equal(real.code, 0, real.err);
 });
 
-test('워크트리 경로가 이미 있으면 dry-run 도 실제 실행처럼 실패한다', (t) => {
-  const f = fixture(t, { layout: 'sibling' });
-  mkdirSync(SIBLING(f));
-  const before = f.snapshot();
-  const plan = f.worktree('--dry-run');
-  assert.deepEqual(f.snapshot(), before);
-  const real = f.worktree();
-  assert.notEqual(real.code, 0, real.out);
-  assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
-  assert.match(plan.err, /경로가 이미 존재한다/);
-});
+for (const [name, occupy] of [
+  ['디렉터리가', (p) => mkdirSync(p)],
+  ['깨진 심볼릭 링크가', (p) => symlinkSync(`${p}-missing`, p)],
+]) {
+  test(`워크트리 경로에 ${name} 있으면 dry-run 도 실제 실행처럼 PATH_EXISTS 로 실패한다`, (t) => {
+    const f = fixture(t, { layout: 'sibling' });
+    occupy(SIBLING(f));
+    const before = f.snapshot();
+    const plan = f.worktree('--dry-run');
+    assert.deepEqual(f.snapshot(), before);
+    const real = f.worktree();
+    assert.notEqual(real.code, 0, real.out);
+    assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
+    assert.match(plan.err, /경로가 이미 존재한다/);
+    assert.match(real.err, /경로가 이미 존재한다/);
+  });
+}
 
 test('.issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다', (t) => {
   const f = fixture(t, { layout: 'children', block: false, linkedWorkspace: true });
