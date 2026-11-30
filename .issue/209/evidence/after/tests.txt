@@ -1,0 +1,54 @@
+# after — 테스트·검사 (ba9bb4e)
+$ node --test skills/issue-start/scripts/commit-check.test.mjs
+✔ 이슈 영향 범위 밖 파일은 승인이 필요한 out-of-scope 로 보고된다 (T16) (76.176325ms)
+✔ 사용자가 승인한 범위는 in-scope 로 바뀐다 (88.054023ms)
+✔ 영향 범위가 없는 이슈에서는 범위를 확정하지 않고 unknown 으로 둔다 (67.638582ms)
+✔ 이 이슈의 증거 경로는 evidence, 다른 이슈의 증거는 out-of-scope 로 분류된다 (75.53517ms)
+✔ staged 내용의 토큰은 suspected-secret 으로 보고되고 값은 출력에 나오지 않는다 (T17) (91.731547ms)
+✔ 토큰이 없으면 clean-within-scanner-scope 이고 scanner 범위를 밝힌다 (85.465448ms)
+✔ 개인키와 민감 파일은 confirmed-policy-violation 이다 (86.088044ms)
+✔ 저장소가 선언한 scanner 를 쓸 수 없으면 scanner-unavailable 이고 통과로 표시하지 않는다 (100.88299ms)
+✔ 저장소가 선언한 gitleaks 가 있으면 그 결과를 값 없이 옮긴다 (80.486973ms)
+✔ gitleaks 가 exit 1 로 끝났는데 리포트가 없으면 통과가 아니라 unknown 이다 (92.37451ms)
+✔ "++ " 로 시작하는 추가 줄도 내용으로 검사하고 값을 경로로 내보내지 않는다 (98.658113ms)
+✔ diff 접두사 설정과 무관하게 검출 경로가 저장소 경로다 (71.777325ms)
+✔ 검사는 작업 트리·index·HEAD 를 바꾸지 않는다 (161.262923ms)
+✔ issue-end 는 origin/<base>...HEAD 의 커밋된 변경을 검사한다 (93.885111ms)
+ℹ tests 14
+ℹ pass 14
+ℹ fail 0
+
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 45/45 match
+capability bundle: 3 copies match
+$ sh scripts/check-shared.sh
+shared block: 4 copies match
+$ cmp skills/issue-start/scripts/commit-check.mjs skills/issue-end/scripts/commit-check.mjs
+same
+
+## 회귀 — 추적 중인 *.test.mjs 파일 단위 (구현 커밋 e207189 시점, ba9bb4e 는 commit-check 만 변경)
+hooks/check-cli.test.mjs exit=0 pass=13 fail=0
+scripts/attribution.test.mjs exit=0 pass=9 fail=0
+scripts/build-phase-capability-bundle.test.mjs exit=0 pass=7 fail=0
+scripts/check-shared.test.mjs exit=0 pass=3 fail=0
+skills/herdr-orch/scripts/handle.test.mjs exit=0 pass=43 fail=0
+skills/herdr-orch/scripts/watch-tab.test.mjs exit=0 pass=6 fail=0
+skills/issue-create/scripts/attribution-cleanup.test.mjs exit=0 pass=4 fail=0
+skills/issue-create/scripts/issue-create.test.mjs exit=0 pass=10 fail=0
+skills/issue-merge/scripts/issue-merge-args.test.mjs exit=0 pass=4 fail=0
+skills/issue-merge/scripts/issue-merge-ci.test.mjs exit=0 pass=5 fail=0
+skills/issue-merge/scripts/issue-merge-cleanup.test.mjs exit=0 pass=13 fail=0
+skills/issue-merge/scripts/issue-merge-head.test.mjs exit=0 pass=7 fail=0
+skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs exit=0 pass=11 fail=0
+skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs exit=0 pass=8 fail=0
+skills/issue-merge/scripts/issue-merge-resolve.test.mjs exit=0 pass=4 fail=0
+skills/issue-merge/scripts/issue-merge-resolver.test.mjs exit=0 pass=19 fail=0
+skills/issue-merge/scripts/issue-unblocked.test.mjs exit=0 pass=6 fail=0
+skills/issue-review/scripts/issue-review.test.mjs exit=0 pass=10 fail=0
+skills/issue-start/scripts/issue-start-base.test.mjs exit=0 pass=8 fail=0
+skills/issue-start/scripts/issue-start.test.mjs exit=0 pass=8 fail=0
+skills/issue-version/scripts/issue-version.test.mjs exit=0 pass=57 fail=0
+skills/issue-watch/scripts/watchdog.test.mjs exit=0 pass=8 fail=0
+tools/issue-ontology/ontology.test.mjs exit=1 pass=4 fail=3
+skills/issue-start/scripts/commit-check.test.mjs exit=0 pass=11 fail=0
+ontology.test.mjs 3건 실패는 #194 기준선과 같은 ajv 미설치 원인(08-baseline-test-report.md)
