@@ -23,7 +23,7 @@ ${STUB_COMMON}case "$1 $2" in
     failed agent-list && exit 1
     cat "$(pick agents.json)";;
   "agent prompt") failed agent-prompt && exit 1; printf '%s\\t%s\\n' "$3" "$4" >> "$F/prompts.log";;
-  "tab create") echo '{"result":{"root_pane":{"pane_id":"p-new"}}}';;
+  "tab create") failed tab-create && exit 1; echo '{"result":{"root_pane":{"pane_id":"p-new"}}}';;
   *) :;;
 esac
 `;
@@ -121,6 +121,9 @@ test('필수 인자가 빠지면 한국어 사용법을 내고 exit 2', () => {
     assert.equal(run(ctx, [...base(ctx), '--interval', '3s']).status, 2);
     assert.equal(run(ctx, [...base(ctx), '--issues', '850,abc']).status, 2);
     assert.equal(run(ctx, [...base(ctx), '--bogus']).status, 2);
+    for (const flag of ['--interval', '--spawn-after', '--timeout']) {
+      assert.equal(run(ctx, [...base(ctx), flag, '0']).status, 2, `${flag} 0`);
+    }
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }
@@ -205,6 +208,8 @@ test('정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스�
   const blocked = setup({ ...OPEN_BATCH, 'agents.json': agentsJson('blocked') });
   const missing = setup({ ...OPEN_BATCH, 'agents.json': agentsJson(null) });
   const herdrDown = setup({ ...OPEN_BATCH, 'fail-agent-list': '' });
+  const spawnFail = setup({ ...OPEN_BATCH, 'agents.json': agentsJson(null), 'r2/agents.json': agentsJson('working'),
+    'r2/fail-pr-merged': '', 'fail-tab-create': '' });
   try {
     run(idle, base(idle, [...fast, '--rounds', '2', '--plan', 'plans/batch.md']));
     const log = read(path.join(idle.state, 'watchdog.log'));
@@ -227,11 +232,18 @@ test('정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스�
     run(missing, base(missing, [...fast, '--rounds', '1']));
     assert.match(read(path.join(missing.state, 'watchdog.log')), /교체 오케스트레이터 스폰 \(사유: 오케스트레이터 없음\)/);
 
+    // 스폰이 실패한 뒤, 조회 오류로 진척 초기화가 안 되는 회차에도 working 오케스트레이터는 건드리지 않는다
+    run(spawnFail, base(spawnFail, [...fast, '--rounds', '2']));
+    const sfLog = read(path.join(spawnFail.state, 'watchdog.log'));
+    assert.match(sfLog, /교체 스폰 실패/);
+    assert.match(sfLog, /작업 중 — 방해하지 않음 orch-1/);
+    assert.equal(read(path.join(spawnFail.fix, 'calls.log')).match(/tab create/g).length, 1);
+
     run(herdrDown, base(herdrDown, [...fast, '--rounds', '1']));
     assert.match(read(path.join(herdrDown.state, 'watchdog.log')), /herdr 조회 실패 — 깨우기·교체 보류/);
     assert.match(read(path.join(herdrDown.state, 'status.txt')), /orch-1 — 알 수 없음 \(herdr 조회 실패\)/);
     assert.doesNotMatch(read(path.join(herdrDown.fix, 'calls.log')), /tab create/);
   } finally {
-    for (const ctx of [idle, working, blocked, missing, herdrDown]) rmSync(ctx.root, { recursive: true, force: true });
+    for (const ctx of [idle, working, blocked, missing, herdrDown, spawnFail]) rmSync(ctx.root, { recursive: true, force: true });
   }
 });

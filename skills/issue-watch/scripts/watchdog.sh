@@ -63,6 +63,9 @@ if [ ${#missing[@]} -gt 0 ]; then echo "필수 인자가 빠졌습니다: ${miss
 for v in "$INTERVAL" "$STALL_SEC" "$WAKE_COOLDOWN" "$SPAWN_AFTER" "$T" "$ROUNDS"; do
   [[ "$v" =~ ^[0-9]+$ ]] || { echo "숫자가 아닌 값: $v" >&2; usage; }
 done
+for v in "$INTERVAL" "$SPAWN_AFTER" "$T"; do
+  [ "$v" -ge 1 ] || { echo "--interval·--spawn-after·--timeout 은 1 이상이어야 합니다: $v" >&2; usage; }
+done
 INITIAL=()
 for n in ${ISSUES_RAW//,/ }; do
   n=${n#\#}
@@ -279,6 +282,8 @@ check_completion() {
 # ── 7) 정체 처리 — 깨우기 / 교체 오케스트레이터 스폰 ─────────────────
 spawn_replacement() {
   local reason=$1 r p prompt
+  # 성공·실패와 관계없이 연속 실패 횟수를 비운다. 남겨 두면 다음 회차에 working·blocked 여도 다시 스폰한다
+  failed_wakes=0
   log "교체 오케스트레이터 스폰 (사유: $reason)"
   r=$(timeout 20 herdr tab create --workspace "$WORKSPACE" --cwd "$REPO_DIR" --label "오케스트레이터 $VERSION (교체)" --no-focus)
   p=$(python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["root_pane"]["pane_id"])' <<<"$r" 2>/dev/null)
@@ -288,7 +293,6 @@ spawn_replacement() {
   timeout 60 herdr pane wait-output "$p" --match "❯" --source visible --timeout 55000 >/dev/null 2>&1
   herdr agent rename "$p" "$ORCH" >/dev/null 2>&1
   timeout 20 herdr agent prompt "$ORCH" "$prompt" >/dev/null 2>&1
-  failed_wakes=0
 }
 
 handle_stall() {
