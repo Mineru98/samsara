@@ -14,7 +14,7 @@
 | 같은 이슈 동시 요청에서 워크트리·브랜치 하나 | 충족 | 같은 이슈 8개 동시 요청 모두 exit 0. 브랜치·워크트리·경로·생성 기록 각 1개 |
 | 단계별 강제 종료 후 수렴 또는 recovery-required, 데이터 손실 없음 | 충족 | 생성의 브랜치 뒤·add 뒤·메타데이터 전 단계, Journal 1~4번째 쓰기 직전, cleanup 의 제거 전·제거 뒤·브랜치 삭제 전 단계에서 SIGKILL. 재실행은 수렴하거나 recovery-required 로 멈추고 `--recover` 로 수렴. 브랜치 커밋은 남음 |
 | 다른 워크트리의 미커밋 변경 보존 | 충족 | 다른 에이전트 워크트리, 메인 체크아웃, 정리 대상의 수정·미추적 파일과 `git status` 가 그대로 |
-| #219 T01~T70 상태 보고서 반영(not-run 구분) | 충족 | `docs/architecture/0.4.0/14-test-status-report.md` 에 T04·T05·T06·T07·T08·T33·T54(통합) 행을 26.4 형식으로 추가. T05 worktrunk 는 not-run |
+| #219 T01~T70 상태 보고서 반영(not-run 구분) | 충족 | [`docs/architecture/0.4.0/16-test-status-report.md`](https://github.com/Mineru98/samsara/blob/chore/263-parallel-recovery-integration-test/docs/architecture/0.4.0/16-test-status-report.md) 에 T04·T05·T06·T07·T08·T33·T54(통합) 행을 26.4 형식으로 추가. T05 worktrunk 는 not-run |
 
 `wt` 는 이 기계에 설치돼 있지 않습니다. 그래서 worktrunk 변형(`T05 [worktrunk(real)]`)은 실행하지 않았고 not-run 으로 기록했습니다. 통과로 세지 않았습니다. `SAMSARA_TEST_WT=<wt 경로>` 로 다시 돌릴 수 있습니다.
 
@@ -42,15 +42,15 @@
 - `skills/issue-start/scripts/issue-start.mjs` 는 `issue` lock 안에서 계획을 다시 세웁니다.
 - `skills/issue-merge/scripts/issue-merge.mjs`·`issue-merge-guard.mjs` 는 cleanup 재조정, `CLEANUP_RECOVERY_REQUIRED`, `--recover`, `branch -d` 의 `git-admin` 을 맡습니다.
 - `scripts/build-shared-modules.mjs` 는 `issue-recovery.mjs` 사본을 issue-merge 에도 만듭니다. 사본 수가 56에서 57이 되어 관련 테스트 기대값을 바꿨습니다. `skills/*/scripts/` 사본과 capability bundle 은 빌드로 다시 만들었습니다.
-- 문서는 ADR Lock 계약·재조정(11), R-29(09), Phase 1C 행(13), 새 T 상태 보고서(14), cleanup 레퍼런스의 보류 표입니다.
+- 문서는 ADR Lock 계약·재조정(11), R-29(09), Phase 1C 행(13), 새 T 상태 보고서(16. 문서 번호 14·15 는 #264·#211 이 씁니다), cleanup 레퍼런스의 보류 표입니다.
 
 ## 코드 리뷰
 
-리뷰는 별도 서브에이전트가 두 번 했습니다. 1차는 critical·high 없이 medium 4건이었고, 모두 이 이슈에서 고쳤습니다. 실행 전에 멈춘 정리 기록이 전이표 밖으로 닫히던 문제, 바깥 lock 대기 기한, 실제 wt 라운드의 PATH, Journal 중단 사례 단정 부족입니다. 2차(`903a741`)는 critical·high·medium 0건, low 7건입니다. 결과는 `.issue/263/evidence/review.json` 입니다.
+리뷰는 별도 서브에이전트가 두 번 했습니다. 1차는 critical·high 없이 medium 4건이었고, 모두 이 이슈에서 고쳤습니다. 실행 전에 멈춘 정리 기록이 전이표 밖으로 닫히던 문제, 바깥 lock 대기 기한, 실제 wt 라운드의 PATH, Journal 중단 사례 단정 부족입니다. 2차(`903a741`)는 critical·high·medium 0건, low 7건입니다. 그 뒤 커밋 `a69529c` 는 문서 번호만 바꿔(14→16) 코드 26개 파일이 2차와 바이트가 같은 것을 별도 서브에이전트가 확인했고, 리뷰를 `a69529c` 기준으로 다시 확정했습니다. 결과는 `.issue/263/evidence/review.json` 입니다.
 
 ## 남은 이슈
 
-- [#320](https://github.com/Mineru98/samsara/issues/320) 에 같은 유형의 나머지 지점을 넘겼습니다. evidence-mirror·issue-merge 임시 워크트리·issue-end 의 워크트리·fetch, cleanup 의 `git push --delete` 가 바꾸는 원격 추적 ref 가 아직 `git-admin` 밖입니다.
+- 같은 유형의 나머지 지점은 실제 결함이라 [#320](https://github.com/Mineru98/samsara/issues/320) 으로 `version:0.4.0` 배치에 넣었고, 이 이슈 merge 뒤 따로 착수합니다. evidence-mirror·issue-merge 임시 워크트리·issue-end 의 워크트리·fetch, cleanup 의 `git push --delete` 가 바꾸는 원격 추적 ref 가 아직 `git-admin` 밖입니다.
 - 리뷰 low 7건 중 나머지 6건은 남겼습니다.
   - `git-admin` 대기 초과(`LOCK_TIMEOUT`)가 Provider 결과가 아니라 예외로 나갑니다. 기존 `issue` lock 과 같은 방식이고 Journal 은 닫힙니다.
   - 바깥 lock 대기 120초가 최악의 경우(소유자가 120초 기다린 뒤 fetch)보다 짧을 수 있습니다. 넘기면 아무것도 바꾸지 않고 멈춥니다.
