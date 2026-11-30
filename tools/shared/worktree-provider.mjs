@@ -400,9 +400,11 @@ export const WORKTRUNK_MIN_VERSION = '0.81.0';
 export const WORKTRUNK_VERIFIED_THROUGH = '0.83.0';
 export const WORKTRUNK_LIST_JSON_SCHEMA = 2;
 const WORKTRUNK_TIMEOUT_MS = 120_000;
-/** 테스트가 시간 초과 경로를 짧게 재현하는 자리. 양의 정수 밀리초만 받고 그 밖의 값은 기본값을 쓴다. */
+/** 테스트가 시간 초과 경로를 짧게 재현하는 자리. 양의 정수 밀리초만 받고 기본값보다 늘릴 수는 없다. */
 const WORKTRUNK_TIMEOUT_ENV = 'SAMSARA_WORKTRUNK_TIMEOUT_MS';
-const timeoutFrom = (env) => (/^[1-9]\d*$/.test(env[WORKTRUNK_TIMEOUT_ENV] ?? '') ? Number(env[WORKTRUNK_TIMEOUT_ENV]) : WORKTRUNK_TIMEOUT_MS);
+const timeoutFrom = (env) => (/^[1-9]\d*$/.test(env[WORKTRUNK_TIMEOUT_ENV] ?? '')
+  ? Math.min(Number(env[WORKTRUNK_TIMEOUT_ENV]), WORKTRUNK_TIMEOUT_MS)
+  : WORKTRUNK_TIMEOUT_MS);
 const WORKTRUNK_DEFAULT_COMMAND = process.platform === 'win32' ? 'git-wt' : 'wt';
 
 /**

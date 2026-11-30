@@ -379,7 +379,7 @@ function wtHome(t) {
 
 /**
  * Worktrunk 처럼 행동하는 가짜 wt. 실제 생성·제거는 git 으로 하고, 받은 인자·WORKTRUNK_* 환경변수·--config 내용을 기록한다.
- * FAKE_WT_MODE 로 실패를 흉내 낸다: fail-after-create, garbage, schema3, hang, delete-branch.
+ * FAKE_WT_MODE 로 실패를 흉내 낸다: fail-after-create, garbage, schema3, hang, delete-branch, silent-delete, drop-branch-fail.
  */
 function scriptedWt(t, mode = 'ok') {
   const bin = mkdtempSync(path.join(tmpdir(), 'scripted-wt-'));
@@ -594,7 +594,7 @@ function removeWith(t, mode, { preserveBranch = true } = {}) {
   const f = fixture(t);
   assert.equal(provider.create(f.plan()).status, 'ok');
   const removed = p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, preserveBranch }));
-  return { f, removed, branchLeft: f.g('branch', '--list', BRANCH) !== '', registered: existsSync(f.wtPath) };
+  return { f, removed, branchLeft: f.g('branch', '--list', BRANCH) !== '', pathLeft: existsSync(f.wtPath) };
 }
 
 test('T47 wt 가 브랜치를 건드리지 않았다고 알려도 제거 뒤 브랜치가 없으면 성공이 아니다', (t) => {
@@ -605,15 +605,15 @@ test('T47 wt 가 브랜치를 건드리지 않았다고 알려도 제거 뒤 브
 
 test('T47 제거가 실패하며 워크트리는 남기고 브랜치만 지웠으면 preserveBranch 와 무관하게 복구 대상이다', (t) => {
   for (const preserveBranch of [true, false]) {
-    const { removed, branchLeft, registered } = removeWith(t, 'drop-branch-fail', { preserveBranch });
-    assert.deepEqual([branchLeft, registered], [false, true], `preserveBranch=${preserveBranch}: 워크트리는 남고 브랜치만 없다`);
+    const { removed, branchLeft, pathLeft } = removeWith(t, 'drop-branch-fail', { preserveBranch });
+    assert.deepEqual([branchLeft, pathLeft], [false, true], `preserveBranch=${preserveBranch}: 워크트리는 남고 브랜치만 없다`);
     assert.deepEqual([removed.status, removed.errorCode, removed.recoveryRequired], ['failed', 'PROVIDER_COMMAND_FAILED', true], `preserveBranch=${preserveBranch}`);
   }
 });
 
 test('T47 제거가 시간 초과면 상태가 그대로 보여도 복구 대상이고 브랜치는 남는다', (t) => {
-  const { removed, branchLeft, registered } = removeWith(t, 'hang');
-  assert.deepEqual([branchLeft, registered], [true, true]);
+  const { removed, branchLeft, pathLeft } = removeWith(t, 'hang');
+  assert.deepEqual([branchLeft, pathLeft], [true, true]);
   assert.deepEqual([removed.status, removed.errorCode, removed.recoveryRequired], ['failed', 'PROVIDER_TIMEOUT', true]);
 });
 
