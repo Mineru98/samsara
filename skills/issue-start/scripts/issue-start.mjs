@@ -707,6 +707,11 @@ async function autoSetupEnvironment(worktree, number) {
 }
 
 async function cmdEnvironment(number, root, opts) {
+  const actions = [
+    ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--teardown', opts.teardown], ['--check', opts.check],
+  ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
+  if (actions.length > 1) fail(`environment 옵션이 충돌합니다: ${actions.join(', ')} — 한 번에 하나만 씁니다.`);
+  if (opts.timeout !== undefined && opts.approveHook === undefined) fail('environment 옵션이 충돌합니다: --timeout 은 --approve-hook 과 함께만 씁니다.');
   // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
   if ((opts.approveHook || !(opts.approveCache || opts.teardown || opts.check)) && !isLinkedWorktree(root)) {
     fail('environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--check 만 쓴다.');
@@ -790,14 +795,24 @@ function cmdGuard(root, opts) {
   const attribution = opts.message === undefined ? [] : findAttribution(opts.message);
   if (opts.message !== undefined) checks.noAttribution = attribution.length === 0;
   // 환경 준비를 쓰는 워크트리에서만 확인한다. 기능을 끈 저장소의 guard 출력은 그대로다.
-  const gate = issue && (readEnvironment(root, issue) || environmentSettings(root).autoSetup)
-    ? beforeEvidenceGate({ worktree: root, issue })
-    : null;
+  // 기록·설정을 읽지 못하면 capture.mjs 와 같이 SETUP_UNKNOWN 으로 막고 사유를 남긴다.
+  let gate = null;
+  if (issue) {
+    try {
+      if (readEnvironment(root, issue) || environmentSettings(root).autoSetup) gate = beforeEvidenceGate({ worktree: root, issue });
+    } catch (error) {
+      gate = { ok: false, code: 'SETUP_UNKNOWN', detail: error.message };
+    }
+  }
   if (gate) checks.environmentReady = gate.ok;
   const ok = Object.values(checks).every(Boolean);
 
   const reasons = [];
-  if (gate && !gate.ok) reasons.push(`환경 준비가 끝나지 않았습니다(${gate.code}) — 구현 커밋 전에 환경 준비를 마치세요.`);
+  if (gate && !gate.ok) {
+    reasons.push(gate.code === 'SETUP_UNKNOWN'
+      ? `환경 준비 상태를 확인할 수 없습니다(SETUP_UNKNOWN: ${gate.detail}) — environment.json 을 확인하세요.`
+      : `환경 준비가 끝나지 않았습니다(${gate.code}) — 구현 커밋 전에 환경 준비를 마치세요.`);
+  }
   if (closingKeywords.length) {
     reasons.push(`커밋 메시지에 자동 종료 문구가 있습니다(${closingKeywords.join(', ')}) — 지우고 다시 검사하세요. 이슈는 issue-merge 가 닫습니다.`);
   }

@@ -281,6 +281,9 @@ node <skill>/scripts/issue-start.mjs environment <n> --check     # BEFORE_GATE=o
 node <skill>/scripts/issue-start.mjs environment <n> --teardown  # 이 준비가 복사한 cache·포트 기록만 되돌린다
 ```
 
+옵션은 한 번에 하나만 쓴다. `--approve-hook`·`--approve-cache`·`--teardown`·`--check` 를 함께 주거나 `--timeout` 을 `--approve-hook` 없이 주면 충돌하는 옵션을 알리고 exit 1 로 아무것도 하지 않는다.
+`environment.json` 을 읽을 수 없으면 guard 는 `environmentReady=false`(`SETUP_UNKNOWN`)로, `capture.mjs` 는 `BEFORE_BLOCKED=SETUP_UNKNOWN` 으로 막는다.
+
 | `ENVIRONMENT_HOLD=` | 뜻 |
 | --- | --- |
 | `HOOK_NOT_APPROVED` | 승인 기록이 없거나 명령이 바뀐 hook 이 있다. 아무 hook 도 실행하지 않았다 |

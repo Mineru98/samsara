@@ -658,6 +658,47 @@ test('#211 environment 준비 실행과 --approve-hook 은 주 체크아웃에�
   assert.equal(runIn(f, f.repo, 'environment', '7', '--check').code, 0);
 });
 
+test('#211 guard 는 깨진 environment.json 에서 예외로 끝나지 않고 SETUP_UNKNOWN 으로 사유를 남기고 막는다', (t) => {
+  const f = fixture(t);
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const wt = path.join(f.dir, 'repo-issue-7');
+  writeFileSync(path.join(wt, '.issue/7/environment.json'), '{broken');
+  const guard = runIn(f, wt, 'guard');
+  assert.equal(guard.code, 3, guard.err);
+  const out = JSON.parse(guard.out);
+  assert.equal(out.checks.environmentReady, false);
+  assert.match(out.reason, /SETUP_UNKNOWN/);
+  assert.doesNotMatch(guard.err, /\n\s+at /, '스택이 아니라 보고다');
+  const capture = sh(wt, process.execPath, [fileURLToPath(new URL('./capture.mjs', import.meta.url)), '--url', 'http://127.0.0.1:9/', '--out', '.issue/7/evidence/before/a.webp'], f.env);
+  assert.equal(capture.code, 9);
+  assert.match(capture.out, /BEFORE_BLOCKED=SETUP_UNKNOWN/);
+});
+
+test('#211 environment 는 서로 배타인 옵션을 함께 받으면 충돌하는 옵션을 알리고 아무것도 하지 않는다', (t) => {
+  const f = fixture(t, { git: { worktrunk: { autoSetup: true } } });
+  mkdirSync(path.join(f.repo, 'node_modules'));
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const wt = path.join(f.dir, 'repo-issue-7');
+  const record = readFileSync(path.join(wt, '.issue/7/environment.json'), 'utf8');
+  for (const [args, flags] of [
+    [['--check', '--teardown'], /--teardown, --check/],
+    [['--approve-cache', 'node_modules', '--teardown'], /--approve-cache, --teardown/],
+    [['--approve-hook', 'pre-start', '--check'], /--approve-hook, --check/],
+    [['--timeout', '30'], /--timeout 은 --approve-hook 과 함께만/],
+    [['--check', '--timeout', '30'], /--timeout 은 --approve-hook 과 함께만/],
+  ]) {
+    const c = runIn(f, wt, 'environment', '7', ...args);
+    assert.equal(c.code, 1, `${args.join(' ')}: ${c.out}${c.err}`);
+    assert.match(c.err, /environment 옵션이 충돌합니다/);
+    assert.match(c.err, flags);
+    assert.doesNotMatch(c.out, /BEFORE_GATE|ENVIRONMENT=|APPROVED_/);
+  }
+  assert.equal(readFileSync(path.join(wt, '.issue/7/environment.json'), 'utf8'), record, '기록이 바뀌지 않았다');
+  assert.equal(existsSync(path.join(f.repo, '.git/samsara/environment-approvals.json')), false, '승인이 생기지 않았다');
+});
+
 test('#211 T15·T14 autoSetup 이면 메타데이터 복사 뒤 setup 을 기다리고, 승인 없는 hook 은 ENVIRONMENT_HOLD · exit 9 로 구현 전에 멈춘다', (t) => {
   const f = fixture(t, { git: { worktrunk: { hooksEnabled: true, autoSetup: true } } });
   const marker = path.join(f.dir, 'hook-ran');
