@@ -98,7 +98,7 @@ function parseSettingsFile(file) {
   }
   let value;
   try {
-    value = JSON.parse(text);
+    value = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch (error) {
     throw new SettingsError('SETTINGS_CORRUPT', file, `JSON 이 아니다(${error.message}). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.`);
   }
@@ -124,10 +124,12 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** 심볼릭 링크면 링크를 남기고 대상 파일을 바꾼다. */
 function writeFileAtomic(file, text) {
-  const tmp = writeTemp(file, text);
+  const target = fs.existsSync(file) ? fs.realpathSync(file) : file;
+  const tmp = writeTemp(target, text);
   try {
-    fs.renameSync(tmp, file);
+    fs.renameSync(tmp, target);
   } catch (error) {
     fs.rmSync(tmp, { force: true });
     throw error;

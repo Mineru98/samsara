@@ -82,13 +82,15 @@ test('T51 여러 프로세스가 병렬로 서로 다른 키를 N 회 써도 모
   for (let i = 0; i < writers; i++) assert.equal(Object.keys(after[`w${i}`]).length, each, `w${i}`);
 });
 
-test('T51 저장소 설정도 워크트리 여러 곳에서 병렬로 써도 모든 값이 남는다', async (t) => {
+test('T51 저장소 설정도 주 체크아웃과 linked worktree 에서 병렬로 써도 모든 값이 주 체크아웃 파일에 남는다', async (t) => {
   const s = sandbox(t);
+  const linked = path.join(s.dir, 'linked');
+  assert.equal(spawnSync('git', ['worktree', 'add', '-q', '-b', 'side', linked], { cwd: s.repo, env: s.env }).status, 0);
   const writers = 4;
   const each = 20;
   const results = await Promise.all(Array.from({ length: writers }, (_, i) => spawnNode(s.env, `
     const m = await import(${JSON.stringify(COMMON_URL)});
-    for (let j = 0; j < ${each}; j++) m.writeProjectSettings(${JSON.stringify(s.repo)}, { w${i}: { ['k' + j]: j } });`)));
+    for (let j = 0; j < ${each}; j++) m.writeProjectSettings(${JSON.stringify(i % 2 ? linked : s.repo)}, { w${i}: { ['k' + j]: j } });`)));
   for (const r of results) assert.equal(r.code, 0, r.stderr);
   const after = json(s.project);
   for (let i = 0; i < writers; i++) assert.equal(Object.keys(after[`w${i}`]).length, each, `w${i}`);
@@ -135,6 +137,26 @@ test('쓰기 도중 프로세스를 죽여도 파일은 이전 내용 또는 새
   }
   updateSettingsFile(s.user, { done: true }, [{ scope: 'global-user-settings' }], { home: s.home, timeoutMs: 30000 });
   assert.deepEqual(fs.readdirSync(path.dirname(s.user)).filter((name) => name.endsWith('.tmp')), []);
+});
+
+test('BOM 이 붙은 파일(Windows PowerShell 5.1 Set-Content -Encoding UTF8)도 그대로 읽는다', (t) => {
+  const s = sandbox(t);
+  put(s.user, '\uFEFF{"runtime":"ps1","platform":{"os":"windows"}}');
+  assert.deepEqual(readSettingsFile(s.user), { runtime: 'ps1', platform: { os: 'windows' } });
+  updateSettingsFile(s.user, { worktree: { layout: 'sibling' } }, ...s.userLock);
+  assert.equal(json(s.user).runtime, 'ps1');
+});
+
+test('심볼릭 링크로 둔 설정 파일은 링크를 남기고 대상 파일을 갱신한다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  const real = path.join(s.dir, 'dotfiles', 'settings.json');
+  put(real, { a: 1 });
+  fs.mkdirSync(path.dirname(s.user), { recursive: true });
+  fs.symlinkSync(real, s.user);
+  updateSettingsFile(s.user, { b: 2 }, ...s.userLock);
+  assert.equal(fs.lstatSync(s.user).isSymbolicLink(), true);
+  assert.deepEqual([json(real).a, json(real).b], [1, 2]);
+  assert.deepEqual(fs.readdirSync(path.dirname(real)).filter((name) => name.endsWith('.tmp')), []);
 });
 
 test('schemaVersion 없는 기존 형식은 현재 버전으로 쓰고, 더 새 버전 파일은 읽기만 하고 쓰지 않는다', (t) => {
