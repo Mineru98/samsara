@@ -326,6 +326,16 @@ test('gh-env.sh 폴백의 legacy 이관은 설정이 없으면 그대로 옮긴�
   assert.equal(fs.readFileSync(s.file, 'utf8'), JSON.stringify(ISSUE_KEYS));
 });
 
+test('gh_env.py 는 설정 파일 링크 루프를 빈 설정으로 덮지 않고 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '심볼릭 링크 권한 필요') }, (t) => {
+  const s = sandbox(t);
+  fs.symlinkSync('b.json', s.file);
+  fs.symlinkSync('settings.json', path.join(path.dirname(s.file), 'b.json'));
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes(`SETTINGS_SYMLINK_LOOP: ${s.file} — `), r.stderr);
+  assert.equal(fs.readlinkSync(s.file), 'b.json');
+});
+
 test('gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
   const s = sandbox(t);
   fs.rmSync(path.dirname(s.file), { recursive: true });
@@ -356,8 +366,9 @@ test('gh-env.sh 폴백의 legacy 이관이 실패하면 사유를 알린다', { 
   assert.ok(r.stderr.includes(`에서 ${s.file} 로 옮기지 못했다: ln: Operation not permitted`), r.stderr);
 });
 
-test('gh-env.ps1 폴백은 권한 문제로 설정 파일을 만들지 못하면 "이미 있음" 이 아니라 사유를 알린다', {
-  skip: (!PWSH && 'pwsh 없음') || (ROOT && 'root 는 읽기 전용 폴더를 재현할 수 없다'),
+test('gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다', {
+  skip: (!PWSH && 'pwsh 없음') || (ROOT && 'root 는 읽기 전용 폴더를 재현할 수 없다')
+    || (process.platform === 'win32' && 'Windows pwsh 는 HOME 대신 USERPROFILE 을 써서 실제 사용자 설정을 건드린다'),
 }, (t) => {
   const s = sandbox(t);
   const dir = path.dirname(s.file);

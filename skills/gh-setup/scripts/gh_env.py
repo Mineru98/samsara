@@ -8,6 +8,7 @@ node 가 없는 환경에서 라우터(gh-env.sh / gh-env.ps1)가 이 파일을 
 
 요구사항: Python 3.8+
 """
+import errno
 import json
 import os
 import platform
@@ -93,6 +94,15 @@ def _parse_settings(path):
     return value
 
 
+def _check_symlink_loop(path):
+    """링크 루프면 exists() 가 False 라서 빈 설정으로 링크를 덮는다. lock 폴더도 그 안에 있어 lock 보다 먼저 본다."""
+    try:
+        os.stat(path)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            sys.exit("✗ SETTINGS_SYMLINK_LOOP: %s — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다." % path)
+
+
 def _write_atomic(path, text):
     """옆에 임시 파일로 쓰고 rename 한다. 도중에 죽어도 path 는 이전 내용 또는 새 내용이다.
     심볼릭 링크면 링크를 남기고 대상 파일을 바꾼다."""
@@ -147,6 +157,7 @@ def read_settings():
 def write_settings(settings):
     """lock 안에서 현재 파일을 다시 읽고 이 스크립트의 키만 얹어 쓴다. settings 를 저장한 전체 값으로 바꾼다."""
     patch = {key: settings[key] for key in OWNED_KEYS if key in settings}
+    _check_symlink_loop(SETTINGS_PATH)
     with settings_lock(brief=True):
         current = _parse_settings(SETTINGS_PATH) if SETTINGS_PATH.exists() else {}
         version = current.get("schemaVersion", 0)
