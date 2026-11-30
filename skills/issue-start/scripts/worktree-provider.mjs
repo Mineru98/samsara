@@ -10,7 +10,7 @@
  */
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { git } from './issue-common.mjs';
+import { git, WORKSPACE_DIR } from './issue-common.mjs';
 
 export const PROVIDER_NATIVE = 'native';
 
@@ -59,9 +59,13 @@ function list({ repositoryRoot }) {
   return r.code === 0 ? parseWorktreeList(r.out) : [];
 }
 
-function inspect({ repositoryRoot, worktreePath }) {
+function findEntry(repositoryRoot, worktreePath) {
   const target = canonical(worktreePath);
-  const entry = list({ repositoryRoot }).find((e) => canonical(e.path) === target);
+  return list({ repositoryRoot }).find((e) => canonical(e.path) === target) ?? null;
+}
+
+function inspect({ repositoryRoot, worktreePath }) {
+  const entry = findEntry(repositoryRoot, worktreePath);
   if (!entry) return null;
   const status = git(['status', '--porcelain=v2', '-z'], { cwd: entry.path });
   return { ...entry, dirty: status.code !== 0 || status.out !== '' };
@@ -133,7 +137,7 @@ function create(plan, { beforeCreate } = {}) {
   });
 
   const verify = (target, fields) => {
-    const entry = inspect({ repositoryRoot: root, worktreePath: target });
+    const entry = findEntry(root, target);
     const ok = Boolean(entry && entry.branch === branch && !entry.detached && entry.head);
     if (!ok) {
       return result({
@@ -187,6 +191,8 @@ function planRemove({ repositoryRoot, worktreePath, expectedBranch, preserveBran
     if (expectedBranch && entry.branch !== expectedBranch) blockers.push('BRANCH_MISMATCH');
     if (entry.dirty) blockers.push('DIRTY');
     if (entry.locked) blockers.push('LOCKED');
+    // .issue/ 는 gitignore 대상이라 dirty 로 잡히지 않는데 git worktree remove 는 --force 없이도 지운다.
+    if (existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
   }
   return {
     provider: PROVIDER_NATIVE,
@@ -199,7 +205,7 @@ function planRemove({ repositoryRoot, worktreePath, expectedBranch, preserveBran
   };
 }
 
-/** 깨끗한 워크트리만 지운다(--force 없음). 브랜치는 preserveBranch 가 false 일 때만 `-d` 로 지운다. */
+/** 깨끗하고 `.issue/` 자료가 없는 워크트리만 지운다(--force 없음). 브랜치는 preserveBranch 가 false 일 때만 `-d` 로 지운다. */
 function remove(plan) {
   const { repositoryRoot: root, worktreePath, branch, preserveBranch } = plan;
   const result = (fields) => ({

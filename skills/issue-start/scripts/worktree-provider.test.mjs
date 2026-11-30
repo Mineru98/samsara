@@ -169,6 +169,17 @@ test('inspect 와 planRemove 는 dirty·주 체크아웃·브랜치 불일치를
   );
 });
 
+test('planRemove 는 gitignore 된 .issue/ 자료가 남은 워크트리를 지우지 않는다', (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  mkdirSync(path.join(f.wtPath, '.issue/7/evidence'), { recursive: true });
+  writeFileSync(path.join(f.wtPath, '.issue/7/evidence/a.txt'), 'evidence\n');
+  const plan = provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath });
+  assert.deepEqual(plan.blockers, ['ISSUE_DATA']);
+  assert.equal(provider.remove(plan).errorCode, 'ISSUE_DATA');
+  assert.equal(existsSync(path.join(f.wtPath, '.issue/7/evidence/a.txt')), true);
+});
+
 test('remove 는 깨끗한 워크트리를 지우고 브랜치는 preserveBranch 에 따른다', (t) => {
   const f = fixture(t);
   provider.create(f.plan());
