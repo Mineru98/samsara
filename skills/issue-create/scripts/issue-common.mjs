@@ -269,7 +269,7 @@ export function detectRemote(root) {
  * 기본 브랜치 판별. main 인지 master 인지를 매번 다시 알아내지 않게 한다.
  *
  *   1. explicit 인자                                    이번 실행만
- *   2. <repo>/.issue/settings.json  git.baseBranch      프로젝트 기록 — 있으면 여기서 끝
+ *   2. 저장소 설정(projectSettingsPath) git.baseBranch  프로젝트 기록 — 있으면 여기서 끝
  *   3. origin/HEAD → main → master                      실제 저장소에서 판별
  *   4. ~/.issue/settings.json  git.defaultBaseBranch   사용자 습관, 최후 폴백
  *
@@ -300,7 +300,9 @@ export function detectBase(root, remote = 'origin', explicit, { persist = true }
       try {
         recordBaseBranch(root, detected);
       } catch (error) {
-        console.error(`! 기준 브랜치 ${detected} 를 판별했지만 기록하지 못했습니다. 다음 실행에서 다시 판별합니다: ${error.message}`);
+        console.error(error.code === 'LOCK_NOT_OWNER'
+          ? `! 기준 브랜치 ${detected} 를 ${projectSettingsPath(root)} 에 기록했지만, 기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었습니다: ${error.message}`
+          : `! 기준 브랜치 ${detected} 를 판별했지만 기록하지 못했습니다. 다음 실행에서 다시 판별합니다: ${error.message}`);
       }
     }
     return detected;

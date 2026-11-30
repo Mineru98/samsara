@@ -396,6 +396,30 @@ test('확인할 수 없는 소유자가 오래전에 남긴 설정 lock 이 있�
   assert.ok(readdirSync(path.dirname(lock)).includes('global-user-settings.lock'), 'unverifiable lock is left in place');
 });
 
+test('기록을 마친 뒤 설정 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 않았다고 하지 않는다', (t) => {
+  const { runHook, read, home, root } = fixture(t);
+  const lock = path.join(home, '.issue', 'locks', 'global-user-settings.lock');
+  const preload = path.join(root, 'lose-lock.mjs');
+  writeFileSync(preload, [
+    "import fs from 'node:fs';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    'const real = fs.renameSync;',
+    'fs.renameSync = (from, to, ...rest) => {',
+    '  real(from, to, ...rest);',
+    `  if (String(to).endsWith('settings.json')) fs.rmSync(${JSON.stringify(lock)});`,
+    '};',
+    'syncBuiltinESMExports();',
+  ].join('\n'));
+
+  const res = runHook({ NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` });
+
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout.trim().split('\n').length, 1, res.stdout);
+  assert.match(res.stdout, /^! 점검 결과는 .* cli 키에 기록했지만, 기록하는 동안 설정 lock\(.*\) 이 다른 프로세스에 의해 지워지거나 바뀌었습니다 \(LOCK_NOT_OWNER\)\.$/m);
+  assert.doesNotMatch(res.stdout, /기록하지 않았습니다/);
+  assert.equal(read().cli.git.status, 'ok');
+});
+
 test('잠금으로 남은 .tmp 마저 지우지 못해도 가이드를 내고 경고 한 줄에 그 파일을 알린 뒤 exit 0 으로 끝난다', (t) => {
   const { gh: _gh, ...rest } = HEALTHY;
   const { runHook, home, root } = fixture(t, { tools: rest, attach: false });
