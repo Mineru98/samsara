@@ -287,6 +287,12 @@ test('T08 force 는 계획한 미커밋 상태만 버리고, 계획 뒤 상태�
   writeFileSync(path.join(f.wtPath, 'wip.txt'), 'wip changed\n');
   assert.equal(provider.remove(plan, { force: true }).errorCode, 'PLAN_STALE', '계획 뒤 바뀐 미커밋 내용은 버리지 않는다');
   writeFileSync(path.join(f.wtPath, 'wip.txt'), 'wip\n');
+  writeFileSync(path.join(f.wtPath, 'README.md'), 'staged only\n');
+  f.g('-C', f.wtPath, 'add', 'README.md');
+  writeFileSync(path.join(f.wtPath, 'README.md'), 'x\n');
+  const stagedPlan = provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath });
+  f.g('-C', f.wtPath, 'reset', '-q', 'README.md');
+  assert.equal(provider.remove(stagedPlan, { force: true }).errorCode, 'PLAN_STALE', 'stage 된 내용만 바뀌어도 멈춘다');
   f.g('-C', f.wtPath, 'commit', '--allow-empty', '-m', 'moved');
   const stale = provider.remove(plan, { force: true });
   assert.equal(stale.errorCode, 'PLAN_STALE');
