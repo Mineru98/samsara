@@ -1,0 +1,65 @@
+✔ merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다 (84.354162ms)
+✔ 조건 밖의 워크트리는 사유와 함께 질문으로 남는다 (250.898808ms)
+✔ 미커밋 변경과 작업 중인 워크트리는 질문으로 남는다 (134.839579ms)
+✔ 조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다 (182.811703ms)
+✖ 증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원격을 남기고 사유를 보고한다 (938.479003ms)
+✔ evidence/issue-* 브랜치는 로컬과 원격 모두 지우지 않는다 (116.748656ms)
+✔ 원격 삭제가 실패해도 정리는 끝까지 진행하고 결과만 보고한다 (135.733279ms)
+✔ --branch 없이 실행해도 워크트리의 브랜치로 원격을 판정한다 (101.255429ms)
+✖ --branch 없이 조건을 통과하면 로컬과 원격 브랜치를 모두 지운다 (105.507773ms)
+✔ evidence/issue-* 브랜치와 origin 없음은 gh 를 부르지 않고 끝난다 (223.710389ms)
+✔ merge 되지 않은 PR 은 같은 원인을 한 번만 보고하고 원격을 남긴다 (163.249265ms)
+✔ 원격이 이미 지워졌으면 로컬만 정리하고 원격 없음으로 보고한다 (113.163306ms)
+✔ gh pr view 가 실패하면 원격을 남기고 사유를 보고한다 (109.410069ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 11
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2714.457868
+
+✖ failing tests:
+
+test at skills/issue-merge/scripts/issue-merge-cleanup.test.mjs:191:1
+✖ 증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원격을 남기고 사유를 보고한다 (938.479003ms)
+  AssertionError [ERR_ASSERTION]: 증거 URL 이 원격 브랜치를 참조함
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-244/skills/issue-merge/scripts/issue-merge-cleanup.test.mjs:206:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-merge/scripts/issue-merge-cleanup.test.mjs:262:1
+✖ --branch 없이 조건을 통과하면 로컬과 원격 브랜치를 모두 지운다 (105.507773ms)
+  AssertionError [ERR_ASSERTION]: {"worktreeRemoved":true,"reason":null,"branchDeleted":false,"remoteBranchDeleted":true,"remoteBranchReason":null,"note":"evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않습니다."}
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-244/skills/issue-merge/scripts/issue-merge-cleanup.test.mjs:267:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
