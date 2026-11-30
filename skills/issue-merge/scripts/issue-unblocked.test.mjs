@@ -75,6 +75,24 @@ test('status:close 라벨도 끝난 것으로 보고, 조회 실패한 선행은
   assert.deepEqual(r.ready, []);
 });
 
+test('merge 없이 닫힌 PR 번호를 선행으로 둔 이슈는 ready 가 아니다(#281)', () => {
+  const tracker = fakeTracker({
+    10: { number: 10, state: 'CLOSED', labels: [], body: '', url: 'https://github.com/o/r/issues/10' },
+    58: { number: 58, state: 'CLOSED', labels: [], body: '', url: 'https://github.com/o/r/pull/58' },
+    20: { number: 20, state: 'OPEN', labels: [], body: body('- [ ] #10\n- [ ] #58') },
+  });
+  const r = unblockedSuccessors(tracker, 10);
+  assert.deepEqual(r.candidates[0].predecessors, [{ number: 10, done: true }, { number: 58, done: false }]);
+  assert.deepEqual(r.ready, []);
+});
+
+test('isIssueDone 은 PR url 이면 MERGED·CLOSED 모두 끝난 것으로 보지 않고, 이슈 url 은 상태대로 본다(#281)', () => {
+  assert.equal(isIssueDone({ state: 'MERGED', labels: [], url: 'https://github.com/o/r/pull/272' }), false);
+  assert.equal(isIssueDone({ state: 'CLOSED', labels: [], url: 'https://github.com/o/r/pull/58' }), false);
+  assert.equal(isIssueDone({ state: 'CLOSED', labels: [], url: 'https://github.com/o/r/issues/58' }), true);
+  assert.equal(isIssueDone({ state: 'CLOSED', labels: [], url: 'https://github.com/pull/1repo/issues/5' }), true);
+});
+
 test('검색이 실패하면 ok:false 로 알린다', () => {
   const r = unblockedSuccessors(fakeTracker({}, { listFails: true }), 10);
   assert.equal(r.ok, false);
