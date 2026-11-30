@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -105,7 +105,7 @@ test('미커밋 변경과 작업 중인 워크트리는 질문으로 남는다',
  */
 function setupRemote({
   branch = 'feat/185-x', prState = 'MERGED', prBody = 'merged', issueBody = '', comments = [],
-  pushAfterMerge = false, rejectDelete = false, prViewFails = false,
+  pushAfterMerge = false, rejectDelete = false, prViewFails = false, noOrigin = false,
 } = {}) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-remote-'));
   const bin = path.join(tmp, 'bin');
@@ -131,8 +131,11 @@ function setupRemote({
     writeFileSync(path.join(origin, 'hooks', 'pre-receive'), '#!/bin/sh\necho "deletion denied" >&2\nexit 1\n');
     chmodSync(path.join(origin, 'hooks', 'pre-receive'), 0o755);
   }
+  if (noOrigin) sh(repo, 'git', 'remote', 'remove', 'origin');
+  const ghLog = path.join(tmp, 'gh.log');
   const issueJson = JSON.stringify({ number: 185, state: 'CLOSED', body: issueBody, labels: [], comments: comments.map((body) => ({ body })) });
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
+echo "$@" >> '${ghLog}'
 case "$1 $2" in
   "auth status") exit 0;;
   "issue view") cat <<'JSON'
@@ -159,11 +162,15 @@ exit 0
   const deleteRemote = () => sh(repo, 'git', 'push', '-q', 'origin', '--delete', branch);
   const remoteHas = () => spawnSync('git', ['ls-remote', origin, `refs/heads/${branch}`], { encoding: 'utf8' }).stdout.trim() !== '';
   const localHas = () => spawnSync('git', ['branch', '--list', branch], { cwd: repo, encoding: 'utf8' }).stdout.trim() !== '';
-  return { wt, exec, runCleanup, deleteRemote, remoteHas, localHas, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+  const ghCalls = () => (existsSync(ghLog) ? readFileSync(ghLog, 'utf8').split('\n').filter(Boolean) : []);
+  return { wt, exec, runCleanup, deleteRemote, remoteHas, localHas, ghCalls, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
 test('조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다', () => {
-  const t = setupRemote({ comments: ['![후](https://raw.githubusercontent.com/o/r/main/.issue/185/evidence/after/a.webp)'] });
+  const t = setupRemote({ comments: [
+    '![후](https://raw.githubusercontent.com/o/r/main/.issue/185/evidence/after/a.webp)',
+    '[다른 브랜치](https://github.com/o/r/tree/feat/185-x.y)',
+  ] });
   try {
     const dry = t.runCleanup('--dry-run');
     assert.equal(dry.auto, true, JSON.stringify(dry));
@@ -188,6 +195,8 @@ test('증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원�
     [{ comments: ['[로그](https://github.com/o/r/contents/log.txt?ref=feat/185-x)'] }, '증거 URL 이 원격 브랜치를 참조함'],
     [{ prBody: '[비교](https://github.com/o/r/compare/main...feat/185-x)' }, '증거 URL 이 원격 브랜치를 참조함'],
     [{ issueBody: '![후](https://github.com/o/r/raw/feat%2f185-x/a.webp)' }, '증거 URL 이 원격 브랜치를 참조함'],
+    [{ prBody: '[비교](https://github.com/o/r/compare/feat/185-x...main)' }, '증거 URL 이 원격 브랜치를 참조함'],
+    [{ comments: ['증거는 https://github.com/o/r/tree/feat/185-x.'] }, '증거 URL 이 원격 브랜치를 참조함'],
     [{ pushAfterMerge: true }, '원격 브랜치 HEAD 가 merge 된 head 와 다름'],
   ];
   for (const [opts, reason] of cases) {
@@ -247,6 +256,38 @@ test('--branch 없이 실행해도 워크트리의 브랜치로 원격을 판정
     assert.ok(t.remoteHas());
   } finally {
     t.cleanup();
+  }
+});
+
+test('--branch 없이 조건을 통과하면 로컬과 원격 브랜치를 모두 지운다', () => {
+  const t = setupRemote();
+  try {
+    const r = t.exec();
+    assert.equal(r.worktreeRemoved, true);
+    assert.equal(r.branchDeleted, true, JSON.stringify(r));
+    assert.equal(r.remoteBranchDeleted, true, JSON.stringify(r));
+    assert.equal(t.localHas(), false);
+    assert.equal(t.remoteHas(), false);
+    assert.ok(t.ghCalls().length > 0, '원격 판정을 끝까지 가면 gh 를 부른다');
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('evidence/issue-* 브랜치와 origin 없음은 gh 를 부르지 않고 끝난다', () => {
+  for (const [opts, reason] of [
+    [{ branch: 'evidence/issue-185' }, 'evidence/issue-* 브랜치는 지우지 않음'],
+    [{ noOrigin: true }, '원격 브랜치가 없음'],
+  ]) {
+    const t = setupRemote(opts);
+    try {
+      const r = t.runCleanup();
+      assert.equal(r.worktreeRemoved, true);
+      assert.equal(r.remoteBranchReason, reason);
+      assert.deepEqual(t.ghCalls(), []);
+    } finally {
+      t.cleanup();
+    }
   }
 });
 

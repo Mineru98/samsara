@@ -685,7 +685,7 @@ function remoteBranchFacts(root, branch, load) {
   if (!merged || !view) return { remoteHead, blockers: ['PR·이슈 본문을 확인하지 못해 원격 브랜치를 남김'] };
   const escaped = [branch, encodeURIComponent(branch)]
     .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%2F/g, '%2[Ff]')).join('|');
-  const ref = new RegExp(`(?:/|=|\\.\\.\\.)(?:${escaped})(?![\\w.-])`);
+  const ref = new RegExp(`(?:/|=|\\.\\.\\.)(?:${escaped})(?![\\w-]|\\.[\\w-])`);
   const texts = [merged.body, view.body, ...(view.comments ?? []).map((c) => c.body)];
   return {
     remoteHead,
@@ -739,8 +739,8 @@ function cmdCleanup(args) {
   const r = git(['worktree', 'remove', args.force ? '--force' : '--', wt].filter(Boolean), { cwd: root });
   const removed = r.code === 0;
   let branchDeleted = false;
-  if (removed && args.branch && !args.branch.startsWith('evidence/issue-')) {
-    branchDeleted = git(['branch', '-d', args.branch], { cwd: root }).code === 0;
+  if (removed && branch && !branch.startsWith('evidence/issue-')) {
+    branchDeleted = git(['branch', '-d', branch], { cwd: root }).code === 0;
   }
   let remoteBranchDeleted = false;
   let remoteBranchReason = removed ? null : '워크트리를 지우지 못해 원격 브랜치를 남김';
