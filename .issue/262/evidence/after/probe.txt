@@ -1,0 +1,16 @@
+# #262 설정 검사 (commit b7b0820, node v24.22.1)
+
+PASS  1 잘못된 값 git.provider="foo" 가 오류로 거부되고 기존 값이 남는다
+      SETTINGS_INVALID: 저장값 native
+PASS  2 미지 필드가 저장 뒤에도 남고 경고가 나온다
+      보존=true 경고=! /tmp/probe-262-GEi8G6/home/.issue/settings.json: 스키마에 없는 키 merge.autoProceeed — 그대로 저장했지만 플러그인은 읽지 않는다.
+PASS  3 0.3.15 형식 사용자·저장소 설정과 legacy 경로가 이관 없이 읽힌다
+      읽기=true 스키마 오류·미지 필드 없음=true
+PASS  4 명시적 override > 저장소 > 사용자 > 기본값
+      default:native → user:auto → repo:worktrunk → override:native
+PASS  4b 승인 정책 키(merge.autoProceed)는 override 로 끌 수 없다
+      SETTINGS_POLICY_OVERRIDE
+PASS  5 설정 파일에 credential 이 기록되지 않는다
+      SETTINGS_SECRET: 파일에 남음=false
+
+6/6 PASS

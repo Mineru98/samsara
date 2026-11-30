@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "issue": 206,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "6b211204fa6abb4cfac1acbb967211cdd969438a",
+  "reviewedSha": "7dd04ede5c2a80cbaeda2723857e8bb6ee463c18",
+  "coverage": {
+    "total_files": 20,
+    "reviewed_files": 12,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "공통 모듈 빌드 사본, tools/shared 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 740,
+      "end_line": 761,
+      "category": "bug",
+      "severity": "low",
+      "content": "3차 리뷰에서 넘어온 지적이며 7dd04ed 에서도 그대로다. merge postcondition 결과가 CLI 출력에 반영되지 않는다. gh pr merge 가 exit 0 이지만 다시 조회한 PR 이 MERGED 가 아니거나 조회에 실패하면(merge queue 진입, 조회 실패 등) Journal 은 recovery-required(MERGE_NOT_OBSERVED)로 닫힌다(747행). 그런데 outcome.holdCode 가 없고 r.ok 도 참이라 755~761행으로 내려가 `merged: true`, exit 0 을 출력하고, `mergeObserved: false` 만 덧붙인다. close 는 785행에서 MERGED 를 다시 확인하므로 이슈를 잘못 닫지는 않는다. 하지만 7단계는 merge 성공으로 보고 누적 검증·close 로 넘어가고, close 단계에 가서야 held 를 받는다. 관측하지 못했으면 merged:false 와 holdCode MERGE_NOT_OBSERVED(hold) 로 알려야 ADR-008 의 postcondition 단계가 호출부에서도 의미를 가진다."
+    }
+  ]
+}

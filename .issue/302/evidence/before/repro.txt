@@ -1,0 +1,23 @@
+## 1. 손상 사용자 설정에서 issue-create mode
+exit=1 lines=16 stack=6
+file://<base>/skills/issue-create/scripts/issue-settings.mjs:104
+
+## 2. 세 스킬이 읽는 저장소 설정 (git.baseBranch)
+주 체크아웃:
+  common=trunk | review=BASE=trunk | version=trunk
+linked worktree:
+  common=trunk | review=BASE=trunk | version=main
+worktree 하위 폴더:
+  common=trunk | review=BASE=trunk | version=main
+bare 주 저장소의 워크트리 b1 에서 writeProjectSettings 로 기록(trunk) 후:
+ b1:
+  common=trunk | review=✗ 기준 브랜치를 판별하지 못했다. --base <branch> 로 넘긴다 | version=trunk
+ b2:
+  common=- | review=✗ 기준 브랜치를 판별하지 못했다. --base <branch> 로 넘긴다 | version=main
+
+## 3. 손상 저장소 설정에서 issue-review·issue-version
+review exit=2 
+version exit=0 BASE_BRANCH=main
+
+## 4. gh-env.sh 폴백: 확인 뒤 다른 프로세스가 만든 설정
+worktree 키 보존: 0

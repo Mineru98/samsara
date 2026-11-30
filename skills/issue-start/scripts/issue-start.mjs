@@ -65,6 +65,7 @@ import { withLocks } from './issue-lock.mjs';
 import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
+import { reportSettingsError } from './issue-settings.mjs';
 
 export { affectedPaths };
 
@@ -988,4 +989,4 @@ function isMainModule(metaUrl) {
   }
 }
 
-if (isMainModule(import.meta.url)) main();
+if (isMainModule(import.meta.url)) reportSettingsError(main);
