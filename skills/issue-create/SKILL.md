@@ -68,6 +68,7 @@ description: 이미 굴러가는 저장소에서 코드를 바꾸는 요청이�
 
   <handoff>
     이슈를 만든 뒤 착수 여부를 묻고, 예면 같은 번호로 `issue-start` 를 이어서 실행한다.
+    herdr 안이면 현재 워크스페이스에 `issue-<번호>` tab 을 열어 실행하고 `issue-watch` 추적 목록에 더한다. 세부는 `references/next-actions.md` 1번.
     여러 건이면 첫 번호로만 이어가고 나머지 번호는 안내만 한다. 동시에 착수하지 않는다.
     `.issue/<번호>/request.md` 에 원본 요청을 남겨 `issue-start` 의 대조 분석이 재사용한다.
     `.gitignore` 의 `.issue` 블록은 등록 시 자동으로 들어간다.
@@ -304,7 +305,7 @@ node <skill>/scripts/issue-create.mjs unlabeled --state open
 
 ## 8단계 — 다음 행동
 
-`references/next-actions.md` 의 4지선다를 그대로 제시한다. "바로 착수" 를 고르면 첫 번호로 `issue-start` 를 이어서 실행하고 나머지 번호는 안내만 한다. 워크트리가 충돌하므로 여러 이슈를 동시에 착수하지 않는다.
+`references/next-actions.md` 의 4지선다를 그대로 제시한다. "바로 착수" 를 고르면 첫 번호로 `issue-start` 를 이어서 실행하고(herdr 안이면 새 tab 에서) 나머지 번호는 안내만 한다. 워크트리가 충돌하므로 여러 이슈를 동시에 착수하지 않는다.
 
 ## 마무리 보고
 

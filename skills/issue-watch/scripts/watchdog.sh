@@ -17,6 +17,7 @@ usage() {
 
 선택
   --issues <850,852,...>   처음 배치에 넣은 이슈. 라벨이 바뀌어도 감시에서 빠지지 않는다
+                           실행 중에는 <state-dir>/issues.txt 에 번호를 더하면 다음 회차부터 함께 본다
   --interval <초>          점검 간격 (기본 30)
   --stall <초>             이 시간 동안 진척이 없으면 정체로 본다 (기본 300)
   --wake-cooldown <초>     깨우기 최소 간격 (기본 300)
@@ -81,6 +82,7 @@ D=${STATE_DIR:-$REPO_DIR/.issue/watchdog}
 mkdir -p "$D" || exit 1
 LOG=$D/watchdog.log
 STATE=$D/status.txt
+TRACK=$D/issues.txt
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
 q() { timeout "$T" "$@" 2>/dev/null; }
@@ -151,13 +153,14 @@ for a in d["result"]["agents"]:
   orch_status=$(awk -v o="$ORCH" '{n=$0; sub(/:[^:]*$/, "", n); if (n == o) { sub(/.*:/, ""); print; exit }}' <<<"$agents")
 }
 
-# ── 2) 배치 이슈 — 버전 라벨 + 처음 목록 (라벨이 바뀌어도 빠지지 않게) ─────
+# ── 2) 배치 이슈 — 버전 라벨 + 추적 목록(--issues · issues.txt, 라벨이 바뀌어도 빠지지 않게) ─────
 check_issues() {
-  local lab n s
+  local lab n s tracked
   lab=$(q gh issue list --label "$LABEL" --state all --limit 200 --json number,state --jq '.[]|"\(.number):\(.state)"') \
     || err+=("$LABEL 이슈 목록")
+  tracked=$( { printf '%s\n' "${INITIAL[@]}"; [ -f "$TRACK" ] && tr -s ', #\t' '\n' <"$TRACK"; } | grep -E '^[0-9]+$' | sort -un)
   init_states=()
-  for n in "${INITIAL[@]}"; do
+  for n in $tracked; do
     s=$(q gh issue view "$n" --json state --jq .state) || { err+=("이슈 #$n 상태"); s=ERR; }
     init_states+=("$n:$s")
   done
@@ -230,10 +233,10 @@ write_status() {
       done <<<"$agents"
     else echo "  없음"; fi
     echo
-    echo "[처음 배치 이슈]"
+    echo "[추적 이슈] --issues + issues.txt"
     echo "  ${init_line:-지정 안 함}"
     echo
-    echo "[미해결 이슈] $LABEL + 처음 배치"
+    echo "[미해결 이슈] $LABEL + 추적 이슈"
     if [ -n "$open_issues" ]; then echo "  #${open_issues// / #}"; else echo "  없음"; fi
     echo
     echo "[착수 가능 / 선행 대기]"
