@@ -296,6 +296,25 @@ test('T08 force 는 계획한 미커밋 상태만 버리고, 계획 뒤 상태�
   assert.deepEqual([fresh.status, fresh.worktreeRemoved, fresh.verified], ['ok', true, true]);
 });
 
+test('remove 가 중간에 실패해 일부만 지웠으면 recoveryRequired 로 알린다', (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  const stuck = path.join(f.wtPath, '.issue', 'stuck');
+  mkdirSync(stuck, { recursive: true });
+  writeFileSync(path.join(stuck, 'x'), 'x\n');
+  chmodSync(stuck, 0o555);
+  let r;
+  try {
+    r = provider.remove(provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, discardIssueData: true }));
+  } finally {
+    chmodSync(stuck, 0o755);
+  }
+  assert.equal(r.errorCode, 'REMOVE_FAILED');
+  assert.equal(r.worktreeRemoved, false);
+  assert.equal(r.recoveryRequired, true, JSON.stringify(r));
+  assert.ok(r.remainingFiles.length > 0);
+});
+
 test('discardIssueData 는 .issue/ 차단만 풀고 지워질 ignored 파일을 보고한다', (t) => {
   const f = fixture(t);
   provider.create(f.plan());

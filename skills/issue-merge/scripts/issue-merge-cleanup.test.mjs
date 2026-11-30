@@ -153,7 +153,7 @@ JSON
 ;;
   "pr list") echo '[{"number":9,"state":"${prState}"}]';;
   "pr view") ${prViewFails ? 'exit 1' : `cat <<'JSON'
-${JSON.stringify({ headRefOid: head, body: prBody, comments: fill(prComments) })}
+${JSON.stringify({ headRefOid: head, body: sha(prBody), comments: fill(prComments) })}
 JSON`}
 ;;
 esac
@@ -472,6 +472,7 @@ test('R-06 작업 브랜치에만 있는 커밋의 SHA URL 이나 PR 코멘트�
   const cases = [
     [{ comments: ['![후](https://github.com/o/r/blob/<HEAD>/.issue/185/evidence/after/a.webp)'] }, '증거 URL 이 원격 브랜치에만 있는 커밋을 참조함'],
     [{ prComments: ['![후](https://raw.githubusercontent.com/o/r/<HEAD>/a.webp)'] }, '증거 URL 이 원격 브랜치에만 있는 커밋을 참조함'],
+    [{ prBody: '[비교](https://github.com/o/r/compare/<BASE>...<HEAD>)' }, '증거 URL 이 원격 브랜치에만 있는 커밋을 참조함'],
     [{ prComments: ['![후](https://raw.githubusercontent.com/o/r/feat/185-x/a.webp)'] }, '증거 URL 이 원격 브랜치를 참조함'],
   ];
   for (const [opts, reason] of cases) {

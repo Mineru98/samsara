@@ -11,7 +11,7 @@
  * Worktrunk(`wt`)는 아직 판정부만 있다. 어떤 버전이 무엇을 지원하는지는
  * docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이 근거다.
  */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
@@ -208,16 +208,19 @@ const ignoredFiles = (worktreePath) => {
 };
 
 /**
- * 작업 트리 내용(추적 파일과 ignore 되지 않은 미추적 파일)의 tree id. 실제 index 는 건드리지 않는다.
- * 미커밋 변경의 내용이 한 바이트만 바뀌어도 값이 달라진다. 읽지 못하면 null 이다.
+ * 작업 트리 내용(추적 파일과 ignore 되지 않은 미추적 파일)의 tree id. 미커밋 변경의 내용이 한 바이트만 바뀌어도 값이 달라진다.
+ * 실제 index 의 사본으로 계산해서 index 는 바꾸지 않고, 바뀌지 않은 파일은 다시 해시하지 않는다.
+ * 바뀐 파일의 blob 은 object DB 에 도달할 수 없는 객체로 남고 gc 가 치운다. 읽지 못하면 null 이다.
  */
 function contentTree(worktreePath) {
+  const index = git(['rev-parse', '--path-format=absolute', '--git-path', 'index'], { cwd: worktreePath });
+  if (index.code !== 0) return null;
   const dir = mkdtempSync(path.join(tmpdir(), 'samsara-tree-'));
   try {
     const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') };
-    for (const args of [['read-tree', 'HEAD'], ['add', '-A', '--', '.']]) {
-      if (git(args, { cwd: worktreePath, env }).code !== 0) return null;
-    }
+    if (existsSync(index.out)) copyFileSync(index.out, env.GIT_INDEX_FILE);
+    else if (git(['read-tree', 'HEAD'], { cwd: worktreePath, env }).code !== 0) return null;
+    if (git(['add', '-A', '--', '.'], { cwd: worktreePath, env }).code !== 0) return null;
     const tree = git(['write-tree'], { cwd: worktreePath, env });
     return tree.code === 0 ? tree.out : null;
   } finally {
@@ -308,15 +311,20 @@ function remove(plan, { force = false } = {}) {
   if (changed) {
     return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
   }
-  const forceFlags = !force ? [] : plan.locked ? ['--force', '--force'] : plan.dirty ? ['--force'] : [];
+  // git 은 dirty 면 --force 한 번, 잠겼으면 두 번을 요구한다.
+  let forceFlags = [];
+  if (force && plan.locked) forceFlags = ['--force', '--force'];
+  else if (force && plan.dirty) forceFlags = ['--force'];
   const removed = git(['worktree', 'remove', ...forceFlags, '--', worktreePath], { cwd: root });
   if (removed.code !== 0) {
-    // --force 는 파일을 지우다 실패할 수 있다. 그때는 무엇이 남았는지 확인이 필요한 상태다.
+    // git 은 파일을 지우다 실패해도 지운 것을 되살리지 않고, 등록을 먼저 지우기도 한다. 실패 뒤 실제 상태로 판정한다.
+    const after = inspect({ repositoryRoot: root, worktreePath });
+    const untouched = Boolean(after) && occupied(worktreePath) && contentTree(worktreePath) === plan.contentTree;
     return result({
       errorCode: 'REMOVE_FAILED',
       detail: removed.err || removed.out,
       remainingFiles: remainingFiles(worktreePath),
-      recoveryRequired: forceFlags.length > 0,
+      recoveryRequired: !untouched,
     });
   }
 
