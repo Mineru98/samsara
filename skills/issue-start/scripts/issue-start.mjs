@@ -294,7 +294,7 @@ export function planWorktree(number, root, opts) {
   const labels = labelsOf(root, number);
   const slug = slugify(opts.slug || `issue-${number}`);
   const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
-  const layout = opts.layout || getWorktreeLayout({ persist });
+  const layout = getWorktreeLayout({ root, override: opts.layout, persist });
   const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
   return { remote, base, branch, layout, worktreePath };
 }

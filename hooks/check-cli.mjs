@@ -12,9 +12,9 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
-import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/issue-common.mjs';
+import { SETTINGS_PATH, findRepoRoot, readIssueSettings, resolveSetting } from '../skills/issue-start/scripts/issue-common.mjs';
 import { LockError } from '../skills/issue-start/scripts/issue-lock.mjs';
-import { SettingsError, updateSettingsFile } from '../skills/issue-start/scripts/issue-settings.mjs';
+import { SETTINGS_SCHEMA, SettingsError, updateSettingsFile } from '../skills/issue-start/scripts/issue-settings.mjs';
 import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
@@ -226,10 +226,20 @@ function settingsForCheck() {
   }
 }
 
+/** 세션을 연 저장소의 설정까지 본다. 읽지 못하거나 허용되지 않는 값이면 기본값으로 점검을 계속한다. */
+function gitProvider() {
+  try {
+    return resolveSetting('git.provider', { root: findRepoRoot() ?? undefined }).value;
+  } catch (error) {
+    if (error instanceof SettingsError) return SETTINGS_SCHEMA.git.provider.fallback;
+    throw error;
+  }
+}
+
 function main() {
   const checkedAt = new Date().toISOString();
   const settings = settingsForCheck();
-  const provider = settings.git?.provider ?? 'native';
+  const provider = gitProvider();
 
   const env = { os: settings.platform?.os ?? detectOs() };
 

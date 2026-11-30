@@ -30,7 +30,11 @@ function fixture(t, { tools = HEALTHY, settings = {}, attach = true, node = true
 
   for (const [name, output] of Object.entries(tools)) {
     const file = path.join(bin, name);
-    writeFileSync(file, output.startsWith('#!') ? output : `#!/bin/sh\necho "${output}"\n`);
+    // hook 이 git rev-parse 로 세션 저장소를 찾는다. 가짜 git 은 --version 밖에서는 저장소 밖처럼 실패한다.
+    const body = output.startsWith('#!') ? output
+      : name === 'git' ? `#!/bin/sh\n[ "$1" = --version ] || exit 128\necho "${output}"\n`
+        : `#!/bin/sh\necho "${output}"\n`;
+    writeFileSync(file, body);
     chmodSync(file, 0o755);
   }
   if (node) symlinkSync(process.execPath, path.join(bin, 'node'));
@@ -93,6 +97,33 @@ test('wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다', (
   const res = runHook();
   assert.match(res.stdout, /✗ wt: 설치되어 있지 않습니다/);
   assert.match(res.stdout, /cargo install worktrunk/);
+  assert.equal(read().cli.wt.status, 'missing');
+});
+
+/** 세션을 연 저장소에서 hook 을 돌린다. 가짜 git 은 --version 만 흉내 내고 나머지는 실제 git 에 넘긴다. */
+function hookInRepo(t, { user, repo }) {
+  const realGit = spawnSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  const git = `#!/bin/sh\nif [ "$1" = --version ]; then echo "git version 2.43.0"; else exec ${realGit} "$@"; fi\n`;
+  const { home, bin, root, read } = fixture(t, { tools: { ...HEALTHY, git }, settings: user });
+  const dir = path.join(root, 'repo');
+  spawnSync(realGit, ['init', '-q', dir]);
+  mkdirSync(path.join(dir, '.issue'));
+  writeFileSync(path.join(dir, '.issue', 'settings.json'), JSON.stringify(repo));
+  const res = spawnSync('/bin/sh', [hook], { cwd: dir, encoding: 'utf8', env: { HOME: home, PATH: bin }, timeout: 30_000 });
+  return { res, read };
+}
+
+test('wt 가 없으면 사용자 설정보다 저장소 설정의 git.provider 로 가이드 여부를 정한다', (t) => {
+  const worktrunk = hookInRepo(t, { user: { git: { provider: 'native' } }, repo: { git: { provider: 'worktrunk' } } });
+  assert.match(worktrunk.res.stdout, /cargo install worktrunk/);
+  const native = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: { git: { provider: 'native' } } });
+  assert.equal(native.res.stdout, '');
+});
+
+test('허용되지 않는 git.provider 는 기본값 native 로 보고 점검을 계속한다', (t) => {
+  const { res, read } = hookInRepo(t, { user: {}, repo: { git: { provider: 'wortkrunk' } } });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout, '');
   assert.equal(read().cli.wt.status, 'missing');
 });
 

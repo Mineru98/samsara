@@ -186,7 +186,8 @@ node <skill>/scripts/issue-merge.mjs resolver runner
 
 | 상황 | 결과 |
 | --- | --- |
-| `~/.issue/settings.json` 의 `merge.resolverRunner` 가 있고 그 명령이 설치됨 | 그 계열 (`source: settings`) |
+| 저장소 설정 또는 `~/.issue/settings.json` 의 `merge.resolverRunner` 가 있고 그 명령이 설치됨 (저장소 설정이 먼저) | 그 계열 (`source: settings`) |
+| 설정값이 `codex`·`claude` 가 아님 | 경고하고 설정이 없는 것으로 본다 |
 | 설정값 명령이 설치돼 있지 않음 | 설치된 다른 계열로 진행하고 `warning` 을 보고 (`source: fallback`) |
 | 설정이 없고 `codex`·`claude` 중 하나만 설치됨 | 묻지 않고 그 계열 (`source: only-installed`) |
 | 설정이 없고 둘 다 설치됨 | `needsChoice: true`. `references/ask.md` 3절 형식으로 한 번 묻는다. 권장은 codex |

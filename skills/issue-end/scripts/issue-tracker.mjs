@@ -31,23 +31,23 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
+  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, resolveSetting,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
 } from './issue-common.mjs';
 
-export const PROVIDERS = ['github', 'jira'];
-
 /* ------------------------------------------------------------------ 설정 */
 
-/** settings.provider 를 정규화한다. 미설정이면 github. */
-export function resolveProviderConfig(settings = readIssueSettings()) {
-  const raw = settings.provider ?? {};
-  const type = PROVIDERS.includes(raw.type) ? raw.type : 'github';
-  return { type, github: raw.github ?? {}, jira: raw.jira ?? {} };
+/**
+ * provider.* 를 resolveSetting 순서(저장소 → 사용자 → 기본값 github)로 읽는다.
+ * provider.type 이 허용되지 않는 값이면 SettingsError 로 멈춘다. 다른 트래커에 쓰는 것보다 낫다.
+ */
+export function resolveProviderConfig(settings, { root } = {}) {
+  const at = (key) => resolveSetting(key, { root, settings }).value;
+  return { type: at('provider.type'), github: at('provider.github') ?? {}, jira: at('provider.jira') ?? {} };
 }
 
-export function providerType(settings) {
-  return resolveProviderConfig(settings).type;
+export function providerType(settings, opts) {
+  return resolveProviderConfig(settings, opts).type;
 }
 
 /* ------------------------------------------------------------------ gitHost */
@@ -608,7 +608,7 @@ function jiraTracker(cfg) {
 /* ------------------------------------------------------------- 팩토리 */
 
 export function createTracker(root, { settings, repo } = {}) {
-  const cfg = resolveProviderConfig(settings);
+  const cfg = resolveProviderConfig(settings, { root });
   if (cfg.type === 'jira') return jiraTracker(cfg.jira);
   return githubTracker(root, { ...cfg.github, repo: repo ?? cfg.github.repo });
 }

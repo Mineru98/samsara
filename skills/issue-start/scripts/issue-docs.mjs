@@ -11,14 +11,12 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { evidenceDir, issueDir, readIssueSettings } from './issue-common.mjs';
+import { evidenceDir, issueDir, resolveSetting } from './issue-common.mjs';
 
-export const DOC_TYPES = ['none', 'confluence'];
-
-export function resolveDocsConfig(settings = readIssueSettings()) {
-  const raw = settings.docs ?? {};
-  const type = DOC_TYPES.includes(raw.type) ? raw.type : 'none';
-  return { type, confluence: raw.confluence ?? {} };
+/** docs.* 를 resolveSetting 순서(저장소 → 사용자 → 기본값 none)로 읽는다. 허용되지 않는 docs.type 은 SettingsError. */
+export function resolveDocsConfig(settings, { root } = {}) {
+  const at = (key) => resolveSetting(key, { root, settings }).value;
+  return { type: at('docs.type'), confluence: at('docs.confluence') ?? {} };
 }
 
 function normalizedBaseUrl(baseUrl) {
@@ -194,7 +192,14 @@ function replaceConfluenceLink(reportFile, url) {
  * 실패는 호출부가 커밋을 계속할 수 있도록 throw하지 않고 warning으로 돌린다.
  */
 export function publishDocumentation({ root, key, reportFile, settings } = {}) {
-  const cfg = resolveDocsConfig(settings);
+  let cfg;
+  try {
+    cfg = resolveDocsConfig(settings, { root });
+  } catch (error) {
+    // 조용히 none 으로 건너뛰면 게시됐다고 믿게 된다. 다른 게시 실패처럼 경고로 돌린다.
+    if (error?.code !== 'SETTINGS_INVALID') throw error;
+    return { ok: false, warning: error.message };
+  }
   if (cfg.type === 'none') return { ok: true, skipped: true, url: null };
   if (!existsSync(reportFile)) return { ok: false, warning: `리포트 파일이 없습니다: ${reportFile}` };
 

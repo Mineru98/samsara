@@ -531,6 +531,60 @@ test('우선순위: 명시적 override → 저장소 설정 → 사용자 설정
   assert.deepEqual(resolveIn(s, 'git.provider'), { error: 'SETTINGS_INVALID' });
 });
 
+const TRACKER_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-tracker.mjs')).href;
+const DOCS_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-docs.mjs')).href;
+
+/** 임시 HOME 에서 모듈 하나를 불러 expr 의 값을 JSON 으로 받는다. 던지면 { error: code, message }. */
+function readerIn(s, moduleUrl, expr) {
+  const r = nodeIn(s.env, `
+    const m = await import(${JSON.stringify(moduleUrl)});
+    const root = ${JSON.stringify(s.repo)};
+    try { console.log(JSON.stringify(${expr})); }
+    catch (e) { console.log(JSON.stringify({ error: e.code, message: e.message })); }`);
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+test('provider.* 는 저장소 설정을 먼저 보고, 허용되지 않는 provider.type 이면 다른 트래커로 가지 않고 멈춘다', (t) => {
+  const s = sandbox(t);
+  const config = () => readerIn(s, TRACKER_URL, 'm.resolveProviderConfig(undefined, { root })');
+  assert.deepEqual(config(), { type: 'github', github: {}, jira: {} });
+  put(s.user, { provider: { type: 'github', github: { repo: 'o/user' } } });
+  put(s.project, { provider: { type: 'jira', jira: { projectKey: 'ACME' } } });
+  assert.deepEqual(config(), { type: 'jira', github: { repo: 'o/user' }, jira: { projectKey: 'ACME' } });
+  assert.equal(readerIn(s, TRACKER_URL, 'm.createTracker(root).provider'), 'jira');
+  put(s.project, { provider: { type: 'jria' } });
+  const bad = readerIn(s, TRACKER_URL, 'm.createTracker(root).provider');
+  assert.equal(bad.error, 'SETTINGS_INVALID');
+  assert.match(bad.message, /provider\.type: "jria"/);
+});
+
+test('docs.* 는 저장소 설정을 먼저 보고, 허용되지 않는 docs.type 이면 조용히 건너뛰지 않고 경고로 돌린다', (t) => {
+  const s = sandbox(t);
+  const publish = () => readerIn(s, DOCS_URL, "m.publishDocumentation({ root, key: '1', reportFile: '/nonexistent/report.md' })");
+  assert.deepEqual(publish(), { ok: true, skipped: true, url: null });
+  put(s.user, { docs: { type: 'none' } });
+  put(s.project, { docs: { type: 'confluence' } });
+  assert.match(publish().warning, /리포트 파일이 없습니다/);
+  put(s.project, { docs: { type: 'confluense' } });
+  const bad = publish();
+  assert.equal(bad.ok, false);
+  assert.match(bad.warning, /SETTINGS_INVALID.*docs\.type: "confluense"/);
+});
+
+test('worktree.layout 은 override → 저장소 → 사용자 순서로 읽고, 허용되지 않는 값이면 다시 묻도록 null 이다', (t) => {
+  const s = sandbox(t);
+  const layout = (opts = '{}') => readerIn(s, COMMON_URL, `m.getWorktreeLayout({ root, ...${opts} })`);
+  assert.equal(layout(), null);
+  put(s.user, { worktree: { layout: 'sibling' } });
+  assert.equal(layout(), 'sibling');
+  put(s.project, { worktree: { layout: 'children' } });
+  assert.equal(layout(), 'children');
+  assert.equal(layout("{ override: 'sibling' }"), 'sibling');
+  put(s.project, { worktree: { layout: 'nested' } });
+  assert.equal(layout(), null);
+});
+
 test('승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중 한 곳이라도 안전한 값이면 그 값이다', (t) => {
   const s = sandbox(t);
   assert.equal(resolveIn(s, 'merge.autoProceed').value, true);
