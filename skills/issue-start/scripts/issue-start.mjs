@@ -40,13 +40,12 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
   git, fail, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
-  remoteBranchExists, isIgnoredWithBlock,
+  remoteBranchExists, isIgnoredWithBlock, hasIgnoreBlock,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, readProjectSettings, writeProjectSettings,
   getDefaultBaseBranch, setDefaultBaseBranch, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
-  IGNORE_MARKER,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -315,11 +314,8 @@ function cmdWorktree(number, root, opts) {
     // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
     if (layout === 'children') {
       const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
-      const gitignore = path.join(root, '.gitignore');
       if (persist) ensureIgnoreBlock(root);
-      else if (!(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER))) {
-        console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
-      }
+      else if (!hasIgnoreBlock(root)) console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
       if (!isIgnoredWithBlock(root, probe)) {
         fail(
           `children 배치인데 ${probe} 가 무시되지 않습니다.\n`

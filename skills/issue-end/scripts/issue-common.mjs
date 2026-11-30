@@ -374,13 +374,16 @@ export function isIgnored(root, relPath) {
  * 하위 negation 과 info/exclude·전역 exclude 까지 git 이 직접 판정하므로 실제 실행과 결과가 같다.
  */
 export function isIgnoredWithBlock(root, relPath) {
-  const gitignore = path.join(root, '.gitignore');
-  if (existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER)) return isIgnored(root, relPath);
+  if (hasIgnoreBlock(root)) return isIgnored(root, relPath);
+
+  const isLink = (rel) => lstatSync(path.join(root, rel), { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+  const dirs = relPath.split('/').slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join('/'));
+  // 경로 중간 디렉터리가 링크면 git 이 블록과 무관하게 판정을 거부하므로 지금 저장소 그대로 물어도 결과가 같다.
+  if (dirs.some(isLink)) return isIgnored(root, relPath);
 
   const gitDir = must('git', ['rev-parse', '--absolute-git-dir'], { cwd: root });
   const sandbox = mkdtempSync(path.join(os.tmpdir(), 'issue-ignore-'));
   // git 은 심볼릭 링크인 .gitignore 를 읽지 않는다. 링크를 옮기면 ensureIgnoreBlock 이 저장소 파일까지 고치므로 건너뛴다.
-  const isLink = (rel) => lstatSync(path.join(root, rel), { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
   const copyContent = (rel) => {
     const from = path.join(root, rel);
     if (!existsSync(from) || isLink(rel)) return;
@@ -392,8 +395,7 @@ export function isIgnoredWithBlock(root, relPath) {
       copyContent('.gitignore');
       ensureIgnoreBlock(sandbox);
     }
-    const dirs = relPath.split('/').slice(0, -1);
-    for (let i = 1; i <= dirs.length; i += 1) copyContent(path.join(...dirs.slice(0, i), '.gitignore'));
+    for (const dir of dirs) copyContent(`${dir}/.gitignore`);
     const args = [`--git-dir=${gitDir}`, `--work-tree=${sandbox}`, 'check-ignore', '-q', '--', relPath];
     return git(args, { cwd: sandbox }).code === 0;
   } finally {
@@ -829,6 +831,12 @@ export function stageEvidence(root, key, files, cwd = root) {
   const tracked = git(['ls-files', '-z', '--', evidenceRel(root, key)], { cwd }).out.split('\0');
   const gone = tracked.filter((f) => f && !existsSync(path.join(cwd, f)));
   return gone.length ? git(['rm', '--cached', '-q', '--', ...gone], { cwd }) : add;
+}
+
+/** 루트 .gitignore 에 `.issue` 블록이 이미 있는지. */
+export function hasIgnoreBlock(root) {
+  const file = path.join(root, '.gitignore');
+  return existsSync(file) && readFileSync(file, 'utf8').includes(IGNORE_MARKER);
 }
 
 /**

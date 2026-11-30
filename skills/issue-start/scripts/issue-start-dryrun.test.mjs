@@ -36,8 +36,9 @@ function contents(dir, skip = []) {
  * layout: 홈 설정의 worktree.layout, legacy: 홈 설정을 ~/.issue-plugin 에만 둔다, block: .gitignore 에 .issue 블록을 커밋한다.
  * negation: .issue/worktrees/.gitignore 에 블록을 되돌리는 `!*` 규칙을 커밋한다.
  * linkedIgnore: 루트 .gitignore 를 cfg/gi 를 가리키는 심볼릭 링크로 커밋한다.
+ * linkedWorkspace: .issue 를 저장소 밖 디렉터리를 가리키는 심볼릭 링크로 커밋한다.
  */
-function fixture(t, { layout, legacy = false, block = true, negation = false, linkedIgnore = false }) {
+function fixture(t, { layout, legacy = false, block = true, negation = false, linkedIgnore = false, linkedWorkspace = false }) {
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-dryrun-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
@@ -62,6 +63,10 @@ function fixture(t, { layout, legacy = false, block = true, negation = false, li
     mkdirSync(path.join(repo, 'cfg'));
     writeFileSync(path.join(repo, 'cfg/gi'), 'node_modules\n');
     symlinkSync('cfg/gi', path.join(repo, '.gitignore'));
+  }
+  if (linkedWorkspace) {
+    mkdirSync(path.join(dir, 'workspace'));
+    symlinkSync(path.join(dir, 'workspace'), path.join(repo, '.issue'));
   }
   g('add', '-A'); g('commit', '-m', 'init');
   g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
@@ -120,6 +125,16 @@ test('루트 .gitignore 가 심볼릭 링크면 dry-run 은 링크 대상을 고
   const plan = f.worktree('--dry-run');
   assert.deepEqual(f.snapshot(), before);
   const real = f.worktree();
+  assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
+});
+
+test('.issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다', (t) => {
+  const f = fixture(t, { layout: 'children', block: false, linkedWorkspace: true });
+  const before = f.snapshot();
+  const plan = f.worktree('--dry-run');
+  assert.deepEqual(f.snapshot(), before);
+  const real = f.worktree();
+  assert.notEqual(real.code, 0, real.out);
   assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
 });
 
