@@ -12,8 +12,10 @@ H=$(cd "$(dirname "$0")" && pwd)
 batch_mismatch() {
   local a=$1 scr=$2 issues want rows n seen=" " pr sha pf ci cr v iss wt whead dirty
   issues=" $(echo "$a" | grep -oE '[0-9]+' | tr '\n' ' ')"
-  echo "$scr" | grep "통합 테스트" | grep -q "실패" && { echo "통합 테스트 실패 보고"; return; }
-  echo "$scr" | grep "통합 테스트" | grep -q "통과" || { echo "통합 테스트 통과 보고 없음"; return; }
+  case $(echo "$scr" | grep "통합 테스트" | awk '/실패|미통과|미실행|건너|생략|[Ff]ail|[Ss]kip/ { bad = 1 }
+    /통과/ { if (match($0, /[0-9]+\/[0-9]+ *통과/)) { split(substr($0, RSTART, RLENGTH), p, /[\/ ]/); if (p[1] != p[2]) bad = 1 } ok = 1 }
+    END { print bad ? "bad" : ok ? "ok" : "none" }') in
+    bad) echo "통합 테스트 실패·미실행 보고"; return;; none) echo "통합 테스트 통과 보고 없음"; return;; esac
   want=$(echo "$scr" | grep -oE "head 로 [0-9]+개" | tail -1 | tr -dc 0-9)
   rows=$(echo "$scr" | sed 's/│/|/g' | awk -F'|' '{
     for (i = 2; i < NF - 4; i++) {

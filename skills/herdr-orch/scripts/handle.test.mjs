@@ -167,26 +167,29 @@ test('batch approval: PR whose issue is outside merge_issues → NEEDS', () => {
 
 test('batch approval: an issue of merge_issues missing from the table → NEEDS', () => {
   const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f).slice(0, 1))));
+  assertNeeds(run(f, batchScreen(okRows(f).slice(0, 1))), /#66 의 PR 이 표에 없음/);
 });
 
 test('batch approval: row count differs from the question count → NEEDS', () => {
   const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f), { count: 3 })));
+  assertNeeds(run(f, batchScreen(okRows(f), { count: 3 })), /2행 ≠ 질문 3개/);
 });
 
 test('batch approval: no integration test report on screen → NEEDS', () => {
   const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f), { report: '' })));
+  assertNeeds(run(f, batchScreen(okRows(f), { report: '' })), /통과 보고 없음/);
 });
 
-test('batch approval: integration test failed → NEEDS', () => {
-  const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f), { report: '● 사전 통합 테스트: 3/4 통과, #66 실패' })));
-});
+for (const report of ['● 사전 통합 테스트: 3/4 통과, #66 실패', '● 사전 통합 테스트: 3/4 통과', '● 사전 통합 테스트: 1건 미통과', '● 사전 통합 테스트: 미실행 (preflight 통과)']) {
+  test(`batch approval: integration test not passed (${report}) → NEEDS`, () => {
+    const f = fixture();
+    assertNeeds(run(f, batchScreen(okRows(f), { report })), /통합 테스트 실패·미실행/);
+  });
+}
 
 test('batch approval: cursor not on 전부 승인 → NEEDS', () => {
   const f = fixture();
   const screen = batchScreen(okRows(f)).replace('❯ 1. 전부 승인', '  1. 전부 승인').replace('  3. 중단', '❯ 3. 중단');
-  assertNeeds(run(f, screen));
+  const r = run(f, screen);
+  assertNeeds(r, /^NEEDS merge-64-66 blocked$/);
 });
