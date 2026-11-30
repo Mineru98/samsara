@@ -45,8 +45,8 @@ SAMSARA 는 `--yes` 를 붙이지 않는다. hook 은 Worktrunk 가 아니라 SA
 | 조건 | 구현 |
 | --- | --- |
 | Approved Command·Configuration | 종류·이름·명령 sha256 이 승인 기록과 모두 같아야 한다. 하나라도 없으면 아무 hook 도 실행하지 않고 `HOOK_NOT_APPROVED` |
-| Approved Scope | 실행 위치는 그 이슈 워크트리. 환경변수에서 `WORKTRUNK_*` 를 빼고 `SAMSARA_ISSUE`, `SAMSARA_ENV_ID=issue-<n>`, `SAMSARA_WORKTREE`, `SAMSARA_ENV_PORT` 를 준다 |
-| Timeout | 승인 기록의 `timeoutMs`(기본 600초). 넘기면 프로세스 그룹에 SIGTERM, 0.2초 뒤 SIGKILL, `HOOK_FAILED (timeout)` |
+| Approved Scope | 실행 위치는 그 이슈 워크트리. 준비 실행과 `--approve-hook` 은 주 체크아웃에서 거부한다(다른 브랜치의 `wt.toml` 을 승인하지 않게). 환경변수에서 `WORKTRUNK_*` 를 빼고 `SAMSARA_ISSUE`, `SAMSARA_ENV_ID=issue-<n>`, `SAMSARA_WORKTREE`, `SAMSARA_ENV_PORT` 를 준다 |
+| Timeout | 승인 기록의 `timeoutMs`(기본 600초, 상한 24시간. `setTimeout` 이 2^31-1ms 를 넘으면 1ms 로 줄이므로 승인 단계에서 막는다). 넘기면 프로세스 그룹에 SIGTERM, 0.2초 뒤 SIGKILL, `HOOK_FAILED (timeout)` |
 | Idempotency | `environment.json` 이 completed 면 다시 실행하지 않는다. failed·running 기록은 다음 실행이 처음부터 다시 준비한다. hook 자체의 멱등성은 저장소 몫이다 |
 | Execution Log | `.issue/<n>/environment/<hook>.log`. stdout·stderr 와 exit·사유·시간 |
 | Failure Detection | exit≠0, 시간 초과, 실행 실패, **sh 가 끝난 뒤 그룹에 남은 프로세스**(0.5초 유예). 모두 `HOOK_FAILED` |
@@ -54,7 +54,15 @@ SAMSARA 는 `--yes` 를 붙이지 않는다. hook 은 Worktrunk 가 아니라 SA
 | Source Tree Integrity | 1절. `SOURCE_TREE_CHANGED` |
 | Environment Ownership | 기록이 소유한 것만 정리한다. 5·6절 |
 
-`setsid` 로 새 세션을 만든 프로세스는 그룹을 벗어나 잔류 감지를 피한다. 이 경우는 잡지 못한다(한계). Windows 에서는 프로세스 그룹 감지를 할 수 없어 hook 을 실행하지 않고 실패로 둔다.
+setup 을 돌리던 SAMSARA 프로세스가 SIGINT·SIGTERM·SIGHUP 으로 끝나면 hook 그룹에 SIGKILL 을 보낸 뒤 같은 신호로 끝난다. 기록은 `running` 으로 남고 그 pid 가 죽었으므로 before 는 `SETUP_INTERRUPTED` 로 막히고, 다음 실행이 처음부터 다시 준비한다(확인(실행): 단위 테스트 `T48 setup 프로세스가 신호로 끝나면`). SIGKILL 로 죽으면 정리할 기회가 없다.
+
+한계는 다음과 같다.
+
+- `setsid` 로 새 세션을 만든 프로세스는 그룹을 벗어나 잔류 감지를 피한다.
+- 승인은 명령 문자열의 sha256 이다. 명령이 부르는 저장소 안 스크립트(`./scripts/setup.sh` 등)의 내용이 바뀌어도 승인은 유효하다. 스크립트까지 고정하려면 명령에 내용 검사를 넣어야 한다.
+- hook 은 `WORKTRUNK_*` 를 뺀 사용자 환경변수를 그대로 받는다. 사용자 셸에 있는 토큰은 승인된 hook 이 읽을 수 있다. 로그는 가리지만 실행 자체는 막지 않는다.
+- 같은 워크트리에서 준비를 동시에 두 번 시작하면, 살아 있는 `running` 기록 검사와 기록 쓰기 사이의 짧은 구간에서 둘 다 시작할 수 있다.
+- Windows 에서는 프로세스 그룹 감지를 할 수 없어 hook 을 실행하지 않고 실패로 둔다.
 
 ## 5. cache 복사 (설계 15.5)
 

@@ -646,6 +646,18 @@ test('#211 기본값(꺼짐)에서는 wt.toml hook 이 있어도 아무것도 �
   assert.deepEqual(keys(check.out), { BEFORE_GATE: 'ok' });
 });
 
+test('#211 environment 준비 실행과 --approve-hook 은 주 체크아웃에서 거부한다', (t) => {
+  const f = fixture(t, { git: { worktrunk: { hooksEnabled: true } } });
+  commitToOrigin(f, { '.config/wt.toml': 'pre-start = "true"\n' });
+  for (const args of [[], ['--approve-hook', 'pre-start']]) {
+    const r = runIn(f, f.repo, 'environment', '7', ...args);
+    assert.equal(r.code, 1, r.out + r.err);
+    assert.match(r.err, /이슈 워크트리 안에서만/);
+  }
+  assert.equal(existsSync(path.join(f.repo, '.issue/7/environment.json')), false);
+  assert.equal(runIn(f, f.repo, 'environment', '7', '--check').code, 0);
+});
+
 test('#211 T15·T14 autoSetup 이면 메타데이터 복사 뒤 setup 을 기다리고, 승인 없는 hook 은 ENVIRONMENT_HOLD · exit 9 로 구현 전에 멈춘다', (t) => {
   const f = fixture(t, { git: { worktrunk: { hooksEnabled: true, autoSetup: true } } });
   const marker = path.join(f.dir, 'hook-ran');

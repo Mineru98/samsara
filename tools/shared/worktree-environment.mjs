@@ -32,6 +32,8 @@ export const ENVIRONMENT_VERSION = 1;
  */
 export const SUPPORTED_SETUP_HOOKS = ['pre-start'];
 export const DEFAULT_HOOK_TIMEOUT_MS = 10 * 60 * 1000;
+/** setTimeout 은 2^31-1ms 를 넘으면 1ms 로 줄인다. 승인 단계에서 하루로 막는다. */
+export const MAX_HOOK_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 const PROJECT_HOOK_CONFIG = path.join('.config', 'wt.toml');
 const HOOK_KEY = /^(?:pre|post)-[a-z]+$/;
 
@@ -133,7 +135,9 @@ function updateApprovals(cwd, apply) {
 
 /** hook 하나를 지금 명령 그대로 승인한다. 같은 종류·이름의 이전 승인은 바뀐다. */
 export function approveHook(cwd, hook, { timeoutMs = DEFAULT_HOOK_TIMEOUT_MS, now = new Date() } = {}) {
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new Error(`timeout 은 양의 정수(ms)여야 한다: ${timeoutMs}`);
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_HOOK_TIMEOUT_MS) {
+    throw new Error(`timeout 은 1ms~${MAX_HOOK_TIMEOUT_MS}ms 사이 정수여야 한다: ${timeoutMs}`);
+  }
   const record = {
     type: hook.type, name: hook.name, command: hook.command, commandSha256: hook.commandSha256, timeoutMs, approvedAt: now.toISOString(),
   };
@@ -217,6 +221,15 @@ export async function runHookCommand(command, { cwd, env, timeoutMs, logFile, gr
   const child = spawn('sh', ['-c', command], { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', (d) => chunks.push(d));
   child.stderr.on('data', (d) => chunks.push(d));
+  // 이 프로세스가 신호로 끝나면 hook 그룹이 고아로 남는다. 그룹을 먼저 정리하고 같은 신호로 다시 끝낸다.
+  // environment.json 은 running 으로 남고, pid 가 죽었으므로 gate 는 SETUP_INTERRUPTED 로 막는다.
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  const onSignal = (signal) => {
+    killGroup(child.pid, 'SIGKILL');
+    for (const name of signals) process.removeListener(name, onSignal);
+    process.kill(process.pid, signal);
+  };
+  for (const name of signals) process.on(name, onSignal);
   const exited = new Promise((resolve) => {
     child.on('error', (error) => resolve({ code: null, error }));
     child.on('exit', (code, signal) => resolve({ code, signal }));
@@ -239,6 +252,7 @@ export async function runHookCommand(command, { cwd, env, timeoutMs, logFile, gr
     else if (exitCode !== 0) reason = 'exit-code';
   }
   clearTimeout(timer);
+  for (const name of signals) process.removeListener(name, onSignal);
   if (reason && child.pid) {
     killGroup(child.pid, 'SIGTERM');
     await delay(200);

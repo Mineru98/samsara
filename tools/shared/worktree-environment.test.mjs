@@ -75,6 +75,14 @@ const alive = (pid) => {
   }
 };
 
+/** 정리된 프로세스도 init 이 회수할 때까지 잠깐 좀비로 보인다. 그 시간만큼 기다린 뒤 판정한다. */
+async function gone(pid, ms = 3000) {
+  assert.ok(pid > 1, `pid 가 기록됐다: ${pid}`);
+  const by = Date.now() + ms;
+  while (alive(pid) && Date.now() < by) await new Promise((resolve) => { setTimeout(resolve, 50); });
+  return !alive(pid);
+}
+
 test('wt.toml 은 지원 hook(pre-start) 의 문자열·표 형식만 실행 대상으로 읽고 나머지는 이유와 함께 보고한다', () => {
   const parsed = env.parseProjectHooks([
     '# comment',
@@ -171,7 +179,7 @@ test('T14 시간 제한을 넘긴 hook 은 그룹째 정리되고 HOOK_FAILED(ti
   const record = await f.setup();
   assert.equal(record.errorCode, 'HOOK_FAILED');
   assert.equal(record.hooks[0].reason, 'timeout');
-  assert.equal(alive(Number(readFileSync(pidFile, 'utf8'))), false);
+  assert.equal(await gone(Number(readFileSync(pidFile, 'utf8'))), true);
 });
 
 test('T48 hook 이 백그라운드 프로세스를 남기면 시작을 완료로 보지 않고, 그 프로세스만 정리한 뒤 실패로 막는다', async (t) => {
@@ -181,7 +189,7 @@ test('T48 hook 이 백그라운드 프로세스를 남기면 시작을 완료로
   const record = await f.setup();
   assert.equal(record.errorCode, 'HOOK_FAILED');
   assert.equal(record.hooks[0].reason, 'background-process');
-  assert.equal(alive(Number(readFileSync(pidFile, 'utf8'))), false, '남은 백그라운드 프로세스가 정리됐다');
+  assert.equal(await gone(Number(readFileSync(pidFile, 'utf8'))), true, '남은 백그라운드 프로세스가 정리됐다');
   assert.equal(env.beforeEvidenceGate({ worktree: f.worktree, issue: 7 }).ok, false);
 });
 
@@ -325,6 +333,34 @@ test('포트는 다른 워크트리가 기록한 포트와 실제로 쓰이는 �
   const third = await env.allocatePort({ worktree: f.worktree, issue: 7 });
   assert.notEqual(third, first);
   assert.notEqual(third, second);
+});
+
+test('hook timeout 은 setTimeout 이 줄이지 않는 하루 이내로만 승인한다', (t) => {
+  const f = fixture(t, { hooks: 'pre-start = "true"\n' });
+  assert.throws(() => approve(f, 'pre-start', { timeoutMs: 2 ** 31 }), /timeout/);
+  assert.throws(() => approve(f, 'pre-start', { timeoutMs: 0 }), /timeout/);
+  assert.equal(approve(f, 'pre-start', { timeoutMs: env.MAX_HOOK_TIMEOUT_MS }).timeoutMs, env.MAX_HOOK_TIMEOUT_MS);
+});
+
+test('T48 setup 프로세스가 신호로 끝나면 hook 그룹을 정리하고, 남은 running 기록은 before 를 막는다', async (t) => {
+  const pidFile = path.join(sandbox, `sig-${process.pid}.pid`);
+  const f = fixture(t, { hooks: `pre-start = "echo $$ > ${pidFile}; sleep 30"\n` });
+  approve(f);
+  const moduleUrl = new URL('./worktree-environment.mjs', import.meta.url).href;
+  const script = `const m = await import(${JSON.stringify(moduleUrl)});
+await m.setupEnvironment({ worktree: ${JSON.stringify(f.worktree)}, issue: 7, source: ${JSON.stringify(f.main)}, settings: { hooksEnabled: true, autoSetup: true } });`;
+  const { spawn } = await import('node:child_process');
+  const runner = spawn(process.execPath, ['--input-type=module', '-e', script], { env: process.env, stdio: 'ignore' });
+  const deadline = Date.now() + 10_000;
+  const readPid = () => (existsSync(pidFile) ? Number.parseInt(readFileSync(pidFile, 'utf8'), 10) : Number.NaN);
+  while (!(readPid() > 1) && Date.now() < deadline) await new Promise((resolve) => { setTimeout(resolve, 50); });
+  const hookPid = readPid();
+  assert.ok(hookPid > 1, 'hook 이 pid 를 남겼다');
+  const ended = new Promise((resolve) => { runner.on('exit', (code, signal) => resolve(signal)); });
+  runner.kill('SIGTERM');
+  assert.equal(await ended, 'SIGTERM');
+  assert.equal(await gone(hookPid), true, 'hook 프로세스가 남지 않았다');
+  assert.equal(env.beforeEvidenceGate({ worktree: f.worktree, issue: 7 }).code, 'SETUP_INTERRUPTED');
 });
 
 test('살아 있는 다른 프로세스가 준비 중이면 겹쳐 실행하지 않는다', async (t) => {

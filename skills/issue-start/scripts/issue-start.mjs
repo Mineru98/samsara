@@ -707,6 +707,10 @@ async function autoSetupEnvironment(worktree, number) {
 }
 
 async function cmdEnvironment(number, root, opts) {
+  // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
+  if ((opts.approveHook || !(opts.approveCache || opts.teardown || opts.check)) && !isLinkedWorktree(root)) {
+    fail('environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--check 만 쓴다.');
+  }
   if (opts.approveHook) {
     const { hooks } = readProjectHooks(root);
     const hook = hooks.find((h) => hookLabel(h) === opts.approveHook);
