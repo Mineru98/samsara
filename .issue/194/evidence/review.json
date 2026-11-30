@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 194,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개 (ocr: 14개 모두 .md, unsupported_ext). 대신 별도 서브에이전트가 문서 주장 약 70개를 코드와 대조했고 지적 10건을 e2eed77 에서 반영",
+  "base": "main",
+  "mergeBase": "c76d83a47743eadb9192300bb06791cdf09788d0",
+  "reviewedSha": "e2eed776fba811a993af1f9a6564449bf063cc4a",
+  "findings": []
+}

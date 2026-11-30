@@ -1,0 +1,12 @@
+# before — #194 (worktree 생성 직후, 수정 전)
+date: 2026-11-30T16:00:18Z
+branch: docs/194-architecture-discovery-baseline
+HEAD: c76d83a47743eadb9192300bb06791cdf09788d0
+origin/main: c76d83a47743eadb9192300bb06791cdf09788d0
+
+$ ls docs/architecture/0.4.0
+ls: cannot access 'docs/architecture/0.4.0': No such file or directory
+exit=2
+
+$ git status --short
+?? .issue/194/
