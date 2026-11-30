@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "issue": 212,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e06fd573e4e449fe367e95f2d491c3438cd20973",
+  "reviewedSha": "114719cd362486c2e1b3620d521cb90c1512bbde",
+  "coverage": {
+    "total_files": 30,
+    "reviewed_files": 25,
+    "skipped_files": [
+      {
+        "path": "docs/architecture/0.4.0/11-adr.md",
+        "reason": "ocr preview 가 unsupported_ext 로 제외한 문서. branch-push 안내 부분만 참고로 확인"
+      },
+      {
+        "path": "skills/issue-end/references/report-and-pr.md",
+        "reason": "ocr preview 가 unsupported_ext 로 제외한 문서. branch-push 안내 부분만 참고로 확인"
+      },
+      {
+        "path": "skills/issue-review/SKILL.md",
+        "reason": "ocr preview 가 unsupported_ext 로 제외한 문서. branch-push 안내 부분만 참고로 확인"
+      },
+      {
+        "path": "skills/issue-start/SKILL.md",
+        "reason": "ocr preview 가 unsupported_ext 로 제외한 문서. branch-push 안내 부분만 참고로 확인"
+      },
+      {
+        "path": "skills/issue-start/references/evidence-capture.md",
+        "reason": "ocr preview 가 unsupported_ext 로 제외한 문서. branch-push 안내 부분만 참고로 확인"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-history.test.mjs",
+      "start_line": 122,
+      "end_line": 150,
+      "category": "test",
+      "severity": "low",
+      "content": "114719c 가 REMOTE_HISTORY_UNVERIFIED 분기(issue-history.mjs 84-88행)를 forcePushCommand·remoteOnlyCommits·revalidate 없이 held 만 내도록 바꿨지만, 이 분기를 타는 테스트가 여전히 없다(테스트 파일에 UNVERIFIED 문자열이 없음). 2회차 지적이 반영되지 않았다. ls-remote 는 성공하지만 원격 head 객체를 fetch 로 받지 못하는 상황(예: 원격 head 를 받은 뒤 fetch 실패를 흉내 내는 fixture)에서 holdCode=REMOTE_HISTORY_UNVERIFIED 이고 forcePushCommand 가 없음을 고정하는 테스트가 있어야 이후 회귀로 force 명령이 다시 나오는 것을 막을 수 있다."
+    },
+    {
+      "path": "skills/issue-start/references/evidence-capture.md",
+      "start_line": 140,
+      "end_line": 146,
+      "category": "documentation",
+      "severity": "low",
+      "content": "(리뷰 대상 외 문서, 참고) branch-push 의 exit 3 을 REMOTE_HISTORY_REWRITE 로만 설명하고 '승인되면 forcePushCommand 를 실행'하라고 안내한다. REMOTE_AHEAD 는 언급하지만 REMOTE_HISTORY_UNVERIFIED 는 언급하지 않아, 이 holdCode 에서는 forcePushCommand 가 없고 원격을 다시 확인한 뒤 재실행해야 한다는 처리가 빠져 있다. skills/issue-end/references/report-and-pr.md 100-101행도 같다. 코드는 안전하게 동작하므로(force 명령을 내지 않음) 안내 누락 수준이다."
+    }
+  ]
+}

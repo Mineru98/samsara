@@ -1,0 +1,34 @@
+
+## 1. 리뷰 뒤 amend → issue-review check
+reviewedSha=0d96256df4cb1f3264add8043662ebe9b6245678
+HEAD=a7a870890346fbda4feb40d814e5f899755566b6
+exit=4
+STATUS=stale
+REVIEWED_SHA=0d96256df4cb1f3264add8043662ebe9b6245678
+CURRENT_SHA=a7a870890346fbda4feb40d814e5f899755566b6
+UNCOMMITTED=0
+✗ 리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다
+
+## 2. amend 뒤 작업 브랜치 push
+경로=phase effect: git push -u origin feat/7-x
+exit=1
+To /tmp/repro-212-KSySvp/remote.git
+ ! [rejected]        feat/7-x -> feat/7-x (non-fast-forward)
+error: failed to push some refs to '/tmp/repro-212-KSySvp/remote.git'
+hint: Updates were rejected because the tip of your current branch is behind
+hint: its remote counterpart. If you want to integrate the remote changes,
+hint: use 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+원격 head 변경 전=0d96256df4cb1f3264add8043662ebe9b6245678
+원격 head 변경 후=0d96256df4cb1f3264add8043662ebe9b6245678
+원격 보존=true
+
+## 3. 증거 미러 두 번 (base push 거부 → evidence 브랜치)
+1회차 exit=0 {"mirrorRef":"evidence/issue-7","fallback":true}
+2회차 exit=0 {"mirrorRef":"evidence/issue-7","fallback":true}
+1회차 evidence head=0b9e668a8d24cdc498078620e4ae79d8a486fcf6
+2회차 evidence head=46fe52481f301c7d42e7be4c1d8d04045eff3737
+1회차 증거 커밋이 2회차 브랜치에 남음=false
+실행된 push 명령:
+  git push origin HEAD:main
+  git push --force-with-lease origin HEAD:evidence/issue-7

@@ -11,6 +11,7 @@
  *   evidence-commit <n>  증거 파일을 강제 add 하고 커밋
  *   evidence-mirror <n>  기본 브랜치에 증거만 커밋 (코멘트 이미지가 렌더링되게)
  *   evidence-urls <n>    코멘트에 붙일 raw 이미지 URL 출력
+ *   branch-push          작업 브랜치 push. 원격 history 를 다시 써야 하면 push 하지 않고 held(exit 3)
  *   base                 기준 브랜치 확인 · --set 으로 저장소 고정 · --default 로 사용자 기본값 고정
  *   migrate              .issue-start / .issue-evidence 를 .issue 로 이관
  *   sync-base            증거 미러 뒤 주 체크아웃의 기본 브랜치를 최신화
@@ -64,6 +65,7 @@ import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { withLocks } from './issue-lock.mjs';
+import { runBranchPushCli } from './issue-history.mjs';
 import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
@@ -79,6 +81,7 @@ function usage(exitCode = 1) {
   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
   node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
   node issue-start.mjs sync-base [--base <branch>]
   node issue-start.mjs base [--set <branch>] [--default <branch>]
 
@@ -90,7 +93,7 @@ worktree options:
   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
   --prefix <p>     브랜치 prefix (fix|feat|docs|chore|refactor). 생략 시 라벨로 추론
   --branch <name>  브랜치 이름 전체를 직접 지정 (--slug/--prefix 무시)
-  --base <branch>  분기 기준 브랜치 (기본: .issue/settings.json 기록 → origin/HEAD 판별)
+  --base <branch>  분기 기준 브랜치 (기본: 저장소 설정 기록 → origin/HEAD 판별)
   --layout <l>     이번 실행에 한해 배치 강제 (${WORKTREE_LAYOUTS.join('|')})
   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
@@ -99,7 +102,8 @@ worktree options:
   --dry-run        실행 계획과 재조정 분류만 출력
 
 base options:
-  --set <branch>      이 저장소의 기준 브랜치를 .issue/settings.json 에 고정
+  --set <branch>      이 저장소의 기준 브랜치를 저장소 설정에 고정
+                      (주 체크아웃의 .issue/settings.json, bare 저장소는 <git-common-dir>/samsara/settings.json)
   --default <branch>  저장소에서 판별이 안 될 때 쓸 사용자 기본값을 고정
 
 evidence options:
@@ -282,7 +286,7 @@ function checkBasePaths(root, remote, base, number) {
     `✗ 기준 브랜치 ${ref} 에 이슈 #${number} 의 영향 경로가 없습니다. 워크트리를 만들지 않았습니다.`,
     ...missing.map((p) => `    - ${p}`),
     recorded?.baseBranch === base
-      ? `  기준 출처: ${WORKSPACE_DIR}/settings.json git.baseBranch (기록 시각 ${recorded.detectedAt ?? '알 수 없음'})`
+      ? `  기준 출처: ${projectSettingsPath(root)} git.baseBranch (기록 시각 ${recorded.detectedAt ?? '알 수 없음'})`
       : null,
     `  위 경로는 ${remote}/${candidate} 에는 있습니다.`,
     '  기준 고정: base --set <branch> / 이번만: --base <branch> / 이 기준이 맞으면: --allow-missing-paths',
@@ -304,7 +308,7 @@ export function planWorktree(number, root, opts) {
   const labels = labelsOf(root, number);
   const slug = slugify(opts.slug || `issue-${number}`);
   const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
-  const layout = opts.layout || getWorktreeLayout({ persist });
+  const layout = getWorktreeLayout({ root, override: opts.layout, persist });
   const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
   return { remote, base, branch, layout, worktreePath };
 }
@@ -808,7 +812,7 @@ function cmdBase(root, opts) {
     if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
     updateSettingsOnce(projectSettingsPath(root), { git: { baseBranch: branch } }, () => {
       const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });
-      if (!saved) fail(`${WORKSPACE_DIR}/settings.json 에 기록하지 못했습니다.`);
+      if (!saved) fail(`${projectSettingsPath(root)} 에 기록하지 못했습니다.`);
     });
   }
 
@@ -897,7 +901,7 @@ function cmdMigrate(root, opts) {
 const NEEDS_NUMBER = new Set([
   'fetch', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check',
 ]);
-const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'migrate', 'sync-base', 'status', 'base']);
+const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'branch-push', 'migrate', 'sync-base', 'status', 'base']);
 
 function main() {
   const argv = process.argv.slice(2);
@@ -998,6 +1002,7 @@ function main() {
     case 'evidence-mirror': cmdEvidenceMirror(number, root, opts); break;
     case 'evidence-urls': cmdEvidenceUrls(number, root, opts); break;
     case 'report-check': cmdReportCheck(number, root); break;
+    case 'branch-push': runBranchPushCli(root); break;
     case 'migrate': cmdMigrate(root, opts); break;
     case 'sync-base': cmdSyncBase(root, opts); break;
     case 'base': cmdBase(root, opts); break;

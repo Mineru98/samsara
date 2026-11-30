@@ -1,0 +1,18 @@
+$ grep -rn "export function evidenceUrls" tools/shared
+tools/shared/issue-tracker.mjs:672:export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
+
+$ node scripts/build-shared-modules.mjs --check
+shared modules: 14 sources, 51 copies match
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 75/75 match
+capability bundle: 3 copies match
+
+$ node --test skills/*/scripts/*.test.mjs scripts/*.test.mjs tools/shared/*.test.mjs tools/issue-ontology/*.test.mjs hooks/*.test.mjs
+ℹ tests 590
+ℹ suites 17
+ℹ pass 590
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19147.380461

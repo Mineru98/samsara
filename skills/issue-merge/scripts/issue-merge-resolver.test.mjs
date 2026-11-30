@@ -111,6 +111,27 @@ test('설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행�
   assert.match(r.json.warning, /codex/);
 });
 
+test('저장소 설정의 실행 계열이 사용자 설정보다 먼저다', () => {
+  const e = env();
+  const repo = gitRepo(e);
+  mkdirSync(path.join(e.home, '.issue'));
+  writeFileSync(path.join(e.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'claude' } }));
+  mkdirSync(path.join(repo, '.issue'));
+  writeFileSync(path.join(repo, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'codex' } }));
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'runner'], { cwd: repo, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
+  assert.deepEqual([JSON.parse(r.stdout).runner, JSON.parse(r.stdout).source], ['codex', 'settings'], r.stderr);
+});
+
+test('허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 다시 묻는다', () => {
+  const e = env();
+  mkdirSync(path.join(e.home, '.issue'));
+  writeFileSync(path.join(e.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'gpt' } }));
+  const r = resolver(e, 'runner');
+  assert.equal(r.code, 0);
+  assert.deepEqual([r.json.runner, r.json.needsChoice, r.json.configured], [null, true, null]);
+  assert.match(r.stderr, /SETTINGS_INVALID.*merge\.resolverRunner.*설정이 없는 것으로 보고/);
+});
+
 test('둘 다 없으면 실패한다', () => {
   const r = resolver(env({ codex: false, claude: false }), 'runner');
   assert.equal(r.code, 2);

@@ -87,6 +87,8 @@ export function mergeSettings(base, patch) {
  * locks·lockOpts 는 withLocks 에 그대로 넘긴다. 저장한 전체 설정을 돌려준다.
  */
 export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
+  // 사용자 설정의 lock 은 설정 폴더 안에 있어서, 링크 루프는 lock 을 만들기 전에 알려야 원시 ELOOP 로 끝나지 않는다.
+  linkTarget(file);
   return withLocks(locks, () => {
     const current = parseSettingsFile(file);
     const version = schemaVersionOf(current, file);
@@ -306,6 +308,7 @@ function parseSettingsFile(file) {
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return {};
+    if (error.code === 'ELOOP') throw symlinkLoop(file);
     throw error;
   }
   let value;
@@ -358,12 +361,16 @@ function linkTarget(file) {
     try {
       link = fs.readlinkSync(target);
     } catch (error) {
-      if (error.code === 'EINVAL' || error.code === 'ENOENT') return target;
+      if (error.code === 'EINVAL' || error.code === 'ENOENT' || error.code === 'ENOTDIR') return target;
       throw error;
     }
     target = path.resolve(dir, link);
   }
-  throw new SettingsError('SETTINGS_SYMLINK_LOOP', file, '심볼릭 링크가 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.');
+  throw symlinkLoop(file);
+}
+
+function symlinkLoop(file) {
+  return new SettingsError('SETTINGS_SYMLINK_LOOP', file, '심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.');
 }
 
 /** 상대 링크는 링크가 실제로 놓인 디렉터리 기준이라, 디렉터리 링크를 먼저 푼다. 아직 없는 디렉터리는 그대로 둔다. */
@@ -372,6 +379,7 @@ function realDir(dir) {
     return fs.realpathSync(dir);
   } catch (error) {
     if (error.code === 'ENOENT') return dir;
+    if (error.code === 'ELOOP') throw symlinkLoop(dir);
     throw error;
   }
 }
