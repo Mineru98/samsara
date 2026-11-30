@@ -2,6 +2,10 @@
 {"affected":["src/app"],"entries":[["README.md","documentation",false]]}
 ## (b) 따옴표로 감싼 경로
 {"entries":["src/a\"b.js","src/c\"d.bin"],"findings":["\"b/src/a\\\"b.js\""],"notScanned":[]}
+## (d) 확장자 없는 루트 파일
+{"affected":[],"entries":[["Dockerfile","configuration",true],["LICENSE","documentation",false],["Makefile","configuration",true]]}
+## (e) 영향 범위의 glob
+{"affected":[],"entries":[["docs/a/b.md","documentation",false],["lib/x.js","unknown",true],["skills/issue-end/scripts/issue-tracker.mjs","unknown",true],["skills/issue-start/scripts/issue-tracker.mjs","unknown",true]]}
 ## (c) gitleaks 실패 경로
 exit2 {"status":"unknown","ran":false,"detail":"gitleaks exit 2, 리포트 없음"}
 exit0-noreport {"status":"unknown","ran":false,"detail":"gitleaks exit 0, 리포트 없음"}

@@ -28,6 +28,16 @@ mkdir src; printf "export const k = 'ghp_%s';\n" "$(printf 'Ab3%.0s' 1 2 3 4 5 6
 printf '\000\001bin' > 'src/c"d.bin'; git add src
 check | node -e 'const r=JSON.parse(require("fs").readFileSync(0));console.log(JSON.stringify({entries:r.scope.entries.map(e=>e.path),findings:r.secrets.findings.map(f=>f.path),notScanned:r.secrets.scanner.notScanned??[]}))'
 
+echo '## (d) 확장자 없는 루트 파일'
+repo d "$(printf '## 영향 범위\n\n- `Makefile`\n- `Dockerfile`\n- `LICENSE`\n')"
+for f in Makefile Dockerfile LICENSE; do echo x > $f; done; git add -A -- ':!.issue'
+check | node -e 'const r=JSON.parse(require("fs").readFileSync(0));console.log(JSON.stringify({affected:r.scope.basis.affected,entries:r.scope.entries.map(e=>[e.path,e.classification,e.requiresApproval])}))'
+
+echo '## (e) 영향 범위의 glob'
+repo e "$(printf '## 영향 범위\n\n- `skills/*/scripts/issue-tracker.mjs`\n- `docs/**/*.md`\n')"
+for f in skills/issue-end/scripts/issue-tracker.mjs skills/issue-start/scripts/issue-tracker.mjs docs/a/b.md lib/x.js; do mkdir -p "$(dirname $f)"; echo x > $f; done; git add -A -- ':!.issue'
+check | node -e 'const r=JSON.parse(require("fs").readFileSync(0));console.log(JSON.stringify({affected:r.scope.basis.affected,entries:r.scope.entries.map(e=>[e.path,e.classification,e.requiresApproval])}))'
+
 echo '## (c) gitleaks 실패 경로'
 for c in 'exit2:2:none' 'exit0-noreport:0:none' 'exit1-empty:1:empty'; do
   name=${c%%:*}; rest=${c#*:}; code=${rest%%:*}; rep=${rest#*:}
