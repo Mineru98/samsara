@@ -519,7 +519,8 @@ function cmdResolve(args) {
       continuePush(root, wt, branch);
       return;
     }
-    commitResolution(wt);
+    const error = commitResolution(wt);
+    if (error) fail(error);
     console.log(JSON.stringify({
       committed: true, worktree: wt, branch, pushed: null, autoProceed: autoProceed(),
       note: '아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요.',

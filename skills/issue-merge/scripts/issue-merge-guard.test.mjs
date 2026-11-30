@@ -552,3 +552,16 @@ test('resolve push 승인 뒤 해소 내용이 바뀌거나 critic 이 proceed �
     w.done();
   }
 });
+
+test('resolve --continue 는 커밋이 실패하면 committed 로 보고하지 않는다', () => {
+  const w = conflictWorld();
+  try {
+    writeFileSync(path.join(w.commonDir, 'hooks', 'pre-commit'), '#!/bin/sh\necho "hook rejects" >&2\nexit 1\n');
+    chmodSync(path.join(w.commonDir, 'hooks', 'pre-commit'), 0o755);
+    const r = w.cli('resolve', '--worktree', w.wt, '--continue');
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /커밋 실패/);
+  } finally {
+    w.done();
+  }
+});
