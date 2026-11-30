@@ -1,0 +1,52 @@
+script: skills/issue-start/scripts/issue-start.mjs
+
+① sibling, 무시 블록 커밋됨, baseBranch 미기록
+  exit=0 stdout keys=WORKTREE_PATH,WORKTREE_DISPLAY,BRANCH
+  변경 2건
+  [tree]
+    + .issue/
+    + .issue/settings.json 633e14dbc463
+  [status]
+    + !! .issue/
+
+② children, .gitignore 블록 없음
+  exit=0 stdout keys=WORKTREE_PATH,WORKTREE_DISPLAY,BRANCH
+  변경 2건
+  [tree]
+    + .gitignore b4745019c62d
+  [status]
+    + ?? .gitignore
+
+③ ② 를 한 번 더 dry-run
+  exit=0 stdout keys=WORKTREE_PATH,WORKTREE_DISPLAY,BRANCH
+  변경 2건
+  [tree]
+    + .gitignore b4745019c62d
+    + .issue/
+    + .issue/settings.json a448c681bb23
+  [status]
+    + ?? .gitignore
+    + !! .issue/
+
+④ legacy ~/.issue-plugin/settings.json 만 있는 HOME
+  exit=0 stdout keys=WORKTREE_PATH,WORKTREE_DISPLAY,BRANCH
+  변경 3건
+  [tree]
+    + .issue/
+    + .issue/settings.json 80fc119930c7
+  [status]
+    + !! .issue/
+  [home]
+    + .issue/
+    + .issue/settings.json 92cb352d2a92
+
+⑤ layout 미결정
+  exit=2 stdout keys=WORKTREE_LAYOUT_UNSET
+  변경 2건
+  [tree]
+    + .issue/
+    + .issue/settings.json bcbcca456eaf
+  [status]
+    + !! .issue/
+
+합계: 바뀐 스냅샷 항목 11건
