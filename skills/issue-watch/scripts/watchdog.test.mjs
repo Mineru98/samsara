@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -135,7 +135,7 @@ test('1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패
     const r = run(ctx, base(ctx, ['--issues', '850,852,853,858', '--rounds', '1']));
     assert.equal(r.status, 0, r.stderr);
     const s = read(path.join(ctx.state, 'status.txt'));
-    for (const h of ['[오케스트레이터]', '[에이전트] workspace w9', '[처음 배치 이슈]', '[미해결 이슈] version:9.9.9 + 처음 배치',
+    for (const h of ['[오케스트레이터]', '[에이전트] workspace w9', '[추적 이슈] --issues + issues.txt', '[미해결 이슈] version:9.9.9 + 추적 이슈',
       '[착수 가능 / 선행 대기]', '[열린 PR]', '[최근 merge]', '[기준 브랜치]', '[워크트리]', '[릴리즈]']) {
       assert.ok(s.includes(h), `섹션 누락: ${h}\n${s}`);
     }
@@ -154,6 +154,32 @@ test('1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패
     assert.match(s, /CI: def5678 완료\/성공/);
     assert.match(s, /v9\.9\.9 — 아직 없음/);
     assert.equal(existsSync(path.join(ctx.state, 'DONE')), false);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+test('실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다', async () => {
+  const ctx = setup({
+    'agents.json': agentsJson('working'),
+    'r2/agents.json': agentsJson('working', [['issue-860', 'working']]),
+    'issues-label.txt': '850:OPEN\n',
+  });
+  try {
+    const env = { ...process.env, STUB_FIX: ctx.fix, PATH: `${ctx.bin}:${process.env.PATH}` };
+    const child = spawn('bash', [SCRIPT, ...base(ctx, ['--interval', '3', '--rounds', '2'])], { env });
+    const exited = new Promise((resolve) => child.on('exit', resolve));
+    const status = path.join(ctx.state, 'status.txt');
+    while (!read(status)) await new Promise((r) => setTimeout(r, 100));
+    const first = read(status);
+    assert.doesNotMatch(first, /#860/);
+    assert.doesNotMatch(first, /issue-860/);
+    writeFileSync(path.join(ctx.state, 'issues.txt'), '#860\n');
+    assert.equal(await exited, 0);
+    const s = read(status);
+    assert.match(s, /^ {2}#860 열림$/m);
+    assert.match(s, /^ {2}#850 #860$/m);
+    assert.match(s, /issue-860 — 작업 중\(working\)/);
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }

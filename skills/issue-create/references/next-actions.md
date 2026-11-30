@@ -79,7 +79,69 @@ gh issue list --state open --limit 10 --json number,title,url,labels
 
 ## 1번 — 바로 착수
 
-같은 번호로 `issue-start` 를 이어서 실행한다.
+여러 건을 등록했어도 첫 번호 하나만 착수한다. 어디서 착수할지는 herdr 안인지로 가른다.
+
+```text
+HERDR_WORKSPACE_ID 있음 + <skill>/../herdr-orch/scripts/start-tab.sh 있음   → herdr tab 착수
+그 밖                                                                        → 같은 세션 착수
+```
+
+### herdr tab 착수
+
+현재 워크스페이스에 `issue-<번호>` tab 을 열어 `issue-start` 를 자동 실행한다. 이 세션의 포커스는 그대로다(`start-tab.sh` 가 `--no-focus` 로 연다).
+메인 체크아웃(이슈를 등록한 저장소 루트)에서 실행한다. tab 의 작업 폴더가 현재 폴더를 따른다.
+
+```bash
+S=<skill>/../herdr-orch/scripts/start-tab.sh
+# claude 계열 — 실행 명령은 start-tab 기본값 cc --mode=dev --model=opus
+"$S" issue-<번호> "#<번호> start: <짧은 제목>" "/issue-start #<번호>"
+# codex 계열 — ORCH=codex 면 start-tab 의 cx 기본값으로 뜬다. $ 가 풀리지 않게 작은따옴표로 감싼다
+ORCH=codex "$S" issue-<번호> "#<번호> start: <짧은 제목>" '$issue-start #<번호>'
+```
+
+출력은 `<에이전트 이름> <tab_id> <pane_id> <상태>` 한 줄이다. 상태로 가른다.
+
+```text
+working (exit 0)                       착수 완료. 아래 watch 연동으로 넘어간다
+TRUST_PROMPT · UPDATE_PROMPT ·         tab 화면이 첫 프롬프트를 막았다. 그 화면에 답하지 않는다.
+HOOKS_REVIEW (exit 2)                  출력 줄을 그대로 보고하고 AskUserQuestion 으로 묻는다
+NOT_STARTED:<상태> (exit 3)            프롬프트는 갔지만 working 이 되지 않았다. 위와 같이 묻는다
+```
+
+실패했을 때의 질문.
+
+```text
+질문   issue-create 8단계(다음 행동)입니다. herdr tab 이 착수하지 못했습니다(<상태>). 어떻게 할까요?
+- 이 세션에서 착수 (권장)   tab 은 두고 같은 세션에서 /issue-start #<번호> 를 실행합니다
+- tab 에서 직접 처리         tab <tab_id> 의 화면을 직접 처리하신 뒤 알려 주세요
+- 여기서 종료               번호만 남기고 끝냅니다
+```
+
+착수했으면 `issue-watch` 가 이 이슈를 놓치지 않게 추적 목록에 더한다. 같은 워크스페이스의 `issue-<번호>` tab 은 watch 가 따로 등록 없이 `[에이전트]` 에 보여 준다.
+
+```bash
+mkdir -p .issue/watchdog && echo <번호> >> .issue/watchdog/issues.txt
+find .issue/watchdog/status.txt -mmin -2 2>/dev/null | grep -q . && echo WATCH=running || echo WATCH=none
+```
+
+- `issues.txt` 는 실행 중인 watch 가 매 회차 다시 읽는다. 버전 라벨이 달라도 다음 점검 주기부터 감시 대상이 된다. watch 를 `--state-dir` 로 띄웠으면 그 폴더의 `issues.txt` 에 더한다.
+- `WATCH=running` 은 기본 주기(30초) watch 가 2분 안에 `status.txt` 를 갱신했다는 뜻이다. 다음 주기 뒤 `status.txt` 에 `#<번호>` 와 `issue-<번호>` 가 보이는지 한 번 확인한다.
+- `WATCH=none` 이면 watch 를 여기서 띄우지 않는다. 마무리 보고에 시작 명령을 한 줄 안내한다.
+
+```text
+감시      bash <skill>/../issue-watch/scripts/watchdog.sh --repo <저장소 루트> --version <X.Y.Z> --orch <오케스트레이터 이름> --issues <번호>
+```
+
+마무리 보고에 tab 정보를 남긴다.
+
+```text
+착수      herdr tab <tab_id> · pane <pane_id> · 에이전트 issue-<번호> · working
+감시      issue-watch 추적 목록에 #<번호> 추가 (실행 중 | 시작 명령 안내)
+```
+
+### 같은 세션 착수
+
+herdr 밖이거나 `herdr-orch` 가 설치되지 않았으면 같은 번호로 `issue-start` 를 이어서 실행한다.
 
 ```text
 /issue-start #<번호>

@@ -34,7 +34,7 @@ herdr pane run "$P" "bash <이 스킬 폴더>/scripts/watchdog.sh --repo $PWD --
 | `--version <X.Y.Z>` | 필수 | 라벨 `version:X.Y.Z` 이슈와 릴리즈 `vX.Y.Z` 를 본다 |
 | `--orch <이름>` | 필수 | herdr 오케스트레이터 에이전트 이름(`herdr agent rename` 으로 붙인 이름) |
 | `--workspace <id>` | `$HERDR_WORKSPACE_ID` | herdr workspace. 둘 다 없으면 필수 인자 누락 |
-| `--issues <850,852>` | 없음 | 처음 배치에 넣은 이슈. 라벨이 바뀌어도 감시에서 빠지지 않는다 |
+| `--issues <850,852>` | 없음 | 처음 배치에 넣은 이슈. 라벨이 바뀌어도 감시에서 빠지지 않는다. 실행 중에 더할 이슈는 아래 `추적 목록 파일` |
 | `--interval <초>` | 30 | 점검 간격 |
 | `--stall <초>` | 300 | 이 시간 동안 진척이 없으면 정체 |
 | `--wake-cooldown <초>` | 300 | 깨우기 최소 간격 |
@@ -49,10 +49,21 @@ herdr pane run "$P" "bash <이 스킬 폴더>/scripts/watchdog.sh --repo $PWD --
 
 필수 인자가 빠지거나 숫자 자리에 숫자가 아니면 한국어 사용법을 내고 exit 2 로 끝난다.
 
+## 추적 목록 파일 [검증]
+
+`<state-dir>/issues.txt` 는 watchdog 이 매 회차 다시 읽는다. 이슈 번호를 한 줄에 하나씩(`#` 은 있어도 된다) 더하면 다음 회차부터 `--issues` 와 똑같이 감시한다.
+버전 라벨이 다르거나 기동 뒤에 등록돼 처음 목록에 없는 이슈를 재기동 없이 더할 때 쓴다. `issue-create` 의 "바로 착수" 가 herdr tab 을 띄울 때 여기에 번호를 더한다.
+
+```bash
+echo 860 >> .issue/watchdog/issues.txt   # 기본 state-dir 기준
+```
+
+같은 워크스페이스에 뜬 tab(`issue-<번호>`)은 따로 등록하지 않아도 `[에이전트]` 에 나타난다.
+
 ## 점검 항목 [검증]
 
 1. herdr 에이전트 상태 — 지정 workspace 의 에이전트만 본다.
-2. 배치 이슈 — 버전 라벨 이슈 + `--issues` 목록. 조회 실패한 이슈는 미해결로 남긴다.
+2. 배치 이슈 — 버전 라벨 이슈 + `--issues` 목록 + `<state-dir>/issues.txt`. 조회 실패한 이슈는 미해결로 남긴다.
 3. 선행 이슈 게이트 — 미해결 이슈 본문의 `## 선행 이슈` 섹션에 있는 `#번호` 가 모두 닫혔으면 착수 가능, 아니면 선행 대기.
 4. 열린 PR · 체크 · merge 상태, 최근 merge 15개, 기준 브랜치 CI 최근 3개.
 5. 워크트리(메인 체크아웃 제외) · `origin/<base>` HEAD · 릴리즈 `vX.Y.Z`.
