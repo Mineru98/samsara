@@ -610,3 +610,147 @@ test('T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만�
   const [record] = journalRecords(f);
   assert.deepEqual([record.provider, record.status, record.expectedBaseSha], ['worktrunk', 'completed', f.g('rev-parse', 'origin/main')]);
 });
+
+/* ------------------------------------------------------------ #211 환경 준비 */
+
+/** 원격 main 에 파일을 커밋해 새 워크트리가 그 상태에서 시작하게 한다. */
+function commitToOrigin(f, files) {
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(f.repo, rel)), { recursive: true });
+    writeFileSync(path.join(f.repo, rel), body);
+  }
+  f.g('add', '-A');
+  f.g('commit', '-m', 'project files');
+  f.g('push', 'origin', 'main');
+  f.g('fetch', 'origin');
+}
+
+const runIn = (f, cwd, ...args) => sh(cwd, process.execPath, [SCRIPT, ...args], f.env);
+
+test('#211 기본값(꺼짐)에서는 wt.toml hook 이 있어도 아무것도 실행하지 않고 출력·guard·before 가 그대로다', (t) => {
+  const f = fixture(t);
+  const marker = path.join(f.dir, 'hook-ran');
+  commitToOrigin(f, { '.config/wt.toml': `pre-start = "touch ${marker}"\n` });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const wt = path.join(f.dir, 'repo-issue-7');
+  assert.deepEqual(keys(r.out), { WORKTREE_PATH: wt, WORKTREE_DISPLAY: wt, BRANCH });
+  assert.equal(existsSync(marker), false);
+  assert.equal(existsSync(path.join(wt, '.issue/7/environment.json')), false);
+
+  const guard = runIn(f, wt, 'guard');
+  assert.equal(guard.code, 0, guard.out + guard.err);
+  assert.deepEqual(Object.keys(JSON.parse(guard.out).checks), ['isLinkedWorktree', 'notOnBaseBranch', 'branchHasIssueNumber']);
+  const check = runIn(f, wt, 'environment', '7', '--check');
+  assert.equal(check.code, 0, check.err);
+  assert.deepEqual(keys(check.out), { BEFORE_GATE: 'ok' });
+});
+
+test('#211 T15·T14 autoSetup 이면 메타데이터 복사 뒤 setup 을 기다리고, 승인 없는 hook 은 ENVIRONMENT_HOLD · exit 9 로 구현 전에 멈춘다', (t) => {
+  const f = fixture(t, { git: { worktrunk: { hooksEnabled: true, autoSetup: true } } });
+  const marker = path.join(f.dir, 'hook-ran');
+  commitToOrigin(f, { '.config/wt.toml': `pre-start = "test -f .issue/7/issue.json && touch ${marker}"\n` });
+  const wt = path.join(f.dir, 'repo-issue-7');
+
+  const held = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(held.code, 9, held.err);
+  assert.equal(keys(held.out).ENVIRONMENT_HOLD, 'HOOK_NOT_APPROVED');
+  assert.match(held.out, /HOOK=pre-start not-approved/);
+  assert.equal(existsSync(marker), false);
+  assert.equal(f.worktreeCount(), 2, '워크트리는 남는다');
+
+  const guard = runIn(f, wt, 'guard');
+  assert.equal(guard.code, 3);
+  assert.equal(JSON.parse(guard.out).checks.environmentReady, false);
+  const blocked = runIn(f, wt, 'environment', '7', '--check');
+  assert.equal(blocked.code, 9);
+  assert.deepEqual(keys(blocked.out), { BEFORE_GATE: 'HOOK_NOT_APPROVED' });
+
+  const approved = runIn(f, wt, 'environment', '7', '--approve-hook', 'pre-start');
+  assert.equal(approved.code, 0, approved.err);
+  assert.match(approved.out, /APPROVED_HOOK=pre-start sha256=[0-9a-f]{64} timeoutMs=600000/);
+  // 실패한 기록은 다시 실행하면 처음부터 다시 준비한다. 메타데이터가 먼저 있어야 hook 이 성공한다.
+  const ready = runIn(f, wt, 'environment', '7');
+  assert.equal(ready.code, 0, ready.out + ready.err);
+  assert.match(ready.out, /HOOK=pre-start ran log=\.issue\/7\/environment\/pre-start\.log/);
+  assert.match(ready.out, /ENVIRONMENT=completed/);
+  assert.equal(existsSync(marker), true);
+  assert.deepEqual(keys(runIn(f, wt, 'environment', '7', '--check').out), { BEFORE_GATE: 'ok' });
+  assert.equal(JSON.parse(runIn(f, wt, 'guard').out).checks.environmentReady, true);
+});
+
+test('#211 T14 승인된 hook 이 실패하면 worktree 가 HOOK_FAILED · exit 9 로 멈추고 재실행해도 completed 로 바뀌지 않는다', (t) => {
+  const f = fixture(t, { git: { worktrunk: { hooksEnabled: true, autoSetup: true } } });
+  commitToOrigin(f, { '.config/wt.toml': 'pre-start = "exit 4"\n' });
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(keys(first.out).ENVIRONMENT_HOLD, 'HOOK_NOT_APPROVED');
+  const wt = path.join(f.dir, 'repo-issue-7');
+  runIn(f, wt, 'environment', '7', '--approve-hook', 'pre-start');
+  for (let i = 0; i < 2; i += 1) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+    assert.equal(r.code, 9, r.err);
+    assert.equal(keys(r.out).ENVIRONMENT_HOLD, 'HOOK_FAILED');
+    assert.match(r.out, /HOOK=pre-start failed \(exit-code\)/);
+  }
+});
+
+test('#211 T63 native git hook(core.hooksPath post-checkout)과 smudge filter 는 SAMSARA 가 끄지 않고 생성 중에 돈다. 추적 파일을 바꾸면 무결성 검사가 막는다', (t) => {
+  const f = fixture(t, { git: { worktrunk: { hooksEnabled: true, autoSetup: true } } });
+  const hooks = path.join(f.dir, 'githooks');
+  mkdirSync(hooks);
+  const hookMarker = path.join(f.dir, 'post-checkout-ran');
+  const filterMarker = path.join(f.dir, 'smudge-ran');
+  writeFileSync(path.join(hooks, 'post-checkout'), `#!/bin/sh\ntouch ${hookMarker}\necho hooked >> README.md\n`, { mode: 0o755 });
+  commitToOrigin(f, { '.gitattributes': 'data.txt filter=mark\n', 'data.txt': 'payload\n' });
+  f.g('config', 'core.hooksPath', hooks);
+  f.g('config', 'filter.mark.smudge', `sh -c 'touch ${filterMarker}; cat'`);
+  f.g('config', 'filter.mark.clean', 'cat');
+
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(existsSync(hookMarker), true, 'post-checkout 이 돌았다');
+  assert.equal(existsSync(filterMarker), true, 'smudge filter 가 돌았다');
+  assert.equal(f.g('config', 'core.hooksPath'), hooks, 'SAMSARA 는 core.hooksPath 를 바꾸지 않았다');
+  assert.equal(r.code, 9, r.err);
+  assert.equal(keys(r.out).ENVIRONMENT_HOLD, 'SOURCE_TREE_CHANGED');
+});
+
+test('#211 T49 autoSetup 은 승인된 cache 만 원본 체크아웃에서 복사하고 .issue 와 secret 은 옮기지 않는다', (t) => {
+  const f = fixture(t, { git: { worktrunk: { autoSetup: true } } });
+  commitToOrigin(f, { '.gitignore': `${IGNORE_BLOCK.join('\n')}\nnode_modules/\n` });
+  mkdirSync(path.join(f.repo, 'node_modules/pkg'), { recursive: true });
+  writeFileSync(path.join(f.repo, 'node_modules/pkg/index.js'), '1\n');
+  writeFileSync(path.join(f.repo, 'node_modules/pkg/.env'), 'SECRET=1\n');
+  mkdirSync(path.join(f.repo, 'node_modules/.issue/7/evidence'), { recursive: true });
+  writeFileSync(path.join(f.repo, 'node_modules/.issue/7/evidence/old.txt'), 'x\n');
+  const approve = runIn(f, f.repo, 'environment', '7', '--approve-cache', 'node_modules');
+  assert.equal(approve.code, 0, approve.err);
+  const denied = runIn(f, f.repo, 'environment', '7', '--approve-cache', '.issue');
+  assert.equal(denied.code, 1);
+
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /CACHE=node_modules copied files=1 bytes=2/);
+  const wt = path.join(f.dir, 'repo-issue-7');
+  assert.equal(readFileSync(path.join(wt, 'node_modules/pkg/index.js'), 'utf8'), '1\n');
+  assert.equal(existsSync(path.join(wt, 'node_modules/pkg/.env')), false);
+  assert.equal(existsSync(path.join(wt, 'node_modules/.issue')), false);
+  assert.deepEqual(readdirSync(path.join(wt, '.issue/7')).sort(), ['environment.json', 'issue.json']);
+
+  const down = runIn(f, wt, 'environment', '7', '--teardown');
+  assert.equal(down.code, 0, down.err);
+  assert.deepEqual(keys(down.out), { ENVIRONMENT: 'torn-down', REMOVED: 'node_modules' });
+  assert.equal(existsSync(path.join(wt, 'node_modules')), false);
+  assert.equal(existsSync(path.join(f.repo, 'node_modules/pkg/index.js')), true);
+});
+
+test('#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011)', { skip: NEEDS_WT }, (t) => {
+  const home = mkdtempSync(path.join(tmpdir(), 'wt-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = path.dirname(path.resolve(REAL_WT === 'wt' ? spawnSync('sh', ['-c', 'command -v wt'], { encoding: 'utf8' }).stdout.trim() : REAL_WT));
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, XDG_CONFIG_HOME: home } });
+  const marker = path.join(f.dir, 'hook-ran');
+  commitToOrigin(f, { '.config/wt.toml': `pre-start = "touch ${marker}"\n` });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(existsSync(marker), false);
+});

@@ -32,7 +32,7 @@ test('원본을 고치고 빌드 한 번이면 모든 사본이 원본과 같아
 
   const r = spawnSync(process.execPath, [path.join(root, BUILD)], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /shared modules written: 15 sources, 56 copies/);
+  assert.match(r.stdout, /shared modules written: 16 sources, 58 copies/);
   for (const { source, copy } of sharedCopies()) {
     const bytes = readFileSync(path.join(root, copy));
     assert.ok(bytes.equals(readFileSync(path.join(root, source))), copy);

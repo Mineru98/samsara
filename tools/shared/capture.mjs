@@ -29,6 +29,9 @@
  * 오버레이로 그려야 webp 변환 폴백 경로에서도 박스가 남는다.
  * 덤으로 DPR 2 배율과 fullPage 좌표가 자동으로 맞는다.
  *
+ * --out 이 .issue/<n>/evidence/before/ 아래면 환경 준비 기록이 completed 인지 먼저 본다.
+ * 막히면 BEFORE_BLOCKED=<코드> · exit 9 로 아무것도 찍지 않는다. 환경 준비를 쓰지 않는 저장소(기본)는 그대로 찍는다.
+ *
  * webp 변환은 sharp → cwebp → ffmpeg 순으로 사용 가능한 것을 쓴다.
  * 셋 다 없으면 png 로 저장하고 그 사실을 출력한다.
  */
@@ -36,6 +39,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { beforeEvidenceGate, beforeEvidenceIssue } from './worktree-environment.mjs';
 
 /**
  * --box 는 여러 번 올 수 있고 --box-label 은 바로 앞 --box 에 붙는다.
@@ -71,6 +75,22 @@ if (!args.url || !args.out) {
 }
 
 const outPath = path.resolve(args.out);
+
+// before 증거는 승인된 환경 준비가 끝난 뒤에만 찍는다(#211). 준비 중·실패·미실행이면 찍지 않는다.
+const beforeTarget = beforeEvidenceIssue(outPath);
+if (beforeTarget) {
+  let gate;
+  try {
+    gate = beforeEvidenceGate(beforeTarget);
+  } catch (error) {
+    gate = { ok: false, code: 'SETUP_UNKNOWN', detail: error.message };
+  }
+  if (!gate.ok) {
+    console.error(`ERROR: before 증거를 아직 찍을 수 없습니다(${gate.code}): ${gate.detail}`);
+    console.log(`BEFORE_BLOCKED=${gate.code}`);
+    process.exit(9);
+  }
+}
 mkdirSync(path.dirname(outPath), { recursive: true });
 const pngPath = outPath.replace(/\.webp$/i, '') + '.tmp.png';
 

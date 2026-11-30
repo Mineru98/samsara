@@ -44,6 +44,7 @@
 | 11 | ADR (001~014 검토, 015~017 상태) | [11-adr.md](11-adr.md) |
 | 12 | Dependency-aware Backlog | [12-backlog.md](12-backlog.md) |
 | 13 | Phase별 Acceptance Criteria | [13-phase-acceptance-criteria.md](13-phase-acceptance-criteria.md) |
+| - | Environment Setup Trust Boundary (#211, 설계 15장) | [14-environment-trust-boundary.md](14-environment-trust-boundary.md) |
 
 설계 33장의 Phase 0 목록에는 "Worktrunk Integration Analysis" 와 "Provider Capability Matrix" 가 따로 있다. 이 묶음에서는 04 하나로 합쳤다.
 

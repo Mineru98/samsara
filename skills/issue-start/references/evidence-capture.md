@@ -39,6 +39,10 @@ node <skill>/scripts/issue-start.mjs evidence-init {issue_number}
 
 **파일을 하나도 고치기 전에** 찍는다. 이때가 pure 상태다. 이 순서를 놓치면 `issue-end` 가 `pure-tree` 로 되돌려 다시 찍어야 하고, 그건 의존성 재설치와 서버 재기동을 동반한다.
 
+환경 준비(`git.worktrunk.autoSetup`)를 켠 저장소는 준비가 completed 로 끝나고 소스 트리 무결성을 확인한 뒤가 pure 상태다.
+그 전에 `capture.mjs --out .issue/<n>/evidence/before/...` 를 부르면 `BEFORE_BLOCKED=<코드>` · exit 9 로 찍지 않는다.
+측정 원본처럼 캡처 도구를 거치지 않는 before 는 `issue-start.mjs environment <n> --check` 로 먼저 확인한다.
+
 이슈에 첨부된 스크린샷이 같은 화면·같은 상태를 담고 있으면 `.issue/<번호>/images/` 의 파일을 before 로 재사용해도 된다. 단 뷰포트 폭이 다르면 비교가 성립하지 않으니 직접 찍는 쪽이 낫다.
 
 ## 2. 프론트엔드 — webp 캡처

@@ -32,7 +32,7 @@
 | R-21 | 실행 명령에 승인 레코드를 필수로 넣으면 기존 대화형 흐름과 테스트 38건(merge 관련: phase-auto 10, phase-ci 8, head 7, cleanup 13)이 깨진다 | 높음 | 중간 | 설계 5.5 순서대로 도입한다(관찰 → 경고 → 강제) | #206 |
 | R-22 | Worktrunk `--path` 는 experimental 이고 `switch`/`remove` 에 dry-run 이 없다. 버전에 따라 동작이 달라질 수 있다 | 중간 | 중간 | 최소 지원 버전을 고정하고, capability 판정이 실패하면 native 로 되돌아간다 | #207, #210 |
 | R-23 | Worktrunk 의 `wt remove` 는 기본이 백그라운드 제거다. 반환 직후 postcondition 검사가 틀린 결과를 낸다 | 높음 (기본 동작) | 중간 | `--foreground` 를 강제하고 `git worktree list` 로 재확인한다 | #210 |
-| R-24 | Worktrunk 프로젝트 hook(`.config/wt.toml`)이 SAMSARA 워크트리에서 승인 없이 돌거나, SAMSARA 가 `--yes` 를 붙여 승인을 우회한다 | 중간 | 높음 | `--no-hooks` 를 기본으로 두고 승인된 setup 만 실행한다 | #211 |
+| R-24 | Worktrunk 프로젝트 hook(`.config/wt.toml`)이 SAMSARA 워크트리에서 승인 없이 돌거나, SAMSARA 가 `--yes` 를 붙여 승인을 우회한다 | 중간 | 높음 | `--no-hooks` 를 기본으로 두고 승인된 setup 만 실행한다. #211: SAMSARA 승인 기록(명령 sha256)만 인정하고 `--yes` 를 붙이지 않는다([14](14-environment-trust-boundary.md)) | #211 |
 | R-25 | GitButler 코드를 참고하다가 FSL 조건의 코드가 섞인다 | 낮음 | 높음 (MIT 배포 불가) | 공개 문서 개념만 참고한다. [06 License](06-license-analysis.md) | 전체 |
 | R-26 | operation journal 이 Git·GitHub 상태보다 우선시되어 이중 정본이 생긴다 | 중간 | 높음 | 설계 5.3 대로 journal 은 의도와 진행만 기록하고, 판정은 실제 상태로 한다 | #203, #205 |
 | R-27 | 공통 모듈 단일 원본화가 스킬 단독 설치를 깨뜨린다 | 중간 | 높음 | 배포 산출물에서 스킬 단독 설치 테스트를 돌린다 | #196 |
