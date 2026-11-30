@@ -58,7 +58,8 @@ import {
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
-import { nativeGitProvider } from './worktree-provider.mjs';
+import { nativeGitProvider, parseWorktreeList } from './worktree-provider.mjs';
+import { beginOperation, transition } from './issue-journal.mjs';
 
 export { affectedPaths };
 
@@ -347,11 +348,31 @@ function cmdWorktree(number, root, opts) {
     return;
   }
 
+  // 기존 워크트리 재사용은 아무것도 만들지 않으므로 기록하지 않는다.
+  let operation = null;
+  if (plan.creationMode !== 'existing-worktree') {
+    operation = beginOperation({
+      cwd: root,
+      operationType: 'worktree-create',
+      idempotencyKey: `worktree-create:${number}:${branch}`,
+      issueId: number,
+      provider: plan.provider,
+      branch,
+      worktreePath: wtPath,
+      creationMode: plan.creationMode,
+    });
+    operation = transition(operation, 'prepared');
+  }
+
   const result = nativeGitProvider.create(plan, {
     beforeCreate: ({ creationMode }) => {
       if (creationMode === 'new-branch' && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
+      const startRef = { 'new-branch': `${remote}/${base}`, 'remote-branch': `${remote}/${branch}`, 'local-branch': branch }[creationMode];
+      const sha = git(['rev-parse', '--verify', '--quiet', `${startRef}^{commit}`], { cwd: root });
+      operation = transition(operation, 'running', { creationMode, expectedBaseSha: sha.code === 0 ? sha.out : null });
     },
   });
+  if (operation) finishWorktreeOperation(root, operation, result);
   if (result.errorCode === 'PATH_EXISTS') {
     console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
     process.exit(1);
@@ -375,6 +396,47 @@ function cmdWorktree(number, root, opts) {
   console.log(`WORKTREE_PATH=${wtPath}`);
   console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, wtPath)}`);
   console.log(`BRANCH=${branch}`);
+}
+
+/**
+ * 워크트리 생성 결과를 Journal 에 닫는다.
+ * 실행(running)에 들어간 뒤 실패하면 실제 상태를 다시 본다. 아무것도 바뀌지 않았다고 확인될 때만 failed,
+ * 일부가 남았으면 recovery-required, 확인하지 못하면 interrupted 다.
+ */
+function finishWorktreeOperation(root, operation, result) {
+  if (result.status === 'ok') {
+    return transition(operation, 'completed', {
+      headAfter: result.headSha, observedState: observeWorktree(root, operation.branch, result.path),
+    });
+  }
+  const failure = { errorCode: result.errorCode, errorSummary: result.detail };
+  if (operation.status !== 'running') return transition(operation, 'failed', failure);
+
+  let observed;
+  try {
+    observed = observeWorktree(root, operation.branch, operation.worktreePath);
+  } catch {
+    return transition(operation, 'interrupted', failure);
+  }
+  const branchCreated = operation.creationMode !== 'local-branch' && observed.branchExists;
+  const untouched = !branchCreated && !observed.worktreeRegistered && !observed.pathExists;
+  return transition(operation, untouched ? 'failed' : 'recovery-required', { ...failure, observedState: observed });
+}
+
+/** 12.8 Worktree Creation 이 확인하는 실제 상태. git 조회가 실패하면 모른다고 보고 던진다. */
+function observeWorktree(root, branch, worktreePath) {
+  const ref = git(['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: root });
+  const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: root });
+  if (ref.code > 1 || listed.code !== 0) throw new Error(`실제 상태를 조회하지 못했다: ${ref.err || listed.err}`);
+  const target = existsSync(worktreePath) ? realpathSync(worktreePath) : path.resolve(worktreePath);
+  const entry = parseWorktreeList(listed.out).find((e) => (existsSync(e.path) ? realpathSync(e.path) : e.path) === target);
+  return {
+    branchExists: ref.code === 0,
+    worktreeRegistered: Boolean(entry),
+    pathExists: existsSync(worktreePath),
+    headSha: entry?.head ?? null,
+    observedAt: new Date().toISOString(),
+  };
 }
 
 /**

@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { affectedPaths } from './issue-start.mjs';
+import { journalDir, listOperations } from './issue-journal.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const STALE = 'dev/0.4.0-alpha';
@@ -182,4 +185,94 @@ test('워크트리에서도 주 체크아웃의 기준 브랜치 기록을 읽�
 
   assert.equal(branchOf(f.repo), 'main');
   assert.equal(branchOf(wt), 'fix/9-x');
+});
+
+/** Journal 디렉터리의 파일 이름과 내용 전체. 없으면 null. */
+function journalSnapshot(repo) {
+  const dir = journalDir(repo);
+  if (!existsSync(dir)) return null;
+  return readdirSync(dir).sort().map((name) => [name, readFileSync(path.join(dir, name), 'utf8')]);
+}
+
+function journalRecords(repo) {
+  return listOperations(repo).map((entry) => {
+    assert.equal(entry.error, undefined, entry.file);
+    return entry.record;
+  });
+}
+
+test('워크트리 생성은 journal 에 completed 로 남고 dry-run 은 journal 을 바꾸지 않는다', (t) => {
+  const saved = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = 'journal-test-token-value-0123456789';
+  t.after(() => { if (saved === undefined) delete process.env.GH_TOKEN; else process.env.GH_TOKEN = saved; });
+  const f = fixture(t);
+  f.setBase('main');
+
+  const dry = f.run('worktree', '129', '--slug', 'herdr-tab', '--no-status', '--dry-run');
+  assert.equal(dry.code, 0, dry.err);
+  assert.equal(journalSnapshot(f.repo), null);
+
+  const r = f.run('worktree', '129', '--slug', 'herdr-tab', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const [op] = journalRecords(f.repo);
+  const head = sh(f.repo, 'git', ['rev-parse', 'fix/129-herdr-tab']).out.trim();
+  assert.equal(op.operationType, 'worktree-create');
+  assert.equal(op.status, 'completed');
+  assert.deepEqual(op.history.map((h) => h.status), ['requested', 'prepared', 'running', 'completed']);
+  assert.equal(op.branch, 'fix/129-herdr-tab');
+  assert.equal(op.headAfter, head);
+  assert.equal(op.expectedBaseSha, sh(f.repo, 'git', ['rev-parse', 'origin/main']).out.trim());
+  assert.equal(op.observedState.worktreeRegistered, true);
+
+  const before = journalSnapshot(f.repo);
+  for (const args of [['129', '--slug', 'herdr-tab'], ['130', '--slug', 'other']]) {
+    const again = f.run('worktree', ...args, '--no-status', '--dry-run');
+    assert.equal(again.code, 0, again.err);
+  }
+  assert.deepEqual(journalSnapshot(f.repo), before);
+
+  const reused = f.run('worktree', '129', '--slug', 'herdr-tab', '--no-status');
+  assert.equal(reused.code, 0, reused.err);
+  assert.deepEqual(journalSnapshot(f.repo), before);
+
+  const raw = before.map(([, text]) => text).join('\n');
+  assert.equal(raw.includes(process.env.GH_TOKEN), false);
+  assert.equal(raw.includes('"env"'), false);
+});
+
+test('git worktree add 가 브랜치를 만든 뒤 실패하면 failed 가 아니라 recovery-required 로 남는다', (t) => {
+  const f = fixture(t);
+  f.setBase('main');
+  const hooks = path.join(f.dir, 'hooks');
+  mkdirSync(hooks);
+  writeFileSync(path.join(hooks, 'post-checkout'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  assert.equal(sh(f.repo, 'git', ['config', 'core.hooksPath', hooks]).code, 0);
+
+  const r = f.run('worktree', '129', '--slug', 'herdr-tab', '--no-status');
+  assert.notEqual(r.code, 0);
+  const [op] = journalRecords(f.repo);
+  assert.equal(op.status, 'recovery-required');
+  assert.equal(op.recoveryRequired, true);
+  assert.equal(op.errorCode, 'ADD_FAILED');
+  assert.equal(op.observedState.branchExists, true);
+});
+
+test('아무것도 바꾸기 전에 멈춘 생성은 failed 로 남는다', (t) => {
+  const f = fixture(t);
+  f.setBase('main');
+  f.setBody(7, '본문만 있다\n');
+  mkdirSync(path.join(f.dir, 'repo-issue-7'));
+  const taken = f.run('worktree', '7', '--slug', 'taken', '--no-status');
+  assert.equal(taken.code, 1);
+
+  f.setBase(STALE);
+  const stale = f.run('worktree', '129', '--slug', 'herdr-tab', '--no-status');
+  assert.equal(stale.code, 5, stale.err);
+
+  const byIssue = Object.fromEntries(journalRecords(f.repo).map((op) => [op.issueId, op]));
+  assert.equal(byIssue[7].status, 'failed');
+  assert.equal(byIssue[7].errorCode, 'PATH_EXISTS');
+  assert.equal(byIssue[129].status, 'failed');
+  assert.equal(byIssue[129].errorCode, 'PROCESS_EXITED');
+  assert.deepEqual(byIssue[129].history.map((h) => h.status), ['requested', 'prepared', 'failed']);
 });
