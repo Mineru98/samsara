@@ -87,4 +87,38 @@ test('끝난 이슈의 선행은 따라가지 않아 지난 기록의 순환·�
   const r = analyzeDependencies(dependencyGraph(tracker, [2]), [2]);
   assert.deepEqual([r.cycles, r.missing, r.ready, r.order], [[], [], [2], [1, 2]]);
   assert.deepEqual(tracker.calls, [2, 1]);
+
+  const reentry = analyzeDependencies(dependencyGraph(fakeTracker({ 5: closed(6), 6: open(5), 9: open(7), 7: closed(8) }), [6, 9]), [6, 9]);
+  assert.deepEqual([reentry.cycles, reentry.ready, reentry.transitive, reentry.edges], [[], [6, 9], { 6: [5], 9: [7] }, 2]);
+});
+
+test('deps 명령은 순환·없는 번호·조회 실패면 exit 2, 아니면 order 를 낸다', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const { chmodSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const dir = mkdtempSync(path.join(tmpdir(), 'issue-deps-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  const issues = { 1: closed(), 2: open(1), 3: open(2), 4: open(5), 5: open(4), 6: open(404), 7: open(500) };
+  writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(Object.fromEntries(Object.entries(issues).map(([n, i]) => [n, { number: Number(n), labels: [], ...i }]))));
+  writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+n=$3
+[ "$n" = 500 ] && { echo "HTTP 502" >&2; exit 1; }
+node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error("GraphQL: Could not resolve to an issue or pull request with the number of "+process.argv[2]+".");process.exit(1)} console.log(JSON.stringify(i))' "${dir}/issues.json" "$n"
+`);
+  chmodSync(path.join(dir, 'gh'), 0o755);
+  const script = new URL('./issue-merge.mjs', import.meta.url).pathname;
+  const deps = (...args) => spawnSync('node', [script, 'deps', ...args], {
+    cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HOME: dir },
+  });
+
+  const ok = deps('3', '#2');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(JSON.parse(ok.stdout).order, [1, 2, 3]);
+  assert.deepEqual(JSON.parse(deps('4').stdout).cycles, [[4, 5]]);
+  assert.equal(deps('4').status, 2);
+  assert.deepEqual([deps('6').status, JSON.parse(deps('6').stdout).missing], [2, [404]]);
+  assert.deepEqual([deps('7').status, JSON.parse(deps('7').stdout).unknown], [2, [500]]);
+  assert.equal(deps('3', 'abc').status, 1);
 });
