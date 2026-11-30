@@ -605,6 +605,23 @@ test('T43 같은 승인 레코드로 close 를 다시 불러도 라벨·코멘�
   }
 });
 
+test('남이 먼저 닫은 이슈에도 close 는 라벨과 통합 검증 코멘트를 남긴다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    w.setState({ issueState: 'CLOSED' });
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    const r = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.json.alreadyClosed, undefined);
+    assert.ok(mutations(r.calls).some((c) => c.startsWith('issue comment')));
+  } finally {
+    w.done();
+  }
+});
+
 test('T43 다른 clone 으로 복사한 승인 레코드는 서명이 맞지 않아 거부한다', () => {
   const w = world();
   try {

@@ -277,7 +277,7 @@ node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merg
 ```
 
 `close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 `MERGED` 일 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
-이슈가 이미 닫혀 있으면 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다.
+이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
 통합 검증 통과 여부는 스크립트가 볼 수 없다. 통과한 것만 닫는 순서는 이 문서가 지킨다.
 
 `close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.

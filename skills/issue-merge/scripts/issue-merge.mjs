@@ -46,6 +46,7 @@ import {
 } from './issue-merge-guard.mjs';
 import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
 import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
+import { listOperations } from './issue-journal.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
 
@@ -783,6 +784,12 @@ function cmdMerge(args) {
 
 /* ------------------------------------------------------------------ close */
 
+/** 이 저장소의 close 가 이 이슈를 끝까지 닫은 기록이 Journal 에 있는가. */
+function closedHere(root, issue) {
+  return listOperations(root).some(({ record }) => record?.operationType === 'issue-close'
+    && record.issueId === String(issue) && record.status === 'completed');
+}
+
 function cmdClose(args) {
   if (!args.issue) fail('--issue <번호> 가 필요합니다.');
   const commentFile = args['comment-file'];
@@ -804,8 +811,8 @@ function cmdClose(args) {
     if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
     if (live.state !== 'MERGED') return { holdCode: 'MERGE_NOT_OBSERVED', facts: { pr: approval.target.pr, prState: live.state } };
     if (live.headRefOid !== approval.target.expectedHeadSha) return { holdCode: 'STALE_HEAD', facts: { pr: approval.target.pr } };
-    // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다.
-    if (tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
+    // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
+    if (closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
     return null;
   }, () => {
     if (!args['no-status']) {
