@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 261,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "69512de9f1d3e057c6ae757218f494a7052c6dd4",
+  "reviewedSha": "dc30dc5c8216db0da10f2ddba0702af4f83e59de",
+  "coverage": {
+    "total_files": 11,
+    "reviewed_files": 11,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-end/scripts/issue-end.mjs",
+      "start_line": 150,
+      "end_line": 150,
+      "category": "bug",
+      "severity": "medium",
+      "content": "ontology guard(359행)는 issue-merge 규칙에 맞춰 '캡처 없이 comment.md 만 있으면 증거를 갖춘 것'으로 바꿨지만, 같은 파일 `context` 출력(150행)의 evidenceComplete 는 여전히 `before > 0 && after > 0` 이다. SKILL.md:352 와 references/context-triage.md:40 은 context 의 evidenceComplete:false 를 보고 pure-tree 로 before 재캡처를 지시하므로, 문서·설정 이슈는 guard 는 통과하는데 context 단계에서 불필요한 재캡처 흐름으로 빠진다. 이번 변경 전에는 두 값이 같은 규칙이라 일치했는데 이제 한 파일 안에서 규칙이 둘로 갈렸다. 150행도 같은 식(또는 공통 함수)으로 맞추고 references/evidence-recheck.md:37 설명도 갱신해야 한다."
+    },
+    {
+      "path": "skills/issue-end/scripts/issue-end.mjs",
+      "start_line": 358,
+      "end_line": 359,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "주석은 'issue-merge 와 같은 규칙'이라고 하지만 리포트 판정이 미세하게 다르다. issue-end 는 evidenceSummary 의 `f.endsWith('/comment.md')`(74행)를 쓰고, issue-merge.mjs:597 은 `file.endsWith('comment.md')` 라 `evidence/pr-comment.md` 같은 파일도 리포트로 센다. before/after 가 없고 그런 파일만 있으면 merge guard 는 통과하고 end guard 는 막는다. 규칙을 한 곳(issue-common 공유 함수)으로 모으지 않고 두 스크립트에 식을 복제해 둔 탓이라 다시 어긋나기 쉽다."
+    },
+    {
+      "path": "tools/issue-ontology/validate.mjs",
+      "start_line": 59,
+      "end_line": 68,
+      "category": "other",
+      "severity": "low",
+      "content": "required/properties 판정이 `Object.hasOwn` 기준이라 값이 `undefined` 인 키를 '있다'로 본다. Ajv 2020 은 `data[key] !== undefined` 로 판정해 undefined 키를 없는 것으로 취급한다. 실측: start 문서 `observed: {..., readyChecked:false, ready: undefined}` 를 새 해석기는 `/observed/ready must be boolean` 으로 거부하지만 Ajv 는 통과시킨다. 차이는 더 엄격한(fail-closed) 방향이고 현재 호출부(issue-start.mjs:139 readyFact 는 ready 키를 아예 빼거나 boolean 으로 채움)에서는 발생하지 않으므로 보안 누수는 아니다. 다만 나중에 호출부가 `{ ready: maybeUndefined }` 형태로 바꾸면 Ajv 시절과 달리 정상 착수가 막히므로, 의도된 차이라면 compile 주석에 명시하는 편이 낫다. 그 외 네 스키마의 키워드(type/const/required/properties/additionalProperties:false/allOf/if-then)는 Ajv 와 같은 결과를 내고, 미지원 키워드·배열 type·boolean 스키마·then 단독은 컴파일 오류로 막혀 ok:true 로 새는 경로는 찾지 못했다."
+    },
+    {
+      "path": "tools/issue-ontology/ontology.test.mjs",
+      "start_line": 85,
+      "end_line": 108,
+      "category": "test",
+      "severity": "low",
+      "content": "end guard 테스트가 가짜 gh 를 PATH 앞에 두지만 HOME 을 격리하지 않는다. createTracker → resolveProviderConfig(issue-tracker.mjs:43) 는 ~/.issue/settings.json 을 읽으므로 개발자 환경에 provider.type=jira 가 설정돼 있으면 trackerAuth 가 false 가 되어 docsOnly 기대(status 0)가 실패한다. 반대 단언(103행 이후 `status 2`)은 auth 실패만으로도 2가 나와 '외톨이 before 를 거부한다'는 동작을 실제로 구분하지 못한다. env 에 임시 HOME 을 넣고, 거부 케이스는 stderr 에 evidenceComplete 관련 메시지가 있는지까지 확인해야 한다."
+    },
+    {
+      "path": "tools/issue-ontology/ontology.test.mjs",
+      "start_line": 149,
+      "end_line": 163,
+      "category": "test",
+      "severity": "low",
+      "content": "fail-closed 테스트는 issue-start/merge/create 어댑터와 issue-end 의 사람용 ontology-guard 만 다룬다. 이번에 `ontologyStatus().available === false` 면 null(통과)을 돌려주던 분기를 지운 issue-end `phase`(issue-end.pr) 경로(issue-end.mjs:387-389, 777-783)는 검증기를 못 쓸 때 ONTOLOGY_GUARD 실패 envelope 와 exit 2 를 내는지 테스트가 없다. 이 경로가 원래 fail-open 이던 곳 중 하나이므로 회귀 테스트가 필요하다. 또 플러그인 캐시 사본에서 '실제로 검증한다' 양성 케이스도 issue-end 어댑터는 빠져 있다."
+    }
+  ]
+}

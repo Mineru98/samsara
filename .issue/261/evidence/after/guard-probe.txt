@@ -1,0 +1,34 @@
+source: worktree fix/261 @ dc30dc5 (post-change)
+node_modules in copy: no
+ajv resolvable from copy: absent
+
+cwd = unrelated user repo
+  start closed issue           -> {"ok":false,"reason":"start schema validation failed: /observed/trackerStateOpen must be equal to constant"}
+  start predecessor not done   -> {"ok":false,"reason":"start schema validation failed: /observed/ready must be equal to constant"}
+  start valid                  -> {"ok":true,"reason":null}
+  merge evidence incomplete    -> {"ok":false,"reason":"merge schema validation failed: /observed/evidenceComplete must be equal to constant"}
+  merge valid                  -> {"ok":true,"reason":null}
+
+cwd = plugin root
+  start closed issue           -> {"ok":false,"reason":"start schema validation failed: /observed/trackerStateOpen must be equal to constant"}
+  start predecessor not done   -> {"ok":false,"reason":"start schema validation failed: /observed/ready must be equal to constant"}
+  start valid                  -> {"ok":true,"reason":null}
+  merge evidence incomplete    -> {"ok":false,"reason":"merge schema validation failed: /observed/evidenceComplete must be equal to constant"}
+  merge valid                  -> {"ok":true,"reason":null}
+
+$ node --test tools/issue-ontology/ontology.test.mjs   (new worktree, no npm ci)
+  ls: cannot access 'tools/issue-ontology/node_modules': No such file or directory
+ok 1 - start requires an open tracker issue and a ready result when checked
+ok 2 - create has only git and tracker preconditions
+ok 3 - end and merge require complete before and after evidence
+ok 4 - missing island blocks the human end guard
+ok 5 - end guard accepts comment-only evidence like merge and rejects a lone before capture
+ok 6 - start and merge guards validate inside a plugin cache copy without ajv
+ok 7 - start and merge guards fail closed when the validator cannot be used
+ok 8 - sibling skills resolve from the plugin root without hidden install directories
+ok 9 - start ready is unchecked when the body has no predecessors
+ok 10 - start ready follows predecessor issues read from the tracker
+# tests 10
+# pass 10
+# fail 0
+exit=0

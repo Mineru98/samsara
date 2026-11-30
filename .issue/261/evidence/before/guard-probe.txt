@@ -1,0 +1,53 @@
+source: worktree fix/261 @ 69512de (pre-change)
+node_modules in copy: no
+ajv resolvable from copy: absent
+
+cwd = unrelated user repo
+  start closed issue           -> {"ok":true,"skipped":true,"reason":"island missing"}
+  start predecessor not done   -> {"ok":true,"skipped":true,"reason":"island missing"}
+  start valid                  -> {"ok":true,"skipped":true,"reason":"island missing"}
+  merge evidence incomplete    -> {"ok":true,"skipped":true,"reason":"island missing"}
+  merge valid                  -> {"ok":true,"skipped":true,"reason":"island missing"}
+
+cwd = plugin root
+  start closed issue           -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+  start predecessor not done   -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+  start valid                  -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+  merge evidence incomplete    -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+  merge valid                  -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+
+source: installed plugin cache v0.3.15
+node_modules in copy: no
+ajv resolvable from copy: absent
+
+cwd = unrelated user repo
+  start closed issue           -> {"ok":true,"skipped":true,"reason":"island missing"}
+  start predecessor not done   -> {"ok":true,"skipped":true,"reason":"island missing"}
+  start valid                  -> {"ok":true,"skipped":true,"reason":"island missing"}
+  merge evidence incomplete    -> {"ok":true,"skipped":true,"reason":"island missing"}
+  merge valid                  -> {"ok":true,"skipped":true,"reason":"island missing"}
+
+cwd = plugin root
+  start closed issue           -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+  start predecessor not done   -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+  start valid                  -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+  merge evidence incomplete    -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+  merge valid                  -> {"ok":true,"skipped":true,"reason":"Ajv missing"}
+
+$ node --test tools/issue-ontology/ontology.test.mjs   (new worktree, no npm ci)
+not ok 1 - start requires an open tracker issue and a ready result when checked
+  error: |-
+  error: 'Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.'
+not ok 2 - create has only git and tracker preconditions
+  error: 'Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.'
+not ok 3 - end and merge require complete before and after evidence
+  error: |-
+  error: 'Ajv를 불러오지 못했습니다. tools/issue-ontology에서 npm ci를 실행하세요.'
+ok 4 - missing island is an explicit skip for the human end guard
+ok 5 - sibling skills resolve from the plugin root without hidden install directories
+ok 6 - start ready is unchecked when the body has no predecessors
+ok 7 - start ready follows predecessor issues read from the tracker
+# tests 7
+# pass 4
+# fail 3
+exit=1
