@@ -37,8 +37,11 @@ function contents(dir, skip = []) {
  * negation: .issue/worktrees/.gitignore 에 블록을 되돌리는 `!*` 규칙을 커밋한다.
  * linkedIgnore: 루트 .gitignore 를 cfg/gi 를 가리키는 심볼릭 링크로 커밋한다.
  * linkedWorkspace: .issue 를 저장소 밖 디렉터리를 가리키는 심볼릭 링크로 커밋한다.
+ * ignoreDir: .issue/worktrees/.gitignore 를 파일이 아닌 디렉터리로 커밋한다.
  */
-function fixture(t, { layout, legacy = false, block = true, negation = false, linkedIgnore = false, linkedWorkspace = false }) {
+function fixture(t, {
+  layout, legacy = false, block = true, negation = false, linkedIgnore = false, linkedWorkspace = false, ignoreDir = false,
+}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-dryrun-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
@@ -63,6 +66,10 @@ function fixture(t, { layout, legacy = false, block = true, negation = false, li
     mkdirSync(path.join(repo, 'cfg'));
     writeFileSync(path.join(repo, 'cfg/gi'), 'node_modules\n');
     symlinkSync('cfg/gi', path.join(repo, '.gitignore'));
+  }
+  if (ignoreDir) {
+    mkdirSync(path.join(repo, '.issue/worktrees/.gitignore'), { recursive: true });
+    writeFileSync(path.join(repo, '.issue/worktrees/.gitignore/keep'), 'x\n');
   }
   if (linkedWorkspace) {
     mkdirSync(path.join(dir, 'workspace'));
@@ -125,7 +132,30 @@ test('루트 .gitignore 가 심볼릭 링크면 dry-run 은 링크 대상을 고
   const plan = f.worktree('--dry-run');
   assert.deepEqual(f.snapshot(), before);
   const real = f.worktree();
+  assert.notEqual(real.code, 0, real.out);
   assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
+});
+
+test('경로상의 하위 .gitignore 가 디렉터리면 dry-run 도 실제 실행처럼 성공한다', (t) => {
+  const f = fixture(t, { layout: 'children', block: false, ignoreDir: true });
+  const before = f.snapshot();
+  const plan = f.worktree('--dry-run');
+  assert.deepEqual(f.snapshot(), before);
+  assert.equal(plan.code, 0, plan.err);
+  const real = f.worktree();
+  assert.equal(real.code, 0, real.err);
+});
+
+test('워크트리 경로가 이미 있으면 dry-run 도 실제 실행처럼 실패한다', (t) => {
+  const f = fixture(t, { layout: 'sibling' });
+  mkdirSync(SIBLING(f));
+  const before = f.snapshot();
+  const plan = f.worktree('--dry-run');
+  assert.deepEqual(f.snapshot(), before);
+  const real = f.worktree();
+  assert.notEqual(real.code, 0, real.out);
+  assert.equal(plan.code, real.code, `${plan.err}\n${real.err}`);
+  assert.match(plan.err, /경로가 이미 존재한다/);
 });
 
 test('.issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다', (t) => {

@@ -126,7 +126,9 @@ test('postcondition 을 확인하지 못하면 성공으로 처리하지 않는�
 
 test('실패는 예외 대신 errorCode 로 알리고 beforeCreate 는 만들기 직전에 한 번 불린다', (t) => {
   const f = fixture(t);
+  assert.equal(f.plan().pathExists, false);
   mkdirSync(f.wtPath);
+  assert.equal(f.plan().pathExists, true);
   assert.equal(provider.create(f.plan()).errorCode, 'PATH_EXISTS');
   rmSync(f.wtPath, { recursive: true });
 

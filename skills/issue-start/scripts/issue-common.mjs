@@ -383,10 +383,10 @@ export function isIgnoredWithBlock(root, relPath) {
 
   const gitDir = must('git', ['rev-parse', '--absolute-git-dir'], { cwd: root });
   const sandbox = mkdtempSync(path.join(os.tmpdir(), 'issue-ignore-'));
-  // git 은 심볼릭 링크인 .gitignore 를 읽지 않는다. 링크를 옮기면 ensureIgnoreBlock 이 저장소 파일까지 고치므로 건너뛴다.
+  // git 은 일반 파일이 아닌 .gitignore(심볼릭 링크·디렉터리)를 읽지 않는다. 링크를 옮기면 ensureIgnoreBlock 이 저장소 파일까지 고치므로 건너뛴다.
   const copyContent = (rel) => {
     const from = path.join(root, rel);
-    if (!existsSync(from) || isLink(rel)) return;
+    if (!lstatSync(from, { throwIfNoEntry: false })?.isFile()) return;
     mkdirSync(path.dirname(path.join(sandbox, rel)), { recursive: true });
     writeFileSync(path.join(sandbox, rel), readFileSync(from));
   };

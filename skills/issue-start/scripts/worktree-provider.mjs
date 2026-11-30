@@ -97,6 +97,7 @@ function resolveMode(root, remote, branch) {
 /**
  * 무엇을 만들지 정한다. 읽기만 한다.
  * 기존 워크트리가 있으면 요청 경로가 달라도 그 워크트리를 쓴다.
+ * `pathExists` 는 `create` 가 PATH_EXISTS 로 멈출 상태인지다. `create` 는 실행 직전에 다시 확인한다.
  */
 function planCreate({ repositoryRoot, remote, branch, baseRef, worktreePath }) {
   const existing = list({ repositoryRoot }).find((e) => e.branch === branch) ?? null;
@@ -108,6 +109,7 @@ function planCreate({ repositoryRoot, remote, branch, baseRef, worktreePath }) {
     baseRef,
     worktreePath,
     existingPath: existing?.path ?? null,
+    pathExists: !existing && existsSync(worktreePath),
     creationMode: existing ? 'existing-worktree' : resolveMode(repositoryRoot, remote, branch),
   };
 }

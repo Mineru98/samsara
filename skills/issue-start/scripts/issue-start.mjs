@@ -334,7 +334,13 @@ function cmdWorktree(number, root, opts) {
     `  워크트리: ${wtPath}${plan.existingPath ? ` (이미 ${plan.existingPath} 에 연결됨)` : ''}`,
   ].join('\n'));
 
+  const pathTaken = () => {
+    console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
+    process.exit(1);
+  };
+
   if (opts.dryRun) {
+    if (plan.pathExists) pathTaken();
     console.log('\n(dry-run) 아무것도 생성하지 않았다.');
     console.log(`WORKTREE_PATH=${wtPath}`);
     console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, wtPath)}`);
@@ -347,10 +353,7 @@ function cmdWorktree(number, root, opts) {
       if (creationMode === 'new-branch' && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
     },
   });
-  if (result.errorCode === 'PATH_EXISTS') {
-    console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
-    process.exit(1);
-  }
+  if (result.errorCode === 'PATH_EXISTS') pathTaken();
   if (result.status !== 'ok') fail(result.detail);
 
   if (result.reused) {
