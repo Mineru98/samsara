@@ -12,7 +12,7 @@ capability bundle closure 에 빠져 있던 생성 사본 10개(issue-create 5�
 | 사본 하나의 임의 위치를 바꾸면 `check-shared.sh` 실패 (T34) | 충족 | 사본 30개 각각의 처음·가운데·끝 바이트를 바꾸는 90가지 경우가 모두 drift 로 잡힘. 예전 비검사 구역(`issue-common.mjs` 1번째 줄)과 `issue-tracker.mjs` 사본 변조 CLI 테스트 포함. 탐침 4건이 before exit 0 → after exit 1 (drift-probe.txt) |
 | capability bundle 재생성 시 검증 일치 (T35) | 충족 | closure 43 → 53, `--check` 53/53. 원본을 고치고 사본만 다시 만들면 `--check` 가 drift 를 보고하고, 번들까지 다시 만들면 일치하는 테스트 (bundle-check.txt) |
 | 스킬 디렉터리만 복사한 상태에서 각 스킬 스크립트 실행 (T36) | 충족 | `skills/` 아래 모든 스킬을 하나씩 따로 복사해 테스트가 아닌 `.mjs` 전부를 `--help` 로 실행. before 는 issue-version 이 `ERR_MODULE_NOT_FOUND`, after 는 사용법 출력 (standalone.txt) |
-| 기존 테스트가 변경 전과 같은 결과로 통과 | 충족 | 변경 전 270건 중 267건 통과, 변경 후 277건 중 274건 통과. 늘어난 7건은 새 테스트. 실패 3건은 두 번 모두 `tools/issue-ontology` 의 `ajv` 미설치(08 기준선과 같은 원인) (tests.txt) |
+| 기존 테스트가 변경 전과 같은 결과로 통과 | 충족 | 현재 main(`ad3d5ec`) 274건 전부 통과, 이 브랜치 281건 전부 통과. 늘어난 7건은 새 테스트이고 나머지 파일별 결과는 같음 (before/tests-main-ad3d5ec.txt, after/tests.txt). 착수 시점 main(`e819408`) 기준선은 270건 중 267건 통과였고, 실패 3건은 `ajv` 미설치로 #272 가 고쳤음 (before/tests.txt) |
 
 ## 검사 결과 비교
 
@@ -23,7 +23,7 @@ capability bundle closure 에 빠져 있던 생성 사본 10개(issue-create 5�
 | bundle closure | 43개 | 53개 |
 | issue-version 단독 실행 | `ERR_MODULE_NOT_FOUND` | 사용법 출력, 원래 exit 2 |
 
-원본: [before/check-shared.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/check-shared.txt) · [after/check-shared.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/check-shared.txt) · [before/drift-probe.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/drift-probe.txt) · [after/drift-probe.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/drift-probe.txt) · [before/standalone.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/standalone.txt) · [after/standalone.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/standalone.txt) · [before/bundle-check.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/bundle-check.txt) · [after/bundle-check.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/bundle-check.txt) · [before/tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/tests.txt) · [after/tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/tests.txt) · [after/rebuild-idempotent.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/rebuild-idempotent.txt)
+원본: [before/check-shared.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/check-shared.txt) · [after/check-shared.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/check-shared.txt) · [before/drift-probe.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/drift-probe.txt) · [after/drift-probe.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/drift-probe.txt) · [before/standalone.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/standalone.txt) · [after/standalone.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/standalone.txt) · [before/bundle-check.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/bundle-check.txt) · [after/bundle-check.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/bundle-check.txt) · [before/tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/tests.txt) · [before/tests-main-ad3d5ec.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/before/tests-main-ad3d5ec.txt) · [after/tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/tests.txt) · [after/rebuild-idempotent.txt](https://github.com/Mineru98/samsara/blob/main/.issue/196/evidence/after/rebuild-idempotent.txt)
 
 ## 변경 파일
 
@@ -41,7 +41,8 @@ capability bundle closure 에 빠져 있던 생성 사본 10개(issue-create 5�
 ## 검증
 
 - `sh scripts/check-shared.sh` exit 0, `node scripts/build-phase-capability-bundle.mjs --check` exit 0 (53/53)
-- 추적 중인 `*.test.mjs` 전체와 새 테스트를 파일 단위 `node --test` 로 실행했습니다. 277건 중 274건 통과, 실패 3건은 ontology `ajv` 미설치입니다
+- 추적 중인 `*.test.mjs` 전체를 파일 단위 `node --test` 로 실행했습니다. main 274/274, 이 브랜치 281/281 입니다
+- 작업 중 main 에 #266·#272 가 들어와 같은 사본의 머리 주석과 `issue-ontology.mjs` 를 바꿨습니다. origin/main 을 merge 하고 `tools/shared/` 원본을 main 내용 기준으로 다시 만들었습니다. `tools/shared/issue-ontology.mjs` 는 main 사본과 바이트가 같아 #272 수정이 빌드로 되돌려지지 않습니다
 - T36 테스트가 실제로 스킬 간 import 를 잡는지 확인하려고 `issue-version.mjs` 의 import 를 예전 경로로 되돌렸더니 실패했고, 원래대로 돌리니 통과했습니다
 - 코드 리뷰(ocr delegation): critical 0 / high 0 / medium 0 / low 3
 
