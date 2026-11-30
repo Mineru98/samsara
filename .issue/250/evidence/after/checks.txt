@@ -1,0 +1,11 @@
+$ sh scripts/check-shared.sh
+shared block: 4 copies match
+exit=0
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 43/43 match
+capability bundle: 3 copies match
+exit=0
+$ node --test skills/herdr-orch/scripts/*.test.mjs
+ℹ tests 49
+ℹ pass 49
+ℹ fail 0

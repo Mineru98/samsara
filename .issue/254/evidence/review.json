@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 254,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "18d38b9d7c2e06c65cc3d16bd668ec4978b879d3",
+  "reviewedSha": "f1b26cb1516b89cf2c64d36e9056f8b77d833205",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 248,
+      "end_line": 259,
+      "category": "other",
+      "severity": "low",
+      "content": "Grok 경로에서는 CLI 가 모두 정상이고 settings 쓰기만 실패해도 exit 1 과 stderr 요약을 낸다. 오케스트레이터가 의도한 동작으로 밝혔으므로 결함은 아니며, 최종 상태를 남기려고 기록한다. 또 stranded 와 unwritable 이 같은 요약 문구('settings.json 에 쓸 수 없어 기록 못 함')로 합쳐져, stderr 첫 줄만 보이는 Grok 사용자는 남은 임시 파일(TMP_PATH)이 있다는 사실을 알 수 없다. 필요하면 stranded 일 때 요약에 '임시 파일 남음' 정도를 덧붙이는 것을 고려할 수 있다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 216,
+      "end_line": 228,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "wt 탐지 OS 를 실제 실행 환경(process.platform·detectOs)이 아니라 settings.platform.os 에서 먼저 읽는다. WSL·공유 홈처럼 설정 파일이 다른 OS 에서 기록된 경우 git-wt/wt 중 엉뚱한 이름을 찾는다(이전 라운드 지적 유지). 또한 `settings.platform?.os ?? detectOs()` 가 216행과 228행에 중복되므로 228행은 env.os 를 재사용하면 detectOs 이중 호출과 중복을 함께 없앨 수 있다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 129,
+      "end_line": 154,
+      "category": "style",
+      "severity": "low",
+      "content": "probeGhAttach 의 dataDir 결정(129~133행)과 check 의 status 결정(154행)이 중첩 삼항 연산자로 작성돼 있어 분기 우선순위를 읽기 어렵다(이전 라운드 지적 유지). if/return 형태의 작은 함수로 풀면 gh 데이터 폴더 우선순위와 상태 판정 순서가 더 명확해진다."
+    },
+    {
+      "path": "hooks/check-cli.sh",
+      "start_line": 38,
+      "end_line": 47,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "systemMessage JSON 을 만들 때 줄바꿈만 '\\n' 으로 이스케이프하고 따옴표·역슬래시·탭 같은 다른 제어 문자는 처리하지 않는다(이전 라운드 지적 유지). 현재 guide 문구에는 해당 문자가 없어 동작은 맞지만, 나중에 guide 에 따옴표나 경로(예: $DIR)를 넣으면 잘못된 JSON 이 나와 안내가 통째로 사라진다. 주석 경고에만 의존하지 말고 최소한 '\\\\' 와 '\"' 치환을 추가하거나 이를 고정하는 테스트를 두는 것을 권한다."
+    },
+    {
+      "path": "hooks/check-cli.test.mjs",
+      "start_line": 396,
+      "end_line": 404,
+      "category": "test",
+      "severity": "low",
+      "content": "Grok 쓰기 실패 테스트는 rename·rm 을 모두 잠가 stranded 경로를 타지만, stdout 에 경고가 정확히 한 줄인지, 가이드(✗ gh)가 출력되는지, 남은 .tmp 를 알리는 문구가 있는지는 확인하지 않고 '{' 로 시작하지 않는지만 본다. 요구사항(Grok 에서도 가이드 출력·경고 한 줄)을 stranded 경로에서 고정하려면 312~325행 테스트와 같은 단언을 추가하는 것이 좋다."
+    }
+  ]
+}

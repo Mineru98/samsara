@@ -1,19 +1,6 @@
-copy of: c76d83a47743eadb9192300bb06791cdf09788d0 via git archive into scratch
-=== $ npm ci (tools/issue-ontology)
-
-added 5 packages in 218ms
-exit=0
+copy of: 7d6b1b818a657cbf4ee03ad164ed7ecfe332a349 via git archive, npm ci, git init + 1 commit
+npm ci exit=0
 === $ node --test --test-reporter=tap tools/issue-ontology/ontology.test.mjs
-not ok 4 - missing island is an explicit skip for the human end guard
-# tests 7
-# suites 0
-# pass 6
-# fail 1
-# cancelled 0
-# skipped 0
-# todo 0
-exit=1
-=== (git init + commit 한 사본, ajv 설치) $ node --test --test-reporter=tap tools/issue-ontology/ontology.test.mjs
 # tests 7
 # pass 7
 # fail 0

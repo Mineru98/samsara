@@ -1,6 +1,6 @@
-// !!! VENDORED FILE — DO NOT EDIT !!!
-// canonical: tools/issue-docs.mjs
-// resync   : sh scripts/sync-shared.sh
+// !!! SHARED FILE — 4 byte-identical copies !!!
+// copies: skills/issue-{create,end,merge,start}/scripts/issue-docs.mjs
+// edit  : change every copy the same way
 /**
  * issue-docs.mjs — 선택적 문서 게시 대상.
  *

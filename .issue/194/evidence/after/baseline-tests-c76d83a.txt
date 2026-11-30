@@ -1,0 +1,275 @@
+baseline commit: c76d83a47743eadb9192300bb06791cdf09788d0
+node: v24.22.1 / git: git version 2.43.0 / os: Linux 7.0.0-1019-nvidia aarch64
+ontology node_modules present: no
+
+=== $ node --test --test-reporter=tap scripts/attribution.test.mjs
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 332.950359
+exit=0 elapsed=0s
+
+=== $ node --test --test-reporter=tap scripts/build-phase-capability-bundle.test.mjs
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 288.152854
+exit=0 elapsed=0s
+
+=== $ node --test --test-reporter=tap scripts/check-shared.test.mjs
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 98.033594
+exit=0 elapsed=1s
+
+=== $ node --test --test-reporter=tap skills/herdr-orch/scripts/watch-tab.test.mjs
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 371.292233
+exit=0 elapsed=0s
+
+=== $ node --test --test-reporter=tap skills/issue-create/scripts/attribution-cleanup.test.mjs
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 475.358667
+exit=0 elapsed=0s
+
+=== $ node --test --test-reporter=tap skills/issue-create/scripts/issue-create.test.mjs
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 688.820064
+exit=0 elapsed=1s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-args.test.mjs
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 537.828447
+exit=0 elapsed=1s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-ci.test.mjs
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1178.996996
+exit=0 elapsed=1s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-cleanup.test.mjs
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3287.783271
+exit=0 elapsed=3s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-head.test.mjs
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 482.770875
+exit=0 elapsed=1s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 750.689993
+exit=0 elapsed=1s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 587.76201
+exit=0 elapsed=0s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-resolver.test.mjs
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1327.243886
+exit=0 elapsed=2s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-resolve.test.mjs
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 938.772319
+exit=0 elapsed=1s
+
+=== $ node --test --test-reporter=tap skills/issue-merge/scripts/issue-unblocked.test.mjs
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 88.691076
+exit=0 elapsed=0s
+
+=== $ node --test --test-reporter=tap skills/issue-review/scripts/issue-review.test.mjs
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1021.41594
+exit=0 elapsed=1s
+
+=== $ node --test --test-reporter=tap skills/issue-start/scripts/issue-start-base.test.mjs
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1917.754831
+exit=0 elapsed=2s
+
+=== $ node --test --test-reporter=tap skills/issue-start/scripts/issue-start.test.mjs
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 91.957593
+exit=0 elapsed=0s
+
+=== $ node --test --test-reporter=tap skills/issue-version/scripts/issue-version.test.mjs
+# tests 57
+# suites 0
+# pass 57
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5481.44274
+exit=0 elapsed=5s
+
+=== $ node --test --test-reporter=tap skills/issue-watch/scripts/watchdog.test.mjs
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16872.141773
+exit=0 elapsed=17s
+
+=== $ node --test --test-reporter=tap tools/issue-ontology/ontology.test.mjs
+# tests 7
+# suites 0
+# pass 4
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 103.560234
+not ok 1 - start requires an open tracker issue and a ready result when checked
+not ok 2 - create has only git and tracker preconditions
+not ok 3 - end and merge require complete before and after evidence
+    |   duration_ms: 33.985376
+    |   type: 'test'
+    |   ...
+    | # Subtest: sibling skills resolve from the plugin root without hidden install directories
+    | ok 5 - sibling skills resolve from the plugin root without hidden install directories
+    |   ---
+    |   duration_ms: 0.242401
+    |   type: 'test'
+    |   ...
+    | # Subtest: start ready is unchecked when the body has no predecessors
+    | ok 6 - start ready is unchecked when the body has no predecessors
+    |   ---
+    |   duration_ms: 0.755029
+    |   type: 'test'
+    |   ...
+    | # Subtest: start ready follows predecessor issues read from the tracker
+    | ok 7 - start ready follows predecessor issues read from the tracker
+    |   ---
+    |   duration_ms: 0.501683
+    |   type: 'test'
+    |   ...
+    | 1..7
+    | # tests 7
+    | # suites 0
+    | # pass 4
+    | # fail 3
+    | # cancelled 0
+    | # skipped 0
+    | # todo 0
+    | # duration_ms 103.560234
+exit=1 elapsed=0s
+
+=== $ sh scripts/check-shared.sh
+exit=0 elapsed=0s
+
+=== $ node scripts/build-phase-capability-bundle.mjs --check
+exit=0 elapsed=0s
+
+DONE

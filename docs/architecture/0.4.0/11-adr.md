@@ -1,0 +1,199 @@
+# 11. Architecture Decision Records
+
+설계 30장의 ADR-001~017 을 현재 코드에 비추어 검토했다. 이슈 #194 의 범위는 ADR-001~014 이고, 015~017 은 같은 형식으로 상태만 적었다. 각 ADR 은 설계 30장의 열 가지 항목(Context, Problem, Considered Alternatives, Decision, Rationale, Trade-offs, Risks, Compatibility Impact, Validation Method, Status)을 갖는다.
+
+Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권하는 것이다. `proposed` 는 방향은 맞지만 해당 Phase 착수 때 다시 확인할 것이다. `deferred` 는 지금 필요하지 않은 것이다. 이 문서의 결정은 기준선 분석 결과이고, 각 구현 이슈가 착수할 때 다시 확인한다.
+
+---
+
+## ADR-001 Native Git Default Provider
+
+- **Context**: 모든 워크트리 작업이 `git worktree` 로 동작한다(`cmdWorktree`, `cmdCleanup`). 사용자 환경에 Worktrunk 는 없다(이 기계에도 `wt` 미설치).
+- **Problem**: Provider 를 도입할 때 기본값을 무엇으로 둘지.
+- **Considered Alternatives**: ① native 기본 ② auto(설치되어 있으면 worktrunk) ③ worktrunk 기본.
+- **Decision**: ① native 를 기본으로 둔다. `auto` 는 사용자·저장소 설정으로 명시했을 때만 쓴다.
+- **Rationale**: 설계 5.4. 워크트리 생성·base 판별 경로는 기존 테스트 16건(`issue-start-base.test.mjs` 8건, `issue-start.test.mjs` 8건)이 native git 으로 검증한다([08](08-baseline-test-report.md)). auto 를 기본으로 두면 같은 저장소가 기계마다 다르게 동작한다.
+- **Trade-offs**: Worktrunk 의 hook·백업 기능을 쓰려면 사용자가 설정해야 한다.
+- **Risks**: 없음(현재 동작 유지).
+- **Compatibility Impact**: 없음.
+- **Validation Method**: Worktrunk 가 없는 환경에서 기준선 테스트 전체가 통과한다. Provider 추출 뒤에도 `WORKTREE_PATH`/`BRANCH`/exit 2·5 가 같다.
+- **Status**: accepted.
+
+## ADR-002 Worktrunk Optional Execution Adapter
+
+- **Context**: Worktrunk v0.83.0 은 생성, 재사용, 조회, 브랜치 보존 제거, JSON 출력을 제공한다. dry-run 은 `switch`/`remove` 에 없고 `--path` 는 experimental 이다([04](04-worktrunk-capability-matrix.md)).
+- **Problem**: Worktrunk 에 무엇을 맡길지.
+- **Considered Alternatives**: ① 워크트리 실행만 위임 ② 경로·hook·merge 까지 위임 ③ 도입하지 않음.
+- **Decision**: ① 실행(생성·제거·조회)만 위임한다. 경로 결정, dry-run 계획, postcondition 검증, merge 는 SAMSARA 에 남긴다. 호출 시 `--no-hooks`, `--foreground`, `--format json` 을 기본으로 준다.
+- **Rationale**: 설계 14.10. `wt merge` 는 로컬 merge 라서 SAMSARA 의 PR 기반 merge 거버넌스와 맞지 않는다.
+- **Trade-offs**: Worktrunk 의 경로 템플릿과 hook 을 쓰지 못한다(승인된 setup 은 #211 에서 따로 연다).
+- **Risks**: R-22, R-23, R-24.
+- **Compatibility Impact**: 선택 기능이라 기본 사용자에게는 없음.
+- **Validation Method**: #207 에서 실제 CLI 로 capability 를 판정한다. #210 Provider 계약 테스트를 native·worktrunk 양쪽에서 같은 기대값으로 돌린다.
+- **Status**: proposed (로컬 미검증).
+
+## ADR-003 GitButler Reference-only Integration
+
+- **Context**: GitButler release/0.23.5 는 FSL-1.1-MIT 다. Parallel Branch 와 `gitbutler/workspace` 는 "이슈 하나 = 브랜치 하나 = 워크트리 하나" 계약과 충돌한다([05](05-gitbutler-reference-analysis.md), [06](06-license-analysis.md)).
+- **Problem**: GitButler 를 어떻게 활용할지.
+- **Considered Alternatives**: ① 실행 계층으로 도입 ② 코드 일부 차용 ③ 공개 문서 개념만 참고.
+- **Decision**: ③.
+- **Rationale**: ①은 브랜치·HEAD 기반 계약을 깨고, ②는 MIT 재배포와 충돌한다.
+- **Trade-offs**: oplog 같은 기능을 직접 구현해야 한다(#203 범위로 최소화).
+- **Risks**: R-25.
+- **Compatibility Impact**: 없음.
+- **Validation Method**: 0.4.0 PR 에 GitButler 코드나 의존성이 없는지 리뷰한다. 참고한 개념은 문서 URL 로만 인용한다.
+- **Status**: accepted.
+
+## ADR-004 Control Plane and Execution Boundary Separation
+
+- **Context**: phase API 는 판정만 하고 실행 하위 명령은 판정 없이 실행된다(07 D). 정책과 실행이 `cmdWorktree` 한 함수에 섞여 있다(07 A).
+- **Problem**: 정책과 실행을 어디서 나눌지.
+- **Considered Alternatives**: ① 새 실행 프레임워크(gateway 프로세스) ② 실행 명령이 phase 판정 함수를 사전 검사로 부르기 ③ 현상 유지.
+- **Decision**: ②. 워크트리는 계획(순수)과 실행(Provider)으로 나눈다.
+- **Rationale**: 판정 로직은 이미 있다. 설계 8장 "별도의 중복 실행 프레임워크를 만들지 않는다".
+- **Trade-offs**: phase 와 실행 명령이 같은 함수를 공유해야 하므로 공통 모듈 정리(#196)가 먼저다.
+- **Risks**: R-20, R-21.
+- **Compatibility Impact**: 실행 명령의 사전 검사가 늘어난다. 기존 호출이 held 될 수 있다.
+- **Validation Method**: 직접 호출 재현(`close --issue` 를 phase 없이 실행)이 held 로 바뀌는지 테스트한다. 기존 merge 테스트 38건이 통과하는지 본다.
+- **Status**: accepted.
+
+## ADR-005 Operation Journal instead of Global ACID Transaction
+
+- **Context**: 여러 상태(L/R/T)를 바꾸는 단계가 있고 중간 실패 기록이 없다([03](03-git-workflow-execution-map.md) 원자성 표). Git 과 GitHub 을 묶는 트랜잭션은 불가능하다.
+- **Problem**: 부분 실패를 어떻게 다룰지.
+- **Considered Alternatives**: ① 전역 트랜잭션 흉내(2PC) ② 작업별 journal + 실제 상태 재조정 ③ 현상 유지(매번 실제 상태에서 추론).
+- **Decision**: ②. journal 은 의도와 단계만 기록하고, 판정은 실제 상태로 한다.
+- **Rationale**: 현재 재실행 방식(③)은 이미 실제 상태 기반이다. 무엇을 하다 멈췄는지만 빠져 있다. 설계 5.3 의 이중 정본 금지.
+- **Trade-offs**: journal 이 낡아도 무해하도록 설계해야 한다.
+- **Risks**: R-26.
+- **Compatibility Impact**: 새 파일만 추가된다.
+- **Validation Method**: 각 단계 중간에 프로세스를 죽이는 장애 주입 테스트를 돌린다. 재실행이 같은 최종 상태로 수렴하는지 본다(설계 12장).
+- **Status**: accepted.
+
+## ADR-006 Git Common Directory-based Local State
+
+- **Context**: 저장소 설정 위치 계산이 세 방식(첫 worktree, common dir, toplevel)이다(07 F, R-14).
+- **Problem**: journal, lock, 설정이 어느 위치를 기준으로 할지.
+- **Considered Alternatives**: ① 주 체크아웃(`git worktree list` 첫 항목) ② `git rev-parse --git-common-dir` ③ 각 워크트리 toplevel.
+- **Decision**: ② 를 기준으로 한다. 기존 `<main checkout>/.issue/settings.json` 은 읽기 호환을 유지한다.
+- **Rationale**: bare 저장소와 링크된 워크트리에서도 하나로 정해진다. 이미 issue-review 가 이 방식이다.
+- **Trade-offs**: 사용자가 파일을 찾기 어렵다(`.git` 아래). 설정 파일 위치를 옮길지는 #204 에서 정한다.
+- **Risks**: 위치를 바꾸면 기존 기록을 못 읽는다. 이관 경로가 필요하다.
+- **Compatibility Impact**: 중간. 설정 파일 위치가 바뀔 수 있다.
+- **Validation Method**: 주 체크아웃, 링크된 워크트리, 하위 디렉터리, bare 저장소에서 같은 경로가 나오는지 테스트한다.
+- **Status**: proposed.
+
+## ADR-007 Local Lock and Remote Enforcement Separation
+
+- **Context**: lock 이 없다. 원격 보호는 GitHub(`--match-head-commit`, `--force-with-lease`, 브랜치 보호)에 기댄다.
+- **Problem**: 로컬 lock 이 원격 경쟁까지 막는다고 가정할지.
+- **Considered Alternatives**: ① 로컬 lock 으로 전부 막기 ② 로컬 lock 은 같은 기계의 동시 실행만 막고, 원격은 조건부 연산으로 막기.
+- **Decision**: ②.
+- **Rationale**: 다른 기계나 사람의 원격 변경은 로컬 lock 으로 막을 수 없다. 현재 코드가 이미 조건부 원격 연산을 쓴다.
+- **Trade-offs**: 원격 경쟁 실패를 재시도·재검증 경로로 처리해야 한다(#216).
+- **Risks**: lock 을 원격 보호로 오해하는 문서화.
+- **Compatibility Impact**: 없음.
+- **Validation Method**: 같은 이슈로 `worktree` 를 동시에 두 번 실행해 하나만 진행되는지 본다. 원격 head 가 바뀐 상태에서 merge 가 `head-changed` 로 실패하는지 본다(기존 테스트 `issue-merge-head.test.mjs:69`).
+- **Status**: accepted.
+
+## ADR-008 Execution-time Approval Validation
+
+- **Context**: `approvalId` 는 결정적 해시라서 호출자가 직접 계산할 수 있다. merge 단계는 approvalId 를 검사하지 않는다. 실행 명령은 승인을 받지 않는다(07 D).
+- **Problem**: 승인을 언제, 무엇에 결속할지.
+- **Considered Alternatives**: ① 판정 시점 승인만(현재) ② 실행 시점에 승인 레코드와 현재 상태(head, base, body hash)를 다시 대조 ③ 서명 토큰.
+- **Decision**: ②. 승인 레코드는 승인 당시 상태 해시를 담고, 실행 직전 상태가 다르면 무효로 본다. 0.3.11 의 일괄 승인(승인 결과 하나가 여러 PR head 를 허가)과 `merge.autoProceed` 의 무확인 진행은 레코드 형식이 표현할 수 있어야 한다(#259).
+- **Rationale**: `staleMergeCode` 가 이미 같은 대조를 판정 시점에 한다. ③은 키 관리가 필요해서 지금 범위를 넘는다.
+- **Trade-offs**: 승인 뒤 상태가 조금만 바뀌어도 다시 승인해야 한다.
+- **Risks**: R-21.
+- **Compatibility Impact**: 대화형 흐름에 승인 기록 단계가 추가된다.
+- **Validation Method**: 승인 뒤 head 를 바꾸면 실행이 held 되는지 본다(`issue-merge-phase-ci.test.mjs:41` 의 STALE_HEAD 를 실행 경로로 확장).
+- **Status**: accepted.
+
+## ADR-009 Review Target and PR Head Separation
+
+- **Context**: `reviewedSha` 는 `.issue` 밖 마지막 커밋이고, PR head 는 증거 커밋을 포함한다. 둘을 대조하는 코드가 없다(07 E).
+- **Problem**: merge 가 무엇을 기준으로 "리뷰된 코드" 를 확인할지.
+- **Considered Alternatives**: ① PR head 를 리뷰 대상으로 ② `reviewedSha` 가 PR head 의 코드 조상과 같은지 대조 ③ 대조하지 않음(현재).
+- **Decision**: ②. 증거만 바꾼 커밋은 리뷰를 무효로 만들지 않는다는 현재 의미론을 유지한다.
+- **Rationale**: issue-review 가 이미 이 의미론을 테스트로 보장한다(`issue-review.test.mjs:53`).
+- **Trade-offs**: `resolve` 가 만드는 merge 커밋을 어떻게 볼지 규칙이 필요하다(#213).
+- **Risks**: R-11.
+- **Compatibility Impact**: 리뷰 뒤 코드 커밋이 있으면 merge 가 막힌다.
+- **Validation Method**: 리뷰 → 코드 커밋 → merge 시도가 held 되는지, 리뷰 → 증거 커밋 → merge 가 통과하는지 본다.
+- **Status**: accepted.
+
+## ADR-010 Safe Provider Fallback
+
+- **Context**: Worktrunk 는 선택 의존성이다. 버전에 따라 플래그가 다를 수 있다.
+- **Problem**: worktrunk 모드에서 Worktrunk 를 쓸 수 없을 때 어떻게 할지.
+- **Considered Alternatives**: ① 실패로 멈춤 ② 실행 전 capability 판정이 실패하면 native 로 되돌아가기 ③ 실행 중 실패해도 native 로 재시도.
+- **Decision**: ②. 실행이 시작된 뒤의 실패는 되돌아가지 않고 재조정한다(③ 금지).
+- **Rationale**: ③은 같은 워크트리를 두 Provider 가 만들게 되어 부분 상태가 생긴다(설계 14.9).
+- **Trade-offs**: 사용자가 worktrunk 를 명시했는데 native 로 돌 수 있다. 출력에 사실을 남긴다.
+- **Risks**: 되돌아간 사실을 놓치면 사용자가 혼란스럽다.
+- **Compatibility Impact**: 없음.
+- **Validation Method**: `wt` 가 없는 PATH 와 플래그가 없는 가짜 `wt` 로 판정 실패 → native 경로를 테스트한다.
+- **Status**: proposed.
+
+## ADR-011 Hook and Environment Trust Boundary
+
+- **Context**: SAMSARA 는 지금 외부 hook 을 실행하지 않는다. Worktrunk 프로젝트 hook 은 첫 실행 때 승인이 필요하고 `--yes` 로 이번만 승인할 수 있다([04](04-worktrunk-capability-matrix.md)).
+- **Problem**: 워크트리 생성 시 환경 setup 을 누가 승인할지.
+- **Considered Alternatives**: ① Worktrunk 승인 모델에 맡김 ② SAMSARA 가 `--no-hooks` 로 끄고 승인된 setup 만 실행 ③ hook 금지.
+- **Decision**: ②. SAMSARA 는 `--yes` 를 자동으로 붙이지 않는다.
+- **Rationale**: before 증거는 setup 전의 pure 상태여야 한다(issue-start hard-rule). Worktrunk `post-start` 는 백그라운드라 before 캡처와 경쟁한다.
+- **Trade-offs**: Worktrunk 사용자의 기존 hook 이 SAMSARA 워크트리에서 돌지 않는다.
+- **Risks**: R-24.
+- **Compatibility Impact**: 없음(현재 hook 없음).
+- **Validation Method**: `.config/wt.toml` 에 hook 을 둔 저장소에서 SAMSARA 워크트리를 만들면 hook 이 실행되지 않는지 본다.
+- **Status**: proposed (#211 에서 확정).
+
+## ADR-012 Single Source of Truth for Issue Dependency
+
+- **Context**: 의존 관계 정본은 이슈 본문 `## 선행 이슈` 다. 파서가 둘이다. `predecessorNumbers` 는 목록 줄만 읽고, `watchdog.sh:172-181` 은 섹션 안의 `#N` 을 모두 잡는다.
+- **Problem**: 의존 그래프를 어디에 둘지.
+- **Considered Alternatives**: ① 별도 그래프 파일 ② 이슈 본문을 정본으로 두고 그래프는 계산값으로 ③ GitHub sub-issue/관계 기능.
+- **Decision**: ②. 파서는 `predecessorNumbers` 하나로 맞춘다.
+- **Rationale**: 설계 5.3 "Dependency Graph 는 Issue Ontology 의 파생 데이터". [12 Backlog](12-backlog.md) 의 DAG 도 이 방식으로 계산했다.
+- **Trade-offs**: 그래프 조회마다 이슈 본문을 읽어야 한다.
+- **Risks**: 본문 형식이 깨지면 의존이 빠진다.
+- **Compatibility Impact**: watchdog 의 판정이 바뀔 수 있다.
+- **Validation Method**: 같은 이슈 집합에 두 파서를 돌려 결과가 같은지 비교한다. 순환이 있는 입력에서 #221 이 순환을 보고하는지 본다.
+- **Status**: accepted.
+
+## ADR-013 Existing Merge Governance Reuse
+
+- **Context**: issue-merge 에는 누적 preflight, resolver 에이전트, critic, `--match-head-commit`, 통합 검증 뒤 종료 절차가 있다. 테스트 76건이 이를 덮는다([08](08-baseline-test-report.md) issue-merge 행 합계). 0.3.11~0.3.15 에 일괄 승인, `merge.autoProceed`, `merge.noCi`/`ciGate`, cleanup 원격 삭제가 이 위에 더해졌다.
+- **Problem**: 0.4.0 scheduler·conflict 기능을 새로 만들지 기존에 얹을지.
+- **Considered Alternatives**: ① 새 merge 엔진 ② 기존 issue-merge 하위 명령과 에이전트를 재사용하고 상태만 영속화 ③ Worktrunk `wt merge`.
+- **Decision**: ②.
+- **Rationale**: 기존 기능이 이미 테스트로 검증되어 있다. ③은 로컬 merge 라서 PR 거버넌스와 맞지 않는다.
+- **Trade-offs**: `merge-candidates.py`(Python)와 issue-merge(Node)의 판정 규칙을 합치는 작업이 필요하다.
+- **Risks**: R-03, R-04.
+- **Compatibility Impact**: herdr-orch 의 후보 판정이 바뀐다.
+- **Validation Method**: 기존 issue-merge 테스트 전체 통과. 조회 실패 stub 에서 MERGE 가 나오지 않는다.
+- **Status**: accepted.
+
+## ADR-014 Local Merge Scheduler and GitHub Merge Queue Separation
+
+- **Context**: 이 저장소에는 GitHub merge queue 나 CI 워크플로가 없다(`.github/` 없음). 로컬 scheduler 는 없다.
+- **Problem**: merge 순서와 대기를 로컬에서 관리할지 GitHub 에 맡길지.
+- **Considered Alternatives**: ① GitHub merge queue 만 사용 ② 로컬 scheduler 만 ③ 로컬 scheduler 는 이슈 의존 순서와 승인 대기를 관리하고, 원격 merge 경쟁은 GitHub(head 조건, 브랜치 보호)이 막는다.
+- **Decision**: ③. merge queue 가 켜진 저장소에서는 로컬 scheduler 가 queue 에 넣는 데서 멈춘다.
+- **Rationale**: merge queue 는 저장소 설정에 달려 있고 이 저장소에는 없다. 로컬 scheduler 는 SAMSARA 만 아는 정보(선행 이슈, 증거, 리뷰)로 순서를 정한다.
+- **Trade-offs**: 두 대기열의 상태가 갈라질 수 있다. 원격 상태를 정본으로 본다.
+- **Risks**: R-26.
+- **Compatibility Impact**: 없음(신규).
+- **Validation Method**: scheduler 상태와 실제 PR 상태가 다를 때 재조정이 원격을 따르는지 테스트한다.
+- **Status**: proposed (#215, #216 에서 확정).
+
+---
+
+## ADR-015 ~ 017 (범위 밖, 상태만)
+
+| ADR | 제목 | 현재 근거 | Status |
+| --- | --- | --- | --- |
+| ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 는 미리보기만 다룬다 | deferred |
+| ADR-016 | Shared Module Packaging Strategy | 복제 8종, 정본·동기화 스크립트 없음, 검사 범위 일부(07 C). 단일 원본에서 사본을 생성하고 전체 비교를 권한다 | proposed (#196) |
+| ADR-017 | Recovery Data and Checkpoint Protection | journal·checkpoint 가 없다. Worktrunk 는 강제 제거 전 `refs/wt-backup/<branch>` 를 남긴다. Native 에도 같은 백업을 둘지는 #205 에서 정한다 | proposed (#205) |

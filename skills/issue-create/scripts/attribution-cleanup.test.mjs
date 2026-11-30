@@ -7,28 +7,50 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 /*
- * 이슈 #201. gh 를 가짜로 바꿔 attribution-cleanup 이 어떤 글을 찾고 어떤 API 로 고치는지,
+ * 이슈 #201, #231. gh 를 가짜로 바꿔 attribution-cleanup 이 어떤 글을 찾고 어떤 API 로 고치는지,
  * --repo 값이 잘못됐을 때 gh 를 부르지 않는지 확인한다.
- * 가짜 gh 는 --jq 를 해석하지 않고, 경로별 픽스처를 이미 투영된 한 줄 JSON 으로 돌려준다.
+ * 픽스처는 REST·GraphQL 이 실제로 돌려주는 응답 형태이고, 가짜 gh 는 받은 --jq 를 jq 로 그 응답에 적용한다.
+ * 투영식이 실제 필드 이름과 어긋나면 url·번호가 null 로 나와 테스트가 깨진다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'attribution-cleanup.mjs');
 const FOOTER = '🤖 Generated with [Claude Code](https://claude.com/claude-code)';
 
+const pr = (number, reviews, more = false) => ({
+  number,
+  reviews: { pageInfo: { hasNextPage: more }, nodes: reviews },
+});
+
 const FIXTURE = {
   'repos/o/r/issues': [
-    { number: 1, url: 'https://github.com/o/r/issues/1', pr: false, body: '이슈 본문\n' },
-    { number: 2, url: 'https://github.com/o/r/pull/2', pr: true, body: 'PR 본문\n' },
+    { number: 1, title: '이슈', html_url: 'https://github.com/o/r/issues/1', body: '이슈 본문\n' },
+    { number: 2, title: 'PR', html_url: 'https://github.com/o/r/pull/2', pull_request: { url: 'https://api.github.com/repos/o/r/pulls/2' }, body: 'PR 본문\n' },
+    { number: 3, title: '리뷰 많은 PR', html_url: 'https://github.com/o/r/pull/3', pull_request: { url: 'https://api.github.com/repos/o/r/pulls/3' }, body: null },
   ],
   'repos/o/r/issues/comments': [],
-  'repos/o/r/pulls/2/reviews': [
-    { id: 20, url: 'https://github.com/o/r/pull/2#pullrequestreview-20', body: `리뷰 본문\n\n${FOOTER}\n` },
-    { id: 21, url: 'https://github.com/o/r/pull/2#pullrequestreview-21', body: '' },
+  graphql: {
+    data: {
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false, endCursor: 'c1' },
+          nodes: [
+            pr(2, [
+              { databaseId: 20, url: 'https://github.com/o/r/pull/2#pullrequestreview-20', body: `리뷰 본문\n\n${FOOTER}\n` },
+              { databaseId: 21, url: 'https://github.com/o/r/pull/2#pullrequestreview-21', body: '' },
+            ]),
+            pr(3, [], true),
+          ],
+        },
+      },
+    },
+  },
+  'repos/o/r/pulls/3/reviews': [
+    { id: 22, html_url: 'https://github.com/o/r/pull/3#pullrequestreview-22', state: 'COMMENTED', body: `긴 리뷰\n${FOOTER}\n` },
   ],
   'repos/o/r/pulls/comments': [
-    { id: 30, url: 'https://github.com/o/r/pull/2#discussion_r30', body: `리뷰 코멘트\n${FOOTER}\n` },
+    { id: 30, html_url: 'https://github.com/o/r/pull/2#discussion_r30', path: 'a.js', body: `리뷰 코멘트\n${FOOTER}\n` },
   ],
   'repos/o/r/releases': [
-    { id: 40, url: 'https://github.com/o/r/releases/tag/v1.0.0', body: `## 변경\n- 항목\n\n${FOOTER}\n` },
+    { id: 40, tag_name: 'v1.0.0', html_url: 'https://github.com/o/r/releases/tag/v1.0.0', body: `## 변경\n- 항목\n\n${FOOTER}\n` },
   ],
 };
 
@@ -42,14 +64,18 @@ function setup(t) {
   writeFileSync(fixture, JSON.stringify(FIXTURE));
   writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
 const fs = require('fs');
+const { spawnSync } = require('child_process');
 const args = process.argv.slice(2);
 const input = args.includes('--input') ? fs.readFileSync(0, 'utf8') : null;
 fs.appendFileSync(process.env.GH_LOG, JSON.stringify({ args, input }) + '\\n');
 if (args.includes('-X')) process.exit(0);
-const skip = new Set(['--jq', '--input']);
-const target = args.slice(1).find((arg, i, rest) => !arg.startsWith('-') && !skip.has(rest[i - 1]));
-const rows = JSON.parse(fs.readFileSync(process.env.GH_FIXTURE, 'utf8'))[target.split('?')[0]] ?? [];
-for (const row of rows) console.log(JSON.stringify(row));
+const valued = new Set(['--jq', '--input', '-f', '-F']);
+const target = args.slice(1).find((arg, i, rest) => !arg.startsWith('-') && !valued.has(rest[i - 1]));
+const response = JSON.parse(fs.readFileSync(process.env.GH_FIXTURE, 'utf8'))[target.split('?')[0]];
+if (response === undefined) { console.error('픽스처 없음: ' + target); process.exit(1); }
+const jq = spawnSync('jq', ['-c', args[args.indexOf('--jq') + 1]], { input: JSON.stringify(response), encoding: 'utf8' });
+if (jq.status !== 0) { console.error('jq 실패: ' + (jq.stderr || jq.error?.message)); process.exit(1); }
+process.stdout.write(jq.stdout);
 `);
   chmodSync(path.join(bin, 'gh'), 0o755);
   const env = { ...process.env, GH_LOG: log, GH_FIXTURE: fixture, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
@@ -61,35 +87,49 @@ for (const row of rows) console.log(JSON.stringify(row));
   };
 }
 
-test('PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾는다', (t) => {
+test('PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾고 종류 칸을 맞춘다', (t) => {
   const run = setup(t);
   const r = run('--repo', 'o/r');
   assert.equal(r.code, 0, r.stderr);
   assert.match(r.stdout, /^review +review 20 +https:\/\/github\.com\/o\/r\/pull\/2#pullrequestreview-20$/m);
-  assert.match(r.stdout, /^review-comment +review-comment 30 /m);
+  assert.match(r.stdout, /^review +review 22 +https:\/\/github\.com\/o\/r\/pull\/3#pullrequestreview-22$/m);
+  assert.match(r.stdout, /^review-comment review-comment 30 +https:\/\/github\.com\/o\/r\/pull\/2#discussion_r30$/m);
   assert.match(r.stdout, /^release +release 40 +https:\/\/github\.com\/o\/r\/releases\/tag\/v1\.0\.0$/m);
   assert.doesNotMatch(r.stdout, /review 21/);
-  assert.match(r.stdout, /^FOUND=3$/m);
-  const paths = r.calls.map((call) => call.args[2].split('?')[0]);
-  assert.deepEqual(paths, [
+  assert.match(r.stdout, /^FOUND=4$/m);
+  const refColumns = r.stdout.split('\n').filter((line) => /^(review|release)/.test(line)).map((line) => line.search(/ \S/) + 1);
+  assert.equal(new Set(refColumns).size, 1, r.stdout);
+});
+
+test('리뷰는 PR 수와 무관하게 GraphQL 로 받고, 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다', (t) => {
+  const run = setup(t);
+  const r = run('--repo', 'o/r');
+  assert.equal(r.code, 0, r.stderr);
+  const endpoints = r.calls.map((call) => call.args[call.args[1] === 'graphql' ? 1 : 2].split('?')[0]);
+  assert.deepEqual(endpoints, [
     'repos/o/r/issues',
     'repos/o/r/issues/comments',
-    'repos/o/r/pulls/2/reviews',
+    'graphql',
+    'repos/o/r/pulls/3/reviews',
     'repos/o/r/pulls/comments',
     'repos/o/r/releases',
   ]);
+  const graphql = r.calls.find((call) => call.args[1] === 'graphql').args;
+  assert.ok(graphql.includes('--paginate'));
+  assert.deepEqual(['owner=o', 'repo=r'].map((value) => graphql[graphql.indexOf(value) - 1]), ['-f', '-f']);
 });
 
 test('--apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다', (t) => {
   const run = setup(t);
   const r = run('--repo', 'o/r', '--apply');
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stdout, /^APPLIED=3$/m);
+  assert.match(r.stdout, /^APPLIED=4$/m);
   const writes = r.calls
     .filter((call) => call.args.includes('-X'))
     .map((call) => [call.args[2], call.args[3], JSON.parse(call.input).body]);
   assert.deepEqual(writes, [
     ['PUT', 'repos/o/r/pulls/2/reviews/20', '리뷰 본문\n\n'],
+    ['PUT', 'repos/o/r/pulls/3/reviews/22', '긴 리뷰\n'],
     ['PATCH', 'repos/o/r/pulls/comments/30', '리뷰 코멘트\n'],
     ['PATCH', 'repos/o/r/releases/40', '## 변경\n- 항목\n\n'],
   ]);
