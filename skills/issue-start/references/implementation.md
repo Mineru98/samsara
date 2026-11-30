@@ -85,7 +85,7 @@ secrets.findings[]   path, line, rule, result (값은 담지 않는다)
 requiresApproval     승인이 필요한 경로가 있거나 secrets.status 가 clean 이 아니면 true
 ```
 
-분류 근거는 이슈 본문의 `영향 범위`(in-scope, `README.md` 처럼 파일 이름 모양이면 루트 파일도 포함), 본문·`plan.md` 가 언급한 경로(related), `.issue/{issue_number}/approved-scope.json`(사용자 승인)뿐이다.
+분류 근거는 이슈 본문의 `영향 범위`(in-scope, `Makefile` 같은 루트 파일과 `skills/*/scripts/x.mjs` 같은 glob 포함), 본문·`plan.md` 가 언급한 경로(related), `.issue/{issue_number}/approved-scope.json`(사용자 승인)뿐이다.
 영향 범위가 없는 이슈면 범위를 확정하지 않고 `unknown` 으로 둔다.
 secret scanner 는 저장소에 `.gitleaks.toml` 이 있으면 gitleaks 를 쓰고, 그 scanner 를 실행할 수 없으면 `scanner-unavailable` 로 보고한다. 선언이 없으면 내장 패턴으로 추가된 줄을 검사한다.
 

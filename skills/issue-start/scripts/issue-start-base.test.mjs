@@ -64,9 +64,9 @@ test('affectedPaths 는 영향 범위 섹션의 경로만 뽑는다', () => {
     '## 배경', '`skills/other/x.md` 는 섹션 밖', '',
     '## 영향 범위 (추정)',
     '- `skills/a/b.mjs:12` — 줄 번호', '- `./docs/c.md`', '- `skills/d/` 디렉터리',
-    '- `base --set` 명령, `https://x.y/z`, `src/**/*.ts`, `noslash`',
+    '- `base --set` 명령, `https://x.y/z`, `noslash`',
     '### 하위 제목', '- `skills/e.mjs#L10`, `skills/f.mjs:10:5`, `skills/g.mjs::fn`',
-    '- `skills/{a,b}/x.mjs`, `~/.issue/settings.json`, `/etc/hosts`, `--after/--before`',
+    '- `~/.issue/settings.json`, `/etc/hosts`, `--after/--before`',
     '## 참고', '- `skills/after/x.md`',
   ].join('\n');
   assert.deepEqual(affectedPaths(body), [
@@ -78,6 +78,10 @@ test('affectedPaths 는 영향 범위 섹션의 경로만 뽑는다', () => {
   assert.deepEqual(
     affectedPaths('## 영향 범위\n- `README.md`, `package.json`, `.gitignore`, `Makefile`, `Dockerfile`, `LICENSE:3`, `.`, `fn()`'),
     ['README.md', 'package.json', '.gitignore', 'Makefile', 'Dockerfile', 'LICENSE'],
+  );
+  assert.deepEqual(
+    affectedPaths('## 영향 범위\n- `skills/*/scripts/issue-tracker.mjs`, `src/**/*.ts`, `skills/{a,b}/x.mjs`, `*.config.js`'),
+    ['skills/*/scripts/issue-tracker.mjs', 'src/**/*.ts', 'skills/{a,b}/x.mjs', '*.config.js'],
   );
 });
 

@@ -299,6 +299,26 @@ test('확장자 없는 루트 파일도 영향 범위에 적으면 in-scope 다'
   }
 });
 
+test('영향 범위의 glob(*, **, {a,b})을 해석해 맞는 경로를 in-scope 로 본다', (t) => {
+  const f = fixture(t, [
+    '## 영향 범위', '',
+    '- `skills/*/scripts/issue-tracker.mjs`', '- `docs/**/*.md`', '- `src/{app,lib}/index.js`', '',
+  ].join('\n'));
+  const inside = [
+    'skills/issue-create/scripts/issue-tracker.mjs', 'skills/issue-end/scripts/issue-tracker.mjs',
+    'skills/issue-merge/scripts/issue-tracker.mjs', 'skills/issue-start/scripts/issue-tracker.mjs',
+    'docs/guide.md', 'docs/a/b/deep.md', 'src/app/index.js', 'src/lib/index.js',
+  ];
+  const outside = ['skills/a/b/scripts/issue-tracker.mjs', 'src/cli/index.js'];
+  for (const file of [...inside, ...outside]) f.write(file, 'x\n');
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7']);
+
+  for (const file of inside) assert.equal(entryOf(report, file).classification, 'in-scope', file);
+  for (const file of outside) assert.equal(entryOf(report, file).classification, 'out-of-scope', file);
+});
+
 test('git 이 따옴표로 감싼 경로도 검출·notScanned 에 실제 경로로 나온다', (t) => {
   const f = fixture(t, SCOPED);
   f.write('src/app/a"b.js', `export const auth = '${`ghp_${'Ab3'.repeat(12)}`}';\n`);

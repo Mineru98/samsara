@@ -23,15 +23,17 @@ const AFFECTED_HEADING = /^#{1,6}\s*영향\s*범위/;
  * 한 줄에서 백틱으로 감싼 저장소 경로를 뽑는다.
  * `/` 가 없는 토큰은 확장자와 관계없이 루트 파일로 받는다(`README.md`, `Makefile`, `LICENSE`).
  * 식별자도 함께 들어오지만 실제 파일과 이름이 같을 때만 분류·기준 브랜치 판정에 쓰인다.
- * 공백이 든 명령, URL, glob·중괄호, 홈·절대 경로, 옵션은 경로로 보지 않는다.
+ * glob(`*`, `**`, `?`, `{a,b}`)은 그대로 두고 분류할 때 `matchesScope` 가 해석한다.
+ * 공백이 든 명령, URL, 홈·절대 경로, 옵션은 경로로 보지 않는다.
  * `path:line`, `path#L10`, `path::fn` 은 위치 표시를 뗀다.
  */
-const ROOT_FILE = /^[\w.-]*\w[\w.-]*$/;
+const ROOT_FILE = /^[\w.*?{},-]*\w[\w.*?{},-]*$/;
+const GLOB = /[*?{}]/;
 
 function pathTokens(line) {
   const paths = [];
   for (const [, raw] of line.matchAll(/`([^`\s]+)`/g)) {
-    if (/^[a-z]+:\/\//i.test(raw) || /[*?{}]/.test(raw) || /^[~/-]/.test(raw)) continue;
+    if (/^[a-z]+:\/\//i.test(raw) || /^[~/-]/.test(raw)) continue;
     const token = raw.replace(/(::|#).*$/, '').replace(/(:\d+)+(-\d+)?$/, '').replace(/^\.\//, '').replace(/\/+$/, '');
     if (token.includes('/') || ROOT_FILE.test(token)) paths.push(token);
   }
@@ -59,7 +61,8 @@ export function affectedPaths(body) {
 }
 
 function mentionedPaths(text) {
-  const paths = String(text ?? '').split(/\r?\n/).flatMap(pathTokens).filter((p) => p.includes('/') && !/[<>]/.test(p));
+  const paths = String(text ?? '').split(/\r?\n/).flatMap(pathTokens)
+    .filter((p) => p.includes('/') && !GLOB.test(p) && !/[<>]/.test(p));
   return [...new Set(paths)];
 }
 
@@ -109,7 +112,29 @@ export function scopeBasis(root, issue) {
 
 const NEEDS_APPROVAL = new Set(['out-of-scope', 'unknown', 'sensitive', 'generated', 'configuration']);
 
-const within = (file, p) => file === p || file.startsWith(`${p}/`);
+/** glob 을 정규식 본문으로 바꾼다. `**` 는 디렉터리를 건너고, `*`·`?` 는 한 단계 안에서만 맞는다. */
+function globSource(glob) {
+  let out = '';
+  let depth = 0;
+  for (let i = 0; i < glob.length; i += 1) {
+    const c = glob[i];
+    if (glob.startsWith('**/', i)) { out += '(?:.*/)?'; i += 2; }
+    else if (glob.startsWith('**', i)) { out += '.*'; i += 1; }
+    else if (c === '*') out += '[^/]*';
+    else if (c === '?') out += '[^/]';
+    else if (c === '{') { out += '(?:'; depth += 1; }
+    else if (c === '}' && depth) { out += ')'; depth -= 1; }
+    else if (c === ',' && depth) out += '|';
+    else out += c.replace(/[.+^$()|[\]\\]/g, '\\$&');
+  }
+  return out + ')'.repeat(depth);
+}
+
+/** 경로가 범위 항목 안에 있는지 본다. 항목은 파일·디렉터리 경로 또는 glob 이다. */
+function within(file, p) {
+  if (!GLOB.test(p)) return file === p || file.startsWith(`${p}/`);
+  return new RegExp(`^${globSource(p)}(?:/.*)?$`).test(file);
+}
 
 function isSensitivePath(file) {
   const base = file.split('/').pop();
