@@ -1,10 +1,10 @@
-// !!! VENDORED FILE — DO NOT EDIT !!!
-// canonical: tools/issue-media.mjs
-// resync   : sh scripts/sync-shared.sh
+// !!! SHARED FILE — 4 byte-identical copies !!!
+// copies: skills/issue-{create,end,merge,start}/scripts/issue-media.mjs
+// edit  : change every copy the same way
 /**
  * issue-media.mjs — 이슈 이미지 링크 수집, 다운로드, 리포트 검증 공용 모듈.
  *
- * 이 파일이 정본이다. scripts/sync-shared.sh 로 각 스킬에 배포한다.
+ * 네 스킬의 scripts/ 아래에 같은 사본이 있다. 하나를 고치면 나머지 사본도 똑같이 고친다.
  */
 import { spawnSync } from 'node:child_process';
 import {

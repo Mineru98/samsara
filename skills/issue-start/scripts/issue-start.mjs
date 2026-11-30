@@ -451,7 +451,7 @@ function cmdGuard(root, opts) {
   const checks = {
     isLinkedWorktree: isLinkedWorktree(),
     notOnBaseBranch: Boolean(branch) && branch !== base,
-    branchHasIssueNumber: /(?:^|[/_-])\d{1,6}(?:[/_-]|$)/.test(branch || ''),
+    branchHasIssueNumber: inferIssue(branch) !== null,
   };
   const closingKeywords = opts.message === undefined ? [] : findClosingKeywords(opts.message);
   if (opts.message !== undefined) checks.noClosingKeyword = closingKeywords.length === 0;

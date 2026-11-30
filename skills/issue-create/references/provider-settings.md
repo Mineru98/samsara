@@ -131,6 +131,5 @@ export JIRA_API_TOKEN='...'   # https://id.atlassian.com/manage-profile/security
 
 ## 참고
 
-- 구현: `tools/issue-tracker.mjs` (정본), 각 스킬의 `scripts/issue-tracker.mjs` (사본)
-- 테스트: `scripts/test-tracker.mjs` — 가짜 Jira 서버로 요청을 대조한다
+- 구현: 각 스킬의 `scripts/issue-tracker.mjs`. 네 사본은 같은 내용이며 함께 고친다
 - 워크트리 배치도 같은 파일의 `worktree.layout` 이 정한다. `issue-start/references/worktree.md` 참고

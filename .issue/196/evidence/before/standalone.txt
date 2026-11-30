@@ -1,0 +1,19 @@
+### skills/issue-create 만 복사 → node issue-create/scripts/issue-create.mjs --help  exit=0
+Usage:
+
+### skills/issue-start 만 복사 → node issue-start/scripts/issue-start.mjs --help  exit=0
+Usage:
+
+### skills/issue-end 만 복사 → node issue-end/scripts/issue-end.mjs --help  exit=1
+Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|pure-tree|sync-base|status> [options]
+
+### skills/issue-merge 만 복사 → node issue-merge/scripts/issue-merge.mjs --help  exit=1
+Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|status|cleanup> [options]
+
+### skills/issue-version 만 복사 → node issue-version/scripts/issue-version.mjs --help  exit=1
+    throw new ERR_MODULE_NOT_FOUND(
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<tmp>/issue-create/scripts/issue-media.mjs' imported from <tmp>/issue-version/scripts/issue-version.mjs
+
+### skills/issue-review 만 복사 → node issue-review/scripts/issue-review.mjs --help  exit=2
+Usage:
+
