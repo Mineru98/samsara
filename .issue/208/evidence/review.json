@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "issue": 208,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e06fd573e4e449fe367e95f2d491c3438cd20973",
+  "reviewedSha": "48314023b1a1af02b48f388c8c038b1277e3846f",
+  "coverage": {
+    "total_files": 19,
+    "reviewed_files": 10,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 와 바이트 동일한 빌드 사본(cmp 확인), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 digest 번들, build-phase-capability-bundle.mjs --check 로 75/75 일치 확인"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 와 바이트 동일한 빌드 사본(cmp 확인), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 digest 번들, build-phase-capability-bundle.mjs --check 로 75/75 일치 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 와 바이트 동일한 빌드 사본(cmp 확인), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-merge/scripts/worktree-provider.mjs",
+        "reason": "tools/shared/worktree-provider.mjs 와 바이트 동일한 빌드 사본(cmp 확인), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 digest 번들, build-phase-capability-bundle.mjs --check 로 75/75 일치 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 와 바이트 동일한 빌드 사본(cmp 확인), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.mjs",
+        "reason": "tools/shared/worktree-provider.mjs 와 바이트 동일한 빌드 사본(cmp 확인), 원본에서 리뷰"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 871,
+      "end_line": 877,
+      "category": "bug",
+      "severity": "low",
+      "content": "ls-remote 로 받은 원격 head SHA 가 로컬 object DB 에 없으면 `merge-base --is-ancestor` 가 128 로 끝나 '담고 있지 않음'으로 셉니다. cleanup 은 fetch 를 하지 않으므로, merge 이후 base 를 fetch 하지 않은 채 cleanup 만 따로 돌리면 PR merge 로 origin/<base> 끝이 로컬에 없는 커밋이 됩니다. 그러면 base 에 이미 들어간 커밋(예: before 스크린샷의 <BASE> blob URL)을 가리키는 SHA URL 도 '이 브랜치에만 있는 커밋'으로 판정되고, 원격 작업 브랜치 삭제가 막힙니다. 이전 구현은 낡았어도 refs/remotes/origin/<base> 로 이 경우를 통과시켰습니다. 정상 흐름에서는 verify 단계의 base-tree 가 fetch 해 두므로 드물고, 결과도 브랜치를 남기는 쪽(fail-closed)이라 데이터 손실은 없습니다. 다만 askReasons 에 사실과 다른 사유가 실립니다. 로컬에 없는 head 는 별도 사유('원격 head 를 로컬에서 확인하지 못함')로 분리하거나, 판정 전에 해당 head 를 fetch 하는 방안을 검토하세요. 이 경우를 다루는 테스트도 없습니다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 871,
+      "end_line": 877,
+      "category": "performance",
+      "severity": "low",
+      "content": "보유 판정이 커밋 수 × 원격 head 수만큼 `git merge-base` 프로세스를 띄웁니다. 막아야 하는 경우, 즉 squash merge 뒤 어느 head 에도 없는 커밋이 가장 흔한 상황이라 short-circuit 이 걸리지 않고 전부 돕니다. 이 함수는 dry-run(cleanupFacts)과 실제 제거(removeWorktree) 양쪽에서 호출됩니다. 원격 브랜치가 수백 개인 저장소에서는 cleanup 1회에 수백~수천 번 spawn 합니다. 지금 저장소는 head 가 15개라 문제가 되지 않습니다. 커밋마다 한 번 `git rev-list -n1 <commit> --not <로컬에 있는 head...>` 를 부르거나(빈 출력이면 보유), `cat-file --batch-check` 로 로컬에 있는 head 만 먼저 거르는 식으로 O(커밋) 호출로 줄일 수 있습니다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 871,
+      "end_line": 872,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`ls-remote --heads` 가 실패하면 true 를 돌려줍니다(fail-closed 자체는 맞음). 그런데 그 결과 사유가 '증거 URL 이 원격 브랜치에만 있는 커밋을 참조함'으로 표시돼, 조회 실패가 실제 증거 참조처럼 보고됩니다. 또 removeWorktree 는 '증거 URL' 로 시작하는 사유를 keptForEvidence 로 세므로 이 경우도 증거 때문에 남긴 브랜치로 기록됩니다. remoteBranchFacts 의 '원격 브랜치를 조회하지 못함'처럼 조회 실패 사유를 따로 두는 편이 보고가 정확합니다."
+    },
+    {
+      "path": "tools/shared/issue-tracker.mjs",
+      "start_line": 679,
+      "end_line": 681,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`ls-remote --exit-code` 는 ref 가 없을 때 2, 네트워크·인증 실패 때 128 을 돌려줍니다. 지금 코드는 둘을 구분하지 않고 모두 '미러 ref 가 origin 에 없습니다'로 실패합니다. 일시적인 원격 조회 실패에서도 사용자는 evidence-mirror --push 를 다시 하라는 잘못된 안내를 받습니다. 거부(fail-closed) 동작은 맞습니다. code===2 일 때와 그 밖의 실패에 문구를 나누는 것을 권합니다."
+    }
+  ]
+}
