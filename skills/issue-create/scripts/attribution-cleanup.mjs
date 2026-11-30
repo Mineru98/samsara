@@ -22,11 +22,37 @@ function gh(args, input) {
   return res.stdout;
 }
 
-function listJson(path, jq) {
-  return gh(['api', '--paginate', path, '--jq', `.[] | ${jq}`])
+function jsonLines(args) {
+  return gh(args)
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line));
+}
+
+function listJson(path, jq) {
+  return jsonLines(['api', '--paginate', path, '--jq', `.[] | ${jq}`]);
+}
+
+const REVIEW_FIELDS = '{id, url: .html_url, body}';
+const REVIEWS_QUERY = `query($owner: String!, $repo: String!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) {
+    pullRequests(first: 100, after: $endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { number reviews(first: 100) { pageInfo { hasNextPage } nodes { databaseId url body } } }
+    }
+  }
+}`;
+
+// PR 마다 REST 로 리뷰를 부르면 PR 수만큼 호출이 늘어난다. GraphQL 로 PR 100개씩 리뷰를 함께 받고,
+// 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다.
+function listReviews(repo) {
+  const [owner, name] = repo.split('/');
+  const field = (key, value) => [value?.startsWith('{') ? '-F' : '-f', `${key}=${value}`];
+  return jsonLines([
+    'api', 'graphql', '--paginate', ...field('owner', owner), ...field('repo', name), '-f', `query=${REVIEWS_QUERY}`,
+    '--jq', '.data.repository.pullRequests.nodes[] | {number, more: .reviews.pageInfo.hasNextPage, reviews: [.reviews.nodes[] | {id: .databaseId, url, body}]}',
+  ]).flatMap((pr) => (pr.more ? listJson(`repos/${repo}/pulls/${pr.number}/reviews?per_page=100`, REVIEW_FIELDS) : pr.reviews)
+    .map((review) => ({ number: pr.number, ...review })));
 }
 
 function collectTargets(repo) {
@@ -46,17 +72,15 @@ function collectTargets(repo) {
       apiPath: `repos/${repo}/issues/comments/${item.id}`,
       body: item.body,
     }));
-  const reviews = issues
-    .filter((target) => target.kind === 'pr')
-    .flatMap((pr) => listJson(`repos/${repo}/pulls/${pr.ref.slice(1)}/reviews?per_page=100`, '{id, url: .html_url, body}')
-      .map((item) => ({
-        kind: 'review',
-        ref: `review ${item.id}`,
-        url: item.url,
-        apiPath: `repos/${repo}/pulls/${pr.ref.slice(1)}/reviews/${item.id}`,
-        method: 'PUT',
-        body: item.body,
-      })));
+  const reviews = listReviews(repo)
+    .map((item) => ({
+      kind: 'review',
+      ref: `review ${item.id}`,
+      url: item.url,
+      apiPath: `repos/${repo}/pulls/${item.number}/reviews/${item.id}`,
+      method: 'PUT',
+      body: item.body,
+    }));
   const reviewComments = listJson(`repos/${repo}/pulls/comments?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'review-comment',
@@ -78,6 +102,8 @@ function collectTargets(repo) {
     .filter((target) => target.removed.length);
 }
 
+const KIND_WIDTH = 'review-comment'.length;
+
 function main() {
   const argv = process.argv.slice(2);
   const apply = argv.includes('--apply');
@@ -91,7 +117,7 @@ function main() {
 
   const targets = collectTargets(repo);
   for (const target of targets) {
-    console.log(`${target.kind.padEnd(7)} ${target.ref}  ${target.url}`);
+    console.log(`${target.kind.padEnd(KIND_WIDTH)} ${target.ref}  ${target.url}`);
     for (const item of target.removed) console.log(`    ${item.line}행: ${item.text}`);
   }
   console.log(`FOUND=${targets.length}`);
