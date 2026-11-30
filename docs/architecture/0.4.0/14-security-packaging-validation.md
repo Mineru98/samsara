@@ -21,17 +21,17 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 | --- | --- | --- | --- |
 | manifest-version | - | pass | `VERSION`, 세 플러그인 매니페스트, marketplace, `tools/issue-ontology` package 7개 버전 소스가 같다. 소스 목록은 `issue-version` 의 `VERSION_SOURCES` 를 그대로 쓴다 |
 | manifest-paths | - | pass | 매니페스트의 `skills`·`agents`, `hooks.json` 명령이 가리키는 파일, 스킬마다 `SKILL.md` 가 설치본에 있다 |
-| shared-drift | T34 | pass | 사본 55개가 `tools/shared` 와 바이트 단위로 같다 |
+| shared-drift | T34 | pass | 사본 56개가 `tools/shared` 와 바이트 단위로 같다 |
 | capability-bundle | T35 | pass | 설치본에서 `build-phase-capability-bundle.mjs --check` |
 | standalone-imports | T36 | pass | 스킬 단독 설치에서 상대 import 가 스킬 폴더 안에서 끝나고 정적 npm 의존이 없다. 선택 의존성은 `capture.mjs` 의 `sharp`(동적 import) 하나 |
 | standalone-load | T36 | pass | 스킬 단독 설치에서 `.mjs` 를 모두 실제로 불러오고 셸 스크립트는 shebang 의 셸로 `-n` 검사 |
 | guard-plugin | T36 | pass | 플러그인 캐시에서 무관한 cwd 로 start·merge guard 를 부르면 위반 사실은 막고 정상 사실은 통과한다(R-01 해소 확인) |
 | guard-standalone | T36 | pass | 스킬 단독 설치는 island 가 없어 정상 사실도 막는다(fail-closed). `ISSUE_ONTOLOGY_ROOT` 로 `tools/issue-ontology` 를 주면 사례대로 판정한다(ADR-018) |
 | hook | T63 | pass | `hooks.json` 의 SessionStart 명령을 `CLAUDE_PLUGIN_ROOT` 와 격리 `HOME` 으로 실행한다. 점검 대상 CLI 를 호출 기록용 가짜로 바꿔, 외부 실행이 `--version` 과 `git rev-parse` 조회뿐인지 본다 |
-| security-tests | T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T63 T69 T70 | pass | 아래 8개 파일을 설치본 사본에서 돌린다 |
+| security-tests | T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70 | pass | 아래 9개 파일을 설치본 사본에서 돌린다. 212 통과, 0 실패, 5 skip. skip 5건은 실제 `wt` 가 있어야 도는 Worktrunk 테스트이고 이 기계에는 `wt` 가 없다(`SAMSARA_TEST_WT=<wt 경로>` 로 실행) |
 | marketplace-install | T40 | not-run | 실제 `plugin install` 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 같은 파일 구성의 사본으로 대신했다 |
 | other-platforms | T40 | not-run | linux 에서만 돌았다. macOS·Windows CI 가 없다(R-17) |
-| worktrunk-boundary | T15 T49 T62 | not-run | Worktrunk 실행 경로(#210)와 승인된 setup·cache 복사(#211)가 아직 없다 |
+| cache-copy-policy | T49 | not-run | 승인된 setup·cache 복사(#211)가 아직 없다 |
 
 보안 테스트 묶음과 각 파일이 지키는 항목은 다음과 같다.
 
@@ -42,6 +42,7 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 | `tools/shared/issue-settings.test.mjs` | T50·T51, credential 키 쓰기 거부, 설정 파일 링크 처리 |
 | `tools/shared/issue-history.test.mjs` | T31: 승인 없는 force push·history rewrite 를 held 로 멈춘다(#212) |
 | `skills/issue-start/scripts/commit-check.test.mjs` | T16, T17(secret 검사 #209). `.gitattributes` 의 `-diff`·`binary` 로 숨긴 텍스트 파일도 검사. T63: 저장소 설정의 textconv·external diff 를 실행하지 않는다 |
+| `skills/issue-start/scripts/worktree-provider.test.mjs` | T15·T62(#210): `wt` 호출이 격리 설정·`--no-hooks`·SAMSARA 경로·브랜치 보존을 강제한다. 실제 `wt` 로 사용자·저장소 설정이 정책을 못 바꾸는지 보는 사례는 `wt` 가 있을 때만 돈다 |
 | `skills/issue-merge/scripts/issue-merge-guard.test.mjs` | T19·T20·T21·T42·T58·T70. T43: 손으로 만들거나 고친 레코드, 만료 레코드, 다른 PR·head 레코드, 다른 clone 으로 복사한 레코드를 거부. 같은 레코드를 다시 써도 merge·close 를 되풀이하지 않는다. 서명 키·레코드 권한 |
 | `scripts/security-secrets.test.mjs` | 실제 CLI(hook, approve, merge, inventory, base, worktree dry-run)를 토큰 환경변수와 토큰이 든 push URL 로 돌린 뒤 `HOME` 과 `<git-common-dir>/samsara` 의 모든 파일, 조회 명령 출력에 토큰이 없는지 본다. gh 가 토큰을 섞은 오류를 내도 Journal 에는 가린 값만 남는다 |
 | `tools/issue-ontology/ontology.test.mjs` | T36: `ajv` 없는 캐시 사본에서 guard 가 실제로 판정하고, 검증기를 못 쓰면 막는다 |
@@ -75,9 +76,10 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 2. **환경변수.** `ISSUE_ONTOLOGY_ROOT` 는 검증기 위치를 바꾼다. 이 변수를 정할 수 있는 쪽은 이미 플러그인 코드를 바꿀 수 있는 쪽이라 신뢰 경계 안에 둔다. 토큰은 환경변수에만 두고 설정에는 이름(`tokenEnv`)만 쓴다.
 3. **SessionStart hook.** `hooks/check-cli.sh` 는 점검 대상 CLI 의 `--version` 과 저장소 설정 위치를 찾는 `git rev-parse` 만 실행하고, 설치 명령은 출력만 한다. 결과는 `~/.issue/settings.json` 의 `cli` 키에만 쓴다. Codex 는 `/hooks` 로 신뢰한 뒤에, Grok 은 `--trust` 설치에서만 실행한다.
 4. **저장소 설정과 Git hook.** 읽기 검사(commit-check)는 `--no-ext-diff --no-textconv` 로 저장소가 지정한 diff 프로그램을 실행하지 않는다. 워크트리 생성·커밋이 부르는 저장소의 Git hook(`post-checkout` 등)은 사용자의 저장소 설정이므로 끄지 않는다(설계 11.4).
-5. **Worktrunk.** 프로젝트 hook(`.config/wt.toml`)과 cache 복사의 승인 경계는 #210·#211 에서 정한다. 그 전까지 SAMSARA 는 `wt` 로 워크트리를 만들지 않는다.
+5. **Worktrunk.** `wt switch`·`wt remove` 는 매 호출에 `--no-hooks` 와 SAMSARA 경로·브랜치 보존 플래그를 붙여 프로젝트 hook(`.config/wt.toml`)과 사용자 설정이 정책을 바꾸지 못하게 한다(#210). 승인된 setup 과 cache 복사의 경계는 #211 이 정한다.
 
 ## 남은 것
 
 - 실행 명령의 실패 출력(예: `merge` 의 `reason`)은 외부 CLI 의 stderr 를 그대로 옮긴다. gh 가 토큰을 섞은 오류를 내면 출력에 보인다. 0.4.0 이 추가한 기록·조회 출력이 아니어서 이 검사 범위 밖이고, 후속 이슈로 남긴다.
-- T40(실제 설치·다른 플랫폼), T15·T49·T62(Worktrunk), T66(checkpoint ref 외부 전송)은 위 표와 같이 이 검사에서 확인하지 않았다.
+- T40(실제 설치·다른 플랫폼), T49(#211 cache 복사), T66(checkpoint ref 외부 전송)은 이 검사에서 확인하지 않았다. T15·T62 의 실제 `wt` 사례는 `wt` 가 있는 환경에서 다시 돌려야 한다.
+- 이슈가 이 close 와 무관하게 먼저 닫혀 있어도 `close` 는 `alreadyClosed` 로 끝나 `status:close` 라벨과 통합 검증 코멘트를 남기지 않는다. 재사용 거부를 우선한 결과이고, 출력의 `alreadyClosed`·`commented:false` 로 드러난다.
