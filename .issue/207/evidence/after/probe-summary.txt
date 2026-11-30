@@ -1,0 +1,39 @@
+probe id                          v0.80.0     v0.81.0     v0.82.0     v0.83.0     
+help-switch                       supported   supported   supported   supported   
+help-remove                       supported   supported   supported   supported   
+create-new-branch                 unknown     supported   supported   supported   
+create-base-sha                   unknown     supported   supported   supported   
+create-custom-path                unknown     supported   supported   supported   
+create-no-hooks                   unknown     unknown     unknown     unknown     
+create-no-cd                      unknown     supported   supported   supported   
+switch-json-shape                 unknown     supported   supported   supported   
+switch-reuse-existing             unknown     supported   supported   supported   
+switch-existing-branch            unknown     supported   supported   supported   
+switch-remote-branch              unknown     supported   supported   supported   
+list-json                         supported   supported   supported   supported   
+list-json-schema1-config          supported   supported   supported   supported   
+list-detached                     unsupported unsupported unsupported unsupported 
+switch-detach-flag                unsupported unsupported unsupported unsupported 
+error-branch-exists               unknown     unsupported unsupported unsupported 
+error-bad-base                    unknown     supported   supported   supported   
+error-usage                       supported   supported   supported   supported   
+switch-dry-run                    unsupported unsupported unsupported unsupported 
+remove-dry-run                    unsupported unsupported unsupported unsupported 
+remove-dirty-refused              unknown     supported   supported   supported   
+remove-preserve-foreground        unknown     supported   supported   supported   
+remove-foreground-postcondition   unknown     supported   supported   supported   
+remove-json-shape                 unknown     supported   supported   supported   
+remove-background-default         unknown     supported   supported   supported   
+config-env-path-vs-flag           unknown     supported   supported   supported   
+config-env-path-default           supported   supported   supported   supported   
+config-user-file-path             supported   supported   supported   supported   
+config-remove-delete-branch       supported   supported   supported   supported   
+remove-default-deletes-integrated supported   supported   supported   supported   
+hook-without-no-hooks             unknown     supported   supported   supported   
+hook-control-yes                  unknown     supported   supported   supported   
+hook-suppressed-yes               unknown     supported   supported   supported   
+user-config-untouched             supported   supported   supported   supported   
+wt v0.80.0 sha256 6526cd84779ed778301ba6bea30c68b2663534619d215b11157107c02f3e948d
+wt v0.81.0 sha256 f8204c64bf8d0d379e650bf95459f6223fe66f891163e7eaea4027b9e596add4
+wt v0.82.0 sha256 82143673f2663c3b5eee04349ee26de1bcada93cf1263a2bbdfbc6b4d5493262
+wt v0.83.0 sha256 f1654092cb235874bb28c76db83e12faa1102b3a2a41d7ceacaceebd873a6503

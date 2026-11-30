@@ -1,0 +1,10 @@
+## node --test skills/issue-start/scripts/worktree-provider.test.mjs
+# tests 10
+# pass 10
+# fail 0
+# skipped 0
+## node --test hooks/check-cli.test.mjs
+# tests 28
+# pass 28
+# fail 0
+# skipped 0

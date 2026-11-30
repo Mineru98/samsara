@@ -1,0 +1,20 @@
+# before 582b5c9 2026-11-30T18:05:25Z
+$ command -v wt git-wt
+(none)
+$ grep -n "worktrunk\|Worktrunk\|WORKTRUNK" tools/shared/worktree-provider.mjs
+(no match)
+$ sed -n /name: .wt./,/^  },/p hooks/check-cli.mjs
+    name: 'wt',
+    tier: 'optional',
+    purpose: 'git.provider 가 worktrunk·auto',
+    // Windows 의 wt 는 Windows Terminal 이고, winget 은 Worktrunk 를 git-wt 로 설치한다.
+    probe: ({ os: osName }) => probeCommand(osName === 'windows' ? 'git-wt' : 'wt'),
+    guide: ({ family, managers }) => {
+      if (family === 'windows') return ['winget install max-sixty.worktrunk', 'git-wt config shell install'];
+      if (family === 'arch') return ['sudo pacman -S worktrunk && wt config shell install'];
+      if (managers.includes('brew')) return ['brew install worktrunk && wt config shell install'];
+      return ['cargo install worktrunk && wt config shell install'];
+    },
+  },
+$ grep -c "로컬 미검증\|미실행" docs/architecture/0.4.0/04-worktrunk-capability-matrix.md
+1
