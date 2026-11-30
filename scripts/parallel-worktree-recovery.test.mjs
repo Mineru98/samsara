@@ -74,7 +74,7 @@ esac
 exit 0
 `;
 
-function fixture(t, { issues, git = {}, env: extraEnv = {} }) {
+function fixture(t, { issues, git = {}, pathPrefix = '' }) {
   const dir = mkdtempSync(path.join(tmpdir(), 'parallel-worktree-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
@@ -89,9 +89,9 @@ function fixture(t, { issues, git = {}, env: extraEnv = {} }) {
   const journalFault = path.join(dir, 'journal-fault.mjs');
   writeFileSync(journalFault, JOURNAL_FAULT);
   const env = {
-    ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, XDG_CONFIG_HOME: path.join(home, '.config'),
+    ...process.env, HOME: home, PATH: [bin, pathPrefix, PATH_WITHOUT_WT].filter(Boolean).join(path.delimiter),
+    XDG_CONFIG_HOME: path.join(home, '.config'),
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
-    ...extraEnv,
   };
   delete env.SAMSARA_LOCK_OWNERS;
 
@@ -244,7 +244,7 @@ for (let round = 1; round <= ROUNDS; round += 1) {
 
 test(`T05 [worktrunk(real)] 서로 다른 ${WIDTH}개 이슈를 병렬로 만들고 정리한다`, { skip: NEEDS_WT }, async (t) => {
   const wtBin = path.dirname(path.resolve(REAL_WT === 'wt' ? spawnSync('sh', ['-c', 'command -v wt'], { encoding: 'utf8' }).stdout.trim() : REAL_WT));
-  await parallelRound(t, { git: { provider: 'worktrunk' }, env: { PATH: `${wtBin}${path.delimiter}${PATH_WITHOUT_WT}` } });
+  await parallelRound(t, { git: { provider: 'worktrunk' }, pathPrefix: wtBin });
 });
 
 test('T04 같은 이슈를 8번 동시에 요청해도 워크트리와 브랜치는 하나다', async (t) => {
@@ -284,6 +284,8 @@ test('T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나�
   const recoveryRequired = f.records().filter((item) => item.record?.status === 'recovery-required').map((item) => Number(item.record.issueId));
   assert.deepEqual(recoveryRequired.sort(), held.sort(), '멈춘 이슈만 recovery-required 로 남는다');
   for (const n of [301, 302, 303]) assert.ok(held.includes(n), `#${n} 는 일부만 실행돼 승인 없이 이어서 하지 않는다`);
+  // Journal 쓰기 직전 종료: 1~3번째는 아무것도 만들기 전이라 처음부터, 4번째는 이미 끝난 생성이라 재조정이 닫는다.
+  for (const n of [304, 305, 306, 307]) assert.ok(!held.includes(n), `#${n} 는 승인 없이 수렴한다`);
 
   const recovered = await Promise.all(held.map((n) => f.start(n, { args: ['--recover'] })));
   for (const r of recovered) assert.equal(r.code, 0, `#${r.n} --recover ${detail(r)}`);

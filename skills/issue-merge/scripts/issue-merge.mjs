@@ -47,7 +47,7 @@ import {
 import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
 import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
 import { transition } from './issue-journal.mjs';
-import { withLocks } from './issue-lock.mjs';
+import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
 import { pendingOperations, reconcileWorktreeCleanup, settleOperation } from './issue-recovery.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
@@ -993,6 +993,7 @@ function cmdCleanup(args) {
   const outcome = guarded(root, {
     locks: [...(issue ? [{ scope: 'issue', id: issue }] : []), { scope: 'worktree', id: wt }],
     journal: { operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${real}`, issueId: issue, branch, worktreePath: real },
+    timeoutMs: GIT_ADMIN_TIMEOUT_MS,
   }, () => {
     const recovery = reconcileCleanup(root, real, branch, args.recover);
     if (recovery.held.length) return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', facts: { recovery: recovery.held } };

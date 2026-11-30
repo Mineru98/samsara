@@ -170,6 +170,10 @@ export function observeWorktreeCleanup(root, record) {
 /** 관측을 분류한다. 순수 함수다. */
 export function classifyWorktreeCleanup(record, o) {
   if (!record.worktreePath) return verdict('unknown-state', 'inspect', '레코드에 워크트리 경로가 없다', o);
+  // 정리는 running 에 들어간 뒤에야 지운다. 그 전에 멈춘 기록은 지금 상태와 무관하게 아무것도 하지 않았다.
+  if (record.status === 'requested' || record.status === 'prepared') {
+    return verdict('not-executed', 'run', `기록이 ${record.status} 에서 멈춰 제거를 시작하지 않았다`, o);
+  }
   if (o.worktreeRegistered && o.pathExists) {
     return o.dirty
       ? verdict('externally-modified', 'inspect', '워크트리가 남아 있고 커밋하지 않은 변경이 있다. 제거가 일부 진행됐는지 사용자 변경인지 알 수 없다', o)

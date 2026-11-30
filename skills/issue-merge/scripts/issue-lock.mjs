@@ -32,6 +32,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { threadId } from 'node:worker_threads';
 
+/**
+ * git-admin 을 기다리는 기한. 안에서 git-admin 을 잡는 바깥 lock(issue·worktree)을 기다리는 쪽도 이 값을 넘긴다.
+ * 바깥 lock 의 소유자가 git-admin 을 이만큼 기다릴 수 있기 때문이다.
+ */
+export const GIT_ADMIN_TIMEOUT_MS = 120_000;
+
 /** 획득 순서. 순위가 낮은 것부터 잡는다. 범위끼리 포함 관계는 없다. */
 const SCOPES = {
   'global-user-settings': { rank: 0, home: true, file: () => 'global-user-settings.lock' },
@@ -39,7 +45,7 @@ const SCOPES = {
   'shared-settings': { rank: 2, file: () => 'shared-settings.lock' },
   issue: { rank: 3, normalize: issueId, file: (id) => `issue-${id}.lock` },
   worktree: { rank: 4, normalize: worktreeId, file: (id) => `worktree-${createHash('sha256').update(id).digest('hex').slice(0, 16)}.lock` },
-  'git-admin': { rank: 5, file: () => 'git-admin.lock', timeoutMs: 120_000 },
+  'git-admin': { rank: 5, file: () => 'git-admin.lock', timeoutMs: GIT_ADMIN_TIMEOUT_MS },
 };
 
 const DEFAULT_TIMEOUT_MS = 10_000;

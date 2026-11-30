@@ -64,7 +64,7 @@ import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
-import { withLocks } from './issue-lock.mjs';
+import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
 import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
@@ -420,7 +420,7 @@ function cmdWorktree(number, root, opts) {
     createWorktree(root, number, opts, {
       provider, selection, plan: current, remote, base, branch, wtPath, pathTaken, resumed,
     });
-  }, { cwd: root, operation: 'issue-start worktree' });
+  }, { cwd: root, operation: 'issue-start worktree', timeoutMs: GIT_ADMIN_TIMEOUT_MS });
 }
 
 /**

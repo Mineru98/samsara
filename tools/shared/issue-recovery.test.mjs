@@ -63,6 +63,7 @@ test('워크트리 정리 관측은 그대로 둔 것, 워크트리만 지운 �
     ['등록만 남음', cleanup, { worktreeRegistered: true, pathExists: false, dirty: null }, 'conflicting-state', 'inspect'],
     ['경로만 남음', cleanup, { worktreeRegistered: false, pathExists: true, dirty: null }, 'conflicting-state', 'inspect'],
     ['경로 기록 없음', { branch: 'fix/9-x' }, { worktreeRegistered: false, pathExists: false, dirty: null }, 'unknown-state', 'inspect'],
+    ['running 전에 멈춘 기록은 워크트리가 없어도 실행 전', { ...cleanup, status: 'prepared' }, { worktreeRegistered: false, pathExists: false, dirty: null }, 'not-executed', 'run'],
   ];
   for (const [name, rec, obs, classification, action] of cases) {
     const result = classifyWorktreeCleanup(rec, obs);
