@@ -1,0 +1,58 @@
+▶ repository identity
+  ✔ linked worktree and subdirectory share the identity, a bare repo has its own (46.409746ms)
+  ✔ repository locks live under <git-common-dir>/samsara/locks, user settings lock under home (20.967252ms)
+✔ repository identity (67.802905ms)
+▶ T52 same repository through linked worktrees
+  ✔ simultaneous requests from two linked worktrees: exactly one acquires (1541.889299ms)
+  ✔ a lock held from the main checkout blocks the same scope from the linked worktree (421.155163ms)
+✔ T52 same repository through linked worktrees (1963.347136ms)
+▶ T69 separate clones
+  ✔ two clones of one origin do not block each other (98.668727ms)
+✔ T69 separate clones (98.860984ms)
+▶ T27 T28 owner liveness
+  ✔ T27 a lock whose owner process was killed is reclaimed (57.932099ms)
+  ✔ T27 several processes reclaiming the same dead lock: exactly one acquires (1582.585619ms)
+  ✔ T28 a lock held by a live owner is never force-released (382.713869ms)
+  ✔ an owner that exits inside the callback still releases (75.760408ms)
+✔ T27 T28 owner liveness (2099.628126ms)
+▶ T53 PID reuse and surviving children
+  ✔ a live PID that started at a different time is treated as a reused PID and reclaimed (71.175246ms)
+  ✔ a dead owner whose child is still running is not reclaimed until the child ends (402.709261ms)
+✔ T53 PID reuse and surviving children (474.288429ms)
+▶ same process
+  ✔ a second async flow asking for a key this process holds fails at once instead of waiting out the timeout (135.850008ms)
+  ✔ another copy of the module loaded in the same process also fails at once (34.411505ms)
+  ✔ a worker thread of the same process still waits for the main thread to release (261.968028ms)
+✔ same process (432.580247ms)
+▶ child marker per lock
+  ✔ a child started under lock A does not hold back reclaiming lock B (65.429359ms)
+✔ child marker per lock (65.60504ms)
+▶ leftover files after a crash
+  ✔ a claim left by a reclaimer that died is itself reclaimed, so the dead owner lock is taken (99.610206ms)
+  ✔ a claim whose claimant cannot be verified holds the lock as LOCK_OWNER_UNKNOWN and names the claim (249.056676ms)
+  ✔ taking a lock clears its leftover temp records and claims of dead processes, and keeps those of live ones (97.738916ms)
+✔ leftover files after a crash (446.759591ms)
+▶ owners that cannot be verified
+  ✔ a lock from another host is held as LOCK_OWNER_UNKNOWN even when its PID is gone (265.932435ms)
+  ✔ an unreadable owner record is held as LOCK_OWNER_UNKNOWN and left in place (131.616835ms)
+✔ owners that cannot be verified (398.071288ms)
+▶ timeout, ordering and release
+  ✔ timeout returns a structured LOCK_TIMEOUT error (330.192574ms)
+  ✔ nested acquisition must follow the canonical order (26.976519ms)
+  ✔ issue ids are ordered numerically, so issue 10 nests inside issue 9 (19.052907ms)
+  ✔ a timeout on a later key gives back the keys already taken (281.449788ms)
+  ✔ unrelated async callbacks running side by side are not ordering violations (60.277843ms)
+  ✔ a worktree path names one lock before and after it exists, through symlinks and relative to cwd (26.479988ms)
+  ✔ the owner token is not handed to processes started after the last release (18.930218ms)
+  ✔ release refuses to delete a lock someone else now owns (21.47172ms)
+  ✔ global-user-settings lock lives under the given home and needs no repository (0.738741ms)
+  ✔ an async callback keeps the lock until it settles (44.708187ms)
+✔ timeout, ordering and release (831.075017ms)
+ℹ tests 30
+ℹ suites 10
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6969.608685
