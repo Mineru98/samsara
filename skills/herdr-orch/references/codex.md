@@ -38,6 +38,19 @@ herdr status                  # server running, endpoint_compatible: yes
 - 예(이 저장소): 1파 #71 #66 #70 #67 #64 → #71 merge 후 #69 · #66·#70 merge 후 #65 → 마지막 #72.
 - 한 번에 열 tab 수는 독립 이슈 수만큼(실측 5개 동시 착수).
 
+### 감시 tab — 배치마다 하나 [검증: 실제 herdr 에서 STARTED · EXISTS · watchdog 종료 뒤 tab 소멸 실측 #234]
+
+버전 배치(`version:X.Y.Z`)를 시작하면 첫 이슈 tab 을 열기 전에 감시 tab 을 연다. 교체 오케스트레이터로 다시 시작했을 때도 같은 명령을 그대로 실행한다.
+
+```bash
+scripts/watch-tab.sh <X.Y.Z> orch-<XYZ> <처음 배치 이슈 N,M,...>   # → STARTED <tab> <pane> | EXISTS <tab>
+```
+
+- 이 pane 에 `orch-<XYZ>` 이름을 붙이고, workspace 에 `watchdog <X.Y.Z>` tab 이 없을 때만 새로 열어 `/issue-watch` 의 `watchdog.sh --repo --version --orch --workspace --issues` 를 돌린다.
+- `EXISTS` 면 이미 떠 있는 감시 tab 을 그대로 쓴다. 새로 만들지 않는다.
+- 오케스트레이터 이름은 버전에서 만든다(예: 0.3.13 → `orch-0313`). watchdog 이 띄운 교체 오케스트레이터도 같은 이름을 받으므로 감시 대상이 끊기지 않는다.
+- `/issue-start` 를 이슈 하나만 단독으로 돌릴 때는 감시 tab 을 열지 않는다. 감시 단위는 배치다.
+
 ## 1. 이슈 tab 열기 [검증: tab 생성 / 미검증: cx 이슈 tab 기동(`--mode=dev` 는 dry-run 만 확인)]
 
 ```bash
@@ -133,6 +146,7 @@ cx tab 은 질문을 띄우고 입력을 기다릴 때도 `done`/`idle` 이다. 
   `agent wait --until idle --until done` → 마지막 출력(PR 번호, 남은 판단 거리)을 읽어 둔다 → `herdr tab close <tab_id>`.
 - tab 이 질문 없이 PR 링크와 함께 작업을 끝냈다고 보고하고 `done` 이면 그대로 마지막 출력을 읽고 닫는다.
 - 닫은 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 오케스트레이터가 만든 tab 만 닫는다.
+- 감시 tab(`watchdog <X.Y.Z>`)은 닫지 않는다. watchdog 이 완료(`DONE`)나 오류로 끝나면 셸도 끝나 tab 이 스스로 사라진다. 배치를 중단할 때만 `herdr tab close` 로 닫는다.
 - tab 이 "워크트리 전부 merge" 를 권해도 따르지 않는다. 닫힌 이슈의 워크트리까지 묶으려 한다(실측: #55). merge 대상은 5 의 판정으로만 정한다.
 
 ## 5. merge 대상 판정 — tab 을 닫을 때마다 [검증: MERGE·HOLD(draft·UNKNOWN)·EXCLUDE(닫힌 이슈 워크트리)]
