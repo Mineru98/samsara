@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "949d93b984885f2dadfd4bb572e5111057c42752",
-  "reviewedSha": "6d499f955c4efa41b7b6b1923b1bab2c69c8f28d",
+  "reviewedSha": "10460b597e1782600d01267c7bd4db687c19931f",
   "coverage": {
     "total_files": 28,
     "reviewed_files": 25,
@@ -28,34 +28,34 @@
     {
       "path": "tools/shared/issue-tracker.mjs",
       "start_line": 44,
-      "end_line": 47,
+      "end_line": 48,
+      "category": "performance",
+      "severity": "low",
+      "content": "(이전 low 유지, 10460b5 에서 늘어남) resolveProviderConfig 는 이제 설정을 세 번 읽는다: 45행 warnRepoOnlyKeys 가 readProjectSettings(projectSettingsPath 의 git worktree list 포함), 46행 readIssueSettings()(persist=true, legacy 이관 부작용), 47행 resolveSetting 이 사용자·저장소 설정을 다시 읽는다. 저장소 설정 해석에 git 하위 프로세스가 두 번 더 돈다. 이관 동작은 #304 이전과 같아 회귀는 아니지만, 한 번 읽은 user·repo 객체를 resolveSetting 에 넘길 수 없는 구조(settings 를 넘기면 저장소 설정을 건너뜀)라 생긴 중복이다. issue-docs.mjs 21-25행 resolveDocsConfig 도 같다. createTracker 는 명령마다 1~2회라 체감 비용은 작다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 1011,
+      "end_line": 1021,
       "category": "maintainability",
       "severity": "low",
-      "content": "(6d499f9 신규) 이전 medium(저장소 provider.jira 가 사용자 접속 설정을 통째로 가림)은 해소됐다. 다만 resolveProviderConfig 는 사용자 설정을 두 번 읽는다: 45행 readIssueSettings()(기본 persist=true, legacy ~/.issue-plugin 이관 부작용 있음)와 46행 resolveSetting 내부의 readIssueSettings({ persist: false }). 이관 여부가 한 함수 안에서 엇갈리고 파일 I/O 가 두 배다. 이관 동작 자체는 #304 이전(949d93b 의 resolveProviderConfig(settings = readIssueSettings()))과 같으므로 회귀는 아니지만, 한 번 읽은 user 객체를 resolveSetting 의 settings 대신 넘기지 못하는 구조(settings 를 넘기면 저장소 설정을 건너뜀)라 생긴 중복이다. 같은 패턴이 issue-docs.mjs 21-22행 resolveDocsConfig 에도 있다."
+      "content": "(10460b5 신규) warnRepoOnlyKeys 는 resolveProviderConfig·resolveDocsConfig 가 불릴 때마다 경고한다. 한 명령 안의 반복은 적지만(issue-merge cleanup 은 createTracker 를 지연 호출해 1회, issue-end finalize 는 provider·docs 각 1회), issue-start/end/merge 스킬 한 번이 스크립트를 여러 번 실행하므로 저장소 값을 지우기 전까지 같은 경고가 실행마다 되풀이된다. 조치 경로(파일 경로·키)가 메시지에 있고 고치면 사라지므로 의도된 잔소리로 볼 수 있어 low. 경고는 stderr 로만 나가 --json stdout 을 오염시키지 않는 것을 확인했다."
     },
     {
-      "path": "tools/shared/issue-tracker.mjs",
-      "start_line": 40,
-      "end_line": 47,
+      "path": "tools/shared/issue-docs.mjs",
+      "start_line": 202,
+      "end_line": 206,
       "category": "other",
       "severity": "low",
-      "content": "(6d499f9 신규) 저장소 설정에 provider.github·provider.jira(또는 docs.confluence)를 두면 이제 아무 알림 없이 무시된다(issue-settings.test.mjs 551-555행이 이 무시를 명시적으로 단언). 직전 커밋(2d269a2~4cbe3af)의 README·ADR 은 provider.*·docs.* 가 저장소 설정을 먼저 본다고 적었으므로, 그 사이 저장소에 provider.github.repo 등을 넣은 사용자는 값이 반영되지 않는 이유를 알기 어렵다. 출시 전 변경이라 영향은 작지만, 저장소 설정에서 이 하위 키를 발견하면 '사용자 설정에서만 읽습니다' 경고 한 줄을 내는 것을 고려한다."
-    },
-    {
-      "path": "tools/shared/issue-settings.test.mjs",
-      "start_line": 563,
-      "end_line": 575,
-      "category": "test",
-      "severity": "low",
-      "content": "(6d499f9 신규) provider.jira 의 '저장소 일부 하위 설정이 사용자 접속 설정을 가리지 않는다' 회귀는 548-561행 테스트로 덮였지만, 같은 수정을 받은 resolveDocsConfig(issue-docs.mjs 20-23행)의 docs.confluence 는 대응 테스트가 없다. docs 테스트는 저장소에 docs: { type } 만 둔다. 저장소 docs.confluence 일부 + 사용자 docs.confluence 전체 조합에서 사용자 값이 쓰이는지 단언을 추가한다."
+      "content": "(10460b5 신규) fs 오류를 warning 으로 돌릴 때 error.message 만 쓰는데, readFileSync 의 EISDIR 메시지는 'EISDIR: illegal operation on a directory, read' 로 파일 경로가 없다(직접 확인). 호출부(issue-end.mjs 240행, issue-start.mjs 639행)는 '! Confluence 게시 건너뜀: <message>' 로만 출력하므로 사용자 설정인지 저장소 설정인지 알 수 없다. SettingsError 는 경로를 담지만 syscall 오류는 error.path(있으면)나 조회 대상 파일을 덧붙인다."
     },
     {
       "path": "hooks/check-cli.mjs",
-      "start_line": 220,
-      "end_line": 227,
-      "category": "bug",
+      "start_line": 233,
+      "end_line": 241,
+      "category": "other",
       "severity": "low",
-      "content": "(이전 low 유지, 4cbe3af 이후 파일 변경 없음) settingsForCheck() 는 SettingsError 만 {} 로 돌리고 fs 오류(예: ~/.issue/settings.json 이 디렉터리인 EISDIR)는 다시 던진다. main() 이 이를 먼저 부르므로 gitProvider()(230행~)의 `!error?.syscall` 처리와 달리 hook 이 exit 1 로 멈춘다. '깨진 설정이어도 점검은 계속한다'(219행 주석)와 맞추려면 error?.syscall 도 {} 로 처리해야 한다. 949d93b 부터 있던 동작."
+      "content": "(10460b5 의 새 안내와 관련, gitProvider 자체는 변경 없음) 사용자 설정을 읽지 못하면 gitProvider 의 resolveSetting 이 사용자 파일을 저장소 파일보다 먼저 읽다가(issue-common.mjs 982행) 던지므로, 세션 저장소 .issue/settings.json 에 유효한 git.provider(worktrunk 등)가 있어도 native 로 떨어진다. 270행 안내 문구는 실제 판정값(provider)을 찍으므로 거짓은 아니지만 '저장소 → 사용자' 우선순위와 어긋난다. 드문 경로라 low. 고치려면 사용자 읽기 실패 시 저장소 소스만으로 다시 해석한다. recordNote·lock 문구(208-217행)와 recordResults 경로는 이 커밋에서 바뀌지 않았음을 확인했다(#306 영역 미침범)."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-resolver.mjs",
@@ -63,31 +63,15 @@
       "end_line": 77,
       "category": "maintainability",
       "severity": "low",
-      "content": "(이전 low 유지) configuredRunner() 는 저장소 설정의 잘못된 merge.resolverRunner 를 경고하고 미설정으로 보지만, 사용자가 고른 답은 사용자 설정에 저장되므로 저장소 값을 고치기 전까지 실행마다 같은 경고가 반복된다. 경고에 파일 경로가 있어 조치는 가능하다."
+      "content": "(이전 low 유지, 파일 변경 없음) configuredRunner() 는 저장소 설정의 잘못된 merge.resolverRunner 를 경고하고 미설정으로 보지만, 사용자가 고른 답은 사용자 설정에 저장되므로 저장소 값을 고치기 전까지 실행마다 같은 경고가 반복된다. 경고에 파일 경로가 있어 조치는 가능하다."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-resolver.mjs",
-      "start_line": 22,
-      "end_line": 22,
+      "start_line": 21,
+      "end_line": 21,
       "category": "maintainability",
       "severity": "low",
-      "content": "(이전 low 유지) RUNNERS 는 SETTINGS_SCHEMA 에서 오지만 DEFAULT_RUNNER='codex' 는 스키마 밖 상수다. 질문 시 권장값(recommended, 104행)이라 의도로 보이나 '허용값·기본값은 스키마에만' 원칙과 혼동되지 않도록 이름(RECOMMENDED_RUNNER 등)이나 주석으로 드러낸다."
-    },
-    {
-      "path": "tools/shared/issue-common.mjs",
-      "start_line": 978,
-      "end_line": 989,
-      "category": "performance",
-      "severity": "low",
-      "content": "(이전 low 유지) resolveSetting 은 override 가 있어도 사용자·저장소 설정 파일을 먼저 읽는다(979, 981행). --layout 을 줘도 손상된 설정 파일이 SettingsError 로 멈출 수 있고 git worktree list 도 projectSettingsPath·readProjectSettings 에서 두 번 실행된다. override 가 있고 정책 키가 아니면 파일 읽기를 건너뛰는 것을 고려한다."
-    },
-    {
-      "path": "tools/shared/issue-docs.mjs",
-      "start_line": 197,
-      "end_line": 205,
-      "category": "other",
-      "severity": "low",
-      "content": "(이전 low 유지, 줄 번호 갱신) publishDocumentation 은 SETTINGS_INVALID 만 warning 으로 돌리고(203행) SETTINGS_CORRUPT 나 fs 읽기 오류는 그대로 던진다. 6d499f9 에서 resolveDocsConfig 가 readIssueSettings() 를 직접 부르게 되어 이 경로가 하나 더 늘었다. 함수 주석(195행 '실패는 throw하지 않고 warning으로 돌린다')과 맞도록 의도를 명시하거나 처리 범위를 넓힌다."
+      "content": "(이전 low 유지, 파일 변경 없음) RUNNERS 는 SETTINGS_SCHEMA 에서 오지만 DEFAULT_RUNNER='codex' 는 스키마 밖 상수다. 질문 시 권장값이라 의도로 보이나 '허용값·기본값은 스키마에만' 원칙과 혼동되지 않도록 이름(RECOMMENDED_RUNNER 등)이나 주석으로 드러낸다."
     }
   ]
 }

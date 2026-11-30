@@ -1,4 +1,4 @@
-# probe-readers @ 6d499f9
+# probe-readers @ 10460b5
 
 ## A. 사용자 설정과 저장소 설정이 다르면 저장소 설정이 이긴다
 기대: 저장소 값: direct / jira / confluence / children / codex / worktrunk
