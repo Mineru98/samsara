@@ -19,7 +19,7 @@ import path from 'node:path';
 import os from 'node:os';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, updateSettingsFile } from './issue-settings.mjs';
+import { copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile } from './issue-settings.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -961,6 +961,24 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
     }
   }
   return updateSettingsFile(file, patch, [{ scope: 'shared-settings' }], { cwd: root });
+}
+
+/**
+ * 설정 키 하나를 명시적 override → 저장소 설정 → 사용자 설정 → 기본값 순서로 정한다.
+ * 결과는 { value, source: 'override'|'repo'|'user'|'default', file? }. 값이 스키마에 맞지 않으면 SettingsError.
+ */
+export function resolveSetting(key, { root, override } = {}) {
+  return resolveSettingValue(key, {
+    override,
+    sources: [
+      ...(root ? [{ source: 'repo', file: projectSettingsPath(root), settings: readProjectSettings(root) }] : []),
+      {
+        source: 'user',
+        file: !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH) ? LEGACY_SETTINGS_PATH : SETTINGS_PATH,
+        settings: readIssueSettings({ persist: false }),
+      },
+    ],
+  });
 }
 
 /** 사용자가 보통 쓰는 기본 브랜치. 미결정이면 null — 호출부가 1회만 물어야 한다. */

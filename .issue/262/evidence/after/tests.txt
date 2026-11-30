@@ -1,0 +1,7 @@
+ℹ tests 499
+ℹ pass 499
+ℹ fail 0
+ℹ duration_ms 18092.753827
+shared modules: 13 sources, 44 copies match
+closure: 67/67 match
+capability bundle: 3 copies match

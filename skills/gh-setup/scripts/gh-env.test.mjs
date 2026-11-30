@@ -164,6 +164,61 @@ test('gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 �
   assert.equal(fs.existsSync(lock), false);
 });
 
+test('Node 와 Python 은 비 Linux 에서 서로 남긴 brief 설정 lock 을 회수한다', {
+  skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && 'POSIX 소유자 판정 필요'),
+}, (t) => {
+  const s = sandbox(t);
+  fs.writeFileSync(s.file, JSON.stringify(ISSUE_KEYS));
+  const lock = path.join(s.home, '.issue', 'locks', 'global-user-settings.lock');
+  const node = (body) => spawnSync(process.execPath, ['--input-type=module', '-e', `
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    const { updateSettingsFile } = await import(${JSON.stringify(SETTINGS_URL)});
+    updateSettingsFile(${JSON.stringify(s.file)}, ${body}, [{ scope: 'global-user-settings' }]);
+  `], { env: s.env, encoding: 'utf8', timeout: 5000 });
+  const python = (body) => spawnSync(PYTHON, ['-B', '-c', `
+import os, sys
+import gh_env
+sys.platform = "darwin"
+${body}
+gh_env.write_settings({"runtime": "python"})
+`], { cwd: DIR, env: s.env, encoding: 'utf8', timeout: 5000 });
+
+  const stoppedNode = node('() => process.kill(process.pid, "SIGKILL")');
+  assert.equal(stoppedNode.signal, 'SIGKILL', stoppedNode.stderr || String(stoppedNode.error));
+  assert.equal(json(lock).brief, true);
+  const nextPython = python('');
+  assert.equal(nextPython.status, 0, nextPython.stderr || String(nextPython.error));
+  assert.equal(json(s.file).runtime, 'python');
+  assert.equal(fs.existsSync(lock), false);
+
+  const stoppedPython = python('gh_env._write_atomic = lambda *args: os._exit(0)');
+  assert.equal(stoppedPython.status, 0, stoppedPython.stderr);
+  assert.equal(json(lock).brief, true);
+  const nextNode = node('{ runtime: "node" }');
+  assert.equal(nextNode.status, 0, nextNode.stderr || String(nextNode.error));
+  assert.equal(json(s.file).runtime, 'node');
+  assert.deepEqual(issueKeysOf(json(s.file)), ISSUE_KEYS);
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('gh_env.py 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 경로를 알리고 파일들을 보존한다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  const s = sandbox(t);
+  const settings = JSON.stringify(ISSUE_KEYS);
+  fs.writeFileSync(s.file, settings);
+  const lock = path.join(s.home, '.issue', 'locks', 'global-user-settings.lock');
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  const unknown = JSON.stringify({ version: 2, pid: 1, host: 'another-machine.invalid', token: 'unknown-owner', brief: true });
+  fs.writeFileSync(lock, unknown);
+  const old = new Date(Date.now() - 60_000);
+  fs.utimesSync(lock, old, old);
+
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8', timeout: 5000 });
+  assert.equal(r.status, 1, r.stderr || String(r.error));
+  assert.ok(r.stderr.includes(`LOCK_OWNER_UNKNOWN: ${lock}`), r.stderr);
+  assert.equal(fs.readFileSync(lock, 'utf8'), unknown);
+  assert.equal(fs.readFileSync(s.file, 'utf8'), settings);
+});
+
 test('gh_env.py 는 이 플러그인보다 새 schemaVersion 설정을 덮지 않는다', { skip: !PYTHON && 'python 없음' }, (t) => {
   const s = sandbox(t);
   const newer = JSON.stringify({ ...ISSUE_KEYS, schemaVersion: 2 });

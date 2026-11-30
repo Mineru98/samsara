@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "issue": 301,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "6b211204fa6abb4cfac1acbb967211cdd969438a",
+  "reviewedSha": "b093b2b9d4f30981937f0c977f473fee477924e6",
+  "coverage": {
+    "total_files": 20,
+    "reviewed_files": 7,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. 380afd7..b093b2b 에서 변경 없음, sh scripts/check-shared.sh 통과(13 sources, 44 copies match / closure 67/67). 원본에서 검토했다"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "issue-lock/issue-settings 사본 해시를 담은 생성 번들. 380afd7..b093b2b 에서 변경 없음, node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "issue-lock/issue-settings 사본 해시를 담은 생성 번들. 380afd7..b093b2b 에서 변경 없음, node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "issue-lock/issue-settings 사본 해시를 담은 생성 번들. 380afd7..b093b2b 에서 변경 없음, node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 229,
+      "end_line": 247,
+      "category": "bug",
+      "severity": "low",
+      "content": "(1회차 이어받음, 380afd7..b093b2b 에서 코드 변경 없음) 즉시 실패 판정 heldLongerThan 은 로컬 Date.now() 와 lock 파일 mtime 을 비교한다. global-user-settings lock 은 ~/.issue/locks 에 있어 네트워크 홈(NFS/SMB)에서는 mtime 이 파일 서버 시계로 찍힌다. 서버 시계가 기한(10초)보다 늦으면 방금 잡힌 다른 host 의 lock(판정 unknown)도 오래된 것으로 보여, 기다리면 성공했을 정당한 동시 쓰기가 LOCK_OWNER_UNKNOWN 으로 바로 실패한다. 지우지는 않으므로 ADR-007 안전 계약은 지켜진다. 이 제약을 ADR 보강(#301)에 적거나 기록의 acquiredAt 과 비교하는 보완이 낫다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 84,
+      "end_line": 121,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(1회차 이어받음, 변경 없음) brief 는 '콜백이 짧고 자식을 띄우지 않는다'는 호출자 선언일 뿐 강제되지 않는다. withLocks 는 Promise 를 돌려주는 fn 도 settle 될 때까지 lock 을 쥐므로, brief:true 로 비동기 콜백을 넘겨 그 사이 자식을 띄우면 token 이 물려지지 않아(337-341행) 소유자 사망 시 자식 스캔 없이 회수되고(394행) ADR-007 보강(#289)의 child-alive 보호가 빠진다. 유일한 호출자 updateSettingsFile 은 동기 콜백이라 현재 결함은 아니지만, brief 와 thenable 반환이 함께 오면 거부하는 방어가 있으면 계약이 코드로 지켜진다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 186,
+      "end_line": 196,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(1회차 이어받음, 변경 없음) recordResults 가 반환값과 별개로 모듈 전역 let lockedFile 을 부수 효과로 채우고 recordNote·main 이 그 전역을 읽는다. 선언도 사용 함수 뒤(196행)에 있다. 결과에 경로를 담아 넘기면({ status: 'locked', file }) 전역 상태 없이 같은 동작을 낸다."
+    }
+  ]
+}

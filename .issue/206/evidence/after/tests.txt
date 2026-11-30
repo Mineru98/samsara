@@ -1,0 +1,27 @@
+ℹ tests 504
+ℹ suites 16
+ℹ pass 504
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18158.864999
+shared modules: 13 sources, 45 copies match
+shared modules: 13 sources, 45 copies match
+closure: 69/69 match
+capability bundle: 3 copies match
+
+✔ T42 승인 레코드 없이 merge·close 를 직접 부르면 실행하지 않고 held 한다 (234.488622ms)
+✔ T42 dry-run 이 auto 가 아닌 워크트리는 승인 없이 지우지 않는다 (411.058669ms)
+✔ 승인한 PR·head 는 lock·Journal 을 거쳐 merge 되고 postcondition 을 확인한다 (491.909937ms)
+✔ T43 다른 PR·다른 head 의 승인으로는 merge 하지 않는다 (663.103597ms)
+✔ T43 손으로 만들거나 고친 레코드, 만료된 레코드는 거부한다 (525.298762ms)
+✔ T19 승인 뒤 head 가 바뀌면 merge 를 막는다 (337.288286ms)
+✔ T58 승인을 기다리는 사이 head 가 바뀌면 approve 가 그 PR 을 기록하지 않는다 (125.761121ms)
+✔ T20 T58 승인 뒤 base 가 바뀌면 preflight 를 다시 계산하고 결과대로 진행하거나 막는다 (915.122184ms)
+✔ T21 승인 뒤 checks 가 바뀌면 CI 판정을 다시 계산한다 (661.066325ms)
+✔ T70 checks 조회 실패는 CI 없음이나 성공이 아니라 보류다 (399.674959ms)
+✔ 본문에 자동 종료 문구가 생기면 merge 를 막고, merge 되지 않은 PR 의 이슈는 닫지 않는다 (394.953432ms)
+✔ cleanup 승인 뒤 워크트리 HEAD 가 바뀌면 지우지 않는다 (174.761343ms)
+✔ 승인 뒤 PR 의 base 브랜치가 바뀌면 merge 를 막는다 (270.544159ms)
+✔ 승인 없는 cleanup 은 --branch 이름만 바꿔서 auto 판정을 빌릴 수 없다 (116.831901ms)

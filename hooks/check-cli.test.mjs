@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -322,6 +322,28 @@ test('설정 파일이 잠겨 rename 이 실패해도 가이드와 경고 한 �
   assert.deepEqual(readdirSync(path.join(home, '.issue')).filter((name) => name.endsWith('.tmp')), []);
 });
 
+test('확인할 수 없는 소유자가 오래전에 남긴 설정 lock 이 있으면 기다리지 않고 경고 한 줄에 지울 lock 경로를 알린다', (t) => {
+  const { runHook, settingsPath, home } = fixture(t);
+  const lock = path.join(home, '.issue', 'locks', 'global-user-settings.lock');
+  mkdirSync(path.dirname(lock), { recursive: true });
+  writeFileSync(lock, JSON.stringify({
+    version: 2, scope: 'global-user-settings', id: null, operation: 'settings .issue/settings.json', pid: 1, thread: 0,
+    host: 'another-machine.invalid', startToken: null, acquiredAt: '2026-01-01T00:00:00.000Z', token: 'stale', brief: true,
+  }));
+  const old = new Date(Date.now() - 3_600_000);
+  utimesSync(lock, old, old);
+  const before = readFileSync(settingsPath, 'utf8');
+
+  const res = runHook();
+
+  assert.equal(res.status, 0);
+  assert.ok(res.elapsed < 5000, `hook took ${res.elapsed}ms`);
+  assert.equal(res.stdout.trim().split('\n').length, 1);
+  assert.ok(res.stdout.includes(`${lock} 를 지우세요`), res.stdout);
+  assert.equal(readFileSync(settingsPath, 'utf8'), before);
+  assert.ok(readdirSync(path.dirname(lock)).includes('global-user-settings.lock'), 'unverifiable lock is left in place');
+});
+
 test('잠금으로 남은 .tmp 마저 지우지 못해도 가이드를 내고 경고 한 줄에 그 파일을 알린 뒤 exit 0 으로 끝난다', (t) => {
   const { gh: _gh, ...rest } = HEALTHY;
   const { runHook, home, root } = fixture(t, { tools: rest, attach: false });
@@ -445,8 +467,11 @@ test('설정 lock 을 확인할 수 없는 소유자가 쥐고 있으면 lock �
   const lock = path.join(home, '.issue', 'locks', 'global-user-settings.lock');
   mkdirSync(path.dirname(lock), { recursive: true });
   writeFileSync(lock, '{}');
-  const res = runHook();
-  assert.equal(res.status, 0);
-  assert.ok(res.stdout.includes(`다른 프로세스가 설정 lock(${lock}) 을 쥐고 있어 점검 결과를 기록하지 않았습니다 (LOCK_OWNER_UNKNOWN).`), res.stdout);
+  const old = new Date(Date.now() - 3_600_000);
+  utimesSync(lock, old, old);
+  const res = runHook(GROK);
+  assert.equal(res.status, 1);
+  assert.ok(res.stdout.includes(`설정 lock 을 잡은 프로세스를 확인할 수 없어 점검 결과를 기록하지 않았습니다. 그 프로세스가 끝났다면 ${lock} 를 지우세요.`), res.stdout);
+  assert.ok(res.stderr.includes(`남은 설정 lock ${lock} 때문에 기록 못 함`), res.stderr);
   assert.doesNotMatch(res.stdout, UNWRITABLE);
 });

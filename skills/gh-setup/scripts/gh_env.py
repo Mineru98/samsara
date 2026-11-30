@@ -147,7 +147,7 @@ def read_settings():
 def write_settings(settings):
     """lock 안에서 현재 파일을 다시 읽고 이 스크립트의 키만 얹어 쓴다. settings 를 저장한 전체 값으로 바꾼다."""
     patch = {key: settings[key] for key in OWNED_KEYS if key in settings}
-    with settings_lock():
+    with settings_lock(brief=True):
         current = _parse_settings(SETTINGS_PATH) if SETTINGS_PATH.exists() else {}
         version = current.get("schemaVersion", 0)
         if isinstance(version, bool) or not isinstance(version, int) or version < 0:
@@ -169,8 +169,9 @@ def write_settings(settings):
 
 
 @contextmanager
-def settings_lock():
-    token = _acquire_lock()
+def settings_lock(*, brief=False):
+    """brief 는 lock 을 쥐고 자식 프로세스를 띄우지 않는 짧은 쓰기에만 쓴다."""
+    token = _acquire_lock(brief=brief)
     try:
         yield
     finally:
@@ -179,7 +180,7 @@ def settings_lock():
             LOCK_PATH.unlink()
 
 
-def _acquire_lock():
+def _acquire_lock(*, brief):
     LOCK_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     pid = os.getpid()
     record = {
@@ -194,6 +195,8 @@ def _acquire_lock():
         "acquiredAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "token": str(uuid.uuid4()),
     }
+    if brief:
+        record["brief"] = True
     temp = Path("%s.%s.tmp" % (LOCK_PATH, record["token"]))
     fd = os.open(str(temp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -202,6 +205,8 @@ def _acquire_lock():
     try:
         while True:
             try:
+                # 대기 시간은 lock 을 쥔 시간에서 뺀다.
+                os.utime(temp, None)
                 os.link(str(temp), str(LOCK_PATH))
                 return record["token"]
             except FileExistsError:
@@ -209,15 +214,27 @@ def _acquire_lock():
             owner = _read_lock(LOCK_PATH)
             if owner is _MISSING:
                 continue
-            if _judge_owner(owner) in ("dead", "reused-pid") and _reclaim(owner, temp):
+            state = _judge_owner(owner)
+            if state in ("dead", "reused-pid") and _reclaim(owner, temp):
                 continue
-            if time.monotonic() >= deadline:
+            timed_out = time.monotonic() >= deadline
+            if brief and state == "unknown" and (timed_out or _lock_is_old()):
+                sys.exit("✗ LOCK_OWNER_UNKNOWN: %s — 소유자(pid %s)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 이 파일을 지우고 다시 실행한다."
+                         % (LOCK_PATH, (owner or {}).get("pid", "알 수 없음")))
+            if timed_out:
                 sys.exit("✗ LOCK_TIMEOUT: %s — 다른 프로세스가 설정을 쓰는 중이다. 잠시 뒤 다시 실행한다. 쥔 프로세스(pid %s)가 없으면 이 파일을 지운다."
                          % (LOCK_PATH, (owner or {}).get("pid", "알 수 없음")))
             time.sleep(0.05)
     finally:
         if temp.exists():
             temp.unlink()
+
+
+def _lock_is_old():
+    try:
+        return time.time() - LOCK_PATH.stat().st_mtime > LOCK_TIMEOUT_S
+    except OSError:
+        return False
 
 
 _MISSING = object()
@@ -279,6 +296,8 @@ def _judge_owner(owner):
             state = "reused-pid"
         else:
             return "alive"
+    if owner.get("brief") is True:
+        return state
     children = _children_alive(owner["token"])
     if children is None:
         return "unknown"

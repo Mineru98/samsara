@@ -7,8 +7,9 @@
  *
  *   읽기   파일이 없으면 {}. JSON 이 아니거나 객체가 아니면 SettingsError — 빈 설정으로 읽고
  *          다시 쓰면 원본이 사라지므로 덮어쓰지 않고 멈춘다.
- *   쓰기   lock 안에서 다시 읽고 → migration → 중첩 병합 → 임시 파일에 쓰고 rename.
+ *   쓰기   lock 안에서 다시 읽고 → migration → 중첩 병합 → 스키마 검사 → 임시 파일에 쓰고 rename.
  *          도중에 죽어도 파일은 이전 내용 또는 새 내용 중 하나다.
+ *   스키마  SETTINGS_SCHEMA. 허용되지 않는 값과 credential 은 쓰지 않고, 미지 필드는 경고하고 남긴다.
  */
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -93,7 +94,8 @@ export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
       throw new SettingsError('SETTINGS_SCHEMA_NEWER', file,
         `schemaVersion ${version} 은 이 플러그인(${SETTINGS_SCHEMA_VERSION})보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.`);
     }
-    const patched = typeof patch === 'function' ? patch(migrate(current, file)) : mergeSettings(migrate(current, file), patch);
+    const previous = migrate(current, file);
+    const patched = typeof patch === 'function' ? patch(structuredClone(previous)) : mergeSettings(previous, patch);
     if (!isPlainObject(patched)) {
       throw new TypeError(`설정 patch 함수가 객체가 아닌 값을 돌려줬다: ${file}`);
     }
@@ -102,9 +104,182 @@ export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
       schemaVersion: SETTINGS_SCHEMA_VERSION,
       updatedAt: new Date().toISOString(),
     };
+    assertWritable(file, previous, next);
     writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
     return next;
-  }, { operation: `settings ${path.basename(path.dirname(file))}/${path.basename(file)}`, ...lockOpts });
+  }, { operation: `settings ${path.basename(path.dirname(file))}/${path.basename(file)}`, ...lockOpts, brief: true });
+}
+
+/* ---------------------------------------------------------------- schema */
+
+class Field {
+  constructor(type, { values, fallback, policy } = {}) {
+    Object.assign(this, { type, values, fallback, policy });
+  }
+
+  /** 값이 이 필드에 맞지 않으면 사유, 맞으면 null. null 은 키를 비운 상태라 허용한다. */
+  problem(value) {
+    if (value === null) return null;
+    const ok = this.type === 'array' ? Array.isArray(value)
+      : this.type === 'object' ? isPlainObject(value)
+        : this.type === 'integer' ? Number.isInteger(value)
+          : typeof value === this.type;
+    if (!ok) return `${this.type} 이어야 한다. 받은 값: ${JSON.stringify(value)}`;
+    if (this.values && !this.values.includes(value)) return `${JSON.stringify(value)} 는 허용되지 않는다 (가능: ${this.values.join(', ')})`;
+    return null;
+  }
+}
+
+const text = new Field('string');
+const list = new Field('array');
+const open = new Field('object');
+const oneOf = (values, opts) => new Field('string', { values, ...opts });
+
+/**
+ * 0.4.0 이 읽거나 쓰는 키. 사용자 설정과 저장소 설정이 같은 트리를 쓴다.
+ * Field 는 끝 값이고, open 아래는 하위 키를 검사하지 않는다. 트리에 없는 키는 미지 필드다.
+ * fallback 은 어느 파일에도 값이 없을 때의 안전한 기본값이다.
+ * policy.safe 는 보안·승인 정책 키의 안전한 쪽 값이다. override 는 이 값으로만 바꿀 수 있고,
+ * 사용자·저장소 중 한 곳이라도 이 값이면 우선순위와 무관하게 이 값을 쓴다.
+ */
+export const SETTINGS_SCHEMA = {
+  schemaVersion: new Field('integer'),
+  updatedAt: text,
+  version: new Field('integer'),
+  runtime: text,
+  platform: open,
+  terminals: list,
+  downloaders: list,
+  packageManagers: list,
+  gh: open,
+  cli: open,
+  git: {
+    provider: oneOf(['native', 'worktrunk', 'auto'], { fallback: 'native' }),
+    defaultBaseBranch: text,
+    baseBranch: text,
+    decidedAt: text,
+    detectedAt: text,
+  },
+  worktree: {
+    layout: oneOf(['sibling', 'children']),
+    decidedAt: text,
+  },
+  merge: {
+    autoProceed: new Field('boolean', { fallback: true, policy: { safe: false } }),
+    noCi: new Field('boolean', { policy: { safe: false } }),
+    resolverRunner: oneOf(['codex', 'claude']),
+    decidedAt: text,
+  },
+  issue: {
+    createMode: oneOf(['issue-first', 'direct'], { fallback: 'issue-first' }),
+    subagentModel: open,
+  },
+  provider: {
+    type: oneOf(['github', 'jira'], { fallback: 'github' }),
+    github: open,
+    jira: open,
+  },
+  docs: {
+    type: oneOf(['none', 'confluence'], { fallback: 'none' }),
+    confluence: open,
+  },
+};
+
+/** 토큰 자체를 담는 키 이름. 토큰을 담은 환경변수 이름(`tokenEnv`)은 허용한다. */
+const SECRET_KEY = /(token|password|passwd|secret|api[-_]?key|credentials?|private[-_]?key)$/i;
+const SECRET_VALUE = /^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/;
+
+function secretProblem(key, value) {
+  const filled = Array.isArray(value) ? value.length > 0
+    : isPlainObject(value) ? Object.keys(value).length > 0
+      : typeof value === 'string' ? value !== '' : typeof value === 'number';
+  if (filled && SECRET_KEY.test(key)) return 'credential 은 설정 파일에 쓰지 않는다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적는다';
+  if (typeof value === 'string' && SECRET_VALUE.test(value)) return 'GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다';
+  return null;
+}
+
+/**
+ * 스키마에 비춘 결과. errors 는 허용되지 않는 값과 credential, unknown 은 스키마에 없는 키 경로다.
+ * 미지 필드는 오류가 아니다. 저장할 때 그대로 남는다.
+ */
+export function checkSettings(settings) {
+  const errors = [];
+  const unknown = [];
+  const walk = (value, node, at) => {
+    for (const [key, child] of Object.entries(value)) {
+      const name = [...at, key].join('.');
+      const secret = secretProblem(key, child);
+      if (secret) errors.push({ path: name, code: 'SETTINGS_SECRET', message: secret, value: child });
+      const known = node !== undefined && Object.hasOwn(node, key);
+      if (node !== undefined && !known) unknown.push(name);
+      const spec = known ? node[key] : undefined;
+      if (spec instanceof Field) {
+        const problem = spec.problem(child);
+        if (problem) errors.push({ path: name, code: 'SETTINGS_INVALID', message: problem, value: child });
+      } else if (spec && child !== null && !isPlainObject(child)) {
+        errors.push({ path: name, code: 'SETTINGS_INVALID', message: `객체여야 한다. 받은 값: ${JSON.stringify(child)}`, value: child });
+      }
+      if (isPlainObject(child) || Array.isArray(child)) walk(child, spec instanceof Field || Array.isArray(child) ? undefined : spec, [...at, key]);
+    }
+  };
+  walk(settings, SETTINGS_SCHEMA, []);
+  return { errors, unknown };
+}
+
+/**
+ * 이번 쓰기가 새로 만든 오류만 막는다. 오류는 경로와 값이 함께 같아야 기존 것으로 본다.
+ * 사용자가 손으로 넣어 둔 기존 값 때문에 다른 키의 기록(check-cli 등)까지 멈추지 않게 한다.
+ * 새 미지 필드는 경고만 하고 저장한다.
+ */
+function assertWritable(file, previous, next) {
+  const before = checkSettings(previous);
+  const after = checkSettings(next);
+  const id = (e) => `${e.code} ${e.path} ${JSON.stringify(e.value)}`;
+  const seen = new Set(before.errors.map(id));
+  const added = after.errors.filter((e) => !seen.has(id(e)));
+  if (added.length) {
+    throw new SettingsError(added[0].code, file,
+      `${added.map((e) => `${e.path}: ${e.message}`).join('; ')}. 파일은 바꾸지 않았다.`);
+  }
+  const unknown = after.unknown.filter((name) => !before.unknown.includes(name));
+  if (unknown.length) console.error(`! ${file}: 스키마에 없는 키 ${unknown.join(', ')} — 그대로 저장했지만 플러그인은 읽지 않는다.`);
+}
+
+function fieldAt(key) {
+  const spec = key.split('.').reduce((node, part) => (node && !(node instanceof Field) && Object.hasOwn(node, part) ? node[part] : undefined), SETTINGS_SCHEMA);
+  return spec instanceof Field ? spec : null;
+}
+
+function valueAt(settings, key) {
+  return key.split('.').reduce((value, part) => (isPlainObject(value) ? value[part] : undefined), settings);
+}
+
+/**
+ * 설정 키 하나의 값을 우선순위대로 정한다: override → sources 순서(저장소, 사용자) → fallback.
+ * sources 는 [{ source, file, settings }]. 정책 키는 policy.safe 가 어느 곳에든 있으면 그 값이다.
+ * 기준 브랜치(git.baseBranch·git.defaultBaseBranch)는 detectBase 의 별도 순서를 따르므로 여기로 읽지 않는다.
+ */
+export function resolveSettingValue(key, { override, sources = [] } = {}) {
+  const spec = fieldAt(key);
+  if (!spec) throw new Error(`스키마에 없는 설정 키: ${key}`);
+  if (override != null) {
+    if (spec.policy && override !== spec.policy.safe) {
+      throw new SettingsError('SETTINGS_POLICY_OVERRIDE', 'override',
+        `${key} 는 보안·승인 정책 키라 실행 중 override 로 ${JSON.stringify(override)} 가 될 수 없다. 설정 파일에서 바꾼다.`);
+    }
+    const problem = spec.problem(override);
+    if (problem) throw new SettingsError('SETTINGS_INVALID', 'override', `${key}: ${problem}`);
+    return { value: override, source: 'override' };
+  }
+  const found = sources
+    .map((s) => ({ source: s.source, file: s.file, value: valueAt(s.settings, key) }))
+    .filter((s) => s.value != null);
+  for (const s of found) {
+    const problem = spec.problem(s.value);
+    if (problem) throw new SettingsError('SETTINGS_INVALID', s.file, `${key}: ${problem}`);
+  }
+  const chosen = (spec.policy && found.find((s) => s.value === spec.policy.safe)) || found[0];
+  return chosen ?? { value: spec.fallback, source: 'default' };
 }
 
 /**
