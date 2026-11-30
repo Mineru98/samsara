@@ -177,6 +177,8 @@ function writeFileAtomic(file, text) {
 function linkTarget(file) {
   let target = file;
   for (let hops = 0; hops < 40; hops += 1) {
+    const dir = realDir(path.dirname(target));
+    target = path.join(dir, path.basename(target));
     let link;
     try {
       link = fs.readlinkSync(target);
@@ -184,9 +186,19 @@ function linkTarget(file) {
       if (error.code === 'EINVAL' || error.code === 'ENOENT') return target;
       throw error;
     }
-    target = path.resolve(path.dirname(target), link);
+    target = path.resolve(dir, link);
   }
   throw new SettingsError('SETTINGS_SYMLINK_LOOP', file, '심볼릭 링크가 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.');
+}
+
+/** 상대 링크는 링크가 실제로 놓인 디렉터리 기준이라, 디렉터리 링크를 먼저 푼다. 아직 없는 디렉터리는 그대로 둔다. */
+function realDir(dir) {
+  try {
+    return fs.realpathSync(dir);
+  } catch (error) {
+    if (error.code === 'ENOENT') return dir;
+    throw error;
+  }
 }
 
 /** file 옆에 `.이름.<pid>.<난수>.tmp` 로 쓰고 fsync 한다. 기존 파일 권한을 이어받는다. */

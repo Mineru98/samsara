@@ -350,3 +350,16 @@ test('대상이 아직 없는 심볼릭 링크도 링크를 남기고 대상 파
   assert.equal(fs.lstatSync(s.user).isSymbolicLink(), true);
   assert.equal(json(real).worktree.layout, 'sibling');
 });
+
+test('디렉터리 링크 안의 상대 파일 링크도 실제 대상 파일을 갱신한다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  const conf = path.join(s.dir, 'dotfiles', 'conf');
+  const real = path.join(s.dir, 'dotfiles', 'data', 'settings.json');
+  fs.mkdirSync(conf, { recursive: true });
+  put(real, { worktree: { layout: 'children' } });
+  fs.symlinkSync(conf, path.join(s.home, '.issue'));
+  fs.symlinkSync('../data/settings.json', path.join(conf, 'settings.json'));
+  updateSettingsFile(s.user, { git: { defaultBaseBranch: 'main' } }, ...s.userLock);
+  assert.deepEqual([json(real).worktree.layout, json(real).git.defaultBaseBranch], ['children', 'main']);
+  assert.equal(fs.lstatSync(path.join(conf, 'settings.json')).isSymbolicLink(), true);
+});
