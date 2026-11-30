@@ -244,7 +244,8 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 ### merge tab 진행
 
 - MERGE 판정 이슈만 묶어 새 tab 을 연다. 이름 `#<N> #<M> merge: <각 이슈 요지>`, agent 이름 `merge-<N>-<M>`.
-- 첫 프롬프트는 사다리의 `PROMPT`(cc 는 `/issue-merge #<N> #<M>`, cx 는 `$issue-merge #<N> #<M>`, 번호 오름차순)다. `scripts/watch.sh --interval 15 merge-<N>-<M>` 으로 감시하고, 그동안 판정을 다시 돌릴 때는 `merge-candidates.py` 에 `--merging` 을 붙인다.
+- 첫 프롬프트는 사다리의 `PROMPT`(cc 는 `/issue-merge #<N> #<M>`, cx 는 `$issue-merge #<N> #<M>`, 번호는 의존 순서)다. `scripts/watch.sh --interval 15 merge-<N>-<M>` 으로 감시하고, 그동안 판정을 다시 돌릴 때는 `merge-candidates.py` 에 `--merging` 을 붙인다.
+- 의존 순서는 tab 을 열기 전에 `node ../issue-merge/scripts/issue-merge.mjs deps <N> <M> ...`(이 스킬 폴더 기준)의 `order` 에서 `merge_issues` 만 남긴 순서다. 의존이 없으면 번호 오름차순과 같다. exit 2(`cycles`·`missing`·`unknown`)면 tab 을 열지 않고 사용자에게 묻는다. 최종 순서는 issue-merge 계획과 일괄 승인이 정한다.
 - issue-merge 3단계 "후보 확정" 질문은 오케스트레이터가 답한다. tab 이 고른 대상이 `merge_issues` 와 정확히 같으면 "이대로 진행". preflight 가 이 질문 뒤에 돌더라도 충돌은 6단계 일괄 승인에서 다시 걸러지므로 기다리지 않는다(실측: #64 #66 #67 #70 #71). 다르면 "일부 제외" 로 판정 밖 이슈를 빼거나, 판정 대상이 빠졌으면 사용자에게 알린다(실측: #68 #82, tab 도 #55 를 스스로 뺐다).
 - issue-merge 6단계 일괄 승인 질문("위 표의 head 로 N개를 순서대로 merge 할까요?" · 전부 승인 / 일부만 승인 / 중단)도 오케스트레이터가 답한다. 답하기 전에 표의 PR 전부를 하나씩 직접 확인한다:
   PR 이 `merge_issues` 에 있음 · 표의 head SHA(짧은 SHA, 접두 일치) = `gh pr view` 의 headRefOid = 워크트리 HEAD · `MERGEABLE`+`CLEAN` · 표의 preflight 가 `clean`/`resolved`, CI 가 `success`/`none`, critic 이 `proceed` · tab 이 보고한 사전 통합 테스트 통과.
