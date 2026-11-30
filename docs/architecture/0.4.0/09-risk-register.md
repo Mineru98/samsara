@@ -6,7 +6,7 @@
 
 | ID | 위험 | 분류 | 가능성 | 영향 | 근거 | 완화 | 담당 이슈 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| R-01 | 설치된 플러그인에서 ontology guard 가 꺼져 있다. `ajv` 가 없어서 `gateAction` 이 `ok:true, skipped:true` 를 돌려준다. 증거 완결성, 선행 이슈 완료 같은 착수·merge 조건을 검사하지 않고 통과한다 | security-risk | 높음 (실측: v0.3.15 캐시에 `node_modules` 없음) | 높음 | 07 D, 7.2 표 "Ontology guard" | fail-closed 로 바꾸거나, guard 가 꺼졌다는 사실을 출력과 phase observedFacts 에 드러낸다. 플러그인 배포에 Ajv 를 포함한다 | #206, #196 (후속 등록 후보) |
+| R-01 | 설치된 플러그인에서 ontology guard 가 꺼져 있다. `ajv` 가 없어서 `gateAction` 이 `ok:true, skipped:true` 를 돌려준다. 증거 완결성, 선행 이슈 완료 같은 착수·merge 조건을 검사하지 않고 통과한다 | security-risk | 높음 (실측: v0.3.15 캐시에 `node_modules` 없음) | 높음 | 07 D, 7.2 표 "Ontology guard" | fail-closed 로 바꾸거나, guard 가 꺼졌다는 사실을 출력과 phase observedFacts 에 드러낸다. 플러그인 배포에 Ajv 를 포함한다 | #261, #206 |
 | R-02 | 실행 하위 명령(`merge`, `close`, `cleanup`, `resolve --push`)을 직접 호출하면 phase 의 승인·checkpoint 검사가 빠진다 | security-risk | 중간 (에이전트가 SKILL.md 순서를 벗어날 때) | 높음 (원격 merge, 이슈 종료, 브랜치 삭제) | 07 D | 실행 명령이 승인 레코드를 받아 실행 시점에 재검증한다(설계 11장) | #206 |
 | R-03 | `merge-candidates.py` 에서 `git worktree list`·`git status`·`rev-parse` 가 실패하면 로컬 검사가 빠지고 MERGE 로 판정된다. push 안 된 커밋이 빠진 채 merge 될 수 있다 | existing-defect | 낮음 | 높음 | 07 G ① | 조회 실패를 `unknown` → HOLD 로 바꾼다. 회귀 테스트를 추가한다 | #215 |
 | R-04 | check 가 0개인 PR 을 `merge-candidates.py` 는 MERGE 로, `ciGate` 는 ask/hold 로 본다. 두 판정기가 다르다 | existing-defect | 중간 | 중간 | 07 G ② | 판정 규칙을 하나로 합친다 | #215 |
@@ -18,7 +18,7 @@
 | R-10 | 공통 모듈 drift 검사가 `issue-common.mjs` 의 일부 블록만 본다. 나머지 7종 사본은 조용히 갈라질 수 있다 | requires-hardening | 중간 | 중간 | 07 C | 전체 파일 비교 또는 단일 원본 | #196 |
 | R-11 | merge 단계가 `review.json` 을 검사하지 않는다. 리뷰 뒤에 코드 커밋을 추가해도 merge 가 막히지 않는다 | partially-implemented | 중간 | 중간 | 07 E | merge 사전 검사에 `issue-review check` 를 넣는다. merge 커밋 처리 규칙이 함께 필요하다 | #213 |
 | R-12 | 새 워크트리에 `tools/issue-ontology/node_modules` 가 없다. ontology 테스트 3건이 실패하고 guard 가 꺼진다 | compatibility-risk | 높음 (기준선에서 재현) | 낮음 (테스트) / R-01 과 같음 (런타임) | 08 실패 3건 | 워크트리 생성 후 설치를 안내하거나, Ajv 없이 동작하는 검증으로 바꾼다 | #195, #196 |
-| R-13 | 이슈 번호 정규식 세 개가 다르다. `guard` 는 `worktree-cc-20260726-044434` 같은 이름을 통과시키고, `inferIssue` 는 번호를 못 찾는다 | existing-defect | 낮음 | 중간 (이슈 없이 커밋 허용, end/merge 에서 이슈 추론 실패) | 7.2 표 "Issue Number Inference" | 정규식을 하나로 합친다 | 후속 등록 후보 |
+| R-13 | 이슈 번호 정규식 세 개가 다르다. `guard` 는 `worktree-cc-20260726-044434` 같은 이름을 통과시키고, `inferIssue` 는 번호를 못 찾는다 | existing-defect | 낮음 | 중간 (이슈 없이 커밋 허용, end/merge 에서 이슈 추론 실패) | 7.2 표 "Issue Number Inference" | 정규식을 하나로 합친다 | #260 |
 | R-14 | 저장소 설정 위치를 세 방식으로 계산한다(첫 worktree, common dir, toplevel). issue-version 은 워크트리에서 다른 파일을 읽는다 | requires-refactoring | 중간 | 낮음 | 07 F | 위치 해석 함수 하나로 통일 | #204 |
 | R-15 | `evidence-mirror` 가 원격 base 브랜치에 직접 push 한다. 보호 규칙이 없는 저장소에서는 리뷰 없이 base 가 바뀐다 | intentional-contract (위험 수용) | 높음 (설계상 매번) | 낮음 (`.issue/<n>/evidence/` 만 바뀜) | 03 실행 지도 | 현재 계약을 유지한다. 증거 외 파일이 섞이지 않는지 검사를 보강할 수 있다 | - |
 | R-16 | `close` 는 라벨, 코멘트, close 를 차례로 실행한다. 중간에 멈추면 `status:close` 라벨만 붙은 열린 이슈가 남고, `isIssueDone` 은 이것을 "끝남" 으로 본다. 후속 이슈의 착수가 열린다 | existing-defect | 낮음 | 중간 | 03 원자성 표 | 상태 재조정에서 라벨과 state 불일치를 잡는다 | #205, #216 |

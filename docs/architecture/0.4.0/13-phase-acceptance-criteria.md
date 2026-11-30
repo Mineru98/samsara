@@ -25,7 +25,7 @@
 | 백로그 의존 관계에 cycle 이 없다 | `node .issue/194/evidence/after/backlog-dag-check.mjs docs/architecture/0.4.0/12-backlog.md` exit 0 | 이 문서 묶음 |
 | 코드·설정·원격 상태를 바꾸지 않았다 | `git diff --name-only origin/main...HEAD` 가 `docs/architecture/0.4.0/` 와 `.issue/194/evidence/` 만 보인다 | 이 문서 묶음 |
 
-## Phase 1A Native Git Foundation (#195, #196, #198, #199)
+## Phase 1A Native Git Foundation (#195, #196, #198, #199, #260)
 
 Gate: Worktrunk 없이 기존 SAMSARA 가 정상 동작한다.
 
@@ -36,9 +36,10 @@ Gate: Worktrunk 없이 기존 SAMSARA 가 정상 동작한다.
 | dry-run 이 아무 파일도 바꾸지 않는다 | 07 B 의 다섯 시나리오에서 `git status --porcelain --ignored`, HOME 파일 목록이 실행 전후로 같다 | #198, R-09 |
 | dry-run 계획과 실제 실행이 같다 | 같은 입력으로 `planWorktree()` 결과와 실제 생성 결과(경로, 브랜치, 생성 모드)를 비교하는 테스트 | #199 |
 | Native Provider 가 기존 계약을 지킨다 | `WORKTREE_PATH`, `WORKTREE_DISPLAY`, `BRANCH`, exit 2/5 를 고정하는 회귀 테스트 통과. `issue-start-base.test.mjs` 8건 통과 | #199, R-20 |
+| 이슈 번호 추론 정규식이 하나다 | `guard`, `inferIssue`, `merge-candidates.py` 가 같은 브랜치 목록에서 같은 결과를 낸다(07 7.2 반례 `worktree-cc-20260726-044434` 포함) | #260, R-13 |
 | 필수 CLI 점검이 버전과 누락을 보고한다 | git, node, gh 가 없거나 낮은 버전일 때 점검 결과가 실패를 보고한다 | #195 |
 
-## Phase 1B Safe Execution Foundation (#202, #203, #204, #205, #206)
+## Phase 1B Safe Execution Foundation (#202, #203, #204, #205, #206, #261, #262)
 
 Gate: 부분 실행 실패, 중복 실행, 프로세스 중단에서 사용자 데이터가 보존된다.
 
@@ -50,9 +51,10 @@ Gate: 부분 실행 실패, 중복 실행, 프로세스 중단에서 사용자 �
 | journal 이 작업 의도와 단계를 기록하고 정본을 대신하지 않는다 | journal 을 지워도 재실행이 같은 결과를 낸다 | #203, ADR-005 |
 | 중단된 작업이 재조정된다 | `worktree`, `evidence-mirror --push`, `close`, `cleanup` 중간에 프로세스를 죽이고 재실행하면 같은 최종 상태가 된다. 라벨만 `status:close` 인 열린 이슈를 재조정이 잡는다 | #205, R-16 |
 | 실행 명령이 실행 시점에 승인과 상태를 재검증한다 | phase 없이 `merge`, `close`, `cleanup`, `resolve --push` 를 직접 호출하면 held 된다. 승인 뒤 head 가 바뀌면 held 된다 | #206, R-02, ADR-008 |
-| ontology guard 가 꺼져 있으면 그 사실이 드러난다 | `ajv` 없이 `gateAction` 을 부르면 실패하거나 skip 사실이 출력과 phase observedFacts 에 나온다 | #206, R-01 |
+| ontology guard 가 꺼져 있으면 그 사실이 드러난다 | `ajv` 없이 `gateAction` 을 부르면 실패하거나 skip 사실이 출력과 phase observedFacts 에 나온다. 설치된 플러그인에 검증기가 포함된다 | #261, #206, R-01 |
+| 설정 스키마와 우선순위가 정해진다 | provider mode(`native`/`worktrunk`/`auto`) 와 0.3.x 설정 키(`merge.autoProceed`, `merge.noCi`)가 같은 스키마로 검증되고 기존 파일이 그대로 읽힌다 | #262 |
 
-## Phase 1C Worktrunk Integration (#207, #208, #210)
+## Phase 1C Worktrunk Integration (#207, #208, #210, #263)
 
 Gate: Native/Worktrunk Provider 가 기존 SAMSARA 계약을 똑같이 만족한다.
 
@@ -64,6 +66,7 @@ Gate: Native/Worktrunk Provider 가 기존 SAMSARA 계약을 똑같이 만족한
 | 실행 뒤 postcondition 을 git 으로 다시 확인한다 | `wt remove` 반환 직후 `git worktree list --porcelain` 으로 제거를 확인한다 | #210, R-23 |
 | cleanup 이 실제 실행 전에 `cleanupFacts` 를 다시 평가하고 증거를 보존한다 | 열린 이슈, 현재 워크트리, SHA URL 참조에서 실제 cleanup 이 멈춘다. `evidence/issue-*` 는 남는다 | #208, R-05, R-06 |
 | Worktrunk 가 없어도 Phase 1A 조건이 그대로 통과한다 | Phase 1A 표 재실행 | ADR-001 |
+| 병렬 워크트리 10개와 중단 복구를 통합 검증한다(설계 32.1) | 같은 저장소에서 워크트리 10개를 동시에 만들고 지운다. 중간 종료 뒤 재조정이 같은 상태로 수렴한다 | #263 |
 
 ## Phase 2 Workflow Intelligence (#209, #211~#217, #256, #257, #259)
 
@@ -93,11 +96,11 @@ Gate: 실제 사용자 요구와 운영상 필요가 확인된다. 별도 승인
 | stacked branch 는 기본 비활성이고 미리보기만 한다 | 설정 없이 실행하면 아무것도 바꾸지 않는다 | #222, ADR-015 |
 | 통합 status 가 의존 관계를 포함한다 | 선행 미완료 이슈가 blocked 로 보인다 | #223 |
 
-## Phase 4 Hardening (#218, #219, #220)
+## Phase 4 Hardening (#218, #219, #220, #264)
 
 | 조건 | 확인 방법 | 관련 |
 | --- | --- | --- |
 | Worktrunk 도입 효과를 수치로 설명한다 | native 대비 생성·제거 시간, 같은 기계, 반복 측정, 한계 요인 설명(설계 29장) | #218 |
 | 0.4.0 이 늘린 복잡도를 점검했다 | 새 모듈·옵션마다 사용처와 삭제 가능성 검토. 정책 중복 제거 확인([10](10-to-be-architecture.md) 마지막 표) | #219 |
 | 사용자 문서와 이관 가이드가 있다 | 설정 위치 변경, provider 설정, 승인 흐름 변경을 문서로 설명 | #220 |
-| 설계 32.1 DoD 의 "최소 10개 병렬 Worktree" 와 Security Test | 담당 이슈가 없다([12](12-backlog.md) "대응되지 않은 설계 백로그" GIT-33, GIT-34). 착수 전 등록 여부 결정 | 미배정 |
+| 배포 형태와 보안을 통합 검증한다(설계 32.1 Security Test) | 스킬 단독 설치, 설치된 플러그인에서 ontology guard 동작, 명령 주입·경로 검사 테스트 | #264 |

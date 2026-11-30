@@ -201,7 +201,7 @@
 | Worktree 생성 및 재사용 | A 참고 | requires-refactoring | #199 |
 | Worktree Layout / 경로 결정 | `resolveWorktreePath`, `getWorktreeLayout` | implemented | - |
 | Branch Naming | `<prefix>/<n>-<slug>` | implemented | - |
-| Issue Number Inference | 정규식이 세 개다. `inferIssue` `/(?:^|[/_])(\d{1,6})(?:[-_/]|$)/` (`issue-common.mjs:545`), `guard` `branchHasIssueNumber` `/(?:^|[/_-])\d{1,6}(?:[/_-]|$)/` (`issue-start.mjs:447`), `merge-candidates.py:19` `[a-z]+/(\d+)-`. `guard` 는 `-` 앞자리를 허용해서 `worktree-cc-20260726-044434` 같은 이름을 통과시킨다. `inferIssue` 는 같은 이름에서 번호를 찾지 못한다 | requires-hardening (existing-defect) | 후속 등록 후보 |
+| Issue Number Inference | 정규식이 세 개다. `inferIssue` `/(?:^|[/_])(\d{1,6})(?:[-_/]|$)/` (`issue-common.mjs:545`), `guard` `branchHasIssueNumber` `/(?:^|[/_-])\d{1,6}(?:[/_-]|$)/` (`issue-start.mjs:447`), `merge-candidates.py:19` `[a-z]+/(\d+)-`. `guard` 는 `-` 앞자리를 허용해서 `worktree-cc-20260726-044434` 같은 이름을 통과시킨다. `inferIssue` 는 같은 이름에서 번호를 찾지 못한다 | requires-hardening (existing-defect) | #260 |
 | Issue Dependency | `predecessorNumbers` (`issue-common.mjs:475`), `isIssueDone`. `watchdog.sh:172-181` 은 awk/grep 으로 다른 형식 규칙을 쓴다 | partially-implemented | #221 |
 | 작업 착수 제한 | `readyFact` (`issue-start.mjs:112`) → `gateAction('start')`. 선행 이슈 조회에 실패하면 판정을 생략하고(`readyChecked:false`), ontology 를 쓸 수 없으면 통과한다(D 참고) | requires-hardening | #206 |
 | Settings 저장 및 Migration | F 참고 | requires-hardening | #204 |
@@ -219,17 +219,17 @@
 | Shared Module 배포 | C 참고. 스킬 단독 설치 원칙을 `issue-version.mjs:7` 이 어긴다 | requires-hardening | #196 |
 | Capability Bundle | `build-phase-capability-bundle.mjs --check` (closure 43개 sha256). 런타임에서 검증하는 코드는 없고, 테스트와 수동 실행으로만 강제된다 | partially-implemented | #196 |
 | Phase Contract Validation | `issue-phase-contract.mjs` 의 envelope 불변식, 정규 JSON | implemented | - |
-| Ontology guard | `gateAction` 은 Ajv 나 island 가 없으면 `ok:true, skipped:true` 를 돌려준다(fail-open). 설치된 플러그인 v0.3.15 에는 `node_modules` 가 없다 | security-risk → requires-hardening | #206 (후속 등록 후보) |
+| Ontology guard | `gateAction` 은 Ajv 나 island 가 없으면 `ok:true, skipped:true` 를 돌려준다(fail-open). 설치된 플러그인 v0.3.15 에는 `node_modules` 가 없다 | security-risk → requires-hardening | #261, #206 |
 | Operation Journal / Lock / Recovery | 없다 | new-feature | #203, #202, #205 |
 | Worktrunk Provider | 없다 | external-delegation | #207, #210 |
 | Parallel Branch Workspace | 없다. 설계 6장 제외 대상이다 | deprecated-or-unnecessary | - |
 
 ## 완료 기준과 무관해서 후속으로 남길 개선
 
-아래는 A~H 조사 중에 나온 발견 중 기존 0.4.0 이슈가 덮지 않는 것이다. Phase 0 은 원격 이슈를 만들지 않으므로 목록으로만 남긴다.
+아래는 A~H 조사 중에 나온 발견 중 처음 분석 때 기존 0.4.0 이슈가 덮지 않던 것이다. Phase 0 은 원격 이슈를 만들지 않으므로 목록으로 남겼고, 그 뒤 1~4 는 #260·#261 로 등록됐다. 5 는 아직 등록되지 않았다.
 
-1. 이슈 번호 추론 정규식 세 개의 불일치(`guard` 가 `-` 앞자리 허용).
-2. `issue-tracker.mjs` 머리 주석과 `provider-settings.md` 가 없는 파일(`tools/issue-tracker.mjs`, `scripts/sync-shared.sh`, `scripts/test-tracker.mjs`)을 가리킨다.
-3. `agents/yamato-merge-resolver.toml` 에 `model` 줄이 없다(다른 toml 3개는 있다).
-4. ontology guard 의 fail-open 과 설치된 플러그인의 `node_modules` 부재. #206 의 범위에 넣거나 별도로 등록한다.
+1. 이슈 번호 추론 정규식 세 개의 불일치(`guard` 가 `-` 앞자리 허용). → #260
+2. `issue-tracker.mjs` 머리 주석과 `provider-settings.md` 가 없는 파일(`tools/issue-tracker.mjs`, `scripts/sync-shared.sh`, `scripts/test-tracker.mjs`)을 가리킨다. → #260
+3. `agents/yamato-merge-resolver.toml` 에 `model` 줄이 없다(다른 toml 3개는 있다). → #260
+4. ontology guard 의 fail-open 과 설치된 플러그인의 `node_modules` 부재. #206 의 범위에 넣거나 별도로 등록한다. → #261
 5. `merge-candidates.py` 와 `gh-env.{sh,ps1,py,mjs}` 에 테스트가 없다.
