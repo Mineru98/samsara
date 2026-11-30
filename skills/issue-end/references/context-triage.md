@@ -16,7 +16,7 @@ isPrivate         true 면 raw URL 이 <img> 로 렌더링되지 않는다 → 7
 dirty             커밋되지 않은 변경 개수
 upstream/ahead    push 필요 여부
 evidence          before/after 개수, comment.md 유무, 파일 목록
-evidenceComplete  before 와 after 가 모두 존재하는지
+evidenceComplete  before·after 가 둘 다 있거나, 둘 다 없고 comment.md 만 있는지 (ontology-guard·issue-merge 와 같은 판정)
 evidencePublished 로컬 증거가 원격 게시본과 같은지
 evidencePublishedRef 일치하는 기본/폴백 브랜치
 evidencePublication ref별 누락·변경 파일

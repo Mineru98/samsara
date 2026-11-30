@@ -1,0 +1,66 @@
+# after — e8b57d7 (feat/202-repo-issue-worktree-lock), node v24.22.1, Linux 7.0.0-1019-nvidia
+
+$ node --test tools/shared/issue-lock.test.mjs
+▶ repository identity
+  ✔ linked worktree and subdirectory share the identity, a bare repo has its own (28.138899ms)
+  ✔ repository locks live under <git-common-dir>/samsara/locks, user settings lock under home (17.857869ms)
+✔ repository identity (46.544193ms)
+▶ T52 same repository through linked worktrees
+  ✔ simultaneous requests from two linked worktrees: exactly one acquires (1546.634967ms)
+  ✔ a lock held from the main checkout blocks the same scope from the linked worktree (427.259672ms)
+✔ T52 same repository through linked worktrees (1974.395149ms)
+▶ T69 separate clones
+  ✔ two clones of one origin do not block each other (72.804601ms)
+✔ T69 separate clones (73.131203ms)
+▶ T27 T28 owner liveness
+  ✔ T27 a lock whose owner process was killed is reclaimed (73.210325ms)
+  ✔ T27 several processes reclaiming the same dead lock: exactly one acquires (1593.159122ms)
+  ✔ T28 a lock held by a live owner is never force-released (368.478089ms)
+  ✔ an owner that exits inside the callback still releases (61.496932ms)
+✔ T27 T28 owner liveness (2097.057849ms)
+▶ T53 PID reuse and surviving children
+  ✔ a live PID that started at a different time is treated as a reused PID and reclaimed (68.274805ms)
+  ✔ a dead owner whose child is still running is not reclaimed until the child ends (383.133862ms)
+✔ T53 PID reuse and surviving children (451.706996ms)
+▶ owners that cannot be verified
+  ✔ a lock from another host is held as LOCK_OWNER_UNKNOWN even when its PID is gone (246.494519ms)
+  ✔ an unreadable owner record is held as LOCK_OWNER_UNKNOWN and left in place (120.491213ms)
+✔ owners that cannot be verified (367.168026ms)
+▶ timeout, ordering and release
+  ✔ timeout returns a structured LOCK_TIMEOUT error (309.624359ms)
+  ✔ nested acquisition must follow the canonical order (28.115582ms)
+  ✔ issue ids are ordered numerically, so issue 10 nests inside issue 9 (19.954183ms)
+  ✔ a timeout on a later key gives back the keys already taken (283.997131ms)
+  ✔ unrelated async callbacks running side by side are not ordering violations (50.160143ms)
+  ✔ a worktree path names one lock before and after it exists, through symlinks and relative to cwd (20.948738ms)
+  ✔ the owner token is not handed to processes started after the last release (18.94617ms)
+  ✔ release refuses to delete a lock someone else now owns (16.826621ms)
+  ✔ global-user-settings lock lives under the given home and needs no repository (0.25748ms)
+  ✔ an async callback keeps the lock until it settles (36.206707ms)
+✔ timeout, ordering and release (785.718046ms)
+ℹ tests 23
+ℹ suites 7
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5870.637193
+
+$ for i in 1..10: node --test tools/shared/issue-lock.test.mjs (반복 안정성)
+failed runs: 0/10
+
+$ node scripts/build-shared-modules.mjs --check
+shared modules: 8 sources, 30 copies match
+
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 53/53 match
+capability bundle: 3 copies match
+
+$ node --test scripts/*.test.mjs
+ℹ tests 27
+ℹ pass 27
+ℹ fail 0
+
+$ find /tmp -maxdepth 1 -name "samsara-lock-*" | wc -l  (임시 저장소 정리 확인)
+0

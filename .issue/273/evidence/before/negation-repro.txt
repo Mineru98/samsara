@@ -1,0 +1,18 @@
+조건: children 배치, 루트 .gitignore 에 .issue 블록 없음, .issue/worktrees/.gitignore = "!*"
+
+[dry-run]  exit=0
+  (dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.
+    브랜치 : fix/902-x (신규, origin/main 기준)
+    워크트리: /tmp/issue-273-repro-GYnGr4/repo/.issue/worktrees/902-x
+  
+  (dry-run) 아무것도 생성하지 않았다.
+  WORKTREE_PATH=/tmp/issue-273-repro-GYnGr4/repo/.issue/worktrees/902-x
+  WORKTREE_DISPLAY=.issue/worktrees/902-x
+  BRANCH=fix/902-x
+  전후 파일·ref·홈 설정 동일: true
+
+[실제 실행] exit=1
+  ERROR: children 배치인데 .issue/worktrees/902-x/.git 가 무시되지 않습니다.
+    .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.
+
+판정 일치(dry-run 성공 여부 == 실제 실행 성공 여부): false

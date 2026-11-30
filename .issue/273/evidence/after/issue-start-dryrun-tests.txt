@@ -1,0 +1,18 @@
+✔ dry-run 은 기본 브랜치가 기록되지 않은 저장소에서 파일·ref·홈 설정을 바꾸지 않는다 (196.46019ms)
+✔ dry-run 은 children 배치이고 .gitignore 에 .issue 블록이 없는 저장소에서 파일·ref·홈 설정을 바꾸지 않는다 (233.975106ms)
+✔ dry-run 은 legacy 설정만 있는 홈 디렉터리에서 파일·ref·홈 설정을 바꾸지 않는다 (200.160705ms)
+✔ 블록 없는 children 배치에서 하위 .gitignore negation 이 있으면 dry-run 도 실제 실행처럼 실패한다 (164.528623ms)
+✔ 루트 .gitignore 가 심볼릭 링크면 dry-run 은 링크 대상을 고치지 않고 실제 실행과 같은 판정을 낸다 (176.347563ms)
+✔ .issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다 (157.503353ms)
+✔ 실제 실행은 기본 브랜치를 .issue/settings.json 에 기록한다 (120.510509ms)
+✔ 실제 실행은 children 배치에서 .gitignore 에 .issue 블록을 추가한다 (149.014135ms)
+✔ 실제 실행은 legacy 홈 설정을 ~/.issue 로 옮긴다 (138.591891ms)
+✔ dry-run 이 알려 준 경로·브랜치로 실제 실행이 워크트리를 만든다 (178.191142ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1761.63861

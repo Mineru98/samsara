@@ -21,15 +21,21 @@ const AFFECTED_HEADING = /^#{1,6}\s*영향\s*범위/;
 
 /**
  * 한 줄에서 백틱으로 감싼 저장소 경로를 뽑는다.
- * `/` 가 없는 토큰(명령·식별자), URL, glob·중괄호, 홈·절대 경로, 옵션은 경로로 보지 않는다.
+ * `/` 가 없는 토큰은 확장자와 관계없이 루트 파일로 받는다(`README.md`, `Makefile`, `LICENSE`).
+ * 식별자도 함께 들어오지만 실제 파일과 이름이 같을 때만 분류·기준 브랜치 판정에 쓰인다.
+ * glob(`*`, `**`, `?`, `{a,b}`)은 그대로 두고 분류할 때 `within` 이 해석한다.
+ * 공백이 든 명령, URL, 홈·절대 경로, 옵션은 경로로 보지 않는다.
  * `path:line`, `path#L10`, `path::fn` 은 위치 표시를 뗀다.
  */
+const ROOT_FILE = /^[\w.*?{},-]*\w[\w.*?{},-]*$/;
+const GLOB = /[*?{}]/;
+
 function pathTokens(line) {
   const paths = [];
   for (const [, raw] of line.matchAll(/`([^`\s]+)`/g)) {
-    if (!raw.includes('/') || /^[a-z]+:\/\//i.test(raw) || /[*?{}]/.test(raw) || /^[~/-]/.test(raw)) continue;
+    if (/^[a-z]+:\/\//i.test(raw) || /^[~/-]/.test(raw)) continue;
     const token = raw.replace(/(::|#).*$/, '').replace(/(:\d+)+(-\d+)?$/, '').replace(/^\.\//, '').replace(/\/+$/, '');
-    if (token.includes('/')) paths.push(token);
+    if (token.includes('/') || ROOT_FILE.test(token)) paths.push(token);
   }
   return paths;
 }
@@ -55,7 +61,8 @@ export function affectedPaths(body) {
 }
 
 function mentionedPaths(text) {
-  const paths = String(text ?? '').split(/\r?\n/).flatMap(pathTokens).filter((p) => !/[<>]/.test(p));
+  const paths = String(text ?? '').split(/\r?\n/).flatMap(pathTokens)
+    .filter((p) => p.includes('/') && !GLOB.test(p) && !/[<>]/.test(p));
   return [...new Set(paths)];
 }
 
@@ -105,7 +112,79 @@ export function scopeBasis(root, issue) {
 
 const NEEDS_APPROVAL = new Set(['out-of-scope', 'unknown', 'sensitive', 'generated', 'configuration']);
 
-const within = (file, p) => file === p || file.startsWith(`${p}/`);
+/** 펼친 패턴이 이보다 많으면 펼치지 않고 글자 그대로 맞춘다. 선택지 수가 그룹마다 곱해지기 때문이다. */
+const MAX_EXPANDED = 256;
+
+/** `{a,b}` 를 `out` 에 펼친다. 닫히지 않은 `{` 는 글자 그대로 두고, MAX_EXPANDED 를 넘으면 멈춘다. */
+function expandBraces(glob, out) {
+  let depth = 0;
+  let open = -1;
+  const commas = [];
+  for (let i = 0; i < glob.length; i += 1) {
+    if (glob[i] === '{') { if (depth === 0) open = i; depth += 1; }
+    else if (glob[i] === ',' && depth === 1) commas.push(i);
+    else if (glob[i] === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0) {
+        const cuts = [open, ...commas, i];
+        for (let k = 1; k < cuts.length && out.length <= MAX_EXPANDED; k += 1) {
+          expandBraces(glob.slice(0, open) + glob.slice(cuts[k - 1] + 1, cuts[k]) + glob.slice(i + 1), out);
+        }
+        return out;
+      }
+    }
+  }
+  out.push(glob);
+  return out;
+}
+
+const expandedGlobs = new Map();
+
+function globsOf(p) {
+  if (!expandedGlobs.has(p)) {
+    const globs = expandBraces(p, []);
+    expandedGlobs.set(p, (globs.length > MAX_EXPANDED ? [p] : globs).map((glob) => glob.split('/')));
+  }
+  return expandedGlobs.get(p);
+}
+
+/** 경로 조각 하나를 `*`·`?` 로 맞춘다. 마지막 `*` 로만 되돌아가므로 길이에 비례해 끝난다. */
+function matchSegment(pattern, text) {
+  let p = 0;
+  let t = 0;
+  let star = -1;
+  let mark = 0;
+  while (t < text.length) {
+    if (p < pattern.length && (pattern[p] === '?' || pattern[p] === text[t])) { p += 1; t += 1; }
+    else if (p < pattern.length && pattern[p] === '*') { star = p; mark = t; p += 1; }
+    else if (star !== -1) { p = star + 1; mark += 1; t = mark; }
+    else return false;
+  }
+  while (pattern[p] === '*') p += 1;
+  return p === pattern.length;
+}
+
+/** glob 조각 목록이 경로 조각의 앞부분과 맞는지 본다. `**` 는 0개 이상의 조각이다. 뒤에 남은 조각은 그 디렉터리 안이다. */
+function matchGlob(parts, segments) {
+  let states = new Set([0]);
+  for (const part of parts) {
+    const next = new Set();
+    for (const j of states) {
+      if (part === '**') for (let k = j; k <= segments.length; k += 1) next.add(k);
+      else if (j < segments.length && matchSegment(part, segments[j])) next.add(j + 1);
+    }
+    if (!next.size) return false;
+    states = next;
+  }
+  return true;
+}
+
+/** 경로가 범위 항목 안에 있는지 본다. 항목은 파일·디렉터리 경로 또는 glob 이다. */
+function within(file, p) {
+  if (!GLOB.test(p)) return file === p || file.startsWith(`${p}/`);
+  const segments = file.split('/');
+  return globsOf(p).some((parts) => matchGlob(parts, segments));
+}
 
 function isSensitivePath(file) {
   const base = file.split('/').pop();
@@ -239,6 +318,21 @@ const BUILTIN_SCOPE = `추가된 줄에 대한 내장 패턴 ${SECRET_RULES.leng
 const SECRET_SEVERITY = ['clean-within-scanner-scope', 'scanner-unavailable', 'unknown', 'suspected-secret', 'confirmed-policy-violation'];
 const worse = (a, b) => (SECRET_SEVERITY.indexOf(a) >= SECRET_SEVERITY.indexOf(b) ? a : b);
 
+const C_ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+
+/** git 이 `"b/a\"b.js"` 처럼 C 방식으로 감싼 경로를 푼다. 감싸지 않은 경로는 그대로 둔다. */
+function unquoteGitPath(text) {
+  if (!text.startsWith('"') || !text.endsWith('"')) return text;
+  const parts = text.slice(1, -1).split(/(\\(?:[0-7]{3}|.))/).map((part) => {
+    if (!part.startsWith('\\') || part.length === 1) return Buffer.from(part);
+    const code = part.slice(1);
+    return Buffer.from([/^[0-7]{3}$/.test(code) ? parseInt(code, 8) : C_ESCAPES[code] ?? code.charCodeAt(0)]);
+  });
+  return Buffer.concat(parts).toString('utf8');
+}
+
+const diffPath = (text) => unquoteGitPath(text).replace(/^b\//, '');
+
 /** `git diff -U0` 의 추가된 줄에서 패턴을 찾는다. 찾은 값은 돌려주지 않는다. */
 export function scanDiff(diff) {
   const findings = [];
@@ -249,9 +343,9 @@ export function scanDiff(diff) {
   for (const text of diff.split('\n')) {
     if (text.startsWith('diff --git ')) { header = true; file = null; continue; }
     if (header) {
-      if (text.startsWith('+++ ')) file = text === '+++ /dev/null' ? null : text.slice(4).replace(/^b\//, '').replace(/\t$/, '');
-      const bin = text.match(/^Binary files .* and b\/(.+) differ$/);
-      if (bin) binary.push(bin[1]);
+      if (text.startsWith('+++ ')) file = text === '+++ /dev/null' ? null : diffPath(text.slice(4).replace(/\t$/, ''));
+      const bin = text.match(/^Binary files .* and ("b\/(?:[^"\\]|\\.)*"|b\/.+) differ$/);
+      if (bin) binary.push(diffPath(bin[1]));
     }
     const hunk = text.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
     if (hunk) { header = false; line = Number(hunk[1]); continue; }
@@ -354,9 +448,12 @@ export function scanSecrets(root, { source, base, scanner = 'auto', changes }) {
 export function commitCheck({ root, issue, source, base, scanner = 'auto' }) {
   const changes = listChanges(root, source, base);
   const basis = scopeBasis(root, issue);
-  const entries = changes.map((c) => ({
-    path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}), ...classifyPath(c.path, basis),
-  }));
+  const entries = changes.map((c) => {
+    const entry = { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}), ...classifyPath(c.path, basis) };
+    if (c.change !== 'R') return entry;
+    const from = classifyPath(c.from, basis);
+    return { ...entry, fromClassification: from, requiresApproval: entry.requiresApproval || from.requiresApproval };
+  });
   const secrets = scanSecrets(root, { source, base, scanner, changes });
   return {
     issue: basis.issue,
