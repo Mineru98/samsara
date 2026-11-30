@@ -1,0 +1,12 @@
+✔ PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾고 종류 칸을 맞춘다 (192.309132ms)
+✔ 리뷰는 PR 수와 무관하게 GraphQL 로 받고, 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다 (190.391651ms)
+✔ --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다 (273.168867ms)
+✔ --repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 gh 를 부르지 않는다 (91.374872ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 777.355285
