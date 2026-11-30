@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 260,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "69512de9f1d3e057c6ae757218f494a7052c6dd4",
+  "reviewedSha": "e352d3f141f3dc5c4b48ebd10f615772fd65e06d",
+  "coverage": {
+    "total_files": 22,
+    "reviewed_files": 22,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-docs.mjs",
+      "start_line": 1,
+      "end_line": 3,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(이전 지적 (b), 미해결) 새 머리 주석은 skills/issue-{create,end,merge,start}/scripts/issue-docs.mjs 가 '4 byte-identical copies' 라고 선언하지만 이를 검사하는 곳이 없다. scripts/check-shared.sh 는 issue-common.mjs 의 resolveStatus 블록만 비교하고, scripts/attribution.test.mjs 의 바이트 동일성 테스트(49행)는 issue-media.mjs 만 본다. build-phase-capability-bundle.mjs --check 는 end/merge/start 사본의 sha256 을 closure 에 기록할 뿐 사본끼리 같은지는 비교하지 않으며, issue-create 사본은 closure 에 아예 없다. 정본·sync 스크립트가 사라진 지금 '하나를 고치면 나머지도 똑같이' 는 사람의 주의에만 기대므로 drift 가 조용히 생길 수 있다. issue-media 와 같은 바이트 비교 테스트를 추가하는 것을 권한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-tracker.mjs",
+      "start_line": 1,
+      "end_line": 7,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(이전 지적 (c), 미해결) issue-tracker.mjs 네 사본도 머리 주석에서 byte-identical 을 선언하지만 동일성 검사가 없다(check-shared.sh 는 issue-common.mjs 만, attribution.test.mjs 는 issue-media.mjs 만 비교). 이 파일은 네 스킬의 공용 프로바이더 계층이라 한 사본만 고쳐지면 스킬마다 tracker 동작이 달라진다. 현재 e352d3f 시점에는 네 사본의 md5 가 같지만 이를 지키는 장치가 없다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-phase-contract.mjs",
+      "start_line": 1,
+      "end_line": 7,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "issue-phase-contract.mjs 머리 주석이 '3 byte-identical copies' 를 선언하지만 이 역시 검사하는 곳이 없다. scripts/build-phase-capability-bundle.mjs 는 issue-merge 사본만 import 하고(51행) 세 사본은 각자 sha256 으로 closure 에 기록할 뿐이라, 한 사본만 바뀌어도 bundle 을 다시 만들면 --check 가 통과한다. 다른 테스트들은 issue-start 사본(attribution.test.mjs 9행)이나 issue-merge 사본만 import 한다. JCS 경계 모듈이라 사본 간 drift 는 phase envelope 판정 차이로 이어질 수 있으므로, issue-media 처럼 바이트 비교 테스트를 두는 것을 권한다."
+    }
+  ]
+}

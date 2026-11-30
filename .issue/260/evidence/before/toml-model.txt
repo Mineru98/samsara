@@ -1,0 +1,4 @@
+agents/neji-verifier.toml:1
+agents/shikamaru-merge-analyst.toml:1
+agents/itachi-merge-critic.toml:1
+agents/yamato-merge-resolver.toml:0

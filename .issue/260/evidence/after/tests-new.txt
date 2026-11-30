@@ -1,0 +1,9 @@
+✔ 세 판정기가 표본 브랜치마다 같은 이슈 번호를 낸다 (466.771735ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 520.017174

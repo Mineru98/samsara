@@ -1,0 +1,8 @@
+agents/shikamaru-merge-analyst.toml:model = "gpt-6.1-terra"
+agents/shikamaru-merge-analyst.toml:model_reasoning_effort = "medium"
+agents/itachi-merge-critic.toml:model = "gpt-6.1-sol"
+agents/itachi-merge-critic.toml:model_reasoning_effort = "high"
+agents/neji-verifier.toml:model = "gpt-5.6-luna"
+agents/neji-verifier.toml:model_reasoning_effort = "low"
+agents/yamato-merge-resolver.toml:model = "gpt-6.1-sol"
+agents/yamato-merge-resolver.toml:model_reasoning_effort = "medium"

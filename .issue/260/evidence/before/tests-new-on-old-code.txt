@@ -1,0 +1,49 @@
+✖ 세 판정기가 표본 브랜치마다 같은 이슈 번호를 낸다 (43.808302ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 94.890888
+
+✖ failing tests:
+
+test at ../../../../../tmp/claude-1000/-home-mineru-Documents-Github-samsara/9f6ddb71-237e-498e-84b9-4d4b8e1d23ed/scratchpad/before-root/scripts/issue-number-inference.test.mjs:68:1
+✖ 세 판정기가 표본 브랜치마다 같은 이슈 번호를 낸다 (43.808302ms)
+  AssertionError [ERR_ASSERTION]: merge-candidates.py issue_no
+  + actual - expected
+  
+    [
+      null,
+      null,
+      '123',
+  +   null,
+  +   null,
+  -   '12',
+  -   '7',
+      '260',
+      null
+    ]
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/9f6ddb71-237e-498e-84b9-4d4b8e1d23ed/scratchpad/before-root/scripts/issue-number-inference.test.mjs:78:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [
+      null,  null,
+      '123', null,
+      null,  '260',
+      null
+    ],
+    expected: [
+      null,  null,
+      '123', '12',
+      '7',   '260',
+      null
+    ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
