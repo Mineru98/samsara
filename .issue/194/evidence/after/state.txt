@@ -1,0 +1,35 @@
+# after — #194 (커밋 e2eed77)
+$ ls docs/architecture/0.4.0
+01-as-is-architecture.md
+02-existing-contract-inventory.md
+03-git-workflow-execution-map.md
+04-worktrunk-capability-matrix.md
+05-gitbutler-reference-analysis.md
+06-license-analysis.md
+07-gap-analysis.md
+08-baseline-test-report.md
+09-risk-register.md
+10-to-be-architecture.md
+11-adr.md
+12-backlog.md
+13-phase-acceptance-criteria.md
+README.md
+
+$ git diff --stat origin/main...HEAD
+ 14 files changed, 1259 insertions(+)
+
+$ git diff --name-only origin/main...HEAD
+docs/architecture/0.4.0/01-as-is-architecture.md
+docs/architecture/0.4.0/02-existing-contract-inventory.md
+docs/architecture/0.4.0/03-git-workflow-execution-map.md
+docs/architecture/0.4.0/04-worktrunk-capability-matrix.md
+docs/architecture/0.4.0/05-gitbutler-reference-analysis.md
+docs/architecture/0.4.0/06-license-analysis.md
+docs/architecture/0.4.0/07-gap-analysis.md
+docs/architecture/0.4.0/08-baseline-test-report.md
+docs/architecture/0.4.0/09-risk-register.md
+docs/architecture/0.4.0/10-to-be-architecture.md
+docs/architecture/0.4.0/11-adr.md
+docs/architecture/0.4.0/12-backlog.md
+docs/architecture/0.4.0/13-phase-acceptance-criteria.md
+docs/architecture/0.4.0/README.md

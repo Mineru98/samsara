@@ -1,0 +1,81 @@
+$ node .issue/194/evidence/after/acceptance-check.mjs
+ok   deliverable 01-as-is-architecture.md
+ok   deliverable 02-existing-contract-inventory.md
+ok   deliverable 03-git-workflow-execution-map.md
+ok   deliverable 04-worktrunk-capability-matrix.md
+ok   deliverable 05-gitbutler-reference-analysis.md
+ok   deliverable 06-license-analysis.md
+ok   deliverable 07-gap-analysis.md
+ok   deliverable 08-baseline-test-report.md
+ok   deliverable 09-risk-register.md
+ok   deliverable 10-to-be-architecture.md
+ok   deliverable 11-adr.md
+ok   deliverable 12-backlog.md
+ok   deliverable 13-phase-acceptance-criteria.md
+ok   7.3 A has "구현 파일"
+ok   7.3 A has "함수·실행 경로"
+ok   7.3 A has "현재 계약"
+ok   7.3 A has "분류"
+ok   7.3 A has "검증 방법"
+ok   7.3 B has "구현 파일"
+ok   7.3 B has "함수·실행 경로"
+ok   7.3 B has "현재 계약"
+ok   7.3 B has "분류"
+ok   7.3 B has "검증 방법"
+ok   7.3 C has "구현 파일"
+ok   7.3 C has "함수·실행 경로"
+ok   7.3 C has "현재 계약"
+ok   7.3 C has "분류"
+ok   7.3 C has "검증 방법"
+ok   7.3 D has "구현 파일"
+ok   7.3 D has "함수·실행 경로"
+ok   7.3 D has "현재 계약"
+ok   7.3 D has "분류"
+ok   7.3 D has "검증 방법"
+ok   7.3 E has "구현 파일"
+ok   7.3 E has "함수·실행 경로"
+ok   7.3 E has "현재 계약"
+ok   7.3 E has "분류"
+ok   7.3 E has "검증 방법"
+ok   7.3 F has "구현 파일"
+ok   7.3 F has "함수·실행 경로"
+ok   7.3 F has "현재 계약"
+ok   7.3 F has "분류"
+ok   7.3 F has "검증 방법"
+ok   7.3 G has "구현 파일"
+ok   7.3 G has "함수·실행 경로"
+ok   7.3 G has "현재 계약"
+ok   7.3 G has "분류"
+ok   7.3 G has "검증 방법"
+ok   7.3 H has "구현 파일"
+ok   7.3 H has "함수·실행 경로"
+ok   7.3 H has "현재 계약"
+ok   7.3 H has "분류"
+ok   7.3 H has "검증 방법"
+ok   baseline row with exit code: scripts/attribution.test.mjs
+ok   baseline row with exit code: scripts/build-phase-capability-bundle.test.mjs
+ok   baseline row with exit code: scripts/check-shared.test.mjs
+ok   baseline row with exit code: skills/herdr-orch/scripts/watch-tab.test.mjs
+ok   baseline row with exit code: skills/issue-create/scripts/attribution-cleanup.test.mjs
+ok   baseline row with exit code: skills/issue-create/scripts/issue-create.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-merge-args.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-merge-ci.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-merge-cleanup.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-merge-head.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-merge-resolve.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-merge-resolver.test.mjs
+ok   baseline row with exit code: skills/issue-merge/scripts/issue-unblocked.test.mjs
+ok   baseline row with exit code: skills/issue-review/scripts/issue-review.test.mjs
+ok   baseline row with exit code: skills/issue-start/scripts/issue-start-base.test.mjs
+ok   baseline row with exit code: skills/issue-start/scripts/issue-start.test.mjs
+ok   baseline row with exit code: skills/issue-version/scripts/issue-version.test.mjs
+ok   baseline row with exit code: skills/issue-watch/scripts/watchdog.test.mjs
+ok   baseline row with exit code: tools/issue-ontology/ontology.test.mjs
+ok   baseline lists unexecuted tests
+ok   backlog DAG has no cycle
+ok   only docs and evidence changed (outside: none)
+
+all checks passed
+exit=0
