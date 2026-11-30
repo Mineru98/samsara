@@ -75,7 +75,7 @@ herdr agent prompt issue-<N> '$issue-start #<N>' --wait --until working --timeou
 # 입력창에 프롬프트 글자만 남아 있으면 Enter 가 빠진 것이다: agent send-keys enter → agent wait --until working (1회)
 ```
 
-- 출력 상태와 exit 는 SKILL.md 1단계 표와 같다: `working`(0), `TRUST_PROMPT`(2), `HOOKS_REVIEW`(2), `UPDATE_PROMPT`(2), `NOT_STARTED:<status>`(3).
+- 출력 상태와 exit 는 SKILL.md 1단계 표와 같다: `working`(0), `TRUST_PROMPT`(2), `HOOKS_REVIEW`(2), `UPDATE_PROMPT`(2), `NOT_STARTED:<status>`(3), `ALREADY_RUNNING:<agent>@<pane>`(4, 같은 이슈에 같은 역할의 agent 가 이미 있어 tab 을 만들지 않음), `AGENT_LOOKUP_FAILED`(4).
 - 입력창에 프롬프트 글자만 남고 `working` 이 아니면 스크립트가 `enter` 를 한 번 더 보내고 다시 확인한다. `NOT_STARTED` 는 재전송까지 실패한 경우다.
 - `working` 판정 대기는 기본 15초이고 `START_TIMEOUT_MS=<ms>` 로 바꾼다. 근거는 SKILL.md 1단계.
 - `UPDATE_PROMPT` 면 codex "Update available" 화면이 떠 있는 것이다. 업데이트는 스크립트도 오케스트레이터도 스스로 고르지 않는다.

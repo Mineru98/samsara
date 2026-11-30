@@ -121,6 +121,47 @@ export function withLocks(keys, fn, opts = {}) {
   return result;
 }
 
+/**
+ * 남은 lock 파일과 그 소유자 상태. 잡거나 회수하거나 지우지 않는다(#217 doctor).
+ * kind: lock(`*.lock`) | claim(`*.lock.reclaim-<token>`, 회수 중) | pending(`*.lock.<token>.tmp`, 대기자의 소유자 기록)
+ * reclaimable 은 다음 획득이 회수하는 상태(dead·reused-pid)다. unknown 은 자동으로 회수되지 않는다.
+ */
+export function inspectLocks({ cwd, home } = {}) {
+  const dirs = [path.join(home ?? os.homedir(), '.issue', 'locks'), path.join(repoIdentity(cwd), 'samsara', 'locks')];
+  const found = [];
+  for (const dir of dirs) {
+    let names;
+    try {
+      names = fs.readdirSync(dir).sort();
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      throw error;
+    }
+    for (const name of names) {
+      const kind = name.endsWith('.lock') ? 'lock' : name.includes('.lock.reclaim-') ? 'claim' : /\.lock\..+\.tmp$/.test(name) ? 'pending' : null;
+      if (!kind) continue;
+      const file = path.join(dir, name);
+      const owner = readRecord(file);
+      if (owner === MISSING) continue;
+      const ownerState = judgeOwner(owner);
+      const valid = !owner.corrupt;
+      found.push({
+        path: file,
+        kind,
+        scope: valid ? owner.scope ?? null : null,
+        id: valid ? owner.id ?? null : null,
+        operation: valid ? owner.operation ?? null : null,
+        pid: valid ? owner.pid : null,
+        host: valid ? owner.host : null,
+        acquiredAt: valid ? owner.acquiredAt ?? null : null,
+        ownerState,
+        reclaimable: ownerState === 'dead' || ownerState === 'reused-pid',
+      });
+    }
+  }
+  return found;
+}
+
 /* ------------------------------------------------------------------ 키 */
 
 function issueId(value) {

@@ -1,0 +1,261 @@
+# 상태 조회와 doctor
+
+저장소에서 진행 중이거나 중단된 작업, 남은 lock, merge scheduler, herdr agent 를 파일을 열지 않고 본다(#217, 설계 21장·23.6·25장).
+
+```bash
+node <skill>/scripts/issue-start.mjs operations [--json]
+node <skill>/scripts/issue-start.mjs worktrees  [--json]
+node <skill>/scripts/issue-start.mjs locks      [--json]
+node <skill>/scripts/issue-start.mjs queue      [--json]
+node <skill>/scripts/issue-start.mjs agents     [--issue <n>] [--for <agent-name>] [--json]
+node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
+```
+
+| 명령 | 보여 주는 것 | 출처 |
+| --- | --- | --- |
+| `operations` | 끝나지 않은 작업(진행 중·중단됨)과 복구 명령 | Journal `<git-common-dir>/samsara/journal/`, 이슈 lock, 워크트리 생성은 실제 Git 상태로 재조정 분류 |
+| `worktrees` | 워크트리마다 이슈·브랜치·경로·dirty·붙은 agent | `git worktree list`, `git --no-optional-locks status` |
+| `locks` | lock 파일과 소유자 상태 | `<git-common-dir>/samsara/locks/`, `~/.issue/locks/` |
+| `queue` | merge scheduler 에 저장된 항목 | `<git-common-dir>/samsara/scheduler/` |
+| `agents` | herdr agent 와 이슈·워크트리 대응 | `herdr agent list` |
+| `doctor` | 위 전부와 환경, 라벨·state 불일치 | 위 출처와 트래커 열린 이슈 목록 1회 |
+
+## 원칙
+
+- 읽기 전용이다. 조회 전후로 저장소, index, Journal, lock, scheduler 파일이 바뀌지 않는다. lock 은 잡거나 회수하지 않고 기록만 읽는다.
+- 별도 이벤트 저장소·대시보드·cache 가 없다. 매번 Journal 과 실제 Git 상태에서 계산한다. 외부 telemetry 를 보내지 않는다.
+- 조회 결과는 실행 승인의 근거가 아니다. `worktree --recover`, `issue-merge approve`·`merge`·`close`·`cleanup` 은 실행 직전에 실제 상태를 다시 보고 스스로 판정한다.
+- `queue` 는 저장된 값이다. 실행 상태(`merging`·`verifying`·`completed`·`recovery-required`)는 `issue-merge schedule` 이 Journal 과 원격 상태로 다시 계산한다.
+- `doctor` 만 네트워크를 쓴다. 트래커의 열린 이슈를 한 번(최대 200개) 조회해 `status:close` 라벨이 붙은 열린 이슈(R-16)를 찾는다. `--offline` 이면 건너뛴다.
+- watchdog(`/issue-watch`)의 `.issue/watchdog/` 와 정본이 겹치지 않는다. 이 조회는 상태를 따로 저장하지 않는다. 두 경로의 통합은 #257 이 맡는다.
+
+## 판정
+
+`operations` 의 `active` 는 그 이슈 lock 을 살아 있는 프로세스가 쥐고 있다는 뜻이다. 작업이 실제로 도는 중이라 복구 안내를 내지 않는다.
+`active: false` 인 끝나지 않은 작업은 중단된 것이다. 워크트리 생성은 `issue-recovery` 처리기로 브랜치·워크트리·HEAD·사용자 변경·이슈 메타데이터를 관측해 `recovery.classification` 을 채운다.
+
+`locks` 의 `ownerState`
+
+| 값 | 표시 | 뜻 |
+| --- | --- | --- |
+| `alive` | 살아 있음 | 소유 프로세스가 돈다 |
+| `child-alive` | 살아 있음(자식) | 소유자는 끝났지만 lock token 을 물려받은 자식이 돈다 |
+| `dead` | 회수 가능 | 소유자와 자식이 모두 없다. 다음에 같은 lock 을 잡는 명령이 자동으로 회수한다 |
+| `reused-pid` | 회수 가능(PID 재사용) | 같은 PID 에 다른 프로세스가 떠 있다. 회수 대상이다 |
+| `unknown` | 확인 불가 | 다른 호스트, 읽을 수 없는 기록, 비 Linux 의 자식 확인 불가. 자동으로 회수되지 않는다. 사람이 확인한 뒤 지운다 |
+
+`kind` 는 `lock`(`*.lock`), `claim`(`*.lock.reclaim-<token>`, 회수 중), `pending`(`*.lock.<token>.tmp`, 대기자의 소유자 기록)이다.
+
+`agents` 의 `role` 은 agent 이름에서 정한다. `issue-<N>` 은 `start`, `merge-<N>-<M>…` 은 `merge`, 나머지는 `other` 다.
+`issueIds` 는 이름의 번호와, agent 의 작업 폴더가 들어 있는 워크트리의 이슈 번호를 합친 것이다.
+`--for <agent-name>` 은 그 이름으로 새 agent 를 띄우면 겹치는 agent 만 남긴다. 같은 이름이거나, 같은 이슈에 같은 역할(`merge` 끼리, 그 밖끼리)로 붙은 agent 다.
+herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 겹치는 agent 가 있으면 아무것도 만들지 않고 exit 4 로 멈춘다.
+
+## 복구 안내
+
+| operationType | 안내 |
+| --- | --- |
+| `worktree-create` | `issue-start.mjs worktree <n> --branch <b> --path <p> --dry-run` 으로 분류를 보고, 이어서 하려면 `--recover`, 직접 확인한 기록을 닫으려면 `--dismiss <operationId>` |
+| `pr-merge` | `issue-merge.mjs schedule --base <base>` 가 Journal 과 원격 PR 상태로 재조정 |
+| `issue-close` | `issue-merge.mjs schedule --base <base>`. 이슈가 열려 있으면 승인 뒤 `issue-merge close --issue <n>` |
+| `worktree-cleanup` | `issue-merge.mjs cleanup --worktree <p> --dry-run` 으로 확인 뒤 승인 받아 다시 실행 |
+| `conflict-push` | `git -C <p> status -sb`, `git ls-remote origin <b>` 로 해소 커밋이 원격에 있는지 확인 |
+| 그 밖 | Journal 기록을 열어 실제 상태와 대조 |
+
+## exit code
+
+| exit | 뜻 |
+| --- | --- |
+| 0 | 조회 완료. 문제가 있어도 0 이다. `doctor` 의 판정은 `ok` 로 본다 |
+| 1 | 조회 실패(저장소 아님, Journal 디렉터리가 symlink 등). `--json` 이면 아래 오류 구조 |
+| 2 | 잘못된 요청(알 수 없는 옵션) |
+
+## JSON 구조
+
+값은 타입이다. `a|b` 는 둘 중 하나, 키 끝의 `?` 는 그 객체가 `null` 일 수 있다는 뜻이다. 배열은 첫 원소가 원소 구조다.
+`issue-observe.test.mjs` 가 실제 출력을 이 블록과 대조한다.
+
+```json observe:operations
+{
+  "schema": "string",
+  "command": "string",
+  "operations": [
+    {
+      "operationId": "string",
+      "operationType": "string",
+      "issueId": "number|null",
+      "branch": "string|null",
+      "worktreePath": "string|null",
+      "status": "string",
+      "startedAt": "string",
+      "updatedAt": "string",
+      "errorCode": "string|null",
+      "active": "boolean",
+      "recovery?": {
+        "classification": "string",
+        "action": "string",
+        "retryable": "boolean",
+        "requiresApproval": "boolean",
+        "reasons": ["string"],
+        "observed": "object|null"
+      },
+      "suggestedAction": "string|null"
+    }
+  ],
+  "unreadable": [{ "file": "string", "error": "string" }]
+}
+```
+
+```json observe:worktrees
+{
+  "schema": "string",
+  "command": "string",
+  "worktrees": [
+    {
+      "path": "string",
+      "branch": "string|null",
+      "head": "string|null",
+      "issueId": "number|null",
+      "main": "boolean",
+      "prunable": "boolean",
+      "dirty": "boolean|null",
+      "agents": ["string"]
+    }
+  ]
+}
+```
+
+```json observe:locks
+{
+  "schema": "string",
+  "command": "string",
+  "locks": [
+    {
+      "path": "string",
+      "kind": "string",
+      "scope": "string|null",
+      "id": "string|null",
+      "operation": "string|null",
+      "pid": "number|null",
+      "host": "string|null",
+      "acquiredAt": "string|null",
+      "ownerState": "string",
+      "reclaimable": "boolean",
+      "ageMs": "number|null"
+    }
+  ]
+}
+```
+
+```json observe:queue
+{
+  "schema": "string",
+  "command": "string",
+  "queues": [
+    {
+      "baseBranch": "string|null",
+      "file": "string",
+      "entries": [
+        {
+          "prNumber": "number",
+          "issueId": "number|string|null",
+          "branch": "string|null",
+          "status": "string",
+          "claimed": "boolean",
+          "verdict": "string|null",
+          "reasons": ["string"],
+          "holdReason": "string|null",
+          "retryCount": "number",
+          "lastError": "string|null",
+          "updatedAt": "string|null"
+        }
+      ]
+    }
+  ],
+  "unreadable": [{ "file": "string", "error": "string" }]
+}
+```
+
+```json observe:agents
+{
+  "schema": "string",
+  "command": "string",
+  "available": "boolean",
+  "error": "string|null",
+  "agents": [
+    {
+      "name": "string|null",
+      "paneId": "string|null",
+      "tabId": "string|null",
+      "status": "string|null",
+      "cwd": "string|null",
+      "role": "string",
+      "issueIds": ["number"],
+      "worktreePath": "string|null"
+    }
+  ]
+}
+```
+
+`doctor` 의 `findings[]` 는 설계 25장 오류 구조에 `severity`(`error`·`warn`·`info`)를 더한 것이다. `ok` 는 `error` 가 하나도 없을 때 `true` 다.
+`checks[].status` 는 `ok`·`warn`·`error`·`unknown`·`skipped` 다.
+
+```json observe:doctor
+{
+  "schema": "string",
+  "command": "string",
+  "ok": "boolean",
+  "checks": [{ "name": "string", "status": "string", "detail": "string" }],
+  "findings": [
+    {
+      "severity": "string",
+      "code": "string",
+      "message": "string",
+      "operationId": "string|null",
+      "observedState": "object|null",
+      "expectedState": "object|null",
+      "retryable": "boolean",
+      "recoveryRequired": "boolean",
+      "suggestedAction": "string|null"
+    }
+  ]
+}
+```
+
+조회가 실패하면(exit 1·2) `--json` 출력은 아래 구조다.
+
+```json observe:error
+{
+  "schema": "string",
+  "command": "string",
+  "error": {
+    "code": "string",
+    "message": "string",
+    "operationId": "string|null",
+    "observedState": "object|null",
+    "expectedState": "object|null",
+    "retryable": "boolean",
+    "recoveryRequired": "boolean",
+    "suggestedAction": "string|null"
+  }
+}
+```
+
+## doctor 의 코드
+
+| code | severity | 뜻 |
+| --- | --- | --- |
+| `RECOVERY_REQUIRED` | error | 중단된 Journal 작업, 또는 scheduler 의 복구 대기 항목 |
+| `OPERATION_RUNNING` | info | 살아 있는 프로세스가 진행 중인 작업 |
+| `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_UNSAFE_PATH` | error | 읽지 못한 Journal 파일 |
+| `LOCK_HELD` | info | 살아 있는 소유자의 lock |
+| `LOCK_STALE` | warn | 회수 가능한 lock. 다음 획득이 회수한다 |
+| `LOCK_OWNER_UNKNOWN` | error | 소유자를 확인할 수 없는 lock. 사람이 확인 뒤 지운다 |
+| `WORKTREE_MISSING` | warn | 등록됐지만 폴더가 없는 워크트리 |
+| `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA` | error | 읽지 못한 scheduler 파일 |
+| `SCHEDULER_FAILED` | warn | 재시도 상한을 넘은 scheduler 항목 |
+| `OWNERSHIP_MISMATCH` | error | 한 이슈에 착수 agent 가 둘 이상 |
+| `LABEL_STATE_MISMATCH` | error | 열린 이슈에 `status:close` 라벨(R-16) |
+| `REMOTE_STATE_UNKNOWN` | warn | 트래커 조회 실패로 라벨·state 를 확인하지 못함 |
+
+다른 명령의 오류 코드와 exit code 대응은 저장소의 `docs/architecture/0.4.0/14-error-code-map.md` 에 있다.

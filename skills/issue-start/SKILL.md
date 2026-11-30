@@ -217,6 +217,12 @@ flowchart TD
 두 계약 또는 폐쇄 검증이 실패하면 active 실행을 시작하지 않는다.
 폐쇄 경로는 플러그인 루트(`skills/<name>/…` 가 있는 폴더) 기준이며 `node <플러그인 루트>/scripts/build-phase-capability-bundle.mjs --check` 로 검증한다.
 
+# 상태 조회
+
+진행 중·중단된 작업, 남은 lock, scheduler, agent 대응은 `node <skill>/scripts/issue-start.mjs operations|worktrees|locks|queue|agents|doctor [--json]` 로 본다.
+읽기 전용이고 승인 근거가 아니다. 명령·JSON 구조·복구 안내는 `references/observe.md`.
+`worktree` 가 exit 7(`RECOVERY_HOLD`)로 멈추면 `operations` 로 기록과 분류를 먼저 본다.
+
 # 스크립트 경로
 
 아래 중 **존재하는 첫 번째 경로**를 `<skill>` 로 쓴다. 하나도 없으면 각 레퍼런스의 인라인 절차를 그대로 수행한다.
