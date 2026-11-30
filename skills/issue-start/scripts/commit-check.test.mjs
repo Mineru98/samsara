@@ -201,6 +201,49 @@ test('저장소가 선언한 gitleaks 가 있으면 그 결과를 값 없이 옮
   ]);
 });
 
+test('gitleaks 가 exit 1 로 끝났는데 리포트가 없으면 통과가 아니라 unknown 이다', (t) => {
+  const f = fixture(t, SCOPED);
+  const stub = path.join(f.bin, 'gitleaks');
+  writeFileSync(stub, '#!/bin/sh\n[ "$1" = version ] && exit 0\necho "config error" >&2\nexit 1\n');
+  chmodSync(stub, 0o755);
+  f.write('src/app/feature.js', 'export const b = 2;\n');
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7', '--scanner', 'gitleaks']);
+
+  assert.equal(report.secrets.status, 'unknown');
+  assert.equal(report.secrets.scanner.ran, false);
+  assert.equal(report.requiresApproval, true);
+});
+
+test('"++ " 로 시작하는 추가 줄도 내용으로 검사하고 값을 경로로 내보내지 않는다', (t) => {
+  const f = fixture(t, SCOPED);
+  const token = `ghp_${'Qw7'.repeat(12)}`;
+  f.write('src/app/notes.txt', `-- ${token}\nplain\n`);
+  f.g('add', 'src/app/notes.txt'); f.g('commit', '-m', 'notes');
+  f.write('src/app/notes.txt', `++ ${token}\nplain\nexport const k = '${token}';\n`);
+  f.g('add', 'src/app/notes.txt');
+
+  const { report, raw } = f.check(START, ['7']);
+
+  assert.deepEqual(report.secrets.findings, [
+    { path: 'src/app/notes.txt', line: 1, rule: 'github-token', result: 'suspected-secret' },
+    { path: 'src/app/notes.txt', line: 3, rule: 'github-token', result: 'suspected-secret' },
+  ]);
+  assert.equal(raw.includes(token), false);
+});
+
+test('diff 접두사 설정과 무관하게 검출 경로가 저장소 경로다', (t) => {
+  const f = fixture(t, SCOPED);
+  f.g('config', 'diff.mnemonicPrefix', 'true');
+  f.write('src/app/config.js', `export const auth = '${`ghp_${'Zx5'.repeat(12)}`}';\n`);
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7']);
+
+  assert.deepEqual(report.secrets.findings.map((x) => x.path), ['src/app/config.js']);
+});
+
 test('검사는 작업 트리·index·HEAD 를 바꾸지 않는다', (t) => {
   const f = fixture(t, SCOPED);
   f.write('src/app/config.js', `export const auth = '${`ghp_${'x9'.repeat(18)}`}';\n`);

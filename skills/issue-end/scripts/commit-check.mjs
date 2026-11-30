@@ -245,19 +245,17 @@ export function scanDiff(diff) {
   const binary = [];
   let file = null;
   let line = 0;
-  let prev = '';
+  let header = false;
   for (const text of diff.split('\n')) {
-    const afterOld = prev.startsWith('--- ');
-    prev = text;
-    if (afterOld && text.startsWith('+++ ')) {
-      file = text === '+++ /dev/null' ? null : text.slice(4).replace(/^b\//, '');
-      continue;
+    if (text.startsWith('diff --git ')) { header = true; file = null; continue; }
+    if (header) {
+      if (text.startsWith('+++ ')) file = text === '+++ /dev/null' ? null : text.slice(4).replace(/^b\//, '').replace(/\t$/, '');
+      const bin = text.match(/^Binary files .* and b\/(.+) differ$/);
+      if (bin) binary.push(bin[1]);
     }
-    const bin = text.match(/^Binary files .* and b\/(.+) differ$/);
-    if (bin) { binary.push(bin[1]); continue; }
     const hunk = text.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-    if (hunk) { line = Number(hunk[1]); continue; }
-    if (!file || !text.startsWith('+')) continue;
+    if (hunk) { header = false; line = Number(hunk[1]); continue; }
+    if (header || !file || !text.startsWith('+')) continue;
     for (const { rule, result, re } of SECRET_RULES) {
       if (re.test(text)) findings.push({ path: file, line, rule, result });
     }
@@ -280,8 +278,13 @@ function runGitleaks(root, source, base) {
       'git', '--redact', '--no-banner', '--exit-code', '1',
       '--report-format', 'json', '--report-path', report, ...target, root,
     ], { cwd: root, env: READ_ONLY_ENV });
-    if (r.code !== 0 && r.code !== 1) return { ok: false, detail: `gitleaks exit ${r.code}` };
-    const items = existsSync(report) ? readJson(report) : [];
+    if ((r.code !== 0 && r.code !== 1) || !existsSync(report)) {
+      return { ok: false, detail: `gitleaks exit ${r.code}, 리포트 ${existsSync(report) ? '있음' : '없음'}` };
+    }
+    const items = readJson(report);
+    if (!Array.isArray(items) || (r.code === 1 && !items.length)) {
+      return { ok: false, detail: `gitleaks exit ${r.code} 인데 리포트에 검출이 없음` };
+    }
     return {
       ok: true,
       findings: items.map((item) => ({
@@ -318,7 +321,10 @@ export function scanSecrets(root, { source, base, scanner = 'auto', changes }) {
       : { ok: false, unavailable: true, detail: 'gitleaks 를 실행할 수 없음', scope: 'gitleaks' };
   } else {
     try {
-      const { findings, binary } = scanDiff(readGit(root, ['diff', '-U0', '--no-color', '--no-ext-diff', ...diffTarget(source, base)]));
+      const { findings, binary } = scanDiff(readGit(root, [
+        'diff', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/',
+        ...diffTarget(source, base),
+      ]));
       ran = { ok: true, findings, notScanned: binary, scope: BUILTIN_SCOPE };
     } catch (error) {
       ran = { ok: false, detail: error.message, scope: BUILTIN_SCOPE };
