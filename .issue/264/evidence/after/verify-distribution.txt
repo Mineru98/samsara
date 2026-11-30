@@ -20,7 +20,7 @@ pass    guard-standalone    [T36] 스킬 단독 설치에서 guard 는 막히고
 pass    hook                [T63] SessionStart hook 이 설치본에서 돌고 버전·읽기 조회만 실행한다
         hook 1개, 격리 HOME 에 cli 7종 기록, 점검 대상 CLI 6종 호출 6회 모두 --version 또는 git rev-parse
 pass    security-tests      [T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70] 보안 테스트 묶음이 설치본에서 통과한다
-        pass 212 / fail 0 / skipped 5 (9개 파일)
+        pass 213 / fail 0 / skipped 5 (9개 파일)
 not-run marketplace-install [T40] Claude Code·Codex·Grok 마켓플레이스 실제 설치
         실제 plugin install 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 커밋된 HEAD 트리(git archive) 사본으로 대신 검사했다
 not-run other-platforms     [T40] macOS·Windows 에서 같은 검사

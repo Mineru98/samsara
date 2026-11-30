@@ -1,6 +1,6 @@
 ## 작업 요약
 
-설치본(플러그인 캐시·스킬 단독) 형태와 보안 항목을 한 번에 검사하는 `scripts/verify-distribution.mjs` 를 추가했습니다. 릴리즈 전에 저장소에서 `node scripts/verify-distribution.mjs` 한 줄로 돌리고, fail 이 있으면 exit 1 입니다. 이 검사를 만들며 드러난 결함 세 가지(lock 경로 symlink, secret 검사 우회, 승인 레코드 재사용)를 이 이슈에서 고쳤습니다. 결과와 T 번호, 강제 범위, 신뢰 경계는 [14-security-packaging-validation.md](https://github.com/Mineru98/samsara/blob/90c6a553ceb6d3f8b1f0faddeea4475dec1ae7d7/docs/architecture/0.4.0/14-security-packaging-validation.md) 에 정리했습니다.
+설치본(플러그인 캐시·스킬 단독) 형태와 보안 항목을 한 번에 검사하는 `scripts/verify-distribution.mjs` 를 추가했습니다. 릴리즈 전에 저장소에서 `node scripts/verify-distribution.mjs` 한 줄로 돌리고, fail 이 있으면 exit 1 입니다. 이 검사를 만들며 드러난 결함 세 가지(lock 경로 symlink, secret 검사 우회, 승인 레코드 재사용)를 이 이슈에서 고쳤습니다. 결과와 T 번호, 강제 범위, 신뢰 경계는 [14-security-packaging-validation.md](https://github.com/Mineru98/samsara/blob/98cdde4639f6ddc640646331008d9d865ba350ca/docs/architecture/0.4.0/14-security-packaging-validation.md) 에 정리했습니다.
 
 ## 변경 전후
 
@@ -14,6 +14,7 @@
 | symlink 로 바꾼 journal 디렉터리 | `JOURNAL_UNSAFE_PATH` | `JOURNAL_UNSAFE_PATH` |
 | merge 된 PR 에 같은 승인 레코드로 다시 merge | `gh pr merge` 다시 호출 | `PR_NOT_OPEN` hold, gh 호출 0 |
 | 닫힌 이슈에 같은 레코드로 다시 close | 라벨·코멘트·close 반복 | 쓰기 0, `alreadyClosed` |
+| 남이 먼저 닫은 이슈에 close | 라벨·코멘트 남김 | 라벨·코멘트 남김(유지) |
 | 다른 clone 으로 복사한 레코드 | `signature-invalid` | `signature-invalid` |
 
 통합 검사 결과입니다.
@@ -34,8 +35,8 @@
 - `scripts/security-secrets.test.mjs`. 실제 CLI(hook, approve, merge, inventory, base, worktree dry-run)를 토큰 환경변수와 토큰이 든 push URL 로 돌리고, `HOME`·`<git-common-dir>/samsara` 의 모든 파일과 조회 출력에 토큰이 없는지, 기록 파일이 소유자 전용 권한인지 봅니다.
 - `tools/shared/issue-lock.mjs`(사본 7개). lock 디렉터리·파일이 symlink 거나 다른 사용자 소유면 `LOCK_UNSAFE_PATH`. `~/.issue` 자체 링크는 그대로 따릅니다.
 - `tools/shared/commit-check.mjs`(사본 2개). binary 로 보고된 파일을 `--text` 로 다시 읽어 검사하고, NUL 이 있는 실제 binary 만 `notScanned` 로 남깁니다.
-- `skills/issue-merge/scripts/issue-merge.mjs`, `issue-merge-guard.mjs`. merge 재검증에서 열려 있지 않은 PR 은 `PR_NOT_OPEN`, close 는 이미 닫힌 이슈면 쓰기 없이 `alreadyClosed`. `references/verify-and-close.md` 에 설명을 넣었습니다.
-- 테스트. lock(4건), commit-check(2건), merge guard(4건) 추가. 가짜 gh 의 `pr view` 가 실제 gh 와 달리 `state` 를 빼던 테스트 3개(`ontology`, `issue-merge-args`, `issue-merge-head`)에 `state: OPEN` 을 넣었습니다. 상태를 모르면 merge 하지 않는 쪽(T59)을 코드가 지키기 때문입니다.
+- `skills/issue-merge/scripts/issue-merge.mjs`, `issue-merge-guard.mjs`. merge 재검증에서 열려 있지 않은 PR 은 `PR_NOT_OPEN`, close 는 이 저장소의 close 가 끝낸 Journal 기록이 있고 이슈가 닫혀 있으면 쓰기 없이 `alreadyClosed`. 남이 먼저 닫은 이슈에는 라벨·코멘트를 그대로 남깁니다. `references/verify-and-close.md` 에 설명을 넣었습니다.
+- 테스트. lock(4건), commit-check(2건), merge guard(5건) 추가. 가짜 gh 의 `pr view` 가 실제 gh 와 달리 `state` 를 빼던 테스트 3개(`ontology`, `issue-merge-args`, `issue-merge-head`)에 `state: OPEN` 을 넣었습니다. 상태를 모르면 merge 하지 않는 쪽(T59)을 코드가 지키기 때문입니다.
 - 문서. `docs/architecture/0.4.0/14-security-packaging-validation.md` 신규, `11-adr.md` lock 계약에 `LOCK_UNSAFE_PATH`, `13` Phase 4 확인 방법, `README.md` 색인.
 - `skills/*/contracts/issue-phase-capability-bundle-v1.json`. 바뀐 스크립트에 맞춰 다시 만들었습니다.
 
@@ -50,17 +51,16 @@
 
 ## 검증
 
-- 전체 `*.test.mjs`: 672건 중 665 통과, 0 실패, 7 skip. skip 7건은 기존 1건과 실제 `wt` 가 있어야 도는 #210 Worktrunk 테스트 6건이며, 이 기계에는 `wt` 가 없습니다. 기준선은 616건 중 615 통과, 1 skip 이었습니다.
+- 전체 `*.test.mjs`: 673건 중 666 통과, 0 실패, 7 skip. skip 7건은 기존 1건과 실제 `wt` 가 있어야 도는 #210 Worktrunk 테스트 6건이며, 이 기계에는 `wt` 가 없습니다. 기준선은 616건 중 615 통과, 1 skip 이었습니다.
 - `sh scripts/check-shared.sh` 56개 사본 일치, `build-phase-capability-bundle.mjs --check` 80/80 일치.
 - 새 테스트를 수정 전 코드(origin/main)에 대어 돌리면 결함을 겨냥한 6건이 실패합니다(new-tests-on-base.txt). 이미 지켜지던 동작(다른 clone 복사 거부, 권한, textconv 미실행, 비밀값 부재)을 고정하는 테스트는 수정 전에도 통과합니다.
 - 작업 중 origin/main 에 #208·#210 이 들어와 rebase 했습니다. 충돌은 생성 번들뿐이라 원본에서 다시 만들었습니다. #210 의 Worktrunk 테스트로 T15·T62 를 보안 묶음에 넣고 not-run 을 T49 로 좁혔습니다.
-- 코드 리뷰(`issue-review`, 구현과 분리된 에이전트) 3회. 1차의 medium 2건(검사가 작업 트리를 써서 커밋 안 된 파일로 통과할 수 있음, 로드 중 예외를 통과로 셈)과 low 2건을 `d805e0d` 에서 고쳤습니다. 최종(`90c6a55`) 결과는 critical 0 / high 0 / medium 1 / low 4 입니다. 2차 리뷰 중 opus 사용량 한도에 걸려 2·3차는 sonnet 으로 돌렸습니다.
+- 코드 리뷰(`issue-review`, 구현과 분리된 에이전트) 4회. 1차의 medium 2건(검사가 작업 트리를 써서 커밋 안 된 파일로 통과할 수 있음, 로드 중 예외를 통과로 셈)과 low 2건을 `d805e0d` 에서 고쳤습니다. 2·3차가 남긴 medium 1건(남이 먼저 닫은 이슈에도 close 가 라벨·코멘트를 건너뜀)은 이 변경이 만든 회귀라 `c3743e8` 에서 고치고 테스트를 더했습니다. 최종(`98cdde4`) 결과는 critical 0 / high 0 / medium 0 / low 4 입니다. 2차 리뷰 중 opus 사용량 한도에 걸려 2~4차는 sonnet 으로 돌렸습니다.
 
 ## 남은 이슈
 
 이 이슈의 완료 기준과는 무관합니다.
 
-- 이슈가 이 close 와 무관하게 먼저 닫혀 있어도 `close` 는 `alreadyClosed` 로 끝나 `status:close` 라벨과 통합 검증 코멘트를 남기지 않습니다. 출력의 `alreadyClosed`·`commented:false` 로만 드러납니다(리뷰 medium).
 - 실행 명령의 실패 출력(`merge` 의 `reason`)은 gh stderr 를 그대로 옮겨, gh 가 토큰을 섞은 오류를 내면 출력에 보입니다. Journal 에는 가린 값만 남습니다. 0.4.0 기록·조회 출력 밖의 기존 동작입니다.
 - binary 를 `--text` 로 다시 읽을 때 64MB 를 넘는 파일은 scanner 결과를 `unknown` 으로 만듭니다. 통과로 보지 않는 방향이라 안전하지만 큰 binary 커밋에서 승인을 한 번 더 요구합니다.
 - lock 디렉터리의 소유자 검사는 Journal 과 같은 규칙이라, `core.sharedRepository` 로 여러 사용자가 쓰는 저장소나 sudo 실행에서는 lock 을 잡지 못합니다.
