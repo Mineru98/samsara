@@ -1,0 +1,81 @@
+✖ #294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다 (216.840907ms)
+✖ #286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 안 경로(.issue 밖, evidence 아래)는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다 (432.498323ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 691.181467
+
+✖ failing tests:
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:343:1
+✖ #294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다 (216.840907ms)
+  AssertionError [ERR_ASSERTION]: node:internal/fs/cp/cp-sync:56
+    fsBinding.cpSyncCheckPaths(src, dest, opts.dereference, opts.recursive);
+              ^
+  
+  Error: ENOENT: no such file or directory, lstat '/tmp/issue-start-worktree-KSFHaI/repo/.issue/7/links/alias.md'
+      at cpSyncFn (node:internal/fs/cp/cp-sync:56:13)
+      at cpSync (node:fs:3252:3)
+      at file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:431:7
+      at Array.reduce (<anonymous>)
+      at fill (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:424:6)
+      at file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:428:93
+      at Array.reduce (<anonymous>)
+      at fill (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:424:6)
+      at carryIssueDir (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:434:10)
+      at cmdWorktree (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:392:18) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'lstat',
+    path: '/tmp/issue-start-worktree-KSFHaI/repo/.issue/7/links/alias.md'
+  }
+  
+  Node.js v24.22.1
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:360:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:367:1
+✖ #286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 안 경로(.issue 밖, evidence 아래)는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다 (432.498323ms)
+  AssertionError [ERR_ASSERTION]: .issue/worktrees/evidence:   브랜치 : fix/7-demo (신규, origin/main 기준)
+    워크트리: /tmp/issue-start-worktree-NR85o2/repo/.issue/worktrees/evidence
+  
+  (dry-run) 아무것도 생성하지 않았다.
+  WORKTREE_PATH=/tmp/issue-start-worktree-NR85o2/repo/.issue/worktrees/evidence
+  WORKTREE_DISPLAY=.issue/worktrees/evidence
+  BRANCH=fix/7-demo
+  
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:384:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

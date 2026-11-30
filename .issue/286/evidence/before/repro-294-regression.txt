@@ -1,0 +1,48 @@
+✖ #294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다 (233.536812ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 300.814424
+
+✖ failing tests:
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:343:1
+✖ #294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다 (233.536812ms)
+  AssertionError [ERR_ASSERTION]: node:internal/fs/cp/cp-sync:56
+    fsBinding.cpSyncCheckPaths(src, dest, opts.dereference, opts.recursive);
+              ^
+  
+  Error: Recursive option not enabled, cannot copy a directory: /tmp/issue-start-worktree-2iTT2V/repo/.issue/7/linked/
+      at cpSyncFn (node:internal/fs/cp/cp-sync:56:13)
+      at cpSync (node:fs:3252:3)
+      at file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:412:7
+      at Array.reduce (<anonymous>)
+      at fill (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:406:6)
+      at carryIssueDir (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:415:10)
+      at cmdWorktree (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:383:18)
+      at main (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:727:7)
+      at file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start.mjs:776:36 {
+    code: 'ERR_FS_EISDIR'
+  }
+  
+  Node.js v24.22.1
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:358:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

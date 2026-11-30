@@ -1,0 +1,59 @@
+✖ #286 .issue 바로 아래 폴더는 블록이 폴더 자체를 무시하지 않으므로 워크트리 자리로 거부한다 (194.767737ms)
+✖ #294 재사용 복사는 워크트리 쪽 심볼릭 링크를 따라가거나 덮어쓰지 않는다 (183.244175ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 416.202607
+
+✖ failing tests:
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:385:1
+✖ #286 .issue 바로 아래 폴더는 블록이 폴더 자체를 무시하지 않으므로 워크트리 자리로 거부한다 (194.767737ms)
+  AssertionError [ERR_ASSERTION]:   브랜치 : fix/7-demo (신규, origin/main 기준)
+    워크트리: /tmp/issue-start-worktree-Lus7We/repo/.issue/8
+  
+  (dry-run) 아무것도 생성하지 않았다.
+  WORKTREE_PATH=/tmp/issue-start-worktree-Lus7We/repo/.issue/8
+  WORKTREE_DISPLAY=.issue/8
+  BRANCH=fix/7-demo
+  
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:390:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:396:1
+✖ #294 재사용 복사는 워크트리 쪽 심볼릭 링크를 따라가거나 덮어쓰지 않는다 (183.244175ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:413:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
