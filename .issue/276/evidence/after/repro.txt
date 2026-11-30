@@ -1,0 +1,9 @@
+01d9f4e
+정상: 블록 바로 뒤 질문
+  → AUTO merge-64-66 issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+재질문: 이전 블록·질문이 남고 새 질문 앞에 블록 없음
+  → NEEDS merge-64-66 일괄 승인 기준 불일치: issue-merge 6단계 질문(head 로 N개) 2개
+재질문: 이전 질문은 스크롤로 사라지고 이전 블록만 남음
+  → NEEDS merge-64-66 일괄 승인 기준 불일치: 질문 바로 앞 블록 밖의 승인 근거 줄: MERGE-BATCH pr=#101 head=727e107 preflight=clean ci=success critic=proceed
+질문 뒤에 MERGE-BATCH 줄
+  → NEEDS merge-64-66 일괄 승인 기준 불일치: 질문 바로 앞 블록 밖의 승인 근거 줄: MERGE-BATCH pr=#101 head=727e107 preflight=clean ci=success critic=proceed

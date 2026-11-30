@@ -1,0 +1,47 @@
+✔ batch approval: every PR passes → picks 전부 승인 (box table) (101.24487ms)
+✔ batch approval: every PR passes → picks 전부 승인 (pipe table, full SHA) (99.184862ms)
+✔ batch approval: table head differs from the PR head → NEEDS (110.310377ms)
+✔ batch approval: worktree HEAD moved past the PR head → NEEDS (119.636743ms)
+✔ batch approval: PR branch has no worktree → NEEDS (121.756402ms)
+✔ batch approval: PR not MERGEABLE+CLEAN → NEEDS (96.629152ms)
+✔ batch approval: worktree has uncommitted changes → NEEDS (95.872608ms)
+✔ batch approval: table preflight=conflict → NEEDS (97.446371ms)
+✔ batch approval: table ci=failure → NEEDS (88.570008ms)
+✔ batch approval: table critic=block → NEEDS (89.320679ms)
+✔ batch approval: PR whose issue is outside merge_issues → NEEDS (103.536961ms)
+✔ batch approval: an issue of merge_issues missing from the table → NEEDS (94.261462ms)
+✔ batch approval: no MERGE-BATCH line on screen → NEEDS (84.195384ms)
+✔ batch approval: no integration line → NEEDS (70.50616ms)
+✔ batch approval: two integration lines → NEEDS (81.922503ms)
+✔ batch approval: only the integration line, no PR line → NEEDS (87.979562ms)
+✔ batch approval: integration=3/4 → NEEDS (82.246725ms)
+✔ batch approval: integration=0/0 → NEEDS (83.214926ms)
+✔ batch approval: integration=0/4 → NEEDS (83.506155ms)
+✔ batch approval: malformed MERGE-BATCH line (integration with spaces) → NEEDS (74.575198ms)
+✔ batch approval: malformed MERGE-BATCH line (integration with a unit) → NEEDS (80.324819ms)
+✔ batch approval: malformed MERGE-BATCH line (integration with a note) → NEEDS (87.973768ms)
+✔ batch approval: malformed MERGE-BATCH line (text after a PR line) → NEEDS (79.829738ms)
+✔ batch approval: malformed MERGE-BATCH line (two spaces between fields) → NEEDS (69.724699ms)
+✔ batch approval: malformed MERGE-BATCH line (a missing field) → NEEDS (72.890033ms)
+✔ batch approval: malformed MERGE-BATCH line (an upper-case value) → NEEDS (83.935161ms)
+✔ batch approval: malformed MERGE-BATCH line (a 6-char head) → NEEDS (85.725653ms)
+✔ batch approval: malformed MERGE-BATCH line (a line wrapped by the terminal) → NEEDS (71.580122ms)
+✔ batch approval: malformed MERGE-BATCH line (MERGE-BATCH mentioned in prose) → NEEDS (80.653469ms)
+✔ batch approval: MERGE-BATCH, not the table, decides (table clean, line says critic=block) → NEEDS (103.731971ms)
+✔ batch approval: MERGE-BATCH lines with bullet, indent and trailing spaces → picks 전부 승인 (111.358265ms)
+✔ batch approval: #250 low screen without MERGE-BATCH (failure text after the step-6 heading) → NEEDS (68.661918ms)
+✔ batch approval: #250 low screen without MERGE-BATCH (a │ line right under the last row (box)) → NEEDS (71.828357ms)
+✔ batch approval: #250 low screen without MERGE-BATCH (a | line right under the last row (pipe)) → NEEDS (72.459343ms)
+✔ batch approval: #250 low screen without MERGE-BATCH (통합  테스트 with two spaces) → NEEDS (64.916538ms)
+✔ batch approval: question merges more PRs than MERGE-BATCH lists → NEEDS (85.133846ms)
+✔ batch approval: question count missing → NEEDS (75.313365ms)
+✔ batch approval: the same PR listed twice → NEEDS (93.491178ms)
+✔ batch approval: cursor not on 전부 승인 → NEEDS (84.066329ms)
+ℹ tests 39
+ℹ suites 0
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3463.350074

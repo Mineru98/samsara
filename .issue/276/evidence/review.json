@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 276,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "715f7be54116de52fd0c31c380c2fe105cbad98a",
+  "reviewedSha": "01d9f4e825c55b299210fc7e4f5dc719d09057f5",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/handle.sh",
+      "start_line": 33,
+      "end_line": 38,
+      "category": "bug",
+      "severity": "low",
+      "content": "질문과 블록 사이 틈은 '한 줄 질문' 또는 'issue-merge 6단계 첫 줄 + head 로 N개 둘째 줄' 두 모양만 허용합니다. 좁은 pane 에서 질문이 세 줄 이상으로 접히거나(6단계 줄과 head 로 N개 줄 사이에 한 줄이 더 끼는 경우), 질문 본문 두 줄 사이에 빈 줄이 있거나, 구분선·☐ 칩 없이 두 줄 질문이 오면 계약을 지킨 화면도 '블록 밖의 승인 근거 줄'로 NEEDS 가 됩니다(scratchpad 재현: wrap3·twoline-nobox 모두 NEEDS). 한 줄 질문은 구분선·칩이 없어도 AUTO 인데 두 줄 질문은 NEEDS 라서 동작이 비대칭입니다. 안전한 쪽으로 틀리는 것이라 차단 사유는 아니지만, 자동 승인이 실패하는 경우로 주석에 적어 두거나 질문 줄 수를 더 넓게 허용할지 정해 두는 것이 좋습니다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/handle.test.mjs",
+      "start_line": 275,
+      "end_line": 279,
+      "category": "test",
+      "severity": "low",
+      "content": "AUTO 회귀 테스트는 구분선·칩 + 두 줄 질문(st 경로) 하나뿐입니다. 실제 Claude Code 에서 가장 흔한 '구분선·☐ 칩·빈 줄·한 줄 질문'(st=false 인데 chip/rule 을 건너뛰는 경로)과 '⏺ 머리표가 붙은 블록 + 상자 질문' 조합을 고정하는 AUTO 테스트가 없습니다. chip/rule 건너뛰기를 `if (st && chip(e) && rule(e - 1))` 로 바꾸는 변이를 넣어도 47개 테스트가 모두 통과하는데, 같은 변이에서 한 줄 상자 질문 화면은 NEEDS 로 바뀝니다. 한 줄 상자 질문 AUTO 케이스를 추가하면 이 경로가 고정됩니다."
+    }
+  ]
+}
