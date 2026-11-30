@@ -1,0 +1,16 @@
+# #262 설정 검사 (commit 6b21120, node v24.22.1)
+
+FAIL  1 잘못된 값 git.provider="foo" 가 오류로 거부되고 기존 값이 남는다
+      거부 없이 저장됨: foo
+FAIL  2 미지 필드가 저장 뒤에도 남고 경고가 나온다
+      보존=true 경고=없음
+FAIL  3 0.3.15 형식 사용자·저장소 설정과 legacy 경로가 이관 없이 읽힌다
+      읽기=true 스키마 오류·미지 필드 없음=checkSettings 없음
+FAIL  4 명시적 override > 저장소 > 사용자 > 기본값
+      resolveSetting 없음 (우선순위 규칙이 코드에 없다)
+FAIL  4b 승인 정책 키(merge.autoProceed)는 override 로 끌 수 없다
+      resolveSetting 없음
+FAIL  5 설정 파일에 credential 이 기록되지 않는다
+      기록됨: {"tokenEnv":"JIRA_API_TOKEN","token":"secret-value"}
+
+0/6 PASS
