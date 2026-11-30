@@ -1,0 +1,10 @@
+✔ 완료는 오류 없는 조회 2회 연속에서만 선언한다 (5813.72101ms)
+✔ 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다 (3317.419961ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15333.135878
