@@ -98,7 +98,7 @@ agent_status_ko() {
 }
 
 issue_state_ko() {
-  case "$1" in OPEN) echo 열림;; CLOSED) echo 닫힘;; ERR) echo "조회 실패";; *) echo "$1";; esac
+  case "$1" in OPEN) echo 열림;; CLOSED) echo 닫힘;; ERR) echo "조회 실패";; MISSING) echo "없음(not found)";; *) echo "$1";; esac
 }
 
 # SUCCESS:3,FAILURE:1 → 성공 3 · 실패 1
@@ -161,7 +161,8 @@ check_issues() {
   tracked=$( { printf '%s\n' "${INITIAL[@]}"; [ -f "$TRACK" ] && tr -s ', #\t' '\n' <"$TRACK"; } | grep -E '^[0-9]+$' | sort -un)
   init_states=()
   for n in $tracked; do
-    s=$(q gh issue view "$n" --json state --jq .state) || { err+=("이슈 #$n 상태"); s=ERR; }
+    s=$(timeout "$T" gh issue view "$n" --json state --jq .state 2>"$D/gh.err") \
+      || if grep -q 'Could not resolve to an issue' "$D/gh.err"; then s=MISSING; else err+=("이슈 #$n 상태"); s=ERR; fi
     init_states+=("$n:$s")
   done
   open_issues=$( { printf '%s\n' "${init_states[@]}"; echo "$lab"; } | grep -E ':(OPEN|ERR)$' | cut -d: -f1 | sort -un | tr '\n' ' ')
