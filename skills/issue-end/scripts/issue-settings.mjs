@@ -68,7 +68,7 @@ export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
     };
     writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
     return next;
-  }, { operation: `settings ${path.basename(path.dirname(file))}/${path.basename(file)}`, ...lockOpts });
+  }, { operation: `settings ${path.basename(path.dirname(file))}/${path.basename(file)}`, ...lockOpts, brief: true });
 }
 
 /**
