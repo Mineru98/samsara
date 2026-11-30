@@ -155,3 +155,124 @@ test('커버리지 합이 맞지 않는 입력은 record 가 거부한다', (t) 
   assert.equal(record.status, 2);
   assert.match(record.stderr, /커버리지/);
 });
+
+/* #213: 리뷰 상태 구분과 변경 유형별 무효화(설계 17.3·17.4). */
+
+const line = (stdout, key) => stdout.match(new RegExp(`^${key}=(.*)$`, 'm'))?.[1];
+
+test('T18 리뷰 뒤 코드 커밋은 stale 이고 무효화된 검증을 알린다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  f.commit('a.js', '3\n', 'more');
+  const check = f.run(['check', '--issue', '7']);
+  assert.equal(check.status, 4);
+  assert.equal(line(check.stdout, 'REVIEW_STATE'), 'stale');
+  assert.equal(line(check.stdout, 'CHANGES'), 'code');
+  assert.equal(line(check.stdout, 'INVALIDATES'), 'review,evidence,pr-head,merge-approval,ci');
+});
+
+test('T44 T45 증거 전용 커밋 뒤 리뷰는 유효하고 HEAD 와 리뷰 대상이 다른 것이 정상으로 보고된다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  const head = f.commit('.issue/7/evidence/comment.md', 'report\n', 'docs: evidence');
+  const check = f.run(['check', '--issue', '7']);
+  assert.equal(check.status, 0, check.stderr);
+  assert.equal(line(check.stdout, 'REVIEW_STATE'), 'reviewed');
+  assert.equal(line(check.stdout, 'REVIEWED_SHA'), f.head);
+  assert.equal(line(check.stdout, 'HEAD_SHA'), head);
+  assert.equal(line(check.stdout, 'CHANGES'), 'evidence');
+  assert.equal(line(check.stdout, 'INVALIDATES'), 'evidence,pr-head,merge-approval');
+});
+
+test('T68 skip 기록은 통과시키되 skipped-with-reason 으로 구분한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.run(['skip', '--issue', '7', '--reason', 'ocr 미설치', '--base', 'main']).status, 0);
+  const check = f.run(['check', '--issue', '7']);
+  assert.equal(check.status, 0, check.stderr);
+  assert.equal(line(check.stdout, 'REVIEW_STATE'), 'skipped-with-reason');
+  assert.equal(line(check.stdout, 'STATUS'), 'skipped');
+  assert.equal(line(check.stdout, 'SKIP_REASON'), 'ocr 미설치');
+});
+
+test('critical·high 지적이 남은 리뷰는 failed 로 구분하되 기존처럼 막지 않는다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([{ path: 'a.js', content: 'x', severity: 'critical' }]).status, 0);
+  const check = f.run(['check', '--issue', '7']);
+  assert.equal(check.status, 0, check.stderr);
+  assert.equal(line(check.stdout, 'REVIEW_STATE'), 'failed');
+  assert.equal(line(check.stdout, 'STATUS'), 'reviewed');
+});
+
+test('없는 review.json 은 missing, 읽을 수 없는 review.json 은 unknown 이다', (t) => {
+  const f = fixture(t);
+  const missing = f.run(['check', '--issue', '7']);
+  assert.equal(missing.status, 3);
+  assert.equal(line(missing.stdout, 'REVIEW_STATE'), 'missing');
+  mkdirSync(path.join(f.dir, '.issue/7/evidence'), { recursive: true });
+  writeFileSync(path.join(f.dir, '.issue/7/evidence/review.json'), '{broken');
+  const unknown = f.run(['check', '--issue', '7']);
+  assert.equal(unknown.status, 3);
+  assert.equal(line(unknown.stdout, 'REVIEW_STATE'), 'unknown');
+});
+
+test('기존 버전이 쓴 review.json 을 그대로 읽는다', (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.dir, '.issue/7/evidence'), { recursive: true });
+  writeFileSync(path.join(f.dir, '.issue/7/evidence/review.json'), `${JSON.stringify({
+    schemaVersion: 1, issue: 7, mode: 'delegate', status: 'reviewed', base: 'main',
+    mergeBase: f.git('merge-base', 'main', 'HEAD'), reviewedSha: f.head,
+    coverage: { total_files: 1, reviewed_files: 1, skipped_files: [] },
+    findings: [{ path: 'a.js', content: '이름', severity: 'low' }],
+  }, null, 2)}\n`);
+  const check = f.run(['check', '--issue', '7']);
+  assert.equal(check.status, 0, check.stderr);
+  assert.equal(line(check.stdout, 'REVIEW_STATE'), 'reviewed');
+  assert.equal(line(check.stdout, 'FINDINGS'), 'critical:0,high:0,medium:0,low:1');
+});
+
+test('base 를 충돌 없이 합친 merge 커밋은 리뷰를 무효화하지 않고, 손으로 해소한 merge 커밋은 무효화한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  f.git('checkout', '-q', 'main');
+  f.commit('b.js', 'b\n', 'base moves');
+  f.git('checkout', '-q', 'feat/7-x');
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'main');
+  const clean = f.run(['check', '--issue', '7', '--base', 'main']);
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  assert.equal(line(clean.stdout, 'CHANGES'), 'base');
+  assert.equal(line(clean.stdout, 'INVALIDATES'), 'merge-preflight');
+
+  f.git('checkout', '-q', 'main');
+  f.commit('a.js', 'main side\n', 'base edits a');
+  f.git('checkout', '-q', 'feat/7-x');
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'main'], { cwd: f.dir });
+  f.commit('a.js', 'both sides\n', 'resolve');
+  const resolved = f.run(['check', '--issue', '7', '--base', 'main']);
+  assert.equal(resolved.status, 4, resolved.stdout);
+  assert.equal(line(resolved.stdout, 'REVIEW_STATE'), 'stale');
+  assert.equal(line(resolved.stdout, 'CHANGES'), 'base,conflict-resolution');
+});
+
+test('저장소 설정 파일이 손상돼도 check 는 exit 0·3·4 계약을 지킨다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  writeFileSync(path.join(f.dir, '.issue/settings.json'), '{broken');
+  const check = f.run(['check', '--issue', '7']);
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+  assert.equal(line(check.stdout, 'REVIEW_STATE'), 'reviewed');
+});
+
+test('base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merge 커밋은 base 변경이다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  f.commit('.issue/7/evidence/comment.md', 'branch report\n', 'docs: evidence');
+  f.git('checkout', '-q', 'main');
+  f.commit('.issue/7/evidence/comment.md', 'mirrored report\n', 'docs: mirror');
+  f.commit('b.js', 'b\n', 'base moves');
+  f.git('checkout', '-q', 'feat/7-x');
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'main'], { cwd: f.dir });
+  f.commit('.issue/7/evidence/comment.md', 'branch report\n', 'merge main');
+  const check = f.run(['check', '--issue', '7', '--base', 'main']);
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+  assert.equal(line(check.stdout, 'CHANGES'), 'evidence,base');
+});

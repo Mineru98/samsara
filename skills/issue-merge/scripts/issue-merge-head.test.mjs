@@ -40,6 +40,10 @@ function setup() {
     return spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim();
   };
   BASE = commit('base');
+  // #213: merge 는 head 에 실린 review.json 이 그 head 의 코드에 유효해야 한다. 증거 전용 커밋이라 BASE 리뷰가 유효하다.
+  writeFileSync(path.join(root, '.issue', '7', 'evidence', 'review.json'),
+    JSON.stringify({ schemaVersion: 1, issue: 7, mode: 'delegate', status: 'reviewed', reviewedSha: BASE, findings: [] }));
+  spawnSync('git', ['add', '-f', '.issue/7/evidence/review.json'], { cwd: root });
   INSPECTED = commit('inspected');
   return { tmp, bin, root, log: path.join(tmp, 'gh.log'), cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }

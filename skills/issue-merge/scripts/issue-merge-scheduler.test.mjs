@@ -254,10 +254,23 @@ test('check 0개는 ciGate 와 merge.noCi 로 판정한다(R-04)', changed, (t) 
 
 /* ------------------------------------------------------------------ scheduler */
 
-function readyWorld() {
-  const w = world({ branches: ['feat/1-a'] });
+function readyWorld({ reviewed = false } = {}) {
+  const branch = 'feat/1-a';
+  const w = world({ branches: [branch] });
+  if (reviewed) {
+    const wt = w.wts[branch];
+    const evidence = path.join(wt, '.issue', '1', 'evidence');
+    const reviewFile = path.join(evidence, 'review.json');
+    mkdirSync(evidence, { recursive: true });
+    writeFileSync(reviewFile, `${JSON.stringify({
+      schemaVersion: 1, issue: 1, mode: 'delegate', status: 'reviewed', base: 'main', mergeBase: null,
+      reviewedSha: w.head(branch), coverage: { total_files: 1, reviewed_files: 1, skipped_files: [] }, findings: [],
+    }, null, 2)}\n`);
+    git(wt, 'add', '-f', reviewFile);
+    git(wt, 'commit', '-q', '-m', 'docs(issue-1): review');
+  }
   w.addIssue(1);
-  w.addPr(101, 'feat/1-a');
+  w.addPr(101, branch);
   w.save();
   return w;
 }
@@ -362,7 +375,7 @@ test('merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying �
 });
 
 test('대기 중 PR 에 새 commit 이 오면 재평가하고 이전 head 의 승인을 쓰지 않는다', (t) => {
-  const w = readyWorld();
+  const w = readyWorld({ reviewed: true });
   t.after(w.cleanup);
   w.schedule(['--owned', '1']);
   const oldHead = w.head('feat/1-a');
@@ -513,7 +526,7 @@ test('recovery-required 라도 원격에서 merge 됐으면 verifying 으로 이
 });
 
 test('merging 중 새 commit 이 오면 끊긴 merge 를 정리한 뒤 새 head 로 다시 판정한다', async (t) => {
-  const w = readyWorld();
+  const w = readyWorld({ reviewed: true });
   t.after(w.cleanup);
   w.schedule(['--owned', '1']);
   const oldHead = w.head('feat/1-a');
