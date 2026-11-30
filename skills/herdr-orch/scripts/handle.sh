@@ -12,17 +12,24 @@ H=$(cd "$(dirname "$0")" && pwd)
 batch_mismatch() {
   local a=$1 scr=$2 issues want rows n seen=" " pr sha pf ci cr v iss wt whead dirty
   issues=" $(echo "$a" | grep -oE '[0-9]+' | tr '\n' ' ')"
-  case $(echo "$scr" | awk '/통합 테스트/ && /실패|미통과|미실행|오류|에러|중단|[Ff]ail|[Ee]rror|[Ss]kip/ { bad = 1 }
-    /사전 통합 테스트/ { if (match($0, /[0-9]+ *\/ *[0-9]+ *(개)? *통과[ \t]*$/) && substr($0, 1, RSTART - 1) !~ /[0-9]/) {
+  case $(echo "$scr" | awk '/통합 테스트/ && (/실패|미통과|미실행|오류|에러|중단|생략|건너|보류/ || tolower($0) ~ /fail|error|skip/) { bad = 1 }
+    /사전 통합 테스트/ { if (match($0, /사전 통합 테스트[ \t:·-]*[0-9]+ *\/ *[0-9]+ *(개)? *통과[ \t]*$/)) {
       r = substr($0, RSTART); gsub(/[^0-9\/]/, "", r); split(r, n, "/"); if (n[1] == n[2] && n[1] + 0 > 0) ok = 1; else bad = 1 } else bad = 1 }
     END { print bad ? "bad" : ok ? "ok" : "none" }') in
     bad) echo "사전 통합 테스트 보고가 N/N 통과가 아님"; return;; none) echo "사전 통합 테스트 보고 없음"; return;; esac
   want=$(echo "$scr" | grep -oE "head 로 [0-9]+개" | tail -1 | tr -dc 0-9)
-  rows=$(echo "$scr" | sed 's/│/|/g' | awk -F'|' '{
-    for (i = 2; i < NF - 4; i++) {
-      for (j = i; j <= i + 4; j++) { c[j] = $j; gsub(/^ +| +$/, "", c[j]) }
-      if (c[i] ~ /^#[0-9]+$/ && c[i+1] ~ /^[0-9a-f]+$/ && length(c[i+1]) >= 7) { print substr(c[i], 2), c[i+1], c[i+2], c[i+3], c[i+4]; break }
-    }}')
+  rows=$(echo "$scr" | sed 's/│/|/g' | awk -F'|' '
+    /head SHA/ { t = 1; out = ""; bad = 0; next }
+    !t { next }
+    /^[ \t]*\|/ {
+      if ($0 ~ /^[ \t|:-]+$/) next
+      for (i = 2; i < NF; i++) { c[i] = $i; gsub(/^ +| +$/, "", c[i]) }
+      if (NF == 8 && c[3] ~ /^#[0-9]+$/ && c[4] ~ /^[0-9a-f]+$/ && length(c[4]) >= 7) out = out substr(c[3], 2) " " c[4] " " c[5] " " c[6] " " c[7] "\n"
+      else bad = 1
+      next }
+    out != "" { t = 0 }
+    END { if (bad) print "BAD"; else printf "%s", out }')
+  [ "$rows" != BAD ] || { echo "표에 해석할 수 없는 행이 있음"; return; }
   n=$(echo "$rows" | grep -c .)
   [ -n "$want" ] && [ "$n" = "$want" ] || { echo "표 ${n}행 ≠ 질문 ${want:-?}개"; return; }
   while read -r pr sha pf ci cr <&3; do

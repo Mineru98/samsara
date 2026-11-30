@@ -57,7 +57,7 @@ function writePr(root, pr, fields) {
   writeFileSync(file, JSON.stringify({ mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', ...prev, ...fields }));
 }
 
-function batchScreen(rows, { count = rows.length, box = true, report = '● 사전 통합 테스트: base-tree 누적 검증 4/4 통과' } = {}) {
+function batchScreen(rows, { count = rows.length, box = true, report = '● 사전 통합 테스트: 4/4 통과' } = {}) {
   const line = (cells) => (box ? `│ ${cells.join(' │ ')} │` : `| ${cells.join(' | ')} |`);
   return [
     report,
@@ -191,6 +191,8 @@ for (const report of [
   '● 사전 통합 테스트: 1건 미통과',
   '● 사전 통합 테스트: 미실행 (preflight 통과)',
   '● 사전 통합 테스트: 오류 (timeout) — preflight 통과',
+  '● 사전 통합 테스트: 일부 건너뜀 — 4/4 통과',
+  '● 사전 통합 테스트: base-tree 누적 검증 4/4 통과',
 ]) {
   test(`batch approval: integration test not passed (${report}) → NEEDS`, () => {
     const f = fixture();
@@ -198,12 +200,26 @@ for (const report of [
   });
 }
 
+for (const extra of ['● 통합 테스트(누적 e2e): FAILED', '● 통합 테스트 생략(시간 초과)']) {
+  test(`batch approval: another integration test line blocks (${extra}) → NEEDS`, () => {
+    const f = fixture();
+    assertNeeds(run(f, batchScreen(okRows(f), { report: `${extra}\n● 사전 통합 테스트: 4/4 통과` })), /N\/N 통과가 아님/);
+  });
+}
+
+test('batch approval: stale row above the table cannot stand in for an unparsable row → NEEDS', () => {
+  const f = fixture();
+  const stale = `| 1 | #102 | ${f.heads[102].sha.slice(0, 7)} | resolved | none | proceed |`;
+  const screen = batchScreen([{ pr: 101, sha: f.heads[101].sha.slice(0, 7) }, { pr: 103, sha: '(pending)', critic: 'block' }]);
+  assertNeeds(run(f, `${stale}\n${screen}`), /해석할 수 없는 행/);
+});
+
 test('batch approval: integration test mentioned only outside the pre-merge report → NEEDS', () => {
   const f = fixture();
   assertNeeds(run(f, batchScreen(okRows(f), { report: '● preflight 통과 · 통합 테스트는 merge 후 실행' })), /사전 통합 테스트 보고 없음/);
 });
 
-for (const report of ['● 사전 통합 테스트: 4/4개 통과', '● 사전 통합 테스트 (base-tree 누적) 4 / 4 통과']) {
+for (const report of ['● 사전 통합 테스트: 4/4개 통과', '  사전 통합 테스트 4 / 4 통과']) {
   test(`batch approval: integration test passed (${report}) → picks 전부 승인`, () => {
     const f = fixture();
     assertAuto(run(f, batchScreen(okRows(f), { report })));
