@@ -1,0 +1,27 @@
+$ sh scripts/check-shared.sh
+shared block: 4 copies match
+exit 0
+
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 43/43 match
+capability bundle: 3 copies match
+exit 0
+
+$ node --test skills/herdr-orch/scripts/handle.test.mjs skills/herdr-orch/scripts/watch-tab.test.mjs
+ℹ tests 45
+ℹ pass 45
+ℹ fail 0
+$ LC_ALL=C awk=gawk node --test handle.test.mjs
+ℹ pass 39
+ℹ fail 0
+$ LC_ALL=C awk=mawk node --test handle.test.mjs
+ℹ pass 39
+ℹ fail 0
+$ LC_ALL=C awk=busybox node --test handle.test.mjs
+ℹ pass 39
+ℹ fail 0
+
+$ node --test scripts/*.test.mjs
+ℹ tests 19
+ℹ pass 19
+ℹ fail 0

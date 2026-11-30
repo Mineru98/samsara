@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 269,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e81940875b3a8f4d184afb708251348348e85bce",
+  "reviewedSha": "16bb915299dae7ae280953bb269805e5c919be52",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/handle.sh",
+      "start_line": 17,
+      "end_line": 33,
+      "category": "bug",
+      "severity": "low",
+      "content": "MERGE-BATCH 줄이 마지막 일괄 승인 질문에 묶이지 않습니다. awk 가 visible 화면 전체에서 MERGE-BATCH 줄을 모으고, want 는 마지막 'head 로 N개' 에서 따로 가져오므로 위치 관계를 보지 않습니다. (1) 앞선 6단계 질문의 유효한 블록이 화면에 남아 있고, tab 이 다시 띄운 질문(예: 누적 통합 테스트 3/4 뒤 재질문) 앞에 줄을 새로 출력하지 않으면(verify-and-close.md '승인 화면을 다시 띄우면 줄도 새로 출력한다' 위반) 낡은 integration=4/4 로 AUTO 가 됩니다. head 가 그대로면 gh/워크트리 검사도 통과합니다. (2) 질문 뒤 선택지 설명 영역에 찍힌 줄도 받아들여 AUTO 가 됩니다. scratchpad 재현: 두 화면 모두 'AUTO merge-64-66 issue-merge 전부 승인' 출력. 판정 범위를 마지막 'issue-merge 6단계' 질문 줄 바로 앞의 연속된 MERGE-BATCH 블록으로 좁히거나(질문 뒤나 이전 질문 앞의 줄은 NEEDS), 질문 줄이 여러 개면 NEEDS 로 넘기는 편이 계약('질문 직전에 출력')과 맞습니다. 회귀 테스트도 없습니다."
+    }
+  ]
+}

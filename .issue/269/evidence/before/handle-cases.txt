@@ -1,0 +1,32 @@
+## #250 low 1: 6단계 제목 줄 뒤 통합 테스트 실패 문구
+AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+keys: agent send-keys merge-64-66 enter
+
+## #250 low 2a: 표 마지막 행 바로 아래 │ 포함 줄 (box)
+AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+keys: agent send-keys merge-64-66 enter
+
+## #250 low 2b: 표 마지막 행 바로 아래 | 포함 줄 (pipe)
+AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+keys: agent send-keys merge-64-66 enter
+
+## #250 low 3: 통합  테스트 (공백 2개) 실패 줄
+AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+keys: agent send-keys merge-64-66 enter
+
+## MERGE-BATCH 줄 전부 통과
+NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+keys: (없음)
+
+## MERGE-BATCH integration=3/4
+NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+keys: (없음)
+
+## MERGE-BATCH integration 줄 없음
+AUTO merge-64-66 issue-merge 전부 승인 (표의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+keys: agent send-keys merge-64-66 enter
+
+## MERGE-BATCH 줄 뒤에 덧붙은 문구
+NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 보고가 N/N 통과가 아님
+keys: (없음)
+
