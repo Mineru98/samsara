@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { threadId } from 'node:worker_threads';
 import { git, run } from './issue-common.mjs';
 
 /** 획득 순서. 순위가 낮은 것부터 잡는다. 범위끼리 포함 관계는 없다. */
@@ -35,11 +36,10 @@ const SCOPES = {
 
 export const LOCK_SCOPES = Object.keys(SCOPES);
 
-/** 자식 프로세스가 물려받는 환경변수. 소유자가 죽은 뒤 남은 자식을 찾는 데 쓴다. */
+/** 자식 프로세스가 물려받는 환경변수. 지금 쥔 lock 들의 token 을 담아, 소유자가 죽은 뒤 남은 자식을 찾는 데 쓴다. */
 export const OWNER_ENV = 'SAMSARA_LOCK_OWNERS';
 
 const RECORD_VERSION = 1;
-const PROCESS_TOKEN = randomUUID();
 /** 지금 실행 흐름(동기 중첩·async 콜백)이 쥔 lock. 순서 검사에 쓴다. */
 const heldInFlow = new AsyncLocalStorage();
 /** 이 프로세스가 쥔 모든 lock. 종료 시 해제와 환경변수 정리에 쓴다. */
@@ -164,7 +164,6 @@ function orderKeys(keys, opts) {
 /* ------------------------------------------------------------------ 획득 */
 
 function acquire(key, opts, started, deadline) {
-  markChildren();
   fs.mkdirSync(path.dirname(key.path), { recursive: true, mode: 0o700 });
   const record = {
     version: RECORD_VERSION,
@@ -172,9 +171,9 @@ function acquire(key, opts, started, deadline) {
     id: key.id ?? null,
     operation: opts.operation ?? path.basename(process.argv[1] ?? 'node'),
     pid: process.pid,
+    thread: threadId,
     host: os.hostname(),
     startToken: processStart(process.pid)?.token ?? null,
-    processToken: PROCESS_TOKEN,
     acquiredAt: new Date().toISOString(),
     token: randomUUID(),
   };
@@ -183,21 +182,40 @@ function acquire(key, opts, started, deadline) {
 
   try {
     for (;;) {
-      if (tryLink(temp, key.path)) return { ...key, token: record.token };
+      if (tryLink(temp, key.path)) {
+        try {
+          removeLeftovers(key.path, temp);
+        } catch (error) {
+          removeIfExists(key.path);
+          throw error;
+        }
+        markChildren(record.token);
+        return { ...key, token: record.token };
+      }
 
       const owner = readRecord(key.path);
       if (owner === MISSING) continue;
       let state = judgeOwner(owner);
+      let claim = null;
+      // 같은 이벤트 루프가 쥔 lock 은 그 루프가 돌아야 풀린다. 동기로 기다리면 timeout 까지 확실히 멈춘다.
+      if (state === 'alive' && owner.pid === process.pid && owner.thread === threadId) {
+        throw new LockError('LOCK_HELD_IN_PROCESS', {
+          scope: key.scope, id: key.id, path: key.path, owner, ownerState: state, waitedMs: Date.now() - started,
+        });
+      }
       if (state === 'dead' || state === 'reused-pid') {
         const outcome = reclaim(key.path, owner, temp);
-        if (outcome === 'reclaimed') continue;
-        if (outcome === 'stuck') state = 'unknown';
+        if (outcome.reclaimed) continue;
+        if (outcome.stuck) {
+          state = 'unknown';
+          claim = outcome.stuck;
+        }
       }
 
       const now = Date.now();
       if (now >= deadline) {
         throw new LockError(state === 'unknown' ? 'LOCK_OWNER_UNKNOWN' : 'LOCK_TIMEOUT', {
-          scope: key.scope, id: key.id, path: key.path, owner: owner.corrupt ? null : owner, ownerState: state, waitedMs: now - started,
+          scope: key.scope, id: key.id, path: key.path, owner: owner.corrupt ? null : owner, ownerState: state, waitedMs: now - started, claim,
         });
       }
       sleep(Math.min(opts.pollMs ?? 50, deadline - now));
@@ -218,22 +236,49 @@ function tryLink(from, to) {
 }
 
 /**
- * 죽은 소유자의 lock 을 지운다. 같은 소유자 token 으로 claim 을 잡은 한 프로세스만 지울 수 있어서,
- * 두 회수자가 동시에 판정해도 그사이 새로 잡힌 lock 을 지우지 않는다.
+ * 죽은 소유자의 파일(lock 또는 claim)을 지운다. 같은 소유자 token 으로 claim 을 잡은 한 프로세스만 지울 수 있어서,
+ * 두 회수자가 동시에 판정해도 그사이 새로 잡힌 파일을 지우지 않는다. claim 을 잡은 회수자가 죽었으면
+ * 그 claim 도 같은 방법으로 회수한다.
+ *
+ * 돌려주는 값: { reclaimed: true } | { busy: true } | { stuck: <확인할 수 없는 claimant 의 claim 경로> }
  */
 function reclaim(file, owner, temp) {
   const claim = `${file}.reclaim-${owner.token}`;
-  if (!tryLink(temp, claim)) {
+  for (;;) {
+    if (tryLink(temp, claim)) break;
     const claimant = readRecord(claim);
-    if (claimant === MISSING) return 'busy';
-    return judgeOwner(claimant) === 'alive' ? 'busy' : 'stuck';
+    if (claimant === MISSING) return { busy: true };
+    const state = judgeOwner(claimant);
+    if (state === 'unknown') return { stuck: claim };
+    if (state !== 'dead' && state !== 'reused-pid') return { busy: true };
+    const nested = reclaim(claim, claimant, temp);
+    if (!nested.reclaimed) return nested;
   }
   try {
     const current = readRecord(file);
     if (current !== MISSING && current.token === owner.token) removeIfExists(file);
-    return 'reclaimed';
+    return { reclaimed: true };
   } finally {
     removeIfExists(claim);
+  }
+}
+
+/**
+ * 막 잡은 lock 옆에 crash 로 남은 파일을 치운다. 대기자가 죽어 남은 `.tmp` 소유자 기록은 그 대기자만 쓰므로 바로 지우고,
+ * 회수자가 죽어 남은 claim 은 reclaim 으로 지운다. 소유자를 확인할 수 없거나 아직 쓰는 중이라 읽을 수 없는 파일은 둔다.
+ */
+function removeLeftovers(file, temp) {
+  const dir = path.dirname(file);
+  const prefix = `${path.basename(file)}.`;
+  for (const name of fs.readdirSync(dir)) {
+    const leftover = path.join(dir, name);
+    if (!name.startsWith(prefix) || leftover === temp) continue;
+    const owner = readRecord(leftover);
+    if (owner === MISSING || owner.corrupt) continue;
+    const state = judgeOwner(owner);
+    if (state !== 'dead' && state !== 'reused-pid') continue;
+    if (name.endsWith('.tmp')) removeIfExists(leftover);
+    else reclaim(leftover, owner, temp);
   }
 }
 
@@ -243,13 +288,13 @@ function releaseAll(acquired) {
   const errors = [];
   for (const lock of [...acquired].reverse()) {
     live.delete(lock);
+    unmarkChildren(lock.token);
     try {
       release(lock);
     } catch (error) {
       errors.push(error);
     }
   }
-  if (live.size === 0) unmarkChildren();
   return errors;
 }
 
@@ -267,17 +312,18 @@ function throwFirst(errors) {
   if (errors.length > 0) throw errors[0];
 }
 
-function markChildren() {
+/** 이 lock 을 쥔 동안 띄운 자식이 lock token 을 물려받게 한다. */
+function markChildren(token) {
   const owners = (process.env[OWNER_ENV] ?? '').split(',').filter(Boolean);
-  if (!owners.includes(PROCESS_TOKEN)) process.env[OWNER_ENV] = [...owners, PROCESS_TOKEN].join(',');
+  process.env[OWNER_ENV] = [...owners, token].join(',');
   if (exitHookInstalled) return;
   exitHookInstalled = true;
   process.on('exit', () => { releaseAll([...live]); });
 }
 
-/** 다음에 띄울 자식이 lock 과 무관하게 소유자 토큰을 물려받지 않게 한다. */
-function unmarkChildren() {
-  const owners = (process.env[OWNER_ENV] ?? '').split(',').filter((token) => token && token !== PROCESS_TOKEN);
+/** 놓은 lock 의 token 을 다음에 띄울 자식이 물려받지 않게 한다. */
+function unmarkChildren(token) {
+  const owners = (process.env[OWNER_ENV] ?? '').split(',').filter((owner) => owner && owner !== token);
   if (owners.length > 0) process.env[OWNER_ENV] = owners.join(',');
   else delete process.env[OWNER_ENV];
 }
@@ -297,7 +343,7 @@ function readRecord(file) {
   try {
     const record = JSON.parse(text);
     const valid = record?.version === RECORD_VERSION && Number.isInteger(record.pid) && record.pid > 0
-      && typeof record.host === 'string' && typeof record.token === 'string' && typeof record.processToken === 'string';
+      && typeof record.host === 'string' && typeof record.token === 'string';
     return valid ? record : { corrupt: true };
   } catch {
     return { corrupt: true };
@@ -322,7 +368,7 @@ function judgeOwner(owner) {
 }
 
 function afterOwnerGone(owner, state) {
-  const children = childrenAlive(owner.processToken);
+  const children = childrenAlive(owner.token);
   if (children === null) return 'unknown';
   return children ? 'child-alive' : state;
 }
@@ -354,21 +400,37 @@ function processStart(pid) {
   return r.code === 0 && r.out ? { token: r.out, zombie: false } : null;
 }
 
-/** 소유자의 프로세스 토큰을 물려받은 프로세스가 남았는지. 스캔할 수 없는 플랫폼이면 null. */
-function childrenAlive(processToken) {
+/** token 별로 마지막에 찾은 자식. child-alive 대기 중 poll 마다 /proc 전체를 다시 훑지 않게 먼저 확인한다. */
+const lastChild = new Map();
+
+/**
+ * lock token 을 물려받은 프로세스가 남았는지. 스캔할 수 없는 플랫폼이면 null.
+ * 다른 프로세스의 환경변수를 읽는 방법은 Linux /proc 만 쓴다(ADR-007).
+ */
+function childrenAlive(token) {
   if (process.platform !== 'linux') return null;
+  const hinted = lastChild.get(token);
+  if (hinted && carriesToken(hinted, token)) return true;
+  lastChild.delete(token);
   for (const name of fs.readdirSync('/proc')) {
     if (!/^\d+$/.test(name) || Number(name) === process.pid) continue;
-    let environ;
-    try {
-      environ = fs.readFileSync(`/proc/${name}/environ`, 'utf8');
-    } catch {
-      continue;
+    if (carriesToken(name, token)) {
+      lastChild.set(token, name);
+      return true;
     }
-    const entry = environ.split('\0').find((line) => line.startsWith(`${OWNER_ENV}=`));
-    if (entry && entry.slice(OWNER_ENV.length + 1).split(',').includes(processToken)) return true;
   }
   return false;
+}
+
+function carriesToken(pid, token) {
+  let environ;
+  try {
+    environ = fs.readFileSync(`/proc/${pid}/environ`, 'utf8');
+  } catch {
+    return false;
+  }
+  const entry = environ.split('\0').find((line) => line.startsWith(`${OWNER_ENV}=`));
+  return Boolean(entry && entry.slice(OWNER_ENV.length + 1).split(',').includes(token));
 }
 
 function removeIfExists(file) {

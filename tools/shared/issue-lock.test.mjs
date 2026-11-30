@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OWNER_ENV, lockPath, repoIdentity, withLocks } from './issue-lock.mjs';
 
-const LINUX_ONLY = process.platform !== 'linux' && 'owner liveness and child scan are verified on Linux /proc only';
+const LINUX_ONLY = process.platform !== 'linux' && 'child scan reads Linux /proc only; other platforms hold dead owners as LOCK_OWNER_UNKNOWN (ADR-007)';
 const MODULE_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-lock.mjs')).href;
 
 const WORKER = `
@@ -377,6 +377,33 @@ describe('same process', () => {
 
     assert.equal(error?.code, 'LOCK_HELD_IN_PROCESS');
     assert.ok(Date.now() - started < 1000);
+  });
+  test('a worker thread of the same process still waits for the main thread to release', async () => {
+    const { main } = repoWithWorktree('same-process-thread');
+    const key = [{ scope: 'issue', id: 33 }];
+    const { Worker } = await import('node:worker_threads');
+    const code = `
+      const { workerData, parentPort } = require('node:worker_threads');
+      import(workerData.module).then(({ withLocks }) => {
+        try {
+          withLocks(workerData.key, () => {}, { cwd: workerData.cwd, timeoutMs: 5000, pollMs: 20 });
+          parentPort.postMessage({ acquired: true });
+        } catch (error) {
+          parentPort.postMessage({ error: error.code });
+        }
+      });
+    `;
+    let thread;
+    let reply;
+    await withLocks(key, async () => {
+      thread = new Worker(code, { eval: true, workerData: { module: MODULE_URL, key, cwd: main } });
+      reply = new Promise((resolve) => thread.once('message', resolve));
+      await new Promise((r) => setTimeout(r, 300));
+    }, { cwd: main });
+    const answer = await reply;
+    await thread.terminate();
+
+    assert.deepEqual(answer, { acquired: true });
   });
 });
 
