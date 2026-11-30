@@ -16,6 +16,7 @@
  *     ...짧은 공유 상태 변경...
  *   }, { operation: 'issue-start worktree' });
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,7 +40,10 @@ export const OWNER_ENV = 'SAMSARA_LOCK_OWNERS';
 
 const RECORD_VERSION = 1;
 const PROCESS_TOKEN = randomUUID();
-const held = [];
+/** 지금 실행 흐름(동기 중첩·async 콜백)이 쥔 lock. 순서 검사에 쓴다. */
+const heldInFlow = new AsyncLocalStorage();
+/** 이 프로세스가 쥔 모든 lock. 종료 시 해제와 환경변수 정리에 쓴다. */
+const live = new Set();
 let exitHookInstalled = false;
 
 export class LockError extends Error {
@@ -70,7 +74,8 @@ export function lockPath(key, opts = {}) {
  */
 export function withLocks(keys, fn, opts = {}) {
   const ordered = orderKeys(keys, opts);
-  const last = held.at(-1);
+  const outer = heldInFlow.getStore() ?? [];
+  const last = outer.at(-1);
   if (last && ordered.length > 0 && compareKeys(ordered[0], last) <= 0) {
     throw new LockError('LOCK_ORDER_VIOLATION', {
       scope: ordered[0].scope, id: ordered[0].id, path: ordered[0].path, heldScope: last.scope, heldId: last.id,
@@ -83,7 +88,7 @@ export function withLocks(keys, fn, opts = {}) {
   try {
     for (const key of ordered) {
       acquired.push(acquire(key, opts, started, deadline));
-      held.push(acquired.at(-1));
+      live.add(acquired.at(-1));
     }
   } catch (error) {
     releaseAll(acquired);
@@ -92,7 +97,7 @@ export function withLocks(keys, fn, opts = {}) {
 
   let result;
   try {
-    result = fn();
+    result = heldInFlow.run([...outer, ...acquired], fn);
   } catch (error) {
     releaseAll(acquired);
     throw error;
@@ -115,16 +120,22 @@ function issueId(value) {
   return String(n);
 }
 
-function worktreeId(value) {
+/** 아직 없는 워크트리 경로도 만들어진 뒤와 같은 값이 나오게, 존재하는 가장 가까운 조상을 realpath 로 푼다. */
+function worktreeId(value, opts) {
   if (typeof value !== 'string' || !value) throw new TypeError('worktree lock id 는 워크트리 경로여야 한다');
-  const resolved = path.resolve(value);
-  return fs.existsSync(resolved) ? fs.realpathSync(resolved) : resolved;
+  let existing = path.resolve(opts.cwd ?? process.cwd(), value);
+  const missing = [];
+  while (!fs.existsSync(existing)) {
+    missing.unshift(path.basename(existing));
+    existing = path.dirname(existing);
+  }
+  return path.join(fs.realpathSync(existing), ...missing);
 }
 
 function resolveKey(key, opts, repoDir) {
   const spec = SCOPES[key?.scope];
   if (!spec) throw new TypeError(`알 수 없는 lock scope: ${key?.scope}`);
-  const id = spec.normalize ? spec.normalize(key.id) : undefined;
+  const id = spec.normalize ? spec.normalize(key.id, opts) : undefined;
   const dir = spec.home
     ? path.join(opts.home ?? os.homedir(), '.issue', 'locks')
     : path.join(repoDir ?? repoIdentity(opts.cwd), 'samsara', 'locks');
@@ -132,7 +143,11 @@ function resolveKey(key, opts, repoDir) {
 }
 
 function compareKeys(a, b) {
-  return a.rank - b.rank || (a.id ?? '').localeCompare(b.id ?? '');
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  if (a.scope === 'issue') return Number(a.id) - Number(b.id);
+  const x = a.id ?? '';
+  const y = b.id ?? '';
+  return x < y ? -1 : x > y ? 1 : 0;
 }
 
 function orderKeys(keys, opts) {
@@ -227,14 +242,14 @@ function reclaim(file, owner, temp) {
 function releaseAll(acquired) {
   const errors = [];
   for (const lock of [...acquired].reverse()) {
-    const index = held.indexOf(lock);
-    if (index >= 0) held.splice(index, 1);
+    live.delete(lock);
     try {
       release(lock);
     } catch (error) {
       errors.push(error);
     }
   }
+  if (live.size === 0) unmarkChildren();
   return errors;
 }
 
@@ -257,7 +272,14 @@ function markChildren() {
   if (!owners.includes(PROCESS_TOKEN)) process.env[OWNER_ENV] = [...owners, PROCESS_TOKEN].join(',');
   if (exitHookInstalled) return;
   exitHookInstalled = true;
-  process.on('exit', () => { releaseAll([...held]); });
+  process.on('exit', () => { releaseAll([...live]); });
+}
+
+/** 다음에 띄울 자식이 lock 과 무관하게 소유자 토큰을 물려받지 않게 한다. */
+function unmarkChildren() {
+  const owners = (process.env[OWNER_ENV] ?? '').split(',').filter((token) => token && token !== PROCESS_TOKEN);
+  if (owners.length > 0) process.env[OWNER_ENV] = owners.join(',');
+  else delete process.env[OWNER_ENV];
 }
 
 /* ------------------------------------------------------------------ 소유자 판정 */

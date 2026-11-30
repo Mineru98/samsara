@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { lockPath, repoIdentity, withLocks } from './issue-lock.mjs';
+import { OWNER_ENV, lockPath, repoIdentity, withLocks } from './issue-lock.mjs';
 
+const LINUX_ONLY = process.platform !== 'linux' && 'owner liveness and child scan are verified on Linux /proc only';
 const MODULE_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-lock.mjs')).href;
 
 const WORKER = `
@@ -168,14 +169,17 @@ describe('repository identity', () => {
 describe('T52 same repository through linked worktrees', () => {
   test('simultaneous requests from two linked worktrees: exactly one acquires', async () => {
     const { main, linked } = repoWithWorktree('t52-race');
+    const releaseFile = path.join(root, 't52-race-release');
     const startAt = Date.now() + 1500;
     const workers = Array.from({ length: 6 }, (_, i) => worker({
       cwd: i % 2 === 0 ? main : linked,
       keys: [{ scope: 'issue', id: 52 }],
       startAt,
-      holdMs: 600,
+      releaseFile,
       timeoutMs: 0,
     }));
+    await Promise.all(workers.map((w) => w.waitFor((m) => m.acquired || m.error)));
+    fs.writeFileSync(releaseFile, '');
     await Promise.all(workers.map((w) => w.exited));
     const results = workers.map((w) => w.messages.find((m) => m.acquired || m.error));
 
@@ -217,7 +221,7 @@ describe('T69 separate clones', () => {
   });
 });
 
-describe('T27 T28 owner liveness', () => {
+describe('T27 T28 owner liveness', { skip: LINUX_ONLY }, () => {
   test('T27 a lock whose owner process was killed is reclaimed', async () => {
     const { main } = repoWithWorktree('t27');
     const key = [{ scope: 'issue', id: 27 }];
@@ -229,6 +233,26 @@ describe('T27 T28 owner liveness', () => {
     withLocks(key, () => { ownerPid = readLock(lockPath(key[0], { cwd: main })).pid; }, { cwd: main, timeoutMs: 2000 });
     assert.equal(ownerPid, process.pid);
     assert.equal(fs.existsSync(lockPath(key[0], { cwd: main })), false);
+  });
+
+  test('T27 several processes reclaiming the same dead lock: exactly one acquires', async () => {
+    const { main, linked } = repoWithWorktree('t27-race');
+    const key = [{ scope: 'issue', id: 270 }];
+    const h = await holder(main, key);
+    await h.kill();
+
+    const releaseFile = path.join(root, 't27-race-release');
+    const startAt = Date.now() + 1500;
+    const workers = Array.from({ length: 6 }, (_, i) => worker({
+      cwd: i % 2 === 0 ? main : linked, keys: key, startAt, releaseFile, timeoutMs: 0,
+    }));
+    await Promise.all(workers.map((w) => w.waitFor((m) => m.acquired || m.error)));
+    fs.writeFileSync(releaseFile, '');
+    await Promise.all(workers.map((w) => w.exited));
+    const results = workers.map((w) => w.messages.find((m) => m.acquired || m.error));
+
+    assert.equal(results.filter((r) => r.acquired).length, 1, JSON.stringify(results));
+    assert.ok(results.filter((r) => r.error).every((r) => r.error === 'LOCK_TIMEOUT'), JSON.stringify(results));
   });
 
   test('T28 a lock held by a live owner is never force-released', async () => {
@@ -258,7 +282,7 @@ describe('T27 T28 owner liveness', () => {
   });
 });
 
-describe('T53 PID reuse and surviving children', () => {
+describe('T53 PID reuse and surviving children', { skip: LINUX_ONLY }, () => {
   test('a live PID that started at a different time is treated as a reused PID and reclaimed', async () => {
     const { main } = repoWithWorktree('t53-reuse');
     const key = [{ scope: 'issue', id: 53 }];
@@ -307,7 +331,7 @@ describe('T53 PID reuse and surviving children', () => {
   });
 });
 
-describe('owners that cannot be verified', () => {
+describe('owners that cannot be verified', { skip: LINUX_ONLY }, () => {
   test('a lock from another host is held as LOCK_OWNER_UNKNOWN even when its PID is gone', async () => {
     const { main } = repoWithWorktree('unknown-host');
     const key = [{ scope: 'issue', id: 77 }];
@@ -377,6 +401,59 @@ describe('timeout, ordering and release', () => {
     }, { cwd: main });
     assert.equal(inner, true);
     assert.equal(attempt([{ scope: 'repository' }], { cwd: main, timeoutMs: 0 }).ok, true, 'violation leaks no lock');
+  });
+
+  test('issue ids are ordered numerically, so issue 10 nests inside issue 9', () => {
+    const { main } = repoWithWorktree('numeric');
+    let inner = false;
+    withLocks([{ scope: 'issue', id: 9 }], () => {
+      withLocks([{ scope: 'issue', id: 10 }], () => { inner = true; }, { cwd: main });
+    }, { cwd: main });
+    assert.equal(inner, true);
+  });
+
+  test('a timeout on a later key gives back the keys already taken', async () => {
+    const { main } = repoWithWorktree('partial');
+    const h = await holder(main, [{ scope: 'issue', id: 2 }]);
+    const result = attempt([{ scope: 'issue', id: 2 }, { scope: 'repository' }], { cwd: main, timeoutMs: 200 });
+    await h.release();
+
+    assert.equal(result.error?.code, 'LOCK_TIMEOUT');
+    assert.equal(result.error.scope, 'issue');
+    assert.equal(fs.existsSync(lockPath({ scope: 'repository' }, { cwd: main })), false);
+  });
+
+  test('unrelated async callbacks running side by side are not ordering violations', async () => {
+    const { main } = repoWithWorktree('async-parallel');
+    const pause = () => new Promise((r) => setTimeout(r, 30));
+    const results = await Promise.all([
+      withLocks([{ scope: 'issue', id: 20 }], async () => { await pause(); return 'a'; }, { cwd: main }),
+      withLocks([{ scope: 'repository' }], async () => { await pause(); return 'b'; }, { cwd: main }),
+    ]);
+    assert.deepEqual(results, ['a', 'b']);
+  });
+
+  test('a worktree path names one lock before and after it exists, through symlinks and relative to cwd', () => {
+    const { main } = repoWithWorktree('wt-path');
+    const real = scratch('wt-path/main/real');
+    const alias = path.join(root, 'wt-path', 'alias');
+    fs.symlinkSync(real, alias);
+    const planned = (id, cwd = main) => lockPath({ scope: 'worktree', id }, { cwd });
+
+    const before = planned(path.join(alias, 'issue-1'));
+    assert.equal(before, planned(path.join(real, 'issue-1')));
+    assert.equal(before, planned('issue-1', real));
+    fs.mkdirSync(path.join(real, 'issue-1'));
+    assert.equal(planned(path.join(alias, 'issue-1')), before);
+  });
+
+  test('the owner token is not handed to processes started after the last release', () => {
+    const { main } = repoWithWorktree('env');
+    const before = process.env[OWNER_ENV];
+    let during;
+    withLocks([{ scope: 'repository' }], () => { during = process.env[OWNER_ENV]; }, { cwd: main });
+    assert.notEqual(during, before);
+    assert.equal(process.env[OWNER_ENV], before);
   });
 
   test('release refuses to delete a lock someone else now owns', () => {
