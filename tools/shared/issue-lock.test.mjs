@@ -131,6 +131,19 @@ function readLock(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
+async function exitedPid() {
+  const proc = spawn(process.execPath, ['-e', '0'], { stdio: 'ignore' });
+  await new Promise((resolve) => proc.on('exit', resolve));
+  return proc.pid;
+}
+
+/** 지금 이 프로세스 이름으로 key 를 잠깐 잡아 만든 소유자 기록. 필드를 바꿔 다른 소유자를 흉내 낸다. */
+function ownRecord(key, cwd) {
+  let record;
+  withLocks([key], () => { record = readLock(lockPath(key, { cwd })); }, { cwd });
+  return record;
+}
+
 function pidAlive(pid) {
   try {
     process.kill(pid, 0);
@@ -328,6 +341,122 @@ describe('T53 PID reuse and surviving children', { skip: LINUX_ONLY }, () => {
 
     const result = attempt(key, { cwd: main, timeoutMs: 2000 });
     assert.equal(result.ok, true, result.error?.message);
+  });
+});
+
+describe('same process', () => {
+  test('a second async flow asking for a key this process holds fails at once instead of waiting out the timeout', async () => {
+    const { main } = repoWithWorktree('same-process');
+    const key = [{ scope: 'issue', id: 31 }];
+    const first = withLocks(key, () => new Promise((r) => setTimeout(r, 100)), { cwd: main });
+    const started = Date.now();
+    const second = await new Promise((resolve) => setTimeout(() => resolve(attempt(key, { cwd: main, timeoutMs: 5000 })), 10));
+    const elapsed = Date.now() - started;
+    await first;
+
+    assert.equal(second.error?.code, 'LOCK_HELD_IN_PROCESS');
+    assert.equal(second.error.ownerState, 'alive');
+    assert.equal(second.error.owner.pid, process.pid);
+    assert.ok(elapsed < 1000, `returned after ${elapsed}ms`);
+    assert.equal(attempt(key, { cwd: main, timeoutMs: 0 }).ok, true, 'the key is free once the first flow settles');
+  });
+
+  test('another copy of the module loaded in the same process also fails at once', async () => {
+    const { main } = repoWithWorktree('same-process-copy');
+    const copy = await import(`${MODULE_URL}?copy`);
+    const key = [{ scope: 'issue', id: 32 }];
+    const started = Date.now();
+    let error;
+    withLocks(key, () => {
+      try {
+        copy.withLocks(key, () => {}, { cwd: main, timeoutMs: 5000 });
+      } catch (e) {
+        error = e;
+      }
+    }, { cwd: main });
+
+    assert.equal(error?.code, 'LOCK_HELD_IN_PROCESS');
+    assert.ok(Date.now() - started < 1000);
+  });
+});
+
+describe('child marker per lock', { skip: LINUX_ONLY }, () => {
+  test('a child started under lock A does not hold back reclaiming lock B', async () => {
+    const { main } = repoWithWorktree('marker');
+    const a = { scope: 'issue', id: 41 };
+    const b = { scope: 'issue', id: 42 };
+    let child;
+    withLocks([a], () => {
+      child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });
+      child.unref();
+    }, { cwd: main });
+    const record = ownRecord(b, main);
+    const file = lockPath(b, { cwd: main });
+    fs.writeFileSync(file, JSON.stringify({ ...record, pid: await exitedPid() }));
+
+    try {
+      const result = attempt([b], { cwd: main, timeoutMs: 300 });
+      assert.equal(result.ok, true, result.error?.message);
+    } finally {
+      process.kill(child.pid, 'SIGKILL');
+    }
+  });
+});
+
+describe('leftover files after a crash', { skip: LINUX_ONLY }, () => {
+  test('a claim left by a reclaimer that died is itself reclaimed, so the dead owner lock is taken', async () => {
+    const { main } = repoWithWorktree('stale-claim');
+    const key = { scope: 'issue', id: 61 };
+    const file = lockPath(key, { cwd: main });
+    const record = ownRecord(key, main);
+    fs.writeFileSync(file, JSON.stringify({ ...record, pid: await exitedPid(), token: 'dead-owner' }));
+    const claim = `${file}.reclaim-dead-owner`;
+    fs.writeFileSync(claim, JSON.stringify({ ...record, pid: await exitedPid(), token: 'dead-claimant' }));
+
+    const result = attempt([key], { cwd: main, timeoutMs: 300 });
+
+    assert.equal(result.ok, true, result.error?.message);
+    assert.equal(fs.existsSync(claim), false);
+  });
+
+  test('a claim whose claimant cannot be verified holds the lock as LOCK_OWNER_UNKNOWN and names the claim', async () => {
+    const { main } = repoWithWorktree('unknown-claim');
+    const key = { scope: 'issue', id: 62 };
+    const file = lockPath(key, { cwd: main });
+    const record = ownRecord(key, main);
+    fs.writeFileSync(file, JSON.stringify({ ...record, pid: await exitedPid(), token: 'dead-owner' }));
+    const claim = `${file}.reclaim-dead-owner`;
+    fs.writeFileSync(claim, JSON.stringify({ ...record, host: 'another-machine.invalid', token: 'remote-claimant' }));
+
+    const result = attempt([key], { cwd: main, timeoutMs: 200 });
+
+    assert.equal(result.error?.code, 'LOCK_OWNER_UNKNOWN');
+    assert.equal(result.error.claim, claim);
+    assert.ok(fs.existsSync(file) && fs.existsSync(claim), 'nothing is removed');
+  });
+
+  test('taking a lock clears its leftover temp records and claims of dead processes, and keeps those of live ones', async () => {
+    const { main } = repoWithWorktree('leftovers');
+    const key = { scope: 'issue', id: 63 };
+    const file = lockPath(key, { cwd: main });
+    const record = ownRecord(key, main);
+    const plant = (name, fields) => {
+      fs.writeFileSync(`${file}.${name}`, JSON.stringify({ ...record, ...fields }));
+      return `${file}.${name}`;
+    };
+    const deadTemp = plant('crashed-waiter.tmp', { pid: await exitedPid(), token: 'crashed-waiter' });
+    const deadClaim = plant('reclaim-gone-owner', { pid: await exitedPid(), token: 'crashed-reclaimer' });
+    const liveTemp = plant('live-waiter.tmp', { token: 'live-waiter' });
+    const otherLockTemp = `${lockPath({ scope: 'issue', id: 630 }, { cwd: main })}.crashed.tmp`;
+    fs.writeFileSync(otherLockTemp, JSON.stringify({ ...record, pid: await exitedPid(), token: 'other' }));
+
+    const result = attempt([key], { cwd: main, timeoutMs: 0 });
+
+    assert.equal(result.ok, true, result.error?.message);
+    assert.equal(fs.existsSync(deadTemp), false);
+    assert.equal(fs.existsSync(deadClaim), false);
+    assert.equal(fs.existsSync(liveTemp), true, 'a live waiter keeps its temp record');
+    assert.equal(fs.existsSync(otherLockTemp), true, 'another lock is not touched');
   });
 });
 
