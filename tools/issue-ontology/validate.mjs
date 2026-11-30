@@ -52,7 +52,7 @@ function compile(schema, file) {
   for (const [keyword, value] of Object.entries(schema)) {
     if (ANNOTATIONS.has(keyword) || keyword === 'then') continue;
     if (keyword === 'type') {
-      if (!TYPES[value]) throw schemaError(file, '지원하지 않는 type: ' + value);
+      if (!Object.hasOwn(TYPES, value)) throw schemaError(file, '지원하지 않는 type: ' + value);
       checks.push((v, at) => (TYPES[value](v) ? [] : [{ instancePath: at, keyword, message: 'must be ' + value }]));
     } else if (keyword === 'const') {
       checks.push((v, at) => (isDeepStrictEqual(v, value) ? [] : [{ instancePath: at, keyword, message: 'must be equal to constant' }]));

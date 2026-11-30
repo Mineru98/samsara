@@ -82,6 +82,32 @@ test('missing island blocks the human end guard', () => {
   assert.match(result.stderr, /온톨로지 검증기를 쓸 수 없어 막았습니다/);
 });
 
+test('end guard accepts comment-only evidence like merge and rejects a lone before capture', () => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'end-guard-'));
+  const bin = mkdtempSync(path.join(tmpdir(), 'fake-gh-'));
+  writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const sh = (cmd) => execFileSync('git', cmd, { cwd: repo, stdio: 'ignore' });
+  sh(['init', '-q', '-b', 'main']);
+  sh(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
+  sh(['switch', '-q', '-c', 'docs/999-only-docs']);
+  const evidence = path.join(repo, '.issue', '999', 'evidence');
+  mkdirSync(evidence, { recursive: true });
+  writeFileSync(path.join(evidence, 'comment.md'), '## 작업 요약\n');
+
+  const guard = () => spawnSync(process.execPath, [path.join(root, 'skills/issue-end/scripts/issue-end.mjs'), 'ontology-guard'], {
+    cwd: repo,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH },
+  });
+  const docsOnly = guard();
+  assert.equal(docsOnly.status, 0, docsOnly.stderr);
+  assert.match(docsOnly.stdout, /ONTOLOGY_VALID=1/);
+
+  mkdirSync(path.join(evidence, 'before'));
+  writeFileSync(path.join(evidence, 'before', 'state.txt'), 'before\n');
+  assert.equal(guard().status, 2);
+});
+
 function pluginCacheCopy() {
   const plugin = mkdtempSync(path.join(tmpdir(), 'samsara-plugin-cache-'));
   const tracked = execFileSync('git', ['ls-files', '--', 'skills', 'tools'], { cwd: root, encoding: 'utf8' })
@@ -127,6 +153,7 @@ test('start and merge guards fail closed when the validator cannot be used', () 
   const empty = { ISSUE_ONTOLOGY_ROOT: mkdtempSync(path.join(tmpdir(), 'issue-ontology-')) };
   assert.equal(gateFrom(plugin, 'issue-start', start, empty).ok, false);
   assert.equal(gateFrom(plugin, 'issue-merge', merge, empty).ok, false);
+  assert.equal(gateFrom(plugin, 'issue-create', { action: 'create', observed: { gitRepo: true, trackerAuth: true } }, empty).ok, false);
 
   const schema = path.join(plugin, 'tools/issue-ontology/schemas/actions/start.schema.json');
   writeFileSync(schema, JSON.stringify({ ...JSON.parse(readFileSync(schema, 'utf8')), minProperties: 1 }));
