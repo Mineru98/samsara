@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "c5545caba5b2b708753bb3b5e8adc9dace1cb224",
-  "reviewedSha": "0ea38b3fbb32e5eeb4803ab75b202634cb1c608f",
+  "reviewedSha": "06be25b424499bbc30d34c2526e3b3b4b25ae668",
   "coverage": {
     "total_files": 5,
     "reviewed_files": 5,
@@ -14,67 +14,35 @@
   "findings": [
     {
       "path": "hooks/check-cli.mjs",
-      "start_line": 162,
-      "end_line": 186,
+      "start_line": 164,
+      "end_line": 188,
       "category": "bug",
       "severity": "medium",
-      "content": "recordResults 의 mkdirSync/writeFileSync/renameSync 가 try 로 감싸져 있지 않아, ~/.issue 쓰기 권한이 없거나(EACCES) 디스크가 가득 찼거나(ENOSPC) Windows 에서 대상 파일이 잠겨 rename 이 EPERM/EBUSY 로 실패하면 main 전체가 예외로 끝난다. 이 호출은 가이드 출력보다 먼저 실행되므로 필수 CLI 가 없어도 설치 안내가 전혀 출력되지 않고 node 스택 트레이스만 stderr 로 나간다(실제 재현: 읽기 전용 ~/.issue + git/gh 없음 → 가이드 없이 EACCES 스택만 출력, sh 는 exit 0). 또 rename 실패 시 settings.json.<pid>.tmp 가 남는다. 기록 실패를 잡아 unreadable 처럼 경고 한 줄로 바꾸고 tmp 를 정리하거나, 가이드 출력을 기록보다 먼저 하도록 순서를 바꾸는 것을 권장한다."
+      "content": "main() 과 recordResults() 에 예외 처리가 없습니다. HOME 이 읽기 전용이거나 디스크가 가득 차거나 ~/.issue 권한이 없어서 mkdirSync, writeFileSync, renameSync 가 실패하면 Node 가 잡히지 않은 예외로 exit 1 하고 스택 트레이스를 stderr 에 씁니다. 일반 환경에서는 sh 가 status 를 0 으로 덮어써서 세션이 막히지는 않습니다. 하지만 GROK_HOOK_EVENT 가 설정된 경우에는 Grok scrollback 에 보이는 첫 stderr 줄이 요약 대신 'file:///.../check-cli.mjs:175' 같은 스택 첫 줄이 되어, 06be25b 의 의도(한 줄 요약 표시)가 깨집니다. 쓰기 실패 시 `${SETTINGS_PATH}.<pid>.tmp` 임시 파일도 남습니다. 기록 단계를 try/catch 로 감싸서 unreadable 처럼 '기록 실패' 문제로 요약에 넣고, 임시 파일을 지우는 것이 좋습니다."
     },
     {
       "path": "hooks/check-cli.mjs",
-      "start_line": 162,
-      "end_line": 175,
+      "start_line": 182,
+      "end_line": 221,
       "category": "bug",
       "severity": "low",
-      "content": "임시 파일 + rename 으로 반쯤 쓰인 파일 문제는 해결됐지만, 읽기와 rename 사이에 잠금이 없어 그 사이 gh-setup(writeSettings)이나 issue-common(writeIssueSettings)이 기록한 키는 이 hook 의 rename 으로 덮여 사라질 수 있다(lost update). 창이 매우 짧고 세션 시작 시점이라 실제 발생 가능성은 낮다. 또한 다른 기록 경로는 여전히 비원자적 writeFileSync 라 이 hook 이 그 중간 상태를 읽으면 기록을 건너뛴다(의도된 동작)."
+      "content": "readIssueSettings() 는 ~/.issue/settings.json 이 없고 ~/.issue-plugin/settings.json 만 있으면 설정을 옮긴 뒤 stderr 에 '! 기존 설정을 ... 로 한 번 옮겼습니다.' 를 출력합니다. 이 마이그레이션이 일어나는 세션에서 Grok 이 문제를 감지하면 첫 stderr 줄이 이 안내가 되고, 실제 CLI 점검 요약은 scrollback 에 나오지 않습니다. 횟수는 한 번이지만 Grok 은 첫 줄만 보여 주므로, Grok 모드에서는 요약을 맨 앞에 두도록 순서를 보장하거나 마이그레이션 메시지를 억제해야 합니다."
     },
     {
       "path": "hooks/check-cli.mjs",
-      "start_line": 67,
-      "end_line": 76,
-      "category": "bug",
-      "severity": "medium",
-      "content": "Windows 에서 Worktrunk 는 git-wt 이름으로 설치되는데(가이드도 'git-wt config shell install' 을 안내) 점검은 probeCommand('wt') 로 wt 만 찾는다. Windows + provider worktrunk/auto 사용자는 설치 후에도 계속 missing 으로 기록되고 가이드가 반복 출력된다. (기존 확인·수용된 항목)"
-    },
-    {
-      "path": "hooks/check-cli.mjs",
-      "start_line": 136,
-      "end_line": 141,
+      "start_line": 160,
+      "end_line": 178,
       "category": "bug",
       "severity": "low",
-      "content": "실행 파일은 있지만 --version 이 실패·타임아웃·파싱 불가로 version 이 null 이면 min 이 있는 git/node 도 status 'ok' 로 기록된다. 버전을 알 수 없는 상태를 ok 로 보고하므로 구버전을 놓칠 수 있다. (기존 확인·수용된 항목)"
-    },
-    {
-      "path": "hooks/check-cli.mjs",
-      "start_line": 120,
-      "end_line": 126,
-      "category": "bug",
-      "severity": "low",
-      "content": "gh-attach 탐지가 GH_DATA_DIR 환경변수를 반영하지 않고 XDG_DATA_HOME/~/.local/share/gh(Windows 는 LOCALAPPDATA) 만 본다. GH_DATA_DIR 을 쓰는 사용자는 gh-attach 가 설치돼 있어도 missing 으로 기록·안내된다. (기존 확인·수용된 항목)"
-    },
-    {
-      "path": "hooks/check-cli.mjs",
-      "start_line": 203,
-      "end_line": 208,
-      "category": "other",
-      "severity": "low",
-      "content": "SessionStart hook 의 stdout 은 Claude Code 에서 모델 컨텍스트로 주입되므로, 안내 문구가 사용자 화면용이라기보다 모델 입력으로 들어간다. 문제 없을 때는 무출력이라 영향은 제한적이다. (기존 확인·수용된 항목)"
+      "content": "recordResults 는 읽기, 병합, rename 사이에 잠금이 없습니다. 그 사이에 gh-setup 이나 issue-* 의 writeIssueSettings 가 같은 파일에 다른 키를 쓰면, 이후 rename 이 그 변경을 덮어써서 잃습니다. 주석의 '다른 키를 잃지 않는다' 는 반쯤 쓰인 파일을 읽는 문제만 막을 뿐 동시 갱신 유실은 막지 못합니다. 주석을 정확히 고치거나, 쓰기 직전에 다시 읽고 병합하는 방식으로 유실 가능 구간을 줄이는 것을 권합니다."
     },
     {
       "path": "hooks/check-cli.test.mjs",
-      "start_line": 84,
-      "end_line": 164,
+      "start_line": 166,
+      "end_line": 193,
       "category": "test",
       "severity": "low",
-      "content": "herdr·ocr 미설치, gh 는 있고 gh-attach 만 없는 경우, provider auto 일 때 wt 가이드 출력, 설정 디렉터리 쓰기 실패 경우에 대한 테스트가 없다. (쓰기 실패 외에는 기존 확인·수용된 항목)"
-    },
-    {
-      "path": "hooks/hooks.json",
-      "start_line": 9,
-      "end_line": 9,
-      "category": "documentation",
-      "severity": "low",
-      "content": "command 가 ${CLAUDE_PLUGIN_ROOT} 에 의존한다. README 는 Codex·Grok Build 도 같은 hooks/hooks.json 을 읽어 연결된다고 적었지만, .codex-plugin/plugin.json·.grok-plugin/plugin.json 에는 hooks 선언이 없고 두 CLI 가 CLAUDE_PLUGIN_ROOT 를 설정하는지 저장소 안에서 검증할 근거(테스트·문서 링크)가 없다. 변수가 비면 'sh /hooks/check-cli.sh' 가 되어 조용히 실패한다(세션은 막지 않음). 실제 동작 확인 결과나 근거 링크를 증거에 남기는 것을 권장한다."
+      "content": "Grok 테스트가 '모두 정상', '필수 CLI 누락·구버전', 'node 없음' 세 경우만 다룹니다. 다음 경계 경로는 검증하지 않습니다. (1) settings.json 이 깨진 경우(unreadable 만 있는 경우)의 exit 1 과 요약 문구, (2) provider 가 native 이고 wt 만 없을 때 exit 0 에 stderr 가 비어 있는지(안내 대상이 아닌데 실패로 표시되면 안 됨), (3) gh-attach 같은 기능별 도구만 없는 경우의 요약. 06be25b 에서 새로 생긴 분기이므로 최소한 (1)과 (2)는 고정해 두는 것이 좋습니다."
     }
   ]
 }
