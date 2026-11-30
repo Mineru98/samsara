@@ -420,7 +420,8 @@ if (rest[0] === 'remove') {
   const p = blocks.find((b) => b.includes('branch refs/heads/' + branch)).split('\\n')[0].slice('worktree '.length);
   const r = git('worktree', 'remove', p);
   if (r.status !== 0) { process.stderr.write(r.stderr); process.exit(1); }
-  if (mode === 'delete-branch') git('branch', '-D', branch);
+  if (mode === 'delete-branch' || mode === 'delete-branch-fail') git('branch', '-D', branch);
+  if (mode === 'delete-branch-fail') { process.stderr.write('✗ remove failed\\n'); process.exit(1); }
   console.log(JSON.stringify([{ kind: 'worktree', branch, path: p, branch_outcome: mode === 'delete-branch' ? 'deleted' : 'not_attempted', branch_checked_out_at: null }]));
   process.exit(0);
 }
@@ -580,6 +581,15 @@ test('T47 Worktrunk 가 브랜치를 지웠다고 알리면 제거를 성공으�
   assert.equal(p.create(f.plan()).status, 'ok');
   const removed = p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath }));
   assert.deepEqual([removed.status, removed.errorCode, removed.recoveryRequired], ['failed', 'POSTCONDITION_FAILED', true]);
+});
+
+test('T47 제거가 실패해도 브랜치가 사라졌으면 복구 대상으로 알린다', (t) => {
+  const fake = scriptedWt(t, 'delete-branch-fail');
+  const p = createWorktrunkProvider({ command: fake.command, env: fake.env });
+  const f = fixture(t);
+  assert.equal(p.create(f.plan()).status, 'ok');
+  const removed = p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, preserveBranch: false }));
+  assert.deepEqual([removed.status, removed.errorCode, removed.recoveryRequired], ['failed', 'PROVIDER_COMMAND_FAILED', true]);
 });
 
 test('T15·T62 wt 호출은 격리 설정·hook 억제·SAMSARA 경로·브랜치 보존을 강제하고 일괄 승인을 쓰지 않는다', (t) => {

@@ -593,7 +593,8 @@ function finishWorktreeOperation(root, operation, result) {
     return transition(operation, 'interrupted', failure);
   }
   const branchCreated = operation.creationMode !== 'local-branch' && observed.branchExists;
-  const untouched = !branchCreated && !observed.worktreeRegistered && !observed.pathExists;
+  // Provider 가 결과를 확정할 수 없다고 했으면(시간 초과 등) 지금 아무것도 안 보여도 복구 대상으로 남긴다.
+  const untouched = !result.recoveryRequired && !branchCreated && !observed.worktreeRegistered && !observed.pathExists;
   return transition(operation, untouched ? 'failed' : 'recovery-required', { ...failure, observedState: observed });
 }
 

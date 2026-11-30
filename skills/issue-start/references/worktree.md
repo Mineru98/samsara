@@ -244,6 +244,9 @@ partially-executed 일 때
 native 대체를 허용하는 설정은 `auto` 하나다. 실행이 시작된 뒤의 실패(Worktrunk 오류, 시간 초과, JSON 해석 실패, 결과 불일치)는
 어느 모드에서도 native 로 다시 만들지 않는다. 다시 실행하면 위 `중단된 생성의 재조정` 이 실제 상태를 분류한다(exit 7).
 
+선택은 계획보다 먼저 한다. 그래서 `worktrunk` 에서 `wt` 가 사라지면 `wt` 를 부르지 않는 기존 워크트리 재사용도 exit 8 로 멈춘다.
+`native` 의 신규 브랜치는 받아온 뒤 해석한 기대 SHA 와 실제 HEAD 를 비교한다. 그 사이 다른 프로세스가 같은 원격을 받아와 ref 가 움직이면 성공으로 보지 않고 멈춘다.
+
 exit 8 이면 AskUserQuestion 으로 묻는다.
 
 ```text
