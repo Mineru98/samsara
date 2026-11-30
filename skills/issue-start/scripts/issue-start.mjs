@@ -372,7 +372,14 @@ function cmdWorktree(number, root, opts) {
       operation = transition(operation, 'running', { creationMode, expectedBaseSha: sha.code === 0 ? sha.out : null });
     },
   });
-  if (operation) finishWorktreeOperation(root, operation, result);
+  if (operation) {
+    try {
+      finishWorktreeOperation(root, operation, result);
+    } catch (error) {
+      // journal 은 정본이 아니다. 워크트리는 이미 결과대로 있으므로 기록 실패가 남은 준비를 막지 않는다.
+      console.error(`! journal 기록 실패 (${operation.operationId}): ${error.message}`);
+    }
+  }
   if (result.errorCode === 'PATH_EXISTS') {
     console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
     process.exit(1);

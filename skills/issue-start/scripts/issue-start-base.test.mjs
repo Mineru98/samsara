@@ -276,3 +276,42 @@ test('아무것도 바꾸기 전에 멈춘 생성은 failed 로 남는다', (t) 
   assert.equal(byIssue[129].errorCode, 'PROCESS_EXITED');
   assert.deepEqual(byIssue[129].history.map((h) => h.status), ['requested', 'prepared', 'failed']);
 });
+
+/** post-checkout hook 을 건다. 워크트리를 만든 뒤, 결과를 provider 가 확인하기 전에 돈다. */
+function hook(f, script) {
+  const hooks = path.join(f.dir, 'hooks');
+  mkdirSync(hooks, { recursive: true });
+  writeFileSync(path.join(hooks, 'post-checkout'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  assert.equal(sh(f.repo, 'git', ['config', 'core.hooksPath', hooks]).code, 0);
+}
+
+test('워크트리를 만든 뒤 journal 기록이 실패해도 경고만 내고 .issue 복사와 출력은 이어진다', (t) => {
+  const f = fixture(t);
+  f.setBase('main');
+  hook(f, 'common=$(git rev-parse --path-format=absolute --git-common-dir)\nfor r in "$common"/samsara/journal/*.json; do printf "{" > "$r"; done\nexit 0');
+
+  const r = f.run('worktree', '129', '--slug', 'herdr-tab', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const wt = path.join(f.dir, 'repo-issue-129');
+  assert.match(r.out, new RegExp(`^WORKTREE_PATH=${wt}$`, 'm'));
+  assert.ok(existsSync(path.join(wt, '.issue/129/issue.json')));
+  assert.match(r.err, /journal/);
+  assert.equal(listOperations(f.repo)[0].error, 'JOURNAL_CORRUPT');
+});
+
+test('실패 뒤 실제 상태를 조회하지 못하면 failed 가 아니라 interrupted 로 남는다', (t) => {
+  const f = fixture(t);
+  f.setBase('main');
+  const head = path.join(f.repo, '.git', 'HEAD');
+  const original = readFileSync(head, 'utf8');
+  hook(f, 'common=$(git rev-parse --path-format=absolute --git-common-dir)\necho broken > "$common/HEAD"\nexit 1');
+
+  const r = f.run('worktree', '129', '--slug', 'herdr-tab', '--no-status');
+  assert.notEqual(r.code, 0);
+  writeFileSync(head, original);
+  const [op] = journalRecords(f.repo);
+  assert.equal(op.status, 'interrupted');
+  assert.equal(op.errorCode, 'ADD_FAILED');
+  assert.equal(op.observedState, null);
+  assert.deepEqual(op.history.map((h) => h.status), ['requested', 'prepared', 'running', 'interrupted']);
+});
