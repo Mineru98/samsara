@@ -11,6 +11,7 @@
  *   merge --pr <n>         PR merge 래퍼. 실패 사유를 구조화해 출력
  *   close --issue <n> [--comment-file <f>]  이슈를 닫는다
  *   unblocked --issue <n>  닫은 이슈를 선행으로 둔 열린 이슈와 착수 가능 여부
+ *   deps <n> [<n>...]      선행 이슈 의존 그래프: 순환·missing·조회 실패·막힘·위상 정렬
  *   cleanup                통합이 끝난 워크트리와 base-tree 를 정리
  *   resolver <runner|ladder|run>  충돌 해소 서브에이전트의 실행 계열·모델 사다리·실행 (issue-merge-resolver.mjs)
  *
@@ -29,6 +30,7 @@ import process from 'node:process';
 import {
   git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings,
   inferIssue, listWorktrees, listEvidence, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
+  dependencyGraph, analyzeDependencies,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase } from './issue-merge-phase.mjs';
@@ -37,7 +39,7 @@ import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
 
-const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|status|cleanup> [options]
+const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|deps|status|cleanup> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
@@ -51,6 +53,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]
   close --issue <n> [--comment-file <f>]
   unblocked --issue <n>
+  deps <n> [<n>...]            의존 그래프. 순환·missing·조회 실패면 exit 2
   status <n> <open|plan|in-process|review|close>
   cleanup --worktree <path> [--branch <name>] [--dry-run]
 
@@ -658,6 +661,17 @@ function cmdUnblocked(args) {
   if (!result.ok) process.exit(2);
 }
 
+/* ------------------------------------------------------------------- deps */
+
+function cmdDeps(args) {
+  const roots = args._.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!roots.length) fail('deps <번호> [<번호>...] 가 필요합니다.');
+  const graph = dependencyGraph(createTracker(repoRoot()), roots);
+  const result = analyzeDependencies(graph, roots);
+  console.log(JSON.stringify({ roots, ...result }, null, 2));
+  if (result.cycles.length || result.missing.length || result.unknown.length) process.exit(2);
+}
+
 /* ---------------------------------------------------------------- cleanup */
 
 /** `~/.issue/settings.json` 의 `merge.autoProceed`. 명시적으로 false 일 때만 끈다. */
@@ -816,6 +830,7 @@ switch (sub) {
   case 'merge': cmdMerge(args); break;
   case 'close': cmdClose(args); break;
   case 'unblocked': cmdUnblocked(args); break;
+  case 'deps': cmdDeps(args); break;
   case 'status': {
     const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
     if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }

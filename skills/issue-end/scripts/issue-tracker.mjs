@@ -209,6 +209,19 @@ function githubTracker(root, cfg) {
       return normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
     },
 
+    /** issueView 와 달리 없는 이슈({ missing })와 조회 실패({ error })를 가른다. */
+    issueLookup(number) {
+      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'number,state,body,labels']), opts);
+      if (r.code !== 0) {
+        return /Could not resolve to an issue/i.test(r.err) ? { missing: true } : { error: r.err || `gh exit ${r.code}` };
+      }
+      try {
+        return { issue: normalize(JSON.parse(r.out)) };
+      } catch {
+        return { error: 'gh 출력이 JSON 이 아님' };
+      }
+    },
+
     issueList({ state = 'open', limit = 50, search, fields } = {}) {
       const f = fields ?? 'number,title,labels,url,createdAt';
       const args = repoArgs(['issue', 'list', '--state', state, '--limit', String(limit), '--json', f]);
@@ -500,6 +513,12 @@ function jiraTracker(cfg) {
     issueView(number) {
       const r = call('GET', `/issue/${key(number)}?fields=summary,description,status,labels,assignee,comment,created,updated`);
       return r.ok ? normalize(r.json) : null;
+    },
+
+    issueLookup(number) {
+      const r = call('GET', `/issue/${key(number)}?fields=summary,description,status,labels`);
+      if (r.ok) return { issue: normalize(r.json) };
+      return r.status === 404 ? { missing: true } : { error: `Jira 이슈 조회 실패 (HTTP ${r.status}): ${r.err ?? r.raw ?? ''}` };
     },
 
     issueList({ state = 'open', limit = 50, search } = {}) {

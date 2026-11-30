@@ -39,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 import {
   git, repoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, readIssueSettings,
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
+  predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -478,6 +479,21 @@ function evaluateDuplicate(candidate, target) {
   };
 }
 
+/**
+ * 등록 전에 본문의 선행·후행이 만들 의존을 검사한다. 번호가 아직 없는 새 이슈는 0 으로 둔다.
+ * 연결은 양쪽에 남기므로 `## 후행 이슈` 의 이슈는 새 이슈를 선행으로 갖게 된다. 그 간선까지 넣어 순환을 본다.
+ * 선행·후행이 없으면 null.
+ */
+export function dependencyCheck(tracker, body) {
+  const predecessors = predecessorNumbers(body);
+  const successors = successorNumbers(body);
+  if (!predecessors.length && !successors.length) return null;
+  const graph = dependencyGraph(tracker, [...predecessors, ...successors]);
+  graph.set(0, { status: 'open', predecessors });
+  for (const s of successors) graph.get(s).predecessors.push(0);
+  return analyzeDependencies(graph, [0]);
+}
+
 function cmdCreate(root, opts, tracker) {
   if (!opts.title || !opts.bodyFile) {
     console.error('✗ --title 과 --body-file 이 모두 필요하다.');
@@ -525,6 +541,16 @@ function cmdCreate(root, opts, tracker) {
     for (const item of sanitized.removed) console.log(`    ${item.line}행: ${item.text}`);
     console.log(`ATTRIBUTION_REMOVED=${sanitized.removed.length}`);
     if (!opts.dryRun) writeFileSync(bodyPath, sanitized.text);
+  }
+
+  const deps = dependencyCheck(tracker, sanitized.text);
+  if (deps) {
+    const name = (n) => (n === 0 ? '새 이슈' : `#${n}`);
+    for (const cycle of deps.cycles) console.error(`✗ 선행·후행 의존이 순환한다: ${cycle.map(name).join(', ')}`);
+    if (deps.missing.length) console.error(`✗ 없는 이슈를 선행·후행으로 적었다: ${deps.missing.map(name).join(', ')}`);
+    if (deps.cycles.length || deps.missing.length) process.exit(2);
+    if (deps.unknown.length) console.warn(`  ! ${deps.unknown.map(name).join(', ')} 조회 실패로 순환 검사를 끝내지 못했다. 완료로 보지 않는다.`);
+    console.log(`DEPENDENCY_CHECK=${deps.unknown.length ? 'incomplete' : 'ok'}`);
   }
 
   // 대상 버전 라벨. 직접 넘긴 version:* 이 있으면 그 값을, 없으면 현재 버전에서 계산한 값을 쓴다.

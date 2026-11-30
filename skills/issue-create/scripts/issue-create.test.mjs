@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { detectCurrentVersion, ensureVersionLabel, natureLabels, parseSemver, versionLabelFor } from './issue-create.mjs';
+import { dependencyCheck, detectCurrentVersion, ensureVersionLabel, natureLabels, parseSemver, versionLabelFor } from './issue-create.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-create.mjs', import.meta.url));
 
@@ -127,4 +127,19 @@ test('create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo �
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:2.0.0', '--label', 'version:3.0.0']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--bump']).code, 2);
   assert.match(sh(repo, 'node', [...base, '--repo', 'other/proj']).out, /^VERSION_LABEL=$/m);
+});
+
+test('dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다', () => {
+  const section = (title, nums) => `## ${title}\n\n${nums.length ? nums.map((n) => `- [ ] [#${n}](https://github.com/o/r/issues/${n})`).join('\n') : '없음'}\n`;
+  const draft = (preds, succs) => `## 배경\n\nx\n\n${section('선행 이슈', preds)}\n${section('후행 이슈', succs)}`;
+  const issues = { 1: { state: 'CLOSED', body: draft([], []) }, 2: { state: 'OPEN', body: draft([1], []) }, 3: { state: 'OPEN', body: draft([2], []) } };
+  const tracker = { issueLookup: (n) => (n === 9 ? { error: 'HTTP 502' } : issues[n] ? { issue: { labels: [], ...issues[n] } } : { missing: true }) };
+
+  assert.equal(dependencyCheck(tracker, 'b\n'), null);
+  assert.deepEqual(dependencyCheck(tracker, draft([3], [2])).cycles, [[0, 2, 3]]);
+  const ok = dependencyCheck(tracker, draft([3], []));
+  assert.deepEqual([ok.cycles, ok.missing, ok.order], [[], [], [1, 2, 3, 0]]);
+  assert.deepEqual(dependencyCheck(tracker, draft([3, 404], [])).missing, [404]);
+  const partial = dependencyCheck(tracker, draft([9], []));
+  assert.deepEqual([partial.unknown, partial.blocked], [[9], [{ number: 0, waitingOn: [9] }]]);
 });
