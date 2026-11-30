@@ -1,0 +1,216 @@
+/**
+ * issue-merge-candidates.mjs — herdr-orch 의 merge 후보를 MERGE / HOLD / EXCLUDE 로 나눈다.
+ *
+ *   candidates --base <branch> [--live <N>...] [--owned <N>...] [--merging]
+ *
+ * 규칙은 herdr-orch 의 merge-candidates.py 에서 옮겼다(ADR-013). 같은 입력이면 판정과 사유가 같다.
+ * 바뀐 것은 셋이다.
+ *   gh 조회 실패      "후보 없음" 으로 진행하지 않고 오류로 끝난다(T59)
+ *   git 조회 실패     로컬 검사를 건너뛰지 않고 HOLD 로 보낸다(R-03)
+ *   check 0개         ciGate 와 merge.noCi 로 판정한다. 판정기가 하나다(R-04)
+ * 읽기만 하고 아무것도 바꾸지 않는다.
+ */
+import process from 'node:process';
+import { git, inferIssue, run } from './issue-common.mjs';
+import { ciGate, readNoCi } from './issue-merge-ci.mjs';
+
+const PR_FIELDS = 'number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files';
+const PASSING_CHECK = ['SUCCESS', 'NEUTRAL', 'SKIPPED'];
+const CLEAN_STATES = ['CLEAN', 'HAS_HOOKS', 'UNSTABLE'];
+const UNKNOWN_RETRIES = 7;
+const UNKNOWN_WAIT_MS = 5000;
+
+export class CandidatesError extends Error {
+  constructor(code, detail) {
+    super(`${code}: ${detail}`);
+    this.name = 'CandidatesError';
+    this.code = code;
+  }
+}
+
+function ghJson(args, cwd) {
+  const r = run('gh', args, { cwd });
+  if (r.code !== 0) throw new CandidatesError('GH_QUERY_FAILED', `gh ${args.slice(0, 2).join(' ')}: ${r.err || `exit ${r.code}`}`);
+  try {
+    return JSON.parse(r.out);
+  } catch {
+    throw new CandidatesError('GH_QUERY_FAILED', `gh ${args.slice(0, 2).join(' ')}: 출력이 JSON 이 아님`);
+  }
+}
+
+/** 워크트리 브랜치 → 경로. 조회에 실패하면 null 이다. 빈 맵과 섞지 않는다. */
+function worktreesByBranch(cwd) {
+  const r = git(['worktree', 'list', '--porcelain'], { cwd });
+  if (r.code !== 0) return null;
+  const map = new Map();
+  for (const block of r.out.split('\n\n')) {
+    const path = /^worktree (.+)$/m.exec(block);
+    const branch = /^branch refs\/heads\/(.+)$/m.exec(block);
+    if (path && branch) map.set(branch[1], path[1]);
+  }
+  return map;
+}
+
+function worktreeReasons(wt, headRefOid) {
+  const hold = [];
+  const notes = [];
+  const head = git(['rev-parse', 'HEAD'], { cwd: wt });
+  if (head.code !== 0) hold.push('워크트리 HEAD 를 조회하지 못함');
+  else if (head.out !== headRefOid) hold.push('워크트리 HEAD 와 PR head 가 다름(미push 커밋)');
+  const status = git(['status', '--porcelain'], { cwd: wt });
+  if (status.code !== 0) return { hold: [...hold, '워크트리 상태를 조회하지 못함'], notes };
+  const dirty = status.out.split('\n').filter(Boolean);
+  // issue-end 는 .issue/<N>/ 아래에 pr-body.md 같은 작업 파일을 untracked 로 남긴다. 코드 변경이 아니다.
+  const scratch = dirty.filter((line) => line.startsWith('?? .issue/')).map((line) => line.slice(3));
+  if (dirty.length > scratch.length) hold.push('워크트리에 저장 안 된 변경');
+  else if (scratch.length) notes.push(`작업 파일만 남음: ${scratch.join(', ')}`);
+  return { hold, notes };
+}
+
+function ciReason(checks, noCi) {
+  const bad = checks.filter((c) => !PASSING_CHECK.includes(c.conclusion || c.state));
+  const summary = bad.length ? 'fail' : checks.length ? 'pass' : 'none';
+  const gate = ciGate(summary, summary === 'none' ? noCi() : null);
+  if (gate === 'pass' || gate === 'no-checks') return null;
+  if (bad.length) return `check 미통과: ${bad.map((c) => c.name || c.context).join(',')}`;
+  if (gate === 'ask') return 'check 0개, merge.noCi 미정(issue-merge ci --set none|present 로 정한다)';
+  return 'check 0개, merge.noCi=false(CI 가 돌지 않음)';
+}
+
+/** inferIssue 는 문자열을 돌려준다. 판정·출력은 번호로 한다. */
+const issueNo = (branch) => {
+  const n = inferIssue(branch);
+  return n === null ? null : Number(n);
+};
+
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** 분류만 한다. gh 조회가 실패하면 CandidatesError 를 던진다. */
+export function classifyCandidates(root, { base, live = [], owned = [], merging = false, skill = '/issue-merge' }) {
+  let prs;
+  // GitHub 는 push·base 이동 뒤 mergeable 을 늦게 다시 계산한다. UNKNOWN 이면 다시 묻는다.
+  for (let attempt = 0; attempt < UNKNOWN_RETRIES; attempt += 1) {
+    prs = ghJson(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_FIELDS], root);
+    if (!prs.some((p) => p.mergeable === 'UNKNOWN')) break;
+    sleep(UNKNOWN_WAIT_MS);
+  }
+  const issues = new Map(ghJson(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root)
+    .map((i) => [i.number, i]));
+  const worktrees = worktreesByBranch(root);
+  let noCiValue;
+  // merge.noCi 는 check 0개 PR 이 있을 때만 읽는다. 읽지 못하면 판정하지 않고 멈춘다.
+  const noCi = () => {
+    if (noCiValue !== undefined) return noCiValue;
+    try {
+      noCiValue = readNoCi(root);
+    } catch (error) {
+      throw new CandidatesError('SETTINGS_UNREADABLE', `merge.noCi 를 읽지 못함: ${error.message}`);
+    }
+    return noCiValue;
+  };
+  const issueState = (n) => issues.get(n)?.state ?? 'None';
+  const statusLabel = (n) => (issues.get(n)?.labels ?? []).map((l) => l.name).find((l) => l.startsWith('status:')) ?? 'status:-';
+
+  const rows = [];
+  const seen = new Set();
+  for (const pr of prs) {
+    const n = issueNo(pr.headRefName);
+    seen.add(pr.headRefName);
+    const hold = [];
+    const exclude = [];
+    const notes = [];
+    if (n === null) exclude.push('브랜치에서 이슈 번호를 못 찾음');
+    else if (!owned.includes(n)) exclude.push('이 오케스트레이터가 맡은 이슈가 아님');
+    if (live.includes(n)) hold.push('tab 이 아직 작업 중');
+    if (pr.baseRefName !== base) exclude.push(`base 가 ${pr.baseRefName}`);
+    if (pr.isDraft) hold.push('draft PR');
+    if (pr.mergeable !== 'MERGEABLE') hold.push(`mergeable=${pr.mergeable}`);
+    if (!CLEAN_STATES.includes(pr.mergeStateStatus)) hold.push(`mergeState=${pr.mergeStateStatus}`);
+    const ci = ciReason(pr.statusCheckRollup ?? [], noCi);
+    if (ci) hold.push(ci);
+    if (n !== null) {
+      if (issueState(n) !== 'OPEN') exclude.push(`이슈 #${n} 이 ${issueState(n)}`);
+      else if (statusLabel(n) !== 'status:review') hold.push(`이슈 상태 ${statusLabel(n)} (status:review 아님)`);
+      if (!pr.files.some((f) => f.path.startsWith(`.issue/${n}/evidence/`))) hold.push('PR 에 증거 파일 없음');
+    }
+    if (worktrees === null) {
+      hold.push('워크트리 목록을 조회하지 못함(미push 커밋·저장 안 된 변경 확인 불가)');
+    } else if (worktrees.has(pr.headRefName)) {
+      const local = worktreeReasons(worktrees.get(pr.headRefName), pr.headRefOid);
+      hold.push(...local.hold);
+      notes.push(...local.notes);
+    }
+    let verdict = 'MERGE';
+    if (exclude.length) verdict = 'EXCLUDE';
+    else if (hold.length) verdict = 'HOLD';
+    rows.push({
+      kind: 'pr', issue: n, pr: pr.number, branch: pr.headRefName, head: pr.headRefOid,
+      verdict, reasons: [...exclude, ...hold, ...notes],
+      files: pr.files.map((f) => f.path).filter((f) => !f.startsWith('.issue/')),
+    });
+  }
+
+  // 열린 PR 이 없는 워크트리는 merge 후보가 아니지만 표에는 남긴다.
+  for (const [branch, wt] of worktrees ?? []) {
+    if (seen.has(branch) || wt === process.cwd()) continue;
+    const n = issueNo(branch);
+    if (n === null) continue;
+    let reason = '열린 PR 없음';
+    if (issueState(n) === 'CLOSED') reason = `이슈 #${n} 이 이미 닫힘 — 남은 워크트리`;
+    else if (live.includes(n)) reason = 'tab 이 아직 작업 중 — PR 전';
+    rows.push({ kind: 'worktree', issue: n, pr: null, branch, head: null, verdict: live.includes(n) ? 'HOLD' : 'EXCLUDE', reasons: [reason], files: [] });
+  }
+
+  // MERGE 후보끼리 겹치는 파일. 막지 않는다(순서·충돌은 issue-merge 가 처리).
+  const merge = rows.filter((r) => r.verdict === 'MERGE');
+  const overlap = [];
+  merge.forEach((x, i) => {
+    for (const y of merge.slice(i + 1)) {
+      const common = [...new Set(x.files)].filter((f) => y.files.includes(f)).sort();
+      if (common.length) overlap.push({ a: x.issue, b: y.issue, files: common });
+    }
+  });
+  const issueStates = new Map([...issues].map(([n, i]) => [n, i.state]));
+  return { rows, overlap, issueStates, ...mergeAction(merge.map((r) => r.issue).sort((a, b) => a - b), { live, merging, skill }) };
+}
+
+/** 후보 이슈 번호(merge 순서)로 merge tab 을 띄울지 정한다. */
+export function mergeAction(nums, { live, merging, skill }) {
+  let action = 'merge';
+  let why = '작업 중인 tab 이 없고 MERGE 판정이 있다';
+  if (!nums.length) [action, why] = ['none', 'MERGE 판정이 없다'];
+  else if (merging) [action, why] = ['wait', `다른 ${skill} tab 이 아직 돈다`];
+  else if (live.length) [action, why] = ['wait', `아직 작업 중인 이슈 tab 이 있다: ${live.map((n) => `#${n}`).join(' ')} — 끝나면 함께 묶는다`];
+  return {
+    action,
+    action_reason: why,
+    merge_issues: nums,
+    merge_command: nums.length ? `${skill} ${nums.map((n) => `#${n}`).join(' ')}` : null,
+  };
+}
+
+/** `--live 1 2 --owned 3` 처럼 값 여러 개를 받는 옵션을 읽는다. */
+export function parseCandidateArgs(argv) {
+  const out = { live: [], owned: [], merging: false, _: [] };
+  let list = null;
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === '--live' || a === '--owned') list = out[a.slice(2)];
+    else if (['--merging', '--claim', '--clear'].includes(a)) [out[a.slice(2)], list] = [true, null];
+    else if (a.startsWith('--')) {
+      out[a.slice(2)] = argv[i + 1];
+      i += 1;
+      list = null;
+    } else if (list && /^\d+$/.test(a)) list.push(Number(a));
+    else out._.push(a);
+  }
+  return out;
+}
+
+export function cmdCandidates(root, argv) {
+  const args = parseCandidateArgs(argv);
+  if (!args.base) throw new CandidatesError('USAGE', '--base <branch> 가 필요합니다.');
+  const skill = process.env.ORCH === 'codex' ? '$issue-merge' : '/issue-merge';
+  const { issueStates, ...result } = classifyCandidates(root, { ...args, skill });
+  console.log(JSON.stringify({ base: args.base, ...result }, null, 1));
+}

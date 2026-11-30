@@ -1,0 +1,469 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+/*
+ * 이슈 #215. merge 후보 판정(candidates)과 영속 scheduler(schedule).
+ * gh 는 상태 파일을 읽는 가짜, git 은 실제 임시 저장소다. GIT_FAIL 에 든 인자열이 나오면 git 이 실패한다.
+ * CANDIDATES_PY=<merge-candidates.py> 로 돌리면 parity 테스트가 옛 Python 분류기를 같은 입력으로 돌린다.
+ */
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SCRIPT = path.join(HERE, 'issue-merge.mjs');
+const REAL_GIT = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+
+const FAKE_GH = `#!/usr/bin/env node
+const fs = require('node:fs');
+const s = JSON.parse(fs.readFileSync(process.env.GH_STATE, 'utf8'));
+const argv = process.argv.slice(2);
+const cmd = argv.slice(0, 2).join(' ');
+const out = (v) => process.stdout.write(JSON.stringify(v) + '\\n');
+if (s.fail[cmd]) { process.stderr.write(s.fail[cmd]); process.exit(1); }
+const n = Number(argv[2]);
+switch (cmd) {
+  case 'pr list': out(s.prs.filter((p) => (s.prState[p.number] ?? 'OPEN') === 'OPEN')); break;
+  case 'issue list': out(s.issues); break;
+  case 'pr view': {
+    const p = s.prs.find((x) => x.number === n);
+    if (!p) process.exit(1);
+    out({ number: n, state: s.prState[n] ?? 'OPEN', headRefName: p.headRefName, headRefOid: p.headRefOid,
+      baseRefName: p.baseRefName, baseRefOid: s.baseOid, body: '', mergeCommit: null });
+    break;
+  }
+  case 'pr checks': process.stderr.write("no checks reported on the branch\\n"); process.exit(1);
+  case 'issue view': {
+    const i = s.issues.find((x) => x.number === n);
+    if (!i) { process.stderr.write('Could not resolve to an issue'); process.exit(1); }
+    out({ number: n, state: i.state, body: s.bodies[n] ?? '', labels: i.labels, url: 'https://github.com/o/r/issues/' + n });
+    break;
+  }
+  default: process.stderr.write('unstubbed ' + cmd); process.exit(1);
+}
+`;
+
+const FAKE_GIT = `#!/bin/sh
+if [ -n "$GIT_FAIL" ]; then case "$*" in *"$GIT_FAIL"*) echo "fatal: injected" >&2; exit 128 ;; esac; fi
+exec ${REAL_GIT} "$@"
+`;
+
+function git(cwd, ...args) {
+  return execFileSync(REAL_GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
+}
+
+/**
+ * 임시 저장소 하나. spec.branches 마다 워크트리를 만들고(wt:false 면 브랜치만), spec.prs 를 gh 가 돌려준다.
+ * PR head 는 기본으로 그 워크트리 HEAD 다.
+ */
+function world({ branches = [], noCi = true } = {}) {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-sched-'));
+  const repo = path.join(tmp, 'repo');
+  const bin = path.join(tmp, 'bin');
+  mkdirSync(repo);
+  mkdirSync(bin);
+  git(repo, 'init', '-q', '-b', 'main');
+  writeFileSync(path.join(repo, 'base.txt'), 'base\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'base');
+  writeFileSync(path.join(bin, 'gh'), FAKE_GH);
+  writeFileSync(path.join(bin, 'git'), FAKE_GIT);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  chmodSync(path.join(bin, 'git'), 0o755);
+  if (noCi !== undefined) {
+    mkdirSync(path.join(repo, '.issue'), { recursive: true });
+    writeFileSync(path.join(repo, '.issue', 'settings.json'), JSON.stringify(noCi === null ? {} : { merge: { noCi } }));
+  }
+  const wts = {};
+  for (const b of branches) {
+    const wt = path.join(tmp, b.replace(/\W+/g, '-'));
+    git(repo, 'worktree', 'add', '-q', '-b', b, wt);
+    writeFileSync(path.join(wt, `${b.replace(/\W+/g, '-')}.txt`), 'work\n');
+    git(wt, 'add', '.');
+    git(wt, 'commit', '-q', '-m', 'work');
+    wts[b] = wt;
+  }
+  const state = { fail: {}, prs: [], issues: [], prState: {}, bodies: {}, baseOid: git(repo, 'rev-parse', 'HEAD') };
+  const stateFile = path.join(tmp, 'gh.json');
+  const save = () => writeFileSync(stateFile, JSON.stringify(state));
+  save();
+  const env = (extra = {}) => ({ ...process.env, PATH: `${bin}:${process.env.PATH}`, GH_STATE: stateFile, GIT_FAIL: '', ...extra });
+  const exec = (argv, extra) => {
+    const r = spawnSync('node', [SCRIPT, ...argv], { cwd: repo, encoding: 'utf8', env: env(extra) });
+    let json = null;
+    try { json = JSON.parse(r.stdout); } catch { /* 오류 출력 */ }
+    return { code: r.status, json, stderr: r.stderr };
+  };
+  return {
+    tmp, repo, wts, state, save, env, exec,
+    head: (b) => git(wts[b], 'rev-parse', 'HEAD'),
+    addPr(number, branch, patch = {}) {
+      state.prs.push({
+        number, title: 't', headRefName: branch, headRefOid: wts[branch] ? git(wts[branch], 'rev-parse', 'HEAD') : 'a'.repeat(40),
+        baseRefName: 'main', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
+        statusCheckRollup: [{ name: 'test', conclusion: 'SUCCESS' }],
+        files: [{ path: `.issue/${/(\d+)/.exec(branch)?.[1]}/evidence/a.webp` }, { path: `src/${number}.js` }],
+        ...patch,
+      });
+    },
+    addIssue(number, labels = ['status:review'], issueState = 'OPEN') {
+      state.issues.push({ number, state: issueState, labels: labels.map((name) => ({ name })) });
+    },
+    schedule: (args, extra) => exec(['schedule', '--base', 'main', ...args], extra),
+    entry: (json, pr) => json.entries.find((e) => e.pr === pr),
+    cleanup: () => rmSync(tmp, { recursive: true, force: true }),
+  };
+}
+
+/* ---------------------------------------------------------------- 판정 parity */
+
+const PARITY_OWNED = ['1', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '20', '21', '22'];
+
+function parityWorld() {
+  const w = world({
+    branches: ['feat/1-clean', 'feat/2-other', 'chore/docs', 'feat/4-base', 'feat/5-draft', 'feat/6-conflict', 'feat/7-ci',
+      'feat/8-status', 'feat/9-noev', 'feat/10-live', 'feat/11-closed', 'feat/12-dirty', 'feat/13-scratch',
+      'feat/14-unpushed', 'feat/15-zero', 'feat/16-overlap', 'feat/20-nopr', 'feat/21-gone', 'feat/22-live'],
+  });
+  for (const n of [1, 2, 4, 5, 6, 7, 9, 10, 12, 13, 14, 15, 16, 17, 20, 22]) w.addIssue(n);
+  w.addIssue(8, ['status:in-process']);
+  w.addIssue(11, ['status:review'], 'CLOSED');
+  w.addIssue(21, [], 'CLOSED');
+  w.addPr(101, 'feat/1-clean', { files: [{ path: '.issue/1/evidence/a.webp' }, { path: 'src/shared.js' }] });
+  w.addPr(102, 'feat/2-other');
+  w.addPr(103, 'chore/docs');
+  w.addPr(104, 'feat/4-base', { baseRefName: 'dev' });
+  w.addPr(105, 'feat/5-draft', { isDraft: true });
+  w.addPr(106, 'feat/6-conflict', { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' });
+  w.addPr(107, 'feat/7-ci', { statusCheckRollup: [{ name: 'lint', conclusion: 'FAILURE' }, { context: 'ext', state: 'PENDING' }] });
+  w.addPr(108, 'feat/8-status');
+  w.addPr(109, 'feat/9-noev', { files: [{ path: 'src/9.js' }] });
+  w.addPr(110, 'feat/10-live');
+  w.addPr(111, 'feat/11-closed');
+  w.addPr(112, 'feat/12-dirty');
+  writeFileSync(path.join(w.wts['feat/12-dirty'], 'base.txt'), 'changed\n');
+  w.addPr(113, 'feat/13-scratch');
+  mkdirSync(path.join(w.wts['feat/13-scratch'], '.issue', '13'), { recursive: true });
+  writeFileSync(path.join(w.wts['feat/13-scratch'], '.issue', '13', 'pr-body.md'), 'x\n');
+  w.addPr(114, 'feat/14-unpushed', { headRefOid: git(w.wts['feat/14-unpushed'], 'rev-parse', 'HEAD~1') });
+  w.addPr(115, 'feat/15-zero', { statusCheckRollup: [] });
+  w.addPr(116, 'feat/16-overlap', { files: [{ path: '.issue/16/evidence/a.webp' }, { path: 'src/shared.js' }] });
+  w.addPr(117, 'feat/17-remote');
+  w.save();
+  return w;
+}
+
+/** merge-candidates.py 가 같은 입력에 낸 판정. 새 분류기는 같은 판정·사유를 내야 한다(완료 기준 5). */
+const PARITY_ROWS = [
+  ['pr', 1, 101, 'MERGE', []],
+  ['pr', 2, 102, 'EXCLUDE', ['이 오케스트레이터가 맡은 이슈가 아님']],
+  ['pr', null, 103, 'EXCLUDE', ['브랜치에서 이슈 번호를 못 찾음']],
+  ['pr', 4, 104, 'EXCLUDE', ['base 가 dev']],
+  ['pr', 5, 105, 'HOLD', ['draft PR']],
+  ['pr', 6, 106, 'HOLD', ['mergeable=CONFLICTING', 'mergeState=DIRTY']],
+  ['pr', 7, 107, 'HOLD', ['check 미통과: lint,ext']],
+  ['pr', 8, 108, 'HOLD', ['이슈 상태 status:in-process (status:review 아님)']],
+  ['pr', 9, 109, 'HOLD', ['PR 에 증거 파일 없음']],
+  ['pr', 10, 110, 'HOLD', ['tab 이 아직 작업 중']],
+  ['pr', 11, 111, 'EXCLUDE', ['이슈 #11 이 CLOSED']],
+  ['pr', 12, 112, 'HOLD', ['워크트리에 저장 안 된 변경']],
+  ['pr', 13, 113, 'MERGE', ['작업 파일만 남음: .issue/']],
+  ['pr', 14, 114, 'HOLD', ['워크트리 HEAD 와 PR head 가 다름(미push 커밋)']],
+  ['pr', 15, 115, 'MERGE', []],
+  ['pr', 16, 116, 'MERGE', []],
+  ['pr', 17, 117, 'MERGE', []],
+  ['worktree', 20, null, 'EXCLUDE', ['열린 PR 없음']],
+  ['worktree', 21, null, 'EXCLUDE', ['이슈 #21 이 이미 닫힘 — 남은 워크트리']],
+  ['worktree', 22, null, 'HOLD', ['tab 이 아직 작업 중 — PR 전']],
+];
+
+function candidates(w, args, extra) {
+  const argv = ['--base', 'main', ...args];
+  if (!process.env.CANDIDATES_PY) return w.exec(['candidates', ...argv], extra);
+  const r = spawnSync('python3', [process.env.CANDIDATES_PY, ...argv], { cwd: w.repo, encoding: 'utf8', env: w.env(extra) });
+  return { code: r.status, json: r.status === 0 ? JSON.parse(r.stdout) : null, stderr: r.stderr };
+}
+
+test('같은 입력이면 MERGE·HOLD·EXCLUDE 판정과 사유가 merge-candidates.py 와 같다', (t) => {
+  const w = parityWorld();
+  t.after(w.cleanup);
+  const r = candidates(w, ['--owned', ...PARITY_OWNED, '--live', '10', '22']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.rows.map((x) => [x.kind, x.issue, x.pr, x.verdict, x.reasons]), PARITY_ROWS);
+  assert.deepEqual(r.json.overlap, [{ a: 1, b: 16, files: ['src/shared.js'] }]);
+  assert.deepEqual([r.json.action, r.json.merge_issues, r.json.merge_command], ['wait', [1, 13, 15, 16, 17], '/issue-merge #1 #13 #15 #16 #17']);
+  const merging = candidates(w, ['--owned', ...PARITY_OWNED, '--merging']);
+  assert.equal(merging.json.action, 'wait');
+  assert.equal(merging.json.action_reason, '다른 /issue-merge tab 이 아직 돈다');
+  const free = candidates(w, ['--owned', ...PARITY_OWNED]);
+  assert.equal(free.json.action, 'merge');
+});
+
+const changed = { skip: Boolean(process.env.CANDIDATES_PY) && '옛 분류기는 이 결함을 갖고 있다' };
+
+test('gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T59)', changed, (t) => {
+  const w = world({ branches: ['feat/1-a'] });
+  t.after(w.cleanup);
+  w.addIssue(1);
+  w.addPr(101, 'feat/1-a');
+  for (const cmd of ['pr list', 'issue list']) {
+    w.state.fail = { [cmd]: 'HTTP 502' };
+    w.save();
+    const r = candidates(w, ['--owned', '1']);
+    assert.equal(r.code, 2, `${cmd}: ${r.stderr}`);
+    assert.match(r.stderr, /GH_QUERY_FAILED: gh .*HTTP 502/);
+    assert.equal(r.json, null);
+  }
+});
+
+test('git 조회가 실패하면 로컬 검사를 건너뛰지 않고 HOLD 다(R-03)', changed, (t) => {
+  const w = world({ branches: ['feat/1-a'] });
+  t.after(w.cleanup);
+  w.addIssue(1);
+  w.addPr(101, 'feat/1-a', { headRefOid: git(w.wts['feat/1-a'], 'rev-parse', 'HEAD~1') });
+  w.save();
+  const cases = {
+    'worktree list': '워크트리 목록을 조회하지 못함(미push 커밋·저장 안 된 변경 확인 불가)',
+    'rev-parse HEAD': '워크트리 HEAD 를 조회하지 못함',
+    'status --porcelain': '워크트리 상태를 조회하지 못함',
+  };
+  for (const [fail, reason] of Object.entries(cases)) {
+    const r = candidates(w, ['--owned', '1'], { GIT_FAIL: fail });
+    assert.equal(r.code, 0, r.stderr);
+    const row = r.json.rows.find((x) => x.pr === 101);
+    assert.equal(row.verdict, 'HOLD', fail);
+    assert.ok(row.reasons.includes(reason), `${fail}: ${row.reasons}`);
+    assert.equal(r.json.action, 'none');
+  }
+});
+
+test('check 0개는 ciGate 와 merge.noCi 로 판정한다(R-04)', changed, (t) => {
+  const expected = [[true, 'MERGE', []], [false, 'HOLD', ['check 0개, merge.noCi=false(CI 가 돌지 않음)']],
+    [null, 'HOLD', ['check 0개, merge.noCi 미정(issue-merge ci --set none|present 로 정한다)']]];
+  for (const [noCi, verdict, reasons] of expected) {
+    const w = world({ branches: ['feat/1-a'], noCi });
+    t.after(w.cleanup);
+    w.addIssue(1);
+    w.addPr(101, 'feat/1-a', { statusCheckRollup: [] });
+    w.save();
+    const row = candidates(w, ['--owned', '1']).json.rows[0];
+    assert.deepEqual([row.verdict, row.reasons], [verdict, reasons], `noCi=${noCi}`);
+  }
+});
+
+/* ------------------------------------------------------------------ scheduler */
+
+function readyWorld() {
+  const w = world({ branches: ['feat/1-a'] });
+  w.addIssue(1);
+  w.addPr(101, 'feat/1-a');
+  w.save();
+  return w;
+}
+
+function runAsync(w, argv) {
+  return new Promise((resolve) => {
+    const child = spawn('node', [SCRIPT, ...argv], { cwd: w.repo, env: w.env() });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('close', (code) => resolve({ code, json: code === 0 ? JSON.parse(stdout) : null, stderr }));
+  });
+}
+
+test('같은 scheduler 를 동시에 두 번 돌려도 같은 PR 은 한 번만 merge 단계로 간다(T25)', async (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  const argv = ['schedule', '--base', 'main', '--owned', '1', '--claim'];
+  const results = await Promise.all([runAsync(w, argv), runAsync(w, argv), runAsync(w, argv)]);
+  for (const r of results) assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(results.map((r) => r.json.claimed).flat(), [1]);
+  const loser = results.find((r) => r.json.claimed.length === 0);
+  assert.equal(loser.json.action, 'wait');
+  assert.match(loser.json.action_reason, /이미 merge 단계/);
+  const after = w.schedule(['--owned', '1', '--claim']).json;
+  assert.deepEqual(after.claimed, []);
+  assert.equal(after.entries.length, 1, '같은 PR 은 한 항목뿐');
+  assert.equal(w.entry(after, 101).status, 'analyzing');
+});
+
+/** 실제 merge·close 실행(guarded)처럼 이슈 lock 을 쥐고 Journal 을 running 으로 남긴 채 멈춘 프로세스. */
+function hangingExecutor(w, journal) {
+  const code = `
+    import { beginOperation, transition } from ${JSON.stringify(path.join(HERE, 'issue-journal.mjs'))};
+    import { withLocks } from ${JSON.stringify(path.join(HERE, 'issue-lock.mjs'))};
+    withLocks([{ scope: 'issue', id: '1' }], () => {
+      let op = beginOperation({ cwd: process.cwd(), ...${JSON.stringify(journal)} });
+      op = transition(op, 'prepared');
+      transition(op, 'running');
+      process.stdout.write('running\\n');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000);
+    }, { cwd: process.cwd() });
+  `;
+  const child = spawn('node', ['--input-type=module', '-e', code], { cwd: w.repo, env: w.env() });
+  return new Promise((resolve, reject) => {
+    child.stdout.once('data', () => resolve(child));
+    child.once('exit', (c) => reject(new Error(`executor exited ${c}`)));
+  });
+}
+
+const kill = (child) => new Promise((resolve) => {
+  child.once('exit', resolve);
+  process.kill(child.pid, 'SIGKILL');
+});
+
+test('merging 중 죽은 merge 는 실제 PR 상태를 보고 이어간다: 열려 있으면 재시도(T26)', async (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1', '--claim']);
+  const child = await hangingExecutor(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' });
+  t.after(() => child.exitCode === null && child.kill('SIGKILL'));
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'merging');
+  await kill(child);
+
+  const resumed = w.schedule(['--owned', '1']).json;
+  const e = w.entry(resumed, 101);
+  assert.deepEqual([e.status, e.retryCount, e.lastError], ['ready', 1, 'MERGE_INTERRUPTED']);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).retryCount, 1, '같은 Journal 작업은 한 번만 센다');
+  assert.deepEqual(w.schedule(['--owned', '1', '--claim']).json.claimed, [1], '다시 merge 단계로 넘긴다');
+});
+
+test('merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying 으로 이어 close 를 남긴다(T26, T55)', async (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1', '--claim']);
+  const merge = await hangingExecutor(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' });
+  t.after(() => merge.exitCode === null && merge.kill('SIGKILL'));
+  w.state.prState[101] = 'MERGED';
+  w.save();
+  await kill(merge);
+
+  let r = w.schedule(['--owned', '1']).json;
+  assert.equal(w.entry(r, 101).status, 'verifying');
+  assert.deepEqual(r.resume, [{ pr: 101, issue: 1, next: 'issue-merge close --issue 1', reason: 'merge 뒤 close 전' }]);
+
+  const close = await hangingExecutor(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' });
+  t.after(() => close.exitCode === null && close.kill('SIGKILL'));
+  r = w.schedule(['--owned', '1']).json;
+  assert.deepEqual([w.entry(r, 101).status, r.resume], ['verifying', []], 'close 가 도는 동안은 기다린다');
+  await kill(close);
+
+  r = w.schedule(['--owned', '1']).json;
+  assert.equal(w.entry(r, 101).status, 'verifying');
+  assert.equal(r.resume[0].reason, 'issue-close running');
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  r = w.schedule(['--owned', '1']).json;
+  assert.deepEqual([w.entry(r, 101).status, r.resume], ['completed', []]);
+});
+
+test('대기 중 PR 에 새 commit 이 오면 재평가하고 이전 head 의 승인을 쓰지 않는다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  const oldHead = w.head('feat/1-a');
+  writeFileSync(path.join(w.tmp, 'batch.txt'), `MERGE-BATCH pr=#101 head=${oldHead.slice(0, 7)} preflight=clean ci=none critic=proceed\n`);
+  const approved = w.exec(['approve', '--operation', 'pr-merge', '--batch-file', path.join(w.tmp, 'batch.txt')]);
+  assert.equal(approved.json?.recorded, true, approved.stderr || JSON.stringify(approved.json));
+  assert.equal(w.schedule(['--owned', '1']).json.entries[0].approvalReference, approved.json.approvalId);
+  w.exec(['schedule', 'hold', '--base', 'main', '--pr', '101', '--reason', '결함 확인']);
+
+  writeFileSync(path.join(w.wts['feat/1-a'], 'fix.txt'), 'fix\n');
+  git(w.wts['feat/1-a'], 'add', '.');
+  git(w.wts['feat/1-a'], 'commit', '-q', '-m', 'fix');
+  w.state.prs[0].headRefOid = w.head('feat/1-a');
+  w.save();
+  const e = w.entry(w.schedule(['--owned', '1']).json, 101);
+  assert.equal(e.expectedHeadSha, w.head('feat/1-a'));
+  assert.equal(e.approvalReference, null, '이전 head 승인은 참조하지 않는다');
+  assert.deepEqual([e.status, e.holdReason], ['ready', null], '보류는 새 commit 으로 풀리고 다시 판정한다');
+});
+
+test('HOLD 는 사유와 함께 유지되고 MERGE 판정이 와도 새 commit 전까지 풀리지 않는다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  const held = w.exec(['schedule', 'hold', '--base', 'main', '--pr', '101', '--reason', '결함 확인으로 보류']);
+  assert.equal(held.json.status, 'waiting');
+  const r = w.schedule(['--owned', '1', '--claim']).json;
+  assert.deepEqual([w.entry(r, 101).status, w.entry(r, 101).holdReason, r.claimed], ['waiting', '결함 확인으로 보류', []]);
+  w.exec(['schedule', 'hold', '--base', 'main', '--pr', '101', '--clear']);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'ready');
+});
+
+test('재시도는 상한을 넘으면 failed 로 멈추고 새 commit 이 와야 다시 판정한다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  for (let i = 1; i <= 4; i += 1) {
+    assert.deepEqual(w.schedule(['--owned', '1', '--claim']).json.claimed, [1], `회차 ${i}`);
+    w.exec(['schedule', 'release', '--base', 'main']);
+  }
+  let e = w.entry(w.schedule(['--owned', '1', '--claim']).json, 101);
+  assert.deepEqual([e.status, e.retryCount, e.lastError], ['failed', 4, 'DISPATCH_RELEASED']);
+  git(w.wts['feat/1-a'], 'commit', '-q', '--allow-empty', '-m', 'again');
+  w.state.prs[0].headRefOid = w.head('feat/1-a');
+  w.save();
+  e = w.entry(w.schedule(['--owned', '1']).json, 101);
+  assert.deepEqual([e.status, e.retryCount], ['ready', 0]);
+});
+
+test('선행 이슈를 반영해 순서를 정하고 묶음 밖 선행이 열려 있으면 blocked 다', (t) => {
+  const w = world({ branches: ['feat/1-a', 'feat/2-b', 'feat/3-c'] });
+  t.after(w.cleanup);
+  for (const n of [1, 2, 3]) w.addIssue(n);
+  w.addIssue(9, []);
+  w.state.bodies = { 1: '## 선행 이슈\n\n- [ ] #2 b\n', 3: '## 선행 이슈\n\n- [ ] #9 열린 선행\n' };
+  w.addPr(101, 'feat/1-a');
+  w.addPr(102, 'feat/2-b');
+  w.addPr(103, 'feat/3-c');
+  w.save();
+  const r = w.schedule(['--owned', '1', '2', '3']).json;
+  assert.deepEqual(r.merge_issues, [2, 1], '선행 #2 가 먼저');
+  assert.equal(w.entry(r, 103).status, 'blocked');
+  assert.match(w.entry(r, 103).statusReason, /#9\(open\)/);
+  assert.deepEqual(w.entry(r, 101).dependencyIds, [2]);
+  w.state.fail = { 'issue view': 'HTTP 502' };
+  w.save();
+  const unknown = w.schedule(['--owned', '1', '2', '3']).json;
+  assert.deepEqual(unknown.entries.map((e) => e.status), ['blocked', 'blocked', 'blocked'], '선행 조회 실패는 통과로 보지 않는다');
+});
+
+test('scheduler 의 gh 조회 실패는 오류로 끝나고 저장된 상태를 바꾸지 않는다(T59)', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  const first = w.schedule(['--owned', '1']).json;
+  const before = readFileSync(first.store, 'utf8');
+  w.state.fail = { 'pr list': 'HTTP 502' };
+  w.save();
+  const r = w.schedule(['--owned', '1', '--claim']);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /GH_QUERY_FAILED/);
+  assert.equal(readFileSync(first.store, 'utf8'), before);
+});
+
+test('scheduler 밖에서 merge·close 된 PR 은 원격 상태를 따라 completed 가 된다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  w.state.prState[101] = 'MERGED';
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  const r = w.schedule(['--owned', '1']).json;
+  assert.equal(w.entry(r, 101).status, 'completed');
+  assert.deepEqual(w.entry(r, 101).statusReason, '이슈 CLOSED');
+});
+
+test('scheduler 밖 PR 상태 조회가 실패하면 상태를 추측하지 않고 오류로 남긴다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  w.state.prState[101] = 'MERGED';
+  w.state.fail = { 'pr view': 'HTTP 502' };
+  w.save();
+  const r = w.schedule(['--owned', '1']);
+  assert.equal(r.code, 2);
+  assert.deepEqual(r.json.errors.map((e) => [e.pr, e.code]), [[101, 'PR_STATE_UNAVAILABLE']]);
+  assert.equal(w.entry(r.json, 101).status, 'ready');
+});

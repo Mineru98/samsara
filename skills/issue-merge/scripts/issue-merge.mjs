@@ -13,6 +13,8 @@
  *   close --issue <n> [--comment-file <f>]  이슈를 닫는다
  *   unblocked --issue <n>  닫은 이슈를 선행으로 둔 열린 이슈와 착수 가능 여부
  *   deps <n> [<n>...]      선행 이슈 의존 그래프: 순환·missing·조회 실패·막힘·위상 정렬
+ *   candidates --base <b>  herdr-orch merge 후보 MERGE / HOLD / EXCLUDE 판정 (issue-merge-candidates.mjs)
+ *   schedule --base <b>    판정과 진행 상태를 저장소·base 별로 영속화하는 scheduler (issue-merge-scheduler.mjs)
  *   cleanup                통합이 끝난 워크트리와 base-tree 를 정리
  *   resolver <runner|ladder|run>  충돌 해소 서브에이전트의 실행 계열·모델 사다리·실행 (issue-merge-resolver.mjs)
  *
@@ -42,8 +44,10 @@ import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
 import { cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr } from './issue-merge-guard.mjs';
+import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
+import { cmdSchedule, SchedulerError } from './issue-merge-scheduler.mjs';
 
-const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
+const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
@@ -61,6 +65,11 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   close --issue <n> [--comment-file <f>]                                  merge 승인 레코드 필요
   unblocked --issue <n>
   deps <n> [<n>...]            의존 그래프. 순환·missing·조회 실패면 exit 2
+  candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
+  schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+  schedule hold --base <b> --pr <n> (--reason <text> | --clear)
+  schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
+  schedule release --base <b> [--pr <n>]                                 merge 없이 끝난 merge tab 의 항목을 되돌림
   status <n> <open|plan|in-process|review|close>
   cleanup --worktree <path> [--branch <name>] [--dry-run]                 auto 가 아니면 승인 레코드 필요
 
@@ -1043,6 +1052,16 @@ reportSettingsError(() => {
     case 'close': cmdClose(args); break;
     case 'unblocked': cmdUnblocked(args); break;
     case 'deps': cmdDeps(args); break;
+    case 'candidates':
+    case 'schedule':
+      try {
+        (sub === 'candidates' ? cmdCandidates : cmdSchedule)(repoRoot(), rest);
+      } catch (error) {
+        if (!(error instanceof CandidatesError || error instanceof SchedulerError)) throw error;
+        console.error(`ERROR: ${error.message}`);
+        process.exit(2);
+      }
+      break;
     case 'status': {
       const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
       if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }

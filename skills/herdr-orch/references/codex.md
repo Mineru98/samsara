@@ -151,25 +151,30 @@ cx tab 은 질문을 띄우고 입력을 기다릴 때도 `done`/`idle` 이다. 
 
 ## 5. merge 대상 판정 — tab 을 닫을 때마다 [검증: MERGE·HOLD(draft·UNKNOWN)·EXCLUDE(닫힌 이슈 워크트리)]
 
-tab 을 하나 닫을 때마다 실행한다. 읽기만 하고 아무것도 바꾸지 않는다.
+tab 을 하나 닫을 때마다 실행한다. PR·이슈·워크트리는 읽기만 한다. 판정과 진행 상태는 저장소·base 별 scheduler(`<git-common-dir>/samsara/scheduler/`)에 남으므로 오케스트레이터가 바뀌거나 중단돼도 다음 실행이 이어 받는다(#215).
 
 ```bash
-ORCH=codex python3 scripts/merge-candidates.py --base <작업 기준 브랜치> \
-  --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>
+ORCH=codex node ../issue-merge/scripts/issue-merge.mjs schedule --base <작업 기준 브랜치> \
+  --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>   # 이 스킬 폴더 기준
 ```
+
+gh 조회가 실패하면 exit 2 로 끝난다. "후보 없음" 으로 보지 않는다. 잠시 뒤 다시 돌리고, 계속 실패하면 사용자에게 알린다.
 
 `--base` 는 저장소 설정이 아니라 실제 작업 기준 브랜치다(이 저장소는 `dev/0.4.0-alpha`, 설정값은 `main`).
 
 | 판정 | 조건 |
 | --- | --- |
-| MERGE | 오케스트레이터가 맡은 이슈 · tab 종료 · base 일치 · draft 아님 · `MERGEABLE`+`CLEAN` · check 실패 없음 · 이슈가 열려 있고 `status:review` · PR 에 `.issue/<N>/evidence/` 있음 · 워크트리 HEAD = PR head · 워크트리 clean |
-| HOLD | 위 조건 중 시간이 지나면 풀릴 수 있는 것이 걸림: tab 작업 중, draft, 충돌·미정 mergeState, check 미통과, `status:review` 아님, 증거 없음, 미push 커밋, 저장 안 된 변경 |
+| MERGE | 오케스트레이터가 맡은 이슈 · tab 종료 · base 일치 · draft 아님 · `MERGEABLE`+`CLEAN` · check 실패 없음(check 0개는 `merge.noCi=true` 일 때만) · 이슈가 열려 있고 `status:review` · PR 에 `.issue/<N>/evidence/` 있음 · 워크트리 HEAD = PR head · 워크트리 clean |
+| HOLD | 위 조건 중 시간이 지나면 풀릴 수 있는 것이 걸림: tab 작업 중, draft, 충돌·미정 mergeState, check 미통과, check 0개(`merge.noCi` 미정·false), `status:review` 아님, 증거 없음, 미push 커밋, 저장 안 된 변경, 워크트리 git 조회 실패 |
 | EXCLUDE | 묶으면 안 되는 것: 맡지 않은 이슈의 PR, base 불일치, 닫힌 이슈, 이슈 번호 없는 브랜치, PR 없는 워크트리(예: 닫힌 #55 의 남은 워크트리) |
 
 - PR 직후나 base 가 움직인 직후에는 `mergeable=UNKNOWN` 이 나온다. GitHub 가 다시 계산하는 중이니 몇 초 뒤 `gh pr view <PR> --json mergeable` 로 확인하고 재판정한다(실측: #83).
 - `overlap` 은 MERGE 후보끼리 같은 파일을 고친 목록이다. 막지는 않지만 표에 함께 적는다(issue-merge 가 순서·충돌을 처리).
 - `mergeable=UNKNOWN` 은 스크립트가 5초 간격으로 최대 30초 다시 조회한다.
-- 스크립트는 PR·이슈·워크트리 상태만 본다. 이전 merge 회차에서 보류된 PR(예: 결함 확인으로 보류된 #89 PR #93)은 PR 상태가 깨끗해도 MERGE 로 나오므로, 보류 사유가 해소됐다는 근거(새 커밋·재검증)가 없으면 오케스트레이터가 직접 뺀다(실측: #65 #69 #97 회차에서 #89 제외).
+- 이전 merge 회차에서 보류한 PR(예: 결함 확인으로 보류된 #89 PR #93)은 `schedule hold --base <b> --pr <PR> --reason <사유>` 로 남긴다. 새 commit 이 올라오기 전까지 MERGE 판정이어도 `waiting` 으로 남고 묶이지 않는다(실측: #65 #69 #97 회차에서 #89 제외). 풀 때는 `--clear`.
+- `entries[].status` 가 진행 상태다. `ready` 만 merge tab 에 넘긴다. `waiting`(HOLD·보류), `blocked`(묶음 밖 선행 이슈 미완료·순환·조회 실패), `analyzing`~`awaiting-approval`(merge tab 에 넘김), `merging`·`verifying`·`completed`·`recovery-required`(Journal 과 실제 PR 상태에서 계산), `failed`(재시도 3회 초과, 새 commit 이 와야 풀림), `cancelled`(PR 닫힘·EXCLUDE).
+- 대기 중 PR 에 새 commit 이 오면 처음부터 다시 판정하고 보류·재시도 횟수를 지운다. 이전 head 의 승인 레코드는 `approvalReference` 에 잡히지 않는다.
+- `resume` 은 merge 는 됐는데 이슈 close 가 끊긴 항목과 이어서 할 명령이다. merge tab 을 다시 열어 이어 처리한다. `errors` 가 있으면 exit 2 다(그 PR 상태를 조회하지 못해 그대로 뒀다).
 
 ### 자율 결정 — 묻지 않는다
 
@@ -178,7 +183,7 @@ merge 를 띄울지는 오케스트레이터가 스크립트의 `action` 으로 
 | `action` | 조건 | 할 일 |
 | --- | --- | --- |
 | `merge` | MERGE 판정이 있고, 작업 중인 이슈 tab 도 다른 merge tab 도 없다 | 6 으로 바로 merge tab 을 연다 |
-| `wait` | MERGE 가 있지만 작업 중인 이슈 tab 이나 merge tab 이 남아 있다 | 그 tab 이 끝나 닫힐 때 다시 판정해 함께 묶는다 |
+| `wait` | MERGE 가 있지만 작업 중인 이슈 tab 이나 merge tab 이 남아 있다. 또는 이미 merge 단계(`analyzing`~`merging`)에 있는 항목이 있다 | 그 tab 이 끝나 닫힐 때 다시 판정해 함께 묶는다 |
 | `none` | MERGE 판정이 없다 | 아무것도 띄우지 않는다 |
 
 - HOLD 는 묶지 않고 사유만 알린다. 특히 draft 는 사용자가 고른 상태라 오케스트레이터가 ready 로 바꾸지 않는다.
@@ -228,8 +233,11 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 ### merge tab 진행
 
 - MERGE 판정 이슈만 묶어 새 tab 을 연다. 이름 `#<N> #<M> merge: <각 이슈 요지>`, agent 이름 `merge-<N>-<M>`.
-- 첫 프롬프트는 사다리의 `PROMPT`(`$issue-merge #<N> #<M>`, 번호는 의존 순서)다. `scripts/watch.sh --interval 15 merge-<N>-<M>` 으로 감시하고, 그동안 판정을 다시 돌릴 때는 `merge-candidates.py` 에 `--merging` 을 붙인다.
-- 의존 순서는 tab 을 열기 전에 `node ../issue-merge/scripts/issue-merge.mjs deps <N> <M> ...`(이 스킬 폴더 기준)의 `order` 에서 `merge_issues` 만 남긴 순서다. 의존이 없으면 번호 오름차순과 같다. exit 2(`cycles`·`missing`·`unknown`)면 tab 을 열지 않고 사용자에게 묻는다. 최종 순서는 issue-merge 계획과 일괄 승인이 정한다.
+- 첫 프롬프트는 사다리의 `PROMPT`(`$issue-merge #<N> #<M>`, 번호는 의존 순서)다. `scripts/watch.sh --interval 15 merge-<N>-<M>` 으로 감시하고, 그동안 판정을 다시 돌릴 때는 `schedule` 에 `--merging` 을 붙인다.
+- merge tab 을 열기 직전에 같은 `schedule` 명령에 `--claim` 을 붙여 다시 돌리고, `claimed` 에 든 이슈만 묶는다. `claimed` 가 비어 있으면 다른 실행이 이미 가져간 것이니 tab 을 열지 않는다.
+- merge tab 이 merge 없이 끝나면(중단·사다리 교체) `node ../issue-merge/scripts/issue-merge.mjs schedule release --base <b>` 로 넘긴 항목을 되돌린 뒤 다시 판정한다. 3회를 넘기면 `failed` 로 멈추니 사용자에게 알린다.
+- issue-merge 3단계 질문에 답하면 `schedule mark --base <b> --pr <PR> --status preflight`, 6단계 일괄 승인 질문에 답하기 전에는 `--status awaiting-approval` 로 남긴다. merge 실행 뒤 상태는 Journal 에서 계산되므로 따로 남기지 않는다.
+- 의존 순서는 `schedule` 의 `merge_issues` 순서다(`issue-merge deps` 와 같은 계산). 의존이 없으면 번호 오름차순과 같다. 순환·없는 번호·조회 실패가 걸린 이슈는 `blocked` 로 빠지니 묶지 않고 사용자에게 알린다. 최종 순서는 issue-merge 계획과 일괄 승인이 정한다.
 - issue-merge 3단계 "후보 확정" 질문은 오케스트레이터가 답한다. tab 이 고른 대상이 `merge_issues` 와 정확히 같으면 "이대로 진행". preflight 가 이 질문 뒤에 돌더라도 충돌은 6단계 일괄 승인에서 다시 걸러지므로 기다리지 않는다(실측: #64 #66 #67 #70 #71). 다르면 "일부 제외" 로 판정 밖 이슈를 빼거나, 판정 대상이 빠졌으면 사용자에게 알린다(실측: #68 #82, tab 도 #55 를 스스로 뺐다).
 - issue-merge 6단계 일괄 승인 질문("위 표의 head 로 N개를 순서대로 merge 할까요?" · 전부 승인 / 일부만 승인 / 중단)도 오케스트레이터가 답한다. 답하기 전에 표의 PR 전부를 하나씩 직접 확인한다:
   PR 이 `merge_issues` 에 있음 · 표의 head SHA(짧은 SHA, 접두 일치) = `gh pr view` 의 headRefOid = 워크트리 HEAD · `MERGEABLE`+`CLEAN` · 표의 preflight 가 `clean`/`resolved`, CI 가 `success`/`none`, critic 이 `proceed` · tab 이 보고한 사전 통합 테스트 통과.
