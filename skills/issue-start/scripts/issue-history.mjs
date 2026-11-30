@@ -85,8 +85,10 @@ function commitChange(cwd, sha, parents, baseRef) {
   const [first, ...others] = parents;
   if (git(cwd, ['diff', '--quiet', first, sha, '--', ...CODE_PATHS]).code === 0) return 'evidence';
   if (others.length !== 1 || !baseRef || git(cwd, ['merge-base', '--is-ancestor', others[0], baseRef]).code !== 0) return 'code';
-  const merged = git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', first, others[0]]);
-  const [tree, ...conflicted] = merged.out.split('\n').filter(Boolean);
+  // 충돌 경로는 저장소 루트 기준·따옴표 없이 받아야 .issue/ 접두어를 믿을 수 있다.
+  const top = git(cwd, ['rev-parse', '--show-toplevel']).out;
+  const merged = git(top || cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', first, others[0]]);
+  const [tree, ...conflicted] = merged.out.split('\0').filter(Boolean);
   if (merged.code > 1 || !SHA.test(tree ?? '')) return 'code';
   if (merged.code === 1 && (conflicted.length === 0 || conflicted.some((file) => !file.startsWith('.issue/')))) return 'conflict-resolution';
   return git(cwd, ['diff', '--quiet', tree, sha, '--', ...CODE_PATHS]).code === 0 ? 'base' : 'conflict-resolution';

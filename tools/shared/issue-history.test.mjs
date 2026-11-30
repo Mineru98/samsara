@@ -269,3 +269,48 @@ test('#213 표식이 남지 않는 코드 충돌(modify/delete, 바이너리)을
     assert.deepEqual(changes, ['conflict-resolution'], c.name);
   }
 });
+
+test('#213 base merge 충돌 판정은 실행 위치와 경로 인용(core.quotePath)에 따라 바뀌지 않는다', (t) => {
+  const merged = (setup) => {
+    const f = fixture(t);
+    setup.init(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'init');
+    setup.branch(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'branch');
+    const reviewed = f.git(f.repo, 'rev-parse', 'HEAD');
+    f.git(f.repo, 'checkout', '-q', 'main');
+    setup.base(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'base');
+    f.git(f.repo, 'checkout', '-q', BRANCH);
+    spawnSync('git', ['merge', '-q', '--no-edit', 'main'], { cwd: f.repo, env: f.env });
+    setup.resolve(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '--no-edit');
+    const classify = (sub = '') => classifyCommits(path.join(f.repo, sub), reviewed, 'HEAD', { baseRef: 'main' }).map((c) => c.change);
+    return { f, classify };
+  };
+
+  const nested = merged({
+    init: (f) => f.write(f.repo, 'pkg/.issue/data.bin', Buffer.from([0, 1, 0])),
+    branch: (f) => f.write(f.repo, 'pkg/.issue/data.bin', Buffer.from([0, 2, 0])),
+    base: (f) => { f.write(f.repo, 'pkg/.issue/data.bin', Buffer.from([0, 3, 0])); f.write(f.repo, 'c.js', 'c\n'); },
+    resolve: (f) => f.git(f.repo, 'checkout', '--ours', 'pkg/.issue/data.bin'),
+  });
+  assert.deepEqual(nested.classify(), ['conflict-resolution'], '루트');
+  assert.deepEqual(nested.classify('pkg'), ['conflict-resolution'], '하위 폴더에서도 pkg/.issue 는 코드다');
+
+  const evidence = merged({
+    init: (f) => f.write(f.repo, '.issue/7/평가.md', 'e\n'),
+    branch: (f) => f.write(f.repo, '.issue/7/평가.md', 'branch\n'),
+    base: (f) => { f.write(f.repo, '.issue/7/평가.md', 'mirror\n'); f.write(f.repo, 'c.js', 'c\n'); },
+    resolve: (f) => f.write(f.repo, '.issue/7/평가.md', 'branch\n'),
+  });
+  fs.mkdirSync(path.join(evidence.f.repo, 'sub'));
+  assert.deepEqual(evidence.classify(), ['base'], '한글 이름 증거 충돌은 루트에서 base');
+  assert.deepEqual(evidence.classify('sub'), ['base'], '하위 폴더에서도 base');
+  evidence.f.git(evidence.f.repo, 'config', 'core.quotePath', 'false');
+  assert.deepEqual(evidence.classify(), ['base'], 'quotePath 설정과 무관');
+});
