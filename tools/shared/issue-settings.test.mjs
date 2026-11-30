@@ -325,6 +325,7 @@ test('손상 설정에서 issue-* CLI 는 스택 트레이스 없이 경로와 �
     { name: 'issue-create mode', args: [cli('issue-create', 'issue-create.mjs'), 'mode'], broken: s.user },
     { name: 'issue-start base', args: [cli('issue-start', 'issue-start.mjs'), 'base'], broken: s.project },
     { name: 'issue-merge ci', args: [cli('issue-merge', 'issue-merge.mjs'), 'ci'], broken: s.project },
+    { name: 'issue-end context', args: [cli('issue-end', 'issue-end.mjs'), 'context'], broken: s.project },
     { name: 'issue-review target', args: [cli('issue-review', 'issue-review.mjs'), 'target'], broken: s.project },
     { name: 'issue-version current', args: [cli('issue-version', 'issue-version.mjs'), 'current'], broken: s.project },
   ];
@@ -354,6 +355,61 @@ test('detectBase 는 판별한 기준 브랜치를 기록하다 lock 오류가 �
   assert.equal(r.stdout.trim(), 'main');
   assert.match(r.stderr, /기준 브랜치 main 를 판별했지만 기록하지 못했습니다.*LOCK_ORDER_VIOLATION/);
   assert.equal(fs.existsSync(s.project), false);
+});
+
+test('detectBase 는 기록을 마친 뒤 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 못했다고 하지 않는다', (t) => {
+  const s = sandbox(t);
+  git(s.repo, s.env, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const locks = path.join(s.repo, '.git', 'samsara', 'locks');
+  const r = nodeIn(s.env, `
+    const fs = (await import('node:fs')).default;
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to, ...rest) => {
+      rename(from, to, ...rest);
+      if (String(to).endsWith('settings.json')) fs.rmSync(${JSON.stringify(path.join(locks, 'shared-settings.lock'))});
+    };
+    const m = await import(${JSON.stringify(COMMON_URL)});
+    console.log(m.detectBase(${JSON.stringify(s.repo)}));`);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'main');
+  assert.equal(json(s.project).git.baseBranch, 'main');
+  assert.ok(r.stderr.includes(`기준 브랜치 main 를 ${s.project} 에 기록했지만`), r.stderr);
+  assert.match(r.stderr, /LOCK_NOT_OWNER/);
+  assert.doesNotMatch(r.stderr, /기록하지 못했습니다/);
+});
+
+test('설정 파일 링크 루프는 원시 ELOOP 대신 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  const dir = path.join(s.home, '.issue');
+  fs.mkdirSync(dir);
+  fs.symlinkSync('b.json', s.user);
+  fs.symlinkSync('settings.json', path.join(dir, 'b.json'));
+  const loop = (e) => e instanceof SettingsError && e.code === 'SETTINGS_SYMLINK_LOOP' && e.file === s.user;
+  assert.throws(() => readSettingsFile(s.user), loop);
+  assert.throws(() => updateSettingsFile(s.user, { git: { defaultBaseBranch: 'main' } }, ...s.userLock), loop);
+  assert.equal(fs.readlinkSync(s.user), 'b.json');
+});
+
+test('디렉터리 링크 루프 안의 설정 파일도 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  fs.symlinkSync(path.join(s.dir, 'loop-b'), path.join(s.dir, 'loop-a'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.join(s.dir, 'loop-b'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.join(s.home, '.issue'));
+  const loop = (e) => e instanceof SettingsError && e.code === 'SETTINGS_SYMLINK_LOOP';
+  assert.throws(() => readSettingsFile(s.user), loop);
+  assert.throws(() => updateSettingsFile(s.user, { git: { defaultBaseBranch: 'main' } }, ...s.userLock), loop);
+});
+
+test('설정 링크 루프에서 issue-* CLI 는 스택 트레이스 없이 SETTINGS_SYMLINK_LOOP 한 줄로 알린다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  fs.mkdirSync(path.dirname(s.project));
+  fs.symlinkSync('b.json', s.project);
+  fs.symlinkSync('settings.json', path.join(path.dirname(s.project), 'b.json'));
+  const r = spawnSync(process.execPath, [cli('issue-start', 'issue-start.mjs'), 'base'], { cwd: s.repo, env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
+  assert.ok(r.stderr.includes(`SETTINGS_SYMLINK_LOOP: ${s.project} — `), r.stderr);
+  assert.doesNotMatch(r.stderr, /ELOOP|^\s+at /m);
 });
 
 test('함수 patch 가 일반 객체가 아닌 값을 돌려주면 쓰지 않고 멈춘다', (t) => {

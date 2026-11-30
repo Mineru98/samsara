@@ -208,19 +208,31 @@ def _acquire_lock(*, brief):
                 # 대기 시간은 lock 을 쥔 시간에서 뺀다.
                 os.utime(temp, None)
                 os.link(str(temp), str(LOCK_PATH))
-                return record["token"]
             except FileExistsError:
                 pass
+            else:
+                try:
+                    _remove_leftovers(temp)
+                except BaseException:
+                    _unlink(LOCK_PATH)
+                    raise
+                return record["token"]
             owner = _read_lock(LOCK_PATH)
             if owner is _MISSING:
                 continue
             state = _judge_owner(owner)
-            if state in ("dead", "reused-pid") and _reclaim(owner, temp):
-                continue
+            stuck = None
+            if state in ("dead", "reused-pid"):
+                outcome = _reclaim(LOCK_PATH, owner, temp)
+                if outcome == "reclaimed":
+                    continue
+                if isinstance(outcome, Path):
+                    state, stuck = "unknown", outcome
             timed_out = time.monotonic() >= deadline
             if brief and state == "unknown" and (timed_out or _lock_is_old()):
-                sys.exit("✗ LOCK_OWNER_UNKNOWN: %s — 소유자(pid %s)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 이 파일을 지우고 다시 실행한다."
-                         % (LOCK_PATH, (owner or {}).get("pid", "알 수 없음")))
+                who = "회수 claim 을 잡은 프로세스" if stuck else "pid %s" % (owner or {}).get("pid", "알 수 없음")
+                sys.exit("✗ LOCK_OWNER_UNKNOWN: %s — 소유자(%s)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 %s 를 지우고 다시 실행한다."
+                         % (LOCK_PATH, who, stuck or LOCK_PATH))
             if timed_out:
                 sys.exit("✗ LOCK_TIMEOUT: %s — 다른 프로세스가 설정을 쓰는 중이다. 잠시 뒤 다시 실행한다. 쥔 프로세스(pid %s)가 없으면 이 파일을 지운다."
                          % (LOCK_PATH, (owner or {}).get("pid", "알 수 없음")))
@@ -258,20 +270,60 @@ def _read_lock(path):
     return record if valid else None
 
 
-def _reclaim(owner, temp):
-    """죽은 소유자의 lock 을 지운다. claim 을 잡은 한 프로세스만 지워서 그사이 새로 잡힌 lock 을 지우지 않는다."""
-    claim = Path("%s.reclaim-%s" % (LOCK_PATH, owner["token"]))
+def _reclaim(path, owner, temp):
+    """죽은 소유자의 파일(lock 또는 claim)을 지운다. claim 을 잡은 한 프로세스만 지워서 그사이 새로 잡힌 파일을 지우지 않는다.
+    claim 을 잡은 회수자가 죽었으면 그 claim 도 같은 방법으로 회수한다.
+
+    "reclaimed" | "busy" | 확인할 수 없는 claimant 의 claim 경로(Path)
+    """
+    claim = Path("%s.reclaim-%s" % (path, owner["token"]))
+    while True:
+        try:
+            os.link(str(temp), str(claim))
+            break
+        except FileExistsError:
+            pass
+        claimant = _read_lock(claim)
+        if claimant is _MISSING:
+            return "busy"
+        state = _judge_owner(claimant)
+        if state == "unknown":
+            return claim
+        if state not in ("dead", "reused-pid"):
+            return "busy"
+        nested = _reclaim(claim, claimant, temp)
+        if nested != "reclaimed":
+            return nested
     try:
-        os.link(str(temp), str(claim))
-    except FileExistsError:
-        return False
-    try:
-        current = _read_lock(LOCK_PATH)
+        current = _read_lock(path)
         if current is not _MISSING and (current or {}).get("token") == owner["token"]:
-            LOCK_PATH.unlink()
-        return True
+            _unlink(path)
+        return "reclaimed"
     finally:
-        claim.unlink()
+        _unlink(claim)
+
+
+def _remove_leftovers(temp):
+    """막 잡은 lock 옆에 crash 로 남은 파일을 치운다. 죽은 대기자의 .tmp 는 지우고, 죽은 회수자의 claim 은 회수한다.
+    소유자를 확인할 수 없거나 아직 쓰는 중이라 읽을 수 없는 파일은 둔다."""
+    prefix = LOCK_PATH.name + "."
+    for leftover in LOCK_PATH.parent.iterdir():
+        if not leftover.name.startswith(prefix) or leftover == temp:
+            continue
+        owner = _read_lock(leftover)
+        if owner is _MISSING or owner is None or _judge_owner(owner) not in ("dead", "reused-pid"):
+            continue
+        if leftover.name.endswith(".tmp"):
+            _unlink(leftover)
+        else:
+            _reclaim(leftover, owner, temp)
+
+
+def _unlink(path):
+    try:
+        Path(path).unlink()
+    except FileNotFoundError:
+        pass
 
 
 def _judge_owner(owner):

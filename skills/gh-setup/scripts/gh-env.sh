@@ -107,11 +107,14 @@ fi
 if [ -n "${GH_ATTACH_SESSION_TOKEN:-}" ]; then GH_ATTACH_SESSION_TOKEN_SET=1; else GH_ATTACH_SESSION_TOKEN_SET=0; fi
 
 # tmp 를 SETTINGS_PATH 로 link 한다. 이미 있으면 실패한다(확인과 생성이 한 번에 일어난다). tmp 는 지운다.
+# 0 생성, 1 이미 있음, 2 그 밖의 실패(사유는 LINK_ERROR).
 link_if_absent() {
-  ln "$1" "$SETTINGS_PATH" 2>/dev/null
+  LINK_ERROR=$(ln "$1" "$SETTINGS_PATH" 2>&1)
   linked=$?
   rm -f "$1"
-  return $linked
+  [ "$linked" -eq 0 ] && return 0
+  if [ -e "$SETTINGS_PATH" ] || [ -L "$SETTINGS_PATH" ]; then return 1; fi
+  return 2
 }
 
 migrate_settings() {
@@ -119,8 +122,11 @@ migrate_settings() {
     mkdir -p "$SETTINGS_DIR"
     TMP_PATH="$SETTINGS_DIR/.settings.json.$$.tmp"
     cp "$LEGACY_SETTINGS_PATH" "$TMP_PATH" || { rm -f "$TMP_PATH"; return 0; }
-    link_if_absent "$TMP_PATH" &&
-      echo "! 설정을 $LEGACY_SETTINGS_PATH 에서 $SETTINGS_PATH 로 옮겼다. 구 파일은 그대로 둔다." >&2
+    link_if_absent "$TMP_PATH"
+    case $? in
+      0) echo "! 설정을 $LEGACY_SETTINGS_PATH 에서 $SETTINGS_PATH 로 옮겼다. 구 파일은 그대로 둔다." >&2 ;;
+      2) echo "! 설정을 $LEGACY_SETTINGS_PATH 에서 $SETTINGS_PATH 로 옮기지 못했다: $LINK_ERROR" >&2 ;;
+    esac
   fi
 }
 
@@ -153,10 +159,17 @@ write_settings() {
   }
 }
 EOF
-  if ! link_if_absent "$TMP_PATH"; then
-    echo "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SETTINGS_PATH"
-    return 0
-  fi
+  link_if_absent "$TMP_PATH"
+  case $? in
+    1)
+      echo "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SETTINGS_PATH"
+      return 0
+      ;;
+    2)
+      echo "! 설정 파일을 만들지 못했다: $SETTINGS_PATH ($LINK_ERROR)"
+      return 0
+      ;;
+  esac
   echo "! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: $SETTINGS_PATH"
 }
 

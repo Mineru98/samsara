@@ -44,7 +44,7 @@ import {
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
-  setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
+  setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, projectSettingsPath, readProjectSettings, writeProjectSettings,
   getDefaultBaseBranch, setDefaultBaseBranch, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
 } from './issue-common.mjs';
 import {
@@ -82,14 +82,15 @@ worktree options:
   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
   --prefix <p>     브랜치 prefix (fix|feat|docs|chore|refactor). 생략 시 라벨로 추론
   --branch <name>  브랜치 이름 전체를 직접 지정 (--slug/--prefix 무시)
-  --base <branch>  분기 기준 브랜치 (기본: .issue/settings.json 기록 → origin/HEAD 판별)
+  --base <branch>  분기 기준 브랜치 (기본: 저장소 설정 기록 → origin/HEAD 판별)
   --layout <l>     이번 실행에 한해 배치 강제 (${WORKTREE_LAYOUTS.join('|')})
   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
   --dry-run        실행 계획만 출력
 
 base options:
-  --set <branch>      이 저장소의 기준 브랜치를 .issue/settings.json 에 고정
+  --set <branch>      이 저장소의 기준 브랜치를 저장소 설정에 고정
+                      (주 체크아웃의 .issue/settings.json, bare 저장소는 <git-common-dir>/samsara/settings.json)
   --default <branch>  저장소에서 판별이 안 될 때 쓸 사용자 기본값을 고정
 
 evidence options:
@@ -272,7 +273,7 @@ function checkBasePaths(root, remote, base, number) {
     `✗ 기준 브랜치 ${ref} 에 이슈 #${number} 의 영향 경로가 없습니다. 워크트리를 만들지 않았습니다.`,
     ...missing.map((p) => `    - ${p}`),
     recorded?.baseBranch === base
-      ? `  기준 출처: ${WORKSPACE_DIR}/settings.json git.baseBranch (기록 시각 ${recorded.detectedAt ?? '알 수 없음'})`
+      ? `  기준 출처: ${projectSettingsPath(root)} git.baseBranch (기록 시각 ${recorded.detectedAt ?? '알 수 없음'})`
       : null,
     `  위 경로는 ${remote}/${candidate} 에는 있습니다.`,
     '  기준 고정: base --set <branch> / 이번만: --base <branch> / 이 기준이 맞으면: --allow-missing-paths',
@@ -690,7 +691,7 @@ function cmdBase(root, opts) {
     if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
     if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
     const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });
-    if (!saved) fail(`${WORKSPACE_DIR}/settings.json 에 기록하지 못했습니다.`);
+    if (!saved) fail(`${projectSettingsPath(root)} 에 기록하지 못했습니다.`);
   }
 
   let source = 'project';

@@ -178,7 +178,8 @@ function describe(tool, record) {
  * cli 는 통째로 바꿔 TOOLS 에서 빠진 도구의 기록이 남지 않게 한다.
  * 쓰기 실패는 가이드를 막지 않도록 결과로 돌려준다.
  *
- * @returns {{ result: 'written' | 'corrupt' | 'newer' | 'locked' | 'unknown-lock-owner' | 'unwritable' | 'stranded', error?: Error }}
+ * @returns {{ result: 'written' | 'written-lock-lost' | 'corrupt' | 'newer' | 'locked' | 'unknown-lock-owner' | 'lock-error' | 'unwritable' | 'stranded', error?: Error }}
+ *   written-lock-lost: 기록은 했지만 놓을 때 lock 이 이미 다른 것으로 바뀌어 있었다(LOCK_NOT_OWNER)
  *   stranded: 기록도 못 했고 임시 파일도 지우지 못했다
  */
 function recordResults(records) {
@@ -188,12 +189,16 @@ function recordResults(records) {
   } catch (error) {
     if (error instanceof SettingsError && error.code === 'SETTINGS_CORRUPT') return { result: 'corrupt', error };
     if (error instanceof SettingsError && error.code === 'SETTINGS_SCHEMA_NEWER') return { result: 'newer', error };
-    if (error instanceof LockError) {
-      return { result: error.code === 'LOCK_OWNER_UNKNOWN' ? 'unknown-lock-owner' : 'locked', error };
-    }
+    if (error instanceof LockError) return { result: LOCK_RESULTS[error.code] ?? 'lock-error', error };
     return { result: leftoverTemp() ? 'stranded' : 'unwritable', error };
   }
 }
+
+const LOCK_RESULTS = {
+  LOCK_TIMEOUT: 'locked',
+  LOCK_OWNER_UNKNOWN: 'unknown-lock-owner',
+  LOCK_NOT_OWNER: 'written-lock-lost',
+};
 
 /** 이 프로세스가 쓰다 남긴 임시 파일. */
 function leftoverTemp() {
@@ -207,10 +212,12 @@ function leftoverTemp() {
 function recordNote({ result, error }) {
   return {
     written: `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
+    'written-lock-lost': `! 점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했지만, 기록하는 동안 설정 lock(${error?.path}) 이 다른 프로세스에 의해 지워지거나 바뀌었습니다 (${error?.code}).`,
     corrupt: `! ${SETTINGS_PATH} 의 JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다.`,
     newer: `! ${SETTINGS_PATH} 가 이 플러그인보다 새 schemaVersion 이라 점검 결과를 기록하지 않았습니다. 플러그인을 업데이트하세요.`,
     locked: `! 다른 프로세스가 설정 lock(${error?.path}) 을 쥐고 있어 점검 결과를 기록하지 않았습니다 (${error?.code}).`,
     'unknown-lock-owner': `! 설정 lock 을 잡은 프로세스를 확인할 수 없어 점검 결과를 기록하지 않았습니다. 그 프로세스가 끝났다면 ${error?.claim ?? error?.path} 를 지우세요.`,
+    'lock-error': `! 설정 lock(${error?.path}) 을 잡지 못해 점검 결과를 기록하지 않았습니다 (${error?.code}).`,
     unwritable: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.`,
     stranded: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았고, 임시 파일 ${leftoverTemp()} 도 지우지 못했습니다.`,
   }[result];
@@ -273,6 +280,8 @@ function main() {
       newer: 'settings.json 이 새 schemaVersion 이라 기록 못 함',
       locked: '설정 lock 을 다른 프로세스가 쥐고 있어 기록 못 함',
       'unknown-lock-owner': `남은 설정 lock ${recorded.error?.claim ?? recorded.error?.path} 때문에 기록 못 함`,
+      'lock-error': `설정 lock 오류(${recorded.error?.code})로 기록 못 함`,
+      'written-lock-lost': '기록 중 설정 lock 이 바뀜',
       unwritable: 'settings.json 에 쓸 수 없어 기록 못 함',
       stranded: 'settings.json 에 쓸 수 없어 기록 못 함',
     }[recorded.result];
