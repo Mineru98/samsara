@@ -1,0 +1,6 @@
+shared block: 4 copies match
+CHECK_SHARED=ok
+BUNDLE=ok
+ℹ tests 184
+ℹ pass 184
+ℹ fail 0

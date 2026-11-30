@@ -1,0 +1,9 @@
+✔ 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다 (3364.810976ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12030.033856

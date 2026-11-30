@@ -1,0 +1,3 @@
+# next-actions.md 1번 분기 조건
+env HERDR_WORKSPACE_ID=wC → herdr tab 착수
+env -u HERDR_WORKSPACE_ID → 같은 세션 착수
