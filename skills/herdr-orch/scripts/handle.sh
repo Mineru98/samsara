@@ -12,10 +12,11 @@ H=$(cd "$(dirname "$0")" && pwd)
 batch_mismatch() {
   local a=$1 scr=$2 issues want rows n seen=" " pr sha pf ci cr v iss wt whead dirty
   issues=" $(echo "$a" | grep -oE '[0-9]+' | tr '\n' ' ')"
-  case $(echo "$scr" | grep "통합 테스트" | awk '/실패|미통과|미실행|건너|생략|[Ff]ail|[Ss]kip/ { bad = 1 }
-    /통과/ { if (match($0, /[0-9]+\/[0-9]+ *통과/)) { split(substr($0, RSTART, RLENGTH), p, /[\/ ]/); if (p[1] != p[2]) bad = 1 } ok = 1 }
+  case $(echo "$scr" | awk '/통합 테스트/ && /실패|미통과|미실행|오류|에러|중단|[Ff]ail|[Ee]rror|[Ss]kip/ { bad = 1 }
+    /사전 통합 테스트/ { if (match($0, /[0-9]+ *\/ *[0-9]+ *(개)? *통과[ \t]*$/) && substr($0, 1, RSTART - 1) !~ /[0-9]/) {
+      r = substr($0, RSTART); gsub(/[^0-9\/]/, "", r); split(r, n, "/"); if (n[1] == n[2] && n[1] + 0 > 0) ok = 1; else bad = 1 } else bad = 1 }
     END { print bad ? "bad" : ok ? "ok" : "none" }') in
-    bad) echo "통합 테스트 실패·미실행 보고"; return;; none) echo "통합 테스트 통과 보고 없음"; return;; esac
+    bad) echo "사전 통합 테스트 보고가 N/N 통과가 아님"; return;; none) echo "사전 통합 테스트 보고 없음"; return;; esac
   want=$(echo "$scr" | grep -oE "head 로 [0-9]+개" | tail -1 | tr -dc 0-9)
   rows=$(echo "$scr" | sed 's/│/|/g' | awk -F'|' '{
     for (i = 2; i < NF - 4; i++) {

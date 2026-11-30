@@ -177,13 +177,36 @@ test('batch approval: row count differs from the question count → NEEDS', () =
 
 test('batch approval: no integration test report on screen → NEEDS', () => {
   const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f), { report: '' })), /통과 보고 없음/);
+  assertNeeds(run(f, batchScreen(okRows(f), { report: '' })), /사전 통합 테스트 보고 없음/);
 });
 
-for (const report of ['● 사전 통합 테스트: 3/4 통과, #66 실패', '● 사전 통합 테스트: 3/4 통과', '● 사전 통합 테스트: 1건 미통과', '● 사전 통합 테스트: 미실행 (preflight 통과)']) {
+for (const report of [
+  '● 사전 통합 테스트: 3/4 통과, #66 실패',
+  '● 사전 통합 테스트: 3/4 통과',
+  '● 사전 통합 테스트: 3/4개 통과',
+  '● 사전 통합 테스트: 3 / 4 통과',
+  '● 사전 통합 테스트: 0/0 통과',
+  '● 사전 통합 테스트: 4/4 통과, 1/2 통과',
+  '● 사전 통합 테스트: 4/4 통과 (이전 head 기준), 새 head 는 아직 실행 전',
+  '● 사전 통합 테스트: 1건 미통과',
+  '● 사전 통합 테스트: 미실행 (preflight 통과)',
+  '● 사전 통합 테스트: 오류 (timeout) — preflight 통과',
+]) {
   test(`batch approval: integration test not passed (${report}) → NEEDS`, () => {
     const f = fixture();
-    assertNeeds(run(f, batchScreen(okRows(f), { report })), /통합 테스트 실패·미실행/);
+    assertNeeds(run(f, batchScreen(okRows(f), { report })), /N\/N 통과가 아님/);
+  });
+}
+
+test('batch approval: integration test mentioned only outside the pre-merge report → NEEDS', () => {
+  const f = fixture();
+  assertNeeds(run(f, batchScreen(okRows(f), { report: '● preflight 통과 · 통합 테스트는 merge 후 실행' })), /사전 통합 테스트 보고 없음/);
+});
+
+for (const report of ['● 사전 통합 테스트: 4/4개 통과', '● 사전 통합 테스트 (base-tree 누적) 4 / 4 통과']) {
+  test(`batch approval: integration test passed (${report}) → picks 전부 승인`, () => {
+    const f = fixture();
+    assertAuto(run(f, batchScreen(okRows(f), { report })));
   });
 }
 
