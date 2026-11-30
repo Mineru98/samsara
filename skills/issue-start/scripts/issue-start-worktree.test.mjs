@@ -305,3 +305,37 @@ test('#286 저장소 안 기존 워크트리를 재사용하면 요청 경로가
   assert.equal(keys(again.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
   assert.ok(readFileSync(path.join(f.repo, '.gitignore'), 'utf8').includes(IGNORE_MARKER));
 });
+
+test('#294 재사용할 때 이미 있는 폴더 안의 새 파일도 채우고 기존 파일은 덮어쓰지 않는다', (t) => {
+  const f = fixture(t);
+  const src = path.join(f.repo, '.issue/7');
+  mkdirSync(path.join(src, 'images'));
+  writeFileSync(path.join(src, 'images/a.png'), 'main a');
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+  writeFileSync(path.join(dest, 'images/a.png'), 'worktree a');
+  writeFileSync(path.join(src, 'images/b.png'), 'main b');
+  mkdirSync(path.join(src, 'evidence'));
+  writeFileSync(path.join(src, 'evidence/old.txt'), 'old\n');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(readFileSync(path.join(dest, 'images/b.png'), 'utf8'), 'main b');
+  assert.equal(readFileSync(path.join(dest, 'images/a.png'), 'utf8'), 'worktree a');
+  assert.equal(existsSync(path.join(dest, 'evidence')), false);
+});
+
+test('#294 기존 워크트리를 재사용할 때 dry-run 의 세 키는 실제 실행과 같다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const other = path.join(f.dir, 'other');
+
+  const plan = f.run('worktree', '7', '--slug', 'demo', '--path', other, '--no-status', '--dry-run');
+  assert.equal(plan.code, 0, plan.err);
+  const real = f.run('worktree', '7', '--slug', 'demo', '--path', other, '--no-status');
+  assert.equal(real.code, 0, real.err);
+  assert.deepEqual(keys(plan.out), keys(real.out));
+  assert.equal(keys(plan.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+});

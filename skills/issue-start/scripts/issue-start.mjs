@@ -357,9 +357,10 @@ function cmdWorktree(number, root, opts) {
   ].join('\n'));
 
   if (opts.dryRun) {
+    const plannedPath = plan.existingPath ?? wtPath;
     console.log('\n(dry-run) 아무것도 생성하지 않았다.');
-    console.log(`WORKTREE_PATH=${wtPath}`);
-    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, wtPath)}`);
+    console.log(`WORKTREE_PATH=${plannedPath}`);
+    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, plannedPath)}`);
     console.log(`BRANCH=${branch}`);
     return;
   }
@@ -378,7 +379,7 @@ function cmdWorktree(number, root, opts) {
 
   const finalPath = result.reused ? result.path : wtPath;
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
-  // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다. 재사용할 때는 빠진 항목만 채운다.
+  // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다. 재사용할 때는 빠진 파일만 채운다.
   const copied = carryIssueDir(root, finalPath, number);
 
   console.log(result.reused ? `\n✓ 이미 워크트리가 있다: ${finalPath}` : '\n✓ 워크트리 준비 완료');
@@ -389,7 +390,8 @@ function cmdWorktree(number, root, opts) {
 }
 
 /**
- * 원본 체크아웃의 `.issue/<번호>/` 를 새 워크트리로 옮겨 담는다.
+ * 원본 체크아웃의 `.issue/<번호>/` 를 워크트리로 옮겨 담고 옮긴 파일 수를 돌려준다.
+ * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 파일은 덮어쓰지 않는다.
  *
  * evidence/ 는 제외한다. 증거는 워크트리 브랜치에서 새로 만들어 커밋해야 하고,
  * 원본에 남아 있던 이전 회차 증거를 끌고 오면 before/after 가 뒤섞인다.
@@ -399,16 +401,18 @@ function carryIssueDir(root, wtPath, number) {
   if (!existsSync(src) || path.resolve(src).startsWith(path.resolve(wtPath))) return 0;
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
 
-  let count = 0;
-  for (const entry of readdirSync(src)) {
-    if (entry === 'evidence' || entry === 'pure-tree') continue;
-    const to = path.join(dest, entry);
-    if (existsSync(to)) continue;
-    mkdirSync(path.dirname(to), { recursive: true });
-    cpSync(path.join(src, entry), to, { recursive: true });
-    count += 1;
-  }
-  return count;
+  const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
+    .filter((entry) => !skip.includes(entry.name))
+    .reduce((count, entry) => {
+      const source = path.join(from, entry.name);
+      const target = path.join(to, entry.name);
+      if (entry.isDirectory()) return count + fill(source, target);
+      if (existsSync(target)) return count;
+      mkdirSync(to, { recursive: true });
+      cpSync(source, target);
+      return count + 1;
+    }, 0);
+  return fill(src, dest, ['evidence', 'pure-tree']);
 }
 
 /* ------------------------------------------------------------------ guard */
