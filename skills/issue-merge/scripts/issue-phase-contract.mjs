@@ -1,10 +1,10 @@
-// !!! VENDORED FILE — DO NOT EDIT !!!
-// canonical: tools/issue-phase-contract.mjs
-// resync   : sh scripts/sync-shared.sh
+// !!! SHARED MODULE — edit tools/shared/issue-phase-contract.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * Versioned machine-phase envelope and RFC 8785 JSON Canonicalization Scheme boundary.
  *
- * This file is canonical. Run scripts/sync-shared.sh after changing it.
+ * Source of truth: tools/shared/issue-phase-contract.mjs. Run scripts/build-shared-modules.mjs after changing it.
  * No runtime dependency beyond Node.js is used.
  */
 // allow: SIZE_OK — the dependency-free JSON parser and its phase boundary ship as one vendored module.

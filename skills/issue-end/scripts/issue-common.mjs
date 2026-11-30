@@ -1,15 +1,13 @@
-// !!! VENDORED FILE — shared block must stay identical !!!
-// shared block: from export function resolveStatus(raw) to end of file
-// verify     : sh scripts/check-shared.sh
+// !!! SHARED MODULE — edit tools/shared/issue-common.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-common.mjs — issue-create / issue-start / issue-end / issue-merge 공용 모듈.
  *
- * 네 독립 스킬은 이 모듈을 각각 vendored copy로 포함한다. `resolveStatus`부터 파일
- * 끝까지의 공유 블록은 모두 동일해야 하며 scripts/check-shared.sh가 확인한다.
- * 앞부분의 스킬별 helper는 각 사본의 호출면에 맞을 수 있다.
+ * 원본은 tools/shared/issue-common.mjs 하나다. 각 스킬의 scripts/ 사본은
+ * scripts/build-shared-modules.mjs 가 만들고, scripts/check-shared.sh 가 파일 전체를 비교한다.
  *
  * 스킬은 폴더 단위로 독립 설치되므로 스킬 간 import 는 불가능하다.
- * 그래서 공통 안전 블록과 스킬별 helper를 한 파일에 함께 두되, 공통 블록의 드리프트를 막는다.
  *
  * 의존성 없음. Node 18+.
  */
