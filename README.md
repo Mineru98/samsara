@@ -165,7 +165,7 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 
 0.3.x 에서 쓰던 사용자 설정과 일반 저장소 설정은 그대로 읽힙니다. 예전 사용자 경로 `~/.issue-plugin/settings.json` 도 읽힙니다. bare 저장소의 기존 워크트리별 `.issue/settings.json` 은 자동 이관하지 않습니다.
 
-**값을 정하는 순서.** 키 하나는 실행 때 넘긴 명시적 값 → 저장소 설정 → 사용자 설정 → 안전한 기본값 순서로 정해집니다. 지금 이 규칙으로 읽는 키는 `merge.autoProceed` 입니다. `git.provider` 도 스키마에 들어 있어 이 규칙으로 읽을 수 있지만, 세션 시작 CLI 점검은 아직 사용자 설정만 봅니다. 나머지 키는 위 표의 파일 하나에서 읽습니다. 기본값은 `git.provider` 가 `native`, `merge.autoProceed` 가 `true`, `issue.createMode` 가 `issue-first`, `provider.type` 이 `github`, `docs.type` 이 `none` 입니다. 기준 브랜치는 따로 정해진 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 그대로 씁니다.
+**값을 정하는 순서.** 키 하나는 실행 때 넘긴 명시적 값 → 저장소 설정 → 사용자 설정 → 안전한 기본값 순서로 정해집니다. `worktree.layout`(`--layout`), `git.provider`(세션 시작 CLI 점검 포함), `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.type`, `docs.type` 을 이 규칙으로 읽습니다. `provider.jira` 같은 접속 설정은 사용자 설정에서 읽습니다. 기본값은 `git.provider` 가 `native`, `merge.autoProceed` 가 `true`, `issue.createMode` 가 `issue-first`, `provider.type` 이 `github`, `docs.type` 이 `none` 입니다. 허용되지 않는 값을 만나면 `provider.type` 은 다른 트래커에 쓰지 않도록 멈추고, `docs.type` 은 게시 경고를 냅니다. `issue.createMode` 는 경고 뒤 `issue-first`, `worktree.layout` 은 배치를 다시 묻고, `merge.resolverRunner` 는 경고 뒤 설치 상태로 정하며, 세션 시작 점검의 `git.provider` 는 `native` 로 봅니다. 기준 브랜치는 따로 정해진 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 그대로 씁니다.
 
 **승인 정책 키는 느슨하게 바꿀 수 없습니다.** `merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없고, 저장소·사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 기존 계약대로 저장소 설정에서만 읽습니다.
 

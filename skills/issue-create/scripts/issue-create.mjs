@@ -37,14 +37,14 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
-  git, repoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, readIssueSettings,
+  git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
   predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { stripAttribution } from './issue-media.mjs';
-import { reportSettingsError } from './issue-settings.mjs';
+import { SETTINGS_SCHEMA, reportSettingsError } from './issue-settings.mjs';
 
 export { parseIssueNumber };
 
@@ -72,17 +72,11 @@ const BUILD_FILES = [
 ];
 
 const SOURCE_RE = /\.(ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|rb|php|swift|c|cc|cpp|h|hpp|cs|scala|vue|svelte)$/i;
-const CREATE_MODES = ['issue-first', 'direct'];
-
-export function resolveCreateMode(settings = {}) {
-  const configured = settings?.issue?.createMode;
-  if (typeof configured === 'undefined') {
-    return { mode: 'issue-first', source: 'default', valid: true };
-  }
-  if (CREATE_MODES.includes(configured)) {
-    return { mode: configured, source: 'settings', valid: true };
-  }
-  return { mode: 'issue-first', source: 'invalid', valid: false, configured };
+/** 허용되지 않는 값이면 경고할 사유와 함께 안전한 기본값(issue-first)으로 동작한다. */
+export function resolveCreateMode({ root, settings } = {}) {
+  const { value, source, error } = resolveSettingOrInvalid('issue.createMode', { root, settings });
+  if (!error) return { mode: value, source, valid: true };
+  return { mode: SETTINGS_SCHEMA.issue.createMode.fallback, source, valid: false, reason: error.message };
 }
 
 function usage(exitCode = 1) {
@@ -138,10 +132,8 @@ function run(cmd, args, opts = {}) {
 /* ------------------------------------------------------------------- mode */
 
 function cmdMode() {
-  const result = resolveCreateMode(readIssueSettings());
-  if (!result.valid) {
-    console.warn(`! 알 수 없는 issue.createMode ${JSON.stringify(result.configured)} — issue-first 로 동작합니다.`);
-  }
+  const result = resolveCreateMode({ root: findRepoRoot() });
+  if (!result.valid) console.warn(`! ${result.reason} — ${result.mode} 로 동작합니다.`);
   console.log(`MODE=${result.mode}`);
   console.log(`MODE_SOURCE=${result.source}`);
   if (!result.valid) console.log('INVALID_MODE=1');

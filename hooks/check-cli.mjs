@@ -12,9 +12,9 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
-import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/issue-common.mjs';
+import { SETTINGS_PATH, findRepoRoot, readIssueSettings, resolveSetting } from '../skills/issue-start/scripts/issue-common.mjs';
 import { LockError } from '../skills/issue-start/scripts/issue-lock.mjs';
-import { SettingsError, updateSettingsFile } from '../skills/issue-start/scripts/issue-settings.mjs';
+import { SETTINGS_SCHEMA, SettingsError, updateSettingsFile } from '../skills/issue-start/scripts/issue-settings.mjs';
 import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
@@ -216,20 +216,34 @@ function recordNote({ result, error }) {
   }[result];
 }
 
-/** 깨진 설정이어도 점검은 계속한다. 기록 단계가 같은 파일을 다시 읽고 깨졌다고 알린다. */
+/**
+ * 깨진 설정이어도 점검은 계속한다. 기록 단계가 같은 파일을 다시 읽고 깨졌다고 알린다.
+ * EISDIR·권한 같은 파일 오류도 hook 을 멈추지 않는다. readError 로 돌려 한 줄로 알린다.
+ */
 function settingsForCheck() {
   try {
-    return readIssueSettings();
+    return { settings: readIssueSettings() };
   } catch (error) {
-    if (error instanceof SettingsError) return {};
-    throw error;
+    if (error instanceof SettingsError) return { settings: {} };
+    if (!error?.syscall) throw error;
+    return { settings: {}, readError: error };
+  }
+}
+
+/** 세션을 연 저장소의 설정까지 본다. 읽지 못하거나 허용되지 않는 값이면 기본값으로 점검을 계속한다. */
+function gitProvider() {
+  try {
+    return resolveSetting('git.provider', { root: findRepoRoot() ?? undefined }).value;
+  } catch (error) {
+    if (!(error instanceof SettingsError) && !error?.syscall) throw error;
+    return SETTINGS_SCHEMA.git.provider.fallback;
   }
 }
 
 function main() {
   const checkedAt = new Date().toISOString();
-  const settings = settingsForCheck();
-  const provider = settings.git?.provider ?? 'native';
+  const { settings, readError } = settingsForCheck();
+  const provider = gitProvider();
 
   const env = { os: settings.platform?.os ?? detectOs() };
 
@@ -238,7 +252,7 @@ function main() {
 
   const recorded = recordResults(records);
 
-  if (!failing.length && recorded.result === 'written') return;
+  if (!failing.length && recorded.result === 'written' && !readError) return;
 
   const lines = [];
   if (failing.length) {
@@ -253,6 +267,7 @@ function main() {
       lines.push('');
     }
   }
+  if (readError) lines.push(`! ${SETTINGS_PATH} 설정을 읽지 못해(${readError.code}) git.provider 를 ${provider} 로 보고 점검했습니다.`);
   lines.push(recordNote(recorded));
   const text = lines.join('\n');
 
