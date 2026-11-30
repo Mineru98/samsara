@@ -5,7 +5,9 @@ const text = readFileSync(file, 'utf8');
 const block = text.split('<!-- backlog-dag:start -->')[1]?.split('<!-- backlog-dag:end -->')[0];
 if (!block) throw new Error('backlog-dag markers not found');
 
-const PHASE_RANK = { '0': 0, '1A': 1, '1B': 2, '1C': 3, '2': 4, '3': 5, '4': 6 };
+const PHASE_RANK = { '0': 0, '1A': 1, '1B': 2, '1C': 3, '2': 4, '3': 5, '4': 6, 'M': 7 };
+const externalBlock = text.split('<!-- backlog-external-done:start -->')[1]?.split('<!-- backlog-external-done:end -->')[0] ?? '';
+const externalDone = new Set(externalBlock.match(/#\d+/g) ?? []);
 const nodes = new Map();
 for (const line of block.split('\n')) {
   const cells = line.split('|').slice(1, -1).map((c) => c.trim());
@@ -20,7 +22,7 @@ const unknown = [];
 const phaseViolations = [];
 for (const [id, { phase, deps }] of nodes) {
   for (const d of deps) {
-    if (!nodes.has(d)) unknown.push(`${id} -> ${d}`);
+    if (!nodes.has(d)) { if (!externalDone.has(d)) unknown.push(`${id} -> ${d}`); }
     else if (PHASE_RANK[nodes.get(d).phase] > PHASE_RANK[phase]) phaseViolations.push(`${id}(${phase}) <- ${d}(${nodes.get(d).phase})`);
   }
 }
@@ -41,7 +43,7 @@ while (ready.length) {
 }
 const cyclic = [...nodes.keys()].filter((k) => !order.includes(k));
 
-console.log(`nodes=${nodes.size} edges=${edges}`);
+console.log(`nodes=${nodes.size} edges=${edges} external-done=${[...externalDone].join(' ') || 'none'}`);
 console.log(`unknown predecessors: ${unknown.length ? unknown.join(', ') : 'none'}`);
 console.log(`phase order violations: ${phaseViolations.length ? phaseViolations.join(', ') : 'none'}`);
 console.log(`cycle: ${cyclic.length ? cyclic.join(' ') : 'none'}`);
