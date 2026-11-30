@@ -30,7 +30,7 @@ before-metadata)
   if [ "$1" = worktree ] && [ "$2" = add ]; then "$REAL" "$@"; s=$?; [ $s = 0 ] && : > "$SAMSARA_FAULT_MARK"; exit $s; fi
   if [ "$1" = worktree ] && [ "$2" = list ] && [ -e "$SAMSARA_FAULT_MARK" ]; then rm -f "$SAMSARA_FAULT_MARK"; "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
 fail-status)
-  if [ "$1" = status ]; then echo "fatal: injected" >&2; exit 128; fi;;
+  if [ "$1" = status ] || [ "$2" = status ]; then echo "fatal: injected" >&2; exit 128; fi;;
 esac
 exec "$REAL" "$@"
 `;
@@ -294,11 +294,17 @@ test('직접 확인한 보류 기록은 --dismiss 로 닫고, Git 상태는 그�
   assert.equal(byId[held.operationId].errorCode, 'DISMISSED');
 });
 
-test('--dismiss 는 보류로 정리되지 않은 기록을 닫지 않는다', (t) => {
+test('확정할 수 없어 running 으로 남은 기록도 --dismiss 로 닫히고, 없는 기록은 거부한다', (t) => {
   const f = fixture(t);
   f.run([], { name: 'after-add' });
   const [running] = f.records();
-  const r = f.run(['--dismiss', running.operationId]);
-  assert.equal(r.code, 1);
+  assert.equal(f.run(['--dismiss', 'no-such-operation']).code, 1);
   assert.equal(f.records()[0].status, 'running');
+
+  const r = f.run(['--dismiss', running.operationId]);
+  assert.equal(r.code, 0, r.err);
+  const byId = Object.fromEntries(f.records().map((rec) => [rec.operationId, rec]));
+  assert.deepEqual(byId[running.operationId].history.map((h) => h.status).slice(-2), ['recovery-required', 'cancelled']);
+  assert.equal(f.attachedWorktrees(), 1);
+  assert.equal(f.branches().length, 1);
 });

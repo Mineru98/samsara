@@ -92,7 +92,7 @@ worktree options:
   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
-  --dismiss <id>   직접 확인하고 정리한 보류 기록(recovery-required)을 닫는다. Git 상태는 바꾸지 않는다
+  --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
   --dry-run        실행 계획과 재조정 분류만 출력
 
 base options:
@@ -419,14 +419,17 @@ function cmdWorktree(number, root, opts) {
 function reconcileWorktree(root, number, { approved, settle, pendingMetadata, branch, wtPath, dismiss = [] }) {
   const found = pendingOperations(root, { operationType: 'worktree-create', issueId: number });
   const { unreadable } = found;
+  const unknownIds = dismiss.filter((id) => !found.pending.some((record) => record.operationId === id));
+  if (unknownIds.length > 0) fail(`이 이슈의 끝나지 않은 워크트리 생성 기록이 아니다: ${unknownIds.join(', ')}`);
   const pending = found.pending.filter((record) => {
     if (!dismiss.includes(record.operationId)) return true;
     if (!settle) return false;
-    if (record.status !== 'recovery-required') {
-      fail(`${record.operationId} 는 ${record.status} 상태라 닫지 않는다. recovery-required 로 보류된 기록만 --dismiss 로 닫는다.`);
-    }
-    transition(record, 'cancelled', { errorCode: 'DISMISSED' });
-    console.error(`! 보류 기록을 닫았다: ${record.operationId} (실제 브랜치·워크트리는 그대로다)`);
+    // 이슈 lock 안이므로 이 기록을 쓰던 프로세스는 이미 끝났다. 전이표대로 running·interrupted 는 recovery-required 를 거친다.
+    const closing = ['running', 'interrupted'].includes(record.status)
+      ? transition(record, 'recovery-required', { errorCode: 'DISMISSED' })
+      : record;
+    transition(closing, 'cancelled', { errorCode: 'DISMISSED' });
+    console.error(`! 기록을 닫았다: ${record.operationId} (실제 브랜치·워크트리는 그대로다)`);
     return false;
   });
   for (const item of unreadable) console.error(`! journal 파일을 읽지 못해 재조정에서 뺐다(${item.error}): ${item.file}`);
@@ -759,9 +762,9 @@ function cmdBase(root, opts) {
   }
   if ('set' in opts) {
     const branch = branchArg('--set', opts.set);
+    if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
+    if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
     updateSettingsOnce(projectSettingsPath(root), { git: { baseBranch: branch } }, () => {
-      if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
-      if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
       const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });
       if (!saved) fail(`${WORKSPACE_DIR}/settings.json 에 기록하지 못했습니다.`);
     });
@@ -896,7 +899,11 @@ function main() {
     else if (arg === '--default') opts.setDefault = argv[++i];
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
     else if (arg === '--recover') opts.recover = true;
-    else if (arg === '--dismiss') opts.dismiss = [...(opts.dismiss ?? []), argv[++i]];
+    else if (arg === '--dismiss') {
+      const id = argv[++i];
+      if (!id || id.startsWith('-')) fail('--dismiss 에 operationId 가 필요하다');
+      opts.dismiss = [...(opts.dismiss ?? []), id];
+    }
     else if (arg === '--repo') opts.repo = argv[++i];
     else if (arg === '--issue') number = parseIssueNumber(argv[++i]);
     else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];
