@@ -15,8 +15,11 @@ batch_mismatch() {
   local a=$1 scr=$2 issues rows want n seen=" " prs=" " pr sha pf ci cr v iss wt whead dirty
   issues=" $(echo "$a" | grep -oE '[0-9]+' | tr '\n' ' ')"
   # Only the block right above the last question counts. Between them Claude Code may draw blank lines,
-  # a ─ rule, the ☐ header chip and the question's own "issue-merge 6단계" line.
+  # then a ─ rule with the ☐ header chip under it and the question's own "issue-merge 6단계" first line.
   rows=$(echo "$scr" | awk '
+    function blank(i) { return s[i] ~ /^[ \t]*$/ }
+    function rule(i) { return s[i] ~ /^[ \t]*(─|━|═|-)+[ \t]*$/ }
+    function chip(i) { return s[i] ~ /^[ \t]*(☐|☒|✔) / }
     { s[NR] = $0 }
     /head 로 [0-9]+개/ { qn++; q = NR }
     index($0, "MERGE-BATCH") == 0 { next }
@@ -27,7 +30,11 @@ batch_mismatch() {
     l ~ /^MERGE-BATCH integration=[0-9]+\/[0-9]+$/ { split(l, f, /[=\/]/); it[NR] = f[2] + 0 == f[3] + 0 && f[3] + 0 > 0; next }
     { bad = l }
     END {
-      for (e = q - 1; e > 0 && !(e in mb) && (s[e] ~ /^([ \t-]|─|━|═|╌|┄)*$/ || s[e] ~ /^[ \t]*(☐|☒|✔)/ || index(s[e], "issue-merge 6단계")); e--) ;
+      e = q - 1; st = !(e in mb) && index(s[e], "issue-merge 6단계")
+      if (st) e--
+      while (e > 0 && blank(e)) e--
+      if (chip(e) && rule(e - 1)) for (e -= 2; e > 0 && blank(e); e--) ;
+      else if (st) e = q - 1
       for (b = e; b > 0 && (b in mb); b--) ;
       for (i in mb) if (i + 0 <= b || i + 0 > e) { outside = mb[i]; break }
       for (i = b + 1; i <= e; i++) { if (i in it) { itn++; ok = it[i] } out = out pr[i] }

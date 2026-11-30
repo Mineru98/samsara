@@ -291,6 +291,18 @@ test('batch approval: re-asked question with the previous question scrolled off,
   assertNeeds(run(f, screen), /블록 밖의 승인 근거 줄/);
 });
 
+for (const [name, gap] of [
+  ['prose naming the step', '⏺ #102 를 다시 확인했고 issue-merge 6단계 질문을 다시 띄웁니다.'],
+  ['✔/☐ lines without the question rule', '  ✔ #102 재확인 완료, 이전 표대로 진행\n  ☐ 사용자 재승인'],
+  ['a rule and chip under prose', '⏺ #102 를 다시 확인했습니다.\n────────────────────\n ☐ 승인'],
+]) {
+  test(`batch approval: previous block left, ${name} before the re-asked question → NEEDS`, () => {
+    const f = fixture();
+    const screen = batchScreen(okRows(f)).replace(QUESTION, (q) => `\n${gap}\n${q}`);
+    assertNeeds(run(f, screen), /블록 밖의 승인 근거 줄/);
+  });
+}
+
 for (const [name, before] of [['block only below the question', false], ['an extra line below the question', true]]) {
   test(`batch approval: MERGE-BATCH ${name} → NEEDS`, () => {
     const f = fixture();
