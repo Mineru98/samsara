@@ -31,19 +31,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, resolveSetting,
+  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings, resolveSetting,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
 } from './issue-common.mjs';
 
 /* ------------------------------------------------------------------ 설정 */
 
 /**
- * provider.* 를 resolveSetting 순서(저장소 → 사용자 → 기본값 github)로 읽는다.
- * provider.type 이 허용되지 않는 값이면 SettingsError 로 멈춘다. 다른 트래커에 쓰는 것보다 낫다.
+ * provider.type 은 resolveSetting 순서(저장소 → 사용자 → 기본값 github)로 읽는다. 허용되지 않는 값이면
+ * SettingsError 로 멈춘다. 다른 트래커에 쓰는 것보다 낫다. 하위 설정(github·jira)은 사용자 설정에서 읽는다.
  */
 export function resolveProviderConfig(settings, { root } = {}) {
-  const at = (key) => resolveSetting(key, { root, settings }).value;
-  return { type: at('provider.type'), github: at('provider.github') ?? {}, jira: at('provider.jira') ?? {} };
+  const raw = (settings ?? readIssueSettings()).provider ?? {};
+  return { type: resolveSetting('provider.type', { root, settings }).value, github: raw.github ?? {}, jira: raw.jira ?? {} };
 }
 
 export function providerType(settings, opts) {

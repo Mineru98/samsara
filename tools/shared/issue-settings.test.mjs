@@ -545,13 +545,14 @@ function readerIn(s, moduleUrl, expr) {
   return JSON.parse(r.stdout);
 }
 
-test('provider.* 는 저장소 설정을 먼저 보고, 허용되지 않는 provider.type 이면 다른 트래커로 가지 않고 멈춘다', (t) => {
+test('provider.type 은 저장소 설정을 먼저 보고, 허용되지 않는 provider.type 이면 다른 트래커로 가지 않고 멈춘다', (t) => {
   const s = sandbox(t);
   const config = () => readerIn(s, TRACKER_URL, 'm.resolveProviderConfig(undefined, { root })');
   assert.deepEqual(config(), { type: 'github', github: {}, jira: {} });
-  put(s.user, { provider: { type: 'github', github: { repo: 'o/user' } } });
-  put(s.project, { provider: { type: 'jira', jira: { projectKey: 'ACME' } } });
-  assert.deepEqual(config(), { type: 'jira', github: { repo: 'o/user' }, jira: { projectKey: 'ACME' } });
+  put(s.user, { provider: { type: 'github', jira: { baseUrl: 'https://acme.atlassian.net', projectKey: 'ACME' } } });
+  put(s.project, { provider: { type: 'jira', jira: { projectKey: 'OTHER' } } });
+  assert.deepEqual(config(), { type: 'jira', github: {}, jira: { baseUrl: 'https://acme.atlassian.net', projectKey: 'ACME' } },
+    '저장소의 일부 하위 설정이 사용자 접속 설정을 가리지 않는다');
   assert.equal(readerIn(s, TRACKER_URL, 'm.createTracker(root).provider'), 'jira');
   put(s.project, { provider: { type: 'jria' } });
   const bad = readerIn(s, TRACKER_URL, 'm.createTracker(root).provider');
@@ -559,7 +560,7 @@ test('provider.* 는 저장소 설정을 먼저 보고, 허용되지 않는 prov
   assert.match(bad.message, /provider\.type: "jria"/);
 });
 
-test('docs.* 는 저장소 설정을 먼저 보고, 허용되지 않는 docs.type 이면 조용히 건너뛰지 않고 경고로 돌린다', (t) => {
+test('docs.type 은 저장소 설정을 먼저 보고, 허용되지 않는 docs.type 이면 조용히 건너뛰지 않고 경고로 돌린다', (t) => {
   const s = sandbox(t);
   const publish = () => readerIn(s, DOCS_URL, "m.publishDocumentation({ root, key: '1', reportFile: '/nonexistent/report.md' })");
   assert.deepEqual(publish(), { ok: true, skipped: true, url: null });

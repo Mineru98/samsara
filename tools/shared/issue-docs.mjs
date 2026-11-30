@@ -11,12 +11,15 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { evidenceDir, issueDir, resolveSetting } from './issue-common.mjs';
+import { evidenceDir, issueDir, readIssueSettings, resolveSetting } from './issue-common.mjs';
 
-/** docs.* 를 resolveSetting 순서(저장소 → 사용자 → 기본값 none)로 읽는다. 허용되지 않는 docs.type 은 SettingsError. */
+/**
+ * docs.type 은 resolveSetting 순서(저장소 → 사용자 → 기본값 none)로 읽는다. 허용되지 않는 값은 SettingsError.
+ * 하위 설정(confluence)은 사용자 설정에서 읽는다.
+ */
 export function resolveDocsConfig(settings, { root } = {}) {
-  const at = (key) => resolveSetting(key, { root, settings }).value;
-  return { type: at('docs.type'), confluence: at('docs.confluence') ?? {} };
+  const raw = (settings ?? readIssueSettings()).docs ?? {};
+  return { type: resolveSetting('docs.type', { root, settings }).value, confluence: raw.confluence ?? {} };
 }
 
 function normalizedBaseUrl(baseUrl) {
