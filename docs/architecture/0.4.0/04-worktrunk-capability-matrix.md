@@ -51,7 +51,7 @@ probe 는 임시 저장소를 만든다. `origin/main` 은 커밋 A, 로컬 `mai
 | 기존 워크트리 재사용 | 10.6 | `wt switch feat/1-new --no-cd --no-hooks --format=json` (`switch-reuse-existing`) | exit 0, `action=existing`, 같은 경로 | 판정 키 없음. `worktreeCreation` 계열로 본다 |
 | JSON 출력 `jsonOutput` | 14.4 | `switch`·`remove` 의 `--format=json` (`switch-json-shape`, `remove-json-shape`) | `switch` 는 객체(`action`, `branch`, `path`, 생성 시 `created_branch`, `base_branch` 또는 `from_remote`). `remove` 는 배열(`kind`, `branch`, `path`, `branch_outcome`, `branch_checked_out_at`). 둘 다 `schema` 필드가 없다 | supported |
 | JSON 스키마 버전 `jsonSchemaVersion` | 14.4 | `wt list --format=json` (`list-json`) | envelope `{ schema: 2, repo, collected, items[] }`. `items[].head.sha`, `items[].worktree.path`·`detached`·`changes` 가 있다 | supported. 스키마 2 만 받는다 |
-| hook 억제 `hookSuppression` | 15.2 | `create-new-branch` 의 `--no-hooks` (`create-no-hooks`) | 프로젝트 `pre-start` 가 만드는 표식 파일이 생기지 않는다 | supported |
+| hook 억제 `hookSuppression` | 15.2 | 대조군 `wt switch --create feat/11-yes ... --yes` (`hook-control-yes`), 실험군 `... --yes --no-hooks` (`hook-suppressed-yes`) | 대조군은 프로젝트 `pre-start` 가 표식 파일을 만든다. 같은 조건에 `--no-hooks` 만 더하면 표식이 생기지 않는다. `create-no-hooks` 단독 결과는 승인 안 된 hook 이 원래 돌지 않아 판정에 쓰지 않았다(`unknown`) | supported |
 | 디렉터리 이동 없음 `noDirectoryChange` | 14.3 | `--no-cd` (`create-no-cd`) | 플래그를 받고 exit 0. 하위 프로세스라 호출자 cwd 는 원래 바뀌지 않는다. 셸 통합의 이동 지시만 억제한다 | supported |
 | 브랜치 보존 제거 `preserveBranch` | 14.7 | `wt remove feat/1-new --no-delete-branch --foreground --no-hooks --format=json` (`remove-preserve-foreground`) | exit 0, 브랜치가 남는다. `branch_outcome=not_attempted` | supported |
 | foreground 제거 `foregroundRemoval` | 10.8 postcondition | 위 명령이 반환한 직후 확인 (`remove-foreground-postcondition`) | 경로가 없고 `git worktree list` 에도 없다 | supported |
@@ -77,7 +77,7 @@ v0.80.0 은 `--path` 를 쓰는 모든 생성 명령이 exit 2 로 실행되지 
 | 프로젝트 hook (`.config/wt.toml`, `WORKTRUNK_PROJECT_CONFIG_PATH`) 과 승인 기록(`~/.config/worktrunk/approvals.toml`) | `--no-hooks` 없이 비대화 생성 (`hook-without-no-hooks`) | 승인되지 않은 hook 이 있으면 exit 1 로 멈추고 `--yes` 나 승인 추가를 안내한다. hook 은 실행되지 않았다 | 저장소 hook 이 SAMSARA 흐름을 막거나 우회하지 않게 `--no-hooks` 를 붙인다. `--yes` 는 자동으로 붙이지 않는다 |
 | 백그라운드 제거 | `--foreground` 없이 제거 (`remove-background-default`) | 이 환경(비대화)에서는 반환 직후 경로와 목록 항목이 이미 없었다 | 문서상 기본이 백그라운드이므로 관측에 기대지 않고 `--foreground` 를 붙인다 |
 | 셸 통합 | `--no-cd` 로 생성 | 셸 함수 없이 실행한 바이너리는 cwd 를 바꾸지 못한다 | `--no-cd` 를 붙여 셸 통합이 설치된 사용자 환경에서도 같게 동작시킨다 |
-| 판정 자체의 부작용 | 격리 HOME 에서 probe 전체 실행 후 `~/.config/worktrunk` 확인 (`user-config-untouched`) | 만들어지지 않았다 | `detect()` 는 `wt --version` 만 실행한다. 가짜 실행 파일 테스트가 인자를 기록해 이를 고정한다 |
+| 판정 자체의 부작용 | 격리 HOME 에서 probe 전체 실행 후 `~/.config/worktrunk` 확인 (`user-config-untouched`) | 만들어지지 않았다. `--yes` 실행도 승인 기록을 남기지 않았다 | `detect()` 는 `wt --version` 만 실행한다. 가짜 실행 파일 테스트가 인자를 기록해 이를 고정한다 |
 
 설정 우선순위는 공식 문서 기준 `--config-set` > `WORKTRUNK_*` 환경변수 > 프로젝트 항목 > 사용자 설정 전역 키다(https://worktrunk.dev/config/). 위 실측은 그중 `--path`·환경변수·`--config`·`--config-set` 을 확인했다.
 

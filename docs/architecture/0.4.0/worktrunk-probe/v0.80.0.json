@@ -1,5 +1,5 @@
 {
-  "probedAt": "2026-11-30T18:10:47.683Z",
+  "probedAt": "2026-11-30T18:15:06.176Z",
   "wt": {
     "versionOutput": "wt v0.80.0",
     "version": "0.80.0",
@@ -117,7 +117,7 @@
       "capability": "jsonSchemaVersion",
       "command": "wt list --format=json",
       "exit": 0,
-      "stdout": "{\n  \"schema\": 2,\n  \"repo\": {\n    \"default_branch\": \"main\"\n  },\n  \"collected\": {\n    \"ci\": false,\n    \"summary\": false\n  },\n  \"items\": [\n    {\n      \"branch\": \"main\",\n      \"head\": {\n        \"sha\": \"f6ae7debcb90c5cebb3fc954500ebc5ef2d00fba\",\n        \"short_sha\": \"f6ae7de\",\n        \"subject\": \"B\",\n        \"committed_at\": \"2026-11-30T18:10:47Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo\",\n        \"main\": true,\n        \"current\": true,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"display\": {\n        \"state\": \"is_main\",\n        \"symbols\": \"^\",\n        \"statusline\": \"main  \\u001b[2m^\\u001b[22m\"\n      }\n    }\n  ]\n}",
+      "stdout": "{\n  \"schema\": 2,\n  \"repo\": {\n    \"default_branch\": \"main\"\n  },\n  \"collected\": {\n    \"ci\": false,\n    \"summary\": false\n  },\n  \"items\": [\n    {\n      \"branch\": \"main\",\n      \"head\": {\n        \"sha\": \"74cbacc05a5c634a73882412e461e86f56c44cf4\",\n        \"short_sha\": \"74cbacc\",\n        \"subject\": \"B\",\n        \"committed_at\": \"2026-11-30T18:15:05Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo\",\n        \"main\": true,\n        \"current\": true,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"display\": {\n        \"state\": \"is_main\",\n        \"symbols\": \"^\",\n        \"statusline\": \"main  \\u001b[2m^\\u001b[22m\"\n      }\n    }\n  ]\n}",
       "stderr": "",
       "verdict": "supported",
       "observed": "schema=2 envelope=true item.branch=undefined item.head.sha=undefined item.worktree.detached=undefined"
@@ -127,7 +127,7 @@
       "capability": "jsonSchemaVersion",
       "command": "wt --config-set list.json-schema=1 list --format=json",
       "exit": 0,
-      "stdout": "[\n  {\n    \"branch\": \"main\",\n    \"path\": \"<tmp>/repo\",\n    \"kind\": \"worktree\",\n    \"commit\": {\n      \"sha\": \"f6ae7debcb90c5cebb3fc954500ebc5ef2d00fba\",\n      \"short_sha\": \"f6ae7de\",\n      \"message\": \"B\",\n      \"timestamp\": 1796062247\n    },\n    \"working_tree\": {\n      \"staged\": false,\n      \"modified\": false,\n      \"untracked\": false,\n      \"renamed\": false,\n      \"deleted\": false,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"main_state\": \"is_main\",\n    \"worktree\": {\n      \"detached\": false\n    },\n    \"is_main\": true,\n    \"is_current\": true,\n    \"is_previous\": false,\n    \"statusline\": \"main  \\u001b[2m^\\u001b[22m\",\n    \"symbols\": \"^\"\n  }\n]",
+      "stdout": "[\n  {\n    \"branch\": \"main\",\n    \"path\": \"<tmp>/repo\",\n    \"kind\": \"worktree\",\n    \"commit\": {\n      \"sha\": \"74cbacc05a5c634a73882412e461e86f56c44cf4\",\n      \"short_sha\": \"74cbacc\",\n      \"message\": \"B\",\n      \"timestamp\": 1796062505\n    },\n    \"working_tree\": {\n      \"staged\": false,\n      \"modified\": false,\n      \"untracked\": false,\n      \"renamed\": false,\n      \"deleted\": false,\n      \"diff\": {\n        \"added\": 0,\n        \"deleted\": 0\n      }\n    },\n    \"main_state\": \"is_main\",\n    \"worktree\": {\n      \"detached\": false\n    },\n    \"is_main\": true,\n    \"is_current\": true,\n    \"is_previous\": false,\n    \"statusline\": \"main  \\u001b[2m^\\u001b[22m\",\n    \"symbols\": \"^\"\n  }\n]",
       "stderr": "",
       "verdict": "supported",
       "observed": "config list.json-schema=1 → bare array (schema 1)"
@@ -137,7 +137,7 @@
       "capability": "detachedWorktree",
       "command": "wt list --format=json",
       "exit": 0,
-      "stdout": "{\n  \"schema\": 2,\n  \"repo\": {\n    \"default_branch\": \"main\"\n  },\n  \"collected\": {\n    \"ci\": false,\n    \"summary\": false\n  },\n  \"items\": [\n    {\n      \"branch\": \"main\",\n      \"head\": {\n        \"sha\": \"f6ae7debcb90c5cebb3fc954500ebc5ef2d00fba\",\n        \"short_sha\": \"f6ae7de\",\n        \"subject\": \"B\",\n        \"committed_at\": \"2026-11-30T18:10:47Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo\",\n        \"main\": true,\n        \"current\": true,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"display\": {\n        \"state\": \"is_main\",\n        \"symbols\": \"^\",\n        \"statusline\": \"main  \\u001b[2m^\\u001b[22m\"\n      }\n    },\n    {\n      \"branch\": null,\n      \"head\": {\n        \"sha\": \"f67eb7e6d853eeab8c64c00ed23dd5f7e39d7baa\",\n        \"short_sha\": \"f67eb7e\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:10:47Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-detached\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": true,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⊂⊘\",\n        \"statusline\": \"f67eb7e  \\u001b[33m⊘\\u001b[39m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    }\n  ]\n}",
+      "stdout": "{\n  \"schema\": 2,\n  \"repo\": {\n    \"default_branch\": \"main\"\n  },\n  \"collected\": {\n    \"ci\": false,\n    \"summary\": false\n  },\n  \"items\": [\n    {\n      \"branch\": \"main\",\n      \"head\": {\n        \"sha\": \"74cbacc05a5c634a73882412e461e86f56c44cf4\",\n        \"short_sha\": \"74cbacc\",\n        \"subject\": \"B\",\n        \"committed_at\": \"2026-11-30T18:15:05Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo\",\n        \"main\": true,\n        \"current\": true,\n        \"previous\": false,\n        \"detached\": false,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"display\": {\n        \"state\": \"is_main\",\n        \"symbols\": \"^\",\n        \"statusline\": \"main  \\u001b[2m^\\u001b[22m\"\n      }\n    },\n    {\n      \"branch\": null,\n      \"head\": {\n        \"sha\": \"169ad18705334dff2f085d16ece51c78b9e54dd1\",\n        \"short_sha\": \"169ad18\",\n        \"subject\": \"A\",\n        \"committed_at\": \"2026-11-30T18:15:05Z\"\n      },\n      \"worktree\": {\n        \"path\": \"<tmp>/repo-detached\",\n        \"main\": false,\n        \"current\": false,\n        \"previous\": false,\n        \"detached\": true,\n        \"branch_mismatch\": false,\n        \"duplicate_branch\": false,\n        \"changes\": {\n          \"staged\": false,\n          \"modified\": false,\n          \"untracked\": false,\n          \"renamed\": false,\n          \"deleted\": false,\n          \"conflicted\": false,\n          \"diff\": {\n            \"added\": 0,\n            \"deleted\": 0\n          }\n        }\n      },\n      \"default_branch\": {\n        \"ahead\": 0,\n        \"behind\": 1,\n        \"diff\": {\n          \"added\": 0,\n          \"deleted\": 0\n        },\n        \"orphan\": false,\n        \"integration\": {\n          \"reason\": \"ancestor\"\n        },\n        \"merge_conflicts\": false\n      },\n      \"display\": {\n        \"state\": \"integrated\",\n        \"symbols\": \"⊂⊘\",\n        \"statusline\": \"169ad18  \\u001b[33m⊘\\u001b[39m\\u001b[2m⊂\\u001b[22m  \\u001b[2m\\u001b[31m↓1\\u001b[0m\"\n      }\n    }\n  ]\n}",
       "stderr": "",
       "verdict": "unsupported",
       "observed": "생성 플래그 없음(--detach 는 help 에 없다). list 는 detached=true branch=null"
@@ -308,6 +308,26 @@
       "id": "hook-without-no-hooks",
       "capability": "hookApproval",
       "command": "wt switch --create feat/10-hook --base origin/main --path <tmp>/repo-issue-10 --no-cd --format=json",
+      "exit": 2,
+      "stdout": "",
+      "stderr": "error: unexpected argument '--path' found\n\n  tip: to pass '--path' as a value, use '-- --path'\n\nUsage: wt switch --create --base <BASE> <BRANCH> [-- <EXECUTE_ARGS>...]\n\nFor more information, try '--help'.",
+      "verdict": "unknown",
+      "observed": "--path 를 받지 않아(exit 2) 이 항목은 실행되지 않았다"
+    },
+    {
+      "id": "hook-control-yes",
+      "capability": "hookSuppression",
+      "command": "wt switch --create feat/11-yes --base origin/main --path <tmp>/repo-issue-11 --no-cd --yes --format=json",
+      "exit": 2,
+      "stdout": "",
+      "stderr": "error: unexpected argument '--path' found\n\n  tip: to pass '--path' as a value, use '-- --path'\n\nUsage: wt switch --create --base <BASE> <BRANCH> [-- <EXECUTE_ARGS>...]\n\nFor more information, try '--help'.",
+      "verdict": "unknown",
+      "observed": "--path 를 받지 않아(exit 2) 이 항목은 실행되지 않았다"
+    },
+    {
+      "id": "hook-suppressed-yes",
+      "capability": "hookSuppression",
+      "command": "wt switch --create feat/12-yes --base origin/main --path <tmp>/repo-issue-12 --no-cd --yes --no-hooks --format=json",
       "exit": 2,
       "stdout": "",
       "stderr": "error: unexpected argument '--path' found\n\n  tip: to pass '--path' as a value, use '-- --path'\n\nUsage: wt switch --create --base <BASE> <BRANCH> [-- <EXECUTE_ARGS>...]\n\nFor more information, try '--help'.",

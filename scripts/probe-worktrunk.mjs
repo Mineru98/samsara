@@ -29,6 +29,7 @@ function parseArgs(argv) {
 
 const opts = parseArgs(process.argv.slice(2));
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'wt-probe-')));
+process.on('exit', () => rmSync(root, { recursive: true, force: true }));
 const home = path.join(root, 'home');
 mkdirSync(home);
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('WORKTRUNK_') && !k.startsWith('GIT_')));
@@ -164,7 +165,7 @@ if (createRun.exit !== 0) {
   probes.push({ id: 'create-custom-path', capability: 'customPath', command: 'git worktree list --porcelain', exit: 0,
     verdict: w ? 'supported' : 'unsupported', observed: `requested=${rel(p1)} actual=${w ? rel(w.path) : 'none'}` });
   probes.push({ id: 'create-no-hooks', capability: 'hookSuppression', command: `test -e ${rel(hookMarker)}`, exit: 0,
-    verdict: existsSync(hookMarker) ? 'unsupported' : 'supported', observed: `pre-start marker ${existsSync(hookMarker) ? 'created' : 'absent'} with --no-hooks` });
+    verdict: 'unknown', observed: `pre-start marker ${existsSync(hookMarker) ? 'created' : 'absent'} with --no-hooks. 승인되지 않은 hook 은 플래그 없이도 돌지 않으므로 판정은 hook-control-yes·hook-suppressed-yes 가 한다` });
   probes.push({ id: 'create-no-cd', capability: 'noDirectoryChange', command: '(flag accepted by create-new-branch)', exit: 0,
     verdict: probes.find((p) => p.id === 'create-new-branch').exit === 0 ? 'supported' : 'unsupported',
     observed: 'wt 는 하위 프로세스라 호출자 cwd 를 바꿀 수 없다. --no-cd 는 셸 통합 지시 파일만 억제한다' });
@@ -282,6 +283,17 @@ rmSync(hookMarker, { force: true });
 probe('hook-without-no-hooks', 'hookApproval',
   ['switch', '--create', 'feat/10-hook', '--base', 'origin/main', '--path', path.join(root, 'repo-issue-10'), '--no-cd', '--format=json'],
   (r) => ({ verdict: 'supported', observed: `--no-hooks 없이 비대화 실행: exit=${r.exit} marker=${existsSync(hookMarker)} stderr="${r.stderr.trim().split('\n').slice(-1)[0] ?? ''}"` }));
+rmSync(hookMarker, { force: true });
+const hookControl = probe('hook-control-yes', 'hookSuppression',
+  ['switch', '--create', 'feat/11-yes', '--base', 'origin/main', '--path', path.join(root, 'repo-issue-11'), '--no-cd', '--yes', '--format=json'],
+  (r) => ({ verdict: existsSync(hookMarker) ? 'supported' : 'unknown', observed: `--yes 로 승인하고 --no-hooks 없이 실행: exit=${r.exit} marker=${existsSync(hookMarker)}` }));
+const hookRan = existsSync(hookMarker);
+rmSync(hookMarker, { force: true });
+probe('hook-suppressed-yes', 'hookSuppression',
+  ['switch', '--create', 'feat/12-yes', '--base', 'origin/main', '--path', path.join(root, 'repo-issue-12'), '--no-cd', '--yes', '--no-hooks', '--format=json'],
+  (r) => (hookControl.exit === 0 && hookRan
+    ? yes(r.exit === 0 && !existsSync(hookMarker), `--yes 와 --no-hooks 함께 실행: exit=${r.exit} marker=${existsSync(hookMarker)} (대조군 marker=true)`)
+    : { verdict: 'unknown', observed: '대조군(hook-control-yes)에서 hook 이 실행되지 않아 억제를 판정할 수 없다' }));
 const touchedUserConfig = existsSync(path.join(home, '.config', 'worktrunk'));
 probes.push({ id: 'user-config-untouched', capability: 'readOnlyDetection', command: `test -e ${rel(path.join(home, '.config', 'worktrunk'))}`, exit: 0,
   verdict: 'supported', observed: `격리 HOME 아래 ~/.config/worktrunk 생성 여부=${touchedUserConfig}` });
@@ -297,7 +309,6 @@ const report = {
   host: { platform: process.platform, arch: process.arch, node: process.version, git: sh(root, 'git', ['--version']).stdout.trim() },
   probes,
 };
-rmSync(root, { recursive: true, force: true });
 const text = `${JSON.stringify(report, null, 2)}\n`;
 if (opts.out) writeFileSync(opts.out, text);
 else process.stdout.write(text);
