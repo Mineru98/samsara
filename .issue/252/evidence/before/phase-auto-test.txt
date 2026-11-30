@@ -1,0 +1,29 @@
+$ node --test --test-reporter=tap skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs
+# Subtest: critic PASS push proposes the unforced push without approval as a remote effect
+ok 1 - critic PASS push proposes the unforced push without approval as a remote effect
+# Subtest: push stays approval-required when any auto condition is missing
+ok 2 - push stays approval-required when any auto condition is missing
+# Subtest: critic block or revise still holds before any push effect
+ok 3 - critic block or revise still holds before any push effect
+# Subtest: explicit push approval keeps the approval-required effect
+ok 4 - explicit push approval keeps the approval-required effect
+# Subtest: dry-run auto cleanup proposes removal without approval and completes once removed
+ok 5 - dry-run auto cleanup proposes removal without approval and completes once removed
+# Subtest: cleanup stays approval-required without dry-run auto or with autoProceed off
+ok 6 - cleanup stays approval-required without dry-run auto or with autoProceed off
+# Subtest: auto cleanup does not bypass the closed-issue gate
+ok 7 - auto cleanup does not bypass the closed-issue gate
+# Subtest: a dry-run verdict for another worktree never auto-cleans the target
+ok 8 - a dry-run verdict for another worktree never auto-cleans the target
+# Subtest: a dry-run verdict taken at another HEAD never auto-cleans the target
+ok 9 - a dry-run verdict taken at another HEAD never auto-cleans the target
+# Subtest: a bare boolean cleanupAuto is rejected as an invalid request
+ok 10 - a bare boolean cleanupAuto is rejected as an invalid request
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 839.149554

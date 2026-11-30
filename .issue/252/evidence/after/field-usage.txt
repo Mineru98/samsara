@@ -1,0 +1,2 @@
+$ grep -rn retainRemoteBranches skills scripts
+exit=1
