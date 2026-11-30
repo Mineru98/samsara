@@ -19,7 +19,7 @@ BRANCH=fix/7-demo
 CACHE=node_modules copied files=1 bytes=17
 HOOK=pre-start not-approved
 HOOK=post-start unsupported (hook-type-unverified)
-ENVIRONMENT_PORT=21750
+ENVIRONMENT_PORT=26038
 ✗ 환경 준비가 실패했습니다(HOOK_NOT_APPROVED). before 증거 수집과 구현을 시작하지 않습니다.
   hook 을 확인한 뒤 승인하려면: issue-start.mjs environment 7 --approve-hook <종류[:이름]>
 ENVIRONMENT_HOLD=HOOK_NOT_APPROVED
@@ -52,14 +52,14 @@ APPROVED_HOOK=pre-start sha256=cd034ac969f1280aab00956044d87bb43b28d25e388f4d8c8
 exit=0
 
 $ node <plugin>/skills/issue-start/scripts/capture.mjs --url http://127.0.0.1:9/ --out .issue/7/evidence/before/a.webp
-ERROR: before 증거를 아직 찍을 수 없습니다(SETUP_RUNNING): 환경 준비가 실행 중이다(pid 650451)
+ERROR: before 증거를 아직 찍을 수 없습니다(SETUP_RUNNING): 환경 준비가 실행 중이다(pid 1181316)
 BEFORE_BLOCKED=SETUP_RUNNING
 exit=9
-(setup pid 650451) exit=0
+(setup pid 1181316) exit=0
 CACHE=node_modules copied files=1 bytes=17
 HOOK=pre-start ran log=.issue/7/environment/pre-start.log
 HOOK=post-start unsupported (hook-type-unverified)
-ENVIRONMENT_PORT=21750
+ENVIRONMENT_PORT=26038
 ENVIRONMENT=completed
 
 $ node <plugin>/skills/issue-start/scripts/issue-start.mjs environment 7 --check
@@ -81,7 +81,7 @@ $ cat .issue/7/environment.json (발췌)
    "outcome": "ran",
    "reason": null,
    "exitCode": 0,
-   "durationMs": 1007,
+   "durationMs": 1006,
    "log": ".issue/7/environment/pre-start.log"
   },
   {
@@ -101,7 +101,7 @@ $ cat .issue/7/environment.json (발췌)
    "linksSkipped": 0
   }
  ],
- "port": 21750
+ "port": 26038
 }
 
 $ node <plugin>/skills/issue-start/scripts/issue-start.mjs environment 7 --teardown
