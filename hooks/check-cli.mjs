@@ -10,10 +10,12 @@ import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync,
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
 import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/issue-common.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
+const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-cli.sh');
 
 const GIT_INSTALL = {
   macos: 'brew install git',
@@ -206,6 +208,18 @@ function main() {
       : `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
   );
   console.log(lines.join('\n'));
+
+  if (process.env.GROK_HOOK_EVENT) {
+    const problems = failing.map((tool) => {
+      const { status, version } = records[tool.name];
+      return status === 'outdated' ? `${tool.name} ${version} < ${tool.min}` : `${tool.name} 미설치`;
+    });
+    if (unreadable) problems.push('settings.json 이 깨져 기록 못 함');
+    console.error(
+      `[samsara] CLI 점검: ${problems.join(', ')}. 설치 안내는 sh "${ENTRY}" 를 직접 실행해 확인하세요 (기록: ${SETTINGS_PATH} 의 cli 키)`,
+    );
+    process.exitCode = 1;
+  }
 }
 
 main();

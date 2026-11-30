@@ -48,11 +48,11 @@ function fixture(t, { tools = HEALTHY, settings = {}, attach = true, node = true
   const base = { worktree: { layout: 'sibling', decidedAt: '2026-10-29T07:25:05.340Z' }, platform: { os: 'linux', family: 'debian', arch: 'x64' }, packageManagers: ['apt-get'] };
   writeFileSync(settingsPath, typeof settings === 'string' ? settings : JSON.stringify({ ...base, ...settings }, null, 2));
 
-  const runHook = () => {
+  const runHook = (env = {}) => {
     const started = Date.now();
     const res = spawnSync('/bin/sh', [hook], {
       encoding: 'utf8',
-      env: { HOME: home, PATH: bin },
+      env: { HOME: home, PATH: bin, ...env },
       timeout: 30_000,
     });
     return { ...res, elapsed: Date.now() - started };
@@ -161,4 +161,33 @@ test('설정 파일 JSON 이 깨져 있으면 덮어쓰지 않는다', (t) => {
   assert.equal(res.status, 0);
   assert.match(res.stdout, /JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다/);
   assert.equal(readFileSync(settingsPath, 'utf8'), broken);
+});
+
+const GROK = { GROK_HOOK_EVENT: 'session_start' };
+
+test('Grok: 모든 CLI 가 정상이면 stderr 없이 exit 0 으로 끝나 scrollback 에 아무것도 남지 않는다', (t) => {
+  const { runHook } = fixture(t);
+  const res = runHook(GROK);
+  assert.equal(res.status, 0);
+  assert.equal(res.stderr, '');
+});
+
+test('Grok: 필수 CLI 가 없거나 낮으면 첫 stderr 줄에 요약과 수동 실행 명령을 내고 exit 1 로 끝난다', (t) => {
+  const { gh: _gh, ...rest } = HEALTHY;
+  const { runHook, read, settingsPath } = fixture(t, { tools: { ...rest, git: 'git version 2.30.0' }, attach: false });
+  const res = runHook(GROK);
+  assert.equal(res.status, 1);
+  const [first] = res.stderr.split('\n');
+  assert.match(first, /git 2\.30\.0 < 2\.41\.0/);
+  assert.match(first, /gh 미설치/);
+  assert.ok(first.includes(`sh "${hook}"`), first);
+  assert.ok(first.includes(settingsPath), first);
+  assert.equal(read().cli.gh.status, 'missing');
+});
+
+test('Grok: node 가 없으면 sh 진입점이 첫 stderr 줄로 알리고 exit 1 로 끝난다', (t) => {
+  const { runHook } = fixture(t, { node: false });
+  const res = runHook(GROK);
+  assert.equal(res.status, 1);
+  assert.match(res.stderr.split('\n')[0], /node 18 이상 필요/);
 });

@@ -140,6 +140,17 @@ grok plugin install Mineru98/samsara --trust
 * **Codex** 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치하거나 업데이트한 뒤 세션에서 `/hooks` 로 검토하고 신뢰해 주세요.
 * **Grok Build** 는 `--trust` 로 설치한 플러그인의 hook 만 실행합니다.
 
+**Grok Build 에서는 설치 안내가 한 줄로만 보입니다.** Grok 은 SessionStart hook 의 표준 출력을 버리고, 실패한 hook 의 stderr 첫 줄만 화면(scrollback)에 남깁니다([Grok hooks 문서](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/10-hooks.md#hooks-in-the-status-row-and-scrollback)). 그래서 Grok 에서 실행될 때(`GROK_HOOK_EVENT` 가 있을 때)는 문제가 있으면 요약 한 줄을 stderr 로 내고 exit 1 로 끝냅니다. 화면에는 아래처럼 `failed, ignored` 로 표시되지만 점검은 정상적으로 끝났고 세션도 그대로 이어집니다. 모두 정상이면 아무것도 표시되지 않습니다.
+
+```text
+session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 미설치. 설치 안내는 sh "<플러그인 경로>/hooks/check-cli.sh" 를 직접 실행해 확인하세요 (기록: ~/.issue/settings.json 의 cli 키)
+```
+
+전체 설치·업데이트 명령은 두 가지로 확인합니다. 이 한 줄은 Grok 의 플러그인 UI 가 켜져 있을 때(기본값)만 보이므로, 꺼 두었다면 아래 방법을 씁니다.
+
+* 줄에 적힌 `sh "<플러그인 경로>/hooks/check-cli.sh"` 를 터미널에서 직접 실행합니다. Claude Code 에서와 같은 OS 별 안내가 출력되고 `cli` 기록도 갱신됩니다.
+* `~/.issue/settings.json` 의 `cli` 키에서 도구마다 `status`(`ok`·`missing`·`outdated`)와 `version` 을 봅니다. 예: `node -e "console.table(require(require('os').homedir() + '/.issue/settings.json').cli)"`
+
 ---
 
 ## 제1장 · 인(印) — 이슈의 본질
