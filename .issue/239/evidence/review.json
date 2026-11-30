@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 239,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e775d14ded346be9b1ecfd6df48068cf5075a569",
+  "reviewedSha": "8ba93fb8ad76524e9b672ff26b13c3a6034dc60e",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 164,
+      "end_line": 165,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "없는 이슈 판정이 gh stderr 의 영어 문구 'Could not resolve to an issue' 일치에만 기대고 있다. 지금 gh 2.102.0 의 실제 출력과는 맞는 것을 확인했다. 다만 gh 나 GitHub GraphQL 이 문구를 바꾸면 조용히 ERR 로 돌아가 #239 증상(완료 선언이 막힘)이 다시 생긴다. 실패 방향은 안전하지만, 이 의존을 주석으로 남기거나 '(repository.issue)' 같은 GraphQL 경로 표식까지 함께 보는 편이 유지보수에 낫다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.test.mjs",
+      "start_line": 216,
+      "end_line": 217,
+      "category": "test",
+      "severity": "low",
+      "content": "String.prototype.match 는 일치가 없으면 null 을 돌려주므로, 상태 조회 호출이 하나도 기록되지 않으면 views.length 에서 TypeError 가 난다. 그러면 '5회 조회' 단언이 깨졌다는 뜻이 실패 메시지에 드러나지 않는다. (views ?? []).length 처럼 null 을 막아 두면 회귀가 생겼을 때 실패 원인이 분명해진다."
+    }
+  ]
+}

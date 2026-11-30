@@ -1,0 +1,10 @@
+✔ 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다 (1279.905647ms)
+✔ 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다 (3479.651378ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17047.01639

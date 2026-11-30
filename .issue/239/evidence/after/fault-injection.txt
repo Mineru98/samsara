@@ -1,0 +1,20 @@
+## 원래 watchdog.sh 대상 (새 테스트가 기존 결함을 잡는지)
+✔ 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다 (224.60997ms)
+✔ 완료는 오류 없는 조회 2회 연속에서만 선언한다 (5791.479065ms)
+✔ 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다 (2619.417696ms)
+✔ 필수 인자가 빠지면 한국어 사용법을 내고 exit 2 (60.343369ms)
+✖ failing tests:
+✔ issues.txt 파싱: 쉼표·여러 줄·# 접두·--issues 중복은 합치고 잘못된 줄은 버린다 (238.577761ms)
+✔ 실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다 (3267.043023ms)
+✖ 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다 (4675.174012ms)
+✔ 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다 (3381.430859ms)
+## 스크립트 hang (status.txt 를 쓰지 않음)
+ℹ pass 0
+ℹ fail 1
+  Error: status.txt 대기 시간 초과 (20000ms)
+경과 21초 · 남은 자식 sleep 0개
+## 스크립트 dead (status.txt 를 쓰지 않음)
+ℹ pass 0
+ℹ fail 1
+  AssertionError [ERR_ASSERTION]: status.txt 를 쓰기 전에 스크립트가 끝남 (exit 1)
+경과 0초 · 남은 자식 sleep 0개

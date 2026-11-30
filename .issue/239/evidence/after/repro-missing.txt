@@ -1,0 +1,5 @@
+exit=0
+DONE: 생성됨
+--- status.txt (마지막 회차)
+조회 오류: 없음
+  #850 닫힘 · #999 없음(not found)
