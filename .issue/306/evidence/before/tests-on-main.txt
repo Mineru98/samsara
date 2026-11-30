@@ -1,0 +1,18 @@
+# origin/main(949d93b) 코드에 #306 테스트 파일만 얹어 실행
+ℹ tests 114
+ℹ pass 101
+ℹ fail 13
+✖ failing tests:
+✖ 기록을 마친 뒤 설정 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 않았다고 하지 않는다 (98.882189ms)
+✖ gh_env.py 는 회수 도중 죽은 프로세스가 남긴 claim 도 회수하고 바로 쓴다 (9054.705059ms)
+✖ gh_env.py 는 lock 을 잡은 뒤 죽은 회수자의 claim 과 죽은 대기자의 .tmp 를 치운다 (115.559393ms)
+✖ gh_env.py 는 확인할 수 없는 회수자의 claim 이 막으면 그 claim 경로를 알리고 지우지 않는다 (9053.887529ms)
+✖ gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다 (30.932411ms)
+✖ gh-env.sh 폴백의 legacy 이관이 실패하면 사유를 알린다 (33.210618ms)
+✖ gh-env.ps1 폴백은 권한 문제로 설정 파일을 만들지 못하면 "이미 있음" 이 아니라 사유를 알린다 (1149.463639ms)
+✖ ci --set 이 저장소 설정을 기록하지 못하면 실제 설정 파일 경로를 알린다 (82.846263ms)
+✖ bare 주 저장소에서 낡은 기준을 알릴 때 기준 출처로 실제 설정 파일 위치를 보여 준다 (233.055281ms)
+✖ detectBase 는 기록을 마친 뒤 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 못했다고 하지 않는다 (72.701023ms)
+✖ 설정 파일 링크 루프는 원시 ELOOP 대신 SETTINGS_SYMLINK_LOOP 로 멈춘다 (17.441444ms)
+✖ 디렉터리 링크 루프 안의 설정 파일도 SETTINGS_SYMLINK_LOOP 로 멈춘다 (19.008147ms)
+✖ 설정 링크 루프에서 issue-* CLI 는 스택 트레이스 없이 SETTINGS_SYMLINK_LOOP 한 줄로 알린다 (69.663392ms)
