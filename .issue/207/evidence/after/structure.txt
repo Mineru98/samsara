@@ -1,0 +1,16 @@
+# after 59602de 2026-11-30T18:16:42Z
+$ command -v wt git-wt
+(none)
+$ grep -n "^export const \(PROVIDER_WORKTRUNK\|WORKTRUNK_\)\|^export function parseWorktrunkListJson\|^export const worktrunkDetection" tools/shared/worktree-provider.mjs
+283:export const PROVIDER_WORKTRUNK = 'worktrunk';
+286:export const WORKTRUNK_MIN_VERSION = '0.81.0';
+288:export const WORKTRUNK_VERIFIED_THROUGH = '0.83.0';
+289:export const WORKTRUNK_LIST_JSON_SCHEMA = 2;
+314:export const WORKTRUNK_CAPABILITY_IDS = Object.freeze(Object.keys(WORKTRUNK_VERIFIED));
+380:export function parseWorktrunkListJson(text) {
+394:export const worktrunkDetection = Object.freeze({
+$ grep -n "WORKTRUNK_MIN_VERSION" hooks/check-cli.mjs
+16:import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
+73:    min: WORKTRUNK_MIN_VERSION,
+$ grep -c "로컬 미검증\|미실행" docs/architecture/0.4.0/04-worktrunk-capability-matrix.md
+0

@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "issue": 207,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "582b5c90b6251143e48429c5861d536fe5fc8ae6",
+  "reviewedSha": "59602dea4fca35085bc3542687d46dcce50ba551",
+  "coverage": {
+    "total_files": 13,
+    "reviewed_files": 5,
+    "skipped_files": [
+      {
+        "path": "docs/architecture/0.4.0/worktrunk-probe/v0.80.0.json",
+        "reason": "scripts/probe-worktrunk.mjs 생성 산출물. 절대 호스트 경로 없음(<tmp> 치환, '<tmp>/home' 은 격리 HOME) 확인. hook-control-yes/hook-suppressed-yes 는 --path 미지원(exit 2)으로 unknown"
+      },
+      {
+        "path": "docs/architecture/0.4.0/worktrunk-probe/v0.81.0.json",
+        "reason": "생성 산출물. 절대 경로 없음 확인. hook-control-yes marker=true, hook-suppressed-yes marker=false 로 대조 실험 성립"
+      },
+      {
+        "path": "docs/architecture/0.4.0/worktrunk-probe/v0.82.0.json",
+        "reason": "생성 산출물. 절대 경로 없음 확인. 대조 실험 결과 v0.81.0 과 동일"
+      },
+      {
+        "path": "docs/architecture/0.4.0/worktrunk-probe/v0.83.0.json",
+        "reason": "생성 산출물. 절대 경로 없음 확인. 대조 실험 결과 v0.81.0 과 동일"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "scripts/build-phase-capability-bundle.mjs 생성 파일(해시 갱신)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "scripts/build-phase-capability-bundle.mjs 생성 파일(해시 갱신)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "scripts/build-phase-capability-bundle.mjs 생성 파일(해시 갱신)"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.mjs",
+        "reason": "tools/shared/worktree-provider.mjs 의 빌드 사본. cmp 로 동일 확인"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "scripts/probe-worktrunk.mjs",
+      "start_line": 169,
+      "end_line": 171,
+      "category": "bug",
+      "severity": "low",
+      "content": "(1차 이월) create-no-cd 의 판정은 여전히 create-new-branch 가 exit 0 인지만 본다. --no-cd 의 효과(셸 통합 지시 파일 미작성 등)는 관찰하지 않아 noDirectoryChange 'supported' 는 '플래그 수용' 이상의 근거가 없다. observed 문구가 이를 인정하므로, 판정을 unknown 으로 두거나 매트릭스 문서에 '플래그 수용만 확인'임을 명시하는 것이 이슈의 '미검증→unknown' 원칙과 맞다."
+    },
+    {
+      "path": "scripts/probe-worktrunk.mjs",
+      "start_line": 297,
+      "end_line": 299,
+      "category": "bug",
+      "severity": "low",
+      "content": "(1차 이월) user-config-untouched 의 verdict 가 touchedUserConfig 와 무관하게 'supported' 로 고정돼 있다. 이번 수정으로 --yes 실행(hook-control-yes/hook-suppressed-yes)이 추가돼 승인 기록이 ~/.config/worktrunk 에 남을 가능성이 커졌는데도 생겨도 supported 로 기록된다. touchedUserConfig ? 'unsupported' : 'supported' 로 판정해야 회귀를 잡는다. list-json-schema1-config, remove-background-default, config-*, hook-without-no-hooks 의 고정 verdict 도 같은 문제다."
+    },
+    {
+      "path": "scripts/probe-worktrunk.mjs",
+      "start_line": 287,
+      "end_line": 289,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(신규) 대조군 hook-control-yes 가 capability 'hookSuppression' 아래 기록되고, verdict 'supported' 가 '억제됨'이 아니라 '--no-hooks 없이 hook 이 실행됨'을 뜻한다. 같은 capability 에 create-no-hooks(unknown)·hook-control-yes(supported)·hook-suppressed-yes(supported) 가 섞여 있어 capability 별로 verdict 를 집계하는 소비자나 사람이 오독하기 쉽다. 대조군은 별도 capability(예: hookControl)로 두거나 verdict 를 판정 대상에서 빼는 것이 좋다."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 361,
+      "end_line": 364,
+      "category": "other",
+      "severity": "low",
+      "content": "(1차 이월) detect 실패 시 PROVIDER_UNAVAILABLE 과 PROVIDER_VERSION_UNSUPPORTED 를 구분하지 않고 모든 항목을 'unsupported' 로 채운다. 최소 버전 미만(v0.80.0)은 --create/--base/--no-hooks 가 help 에 존재해 일부 항목이 실제로는 지원될 수 있으므로, 항목 값의 의미(미판정 vs 미지원)를 주석에 명시하거나 버전 미달 시 unknown 으로 두는 편이 일관된다. 호출자가 errorCode 로 먼저 거른다면 영향은 없다."
+    }
+  ]
+}
