@@ -54,7 +54,7 @@ JSON 하나만 출력한다. 앞뒤에 설명을 붙이지 않는다.
 - **CI 판정은 inventory 의 `checks`·`ciGate` 를 그대로 옮겨 적는다.** 직접 다시 판정하지 않는다. `checks: none` 은 check 0개일 뿐 통과가 아니고, `checks: null` 은 조회 실패다. `ciGate` 가 `pass`·`no-checks` 가 아니면(`ask`·`hold`·`null`) `recommendation: "merge"` 를 내지 않는다.
 - **`ciGate` 가 `ask` 나 `null` 이면 이렇게 적는다.** 재판정은 호출자 몫이다. 호출자에게 다시 분석해 달라고 하지 않고, 호출자가 다시 판정할 재료를 남긴다.
   - `ask`: `recommendation: "hold"`. `resolved` 와 나머지 항목은 CI 와 무관하게 평소대로 판정하고, `ciGate` 가 `no-checks` 였다면 냈을 추천을 `risks` 첫 줄에 `"ciGate ask — CI 없음이면 <merge|hold|investigate>"` 로 적는다. 호출자는 CI 유무 답을 받아 `ask` 를 `no-checks`·`hold` 로 읽는다. `no-checks` 면 이 줄의 추천을, `hold` 면 `hold` 를 쓴다. 이 에이전트를 다시 띄우지 않는다.
-  - `null`: inventory 는 PR 이 없을 때와 gh 미로그인일 때 모두 `pr` 을 `null` 로 준다. `gh pr list --head <브랜치> --state all` 로 직접 확인한다. PR 이 없다고 확인되면 `recommendation: "hold"`, `risks` 에 `"PR 없음 — issue-end 로 PR 을 만든 뒤 재판정"`. 조회가 실패하거나 PR 이 있는데 `checks` 가 `null` 이면 `recommendation: "investigate"`, `risks` 에 확인하지 못한 항목을 적는다.
+  - `null`: inventory 는 PR 이 없을 때와 gh 미로그인일 때 모두 `pr` 을 `null` 로 준다. `gh pr list --head <브랜치> --state all` 로 직접 확인한다. 브랜치가 없는 detached 워크트리면 확인할 수 없으니 `recommendation: "hold"`, `risks` 에 `"브랜치 없음 — PR 을 찾을 수 없음"`. PR 이 없다고 확인되면 `recommendation: "hold"`, `risks` 에 `"PR 없음 — issue-end 로 PR 을 만든 뒤 재판정"`. 조회가 실패하거나 PR 이 있는데 `checks` 가 `null` 이면 `recommendation: "investigate"`, `risks` 에 확인하지 못한 항목을 적는다.
 
 # 주술 (페르소나 연출)
 
