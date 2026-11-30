@@ -1,0 +1,15 @@
+# before — c5545ca (2026-11-30T16:03:35Z)
+$ ls hooks
+ls: cannot access 'hooks': No such file or directory
+
+$ grep -c hooks .claude-plugin/plugin.json .codex-plugin/plugin.json .grok-plugin/plugin.json
+.grok-plugin/plugin.json:0
+.claude-plugin/plugin.json:0
+.codex-plugin/plugin.json:0
+
+$ 격리 HOME 에 기존 설정만 둔 상태 (세션 시작 시 실행되는 점검 없음)
+{
+  "worktree": { "layout": "sibling" }
+}
+$ node -e "console.log(Object.keys(settings).includes(\"cli\"))"
+false
