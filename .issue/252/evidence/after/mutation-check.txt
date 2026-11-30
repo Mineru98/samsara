@@ -1,0 +1,6 @@
+새 단언이 결함을 실제로 잡는지 코드를 일부러 망가뜨려 확인한 결과 (구현 커밋 전, 같은 테스트 파일)
+변형1  phase 스크립트를 origin/main 으로 되돌림(retainRemoteBranches 복원)
+       not ok 5 - dry-run auto cleanup proposes removal without approval and completes once removed  (pass 10 / fail 1)
+변형2  cleanupVerdictMatches 가 worktreeRemoved 일 때 경로 대조를 건너뛰게 바꿈
+       not ok 9 - a removed worktree completes only on a dry-run verdict for that same worktree      (pass 10 / fail 1)
+두 변형 모두 원복 후 11/11 통과.
