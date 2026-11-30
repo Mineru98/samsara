@@ -1012,9 +1012,14 @@ export function setDefaultBaseBranch(branch) {
   return writeIssueSettings({ git: { defaultBaseBranch: branch, decidedAt: new Date().toISOString() } });
 }
 
-/** 미결정이거나 허용되지 않는 값이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다. */
+/**
+ * 미결정이거나 허용되지 않는 값이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다.
+ * 답은 사용자 설정에 저장되므로, 저장소 설정의 잘못된 값은 고칠 파일을 경고로 알린다.
+ */
 export function getWorktreeLayout({ root, override, persist } = {}) {
-  return resolveSettingOrInvalid('worktree.layout', { root, override, persist }).value ?? null;
+  const { value, error } = resolveSettingOrInvalid('worktree.layout', { root, override, persist });
+  if (error) console.error(`! ${error.message} — 배치를 다시 정해야 합니다. 이 파일의 값을 고치거나 지웁니다.`);
+  return value ?? null;
 }
 
 export function setWorktreeLayout(layout) {

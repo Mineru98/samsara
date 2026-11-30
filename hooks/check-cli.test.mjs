@@ -108,7 +108,8 @@ function hookInRepo(t, { user, repo }) {
   const dir = path.join(root, 'repo');
   spawnSync(realGit, ['init', '-q', dir]);
   mkdirSync(path.join(dir, '.issue'));
-  writeFileSync(path.join(dir, '.issue', 'settings.json'), JSON.stringify(repo));
+  if (repo === null) mkdirSync(path.join(dir, '.issue', 'settings.json'));
+  else writeFileSync(path.join(dir, '.issue', 'settings.json'), JSON.stringify(repo));
   const res = spawnSync('/bin/sh', [hook], { cwd: dir, encoding: 'utf8', env: { HOME: home, PATH: bin }, timeout: 30_000 });
   return { res, read };
 }
@@ -125,6 +126,15 @@ test('허용되지 않는 git.provider 는 기본값 native 로 보고 점검을
   assert.equal(res.status, 0, res.stderr);
   assert.equal(res.stdout, '');
   assert.equal(read().cli.wt.status, 'missing');
+});
+
+test('세션 저장소의 설정 파일을 읽을 수 없어도 기본값 native 로 점검을 계속한다', (t) => {
+  const { res } = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: {} });
+  assert.match(res.stdout, /cargo install worktrunk/, '정상 저장소 설정이면 사용자 값을 쓴다');
+  const broken = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: null });
+  assert.equal(broken.res.status, 0, broken.res.stderr);
+  assert.equal(broken.res.stdout, '');
+  assert.equal(broken.read().cli.wt.status, 'missing');
 });
 
 test('미설치: git 이 없으면 git 설치 가이드를 내고 missing 으로 기록한다', (t) => {

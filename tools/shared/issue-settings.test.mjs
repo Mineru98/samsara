@@ -583,6 +583,8 @@ test('worktree.layout 은 override → 저장소 → 사용자 순서로 읽고,
   assert.equal(layout("{ override: 'sibling' }"), 'sibling');
   put(s.project, { worktree: { layout: 'nested' } });
   assert.equal(layout(), null);
+  const r = nodeIn(s.env, `const m = await import(${JSON.stringify(COMMON_URL)}); m.getWorktreeLayout({ root: ${JSON.stringify(s.repo)} });`);
+  assert.ok(r.stderr.includes(`${s.project} — worktree.layout: "nested"`), r.stderr);
 });
 
 test('승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중 한 곳이라도 안전한 값이면 그 값이다', (t) => {

@@ -746,7 +746,7 @@ function autoProceed() {
   try {
     return resolveSetting('merge.autoProceed', { root: repoRoot() }).value;
   } catch (error) {
-    if (!(error instanceof SettingsError) && typeof error?.code !== 'string') throw error;
+    if (!(error instanceof SettingsError) && !error?.syscall) throw error;
     console.error(`! ${error.message} — merge.autoProceed 를 false 로 보고 매번 묻습니다.`);
     return false;
   }

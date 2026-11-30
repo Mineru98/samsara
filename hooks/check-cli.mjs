@@ -231,8 +231,8 @@ function gitProvider() {
   try {
     return resolveSetting('git.provider', { root: findRepoRoot() ?? undefined }).value;
   } catch (error) {
-    if (error instanceof SettingsError) return SETTINGS_SCHEMA.git.provider.fallback;
-    throw error;
+    if (!(error instanceof SettingsError) && !error?.syscall) throw error;
+    return SETTINGS_SCHEMA.git.provider.fallback;
   }
 }
 
