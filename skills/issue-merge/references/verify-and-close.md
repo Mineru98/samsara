@@ -330,9 +330,11 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 | holdCode | 뜻 | 행동 |
 | --- | --- | --- |
 | `CLEANUP_TARGET_INVALID` | 경로가 이 저장소에 등록된 워크트리가 아니거나(`..` 로 벗어난 경로 포함), 심볼릭 링크거나, 주 체크아웃이거나, 다른 워크트리를 안에 품었거나, `<repo>-issue-<n>`·`.issue/worktrees/<n>-…` 경로의 이슈 번호가 브랜치의 이슈와 다르다. 사유는 `blockers` 에 있다 | 승인으로 넘길 수 없다. 경로를 확인해 보고한다 |
-| `CLEANUP_APPROVAL_REQUIRED` | 승인 레코드가 없고 지금 판정이 `auto` 가 아니다. 승인 없이 `--force` 를 준 경우도 여기다 | `askReasons` 를 정리 질문에 올린다 |
+| `CLEANUP_APPROVAL_REQUIRED` | 승인 레코드가 없고 지금 판정이 `auto` 가 아니다. 승인 없이 `--force` 를 준 경우, `--head` 와 워크트리 HEAD 가 다른 경우도 여기다 | `askReasons` 를 정리 질문에 올린다 |
 | `CLEANUP_APPROVAL_MISMATCH` | 승인 뒤 워크트리의 브랜치·HEAD·미커밋 변경 목록·잠금 상태가 바뀌었다 | 다시 dry-run 하고 승인받는다 |
 | `CLEANUP_FORCE_REQUIRED` | 승인한 워크트리에 미커밋 변경이나 잠금이 있다 | 사용자가 그 변경을 버리기로 승인했으면 같은 명령에 `--force` 를 붙인다 |
+| `CLEANUP_FORCE_UNSUPPORTED` | `git.provider` 가 Worktrunk 인데 승인한 워크트리에 미커밋 변경이나 잠금이 있다. Worktrunk 로는 강제 제거하지 않는다 | 사용자에게 알리고, 변경을 커밋하거나 `git.provider` 를 `native` 로 둔 뒤 다시 승인받는다 |
+| `CLEANUP_PROVIDER_HOLD` | `git.provider` 로 고른 Provider(Worktrunk)를 쓸 수 없다. dry-run·approve 도 같다 | `reason` 을 보고한다. native 로 대신 지우지 않는다 |
 
 승인 레코드는 승인할 때의 미커밋 변경 내용과 잠금 상태까지 묶는다. 그래서 `--force` 는 사용자가 본 그 변경만 버린다. 승인 뒤 새 파일이 생기거나 이미 바뀐 파일의 내용이 더 바뀌면 지우지 않고 멈춘다. 제거를 시도했지만 경로가 남았으면 `recoveryRequired: true` 다. 남은 경로를 정리 보고에 올린다.
 
@@ -342,7 +344,8 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 ```
 
 `.issue/merge/base`(base-tree)는 이번 회차의 임시 워크트리라 `autoProceed` 가 켜져 있으면 묻지 않고 지운다.
-`cleanup` 은 워크트리와 로컬 브랜치를 지운 뒤 원격 작업 브랜치도 `git push origin --delete` 로 지운다. 지우기 직전에 아래 조건을 다시 확인하고, 하나라도 걸리면 원격을 남긴다. 걸린 조건은 `--dry-run` 의 `askReasons` 에도 같은 문구로 실린다.
+워크트리는 issue-start 와 같은 `git.provider` 의 Provider 가 브랜치를 남긴 채 지운다. 브랜치 삭제는 Provider 와 무관하게 `cleanup` 이 그 뒤에 한다. phase 의 자동 정리는 dry-run 이 판정한 HEAD 를 `--head` 로 넘기고, 그 HEAD 가 아니면 지우지 않는다.
+`cleanup` 은 워크트리와 로컬 브랜치를 지운 뒤 원격 작업 브랜치도 `git push --force-with-lease=refs/heads/<브랜치>:<읽은 원격 SHA> origin --delete <브랜치>` 로 지운다. 읽은 뒤 원격이 움직였으면 git 이 거부하고 `remoteBranchReason` 에 `원격 삭제 실패: …` 로 남는다. 지우기 직전에 아래 조건을 다시 확인하고, 하나라도 걸리면 원격을 남긴다. 걸린 조건은 `--dry-run` 의 `askReasons` 에도 같은 문구로 실린다.
 
 - PR 이 `MERGED` 다.
 - PR 본문·PR 코멘트·이슈 본문·이슈 코멘트의 URL 중 이 브랜치 이름을 가리키는 것이 없다. 원격에서 이 브랜치에만 있는 커밋의 SHA 를 가리키는 URL(`blob/<sha>/…` 등)도 없다. squash merge 뒤 그 커밋은 이 브랜치로만 닿는다. 증거는 기본 브랜치·`evidence/issue-*`·user-attachments 에 있어야 한다.

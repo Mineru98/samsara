@@ -42,9 +42,9 @@ import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
 import {
-  cleanupPlan, cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr,
+  cleanupPlan, cleanupProvider, cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr,
 } from './issue-merge-guard.mjs';
-import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
+import { isWithin, PROVIDER_NATIVE } from './worktree-provider.mjs';
 import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
@@ -67,6 +67,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   deps <n> [<n>...]            의존 그래프. 순환·missing·조회 실패면 exit 2
   status <n> <open|plan|in-process|review|close>
   cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
+          [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
 
   --base <branch>   기준 브랜치 고정`;
 
@@ -924,7 +925,7 @@ function remoteBranchFacts(root, branch, load) {
   };
 }
 
-function cleanupFacts(root, wt, branch) {
+function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
   const issue = branch ? inferIssue(branch) : null;
   const tracker = createTracker(root);
   const view = issue && tracker.auth().ok ? tracker.issueView(issue) : null;
@@ -935,7 +936,7 @@ function cleanupFacts(root, wt, branch) {
   const headSha = head.code === 0 ? head.out.trim() : null;
   const current = isWithin(realpathSync(wt), realpathSync(process.cwd()));
   const proceed = autoProceed();
-  const { plan, invalidReasons } = cleanupPlan(root, wt, branch);
+  const { plan, invalidReasons } = cleanupPlan(root, wt, branch, { provider });
   const askReasons = [
     !proceed && 'merge.autoProceed 가 false',
     !view && '이슈 상태를 확인하지 못함',
@@ -948,12 +949,13 @@ function cleanupFacts(root, wt, branch) {
     // 판정은 branch 인자로 이슈·PR 을 고른다. 워크트리가 그 브랜치가 아니면 남의 판정을 빌리게 된다.
     branch && currentBranch(wt) !== branch && '워크트리 브랜치가 --branch 와 다름',
     plan.locked && '잠긴 워크트리',
+    expectedHeadSha && headSha !== expectedHeadSha && '워크트리 HEAD 가 --head 와 다름',
     ...invalidReasons,
   ].filter(Boolean);
   const remote = remoteBranchFacts(root, branch, () => ({ pr, view }));
   askReasons.push(...remote.blockers.filter((reason) => !askReasons.includes(reason)));
   return {
-    dryRun: true, worktree: wt, branch: branch ?? null, issue,
+    dryRun: true, provider: plan.provider, worktree: wt, branch: branch ?? null, issue,
     issueState: view?.state ?? null, prState: pr?.state ?? null, dirty,
     headSha, remoteHead: remote.remoteHead,
     autoProceed: proceed, auto: askReasons.length === 0, askReasons,
@@ -964,14 +966,21 @@ function cleanupFacts(root, wt, branch) {
 /**
  * 워크트리를 지운다. 대상은 Provider 계획이 확인한 등록 워크트리이고, 사용자 경로 문자열에 바로 git 을 부르지 않는다.
  * 대상이 무효면 승인과 무관하게 멈춘다. `--force` 는 승인 레코드가 있을 때만 받고, 승인 때와 같은 미커밋 상태만 버린다.
+ * `--head` 는 dry-run 이 판정한 HEAD 다. 주면 승인 여부와 무관하게 그 HEAD 일 때만 지운다.
  */
 function cmdCleanup(args) {
   const root = repoRoot();
   if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
   const wt = path.resolve(args.worktree);
+  const { selection, provider } = cleanupProvider(root);
+  if (!provider) {
+    hold('CLEANUP_PROVIDER_HOLD', {
+      worktreeRemoved: false, worktree: wt, branch: args.branch ?? null, providerMode: selection.mode, errorCode: selection.errorCode, reason: selection.reason,
+    });
+  }
   if (args.dryRun) {
     if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
-    console.log(JSON.stringify(cleanupFacts(root, wt, args.branch ?? currentBranch(wt)), null, 2));
+    console.log(JSON.stringify(cleanupFacts(root, wt, args.branch ?? currentBranch(wt), { provider, expectedHeadSha: args.head }), null, 2));
     return;
   }
 
@@ -989,24 +998,27 @@ function cmdCleanup(args) {
     journal: { operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${real}`, issueId: issue, branch, worktreePath: real },
   }, () => {
     const target = approval.target;
-    const check = cleanupPlan(root, wt, branch, { expectedHeadSha: target?.expectedHeadSha });
+    const check = cleanupPlan(root, wt, branch, { expectedHeadSha: target?.expectedHeadSha ?? args.head, provider });
     if (check.invalid.length) return { holdCode: 'CLEANUP_TARGET_INVALID', facts: { blockers: check.invalidReasons } };
     if (target) {
       const same = check.plan.branch === target.branch && !check.plan.blockers.includes('HEAD_MISMATCH')
-        && check.stateDigest === target.expectedStateDigest;
+        && (!args.head || args.head === target.expectedHeadSha) && check.stateDigest === target.expectedStateDigest;
       if (!same) return { holdCode: 'CLEANUP_APPROVAL_MISMATCH' };
+      if ((check.plan.dirty || check.plan.locked) && check.plan.provider !== PROVIDER_NATIVE) {
+        return { holdCode: 'CLEANUP_FORCE_UNSUPPORTED', facts: { blockers: check.plan.blockers } };
+      }
       if ((check.plan.dirty || check.plan.locked) && !args.force) {
         return { holdCode: 'CLEANUP_FORCE_REQUIRED', facts: { blockers: check.plan.blockers } };
       }
     } else {
-      const facts = cleanupFacts(root, wt, branch);
+      const facts = cleanupFacts(root, wt, branch, { provider, expectedHeadSha: args.head });
       const askReasons = [...facts.askReasons, ...(args.force ? ['--force 는 승인 레코드가 있어야 함'] : [])];
       if (askReasons.length) return { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons } };
     }
     planned = check.plan;
     return null;
   }, () => {
-    const result = removeWorktree(root, planned, branch, Boolean(approval.target && args.force));
+    const result = removeWorktree(root, provider, planned, branch, Boolean(approval.target && args.force));
     if (!result.worktreeRemoved && !result.recoveryRequired) {
       return { status: 'failed', update: { errorCode: 'WORKTREE_REMOVE_FAILED', errorSummary: result.reason }, result };
     }
@@ -1038,10 +1050,10 @@ function evidenceRefs(root, issue, remoteBranches = []) {
  * Provider 로 워크트리를 지우고(브랜치는 보존), 브랜치 삭제는 그 뒤 별도 단계로 한다.
  * 제거 뒤 증거 ref 를 다시 확인해 evidencePreserved 로 돌려준다. 원격을 읽지 못하면 확인하지 못한 것이라 false 다.
  */
-function removeWorktree(root, plan, branch, force) {
+function removeWorktree(root, provider, plan, branch, force) {
   const issue = branch ? inferIssue(branch) : null;
   const evidenceBefore = evidenceRefs(root, issue);
-  const removal = nativeGitProvider.remove({ ...plan, preserveBranch: true }, { force });
+  const removal = provider.remove({ ...plan, preserveBranch: true }, { force });
   const removed = removal.verified && removal.worktreeRemoved;
   let branchDeleted = false;
   if (removed && branch && !branch.startsWith('evidence/issue-')) {
@@ -1069,6 +1081,7 @@ function removeWorktree(root, plan, branch, force) {
   const expected = evidenceBefore && [...evidenceBefore, ...keptForEvidence.map((name) => `origin:${name}`)];
   const evidenceAfter = evidenceRefs(root, issue, keptForEvidence);
   return {
+    provider: removal.provider,
     worktreeRemoved: removed,
     reason: removed ? null : removal.detail ?? removal.errorCode,
     branchDeleted,
@@ -1100,7 +1113,7 @@ const ALLOWED_OPTIONS = {
   approve: ['operation', 'batch-file', 'worktree', 'branch', 'critic'],
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status'],
-  cleanup: ['worktree', 'branch', 'force', 'dry-run'],
+  cleanup: ['worktree', 'branch', 'head', 'force', 'dry-run'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
   ci: ['set'],
