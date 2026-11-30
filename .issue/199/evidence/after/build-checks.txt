@@ -1,0 +1,4 @@
+shared modules: 9 sources, 31 copies match
+closure: 54/54 match
+capability bundle: 3 copies match
+"path":"skills/issue-start/scripts/worktree-provider.mjs"

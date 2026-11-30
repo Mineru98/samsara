@@ -1,0 +1,12 @@
+## (a) 영향 범위의 README.md 분류
+{"affected":["README.md","src/app"],"entries":[["README.md","in-scope",false]]}
+## (b) 따옴표로 감싼 경로
+{"entries":["src/a\"b.js","src/c\"d.bin"],"findings":["src/a\"b.js"],"notScanned":["src/c\"d.bin"]}
+## (d) 확장자 없는 루트 파일
+{"affected":["Makefile","Dockerfile","LICENSE"],"entries":[["Dockerfile","in-scope",false],["LICENSE","in-scope",false],["Makefile","in-scope",false]]}
+## (e) 영향 범위의 glob
+{"affected":["skills/*/scripts/issue-tracker.mjs","docs/**/*.md"],"entries":[["docs/a/b.md","in-scope",false],["lib/x.js","out-of-scope",true],["skills/issue-end/scripts/issue-tracker.mjs","in-scope",false],["skills/issue-start/scripts/issue-tracker.mjs","in-scope",false]]}
+## (c) gitleaks 실패 경로
+exit2 {"status":"unknown","ran":false,"detail":"gitleaks exit 2, 리포트 없음"}
+exit0-noreport {"status":"unknown","ran":false,"detail":"gitleaks exit 0, 리포트 없음"}
+exit1-empty {"status":"unknown","ran":false,"detail":"gitleaks exit 1 인데 리포트에 검출이 없음"}

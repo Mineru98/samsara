@@ -64,10 +64,44 @@ noClosingKeyword      자동 종료 문구가 없는가       (Closes/Fixes/Reso
 issue-start 8단계(작업 트리 커밋)입니다. 안전장치를 통과해 확인 없이 커밋했습니다.
 ```
 
-가드가 통과하면 바로 커밋한다.
+가드가 통과하면 스테이징한 뒤 커밋 전에 범위 대조와 secret 검사를 돌린다.
 
 ```bash
 git add -A -- ':!.issue'
+node <skill>/scripts/issue-start.mjs commit-check {issue_number}
+```
+
+출력은 JSON 이다. 보고 전용이라 exit 0 이고, 저장소가 아니거나 git 조회가 실패하면 exit 2 다.
+
+```text
+scope.entries[]      path, change, classification, reason, evidence, confidence, requiresApproval
+                     classification: in-scope | related | out-of-scope | generated | test | documentation
+                                     | evidence | configuration | sensitive | unknown
+secrets.status       clean-within-scanner-scope | suspected-secret | confirmed-policy-violation
+                     | scanner-unavailable | unknown
+secrets.scanner      name, ran, scope (무엇을 검사했는지)
+secrets.findings[]   path, line, rule, result (값은 담지 않는다)
+requiresApproval     승인이 필요한 경로가 있거나 secrets.status 가 clean 이 아니면 true
+```
+
+분류 근거는 이슈 본문의 `영향 범위`(in-scope), 본문·`plan.md` 가 언급한 경로(related), `.issue/{issue_number}/approved-scope.json`(사용자 승인)뿐이다.
+영향 범위가 없는 이슈면 범위를 확정하지 않고 `unknown` 으로 둔다.
+secret scanner 는 저장소에 `.gitleaks.toml` 이 있으면 gitleaks 를 쓰고, 그 scanner 를 실행할 수 없으면 `scanner-unavailable` 로 보고한다. 선언이 없으면 내장 패턴으로 추가된 줄을 검사한다.
+
+`requiresApproval` 이 `false` 면 바로 커밋한다. `true` 면 커밋하지 않고 묻는다. 승인 없이 범위 밖 파일을 지우거나 스테이징을 풀지 않는다.
+
+```text
+질문: issue-start 8단계(작업 트리 커밋)입니다. commit-check 가 승인이 필요한 변경을 보고했습니다(<경로·분류·이유 요약>, secret <status>). 어떻게 할까요?
+- 범위 밖 변경을 빼고 다시 검사 (권장)   제가 해당 경로의 스테이징을 풀고 다시 검사합니다
+- 범위에 포함해 커밋                    approved-scope.json 에 경로를 적고 다시 검사한 뒤 커밋합니다
+- 커밋하지 않고 멈춤                    변경은 그대로 두고 보고만 합니다
+```
+
+secret 의심 항목은 보고에 `path:line` 과 규칙 이름만 쓴다. 값은 질문·코멘트·증거 어디에도 옮기지 않는다.
+
+검사가 통과하면 커밋한다.
+
+```bash
 git commit -m "<type>(<scope>): <한 줄 요약>
 
 Refs #{issue_number}"

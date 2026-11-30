@@ -1,15 +1,13 @@
-// !!! VENDORED FILE — shared block must stay identical !!!
-// shared block: from export function resolveStatus(raw) to end of file
-// verify     : sh scripts/check-shared.sh
+// !!! SHARED MODULE — edit tools/shared/issue-common.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-common.mjs — issue-create / issue-start / issue-end / issue-merge 공용 모듈.
  *
- * 네 독립 스킬은 이 모듈을 각각 vendored copy로 포함한다. `resolveStatus`부터 파일
- * 끝까지의 공유 블록은 모두 동일해야 하며 scripts/check-shared.sh가 확인한다.
- * 앞부분의 스킬별 helper는 각 사본의 호출면에 맞을 수 있다.
+ * 원본은 tools/shared/issue-common.mjs 하나다. 각 스킬의 scripts/ 사본은
+ * scripts/build-shared-modules.mjs 가 만들고, scripts/check-shared.sh 가 파일 전체를 비교한다.
  *
  * 스킬은 폴더 단위로 독립 설치되므로 스킬 간 import 는 불가능하다.
- * 그래서 공통 안전 블록과 스킬별 helper를 한 파일에 함께 두되, 공통 블록의 드리프트를 막는다.
  *
  * 의존성 없음. Node 18+.
  */
@@ -271,7 +269,7 @@ export function detectRemote(root) {
  * 3 으로 알아낸 값은 2 에 적어 둔다. 다음 실행부터는 판별 비용이 사라진다.
  * 저장소 상태가 사용자 습관보다 우선이므로 4 는 3 이 아무것도 못 찾을 때만 쓴다.
  */
-export function detectBase(root, remote = 'origin', explicit) {
+export function detectBase(root, remote = 'origin', explicit, { persist = true } = {}) {
   if (explicit) return String(explicit).replace(new RegExp(`^${remote}/`), '');
 
   const recorded = readProjectSettings(root).git?.baseBranch;
@@ -291,10 +289,10 @@ export function detectBase(root, remote = 'origin', explicit) {
   }
 
   if (detected) {
-    recordBaseBranch(root, detected);
+    if (persist) recordBaseBranch(root, detected);
     return detected;
   }
-  return getDefaultBaseBranch() ?? 'main';
+  return getDefaultBaseBranch({ persist }) ?? 'main';
 }
 
 /**
@@ -473,8 +471,17 @@ export function resolveStatus(raw) {
 /** "59", "#59", GitHub 이슈 URL, Jira 키("ACME-59")에서 번호를 뽑는다. */
 /** 본문 `## 선행 이슈` 섹션의 이슈 번호를 순서대로 뽑는다. 섹션이 없거나 `없음` 이면 빈 배열. */
 export function predecessorNumbers(body) {
+  return sectionIssueNumbers(body, '선행 이슈');
+}
+
+/** 본문 `## 후행 이슈` 섹션의 이슈 번호. 줄 규칙은 predecessorNumbers 와 같다. */
+export function successorNumbers(body) {
+  return sectionIssueNumbers(body, '후행 이슈');
+}
+
+function sectionIssueNumbers(body, title) {
   const lines = String(body ?? '').split(/\r?\n/);
-  const at = lines.findIndex((line) => /^##\s+선행 이슈\s*$/.test(line));
+  const at = lines.findIndex((line) => new RegExp(`^##\\s+${title}\\s*$`).test(line));
   if (at < 0) return [];
   const numbers = [];
   for (const line of lines.slice(at + 1)) {
@@ -519,6 +526,129 @@ export function unblockedSuccessors(tracker, number, { limit = 100 } = {}) {
     });
   }
   return { ok: true, issue: n, candidates, ready: candidates.filter((c) => c.ready).map((c) => c.number) };
+}
+
+/**
+ * roots 에서 `## 선행 이슈` 를 따라 닿는 이슈를 트래커에서 읽어 의존 그래프를 만든다.
+ * 정본은 이슈 본문이고 그래프는 매번 계산하는 값이다(ADR-012).
+ * 노드: { status, predecessors }. status 는 done | open | missing(없는 번호) | unknown(조회 실패).
+ * 끝난 이슈는 선행 없는 노드로 둔다. 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않게 한다.
+ */
+export function dependencyGraph(tracker, roots) {
+  const graph = new Map();
+  const queue = roots.map(Number);
+  while (queue.length) {
+    const n = queue.shift();
+    if (graph.has(n)) continue;
+    const found = tracker.issueLookup(n);
+    if (!found.issue) {
+      graph.set(n, { status: found.missing ? 'missing' : 'unknown', predecessors: [] });
+      continue;
+    }
+    if (isIssueDone(found.issue)) {
+      graph.set(n, { status: 'done', predecessors: [] });
+      continue;
+    }
+    const predecessors = predecessorNumbers(found.issue.body);
+    graph.set(n, { status: 'open', predecessors });
+    queue.push(...predecessors);
+  }
+  return graph;
+}
+
+/**
+ * 의존 그래프를 판정한다. done 이 아닌 선행(open·missing·unknown)은 모두 후행을 막는다.
+ * order 는 선행이 항상 앞에 오는 위상 정렬이고(동률은 번호 순), 순환이 있으면 null 이다.
+ */
+export function analyzeDependencies(graph, roots = [...graph.keys()]) {
+  const numbers = [...graph.keys()].sort((a, b) => a - b);
+  const withStatus = (status) => numbers.filter((n) => graph.get(n).status === status);
+  const blocked = [];
+  const ready = [];
+  for (const n of numbers) {
+    const node = graph.get(n);
+    if (node.status !== 'open') continue;
+    const waitingOn = node.predecessors.filter((p) => graph.get(p)?.status !== 'done');
+    if (waitingOn.length) blocked.push({ number: n, waitingOn });
+    else ready.push(n);
+  }
+  const cycles = dependencyCycles(graph);
+  return {
+    nodes: numbers.length,
+    edges: numbers.reduce((sum, n) => sum + graph.get(n).predecessors.length, 0),
+    missing: withStatus('missing'),
+    unknown: withStatus('unknown'),
+    cycles,
+    blocked,
+    ready,
+    transitive: Object.fromEntries(roots.map((n) => [n, transitivePredecessors(graph, n)])),
+    order: cycles.length ? null : topologicalOrder(graph, numbers),
+  };
+}
+
+/** n 이 직간접으로 기다리는 이슈 번호. 순환에 들어 있으면 n 자신도 나온다. */
+export function transitivePredecessors(graph, n) {
+  const seen = new Set();
+  const stack = [...(graph.get(n)?.predecessors ?? [])];
+  while (stack.length) {
+    const k = stack.pop();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    stack.push(...(graph.get(k)?.predecessors ?? []));
+  }
+  return [...seen].sort((a, b) => a - b);
+}
+
+/** 강한 연결 요소(Tarjan) 중 둘 이상이 묶였거나 자기 자신을 선행으로 둔 것. 각 순환은 번호 순. */
+function dependencyCycles(graph) {
+  const index = new Map();
+  const low = new Map();
+  const stack = [];
+  const onStack = new Set();
+  const cycles = [];
+  const visit = (n) => {
+    index.set(n, index.size);
+    low.set(n, index.get(n));
+    stack.push(n);
+    onStack.add(n);
+    for (const p of graph.get(n).predecessors) {
+      if (!graph.has(p)) continue;
+      if (!index.has(p)) {
+        visit(p);
+        low.set(n, Math.min(low.get(n), low.get(p)));
+      } else if (onStack.has(p)) {
+        low.set(n, Math.min(low.get(n), index.get(p)));
+      }
+    }
+    if (low.get(n) !== index.get(n)) return;
+    const members = [];
+    let k;
+    do {
+      k = stack.pop();
+      onStack.delete(k);
+      members.push(k);
+    } while (k !== n);
+    if (members.length > 1 || graph.get(n).predecessors.includes(n)) cycles.push(members.sort((a, b) => a - b));
+  };
+  for (const n of [...graph.keys()].sort((a, b) => a - b)) if (!index.has(n)) visit(n);
+  return cycles.sort((a, b) => a[0] - b[0]);
+}
+
+function topologicalOrder(graph, numbers) {
+  const waiting = new Map(numbers.map((n) => [n, graph.get(n).predecessors.filter((p) => graph.has(p)).length]));
+  const successors = new Map(numbers.map((n) => [n, []]));
+  for (const n of numbers) for (const p of graph.get(n).predecessors) successors.get(p)?.push(n);
+  const order = [];
+  let free = numbers.filter((n) => waiting.get(n) === 0);
+  while (free.length) {
+    const n = free.shift();
+    order.push(n);
+    for (const s of successors.get(n)) {
+      waiting.set(s, waiting.get(s) - 1);
+      if (waiting.get(s) === 0) free = [...free, s].sort((a, b) => a - b);
+    }
+  }
+  return order;
 }
 
 export function parseIssueNumber(raw) {
@@ -636,6 +766,25 @@ export function listEvidence(root, key) {
 }
 
 /**
+ * before·after 가 둘 다 있거나, 둘 다 없고 리포트(comment.md)만 있으면 증거가 완결이다.
+ * 문서·설정 이슈는 캡처 없이 리포트로 근거를 남긴다. issue-end 와 issue-merge 가 이 판정만 쓴다.
+ */
+export function evidenceSummary(root, key) {
+  const files = listEvidence(root, key);
+  const before = files.filter((f) => f.includes('/before/')).length;
+  const after = files.filter((f) => f.includes('/after/')).length;
+  const hasComment = files.some((f) => f.endsWith('/comment.md'));
+  return {
+    total: files.length,
+    before,
+    after,
+    hasComment,
+    complete: (before > 0 && after > 0) || (before === 0 && after === 0 && hasComment),
+    files,
+  };
+}
+
+/**
  * 증거 파일을 파일 단위로 강제 스테이징한다. 폴더 단위로 넣으면 .gitignore 의 세션 파일 제외가 무력화된다.
  * 디스크에서 사라진 추적 중 증거 파일은 삭제로 스테이징한다(폴더 단위 add 가 하던 동작을 유지).
  */
@@ -678,7 +827,15 @@ export const SETTINGS_DIR = path.join(os.homedir(), '.issue');
 export const SETTINGS_PATH = path.join(SETTINGS_DIR, 'settings.json');
 export const LEGACY_SETTINGS_PATH = path.join(os.homedir(), '.issue-plugin', 'settings.json');
 
-export function readIssueSettings() {
+/** persist: false 면 legacy 를 옮기지 않고 그 자리에서 읽는다. dry-run 이 홈 디렉터리를 바꾸지 않게 한다. */
+export function readIssueSettings({ persist = true } = {}) {
+  if (!persist && !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH)) {
+    try {
+      return JSON.parse(readFileSync(LEGACY_SETTINGS_PATH, 'utf8'));
+    } catch {
+      return {};
+    }
+  }
   if (!existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH)) {
     try {
       mkdirSync(SETTINGS_DIR, { recursive: true });
@@ -767,8 +924,8 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
 }
 
 /** 사용자가 보통 쓰는 기본 브랜치. 미결정이면 null — 호출부가 1회만 물어야 한다. */
-export function getDefaultBaseBranch() {
-  const branch = readIssueSettings().git?.defaultBaseBranch;
+export function getDefaultBaseBranch(opts) {
+  const branch = readIssueSettings(opts).git?.defaultBaseBranch;
   return typeof branch === 'string' && branch ? branch : null;
 }
 
@@ -779,8 +936,8 @@ export function setDefaultBaseBranch(branch) {
 }
 
 /** 미결정이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다. */
-export function getWorktreeLayout() {
-  const layout = readIssueSettings().worktree?.layout;
+export function getWorktreeLayout(opts) {
+  const layout = readIssueSettings(opts).worktree?.layout;
   return WORKTREE_LAYOUTS.includes(layout) ? layout : null;
 }
 

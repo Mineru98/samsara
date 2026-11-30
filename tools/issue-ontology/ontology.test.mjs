@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync } from 'node:fs';
+import { cpSync, readFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,7 @@ import {
 import { readyFact } from '../../skills/issue-start/scripts/issue-start.mjs';
 import { predecessorNumbers } from '../../skills/issue-start/scripts/issue-common.mjs';
 import { resolveSkillScript } from '../../skills/issue-create/scripts/issue-common.mjs';
+import { canonicalJsonBytes, PHASE_API_VERSION } from '../../skills/issue-end/scripts/issue-phase-contract.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 test('start requires an open tracker issue and a ready result when checked', () => {
@@ -68,16 +70,169 @@ test('end and merge require complete before and after evidence', () => {
   }));
 });
 
-test('missing island is an explicit skip for the human end guard', () => {
+test('missing island blocks the human end guard', () => {
   const empty = mkdtempSync(path.join(tmpdir(), 'issue-ontology-'));
   const script = path.join(root, 'skills/issue-end/scripts/issue-end.mjs');
-  const result = spawnSync(process.execPath, [script, 'ontology-guard', '--skip-ok'], {
+  const result = spawnSync(process.execPath, [script, 'ontology-guard', '--issue', '261'], {
     cwd: root,
     encoding: 'utf8',
     env: { ...process.env, ISSUE_ONTOLOGY_ROOT: empty },
   });
-  assert.equal(result.status, 0);
-  assert.match(result.stdout, /ONTOLOGY_SKIPPED=1/);
+  assert.equal(result.status, 2);
+  assert.doesNotMatch(result.stdout, /ONTOLOGY_VALID=1/);
+  assert.match(result.stderr, /온톨로지 검증기를 쓸 수 없어 막았습니다/);
+});
+
+const HEAD = 'a'.repeat(40);
+const FAKE_GH = `#!/bin/sh
+case "$1 $2" in
+  "pr view") printf '%s\\n' '{"headRefName":"docs/999-only-docs","headRefOid":"${HEAD}","title":"PR","body":"","commits":[]}' ;;
+esac
+exit 0
+`;
+
+function evidenceRepo(files) {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'evidence-repo-'));
+  const repo = path.join(tmp, 'repo');
+  const bin = path.join(tmp, 'bin');
+  const home = path.join(tmp, 'home');
+  for (const dir of [repo, bin, home]) mkdirSync(dir);
+  writeFileSync(path.join(bin, 'gh'), FAKE_GH, { mode: 0o755 });
+  const sh = (cmd) => execFileSync('git', cmd, { cwd: repo, stdio: 'ignore' });
+  sh(['init', '-q', '-b', 'main']);
+  sh(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
+  sh(['switch', '-q', '-c', 'docs/999-only-docs']);
+  for (const rel of files) {
+    const file = path.join(repo, '.issue', '999', 'evidence', rel);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'evidence\n');
+  }
+  const { ISSUE_ONTOLOGY_ROOT, ...inherited } = process.env;
+  const env = { ...inherited, HOME: home, PATH: bin + path.delimiter + process.env.PATH };
+  const run = (skill, args) => spawnSync(process.execPath, [path.join(root, 'skills', skill, 'scripts', `${skill}.mjs`), ...args], {
+    cwd: repo,
+    encoding: 'utf8',
+    env,
+  });
+  return { repo, run };
+}
+
+function verdicts({ run }) {
+  const context = run('issue-end', ['context']);
+  assert.equal(context.status, 0, context.stderr);
+  const guard = run('issue-end', ['ontology-guard']);
+  const merge = run('issue-merge', ['merge', '--pr', '42', '--head', HEAD]);
+  if (merge.status !== 0) assert.match(merge.stderr, /merge 온톨로지 guard 실패/);
+  return {
+    context: JSON.parse(context.stdout).evidenceComplete,
+    endGuard: guard.status === 0,
+    mergeGuard: merge.status === 0,
+  };
+}
+
+test('context, end guard and merge guard agree on evidence completeness', () => {
+  const all = (value) => ({ context: value, endGuard: value, mergeGuard: value });
+  assert.deepEqual(verdicts(evidenceRepo(['comment.md'])), all(true));
+  assert.deepEqual(verdicts(evidenceRepo(['before/state.txt', 'after/state.txt', 'comment.md'])), all(true));
+  assert.deepEqual(verdicts(evidenceRepo(['pr-comment.md'])), all(false));
+  assert.deepEqual(verdicts(evidenceRepo(['before/state.txt', 'comment.md'])), all(false));
+});
+
+test('end guard rejects a lone before capture for its evidence, not tracker auth', () => {
+  const docsOnly = evidenceRepo(['comment.md']).run('issue-end', ['ontology-guard']);
+  assert.equal(docsOnly.status, 0, docsOnly.stderr);
+  assert.match(docsOnly.stdout, /ONTOLOGY_VALID=1/);
+
+  const lone = evidenceRepo(['before/state.txt', 'comment.md']).run('issue-end', ['ontology-guard']);
+  assert.equal(lone.status, 2);
+  assert.match(lone.stderr, /\/observed\/evidenceComplete/);
+  assert.doesNotMatch(lone.stderr, /trackerAuth/);
+});
+
+test('issue-end.pr phase runs the end guard before the PR handler', () => {
+  const pr = (ctx) => {
+    const request = path.join(ctx.repo, '..', 'request.json');
+    writeFileSync(request, canonicalJsonBytes({
+      apiVersion: PHASE_API_VERSION,
+      contractId: 'issue-end-phase-api-v1',
+      phaseId: 'issue-end.pr',
+      checkpoint: { id: 'issue-end.pr', owner: 'issue-end', attempt: 1 },
+      input: {
+        branchPushed: true,
+        expectedHeadSha: HEAD,
+        headSha: HEAD,
+        openPr: null,
+        prCreateApproved: false,
+        reviewApproved: true,
+        statusReview: false,
+      },
+    }));
+    const result = ctx.run('issue-end', ['phase', '--request', request]);
+    return { status: result.status, envelope: JSON.parse(result.stdout) };
+  };
+
+  const docsOnly = pr(evidenceRepo(['comment.md']));
+  assert.equal(docsOnly.status, 3);
+  assert.equal(docsOnly.envelope.data.reason, 'pr-create-approval-required');
+
+  const lone = pr(evidenceRepo(['before/state.txt', 'comment.md']));
+  assert.equal(lone.status, 2);
+  assert.equal(lone.envelope.error.code, 'ONTOLOGY_GUARD');
+  assert.match(lone.envelope.error.message, /\/observed\/evidenceComplete/);
+});
+
+function pluginCacheCopy() {
+  const plugin = mkdtempSync(path.join(tmpdir(), 'samsara-plugin-cache-'));
+  const tracked = execFileSync('git', ['ls-files', '--', 'skills', 'tools'], { cwd: root, encoding: 'utf8' })
+    .split('\n').filter(Boolean);
+  for (const rel of tracked) {
+    mkdirSync(path.dirname(path.join(plugin, rel)), { recursive: true });
+    cpSync(path.join(root, rel), path.join(plugin, rel));
+  }
+  return plugin;
+}
+
+function gateFrom(plugin, skill, document, env = {}) {
+  const adapter = path.join(plugin, 'skills', skill, 'scripts', 'issue-ontology.mjs');
+  const runner = 'const { gateAction } = await import(process.argv[1]);'
+    + 'console.log(JSON.stringify(gateAction(JSON.parse(process.argv[2]))));';
+  const { ISSUE_ONTOLOGY_ROOT, ...inherited } = process.env;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', runner, adapter, JSON.stringify(document)], {
+    cwd: mkdtempSync(path.join(tmpdir(), 'user-repo-')),
+    encoding: 'utf8',
+    env: { ...inherited, ...env },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+test('start and merge guards validate inside a plugin cache copy without ajv', () => {
+  const plugin = pluginCacheCopy();
+  assert.throws(() => createRequire(path.join(plugin, 'tools/issue-ontology/validate.mjs')).resolve('ajv'));
+
+  const start = { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: false };
+  const merge = { gitRepo: true, trackerAuth: true, issueExists: true, evidenceComplete: true };
+  assert.equal(gateFrom(plugin, 'issue-start', { action: 'start', observed: start }).ok, true);
+  assert.equal(gateFrom(plugin, 'issue-start', { action: 'start', observed: { ...start, trackerStateOpen: false } }).ok, false);
+  assert.equal(gateFrom(plugin, 'issue-start', { action: 'start', observed: { ...start, readyChecked: true, ready: false } }).ok, false);
+  assert.equal(gateFrom(plugin, 'issue-merge', { action: 'merge', observed: merge }).ok, true);
+  assert.equal(gateFrom(plugin, 'issue-merge', { action: 'merge', observed: { ...merge, evidenceComplete: false } }).ok, false);
+});
+
+test('start and merge guards fail closed when the validator cannot be used', () => {
+  const plugin = pluginCacheCopy();
+  const start = { action: 'start', observed: { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: false } };
+  const merge = { action: 'merge', observed: { gitRepo: true, trackerAuth: true, issueExists: true, evidenceComplete: true } };
+  const empty = { ISSUE_ONTOLOGY_ROOT: mkdtempSync(path.join(tmpdir(), 'issue-ontology-')) };
+  assert.equal(gateFrom(plugin, 'issue-start', start, empty).ok, false);
+  assert.equal(gateFrom(plugin, 'issue-merge', merge, empty).ok, false);
+  assert.equal(gateFrom(plugin, 'issue-create', { action: 'create', observed: { gitRepo: true, trackerAuth: true } }, empty).ok, false);
+
+  const schema = path.join(plugin, 'tools/issue-ontology/schemas/actions/start.schema.json');
+  writeFileSync(schema, JSON.stringify({ ...JSON.parse(readFileSync(schema, 'utf8')), minProperties: 1 }));
+  const unknownKeyword = gateFrom(plugin, 'issue-start', start);
+  assert.equal(unknownKeyword.ok, false);
+  assert.match(unknownKeyword.error, /minProperties/);
 });
 
 test('sibling skills resolve from the plugin root without hidden install directories', () => {

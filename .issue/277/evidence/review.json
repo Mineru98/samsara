@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 277,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a309088e5c28601e538320d2d625b0bbcfe65317",
+  "reviewedSha": "7c61d1d838c50ee3c0c5bd5821de54732395e59f",
+  "coverage": {
+    "total_files": 8,
+    "reviewed_files": 8,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/commit-check.mjs",
+      "start_line": 119,
+      "end_line": 149,
+      "category": "bug",
+      "severity": "low",
+      "content": "expandBraces 는 중괄호 그룹마다 한 번씩 재귀하는데, MAX_EXPANDED 는 펼친 결과의 개수만 제한하고 재귀 깊이는 제한하지 않는다. 선택지가 하나뿐인 그룹(`{}`, `{a}`)은 결과가 1개라 상한에 걸리지 않으므로 그룹을 이어 붙이면 깊이만 커진다. 실측(node 24): `'{}'.repeat(5231)`(약 10KB 토큰 하나)부터, `'{'.repeat(N)+'}'.repeat(N)` 처럼 중첩한 경우도 같은 방식으로 RangeError: Maximum call stack size exceeded 가 난다. classifyPath 가 예외를 그대로 던지므로 runCommitCheckCli 는 exit 2('검사 자체를 못 돌림')로 끝나고, 그 이슈에서는 commit-check 를 쓸 수 없게 된다. 승인 없이 커밋하지는 않는 쪽으로 실패하므로 심각도는 낮다. 다만 이번 수정의 목표인 '적대적 패턴에서도 작업량 유한'은 깨진다. 그룹 수나 깊이에도 상한을 두고 넘으면 글자 그대로 맞추거나, globsOf 에서 예외를 잡아 [p] 로 돌아가기를 권한다. skills/issue-start/scripts/commit-check.mjs 와 skills/issue-end/scripts/commit-check.mjs 는 바이트 사본이라 같은 문제가 있다."
+    },
+    {
+      "path": "tools/shared/commit-check.mjs",
+      "start_line": 143,
+      "end_line": 187,
+      "category": "performance",
+      "severity": "low",
+      "content": "펼침 개수는 256으로 제한했지만 펼친 패턴 하나하나의 길이는 제한하지 않는다. 그래서 within 의 비용은 '패턴 길이 × 256 × 변경 파일 수'에 비례한다. 연속된 `**` 조각은 matchGlob 에서 조각마다 모든 상태를 다시 넣으므로 이 비용이 그대로 드러난다. 실측: `'**/'.repeat(3000) + '{a,b}'.repeat(8)`(약 9KB 항목 하나)로 파일 10개를 분류하는 데 1.28초, `'**/'.repeat(1000)` 항목으로 파일 50개를 분류하는 데 2.1초가 걸렸다. 길이에 선형이라 이전 지적(지수 폭발)만큼 심각하지는 않지만, 이슈 본문 한도(약 65KB) 안에서 변경 파일이 수백 개면 수십 초가 걸릴 수 있다. 연속된 `**` 를 하나로 합치고 범위 항목 길이에 상한(예: 1KB, 넘으면 글자 그대로)을 두면 해결된다. 바이트 사본 두 개에도 같이 해당한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/commit-check.test.mjs",
+      "start_line": 324,
+      "end_line": 337,
+      "category": "test",
+      "severity": "low",
+      "content": "회귀 테스트는 선택지가 많은 그룹이 펼친 개수 상한을 넘는 경우만 본다. 선택지가 하나인 그룹을 수천 개 이어 붙여 재귀 깊이만 키우는 경우(예: `'{}'.repeat(6000)`, 현재 RangeError)와, 상한 안의 펼침과 긴 `**` 사슬이 겹치는 경우는 다루지 않는다. 위 두 지적을 고칠 때 이 두 경우가 예외 없이 시간 상한 안에 끝나는지 확인하는 단언을 더하기를 권한다."
+    }
+  ]
+}

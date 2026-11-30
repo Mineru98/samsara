@@ -6,7 +6,7 @@
  * 그 명령을 실행하지는 않는다.
  */
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -16,6 +16,7 @@ import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/
 
 const PROBE_TIMEOUT_MS = 3000;
 const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-cli.sh');
+const TMP_PATH = `${SETTINGS_PATH}.${process.pid}.tmp`;
 
 const GIT_INSTALL = {
   macos: 'brew install git',
@@ -69,6 +70,8 @@ const TOOLS = [
     name: 'wt',
     tier: 'optional',
     purpose: 'git.provider 가 worktrunk·auto',
+    // Windows 의 wt 는 Windows Terminal 이고, winget 은 Worktrunk 를 git-wt 로 설치한다.
+    probe: ({ os: osName }) => probeCommand(osName === 'windows' ? 'git-wt' : 'wt'),
     guide: ({ family, managers }) => {
       if (family === 'windows') return ['winget install max-sixty.worktrunk', 'git-wt config shell install'];
       if (family === 'arch') return ['sudo pacman -S worktrunk && wt config shell install'];
@@ -118,12 +121,16 @@ function probeCommand(name) {
   return { path: file, version: file ? parseVersion(run(file, ['--version'])) : null };
 }
 
-/** `gh extension list` 는 gh 로그인이 없으면 실패하므로 확장 폴더의 manifest 를 직접 읽는다. */
+/**
+ * `gh extension list` 는 gh 로그인이 없으면 실패하므로 확장 폴더의 manifest 를 직접 읽는다.
+ * 데이터 폴더는 gh(go-gh config.DataDir)와 같은 순서로 정한다. gh 는 GH_DATA_DIR 를 읽지 않는다.
+ */
 function probeGhAttach() {
-  const dataDir =
-    process.platform === 'win32'
-      ? path.join(process.env.LOCALAPPDATA ?? os.homedir(), 'GitHub CLI')
-      : path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'gh');
+  const dataDir = process.env.XDG_DATA_HOME
+    ? path.join(process.env.XDG_DATA_HOME, 'gh')
+    : process.platform === 'win32' && process.env.LOCALAPPDATA
+      ? path.join(process.env.LOCALAPPDATA, 'GitHub CLI')
+      : path.join(os.homedir(), '.local', 'share', 'gh');
   const dir = path.join(dataDir, 'extensions', 'gh-attach');
   if (!existsSync(dir)) return { path: null, version: null };
   let manifest = '';
@@ -135,15 +142,21 @@ function probeGhAttach() {
   return { path: dir, version: parseVersion(manifest.match(/^tag:\s*(.*)$/m)?.[1] ?? '') };
 }
 
-function check(tool, checkedAt) {
-  const { path: file, version } = (tool.probe ?? (() => probeCommand(tool.name)))();
-  const installed = Boolean(file) || Boolean(version);
-  const status = !installed ? 'missing' : tool.min && version && below(version, tool.min) ? 'outdated' : 'ok';
+/**
+ * status
+ *   ok        설치됐고 최소 버전을 넘거나 최소 버전이 없다
+ *   unknown   실행 파일은 있지만 버전을 읽지 못했다. 설치된 것으로 보고 안내하지 않는다
+ *   outdated  최소 버전보다 낮다
+ *   missing   찾지 못했다
+ */
+function check(tool, checkedAt, env) {
+  const { path: file, version } = tool.probe ? tool.probe(env) : probeCommand(tool.name);
+  const status = !file && !version ? 'missing' : !version ? 'unknown' : tool.min && below(version, tool.min) ? 'outdated' : 'ok';
   return { name: tool.name, path: file, version, checkedAt, status, tier: tool.tier };
 }
 
 function needsGuide(tool, record, records, provider) {
-  if (record.status === 'ok' || !tool.guide) return false;
+  if ((record.status !== 'missing' && record.status !== 'outdated') || !tool.guide) return false;
   if (tool.tier === 'optional') return provider === 'worktrunk' || provider === 'auto';
   if (tool.name === 'gh-attach') return records.gh.status !== 'missing';
   return true;
@@ -160,6 +173,9 @@ function describe(tool, record) {
 /**
  * 세션마다 기록하므로 동시에 시작한 세션이 반쯤 쓰인 파일을 읽을 수 있다.
  * 쓰기 직전에 다시 읽어 JSON 이 깨져 있으면 기록을 건너뛰고, 임시 파일을 rename 해 다른 키를 잃지 않는다.
+ * 쓰기 실패(권한·디스크·Windows 잠금)는 가이드를 막지 않도록 결과로 돌려준다.
+ *
+ * @returns {'written' | 'corrupt' | 'unwritable' | 'stranded'}  stranded: 기록도 못 했고 임시 파일도 지우지 못했다
  */
 function recordResults(records) {
   let prev = {};
@@ -167,27 +183,44 @@ function recordResults(records) {
     try {
       prev = JSON.parse(readFileSync(SETTINGS_PATH, 'utf8'));
     } catch {
-      return false;
+      return 'corrupt';
     }
   }
-  mkdirSync(path.dirname(SETTINGS_PATH), { recursive: true });
-  const tmp = `${SETTINGS_PATH}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify({ ...prev, cli: records, updatedAt: new Date().toISOString() }, null, 2)}\n`);
-  renameSync(tmp, SETTINGS_PATH);
-  return true;
+  try {
+    mkdirSync(path.dirname(SETTINGS_PATH), { recursive: true });
+    writeFileSync(TMP_PATH, `${JSON.stringify({ ...prev, cli: records, updatedAt: new Date().toISOString() }, null, 2)}\n`);
+    renameSync(TMP_PATH, SETTINGS_PATH);
+    return 'written';
+  } catch {
+    try {
+      if (existsSync(TMP_PATH)) rmSync(TMP_PATH);
+    } catch {
+      return 'stranded';
+    }
+    return 'unwritable';
+  }
 }
+
+const RECORD_NOTE = {
+  written: `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
+  corrupt: `! ${SETTINGS_PATH} 의 JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다.`,
+  unwritable: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.`,
+  stranded: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았고, 임시 파일 ${TMP_PATH} 도 지우지 못했습니다.`,
+};
 
 function main() {
   const checkedAt = new Date().toISOString();
   const settings = readIssueSettings();
   const provider = settings.git?.provider ?? 'native';
 
-  const records = Object.fromEntries(TOOLS.map((tool) => [tool.name, check(tool, checkedAt)]));
+  const env = { os: settings.platform?.os ?? detectOs() };
+
+  const records = Object.fromEntries(TOOLS.map((tool) => [tool.name, check(tool, checkedAt, env)]));
   const failing = TOOLS.filter((tool) => needsGuide(tool, records[tool.name], records, provider));
 
-  const unreadable = !recordResults(records);
+  const recorded = recordResults(records);
 
-  if (!failing.length && !unreadable) return;
+  if (!failing.length && recorded === 'written') return;
 
   const lines = [];
   if (failing.length) {
@@ -202,19 +235,23 @@ function main() {
       lines.push('');
     }
   }
-  lines.push(
-    unreadable
-      ? `! ${SETTINGS_PATH} 의 JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다.`
-      : `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
-  );
-  console.log(lines.join('\n'));
+  lines.push(RECORD_NOTE[recorded]);
+  const text = lines.join('\n');
+
+  // Claude Code·Codex 는 SessionStart 의 평문 stdout 을 모델에게만 넘긴다. systemMessage 라야 사용자 화면에 보인다.
+  if (process.env.CLAUDE_PLUGIN_ROOT && !process.env.GROK_HOOK_EVENT) {
+    console.log(JSON.stringify({ systemMessage: text, hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
+  } else {
+    console.log(text);
+  }
 
   if (process.env.GROK_HOOK_EVENT) {
     const problems = failing.map((tool) => {
       const { status, version } = records[tool.name];
       return status === 'outdated' ? `${tool.name} ${version} < ${tool.min}` : `${tool.name} 미설치`;
     });
-    if (unreadable) problems.push('settings.json 이 깨져 기록 못 함');
+    if (recorded === 'corrupt') problems.push('settings.json 이 깨져 기록 못 함');
+    if (recorded === 'unwritable' || recorded === 'stranded') problems.push('settings.json 에 쓸 수 없어 기록 못 함');
     console.error(
       `[samsara] CLI 점검: ${problems.join(', ')}. 설치 안내는 sh "${ENTRY}" 를 직접 실행해 확인하세요 (기록: ${SETTINGS_PATH} 의 cli 키)`,
     );

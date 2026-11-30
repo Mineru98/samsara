@@ -1,0 +1,16 @@
+2c2
+< {"affected":["src/app"],"entries":[["README.md","documentation",false]]}
+---
+> {"affected":["README.md","src/app"],"entries":[["README.md","in-scope",false]]}
+4c4
+< {"entries":["src/a\"b.js","src/c\"d.bin"],"findings":["\"b/src/a\\\"b.js\""],"notScanned":[]}
+---
+> {"entries":["src/a\"b.js","src/c\"d.bin"],"findings":["src/a\"b.js"],"notScanned":["src/c\"d.bin"]}
+6c6
+< {"affected":[],"entries":[["Dockerfile","configuration",true],["LICENSE","documentation",false],["Makefile","configuration",true]]}
+---
+> {"affected":["Makefile","Dockerfile","LICENSE"],"entries":[["Dockerfile","in-scope",false],["LICENSE","in-scope",false],["Makefile","in-scope",false]]}
+8c8
+< {"affected":[],"entries":[["docs/a/b.md","documentation",false],["lib/x.js","unknown",true],["skills/issue-end/scripts/issue-tracker.mjs","unknown",true],["skills/issue-start/scripts/issue-tracker.mjs","unknown",true]]}
+---
+> {"affected":["skills/*/scripts/issue-tracker.mjs","docs/**/*.md"],"entries":[["docs/a/b.md","in-scope",false],["lib/x.js","out-of-scope",true],["skills/issue-end/scripts/issue-tracker.mjs","in-scope",false],["skills/issue-start/scripts/issue-tracker.mjs","in-scope",false]]}

@@ -1,0 +1,37 @@
+$ node issue-merge.mjs deps 2      # #2 의 선행으로 PR #272 를 적음
+{
+  "roots": [
+    2
+  ],
+  "nodes": 2,
+  "edges": 1,
+  "missing": [],
+  "notIssue": [
+    272
+  ],
+  "unknown": [],
+  "cycles": [],
+  "blocked": [
+    {
+      "number": 2,
+      "waitingOn": [
+        272
+      ]
+    }
+  ],
+  "ready": [],
+  "transitive": {
+    "2": [
+      272
+    ]
+  },
+  "order": [
+    272,
+    2
+  ]
+}
+exit=2
+
+$ node issue-create.mjs create --dry-run ... (선행 이슈: #272 = PR)
+✗ 이슈가 아닌 PR 번호를 선행·후행으로 적었다: #272
+exit=2

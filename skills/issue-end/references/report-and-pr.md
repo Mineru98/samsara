@@ -340,12 +340,32 @@ gh issue view 59 --json comments \
 
 ## 10단계 — PR 생성
 
-PR 생성 직전에 end action fact guard를 실행한다. island이 없는 복사 설치에서는 guard가
-skip하고, island이 있으면 tracker 인증·이슈 식별·before/after evidence 완결성을 검증한다.
+PR 생성 직전에 end action fact guard를 실행한다. tracker 인증·이슈 식별·evidence 완결성을 검증한다.
+evidence 는 before·after 가 둘 다 있거나, 둘 다 없고 `comment.md` 가 있으면 완결이다(issue-merge 와 같은 규칙).
+검증기(플러그인 루트의 `tools/issue-ontology`)를 찾지 못하면 통과시키지 않고 exit 2 로 막는다.
 
     node <skill>/scripts/issue-end.mjs ontology-guard --issue {n}
 
 **증거가 없으면 PR 을 만들지 않는다.** 이유를 보고하고 멈춘다.
+
+이어서 PR 에 실릴 변경을 이슈 범위와 대조하고 secret 을 검사한다. `BASE` 는 아래 PR 생성 블록에서도 그대로 쓴다.
+
+```bash
+BASE=$(node <skill>/scripts/issue-end.mjs context | python3 -c "import json,sys; print(json.load(sys.stdin)['baseBranch'])")
+node <skill>/scripts/issue-end.mjs commit-check --issue {n} --base "$BASE"
+```
+
+`origin/<base>...HEAD` 의 커밋된 변경을 본다. 출력 형식과 분류 근거는 issue-start `references/implementation.md` 의 `4. 커밋` 과 같다.
+보고 전용이라 결과와 관계없이 exit 0 이고, 검사를 못 돌렸으면 exit 2 다. 범위 밖 변경을 지우거나 되돌리지 않는다.
+
+`requiresApproval` 이 `false` 면 그대로 진행한다. `true` 거나 exit 2 면 PR 을 만들지 않고 묻는다. secret 의심 항목은 `path:line` 과 규칙 이름만 쓴다.
+
+```text
+질문: issue-end 10단계(PR 생성)입니다. commit-check 가 승인이 필요한 변경을 보고했습니다(<경로·분류·이유 요약>, secret <status>). 어떻게 할까요?
+- 멈추고 변경 정리 (권장)   PR 을 만들지 않고, 범위 밖 변경을 어떻게 뺄지 함께 정합니다
+- 범위에 포함해 진행        approved-scope.json 에 경로를 적고 다시 검사한 뒤 PR 을 만듭니다
+- 이대로 PR 생성            보고 내용을 PR 본문의 `## 검증` 에 적고 진행합니다
+```
 
 `context` 의 `openPr` 가 있으면 새로 만들지 않고 그 PR 에 코멘트할지 AskUserQuestion 으로 묻는다.
 

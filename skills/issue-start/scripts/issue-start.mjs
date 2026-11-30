@@ -6,6 +6,7 @@
  *   fetch <n>            이슈 본문/코멘트/라벨/첨부 이미지를 .issue/<n>/ 로 수집
  *   worktree <n>         이슈 번호 + 영문 slug 로 브랜치와 워크트리 생성
  *   guard                무확인 커밋 전 안전장치 3종 검사
+ *   commit-check [<n>]   staged 변경의 이슈 범위 대조와 secret 검사 (보고 전용)
  *   evidence-init <n>    증거 디렉터리 생성 + .gitignore 블록 보장
  *   evidence-commit <n>  증거 파일을 강제 add 하고 커밋
  *   evidence-mirror <n>  기본 브랜치에 증거만 커밋 (코멘트 이미지가 렌더링되게)
@@ -38,13 +39,14 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
-  git, fail, must, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
-  branchExists, remoteBranchExists, existingWorktreeFor, isIgnored,
+  git, fail, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
+  remoteBranchExists, isIgnored,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, readProjectSettings, writeProjectSettings,
   getDefaultBaseBranch, setDefaultBaseBranch, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
+  IGNORE_MARKER,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -55,12 +57,17 @@ import {
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
+import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
+import { nativeGitProvider } from './worktree-provider.mjs';
+
+export { affectedPaths };
 
 function usage(exitCode = 1) {
   console.error(`Usage:
   node issue-start.mjs fetch <issue-number> [--repo <owner/name>]
   node issue-start.mjs worktree <issue-number> [options]
   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
   node issue-start.mjs migrate [--dry-run]
   node issue-start.mjs sync-base [--base <branch>]
@@ -236,31 +243,6 @@ function labelsOf(root, number) {
 }
 
 /**
- * 본문의 `## 영향 범위` 섹션에서 백틱으로 감싼 저장소 경로를 뽑는다.
- * `/` 가 없는 토큰(명령·식별자), URL, glob·중괄호, 홈·절대 경로, 옵션은 경로로 보지 않는다.
- * `path:line`, `path#L10`, `path::fn` 은 위치 표시를 뗀다. 섹션은 같은 단계 이상의 다음 제목에서 끝난다.
- */
-export function affectedPaths(body) {
-  const lines = String(body ?? '').split(/\r?\n/);
-  const start = lines.findIndex((line) => /^#{1,6}\s*영향\s*범위/.test(line));
-  if (start === -1) return [];
-  const level = lines[start].match(/^#+/)[0].length;
-  const paths = new Set();
-  let fenced = false;
-  for (const line of lines.slice(start + 1)) {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    const heading = !fenced && line.match(/^(#{1,6})\s/);
-    if (heading && heading[1].length <= level) break;
-    for (const [, raw] of line.matchAll(/`([^`\s]+)`/g)) {
-      if (!raw.includes('/') || /^[a-z]+:\/\//i.test(raw) || /[*?{}]/.test(raw) || /^[~/-]/.test(raw)) continue;
-      const token = raw.replace(/(::|#).*$/, '').replace(/(:\d+)+(-\d+)?$/, '').replace(/^\.\//, '').replace(/\/+$/, '');
-      if (token.includes('/')) paths.add(token);
-    }
-  }
-  return [...paths];
-}
-
-/**
  * 새 브랜치를 기준 브랜치에서 떼기 전에, 기준 기록이 낡았는지 본다.
  * 영향 경로 중 기준에는 없고 origin/HEAD 에는 있는 것이 하나라도 있으면 낡은 기준으로 보고 만들기 전에 멈춘다 (exit 5).
  * 새로 만들 파일·상대 경로처럼 어느 쪽에도 없는 경로는 판단 근거로 삼지 않는다.
@@ -296,23 +278,31 @@ function checkBasePaths(root, remote, base, number) {
   process.exit(5);
 }
 
-function cmdWorktree(number, root, opts) {
+/**
+ * 워크트리 정책을 계획한다. 브랜치 이름, 배치, 경로, 원격, 기준 브랜치를 정할 뿐 git 실행은 하지 않는다.
+ * layout 이 정해지지 않았고 --path 도 없으면 worktreePath 는 null 이다.
+ */
+export function planWorktree(number, root, opts) {
+  const persist = !opts.dryRun;
   const remote = detectRemote(root);
-  const base = detectBase(root, remote, opts.base);
+  const base = detectBase(root, remote, opts.base, { persist });
   const labels = labelsOf(root, number);
   const slug = slugify(opts.slug || `issue-${number}`);
-
   const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
+  const layout = opts.layout || getWorktreeLayout({ persist });
+  const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
+  return { remote, base, branch, layout, worktreePath };
+}
 
-  let wtPath;
+function cmdWorktree(number, root, opts) {
+  const persist = !opts.dryRun;
+  const { remote, base, branch, layout, worktreePath: wtPath } = planWorktree(number, root, opts);
+
   if (opts.path) {
-    wtPath = path.resolve(opts.path);
-    const layout = opts.layout || getWorktreeLayout();
     if (layout && wtPath !== resolveWorktreePath(root, number, opts.slug, layout)) {
       console.error(`! 설정(layout=${layout})과 다른 경로를 강제합니다: ${wtPath}`);
     }
   } else {
-    const layout = opts.layout || getWorktreeLayout();
     if (!layout) {
       // 배치 방식이 아직 정해지지 않았다. 스킬이 사용자에게 1회 물어 고정해야 한다.
       console.error('✗ 워크트리 배치 방식이 결정되지 않았습니다.');
@@ -320,14 +310,18 @@ function cmdWorktree(number, root, opts) {
       console.log(`WORKTREE_LAYOUT_CHOICES=${WORKTREE_LAYOUTS.join(',')}`);
       process.exit(2);
     }
-    wtPath = resolveWorktreePath(root, number, opts.slug, layout);
 
     // children 은 워크트리 사본이 부모 저장소 안에 생긴다.
     // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
     if (layout === 'children') {
-      ensureIgnoreBlock(root);
+      if (persist) ensureIgnoreBlock(root);
       const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
-      if (!isIgnored(root, probe)) {
+      const gitignore = path.join(root, '.gitignore');
+      const blockPending = !persist
+        && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
+      if (blockPending) {
+        console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
+      } else if (!isIgnored(root, probe)) {
         fail(
           `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
           + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
@@ -336,10 +330,13 @@ function cmdWorktree(number, root, opts) {
     }
   }
 
-  const existing = existingWorktreeFor(root, branch);
+  const plan = nativeGitProvider.planCreate({
+    repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath,
+  });
+  const reusesBranch = plan.creationMode === 'existing-worktree' || plan.creationMode === 'local-branch';
   console.log([
-    `  브랜치 : ${branch}${branchExists(root, branch) ? ' (기존 재사용)' : ` (신규, ${remote}/${base} 기준)`}`,
-    `  워크트리: ${wtPath}${existing ? ` (이미 ${existing} 에 연결됨)` : ''}`,
+    `  브랜치 : ${branch}${reusesBranch ? ' (기존 재사용)' : ` (신규, ${remote}/${base} 기준)`}`,
+    `  워크트리: ${wtPath}${plan.existingPath ? ` (이미 ${plan.existingPath} 에 연결됨)` : ''}`,
   ].join('\n'));
 
   if (opts.dryRun) {
@@ -350,30 +347,23 @@ function cmdWorktree(number, root, opts) {
     return;
   }
 
-  if (existing) {
-    console.log(`\n✓ 이미 워크트리가 있다: ${existing}`);
-    console.log(`WORKTREE_PATH=${existing}`);
-    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, existing)}`);
-    console.log(`BRANCH=${branch}`);
-    return;
-  }
-  if (existsSync(wtPath)) {
+  const result = nativeGitProvider.create(plan, {
+    beforeCreate: ({ creationMode }) => {
+      if (creationMode === 'new-branch' && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
+    },
+  });
+  if (result.errorCode === 'PATH_EXISTS') {
     console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
     process.exit(1);
   }
+  if (result.status !== 'ok') fail(result.detail);
 
-  must('git', ['fetch', remote, base, '--prune'], { cwd: root });
-  const fromBase = !branchExists(root, branch) && !remoteBranchExists(root, remote, branch);
-  if (fromBase && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
-  mkdirSync(path.dirname(wtPath), { recursive: true });
-
-  const addOpts = { cwd: root };
-  if (branchExists(root, branch)) {
-    must('git', ['worktree', 'add', wtPath, branch], addOpts);
-  } else if (remoteBranchExists(root, remote, branch)) {
-    must('git', ['worktree', 'add', '--track', '-b', branch, wtPath, `${remote}/${branch}`], addOpts);
-  } else {
-    must('git', ['worktree', 'add', '-b', branch, wtPath, `${remote}/${base}`], addOpts);
+  if (result.reused) {
+    console.log(`\n✓ 이미 워크트리가 있다: ${result.path}`);
+    console.log(`WORKTREE_PATH=${result.path}`);
+    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, result.path)}`);
+    console.log(`BRANCH=${branch}`);
+    return;
   }
 
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
@@ -444,7 +434,7 @@ function cmdGuard(root, opts) {
   const checks = {
     isLinkedWorktree: isLinkedWorktree(),
     notOnBaseBranch: Boolean(branch) && branch !== base,
-    branchHasIssueNumber: /(?:^|[/_-])\d{1,6}(?:[/_-]|$)/.test(branch || ''),
+    branchHasIssueNumber: inferIssue(branch) !== null,
   };
   const closingKeywords = opts.message === undefined ? [] : findClosingKeywords(opts.message);
   if (opts.message !== undefined) checks.noClosingKeyword = closingKeywords.length === 0;
@@ -641,7 +631,7 @@ function cmdMigrate(root, opts) {
 const NEEDS_NUMBER = new Set([
   'fetch', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check',
 ]);
-const MODES = new Set([...NEEDS_NUMBER, 'guard', 'migrate', 'sync-base', 'status', 'base']);
+const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'migrate', 'sync-base', 'status', 'base']);
 
 function main() {
   const argv = process.argv.slice(2);
@@ -688,6 +678,7 @@ function main() {
     else if (arg === '--issue') number = parseIssueNumber(argv[++i]);
     else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];
     else if (arg === '--message') opts.message = argv[++i] ?? '';
+    else if (arg === '--scanner') opts.scanner = argv[++i];
     else if (arg.startsWith('-')) {
       console.error(`✗ 알 수 없는 옵션: ${arg}`);
       usage();
@@ -725,6 +716,11 @@ function main() {
       break;
     }
     case 'guard': cmdGuard(root, { ...opts, issue: number }); break;
+    case 'commit-check':
+      runCommitCheckCli({
+        root, issue: number || inferIssue(currentBranch()), source: 'staged', scanner: opts.scanner,
+      });
+      break;
     case 'evidence-init': cmdEvidenceInit(number, root); break;
     case 'evidence-commit': cmdEvidenceCommit(number, root); break;
     case 'evidence-mirror': cmdEvidenceMirror(number, root, opts); break;

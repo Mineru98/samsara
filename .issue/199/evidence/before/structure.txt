@@ -1,0 +1,4 @@
+cmdWorktree: issue-start.mjs 300-403
+provider module: none
+SHARED_MODULES entries: 8
+ls: cannot access 'skills/issue-start/scripts/issue-start-worktree.test.mjs': No such file or directory

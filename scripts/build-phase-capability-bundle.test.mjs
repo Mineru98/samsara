@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { sharedCopies } from './build-shared-modules.mjs';
 
 /*
  * 이슈 #145. 능력 번들은 플러그인 루트 기준 skills/<name>/… 파일을 가리켜야 한다.
@@ -13,14 +14,14 @@ import { fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GENERATOR = path.join('scripts', 'build-phase-capability-bundle.mjs');
+const SHARED_BUILD = path.join('scripts', 'build-shared-modules.mjs');
 const BUNDLE = (skill) => path.join('skills', skill, 'contracts', 'issue-phase-capability-bundle-v1.json');
 
 function fixture(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'capability-bundle-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  cpSync(path.join(repo, GENERATOR), path.join(root, GENERATOR));
-  for (const skill of ['issue-start', 'issue-end', 'issue-merge']) {
-    cpSync(path.join(repo, 'skills', skill), path.join(root, 'skills', skill), { recursive: true });
+  for (const rel of [GENERATOR, SHARED_BUILD, 'tools/shared', 'skills']) {
+    cpSync(path.join(repo, rel), path.join(root, rel), { recursive: true });
   }
   return root;
 }
@@ -86,4 +87,27 @@ test('closure 대상 파일이 없으면 검사가 실패한다', (t) => {
   const r = run(root, '--check');
   assert.equal(r.status, 1);
   assert.match(r.stderr, /closure files missing: skills\/issue-start\/contracts\/issue-start-phase-api-v1\.json/);
+});
+
+test('공통 모듈 사본은 모든 스킬 것이 closure 에 들어 있다', () => {
+  const bundle = JSON.parse(readFileSync(path.join(repo, BUNDLE('issue-merge')), 'utf8'));
+  const closure = new Set(bundle.closure.entries.map((entry) => entry.path));
+  const missing = sharedCopies().map(({ copy }) => copy).filter((copy) => !closure.has(copy));
+  assert.deepEqual(missing, []);
+});
+
+test('원본을 고쳐 사본과 번들을 다시 만들면 검사가 일치한다', (t) => {
+  const root = fixture(t);
+  appendFileSync(path.join(root, 'tools', 'shared', 'issue-media.mjs'), '// rebuilt\n');
+  assert.equal(spawnSync(process.execPath, [path.join(root, SHARED_BUILD)]).status, 0);
+
+  const stale = run(root, '--check');
+  assert.equal(stale.status, 1);
+  assert.match(stale.stderr, /closure drift: skills\/issue-create\/scripts\/issue-media\.mjs/);
+  assert.match(stale.stderr, /closure drift: skills\/issue-version\/scripts\/issue-media\.mjs/);
+
+  assert.equal(run(root).status, 0);
+  const r = run(root, '--check');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /closure: (\d+)\/\1 match/);
 });

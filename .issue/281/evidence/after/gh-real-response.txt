@@ -1,0 +1,9 @@
+$ gh issue view 58 --json number,state,url
+{"number":58,"state":"CLOSED","url":"https://github.com/Mineru98/samsara/pull/58"}
+
+$ gh issue view 272 --json number,state,labels,url
+{"labels":[],"number":272,"state":"MERGED","url":"https://github.com/Mineru98/samsara/pull/272"}
+
+$ gh issue view 281 --json number,state,labels,url
+{"labels":[{"id":"LA_kwDOUEdhk88AAAACyN3zDw","name":"enhancement","description":"New feature or request","color":"a2eeef"},{"id":"LA_kwDOUEdhk88AAAACyQKiGg","name":"status:in-process","description":"워크트리에서 구현 중","color":"0e8a16"},{"id":"LA_kwDOUEdhk88AAAADFySM_w","name":"version:0.4.0","description":"v0.4.0 릴리즈 대상 작업","color":"fbca04"}],"number":281,"state":"OPEN","url":"https://github.com/Mineru98/samsara/issues/281"}
+

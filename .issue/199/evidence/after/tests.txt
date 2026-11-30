@@ -1,0 +1,21 @@
+# HEAD d2ad9fb fix(issue-start): Provider remove 가 .issue 자료를 지우지 않게 막고 생성 확인에서 git status 를 뺀다
+ℹ tests 71
+ℹ pass 71
+ℹ fail 0
+ℹ skipped 0
+# issue-start-base.test.mjs
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+# issue-start-worktree.test.mjs
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+# issue-start-dryrun.test.mjs
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0
+# worktree-provider.test.mjs
+ℹ tests 10
+ℹ pass 10
+ℹ fail 0
