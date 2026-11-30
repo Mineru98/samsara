@@ -30,12 +30,13 @@ import { mkdirSync, existsSync, rmSync, readFileSync, realpathSync, statSync } f
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings,
+  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, resolveSetting,
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
   dependencyGraph, analyzeDependencies, parseIssueNumber,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase } from './issue-merge-phase.mjs';
+import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -835,9 +836,18 @@ function cmdDeps(args) {
 
 /* ---------------------------------------------------------------- cleanup */
 
-/** `~/.issue/settings.json` 의 `merge.autoProceed`. 명시적으로 false 일 때만 끈다. */
+/**
+ * 설정 `merge.autoProceed`. 저장소·사용자 설정 중 한 곳이라도 false 면 끈다.
+ * 설정을 읽지 못하면 승인 정책의 안전한 쪽(false)으로 본다. commit·push 뒤에도 불리므로 멈추지 않는다.
+ */
 function autoProceed() {
-  return readIssueSettings().merge?.autoProceed !== false;
+  try {
+    return resolveSetting('merge.autoProceed', { root: repoRoot() }).value;
+  } catch (error) {
+    if (!(error instanceof SettingsError)) throw error;
+    console.error(`! ${error.message} — merge.autoProceed 를 false 로 보고 매번 묻습니다.`);
+    return false;
+  }
 }
 
 /**
@@ -883,8 +893,9 @@ function cleanupFacts(root, wt, branch) {
   const here = realpathSync(process.cwd());
   const real = realpathSync(wt);
   const current = here === real || here.startsWith(real + path.sep);
+  const proceed = autoProceed();
   const askReasons = [
-    !autoProceed() && 'merge.autoProceed 가 false',
+    !proceed && 'merge.autoProceed 가 false',
     !view && '이슈 상태를 확인하지 못함',
     view && view.state !== 'CLOSED' && '이슈가 열려 있음',
     pr?.state !== 'MERGED' && 'PR 이 merge 되지 않음',
@@ -901,7 +912,7 @@ function cleanupFacts(root, wt, branch) {
     dryRun: true, worktree: wt, branch: branch ?? null, issue,
     issueState: view?.state ?? null, prState: pr?.state ?? null, dirty,
     headSha, remoteHead: remote.remoteHead,
-    autoProceed: autoProceed(), auto: askReasons.length === 0, askReasons,
+    autoProceed: proceed, auto: askReasons.length === 0, askReasons,
   };
 }
 
@@ -1017,28 +1028,30 @@ if (ALLOWED_OPTIONS[sub]) {
   }
 }
 
-switch (sub) {
-  case 'phase': cmdPhase(args); break;
-  case 'inventory': cmdInventory(args); break;
-  case 'base-tree': cmdBaseTree(args); break;
-  case 'plan-dir': cmdPlanDir(args._); break;
-  case 'preflight': cmdPreflight(args); break;
-  case 'resolve': cmdResolve(args); break;
-  case 'resolver': cmdResolver(args); break;
-  case 'ci': cmdCi(args); break;
-  case 'approve': cmdApprove(repoRoot(), args); break;
-  case 'merge': cmdMerge(args); break;
-  case 'close': cmdClose(args); break;
-  case 'unblocked': cmdUnblocked(args); break;
-  case 'deps': cmdDeps(args); break;
-  case 'status': {
-    const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
-    if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
-    if (!result.ok) console.log('STATUS_FAILED=1');
-    break;
+reportSettingsError(() => {
+  switch (sub) {
+    case 'phase': cmdPhase(args); break;
+    case 'inventory': cmdInventory(args); break;
+    case 'base-tree': cmdBaseTree(args); break;
+    case 'plan-dir': cmdPlanDir(args._); break;
+    case 'preflight': cmdPreflight(args); break;
+    case 'resolve': cmdResolve(args); break;
+    case 'resolver': cmdResolver(args); break;
+    case 'ci': cmdCi(args); break;
+    case 'approve': cmdApprove(repoRoot(), args); break;
+    case 'merge': cmdMerge(args); break;
+    case 'close': cmdClose(args); break;
+    case 'unblocked': cmdUnblocked(args); break;
+    case 'deps': cmdDeps(args); break;
+    case 'status': {
+      const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
+      if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+      if (!result.ok) console.log('STATUS_FAILED=1');
+      break;
+    }
+    case 'cleanup': cmdCleanup(args); break;
+    default:
+      console.error(USAGE);
+      process.exit(1);
   }
-  case 'cleanup': cmdCleanup(args); break;
-  default:
-    console.error(USAGE);
-    process.exit(1);
-}
+});

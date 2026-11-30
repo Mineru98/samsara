@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 
 const USAGE = `Usage:
   node issue-review.mjs target [--base <branch>]
@@ -50,14 +51,7 @@ function parseArgs(argv) {
 }
 
 function recordedBase() {
-  const commonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir']);
-  const settings = path.join(path.dirname(commonDir), '.issue', 'settings.json');
-  if (!existsSync(settings)) return '';
-  try {
-    return JSON.parse(readFileSync(settings, 'utf8'))?.git?.baseBranch ?? '';
-  } catch {
-    return '';
-  }
+  return readSettingsFile(repoSettingsLocation().file).git?.baseBranch ?? '';
 }
 
 function resolveBase(explicit) {
@@ -206,4 +200,4 @@ if (!commands[command]) {
   console.error(USAGE);
   process.exit(command ? 2 : 0);
 }
-commands[command](parseArgs(rest));
+reportSettingsError(() => commands[command](parseArgs(rest)));

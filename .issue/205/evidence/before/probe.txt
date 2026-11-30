@@ -1,0 +1,102 @@
+probe /home/mineru/Documents/Github/samsara-issue-205/skills/issue-start/scripts/issue-start.mjs
+recovery 모듈: 없음
+
+S1 브랜치 생성 후 SIGKILL
+    중단 실행: exit=signal SIGKILL
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=0 path=false
+    metadata=false journal=[running]
+    재실행: exit=0
+      ✓ 워크트리 준비 완료
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running, completed]
+
+S2 worktree add 후 SIGKILL
+    중단 실행: exit=signal SIGKILL
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[running]
+    재실행: exit=0
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running]
+
+S3 메타데이터 복사 전 SIGKILL
+    중단 실행: exit=signal SIGKILL
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[running]
+    재실행: exit=0
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running]
+
+S4 브랜치 생성 후 중단, 다른 주체가 브랜치에 커밋
+    중단 실행: exit=signal SIGKILL
+    외부 커밋 2b564f2
+    재실행: exit=0
+      ✓ 워크트리 준비 완료
+      WORKTREE_PATH=<tmp>/repo-issue-129
+    재실행 --recover(직접): exit=1
+      ✗ 알 수 없는 옵션: --recover
+    브랜치 HEAD 유지=true
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running, completed]
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running, completed]
+
+S5 worktree add 후 중단, 사용자가 워크트리 파일 수정(dirty)
+    중단 실행: exit=signal SIGKILL
+    재실행: exit=0
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+    재실행 --recover(직접): exit=1
+      ✗ 알 수 없는 옵션: --recover
+    사용자 변경 보존=true
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running]
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running]
+
+S6 worktree add 후 중단, 재실행 때 git status 조회 실패
+    중단 실행: exit=signal SIGKILL
+    재실행(status 실패): exit=0
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running]
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running]
+
+S7 worktree add 후 SIGTERM
+    중단 실행: exit=signal SIGTERM
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=false journal=[running]
+    재실행: exit=0
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[running]
+
+S8 생성 완료 뒤 completed 기록 실패로 interrupted(PROCESS_EXITED) 가 남음
+    정상 생성: exit=0
+      ✓ 워크트리 준비 완료
+      WORKTREE_PATH=<tmp>/repo-issue-129
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[interrupted(PROCESS_EXITED)]
+    재실행: exit=0
+      ✓ 이미 워크트리가 있다: <tmp>/repo-issue-129
+      WORKTREE_PATH=<tmp>/repo-issue-129
+  최종
+    branches=1 [fix/129-herdr-tab] worktrees(fix/129-herdr-tab)=1 path=true
+    metadata=true journal=[interrupted(PROCESS_EXITED)]
+
+S9 checkpoint ref 전송
+    checkpoint API 없음
