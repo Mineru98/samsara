@@ -52,7 +52,7 @@ import {
   phaseApprovalId,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
-import { gateAction, ontologyStatus } from './issue-ontology.mjs';
+import { gateAction } from './issue-ontology.mjs';
 
 const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|pure-tree|sync-base|status> [options]
 
@@ -348,12 +348,6 @@ function cmdPureTree(args) {
 
 function cmdOntologyGuard(args) {
   const root = repoRoot();
-  const status = ontologyStatus();
-  if (!status.available) {
-    if (args['skip-ok']) console.log('ONTOLOGY_SKIPPED=1');
-    return;
-  }
-
   const { key, issue } = evidenceKey(args, currentBranch());
   const tracker = createTracker(root);
   const trackerAuth = tracker.auth();
@@ -387,7 +381,6 @@ function failedOntologyEnvelope(request, message) {
 }
 
 function phaseOntologyFailure(request) {
-  if (ontologyStatus().available === false) return null;
   const root = repoRoot();
   const { key, issue } = evidenceKey({}, currentBranch(root));
   const trackerAuth = createTracker(root).auth();
@@ -806,7 +799,7 @@ function cmdPhase(args) {
 // ---------------------------------------------------------------- entry
 
 const [, , sub, ...rest] = process.argv;
-const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove', 'skip-ok']);
+const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
 
 switch (sub) {
   case 'context': cmdContext(args); break;
