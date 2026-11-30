@@ -1,11 +1,11 @@
 $ node --test skills/issue-start/scripts/*.test.mjs tools/shared/*.test.mjs scripts/*.test.mjs   # before 와 같은 범위
-ℹ tests 137
-ℹ pass 137
+ℹ tests 139
+ℹ pass 139
 ℹ fail 0
 
 $ node --test skills/*/scripts/*.test.mjs tools/shared/*.test.mjs scripts/*.test.mjs   # 전체 스킬
-ℹ tests 372
-ℹ pass 372
+ℹ tests 374
+ℹ pass 374
 ℹ fail 0
 
 shared modules: 12 sources, 35 copies match
