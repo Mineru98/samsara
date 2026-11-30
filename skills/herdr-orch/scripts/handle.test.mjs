@@ -194,6 +194,8 @@ for (const report of [
   '● 사전 통합 테스트: 오류 (timeout) — preflight 통과',
   '● 사전 통합 테스트: 일부 건너뜀 — 4/4 통과',
   '● 사전 통합 테스트: base-tree 누적 검증 4/4 통과',
+  '● 이전 head 기준 사전 통합 테스트: 4/4 통과',
+  '● #64 만 사전 통합 테스트: 2/2 통과',
 ]) {
   test(`batch approval: integration test not passed (${report}) → NEEDS`, () => {
     const f = fixture();
@@ -201,7 +203,7 @@ for (const report of [
   });
 }
 
-for (const extra of ['● 통합 테스트(누적 e2e): FAILED', '● 통합 테스트 생략(시간 초과)']) {
+for (const extra of ['● 통합 테스트(누적 e2e): FAILED', '● 통합 테스트 생략(시간 초과)', '● 통합 테스트 #66 timeout']) {
   test(`batch approval: another integration test line blocks (${extra}) → NEEDS`, () => {
     const f = fixture();
     assertNeeds(run(f, batchScreen(okRows(f), { report: `${extra}\n● 사전 통합 테스트: 4/4 통과` })), /N\/N 통과가 아님/);
@@ -241,6 +243,13 @@ test('batch approval: a later re-printed table under another header blocks the e
   assertNeeds(run(f, screen), /해석할 수 없는 행/);
 });
 
+test('batch approval: a borderless row after the table → NEEDS', () => {
+  const f = fixture();
+  const rows = okRows(f);
+  const screen = batchScreen(rows).replace(' issue-merge 6단계', `2 │ #102 │ ${rows[1].sha} │ resolved │ none │ block\n issue-merge 6단계`);
+  assertNeeds(run(f, screen), /해석할 수 없는 행/);
+});
+
 test('batch approval: the same PR listed twice → NEEDS', () => {
   const f = fixture();
   const rows = okRows(f);
@@ -249,7 +258,7 @@ test('batch approval: the same PR listed twice → NEEDS', () => {
 
 test('batch approval: integration test mentioned only outside the pre-merge report → NEEDS', () => {
   const f = fixture();
-  assertNeeds(run(f, batchScreen(okRows(f), { report: '● preflight 통과 · 통합 테스트는 merge 후 실행' })), /사전 통합 테스트 보고 없음/);
+  assertNeeds(run(f, batchScreen(okRows(f), { report: '● preflight 통과 · 통합 테스트는 merge 후 실행' })), /N\/N 통과가 아님/);
 });
 
 for (const report of ['● 사전 통합 테스트: 4/4개 통과', '  사전 통합 테스트 4 / 4 통과']) {
