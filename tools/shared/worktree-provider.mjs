@@ -13,7 +13,10 @@
  * Worktrunk 판정 근거는 docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이다.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
@@ -268,47 +271,118 @@ function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath
   return r.code === 0 ? null : { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${r.err || r.out}` };
 }
 
-/** 제거 가능 여부를 판정한다. 읽기만 한다. `blockers` 가 비어 있어야 remove 가 실행된다. */
+/** target 이 root 와 같거나 그 아래인지. 문자열 prefix 가 아니라 경로 구간으로 비교한다. */
+export function isWithin(root, target) {
+  const relative = path.relative(root, target);
+  return relative === '' || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`));
+}
+
+/** 승인된 force 가 넘길 수 있는 blocker. 나머지는 대상이 틀렸다는 뜻이라 어떤 승인으로도 넘기지 않는다. */
+export const FORCE_OVERRIDABLE = Object.freeze(['DIRTY', 'LOCKED']);
+
+const ignoredFiles = (worktreePath) => {
+  const r = git(['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'], { cwd: worktreePath });
+  return r.code === 0 ? r.out.split('\0').filter(Boolean) : [];
+};
+
+/**
+ * 미커밋 상태의 id. stage 된 index 항목 목록의 해시와 작업 트리 내용(추적 파일과 ignore 되지 않은 미추적 파일)의 tree 를 잇는다.
+ * stage 된 내용이나 작업 트리 내용이 한 바이트만 바뀌어도 값이 달라진다.
+ * 실제 index 의 사본으로 계산해서 index 는 바꾸지 않고, 바뀌지 않은 파일은 다시 해시하지 않는다.
+ * 바뀐 파일의 blob 은 object DB 에 도달할 수 없는 객체로 남고 gc 가 치운다. 읽지 못하면 null 이다.
+ */
+function contentTree(worktreePath) {
+  const index = git(['rev-parse', '--path-format=absolute', '--git-path', 'index'], { cwd: worktreePath });
+  if (index.code !== 0) return null;
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'samsara-tree-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') };
+    if (existsSync(index.out)) copyFileSync(index.out, env.GIT_INDEX_FILE);
+    else if (git(['read-tree', 'HEAD'], { cwd: worktreePath, env }).code !== 0) return null;
+    // write-tree 는 충돌 항목이 있으면 실패하므로 stage 쪽은 stage 번호를 담은 index 목록으로 잰다.
+    const staged = git(['ls-files', '-s', '-z'], { cwd: worktreePath, env });
+    if (staged.code !== 0 || git(['add', '-A', '--', '.'], { cwd: worktreePath, env }).code !== 0) return null;
+    const tree = git(['write-tree'], { cwd: worktreePath, env });
+    return tree.code === 0 ? `${createHash('sha256').update(staged.out).digest('hex')}:${tree.out}` : null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** 제거를 시도한 뒤 경로에 남은 최상위 항목. 경로가 없으면 빈 배열이다. */
+function remainingFiles(worktreePath) {
+  if (!occupied(worktreePath)) return [];
+  try {
+    return readdirSync(worktreePath).sort();
+  } catch {
+    return [path.basename(worktreePath)];
+  }
+}
+
+/**
+ * 제거 가능 여부를 판정한다. 읽기만 한다. `blockers` 가 비어 있어야 remove 가 실행된다.
+ * 대상은 요청 경로 문자열이 아니라 그 경로와 같은 디렉터리로 등록된 워크트리다. 요청 경로 자체가 symlink 면 따라가지 않는다.
+ * `ignoredFiles` 는 제거하면 함께 지워지는 gitignore 대상이다. git 은 이것을 dirty 로 보지 않는다.
+ * `contentTree` 는 미커밋 변경까지 담은 작업 트리 내용이다. remove 가 실행 직전에 다시 계산해 비교한다.
+ */
 function planRemoveWith(provider) {
-  return ({ repositoryRoot, worktreePath, expectedBranch, preserveBranch = true }) => {
+  return ({
+    repositoryRoot, worktreePath, expectedBranch, expectedHeadSha, preserveBranch = true, discardIssueData = false,
+  }) => {
+    const allowIssueData = provider === PROVIDER_NATIVE && discardIssueData;
+    const requestedPath = path.resolve(worktreePath);
     const entries = list({ repositoryRoot });
-    const entry = inspect({ repositoryRoot, worktreePath });
+    const symlink = Boolean(lstatSync(requestedPath, { throwIfNoEntry: false })?.isSymbolicLink());
+    const target = canonical(requestedPath);
+    const found = symlink ? null : entries.find((e) => canonical(e.path) === target) ?? null;
+    const entry = found && existsSync(found.path) ? inspect({ repositoryRoot, worktreePath: found.path }) : null;
     const blockers = [];
-    if (!entry) blockers.push('NOT_A_WORKTREE');
+    if (symlink) blockers.push('PATH_SYMLINK');
+    else if (!entry) blockers.push('NOT_A_WORKTREE');
     else {
-      if (entries[0] && canonical(entries[0].path) === canonical(entry.path)) blockers.push('MAIN_CHECKOUT');
+      if (entries[0] && canonical(entries[0].path) === target) blockers.push('MAIN_CHECKOUT');
+      if (entries.some((e) => canonical(e.path) !== target && isWithin(target, canonical(e.path)))) blockers.push('NESTED_WORKTREE');
       if (expectedBranch && entry.branch !== expectedBranch) blockers.push('BRANCH_MISMATCH');
+      if (expectedHeadSha && entry.head !== expectedHeadSha) blockers.push('HEAD_MISMATCH');
       if (entry.dirty) blockers.push('DIRTY');
       if (entry.locked) blockers.push('LOCKED');
       // .issue/ 는 gitignore 대상이라 dirty 로 잡히지 않는데 git worktree remove 는 --force 없이도 지운다.
-      if (existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
+      if (!allowIssueData && existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
       // detached 워크트리는 Native Git 영역이다(설계 14.10). Worktrunk 는 브랜치 이름으로만 지운다.
       if (provider === PROVIDER_WORKTRUNK && !entry.branch) blockers.push('DETACHED_UNSUPPORTED');
     }
     return {
       provider,
       repositoryRoot,
-      worktreePath: entry?.path ?? worktreePath,
+      requestedPath,
+      worktreePath: entry?.path ?? requestedPath,
       branch: entry?.branch ?? null,
       headSha: entry?.head ?? null,
+      dirty: entry?.dirty ?? null,
+      locked: entry?.locked ?? null,
+      contentTree: entry ? contentTree(entry.path) : null,
+      ignoredFiles: entry ? ignoredFiles(entry.path) : [],
       preserveBranch,
+      discardIssueData: allowIssueData,
       blockers,
     };
   };
 }
 
 /**
- * 깨끗하고 `.issue/` 자료가 없는 워크트리만 지운다. force 제거·prune 은 쓰지 않는다. `drop(plan)` 만 Provider 마다 다르다.
+ * 실행 직전에 대상과 미커밋 상태를 다시 확인한다. 승인된 Native Git force 만 DIRTY·LOCKED 를 넘길 수 있다.
  * 브랜치는 워크트리 제거와 분리된 단계로, preserveBranch 가 false 일 때만 `git branch -d` 로 지운다.
  * preserveBranch 면 제거 뒤에도 브랜치가 남아 있어야 성공이다.
  */
 function removeWith(provider, drop) {
-  return (plan) => {
+  return (plan, { force = false } = {}) => {
+    const allowForce = provider === PROVIDER_NATIVE && force;
     const { repositoryRoot: root, worktreePath, branch, preserveBranch } = plan;
     const result = (fields) => ({
       provider,
       worktreeRemoved: false,
       branchDeleted: false,
+      remainingFiles: [],
       verified: false,
       status: 'failed',
       errorCode: null,
@@ -317,17 +391,34 @@ function removeWith(provider, drop) {
       warnings: [],
       ...fields,
     });
-    if (plan.blockers.length) return result({ errorCode: plan.blockers[0], detail: plan.blockers.join(',') });
+    const blocking = (blockers) => blockers.filter((code) => !allowForce || !FORCE_OVERRIDABLE.includes(code));
+    const initialBlockers = blocking(plan.blockers);
+    if (initialBlockers.length) return result({ errorCode: initialBlockers[0], detail: plan.blockers.join(',') });
 
-    const failure = drop(plan);
-    const gone = () => !inspect({ repositoryRoot: root, worktreePath }) && !existsSync(worktreePath);
+    const now = planRemoveWith(provider)({
+      repositoryRoot: root, worktreePath: plan.requestedPath, expectedBranch: branch, expectedHeadSha: plan.headSha,
+      discardIssueData: plan.discardIssueData,
+    });
+    const changed = blocking(now.blockers).length || now.worktreePath !== worktreePath || now.branch !== branch
+      || now.headSha !== plan.headSha || now.dirty !== plan.dirty || now.locked !== plan.locked
+      || !plan.contentTree || now.contentTree !== plan.contentTree;
+    if (changed) {
+      return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
+    }
+
+    const failure = drop(plan, { force: allowForce });
+    const gone = () => !findEntry(root, worktreePath) && !occupied(worktreePath);
     const branchLost = () => Boolean(branch) && !refExists(root, `refs/heads/${branch}`);
     if (failure) {
       // 실패해도 일부가 바뀌었을 수 있다. 등록·경로·브랜치가 실행 전 그대로일 때만 복구가 필요 없다.
       // 시간 초과는 멈춘 뒤에도 하위 git 이 상태를 바꿀 수 있어 확정할 수 없다.
+      const after = findEntry(root, worktreePath);
       const untouched = failure.errorCode !== 'PROVIDER_TIMEOUT'
-        && Boolean(findEntry(root, worktreePath)) && existsSync(worktreePath) && !branchLost();
-      return result({ ...failure, worktreeRemoved: gone(), recoveryRequired: !untouched });
+        && after?.branch === branch && after?.head === plan.headSha && after?.locked === plan.locked
+        && occupied(worktreePath) && !branchLost() && contentTree(worktreePath) === plan.contentTree;
+      return result({
+        ...failure, worktreeRemoved: gone(), remainingFiles: remainingFiles(worktreePath), recoveryRequired: !untouched,
+      });
     }
 
     const warnings = [];
@@ -344,6 +435,7 @@ function removeWith(provider, drop) {
     return result({
       worktreeRemoved: removed,
       branchDeleted,
+      remainingFiles: remainingFiles(worktreePath),
       verified,
       status: verified ? 'ok' : 'failed',
       errorCode: verified ? null : 'POSTCONDITION_FAILED',
@@ -354,8 +446,12 @@ function removeWith(provider, drop) {
   };
 }
 
-function nativeDrop({ repositoryRoot: root, worktreePath }) {
-  const removed = git(['worktree', 'remove', worktreePath], { cwd: root });
+function nativeDrop({ repositoryRoot: root, worktreePath, dirty, locked }, { force }) {
+  // git 은 dirty 면 --force 한 번, 잠겼으면 두 번을 요구한다.
+  let forceFlags = [];
+  if (force && locked) forceFlags = ['--force', '--force'];
+  else if (force && dirty) forceFlags = ['--force'];
+  const removed = git(['worktree', 'remove', ...forceFlags, '--', worktreePath], { cwd: root });
   return removed.code === 0 ? null : { errorCode: 'REMOVE_FAILED', detail: removed.err || removed.out };
 }
 
