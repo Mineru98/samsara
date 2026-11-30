@@ -38,7 +38,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   git, fail, parseArgs, repoRoot, currentBranch, isLinkedWorktree, detectBase,
-  evidenceKey, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
+  evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout,
 } from './issue-common.mjs';
 import { createTracker, gitHost, evidenceUrls, setTrackerStatus } from './issue-tracker.mjs';
@@ -62,19 +62,6 @@ const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report
   --mirrorRef <ref>  urls 에서 쓸 미러 ref
   --ref <ref>        pure-tree 기준 ref
   --remove           pure-tree 정리`;
-
-/** before/after 각각에 파일이 있는지 — 증거 완결성 판단의 근거 */
-function evidenceSummary(root, key) {
-  const files = listEvidence(root, key);
-  const phase = (p) => (p.includes('/before/') ? 'before' : p.includes('/after/') ? 'after' : 'other');
-  return {
-    total: files.length,
-    before: files.filter((f) => phase(f) === 'before').length,
-    after: files.filter((f) => phase(f) === 'after').length,
-    hasComment: files.some((f) => f.endsWith('/comment.md')),
-    files,
-  };
-}
 
 /** 로컬 증거가 원격 기본/폴백 브랜치에 같은 blob으로 게시됐는지 확인한다. */
 function evidencePublication(root, key, base, evidence) {
@@ -147,7 +134,7 @@ function cmdContext(args) {
     evidenceDir: evidenceRel(root, key),
     evidence,
     // 증거가 부족하면 issue-end 는 PR 로 넘어가지 않고 재캡처부터 해야 한다.
-    evidenceComplete: evidence.before > 0 && evidence.after > 0,
+    evidenceComplete: evidence.complete,
     // issue-start가 게시한 증거와 로컬 증거가 같아야 승인 뒤 PR로 바로 넘어갈 수 있다.
     evidencePublished: publication.published,
     evidencePublishedRef: publication.ref,
@@ -348,15 +335,11 @@ function cmdPureTree(args) {
 
 function endOntologyGuard(root, args) {
   const { key, issue } = evidenceKey(args, currentBranch(root));
-  const evidence = evidenceSummary(root, key);
-  const before = evidence.before > 0;
-  const after = evidence.after > 0;
   return gateAction('end', {
     gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
     trackerAuth: createTracker(root).auth().ok,
     issueExists: Boolean(issue),
-    // issue-merge 와 같은 규칙: 문서·설정 이슈는 캡처 없이 comment.md 만으로 증거를 갖춘다.
-    evidenceComplete: (before && after) || (!before && !after && evidence.hasComment),
+    evidenceComplete: evidenceSummary(root, key).complete,
   });
 }
 
