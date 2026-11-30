@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 244,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b5b4b4ef89fb8a92315b897a7b83ba664150b1db",
+  "reviewedSha": "d10bef3adfd956b3c5da0b7214838352b47504c6",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 688,
+      "end_line": 688,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "부정 전방탐색 `(?![\\w-]|\\.[\\w-])` 는 '문장 끝 마침표·`...`(compare 구분자)는 경계로 보고, `.y` 처럼 이어지는 문자는 다른 브랜치명으로 본다'는 의도를 담고 있지만 설명 주석이 없다. 다음 수정자가 `[\\w.-]` 로 되돌려 #244 회귀를 만들기 쉬우므로 한 줄 주석을 권한다. 동작 자체는 테스트(compare/<브랜치>...main, .../<브랜치>., tree/feat/185-x.y 비매칭)로 확인됨."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 742,
+      "end_line": 742,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`'evidence/issue-'` 접두어 판정이 cmdCleanup(742행)과 remoteBranchFacts(674행)에 문자열 리터럴로 중복된다. 이번 변경으로 로컬 삭제 경로가 `branch` 를 쓰게 되어 두 판정이 같은 값을 보게 됐으니, 작은 헬퍼(isEvidenceBranch 등)로 묶으면 한쪽만 바뀌는 불일치를 막을 수 있다."
+    }
+  ]
+}
