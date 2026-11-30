@@ -1,0 +1,6 @@
+# PATH 에 pwsh 7.4.6 을 둔 전체 테스트 (69b0aea)
+node --test tools/shared/*.test.mjs skills/*/scripts/*.test.mjs hooks/*.test.mjs scripts/*.test.mjs
+ℹ tests 531
+ℹ pass 531
+ℹ fail 0
+ℹ skipped 0

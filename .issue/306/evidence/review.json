@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "issue": 306,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "949d93b984885f2dadfd4bb572e5111057c42752",
+  "reviewedSha": "69b0aeab895729e2934be0ee798f581c29e46e36",
+  "coverage": {
+    "total_files": 27,
+    "reviewed_files": 13,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 196,
+      "end_line": 196,
+      "category": "bug",
+      "severity": "low",
+      "content": "설정 파일·설정 폴더 링크 루프는 이번 변경으로 모든 모드(status/detect/config get·set/plan/install)에서 SETTINGS_SYMLINK_LOOP 로 끝나는 것을 직접 재현해 확인했다. 다만 그 아래의 lock 폴더 ~/.issue/locks 자체가 순환 링크이면 write 경로(config set 등)에서 _acquire_lock 의 LOCK_PATH.parent.mkdir(parents=True, exist_ok=True) 가 FileExistsError 원시 traceback 으로 끝난다(재현: ~/.issue/locks -> x, x -> y, y -> x 후 `gh_env.py config set terminals x`). 같은 상황에서 node(hooks/check-cli.mjs)는 traceback 없이 '쓸 수 없어 기록하지 않았습니다' 로 끝난다. 이번 변경 전부터 있던 동작이고 이슈의 6개 항목(설정 파일/폴더 루프) 범위 밖이라 우선순위는 낮지만, _check_symlink_loop(LOCK_PATH.parent) 를 함께 보거나 mkdir 실패를 한 줄 오류로 바꾸면 python 경로도 node 와 같아진다."
+    }
+  ]
+}

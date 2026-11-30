@@ -1,0 +1,38 @@
+
+## 1. gh_env.py — 죽은 회수자가 남긴 claim
+exit=0 elapsed=51ms
+  남은 파일: (없음)
+
+## 2. check-cli — 해제 단계 LOCK_NOT_OWNER
+exit=0 elapsed=165ms
+  ! 점검 결과는 /tmp/repro-306-AcVksX/check-cli/.issue/settings.json 의 cli 키에 기록했지만, 기록하는 동안 설정 lock(/tmp/repro-306-AcVksX/check-cli/.issue/locks/global-user-settings.lock) 이 다른 프로세스에 의해 …
+  settings.json 에 cli 키 저장됨: true
+
+## 3. detectBase — 해제 단계 LOCK_NOT_OWNER
+exit=0 elapsed=45ms
+  BASE=main
+  ! 기준 브랜치 main 를 /tmp/repro-306-AcVksX/detect/.issue/settings.json 에 기록했지만, 기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었습니다: LOCK_NOT_OWNER: shared-settings (/tmp/repro-306-AcVksX/detect…
+  .issue/settings.json 에 baseBranch 저장됨: main
+
+## 4. gh-env.sh — ln 이 권한 문제로 실패
+exit=0 elapsed=10ms
+  ! 설정 파일을 만들지 못했다: /tmp/repro-306-AcVksX/sh-fallback/.issue/settings.json (ln: failed to create hard link '/tmp/repro-306-AcVksX/sh-fallback/.issue/settings.json': Operation not per…
+  설정 파일 존재: false
+
+## 5. issue-end context — 손상 설정
+exit=1 elapsed=31ms
+  ✗ SETTINGS_CORRUPT: /tmp/repro-306-AcVksX/end-corrupt/.issue/settings.json — JSON 이 아니다(Expected property name or '}' in JSON at position 2 (line 1 column 3)). 원본은 그대로 두었다. 고치거나 지운…
+
+## 6. bare 주 저장소 — issue-start worktree 기준 출처
+exit=5 elapsed=108ms
+    기준 출처: /tmp/repro-306-AcVksX/bare.git/samsara/settings.json git.baseBranch (기록 시각 2026-11-01T00:00:00Z)
+  실제 설정 파일: /tmp/repro-306-AcVksX/bare.git/samsara/settings.json
+
+## 7. issue-merge ci --set — 기록 실패 안내
+exit=1 elapsed=40ms
+  ! .issue/settings.json 이 .gitignore 에 걸리지 않아 설정을 기록하지 않습니다.
+  ERROR: /tmp/repro-306-AcVksX/merge-ci/.issue/settings.json 에 기록하지 못했습니다.
+
+## 8. 설정 링크 루프 — issue-start base
+exit=1 elapsed=49ms
+  ✗ SETTINGS_SYMLINK_LOOP: /tmp/repro-306-AcVksX/eloop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
