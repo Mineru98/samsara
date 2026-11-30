@@ -289,7 +289,7 @@ function cmdPreflight(args) {
     console.log(JSON.stringify({
       branch: args.branch, onto, ...fb, commit: null, via: 'worktree',
       mergeTreeError: r.err || r.out || null,
-      report: conflictReport(root, oid, fb.conflicts, cumulative),
+      report: conflictReport(root, oid, { ...fb, via: 'worktree' }, cumulative),
     }, null, 2));
     if (!fb.clean) process.exitCode = 1;
     return;
@@ -297,7 +297,7 @@ function cmdPreflight(args) {
 
   const conflicts = paths.filter(Boolean).map((p) => ({ path: p, kind: conflictKind(p) }));
   const clean = r.code === 0;
-  const report = conflictReport(root, oid, conflicts, cumulative);
+  const report = conflictReport(root, oid, { clean, conflicts, via: 'merge-tree' }, cumulative);
 
   // 다음 회차가 이어 볼 수 있도록 결과 트리를 커밋으로 감싼다. 어떤 ref 도 움직이지 않는다.
   let chain = null;
@@ -367,7 +367,7 @@ function finding(level, classification, fields) {
  * 의미적 위험과 검증은 분석하지 않았으므로 unknown 이다. merge 가 깨끗해도 none-detected 로 올리지 않는다.
  * 겹침은 충돌이 아니므로 potential 까지만 간다. confirmed 는 merge-tree 가 낸 충돌에만 붙는다.
  */
-function conflictReport(root, oid, conflicts, cumulative) {
+function conflictReport(root, oid, { clean, conflicts, via }, cumulative) {
   const mb = git(['merge-base', oid.onto, oid.branch], { cwd: root });
   const baseSha = mb.code === 0 ? mb.out : null;
   const changed = (tip) => git(['diff', '--name-only', '--no-renames', baseSha, tip], { cwd: root })
@@ -375,15 +375,19 @@ function conflictReport(root, oid, conflicts, cumulative) {
   const changedFiles = baseSha ? changed(oid.branch) : null;
   const ontoFiles = baseSha ? new Set(changed(oid.onto)) : null;
   const overlappingFiles = baseSha ? changedFiles.filter((p) => ontoFiles.has(p)) : null;
-  const simulation = `git merge-tree ${oid.onto} ${oid.branch}${cumulative ? ' (누적 시뮬레이션)' : ''}`;
+  const tool = via === 'merge-tree' ? 'git merge-tree' : '시험 워크트리 git merge --no-commit';
+  const simulation = `${tool} ${oid.onto} ${oid.branch}${cumulative ? ' (누적 시뮬레이션)' : ''}`;
   const conflicted = new Set(conflicts.map((c) => c.path));
 
   const findings = conflicts.map((c) => finding('git-conflict', 'confirmed', {
     path: c.path, conflictType: c.kind, confidence: 'high', source: 'git',
     supportingEvidence: [`${simulation}: 충돌`],
   }));
-  if (conflicts.length === 0) {
+  if (clean) {
     findings.push(finding('git-conflict', 'none-detected', { source: 'git', supportingEvidence: [`${simulation}: 깨끗함`] }));
+  } else if (conflicts.length === 0) {
+    // 충돌 파일 없이 실패한 merge 는 비교 자체를 못 한 것이다. 깨끗하다고 보고하면 거짓 안심이 된다.
+    findings.push(finding('git-conflict', 'unknown', { supportingEvidence: [`${simulation}: 충돌 파일 없이 실패함`] }));
   }
   if (!baseSha) {
     findings.push(finding('file-overlap', 'unknown', { supportingEvidence: ['공통 조상을 찾지 못해 변경 파일을 비교하지 못함'] }));

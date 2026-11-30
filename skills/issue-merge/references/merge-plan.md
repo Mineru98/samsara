@@ -67,6 +67,7 @@ cumulative      onto 가 origin/<base> 가 아니면 true. 누적 시뮬레이�
 ```
 
 - 겹친 파일은 충돌로 확정되지 않으면 `potential` 이다. `confirmed` 로 올리지 않는다.
+- 시험 merge 가 충돌 파일 없이 실패했거나(공통 조상 없음 등) merge-base 를 못 찾으면 그 단계는 `unknown` 이다. 비교하지 못한 것을 `none-detected` 로 적지 않는다.
 - preflight 는 의미·검증 단계를 분석하지 않는다. 그래서 merge 가 깨끗해도 보고 전체 `classification` 은 `none-detected` 가 아니라 `unknown` 이다. 이 값은 분석 에이전트와 통합 테스트가 채운다.
 - 에이전트의 추정(`source: "inference"`)은 `potential`·`none-detected` 까지만 쓴다. 확정은 Git 과 실제로 돌린 검사만 한다.
 - 보고 전체 `classification` 은 `confirmed` > `potential` > `unknown` > `none-detected` 순으로 가장 무거운 항목 값이다.

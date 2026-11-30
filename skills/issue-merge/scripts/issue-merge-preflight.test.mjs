@@ -124,3 +124,24 @@ test('충돌·겹침이 없어도 분석하지 않은 의미·검증 단계는 u
   assert.equal(out.report.classification, 'unknown');
   assertInvariants(out);
 });
+
+test('두 브랜치를 비교하지 못하면 Git 충돌 단계는 none-detected 가 아니라 unknown 이다', (t) => {
+  const { root, cleanup } = setup();
+  t.after(cleanup);
+  sh(root, 'git', 'checkout', '-q', '--orphan', 'feat/5-orphan');
+  writeFileSync(path.join(root, 'text.js'), 'x = 9\n');
+  sh(root, 'git', 'add', '-A');
+  sh(root, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'orphan');
+  sh(root, 'git', 'checkout', '-q', 'main');
+  const r = spawnSync('node', [SCRIPT, 'preflight', '--branch', 'feat/5-orphan'], { cwd: root, encoding: 'utf8' });
+  const out = JSON.parse(r.stdout);
+
+  assert.equal(r.status, 1);
+  assert.equal(out.clean, false);
+  assert.equal(out.via, 'worktree');
+  assert.deepEqual(at(out, 'git-conflict', null).map((f) => f.classification), ['unknown']);
+  assert.deepEqual(at(out, 'file-overlap', null).map((f) => f.classification), ['unknown']);
+  assert.match(at(out, 'git-conflict', null)[0].supportingEvidence.join(' '), /시험 워크트리/);
+  assert.ok(out.report.findings.every((f) => f.classification !== 'none-detected'));
+  assertInvariants(out);
+});
