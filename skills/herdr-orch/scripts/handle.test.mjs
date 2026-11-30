@@ -257,6 +257,19 @@ for (const [name, edit, opts] of LOW_250) {
   });
 }
 
+test('batch approval: question merges more PRs than MERGE-BATCH lists → NEEDS', () => {
+  const f = fixture();
+  const rows = okRows(f);
+  const table = [...rows, { pr: 103, sha: 'abcdef1', critic: 'block' }];
+  assertNeeds(run(f, batchScreen(rows, { count: 3, table })), /PR 2줄 ≠ 질문 3개/);
+});
+
+test('batch approval: question count missing → NEEDS', () => {
+  const f = fixture();
+  const screen = batchScreen(okRows(f)).replace('head 로 2개를', 'head 로 모두');
+  assertNeeds(run(f, screen), /PR 2줄 ≠ 질문 \?개/);
+});
+
 test('batch approval: the same PR listed twice → NEEDS', () => {
   const f = fixture();
   const rows = okRows(f);

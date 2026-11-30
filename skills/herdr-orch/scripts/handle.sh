@@ -9,9 +9,10 @@ H=$(cd "$(dirname "$0")" && pwd)
 
 # Same checks as SKILL.md "issue-merge 6단계 일괄 승인". Prints the first mismatch, nothing when all pass.
 # Reads only the MERGE-BATCH lines (issue-merge verify-and-close.md 1절); free text and the table are ignored.
+# The question's "head 로 N개" is the scope 전부 승인 merges, so the pr= lines must number exactly N.
 # merge_issues come from the agent name merge-<N>-<M>.
 batch_mismatch() {
-  local a=$1 scr=$2 issues rows seen=" " prs=" " pr sha pf ci cr v iss wt whead dirty
+  local a=$1 scr=$2 issues rows want n seen=" " prs=" " pr sha pf ci cr v iss wt whead dirty
   issues=" $(echo "$a" | grep -oE '[0-9]+' | tr '\n' ' ')"
   rows=$(echo "$scr" | awk '
     index($0, "MERGE-BATCH") == 0 { next }
@@ -29,6 +30,9 @@ batch_mismatch() {
       else if (out == "") print "!PR 줄(MERGE-BATCH pr=) 없음"
       else printf "%s", out }')
   case "$rows" in "!"*) echo "${rows#!}"; return;; esac
+  want=$(echo "$scr" | grep -oE "head 로 [0-9]+개" | tail -1 | tr -dc 0-9)
+  n=$(echo "$rows" | grep -c .)
+  [ -n "$want" ] && [ "$n" = "$want" ] || { echo "MERGE-BATCH PR ${n}줄 ≠ 질문 ${want:-?}개"; return; }
   while read -r pr sha pf ci cr <&3; do
     case "$prs" in *" $pr "*) echo "PR #$pr 가 MERGE-BATCH 에 두 번 있음"; return;; esac; prs="$prs$pr "
     for _ in 1 2 3 4 5 6; do v=$(gh pr view "$pr" --json headRefOid,mergeable,mergeStateStatus,headRefName -q '"\(.headRefOid) \(.mergeable) \(.mergeStateStatus) \(.headRefName)"'); case "$v" in *UNKNOWN*) sleep 5;; *) break;; esac; done
