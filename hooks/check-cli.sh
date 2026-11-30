@@ -18,20 +18,31 @@ if [ "$major" -ge 18 ]; then
   exit "$status"
 fi
 
-echo "[samsara] 세션 시작 CLI 점검: Node.js 18 이상이 필요합니다. 설치는 자동으로 실행하지 않았습니다."
-echo ""
-if [ "$major" -gt 0 ]; then
-  echo "✗ node v$major: 최소 18 이상이 필요합니다 (필수)"
+guide() {
+  echo "[samsara] 세션 시작 CLI 점검: Node.js 18 이상이 필요합니다. 설치는 자동으로 실행하지 않았습니다."
+  echo ""
+  if [ "$major" -gt 0 ]; then
+    echo "✗ node v$major: 최소 18 이상이 필요합니다 (필수)"
+  else
+    echo "✗ node: 설치되어 있지 않습니다 (필수)"
+  fi
+  case "$(uname -s 2>/dev/null)" in
+    Darwin) echo "  brew install node" ;;
+    MINGW* | MSYS* | CYGWIN*) echo "  winget install --id OpenJS.NodeJS.LTS -e --source winget" ;;
+    *) echo "  https://nodejs.org/en/download 에서 LTS 를 설치합니다. 배포판 저장소의 node 는 18 미만일 수 있습니다." ;;
+  esac
+  echo ""
+  echo "node 가 없어 다른 CLI 점검과 ~/.issue/settings.json 기록은 건너뛰었습니다."
+}
+
+# check-cli.mjs 와 같이, Claude Code·Codex hook 이면 사용자 화면에 보이도록 systemMessage JSON 으로 낸다.
+# guide 문구에는 따옴표·역슬래시가 없으므로 줄바꿈만 이스케이프한다.
+if [ -n "$CLAUDE_PLUGIN_ROOT" ] && [ -z "$GROK_HOOK_EVENT" ]; then
+  text=$(guide | awk '{ printf "%s%s", sep, $0; sep = "\\n" }')
+  printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$text" "$text"
 else
-  echo "✗ node: 설치되어 있지 않습니다 (필수)"
+  guide
 fi
-case "$(uname -s 2>/dev/null)" in
-  Darwin) echo "  brew install node" ;;
-  MINGW* | MSYS* | CYGWIN*) echo "  winget install --id OpenJS.NodeJS.LTS -e --source winget" ;;
-  *) echo "  https://nodejs.org/en/download 에서 LTS 를 설치합니다. 배포판 저장소의 node 는 18 미만일 수 있습니다." ;;
-esac
-echo ""
-echo "node 가 없어 다른 CLI 점검과 ~/.issue/settings.json 기록은 건너뛰었습니다."
 if [ -n "$GROK_HOOK_EVENT" ]; then
   echo "[samsara] CLI 점검: node 18 이상 필요. 설치 안내는 sh \"$DIR/check-cli.sh\" 를 직접 실행해 확인하세요" >&2
   exit 1

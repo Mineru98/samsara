@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -34,7 +34,7 @@ function fixture(t, { tools = HEALTHY, settings = {}, attach = true, node = true
     chmodSync(file, 0o755);
   }
   if (node) symlinkSync(process.execPath, path.join(bin, 'node'));
-  for (const util of ['dirname', 'uname']) {
+  for (const util of ['dirname', 'uname', 'awk']) {
     const found = spawnSync('/bin/sh', ['-c', `command -v ${util}`], { encoding: 'utf8' }).stdout.trim();
     symlinkSync(found, path.join(bin, util));
   }
@@ -58,7 +58,7 @@ function fixture(t, { tools = HEALTHY, settings = {}, attach = true, node = true
     return { ...res, elapsed: Date.now() - started };
   };
   const read = () => JSON.parse(readFileSync(settingsPath, 'utf8'));
-  return { runHook, read, settingsPath, bin };
+  return { runHook, read, settingsPath, bin, home, root };
 }
 
 test('정상: 모든 CLI 가 있으면 출력 없이 끝나고 결과와 기존 키가 남는다', (t) => {
@@ -152,6 +152,149 @@ test('응답하지 않는 CLI 가 있어도 hook 은 제한 시간 안에 끝난
   assert.equal(res.status, 0);
   assert.ok(res.elapsed < 10_000, `elapsed ${res.elapsed}ms`);
   assert.equal(read().cli.herdr.version, null);
+  assert.equal(read().cli.herdr.status, 'unknown');
+});
+
+test('버전을 알 수 없는 CLI 는 unknown 으로 기록하고 설치 가이드는 내지 않는다', (t) => {
+  const { runHook, read } = fixture(t, { tools: { ...HEALTHY, ocr: '#!/bin/sh\nexit 1\n' } });
+  const res = runHook();
+  assert.equal(res.status, 0);
+  assert.equal(res.stdout, '');
+  const { ocr } = read().cli;
+  assert.equal(ocr.status, 'unknown');
+  assert.equal(ocr.version, null);
+  assert.ok(ocr.path.endsWith('/ocr'), ocr.path);
+});
+
+test('미설치: herdr·ocr 가 없으면 기능별 가이드를 내고 필수 CLI 는 안내하지 않는다', (t) => {
+  const { herdr: _herdr, ocr: _ocr, ...rest } = HEALTHY;
+  const { runHook, read } = fixture(t, { tools: rest });
+  const res = runHook();
+  assert.equal(res.status, 0);
+  assert.match(res.stdout, /✗ herdr: 설치되어 있지 않습니다 \(기능별: herdr-orch·issue-watch\)/);
+  assert.match(res.stdout, /curl -fsSL https:\/\/herdr\.dev\/install\.sh \| sh/);
+  assert.match(res.stdout, /✗ ocr: 설치되어 있지 않습니다 \(기능별: issue-review 코드 리뷰\)/);
+  assert.match(res.stdout, /npm install -g @alibaba-group\/open-code-review/);
+  assert.doesNotMatch(res.stdout, /✗ (git|gh|gh-attach|node)\b/);
+  assert.equal(read().cli.herdr.status, 'missing');
+  assert.equal(read().cli.ocr.status, 'missing');
+});
+
+test('미설치: gh 는 있고 gh-attach 만 없으면 확장 설치 가이드만 낸다', (t) => {
+  const { runHook, read } = fixture(t, { attach: false });
+  const res = runHook();
+  assert.equal(res.status, 0);
+  assert.match(res.stdout, /✗ gh-attach: 설치되어 있지 않습니다 \(기능별: private 저장소 증거 이미지 업로드\)/);
+  assert.match(res.stdout, /gh extension install sudosubin\/gh-attach/);
+  assert.equal(res.stdout.match(/^✗/gm).length, 1);
+  assert.equal(read().cli['gh-attach'].status, 'missing');
+});
+
+test('wt 가 없고 provider 가 auto 면 wt 설치 가이드를 낸다', (t) => {
+  const { runHook, read } = fixture(t, { settings: { git: { provider: 'auto' } } });
+  const res = runHook();
+  assert.match(res.stdout, /✗ wt: 설치되어 있지 않습니다/);
+  assert.match(res.stdout, /cargo install worktrunk/);
+  assert.equal(read().cli.wt.status, 'missing');
+});
+
+const WINDOWS = { platform: { os: 'windows', family: 'windows', arch: 'x64' }, packageManagers: ['winget'], git: { provider: 'worktrunk' } };
+
+test('Windows: Worktrunk 가 git-wt 로 설치돼 있으면 wt 설치로 기록하고 안내하지 않는다', (t) => {
+  const { runHook, read } = fixture(t, { tools: { ...HEALTHY, 'git-wt': 'wt 0.9.0' }, settings: WINDOWS });
+  const res = runHook();
+  assert.equal(res.status, 0);
+  assert.equal(res.stdout, '');
+  const { wt } = read().cli;
+  assert.equal(wt.status, 'ok');
+  assert.equal(wt.version, '0.9.0');
+  assert.ok(wt.path.endsWith('/git-wt'), wt.path);
+});
+
+test('Windows: wt 이름의 실행 파일(Windows Terminal)만 있으면 Worktrunk 미설치로 본다', (t) => {
+  const { runHook, read } = fixture(t, { tools: { ...HEALTHY, wt: 'Windows Terminal 1.21' }, settings: WINDOWS });
+  const res = runHook();
+  assert.match(res.stdout, /✗ wt: 설치되어 있지 않습니다/);
+  assert.match(res.stdout, /winget install max-sixty\.worktrunk/);
+  assert.equal(read().cli.wt.status, 'missing');
+});
+
+test('gh-attach: gh 처럼 XDG_DATA_HOME 의 gh 폴더에서 찾고 gh 가 읽지 않는 GH_DATA_DIR 는 무시한다', (t) => {
+  const { runHook, read, home, root } = fixture(t);
+  const xdg = path.join(root, 'xdg');
+  renameSync(path.join(home, '.local', 'share'), xdg);
+
+  assert.equal(runHook({ XDG_DATA_HOME: xdg }).stdout, '');
+  assert.equal(read().cli['gh-attach'].path, path.join(xdg, 'gh', 'extensions', 'gh-attach'));
+
+  const res = runHook({ GH_DATA_DIR: path.join(xdg, 'gh') });
+  assert.match(res.stdout, /✗ gh-attach: 설치되어 있지 않습니다/);
+  assert.equal(read().cli['gh-attach'].status, 'missing');
+});
+
+test('설정 폴더가 읽기 전용이어도 가이드를 내고 경고 한 줄을 남긴 뒤 exit 0 으로 끝난다', (t) => {
+  const { gh: _gh, ...rest } = HEALTHY;
+  const { runHook, settingsPath, home } = fixture(t, { tools: rest, attach: false });
+  const dir = path.join(home, '.issue');
+  const before = readFileSync(settingsPath, 'utf8');
+  chmodSync(dir, 0o555);
+  const res = runHook();
+  chmodSync(dir, 0o755);
+  assert.equal(res.status, 0);
+  assert.equal(res.stderr, '');
+  assert.match(res.stdout, /✗ gh: 설치되어 있지 않습니다 \(필수\)/);
+  assert.match(res.stdout, /sudo apt update && sudo apt install gh -y/);
+  assert.equal(res.stdout.match(/^! .*쓸 수 없어 점검 결과를 기록하지 않았습니다\.$/gm).length, 1);
+  assert.doesNotMatch(res.stdout, /기록했습니다/);
+  assert.equal(readFileSync(settingsPath, 'utf8'), before);
+  assert.deepEqual(readdirSync(dir), ['settings.json']);
+});
+
+test('설정 폴더를 만들 수 없어도 모든 CLI 가 정상이면 경고 한 줄만 낸다', (t) => {
+  const { runHook, home } = fixture(t);
+  rmSync(path.join(home, '.issue'), { recursive: true });
+  chmodSync(home, 0o555);
+  const res = runHook();
+  chmodSync(home, 0o755);
+  assert.equal(res.status, 0);
+  assert.equal(res.stdout.trim().split('\n').length, 1);
+  assert.match(res.stdout, /^! .*쓸 수 없어 점검 결과를 기록하지 않았습니다\.$/m);
+});
+
+const CLAUDE = { CLAUDE_PLUGIN_ROOT: '/plugins/samsara' };
+
+function hookJson(stdout) {
+  const out = JSON.parse(stdout);
+  assert.equal(out.hookSpecificOutput.hookEventName, 'SessionStart');
+  assert.equal(out.hookSpecificOutput.additionalContext, out.systemMessage);
+  return out.systemMessage;
+}
+
+test('Claude Code·Codex hook: 가이드를 사용자 화면용 systemMessage 와 모델 컨텍스트에 함께 담는다', (t) => {
+  const { gh: _gh, ...rest } = HEALTHY;
+  const { runHook } = fixture(t, { tools: rest, attach: false });
+  const res = runHook(CLAUDE);
+  assert.equal(res.status, 0);
+  const message = hookJson(res.stdout);
+  assert.match(message, /✗ gh: 설치되어 있지 않습니다 \(필수\)/);
+  assert.match(message, /sudo apt update && sudo apt install gh -y/);
+  assert.match(message, /cli 키에 기록했습니다/);
+});
+
+test('Claude Code·Codex hook: 모든 CLI 가 정상이면 아무것도 출력하지 않는다', (t) => {
+  const { runHook } = fixture(t);
+  const res = runHook(CLAUDE);
+  assert.equal(res.status, 0);
+  assert.equal(res.stdout, '');
+});
+
+test('Claude Code·Codex hook: node 가 없으면 sh 진입점도 systemMessage 로 node 가이드를 낸다', (t) => {
+  const { runHook } = fixture(t, { node: false });
+  const res = runHook(CLAUDE);
+  assert.equal(res.status, 0);
+  const message = hookJson(res.stdout);
+  assert.match(message, /✗ node: 설치되어 있지 않습니다 \(필수\)/);
+  assert.match(message, /nodejs\.org/);
 });
 
 test('설정 파일 JSON 이 깨져 있으면 덮어쓰지 않는다', (t) => {
@@ -183,6 +326,19 @@ test('Grok: 필수 CLI 가 없거나 낮으면 첫 stderr 줄에 요약과 수�
   assert.ok(first.includes(`sh "${hook}"`), first);
   assert.ok(first.includes(settingsPath), first);
   assert.equal(read().cli.gh.status, 'missing');
+});
+
+test('Grok: 설정에 쓸 수 없으면 node 오류 대신 요약 줄에 기록 실패를 함께 알린다', (t) => {
+  const { gh: _gh, ...rest } = HEALTHY;
+  const { runHook, home } = fixture(t, { tools: rest, attach: false });
+  const dir = path.join(home, '.issue');
+  chmodSync(dir, 0o555);
+  const res = runHook({ ...GROK, ...CLAUDE });
+  chmodSync(dir, 0o755);
+  assert.equal(res.status, 1);
+  const [first] = res.stderr.split('\n');
+  assert.match(first, /^\[samsara\] CLI 점검: gh 미설치, settings\.json 에 쓸 수 없어 기록 못 함\./);
+  assert.doesNotMatch(res.stdout, /^\{/);
 });
 
 test('Grok: node 가 없으면 sh 진입점이 첫 stderr 줄로 알리고 exit 1 로 끝난다', (t) => {
