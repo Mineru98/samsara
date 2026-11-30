@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "issue": 234,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "561112d48c4f30980c84d92c4792d4a63000afb9",
+  "reviewedSha": "4f58bdc5158715f1e2da94356af1603f479ccd34",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.sh",
+      "start_line": 20,
+      "end_line": 23,
+      "category": "bug",
+      "severity": "medium",
+      "content": "ERR trap 이 21행 tab_id 파싱 뒤(23행)에 설치되므로, tab create 가 성공(exit 0)했지만 응답에서 tab_id 를 읽지 못하는 경우(JSON 아님, result.tab.tab_id 누락 등) 21행에서 set -e 로 종료되며 라벨 'watchdog <version>' 이 붙은 빈 tab 이 남습니다. 이후 호출은 15행에서 영구히 EXISTS 를 보고해 기준 (2)(3)이 깨집니다. 마찬가지로 herdr tab create 가 tab 을 만든 뒤 비정상 종료(타임아웃 등)하면 20행에서 trap 없이 종료됩니다. 'tab 생성 이후 모든 실패 경로에서 정리' 는 22행 이후 경로에만 성립합니다. 보완안: 20행 이전에 라벨로 다시 조회해 닫는 trap(예: tab list 에서 LABEL 일치 tab close)을 설치하거나, T 파싱 실패 시 라벨 조회로 폴백하십시오. 4f58bdc 커밋 제목('응답 해석 실패 시에도')과 달리 pane_id 해석 실패만 덮습니다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.sh",
+      "start_line": 23,
+      "end_line": 26,
+      "category": "bug",
+      "severity": "low",
+      "content": "정리는 ERR trap 만 사용하므로 tab 생성(20행)과 pane run(26행) 사이에 SIGINT/SIGTERM/SIGHUP 으로 스크립트가 끊기면 빈 라벨 tab 이 남아 이후 EXISTS 고착이 생깁니다. 창이 짧아 실사용 위험은 낮지만 'trap ... ERR INT TERM HUP' 혹은 EXIT trap + 성공 플래그로 막을 수 있습니다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.test.mjs",
+      "start_line": 70,
+      "end_line": 80,
+      "category": "test",
+      "severity": "low",
+      "content": "정리 경로 테스트가 pane run 실패와 pane_id 누락 두 가지뿐입니다. pane rename 실패(25행, ERR 로 정리됨) 경로와 tab_id 파싱 실패(21행, 현재 정리 안 됨) 경로는 테스트가 없어 위 medium 항목이 테스트로 드러나지 않습니다. 또한 실패 시 stdout 에 STARTED 가 출력되지 않음도 단언하면 좋습니다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.sh",
+      "start_line": 14,
+      "end_line": 14,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(기존 수용 항목) agent rename 실패가 '|| true' 와 출력 버림으로 조용히 무시됩니다. 이름이 맞지 않으면 watchdog 이 orch 를 찾지 못해도 호출자는 알 수 없습니다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.sh",
+      "start_line": 15,
+      "end_line": 20,
+      "category": "bug",
+      "severity": "low",
+      "content": "(기존 수용 항목) tab list 조회와 tab create 사이에 잠금이 없어, 두 orchestrator 가 동시에 호출하면 같은 버전의 watchdog tab 이 두 개 생길 수 있습니다(check-then-create race)."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.sh",
+      "start_line": 10,
+      "end_line": 12,
+      "category": "other",
+      "severity": "low",
+      "content": "(기존 수용 항목) VER 가 X.Y.Z 형식인지 검증하지 않습니다. 라벨과 watchdog 인자에 그대로 쓰이므로 오타 버전이면 다른 라벨로 중복 tab 이 열릴 수 있습니다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.test.mjs",
+      "start_line": 22,
+      "end_line": 26,
+      "category": "test",
+      "severity": "low",
+      "content": "(기존 수용 항목) argv 헬퍼는 공백·따옴표·특수문자가 없는 값만 사용해 printf %q 인용 처리를 실제로 검증하지 못합니다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.test.mjs",
+      "start_line": 28,
+      "end_line": 43,
+      "category": "test",
+      "severity": "low",
+      "content": "(기존 수용 항목) mkdtempSync 로 만든 임시 디렉터리를 테스트 후 삭제하지 않습니다."
+    }
+  ]
+}

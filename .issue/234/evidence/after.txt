@@ -1,0 +1,37 @@
+# after — 4f58bdc
+## herdr-orch scripts
+codex-usage.py
+end-tab.sh
+handle.sh
+merge-candidates.py
+merge-launch.sh
+start-finish.sh
+start-tab.sh
+watch.sh
+watch-tab.sh
+watch-tab.test.mjs
+
+## node --test watch-tab.test.mjs
+✔ starts one watchdog tab with the batch arguments and exits the shell after it (83.388563ms)
+✔ reuses an open watchdog tab for the same version instead of opening another (18.022619ms)
+✔ a watchdog tab for another version does not block a new batch (82.362654ms)
+✔ closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS (64.82603ms)
+✔ closes the new tab when the create response has no pane id (69.423003ms)
+✔ missing arguments print usage and exit 2 (2.787074ms)
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+
+## node --test watchdog.test.mjs (회귀)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+
+## SKILL.md 변경
++### 감시 tab — 배치마다 하나 [검증: 실제 herdr 에서 STARTED · EXISTS · watchdog 종료 뒤 tab 소멸 실측 #234]
++버전 배치(`version:X.Y.Z`)를 시작하면 첫 이슈 tab 을 열기 전에 감시 tab 을 연다. 교체 오케스트레이터로 다시 시작했을 때도 같은 명령을 그대로 실행한다.
++```bash
++scripts/watch-tab.sh <X.Y.Z> orch-<XYZ> <처음 배치 이슈 N,M,...>   # → STARTED <tab> <pane> | EXISTS <tab>
++```
+-버전 배치를 사람 없이 끝까지 돌릴 때는 오케스트레이터와 별도 tab 에 `/issue-watch`(`skills/issue-watch/scripts/watchdog.sh --repo <저장소> --version <X.Y.Z> --orch <이 pane 의 agent 이름>`)를 띄워 이 pane 이 멈추거나 사라지는 경우를 감시한다.
++이 pane 이 멈추거나 사라지는 경우는 0 에서 연 감시 tab(`/issue-watch`)이 맡는다. 감시 결과는 `.issue/watchdog/status.txt` 로 읽는다.

@@ -1,0 +1,11 @@
+# 실제 herdr 실측 — 최종 커밋 4f58bdc, 가짜 버전 9.9.9 (실행 중인 watchdog 0.3.13 tab 은 건드리지 않음, HERDR_PANE_ID 비움)
+## 1차 실행 (배치 시작)
+STARTED wC:t1J wC:p1J
+## 2차 실행 (재시작·교체 스폰 상황)
+EXISTS wC:t1J
+## watchdog tab 목록
+['watchdog 0.3.13', 'watchdog 9.9.9']
+## 감시 tab 프로세스 인자
+bash ~/Documents/Github/samsara-issue-234/skills/issue-watch/scripts/watchdog.sh --repo ~/Documents/Github/samsara-issue-234 --version 9.9.9 --orch probe-orch-234 --workspace wC --issues 991,992
+## watchdog 종료 3초 뒤 watchdog tab 목록
+['watchdog 0.3.13']
