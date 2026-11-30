@@ -112,8 +112,11 @@ export function scopeBasis(root, issue) {
 
 const NEEDS_APPROVAL = new Set(['out-of-scope', 'unknown', 'sensitive', 'generated', 'configuration']);
 
-/** `{a,b}` 를 펼친다. 닫히지 않은 `{` 는 글자 그대로 둔다. */
-function expandBraces(glob) {
+/** 펼친 패턴이 이보다 많으면 펼치지 않고 글자 그대로 맞춘다. 선택지 수가 그룹마다 곱해지기 때문이다. */
+const MAX_EXPANDED = 256;
+
+/** `{a,b}` 를 `out` 에 펼친다. 닫히지 않은 `{` 는 글자 그대로 두고, MAX_EXPANDED 를 넘으면 멈춘다. */
+function expandBraces(glob, out) {
   let depth = 0;
   let open = -1;
   const commas = [];
@@ -124,13 +127,25 @@ function expandBraces(glob) {
       depth -= 1;
       if (depth === 0) {
         const cuts = [open, ...commas, i];
-        const head = glob.slice(0, open);
-        const tail = glob.slice(i + 1);
-        return cuts.slice(1).flatMap((cut, k) => expandBraces(head + glob.slice(cuts[k] + 1, cut) + tail));
+        for (let k = 1; k < cuts.length && out.length <= MAX_EXPANDED; k += 1) {
+          expandBraces(glob.slice(0, open) + glob.slice(cuts[k - 1] + 1, cuts[k]) + glob.slice(i + 1), out);
+        }
+        return out;
       }
     }
   }
-  return [glob];
+  out.push(glob);
+  return out;
+}
+
+const expandedGlobs = new Map();
+
+function globsOf(p) {
+  if (!expandedGlobs.has(p)) {
+    const globs = expandBraces(p, []);
+    expandedGlobs.set(p, (globs.length > MAX_EXPANDED ? [p] : globs).map((glob) => glob.split('/')));
+  }
+  return expandedGlobs.get(p);
 }
 
 /** 경로 조각 하나를 `*`·`?` 로 맞춘다. 마지막 `*` 로만 되돌아가므로 길이에 비례해 끝난다. */
@@ -164,15 +179,11 @@ function matchGlob(parts, segments) {
   return true;
 }
 
-/** 중괄호 그룹마다 펼친 수가 곱해지므로, 이보다 많으면 펼치지 않고 글자 그대로 맞춘다. */
-const MAX_BRACE_GROUPS = 8;
-
 /** 경로가 범위 항목 안에 있는지 본다. 항목은 파일·디렉터리 경로 또는 glob 이다. */
 function within(file, p) {
   if (!GLOB.test(p)) return file === p || file.startsWith(`${p}/`);
   const segments = file.split('/');
-  const globs = (p.match(/\{/g) ?? []).length > MAX_BRACE_GROUPS ? [p] : expandBraces(p);
-  return globs.some((glob) => matchGlob(glob.split('/'), segments));
+  return globsOf(p).some((parts) => matchGlob(parts, segments));
 }
 
 function isSensitivePath(file) {

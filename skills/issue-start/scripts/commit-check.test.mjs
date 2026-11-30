@@ -327,6 +327,10 @@ test('범위 glob 은 길고 별이 많아도 바로 끝나고, 닫히지 않은
 
   assert.equal(classifyPath('a'.repeat(60), basis(['*a*a*a*a*a*a*a*a*a*a*a*a*c'])).classification, 'out-of-scope');
   assert.equal(classifyPath('x'.repeat(40), basis(['{a,b}'.repeat(30)])).classification, 'out-of-scope');
+  const wide = `{${Array.from({ length: 30 }, (_, i) => `o${i}`).join(',')}}`;
+  assert.equal(classifyPath('x', basis([wide.repeat(8)])).classification, 'out-of-scope');
+  assert.equal(classifyPath('o29o0', basis([`${wide}${wide}`])).classification, 'out-of-scope');
+  assert.equal(classifyPath('o29', basis([wide])).classification, 'in-scope');
   assert.ok(Date.now() - started < 1000, `${Date.now() - started}ms`);
   assert.equal(classifyPath('a{b', basis(['a{b'])).classification, 'in-scope');
   assert.equal(classifyPath('ab', basis(['a{b'])).classification, 'out-of-scope');
