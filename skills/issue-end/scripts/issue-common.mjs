@@ -766,6 +766,25 @@ export function listEvidence(root, key) {
 }
 
 /**
+ * before·after 가 둘 다 있거나, 둘 다 없고 리포트(comment.md)만 있으면 증거가 완결이다.
+ * 문서·설정 이슈는 캡처 없이 리포트로 근거를 남긴다. issue-end 와 issue-merge 가 이 판정만 쓴다.
+ */
+export function evidenceSummary(root, key) {
+  const files = listEvidence(root, key);
+  const before = files.filter((f) => f.includes('/before/')).length;
+  const after = files.filter((f) => f.includes('/after/')).length;
+  const hasComment = files.some((f) => f.endsWith('/comment.md'));
+  return {
+    total: files.length,
+    before,
+    after,
+    hasComment,
+    complete: (before > 0 && after > 0) || (before === 0 && after === 0 && hasComment),
+    files,
+  };
+}
+
+/**
  * 증거 파일을 파일 단위로 강제 스테이징한다. 폴더 단위로 넣으면 .gitignore 의 세션 파일 제외가 무력화된다.
  * 디스크에서 사라진 추적 중 증거 파일은 삭제로 스테이징한다(폴더 단위 add 가 하던 동작을 유지).
  */

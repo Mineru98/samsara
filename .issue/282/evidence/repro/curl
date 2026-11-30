@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+const url = process.argv[process.argv.length - 1];
+const routes = JSON.parse(process.env.FAKE_JIRA_ROUTES);
+const path = url.replace(/^https?:\/\/[^/]+\/rest\/api\/3/, '');
+const hit = routes.find(([prefix]) => path.startsWith(prefix));
+const [status, body] = hit ? hit.slice(1) : [404, { errorMessages: ['no route'] }];
+process.stderr.write(`curl GET ${path} -> ${status}\n`);
+process.stdout.write(`${JSON.stringify(body)}\n${status}`);

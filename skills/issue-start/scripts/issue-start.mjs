@@ -39,8 +39,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
-  git, fail, must, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
-  branchExists, remoteBranchExists, existingWorktreeFor, isIgnored,
+  git, fail, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
+  remoteBranchExists, isIgnored,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
@@ -58,6 +58,7 @@ import {
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
+import { nativeGitProvider } from './worktree-provider.mjs';
 
 export { affectedPaths };
 
@@ -277,24 +278,31 @@ function checkBasePaths(root, remote, base, number) {
   process.exit(5);
 }
 
-function cmdWorktree(number, root, opts) {
+/**
+ * 워크트리 정책을 계획한다. 브랜치 이름, 배치, 경로, 원격, 기준 브랜치를 정할 뿐 git 실행은 하지 않는다.
+ * layout 이 정해지지 않았고 --path 도 없으면 worktreePath 는 null 이다.
+ */
+export function planWorktree(number, root, opts) {
   const persist = !opts.dryRun;
   const remote = detectRemote(root);
   const base = detectBase(root, remote, opts.base, { persist });
   const labels = labelsOf(root, number);
   const slug = slugify(opts.slug || `issue-${number}`);
-
   const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
+  const layout = opts.layout || getWorktreeLayout({ persist });
+  const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
+  return { remote, base, branch, layout, worktreePath };
+}
 
-  let wtPath;
+function cmdWorktree(number, root, opts) {
+  const persist = !opts.dryRun;
+  const { remote, base, branch, layout, worktreePath: wtPath } = planWorktree(number, root, opts);
+
   if (opts.path) {
-    wtPath = path.resolve(opts.path);
-    const layout = opts.layout || getWorktreeLayout({ persist });
     if (layout && wtPath !== resolveWorktreePath(root, number, opts.slug, layout)) {
       console.error(`! 설정(layout=${layout})과 다른 경로를 강제합니다: ${wtPath}`);
     }
   } else {
-    const layout = opts.layout || getWorktreeLayout({ persist });
     if (!layout) {
       // 배치 방식이 아직 정해지지 않았다. 스킬이 사용자에게 1회 물어 고정해야 한다.
       console.error('✗ 워크트리 배치 방식이 결정되지 않았습니다.');
@@ -302,7 +310,6 @@ function cmdWorktree(number, root, opts) {
       console.log(`WORKTREE_LAYOUT_CHOICES=${WORKTREE_LAYOUTS.join(',')}`);
       process.exit(2);
     }
-    wtPath = resolveWorktreePath(root, number, opts.slug, layout);
 
     // children 은 워크트리 사본이 부모 저장소 안에 생긴다.
     // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
@@ -323,10 +330,13 @@ function cmdWorktree(number, root, opts) {
     }
   }
 
-  const existing = existingWorktreeFor(root, branch);
+  const plan = nativeGitProvider.planCreate({
+    repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath,
+  });
+  const reusesBranch = plan.creationMode === 'existing-worktree' || plan.creationMode === 'local-branch';
   console.log([
-    `  브랜치 : ${branch}${branchExists(root, branch) ? ' (기존 재사용)' : ` (신규, ${remote}/${base} 기준)`}`,
-    `  워크트리: ${wtPath}${existing ? ` (이미 ${existing} 에 연결됨)` : ''}`,
+    `  브랜치 : ${branch}${reusesBranch ? ' (기존 재사용)' : ` (신규, ${remote}/${base} 기준)`}`,
+    `  워크트리: ${wtPath}${plan.existingPath ? ` (이미 ${plan.existingPath} 에 연결됨)` : ''}`,
   ].join('\n'));
 
   if (opts.dryRun) {
@@ -337,30 +347,23 @@ function cmdWorktree(number, root, opts) {
     return;
   }
 
-  if (existing) {
-    console.log(`\n✓ 이미 워크트리가 있다: ${existing}`);
-    console.log(`WORKTREE_PATH=${existing}`);
-    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, existing)}`);
-    console.log(`BRANCH=${branch}`);
-    return;
-  }
-  if (existsSync(wtPath)) {
+  const result = nativeGitProvider.create(plan, {
+    beforeCreate: ({ creationMode }) => {
+      if (creationMode === 'new-branch' && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
+    },
+  });
+  if (result.errorCode === 'PATH_EXISTS') {
     console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
     process.exit(1);
   }
+  if (result.status !== 'ok') fail(result.detail);
 
-  must('git', ['fetch', remote, base, '--prune'], { cwd: root });
-  const fromBase = !branchExists(root, branch) && !remoteBranchExists(root, remote, branch);
-  if (fromBase && !opts.allowMissingPaths) checkBasePaths(root, remote, base, number);
-  mkdirSync(path.dirname(wtPath), { recursive: true });
-
-  const addOpts = { cwd: root };
-  if (branchExists(root, branch)) {
-    must('git', ['worktree', 'add', wtPath, branch], addOpts);
-  } else if (remoteBranchExists(root, remote, branch)) {
-    must('git', ['worktree', 'add', '--track', '-b', branch, wtPath, `${remote}/${branch}`], addOpts);
-  } else {
-    must('git', ['worktree', 'add', '-b', branch, wtPath, `${remote}/${base}`], addOpts);
+  if (result.reused) {
+    console.log(`\n✓ 이미 워크트리가 있다: ${result.path}`);
+    console.log(`WORKTREE_PATH=${result.path}`);
+    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, result.path)}`);
+    console.log(`BRANCH=${branch}`);
+    return;
   }
 
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.

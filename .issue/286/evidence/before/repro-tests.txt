@@ -1,0 +1,83 @@
+✖ #286 --path 가 저장소 안이면 children 안전장치를 똑같이 적용한다 (123.180777ms)
+✖ #286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 않고 복사한다 (182.050912ms)
+✖ #286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다 (83.790647ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 429.6426
+
+✖ failing tests:
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:223:1
+✖ #286 --path 가 저장소 안이면 children 안전장치를 똑같이 적용한다 (123.180777ms)
+  AssertionError [ERR_ASSERTION]:   브랜치 : fix/7-demo (신규, origin/main 기준)
+    워크트리: /tmp/issue-start-worktree-HHxnHr/repo/inside
+  
+  ✓ 워크트리 준비 완료
+    .issue/7/ 를 워크트리로 복사했다 (1개 항목)
+  WORKTREE_PATH=/tmp/issue-start-worktree-HHxnHr/repo/inside
+  WORKTREE_DISPLAY=inside
+  BRANCH=fix/7-demo
+  
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:227:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:241:1
+✖ #286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 않고 복사한다 (182.050912ms)
+  Error: ENOENT: no such file or directory, open '/tmp/issue-start-worktree-TfM66y/repo-issue-7/.issue/7/plan.md'
+      at readFileSync (node:fs:483:20)
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:252:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/tmp/issue-start-worktree-TfM66y/repo-issue-7/.issue/7/plan.md'
+  }
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:256:1
+✖ #286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다 (83.790647ms)
+  AssertionError [ERR_ASSERTION]: ERROR: git fetch origin main --prune 실패: fatal: '/tmp/issue-start-worktree-FM1Jjq/missing.git' does not appear to be a git repository
+  fatal: Could not read from remote repository.
+  
+  Please make sure you have the correct access rights
+  and the repository exists.
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:262:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

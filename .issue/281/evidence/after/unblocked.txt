@@ -1,0 +1,25 @@
+$ node issue-merge.mjs unblocked 10   # #20 의 선행: #10(닫힌 이슈), #58(merge 없이 닫힌 PR)
+{
+  "ok": true,
+  "issue": 10,
+  "candidates": [
+    {
+      "number": 20,
+      "title": "B",
+      "url": "https://github.com/o/r/issues/20",
+      "predecessors": [
+        {
+          "number": 10,
+          "done": true
+        },
+        {
+          "number": 58,
+          "done": false
+        }
+      ],
+      "ready": false
+    }
+  ],
+  "ready": []
+}
+exit=0

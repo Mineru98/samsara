@@ -1,0 +1,20 @@
+# before — bf044ea (feat/202-repo-issue-worktree-lock)
+
+$ ls tools/shared
+capture.mjs
+issue-common.mjs
+issue-docs.mjs
+issue-media.mjs
+issue-ontology.mjs
+issue-phase-contract.mjs
+issue-tracker.mjs
+prototype-serve.sh
+
+$ test -e tools/shared/issue-lock.mjs
+absent (exit 1)
+
+$ grep -rniE "\block\b|LOCK_" tools/shared scripts
+(no match)
+
+$ node --test tools/shared/issue-lock.test.mjs
+Could not find 'tools/shared/issue-lock.test.mjs'
