@@ -281,6 +281,7 @@ function checkBasePaths(root, remote, base, number) {
 /**
  * 워크트리 정책을 계획한다. 브랜치 이름, 배치, 경로, 원격, 기준 브랜치를 정할 뿐 git 실행은 하지 않는다.
  * layout 이 정해지지 않았고 --path 도 없으면 worktreePath 는 null 이다.
+ * insideRepository 는 layout 이 아니라 실제 경로로 정한다. --path 로 저장소 안을 가리켜도 children 과 같은 위험이 있다.
  */
 export function planWorktree(number, root, opts) {
   const persist = !opts.dryRun;
@@ -291,42 +292,44 @@ export function planWorktree(number, root, opts) {
   const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
   const layout = opts.layout || getWorktreeLayout({ persist });
   const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
-  return { remote, base, branch, layout, worktreePath };
+  const fromRoot = worktreePath && path.relative(root, worktreePath);
+  const insideRepository = Boolean(fromRoot) && !fromRoot.startsWith('..') && !path.isAbsolute(fromRoot);
+  return { remote, base, branch, layout, worktreePath, insideRepository };
 }
 
 function cmdWorktree(number, root, opts) {
   const persist = !opts.dryRun;
-  const { remote, base, branch, layout, worktreePath: wtPath } = planWorktree(number, root, opts);
+  const {
+    remote, base, branch, layout, worktreePath: wtPath, insideRepository,
+  } = planWorktree(number, root, opts);
 
   if (opts.path) {
     if (layout && wtPath !== resolveWorktreePath(root, number, opts.slug, layout)) {
       console.error(`! 설정(layout=${layout})과 다른 경로를 강제합니다: ${wtPath}`);
     }
-  } else {
-    if (!layout) {
-      // 배치 방식이 아직 정해지지 않았다. 스킬이 사용자에게 1회 물어 고정해야 한다.
-      console.error('✗ 워크트리 배치 방식이 결정되지 않았습니다.');
-      console.log('WORKTREE_LAYOUT_UNSET=1');
-      console.log(`WORKTREE_LAYOUT_CHOICES=${WORKTREE_LAYOUTS.join(',')}`);
-      process.exit(2);
-    }
+  } else if (!layout) {
+    // 배치 방식이 아직 정해지지 않았다. 스킬이 사용자에게 1회 물어 고정해야 한다.
+    console.error('✗ 워크트리 배치 방식이 결정되지 않았습니다.');
+    console.log('WORKTREE_LAYOUT_UNSET=1');
+    console.log(`WORKTREE_LAYOUT_CHOICES=${WORKTREE_LAYOUTS.join(',')}`);
+    process.exit(2);
+  }
 
-    // children 은 워크트리 사본이 부모 저장소 안에 생긴다.
-    // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
-    if (layout === 'children') {
-      if (persist) ensureIgnoreBlock(root);
-      const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
-      const gitignore = path.join(root, '.gitignore');
-      const blockPending = !persist
-        && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
-      if (blockPending) {
-        console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
-      } else if (!isIgnored(root, probe)) {
-        fail(
-          `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
-          + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
-        );
-      }
+  // 저장소 안에 생기는 워크트리(children 이나 저장소 안 --path)는 부모가 사본 전체를 추적할 수 있다.
+  // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
+  if (insideRepository) {
+    if (persist) ensureIgnoreBlock(root);
+    const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
+    const gitignore = path.join(root, '.gitignore');
+    const blockPending = !persist
+      && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
+    if (blockPending) {
+      console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
+    } else if (!isIgnored(root, probe)) {
+      fail(
+        `저장소 안 워크트리인데 ${probe} 가 무시되지 않습니다.\n`
+        + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
+      );
     }
   }
 
@@ -357,23 +360,17 @@ function cmdWorktree(number, root, opts) {
     process.exit(1);
   }
   if (result.status !== 'ok') fail(result.detail);
+  for (const warning of result.warnings) console.error(`! ${warning}`);
 
-  if (result.reused) {
-    console.log(`\n✓ 이미 워크트리가 있다: ${result.path}`);
-    console.log(`WORKTREE_PATH=${result.path}`);
-    console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, result.path)}`);
-    console.log(`BRANCH=${branch}`);
-    return;
-  }
-
+  const finalPath = result.reused ? result.path : wtPath;
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
-  // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다.
-  const copied = carryIssueDir(root, wtPath, number);
+  // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다. 재사용할 때는 빠진 항목만 채운다.
+  const copied = carryIssueDir(root, finalPath, number);
 
-  console.log('\n✓ 워크트리 준비 완료');
+  console.log(result.reused ? `\n✓ 이미 워크트리가 있다: ${finalPath}` : '\n✓ 워크트리 준비 완료');
   if (copied) console.log(`  ${WORKSPACE_DIR}/${number}/ 를 워크트리로 복사했다 (${copied}개 항목)`);
-  console.log(`WORKTREE_PATH=${wtPath}`);
-  console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, wtPath)}`);
+  console.log(`WORKTREE_PATH=${finalPath}`);
+  console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, finalPath)}`);
   console.log(`BRANCH=${branch}`);
 }
 

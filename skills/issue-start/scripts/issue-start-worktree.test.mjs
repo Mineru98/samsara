@@ -8,7 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { IGNORE_BLOCK } from './issue-common.mjs';
+import { IGNORE_BLOCK, IGNORE_MARKER } from './issue-common.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const BRANCH = 'fix/7-demo';
@@ -218,4 +218,53 @@ test('T01 Worktrunk(wt) 가 PATH 에 없어도 기존 흐름이 그대로 동작
   assert.equal(r.code, 0, r.err);
   assert.equal(keys(r.out).BRANCH, BRANCH);
   assert.equal(f.worktreeCount(), 2);
+});
+
+test('#286 --path 가 저장소 안이면 children 안전장치를 똑같이 적용한다', (t) => {
+  const f = fixture(t);
+  const inside = path.join(f.repo, 'inside');
+  const refused = f.run('worktree', '7', '--slug', 'demo', '--path', inside, '--no-status');
+  assert.equal(refused.code, 1, refused.out);
+  assert.match(refused.err, /inside\/\.git 가 무시되지 않습니다/);
+  assert.equal(existsSync(inside), false);
+  assert.equal(f.worktreeCount(), 1);
+
+  writeFileSync(path.join(f.repo, '.gitignore'), 'node_modules\n');
+  f.g('add', '.gitignore'); f.g('commit', '-m', 'drop issue block');
+  const wt = path.join(f.repo, '.issue/worktrees/7-demo');
+  const r = f.run('worktree', '7', '--slug', 'demo', '--path', wt, '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.ok(readFileSync(path.join(f.repo, '.gitignore'), 'utf8').includes(IGNORE_MARKER));
+  assert.equal(f.g('check-ignore', '.issue/worktrees/7-demo/.git'), '.issue/worktrees/7-demo/.git');
+});
+
+test('#286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 않고 복사한다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+  writeFileSync(path.join(dest, 'issue.json'), 'edited in worktree\n');
+  writeFileSync(path.join(f.repo, '.issue/7/plan.md'), 'plan written after\n');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.match(again.out, /✓ 이미 워크트리가 있다/);
+  assert.equal(readFileSync(path.join(dest, 'plan.md'), 'utf8'), 'plan written after\n');
+  assert.equal(readFileSync(path.join(dest, 'issue.json'), 'utf8'), 'edited in worktree\n');
+});
+
+test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다', (t) => {
+  const f = fixture(t);
+  f.g('branch', BRANCH, 'main');
+  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /git fetch origin main --prune 실패/);
+  const wt = keys(r.out).WORKTREE_PATH;
+  assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
+
+  const fresh = f.run('worktree', '8', '--slug', 'other', '--branch', 'fix/8-other', '--no-status');
+  assert.equal(fresh.code, 1, fresh.out);
+  assert.notEqual(sh(f.repo, 'git', ['show-ref', '--verify', '--quiet', 'refs/heads/fix/8-other']).code, 0);
 });
