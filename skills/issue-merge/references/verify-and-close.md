@@ -325,7 +325,16 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 | `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않고, 원격 작업 브랜치가 없거나 지워도 안전하다는 뜻이다 |
 | `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다. 사용자가 지우라고 답한 워크트리만 `approve --operation worktree-cleanup --worktree <경로> --branch <브랜치>` 로 기록한 뒤 지운다 |
 
-`cleanup` 은 실행 직전에 판정을 다시 한다. 승인 레코드가 없으면 dry-run 과 같은 판정이 지금도 `auto` 일 때만 지우고, 아니면 exit 3(`CLEANUP_APPROVAL_REQUIRED`)으로 멈춘다. 승인 뒤 워크트리의 브랜치나 HEAD 가 바뀌었으면 `CLEANUP_APPROVAL_MISMATCH` 로 멈춘다.
+`cleanup` 은 실행 직전에 판정을 다시 한다. 멈출 때는 모두 exit 3 이고 아무것도 지우지 않는다.
+
+| holdCode | 뜻 | 행동 |
+| --- | --- | --- |
+| `CLEANUP_TARGET_INVALID` | 경로가 이 저장소에 등록된 워크트리가 아니거나(`..` 로 벗어난 경로 포함), 심볼릭 링크거나, 주 체크아웃이거나, 다른 워크트리를 안에 품었거나, `<repo>-issue-<n>`·`.issue/worktrees/<n>-…` 경로의 이슈 번호가 브랜치의 이슈와 다르다. 사유는 `blockers` 에 있다 | 승인으로 넘길 수 없다. 경로를 확인해 보고한다 |
+| `CLEANUP_APPROVAL_REQUIRED` | 승인 레코드가 없고 지금 판정이 `auto` 가 아니다. 승인 없이 `--force` 를 준 경우도 여기다 | `askReasons` 를 정리 질문에 올린다 |
+| `CLEANUP_APPROVAL_MISMATCH` | 승인 뒤 워크트리의 브랜치·HEAD·미커밋 변경 목록·잠금 상태가 바뀌었다 | 다시 dry-run 하고 승인받는다 |
+| `CLEANUP_FORCE_REQUIRED` | 승인한 워크트리에 미커밋 변경이나 잠금이 있다 | 사용자가 그 변경을 버리기로 승인했으면 같은 명령에 `--force` 를 붙인다 |
+
+승인 레코드는 승인할 때의 미커밋 변경 목록과 잠금 상태까지 묶는다. 그래서 `--force` 는 사용자가 본 그 변경만 버린다. 승인 뒤 새로 생긴 파일이 있으면 지우지 않고 멈춘다.
 
 ```bash
 node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치>
@@ -336,11 +345,12 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 `cleanup` 은 워크트리와 로컬 브랜치를 지운 뒤 원격 작업 브랜치도 `git push origin --delete` 로 지운다. 지우기 직전에 아래 조건을 다시 확인하고, 하나라도 걸리면 원격을 남긴다. 걸린 조건은 `--dry-run` 의 `askReasons` 에도 같은 문구로 실린다.
 
 - PR 이 `MERGED` 다.
-- PR 본문과 이슈 코멘트의 URL 중 이 브랜치를 가리키는 것이 없다. 증거는 기본 브랜치·`evidence/issue-*`·user-attachments 에 있어야 한다.
+- PR 본문·PR 코멘트·이슈 본문·이슈 코멘트의 URL 중 이 브랜치 이름을 가리키는 것이 없다. 원격에서 이 브랜치에만 있는 커밋의 SHA 를 가리키는 URL(`blob/<sha>/…` 등)도 없다. squash merge 뒤 그 커밋은 이 브랜치로만 닿는다. 증거는 기본 브랜치·`evidence/issue-*`·user-attachments 에 있어야 한다.
 - 원격 브랜치 HEAD 가 merge 된 PR 의 head SHA 와 같다. merge 뒤 추가 push 가 있으면 남긴다.
 - `evidence/issue-*` 브랜치가 아니다.
 
 결과는 출력의 `remoteBranchDeleted` 와 `remoteBranchReason` 에 있다. 원격 삭제 실패(권한, 이미 삭제됨)는 `remoteBranchReason` 에 사유만 남기고 정리를 계속한다. exit code 는 바뀌지 않는다.
+제거 뒤 상태도 다시 확인해 함께 낸다. `verified` 는 워크트리가 git 목록과 디스크에서 모두 사라졌는지, `remainingFiles` 는 경로에 남은 항목, `evidencePreserved` 는 `evidence/issue-<n>`(로컬·원격)과 증거 URL 때문에 남긴 원격 브랜치가 제거 뒤에도 있는지다. `evidencePreserved: false` 면 정리 보고에 그대로 올린다. 워크트리의 gitignore 대상(`.issue/<번호>/` 사본 등)은 예전처럼 함께 지워지고, dry-run 의 `ignoredFiles` 에 목록이 있다.
 
 자동으로 지운 워크트리·로컬 브랜치·원격 브랜치·base-tree 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -8,6 +8,7 @@ import test from 'node:test';
 import { planWorktree } from './issue-start.mjs';
 import {
   CREATION_MODES,
+  isWithin,
   nativeGitProvider as provider,
   parseWorktreeList,
   parseWorktrunkListJson,
@@ -222,6 +223,85 @@ test('remove 는 깨끗한 워크트리를 지우고 브랜치는 preserveBranch
   }));
   assert.deepEqual([dropped.status, dropped.branchDeleted, dropped.verified], ['ok', true, true]);
   assert.equal(f.g('branch', '--list', BRANCH), '');
+});
+
+test('T37 planRemove 는 symlink 경로와 등록되지 않은 경로를 지우지 않는다', (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  const link = path.join(f.dir, 'link');
+  symlinkSync(f.wtPath, link);
+  const viaLink = provider.planRemove({ repositoryRoot: f.repo, worktreePath: link });
+  assert.deepEqual(viaLink.blockers, ['PATH_SYMLINK']);
+  assert.equal(provider.remove(viaLink).errorCode, 'PATH_SYMLINK');
+
+  const outside = path.join(f.dir, 'outside');
+  mkdirSync(outside);
+  writeFileSync(path.join(outside, 'keep.txt'), 'keep\n');
+  const escaped = provider.planRemove({ repositoryRoot: f.repo, worktreePath: path.join(f.wtPath, '..', 'outside') });
+  assert.equal(escaped.requestedPath, outside, '.. 는 경로 구간으로 풀린다');
+  assert.deepEqual(escaped.blockers, ['NOT_A_WORKTREE']);
+  assert.equal(provider.remove(escaped, { force: true }).errorCode, 'NOT_A_WORKTREE', 'force 도 대상 무효는 넘기지 않는다');
+  assert.equal(existsSync(path.join(outside, 'keep.txt')), true);
+  assert.equal(existsSync(f.wtPath), true);
+});
+
+test('isWithin 은 문자열 prefix 가 아니라 경로 구간으로 포함을 본다', () => {
+  assert.equal(isWithin('/r/wt', '/r/wt'), true);
+  assert.equal(isWithin('/r/wt', '/r/wt/src'), true);
+  assert.equal(isWithin('/r/wt', '/r/wt-2'), false);
+  assert.equal(isWithin('/r/wt', '/r/wt/../x'), false);
+});
+
+test('planRemove 는 기대 HEAD 불일치·잠금·중첩 워크트리를 막는다', (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  const head = f.g('rev-parse', 'HEAD');
+  assert.deepEqual(provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, expectedHeadSha: head }).blockers, []);
+  assert.deepEqual(
+    provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, expectedHeadSha: '0'.repeat(40) }).blockers,
+    ['HEAD_MISMATCH'],
+  );
+
+  const inner = path.join(f.wtPath, 'inner');
+  f.g('worktree', 'add', '-b', 'fix/9-inner', inner);
+  const nested = provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath });
+  assert.ok(nested.blockers.includes('NESTED_WORKTREE'), nested.blockers.join(','));
+  f.g('worktree', 'remove', '--force', inner);
+
+  f.g('worktree', 'lock', f.wtPath);
+  const locked = provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath });
+  assert.deepEqual(locked.blockers, ['LOCKED']);
+  assert.equal(provider.remove(locked).errorCode, 'LOCKED');
+  const forced = provider.remove(locked, { force: true });
+  assert.deepEqual([forced.status, forced.worktreeRemoved, forced.remainingFiles], ['ok', true, []]);
+});
+
+test('T08 force 는 계획한 미커밋 상태만 버리고, 계획 뒤 상태가 바뀌면 PLAN_STALE 로 멈춘다', (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  writeFileSync(path.join(f.wtPath, 'wip.txt'), 'wip\n');
+  const plan = provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath });
+  assert.deepEqual(plan.blockers, ['DIRTY']);
+  assert.equal(provider.remove(plan).errorCode, 'DIRTY', 'force 없이는 dirty 를 지우지 않는다');
+
+  f.g('-C', f.wtPath, 'commit', '--allow-empty', '-m', 'moved');
+  const stale = provider.remove(plan, { force: true });
+  assert.equal(stale.errorCode, 'PLAN_STALE');
+  assert.equal(existsSync(path.join(f.wtPath, 'wip.txt')), true);
+
+  const fresh = provider.remove(provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath }), { force: true });
+  assert.deepEqual([fresh.status, fresh.worktreeRemoved, fresh.verified], ['ok', true, true]);
+});
+
+test('discardIssueData 는 .issue/ 차단만 풀고 지워질 ignored 파일을 보고한다', (t) => {
+  const f = fixture(t);
+  provider.create(f.plan());
+  mkdirSync(path.join(f.wtPath, '.issue/7'), { recursive: true });
+  writeFileSync(path.join(f.wtPath, '.issue/7/plan.md'), 'plan\n');
+  const plan = provider.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, discardIssueData: true });
+  assert.deepEqual(plan.blockers, []);
+  assert.ok(plan.ignoredFiles.includes('.issue/7/'), plan.ignoredFiles.join(','));
+  assert.equal(provider.remove(plan).worktreeRemoved, true);
 });
 
 test('parseWorktreeList 는 -z 출력을 경로의 개행까지 그대로 읽는다', () => {

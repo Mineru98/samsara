@@ -11,7 +11,7 @@
  * Worktrunk(`wt`)는 아직 판정부만 있다. 어떤 버전이 무엇을 지원하는지는
  * docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이 근거다.
  */
-import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
 
@@ -192,49 +192,104 @@ function create(plan, { beforeCreate } = {}) {
   return verify(wt, { creationMode, created: true, warnings });
 }
 
-/** 제거 가능 여부를 판정한다. 읽기만 한다. `blockers` 가 비어 있어야 remove 가 실행된다. */
-function planRemove({ repositoryRoot, worktreePath, expectedBranch, preserveBranch = true }) {
+/** target 이 root 와 같거나 그 아래인지. 문자열 prefix 가 아니라 경로 구간으로 비교한다. */
+export function isWithin(root, target) {
+  const relative = path.relative(root, target);
+  return relative === '' || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`));
+}
+
+/** 승인된 force 가 넘길 수 있는 blocker. 나머지는 대상이 틀렸다는 뜻이라 어떤 승인으로도 넘기지 않는다. */
+export const FORCE_OVERRIDABLE = Object.freeze(['DIRTY', 'LOCKED']);
+
+const ignoredFiles = (worktreePath) => {
+  const r = git(['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'], { cwd: worktreePath });
+  return r.code === 0 ? r.out.split('\0').filter(Boolean) : [];
+};
+
+/** 제거를 시도한 뒤 경로에 남은 최상위 항목. 경로가 없으면 빈 배열이다. */
+function remainingFiles(worktreePath) {
+  if (!occupied(worktreePath)) return [];
+  try {
+    return readdirSync(worktreePath).sort();
+  } catch {
+    return [path.basename(worktreePath)];
+  }
+}
+
+/**
+ * 제거 가능 여부를 판정한다. 읽기만 한다. `blockers` 가 비어 있어야 remove 가 실행된다.
+ * 대상은 요청 경로 문자열이 아니라 그 경로와 같은 디렉터리로 등록된 워크트리다. 요청 경로 자체가 symlink 면 따라가지 않는다.
+ * `ignoredFiles` 는 제거하면 함께 지워지는 gitignore 대상이다. git 은 이것을 dirty 로 보지 않는다.
+ */
+function planRemove({
+  repositoryRoot, worktreePath, expectedBranch, expectedHeadSha, preserveBranch = true, discardIssueData = false,
+}) {
+  const requestedPath = path.resolve(worktreePath);
   const entries = list({ repositoryRoot });
-  const entry = inspect({ repositoryRoot, worktreePath });
+  const symlink = Boolean(lstatSync(requestedPath, { throwIfNoEntry: false })?.isSymbolicLink());
+  const target = canonical(requestedPath);
+  const found = symlink ? null : entries.find((e) => canonical(e.path) === target) ?? null;
+  const entry = found && existsSync(found.path) ? inspect({ repositoryRoot, worktreePath: found.path }) : null;
   const blockers = [];
-  if (!entry) blockers.push('NOT_A_WORKTREE');
+  if (symlink) blockers.push('PATH_SYMLINK');
+  else if (!entry) blockers.push('NOT_A_WORKTREE');
   else {
-    if (entries[0] && canonical(entries[0].path) === canonical(entry.path)) blockers.push('MAIN_CHECKOUT');
+    if (entries[0] && canonical(entries[0].path) === target) blockers.push('MAIN_CHECKOUT');
+    if (entries.some((e) => canonical(e.path) !== target && isWithin(target, canonical(e.path)))) blockers.push('NESTED_WORKTREE');
     if (expectedBranch && entry.branch !== expectedBranch) blockers.push('BRANCH_MISMATCH');
+    if (expectedHeadSha && entry.head !== expectedHeadSha) blockers.push('HEAD_MISMATCH');
     if (entry.dirty) blockers.push('DIRTY');
     if (entry.locked) blockers.push('LOCKED');
     // .issue/ 는 gitignore 대상이라 dirty 로 잡히지 않는데 git worktree remove 는 --force 없이도 지운다.
-    if (existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
+    if (!discardIssueData && existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
   }
   return {
     provider: PROVIDER_NATIVE,
     repositoryRoot,
-    worktreePath: entry?.path ?? worktreePath,
+    requestedPath,
+    worktreePath: entry?.path ?? requestedPath,
     branch: entry?.branch ?? null,
     headSha: entry?.head ?? null,
+    dirty: entry?.dirty ?? null,
+    locked: entry?.locked ?? null,
+    ignoredFiles: entry ? ignoredFiles(entry.path) : [],
     preserveBranch,
     blockers,
   };
 }
 
-/** 깨끗하고 `.issue/` 자료가 없는 워크트리만 지운다(--force 없음). 브랜치는 preserveBranch 가 false 일 때만 `-d` 로 지운다. */
-function remove(plan) {
+/**
+ * 계획을 실행한다. `force` 는 FORCE_OVERRIDABLE 만 넘기고, 그때만 `git worktree remove --force` 를 붙인다(lock 은 두 번).
+ * 실행 직전에 등록 상태를 다시 읽어 계획 뒤에 브랜치·HEAD·미커밋 상태가 바뀌었으면 PLAN_STALE 로 멈춘다.
+ * 브랜치는 preserveBranch 가 false 일 때만 `-d` 로 지운다.
+ */
+function remove(plan, { force = false } = {}) {
   const { repositoryRoot: root, worktreePath, branch, preserveBranch } = plan;
   const result = (fields) => ({
     provider: PROVIDER_NATIVE,
     worktreeRemoved: false,
     branchDeleted: false,
+    remainingFiles: [],
     verified: false,
+    recoveryRequired: false,
     status: 'failed',
     errorCode: null,
     detail: null,
     warnings: [],
     ...fields,
   });
-  if (plan.blockers.length) return result({ errorCode: plan.blockers[0], detail: plan.blockers.join(',') });
+  const blocking = plan.blockers.filter((b) => !force || !FORCE_OVERRIDABLE.includes(b));
+  if (blocking.length) return result({ errorCode: blocking[0], detail: plan.blockers.join(',') });
 
-  const removed = git(['worktree', 'remove', worktreePath], { cwd: root });
-  if (removed.code !== 0) return result({ errorCode: 'REMOVE_FAILED', detail: removed.err || removed.out });
+  const now = inspect({ repositoryRoot: root, worktreePath });
+  if (!now || now.branch !== branch || now.head !== plan.headSha || now.dirty !== plan.dirty || now.locked !== plan.locked) {
+    return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
+  }
+  const forceFlags = !force ? [] : plan.locked ? ['--force', '--force'] : plan.dirty ? ['--force'] : [];
+  const removed = git(['worktree', 'remove', ...forceFlags, '--', worktreePath], { cwd: root });
+  if (removed.code !== 0) {
+    return result({ errorCode: 'REMOVE_FAILED', detail: removed.err || removed.out, remainingFiles: remainingFiles(worktreePath) });
+  }
 
   const warnings = [];
   let branchDeleted = false;
@@ -244,12 +299,14 @@ function remove(plan) {
     else warnings.push(`브랜치 ${branch} 를 지우지 않았습니다: ${deleted.err || deleted.out}`);
   }
 
-  const gone = !inspect({ repositoryRoot: root, worktreePath }) && !existsSync(worktreePath);
+  const gone = !inspect({ repositoryRoot: root, worktreePath }) && !occupied(worktreePath);
   const verified = gone && (!branchDeleted || !refExists(root, `refs/heads/${branch}`));
   return result({
     worktreeRemoved: gone,
     branchDeleted,
+    remainingFiles: remainingFiles(worktreePath),
     verified,
+    recoveryRequired: !gone,
     status: verified ? 'ok' : 'failed',
     errorCode: verified ? null : 'POSTCONDITION_FAILED',
     warnings,

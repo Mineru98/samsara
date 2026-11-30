@@ -31,7 +31,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
+  git, run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
 } from './issue-common.mjs';
 
@@ -675,6 +675,10 @@ export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
   const ref = mirrorRef || detectBase(root, 'origin', base);
   const files = listEvidence(root, key);
   if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  // URL 은 원격 브랜치 이름을 가리킨다. 원격에 없는 ref(push 안 된 미러, `(local only)`)로 만든 URL 은 열리지 않는다.
+  if (git(['ls-remote', '--exit-code', 'origin', `refs/heads/${ref}`], { cwd: root }).code !== 0) {
+    fail(`미러 ref ${ref} 가 origin 에 없습니다. evidence-mirror --push 가 성공했는지 확인한 뒤 그 출력의 mirrorRef 로 다시 실행하세요.`);
+  }
 
   const raw = (r, p) => `https://raw.githubusercontent.com/${repo.nameWithOwner}/${r}/${p}`;
   // private 저장소는 GitHub 이 Sec-Fetch-Site 로 응답을 가른다.
