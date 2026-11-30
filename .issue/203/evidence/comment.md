@@ -18,7 +18,7 @@ Journal 은 정본이 아닙니다. 승인 여부를 정하지 않고, 기록한
 | `GH_TOKEN`·`*_API_KEY` 값 | 해당 없음 | journal 에 없음 |
 | 권한 | 해당 없음 | 디렉터리 700, 파일 600 |
 
-원본: [before/probe.txt](BEFORE_PROBE_URL) · [after/probe.txt](AFTER_PROBE_URL) · [before/tests.txt](BEFORE_TESTS_URL) · [after/tests.txt](AFTER_TESTS_URL)
+원본: [before/probe.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/203/evidence/before/probe.txt) · [after/probe.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/203/evidence/after/probe.txt) · [before/tests.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/203/evidence/before/tests.txt) · [after/tests.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/203/evidence/after/tests.txt)
 
 ## 완료 기준 대응
 
