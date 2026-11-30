@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { IGNORE_BLOCK } from './issue-common.mjs';
+import { IGNORE_BLOCK, IGNORE_MARKER } from './issue-common.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const BRANCH = 'fix/7-demo';
@@ -166,7 +166,7 @@ test('T12 .issue/<n>/ 를 복사하되 evidence·pure-tree 는 빼고 기존 파
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
   const dest = path.join(keys(r.out).WORKTREE_PATH, '.issue/7');
-  assert.match(r.out, /\.issue\/7\/ 를 워크트리로 복사했다 \(2개 항목\)/);
+  assert.match(r.out, /\.issue\/7\/ 를 워크트리로 복사했다 \(2개 파일\)/);
   assert.equal(readFileSync(path.join(dest, 'issue.json'), 'utf8'), readFileSync(path.join(src, 'issue.json'), 'utf8'));
   assert.equal(readFileSync(path.join(dest, 'images/1.png'), 'utf8'), 'png');
   assert.equal(readFileSync(path.join(dest, 'plan.md'), 'utf8'), 'branch plan\n');
@@ -218,4 +218,269 @@ test('T01 Worktrunk(wt) 가 PATH 에 없어도 기존 흐름이 그대로 동작
   assert.equal(r.code, 0, r.err);
   assert.equal(keys(r.out).BRANCH, BRANCH);
   assert.equal(f.worktreeCount(), 2);
+});
+
+test('#286 --path 가 저장소 안이면 children 안전장치를 똑같이 적용한다', (t) => {
+  const f = fixture(t);
+  const inside = path.join(f.repo, 'inside');
+  const refused = f.run('worktree', '7', '--slug', 'demo', '--path', inside, '--no-status');
+  assert.equal(refused.code, 1, refused.out);
+  assert.match(refused.err, /inside\/ 가 무시되지 않습니다/);
+  assert.equal(existsSync(inside), false);
+  assert.equal(f.worktreeCount(), 1);
+
+  const link = path.join(f.dir, 'link');
+  symlinkSync(f.repo, link);
+  const viaLink = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(link, 'inside'), '--no-status');
+  assert.equal(viaLink.code, 1, viaLink.out);
+  assert.equal(existsSync(inside), false);
+
+  const dotted = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(f.repo, '..cache/wt'), '--no-status');
+  assert.equal(dotted.code, 1, dotted.out);
+  assert.equal(existsSync(path.join(f.repo, '..cache/wt')), false);
+
+  writeFileSync(path.join(f.repo, '.gitignore'), 'node_modules\n');
+  f.g('add', '.gitignore'); f.g('commit', '-m', 'drop issue block');
+  const wt = path.join(f.repo, '.issue/worktrees/7-demo');
+  const r = f.run('worktree', '7', '--slug', 'demo', '--path', wt, '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.ok(readFileSync(path.join(f.repo, '.gitignore'), 'utf8').includes(IGNORE_MARKER));
+  assert.equal(f.g('check-ignore', '.issue/worktrees/7-demo/.git'), '.issue/worktrees/7-demo/.git');
+});
+
+test('#286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 않고 복사한다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+  writeFileSync(path.join(dest, 'issue.json'), 'edited in worktree\n');
+  writeFileSync(path.join(f.repo, '.issue/7/plan.md'), 'plan written after\n');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.match(again.out, /✓ 이미 워크트리가 있다/);
+  assert.equal(readFileSync(path.join(dest, 'plan.md'), 'utf8'), 'plan written after\n');
+  assert.equal(readFileSync(path.join(dest, 'issue.json'), 'utf8'), 'edited in worktree\n');
+});
+
+test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다', (t) => {
+  const f = fixture(t);
+  f.g('branch', BRANCH, 'main');
+  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /git fetch origin main --prune 실패/);
+  const wt = keys(r.out).WORKTREE_PATH;
+  assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
+
+  const fresh = f.run('worktree', '8', '--slug', 'other', '--branch', 'fix/8-other', '--no-status');
+  assert.equal(fresh.code, 1, fresh.out);
+  assert.match(fresh.err, /git fetch origin main --prune 실패/);
+  assert.notEqual(sh(f.repo, 'git', ['show-ref', '--verify', '--quiet', 'refs/heads/fix/8-other']).code, 0);
+});
+
+test('#286 저장소 밖 기존 워크트리를 재사용하면 요청한 저장소 안 경로로 안전장치를 판정하지 않는다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const gitignore = readFileSync(path.join(f.repo, '.gitignore'), 'utf8');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(f.repo, 'inside'), '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(keys(again.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+  assert.equal(existsSync(path.join(f.repo, 'inside')), false);
+  assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), gitignore);
+});
+
+test('#286 저장소 안 기존 워크트리를 재사용하면 요청 경로가 밖이어도 안전장치를 건다', (t) => {
+  const f = fixture(t, { layout: 'children' });
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  writeFileSync(path.join(f.repo, '.gitignore'), 'node_modules\n');
+  f.g('add', '.gitignore'); f.g('commit', '-m', 'drop issue block');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(f.dir, 'outside'), '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(keys(again.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+  assert.ok(readFileSync(path.join(f.repo, '.gitignore'), 'utf8').includes(IGNORE_MARKER));
+});
+
+test('디렉터리 전용 ignore 패턴으로 무시된 기존 워크트리는 dry-run 에서도 재사용한다', (t) => {
+  const f = fixture(t);
+  const gitignore = path.join(f.repo, '.gitignore');
+  writeFileSync(gitignore, 'inside/\n');
+  f.g('add', '.gitignore'); f.g('commit', '-m', 'ignore inside worktree');
+  const wt = path.join(f.repo, 'inside');
+  f.g('worktree', 'add', '-b', BRANCH, wt);
+
+  const plan = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(plan.code, 0, plan.err);
+  assert.equal(readFileSync(gitignore, 'utf8'), 'inside/\n');
+
+  const real = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(real.code, 0, real.err);
+  assert.deepEqual(keys(plan.out), keys(real.out));
+  assert.equal(keys(plan.out).WORKTREE_PATH, wt);
+});
+
+test('#294 재사용할 때 이미 있는 폴더 안의 새 파일도 채우고 기존 파일은 덮어쓰지 않는다', (t) => {
+  const f = fixture(t);
+  const src = path.join(f.repo, '.issue/7');
+  mkdirSync(path.join(src, 'images'));
+  writeFileSync(path.join(src, 'images/a.png'), 'main a');
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+  writeFileSync(path.join(dest, 'images/a.png'), 'worktree a');
+  writeFileSync(path.join(src, 'images/b.png'), 'main b');
+  mkdirSync(path.join(src, 'evidence'));
+  writeFileSync(path.join(src, 'evidence/old.txt'), 'old\n');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(readFileSync(path.join(dest, 'images/b.png'), 'utf8'), 'main b');
+  assert.equal(readFileSync(path.join(dest, 'images/a.png'), 'utf8'), 'worktree a');
+  assert.equal(existsSync(path.join(dest, 'evidence')), false);
+});
+
+test('#294 기존 워크트리를 재사용할 때 dry-run 의 세 키는 실제 실행과 같다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const other = path.join(f.dir, 'other');
+
+  const plan = f.run('worktree', '7', '--slug', 'demo', '--path', other, '--no-status', '--dry-run');
+  assert.equal(plan.code, 0, plan.err);
+  const real = f.run('worktree', '7', '--slug', 'demo', '--path', other, '--no-status');
+  assert.equal(real.code, 0, real.err);
+  assert.deepEqual(keys(plan.out), keys(real.out));
+  assert.equal(keys(plan.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+});
+
+test('#294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다', (t) => {
+  const f = fixture(t);
+  const src = path.join(f.repo, '.issue/7');
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+
+  mkdirSync(path.join(f.dir, 'shared'));
+  writeFileSync(path.join(f.dir, 'shared/s.txt'), 's\n');
+  symlinkSync(path.join(f.dir, 'shared'), path.join(src, 'linked'));
+  mkdirSync(path.join(src, 'notes'));
+  writeFileSync(path.join(src, 'notes/n.md'), 'n\n');
+  writeFileSync(path.join(dest, 'notes'), 'worktree file\n');
+  mkdirSync(path.join(src, 'links'));
+  symlinkSync('target.md', path.join(src, 'links/alias.md'));
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(keys(again.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+  assert.equal(readFileSync(path.join(dest, 'linked/s.txt'), 'utf8'), 's\n');
+  assert.equal(readFileSync(path.join(dest, 'notes'), 'utf8'), 'worktree file\n');
+  assert.equal(readlinkSync(path.join(dest, 'links/alias.md')), 'target.md');
+});
+
+test('#286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 안 경로(.issue 밖, evidence 아래)는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.repo, '.gitignore'), 'node_modules\n');
+  f.g('add', '.gitignore'); f.g('commit', '-m', 'drop issue block');
+  const foo = path.join(f.repo, 'foo');
+
+  const plan = f.run('worktree', '7', '--slug', 'demo', '--path', foo, '--no-status', '--dry-run');
+  const real = f.run('worktree', '7', '--slug', 'demo', '--path', foo, '--no-status');
+  assert.equal(plan.code, 1, plan.out);
+  assert.equal(real.code, 1, real.out);
+  assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), 'node_modules\n');
+  assert.equal(existsSync(foo), false);
+
+  for (const rel of ['.issue/7/evidence/wt', '.issue/worktrees/evidence']) {
+    const target = path.join(f.repo, rel);
+    const planned = f.run('worktree', '7', '--slug', 'demo', '--path', target, '--no-status', '--dry-run');
+    const ran = f.run('worktree', '7', '--slug', 'demo', '--path', target, '--no-status');
+    assert.equal(planned.code, 1, `${rel}: ${planned.out}`);
+    assert.equal(ran.code, 1, `${rel}: ${ran.out}`);
+    assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), 'node_modules\n');
+  }
+});
+
+test('#286 .issue 바로 아래 폴더는 블록이 폴더 자체를 무시하지 않으므로 워크트리 자리로 거부한다', (t) => {
+  const f = fixture(t);
+  const slot = path.join(f.repo, '.issue/8');
+  const plan = f.run('worktree', '7', '--slug', 'demo', '--path', slot, '--no-status', '--dry-run');
+  const real = f.run('worktree', '7', '--slug', 'demo', '--path', slot, '--no-status');
+  assert.equal(plan.code, 1, plan.out);
+  assert.equal(real.code, 1, real.out);
+  assert.equal(f.worktreeCount(), 1);
+  assert.equal(f.g('status', '--porcelain'), '');
+});
+
+test('#294 재사용 복사는 워크트리 쪽 심볼릭 링크를 따라가거나 덮어쓰지 않는다', (t) => {
+  const f = fixture(t);
+  const src = path.join(f.repo, '.issue/7');
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+
+  const outside = path.join(f.dir, 'outside');
+  mkdirSync(outside);
+  symlinkSync(outside, path.join(dest, 'images'));
+  symlinkSync(path.join(f.dir, 'missing.md'), path.join(dest, 'plan.md'));
+  mkdirSync(path.join(src, 'images'));
+  writeFileSync(path.join(src, 'images/x.png'), 'x');
+  writeFileSync(path.join(src, 'plan.md'), 'main plan\n');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(existsSync(path.join(outside, 'x.png')), false);
+  assert.equal(existsSync(path.join(f.dir, 'missing.md')), false);
+});
+
+test('#294 워크트리 쪽 .issue 나 .issue/<n> 가 링크·파일이면 따라가지 않고 복사를 건너뛴다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+  rmSync(dest, { recursive: true });
+  const outside = path.join(f.dir, 'outside');
+  mkdirSync(outside);
+  symlinkSync(outside, dest);
+
+  const viaLink = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(viaLink.code, 0, viaLink.err);
+  assert.equal(existsSync(path.join(outside, 'issue.json')), false);
+
+  rmSync(dest);
+  symlinkSync(path.join(f.dir, 'missing'), dest);
+  const broken = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(broken.code, 0, broken.err);
+  assert.equal(existsSync(path.join(f.dir, 'missing')), false);
+
+  rmSync(dest);
+  writeFileSync(dest, 'plain file\n');
+  const asFile = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(asFile.code, 0, asFile.err);
+  assert.equal(readFileSync(dest, 'utf8'), 'plain file\n');
+
+  const workspace = path.dirname(dest);
+  rmSync(workspace, { recursive: true });
+  symlinkSync(outside, workspace);
+  const workspaceLink = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(workspaceLink.code, 0, workspaceLink.err);
+  assert.equal(existsSync(path.join(outside, '7')), false);
+
+  rmSync(workspace);
+  writeFileSync(workspace, 'plain file\n');
+  const workspaceFile = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(workspaceFile.code, 0, workspaceFile.err);
+  assert.equal(readFileSync(workspace, 'utf8'), 'plain file\n');
+});
+
+test('#294 원본의 빈 하위 폴더도 워크트리로 옮긴다', (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.repo, '.issue/7/notes/empty'), { recursive: true });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(existsSync(path.join(keys(r.out).WORKTREE_PATH, '.issue/7/notes/empty')), true);
 });

@@ -372,7 +372,15 @@ export function isIgnored(root, relPath) {
 export function isIgnoredWithBlock(root, relPath) {
   if (hasIgnoreBlock(root)) return isIgnored(root, relPath);
 
-  const isLink = (rel) => lstatSync(path.join(root, rel), { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+  const lstatIfPresent = (p) => {
+    try {
+      return lstatSync(p, { throwIfNoEntry: false });
+    } catch (error) {
+      if (error.code === 'ENOTDIR') return undefined;
+      throw error;
+    }
+  };
+  const isLink = (rel) => lstatIfPresent(path.join(root, rel))?.isSymbolicLink() ?? false;
   const dirs = relPath.split('/').slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join('/'));
   // 경로 중간 디렉터리가 링크면 git 이 블록과 무관하게 판정을 거부하므로 지금 저장소 그대로 물어도 결과가 같다.
   if (dirs.some(isLink)) return isIgnored(root, relPath);
@@ -382,7 +390,7 @@ export function isIgnoredWithBlock(root, relPath) {
   // git 은 일반 파일이 아닌 .gitignore(심볼릭 링크·디렉터리)를 읽지 않는다. 링크를 옮기면 ensureIgnoreBlock 이 저장소 파일까지 고치므로 건너뛴다.
   const copyContent = (rel) => {
     const from = path.join(root, rel);
-    if (!lstatSync(from, { throwIfNoEntry: false })?.isFile()) return;
+    if (!lstatIfPresent(from)?.isFile()) return;
     mkdirSync(path.dirname(path.join(sandbox, rel)), { recursive: true });
     writeFileSync(path.join(sandbox, rel), readFileSync(from));
   };

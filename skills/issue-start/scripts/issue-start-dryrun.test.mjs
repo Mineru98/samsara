@@ -164,6 +164,25 @@ for (const [name, occupy] of [
   });
 }
 
+test('블록 없는 children 경로를 일반 파일이 차지하면 dry-run 도 PATH_EXISTS 로 실패한다', (t) => {
+  for (const explicit of [false, true]) {
+    const f = fixture(t, { layout: 'children', block: false });
+    const target = CHILDREN(f);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, 'occupied\n');
+    const args = explicit ? ['--path', target] : [];
+    const before = f.snapshot();
+
+    const plan = f.worktree(...args, '--dry-run');
+    assert.deepEqual(f.snapshot(), before);
+    const real = f.worktree(...args);
+    assert.equal(plan.code, 1, plan.err);
+    assert.equal(real.code, 1, real.err);
+    assert.match(plan.err, /경로가 이미 존재한다/);
+    assert.match(real.err, /경로가 이미 존재한다/);
+  }
+});
+
 test('.issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다', (t) => {
   const f = fixture(t, { layout: 'children', block: false, linkedWorkspace: true });
   const before = f.snapshot();
