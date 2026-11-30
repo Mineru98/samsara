@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "issue": 203,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "d817e6a8d2c41adf81737c04bf92f216f91cee55",
+  "reviewedSha": "29cc37b2d283237fae8ca6150fa6988b2738b23f",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 7,
+    "skipped_files": [
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "build output identical to source (tools/shared/issue-journal.mjs; sh scripts/check-shared.sh 통과: 12 sources, 35 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "build output identical to source (tools/shared/issue-lock.mjs; check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build output identical to source (node scripts/build-phase-capability-bundle.mjs --check 통과: closure 58/58, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build output identical to source (build-phase-capability-bundle.mjs --check 통과)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build output identical to source (build-phase-capability-bundle.mjs --check 통과)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 407,
+      "end_line": 414,
+      "category": "bug",
+      "severity": "low",
+      "content": "이전 low 1 은 관측(observeWorktree) 실패에 대해서는 고쳐졌다(408-413행 try/catch). 그러나 같은 성공 분기의 transition(operation, 'completed') 자체가 던지는 경우(ENOSPC 같은 쓰기 실패, 누군가 레코드를 건드려 생긴 JOURNAL_CORRUPT, JOURNAL_UNSAFE_PATH 등)는 여전히 375행에서 잡히지 않는다. 워크트리는 이미 만들어졌는데 carryIssueDir(392행)와 WORKTREE_PATH 출력이 건너뛰어지고, 재실행은 existing-worktree 재사용 분기(382행)로 빠져 .issue/<번호>/ 복사가 끝내 일어나지 않는다. Journal 이 정본이 아니라는 ADR-005 취지라면 성공 뒤의 journal 기록 실패도 경고로만 남기고 본 흐름을 계속해야 한다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 314,
+      "end_line": 332,
+      "category": "documentation",
+      "severity": "low",
+      "content": "(이전 low 4, 여전히 유효) 종료 처리를 process 'exit' 이벤트에만 건다. Node 는 기본 SIGINT/SIGTERM 처리에서 'exit' 를 내보내지 않으므로 Ctrl+C 나 SIGTERM 으로 끊긴 생성도 SIGKILL 과 똑같이 running 으로 남는다. 317행 주석과 ADR-005 결정문은 'SIGKILL 은 running 으로 남는다' 고만 적어 가장 흔한 중단(Ctrl+C)이 interrupted 로 기록된다고 오해하게 한다. 신호 처리기를 두거나, SIGINT/SIGTERM 도 running 으로 남아 #205 재조정 대상이라고 명시해야 한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start-base.test.mjs",
+      "start_line": 242,
+      "end_line": 278,
+      "category": "test",
+      "severity": "low",
+      "content": "(이전 low 3, 여전히 유효) 완료 기준 4 의 갈래 중 completed, recovery-required, failed 는 시험하지만 '실제 상태를 확인하지 못했을 때 interrupted' 분기(issue-start.mjs 419-424행, observeWorktree 실패 catch)를 밟는 시험이 없다. ADD_FAILED 뒤 git 조회가 실패하도록 만든 fixture 로 interrupted 가 남는지 확인해야 한다. 29cc37b 에서 새로 넣은 성공 뒤 관측 실패 허용(408-413행)과 prune 의 lstat ENOENT 무시(issue-journal.mjs 288-294행)도 회귀 시험이 없다."
+    }
+  ]
+}
