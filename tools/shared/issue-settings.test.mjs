@@ -276,6 +276,16 @@ test('credential 은 설정 파일에 쓰지 않고, 토큰 환경변수 이름�
   assert.equal(json(s.user).provider.jira.tokenEnv, 'JIRA_API_TOKEN');
 });
 
+test('같은 자리에 이미 잘못된 값이나 credential 이 있어도 새 값으로 바꾸는 쓰기는 거부한다', (t) => {
+  const s = sandbox(t);
+  put(s.user, { git: { provider: 'bar' }, provider: { jira: { token: 'old' } } });
+  const before = fs.readFileSync(s.user, 'utf8');
+  assert.throws(() => updateSettingsFile(s.user, { git: { provider: 'foo' } }, ...s.userLock), (e) => e.code === 'SETTINGS_INVALID');
+  assert.throws(() => updateSettingsFile(s.user, { provider: { jira: { token: 'new' } } }, ...s.userLock), (e) => e.code === 'SETTINGS_SECRET');
+  assert.throws(() => updateSettingsFile(s.user, { terminals: [`ghp_${'b'.repeat(36)}`] }, ...s.userLock), (e) => e.code === 'SETTINGS_SECRET');
+  assert.equal(fs.readFileSync(s.user, 'utf8'), before);
+});
+
 const V0315_USER = {
   version: 1, platform: { os: 'linux', distro: 'ubuntu', family: 'debian', arch: 'x64' }, runtime: 'node',
   terminals: ['bash', 'tmux'], downloaders: ['curl'], packageManagers: ['apt'],
@@ -312,7 +322,7 @@ test('0.3.15 의 legacy 경로(~/.issue-plugin)도 옮기지 않고 같은 우�
   const s = sandbox(t);
   put(path.join(s.home, '.issue-plugin', 'settings.json'), V0315_USER);
   const r = nodeIn(s.env, `const m = await import(${JSON.stringify(COMMON_URL)}); console.log(JSON.stringify(m.resolveSetting('worktree.layout')));`);
-  assert.deepEqual(JSON.parse(r.stdout || 'null'), { value: 'children', source: 'user', file: path.join(s.home, '.issue', 'settings.json') }, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout || 'null'), { value: 'children', source: 'user', file: path.join(s.home, '.issue-plugin', 'settings.json') }, r.stderr);
   assert.equal(fs.existsSync(s.user), false);
 });
 

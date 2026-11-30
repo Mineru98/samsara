@@ -973,7 +973,11 @@ export function resolveSetting(key, { root, override } = {}) {
     override,
     sources: [
       ...(root ? [{ source: 'repo', file: projectSettingsPath(root), settings: readProjectSettings(root) }] : []),
-      { source: 'user', file: SETTINGS_PATH, settings: readIssueSettings({ persist: false }) },
+      {
+        source: 'user',
+        file: !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH) ? LEGACY_SETTINGS_PATH : SETTINGS_PATH,
+        settings: readIssueSettings({ persist: false }),
+      },
     ],
   });
 }

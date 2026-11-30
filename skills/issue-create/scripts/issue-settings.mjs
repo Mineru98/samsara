@@ -170,16 +170,18 @@ export function checkSettings(settings) {
   const walk = (value, node, at) => {
     for (const [key, child] of Object.entries(value)) {
       const name = [...at, key].join('.');
-      const secret = secretProblem(key, child);
-      if (secret) errors.push({ path: name, code: 'SETTINGS_SECRET', message: secret });
+      const secret = Array.isArray(child)
+        ? child.map((item) => secretProblem('', item)).find(Boolean)
+        : secretProblem(key, child);
+      if (secret) errors.push({ path: name, code: 'SETTINGS_SECRET', message: secret, value: child });
       const known = node !== undefined && Object.hasOwn(node, key);
       if (node !== undefined && !known) unknown.push(name);
       const spec = known ? node[key] : undefined;
       if (spec instanceof Field) {
         const problem = spec.problem(child);
-        if (problem) errors.push({ path: name, code: 'SETTINGS_INVALID', message: problem });
+        if (problem) errors.push({ path: name, code: 'SETTINGS_INVALID', message: problem, value: child });
       } else if (spec && child !== null && !isPlainObject(child)) {
-        errors.push({ path: name, code: 'SETTINGS_INVALID', message: `객체여야 한다. 받은 값: ${JSON.stringify(child)}` });
+        errors.push({ path: name, code: 'SETTINGS_INVALID', message: `객체여야 한다. 받은 값: ${JSON.stringify(child)}`, value: child });
       }
       if (isPlainObject(child)) walk(child, spec instanceof Field ? undefined : spec, [...at, key]);
     }
@@ -189,14 +191,16 @@ export function checkSettings(settings) {
 }
 
 /**
- * 이번 쓰기가 새로 만든 오류만 막는다. 사용자가 손으로 넣어 둔 기존 값 때문에
- * 다른 키의 기록(check-cli 등)까지 멈추지 않게 한다. 새 미지 필드는 경고만 하고 저장한다.
+ * 이번 쓰기가 새로 만든 오류만 막는다. 오류는 경로와 값이 함께 같아야 기존 것으로 본다.
+ * 사용자가 손으로 넣어 둔 기존 값 때문에 다른 키의 기록(check-cli 등)까지 멈추지 않게 한다.
+ * 새 미지 필드는 경고만 하고 저장한다.
  */
 function assertWritable(file, previous, next) {
   const before = checkSettings(previous);
   const after = checkSettings(next);
-  const seen = new Set(before.errors.map((e) => `${e.code} ${e.path}`));
-  const added = after.errors.filter((e) => !seen.has(`${e.code} ${e.path}`));
+  const id = (e) => `${e.code} ${e.path} ${JSON.stringify(e.value)}`;
+  const seen = new Set(before.errors.map(id));
+  const added = after.errors.filter((e) => !seen.has(id(e)));
   if (added.length) {
     throw new SettingsError(added[0].code, file,
       `${added.map((e) => `${e.path}: ${e.message}`).join('; ')}. 파일은 바꾸지 않았다.`);

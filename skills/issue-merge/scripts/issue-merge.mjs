@@ -34,6 +34,7 @@ import {
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase } from './issue-merge-phase.mjs';
+import { SettingsError } from './issue-settings.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -737,9 +738,18 @@ function cmdDeps(args) {
 
 /* ---------------------------------------------------------------- cleanup */
 
-/** 설정 `merge.autoProceed`. 저장소·사용자 설정 중 한 곳이라도 false 면 끈다. */
+/**
+ * 설정 `merge.autoProceed`. 저장소·사용자 설정 중 한 곳이라도 false 면 끈다.
+ * 설정을 읽지 못하면 승인 정책의 안전한 쪽(false)으로 본다. commit·push 뒤에도 불리므로 멈추지 않는다.
+ */
 function autoProceed() {
-  return resolveSetting('merge.autoProceed', { root: repoRoot() }).value;
+  try {
+    return resolveSetting('merge.autoProceed', { root: repoRoot() }).value;
+  } catch (error) {
+    if (!(error instanceof SettingsError)) throw error;
+    console.error(`! ${error.message} — merge.autoProceed 를 false 로 보고 매번 묻습니다.`);
+    return false;
+  }
 }
 
 /**
