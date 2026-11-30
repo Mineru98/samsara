@@ -225,7 +225,7 @@ test('#286 --path 가 저장소 안이면 children 안전장치를 똑같이 적
   const inside = path.join(f.repo, 'inside');
   const refused = f.run('worktree', '7', '--slug', 'demo', '--path', inside, '--no-status');
   assert.equal(refused.code, 1, refused.out);
-  assert.match(refused.err, /inside\/\.git 가 무시되지 않습니다/);
+  assert.match(refused.err, /inside\/ 가 무시되지 않습니다/);
   assert.equal(existsSync(inside), false);
   assert.equal(f.worktreeCount(), 1);
 
@@ -380,4 +380,36 @@ test('#286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 �
   assert.equal(planEvidence.code, 1, planEvidence.out);
   assert.equal(realEvidence.code, 1, realEvidence.out);
   assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), 'node_modules\n');
+});
+
+test('#286 .issue 바로 아래 폴더는 블록이 폴더 자체를 무시하지 않으므로 워크트리 자리로 거부한다', (t) => {
+  const f = fixture(t);
+  const slot = path.join(f.repo, '.issue/8');
+  const plan = f.run('worktree', '7', '--slug', 'demo', '--path', slot, '--no-status', '--dry-run');
+  const real = f.run('worktree', '7', '--slug', 'demo', '--path', slot, '--no-status');
+  assert.equal(plan.code, 1, plan.out);
+  assert.equal(real.code, 1, real.out);
+  assert.equal(f.worktreeCount(), 1);
+  assert.equal(f.g('status', '--porcelain'), '');
+});
+
+test('#294 재사용 복사는 워크트리 쪽 심볼릭 링크를 따라가거나 덮어쓰지 않는다', (t) => {
+  const f = fixture(t);
+  const src = path.join(f.repo, '.issue/7');
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+
+  const outside = path.join(f.dir, 'outside');
+  mkdirSync(outside);
+  symlinkSync(outside, path.join(dest, 'images'));
+  symlinkSync(path.join(f.dir, 'missing.md'), path.join(dest, 'plan.md'));
+  mkdirSync(path.join(src, 'images'));
+  writeFileSync(path.join(src, 'images/x.png'), 'x');
+  writeFileSync(path.join(src, 'plan.md'), 'main plan\n');
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(existsSync(path.join(outside, 'x.png')), false);
+  assert.equal(existsSync(path.join(f.dir, 'missing.md')), false);
 });

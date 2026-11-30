@@ -33,7 +33,7 @@
  */
 import {
   mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, cpSync,
-  realpathSync, statSync,
+  realpathSync, lstatSync,
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -334,24 +334,27 @@ function cmdWorktree(number, root, opts) {
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
   const pathInRepository = repositoryRelative(root, plan.existingPath ?? wtPath);
   if (pathInRepository) {
-    const probe = `${pathInRepository}/.git`;
+    const ignored = () => [pathInRepository, `${pathInRepository}/.git`].every((probe) => isIgnored(root, probe));
     const notIgnored = () => fail(
-      `저장소 안 워크트리인데 ${probe} 가 무시되지 않습니다.\n`
-      + `  저장소 안이면 ${WORKSPACE_DIR}/ 아래 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
+      `저장소 안 워크트리인데 ${pathInRepository}/ 가 무시되지 않습니다.\n`
+      + `  저장소 안이면 ${WORKSPACE_DIR}/worktrees/<이름> 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
       + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
     );
-    // .issue 블록이 무시하는 것은 .issue/ 아래에서 <n>/evidence/ 를 뺀 곳뿐이다. 그 밖의 경로는 블록을 쓰기 전에
-    // 판정해 dry-run 과 실제 실행이 같은 결과를 내고, 실패할 실행이 .gitignore 를 바꾸지 않게 한다.
-    const [top, , third] = pathInRepository.split('/');
-    const coveredByBlock = top === WORKSPACE_DIR && third !== 'evidence';
-    if (!coveredByBlock && !isIgnored(root, probe)) notIgnored();
+    // .issue/ 안에서 블록이 폴더째 무시하는 워크트리 자리는 children 위치(.issue/worktrees/<이름>)뿐이다.
+    // .issue/<n>/ 같은 자리는 블록이 일부러 무시를 풀고, 아직 없는 폴더는 check-ignore 로 미리 판정할 수 없다.
+    // .issue/ 밖은 블록을 쓰기 전에 이미 무시되고 있어야 한다. 그래야 dry-run 과 실제 실행이 같은 결과를 내고,
+    // 실패할 실행이 .gitignore 를 바꾸지 않는다.
+    const [top, middle, ...rest] = pathInRepository.split('/');
+    const inWorkspace = top === WORKSPACE_DIR;
+    const childrenSlot = inWorkspace && middle === 'worktrees' && rest.length === 1;
+    if (inWorkspace ? !childrenSlot : !ignored()) notIgnored();
     const gitignore = path.join(root, '.gitignore');
     if (persist) ensureIgnoreBlock(root);
     const blockPending = !persist
       && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
     if (blockPending) {
       console.error('(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.');
-    } else if (!isIgnored(root, probe)) {
+    } else if (!ignored()) {
       notIgnored();
     }
   }
@@ -407,17 +410,23 @@ function carryIssueDir(root, wtPath, number) {
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
   if (!existsSync(src) || isWithin(src, wtPath) || isWithin(wtPath, src)) return 0;
 
-  // 심볼릭 링크는 따라 들어가지 않고 링크 그대로 옮긴다. 이름이 같은데 한쪽만 폴더면 건드리지 않는다.
+  // 심볼릭 링크는 양쪽 모두 따라 들어가지 않는다. 원본의 링크는 링크 그대로 옮기고, 워크트리 쪽에 같은 이름이
+  // 무엇이든(깨진 링크 포함) 있으면 건드리지 않는다. 이름이 같은데 한쪽만 폴더여도 건너뛴다.
+  const present = (p) => {
+    try {
+      return lstatSync(p);
+    } catch {
+      return null;
+    }
+  };
   const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
     .filter((entry) => !skip.includes(entry.name))
     .reduce((count, entry) => {
       const source = path.join(from, entry.name);
       const target = path.join(to, entry.name);
-      if (entry.isDirectory()) {
-        if (existsSync(target) && !statSync(target).isDirectory()) return count;
-        return count + fill(source, target);
-      }
-      if (existsSync(target)) return count;
+      const existing = present(target);
+      if (entry.isDirectory()) return existing && !existing.isDirectory() ? count : count + fill(source, target);
+      if (existing) return count;
       mkdirSync(to, { recursive: true });
       cpSync(source, target, { recursive: true });
       return count + 1;
