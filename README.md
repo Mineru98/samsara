@@ -122,6 +122,24 @@ grok plugin install Mineru98/samsara --trust
 
 </details>
 
+### 세션 시작 CLI 점검
+
+플러그인은 세션을 시작할 때 `hooks/check-cli.sh` 를 한 번 실행해 아래 CLI 의 설치 여부와 버전을 점검합니다. 결과(이름, 경로, 버전, 점검 시각, 상태)는 `~/.issue/settings.json` 의 `cli` 키에 기록되고, 다른 설정 키는 그대로 남습니다.
+
+| 구분 | CLI | 최소 버전 |
+| --- | --- | --- |
+| 필수 | `git`, `node`, `gh` | git 2.41, Node 18 |
+| 기능별 | `gh-attach`(private 저장소 증거 업로드), `herdr`(`herdr-orch`·`issue-watch`), `ocr`(`issue-review`) | - |
+| 선택 | `wt`(Worktrunk) | - |
+
+모두 정상이면 아무것도 출력하지 않습니다. 없거나 최소 버전보다 낮으면 OS 에 맞는 설치·업데이트 명령을 출력하며, 설치를 직접 실행하지는 않습니다. `gh` 설치 명령은 `gh-setup` 과 같은 계획을 씁니다. `wt` 는 `git.provider` 가 `worktrunk` 나 `auto` 일 때만 안내하고, 그 밖에는 미설치로 기록만 합니다. node 가 없으면 Node.js 안내만 출력하고 기록은 건너뜁니다. 점검이 실패하거나 CLI 가 응답하지 않아도 세션은 막히지 않습니다.
+
+세 CLI 모두 플러그인 루트의 `hooks/hooks.json` 을 읽으므로 같은 스크립트가 연결됩니다.
+
+* **Claude Code** 는 설치만 하면 바로 실행합니다.
+* **Codex** 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치하거나 업데이트한 뒤 세션에서 `/hooks` 로 검토하고 신뢰해 주세요.
+* **Grok Build** 는 `--trust` 로 설치한 플러그인의 hook 만 실행합니다.
+
 ---
 
 ## 제1장 · 인(印) — 이슈의 본질
