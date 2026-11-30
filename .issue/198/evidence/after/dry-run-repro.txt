@@ -1,0 +1,23 @@
+script: skills/issue-start/scripts/issue-start.mjs
+
+① sibling, 무시 블록 커밋됨, baseBranch 미기록
+  exit=0 stdout keys=WORKTREE_PATH,WORKTREE_DISPLAY,BRANCH
+  변경 없음
+
+② children, .gitignore 블록 없음
+  exit=0 stdout keys=WORKTREE_PATH,WORKTREE_DISPLAY,BRANCH
+  변경 없음
+
+③ ② 를 한 번 더 dry-run
+  exit=0 stdout keys=WORKTREE_PATH,WORKTREE_DISPLAY,BRANCH
+  변경 없음
+
+④ legacy ~/.issue-plugin/settings.json 만 있는 HOME
+  exit=0 stdout keys=WORKTREE_PATH,WORKTREE_DISPLAY,BRANCH
+  변경 없음
+
+⑤ layout 미결정
+  exit=2 stdout keys=WORKTREE_LAYOUT_UNSET
+  변경 없음
+
+합계: 바뀐 스냅샷 항목 0건

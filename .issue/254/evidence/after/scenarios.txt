@@ -10,7 +10,7 @@ exit: 0
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
   sudo apt update && sudo apt install gh -y
 
-! /tmp/tmp.ZoeyTGKrFn/home/.issue/settings.json 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.
+! /tmp/tmp.nASN3KidLG/home/.issue/settings.json 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.
 --- stderr
 --- settings.cli
 (없음)
@@ -65,7 +65,7 @@ settings.json
 === 5. Claude Code·Codex hook 실행(CLAUDE_PLUGIN_ROOT) + gh 미설치
 exit: 0
 --- stdout
-{"systemMessage":"[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.\n\n✗ gh: 설치되어 있지 않습니다 (필수)\n  sudo mkdir -p -m 755 /etc/apt/keyrings\n  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null\n  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg\n  echo \"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null\n  sudo apt update && sudo apt install gh -y\n\n점검 결과는 /tmp/tmp.sHllcrtA3g/home/.issue/settings.json 의 cli 키에 기록했습니다.","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.\n\n✗ gh: 설치되어 있지 않습니다 (필수)\n  sudo mkdir -p -m 755 /etc/apt/keyrings\n  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null\n  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg\n  echo \"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null\n  sudo apt update && sudo apt install gh -y\n\n점검 결과는 /tmp/tmp.sHllcrtA3g/home/.issue/settings.json 의 cli 키에 기록했습니다."}}
+{"systemMessage":"[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.\n\n✗ gh: 설치되어 있지 않습니다 (필수)\n  sudo mkdir -p -m 755 /etc/apt/keyrings\n  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null\n  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg\n  echo \"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null\n  sudo apt update && sudo apt install gh -y\n\n점검 결과는 /tmp/tmp.Sn7qYgyC6A/home/.issue/settings.json 의 cli 키에 기록했습니다.","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.\n\n✗ gh: 설치되어 있지 않습니다 (필수)\n  sudo mkdir -p -m 755 /etc/apt/keyrings\n  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null\n  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg\n  echo \"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null\n  sudo apt update && sudo apt install gh -y\n\n점검 결과는 /tmp/tmp.Sn7qYgyC6A/home/.issue/settings.json 의 cli 키에 기록했습니다."}}
 --- stderr
 --- settings.cli
 git ok 2.43.0 path
