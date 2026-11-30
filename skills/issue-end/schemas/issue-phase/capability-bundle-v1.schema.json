@@ -75,7 +75,7 @@
       "required": ["approvalClass", "type"],
       "properties": {
         "approvalClass": {
-          "enum": ["local-idempotent", "approval-required", "uncertain-non-idempotent"]
+          "enum": ["local-idempotent", "remote-idempotent", "approval-required", "uncertain-non-idempotent"]
         },
         "type": { "type": "string", "minLength": 1 }
       }
@@ -107,7 +107,7 @@
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "enum": ["local-idempotent", "approval-required", "uncertain-non-idempotent"]
+            "enum": ["local-idempotent", "remote-idempotent", "approval-required", "uncertain-non-idempotent"]
           }
         },
         "checkpoint": {

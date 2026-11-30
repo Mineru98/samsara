@@ -13,12 +13,15 @@ test.after(() => rmSync(dir, { recursive: true, force: true }));
 const repo = path.join(dir, 'repo');
 const worktreeRoot = path.join(dir, 'wts');
 const worktree = path.join(worktreeRoot, 'repo-issue-7');
+const otherWorktree = path.join(worktreeRoot, 'repo-issue-8');
 mkdirSync(repo);
 mkdirSync(worktreeRoot);
 const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
 git('init', '-q', '-b', 'main');
 git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
 git('worktree', 'add', '-q', '-b', 'feat/7-x', worktree);
+git('worktree', 'add', '-q', '-b', 'feat/8-y', otherWorktree);
+const head = git('rev-parse', 'HEAD').trim();
 
 function phase(phaseId, data) {
   const request = path.join(dir, 'request.json');
@@ -35,11 +38,11 @@ const push = { action: 'push', branch: 'feat/7-x', conflictAttempt: 1, criticVer
 const pass = { autoProceed: true, criticBlocking: 0, criticWarnings: 0, pathDecisions: 0 };
 const pushArgv = ['resolve', '--worktree', worktree, '--continue', '--push'];
 
-test('critic PASS push proposes the unforced push without approval', () => {
+test('critic PASS push proposes the unforced push without approval as a remote effect', () => {
   const result = phase('issue-merge.resolve-review', { ...push, ...pass });
   assert.equal(result.data.holdCode, 'EFFECT_PROPOSED');
   assert.equal(result.proposedEffect.type, 'conflict-resolution-push');
-  assert.equal(result.proposedEffect.classification, 'local-idempotent');
+  assert.equal(result.proposedEffect.classification, 'remote-idempotent');
   assert.equal(result.proposedEffect.approvalId, null);
   assert.deepEqual(result.proposedEffect.request.argv, pushArgv);
   assert.ok(!result.proposedEffect.request.argv.includes('--force'));
@@ -77,8 +80,10 @@ const cleanup = {
   repositoryRoot: realpathSync(repo), worktreeRoot, worktree, registeredWorktree: worktree,
 };
 
+const verdict = { auto: true, worktree, headSha: head };
+
 test('dry-run auto cleanup proposes removal without approval and completes once removed', () => {
-  const proposed = phase('issue-merge.close-cleanup', { ...cleanup, autoProceed: true, cleanupAuto: true });
+  const proposed = phase('issue-merge.close-cleanup', { ...cleanup, autoProceed: true, cleanupAuto: verdict });
   assert.equal(proposed.data.holdCode, 'EFFECT_PROPOSED');
   assert.equal(proposed.proposedEffect.type, 'closed-issue-worktree-cleanup');
   assert.equal(proposed.proposedEffect.classification, 'local-idempotent');
@@ -86,14 +91,14 @@ test('dry-run auto cleanup proposes removal without approval and completes once 
   assert.deepEqual(proposed.proposedEffect.request.argv, ['cleanup', '--worktree', worktree, '--branch', 'feat/7-x']);
 
   const done = phase('issue-merge.close-cleanup', {
-    ...cleanup, autoProceed: true, cleanupAuto: true, worktreeRemoved: true,
+    ...cleanup, autoProceed: true, cleanupAuto: verdict, worktreeRemoved: true,
   });
   assert.equal(done.handback.disposition, 'complete');
   assert.equal(done.data.worktreeRemoved, true);
 });
 
 test('cleanup stays approval-required without dry-run auto or with autoProceed off', () => {
-  for (const patch of [{}, { autoProceed: true, cleanupAuto: false }, { autoProceed: false, cleanupAuto: true }]) {
+  for (const patch of [{}, { autoProceed: true, cleanupAuto: { ...verdict, auto: false } }, { autoProceed: false, cleanupAuto: verdict }]) {
     const result = phase('issue-merge.close-cleanup', { ...cleanup, ...patch });
     assert.equal(result.data.holdCode, 'CLEANUP_APPROVAL_REQUIRED', JSON.stringify(patch));
     assert.equal(result.proposedEffect.classification, 'approval-required');
@@ -102,8 +107,36 @@ test('cleanup stays approval-required without dry-run auto or with autoProceed o
 
 test('auto cleanup does not bypass the closed-issue gate', () => {
   const result = phase('issue-merge.close-cleanup', {
-    ...cleanup, issueClosed: false, autoProceed: true, cleanupAuto: true,
+    ...cleanup, issueClosed: false, autoProceed: true, cleanupAuto: verdict,
   });
   assert.equal(result.data.holdCode, 'ISSUE_NOT_CLOSED');
   assert.equal(result.proposedEffect, null);
+});
+
+test('a dry-run verdict for another worktree never auto-cleans the target', () => {
+  const result = phase('issue-merge.close-cleanup', {
+    ...cleanup, autoProceed: true, cleanupAuto: { ...verdict, worktree: otherWorktree },
+  });
+  assert.equal(result.data.holdCode, 'CLEANUP_APPROVAL_REQUIRED');
+  assert.equal(result.proposedEffect.classification, 'approval-required');
+  assert.ok(result.proposedEffect.approvalId);
+});
+
+test('a dry-run verdict taken at another HEAD never auto-cleans the target', () => {
+  const result = phase('issue-merge.close-cleanup', {
+    ...cleanup, autoProceed: true, cleanupAuto: { ...verdict, headSha: '0'.repeat(40) },
+  });
+  assert.equal(result.data.holdCode, 'CLEANUP_APPROVAL_REQUIRED');
+  assert.equal(result.proposedEffect.classification, 'approval-required');
+});
+
+test('a bare boolean cleanupAuto is rejected as an invalid request', () => {
+  const request = path.join(dir, 'request.json');
+  writeFileSync(request, canonicalJsonBytes({
+    apiVersion: 'issue-phase/v1', contractId: 'issue-merge-phase-api-v1', phaseId: 'issue-merge.close-cleanup',
+    checkpoint: { id: 'auto-test', attempt: 1 }, data: { ...cleanup, autoProceed: true, cleanupAuto: true },
+  }));
+  const result = spawnSync(process.execPath, [script, 'phase', '--request', request], { encoding: 'utf8' });
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /cleanupAuto/);
 });

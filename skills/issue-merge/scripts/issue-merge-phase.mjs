@@ -49,7 +49,7 @@ const STRING_DATA_KEYS = new Set([
   'registeredWorktree', 'repositoryRoot', 'subcheckpoint', 'worktree', 'worktreeRoot',
 ]);
 const BOOLEAN_DATA_KEYS = new Set([
-  'autoClosed', 'autoProceed', 'candidate', 'cleanupApproved', 'cleanupAuto', 'decisionApproved', 'detached',
+  'autoClosed', 'autoProceed', 'candidate', 'cleanupApproved', 'decisionApproved', 'detached',
   'integrationPassed', 'issueClosed', 'mapped', 'mergeApproved', 'mergeObserved',
   'preflightClean', 'pushApproved', 'reopenApproved', 'retainEvidenceBranches', 'reviewed',
   'triggerRepairApproved', 'worktreeRemoved',
@@ -111,6 +111,14 @@ const parseRequest = (requestPath) => {
       || !Number.isSafeInteger(request.data.evidence.after)
       || typeof request.data.evidence.report !== 'boolean') {
       throw new TypeError('data.evidence has invalid field types');
+    }
+  }
+  if (request.data.cleanupAuto !== undefined) {
+    exactKeys(request.data.cleanupAuto, ['auto', 'headSha', 'worktree'], 'data.cleanupAuto');
+    const { auto, headSha, worktree } = request.data.cleanupAuto;
+    if (typeof auto !== 'boolean' || typeof headSha !== 'string' || headSha.length === 0
+      || typeof worktree !== 'string' || worktree.length === 0) {
+      throw new TypeError('data.cleanupAuto has invalid field types');
     }
   }
   if (request.data.pr !== undefined) {
@@ -275,6 +283,19 @@ const verifiedCleanupTarget = (data, { allowRemoved = false } = {}) => {
     worktreeRoot,
   };
 };
+// A dry-run verdict covers only the worktree and HEAD it inspected. A removed worktree has no HEAD left to compare.
+const cleanupVerdictMatches = (verdict, authority, worktreeRemoved) => {
+  if (verdict?.auto !== true || verdict.worktree !== authority.worktree) return false;
+  if (worktreeRemoved) return true;
+  try {
+    const head = execFileSync('git', ['-C', authority.worktree, 'rev-parse', 'HEAD'], {
+      encoding: 'utf8', timeout: 3000,
+    }).trim();
+    return head === verdict.headSha;
+  } catch {
+    return false;
+  }
+};
 const argvEffect = (type, argv, classification = 'local-idempotent', id = null) => (
   effect(type, classification, id, { argv })
 );
@@ -390,11 +411,11 @@ const phaseResolveReview = (request) => {
     const branch = requiredString(data.branch, 'branch');
     const effectRequest = { argv: ['resolve', '--worktree', worktree, '--continue', '--push'] };
     // critic PASS, no one-sided path decision and merge.autoProceed: push without asking.
-    // The push is never forced, so a non-fast-forward is rejected by the remote.
+    // The push is never forced, so a non-fast-forward is rejected by the remote and a repeat is a no-op.
     if (data.autoProceed === true && data.criticVerdict === 'proceed' && data.criticBlocking === 0
       && data.criticWarnings === 0 && data.pathDecisions === 0) {
       return hold(request, 'EFFECT_PROPOSED', { conflictAttempt: attempt }, effect(
-        'conflict-resolution-push', 'local-idempotent', null, effectRequest,
+        'conflict-resolution-push', 'remote-idempotent', null, effectRequest,
       ));
     }
     return hold(request, data.pushApproved === true ? 'EFFECT_PROPOSED' : 'CONFLICT_PUSH_APPROVAL_REQUIRED', {
@@ -581,8 +602,9 @@ const phaseCloseCleanup = (request) => {
     ],
     retainRemoteBranches: true,
   };
-  // `cleanup --dry-run` judged it safe (auto: true) and merge.autoProceed is on: remove without asking.
-  const autoCleanup = data.autoProceed === true && data.cleanupAuto === true;
+  // `cleanup --dry-run` judged this worktree at this HEAD safe and merge.autoProceed is on: remove without asking.
+  const autoCleanup = data.autoProceed === true
+    && cleanupVerdictMatches(data.cleanupAuto, authority, data.worktreeRemoved === true);
   const cleanupEffect = autoCleanup
     ? effect('closed-issue-worktree-cleanup', 'local-idempotent', null, effectRequest)
     : approvalEffect({
