@@ -1,0 +1,120 @@
+=== 1. 설정 폴더 읽기 전용 + gh 미설치
+exit: 0
+--- stdout
+--- stderr
+node:fs:2482
+    return binding.writeFileUtf8(
+                   ^
+
+Error: EACCES: permission denied, open '/tmp/tmp.2pRyNLagUe/home/.issue/settings.json.1548869.tmp'
+    at writeFileSync (node:fs:2482:20)
+    at recordResults (file:///home/mineru/Documents/Github/samsara-issue-254/hooks/check-cli.mjs:175:3)
+    at main (file:///home/mineru/Documents/Github/samsara-issue-254/hooks/check-cli.mjs:188:23)
+    at file:///home/mineru/Documents/Github/samsara-issue-254/hooks/check-cli.mjs:225:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  errno: -13,
+  code: 'EACCES',
+  syscall: 'open',
+  path: '/tmp/tmp.2pRyNLagUe/home/.issue/settings.json.1548869.tmp'
+}
+
+Node.js v24.22.1
+--- settings.cli
+(없음)
+--- .issue 폴더
+settings.json
+
+=== 2. windows + provider worktrunk + git-wt 만 설치
+exit: 0
+--- stdout
+[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+
+✗ wt: 설치되어 있지 않습니다 (선택: git.provider 가 worktrunk·auto)
+  winget install max-sixty.worktrunk
+  git-wt config shell install
+
+점검 결과는 /tmp/tmp.NqKDRT0BXX/home/.issue/settings.json 의 cli 키에 기록했습니다.
+--- stderr
+--- settings.cli
+git ok 2.43.0 path
+node ok 24.22.1 path
+gh ok 2.102.0 path
+gh-attach ok 0.4.3 path
+herdr ok 0.9.3 path
+ocr ok 1.14.4 path
+wt missing null -
+--- .issue 폴더
+settings.json
+
+=== 3. herdr 가 있지만 --version 이 실패
+exit: 0
+--- stdout
+--- stderr
+--- settings.cli
+git ok 2.43.0 path
+node ok 24.22.1 path
+gh ok 2.102.0 path
+gh-attach ok 0.4.3 path
+herdr ok null path
+ocr ok 1.14.4 path
+wt missing null -
+--- .issue 폴더
+settings.json
+
+=== 4. XDG_DATA_HOME 으로 gh 데이터 폴더 재지정
+exit: 0
+--- stdout
+--- stderr
+--- settings.cli
+git ok 2.43.0 path
+node ok 24.22.1 path
+gh ok 2.102.0 path
+gh-attach ok 0.4.3 path
+herdr ok 0.9.3 path
+ocr ok 1.14.4 path
+wt missing null -
+--- .issue 폴더
+settings.json
+
+=== 5. Claude Code·Codex hook 실행(CLAUDE_PLUGIN_ROOT) + gh 미설치
+exit: 0
+--- stdout
+[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+
+✗ gh: 설치되어 있지 않습니다 (필수)
+  sudo mkdir -p -m 755 /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  sudo apt update && sudo apt install gh -y
+
+점검 결과는 /tmp/tmp.2QfB8sKbVS/home/.issue/settings.json 의 cli 키에 기록했습니다.
+--- stderr
+--- settings.cli
+git ok 2.43.0 path
+node ok 24.22.1 path
+gh missing null -
+gh-attach ok 0.4.3 path
+herdr ok 0.9.3 path
+ocr ok 1.14.4 path
+wt missing null -
+--- .issue 폴더
+settings.json
+
+=== 6. hook 실행 + node 없음
+exit: 0
+--- stdout
+[samsara] 세션 시작 CLI 점검: Node.js 18 이상이 필요합니다. 설치는 자동으로 실행하지 않았습니다.
+
+✗ node: 설치되어 있지 않습니다 (필수)
+  https://nodejs.org/en/download 에서 LTS 를 설치합니다. 배포판 저장소의 node 는 18 미만일 수 있습니다.
+
+node 가 없어 다른 CLI 점검과 ~/.issue/settings.json 기록은 건너뛰었습니다.
+--- stderr
+--- settings.cli
+(없음)
+--- .issue 폴더
+settings.json
+
