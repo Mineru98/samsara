@@ -15,9 +15,10 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { git, run, readIssueSettings, writeIssueSettings } from './issue-common.mjs';
+import { findRepoRoot, git, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
+import { SETTINGS_SCHEMA } from './issue-settings.mjs';
 
-export const RUNNERS = ['codex', 'claude'];
+export const RUNNERS = SETTINGS_SCHEMA.merge.resolverRunner.values;
 export const DEFAULT_RUNNER = 'codex';
 
 /** 단계 순서가 곧 재시도 순서다. 계열만 적고 버전은 실행 시점에 정한다. */
@@ -68,9 +69,11 @@ export function detectRunners(env = process.env) {
   return Object.fromEntries(RUNNERS.map((r) => [r, Boolean(findCommand(r, env))]));
 }
 
+/** 허용되지 않는 값은 경고하고 미설정으로 본다. 설치 상태와 질문으로 다시 정한다. */
 function configuredRunner() {
-  const value = readIssueSettings().merge?.resolverRunner;
-  return RUNNERS.includes(value) ? value : null;
+  const { value, error } = resolveSettingOrInvalid('merge.resolverRunner', { root: findRepoRoot() });
+  if (error) console.error(`! ${error.message} — 설정이 없는 것으로 보고 설치 상태로 정합니다.`);
+  return value ?? null;
 }
 
 /**

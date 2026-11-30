@@ -48,7 +48,7 @@ exit 0
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
   };
-  return { wt, dryRun, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+  return { repo, wt, env, dryRun, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
 test('merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다', () => {
@@ -71,6 +71,7 @@ test('조건 밖의 워크트리는 사유와 함께 질문으로 남는다', ()
     [{ issueState: 'OPEN', labels: [{ name: 'status:close' }] }, '이슈가 열려 있음'],
     [{ prState: 'OPEN' }, 'PR 이 merge 되지 않음'],
     [{ settings: { merge: { autoProceed: false } } }, 'merge.autoProceed 가 false'],
+    [{ settings: { merge: { autoProceed: 'no' } } }, 'merge.autoProceed 가 false'],
   ];
   for (const [opts, reason] of cases) {
     const t = setup(opts);
@@ -160,11 +161,16 @@ exit 0
     return JSON.parse(r.stdout);
   };
   const runCleanup = (...extra) => exec('--branch', branch, ...extra);
+  // #206: dry-run 이 auto 가 아닌 워크트리는 사용자 승인을 기록해야 지울 수 있다.
+  const approve = (...extra) => {
+    const r = spawnSync('node', [SCRIPT, 'approve', '--operation', 'worktree-cleanup', '--worktree', wt, ...extra], { cwd: repo, env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  };
   const deleteRemote = () => sh(repo, 'git', 'push', '-q', 'origin', '--delete', branch);
   const remoteHas = () => spawnSync('git', ['ls-remote', origin, `refs/heads/${branch}`], { encoding: 'utf8' }).stdout.trim() !== '';
   const localHas = () => spawnSync('git', ['branch', '--list', branch], { cwd: repo, encoding: 'utf8' }).stdout.trim() !== '';
   const ghCalls = () => (existsSync(ghLog) ? readFileSync(ghLog, 'utf8').split('\n').filter(Boolean) : []);
-  return { wt, exec, runCleanup, deleteRemote, remoteHas, localHas, ghCalls, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+  return { wt, exec, runCleanup, approve, deleteRemote, remoteHas, localHas, ghCalls, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
 test('조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다', () => {
@@ -207,6 +213,7 @@ test('증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원�
       assert.equal(dry.auto, false, reason);
       assert.ok(dry.askReasons.includes(reason), JSON.stringify(dry.askReasons));
 
+      t.approve('--branch', 'feat/185-x');
       const r = t.runCleanup('--force');
       assert.equal(r.worktreeRemoved, true);
       assert.equal(r.remoteBranchDeleted, false);
@@ -221,6 +228,7 @@ test('증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원�
 test('evidence/issue-* 브랜치는 로컬과 원격 모두 지우지 않는다', () => {
   const t = setupRemote({ branch: 'evidence/issue-185' });
   try {
+    t.approve();
     const r = t.runCleanup();
     assert.equal(r.branchDeleted, false);
     assert.ok(t.localHas());
@@ -250,6 +258,7 @@ test('원격 삭제가 실패해도 정리는 끝까지 진행하고 결과만 �
 test('--branch 없이 실행해도 워크트리의 브랜치로 원격을 판정한다', () => {
   const t = setupRemote({ comments: ['![후](https://raw.githubusercontent.com/o/r/feat/185-x/a.webp)'] });
   try {
+    t.approve();
     const r = t.exec('--force');
     assert.equal(r.worktreeRemoved, true);
     assert.equal(r.remoteBranchDeleted, false);
@@ -282,6 +291,7 @@ test('evidence/issue-* 브랜치와 origin 없음은 gh 를 부르지 않고 끝
   ]) {
     const t = setupRemote(opts);
     try {
+      t.approve();
       const r = t.runCleanup();
       assert.equal(r.worktreeRemoved, true);
       assert.equal(r.remoteBranchReason, reason);
@@ -298,6 +308,7 @@ test('merge 되지 않은 PR 은 같은 원인을 한 번만 보고하고 원격
     const dry = t.runCleanup('--dry-run');
     assert.deepEqual(dry.askReasons, ['PR 이 merge 되지 않음']);
 
+    t.approve();
     const r = t.runCleanup('--force');
     assert.equal(r.remoteBranchDeleted, false);
     assert.equal(r.remoteBranchReason, 'PR 이 merge 되지 않음');
@@ -324,11 +335,28 @@ test('원격이 이미 지워졌으면 로컬만 정리하고 원격 없음으�
 test('gh pr view 가 실패하면 원격을 남기고 사유를 보고한다', () => {
   const t = setupRemote({ prViewFails: true });
   try {
+    t.approve();
     const r = t.runCleanup();
     assert.equal(r.worktreeRemoved, true);
     assert.equal(r.remoteBranchDeleted, false);
     assert.equal(r.remoteBranchReason, 'PR·이슈 본문을 확인하지 못해 원격 브랜치를 남김');
     assert.ok(t.remoteHas());
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('merge.autoProceed 를 읽지 못하면 commit 뒤에도 멈추지 않고 false 로 알린다', () => {
+  const t = setup();
+  try {
+    mkdirSync(path.join(t.repo, '.issue', 'settings.json'), { recursive: true });
+    const r = spawnSync('node', [SCRIPT, 'resolve', '--worktree', t.wt, '--continue', '--base', 'main'], {
+      cwd: t.repo, env: { ...t.env, GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t' }, encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual([out.committed, out.autoProceed], [true, false]);
+    assert.match(r.stderr, /EISDIR.*merge\.autoProceed 를 false 로 보고 매번 묻습니다/);
   } finally {
     t.cleanup();
   }

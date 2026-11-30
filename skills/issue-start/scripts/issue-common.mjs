@@ -19,7 +19,9 @@ import path from 'node:path';
 import os from 'node:os';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile } from './issue-settings.mjs';
+import {
+  SETTINGS_SCHEMA, SettingsError, copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile,
+} from './issue-settings.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -98,7 +100,7 @@ export const STATUS_LABELS = {
  * 예전 이름 `nested` 는 더 쓰지 않는다. 화이트리스트에 없으므로 `getWorktreeLayout()` 이
  * null 을 돌려주고, 스킬이 배치를 한 번 더 묻는다.
  */
-export const WORKTREE_LAYOUTS = ['sibling', 'children'];
+export const WORKTREE_LAYOUTS = SETTINGS_SCHEMA.worktree.layout.values;
 
 /** 프로젝트 단위 설정 파일. `.issue/settings.json` — 기존 `.issue/**` 무시 규칙에 그대로 걸린다. */
 export const PROJECT_SETTINGS_FILE = 'settings.json';
@@ -235,10 +237,14 @@ export function parseArgs(argv, flags = ['push', 'json', 'dry-run', 'force']) {
 
 /* ------------------------------------------------------------------- git */
 
-export function repoRoot(cwd) {
+/** cwd 가 git 저장소 안이면 최상위 경로, 아니면 null. */
+export function findRepoRoot(cwd) {
   const r = git(['rev-parse', '--show-toplevel'], cwd ? { cwd } : {});
-  if (r.code !== 0) fail('git 저장소가 아닙니다. 저장소 안에서 실행하세요.');
-  return r.out;
+  return r.code === 0 ? r.out : null;
+}
+
+export function repoRoot(cwd) {
+  return findRepoRoot(cwd) ?? fail('git 저장소가 아닙니다. 저장소 안에서 실행하세요.');
 }
 
 export function currentBranch(cwd) {
@@ -968,19 +974,52 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
 /**
  * 설정 키 하나를 명시적 override → 저장소 설정 → 사용자 설정 → 기본값 순서로 정한다.
  * 결과는 { value, source: 'override'|'repo'|'user'|'default', file? }. 값이 스키마에 맞지 않으면 SettingsError.
+ * override 가 있으면 파일을 읽지 않는다. 손상된 설정이 명시적 값을 막지 않게 한다.
+ * 정책 키의 override 는 안전값만 허용되므로 파일에 안전값이 있는지 볼 필요가 없다.
+ * settings 를 넘기면 파일을 읽지 않고 그 객체 하나를 사용자 설정으로 본다.
+ * persist 면 legacy 사용자 설정을 ~/.issue 로 옮긴 뒤 읽는다(readIssueSettings 와 같다).
  */
-export function resolveSetting(key, { root, override } = {}) {
-  return resolveSettingValue(key, {
-    override,
-    sources: [
-      ...(root ? [{ source: 'repo', file: projectSettingsPath(root), settings: readProjectSettings(root) }] : []),
-      {
-        source: 'user',
-        file: !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH) ? LEGACY_SETTINGS_PATH : SETTINGS_PATH,
-        settings: readIssueSettings({ persist: false }),
-      },
-    ],
-  });
+export function resolveSetting(key, { root, override, settings, persist = false } = {}) {
+  if (override != null) return resolveSettingValue(key, { override });
+  const user = settings ?? readIssueSettings({ persist });
+  const sources = settings ? [{ source: 'user', file: 'settings', settings }] : [
+    ...(root ? [{ source: 'repo', file: projectSettingsPath(root), settings: readProjectSettings(root) }] : []),
+    {
+      source: 'user',
+      file: !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH) ? LEGACY_SETTINGS_PATH : SETTINGS_PATH,
+      settings: user,
+    },
+  ];
+  return resolveSettingValue(key, { override, sources });
+}
+
+/**
+ * resolveSetting 과 같지만 허용되지 않는 값이면 던지지 않고 { value: null, source: 'invalid', error } 를 돌려준다.
+ * 잘못된 값을 미설정처럼 다루고 기본값이나 질문으로 넘어가는 reader 가 쓴다. 손상·읽기 오류는 그대로 던진다.
+ */
+export function resolveSettingOrInvalid(key, opts) {
+  try {
+    return resolveSetting(key, opts);
+  } catch (error) {
+    if (error instanceof SettingsError && error.code === 'SETTINGS_INVALID') return { value: null, source: 'invalid', error };
+    throw error;
+  }
+}
+
+/**
+ * 사용자 설정에서만 읽는 하위 키(접속 설정)가 저장소 설정에 있으면 반영되지 않는다고 알린다.
+ * 저장소 설정을 읽지 못하면 조용히 넘어간다. 그 오류는 같은 파일을 읽는 type 해석이 알린다.
+ */
+export function warnRepoOnlyKeys(root, section, keys) {
+  if (!root) return;
+  let repo;
+  try {
+    repo = readProjectSettings(root)[section];
+  } catch {
+    return;
+  }
+  const found = keys.filter((k) => repo?.[k] != null).map((k) => `${section}.${k}`);
+  if (found.length) console.error(`! ${projectSettingsPath(root)} 의 ${found.join(', ')} 는 읽지 않습니다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둡니다.`);
 }
 
 /** 사용자가 보통 쓰는 기본 브랜치. 미결정이면 null — 호출부가 1회만 물어야 한다. */
@@ -994,10 +1033,14 @@ export function setDefaultBaseBranch(branch) {
   return writeIssueSettings({ git: { defaultBaseBranch: branch, decidedAt: new Date().toISOString() } });
 }
 
-/** 미결정이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다. */
-export function getWorktreeLayout(opts) {
-  const layout = readIssueSettings(opts).worktree?.layout;
-  return WORKTREE_LAYOUTS.includes(layout) ? layout : null;
+/**
+ * 미결정이거나 허용되지 않는 값이면 null. 호출부가 AskUserQuestion 으로 1회만 물어야 한다.
+ * 답은 사용자 설정에 저장되므로, 저장소 설정의 잘못된 값은 고칠 파일을 경고로 알린다.
+ */
+export function getWorktreeLayout({ root, override, persist } = {}) {
+  const { value, error } = resolveSettingOrInvalid('worktree.layout', { root, override, persist });
+  if (error) console.error(`! ${error.message} — 배치를 다시 정해야 합니다. 이 파일의 값을 고치거나 지웁니다.`);
+  return value ?? null;
 }
 
 export function setWorktreeLayout(layout) {
@@ -1021,7 +1064,7 @@ export function getSubagentModel(flavor) {
  *
  * layout 이 미결정이면 null 을 돌려준다. 호출부가 사용자에게 물어야 한다.
  */
-export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayout()) {
+export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayout({ root })) {
   // 모르는 값(예: 폐기된 `nested`)은 조용히 sibling 으로 떨어뜨리지 않는다.
   // 사용자가 기대한 위치와 다른 곳에 워크트리가 생기는 것이 더 나쁘다.
   if (!WORKTREE_LAYOUTS.includes(layout)) return null;

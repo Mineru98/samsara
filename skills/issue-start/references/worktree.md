@@ -189,6 +189,48 @@ BASE=$(git symbolic-ref --quiet refs/remotes/origin/HEAD | sed 's#refs/remotes/o
 
 children 으로 만들 때는 `.gitignore` 에 `.issue` 블록이 있는지 먼저 확인한다.
 
+## 중단된 생성의 재조정
+
+`worktree` 는 만들기 전에 이 이슈의 끝나지 않은 생성 기록(Journal)을 찾아 실제 Git 상태와 대조한다.
+기록마다 한 줄을 낸다.
+
+```text
+RECOVERY=<operationId> <분류> retryable=<true|false> action=<다음 단계>
+```
+
+| 분류 | 뜻 | 처리 |
+| --- | --- | --- |
+| `already-completed` | 브랜치·워크트리·HEAD·이슈 메타데이터가 다 맞다 | 기록만 닫고 그대로 진행 |
+| `not-executed` | 아무것도 만들어지지 않았다 | 기록만 닫고 처음부터 진행 |
+| `partially-executed` | 브랜치만 있거나(`attach-worktree`), 메타데이터가 덜 옮겨졌다(`copy-issue-metadata`) | exit 7. `--recover` 가 있어야 남은 단계만 이어서 한다 |
+| `externally-modified` | 브랜치나 워크트리 HEAD 가 움직였거나 워크트리에 사용자 변경이 있다 | exit 7. `--recover` 로도 진행하지 않는다 |
+| `conflicting-state` | 브랜치가 다른 경로에 붙었거나 경로를 다른 것이 차지했다 | exit 7. `--recover` 로도 진행하지 않는다 |
+| `unknown-state` | 실제 상태를 조회하지 못했다 | exit 7. `retryable=false`. 기록도 바꾸지 않는다 |
+
+exit 7 이면 `RECOVERY_HOLD=1` 이 함께 나온다. 이때 AskUserQuestion 으로 묻는다.
+
+```text
+질문   issue-start 5단계(워크트리 생성)입니다. 이 이슈의 워크트리 생성이 전에 중간에 끊겼습니다(<분류>, <이유>).
+       어떻게 할까요?
+
+partially-executed 일 때
+1. 남은 단계만 이어서 (권장)   worktree ... --recover. 이미 만든 브랜치·워크트리를 그대로 쓰고 빠진 단계만 합니다.
+2. 멈추고 직접 확인           아무것도 바꾸지 않습니다.
+
+그 밖의 보류일 때
+1. 멈추고 직접 확인 (권장)     다른 작업자나 사용자가 바꾼 것을 덮지 않습니다. 확인해서 정리한 뒤 다시 실행합니다.
+2. 지금 상태를 그대로 쓰기      worktree ... --dismiss <operationId>. 기록만 닫고 지금 브랜치·워크트리를 그대로 씁니다.
+```
+
+보류를 사용자가 직접 확인해 그대로 두기로 했으면(예: 그 워크트리에서 이미 작업을 이어 갔다) `--dismiss <operationId>` 로 그 기록만 닫고 다시 실행한다.
+`unknown-state` 처럼 기록이 그대로 남는 보류도 같은 방법으로 닫는다. 브랜치·워크트리는 건드리지 않는다. 사용자가 고른 뒤에만 붙인다.
+
+재조정은 `git reset --hard`, `git clean`, 브랜치 삭제, 워크트리 제거를 하지 않는다. 사용자 변경은 그대로 둔다.
+`--dry-run` 은 분류만 보여 주고 기록을 바꾸지 않는다.
+
+`base --set`·`--default` 도 같은 원칙을 따른다. 이미 같은 값이면 다시 쓰지 않고, 설정 파일을 읽을 수 없으면 덮지 않고
+`RECOVERY=settings unknown-state …` 와 exit 7 로 멈춘다. 파일을 고치거나 지운 뒤 다시 실행한다.
+
 ## 주의
 
 - 같은 이슈의 워크트리가 이미 있으면 새로 만들지 않고 그 경로를 쓴다. 스크립트가 알아서 재사용한다.

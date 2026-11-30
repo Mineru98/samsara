@@ -60,6 +60,7 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>원격 작업 브랜치는 `cleanup` 으로만 지운다. PR 이 merge 됐고, 증거 URL 이 그 브랜치를 참조하지 않고, 원격 HEAD 가 merge 된 head 와 같을 때만 지운다. 걸리면 `askReasons` 와 `remoteBranchReason` 의 사유를 보고하고 남긴다.</rule>
     <rule>사용자가 정해야 할 것은 전부 `references/ask.md` 의 질문 블록으로 묻는다. 형식을 즉석에서 만들지 않는다.</rule>
     <rule>merge 는 승인받은 뒤에 한다. 6단계 merge 승인은 후보 전체를 표 한 장으로 보여 주고 한 번에 받는다. 재승인은 `head-changed` 가 난 PR 만 받는다.</rule>
+    <rule>사용자가 승인하면 그 답을 `approve` 로 기록한 뒤에 실행한다. merge 는 `approve --operation pr-merge --batch-file <승인한 MERGE-BATCH 줄>`, 묻고 지운 cleanup 은 `approve --operation worktree-cleanup`, 해소 push 는 critic PASS 나 승인 뒤 `approve --operation conflict-push --critic proceed`. 레코드 없이 부른 merge·close·cleanup·`resolve --continue --push` 는 exit 3(held)으로 멈춘다. 사용자가 승인하지 않은 대상을 approve 하지 않는다.</rule>
     <rule>merge 는 승인받은 head 로 고정한다(`merge --pr <n> --head <sha>`). 스크립트 merge 가 실패하면 `gh pr merge` 를 직접 호출하지 않는다. `head-changed` 면 새 head 로 재검사하고 그 PR 승인을 다시 받는다.</rule>
     <rule>사용자에게 말을 걸 때는 — 전이 보고든 질문이든 — 현재 단계를 반드시 함께 밝힌다. `references/ask.md` 를 따른다.</rule>
     <rule>AskUserQuestion 으로 정할 내용이 화면에서 어떻게 보이는지가 선택지를 가르는 시각적 결정이면, 말로만 설명하지 않는다. 먼저 `references/visual-decision.md` 대로 시안을 만들어 띄우고, 본문에 링크를 먼저 쓴 뒤 AskUserQuestion 을 호출한다. 질문·선택지에는 링크를 넣지 않는다.</rule>
@@ -186,7 +187,8 @@ node <skill>/scripts/issue-merge.mjs resolver runner
 
 | 상황 | 결과 |
 | --- | --- |
-| `~/.issue/settings.json` 의 `merge.resolverRunner` 가 있고 그 명령이 설치됨 | 그 계열 (`source: settings`) |
+| 저장소 설정 또는 `~/.issue/settings.json` 의 `merge.resolverRunner` 가 있고 그 명령이 설치됨 (저장소 설정이 먼저) | 그 계열 (`source: settings`) |
+| 설정값이 `codex`·`claude` 가 아님 | 경고하고 설정이 없는 것으로 본다 |
 | 설정값 명령이 설치돼 있지 않음 | 설치된 다른 계열로 진행하고 `warning` 을 보고 (`source: fallback`) |
 | 설정이 없고 `codex`·`claude` 중 하나만 설치됨 | 묻지 않고 그 계열 (`source: only-installed`) |
 | 설정이 없고 둘 다 설치됨 | `needsChoice: true`. `references/ask.md` 3절 형식으로 한 번 묻는다. 권장은 codex |

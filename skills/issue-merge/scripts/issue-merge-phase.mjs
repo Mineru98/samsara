@@ -435,14 +435,14 @@ const phaseResolveReview = (request) => {
   ));
 };
 
-const triggerIssues = (body) => {
+export const triggerIssues = (body) => {
   const issues = [];
   const pattern = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#([0-9]+)\b/giu;
   for (const match of String(body ?? '').matchAll(pattern)) issues.push(Number(match[1]));
   return issues;
 };
 
-const staleMergeCode = (data) => {
+export const staleMergeCode = (data) => {
   if (data.onto !== data.accumulatedOnto) return 'STALE_ONTO';
   if (data.baseHead !== data.expectedBaseHead) return 'STALE_BASE';
   if (data.headSha !== data.expectedHeadSha) return 'STALE_HEAD';

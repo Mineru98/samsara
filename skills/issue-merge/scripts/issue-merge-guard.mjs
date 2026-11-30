@@ -1,0 +1,448 @@
+/**
+ * issue-merge-guard.mjs — merge·close·cleanup·해소 push 의 실행 시점 guard 와 승인 레코드 (#206, ADR-008).
+ *
+ * phase 는 판정만 한다. 실행 명령을 직접 불러도 같은 판정을 실행 직전의 최신 상태로 다시 계산한다.
+ * 순서는 승인 레코드 확인 → lock → 최신 상태 재검증 → Journal → 실행 → postcondition → Journal 종료다.
+ * 승인을 기다리는 동안에는 lock 을 잡지 않는다. 레코드는 승인이 끝난 뒤에만 생긴다.
+ *
+ *   approve --operation pr-merge --batch-file <f>                     MERGE-BATCH 줄로 merge 승인을 기록
+ *   approve --operation worktree-cleanup --worktree <p> [--branch <b>] cleanup 승인을 기록
+ *   approve --operation conflict-push --worktree <p> --critic proceed  충돌 해소 push 승인을 기록
+ *
+ * 승인 레코드  <git-common-dir>/samsara/approvals/<id>.json   approve 가 쓰고 실행 명령이 읽는다
+ * 서명 키      <git-common-dir>/samsara/approval.key          HMAC-SHA256. 손으로 만든 JSON 을 거른다
+ *
+ * 신뢰 경계: 키는 같은 OS 사용자면 읽을 수 있다. MAC 은 레코드가 approve 를 거쳐 만들어졌고 이후 고쳐지지
+ * 않았다는 것만 보장한다. 사람이 실제로 승인했는지는 증명하지 못한다. 그 보장은 서버 측 보호의 몫이다.
+ */
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { currentBranch, fail, git, inferIssue, run } from './issue-common.mjs';
+import { beginOperation, transition } from './issue-journal.mjs';
+import { repoIdentity, withLocks } from './issue-lock.mjs';
+import { ciGate, readNoCi } from './issue-merge-ci.mjs';
+import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
+import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, phaseApprovalId } from './issue-phase-contract.mjs';
+import { gitHost } from './issue-tracker.mjs';
+
+const SCHEMA_VERSION = 1;
+const POLICY_VERSION = 1;
+const APPROVAL_TTL_MS = 12 * 60 * 60 * 1000;
+const RECORD_KEYS = [
+  'schemaVersion', 'approvalId', 'repositoryId', 'effect', 'allowedOperations', 'targets',
+  'approvedBy', 'approvalChannel', 'approvedAt', 'expiresAt', 'policyVersion', 'mac',
+];
+
+/**
+ * 승인 종류별로 허가하는 실행 작업과 대상 필드. effectType 은 phase proposedEffect.type 과 같은 이름이다.
+ * merge 승인은 그 PR 이 merge 된 뒤의 이슈 close 까지 허가한다. 지금 흐름이 close 를 따로 묻지 않기 때문이다.
+ */
+const APPROVALS = {
+  'pr-merge': {
+    effectType: 'pr-merge',
+    allows: ['pr-merge', 'issue-close'],
+    target: [
+      'pr', 'issue', 'branch', 'baseBranch', 'expectedHeadSha', 'expectedBaseSha', 'expectedPrBodyDigest',
+      'expectedChecksDigest', 'checkNames', 'ci', 'preflight', 'critic',
+    ],
+  },
+  'conflict-push': {
+    effectType: 'conflict-resolution-push',
+    allows: ['conflict-push'],
+    target: ['worktree', 'branch', 'expectedHeadSha', 'expectedMergeHead', 'expectedDiffDigest', 'critic'],
+  },
+  'worktree-cleanup': {
+    effectType: 'closed-issue-worktree-cleanup',
+    allows: ['worktree-cleanup'],
+    target: ['worktree', 'branch', 'expectedHeadSha'],
+  },
+};
+const APPROVAL_BY_EFFECT = Object.fromEntries(Object.values(APPROVALS).map((spec) => [spec.effectType, spec]));
+
+const HINT = {
+  MERGE_APPROVAL_REQUIRED: '이 PR 과 head 를 허가하는 승인 레코드가 없습니다. 사용자 승인을 받은 뒤 approve --operation pr-merge --batch-file <MERGE-BATCH 파일> 로 기록하세요.',
+  CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없습니다(만료 12시간 포함). close 는 승인받아 merge 한 PR 의 이슈만 닫습니다. 만료됐으면 통합 검증 결과를 보여 주고 close 를 다시 승인받아 같은 MERGE-BATCH 줄로 approve 합니다.',
+  CLEANUP_APPROVAL_REQUIRED: 'cleanup --dry-run 이 auto 가 아닙니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록하세요.',
+  CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치나 HEAD 가 바뀌었습니다. 다시 dry-run 하고 승인받으세요.',
+  STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했습니다. preflight 를 다시 돌리세요.',
+  PREFLIGHT_NOT_CLEAN: '최신 base 와 합치면 충돌합니다. preflight·resolve 로 해소하고 그 PR 승인을 다시 받으세요.',
+  STALE_CHECKS: '승인할 때 있던 check 가 하나 이상 사라졌습니다. 필수 check 정책을 확인하고 다시 승인받으세요.',
+  CONFLICT_PUSH_APPROVAL_REQUIRED: '이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없습니다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로> --critic proceed 로 기록하세요. 해소 내용을 바꿨으면 critic 부터 다시 받습니다.',
+  CI_NOT_SUCCESSFUL: 'CI 가 성공 또는 check 없음(merge.noCi)이 아닙니다. 조회 실패도 여기에 들어갑니다.',
+  CRITIC_BLOCK: 'critic 판정이 proceed 가 아닙니다.',
+  AUTO_CLOSE_TRIGGER_REMAINS: 'PR 본문에 이슈 자동 종료 문구가 있습니다. 본문을 고친 뒤 다시 실행하세요.',
+  STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
+  STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
+  MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
+  PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
+};
+
+/** 실행하지 않고 멈춘다. phase 의 held 와 같은 exit 3 이다. */
+export function hold(holdCode, fields = {}) {
+  console.log(JSON.stringify({ held: true, holdCode, hint: HINT[holdCode] ?? null, ...fields }, null, 2));
+  process.exit(LEGAL_EXIT_CODES.held);
+}
+
+/* ------------------------------------------------------------- 승인 저장소 */
+
+function samsaraDir(root) {
+  return path.join(repoIdentity(root), 'samsara');
+}
+
+function repositoryId(root) {
+  return createHash('sha256').update(repoIdentity(root)).digest('hex').slice(0, 16);
+}
+
+function signingKey(root, { create }) {
+  const file = path.join(samsaraDir(root), 'approval.key');
+  if (!fs.existsSync(file)) {
+    if (!create) return null;
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    try {
+      fs.writeFileSync(file, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
+  return Buffer.from(fs.readFileSync(file, 'utf8').trim(), 'hex');
+}
+
+const sign = (key, body) => createHmac('sha256', key).update(canonicalJsonBytes(body)).digest('hex');
+
+function writeRecord(root, record) {
+  const dir = path.join(samsaraDir(root), 'approvals');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = path.join(dir, `${record.approvalId.split(':').at(-1)}.json`);
+  const temp = path.join(dir, `.${randomUUID()}.tmp`);
+  fs.writeFileSync(temp, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+  fs.renameSync(temp, file);
+  return file;
+}
+
+function readRecords(root) {
+  const dir = path.join(samsaraDir(root), 'approvals');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).map((name) => {
+    try {
+      return { file: name, record: JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) };
+    } catch {
+      return { file: name, record: null };
+    }
+  });
+}
+
+const sameKeys = (value, keys) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+
+/** 레코드를 쓸 수 없는 이유. 쓸 수 있으면 null. */
+function recordDefect(record, key, repoId, now) {
+  if (!sameKeys(record, RECORD_KEYS) || record.schemaVersion !== SCHEMA_VERSION) return 'malformed';
+  const spec = APPROVAL_BY_EFFECT[record.effect?.type];
+  if (!spec || !Array.isArray(record.targets) || !record.targets.every((t) => sameKeys(t, spec.target))) return 'malformed';
+  if (typeof record.mac !== 'string' || !/^[0-9a-f]{64}$/.test(record.mac) || !key) return 'signature-invalid';
+  const { mac, ...body } = record;
+  if (!timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(sign(key, body), 'hex'))) return 'signature-invalid';
+  if (record.repositoryId !== repoId) return 'other-repository';
+  if (!(Date.parse(record.expiresAt) > now)) return 'expired';
+  return null;
+}
+
+/**
+ * operation 을 허가하는 대상 하나를 찾는다. match(target) 는 맞으면 true, 아니면 거부 사유 문자열을 돌려준다.
+ * 거부한 레코드는 사유와 함께 돌려줘서 호출부가 "왜 승인이 없는지" 를 보고할 수 있게 한다.
+ */
+export function findApproval(root, operation, match) {
+  const key = signingKey(root, { create: false });
+  const repoId = repositoryId(root);
+  const now = Date.now();
+  const rejected = [];
+  let found = null;
+  for (const { file, record } of readRecords(root)) {
+    const defect = recordDefect(record, key, repoId, now);
+    if (defect) {
+      rejected.push({ file, reason: defect });
+      continue;
+    }
+    if (!record.allowedOperations.includes(operation)) continue;
+    const reasons = [];
+    for (const target of record.targets) {
+      const verdict = match(target);
+      if (verdict === true) {
+        if (!found || record.approvedAt > found.record.approvedAt) found = { record, target };
+        reasons.length = 0;
+        break;
+      }
+      reasons.push(verdict);
+    }
+    if (reasons.length) rejected.push({ approvalId: record.approvalId, reason: [...new Set(reasons)].join(', ') });
+  }
+  return found ? { ...found, rejected } : { record: null, target: null, rejected };
+}
+
+/** 만료된 레코드를 지운다. 서명과 무관하게 만료 시각이 지난 파일만 대상이다. */
+function pruneExpired(root, now) {
+  const dir = path.join(samsaraDir(root), 'approvals');
+  for (const { file, record } of readRecords(root)) {
+    if (typeof record?.expiresAt === 'string' && Date.parse(record.expiresAt) <= now) fs.rmSync(path.join(dir, file), { force: true });
+  }
+}
+
+function recordApproval(root, kind, targets) {
+  const spec = APPROVALS[kind];
+  pruneExpired(root, Date.now());
+  const key = signingKey(root, { create: true });
+  const approvedAt = new Date();
+  const repoId = repositoryId(root);
+  const effect = { classification: 'approval-required', type: spec.effectType };
+  const body = {
+    schemaVersion: SCHEMA_VERSION,
+    approvalId: phaseApprovalId({
+      checkpoint: null,
+      effect: { ...effect, request: { targets } },
+      immutableState: { approvedAt: approvedAt.toISOString(), repositoryId: repoId },
+      namespace: 'issue-merge',
+    }),
+    repositoryId: repoId,
+    effect,
+    allowedOperations: spec.allows,
+    targets,
+    approvedBy: os.userInfo().username,
+    approvalChannel: 'issue-merge approve',
+    approvedAt: approvedAt.toISOString(),
+    expiresAt: new Date(approvedAt.getTime() + APPROVAL_TTL_MS).toISOString(),
+    policyVersion: POLICY_VERSION,
+  };
+  const record = { ...body, mac: sign(key, body) };
+  return { record, file: writeRecord(root, record) };
+}
+
+/* ------------------------------------------------------------ 최신 상태 */
+
+/** PR 의 지금 상태. 조회에 실패하면 null 이다. null 을 통과로 쓰지 않는다. */
+export function readPr(root, number) {
+  const r = run('gh', [
+    'pr', 'view', String(number), '--json',
+    'number,state,headRefName,headRefOid,baseRefName,baseRefOid,body,mergeCommit',
+  ], { cwd: root });
+  if (r.code !== 0) return null;
+  try {
+    const pr = JSON.parse(r.out);
+    return typeof pr.headRefOid === 'string' && typeof pr.baseRefOid === 'string' ? pr : null;
+  } catch {
+    return null;
+  }
+}
+
+const sha256 = (text) => createHash('sha256').update(String(text ?? '')).digest('hex');
+
+/** 설계 19.8 의 CI 상태. 조회 실패(unavailable)와 check 없음(none)을 섞지 않는다. */
+function ciState(summary, noCi) {
+  if (summary === null) return 'unavailable';
+  const gate = ciGate(summary, noCi);
+  if (gate === 'pass') return 'success';
+  if (gate === 'no-checks') return 'none';
+  if (summary === 'fail') return 'failure';
+  if (summary === 'pending') return 'pending';
+  return 'unknown';
+}
+
+function readChecks(root, pr) {
+  const { summary, runs } = gitHost.prCheckRuns(pr, { cwd: root });
+  const ordered = runs && [...runs].sort((a, b) => `${a.name}\0${a.bucket}`.localeCompare(`${b.name}\0${b.bucket}`));
+  return {
+    ci: ciState(summary, readNoCi(root)),
+    digest: ordered ? canonicalJsonSha256(ordered) : null,
+    names: runs && [...new Set(runs.map((c) => c.name))].sort(),
+  };
+}
+
+/** 새 base 로 다시 합쳐 본다. 'clean' | 'conflict' | null(계산하지 못함). 어떤 ref 도 움직이지 않는다. */
+function preflightAgainst(root, pr) {
+  const have = (sha) => git(['cat-file', '-e', `${sha}^{commit}`], { cwd: root }).code === 0;
+  if (!have(pr.baseRefOid) || !have(pr.headRefOid)) {
+    git(['fetch', '--quiet', 'origin', pr.baseRefName, pr.headRefName], { cwd: root });
+  }
+  if (!have(pr.baseRefOid) || !have(pr.headRefOid)) return null;
+  const r = git(['merge-tree', '--write-tree', '--no-messages', pr.baseRefOid, pr.headRefOid], { cwd: root });
+  if (!/^[0-9a-f]{40,64}$/.test(r.out.split('\n')[0] || '')) return null;
+  return r.code === 0 ? 'clean' : 'conflict';
+}
+
+/**
+ * 승인 대상과 지금 PR 을 비교해 phase 와 같은 guard 코드를 낸다(staleMergeCode 재사용).
+ * 무효화는 변경 종류별로 다르다(설계 11.4, 17.3).
+ *   head 변경    승인 무효
+ *   base 변경    preflight 만 다시 계산. 깨끗하면 승인은 유지
+ *   본문 변경    자동 종료 문구만 다시 검사
+ *   checks 변경  CI 판정을 다시 계산. 승인 때 있던 check 가 하나라도 사라졌으면 STALE_CHECKS
+ */
+export function mergeVerdict(root, target, live) {
+  if (live.baseRefName !== target.baseBranch) return { code: 'STALE_BASE_BRANCH', facts: { baseBranch: live.baseRefName } };
+  const checks = readChecks(root, target.pr);
+  const facts = {
+    ci: checks.ci,
+    headChanged: live.headRefOid !== target.expectedHeadSha,
+    baseChanged: live.baseRefOid !== target.expectedBaseSha,
+    bodyChanged: sha256(live.body) !== target.expectedPrBodyDigest,
+    checksChanged: checks.digest !== target.expectedChecksDigest,
+    preflight: target.preflight,
+  };
+  let expectedBaseHead = target.expectedBaseSha;
+  if (facts.baseChanged) {
+    facts.preflight = preflightAgainst(root, live);
+    if (facts.preflight !== null) expectedBaseHead = live.baseRefOid;
+  }
+  const checksDropped = checks.names !== null && target.checkNames.some((name) => !checks.names.includes(name));
+  const code = staleMergeCode({
+    onto: live.baseRefOid,
+    accumulatedOnto: live.baseRefOid,
+    baseHead: live.baseRefOid,
+    expectedBaseHead,
+    headSha: live.headRefOid,
+    expectedHeadSha: target.expectedHeadSha,
+    bodySha256: sha256(live.body),
+    expectedBodySha256: sha256(live.body),
+    checksSha256: checks.digest,
+    expectedChecksSha256: checksDropped ? target.expectedChecksDigest : checks.digest,
+    preflightClean: facts.preflight === 'clean' || facts.preflight === 'resolved',
+    criticVerdict: target.critic,
+    triggerCount: triggerIssues(live.body).length,
+    ci: checks.ci,
+    mergeApproved: true,
+  });
+  return { code, facts };
+}
+
+/* ------------------------------------------------------------- 실행 경계 */
+
+/**
+ * lock 을 잡은 채 재검증하고 Journal 을 남기며 실행한다.
+ * revalidate() 가 guard 코드를 내면 Journal 을 열지 않고 멈춘다. 아무것도 바꾸지 않았기 때문이다.
+ * execute(op) 는 실행과 postcondition 확인을 하고 Journal 종료 상태를 돌려준다.
+ */
+export function guarded(root, { locks, journal }, revalidate, execute) {
+  return withLocks(locks, () => {
+    const verdict = revalidate();
+    if (verdict) return verdict;
+    let op = beginOperation({ cwd: root, ...journal });
+    op = transition(op, 'prepared');
+    op = transition(op, 'running');
+    const { status, update = {}, result } = execute(op);
+    transition(op, status, update);
+    return { result };
+  }, { cwd: root, operation: `issue-merge ${journal.operationType}` });
+}
+
+/* ---------------------------------------------------------------- approve */
+
+const BATCH_LINE = /^MERGE-BATCH pr=#(\d+) head=([0-9a-f]{7,40}) preflight=([a-z]+) ci=([a-z]+) critic=([a-z]+)$/;
+
+/** issue-merge 6단계의 MERGE-BATCH 줄. 사용자가 본 표와 같은 값이 승인 근거다. */
+function parseBatch(text) {
+  const lines = text.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('MERGE-BATCH '));
+  const items = [];
+  for (const line of lines) {
+    if (/^MERGE-BATCH integration=\d+\/\d+$/.test(line)) continue;
+    const m = BATCH_LINE.exec(line);
+    if (!m) fail(`MERGE-BATCH 줄 형식이 아닙니다: ${line}`);
+    items.push({ pr: Number(m[1]), head: m[2], preflight: m[3], ci: m[4], critic: m[5] });
+  }
+  if (!items.length) fail('MERGE-BATCH pr= 줄이 없습니다.');
+  return items;
+}
+
+/** 승인 시점에 사용자가 본 값과 지금 상태가 같은지. 다르면 그 PR 은 기록하지 않는다. */
+function mergeTarget(root, item) {
+  const live = readPr(root, item.pr);
+  if (!live) return { refused: 'PR_STATE_UNAVAILABLE' };
+  if (!live.headRefOid.startsWith(item.head)) return { refused: 'STALE_HEAD' };
+  if (!['clean', 'resolved'].includes(item.preflight)) return { refused: 'PREFLIGHT_NOT_CLEAN' };
+  if (item.critic !== 'proceed') return { refused: 'CRITIC_BLOCK' };
+  const issue = inferIssue(live.headRefName);
+  if (!issue) return { refused: 'ISSUE_NOT_INFERRED' };
+  // 사용자가 본 preflight 는 그때의 base 기준이다. 기록할 base 로 다시 합쳐 봐야 그 base 에 묶을 수 있다.
+  const preflight = preflightAgainst(root, live);
+  if (preflight === null) return { refused: 'STALE_BASE' };
+  if (preflight !== 'clean') return { refused: 'PREFLIGHT_NOT_CLEAN' };
+  const checks = readChecks(root, item.pr);
+  if (!['success', 'none'].includes(checks.ci)) return { refused: 'CI_NOT_SUCCESSFUL' };
+  if (checks.ci !== item.ci) return { refused: 'STALE_CHECKS' };
+  return {
+    target: {
+      pr: item.pr,
+      issue: Number(issue),
+      branch: live.headRefName,
+      baseBranch: live.baseRefName,
+      expectedHeadSha: live.headRefOid,
+      expectedBaseSha: live.baseRefOid,
+      expectedPrBodyDigest: sha256(live.body),
+      expectedChecksDigest: checks.digest,
+      checkNames: checks.names,
+      ci: checks.ci,
+      preflight: item.preflight,
+      critic: item.critic,
+    },
+  };
+}
+
+/** 해소 push 가 묶이는 상태. 브랜치 HEAD, 진행 중인 merge 의 상대 커밋, 추적 파일의 해소 내용. */
+export function conflictPushState(wt) {
+  const head = git(['rev-parse', 'HEAD'], { cwd: wt });
+  const mergeHead = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt });
+  const diff = git(['diff', '--binary', 'HEAD'], { cwd: wt });
+  if (head.code !== 0 || diff.code !== 0) return null;
+  return {
+    worktree: fs.realpathSync(wt),
+    branch: currentBranch(wt),
+    expectedHeadSha: head.out,
+    expectedMergeHead: mergeHead.code === 0 ? mergeHead.out : null,
+    expectedDiffDigest: sha256(diff.out),
+  };
+}
+
+function conflictPushTarget(args) {
+  const wt = path.resolve(args.worktree);
+  if (!fs.existsSync(wt)) return { refused: 'PATH_ROOT_INVALID' };
+  if (args.critic !== 'proceed') return { refused: 'CRITIC_BLOCK' };
+  const state = conflictPushState(wt);
+  if (!state?.branch) return { refused: 'CONFLICT_PUSH_APPROVAL_REQUIRED' };
+  return { target: { ...state, critic: args.critic } };
+}
+
+function cleanupTarget(root, args) {
+  const wt = path.resolve(args.worktree);
+  if (!fs.existsSync(wt)) return { refused: 'PATH_ROOT_INVALID' };
+  const branch = args.branch ?? currentBranch(wt);
+  const head = git(['rev-parse', 'HEAD'], { cwd: wt });
+  if (!branch || currentBranch(wt) !== branch || head.code !== 0) return { refused: 'CLEANUP_APPROVAL_MISMATCH' };
+  return { target: { worktree: fs.realpathSync(wt), branch, expectedHeadSha: head.out } };
+}
+
+export function cmdApprove(root, args) {
+  const kind = args.operation;
+  if (!APPROVALS[kind]) fail(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 합니다.`);
+  let checked;
+  if (kind === 'pr-merge') {
+    if (!args['batch-file']) fail('--batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요합니다.');
+    checked = parseBatch(fs.readFileSync(args['batch-file'], 'utf8')).map((item) => ({ pr: item.pr, ...mergeTarget(root, item) }));
+  } else {
+    if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
+    const target = kind === 'conflict-push' ? conflictPushTarget(args) : cleanupTarget(root, args);
+    checked = [{ worktree: args.worktree, ...target }];
+  }
+  const targets = checked.filter((c) => c.target).map((c) => c.target);
+  const refused = checked.filter((c) => c.refused).map(({ target, ...rest }) => rest);
+  const recorded = targets.length ? recordApproval(root, kind, targets) : null;
+  console.log(JSON.stringify({
+    recorded: Boolean(recorded),
+    approvalId: recorded?.record.approvalId ?? null,
+    expiresAt: recorded?.record.expiresAt ?? null,
+    allowedOperations: APPROVALS[kind].allows,
+    targets,
+    refused,
+  }, null, 2));
+  if (refused.length) process.exitCode = LEGAL_EXIT_CODES.held;
+}

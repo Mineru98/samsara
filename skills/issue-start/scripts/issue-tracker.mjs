@@ -31,23 +31,24 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
+  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings, resolveSetting, warnRepoOnlyKeys,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
 } from './issue-common.mjs';
 
-export const PROVIDERS = ['github', 'jira'];
-
 /* ------------------------------------------------------------------ 설정 */
 
-/** settings.provider 를 정규화한다. 미설정이면 github. */
-export function resolveProviderConfig(settings = readIssueSettings()) {
-  const raw = settings.provider ?? {};
-  const type = PROVIDERS.includes(raw.type) ? raw.type : 'github';
-  return { type, github: raw.github ?? {}, jira: raw.jira ?? {} };
+/**
+ * provider.type 은 resolveSetting 순서(저장소 → 사용자 → 기본값 github)로 읽는다. 허용되지 않는 값이면
+ * SettingsError 로 멈춘다. 다른 트래커에 쓰는 것보다 낫다. 하위 설정(github·jira)은 사용자 설정에서 읽는다.
+ */
+export function resolveProviderConfig(settings, { root } = {}) {
+  if (!settings) warnRepoOnlyKeys(root, 'provider', ['github', 'jira']);
+  const raw = (settings ?? readIssueSettings()).provider ?? {};
+  return { type: resolveSetting('provider.type', { root, settings }).value, github: raw.github ?? {}, jira: raw.jira ?? {} };
 }
 
-export function providerType(settings) {
-  return resolveProviderConfig(settings).type;
+export function providerType(settings, opts) {
+  return resolveProviderConfig(settings, opts).type;
 }
 
 /* ------------------------------------------------------------------ gitHost */
@@ -91,19 +92,26 @@ export const gitHost = {
 
   /** 'pass' | 'fail' | 'pending' | 'none' | null(조회 실패) */
   prChecks(number, opts = {}) {
-    const r = run('gh', ['pr', 'checks', String(number), '--json', 'bucket'], opts);
+    return this.prCheckRuns(number, opts).summary;
+  },
+
+  /** prChecks 의 요약과 그 근거가 된 check 목록. 목록은 승인 레코드의 checks digest 에 쓴다. 조회 실패면 runs 가 null 이다. */
+  prCheckRuns(number, opts = {}) {
+    const r = run('gh', ['pr', 'checks', String(number), '--json', 'name,bucket'], opts);
     // gh 는 check 0개도 exit 1 로 알린다. 그 밖의 실패는 조회 실패라 "0개" 와 섞지 않는다.
-    if (r.code !== 0) return /no checks reported/.test(r.err) ? 'none' : null;
+    if (r.code !== 0) return /no checks reported/.test(r.err) ? { summary: 'none', runs: [] } : { summary: null, runs: null };
+    let runs;
     try {
-      // bucket 은 gh 가 state(TIMED_OUT·CANCELLED 등)를 pass/fail/pending/skipping/cancel 로 묶은 값이다.
-      const buckets = JSON.parse(r.out).map((c) => c.bucket);
-      if (buckets.some((b) => b === 'fail' || b === 'cancel')) return 'fail';
-      if (buckets.some((b) => b === 'pending')) return 'pending';
-      if (!buckets.every((b) => b === 'pass' || b === 'skipping')) return null;
-      return buckets.length ? 'pass' : 'none';
+      runs = JSON.parse(r.out).map((c) => ({ name: c.name ?? null, bucket: c.bucket }));
     } catch {
-      return null;
+      return { summary: null, runs: null };
     }
+    // bucket 은 gh 가 state(TIMED_OUT·CANCELLED 등)를 pass/fail/pending/skipping/cancel 로 묶은 값이다.
+    const buckets = runs.map((c) => c.bucket);
+    if (buckets.some((b) => b === 'fail' || b === 'cancel')) return { summary: 'fail', runs };
+    if (buckets.some((b) => b === 'pending')) return { summary: 'pending', runs };
+    if (!buckets.every((b) => b === 'pass' || b === 'skipping')) return { summary: null, runs: null };
+    return { summary: buckets.length ? 'pass' : 'none', runs };
   },
 
   /** matchHead 를 주면 그 커밋이 PR head 일 때만 merge 된다. 다르면 gh 가 거부한다. */
@@ -608,7 +616,7 @@ function jiraTracker(cfg) {
 /* ------------------------------------------------------------- 팩토리 */
 
 export function createTracker(root, { settings, repo } = {}) {
-  const cfg = resolveProviderConfig(settings);
+  const cfg = resolveProviderConfig(settings, { root });
   if (cfg.type === 'jira') return jiraTracker(cfg.jira);
   return githubTracker(root, { ...cfg.github, repo: repo ?? cfg.github.repo });
 }

@@ -11,13 +11,16 @@ import { fileURLToPath } from 'node:url';
  * head-changed 로 분류돼야 한다. gh 는 argv 를 기록하는 가짜로 바꿔 끼운다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
-const INSPECTED = 'a'.repeat(40);
+// #206/#309: approve 가 base 와 head 를 실제로 합쳐 보므로 둘 다 저장소에 있는 커밋이어야 한다. setup 이 정한다.
+let INSPECTED;
+let BASE;
 
 const FAKE_GH = `#!/bin/sh
 echo "gh $*" >> "$FAKE_GH_LOG"
 case "$1 $2" in
   "pr view") printf '%s\\n' "$FAKE_PR" ;;
   "pr merge") if [ -n "$FAKE_MERGE_FAIL" ]; then echo "$FAKE_MERGE_FAIL" >&2; exit 1; fi ;;
+  "pr checks") echo '[{"name":"ci","bucket":"pass"}]' ;;
 esac
 exit 0
 `;
@@ -32,21 +35,43 @@ function setup() {
   mkdirSync(path.join(root, '.issue', '7', 'evidence'), { recursive: true });
   writeFileSync(path.join(root, '.issue', '7', 'evidence', 'comment.md'), '# report\n');
   spawnSync('git', ['init', '-q', '-b', 'main', root]);
+  const commit = (m) => {
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', m], { cwd: root });
+    return spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+  };
+  BASE = commit('base');
+  INSPECTED = commit('inspected');
   return { tmp, bin, root, log: path.join(tmp, 'gh.log'), cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
+function env(ctx, pr, mergeFail = '') {
+  return {
+    ...process.env,
+    PATH: `${ctx.bin}${path.delimiter}${process.env.PATH}`,
+    FAKE_GH_LOG: ctx.log,
+    FAKE_PR: JSON.stringify({ headRefName: 'fix/7-x', baseRefName: 'main', ...pr }),
+    FAKE_MERGE_FAIL: mergeFail,
+  };
+}
+
+// #206: merge 는 승인 레코드가 있어야 실행된다. 검사한 head 를 사용자가 승인한 상태를 먼저 기록한다.
+function approve(ctx) {
+  const batch = path.join(ctx.tmp, 'batch.txt');
+  writeFileSync(batch, `MERGE-BATCH pr=#42 head=${INSPECTED} preflight=clean ci=success critic=proceed\n`);
+  const r = spawnSync('node', [SCRIPT, 'approve', '--operation', 'pr-merge', '--batch-file', batch], {
+    cwd: ctx.root, encoding: 'utf8',
+    env: env(ctx, { headRefOid: INSPECTED, baseRefOid: BASE, title: 'PR', body: '', commits: [] }),
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+}
+
 function merge(ctx, { currentHead = INSPECTED, mergeFail = '', args = ['--head', INSPECTED],
-  title = 'PR', body = '', commits = [], baseRefOid } = {}) {
+  title = 'PR', body = '', commits = [], baseRefOid = BASE } = {}) {
+  approve(ctx);
   const r = spawnSync('node', [SCRIPT, 'merge', '--pr', '42', '--method', 'squash', ...args], {
     cwd: ctx.root,
     encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${ctx.bin}${path.delimiter}${process.env.PATH}`,
-      FAKE_GH_LOG: ctx.log,
-      FAKE_PR: JSON.stringify({ headRefName: 'fix/7-x', headRefOid: currentHead, baseRefOid, title, body, commits }),
-      FAKE_MERGE_FAIL: mergeFail,
-    },
+    env: env(ctx, { headRefOid: currentHead, baseRefOid, title, body, commits }, mergeFail),
   });
   const calls = existsSync(ctx.log) ? readFileSync(ctx.log, 'utf8').trim().split('\n') : [];
   let json = null;
