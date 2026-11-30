@@ -16,6 +16,7 @@ import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/
 
 const PROBE_TIMEOUT_MS = 3000;
 const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-cli.sh');
+const TMP_PATH = `${SETTINGS_PATH}.${process.pid}.tmp`;
 
 const GIT_INSTALL = {
   macos: 'brew install git',
@@ -174,7 +175,7 @@ function describe(tool, record) {
  * 쓰기 직전에 다시 읽어 JSON 이 깨져 있으면 기록을 건너뛰고, 임시 파일을 rename 해 다른 키를 잃지 않는다.
  * 쓰기 실패(권한·디스크·Windows 잠금)는 가이드를 막지 않도록 결과로 돌려준다.
  *
- * @returns {'written' | 'corrupt' | 'unwritable'}
+ * @returns {'written' | 'corrupt' | 'unwritable' | 'stranded'}  stranded: 기록도 못 했고 임시 파일도 지우지 못했다
  */
 function recordResults(records) {
   let prev = {};
@@ -185,14 +186,17 @@ function recordResults(records) {
       return 'corrupt';
     }
   }
-  const tmp = `${SETTINGS_PATH}.${process.pid}.tmp`;
   try {
     mkdirSync(path.dirname(SETTINGS_PATH), { recursive: true });
-    writeFileSync(tmp, `${JSON.stringify({ ...prev, cli: records, updatedAt: new Date().toISOString() }, null, 2)}\n`);
-    renameSync(tmp, SETTINGS_PATH);
+    writeFileSync(TMP_PATH, `${JSON.stringify({ ...prev, cli: records, updatedAt: new Date().toISOString() }, null, 2)}\n`);
+    renameSync(TMP_PATH, SETTINGS_PATH);
     return 'written';
   } catch {
-    rmSync(tmp, { force: true });
+    try {
+      if (existsSync(TMP_PATH)) rmSync(TMP_PATH);
+    } catch {
+      return 'stranded';
+    }
     return 'unwritable';
   }
 }
@@ -201,6 +205,7 @@ const RECORD_NOTE = {
   written: `점검 결과는 ${SETTINGS_PATH} 의 cli 키에 기록했습니다.`,
   corrupt: `! ${SETTINGS_PATH} 의 JSON 이 깨져 있어 점검 결과를 기록하지 않았습니다.`,
   unwritable: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았습니다.`,
+  stranded: `! ${SETTINGS_PATH} 에 쓸 수 없어 점검 결과를 기록하지 않았고, 임시 파일 ${TMP_PATH} 도 지우지 못했습니다.`,
 };
 
 function main() {
@@ -246,7 +251,7 @@ function main() {
       return status === 'outdated' ? `${tool.name} ${version} < ${tool.min}` : `${tool.name} 미설치`;
     });
     if (recorded === 'corrupt') problems.push('settings.json 이 깨져 기록 못 함');
-    if (recorded === 'unwritable') problems.push('settings.json 에 쓸 수 없어 기록 못 함');
+    if (recorded === 'unwritable' || recorded === 'stranded') problems.push('settings.json 에 쓸 수 없어 기록 못 함');
     console.error(
       `[samsara] CLI 점검: ${problems.join(', ')}. 설치 안내는 sh "${ENTRY}" 를 직접 실행해 확인하세요 (기록: ${SETTINGS_PATH} 의 cli 키)`,
     );

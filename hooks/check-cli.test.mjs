@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSyn
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /*
  * 이슈 #195. HOME 과 PATH 를 임시 폴더로 바꿔 hook 을 실제 진입점(sh)으로 돌린다.
@@ -232,33 +232,96 @@ test('gh-attach: gh 처럼 XDG_DATA_HOME 의 gh 폴더에서 찾고 gh 가 읽�
   assert.equal(read().cli['gh-attach'].status, 'missing');
 });
 
-test('설정 폴더가 읽기 전용이어도 가이드를 내고 경고 한 줄을 남긴 뒤 exit 0 으로 끝난다', (t) => {
-  const { gh: _gh, ...rest } = HEALTHY;
-  const { runHook, settingsPath, home } = fixture(t, { tools: rest, attach: false });
+const ROOT = process.getuid?.() === 0;
+
+/**
+ * Windows 잠금처럼 `.tmp` 를 대상으로 한 fs 호출이 실패하게 만드는 preload 를 NODE_OPTIONS 로 건다.
+ * Linux 에서는 잠금을 그대로 만들 수 없고, 권한과 무관해서 root 에서도 같은 경로를 탄다.
+ */
+function lockTmp(root, calls) {
+  const file = path.join(root, 'lock-tmp.mjs');
+  writeFileSync(
+    file,
+    [
+      "import fs from 'node:fs';",
+      "import { syncBuiltinESMExports } from 'node:module';",
+      `for (const name of ${JSON.stringify(calls)}) {`,
+      '  const real = fs[name];',
+      '  fs[name] = (target, ...rest) => {',
+      "    if (String(target).endsWith('.tmp')) throw Object.assign(new Error(`EBUSY: resource busy or locked, ${name}`), { code: 'EBUSY' });",
+      '    return real(target, ...rest);',
+      '  };',
+      '}',
+      'syncBuiltinESMExports();',
+    ].join('\n'),
+  );
+  return { NODE_OPTIONS: `--import ${pathToFileURL(file).href}` };
+}
+
+const UNWRITABLE = /^! .*쓸 수 없어 점검 결과를 기록하지 않았습니다\.$/m;
+
+test(
+  '설정 폴더가 읽기 전용이어도 가이드를 내고 경고 한 줄을 남긴 뒤 exit 0 으로 끝난다',
+  { skip: ROOT && 'root 는 chmod 로 막은 쓰기를 무시해 읽기 전용 폴더를 재현할 수 없다. 같은 실패 경로는 아래 ENOTDIR·잠금 주입 테스트가 root 에서도 확인한다' },
+  (t) => {
+    const { gh: _gh, ...rest } = HEALTHY;
+    const { runHook, settingsPath, home } = fixture(t, { tools: rest, attach: false });
+    const dir = path.join(home, '.issue');
+    const before = readFileSync(settingsPath, 'utf8');
+    chmodSync(dir, 0o555);
+    const res = runHook();
+    chmodSync(dir, 0o755);
+    assert.equal(res.status, 0);
+    assert.equal(res.stderr, '');
+    assert.match(res.stdout, /✗ gh: 설치되어 있지 않습니다 \(필수\)/);
+    assert.match(res.stdout, /sudo apt update && sudo apt install gh -y/);
+    assert.equal(res.stdout.match(/^! .*$/gm).length, 1);
+    assert.match(res.stdout, UNWRITABLE);
+    assert.doesNotMatch(res.stdout, /기록했습니다/);
+    assert.equal(readFileSync(settingsPath, 'utf8'), before);
+    assert.deepEqual(readdirSync(dir), ['settings.json']);
+  },
+);
+
+test('설정 폴더 자리에 파일이 있어 폴더를 만들 수 없어도 모든 CLI 가 정상이면 경고 한 줄만 낸다', (t) => {
+  const { runHook, home } = fixture(t);
   const dir = path.join(home, '.issue');
-  const before = readFileSync(settingsPath, 'utf8');
-  chmodSync(dir, 0o555);
+  rmSync(dir, { recursive: true });
+  writeFileSync(dir, '');
   const res = runHook();
-  chmodSync(dir, 0o755);
+  assert.equal(res.status, 0);
+  assert.equal(res.stderr, '');
+  assert.equal(res.stdout.trim().split('\n').length, 1);
+  assert.match(res.stdout, UNWRITABLE);
+});
+
+test('설정 파일이 잠겨 rename 이 실패해도 가이드와 경고 한 줄을 내고 남은 .tmp 를 지운다', (t) => {
+  const { gh: _gh, ...rest } = HEALTHY;
+  const { runHook, settingsPath, home, root } = fixture(t, { tools: rest, attach: false });
+  const before = readFileSync(settingsPath, 'utf8');
+  const res = runHook(lockTmp(root, ['renameSync']));
   assert.equal(res.status, 0);
   assert.equal(res.stderr, '');
   assert.match(res.stdout, /✗ gh: 설치되어 있지 않습니다 \(필수\)/);
-  assert.match(res.stdout, /sudo apt update && sudo apt install gh -y/);
-  assert.equal(res.stdout.match(/^! .*쓸 수 없어 점검 결과를 기록하지 않았습니다\.$/gm).length, 1);
-  assert.doesNotMatch(res.stdout, /기록했습니다/);
+  assert.equal(res.stdout.match(/^! .*$/gm).length, 1);
+  assert.match(res.stdout, UNWRITABLE);
   assert.equal(readFileSync(settingsPath, 'utf8'), before);
-  assert.deepEqual(readdirSync(dir), ['settings.json']);
+  assert.deepEqual(readdirSync(path.join(home, '.issue')), ['settings.json']);
 });
 
-test('설정 폴더를 만들 수 없어도 모든 CLI 가 정상이면 경고 한 줄만 낸다', (t) => {
-  const { runHook, home } = fixture(t);
-  rmSync(path.join(home, '.issue'), { recursive: true });
-  chmodSync(home, 0o555);
-  const res = runHook();
-  chmodSync(home, 0o755);
+test('잠금으로 남은 .tmp 마저 지우지 못해도 가이드를 내고 경고 한 줄에 그 파일을 알린 뒤 exit 0 으로 끝난다', (t) => {
+  const { gh: _gh, ...rest } = HEALTHY;
+  const { runHook, home, root } = fixture(t, { tools: rest, attach: false });
+  const dir = path.join(home, '.issue');
+  const res = runHook(lockTmp(root, ['renameSync', 'rmSync']));
   assert.equal(res.status, 0);
-  assert.equal(res.stdout.trim().split('\n').length, 1);
-  assert.match(res.stdout, /^! .*쓸 수 없어 점검 결과를 기록하지 않았습니다\.$/m);
+  assert.equal(res.stderr, '');
+  assert.match(res.stdout, /✗ gh: 설치되어 있지 않습니다 \(필수\)/);
+  const warnings = res.stdout.match(/^! .*$/gm);
+  assert.equal(warnings.length, 1);
+  const leftover = readdirSync(dir).filter((name) => name.endsWith('.tmp'));
+  assert.equal(leftover.length, 1);
+  assert.ok(warnings[0].includes(`임시 파일 ${path.join(dir, leftover[0])} 도 지우지 못했습니다`), warnings[0]);
 });
 
 const CLAUDE = { CLAUDE_PLUGIN_ROOT: '/plugins/samsara' };
@@ -279,6 +342,7 @@ test('Claude Code·Codex hook: 가이드를 사용자 화면용 systemMessage �
   assert.match(message, /✗ gh: 설치되어 있지 않습니다 \(필수\)/);
   assert.match(message, /sudo apt update && sudo apt install gh -y/);
   assert.match(message, /cli 키에 기록했습니다/);
+  assert.equal(message, runHook().stdout.replace(/\n$/, ''));
 });
 
 test('Claude Code·Codex hook: 모든 CLI 가 정상이면 아무것도 출력하지 않는다', (t) => {
@@ -295,6 +359,7 @@ test('Claude Code·Codex hook: node 가 없으면 sh 진입점도 systemMessage 
   const message = hookJson(res.stdout);
   assert.match(message, /✗ node: 설치되어 있지 않습니다 \(필수\)/);
   assert.match(message, /nodejs\.org/);
+  assert.equal(message, runHook().stdout.replace(/\n$/, ''));
 });
 
 test('설정 파일 JSON 이 깨져 있으면 덮어쓰지 않는다', (t) => {
@@ -330,11 +395,8 @@ test('Grok: 필수 CLI 가 없거나 낮으면 첫 stderr 줄에 요약과 수�
 
 test('Grok: 설정에 쓸 수 없으면 node 오류 대신 요약 줄에 기록 실패를 함께 알린다', (t) => {
   const { gh: _gh, ...rest } = HEALTHY;
-  const { runHook, home } = fixture(t, { tools: rest, attach: false });
-  const dir = path.join(home, '.issue');
-  chmodSync(dir, 0o555);
-  const res = runHook({ ...GROK, ...CLAUDE });
-  chmodSync(dir, 0o755);
+  const { runHook, root } = fixture(t, { tools: rest, attach: false });
+  const res = runHook({ ...GROK, ...CLAUDE, ...lockTmp(root, ['renameSync', 'rmSync']) });
   assert.equal(res.status, 1);
   const [first] = res.stderr.split('\n');
   assert.match(first, /^\[samsara\] CLI 점검: gh 미설치, settings\.json 에 쓸 수 없어 기록 못 함\./);
