@@ -5,6 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { stripAttribution } from './issue-media.mjs';
+import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 
 // 버전이 박혀 있는 파일 전부. 하나라도 빠지면 태그와 매니페스트가 어긋난다.
 // path 의 '*' 는 배열 전체를 뜻한다 (marketplace 의 plugins[] 처럼 항목이 늘 수 있다).
@@ -91,13 +92,8 @@ export function repoRoot(cwd = process.cwd()) {
 
 // issue-create/issue-start 와 같은 순서로 기본 브랜치를 정한다.
 export function baseBranch(root) {
-  const settingsFile = path.join(root, '.issue', 'settings.json');
-  if (existsSync(settingsFile)) {
-    try {
-      const configured = JSON.parse(readFileSync(settingsFile, 'utf8'))?.git?.baseBranch;
-      if (configured) return String(configured);
-    } catch { /* 설정이 깨져 있으면 아래 판별로 넘어간다 */ }
-  }
+  const configured = readSettingsFile(repoSettingsLocation(root).file).git?.baseBranch;
+  if (configured) return String(configured);
   const head = gitOut(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], root);
   if (head) return head.replace(/^origin\//, '');
   for (const candidate of ['main', 'master']) {
@@ -928,5 +924,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  main(process.argv.slice(2));
+  reportSettingsError(() => main(process.argv.slice(2)));
 }

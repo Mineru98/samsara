@@ -44,6 +44,7 @@ import {
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { stripAttribution } from './issue-media.mjs';
+import { reportSettingsError } from './issue-settings.mjs';
 
 export { parseIssueNumber };
 
@@ -753,4 +754,4 @@ function isMainModule(metaUrl) {
   }
 }
 
-if (isMainModule(import.meta.url)) main();
+if (isMainModule(import.meta.url)) reportSettingsError(main);

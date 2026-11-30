@@ -444,3 +444,34 @@ test('Grok: node 가 없으면 sh 진입점이 첫 stderr 줄로 알리고 exit 
   assert.equal(res.status, 1);
   assert.match(res.stderr.split('\n')[0], /node 18 이상 필요/);
 });
+
+test('cli 키는 통째로 바꿔 점검 대상에서 빠진 도구의 기록을 남기지 않는다', (t) => {
+  const { runHook, read } = fixture(t, { settings: { cli: { retired: { name: 'retired', status: 'ok' } } } });
+  assert.equal(runHook().status, 0);
+  assert.equal(read().cli.retired, undefined);
+  assert.equal(read().cli.git.status, 'ok');
+});
+
+test('설정이 더 새 schemaVersion 이면 쓰기 불가가 아니라 플러그인 업데이트를 알리고 덮지 않는다', (t) => {
+  const { runHook, settingsPath } = fixture(t, { settings: { schemaVersion: 2 } });
+  const before = readFileSync(settingsPath, 'utf8');
+  const res = runHook();
+  assert.equal(res.status, 0);
+  assert.match(res.stdout, /^! .*새 schemaVersion 이라 점검 결과를 기록하지 않았습니다\. 플러그인을 업데이트하세요\.$/m);
+  assert.doesNotMatch(res.stdout, UNWRITABLE);
+  assert.equal(readFileSync(settingsPath, 'utf8'), before);
+});
+
+test('설정 lock 을 확인할 수 없는 소유자가 쥐고 있으면 lock 경로를 담아 알린다', (t) => {
+  const { runHook, home } = fixture(t);
+  const lock = path.join(home, '.issue', 'locks', 'global-user-settings.lock');
+  mkdirSync(path.dirname(lock), { recursive: true });
+  writeFileSync(lock, '{}');
+  const old = new Date(Date.now() - 3_600_000);
+  utimesSync(lock, old, old);
+  const res = runHook(GROK);
+  assert.equal(res.status, 1);
+  assert.ok(res.stdout.includes(`설정 lock 을 잡은 프로세스를 확인할 수 없어 점검 결과를 기록하지 않았습니다. 그 프로세스가 끝났다면 ${lock} 를 지우세요.`), res.stdout);
+  assert.ok(res.stderr.includes(`남은 설정 lock ${lock} 때문에 기록 못 함`), res.stderr);
+  assert.doesNotMatch(res.stdout, UNWRITABLE);
+});

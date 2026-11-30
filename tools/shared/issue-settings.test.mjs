@@ -254,6 +254,141 @@ test('setter 와 기준 브랜치 기록은 형제 키를 지우지 않는다', 
   assert.deepEqual([project.git.baseBranch, project.git.detectedAt, project.git.extra], ['dev', 'd', 1]);
 });
 
+/* ------------------------------------------------------------------ #302 */
+
+const SKILLS = path.join(import.meta.dirname, '..', '..', 'skills');
+const LOCK_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-lock.mjs')).href;
+const VERSION_URL = pathToFileURL(path.join(SKILLS, 'issue-version', 'scripts', 'issue-version.mjs')).href;
+const cli = (skill, file) => path.join(SKILLS, skill, 'scripts', file);
+
+/** issue-common·issue-review·issue-version 이 cwd 에서 읽는 저장소 설정의 git.baseBranch. */
+function baseSeenBy(env, cwd) {
+  const opts = { cwd, env, encoding: 'utf8' };
+  const location = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `const m = await import(${JSON.stringify(SETTINGS_URL)}); console.log(m.repoSettingsLocation().file)`], opts);
+  const common = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `const m = await import(${JSON.stringify(COMMON_URL)}); console.log(m.readProjectSettings(process.cwd()).git?.baseBranch ?? '')`], opts);
+  const review = spawnSync(process.execPath, [cli('issue-review', 'issue-review.mjs'), 'target'], opts);
+  const version = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `const m = await import(${JSON.stringify(VERSION_URL)}); console.log(m.baseBranch(m.repoRoot()))`], opts);
+  return {
+    file: location.stdout.trim() || location.stderr,
+    common: common.stdout.trim() || common.stderr,
+    review: review.stdout.match(/^BASE=(.*)$/m)?.[1] ?? review.stderr.trim(),
+    version: version.stdout.trim() || version.stderr,
+  };
+}
+
+const git = (cwd, env, ...args) => {
+  const r = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+  assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+};
+
+test('R-14 주 체크아웃·linked worktree·하위 폴더에서 세 스킬이 같은 저장소 설정 파일을 읽는다', (t) => {
+  const s = sandbox(t);
+  git(s.repo, s.env, 'branch', 'trunk');
+  const wt = path.join(s.dir, 'wt');
+  git(s.repo, s.env, 'worktree', 'add', '-q', '-b', 'feature', wt);
+  fs.mkdirSync(path.join(wt, 'sub'));
+  const w = nodeIn({ ...s.env }, `const m = await import(${JSON.stringify(COMMON_URL)});
+    process.chdir(${JSON.stringify(wt)}); m.writeProjectSettings(process.cwd(), { git: { baseBranch: 'trunk' } });`);
+  assert.equal(w.status, 0, w.stderr);
+
+  for (const cwd of [s.repo, wt, path.join(wt, 'sub')]) {
+    assert.deepEqual(baseSeenBy(s.env, cwd), { file: s.project, common: 'trunk', review: 'trunk', version: 'trunk' }, cwd);
+  }
+});
+
+test('R-14 bare 주 저장소의 워크트리들은 git common dir 아래 한 파일을 읽고 쓴다', (t) => {
+  const s = sandbox(t);
+  git(s.repo, s.env, 'branch', 'trunk');
+  const bare = path.join(s.dir, 'bare.git');
+  git(s.dir, s.env, 'clone', '-q', '--bare', s.repo, bare);
+  const [w1, w2] = [path.join(s.dir, 'w1'), path.join(s.dir, 'w2')];
+  git(bare, s.env, 'worktree', 'add', '-q', w1, 'trunk');
+  git(bare, s.env, 'worktree', 'add', '-q', w2, 'main');
+  fs.mkdirSync(path.join(w2, 'sub'));
+  const w = nodeIn(s.env, `const m = await import(${JSON.stringify(COMMON_URL)});
+    m.writeProjectSettings(${JSON.stringify(w1)}, { git: { baseBranch: 'trunk' } });`);
+  assert.equal(w.status, 0, w.stderr);
+
+  const file = path.join(fs.realpathSync(bare), 'samsara', 'settings.json');
+  assert.equal(json(file).git.baseBranch, 'trunk');
+  for (const cwd of [w1, w2, path.join(w2, 'sub')]) {
+    assert.deepEqual(baseSeenBy(s.env, cwd), { file, common: 'trunk', review: 'trunk', version: 'trunk' }, cwd);
+  }
+});
+
+test('손상 설정에서 issue-* CLI 는 스택 트레이스 없이 경로와 조치를 한 줄로 알린다', (t) => {
+  const s = sandbox(t);
+  const cases = [
+    { name: 'issue-create mode', args: [cli('issue-create', 'issue-create.mjs'), 'mode'], broken: s.user },
+    { name: 'issue-start base', args: [cli('issue-start', 'issue-start.mjs'), 'base'], broken: s.project },
+    { name: 'issue-merge ci', args: [cli('issue-merge', 'issue-merge.mjs'), 'ci'], broken: s.project },
+    { name: 'issue-review target', args: [cli('issue-review', 'issue-review.mjs'), 'target'], broken: s.project },
+    { name: 'issue-version current', args: [cli('issue-version', 'issue-version.mjs'), 'current'], broken: s.project },
+  ];
+  for (const { name, args, broken } of cases) {
+    fs.rmSync(s.user, { force: true });
+    fs.rmSync(s.project, { force: true });
+    put(broken, '{"git":');
+    const r = spawnSync(process.execPath, args, { cwd: s.repo, env: s.env, encoding: 'utf8' });
+    assert.equal(r.status, 1, `${name}: ${r.stderr}`);
+    assert.doesNotMatch(r.stderr, /^\s+at /m, name);
+    assert.equal(r.stderr.trim().split('\n').length, 1, `${name}: ${r.stderr}`);
+    assert.ok(r.stderr.includes(`SETTINGS_CORRUPT: ${broken} — `), `${name}: ${r.stderr}`);
+    assert.match(r.stderr, /고치거나 지운 뒤 다시 실행한다\.$/m, name);
+    assert.equal(fs.readFileSync(broken, 'utf8'), '{"git":', name);
+  }
+});
+
+test('detectBase 는 판별한 기준 브랜치를 기록하다 lock 오류가 나도 판별 값을 돌려주고 경고만 남긴다', (t) => {
+  const s = sandbox(t);
+  git(s.repo, s.env, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const r = nodeIn(s.env, `
+    const m = await import(${JSON.stringify(COMMON_URL)});
+    const { withLocks } = await import(${JSON.stringify(LOCK_URL)});
+    const root = ${JSON.stringify(s.repo)};
+    withLocks([{ scope: 'shared-settings' }], () => console.log(m.detectBase(root)), { cwd: root });`);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'main');
+  assert.match(r.stderr, /기준 브랜치 main 를 판별했지만 기록하지 못했습니다.*LOCK_ORDER_VIOLATION/);
+  assert.equal(fs.existsSync(s.project), false);
+});
+
+test('함수 patch 가 일반 객체가 아닌 값을 돌려주면 쓰지 않고 멈춘다', (t) => {
+  const s = sandbox(t);
+  const original = JSON.stringify({ git: { defaultBaseBranch: 'main' } });
+  put(s.user, original);
+  for (const value of [null, undefined, [], 'x', 1]) {
+    assert.throws(() => updateSettingsFile(s.user, () => value, ...s.userLock), TypeError, String(value));
+    assert.equal(fs.readFileSync(s.user, 'utf8'), original);
+  }
+});
+
+test('대상이 아직 없는 심볼릭 링크도 링크를 남기고 대상 파일을 만든다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  const real = path.join(s.dir, 'dotfiles', 'issue', 'settings.json');
+  fs.mkdirSync(path.join(s.home, '.issue'), { recursive: true });
+  fs.symlinkSync(path.relative(path.join(s.home, '.issue'), real), s.user);
+  updateSettingsFile(s.user, { worktree: { layout: 'sibling' } }, ...s.userLock);
+  assert.equal(fs.lstatSync(s.user).isSymbolicLink(), true);
+  assert.equal(json(real).worktree.layout, 'sibling');
+});
+
+test('디렉터리 링크 안의 상대 파일 링크도 실제 대상 파일을 갱신한다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  const conf = path.join(s.dir, 'dotfiles', 'conf');
+  const real = path.join(s.dir, 'dotfiles', 'data', 'settings.json');
+  fs.mkdirSync(conf, { recursive: true });
+  put(real, { worktree: { layout: 'children' } });
+  fs.symlinkSync(conf, path.join(s.home, '.issue'));
+  fs.symlinkSync('../data/settings.json', path.join(conf, 'settings.json'));
+  updateSettingsFile(s.user, { git: { defaultBaseBranch: 'main' } }, ...s.userLock);
+  assert.deepEqual([json(real).worktree.layout, json(real).git.defaultBaseBranch], ['children', 'main']);
+  assert.equal(fs.lstatSync(path.join(conf, 'settings.json')).isSymbolicLink(), true);
+});
+
 test('허용되지 않는 값은 SETTINGS_INVALID 로 거부하고 파일을 바꾸지 않는다', (t) => {
   const s = sandbox(t);
   put(s.user, { git: { provider: 'native' }, merge: { autoProceed: false } });
@@ -262,6 +397,17 @@ test('허용되지 않는 값은 SETTINGS_INVALID 로 거부하고 파일을 바
     assert.throws(() => updateSettingsFile(s.user, patch, ...s.userLock),
       (e) => e instanceof SettingsError && e.code === 'SETTINGS_INVALID' && e.message.includes(s.user));
   }
+  assert.equal(fs.readFileSync(s.user, 'utf8'), before);
+});
+
+test('함수 patch 가 받은 설정을 직접 바꿔도 새 오류를 거부한다', (t) => {
+  const s = sandbox(t);
+  put(s.user, { git: { provider: 'native' } });
+  const before = fs.readFileSync(s.user, 'utf8');
+  assert.throws(() => updateSettingsFile(s.user, (current) => {
+    current.git.provider = 'foo';
+    return current;
+  }, ...s.userLock), (e) => e.code === 'SETTINGS_INVALID');
   assert.equal(fs.readFileSync(s.user, 'utf8'), before);
 });
 

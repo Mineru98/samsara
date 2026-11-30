@@ -59,6 +59,7 @@ import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { nativeGitProvider, parseWorktreeList } from './worktree-provider.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
+import { reportSettingsError } from './issue-settings.mjs';
 
 export { affectedPaths };
 
@@ -888,4 +889,4 @@ function isMainModule(metaUrl) {
   }
 }
 
-if (isMainModule(import.meta.url)) main();
+if (isMainModule(import.meta.url)) reportSettingsError(main);
