@@ -23,8 +23,10 @@ process.stdout.write(JSON.stringify(body) + '\\n' + status);
   process.env.PATH = `${dir}${path.delimiter}${process.env.PATH}`;
   process.env.JIRA_API_TOKEN = 'stub';
   t.after(() => {
-    Object.assign(process.env, saved);
-    if (saved.JIRA_API_TOKEN === undefined) delete process.env.JIRA_API_TOKEN;
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
     rmSync(dir, { recursive: true, force: true });
   });
   return createTracker(dir, { settings: SETTINGS });
@@ -52,7 +54,7 @@ test('프로젝트 권한을 확인하지 못한 Jira 404 는 조회 실패다',
   ]);
   const found = tracker.issueLookup(7);
   assert.equal(found.missing, undefined);
-  assert.match(found.error, /ACME-7.*프로젝트 권한/);
+  assert.match(found.error, /ACME-7.*security level 조회도 실패.*HTTP 404/);
 });
 
 test('Jira 에서 읽힌 이슈는 issue 로 돌려준다', (t) => {
