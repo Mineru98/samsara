@@ -1,6 +1,6 @@
-# HEAD 2a3f8b3
+# HEAD aa532cf
 exit=0 pass=13 fail=0 hooks/check-cli.test.mjs
-exit=0 pass=6 fail=0 scripts/agent-copies.test.mjs
+exit=0 pass=9 fail=0 scripts/agent-copies.test.mjs
 exit=0 pass=9 fail=0 scripts/attribution.test.mjs
 exit=0 pass=7 fail=0 scripts/build-phase-capability-bundle.test.mjs
 exit=0 pass=3 fail=0 scripts/check-shared.test.mjs
@@ -32,3 +32,16 @@ $ node scripts/build-phase-capability-bundle.mjs --check
 closure: 43/43 match
 capability bundle: 3 copies match
 exit=0
+
+$ node --test scripts/agent-copies.test.mjs
+✔ shikamaru-merge-analyst 의 Claude·Codex 사본이 같은 지시를 쓴다 (1.149564ms)
+✔ yamato-merge-resolver 의 Claude·Codex 사본이 같은 지시를 쓴다 (0.171729ms)
+✔ itachi-merge-critic 의 Claude·Codex 사본이 같은 지시를 쓴다 (0.101569ms)
+✔ neji-verifier 의 Claude·Codex 사본이 같은 지시를 쓴다 (0.088993ms)
+✔ shikamaru 출력이 설계 18.5 conflict report 필드를 싣는다 (0.527765ms)
+✔ merge 에이전트의 추정 위험은 preflight 보고와 같은 항목 모양을 쓴다 (0.292835ms)
+✔ neji 충돌 검증(md)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다 (0.319411ms)
+✔ neji 충돌 검증(toml)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다 (0.164706ms)
+✔ 검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다 (0.825705ms)
+ℹ pass 9
+ℹ fail 0

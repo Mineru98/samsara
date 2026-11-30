@@ -4,7 +4,7 @@ $ preflight --branch feat/2-right --onto feat/1-left
   "branch": "feat/2-right",
   "onto": "feat/1-left",
   "clean": false,
-  "tree": "f5273e93365a53eb7d487b86d6f52b5cfdd8a29d",
+  "tree": "183a846e96a74236a3037805869f36a64a654447",
   "commit": null,
   "conflicts": [
     {
@@ -15,9 +15,9 @@ $ preflight --branch feat/2-right --onto feat/1-left
   "conflictCount": 1,
   "via": "merge-tree",
   "report": {
-    "baseSha": "1f0b5eac772737402aa22d331b81a4cc27fa3f09",
-    "ontoSha": "2ae9ec0e332bf0af03299c35035d7cae4f54cd21",
-    "headSha": "8e659774441be8d16228e4af16677e572d13c8ac",
+    "baseSha": "10cb547391d38ab16480a5c4fddbd5235f548ae0",
+    "ontoSha": "f96b3a098e92c3c33a8ec570919142281b284c73",
+    "headSha": "ec6bf318211d972e3116dbea9f7450b8e33aa629",
     "cumulative": true,
     "changedFiles": [
       "text.js"
@@ -34,7 +34,7 @@ $ preflight --branch feat/2-right --onto feat/1-left
         "confidence": "high",
         "source": "git",
         "supportingEvidence": [
-          "git merge-tree 2ae9ec0e332bf0af03299c35035d7cae4f54cd21 8e659774441be8d16228e4af16677e572d13c8ac (누적 시뮬레이션): 충돌"
+          "git merge-tree f96b3a098e92c3c33a8ec570919142281b284c73 ec6bf318211d972e3116dbea9f7450b8e33aa629 (누적 시뮬레이션): 충돌"
         ],
         "requiredTests": []
       },
@@ -75,14 +75,14 @@ $ preflight --branch feat/3-overlap --onto feat/1-left
   "onto": "feat/1-left",
   "clean": true,
   "tree": "8dffb4c094ed2d56285912e6f27bd78e110729b8",
-  "commit": "d4d2a0bb20035350d0200b9396cbaeb66783753b",
+  "commit": "d770a000b4763f6670c31e8ee57d0ff53510cea0",
   "conflicts": [],
   "conflictCount": 0,
   "via": "merge-tree",
   "report": {
-    "baseSha": "1f0b5eac772737402aa22d331b81a4cc27fa3f09",
-    "ontoSha": "2ae9ec0e332bf0af03299c35035d7cae4f54cd21",
-    "headSha": "be440babdd311c44541da586e3c2a9dafa7eb63e",
+    "baseSha": "10cb547391d38ab16480a5c4fddbd5235f548ae0",
+    "ontoSha": "f96b3a098e92c3c33a8ec570919142281b284c73",
+    "headSha": "9db2dbff227730c8c6f08682190de40f481a1211",
     "cumulative": true,
     "changedFiles": [
       "shared.js"
@@ -99,7 +99,7 @@ $ preflight --branch feat/3-overlap --onto feat/1-left
         "confidence": null,
         "source": "git",
         "supportingEvidence": [
-          "git merge-tree 2ae9ec0e332bf0af03299c35035d7cae4f54cd21 be440babdd311c44541da586e3c2a9dafa7eb63e (누적 시뮬레이션): 깨끗함"
+          "git merge-tree f96b3a098e92c3c33a8ec570919142281b284c73 9db2dbff227730c8c6f08682190de40f481a1211 (누적 시뮬레이션): 깨끗함"
         ],
         "requiredTests": []
       },
@@ -111,7 +111,7 @@ $ preflight --branch feat/3-overlap --onto feat/1-left
         "confidence": "low",
         "source": "git",
         "supportingEvidence": [
-          "양쪽이 1f0b5eac772737402aa22d331b81a4cc27fa3f09 이후 이 파일을 바꿨고 git merge-tree 2ae9ec0e332bf0af03299c35035d7cae4f54cd21 be440babdd311c44541da586e3c2a9dafa7eb63e (누적 시뮬레이션) 는 이 파일에서 충돌하지 않음"
+          "양쪽이 10cb547391d38ab16480a5c4fddbd5235f548ae0 이후 이 파일을 바꿨고 git merge-tree f96b3a098e92c3c33a8ec570919142281b284c73 9db2dbff227730c8c6f08682190de40f481a1211 (누적 시뮬레이션) 는 이 파일에서 충돌하지 않음"
         ],
         "requiredTests": []
       },
@@ -152,14 +152,14 @@ $ preflight --branch feat/1-left --onto <commit-solo>
   "onto": "<commit-solo>",
   "clean": true,
   "tree": "15819ecc754c0d1793f312983e5b4f8fd6582288",
-  "commit": "b224ae173bdbe93894d5c72bfd26dd0eab05ba1f",
+  "commit": "c744899f6d429b05d4e2d13f2d2ceb84133daf43",
   "conflicts": [],
   "conflictCount": 0,
   "via": "merge-tree",
   "report": {
-    "baseSha": "1f0b5eac772737402aa22d331b81a4cc27fa3f09",
+    "baseSha": "10cb547391d38ab16480a5c4fddbd5235f548ae0",
     "ontoSha": "<commit-solo>",
-    "headSha": "2ae9ec0e332bf0af03299c35035d7cae4f54cd21",
+    "headSha": "f96b3a098e92c3c33a8ec570919142281b284c73",
     "cumulative": true,
     "changedFiles": [
       "shared.js",
@@ -175,7 +175,7 @@ $ preflight --branch feat/1-left --onto <commit-solo>
         "confidence": null,
         "source": "git",
         "supportingEvidence": [
-          "git merge-tree <commit-solo> 2ae9ec0e332bf0af03299c35035d7cae4f54cd21 (누적 시뮬레이션): 깨끗함"
+          "git merge-tree <commit-solo> f96b3a098e92c3c33a8ec570919142281b284c73 (누적 시뮬레이션): 깨끗함"
         ],
         "requiredTests": []
       },
@@ -187,7 +187,7 @@ $ preflight --branch feat/1-left --onto <commit-solo>
         "confidence": null,
         "source": "git",
         "supportingEvidence": [
-          "1f0b5eac772737402aa22d331b81a4cc27fa3f09 이후 양쪽이 함께 바꾼 파일 없음"
+          "10cb547391d38ab16480a5c4fddbd5235f548ae0 이후 양쪽이 함께 바꾼 파일 없음"
         ],
         "requiredTests": []
       },
@@ -228,14 +228,14 @@ $ preflight --branch feat/2-right
   "onto": "origin/main",
   "clean": true,
   "tree": "abed38c4c98d1f1cc14df8bf4bdeb359a4d9c4d3",
-  "commit": "8d2ab7b89b37aa65d78b290ebf6d7f578c233864",
+  "commit": "d44224252c936ad011f781f2eb437f939f29b0d2",
   "conflicts": [],
   "conflictCount": 0,
   "via": "merge-tree",
   "report": {
-    "baseSha": "1f0b5eac772737402aa22d331b81a4cc27fa3f09",
-    "ontoSha": "1f0b5eac772737402aa22d331b81a4cc27fa3f09",
-    "headSha": "8e659774441be8d16228e4af16677e572d13c8ac",
+    "baseSha": "10cb547391d38ab16480a5c4fddbd5235f548ae0",
+    "ontoSha": "10cb547391d38ab16480a5c4fddbd5235f548ae0",
+    "headSha": "ec6bf318211d972e3116dbea9f7450b8e33aa629",
     "cumulative": false,
     "changedFiles": [
       "text.js"
@@ -250,7 +250,7 @@ $ preflight --branch feat/2-right
         "confidence": null,
         "source": "git",
         "supportingEvidence": [
-          "git merge-tree 1f0b5eac772737402aa22d331b81a4cc27fa3f09 8e659774441be8d16228e4af16677e572d13c8ac: 깨끗함"
+          "git merge-tree 10cb547391d38ab16480a5c4fddbd5235f548ae0 ec6bf318211d972e3116dbea9f7450b8e33aa629: 깨끗함"
         ],
         "requiredTests": []
       },
@@ -262,7 +262,7 @@ $ preflight --branch feat/2-right
         "confidence": null,
         "source": "git",
         "supportingEvidence": [
-          "1f0b5eac772737402aa22d331b81a4cc27fa3f09 이후 양쪽이 함께 바꾼 파일 없음"
+          "10cb547391d38ab16480a5c4fddbd5235f548ae0 이후 양쪽이 함께 바꾼 파일 없음"
         ],
         "requiredTests": []
       },
@@ -302,7 +302,7 @@ $ preflight --branch feat/2-right --onto <commit-left>
   "branch": "feat/2-right",
   "onto": "<commit-left>",
   "clean": false,
-  "tree": "5df703ce6fd3e0d675fa5a16d5372d79d1ea4e0d",
+  "tree": "3a3c98ebbc75483585911df3e0ec255cfbe7d05f",
   "commit": null,
   "conflicts": [
     {
@@ -313,9 +313,9 @@ $ preflight --branch feat/2-right --onto <commit-left>
   "conflictCount": 1,
   "via": "merge-tree",
   "report": {
-    "baseSha": "1f0b5eac772737402aa22d331b81a4cc27fa3f09",
+    "baseSha": "10cb547391d38ab16480a5c4fddbd5235f548ae0",
     "ontoSha": "<commit-left>",
-    "headSha": "8e659774441be8d16228e4af16677e572d13c8ac",
+    "headSha": "ec6bf318211d972e3116dbea9f7450b8e33aa629",
     "cumulative": true,
     "changedFiles": [
       "text.js"
@@ -332,7 +332,7 @@ $ preflight --branch feat/2-right --onto <commit-left>
         "confidence": "high",
         "source": "git",
         "supportingEvidence": [
-          "git merge-tree <commit-left> 8e659774441be8d16228e4af16677e572d13c8ac (누적 시뮬레이션): 충돌"
+          "git merge-tree <commit-left> ec6bf318211d972e3116dbea9f7450b8e33aa629 (누적 시뮬레이션): 충돌"
         ],
         "requiredTests": []
       },
@@ -373,14 +373,14 @@ $ preflight --branch feat/4-solo
   "onto": "origin/main",
   "clean": true,
   "tree": "b4fc1bf0faa2846bd6217bd4ee295d9e3a42a809",
-  "commit": "6ae899aede75baed346486b93198bea68a6dec5c",
+  "commit": "d25ce87226577998b8f19177f148fa1a59107cd1",
   "conflicts": [],
   "conflictCount": 0,
   "via": "merge-tree",
   "report": {
-    "baseSha": "1f0b5eac772737402aa22d331b81a4cc27fa3f09",
-    "ontoSha": "1f0b5eac772737402aa22d331b81a4cc27fa3f09",
-    "headSha": "13a483430d6ea329509ff9d14dcdb2ba630e1b6e",
+    "baseSha": "10cb547391d38ab16480a5c4fddbd5235f548ae0",
+    "ontoSha": "10cb547391d38ab16480a5c4fddbd5235f548ae0",
+    "headSha": "925da8eb2b7ca1c1b1529b7a5cd2ad0fac9faa14",
     "cumulative": false,
     "changedFiles": [
       "solo.js"
@@ -395,7 +395,7 @@ $ preflight --branch feat/4-solo
         "confidence": null,
         "source": "git",
         "supportingEvidence": [
-          "git merge-tree 1f0b5eac772737402aa22d331b81a4cc27fa3f09 13a483430d6ea329509ff9d14dcdb2ba630e1b6e: 깨끗함"
+          "git merge-tree 10cb547391d38ab16480a5c4fddbd5235f548ae0 925da8eb2b7ca1c1b1529b7a5cd2ad0fac9faa14: 깨끗함"
         ],
         "requiredTests": []
       },
@@ -407,7 +407,7 @@ $ preflight --branch feat/4-solo
         "confidence": null,
         "source": "git",
         "supportingEvidence": [
-          "1f0b5eac772737402aa22d331b81a4cc27fa3f09 이후 양쪽이 함께 바꾼 파일 없음"
+          "10cb547391d38ab16480a5c4fddbd5235f548ae0 이후 양쪽이 함께 바꾼 파일 없음"
         ],
         "requiredTests": []
       },
