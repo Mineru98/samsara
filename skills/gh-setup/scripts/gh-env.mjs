@@ -114,7 +114,7 @@ export function mergePreference(existing, detected) {
 
 /* ----------------------------------------------------------------- detect */
 
-function detectOs() {
+export function detectOs() {
   if (process.platform === 'win32') return 'windows';
   if (process.platform === 'darwin') return 'macos';
   if (process.env.WSL_DISTRO_NAME) return 'wsl';
@@ -180,7 +180,7 @@ function detectDownloaders() {
   return ['curl', 'wget'].filter((c) => has(c));
 }
 
-function detectPackageManagers(osName) {
+export function detectPackageManagers(osName) {
   const candidates =
     osName === 'windows'
       ? ['winget', 'scoop', 'choco']
@@ -380,7 +380,7 @@ export function buildPlan({ family, arch, downloader, managers }) {
   }
 }
 
-function planContext(settings, opts) {
+export function planContext(settings, opts) {
   const osName = opts.os ?? settings.platform?.os ?? detectOs();
   const family =
     osName === 'macos' || osName === 'windows'
