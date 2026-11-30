@@ -336,6 +336,21 @@ test('gh_env.py 는 설정 파일 링크 루프를 빈 설정으로 덮지 않�
   assert.equal(fs.readlinkSync(s.file), 'b.json');
 });
 
+test('gh_env.py 는 설정 폴더가 링크 루프이고 구 설정이 있어도 이관 전에 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '심볼릭 링크 권한 필요') }, (t) => {
+  const s = sandbox(t);
+  fs.rmSync(path.dirname(s.file), { recursive: true });
+  fs.symlinkSync(path.join(s.dir, 'loop-b'), path.join(s.dir, 'loop-a'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.join(s.dir, 'loop-b'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.dirname(s.file));
+  const legacy = path.join(s.home, '.issue-plugin', 'settings.json');
+  fs.mkdirSync(path.dirname(legacy));
+  fs.writeFileSync(legacy, JSON.stringify({ runtime: 'legacy' }));
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes(`SETTINGS_SYMLINK_LOOP: ${s.file} — `), r.stderr);
+  assert.doesNotMatch(r.stderr, /Traceback/);
+});
+
 test('gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
   const s = sandbox(t);
   fs.rmSync(path.dirname(s.file), { recursive: true });

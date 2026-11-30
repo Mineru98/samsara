@@ -126,6 +126,7 @@ def _write_atomic(path, text):
 def migrate_settings():
     """구 경로의 설정을 새 경로로 복사한다. 원본은 지우지 않는다.
     임시 파일을 link 해서, 확인 뒤 다른 프로세스가 만든 새 경로 파일을 덮지 않는다."""
+    _check_symlink_loop(SETTINGS_PATH)
     if SETTINGS_PATH.exists() or not LEGACY_SETTINGS_PATH.exists():
         return False
     _parse_settings(LEGACY_SETTINGS_PATH)
