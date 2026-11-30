@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 230,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "c76d83a47743eadb9192300bb06791cdf09788d0",
+  "reviewedSha": "d80dfe96d9fdff725f3f4d591a4752d1ecc28e13",
+  "coverage": {
+    "total_files": 20,
+    "reviewed_files": 20,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs",
+      "start_line": 91,
+      "end_line": 98,
+      "category": "test",
+      "severity": "low",
+      "content": "`cleanupVerdictMatches` 는 `worktreeRemoved: true` 일 때 HEAD 비교를 건너뛰고 경로 일치만 본다(issue-merge-phase.mjs:289). 그런데 다른 워크트리 판정을 거부하는 새 테스트 두 개는 모두 워크트리가 남아 있는 제안 경로만 다룬다. 완료 보고 경로(`worktreeRemoved: true`)에서 `cleanupAuto.worktree` 가 다른 경로이면 승인 없이 complete 로 끝나지 않고 `CLEANUP_APPROVAL_REQUIRED` 로 멈추는지 확인하는 테스트가 없다. 지금 코드는 올바르게 동작하지만, 나중에 이 분기를 리팩터링하다 경로 비교가 빠져도 잡아낼 테스트가 없다."
+    }
+  ]
+}
