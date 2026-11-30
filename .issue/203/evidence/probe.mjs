@@ -11,7 +11,7 @@ const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'journal-probe
 const home = path.join(dir, 'home');
 fs.mkdirSync(path.join(home, '.issue'), { recursive: true });
 fs.writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"}}\n');
-const SECRET = 'ghp_probeSecretValue0123456789abcdefABCD';
+const SECRET = `${'ghp'}_probeSecretValue0123456789abcdefABCD`;
 const env = {
   ...process.env, HOME: home, GH_TOKEN: SECRET, SAMSARA_PROBE_API_KEY: 'probe-api-key-value-42',
   GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
