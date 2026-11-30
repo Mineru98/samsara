@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { IGNORE_BLOCK } from './issue-common.mjs';
+
+const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
+const BRANCH = 'fix/7-demo';
+
+function sh(cwd, cmd, args, env) {
+  const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8' });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+
+/** stdout 의 KEY=VALUE 줄만 모은다. */
+function keys(out) {
+  return Object.fromEntries(out.split('\n')
+    .map((line) => line.match(/^([A-Z_]+)=(.*)$/))
+    .filter(Boolean)
+    .map(([, k, v]) => [k, v]));
+}
+
+/** 원격·origin/HEAD·가짜 HOME 을 가진 격리 저장소. 이슈 #7 은 bug 라벨이라 브랜치 prefix 가 fix 다. */
+function fixture(t, { layout = 'sibling' } = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-worktree-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const home = path.join(dir, 'home');
+  mkdirSync(path.join(home, '.issue'), { recursive: true });
+  const settings = layout ? { worktree: { layout } } : {};
+  writeFileSync(path.join(home, '.issue', 'settings.json'), `${JSON.stringify(settings)}\n`);
+  const env = {
+    ...process.env, HOME: home,
+    GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
+  };
+  const repo = path.join(dir, 'repo');
+  const origin = path.join(dir, 'origin.git');
+  const gitIn = (cwd, ...args) => {
+    const r = sh(cwd, 'git', args, env);
+    assert.equal(r.code, 0, `${args.join(' ')}: ${r.err}`);
+    return r.out.trim();
+  };
+  const g = (...args) => gitIn(repo, ...args);
+  sh(dir, 'git', ['init', '--bare', '-b', 'main', origin], env);
+  sh(dir, 'git', ['init', '-b', 'main', repo], env);
+  writeFileSync(path.join(repo, '.gitignore'), `${IGNORE_BLOCK.join('\n')}\n`);
+  writeFileSync(path.join(repo, 'README.md'), 'x\n');
+  g('add', '-A'); g('commit', '-m', 'init');
+  g('remote', 'add', 'origin', origin);
+  g('push', 'origin', 'main'); g('fetch', 'origin'); g('remote', 'set-head', 'origin', 'main');
+
+  mkdirSync(path.join(repo, '.issue/7'), { recursive: true });
+  writeFileSync(path.join(repo, '.issue/7/issue.json'), JSON.stringify({ number: 7, labels: [{ name: 'bug' }], body: '' }));
+
+  const run = (...args) => sh(repo, process.execPath, [SCRIPT, ...args], env);
+  const worktreeCount = () => g('worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).length;
+  return { dir, repo, origin, env, g, gitIn, run, worktreeCount };
+}
+
+test('T10 sibling: 저장소 옆에 <repo>-issue-<n> 을 만들고 세 키를 출력한다', (t) => {
+  const f = fixture(t);
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const wt = path.join(f.dir, 'repo-issue-7');
+  assert.deepEqual(keys(r.out), { WORKTREE_PATH: wt, WORKTREE_DISPLAY: wt, BRANCH });
+  assert.match(r.out, /브랜치 : fix\/7-demo \(신규, origin\/main 기준\)/);
+  assert.match(r.out, /✓ 워크트리 준비 완료/);
+  assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
+  assert.equal(f.gitIn(wt, 'rev-parse', 'HEAD'), f.g('rev-parse', 'origin/main'));
+});
+
+test('T10 children: .issue/worktrees/<n>-<slug> 에 만들고 표시 경로는 상대 경로다', (t) => {
+  const f = fixture(t, { layout: 'children' });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const wt = path.join(f.repo, '.issue/worktrees/7-demo');
+  assert.deepEqual(keys(r.out), { WORKTREE_PATH: wt, WORKTREE_DISPLAY: '.issue/worktrees/7-demo', BRANCH });
+  assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
+  assert.equal(f.g('status', '--porcelain'), '');
+});
+
+test('T09 사용자 지정 경로: --path 를 그대로 쓰고 설정과 다르면 경고만 한다', (t) => {
+  const f = fixture(t);
+  const custom = path.join(f.dir, 'elsewhere');
+  const r = f.run('worktree', '7', '--slug', 'demo', '--path', custom, '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(keys(r.out), { WORKTREE_PATH: custom, WORKTREE_DISPLAY: custom, BRANCH });
+  assert.match(r.err, /설정\(layout=sibling\)과 다른 경로를 강제합니다/);
+  assert.equal(f.gitIn(custom, 'branch', '--show-current'), BRANCH);
+});
+
+test('T04 같은 이슈를 다시 요청하면 기존 워크트리를 재사용하고 새로 만들지 않는다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const count = f.worktreeCount();
+
+  const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.deepEqual(keys(again.out), keys(first.out));
+  assert.match(again.out, /✓ 이미 워크트리가 있다/);
+  assert.equal(f.worktreeCount(), count);
+
+  const moved = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(f.dir, 'other'), '--no-status');
+  assert.equal(moved.code, 0, moved.err);
+  assert.equal(keys(moved.out).WORKTREE_PATH, path.join(f.dir, 'repo-issue-7'));
+  assert.equal(existsSync(path.join(f.dir, 'other')), false);
+  assert.equal(f.worktreeCount(), count);
+});
+
+test('T11 로컬 브랜치가 있으면 그 브랜치를 그대로 체크아웃한다', (t) => {
+  const f = fixture(t);
+  f.g('branch', BRANCH, 'main');
+  writeFileSync(path.join(f.repo, 'local.txt'), 'local\n');
+  f.g('add', 'local.txt'); f.g('commit', '-m', 'main moves on');
+  const branchSha = f.g('rev-parse', BRANCH);
+
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /브랜치 : fix\/7-demo \(기존 재사용\)/);
+  const wt = keys(r.out).WORKTREE_PATH;
+  assert.equal(f.gitIn(wt, 'rev-parse', 'HEAD'), branchSha);
+  assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
+});
+
+test('T11 원격 브랜치만 있으면 추적 브랜치를 만들어 체크아웃한다', (t) => {
+  const f = fixture(t);
+  const other = path.join(f.dir, 'other');
+  f.gitIn(f.dir, 'clone', f.origin, other);
+  f.gitIn(other, 'switch', '-c', BRANCH);
+  writeFileSync(path.join(other, 'remote.txt'), 'remote\n');
+  f.gitIn(other, 'add', 'remote.txt'); f.gitIn(other, 'commit', '-m', 'remote work');
+  f.gitIn(other, 'push', 'origin', BRANCH);
+  const remoteSha = f.gitIn(other, 'rev-parse', 'HEAD');
+  f.g('fetch', 'origin');
+
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const wt = keys(r.out).WORKTREE_PATH;
+  assert.equal(f.gitIn(wt, 'rev-parse', 'HEAD'), remoteSha);
+  assert.equal(f.gitIn(wt, 'rev-parse', '--abbrev-ref', `${BRANCH}@{upstream}`), `origin/${BRANCH}`);
+});
+
+test('T12 .issue/<n>/ 를 복사하되 evidence·pure-tree 는 빼고 기존 파일은 덮어쓰지 않는다', (t) => {
+  const f = fixture(t);
+  const src = path.join(f.repo, '.issue/7');
+  f.g('switch', '-c', BRANCH);
+  writeFileSync(path.join(src, 'plan.md'), 'branch plan\n');
+  f.g('add', '-f', '.issue/7/plan.md');
+  f.g('commit', '-m', 'branch plan');
+  f.g('switch', 'main');
+
+  writeFileSync(path.join(src, 'plan.md'), 'main plan\n');
+  mkdirSync(path.join(src, 'evidence/before'), { recursive: true });
+  writeFileSync(path.join(src, 'evidence/before/a.txt'), 'old evidence\n');
+  mkdirSync(path.join(src, 'pure-tree'));
+  writeFileSync(path.join(src, 'pure-tree/x'), 'x\n');
+  mkdirSync(path.join(src, 'images'));
+  writeFileSync(path.join(src, 'images/1.png'), 'png');
+
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  const dest = path.join(keys(r.out).WORKTREE_PATH, '.issue/7');
+  assert.match(r.out, /\.issue\/7\/ 를 워크트리로 복사했다 \(2개 항목\)/);
+  assert.equal(readFileSync(path.join(dest, 'issue.json'), 'utf8'), readFileSync(path.join(src, 'issue.json'), 'utf8'));
+  assert.equal(readFileSync(path.join(dest, 'images/1.png'), 'utf8'), 'png');
+  assert.equal(readFileSync(path.join(dest, 'plan.md'), 'utf8'), 'branch plan\n');
+  assert.equal(existsSync(path.join(dest, 'evidence')), false);
+  assert.equal(existsSync(path.join(dest, 'pure-tree')), false);
+});
+
+test('배치가 정해지지 않으면 exit 2 와 선택지를 출력하고 아무것도 만들지 않는다', (t) => {
+  const f = fixture(t, { layout: null });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 2, r.err);
+  assert.deepEqual(keys(r.out), { WORKTREE_LAYOUT_UNSET: '1', WORKTREE_LAYOUT_CHOICES: 'sibling,children' });
+  assert.equal(f.worktreeCount(), 1);
+  assert.notEqual(sh(f.repo, 'git', ['show-ref', '--verify', '--quiet', `refs/heads/${BRANCH}`]).code, 0);
+});
+
+test('워크트리가 아닌 경로가 이미 있으면 exit 1 로 멈추고 덮어쓰지 않는다', (t) => {
+  const f = fixture(t);
+  const wt = path.join(f.dir, 'repo-issue-7');
+  mkdirSync(wt);
+  writeFileSync(path.join(wt, 'keep.txt'), 'keep\n');
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 1);
+  assert.match(r.err, /경로가 이미 존재한다/);
+  assert.equal(readFileSync(path.join(wt, 'keep.txt'), 'utf8'), 'keep\n');
+  assert.notEqual(sh(f.repo, 'git', ['show-ref', '--verify', '--quiet', `refs/heads/${BRANCH}`]).code, 0);
+});
+
+test('dry-run 이 내는 세 키는 실제 생성 결과와 같다', (t) => {
+  const f = fixture(t);
+  const plan = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(plan.code, 0, plan.err);
+  assert.match(plan.out, /\(dry-run\) 아무것도 생성하지 않았다/);
+  const real = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(real.code, 0, real.err);
+  assert.deepEqual(keys(plan.out), keys(real.out));
+});
+
+test('T01 Worktrunk(wt) 가 PATH 에 없어도 기존 흐름이 그대로 동작한다', (t) => {
+  const f = fixture(t);
+  const bin = path.join(f.dir, 'bin');
+  mkdirSync(bin);
+  const gitPath = sh(f.dir, 'sh', ['-c', 'command -v git']).out.trim();
+  symlinkSync(gitPath, path.join(bin, 'git'));
+  const env = { ...f.env, PATH: bin };
+  assert.notEqual(spawnSync('sh', ['-c', 'command -v wt'], { env }).status, 0);
+
+  const r = sh(f.repo, process.execPath, [SCRIPT, 'worktree', '7', '--slug', 'demo', '--no-status'], env);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(keys(r.out).BRANCH, BRANCH);
+  assert.equal(f.worktreeCount(), 2);
+});
