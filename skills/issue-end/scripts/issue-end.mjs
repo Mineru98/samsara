@@ -10,6 +10,7 @@
  *   urls      [--issue <n>]     이슈 코멘트에 붙일 raw 이미지 URL 출력
  *   pure-tree [--issue <n>]     변경 직전 상태의 detached 워크트리를 만든다 (before 재캡처용)
  *   commit-check [--issue <n>]  PR 에 실릴 변경(origin/<base>...HEAD)의 이슈 범위 대조와 secret 검사 (보고 전용)
+ *   branch-push                 작업 브랜치 push. 원격 history 를 다시 써야 하면 push 하지 않고 held(exit 3)
  *
  * 공통 옵션
  *   --issue <n>   이슈 번호. 생략 시 브랜치 이름에서 추론, 그래도 없으면 브랜치 slug 사용
@@ -55,9 +56,10 @@ import {
 } from './issue-phase-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { runCommitCheckCli } from './commit-check.mjs';
+import { runBranchPushCli } from './issue-history.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
 
-const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|pure-tree|sync-base|status> [options]
+const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
 
   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
   --base <branch>    기준 브랜치 고정
@@ -810,6 +812,7 @@ reportSettingsError(() => {
     case 'pr-body-check': cmdPrBodyCheck(args); break;
     case 'ontology-guard': cmdOntologyGuard(args); break;
     case 'commit-check': cmdCommitCheck(args); break;
+    case 'branch-push': runBranchPushCli(repoRoot()); break;
     case 'sync-base': cmdSyncBase(args); break;
     case 'status': cmdStatus(args); break;
     case 'pure-tree': cmdPureTree(args); break;

@@ -20,6 +20,7 @@ import os from 'node:os';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile } from './issue-settings.mjs';
+import { leasePush, remoteBranchHead } from './issue-history.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -1038,6 +1039,8 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
  * 사용자의 작업 트리를 건드리지 않으려고 임시 detached 워크트리에서 수행한다.
  * push 가 base 에서 거부되면 evidence/issue-<n> 브랜치로 폴백한다
  * (이 경우 이미지 URL 기준이 base 가 아니므로 호출부가 코멘트에 그 사실을 남겨야 한다).
+ * 폴백 브랜치가 이미 있으면 그 위에 커밋을 쌓아 이전 증거 커밋을 지우지 않는다(#212).
+ * push 는 ls-remote 로 직접 읽은 원격 SHA 를 명시한 lease 라서, 그 사이 원격이 바뀌면 덮어쓰지 않는다.
  */
 export function mirrorEvidence({ root, key, issue, push = false, base: explicitBase, extraFiles = [] }) {
   const files = [...new Set([...listEvidence(root, key), ...extraFiles])];
@@ -1059,7 +1062,7 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
     if (existsSync(tmp)) rmSync(tmp, { recursive: true, force: true });
   };
 
-  try {
+  const commitEvidence = () => {
     for (const rel of files) {
       const src = path.join(root, rel);
       if (!existsSync(src)) continue;
@@ -1068,7 +1071,6 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
       cpSync(src, dest);
     }
     ensureIgnoreBlock(tmp);
-    git(['checkout', '-B', tmpBranch], { cwd: tmp });
     const a = git(['add', '-f', '--', ...files, '.gitignore'], { cwd: tmp });
     if (a.code !== 0) throw new Error(`미러 add 실패: ${a.err}`);
 
@@ -1078,9 +1080,14 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
         : `docs(evidence): ${key} 증거 자료 ${base} 반영`;
       const c = git(['commit', '-m', subject], { cwd: tmp });
       if (c.code !== 0) throw new Error(`미러 commit 실패: ${c.err || c.out}`);
-    } else {
-      result.noChange = true;
+      return true;
     }
+    return false;
+  };
+
+  try {
+    git(['checkout', '-B', tmpBranch], { cwd: tmp });
+    if (!commitEvidence()) result.noChange = true;
 
     if (push) {
       const p = git(['push', 'origin', `HEAD:${base}`], { cwd: tmp });
@@ -1089,8 +1096,19 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
         result.pushed = true;
       } else {
         const evidenceBranch = issue ? `evidence/issue-${issue}` : `evidence/${key}`;
-        const p2 = git(['push', '--force-with-lease', 'origin', `HEAD:${evidenceBranch}`], { cwd: tmp });
-        if (p2.code !== 0) throw new Error(`${base} / ${evidenceBranch} 양쪽 push 실패:\n${p.err}\n${p2.err}`);
+        const expected = remoteBranchHead(tmp, evidenceBranch);
+        if (expected) {
+          const f = git(['fetch', '--quiet', 'origin', `refs/heads/${evidenceBranch}`], { cwd: tmp });
+          if (f.code !== 0) throw new Error(`${evidenceBranch} 를 받아 오지 못했다: ${f.err}`);
+          const co = git(['checkout', '-B', tmpBranch, expected], { cwd: tmp });
+          if (co.code !== 0) throw new Error(`${evidenceBranch} 위로 옮기지 못했다: ${co.err}`);
+          if (commitEvidence()) delete result.noChange;
+          else result.noChange = true;
+        }
+        const p2 = leasePush(tmp, evidenceBranch, expected);
+        if (p2.code !== 0) {
+          throw new Error(`${base} 는 거부됐고 ${evidenceBranch} 는 원격이 ${expected ?? '(없음)'} 에서 바뀌었거나 push 가 거부돼 덮어쓰지 않았다:\n${p.err}\n${p2.err}`);
+        }
         result.mirrorRef = evidenceBranch;
         result.pushed = true;
         result.fallback = true;

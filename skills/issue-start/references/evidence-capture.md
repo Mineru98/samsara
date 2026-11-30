@@ -134,9 +134,14 @@ psql -c "EXPLAIN (ANALYZE, BUFFERS) SELECT ..." | tee .issue/59/evidence/before/
 
 ```bash
 node <skill>/scripts/issue-start.mjs evidence-commit {issue_number}
-git push -u origin "$(git branch --show-current)"
+node <skill>/scripts/issue-start.mjs branch-push
 node <skill>/scripts/issue-start.mjs evidence-mirror {issue_number} --push
 ```
+
+`branch-push` 가 exit 3(`REMOTE_HISTORY_REWRITE`)이면 push 하지 않은 것이다. rebase·amend 로 원격 브랜치 head 가
+로컬 HEAD 의 조상이 아니게 됐거나, 원격에 로컬에 없는 커밋이 올라왔다. **스스로 force push 하지 않는다.**
+AskUserQuestion 으로 묻고, 사용자가 승인하면 출력의 `forcePushCommand`(직접 확인한 원격 SHA 를 명시한 lease)를
+실행한 뒤 `revalidate` 의 review·증거·PR head·merge 승인·CI 를 다시 검증한다. 원격 커밋이 원인이면 먼저 받아서 합친다.
 
 `evidence-mirror` 는 임시 detached 워크트리에서 기본 브랜치 사본을 만들고 증거만 담은 커밋을 얹는다. **현재 워크트리는 건드리지 않는다.**
 
@@ -147,6 +152,7 @@ node <skill>/scripts/issue-start.mjs evidence-mirror {issue_number} --push
 ```
 
 - `fallback: true` 면 기본 브랜치가 보호돼 있어 `evidence/issue-<번호>` 로 밀린 것이다. 이미지 URL 기준이 기본 브랜치가 아니므로 **그 사실을 코멘트에 명시한다.** 이 브랜치는 삭제 대상이 아니다.
+  이 브랜치가 이미 있으면 그 위에 커밋을 쌓아 이전 증거 커밋을 지우지 않는다. push 는 직접 읽은 원격 SHA 를 명시한 lease 라서, 그 사이 다른 누가 이 브랜치를 바꿨으면 덮어쓰지 않고 실패한다. 그때는 다시 실행한다.
 - `noChange: true` 면 이미 같은 증거가 올라가 있다는 뜻이다. 정상이다.
 
 ## 6. 공개 범위 확인과 URL 생성

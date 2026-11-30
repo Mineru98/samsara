@@ -11,6 +11,7 @@
  *   evidence-commit <n>  증거 파일을 강제 add 하고 커밋
  *   evidence-mirror <n>  기본 브랜치에 증거만 커밋 (코멘트 이미지가 렌더링되게)
  *   evidence-urls <n>    코멘트에 붙일 raw 이미지 URL 출력
+ *   branch-push          작업 브랜치 push. 원격 history 를 다시 써야 하면 push 하지 않고 held(exit 3)
  *   base                 기준 브랜치 확인 · --set 으로 저장소 고정 · --default 로 사용자 기본값 고정
  *   migrate              .issue-start / .issue-evidence 를 .issue 로 이관
  *   sync-base            증거 미러 뒤 주 체크아웃의 기본 브랜치를 최신화
@@ -62,6 +63,7 @@ import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { nativeGitProvider } from './worktree-provider.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { withLocks } from './issue-lock.mjs';
+import { runBranchPushCli } from './issue-history.mjs';
 import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
@@ -77,6 +79,7 @@ function usage(exitCode = 1) {
   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
   node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
   node issue-start.mjs sync-base [--base <branch>]
   node issue-start.mjs base [--set <branch>] [--default <branch>]
 
@@ -856,7 +859,7 @@ function cmdMigrate(root, opts) {
 const NEEDS_NUMBER = new Set([
   'fetch', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check',
 ]);
-const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'migrate', 'sync-base', 'status', 'base']);
+const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'branch-push', 'migrate', 'sync-base', 'status', 'base']);
 
 function main() {
   const argv = process.argv.slice(2);
@@ -957,6 +960,7 @@ function main() {
     case 'evidence-mirror': cmdEvidenceMirror(number, root, opts); break;
     case 'evidence-urls': cmdEvidenceUrls(number, root, opts); break;
     case 'report-check': cmdReportCheck(number, root); break;
+    case 'branch-push': runBranchPushCli(root); break;
     case 'migrate': cmdMigrate(root, opts); break;
     case 'sync-base': cmdSyncBase(root, opts); break;
     case 'base': cmdBase(root, opts); break;

@@ -179,4 +179,7 @@ node <issue-review>/scripts/issue-review.mjs check --issue {issue_number}
 exit 0   최신. STATUS=reviewed 또는 skipped (건너뛴 기록도 통과한다. SKIP_REASON 을 보고에 옮긴다)
 exit 3   review.json 이 없다        → 1절부터 실행
 exit 4   리뷰 뒤에 코드가 바뀌었다    → 1절부터 다시 실행 (커밋되지 않은 코드 변경이 있어도 exit 4. 먼저 커밋한다)
+         HISTORY=appended   리뷰한 커밋 뒤에 커밋이 붙었다
+         HISTORY=rewritten  rebase·amend 등으로 리뷰한 커밋이 조상이 아니다. REVALIDATE= 의 상태(review, evidence,
+                            pr-head, merge-approval, ci)를 모두 다시 확인한다
 ```

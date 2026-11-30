@@ -42,6 +42,7 @@ import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
 import { cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr } from './issue-merge-guard.mjs';
+import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
 
@@ -686,6 +687,16 @@ function reportMergeFailure(pr, method, reason, head) {
   process.exit(1);
 }
 
+/** 검사·승인한 head 와 지금 PR head 의 관계(#212). rewrite 면 다시 검증할 상태를 함께 낸다. */
+function headHistory(root, branch, expectedHead, currentHead) {
+  let history = historyRelation(root, expectedHead, currentHead);
+  if (history === 'unknown') {
+    git(['fetch', '--quiet', 'origin', `refs/heads/${branch}`], { cwd: root });
+    history = historyRelation(root, expectedHead, currentHead);
+  }
+  return history === 'appended' ? { history } : { history, revalidate: [...REWRITE_REVALIDATE] };
+}
+
 function cmdMerge(args) {
   if (!args.pr) fail('--pr <번호> 가 필요합니다.');
   // 검사·승인한 head 로만 merge 한다. 그 사이 push 된 커밋이 승인 없이 들어가지 않게 한다.
@@ -714,7 +725,9 @@ function cmdMerge(args) {
 
   const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
   if (pr.headRefOid && pr.headRefOid !== args.head) {
-    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', { ...heads, holdCode: 'STALE_HEAD' });
+    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
+      ...heads, holdCode: 'STALE_HEAD', ...headHistory(root, pr.headRefName, args.head, pr.headRefOid),
+    });
   }
   const sources = [pr.title, pr.body, ...prCommitMessages(root, pr)];
   if (sources.some((source) => findAttribution(source).length > 0)) {
@@ -751,6 +764,7 @@ function cmdMerge(args) {
   if (outcome.headChanged) {
     reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
       ...heads, currentHead: outcome.headChanged, holdCode: 'STALE_HEAD',
+      ...headHistory(root, pr.headRefName, args.head, outcome.headChanged),
     });
   }
   if (outcome.holdCode) hold(outcome.holdCode, { merged: false, pr: number, method, approvalId: approval.record.approvalId, ...outcome.facts });
