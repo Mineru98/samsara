@@ -361,7 +361,7 @@ test('#294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 
   assert.equal(readFileSync(path.join(dest, 'notes'), 'utf8'), 'worktree file\n');
 });
 
-test('#286 .issue 블록이 없을 때 저장소 안 .issue 밖 경로는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다', (t) => {
+test('#286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 안 경로(.issue 밖, evidence 아래)는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다', (t) => {
   const f = fixture(t);
   writeFileSync(path.join(f.repo, '.gitignore'), 'node_modules\n');
   f.g('add', '.gitignore'); f.g('commit', '-m', 'drop issue block');
@@ -373,4 +373,11 @@ test('#286 .issue 블록이 없을 때 저장소 안 .issue 밖 경로는 dry-ru
   assert.equal(real.code, 1, real.out);
   assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), 'node_modules\n');
   assert.equal(existsSync(foo), false);
+
+  const evidence = path.join(f.repo, '.issue/7/evidence/wt');
+  const planEvidence = f.run('worktree', '7', '--slug', 'demo', '--path', evidence, '--no-status', '--dry-run');
+  const realEvidence = f.run('worktree', '7', '--slug', 'demo', '--path', evidence, '--no-status');
+  assert.equal(planEvidence.code, 1, planEvidence.out);
+  assert.equal(realEvidence.code, 1, realEvidence.out);
+  assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), 'node_modules\n');
 });
