@@ -200,10 +200,12 @@ test('증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원�
   }
 });
 
-test('evidence/issue-* 브랜치는 원격에서 지우지 않는다', () => {
+test('evidence/issue-* 브랜치는 로컬과 원격 모두 지우지 않는다', () => {
   const t = setupRemote({ branch: 'evidence/issue-185' });
   try {
     const r = t.runCleanup();
+    assert.equal(r.branchDeleted, false);
+    assert.ok(t.localHas());
     assert.equal(r.remoteBranchDeleted, false);
     assert.match(r.remoteBranchReason, /evidence\/issue-\*/);
     assert.ok(t.remoteHas());

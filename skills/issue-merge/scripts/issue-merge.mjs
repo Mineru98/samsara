@@ -737,7 +737,7 @@ function cmdCleanup(args) {
   const r = git(['worktree', 'remove', args.force ? '--force' : '--', wt].filter(Boolean), { cwd: root });
   const removed = r.code === 0;
   let branchDeleted = false;
-  if (removed && args.branch) {
+  if (removed && args.branch && !args.branch.startsWith('evidence/issue-')) {
     branchDeleted = git(['branch', '-d', args.branch], { cwd: root }).code === 0;
   }
   let remoteBranchDeleted = false;
@@ -752,7 +752,7 @@ function cmdCleanup(args) {
     } else if (remote.blockers.length) {
       remoteBranchReason = remote.blockers.join(', ');
     } else {
-      const push = git(['push', 'origin', '--delete', args.branch], { cwd: root });
+      const push = git(['push', `--force-with-lease=refs/heads/${args.branch}:${remote.remoteHead}`, 'origin', '--delete', args.branch], { cwd: root });
       remoteBranchDeleted = push.code === 0;
       remoteBranchReason = remoteBranchDeleted ? null : `원격 삭제 실패: ${push.err || push.out}`;
     }
