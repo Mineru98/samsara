@@ -118,7 +118,8 @@ migrate_settings() {
   if [ ! -f "$SETTINGS_PATH" ] && [ -f "$LEGACY_SETTINGS_PATH" ]; then
     mkdir -p "$SETTINGS_DIR"
     TMP_PATH="$SETTINGS_DIR/.settings.json.$$.tmp"
-    cp "$LEGACY_SETTINGS_PATH" "$TMP_PATH" && link_if_absent "$TMP_PATH" &&
+    cp "$LEGACY_SETTINGS_PATH" "$TMP_PATH" || { rm -f "$TMP_PATH"; return 0; }
+    link_if_absent "$TMP_PATH" &&
       echo "! 설정을 $LEGACY_SETTINGS_PATH 에서 $SETTINGS_PATH 로 옮겼다. 구 파일은 그대로 둔다." >&2
   fi
 }

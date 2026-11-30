@@ -236,3 +236,17 @@ with gh_env.settings_lock():
   assert.equal(r.stdout.trim(), 'LOCK_TIMEOUT alive');
   assert.equal(fs.existsSync(path.join(s.home, '.issue', 'locks', 'global-user-settings.lock')), false);
 });
+
+test('gh_env.py 는 쥔 동안 lock 파일이 지워져도 놓을 때 예외 없이 끝난다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  const s = sandbox(t);
+  const r = spawnSync(PYTHON, ['-c', `
+import sys
+sys.argv = ["gh_env.py"]
+import gh_env
+with gh_env.settings_lock():
+    gh_env.LOCK_PATH.unlink()
+print("released")
+`], { cwd: DIR, env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'released');
+});

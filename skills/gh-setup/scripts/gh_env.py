@@ -174,7 +174,8 @@ def settings_lock():
     try:
         yield
     finally:
-        if (_read_lock(LOCK_PATH) or {}).get("token") == token:
+        owner = _read_lock(LOCK_PATH)
+        if owner is not _MISSING and (owner or {}).get("token") == token:
             LOCK_PATH.unlink()
 
 
