@@ -1,0 +1,110 @@
+
+$ node <plugin>/skills/issue-start/scripts/issue-start.mjs environment 7 --approve-cache node_modules
+APPROVED_CACHE=node_modules
+exit=0
+
+$ node <plugin>/skills/issue-start/scripts/issue-start.mjs environment 7 --approve-cache .issue
+✗ cache 경로로 승인할 수 없다(denied): .issue
+exit=1
+
+$ node <plugin>/skills/issue-start/scripts/issue-start.mjs worktree 7 --slug demo --no-status
+  브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+CACHE=node_modules copied files=1 bytes=17
+HOOK=pre-start not-approved
+HOOK=post-start unsupported (hook-type-unverified)
+ENVIRONMENT_PORT=21750
+✗ 환경 준비가 실패했습니다(HOOK_NOT_APPROVED). before 증거 수집과 구현을 시작하지 않습니다.
+  hook 을 확인한 뒤 승인하려면: issue-start.mjs environment 7 --approve-hook <종류[:이름]>
+ENVIRONMENT_HOLD=HOOK_NOT_APPROVED
+exit=9
+
+$ node <plugin>/skills/issue-start/scripts/capture.mjs --url http://127.0.0.1:9/ --out .issue/7/evidence/before/a.webp
+ERROR: before 증거를 아직 찍을 수 없습니다(HOOK_NOT_APPROVED): 환경 준비가 실패했다(HOOK_NOT_APPROVED)
+BEFORE_BLOCKED=HOOK_NOT_APPROVED
+exit=9
+
+$ node <plugin>/skills/issue-start/scripts/issue-start.mjs guard
+{
+  "ok": false,
+  "branch": "fix/7-demo",
+  "baseBranch": "main",
+  "issue": "7",
+  "checks": {
+    "isLinkedWorktree": true,
+    "notOnBaseBranch": true,
+    "branchHasIssueNumber": true,
+    "environmentReady": false
+  },
+  "reason": "환경 준비가 끝나지 않았습니다(HOOK_NOT_APPROVED) — 구현 커밋 전에 환경 준비를 마치세요."
+}
+exit=3
+
+$ node <plugin>/skills/issue-start/scripts/issue-start.mjs environment 7 --approve-hook pre-start
+  승인: pre-start → sleep 1 && echo ready > setup-done.txt && git update-index --refresh >/dev/null
+APPROVED_HOOK=pre-start sha256=cd034ac969f1280aab00956044d87bb43b28d25e388f4d8c80b9ccd36558cd14 timeoutMs=600000
+exit=0
+
+$ node <plugin>/skills/issue-start/scripts/capture.mjs --url http://127.0.0.1:9/ --out .issue/7/evidence/before/a.webp
+ERROR: before 증거를 아직 찍을 수 없습니다(SETUP_RUNNING): 환경 준비가 실행 중이다(pid 650451)
+BEFORE_BLOCKED=SETUP_RUNNING
+exit=9
+(setup pid 650451) exit=0
+CACHE=node_modules copied files=1 bytes=17
+HOOK=pre-start ran log=.issue/7/environment/pre-start.log
+HOOK=post-start unsupported (hook-type-unverified)
+ENVIRONMENT_PORT=21750
+ENVIRONMENT=completed
+
+$ node <plugin>/skills/issue-start/scripts/issue-start.mjs environment 7 --check
+BEFORE_GATE=ok
+exit=0
+
+$ ls -A node_modules/pkg
+index.js
+
+$ cat .issue/7/environment.json (발췌)
+{
+ "status": "completed",
+ "errorCode": null,
+ "hooks": [
+  {
+   "type": "pre-start",
+   "name": null,
+   "commandSha256": "cd034ac969f1280aab00956044d87bb43b28d25e388f4d8c80b9ccd36558cd14",
+   "outcome": "ran",
+   "reason": null,
+   "exitCode": 0,
+   "durationMs": 1007,
+   "log": ".issue/7/environment/pre-start.log"
+  },
+  {
+   "type": "post-start",
+   "name": null,
+   "outcome": "unsupported",
+   "reason": "hook-type-unverified"
+  }
+ ],
+ "cache": [
+  {
+   "path": "node_modules",
+   "outcome": "copied",
+   "files": 1,
+   "bytes": 17,
+   "denied": 1,
+   "linksSkipped": 0
+  }
+ ],
+ "port": 21750
+}
+
+$ node <plugin>/skills/issue-start/scripts/issue-start.mjs environment 7 --teardown
+ENVIRONMENT=torn-down
+REMOVED=node_modules
+exit=0
