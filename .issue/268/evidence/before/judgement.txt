@@ -1,0 +1,6 @@
+| 시나리오 | 증거 파일 | context evidenceComplete | end ontology-guard | merge guard |
+| --- | --- | --- | --- | --- |
+| 리포트만 | comment.md | false | pass | pass |
+| pr-comment 만 | pr-comment.md | false | block | pass |
+| before 하나 | before/state.txt, comment.md | false | block | block |
+| before+after | before/state.txt, after/state.txt, comment.md | true | pass | pass |
