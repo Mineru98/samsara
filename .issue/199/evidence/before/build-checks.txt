@@ -1,0 +1,3 @@
+shared modules: 8 sources, 30 copies match
+closure: 53/53 match
+capability bundle: 3 copies match
