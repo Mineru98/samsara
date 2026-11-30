@@ -669,7 +669,7 @@ function autoProceed() {
  * 원격 작업 브랜치를 지워도 되는지. 지울 원격이 없으면 remoteHead 가 null 이고 blockers 는 비어 있다.
  * 증거는 기본 브랜치·evidence/issue-*·user-attachments 에 있어야 하므로 브랜치를 가리키는 URL 이 하나라도 있으면 남긴다.
  */
-function remoteBranchFacts(root, branch, pr, view) {
+function remoteBranchFacts(root, branch, load) {
   if (!branch) return { remoteHead: null, blockers: [] };
   if (branch.startsWith('evidence/issue-')) return { remoteHead: null, blockers: ['evidence/issue-* 브랜치는 지우지 않음'] };
   if (git(['remote', 'get-url', 'origin'], { cwd: root }).code !== 0) return { remoteHead: null, blockers: [] };
@@ -677,15 +677,16 @@ function remoteBranchFacts(root, branch, pr, view) {
   if (ls.code !== 0) return { remoteHead: null, blockers: ['원격 브랜치를 조회하지 못함'] };
   const remoteHead = ls.out.split(/\s/)[0] || null;
   if (!remoteHead) return { remoteHead, blockers: [] };
-  if (pr?.state !== 'MERGED') return { remoteHead, blockers: ['PR 이 merge 되지 않아 원격 브랜치를 남김'] };
+  const { pr, view } = load();
+  if (pr?.state !== 'MERGED') return { remoteHead, blockers: ['PR 이 merge 되지 않음'] };
   const r = run('gh', ['pr', 'view', String(pr.number), '--json', 'headRefOid,body'], { cwd: root });
   let merged = null;
   try { merged = r.code === 0 ? JSON.parse(r.out) : null; } catch { merged = null; }
   if (!merged || !view) return { remoteHead, blockers: ['PR·이슈 본문을 확인하지 못해 원격 브랜치를 남김'] };
   const escaped = [branch, encodeURIComponent(branch)]
-    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  const ref = new RegExp(`/(?:${escaped})(?![\\w.-])`);
-  const texts = [merged.body, ...(view.comments ?? []).map((c) => c.body)];
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%2F/g, '%2[Ff]')).join('|');
+  const ref = new RegExp(`(?:/|=|\\.\\.\\.)(?:${escaped})(?![\\w.-])`);
+  const texts = [merged.body, view.body, ...(view.comments ?? []).map((c) => c.body)];
   return {
     remoteHead,
     blockers: [
@@ -714,7 +715,7 @@ function cleanupFacts(root, wt, branch) {
     dirty?.length && '미커밋 변경 있음',
     current && '현재 작업 중인 워크트리',
   ].filter(Boolean);
-  const remote = remoteBranchFacts(root, branch, pr, view);
+  const remote = remoteBranchFacts(root, branch, () => ({ pr, view }));
   askReasons.push(...remote.blockers.filter((reason) => !askReasons.includes(reason)));
   return {
     dryRun: true, worktree: wt, branch: branch ?? null, issue,
@@ -734,6 +735,7 @@ function cmdCleanup(args) {
     return;
   }
 
+  const branch = args.branch ?? (existsSync(wt) ? currentBranch(wt) : null);
   const r = git(['worktree', 'remove', args.force ? '--force' : '--', wt].filter(Boolean), { cwd: root });
   const removed = r.code === 0;
   let branchDeleted = false;
@@ -742,17 +744,20 @@ function cmdCleanup(args) {
   }
   let remoteBranchDeleted = false;
   let remoteBranchReason = removed ? null : '워크트리를 지우지 못해 원격 브랜치를 남김';
-  if (removed && args.branch) {
-    const issue = inferIssue(args.branch);
-    const view = issue ? createTracker(root).issueView(issue) : null;
-    const pr = gitHost.prForBranch(args.branch, { cwd: root });
-    const remote = remoteBranchFacts(root, args.branch, pr, view);
+  if (removed && branch) {
+    const remote = remoteBranchFacts(root, branch, () => {
+      const issue = inferIssue(branch);
+      return {
+        pr: gitHost.prForBranch(branch, { cwd: root }),
+        view: issue ? createTracker(root).issueView(issue) : null,
+      };
+    });
     if (!remote.remoteHead && !remote.blockers.length) {
       remoteBranchReason = '원격 브랜치가 없음';
     } else if (remote.blockers.length) {
       remoteBranchReason = remote.blockers.join(', ');
     } else {
-      const push = git(['push', `--force-with-lease=refs/heads/${args.branch}:${remote.remoteHead}`, 'origin', '--delete', args.branch], { cwd: root });
+      const push = git(['push', `--force-with-lease=refs/heads/${branch}:${remote.remoteHead}`, 'origin', '--delete', branch], { cwd: root });
       remoteBranchDeleted = push.code === 0;
       remoteBranchReason = remoteBranchDeleted ? null : `원격 삭제 실패: ${push.err || push.out}`;
     }
