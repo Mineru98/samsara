@@ -482,7 +482,8 @@ function evaluateDuplicate(candidate, target) {
 /**
  * 등록 전에 본문의 선행·후행이 만들 의존을 검사한다. 번호가 아직 없는 새 이슈는 0 으로 둔다.
  * 연결은 양쪽에 남기므로 `## 후행 이슈` 의 이슈는 새 이슈를 선행으로 갖게 된다. 그 간선까지 넣어 순환을 본다.
- * 막을 것은 새 이슈가 낀 순환(newCycles)과 본문에 적은 없는 번호(writtenMissing)다. 나머지는 기존 이슈의 문제라 경고만 한다.
+ * 막을 것은 새 이슈가 낀 순환(newCycles), 본문에 적은 없는 번호(writtenMissing), 이슈가 아닌 PR 번호(writtenNotIssue)다.
+ * 나머지는 기존 이슈의 문제라 경고만 한다.
  * 선행·후행이 없으면 null.
  */
 export function dependencyCheck(tracker, body) {
@@ -498,6 +499,7 @@ export function dependencyCheck(tracker, body) {
     ...result,
     newCycles: result.cycles.filter((cycle) => cycle.includes(0)),
     writtenMissing: result.missing.filter((n) => written.includes(n)),
+    writtenNotIssue: result.notIssue.filter((n) => written.includes(n)),
   };
 }
 
@@ -553,12 +555,14 @@ function cmdCreate(root, opts, tracker) {
   const deps = dependencyCheck(tracker, sanitized.text);
   if (deps) {
     const name = (n) => (n === 0 ? '새 이슈' : `#${n}`);
-    const { newCycles: cycles, writtenMissing: missing } = deps;
+    const { newCycles: cycles, writtenMissing: missing, writtenNotIssue: notIssue } = deps;
     for (const cycle of cycles) console.error(`✗ 선행·후행 의존이 순환한다: ${cycle.map(name).join(', ')}`);
     if (missing.length) console.error(`✗ 없는 이슈를 선행·후행으로 적었다: ${missing.map(name).join(', ')}`);
-    if (cycles.length || missing.length) process.exit(2);
+    if (notIssue.length) console.error(`✗ 이슈가 아닌 PR 번호를 선행·후행으로 적었다: ${notIssue.map(name).join(', ')}`);
+    if (cycles.length || missing.length || notIssue.length) process.exit(2);
     for (const cycle of deps.cycles) console.warn(`  ! 기존 이슈끼리 순환한다(이번 등록과 무관): ${cycle.map(name).join(', ')}`);
     if (deps.missing.length) console.warn(`  ! 기존 이슈가 없는 번호를 선행으로 적었다: ${deps.missing.map(name).join(', ')}`);
+    if (deps.notIssue.length) console.warn(`  ! 기존 이슈가 PR 번호를 선행으로 적었다: ${deps.notIssue.map(name).join(', ')}`);
     if (deps.unknown.length) console.warn(`  ! ${deps.unknown.map(name).join(', ')} 조회 실패로 순환 검사를 끝내지 못했다. 완료로 보지 않는다.`);
     console.log(`DEPENDENCY_CHECK=${deps.unknown.length ? 'incomplete' : 'ok'}`);
   }

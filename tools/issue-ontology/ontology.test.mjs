@@ -14,6 +14,7 @@ import {
 import { readyFact } from '../../skills/issue-start/scripts/issue-start.mjs';
 import { predecessorNumbers } from '../../skills/issue-start/scripts/issue-common.mjs';
 import { resolveSkillScript } from '../../skills/issue-create/scripts/issue-common.mjs';
+import { canonicalJsonBytes, PHASE_API_VERSION } from '../../skills/issue-end/scripts/issue-phase-contract.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 test('start requires an open tracker issue and a ready result when checked', () => {
@@ -82,30 +83,102 @@ test('missing island blocks the human end guard', () => {
   assert.match(result.stderr, /온톨로지 검증기를 쓸 수 없어 막았습니다/);
 });
 
-test('end guard accepts comment-only evidence like merge and rejects a lone before capture', () => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'end-guard-'));
-  const bin = mkdtempSync(path.join(tmpdir(), 'fake-gh-'));
-  writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+const HEAD = 'a'.repeat(40);
+const FAKE_GH = `#!/bin/sh
+case "$1 $2" in
+  "pr view") printf '%s\\n' '{"headRefName":"docs/999-only-docs","headRefOid":"${HEAD}","title":"PR","body":"","commits":[]}' ;;
+esac
+exit 0
+`;
+
+function evidenceRepo(files) {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'evidence-repo-'));
+  const repo = path.join(tmp, 'repo');
+  const bin = path.join(tmp, 'bin');
+  const home = path.join(tmp, 'home');
+  for (const dir of [repo, bin, home]) mkdirSync(dir);
+  writeFileSync(path.join(bin, 'gh'), FAKE_GH, { mode: 0o755 });
   const sh = (cmd) => execFileSync('git', cmd, { cwd: repo, stdio: 'ignore' });
   sh(['init', '-q', '-b', 'main']);
   sh(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
   sh(['switch', '-q', '-c', 'docs/999-only-docs']);
-  const evidence = path.join(repo, '.issue', '999', 'evidence');
-  mkdirSync(evidence, { recursive: true });
-  writeFileSync(path.join(evidence, 'comment.md'), '## 작업 요약\n');
-
-  const guard = () => spawnSync(process.execPath, [path.join(root, 'skills/issue-end/scripts/issue-end.mjs'), 'ontology-guard'], {
+  for (const rel of files) {
+    const file = path.join(repo, '.issue', '999', 'evidence', rel);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'evidence\n');
+  }
+  const { ISSUE_ONTOLOGY_ROOT, ...inherited } = process.env;
+  const env = { ...inherited, HOME: home, PATH: bin + path.delimiter + process.env.PATH };
+  const run = (skill, args) => spawnSync(process.execPath, [path.join(root, 'skills', skill, 'scripts', `${skill}.mjs`), ...args], {
     cwd: repo,
     encoding: 'utf8',
-    env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH },
+    env,
   });
-  const docsOnly = guard();
+  return { repo, run };
+}
+
+function verdicts({ run }) {
+  const context = run('issue-end', ['context']);
+  assert.equal(context.status, 0, context.stderr);
+  const guard = run('issue-end', ['ontology-guard']);
+  const merge = run('issue-merge', ['merge', '--pr', '42', '--head', HEAD]);
+  if (merge.status !== 0) assert.match(merge.stderr, /merge 온톨로지 guard 실패/);
+  return {
+    context: JSON.parse(context.stdout).evidenceComplete,
+    endGuard: guard.status === 0,
+    mergeGuard: merge.status === 0,
+  };
+}
+
+test('context, end guard and merge guard agree on evidence completeness', () => {
+  const all = (value) => ({ context: value, endGuard: value, mergeGuard: value });
+  assert.deepEqual(verdicts(evidenceRepo(['comment.md'])), all(true));
+  assert.deepEqual(verdicts(evidenceRepo(['before/state.txt', 'after/state.txt', 'comment.md'])), all(true));
+  assert.deepEqual(verdicts(evidenceRepo(['pr-comment.md'])), all(false));
+  assert.deepEqual(verdicts(evidenceRepo(['before/state.txt', 'comment.md'])), all(false));
+});
+
+test('end guard rejects a lone before capture for its evidence, not tracker auth', () => {
+  const docsOnly = evidenceRepo(['comment.md']).run('issue-end', ['ontology-guard']);
   assert.equal(docsOnly.status, 0, docsOnly.stderr);
   assert.match(docsOnly.stdout, /ONTOLOGY_VALID=1/);
 
-  mkdirSync(path.join(evidence, 'before'));
-  writeFileSync(path.join(evidence, 'before', 'state.txt'), 'before\n');
-  assert.equal(guard().status, 2);
+  const lone = evidenceRepo(['before/state.txt', 'comment.md']).run('issue-end', ['ontology-guard']);
+  assert.equal(lone.status, 2);
+  assert.match(lone.stderr, /\/observed\/evidenceComplete/);
+  assert.doesNotMatch(lone.stderr, /trackerAuth/);
+});
+
+test('issue-end.pr phase runs the end guard before the PR handler', () => {
+  const pr = (ctx) => {
+    const request = path.join(ctx.repo, '..', 'request.json');
+    writeFileSync(request, canonicalJsonBytes({
+      apiVersion: PHASE_API_VERSION,
+      contractId: 'issue-end-phase-api-v1',
+      phaseId: 'issue-end.pr',
+      checkpoint: { id: 'issue-end.pr', owner: 'issue-end', attempt: 1 },
+      input: {
+        branchPushed: true,
+        expectedHeadSha: HEAD,
+        headSha: HEAD,
+        openPr: null,
+        prCreateApproved: false,
+        reviewApproved: true,
+        statusReview: false,
+      },
+    }));
+    const result = ctx.run('issue-end', ['phase', '--request', request]);
+    return { status: result.status, envelope: JSON.parse(result.stdout) };
+  };
+
+  const docsOnly = pr(evidenceRepo(['comment.md']));
+  assert.equal(docsOnly.status, 3);
+  assert.equal(docsOnly.envelope.data.reason, 'pr-create-approval-required');
+
+  const lone = pr(evidenceRepo(['before/state.txt', 'comment.md']));
+  assert.equal(lone.status, 2);
+  assert.equal(lone.envelope.error.code, 'ONTOLOGY_GUARD');
+  assert.match(lone.envelope.error.message, /\/observed\/evidenceComplete/);
 });
 
 function pluginCacheCopy() {
@@ -188,4 +261,13 @@ test('start ready follows predecessor issues read from the tracker', () => {
 
   const broken = { issueView: (n) => (n === 15 ? null : states[n]) };
   assert.deepEqual(readyFact({ body }, broken), { readyChecked: false });
+});
+
+test('start ready does not treat a predecessor PR number as done, merged or closed without merge (#281)', () => {
+  const body = '## 선행 이슈\n\n- [ ] #12\n- [ ] #58\n';
+  const issue12 = { state: 'CLOSED', labels: [], url: 'https://github.com/o/r/issues/12' };
+  for (const state of ['CLOSED', 'MERGED']) {
+    const tracker = { issueView: (n) => (n === 12 ? issue12 : { state, labels: [], url: 'https://github.com/o/r/pull/58' }) };
+    assert.deepEqual(readyFact({ body }, tracker), { readyChecked: true, ready: false }, state);
+  }
 });

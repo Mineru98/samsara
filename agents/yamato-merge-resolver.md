@@ -115,6 +115,18 @@ lockfile 과 빌드 산출물은 **손으로 합치지 않는다.** 헌크를 �
   "checks": [
     { "command": "npx tsc --noEmit", "ok": true, "summary": "<결과 한 줄>" }
   ],
+  "semanticRisks": [
+    {
+      "level": "semantic|verification",
+      "path": "<경로 또는 null>",
+      "conflictType": "signature|api-contract|type|schema|dependency|config|behavior",
+      "classification": "confirmed|potential|unknown",
+      "confidence": "high|medium|low|null",
+      "source": "check|inference|not-analyzed",
+      "supportingEvidence": ["<명령·출력·path:line>"],
+      "requiredTests": ["<이 위험을 가릴 검사 명령>"]
+    }
+  ],
   "notes": ["<충돌과 무관하지만 눈에 띈 것>"],
   "verdict": "resolved|partial|escalate"
 }
@@ -124,13 +136,21 @@ lockfile 과 빌드 산출물은 **손으로 합치지 않는다.** 헌크를 �
 - 일부만 해소했으면 `partial`.
 - 하나도 해소하지 못했으면 `escalate`.
 - 충돌 파일 목록에 있던 모든 경로가 세 배열 중 정확히 한 곳에 나타나야 한다. 빠뜨리면 호출자가 해소된 것으로 착각한다.
+- `semanticRisks` 에는 마커 밖에서 본 의미적 위험을 적는다. 충돌 파일 자체는 이미 확정 충돌이라 여기 적지 않는다.
+  - 검사가 실패하면 호출자가 준 검사 기준선과 대조한다. 판정은 neji 충돌 검증 표를 따르고, 표의 세 열은 이렇게 읽는다. merge 결과는 해소한 이 워크트리, merge 전은 기준선의 `origin/<base>` 결과, 브랜치 단독은 기준선의 `resolve` 전 이 브랜치 결과다.
+  - `confirmed` 면 `level: "verification"`, `source: "check"` 로 적고, 그 실패가 닿는 충돌 파일(실패 출력에 나온 파일, 없으면 이 검사가 다루는 충돌 파일 전부)은 `resolved` 에 올리지 않는다.
+  - `pre-existing`·`branch-regression` 이면 해소가 만든 실패가 아니다. `classification: "unknown"`, `source: "check"`, `supportingEvidence` 첫 줄에 표의 REASON 머리를 적고, 충돌 파일은 다른 근거로 판정한다.
+  - 기준선을 받지 못했거나 일부가 없어 표가 `비교 불가` 로 판정하면 `unknown`, `source: "check"`, 첫 줄에 표의 REASON 머리를 적는다(기준선이 아예 없으면 `"비교 불가 — 검사 기준선 없음"`). 기존 실패인지 모르므로 관련 충돌 파일을 `resolved` 에 올리지 않는다.
+  - 코드를 읽고 추정한 위험은 `source: "inference"` 이고 `potential` 까지만 쓴다. 추정을 `confirmed` 로 올리지 않는다.
+  - 검사 명령이 없어서 확인하지 못한 위험은 `unknown`, `source: "not-analyzed"` 다.
+  - 찾지 못했으면 빈 배열이다. 빈 배열은 "본 범위에서 찾지 못함"이지 "의미 충돌 없음"이 아니다.
 
 # 판단 원칙
 
 - `how` 와 `why` 를 성실하게 써라. `why` 에는 조상 대비 양쪽이 무엇을 바꿨는지를 적는다. 이 결과는 비판 서브에이전트가 다시 검토하고 사용자가 diff 로 확인한다. 근거 없는 해소는 거기서 걸린다.
 - "충돌을 없앴다"가 목표가 아니다. **두 이슈가 모두 여전히 해결된 상태**가 목표다.
 - escalate 는 위 조건에 걸릴 때 쓴다. 정보를 다 읽기 전에 escalate 하지 않는다.
-- 검사가 실패하면 그 파일을 `resolved` 로 보고하지 않는다.
+- 해소가 만든 검사 실패(`confirmed`)나 기준선 없는 실패가 닿는 파일은 `resolved` 로 보고하지 않는다.
 
 # 주술 (페르소나 연출)
 
