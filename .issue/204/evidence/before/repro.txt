@@ -1,0 +1,17 @@
+checkout /home/mineru/Documents/Github/samsara-issue-204
+node v24.22.1 / linux
+FAIL  T50      user settings, sibling nested keys under the same top-level key     {"git":{"decidedAt":"t"},"merge":{"x":{"z":2}}}
+FAIL  T50      project settings, sibling nested keys under the same top-level key  {"git":{"note":"n"},"merge":{"noCi":true}}
+FAIL  T51      user settings, 6 processes x 25 nested writes                       kept 2/150, parse ok, failed writers 0
+FAIL  T51      project settings, 6 processes x 25 nested writes                    kept 6/150, parse ok, failed writers 0
+FAIL  corrupt  user settings write over truncated JSON                             original OVERWRITTEN, exit 0
+FAIL  corrupt  project settings write over truncated JSON                          original OVERWRITTEN, exit 0
+FAIL  corrupt  gh-env.mjs detect over truncated JSON                               original OVERWRITTEN, exit 0
+FAIL  kill     SIGKILL during 8MB settings writes, 30 trials                       torn files 2/30
+PASS  legacy   legacy ~/.issue-plugin/settings.json is read and migrated once      persist:false reads without migrating, getters -> children master, stderr ! 기존 설정을 <tmp>/home/.issue/settings.json 로 한 번 옮겼습니다.
+PASS  current  current-format user settings read as-is                             sibling github false direct kitty
+FAIL  gh-setup gh-env.mjs detect then issue-common write keep each other's keys    gh-env exit 0, issue keys after gh-env kept, gh keys after issue write LOST
+PASS  gh-setup gh_env.py detect keeps issue-* keys                                 exit 0, worktree {"layout":"sibling"}, merge {"autoProceed":false}
+FAIL  R-07     gh-env.sh fallback (no node/python) keeps worktree/provider/merge   runtime sh, exit 0, after {}
+PASS  R-07     gh-env.sh fallback still creates settings when none exist           exit 0, runtime sh
+RESULT 4/14 pass

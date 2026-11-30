@@ -732,7 +732,7 @@ function cmdDeps(args) {
   const graph = dependencyGraph(createTracker(repoRoot()), roots);
   const result = analyzeDependencies(graph, roots);
   console.log(JSON.stringify({ roots, ...result }, null, 2));
-  if (result.cycles.length || result.missing.length || result.unknown.length) process.exit(2);
+  if (result.cycles.length || result.missing.length || result.notIssue.length || result.unknown.length) process.exit(2);
 }
 
 /* ---------------------------------------------------------------- cleanup */

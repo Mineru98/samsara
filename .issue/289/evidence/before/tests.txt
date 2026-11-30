@@ -1,0 +1,12 @@
+  ✔ release refuses to delete a lock someone else now owns (18.2162ms)
+  ✔ global-user-settings lock lives under the given home and needs no repository (0.717306ms)
+  ✔ an async callback keeps the lock until it settles (42.697954ms)
+✔ timeout, ordering and release (806.982094ms)
+ℹ tests 23
+ℹ suites 7
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5964.490741

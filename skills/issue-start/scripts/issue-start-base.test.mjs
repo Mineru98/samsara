@@ -67,17 +67,41 @@ test('affectedPaths 는 영향 범위 섹션의 경로만 뽑는다', () => {
     '## 배경', '`skills/other/x.md` 는 섹션 밖', '',
     '## 영향 범위 (추정)',
     '- `skills/a/b.mjs:12` — 줄 번호', '- `./docs/c.md`', '- `skills/d/` 디렉터리',
-    '- `base --set` 명령, `https://x.y/z`, `src/**/*.ts`, `noslash`',
+    '- `base --set` 명령, `https://x.y/z`, `noslash`',
     '### 하위 제목', '- `skills/e.mjs#L10`, `skills/f.mjs:10:5`, `skills/g.mjs::fn`',
-    '- `skills/{a,b}/x.mjs`, `~/.issue/settings.json`, `/etc/hosts`, `--after/--before`',
+    '- `~/.issue/settings.json`, `/etc/hosts`, `--after/--before`',
     '## 참고', '- `skills/after/x.md`',
   ].join('\n');
   assert.deepEqual(affectedPaths(body), [
-    'skills/a/b.mjs', 'docs/c.md', 'skills/d', 'skills/e.mjs', 'skills/f.mjs', 'skills/g.mjs',
+    'skills/a/b.mjs', 'docs/c.md', 'skills/d', 'noslash', 'skills/e.mjs', 'skills/f.mjs', 'skills/g.mjs',
   ]);
   assert.deepEqual(affectedPaths('## 영향범위\n- `a/b`'), ['a/b']);
   assert.deepEqual(affectedPaths('## 영향 범위\n```sh\n# 주석\n```\n- `src/b.ts`'), ['src/b.ts']);
   assert.deepEqual(affectedPaths('본문에 섹션 없음'), []);
+  assert.deepEqual(
+    affectedPaths('## 영향 범위\n- `README.md`, `package.json`, `.gitignore`, `Makefile`, `Dockerfile`, `LICENSE:3`, `.`, `fn()`'),
+    ['README.md', 'package.json', '.gitignore', 'Makefile', 'Dockerfile', 'LICENSE'],
+  );
+  assert.deepEqual(
+    affectedPaths('## 영향 범위\n- `skills/*/scripts/issue-tracker.mjs`, `src/**/*.ts`, `skills/{a,b}/x.mjs`, `*.config.js`'),
+    ['skills/*/scripts/issue-tracker.mjs', 'src/**/*.ts', 'skills/{a,b}/x.mjs', '*.config.js'],
+  );
+});
+
+test('낡은 기준 브랜치 판정은 확장자 없는 루트 파일도 보고, 어디에도 없는 식별자는 근거로 삼지 않는다', (t) => {
+  const f = fixture(t);
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  writeFileSync(path.join(f.repo, 'Makefile'), 'all:\n');
+  for (const args of [['add', 'Makefile'], ['commit', '-m', 'make'], ['push', 'origin', 'main']]) {
+    assert.equal(sh(f.repo, 'git', args, env).code, 0, args.join(' '));
+  }
+  f.setBody(130, '## 영향 범위\n\n- `Makefile`\n- `scanDiff`\n');
+  f.setBase(STALE);
+
+  const r = f.run('worktree', '130', '--slug', 'make', '--no-status');
+
+  assert.equal(r.code, 5, r.err);
+  assert.match(r.out, /^BASE_PATHS_MISSING=Makefile$/m);
 });
 
 test('낡은 기준 브랜치에 영향 경로가 없으면 워크트리를 만들기 전에 멈춘다', (t) => {

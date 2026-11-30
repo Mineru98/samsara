@@ -198,16 +198,29 @@ test('wt 가 없고 provider 가 auto 면 wt 설치 가이드를 낸다', (t) =>
   assert.equal(read().cli.wt.status, 'missing');
 });
 
+test('wt 가 Worktrunk 최소 지원 버전보다 낮고 provider 가 worktrunk 면 업데이트 안내를 낸다', (t) => {
+  const { runHook, read } = fixture(t, { tools: { ...HEALTHY, wt: 'wt v0.80.0' }, settings: { git: { provider: 'worktrunk' } } });
+  const res = runHook();
+  assert.match(res.stdout, /✗ wt 0\.80\.0: 최소 0\.81\.0 이상이 필요합니다/);
+  assert.equal(read().cli.wt.status, 'outdated');
+});
+
+test('wt 가 최소 지원 버전 이상이면 안내 없이 ok 로 기록한다', (t) => {
+  const { runHook, read } = fixture(t, { tools: { ...HEALTHY, wt: 'wt v0.81.0' }, settings: { git: { provider: 'worktrunk' } } });
+  assert.equal(runHook().stdout, '');
+  assert.equal(read().cli.wt.status, 'ok');
+});
+
 const WINDOWS = { platform: { os: 'windows', family: 'windows', arch: 'x64' }, packageManagers: ['winget'], git: { provider: 'worktrunk' } };
 
 test('Windows: Worktrunk 가 git-wt 로 설치돼 있으면 wt 설치로 기록하고 안내하지 않는다', (t) => {
-  const { runHook, read } = fixture(t, { tools: { ...HEALTHY, 'git-wt': 'wt 0.9.0' }, settings: WINDOWS });
+  const { runHook, read } = fixture(t, { tools: { ...HEALTHY, 'git-wt': 'wt v0.83.0' }, settings: WINDOWS });
   const res = runHook();
   assert.equal(res.status, 0);
   assert.equal(res.stdout, '');
   const { wt } = read().cli;
   assert.equal(wt.status, 'ok');
-  assert.equal(wt.version, '0.9.0');
+  assert.equal(wt.version, '0.83.0');
   assert.ok(wt.path.endsWith('/git-wt'), wt.path);
 });
 

@@ -13,7 +13,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import {
-  mkdirSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync,
+  mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync, lstatSync,
 } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -264,7 +264,7 @@ export function detectRemote(root) {
  *   1. explicit 인자                                    이번 실행만
  *   2. <repo>/.issue/settings.json  git.baseBranch      프로젝트 기록 — 있으면 여기서 끝
  *   3. origin/HEAD → main → master                      실제 저장소에서 판별
- *   4. ~/.issue-plugin/settings.json  git.defaultBaseBranch   사용자 습관, 최후 폴백
+ *   4. ~/.issue/settings.json  git.defaultBaseBranch   사용자 습관, 최후 폴백
  *
  * 3 으로 알아낸 값은 2 에 적어 둔다. 다음 실행부터는 판별 비용이 사라진다.
  * 저장소 상태가 사용자 습관보다 우선이므로 4 는 3 이 아무것도 못 찾을 때만 쓴다.
@@ -364,6 +364,51 @@ export function repoSlug(root) {
 /** 경로가 실제로 git 에게 무시되는지 확인. children 워크트리 안전장치의 근거. */
 export function isIgnored(root, relPath) {
   return git(['check-ignore', '-q', '--', relPath], { cwd: root }).code === 0;
+}
+
+/**
+ * `ensureIgnoreBlock(root)` 를 돌린 뒤라면 relPath 가 무시되는지 본다. 저장소에는 아무것도 쓰지 않는다.
+ *
+ * 블록이 아직 없으면 임시 작업 트리에 블록을 더한 루트 `.gitignore` 와 relPath 경로상의
+ * 하위 `.gitignore` 를 옮겨 두고 실제 git 디렉터리로 `check-ignore` 를 돌린다.
+ * 하위 negation 과 info/exclude·전역 exclude 까지 git 이 직접 판정하므로 실제 실행과 결과가 같다.
+ */
+export function isIgnoredWithBlock(root, relPath) {
+  if (hasIgnoreBlock(root)) return isIgnored(root, relPath);
+
+  const lstatIfPresent = (p) => {
+    try {
+      return lstatSync(p, { throwIfNoEntry: false });
+    } catch (error) {
+      if (error.code === 'ENOTDIR') return undefined;
+      throw error;
+    }
+  };
+  const isLink = (rel) => lstatIfPresent(path.join(root, rel))?.isSymbolicLink() ?? false;
+  const dirs = relPath.split('/').slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join('/'));
+  // 경로 중간 디렉터리가 링크면 git 이 블록과 무관하게 판정을 거부하므로 지금 저장소 그대로 물어도 결과가 같다.
+  if (dirs.some(isLink)) return isIgnored(root, relPath);
+
+  const gitDir = must('git', ['rev-parse', '--absolute-git-dir'], { cwd: root });
+  const sandbox = mkdtempSync(path.join(os.tmpdir(), 'issue-ignore-'));
+  // git 은 일반 파일이 아닌 .gitignore(심볼릭 링크·디렉터리)를 읽지 않는다. 링크를 옮기면 ensureIgnoreBlock 이 저장소 파일까지 고치므로 건너뛴다.
+  const copyContent = (rel) => {
+    const from = path.join(root, rel);
+    if (!lstatIfPresent(from)?.isFile()) return;
+    mkdirSync(path.dirname(path.join(sandbox, rel)), { recursive: true });
+    writeFileSync(path.join(sandbox, rel), readFileSync(from));
+  };
+  try {
+    if (!isLink('.gitignore')) {
+      copyContent('.gitignore');
+      ensureIgnoreBlock(sandbox);
+    }
+    for (const dir of dirs) copyContent(`${dir}/.gitignore`);
+    const args = [`--git-dir=${gitDir}`, `--work-tree=${sandbox}`, 'check-ignore', '-q', '--', relPath];
+    return git(args, { cwd: sandbox }).code === 0;
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+  }
 }
 
 /* ------------------------------------------------------------------ 표시 */
@@ -492,8 +537,17 @@ function sectionIssueNumbers(body, title) {
   return numbers;
 }
 
-/** 트래커 이슈가 끝났는지. 닫혔거나 `status:close` 라벨이면 끝난 것이다. */
+/** gh issue view 는 PR 번호도 실패 없이 읽는다. 이슈와는 url 이 /pull/N 으로 끝나는 것만 다르다. */
+export function isPullRequestUrl(url) {
+  return /\/pull\/\d+$/.test(String(url ?? ''));
+}
+
+/**
+ * 트래커 이슈가 끝났는지. 닫혔거나 `status:close` 라벨이면 끝난 것이다.
+ * PR 번호는 이슈가 아니므로 merge 했든 merge 없이 닫혔든 끝난 선행으로 보지 않는다.
+ */
 export function isIssueDone(issue) {
+  if (isPullRequestUrl(issue?.url)) return false;
   return String(issue?.state ?? '').toUpperCase() === 'CLOSED'
     || (issue?.labels ?? []).some((label) => (label?.name ?? label) === 'status:close');
 }
@@ -531,7 +585,7 @@ export function unblockedSuccessors(tracker, number, { limit = 100 } = {}) {
 /**
  * roots 에서 `## 선행 이슈` 를 따라 닿는 이슈를 트래커에서 읽어 의존 그래프를 만든다.
  * 정본은 이슈 본문이고 그래프는 매번 계산하는 값이다(ADR-012).
- * 노드: { status, predecessors }. status 는 done | open | missing(없는 번호) | unknown(조회 실패).
+ * 노드: { status, predecessors }. status 는 done | open | missing(없는 번호) | not-issue(PR 번호) | unknown(조회 실패).
  * 끝난 이슈는 선행 없는 노드로 둔다. 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않게 한다.
  */
 export function dependencyGraph(tracker, roots) {
@@ -542,7 +596,10 @@ export function dependencyGraph(tracker, roots) {
     if (graph.has(n)) continue;
     const found = tracker.issueLookup(n);
     if (!found.issue) {
-      graph.set(n, { status: found.missing ? 'missing' : 'unknown', predecessors: [] });
+      let status = 'unknown';
+      if (found.missing) status = 'missing';
+      else if (found.notIssue) status = 'not-issue';
+      graph.set(n, { status, predecessors: [] });
       continue;
     }
     if (isIssueDone(found.issue)) {
@@ -557,7 +614,7 @@ export function dependencyGraph(tracker, roots) {
 }
 
 /**
- * 의존 그래프를 판정한다. done 이 아닌 선행(open·missing·unknown)은 모두 후행을 막는다.
+ * 의존 그래프를 판정한다. done 이 아닌 선행(open·missing·not-issue·unknown)은 모두 후행을 막는다.
  * order 는 선행이 항상 앞에 오는 위상 정렬이고(동률은 번호 순), 순환이 있으면 null 이다.
  */
 export function analyzeDependencies(graph, roots = [...graph.keys()]) {
@@ -577,6 +634,7 @@ export function analyzeDependencies(graph, roots = [...graph.keys()]) {
     nodes: numbers.length,
     edges: numbers.reduce((sum, n) => sum + graph.get(n).predecessors.length, 0),
     missing: withStatus('missing'),
+    notIssue: withStatus('not-issue'),
     unknown: withStatus('unknown'),
     cycles,
     blocked,
@@ -796,6 +854,12 @@ export function stageEvidence(root, key, files, cwd = root) {
   return gone.length ? git(['rm', '--cached', '-q', '--', ...gone], { cwd }) : add;
 }
 
+/** 루트 .gitignore 에 `.issue` 블록이 이미 있는지. */
+export function hasIgnoreBlock(root) {
+  const file = path.join(root, '.gitignore');
+  return existsSync(file) && readFileSync(file, 'utf8').includes(IGNORE_MARKER);
+}
+
 /**
  * 프로젝트 .gitignore 에 `.issue` 블록을 보장한다.
  * 구 `.issue-start` 줄과 구 issue-end 예외 블록은 함께 정리한다.
@@ -870,7 +934,7 @@ export function writeIssueSettings(patch) {
 /**
  * 저장소별 설정. `<repo>/.issue/settings.json`
  *
- * 홈 설정(`~/.issue-plugin/settings.json`)은 "사용자가 보통 어떻게 하는가"를 담고,
+ * 홈 설정(`~/.issue/settings.json`)은 "사용자가 보통 어떻게 하는가"를 담고,
  * 이 파일은 "이 저장소에서는 실제로 무엇을 쓰는가"를 담는다. 저장소 쪽이 우선이다.
  *
  * 저장소에 하나만 둔다. 링크된 워크트리에서 불러도 주 체크아웃의 파일을 읽고 쓴다.

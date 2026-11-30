@@ -1,0 +1,4 @@
+async-same-key: {"result":{"code":"LOCK_TIMEOUT","ownerState":"alive","claim":null},"elapsedMs":3015,"timeoutMs":3000}
+child-of-lock-A-blocks-lock-B: {"code":"LOCK_TIMEOUT","ownerState":"child-alive","claim":null}
+stale-claim-left-by-crashed-reclaimer: {"code":"LOCK_OWNER_UNKNOWN","ownerState":"unknown","claim":null}
+leftover-files: ["issue-4.lock.crashed-waiter.tmp","issue-4.lock.reclaim-dead-owner"]

@@ -13,6 +13,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
 import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/issue-common.mjs';
+import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
 const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-cli.sh');
@@ -69,6 +70,7 @@ const TOOLS = [
   {
     name: 'wt',
     tier: 'optional',
+    min: WORKTRUNK_MIN_VERSION,
     purpose: 'git.provider 가 worktrunk·auto',
     // Windows 의 wt 는 Windows Terminal 이고, winget 은 Worktrunk 를 git-wt 로 설치한다.
     probe: ({ os: osName }) => probeCommand(osName === 'windows' ? 'git-wt' : 'wt'),

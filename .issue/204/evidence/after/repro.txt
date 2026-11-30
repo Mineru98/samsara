@@ -1,0 +1,17 @@
+checkout /home/mineru/Documents/Github/samsara-issue-204
+node v24.22.1 / linux
+PASS  T50      user settings, sibling nested keys under the same top-level key     {"git":{"defaultBaseBranch":"main","decidedAt":"t"},"merge":{"autoProceed":false,"x":{"y":1,"z":2}}}
+PASS  T50      project settings, sibling nested keys under the same top-level key  {"git":{"baseBranch":"main","detectedAt":"d","note":"n"},"merge":{"noCi":true}}
+PASS  T51      user settings, 6 processes x 25 nested writes                       kept 150/150, parse ok, failed writers 0
+PASS  T51      project settings, 6 processes x 25 nested writes                    kept 150/150, parse ok, failed writers 0
+PASS  corrupt  user settings write over truncated JSON                             original preserved, exit 1, stderr: file:///home/mineru/Documents/Github/samsara-issue-204/tools/shared/issue-settings.mjs:104
+PASS  corrupt  project settings write over truncated JSON                          original preserved, exit 1, stderr: file:///home/mineru/Documents/Github/samsara-issue-204/tools/shared/issue-settings.mjs:104
+PASS  corrupt  gh-env.mjs detect over truncated JSON                               original preserved, exit 1
+PASS  kill     SIGKILL during 8MB settings writes, 30 trials                       torn files 0/30
+PASS  legacy   legacy ~/.issue-plugin/settings.json is read and migrated once      persist:false reads without migrating, getters -> children master, stderr ! 기존 설정을 <tmp>/home/.issue/settings.json 로 한 번 옮겼습니다.
+PASS  current  current-format user settings read as-is                             sibling github false direct kitty
+PASS  gh-setup gh-env.mjs detect then issue-common write keep each other's keys    gh-env exit 0, issue keys after gh-env kept, gh keys after issue write kept
+PASS  gh-setup gh_env.py detect keeps issue-* keys                                 exit 0, worktree {"layout":"sibling"}, merge {"autoProceed":false}
+PASS  R-07     gh-env.sh fallback (no node/python) keeps worktree/provider/merge   runtime sh, exit 0, after {"worktree":{"layout":"sibling"},"provider":{"type":"github"},"merge":{"autoProceed":false}}
+PASS  R-07     gh-env.sh fallback still creates settings when none exist           exit 0, runtime sh
+RESULT 14/14 pass
