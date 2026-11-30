@@ -305,7 +305,7 @@ exit 9 이면 AskUserQuestion 으로 묻는다. `HOOK_NOT_APPROVED` 면 hook 명
 3. 이 저장소는 환경 준비를 끄기                           git.worktrunk.autoSetup 을 false 로 둡니다.
 ```
 
-신뢰 경계(native git hook, `core.hooksPath`, filter, LFS, submodule, credential helper)는 `docs/architecture/0.4.0/14-environment-trust-boundary.md` 에 있다.
+신뢰 경계(native git hook, `core.hooksPath`, filter, LFS, submodule, credential helper)는 `docs/architecture/0.4.0/15-environment-trust-boundary.md` 에 있다.
 
 ## 주의
 

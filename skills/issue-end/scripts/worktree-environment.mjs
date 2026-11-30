@@ -13,7 +13,7 @@
  * 승인 기록 <git-common-dir>/samsara/environment-approvals.json 은 저장소 트리 밖에 있어 커밋·복사로 들어오지 않는다.
  * Worktrunk 의 approvals.toml 은 읽지 않는다. hook 승인은 hook 종류·이름·명령 sha256 이 모두 같아야 유효하다.
  *
- * 신뢰 경계와 근거는 docs/architecture/0.4.0/14-environment-trust-boundary.md.
+ * 신뢰 경계와 근거는 docs/architecture/0.4.0/15-environment-trust-boundary.md.
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';

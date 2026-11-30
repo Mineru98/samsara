@@ -1,4 +1,4 @@
-# 14. Environment Setup Trust Boundary
+# 15. Environment Setup Trust Boundary
 
 워크트리 환경 준비(설계 15장, GIT-18·GIT-19, 이슈 #211)에서 어떤 코드가 누구의 승인으로 실행되는지 정리한다. 근거 표기는 [README](README.md) 와 같다. **확인(실행)** 은 테스트나 명령으로 관측했고, **확인(코드)** 는 코드로 확인했고, **추정** 은 관측하지 않았다.
 

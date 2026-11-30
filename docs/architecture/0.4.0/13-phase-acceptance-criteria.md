@@ -75,7 +75,7 @@ Gate: 기존 거버넌스를 우회하지 않으며 실제 운영 효용이 확�
 | 조건 | 확인 방법 | 관련 |
 | --- | --- | --- |
 | 커밋 전 범위 대조와 secret 검사가 결과를 확정·추정·미검사로 구분한다 | 이슈 영향 범위 밖 파일, 알려진 secret 패턴을 넣은 커밋에서 보고가 나온다 | #209 |
-| 환경 setup 은 승인된 것만 실행하고, 완료·소스 트리 무결성을 확인한 뒤에야 before 캡처가 열린다(설계 15.4. #211 에서 "before 캡처 뒤에 돈다" 를 바로잡음, ADR-011) | `--no-hooks` 기본, 승인 기록 없는 setup 은 실행하지 않는다(`HOOK_NOT_APPROVED`). 실행 중·실패면 `capture.mjs` 가 `BEFORE_BLOCKED` | #211, ADR-011, R-24, [14](14-environment-trust-boundary.md) |
+| 환경 setup 은 승인된 것만 실행하고, 완료·소스 트리 무결성을 확인한 뒤에야 before 캡처가 열린다(설계 15.4. #211 에서 "before 캡처 뒤에 돈다" 를 바로잡음, ADR-011) | `--no-hooks` 기본, 승인 기록 없는 setup 은 실행하지 않는다(`HOOK_NOT_APPROVED`). 실행 중·실패면 `capture.mjs` 가 `BEFORE_BLOCKED` | #211, ADR-011, R-24, [15](15-environment-trust-boundary.md) |
 | history rewrite 를 감지하고 force push 를 막거나 승인받는다 | rebase 뒤 push 시도가 held 된다 | #212 |
 | review·evidence·approval 이 변경 유형별로 무효화된다 | 코드 커밋은 리뷰를 무효화하고, 증거 커밋은 무효화하지 않는다. merge 단계가 `issue-review check` 결과를 본다 | #213, ADR-009, R-11 |
 | 충돌 보고가 확정과 추정을 구분한다 | resolver 출력 스키마 테스트 | #214 |
