@@ -106,6 +106,28 @@ test('PR head 가 검사한 head 와 다르면 gh merge 를 부르지 않고 hea
   }
 });
 
+test('승인한 head 가 rebase·amend 로 바뀌면 rewrite 로 알리고 재검증 대상을 낸다', () => {
+  const ctx = setup();
+  try {
+    const tree = spawnSync('git', ['rev-parse', `${INSPECTED}^{tree}`], { cwd: ctx.root, encoding: 'utf8' }).stdout.trim();
+    const commitOn = (parent, message) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit-tree', '-p', parent, '-m', message, tree],
+      { cwd: ctx.root, encoding: 'utf8' }).stdout.trim();
+    const rewritten = merge(ctx, { currentHead: commitOn(BASE, 'inspected (amended)') });
+    assert.equal(rewritten.json.holdCode, 'STALE_HEAD');
+    assert.equal(rewritten.json.history, 'rewritten');
+    assert.deepEqual(rewritten.json.revalidate, ['review', 'evidence', 'pr-head', 'merge-approval', 'ci']);
+    assert.deepEqual(rewritten.merges, []);
+
+    const appended = merge(ctx, { currentHead: commitOn(INSPECTED, 'later') });
+    assert.equal(appended.json.holdCode, 'STALE_HEAD');
+    assert.equal(appended.json.history, 'appended');
+    assert.equal(appended.json.revalidate, undefined);
+    assert.deepEqual(appended.merges, []);
+  } finally {
+    ctx.cleanup();
+  }
+});
+
 test('PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다', () => {
   const ctx = setup();
   try {

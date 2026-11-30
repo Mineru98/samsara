@@ -10,6 +10,9 @@ const DIR = import.meta.dirname;
 const COMMON_URL = pathToFileURL(path.join(DIR, '..', '..', 'issue-start', 'scripts', 'issue-common.mjs')).href;
 const ISSUE_KEYS = { worktree: { layout: 'sibling' }, provider: { type: 'github' }, merge: { autoProceed: false }, issue: { createMode: 'direct' } };
 const PYTHON = ['python3', 'python'].find((cmd) => spawnSync(cmd, ['--version']).status === 0);
+const PWSH = spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0
+  ? spawnSync('sh', ['-c', 'command -v pwsh'], { encoding: 'utf8' }).stdout.trim() : null;
+const ROOT = process.getuid?.() === 0;
 
 function sandbox(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-env-'));
@@ -164,6 +167,53 @@ test('gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 �
   assert.equal(fs.existsSync(lock), false);
 });
 
+function lockRecord(token, extra = {}) {
+  const dead = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout;
+  return JSON.stringify({ version: 2, scope: 'global-user-settings', id: null, pid: Number(dead), thread: 0, host: os.hostname(), startToken: 'gone', token, brief: true, ...extra });
+}
+
+test('gh_env.py 는 회수 도중 죽은 프로세스가 남긴 claim 도 회수하고 바로 쓴다', { skip: (!PYTHON && 'python 없음') || (process.platform !== 'linux' && '소유자 판정은 Linux 만') }, (t) => {
+  const s = sandbox(t);
+  fs.writeFileSync(s.file, JSON.stringify(ISSUE_KEYS));
+  const lock = path.join(s.home, '.issue', 'locks', 'global-user-settings.lock');
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  fs.writeFileSync(lock, lockRecord('dead-owner'));
+  fs.writeFileSync(`${lock}.reclaim-dead-owner`, lockRecord('dead-claimant'));
+  const started = Date.now();
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8', timeout: 9000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(Date.now() - started < 5000, `took ${Date.now() - started}ms`);
+  assert.equal(json(s.file).runtime, 'python');
+  assert.deepEqual(fs.readdirSync(path.dirname(lock)), []);
+});
+
+test('gh_env.py 는 lock 을 잡은 뒤 죽은 회수자의 claim 과 죽은 대기자의 .tmp 를 치운다', { skip: (!PYTHON && 'python 없음') || (process.platform !== 'linux' && '소유자 판정은 Linux 만') }, (t) => {
+  const s = sandbox(t);
+  const lock = path.join(s.home, '.issue', 'locks', 'global-user-settings.lock');
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  fs.writeFileSync(`${lock}.reclaim-gone-owner`, lockRecord('dead-claimant'));
+  fs.writeFileSync(`${lock}.dead-waiter.tmp`, lockRecord('dead-waiter'));
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8', timeout: 9000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(fs.readdirSync(path.dirname(lock)), []);
+});
+
+test('gh_env.py 는 확인할 수 없는 회수자의 claim 이 막으면 그 claim 경로를 알리고 지우지 않는다', { skip: (!PYTHON && 'python 없음') || (process.platform !== 'linux' && '소유자 판정은 Linux 만') }, (t) => {
+  const s = sandbox(t);
+  const lock = path.join(s.home, '.issue', 'locks', 'global-user-settings.lock');
+  const claim = `${lock}.reclaim-dead-owner`;
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  fs.writeFileSync(lock, lockRecord('dead-owner'));
+  fs.writeFileSync(claim, lockRecord('elsewhere', { host: 'another-machine.invalid' }));
+  const old = new Date(Date.now() - 3_600_000);
+  fs.utimesSync(lock, old, old);
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8', timeout: 9000 });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /LOCK_OWNER_UNKNOWN/);
+  assert.ok(r.stderr.includes(`${claim} 를 지우고`), r.stderr);
+  assert.ok(fs.existsSync(lock) && fs.existsSync(claim));
+});
+
 test('Node 와 Python 은 비 Linux 에서 서로 남긴 brief 설정 lock 을 회수한다', {
   skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && 'POSIX 소유자 판정 필요'),
 }, (t) => {
@@ -274,6 +324,95 @@ test('gh-env.sh 폴백의 legacy 이관은 설정이 없으면 그대로 옮긴�
   const r = spawnSync(path.join(bin, 'sh'), [path.join(DIR, 'gh-env.sh'), 'detect'], { env: { HOME: s.home, PATH: bin }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fs.readFileSync(s.file, 'utf8'), JSON.stringify(ISSUE_KEYS));
+});
+
+test('gh_env.py 는 설정 파일 링크 루프를 빈 설정으로 덮지 않고 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '심볼릭 링크 권한 필요') }, (t) => {
+  const s = sandbox(t);
+  fs.symlinkSync('b.json', s.file);
+  fs.symlinkSync('settings.json', path.join(path.dirname(s.file), 'b.json'));
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes(`SETTINGS_SYMLINK_LOOP: ${s.file} — `), r.stderr);
+  assert.equal(fs.readlinkSync(s.file), 'b.json');
+});
+
+test('gh_env.py 는 설정 폴더가 링크 루프이고 구 설정이 있어도 이관 전에 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '심볼릭 링크 권한 필요') }, (t) => {
+  const s = sandbox(t);
+  fs.rmSync(path.dirname(s.file), { recursive: true });
+  fs.symlinkSync(path.join(s.dir, 'loop-b'), path.join(s.dir, 'loop-a'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.join(s.dir, 'loop-b'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.dirname(s.file));
+  const legacy = path.join(s.home, '.issue-plugin', 'settings.json');
+  fs.mkdirSync(path.dirname(legacy));
+  fs.writeFileSync(legacy, JSON.stringify({ runtime: 'legacy' }));
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes(`SETTINGS_SYMLINK_LOOP: ${s.file} — `), r.stderr);
+  assert.doesNotMatch(r.stderr, /Traceback/);
+});
+
+test('#312 gh_env.py 는 설정 lock 폴더가 링크 루프면 스택 트레이스 없이 경로와 조치를 한 줄로 알린다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '심볼릭 링크 권한 필요') }, (t) => {
+  const s = sandbox(t);
+  fs.writeFileSync(s.file, JSON.stringify(ISSUE_KEYS));
+  const locks = path.join(s.home, '.issue', 'locks');
+  fs.symlinkSync(path.join(s.dir, 'loop-b'), path.join(s.dir, 'loop-a'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.join(s.dir, 'loop-b'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), locks);
+  const before = fs.readFileSync(s.file, 'utf8');
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'config', 'set', 'terminals', 'kitty'], { env: s.env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.doesNotMatch(r.stderr, /Traceback/);
+  assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
+  assert.ok(r.stderr.includes(`✗ LOCK_DIR_UNAVAILABLE: ${locks} — `), r.stderr);
+  assert.equal(fs.readFileSync(s.file, 'utf8'), before);
+});
+
+test('gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
+  const s = sandbox(t);
+  fs.rmSync(path.dirname(s.file), { recursive: true });
+  const bin = fallbackPath(s.dir);
+  fs.rmSync(path.join(bin, 'ln'));
+  fs.writeFileSync(path.join(bin, 'ln'), `#!${fs.readlinkSync(path.join(bin, 'sh'))}\necho "ln: failed to create hard link: Operation not permitted" >&2\nexit 1\n`);
+  fs.chmodSync(path.join(bin, 'ln'), 0o755);
+  const r = spawnSync(path.join(bin, 'sh'), [path.join(DIR, 'gh-env.sh'), 'detect'], { env: { HOME: s.home, PATH: bin }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(`! 설정 파일을 만들지 못했다: ${s.file} (ln: failed to create hard link: Operation not permitted)`), r.stdout);
+  assert.doesNotMatch(r.stdout, /병합할 수 없다/);
+  assert.equal(fs.existsSync(s.file), false);
+  assert.deepEqual(fs.readdirSync(path.dirname(s.file)).filter((name) => name.endsWith('.tmp')), []);
+});
+
+test('gh-env.sh 폴백의 legacy 이관이 실패하면 사유를 알린다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
+  const s = sandbox(t);
+  fs.rmSync(path.dirname(s.file), { recursive: true });
+  const legacy = path.join(s.home, '.issue-plugin', 'settings.json');
+  fs.mkdirSync(path.dirname(legacy));
+  fs.writeFileSync(legacy, JSON.stringify({ runtime: 'legacy' }));
+  const bin = fallbackPath(s.dir);
+  fs.rmSync(path.join(bin, 'ln'));
+  fs.writeFileSync(path.join(bin, 'ln'), `#!${fs.readlinkSync(path.join(bin, 'sh'))}\necho "ln: Operation not permitted" >&2\nexit 1\n`);
+  fs.chmodSync(path.join(bin, 'ln'), 0o755);
+  const r = spawnSync(path.join(bin, 'sh'), [path.join(DIR, 'gh-env.sh'), 'detect'], { env: { HOME: s.home, PATH: bin }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stderr.includes(`에서 ${s.file} 로 옮기지 못했다: ln: Operation not permitted`), r.stderr);
+});
+
+test('gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다', {
+  skip: (!PWSH && 'pwsh 없음') || (ROOT && 'root 는 읽기 전용 폴더를 재현할 수 없다')
+    || (process.platform === 'win32' && 'Windows pwsh 는 HOME 대신 USERPROFILE 을 써서 실제 사용자 설정을 건드린다'),
+}, (t) => {
+  const s = sandbox(t);
+  const dir = path.dirname(s.file);
+  fs.chmodSync(dir, 0o555);
+  const r = spawnSync(PWSH, ['-NoProfile', '-File', path.join(DIR, 'gh-env.ps1'), 'detect'], {
+    env: { HOME: s.home, PATH: path.dirname(PWSH), DOTNET_CLI_TELEMETRY_OPTOUT: '1' }, encoding: 'utf8', timeout: 60_000,
+  });
+  fs.chmodSync(dir, 0o755);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(`! 설정 파일을 만들지 못했다: ${s.file} (`), r.stdout);
+  assert.match(r.stdout, /만들지 못했다: .*\(.*denied/i);
+  assert.doesNotMatch(r.stdout, /병합할 수 없다|Could not find file/);
+  assert.equal(fs.existsSync(s.file), false);
 });
 
 test('gh_env.py 가 쥔 설정 lock 을 node 는 살아 있는 소유자로 보고 기다린다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '소유자 판정 불가') }, (t) => {

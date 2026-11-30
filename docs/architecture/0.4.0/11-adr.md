@@ -148,9 +148,17 @@ SAMSARA 가 강제하는 것과 서버에 맡기는 것을 나눈다(설계 11.5
 | 이슈 close | `issue-merge close` 경로에서 merge 승인과 PR `MERGED` 확인 | `gh issue close`·웹 UI. 닫기 키워드에 의한 자동 close 는 phase 0절과 #216 |
 | 충돌 해소 push | `issue-merge resolve --continue --push` 경로에서 승인 레코드와 해소 내용 대조, force 없는 push | `git push` 직접 실행. 보호 브랜치 규칙 |
 | 워크트리 cleanup | `issue-merge cleanup` 경로에서 승인 또는 dry-run `auto` 재판정, 원격 삭제 lease | `git worktree remove`·`git push --delete` 직접 실행. 원격 브랜치 삭제 권한은 ruleset 의 삭제 제한 |
+| 작업 브랜치 push (#212) | `branch-push` 경로에서 `git ls-remote` 로 읽은 원격 head 가 로컬 HEAD 의 조상일 때만 force 없는 push. 아니면 `REMOTE_HISTORY_REWRITE` 로 held(exit 3) | 사용자가 직접 실행하는 `git push --force`. 강제는 branch protection 의 force push 금지 |
+| 증거 브랜치 push (#212) | `evidence/issue-<n>` 이 있으면 그 위에 증거 커밋을 쌓고, `ls-remote` 로 읽은 SHA 를 명시한 `--force-with-lease=<ref>:<sha>` 로 push. 그 사이 원격이 바뀌면 덮어쓰지 않는다 | 증거 브랜치를 직접 지우거나 다시 쓰는 것. ruleset 의 삭제·force push 제한 |
 | 승인 주체 | 레코드 무결성(MAC), 대상·만료·저장소 결속 | 실제 사람이 승인했는지. 강한 보장이 필요하면 credential 분리, 최소 권한 토큰, 보호된 실행 환경, required review 를 쓴다 |
 
 lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로 막는다(ADR-006). 다른 clone, 사용자 터미널, GitHub 웹 UI·Actions 와의 경쟁은 조건부 원격 연산(`--match-head-commit`, `--force-with-lease`)과 서버 규칙이 막는다.
+
+### History rewrite 거버넌스 (#212)
+
+설계 16.6 이 승인을 요구하는 작업(원격 force push, 다른 에이전트 커밋의 rewrite, 승인된 PR 의 rewrite, 공유 브랜치 reset, 증거 커밋 삭제)을 SAMSARA 스크립트는 하지 않는다. 승인 레코드가 있어도 스크립트가 force push 를 대신 실행하는 경로는 없다. 자동 rewrite 와 자동 커밋 이동을 만들지 않는다는 요구(이슈 #212)를 따른 것이다. 필요하면 사람이 `branch-push` held 출력의 `forcePushCommand` 를 승인하고 직접 실행한다. 그 명령은 직접 확인한 원격 SHA 를 명시한 lease 이고, remote-tracking ref 에만 기대는 `--force-with-lease`(값 없음)는 쓰지 않는다.
+
+스킬 밖의 force push 는 막지 못한다. 대신 감지한다. `tools/shared/issue-history.mjs` 의 `historyRelation` 이 리뷰·승인 때 기록한 SHA 와 지금 SHA 를 `same`, `appended`(뒤에 커밋이 붙음), `rewritten`(조상이 아님), `unknown`(커밋을 찾지 못함)으로 나눈다. `issue-review check` 는 exit 4 에 `HISTORY=` 를, `issue-merge merge` 의 `STALE_HEAD` 출력은 `history` 를 싣는다. `rewritten`·`unknown` 이면 다시 검증할 상태 `revalidate: review, evidence, pr-head, merge-approval, ci` 를 함께 낸다. 승인과 리뷰는 원래 SHA 일치로 묶여 있어 head 가 바뀌면 이미 stale 이다. 이 분류는 그 stale 이 rewrite 때문인지 알려 준다. 커밋이 뒤에 붙은 경우의 변경 유형별 무효화는 #213 이 맡는다. 원격 브랜치에 대한 강제는 서버 측 branch protection·ruleset 의 몫이다.
 
 ## ADR-009 Review Target and PR Head Separation
 
@@ -171,12 +179,13 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: worktrunk 모드에서 Worktrunk 를 쓸 수 없을 때 어떻게 할지.
 - **Considered Alternatives**: ① 실패로 멈춤 ② 실행 전 capability 판정이 실패하면 native 로 되돌아가기 ③ 실행 중 실패해도 native 로 재시도.
 - **Decision**: ②. 실행이 시작된 뒤의 실패는 되돌아가지 않고 재조정한다(③ 금지).
+- **#210 확정**: ②의 대체는 `git.provider=auto` 에서만 한다. `worktrunk` 는 사용자가 명시한 선택이므로 판정이 실패하면 HOLD(exit 8)한다. 대체를 허용하는 별도 설정 키는 두지 않는다(설계 22.3). 대체 사실은 stderr 와 Journal `providerSelection` 에 남는다.
 - **Rationale**: ③은 같은 워크트리를 두 Provider 가 만들게 되어 부분 상태가 생긴다(설계 14.9).
 - **Trade-offs**: 사용자가 worktrunk 를 명시했는데 native 로 돌 수 있다. 출력에 사실을 남긴다.
 - **Risks**: 되돌아간 사실을 놓치면 사용자가 혼란스럽다.
 - **Compatibility Impact**: 없음.
 - **Validation Method**: `wt` 가 없는 PATH 와 플래그가 없는 가짜 `wt` 로 판정 실패 → native 경로를 테스트한다.
-- **Status**: proposed.
+- **Status**: accepted (#210. `worktree-provider.test.mjs` 의 선택 테스트, `issue-start-worktree.test.mjs` 의 exit 8·auto 대체·T07).
 
 ## ADR-011 Hook and Environment Trust Boundary
 

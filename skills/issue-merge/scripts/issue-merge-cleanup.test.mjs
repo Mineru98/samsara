@@ -48,7 +48,7 @@ exit 0
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
   };
-  return { wt, dryRun, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+  return { repo, wt, env, dryRun, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
 test('merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다', () => {
@@ -71,6 +71,7 @@ test('조건 밖의 워크트리는 사유와 함께 질문으로 남는다', ()
     [{ issueState: 'OPEN', labels: [{ name: 'status:close' }] }, '이슈가 열려 있음'],
     [{ prState: 'OPEN' }, 'PR 이 merge 되지 않음'],
     [{ settings: { merge: { autoProceed: false } } }, 'merge.autoProceed 가 false'],
+    [{ settings: { merge: { autoProceed: 'no' } } }, 'merge.autoProceed 가 false'],
   ];
   for (const [opts, reason] of cases) {
     const t = setup(opts);
@@ -209,6 +210,33 @@ test('조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지�
     assert.equal(r.remoteBranchReason, null);
     assert.equal(t.localHas(), false);
     assert.equal(t.remoteHas(), false);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('워크트리 제거 명령이 실패하면 경로가 사라져도 로컬·원격 브랜치를 보존한다', () => {
+  const t = setupRemote();
+  try {
+    const wrapper = path.join(t.tmp, 'bin', 'git');
+    writeFileSync(wrapper, `#!/bin/sh
+export PATH="\${PATH#*:}"
+if [ "$1 $2" = "worktree remove" ]; then
+  git "$@" || exit $?
+  echo 'simulated failure after worktree removal' >&2
+  exit 1
+fi
+exec git "$@"
+`, { mode: 0o755 });
+
+    const r = t.runCleanup();
+    assert.equal(existsSync(t.wt), false, '실제 git 명령이 워크트리를 지웠다');
+    assert.ok(t.localHas(), '로컬 브랜치가 남아 있다');
+    assert.ok(t.remoteHas(), '원격 브랜치가 남아 있다');
+    assert.deepEqual(
+      [r.worktreeRemoved, r.branchDeleted, r.remoteBranchDeleted, r.verified, r.recoveryRequired, r.errorCode],
+      [false, false, false, false, true, 'REMOVE_FAILED'],
+    );
   } finally {
     t.cleanup();
   }
@@ -546,6 +574,22 @@ test('현재 작업 중인 워크트리에서 부른 cleanup 은 승인 없이 �
     assert.equal(r.code, HELD, r.stderr);
     assert.deepEqual(r.json.askReasons, ['현재 작업 중인 워크트리']);
     assert.ok(existsSync(t.wt));
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('merge.autoProceed 를 읽지 못하면 commit 뒤에도 멈추지 않고 false 로 알린다', () => {
+  const t = setup();
+  try {
+    mkdirSync(path.join(t.repo, '.issue', 'settings.json'), { recursive: true });
+    const r = spawnSync('node', [SCRIPT, 'resolve', '--worktree', t.wt, '--continue', '--base', 'main'], {
+      cwd: t.repo, env: { ...t.env, GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t' }, encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual([out.committed, out.autoProceed], [true, false]);
+    assert.match(r.stderr, /EISDIR.*merge\.autoProceed 를 false 로 보고 매번 묻습니다/);
   } finally {
     t.cleanup();
   }

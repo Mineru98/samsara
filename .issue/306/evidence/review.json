@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "issue": 306,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "949d93b984885f2dadfd4bb572e5111057c42752",
+  "reviewedSha": "6afa190261ac4814148f33c61967a47f4839d82b",
+  "coverage": {
+    "total_files": 27,
+    "reviewed_files": 13,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 생성 사본"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 212,
+      "end_line": 217,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "LOCK_DIR_UNAVAILABLE 안내의 괄호 속 사유가 링크 루프일 때 실제 원인과 다르다. ~/.issue/locks 가 순환 링크(또는 끊긴 링크·일반 파일)이면 Path.mkdir(exist_ok=True) 가 EEXIST 를 받고 is_dir() 가 ELOOP 를 삼켜 False 를 돌려주므로 FileExistsError 가 그대로 올라와, 실제 출력은 '설정 lock 폴더를 만들거나 열 수 없다(File exists)' 가 된다(HOME 샌드박스에서 locks -> locks 링크로 재현). 경로와 조치 문구는 #312 완료 조건을 충족하고 조치 문구가 링크 순환을 언급하므로 사용자가 길을 잃지는 않지만, 사유를 실제 원인으로 보이려면 except 안에서 os.stat(LOCK_PATH.parent) 의 errno 를 다시 확인해 ELOOP 면 그 사유(또는 SETTINGS_SYMLINK_LOOP 계열 코드)를 쓰는 편이 정확하다. 참고로 except OSError 범위는 mkdir 과 임시 파일 O_EXCL open 두 호출뿐이고, 임시 파일 이름이 uuid4 토큰이라 O_EXCL 충돌로 인한 FileExistsError 를 오인할 가능성은 사실상 없으며, 루프 안의 os.link 의 FileExistsError 처리에는 영향을 주지 않는다."
+    }
+  ]
+}

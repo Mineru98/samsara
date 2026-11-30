@@ -325,6 +325,7 @@ test('손상 설정에서 issue-* CLI 는 스택 트레이스 없이 경로와 �
     { name: 'issue-create mode', args: [cli('issue-create', 'issue-create.mjs'), 'mode'], broken: s.user },
     { name: 'issue-start base', args: [cli('issue-start', 'issue-start.mjs'), 'base'], broken: s.project },
     { name: 'issue-merge ci', args: [cli('issue-merge', 'issue-merge.mjs'), 'ci'], broken: s.project },
+    { name: 'issue-end context', args: [cli('issue-end', 'issue-end.mjs'), 'context'], broken: s.project },
     { name: 'issue-review target', args: [cli('issue-review', 'issue-review.mjs'), 'target'], broken: s.project },
     { name: 'issue-version current', args: [cli('issue-version', 'issue-version.mjs'), 'current'], broken: s.project },
   ];
@@ -354,6 +355,61 @@ test('detectBase 는 판별한 기준 브랜치를 기록하다 lock 오류가 �
   assert.equal(r.stdout.trim(), 'main');
   assert.match(r.stderr, /기준 브랜치 main 를 판별했지만 기록하지 못했습니다.*LOCK_ORDER_VIOLATION/);
   assert.equal(fs.existsSync(s.project), false);
+});
+
+test('detectBase 는 기록을 마친 뒤 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 못했다고 하지 않는다', (t) => {
+  const s = sandbox(t);
+  git(s.repo, s.env, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const locks = path.join(s.repo, '.git', 'samsara', 'locks');
+  const r = nodeIn(s.env, `
+    const fs = (await import('node:fs')).default;
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to, ...rest) => {
+      rename(from, to, ...rest);
+      if (String(to).endsWith('settings.json')) fs.rmSync(${JSON.stringify(path.join(locks, 'shared-settings.lock'))});
+    };
+    const m = await import(${JSON.stringify(COMMON_URL)});
+    console.log(m.detectBase(${JSON.stringify(s.repo)}));`);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'main');
+  assert.equal(json(s.project).git.baseBranch, 'main');
+  assert.ok(r.stderr.includes(`기준 브랜치 main 를 ${s.project} 에 기록했지만`), r.stderr);
+  assert.match(r.stderr, /LOCK_NOT_OWNER/);
+  assert.doesNotMatch(r.stderr, /기록하지 못했습니다/);
+});
+
+test('설정 파일 링크 루프는 원시 ELOOP 대신 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  const dir = path.join(s.home, '.issue');
+  fs.mkdirSync(dir);
+  fs.symlinkSync('b.json', s.user);
+  fs.symlinkSync('settings.json', path.join(dir, 'b.json'));
+  const loop = (e) => e instanceof SettingsError && e.code === 'SETTINGS_SYMLINK_LOOP' && e.file === s.user;
+  assert.throws(() => readSettingsFile(s.user), loop);
+  assert.throws(() => updateSettingsFile(s.user, { git: { defaultBaseBranch: 'main' } }, ...s.userLock), loop);
+  assert.equal(fs.readlinkSync(s.user), 'b.json');
+});
+
+test('디렉터리 링크 루프 안의 설정 파일도 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  fs.symlinkSync(path.join(s.dir, 'loop-b'), path.join(s.dir, 'loop-a'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.join(s.dir, 'loop-b'));
+  fs.symlinkSync(path.join(s.dir, 'loop-a'), path.join(s.home, '.issue'));
+  const loop = (e) => e instanceof SettingsError && e.code === 'SETTINGS_SYMLINK_LOOP';
+  assert.throws(() => readSettingsFile(s.user), loop);
+  assert.throws(() => updateSettingsFile(s.user, { git: { defaultBaseBranch: 'main' } }, ...s.userLock), loop);
+});
+
+test('설정 링크 루프에서 issue-* CLI 는 스택 트레이스 없이 SETTINGS_SYMLINK_LOOP 한 줄로 알린다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
+  const s = sandbox(t);
+  fs.mkdirSync(path.dirname(s.project));
+  fs.symlinkSync('b.json', s.project);
+  fs.symlinkSync('settings.json', path.join(path.dirname(s.project), 'b.json'));
+  const r = spawnSync(process.execPath, [cli('issue-start', 'issue-start.mjs'), 'base'], { cwd: s.repo, env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
+  assert.ok(r.stderr.includes(`SETTINGS_SYMLINK_LOOP: ${s.project} — `), r.stderr);
+  assert.doesNotMatch(r.stderr, /ELOOP|^\s+at /m);
 });
 
 test('함수 patch 가 일반 객체가 아닌 값을 돌려주면 쓰지 않고 멈춘다', (t) => {
@@ -529,6 +585,95 @@ test('우선순위: 명시적 override → 저장소 설정 → 사용자 설정
   assert.deepEqual(resolveIn(s, 'git.provider', { override: 'foo' }), { error: 'SETTINGS_INVALID' });
   put(s.project, { git: { provider: 'foo' } });
   assert.deepEqual(resolveIn(s, 'git.provider'), { error: 'SETTINGS_INVALID' });
+});
+
+const TRACKER_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-tracker.mjs')).href;
+const DOCS_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-docs.mjs')).href;
+
+/** 임시 HOME 에서 모듈 하나를 불러 expr 의 값을 JSON 으로 받는다. 던지면 { error: code, message }. */
+function readerIn(s, moduleUrl, expr) {
+  const r = nodeIn(s.env, `
+    const m = await import(${JSON.stringify(moduleUrl)});
+    const root = ${JSON.stringify(s.repo)};
+    try { console.log(JSON.stringify(${expr})); }
+    catch (e) { console.log(JSON.stringify({ error: e.code, message: e.message })); }`);
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+test('provider.type 은 저장소 설정을 먼저 보고, 허용되지 않는 provider.type 이면 다른 트래커로 가지 않고 멈춘다', (t) => {
+  const s = sandbox(t);
+  const config = () => readerIn(s, TRACKER_URL, 'm.resolveProviderConfig(undefined, { root })');
+  assert.deepEqual(config(), { type: 'github', github: {}, jira: {} });
+  put(s.user, { provider: { type: 'github', jira: { baseUrl: 'https://acme.atlassian.net', projectKey: 'ACME' } } });
+  put(s.project, { provider: { type: 'jira', jira: { projectKey: 'OTHER' } } });
+  assert.deepEqual(config(), { type: 'jira', github: {}, jira: { baseUrl: 'https://acme.atlassian.net', projectKey: 'ACME' } },
+    '저장소의 일부 하위 설정이 사용자 접속 설정을 가리지 않는다');
+  assert.equal(readerIn(s, TRACKER_URL, 'm.createTracker(root).provider'), 'jira');
+  put(s.project, { provider: { type: 'jria' } });
+  const bad = readerIn(s, TRACKER_URL, 'm.createTracker(root).provider');
+  assert.equal(bad.error, 'SETTINGS_INVALID');
+  assert.match(bad.message, /provider\.type: "jria"/);
+});
+
+test('docs.type 은 저장소 설정을 먼저 보고, 허용되지 않는 docs.type 이면 조용히 건너뛰지 않고 경고로 돌린다', (t) => {
+  const s = sandbox(t);
+  const publish = () => readerIn(s, DOCS_URL, "m.publishDocumentation({ root, key: '1', reportFile: '/nonexistent/report.md' })");
+  assert.deepEqual(publish(), { ok: true, skipped: true, url: null });
+  put(s.user, { docs: { type: 'none' } });
+  put(s.project, { docs: { type: 'confluence' } });
+  assert.match(publish().warning, /리포트 파일이 없습니다/);
+  put(s.project, { docs: { type: 'confluense' } });
+  const bad = publish();
+  assert.equal(bad.ok, false);
+  assert.match(bad.warning, /SETTINGS_INVALID.*docs\.type: "confluense"/);
+});
+
+test('worktree.layout 은 override → 저장소 → 사용자 순서로 읽고, 허용되지 않는 값이면 다시 묻도록 null 이다', (t) => {
+  const s = sandbox(t);
+  const layout = (opts = '{}') => readerIn(s, COMMON_URL, `m.getWorktreeLayout({ root, ...${opts} })`);
+  assert.equal(layout(), null);
+  put(s.user, { worktree: { layout: 'sibling' } });
+  assert.equal(layout(), 'sibling');
+  put(s.project, { worktree: { layout: 'children' } });
+  assert.equal(layout(), 'children');
+  assert.equal(layout("{ override: 'sibling' }"), 'sibling');
+  put(s.project, { worktree: { layout: 'nested' } });
+  assert.equal(layout(), null);
+  const r = nodeIn(s.env, `const m = await import(${JSON.stringify(COMMON_URL)}); m.getWorktreeLayout({ root: ${JSON.stringify(s.repo)} });`);
+  assert.ok(r.stderr.includes(`${s.project} — worktree.layout: "nested"`), r.stderr);
+});
+
+test('명시적 override 가 있으면 손상되거나 읽을 수 없는 설정 파일에 막히지 않는다', (t) => {
+  const s = sandbox(t);
+  put(s.user, '{ broken');
+  fs.mkdirSync(s.project, { recursive: true });
+  assert.deepEqual(resolveIn(s, 'worktree.layout', { override: 'sibling' }), { value: 'sibling', source: 'override' });
+  assert.equal(readerIn(s, COMMON_URL, "m.getWorktreeLayout({ root, override: 'children' })"), 'children');
+  assert.deepEqual(resolveIn(s, 'merge.autoProceed', { override: true }), { error: 'SETTINGS_POLICY_OVERRIDE' });
+  assert.deepEqual(resolveIn(s, 'worktree.layout'), { error: 'SETTINGS_CORRUPT' });
+});
+
+test('docs 게시는 손상·읽을 수 없는 설정에서도 던지지 않고 경고로 돌린다', (t) => {
+  const s = sandbox(t);
+  const publish = () => readerIn(s, DOCS_URL, "m.publishDocumentation({ root, key: '1', reportFile: '/nonexistent/report.md' })");
+  put(s.user, '{ broken');
+  assert.match(publish().warning, /SETTINGS_CORRUPT/);
+  fs.rmSync(s.user);
+  fs.mkdirSync(s.project, { recursive: true });
+  assert.match(publish().warning, /EISDIR/);
+});
+
+test('저장소 설정의 접속 설정은 읽지 않는다고 경고하고, 사용자 접속 설정을 가리지 않는다', (t) => {
+  const s = sandbox(t);
+  put(s.user, { docs: { type: 'confluence', confluence: { baseUrl: 'https://acme.atlassian.net' } }, provider: { jira: { projectKey: 'ACME' } } });
+  put(s.project, { docs: { confluence: { spaceKey: 'X' } }, provider: { jira: { projectKey: 'OTHER' } } });
+  const docs = nodeIn(s.env, `const m = await import(${JSON.stringify(DOCS_URL)}); console.log(JSON.stringify(m.resolveDocsConfig(undefined, { root: ${JSON.stringify(s.repo)} })));`);
+  assert.deepEqual(JSON.parse(docs.stdout), { type: 'confluence', confluence: { baseUrl: 'https://acme.atlassian.net' } }, docs.stderr);
+  assert.match(docs.stderr, /docs\.confluence.*사용자 설정/);
+  const tracker = nodeIn(s.env, `const m = await import(${JSON.stringify(TRACKER_URL)}); console.log(JSON.stringify(m.resolveProviderConfig(undefined, { root: ${JSON.stringify(s.repo)} }).jira));`);
+  assert.deepEqual(JSON.parse(tracker.stdout), { projectKey: 'ACME' }, tracker.stderr);
+  assert.match(tracker.stderr, /provider\.jira.*사용자 설정/);
 });
 
 test('승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중 한 곳이라도 안전한 값이면 그 값이다', (t) => {
