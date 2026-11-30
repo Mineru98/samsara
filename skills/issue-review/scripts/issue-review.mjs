@@ -217,6 +217,7 @@ function cmdCheck(opts) {
         : '리뷰한 커밋을 이 저장소에서 찾지 못해 history 를 확인하지 못했다. 다시 리뷰하고 REVALIDATE 의 상태도 다시 확인한다', 4);
     }
     changes();
+    if (verdict.reason === 'unclassified') fail('리뷰한 커밋 뒤의 커밋 목록을 읽지 못해 변경 유형을 판정하지 못했다. issue-review 를 다시 돌린다', 4);
     fail(verdict.changes?.includes('conflict-resolution')
       ? '리뷰 뒤에 base 를 합치며 코드를 손으로 고쳤다(충돌 해소). issue-review 를 다시 돌린다'
       : '리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다', 4);

@@ -76,6 +76,7 @@ export function historyRelation(cwd, recordedSha, currentSha) {
 /**
  * 커밋 하나의 변경 유형. 부모와 비교해 .issue 밖이 그대로면 evidence 다.
  * base 를 합친 merge 커밋은 자동 merge 결과와 코드가 같으면 base, 다르면 손으로 고친 것이라 conflict-resolution 이다.
+ * 충돌이 .issue(증거)에만 있었으면 코드 쪽 자동 merge 결과는 그대로이므로 같은 비교로 base 가 된다.
  * 판정하지 못하는 것은 code 로 둔다.
  */
 function commitChange(cwd, sha, parents, baseRef) {
@@ -85,8 +86,7 @@ function commitChange(cwd, sha, parents, baseRef) {
   if (others.length !== 1 || !baseRef || git(cwd, ['merge-base', '--is-ancestor', others[0], baseRef]).code !== 0) return 'code';
   const merged = git(cwd, ['merge-tree', '--write-tree', '--no-messages', first, others[0]]);
   const tree = merged.out.split('\n')[0];
-  if (merged.code === 1) return 'conflict-resolution';
-  if (merged.code !== 0 || !SHA.test(tree)) return 'code';
+  if (merged.code > 1 || !SHA.test(tree)) return 'code';
   return git(cwd, ['diff', '--quiet', tree, sha, '--', ...CODE_PATHS]).code === 0 ? 'base' : 'conflict-resolution';
 }
 

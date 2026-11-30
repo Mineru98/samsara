@@ -261,3 +261,18 @@ test('저장소 설정 파일이 손상돼도 check 는 exit 0·3·4 계약을 �
   assert.equal(check.status, 0, check.stdout + check.stderr);
   assert.equal(line(check.stdout, 'REVIEW_STATE'), 'reviewed');
 });
+
+test('base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merge 커밋은 base 변경이다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  f.commit('.issue/7/evidence/comment.md', 'branch report\n', 'docs: evidence');
+  f.git('checkout', '-q', 'main');
+  f.commit('.issue/7/evidence/comment.md', 'mirrored report\n', 'docs: mirror');
+  f.commit('b.js', 'b\n', 'base moves');
+  f.git('checkout', '-q', 'feat/7-x');
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'main'], { cwd: f.dir });
+  f.commit('.issue/7/evidence/comment.md', 'branch report\n', 'merge main');
+  const check = f.run(['check', '--issue', '7', '--base', 'main']);
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+  assert.equal(line(check.stdout, 'CHANGES'), 'evidence,base');
+});
