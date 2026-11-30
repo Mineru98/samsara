@@ -209,14 +209,17 @@ function githubTracker(root, cfg) {
       return normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
     },
 
-    /** issueView 와 달리 없는 이슈({ missing })와 조회 실패({ error })를 가른다. */
+    /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. */
     issueLookup(number) {
-      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'number,state,body,labels']), opts);
+      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'number,state,body,labels,url']), opts);
       if (r.code !== 0) {
         return /Could not resolve to an issue/i.test(r.err) ? { missing: true } : { error: r.err || `gh exit ${r.code}` };
       }
       try {
-        return { issue: normalize(JSON.parse(r.out)) };
+        const issue = JSON.parse(r.out);
+        // gh issue view 는 PR 번호도 실패 없이 읽고 state 를 MERGED 로 준다. url 만 /pull/ 로 다르다.
+        if (/\/pull\/\d+/.test(issue.url ?? '')) return { notIssue: true };
+        return { issue: normalize(issue) };
       } catch {
         return { error: 'gh 출력이 JSON 이 아님' };
       }

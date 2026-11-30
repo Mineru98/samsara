@@ -147,6 +147,14 @@ test('dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽
   assert.deepEqual(dependencyCheck(tracker, draft([3], [404])).writtenMissing, [404]);
 });
 
+test('dependencyCheck 는 선행·후행에 적은 PR 번호를 없는 번호와 구분해 등록 전에 알린다(#281)', () => {
+  const draft = `## 선행 이슈\n\n- [ ] [#272](https://github.com/o/r/issues/272)\n\n## 후행 이슈\n\n없음\n`;
+  const tracker = { issueLookup: (n) => (n === 272 ? { notIssue: true } : { missing: true }) };
+  const r = dependencyCheck(tracker, draft);
+  assert.deepEqual([r.writtenNotIssue, r.writtenMissing, r.ready], [[272], [], []]);
+  assert.deepEqual(r.blocked, [{ number: 0, waitingOn: [272] }]);
+});
+
 test('dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다', () => {
   const section = (nums) => `## 선행 이슈\n\n${nums.map((n) => `- [ ] #${n}`).join('\n') || '없음'}\n`;
   const issues = { 5: { state: 'OPEN', body: section([6]) }, 6: { state: 'OPEN', body: section([5, 808]) }, 7: { state: 'OPEN', body: section([5]) } };
