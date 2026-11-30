@@ -1,6 +1,6 @@
 ## 작업 요약
 
-설치본(플러그인 캐시·스킬 단독) 형태와 보안 항목을 한 번에 검사하는 `scripts/verify-distribution.mjs` 를 추가했습니다. 릴리즈 전에 저장소에서 `node scripts/verify-distribution.mjs` 한 줄로 돌리고, fail 이 있으면 exit 1 입니다. 이 검사를 만들며 드러난 결함 세 가지(lock 경로 symlink, secret 검사 우회, 승인 레코드 재사용)를 이 이슈에서 고쳤습니다. 결과와 T 번호, 강제 범위, 신뢰 경계는 [14-security-packaging-validation.md](https://github.com/Mineru98/samsara/blob/98cdde4639f6ddc640646331008d9d865ba350ca/docs/architecture/0.4.0/14-security-packaging-validation.md) 에 정리했습니다.
+설치본(플러그인 캐시·스킬 단독) 형태와 보안 항목을 한 번에 검사하는 `scripts/verify-distribution.mjs` 를 추가했습니다. 릴리즈 전에 저장소에서 `node scripts/verify-distribution.mjs` 한 줄로 돌리고, fail 이 있으면 exit 1 입니다. 이 검사를 만들며 드러난 결함 세 가지(lock 경로 symlink, secret 검사 우회, 승인 레코드 재사용)를 이 이슈에서 고쳤습니다. 완료 기준 2 의 공백이던 실행 명령 실패 출력의 토큰 누출도 [#321](https://github.com/Mineru98/samsara/issues/321) 과 함께 이 이슈에서 해결했습니다. PR 본문에 #321 을 함께 해결한다고 적습니다. 결과와 T 번호, 강제 범위, 신뢰 경계는 [14-security-packaging-validation.md](https://github.com/Mineru98/samsara/blob/415a3d421483f8181346d4642f2630d006741115/docs/architecture/0.4.0/14-security-packaging-validation.md) 에 정리했습니다.
 
 ## 변경 전후
 
@@ -16,6 +16,7 @@
 | 닫힌 이슈에 같은 레코드로 다시 close | 라벨·코멘트·close 반복 | 쓰기 0, `alreadyClosed` |
 | 남이 먼저 닫은 이슈에 close | 라벨·코멘트 남김 | 라벨·코멘트 남김(유지) |
 | 다른 clone 으로 복사한 레코드 | `signature-invalid` | `signature-invalid` |
+| gh 가 토큰을 섞은 `merge` 실패 출력 (#321) | `reason` 에 토큰 원문 | `HTTP 401: Bad credentials ... [REDACTED]` |
 
 통합 검사 결과입니다.
 
@@ -51,17 +52,18 @@
 
 ## 검증
 
-- 전체 `*.test.mjs`: 673건 중 666 통과, 0 실패, 7 skip. skip 7건은 기존 1건과 실제 `wt` 가 있어야 도는 #210 Worktrunk 테스트 6건이며, 이 기계에는 `wt` 가 없습니다. 기준선은 616건 중 615 통과, 1 skip 이었습니다.
+- 전체 `*.test.mjs`: 674건 중 667 통과, 0 실패, 7 skip. skip 7건은 기존 1건과 실제 `wt` 가 있어야 도는 #210 Worktrunk 테스트 6건이며, 이 기계에는 `wt` 가 없습니다. 기준선은 616건 중 615 통과, 1 skip 이었습니다.
 - `sh scripts/check-shared.sh` 56개 사본 일치, `build-phase-capability-bundle.mjs --check` 80/80 일치.
 - 새 테스트를 수정 전 코드(origin/main)에 대어 돌리면 결함을 겨냥한 6건이 실패합니다(new-tests-on-base.txt). 이미 지켜지던 동작(다른 clone 복사 거부, 권한, textconv 미실행, 비밀값 부재)을 고정하는 테스트는 수정 전에도 통과합니다.
 - 작업 중 origin/main 에 #208·#210 이 들어와 rebase 했습니다. 충돌은 생성 번들뿐이라 원본에서 다시 만들었습니다. #210 의 Worktrunk 테스트로 T15·T62 를 보안 묶음에 넣고 not-run 을 T49 로 좁혔습니다.
-- 코드 리뷰(`issue-review`, 구현과 분리된 에이전트) 4회. 1차의 medium 2건(검사가 작업 트리를 써서 커밋 안 된 파일로 통과할 수 있음, 로드 중 예외를 통과로 셈)과 low 2건을 `d805e0d` 에서 고쳤습니다. 2·3차가 남긴 medium 1건(남이 먼저 닫은 이슈에도 close 가 라벨·코멘트를 건너뜀)은 이 변경이 만든 회귀라 `c3743e8` 에서 고치고 테스트를 더했습니다. 최종(`98cdde4`) 결과는 critical 0 / high 0 / medium 0 / low 4 입니다. 2차 리뷰 중 opus 사용량 한도에 걸려 2~4차는 sonnet 으로 돌렸습니다.
+- #321 완료 기준 대조와 수정 전 실패 원본: [after/issue-321.md](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/264/evidence/after/issue-321.md), [before/issue-321-secrets-test-on-98cdde4.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/264/evidence/before/issue-321-secrets-test-on-98cdde4.txt).
+- 코드 리뷰(`issue-review`, 구현과 분리된 에이전트) 6회. 1차의 medium 2건(검사가 작업 트리를 써서 커밋 안 된 파일로 통과할 수 있음, 로드 중 예외를 통과로 셈)과 low 2건을 `d805e0d` 에서 고쳤습니다. 2·3차가 남긴 medium 1건(남이 먼저 닫은 이슈에도 close 가 라벨·코멘트를 건너뜀)은 이 변경이 만든 회귀라 `c3743e8` 에서 고치고 테스트를 더했습니다. #321 커밋(`cdf00e9`) 리뷰가 cleanup 출력 전체를 가리면 경로·브랜치 필드가 망가질 수 있다고 짚어, `415a3d4` 에서 실패 사유 필드만 가리게 좁혔습니다. 최종(`415a3d4`) 결과는 critical 0 / high 0 / medium 0 / low 3 입니다. 2차 리뷰 중 opus 사용량 한도에 걸려 2차부터는 sonnet 으로 돌렸습니다.
 
 ## 남은 이슈
 
 이 이슈의 완료 기준과는 무관합니다.
 
-- 실행 명령의 실패 출력(`merge` 의 `reason`)은 gh stderr 를 그대로 옮겨, gh 가 토큰을 섞은 오류를 내면 출력에 보입니다. Journal 에는 가린 값만 남습니다. 0.4.0 기록·조회 출력 밖의 기존 동작입니다.
-- binary 를 `--text` 로 다시 읽을 때 64MB 를 넘는 파일은 scanner 결과를 `unknown` 으로 만듭니다. 통과로 보지 않는 방향이라 안전하지만 큰 binary 커밋에서 승인을 한 번 더 요구합니다.
+- 가림은 알려진 토큰 형식과 이름이 민감한 환경변수의 값에만 적용됩니다. 형식을 모르는 비밀값이 다른 이름의 환경변수에 있으면 가리지 못합니다.
+- `security-secrets.test` 는 `resolve --abort`·해소 push·`cleanup` 의 실패 출력을 직접 실행하지 않습니다. 같은 `redact` 를 쓰고 merge·`fail()` 경로는 변이로 확인했습니다.
 - lock 디렉터리의 소유자 검사는 Journal 과 같은 규칙이라, `core.sharedRepository` 로 여러 사용자가 쓰는 저장소나 sudo 실행에서는 lock 을 잡지 못합니다.
 - 검사 스크립트는 사본을 풀 때 `tar` 를 씁니다. macOS·Windows 기본 tar 로 동작할 것으로 보지만 그 플랫폼에서는 돌려 보지 않았습니다(T40 not-run).

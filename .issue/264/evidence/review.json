@@ -5,10 +5,10 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "3f5a00236a99a7f5d1735ba2b6cd7b1be6589048",
-  "reviewedSha": "98cdde4639f6ddc640646331008d9d865ba350ca",
+  "reviewedSha": "415a3d421483f8181346d4642f2630d006741115",
   "coverage": {
-    "total_files": 25,
-    "reviewed_files": 22,
+    "total_files": 41,
+    "reviewed_files": 38,
     "skipped_files": [
       {
         "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
@@ -26,14 +26,6 @@
   },
   "findings": [
     {
-      "path": "tools/shared/commit-check.mjs",
-      "start_line": 427,
-      "end_line": 433,
-      "category": "performance",
-      "severity": "low",
-      "content": "binary 로 보고된 모든 파일을 `--text` 로 다시 diff 해 내용 전체를 stdout 으로 받는다. 실제 binary(이미지, 압축 파일 등)도 대상이라 큰 binary 가 섞인 커밋에서는 run() 의 maxBuffer(64MB)를 넘겨 readGit 이 throw 하고, 내장 scanner 전체가 ok:false → secrets.status 'unknown'(requiresApproval) 이 된다. 이전에는 같은 커밋이 clean-within-scanner-scope + notScanned 였으므로 회귀다. 크기 상한(예: --numstat/cat-file -s 로 일정 크기 이상은 바로 notScanned)이나 파일별 재검사로 실패를 국소화하는 편이 낫다. 경로 처리 자체(--literal-pathspecs, b/ 경로 언쿼트, 루트 cwd 기준 pathspec)는 문제 없음을 확인했다."
-    },
-    {
       "path": "tools/shared/issue-lock.mjs",
       "start_line": 244,
       "end_line": 259,
@@ -42,20 +34,20 @@
       "content": "ensureLockDir 의 uid 비교는 기존 lock 디렉터리가 현재 프로세스 uid 소유가 아니면 LOCK_UNSAFE_PATH 로 멈춘다. core.sharedRepository 로 여러 사용자가 같은 git common dir 을 쓰는 저장소나, 사용자 HOME 을 유지한 채 sudo 로 실행하는 경우 이전에는 동작하던 lock 획득이 막힌다. 위협 모델상 의도라면 ADR·14 문서에 '공유 저장소 미지원' 을 명시하고 오류 힌트에 소유자 불일치를 구분해 주는 것이 좋다. 정상 경로(~/.issue 자체 symlink, 기존 lock 회수·leftover 정리, wx 로 만든 temp 와 linkSync)는 O_NOFOLLOW 도입 후에도 유지됨을 코드와 테스트로 확인했다."
     },
     {
-      "path": "scripts/security-secrets.test.mjs",
-      "start_line": 128,
-      "end_line": 150,
-      "category": "test",
-      "severity": "low",
-      "content": "merge 명령 출력은 누출 검사에서 제외된다(outputs.filter(!args.startsWith('merge '))). 그런데 cmdMerge 의 reportMergeFailure 는 gh stderr(r.err)를 reason 으로 그대로 stdout JSON 에 싣고, 이 테스트의 가짜 gh 는 그 stderr 에 GH_TOKEN·GITHUB_TOKEN 을 섞는다. 즉 실행 명령 출력에 토큰이 그대로 나가는 경로가 있는데 테스트가 이를 명시적으로 피해 간다. 의도된 범위 제외라면 assert 로 '현재 누출됨' 을 고정하거나 14 문서의 강제 범위에 적고, 아니면 reason 도 Journal 처럼 가려야 한다."
-    },
-    {
       "path": "scripts/verify-distribution.mjs",
       "start_line": 50,
       "end_line": 60,
       "category": "maintainability",
       "severity": "low",
       "content": "pluginCacheCopy 가 git archive + tar 에 의존한다. git 은 이미 필수라 문제없지만 tar 는 Windows 기본 환경(구형 포함)이나 최소 컨테이너에 없을 수 있어 그 환경에선 검사가 설치본 문제가 아닌 'tar 실패' 로 중단된다(other-platforms 가 not-run 이라 현재 드러나지 않음). 또 git archive 는 .gitattributes export-ignore 를 따르므로 마켓플레이스가 같은 방식으로 받는지 확인되지 않은 채 '같은 사본' 이라 단정한다. (이전 지적 중 not-run 문구의 'git 추적 파일 사본' 은 '커밋된 HEAD 트리(git archive)' 로 고쳐졌고, hook pass 문구도 '점검 대상 CLI N종' 으로 좁혀졌다.)"
+    },
+    {
+      "path": "scripts/security-secrets.test.mjs",
+      "start_line": 128,
+      "end_line": 160,
+      "category": "test",
+      "severity": "low",
+      "content": "merge 출력의 누출 검사와 fail() 가림은 테스트가 확인한다. 그러나 redact 를 건 resolve --abort, continuePush(reason), cleanup(reason·remoteBranchReason), preflight mergeTreeError 는 이 테스트가 실행하지 않아 해당 줄에서 redact 를 빼도 통과한다. 또 redact 가 정상 필드(경로·브랜치)를 건드리지 않는다는 반대 방향 테스트도 없어, 이번 수정(cleanup 을 사유 필드에만 적용)이 회귀해도 못 잡는다."
     }
   ]
 }
