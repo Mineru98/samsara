@@ -1,0 +1,31 @@
+대상: /home/mineru/.claude/plugins/cache/samsara/samsara/0.3.15
+환경: linux · node v24.22.1
+
+pass    manifest-version    매니페스트·버전 소스의 버전이 모두 같다
+        7개 버전 소스 모두 0.3.15
+fail    manifest-paths      매니페스트가 가리키는 skills·agents·hook 파일이 설치본에 있다
+        검사 자체가 실패했다: ENOENT: no such file or directory, open '/home/mineru/.claude/plugins/cache/samsara/samsara/0.3.15/hooks/hooks.json'
+fail    shared-drift        [T34] 공통 모듈 사본이 tools/shared 단일 원본과 같다
+        scripts/build-shared-modules.mjs 없음
+pass    capability-bundle   [T35] phase capability bundle 폐쇄가 설치본 파일과 맞다
+        capability bundle: 3 copies match
+fail    standalone-imports  [T36] 스킬 단독 설치에서 import 가 스킬 폴더 안에서 끝난다
+        issue-version/scripts/issue-version.mjs: 스킬 밖 import ../../issue-create/scripts/issue-media.mjs
+pass    standalone-load     [T36] 스킬 단독 설치에서 모든 스크립트가 로드된다
+        스크립트 51개 로드·구문 확인
+fail    guard-plugin        [T36] 플러그인 캐시에서 ontology guard 가 실제로 판정한다 (R-01)
+        issue-start start {"gitRepo":true,"trackerAuth":true,"issueExists":true,"trackerStateOpen":true,"readyChecked":false} → {"ok":true,"skipped":true} (기대 ok:true); issue-start start {"gitRepo":true,"trackerAuth":true,"issueExists":true,"trackerStateOpen":false,"readyChecked":false} → {"ok":true,"skipped":true} (기대 ok:false); issue-start start {"gitRepo":true,"trackerAuth":true,"issueExists":true,"trackerStateOpen":true,"readyChecked":true,"ready":false} → {"ok":true,"skipped":true} (기대 ok:false); issue-merge merge {"gitRepo":true,"trackerAuth":true,"issueExists":true,"evidenceComplete":true} → {"ok":true,"skipped":true} (기대 ok:true); issue-merge merge {"gitRepo":true,"trackerAuth":true,"issueExists":true,"evidenceComplete":false} → {"ok":true,"skipped":true} (기대 ok:false)
+fail    guard-standalone    [T36] 스킬 단독 설치에서 guard 는 막히고 ISSUE_ONTOLOGY_ROOT 로 동작한다 (ADR-018)
+        island 없이 통과: issue-start {"ok":true,"skipped":true,"document":{"action":"start","observed":{"gitRepo":true,"trackerAuth":true,"issueExists":true,"trackerStateOpen":true,"readyChecked":false}},"reason":"island missing"}; issue-merge {"ok":true,"skipped":true,"document":{"action":"merge","observed":{"gitRepo":true,"trackerAuth":true,"issueExists":true,"evidenceComplete":true}},"reason":"island missing"}
+fail    hook                [T63] SessionStart hook 이 설치본에서 돌고 버전·읽기 조회만 실행한다
+        검사 자체가 실패했다: ENOENT: no such file or directory, open '/home/mineru/.claude/plugins/cache/samsara/samsara/0.3.15/hooks/hooks.json'
+fail    security-tests      [T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70] 보안 테스트 묶음이 설치본에서 통과한다
+        설치본에 없는 테스트: tools/shared/issue-lock.test.mjs, tools/shared/issue-journal.test.mjs, tools/shared/issue-settings.test.mjs, tools/shared/issue-history.test.mjs, skills/issue-start/scripts/commit-check.test.mjs, skills/issue-start/scripts/worktree-provider.test.mjs, skills/issue-merge/scripts/issue-merge-guard.test.mjs, scripts/security-secrets.test.mjs
+not-run marketplace-install [T40] Claude Code·Codex·Grok 마켓플레이스 실제 설치
+        실제 plugin install 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 커밋된 HEAD 트리(git archive) 사본으로 대신 검사했다
+not-run other-platforms     [T40] macOS·Windows 에서 같은 검사
+        linux 에서만 돌았다. 다른 플랫폼 CI 가 없다(R-17)
+not-run cache-copy-policy   [T49] cache 복사 과정에서 .issue 와 secret 제외
+        승인된 setup·cache 복사(#211)가 아직 구현되지 않았다
+
+pass 3 · fail 7 · not-run 3

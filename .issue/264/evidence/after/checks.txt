@@ -1,0 +1,8 @@
+full-tests exit=1
+shared modules: 15 sources, 55 copies match
+check-shared exit=0
+closure: 79/79 match
+capability bundle: 3 copies match
+bundle exit=0
+verify exit=0
+verify-installed exit=1

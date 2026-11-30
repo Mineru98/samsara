@@ -1,0 +1,10 @@
+✖ a lock file replaced by a symlink is neither followed nor deleted (T37) (39.732809ms)
+✖ a symlinked locks or samsara directory is refused before any lock is written there (T37) (19.911126ms)
+✖ a user lock under a symlinked ~/.issue still works, but a symlinked ~/.issue/locks is refused (1.499364ms)
+✖ failing tests:
+✖ .gitattributes 로 binary 처리한 텍스트 파일의 토큰도 찾고, 실제 binary 만 notScanned 다 (T17 우회) (112.398679ms)
+ℹ fail 6
+ℹ pass 86
+✖ T43 같은 승인 레코드로 close 를 다시 불러도 라벨·코멘트·close 를 되풀이하지 않는다 (843.486238ms)
+✖ T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부르지 않는다 (666.893604ms)
+✖ unsafe lock paths (83.083132ms)
