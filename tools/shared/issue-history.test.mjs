@@ -238,3 +238,34 @@ test('#213 base 가 아닌 브랜치를 합친 merge 커밋은 충돌이 없어�
   assert.equal(merge.change, 'code');
   assert.equal(merge.parents.length, 2);
 });
+
+test('#213 표식이 남지 않는 코드 충돌(modify/delete, 바이너리)을 해소한 base merge 는 base 가 아니라 충돌 해소다', (t) => {
+  const cases = [
+    { name: 'modify/delete', base: (f) => { f.write(f.repo, 'c.js', 'c\n'); fs.rmSync(path.join(f.repo, 'a.js')); }, branch: (f) => f.write(f.repo, 'a.js', 'branch\n') },
+    {
+      name: 'binary', base: (f) => { f.write(f.repo, 'c.js', 'c\n'); f.write(f.repo, 'bin.dat', Buffer.from([0, 9, 9, 0])); },
+      branch: (f) => f.write(f.repo, 'bin.dat', Buffer.from([0, 5, 5, 0])), resolve: (f) => f.git(f.repo, 'checkout', '--ours', 'bin.dat'),
+    },
+  ];
+  for (const c of cases) {
+    const f = fixture(t);
+    f.write(f.repo, 'bin.dat', Buffer.from([0, 1, 2, 0]));
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'binary');
+    c.branch(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'branch change');
+    const reviewed = f.git(f.repo, 'rev-parse', 'HEAD');
+    f.git(f.repo, 'checkout', '-q', 'main');
+    c.base(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'base change');
+    f.git(f.repo, 'checkout', '-q', BRANCH);
+    spawnSync('git', ['merge', '-q', '--no-edit', 'main'], { cwd: f.repo, env: f.env });
+    c.resolve?.(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '--no-edit');
+    const changes = classifyCommits(f.repo, reviewed, 'HEAD', { baseRef: 'main' }).map((x) => x.change);
+    assert.deepEqual(changes, ['conflict-resolution'], c.name);
+  }
+});

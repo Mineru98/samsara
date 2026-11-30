@@ -21,7 +21,7 @@ exit 3   리뷰 결과가 없다(missing)·review.json 을 읽지 못했다(unkn
 exit 4   리뷰 뒤에 코드가 바뀌었다(stale)·리뷰한 커밋을 찾거나 그 뒤 커밋을 분류하지 못했다(unknown)  → issue-review 스킬 재실행
 ```
 
-비교 기준은 HEAD 가 아니라 리뷰한 커밋 뒤에 붙은 커밋의 종류다(`CHANGES=`). 증거 커밋(`evidence`)이나 충돌 없이 base 를 합친 커밋(`base`)만 얹혔으면 exit 0 이다.
+비교 기준은 HEAD 가 아니라 리뷰한 커밋 뒤에 붙은 커밋의 종류다(`CHANGES=`). 증거 커밋(`evidence`)이나 코드 충돌 없이 base 를 합친 커밋(`base`)만 얹혔으면 exit 0 이다.
 `HEAD_SHA` 와 `REVIEWED_SHA` 가 다른 것은 정상이다. 그 변경이 다시 검증하게 만든 것은 `INVALIDATES=` 에 나온다.
 
 다시 돌린 리뷰가 critical / high 지적을 내면 고쳐서 커밋하고 `issue-review` 를 한 번 더 돌린다.

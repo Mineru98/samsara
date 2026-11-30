@@ -132,7 +132,7 @@ merge 가 끝나면 출력의 `review.state` 를 마무리 보고에 옮긴다. 
 | `AUTO_CLOSE_TRIGGER_REMAINS` | PR 본문에 자동 종료 문구가 생겼다 | 0절대로 지우고 다시 실행한다 |
 | `CRITIC_BLOCK` | 승인 기록의 critic 이 proceed 가 아니다 | 승인 기록부터 잘못됐다. 다시 검토한다 |
 | `PR_STATE_UNAVAILABLE` | PR 을 조회하지 못했다 | 잠시 뒤 다시 실행한다 |
-| `REVIEW_STALE` | PR head 의 `review.json` 뒤에 리뷰하지 않은 코드 변경이 있다(`review.changes`). 증거 커밋과 충돌 없는 base merge 는 여기 들지 않고, 충돌 해소는 그 해소를 critic 이 본 conflict-push 승인이 있으면 들지 않는다 | **merge 하지 않는다.** 그 워크트리에서 `issue-review` 를 다시 돌려 올린 뒤 이 PR 승인만 다시 받는다 |
+| `REVIEW_STALE` | PR head 의 `review.json` 뒤에 리뷰하지 않은 코드 변경이 있다(`review.changes`). 증거 커밋과 코드 충돌 없는 base merge 는 여기 들지 않고, 충돌 해소는 그 해소를 critic 이 본 conflict-push 승인이 있으면 들지 않는다 | **merge 하지 않는다.** 그 워크트리에서 `issue-review` 를 다시 돌려 올린 뒤 이 PR 승인만 다시 받는다 |
 | `REVIEW_MISSING` | PR head 에 이 이슈의 `review.json` 이 없다 | `issue-end` 가 빠뜨린 것이다. `issue-review` 를 돌려 올린 뒤 다시 승인받는다 |
 | `REVIEW_UNKNOWN` | `review.json` 을 읽지 못했거나 리뷰한 커밋·PR head 커밋을 찾지 못했다 | 모르는 리뷰를 통과로 보지 않는다. 원인을 보고하고 묻는다 |
 

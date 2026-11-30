@@ -295,7 +295,7 @@ const REVIEW_HOLD = { stale: 'REVIEW_STALE', missing: 'REVIEW_MISSING', unknown:
 
 /**
  * PR head 커밋에 실린 review.json 이 그 head 의 코드에 유효한지(ADR-009, R-11). issue-review check 와 같은 판정이다.
- * 리뷰 뒤의 증거 커밋과 충돌 없는 base merge 는 리뷰를 무효화하지 않는다. 충돌 해소는 critic 승인이 리뷰 재검증이다.
+ * 리뷰 뒤의 증거 커밋과 코드 충돌 없는 base merge 는 리뷰를 무효화하지 않는다. 충돌 해소는 critic 승인이 리뷰 재검증이다.
  * failed·skipped-with-reason 은 기존 정책대로 막지 않고 상태만 구분해 낸다.
  */
 export function reviewGate(root, live, issue) {

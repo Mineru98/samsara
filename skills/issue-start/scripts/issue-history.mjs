@@ -76,7 +76,8 @@ export function historyRelation(cwd, recordedSha, currentSha) {
 /**
  * 커밋 하나의 변경 유형. 부모와 비교해 .issue 밖이 그대로면 evidence 다.
  * base 를 합친 merge 커밋은 자동 merge 결과와 코드가 같으면 base, 다르면 손으로 고친 것이라 conflict-resolution 이다.
- * 충돌이 .issue(증거)에만 있었으면 코드 쪽 자동 merge 결과는 그대로이므로 같은 비교로 base 가 된다.
+ * 충돌난 파일이 전부 .issue(증거)일 때만 같은 비교로 base 가 될 수 있다. 코드 충돌은 표식 없이 남는 것
+ * (modify/delete, 바이너리)도 있어서 트리 비교만으로는 해소를 알아보지 못하므로 언제나 conflict-resolution 이다.
  * 판정하지 못하는 것은 code 로 둔다.
  */
 function commitChange(cwd, sha, parents, baseRef) {
@@ -84,9 +85,10 @@ function commitChange(cwd, sha, parents, baseRef) {
   const [first, ...others] = parents;
   if (git(cwd, ['diff', '--quiet', first, sha, '--', ...CODE_PATHS]).code === 0) return 'evidence';
   if (others.length !== 1 || !baseRef || git(cwd, ['merge-base', '--is-ancestor', others[0], baseRef]).code !== 0) return 'code';
-  const merged = git(cwd, ['merge-tree', '--write-tree', '--no-messages', first, others[0]]);
-  const tree = merged.out.split('\n')[0];
-  if (merged.code > 1 || !SHA.test(tree)) return 'code';
+  const merged = git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', first, others[0]]);
+  const [tree, ...conflicted] = merged.out.split('\n').filter(Boolean);
+  if (merged.code > 1 || !SHA.test(tree ?? '')) return 'code';
+  if (merged.code === 1 && (conflicted.length === 0 || conflicted.some((file) => !file.startsWith('.issue/')))) return 'conflict-resolution';
   return git(cwd, ['diff', '--quiet', tree, sha, '--', ...CODE_PATHS]).code === 0 ? 'base' : 'conflict-resolution';
 }
 
