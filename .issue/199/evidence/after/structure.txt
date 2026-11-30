@@ -1,0 +1,12 @@
+characterization test (2774d81) 이후 변경 줄 수: 0
+같은 테스트를 리팩터 전 커밋(2774d81)에서 실행:
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+cmdWorktree: issue-start.mjs 305-406 (planWorktree + cmdWorktree)
+provider module: tools/shared/worktree-provider.mjs → skills/issue-start/scripts/worktree-provider.mjs
+provider imports:
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import { git, WORKSPACE_DIR } from './issue-common.mjs';
+provider exports: id,detect,capabilities,planCreate,create,list,inspect,planRemove,remove,healthCheck

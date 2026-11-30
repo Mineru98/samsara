@@ -1,0 +1,9 @@
+# HEAD bf044ea docs(issue-214): 증거 자료 main 반영
+ℹ tests 50
+ℹ pass 50
+ℹ fail 0
+ℹ skipped 0
+# issue-start-base.test.mjs
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0

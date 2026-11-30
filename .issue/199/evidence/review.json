@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "issue": 199,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "bf044ea722edc38063be32bf4fd2a1ce48dcf328",
+  "reviewedSha": "d2ad9fbda3ef2529addea856b972ab1c26607d5d",
+  "coverage": {
+    "total_files": 11,
+    "reviewed_files": 8,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build-phase-capability-bundle.mjs 생성물. --check 로 3개 사본 일치 확인"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build-phase-capability-bundle.mjs 생성물. --check 로 일치 확인"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build-phase-capability-bundle.mjs 생성물. worktree-provider.mjs 포함과 --check 일치 확인"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 194,
+      "end_line": 195,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "새 ISSUE_DATA blocker 는 워크트리 루트에 `.issue/` 가 있기만 하면 붙는다. 그런데 issue-start 는 워크트리를 만든 직후 carryIssueDir(issue-start.mjs 391행, 409행)로 `.issue/<번호>/` 를 항상 복사하므로, issue-start 가 만든 워크트리는 사실상 전부 planRemove 에서 막힌다. 우회 수단(force·허용 옵션)도 없어서 capabilities().remove=true(86행)로 광고한 remove 가 정작 주 사용처(#210, issue-merge 정리)에서는 쓸 수 없다. 증거 보호라는 방향은 맞지만, 호출자가 `.issue/` 를 원본 쪽으로 옮긴 뒤 넘길 수 있는 명시적 허용 옵션이나 계약 주석이 필요하다. skills/issue-start/scripts/worktree-provider.mjs 사본도 같다."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 184,
+      "end_line": 224,
+      "category": "bug",
+      "severity": "low",
+      "content": "1회차 지적(ignored 파일 무음 삭제)은 `.issue/` 에 한해서만 해소됐다. DIRTY 는 여전히 `git status --porcelain=v2`(70행)만 보므로 `.issue/` 밖의 gitignore 대상(.env, 로컬 설정, 빌드 산출물 등)은 blocker 없이 `git worktree remove`(224행)로 지워진다. 208행 주석 '깨끗하고 .issue/ 자료가 없는 워크트리만 지운다' 는 정확해졌지만, 다른 ignored 자료도 지켜야 한다면 `status --ignored` 기반 blocker 가 필요하다. 사본(skills/issue-start/scripts/worktree-provider.mjs)도 같다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start-worktree.test.mjs",
+      "start_line": 215,
+      "end_line": 215,
+      "category": "test",
+      "severity": "low",
+      "content": "1회차 지적 유지(characterization test 수정 금지 기준 때문에 의도적으로 남김). `spawnSync('sh', ['-c','command -v wt'], { env })` 는 PATH 에 sh 가 없어 ENOENT 로 status=null 이 되므로 wt 존재 여부와 관계없이 항상 통과한다. T01 의 'Worktrunk 없이' 전제를 실제로 확인하지 못한다. 기준이 풀리는 후속 작업에서 sh 를 절대경로로 부르거나 bin 에 wt 가 없음을 직접 확인하도록 고쳐야 한다."
+    }
+  ]
+}
