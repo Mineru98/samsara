@@ -419,7 +419,7 @@ test('#294 재사용 복사는 워크트리 쪽 심볼릭 링크를 따라가거
   assert.equal(existsSync(path.join(f.dir, 'missing.md')), false);
 });
 
-test('#294 워크트리 쪽 .issue/<n> 자체가 링크면 따라가지 않고 복사를 건너뛴다', (t) => {
+test('#294 워크트리 쪽 .issue 나 .issue/<n> 가 링크·파일이면 따라가지 않고 복사를 건너뛴다', (t) => {
   const f = fixture(t);
   const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(first.code, 0, first.err);
@@ -438,6 +438,25 @@ test('#294 워크트리 쪽 .issue/<n> 자체가 링크면 따라가지 않고 �
   const broken = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(broken.code, 0, broken.err);
   assert.equal(existsSync(path.join(f.dir, 'missing')), false);
+
+  rmSync(dest);
+  writeFileSync(dest, 'plain file\n');
+  const asFile = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(asFile.code, 0, asFile.err);
+  assert.equal(readFileSync(dest, 'utf8'), 'plain file\n');
+
+  const workspace = path.dirname(dest);
+  rmSync(workspace, { recursive: true });
+  symlinkSync(outside, workspace);
+  const workspaceLink = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(workspaceLink.code, 0, workspaceLink.err);
+  assert.equal(existsSync(path.join(outside, '7')), false);
+
+  rmSync(workspace);
+  writeFileSync(workspace, 'plain file\n');
+  const workspaceFile = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(workspaceFile.code, 0, workspaceFile.err);
+  assert.equal(readFileSync(workspace, 'utf8'), 'plain file\n');
 });
 
 test('#294 원본의 빈 하위 폴더도 워크트리로 옮긴다', (t) => {
