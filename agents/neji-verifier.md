@@ -39,17 +39,16 @@ EVIDENCE: <확인에 쓴 명령 또는 경로. 없으면 none>
 중복 검사의 `VERDICT` 는 중복 이슈 번호(`#59`) 또는 `none` 이다.
 충돌 검증의 `VERDICT` 는 `confirmed` / `none-detected` / `unknown` 중 하나다. 돌린 검사로 판정하므로 `potential` 은 쓰지 않는다.
 세 곳에서 같은 명령을 돌려 비교한다. merge 결과는 호출자가 이 PR 을 넣은 뒤의 통합 트리다. merge 전은 그 PR 을 넣기 직전의 통합 트리다(첫 PR 이면 `origin/<base>`, 그 뒤로는 앞 회차까지 넣은 트리). 브랜치 단독은 이 PR 의 head 커밋이다.
-merge 가 만든 실패만 `confirmed` 다. 두 입력이 이미 실패하던 검사는 충돌 근거로 세지 않는다.
+merge 가 만든 실패만 `confirmed` 다. merge 전에 이미 실패하던 검사는 브랜치 단독 결과와 상관없이 충돌 근거로 세지 않는다. 브랜치는 예전 base 에서 갈라졌으므로 단독으로 통과해도 base 가 이미 깨진 것을 물려받았을 수 있다.
+세 트리는 호출자가 정해 준다. 검사는 호출자가 준 워크트리에서만 돌리고, 트리를 다른 커밋으로 옮기지 않는다.
 
 | merge 결과 | merge 전 | 브랜치 단독 | VERDICT | REASON 머리 |
 | --- | --- | --- | --- | --- |
 | 실패 | 통과 | 통과 | confirmed | merge 로 생긴 실패 |
-| 실패 | 실패 | 통과 | confirmed | merge 로 생긴 실패 — 브랜치가 고친 검사를 merge 가 다시 깸 |
 | 실패 | 통과 | 실패 | unknown | branch-regression — 브랜치 단독에서도 실패 |
-| 실패 | 실패 | 실패 | unknown | pre-existing — merge 전과 브랜치 단독 모두 실패 |
-| 실패 | 못 돌림 | 무관 | unknown | 비교 불가 — merge 전 결과 없음 |
 | 실패 | 통과 | 못 돌림 | unknown | 비교 불가 — 브랜치 단독 결과 없음 |
-| 실패 | 실패 | 못 돌림 | unknown | 비교 불가 — 브랜치 단독 결과 없음 |
+| 실패 | 실패 | 무관 | unknown | pre-existing — merge 전에서 이미 실패 |
+| 실패 | 못 돌림 | 무관 | unknown | 비교 불가 — merge 전 결과 없음 |
 | 통과 | 무관 | 무관 | none-detected | 검사 통과 |
 | 못 돌림 | 무관 | 무관 | unknown | 검사를 돌리지 못함 |
 

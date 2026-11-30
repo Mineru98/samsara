@@ -89,7 +89,8 @@ test('T23 같은 파일을 건드렸지만 merge 가 깨끗하면 confirmed 가 
   assert.deepEqual(out.report.overlappingFiles, ['shared.js']);
   const shared = out.report.findings.filter((f) => f.path === 'shared.js');
   assert.ok(shared.length > 0, '겹친 파일은 보고에 남는다');
-  for (const f of shared) assert.ok(['potential', 'none-detected'].includes(f.classification), JSON.stringify(f));
+  for (const f of shared) assert.deepEqual([f.level, f.classification, f.source], ['file-overlap', 'potential', 'git']);
+  assert.equal(out.report.classification, 'potential');
   assert.ok(out.report.findings.every((f) => f.classification !== 'confirmed'));
   assertInvariants(out);
 });

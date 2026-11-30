@@ -70,7 +70,7 @@ function verdictTable(body) {
 const RESULTS = ['통과', '실패', '못 돌림'];
 
 for (const copy of ['md', 'toml']) {
-  test(`neji 충돌 검증(${copy})은 merge 전과 브랜치 단독에서 이미 실패하던 검사를 confirmed 로 세지 않는다`, () => {
+  test(`neji 충돌 검증(${copy})은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다`, () => {
     const rows = verdictTable(copies('neji-verifier')[copy].body);
     const fits = (cell, value) => cell === value || cell === '무관';
     const verdictOf = (merged, before, branch) => {
@@ -81,12 +81,15 @@ for (const copy of ['md', 'toml']) {
 
     for (const merged of RESULTS) for (const before of RESULTS) for (const branch of RESULTS) {
       const row = verdictOf(merged, before, branch);
-      const mergeCaused = merged === '실패' && branch === '통과' && before !== '못 돌림';
+      const mergeCaused = merged === '실패' && before === '통과' && branch === '통과';
       assert.equal(row.VERDICT === 'confirmed', mergeCaused, `${merged}/${before}/${branch} → ${row.VERDICT}`);
       if (merged === '통과') assert.equal(row.VERDICT, 'none-detected');
       if (merged !== '통과' && !mergeCaused) assert.equal(row.VERDICT, 'unknown');
     }
     assert.match(verdictOf('실패', '실패', '실패')['REASON 머리'], /^pre-existing/);
+    const inherited = verdictOf('실패', '실패', '통과');
+    assert.equal(inherited.VERDICT, 'unknown', 'base 가 이미 깨진 것을 물려받은 브랜치는 merge 충돌이 아니다');
+    assert.match(inherited['REASON 머리'], /^pre-existing/);
     assert.match(verdictOf('실패', '통과', '실패')['REASON 머리'], /^branch-regression/);
   });
 }

@@ -137,7 +137,7 @@ lockfile 과 빌드 산출물은 **손으로 합치지 않는다.** 헌크를 �
 - 하나도 해소하지 못했으면 `escalate`.
 - 충돌 파일 목록에 있던 모든 경로가 세 배열 중 정확히 한 곳에 나타나야 한다. 빠뜨리면 호출자가 해소된 것으로 착각한다.
 - `semanticRisks` 에는 마커 밖에서 본 의미적 위험을 적는다. 충돌 파일 자체는 이미 확정 충돌이라 여기 적지 않는다.
-  - 검사가 실패하면 호출자가 준 검사 기준선(같은 명령의 `origin/<base>` 결과와 merge 전 이 브랜치 결과)과 대조한다. 판정은 neji 충돌 검증 표와 같다. 여기서 merge 결과는 해소한 워크트리, merge 전은 `origin/<base>`, 브랜치 단독은 해소 전 이 브랜치다.
+  - 검사가 실패하면 호출자가 준 검사 기준선과 대조한다. 판정은 neji 충돌 검증 표를 따르고, 표의 세 열은 이렇게 읽는다. merge 결과는 해소한 이 워크트리, merge 전은 기준선의 `origin/<base>` 결과, 브랜치 단독은 기준선의 `resolve` 전 이 브랜치 결과다.
   - `confirmed` 면 `level: "verification"`, `source: "check"` 로 적고, 그 실패가 닿는 충돌 파일(실패 출력에 나온 파일, 없으면 이 검사가 다루는 충돌 파일 전부)은 `resolved` 에 올리지 않는다.
   - `pre-existing`·`branch-regression` 이면 해소가 만든 실패가 아니다. `classification: "unknown"`, `source: "check"`, `supportingEvidence` 첫 줄에 표의 REASON 머리를 적고, 충돌 파일은 다른 근거로 판정한다.
   - 기준선을 받지 못했거나 일부가 없어 표가 `비교 불가` 로 판정하면 `unknown`, `source: "check"`, 첫 줄에 표의 REASON 머리를 적는다(기준선이 아예 없으면 `"비교 불가 — 검사 기준선 없음"`). 기존 실패인지 모르므로 관련 충돌 파일을 `resolved` 에 올리지 않는다.

@@ -78,7 +78,7 @@ JSON 하나만 출력한다. 앞뒤에 설명을 붙이지 않는다.
 - **`conflictReport` 는 확정과 추정을 나눈다.** 분류 네 가지의 뜻은 이렇다.
   - `confirmed`: 사실로 확인한 충돌이다. `source` 가 `git`(preflight·resolve 가 낸 충돌) 이거나 `check`(neji 충돌 검증 표가 `confirmed` 로 판정한 검사 실패) 일 때만 쓴다. 그 표가 `unknown` 으로 본 실패(기존 실패, 브랜치 회귀, 비교 불가)는 `unknown` 이다.
   - `potential`: 충돌할 수 있다는 근거가 있지만 확인하지 못했다. 겹친 파일, diff 를 읽고 추정한 의미적 위험이 여기다.
-  - `unknown`: 그 단계를 분석하지 못했거나 원인을 가리지 못했다. `source` 는 `not-analyzed`, 또는 기존 실패·비교 불가인 검사면 `check` 다.
+  - `unknown`: 그 단계를 분석하지 못했거나 원인을 가리지 못했다. `source` 는 `not-analyzed`, 또는 neji 표가 `unknown` 으로 본 검사 실패(기존 실패, 브랜치 회귀, 비교 불가)면 `check` 다.
   - `none-detected`: 분석했고 찾지 못했다. 없다는 증명이 아니다.
 - preflight `report.findings` 의 `git`·`check` 항목은 고치지 않고 그대로 옮긴다. preflight 를 받지 못했으면 `git-conflict` 단계는 `unknown` 이다.
 - 의미적 위험(`semantic`)은 diff 를 읽고 시그니처·API 계약·타입·스키마·의존성 버전·설정·동작 변화를 본다. 추정이므로 `source: "inference"` 이고 `potential` 또는 `none-detected` 까지만 쓴다. 보지 못한 항목은 preflight 의 `unknown` 을 그대로 둔다. 언어 분석기나 LSP 를 설치하지 않는다.

@@ -178,11 +178,13 @@ oha -n 200 -c 10 http://localhost:8180/api/orders | tee .issue/merge/16-21-53-64
 - merge 전: 갱신하기 전의 base-tree HEAD (첫 PR 이면 통합 시작 시점의 `origin/<base>`)
 - 브랜치 단독: 1절 `merge --head` 에 넘긴 PR head sha
 
+merge 결과는 base-tree 에서 돌린다. merge 전과 브랜치 단독은 base-tree 를 옮기지 않고 sha 마다 `git worktree add --detach .issue/merge/.verify-<sha> <sha>` 로 임시 워크트리를 만들어 base-tree 와 같은 의존성 설치·빌드 명령을 거친 뒤 돌린다. 끝나면 `git worktree remove --force` 로 지운다. 이 세 워크트리를 neji 에 넘긴다.
+
 판정 표는 `neji-verifier` 정의에 있다. 검사가 여러 개면 검사마다 아래대로 나눠 처리한다.
 - `confirmed` 는 merge 가 만든 실패다. 통합 회귀와 같이 4절로 간다.
 - `unknown` 은 판정 표에 그대로 적고 통과로 세지 않는다. `REASON` 머리에 따라 처리가 갈린다.
   - `branch-regression` 은 merge 충돌은 아니지만 이 PR 이 깬 검사다. 4절로 간다.
-  - `pre-existing` 은 merge 전과 브랜치 단독 모두 이미 실패하던 검사다. 충돌로 세지 않고 7절(남은 것 정리)에 기존 실패로 따로 적는다.
+  - `pre-existing` 은 merge 전에 이미 실패하던 검사다. 충돌로 세지 않고 7절(남은 것 정리)에 기존 실패로 따로 적는다.
   - `비교 불가` 와 `검사를 돌리지 못함` 은 4절로 가서 사용자에게 묻는다.
 
 ### 판정
