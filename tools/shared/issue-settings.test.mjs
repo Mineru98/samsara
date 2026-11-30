@@ -282,7 +282,15 @@ test('같은 자리에 이미 잘못된 값이나 credential 이 있어도 새 �
   const before = fs.readFileSync(s.user, 'utf8');
   assert.throws(() => updateSettingsFile(s.user, { git: { provider: 'foo' } }, ...s.userLock), (e) => e.code === 'SETTINGS_INVALID');
   assert.throws(() => updateSettingsFile(s.user, { provider: { jira: { token: 'new' } } }, ...s.userLock), (e) => e.code === 'SETTINGS_SECRET');
-  assert.throws(() => updateSettingsFile(s.user, { terminals: [`ghp_${'b'.repeat(36)}`] }, ...s.userLock), (e) => e.code === 'SETTINGS_SECRET');
+  for (const patch of [
+    { terminals: [`ghp_${'b'.repeat(36)}`] },
+    { hosts: [{ token: 'abc' }] },
+    { provider: { jira: { password: 123456 } } },
+    { docs: { confluence: { token: ['plain'] } } },
+    { downloaders: [[`github_pat_${'c'.repeat(30)}`]] },
+  ]) {
+    assert.throws(() => updateSettingsFile(s.user, patch, ...s.userLock), (e) => e.code === 'SETTINGS_SECRET', JSON.stringify(patch));
+  }
   assert.equal(fs.readFileSync(s.user, 'utf8'), before);
 });
 

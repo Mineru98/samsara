@@ -166,7 +166,7 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 
 **값을 정하는 순서.** 키 하나는 실행 때 넘긴 명시적 값 → 저장소 설정 → 사용자 설정 → 안전한 기본값 순서로 정해집니다. 지금 이 규칙으로 읽는 키는 `merge.autoProceed` 입니다. `git.provider` 도 스키마에 들어 있어 이 규칙으로 읽을 수 있지만, 세션 시작 CLI 점검은 아직 사용자 설정만 봅니다. 나머지 키는 위 표의 파일 하나에서 읽습니다. 기본값은 `git.provider` 가 `native`, `merge.autoProceed` 가 `true`, `issue.createMode` 가 `issue-first`, `provider.type` 이 `github`, `docs.type` 이 `none` 입니다. 기준 브랜치는 따로 정해진 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 그대로 씁니다.
 
-**승인 정책 키는 느슨하게 바꿀 수 없습니다.** `merge.autoProceed` 와 `merge.noCi` 는 실행 중 명시적 값으로 켤 수 없고, 저장소·사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다.
+**승인 정책 키는 느슨하게 바꿀 수 없습니다.** `merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없고, 저장소·사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 기존 계약대로 저장소 설정에서만 읽습니다.
 
 **검사.** 허용되지 않는 값(`"git": { "provider": "foo" }`, 문자열 `"false"` 같은 잘못된 형식)을 쓰려 하면 `SETTINGS_INVALID` 로 멈추고 파일은 그대로 둡니다. 파일에 이미 잘못된 값이 있으면 그 키를 읽을 때 같은 오류가 파일 경로와 함께 나옵니다. 플러그인이 모르는 키는 지우지 않고 남기며, 새로 생길 때 경고 한 줄을 냅니다. 토큰·비밀번호처럼 보이는 키(`token`, `password`, `secret`, `apiKey` 등)와 GitHub 토큰 형태의 값은 `SETTINGS_SECRET` 으로 거부합니다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적습니다.
 
