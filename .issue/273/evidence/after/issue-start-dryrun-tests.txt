@@ -1,0 +1,31 @@
+✔ dry-run 은 기본 브랜치가 기록되지 않은 저장소에서 파일·ref·홈 설정을 바꾸지 않는다 (179.875662ms)
+✔ dry-run 은 children 배치이고 .gitignore 에 .issue 블록이 없는 저장소에서 파일·ref·홈 설정을 바꾸지 않는다 (177.119233ms)
+✔ dry-run 은 legacy 설정만 있는 홈 디렉터리에서 파일·ref·홈 설정을 바꾸지 않는다 (171.963871ms)
+✔ 블록 없는 children 배치에서 하위 .gitignore negation 이 있으면 dry-run 도 실제 실행처럼 실패한다 (155.766028ms)
+✔ 루트 .gitignore 가 심볼릭 링크면 dry-run 은 링크 대상을 고치지 않고 실제 실행과 같은 판정을 낸다 (149.689404ms)
+✔ 경로상의 하위 .gitignore 가 디렉터리면 dry-run 도 실제 실행처럼 성공한다 (201.692564ms)
+✔ 워크트리 경로에 디렉터리가 있으면 dry-run 도 실제 실행처럼 PATH_EXISTS 로 실패한다 (167.458129ms)
+✔ 워크트리 경로에 깨진 심볼릭 링크가 있으면 dry-run 도 실제 실행처럼 PATH_EXISTS 로 실패한다 (204.127849ms)
+✔ .issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다 (150.856574ms)
+✔ 실제 실행은 기본 브랜치를 .issue/settings.json 에 기록한다 (135.185947ms)
+✔ 실제 실행은 children 배치에서 .gitignore 에 .issue 블록을 추가한다 (126.050425ms)
+✔ 실제 실행은 legacy 홈 설정을 ~/.issue 로 옮긴다 (144.307741ms)
+✔ dry-run 이 알려 준 경로·브랜치로 실제 실행이 워크트리를 만든다 (185.401335ms)
+✔ detect·capabilities·healthCheck 는 구조화된 결과를 돌려준다 (51.223464ms)
+✔ planWorktree 와 dry-run 계획의 경로·브랜치·생성 모드가 실제 생성 결과와 같다 (71.764669ms)
+✔ 기존 워크트리·로컬 브랜치·원격 브랜치·신규 생성을 결과에서 구분한다 (128.211943ms)
+✔ 원격 브랜치를 쓰면 추적 브랜치를 만든다 (101.116227ms)
+✔ postcondition 을 확인하지 못하면 성공으로 처리하지 않는다 (45.423848ms)
+✔ 실패는 예외 대신 errorCode 로 알리고 beforeCreate 는 만들기 직전에 한 번 불린다 (90.330657ms)
+✔ inspect 와 planRemove 는 dirty·주 체크아웃·브랜치 불일치를 막는다 (102.250418ms)
+✔ planRemove 는 gitignore 된 .issue/ 자료가 남은 워크트리를 지우지 않는다 (77.980702ms)
+✔ remove 는 깨끗한 워크트리를 지우고 브랜치는 preserveBranch 에 따른다 (114.050852ms)
+✔ parseWorktreeList 는 -z 출력을 경로의 개행까지 그대로 읽는다 (0.20296ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2198.72386

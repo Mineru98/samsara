@@ -492,8 +492,17 @@ function sectionIssueNumbers(body, title) {
   return numbers;
 }
 
-/** 트래커 이슈가 끝났는지. 닫혔거나 `status:close` 라벨이면 끝난 것이다. */
+/** gh issue view 는 PR 번호도 실패 없이 읽는다. 이슈와는 url 이 /pull/N 으로 끝나는 것만 다르다. */
+export function isPullRequestUrl(url) {
+  return /\/pull\/\d+$/.test(String(url ?? ''));
+}
+
+/**
+ * 트래커 이슈가 끝났는지. 닫혔거나 `status:close` 라벨이면 끝난 것이다.
+ * PR 번호는 이슈가 아니므로 merge 했든 merge 없이 닫혔든 끝난 선행으로 보지 않는다.
+ */
 export function isIssueDone(issue) {
+  if (isPullRequestUrl(issue?.url)) return false;
   return String(issue?.state ?? '').toUpperCase() === 'CLOSED'
     || (issue?.labels ?? []).some((label) => (label?.name ?? label) === 'status:close');
 }
@@ -531,7 +540,7 @@ export function unblockedSuccessors(tracker, number, { limit = 100 } = {}) {
 /**
  * roots 에서 `## 선행 이슈` 를 따라 닿는 이슈를 트래커에서 읽어 의존 그래프를 만든다.
  * 정본은 이슈 본문이고 그래프는 매번 계산하는 값이다(ADR-012).
- * 노드: { status, predecessors }. status 는 done | open | missing(없는 번호) | unknown(조회 실패).
+ * 노드: { status, predecessors }. status 는 done | open | missing(없는 번호) | not-issue(PR 번호) | unknown(조회 실패).
  * 끝난 이슈는 선행 없는 노드로 둔다. 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않게 한다.
  */
 export function dependencyGraph(tracker, roots) {
@@ -542,7 +551,10 @@ export function dependencyGraph(tracker, roots) {
     if (graph.has(n)) continue;
     const found = tracker.issueLookup(n);
     if (!found.issue) {
-      graph.set(n, { status: found.missing ? 'missing' : 'unknown', predecessors: [] });
+      let status = 'unknown';
+      if (found.missing) status = 'missing';
+      else if (found.notIssue) status = 'not-issue';
+      graph.set(n, { status, predecessors: [] });
       continue;
     }
     if (isIssueDone(found.issue)) {
@@ -557,7 +569,7 @@ export function dependencyGraph(tracker, roots) {
 }
 
 /**
- * 의존 그래프를 판정한다. done 이 아닌 선행(open·missing·unknown)은 모두 후행을 막는다.
+ * 의존 그래프를 판정한다. done 이 아닌 선행(open·missing·not-issue·unknown)은 모두 후행을 막는다.
  * order 는 선행이 항상 앞에 오는 위상 정렬이고(동률은 번호 순), 순환이 있으면 null 이다.
  */
 export function analyzeDependencies(graph, roots = [...graph.keys()]) {
@@ -577,6 +589,7 @@ export function analyzeDependencies(graph, roots = [...graph.keys()]) {
     nodes: numbers.length,
     edges: numbers.reduce((sum, n) => sum + graph.get(n).predecessors.length, 0),
     missing: withStatus('missing'),
+    notIssue: withStatus('not-issue'),
     unknown: withStatus('unknown'),
     cycles,
     blocked,

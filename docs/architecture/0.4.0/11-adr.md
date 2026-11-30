@@ -77,6 +77,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Problem**: journal, lock, 설정이 어느 위치를 기준으로 할지.
 - **Considered Alternatives**: ① 주 체크아웃(`git worktree list` 첫 항목) ② `git rev-parse --git-common-dir` ③ 각 워크트리 toplevel.
 - **Decision**: ② 를 기준으로 한다. 기존 `<main checkout>/.issue/settings.json` 은 읽기 호환을 유지한다.
+- **Decision (lock, #202)**: 저장소 범위 lock(`repository`, `shared-settings`, `issue`, `worktree`)은 `<git-common-dir>/samsara/locks/` 에 둔다. 사용자 홈 설정(`~/.issue/settings.json`)을 보호하는 `global-user-settings` 만 `<home>/.issue/locks/` 에 둔다. 구현은 `tools/shared/issue-lock.mjs` 이며 `repoIdentity` 가 `git rev-parse --path-format=absolute --git-common-dir` 를 realpath 로 정규화한다. lock 파일은 누가 잡고 있는지만 적고 진척 판정 정본이 되지 않는다. issue-watch 상태(`<repo>/.issue/watchdog/`)와 경로가 겹치지 않는다.
 - **Rationale**: bare 저장소와 링크된 워크트리에서도 하나로 정해진다. 이미 issue-review 가 이 방식이다.
 - **Trade-offs**: 사용자가 파일을 찾기 어렵다(`.git` 아래). 설정 파일 위치를 옮길지는 #204 에서 정한다.
 - **Risks**: 위치를 바꾸면 기존 기록을 못 읽는다. 이관 경로가 필요하다.
@@ -90,6 +91,8 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Problem**: 로컬 lock 이 원격 경쟁까지 막는다고 가정할지.
 - **Considered Alternatives**: ① 로컬 lock 으로 전부 막기 ② 로컬 lock 은 같은 기계의 동시 실행만 막고, 원격은 조건부 연산으로 막기.
 - **Decision**: ②.
+- **Scope (#202)**: `tools/shared/issue-lock.mjs` 는 같은 기계에서 SAMSARA 프로세스끼리의 동시 실행만 막는다. GitHub 쪽 전역 lock 이 아니다. 다른 clone, 다른 머신, 사용자 터미널, 다른 에이전트 하네스, 외부 Git 클라이언트, GitHub 웹 UI·Actions 는 이 lock 을 모른다. 원격 경쟁은 `--match-head-commit`, `--force-with-lease`, 브랜치 보호로 막는다.
+- **Lock 계약 (#202)**: 획득은 소유자 기록을 다 쓴 임시 파일을 `link` 하는 원자 연산이다. 여러 lock 은 `global-user-settings` → `repository` → `shared-settings` → `issue` → `worktree` 순서(같은 범위는 id 순, issue 는 번호 순)로 잡고, 같은 실행 흐름(동기 중첩·async 콜백)에서 이미 잡은 것보다 앞선 순위를 다시 잡으면 `LOCK_ORDER_VIOLATION` 이다. 회수는 소유 프로세스가 없거나(PID 미존재·zombie) 같은 PID 의 시작 시각이 다를 때(PID 재사용)만 하고, 소유자 토큰을 물려받은 자식 프로세스가 남아 있으면 회수하지 않는다. 다른 host, 깨진 기록, 시작 시각을 읽을 수 없는 경우는 `LOCK_OWNER_UNKNOWN` 으로 보류한다. 기한이 지나면 `LOCK_TIMEOUT`(scope, id, path, owner, ownerState, waitedMs)을 던진다. API 는 콜백 동안만 잡는 `withLocks` 하나라서 사용자 승인 대기·에이전트 추론 중에 lock 이 남지 않는다. 자식 프로세스 스캔은 Linux `/proc` 에서만 한다. 그 밖의 플랫폼에서 소유자가 죽은 lock 은 `LOCK_OWNER_UNKNOWN` 으로 보류된다.
 - **Rationale**: 다른 기계나 사람의 원격 변경은 로컬 lock 으로 막을 수 없다. 현재 코드가 이미 조건부 원격 연산을 쓴다.
 - **Trade-offs**: 원격 경쟁 실패를 재시도·재검증 경로로 처리해야 한다(#216).
 - **Risks**: lock 을 원격 보호로 오해하는 문서화.
