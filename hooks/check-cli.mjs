@@ -6,12 +6,12 @@
  * 그 명령을 실행하지는 않는다.
  */
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
-import { SETTINGS_PATH, readIssueSettings, writeIssueSettings } from '../skills/issue-start/scripts/issue-common.mjs';
+import { SETTINGS_PATH, readIssueSettings } from '../skills/issue-start/scripts/issue-common.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
 
@@ -155,15 +155,24 @@ function describe(tool, record) {
   return `✗ ${tool.name}: 설치되어 있지 않습니다 (${tag})`;
 }
 
-/** 설정 파일이 있는데 JSON 이 깨져 있으면 덮어쓰지 않는다. 사용자가 고치는 중일 수 있다. */
-function settingsUnreadable() {
-  if (!existsSync(SETTINGS_PATH)) return false;
-  try {
-    JSON.parse(readFileSync(SETTINGS_PATH, 'utf8'));
-    return false;
-  } catch {
-    return true;
+/**
+ * 세션마다 기록하므로 동시에 시작한 세션이 반쯤 쓰인 파일을 읽을 수 있다.
+ * 쓰기 직전에 다시 읽어 JSON 이 깨져 있으면 기록을 건너뛰고, 임시 파일을 rename 해 다른 키를 잃지 않는다.
+ */
+function recordResults(records) {
+  let prev = {};
+  if (existsSync(SETTINGS_PATH)) {
+    try {
+      prev = JSON.parse(readFileSync(SETTINGS_PATH, 'utf8'));
+    } catch {
+      return false;
+    }
   }
+  mkdirSync(path.dirname(SETTINGS_PATH), { recursive: true });
+  const tmp = `${SETTINGS_PATH}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify({ ...prev, cli: records, updatedAt: new Date().toISOString() }, null, 2)}\n`);
+  renameSync(tmp, SETTINGS_PATH);
+  return true;
 }
 
 function main() {
@@ -174,8 +183,7 @@ function main() {
   const records = Object.fromEntries(TOOLS.map((tool) => [tool.name, check(tool, checkedAt)]));
   const failing = TOOLS.filter((tool) => needsGuide(tool, records[tool.name], records, provider));
 
-  const unreadable = settingsUnreadable();
-  if (!unreadable) writeIssueSettings({ cli: records });
+  const unreadable = !recordResults(records);
 
   if (!failing.length && !unreadable) return;
 
