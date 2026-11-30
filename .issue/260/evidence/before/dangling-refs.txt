@@ -1,0 +1,31 @@
+skills/issue-create/references/provider-settings.md:134:- 구현: `tools/issue-tracker.mjs` (정본), 각 스킬의 `scripts/issue-tracker.mjs` (사본)
+skills/issue-create/scripts/issue-docs.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-create/scripts/issue-media.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-create/scripts/issue-media.mjs:7: * 이 파일이 정본이다. scripts/sync-shared.sh 로 각 스킬에 배포한다.
+skills/issue-create/scripts/issue-tracker.mjs:2:// canonical: tools/issue-tracker.mjs
+skills/issue-create/scripts/issue-tracker.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-create/scripts/issue-tracker.mjs:7: * 이 파일이 정본이다. 각 스킬의 scripts/ 아래 사본은 scripts/sync-shared.sh 가 만든다.
+skills/issue-end/scripts/issue-docs.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-end/scripts/issue-media.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-end/scripts/issue-media.mjs:7: * 이 파일이 정본이다. scripts/sync-shared.sh 로 각 스킬에 배포한다.
+skills/issue-end/scripts/issue-phase-contract.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-end/scripts/issue-phase-contract.mjs:7: * This file is canonical. Run scripts/sync-shared.sh after changing it.
+skills/issue-end/scripts/issue-tracker.mjs:2:// canonical: tools/issue-tracker.mjs
+skills/issue-end/scripts/issue-tracker.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-end/scripts/issue-tracker.mjs:7: * 이 파일이 정본이다. 각 스킬의 scripts/ 아래 사본은 scripts/sync-shared.sh 가 만든다.
+skills/issue-merge/scripts/issue-docs.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-merge/scripts/issue-media.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-merge/scripts/issue-media.mjs:7: * 이 파일이 정본이다. scripts/sync-shared.sh 로 각 스킬에 배포한다.
+skills/issue-merge/scripts/issue-phase-contract.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-merge/scripts/issue-phase-contract.mjs:7: * This file is canonical. Run scripts/sync-shared.sh after changing it.
+skills/issue-merge/scripts/issue-tracker.mjs:2:// canonical: tools/issue-tracker.mjs
+skills/issue-merge/scripts/issue-tracker.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-merge/scripts/issue-tracker.mjs:7: * 이 파일이 정본이다. 각 스킬의 scripts/ 아래 사본은 scripts/sync-shared.sh 가 만든다.
+skills/issue-start/scripts/issue-docs.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-start/scripts/issue-media.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-start/scripts/issue-media.mjs:7: * 이 파일이 정본이다. scripts/sync-shared.sh 로 각 스킬에 배포한다.
+skills/issue-start/scripts/issue-phase-contract.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-start/scripts/issue-phase-contract.mjs:7: * This file is canonical. Run scripts/sync-shared.sh after changing it.
+skills/issue-start/scripts/issue-tracker.mjs:2:// canonical: tools/issue-tracker.mjs
+skills/issue-start/scripts/issue-tracker.mjs:3:// resync   : sh scripts/sync-shared.sh
+skills/issue-start/scripts/issue-tracker.mjs:7: * 이 파일이 정본이다. 각 스킬의 scripts/ 아래 사본은 scripts/sync-shared.sh 가 만든다.
