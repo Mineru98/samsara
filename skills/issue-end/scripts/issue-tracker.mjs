@@ -516,10 +516,22 @@ function jiraTracker(cfg) {
       return r.ok ? normalize(r.json) : null;
     },
 
+    /**
+     * Jira 는 볼 권한이 없는 이슈에도 없는 이슈와 같은 404 를 준다.
+     * 그래서 404 는 프로젝트를 볼 수 있고 issue security level 이 보이지 않을 때만 missing 이다.
+     * 사용자가 속한 level 이 없는 security scheme 은 관리자 권한 없이 알 수 없어 missing 으로 남는다.
+     */
     issueLookup(number) {
-      const r = call('GET', `/issue/${key(number)}?fields=summary,description,status,labels`);
+      const k = key(number);
+      const r = call('GET', `/issue/${k}?fields=summary,description,status,labels`);
       if (r.ok) return { issue: normalize(r.json) };
-      return r.status === 404 ? { missing: true } : { error: `Jira 이슈 조회 실패 (HTTP ${r.status}): ${r.err ?? r.raw ?? ''}` };
+      if (r.status !== 404) return { error: `Jira 이슈 조회 실패 (HTTP ${r.status}): ${r.err ?? r.raw ?? ''}` };
+      const levels = call('GET', `/project/${k.replace(/-\d+$/, '')}/securitylevel`);
+      if (!levels.ok) {
+        return { error: `Jira 이슈 ${k} 조회 실패 (HTTP 404): 프로젝트 security level 조회도 실패해 없는 이슈인지 가를 수 없음 (HTTP ${levels.status}): ${levels.err ?? levels.raw ?? ''}` };
+      }
+      if (levels.json?.levels?.length) return { error: `Jira 이슈 ${k} 조회 실패 (HTTP 404): issue security level 로 숨겨진 이슈일 수 있음` };
+      return { missing: true };
     },
 
     issueList({ state = 'open', limit = 50, search } = {}) {
