@@ -40,7 +40,8 @@ const MARKABLE = DISPATCHED.slice(1);
  * blocked     MERGE 지만 같은 묶음 밖의 선행 이슈가 끝나지 않았다
  * ready       merge tab 에 넘길 수 있다
  * analyzing~awaiting-approval   --claim 으로 merge tab 에 넘긴 뒤 issue-merge 진행. mark 로 기록한다.
- *             release 전까지 다른 실행이 다시 넘기지 않는다(T25)
+ *             release 전까지 다른 실행이 다시 넘기지 않는다(T25). merge 가 실패·중단돼도 sync 는 claim 을 풀지 않고
+ *             awaiting-approval 로 둔다(merge tab 이 재승인으로 잇거나 release 한다)
  * merging·verifying·completed·recovery-required   Journal(pr-merge·issue-close)과 원격 상태에서 파생
  * failed      재시도 상한을 넘었다. 새 commit 이 와야 다시 판정한다. 재시도는 어느 대기 상태에서든 상한에 닿을 수 있다
  * cancelled   PR 이 닫혔거나 EXCLUDE 가 됐다
@@ -57,7 +58,7 @@ export const TRANSITIONS = Object.freeze({
   resolving: ['discovered', 'preflight', 'reviewing', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
   reviewing: ['discovered', 'preflight', 'resolving', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
   'awaiting-approval': ['discovered', 'preflight', 'resolving', 'reviewing', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
-  merging: ['discovered', 'verifying', 'failed', 'recovery-required', 'cancelled'],
+  merging: ['discovered', 'awaiting-approval', 'verifying', 'failed', 'recovery-required', 'cancelled'],
   verifying: ['completed', 'recovery-required'],
   'recovery-required': ['discovered', 'merging', 'verifying', 'completed', 'failed', 'cancelled'],
   completed: [],
@@ -132,6 +133,7 @@ function move(entry, status, reason = null) {
 
 /** 진행 중이던 항목을 다시 판정 대상으로 돌린다. 상한을 넘으면 failed 다. */
 function retry(entry, code) {
+  entry.claimed = false;
   entry.retryCount += 1;
   entry.lastError = code;
   if (entry.retryCount > MAX_RETRIES) move(entry, 'failed', `${code}: 재시도 ${MAX_RETRIES}회 초과`);
@@ -192,20 +194,28 @@ function deriveMerge(ctx, entry) {
     return true;
   }
   const live = readPr(ctx.root, entry.prNumber);
+  if (!live) {
+    ctx.errors.push({ pr: entry.prNumber, code: 'PR_STATE_UNAVAILABLE', detail: `journal ${op.status} 를 이어갈 PR 상태를 조회하지 못함` });
+    return true;
+  }
   if (['recovery-required', 'compensating'].includes(op.status)) {
     // Journal 은 복구를 기다려도 원격에서 merge 가 끝났으면 원격을 따른다(ADR-014).
-    if (live?.state === 'MERGED') move(entry, 'verifying', `journal ${op.status}, 원격 MERGED`);
+    if (live.state === 'MERGED') move(entry, 'verifying', `journal ${op.status}, 원격 MERGED`);
     else move(entry, 'recovery-required', op.errorCode);
     return true;
   }
-  if (!live) {
-    ctx.errors.push({ pr: entry.prNumber, code: 'PR_STATE_UNAVAILABLE', detail: `journal ${op.status} 를 이어갈 PR 상태를 조회하지 못함` });
+  const code = op.status === 'failed' ? (op.errorCode ?? 'MERGE_FAILED') : 'MERGE_INTERRUPTED';
+  if (live.state === 'OPEN' && entry.claimed) {
+    // 넘긴 항목은 merge tab 이 다시 승인받아 이어가거나 release 로 돌려준다. sync 가 claim 을 풀지 않는다.
+    // 이 작업은 release 가 정산하므로 여기서는 세지 않는다.
+    entry.lastError = code;
+    if (entry.status === 'merging') move(entry, 'awaiting-approval', `${code}: merge tab 이 이어가거나 release 한다`);
     return true;
   }
   entry.settledOperations = [...entry.settledOperations, op.operationId].slice(-HISTORY_LIMIT);
   if (live.state === 'MERGED') move(entry, 'verifying', `journal ${op.status}, 원격 MERGED`);
   else if (live.state === 'CLOSED') move(entry, 'cancelled', `journal ${op.status}, 원격 CLOSED`);
-  else retry(entry, op.status === 'failed' ? (op.errorCode ?? 'MERGE_FAILED') : 'MERGE_INTERRUPTED');
+  else retry(entry, code);
   return true;
 }
 
@@ -295,6 +305,8 @@ function reconcileOpen(ctx, entry, row) {
 
 function reconcileGone(ctx, entry) {
   if (['completed', 'cancelled'].includes(entry.status)) return;
+  const close = latest(ctx.ops, `issue-close:${entry.issueId}`);
+  if (entry.status === 'recovery-required' && ['recovery-required', 'compensating'].includes(close?.status)) return;
   if (deriveMerge(ctx, entry) && entry.status !== 'verifying') return;
   if (entry.status !== 'verifying') {
     const live = readPr(ctx.root, entry.prNumber);
@@ -396,6 +408,7 @@ export function syncSchedule(root, opts) {
       for (const n of readyIssues) {
         const entry = entries.find((e) => e.issueId === n && e.status === 'ready');
         move(entry, 'analyzing', 'claim');
+        entry.claimed = true;
         claimed.push(n);
       }
     }

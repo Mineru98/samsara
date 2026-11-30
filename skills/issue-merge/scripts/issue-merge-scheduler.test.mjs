@@ -323,9 +323,11 @@ test('merging 중 죽은 merge 는 실제 PR 상태를 보고 이어간다: 열�
   assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'merging');
   await kill(child);
 
-  const resumed = w.schedule(['--owned', '1']).json;
+  const resumed = w.schedule(['--owned', '1', '--claim']).json;
   const e = w.entry(resumed, 101);
-  assert.deepEqual([e.status, e.retryCount, e.lastError], ['ready', 1, 'MERGE_INTERRUPTED']);
+  assert.deepEqual([e.status, e.lastError, resumed.claimed], ['awaiting-approval', 'MERGE_INTERRUPTED', []], 'claim 은 sync 가 풀지 않는다');
+  assert.equal(w.exec(['schedule', 'release', '--base', 'main', '--owned', '1']).code, 0);
+  assert.deepEqual(w.entry(w.schedule(['--owned', '1']).json, 101).retryCount, 1);
   assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).retryCount, 1, '같은 Journal 작업은 한 번만 센다');
   assert.deepEqual(w.schedule(['--owned', '1', '--claim']).json.claimed, [1], '다시 merge 단계로 넘긴다');
 });
@@ -525,7 +527,10 @@ test('merging 중 새 commit 이 오면 끊긴 merge 를 정리한 뒤 새 head 
   w.save();
   assert.deepEqual([w.entry(w.schedule(['--owned', '1']).json, 101).status, w.entry(w.schedule(['--owned', '1']).json, 101).expectedHeadSha], ['merging', oldHead]);
   await kill(child);
-  const e = w.entry(w.schedule(['--owned', '1']).json, 101);
+  let e = w.entry(w.schedule(['--owned', '1']).json, 101);
+  assert.deepEqual([e.status, e.expectedHeadSha, e.approvalReference], ['awaiting-approval', w.head('feat/1-a'), null]);
+  w.exec(['schedule', 'release', '--base', 'main', '--owned', '1']);
+  e = w.entry(w.schedule(['--owned', '1']).json, 101);
   assert.deepEqual([e.status, e.expectedHeadSha, e.approvalReference], ['ready', w.head('feat/1-a'), null]);
 });
 
@@ -617,4 +622,28 @@ test('recovery-required 에서 재시도 상한에 닿아도 sync 가 멈추지 
   const r = w.schedule(['--owned', '1']);
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual([w.entry(r.json, 101).status, w.entry(r.json, 101).retryCount], ['failed', 4]);
+});
+
+test('merge tab 이 살아 있는 동안 merge 가 한 번 실패해도 같은 PR 을 다시 넘기지 않는다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1', '--claim']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'failed']);
+  const r = w.schedule(['--owned', '1', '--claim']).json;
+  assert.deepEqual([w.entry(r, 101).status, r.claimed], ['analyzing', []]);
+  assert.equal(w.exec(['schedule', 'mark', '--base', 'main', '--pr', '101', '--status', 'awaiting-approval']).code, 0);
+  assert.equal(w.exec(['schedule', 'release', '--base', 'main', '--pr', '101']).code, 0);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).retryCount, 1);
+});
+
+test('recovery 를 기다리는 merge 의 PR 조회가 실패하면 상태를 바꾸지 않고 오류로 남긴다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'recovery-required']);
+  w.state.fail = { 'pr view': 'HTTP 502' };
+  w.save();
+  const r = w.schedule(['--owned', '1']);
+  assert.equal(r.code, 2);
+  assert.deepEqual([w.entry(r.json, 101).status, r.json.errors[0].code], ['ready', 'PR_STATE_UNAVAILABLE']);
 });
