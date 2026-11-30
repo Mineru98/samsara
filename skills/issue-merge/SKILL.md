@@ -166,7 +166,7 @@ claude  agents/shikamaru-merge-analyst.md   (model: opus)
         agents/yamato-merge-resolver.md     (지침 원본. 모델은 아래 사다리가 정한다)
         agents/itachi-merge-critic.md       (model: opus)
 codex   agents/shikamaru-merge-analyst.toml (model = "gpt-6.1-terra", effort = "medium")
-        agents/yamato-merge-resolver.toml   (model 없음. 아래 사다리가 정한다)
+        agents/yamato-merge-resolver.toml   (model = "gpt-6.1-sol", effort = "medium". 사다리 1단계를 적은 기본값. 실행 모델은 아래 사다리가 정한다)
         agents/itachi-merge-critic.toml     (model = "gpt-6.1-sol", effort = "high")
 ```
 
