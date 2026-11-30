@@ -670,3 +670,31 @@ test('claim 된 항목이 복구·취소를 거치면 claim 이 풀려 다시 �
   const r = w.schedule(['--owned', '1', '--claim']).json;
   assert.deepEqual([w.entry(r, 101).status, r.claimed], ['blocked', []], '다시 열린 PR 은 남은 claim 없이 다시 판정한다');
 });
+
+test('지난 회차의 close 기록은 새로 merge 된 PR 을 완료로 만들지 않는다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'completed']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'completed']);
+  w.state.prState[101] = 'MERGED';
+  w.save();
+  const r = w.schedule(['--owned', '1']).json;
+  assert.deepEqual([w.entry(r, 101).status, r.resume.map((x) => x.next)], ['verifying', ['issue-merge close --issue 1']]);
+});
+
+test('release 는 merge 가 아직 도는 항목을 busy 로 알리고, 끝난 뒤에는 되돌린다', async (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1', '--claim']);
+  const child = await hangingExecutor(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' });
+  t.after(() => child.exitCode === null && child.kill('SIGKILL'));
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'merging');
+  let out = w.exec(['schedule', 'release', '--base', 'main', '--owned', '1']).json;
+  assert.deepEqual([out.released.length, out.busy.map((e) => e.pr)], [0, [101]]);
+  await kill(child);
+  out = w.exec(['schedule', 'release', '--base', 'main', '--owned', '1']).json;
+  assert.deepEqual([out.released.map((e) => e.pr), out.busy], [[101], []]);
+  const e = w.entry(w.schedule(['--owned', '1']).json, 101);
+  assert.deepEqual([e.status, e.retryCount], ['ready', 1]);
+});

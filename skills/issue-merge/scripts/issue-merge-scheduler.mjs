@@ -167,6 +167,16 @@ function newEntry(store, row) {
 
 const latest = (ops, key) => ops.filter((op) => op.idempotencyKey === key).at(-1) ?? null;
 
+/**
+ * 이 PR 의 merge 뒤에 시작한 issue-close 작업. 키가 이슈 번호뿐이라 이슈를 다시 열고 새 PR 을 merge 하면
+ * 지난 회차의 close 가 남아 있다. 같은 브랜치이고 이 head 의 merge 작업보다 늦게 시작한 것만 본다.
+ */
+function closeOperation(ctx, entry) {
+  const merge = latest(ctx.ops, `pr-merge:${entry.prNumber}:${entry.expectedHeadSha}`);
+  return ctx.ops.filter((op) => op.idempotencyKey === `issue-close:${entry.issueId}` && op.branch === entry.branch
+    && (!merge || op.startedAt >= merge.startedAt)).at(-1) ?? null;
+}
+
 /** 그 이슈 lock 을 지금 누가 쥐고 있는지. 쥔 프로세스가 죽었으면 lock 을 회수하고 false 다. */
 function executorAlive(root, issueId) {
   try {
@@ -222,7 +232,7 @@ function deriveMerge(ctx, entry) {
 
 /** merge 된 PR 의 이슈 close 를 확인한다. close 가 끊겼으면 이어서 할 명령을 resume 에 남긴다. */
 function deriveVerify(ctx, entry) {
-  const op = latest(ctx.ops, `issue-close:${entry.issueId}`);
+  const op = closeOperation(ctx, entry);
   if (ctx.issueStates.get(entry.issueId) === 'CLOSED' || op?.status === 'completed') {
     move(entry, 'completed', op?.status === 'completed' ? 'issue-close completed' : '이슈 CLOSED');
     return;
@@ -306,7 +316,7 @@ function reconcileOpen(ctx, entry, row) {
 
 function reconcileGone(ctx, entry) {
   if (['completed', 'cancelled'].includes(entry.status)) return;
-  const close = latest(ctx.ops, `issue-close:${entry.issueId}`);
+  const close = closeOperation(ctx, entry);
   if (entry.status === 'recovery-required' && ['recovery-required', 'compensating'].includes(close?.status)) return;
   if (deriveMerge(ctx, entry) && entry.status !== 'verifying') return;
   if (entry.status !== 'verifying') {
@@ -460,9 +470,13 @@ export function markEntry(root, { base, pr, status }) {
 export function releaseEntries(root, { base, pr, owned = [] }) {
   if (!pr && !owned.length) throw new SchedulerError('USAGE', '--pr <n> 또는 --owned <N>... 가 필요합니다. 다른 오케스트레이터가 넘긴 항목은 되돌리지 않습니다.');
   return withStore(root, base, (store) => {
-    const targets = pr ? [entryFor(store, pr)] : Object.values(store.entries).filter((e) => DISPATCHED.includes(e.status) && owned.includes(e.issueId));
+    const claimed = (e) => DISPATCHED.includes(e.status) || (e.status === 'merging' && e.claimed);
+    const picked = pr ? [entryFor(store, pr)] : Object.values(store.entries).filter((e) => claimed(e) && owned.includes(e.issueId));
+    // merge 실행 프로세스가 아직 살아 있으면 되돌리지 않는다. busy 로 알려 잠시 뒤 다시 release 하게 한다.
+    const busy = picked.filter((e) => e.status === 'merging' && executorAlive(root, e.issueId));
+    const targets = picked.filter((e) => !busy.includes(e));
     for (const entry of targets) {
-      if (!DISPATCHED.includes(entry.status)) throw new SchedulerError('SCHEDULER_INVALID_TRANSITION', `PR #${entry.prNumber} 가 ${entry.status} 라 release 하지 않는다`);
+      if (!claimed(entry)) throw new SchedulerError('SCHEDULER_INVALID_TRANSITION', `PR #${entry.prNumber} 가 ${entry.status} 라 release 하지 않는다`);
       // merge tab 이 남긴 같은 head 의 실패 작업은 이 release 로 셌다. 다음 sync 가 다시 세지 않는다.
       // 실행 중으로 남았지만 실행 프로세스가 죽은 작업도 같다. 원격 merge 여부는 다음 sync 가 원격에서 다시 본다.
       const done = listOperations(root).map((x) => x.record)
@@ -473,7 +487,7 @@ export function releaseEntries(root, { base, pr, owned = [] }) {
       entry.settledOperations = [...new Set([...entry.settledOperations, ...done])].slice(-HISTORY_LIMIT);
       retry(entry, 'DISPATCH_RELEASED');
     }
-    return { released: targets.map(summary) };
+    return { released: targets.map(summary), busy: busy.map(summary) };
   });
 }
 
