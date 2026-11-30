@@ -28,6 +28,7 @@
 - `skills/{issue-create,issue-start,issue-end,issue-merge}/scripts/issue-ontology.mjs`. 스크립트 기준 island, 검증기를 못 쓰면 `ok:false`. 4사본은 같은 내용입니다.
 - `skills/issue-end/scripts/issue-end.mjs`. `ontology-guard` 와 `issue-end.pr` phase 의 건너뛰기를 지우고 guard 함수 하나로 합쳤습니다. `--skip-ok` 와 `ONTOLOGY_SKIPPED=1` 은 없어졌습니다. 증거 규칙은 issue-merge 와 같게 맞췄습니다(before·after 둘 다, 또는 둘 다 없고 `comment.md`).
 - `tools/issue-ontology/ontology.test.mjs`. skip 을 기대하던 테스트를 막힘 기대로 바꿨고 3건을 추가했습니다.
+- `skills/issue-end/references/report-and-pr.md`. PR 직전 guard 설명이 "island 가 없으면 skip" 으로 남아 있어 fail-closed 동작과 증거 규칙에 맞게 고쳤습니다.
 - `skills/*/contracts/issue-phase-capability-bundle-v1.json`. 바뀐 스크립트에 맞춰 closure 를 다시 만들었습니다.
 - `docs/architecture/0.4.0/adr/ADR-018-ontology-guard-fail-closed.md`. #194 의 `11-adr.md` 가 아직 main 에 없어서 충돌을 피하려고 별도 파일로 두었습니다.
 
@@ -43,7 +44,7 @@
 ## 검증
 
 - 테스트가 동작을 잡는지 변이로 확인했습니다. guard 를 다시 통과로 되돌리면 2건, island 를 cwd 기준으로 되돌리면 2건, end 증거 규칙을 옛 규칙으로 되돌리면 1건이 실패합니다.
-- 코드 리뷰(`issue-review`, 구현과 분리된 에이전트) 2회. 1차의 high 1건(문서 이슈 PR 이 end guard 에 막힘)과 low 2건(`type: "constructor"` 가 통과, create guard 테스트 누락)을 `dc30dc5` 에서 고쳤습니다. 2차는 critical 0 / high 0 / medium 1 / low 4 입니다.
+- 코드 리뷰(`issue-review`, 구현과 분리된 에이전트) 2회. 1차의 high 1건(문서 이슈 PR 이 end guard 에 막힘)과 low 2건(`type: "constructor"` 가 통과, create guard 테스트 누락)을 `dc30dc5` 에서 고쳤습니다. 2차는 critical 0 / high 0 / medium 1 / low 4 입니다. 그 뒤 `4be80dd` 는 문서(`.md`) 한 개만 바꿨고 ocr 기준 리뷰 대상 파일이 0개라, 2차 결과를 그 커밋 기준으로 다시 기록했습니다.
 
 ## 남은 이슈
 
