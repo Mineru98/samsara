@@ -72,6 +72,8 @@ Worktrunk `copy-ignored` 는 쓰지 않는다. 복사 범위를 실측하지 않
 - 원본 체크아웃에서 그 경로가 git 무시 대상이어야 한다. 추적 파일이면 `CACHE_DENIED`.
 - 금지 이름은 승인 단계와 복사 중 모든 깊이에서 뺀다: `.issue`, `.git`, `.env`, `.env.*`, `.npmrc`, `.netrc`, `.pypirc`, `.git-credentials`, `.ssh`, `.aws`, `.gnupg`, `.docker`, `.kube`, `.claude`, `.codex`, `.omc`, `credentials(.json)`, `auth.json`, `*.pem|key|p12|pfx|jks|keystore`, `id_rsa*`·`id_dsa*`·`id_ecdsa*`·`id_ed25519*`. 이슈 메타데이터, 다른 워크트리 증거, 복구 데이터(`.issue`), 인증 상태, 에이전트 세션이 여기에 든다.
 - 워크트리에 같은 경로가 있으면 건드리지 않는다(`skipped-exists`). 파일 단위 복사도 `COPYFILE_EXCL` 이다.
+- 워크트리 쪽 대상의 가장 가까운 기존 조상을 실제 경로로 풀어 워크트리 밖이면 쓰지 않는다(`target-outside`). 워크트리 안 링크를 따라 밖에 쓰지 않기 위해서다.
+- 복사가 중간에 실패하면 이 호출이 만든 대상을 지우고 `CACHE_FAILED` 로 닫는다. 준비 중 다른 예외는 `SETUP_ERROR` 로 닫아 기록이 `running` 으로 남지 않는다.
 - 심볼릭 링크는 복사 대상 안을 가리키는 상대 링크만 옮긴다. 원본 체크아웃을 가리키는 링크를 옮기면 워크트리의 수정이 원본으로 새므로 건너뛴다(`linksSkipped`).
 - 파일은 `COPYFILE_FICLONE` 으로 복제를 먼저 시도한다. copy-on-write 를 지원하지 않는 파일시스템에서는 Node 가 일반 복사로 바꾼다. 그때 저장 공간 비용은 결과의 `bytes` 그대로다(파일 수·바이트를 출력한다).
 
@@ -82,7 +84,7 @@ Worktrunk `copy-ignored` 는 쓰지 않는다. 복사 범위를 실측하지 않
 - 포트: 이슈 번호 해시로 시작 위치만 정한다. 같은 저장소 다른 워크트리의 `environment.json` 이 쥔 포트를 건너뛰고, `127.0.0.1` 에 실제로 bind 해 비어 있는 포트를 고른다. hook 에 `SAMSARA_ENV_PORT` 로 준다. bind 확인과 서버 기동 사이의 경쟁은 막지 못한다.
 - 프로세스: hook 이 띄운 그룹은 setup 이 끝날 때 비어 있어야 한다. 정리는 SAMSARA 가 띄운 그룹 id 하나에만 신호를 보낸다.
 - DB·컨테이너: SAMSARA 는 할당하지 않는다. hook 이 `SAMSARA_ENV_ID` 로 이름을 나눠 만들고, 정리 책임도 hook 쪽이다.
-- `environment <n> --teardown` 은 기록이 `copied` 로 남긴 cache 경로와 포트 기록만 되돌린다. 원본 체크아웃과 setup 전부터 있던 파일은 그대로다.
+- `environment <n> --teardown` 은 기록이 `copied` 로 남긴 cache 경로와 포트 기록만 되돌린다. 지우기 전에 그 경로가 승인 규칙을 통과하고 워크트리 안인지 다시 본다(기록 파일은 무시 대상이라 손으로 바뀔 수 있다). 원본 체크아웃과 setup 전부터 있던 파일은 그대로다.
 
 ## 7. Worktrunk hook 을 꺼도 남는 외부 실행 (설계 15.3, T63)
 

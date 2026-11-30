@@ -287,6 +287,8 @@ node <skill>/scripts/issue-start.mjs environment <n> --teardown  # 이 준비가
 | `HOOK_FAILED` | 승인된 hook 이 0 이 아닌 exit·시간 초과·백그라운드 잔류로 끝났다. 로그는 `.issue/<n>/environment/*.log` (secret 가림) |
 | `HOOK_CONFIG_UNSUPPORTED` | `pre-start` 를 해석할 수 없다(배열, 여러 줄 문자열, `{{ }}` 템플릿) |
 | `CACHE_DENIED` | 승인된 cache 경로가 추적 파일이거나 무시 대상이 아니다 |
+| `CACHE_FAILED` | cache 복사가 중간에 실패했다(권한·공간 등). 반쯤 복사한 경로는 지웠다 |
+| `SETUP_ERROR` | 준비 중 예상하지 못한 오류(깨진 승인 기록 등). `environment.json` 의 `errorSummary` 를 본다 |
 | `SOURCE_TREE_CHANGED` | 준비 전후로 추적 소스 트리가 깨끗하지 않다(native git hook·filter 가 바꾼 경우 포함) |
 
 exit 9 이면 AskUserQuestion 으로 묻는다. `HOOK_NOT_APPROVED` 면 hook 명령을 그대로 보여 준다.

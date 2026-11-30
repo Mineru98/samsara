@@ -295,6 +295,65 @@ test('T49 cache 는 승인된 무시 경로만 복사하고 .issue·secret·밖�
   assert.equal(readFileSync(path.join(f.worktree, 'node_modules', '.bin', 'pkg'), 'utf8'), 'module.exports = 1;\n');
 });
 
+test('T49 워크트리 안 링크가 밖을 가리키면 cache 를 그 너머에 쓰지 않는다', async (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.main, 'node_modules', 'sub'), { recursive: true });
+  writeFileSync(path.join(f.main, 'node_modules', 'sub', 'a'), '1');
+  const outside = path.join(f.dir, 'outside');
+  mkdirSync(outside);
+  symlinkSync(outside, path.join(f.worktree, 'node_modules'));
+  writeFileSync(path.join(f.main, '.git', 'info', 'exclude'), 'node_modules\n');
+  env.approveCache(f.worktree, 'node_modules/sub');
+  const record = await f.setup(OFF);
+  assert.deepEqual([record.cache[0].outcome, record.cache[0].reason, record.errorCode], ['denied', 'target-outside', 'CACHE_DENIED']);
+  assert.deepEqual(readdirSync(outside), []);
+});
+
+test('cache 복사가 중간에 실패하면 반쯤 복사한 것을 지우고 CACHE_FAILED 로 닫는다', async (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.main, 'node_modules'));
+  writeFileSync(path.join(f.main, 'node_modules', 'a'), '1');
+  writeFileSync(path.join(f.main, 'node_modules', 'b'), '2', { mode: 0o000 });
+  env.approveCache(f.worktree, 'node_modules');
+  const record = await f.setup(OFF);
+  assert.deepEqual([record.status, record.errorCode, record.cache[0].outcome], ['failed', 'CACHE_FAILED', 'failed']);
+  assert.equal(existsSync(path.join(f.worktree, 'node_modules')), false);
+});
+
+test('준비 중 예외가 나도 기록을 running 으로 두지 않고 SETUP_ERROR 로 닫는다', async (t) => {
+  const f = fixture(t);
+  mkdirSync(path.dirname(env.approvalsPath(f.worktree)), { recursive: true });
+  writeFileSync(env.approvalsPath(f.worktree), '{broken');
+  const record = await f.setup();
+  assert.deepEqual([record.status, record.errorCode], ['failed', 'SETUP_ERROR']);
+  assert.equal(env.readEnvironment(f.worktree, 7).status, 'failed');
+});
+
+test('승인 기록의 timeout 을 손으로 범위 밖으로 바꾸면 승인으로 보지 않는다', async (t) => {
+  const marker = path.join(sandbox, `tamper-${process.pid}`);
+  const f = fixture(t, { hooks: `pre-start = "touch ${marker}"\n` });
+  approve(f);
+  const file = env.approvalsPath(f.worktree);
+  const approvals = JSON.parse(readFileSync(file, 'utf8'));
+  approvals.hooks[0].timeoutMs = 2 ** 31;
+  writeFileSync(file, JSON.stringify(approvals));
+  assert.equal((await f.setup()).errorCode, 'HOOK_NOT_APPROVED');
+  assert.equal(existsSync(marker), false);
+});
+
+test('teardown 은 손으로 바뀐 기록의 경로가 승인 규칙·워크트리 밖이면 지우지 않는다', (t) => {
+  const f = fixture(t);
+  const victim = path.join(f.dir, 'victim');
+  mkdirSync(victim);
+  writeFileSync(env.environmentPath(f.worktree, 7), JSON.stringify({
+    version: 1, status: 'completed', cache: [{ path: '../victim', outcome: 'copied' }, { path: '.issue', outcome: 'copied' }], resources: { port: null },
+  }));
+  const down = env.teardownEnvironment({ worktree: f.worktree, issue: 7 });
+  assert.deepEqual(down.removed, []);
+  assert.equal(existsSync(victim), true);
+  assert.equal(existsSync(path.join(f.worktree, '.issue', '7')), true);
+});
+
 test('teardown 은 이 setup 이 복사한 cache 와 포트 기록만 되돌린다', async (t) => {
   const f = fixture(t, { hooks: 'pre-start = "true"\n' });
   mkdirSync(path.join(f.main, 'node_modules'));

@@ -135,7 +135,7 @@ function updateApprovals(cwd, apply) {
 
 /** hook 하나를 지금 명령 그대로 승인한다. 같은 종류·이름의 이전 승인은 바뀐다. */
 export function approveHook(cwd, hook, { timeoutMs = DEFAULT_HOOK_TIMEOUT_MS, now = new Date() } = {}) {
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_HOOK_TIMEOUT_MS) {
+  if (!validTimeout(timeoutMs)) {
     throw new Error(`timeout 은 1ms~${MAX_HOOK_TIMEOUT_MS}ms 사이 정수여야 한다: ${timeoutMs}`);
   }
   const record = {
@@ -159,8 +159,11 @@ export function approveCache(cwd, relPath, { now = new Date() } = {}) {
   return record;
 }
 
+const validTimeout = (ms) => Number.isSafeInteger(ms) && ms > 0 && ms <= MAX_HOOK_TIMEOUT_MS;
+
+/** 기록 파일을 손으로 고쳐 timeout 이 범위를 벗어나면 승인으로 보지 않는다. */
 const approvalFor = (approvals, hook) => approvals.hooks.find((a) => a.type === hook.type
-  && a.name === hook.name && a.commandSha256 === hook.commandSha256);
+  && a.name === hook.name && a.commandSha256 === hook.commandSha256 && validTimeout(a.timeoutMs));
 
 /* -------------------------------------------------------------- hook runner */
 
@@ -252,12 +255,12 @@ export async function runHookCommand(command, { cwd, env, timeoutMs, logFile, gr
     else if (exitCode !== 0) reason = 'exit-code';
   }
   clearTimeout(timer);
-  for (const name of signals) process.removeListener(name, onSignal);
   if (reason && child.pid) {
     killGroup(child.pid, 'SIGTERM');
     await delay(200);
     killGroup(child.pid, 'SIGKILL');
   }
+  for (const name of signals) process.removeListener(name, onSignal);
   child.stdout.destroy();
   child.stderr.destroy();
   const durationMs = Date.now() - started;
@@ -344,6 +347,7 @@ export function copyCacheEntry({ source, worktree, relPath }) {
   if (git(['check-ignore', '-q', '--', probe], { cwd: source }).code !== 0) return { path: entry, outcome: 'denied', reason: 'tracked-or-not-ignored' };
   if (fs.lstatSync(to, { throwIfNoEntry: false })) return { path: entry, outcome: 'skipped-exists' };
   if (!inside(fs.realpathSync(source), fs.realpathSync(from))) return { path: entry, outcome: 'denied', reason: 'outside' };
+  if (!targetInside(worktree, to)) return { path: entry, outcome: 'denied', reason: 'target-outside' };
 
   const stats = { files: 0, bytes: 0, denied: 0, linksSkipped: 0 };
   const copy = (src, dst, top) => {
@@ -369,8 +373,21 @@ export function copyCacheEntry({ source, worktree, relPath }) {
     }
   };
   fs.mkdirSync(path.dirname(to), { recursive: true });
-  copy(from, to, from);
+  try {
+    copy(from, to, from);
+  } catch (error) {
+    // to 는 복사 전에 없었으므로 이 호출이 만든 것이다. 반쯤 복사된 채 남기면 다음 실행이 skipped-exists 로 넘긴다.
+    fs.rmSync(to, { recursive: true, force: true });
+    return { path: entry, outcome: 'failed', reason: error.code ?? error.message };
+  }
   return { path: entry, outcome: 'copied', ...stats };
+}
+
+/** target 의 가장 가까운 기존 조상을 실제 경로로 풀어 워크트리 안인지 본다. 워크트리 안의 링크가 밖을 가리키면 false. */
+function targetInside(worktree, target) {
+  let existing = target;
+  while (!fs.lstatSync(existing, { throwIfNoEntry: false }) && path.dirname(existing) !== existing) existing = path.dirname(existing);
+  return inside(fs.realpathSync(worktree), fs.realpathSync(existing));
 }
 
 /* -------------------------------------------------------------------- ports */
@@ -479,29 +496,37 @@ export async function setupEnvironment({ worktree, issue, source, settings, env 
     return record;
   };
   writeJsonAtomic(file, record);
-
-  const before = sourceTreeState(worktree);
-  if (!before || before.status !== '') return finish('SOURCE_TREE_CHANGED', { integrity: { before, after: null } });
-
-  const approvals = readApprovals(worktree);
-  record.cache = approvals.cache.map(({ path: relPath }) => {
-    const result = copyCacheEntry({ source, worktree, relPath });
-    return result.outcome === 'skipped-exists' && ownedBefore.has(result.path) ? ownedBefore.get(result.path) : result;
-  });
-  if (record.cache.some((c) => c.outcome === 'denied')) return finish('CACHE_DENIED');
-
-  if (settings.hooksEnabled) {
-    record.resources.port = await allocatePort({ worktree, issue });
-    const extraEnv = record.resources.port ? { SAMSARA_ENV_PORT: String(record.resources.port) } : {};
-    writeJsonAtomic(file, record);
-    const run = await runApprovedHooks({ worktree, issue, env, approvals, extraEnv });
-    record.hooks = run.hooks;
-    if (run.errorCode) return finish(run.errorCode);
+  try {
+    return await prepare();
+  } catch (error) {
+    return finish('SETUP_ERROR', { errorSummary: error.message });
   }
 
-  const after = sourceTreeState(worktree);
-  const intact = after && after.head === before.head && after.status === before.status;
-  return finish(intact ? null : 'SOURCE_TREE_CHANGED', { integrity: { before, after } });
+  async function prepare() {
+    const before = sourceTreeState(worktree);
+    if (!before || before.status !== '') return finish('SOURCE_TREE_CHANGED', { integrity: { before, after: null } });
+
+    const approvals = readApprovals(worktree);
+    record.cache = approvals.cache.map(({ path: relPath }) => {
+      const result = copyCacheEntry({ source, worktree, relPath });
+      return result.outcome === 'skipped-exists' && ownedBefore.has(result.path) ? ownedBefore.get(result.path) : result;
+    });
+    if (record.cache.some((c) => c.outcome === 'denied')) return finish('CACHE_DENIED');
+    if (record.cache.some((c) => c.outcome === 'failed')) return finish('CACHE_FAILED');
+
+    if (settings.hooksEnabled) {
+      record.resources.port = await allocatePort({ worktree, issue });
+      const extraEnv = record.resources.port ? { SAMSARA_ENV_PORT: String(record.resources.port) } : {};
+      writeJsonAtomic(file, record);
+      const run = await runApprovedHooks({ worktree, issue, env, approvals, extraEnv });
+      record.hooks = run.hooks;
+      if (run.errorCode) return finish(run.errorCode);
+    }
+
+    const after = sourceTreeState(worktree);
+    const intact = after && after.head === before.head && after.status === before.status;
+    return finish(intact ? null : 'SOURCE_TREE_CHANGED', { integrity: { before, after } });
+  }
 }
 
 /**
@@ -515,7 +540,10 @@ export function teardownEnvironment({ worktree, issue, now = () => new Date() })
   const removed = [];
   for (const entry of record.cache) {
     if (entry.outcome !== 'copied') continue;
-    fs.rmSync(path.join(worktree, entry.path), { recursive: true, force: true });
+    const target = path.join(worktree, entry.path);
+    // 기록 파일은 무시 대상이라 손으로 바뀔 수 있다. 승인 규칙과 워크트리 경계를 다시 확인한 경로만 지운다.
+    if (cacheEntryProblem(entry.path) || !targetInside(worktree, path.dirname(target))) continue;
+    fs.rmSync(target, { recursive: true, force: true });
     removed.push(entry.path);
   }
   const next = {
