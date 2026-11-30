@@ -303,7 +303,7 @@ function cmdPreflight(args) {
     const fb = preflightViaWorktree(root, oid.onto, oid.branch);
     console.log(JSON.stringify({
       branch: args.branch, onto, ...fb, commit: null, via: 'worktree',
-      mergeTreeError: r.err || r.out || null,
+      mergeTreeError: redact(r.err || r.out || null),
       report: conflictReport(root, oid, { ...fb, via: 'worktree' }, cumulative),
     }, null, 2));
     if (!fb.clean) process.exitCode = 1;
@@ -1031,7 +1031,10 @@ function cmdCleanup(args) {
       approvalId: approval.record?.approvalId ?? null, rejected: approval.rejected, ...outcome.facts,
     });
   }
-  console.log(JSON.stringify(redact({ ...outcome.result, approvalId: approval.record?.approvalId ?? null }), null, 2));
+  const { reason, remoteBranchReason } = outcome.result;
+  console.log(JSON.stringify({
+    ...outcome.result, reason: redact(reason), remoteBranchReason: redact(remoteBranchReason), approvalId: approval.record?.approvalId ?? null,
+  }, null, 2));
 }
 
 /** 증거가 의존하는 ref 중 지금 있는 것. 로컬 `evidence/issue-<n>` 과 원격의 같은 브랜치, 그리고 넘겨받은 원격 브랜치. */
