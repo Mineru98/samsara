@@ -1,0 +1,56 @@
+✖ #286 저장소 밖 기존 워크트리를 재사용하면 요청한 저장소 안 경로로 안전장치를 판정하지 않는다 (186.430905ms)
+✖ #286 저장소 안 기존 워크트리를 재사용하면 요청 경로가 밖이어도 안전장치를 건다 (199.92223ms)
+✔ 원격에 닿지 않으면 로컬 브랜치만 경고와 함께 만들고 나머지 모드는 FETCH_FAILED 다 (67.80546ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 422.140878
+
+✖ failing tests:
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:283:1
+✖ #286 저장소 밖 기존 워크트리를 재사용하면 요청한 저장소 안 경로로 안전장치를 판정하지 않는다 (186.430905ms)
+  AssertionError [ERR_ASSERTION]: ! 설정(layout=sibling)과 다른 경로를 강제합니다: /tmp/issue-start-worktree-NdmVL5/repo/inside
+  ERROR: 저장소 안 워크트리인데 inside/.git 가 무시되지 않습니다.
+    저장소 안이면 .issue/ 아래 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:290:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-start/scripts/issue-start-worktree.test.mjs:296:1
+✖ #286 저장소 안 기존 워크트리를 재사용하면 요청 경로가 밖이어도 안전장치를 건다 (199.92223ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(readFileSync(path.join(f.repo, '.gitignore'), 'utf8').includes(IGNORE_MARKER))
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-286/skills/issue-start/scripts/issue-start-worktree.test.mjs:306:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
