@@ -72,7 +72,7 @@ function has(cmd) {
 
 /* --------------------------------------------------------------- settings */
 
-/** gh-setup 이 쓰는 키. 나머지(issue-* 의 worktree·provider·merge 등)는 넘기지 않아 lock 안에서 읽은 최신 값이 남는다. */
+/** gh-setup 이 쓰는 키. 이 키들은 통째로 바꾸고, 나머지(issue-* 의 worktree·provider·merge 등)는 lock 안에서 읽은 최신 값을 남긴다. */
 const OWNED_KEYS = ['version', 'platform', 'runtime', 'terminals', 'downloaders', 'packageManagers', 'gh'];
 
 /** 구 경로의 설정을 새 경로로 복사한다. 원본은 지우지 않는다. */
@@ -91,7 +91,7 @@ function readSettings() {
 
 function writeSettings(settings) {
   const patch = Object.fromEntries(OWNED_KEYS.filter((key) => key in settings).map((key) => [key, settings[key]]));
-  return Object.assign(settings, updateSettingsFile(SETTINGS_PATH, patch, [{ scope: 'global-user-settings' }]));
+  return Object.assign(settings, updateSettingsFile(SETTINGS_PATH, (current) => ({ ...current, ...patch }), [{ scope: 'global-user-settings' }]));
 }
 
 /** 기존 순서를 보존하고, 감지값 중 없는 것만 뒤에 덧붙인다. */

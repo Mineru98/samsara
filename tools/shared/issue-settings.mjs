@@ -50,6 +50,7 @@ export function mergeSettings(base, patch) {
 
 /**
  * lock 을 잡고 file 의 현재 내용에 patch 를 중첩 병합해 원자적으로 저장한다.
+ * patch 가 함수면 병합 대신 (현재 설정) => 다음 설정 으로 쓴다. 자기 키를 통째로 바꿀 때 쓴다.
  * locks·lockOpts 는 withLocks 에 그대로 넘긴다. 저장한 전체 설정을 돌려준다.
  */
 export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
@@ -61,7 +62,7 @@ export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
         `schemaVersion ${version} 은 이 플러그인(${SETTINGS_SCHEMA_VERSION})보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.`);
     }
     const next = {
-      ...mergeSettings(migrate(current, file), patch),
+      ...(typeof patch === 'function' ? patch(migrate(current, file)) : mergeSettings(migrate(current, file), patch)),
       schemaVersion: SETTINGS_SCHEMA_VERSION,
       updatedAt: new Date().toISOString(),
     };

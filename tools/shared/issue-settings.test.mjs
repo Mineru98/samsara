@@ -68,6 +68,15 @@ test('배열·원시값·null 은 병합하지 않고 바꾼다', (t) => {
   assert.equal(after.note, 'x');
 });
 
+test('patch 가 함수면 병합하지 않고 그 결과로 바꾼다', (t) => {
+  const s = sandbox(t);
+  put(s.user, { gh: { installed: true, attachExtension: true }, worktree: { layout: 'sibling' } });
+  updateSettingsFile(s.user, (current) => ({ ...current, gh: { installed: false } }), ...s.userLock);
+  const after = json(s.user);
+  assert.deepEqual(after.gh, { installed: false });
+  assert.deepEqual(after.worktree, { layout: 'sibling' });
+});
+
 test('T51 여러 프로세스가 병렬로 서로 다른 키를 N 회 써도 모든 값이 남는다', async (t) => {
   const s = sandbox(t);
   const writers = 6;

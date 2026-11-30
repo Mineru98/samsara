@@ -52,6 +52,19 @@ test('gh-env.mjs detect 는 issue-* 키를 남기고, issue-common 쓰기는 gh-
   assert.equal(afterIssue.worktree.layout, 'children');
 });
 
+test('gh-env.mjs 는 자기 키(gh 등)를 통째로 바꿔 이전 값이 섞이지 않는다', (t) => {
+  const s = sandbox(t);
+  const bin = path.join(s.dir, 'bin');
+  fs.mkdirSync(bin);
+  fs.symlinkSync(process.execPath, path.join(bin, 'node'));
+  fs.writeFileSync(s.file, JSON.stringify({ ...ISSUE_KEYS, gh: { installed: true, version: '2.0.0', attachExtension: true, stale: 1 } }));
+  const r = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), 'status'], { env: { ...s.env, PATH: bin }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const after = json(s.file);
+  assert.deepEqual(after.gh, { installed: false, version: null, authenticated: false, account: null, attachExtension: false });
+  assert.deepEqual(issueKeysOf(after), ISSUE_KEYS);
+});
+
 test('gh-env.mjs 는 손상된 설정을 새로 만들지 않고 오류로 멈춘다', (t) => {
   const s = sandbox(t);
   const broken = '{"worktree":{"layout":"sib';
