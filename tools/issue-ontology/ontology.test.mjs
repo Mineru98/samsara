@@ -122,10 +122,11 @@ function verdicts({ run }) {
   assert.equal(context.status, 0, context.stderr);
   const guard = run('issue-end', ['ontology-guard']);
   const merge = run('issue-merge', ['merge', '--pr', '42', '--head', HEAD]);
+  if (merge.status !== 0) assert.match(merge.stderr, /merge 온톨로지 guard 실패/);
   return {
     context: JSON.parse(context.stdout).evidenceComplete,
     endGuard: guard.status === 0,
-    mergeGuard: !/merge 온톨로지 guard 실패/.test(merge.stderr),
+    mergeGuard: merge.status === 0,
   };
 }
 
