@@ -1,59 +1,46 @@
 ## 작업 요약
 
-세션을 시작할 때 플러그인 hook 이 git·node·gh·gh-attach·herdr·ocr·wt 의 설치 여부와 버전을 한 번에 점검하고, 결과를 `~/.issue/settings.json` 의 `cli` 키에 기록합니다.
-모두 정상이면 아무것도 출력하지 않습니다. 문제가 있으면 OS 에 맞는 설치·업데이트 명령만 보여 주고, 설치는 실행하지 않습니다.
-Claude Code·Codex·Grok Build 는 모두 플러그인 루트의 `hooks/hooks.json` 을 읽으므로 같은 스크립트를 연결했습니다.
+[오케스트레이터 검토](https://github.com/Mineru98/samsara/issues/195#issuecomment-7284687702)에서 지적한 Grok Build 표시 문제를 보완했습니다.
+Grok 은 SessionStart hook 의 표준 출력을 버리지만, 실패한 hook 의 stderr 첫 줄은 scrollback 에 한 줄로 남깁니다([Grok hooks 문서 · Hooks in the Status Row and Scrollback](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/10-hooks.md#hooks-in-the-status-row-and-scrollback)). Grok 이 지원하는 표시 경로는 이것 하나라서 이 경로를 씁니다.
+Grok 에서 실행될 때(`GROK_HOOK_EVENT` 가 있을 때)만, 안내가 필요하면 요약 한 줄을 stderr 로 내고 exit 1 로 끝냅니다. Grok 은 hook 실패를 무시하고 세션을 잇습니다. Claude Code·Codex 동작은 그대로입니다.
+한 줄에 담기지 않는 전체 설치 명령은 README 에 확인 방법 두 가지(스크립트 수동 실행, `settings.json` 의 `cli` 키)를 적었습니다.
 
 ## 완료 기준 대조
 
 | 완료 기준 | 결과 | 근거 |
 | --- | --- | --- |
-| 모든 CLI 정상 → 무출력 + 기록 | 충족 | 실제 환경 실행 stdout 0바이트, `cli` 7개 기록 (scenarios.txt 1절) |
-| `wt` 없음 + provider native → 가이드 없이 미설치 기록 | 충족 | 같은 실행에서 `wt missing`, 테스트 `provider 가 native` |
-| 필수 CLI 없음·구버전 → 가이드 출력 | 충족 | git 2.30.0·gh 미설치 가이드 예 (scenarios.txt 5절), 테스트 4건 |
-| 기존 키(`worktree.layout` 등) 보존 | 충족 | 실행 전후 `worktree.layout = sibling`, 동시 세션 8개에서도 유지 |
-| PATH 격리 테스트로 정상·미설치·구버전 | 충족 | `hooks/check-cli.test.mjs` 10건 통과 |
-| Codex·Grok hook 지원 확인 | 충족 | 둘 다 지원. 같은 `hooks/hooks.json` 으로 연결하고 신뢰 절차를 README 에 적음 |
+| 필수 CLI 없음·구버전 → 가이드 출력 (Grok 포함) | 충족 | Grok 은 scrollback 한 줄에 문제 CLI 와 수동 실행 명령을 표시. 수동 실행 시 전체 가이드 출력 (after/grok-display.txt) |
+| Codex·Grok hook 지원 확인, 제약은 문서에 | 충족 | README 에 Grok 의 표시 제약, `failed, ignored` 표기 이유, 플러그인 UI 조건, 확인 방법 두 가지 |
+| hook 실패·지연이 세션을 막지 않음 | 충족 | Grok 문서상 비정상 종료는 fail-open. Claude Code·Codex 경로는 계속 exit 0 |
+| 모든 CLI 정상 → 무출력 | 충족 | Grok 에서도 stderr 0바이트, exit 0 (테스트) |
+| 나머지 기준(기록, 기존 키 보존, PATH 격리 테스트, wt) | 유지 | 기존 테스트 10건 그대로 통과 |
 
-## 동작 비교
+## 동작 비교 (Grok, gh 미설치)
 
 | 항목 | 전 | 후 |
 | --- | --- | --- |
-| `hooks/` | 없음 | `hooks.json`, `check-cli.sh`, `check-cli.mjs` |
-| 세션 시작 점검 | 없음 | SessionStart(startup) 에서 1회, 실측 0.2초 |
-| `~/.issue/settings.json` 의 `cli` | 없음 | 이름·경로·버전·점검 시각·상태·등급 |
-| node 없는 환경 | 안내 없음 | sh 진입점이 Node.js 설치 안내 출력 |
-| 응답 없는 CLI | - | 명령당 3초 제한, hook 은 항상 exit 0 |
+| exit code | 0 | 1 |
+| stderr | 0바이트 | 요약 1줄 |
+| Grok scrollback | 표시 없음 | `session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 미설치. 설치 안내는 sh "<플러그인>/hooks/check-cli.sh" 를 직접 실행해 확인하세요 (기록: ~/.issue/settings.json 의 cli 키)` |
+| 수동 실행 | 전체 가이드 | 전체 가이드 (변화 없음) |
 
-원본: [before/state.txt](https://github.com/Mineru98/samsara/blob/main/.issue/195/evidence/before/state.txt) · [after/scenarios.txt](https://github.com/Mineru98/samsara/blob/main/.issue/195/evidence/after/scenarios.txt) · [after/test.txt](https://github.com/Mineru98/samsara/blob/main/.issue/195/evidence/after/test.txt)
+원본: [before/grok-display.txt](https://github.com/Mineru98/samsara/blob/main/.issue/195/evidence/before/grok-display.txt) · [after/grok-display.txt](https://github.com/Mineru98/samsara/blob/main/.issue/195/evidence/after/grok-display.txt) · [after/grok-sim.sh](https://github.com/Mineru98/samsara/blob/main/.issue/195/evidence/after/grok-sim.sh) · [after/test.txt](https://github.com/Mineru98/samsara/blob/main/.issue/195/evidence/after/test.txt)
 
 ## 변경 파일
 
-- `hooks/hooks.json` — SessionStart hook 등록. `sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-cli.sh"`, 제한 30초
-- `hooks/check-cli.sh` — node 18+ 확인 후 점검 실행, 없으면 OS 별 Node.js 안내. 항상 exit 0
-- `hooks/check-cli.mjs` — 점검 대상 표, 버전 비교, 원자적 기록, 가이드 출력
-- `hooks/check-cli.test.mjs` — HOME·PATH 격리 테스트 10건
-- `skills/gh-setup/scripts/gh-env.mjs` — `detectOs`·`detectPackageManagers`·`planContext` export 만 추가. gh 설치 안내는 `buildPlan` 을 그대로 씀
-- `README.md` — 세션 시작 CLI 점검 절
+- `hooks/check-cli.mjs` — `GROK_HOOK_EVENT` 가 있고 안내할 것이 있으면 문제 CLI 요약과 수동 실행 명령을 stderr 한 줄로 내고 exit 1
+- `hooks/check-cli.sh` — node 종료 코드를 Grok 에서만 전달. node 가 없을 때도 Grok 이면 한 줄 요약과 exit 1
+- `hooks/check-cli.test.mjs` — Grok 경우 3건(정상 무출력, 누락·구버전 요약, node 없음)
+- `README.md` — Grok 표시 제약과 결과 확인 방법
 
 ## 검증
 
-- `node --test hooks/check-cli.test.mjs scripts/*.test.mjs` 29건 통과
+- `node --test hooks/check-cli.test.mjs scripts/*.test.mjs` 32건 통과
 - `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check`, `claude plugin validate .` 통과
-- 실제 Claude Code 세션(`claude -p --plugin-dir <worktree>`)에서 hook 이 실행되어 `cli` 기록이 생기고 `worktree.layout` 이 유지됨
-- Codex·Grok 은 공식 문서로 지원을 확인했습니다(Codex `hooks/hooks.json` 기본 경로·`CLAUDE_PLUGIN_ROOT` 호환·`/hooks` 신뢰 필요, Grok `hooks/hooks.json`·`CLAUDE_PLUGIN_ROOT` 별칭·`--trust` 필요). 두 CLI 에서 직접 실행해 보지는 않았습니다
-- 코드 리뷰(ocr delegation, 2회): critical 0 / high 0 / medium 2 / low 6. 1회차 medium(동시 세션에서 설정 키 유실 가능)은 임시 파일 + rename 기록으로 고쳤습니다
-
-## 최소 버전 출처
-
-- Node 18+: 모든 issue-* 스크립트 요구사항
-- git 2.41+: `issue-review` 전제와 README
-- gh·gh-attach·herdr·ocr·wt 는 문서화된 최소 버전이 없어 버전만 기록합니다
+- Grok 동작은 `after/grok-sim.sh` 로 `GROK_HOOK_EVENT=session_start` 와 gh 를 뺀 PATH 를 넣어 재현했습니다. 이 컴퓨터에 grok CLI 가 없어 Grok 세션에서 직접 띄워 보지는 않았습니다. scrollback 줄 형식은 Grok 문서의 표기를 그대로 옮긴 예상입니다
+- 코드 리뷰(ocr delegation): critical 0 / high 0 / medium 1 / low 3
 
 ## 남은 이슈
 
-완료 기준과 무관한 리뷰 지적은 [#254 세션 시작 CLI 점검 hook 견고성 보강](https://github.com/Mineru98/samsara/issues/254) 으로 옮겼습니다.
-
-- medium: 설정 기록이 실패하면(쓰기 권한 없음 등) 가이드 대신 오류만 보입니다. 세션은 막히지 않습니다
-- medium: Windows 에서 `git-wt` 로 설치된 Worktrunk 를 인식하지 못합니다
-- low: 버전을 알 수 없으면 `ok` 로 기록, `GH_DATA_DIR` 미반영, SessionStart 출력이 모델 컨텍스트로만 감, 일부 경우 테스트 없음, 다른 설정 쓰기와의 잠금 없음
+- medium: 설정 기록이 실패하면(쓰기 권한 없음 등) Grok scrollback 에 요약 대신 node 오류 첫 줄이 보입니다. 같은 원인의 지적이 이미 [#254](https://github.com/Mineru98/samsara/issues/254) 에 있습니다
+- low: `~/.issue-plugin` 설정 이전 안내가 처음 한 번 stderr 첫 줄을 차지할 수 있음, 다른 설정 쓰기와의 잠금 없음(#254 와 같음), Grok 경로 일부(설정 파일 손상만, 기능별 CLI 만 누락) 테스트 없음

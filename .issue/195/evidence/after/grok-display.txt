@@ -1,0 +1,35 @@
+$ Grok SessionStart (gh 미설치)
+exit=1
+--- stdout (810 bytes; Grok 은 무시)
+[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+
+✗ gh: 설치되어 있지 않습니다 (필수)
+  sudo mkdir -p -m 755 /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  sudo apt update && sudo apt install gh -y
+
+점검 결과는 /tmp/tmp.QSKbIJujdP/home/.issue/settings.json 의 cli 키에 기록했습니다.
+--- stderr (230 bytes; Grok 은 실패 시 첫 줄만 scrollback 에 표시)
+[samsara] CLI 점검: gh 미설치. 설치 안내는 sh "/home/mineru/Documents/Github/samsara-issue-195/hooks/check-cli.sh" 를 직접 실행해 확인하세요 (기록: /tmp/tmp.QSKbIJujdP/home/.issue/settings.json 의 cli 키)
+--- Grok scrollback 예상
+session_start hook (samsara) failed, ignored: exit code 1: [samsara] CLI 점검: gh 미설치. 설치 안내는 sh "/home/mineru/Documents/Github/samsara-issue-195/hooks/check-cli.sh" 를 직접 실행해 확인하세요 (기록: /tmp/tmp.QSKbIJujdP/home/.issue/settings.json 의 cli 키)
+
+$ 수동 실행 (같은 환경, GROK_HOOK_EVENT 없음)
+exit=0
+--- stdout (810 bytes; Grok 은 무시)
+[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+
+✗ gh: 설치되어 있지 않습니다 (필수)
+  sudo mkdir -p -m 755 /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  sudo apt update && sudo apt install gh -y
+
+점검 결과는 /tmp/tmp.QSKbIJujdP/home/.issue/settings.json 의 cli 키에 기록했습니다.
+--- stderr (0 bytes; Grok 은 실패 시 첫 줄만 scrollback 에 표시)
+--- Grok scrollback 예상
+(표시 없음: 성공한 hook 은 흔적을 남기지 않음)
+
