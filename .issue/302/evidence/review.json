@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "issue": 302,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "6b211204fa6abb4cfac1acbb967211cdd969438a",
+  "reviewedSha": "eac8d8831806d149ab42541ff880ce0d63f25250",
+  "coverage": {
+    "total_files": 34,
+    "reviewed_files": 34,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 244,
+      "end_line": 257,
+      "category": "bug",
+      "severity": "low",
+      "content": "(1회차에서 의도적으로 남긴 지적이며 여전히 사실이다.) _reclaim 은 `.reclaim-<token>` claim 파일이 이미 있으면 바로 False 를 돌려준다. issue-lock.mjs 와 달리 죽은 회수자가 남긴 claim 을 중첩 회수하지 않고, removeLeftovers 도 하지 않는다. 그래서 gh_env.py 만 도는 환경에서 회수 도중 죽은 프로세스가 claim 을 남기면 매번 10초 뒤 LOCK_TIMEOUT 으로 끝난다. 168행 주석 \"issue-lock.mjs 의 획득·회수 규칙을 따른다\"와도 다르다. node 쪽이 lock 을 한 번 잡으면 정리되므로 영향은 작다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 184,
+      "end_line": 194,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "recordResults 가 LockError 를 코드와 상관없이 모두 'locked' 로 본다. 그래서 \"다른 프로세스가 설정 lock 을 쥐고 있어 점검 결과를 기록하지 않았습니다\"라고 알린다. 그런데 issue-lock.mjs release 는 기록을 마친 뒤 lock 파일이 사라졌거나 바뀌었으면 LOCK_NOT_OWNER 를 던진다(issue-lock.mjs 303-309행). 이때 cli 키는 이미 저장됐는데 기록하지 않았다고 잘못 알린다. LOCK_ORDER_VIOLATION·LOCK_HELD_IN_PROCESS 도 다른 프로세스가 원인이 아닌데 같은 문구로 나간다. 요구사항 6(원인별 문구)의 취지대로 LOCK_TIMEOUT/LOCK_OWNER_UNKNOWN 만 'locked' 로 분류하는 편이 맞다. issue-common.mjs detectBase 의 경고(\"기록하지 못했습니다\")도 LOCK_NOT_OWNER 에서는 같은 문제가 있다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh-env.ps1",
+      "start_line": 67,
+      "end_line": 77,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "Move-IfAbsent 는 [IO.File]::Move 의 모든 예외를 '대상이 이미 있음'으로 보고 $false 를 돌려준다. 그래서 공유 위반(백신이 방금 쓴 tmp 를 잠근 경우)이나 권한 오류로 이동이 실패해도 Write-Settings 는 \"기존 설정에 병합할 수 없다. 파일은 그대로 두었다\"고 출력한다. 실제로는 설정 파일이 없는데도 그렇다. 대상이 있어서 생긴 실패(IOException 이고 Test-Path $SettingsPath 가 참)와 그 밖의 실패를 나눠 알려야 한다. gh-env.sh link_if_absent 도 ln 실패 원인을 구분하지 않아 같은 문구가 나온다. pwsh 가 없어 정적 검토만 했다."
+    },
+    {
+      "path": "tools/shared/issue-settings.test.mjs",
+      "start_line": 297,
+      "end_line": 317,
+      "category": "test",
+      "severity": "low",
+      "content": "손상 설정 CLI 회귀 테스트가 issue-create·issue-start·issue-merge·issue-review·issue-version 만 확인하고 issue-end 는 빠졌다. issue-end.mjs 도 이번에 reportSettingsError 로 감쌌고(802행), context 서브커맨드 등에서 readProjectSettings 를 읽는다(367행). 그런데 이를 고정하는 테스트가 없다. plan.md 완료 기준 \"위 항목마다 실패하던 상황을 재현하는 테스트\"에 비추어 issue-end 사례도 추가하는 것이 맞다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 269,
+      "end_line": 276,
+      "category": "documentation",
+      "severity": "low",
+      "content": "저장소 설정 위치가 repoSettingsLocation 으로 바뀌어 bare 주 저장소에서는 <git-common-dir>/samsara/settings.json 을 쓴다. 그런데 사용자에게 보이는 문구는 여전히 `.issue/settings.json` 으로 고정돼 있다. 여기의 '기준 출처', USAGE 85·92행, 693행 실패 메시지가 그렇고, issue-merge-ci.mjs 39행과 issue-common.mjs detectBase 주석 266행도 같다. bare 사용자는 안내된 경로에서 파일을 찾지 못한다. projectSettingsPath(root) 값을 출력하는 편이 맞다."
+    },
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 128,
+      "end_line": 135,
+      "category": "bug",
+      "severity": "low",
+      "content": "(eac8d88 이전부터 있던 동작이며 이번 수정으로 생긴 회귀는 아니다.) 설정 파일 링크가 서로를 가리키는 루프(a.json -> b.json -> a.json)거나 디렉터리 링크 루프 안에 있으면, updateSettingsFile 은 linkTarget 에 닿기 전에 parseSettingsFile 의 readFileSync 에서 ELOOP 를 그대로 던진다. 임시 폴더에서 643769f·eac8d88 양쪽 모두 같은 원시 ELOOP 로 끝나는 것을 확인했다. 그래서 linkTarget 의 SETTINGS_SYMLINK_LOOP 안내는 사실상 닿지 않고, reportSettingsError 는 SettingsError 가 아니라 원시 스택으로 종료한다. parseSettingsFile 에서 ELOOP 를 SETTINGS_SYMLINK_LOOP 로 바꿔 던지면 원인별 안내가 일관된다."
+    }
+  ]
+}
