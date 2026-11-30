@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -353,12 +353,15 @@ test('#294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 
   mkdirSync(path.join(src, 'notes'));
   writeFileSync(path.join(src, 'notes/n.md'), 'n\n');
   writeFileSync(path.join(dest, 'notes'), 'worktree file\n');
+  mkdirSync(path.join(src, 'links'));
+  symlinkSync('target.md', path.join(src, 'links/alias.md'));
 
   const again = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(again.code, 0, again.err);
   assert.equal(keys(again.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
   assert.equal(readFileSync(path.join(dest, 'linked/s.txt'), 'utf8'), 's\n');
   assert.equal(readFileSync(path.join(dest, 'notes'), 'utf8'), 'worktree file\n');
+  assert.equal(readlinkSync(path.join(dest, 'links/alias.md')), 'target.md');
 });
 
 test('#286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 안 경로(.issue 밖, evidence 아래)는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다', (t) => {
@@ -374,12 +377,14 @@ test('#286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 �
   assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), 'node_modules\n');
   assert.equal(existsSync(foo), false);
 
-  const evidence = path.join(f.repo, '.issue/7/evidence/wt');
-  const planEvidence = f.run('worktree', '7', '--slug', 'demo', '--path', evidence, '--no-status', '--dry-run');
-  const realEvidence = f.run('worktree', '7', '--slug', 'demo', '--path', evidence, '--no-status');
-  assert.equal(planEvidence.code, 1, planEvidence.out);
-  assert.equal(realEvidence.code, 1, realEvidence.out);
-  assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), 'node_modules\n');
+  for (const rel of ['.issue/7/evidence/wt', '.issue/worktrees/evidence']) {
+    const target = path.join(f.repo, rel);
+    const planned = f.run('worktree', '7', '--slug', 'demo', '--path', target, '--no-status', '--dry-run');
+    const ran = f.run('worktree', '7', '--slug', 'demo', '--path', target, '--no-status');
+    assert.equal(planned.code, 1, `${rel}: ${planned.out}`);
+    assert.equal(ran.code, 1, `${rel}: ${ran.out}`);
+    assert.equal(readFileSync(path.join(f.repo, '.gitignore'), 'utf8'), 'node_modules\n');
+  }
 });
 
 test('#286 .issue 바로 아래 폴더는 블록이 폴더 자체를 무시하지 않으므로 워크트리 자리로 거부한다', (t) => {

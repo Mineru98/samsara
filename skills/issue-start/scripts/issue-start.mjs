@@ -33,7 +33,7 @@
  */
 import {
   mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, cpSync,
-  realpathSync, lstatSync,
+  realpathSync, lstatSync, readlinkSync, symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -346,7 +346,8 @@ function cmdWorktree(number, root, opts) {
     // 실패할 실행이 .gitignore 를 바꾸지 않는다.
     const [top, middle, ...rest] = pathInRepository.split('/');
     const inWorkspace = top === WORKSPACE_DIR;
-    const childrenSlot = inWorkspace && middle === 'worktrees' && rest.length === 1;
+    // 블록의 !.issue/*/evidence/** 가 .issue/worktrees/evidence 도 무시를 풀므로 그 이름은 자리에서 뺀다.
+    const childrenSlot = inWorkspace && middle === 'worktrees' && rest.length === 1 && rest[0] !== 'evidence';
     if (inWorkspace ? !childrenSlot : !ignored()) notIgnored();
     const gitignore = path.join(root, '.gitignore');
     if (persist) ensureIgnoreBlock(root);
@@ -383,8 +384,8 @@ function cmdWorktree(number, root, opts) {
     console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
     process.exit(1);
   }
-  if (result.status !== 'ok') fail(result.detail);
   for (const warning of result.warnings) console.error(`! ${warning}`);
+  if (result.status !== 'ok') fail(result.detail);
 
   const finalPath = result.reused ? result.path : wtPath;
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
@@ -428,7 +429,8 @@ function carryIssueDir(root, wtPath, number) {
       if (entry.isDirectory()) return existing && !existing.isDirectory() ? count : count + fill(source, target);
       if (existing) return count;
       mkdirSync(to, { recursive: true });
-      cpSync(source, target, { recursive: true });
+      if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
+      else cpSync(source, target);
       return count + 1;
     }, 0);
   return fill(src, dest, ['evidence', 'pure-tree']);
