@@ -1,10 +1,11 @@
-// !!! SHARED FILE — 4 byte-identical copies !!!
-// copies: skills/issue-{create,end,merge,start}/scripts/issue-tracker.mjs
-// edit  : change every copy the same way
+// !!! SHARED MODULE — edit tools/shared/issue-tracker.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-tracker.mjs — issue-create / issue-start / issue-end / issue-merge 공용 프로바이더 계층.
  *
- * 네 스킬의 scripts/ 아래에 같은 사본이 있다. 하나를 고치면 나머지 사본도 똑같이 고친다.
+ * 원본은 tools/shared/issue-tracker.mjs 하나다. 각 스킬의 scripts/ 사본은 scripts/build-shared-modules.mjs 가 만든다.
+ * 사본을 직접 고치지 말고 원본을 고친 뒤 빌드를 다시 돌려라.
  *
  * ## 왜 축이 둘인가
  *
@@ -206,6 +207,19 @@ function githubTracker(root, cfg) {
         'milestone', 'comments', 'url', 'createdAt', 'updatedAt',
       ].join(',');
       return normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
+    },
+
+    /** issueView 와 달리 없는 이슈({ missing })와 조회 실패({ error })를 가른다. */
+    issueLookup(number) {
+      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'number,state,body,labels']), opts);
+      if (r.code !== 0) {
+        return /Could not resolve to an issue/i.test(r.err) ? { missing: true } : { error: r.err || `gh exit ${r.code}` };
+      }
+      try {
+        return { issue: normalize(JSON.parse(r.out)) };
+      } catch {
+        return { error: 'gh 출력이 JSON 이 아님' };
+      }
     },
 
     issueList({ state = 'open', limit = 50, search, fields } = {}) {
@@ -499,6 +513,12 @@ function jiraTracker(cfg) {
     issueView(number) {
       const r = call('GET', `/issue/${key(number)}?fields=summary,description,status,labels,assignee,comment,created,updated`);
       return r.ok ? normalize(r.json) : null;
+    },
+
+    issueLookup(number) {
+      const r = call('GET', `/issue/${key(number)}?fields=summary,description,status,labels`);
+      if (r.ok) return { issue: normalize(r.json) };
+      return r.status === 404 ? { missing: true } : { error: `Jira 이슈 조회 실패 (HTTP ${r.status}): ${r.err ?? r.raw ?? ''}` };
     },
 
     issueList({ state = 'open', limit = 50, search } = {}) {

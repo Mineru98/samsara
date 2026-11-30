@@ -9,6 +9,7 @@
  *   mirror    [--issue <n>]     기본 브랜치 사본에 증거만 커밋. push 실패 시 evidence 브랜치 폴백
  *   urls      [--issue <n>]     이슈 코멘트에 붙일 raw 이미지 URL 출력
  *   pure-tree [--issue <n>]     변경 직전 상태의 detached 워크트리를 만든다 (before 재캡처용)
+ *   commit-check [--issue <n>]  PR 에 실릴 변경(origin/<base>...HEAD)의 이슈 범위 대조와 secret 검사 (보고 전용)
  *
  * 공통 옵션
  *   --issue <n>   이슈 번호. 생략 시 브랜치 이름에서 추론, 그래도 없으면 브랜치 slug 사용
@@ -39,7 +40,7 @@ import process from 'node:process';
 import {
   git, fail, parseArgs, repoRoot, currentBranch, isLinkedWorktree, detectBase,
   evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock,
-  mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout,
+  mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings,
 } from './issue-common.mjs';
 import { createTracker, gitHost, evidenceUrls, setTrackerStatus } from './issue-tracker.mjs';
 import { publishDocumentation } from './issue-docs.mjs';
@@ -53,15 +54,17 @@ import {
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
+import { runCommitCheckCli } from './commit-check.mjs';
 
-const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|pure-tree|sync-base|status> [options]
+const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|pure-tree|sync-base|status> [options]
 
   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
   --base <branch>    기준 브랜치 고정
   --push             mirror 에서 push 까지 수행
   --mirrorRef <ref>  urls 에서 쓸 미러 ref
   --ref <ref>        pure-tree 기준 ref
-  --remove           pure-tree 정리`;
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)`;
 
 /** 로컬 증거가 원격 기본/폴백 브랜치에 같은 blob으로 게시됐는지 확인한다. */
 function evidencePublication(root, key, base, evidence) {
@@ -350,6 +353,22 @@ function cmdOntologyGuard(args) {
     process.exit(2);
   }
   console.log('ONTOLOGY_VALID=1');
+}
+
+/**
+ * PR 에 실릴 변경을 이슈 범위와 대조하고 secret 을 찾는다. 보고 전용이다.
+ * 기준 브랜치는 읽기만 한다. detectBase 는 처음 판별한 값을 설정에 기록하므로 쓰지 않는다.
+ */
+function cmdCommitCheck(args) {
+  const root = repoRoot();
+  const { issue } = evidenceKey(args, currentBranch());
+  const base = args.base
+    || readProjectSettings(root).git?.baseBranch
+    || git(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], { cwd: root }).out.replace(/^origin\//, '')
+    || 'main';
+  runCommitCheckCli({
+    root, issue, source: 'range', base: `origin/${base.replace(/^origin\//, '')}`, scanner: args.scanner,
+  });
 }
 
 function failedOntologyEnvelope(request, message) {
@@ -788,6 +807,7 @@ switch (sub) {
   case 'report-check': cmdReportCheck(args); break;
   case 'pr-body-check': cmdPrBodyCheck(args); break;
   case 'ontology-guard': cmdOntologyGuard(args); break;
+  case 'commit-check': cmdCommitCheck(args); break;
   case 'sync-base': cmdSyncBase(args); break;
   case 'status': cmdStatus(args); break;
   case 'pure-tree': cmdPureTree(args); break;

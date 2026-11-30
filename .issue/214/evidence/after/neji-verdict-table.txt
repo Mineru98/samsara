@@ -1,0 +1,9 @@
+| merge 결과 | merge 전 | 브랜치 단독 | VERDICT | REASON 머리 |
+| --- | --- | --- | --- | --- |
+| 실패 | 통과 | 통과 | confirmed | merge 로 생긴 실패 |
+| 실패 | 통과 | 실패 | unknown | branch-regression — 브랜치 단독에서도 실패 |
+| 실패 | 통과 | 못 돌림 | unknown | 비교 불가 — 브랜치 단독 결과 없음 |
+| 실패 | 실패 | 무관 | unknown | pre-existing — merge 전에서 이미 실패 |
+| 실패 | 못 돌림 | 무관 | unknown | 비교 불가 — merge 전 결과 없음 |
+| 통과 | 무관 | 무관 | none-detected | 검사 통과 |
+| 못 돌림 | 무관 | 무관 | unknown | 검사를 돌리지 못함 |

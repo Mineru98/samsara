@@ -49,7 +49,7 @@ description: GitHub 이슈 번호로 착수해 워크트리에서 구현·커밋
   <hard-rules>
     <rule>before 캡처는 워크트리를 만든 직후, 어떤 파일도 수정하기 전에 찍는다. 순서를 바꾸지 않는다.</rule>
     <rule>사용자가 정해야 할 것은 전부 AskUserQuestion 으로 묻는다. 평문 질문으로 끝내지 않는다.</rule>
-    <rule>커밋은 `guard` 가 통과할 때만 사용자 확인 없이 한다. 실패하면 커밋하지 않고 AskUserQuestion 으로 확인을 받는다.</rule>
+    <rule>커밋은 `guard` 가 통과하고 `commit-check` 가 `requiresApproval: false` 일 때만 사용자 확인 없이 한다. 하나라도 어긋나면 커밋하지 않고 AskUserQuestion 으로 확인을 받는다.</rule>
     <rule>기본 브랜치에서는 절대 구현하지 않는다. 현재 워크트리에서 브랜치를 갈아타지도 않는다.</rule>
     <rule>증거는 먼저 커밋·푸시한다. 공개 저장소는 미러 raw URL, 비공개 저장소는 `user-attachments` URL(gh-attach 자동 업로드, 실패 시에만 이슈 웹 UI 수동 업로드)로 코멘트하고 실제 렌더링을 확인한다.</rule>
     <rule>`report-check` 가 실패하면(exit ≠ 0) 이슈 코멘트를 게시하지 않는다. 고쳐서 통과시킨 뒤에만 게시한다.</rule>
@@ -183,7 +183,9 @@ flowchart TD
     L --> M[구현]
     M --> N{guard 통과?}
     N -- 아니오 --> N1[사용자 확인 후 커밋]
-    N -- 예 --> N2[묻지 않고 커밋]
+    N -- 예 --> N3{commit-check 승인 필요?}
+    N3 -- 예 --> N1
+    N3 -- 아니오 --> N2[묻지 않고 커밋]
     N1 --> V
     N2 --> V[issue-review: 서브에이전트 코드 리뷰]
     V -- critical·high 지적 --> V1[수정 후 다시 커밋 · 리뷰 1회 더] --> V
@@ -450,12 +452,19 @@ neither         문서·설정만 바뀜 — 캡처 대신 변경 근거를 글�
 msg="<type>(<scope>): <요약>"
 node <skill>/scripts/issue-start.mjs guard --message "$msg" \
   && git add -A -- ':!.issue' \
-  && git commit -m "$msg"           # 증거(.issue)는 이 커밋에 넣지 않는다
+  && node <skill>/scripts/issue-start.mjs commit-check {issue_number}   # staged 변경의 범위 대조·secret 검사
 ```
 
-세 명령을 `&&` 로 묶는다. guard 가 실패하면 커밋까지 가지 않아야 한다.
+guard 가 실패하면 스테이징과 검사까지 가지 않아야 한다. `commit-check` 는 보고 전용이라 결과와 관계없이 exit 0 이고, 검사 자체를 못 돌렸을 때만 exit 2 다.
 
-통과하면 **사용자에게 묻지 않고** 커밋한다. 실패하면(exit 3) 이유를 보고하고 AskUserQuestion 으로 확인을 받는다.
+```bash
+git commit -m "$msg"                # 증거(.issue)는 이 커밋에 넣지 않는다
+```
+
+guard 가 통과하고 `commit-check` 출력의 `requiresApproval` 이 `false` 면 **사용자에게 묻지 않고** 커밋한다.
+guard 가 실패하면(exit 3) 이유를 보고하고 AskUserQuestion 으로 확인을 받는다.
+`requiresApproval` 이 `true` 거나 exit 2 면 커밋하지 않는다. `scope.entries` 중 `requiresApproval: true` 인 경로·분류·이유와 `secrets.status`·`findings` 를 보고한 뒤 AskUserQuestion 으로 확인을 받는다.
+범위 밖 변경을 직접 지우거나 되돌리지 않는다. 사용자가 범위를 넓히기로 하면 `.issue/{issue_number}/approved-scope.json` 에 `{"paths": [...]}` 로 적고 다시 검사한다. secret 의심 값은 보고에 옮겨 적지 않는다. 세부는 `references/implementation.md` 의 `4. 커밋`.
 
 커밋 메시지에 `Closes` / `Fixes` / `Resolves #N` 같은 자동 종료 문구를 넣지 않는다. 이슈는 `issue-merge` 가 통합 검증 뒤에 닫는다.
 `guard --message` 는 이 문구를 찾으면 `checks.noClosingKeyword: false` 로 실패한다. 이때는 묻지 않고 문구를 지운 뒤 다시 검사한다.
