@@ -972,10 +972,13 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
 /**
  * 설정 키 하나를 명시적 override → 저장소 설정 → 사용자 설정 → 기본값 순서로 정한다.
  * 결과는 { value, source: 'override'|'repo'|'user'|'default', file? }. 값이 스키마에 맞지 않으면 SettingsError.
+ * override 가 있으면 파일을 읽지 않는다. 손상된 설정이 명시적 값을 막지 않게 한다.
+ * 정책 키의 override 는 안전값만 허용되므로 파일에 안전값이 있는지 볼 필요가 없다.
  * settings 를 넘기면 파일을 읽지 않고 그 객체 하나를 사용자 설정으로 본다.
  * persist 면 legacy 사용자 설정을 ~/.issue 로 옮긴 뒤 읽는다(readIssueSettings 와 같다).
  */
 export function resolveSetting(key, { root, override, settings, persist = false } = {}) {
+  if (override != null) return resolveSettingValue(key, { override });
   const user = settings ?? readIssueSettings({ persist });
   const sources = settings ? [{ source: 'user', file: 'settings', settings }] : [
     ...(root ? [{ source: 'repo', file: projectSettingsPath(root), settings: readProjectSettings(root) }] : []),
@@ -999,6 +1002,22 @@ export function resolveSettingOrInvalid(key, opts) {
     if (error instanceof SettingsError && error.code === 'SETTINGS_INVALID') return { value: null, source: 'invalid', error };
     throw error;
   }
+}
+
+/**
+ * 사용자 설정에서만 읽는 하위 키(접속 설정)가 저장소 설정에 있으면 반영되지 않는다고 알린다.
+ * 저장소 설정을 읽지 못하면 조용히 넘어간다. 그 오류는 같은 파일을 읽는 type 해석이 알린다.
+ */
+export function warnRepoOnlyKeys(root, section, keys) {
+  if (!root) return;
+  let repo;
+  try {
+    repo = readProjectSettings(root)[section];
+  } catch {
+    return;
+  }
+  const found = keys.filter((k) => repo?.[k] != null).map((k) => `${section}.${k}`);
+  if (found.length) console.error(`! ${projectSettingsPath(root)} 의 ${found.join(', ')} 는 읽지 않습니다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둡니다.`);
 }
 
 /** 사용자가 보통 쓰는 기본 브랜치. 미결정이면 null — 호출부가 1회만 물어야 한다. */

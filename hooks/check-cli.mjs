@@ -216,13 +216,17 @@ function recordNote({ result, error }) {
   }[result];
 }
 
-/** 깨진 설정이어도 점검은 계속한다. 기록 단계가 같은 파일을 다시 읽고 깨졌다고 알린다. */
+/**
+ * 깨진 설정이어도 점검은 계속한다. 기록 단계가 같은 파일을 다시 읽고 깨졌다고 알린다.
+ * EISDIR·권한 같은 파일 오류도 hook 을 멈추지 않는다. readError 로 돌려 한 줄로 알린다.
+ */
 function settingsForCheck() {
   try {
-    return readIssueSettings();
+    return { settings: readIssueSettings() };
   } catch (error) {
-    if (error instanceof SettingsError) return {};
-    throw error;
+    if (error instanceof SettingsError) return { settings: {} };
+    if (!error?.syscall) throw error;
+    return { settings: {}, readError: error };
   }
 }
 
@@ -238,7 +242,7 @@ function gitProvider() {
 
 function main() {
   const checkedAt = new Date().toISOString();
-  const settings = settingsForCheck();
+  const { settings, readError } = settingsForCheck();
   const provider = gitProvider();
 
   const env = { os: settings.platform?.os ?? detectOs() };
@@ -248,7 +252,7 @@ function main() {
 
   const recorded = recordResults(records);
 
-  if (!failing.length && recorded.result === 'written') return;
+  if (!failing.length && recorded.result === 'written' && !readError) return;
 
   const lines = [];
   if (failing.length) {
@@ -263,6 +267,7 @@ function main() {
       lines.push('');
     }
   }
+  if (readError) lines.push(`! ${SETTINGS_PATH} 설정을 읽지 못해(${readError.code}) git.provider 를 ${provider} 로 보고 점검했습니다.`);
   lines.push(recordNote(recorded));
   const text = lines.join('\n');
 

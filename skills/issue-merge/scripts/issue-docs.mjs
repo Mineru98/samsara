@@ -11,13 +11,15 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { evidenceDir, issueDir, readIssueSettings, resolveSetting } from './issue-common.mjs';
+import { evidenceDir, issueDir, readIssueSettings, resolveSetting, warnRepoOnlyKeys } from './issue-common.mjs';
+import { SettingsError } from './issue-settings.mjs';
 
 /**
  * docs.type 은 resolveSetting 순서(저장소 → 사용자 → 기본값 none)로 읽는다. 허용되지 않는 값은 SettingsError.
  * 하위 설정(confluence)은 사용자 설정에서 읽는다.
  */
 export function resolveDocsConfig(settings, { root } = {}) {
+  if (!settings) warnRepoOnlyKeys(root, 'docs', ['confluence']);
   const raw = (settings ?? readIssueSettings()).docs ?? {};
   return { type: resolveSetting('docs.type', { root, settings }).value, confluence: raw.confluence ?? {} };
 }
@@ -199,8 +201,8 @@ export function publishDocumentation({ root, key, reportFile, settings } = {}) {
   try {
     cfg = resolveDocsConfig(settings, { root });
   } catch (error) {
-    // 조용히 none 으로 건너뛰면 게시됐다고 믿게 된다. 다른 게시 실패처럼 경고로 돌린다.
-    if (error?.code !== 'SETTINGS_INVALID') throw error;
+    // 조용히 건너뛰거나 멈추지 않고 다른 게시 실패처럼 경고로 돌린다.
+    if (!(error instanceof SettingsError) && !error?.syscall) throw error;
     return { ok: false, warning: error.message };
   }
   if (cfg.type === 'none') return { ok: true, skipped: true, url: null };

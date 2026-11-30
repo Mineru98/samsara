@@ -588,6 +588,38 @@ test('worktree.layout 은 override → 저장소 → 사용자 순서로 읽고,
   assert.ok(r.stderr.includes(`${s.project} — worktree.layout: "nested"`), r.stderr);
 });
 
+test('명시적 override 가 있으면 손상되거나 읽을 수 없는 설정 파일에 막히지 않는다', (t) => {
+  const s = sandbox(t);
+  put(s.user, '{ broken');
+  fs.mkdirSync(s.project, { recursive: true });
+  assert.deepEqual(resolveIn(s, 'worktree.layout', { override: 'sibling' }), { value: 'sibling', source: 'override' });
+  assert.equal(readerIn(s, COMMON_URL, "m.getWorktreeLayout({ root, override: 'children' })"), 'children');
+  assert.deepEqual(resolveIn(s, 'merge.autoProceed', { override: true }), { error: 'SETTINGS_POLICY_OVERRIDE' });
+  assert.deepEqual(resolveIn(s, 'worktree.layout'), { error: 'SETTINGS_CORRUPT' });
+});
+
+test('docs 게시는 손상·읽을 수 없는 설정에서도 던지지 않고 경고로 돌린다', (t) => {
+  const s = sandbox(t);
+  const publish = () => readerIn(s, DOCS_URL, "m.publishDocumentation({ root, key: '1', reportFile: '/nonexistent/report.md' })");
+  put(s.user, '{ broken');
+  assert.match(publish().warning, /SETTINGS_CORRUPT/);
+  fs.rmSync(s.user);
+  fs.mkdirSync(s.project, { recursive: true });
+  assert.match(publish().warning, /EISDIR/);
+});
+
+test('저장소 설정의 접속 설정은 읽지 않는다고 경고하고, 사용자 접속 설정을 가리지 않는다', (t) => {
+  const s = sandbox(t);
+  put(s.user, { docs: { type: 'confluence', confluence: { baseUrl: 'https://acme.atlassian.net' } }, provider: { jira: { projectKey: 'ACME' } } });
+  put(s.project, { docs: { confluence: { spaceKey: 'X' } }, provider: { jira: { projectKey: 'OTHER' } } });
+  const docs = nodeIn(s.env, `const m = await import(${JSON.stringify(DOCS_URL)}); console.log(JSON.stringify(m.resolveDocsConfig(undefined, { root: ${JSON.stringify(s.repo)} })));`);
+  assert.deepEqual(JSON.parse(docs.stdout), { type: 'confluence', confluence: { baseUrl: 'https://acme.atlassian.net' } }, docs.stderr);
+  assert.match(docs.stderr, /docs\.confluence.*사용자 설정/);
+  const tracker = nodeIn(s.env, `const m = await import(${JSON.stringify(TRACKER_URL)}); console.log(JSON.stringify(m.resolveProviderConfig(undefined, { root: ${JSON.stringify(s.repo)} }).jira));`);
+  assert.deepEqual(JSON.parse(tracker.stdout), { projectKey: 'ACME' }, tracker.stderr);
+  assert.match(tracker.stderr, /provider\.jira.*사용자 설정/);
+});
+
 test('승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중 한 곳이라도 안전한 값이면 그 값이다', (t) => {
   const s = sandbox(t);
   assert.equal(resolveIn(s, 'merge.autoProceed').value, true);

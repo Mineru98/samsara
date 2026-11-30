@@ -31,7 +31,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings, resolveSetting,
+  run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings, resolveSetting, warnRepoOnlyKeys,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
 } from './issue-common.mjs';
 
@@ -42,6 +42,7 @@ import {
  * SettingsError 로 멈춘다. 다른 트래커에 쓰는 것보다 낫다. 하위 설정(github·jira)은 사용자 설정에서 읽는다.
  */
 export function resolveProviderConfig(settings, { root } = {}) {
+  if (!settings) warnRepoOnlyKeys(root, 'provider', ['github', 'jira']);
   const raw = (settings ?? readIssueSettings()).provider ?? {};
   return { type: resolveSetting('provider.type', { root, settings }).value, github: raw.github ?? {}, jira: raw.jira ?? {} };
 }

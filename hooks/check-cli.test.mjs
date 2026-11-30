@@ -137,6 +137,17 @@ test('세션 저장소의 설정 파일을 읽을 수 없어도 기본값 native
   assert.equal(broken.read().cli.wt.status, 'missing');
 });
 
+test('사용자 설정 파일을 읽을 수 없어도 hook 은 멈추지 않고 git.provider 를 native 로 본다', (t) => {
+  const { runHook, settingsPath } = fixture(t, { settings: { git: { provider: 'worktrunk' } } });
+  rmSync(settingsPath);
+  mkdirSync(settingsPath);
+  const res = runHook();
+  assert.equal(res.status, 0, res.stderr);
+  assert.doesNotMatch(res.stderr, /at .*check-cli\.mjs/, '스택 트레이스 없이 끝난다');
+  assert.doesNotMatch(res.stdout, /cargo install worktrunk/);
+  assert.match(res.stdout, /설정을 읽지 못해/);
+});
+
 test('미설치: git 이 없으면 git 설치 가이드를 내고 missing 으로 기록한다', (t) => {
   const { git: _git, ...rest } = HEALTHY;
   const { runHook, read } = fixture(t, { tools: rest });
