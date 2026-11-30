@@ -370,11 +370,14 @@ function finding(level, classification, fields) {
 function conflictReport(root, oid, { clean, conflicts, via }, cumulative) {
   const mb = git(['merge-base', oid.onto, oid.branch], { cwd: root });
   const baseSha = mb.code === 0 ? mb.out : null;
-  const changed = (tip) => git(['diff', '--name-only', '--no-renames', baseSha, tip], { cwd: root })
-    .out.split('\n').filter(Boolean);
-  const changedFiles = baseSha ? changed(oid.branch) : null;
-  const ontoFiles = baseSha ? new Set(changed(oid.onto)) : null;
-  const overlappingFiles = baseSha ? changedFiles.filter((p) => ontoFiles.has(p)) : null;
+  const changed = (tip) => {
+    if (!baseSha) return null;
+    const d = git(['diff', '--name-only', '--no-renames', baseSha, tip], { cwd: root });
+    return d.code === 0 ? d.out.split('\n').filter(Boolean) : null;
+  };
+  const changedFiles = changed(oid.branch);
+  const ontoFiles = changed(oid.onto);
+  const overlappingFiles = changedFiles && ontoFiles ? changedFiles.filter((p) => ontoFiles.includes(p)) : null;
   const tool = via === 'merge-tree' ? 'git merge-tree' : '시험 워크트리 git merge --no-commit';
   const simulation = `${tool} ${oid.onto} ${oid.branch}${cumulative ? ' (누적 시뮬레이션)' : ''}`;
   const conflicted = new Set(conflicts.map((c) => c.path));
@@ -389,8 +392,9 @@ function conflictReport(root, oid, { clean, conflicts, via }, cumulative) {
     // 충돌 파일 없이 실패한 merge 는 비교 자체를 못 한 것이다. 깨끗하다고 보고하면 거짓 안심이 된다.
     findings.push(finding('git-conflict', 'unknown', { supportingEvidence: [`${simulation}: 충돌 파일 없이 실패함`] }));
   }
-  if (!baseSha) {
-    findings.push(finding('file-overlap', 'unknown', { supportingEvidence: ['공통 조상을 찾지 못해 변경 파일을 비교하지 못함'] }));
+  if (!overlappingFiles) {
+    const why = baseSha ? `${baseSha} 기준 git diff 가 실패함` : '공통 조상을 찾지 못함';
+    findings.push(finding('file-overlap', 'unknown', { supportingEvidence: [`${why}. 변경 파일을 비교하지 못함`] }));
   } else {
     const overlapOnly = overlappingFiles.filter((p) => !conflicted.has(p));
     for (const p of overlapOnly) {
