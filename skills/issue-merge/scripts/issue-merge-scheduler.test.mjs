@@ -426,8 +426,10 @@ test('선행 이슈를 반영해 순서를 정하고 묶음 밖 선행이 열려
   assert.deepEqual(w.entry(r, 101).dependencyIds, [2]);
   w.state.fail = { 'issue view': 'HTTP 502' };
   w.save();
-  const unknown = w.schedule(['--owned', '1', '2', '3']).json;
-  assert.deepEqual(unknown.entries.map((e) => e.status), ['blocked', 'blocked', 'blocked'], '선행 조회 실패는 통과로 보지 않는다');
+  const unknown = w.schedule(['--owned', '1', '2', '3']);
+  assert.equal(unknown.code, 2, '선행 조회 실패는 후보 없음이 아니라 오류다(T59)');
+  assert.ok(unknown.json.errors.some((e) => e.code === 'ISSUE_STATE_UNAVAILABLE'));
+  assert.deepEqual(unknown.json.entries.map((e) => e.status), ['blocked', 'blocked', 'blocked'], '선행 조회 실패는 통과로 보지 않는다');
 });
 
 test('scheduler 의 gh 조회 실패는 오류로 끝나고 저장된 상태를 바꾸지 않는다(T59)', (t) => {
@@ -587,4 +589,32 @@ test('--live·--owned 에 숫자가 아닌 값이 오면 조용히 무시하지 
   const r = w.exec(['candidates', '--base', 'main', '--owned', '1', '--live', '#1']);
   assert.equal(r.code, 2);
   assert.match(r.stderr, /USAGE: 이슈 번호가 아닙니다: #1/);
+});
+
+test('실행 중에 죽은 merge 를 release 하면 한 번만 센다', async (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1', '--claim']);
+  const child = await hangingExecutor(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' });
+  t.after(() => child.exitCode === null && child.kill('SIGKILL'));
+  await kill(child);
+  assert.equal(w.exec(['schedule', 'release', '--base', 'main', '--owned', '1']).code, 0);
+  const e = w.entry(w.schedule(['--owned', '1']).json, 101);
+  assert.deepEqual([e.status, e.retryCount, e.lastError], ['ready', 1, 'DISPATCH_RELEASED']);
+});
+
+test('recovery-required 에서 재시도 상한에 닿아도 sync 가 멈추지 않고 failed 가 된다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  const key = { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' };
+  for (let i = 1; i <= 3; i += 1) {
+    w.schedule(['--owned', '1', '--claim']);
+    w.exec(['schedule', 'release', '--base', 'main', '--owned', '1']);
+  }
+  journalOp(w, key, ['prepared', 'running', 'recovery-required']);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'recovery-required');
+  journalOp(w, key, ['prepared', 'running', 'interrupted']);
+  const r = w.schedule(['--owned', '1']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual([w.entry(r.json, 101).status, w.entry(r.json, 101).retryCount], ['failed', 4]);
 });

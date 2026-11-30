@@ -59,10 +59,10 @@ export const TRANSITIONS = Object.freeze({
   'awaiting-approval': ['discovered', 'preflight', 'resolving', 'reviewing', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
   merging: ['discovered', 'verifying', 'failed', 'recovery-required', 'cancelled'],
   verifying: ['completed', 'recovery-required'],
-  'recovery-required': ['discovered', 'merging', 'verifying', 'completed', 'cancelled'],
+  'recovery-required': ['discovered', 'merging', 'verifying', 'completed', 'failed', 'cancelled'],
   completed: [],
   failed: ['discovered', 'merging', 'verifying', 'recovery-required', 'cancelled'],
-  cancelled: ['discovered', 'merging', 'verifying', 'recovery-required'],
+  cancelled: ['discovered', 'merging', 'verifying', 'recovery-required', 'failed'],
 });
 
 export const SCHEDULER_STATUSES = Object.keys(TRANSITIONS);
@@ -229,7 +229,7 @@ function deriveVerify(ctx, entry) {
 
 /** MERGE 후보의 선행 이슈. 같은 묶음의 MERGE 후보는 순서로 풀리므로 막지 않는다. */
 function dependencies(root, issues) {
-  if (!issues.length) return { order: [], blockedBy: new Map(), predecessors: new Map(), waitingOn: new Map() };
+  if (!issues.length) return { order: [], blockedBy: new Map(), predecessors: new Map(), waitingOn: new Map(), unknown: [] };
   const graph = dependencyGraph(createTracker(root), issues);
   const analysis = analyzeDependencies(graph, issues);
   const blockedBy = new Map();
@@ -245,6 +245,7 @@ function dependencies(root, issues) {
     blockedBy,
     predecessors: new Map(issues.map((n) => [n, graph.get(n)?.predecessors ?? []])),
     waitingOn: new Map(analysis.blocked.map(({ number, waitingOn }) => [number, waitingOn])),
+    unknown: analysis.unknown,
   };
 }
 
@@ -354,6 +355,8 @@ export function syncSchedule(root, opts) {
   return withStore(root, base, (store) => {
     const fresh = (entry) => !(entry.observedAt > snapshotAt);
     const ctx = { root, ops, deps, errors: [], resume: [], issueStates: classified.issueStates };
+    // 선행 이슈 조회 실패는 blocked 로 막는 것과 별개로 오류다. "후보 없음" 으로 끝나지 않게 한다(T59).
+    for (const n of deps.unknown) ctx.errors.push({ pr: null, issue: n, code: 'ISSUE_STATE_UNAVAILABLE', detail: `선행 이슈 #${n} 를 조회하지 못함` });
     for (const bad of journal.filter((x) => x.error)) ctx.errors.push({ pr: null, code: bad.error, detail: `Journal 파일을 읽지 못함: ${bad.file}` });
     const open = new Set(classified.rows.filter((r) => r.kind === 'pr').map((r) => String(r.pr)));
     for (const row of prRows) {
@@ -447,8 +450,11 @@ export function releaseEntries(root, { base, pr, owned = [] }) {
     for (const entry of targets) {
       if (!DISPATCHED.includes(entry.status)) throw new SchedulerError('SCHEDULER_INVALID_TRANSITION', `PR #${entry.prNumber} 가 ${entry.status} 라 release 하지 않는다`);
       // merge tab 이 남긴 같은 head 의 실패 작업은 이 release 로 셌다. 다음 sync 가 다시 세지 않는다.
+      // 실행 중으로 남았지만 실행 프로세스가 죽은 작업도 같다. 원격 merge 여부는 다음 sync 가 원격에서 다시 본다.
       const done = listOperations(root).map((x) => x.record)
-        .filter((op) => op?.idempotencyKey === `pr-merge:${entry.prNumber}:${entry.expectedHeadSha}` && ['failed', 'interrupted', 'cancelled', 'compensated'].includes(op.status))
+        .filter((op) => op?.idempotencyKey === `pr-merge:${entry.prNumber}:${entry.expectedHeadSha}`)
+        .filter((op) => ['failed', 'interrupted', 'cancelled', 'compensated'].includes(op.status)
+          || (['requested', 'prepared', 'running'].includes(op.status) && !executorAlive(root, entry.issueId)))
         .map((op) => op.operationId);
       entry.settledOperations = [...new Set([...entry.settledOperations, ...done])].slice(-HISTORY_LIMIT);
       retry(entry, 'DISPATCH_RELEASED');
