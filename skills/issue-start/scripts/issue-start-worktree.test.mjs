@@ -229,6 +229,16 @@ test('#286 --path 가 저장소 안이면 children 안전장치를 똑같이 적
   assert.equal(existsSync(inside), false);
   assert.equal(f.worktreeCount(), 1);
 
+  const link = path.join(f.dir, 'link');
+  symlinkSync(f.repo, link);
+  const viaLink = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(link, 'inside'), '--no-status');
+  assert.equal(viaLink.code, 1, viaLink.out);
+  assert.equal(existsSync(inside), false);
+
+  const dotted = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(f.repo, '..cache/wt'), '--no-status');
+  assert.equal(dotted.code, 1, dotted.out);
+  assert.equal(existsSync(path.join(f.repo, '..cache/wt')), false);
+
   writeFileSync(path.join(f.repo, '.gitignore'), 'node_modules\n');
   f.g('add', '.gitignore'); f.g('commit', '-m', 'drop issue block');
   const wt = path.join(f.repo, '.issue/worktrees/7-demo');
@@ -266,5 +276,6 @@ test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재�
 
   const fresh = f.run('worktree', '8', '--slug', 'other', '--branch', 'fix/8-other', '--no-status');
   assert.equal(fresh.code, 1, fresh.out);
+  assert.match(fresh.err, /git fetch origin main --prune 실패/);
   assert.notEqual(sh(f.repo, 'git', ['show-ref', '--verify', '--quiet', 'refs/heads/fix/8-other']).code, 0);
 });

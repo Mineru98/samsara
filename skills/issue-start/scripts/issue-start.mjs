@@ -281,7 +281,8 @@ function checkBasePaths(root, remote, base, number) {
 /**
  * 워크트리 정책을 계획한다. 브랜치 이름, 배치, 경로, 원격, 기준 브랜치를 정할 뿐 git 실행은 하지 않는다.
  * layout 이 정해지지 않았고 --path 도 없으면 worktreePath 는 null 이다.
- * insideRepository 는 layout 이 아니라 실제 경로로 정한다. --path 로 저장소 안을 가리켜도 children 과 같은 위험이 있다.
+ * pathInRepository 는 워크트리가 저장소 안에 생길 때의 저장소 기준 상대 경로(아니면 null)다.
+ * layout 이 아니라 실제 경로로 정한다. --path 로 저장소 안을 가리켜도 children 과 같은 위험이 있다.
  */
 export function planWorktree(number, root, opts) {
   const persist = !opts.dryRun;
@@ -292,15 +293,28 @@ export function planWorktree(number, root, opts) {
   const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
   const layout = opts.layout || getWorktreeLayout({ persist });
   const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
-  const fromRoot = worktreePath && path.relative(root, worktreePath);
-  const insideRepository = Boolean(fromRoot) && !fromRoot.startsWith('..') && !path.isAbsolute(fromRoot);
-  return { remote, base, branch, layout, worktreePath, insideRepository };
+  return {
+    remote, base, branch, layout, worktreePath, pathInRepository: worktreePath && repositoryRelative(root, worktreePath),
+  };
+}
+
+/** 심볼릭 링크를 거쳐도 같은 판정이 나오도록, 아직 없는 경로는 존재하는 가장 가까운 조상까지 실제 경로로 푼다. */
+function repositoryRelative(root, target) {
+  const missing = [];
+  let existing = target;
+  while (!existsSync(existing) && path.dirname(existing) !== existing) {
+    missing.unshift(path.basename(existing));
+    existing = path.dirname(existing);
+  }
+  const rel = path.relative(realpathSync(root), path.join(realpathSync(existing), ...missing));
+  const outside = !rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+  return outside ? null : rel.split(path.sep).join('/');
 }
 
 function cmdWorktree(number, root, opts) {
   const persist = !opts.dryRun;
   const {
-    remote, base, branch, layout, worktreePath: wtPath, insideRepository,
+    remote, base, branch, layout, worktreePath: wtPath, pathInRepository,
   } = planWorktree(number, root, opts);
 
   if (opts.path) {
@@ -317,9 +331,9 @@ function cmdWorktree(number, root, opts) {
 
   // 저장소 안에 생기는 워크트리(children 이나 저장소 안 --path)는 부모가 사본 전체를 추적할 수 있다.
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
-  if (insideRepository) {
+  if (pathInRepository) {
     if (persist) ensureIgnoreBlock(root);
-    const probe = path.join(path.relative(root, wtPath).split(path.sep).join('/'), '.git');
+    const probe = `${pathInRepository}/.git`;
     const gitignore = path.join(root, '.gitignore');
     const blockPending = !persist
       && !(existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER));
@@ -328,7 +342,8 @@ function cmdWorktree(number, root, opts) {
     } else if (!isIgnored(root, probe)) {
       fail(
         `저장소 안 워크트리인데 ${probe} 가 무시되지 않습니다.\n`
-        + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
+        + `  저장소 안이면 ${WORKSPACE_DIR}/ 아래 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
+        + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
       );
     }
   }
