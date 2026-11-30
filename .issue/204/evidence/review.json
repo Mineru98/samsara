@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "issue": 204,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "069fff0561b2486de6bb670011e317c270595a38",
+  "reviewedSha": "9a0b87119abd1fae04f2cdb25338b66a0c73cd59",
+  "coverage": {
+    "total_files": 35,
+    "reviewed_files": 35,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 56,
+      "end_line": 72,
+      "category": "bug",
+      "severity": "medium",
+      "content": "(3차 지적 유지, 9a0b871 에서 해당 코드 변화 없음) (2차 지적 유지. #298 반영 뒤에도 유효) 모든 설정 쓰기가 issue-lock 에 기댄다. 그런데 #298 이 들어간 현재 issue-lock.mjs 도 childrenAlive(412행)가 Linux 가 아니면 null 을 돌려주고, afterOwnerGone(371행)은 이를 'unknown' 으로 판정한다. 그래서 macOS·Windows 에서 소유자 pid 가 죽어도 global-user-settings / shared-settings lock 은 회수되지 않는다. Windows 에는 ps 가 없어 processStart 도 null 이므로 항상 'unknown' 이다. 쓰기 도중 SIGKILL 이 오면, 또는 SIGINT 처럼 'exit' 이벤트 없이 끝나면 lock 파일이 남는다. 그 뒤로는 check-cli SessionStart 기록, setWorktreeLayout·setDefaultBaseBranch, gh-env.mjs detect/status, detectBase 의 기준 브랜치 기록이 매번 10초 기다린 뒤 LOCK_OWNER_UNKNOWN 으로 실패한다. 사용자가 lock 파일을 손으로 지우기 전까지 이 상태가 이어진다. #298 은 같은 프로세스 즉시 오류와 claim·tmp 회수만 다뤘고 비 Linux 회수 정책은 바꾸지 않았다. 설정 쓰기용으로 짧은 timeout 을 두고, 오류 문구에 lock 경로와 수동 삭제 방법을 안내하거나, 비 Linux 에서 쓸 보수적 회수 규칙(pid 부재 + 일정 시간 경과 등)이 필요하다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 103,
+      "end_line": 127,
+      "category": "bug",
+      "severity": "low",
+      "content": "(3차 지적 유지, 9a0b871 에서 해당 코드 변화 없음) (2차 지적 중 일부만 남음) BOM(utf-8-sig)과 심볼릭 링크(realpath) 문제는 ceb104b 에서 고쳐졌다. 임시 HOME 에서 BOM 이 붙은 symlink 설정으로 `gh_env.py status` 를 실행해 rc=0, 링크 유지, 대상 갱신을 확인했다. 남은 것은 lock 이다. python 경로는 global-user-settings lock 을 잡지 않고, 명령 시작 때 읽은 dict 전체를 gh 명령 실행 뒤 다시 쓴다. node 의 OWNED_KEYS 패치와 달리 그 사이 issue-* 가 바꾼 키를 잃는 lost update 가 남는다. schemaVersion 이 더 새 파일도 거부하지 않고 덮는다(node 는 SETTINGS_SCHEMA_NEWER 로 멈춘다). migrate_settings 는 exists() 확인 뒤 os.replace 로 덮으므로, node 의 copySettingsIfAbsent(link 로 EEXIST 판정)와 달리 경합 중에 생긴 파일을 덮을 수 있다. node 와 같은 규칙으로 맞추거나 차이를 문서에 적어야 한다."
+    },
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 128,
+      "end_line": 138,
+      "category": "bug",
+      "severity": "low",
+      "content": "(3차 지적 유지, 9a0b871 에서 해당 코드 변화 없음) (2차 지적 유지, 코드 변화 없음) writeFileAtomic 은 fs.existsSync(file) 가 참일 때만 realpath 를 푼다. 그래서 대상이 아직 없는 dangling symlink 는 rename 대상이 되어 일반 파일로 바뀐다. 임시 HOME 에서 settings.json → 없는 파일 링크를 두고 setWorktreeLayout('sibling') 을 다시 실행해 확인했다. 링크는 일반 파일이 되고 대상은 만들어지지 않는다. 같은 상황에서 python 의 _write_atomic 은 os.path.realpath 로 dangling 링크도 풀어 대상을 만든다. 두 writer 의 동작이 어긋나는 셈이다. lstat/readlink 로 링크를 판별해야 한다. Windows 에서 renameSync 의 EPERM/EBUSY 를 재시도하지 않는 점도 그대로다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 306,
+      "end_line": 310,
+      "category": "bug",
+      "severity": "low",
+      "content": "(3차 지적 유지, 9a0b871 에서 해당 코드 변화 없음) (2차 지적 유지) recordBaseBranch 는 읽기처럼 보이는 detectBase 가 부수로 남기는 캐시 기록이다. 그런데 shared-settings lock 오류(LOCK_TIMEOUT/LOCK_OWNER_UNKNOWN, 최대 10초 대기)와 rename 오류가 그대로 전파된다. 그래서 기준 브랜치를 이미 판별했는데도 issue-end·issue-merge 의 detectBase 호출이 실패한다. 위 비 Linux stale lock 과 겹치면 계속 재현된다. LockError 는 경고만 남기고 판별 값을 돌려주는 편이 안전하다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh-env.sh",
+      "start_line": 109,
+      "end_line": 147,
+      "category": "bug",
+      "severity": "low",
+      "content": "(3차 지적 유지, 9a0b871 에서 해당 코드 변화 없음) (2차 지적 유지) write_settings 는 `[ -f ]` 로 파일이 없음을 확인한 뒤 `mv -f` 로 덮는다. 그 사이 node/python writer 가 만든 파일을 덮을 수 있다. ps1 의 Test-Path → Move-Item -Force 도 같다. 또 sh 의 migrate_settings(`cp legacy settings.json`)와 ps1 의 Move-LegacySettings(Copy-Item)는 대상 파일에 직접 복사한다. 도중에 끊기면 반쯤 쓴 파일이 남고, 이후 node·python 쪽이 모두 SETTINGS_CORRUPT 로 멈춘다. `ln tmp target`(EEXIST 면 포기)처럼 임시 파일을 거쳐 원자적으로 만드는 방식을 권한다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 181,
+      "end_line": 199,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(3차 지적 유지, 9a0b871 에서 해당 코드 변화 없음) (2차 지적 유지) (1) `cli` 가 이제 중첩 병합되므로 TOOLS 에서 빠진 도구의 예전 레코드가 영구히 남는다. (2) LOCK_TIMEOUT·LOCK_OWNER_UNKNOWN·SETTINGS_SCHEMA_NEWER 가 모두 'unwritable' 한 문구로 뭉개진다. 비 Linux 에서 lock 이 남은 경우 사용자는 원인도, 지울 lock 경로도 알 수 없다. (3) symlink 설정의 임시 파일은 대상 파일 디렉터리에 생기는데, leftoverTemp 는 SETTINGS_PATH 디렉터리만 본다. 그래서 이 경우 'stranded' 를 판정하지 못한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 139,
+      "end_line": 140,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(3차 지적 유지, 9a0b871 에서 해당 코드 변화 없음) readIssueSettings/readProjectSettings 가 손상 파일에서 SettingsError 를 던지도록 바뀌었다. 그런데 issue-* CLI 는 이 오류를 잡는 곳이 없다(gh-env.mjs 와 check-cli 만 잡는다). 임시 HOME 에 '{bad' 설정을 두고 `issue-create.mjs mode` 를 실행했더니, 안내 한 줄 대신 node 스택 트레이스가 출력되었다. mode 는 코드 변경 요청마다 암묵적으로 불리는 경로라 사용자에게 바로 노출된다. 멈추는 것 자체는 의도대로지만 각 CLI main 에서 SettingsError/LockError 를 잡아 `✗ <message>` 와 exit 1 로 바꾸는 편이 낫다."
+    },
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 65,
+      "end_line": 69,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "9a0b871 에서 새로 넣은 함수 patch 경로는 반환값을 검사하지 않는다. 콜백이 실수로 undefined·null·배열·전체가 아닌 부분 객체를 돌려주면 `...` 전개가 그대로 받아들인다. 그러면 lock 안에서 읽은 다른 스킬의 키(worktree·provider·merge 등)가 조용히 지워진 채 원자 저장된다. 이 모듈이 막으려던 '알 수 없는 필드 유실'이 호출부 실수 하나로 다시 열리는 셈이다. 또 객체 patch 는 mergeSettings 가 undefined 값을 건너뛰지만, 함수 경로(gh-env.mjs 94행의 `{ ...current, ...patch }`)는 undefined 인 소유 키를 그대로 덮어 JSON 직렬화에서 그 키가 사라진다. 지금의 유일한 호출부(gh-env)는 `key in settings` 로 거르고 current 를 펼치므로 실제 결함은 아니다. 다만 반환값이 isPlainObject 가 아니면 SettingsError 로 멈추는 검사를 두고, 이 계약을 주석에 적어 두는 편이 안전하다. schemaVersion·updatedAt 는 콜백 결과 뒤에 덮이고, migrate 는 콜백 전에 적용되며, 반환값은 저장한 전체 설정이라 이 부분은 문제없다."
+    }
+  ]
+}
