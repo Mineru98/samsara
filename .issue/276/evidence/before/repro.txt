@@ -1,0 +1,9 @@
+715f7be
+정상: 블록 바로 뒤 질문
+  → AUTO merge-64-66 issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+재질문: 이전 블록·질문이 남고 새 질문 앞에 블록 없음
+  → AUTO merge-64-66 issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+재질문: 이전 질문은 스크롤로 사라지고 이전 블록만 남음
+  → AUTO merge-64-66 issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+질문 뒤에 MERGE-BATCH 줄
+  → AUTO merge-64-66 issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
