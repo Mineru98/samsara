@@ -153,6 +153,25 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 * 줄에 적힌 `sh "<플러그인 경로>/hooks/check-cli.sh"` 를 터미널에서 직접 실행합니다. Claude Code 에서와 같은 OS 별 안내가 출력되고 `cli` 기록도 갱신됩니다.
 * `~/.issue/settings.json` 의 `cli` 키에서 도구마다 `status`(`ok`·`missing`·`outdated`·`unknown`)와 `version` 을 봅니다. `unknown` 은 실행 파일은 있지만 버전을 읽지 못한 경우로, 설치된 것으로 보고 안내하지 않습니다. 예: `node -e "console.table(require(require('os').homedir() + '/.issue/settings.json').cli)"`
 
+### 설정 파일
+
+설정은 두 파일에 둡니다. 둘 다 같은 키 구조를 쓰고, 플러그인이 쓸 때는 바꾼 키만 병합해 원자적으로 저장합니다.
+
+| 파일 | 범위 | 주로 담는 키 |
+| --- | --- | --- |
+| `~/.issue/settings.json` | 이 컴퓨터의 사용자 설정 | `worktree.layout`, `git.defaultBaseBranch`, `git.provider`, `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.*`, `docs.*`, gh-setup 의 `platform`·`gh` 등, `cli` |
+| `<주 체크아웃>/.issue/settings.json` | 이 저장소 설정(git 무시 대상) | `git.baseBranch`, `merge.noCi`, 저장소에서만 바꿀 키 |
+
+0.3.x 에서 쓰던 두 파일과 예전 경로 `~/.issue-plugin/settings.json` 은 그대로 읽힙니다. 이관 작업은 필요 없습니다.
+
+**값을 정하는 순서.** 키 하나는 실행 때 넘긴 명시적 값 → 저장소 설정 → 사용자 설정 → 안전한 기본값 순서로 정해집니다. 지금 이 규칙으로 읽는 키는 `git.provider` 와 `merge.autoProceed` 이고, 나머지 키는 위 표의 파일 하나에서 읽습니다. 기본값은 `git.provider` 가 `native`, `merge.autoProceed` 가 `true`, `issue.createMode` 가 `issue-first`, `provider.type` 이 `github`, `docs.type` 이 `none` 입니다. 기준 브랜치는 따로 정해진 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 그대로 씁니다.
+
+**승인 정책 키는 느슨하게 바꿀 수 없습니다.** `merge.autoProceed` 와 `merge.noCi` 는 실행 중 명시적 값으로 켤 수 없고, 저장소·사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다.
+
+**검사.** 허용되지 않는 값(`"git": { "provider": "foo" }`, 문자열 `"false"` 같은 잘못된 형식)을 쓰려 하면 `SETTINGS_INVALID` 로 멈추고 파일은 그대로 둡니다. 파일에 이미 잘못된 값이 있으면 그 키를 읽을 때 같은 오류가 파일 경로와 함께 나옵니다. 플러그인이 모르는 키는 지우지 않고 남기며, 새로 생길 때 경고 한 줄을 냅니다. 토큰·비밀번호처럼 보이는 키(`token`, `password`, `secret`, `apiKey` 등)와 GitHub 토큰 형태의 값은 `SETTINGS_SECRET` 으로 거부합니다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적습니다.
+
+전체 스키마와 결정 근거는 [ADR-019](docs/architecture/0.4.0/adr/ADR-019-configuration-schema-precedence.md) 에 있습니다.
+
 ---
 
 ## 제1장 · 인(印) — 이슈의 본질

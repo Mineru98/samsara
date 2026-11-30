@@ -28,7 +28,7 @@ import { mkdirSync, existsSync, rmSync, readFileSync, realpathSync, statSync } f
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings,
+  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, resolveSetting,
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
   dependencyGraph, analyzeDependencies, parseIssueNumber,
 } from './issue-common.mjs';
@@ -737,9 +737,9 @@ function cmdDeps(args) {
 
 /* ---------------------------------------------------------------- cleanup */
 
-/** `~/.issue/settings.json` 의 `merge.autoProceed`. 명시적으로 false 일 때만 끈다. */
+/** 설정 `merge.autoProceed`. 저장소·사용자 설정 중 한 곳이라도 false 면 끈다. */
 function autoProceed() {
-  return readIssueSettings().merge?.autoProceed !== false;
+  return resolveSetting('merge.autoProceed', { root: repoRoot() }).value;
 }
 
 /**

@@ -1,0 +1,36 @@
+# ADR-019 Configuration Schema and Precedence
+
+#194 의 `docs/architecture/0.4.0/11-adr.md` 와 같은 열 가지 항목을 쓴다. 이슈 #262(백로그 GIT-05, 설계 22장)의 결정이다.
+
+- **Context**: v0.3.15 의 설정은 스크립트마다 필요한 키만 읽는다. 허용값과 기본값은 `issue-create.mjs`(`issue.createMode`), `issue-tracker.mjs`(`provider.type`), `issue-docs.mjs`(`docs.type`), `issue-merge.mjs`(`merge.autoProceed`), `check-cli.mjs`(`git.provider`)에 흩어져 있다. #204 가 쓰기를 lock·원자적 rename·중첩 병합으로 바꿨지만 값은 검사하지 않는다. `git.provider: "foo"` 나 `provider.jira.token` 이 그대로 저장된다. 사용자 설정과 저장소 설정을 함께 보는 해석 규칙은 기준 브랜치(`detectBase`)에만 있다.
+- **Problem**: 0.4.0 이 노출하는 키의 스키마, 사용자·저장소 설정과 실행 중 override 의 우선순위, 보안·승인 정책 키의 보호, 미지 필드·legacy·secret 처리.
+- **Considered Alternatives**:
+  ① 설정 JSON 과 같은 모양의 스키마 트리 하나를 `tools/shared/issue-settings.mjs` 에 두고 쓰기 경로(`updateSettingsFile`)에서 검사한다.
+  ② JSON Schema 파일과 검증기를 따로 둔다.
+  ③ 키마다 getter 함수를 두고 각 getter 가 검사한다.
+  정책 키는 ⓐ 일반 우선순위를 그대로 따른다, ⓑ override 를 막고 어느 파일이든 안전한 값이 있으면 그 값을 쓴다.
+- **Decision**: ①과 ⓑ. `SETTINGS_SCHEMA` 의 끝 값(`Field`)은 형식, 허용값, 기본값(`fallback`), 정책(`policy.safe`)을 가진다. 하위 키를 검사하지 않는 곳(`platform`, `gh`, `cli`, `provider.jira`, `docs.confluence`, `issue.subagentModel`)은 `open` 이다. `null` 은 키를 비운 상태로 허용한다.
+
+  | 키 | 값 | 기본값 | 정책 |
+  | --- | --- | --- | --- |
+  | `git.provider` | `native` \| `worktrunk` \| `auto` | `native` | |
+  | `git.defaultBaseBranch`, `git.baseBranch` | 문자열 | 판별 순서 유지 | |
+  | `worktree.layout` | `sibling` \| `children` | 없음(한 번 묻는다) | |
+  | `merge.autoProceed` | boolean | `true` | 안전값 `false` |
+  | `merge.noCi` | boolean | 없음(묻는다) | 안전값 `false` |
+  | `merge.resolverRunner` | `codex` \| `claude` | 없음 | |
+  | `issue.createMode` | `issue-first` \| `direct` | `issue-first` | |
+  | `provider.type` | `github` \| `jira` | `github` | |
+  | `docs.type` | `none` \| `confluence` | `none` | |
+
+  gh-setup 이 쓰는 `version`, `runtime`, `platform`, `terminals`, `downloaders`, `packageManagers`, `gh`, check-cli 의 `cli`, 기록용 `decidedAt`·`detectedAt`·`updatedAt`·`schemaVersion` 도 스키마에 있다.
+
+  우선순위는 `resolveSetting(key, { root, override })`(`issue-common.mjs`) 하나로 정한다. 명시적 override → 저장소 설정(`<주 체크아웃>/.issue/settings.json`) → 사용자 설정(`~/.issue/settings.json`, 없으면 `~/.issue-plugin/settings.json`) → `fallback`. 결과는 `{ value, source, file }` 이다. 정책 키는 override 가 안전값이 아니면 `SETTINGS_POLICY_OVERRIDE` 로 멈추고, 저장소·사용자 중 한 곳이라도 안전값이면 우선순위와 무관하게 안전값이다. `merge.autoProceed` 를 이 함수로 읽는다. 기준 브랜치는 `detectBase` 의 기존 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 유지하고 이 함수로 읽지 않는다.
+
+  쓰기는 이번 쓰기가 새로 만든 오류만 막는다. 허용되지 않는 값은 `SETTINGS_INVALID`, credential 은 `SETTINGS_SECRET` 이고 둘 다 파일을 바꾸지 않는다. credential 은 키 이름 끝이 `token`·`password`·`secret`·`apiKey`·`credential(s)`·`privateKey` 인 문자열과 GitHub 토큰 형태(`ghp_`, `github_pat_` 등) 값이다. 환경변수 이름 `tokenEnv` 는 허용한다. 읽을 때는 `resolveSetting` 이 그 키의 값을 검사해 파일 경로와 함께 `SETTINGS_INVALID` 를 낸다. 미지 필드는 보존하고, 쓰기가 새로 만들었을 때 stderr 에 경고 한 줄을 낸다.
+- **Rationale**: ②는 JSON Schema 해석기를 배포물에 넣어야 한다(ADR-018 이 같은 이유로 `ajv` 를 뺐다). ③은 지금처럼 키마다 검사가 흩어진다. 스키마 트리는 설정 파일 모양 그대로라 읽기 쉽고, 쓰기 경로가 하나(`updateSettingsFile`)라서 issue-* 와 gh-setup 의 node 쓰기가 모두 같은 검사를 받는다. 기존 오류를 막지 않는 이유는 손으로 넣은 `worktree.layout: "nested"` 같은 값 때문에 check-cli 의 `cli` 기록까지 멈추면 안 되기 때문이다. ⓐ는 저장소 설정이나 실행 플래그 하나로 사용자가 끈 승인을 다시 켤 수 있어 22.4 의 "우회하지 않는다"를 어긴다.
+- **Trade-offs**: 새 키를 노출하려면 스키마에 먼저 넣어야 한다. 넣지 않으면 경고가 나오고 `resolveSetting` 은 그 키를 읽지 못한다. `merge.autoProceed` 를 저장소 설정에서도 읽게 됐다. 기존 reader 중 `issue.createMode`, `provider.type`, `docs.type`, `worktree.layout`, `merge.noCi`, `merge.resolverRunner` 는 각자의 폴백 처리를 유지하고 쓰기 검사만 받는다.
+- **Risks**: 파이썬(`gh_env.py`)·sh·ps1 폴백 쓰기는 이 검사를 거치지 않는다(#302 범위). credential 판별은 이름과 GitHub 토큰 형태만 본다. 다른 형태의 비밀값을 일반 키에 넣으면 막지 못한다.
+- **Compatibility Impact**: 낮음. 0.3.15 형식 사용자·저장소 설정과 legacy 경로가 이관 없이 읽힌다. `schemaVersion` 은 1 그대로다. 달라지는 것은 잘못된 값·credential 쓰기가 실패하는 것과, `merge.autoProceed` 에 문자열처럼 잘못된 값이 있으면 issue-merge 가 조용히 `true` 로 보지 않고 오류로 멈추는 것이다.
+- **Validation Method**: `tools/shared/issue-settings.test.mjs`. 잘못된 값 거부와 파일 보존, 기존 잘못된 값이 다른 키 기록을 막지 않음, 미지 필드 보존과 경고, credential 거부, 0.3.15 형식·legacy 경로 읽기, override → 저장소 → 사용자 → 기본값, 정책 키 override 거부와 안전값 우선을 본다.
+- **Status**: accepted (#262).
