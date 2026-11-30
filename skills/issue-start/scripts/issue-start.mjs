@@ -405,9 +405,13 @@ function cmdWorktree(number, root, opts) {
  */
 function finishWorktreeOperation(root, operation, result) {
   if (result.status === 'ok') {
-    return transition(operation, 'completed', {
-      headAfter: result.headSha, observedState: observeWorktree(root, operation.branch, result.path),
-    });
+    let observedState = null;
+    try {
+      observedState = observeWorktree(root, operation.branch, result.path);
+    } catch {
+      // provider 가 이미 생성을 검증했다. 관측 실패로 완료 기록과 이후 준비 단계를 막지 않는다.
+    }
+    return transition(operation, 'completed', { headAfter: result.headSha, observedState });
   }
   const failure = { errorCode: result.errorCode, errorSummary: result.detail };
   if (operation.status !== 'running') return transition(operation, 'failed', failure);

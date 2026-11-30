@@ -1,4 +1,5 @@
 import { after, before, describe, test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -207,7 +208,7 @@ describe('persistence (T54)', () => {
     const file = path.join(journalDir(cwd), `${op.operationId}.json`);
     const { checksum, ...record } = JSON.parse(fs.readFileSync(file, 'utf8'));
     const future = { ...record, schemaVersion: 2 };
-    const sum = execFileSync('sha256sum', { input: JSON.stringify(future), encoding: 'utf8' }).split(' ')[0];
+    const sum = createHash('sha256').update(JSON.stringify(future)).digest('hex');
     fs.writeFileSync(file, JSON.stringify({ ...future, checksum: sum }));
     assert.ok(checksum);
     rejects(() => readOperation(cwd, op.operationId), 'JOURNAL_UNSUPPORTED_SCHEMA');
@@ -295,6 +296,20 @@ describe('secrets', () => {
       assert.equal(readOperation(cwd, op.operationId).branch, 'feat/1-x');
     } finally {
       process.env = saved;
+    }
+  });
+
+  test('a sensitive value that also appears in the repository path does not break later writes', () => {
+    const cwd = repo();
+    const saved = process.env.SAMSARA_TEST_AUTH_HINT;
+    process.env.SAMSARA_TEST_AUTH_HINT = path.basename(root);
+    try {
+      const op = transition(begin(cwd), 'prepared');
+      assert.equal(op.gitCommonDir, fs.realpathSync(path.join(cwd, '.git')));
+      assert.equal(transition(op, 'running').status, 'running');
+    } finally {
+      if (saved === undefined) delete process.env.SAMSARA_TEST_AUTH_HINT;
+      else process.env.SAMSARA_TEST_AUTH_HINT = saved;
     }
   });
 });

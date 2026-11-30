@@ -149,7 +149,7 @@ export function listOperations(cwd) {
 /* ------------------------------------------------------------------ 저장 */
 
 function commit(dir, record) {
-  const sealed = redact(record);
+  const sealed = { ...record, errorSummary: redact(record.errorSummary), observedState: redact(record.observedState) };
   const body = JSON.stringify(sealed);
   const text = `${JSON.stringify({ ...sealed, checksum: digest(body) })}\n`;
   const temp = path.join(dir, `.${record.operationId}.${randomUUID()}.tmp`);
@@ -285,7 +285,14 @@ function prune(dir, now) {
   for (const name of fs.readdirSync(dir)) {
     const file = path.join(dir, name);
     if (name.endsWith('.tmp')) {
-      if (now - fs.lstatSync(file).mtimeMs > RETENTION.tempAgeMs) fs.rmSync(file, { force: true });
+      let stat;
+      try {
+        stat = fs.lstatSync(file);
+      } catch (error) {
+        if (error.code === 'ENOENT') continue;
+        throw error;
+      }
+      if (now - stat.mtimeMs > RETENTION.tempAgeMs) fs.rmSync(file, { force: true });
       continue;
     }
     if (!name.endsWith('.json')) continue;
