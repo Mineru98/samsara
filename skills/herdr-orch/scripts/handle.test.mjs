@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT = fileURLToPath(new URL('./handle.sh', import.meta.url));
@@ -30,6 +30,7 @@ function git(cwd, ...args) {
 
 function fixture() {
   const root = mkdtempSync(path.join(tmpdir(), 'handle-'));
+  after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
   const repo = path.join(root, 'repo');
   mkdirSync(bin);
@@ -231,6 +232,14 @@ for (const [name, edit] of [
     assertNeeds(run(f, screen), /해석할 수 없는 행/);
   });
 }
+
+test('batch approval: a later re-printed table under another header blocks the earlier one → NEEDS', () => {
+  const f = fixture();
+  const rows = okRows(f);
+  const reprint = `| 순서 | PR | head | preflight | CI | critic |\n| 2 | #102 | ${rows[1].sha} | resolved | none | block |`;
+  const screen = batchScreen(rows).replace(' issue-merge 6단계', `critic 재검토 결과 #102 가 block\n${reprint}\n issue-merge 6단계`);
+  assertNeeds(run(f, screen), /해석할 수 없는 행/);
+});
 
 test('batch approval: the same PR listed twice → NEEDS', () => {
   const f = fixture();

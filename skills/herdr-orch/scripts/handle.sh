@@ -20,6 +20,7 @@ batch_mismatch() {
   want=$(echo "$scr" | grep -oE "head 로 [0-9]+개" | tail -1 | tr -dc 0-9)
   rows=$(echo "$scr" | sed 's/│/|/g' | awk -F'|' '
     /head SHA/ { t = 1; out = ""; bad = 0; next }
+    !t && out != "" && /^[ \t]*\|/ { bad = 1 }
     !t { next }
     /^[ \t]*\|/ {
       if ($0 ~ /^[ \t|:-]+$/) next
