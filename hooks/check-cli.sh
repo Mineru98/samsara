@@ -36,9 +36,14 @@ guide() {
 }
 
 # check-cli.mjs 와 같이, Claude Code·Codex hook 이면 사용자 화면에 보이도록 systemMessage JSON 으로 낸다.
-# guide 문구에는 따옴표·역슬래시가 없으므로 줄바꿈만 이스케이프한다.
+# node 가 없는 환경이라 외부 명령 없이 sh 만으로 잇는다. guide 문구에는 따옴표·역슬래시가 없어 줄바꿈만 이스케이프한다.
 if [ -n "$CLAUDE_PLUGIN_ROOT" ] && [ -z "$GROK_HOOK_EVENT" ]; then
-  text=$(guide | awk '{ printf "%s%s", sep, $0; sep = "\\n" }')
+  text='' sep=''
+  while IFS= read -r line; do
+    text="$text$sep$line" sep='\n'
+  done <<GUIDE
+$(guide)
+GUIDE
   printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$text" "$text"
 else
   guide

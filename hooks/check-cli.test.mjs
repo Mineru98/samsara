@@ -34,7 +34,7 @@ function fixture(t, { tools = HEALTHY, settings = {}, attach = true, node = true
     chmodSync(file, 0o755);
   }
   if (node) symlinkSync(process.execPath, path.join(bin, 'node'));
-  for (const util of ['dirname', 'uname', 'awk']) {
+  for (const util of ['dirname', 'uname']) {
     const found = spawnSync('/bin/sh', ['-c', `command -v ${util}`], { encoding: 'utf8' }).stdout.trim();
     symlinkSync(found, path.join(bin, util));
   }
