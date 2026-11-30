@@ -10,6 +10,8 @@
  *
  * 두 Provider 는 생성·제거의 공통 단계(받아오기, 기대 SHA 해석, postcondition)를 공유하고
  * 실제로 만들고 지우는 명령만 다르다. postcondition 은 언제나 Native Git 출력으로 확인한다.
+ * 생성의 받아오기부터 postcondition 까지, 제거의 재확인부터 postcondition 까지는 git-admin lock 안에서 한다.
+ * 다른 프로세스의 생성·제거와 겹치면 Git 이 config lock 충돌이나 만드는 중인 워크트리 HEAD 로 실패한다(#263).
  * Worktrunk 판정 근거는 docs/architecture/0.4.0/04-worktrunk-capability-matrix.md 와 scripts/probe-worktrunk.mjs 실측이다.
  */
 import { spawnSync } from 'node:child_process';
@@ -20,6 +22,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
+import { withLocks } from './issue-lock.mjs';
 
 export const PROVIDER_NATIVE = 'native';
 export const PROVIDER_WORKTRUNK = 'worktrunk';
@@ -233,31 +236,33 @@ function createWith(provider, add) {
       return result({ errorCode: 'PATH_EXISTS', detail: `경로가 이미 존재한다: ${plan.worktreePath}` });
     }
 
-    const fetchArgs = ['fetch', remote, baseRef, '--prune'];
-    const fetched = git(fetchArgs, { cwd: root });
-    const fetchError = fetched.code === 0 ? null : `git ${fetchArgs.join(' ')} 실패: ${fetched.err || fetched.out}`;
-    const creationMode = resolveMode(root, remote, branch);
-    if (fetchError && creationMode !== 'local-branch') {
-      return result({ creationMode, errorCode: 'FETCH_FAILED', detail: fetchError });
-    }
-    const warnings = fetchError ? [fetchError] : [];
-    const startRef = START_REF[creationMode](plan);
-    const expectedBaseSha = revParse(root, startRef);
-    if (!expectedBaseSha) {
-      return result({ creationMode, errorCode: 'BASE_UNRESOLVED', detail: `${startRef} 를 커밋으로 해석하지 못했다`, warnings });
-    }
+    return withLocks([{ scope: 'git-admin' }], () => {
+      const fetchArgs = ['fetch', remote, baseRef, '--prune'];
+      const fetched = git(fetchArgs, { cwd: root });
+      const fetchError = fetched.code === 0 ? null : `git ${fetchArgs.join(' ')} 실패: ${fetched.err || fetched.out}`;
+      const creationMode = resolveMode(root, remote, branch);
+      if (fetchError && creationMode !== 'local-branch') {
+        return result({ creationMode, errorCode: 'FETCH_FAILED', detail: fetchError });
+      }
+      const warnings = fetchError ? [fetchError] : [];
+      const startRef = START_REF[creationMode](plan);
+      const expectedBaseSha = revParse(root, startRef);
+      if (!expectedBaseSha) {
+        return result({ creationMode, errorCode: 'BASE_UNRESOLVED', detail: `${startRef} 를 커밋으로 해석하지 못했다`, warnings });
+      }
 
-    const resolved = { ...plan, creationMode, expectedBaseSha };
-    beforeCreate?.(resolved);
-    mkdirSync(path.dirname(plan.worktreePath), { recursive: true });
+      const resolved = { ...plan, creationMode, expectedBaseSha };
+      beforeCreate?.(resolved);
+      mkdirSync(path.dirname(plan.worktreePath), { recursive: true });
 
-    const failure = add(resolved);
-    if (failure) {
-      return result({
-        creationMode, expectedBaseSha, ...failure, warnings, recoveryRequired: failure.errorCode === 'PROVIDER_TIMEOUT' || leftovers(root, resolved),
-      });
-    }
-    return verify(plan.worktreePath, { creationMode, expectedBaseSha, created: true, warnings }, expectedBaseSha);
+      const failure = add(resolved);
+      if (failure) {
+        return result({
+          creationMode, expectedBaseSha, ...failure, warnings, recoveryRequired: failure.errorCode === 'PROVIDER_TIMEOUT' || leftovers(root, resolved),
+        });
+      }
+      return verify(plan.worktreePath, { creationMode, expectedBaseSha, created: true, warnings }, expectedBaseSha);
+    }, { cwd: root, operation: `${provider} create` });
   };
 }
 
@@ -395,54 +400,56 @@ function removeWith(provider, drop) {
     const initialBlockers = blocking(plan.blockers);
     if (initialBlockers.length) return result({ errorCode: initialBlockers[0], detail: plan.blockers.join(',') });
 
-    const now = planRemoveWith(provider)({
-      repositoryRoot: root, worktreePath: plan.requestedPath, expectedBranch: branch, expectedHeadSha: plan.headSha,
-      discardIssueData: plan.discardIssueData,
-    });
-    const changed = blocking(now.blockers).length || now.worktreePath !== worktreePath || now.branch !== branch
-      || now.headSha !== plan.headSha || now.dirty !== plan.dirty || now.locked !== plan.locked
-      || !plan.contentTree || now.contentTree !== plan.contentTree;
-    if (changed) {
-      return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
-    }
-
-    const failure = drop(plan, { force: allowForce });
-    const gone = () => !findEntry(root, worktreePath) && !occupied(worktreePath);
-    const branchLost = () => Boolean(branch) && !refExists(root, `refs/heads/${branch}`);
-    if (failure) {
-      // 실패해도 일부가 바뀌었을 수 있다. 등록·경로·브랜치가 실행 전 그대로일 때만 복구가 필요 없다.
-      // 시간 초과는 멈춘 뒤에도 하위 git 이 상태를 바꿀 수 있어 확정할 수 없다.
-      const after = findEntry(root, worktreePath);
-      const untouched = failure.errorCode !== 'PROVIDER_TIMEOUT'
-        && after?.branch === branch && after?.head === plan.headSha && after?.locked === plan.locked
-        && occupied(worktreePath) && !branchLost() && contentTree(worktreePath) === plan.contentTree;
-      return result({
-        ...failure, worktreeRemoved: gone(), remainingFiles: remainingFiles(worktreePath), recoveryRequired: !untouched,
+    return withLocks([{ scope: 'git-admin' }], () => {
+      const now = planRemoveWith(provider)({
+        repositoryRoot: root, worktreePath: plan.requestedPath, expectedBranch: branch, expectedHeadSha: plan.headSha,
+        discardIssueData: plan.discardIssueData,
       });
-    }
+      const changed = blocking(now.blockers).length || now.worktreePath !== worktreePath || now.branch !== branch
+        || now.headSha !== plan.headSha || now.dirty !== plan.dirty || now.locked !== plan.locked
+        || !plan.contentTree || now.contentTree !== plan.contentTree;
+      if (changed) {
+        return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
+      }
 
-    const warnings = [];
-    let branchDeleted = false;
-    if (!preserveBranch && branch) {
-      const deleted = git(['branch', '-d', branch], { cwd: root });
-      if (deleted.code === 0) branchDeleted = true;
-      else warnings.push(`브랜치 ${branch} 를 지우지 않았습니다: ${deleted.err || deleted.out}`);
-    }
+      const failure = drop(plan, { force: allowForce });
+      const gone = () => !findEntry(root, worktreePath) && !occupied(worktreePath);
+      const branchLost = () => Boolean(branch) && !refExists(root, `refs/heads/${branch}`);
+      if (failure) {
+        // 실패해도 일부가 바뀌었을 수 있다. 등록·경로·브랜치가 실행 전 그대로일 때만 복구가 필요 없다.
+        // 시간 초과는 멈춘 뒤에도 하위 git 이 상태를 바꿀 수 있어 확정할 수 없다.
+        const after = findEntry(root, worktreePath);
+        const untouched = failure.errorCode !== 'PROVIDER_TIMEOUT'
+          && after?.branch === branch && after?.head === plan.headSha && after?.locked === plan.locked
+          && occupied(worktreePath) && !branchLost() && contentTree(worktreePath) === plan.contentTree;
+        return result({
+          ...failure, worktreeRemoved: gone(), remainingFiles: remainingFiles(worktreePath), recoveryRequired: !untouched,
+        });
+      }
 
-    const removed = gone();
-    const lost = branchLost();
-    const verified = removed && (preserveBranch ? !lost : (!branchDeleted || lost));
-    return result({
-      worktreeRemoved: removed,
-      branchDeleted,
-      remainingFiles: remainingFiles(worktreePath),
-      verified,
-      status: verified ? 'ok' : 'failed',
-      errorCode: verified ? null : 'POSTCONDITION_FAILED',
-      detail: verified ? null : `제거 뒤 상태가 기대와 다르다 (워크트리 제거 ${removed}, 브랜치 ${branch ?? '-'} ${lost ? '없음' : '있음'})`,
-      recoveryRequired: !verified,
-      warnings,
-    });
+      const warnings = [];
+      let branchDeleted = false;
+      if (!preserveBranch && branch) {
+        const deleted = git(['branch', '-d', branch], { cwd: root });
+        if (deleted.code === 0) branchDeleted = true;
+        else warnings.push(`브랜치 ${branch} 를 지우지 않았습니다: ${deleted.err || deleted.out}`);
+      }
+
+      const removed = gone();
+      const lost = branchLost();
+      const verified = removed && (preserveBranch ? !lost : (!branchDeleted || lost));
+      return result({
+        worktreeRemoved: removed,
+        branchDeleted,
+        remainingFiles: remainingFiles(worktreePath),
+        verified,
+        status: verified ? 'ok' : 'failed',
+        errorCode: verified ? null : 'POSTCONDITION_FAILED',
+        detail: verified ? null : `제거 뒤 상태가 기대와 다르다 (워크트리 제거 ${removed}, 브랜치 ${branch ?? '-'} ${lost ? '없음' : '있음'})`,
+        recoveryRequired: !verified,
+        warnings,
+      });
+    }, { cwd: root, operation: `${provider} remove` });
   };
 }
 

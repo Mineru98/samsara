@@ -67,6 +67,7 @@ const HINT = {
   MERGE_APPROVAL_REQUIRED: '이 PR 과 head 를 허가하는 승인 레코드가 없습니다. 사용자 승인을 받은 뒤 approve --operation pr-merge --batch-file <MERGE-BATCH 파일> 로 기록하세요.',
   CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없습니다(만료 12시간 포함). close 는 승인받아 merge 한 PR 의 이슈만 닫습니다. 만료됐으면 통합 검증 결과를 보여 주고 close 를 다시 승인받아 같은 MERGE-BATCH 줄로 approve 합니다.',
   CLEANUP_APPROVAL_REQUIRED: 'cleanup --dry-run 이 auto 가 아닙니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록하세요.',
+  CLEANUP_RECOVERY_REQUIRED: '이 워크트리의 정리가 중간에 멈춘 기록이 있습니다. recovery 의 분류가 partially-executed 면 --recover 로 브랜치 정리를 이어서 하고, 그 밖이면 reasons 대로 실제 상태를 정리한 뒤 다시 실행하세요.',
   CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치·HEAD·미커밋 변경·잠금 상태가 바뀌었습니다. 다시 dry-run 하고 승인받으세요.',
   CLEANUP_TARGET_INVALID: '이 경로는 지울 수 있는 워크트리가 아닙니다. blockers 를 보고하고 경로를 확인하세요. 승인으로 넘길 수 없습니다.',
   CLEANUP_FORCE_REQUIRED: '승인한 워크트리에 미커밋 변경이나 잠금이 있습니다. 승인한 그대로 버리려면 --force 를 붙여 다시 실행하세요.',

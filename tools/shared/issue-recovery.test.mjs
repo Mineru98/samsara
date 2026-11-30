@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { beginOperation, readOperation, transition } from './issue-journal.mjs';
 import {
-  CLASSIFICATIONS, classifyWorktreeCreate, createCheckpoint, readCheckpoint, reconcileSettingsUpdate, settleOperation,
+  CLASSIFICATIONS, classifyWorktreeCleanup, classifyWorktreeCreate, createCheckpoint, readCheckpoint, reconcileSettingsUpdate, settleOperation,
 } from './issue-recovery.mjs';
 
 const BASE = 'a'.repeat(40);
@@ -52,6 +52,24 @@ test('워크트리 생성 관측은 여섯 분류 중 하나로, 보류 분류�
     }
   }
   assert.deepEqual(new Set(cases.map((c) => c[3])), new Set(CLASSIFICATIONS));
+});
+
+test('워크트리 정리 관측은 그대로 둔 것, 워크트리만 지운 것, 확정할 수 없는 것으로 나뉜다', () => {
+  const cleanup = { branch: 'fix/9-x', worktreePath: '/w/repo-issue-9' };
+  const cases = [
+    ['워크트리가 깨끗하게 그대로', cleanup, { worktreeRegistered: true, pathExists: true, dirty: false }, 'not-executed', 'run'],
+    ['워크트리에 커밋하지 않은 변경', cleanup, { worktreeRegistered: true, pathExists: true, dirty: true }, 'externally-modified', 'inspect'],
+    ['워크트리만 지워짐', cleanup, { worktreeRegistered: false, pathExists: false, dirty: null }, 'partially-executed', 'delete-branches'],
+    ['등록만 남음', cleanup, { worktreeRegistered: true, pathExists: false, dirty: null }, 'conflicting-state', 'inspect'],
+    ['경로만 남음', cleanup, { worktreeRegistered: false, pathExists: true, dirty: null }, 'conflicting-state', 'inspect'],
+    ['경로 기록 없음', { branch: 'fix/9-x' }, { worktreeRegistered: false, pathExists: false, dirty: null }, 'unknown-state', 'inspect'],
+  ];
+  for (const [name, rec, obs, classification, action] of cases) {
+    const result = classifyWorktreeCleanup(rec, obs);
+    assert.deepEqual([result.classification, result.action], [classification, action], name);
+  }
+  const partial = classifyWorktreeCleanup(cleanup, { worktreeRegistered: false, pathExists: false, dirty: null });
+  assert.deepEqual([partial.retryable, partial.requiresApproval, partial.hold], [true, true, false], '브랜치 정리는 승인(--recover) 뒤에만 이어서 한다');
 });
 
 test('부분 실행은 재시도 가능이지만 승인이 필요하다', () => {

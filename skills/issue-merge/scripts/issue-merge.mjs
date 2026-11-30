@@ -46,6 +46,9 @@ import {
 } from './issue-merge-guard.mjs';
 import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
 import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
+import { transition } from './issue-journal.mjs';
+import { withLocks } from './issue-lock.mjs';
+import { pendingOperations, reconcileWorktreeCleanup, settleOperation } from './issue-recovery.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
 
@@ -67,6 +70,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   deps <n> [<n>...]            의존 그래프. 순환·missing·조회 실패면 exit 2
   status <n> <open|plan|in-process|review|close>
   cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
+          [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
 
   --base <branch>   기준 브랜치 고정`;
 
@@ -976,18 +980,24 @@ function cmdCleanup(args) {
   }
 
   const branch = args.branch ?? (existsSync(wt) ? currentBranch(wt) : null);
-  const real = existsSync(wt) ? realpathSync(wt) : wt;
+  // 지워진 뒤에도 지우기 전과 같은 값이어야 중단된 정리 기록을 찾는다.
+  const real = existsSync(wt) ? realpathSync(wt) : path.join(realpathSync(path.dirname(wt)), path.basename(wt));
   const issue = branch ? inferIssue(branch) : null;
   const approval = findApproval(root, 'worktree-cleanup', (t) => {
     if (t.worktree !== real) return 'other-worktree';
     return t.branch === branch || 'other-branch';
   });
   let planned = null;
+  let resumed = [];
   // 승인이 없으면 dry-run 과 같은 판정을 지금 다시 해서 auto 일 때만 묻지 않고 지운다(merge.autoProceed).
   const outcome = guarded(root, {
     locks: [...(issue ? [{ scope: 'issue', id: issue }] : []), { scope: 'worktree', id: wt }],
     journal: { operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${real}`, issueId: issue, branch, worktreePath: real },
   }, () => {
+    const recovery = reconcileCleanup(root, real, branch, args.recover);
+    if (recovery.held.length) return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', facts: { recovery: recovery.held } };
+    resumed = recovery.resumed;
+    if (resumed.length) return null;
     const target = approval.target;
     const check = cleanupPlan(root, wt, branch, { expectedHeadSha: target?.expectedHeadSha });
     if (check.invalid.length) return { holdCode: 'CLEANUP_TARGET_INVALID', facts: { blockers: check.invalidReasons } };
@@ -1006,6 +1016,11 @@ function cmdCleanup(args) {
     planned = check.plan;
     return null;
   }, () => {
+    if (resumed.length) {
+      const result = { worktreeRemoved: true, reason: null, ...deleteBranches(root, branch, evidenceRefs(root, issue)) };
+      for (const record of resumed) transition(record, 'completed', { errorCode: 'RECOVERED', recoveryAction: 'delete-branches' });
+      return { status: 'completed', update: { recoveryAction: 'delete-branches' }, result };
+    }
     const result = removeWorktree(root, planned, branch, Boolean(approval.target && args.force));
     if (!result.worktreeRemoved && !result.recoveryRequired) {
       return { status: 'failed', update: { errorCode: 'WORKTREE_REMOVE_FAILED', errorSummary: result.reason }, result };
@@ -1035,6 +1050,30 @@ function evidenceRefs(root, issue, remoteBranches = []) {
 }
 
 /**
+ * 이 워크트리의 끝나지 않은 정리 기록을 실제 상태로 분류하고 Journal 을 정리한다(#263).
+ * cleanup 의 lock 안에서 부르므로 기록을 쓰던 프로세스는 이미 끝났다.
+ * 워크트리만 지워지고 끝난 기록은 recover 일 때만 브랜치 정리를 이어서 할 기록(resumed)으로 돌려준다.
+ */
+function reconcileCleanup(root, worktreePath, branch, recover) {
+  const held = [];
+  const resumed = [];
+  for (const record of pendingOperations(root, { operationType: 'worktree-cleanup' }).pending) {
+    if (record.worktreePath !== worktreePath) continue;
+    const result = reconcileWorktreeCleanup(root, record);
+    if (result.classification === 'partially-executed' && record.branch !== branch) {
+      result.hold = true;
+      result.reasons.push(`기록의 브랜치(${record.branch})와 이번 요청(${branch})이 다르다`);
+    }
+    if (result.hold || (result.requiresApproval && !recover)) {
+      held.push({ operationId: record.operationId, classification: result.classification, reasons: result.reasons });
+      settleOperation(record, result);
+    } else if (result.classification === 'partially-executed') resumed.push(record);
+    else settleOperation(record, result);
+  }
+  return { held, resumed };
+}
+
+/**
  * Provider 로 워크트리를 지우고(브랜치는 보존), 브랜치 삭제는 그 뒤 별도 단계로 한다.
  * 제거 뒤 증거 ref 를 다시 확인해 evidencePreserved 로 돌려준다. 원격을 읽지 못하면 확인하지 못한 것이라 false 다.
  */
@@ -1043,9 +1082,26 @@ function removeWorktree(root, plan, branch, force) {
   const evidenceBefore = evidenceRefs(root, issue);
   const removal = nativeGitProvider.remove({ ...plan, preserveBranch: true }, { force });
   const removed = removal.verified && removal.worktreeRemoved;
+  return {
+    worktreeRemoved: removed,
+    reason: removed ? null : removal.detail ?? removal.errorCode,
+    ...deleteBranches(root, branch, evidenceBefore, { removed }),
+    remainingFiles: removal.remainingFiles,
+    verified: removal.verified,
+    recoveryRequired: removal.recoveryRequired,
+    errorCode: removal.errorCode,
+  };
+}
+
+/**
+ * 워크트리를 지운 뒤의 단계. 로컬 브랜치는 merge 된 것만(-d), 원격 브랜치는 remoteBranchFacts 가 막지 않을 때만 지운다.
+ * 워크트리를 지우지 못했으면(removed: false) 브랜치는 건드리지 않고 증거 ref 만 다시 확인한다.
+ */
+function deleteBranches(root, branch, evidenceBefore, { removed = true } = {}) {
+  const issue = branch ? inferIssue(branch) : null;
   let branchDeleted = false;
   if (removed && branch && !branch.startsWith('evidence/issue-')) {
-    branchDeleted = git(['branch', '-d', branch], { cwd: root }).code === 0;
+    branchDeleted = withLocks([{ scope: 'git-admin' }], () => git(['branch', '-d', branch], { cwd: root }), { cwd: root, operation: 'issue-merge cleanup' }).code === 0;
   }
   let remoteBranchDeleted = false;
   let remoteBranchReason = removed ? null : '워크트리를 지우지 못해 원격 브랜치를 남김';
@@ -1069,16 +1125,10 @@ function removeWorktree(root, plan, branch, force) {
   const expected = evidenceBefore && [...evidenceBefore, ...keptForEvidence.map((name) => `origin:${name}`)];
   const evidenceAfter = evidenceRefs(root, issue, keptForEvidence);
   return {
-    worktreeRemoved: removed,
-    reason: removed ? null : removal.detail ?? removal.errorCode,
     branchDeleted,
     remoteBranchDeleted,
     remoteBranchReason,
     evidencePreserved: Boolean(expected && evidenceAfter && expected.every((ref) => evidenceAfter.includes(ref))),
-    remainingFiles: removal.remainingFiles,
-    verified: removal.verified,
-    recoveryRequired: removal.recoveryRequired,
-    errorCode: removal.errorCode,
     note: 'evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않습니다.',
   };
 }
@@ -1093,14 +1143,14 @@ if (rest.includes('--help') || rest.includes('-h')) {
   process.exit(0);
 }
 
-const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push']);
+const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover']);
 
 // 되돌리기 어려운 서브커맨드는 받는 옵션만 허용한다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
 const ALLOWED_OPTIONS = {
   approve: ['operation', 'batch-file', 'worktree', 'branch', 'critic'],
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status'],
-  cleanup: ['worktree', 'branch', 'force', 'dry-run'],
+  cleanup: ['worktree', 'branch', 'force', 'dry-run', 'recover'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
   ci: ['set'],

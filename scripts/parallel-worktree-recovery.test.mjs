@@ -1,0 +1,379 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { listOperations } from '../tools/shared/issue-journal.mjs';
+
+/*
+ * 이슈 #263 (설계 32.1, 26.2 T04·T05·T06·T07·T08·T33). 실제 issue-start worktree 와 issue-merge cleanup 을
+ * 격리된 임시 저장소에서 여러 프로세스로 동시에 돌린다. GitHub 은 가짜 gh 로 대신한다.
+ * 테스트가 띄운 프로세스는 자기 PID 로만 정리한다.
+ */
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const START = path.join(ROOT, 'skills', 'issue-start', 'scripts', 'issue-start.mjs');
+const MERGE = path.join(ROOT, 'skills', 'issue-merge', 'scripts', 'issue-merge.mjs');
+const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+const ROUNDS = 5;
+const WIDTH = 10;
+
+const PATH_WITHOUT_WT = (process.env.PATH ?? '').split(path.delimiter)
+  .filter((dir) => dir && !existsSync(path.join(dir, 'wt'))).join(path.delimiter);
+const REAL_WT = [process.env.SAMSARA_TEST_WT, 'wt'].filter(Boolean)
+  .find((cmd) => /^wt v\d/m.test(spawnSync(cmd, ['--version'], { encoding: 'utf8' }).stdout ?? '')) ?? null;
+const NEEDS_WT = REAL_WT ? false : 'not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다';
+
+/** PATH 앞에 두는 git. SAMSARA_FAULT 가 가리키는 순간에 부모(issue-start·issue-merge)를 SIGKILL 한다. */
+const GIT_WRAPPER = `#!/bin/sh
+REAL=${REAL_GIT}
+case "$SAMSARA_FAULT" in
+after-branch)
+  if [ "$1" = worktree ] && [ "$2" = add ]; then
+    shift 2; [ "$1" = --track ] && shift
+    if [ "$1" = -b ]; then "$REAL" branch "$2" "$4" >/dev/null 2>&1; kill -9 $PPID; exit 137; fi
+    exec "$REAL" worktree add "$@"
+  fi;;
+after-add)
+  if [ "$1" = worktree ] && [ "$2" = add ]; then "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
+before-metadata)
+  if [ "$1" = worktree ] && [ "$2" = add ]; then "$REAL" "$@"; s=$?; [ $s = 0 ] && : > "$SAMSARA_FAULT_MARK"; exit $s; fi
+  if [ "$1" = worktree ] && [ "$2" = list ] && [ -e "$SAMSARA_FAULT_MARK" ]; then rm -f "$SAMSARA_FAULT_MARK"; "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
+before-remove)
+  if [ "$1" = worktree ] && [ "$2" = remove ]; then kill -9 $PPID; exit 137; fi;;
+after-remove)
+  if [ "$1" = worktree ] && [ "$2" = remove ]; then "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
+before-branch-delete)
+  if [ "$1" = branch ] && [ "$2" = -d ]; then kill -9 $PPID; exit 137; fi;;
+esac
+exec "$REAL" "$@"
+`;
+
+/** --import 로 미리 싣는다. Journal 레코드를 SAMSARA_FAULT_JOURNAL_AT 번째로 rename 하기 직전에 자신을 SIGKILL 한다. */
+const JOURNAL_FAULT = `import fs from 'node:fs';
+const at = Number(process.env.SAMSARA_FAULT_JOURNAL_AT);
+const rename = fs.renameSync;
+let seen = 0;
+fs.renameSync = function renameSync(from, to) {
+  if (String(to).includes('/samsara/journal/') && ++seen === at) process.kill(process.pid, 'SIGKILL');
+  return rename.call(this, from, to);
+};
+`;
+
+const GH = `#!/bin/sh
+case "$1 $2" in
+  "auth status") exit 0;;
+  "issue view") echo "{\\"number\\":$3,\\"state\\":\\"CLOSED\\",\\"labels\\":[],\\"body\\":\\"\\",\\"comments\\":[]}";;
+  "pr list") echo '[{"number":9,"state":"MERGED"}]';;
+esac
+exit 0
+`;
+
+function fixture(t, { issues, git = {}, env: extraEnv = {} }) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'parallel-worktree-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const home = path.join(dir, 'home');
+  const bin = path.join(dir, 'bin');
+  mkdirSync(path.join(home, '.issue'), { recursive: true });
+  mkdirSync(bin);
+  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"}}\n');
+  writeFileSync(path.join(bin, 'git'), GIT_WRAPPER);
+  writeFileSync(path.join(bin, 'gh'), GH);
+  chmodSync(path.join(bin, 'git'), 0o755);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  const journalFault = path.join(dir, 'journal-fault.mjs');
+  writeFileSync(journalFault, JOURNAL_FAULT);
+  const env = {
+    ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, XDG_CONFIG_HOME: path.join(home, '.config'),
+    GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
+    ...extraEnv,
+  };
+  delete env.SAMSARA_LOCK_OWNERS;
+
+  const repo = path.join(dir, 'repo');
+  const gitIn = (cwd, ...args) => {
+    const r = spawnSync(REAL_GIT, args, { cwd, env, encoding: 'utf8' });
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  const g = (...args) => gitIn(repo, ...args);
+  gitIn(dir, 'init', '-q', '--bare', '-b', 'main', path.join(dir, 'origin.git'));
+  gitIn(dir, 'init', '-q', '-b', 'main', repo);
+  writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
+  writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+  g('add', '-A'); g('commit', '-qm', 'init');
+  g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
+  g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin'); g('remote', 'set-head', 'origin', 'main');
+  mkdirSync(path.join(repo, '.issue'), { recursive: true });
+  writeFileSync(path.join(repo, '.issue', 'settings.json'), JSON.stringify({ git: { baseBranch: 'main', ...git } }));
+  for (const n of issues) {
+    mkdirSync(path.join(repo, '.issue', String(n)), { recursive: true });
+    writeFileSync(path.join(repo, '.issue', String(n), 'issue.json'), JSON.stringify({ number: n, labels: [{ name: 'bug' }], body: '본문\n' }));
+  }
+
+  const children = new Set();
+  t.after(() => {
+    for (const child of children) if (child.exitCode === null && child.signalCode === null) process.kill(child.pid, 'SIGKILL');
+  });
+  const spawnNode = (args, extra = {}) => new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { cwd: repo, env: { ...env, ...extra } });
+    children.add(child);
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (code, signal) => { children.delete(child); resolve({ code, signal, out, err }); });
+  });
+  const faultEnv = (fault, n) => {
+    if (!fault) return {};
+    if (fault.startsWith('journal-')) return { SAMSARA_FAULT_JOURNAL_AT: fault.slice('journal-'.length) };
+    return { SAMSARA_FAULT: fault, SAMSARA_FAULT_MARK: path.join(dir, `mark-${String(n).replace(/\W/g, '_')}`) };
+  };
+  const preload = (fault) => (fault?.startsWith('journal-') ? ['--import', pathToFileURL(journalFault).href] : []);
+
+  const start = (n, { fault, args = [] } = {}) => spawnNode(
+    [...preload(fault), START, 'worktree', String(n), '--slug', `s${n}`, '--no-status', ...args], faultEnv(fault, n),
+  ).then((r) => ({ n, ...r, keys: keysOf(r.out) }));
+  const cleanup = (wt, branch, { fault, args = [] } = {}) => spawnNode(
+    [...preload(fault), MERGE, 'cleanup', '--worktree', wt, '--branch', branch, ...args], faultEnv(fault, branch),
+  ).then((r) => ({ ...r, json: parseJson(r.out) }));
+
+  const commitIn = (wt, name) => new Promise((resolve) => {
+    writeFileSync(path.join(wt, name), `${name}\n`);
+    const child = spawn('sh', ['-c', `git add -- '${name}' && git commit -qm '${name}'`], { cwd: wt, env });
+    children.add(child);
+    let err = '';
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (code) => { children.delete(child); resolve({ code, err }); });
+  });
+  /** PR merge 를 흉내 낸다. 브랜치를 차례로 main 에 합치고 원격에 올린다. */
+  const land = (branches) => {
+    for (const branch of branches) g('merge', '--no-ff', '-q', '-m', `merge ${branch}`, branch);
+    g('push', '-q', 'origin', 'main');
+    g('fetch', '-q', 'origin');
+  };
+
+  const worktrees = () => {
+    const entries = [];
+    for (const line of g('worktree', 'list', '--porcelain').split('\n')) {
+      if (line.startsWith('worktree ')) entries.push({ path: line.slice('worktree '.length), branch: null });
+      else if (line.startsWith('branch refs/heads/')) entries.at(-1).branch = line.slice('branch refs/heads/'.length);
+    }
+    return entries;
+  };
+  const branches = () => g('for-each-ref', '--format=%(refname:short)', 'refs/heads/').split('\n').filter(Boolean).sort();
+  const records = () => listOperations(repo);
+  const pending = () => records().filter((item) => item.error || !['completed', 'failed', 'cancelled'].includes(item.record.status));
+  const leftLocks = () => {
+    const locks = path.join(repo, '.git', 'samsara', 'locks');
+    return existsSync(locks) ? readdirSync(locks).filter((name) => name.endsWith('.lock')) : [];
+  };
+  return {
+    dir, repo, env, g, gitIn, start, cleanup, commitIn, land, worktrees, branches, records, pending, leftLocks,
+  };
+}
+
+function keysOf(out) {
+  return Object.fromEntries([...out.matchAll(/^([A-Z_]+)=(.*)$/gm)].map((m) => [m[1], m[2]]));
+}
+
+function parseJson(out) {
+  try {
+    return JSON.parse(out);
+  } catch {
+    return null;
+  }
+}
+
+const range = (from, count) => Array.from({ length: count }, (_, i) => from + i);
+const detail = (r) => `exit ${r.code} ${r.signal ?? ''}\n${r.err}\n${r.out}`;
+
+function assertCreated(f, results) {
+  for (const r of results) {
+    assert.equal(r.code, 0, `#${r.n} ${detail(r)}`);
+    assert.ok(existsSync(path.join(r.keys.WORKTREE_PATH, '.issue', String(r.n), 'issue.json')), `#${r.n} 이슈 메타데이터`);
+  }
+  assert.equal(new Set(results.map((r) => r.keys.BRANCH)).size, results.length, '이슈마다 브랜치 하나');
+  assert.equal(new Set(results.map((r) => r.keys.WORKTREE_PATH)).size, results.length, '이슈마다 워크트리 하나');
+}
+
+function assertSettled(f) {
+  assert.deepEqual(f.pending().map((item) => item.record ? `${item.record.operationType} ${item.record.status}` : item.error), [], '끝나지 않은 Journal 레코드가 없다');
+  assert.deepEqual(f.leftLocks(), [], '남은 lock 이 없다');
+}
+
+async function parallelRound(t, opts = {}) {
+  const first = range(101, WIDTH);
+  const second = range(101 + WIDTH, WIDTH);
+  const f = fixture(t, { issues: [...first, ...second], ...opts });
+
+  const created = await Promise.all(first.map((n) => f.start(n)));
+  assertCreated(f, created);
+
+  const commits = await Promise.all(created.map((r) => f.commitIn(r.keys.WORKTREE_PATH, `work-${r.n}.txt`)));
+  for (const c of commits) assert.equal(c.code, 0, c.err);
+  f.land(created.map((r) => r.keys.BRANCH));
+
+  const [cleaned, createdLater] = await Promise.all([
+    Promise.all(created.map((r) => f.cleanup(r.keys.WORKTREE_PATH, r.keys.BRANCH))),
+    Promise.all(second.map((n) => f.start(n))),
+  ]);
+  cleaned.forEach((r, i) => {
+    assert.equal(r.code, 0, `cleanup #${first[i]} ${detail(r)}`);
+    assert.equal(r.json?.worktreeRemoved, true, `cleanup #${first[i]} ${r.out}`);
+    assert.equal(r.json?.branchDeleted, true, `cleanup #${first[i]} ${r.out}`);
+  });
+  assertCreated(f, createdLater);
+
+  assert.deepEqual(f.worktrees().map((w) => w.branch).sort(), ['main', ...createdLater.map((r) => r.keys.BRANCH)].sort());
+  assert.deepEqual(f.branches(), ['main', ...createdLater.map((r) => r.keys.BRANCH)].sort());
+  for (const r of created) assert.equal(f.g('show', `main:work-${r.n}.txt`), `work-${r.n}.txt`, '정리한 이슈의 커밋은 main 에 있다');
+  assertSettled(f);
+}
+
+for (let round = 1; round <= ROUNDS; round += 1) {
+  test(`T05 [native] 서로 다른 ${WIDTH}개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 ${WIDTH}개씩을 동시에 돌린다 (라운드 ${round}/${ROUNDS})`, async (t) => {
+    await parallelRound(t);
+  });
+}
+
+test(`T05 [worktrunk(real)] 서로 다른 ${WIDTH}개 이슈를 병렬로 만들고 정리한다`, { skip: NEEDS_WT }, async (t) => {
+  const wtBin = path.dirname(path.resolve(REAL_WT === 'wt' ? spawnSync('sh', ['-c', 'command -v wt'], { encoding: 'utf8' }).stdout.trim() : REAL_WT));
+  await parallelRound(t, { git: { provider: 'worktrunk' }, env: { PATH: `${wtBin}${path.delimiter}${PATH_WITHOUT_WT}` } });
+});
+
+test('T04 같은 이슈를 8번 동시에 요청해도 워크트리와 브랜치는 하나다', async (t) => {
+  const f = fixture(t, { issues: [201] });
+  const results = await Promise.all(range(0, 8).map(() => f.start(201)));
+  for (const r of results) assert.equal(r.code, 0, detail(r));
+  assert.equal(new Set(results.map((r) => r.keys.WORKTREE_PATH)).size, 1, '모두 같은 워크트리를 가리킨다');
+  assert.deepEqual(f.branches(), ['fix/201-s201', 'main']);
+  assert.equal(f.worktrees().filter((w) => w.branch === 'fix/201-s201').length, 1);
+  assert.deepEqual(readdirSync(f.dir).filter((name) => name.startsWith('repo-issue-201')), ['repo-issue-201']);
+  const creates = f.records().filter((item) => item.record?.operationType === 'worktree-create');
+  assert.deepEqual(creates.map((item) => item.record.status), ['completed'], '생성 기록은 하나이고 완료다');
+  assertSettled(f);
+});
+
+test('T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다', async (t) => {
+  const issues = range(301, WIDTH);
+  const faults = {
+    301: 'after-branch', 302: 'after-add', 303: 'before-metadata', 304: 'journal-1', 305: 'journal-2', 306: 'journal-3', 307: 'journal-4',
+  };
+  const f = fixture(t, { issues });
+
+  const first = await Promise.all(issues.map((n) => f.start(n, { fault: faults[n] })));
+  for (const r of first) {
+    if (faults[r.n]) assert.equal(r.signal, 'SIGKILL', `#${r.n} ${faults[r.n]} 에서 죽어야 한다 ${detail(r)}`);
+    else assert.equal(r.code, 0, `#${r.n} ${detail(r)}`);
+  }
+
+  const again = await Promise.all(issues.map((n) => f.start(n)));
+  const held = [];
+  for (const r of again) {
+    if (r.code === 7) {
+      assert.match(r.out, /^RECOVERY_HOLD=1$/m, `#${r.n}`);
+      held.push(r.n);
+    } else assert.equal(r.code, 0, `#${r.n} 재실행은 수렴하거나 recovery-required 로 멈춘다 ${detail(r)}`);
+  }
+  const recoveryRequired = f.records().filter((item) => item.record?.status === 'recovery-required').map((item) => Number(item.record.issueId));
+  assert.deepEqual(recoveryRequired.sort(), held.sort(), '멈춘 이슈만 recovery-required 로 남는다');
+  for (const n of [301, 302, 303]) assert.ok(held.includes(n), `#${n} 는 일부만 실행돼 승인 없이 이어서 하지 않는다`);
+
+  const recovered = await Promise.all(held.map((n) => f.start(n, { args: ['--recover'] })));
+  for (const r of recovered) assert.equal(r.code, 0, `#${r.n} --recover ${detail(r)}`);
+
+  const finals = await Promise.all(issues.map((n) => f.start(n)));
+  assertCreated(f, finals);
+  assert.deepEqual(f.branches(), ['main', ...issues.map((n) => `fix/${n}-s${n}`)].sort(), '이슈마다 브랜치 하나, 중복 없음');
+  assert.equal(f.worktrees().length, issues.length + 1);
+  assert.equal(readdirSync(f.dir).filter((name) => name.startsWith('repo-issue-')).length, issues.length, '경로 중복 없음');
+  assertSettled(f);
+});
+
+test('cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다', async (t) => {
+  const issues = range(401, 4);
+  const faults = { 401: 'before-remove', 402: 'after-remove', 403: 'before-branch-delete' };
+  const f = fixture(t, { issues });
+  const created = await Promise.all(issues.map((n) => f.start(n)));
+  assertCreated(f, created);
+  for (const r of created) assert.equal((await f.commitIn(r.keys.WORKTREE_PATH, `work-${r.n}.txt`)).code, 0);
+  f.land(created.map((r) => r.keys.BRANCH));
+  const shaOf = Object.fromEntries(created.map((r) => [r.n, f.g('rev-parse', r.keys.BRANCH)]));
+
+  const first = await Promise.all(created.map((r) => f.cleanup(r.keys.WORKTREE_PATH, r.keys.BRANCH, { fault: faults[r.n] })));
+  first.forEach((r, i) => {
+    const n = issues[i];
+    if (faults[n]) assert.equal(r.signal, 'SIGKILL', `#${n} ${detail(r)}`);
+    else assert.equal(r.code, 0, `#${n} ${detail(r)}`);
+  });
+  for (const n of [402, 403]) {
+    assert.equal(f.g('rev-parse', `fix/${n}-s${n}`), shaOf[n], `#${n} 중단 뒤에도 브랜치가 그대로다`);
+  }
+
+  const byIssue = Object.fromEntries(created.map((r) => [r.n, r]));
+  const again = Object.fromEntries(await Promise.all([401, 402, 403].map(async (n) => [n, await f.cleanup(byIssue[n].keys.WORKTREE_PATH, byIssue[n].keys.BRANCH)])));
+  assert.equal(again[401].code, 0, `제거 전에 멈췄으면 그대로 다시 실행해 끝난다 ${detail(again[401])}`);
+  assert.equal(again[401].json?.branchDeleted, true);
+  for (const n of [402, 403]) {
+    assert.equal(again[n].code, 3, `#${n} ${detail(again[n])}`);
+    assert.equal(again[n].json?.holdCode, 'CLEANUP_RECOVERY_REQUIRED', `#${n} ${again[n].out}`);
+    assert.equal(f.g('rev-parse', `fix/${n}-s${n}`), shaOf[n], `#${n} 보류는 브랜치를 건드리지 않는다`);
+  }
+  const held = f.records().filter((item) => item.record?.operationType === 'worktree-cleanup' && item.record.status === 'recovery-required');
+  assert.deepEqual(held.map((item) => item.record.branch).sort(), ['fix/402-s402', 'fix/403-s403']);
+
+  const recovered = await Promise.all([402, 403].map((n) => f.cleanup(byIssue[n].keys.WORKTREE_PATH, byIssue[n].keys.BRANCH, { args: ['--recover'] })));
+  for (const r of recovered) {
+    assert.equal(r.code, 0, detail(r));
+    assert.equal(r.json?.branchDeleted, true, r.out);
+  }
+  assert.deepEqual(f.branches(), ['main']);
+  assert.deepEqual(f.worktrees().map((w) => w.branch), ['main']);
+  for (const n of issues) assert.equal(f.g('show', `main:work-${n}.txt`), `work-${n}.txt`, `#${n} 의 커밋은 main 에 있다`);
+  assertSettled(f);
+});
+
+test('T08·T33 병렬 생성·정리는 다른 에이전트 워크트리, 메인 체크아웃, 정리 대상의 미커밋 변경을 건드리지 않는다', async (t) => {
+  const issues = range(501, WIDTH);
+  const f = fixture(t, { issues: [...issues, 601, 602] });
+  const [dirtyTarget, cleanTarget] = await Promise.all([f.start(601), f.start(602)]);
+  assertCreated(f, [dirtyTarget, cleanTarget]);
+  assert.equal((await f.commitIn(cleanTarget.keys.WORKTREE_PATH, 'work-602.txt')).code, 0);
+  f.land([cleanTarget.keys.BRANCH]);
+
+  const agent = path.join(f.dir, 'other-agent');
+  f.g('worktree', 'add', '-q', '-b', 'agent/x', agent, 'main');
+  const untouched = {
+    [path.join(agent, 'a.txt')]: 'agent edit\n',
+    [path.join(agent, 'agent-new.txt')]: 'agent untracked\n',
+    [path.join(f.repo, 'a.txt')]: 'main checkout edit\n',
+    [path.join(f.repo, 'main-new.txt')]: 'main untracked\n',
+    [path.join(dirtyTarget.keys.WORKTREE_PATH, 'a.txt')]: 'issue 601 edit\n',
+    [path.join(dirtyTarget.keys.WORKTREE_PATH, 'wip-601.txt')]: 'issue 601 untracked\n',
+  };
+  for (const [file, body] of Object.entries(untouched)) writeFileSync(file, body);
+  const statusBefore = [agent, f.repo, dirtyTarget.keys.WORKTREE_PATH].map((wt) => f.gitIn(wt, 'status', '--porcelain'));
+
+  const [created, dirtyCleanup, cleanCleanup] = await Promise.all([
+    Promise.all(issues.map((n) => f.start(n))),
+    f.cleanup(dirtyTarget.keys.WORKTREE_PATH, dirtyTarget.keys.BRANCH),
+    f.cleanup(cleanTarget.keys.WORKTREE_PATH, cleanTarget.keys.BRANCH),
+  ]);
+  assertCreated(f, created);
+  assert.equal(dirtyCleanup.code, 3, detail(dirtyCleanup));
+  assert.ok(dirtyCleanup.json?.askReasons?.includes('미커밋 변경 있음'), dirtyCleanup.out);
+  assert.equal(cleanCleanup.code, 0, detail(cleanCleanup));
+  assert.equal(cleanCleanup.json?.worktreeRemoved, true);
+
+  for (const [file, body] of Object.entries(untouched)) assert.equal(readFileSync(file, 'utf8'), body, file);
+  assert.deepEqual([agent, f.repo, dirtyTarget.keys.WORKTREE_PATH].map((wt) => f.gitIn(wt, 'status', '--porcelain')), statusBefore);
+  assert.ok(f.worktrees().some((w) => w.branch === 'agent/x'));
+  assert.ok(f.worktrees().some((w) => w.branch === dirtyTarget.keys.BRANCH));
+  assertSettled(f);
+});
