@@ -65,7 +65,7 @@ export function parseProjectHooks(text) {
   const add = (type, name, raw) => {
     const command = raw === null ? null : tomlString(raw);
     if (command === null) unsupported.push({ type, name, reason: 'unparseable' });
-    else if (command.includes('{{')) unsupported.push({ type, name, reason: 'template' });
+    else if (/\{[{%#]/.test(command)) unsupported.push({ type, name, reason: 'template' });
     else if (!SUPPORTED_SETUP_HOOKS.includes(type)) unsupported.push({ type, name, reason: 'hook-type-unverified' });
     else hooks.push({ type, name, command, commandSha256: sha256(command) });
   };
@@ -483,8 +483,10 @@ export async function setupEnvironment({ worktree, issue, source, settings, env 
   if (existing?.status === 'running' && existing.pid !== process.pid && pidAlive(existing.pid)) {
     throw new Error(`환경 준비가 이미 실행 중이다(pid ${existing.pid}). 끝난 뒤 다시 확인한다.`);
   }
-  // 앞선 실패한 준비가 복사한 cache 는 이번에 skipped-exists 로 보여도 이 이슈 소유다. teardown 이 지울 수 있게 기록을 잇는다.
-  const ownedBefore = new Map((existing?.cache ?? []).filter((c) => c.outcome === 'copied').map((c) => [c.path, c]));
+  // 앞선 준비가 끝나지 못하고(failed·멈춘 running) 남긴 cache 는 이번에 skipped-exists 로 보여도 이 이슈 소유다. teardown 이 지울 수 있게 기록을 잇는다.
+  // torn-down 뒤의 같은 경로는 사용자가 다시 만든 것일 수 있으므로 잇지 않는다.
+  const unfinished = existing?.status === 'failed' || existing?.status === 'running';
+  const ownedBefore = new Map((unfinished ? existing.cache ?? [] : []).filter((c) => c.outcome === 'copied').map((c) => [c.path, c]));
   const file = environmentPath(worktree, issue);
   const record = {
     version: ENVIRONMENT_VERSION, issue, status: 'running', errorCode: null, pid: process.pid,
@@ -507,10 +509,11 @@ export async function setupEnvironment({ worktree, issue, source, settings, env 
     if (!before || before.status !== '') return finish('SOURCE_TREE_CHANGED', { integrity: { before, after: null } });
 
     const approvals = readApprovals(worktree);
-    record.cache = approvals.cache.map(({ path: relPath }) => {
+    // 하나씩 기록에 쌓는다. 도중에 예외가 나도 이미 복사한 경로가 SETUP_ERROR 기록에 남아 teardown 이 지울 수 있다.
+    for (const { path: relPath } of approvals.cache) {
       const result = copyCacheEntry({ source, worktree, relPath });
-      return result.outcome === 'skipped-exists' && ownedBefore.has(result.path) ? ownedBefore.get(result.path) : result;
-    });
+      record.cache.push(result.outcome === 'skipped-exists' && ownedBefore.has(result.path) ? ownedBefore.get(result.path) : result);
+    }
     if (record.cache.some((c) => c.outcome === 'denied')) return finish('CACHE_DENIED');
     if (record.cache.some((c) => c.outcome === 'failed')) return finish('CACHE_FAILED');
 

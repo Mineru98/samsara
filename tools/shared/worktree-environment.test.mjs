@@ -92,6 +92,7 @@ test('wt.toml 은 지원 hook(pre-start) 의 문자열·표 형식만 실행 대
     '[pre-start]',
     "build = 'make build'",
     'tpl = "cd {{ worktree_path }}"',
+    'tpl2 = "{% if x %}y{% endif %}"',
     'multi = """',
     '[list]',
     'full = true',
@@ -105,6 +106,7 @@ test('wt.toml 은 지원 hook(pre-start) 의 문자열·표 형식만 실행 대
     ['post-start', null, 'hook-type-unverified'],
     ['pre-remove', null, 'unparseable'],
     ['pre-start', 'tpl', 'template'],
+    ['pre-start', 'tpl2', 'template'],
     ['pre-start', 'multi', 'unparseable'],
   ]);
 });
@@ -309,7 +311,7 @@ test('T49 워크트리 안 링크가 밖을 가리키면 cache 를 그 너머에
   assert.deepEqual(readdirSync(outside), []);
 });
 
-test('cache 복사가 중간에 실패하면 반쯤 복사한 것을 지우고 CACHE_FAILED 로 닫는다', async (t) => {
+test('cache 복사가 중간에 실패하면 반쯤 복사한 것을 지우고 CACHE_FAILED 로 닫는다', { skip: process.getuid?.() === 0 ? 'root 는 권한 0 파일도 읽는다' : false }, async (t) => {
   const f = fixture(t);
   mkdirSync(path.join(f.main, 'node_modules'));
   writeFileSync(path.join(f.main, 'node_modules', 'a'), '1');
@@ -352,6 +354,21 @@ test('teardown 은 손으로 바뀐 기록의 경로가 승인 규칙·워크트
   assert.deepEqual(down.removed, []);
   assert.equal(existsSync(victim), true);
   assert.equal(existsSync(path.join(f.worktree, '.issue', '7')), true);
+});
+
+test('torn-down 뒤 사용자가 같은 경로를 다시 만들면 다음 teardown 이 지우지 않는다', async (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.main, 'node_modules'));
+  writeFileSync(path.join(f.main, 'node_modules', 'a'), '1');
+  env.approveCache(f.worktree, 'node_modules');
+  assert.equal((await f.setup(OFF)).status, 'completed');
+  env.teardownEnvironment({ worktree: f.worktree, issue: 7 });
+  mkdirSync(path.join(f.worktree, 'node_modules'));
+  writeFileSync(path.join(f.worktree, 'node_modules', 'mine'), 'user');
+  const again = await f.setup(OFF);
+  assert.equal(again.cache[0].outcome, 'skipped-exists');
+  assert.deepEqual(env.teardownEnvironment({ worktree: f.worktree, issue: 7 }).removed, []);
+  assert.equal(readFileSync(path.join(f.worktree, 'node_modules', 'mine'), 'utf8'), 'user');
 });
 
 test('teardown 은 이 setup 이 복사한 cache 와 포트 기록만 되돌린다', async (t) => {

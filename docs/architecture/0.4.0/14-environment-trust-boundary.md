@@ -38,7 +38,7 @@ SAMSARA 는 `--yes` 를 붙이지 않는다. hook 은 Worktrunk 가 아니라 SA
 | `pre-start` | 확인(실행): 04 매트릭스 `hook-control-yes`. v0.81.0~v0.83.0 에서 생성 중 foreground 로 돌고 끝난 뒤 생성이 완료된다. 승인이 없으면 비대화 실행이 exit 1 로 멈춘다 | 승인된 것만 실행 |
 | `post-start` 등 나머지 `pre-*`·`post-*` | 실측 없음. ADR-011 의 "post-start 는 백그라운드" 는 Worktrunk 문서 기준이며 이 기계에서 관측하지 않았다 | 실행하지 않고 `unsupported (hook-type-unverified)` 로 보고한다 |
 
-해석하는 `.config/wt.toml` 형식은 `pre-start = "<명령>"` 과 `[pre-start]` 표의 `<이름> = "<명령>"` 뿐이다. `pre-start` 자리에 배열, 여러 줄 문자열, 인라인 표, `{{ }}` 템플릿이 오면 실행하지 않고 `HOOK_CONFIG_UNSUPPORTED` 로 멈춘다. Worktrunk 사용자 설정(`~/.config/worktrunk/config.toml`)의 hook 은 읽지 않는다. Provider 도 빈 임시 설정으로 부른다(#210).
+해석하는 `.config/wt.toml` 형식은 `pre-start = "<명령>"` 과 `[pre-start]` 표의 `<이름> = "<명령>"` 뿐이다. `pre-start` 자리에 배열, 여러 줄 문자열, 인라인 표, `{{ }}`·`{% %}`·`{# #}` 템플릿이 오면 실행하지 않고 `HOOK_CONFIG_UNSUPPORTED` 로 멈춘다. Worktrunk 사용자 설정(`~/.config/worktrunk/config.toml`)의 hook 은 읽지 않는다. Provider 도 빈 임시 설정으로 부른다(#210).
 
 ## 4. hook 실행 조건 (설계 15.2)
 
