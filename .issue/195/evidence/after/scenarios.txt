@@ -1,0 +1,56 @@
+# after — 0ea38b3 (2026-11-30T16:10:48Z)
+
+## 1. 실제 환경 (격리 HOME, 기존 키 worktree.layout 보유)
+$ HOME=<tmp> XDG_DATA_HOME=~/.local/share sh hooks/check-cli.sh
+exit=0 stdout_bytes=0
+worktree.layout = sibling
+git        ok       2.43.0   /usr/bin/git
+node       ok       24.22.1  /home/mineru/.local/bin/node
+gh         ok       2.102.0  /home/mineru/.local/bin/gh
+gh-attach  ok       0.4.3    /home/mineru/.local/share/gh/extensions/gh-attach
+herdr      ok       0.9.3    /home/mineru/.local/bin/herdr
+ocr        ok       1.14.5   /home/mineru/.local/node/bin/ocr
+wt         missing  null     null
+
+## 2. 동시 세션 8개
+worktree.layout = sibling / cli keys = 7
+남은 파일: settings.json
+
+## 3. 실제 Claude Code 세션 (claude -p --plugin-dir <worktree>) 전후 ~/.issue/settings.json
+before: cli.git.checkedAt = none
+after : cli.git.checkedAt = 2026-11-30T16:06:23.281Z, worktree.layout = sibling
+
+## 4. 정상·미설치·구버전·node 부재 (PATH 격리 테스트 발췌)
+✔ 정상: 모든 CLI 가 있으면 출력 없이 끝나고 결과와 기존 키가 남는다 (59.748658ms)
+✔ wt 가 없고 provider 가 native 이면 가이드 없이 미설치로만 기록한다 (54.31924ms)
+✔ wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다 (66.398306ms)
+✔ 미설치: git 이 없으면 git 설치 가이드를 내고 missing 으로 기록한다 (69.344304ms)
+✔ 미설치: gh 가 없으면 gh-setup 의 설치 계획을 출력하고 gh-attach 가이드는 생략한다 (61.07188ms)
+✔ 구버전: git 이 최소 버전보다 낮으면 업데이트 가이드를 내고 outdated 로 기록한다 (66.984038ms)
+✔ node 가 없으면 sh 진입점이 node 가이드를 내고 정상 종료한다 (8.212888ms)
+✔ node 가 18 미만이면 sh 진입점이 업데이트 가이드를 낸다 (10.259874ms)
+✔ 응답하지 않는 CLI 가 있어도 hook 은 제한 시간 안에 끝난다 (3064.326481ms)
+✔ 설정 파일 JSON 이 깨져 있으면 덮어쓰지 않는다 (69.157711ms)
+
+## 5. 가이드 출력 예 — PATH 에 git 2.30.0 과 node 만 둔 격리 환경 (gh·herdr·ocr·gh-attach 미설치)
+$ HOME=<tmp> PATH=<stub> sh hooks/check-cli.sh
+[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.
+
+✗ git 2.30.0: 최소 2.41.0 이상이 필요합니다 (필수)
+  sudo apt-get install -y git
+
+✗ gh: 설치되어 있지 않습니다 (필수)
+  sudo mkdir -p -m 755 /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  sudo apt update && sudo apt install gh -y
+
+✗ herdr: 설치되어 있지 않습니다 (기능별: herdr-orch·issue-watch)
+  curl -fsSL https://herdr.dev/install.sh | sh
+
+✗ ocr: 설치되어 있지 않습니다 (기능별: issue-review 코드 리뷰)
+  npm install -g @alibaba-group/open-code-review
+
+점검 결과는 <tmp>/h/.issue/settings.json 의 cli 키에 기록했습니다.
+exit=0

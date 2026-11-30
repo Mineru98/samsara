@@ -1,0 +1,25 @@
+# after — d80dfe9 (feat/230-merge-phase-remote-effect-cleanup-target)
+
+## 1. critic PASS 자동 해소 push 의 효과 분류
+request.data = {"action":"push","autoProceed":true,"branch":"feat/7-x","conflictAttempt":1,"criticBlocking":0,"criticVerdict":"proceed","criticWarnings":0,"pathDecisions":0,"worktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7"}
+result      = {"exit":3,"holdCode":"EFFECT_PROPOSED","classification":"remote-idempotent","approvalId":null}
+
+## 2a. cleanupAuto: true (대상 정보 없는 판정)
+request.data = {"subcheckpoint":"cleanup","issue":7,"integrationPassed":true,"issueClosed":true,"branch":"feat/7-x","repositoryRoot":"/tmp/probe-230-k7i07U/repo","worktreeRoot":"/tmp/probe-230-k7i07U/wts","worktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","registeredWorktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","autoProceed":true,"cleanupAuto":true}
+result      = {"exit":2,"stdout":"","stderr":"ERROR: invalid phase request: data.cleanupAuto must be an object"}
+
+## 2b. 다른 워크트리(repo-issue-8)의 dry-run 판정을 repo-issue-7 정리에 붙임
+request.data = {"subcheckpoint":"cleanup","issue":7,"integrationPassed":true,"issueClosed":true,"branch":"feat/7-x","repositoryRoot":"/tmp/probe-230-k7i07U/repo","worktreeRoot":"/tmp/probe-230-k7i07U/wts","worktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","registeredWorktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","autoProceed":true,"cleanupAuto":{"auto":true,"worktree":"/tmp/probe-230-k7i07U/wts/repo-issue-8","headSha":"313eed8f03f5dc4d229a293b8f5f59bc79dbc133"}}
+result      = {"exit":3,"holdCode":"CLEANUP_APPROVAL_REQUIRED","classification":"approval-required","approvalId":"issue-merge:closed-issue-worktree-cleanup:32872d14d4089d5d9dbdc4e7dfd6f1b93907cb0e11174b2a746bf92b783ea587"}
+
+## 2c. 같은 워크트리지만 판정 이후 HEAD 가 바뀐 판정
+request.data = {"subcheckpoint":"cleanup","issue":7,"integrationPassed":true,"issueClosed":true,"branch":"feat/7-x","repositoryRoot":"/tmp/probe-230-k7i07U/repo","worktreeRoot":"/tmp/probe-230-k7i07U/wts","worktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","registeredWorktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","autoProceed":true,"cleanupAuto":{"auto":true,"worktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","headSha":"0000000000000000000000000000000000000000"}}
+result      = {"exit":3,"holdCode":"CLEANUP_APPROVAL_REQUIRED","classification":"approval-required","approvalId":"issue-merge:closed-issue-worktree-cleanup:32872d14d4089d5d9dbdc4e7dfd6f1b93907cb0e11174b2a746bf92b783ea587"}
+
+## 2d. 대상 워크트리·HEAD 와 일치하는 판정
+request.data = {"subcheckpoint":"cleanup","issue":7,"integrationPassed":true,"issueClosed":true,"branch":"feat/7-x","repositoryRoot":"/tmp/probe-230-k7i07U/repo","worktreeRoot":"/tmp/probe-230-k7i07U/wts","worktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","registeredWorktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","autoProceed":true,"cleanupAuto":{"auto":true,"worktree":"/tmp/probe-230-k7i07U/wts/repo-issue-7","headSha":"313eed8f03f5dc4d229a293b8f5f59bc79dbc133"}}
+result      = {"exit":3,"holdCode":"EFFECT_PROPOSED","classification":"remote-idempotent","approvalId":null}
+
+## 3. cleanup --dry-run 출력 필드
+["dryRun","worktree","branch","issue","issueState","prState","dirty","headSha","remoteHead","autoProceed","auto","askReasons"]
+

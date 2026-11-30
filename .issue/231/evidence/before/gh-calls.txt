@@ -1,0 +1,11 @@
+# 대상: c76d83a 의 attribution-cleanup.mjs dry-run (이 저장소, 읽기 전용)
+# PR 수: 119
+run 1: gh 호출 123회, 65.81s
+run 2: gh 호출 123회, 64.93s
+run 3: gh 호출 123회, 66.40s
+## 종류별 호출 (run 1)
+      1 api --paginate repos/{owner}/{repo}/issues/comments?per_page=100 --jq .[] | {id, url: .html_url, body}
+      1 api --paginate repos/{owner}/{repo}/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_request
+      1 api --paginate repos/{owner}/{repo}/pulls/comments?per_page=100 --jq .[] | {id, url: .html_url, body}
+    119 api --paginate repos/{owner}/{repo}/pulls/<n>/reviews?per_page=100 --jq .[] | {id, url: .html_url, body}
+      1 api --paginate repos/{owner}/{repo}/releases?per_page=100 --jq .[] | {id, url: .html_url, body}

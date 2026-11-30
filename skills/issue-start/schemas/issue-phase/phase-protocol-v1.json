@@ -10,6 +10,7 @@
   },
   "effectClassifications": [
     "local-idempotent",
+    "remote-idempotent",
     "approval-required",
     "uncertain-non-idempotent"
   ],

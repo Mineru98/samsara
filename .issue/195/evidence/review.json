@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "issue": 195,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "c5545caba5b2b708753bb3b5e8adc9dace1cb224",
+  "reviewedSha": "0ea38b3fbb32e5eeb4803ab75b202634cb1c608f",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 162,
+      "end_line": 186,
+      "category": "bug",
+      "severity": "medium",
+      "content": "recordResults 의 mkdirSync/writeFileSync/renameSync 가 try 로 감싸져 있지 않아, ~/.issue 쓰기 권한이 없거나(EACCES) 디스크가 가득 찼거나(ENOSPC) Windows 에서 대상 파일이 잠겨 rename 이 EPERM/EBUSY 로 실패하면 main 전체가 예외로 끝난다. 이 호출은 가이드 출력보다 먼저 실행되므로 필수 CLI 가 없어도 설치 안내가 전혀 출력되지 않고 node 스택 트레이스만 stderr 로 나간다(실제 재현: 읽기 전용 ~/.issue + git/gh 없음 → 가이드 없이 EACCES 스택만 출력, sh 는 exit 0). 또 rename 실패 시 settings.json.<pid>.tmp 가 남는다. 기록 실패를 잡아 unreadable 처럼 경고 한 줄로 바꾸고 tmp 를 정리하거나, 가이드 출력을 기록보다 먼저 하도록 순서를 바꾸는 것을 권장한다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 162,
+      "end_line": 175,
+      "category": "bug",
+      "severity": "low",
+      "content": "임시 파일 + rename 으로 반쯤 쓰인 파일 문제는 해결됐지만, 읽기와 rename 사이에 잠금이 없어 그 사이 gh-setup(writeSettings)이나 issue-common(writeIssueSettings)이 기록한 키는 이 hook 의 rename 으로 덮여 사라질 수 있다(lost update). 창이 매우 짧고 세션 시작 시점이라 실제 발생 가능성은 낮다. 또한 다른 기록 경로는 여전히 비원자적 writeFileSync 라 이 hook 이 그 중간 상태를 읽으면 기록을 건너뛴다(의도된 동작)."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 67,
+      "end_line": 76,
+      "category": "bug",
+      "severity": "medium",
+      "content": "Windows 에서 Worktrunk 는 git-wt 이름으로 설치되는데(가이드도 'git-wt config shell install' 을 안내) 점검은 probeCommand('wt') 로 wt 만 찾는다. Windows + provider worktrunk/auto 사용자는 설치 후에도 계속 missing 으로 기록되고 가이드가 반복 출력된다. (기존 확인·수용된 항목)"
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 136,
+      "end_line": 141,
+      "category": "bug",
+      "severity": "low",
+      "content": "실행 파일은 있지만 --version 이 실패·타임아웃·파싱 불가로 version 이 null 이면 min 이 있는 git/node 도 status 'ok' 로 기록된다. 버전을 알 수 없는 상태를 ok 로 보고하므로 구버전을 놓칠 수 있다. (기존 확인·수용된 항목)"
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 120,
+      "end_line": 126,
+      "category": "bug",
+      "severity": "low",
+      "content": "gh-attach 탐지가 GH_DATA_DIR 환경변수를 반영하지 않고 XDG_DATA_HOME/~/.local/share/gh(Windows 는 LOCALAPPDATA) 만 본다. GH_DATA_DIR 을 쓰는 사용자는 gh-attach 가 설치돼 있어도 missing 으로 기록·안내된다. (기존 확인·수용된 항목)"
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 203,
+      "end_line": 208,
+      "category": "other",
+      "severity": "low",
+      "content": "SessionStart hook 의 stdout 은 Claude Code 에서 모델 컨텍스트로 주입되므로, 안내 문구가 사용자 화면용이라기보다 모델 입력으로 들어간다. 문제 없을 때는 무출력이라 영향은 제한적이다. (기존 확인·수용된 항목)"
+    },
+    {
+      "path": "hooks/check-cli.test.mjs",
+      "start_line": 84,
+      "end_line": 164,
+      "category": "test",
+      "severity": "low",
+      "content": "herdr·ocr 미설치, gh 는 있고 gh-attach 만 없는 경우, provider auto 일 때 wt 가이드 출력, 설정 디렉터리 쓰기 실패 경우에 대한 테스트가 없다. (쓰기 실패 외에는 기존 확인·수용된 항목)"
+    },
+    {
+      "path": "hooks/hooks.json",
+      "start_line": 9,
+      "end_line": 9,
+      "category": "documentation",
+      "severity": "low",
+      "content": "command 가 ${CLAUDE_PLUGIN_ROOT} 에 의존한다. README 는 Codex·Grok Build 도 같은 hooks/hooks.json 을 읽어 연결된다고 적었지만, .codex-plugin/plugin.json·.grok-plugin/plugin.json 에는 hooks 선언이 없고 두 CLI 가 CLAUDE_PLUGIN_ROOT 를 설정하는지 저장소 안에서 검증할 근거(테스트·문서 링크)가 없다. 변수가 비면 'sh /hooks/check-cli.sh' 가 되어 조용히 실패한다(세션은 막지 않음). 실제 동작 확인 결과나 근거 링크를 증거에 남기는 것을 권장한다."
+    }
+  ]
+}

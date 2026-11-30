@@ -1,0 +1,78 @@
+✖ PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾고 종류 칸을 맞춘다 (111.207754ms)
+✖ 리뷰는 PR 수와 무관하게 GraphQL 로 받고, 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다 (96.752458ms)
+✖ --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다 (112.580657ms)
+✔ --repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 gh 를 부르지 않는다 (106.589056ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 477.486701
+
+✖ failing tests:
+
+test at skills/issue-create/scripts/attribution-cleanup.test.mjs:90:1
+✖ PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾고 종류 칸을 맞춘다 (111.207754ms)
+  AssertionError [ERR_ASSERTION]: ✗ gh api --paginate repos/o/r/pulls/2/reviews?per_page=100 --jq .[] | {id, url: .html_url, body} 실패: 픽스처 없음: repos/o/r/pulls/2/reviews?per_page=100
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-231/skills/issue-create/scripts/attribution-cleanup.test.mjs:93:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/attribution-cleanup.test.mjs:104:1
+✖ 리뷰는 PR 수와 무관하게 GraphQL 로 받고, 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다 (96.752458ms)
+  AssertionError [ERR_ASSERTION]: ✗ gh api --paginate repos/o/r/pulls/2/reviews?per_page=100 --jq .[] | {id, url: .html_url, body} 실패: 픽스처 없음: repos/o/r/pulls/2/reviews?per_page=100
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-231/skills/issue-create/scripts/attribution-cleanup.test.mjs:107:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/attribution-cleanup.test.mjs:122:1
+✖ --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다 (112.580657ms)
+  AssertionError [ERR_ASSERTION]: ✗ gh api --paginate repos/o/r/pulls/2/reviews?per_page=100 --jq .[] | {id, url: .html_url, body} 실패: 픽스처 없음: repos/o/r/pulls/2/reviews?per_page=100
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-231/skills/issue-create/scripts/attribution-cleanup.test.mjs:125:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

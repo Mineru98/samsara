@@ -703,6 +703,8 @@ function cleanupFacts(root, wt, branch) {
   const pr = branch && gitHost.auth().ok ? gitHost.prForBranch(branch) : null;
   const status = git(['status', '--porcelain'], { cwd: wt });
   const dirty = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
+  const head = git(['rev-parse', 'HEAD'], { cwd: wt });
+  const headSha = head.code === 0 ? head.out.trim() : null;
   const here = realpathSync(process.cwd());
   const real = realpathSync(wt);
   const current = here === real || here.startsWith(real + path.sep);
@@ -712,6 +714,7 @@ function cleanupFacts(root, wt, branch) {
     view && view.state !== 'CLOSED' && '이슈가 열려 있음',
     pr?.state !== 'MERGED' && 'PR 이 merge 되지 않음',
     dirty === null && '작업 트리 상태를 읽지 못함',
+    !headSha && '작업 트리 HEAD 를 읽지 못함',
     dirty?.length && '미커밋 변경 있음',
     current && '현재 작업 중인 워크트리',
   ].filter(Boolean);
@@ -720,7 +723,7 @@ function cleanupFacts(root, wt, branch) {
   return {
     dryRun: true, worktree: wt, branch: branch ?? null, issue,
     issueState: view?.state ?? null, prState: pr?.state ?? null, dirty,
-    remoteHead: remote.remoteHead,
+    headSha, remoteHead: remote.remoteHead,
     autoProceed: autoProceed(), auto: askReasons.length === 0, askReasons,
   };
 }

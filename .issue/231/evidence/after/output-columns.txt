@@ -1,0 +1,9 @@
+# 모든 종류가 하나씩 걸리는 가짜 저장소 o/r 의 dry-run 출력
+issue          #1  https://github.com/o/r/issues/1
+pr             #2  https://github.com/o/r/pull/2
+comment        comment 10  https://github.com/o/r/issues/1#issuecomment-10
+review         review 20  https://github.com/o/r/pull/2#pullrequestreview-20
+review-comment review-comment 30  https://github.com/o/r/pull/2#discussion_r30
+release        release 40  https://github.com/o/r/releases/tag/v1
+FOUND=6
+(dry-run) 아무것도 바꾸지 않았다. 승인받은 뒤 --apply 로 다시 실행한다.
