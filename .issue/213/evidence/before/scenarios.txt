@@ -1,0 +1,70 @@
+$ issue-review check --issue 7   # T68 skip 직후
+REVIEW_FILE=.issue/7/evidence/review.json
+STATUS=skipped
+REVIEWED_SHA=a65c78a1d2b25ce51905ef7dbf9d1dec0e3d0fba
+SKIP_REASON=ocr 미설치
+FINDINGS=critical:0,high:0,medium:0,low:0
+BLOCKING=0
+exit=0
+
+$ issue-review check --issue 7   # high 지적이 남은 리뷰
+REVIEW_FILE=.issue/7/evidence/review.json
+STATUS=reviewed
+REVIEWED_SHA=a65c78a1d2b25ce51905ef7dbf9d1dec0e3d0fba
+FINDINGS=critical:0,high:1,medium:0,low:0
+BLOCKING=1
+exit=0
+
+$ issue-review check --issue 7   # T44/T45 증거 전용 커밋 뒤 (HEAD != reviewedSha)
+REVIEW_FILE=.issue/7/evidence/review.json
+STATUS=reviewed
+REVIEWED_SHA=a65c78a1d2b25ce51905ef7dbf9d1dec0e3d0fba
+FINDINGS=critical:0,high:0,medium:0,low:0
+BLOCKING=0
+exit=0
+
+$ issue-review check --issue 7   # base 를 충돌 없이 합친 merge 커밋 뒤
+STATUS=stale
+REVIEWED_SHA=a65c78a1d2b25ce51905ef7dbf9d1dec0e3d0fba
+CURRENT_SHA=24287ea1c5008e2cd3a3848cb79a99e7370590a5
+UNCOMMITTED=0
+HISTORY=appended
+✗ 리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다
+exit=4
+
+$ issue-review check --issue 7   # base 를 합치며 충돌을 손으로 해소한 merge 커밋 뒤
+STATUS=stale
+REVIEWED_SHA=c95c81c8d3b828bd6291180f797f9a8727a37b8c
+CURRENT_SHA=1ea68f15a475220466dc43a5f2695e73c66fc7e5
+UNCOMMITTED=0
+HISTORY=appended
+✗ 리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다
+exit=4
+
+$ issue-review check --issue 7   # T18 코드 커밋 뒤
+STATUS=stale
+REVIEWED_SHA=1ea68f15a475220466dc43a5f2695e73c66fc7e5
+CURRENT_SHA=081c0ebe98ab59e0be715db0065c5d4beca98bd2
+UNCOMMITTED=0
+HISTORY=appended
+✗ 리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다
+exit=4
+
+$ issue-review check --issue 7   # 커밋하지 않은 코드 변경
+STATUS=stale
+REVIEWED_SHA=1ea68f15a475220466dc43a5f2695e73c66fc7e5
+CURRENT_SHA=1ea68f15a475220466dc43a5f2695e73c66fc7e5
+UNCOMMITTED=1
+HISTORY=same
+✗ 리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다
+exit=4
+
+$ issue-review check --issue 7   # 손상된 review.json
+✗ review.json 을 읽지 못했다: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+exit=3
+
+$ issue-review check --issue 7   # review.json 없음
+STATUS=missing
+✗ 리뷰 결과가 없다: /tmp/tmp.TIxdFlvgvl/repo/.issue/7/evidence/review.json
+exit=3
+
