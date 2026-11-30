@@ -13,7 +13,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import {
-  mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync,
+  mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync, lstatSync,
 } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -377,18 +377,23 @@ export function isIgnoredWithBlock(root, relPath) {
   const gitignore = path.join(root, '.gitignore');
   if (existsSync(gitignore) && readFileSync(gitignore, 'utf8').includes(IGNORE_MARKER)) return isIgnored(root, relPath);
 
-  const gitDir = git(['rev-parse', '--absolute-git-dir'], { cwd: root }).out;
+  const gitDir = must('git', ['rev-parse', '--absolute-git-dir'], { cwd: root });
   const sandbox = mkdtempSync(path.join(os.tmpdir(), 'issue-ignore-'));
+  // git 은 심볼릭 링크인 .gitignore 를 읽지 않는다. 링크를 옮기면 ensureIgnoreBlock 이 저장소 파일까지 고치므로 건너뛴다.
+  const isLink = (rel) => lstatSync(path.join(root, rel), { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+  const copyContent = (rel) => {
+    const from = path.join(root, rel);
+    if (!existsSync(from) || isLink(rel)) return;
+    mkdirSync(path.dirname(path.join(sandbox, rel)), { recursive: true });
+    writeFileSync(path.join(sandbox, rel), readFileSync(from));
+  };
   try {
-    if (existsSync(gitignore)) cpSync(gitignore, path.join(sandbox, '.gitignore'));
-    ensureIgnoreBlock(sandbox);
-    const dirs = relPath.split('/').slice(0, -1);
-    for (let i = 1; i <= dirs.length; i += 1) {
-      const rel = path.join(...dirs.slice(0, i), '.gitignore');
-      if (!existsSync(path.join(root, rel))) continue;
-      mkdirSync(path.dirname(path.join(sandbox, rel)), { recursive: true });
-      cpSync(path.join(root, rel), path.join(sandbox, rel));
+    if (!isLink('.gitignore')) {
+      copyContent('.gitignore');
+      ensureIgnoreBlock(sandbox);
     }
+    const dirs = relPath.split('/').slice(0, -1);
+    for (let i = 1; i <= dirs.length; i += 1) copyContent(path.join(...dirs.slice(0, i), '.gitignore'));
     const args = [`--git-dir=${gitDir}`, `--work-tree=${sandbox}`, 'check-ignore', '-q', '--', relPath];
     return git(args, { cwd: sandbox }).code === 0;
   } finally {
