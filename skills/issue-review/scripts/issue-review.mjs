@@ -18,7 +18,8 @@ skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
 check   review.json 이 현재 코드에 대한 것인지 확인한다.
         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
         exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
-        rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니다. 그때 REVALIDATE= 를 함께 낸다
+        rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니고, unknown 은 리뷰한 커밋을 찾지 못했다.
+        두 경우 REVALIDATE= 를 함께 낸다
 
 exit 2 는 인자·입력 오류다.`;
 

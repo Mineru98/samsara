@@ -81,15 +81,17 @@ export function pushBranch(cwd, { remote = 'origin' } = {}) {
     if (relation === 'rewritten' && historyRelation(cwd, localSha, remoteSha) === 'appended') {
       return { held: true, holdCode: 'REMOTE_AHEAD', hint: HINT.REMOTE_AHEAD, pushed: false, branch, localSha, remoteSha };
     }
-    if (relation !== 'appended') {
-      const holdCode = relation === 'rewritten' ? 'REMOTE_HISTORY_REWRITE' : 'REMOTE_HISTORY_UNVERIFIED';
-      const remoteOnly = relation === 'rewritten'
-        ? git(cwd, ['log', '--format=%H %an %s', '-n', '20', `${localSha}..${remoteSha}`]).out.split('\n').filter(Boolean)
-        : [];
+    if (relation === 'unknown') {
+      return {
+        held: true, holdCode: 'REMOTE_HISTORY_UNVERIFIED', hint: HINT.REMOTE_HISTORY_UNVERIFIED, pushed: false, branch, localSha, remoteSha,
+      };
+    }
+    if (relation === 'rewritten') {
+      const remoteOnly = git(cwd, ['log', '--format=%H %an %s', `${localSha}..${remoteSha}`]).out.split('\n').filter(Boolean);
       return {
         held: true,
-        holdCode,
-        hint: HINT[holdCode],
+        holdCode: 'REMOTE_HISTORY_REWRITE',
+        hint: HINT.REMOTE_HISTORY_REWRITE,
         pushed: false,
         branch,
         localSha,
