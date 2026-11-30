@@ -83,8 +83,14 @@ function Move-LegacySettings {
   if ((-not (Test-Path $SettingsPath)) -and (Test-Path $LegacySettingsPath)) {
     New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
     $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
-    Copy-Item -Path $LegacySettingsPath -Destination $tmpPath
-    $moved = Move-IfAbsent $tmpPath
+    try {
+      Copy-Item -Path $LegacySettingsPath -Destination $tmpPath -ErrorAction Stop
+      $moved = Move-IfAbsent $tmpPath
+    }
+    catch {
+      Remove-Item -Force -ErrorAction SilentlyContinue -Path $tmpPath
+      $moved = $_.Exception.Message
+    }
     if ($moved -eq 'moved') {
       Write-Output "! 설정을 $LegacySettingsPath 에서 $SettingsPath 로 옮겼다. 구 파일은 그대로 둔다."
     }
@@ -120,8 +126,14 @@ function Write-Settings {
     updatedAt       = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
   }
   $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
-  $settings | ConvertTo-Json -Depth 5 | Set-Content -Path $tmpPath -Encoding UTF8
-  $moved = Move-IfAbsent $tmpPath
+  try {
+    $settings | ConvertTo-Json -Depth 5 | Set-Content -Path $tmpPath -Encoding UTF8 -ErrorAction Stop
+    $moved = Move-IfAbsent $tmpPath
+  }
+  catch {
+    Remove-Item -Force -ErrorAction SilentlyContinue -Path $tmpPath
+    $moved = $_.Exception.Message
+  }
   if ($moved -eq 'exists') {
     Write-Output "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SettingsPath"
     return

@@ -379,7 +379,8 @@ test('gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 �
   fs.chmodSync(dir, 0o755);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.stdout.includes(`! 설정 파일을 만들지 못했다: ${s.file} (`), r.stdout);
-  assert.doesNotMatch(r.stdout, /병합할 수 없다/);
+  assert.match(r.stdout, /만들지 못했다: .*\(.*denied/i);
+  assert.doesNotMatch(r.stdout, /병합할 수 없다|Could not find file/);
   assert.equal(fs.existsSync(s.file), false);
 });
 
