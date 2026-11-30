@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 286,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "97a09fc6323bd428b8bdd164b44f8f890712b001",
+  "reviewedSha": "a761d6c766759ae239610d6252b75e5cd5d790d1",
+  "coverage": {
+    "total_files": 7,
+    "reviewed_files": 7,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 334,
+      "end_line": 349,
+      "category": "bug",
+      "severity": "low",
+      "content": "저장소 안 판정(pathInRepository)은 계획 경로(wtPath) 기준으로만 이뤄진다. 브랜치가 이미 다른 워크트리(existing-worktree)에 연결돼 있으면 provider 는 요청 경로를 무시하고 기존 경로를 재사용하는데, 이때도 --path 가 저장소 안이면 ensureIgnoreBlock 으로 .gitignore 를 고치고 check-ignore 실패 시 재사용 자체를 막는다. 실제로 쓰일 경로(plan.existingPath)가 저장소 밖이면 불필요한 거부/부수효과다. plan.creationMode === 'existing-worktree' 이면 existingPath 로 판정하는 편이 정확하다(드문 경로라 낮음)."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 165,
+      "end_line": 184,
+      "category": "test",
+      "severity": "low",
+      "content": "fetch 실패를 local-branch 일 때만 warnings 로 낮추는 provider 계약 변경이 provider 단위 테스트(skills/issue-start/scripts/worktree-provider.test.mjs)에는 없고 issue-start CLI 통합 테스트로만 검증된다. provider 는 공유 모듈(tools/shared)이므로 create() 반환값의 warnings/FETCH_FAILED 분기(local-branch, remote-branch, new-branch)를 provider 테스트에도 고정해 두는 것이 경계 보존에 유리하다."
+    }
+  ]
+}
