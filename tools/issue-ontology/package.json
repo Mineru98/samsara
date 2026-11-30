@@ -2,8 +2,5 @@
   "name": "@samsara/issue-ontology",
   "version": "0.3.15",
   "private": true,
-  "type": "module",
-  "dependencies": {
-    "ajv": "8.17.1"
-  }
+  "type": "module"
 }
