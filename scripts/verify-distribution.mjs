@@ -30,6 +30,7 @@ export const SECURITY_TESTS = [
   { file: 'tools/shared/issue-settings.test.mjs', t: ['T50', 'T51'] },
   { file: 'tools/shared/issue-history.test.mjs', t: ['T31'] },
   { file: 'skills/issue-start/scripts/commit-check.test.mjs', t: ['T16', 'T17', 'T63'] },
+  { file: 'skills/issue-start/scripts/worktree-provider.test.mjs', t: ['T15', 'T37', 'T62'] },
   { file: 'skills/issue-merge/scripts/issue-merge-guard.test.mjs', t: ['T19', 'T20', 'T21', 'T42', 'T43', 'T58', 'T70'] },
   { file: 'scripts/security-secrets.test.mjs', t: [] },
   { file: 'tools/issue-ontology/ontology.test.mjs', t: ['T36'] },
@@ -278,7 +279,7 @@ function hook(ctx) {
   const calls = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
   const unexpected = calls.filter((line) => !/^\S+ --version$/.test(line) && !HOOK_READ_ONLY.test(line));
   if (unexpected.length) problems.push(`버전·읽기 조회 밖의 실행: ${unexpected.join(', ')}`);
-  return problems.length ? fail(problems.join('; ')) : pass(`hook ${hookCommands(ctx.plugin).length}개, 격리 HOME 에 cli ${recorded.length}종 기록, 외부 실행 ${calls.length}회 모두 --version 또는 git rev-parse`);
+  return problems.length ? fail(problems.join('; ')) : pass(`hook ${hookCommands(ctx.plugin).length}개, 격리 HOME 에 cli ${recorded.length}종 기록, 점검 대상 CLI ${HOOK_PROBED.length}종 호출 ${calls.length}회 모두 --version 또는 git rev-parse`);
 }
 
 function securityTests(ctx) {
@@ -319,15 +320,15 @@ export const CHECKS = [
   { id: 'security-tests', t: [...new Set(SECURITY_TESTS.flatMap((s) => s.t))].sort(), title: '보안 테스트 묶음이 설치본에서 통과한다', run: securityTests },
   {
     id: 'marketplace-install', t: ['T40'], title: 'Claude Code·Codex·Grok 마켓플레이스 실제 설치',
-    run: () => notRun('실제 plugin install 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 마켓플레이스가 받는 것과 같은 git 추적 파일 사본으로 대신 검사했다'),
+    run: () => notRun('실제 plugin install 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 커밋된 HEAD 트리(git archive) 사본으로 대신 검사했다'),
   },
   {
     id: 'other-platforms', t: ['T40'], title: 'macOS·Windows 에서 같은 검사',
     run: () => notRun(`${process.platform} 에서만 돌았다. 다른 플랫폼 CI 가 없다(R-17)`),
   },
   {
-    id: 'worktrunk-boundary', t: ['T15', 'T49', 'T62'], title: 'Worktrunk hook·cache 복사·사용자 설정의 정책 우회 방지',
-    run: () => notRun('Worktrunk 실행 경로(#210)와 승인된 setup·cache 복사(#211)가 아직 구현되지 않았다'),
+    id: 'cache-copy-policy', t: ['T49'], title: 'cache 복사 과정에서 .issue 와 secret 제외',
+    run: () => notRun('승인된 setup·cache 복사(#211)가 아직 구현되지 않았다'),
   },
 ];
 

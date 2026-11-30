@@ -6,7 +6,7 @@ import test from 'node:test';
 import { pluginCacheCopy, verifyDistribution } from './verify-distribution.mjs';
 
 const byId = (report) => Object.fromEntries(report.results.map((r) => [r.id, r]));
-const NOT_RUN = ['marketplace-install', 'other-platforms', 'worktrunk-boundary', 'security-tests'];
+const NOT_RUN = ['marketplace-install', 'other-platforms', 'cache-copy-policy', 'security-tests'];
 
 test('저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다', async () => {
   const report = byId(await verifyDistribution({ skipTests: true }));
