@@ -437,6 +437,8 @@ neither         문서·설정만 바뀜 — 캡처 대신 변경 근거를 글�
 
 `worktree` 가 exit 5(`BASE_PATHS_MISSING=`)로 빠지면 기준 브랜치 기록이 낡은 것이다. `references/worktree.md` 의 `기록이 낡았을 때` 대로 묻고 다시 실행한다.
 
+`worktree` 가 exit 7(`RECOVERY_HOLD=1`)로 빠지면 이 이슈의 워크트리 생성이 전에 중간에 끊긴 것이다. `references/worktree.md` 의 `중단된 생성의 재조정` 대로 분류를 보고 묻는다. `--recover` 는 사용자가 고른 뒤에만 붙인다.
+
 ## 6단계 — before 캡처
 
 **워크트리를 만든 직후, 파일을 하나도 고치기 전에** 찍는다. 이 순간의 워크트리는 정의상 pure 하다.
