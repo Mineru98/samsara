@@ -103,7 +103,10 @@ test('미커밋 변경과 작업 중인 워크트리는 질문으로 남는다',
 /*
  * 이슈 #237. bare origin 과 가짜 gh 로 원격 작업 브랜치 삭제 조건을 확인한다.
  */
-function setupRemote({ branch = 'feat/185-x', prBody = 'merged', comments = [], pushAfterMerge = false, rejectDelete = false } = {}) {
+function setupRemote({
+  branch = 'feat/185-x', prState = 'MERGED', prBody = 'merged', issueBody = '', comments = [],
+  pushAfterMerge = false, rejectDelete = false, prViewFails = false,
+} = {}) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-remote-'));
   const bin = path.join(tmp, 'bin');
   const origin = path.join(tmp, 'origin.git');
@@ -128,7 +131,7 @@ function setupRemote({ branch = 'feat/185-x', prBody = 'merged', comments = [], 
     writeFileSync(path.join(origin, 'hooks', 'pre-receive'), '#!/bin/sh\necho "deletion denied" >&2\nexit 1\n');
     chmodSync(path.join(origin, 'hooks', 'pre-receive'), 0o755);
   }
-  const issueJson = JSON.stringify({ number: 185, state: 'CLOSED', labels: [], comments: comments.map((body) => ({ body })) });
+  const issueJson = JSON.stringify({ number: 185, state: 'CLOSED', body: issueBody, labels: [], comments: comments.map((body) => ({ body })) });
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0;;
@@ -136,10 +139,10 @@ case "$1 $2" in
 ${issueJson}
 JSON
 ;;
-  "pr list") echo '[{"number":9,"state":"MERGED"}]';;
-  "pr view") cat <<'JSON'
+  "pr list") echo '[{"number":9,"state":"${prState}"}]';;
+  "pr view") ${prViewFails ? 'exit 1' : `cat <<'JSON'
 ${JSON.stringify({ headRefOid: head, body: prBody })}
-JSON
+JSON`}
 ;;
 esac
 exit 0
@@ -147,14 +150,16 @@ exit 0
   chmodSync(path.join(bin, 'gh'), 0o755);
 
   const env = { ...process.env, HOME: tmp, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
-  const runCleanup = (...extra) => {
-    const r = spawnSync('node', [SCRIPT, 'cleanup', '--worktree', wt, '--branch', branch, ...extra], { cwd: repo, env, encoding: 'utf8' });
+  const exec = (...extra) => {
+    const r = spawnSync('node', [SCRIPT, 'cleanup', '--worktree', wt, ...extra], { cwd: repo, env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
   };
+  const runCleanup = (...extra) => exec('--branch', branch, ...extra);
+  const deleteRemote = () => sh(repo, 'git', 'push', '-q', 'origin', '--delete', branch);
   const remoteHas = () => spawnSync('git', ['ls-remote', origin, `refs/heads/${branch}`], { encoding: 'utf8' }).stdout.trim() !== '';
   const localHas = () => spawnSync('git', ['branch', '--list', branch], { cwd: repo, encoding: 'utf8' }).stdout.trim() !== '';
-  return { wt, runCleanup, remoteHas, localHas, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+  return { wt, exec, runCleanup, deleteRemote, remoteHas, localHas, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
 test('조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다', () => {
@@ -180,6 +185,9 @@ test('증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원�
   const cases = [
     [{ comments: ['![후](https://raw.githubusercontent.com/o/r/feat/185-x/.issue/185/evidence/after/a.webp)'] }, '증거 URL 이 원격 브랜치를 참조함'],
     [{ prBody: '[로그](https://github.com/o/r/blob/feat%2F185-x/log.txt)' }, '증거 URL 이 원격 브랜치를 참조함'],
+    [{ comments: ['[로그](https://github.com/o/r/contents/log.txt?ref=feat/185-x)'] }, '증거 URL 이 원격 브랜치를 참조함'],
+    [{ prBody: '[비교](https://github.com/o/r/compare/main...feat/185-x)' }, '증거 URL 이 원격 브랜치를 참조함'],
+    [{ issueBody: '![후](https://github.com/o/r/raw/feat%2f185-x/a.webp)' }, '증거 URL 이 원격 브랜치를 참조함'],
     [{ pushAfterMerge: true }, '원격 브랜치 HEAD 가 merge 된 head 와 다름'],
   ];
   for (const [opts, reason] of cases) {
@@ -223,6 +231,61 @@ test('원격 삭제가 실패해도 정리는 끝까지 진행하고 결과만 �
     assert.equal(r.remoteBranchDeleted, false);
     assert.match(r.remoteBranchReason, /^원격 삭제 실패/);
     assert.equal(existsSync(t.wt), false);
+    assert.ok(t.remoteHas());
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('--branch 없이 실행해도 워크트리의 브랜치로 원격을 판정한다', () => {
+  const t = setupRemote({ comments: ['![후](https://raw.githubusercontent.com/o/r/feat/185-x/a.webp)'] });
+  try {
+    const r = t.exec('--force');
+    assert.equal(r.worktreeRemoved, true);
+    assert.equal(r.remoteBranchDeleted, false);
+    assert.equal(r.remoteBranchReason, '증거 URL 이 원격 브랜치를 참조함');
+    assert.ok(t.remoteHas());
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('merge 되지 않은 PR 은 같은 원인을 한 번만 보고하고 원격을 남긴다', () => {
+  const t = setupRemote({ prState: 'OPEN' });
+  try {
+    const dry = t.runCleanup('--dry-run');
+    assert.deepEqual(dry.askReasons, ['PR 이 merge 되지 않음']);
+
+    const r = t.runCleanup('--force');
+    assert.equal(r.remoteBranchDeleted, false);
+    assert.equal(r.remoteBranchReason, 'PR 이 merge 되지 않음');
+    assert.ok(t.remoteHas());
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('원격이 이미 지워졌으면 로컬만 정리하고 원격 없음으로 보고한다', () => {
+  const t = setupRemote();
+  try {
+    t.deleteRemote();
+    const r = t.runCleanup();
+    assert.equal(r.worktreeRemoved, true);
+    assert.equal(r.branchDeleted, true);
+    assert.equal(r.remoteBranchDeleted, false);
+    assert.equal(r.remoteBranchReason, '원격 브랜치가 없음');
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('gh pr view 가 실패하면 원격을 남기고 사유를 보고한다', () => {
+  const t = setupRemote({ prViewFails: true });
+  try {
+    const r = t.runCleanup();
+    assert.equal(r.worktreeRemoved, true);
+    assert.equal(r.remoteBranchDeleted, false);
+    assert.equal(r.remoteBranchReason, 'PR·이슈 본문을 확인하지 못해 원격 브랜치를 남김');
     assert.ok(t.remoteHas());
   } finally {
     t.cleanup();
