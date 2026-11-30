@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 229,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개 (ocr: .md unsupported_ext). 독립 Explore 교차 검토 2회: 1차 high 1·medium 1·low 2 반영, 2차 critical·high 0 / medium 2·low 1 반영",
+  "base": "main",
+  "mergeBase": "c76d83a47743eadb9192300bb06791cdf09788d0",
+  "reviewedSha": "1ff749c87e4c210047d0b672aa7da128454aebd5",
+  "findings": []
+}

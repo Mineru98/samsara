@@ -1,0 +1,7 @@
+$ sh scripts/check-shared.sh
+shared block: 4 copies match
+exit=0
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 43/43 match
+capability bundle: 3 copies match
+exit=0
