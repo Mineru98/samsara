@@ -1,0 +1,13 @@
+# before: b7f7634522e2b51ca4205a34181ce747b8b1a16f 2026-11-30T21:10:38Z
+# wt: missing
+tools/shared/issue-lock.test.mjs exit=0 # tests 37 # pass 37 # fail 0 # skipped 0 
+tools/shared/issue-journal.test.mjs exit=0 # tests 17 # pass 17 # fail 0 # skipped 0 
+tools/shared/issue-recovery.test.mjs exit=0 # tests 6 # pass 6 # fail 0 # skipped 0 
+skills/issue-start/scripts/issue-start-worktree.test.mjs exit=0 # tests 31 # pass 30 # fail 0 # skipped 1 
+skills/issue-start/scripts/issue-start-recovery.test.mjs exit=0 # tests 16 # pass 16 # fail 0 # skipped 0 
+skills/issue-start/scripts/worktree-provider.test.mjs exit=0 # tests 35 # pass 30 # fail 0 # skipped 5 
+skills/issue-merge/scripts/issue-merge-cleanup.test.mjs exit=0 # tests 14 # pass 14 # fail 0 # skipped 0 
+skills/issue-merge/scripts/issue-merge-guard.test.mjs exit=0 # tests 21 # pass 21 # fail 0 # skipped 0 
+# 병렬·강제 종료 통합 테스트 파일 검색:
+tools/shared/issue-lock.test.mjs
+tools/shared/issue-settings.test.mjs
