@@ -29,7 +29,7 @@ try {
     if (args.exitInside) process.exit(0);
     if (args.holdMs) sleep(args.holdMs);
     if (args.releaseFile) while (!fs.existsSync(args.releaseFile)) sleep(20);
-  }, { cwd: args.cwd, home: args.home, timeoutMs: args.timeoutMs ?? 0, operation: 'lock-test' });
+  }, { cwd: args.cwd, home: args.home, timeoutMs: args.timeoutMs ?? 0, operation: 'lock-test', brief: args.brief });
   say({ released: true });
 } catch (error) {
   say({ error: error.code, ownerState: error.ownerState, ownerPid: error.owner?.pid });
@@ -71,8 +71,11 @@ function repoWithWorktree(name) {
   return { main, linked };
 }
 
+/** 자식 스캔이 없는 플랫폼. Linux procps 의 `ps -o lstart=` 가 macOS 와 같은 시작 시각 경로를 탄다. */
+const AS_DARWIN = ['--import', `data:text/javascript,Object.defineProperty(process,'platform',{value:'darwin'})`];
+
 function worker(args) {
-  const proc = spawn(process.execPath, ['--input-type=module', '-e', WORKER], {
+  const proc = spawn(process.execPath, [...(args.darwin ? AS_DARWIN : []), '--input-type=module', '-e', WORKER], {
     env: { ...process.env, HOME: home, LOCK_WORKER: JSON.stringify({ module: MODULE_URL, home, ...args }) },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
@@ -528,6 +531,97 @@ describe('owners that cannot be verified', { skip: LINUX_ONLY }, () => {
     assert.equal(result.error?.code, 'LOCK_OWNER_UNKNOWN');
     assert.equal(result.error.owner, null);
     assert.equal(fs.readFileSync(file, 'utf8'), '{');
+  });
+});
+
+describe('brief locks (#301)', () => {
+  test('without a child scan, a brief lock whose owner was killed is reclaimed without waiting', async () => {
+    const { main } = repoWithWorktree('brief-dead');
+    const key = [{ scope: 'shared-settings' }];
+    const h = await holder(main, key, { darwin: true, brief: true });
+    await h.kill();
+    assert.equal(readLock(lockPath(key[0], { cwd: main })).brief, true);
+
+    const w = worker({ cwd: main, keys: key, darwin: true, brief: true, timeoutMs: 0 });
+    await w.exited;
+
+    assert.ok(w.messages.some((m) => m.acquired), JSON.stringify(w.messages));
+    assert.equal(fs.existsSync(lockPath(key[0], { cwd: main })), false);
+  });
+
+  test('without a child scan, a plain lock whose owner was killed is still held as LOCK_OWNER_UNKNOWN', async () => {
+    const { main } = repoWithWorktree('plain-dead-darwin');
+    const key = [{ scope: 'issue', id: 301 }];
+    const h = await holder(main, key, { darwin: true });
+    await h.kill();
+
+    const w = worker({ cwd: main, keys: key, darwin: true, brief: true, timeoutMs: 200 });
+    await w.exited;
+
+    assert.deepEqual(w.messages.map((m) => m.error), ['LOCK_OWNER_UNKNOWN']);
+    assert.ok(fs.existsSync(lockPath(key[0], { cwd: main })), 'unverifiable owner lock is left in place');
+  });
+
+  test('a brief lock whose owner is alive is never reclaimed', async () => {
+    const { main } = repoWithWorktree('brief-alive');
+    const key = [{ scope: 'shared-settings' }];
+    const h = await holder(main, key, { darwin: true, brief: true });
+
+    const w = worker({ cwd: main, keys: key, darwin: true, brief: true, timeoutMs: 200 });
+    await w.exited;
+    await h.release();
+
+    assert.deepEqual(w.messages.map((m) => [m.error, m.ownerState]), [['LOCK_TIMEOUT', 'alive']]);
+  });
+
+  test('a brief waiter stops at once on an unverifiable owner older than its timeout and names the file to delete', () => {
+    const { main } = repoWithWorktree('brief-stale-unknown');
+    const key = [{ scope: 'shared-settings' }];
+    const file = lockPath(key[0], { cwd: main });
+    fs.writeFileSync(file, JSON.stringify({ ...ownRecord(key[0], main), host: 'another-machine.invalid' }));
+    const old = new Date(Date.now() - 60_000);
+    fs.utimesSync(file, old, old);
+    const before = fs.readFileSync(file);
+
+    const started = Date.now();
+    const result = attempt(key, { cwd: main, timeoutMs: 5000, brief: true });
+
+    assert.equal(result.error?.code, 'LOCK_OWNER_UNKNOWN');
+    assert.ok(Date.now() - started < 2000, `waited ${Date.now() - started}ms`);
+    assert.ok(result.error.message.includes(`${file} 를 지우고 다시 실행한다`), result.error.message);
+    assert.deepEqual(fs.readFileSync(file), before);
+  });
+
+  test('a brief waiter still waits out its timeout on an unverifiable owner that took the lock just now', () => {
+    const { main } = repoWithWorktree('brief-fresh-unknown');
+    const key = [{ scope: 'shared-settings' }];
+    const file = lockPath(key[0], { cwd: main });
+    fs.writeFileSync(file, JSON.stringify({ ...ownRecord(key[0], main), host: 'another-machine.invalid' }));
+
+    const result = attempt(key, { cwd: main, timeoutMs: 300, pollMs: 20, brief: true });
+
+    assert.equal(result.error?.code, 'LOCK_OWNER_UNKNOWN');
+    assert.ok(result.error.waitedMs >= 300, `waited ${result.error.waitedMs}ms`);
+  });
+
+  test('a lock taken after a wait is dated from when it was taken, not from when the wait began', async () => {
+    const { main } = repoWithWorktree('brief-dated');
+    const key = [{ scope: 'shared-settings' }];
+    const w = worker({ cwd: main, keys: key, holdMs: 600 });
+    await w.waitFor((m) => m.acquired);
+    const asked = Date.now();
+    let dated;
+    withLocks(key, () => { dated = fs.statSync(lockPath(key[0], { cwd: main })).mtimeMs; }, { cwd: main, brief: true, timeoutMs: 5000, pollMs: 20 });
+    await w.exited;
+    assert.ok(dated - asked >= 400, `lock dated ${dated - asked}ms after the request`);
+  });
+
+  test('a brief lock does not hand its token to child processes', () => {
+    const { main } = repoWithWorktree('brief-no-marker');
+    const before = process.env[OWNER_ENV];
+    let inside;
+    withLocks([{ scope: 'shared-settings' }], () => { inside = process.env[OWNER_ENV]; }, { cwd: main, brief: true });
+    assert.equal(inside, before);
   });
 });
 
