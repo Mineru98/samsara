@@ -28,7 +28,8 @@ function setup() {
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
-  "pr view") echo '{"headRefName":"fix/151-x","title":"PR","body":"","commits":[]}';;
+  "pr view") echo '{"headRefName":"fix/151-x","baseRefName":"main","headRefOid":"${'a'.repeat(40)}","baseRefOid":"${'c'.repeat(40)}","title":"PR","body":"","commits":[]}';;
+  "pr checks") echo '[{"name":"ci","bucket":"pass"}]';;
 esac
 exit 0
 `);
@@ -110,6 +111,10 @@ test('모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다', () =
 test('허용된 옵션만 쓰면 merge 는 그대로 실행된다', () => {
   const t = setup();
   try {
+    // #206: merge 는 승인 레코드가 있어야 실행된다.
+    const batch = path.join(t.tmp, 'batch.txt');
+    writeFileSync(batch, `MERGE-BATCH pr=#151 head=${'a'.repeat(40)} preflight=clean ci=success critic=proceed\n`);
+    assert.equal(t.runCli('approve', '--operation', 'pr-merge', '--batch-file', batch).code, 0);
     const r = t.runCli('merge', '--pr', '151', '--head', 'a'.repeat(40), '--method', 'squash');
     assert.equal(r.code, 0, r.stderr);
     assert.equal(JSON.parse(r.stdout).merged, true);

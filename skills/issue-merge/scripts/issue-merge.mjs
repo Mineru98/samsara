@@ -8,6 +8,7 @@
  *   plan-dir <n> [<n>...]  .issue/merge/<번호들>/ 을 만들고 경로를 출력
  *   preflight --branch <b> merge 를 실제로 하지 않고 충돌 파일을 확정한다
  *   resolve --worktree <p> 작업 브랜치 쪽에서 충돌을 해소할 판을 깐다
+ *   approve --operation <k> 사용자가 승인한 merge·cleanup 대상을 승인 레코드로 기록 (issue-merge-guard.mjs)
  *   merge --pr <n>         PR merge 래퍼. 실패 사유를 구조화해 출력
  *   close --issue <n> [--comment-file <f>]  이슈를 닫는다
  *   unblocked --issue <n>  닫은 이슈를 선행으로 둔 열린 이슈와 착수 가능 여부
@@ -16,6 +17,7 @@
  *   resolver <runner|ladder|run>  충돌 해소 서브에이전트의 실행 계열·모델 사다리·실행 (issue-merge-resolver.mjs)
  *
  * 이 스크립트는 판단하지 않는다. 사실 수집과 단일 동작 실행만 한다.
+ * 다만 merge·close·cleanup 은 실행 직전에 승인 레코드와 phase 와 같은 guard 를 다시 확인한다(ADR-008).
  * merge 여부·순서·이슈 해결 판정은 SKILL.md 의 흐름과 서브에이전트가 정한다.
  * 충돌도 같다 — 어디가 충돌인지는 여기서 알아내고, 어떻게 합칠지는 서브에이전트가 정한다.
  *
@@ -38,8 +40,9 @@ import { cmdResolver } from './issue-merge-resolver.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
+import { cmdApprove, findApproval, guarded, hold, mergeVerdict, readPr } from './issue-merge-guard.mjs';
 
-const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|merge|close|unblocked|deps|status|cleanup> [options]
+const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|status|cleanup> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
@@ -50,12 +53,14 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   resolver runner [--set codex|claude]
   resolver ladder [--runner codex|claude]
   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
-  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]
-  close --issue <n> [--comment-file <f>]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>]                                  merge 승인 레코드 필요
   unblocked --issue <n>
   deps <n> [<n>...]            의존 그래프. 순환·missing·조회 실패면 exit 2
   status <n> <open|plan|in-process|review|close>
-  cleanup --worktree <path> [--branch <name>] [--dry-run]
+  cleanup --worktree <path> [--branch <name>] [--dry-run]                 auto 가 아니면 승인 레코드 필요
 
   --base <branch>   기준 브랜치 고정`;
 
@@ -675,15 +680,52 @@ function cmdMerge(args) {
 
   const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
   if (pr.headRefOid && pr.headRefOid !== args.head) {
-    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', heads);
+    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', { ...heads, holdCode: 'STALE_HEAD' });
   }
   const sources = [pr.title, pr.body, ...prCommitMessages(root, pr)];
   if (sources.some((source) => findAttribution(source).length > 0)) {
     fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
   }
-  const r = gitHost.prMerge(args.pr, method, { matchHead: args.head });
+
+  const number = Number(args.pr);
+  const approval = findApproval(root, 'pr-merge', (t) => {
+    if (t.pr !== number) return 'other-pr';
+    return t.expectedHeadSha === args.head || 'other-head';
+  });
+  if (!approval.target) hold('MERGE_APPROVAL_REQUIRED', { merged: false, pr: number, method, rejected: approval.rejected });
+
+  const outcome = guarded(root, {
+    locks: [{ scope: 'issue', id: issue }],
+    journal: { operationType: 'pr-merge', idempotencyKey: `pr-merge:${number}:${args.head}`, issueId: issue, branch: pr.headRefName },
+  }, () => {
+    const live = readPr(root, number);
+    if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
+    if (live.headRefOid !== args.head) return { headChanged: live.headRefOid };
+    const { code, facts } = mergeVerdict(root, approval.target, live);
+    return code ? { holdCode: code, facts } : null;
+  }, () => {
+    const r = gitHost.prMerge(args.pr, method, { matchHead: args.head });
+    const after = readPr(root, number);
+    const merged = after?.state === 'MERGED';
+    const observedState = { state: after?.state ?? null };
+    if (r.ok && merged) return { status: 'completed', update: { headAfter: after.mergeCommit?.oid ?? null, observedState }, result: { r, after } };
+    // gh 가 실패했고 PR 이 merge 되지 않은 것을 확인했을 때만 외부 변경 없는 실패다.
+    if (!r.ok && after && !merged) return { status: 'failed', update: { errorCode: 'MERGE_FAILED', errorSummary: r.err || r.out, observedState }, result: { r, after } };
+    return { status: 'recovery-required', update: { errorCode: 'MERGE_NOT_OBSERVED', errorSummary: r.err || r.out || null, observedState }, result: { r, after } };
+  });
+
+  if (outcome.headChanged) {
+    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
+      ...heads, currentHead: outcome.headChanged, holdCode: 'STALE_HEAD',
+    });
+  }
+  if (outcome.holdCode) hold(outcome.holdCode, { merged: false, pr: number, method, approvalId: approval.record.approvalId, ...outcome.facts });
+  const { r, after } = outcome.result;
   if (!r.ok) reportMergeFailure(args.pr, method, r.err || r.out, heads);
-  console.log(JSON.stringify({ merged: true, pr: Number(args.pr), method, head: args.head }, null, 2));
+  console.log(JSON.stringify({
+    merged: true, pr: number, method, head: args.head, approvalId: approval.record.approvalId,
+    mergeObserved: after?.state === 'MERGED', mergeCommit: after?.mergeCommit?.oid ?? null,
+  }, null, 2));
 }
 
 /* ------------------------------------------------------------------ close */
@@ -694,23 +736,46 @@ function cmdClose(args) {
   if (commentFile && findAttribution(readFileSync(commentFile, 'utf8')).length) {
     fail('close 코멘트에 attribution 줄이 있습니다. 해당 줄을 제거한 뒤 다시 실행하세요.');
   }
-  const tracker = createTracker(repoRoot());
-  if (!args['no-status']) {
-    const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
-    if (!status.ok) fail(`status:close 전환 실패: ${status.err}`);
-  }
-  if (commentFile) {
-    const c = tracker.issueComment(args.issue, commentFile);
-    if (!c.ok) fail(`이슈 코멘트 실패: ${c.err}`);
-  }
-  const r = tracker.issueClose(args.issue);
-  if (!r.ok) fail(`이슈 close 실패: ${r.err}`);
+  const root = repoRoot();
+  const issue = parseIssueNumber(args.issue);
+  if (!issue) fail(`이슈 번호가 아닙니다: ${args.issue}`);
+  const approval = findApproval(root, 'issue-close', (t) => t.issue === issue || 'other-issue');
+  if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
+
+  const tracker = createTracker(root);
+  const outcome = guarded(root, {
+    locks: [{ scope: 'issue', id: issue }],
+    journal: { operationType: 'issue-close', idempotencyKey: `issue-close:${issue}`, issueId: String(issue), branch: approval.target.branch },
+  }, () => {
+    const live = readPr(root, approval.target.pr);
+    if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
+    if (live.state !== 'MERGED') return { holdCode: 'MERGE_NOT_OBSERVED', facts: { pr: approval.target.pr, prState: live.state } };
+    if (live.headRefOid !== approval.target.expectedHeadSha) return { holdCode: 'STALE_HEAD', facts: { pr: approval.target.pr } };
+    return null;
+  }, () => {
+    if (!args['no-status']) {
+      const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
+      if (!status.ok) return { status: 'failed', update: { errorCode: 'STATUS_FAILED', errorSummary: status.err }, result: { error: `status:close 전환 실패: ${status.err}` } };
+    }
+    if (commentFile) {
+      const c = tracker.issueComment(args.issue, commentFile);
+      if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
+    }
+    const r = tracker.issueClose(args.issue);
+    if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
+    const state = tracker.issueView(args.issue)?.state ?? null;
+    return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state } };
+  });
+  if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...outcome.facts });
+  if (outcome.result.error) fail(outcome.result.error);
   console.log(JSON.stringify({
     closed: true,
     provider: tracker.provider,
     issue: Number(args.issue),
     issueKey: tracker.displayKey(args.issue),
     commented: Boolean(args['comment-file']),
+    approvalId: approval.record.approvalId,
+    closeObserved: outcome.result.state === 'CLOSED',
   }, null, 2));
 }
 
@@ -816,7 +881,42 @@ function cmdCleanup(args) {
   }
 
   const branch = args.branch ?? (existsSync(wt) ? currentBranch(wt) : null);
-  const r = git(['worktree', 'remove', args.force ? '--force' : '--', wt].filter(Boolean), { cwd: root });
+  const real = existsSync(wt) ? realpathSync(wt) : wt;
+  const issue = branch ? inferIssue(branch) : null;
+  const approval = findApproval(root, 'worktree-cleanup', (t) => {
+    if (t.worktree !== real) return 'other-worktree';
+    return t.branch === branch || 'other-branch';
+  });
+  // 승인이 없으면 dry-run 과 같은 판정을 지금 다시 해서 auto 일 때만 묻지 않고 지운다(merge.autoProceed).
+  const outcome = guarded(root, {
+    locks: [...(issue ? [{ scope: 'issue', id: issue }] : []), { scope: 'worktree', id: wt }],
+    journal: { operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${real}`, issueId: issue, branch, worktreePath: real },
+  }, () => {
+    if (approval.target) {
+      if (!existsSync(wt)) return null;
+      const head = git(['rev-parse', 'HEAD'], { cwd: wt }).out;
+      const same = currentBranch(wt) === approval.target.branch && head === approval.target.expectedHeadSha;
+      return same ? null : { holdCode: 'CLEANUP_APPROVAL_MISMATCH' };
+    }
+    if (!existsSync(wt)) return { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: ['워크트리 경로가 없음'] } };
+    const facts = cleanupFacts(root, wt, branch);
+    return facts.auto ? null : { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: facts.askReasons } };
+  }, () => {
+    const result = removeWorktree(root, wt, branch, args.force);
+    if (!result.worktreeRemoved) return { status: 'failed', update: { errorCode: 'WORKTREE_REMOVE_FAILED', errorSummary: result.reason }, result };
+    return { status: existsSync(wt) ? 'recovery-required' : 'completed', update: { observedState: { worktreeExists: existsSync(wt) } }, result };
+  });
+  if (outcome.holdCode) {
+    hold(outcome.holdCode, {
+      worktreeRemoved: false, worktree: wt, branch: branch ?? null,
+      approvalId: approval.record?.approvalId ?? null, rejected: approval.rejected, ...outcome.facts,
+    });
+  }
+  console.log(JSON.stringify({ ...outcome.result, approvalId: approval.record?.approvalId ?? null }, null, 2));
+}
+
+function removeWorktree(root, wt, branch, force) {
+  const r = git(['worktree', 'remove', force ? '--force' : '--', wt].filter(Boolean), { cwd: root });
   const removed = r.code === 0;
   let branchDeleted = false;
   if (removed && branch && !branch.startsWith('evidence/issue-')) {
@@ -842,14 +942,14 @@ function cmdCleanup(args) {
       remoteBranchReason = remoteBranchDeleted ? null : `원격 삭제 실패: ${push.err || push.out}`;
     }
   }
-  console.log(JSON.stringify({
+  return {
     worktreeRemoved: removed,
     reason: removed ? null : r.err,
     branchDeleted,
     remoteBranchDeleted,
     remoteBranchReason,
     note: 'evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않습니다.',
-  }, null, 2));
+  };
 }
 
 /* ------------------------------------------------------------------ entry */
@@ -866,6 +966,7 @@ const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status',
 
 // 되돌리기 어려운 서브커맨드는 받는 옵션만 허용한다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
 const ALLOWED_OPTIONS = {
+  approve: ['operation', 'batch-file', 'worktree', 'branch'],
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status'],
   cleanup: ['worktree', 'branch', 'force', 'dry-run'],
@@ -890,6 +991,7 @@ switch (sub) {
   case 'resolve': cmdResolve(args); break;
   case 'resolver': cmdResolver(args); break;
   case 'ci': cmdCi(args); break;
+  case 'approve': cmdApprove(repoRoot(), args); break;
   case 'merge': cmdMerge(args); break;
   case 'close': cmdClose(args); break;
   case 'unblocked': cmdUnblocked(args); break;

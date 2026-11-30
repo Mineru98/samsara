@@ -70,6 +70,18 @@ merge 후보 전체의 preflight · CI · critic 결과가 모이면 표 한 장
 
 승인에서 빠진 PR 은 이번 회차에서 merge 하지 않고 사유를 기록한다.
 
+### 승인 기록 — merge 전에 한 번
+
+사용자가 승인하면 **승인한 PR 의 `MERGE-BATCH` 줄만** 파일로 남겨 `approve` 에 넘긴다. 일부만 승인했으면 그 PR 줄만 남긴다.
+
+```bash
+node <skill>/scripts/issue-merge.mjs approve --operation pr-merge --batch-file .issue/merge/16-21-53-64/approved-batch.txt
+```
+
+- `approve` 는 지금 상태를 다시 읽어 표와 같을 때만 기록한다. head 가 그새 바뀌었거나 CI·preflight·critic 이 통과가 아니면 그 PR 은 `refused` 에 사유(`STALE_HEAD` 등)와 함께 남고 exit 3 이다. 그 PR 만 다시 검사하고 다시 묻는다.
+- 레코드는 12시간 뒤 만료된다. 하나의 레코드가 승인한 PR 전부의 merge 와, merge 된 뒤 그 이슈의 close 를 허가한다.
+- **사용자가 승인하지 않은 PR 을 approve 하지 않는다.** 레코드는 "사용자가 이 head 를 승인했다"는 기록이다.
+
 질문 직전, 표 바로 아래에 기계 판독용 승인 근거 줄을 평문으로 출력한다. 코드 펜스·표·질문 안에 넣지 않는다.
 herdr-orch 의 `handle.sh` 는 화면의 표와 문장을 읽지 않고 이 줄만 읽어 "전부 승인" 을 자동으로 고를지 정한다.
 
@@ -97,11 +109,25 @@ node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method 
 
 - **`--head` 는 preflight·CI·critic 을 돌리고 승인받은 그 head 다.** merge 직전에 다시 조회한 값을 넣지 않는다.
   그 사이 push 된 커밋이 있으면 스크립트와 `gh --match-head-commit` 이 merge 를 거부한다.
+- `merge` 는 실행 직전에 승인 레코드와 최신 상태를 다시 본다. 앞 PR 의 merge 로 base 가 움직였으면 새 base 로 합쳐 보고 깨끗하면 그대로 진행한다. 다시 묻지 않는다.
 
 - **CI 가 실패한 PR 은 merge 하지 않는다.** 계획에서 빼고 사유를 기록한다.
 - check 0개는 실패가 아니다. inventory 의 `ciGate` 가 `no-checks` 면 진행하고, `hold` 면 계획에서 뺀다(`references/inventory.md` 의 `CI 판정`).
 - `--method` 는 저장소의 기존 관행을 따른다. `git log --merges -5` 로 확인한다. 기본은 `squash`.
 - `--delete-branch` 를 붙이지 않는다. 원격 작업 브랜치는 7단계 `cleanup` 이 안전 조건을 확인한 뒤 지운다.
+
+merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. 아무것도 바꾸지 않은 상태다.
+
+| holdCode | 뜻 | 다음 행동 |
+| --- | --- | --- |
+| `MERGE_APPROVAL_REQUIRED` | 이 PR·head 를 허가하는 레코드가 없다. `rejected` 에 거른 레코드와 사유가 있다 | 승인을 받았으면 `approve` 로 기록한다. 받지 않았으면 묻는다 |
+| `PREFLIGHT_NOT_CLEAN` | 바뀐 base 와 합치면 충돌한다 | 아래 `conflict` 와 같다 |
+| `STALE_BASE` | base 가 바뀌었는데 새 base 로 합쳐 보지 못했다 | `preflight` 를 다시 돌린다 |
+| `CI_NOT_SUCCESSFUL` | CI 가 성공·check 없음이 아니다. `ci: unavailable` 은 조회 실패다 | 계획에서 빼거나 CI 를 기다린다. 조회 실패를 통과로 보지 않는다 |
+| `STALE_CHECKS` | 승인 때 있던 check 가 사라졌다 | 필수 check 정책을 확인하고 그 PR 승인을 다시 받는다 |
+| `AUTO_CLOSE_TRIGGER_REMAINS` | PR 본문에 자동 종료 문구가 생겼다 | 0절대로 지우고 다시 실행한다 |
+| `CRITIC_BLOCK` | 승인 기록의 critic 이 proceed 가 아니다 | 승인 기록부터 잘못됐다. 다시 검토한다 |
+| `PR_STATE_UNAVAILABLE` | PR 을 조회하지 못했다 | 잠시 뒤 다시 실행한다 |
 
 merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 갈라 놓았으므로 다시 조사하지 않는다.
 
@@ -247,6 +273,9 @@ git -C .issue/merge/base revert <merge commit>
 node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merge/16-21-53-64/verify/53-result.md
 ```
 
+`close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 `MERGED` 일 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
+통합 검증 통과 여부는 스크립트가 볼 수 없다. 통과한 것만 닫는 순서는 이 문서가 지킨다.
+
 `close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.
 닫힌 뒤에 붙이면 실패 여지가 늘어나므로 순서를 바꾸지 않는다. 라벨 전환을 건너뛰려면 `--no-status`.
 
@@ -292,7 +321,9 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 | `--dry-run` 출력 | 행동 |
 | --- | --- |
 | `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않고, 원격 작업 브랜치가 없거나 지워도 안전하다는 뜻이다 |
-| `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다 |
+| `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다. 사용자가 지우라고 답한 워크트리만 `approve --operation worktree-cleanup --worktree <경로> --branch <브랜치>` 로 기록한 뒤 지운다 |
+
+`cleanup` 은 실행 직전에 판정을 다시 한다. 승인 레코드가 없으면 dry-run 과 같은 판정이 지금도 `auto` 일 때만 지우고, 아니면 exit 3(`CLEANUP_APPROVAL_REQUIRED`)으로 멈춘다. 승인 뒤 워크트리의 브랜치나 HEAD 가 바뀌었으면 `CLEANUP_APPROVAL_MISMATCH` 로 멈춘다.
 
 ```bash
 node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브랜치>

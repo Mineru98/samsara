@@ -18,6 +18,7 @@ echo "gh $*" >> "$FAKE_GH_LOG"
 case "$1 $2" in
   "pr view") printf '%s\\n' "$FAKE_PR" ;;
   "pr merge") if [ -n "$FAKE_MERGE_FAIL" ]; then echo "$FAKE_MERGE_FAIL" >&2; exit 1; fi ;;
+  "pr checks") echo '[{"name":"ci","bucket":"pass"}]' ;;
 esac
 exit 0
 `;
@@ -35,18 +36,36 @@ function setup() {
   return { tmp, bin, root, log: path.join(tmp, 'gh.log'), cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
+const BASE = 'c'.repeat(40);
+
+function env(ctx, pr, mergeFail = '') {
+  return {
+    ...process.env,
+    PATH: `${ctx.bin}${path.delimiter}${process.env.PATH}`,
+    FAKE_GH_LOG: ctx.log,
+    FAKE_PR: JSON.stringify({ headRefName: 'fix/7-x', baseRefName: 'main', ...pr }),
+    FAKE_MERGE_FAIL: mergeFail,
+  };
+}
+
+// #206: merge 는 승인 레코드가 있어야 실행된다. 검사한 head 를 사용자가 승인한 상태를 먼저 기록한다.
+function approve(ctx) {
+  const batch = path.join(ctx.tmp, 'batch.txt');
+  writeFileSync(batch, `MERGE-BATCH pr=#42 head=${INSPECTED} preflight=clean ci=success critic=proceed\n`);
+  const r = spawnSync('node', [SCRIPT, 'approve', '--operation', 'pr-merge', '--batch-file', batch], {
+    cwd: ctx.root, encoding: 'utf8',
+    env: env(ctx, { headRefOid: INSPECTED, baseRefOid: BASE, title: 'PR', body: '', commits: [] }),
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+}
+
 function merge(ctx, { currentHead = INSPECTED, mergeFail = '', args = ['--head', INSPECTED],
-  title = 'PR', body = '', commits = [], baseRefOid } = {}) {
+  title = 'PR', body = '', commits = [], baseRefOid = BASE } = {}) {
+  approve(ctx);
   const r = spawnSync('node', [SCRIPT, 'merge', '--pr', '42', '--method', 'squash', ...args], {
     cwd: ctx.root,
     encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${ctx.bin}${path.delimiter}${process.env.PATH}`,
-      FAKE_GH_LOG: ctx.log,
-      FAKE_PR: JSON.stringify({ headRefName: 'fix/7-x', headRefOid: currentHead, baseRefOid, title, body, commits }),
-      FAKE_MERGE_FAIL: mergeFail,
-    },
+    env: env(ctx, { headRefOid: currentHead, baseRefOid, title, body, commits }, mergeFail),
   });
   const calls = existsSync(ctx.log) ? readFileSync(ctx.log, 'utf8').trim().split('\n') : [];
   let json = null;
