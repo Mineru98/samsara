@@ -102,6 +102,7 @@ scripts/watch.sh --interval 15 issue-<N> [issue-<M> ...]   # run_in_background
 agent 여러 개를 한 번에 넘길 수 있다. 하나라도 이벤트가 나면 끝나므로, 처리한 뒤 남은 agent 로 다시 띄운다.
 15초마다 상태를 찍고 `blocked | idle | done | gone` 이 되면 `EVENT <agent> <state>` 를 남기고 끝난다.
 알림을 받으면 아래 3·4 로 처리하고, 계속 돌아야 하면 감시기를 다시 띄운다.
+버전 배치를 사람 없이 끝까지 돌릴 때는 오케스트레이터와 별도 tab 에 `/issue-watch`(`skills/issue-watch/scripts/watchdog.sh --repo <저장소> --version <X.Y.Z> --orch <이 pane 의 agent 이름>`)를 띄워 이 pane 이 멈추거나 사라지는 경우를 감시한다.
 
 ## 3. 질문 대리 [검증]
 

@@ -270,6 +270,7 @@ grok plugin install Mineru98/samsara --trust
 ### 여러 인을 동시에 발동하는 술식
 
 * `herdr-orch` — herdr 안에서 이슈마다 tab 을 열어 `issue-start` 를 병렬로 진행하고, 끝난 PR 을 모아 `issue-merge` 로 통합합니다. 오케스트레이터 pane 은 직접 코드를 고치지 않고 감시와 질문 대리, 종료, 통합 판단만 맡습니다.
+* `issue-watch` — `herdr-orch` 버전 배치와 나란히 별도 tab 에서 돌며 GitHub 실제 상태를 주기적으로 확인합니다. 진척이 없으면 오케스트레이터를 깨우거나 교체 세션을 띄우고, 상태와 로그를 한국어로 남깁니다.
 
 ---
 
