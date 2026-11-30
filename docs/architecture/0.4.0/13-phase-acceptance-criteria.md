@@ -66,7 +66,7 @@ Gate: Native/Worktrunk Provider 가 기존 SAMSARA 계약을 똑같이 만족한
 | 실행 뒤 postcondition 을 git 으로 다시 확인한다 | `wt remove` 반환 직후 `git worktree list --porcelain` 으로 제거를 확인한다 | #210, R-23 |
 | cleanup 이 실제 실행 전에 `cleanupFacts` 를 다시 평가하고 증거를 보존한다 | 열린 이슈, 현재 워크트리, SHA URL 참조에서 실제 cleanup 이 멈춘다. `evidence/issue-*` 는 남는다 | #208, R-05, R-06 |
 | Worktrunk 가 없어도 Phase 1A 조건이 그대로 통과한다 | Phase 1A 표 재실행 | ADR-001 |
-| 병렬 워크트리 10개와 중단 복구를 통합 검증한다(설계 32.1) | 같은 저장소에서 워크트리 10개를 동시에 만들고 지운다. 중간 종료 뒤 재조정이 같은 상태로 수렴한다. `node --test scripts/parallel-worktree-recovery.test.mjs` (native 5라운드 통과, worktrunk 는 `wt` 가 없으면 not-run). 결과는 [14 T 상태 보고서](14-test-status-report.md) | #263, ADR-005·#202 Lock 계약, R-29 |
+| 병렬 워크트리 10개와 중단 복구를 통합 검증한다(설계 32.1) | 같은 저장소에서 워크트리 10개를 동시에 만들고 지운다. 중간 종료 뒤 재조정이 같은 상태로 수렴한다. `node --test scripts/parallel-worktree-recovery.test.mjs` (native 5라운드 통과, worktrunk 는 `wt` 가 없으면 not-run). 결과는 [16 T 상태 보고서](16-test-status-report.md) | #263, ADR-005·#202 Lock 계약, R-29 |
 
 ## Phase 2 Workflow Intelligence (#209, #211~#217, #256, #257, #259)
 
