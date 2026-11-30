@@ -173,7 +173,8 @@ oha -n 200 -c 10 http://localhost:8180/api/orders | tee .issue/merge/16-21-53-64
 ### 충돌 검증
 
 `plan.md` 충돌 현황의 `potential`·`unknown` 행에 적힌 검사를 base-tree 에서 돌린다. `neji-verifier` 에 "충돌 검증" 과제로 넘기면 `VERDICT` 가 `confirmed`·`none-detected`·`unknown` 중 하나로 온다.
-`confirmed` 는 통합 회귀와 같이 4절로 간다. `unknown`(검사를 돌리지 못함)은 판정 표에 그대로 적고 통과로 세지 않는다.
+merge 결과에서 실패한 검사는 neji 가 base 와 브랜치 단독에서도 돌려 본다. base·단독에서 통과하던 검사가 merge 뒤 실패할 때만 `confirmed` 이고, 통합 회귀와 같이 4절로 간다.
+`unknown` 은 판정 표에 그대로 적고 통과로 세지 않는다. `REASON` 이 `pre-existing` 으로 시작하면 merge 가 만든 실패가 아니라 원래 실패하던 검사다. 충돌로 세지 않고 7절(남은 것 정리)에 기존 실패로 따로 적는다.
 
 ### 판정
 

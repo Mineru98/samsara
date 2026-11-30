@@ -58,7 +58,7 @@ level           file-overlap  양쪽이 merge-base 이후 함께 바꾼 파일
                 git-conflict  merge-tree(또는 폴백 시험 merge)가 낸 충돌
                 semantic      시그니처·API 계약·타입·스키마·의존성 버전·설정·동작 변화
                 verification  정적 분석·빌드·테스트
-classification  confirmed     사실로 확인한 충돌. source 가 git 또는 check 일 때만
+classification  confirmed     사실로 확인한 충돌. source 가 git 이거나, base 에서 통과하던 검사가 merge 결과에서 실패한 check 일 때만
                 potential     근거는 있지만 확인하지 못함. 겹친 파일, 에이전트의 추정
                 unknown       그 단계를 분석하지 못함. source 는 not-analyzed
                 none-detected 분석했고 찾지 못함. 없다는 증명이 아니다
@@ -70,6 +70,7 @@ cumulative      onto 가 origin/<base> 가 아니면 true. 누적 시뮬레이�
 - 시험 merge 가 충돌 파일 없이 실패했거나(공통 조상 없음 등) merge-base 를 못 찾으면 그 단계는 `unknown` 이다. 비교하지 못한 것을 `none-detected` 로 적지 않는다.
 - preflight 는 의미·검증 단계를 분석하지 않는다. 그래서 merge 가 깨끗해도 보고 전체 `classification` 은 `none-detected` 가 아니라 `unknown` 이다. 이 값은 분석 에이전트와 통합 테스트가 채운다.
 - 에이전트의 추정(`source: "inference"`)은 `potential`·`none-detected` 까지만 쓴다. 확정은 Git 과 실제로 돌린 검사만 한다.
+- base 에서도 실패하는 검사는 merge 가 만든 실패가 아니다. `confirmed` 로 세지 않고 `unknown` 에 `pre-existing` 으로 표시한다. base 와 대조하지 못한 실패도 `unknown` 이다. 대조는 neji 충돌 검증이 한다(`verify-and-close.md` 3절).
 - 보고 전체 `classification` 은 `confirmed` > `potential` > `unknown` > `none-detected` 순으로 가장 무거운 항목 값이다.
 - merge 진행 판정은 지금처럼 `clean` 과 phase 의 `preflightClean` 이 한다. `report` 는 계획과 비평의 재료다.
 
@@ -280,7 +281,7 @@ resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이�
 | `partial` | 남은 것을 `escalate` 로 보고 아래 질문으로 간다 |
 | `escalate` | 해당 PR 을 보류한다. 억지로 합치지 않는다 |
 
-resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 인 `confirmed` 항목(해소 뒤 검사 실패)이 있으면 해소 실패로 센다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
+resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 항목은 해소 뒤 실패한 검사이고, base 와 대조하기 전이라 `unknown` 이다. 그 파일은 `resolved` 에 없으므로 `verdict` 가 `partial` 이 되어 아래 "다시 확인한다" 기준을 따른다. 검사 명령은 통합 테스트의 충돌 검증에 넣어 base 와 대조한다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
 충돌 보고의 `resolutionStatus` 는 `verdict` 로 채운다. `resolved` 면 `resolved`, `partial`·`escalate` 면 `escalated` 다.
 
 `escalate` 가 하나라도 있으면 `references/ask.md` 3절 형식으로 묻는다.

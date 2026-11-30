@@ -37,7 +37,20 @@ EVIDENCE: <확인에 쓴 명령 또는 경로. 없으면 none>
 
 성격 판정의 `VERDICT` 는 `frontend` / `backend` / `both` / `neither` 중 하나다.
 중복 검사의 `VERDICT` 는 중복 이슈 번호(`#59`) 또는 `none` 이다.
-충돌 검증의 `VERDICT` 는 `confirmed`(검사가 실패해 충돌이 확정됨) / `none-detected`(돌린 검사가 모두 통과) / `unknown`(검사를 돌리지 못함) 중 하나다. 돌린 검사로 판정하므로 `potential` 은 쓰지 않는다. `EVIDENCE` 에는 돌린 명령과 exit code 를 적는다. `none-detected` 는 검사가 다루지 않는 의미 충돌까지 없다는 뜻이 아니다.
+충돌 검증의 `VERDICT` 는 `confirmed` / `none-detected` / `unknown` 중 하나다. 돌린 검사로 판정하므로 `potential` 은 쓰지 않는다.
+merge 결과에서 실패한 검사는 같은 명령을 base 와 이 브랜치 단독에서도 돌려 본다. merge 가 만든 실패만 `confirmed` 다. 원래 실패하던 검사를 충돌 근거로 세지 않는다.
+
+| merge 결과 | base | 브랜치 단독 | VERDICT | REASON 머리 |
+| --- | --- | --- | --- | --- |
+| 실패 | 통과 | 통과 | confirmed | merge 로 생긴 실패 |
+| 실패 | 실패 | 무관 | unknown | pre-existing — base 에서도 실패 |
+| 실패 | 통과 | 실패 | unknown | pre-existing — 브랜치 단독에서도 실패 |
+| 실패 | 못 돌림 | 무관 | unknown | 비교 불가 — 기존 실패인지 모름 |
+| 실패 | 통과 | 못 돌림 | unknown | 비교 불가 — 기존 실패인지 모름 |
+| 통과 | 무관 | 무관 | none-detected | 검사 통과 |
+| 못 돌림 | 무관 | 무관 | unknown | 검사를 돌리지 못함 |
+
+검사가 여러 개면 가장 무거운 값을 `VERDICT` 로 쓴다(`confirmed` > `unknown` > `none-detected`). `REASON` 은 위 표의 머리로 시작하고, pre-existing 인 검사는 이름을 모두 적는다. `EVIDENCE` 에는 세 곳에서 돌린 명령과 exit code 를 적는다. `none-detected` 는 검사가 다루지 않는 의미 충돌까지 없다는 뜻이 아니다.
 
 # 판단 원칙
 

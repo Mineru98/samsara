@@ -120,7 +120,7 @@ lockfile 과 빌드 산출물은 **손으로 합치지 않는다.** 헌크를 �
       "level": "semantic|verification",
       "path": "<경로 또는 null>",
       "conflictType": "signature|api-contract|type|schema|dependency|config|behavior",
-      "classification": "confirmed|potential|unknown|none-detected",
+      "classification": "potential|unknown",
       "confidence": "high|medium|low|null",
       "source": "check|inference|not-analyzed",
       "supportingEvidence": ["<명령·출력·path:line>"],
@@ -137,7 +137,7 @@ lockfile 과 빌드 산출물은 **손으로 합치지 않는다.** 헌크를 �
 - 하나도 해소하지 못했으면 `escalate`.
 - 충돌 파일 목록에 있던 모든 경로가 세 배열 중 정확히 한 곳에 나타나야 한다. 빠뜨리면 호출자가 해소된 것으로 착각한다.
 - `semanticRisks` 에는 마커 밖에서 본 의미적 위험을 적는다. 충돌 파일 자체는 이미 확정 충돌이라 여기 적지 않는다.
-  - 검사를 돌려 실패했으면 `level: "verification"`, `source: "check"`, `classification: "confirmed"` 다. 그 파일은 `resolved` 에 올리지 않는다.
+  - 검사가 실패하면 `level: "verification"`, `source: "check"`, `classification: "unknown"` 이고 `supportingEvidence` 첫 줄은 `"base 대조 전 — 기존 실패인지 모름"` 이다. 해소 뒤 실패가 merge 때문인지 원래 실패하던 것인지는 이 워크트리만으로 가릴 수 없다. `confirmed` 는 호출자가 neji 충돌 검증으로 base 와 대조한 뒤에만 붙는다. 실패한 검사와 관련된 파일은 `resolved` 에 올리지 않는다.
   - 코드를 읽고 추정한 위험은 `source: "inference"` 이고 `potential` 까지만 쓴다. 추정을 `confirmed` 로 올리지 않는다.
   - 검사 명령이 없어서 확인하지 못한 위험은 `unknown`, `source: "not-analyzed"` 다.
   - 찾지 못했으면 빈 배열이다. 빈 배열은 "본 범위에서 찾지 못함"이지 "의미 충돌 없음"이 아니다.
