@@ -420,15 +420,22 @@ function carryIssueDir(root, wtPath, number) {
       return null;
     }
   };
+  const realDirOrAbsent = (p) => !present(p) || present(p).isDirectory();
+  if (![path.join(wtPath, WORKSPACE_DIR), dest].every(realDirOrAbsent)) return 0;
+  mkdirSync(dest, { recursive: true });
+
   const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
     .filter((entry) => !skip.includes(entry.name))
     .reduce((count, entry) => {
       const source = path.join(from, entry.name);
       const target = path.join(to, entry.name);
       const existing = present(target);
-      if (entry.isDirectory()) return existing && !existing.isDirectory() ? count : count + fill(source, target);
+      if (entry.isDirectory()) {
+        if (existing && !existing.isDirectory()) return count;
+        if (!existing) mkdirSync(target);
+        return count + fill(source, target);
+      }
       if (existing) return count;
-      mkdirSync(to, { recursive: true });
       if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
       else cpSync(source, target);
       return count + 1;

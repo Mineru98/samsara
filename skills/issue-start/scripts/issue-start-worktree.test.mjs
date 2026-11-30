@@ -418,3 +418,32 @@ test('#294 재사용 복사는 워크트리 쪽 심볼릭 링크를 따라가거
   assert.equal(existsSync(path.join(outside, 'x.png')), false);
   assert.equal(existsSync(path.join(f.dir, 'missing.md')), false);
 });
+
+test('#294 워크트리 쪽 .issue/<n> 자체가 링크면 따라가지 않고 복사를 건너뛴다', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const dest = path.join(keys(first.out).WORKTREE_PATH, '.issue/7');
+  rmSync(dest, { recursive: true });
+  const outside = path.join(f.dir, 'outside');
+  mkdirSync(outside);
+  symlinkSync(outside, dest);
+
+  const viaLink = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(viaLink.code, 0, viaLink.err);
+  assert.equal(existsSync(path.join(outside, 'issue.json')), false);
+
+  rmSync(dest);
+  symlinkSync(path.join(f.dir, 'missing'), dest);
+  const broken = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(broken.code, 0, broken.err);
+  assert.equal(existsSync(path.join(f.dir, 'missing')), false);
+});
+
+test('#294 원본의 빈 하위 폴더도 워크트리로 옮긴다', (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.repo, '.issue/7/notes/empty'), { recursive: true });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(existsSync(path.join(keys(r.out).WORKTREE_PATH, '.issue/7/notes/empty')), true);
+});
