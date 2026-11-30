@@ -1237,36 +1237,3 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     : Number(git(['rev-list', '--count', `${before}..${after}`], { cwd: target }).out || 0);
   return result;
 }
-
-/** 증거 파일들의 raw.githubusercontent URL 을 만든다. */
-export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
-  const repo = repoSlug(root);
-  if (!repo?.nameWithOwner) fail('저장소 식별 실패. gh 로그인 상태 또는 origin 설정을 확인하세요.');
-  const ref = mirrorRef || detectBase(root, 'origin', base);
-  const files = listEvidence(root, key);
-  if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
-
-  const raw = (r, p) => `https://raw.githubusercontent.com/${repo.nameWithOwner}/${r}/${p}`;
-  return {
-    repo: repo.nameWithOwner,
-    isPrivate: repo.isPrivate,
-    issue,
-    branch,
-    mirrorRef: ref,
-    renderMode: repo.isPrivate ? 'manual-upload' : 'raw',
-    uploadUrl: repo.isPrivate && issue ? `https://github.com/${repo.nameWithOwner}/issues/${issue}` : null,
-    note: repo.isPrivate
-      ? 'private 저장소는 raw URL 이 <img> 로 렌더링되지 않습니다. 이미지를 웹 UI 로 직접 첨부하고 raw URL 은 보조 링크로만 남기세요.'
-      : null,
-    others: files.filter((p) => !isImageEvidence(p)).map((p) => ({ path: p, localPath: path.join(root, p), mirrorUrl: raw(ref, p) })),
-    images: files.filter(isImageEvidence).map((p) => ({
-      path: p,
-      localPath: path.join(root, p),
-      phase: p.includes('/before/') ? 'before' : p.includes('/after/') ? 'after' : 'other',
-      branchUrl: branch ? raw(branch, p) : null,
-      mirrorUrl: raw(ref, p),
-      inlineUrl: repo.isPrivate ? null : raw(ref, p),
-      auxUrl: repo.isPrivate ? raw(ref, p) : null,
-    })),
-  };
-}
