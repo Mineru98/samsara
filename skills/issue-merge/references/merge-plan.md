@@ -30,9 +30,47 @@ clean       충돌 없이 합쳐지는가
 commit      다음 회차가 이어 볼 수 있는 커밋. clean 일 때만 나온다
 conflicts   실제로 충돌하는 파일. inventory 의 overlapsWith 와 달리 추측이 아니다
 kind        content = 사람이 합쳐야 함 / generated = lockfile·빌드 산출물, 다시 만들어야 함
+report      충돌 보고. 아래 "충돌 보고와 분류"
 ```
 
 후보 전부를 base 대비로 한 번씩 돌린다. 이것이 1차 재료다.
+
+### 충돌 보고와 분류
+
+`report` 는 설계 18.3 의 네 단계를 `findings` 항목으로 낸다. 항목 모양은 분석·해소·비평 에이전트가 쓰는 것과 같다.
+
+```json
+{ "baseSha": "<merge-base>", "ontoSha": "<onto 커밋>", "headSha": "<브랜치 커밋>", "cumulative": false,
+  "changedFiles": ["src/shared/api.ts"], "overlappingFiles": ["src/shared/api.ts"],
+  "findings": [
+    { "level": "git-conflict", "path": "src/shared/api.ts", "conflictType": "content",
+      "classification": "confirmed", "confidence": "high", "source": "git",
+      "supportingEvidence": ["git merge-tree <onto> <branch>: 충돌"], "requiredTests": [] },
+    { "level": "semantic", "path": null, "conflictType": null, "classification": "unknown",
+      "confidence": null, "source": "not-analyzed",
+      "supportingEvidence": ["preflight 는 의미 분석을 하지 않는다"], "requiredTests": [] }
+  ],
+  "classification": "confirmed" }
+```
+
+```text
+level           file-overlap  양쪽이 merge-base 이후 함께 바꾼 파일
+                git-conflict  merge-tree(또는 폴백 시험 merge)가 낸 충돌
+                semantic      시그니처·API 계약·타입·스키마·의존성 버전·설정·동작 변화
+                verification  정적 분석·빌드·테스트
+classification  confirmed     사실로 확인한 충돌. source 가 git 또는 check 일 때만
+                potential     근거는 있지만 확인하지 못함. 겹친 파일, 에이전트의 추정
+                unknown       그 단계를 분석하지 못함. source 는 not-analyzed
+                none-detected 분석했고 찾지 못함. 없다는 증명이 아니다
+source          git · check · inference(에이전트 추정) · not-analyzed
+cumulative      onto 가 origin/<base> 가 아니면 true. 누적 시뮬레이션 결과라는 뜻
+```
+
+- 겹친 파일은 충돌로 확정되지 않으면 `potential` 이다. `confirmed` 로 올리지 않는다.
+- preflight 는 의미·검증 단계를 분석하지 않는다. 그래서 merge 가 깨끗해도 보고 전체 `classification` 은 `none-detected` 가 아니라 `unknown` 이다. 이 값은 분석 에이전트와 통합 테스트가 채운다.
+- 에이전트의 추정(`source: "inference"`)은 `potential`·`none-detected` 까지만 쓴다. 확정은 Git 과 실제로 돌린 검사만 한다.
+- 보고 전체 `classification` 은 `confirmed` > `potential` > `unknown` > `none-detected` 순으로 가장 무거운 항목 값이다.
+- merge 진행 판정은 지금처럼 `clean` 과 phase 의 `preflightClean` 이 한다. `report` 는 계획과 비평의 재료다.
 
 ### 순서를 정한다
 
@@ -76,6 +114,7 @@ base 대비로는 셋 다 clean 인데 누적하면 마지막이 충돌하는 �
 ```
 
 각 에이전트는 JSON 하나를 돌려준다. `resolved` 와 `recommendation` 이 핵심이다.
+`conflictReport` 는 preflight `report` 의 Git 항목을 그대로 옮기고, 의미적 위험을 추정(`source: "inference"`)으로 덧붙인 설계 18.5 의 충돌 보고다. `conflictsWith` 는 겹침일 뿐 확정 충돌이 아니다.
 
 에이전트가 `null` 을 돌려주거나 죽으면 그 워크트리는 **보류**로 처리한다. 빈 결과를 성공으로 취급하지 않는다.
 
@@ -99,15 +138,17 @@ base 대비로는 셋 다 clean 인데 누적하면 마지막이 충돌하는 �
 
 ## 충돌 현황 (preflight 확정)
 
-| 브랜치 | base 대비 | 누적 대비 | 충돌 파일 | 종류 | 해소 |
-| --- | --- | --- | --- | --- | --- |
-| fix/53-n-plus-one | clean | clean | — | — | — |
-| fix/16-login-redirect | clean | clean | — | — | — |
-| feat/21-search-filter | clean | **충돌** | `src/shared/api.ts` | content | resolver |
-| feat/21-search-filter | | | `yarn.lock` | generated | 재생성 |
+| 브랜치 | base 대비 | 누적 대비 | 파일 | 종류 | 분류 (출처) | 해소·필요한 검사 |
+| --- | --- | --- | --- | --- | --- | --- |
+| fix/53-n-plus-one | clean | clean | — | — | unknown (의미 미분석) | 통합 테스트 |
+| fix/16-login-redirect | clean | clean | `src/shared/api.ts` | overlap | potential (git 겹침) | `npm test -- api` |
+| feat/21-search-filter | clean | **충돌** | `src/shared/api.ts` | content | confirmed (git, 누적) | resolver |
+| feat/21-search-filter | | | `yarn.lock` | generated | confirmed (git, 누적) | 재생성 |
+| feat/21-search-filter | | | `src/search.ts` | signature | potential (inference) | `npm run typecheck` |
 
 #21 은 **혼자서는 깨끗하게 들어간다.** #16 을 먼저 넣은 뒤에만 충돌한다.
 누적 시뮬레이션을 돌리지 않았으면 merge 직전까지 몰랐을 항목이다.
+분류는 preflight `report` 와 분석 에이전트 `conflictReport` 에서 옮긴다. 추정(`inference`)은 확정과 섞지 않고 출처를 적는다. `potential`·`unknown` 행에는 그 위험을 가릴 검사를 적고, 통합 테스트 단계에서 돌린다.
 
 ## merge 순서와 근거
 
@@ -238,6 +279,9 @@ resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이�
 | `partial` | 남은 것을 `escalate` 로 보고 아래 질문으로 간다 |
 | `escalate` | 해당 PR 을 보류한다. 억지로 합치지 않는다 |
 
+resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 인 `confirmed` 항목(해소 뒤 검사 실패)이 있으면 해소 실패로 센다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
+충돌 보고의 `resolutionStatus` 는 `verdict` 로 채운다. `resolved` 면 `resolved`, `partial`·`escalate` 면 `escalated` 다.
+
 `escalate` 가 하나라도 있으면 `references/ask.md` 3절 형식으로 묻는다.
 
 ```text
@@ -339,10 +383,11 @@ abort 후 다시 깔고 위 네 항목을 넘기는 재시도 절차는 실행 �
 - inventory 결과 (계획이 사실과 맞는지 대조할 재료)
 - preflight 결과 전부 (단독 · 누적)
 - resolver 의 출력과 해소 diff (해소가 있었다면)
+- 분석 에이전트들의 conflictReport
 - "동의가 아니라 깨뜨리는 것이 역할이다"
 ```
 
-결과를 `review.md` 에 저장한다.
+결과를 `review.md` 에 저장한다. critic 이 낸 `semanticRisks` 는 추정이므로 `plan.md` 충돌 현황에 `potential (inference)` 로 옮기고, `requiredTests` 를 통합 테스트 단계에 넣는다.
 
 | verdict | 행동 |
 | --- | --- |
@@ -356,6 +401,8 @@ abort 후 다시 깔고 위 네 항목을 넘기는 재시도 절차는 실행 �
 
 - 판정 기준 없는 단계 — "문제 없으면 진행"
 - preflight 를 안 돌리고 "충돌 없음"이라고 단정
+- 겹친 파일을 확정 충돌로 적거나, merge 가 깨끗하다는 이유로 의미 위험을 `none-detected` 로 적음
+- 추정(`inference`)을 `confirmed` 로 적음
 - 누적 시뮬레이션 없이 base 대비 결과만 보고 순서를 정함
 - 해소가 한쪽 변경을 버렸는데 `resolved` 로 보고됨
 - 이슈 close 가 통합 테스트보다 앞에 있음

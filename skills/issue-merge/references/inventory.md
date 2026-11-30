@@ -161,6 +161,7 @@ fix/16-login-redirect  ↔  feat/21-search-filter   (src/shared/api.ts)
 ```
 
 **이건 "같은 파일을 건드렸다"는 사실일 뿐 실제 충돌이 아니다.** 같은 파일의 다른 곳을 고쳤으면 깨끗이 합쳐진다.
+충돌 보고에서 겹침은 `file-overlap` 단계이고, preflight 가 확정하기 전까지 `confirmed` 가 아니라 `potential` 이다(`merge-plan.md` 의 `충돌 보고와 분류`).
 여기서 판단하지 말고, 4단계의 `preflight` 로 실제 충돌을 확정한 뒤에 순서를 정한다.
 
 반대로 `overlapsWith` 가 비어 있어도 안심하지 않는다. 파일 이름이 겹치지 않아도 rename·삭제가 얽히면 충돌한다.

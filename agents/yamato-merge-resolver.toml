@@ -111,6 +111,18 @@ lockfile 과 빌드 산출물은 **손으로 합치지 않는다.** 헌크를 �
   "checks": [
     { "command": "npx tsc --noEmit", "ok": true, "summary": "<결과 한 줄>" }
   ],
+  "semanticRisks": [
+    {
+      "level": "semantic|verification",
+      "path": "<경로 또는 null>",
+      "conflictType": "signature|api-contract|type|schema|dependency|config|behavior",
+      "classification": "confirmed|potential|unknown|none-detected",
+      "confidence": "high|medium|low|null",
+      "source": "check|inference|not-analyzed",
+      "supportingEvidence": ["<명령·출력·path:line>"],
+      "requiredTests": ["<이 위험을 가릴 검사 명령>"]
+    }
+  ],
   "notes": ["<충돌과 무관하지만 눈에 띈 것>"],
   "verdict": "resolved|partial|escalate"
 }
@@ -120,6 +132,11 @@ lockfile 과 빌드 산출물은 **손으로 합치지 않는다.** 헌크를 �
 - 일부만 해소했으면 `partial`.
 - 하나도 해소하지 못했으면 `escalate`.
 - 충돌 파일 목록에 있던 모든 경로가 세 배열 중 정확히 한 곳에 나타나야 한다. 빠뜨리면 호출자가 해소된 것으로 착각한다.
+- `semanticRisks` 에는 마커 밖에서 본 의미적 위험을 적는다. 충돌 파일 자체는 이미 확정 충돌이라 여기 적지 않는다.
+  - 검사를 돌려 실패했으면 `level: "verification"`, `source: "check"`, `classification: "confirmed"` 다. 그 파일은 `resolved` 에 올리지 않는다.
+  - 코드를 읽고 추정한 위험은 `source: "inference"` 이고 `potential` 까지만 쓴다. 추정을 `confirmed` 로 올리지 않는다.
+  - 검사 명령이 없어서 확인하지 못한 위험은 `unknown`, `source: "not-analyzed"` 다.
+  - 찾지 못했으면 빈 배열이다. 빈 배열은 "본 범위에서 찾지 못함"이지 "의미 충돌 없음"이 아니다.
 
 # 판단 원칙
 

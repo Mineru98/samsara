@@ -276,6 +276,7 @@ function cmdPreflight(args) {
     if (v.code !== 0) fail(`커밋으로 해석할 수 없습니다: ${ref} (--onto 에는 앞선 preflight 의 commit 값을 넘기세요)`);
     oid[name] = v.out;
   }
+  const cumulative = oid.onto !== git(['rev-parse', `origin/${base}`], { cwd: root }).out;
 
   const r = git(['merge-tree', '--write-tree', '--name-only', '--no-messages', oid.onto, oid.branch], { cwd: root });
   const [first, ...paths] = r.out.split('\n');
@@ -288,6 +289,7 @@ function cmdPreflight(args) {
     console.log(JSON.stringify({
       branch: args.branch, onto, ...fb, commit: null, via: 'worktree',
       mergeTreeError: r.err || r.out || null,
+      report: conflictReport(root, oid, fb.conflicts, cumulative),
     }, null, 2));
     if (!fb.clean) process.exitCode = 1;
     return;
@@ -295,6 +297,7 @@ function cmdPreflight(args) {
 
   const conflicts = paths.filter(Boolean).map((p) => ({ path: p, kind: conflictKind(p) }));
   const clean = r.code === 0;
+  const report = conflictReport(root, oid, conflicts, cumulative);
 
   // 다음 회차가 이어 볼 수 있도록 결과 트리를 커밋으로 감싼다. 어떤 ref 도 움직이지 않는다.
   let chain = null;
@@ -316,6 +319,7 @@ function cmdPreflight(args) {
     conflicts,
     conflictCount: conflicts.length,
     via: 'merge-tree',
+    report,
     note: clean
       ? 'commit 값을 다음 preflight 의 --onto 로 넘기면 계획 순서대로 누적 확인이 됩니다.'
       : '충돌이 남아 있어 누적 체인을 이을 수 없습니다. resolve 로 먼저 해소하세요.',
@@ -346,6 +350,65 @@ function preflightViaWorktree(root, onto, branch) {
     git(['worktree', 'remove', '--force', probe], { cwd: root });
     if (existsSync(probe)) rmSync(probe, { recursive: true, force: true });
   }
+}
+
+// 뒤로 갈수록 위험하다. 보고 전체의 classification 은 항목 중 가장 뒤에 있는 값이다.
+const CLASSIFICATIONS = ['none-detected', 'unknown', 'potential', 'confirmed'];
+
+function finding(level, classification, fields) {
+  return {
+    level, path: null, conflictType: null, classification, confidence: null,
+    source: 'not-analyzed', supportingEvidence: [], requiredTests: [], ...fields,
+  };
+}
+
+/**
+ * 설계 18.3 의 네 단계를 항목으로 낸다. 스크립트가 사실로 확정할 수 있는 것은 파일 겹침과 Git 충돌뿐이다.
+ * 의미적 위험과 검증은 분석하지 않았으므로 unknown 이다. merge 가 깨끗해도 none-detected 로 올리지 않는다.
+ * 겹침은 충돌이 아니므로 potential 까지만 간다. confirmed 는 merge-tree 가 낸 충돌에만 붙는다.
+ */
+function conflictReport(root, oid, conflicts, cumulative) {
+  const mb = git(['merge-base', oid.onto, oid.branch], { cwd: root });
+  const baseSha = mb.code === 0 ? mb.out : null;
+  const changed = (tip) => git(['diff', '--name-only', '--no-renames', baseSha, tip], { cwd: root })
+    .out.split('\n').filter(Boolean);
+  const changedFiles = baseSha ? changed(oid.branch) : null;
+  const ontoFiles = baseSha ? new Set(changed(oid.onto)) : null;
+  const overlappingFiles = baseSha ? changedFiles.filter((p) => ontoFiles.has(p)) : null;
+  const simulation = `git merge-tree ${oid.onto} ${oid.branch}${cumulative ? ' (누적 시뮬레이션)' : ''}`;
+  const conflicted = new Set(conflicts.map((c) => c.path));
+
+  const findings = conflicts.map((c) => finding('git-conflict', 'confirmed', {
+    path: c.path, conflictType: c.kind, confidence: 'high', source: 'git',
+    supportingEvidence: [`${simulation}: 충돌`],
+  }));
+  if (conflicts.length === 0) {
+    findings.push(finding('git-conflict', 'none-detected', { source: 'git', supportingEvidence: [`${simulation}: 깨끗함`] }));
+  }
+  if (!baseSha) {
+    findings.push(finding('file-overlap', 'unknown', { supportingEvidence: ['공통 조상을 찾지 못해 변경 파일을 비교하지 못함'] }));
+  } else {
+    const overlapOnly = overlappingFiles.filter((p) => !conflicted.has(p));
+    for (const p of overlapOnly) {
+      findings.push(finding('file-overlap', 'potential', {
+        path: p, conflictType: conflictKind(p) === 'generated' ? 'generated' : 'overlap', confidence: 'low', source: 'git',
+        supportingEvidence: [`양쪽이 ${baseSha} 이후 이 파일을 바꿨고 ${simulation} 는 이 파일에서 충돌하지 않음`],
+      }));
+    }
+    if (overlappingFiles.length === 0) {
+      findings.push(finding('file-overlap', 'none-detected', { source: 'git', supportingEvidence: [`${baseSha} 이후 양쪽이 함께 바꾼 파일 없음`] }));
+    }
+  }
+  findings.push(
+    finding('semantic', 'unknown', { supportingEvidence: ['preflight 는 의미 분석을 하지 않는다'] }),
+    finding('verification', 'unknown', { supportingEvidence: ['preflight 는 정적 분석·빌드·테스트를 돌리지 않는다'] }),
+  );
+
+  const rank = Math.max(...findings.map((f) => CLASSIFICATIONS.indexOf(f.classification)));
+  return {
+    baseSha, ontoSha: oid.onto, headSha: oid.branch, cumulative,
+    changedFiles, overlappingFiles, findings, classification: CLASSIFICATIONS[rank],
+  };
 }
 
 /* ---------------------------------------------------------------- resolve */

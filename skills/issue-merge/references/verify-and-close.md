@@ -170,6 +170,11 @@ oha -n 200 -c 10 http://localhost:8180/api/orders | tee .issue/merge/16-21-53-64
 
 증거의 after 수치와 비교한다. 유의미하게 나빠졌으면 통합 회귀다.
 
+### 충돌 검증
+
+`plan.md` 충돌 현황의 `potential`·`unknown` 행에 적힌 검사를 base-tree 에서 돌린다. `neji-verifier` 에 "충돌 검증" 과제로 넘기면 `VERDICT` 가 `confirmed`·`none-detected`·`unknown` 중 하나로 온다.
+`confirmed` 는 통합 회귀와 같이 4절로 간다. `unknown`(검사를 돌리지 못함)은 판정 표에 그대로 적고 통과로 세지 않는다.
+
 ### 판정
 
 ```text

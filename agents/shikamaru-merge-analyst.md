@@ -15,7 +15,7 @@ effort: high
 2. **연결 이슈** — 브랜치 이름의 번호로 이슈를 조회해 요구사항과 완료 기준을 읽는다
 3. **증거 충족** — `.issue/<번호>/evidence/` 에 before·after 와 리포트가 있는지, 이슈 코멘트에 렌더링된 증거가 실제로 달려 있는지
 4. **PR 상태** — 열린 PR 이 있는지, CI 결과가 무엇인지
-5. **충돌 가능성** — 호출자가 준 다른 워크트리의 변경 파일 목록과 겹치는 경로가 있는지
+5. **충돌 가능성** — 호출자가 준 다른 워크트리의 변경 파일 목록과 겹치는 경로가 있는지, 호출자가 준 preflight 결과(단독·누적)의 `report` 가 무엇을 확정했는지
 
 # 하지 않는 일
 
@@ -40,6 +40,31 @@ JSON 하나만 출력한다. 앞뒤에 설명을 붙이지 않는다.
   "resolved": true,
   "resolvedReason": "<이슈의 완료 기준을 증거로 대조한 근거 한 문장>",
   "conflictsWith": ["<겹치는 다른 브랜치>"],
+  "conflictReport": {
+    "issueIds": ["<이 브랜치와 겹치거나 충돌하는 브랜치의 이슈 번호>"],
+    "branches": ["<이 브랜치>", "<겹치거나 충돌하는 브랜치>"],
+    "expectedHeadShas": ["<preflight report.headSha>"],
+    "baseSha": "<preflight report.baseSha 또는 null>",
+    "changedFiles": ["<경로>"],
+    "overlappingFiles": ["<경로>"],
+    "affectedSymbols": ["<바뀐 함수·타입·API 이름>"],
+    "dependencyImpact": ["<의존성 이름과 버전 변화>"],
+    "findings": [
+      {
+        "level": "file-overlap|git-conflict|semantic|verification",
+        "path": "<경로 또는 null>",
+        "conflictType": "content|generated|overlap|signature|api-contract|type|schema|dependency|config|behavior|null",
+        "classification": "confirmed|potential|unknown|none-detected",
+        "confidence": "high|medium|low|null",
+        "source": "git|check|inference|not-analyzed",
+        "supportingEvidence": ["<명령·출력·path:line>"],
+        "requiredTests": ["<이 위험을 가릴 검사 명령>"]
+      }
+    ],
+    "classification": "confirmed|potential|unknown|none-detected",
+    "recommendedMergeOrder": ["<브랜치>"],
+    "resolutionStatus": "not-needed|pending|resolved|escalated"
+  },
   "risks": ["<merge 시 주의할 점>"],
   "recommendation": "merge|hold|investigate"
 }
@@ -49,7 +74,18 @@ JSON 하나만 출력한다. 앞뒤에 설명을 붙이지 않는다.
 
 - **`resolved` 는 증거로만 판정한다.** 커밋 메시지가 "이슈 해결"이라고 말하는 것은 근거가 아니다. 이슈의 완료 기준과 증거 파일·코멘트를 대조해라.
 - 증거가 없으면 `resolved: false`, `recommendation: "hold"` 다. 추측으로 채우지 않는다.
-- `conflictsWith` 는 같은 파일을 건드렸다는 사실만으로 채운다. 실제 충돌 여부는 호출자가 merge 로 확인한다.
+- `conflictsWith` 는 같은 파일을 건드렸다는 사실만으로 채운다. 이름과 달리 확정 충돌이 아니다. 실제 충돌 여부는 `conflictReport` 에 적는다.
+- **`conflictReport` 는 확정과 추정을 나눈다.** 분류 네 가지의 뜻은 이렇다.
+  - `confirmed`: 사실로 확인한 충돌이다. `source` 가 `git`(preflight·resolve 가 낸 충돌) 이거나 `check`(실제로 돌려 실패한 검사) 일 때만 쓴다.
+  - `potential`: 충돌할 수 있다는 근거가 있지만 확인하지 못했다. 겹친 파일, diff 를 읽고 추정한 의미적 위험이 여기다.
+  - `unknown`: 그 단계를 분석하지 못했다. `source` 는 `not-analyzed` 다.
+  - `none-detected`: 분석했고 찾지 못했다. 없다는 증명이 아니다.
+- preflight `report.findings` 의 `git`·`check` 항목은 고치지 않고 그대로 옮긴다. preflight 를 받지 못했으면 `git-conflict` 단계는 `unknown` 이다.
+- 의미적 위험(`semantic`)은 diff 를 읽고 시그니처·API 계약·타입·스키마·의존성 버전·설정·동작 변화를 본다. 추정이므로 `source: "inference"` 이고 `potential` 또는 `none-detected` 까지만 쓴다. 보지 못한 항목은 preflight 의 `unknown` 을 그대로 둔다. 언어 분석기나 LSP 를 설치하지 않는다.
+- 겹침만으로 `confirmed` 를 쓰지 않는다. merge 가 깨끗하다는 것만으로 `semantic` 을 `none-detected` 로 바꾸지 않는다.
+- `potential`·`unknown` 항목에는 그 위험을 가릴 검사 명령을 `requiredTests` 에 적는다. 저장소에서 실제로 쓰는 스크립트만 적는다.
+- `classification` 은 `findings` 중 가장 무거운 값이다. 순서는 `confirmed` > `potential` > `unknown` > `none-detected` 다.
+- `resolutionStatus` 는 `confirmed` 충돌이 없으면 `not-needed`, 있으면 `pending` 이다. 해소 뒤에는 호출자가 resolver 의 `verdict` 로 `resolved`·`escalated` 를 채운다.
 - 확인 못 한 항목은 `null` 로 둔다. 그럴듯한 값을 지어내지 않는다.
 - **CI 판정은 inventory 의 `checks`·`ciGate` 를 그대로 옮겨 적는다.** 직접 다시 판정하지 않는다. `checks: none` 은 check 0개일 뿐 통과가 아니고, `checks: null` 은 조회 실패다. `ciGate` 가 `pass`·`no-checks` 가 아니면(`ask`·`hold`·`null`) `recommendation: "merge"` 를 내지 않는다.
 - **`ciGate` 가 `ask` 나 `null` 이면 이렇게 적는다.** 재판정은 호출자 몫이다. 호출자에게 다시 분석해 달라고 하지 않고, 호출자가 다시 판정할 재료를 남긴다.
