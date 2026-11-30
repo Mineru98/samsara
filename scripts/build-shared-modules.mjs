@@ -23,6 +23,7 @@ export const SHARED_MODULES = [
   { file: 'issue-media.mjs', skills: [...ISSUE_SKILLS, 'issue-version'] },
   { file: 'issue-ontology.mjs', skills: ISSUE_SKILLS },
   { file: 'issue-phase-contract.mjs', skills: ['issue-end', 'issue-merge', 'issue-start'] },
+  { file: 'commit-check.mjs', skills: ['issue-end', 'issue-start'] },
   { file: 'capture.mjs', skills: ['issue-end', 'issue-start'] },
   { file: 'prototype-serve.sh', skills: ISSUE_SKILLS },
 ];

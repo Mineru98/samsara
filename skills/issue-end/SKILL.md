@@ -361,6 +361,12 @@ exit 0 이면 그대로 진행한다. exit 3(리뷰 없음) 또는 exit 4(리뷰
 
     node <skill>/scripts/issue-end.mjs ontology-guard --issue {issue_number}
 
+이어서 PR 에 실릴 변경(`origin/<base>...HEAD`)을 이슈 범위와 대조하고 secret 을 검사한다. 보고 전용이라 exit 0 이다.
+
+    node <skill>/scripts/issue-end.mjs commit-check --issue {issue_number} --base "$BASE"
+
+출력의 `requiresApproval` 이 `true` 면 PR 을 만들지 않고, 승인이 필요한 경로와 `secrets.status` 를 값 없이 보고한 뒤 AskUserQuestion 으로 확인을 받는다. 세부는 `references/report-and-pr.md` 의 `10단계`.
+
 10단계에서 PR 을 만든 직후 진행 상태를 `status:review` 로 옮긴다. 다른 전환과 달리 이건 자동이 아니다.
 
 ```bash
