@@ -1,0 +1,9 @@
+✔ setter 와 기준 브랜치 기록은 형제 키를 지우지 않는다 (70.111666ms)
+ℹ tests 191
+ℹ suites 16
+ℹ pass 191
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7303.98005

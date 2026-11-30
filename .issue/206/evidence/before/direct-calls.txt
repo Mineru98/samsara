@@ -1,0 +1,23 @@
+# before — 6b21120 (origin/main), direct calls without phase
+
+## 1. merge --pr 42 --head <sha> without approval record
+exit: 0
+holdCode: -
+state-changing gh calls: pr merge 42 --squash --match-head-commit 2802147ef81029ca677a0d02e700bee1780a0274
+
+## 2. close --issue 7 without approval record
+exit: 0
+holdCode: -
+state-changing gh calls: issue edit 7 --add-label status:close | issue close 7
+
+## 3. cleanup --force on a worktree whose PR is open and issue is open, without approval record
+exit: 0
+holdCode: -
+state-changing gh calls: (none)
+worktree still exists: false
+
+## 4. merge when gh pr checks fails (lookup error)
+exit: 0
+holdCode: -
+state-changing gh calls: pr merge 42 --squash --match-head-commit 2802147ef81029ca677a0d02e700bee1780a0274
+
