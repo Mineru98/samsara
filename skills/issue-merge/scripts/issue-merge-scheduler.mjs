@@ -128,12 +128,13 @@ function move(entry, status, reason = null) {
     throw new SchedulerError('SCHEDULER_INVALID_TRANSITION', `PR #${entry.prNumber} ${entry.status} -> ${status}`);
   }
   entry.status = status;
+  // claim 은 넘긴 상태 안에서만 유지된다. 거기서 벗어나면(취소·복구·재시도·완료) 표시도 사라진다.
+  if (![...DISPATCHED, 'merging'].includes(status)) entry.claimed = false;
   entry.history = [...entry.history, { status, at: new Date().toISOString(), reason }].slice(-HISTORY_LIMIT);
 }
 
 /** 진행 중이던 항목을 다시 판정 대상으로 돌린다. 상한을 넘으면 failed 다. */
 function retry(entry, code) {
-  entry.claimed = false;
   entry.retryCount += 1;
   entry.lastError = code;
   if (entry.retryCount > MAX_RETRIES) move(entry, 'failed', `${code}: 재시도 ${MAX_RETRIES}회 초과`);

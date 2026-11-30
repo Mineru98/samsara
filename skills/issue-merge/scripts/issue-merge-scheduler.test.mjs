@@ -647,3 +647,26 @@ test('recovery 를 기다리는 merge 의 PR 조회가 실패하면 상태를 �
   assert.equal(r.code, 2);
   assert.deepEqual([w.entry(r.json, 101).status, r.json.errors[0].code], ['ready', 'PR_STATE_UNAVAILABLE']);
 });
+
+test('claim 된 항목이 복구·취소를 거치면 claim 이 풀려 다시 판정되고 빠져나온다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  const key = { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' };
+  w.schedule(['--owned', '1', '--claim']);
+  journalOp(w, key, ['prepared', 'running', 'recovery-required']);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'recovery-required');
+  journalOp(w, key, ['prepared', 'running', 'interrupted']);
+  let e = w.entry(w.schedule(['--owned', '1']).json, 101);
+  assert.deepEqual([e.status, e.retryCount], ['ready', 1], 'recovery 뒤 열린 PR 은 재시도로 빠져나온다');
+
+  w.schedule(['--owned', '1', '--claim']);
+  w.state.prState[101] = 'CLOSED';
+  w.save();
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'cancelled');
+  w.addIssue(9, []);
+  w.state.bodies = { 1: '## 선행 이슈\n\n- [ ] #9 열린 선행\n' };
+  w.state.prState[101] = 'OPEN';
+  w.save();
+  const r = w.schedule(['--owned', '1', '--claim']).json;
+  assert.deepEqual([w.entry(r, 101).status, r.claimed], ['blocked', []], '다시 열린 PR 은 남은 claim 없이 다시 판정한다');
+});
