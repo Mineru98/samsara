@@ -21,15 +21,18 @@ const AFFECTED_HEADING = /^#{1,6}\s*영향\s*범위/;
 
 /**
  * 한 줄에서 백틱으로 감싼 저장소 경로를 뽑는다.
- * `/` 가 없는 토큰(명령·식별자), URL, glob·중괄호, 홈·절대 경로, 옵션은 경로로 보지 않는다.
+ * `/` 가 없는 토큰은 `README.md`, `.gitignore` 처럼 파일 이름 모양일 때만 루트 파일로 받는다.
+ * 명령·식별자, URL, glob·중괄호, 홈·절대 경로, 옵션은 경로로 보지 않는다.
  * `path:line`, `path#L10`, `path::fn` 은 위치 표시를 뗀다.
  */
+const ROOT_FILE = /^(?:[\w-]+(?:\.[\w-]+)*\.[A-Za-z]\w*|\.[A-Za-z][\w.-]*)$/;
+
 function pathTokens(line) {
   const paths = [];
   for (const [, raw] of line.matchAll(/`([^`\s]+)`/g)) {
-    if (!raw.includes('/') || /^[a-z]+:\/\//i.test(raw) || /[*?{}]/.test(raw) || /^[~/-]/.test(raw)) continue;
+    if (/^[a-z]+:\/\//i.test(raw) || /[*?{}]/.test(raw) || /^[~/-]/.test(raw)) continue;
     const token = raw.replace(/(::|#).*$/, '').replace(/(:\d+)+(-\d+)?$/, '').replace(/^\.\//, '').replace(/\/+$/, '');
-    if (token.includes('/')) paths.push(token);
+    if (token.includes('/') || ROOT_FILE.test(token)) paths.push(token);
   }
   return paths;
 }
@@ -55,7 +58,7 @@ export function affectedPaths(body) {
 }
 
 function mentionedPaths(text) {
-  const paths = String(text ?? '').split(/\r?\n/).flatMap(pathTokens).filter((p) => !/[<>]/.test(p));
+  const paths = String(text ?? '').split(/\r?\n/).flatMap(pathTokens).filter((p) => p.includes('/') && !/[<>]/.test(p));
   return [...new Set(paths)];
 }
 
@@ -239,6 +242,21 @@ const BUILTIN_SCOPE = `추가된 줄에 대한 내장 패턴 ${SECRET_RULES.leng
 const SECRET_SEVERITY = ['clean-within-scanner-scope', 'scanner-unavailable', 'unknown', 'suspected-secret', 'confirmed-policy-violation'];
 const worse = (a, b) => (SECRET_SEVERITY.indexOf(a) >= SECRET_SEVERITY.indexOf(b) ? a : b);
 
+const C_ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+
+/** git 이 `"b/a\"b.js"` 처럼 C 방식으로 감싼 경로를 푼다. 감싸지 않은 경로는 그대로 둔다. */
+function unquoteGitPath(text) {
+  if (!text.startsWith('"') || !text.endsWith('"')) return text;
+  const parts = text.slice(1, -1).split(/(\\(?:[0-7]{3}|.))/).map((part) => {
+    if (!part.startsWith('\\') || part.length === 1) return Buffer.from(part);
+    const code = part.slice(1);
+    return Buffer.from([/^[0-7]{3}$/.test(code) ? parseInt(code, 8) : C_ESCAPES[code] ?? code.charCodeAt(0)]);
+  });
+  return Buffer.concat(parts).toString('utf8');
+}
+
+const diffPath = (text) => unquoteGitPath(text).replace(/^b\//, '');
+
 /** `git diff -U0` 의 추가된 줄에서 패턴을 찾는다. 찾은 값은 돌려주지 않는다. */
 export function scanDiff(diff) {
   const findings = [];
@@ -249,9 +267,9 @@ export function scanDiff(diff) {
   for (const text of diff.split('\n')) {
     if (text.startsWith('diff --git ')) { header = true; file = null; continue; }
     if (header) {
-      if (text.startsWith('+++ ')) file = text === '+++ /dev/null' ? null : text.slice(4).replace(/^b\//, '').replace(/\t$/, '');
-      const bin = text.match(/^Binary files .* and b\/(.+) differ$/);
-      if (bin) binary.push(bin[1]);
+      if (text.startsWith('+++ ')) file = text === '+++ /dev/null' ? null : diffPath(text.slice(4).replace(/\t$/, ''));
+      const bin = text.match(/^Binary files .* and ("b\/(?:[^"\\]|\\.)*"|b\/.+) differ$/);
+      if (bin) binary.push(diffPath(bin[1]));
     }
     const hunk = text.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
     if (hunk) { header = false; line = Number(hunk[1]); continue; }
@@ -354,9 +372,12 @@ export function scanSecrets(root, { source, base, scanner = 'auto', changes }) {
 export function commitCheck({ root, issue, source, base, scanner = 'auto' }) {
   const changes = listChanges(root, source, base);
   const basis = scopeBasis(root, issue);
-  const entries = changes.map((c) => ({
-    path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}), ...classifyPath(c.path, basis),
-  }));
+  const entries = changes.map((c) => {
+    const entry = { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}), ...classifyPath(c.path, basis) };
+    if (c.change !== 'R') return entry;
+    const from = classifyPath(c.from, basis);
+    return { ...entry, fromClassification: from, requiresApproval: entry.requiresApproval || from.requiresApproval };
+  });
   const secrets = scanSecrets(root, { source, base, scanner, changes });
   return {
     issue: basis.issue,

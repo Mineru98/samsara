@@ -75,6 +75,10 @@ test('affectedPaths 는 영향 범위 섹션의 경로만 뽑는다', () => {
   assert.deepEqual(affectedPaths('## 영향범위\n- `a/b`'), ['a/b']);
   assert.deepEqual(affectedPaths('## 영향 범위\n```sh\n# 주석\n```\n- `src/b.ts`'), ['src/b.ts']);
   assert.deepEqual(affectedPaths('본문에 섹션 없음'), []);
+  assert.deepEqual(
+    affectedPaths('## 영향 범위\n- `README.md`, `package.json`, `.gitignore`, `scanDiff`, `0.4.0`, `README.md:3`'),
+    ['README.md', 'package.json', '.gitignore'],
+  );
 });
 
 test('낡은 기준 브랜치에 영향 경로가 없으면 워크트리를 만들기 전에 멈춘다', (t) => {

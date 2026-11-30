@@ -272,3 +272,77 @@ test('issue-end 는 origin/<base>...HEAD 의 커밋된 변경을 검사한다', 
     [['.issue/7/evidence/after/state.txt', 'evidence'], ['lib/unrelated.js', 'out-of-scope']],
   );
 });
+
+test('영향 범위에 적은 루트 파일은 in-scope 다', (t) => {
+  const f = fixture(t, '## 영향 범위\n\n- `README.md`\n- `src/app`\n\n## 완료 기준\n\n- [ ] `NOTES.md` 는 언급만\n');
+  f.write('README.md', '# readme\n');
+  f.write('NOTES.md', '# notes\n');
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7']);
+
+  assert.deepEqual(report.scope.basis.affected, ['README.md', 'src/app']);
+  assert.equal(entryOf(report, 'README.md').classification, 'in-scope');
+  assert.equal(entryOf(report, 'README.md').requiresApproval, false);
+  assert.equal(entryOf(report, 'NOTES.md').classification, 'documentation');
+});
+
+test('git 이 따옴표로 감싼 경로도 검출·notScanned 에 실제 경로로 나온다', (t) => {
+  const f = fixture(t, SCOPED);
+  f.write('src/app/a"b.js', `export const auth = '${`ghp_${'Ab3'.repeat(12)}`}';\n`);
+  f.write('src/app/t\tab.js', `export const auth = '${`ghp_${'Cd4'.repeat(12)}`}';\n`);
+  writeFileSync(path.join(f.repo, 'src/app/c"d.bin'), Buffer.from([0, 1, 2, 0]));
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7']);
+
+  assert.deepEqual(report.secrets.findings.map((x) => x.path).sort(), ['src/app/a"b.js', 'src/app/t\tab.js']);
+  assert.deepEqual(report.secrets.scanner.notScanned, ['src/app/c"d.bin']);
+  const entries = report.scope.entries.map((e) => e.path);
+  for (const p of [...report.secrets.findings.map((x) => x.path), ...report.secrets.scanner.notScanned]) {
+    assert.ok(entries.includes(p), p);
+  }
+});
+
+test('rename 의 원래 경로도 분류해 범위 밖에서 옮겨 온 파일은 승인 대상이다', (t) => {
+  const f = fixture(t, SCOPED);
+  f.write('lib/core.js', 'export const core = 1;\n');
+  f.g('add', 'lib/core.js'); f.g('commit', '-m', 'core');
+  f.g('mv', 'lib/core.js', 'src/app/core.js');
+
+  const { report } = f.check(START, ['7']);
+  const entry = entryOf(report, 'src/app/core.js');
+
+  assert.equal(entry.change, 'R');
+  assert.equal(entry.from, 'lib/core.js');
+  assert.equal(entry.classification, 'in-scope');
+  assert.equal(entry.fromClassification.classification, 'out-of-scope');
+  assert.equal(entry.requiresApproval, true);
+});
+
+for (const [name, code, report] of [
+  ['exit 2', 2, null],
+  ['exit 0 인데 리포트 없음', 0, null],
+  ['exit 1 인데 빈 리포트', 1, '[]'],
+]) {
+  test(`gitleaks 가 ${name} 이면 통과가 아니라 unknown 이다`, (t) => {
+    const f = fixture(t, SCOPED);
+    const stub = path.join(f.bin, 'gitleaks');
+    writeFileSync(stub, [
+      '#!/bin/sh',
+      '[ "$1" = version ] && exit 0',
+      'while [ $# -gt 0 ]; do [ "$1" = --report-path ] && out=$2; shift; done',
+      report === null ? ':' : `printf '${report}' > "$out"`,
+      `exit ${code}`,
+    ].join('\n'));
+    chmodSync(stub, 0o755);
+    f.write('src/app/feature.js', 'export const b = 2;\n');
+    f.g('add', '-A', '--', ':!.issue');
+
+    const { report: out } = f.check(START, ['7', '--scanner', 'gitleaks']);
+
+    assert.equal(out.secrets.status, 'unknown');
+    assert.equal(out.secrets.scanner.ran, false);
+    assert.equal(out.requiresApproval, true);
+  });
+}
