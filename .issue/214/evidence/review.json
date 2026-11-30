@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 214,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "e81940875b3a8f4d184afb708251348348e85bce",
+  "reviewedSha": "aa532cfc7b2fcf14f23f3fa2adf2a0d49833dcfe",
+  "coverage": {
+    "total_files": 10,
+    "reviewed_files": 10,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/references/verify-and-close.md",
+      "start_line": 179,
+      "end_line": 179,
+      "category": "bug",
+      "severity": "medium",
+      "content": "브랜치 단독 트리를 'resolve --continue 로 base 를 합친 merge 커밋의 첫 부모'로만 정의해 base 가 섞인 head 를 다 걸러내지 못한다. (1) issue-merge.mjs:558 의 resolve 는 충돌이 없으면 `merge --no-edit origin/<base>` 로 --continue 없이 merge 커밋을 만든다(GitHub 'Update branch' 도 같다). (2) resolve 를 두 번 이상 돌렸으면 마지막 merge 커밋의 ^1 이 앞선 base merge 를 이미 품고 있다. (3) resolve --continue 출력(issue-merge.mjs:528)에는 커밋 sha 가 없어서 호출자가 어느 커밋인지 짐작해야 한다. 그러면 브랜치 단독에도 base 가 섞여 merge 가 만든 실패가 branch-regression(unknown)으로 잘못 분류된다. base 를 합친 커밋이 하나라도 있으면 '그 PR 변경만 담은 커밋'을 정하는 규칙을 일반화해야 한다. 예를 들어 head 에서 --first-parent 로 거슬러 올라가 base 를 합친 첫 merge 커밋의 ^1 을 쓰고, 그 뒤 커밋이 있으면 못 돌림으로 넘긴다. resolve --continue 가 커밋 sha 를 출력하는 것도 방법이다."
+    },
+    {
+      "path": "skills/issue-merge/references/merge-plan.md",
+      "start_line": 273,
+      "end_line": 273,
+      "category": "documentation",
+      "severity": "medium",
+      "content": "yamato 프롬프트에 'resolve 전 이 워크트리에서 돌린 exit code' 를 검사 기준선으로 넣으라고 한다. 하지만 이 문서의 절차는 `resolve` 가 워크트리에 merge 를 진행 중 상태로 깔아 둔 뒤(issue-merge.mjs:558) 해소 서브에이전트 단계로 넘어간다. 기준선을 resolve 실행 전에 같은 워크트리에서 돌리라거나, 이미 resolve 를 돌렸으면 HEAD(=ORIG_HEAD)를 임시 detached 워크트리로 띄워 돌리라는 순서·방법이 어디에도 없다. 그래서 기준선이 빠지기 쉽다. 빠지면 yamato-merge-resolver.toml:139 에 따라 실패 검사가 모두 '비교 불가' 가 되고, 해당 파일이 resolved 에서 빠져 partial 로 떨어진다. 기준선은 resolve 를 시작하기 전에 수집하거나, verify-and-close.md §3 처럼 `.verify-<sha>` 임시 워크트리로 수집하라는 단계를 명시해야 한다. 또 'base-tree(`origin/<base>`)' 라는 표기는 resolve 가 merge 하는 fetch 직후 origin/<base> 와 다를 수 있으니 같은 sha 를 쓰라고 못박는 편이 안전하다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-preflight.test.mjs",
+      "start_line": 129,
+      "end_line": 148,
+      "category": "test",
+      "severity": "low",
+      "content": "최신 커밋(125064b)에서 바뀐 경로는 issue-merge.mjs:396 의 'merge-base 는 찾았지만 git diff 가 실패' 분기다. 이 분기는 file-overlap 을 unknown 으로 내고 근거를 '<baseSha> 기준 git diff 가 실패함' 으로 적는데, 테스트가 없다. 기존 테스트는 orphan 브랜치로 merge-base 가 없는 경우만 덮는다. 이 분기에서 none-detected 가 나오지 않는지, 근거 문구가 맞는지는 검증되지 않는다. 회귀를 막으려면 diff 가 실패하는 상황을 만드는 케이스를 추가해야 한다. 예를 들어 PATH 에 diff 서브커맨드만 실패시키는 git 래퍼를 끼우는 방법이 있다."
+    }
+  ]
+}

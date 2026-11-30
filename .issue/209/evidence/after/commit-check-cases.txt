@@ -1,0 +1,45 @@
+# after — commit-check 시나리오 (ba9bb4e)
+# 재실행: sh cases.sh <워크트리> <node 경로>. 임시 저장소에서 돌고, 검사 명령은 git 만 있는 PATH 로 실행한다
+
+### 시나리오 A — 영향 범위 src/app, 범위 밖 lib/ 와 증거 경로 (완료 기준 1, 4)
+  evidence      -        .issue/7/evidence/after/state.txt  (이 이슈의 증거 경로)
+  out-of-scope  승인필요 .issue/8/evidence/after/state.txt  (다른 이슈(8)의 증거 경로)
+  out-of-scope  승인필요 lib/unrelated.js  (이슈 영향 범위와 근거 문서 어디에도 없는 경로)
+  in-scope      -        src/app/feature.js  (이슈 영향 범위 안)
+  secrets.status=clean-within-scanner-scope scanner=builtin ran=true findings=[]
+  requiresApproval=true
+
+### 시나리오 B — staged 에 토큰, 작업 트리에서는 지움 (완료 기준 2)
+  in-scope      -        src/app/config.js  (이슈 영향 범위 안)
+  secrets.status=suspected-secret scanner=builtin ran=true findings=[{"path":"src/app/config.js","line":1,"rule":"github-token","result":"suspected-secret"}]
+  requiresApproval=true
+  출력에 토큰 값이 나온 줄 수: 0
+  출력에 토큰 일부(5~20자)가 나온 줄 수: 0
+
+### 시나리오 C — 저장소가 .gitleaks.toml 로 scanner 를 선언했지만 gitleaks 없음 (완료 기준 3)
+  in-scope      -        src/app/feature.js  (이슈 영향 범위 안)
+  secrets.status=scanner-unavailable scanner=gitleaks ran=false findings=[]
+  requiresApproval=true
+
+### 시나리오 D — 검사 전후 작업 트리·index·HEAD 비교 (완료 기준 5)
+  전:
+    A  src/app/config.js
+    A  src/app/feature.js
+    ?? .issue/7/evidence/after/state.txt
+    ?? .issue/8/evidence/after/state.txt
+    ?? lib/other.js
+    ?? lib/unrelated.js
+    !! .issue/7/issue.json
+    f173b4d08dcdd9a8
+    6fd4487
+  후:
+    A  src/app/config.js
+    A  src/app/feature.js
+    ?? .issue/7/evidence/after/state.txt
+    ?? .issue/8/evidence/after/state.txt
+    ?? lib/other.js
+    ?? lib/unrelated.js
+    !! .issue/7/issue.json
+    f173b4d08dcdd9a8
+    6fd4487
+  결과: 같음

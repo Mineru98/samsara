@@ -1,0 +1,32 @@
+## #250 low 1: 6단계 제목 줄 뒤 통합 테스트 실패 문구
+NEEDS merge-64-66 일괄 승인 기준 불일치: 승인 근거 줄(MERGE-BATCH) 없음
+keys: (없음)
+
+## #250 low 2a: 표 마지막 행 바로 아래 │ 포함 줄 (box)
+NEEDS merge-64-66 일괄 승인 기준 불일치: 승인 근거 줄(MERGE-BATCH) 없음
+keys: (없음)
+
+## #250 low 2b: 표 마지막 행 바로 아래 | 포함 줄 (pipe)
+NEEDS merge-64-66 일괄 승인 기준 불일치: 승인 근거 줄(MERGE-BATCH) 없음
+keys: (없음)
+
+## #250 low 3: 통합  테스트 (공백 2개) 실패 줄
+NEEDS merge-64-66 일괄 승인 기준 불일치: 승인 근거 줄(MERGE-BATCH) 없음
+keys: (없음)
+
+## MERGE-BATCH 줄 전부 통과
+AUTO merge-64-66 issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)
+keys: agent send-keys merge-64-66 enter
+
+## MERGE-BATCH integration=3/4
+NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트가 N/N 통과가 아님
+keys: (없음)
+
+## MERGE-BATCH integration 줄 없음
+NEEDS merge-64-66 일괄 승인 기준 불일치: 사전 통합 테스트 줄(MERGE-BATCH integration=) 0개
+keys: (없음)
+
+## MERGE-BATCH 줄 뒤에 덧붙은 문구
+NEEDS merge-64-66 일괄 승인 기준 불일치: 형식이 어긋난 승인 근거 줄: MERGE-BATCH pr=#102 head=c1fa00c preflight=resolved ci=none critic=proceed ← critic 재검토
+keys: (없음)
+

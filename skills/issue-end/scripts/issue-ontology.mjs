@@ -1,23 +1,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-function findIsland(start = process.cwd()) {
-  if (process.env.ISSUE_ONTOLOGY_ROOT) return path.resolve(process.env.ISSUE_ONTOLOGY_ROOT);
-  let current = path.resolve(start);
-  while (true) {
-    const direct = path.join(current, 'tools', 'issue-ontology');
-    if (existsSync(path.join(direct, 'validate.mjs'))) return direct;
-    if (path.basename(current) === 'issue-ontology' && existsSync(path.join(current, 'validate.mjs'))) {
-      return current;
-    }
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  return path.join(path.resolve(start), 'tools', 'issue-ontology');
-}
-const islandRoot = findIsland();
+// skills/<skill>/scripts/ sits three levels below the plugin root that ships tools/issue-ontology.
+const islandRoot = process.env.ISSUE_ONTOLOGY_ROOT
+  ? path.resolve(process.env.ISSUE_ONTOLOGY_ROOT)
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools', 'issue-ontology');
 const entry = path.join(islandRoot, 'validate.mjs');
 let ontology = null;
 let loadError = null;
@@ -30,11 +18,15 @@ if (existsSync(entry)) {
 }
 
 export function ontologyStatus() {
-  if (!ontology) return { state: 'missing', available: false, reason: loadError?.message ?? 'island missing' };
-  if (!ontology.ontologyAvailable) {
-    return { state: 'unavailable', available: false, reason: 'Ajv missing' };
+  if (!ontology) {
+    return { state: 'missing', available: false, reason: loadError?.message ?? 'island missing: ' + islandRoot };
   }
   return { state: 'available', available: true, reason: null };
+}
+
+function blocked(document, reason) {
+  const error = '온톨로지 검증기를 쓸 수 없어 막았습니다: ' + reason;
+  return { ok: false, document, error, errors: [] };
 }
 
 export function gateAction(actionOrDocument, observed, options = {}) {
@@ -42,19 +34,14 @@ export function gateAction(actionOrDocument, observed, options = {}) {
     ? { action: actionOrDocument, observed }
     : actionOrDocument;
   const status = ontologyStatus();
-  if (!status.available) {
-    return { ok: true, skipped: true, document, reason: status.reason };
-  }
+  if (!status.available) return blocked(document, status.reason);
   try {
     ontology.assertAction(document.action, document, { ...options, root: islandRoot });
-    return { ok: true, skipped: false, document };
+    return { ok: true, document };
   } catch (error) {
-    if (error?.code === 'ONTOLOGY_UNAVAILABLE') {
-      return { ok: true, skipped: true, document, reason: error.message };
-    }
+    if (error?.code === 'ONTOLOGY_UNAVAILABLE') return blocked(document, error.message);
     return {
       ok: false,
-      skipped: false,
       document,
       error: error instanceof Error ? error.message : String(error),
       errors: error?.errors ?? [],

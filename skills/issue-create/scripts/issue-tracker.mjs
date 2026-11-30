@@ -1,11 +1,11 @@
-// !!! VENDORED FILE — DO NOT EDIT !!!
-// canonical: tools/issue-tracker.mjs
-// resync   : sh scripts/sync-shared.sh
+// !!! SHARED MODULE — edit tools/shared/issue-tracker.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-tracker.mjs — issue-create / issue-start / issue-end / issue-merge 공용 프로바이더 계층.
  *
- * 이 파일이 정본이다. 각 스킬의 scripts/ 아래 사본은 scripts/sync-shared.sh 가 만든다.
- * 사본을 직접 고치지 말고 이 파일을 고친 뒤 sync 를 다시 돌려라.
+ * 원본은 tools/shared/issue-tracker.mjs 하나다. 각 스킬의 scripts/ 사본은 scripts/build-shared-modules.mjs 가 만든다.
+ * 사본을 직접 고치지 말고 원본을 고친 뒤 빌드를 다시 돌려라.
  *
  * ## 왜 축이 둘인가
  *

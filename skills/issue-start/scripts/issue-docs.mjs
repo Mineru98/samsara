@@ -1,6 +1,6 @@
-// !!! VENDORED FILE — DO NOT EDIT !!!
-// canonical: tools/issue-docs.mjs
-// resync   : sh scripts/sync-shared.sh
+// !!! SHARED MODULE — edit tools/shared/issue-docs.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-docs.mjs — 선택적 문서 게시 대상.
  *

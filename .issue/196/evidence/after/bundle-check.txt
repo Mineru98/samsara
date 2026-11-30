@@ -1,0 +1,4 @@
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 53/53 match
+capability bundle: 3 copies match
+exit=0

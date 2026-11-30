@@ -9,6 +9,7 @@
  *   mirror    [--issue <n>]     기본 브랜치 사본에 증거만 커밋. push 실패 시 evidence 브랜치 폴백
  *   urls      [--issue <n>]     이슈 코멘트에 붙일 raw 이미지 URL 출력
  *   pure-tree [--issue <n>]     변경 직전 상태의 detached 워크트리를 만든다 (before 재캡처용)
+ *   commit-check [--issue <n>]  PR 에 실릴 변경(origin/<base>...HEAD)의 이슈 범위 대조와 secret 검사 (보고 전용)
  *
  * 공통 옵션
  *   --issue <n>   이슈 번호. 생략 시 브랜치 이름에서 추론, 그래도 없으면 브랜치 slug 사용
@@ -39,7 +40,7 @@ import process from 'node:process';
 import {
   git, fail, parseArgs, repoRoot, currentBranch, isLinkedWorktree, detectBase,
   evidenceKey, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
-  mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout,
+  mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings,
 } from './issue-common.mjs';
 import { createTracker, gitHost, evidenceUrls, setTrackerStatus } from './issue-tracker.mjs';
 import { publishDocumentation } from './issue-docs.mjs';
@@ -52,16 +53,18 @@ import {
   phaseApprovalId,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
-import { gateAction, ontologyStatus } from './issue-ontology.mjs';
+import { gateAction } from './issue-ontology.mjs';
+import { runCommitCheckCli } from './commit-check.mjs';
 
-const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|pure-tree|sync-base|status> [options]
+const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|pure-tree|sync-base|status> [options]
 
   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
   --base <branch>    기준 브랜치 고정
   --push             mirror 에서 push 까지 수행
   --mirrorRef <ref>  urls 에서 쓸 미러 ref
   --ref <ref>        pure-tree 기준 ref
-  --remove           pure-tree 정리`;
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)`;
 
 /** before/after 각각에 파일이 있는지 — 증거 완결성 판단의 근거 */
 function evidenceSummary(root, key) {
@@ -346,29 +349,43 @@ function cmdPureTree(args) {
   }, null, 2));
 }
 
-function cmdOntologyGuard(args) {
-  const root = repoRoot();
-  const status = ontologyStatus();
-  if (!status.available) {
-    if (args['skip-ok']) console.log('ONTOLOGY_SKIPPED=1');
-    return;
-  }
-
-  const { key, issue } = evidenceKey(args, currentBranch());
-  const tracker = createTracker(root);
-  const trackerAuth = tracker.auth();
+function endOntologyGuard(root, args) {
+  const { key, issue } = evidenceKey(args, currentBranch(root));
   const evidence = evidenceSummary(root, key);
-  const guard = gateAction('end', {
+  const before = evidence.before > 0;
+  const after = evidence.after > 0;
+  return gateAction('end', {
     gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
-    trackerAuth: trackerAuth.ok,
+    trackerAuth: createTracker(root).auth().ok,
     issueExists: Boolean(issue),
-    evidenceComplete: evidence.before > 0 && evidence.after > 0,
+    // issue-merge 와 같은 규칙: 문서·설정 이슈는 캡처 없이 comment.md 만으로 증거를 갖춘다.
+    evidenceComplete: (before && after) || (!before && !after && evidence.hasComment),
   });
+}
+
+function cmdOntologyGuard(args) {
+  const guard = endOntologyGuard(repoRoot(), args);
   if (!guard.ok) {
     console.error('✗ end 온톨로지 guard 실패: ' + guard.error);
     process.exit(2);
   }
   console.log('ONTOLOGY_VALID=1');
+}
+
+/**
+ * PR 에 실릴 변경을 이슈 범위와 대조하고 secret 을 찾는다. 보고 전용이다.
+ * 기준 브랜치는 읽기만 한다. detectBase 는 처음 판별한 값을 설정에 기록하므로 쓰지 않는다.
+ */
+function cmdCommitCheck(args) {
+  const root = repoRoot();
+  const { issue } = evidenceKey(args, currentBranch());
+  const base = args.base
+    || readProjectSettings(root).git?.baseBranch
+    || git(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], { cwd: root }).out.replace(/^origin\//, '')
+    || 'main';
+  runCommitCheckCli({
+    root, issue, source: 'range', base: `origin/${base.replace(/^origin\//, '')}`, scanner: args.scanner,
+  });
 }
 
 function failedOntologyEnvelope(request, message) {
@@ -387,17 +404,7 @@ function failedOntologyEnvelope(request, message) {
 }
 
 function phaseOntologyFailure(request) {
-  if (ontologyStatus().available === false) return null;
-  const root = repoRoot();
-  const { key, issue } = evidenceKey({}, currentBranch(root));
-  const trackerAuth = createTracker(root).auth();
-  const evidence = evidenceSummary(root, key);
-  const guard = gateAction('end', {
-    gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
-    trackerAuth: trackerAuth.ok,
-    issueExists: Boolean(issue),
-    evidenceComplete: evidence.before > 0 && evidence.after > 0,
-  });
+  const guard = endOntologyGuard(repoRoot(), {});
   return guard.ok ? null : failedOntologyEnvelope(request, guard.error);
 }
 
@@ -806,7 +813,7 @@ function cmdPhase(args) {
 // ---------------------------------------------------------------- entry
 
 const [, , sub, ...rest] = process.argv;
-const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove', 'skip-ok']);
+const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
 
 switch (sub) {
   case 'context': cmdContext(args); break;
@@ -817,6 +824,7 @@ switch (sub) {
   case 'report-check': cmdReportCheck(args); break;
   case 'pr-body-check': cmdPrBodyCheck(args); break;
   case 'ontology-guard': cmdOntologyGuard(args); break;
+  case 'commit-check': cmdCommitCheck(args); break;
   case 'sync-base': cmdSyncBase(args); break;
   case 'status': cmdStatus(args); break;
   case 'pure-tree': cmdPureTree(args); break;

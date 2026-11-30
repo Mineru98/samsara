@@ -1,0 +1,6 @@
+shared block: 4 copies match
+closure: 43/43 match
+capability bundle: 3 copies match
+ℹ tests 276
+ℹ pass 276
+ℹ fail 0

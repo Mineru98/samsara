@@ -132,13 +132,15 @@ grok plugin install Mineru98/samsara --trust
 | 기능별 | `gh-attach`(private 저장소 증거 업로드), `herdr`(`herdr-orch`·`issue-watch`), `ocr`(`issue-review`) | - |
 | 선택 | `wt`(Worktrunk) | - |
 
-모두 정상이면 아무것도 출력하지 않습니다. 없거나 최소 버전보다 낮으면 OS 에 맞는 설치·업데이트 명령을 출력하며, 설치를 직접 실행하지는 않습니다. `gh` 설치 명령은 `gh-setup` 과 같은 계획을 씁니다. `wt` 는 `git.provider` 가 `worktrunk` 나 `auto` 일 때만 안내하고, 그 밖에는 미설치로 기록만 합니다. node 가 없으면 Node.js 안내만 출력하고 기록은 건너뜁니다. 점검이 실패하거나 CLI 가 응답하지 않아도 세션은 막히지 않습니다.
+모두 정상이면 아무것도 출력하지 않습니다. 없거나 최소 버전보다 낮으면 OS 에 맞는 설치·업데이트 명령을 출력하며, 설치를 직접 실행하지는 않습니다. `gh` 설치 명령은 `gh-setup` 과 같은 계획을 씁니다. `wt` 는 `git.provider` 가 `worktrunk` 나 `auto` 일 때만 안내하고, 그 밖에는 미설치로 기록만 합니다. Windows 에서는 winget 이 설치하는 `git-wt` 를 찾습니다(`wt` 는 Windows Terminal 입니다). node 가 없으면 Node.js 안내만 출력하고 기록은 건너뜁니다. 설정 파일에 쓸 수 없어도 안내는 그대로 출력하고 경고 한 줄을 덧붙입니다. 점검이 실패하거나 CLI 가 응답하지 않아도 세션은 막히지 않습니다.
 
 세 CLI 모두 플러그인 루트의 `hooks/hooks.json` 을 읽으므로 같은 스크립트가 연결됩니다.
 
 * **Claude Code** 는 설치만 하면 바로 실행합니다.
 * **Codex** 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치하거나 업데이트한 뒤 세션에서 `/hooks` 로 검토하고 신뢰해 주세요.
 * **Grok Build** 는 `--trust` 로 설치한 플러그인의 hook 만 실행합니다.
+
+Claude Code 와 Codex 에서는 안내를 `systemMessage` 로 내서 사용자 화면에 보이게 하고, 같은 내용을 모델 컨텍스트(`additionalContext`)에도 넣습니다. 평문 출력은 모델에게만 전달되기 때문입니다. 스크립트를 터미널에서 직접 실행하면 평문으로 출력합니다.
 
 **Grok Build 에서는 설치 안내가 한 줄로만 보입니다.** Grok 은 SessionStart hook 의 표준 출력을 버리고, 실패한 hook 의 stderr 첫 줄만 화면(scrollback)에 남깁니다([Grok hooks 문서](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/10-hooks.md#hooks-in-the-status-row-and-scrollback)). 그래서 Grok 에서 실행될 때(`GROK_HOOK_EVENT` 가 있을 때)는 문제가 있으면 요약 한 줄을 stderr 로 내고 exit 1 로 끝냅니다. 화면에는 아래처럼 `failed, ignored` 로 표시되지만 점검은 정상적으로 끝났고 세션도 그대로 이어집니다. 모두 정상이면 아무것도 표시되지 않습니다.
 
@@ -149,7 +151,7 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 전체 설치·업데이트 명령은 두 가지로 확인합니다. 이 한 줄은 Grok 의 플러그인 UI 가 켜져 있을 때(기본값)만 보이므로, 꺼 두었다면 아래 방법을 씁니다.
 
 * 줄에 적힌 `sh "<플러그인 경로>/hooks/check-cli.sh"` 를 터미널에서 직접 실행합니다. Claude Code 에서와 같은 OS 별 안내가 출력되고 `cli` 기록도 갱신됩니다.
-* `~/.issue/settings.json` 의 `cli` 키에서 도구마다 `status`(`ok`·`missing`·`outdated`)와 `version` 을 봅니다. 예: `node -e "console.table(require(require('os').homedir() + '/.issue/settings.json').cli)"`
+* `~/.issue/settings.json` 의 `cli` 키에서 도구마다 `status`(`ok`·`missing`·`outdated`·`unknown`)와 `version` 을 봅니다. `unknown` 은 실행 파일은 있지만 버전을 읽지 못한 경우로, 설치된 것으로 보고 안내하지 않습니다. 예: `node -e "console.table(require(require('os').homedir() + '/.issue/settings.json').cli)"`
 
 ---
 

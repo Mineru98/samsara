@@ -1,10 +1,10 @@
-// !!! VENDORED FILE — DO NOT EDIT !!!
-// canonical: tools/issue-media.mjs
-// resync   : sh scripts/sync-shared.sh
+// !!! SHARED MODULE — edit tools/shared/issue-media.mjs only !!!
+// rebuild: node scripts/build-shared-modules.mjs
+// verify : sh scripts/check-shared.sh
 /**
  * issue-media.mjs — 이슈 이미지 링크 수집, 다운로드, 리포트 검증 공용 모듈.
  *
- * 이 파일이 정본이다. scripts/sync-shared.sh 로 각 스킬에 배포한다.
+ * 원본은 tools/shared/issue-media.mjs 하나다. scripts/build-shared-modules.mjs 로 각 스킬에 배포한다.
  */
 import { spawnSync } from 'node:child_process';
 import {
