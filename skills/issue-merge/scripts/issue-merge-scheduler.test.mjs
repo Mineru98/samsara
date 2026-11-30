@@ -398,7 +398,7 @@ test('재시도는 상한을 넘으면 failed 로 멈추고 새 commit 이 와�
   t.after(w.cleanup);
   for (let i = 1; i <= 4; i += 1) {
     assert.deepEqual(w.schedule(['--owned', '1', '--claim']).json.claimed, [1], `회차 ${i}`);
-    w.exec(['schedule', 'release', '--base', 'main']);
+    w.exec(['schedule', 'release', '--base', 'main', '--owned', '1']);
   }
   let e = w.entry(w.schedule(['--owned', '1', '--claim']).json, 101);
   assert.deepEqual([e.status, e.retryCount, e.lastError], ['failed', 4, 'DISPATCH_RELEASED']);
@@ -466,4 +466,79 @@ test('scheduler 밖 PR 상태 조회가 실패하면 상태를 추측하지 않�
   assert.equal(r.code, 2);
   assert.deepEqual(r.json.errors.map((e) => [e.pr, e.code]), [[101, 'PR_STATE_UNAVAILABLE']]);
   assert.equal(w.entry(r.json, 101).status, 'ready');
+});
+
+/** Journal 에 작업 하나를 남기고 끝나는 프로세스. statuses 순서대로 전이한다. */
+function journalOp(w, journal, statuses) {
+  const code = `
+    import { beginOperation, transition } from ${JSON.stringify(path.join(HERE, 'issue-journal.mjs'))};
+    let op = beginOperation({ cwd: process.cwd(), ...${JSON.stringify(journal)} });
+    for (const s of ${JSON.stringify(statuses)}) op = transition(op, s, s === 'recovery-required' ? { errorCode: 'MERGE_NOT_OBSERVED' } : {});
+  `;
+  execFileSync('node', ['--input-type=module', '-e', code], { cwd: w.repo, env: w.env() });
+}
+
+test('같은 묶음의 선행 이슈가 보류되면 후행 이슈도 넘기지 않는다', (t) => {
+  const w = world({ branches: ['feat/1-a', 'feat/2-b'] });
+  t.after(w.cleanup);
+  w.addIssue(1);
+  w.addIssue(2);
+  w.state.bodies = { 1: '## 선행 이슈\n\n- [ ] #2 b\n' };
+  w.addPr(101, 'feat/1-a');
+  w.addPr(102, 'feat/2-b');
+  w.save();
+  w.schedule(['--owned', '1', '2']);
+  w.exec(['schedule', 'hold', '--base', 'main', '--pr', '102', '--reason', '결함 확인']);
+  const r = w.schedule(['--owned', '1', '2', '--claim']).json;
+  assert.deepEqual(r.claimed, []);
+  assert.deepEqual([w.entry(r, 101).status, w.entry(r, 101).statusReason], ['blocked', '선행 이슈 미완료: #2(waiting)']);
+});
+
+test('recovery-required 라도 원격에서 merge 됐으면 verifying 으로 이어간다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1', '--claim']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' },
+    ['prepared', 'running', 'recovery-required']);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'recovery-required');
+  w.state.prState[101] = 'MERGED';
+  w.save();
+  const r = w.schedule(['--owned', '1']).json;
+  assert.equal(w.entry(r, 101).status, 'verifying');
+  assert.equal(r.resume[0].next, 'issue-merge close --issue 1');
+});
+
+test('merging 중 새 commit 이 오면 끊긴 merge 를 정리한 뒤 새 head 로 다시 판정한다', async (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  const oldHead = w.head('feat/1-a');
+  writeFileSync(path.join(w.tmp, 'batch.txt'), `MERGE-BATCH pr=#101 head=${oldHead.slice(0, 7)} preflight=clean ci=none critic=proceed\n`);
+  assert.equal(w.exec(['approve', '--operation', 'pr-merge', '--batch-file', path.join(w.tmp, 'batch.txt')]).json?.recorded, true);
+  w.schedule(['--owned', '1', '--claim']);
+  const child = await hangingExecutor(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${oldHead}`, issueId: '1', branch: 'feat/1-a' });
+  t.after(() => child.exitCode === null && child.kill('SIGKILL'));
+  git(w.wts['feat/1-a'], 'commit', '-q', '--allow-empty', '-m', 'late');
+  w.state.prs[0].headRefOid = w.head('feat/1-a');
+  w.save();
+  assert.deepEqual([w.entry(w.schedule(['--owned', '1']).json, 101).status, w.entry(w.schedule(['--owned', '1']).json, 101).expectedHeadSha], ['merging', oldHead]);
+  await kill(child);
+  const e = w.entry(w.schedule(['--owned', '1']).json, 101);
+  assert.deepEqual([e.status, e.expectedHeadSha, e.approvalReference], ['ready', w.head('feat/1-a'), null]);
+});
+
+test('같은 base 의 다른 오케스트레이터가 맡은 항목은 취소·대기·release 하지 않는다', (t) => {
+  const w = world({ branches: ['feat/1-a', 'feat/2-b'] });
+  t.after(w.cleanup);
+  w.addIssue(1);
+  w.addIssue(2);
+  w.addPr(101, 'feat/1-a');
+  w.addPr(102, 'feat/2-b');
+  w.save();
+  assert.deepEqual(w.schedule(['--owned', '1', '--claim']).json.claimed, [1]);
+  const other = w.schedule(['--owned', '2', '--claim']).json;
+  assert.deepEqual([other.claimed, other.entries.map((e) => e.pr)], [[2], [102]]);
+  w.exec(['schedule', 'release', '--base', 'main', '--owned', '2']);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'analyzing');
+  assert.equal(w.exec(['schedule', 'release', '--base', 'main']).code, 2, '범위 없는 release 는 거부');
 });

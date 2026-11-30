@@ -46,6 +46,8 @@ import { findAttribution } from './issue-media.mjs';
 import { cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr } from './issue-merge-guard.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, SchedulerError } from './issue-merge-scheduler.mjs';
+import { JournalError } from './issue-journal.mjs';
+import { LockError } from './issue-lock.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup> [options]
 
@@ -69,7 +71,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
   schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
-  schedule release --base <b> [--pr <n>]                                 merge 없이 끝난 merge tab 의 항목을 되돌림
+  schedule release --base <b> (--pr <n> | --owned <N>...)               merge 없이 끝난 merge tab 의 항목을 되돌림
   status <n> <open|plan|in-process|review|close>
   cleanup --worktree <path> [--branch <name>] [--dry-run]                 auto 가 아니면 승인 레코드 필요
 
@@ -1057,7 +1059,7 @@ reportSettingsError(() => {
       try {
         (sub === 'candidates' ? cmdCandidates : cmdSchedule)(repoRoot(), rest);
       } catch (error) {
-        if (!(error instanceof CandidatesError || error instanceof SchedulerError)) throw error;
+        if (![CandidatesError, SchedulerError, JournalError, LockError].some((type) => error instanceof type)) throw error;
         console.error(`ERROR: ${error.message}`);
         process.exit(2);
       }

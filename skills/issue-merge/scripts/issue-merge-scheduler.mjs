@@ -4,7 +4,7 @@
  *   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
  *   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
  *   schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
- *   schedule release --base <b> [--pr <n>]   merge tab 이 merge 없이 끝났다. 넘긴 항목을 다시 판정 대상으로
+ *   schedule release --base <b> (--pr <n> | --owned <N>...)   merge tab 이 merge 없이 끝났다. 넘긴 항목을 다시 판정 대상으로
  *
  * 저장  <git-common-dir>/samsara/scheduler/<base 해시>.json   PR 번호가 키라 같은 PR 은 한 항목뿐이다
  *
@@ -55,11 +55,11 @@ export const TRANSITIONS = Object.freeze({
   analyzing: ['discovered', 'preflight', 'resolving', 'reviewing', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
   preflight: ['discovered', 'resolving', 'reviewing', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
   resolving: ['discovered', 'preflight', 'reviewing', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
-  reviewing: ['discovered', 'resolving', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
-  'awaiting-approval': ['discovered', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
+  reviewing: ['discovered', 'preflight', 'resolving', 'awaiting-approval', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
+  'awaiting-approval': ['discovered', 'preflight', 'resolving', 'reviewing', 'merging', 'failed', 'verifying', 'recovery-required', 'cancelled'],
   merging: ['discovered', 'verifying', 'failed', 'recovery-required', 'cancelled'],
   verifying: ['completed', 'recovery-required'],
-  'recovery-required': ['discovered', 'verifying', 'completed', 'cancelled'],
+  'recovery-required': ['discovered', 'merging', 'verifying', 'completed', 'cancelled'],
   completed: [],
   failed: ['discovered', 'merging', 'verifying', 'recovery-required'],
   cancelled: ['discovered', 'merging', 'verifying', 'recovery-required'],
@@ -191,11 +191,13 @@ function deriveMerge(ctx, entry) {
     move(entry, 'verifying', 'journal completed');
     return true;
   }
+  const live = readPr(ctx.root, entry.prNumber);
   if (['recovery-required', 'compensating'].includes(op.status)) {
-    move(entry, 'recovery-required', op.errorCode);
+    // Journal 은 복구를 기다려도 원격에서 merge 가 끝났으면 원격을 따른다(ADR-014).
+    if (live?.state === 'MERGED') move(entry, 'verifying', `journal ${op.status}, 원격 MERGED`);
+    else move(entry, 'recovery-required', op.errorCode);
     return true;
   }
-  const live = readPr(ctx.root, entry.prNumber);
   if (!live) {
     ctx.errors.push({ pr: entry.prNumber, code: 'PR_STATE_UNAVAILABLE', detail: `journal ${op.status} 를 이어갈 PR 상태를 조회하지 못함` });
     return true;
@@ -227,7 +229,7 @@ function deriveVerify(ctx, entry) {
 
 /** MERGE 후보의 선행 이슈. 같은 묶음의 MERGE 후보는 순서로 풀리므로 막지 않는다. */
 function dependencies(root, issues) {
-  if (!issues.length) return { order: [], blockedBy: new Map(), predecessors: new Map() };
+  if (!issues.length) return { order: [], blockedBy: new Map(), predecessors: new Map(), waitingOn: new Map() };
   const graph = dependencyGraph(createTracker(root), issues);
   const analysis = analyzeDependencies(graph, issues);
   const blockedBy = new Map();
@@ -238,7 +240,12 @@ function dependencies(root, issues) {
   for (const cycle of analysis.cycles) for (const n of cycle) blockedBy.set(n, `선행 이슈 순환: ${cycle.map((p) => `#${p}`).join(' ')}`);
   for (const n of issues) if (graph.get(n)?.status !== 'open') blockedBy.set(n, `이슈 조회 결과 ${graph.get(n)?.status ?? 'unknown'}`);
   const order = (analysis.order ?? [...issues].sort((a, b) => a - b)).filter((n) => issues.includes(n));
-  return { order, blockedBy, predecessors: new Map(issues.map((n) => [n, graph.get(n)?.predecessors ?? []])) };
+  return {
+    order,
+    blockedBy,
+    predecessors: new Map(issues.map((n) => [n, graph.get(n)?.predecessors ?? []])),
+    waitingOn: new Map(analysis.blocked.map(({ number, waitingOn }) => [number, waitingOn])),
+  };
 }
 
 function classify(ctx, entry, row) {
@@ -259,17 +266,20 @@ function classify(ctx, entry, row) {
  */
 function reconcileOpen(ctx, entry, row) {
   entry.branch = row.branch;
+  // 이전 head 의 merge 작업부터 정리한다. 끊긴 merge 가 끝나야 새 head 로 넘어갈 수 있다.
+  let derived = deriveMerge(ctx, entry);
   if (row.head !== entry.expectedHeadSha && !['merging', 'verifying', 'completed'].includes(entry.status)) {
     const reason = `새 commit ${String(entry.expectedHeadSha).slice(0, 7)} -> ${row.head.slice(0, 7)}: 재평가`;
     Object.assign(entry, { expectedHeadSha: row.head, holdReason: null, operationId: null });
-    if ([...QUEUED, 'failed', 'cancelled'].includes(entry.status)) {
+    if ([...QUEUED, 'failed', 'cancelled', 'recovery-required'].includes(entry.status)) {
       Object.assign(entry, { retryCount: 0, lastError: null });
       move(entry, 'discovered', reason);
     } else {
       entry.history = [...entry.history, { status: entry.status, at: new Date().toISOString(), reason }].slice(-HISTORY_LIMIT);
     }
+    derived = deriveMerge(ctx, entry);
   }
-  if (deriveMerge(ctx, entry) && entry.status !== 'discovered') return;
+  if (derived && entry.status !== 'discovered') return;
   if (entry.status === 'cancelled') {
     if (row.verdict === 'EXCLUDE') return;
     move(entry, 'discovered', '다시 후보가 됨');
@@ -309,18 +319,57 @@ const summary = (e) => ({
   operationId: e.operationId, approvalReference: e.approvalReference, statusReason: e.history.at(-1)?.reason ?? null,
 });
 
+/**
+ * 같은 묶음의 선행 이슈가 ready 가 아니면(보류·blocked·넘김) 후행도 ready 로 두지 않는다.
+ * 묶음 밖 선행은 dependencies() 가 이미 막았다. 막힘이 번지므로 바뀌지 않을 때까지 돈다.
+ */
+function blockOnPredecessors(entries, deps) {
+  const byIssue = new Map(entries.map((e) => [e.issueId, e]));
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const entry of entries) {
+      if (entry.status !== 'ready') continue;
+      const stuck = (deps.waitingOn.get(entry.issueId) ?? []).filter((p) => byIssue.has(p) && byIssue.get(p).status !== 'ready');
+      if (!stuck.length) continue;
+      move(entry, 'blocked', `선행 이슈 미완료: ${stuck.map((p) => `#${p}(${byIssue.get(p).status})`).join(' ')}`);
+      changed = true;
+    }
+  }
+}
+
+const STALE_RETRIES = 3;
+
+/**
+ * 외부 조회는 lock 밖에서 한다. 그 사이 다른 실행이 더 새 조회로 저장했으면 이 조회는 낡았으므로
+ * 저장하지 않고 다시 조회한다. 낡은 조회로 새 head 를 되돌리거나 보류를 지우지 않게 한다.
+ */
 export function syncSchedule(root, opts) {
-  const { base, live = [], merging = false, claim = false, skill = '/issue-merge' } = opts;
+  for (let attempt = 1; ; attempt += 1) {
+    const result = syncOnce(root, opts);
+    if (result !== STALE) return result;
+    if (attempt >= STALE_RETRIES) throw new SchedulerError('SCHEDULER_BUSY', `다른 실행이 계속 먼저 저장했다(${STALE_RETRIES}회). 잠시 뒤 다시 실행하세요`);
+  }
+}
+
+const STALE = Symbol('stale');
+
+function syncOnce(root, opts) {
+  const { base, live = [], owned = [], merging = false, claim = false, skill = '/issue-merge' } = opts;
+  const snapshotAt = new Date().toISOString();
   const classified = classifyCandidates(root, opts);
-  const prRows = classified.rows.filter((r) => r.kind === 'pr');
+  // 다른 오케스트레이터가 맡은 PR 은 이 실행이 등록·취소·dispatch 하지 않는다.
+  const prRows = classified.rows.filter((r) => r.kind === 'pr' && (r.issue === null || owned.includes(r.issue)));
   const deps = dependencies(root, prRows.filter((r) => r.verdict === 'MERGE').map((r) => r.issue));
-  const ops = listOperations(root).filter((x) => x.record).map((x) => x.record);
+  const journal = listOperations(root);
+  const ops = journal.filter((x) => x.record).map((x) => x.record);
 
   return withStore(root, base, (store) => {
+    if (store.snapshotAt && store.snapshotAt > snapshotAt) return STALE;
+    store.snapshotAt = snapshotAt;
     const ctx = { root, ops, deps, errors: [], resume: [], issueStates: classified.issueStates };
-    const open = new Set();
+    for (const bad of journal.filter((x) => x.error)) ctx.errors.push({ pr: null, code: bad.error, detail: `Journal 파일을 읽지 못함: ${bad.file}` });
+    const open = new Set(classified.rows.filter((r) => r.kind === 'pr').map((r) => String(r.pr)));
     for (const row of prRows) {
-      open.add(String(row.pr));
       let entry = store.entries[row.pr];
       if (!entry) {
         if (row.verdict === 'EXCLUDE') continue;
@@ -330,13 +379,14 @@ export function syncSchedule(root, opts) {
       entry.dependencyIds = deps.predecessors.get(entry.issueId) ?? entry.dependencyIds;
       reconcileOpen(ctx, entry, row);
     }
-    for (const [pr, entry] of Object.entries(store.entries)) if (!open.has(pr)) reconcileGone(ctx, entry);
+    for (const [pr, entry] of Object.entries(store.entries)) if (!open.has(pr) && owned.includes(entry.issueId)) reconcileGone(ctx, entry);
+    blockOnPredecessors(Object.values(store.entries).filter((e) => owned.includes(e.issueId)), deps);
     for (const entry of Object.values(store.entries)) {
       entry.approvalReference = ['completed', 'cancelled'].includes(entry.status) ? entry.approvalReference : approvalReference(root, entry);
       entry.updatedAt = new Date().toISOString();
     }
 
-    const entries = Object.values(store.entries);
+    const entries = Object.values(store.entries).filter((e) => owned.includes(e.issueId));
     const readyIssues = deps.order.filter((n) => entries.some((e) => e.issueId === n && e.status === 'ready'));
     const inFlight = entries.filter((e) => [...DISPATCHED, 'merging'].includes(e.status));
     let plan = mergeAction(readyIssues, { live, merging, skill });
@@ -395,9 +445,10 @@ export function markEntry(root, { base, pr, status }) {
 }
 
 /** merge tab 이 merge 없이 끝났을 때 넘긴 항목을 되돌린다. 재시도 횟수에 들어간다. */
-export function releaseEntries(root, { base, pr }) {
+export function releaseEntries(root, { base, pr, owned = [] }) {
+  if (!pr && !owned.length) throw new SchedulerError('USAGE', '--pr <n> 또는 --owned <N>... 가 필요합니다. 다른 오케스트레이터가 넘긴 항목은 되돌리지 않습니다.');
   return withStore(root, base, (store) => {
-    const targets = pr ? [entryFor(store, pr)] : Object.values(store.entries).filter((e) => DISPATCHED.includes(e.status));
+    const targets = pr ? [entryFor(store, pr)] : Object.values(store.entries).filter((e) => DISPATCHED.includes(e.status) && owned.includes(e.issueId));
     for (const entry of targets) {
       if (!DISPATCHED.includes(entry.status)) throw new SchedulerError('SCHEDULER_INVALID_TRANSITION', `PR #${entry.prNumber} 가 ${entry.status} 라 release 하지 않는다`);
       retry(entry, 'DISPATCH_RELEASED');
