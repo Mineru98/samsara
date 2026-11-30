@@ -72,7 +72,7 @@ def has(cmd):
 def _parse_settings(path):
     """JSON 이 깨졌으면 멈춘다. 빈 설정으로 보고 다시 쓰면 issue-* 설정이 사라진다."""
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = json.loads(path.read_text(encoding="utf-8-sig"))
     except ValueError as error:
         sys.exit("✗ 설정 파일이 JSON 이 아니다(%s): %s — 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % (error, path))
     if not isinstance(value, dict):
@@ -81,7 +81,9 @@ def _parse_settings(path):
 
 
 def _write_atomic(path, text):
-    """옆에 임시 파일로 쓰고 rename 한다. 도중에 죽어도 path 는 이전 내용 또는 새 내용이다."""
+    """옆에 임시 파일로 쓰고 rename 한다. 도중에 죽어도 path 는 이전 내용 또는 새 내용이다.
+    심볼릭 링크면 링크를 남기고 대상 파일을 바꾼다."""
+    path = Path(os.path.realpath(path))
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(".%s.%d.%s.tmp" % (path.name, os.getpid(), os.urandom(4).hex()))
     try:

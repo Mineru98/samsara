@@ -79,6 +79,19 @@ test('gh_env.py detect 는 issue-* 키를 남기고 손상된 설정은 덮지 �
   assert.equal(fs.readFileSync(s.file, 'utf8'), broken);
 });
 
+test('gh_env.py 는 BOM 붙은 설정(ps1 폴백)을 읽고 심볼릭 링크 설정은 대상 파일을 갱신한다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '심볼릭 링크 권한 필요') }, (t) => {
+  const s = sandbox(t);
+  const real = path.join(s.dir, 'dotfiles', 'settings.json');
+  fs.mkdirSync(path.dirname(real));
+  fs.writeFileSync(real, `\uFEFF${JSON.stringify(ISSUE_KEYS)}`);
+  fs.symlinkSync(real, s.file);
+  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.lstatSync(s.file).isSymbolicLink(), true);
+  assert.deepEqual(issueKeysOf(json(real)), ISSUE_KEYS);
+  assert.equal(json(real).runtime, 'python');
+});
+
 test('R-07 gh-env.sh 폴백은 기존 설정을 덮지 않고, 없을 때만 만든다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
   const s = sandbox(t);
   const bin = fallbackPath(s.dir);
