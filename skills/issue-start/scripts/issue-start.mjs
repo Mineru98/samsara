@@ -25,6 +25,8 @@
  *     미결정이면 WORKTREE_LAYOUT_UNSET=1 을 출력하고 exit 2 로 빠진다 (사용자에게 물어야 함).
  *   - 기본 브랜치는 origin/HEAD 로 자동 판별(없으면 main → master)
  *   - 이미 존재하는 브랜치/워크트리는 재사용(멱등)
+ *   - 이 이슈의 끝나지 않은 워크트리 생성 기록이 있으면 실제 상태로 재조정한다. 이어서 실행하려면
+ *     --recover 승인이 필요하고, 남이 바꾼 상태나 확정할 수 없는 상태면 RECOVERY_HOLD=1 · exit 7 로 멈춘다.
  *
  * 이슈 백엔드는 ~/.issue/settings.json 의 provider 설정이 정한다 (github 기본 | jira).
  * 트래커 호출은 전부 issue-tracker.mjs 를 거친다. 이 파일은 gh 를 직접 부르지 않는다.
@@ -45,7 +47,7 @@ import {
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
-  getDefaultBaseBranch, setDefaultBaseBranch, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
+  getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -57,8 +59,12 @@ import {
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
-import { nativeGitProvider, parseWorktreeList } from './worktree-provider.mjs';
+import { nativeGitProvider } from './worktree-provider.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
+import { withLocks } from './issue-lock.mjs';
+import {
+  observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
+} from './issue-recovery.mjs';
 
 export { affectedPaths };
 
@@ -85,7 +91,8 @@ worktree options:
   --layout <l>     이번 실행에 한해 배치 강제 (${WORKTREE_LAYOUTS.join('|')})
   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
-  --dry-run        실행 계획만 출력
+  --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
+  --dry-run        실행 계획과 재조정 분류만 출력
 
 base options:
   --set <branch>      이 저장소의 기준 브랜치를 .issue/settings.json 에 고정
@@ -383,7 +390,9 @@ function cmdWorktree(number, root, opts) {
     process.exit(1);
   };
 
+  const reconcileOpts = { pendingMetadata: (target) => carryIssueDir(root, target, number, { dryRun: true }) };
   if (opts.dryRun) {
+    reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: false, branch, wtPath });
     if (plan.pathExists) pathTaken();
     console.log('\n(dry-run) 아무것도 생성하지 않았다.');
     console.log(`WORKTREE_PATH=${plannedPath}`);
@@ -392,6 +401,60 @@ function cmdWorktree(number, root, opts) {
     return;
   }
 
+  // 재조정부터 결과 기록까지 이슈 lock 안에서 한다. 남은 running 기록은 lock 을 쥔 프로세스가 죽은 뒤의 것이다.
+  // 설정 쓰기(shared-settings lock)는 planWorktree·ensureIgnoreBlock 에서 끝났으므로 이 안에서 하지 않는다.
+  withLocks([{ scope: 'issue', id: number }], () => {
+    const resumed = reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: true, branch, wtPath });
+    createWorktree(root, number, opts, { plan, remote, base, branch, wtPath, pathTaken, resumed });
+  }, { cwd: root, operation: 'issue-start worktree' });
+}
+
+/**
+ * 이 이슈의 끝나지 않은 워크트리 생성 기록을 실제 상태로 분류해 알린다.
+ * 보류(남이 바꾼 상태, 확정할 수 없는 상태, 승인 없는 부분 실행)가 하나라도 있으면 exit 7 로 멈춘다(dry-run 은 알리기만 한다).
+ * 승인된 부분 실행은 이번 요청과 브랜치·경로가 같을 때만 이어서 실행할 기록으로 돌려준다.
+ * 이미 끝났거나 실행되지 않은 기록은 Journal 에서 닫는다.
+ */
+function reconcileWorktree(root, number, { approved, settle, pendingMetadata, branch, wtPath }) {
+  const { pending, unreadable } = pendingOperations(root, { operationType: 'worktree-create', issueId: number });
+  for (const item of unreadable) console.error(`! journal 파일을 읽지 못해 재조정에서 뺐다(${item.error}): ${item.file}`);
+  const settleQuietly = (record, result) => {
+    if (!settle) return;
+    try {
+      settleOperation(record, result);
+    } catch (error) {
+      console.error(`! journal 기록 실패 (${record.operationId}): ${error.message}`);
+    }
+  };
+
+  const resumed = [];
+  const held = [];
+  for (const record of pending) {
+    const result = reconcileWorktreeCreate(root, record, { pendingMetadata });
+    if (result.classification === 'partially-executed'
+      && (record.branch !== branch || path.resolve(record.worktreePath) !== path.resolve(wtPath))) {
+      result.hold = true;
+      result.reasons.push(`기록(${record.branch}, ${record.worktreePath})과 이번 요청(${branch}, ${wtPath})이 달라 이어서 실행하지 않는다`);
+    }
+    console.log(`RECOVERY=${record.operationId} ${result.classification} retryable=${result.retryable} action=${result.action}`);
+    for (const reason of result.reasons) console.error(`  · ${reason}`);
+    if (result.hold || (result.requiresApproval && !approved)) {
+      held.push(result);
+      settleQuietly(record, result);
+    } else if (result.classification === 'partially-executed') resumed.push({ record, result });
+    else settleQuietly(record, result);
+  }
+  if (held.length > 0) {
+    console.error(held.some((result) => result.hold)
+      ? '✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.'
+      : '✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.');
+    console.log('RECOVERY_HOLD=1');
+    if (settle) process.exit(7);
+  }
+  return resumed;
+}
+
+function createWorktree(root, number, opts, { plan, remote, base, branch, wtPath, pathTaken, resumed }) {
   let operation = null;
   if (plan.creationMode !== 'existing-worktree') {
     operation = beginOperation({
@@ -415,22 +478,32 @@ function cmdWorktree(number, root, opts) {
       operation = transition(operation, 'running', { creationMode, expectedBaseSha: sha.code === 0 ? sha.out : null });
     },
   });
-  if (operation) {
+  // journal 은 정본이 아니다. 워크트리는 이미 결과대로 있으므로 기록 실패가 남은 준비를 막지 않는다.
+  const journalSafely = (fn, op) => {
     try {
-      finishWorktreeOperation(root, operation, result);
+      fn();
     } catch (error) {
-      // journal 은 정본이 아니다. 워크트리는 이미 결과대로 있으므로 기록 실패가 남은 준비를 막지 않는다.
-      console.error(`! journal 기록 실패 (${operation.operationId}): ${error.message}`);
+      console.error(`! journal 기록 실패 (${op.operationId}): ${error.message}`);
     }
-  }
-  if (result.errorCode === 'PATH_EXISTS') pathTaken();
+  };
   for (const warning of result.warnings) console.error(`! ${warning}`);
-  if (result.status !== 'ok') fail(result.detail);
+  if (result.status !== 'ok') {
+    if (operation) journalSafely(() => finishWorktreeOperation(root, operation, result), operation);
+    if (result.errorCode === 'PATH_EXISTS') pathTaken();
+    fail(result.detail);
+  }
 
   const finalPath = result.reused ? result.path : wtPath;
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
   // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다. 재사용할 때는 빠진 파일만 채운다.
+  // 복사까지 끝나야 생성이 끝난 것이다. 그 전에 끊기면 기록이 running 으로 남아 재조정이 남은 복사를 찾는다.
   const copied = carryIssueDir(root, finalPath, number);
+  if (operation) journalSafely(() => finishWorktreeOperation(root, operation, result), operation);
+  for (const { record: old, result: recovery } of resumed) {
+    journalSafely(() => transition(old, 'completed', {
+      errorCode: 'RECOVERED', recoveryAction: recovery.action, headAfter: result.headSha,
+    }), old);
+  }
 
   console.log(result.reused ? `\n✓ 이미 워크트리가 있다: ${finalPath}` : '\n✓ 워크트리 준비 완료');
   if (copied) console.log(`  ${WORKSPACE_DIR}/${number}/ 를 워크트리로 복사했다 (${copied}개 파일)`);
@@ -448,7 +521,7 @@ function finishWorktreeOperation(root, operation, result) {
   if (result.status === 'ok') {
     let observedState = null;
     try {
-      observedState = observeWorktree(root, operation.branch, result.path);
+      observedState = observeWorktreeCreate(root, { ...operation, worktreePath: result.path });
     } catch {
       // provider 가 이미 생성을 검증했다. 관측 실패로 완료 기록과 이후 준비 단계를 막지 않는다.
     }
@@ -459,29 +532,13 @@ function finishWorktreeOperation(root, operation, result) {
 
   let observed;
   try {
-    observed = observeWorktree(root, operation.branch, operation.worktreePath);
+    observed = observeWorktreeCreate(root, operation);
   } catch {
     return transition(operation, 'interrupted', failure);
   }
   const branchCreated = operation.creationMode !== 'local-branch' && observed.branchExists;
   const untouched = !branchCreated && !observed.worktreeRegistered && !observed.pathExists;
   return transition(operation, untouched ? 'failed' : 'recovery-required', { ...failure, observedState: observed });
-}
-
-/** 12.8 Worktree Creation 이 확인하는 실제 상태. git 조회가 실패하면 모른다고 보고 던진다. */
-function observeWorktree(root, branch, worktreePath) {
-  const ref = git(['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: root });
-  const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: root });
-  if (ref.code > 1 || listed.code !== 0) throw new Error(`실제 상태를 조회하지 못했다: ${ref.err || listed.err}`);
-  const target = existsSync(worktreePath) ? realpathSync(worktreePath) : path.resolve(worktreePath);
-  const entry = parseWorktreeList(listed.out).find((e) => (existsSync(e.path) ? realpathSync(e.path) : e.path) === target);
-  return {
-    branchExists: ref.code === 0,
-    worktreeRegistered: Boolean(entry),
-    pathExists: existsSync(worktreePath),
-    headSha: entry?.head ?? null,
-    observedAt: new Date().toISOString(),
-  };
 }
 
 /**
@@ -491,7 +548,7 @@ function observeWorktree(root, branch, worktreePath) {
  * evidence/ 는 제외한다. 증거는 워크트리 브랜치에서 새로 만들어 커밋해야 하고,
  * 원본에 남아 있던 이전 회차 증거를 끌고 오면 before/after 가 뒤섞인다.
  */
-function carryIssueDir(root, wtPath, number) {
+function carryIssueDir(root, wtPath, number, { dryRun = false } = {}) {
   const src = issueDir(root, number);
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
   if (!existsSync(src) || isWithin(src, wtPath) || isWithin(wtPath, src)) return 0;
@@ -507,7 +564,7 @@ function carryIssueDir(root, wtPath, number) {
   };
   const realDirOrAbsent = (p) => !present(p) || present(p).isDirectory();
   if (![path.join(wtPath, WORKSPACE_DIR), dest].every(realDirOrAbsent)) return 0;
-  mkdirSync(dest, { recursive: true });
+  if (!dryRun) mkdirSync(dest, { recursive: true });
 
   const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
     .filter((entry) => !skip.includes(entry.name))
@@ -517,10 +574,11 @@ function carryIssueDir(root, wtPath, number) {
       const existing = present(target);
       if (entry.isDirectory()) {
         if (existing && !existing.isDirectory()) return count;
-        if (!existing) mkdirSync(target);
+        if (!existing && !dryRun) mkdirSync(target);
         return count + fill(source, target);
       }
       if (existing) return count;
+      if (dryRun) return count + 1;
       if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
       else cpSync(source, target);
       return count + 1;
@@ -683,13 +741,18 @@ function cmdBase(root, opts) {
     }
     return name;
   };
-  if ('setDefault' in opts) setDefaultBaseBranch(branchArg('--default', opts.setDefault));
+  if ('setDefault' in opts) {
+    const branch = branchArg('--default', opts.setDefault);
+    updateSettingsOnce(SETTINGS_PATH, { git: { defaultBaseBranch: branch } }, () => setDefaultBaseBranch(branch));
+  }
   if ('set' in opts) {
     const branch = branchArg('--set', opts.set);
-    if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
-    if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
-    const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });
-    if (!saved) fail(`${WORKSPACE_DIR}/settings.json 에 기록하지 못했습니다.`);
+    updateSettingsOnce(projectSettingsPath(root), { git: { baseBranch: branch } }, () => {
+      if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
+      if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
+      const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });
+      if (!saved) fail(`${WORKSPACE_DIR}/settings.json 에 기록하지 못했습니다.`);
+    });
   }
 
   let source = 'project';
@@ -707,6 +770,22 @@ function cmdBase(root, opts) {
   const detectedAt = readProjectSettings(root).git?.detectedAt;
   if (detectedAt) console.log(`DETECTED_AT=${detectedAt}`);
   if (source === 'fallback') console.log('DEFAULT_BASE_UNSET=1');
+}
+
+/**
+ * 설정 갱신의 재조정. 이미 같은 값이면 다시 쓰지 않고, 읽을 수 없는 설정 파일은 기본값으로 덮지 않고 멈춘다.
+ */
+function updateSettingsOnce(file, expected, apply) {
+  const result = reconcileSettingsUpdate(file, expected);
+  if (result.classification === 'already-completed') return;
+  if (result.hold) {
+    console.log(`RECOVERY=settings ${result.classification} retryable=${result.retryable} action=${result.action}`);
+    for (const reason of result.reasons) console.error(`  · ${reason}`);
+    console.error('✗ 설정 파일을 덮어쓰지 않았다. 파일을 고치거나 지운 뒤 다시 실행한다.');
+    console.log('RECOVERY_HOLD=1');
+    process.exit(7);
+  }
+  apply();
 }
 
 /* ---------------------------------------------------------------- migrate */
@@ -804,6 +883,7 @@ function main() {
     else if (arg === '--set') opts.set = argv[++i];
     else if (arg === '--default') opts.setDefault = argv[++i];
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
+    else if (arg === '--recover') opts.recover = true;
     else if (arg === '--repo') opts.repo = argv[++i];
     else if (arg === '--issue') number = parseIssueNumber(argv[++i]);
     else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];

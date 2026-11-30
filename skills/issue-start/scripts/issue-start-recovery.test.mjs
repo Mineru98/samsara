@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { beginOperation, journalDir, listOperations, transition } from './issue-journal.mjs';
+
+const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
+const BRANCH = 'fix/129-herdr-tab';
+const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+
+/** PATH 앞에 두는 git. SAMSARA_FAULT 가 가리키는 순간에 부모(issue-start)를 신호로 죽인다. */
+const WRAPPER = `#!/bin/sh
+REAL=${REAL_GIT}
+case "$SAMSARA_FAULT" in
+after-branch)
+  if [ "$1" = worktree ] && [ "$2" = add ]; then
+    shift 2; [ "$1" = --track ] && shift
+    if [ "$1" = -b ]; then "$REAL" branch "$2" "$4" >/dev/null 2>&1; kill -9 $PPID; exit 137; fi
+    exec "$REAL" worktree add "$@"
+  fi;;
+after-add)
+  if [ "$1" = worktree ] && [ "$2" = add ]; then "$REAL" "$@"; kill -\${SAMSARA_FAULT_SIGNAL:-9} $PPID; exit 137; fi;;
+before-metadata)
+  if [ "$1" = worktree ] && [ "$2" = add ]; then "$REAL" "$@"; s=$?; [ $s = 0 ] && : > "$SAMSARA_FAULT_MARK"; exit $s; fi
+  if [ "$1" = worktree ] && [ "$2" = list ] && [ -e "$SAMSARA_FAULT_MARK" ]; then rm -f "$SAMSARA_FAULT_MARK"; "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
+fail-status)
+  if [ "$1" = status ]; then echo "fatal: injected" >&2; exit 128; fi;;
+esac
+exec "$REAL" "$@"
+`;
+
+function sh(cwd, cmd, args, env) {
+  const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8' });
+  return { code: r.status, signal: r.signal, out: r.stdout, err: r.stderr };
+}
+
+function fixture(t) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-recovery-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const home = path.join(dir, 'home');
+  const bin = path.join(dir, 'bin');
+  mkdirSync(path.join(home, '.issue'), { recursive: true });
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'git'), WRAPPER);
+  chmodSync(path.join(bin, 'git'), 0o755);
+  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"}}\n');
+  const env = {
+    ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, SAMSARA_FAULT_MARK: path.join(dir, 'mark'),
+    GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
+  };
+  const repo = path.join(dir, 'repo');
+  const g = (...args) => {
+    const r = sh(repo, REAL_GIT, args, env);
+    assert.equal(r.code, 0, `${args.join(' ')}: ${r.err}`);
+    return r.out.trim();
+  };
+  sh(dir, REAL_GIT, ['init', '-q', '--bare', '-b', 'main', path.join(dir, 'origin.git')], env);
+  sh(dir, REAL_GIT, ['init', '-q', '-b', 'main', repo], env);
+  writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
+  writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+  g('add', '-A'); g('commit', '-qm', 'init');
+  g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
+  g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin'); g('remote', 'set-head', 'origin', 'main');
+  mkdirSync(path.join(repo, '.issue/129'), { recursive: true });
+  writeFileSync(path.join(repo, '.issue/129/issue.json'), JSON.stringify({ number: 129, labels: [{ name: 'bug' }], body: '본문\n' }));
+  writeFileSync(path.join(repo, '.issue/settings.json'), JSON.stringify({ git: { baseBranch: 'main' } }));
+
+  const wt = path.join(dir, 'repo-issue-129');
+  const run = (args = [], fault = {}) => sh(repo, process.execPath,
+    [SCRIPT, 'worktree', '129', '--slug', 'herdr-tab', '--no-status', ...args],
+    { ...env, ...(fault.name ? { SAMSARA_FAULT: fault.name, SAMSARA_FAULT_SIGNAL: fault.signal ?? '9' } : {}) });
+  const records = () => listOperations(repo).map((item) => item.record);
+  const attachedWorktrees = () => g('worktree', 'list', '--porcelain').split('\n').filter((l) => l === `branch refs/heads/${BRANCH}`).length;
+  const branches = () => g('for-each-ref', '--format=%(refname)', 'refs/heads/fix/').split('\n').filter(Boolean);
+  return { dir, repo, wt, env, g, run, records, attachedWorktrees, branches };
+}
+
+const recoveryLine = (out) => out.match(/^RECOVERY=\S+ (\S+) retryable=(\S+) action=(\S+)$/m)?.slice(1) ?? null;
+
+function assertCompletedOnce(f) {
+  assert.deepEqual(f.branches(), [`refs/heads/${BRANCH}`]);
+  assert.equal(f.attachedWorktrees(), 1);
+  assert.ok(existsSync(path.join(f.wt, '.issue/129/issue.json')));
+  assert.equal(readdirSync(f.dir).filter((name) => name.startsWith('repo-issue-129')).length, 1);
+  assert.ok(f.records().every((r) => r.status === 'completed'), JSON.stringify(f.records().map((r) => r.status)));
+}
+
+for (const [stage, fault, action] of [
+  ['브랜치 생성 후', { name: 'after-branch' }, 'attach-worktree'],
+  ['worktree add 후', { name: 'after-add' }, 'copy-issue-metadata'],
+  ['메타데이터 복사 전', { name: 'before-metadata' }, 'copy-issue-metadata'],
+  ['worktree add 후 SIGTERM', { name: 'after-add', signal: 'TERM' }, 'copy-issue-metadata'],
+]) {
+  test(`${stage} 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다`, (t) => {
+    const f = fixture(t);
+    const killed = f.run([], fault);
+    assert.equal(killed.signal, fault.signal ? 'SIGTERM' : 'SIGKILL');
+    assert.equal(f.records()[0].status, 'running');
+
+    const again = f.run();
+    assert.equal(again.code, 7, again.err);
+    assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', action]);
+    assert.match(again.out, /^RECOVERY_HOLD=1$/m);
+    assert.equal(f.records()[0].status, 'recovery-required');
+
+    const recovered = f.run(['--recover']);
+    assert.equal(recovered.code, 0, recovered.err);
+    assert.match(recovered.out, /^WORKTREE_PATH=/m);
+    assertCompletedOnce(f);
+    assert.ok(f.records().some((r) => r.errorCode === 'RECOVERED' && r.recoveryAction === action));
+  });
+}
+
+test('git worktree add 가 실패해 recovery-required 로 남은 기록도 --recover 로 남은 단계만 이어서 끝난다', (t) => {
+  const f = fixture(t);
+  const hooks = path.join(f.dir, 'hooks');
+  mkdirSync(hooks);
+  writeFileSync(path.join(hooks, 'post-checkout'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  f.g('config', 'core.hooksPath', hooks);
+  assert.notEqual(f.run().code, 0);
+  assert.equal(f.records()[0].status, 'recovery-required');
+  f.g('config', '--unset', 'core.hooksPath');
+
+  const plain = f.run();
+  assert.equal(plain.code, 7, plain.err);
+  const recovered = f.run(['--recover']);
+  assert.equal(recovered.code, 0, recovered.err);
+  assert.equal(recoveryLine(recovered.out)[0], 'partially-executed');
+  assertCompletedOnce(f);
+});
+
+test('중단된 기록과 다른 브랜치로 다시 요청하면 --recover 로도 남의 단계를 이어서 하지 않는다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-branch' });
+  const r = sh(f.repo, process.execPath, [SCRIPT, 'worktree', '129', '--slug', 'other-slug', '--no-status', '--recover'], f.env);
+  assert.equal(r.code, 7, r.err);
+  assert.match(r.err, /이어서 실행하지 않는다/);
+  assert.deepEqual(f.branches(), [`refs/heads/${BRANCH}`]);
+  assert.equal(f.attachedWorktrees(), 0);
+});
+
+test('중단 뒤 다른 주체가 브랜치를 옮겼으면 --recover 로도 진행하지 않고 보류한다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-branch' });
+  const moved = f.g('commit-tree', f.g('rev-parse', `${BRANCH}^{tree}`), '-p', BRANCH, '-m', 'other agent');
+  f.g('update-ref', `refs/heads/${BRANCH}`, moved);
+
+  for (const args of [[], ['--recover']]) {
+    const r = f.run(args);
+    assert.equal(r.code, 7, r.err);
+    assert.deepEqual(recoveryLine(r.out), ['externally-modified', 'false', 'inspect']);
+  }
+  assert.equal(f.g('rev-parse', BRANCH), moved);
+  assert.equal(f.attachedWorktrees(), 0);
+  assert.equal(existsSync(f.wt), false);
+  assert.equal(f.records()[0].errorCode, 'EXTERNALLY_MODIFIED');
+});
+
+test('중단 뒤 다른 주체가 워크트리에서 커밋했거나 다른 경로에 붙였으면 보류한다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-add' });
+  writeFileSync(path.join(f.wt, 'b.txt'), 'b\n');
+  assert.equal(sh(f.wt, REAL_GIT, ['add', 'b.txt'], f.env).code, 0);
+  assert.equal(sh(f.wt, REAL_GIT, ['commit', '-qm', 'other'], f.env).code, 0);
+  const r = f.run(['--recover']);
+  assert.equal(r.code, 7, r.err);
+  assert.deepEqual(recoveryLine(r.out), ['externally-modified', 'false', 'inspect']);
+
+  const g = fixture(t);
+  g.run([], { name: 'after-branch' });
+  g.g('worktree', 'add', '-q', path.join(g.dir, 'elsewhere'), BRANCH);
+  const elsewhere = g.run(['--recover']);
+  assert.equal(elsewhere.code, 7, elsewhere.err);
+  assert.deepEqual(recoveryLine(elsewhere.out), ['conflicting-state', 'false', 'inspect']);
+});
+
+test('dirty 워크트리의 사용자 변경은 재조정과 --recover 를 거쳐도 그대로 남는다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'before-metadata' });
+  writeFileSync(path.join(f.wt, 'a.txt'), 'user edit\n');
+  writeFileSync(path.join(f.wt, 'untracked.txt'), 'keep\n');
+  for (const args of [[], ['--recover'], ['--dry-run', '--recover']]) {
+    const r = f.run(args);
+    assert.deepEqual(recoveryLine(r.out), ['externally-modified', 'false', 'inspect'], args.join(' '));
+  }
+  assert.equal(readFileSync(path.join(f.wt, 'a.txt'), 'utf8'), 'user edit\n');
+  assert.equal(readFileSync(path.join(f.wt, 'untracked.txt'), 'utf8'), 'keep\n');
+  assert.match(f.g('-C', f.wt, 'status', '--porcelain'), /a\.txt/);
+});
+
+test('실제 상태를 확정할 수 없으면 unknown-state 로 보고하고 재시도 가능으로 표시하지 않는다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-add' });
+  const r = sh(f.repo, process.execPath, [SCRIPT, 'worktree', '129', '--slug', 'herdr-tab', '--no-status', '--recover'],
+    { ...f.env, SAMSARA_FAULT: 'fail-status' });
+  assert.equal(r.code, 7, r.err);
+  assert.deepEqual(recoveryLine(r.out), ['unknown-state', 'false', 'inspect']);
+  assert.equal(f.records()[0].status, 'running');
+});
+
+test('완성된 워크트리에 interrupted(PROCESS_EXITED) 기록이 남아 있으면 completed 로 닫고 그대로 재사용한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.run().code, 0);
+  for (const r of f.records()) rmSync(path.join(journalDir(f.repo), `${r.operationId}.json`));
+  let op = beginOperation({
+    cwd: f.repo, operationType: 'worktree-create', idempotencyKey: `worktree-create:129:${BRANCH}`,
+    issueId: 129, provider: 'native', branch: BRANCH, worktreePath: f.wt, creationMode: 'new-branch',
+  });
+  op = transition(op, 'prepared');
+  op = transition(op, 'running', { expectedBaseSha: f.g('rev-parse', BRANCH) });
+  transition(op, 'interrupted', { errorCode: 'PROCESS_EXITED' });
+
+  const r = f.run();
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(recoveryLine(r.out), ['already-completed', 'false', 'none']);
+  const [record] = f.records();
+  assert.equal(record.status, 'completed');
+  assert.equal(record.errorCode, 'RECONCILED');
+  assertCompletedOnce(f);
+});
+
+test('dry-run 은 재조정 분류만 알리고 Journal 과 워크트리를 바꾸지 않는다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-add' });
+  const snapshot = () => readdirSync(journalDir(f.repo)).map((name) => readFileSync(path.join(journalDir(f.repo), name), 'utf8'));
+  const before = snapshot();
+  const r = f.run(['--dry-run']);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(recoveryLine(r.out), ['partially-executed', 'true', 'copy-issue-metadata']);
+  assert.match(r.out, /^RECOVERY_HOLD=1$/m);
+  assert.deepEqual(snapshot(), before);
+  assert.equal(existsSync(path.join(f.wt, '.issue')), false);
+});
+
+test('base --set 은 이미 같은 값이면 다시 쓰지 않고, 읽을 수 없는 설정은 덮지 않고 멈춘다', (t) => {
+  const f = fixture(t);
+  const settings = path.join(f.repo, '.issue/settings.json');
+  const base = (...args) => sh(f.repo, process.execPath, [SCRIPT, 'base', ...args], f.env);
+  writeFileSync(settings, '{"git":{"baseBranch":"main","detectedAt":"keep"}}');
+  assert.equal(base('--set', 'main').code, 0);
+  assert.equal(readFileSync(settings, 'utf8'), '{"git":{"baseBranch":"main","detectedAt":"keep"}}');
+
+  writeFileSync(settings, '{"git":{"baseBr');
+  const r = base('--set', 'main');
+  assert.equal(r.code, 7, r.err);
+  assert.match(r.out, /^RECOVERY=settings unknown-state retryable=false action=inspect$/m);
+  assert.equal(readFileSync(settings, 'utf8'), '{"git":{"baseBr');
+
+  const home = path.join(f.dir, 'home/.issue/settings.json');
+  writeFileSync(home, '{"worktree":');
+  assert.equal(base('--default', 'main').code, 7);
+  assert.equal(readFileSync(home, 'utf8'), '{"worktree":');
+});

@@ -44,7 +44,7 @@ export const TRANSITIONS = Object.freeze({
 export const OPERATION_STATUSES = Object.keys(TRANSITIONS);
 
 const START_FIELDS = ['operationType', 'idempotencyKey', 'issueId', 'provider', 'branch', 'worktreePath', 'creationMode'];
-const UPDATE_FIELDS = ['creationMode', 'expectedBaseSha', 'headAfter', 'errorCode', 'errorSummary', 'observedState'];
+const UPDATE_FIELDS = ['creationMode', 'expectedBaseSha', 'headAfter', 'errorCode', 'errorSummary', 'recoveryAction', 'observedState'];
 
 const RETENTION = { maxAgeMs: 30 * 24 * 60 * 60 * 1000, maxTerminal: 200, tempAgeMs: 60 * 60 * 1000 };
 
@@ -95,6 +95,7 @@ export function beginOperation({ cwd, ...fields }) {
     errorCode: null,
     errorSummary: null,
     recoveryRequired: false,
+    recoveryAction: null,
     observedState: null,
     history: [{ status: 'requested', at: now, errorCode: null }],
   };
@@ -314,7 +315,7 @@ function prune(dir, now) {
 /**
  * 실행 단계를 벗어나기 전에 process.exit(또는 잡히지 않은 예외)로 끝나면 이 자리에서 닫는다.
  * running 은 실제 상태를 확인하지 않았으므로 interrupted, 그 전 단계는 아무것도 바꾸지 않았으므로 failed.
- * SIGKILL 은 여기까지 오지 못하고 running 으로 남는다. 그 판정은 재조정(#205)의 몫이다.
+ * SIGKILL·SIGINT·SIGTERM 은 exit 이벤트를 거치지 않아 running 으로 남는다. 그 판정은 재조정(issue-recovery.mjs)의 몫이다.
  */
 function track(record) {
   if (['requested', 'prepared', 'running'].includes(record.status)) open.set(record.operationId, record);
