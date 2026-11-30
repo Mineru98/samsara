@@ -25,6 +25,7 @@ const SAMPLES = {
   'chore/7': '7',
   'fix/260-issue-260': '260',
   'feat/no-number': null,
+  'feat/\u0661\u0662\u0663-x': null,
 };
 
 function run(cmd, args, cwd) {

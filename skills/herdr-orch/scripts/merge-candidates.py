@@ -17,7 +17,7 @@ def run(*cmd, cwd=None):
 
 def issue_no(branch):
     # Same rule as inferIssue in skills/issue-*/scripts/issue-common.mjs.
-    m = re.search(r"(?:^|[/_])(\d{1,6})(?:[-_/]|$)", branch or "")
+    m = re.search(r"(?:^|[/_])([0-9]{1,6})(?:[-_/]|$)", branch or "")
     return int(m.group(1)) if m else None
 
 
