@@ -1,0 +1,15 @@
+## before — herdr-orch scripts
+codex-usage.py
+end-tab.sh
+handle.sh
+merge-candidates.py
+merge-launch.sh
+start-finish.sh
+start-tab.sh
+watch.sh
+
+## before — SKILL.md:105
+버전 배치를 사람 없이 끝까지 돌릴 때는 오케스트레이터와 별도 tab 에 `/issue-watch`(`skills/issue-watch/scripts/watchdog.sh --repo <저장소> --version <X.Y.Z> --orch <이 pane 의 agent 이름>`)를 띄워 이 pane 이 멈추거나 사라지는 경우를 감시한다.
+
+## before — watch-tab 관련 기동 절차
+skills/herdr-orch/SKILL.md:105:버전 배치를 사람 없이 끝까지 돌릴 때는 오케스트레이터와 별도 tab 에 `/issue-watch`(`skills/issue-watch/scripts/watchdog.sh --repo <저장소> --version <X.Y.Z> --orch <이 pane 의 agent 이름>`)를 띄워 이 pane 이 멈추거나 사라지는 경우를 감시한다.
