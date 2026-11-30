@@ -1,0 +1,12 @@
+$ sh dryrun-settings.sh skills/issue-start/scripts/issue-start.mjs   # 워크트리 HEAD cbb8387
+1 sibling, 무시 블록 커밋됨: unchanged
+2 children, 무시 블록 없음: unchanged
+3 children, 무시 블록 없음, 2회 연속: unchanged
+4 ~/.issue-plugin/settings.json 만 있음: unchanged
+
+$ git checkout ff1d4a7~1 판(#275 직전)의 issue-start.mjs
+1 sibling, 무시 블록 커밋됨: CHANGED: !! .issue/ | ./.issue/settings.json 
+2 children, 무시 블록 없음: CHANGED: ?? .gitignore | ./.issue/settings.json 
+3 children, 무시 블록 없음, 2회 연속: CHANGED: ?? .gitignore
+!! .issue/ | ./.issue/settings.json 
+4 ~/.issue-plugin/settings.json 만 있음: CHANGED: !! .issue/ | ./.issue-plugin/settings.json ./.issue/settings.json 
