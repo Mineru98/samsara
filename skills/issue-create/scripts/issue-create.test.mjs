@@ -142,4 +142,16 @@ test('dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽
   assert.deepEqual(dependencyCheck(tracker, draft([3, 404], [])).missing, [404]);
   const partial = dependencyCheck(tracker, draft([9], []));
   assert.deepEqual([partial.unknown, partial.blocked], [[9], [{ number: 0, waitingOn: [9] }]]);
+  const cyc = dependencyCheck(tracker, draft([3], [2]));
+  assert.deepEqual([cyc.newCycles, cyc.writtenMissing], [[[0, 2, 3]], []]);
+  assert.deepEqual(dependencyCheck(tracker, draft([3], [404])).writtenMissing, [404]);
+});
+
+test('dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다', () => {
+  const section = (nums) => `## 선행 이슈\n\n${nums.map((n) => `- [ ] #${n}`).join('\n') || '없음'}\n`;
+  const issues = { 5: { state: 'OPEN', body: section([6]) }, 6: { state: 'OPEN', body: section([5, 808]) }, 7: { state: 'OPEN', body: section([5]) } };
+  const tracker = { issueLookup: (n) => (issues[n] ? { issue: { labels: [], ...issues[n] } } : { missing: true }) };
+  const r = dependencyCheck(tracker, section([7]));
+  assert.deepEqual([r.cycles, r.missing], [[[5, 6]], [808]]);
+  assert.deepEqual([r.newCycles, r.writtenMissing], [[], []]);
 });

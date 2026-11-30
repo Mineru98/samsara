@@ -30,7 +30,7 @@ import process from 'node:process';
 import {
   git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, readIssueSettings,
   inferIssue, listWorktrees, listEvidence, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
-  dependencyGraph, analyzeDependencies,
+  dependencyGraph, analyzeDependencies, parseIssueNumber,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase } from './issue-merge-phase.mjs';
@@ -664,8 +664,8 @@ function cmdUnblocked(args) {
 /* ------------------------------------------------------------------- deps */
 
 function cmdDeps(args) {
-  const roots = args._.map(Number).filter((n) => Number.isInteger(n) && n > 0);
-  if (!roots.length) fail('deps <번호> [<번호>...] 가 필요합니다.');
+  const roots = args._.map(parseIssueNumber);
+  if (!roots.length || roots.includes(null)) fail(`deps <번호> [<번호>...] 가 필요합니다. 받은 값: ${args._.join(' ') || '(없음)'}`);
   const graph = dependencyGraph(createTracker(repoRoot()), roots);
   const result = analyzeDependencies(graph, roots);
   console.log(JSON.stringify({ roots, ...result }, null, 2));

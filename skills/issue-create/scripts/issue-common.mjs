@@ -534,6 +534,7 @@ export function unblockedSuccessors(tracker, number, { limit = 100 } = {}) {
  * roots 에서 `## 선행 이슈` 를 따라 닿는 이슈를 트래커에서 읽어 의존 그래프를 만든다.
  * 정본은 이슈 본문이고 그래프는 매번 계산하는 값이다(ADR-012).
  * 노드: { status, predecessors }. status 는 done | open | missing(없는 번호) | unknown(조회 실패).
+ * 끝난 이슈의 선행은 더 따라가지 않는다. 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않게 한다.
  */
 export function dependencyGraph(tracker, roots) {
   const graph = new Map();
@@ -547,8 +548,9 @@ export function dependencyGraph(tracker, roots) {
       continue;
     }
     const predecessors = predecessorNumbers(found.issue.body);
-    graph.set(n, { status: isIssueDone(found.issue) ? 'done' : 'open', predecessors });
-    queue.push(...predecessors);
+    const done = isIssueDone(found.issue);
+    graph.set(n, { status: done ? 'done' : 'open', predecessors });
+    if (!done) queue.push(...predecessors);
   }
   return graph;
 }

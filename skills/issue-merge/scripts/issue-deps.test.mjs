@@ -81,3 +81,10 @@ test('같은 이슈는 한 번만 조회한다', () => {
   dependencyGraph(tracker, [4, 3]);
   assert.deepEqual([...tracker.calls].sort(), [1, 2, 3, 4]);
 });
+
+test('끝난 이슈의 선행은 따라가지 않아 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않는다', () => {
+  const tracker = fakeTracker({ 1: closed(3, 999), 3: closed(1), 2: open(1) });
+  const r = analyzeDependencies(dependencyGraph(tracker, [2]), [2]);
+  assert.deepEqual([r.cycles, r.missing, r.ready, r.order], [[], [], [2], [1, 2]]);
+  assert.deepEqual(tracker.calls, [2, 1]);
+});
