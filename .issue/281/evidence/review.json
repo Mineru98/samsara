@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 281,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b303e966695c84b75367ce6270ea66eea50b2bb2",
+  "reviewedSha": "ca342dc6c26a5289965a3d646935e569953b8971",
+  "coverage": {
+    "total_files": 17,
+    "reviewed_files": 17,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 496,
+      "end_line": 527,
+      "category": "bug",
+      "severity": "medium",
+      "content": "notIssue 구분이 issueLookup/dependencyGraph 경로에만 들어가고, issueView+isIssueDone 으로 선행을 판정하는 다른 소비자는 그대로다. unblockedSuccessors(issue-merge `unblocked` 명령)와 issue-start readyFact(skills/issue-start/scripts/issue-start.mjs:118-133)는 `gh issue view` 가 PR 에 대해 주는 state 를 그대로 isIssueDone 에 넘긴다. 병합된 PR(state MERGED)은 '아직 끝나지 않음'으로만 나오고 PR 번호라는 사실은 드러나지 않는다. 병합되지 않고 닫힌 PR(state CLOSED)은 isIssueDone 이 true 를 돌려줘 끝난 선행으로 취급된다. 그래서 strict 정책과 반대로 후행이 ready 가 된다. 같은 PR 번호가 `deps` 에서는 not-issue(차단, exit 2)인데 `unblocked`/issue-start 에서는 done 이 되어 판정이 서로 어긋난다."
+    },
+    {
+      "path": "tools/shared/issue-tracker.mjs",
+      "start_line": 219,
+      "end_line": 222,
+      "category": "bug",
+      "severity": "low",
+      "content": "PR 판별 정규식 `/\\/pull\\/\\d+/` 이 앵커 없이 URL 어디에서나 매치된다. owner 가 'pull' 이고 repo 이름이 숫자로 시작하는 저장소(예: https://github.com/pull/123/issues/5)의 이슈는 PR 로 잘못 분류된다. 경로 끝에 고정하면(`/\\/pull\\/\\d+$/`) 이 오분류가 없어진다. 응답에 url 이 없을 때(`issue.url ?? ''`)도 조용히 이슈로 떨어지는데, 이는 기존의 MERGED-open 동작으로 되돌아가는 것이다. 엣지 케이스이므로 low."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 545,
+      "end_line": 545,
+      "category": "style",
+      "severity": "low",
+      "content": "`found.missing ? 'missing' : found.notIssue ? 'not-issue' : 'unknown'` 은 중첩 삼항으로, 규칙(Nested ternary 금지)에 걸린다. if/else 나 조회 테이블로 풀어 쓰는 편이 읽기 쉽다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-deps.test.mjs",
+      "start_line": 110,
+      "end_line": 135,
+      "category": "test",
+      "severity": "low",
+      "content": "fake gh 의 이슈 객체(1~8)에는 url 필드가 없고 PR(272)만 /pull/ url 을 가진다. 그래서 실제 gh 처럼 이슈에 `https://github.com/o/r/issues/N` 이 붙을 때 이슈로 남는지(음성 경로)는 검증되지 않는다. 판별식을 느슨하게 바꾸는 회귀(예: url 존재만 보거나 `/\\d+$/` 매치)를 잡지 못한다. 열린/닫힌 이슈에도 /issues/ url 을 넣어 두는 것이 좋다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.test.mjs",
+      "start_line": 150,
+      "end_line": 156,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트는 dependencyCheck 의 반환값(writtenNotIssue)만 본다. 완료 기준인 '등록 전에 알린다'를 만드는 cmdCreate 의 exit 2 와 '이슈가 아닌 PR 번호' 메시지(issue-create.mjs:558-563)는 검증되지 않는다. 그 분기에서 notIssue 를 exit 조건에서 빼먹는 회귀가 생겨도 테스트는 통과한다. 기존 missing 경로의 CLI 테스트가 있다면 같은 방식으로 PR 케이스를 추가하는 것이 좋다."
+    }
+  ]
+}

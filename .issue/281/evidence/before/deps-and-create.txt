@@ -1,0 +1,37 @@
+$ node issue-merge.mjs deps 2      # #2 의 선행으로 PR #272 를 적음
+{
+  "roots": [
+    2
+  ],
+  "nodes": 2,
+  "edges": 1,
+  "missing": [],
+  "unknown": [],
+  "cycles": [],
+  "blocked": [
+    {
+      "number": 2,
+      "waitingOn": [
+        272
+      ]
+    }
+  ],
+  "ready": [
+    272
+  ],
+  "transitive": {
+    "2": [
+      272
+    ]
+  },
+  "order": [
+    272,
+    2
+  ]
+}
+exit=0
+
+$ node issue-create.mjs create --dry-run ... (선행 이슈: #272 = PR)
+DEPENDENCY_CHECK=ok
+(dry-run) gh issue create --title t --body-file <tmp>/body.md --label bug
+exit=0
