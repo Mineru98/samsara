@@ -750,6 +750,8 @@ function cmdMerge(args) {
   }, () => {
     const live = readPr(root, number);
     if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
+    // 승인 레코드는 merge 뒤에도 close 를 위해 남는다. 이미 merge·close 된 PR 에 다시 쓰이면 merge 를 부르지 않는다.
+    if (live.state !== 'OPEN') return { holdCode: 'PR_NOT_OPEN', facts: { prState: live.state } };
     if (live.headRefOid !== args.head) return { headChanged: live.headRefOid };
     const { code, facts } = mergeVerdict(root, approval.target, live);
     return code ? { holdCode: code, facts } : null;
@@ -802,6 +804,8 @@ function cmdClose(args) {
     if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
     if (live.state !== 'MERGED') return { holdCode: 'MERGE_NOT_OBSERVED', facts: { pr: approval.target.pr, prState: live.state } };
     if (live.headRefOid !== approval.target.expectedHeadSha) return { holdCode: 'STALE_HEAD', facts: { pr: approval.target.pr } };
+    // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다.
+    if (tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
     return null;
   }, () => {
     if (!args['no-status']) {
@@ -818,15 +822,16 @@ function cmdClose(args) {
     return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state } };
   });
   if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...outcome.facts });
-  if (outcome.result.error) fail(outcome.result.error);
+  if (outcome.result?.error) fail(outcome.result.error);
   console.log(JSON.stringify({
     closed: true,
     provider: tracker.provider,
     issue: Number(args.issue),
     issueKey: tracker.displayKey(args.issue),
-    commented: Boolean(args['comment-file']),
+    commented: !outcome.alreadyClosed && Boolean(args['comment-file']),
     approvalId: approval.record.approvalId,
-    closeObserved: outcome.result.state === 'CLOSED',
+    closeObserved: outcome.alreadyClosed || outcome.result.state === 'CLOSED',
+    ...(outcome.alreadyClosed ? { alreadyClosed: true } : {}),
   }, null, 2));
 }
 

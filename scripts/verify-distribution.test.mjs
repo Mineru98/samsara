@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { pluginCacheCopy, verifyDistribution } from './verify-distribution.mjs';
+
+const byId = (report) => Object.fromEntries(report.results.map((r) => [r.id, r]));
+const NOT_RUN = ['marketplace-install', 'other-platforms', 'worktrunk-boundary', 'security-tests'];
+
+test('저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다', async () => {
+  const report = byId(await verifyDistribution({ skipTests: true }));
+  for (const [id, r] of Object.entries(report)) {
+    assert.equal(r.status, NOT_RUN.includes(id) ? 'not-run' : 'pass', `${id}: ${r.detail}`);
+    assert.ok(r.detail, id);
+  }
+});
+
+test('버전 불일치, 스킬 밖 import, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다', async () => {
+  const work = mkdtempSync(path.join(tmpdir(), 'verify-broken-'));
+  try {
+    const plugin = pluginCacheCopy(work);
+    const edit = (rel, change) => writeFileSync(path.join(plugin, rel), change(readFileSync(path.join(plugin, rel), 'utf8')));
+    edit('.codex-plugin/plugin.json', (text) => text.replace(/"version": "[^"]+"/, '"version": "9.9.9"'));
+    edit('skills/issue-review/scripts/issue-review.mjs', (text) => `import '../../issue-start/scripts/issue-common.mjs';\n${text}`);
+    edit('hooks/hooks.json', (text) => text.replace('hooks/check-cli.sh', 'hooks/missing.sh'));
+    rmSync(path.join(plugin, 'tools/issue-ontology/validate.mjs'));
+
+    const report = byId(await verifyDistribution({ plugin, skipTests: true }));
+    for (const id of ['manifest-version', 'manifest-paths', 'standalone-imports', 'standalone-load', 'guard-plugin', 'guard-standalone', 'hook']) {
+      assert.equal(report[id].status, 'fail', `${id}: ${report[id].detail}`);
+    }
+    assert.match(report['manifest-version'].detail, /9\.9\.9/);
+    assert.match(report['standalone-imports'].detail, /issue-review\/scripts\/issue-review\.mjs: 스킬 밖 import/);
+    assert.match(report['guard-plugin'].detail, /기대 ok:true/);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});

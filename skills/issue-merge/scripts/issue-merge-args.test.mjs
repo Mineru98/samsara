@@ -28,7 +28,7 @@ function setup() {
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
-  "pr view") h=$(git rev-parse HEAD); echo "{\\"headRefName\\":\\"fix/151-x\\",\\"baseRefName\\":\\"main\\",\\"headRefOid\\":\\"$h\\",\\"baseRefOid\\":\\"$h\\",\\"title\\":\\"PR\\",\\"body\\":\\"\\",\\"commits\\":[]}";;
+  "pr view") h=$(git rev-parse HEAD); echo "{\\"state\\":\\"OPEN\\",\\"headRefName\\":\\"fix/151-x\\",\\"baseRefName\\":\\"main\\",\\"headRefOid\\":\\"$h\\",\\"baseRefOid\\":\\"$h\\",\\"title\\":\\"PR\\",\\"body\\":\\"\\",\\"commits\\":[]}";;
   "pr checks") echo '[{"name":"ci","bucket":"pass"}]';;
 esac
 exit 0

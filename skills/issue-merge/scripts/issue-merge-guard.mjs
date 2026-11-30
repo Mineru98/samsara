@@ -81,6 +81,7 @@ const HINT = {
   STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
+  PR_NOT_OPEN: 'PR 이 열려 있지 않습니다(prState). 승인 레코드는 열린 PR 의 merge 에만 씁니다. MERGED 면 merge 는 끝났으니 close 로 넘어갑니다.',
 };
 
 /** 실행하지 않고 멈춘다. phase 의 held 와 같은 exit 3 이다. */

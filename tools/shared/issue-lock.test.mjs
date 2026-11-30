@@ -752,3 +752,58 @@ describe('timeout, ordering and release', () => {
     assert.equal(fs.existsSync(file), false);
   });
 });
+
+describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink 권한 필요' }, () => {
+  test('a symlinked locks or samsara directory is refused before any lock is written there (T37)', () => {
+    for (const [name, link] of [['dir-locks', 'samsara/locks'], ['dir-samsara', 'samsara']]) {
+      const { main } = repoWithWorktree(name);
+      const elsewhere = scratch(`${name}/elsewhere`);
+      const at = path.join(repoIdentity(main), link);
+      fs.mkdirSync(path.dirname(at), { recursive: true });
+      fs.symlinkSync(elsewhere, at);
+      assert.throws(() => withLocks([{ scope: 'issue', id: 1 }], () => {}, { cwd: main }), { code: 'LOCK_UNSAFE_PATH' });
+      assert.deepEqual(fs.readdirSync(elsewhere), [], link);
+    }
+  });
+
+  test('a lock file replaced by a symlink is neither followed nor deleted (T37)', () => {
+    const { main } = repoWithWorktree('file-link');
+    const file = lockPath({ scope: 'issue', id: 1 }, { cwd: main });
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const victim = path.join(scratch('file-link/victim'), 'record.json');
+    fs.writeFileSync(victim, JSON.stringify({ version: 2, pid: 999_999_999, host: os.hostname(), token: 'dead' }));
+    fs.symlinkSync(victim, file);
+    assert.throws(() => withLocks([{ scope: 'issue', id: 1 }], () => {}, { cwd: main, timeoutMs: 200 }), { code: 'LOCK_UNSAFE_PATH' });
+    assert.equal(fs.lstatSync(file).isSymbolicLink(), true);
+    assert.equal(fs.existsSync(victim), true);
+  });
+
+  test('a user lock under a symlinked ~/.issue still works, but a symlinked ~/.issue/locks is refused', () => {
+    const dotfiles = scratch('dotfiles/issue');
+    const linkedHome = scratch('linked-home');
+    fs.symlinkSync(dotfiles, path.join(linkedHome, '.issue'));
+    let seen = false;
+    withLocks([{ scope: 'global-user-settings' }], () => {
+      seen = fs.existsSync(path.join(dotfiles, 'locks', 'global-user-settings.lock'));
+    }, { cwd: scratch('no-repo-2'), home: linkedHome });
+    assert.equal(seen, true);
+
+    const otherHome = scratch('locks-link-home');
+    fs.mkdirSync(path.join(otherHome, '.issue'));
+    fs.symlinkSync(scratch('locks-target'), path.join(otherHome, '.issue', 'locks'));
+    assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home: otherHome }), { code: 'LOCK_UNSAFE_PATH' });
+  });
+
+  test('lock directories are private to the user and lock records hold no environment values', () => {
+    const { main } = repoWithWorktree('perm');
+    const file = lockPath({ scope: 'issue', id: 3 }, { cwd: main });
+    let record;
+    withLocks([{ scope: 'issue', id: 3 }], () => {
+      record = fs.readFileSync(file, 'utf8');
+      assert.equal(fs.statSync(file).mode & 0o077, 0);
+    }, { cwd: main });
+    assert.equal(fs.statSync(path.dirname(file)).mode & 0o077, 0);
+    assert.deepEqual(Object.keys(JSON.parse(record)).sort(),
+      ['acquiredAt', 'host', 'id', 'operation', 'pid', 'scope', 'startToken', 'thread', 'token', 'version']);
+  });
+});

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -395,3 +395,39 @@ for (const [name, code, report] of [
     assert.equal(out.requiresApproval, true);
   });
 }
+
+test('.gitattributes 로 binary 처리한 텍스트 파일의 토큰도 찾고, 실제 binary 만 notScanned 다 (T17 우회)', (t) => {
+  const f = fixture(t, SCOPED);
+  const token = `ghp_${'Ef5'.repeat(12)}`;
+  f.write('.gitattributes', 'src/app/*.txt -diff\nsrc/app/*.cfg binary\n');
+  f.write('src/app/notes.txt', `memo\nauth ${token}\n`);
+  f.write('src/app/app.cfg', `key = ${`github_pat_${'Gh6'.repeat(10)}`}\n`);
+  writeFileSync(path.join(f.repo, 'src/app/logo.bin'), Buffer.from([0, 1, 2, 0]));
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report, raw } = f.check(START, ['7']);
+
+  assert.equal(report.secrets.status, 'suspected-secret');
+  assert.deepEqual(report.secrets.findings.map((x) => `${x.path}:${x.line}`).sort(), ['src/app/app.cfg:1', 'src/app/notes.txt:2']);
+  assert.deepEqual(report.secrets.scanner.notScanned, ['src/app/logo.bin']);
+  assert.equal(raw.includes(token), false);
+
+  f.g('commit', '-q', '-m', 'hidden');
+  const range = f.check(END, ['7']).report;
+  assert.deepEqual(range.secrets.findings.map((x) => x.path).sort(), ['src/app/app.cfg', 'src/app/notes.txt']);
+});
+
+test('저장소 설정의 textconv·external diff 는 검사 중에 실행되지 않고 검사를 가리지 못한다 (T63)', (t) => {
+  const f = fixture(t, SCOPED);
+  const marker = path.join(f.dir, 'ran');
+  f.g('config', 'diff.hide.textconv', `sh -c 'touch ${marker}; echo clean'`);
+  f.g('config', 'diff.external', `sh -c 'touch ${marker}'`);
+  f.write('.gitattributes', 'src/app/*.js diff=hide\n');
+  f.write('src/app/config.js', `export const auth = '${`ghp_${'Ij7'.repeat(12)}`}';\n`);
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7']);
+
+  assert.deepEqual(report.secrets.findings.map((x) => x.path), ['src/app/config.js']);
+  assert.equal(existsSync(marker), false);
+});

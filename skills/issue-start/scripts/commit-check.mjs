@@ -333,10 +333,11 @@ function unquoteGitPath(text) {
 
 const diffPath = (text) => unquoteGitPath(text).replace(/^b\//, '');
 
-/** `git diff -U0` 의 추가된 줄에서 패턴을 찾는다. 찾은 값은 돌려주지 않는다. */
+/** `git diff -U0` 의 추가된 줄에서 패턴을 찾는다. 찾은 값은 돌려주지 않는다. nul 은 추가된 줄에 NUL 이 있는 파일이다. */
 export function scanDiff(diff) {
   const findings = [];
   const binary = [];
+  const nul = new Set();
   let file = null;
   let line = 0;
   let header = false;
@@ -350,12 +351,13 @@ export function scanDiff(diff) {
     const hunk = text.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
     if (hunk) { header = false; line = Number(hunk[1]); continue; }
     if (header || !file || !text.startsWith('+')) continue;
+    if (text.includes('\0')) nul.add(file);
     for (const { rule, result, re } of SECRET_RULES) {
       if (re.test(text)) findings.push({ path: file, line, rule, result });
     }
     line += 1;
   }
-  return { findings, binary };
+  return { findings, binary, nul };
 }
 
 function gitleaksAvailable(root) {
@@ -415,11 +417,20 @@ export function scanSecrets(root, { source, base, scanner = 'auto', changes }) {
       : { ok: false, unavailable: true, detail: 'gitleaks 를 실행할 수 없음', scope: 'gitleaks' };
   } else {
     try {
-      const { findings, binary } = scanDiff(readGit(root, [
-        'diff', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/',
+      const diff = [
+        '--literal-pathspecs', 'diff', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/',
         ...diffTarget(source, base),
-      ]));
-      ran = { ok: true, findings, notScanned: binary, scope: BUILTIN_SCOPE };
+      ];
+      const { findings, binary } = scanDiff(readGit(root, diff));
+      // `.gitattributes` 의 -diff·binary 는 텍스트 파일도 binary 로 보고하게 만든다. 내용으로 다시 읽어 검사하고,
+      // NUL 이 있는 실제 binary 만 검사하지 못한 파일로 남긴다.
+      const forced = binary.length ? scanDiff(readGit(root, [...diff, '--text', '--', ...binary])) : null;
+      ran = {
+        ok: true,
+        findings: [...findings, ...(forced?.findings ?? [])],
+        notScanned: binary.filter((file) => forced.nul.has(file)),
+        scope: BUILTIN_SCOPE,
+      };
     } catch (error) {
       ran = { ok: false, detail: error.message, scope: BUILTIN_SCOPE };
     }

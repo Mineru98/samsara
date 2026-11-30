@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -561,6 +561,82 @@ test('resolve --continue 는 커밋이 실패하면 committed 로 보고하지 �
     const r = w.cli('resolve', '--worktree', w.wt, '--continue');
     assert.equal(r.code, 1, r.stdout + r.stderr);
     assert.match(r.stderr, /커밋 실패/);
+  } finally {
+    w.done();
+  }
+});
+
+test('T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부르지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const again = w.merge();
+    assert.equal(again.code, HELD);
+    assert.equal(again.json.holdCode, 'PR_NOT_OPEN');
+    assert.equal(again.json.prState, 'MERGED');
+    assert.deepEqual(mutations(again.calls), []);
+
+    w.setPr({ state: 'CLOSED', mergeCommit: null });
+    assert.equal(w.merge().json.holdCode, 'PR_NOT_OPEN');
+  } finally {
+    w.done();
+  }
+});
+
+test('T43 같은 승인 레코드로 close 를 다시 불러도 라벨·코멘트·close 를 되풀이하지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    const first = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(first.code, 0, first.stderr);
+    assert.ok(mutations(first.calls).some((c) => c.startsWith('issue close')));
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.code, 0, again.stderr);
+    assert.equal(again.json.alreadyClosed, true);
+    assert.equal(again.json.commented, false);
+    assert.deepEqual(mutations(again.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('T43 다른 clone 으로 복사한 승인 레코드는 서명이 맞지 않아 거부한다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    const other = path.join(w.tmp, 'other');
+    w.git(w.tmp, 'clone', '-q', w.origin, other);
+    mkdirSync(path.join(other, '.issue', '7', 'evidence'), { recursive: true });
+    writeFileSync(path.join(other, '.issue', '7', 'evidence', 'comment.md'), '# report\n');
+    const to = path.join(other, '.git', 'samsara', 'approvals');
+    mkdirSync(to, { recursive: true });
+    for (const file of approvalFiles(w)) writeFileSync(path.join(to, path.basename(file)), readFileSync(file));
+
+    const r = spawnSync('node', [SCRIPT, 'merge', '--pr', '42', '--head', w.head(), '--method', 'squash'], {
+      cwd: other, env: { ...process.env, HOME: w.tmp, GH_STATE: path.join(w.tmp, 'gh-state.json'), GH_LOG: path.join(w.tmp, 'gh.log'), PATH: `${path.join(w.tmp, 'bin')}${path.delimiter}${process.env.PATH}` }, encoding: 'utf8',
+    });
+    assert.equal(r.status, HELD, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).rejected.map((x) => x.reason), ['signature-invalid']);
+    assert.equal(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).pr.state, 'OPEN');
+  } finally {
+    w.done();
+  }
+});
+
+test('승인 서명 키와 레코드는 소유자만 읽고 쓸 수 있다', { skip: process.platform === 'win32' && 'POSIX 권한' }, () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    const samsara = path.join(w.commonDir, 'samsara');
+    for (const file of [path.join(samsara, 'approval.key'), ...approvalFiles(w)]) {
+      assert.equal(statSync(file).mode & 0o077, 0, file);
+    }
+    assert.equal(statSync(path.join(samsara, 'approvals')).mode & 0o077, 0);
   } finally {
     w.done();
   }
