@@ -33,8 +33,8 @@ EXIT=0
 REVOKED_CACHE=README.md removed=1
 
 ## revoke hook pre-start (none approved)
-EXIT=0
-REVOKED_HOOK=pre-start removed=0
+EXIT=1
+ERROR: 해당 승인 없음: pre-start (지금 승인된 것: 없음)
 
 ## approvals file after revoke
       "path": "node_modules",
@@ -46,3 +46,8 @@ EXIT=0
 
 ## worktree.md mentions revoke
 5
+
+## D20 follow-up: repo-only hooksEnabled/autoSetup warning
+! ~/.cache/samsara-351-run/d20-eAUPHw/r/.issue/settings.json 의 git.worktrunk.hooksEnabled, git.worktrunk.autoSetup = true 는 반영하지 않습니다. 저장소 설정은 커밋으로 들어오므로 이 키는 사용자 설정(~/.issue/settings.json)에서만 켭니다.
+BEFORE_GATE=ok
+EXIT=0
