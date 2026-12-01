@@ -2,25 +2,25 @@ TAP version 13
 # Subtest: 도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다
 ok 1 - 도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다
   ---
-  duration_ms: 322.247674
+  duration_ms: 268.109952
   type: 'test'
   ...
 # Subtest: close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다
 ok 2 - close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다
   ---
-  duration_ms: 84.138006
+  duration_ms: 79.312972
   type: 'test'
   ...
 # Subtest: 모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다
 ok 3 - 모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다
   ---
-  duration_ms: 220.843604
+  duration_ms: 263.344139
   type: 'test'
   ...
 # Subtest: 허용된 옵션만 쓰면 merge 는 그대로 실행된다
 ok 4 - 허용된 옵션만 쓰면 merge 는 그대로 실행된다
   ---
-  duration_ms: 312.759854
+  duration_ms: 341.764744
   type: 'test'
   ...
 1..4
@@ -31,4 +31,4 @@ ok 4 - 허용된 옵션만 쓰면 merge 는 그대로 실행된다
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 991.249265
+# duration_ms 1000.005261

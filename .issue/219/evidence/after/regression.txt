@@ -1,4 +1,4 @@
-# commit 888cb271d63c192a0a8861910c18201d4608152a 2026-12-01T04:29:07Z node v24.22.1 git 2.43.0 wt=/tmp/claude-1000/-home-mineru-Documents-Github-samsara/9a2202cb-0ee6-43c3-b854-82c2e4e1edbf/scratchpad/wt-bin/v0.83.0/worktrunk-aarch64-unknown-linux-musl/wt pwsh=missing
+# commit 87b7e4517b1da531c079cd1f2446ad2638f5805b 2026-12-01T04:55:29Z node v24.22.1 git 2.43.0 wt=/tmp/claude-1000/-home-mineru-Documents-Github-samsara/9a2202cb-0ee6-43c3-b854-82c2e4e1edbf/scratchpad/wt-bin/v0.83.0/worktrunk-aarch64-unknown-linux-musl/wt pwsh=missing
 hooks/check-cli.test.mjs tests=39 pass=39 fail=0 skipped=0 exit=0
 scripts/agent-copies.test.mjs tests=9 pass=9 fail=0 skipped=0 exit=0
 scripts/attribution.test.mjs tests=11 pass=11 fail=0 skipped=0 exit=0
@@ -51,9 +51,10 @@ tools/shared/issue-history.test.mjs tests=15 pass=15 fail=0 skipped=0 exit=0
 tools/shared/issue-journal.test.mjs tests=17 pass=17 fail=0 skipped=0 exit=0
 tools/shared/issue-lock.test.mjs tests=46 pass=46 fail=0 skipped=0 exit=0
 tools/shared/issue-recovery.test.mjs tests=7 pass=7 fail=0 skipped=0 exit=0
+tools/shared/issue-redact.test.mjs tests=4 pass=4 fail=0 skipped=0 exit=0
 tools/shared/issue-settings.test.mjs tests=44 pass=44 fail=0 skipped=0 exit=0
 tools/shared/worktree-environment.test.mjs tests=29 pass=29 fail=0 skipped=0 exit=0
-TOTAL tests=872 pass=871 fail=0 skipped=1
+TOTAL tests=876 pass=875 fail=0 skipped=1
 shared modules: 17 sources, 64 copies match
 check-shared exit=0
 closure: 92/92 match

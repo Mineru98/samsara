@@ -2,37 +2,37 @@ TAP version 13
 # Subtest: 현재 사본은 공통 모듈 검사를 통과한다
 ok 1 - 현재 사본은 공통 모듈 검사를 통과한다
   ---
-  duration_ms: 35.71938
+  duration_ms: 33.172195
   type: 'test'
   ...
 # Subtest: 어느 사본이든 처음·가운데·끝 한 바이트만 달라도 drift 로 잡는다
 ok 2 - 어느 사본이든 처음·가운데·끝 한 바이트만 달라도 drift 로 잡는다
   ---
-  duration_ms: 198.814016
+  duration_ms: 183.239781
   type: 'test'
   ...
 # Subtest: check-shared.sh 는 skills/issue-start/scripts/issue-common.mjs 변조에 실패한다
 ok 3 - check-shared.sh 는 skills/issue-start/scripts/issue-common.mjs 변조에 실패한다
   ---
-  duration_ms: 35.775572
+  duration_ms: 45.940829
   type: 'test'
   ...
 # Subtest: check-shared.sh 는 skills/issue-end/scripts/issue-tracker.mjs 변조에 실패한다
 ok 4 - check-shared.sh 는 skills/issue-end/scripts/issue-tracker.mjs 변조에 실패한다
   ---
-  duration_ms: 44.767979
+  duration_ms: 35.05469
   type: 'test'
   ...
 # Subtest: 사본이 없으면 missing copy 로 실패한다
 ok 5 - 사본이 없으면 missing copy 로 실패한다
   ---
-  duration_ms: 44.666072
+  duration_ms: 31.235651
   type: 'test'
   ...
 # Subtest: 표에 없는 스킬에 공통 모듈 사본이 생기면 unlisted copy 로 실패한다
 ok 6 - 표에 없는 스킬에 공통 모듈 사본이 생기면 unlisted copy 로 실패한다
   ---
-  duration_ms: 32.508556
+  duration_ms: 33.086067
   type: 'test'
   ...
 1..6
@@ -43,4 +43,4 @@ ok 6 - 표에 없는 스킬에 공통 모듈 사본이 생기면 unlisted copy �
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 429.003873
+# duration_ms 396.868143

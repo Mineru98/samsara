@@ -2,91 +2,91 @@ TAP version 13
 # Subtest: mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 먼저 본다
 ok 1 - mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 먼저 본다
   ---
-  duration_ms: 132.927171
+  duration_ms: 153.761034
   type: 'test'
   ...
 # Subtest: mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다
 ok 2 - mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다
   ---
-  duration_ms: 56.601169
+  duration_ms: 71.171616
   type: 'test'
   ...
 # Subtest: parseSemver 는 v 접두와 세 자리 숫자만 받는다
 ok 3 - parseSemver 는 v 접두와 세 자리 숫자만 받는다
   ---
-  duration_ms: 0.5915
+  duration_ms: 1.098689
   type: 'test'
   ...
 # Subtest: versionLabelFor 는 기본이 패치 올림이다
 ok 4 - versionLabelFor 는 기본이 패치 올림이다
   ---
-  duration_ms: 0.136755
+  duration_ms: 0.3104
   type: 'test'
   ...
 # Subtest: natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다
 ok 5 - natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다
   ---
-  duration_ms: 0.155044
+  duration_ms: 0.385105
   type: 'test'
   ...
 # Subtest: detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다
 ok 6 - detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다
   ---
-  duration_ms: 48.619208
+  duration_ms: 52.238799
   type: 'test'
   ...
 # Subtest: 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다
 ok 7 - 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다
   ---
-  duration_ms: 43.151731
+  duration_ms: 47.707035
   type: 'test'
   ...
 # Subtest: version-label 은 패치를 기본으로, 마이너를 후보로 출력한다
 ok 8 - version-label 은 패치를 기본으로, 마이너를 후보로 출력한다
   ---
-  duration_ms: 156.871744
+  duration_ms: 114.783449
   type: 'test'
   ...
 # Subtest: create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다
 ok 9 - create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다
   ---
-  duration_ms: 298.331096
+  duration_ms: 234.067431
   type: 'test'
   ...
 # Subtest: detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다
 ok 10 - detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다
   ---
-  duration_ms: 58.960578
+  duration_ms: 68.747119
   type: 'test'
   ...
 # Subtest: ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다
 ok 11 - ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다
   ---
-  duration_ms: 0.392984
+  duration_ms: 0.448992
   type: 'test'
   ...
 # Subtest: create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다
 ok 12 - create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다
   ---
-  duration_ms: 221.745837
+  duration_ms: 204.880124
   type: 'test'
   ...
 # Subtest: dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다
 ok 13 - dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다
   ---
-  duration_ms: 1.065062
+  duration_ms: 1.062849
   type: 'test'
   ...
 # Subtest: dependencyCheck 는 선행·후행에 적은 PR 번호를 없는 번호와 구분해 등록 전에 알린다(\#281)
 ok 14 - dependencyCheck 는 선행·후행에 적은 PR 번호를 없는 번호와 구분해 등록 전에 알린다(\#281)
   ---
-  duration_ms: 0.084034
+  duration_ms: 0.082752
   type: 'test'
   ...
 # Subtest: dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다
 ok 15 - dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다
   ---
-  duration_ms: 0.107106
+  duration_ms: 0.157216
   type: 'test'
   ...
 1..15
@@ -97,4 +97,4 @@ ok 15 - dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1077.905644
+# duration_ms 1005.423234
