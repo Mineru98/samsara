@@ -8,7 +8,7 @@ QA cycle 2 V02(E03)를 고쳤습니다. `parseSemver` 가 입력을 `trim()` 한
 
 | 전 | 후 |
 | --- | --- |
-| ![set 엄격 검증 - 전](BEFORE_URL) | ![set 엄격 검증 - 후](AFTER_URL) |
+| ![set 엄격 검증 - 전](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/347/evidence/before/set-edge.webp) | ![set 엄격 검증 - 후](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/347/evidence/after/set-edge.webp) |
 
 빨간 박스가 앞뒤 공백 값 행입니다. 전에는 `rc=0` 이고 실제 set 에서 `files=CHANGED` 였습니다. 후에는 dry-run·실제 모두 `rc=2 files=unchanged` 입니다. `01.2.3`·20자리 값은 전후 모두 거부되고, `set 1.2.3`·`set v1.2.3`·`bump patch` 정상 경로는 그대로입니다. 원본 출력은 `.issue/347/evidence/before/set-edge.txt`, `after/set-edge.txt` 입니다.
 
