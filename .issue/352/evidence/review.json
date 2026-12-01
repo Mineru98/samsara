@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 352,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b65690327d299076c4006cef15e547bb419e6073",
+  "reviewedSha": "7e704ca95a3ef41ae707ac1d4010f09375d137f3",
+  "coverage": {
+    "total_files": 20,
+    "reviewed_files": 20,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 1150,
+      "end_line": 1162,
+      "category": "security",
+      "severity": "low",
+      "content": "보류 조건이 `!secrets.scanner.ran || findings.length > 0` 뿐이라 scanSecrets 가 status 를 'unknown' 으로 올리는 경우(scanner.notScanned: NUL 이 든 파일이나 출력 한도를 넘어 읽지 못한 파일)는 그대로 push 된다. 증거가 대부분 PNG 라 이를 막으면 미러가 늘 멈추므로 의도된 선택으로 보이지만, 검사하지 못한 파일이 있다는 사실이 result.secrets.scanner.notScanned 에만 남고 hint·exit code 로는 드러나지 않는다. 텍스트 확장자(.txt/.log/.json)인데 notScanned 인 파일만이라도 보류하거나, 최소한 그 사실을 문서·출력에 명시하는 편이 안전하다. fail-open 경로는 아니다: secretCheck 예외는 try/catch 의 cleanup()+fail 로 닫히고, 보류 시에도 cleanup() 으로 임시 워크트리·브랜치를 지운다. 폴백(evidence/issue-N) 경로는 같은 파일 목록을 다시 커밋하므로 이미 검사된 내용만 올라간다."
+    },
+    {
+      "path": "tools/shared/issue-history.mjs",
+      "start_line": 297,
+      "end_line": 326,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "성공 출력은 remoteSha 를 remoteShaBefore/remoteShaAfter 로 바꿨지만 held(REMOTE_AHEAD·REMOTE_HISTORY_UNVERIFIED·REMOTE_HISTORY_REWRITE)와 push 실패 출력(323행)은 여전히 remoteSha(=push 전 값)를 쓴다. 같은 명령 출력에서 같은 의미의 값이 결과에 따라 이름이 달라 소비자가 두 이름을 모두 알아야 한다. 저장소 안에서 success 출력의 remoteSha 를 읽는 호출부는 찾지 못해 깨지는 곳은 없다(grep 확인). 실패/held 쪽에도 remoteShaBefore 를 함께 싣거나 문서에 held 출력의 remoteSha 가 push 전 값임을 적어 두는 것을 권한다."
+    },
+    {
+      "path": "tools/shared/issue-history.mjs",
+      "start_line": 277,
+      "end_line": 287,
+      "category": "security",
+      "severity": "low",
+      "content": "기본 브랜치 거부가 `base && branch === base` 로 base 를 호출부가 넘겼을 때만 동작한다. pushBranch/runBranchPushCli 의 base 기본값이 undefined 라 base 없이 부르는 라이브러리 호출(현재 테스트 외 호출부는 없음)은 예전처럼 기본 브랜치도 push 한다. 또한 CLI 쪽 base 는 detectBase 결과라 origin/HEAD·main·master·설정 기록이 모두 없으면 'main' 으로 떨어지고, 실제 기본 브랜치가 그 밖의 이름(예: develop)이면 거부되지 않는다. `--base` 를 다른 값으로 주면 사용자가 우회할 수도 있다. 안전 기본값(base 미지정 시 detectBase 로 직접 판별하거나 fail)을 pushBranch 안에 두는 편이 견고하다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 1154,
+      "end_line": 1154,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "branch-push 가 runBranchPushCli 의 try 밖에서 detectBase(root, 'origin', opts.base) 를 부른다. detectBase 는 persist 기본값 true 라 판별 결과를 .issue/settings.json 에 기록하는 부수효과가 생기고(push 명령이 설정 파일을 쓰게 됨), 거기서 나는 예외는 branch-push 의 JSON 출력 계약({pushed:false,error}) 대신 프로세스 오류로 끝난다. issue-end.mjs 816행도 같다. `{ persist: false }` 로 부르거나 판별을 runBranchPushCli 안으로 옮기는 것을 권한다."
+    },
+    {
+      "path": "tools/shared/issue-history.test.mjs",
+      "start_line": 97,
+      "end_line": 112,
+      "category": "test",
+      "severity": "low",
+      "content": "기본 브랜치 거부 테스트가 base: 'main' 을 직접 넘겨서, 실제 CLI 경로(issue-start.mjs/issue-end.mjs 의 detectBase → runBranchPushCli)와 base 판별 결과로 거부되는지는 검증하지 않는다. 마찬가지로 미러 보류 테스트(238행~)는 mirrorEvidence 를 직접 불러 held 를 확인할 뿐, evidence-mirror --push / mirror --push 가 held 일 때 exit 3 으로 끝나는 CLI 동작(issue-start.mjs 906행, issue-end.mjs 278행)은 테스트하지 않는다. 완료 기준 (1)(2) 의 CLI 수준 회귀 테스트를 각 스킬 테스트에 하나씩 두는 것을 권한다. 현재 tools/shared/issue-history.test.mjs 는 18개 모두 통과했다."
+    }
+  ]
+}

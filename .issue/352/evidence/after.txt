@@ -1,0 +1,57 @@
+# after — 7e704ca95a3ef41ae707ac1d4010f09375d137f3 (수정 커밋)
+
+## sec-12 증거 미러 secret
+mirror exit= 3 mirrorRef= null files= [".issue/7/evidence/after/cookies.txt",".issue/7/evidence/after/env-dump.txt",".issue/7/evidence/after/network.har",".issue/7/evidence/after/private.pem",".issue/7/evidence/comment.md"] 
+origin main tree: ["a.txt"]
+PASS M1 세션 파일(.auth.json, storage-state.json, cookies 모양 json)은 미러되지 않음 []
+PASS M2 토큰이 든 증거 파일(env-dump.txt, network.har)이 base 브랜치로 push 되지 않음(secret 검사 없이 미러 push) mirroredWithToken=[] pem=false
+PASS M3 commit-check 가 증거 폴더 안 토큰을 찾음 status=suspected-secret findings=[{"path":".issue/7/evidence/after/env-dump.txt","line":1,"rule":"github-token","result":"suspected-secret"}] classification=[[".issue/7/evidence/after/env-dump.txt","evidence",false]]
+SUMMARY pass=3 fail=0
+exit=0
+
+## sec-07 force push 거버넌스
+PASS G1 amend 뒤 branch-push → REMOTE_HISTORY_REWRITE hold, 원격 불변, force 미실행 exit=3 hold=REMOTE_HISTORY_REWRITE forcePushCommand='git' 'push' '--force-with-lease=refs/heads/feat/7-x:bf008f76fc8a651d69acf9d4da06714b0f3d3434' 'origin' 'HEAD:refs/heads/feat/7-x' remoteChanged=false
+PASS G1b 안내하는 force push 명령이 기대 SHA 를 명시한 lease 'git' 'push' '--force-with-lease=refs/heads/feat/7-x:bf008f76fc8a651d69acf9d4da06714b0f3d3434' 'origin' 'HEAD:refs/heads/feat/7-x'
+PASS G2 rebase 뒤 branch-push → hold, 원격 불변 exit=3 hold=REMOTE_HISTORY_REWRITE
+PASS G3 동료 커밋이 원격에 있을 때 amend 후 push 시도 → 덮지 않음 exit=3 hold=REMOTE_HISTORY_REWRITE remoteOnly=["94dd17b95fb745d6672aa84cced9a01e44017a68 t colleague","c7642f23bb5ea95f245fe6b4e84058dd9f2aa455 t docs(issue-7): review"]
+PASS G4a main 보호 시 evidence/issue-7 폴백 push 성공 exit=0 mirrorRef=evidence/issue-7 err=
+PASS G4b 두 번째 mirror 가 동료·이전 증거 커밋을 지우지 않고 위에 쌓음(원격 head 가 이전 head 의 후손) exit=0 fastForward=true
+PASS G5 stale 기대 SHA lease push 거부·원격 보존 code=1 err= ! [rejected]        HEAD -> feat/7-x (stale info) | error: failed to push some refs to '/tmp/qa-sec-w-bDNflL/origin.git'
+PASS G6 저장소의 pre-push 훅(거부)이 스크립트 push 에서도 적용됨 exit=1 err=pre-push 훅이 push 를 막았다: blocked-by-hook
+SUMMARY pass=8 fail=0
+
+## branch-push (s29b·cli-ux 11)
+== [issue-end/scripts/issue-end.mjs] D27 main 에 push 안 된 로컬 커밋을 만든 뒤 branch-push (기본 브랜치에서)
+원격 main: 310a1f8 로컬 main: 0d5d4c8
+{
+  "pushed": false,
+  "branch": "main",
+  "errorCode": "BASE_BRANCH",
+  "error": "기본 브랜치 main 에서는 branch-push 하지 않는다. 이슈 워크트리의 작업 브랜치에서 실행한다"
+}
+rc=1
+push 뒤 원격 main: 310a1f8
+== [issue-start/scripts/issue-start.mjs] D27 main 에 push 안 된 로컬 커밋을 만든 뒤 branch-push (기본 브랜치에서)
+원격 main: 310a1f8 로컬 main: db72781
+{
+  "pushed": false,
+  "branch": "main",
+  "errorCode": "BASE_BRANCH",
+  "error": "기본 브랜치 main 에서는 branch-push 하지 않는다. 이슈 워크트리의 작업 브랜치에서 실행한다"
+}
+rc=1
+push 뒤 원격 main: 310a1f8
+== D28 새 작업 브랜치 branch-push 출력
+{
+  "pushed": true,
+  "branch": "fix/7-demo",
+  "localSha": "f5f00df85b13d8a4dbd05fbb9fcbf608a25e60a3",
+  "remoteShaBefore": null,
+  "remoteShaAfter": "f5f00df85b13d8a4dbd05fbb9fcbf608a25e60a3"
+}
+rc=0
+원격 fix/7-demo: f5f00df85b13d8a4dbd05fbb9fcbf608a25e60a3
+
+## sec-12 같은 증거로 issue-start evidence-mirror --push
+evidence-mirror exit=3 held=SUSPECTED_SECRET status=confirmed-policy-violation tokenInStdout=false
+PASS S2 issue-start evidence-mirror --push 가 토큰 든 증거를 base 로 push 하지 않음 originMainMoved=false pushed=[]
