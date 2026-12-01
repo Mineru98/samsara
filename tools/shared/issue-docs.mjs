@@ -40,7 +40,7 @@ function confluenceAuth(config) {
   if (missing.length) {
     return {
       ok: false,
-      warning: `Confluence 설정이 비어 있습니다: ${missing.join(', ')}`,
+      warning: `Confluence 설정이 비어 있다: ${missing.join(', ')}`,
     };
   }
   return {
@@ -208,7 +208,7 @@ export function publishDocumentation({ root, key, reportFile, settings } = {}) {
     return { ok: false, warning: error.message };
   }
   if (cfg.type === 'none') return { ok: true, skipped: true, url: null };
-  if (!existsSync(reportFile)) return { ok: false, warning: `리포트 파일이 없습니다: ${reportFile}` };
+  if (!existsSync(reportFile)) return { ok: false, warning: `리포트 파일이 없다: ${reportFile}` };
 
   const auth = confluenceAuth(cfg.confluence);
   if (!auth.ok) return { ok: false, warning: auth.warning };
@@ -225,7 +225,7 @@ export function publishDocumentation({ root, key, reportFile, settings } = {}) {
     title,
     storage: pageStorage({ title, markdown: readFileSync(reportFile, 'utf8'), attachments }),
   });
-  if (!page.ok || !page.page?.id) return { ok: false, warning: page.warning || 'Confluence 페이지 ID를 받지 못했습니다.' };
+  if (!page.ok || !page.page?.id) return { ok: false, warning: page.warning || 'Confluence 페이지 ID를 받지 못했다.' };
 
   for (let i = 0; i < files.length; i += 1) {
     const uploaded = uploadAttachment({ pageId: page.page.id, file: files[i], filename: attachments[i], auth });
@@ -233,7 +233,7 @@ export function publishDocumentation({ root, key, reportFile, settings } = {}) {
   }
 
   const url = pageUrl(auth.baseUrl, page.page);
-  if (!url) return { ok: false, warning: 'Confluence 페이지 URL을 만들지 못했습니다.' };
+  if (!url) return { ok: false, warning: 'Confluence 페이지 URL을 만들지 못했다.' };
   replaceConfluenceLink(reportFile, url);
   return { ok: true, skipped: false, created: page.created, url, attachments };
 }

@@ -95,7 +95,7 @@ export function scopeBasis(root, issue) {
   if (existsSync(approvedFile)) {
     const paths = readJson(approvedFile).paths;
     if (!Array.isArray(paths) || !paths.every((p) => typeof p === 'string' && p)) {
-      throw new Error(`${path.relative(root, approvedFile)} 의 paths 는 비어 있지 않은 문자열 배열이어야 합니다.`);
+      throw new Error(`${path.relative(root, approvedFile)} 의 paths 는 비어 있지 않은 문자열 배열이어야 한다.`);
     }
     approved = paths.map((p) => p.replace(/^\.\//, '').replace(/\/+$/, ''));
   }

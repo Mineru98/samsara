@@ -1292,11 +1292,17 @@ function cmdDeps(args) {
 
 /** watchdog 처럼 이슈를 이미 조회한 호출자가 같은 판정을 받게, 그 결과를 트래커의 issueLookup 자리에 넣는다. */
 function factsLookup(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    fail(error.code === 'ENOENT' ? `--facts 파일이 없다: ${file} (ENOENT)` : `--facts 파일을 읽지 못했다: ${file} (${error.code ?? '읽기 오류'})`);
+  }
   let facts;
   try {
-    facts = JSON.parse(readFileSync(file, 'utf8'));
-  } catch (error) {
-    fail(`--facts 파일을 읽지 못했다: ${file} (${error.message})`);
+    facts = JSON.parse(text);
+  } catch {
+    fail(`--facts 파일이 JSON 이 아니다: ${file}`);
   }
   return { issueLookup: (n) => facts?.[n] ?? { error: '--facts 에 없는 번호' } };
 }

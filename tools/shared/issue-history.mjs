@@ -52,9 +52,9 @@ const SHA = /^[0-9a-f]{7,64}$/;
 const shellQuote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
 const HINT = {
-  REMOTE_HISTORY_REWRITE: '원격 브랜치 head 가 로컬 HEAD 의 조상이 아닙니다. push 하면 원격 history 를 다시 쓰게 되므로 스크립트는 하지 않습니다. remoteOnlyCommits 가 force push 로 사라질 커밋입니다. 전부 rebase·amend 전의 내 커밋일 때만 사용자 승인을 받아 forcePushCommand 를 직접 실행하고 revalidate 의 상태를 다시 검증하세요. 다른 작업자의 커밋이 있으면 먼저 받아서 합치세요.',
-  REMOTE_AHEAD: '원격 브랜치에 로컬에 없는 커밋이 있고 로컬은 그 조상입니다. 덮어쓰지 말고 먼저 받아 오세요.',
-  REMOTE_HISTORY_UNVERIFIED: '원격 브랜치 head 커밋을 받아 오지 못해 조상 관계를 확인하지 못했습니다. 확인하지 못한 상태로 push 하지 않습니다.',
+  REMOTE_HISTORY_REWRITE: '원격 브랜치 head 가 로컬 HEAD 의 조상이 아니다. push 하면 원격 history 를 다시 쓰게 되므로 스크립트는 하지 않는다. remoteOnlyCommits 가 force push 로 사라질 커밋이다. 전부 rebase·amend 전의 내 커밋일 때만 사용자 승인을 받아 forcePushCommand 를 직접 실행하고 revalidate 의 상태를 다시 검증한다. 다른 작업자의 커밋이 있으면 먼저 받아서 합친다.',
+  REMOTE_AHEAD: '원격 브랜치에 로컬에 없는 커밋이 있고 로컬은 그 조상이다. 덮어쓰지 말고 먼저 받아 온다.',
+  REMOTE_HISTORY_UNVERIFIED: '원격 브랜치 head 커밋을 받아 오지 못해 조상 관계를 확인하지 못했다. 확인하지 못한 상태로 push 하지 않는다.',
 };
 
 function git(cwd, args) {

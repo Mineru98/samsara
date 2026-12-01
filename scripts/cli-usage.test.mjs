@@ -208,7 +208,9 @@ test('scripts/ 유지보수 CLI 는 --help·-h 를 무작업 stdout·exit 0 으�
   const env = { ...process.env, HOME: tmp, TMPDIR: tmp, SPAWN_LOG: spawnLog };
   const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: repo, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
   const mtimes = () => tracked.map((f) => { try { return statSync(path.join(repo, f)).mtimeMs; } catch { return -1; } }).join(',');
+  const status = () => spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: repo, encoding: 'utf8' }).stdout;
   const before = mtimes();
+  const statusBefore = status();
   for (const name of MAINTENANCE_SCRIPTS) {
     const script = `scripts/${name}.mjs`;
     for (const flag of ['--help', '-h']) {
@@ -227,6 +229,7 @@ test('scripts/ 유지보수 CLI 는 --help·-h 를 무작업 stdout·exit 0 으�
     assert.equal(readFileSync(spawnLog, 'utf8'), '', `${script} --bogus-opt 는 자식 프로세스를 띄우지 않는다`);
   }
   assert.equal(mtimes(), before, '추적 파일을 다시 쓰지 않는다');
+  assert.equal(status(), statusBefore, '저장소에 새 파일이나 변경을 남기지 않는다');
   assert.deepEqual(readdirSync(tmp), [], 'TMPDIR 에 남긴 것이 없다');
 });
 
@@ -276,6 +279,9 @@ test('capture 는 모르는 옵션·값 없는 옵션·앞선 --box 없는 --box
     [['--url', 'http://x', '--out', 'a.webp', '--bogus', 'y'], /알 수 없는 옵션: --bogus/],
     [['--url', 'http://x', '--out'], /--out 에 값이 필요하다/],
     [['--box-label', 'x', '--url', 'http://x', '--out', 'a.webp'], /--box-label 은 --box 또는 --box-rect 뒤에 와야 한다/],
+    [['--box', '--full', '--url', 'http://x', '--out', 'a.webp'], /--box 에 값이 필요하다/],
+    [['--url', 'http://x', '--out', 'a.webp', '--box-rect'], /--box-rect 에 값이 필요하다/],
+    [['--box', 'main', '--box-label', '--url', 'http://x', '--out', 'a.webp'], /--box-label 에 값이 필요하다/],
   ]) {
     const r = run('node', ['tools/shared/capture.mjs', ...args]);
     assert.equal(r.status, 2, args.join(' '));

@@ -1051,18 +1051,18 @@ test('#351 저장소 설정에만 hooksEnabled·autoSetup 을 켜 두면 반영�
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
   assert.equal(keys(r.out).ENVIRONMENT, undefined, '환경 준비를 돌리지 않는다');
-  const warnings = r.err.split('\n').filter((line) => line.includes('반영하지 않습니다'));
+  const warnings = r.err.split('\n').filter((line) => line.includes('반영하지 않는다'));
   assert.equal(warnings.length, 1, r.err);
   assert.match(warnings[0], /git\.worktrunk\.hooksEnabled, git\.worktrunk\.autoSetup = true .*사용자 설정/);
 
   writeFileSync(path.join(f.dir, 'home', '.issue', 'settings.json'), JSON.stringify({ worktree: { layout: 'sibling' }, git: { worktrunk: { autoSetup: true } } }));
   const check = runIn(f, path.join(f.dir, 'repo-issue-7'), 'environment', '7', '--check');
   assert.doesNotMatch(check.err, /autoSetup = true/, '사용자 설정이 켠 키는 알리지 않는다');
-  assert.match(check.err, /git\.worktrunk\.hooksEnabled = true .*반영하지 않습니다/);
+  assert.match(check.err, /git\.worktrunk\.hooksEnabled = true .*반영하지 않는다/);
 
   writeFileSync(path.join(f.dir, 'home', '.issue', 'settings.json'), JSON.stringify({ worktree: { layout: 'sibling' }, git: { worktrunk: { hooksEnabled: false, autoSetup: false } } }));
   const off = runIn(f, path.join(f.dir, 'repo-issue-7'), 'environment', '7', '--check');
-  assert.doesNotMatch(off.err, /반영하지 않습니다/, '사용자 설정이 직접 끈 키는 알리지 않는다');
+  assert.doesNotMatch(off.err, /반영하지 않는다/, '사용자 설정이 직접 끈 키는 알리지 않는다');
 });
 
 test('#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011)', { skip: NEEDS_WT }, (t) => {

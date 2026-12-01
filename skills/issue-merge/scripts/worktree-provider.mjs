@@ -412,7 +412,7 @@ function removeWith(provider, drop) {
         || now.headSha !== plan.headSha || now.dirty !== plan.dirty || now.locked !== plan.locked
         || !plan.contentTree || now.contentTree !== plan.contentTree;
       if (changed) {
-        return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
+        return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었다` });
       }
 
       // git worktree remove·wt remove 는 untracked 가 있으면 --force 를 요구한다. 계획이 버리기로 한 작업 파일만 먼저 지운다.
@@ -441,7 +441,7 @@ function removeWith(provider, drop) {
       if (!preserveBranch && branch) {
         const deleted = git(['branch', '-d', branch], { cwd: root });
         if (deleted.code === 0) branchDeleted = true;
-        else warnings.push(`브랜치 ${branch} 를 지우지 않았습니다: ${deleted.err || deleted.out}`);
+        else warnings.push(`브랜치 ${branch} 를 지우지 않았다: ${deleted.err || deleted.out}`);
       }
 
       const removed = gone();

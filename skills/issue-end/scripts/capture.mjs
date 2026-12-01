@@ -55,16 +55,20 @@ function usageError(reason) {
 
 function parseArgs(argv) {
   const out = { boxes: [] };
+  const valueOf = (i) => {
+    if (argv[i + 1] === undefined || argv[i + 1].startsWith('-')) usageError(`${argv[i]} 에 값이 필요하다`);
+    return argv[i + 1];
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--full') out.full = true;
-    else if (a === '--box') out.boxes.push({ selector: argv[++i] });
+    else if (a === '--box') out.boxes.push({ selector: valueOf(i++) });
     else if (a === '--box-rect') {
-      const [x, y, w, h] = String(argv[++i]).split(',').map(Number);
+      const [x, y, w, h] = valueOf(i++).split(',').map(Number);
       out.boxes.push({ rect: { x, y, width: w, height: h } });
     } else if (a === '--box-label') {
       if (!out.boxes.length) usageError('--box-label 은 --box 또는 --box-rect 뒤에 와야 한다');
-      out.boxes[out.boxes.length - 1].label = argv[++i];
+      out.boxes[out.boxes.length - 1].label = valueOf(i++);
     } else if (VALUE_OPTIONS.includes(a.slice(2)) && a.startsWith('--')) {
       if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) usageError(`${a} 에 값이 필요하다`);
       out[a.slice(2)] = argv[i + 1];

@@ -125,8 +125,8 @@ export JIRA_API_TOKEN='...'   # https://id.atlassian.com/manage-profile/security
 이슈를 건드리는 모드는 인증이 안 되어 있으면 **exit 4** 로 빠진다. 무엇이 비었는지 함께 낸다.
 
 ```text
-✗ jira 인증 실패: Jira 설정이 비어 있습니다: provider.jira.projectKey (예: ACME), 환경변수 JIRA_API_TOKEN
-  ~/.issue/settings.json 의 provider.jira 를 채우고 토큰을 환경변수로 내보내세요.
+✗ jira 인증 실패: Jira 설정이 비어 있다: provider.jira.projectKey (예: ACME), 환경변수 JIRA_API_TOKEN
+  ~/.issue/settings.json 의 provider.jira 를 채우고 토큰을 환경변수로 내보낸다.
 ```
 
 ## 참고

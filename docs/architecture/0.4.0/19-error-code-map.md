@@ -174,5 +174,13 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 - 원인 문장에는 받은 값을 그대로 보여 준다. 값이 없으면 `undefined` 가 아니라 무엇이 필요한지와 가능한 값을 쓴다(예: `상태가 필요하다 (가능: open|plan|in-process|review|close)`).
 - 예외: 설정 파일(`~/.issue/settings.json`, 저장소 `.issue/settings.json`) 검증 메시지는 받은 값을 보이지 않는다. 잘못된 타입의 값 안에 credential 이 섞일 수 있어 키 경로와 기대 타입만 쓴다(`worktree: 객체여야 한다`). 허용값 목록이 있는 문자열 필드는 오타를 찾도록 값을 보인다(`"jria" 는 허용되지 않는다`)(#355).
 - Node 의 원문 오류(`ENOENT`, JSON 파싱 오류, 스택)를 그대로 내지 않는다. 어느 입력이 왜 안 되는지 한 줄로 바꿔 쓴다.
-- 문장은 해라체로 끝낸다(`…이 필요하다`, `…하지 않았다`). 한 메시지 안에서 해라체와 합니다체를 섞지 않는다. 이전부터 합니다체로 쓰던 issue-merge 안내 문구는 그 문구를 고칠 때 해라체로 맞춘다.
+- 문장은 해라체로 끝낸다(`…이 필요하다`, `…하지 않았다`). 한 메시지 안에서 해라체와 합니다체를 섞지 않는다.
+- 해라체 적용 범위(#356 QA cycle 2): issue-start·issue-merge 의 스킬 고유 스크립트(`skills/issue-start/scripts/*.mjs`, `skills/issue-merge/scripts/*.mjs`)와 `tools/shared/*.mjs` 전체의 사용자 문구는 합니다체가 0곳이다. 집계는 테스트·주석을 빼고 문자열 리터럴 안의 `합니다·습니다·됩니다·입니다·니까·하세요·주세요` 를 센다(`.issue/356/evidence/qa2-repro.mjs` V06⑤).
+- 남기는 합니다체 문구: 아래 스킬 고유 문구는 이 범위 밖이라 그대로 두고, 그 문구를 고칠 때 해라체로 맞춘다.
+  - `skills/issue-create/scripts/issue-create.mjs`: `… 로 동작합니다.`, `라벨 목록을 읽지 못했습니다. … 확인하세요.`, `… 버전 라벨 없이 등록합니다.`, `이슈 생성 결과가 불확실합니다: …`, `… 먼저 확인하세요`
+  - `skills/issue-create/scripts/attribution-cleanup.mjs`: `… number·reviews 가 없습니다: …`, `… 경로를 만들 수 없습니다 …`
+  - `skills/issue-end/scripts/issue-end.mjs`: `리포트가 없습니다: …`, `PR 본문이 없습니다: …`, `private 저장소라 이미지를 사람이 올려야 합니다. … 다시 실행하세요`, `증거 파일이 없습니다: …`, pure-tree 의 `… 정리하세요. 이 경로는 .issue/** 로 무시됩니다.`
+  - `skills/github-issue-pr-convention/scripts/convention.mjs`: `… 순서가 잘못됐습니다`, `… 권한을 확인하세요`, `… 판별하지 못했습니다`
+  - `skills/issue-watch/scripts/watchdog.sh`: 인자 오류 4곳(`필수 인자가 빠졌습니다`, `… 1 이상이어야 합니다`, `0.4.0 조회 명령이 없습니다 …`, `저장소 경로로 이동할 수 없습니다`)과 오케스트레이터에게 보내는 프롬프트 2곳
+- 예외: `issue-merge deps --facts <파일>` 이 그 파일을 읽지 못하거나 JSON 이 아니면 exit 1 이다(`✗ --facts 파일이 없다: <파일> (ENOENT)`, `✗ --facts 파일이 JSON 이 아니다: <파일>`). exit 2 는 의존 그래프 판정(순환·missing·조회 실패)에만 쓴다. Node 원문 대신 원인과 오류 코드만 괄호로 보인다.
 - phase API(`phase --request`)도 같은 접두어를 쓴다: `✗ <CODE>: <원인>`. `CODE` 는 기계가 읽는 값이라 영어 그대로 두고 원인은 한국어로 쓴다.

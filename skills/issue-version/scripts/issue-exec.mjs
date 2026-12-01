@@ -33,12 +33,12 @@ export function run(cmd, args, opts = {}) {
   const timeout = opts.timeout ?? (cmd === 'gh' ? GH_TIMEOUT_MS : undefined);
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts, timeout });
   if (r.error?.code === 'ETIMEDOUT') {
-    const what = `${cmd} ${args.slice(0, 2).join(' ')} 가 ${timeout / 1000}초 안에 응답하지 않았습니다.`;
+    const what = `${cmd} ${args.slice(0, 2).join(' ')} 가 ${timeout / 1000}초 안에 응답하지 않았다.`;
     // 쓰기는 서버에서 이미 처리됐을 수 있다. 실패로 단정하거나 자동으로 다시 보내면 중복이 생긴다.
     if (cmd === 'gh' && isGhWrite(args)) {
       return {
         code: 124, out: '', timedOut: true, uncertain: true,
-        err: `TIMEOUT_UNCERTAIN: ${what} 서버에서 이미 처리됐을 수 있어 결과가 불확실합니다. 자동으로 다시 시도하지 않았습니다. 다시 실행하기 전에 실제 상태를 먼저 확인하세요.`,
+        err: `TIMEOUT_UNCERTAIN: ${what} 서버에서 이미 처리됐을 수 있어 결과가 불확실하다. 자동으로 다시 시도하지 않았다. 다시 실행하기 전에 실제 상태를 먼저 확인한다.`,
       };
     }
     return { code: 124, out: '', timedOut: true, uncertain: false, err: `TIMEOUT: ${what}` };

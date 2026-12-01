@@ -170,5 +170,11 @@ test('deps --facts 는 이미 조회한 issueLookup 결과로 트래커 경로�
   const gap = deps('40');
   assert.equal(gap.status, 2);
   assert.deepEqual(JSON.parse(gap.stdout).unknown, [40]);
-  assert.equal(spawnSync('node', [script, 'deps', '--facts', path.join(dir, 'none.json'), '10'], { cwd: dir, encoding: 'utf8' }).status, 1);
+  const none = spawnSync('node', [script, 'deps', '--facts', path.join(dir, 'none.json'), '10'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(none.status, 1);
+  assert.equal(none.stderr, `✗ --facts 파일이 없다: ${path.join(dir, 'none.json')} (ENOENT)\n`);
+  writeFileSync(path.join(dir, 'broken.json'), '{');
+  const broken = spawnSync('node', [script, 'deps', '--facts', path.join(dir, 'broken.json'), '10'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(broken.status, 1);
+  assert.equal(broken.stderr, `✗ --facts 파일이 JSON 이 아니다: ${path.join(dir, 'broken.json')}\n`);
 });

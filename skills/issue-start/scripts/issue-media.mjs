@@ -426,31 +426,31 @@ export function validateEvidenceReport(markdown, { isPrivate = false } = {}) {
   const pendingUploads = [];
 
   for (const item of findAttribution(markdown)) {
-    errors.push(`Claude Code attribution 푸터·세션 링크는 GitHub 에 남기지 않습니다 (${item.line}행): ${item.text}`);
+    errors.push(`Claude Code attribution 푸터·세션 링크는 GitHub 에 남기지 않는다 (${item.line}행): ${item.text}`);
   }
 
   for (const ref of refs) {
     if (isAuxLink(ref)) continue;
     if (ref.syntax === 'html-image') {
-      errors.push('HTML <img> 대신 ![설명](직접 이미지 링크)를 사용하세요.');
+      errors.push('HTML <img> 대신 ![설명](직접 이미지 링크)를 사용한다.');
     }
     if (ref.syntax === 'markdown-image' && !ref.alt.trim()) {
-      errors.push(`이미지 설명(alt)이 비어 있습니다: ${ref.originalUrl}`);
+      errors.push(`이미지 설명(alt)이 비어 있다: ${ref.originalUrl}`);
     }
     if (ref.syntax === 'markdown-link') {
-      errors.push(`이미지가 일반 링크로 작성되었습니다: ${ref.originalUrl}`);
+      errors.push(`이미지가 일반 링크로 작성되었다: ${ref.originalUrl}`);
     }
     if (ref.syntax === 'bare-url') {
-      errors.push(`이미지 URL이 bare URL로 작성되었습니다: ${ref.originalUrl}`);
+      errors.push(`이미지 URL이 bare URL로 작성되었다: ${ref.originalUrl}`);
     }
     if (ref.kind === 'blob' || ref.kind === 'page') {
-      errors.push(`GitHub 페이지 URL은 직접 이미지 링크가 아닙니다: ${ref.originalUrl}`);
+      errors.push(`GitHub 페이지 URL은 직접 이미지 링크가 아니다: ${ref.originalUrl}`);
     }
     if (isPrivate && ['raw', 'release'].includes(ref.kind) && ref.syntax !== 'bare-url') {
       // GitHub 은 이 자산을 Sec-Fetch-Site 로 갈라서 준다.
       // 주소창으로 열면 보이지만 <img> 요청에는 서명 토큰을 붙이지 않아 깨진다.
       pendingUploads.push(ref.originalUrl);
-      errors.push(`private 저장소라 인라인 렌더링이 안 됩니다(주소창으로는 열려도 <img>로는 깨집니다): ${ref.originalUrl}\n  → 이슈 웹 UI에 해당 webp를 끌어다 놓고 생성된 user-attachments URL로 바꾸세요. raw 링크를 남기려면 이미지가 아닌 보조 링크 [파일명](URL) 형태로 쓰세요.`);
+      errors.push(`private 저장소라 인라인 렌더링이 안 된다(주소창으로는 열려도 <img>로는 깨진다): ${ref.originalUrl}\n  → 이슈 웹 UI에 해당 webp를 끌어다 놓고 생성된 user-attachments URL로 바꾼다. raw 링크를 남기려면 이미지가 아닌 보조 링크 [파일명](URL) 형태로 쓴다.`);
     }
   }
   return {

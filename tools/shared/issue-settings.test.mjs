@@ -632,7 +632,7 @@ test('docs.type 은 저장소 설정을 먼저 보고, 허용되지 않는 docs.
   assert.deepEqual(publish(), { ok: true, skipped: true, url: null });
   put(s.user, { docs: { type: 'none' } });
   put(s.project, { docs: { type: 'confluence' } });
-  assert.match(publish().warning, /리포트 파일이 없습니다/);
+  assert.match(publish().warning, /리포트 파일이 없다/);
   put(s.project, { docs: { type: 'confluense' } });
   const bad = publish();
   assert.equal(bad.ok, false);
