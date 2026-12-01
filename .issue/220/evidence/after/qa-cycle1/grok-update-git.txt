@@ -1,0 +1,10 @@
+# 로컬 git 사본을 v0.3.14 에서 main 으로 옮겨 grok plugin update 확인 · grok 1.0.97 (945b2101f8a1)
+$ grok plugin install file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/a480897a-2f10-4af6-8cf7-dc2a2c619757/scratchpad/up.2dIO/repo --trust
+Installed 1 plugin(s) from file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/a480897a-2f10-4af6-8cf7-dc2a2c619757/scratchpad/up.2dIO/repo: samsara
+exit=0
+    samsara v0.3.14
+$ git -C <사본> reset --hard origin/main
+$ grok plugin update samsara
+repo-9fa9ad64: updated (b5b4b4e → 02387b5)
+exit=0
+    samsara v0.3.15

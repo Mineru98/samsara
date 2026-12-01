@@ -1,0 +1,32 @@
+# HEAD 65d8acb3f361c9500c4768e17560be879e2c3b23
+$ grep -n merge-candidates README.md docs/migration-0.4.0.md skills/herdr-orch/SKILL.md
+docs/migration-0.4.0.md:67:**herdr-orch merge 후보 판정.** `skills/herdr-orch/scripts/merge-candidates.py` 가 없어졌습니다. 옛 경로를 실행하면 Python 의 `can't open file` 만 나옵니다. 같은 판정은 `issue-merge` 로 옮겨졌고 옵션은 그대로입니다. 읽기만 하는 판정은 `candidates`, 판정과 진행 상태를 `<git-common-dir>/samsara/scheduler/` 에 남기는 판정은 `schedule` 입니다. herdr-orch 는 `schedule` 을 씁니다.
+docs/migration-0.4.0.md:71:python3 skills/herdr-orch/scripts/merge-candidates.py --base <b> --live <N>... --owned <N>... [--merging]
+skills/herdr-orch/SKILL.md:182:0.3.x 의 `python3 scripts/merge-candidates.py` 는 없어졌다. 같은 옵션(`--base`·`--live`·`--owned`·`--merging`)으로 위 `schedule` 을 쓰고, 상태를 남기지 않고 판정만 보려면 `node ../issue-merge/scripts/issue-merge.mjs candidates` 를 쓴다.
+$ node skills/issue-merge/scripts/issue-merge.mjs --help | grep -E "candidates|schedule --base"
+  candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
+  schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+$ node skills/issue-merge/scripts/issue-merge.mjs candidates --base main --owned 220 | head -c 600
+{
+ "base": "main",
+ "rows": [
+  {
+   "kind": "pr",
+   "issue": 355,
+   "pr": 368,
+   "branch": "fix/355-doctor-diagnostics",
+   "head": "816ec2b56ec86e89311f62b1cad1fab7c9dee34d",
+   "verdict": "EXCLUDE",
+   "reasons": [
+    "이 오케스트레이터가 맡은 이슈가 아님",
+    "mergeable=CONFLICTING",
+    "mergeState=DIRTY",
+    "워크트리 HEAD 와 PR head 가 다름(미push 커밋)",
+    "워크트리에 저장 안 된 변경"
+   ],
+   "files": [
+    "docs/architecture/0.4.0/19-error-code-map.md",
+    "hooks/check-cli.mjs",
+    "skills/gh-setup/scripts/gh-env.mjs",
+    "skills/gh-se
+exit=0

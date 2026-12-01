@@ -1,0 +1,8 @@
+# HEAD 9b8ff6e95b73c60c625d55b53817c74b7fb1a5b1
+$ python3 skills/herdr-orch/scripts/merge-candidates.py --base main
+python3: can't open file '/home/mineru/Documents/Github/samsara-issue-220/skills/herdr-orch/scripts/merge-candidates.py': [Errno 2] No such file or directory
+exit=2
+$ grep -c merge-candidates README.md docs/migration-0.4.0.md skills/herdr-orch/SKILL.md
+README.md:0
+docs/migration-0.4.0.md:0
+skills/herdr-orch/SKILL.md:0

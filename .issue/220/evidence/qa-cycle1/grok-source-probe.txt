@@ -1,0 +1,9 @@
+# grok 1.0.97 (945b2101f8a1) · HEAD 9b8ff6e
+== 현재 저장소(.claude-plugin "./") exit=1  Re-run with --force to add it anyway.
+== .grok-plugin "./" exit=1  Re-run with --force to add it anyway.
+   WARN xai_grok_plugin_marketplace::scanner: marketplace index entry 'samsara' has invalid source path: marketplace path is empty
+== .grok-plugin "." exit=1  Re-run with --force to add it anyway.
+   WARN xai_grok_plugin_marketplace::scanner: marketplace index entry 'samsara' has invalid source path: marketplace path must not contain current-directory components
+== .grok-plugin {type:local,path:"."} exit=1  Re-run with --force to add it anyway.
+   WARN xai_grok_plugin_marketplace::scanner: marketplace index entry 'samsara' has invalid source path: marketplace path must not contain current-directory components
+== .grok-plugin url source exit=0  Tip: use /plugins in interactive mode to install plugins from this marketplace.

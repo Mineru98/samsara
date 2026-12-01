@@ -1,0 +1,3 @@
+$ node .issue/220/evidence/after/doc-claims.mjs README.md docs/migration-0.4.0.md skills/*/SKILL.md skills/*/references/*.md
+대조한 주장 547개, 어긋남 0개
+exit=0
