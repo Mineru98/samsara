@@ -21,6 +21,16 @@ const OUTSIDE_DOCS = ['--', '.', ':(exclude)README.md', ':(exclude).issue'];
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const testFiles = (root) => git(root, 'ls-files', '*.test.mjs').split('\n').filter(Boolean);
 
+/** HEAD 가 기본 브랜치에서 갈라진 지점. HEAD 가 기본 브랜치 위에 있으면 null. */
+function defaultBase(root) {
+  const r = spawnSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: root, encoding: 'utf8' });
+  if (r.status !== 0) return null;
+  const ref = r.stdout.trim();
+  const fork = git(root, 'merge-base', 'HEAD', ref);
+  if (fork === git(root, 'rev-parse', 'HEAD')) return null;
+  return { name: ref.replace(/^origin\//, ''), sha: fork.slice(0, 7) };
+}
+
 function measure(root) {
   const files = testFiles(root);
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'platform-table-'));
@@ -42,7 +52,7 @@ function measure(root) {
     try { dist = JSON.parse(vd.stdout); } catch { throw new Error(`verify-distribution 출력을 읽지 못했다(exit ${vd.status}): ${vd.stderr.slice(-500)}`); }
     const by = (s) => dist.results.filter((r) => r.status === s);
     return {
-      sha: git(root, 'rev-parse', '--short=7', 'HEAD'),
+      sha: git(root, 'rev-parse', '--short=7', 'HEAD'), base: defaultBase(root),
       files: files.length, tests: total('tests'), pass: total('pass'), fail: total('fail'), cancelled: total('cancelled'), skipped: total('skipped'), skipReasons, exit: run.status,
       dist: { pass: by('pass').length, fail: by('fail').length, notRun: by('not-run').length, notRunT: [...new Set(by('not-run').flatMap((r) => r.t))] },
     };
@@ -54,7 +64,7 @@ function measure(root) {
 function renderRow(m) {
   const ok = m.exit === 0 && m.fail === 0 && m.cancelled === 0 && m.dist.fail === 0;
   const reasons = [...m.skipReasons].map(([r, n]) => `${r} ${n}건`).join(', ');
-  return `| ${LABEL} · 저장소 검사 | ${ok ? '확인' : '실패'} | 기준 커밋 \`${m.sha}\`. 전체 \`*.test.mjs\` ${m.files}개 파일 ${m.tests}건 중 ${m.pass} 통과, 실패 ${m.fail}${m.cancelled ? `, 취소 ${m.cancelled}` : ''}, skip ${m.skipped}. `
+  return `| ${LABEL} · 저장소 검사 | ${ok ? '확인' : '실패'} | 기준 커밋 \`${m.sha}\`${m.base ? `(${m.base.name} \`${m.base.sha}\` 에 이 브랜치를 얹은 커밋)` : ''}. 전체 \`*.test.mjs\` ${m.files}개 파일 ${m.tests}건 중 ${m.pass} 통과, 실패 ${m.fail}${m.cancelled ? `, 취소 ${m.cancelled}` : ''}, skip ${m.skipped}. `
     + `\`node scripts/verify-distribution.mjs\` 는 pass ${m.dist.pass}, fail ${m.dist.fail}, not-run ${m.dist.notRun}${m.dist.notRunT.length ? `(${m.dist.notRunT.join(' ')})` : ''}.`
     + `${reasons ? ` skip 사유는 ${reasons}` : ''} |`;
 }
