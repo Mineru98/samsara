@@ -348,3 +348,37 @@ test('#355 Journal 디렉터리가 대상 없는 symlink 면 listOperations 가 
   fs.rmSync(dir);
   assert.deepEqual(listOperations(main), [], 'symlink 가 없으면 기록 없음이다');
 });
+
+test('#355 Journal·samsara 폴더에 쓸 수 없으면 기록 명령은 원문 대신 JOURNAL_PERMISSION_DENIED 와 조치로 멈춘다',
+  { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용' }, (t) => {
+    const main = repo();
+    const dir = journalDir(main);
+    const op = begin(main);
+    for (const [target, mode] of [[dir, 0o500], [dir, 0], [path.dirname(dir), 0]]) {
+      fs.chmodSync(target, mode);
+      t.after(() => fs.chmodSync(target, 0o700));
+      for (const write of [() => begin(main), () => transition(op, 'prepared')]) {
+        assert.throws(write, (error) => error instanceof JournalError && error.code === 'JOURNAL_PERMISSION_DENIED'
+          && error.message.includes(target) && error.message.endsWith(' — 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'), `${target} ${mode.toString(8)}`);
+      }
+      fs.chmodSync(target, 0o700);
+    }
+    assert.equal(transition(op, 'prepared').status, 'prepared', '권한을 되돌리면 이어서 기록한다');
+  });
+
+test('#355 기록 파일 하나가 symlink 거나 읽기 불가면 그 파일에 맞는 조치를 안내한다',
+  { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용' }, (t) => {
+    const main = repo();
+    const op = begin(main);
+    const file = path.join(journalDir(main), `${op.operationId}.json`);
+    fs.chmodSync(file, 0);
+    t.after(() => fs.chmodSync(file, 0o600));
+    assert.throws(() => transition(op, 'prepared'), (error) => error.code === 'JOURNAL_PERMISSION_DENIED'
+      && error.suggestedAction === '기록 파일 권한을 되돌린 뒤(chmod u+rw) 다시 실행한다' && error.message.endsWith(error.suggestedAction));
+    fs.chmodSync(file, 0o600);
+    const moved = `${file}.real`;
+    fs.renameSync(file, moved);
+    fs.symlinkSync(moved, file);
+    assert.throws(() => transition(op, 'prepared'), (error) => error.code === 'JOURNAL_UNSAFE_PATH'
+      && error.suggestedAction === '그 기록을 쓰는 작업이 없는지 확인한 뒤 symlink 를 지우고 다시 실행한다');
+  });
