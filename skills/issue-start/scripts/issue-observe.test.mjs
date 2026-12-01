@@ -281,6 +281,42 @@ test('~/.issue 만 링크 루프여도 doctor 는 저장소 lock 을 계속 읽�
       [{ scope: 'global-user-settings', path: path.join(dotIssue, 'locks') }]);
   });
 
+test('저장소 lock 파일이나 lock 폴더가 symlink 여도 doctor 는 그 경로만 LOCK_UNSAFE_PATH 진단으로 남기고 나머지를 진단한다',
+  { skip: process.platform === 'win32' }, (t) => {
+    const f = fixture(t);
+    const lockDir = path.join(f.common, 'samsara', 'locks');
+    mkdirSync(lockDir, { recursive: true });
+    const target = path.join(f.dir, 'elsewhere', 'locks');
+    mkdirSync(target, { recursive: true });
+    writeFileSync(path.join(target, 'issue-902.lock'), JSON.stringify(lockRecord(902, process.pid)));
+    f.writeLock('issue-903.lock', lockRecord(903, 1, { host: 'other-host' }));
+    const link = path.join(lockDir, 'issue-902.lock');
+    symlinkSync(path.join(target, 'issue-902.lock'), link);
+    const caveat = '진행 중인 작업도 중단된 것으로 보일 수 있다';
+
+    const fileCase = f.start(['doctor', '--offline', '--json']);
+    assert.equal(fileCase.code, 0, fileCase.err);
+    const doctor = JSON.parse(fileCase.out);
+    const unsafe = doctor.findings.filter((x) => x.code === 'LOCK_UNSAFE_PATH');
+    assert.deepEqual(unsafe.map((x) => x.observedState), [{ scope: 'repository', path: link }]);
+    assert.ok(unsafe[0].message.startsWith(`symlink 라 읽지 않은 lock 파일: ${link}`) && unsafe[0].message.includes(caveat));
+    assert.ok(doctor.findings.some((x) => x.code === 'LOCK_OWNER_UNKNOWN' && x.message.includes('issue-903.lock')));
+    assert.match(doctor.checks.find((c) => c.name === 'locks').detail, /^lock 파일 1개, 읽지 못한 lock 경로 1개/);
+    assert.deepEqual(doctor.checks.map((c) => c.name), ['node', 'git', 'repository', 'settings', 'journal', 'locks', 'worktrees', 'queue', 'agents', 'tracker']);
+    assert.equal(f.start(['locks']).code, 1);
+
+    rmSync(lockDir, { recursive: true });
+    symlinkSync(target, lockDir);
+    const dirCase = f.start(['doctor', '--offline', '--json']);
+    assert.equal(dirCase.code, 0, dirCase.err);
+    const dirDoctor = JSON.parse(dirCase.out);
+    const dirUnsafe = dirDoctor.findings.filter((x) => x.code === 'LOCK_UNSAFE_PATH');
+    assert.deepEqual(dirUnsafe.map((x) => x.observedState), [{ scope: 'repository', path: lockDir }]);
+    assert.ok(dirUnsafe[0].message.startsWith(`검사하지 못한 lock 폴더: ${lockDir}`) && dirUnsafe[0].message.includes(caveat));
+    assert.equal(dirDoctor.checks.find((c) => c.name === 'locks').status, 'error');
+    assert.equal(f.start(['locks']).code, 1);
+  });
+
 test('agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다', (t) => {
   const f = fixture(t);
   const secret = 'fake-observe-test-value';

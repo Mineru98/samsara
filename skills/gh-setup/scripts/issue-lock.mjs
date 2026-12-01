@@ -218,7 +218,7 @@ export function withLocks(keys, fn, opts = {}) {
  * 남은 lock 파일과 그 소유자 상태. 잡거나 회수하거나 지우지 않는다(#217 doctor).
  * kind: lock(`*.lock`) | claim(`*.lock.reclaim-<token>`, 회수 중) | pending(`*.lock.<token>.tmp`, 대기자의 소유자 기록)
  * reclaimable 은 다음 획득이 회수하는 상태(dead·reused-pid)다. unknown 은 자동으로 회수되지 않는다.
- * onUnsafe 를 주면 lock 폴더가 안전하지 않은 범위는 그 LockError 를 넘기고 건너뛰어 나머지 범위를 계속 읽는다.
+ * onUnsafe(error, scope) 를 주면 안전하지 않은 lock 폴더(그 범위 전체)나 symlink 인 lock 파일(그 파일만)을 넘기고 건너뛰어 나머지를 계속 읽는다.
  */
 export function inspectLocks({ cwd, home, onUnsafe } = {}) {
   const found = [];
@@ -233,7 +233,7 @@ export function inspectLocks({ cwd, home, onUnsafe } = {}) {
     } catch (error) {
       if (error.code === 'ENOENT') continue;
       if (onUnsafe && error.code === 'LOCK_UNSAFE_PATH') {
-        onUnsafe(error);
+        onUnsafe(error, scope);
         continue;
       }
       throw error;
@@ -242,7 +242,16 @@ export function inspectLocks({ cwd, home, onUnsafe } = {}) {
       const kind = name.endsWith('.lock') ? 'lock' : name.includes('.lock.reclaim-') ? 'claim' : /\.lock\..+\.tmp$/.test(name) ? 'pending' : null;
       if (!kind) continue;
       const file = path.join(dir, name);
-      const owner = readRecord(file);
+      let owner;
+      try {
+        owner = readRecord(file);
+      } catch (error) {
+        if (onUnsafe && error.code === 'LOCK_UNSAFE_PATH') {
+          onUnsafe(error, scope);
+          continue;
+        }
+        throw error;
+      }
       if (owner === MISSING) continue;
       const ownerState = judgeOwner(owner);
       const valid = !owner.corrupt;
