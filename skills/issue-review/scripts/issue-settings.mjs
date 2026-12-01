@@ -11,11 +11,10 @@
  *          도중에 죽어도 파일은 이전 내용 또는 새 내용 중 하나다.
  *   스키마  SETTINGS_SCHEMA. 허용되지 않는 값과 credential 은 쓰지 않고, 미지 필드는 경고하고 남긴다.
  */
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { readWorktreeList, withLocks } from './issue-lock.mjs';
+import { readWorktreeList, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
@@ -106,7 +105,7 @@ export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
       updatedAt: new Date().toISOString(),
     };
     assertWritable(file, previous, next);
-    writeFileAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
+    writeSettingsFile(file, `${JSON.stringify(next, null, 2)}\n`);
     return next;
   }, { operation: `settings ${path.basename(path.dirname(file))}/${path.basename(file)}`, ...lockOpts, brief: true });
 }
@@ -293,7 +292,7 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
  */
 export function copySettingsIfAbsent(from, to) {
   parseSettingsFile(from);
-  const tmp = writeTemp(to, fs.readFileSync(from));
+  const tmp = writeTempFile(to, fs.readFileSync(from), { mode: prepareTarget(to) });
   try {
     fs.linkSync(tmp, to);
     return true;
@@ -343,15 +342,9 @@ function isPlainObject(value) {
 }
 
 /** 심볼릭 링크면 링크를 남기고 대상 파일을 바꾼다. 대상이 아직 없어도 같다. */
-function writeFileAtomic(file, text) {
+function writeSettingsFile(file, text) {
   const target = linkTarget(file);
-  const tmp = writeTemp(target, text);
-  try {
-    fs.renameSync(tmp, target);
-  } catch (error) {
-    fs.rmSync(tmp, { force: true });
-    throw error;
-  }
+  writeFileAtomic(target, text, { mode: prepareTarget(target) });
 }
 
 /** 심볼릭 링크를 끝까지 따라간 경로. realpath 와 달리 마지막 대상이 없어도 된다. */
@@ -387,24 +380,11 @@ function realDir(dir) {
   }
 }
 
-/** file 옆에 `.이름.<pid>.<난수>.tmp` 로 쓰고 fsync 한다. 기존 파일 권한을 이어받는다. */
-function writeTemp(file, data) {
-  const dir = path.dirname(file);
-  fs.mkdirSync(dir, { recursive: true });
+/** 쓰기 전 준비. 디렉터리를 만들고 죽은 임시 파일을 지운 뒤, 기존 파일 권한(없으면 0600)을 돌려준다. */
+function prepareTarget(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   removeDeadTemps(file);
-  const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`);
-  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o666;
-  const fd = fs.openSync(tmp, 'wx', mode);
-  try {
-    fs.writeSync(fd, data);
-    fs.fsyncSync(fd);
-  } catch (error) {
-    fs.closeSync(fd);
-    fs.rmSync(tmp, { force: true });
-    throw error;
-  }
-  fs.closeSync(fd);
-  return tmp;
+  return fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o600;
 }
 
 /** 강제 종료된 쓰기가 남긴 임시 파일. 이름의 pid 가 살아 있지 않을 때만 지운다. */

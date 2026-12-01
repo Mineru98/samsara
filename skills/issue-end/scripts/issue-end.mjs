@@ -50,6 +50,8 @@ import {
   PHASE_API_VERSION,
   PHASE_CONTRACT_ID,
   canonicalJsonBytes,
+  exactKeys,
+  isRecord,
   parseCanonicalJson,
   phaseApprovalId,
   validatePhaseEnvelope,
@@ -417,16 +419,8 @@ const ISSUE_END_PHASE_IDS = new Set([
   'issue-end.handback',
 ]);
 
-const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-
 function requireExactKeys(value, keys, label) {
-  if (!isRecord(value)) throw new Error(`${label} must be an object`);
-  const actual = Object.keys(value).sort();
-  const expected = [...keys].sort();
-  if (actual.length !== expected.length
-    || actual.some((key, index) => key !== expected[index])) {
-    throw new Error(`${label} must contain exactly: ${expected.join(', ')}`);
-  }
+  exactKeys(value, keys, label, { report: (_, message) => { throw new Error(message); } });
 }
 
 function requireBoolean(value, label) {

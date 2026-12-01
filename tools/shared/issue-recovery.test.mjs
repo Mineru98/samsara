@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { beginOperation, readOperation, transition } from './issue-journal.mjs';
 import {
-  CLASSIFICATIONS, classifyWorktreeCleanup, classifyWorktreeCreate, createCheckpoint, readCheckpoint,
+  CLASSIFICATIONS, classifyWorktreeCleanup, classifyWorktreeCreate,
   reconcileSettingsUpdate, reconcileWorktreeCleanup, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
 
@@ -162,32 +162,6 @@ test('설정 갱신은 이미 반영됐는지, 반영되지 않았는지, 읽을
   assert.equal(broken.retryable, false);
   writeFileSync(file, '[]');
   assert.equal(reconcileSettingsUpdate(file, expected).classification, 'unknown-state');
-});
-
-test('checkpoint ref 는 덮어쓰지 않고, git push 와 push --all 로 나가지 않으며 --mirror 로는 나간다', (t) => {
-  const { dir, root, g } = repo(t);
-  const head = g(root, 'rev-parse', 'HEAD');
-  const ref = createCheckpoint(root, { issueId: 9, operationId: 'op-1', sha: head });
-  assert.equal(ref, 'refs/samsara/checkpoints/9/op-1');
-  assert.equal(readCheckpoint(root, { issueId: 9, operationId: 'op-1' }), head);
-  assert.equal(readCheckpoint(root, { issueId: 9, operationId: 'none' }), null);
-  assert.throws(() => createCheckpoint(root, { issueId: 9, operationId: 'op-1', sha: head }), /checkpoint/);
-  assert.throws(() => createCheckpoint(root, { issueId: 9, operationId: 'bad..name', sha: head }), /올바르지/);
-
-  const remoteRefs = (args) => {
-    const remote = path.join(dir, `${args.join('')}.git`);
-    g(dir, 'init', '-q', '--bare', remote);
-    g(root, 'remote', 'remove', 'origin');
-    g(root, 'remote', 'add', 'origin', remote);
-    g(root, 'fetch', '-q', 'origin');
-    if (args.length === 1) g(root, 'push', '-q', '-u', 'origin', 'main');
-    g(root, ...args);
-    return g(remote, 'for-each-ref', '--format=%(refname)', 'refs/samsara/');
-  };
-  g(root, 'remote', 'add', 'origin', path.join(dir, 'none.git'));
-  assert.equal(remoteRefs(['push']), '');
-  assert.equal(remoteRefs(['push', '--all']), '');
-  assert.equal(remoteRefs(['push', '--mirror']), ref);
 });
 
 test('interrupted·recovery-required 에서 출발해도 전이표 안에서만 닫는다', (t) => {

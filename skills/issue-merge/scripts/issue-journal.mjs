@@ -20,7 +20,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { repoIdentity } from './issue-lock.mjs';
+import { repoIdentity, repositoryId, writeFileAtomic } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 
 export const SCHEMA_VERSION = 1;
@@ -80,7 +80,7 @@ export function beginOperation({ cwd, ...fields }) {
     operationId: `${now.replace(/[-:.]/g, '')}-${randomUUID().slice(0, 8)}`,
     idempotencyKey: fields.idempotencyKey,
     operationType: fields.operationType,
-    repositoryId: createHash('sha256').update(gitCommonDir).digest('hex').slice(0, 16),
+    repositoryId: repositoryId(gitCommonDir),
     gitCommonDir,
     issueId: fields.issueId ?? null,
     provider: fields.provider ?? null,
@@ -155,21 +155,7 @@ function commit(dir, record) {
   const sealed = { ...record, errorSummary: redact(record.errorSummary), observedState: redact(record.observedState) };
   const body = JSON.stringify(sealed);
   const text = `${JSON.stringify({ ...sealed, checksum: digest(body) })}\n`;
-  const temp = path.join(dir, `.${record.operationId}.${randomUUID()}.tmp`);
-  const fd = fs.openSync(temp, 'wx', 0o600);
-  try {
-    fs.writeSync(fd, text);
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-  try {
-    fs.renameSync(temp, path.join(dir, `${record.operationId}.json`));
-  } catch (error) {
-    fs.rmSync(temp, { force: true });
-    throw error;
-  }
-  syncDir(dir);
+  writeFileAtomic(path.join(dir, `${record.operationId}.json`), text);
   track(sealed);
   return sealed;
 }
@@ -207,18 +193,6 @@ function readFile(file) {
 
 function digest(text) {
   return createHash('sha256').update(text).digest('hex');
-}
-
-function syncDir(dir) {
-  let fd;
-  try {
-    fd = fs.openSync(dir, 'r');
-    fs.fsyncSync(fd);
-  } catch {
-    // 디렉터리 fsync 를 지원하지 않는 플랫폼(Windows)에서는 rename 의 원자성까지만 보장한다.
-  } finally {
-    if (fd !== undefined) fs.closeSync(fd);
-  }
 }
 
 /* ------------------------------------------------------------------ 위치·권한 */

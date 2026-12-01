@@ -15,18 +15,18 @@
  * 신뢰 경계: 키는 같은 OS 사용자면 읽을 수 있다. MAC 은 레코드가 approve 를 거쳐 만들어졌고 이후 고쳐지지
  * 않았다는 것만 보장한다. 사람이 실제로 승인했는지는 증명하지 못한다. 그 보장은 서버 측 보호의 몫이다.
  */
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { currentBranch, fail, git, inferIssue, resolveSetting, run } from './issue-common.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
-import { repoIdentity, withLocks } from './issue-lock.mjs';
+import { repoIdentity, repositoryId, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { revalidateFor, reviewState } from './issue-history.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
-import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, phaseApprovalId } from './issue-phase-contract.mjs';
+import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, hasExactKeys, phaseApprovalId } from './issue-phase-contract.mjs';
 import { gitHost } from './issue-tracker.mjs';
 import { nativeGitProvider, providerFor, selectProvider } from './worktree-provider.mjs';
 
@@ -104,10 +104,6 @@ function samsaraDir(root) {
   return path.join(repoIdentity(root), 'samsara');
 }
 
-function repositoryId(root) {
-  return createHash('sha256').update(repoIdentity(root)).digest('hex').slice(0, 16);
-}
-
 function signingKey(root, { create }) {
   const file = path.join(samsaraDir(root), 'approval.key');
   if (!fs.existsSync(file)) {
@@ -128,9 +124,7 @@ function writeRecord(root, record) {
   const dir = path.join(samsaraDir(root), 'approvals');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, `${record.approvalId.split(':').at(-1)}.json`);
-  const temp = path.join(dir, `.${randomUUID()}.tmp`);
-  fs.writeFileSync(temp, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
-  fs.renameSync(temp, file);
+  writeFileAtomic(file, `${JSON.stringify(record, null, 2)}\n`);
   return file;
 }
 
@@ -146,14 +140,11 @@ function readRecords(root) {
   });
 }
 
-const sameKeys = (value, keys) => value !== null && typeof value === 'object' && !Array.isArray(value)
-  && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
-
 /** 레코드를 쓸 수 없는 이유. 쓸 수 있으면 null. */
 function recordDefect(record, key, repoId, now) {
-  if (!sameKeys(record, RECORD_KEYS) || record.schemaVersion !== SCHEMA_VERSION) return 'malformed';
+  if (!hasExactKeys(record, RECORD_KEYS) || record.schemaVersion !== SCHEMA_VERSION) return 'malformed';
   const spec = APPROVAL_BY_EFFECT[record.effect?.type];
-  if (!spec || !Array.isArray(record.targets) || !record.targets.every((t) => sameKeys(t, spec.target))) return 'malformed';
+  if (!spec || !Array.isArray(record.targets) || !record.targets.every((t) => hasExactKeys(t, spec.target))) return 'malformed';
   if (typeof record.mac !== 'string' || !/^[0-9a-f]{64}$/.test(record.mac) || !key) return 'signature-invalid';
   const { mac, ...body } = record;
   if (!timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(sign(key, body), 'hex'))) return 'signature-invalid';
@@ -168,7 +159,7 @@ function recordDefect(record, key, repoId, now) {
  */
 export function findApproval(root, operation, match) {
   const key = signingKey(root, { create: false });
-  const repoId = repositoryId(root);
+  const repoId = repositoryId(repoIdentity(root));
   const now = Date.now();
   const rejected = [];
   let found = null;
@@ -207,7 +198,7 @@ function recordApproval(root, kind, targets) {
   pruneExpired(root, Date.now());
   const key = signingKey(root, { create: true });
   const approvedAt = new Date();
-  const repoId = repositoryId(root);
+  const repoId = repositoryId(repoIdentity(root));
   const effect = { classification: 'approval-required', type: spec.effectType };
   const body = {
     schemaVersion: SCHEMA_VERSION,

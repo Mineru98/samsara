@@ -22,7 +22,7 @@ import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { git, listWorktrees, resolveSetting, WORKSPACE_DIR } from './issue-common.mjs';
-import { repoIdentity, withLocks } from './issue-lock.mjs';
+import { repoIdentity, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 
 export const ENVIRONMENT_VERSION = 1;
@@ -120,9 +120,7 @@ export function readApprovals(cwd) {
 
 function writeJsonAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  writeFileAtomic(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 function updateApprovals(cwd, apply) {
@@ -167,29 +165,6 @@ const approvalFor = (approvals, hook) => approvals.hooks.find((a) => a.type === 
   && a.name === hook.name && a.commandSha256 === hook.commandSha256 && validTimeout(a.timeoutMs));
 
 /* -------------------------------------------------------------- hook runner */
-
-const SECRET_PATTERNS = [
-  /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})/g,
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
-  /\bxox[abposr]-[A-Za-z0-9-]{10,}/g,
-  /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/g,
-  /\bAIza[0-9A-Za-z_-]{35}/g,
-  /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
-];
-const SECRET_ENV_NAME = /(token|secret|passw(?:or)?d|api[-_]?key|credential|private[-_]?key|auth)/i;
-
-/** 로그에 남기기 전에 알려진 토큰 형식과 비밀스러운 이름의 환경변수 값을 가린다. */
-export function redactSecrets(text, env = process.env) {
-  let out = String(text);
-  const values = Object.entries(env)
-    .filter(([name, value]) => SECRET_ENV_NAME.test(name) && typeof value === 'string' && value.length >= 8)
-    .map(([, value]) => value)
-    .sort((a, b) => b.length - a.length);
-  for (const value of values) out = out.split(value).join('[REDACTED]');
-  for (const re of SECRET_PATTERNS) out = out.replace(re, '[REDACTED]');
-  return redact(out);
-}
 
 const groupAlive = (pgid) => {
   try {
@@ -265,7 +240,7 @@ export async function runHookCommand(command, { cwd, env, timeoutMs, logFile, gr
   child.stdout.destroy();
   child.stderr.destroy();
   const durationMs = Date.now() - started;
-  fs.writeFileSync(logFile, `${redactSecrets(Buffer.concat(chunks).toString('utf8'), env)}`
+  fs.writeFileSync(logFile, `${redact(Buffer.concat(chunks).toString('utf8'), env)}`
     + `\n[samsara] exit=${exitCode ?? '-'} reason=${reason ?? 'ok'} durationMs=${durationMs}\n`);
   return { ok: reason === null, reason, exitCode, durationMs };
 }
@@ -502,7 +477,7 @@ export async function setupEnvironment({ worktree, issue, source, settings, env 
   try {
     return await prepare();
   } catch (error) {
-    return finish('SETUP_ERROR', { errorSummary: redactSecrets(error.message, env) });
+    return finish('SETUP_ERROR', { errorSummary: redact(error.message, env) });
   }
 
   async function prepare() {

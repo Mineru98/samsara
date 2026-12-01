@@ -1,6 +1,6 @@
 // !!! SHARED MODULE — edit tools/shared/issue-recovery.mjs only !!!
 /**
- * issue-recovery.mjs — 중단된 작업의 상태 재조정과 최소 복구 (설계 12.6~12.9, ADR-005, ADR-017).
+ * issue-recovery.mjs — 중단된 작업의 상태 재조정과 최소 복구 (설계 12.7~12.9, ADR-005).
  *
  * Journal 은 무엇을 하려다 멈췄는지만 알려 준다. 판정은 실제 상태로 한다.
  * 작업 종류마다 처리기가 관측 → 분류를 맡고, 범용 rollback 은 두지 않는다.
@@ -259,31 +259,4 @@ export function settleOperation(record, result) {
     });
   }
   return record;
-}
-
-/* ------------------------------------------------------------------ checkpoint (12.6) */
-
-/**
- * refs/samsara/checkpoints/<issue>/<operation>. refs/heads·refs/tags 밖이라 `git push`·`git push --all`·`--tags` 로
- * 나가지 않는다. `git push --mirror` 는 refs/* 를 모두 보내므로 이 ref 도 전송한다(ADR-017).
- * 커밋을 가리키는 ref 일 뿐이다. 미커밋 변경·untracked·ignored 파일은 담지 않는다.
- */
-export function checkpointRef(issueId, operationId) {
-  const ref = `refs/samsara/checkpoints/${issueId}/${operationId}`;
-  if (git(['check-ref-format', ref]).code !== 0) throw new Error(`checkpoint ref 이름이 올바르지 않다: ${ref}`);
-  return ref;
-}
-
-/** 이미 있으면 덮지 않고 실패한다. 만든 ref 이름을 돌려준다. */
-export function createCheckpoint(cwd, { issueId, operationId, sha }) {
-  const ref = checkpointRef(issueId, operationId);
-  const r = git(['update-ref', '--no-deref', ref, sha, ''], { cwd });
-  if (r.code !== 0) throw new Error(`checkpoint 를 만들지 못했다(${ref}): ${r.err}`);
-  return ref;
-}
-
-/** 없으면 null. */
-export function readCheckpoint(cwd, { issueId, operationId }) {
-  const r = git(['rev-parse', '--verify', '--quiet', `${checkpointRef(issueId, operationId)}^{commit}`], { cwd });
-  return r.code === 0 ? r.out : null;
 }
