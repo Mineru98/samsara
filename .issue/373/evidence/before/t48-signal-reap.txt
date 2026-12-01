@@ -1,0 +1,6 @@
+plain run1: ℹ pass 1 ℹ fail 0 
+plain run2: ℹ pass 0 ℹ fail 1   AssertionError [ERR_ASSERTION]: hook 프로세스가 남지 않았다 
+plain run3: ℹ pass 1 ℹ fail 0 
+subreaper run1: ℹ pass 0 ℹ fail 1   AssertionError [ERR_ASSERTION]: hook 프로세스가 남지 않았다 
+subreaper run2: ℹ pass 0 ℹ fail 1   AssertionError [ERR_ASSERTION]: hook 프로세스가 남지 않았다 
+subreaper run3: ℹ pass 0 ℹ fail 1   AssertionError [ERR_ASSERTION]: hook 프로세스가 남지 않았다 

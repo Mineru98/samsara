@@ -1,0 +1,58 @@
+## T52 two linked worktrees same repository scope
+ERR LOCK_TIMEOUT LOCK_TIMEOUT: repository (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/fg/sbx/lj/work/.git/samsara/locks/repository.lock)
+second exit=3
+ACQUIRED pid=572109
+RELEASED
+## T69 different clone not blocked
+ACQUIRED pid=574478
+RELEASED
+clone exit=0
+## same issue id blocks, different id not
+ERR LOCK_TIMEOUT LOCK_TIMEOUT: issue 41 (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/fg/sbx/lj/work/.git/samsara/locks/issue-41.lock)
+same id exit=3
+ACQUIRED pid=576637
+RELEASED
+other id exit=0
+## T27 kill -9 owner then reclaim
+ACQUIRED pid=578177
+RELEASED
+after kill exit=0
+## T28 live owner not stolen
+ERR LOCK_TIMEOUT LOCK_TIMEOUT: repository (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/fg/sbx/lj/work/.git/samsara/locks/repository.lock)
+live exit=3
+## T53b owner dead, child holding SAMSARA_LOCK_OWNERS alive
+PARENT pid=586179 child=586539
+ACQUIRED pid=587153
+RELEASED
+child-alive exit=0
+ACQUIRED pid=602009
+RELEASED
+after child done exit=0
+## #289 async same-process, stale claim/tmp
+nested same key: LOCK_ORDER_VIOLATION
+async second: LOCK_HELD_IN_PROCESS after 107 ms
+first result A
+inspect before: [["claim",null],["pending",null]]
+acquire with stale claim/tmp around: OK
+files after: 
+## journal state machine
+begin requested
+-> completed REJECT JOURNAL_INVALID_TRANSITION
+-> running REJECT JOURNAL_INVALID_TRANSITION
+-> prepared OK prepared
+-> failed OK failed
+"token [REDACTED] and Bearer [REDACTED] in /tmp/claude-1000/-home-mineru-Documents-Github-samsara/c4534629-6fd2-4c96-811a-70ca2b2921fa/scratchpad/sbx/jn/home/.config password=hunter2"
+-> running REJECT JOURNAL_INVALID_TRANSITION
+list 1
+## journal truncation -> operations/doctor
+unreadable: [{'file': '20261201T140532563Z-8d1cb2bf.json', 'error': 'JOURNAL_CORRUPT'}]
+[error] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 1개
+✗ JOURNAL_CORRUPT  Journal 파일을 읽지 못했다: 20261201T140532563Z-8d1cb2bf.json
+## kill -9 loops journal & settings (25x each)
+journal unparsable (excl. truncated fixture)=1 total=40
+settings valid json
+total 188
+drwx------ 2 mineru mineru 4096 Dec  1 23:05 .
+drwx------ 4 mineru mineru 4096 Dec  1 23:05 ..
+700 .git/samsara
+700 .git/samsara/journal

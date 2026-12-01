@@ -1,0 +1,22 @@
+(시도 17 회째. 앞선 16회는 무작위 SIGKILL 이 0바이트 .tmp 를 만들지 않음)
+#### E. 쓰기 중 kill: 임시파일 잔존과 본 파일 무결성(40회 무작위 시점 SIGKILL)
+손상 횟수=0
+.git/samsara/locks:
+drwx------ 2 mineru mineru 4096 Dec  1 23:04 .
+drwx------ 3 mineru mineru 4096 Dec  1 23:04 ..
+-rw------- 1 mineru mineru  267 Dec  1 23:04 git-admin.lock
+-rw------- 1 mineru mineru  267 Dec  1 23:04 git-admin.lock.39ae7637-76fc-433e-9dc5-d8d4429a7508.tmp
+-rw------- 1 mineru mineru  267 Dec  1 23:04 git-admin.lock.cdc54b65-fddd-418f-a738-ca903073a6aa.tmp
+-rw------- 1 mineru mineru    0 Dec  1 23:04 git-admin.lock.ea63203f-a7d9-498a-b24e-44c257cda417.tmp
+
+.issue:
+== s07 직후 .tmp (크기 바이트)
+0 git-admin.lock.ea63203f-a7d9-498a-b24e-44c257cda417.tmp
+== 0바이트 .tmp 개수: 1
+== tmp 를 2분 전으로 당긴 뒤 git-admin 을 한 번 잡고 푼다
+acquired+released
+== 남은 .tmp
+(개수 0)
+== locks --json 의 pending/unknown
+[]
+pending/unknown=0
