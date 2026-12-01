@@ -1,0 +1,18 @@
+wt v0.83.0
+--- 사용자가 둔 값
+worktrunk.history mine
+worktrunk.history-path /somewhere
+--- wt switch --create 뒤
+worktrunk.hints.worktree-path 1
+worktrunk.history main
+worktrunk.history-path /tmp/tmp.8UUiNiZsQR/r
+--- wt list 뒤
+worktrunk.default-branch main
+worktrunk.hints.worktree-path 1
+worktrunk.history main
+worktrunk.history-path /tmp/tmp.8UUiNiZsQR/r
+--- wt remove 뒤
+worktrunk.default-branch main
+worktrunk.hints.worktree-path 1
+worktrunk.history main
+worktrunk.history-path /tmp/tmp.8UUiNiZsQR/r

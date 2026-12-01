@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "issue": 218,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a3006143560b14597bdd2b58a2d2d98a51cb0059",
+  "reviewedSha": "ff31981f07b2af2c28d0fb501778c00557f979d3",
+  "coverage": {
+    "total_files": 28,
+    "reviewed_files": 1,
+    "skipped_files": [
+      {
+        "path": "docs/architecture/0.4.0/benchmark/2026-12-01-run1.json",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "docs/architecture/0.4.0/benchmark/2026-12-01-run2.json",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "scripts/benchmark-worktree.test.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/worktree-provider.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.test.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "tools/shared/issue-lock.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "tools/shared/issue-lock.test.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "tools/shared/issue-settings.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      },
+      {
+        "path": "tools/shared/worktree-provider.mjs",
+        "reason": "00db2a0 에서 리뷰한 뒤 변경 없음"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 318,
+      "end_line": 321,
+      "category": "other",
+      "severity": "low",
+      "content": "생성 실패 시 discover-1·remove 에도 실패 표본을 넣어 시도 수가 10회로 맞춰졌다(이전 리뷰 (a) 해소). 다만 이 표본은 조회·제거 자체의 실패가 아니라 생성 실패라서, 생성이 한쪽 provider 에서만 실패하면 discover-1·remove 의 failureRate 가 달라지고 verdict() 가 시간 비교 전에 'native-fewer-failures'/'worktrunk-fewer-failures' 로 판정한다. 실제로 조회·제거가 실패한 적 없는 항목도 실패율 판정이 붙을 수 있다. 사유 문자열('생성 실패로 측정하지 못했다: …')이 failures 에 남아 추적은 되므로 낮음으로 둔다. 보고서에서 이런 표본을 '측정 불가'로 따로 세거나, 판정 시 원인을 표기하는 것을 고려할 만하다. 두 회차 raw 데이터에는 생성 실패가 없어 현재 결과에는 영향이 없다."
+    },
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 324,
+      "end_line": 361,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "지표 키가 워크트리 수를 일관되게 세지 않는다. discover-1(324행)은 만든 워크트리 1개만 기대하지만 라벨은 '워크트리 2개'(548행, main 포함)이고, discover-${width + 1}(361행)은 main 을 포함한 수(11)를 키에 쓴다. 키 숫자가 한쪽은 main 제외, 한쪽은 main 포함이라 discover-1 과 discover-11 을 나란히 읽으면 오해할 수 있다. 이전 리뷰에서 의도적으로 남긴 항목이며 ff31981 에서도 그대로다."
+    }
+  ]
+}

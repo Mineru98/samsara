@@ -1,0 +1,12 @@
+✔ [native] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5) (157.409085ms)
+✖ [worktrunk(scripted)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5) (219.69419ms)
+✖ [worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5) (260.684015ms)
+✖ failing tests:
+✖ [worktrunk(scripted)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5) (219.69419ms)
+  + actual - expected
+    actual: 'worktrunk.history main\nworktrunk.history-path /elsewhere\nworktrunk.history-path /elsewhere-2\nworktrunk.default-branch main\nworktrunk.hints.worktree-path 1',
+    expected: 'worktrunk.history mine\nworktrunk.history-path /elsewhere\nworktrunk.history-path /elsewhere-2',
+✖ [worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5) (260.684015ms)
+  + actual - expected
+    actual: 'worktrunk.history main\nworktrunk.history-path /elsewhere\nworktrunk.history-path /elsewhere-2\nworktrunk.default-branch main\nworktrunk.hints.worktree-path 1',
+    expected: 'worktrunk.history mine\nworktrunk.history-path /elsewhere\nworktrunk.history-path /elsewhere-2',

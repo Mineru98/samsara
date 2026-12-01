@@ -1,0 +1,27 @@
+2026-12-01-run1.json create native-faster -> native-faster same
+2026-12-01-run1.json discover-1 native-faster -> native-faster same
+2026-12-01-run1.json remove native-faster -> native-faster same
+2026-12-01-run1.json raw-add native-faster -> native-faster same
+2026-12-01-run1.json parallel-create native-faster -> native-faster same
+2026-12-01-run1.json parallel-create-process no-clear-difference -> no-clear-difference same
+2026-12-01-run1.json discover-11 native-faster -> native-faster same
+2026-12-01-run1.json parallel-remove native-faster -> native-faster same
+2026-12-01-run1.json env-setup-cold no-clear-difference -> no-clear-difference same
+2026-12-01-run1.json env-setup-warm no-clear-difference -> no-clear-difference same
+2026-12-01-run1.json preflight-clean no-clear-difference -> no-clear-difference same
+2026-12-01-run1.json preflight-conflict no-clear-difference -> no-clear-difference same
+2026-12-01-run1.json recovery no-clear-difference -> no-clear-difference same
+2026-12-01-run2.json create native-faster -> native-faster same
+2026-12-01-run2.json discover-1 native-faster -> native-faster same
+2026-12-01-run2.json remove no-clear-difference -> no-clear-difference same
+2026-12-01-run2.json raw-add no-clear-difference -> no-clear-difference same
+2026-12-01-run2.json parallel-create native-faster -> native-faster same
+2026-12-01-run2.json parallel-create-process no-clear-difference -> no-clear-difference same
+2026-12-01-run2.json discover-11 native-faster -> native-faster same
+2026-12-01-run2.json parallel-remove native-faster -> native-faster same
+2026-12-01-run2.json env-setup-cold no-clear-difference -> no-clear-difference same
+2026-12-01-run2.json env-setup-warm no-clear-difference -> no-clear-difference same
+2026-12-01-run2.json preflight-clean no-clear-difference -> no-clear-difference same
+2026-12-01-run2.json preflight-conflict no-clear-difference -> no-clear-difference same
+2026-12-01-run2.json recovery no-clear-difference -> no-clear-difference same
+different=0
