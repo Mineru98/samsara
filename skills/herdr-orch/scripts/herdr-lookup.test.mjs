@@ -72,7 +72,7 @@ test('end-tab.sh 는 agent read 가 실패하면 키를 보내지 않고 원인�
   assert.doesNotMatch(r.calls, /send-keys|wait-output/);
 });
 
-for (const value of ['abc', '15x', '-1', '0']) {
+for (const value of ['abc', '15x', '-1', '0', '18446744073709551617']) {
   test(`watch.sh --interval ${value} 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다`, (t) => {
     const r = run(t, 'watch.sh', ['--interval', value, 'x'], WORKING_STUB);
     assert.equal(r.status, 2);

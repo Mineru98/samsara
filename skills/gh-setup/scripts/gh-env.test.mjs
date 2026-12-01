@@ -590,4 +590,16 @@ for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env
     assert.equal(ok.status, 0, ok.stderr);
     assert.match(ok.stdout, /대상: fedora \/ .* \/ 다운로더 wget/);
   });
+
+  test(`#356 ${runtime}: 받은 값을 되돌려 보여 줄 때 토큰 모양 값은 한글 바로 뒤에 있어도 가린다`, { skip: !cmd && 'python 없음' }, (t) => {
+    const s = sandbox(t);
+    const token = ['ghp', `QAsecret${'x'.repeat(30)}`].join('_');
+    for (const args of [['plan', '--distro', token], ['plan', '--distro', `한${token}`], ['config', 'set', token, 'a'], ['plan', '--os', token]]) {
+      const r = spawnSync(cmd[0], [...cmd.slice(1), ...args], { env: s.env, encoding: 'utf8' });
+      const label = args.join(' ').replace(token, '<token>');
+      assert.notEqual(r.status, 0, label);
+      assert.ok(!(r.stdout + r.stderr).includes(token), `${label}: ${r.stderr}`);
+      assert.match(r.stderr, /\[REDACTED\]/, label);
+    }
+  });
 }

@@ -59,7 +59,7 @@ DISTROS = ("ubuntu", "debian", "fedora", "arch", "alpine", "opensuse")
 DOWNLOADERS = ("curl", "wget")
 # issue-redact.mjs 와 같은 규칙. 받은 값을 오류에 되돌려 보여 줄 때 토큰 모양 값은 가린다.
 _SENSITIVE_ENV = re.compile(r"token|secret|passw(?:or)?d|api[-_]?key|credential|private[-_]?key|auth(?!or(?:_|$))", re.I)
-_TOKEN_PATTERNS = [re.compile(p, f) for p, f in (
+_TOKEN_PATTERNS = [re.compile(p, f | re.ASCII) for p, f in (
     (r"\bgh[pousr]_[A-Za-z0-9]{20,}", 0),
     (r"\bgithub_pat_[A-Za-z0-9_]{20,}", 0),
     (r"\bxox[abposr]-[A-Za-z0-9-]{10,}", 0),
@@ -896,7 +896,7 @@ def cmd_config(action, key, value):
     if action != "set" or not key or value is None:
         usage(2, "config get [key] 또는 config set <key> <value> 로 쓴다")
     if key not in LIST_KEYS:
-        sys.stderr.write("✗ config set 은 gh-setup 이 쓰는 배열 설정(%s)만 바꾼다: %s\n" % (", ".join(LIST_KEYS), key))
+        sys.stderr.write("✗ config set 은 gh-setup 이 쓰는 배열 설정(%s)만 바꾼다: %s\n" % (", ".join(LIST_KEYS), redact(key)))
         sys.stderr.write("  issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.\n")
         sys.exit(2)
     items = [v.strip() for v in value.split(",") if v.strip()]

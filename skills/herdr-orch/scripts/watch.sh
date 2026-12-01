@@ -5,7 +5,7 @@ set -u
 INTERVAL=15
 usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: watch.sh [--interval 15] <agent-name>..." "  agent 가 blocked·idle·done 이 되거나 사라질 때까지 INTERVAL 초마다 확인한다." >&2; exit 2; }
 case "${1:-}" in --interval) [ $# -ge 2 ] || usage; INTERVAL=$2; shift 2;; esac
-[[ $INTERVAL =~ ^[0-9]+$ ]] && [ $((10#$INTERVAL)) -ge 1 ] || usage "--interval 은 1 이상의 정수(초)다: $INTERVAL"
+[[ $INTERVAL =~ ^[0-9]{1,6}$ ]] && [ $((10#$INTERVAL)) -ge 1 ] || usage "--interval 은 1 이상의 정수(초)다: $INTERVAL"
 [ $# -ge 1 ] || usage
 for a in "$@"; do case "$a" in -*) usage;; esac; done
 while :; do
