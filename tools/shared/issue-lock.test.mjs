@@ -180,6 +180,15 @@ describe('repository identity', () => {
       path.join(home, '.issue', 'locks', 'global-user-settings.lock'),
     );
   });
+
+  test('issue lock id beyond the safe integer range or in non-decimal form is rejected', () => {
+    const { main } = repoWithWorktree('unsafe-id');
+    for (const id of ['99999999999999999999', '9007199254740992', '1e3', '0x10', ' 7', '0', 'abc']) {
+      assert.throws(() => lockPath({ scope: 'issue', id }, { cwd: main }), /양의 정수/, id);
+    }
+    assert.equal(lockPath({ scope: 'issue', id: '9007199254740991' }, { cwd: main }),
+      path.join(main, '.git', 'samsara', 'locks', 'issue-9007199254740991.lock'));
+  });
 });
 
 describe('T52 same repository through linked worktrees', () => {

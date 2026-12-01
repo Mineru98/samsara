@@ -257,11 +257,13 @@ function cmdBaseTree(args) {
 
 /* --------------------------------------------------------------- plan-dir */
 
-function cmdPlanDir(numbers) {
+function cmdPlanDir(raws) {
   const root = repoRoot();
-  if (!numbers.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
-  setTerminalTitle(`merge ${numbers.map((number) => `#${Number(number)}`).join(' ')}`);
-  const name = numbers.map(Number).sort((a, b) => a - b).join('-');
+  if (!raws.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
+  const numbers = raws.map(parseIssueNumber);
+  if (numbers.includes(null)) fail(`plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: ${raws.join(' ')}`);
+  setTerminalTitle(`merge ${numbers.map((number) => `#${number}`).join(' ')}`);
+  const name = [...numbers].sort((a, b) => a - b).join('-');
   const dir = path.join(root, WORKSPACE_DIR, 'merge', name);
   mkdirSync(dir, { recursive: true });
   console.log(JSON.stringify({
@@ -269,7 +271,7 @@ function cmdPlanDir(numbers) {
     rel: path.relative(root, dir).split(path.sep).join('/'),
     planFile: path.join(dir, 'plan.md'),
     reviewFile: path.join(dir, 'review.md'),
-    issues: numbers.map(Number),
+    issues: numbers,
     note: '.issue/merge/** 는 무시되는 경로입니다. 계획 문서는 커밋되지 않습니다.',
   }, null, 2));
 }
@@ -827,6 +829,7 @@ const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔습니다. verify
 
 function cmdMerge(args) {
   if (!args.pr) fail('--pr <번호> 가 필요합니다.');
+  if (!/^[1-9]\d{0,9}$/.test(args.pr)) fail(`PR 번호가 아닙니다: ${args.pr}`);
   // 검사·승인한 head 로만 merge 한다. 그 사이 push 된 커밋이 승인 없이 들어가지 않게 한다.
   if (!args.head || typeof args.head !== 'string') fail('--head <검사한 head sha> 가 필요합니다.');
   const root = repoRoot();
@@ -1053,8 +1056,10 @@ function cmdClose(args) {
 /* -------------------------------------------------------------- unblocked */
 
 function cmdUnblocked(args) {
-  const number = args.issue ?? args._[0];
-  if (!number) fail('--issue <번호> 가 필요합니다.');
+  const raw = args.issue ?? args._[0];
+  if (!raw) fail('--issue <번호> 가 필요합니다.');
+  const number = parseIssueNumber(raw);
+  if (!number) fail(`이슈 번호가 아닙니다: ${raw}`);
   const result = unblockedSuccessors(createTracker(repoRoot()), number);
   console.log(JSON.stringify(result, null, 2));
   if (!result.ok) process.exit(2);
@@ -1445,6 +1450,11 @@ if (ALLOWED_OPTIONS[sub]) {
   const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
   if (unknown.length) {
     console.error(`✗ ${sub} 가 받지 않는 옵션입니다: ${unknown.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
+    process.exit(1);
+  }
+  const empty = Object.keys(args).filter((k) => args[k] === undefined);
+  if (empty.length) {
+    console.error(`✗ ${sub} 옵션에 값이 없습니다: ${empty.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
     process.exit(1);
   }
 }

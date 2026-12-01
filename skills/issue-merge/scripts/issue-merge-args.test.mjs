@@ -138,3 +138,38 @@ test('허용된 옵션만 쓰면 merge 는 그대로 실행된다', () => {
     t.cleanup();
   }
 });
+
+test('번호가 아닌 이슈·PR 번호는 gh 를 부르기 전에 거부한다', () => {
+  const t = setup();
+  try {
+    for (const v of ['abc', '7;id', '../7', '', '1.5']) {
+      for (const args of [
+        ['status', v, 'open'],
+        ['unblocked', '--issue', v],
+        ['merge', '--pr', v, '--head', 'x'],
+        ['plan-dir', '5', v],
+      ]) {
+        const r = t.runCli(...args);
+        assert.notEqual(r.code, 0, JSON.stringify(args));
+        assert.deepEqual(r.calls, [], JSON.stringify(args));
+      }
+    }
+    assert.equal(existsSync(path.join(t.repo, '.issue/merge')), false);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('값 없는 close --integration·ci --set 은 사용법 오류로 끝난다', () => {
+  const t = setup();
+  try {
+    for (const args of [['close', '--issue', '5', '--integration'], ['ci', '--set']]) {
+      const r = t.runCli(...args);
+      assert.equal(r.code, 1, args.join(' '));
+      assert.match(r.stderr, new RegExp(`옵션에 값이 없습니다: ${args.at(-1)}`), args.join(' '));
+      assert.deepEqual(r.calls, [], args.join(' '));
+    }
+  } finally {
+    t.cleanup();
+  }
+});
