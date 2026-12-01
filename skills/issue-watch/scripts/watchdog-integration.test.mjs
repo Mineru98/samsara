@@ -226,8 +226,10 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
   assert.deepEqual(label.filter((n) => !judged.has(n)), [853, 856], 'deps 는 status:close 이슈를 끝난 것으로 본다');
   assert.match(s, /^ {2}끝남\(닫는 중\): #853 #856 \(status:close, deps 판정\)$/m);
   assert.match(s, /^\[미해결 이슈\].*\n {2}#850 #851 #853 #854 #855 #856 #860 #870$/m, '닫히기 전에는 미해결로 남아 완료를 막는다');
-  const views = readFileSync(path.join(ctx.dir, 'gh.calls'), 'utf8').split('\n').filter((l) => /^issue view \d+ --json state,labels /.test(l));
-  assert.deepEqual(views, [], '배치 이슈 라벨은 목록 조회 응답에서 받는다(추가 조회 없음)');
+  const stateViews = readFileSync(path.join(ctx.dir, 'gh.calls'), 'utf8').split('\n')
+    .map((l) => /^issue view (\d+) --json state/.exec(l)?.[1]).filter(Boolean).map(Number);
+  assert.deepEqual(stateViews.filter((n) => label.includes(n)), [], '배치 이슈의 상태·라벨은 목록 조회 응답에서 받는다(이슈별 추가 조회 없음)');
+  assert.deepEqual([...new Set(stateViews)].sort((a, b) => a - b), [852, 880, 999], '상태를 따로 읽는 것은 배치 밖 선행뿐이다');
 });
 
 test('선행 이슈 상태를 읽지 못하면 조회 오류로 남기고 그 이슈를 착수 가능으로 세지 않는다', async (t) => {

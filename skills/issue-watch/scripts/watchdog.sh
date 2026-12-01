@@ -429,9 +429,9 @@ spawn_now() {
   fi
   # 기동 중인 세션은 agent_launch_pending 으로 이름을 거부한다(실측). 그동안은 기다린다.
   for _ in $(seq 1 15); do
-    out=$(herdr agent rename "$p" "$ORCH" 2>&1) && { named=1; break; }
+    out=$(timeout 20 herdr agent rename "$p" "$ORCH" 2>&1) && { named=1; break; }
     grep -q '"agent_launch_pending"' <<<"$out" || break
-    herdr pane wait-output "$p" --regex 'zzz_never' --timeout 2000 >/dev/null 2>&1
+    sleep 2
   done
   # 이름을 못 붙였으면 배치를 둘이 진행하지 않게 프롬프트를 보내지 않고 만든 tab 을 닫는다.
   if [ -z "$named" ]; then
