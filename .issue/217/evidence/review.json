@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "issue": 217,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "649a4e719ed63a72791555b60b090b3f6192a2b9",
+  "reviewedSha": "82cd59fbe96864b41e1dd7035aec3afc4a893b11",
+  "coverage": {
+    "total_files": 16,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (cmp 확인). 원본에서 한 번 리뷰"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (cmp 확인). 원본에서 한 번 리뷰"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (cmp 확인). 원본에서 한 번 리뷰"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (cmp 확인). 원본에서 한 번 리뷰"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (cmp 확인). 원본에서 한 번 리뷰"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (cmp 확인). 원본에서 한 번 리뷰"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (cmp 확인). 원본에서 한 번 리뷰"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(closure 83/83, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(closure 83/83, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(closure 83/83, 3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/SKILL.md",
+      "start_line": 74,
+      "end_line": 75,
+      "category": "docs",
+      "severity": "low",
+      "content": "82cd59f 로 merge 사다리 표(231행)와 ALREADY_RUNNING 행(75행)에 '다시 열기 전 실패한 tab 을 닫는다' 가 들어가 이전 리뷰의 medium 지적(start-tab.sh 37행에서 exit 2·3 전에 agent 이름을 붙여 재실행이 ALREADY_RUNNING 으로 막힘)은 문서상 해소됐다. 남은 빈틈 두 가지: (1) 착수 tab 표의 NOT_STARTED 행(74행)은 '화면을 읽어 원인을 가린다' 만 있고 merge 표(231행)와 달리 재실행 전 `herdr tab close <tab_id>` 단계를 적지 않아, 오케스트레이터가 ALREADY_RUNNING 을 받은 뒤에야 75행 단서로 돌아가게 된다. (2) 75행은 ALREADY_RUNNING 시 '그 tab 을 먼저 닫고' 라고 하지만 start-tab.sh 25행 출력은 `<NAME> - - ALREADY_RUNNING:<agent>@<pane>` 로 tab_id 칸이 `-` 이고 pane id 만 준다. 앞선 exit 2·3 출력의 tab_id(2번째 칸)를 써야 한다는 점, 또는 pane 에서 tab 을 찾는 방법을 적어 두는 것이 좋다. 같은 내용이 references/codex.md 78행(출력 상태 요약)에도 빠져 있다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 96,
+      "end_line": 106,
+      "category": "bug",
+      "severity": "low",
+      "content": "agent 의 worktreePath 는 `issueId !== null && !main` 인 워크트리에서만 찾는다(98행). 그래서 `worktrees` 출력의 `agents`(429행)는 주 체크아웃이나 이슈 번호가 없는 브랜치·detached HEAD 워크트리에서 도는 agent 를 항상 빈 배열로 낸다. 같은 이유로 detached 상태의 이슈 워크트리 안에서 도는 이름 없는 agent 는 `--for issue-<N>` 충돌 검사에도 걸리지 않는다. observe.md 는 `worktrees` 를 \"워크트리마다 … 붙은 agent\" 로 설명하므로, 실제 범위(이슈 워크트리만)를 문서에 적거나 `here` 계산을 모든 비-main 워크트리로 넓혀야 한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 39,
+      "end_line": 48,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`realish` 는 tools/shared/issue-lock.mjs 의 `worktreeId`(존재하는 가장 가까운 조상 realpath)를 그대로 복사한 것이다. `operations.active` 판정(211행)은 두 정규화가 같은 값을 낸다는 전제에 기대므로, 한쪽만 바뀌면 진행 중 작업이 중단됨으로 보이는 회귀가 조용히 생긴다. issue-lock.mjs 에서 정규화 함수를 export 해 함께 쓰는 편이 안전하다(issue-lock.mjs 는 이미 공유 모듈로 복사 배포된다)."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 74,
+      "end_line": 79,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`dirtyOf` 는 issue-recovery.mjs `observeWorktreeCreate`(83-86행)의 dirty 판정(`.issue/` untracked 제외 정규식 포함)을 그대로 복제했다. 두 곳의 기준이 어긋나면 `worktrees` 의 dirty 와 복구 분류의 externally-modified 판정이 서로 다른 답을 낸다. issue-recovery 쪽 함수를 export 해 재사용하는 것이 좋다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 96,
+      "end_line": 106,
+      "category": "performance",
+      "severity": "low",
+      "content": "`inside(dir, wt)` 가 호출될 때마다 `realish(wt.path)` 를 두 번 다시 계산하고(existsSync + realpathSync), 이를 agent 수 × 작업 폴더 수 × 워크트리 수만큼 반복한다(102·104행). 워크트리 경로의 realish 값은 collectAgents 시작 시 한 번만 계산해 두면 된다. 규모가 작아 실해는 적지만 불필요한 syscall 반복이다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 328,
+      "end_line": 336,
+      "category": "bug",
+      "severity": "low",
+      "content": "doctor 는 kind 와 무관하게 소유자가 살아 있으면 LOCK_HELD \"사용 중인 lock\" 으로 낸다. kind 가 `pending`(`*.lock.<token>.tmp`)인 항목은 lock 을 쥔 것이 아니라 대기자의 기록이라, 같은 lock 에 대기자가 있으면 \"사용 중인 lock\" 이 여러 개로 보여 실제 소유자를 오인할 수 있다. 또 `.tmp` 는 writeFileSync 도중 읽히면 corrupt → unknown 으로 판정돼 LOCK_OWNER_UNKNOWN(error)과 \"파일을 지운다\" 안내가 나간다(issue-lock 의 removeLeftovers 는 이 경우를 일부러 건너뛴다). pending 은 별도 메시지로 구분하고, 읽을 수 없는 pending 은 error 대신 warn 으로 낮추는 것이 맞다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.test.mjs",
+      "start_line": 402,
+      "end_line": 423,
+      "category": "test",
+      "severity": "low",
+      "content": "이번 수정의 핵심인 '워크트리 경로를 lock id 와 같은 방식(가장 가까운 존재 조상 realpath)으로 정규화해 active 를 판정'하는 동작을 symlink 경로로 검증하는 테스트가 없다(파일 전체에 symlink/realpath 사례 없음). Linux 의 /tmp 는 보통 symlink 가 아니어서 현재 테스트는 정규화가 빠져도 통과한다. Journal 의 worktreePath 를 symlink 경유 경로로 기록하고 lock 은 실경로로 잡는 사례, 그리고 operations/doctor 가 git status 를 부르지 않는다(dirty 는 worktrees 전용)는 사례를 추가하는 것이 좋다."
+    }
+  ]
+}

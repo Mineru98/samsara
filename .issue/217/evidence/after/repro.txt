@@ -1,0 +1,359 @@
+# setup: worktree 129 killed after branch → signal=SIGKILL status=null
+# setup: live lock issue-901 (pid 2925021), dead-owner lock issue-902 (pid 2925101), scheduler PR #41 recovery-required
+
+$ issue-start.mjs operations   → exit 0
+중단됨  worktree-create #129  running  20261201T000929505Z-9532ad14
+  브랜치 fix/129-herdr-tab  경로 <tmp>/repo-issue-129  갱신 2026-12-01T00:09:29.550Z
+  재조정 partially-executed (action=attach-worktree, retryable=true)
+    · 브랜치만 만들어졌고 워크트리는 없다
+  복구: node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T000929505Z-9532ad14 를 붙여 실행한다
+
+$ issue-start.mjs doctor --offline   → exit 0
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: <tmp>/repo/.git
+[warn] journal: 끝나지 않은 작업 1개, 읽지 못한 파일 0개
+[warn] locks: lock 파일 3개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 1개
+[ok] agents: herdr agent 1개
+[skipped] tracker: --offline
+
+✗ RECOVERY_REQUIRED  중단된 작업: worktree-create #129 (running) — partially-executed  (20261201T000929505Z-9532ad14)
+    조치: node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T000929505Z-9532ad14 를 붙여 실행한다
+! LOCK_STALE  소유자가 끝난 lock: issue 129 (issue-129.lock) — pid 2924825 @ spark-dbf4, issue-start worktree
+    조치: 다음에 같은 lock 을 잡는 명령이 자동으로 회수한다. 지우지 않아도 된다
+· LOCK_HELD  사용 중인 lock: issue 901 (issue-901.lock) — pid 2925021 @ spark-dbf4, repro holder
+! LOCK_STALE  소유자가 끝난 lock: issue 902 (issue-902.lock) — pid 2925101 @ spark-dbf4, repro dead owner
+    조치: 다음에 같은 lock 을 잡는 명령이 자동으로 회수한다. 지우지 않아도 된다
+✗ RECOVERY_REQUIRED  scheduler PR #41 (#140) 이 복구 대기다
+    조치: node <checkout>/skills/issue-merge/scripts/issue-merge.mjs schedule --base main 로 원격 상태와 재조정한다
+
+결과: 조치가 필요한 문제 있음
+
+$ issue-start.mjs locks   → exit 0
+회수 가능  issue 129 (issue-129.lock)  lock  pid 2924825 @ spark-dbf4  0초 전  issue-start worktree
+살아 있음  issue 901 (issue-901.lock)  lock  pid 2925021 @ spark-dbf4  0초 전  repro holder
+회수 가능  issue 902 (issue-902.lock)  lock  pid 2925101 @ spark-dbf4  1시간 전  repro dead owner
+
+$ issue-start.mjs worktrees   → exit 0
+(main)  main  clean  <tmp>/repo
+
+$ issue-start.mjs queue   → exit 0
+base main (저장된 상태. 실행 상태는 issue-merge schedule 이 다시 계산한다)
+  PR #41 #140  recovery-required  MERGE  오류 MERGE_NOT_OBSERVED (1회)
+
+$ issue-start.mjs agents   → exit 0
+issue-901  working  start  이슈 #901  -  pane w1:p5
+
+$ issue-start.mjs operations --json   → exit 0
+{
+  "schema": "samsara-observe/v1",
+  "command": "operations",
+  "operations": [
+    {
+      "operationId": "20261201T000929505Z-9532ad14",
+      "operationType": "worktree-create",
+      "issueId": 129,
+      "branch": "fix/129-herdr-tab",
+      "worktreePath": "<tmp>/repo-issue-129",
+      "status": "running",
+      "startedAt": "2026-12-01T00:09:29.505Z",
+      "updatedAt": "2026-12-01T00:09:29.550Z",
+      "errorCode": null,
+      "active": false,
+      "recovery": {
+        "classification": "partially-executed",
+        "action": "attach-worktree",
+        "retryable": true,
+        "requiresApproval": true,
+        "reasons": [
+          "브랜치만 만들어졌고 워크트리는 없다"
+        ],
+        "observed": {
+          "branchExists": true,
+          "branchHead": "c4f5b92a5ae052df782f65359a122a7e7e1c74e1",
+          "worktreeRegistered": false,
+          "worktreeBranch": null,
+          "headSha": null,
+          "elsewhere": null,
+          "pathExists": false,
+          "dirty": null,
+          "pendingMetadata": null,
+          "observedAt": "2026-12-01T00:09:30.229Z"
+        }
+      },
+      "suggestedAction": "node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T000929505Z-9532ad14 를 붙여 실행한다"
+    }
+  ],
+  "unreadable": []
+}
+
+$ issue-start.mjs doctor --offline --json   → exit 0
+{
+  "schema": "samsara-observe/v1",
+  "command": "doctor",
+  "ok": false,
+  "checks": [
+    {
+      "name": "node",
+      "status": "ok",
+      "detail": "node 24.22.1"
+    },
+    {
+      "name": "git",
+      "status": "ok",
+      "detail": "git version 2.43.0"
+    },
+    {
+      "name": "repository",
+      "status": "ok",
+      "detail": "<tmp>/repo/.git"
+    },
+    {
+      "name": "journal",
+      "status": "warn",
+      "detail": "끝나지 않은 작업 1개, 읽지 못한 파일 0개"
+    },
+    {
+      "name": "locks",
+      "status": "warn",
+      "detail": "lock 파일 3개"
+    },
+    {
+      "name": "worktrees",
+      "status": "ok",
+      "detail": "워크트리 1개"
+    },
+    {
+      "name": "queue",
+      "status": "ok",
+      "detail": "scheduler 1개"
+    },
+    {
+      "name": "agents",
+      "status": "ok",
+      "detail": "herdr agent 1개"
+    },
+    {
+      "name": "tracker",
+      "status": "skipped",
+      "detail": "--offline"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "error",
+      "code": "RECOVERY_REQUIRED",
+      "message": "중단된 작업: worktree-create #129 (running) — partially-executed",
+      "operationId": "20261201T000929505Z-9532ad14",
+      "observedState": {
+        "branchExists": true,
+        "branchHead": "c4f5b92a5ae052df782f65359a122a7e7e1c74e1",
+        "worktreeRegistered": false,
+        "worktreeBranch": null,
+        "headSha": null,
+        "elsewhere": null,
+        "pathExists": false,
+        "dirty": null,
+        "pendingMetadata": null,
+        "observedAt": "2026-12-01T00:09:30.302Z"
+      },
+      "expectedState": {
+        "branch": "fix/129-herdr-tab",
+        "worktreePath": "<tmp>/repo-issue-129",
+        "status": "completed"
+      },
+      "retryable": true,
+      "recoveryRequired": true,
+      "suggestedAction": "node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T000929505Z-9532ad14 를 붙여 실행한다"
+    },
+    {
+      "severity": "warn",
+      "code": "LOCK_STALE",
+      "message": "소유자가 끝난 lock: issue 129 (issue-129.lock) — pid 2924825 @ spark-dbf4, issue-start worktree",
+      "operationId": null,
+      "observedState": {
+        "ownerState": "dead",
+        "kind": "lock",
+        "path": "<tmp>/repo/.git/samsara/locks/issue-129.lock",
+        "ageMs": 768
+      },
+      "expectedState": null,
+      "retryable": true,
+      "recoveryRequired": false,
+      "suggestedAction": "다음에 같은 lock 을 잡는 명령이 자동으로 회수한다. 지우지 않아도 된다"
+    },
+    {
+      "severity": "info",
+      "code": "LOCK_HELD",
+      "message": "사용 중인 lock: issue 901 (issue-901.lock) — pid 2925021 @ spark-dbf4, repro holder",
+      "operationId": null,
+      "observedState": {
+        "ownerState": "alive",
+        "kind": "lock",
+        "path": "<tmp>/repo/.git/samsara/locks/issue-901.lock",
+        "ageMs": 666
+      },
+      "expectedState": null,
+      "retryable": false,
+      "recoveryRequired": false,
+      "suggestedAction": null
+    },
+    {
+      "severity": "warn",
+      "code": "LOCK_STALE",
+      "message": "소유자가 끝난 lock: issue 902 (issue-902.lock) — pid 2925101 @ spark-dbf4, repro dead owner",
+      "operationId": null,
+      "observedState": {
+        "ownerState": "dead",
+        "kind": "lock",
+        "path": "<tmp>/repo/.git/samsara/locks/issue-902.lock",
+        "ageMs": 3600636
+      },
+      "expectedState": null,
+      "retryable": true,
+      "recoveryRequired": false,
+      "suggestedAction": "다음에 같은 lock 을 잡는 명령이 자동으로 회수한다. 지우지 않아도 된다"
+    },
+    {
+      "severity": "error",
+      "code": "RECOVERY_REQUIRED",
+      "message": "scheduler PR #41 (#140) 이 복구 대기다",
+      "operationId": null,
+      "observedState": {
+        "status": "recovery-required",
+        "lastError": "MERGE_NOT_OBSERVED"
+      },
+      "expectedState": null,
+      "retryable": false,
+      "recoveryRequired": true,
+      "suggestedAction": "node <checkout>/skills/issue-merge/scripts/issue-merge.mjs schedule --base main 로 원격 상태와 재조정한다"
+    }
+  ]
+}
+
+$ issue-start.mjs locks --json   → exit 0
+{
+  "schema": "samsara-observe/v1",
+  "command": "locks",
+  "locks": [
+    {
+      "path": "<tmp>/repo/.git/samsara/locks/issue-129.lock",
+      "kind": "lock",
+      "scope": "issue",
+      "id": "129",
+      "operation": "issue-start worktree",
+      "pid": 2924825,
+      "host": "spark-dbf4",
+      "acquiredAt": "2026-12-01T00:09:29.500Z",
+      "ownerState": "dead",
+      "reclaimable": true,
+      "ageMs": 868
+    },
+    {
+      "path": "<tmp>/repo/.git/samsara/locks/issue-901.lock",
+      "kind": "lock",
+      "scope": "issue",
+      "id": "901",
+      "operation": "repro holder",
+      "pid": 2925021,
+      "host": "spark-dbf4",
+      "acquiredAt": "2026-12-01T00:09:29.602Z",
+      "ownerState": "alive",
+      "reclaimable": false,
+      "ageMs": 766
+    },
+    {
+      "path": "<tmp>/repo/.git/samsara/locks/issue-902.lock",
+      "kind": "lock",
+      "scope": "issue",
+      "id": "902",
+      "operation": "repro dead owner",
+      "pid": 2925101,
+      "host": "spark-dbf4",
+      "acquiredAt": "2026-11-30T23:09:29.632Z",
+      "ownerState": "dead",
+      "reclaimable": true,
+      "ageMs": 3600736
+    }
+  ]
+}
+
+$ issue-start.mjs worktrees --json   → exit 0
+{
+  "schema": "samsara-observe/v1",
+  "command": "worktrees",
+  "worktrees": [
+    {
+      "path": "<tmp>/repo",
+      "branch": "main",
+      "head": "c4f5b92a5ae052df782f65359a122a7e7e1c74e1",
+      "issueId": null,
+      "main": true,
+      "prunable": false,
+      "dirty": false,
+      "agents": []
+    }
+  ]
+}
+
+$ issue-start.mjs queue --json   → exit 0
+{
+  "schema": "samsara-observe/v1",
+  "command": "queue",
+  "queues": [
+    {
+      "baseBranch": "main",
+      "file": "0d6e4079e36703eb.json",
+      "entries": [
+        {
+          "prNumber": 41,
+          "issueId": 140,
+          "branch": "fix/140-x",
+          "status": "recovery-required",
+          "claimed": false,
+          "verdict": "MERGE",
+          "reasons": [],
+          "holdReason": null,
+          "retryCount": 1,
+          "lastError": "MERGE_NOT_OBSERVED",
+          "updatedAt": "2026-12-01T00:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "unreadable": []
+}
+
+$ issue-start.mjs agents --json   → exit 0
+{
+  "schema": "samsara-observe/v1",
+  "command": "agents",
+  "available": true,
+  "error": null,
+  "agents": [
+    {
+      "name": "issue-901",
+      "paneId": "w1:p5",
+      "tabId": "w1:t5",
+      "status": "working",
+      "cwd": "<tmp>/repo",
+      "role": "start",
+      "issueIds": [
+        901
+      ],
+      "worktreePath": null
+    }
+  ]
+}
+
+# 조회 전후 저장소·Journal·lock 스냅샷 같음
+
+$ start-tab.sh issue-901 ...   (issue-901 agent 가 working)   → exit 4
+issue-901 - - ALREADY_RUNNING:issue-901@w1:p5
+# herdr tab create 호출 0회
+
+$ start-tab.sh issue-903 ...   (issue-901 agent 가 working)   → exit 0
+issue-903 w1:tNEW w1:pNEW working
+# herdr tab create 호출 1회
