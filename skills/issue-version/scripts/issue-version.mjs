@@ -955,7 +955,7 @@ function parseArgs(argv) {
     else if (arg === '--out') options.out = argv[++index];
     else if (arg === '--notes-file') options.notesFile = argv[++index];
     else if (arg === '--help' || arg === '-h') options.help = true;
-    else if (arg.startsWith('--')) fail(`알 수 없는 옵션: ${arg}`);
+    else if (arg.startsWith('--')) options.unknown ??= arg;
     else options.positional.push(arg);
   }
   return options;
@@ -965,6 +965,7 @@ function main(argv) {
   const options = parseArgs(argv);
   const [command, ...rest] = options.positional;
   if (options.help) usage(0);
+  if (options.unknown) usage(2, `알 수 없는 옵션: ${options.unknown}`);
   if (!command) usage(2, '명령이 필요하다');
   if (!['current', 'plan', 'bump', 'set', 'notes', 'pr', 'release'].includes(command)) usage(2, `알 수 없는 명령: ${command}`);
   const root = repoRoot();

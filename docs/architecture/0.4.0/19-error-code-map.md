@@ -137,13 +137,14 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | issue-merge | 2 | unblocked·candidates·schedule 조회 실패와 scheduler·Journal·lock 오류 |
 | issue-merge | 3 | guard held (`held: true`, `holdCode`) |
 | phase 공통 | 0·1·2·3 | 완료 · 내부 오류 · 잘못된 요청 · held (`schemas/issue-phase/phase-protocol-v1.json`) |
-| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 · 시작 안 됨 · 이미 붙은 agent, 조회 실패, 같은 이름을 띄우는 중, agent lock 오류 |
+| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 또는 사용법 오류(stderr 첫 줄 `사용법:`) · 시작 안 됨 · 이미 붙은 agent, 조회 실패, 같은 이름을 띄우는 중, agent lock 오류 |
+| herdr-orch `start-finish.sh` | 0·1·2 | 제출함 · 멈춤 · 다른 세션 stash 대기 또는 사용법 오류(stderr 첫 줄 `사용법:`) |
 | issue-start `agent-launch` | 감싼 명령의 exit · 75 · 76 · 2 | 실행함 · 실행하지 않음(busy, launched-since) · lock·Journal 오류 · 잘못된 요청 |
 | issue-watch `watchdog.sh` | 0 · 2 | 완료 또는 `--rounds` 소진 · 인자·경로 오류와 issue-start·issue-merge 스킬 없음 |
 
 ## CLI 출력 규칙
 
-스킬 스크립트(Node CLI, `gh_env.py`, `gh-env.ps1`, herdr-orch `*.sh`)의 사용법·오류 출력은 아래 규칙 하나를 따른다(#356). 새 명령과 고치는 문구는 이 규칙으로 쓴다.
+스킬 스크립트(Node CLI, `gh_env.py`, herdr-orch `*.sh`)의 사용법·오류 출력은 아래 규칙 하나를 따른다(#356). node·python 이 없을 때만 도는 `gh-env.sh`·`gh-env.ps1` 폴백은 감지·안내만 하므로 오류 접두어와 모르는 명령 exit 2 만 따른다. 새 명령과 고치는 문구는 이 규칙으로 쓴다.
 
 | 경우 | 스트림 | 형식 | exit |
 | --- | --- | --- | --- |

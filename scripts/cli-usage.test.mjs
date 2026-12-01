@@ -24,6 +24,7 @@ const NODE_CLIS = [
   ['skills/gh-setup/scripts/gh-env.mjs', true],
   ['skills/github-issue-pr-convention/scripts/convention.mjs', false],
   ['skills/issue-create/scripts/attribution-cleanup.mjs', false],
+  ['tools/shared/capture.mjs', false],
 ];
 const HERDR_SCRIPTS = ['end-tab', 'handle', 'merge-launch', 'start-finish', 'start-tab', 'watch', 'watch-tab'];
 
@@ -119,6 +120,9 @@ test('gh-env 는 허용값 밖 --os 와 빈 배열 값을 거부하고 비배열
       assert.match(r.stderr, new RegExp(`--os 는 macos\\|linux\\|wsl\\|windows 중 하나다: ${value}`));
       assert.equal(r.stdout, '');
     }
+    const missing = run(cmd, [script, 'plan', '--os']);
+    assert.equal(missing.status, 2, script);
+    assert.match(missing.stderr, /--os 에 값이 필요하다/);
     const empty = run(cmd, [script, 'config', 'set', 'terminals', ' , ']);
     assert.equal(empty.status, 2, script);
     assert.match(empty.stderr, /terminals 에 값이 하나 이상 필요하다/);

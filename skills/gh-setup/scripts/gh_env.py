@@ -919,12 +919,18 @@ def main():
             opts["dry_run"] = True
         elif arg == "--os":
             i += 1
+            if i >= len(argv) or argv[i].startswith("-"):
+                usage(2, "--os 에 값이 필요하다")
             opts["os"] = argv[i]
         elif arg == "--distro":
             i += 1
+            if i >= len(argv) or argv[i].startswith("-"):
+                usage(2, "--distro 에 값이 필요하다")
             opts["distro"] = argv[i]
         elif arg == "--downloader":
             i += 1
+            if i >= len(argv) or argv[i].startswith("-"):
+                usage(2, "--downloader 에 값이 필요하다")
             opts["downloader"] = argv[i]
         elif arg.startswith("--"):
             usage(2, "알 수 없는 옵션: %s" % arg)

@@ -46,9 +46,9 @@ $OnUnix = ($IsLinux -or $IsMacOS)
 if ($IsMacOS) { $OsName = 'macos'; $Family = 'macos' }
 elseif ($IsLinux) {
   $OsName = if ($env:WSL_DISTRO_NAME -or ((Get-Content -ErrorAction SilentlyContinue /proc/version) -match 'microsoft')) { 'wsl' } else { 'linux' }
-  $release = Get-Content -ErrorAction SilentlyContinue /etc/os-release
-  $id = (($release -match '^ID=') -replace '^ID=', '' -replace '"', '' | Select-Object -First 1)
-  $like = (($release -match '^ID_LIKE=') -replace '^ID_LIKE=', '' -replace '"', '' | Select-Object -First 1)
+  $release = @(Get-Content -ErrorAction SilentlyContinue /etc/os-release)
+  $id = ($release | Where-Object { $_ -match '^ID=' } | Select-Object -First 1) -replace '^ID=', '' -replace '"', ''
+  $like = ($release | Where-Object { $_ -match '^ID_LIKE=' } | Select-Object -First 1) -replace '^ID_LIKE=', '' -replace '"', ''
   $Distro = if ($id) { "$id".Trim() } else { $null }
   $all = "$id $like".ToLower()
   $Family = if ($all -match '\b(debian|ubuntu|linuxmint|pop|elementary|raspbian)\b') { 'debian' }
@@ -68,10 +68,20 @@ catch {
 }
 
 # Unix 에서는 gh-env.mjs 와 같이 새 설정 폴더 0700, 설정 파일 0600 으로 만든다.
+# SetUnixFileMode 는 PowerShell 7.3(.NET 7) 부터 있어서 그 전 버전은 chmod 로 맞춘다.
+function Set-OwnerOnly([string]$path, [string]$octal) {
+  if (-not $OnUnix) { return }
+  if ([System.IO.File].GetMethods() | Where-Object { $_.Name -eq 'SetUnixFileMode' }) {
+    $mode = if ($octal -eq '700') { 'UserRead, UserWrite, UserExecute' } else { 'UserRead, UserWrite' }
+    [System.IO.File]::SetUnixFileMode($path, [System.IO.UnixFileMode]$mode)
+  }
+  else { & chmod $octal $path }
+}
+
 function New-SettingsDir {
   if (Test-Path $SettingsDir) { return }
   New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
-  if ($OnUnix) { [System.IO.File]::SetUnixFileMode($SettingsDir, [System.IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }
+  Set-OwnerOnly $SettingsDir '700'
 }
 
 $Terminal = if ($env:WT_SESSION) { 'windows-terminal' }
@@ -162,7 +172,7 @@ function Write-Settings {
   $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
   try {
     $settings | ConvertTo-Json -Depth 5 | Set-Content -Path $tmpPath -Encoding UTF8 -ErrorAction Stop
-    if ($OnUnix) { [System.IO.File]::SetUnixFileMode($tmpPath, [System.IO.UnixFileMode]'UserRead, UserWrite') }
+    Set-OwnerOnly $tmpPath '600'
     $moved = Move-IfAbsent $tmpPath
   }
   catch {

@@ -574,6 +574,9 @@ function main() {
     else if (arg.startsWith('--')) usage(2, `알 수 없는 옵션: ${arg}`);
     else positional.push(arg);
   }
+  for (const key of ['os', 'distro', 'downloader']) {
+    if (key in opts && (opts[key] === undefined || opts[key].startsWith('-'))) usage(2, `--${key} 에 값이 필요하다`);
+  }
   if (opts.os !== undefined && !OS_NAMES.includes(opts.os)) usage(2, `--os 는 ${OS_NAMES.join('|')} 중 하나다: ${opts.os}`);
 
   try {
