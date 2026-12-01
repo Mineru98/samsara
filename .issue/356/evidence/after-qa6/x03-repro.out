@@ -1,4 +1,4 @@
-REPO_SHA=676f57cb9ff10907acacc82b16e52b9e6d9ca521
+REPO_SHA=7a781394888634d1d2b5d117168f1beefd9e6384
 ######## ① H03
 ### [H03] issue-start.mjs worktree 62 --slug --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
     e| ✗ --slug 에 값이 필요하다
@@ -35,8 +35,8 @@ REPO_SHA=676f57cb9ff10907acacc82b16e52b9e6d9ca521
     e| 
 ### [H03-ctl] issue-start.mjs worktree 62 --slug ok --dry-run --allow-pending-predecessors -> exit=0 stdout=267B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
     o|   브랜치 : fix/62-ok (신규, origin/main 기준)
-    o|   워크트리: /tmp/tmp.36Z5FBhzou/work-issue-62
-### [H03-merge] issue-merge.mjs cleanup --worktree /tmp/tmp.36Z5FBhzou/nope --branch --dry-run -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o|   워크트리: /tmp/tmp.jrpypP7FfP/work-issue-62
+### [H03-merge] issue-merge.mjs cleanup --worktree /tmp/tmp.jrpypP7FfP/nope --branch --dry-run -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
     e| ✗ cleanup 옵션에 값이 필요하다: --branch
     e| 
 ### [H03-end] issue-end.mjs mirror --issue 62 --base --push -> exit=2 stdout=0B stderr줄=12 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
@@ -93,7 +93,7 @@ REPO_SHA=676f57cb9ff10907acacc82b16e52b9e6d9ca521
 ### [H06] issue-merge.mjs resolver ladder --runner bogus -> exit=2 stdout=0B stderr줄=5 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
     e| ✗ 알 수 없는 실행 계열: bogus (가능: codex, claude)
     e| 
-### [H06] issue-merge.mjs resolver run --runner bogus --worktree /tmp/tmp.36Z5FBhzou/wt-dummy --step 1 --prompt-file /tmp/tmp.36Z5FBhzou/empty.json --out /tmp/tmp.36Z5FBhzou/o1 -> exit=2 stdout=0B stderr줄=5 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+### [H06] issue-merge.mjs resolver run --runner bogus --worktree /tmp/tmp.jrpypP7FfP/wt-dummy --step 1 --prompt-file /tmp/tmp.jrpypP7FfP/empty.json --out /tmp/tmp.jrpypP7FfP/o1 -> exit=2 stdout=0B stderr줄=5 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
     e| ✗ 알 수 없는 실행 계열: bogus (가능: codex, claude)
     e| 
 ### [H06] issue-merge.mjs resolver runner --set bogus -> exit=2 stdout=0B stderr줄=5 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0

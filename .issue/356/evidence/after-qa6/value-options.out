@@ -1,0 +1,66 @@
+REPO_SHA=7a781394888634d1d2b5d117168f1beefd9e6384
+PASS [missing] issue-create.mjs create --title --dry-run -> exit=2 gh=0 | ✗ --title 에 값이 필요하다
+PASS [missing] issue-create.mjs create --title t --body-file --dry-run -> exit=2 gh=0 | ✗ --body-file 에 값이 필요하다
+PASS [missing] issue-create.mjs create --title t --body-file b.md --label --dry-run -> exit=2 gh=0 | ✗ --label 에 값이 필요하다
+PASS [missing] issue-create.mjs create --title t --body-file b.md --request-file --dry-run -> exit=2 gh=0 | ✗ --request-file 에 값이 필요하다
+PASS [missing] issue-create.mjs create --title t --body-file b.md --duplicate-review-file --dry-run -> exit=2 gh=0 | ✗ --duplicate-review-file 에 값이 필요하다
+PASS [missing] issue-create.mjs create --title t --body-file b.md --duplicate-decision-id --dry-run -> exit=2 gh=0 | ✗ --duplicate-decision-id 에 값이 필요하다
+PASS [missing] issue-create.mjs create --title t --body-file b.md --assignee --dry-run -> exit=2 gh=0 | ✗ --assignee 에 값이 필요하다
+PASS [missing] issue-create.mjs create --title t --body-file b.md --bump --dry-run -> exit=2 gh=0 | ✗ --bump 에 값이 필요하다
+PASS [missing] issue-create.mjs label 5 --remove-label --dry-run -> exit=2 gh=0 | ✗ --remove-label 에 값이 필요하다
+PASS [missing] issue-create.mjs search q --limit --repo o/n -> exit=2 gh=0 | ✗ --limit 에 값이 필요하다
+PASS [missing] issue-create.mjs search q --repo -> exit=2 gh=0 | ✗ --repo 에 값이 필요하다
+PASS [missing] issue-create.mjs unlabeled --state --limit 5 -> exit=2 gh=0 | ✗ --state 에 값이 필요하다
+PASS [missing] issue-create.mjs ensure-label x --color --desc d -> exit=2 gh=0 | ✗ --color 에 값이 필요하다
+PASS [missing] issue-create.mjs ensure-label x --desc -> exit=2 gh=0 | ✗ --desc 에 값이 필요하다
+PASS [missing] issue-start.mjs guard --message --issue 1 -> exit=2 gh=0 | ✗ --message 에 값이 필요하다
+PASS [missing] issue-start.mjs environment 1 --approve-hook --timeout 5 -> exit=2 gh=0 | ✗ --approve-hook 에 값이 필요하다
+PASS [missing] issue-start.mjs environment 1 --approve-cache -> exit=2 gh=0 | ✗ --approve-cache 에 값이 필요하다
+PASS [missing] issue-start.mjs environment 1 --revoke-hook -> exit=2 gh=0 | ✗ --revoke-hook 에 값이 필요하다
+PASS [missing] issue-start.mjs environment 1 --revoke-cache -> exit=2 gh=0 | ✗ --revoke-cache 에 값이 필요하다
+PASS [missing] issue-start.mjs environment 1 --approve-hook h --timeout -> exit=2 gh=0 | ✗ --timeout 에 값이 필요하다
+PASS [missing] issue-start.mjs environment 1 --revoke-hook --approve-hook pre-start:setup -> exit=2 gh=0 | ✗ --revoke-hook 에 값이 필요하다
+PASS [missing] issue-start.mjs environment 1 --approve-cache --revoke-cache node_modules -> exit=2 gh=0 | ✗ --approve-cache 에 값이 필요하다
+PASS [missing] issue-start.mjs commit-check --scanner -> exit=2 gh=0 | ✗ --scanner 에 값이 필요하다
+PASS [missing] issue-start.mjs evidence-urls 1 --mirrorRef --base main -> exit=2 gh=0 | ✗ --mirrorRef 에 값이 필요하다
+PASS [missing] issue-end.mjs context --base --issue 1 -> exit=2 gh=0 | ✗ context 옵션에 값이 필요하다: --base
+PASS [missing] issue-end.mjs urls --issue 1 --mirrorRef -> exit=2 gh=0 | ✗ urls 옵션에 값이 필요하다: --mirrorRef
+PASS [missing] issue-end.mjs commit-check --issue 1 --scanner -> exit=2 gh=0 | ✗ commit-check 옵션에 값이 필요하다: --scanner
+PASS [missing] issue-end.mjs pure-tree --issue 1 --ref --remove -> exit=2 gh=0 | ✗ pure-tree 옵션에 값이 필요하다: --ref
+PASS [missing] issue-merge.mjs close --issue 5 --comment-file --no-status -> exit=2 gh=0 | ✗ close 옵션에 값이 필요하다: --comment-file
+PASS [missing] issue-merge.mjs resolve --worktree --continue -> exit=2 gh=0 | ✗ resolve 옵션에 값이 필요하다: --worktree
+PASS [missing] issue-merge.mjs merge --pr 5 --head --method squash -> exit=2 gh=0 | ✗ merge 옵션에 값이 필요하다: --head
+PASS [missing] issue-merge.mjs preflight --branch --onto x -> exit=2 gh=0 | ✗ preflight 옵션에 값이 필요하다: --branch
+PASS [missing] issue-version.mjs notes --from --to HEAD -> exit=2 gh=0 | ✗ --from 에 값이 필요하다
+PASS [missing] issue-version.mjs notes --to --out n.md -> exit=2 gh=0 | ✗ --to 에 값이 필요하다
+PASS [missing] issue-version.mjs notes --version --out n.md -> exit=2 gh=0 | ✗ --version 에 값이 필요하다
+PASS [missing] issue-version.mjs notes --out -> exit=2 gh=0 | ✗ --out 에 값이 필요하다
+PASS [missing] issue-version.mjs release v1.0.0 --notes-file --dry-run -> exit=2 gh=0 | ✗ --notes-file 에 값이 필요하다
+PASS [missing] issue-review.mjs skip --issue --reason x -> exit=2 gh=0 | ✗ --issue 에 값이 필요하다
+PASS [missing] gh-env.mjs plan --os --dry-run -> exit=2 gh=0 | ✗ --os 에 값이 필요하다
+PASS [missing] gh_env.py plan --downloader --dry-run -> exit=2 gh=0 | ✗ --downloader 에 값이 필요하다
+PASS [missing] convention.mjs scan --flavor --cwd . -> exit=2 gh=0 | ✗ --flavor 에 값이 필요하다
+PASS [missing] convention.mjs scan --cwd --flavor claude -> exit=2 gh=0 | ✗ --cwd 에 값이 필요하다
+PASS [missing] attribution-cleanup.mjs --repo --apply -> exit=2 gh=0 | ✗ --repo 에 owner/name 이 필요하다
+PASS [missing] watchdog.sh --repo --version 1.2.3 --orch o --workspace w1 -> exit=2 gh=0 | ✗ --repo 에 값이 필요하다
+PASS [missing] watchdog.sh --repo <work> --version 1.2.3 --orch o --workspace w1 --interval --rounds 1 -> exit=2 gh=0 | ✗ --interval 에 값이 필요하다
+PASS [missing] watchdog.sh --repo <work> --version 1.2.3 --orch o --workspace w1 --state-dir -> exit=2 gh=0 | ✗ --state-dir 에 값이 필요하다
+PASS [invalid] issue-create.mjs search q --limit abc -> exit=2 gh=0 | ✗ --limit 는 1 이상의 정수다: abc
+PASS [invalid] issue-create.mjs search q --limit 0 -> exit=2 gh=0 | ✗ --limit 는 1 이상의 정수다: 0
+PASS [invalid] issue-create.mjs unlabeled --state bogus -> exit=2 gh=0 | ✗ --state 는 open|closed|all 중 하나다: bogus
+PASS [invalid] issue-create.mjs ensure-label x --color zzz -> exit=2 gh=0 | ✗ --color 는 6자리 16진 색이다(예: d73a4a): zzz
+PASS [invalid] issue-create.mjs create --title t --body-file b.md --bump bogus --dry-run -> exit=2 gh=0 | ✗ --bump 은 patch | minor | major 중 하나여야 한다: bogus
+PASS [invalid] issue-start.mjs environment 1 --approve-hook h --timeout abc -> exit=2 gh=0 | ✗ --timeout 은 1~86400 사이 정수(초)다: abc
+PASS [invalid] issue-start.mjs environment 1 --approve-hook h --timeout 86401 -> exit=2 gh=0 | ✗ --timeout 은 1~86400 사이 정수(초)다: 86401
+PASS [invalid] issue-start.mjs commit-check --scanner bogus -> exit=2 gh=0 | ✗ 알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)
+PASS [invalid] issue-end.mjs commit-check --issue 1 --scanner bogus -> exit=2 gh=0 | ✗ 알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)
+PASS [invalid] issue-merge.mjs merge --pr 5 --head abc1234 --method bogus -> exit=2 gh=0 | ✗ 알 수 없는 merge 방식: bogus (가능: squash, merge, rebase)
+PASS [invalid] issue-merge.mjs resolver run --runner bogus -> exit=2 gh=0 | ✗ 알 수 없는 실행 계열: bogus (가능: codex, claude)
+PASS [invalid] issue-version.mjs notes --version bogus -> exit=2 gh=0 | ✗ --version 은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): bogus
+PASS [invalid] issue-review.mjs skip --issue 0 --reason x -> exit=2 gh=0 | ✗ --issue 는 1 이상의 이슈 번호여야 한다: 0
+PASS [invalid] convention.mjs scan --flavor bogus -> exit=2 gh=0 | ✗ --flavor 는 claude|codex|both 중 하나다: bogus
+PASS [invalid] watchdog.sh --repo <work> --version abc --orch o --workspace w1 -> exit=2 gh=0 | ✗ --version 은 X.Y.Z 형식이다: abc
+PASS [invalid] watchdog.sh --repo <work> --version 1.2.3 --orch o --workspace w1 --interval abc -> exit=2 gh=0 | ✗ --interval 는 0 이상의 정수다: abc
+PASS [invalid] watchdog.sh --repo <work> --version 1.2.3 --orch o --workspace w1 --issues x1 -> exit=2 gh=0 | ✗ --issues 에 이슈 번호가 아닌 값이 있다: x1
+
+TOTAL=63 PASS=63 FAIL=0 BRANCHES_CHANGED=0

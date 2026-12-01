@@ -1,0 +1,66 @@
+REPO_SHA=d852f088f1908dd3fd6dff58d131ea0b7c5cc518
+PASS [missing] issue-create.mjs create --title --dry-run -> exit=2 gh=0 | ✗ --title 과 --body-file 이 모두 필요하다.
+FAIL [missing] issue-create.mjs create --title t --body-file --dry-run -> exit=2 gh=0 실패=cause,usage | ✗ 성격 라벨(--label)이 하나 이상 필요하다. 라벨 없는 이슈는 만들지 않는다.
+FAIL [missing] issue-create.mjs create --title t --body-file b.md --label --dry-run -> exit=2 gh=0 실패=cause,usage | ✗ --duplicate-review-file 또는 --skip-duplicate-review가 필요하다.
+FAIL [missing] issue-create.mjs create --title t --body-file b.md --request-file --dry-run -> exit=2 gh=0 실패=cause,usage | ✗ 성격 라벨(--label)이 하나 이상 필요하다. 라벨 없는 이슈는 만들지 않는다.
+FAIL [missing] issue-create.mjs create --title t --body-file b.md --duplicate-review-file --dry-run -> exit=2 gh=0 실패=cause,usage | ✗ 성격 라벨(--label)이 하나 이상 필요하다. 라벨 없는 이슈는 만들지 않는다.
+FAIL [missing] issue-create.mjs create --title t --body-file b.md --duplicate-decision-id --dry-run -> exit=2 gh=0 실패=cause,usage | ✗ 성격 라벨(--label)이 하나 이상 필요하다. 라벨 없는 이슈는 만들지 않는다.
+FAIL [missing] issue-create.mjs create --title t --body-file b.md --assignee --dry-run -> exit=2 gh=0 실패=cause,usage | ✗ 성격 라벨(--label)이 하나 이상 필요하다. 라벨 없는 이슈는 만들지 않는다.
+FAIL [missing] issue-create.mjs create --title t --body-file b.md --bump --dry-run -> exit=2 gh=0 실패=usage | ✗ --bump 은 patch | minor | major 중 하나여야 한다: --dry-run
+FAIL [missing] issue-create.mjs label 5 --remove-label --dry-run -> exit=0 gh=1 실패=exit2,cause,usage,gh0 | 
+FAIL [missing] issue-create.mjs search q --limit --repo o/n -> exit=0 gh=1 실패=exit2,cause,usage,gh0 | 
+FAIL [missing] issue-create.mjs search q --repo -> exit=0 gh=1 실패=exit2,cause,usage,gh0 | 
+FAIL [missing] issue-create.mjs unlabeled --state --limit 5 -> exit=0 gh=1 실패=exit2,cause,usage,gh0 | 
+FAIL [missing] issue-create.mjs ensure-label x --color --desc d -> exit=0 gh=2 실패=exit2,cause,usage,gh0 | 
+FAIL [missing] issue-create.mjs ensure-label x --desc -> exit=0 gh=2 실패=exit2,cause,usage,gh0 | 
+FAIL [missing] issue-start.mjs guard --message --issue 1 -> exit=3 gh=0 실패=exit2,cause,usage | 
+PASS [missing] issue-start.mjs environment 1 --approve-hook --timeout 5 -> exit=2 gh=0 | ✗ environment 옵션 --approve-hook 에 값이 없다.
+PASS [missing] issue-start.mjs environment 1 --approve-cache -> exit=2 gh=0 | ✗ environment 옵션 --approve-cache 에 값이 없다.
+PASS [missing] issue-start.mjs environment 1 --revoke-hook -> exit=2 gh=0 | ✗ environment 옵션 --revoke-hook 에 값이 없다.
+PASS [missing] issue-start.mjs environment 1 --revoke-cache -> exit=2 gh=0 | ✗ environment 옵션 --revoke-cache 에 값이 없다.
+PASS [missing] issue-start.mjs environment 1 --approve-hook h --timeout -> exit=2 gh=0 | ✗ environment 옵션 --timeout 에 값이 없다.
+FAIL [missing] issue-start.mjs environment 1 --revoke-hook --approve-hook pre-start:setup -> exit=2 gh=0 실패=cause | ✗ 이슈 번호가 아니다: pre-start:setup (예: 59, #59, 이슈 URL)
+FAIL [missing] issue-start.mjs environment 1 --approve-cache --revoke-cache node_modules -> exit=2 gh=0 실패=cause | ✗ 이슈 번호가 아니다: node_modules (예: 59, #59, 이슈 URL)
+PASS [missing] issue-start.mjs commit-check --scanner -> exit=2 gh=0 | ✗ --scanner 에 값이 필요하다
+PASS [missing] issue-start.mjs evidence-urls 1 --mirrorRef --base main -> exit=2 gh=0 | ✗ --mirrorRef 에 값이 필요하다
+PASS [missing] issue-end.mjs context --base --issue 1 -> exit=2 gh=0 | ✗ context 옵션에 값이 필요하다: --base
+PASS [missing] issue-end.mjs urls --issue 1 --mirrorRef -> exit=2 gh=0 | ✗ urls 옵션에 값이 필요하다: --mirrorRef
+PASS [missing] issue-end.mjs commit-check --issue 1 --scanner -> exit=2 gh=0 | ✗ commit-check 옵션에 값이 필요하다: --scanner
+PASS [missing] issue-end.mjs pure-tree --issue 1 --ref --remove -> exit=2 gh=0 | ✗ pure-tree 옵션에 값이 필요하다: --ref
+PASS [missing] issue-merge.mjs close --issue 5 --comment-file --no-status -> exit=2 gh=0 | ✗ close 옵션에 값이 필요하다: --comment-file
+PASS [missing] issue-merge.mjs resolve --worktree --continue -> exit=2 gh=0 | ✗ resolve 옵션에 값이 필요하다: --worktree
+PASS [missing] issue-merge.mjs merge --pr 5 --head --method squash -> exit=2 gh=0 | ✗ merge 옵션에 값이 필요하다: --head
+PASS [missing] issue-merge.mjs preflight --branch --onto x -> exit=2 gh=0 | ✗ preflight 옵션에 값이 필요하다: --branch
+FAIL [missing] issue-version.mjs notes --from --to HEAD -> exit=3 gh=0 실패=exit2,cause,usage | ✗ 커밋을 읽지 못했다: fatal: unrecognized argument: --to..HEAD
+FAIL [missing] issue-version.mjs notes --to --out n.md -> exit=3 gh=0 실패=exit2,cause,usage | ✗ 커밋을 읽지 못했다: fatal: unrecognized argument: --out
+FAIL [missing] issue-version.mjs notes --version --out n.md -> exit=0 gh=0 실패=exit2,cause,usage | 
+FAIL [missing] issue-version.mjs notes --out -> exit=0 gh=0 실패=exit2,cause,usage | 
+FAIL [missing] issue-version.mjs release v1.0.0 --notes-file --dry-run -> exit=3 gh=0 실패=exit2,cause,usage | ✗ VERSION: 파일이 없다
+PASS [missing] issue-review.mjs skip --issue --reason x -> exit=2 gh=0 | ✗ --issue 에 값이 필요하다
+PASS [missing] gh-env.mjs plan --os --dry-run -> exit=2 gh=0 | ✗ --os 에 값이 필요하다
+PASS [missing] gh_env.py plan --downloader --dry-run -> exit=2 gh=0 | ✗ --downloader 에 값이 필요하다
+FAIL [missing] convention.mjs scan --flavor --cwd . -> exit=2 gh=0 실패=cause | ✗ 알 수 없는 인자: .
+FAIL [missing] convention.mjs scan --cwd --flavor claude -> exit=2 gh=0 실패=cause | ✗ 알 수 없는 인자: claude
+PASS [missing] attribution-cleanup.mjs --repo --apply -> exit=2 gh=0 | ✗ --repo 에 owner/name 이 필요하다
+FAIL [missing] watchdog.sh --repo --version 1.2.3 --orch o --workspace w1 -> exit=2 gh=0 실패=cause | 알 수 없는 인자: 1.2.3
+FAIL [missing] watchdog.sh --repo <work> --version 1.2.3 --orch o --workspace w1 --interval --rounds 1 -> exit=2 gh=0 실패=cause | 알 수 없는 인자: 1
+FAIL [missing] watchdog.sh --repo <work> --version 1.2.3 --orch o --workspace w1 --state-dir -> exit=2 gh=0 실패=cause | 사용법: watchdog.sh --repo <저장소 경로> --version <X.Y.Z> --orch <오케스트레이터 에이전트 이름> [옵션]
+FAIL [invalid] issue-create.mjs search q --limit abc -> exit=0 gh=1 실패=exit2,cause,usage,gh0 | 
+FAIL [invalid] issue-create.mjs search q --limit 0 -> exit=0 gh=1 실패=exit2,cause,usage,gh0 | 
+FAIL [invalid] issue-create.mjs unlabeled --state bogus -> exit=0 gh=1 실패=exit2,cause,usage,gh0 | 
+FAIL [invalid] issue-create.mjs ensure-label x --color zzz -> exit=0 gh=2 실패=exit2,cause,usage,gh0 | 
+FAIL [invalid] issue-create.mjs create --title t --body-file b.md --bump bogus --dry-run -> exit=2 gh=0 실패=usage | ✗ --bump 은 patch | minor | major 중 하나여야 한다: bogus
+FAIL [invalid] issue-start.mjs environment 1 --approve-hook h --timeout abc -> exit=1 gh=0 실패=exit2,cause,usage | ✗ environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--revoke-*·--check 만 쓴다.
+FAIL [invalid] issue-start.mjs environment 1 --approve-hook h --timeout 86401 -> exit=1 gh=0 실패=exit2,cause,usage | ✗ environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--revoke-*·--check 만 쓴다.
+FAIL [invalid] issue-start.mjs commit-check --scanner bogus -> exit=2 gh=0 실패=usage | ✗ 알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)
+FAIL [invalid] issue-end.mjs commit-check --issue 1 --scanner bogus -> exit=2 gh=0 실패=usage | ✗ 알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)
+PASS [invalid] issue-merge.mjs merge --pr 5 --head abc1234 --method bogus -> exit=2 gh=0 | ✗ 알 수 없는 merge 방식: bogus (가능: squash, merge, rebase)
+FAIL [invalid] issue-merge.mjs resolver run --runner bogus -> exit=2 gh=0 실패=cause | ✗ resolver run 에 --worktree 가 필요하다
+FAIL [invalid] issue-version.mjs notes --version bogus -> exit=0 gh=0 실패=exit2,cause,usage | 
+FAIL [invalid] issue-review.mjs skip --issue 0 --reason x -> exit=2 gh=0 실패=cause,usage | ✗ 기준 브랜치를 판별하지 못했다. --base <branch> 로 넘긴다
+FAIL [invalid] convention.mjs scan --flavor bogus -> exit=2 gh=0 실패=cause | ✗ --flavor claude|codex|both 중 하나가 필요하다
+PASS [invalid] watchdog.sh --repo <work> --version abc --orch o --workspace w1 -> exit=2 gh=0 | ✗ --version 은 X.Y.Z 형식이다: abc
+FAIL [invalid] watchdog.sh --repo <work> --version 1.2.3 --orch o --workspace w1 --interval abc -> exit=2 gh=0 실패=cause | 숫자가 아닌 값: abc
+FAIL [invalid] watchdog.sh --repo <work> --version 1.2.3 --orch o --workspace w1 --issues x1 -> exit=2 gh=0 실패=cause | 이슈 번호가 아닌 값: x1
+
+TOTAL=63 PASS=22 FAIL=41 BRANCHES_CHANGED=0

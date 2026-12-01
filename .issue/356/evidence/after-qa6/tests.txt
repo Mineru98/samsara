@@ -1,18 +1,20 @@
-HEAD=676f57c (코드 최종), TMPDIR=/tmp/claude-1000/-home-mineru-Documents-Github-samsara/45aa69ac-abb1-42fc-9aa8-db86c5e108a3/scratchpad/tmp (저장소 밖)
-명령: node --test $(git ls-files '*.test.mjs')
-ℹ tests 1119
+코드 최종 7a78139 (6cb2baa 와 코드 동일, 7a78139 는 주석 한 줄), TMPDIR=/tmp/claude-1000/-home-mineru-Documents-Github-samsara/45aa69ac-abb1-42fc-9aa8-db86c5e108a3/scratchpad/tmp (저장소 밖)
+명령: node --test $(git ls-files '*.test.mjs')  (6cb2baa 에서 실행)
+ℹ tests 1120
 ℹ suites 18
-ℹ pass 1107
+ℹ pass 1108
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 12
 ℹ todo 0
-ℹ duration_ms 91817.399064
+ℹ duration_ms 82640.935968
+
+node scripts/platform-table.mjs (7a78139 에서 전체 재실행): 1120건 중 1108 통과, 실패 0, skip 12
 
 sh scripts/check-shared.sh
 shared modules: 19 sources, 74 copies match
 node scripts/build-phase-capability-bundle.mjs --check
 closure: 102/102 match
 capability bundle: 3 copies match
-node scripts/platform-table.mjs --check (HEAD d852f08)
-✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 �
+node scripts/platform-table.mjs --check (HEAD f30d564)
+✓ | Linux aarch64 · 저장소 검사 
