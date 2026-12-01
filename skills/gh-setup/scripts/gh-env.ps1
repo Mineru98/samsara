@@ -67,7 +67,8 @@ catch {
   $Arch = if ($env:PROCESSOR_ARCHITECTURE -match 'ARM') { 'arm64' } else { 'x64' }
 }
 
-# Unix 에서는 gh-env.mjs 와 같이 새 설정 폴더 0700, 설정 파일 0600 으로 만든다.
+# Unix 에서는 gh-env.mjs 와 같이 새 설정 폴더 0700, 새로 쓰거나 옮겨 온 설정 파일 0600 으로 만든다.
+# Windows 는 gh-env.mjs 처럼 권한을 따로 바꾸지 않고 상속 ACL(사용자 프로필 폴더)을 그대로 쓴다.
 # SetUnixFileMode 는 PowerShell 7.3(.NET 7) 부터 있어서 그 전 버전은 chmod 로 맞춘다.
 function Set-OwnerOnly([string]$path, [string]$octal) {
   if (-not $OnUnix) { return }
@@ -129,6 +130,7 @@ function Move-LegacySettings {
     $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
     try {
       Copy-Item -Path $LegacySettingsPath -Destination $tmpPath -ErrorAction Stop
+      Set-OwnerOnly $tmpPath '600'
       $moved = Move-IfAbsent $tmpPath
     }
     catch {
