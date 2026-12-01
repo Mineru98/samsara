@@ -1,0 +1,11 @@
+# #257 repro · /home/mineru/Documents/Github/samsara-issue-257 @ d33845e · node v24.22.1
+시나리오                                         결과         비고
+S1 watchdog 2개 동시 · 교체 tab 생성 수              1          기대 1
+S2 응답 없는 오케스트레이터 교체 · 이름 가진 pane             p3118719   기대 새 pane(p1 아님)
+S2 · 교체 첫 프롬프트를 받은 pane                      p3118719   전달 · 기대 새 pane 에 전달
+S3 다른 workspace 에 살아 있는 오케스트레이터 · 교체 tab 수   0          기대 0
+S4 선행 게이트 · watchdog                         착수 가능: #850 | 선행 대기: 없음 | 판정 못 함: #870 (본문 조회 실패) 
+S4 · issue-merge deps                        ready=850 blocked=- unknown=870 기대 watchdog 과 같은 판정
+S4 · watchdog 조회 오류 줄                        이슈 #870 본문 — 이번 회차는 진척·완료로 세지 않음 기대 #870 본문 조회 실패가 오류로 남음
+S5 start-tab 동시 2회 · issue-901 tab 생성 수      1          기대 1
+S5 · 두 실행의 출력                                0:issue-901 t3120087 p3120087 working / 4:issue-901 - - LAUNCH_IN_PROGRESS 

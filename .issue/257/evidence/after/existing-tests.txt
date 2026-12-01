@@ -1,0 +1,28 @@
+# 기존 테스트 파일 변경 (origin/main..d33845e)
+## skills/issue-watch/scripts/watchdog.test.mjs: 삭제 줄 0개, 추가 줄 2개
+## skills/herdr-orch/scripts/watch-tab.test.mjs: 삭제 줄 0개, 추가 줄 0개
+## skills/herdr-orch/scripts/start-tab.test.mjs: 삭제 줄 1개, 추가 줄 57개
+-import { spawnSync } from 'node:child_process';
+## skills/issue-merge/scripts/issue-deps.test.mjs: 삭제 줄 0개, 추가 줄 26개
+## watchdog.test.mjs 추가 줄(가짜 herdr 의 agent get 응답, 단언 아님)
++  "agent get") python3 -c 'import json,sys; t=sys.argv[2]; a=[x for x in json.load(open(sys.argv[1]))["result"]["agents"] if t in (x.get("name"), x.get("pane_id"))]
++print(json.dumps({"result":{"agent":a[0]}} if a else {"error":{"code":"agent_not_found","message":"agent target "+t+" not found"}})); sys.exit(0 if a else 1)' "$(pick agents.json)" "$3";;
+
+# 단독 실행
+ok 1 - starts one watchdog tab with the batch arguments and exits the shell after it
+ok 2 - reuses an open watchdog tab for the same version instead of opening another
+ok 3 - a watchdog tab for another version does not block a new batch
+ok 4 - closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS
+ok 5 - closes the new tab when the create response has no pane id
+ok 6 - missing arguments print usage and exit 2
+ok 7 - 필수 인자가 빠지면 한국어 사용법을 내고 exit 2
+ok 8 - 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다
+ok 9 - 실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다
+ok 10 - issues.txt 파싱: 쉼표·여러 줄·\# 접두·--issues 중복은 합치고 잘못된 줄은 버린다
+ok 11 - 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다
+ok 12 - 완료는 오류 없는 조회 2회 연속에서만 선언한다
+ok 13 - 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다
+ok 14 - 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다
+# tests 14
+# pass 14
+# fail 0

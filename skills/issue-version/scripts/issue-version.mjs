@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { stripAttribution } from './issue-media.mjs';
+import { findAttribution, stripAttribution } from './issue-media.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 
 // 버전이 박혀 있는 파일 전부. 하나라도 빠지면 태그와 매니페스트가 어긋난다.
@@ -311,6 +311,8 @@ export function groupCommits(commits) {
   const groups = new Map();
   for (const commit of commits) {
     const parsed = parseCommitSubject(commit.subject);
+    // 제목이 attribution 푸터뿐인 커밋은 노트에 옮기면 그 줄이 그대로 게시된다(#187, #259).
+    if (findAttribution(parsed.description).length) continue;
     const breaking = parsed.breaking || /^BREAKING[ -]CHANGE:/m.test(commit.body ?? '');
     const label = breaking
       ? BREAKING_SECTION

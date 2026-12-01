@@ -1,0 +1,32 @@
+# herdr herdr 0.9.3 · session zz257probe · 2026-12-01 03:28:37 UTC
+workspace=w1
+panes=w1:p2 w1:p3
+agent start w1:p2: {"error":{"code":"agent_not_ready","message":"agent probe-start-p2 is blocked during startup and is not ready for prompts"},"id":"cli:agent:start"}
+agent start w1:p3: {"error":{"code":"agent_not_ready","message":"agent probe-start-p3 is blocked during startup and is not ready for prompts"},"id":"cli:agent:start"}
+--- rename
+rename w1:p2 zzorch → exit 1 {"error":{"code":"agent_launch_pending","message":"agent name cannot change while startup is pending"},"id":"cli:agent:rename"}
+rename w1:p3 zzorch → exit 1 {"error":{"code":"agent_launch_pending","message":"agent name cannot change while startup is pending"},"id":"cli:agent:rename"}
+rename w1:p2 --clear → exit 1 {"error":{"code":"agent_launch_pending","message":"agent name cannot change while startup is pending"},"id":"cli:agent:rename"}
+rename w1:p3 zzorch → exit 1 {"error":{"code":"agent_launch_pending","message":"agent name cannot change while startup is pending"},"id":"cli:agent:rename"}
+--- 결과
+probe-start-p2 @ w1:p2
+probe-start-p3 @ w1:p3
+
+# (2) scratch 폴더 신뢰 화면에 답한 뒤
+w1:p2 status=idle
+w1:p3 status=idle
+--- rename
+rename w1:p2 zzorch → exit 0 {"id":"cli:agent:rename","result":{"agent":{"agent":"claude","agent_session":{"agent":"claude","kind":"id","source":"herdr:claude","value":"11678d70-3a63-4d70-b612-e40bc452b04d"},"agent_status":"idle","cwd":"/tmp/claude-
+   zzorch@w1:p2, probe-start-p3@w1:p3
+rename w1:p3 zzorch → exit 1 {"error":{"code":"agent_name_taken","message":"agent name zzorch is already used; candidates: terminal_id=term_6618a1f35e2842 pane_id=w1:p2 workspace_id=w1 tab_id=w1:t2 cwd=/tmp/claude-1000/-home-mineru-Documents-Github-
+   zzorch@w1:p2, probe-start-p3@w1:p3
+rename w1:p2 --clear → exit 0 {"id":"cli:agent:rename","result":{"agent":{"agent":"claude","agent_session":{"agent":"claude","kind":"id","source":"herdr:claude","value":"11678d70-3a63-4d70-b612-e40bc452b04d"},"agent_status":"idle","cwd":"/tmp/claude-
+   None@w1:p2, probe-start-p3@w1:p3
+rename w1:p3 zzorch → exit 0 {"id":"cli:agent:rename","result":{"agent":{"agent":"claude","agent_session":{"agent":"claude","kind":"id","source":"herdr:claude","value":"dbde6678-175f-421f-8e53-936f40c5d8d6"},"agent_status":"idle","cwd":"/tmp/claude-
+   None@w1:p2, zzorch@w1:p3
+--- agent start 로 같은 이름
+agent start zzorch on w1:p4 → exit 1 {"error":{"code":"agent_name_taken","message":"agent name zzorch is already used; candidates: terminal_id=term_6618a1f37cc523 pane_id=w1:p3 workspace_id=w1 tab_id=w1:t3 cwd=/tmp/claude-1000/-home-mineru-Documents-Github-
+
+# 없는 이름 조회
+{"error":{"code":"agent_not_found","message":"agent target zz-none not found"},"id":"cli:agent:get"}
+exit=1

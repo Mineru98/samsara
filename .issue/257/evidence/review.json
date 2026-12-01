@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "issue": 257,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "5d9022e588e3e59a8cccf6a8783c5252be268d8b",
+  "reviewedSha": "d33845ea73622aa9d40e5c169582dde535e2b822",
+  "coverage": {
+    "total_files": 21,
+    "reviewed_files": 11,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "생성된 사본(tools/shared 원본과 동일)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "생성된 사본(tools/shared 원본과 동일)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "생성된 사본(tools/shared 원본과 동일)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "생성된 사본(tools/shared 원본과 동일)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "생성된 사본(tools/shared 원본과 동일)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "생성된 사본(tools/shared 원본과 동일)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "생성된 사본(tools/shared 원본과 동일)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 capability bundle(node scripts/build-phase-capability-bundle.mjs --check 통과: closure 91/91, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 capability bundle(node scripts/build-phase-capability-bundle.mjs --check 통과: closure 91/91, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 capability bundle(node scripts/build-phase-capability-bundle.mjs --check 통과: closure 91/91, 3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 185,
+      "end_line": 192,
+      "category": "bug",
+      "severity": "low",
+      "content": "추적 목록(--issues·issues.txt)에만 있는 이슈의 `gh issue view --json state,labels` 가 실패하면 s=ERR 로 open_issues 에 들어가고, 본문 조회가 성공하면 run_deps 가 root 행을 state=OPEN, labels=[] 로 만든다(208행). 그 이슈가 실제로는 CLOSED 이거나 status:close 여도 deps 는 착수 가능(ready)으로 판정하고, status.txt '착수 가능'과 깨우기 메시지(464행)에 그대로 실린다. err 가 기록되므로 진척·DONE 으로는 세지 않지만, 머리 주석(199행)의 '조회 오류 이슈는 착수 가능으로 세지 않는다'와 어긋난다. 상태가 ERR 인 번호는 facts_row error 로 넣어 unknown 으로 보내는 편이 맞다(이번 커밋 이전부터 있던 경로이나, 라벨을 이 조회에서만 받도록 바뀌어 status:close 판정도 같은 실패에 묶였다)."
+    }
+  ]
+}

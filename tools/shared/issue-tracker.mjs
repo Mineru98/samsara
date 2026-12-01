@@ -283,7 +283,7 @@ function githubTracker(root, cfg) {
 
     /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. */
     issueLookup(number) {
-      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'number,state,body,labels,url']), opts);
+      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'number,title,state,body,labels,url']), opts);
       if (r.code !== 0) {
         return /Could not resolve to an issue/i.test(r.err) ? { missing: true } : { error: r.err || `gh exit ${r.code}` };
       }

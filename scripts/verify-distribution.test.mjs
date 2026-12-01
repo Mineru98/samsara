@@ -6,7 +6,7 @@ import test from 'node:test';
 import { pluginCacheCopy, verifyDistribution } from './verify-distribution.mjs';
 
 const byId = (report) => Object.fromEntries(report.results.map((r) => [r.id, r]));
-const NOT_RUN = ['marketplace-install', 'other-platforms', 'cache-copy-policy', 'security-tests'];
+const NOT_RUN = ['marketplace-install', 'other-platforms', 'security-tests'];
 
 test('저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다', async () => {
   const report = byId(await verifyDistribution({ skipTests: true }));
@@ -35,6 +35,30 @@ test('버전 불일치, 스킬 밖 import, 로드 중 예외, 빠진 검증기, 
     assert.match(report['standalone-imports'].detail, /issue-review\/scripts\/issue-review\.mjs: 스킬 밖 import/);
     assert.match(report['guard-plugin'].detail, /기대 ok:true/);
     assert.match(report['standalone-load'].detail, /issue-watch\/scripts\/boom\.mjs: TypeError/);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-policy 가 실패한다(T49)', async () => {
+  const work = mkdtempSync(path.join(tmpdir(), 'verify-cache-'));
+  try {
+    const cases = [
+      { name: 'issue', from: "WORKSPACE_DIR, '.git',", to: "'.git',", copied: /복사됨: .*node_modules\/\.issue\/9\/evidence\/old\.txt/, accepted: /승인이 거부되지 않음: \.issue, \.issue\/7/ },
+      { name: 'secret', from: 'const DENY_PATTERNS = [/^\\.env\\./, ', to: 'const DENY_PATTERNS = [', copied: /복사됨: .*node_modules\/pkg\/\.env\.local/, accepted: /승인이 거부되지 않음: config\/\.env\.local/ },
+    ];
+    for (const c of cases) {
+      const plugin = pluginCacheCopy(path.join(work, c.name));
+      const file = path.join(plugin, 'skills/issue-start/scripts/worktree-environment.mjs');
+      const source = readFileSync(file, 'utf8');
+      assert.ok(source.includes(c.from), `${c.name}: 금지 규칙 위치를 찾지 못했다`);
+      writeFileSync(file, source.replace(c.from, c.to));
+
+      const r = byId(await verifyDistribution({ plugin, skipTests: true }))['cache-copy-policy'];
+      assert.equal(r.status, 'fail', `${c.name}: ${r.detail}`);
+      assert.match(r.detail, c.copied, c.name);
+      assert.match(r.detail, c.accepted, c.name);
+    }
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
