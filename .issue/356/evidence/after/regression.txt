@@ -1,0 +1,8 @@
+ℹ tests 1025
+ℹ pass 1014
+ℹ fail 0
+ℹ skipped 11
+shared_exit=0
+closure: 97/97 match
+capability bundle: 3 copies match
+bundle_exit=0
