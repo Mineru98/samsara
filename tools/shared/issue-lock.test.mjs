@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { OWNER_ENV, lockPath, readWorktreeList, repoIdentity, withLocks } from './issue-lock.mjs';
+import { OWNER_ENV, inspectLocks, lockPath, readWorktreeList, repoIdentity, withLocks } from './issue-lock.mjs';
 
 // TMPDIR 이 다른 git 저장소 안에 있어도 테스트가 만든 임시 폴더에서 그 저장소를 찾지 않게 한다.
 process.env.GIT_CEILING_DIRECTORIES = os.tmpdir();
@@ -831,6 +831,14 @@ describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink �
     fs.mkdirSync(path.join(otherHome, '.issue'));
     fs.symlinkSync(scratch('locks-target'), path.join(otherHome, '.issue', 'locks'));
     assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home: otherHome }), { code: 'LOCK_UNSAFE_PATH' });
+  });
+
+  test('a ~/.issue symlink loop is refused as LOCK_UNSAFE_PATH when locking and when inspecting', () => {
+    const loopHome = scratch('loop-home');
+    const dotIssue = path.join(loopHome, '.issue');
+    fs.symlinkSync(dotIssue, dotIssue);
+    assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home: loopHome }), { code: 'LOCK_UNSAFE_PATH', path: dotIssue });
+    assert.throws(() => inspectLocks({ cwd: scratch('no-repo-loop'), home: loopHome }), { code: 'LOCK_UNSAFE_PATH', path: path.join(dotIssue, 'locks') });
   });
 
   test('lock directories are private to the user and lock records hold no environment values', () => {

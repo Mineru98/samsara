@@ -44,12 +44,22 @@ const PR_LIMIT = 200;
 
 /* ------------------------------------------------------------------ 수집 */
 
+/** 안전하지 않은 lock 경로는 건너뛰고 ctx.unsafeLocks 에 모은다. doctor 는 진단으로 내고, 다른 조회는 safeLocks 로 멈춘다. */
 function collectLocks(ctx) {
-  ctx.locks ??= inspectLocks({ cwd: ctx.root, home: ctx.home }).map((lock) => ({
+  if (ctx.locks) return ctx.locks;
+  const unsafe = [];
+  ctx.locks = inspectLocks({ cwd: ctx.root, home: ctx.home, onUnsafe: (error, scope) => unsafe.push({ error, scope }) }).map((lock) => ({
     ...lock,
     ageMs: lock.acquiredAt ? Math.max(0, ctx.now - Date.parse(lock.acquiredAt)) : null,
   }));
+  ctx.unsafeLocks = unsafe;
   return ctx.locks;
+}
+
+function safeLocks(ctx) {
+  const locks = collectLocks(ctx);
+  if (ctx.unsafeLocks.length > 0) throw ctx.unsafeLocks[0].error;
+  return locks;
 }
 
 function collectWorktrees(ctx) {
@@ -350,6 +360,19 @@ function doctor(ctx, opts) {
   check('settings', settings.some((f) => f.severity === 'error') ? 'error' : settings.length > 0 ? 'warn' : 'ok',
     `설정 파일 ${settings.length > 0 ? `문제 ${settings.length}개` : '정상'}`);
 
+  const locks = collectLocks(ctx);
+  for (const { error, scope } of ctx.unsafeLocks) {
+    const file = error.scope === 'symlink';
+    // 진행 중 판정에 쓰는 이슈·워크트리·agent lock 은 저장소 범위에만 있다.
+    const caveat = scope === 'repository' ? ' — 진행 중인 작업도 중단된 것으로 보일 수 있다' : '';
+    findings.push(finding('error', error.code, `${file ? 'symlink 라 읽지 않은 lock 파일' : '검사하지 못한 lock 폴더'}: ${error.path}${caveat}`, {
+      observedState: { scope, path: error.path },
+      suggestedAction: file
+        ? `${error.path} 는 실제 lock 파일이 아니다. 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다`
+        : 'lock 폴더나 그 상위 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
+    }));
+  }
+
   const { operations, unreadable } = collectOperations(ctx);
   for (const item of unreadable) {
     findings.push(finding('error', item.error, `Journal 파일을 읽지 못했다: ${item.file}`, {
@@ -375,7 +398,6 @@ function doctor(ctx, opts) {
   check('journal', unreadable.length > 0 ? 'error' : operations.some((op) => !op.active) ? 'warn' : 'ok',
     `끝나지 않은 작업 ${operations.length}개, 읽지 못한 파일 ${unreadable.length}개`);
 
-  const locks = collectLocks(ctx);
   for (const lock of locks) {
     const owner = lock.pid ? `pid ${lock.pid} @ ${lock.host}${lock.operation ? `, ${lock.operation}` : ''}` : '소유자 기록 없음';
     const observedState = { ownerState: lock.ownerState, kind: lock.kind, path: lock.path, ageMs: lock.ageMs };
@@ -394,8 +416,9 @@ function doctor(ctx, opts) {
       }));
     }
   }
-  check('locks', locks.some((l) => l.ownerState === 'unknown' && l.kind !== 'pending') ? 'error' : locks.some((l) => l.reclaimable) ? 'warn' : 'ok',
-    `lock 파일 ${locks.length}개`);
+  const unsafe = ctx.unsafeLocks.length;
+  check('locks', unsafe > 0 || locks.some((l) => l.ownerState === 'unknown' && l.kind !== 'pending') ? 'error' : locks.some((l) => l.reclaimable) ? 'warn' : 'ok',
+    `lock 파일 ${locks.length}개${unsafe > 0 ? `, 읽지 못한 lock 경로 ${unsafe}개(LOCK_UNSAFE_PATH)` : ''}`);
 
   const worktrees = collectWorktrees(ctx);
   for (const wt of worktrees.filter((w) => w.prunable)) {
@@ -649,6 +672,7 @@ function overview(ctx, opts) {
   const worktrees = collectWorktrees(ctx);
   const main = worktrees.find((wt) => wt.main);
   const agents = collectAgents(ctx);
+  safeLocks(ctx);
   const { operations } = collectOperations(ctx);
   const { queues, unreadable: schedulerUnreadable } = collectQueue(ctx);
   const pulls = collectPulls(ctx, opts);
@@ -710,7 +734,9 @@ function overview(ctx, opts) {
 export function observe(command, ctx, opts = {}) {
   const base = { schema: SCHEMA, command };
   switch (command) {
-    case 'operations': return { ...base, ...collectOperations(ctx) };
+    case 'operations':
+      safeLocks(ctx);
+      return { ...base, ...collectOperations(ctx) };
     case 'worktrees': {
       const agents = collectAgents(ctx).agents;
       return {
@@ -722,7 +748,7 @@ export function observe(command, ctx, opts = {}) {
         })),
       };
     }
-    case 'locks': return { ...base, locks: collectLocks(ctx) };
+    case 'locks': return { ...base, locks: safeLocks(ctx) };
     case 'queue': return { ...base, ...collectQueue(ctx) };
     case 'agents': {
       const { available, error, agents, everyone } = collectAgents(ctx);
