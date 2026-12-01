@@ -686,6 +686,36 @@ test('merge 커밋 뒤 보정에 충돌 마커가 다시 들어가면 --continue
   }
 });
 
+test('merge 커밋 뒤 보정에서 새로 add 한 파일의 충돌 마커도 거부한다', () => {
+  const w = conflictWorld();
+  try {
+    assert.equal(w.cli('resolve', '--worktree', w.wt, '--continue').code, 0);
+    writeFileSync(path.join(w.wt, 'c.txt'), 'x\n>>>>>>> origin/main\n');
+    w.git(w.wt, 'add', 'c.txt');
+    const r = w.cli('resolve', '--worktree', w.wt, '--continue');
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.deepEqual(r.json.remaining.map((f) => [f.path, f.markers]), [['c.txt', [2]]]);
+  } finally {
+    w.done();
+  }
+});
+
+test('merge 를 시작한 적 없는 워크트리의 변경은 --continue 가 보정 커밋으로 만들지 않고 그대로 둔다', () => {
+  const w = world();
+  try {
+    const head = w.git(w.wt, 'rev-parse', 'HEAD');
+    writeFileSync(path.join(w.wt, 'b.txt'), 'unrelated work\n');
+    w.git(w.wt, 'add', 'b.txt');
+    const r = w.cli('resolve', '--worktree', w.wt, '--continue');
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /충돌 해소와 무관하므로 커밋하지 않았습니다/);
+    assert.equal(w.git(w.wt, 'rev-parse', 'HEAD'), head);
+    assert.equal(w.git(w.wt, 'status', '--porcelain', '--untracked-files=no'), 'M  b.txt', 'stage 한 상태도 그대로다');
+  } finally {
+    w.done();
+  }
+});
+
 test('critic 이 승인한 충돌 해소 merge 커밋 뒤 보정 커밋을 올리면 PR merge 승인 전에 리뷰를 다시 요구한다', () => {
   const w = conflictWorld({ reviewed: true });
   try {

@@ -607,10 +607,15 @@ function revisionMarkers(wt) {
   return git(['diff', '--no-renames', '--name-only', '-z', 'HEAD'], { cwd: wt }).out.split('\0').filter(Boolean)
     .filter((p) => existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
     .map((p) => {
+      const marker = markerLine(wt, p);
+      // 보정에서 새로 add 한 파일은 HEAD 에 비교할 내용이 없어 모든 줄이 새 줄이다.
+      if (git(['cat-file', '-e', `HEAD:${p}`], { cwd: wt }).code !== 0) {
+        const lines = readFileSync(path.join(wt, p), 'utf8').split('\n');
+        return { path: p, kind: 'content', markers: lines.reduce((acc, l, i) => (marker.test(l) ? [...acc, i + 1] : acc), []) };
+      }
       const work = git(['hash-object', '-w', '--', p], { cwd: wt });
       const added = work.code === 0 && addedLines(wt, 'HEAD', p, work.out);
       if (!added) return { path: p, kind: 'content', markers: [], unreadable: 'git diff 실패 — 직접 열어 확인' };
-      const marker = markerLine(wt, p);
       return { path: p, kind: 'content', markers: [...added].filter(([, text]) => marker.test(text)).map(([n]) => n) };
     })
     .filter((f) => f.unreadable || f.markers.length);
@@ -740,14 +745,20 @@ const REVISION_MESSAGE = 'fix(merge): critic 지적에 따라 충돌 해소 보�
 
 /** 추적 중인 파일만 담는다. 의미 충돌 수정·재생성한 생성물은 들어가고, 검사가 남긴 새 파일은 빠진다. */
 function commitResolution(wt) {
-  const add = git(['add', '-u'], { cwd: wt });
-  if (add.code !== 0) return `git add 실패: ${add.err}`;
   // --continue 로 merge 를 이미 커밋했고 그 뒤 바뀐 추적 파일이 없으면 커밋할 것이 없다. 실패가 아니다.
   // git 출력 문구는 untracked 유무와 언어 설정에 따라 바뀌므로 상태로 판정한다.
   const merging = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code === 0;
-  if (!merging && git(['diff', '--cached', '--quiet'], { cwd: wt }).code === 0) return null;
-  // merge 를 이미 커밋한 뒤 critic 요구로 고친 내용은 merge 커밋을 고치지 않고 그 위에 보정 커밋으로 남긴다.
-  // 이때는 MERGE_MSG 가 없어 --no-edit 로는 메시지가 비므로 정해진 메시지를 쓴다.
+  if (!merging) {
+    if (git(['diff', '--quiet', 'HEAD'], { cwd: wt }).code === 0) return null;
+    // merge 를 이미 커밋한 뒤 critic 요구로 고친 내용만 보정 커밋으로 남긴다. HEAD 가 해소 merge 커밋이나
+    // 그 위의 보정 커밋이 아니면 해소와 무관한 변경이므로 건드리지 않는다.
+    const afterMerge = git(['rev-parse', '-q', '--verify', 'HEAD^2'], { cwd: wt }).code === 0
+      || git(['log', '-1', '--format=%s'], { cwd: wt }).out === REVISION_MESSAGE;
+    if (!afterMerge) return '진행 중인 merge 도, 해소한 merge 커밋도 없습니다. 이 변경은 충돌 해소와 무관하므로 커밋하지 않았습니다. 직접 커밋하거나 치운 뒤 다시 실행하세요.';
+  }
+  const add = git(['add', '-u'], { cwd: wt });
+  if (add.code !== 0) return `git add 실패: ${add.err}`;
+  // merge 커밋은 고치지 않는다. 보정은 MERGE_MSG 가 없어 --no-edit 로는 메시지가 비므로 정해진 메시지를 쓴다.
   const c = git(['commit', ...(merging ? ['--no-edit'] : ['-m', REVISION_MESSAGE])], { cwd: wt });
   return c.code !== 0 ? `커밋 실패: ${c.err || c.out}` : null;
 }
