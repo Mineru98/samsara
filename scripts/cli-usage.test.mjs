@@ -253,6 +253,30 @@ test('issue-version set·bump·issue-review record·phase 의 인자 오류는 �
   }
 });
 
+test('observe 명령의 잘못된 요청은 gh 를 부르지 않고 원인·사용법 블록·exit 2 로, --json 은 JSON 계약대로 낸다', (t) => {
+  const { run, calls } = sandbox(t);
+  const start = 'skills/issue-start/scripts/issue-start.mjs';
+  for (const [args, cause] of [
+    [['overview', '0'], 'INVALID_REQUEST: 이슈 번호가 아니다: 0 (overview <이슈 번호>...)'],
+    [['overview', '99999999999999999999'], 'INVALID_REQUEST: 이슈 번호가 아니다: 99999999999999999999 (overview <이슈 번호>...)'],
+    [['overview', 'abc'], 'INVALID_REQUEST: 이슈 번호가 아니다: abc (overview <이슈 번호>...)'],
+    [['overview', '5', '--bogus'], 'INVALID_REQUEST: overview 가 받지 않는 옵션이다: --bogus (받는 옵션: --json --offline --mermaid)'],
+    [['agents', '--issue', '0'], 'INVALID_REQUEST: --issue 의 값이 올바르지 않다: 0'],
+    ...['doctor', 'operations', 'locks', 'worktrees', 'queue'].map((command) => [[command, '--bogus'], `INVALID_REQUEST: ${command} 가 받지 않는 옵션이다: --bogus`]),
+  ]) {
+    const r = run('node', [start, ...args]);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(r.stdout, '', args.join(' '));
+    assert.ok(r.stderr.startsWith(`✗ ${cause}`), `${args.join(' ')}: ${r.stderr.split('\n')[0]}`);
+    assert.match(r.stderr, /\n\n사용법:\n {2}node issue-start\.mjs operations/, args.join(' '));
+  }
+  const json = run('node', [start, 'overview', '0', '--json']);
+  assert.equal(json.status, 2);
+  assert.equal(json.stderr, '');
+  assert.equal(JSON.parse(json.stdout).error.code, 'INVALID_REQUEST');
+  assert.equal(calls(), '', 'gh 를 부르지 않는다');
+});
+
 test('상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr 에 gh 가 낸 원인과 다음 행동을 낸다', (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-status-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

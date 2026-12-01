@@ -890,6 +890,15 @@ export function render(result) {
   return lines.join('\n');
 }
 
+const OBSERVE_USAGE = `사용법:
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]`;
+
+/** `59`·`#59` 처럼 1 이상의 안전 정수인 이슈 번호인지. 0 과 거대수는 gh 를 부르기 전에 거른다. */
+const isIssueNumber = (value) => /^#?\d+$/.test(value ?? '') && Number(value.replace('#', '')) > 0 && Number.isSafeInteger(Number(value.replace('#', '')));
+
 const OPTIONS = {
   operations: ['json'], worktrees: ['json'], locks: ['json'], queue: ['json'],
   agents: ['json', 'issue', 'for'], doctor: ['json', 'offline'], overview: ['json', 'offline', 'mermaid'],
@@ -905,11 +914,11 @@ export function runObserveCli(command, argv, ctx) {
     const arg = argv[i];
     if (arg === '--json') continue;
     else if (arg === '--offline' && command === 'doctor') opts.offline = true;
-    else if (arg === '--issue' && command === 'agents' && /^#?\d+$/.test(argv[i + 1] ?? '')) opts.issue = argv[++i].replace('#', '');
+    else if (arg === '--issue' && command === 'agents' && isIssueNumber(argv[i + 1])) opts.issue = argv[++i].replace('#', '');
     else if (arg === '--for' && command === 'agents' && argv[i + 1]) opts.for = argv[++i];
     else if (arg === '--offline' && command === 'overview') opts.offline = true;
     else if (arg === '--mermaid' && command === 'overview') opts.mermaid = true;
-    else if (command === 'overview' && /^#?\d+$/.test(arg)) opts.issues = [...new Set([...(opts.issues ?? []), Number(arg.replace('#', ''))])];
+    else if (command === 'overview' && isIssueNumber(arg)) opts.issues = [...new Set([...(opts.issues ?? []), Number(arg.replace('#', ''))])];
     else if (command === 'overview' && !arg.startsWith('-')) {
       return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `이슈 번호가 아니다: ${arg} (overview <이슈 번호>...)`), 2);
     }
@@ -941,7 +950,7 @@ function exitWith(opts, command, error, code) {
   });
   if (opts.json) console.log(JSON.stringify({ schema: SCHEMA, command, error: body }, null, 2));
   // Journal·lock·fs 오류의 메시지는 이미 코드로 시작한다.
-  else console.error(`✗ ${body.message.startsWith(`${body.code}:`) ? body.message : `${body.code}: ${body.message}`}`);
+  else console.error(`✗ ${body.message.startsWith(`${body.code}:`) ? body.message : `${body.code}: ${body.message}`}${code === 2 ? `\n\n${OBSERVE_USAGE}` : ''}`);
   process.exitCode = code;
   return code;
 }
