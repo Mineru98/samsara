@@ -1,0 +1,547 @@
+# 환경
+date: 2026-12-01T05:50:50Z
+uname: Linux 7.0.0-1019-nvidia aarch64
+node: v24.22.1 · git: 2.43.0
+claude: 2.1.333 (Claude Code) · codex: codex-cli 0.172.0 · grok: 없음
+target: a31c2c806b1d44ee6d0e6111320c648eb3bfe25d
+
+## 1. 0.3.15 설치
+
+### claude marketplace add (v0.3.15)
+$ claude plugin marketplace add <work>/market
+Adding marketplace…✔ Successfully added marketplace: samsara (declared in user settings)
+exit=0
+RESULT ok (claude marketplace add (v0.3.15))
+
+### claude plugin install
+$ claude plugin install samsara@samsara
+Installing plugin "samsara@samsara"...✔ Successfully installed plugin: samsara@samsara (scope: user)
+exit=0
+RESULT ok (claude plugin install)
+RESULT ok (claude 캐시에 0.3.15)
+RESULT ok (0.3.15 에는 hooks 가 없다)
+
+### codex marketplace add (v0.3.15)
+$ codex plugin marketplace add <work>/market
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<work>/home/.codex"))
+Added marketplace `samsara` from <work>/market.
+Installed marketplace root: <work>/market
+exit=0
+RESULT ok (codex marketplace add (v0.3.15))
+
+### codex plugin add
+$ codex plugin add samsara@samsara
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<work>/home/.codex"))
+Added plugin `samsara` from marketplace `samsara`.
+Installed plugin root: <work>/home/.codex/plugins/cache/samsara/samsara/0.3.15
+exit=0
+RESULT ok (codex plugin add)
+RESULT ok (codex 캐시에 0.3.15)
+
+## 2. 0.3.15 로 기존 흐름
+
+### 0.3.15 base
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs base
+BASE=main
+SOURCE=project
+DETECTED_AT=2026-11-01T00:00:00.000Z
+exit=0
+RESULT ok (0.3.15 base)
+
+### 0.3.15 fetch 7
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs fetch 7 --no-status
+✓ 이슈 #7 수집 완료 — demo 7
+  라벨: bug / 상태: OPEN
+  본문: .issue/7/issue.md
+  이미지: 없음
+
+SUGGESTED_PREFIX=fix
+ISSUE_DIR=.issue/7
+IMAGE_FILES=
+exit=0
+RESULT ok (0.3.15 fetch 7)
+
+### 0.3.15 worktree 7
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs worktree 7 --slug old-flow --no-status
+  브랜치 : fix/7-old-flow (신규, origin/main 기준)
+  워크트리: <work>/app-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (3개 항목)
+WORKTREE_PATH=<work>/app-issue-7
+WORKTREE_DISPLAY=<work>/app-issue-7
+BRANCH=fix/7-old-flow
+exit=0
+RESULT ok (0.3.15 worktree 7)
+RESULT ok (0.3.15 가 sibling 워크트리를 만들었다)
+
+### 0.3.15 guard
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs guard --issue 7 --message fix(app): old flow
+{
+  "ok": true,
+  "branch": "fix/7-old-flow",
+  "baseBranch": "main",
+  "issue": 7,
+  "checks": {
+    "isLinkedWorktree": true,
+    "notOnBaseBranch": true,
+    "branchHasIssueNumber": true,
+    "noClosingKeyword": true,
+    "noAttribution": true
+  },
+  "reason": null
+}
+exit=0
+RESULT ok (0.3.15 guard)
+
+### 0.3.15 evidence-init 7
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs evidence-init 7
+{
+  "issue": "7",
+  "before": "<work>/app-issue-7/.issue/7/evidence/before",
+  "after": "<work>/app-issue-7/.issue/7/evidence/after",
+  "gitignoreUpdated": true
+}
+exit=0
+RESULT ok (0.3.15 evidence-init 7)
+
+### 0.3.15 evidence-commit 7
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs evidence-commit 7
+{
+  "committed": true,
+  "branch": "fix/7-old-flow",
+  "files": [
+    ".issue/7/evidence/after/result.txt",
+    ".issue/7/evidence/comment.md"
+  ]
+}
+exit=0
+RESULT ok (0.3.15 evidence-commit 7)
+
+## 3. 0.4.0 으로 업데이트
+
+### claude marketplace update
+$ claude plugin marketplace update samsara
+Updating marketplace: samsara...Validating local marketplace
+✔ Successfully updated marketplace: samsara
+exit=0
+RESULT ok (claude marketplace update)
+
+### claude plugin update
+$ claude plugin update samsara@samsara
+Checking for updates for plugin "samsara@samsara"…
+✔ Plugin "samsara" updated from 0.3.15 to 0.4.0 for scope user. Restart to apply changes.
+exit=0
+RESULT ok (claude plugin update)
+RESULT ok (claude 캐시에 0.4.0)
+
+### claude 설치 기록
+$ json <work>/home/.claude/plugins/installed_plugins.json Object.fromEntries(Object.entries(j.plugins).map(([k,v])=>[k,v.map(e=>e.version)]))
+{"samsara@samsara":["0.4.0"]}
+exit=0
+
+### codex plugin add (갱신)
+$ codex plugin add samsara@samsara
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<work>/home/.codex"))
+Added plugin `samsara` from marketplace `samsara`.
+Installed plugin root: <work>/home/.codex/plugins/cache/samsara/samsara/0.4.0
+exit=0
+RESULT ok (codex plugin add (갱신))
+RESULT ok (codex 캐시에 0.4.0)
+
+## 4. SessionStart hook (설치본 hooks.json 의 명령)
+hooks.json command: sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-cli.sh"
+
+### hook 실행 (Claude Code 처럼 CLAUDE_PLUGIN_ROOT 지정)
+$ env CLAUDE_PLUGIN_ROOT=<work>/home/.claude/plugins/cache/samsara/samsara/0.4.0 sh -c sh "${CLAUDE_PLUGIN_ROOT}/hooks/check-cli.sh"
+{"systemMessage":"[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.\n\n✗ gh-attach: 설치되어 있지 않습니다 (기능별: private 저장소 증거 이미지 업로드)\n  gh extension install sudosubin/gh-attach\n\n점검 결과는 <work>/home/.issue/settings.json 의 cli 키에 기록했습니다.","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"[samsara] 세션 시작 CLI 점검: 설치나 업데이트가 필요한 도구가 있습니다. 설치는 자동으로 실행하지 않았습니다.\n\n✗ gh-attach: 설치되어 있지 않습니다 (기능별: private 저장소 증거 이미지 업로드)\n  gh extension install sudosubin/gh-attach\n\n점검 결과는 <work>/home/.issue/settings.json 의 cli 키에 기록했습니다."}}
+exit=0
+RESULT ok (hook 실행 (Claude Code 처럼 CLAUDE_PLUGIN_ROOT 지정))
+
+### hook 뒤 사용자 설정의 최상위 키
+$ json <work>/home/.issue/settings.json Object.keys(j)
+["worktree","issue","merge","provider","platform","gh","cli","schemaVersion","updatedAt"]
+exit=0
+RESULT ok (hook 이 기존 키 값을 바꾸지 않았다(새 키 cli·schemaVersion·updatedAt 만 더한다))
+RESULT ok (hook 이 cli 키를 남겼다)
+
+## 5. 0.4.0 으로 기존 흐름
+
+### 0.4.0 base (저장소 설정의 git.baseBranch 를 읽는다)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs base
+BASE=main
+SOURCE=project
+DETECTED_AT=2026-11-01T00:00:00.000Z
+exit=0
+RESULT ok (0.4.0 base (저장소 설정의 git.baseBranch 를 읽는다))
+
+### 0.4.0 merge ci (merge.noCi 를 그대로 읽는다)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-merge/scripts/issue-merge.mjs ci
+{
+  "noCi": true
+}
+exit=0
+RESULT ok (0.4.0 merge ci (merge.noCi 를 그대로 읽는다))
+
+### 0.4.0 guard (0.3.15 가 만든 워크트리)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs guard --issue 7 --message fix(app): continue after upgrade
+{
+  "ok": true,
+  "branch": "fix/7-old-flow",
+  "baseBranch": "main",
+  "issue": 7,
+  "checks": {
+    "isLinkedWorktree": true,
+    "notOnBaseBranch": true,
+    "branchHasIssueNumber": true,
+    "noClosingKeyword": true,
+    "noAttribution": true
+  },
+  "reason": null
+}
+exit=0
+RESULT ok (0.4.0 guard (0.3.15 가 만든 워크트리))
+
+### 0.4.0 commit-check 7
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs commit-check 7
+{
+  "issue": "7",
+  "mode": "report-only",
+  "source": "staged",
+  "scope": {
+    "basis": {
+      "affected": [],
+      "estimated": false,
+      "related": [],
+      "approved": []
+    },
+    "entries": []
+  },
+  "secrets": {
+    "status": "clean-within-scanner-scope",
+    "scanner": {
+      "name": "builtin",
+      "ran": true,
+      "scope": "추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"
+    },
+    "findings": []
+  },
+  "requiresApproval": false
+}
+exit=0
+RESULT ok (0.4.0 commit-check 7)
+
+### 0.4.0 issue-end context (0.3.15 워크트리)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-end/scripts/issue-end.mjs context --issue 7
+  "provider": "github",
+  "trackerAuth": true,
+  "trackerAuthDetail": null,
+  "ghAuth": true,
+  "issueState": "OPEN",
+  "issueTitle": "demo 7",
+  "issueUrl": "https://github.com/example/demo/issues/7",
+  "openPr": null,
+  "pureTree": null,
+  "worktrees": [
+    {
+      "path": "<work>/app",
+      "branch": "main",
+      "head": "a09f2d348a4bb4dd05f726916fa0cc951f798d8d",
+      "detached": false
+    },
+    {
+      "path": "<work>/app-issue-7",
+      "branch": "fix/7-old-flow",
+      "head": "b7857714a51fe1ba5220a15b7412e01e18e9ffe0",
+      "detached": false
+    }
+  ],
+  "issueKey": "#7"
+}
+exit=0
+RESULT ok (0.4.0 issue-end context (0.3.15 워크트리))
+
+### 0.4.0 evidence-commit 7
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs evidence-commit 7
+{
+  "committed": true,
+  "branch": "fix/7-old-flow",
+  "files": [
+    ".issue/7/evidence/after/result.txt",
+    ".issue/7/evidence/comment.md"
+  ]
+}
+exit=0
+RESULT ok (0.4.0 evidence-commit 7)
+RESULT ok (0.4.0 가 증거 커밋을 더했다)
+
+### 0.4.0 fetch 8
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs fetch 8 --no-status
+✓ 이슈 #8 수집 완료 — demo 8
+  라벨: bug / 상태: OPEN
+  본문: .issue/8/issue.md
+  이미지: 없음
+
+SUGGESTED_PREFIX=fix
+ISSUE_DIR=.issue/8
+IMAGE_FILES=
+exit=0
+RESULT ok (0.4.0 fetch 8)
+
+### 0.4.0 worktree 8 (사용자 설정 layout=sibling)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs worktree 8 --slug new-flow --no-status
+  브랜치 : fix/8-new-flow (신규, origin/main 기준)
+  워크트리: <work>/app-issue-8
+
+✓ 워크트리 준비 완료
+  .issue/8/ 를 워크트리로 복사했다 (2개 파일)
+WORKTREE_PATH=<work>/app-issue-8
+WORKTREE_DISPLAY=<work>/app-issue-8
+BRANCH=fix/8-new-flow
+exit=0
+RESULT ok (0.4.0 worktree 8 (사용자 설정 layout=sibling))
+RESULT ok (0.4.0 가 sibling 워크트리를 만들었다)
+
+### 0.4.0 merge deps 7 8
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-merge/scripts/issue-merge.mjs deps 7 8
+{
+  "roots": [
+    7,
+    8
+  ],
+  "nodes": 2,
+  "edges": 0,
+  "missing": [],
+  "notIssue": [],
+  "unknown": [],
+  "cycles": [],
+  "blocked": [],
+  "ready": [
+    7,
+    8
+  ],
+  "transitive": {
+    "7": [],
+    "8": []
+  },
+  "order": [
+    7,
+    8
+  ]
+}
+exit=0
+RESULT ok (0.4.0 merge deps 7 8)
+
+## 6. 0.4.0 의 새 조회 명령
+
+### operations
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs operations
+끝나지 않은 작업이 없다.
+exit=0
+RESULT ok (operations)
+
+### worktrees
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs worktrees
+(main)  main  dirty  <work>/app
+#7  fix/7-old-flow  clean  <work>/app-issue-7
+#8  fix/8-new-flow  clean  <work>/app-issue-8
+exit=0
+RESULT ok (worktrees)
+
+### locks
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs locks
+남은 lock 이 없다.
+exit=0
+RESULT ok (locks)
+
+### doctor --offline
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: <work>/app/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 3개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+[skipped] tracker: --offline
+
+발견된 문제가 없다.
+
+결과: 조치가 필요한 문제 없음
+exit=0
+(doctor 의 exit 는 발견한 문제에 따라 달라진다. 판정은 출력으로 본다)
+
+## 7. 설정 보존
+
+### ci --set none (저장소 설정 쓰기)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-merge/scripts/issue-merge.mjs ci --set none
+{
+  "noCi": true
+}
+exit=0
+RESULT ok (ci --set none (저장소 설정 쓰기))
+
+### 쓰기 뒤 저장소 설정
+$ cat <work>/app/.issue/settings.json
+{
+  "git": {
+    "baseBranch": "main",
+    "detectedAt": "2026-11-01T00:00:00.000Z"
+  },
+  "merge": {
+    "noCi": true
+  },
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-01T05:50:55.103Z"
+}
+exit=0
+RESULT ok (저장소 설정의 git.baseBranch 가 남았다)
+
+### base --default main (사용자 설정 쓰기)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.4.0/skills/issue-start/scripts/issue-start.mjs base --default main
+BASE=main
+SOURCE=project
+DETECTED_AT=2026-11-01T00:00:00.000Z
+exit=0
+RESULT ok (base --default main (사용자 설정 쓰기))
+RESULT ok (사용자 설정에 git.defaultBaseBranch 가 생겼다)
+RESULT ok (사용자 설정의 merge·issue·provider·platform·gh 가 그대로다)
+RESULT ok (잘못된 git.provider 는 세션 점검에서 native 로 본다(hook 이 막히지 않는다))
+
+## 8. 0.3.15 로 되돌리기 (마이그레이션 가이드의 절차 그대로. GitHub clone 대신 원본 저장소를 clone 한다)
+RESULT ok (되돌리기 전 사용자 설정에 git.provider=auto 를 남겼다)
+
+### claude plugin uninstall
+$ claude plugin uninstall samsara@samsara
+✔ Successfully uninstalled plugin: samsara (scope: user)
+exit=0
+RESULT ok (claude plugin uninstall)
+
+### claude plugin marketplace remove
+$ claude plugin marketplace remove samsara
+✔ Successfully removed marketplace: samsara
+exit=0
+RESULT ok (claude plugin marketplace remove)
+
+### claude plugin marketplace add (v0.3.15 사본)
+$ claude plugin marketplace add <work>/samsara-0.3.15
+Adding marketplace…✔ Successfully added marketplace: samsara (declared in user settings)
+exit=0
+RESULT ok (claude plugin marketplace add (v0.3.15 사본))
+
+### claude plugin install (다시 0.3.15)
+$ claude plugin install samsara@samsara
+Installing plugin "samsara@samsara"...✔ Successfully installed plugin: samsara@samsara (scope: user)
+exit=0
+RESULT ok (claude plugin install (다시 0.3.15))
+
+### 되돌린 뒤 claude 설치 기록
+$ json <work>/home/.claude/plugins/installed_plugins.json Object.fromEntries(Object.entries(j.plugins).map(([k,v])=>[k,v.map(e=>e.version)]))
+{"samsara@samsara":["0.3.15"]}
+exit=0
+RESULT ok (claude 설치 기록이 0.3.15)
+
+### codex plugin remove
+$ codex plugin remove samsara@samsara
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<work>/home/.codex"))
+Removed plugin `samsara` from marketplace `samsara`.
+exit=0
+RESULT ok (codex plugin remove)
+
+### codex plugin marketplace remove
+$ codex plugin marketplace remove samsara
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<work>/home/.codex"))
+Removed marketplace `samsara`.
+exit=0
+RESULT ok (codex plugin marketplace remove)
+
+### codex plugin marketplace add (v0.3.15 사본)
+$ codex plugin marketplace add <work>/samsara-0.3.15
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<work>/home/.codex"))
+Added marketplace `samsara` from <work>/samsara-0.3.15.
+Installed marketplace root: <work>/samsara-0.3.15
+exit=0
+RESULT ok (codex plugin marketplace add (v0.3.15 사본))
+
+### codex plugin add (다시 0.3.15)
+$ codex plugin add samsara@samsara
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<work>/home/.codex"))
+Added plugin `samsara` from marketplace `samsara`.
+Installed plugin root: <work>/home/.codex/plugins/cache/samsara/samsara/0.3.15
+exit=0
+RESULT ok (codex plugin add (다시 0.3.15))
+RESULT ok (codex 캐시에 0.3.15 만 남았다)
+
+### 되돌린 0.3.15 base (git.provider·cli 키·samsara 상태가 남아 있어도)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs base
+BASE=main
+SOURCE=project
+DETECTED_AT=2026-11-01T00:00:00.000Z
+exit=0
+RESULT ok (되돌린 0.3.15 base (git.provider·cli 키·samsara 상태가 남아 있어도))
+
+### 되돌린 0.3.15 fetch 9
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs fetch 9 --no-status
+✓ 이슈 #9 수집 완료 — demo 9
+  라벨: bug / 상태: OPEN
+  본문: .issue/9/issue.md
+  이미지: 없음
+
+SUGGESTED_PREFIX=fix
+ISSUE_DIR=.issue/9
+IMAGE_FILES=
+exit=0
+RESULT ok (되돌린 0.3.15 fetch 9)
+
+### 되돌린 0.3.15 worktree 9 (git.provider=auto 를 무시하고 git worktree 로)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs worktree 9 --slug after-rollback --no-status
+  브랜치 : fix/9-after-rollback (신규, origin/main 기준)
+  워크트리: <work>/app-issue-9
+
+✓ 워크트리 준비 완료
+  .issue/9/ 를 워크트리로 복사했다 (3개 항목)
+WORKTREE_PATH=<work>/app-issue-9
+WORKTREE_DISPLAY=<work>/app-issue-9
+BRANCH=fix/9-after-rollback
+exit=0
+RESULT ok (되돌린 0.3.15 worktree 9 (git.provider=auto 를 무시하고 git worktree 로))
+RESULT ok (되돌린 0.3.15 가 sibling 워크트리를 만들었다)
+
+### 되돌린 0.3.15 guard (0.4.0 이 만든 워크트리)
+$ node <work>/home/.claude/plugins/cache/samsara/samsara/0.3.15/skills/issue-start/scripts/issue-start.mjs guard --issue 8 --message fix(app): after rollback
+{
+  "ok": true,
+  "branch": "fix/8-new-flow",
+  "baseBranch": "main",
+  "issue": 8,
+  "checks": {
+    "isLinkedWorktree": true,
+    "notOnBaseBranch": true,
+    "branchHasIssueNumber": true,
+    "noClosingKeyword": true,
+    "noAttribution": true
+  },
+  "reason": null
+}
+exit=0
+RESULT ok (되돌린 0.3.15 guard (0.4.0 이 만든 워크트리))
+
+### 0.4.0 이 남긴 로컬 상태
+$ sh -c ls -1 '<work>/app/.git/samsara' 2>&1
+journal
+locks
+exit=0
+
+## gh 호출 (가짜 gh, 실제 GitHub 에 닿지 않음)
+      5 gh auth status
+      3 gh repo view --json nameWithOwner,isPrivate,defaultBranchRef
+      2 gh --version
+      2 gh issue view 7 --json number,title,state,body,labels,assignees,milestone,comments,url,createdAt,updatedAt
+      1 gh pr list --head fix/7-old-flow --state all --json number,state,url,isDraft,mergeable
+      1 gh issue view 9 --json number,title,state,body,labels,assignees,milestone,comments,url,createdAt,updatedAt
+      1 gh issue view 8 --json number,title,state,body,labels,url
+      1 gh issue view 8 --json number,title,state,body,labels,assignees,milestone,comments,url,createdAt,updatedAt
+      1 gh issue view 7 --json number,title,state,body,labels,url
+
+FAILS=0

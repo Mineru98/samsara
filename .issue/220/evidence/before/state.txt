@@ -1,0 +1,17 @@
+# before — a31c2c806b1d44ee6d0e6111320c648eb3bfe25d (2026-12-01T05:30:19Z)
+
+$ grep -n "현재 버전" README.md
+12:현재 버전은 **v0.3.8** 입니다.
+292:> **[술식]** `major`·`minor`·`patch` 중 하나를 받아 현재 버전을 판정하고 한 단계 올립니다. 버전이 박힌 8개 파일을 함께 갱신한 bump PR 을 만들고 거기서 멈추며, 그 PR 이 merge 된 뒤 다시 부르면 태그를 달고 직전 태그 이후의 커밋을 type 별로 묶은 릴리즈를 발행합니다. 태그도 파일에 적힌 버전도 없는 첫 릴리즈라면 인자와 무관하게 `v0.1.0` 에서 시작합니다.
+
+$ cat VERSION
+0.3.15
+
+$ grep -c -iE "doctor|operations|--recover|environment|강제 범위|신뢰 경계|마이그레이션" README.md
+0
+
+$ git ls-files | grep -i migrat
+(없음)
+
+$ grep -n "^| T40" docs/architecture/0.4.0/16-test-status-report.md
+77:| T40 | 지원 플랫폼별 설치 및 실행 검증 | Packaging·Regression | `node scripts/verify-distribution.mjs` | 실행하지 않음 | not-run | `verify-distribution` 의 marketplace-install·other-platforms 가 not-run | 실제 마켓플레이스 설치는 사용자 설치 상태를 바꿔 돌리지 않았고, macOS·Windows 실행 환경이 없다(R-17, #341) |
