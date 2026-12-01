@@ -22,7 +22,7 @@ import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { isSensitiveName } from './commit-check.mjs';
-import { git, listWorktrees, resolveSetting, WORKSPACE_DIR } from './issue-common.mjs';
+import { git, listWorktrees, mainCheckout, resolveSetting, WORKSPACE_DIR } from './issue-common.mjs';
 import { repoIdentity, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 
@@ -148,8 +148,12 @@ export function approveHook(cwd, hook, { timeoutMs = DEFAULT_HOOK_TIMEOUT_MS, no
   return record;
 }
 
-export function approveCache(cwd, relPath, { now = new Date() } = {}) {
-  const problem = cacheEntryProblem(relPath);
+/**
+ * 원본 체크아웃(source)에 있고 git 이 무시하는 경로만 승인한다. 추적 파일을 승인하면 이 저장소의 모든 환경 준비가 CACHE_DENIED 로 멈춘다.
+ * source 는 cache 를 복사해 올 주 체크아웃이다.
+ */
+export function approveCache(cwd, relPath, { source = mainCheckout(cwd) ?? cwd, now = new Date() } = {}) {
+  const problem = cacheEntryProblem(relPath) ?? sourceEntryProblem(source, normalizeCachePath(relPath));
   if (problem) throw new Error(`cache 경로로 승인할 수 없다(${problem}): ${relPath}`);
   const record = { path: normalizeCachePath(relPath), approvedAt: now.toISOString() };
   updateApprovals(cwd, (approvals) => {
@@ -157,6 +161,29 @@ export function approveCache(cwd, relPath, { now = new Date() } = {}) {
     approvals.cache.push(record);
   });
   return record;
+}
+
+/** 승인한 cache 경로를 지운다. 지금 규칙으로는 승인할 수 없는 경로(예전에 기록된 추적 파일)도 지울 수 있다. 지운 개수를 돌려준다. */
+export function revokeCache(cwd, relPath) {
+  const target = normalizeCachePath(relPath);
+  let removed = 0;
+  updateApprovals(cwd, (approvals) => {
+    const kept = approvals.cache.filter((c) => c.path !== target);
+    removed = approvals.cache.length - kept.length;
+    approvals.cache = kept;
+  });
+  return removed;
+}
+
+/** `종류` 또는 `종류:이름` 으로 hook 승인을 지운다. 워크트리의 wt.toml 에 그 hook 이 없어도 지운다. 지운 개수를 돌려준다. */
+export function revokeHook(cwd, label) {
+  let removed = 0;
+  updateApprovals(cwd, (approvals) => {
+    const kept = approvals.hooks.filter((h) => hookLabel(h) !== label);
+    removed = approvals.hooks.length - kept.length;
+    approvals.hooks = kept;
+  });
+  return removed;
 }
 
 const validTimeout = (ms) => Number.isSafeInteger(ms) && ms > 0 && ms <= MAX_HOOK_TIMEOUT_MS;
@@ -320,11 +347,10 @@ export function copyCacheEntry({ source, worktree, relPath }) {
   if (problem) return { path: entry, outcome: 'denied', reason: problem };
   const from = path.join(source, entry);
   const to = path.join(worktree, entry);
-  if (!fs.existsSync(from)) return { path: entry, outcome: 'missing' };
-  const probe = fs.lstatSync(from).isDirectory() ? `${entry}/` : entry;
-  if (git(['check-ignore', '-q', '--', probe], { cwd: source }).code !== 0) return { path: entry, outcome: 'denied', reason: 'tracked-or-not-ignored' };
+  const sourceProblem = sourceEntryProblem(source, entry);
+  if (sourceProblem === 'missing') return { path: entry, outcome: 'missing' };
+  if (sourceProblem) return { path: entry, outcome: 'denied', reason: sourceProblem };
   if (fs.lstatSync(to, { throwIfNoEntry: false })) return { path: entry, outcome: 'skipped-exists' };
-  if (!inside(fs.realpathSync(source), fs.realpathSync(from))) return { path: entry, outcome: 'denied', reason: 'outside' };
   if (!targetInside(worktree, to)) return { path: entry, outcome: 'denied', reason: 'target-outside' };
 
   const stats = { files: 0, bytes: 0, denied: 0, linksSkipped: 0 };
@@ -359,6 +385,16 @@ export function copyCacheEntry({ source, worktree, relPath }) {
     return { path: entry, outcome: 'failed', reason: error.code ?? error.message };
   }
   return { path: entry, outcome: 'copied', ...stats };
+}
+
+/** 원본 체크아웃에서 entry 를 복사해도 되는지: 없음(missing), 추적 파일이거나 무시 대상이 아님, 원본 밖을 가리킴. 되면 null. */
+function sourceEntryProblem(source, entry) {
+  const from = path.join(source, entry);
+  if (!fs.existsSync(from)) return 'missing';
+  const probe = fs.lstatSync(from).isDirectory() ? `${entry}/` : entry;
+  if (git(['check-ignore', '-q', '--', probe], { cwd: source }).code !== 0) return 'tracked-or-not-ignored';
+  if (!inside(fs.realpathSync(source), fs.realpathSync(from))) return 'outside';
+  return null;
 }
 
 /** target 의 가장 가까운 기존 조상을 실제 경로로 풀어 워크트리 안인지 본다. 워크트리 안의 링크가 밖을 가리키면 false. */

@@ -70,7 +70,7 @@ import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import {
   approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readEnvironment, readProjectHooks,
-  setupEnvironment, teardownEnvironment,
+  revokeCache, revokeHook, setupEnvironment, teardownEnvironment,
 } from './worktree-environment.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
@@ -96,7 +96,7 @@ function usage(exitCode = 1) {
   node issue-start.mjs branch-push
   node issue-start.mjs sync-base [--base <branch>]
   node issue-start.mjs base [--set <branch>] [--default <branch>]
-  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
   node issue-start.mjs operations|worktrees|locks|queue [--json]
   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
   node issue-start.mjs doctor [--offline] [--json]
@@ -123,7 +123,9 @@ environment options (워크트리 안에서 실행):
   --check                 before 증거를 수집해도 되는지 확인한다. 막히면 BEFORE_GATE=<코드> · exit 9
   --approve-hook <h>      .config/wt.toml 의 지원 hook(pre-start) 을 지금 명령 그대로 SAMSARA 승인 기록에 올린다
   --timeout <초>          --approve-hook 과 함께. hook 시간 제한 (기본 600)
-  --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules)
+  --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules). 없는 경로·추적 파일은 거부
+  --revoke-hook <h>       hook 승인을 철회한다 (주 체크아웃에서도 된다)
+  --revoke-cache <경로>   cache 승인을 철회한다 (주 체크아웃에서도 된다)
   --teardown              이 이슈의 환경 준비가 만든 cache 복사본과 포트 기록만 되돌린다
 
 base options:
@@ -705,6 +707,9 @@ async function runEnvironmentSetup(worktree, number) {
     if (record.errorCode === 'HOOK_NOT_APPROVED') {
       console.error(`  hook 을 확인한 뒤 승인하려면: issue-start.mjs environment ${number} --approve-hook <종류[:이름]>`);
     }
+    for (const entry of record.cache.filter((c) => c.outcome === 'denied')) {
+      console.error(`  잘못 승인한 cache 라면 철회합니다: issue-start.mjs environment ${number} --revoke-cache ${entry.path}`);
+    }
     console.log(`ENVIRONMENT_HOLD=${record.errorCode}`);
     process.exit(ENVIRONMENT_HOLD_EXIT);
   }
@@ -719,16 +724,20 @@ async function autoSetupEnvironment(worktree, number) {
 
 async function cmdEnvironment(number, root, opts) {
   const actions = [
-    ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--teardown', opts.teardown], ['--check', opts.check],
+    ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
+    ['--revoke-cache', opts.revokeCache], ['--teardown', opts.teardown], ['--check', opts.check],
   ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
   if (actions.length > 1) fail(`environment 옵션이 충돌합니다: ${actions.join(', ')} — 한 번에 하나만 씁니다.`);
   if (opts.timeout !== undefined && opts.approveHook === undefined) fail('environment 옵션이 충돌합니다: --timeout 은 --approve-hook 과 함께만 씁니다.');
-  for (const [flag, value] of [['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--timeout', opts.timeout]]) {
+  for (const [flag, value] of [
+    ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
+    ['--revoke-cache', opts.revokeCache], ['--timeout', opts.timeout],
+  ]) {
     if (value !== undefined && (value === '' || value.startsWith('-'))) fail(`environment 옵션 ${flag} 에 값이 없습니다.`);
   }
   // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
-  if ((opts.approveHook || !(opts.approveCache || opts.teardown || opts.check)) && !isLinkedWorktree(root)) {
-    fail('environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--check 만 쓴다.');
+  if ((opts.approveHook || actions.length === 0) && !isLinkedWorktree(root)) {
+    fail('environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--revoke-*·--check 만 쓴다.');
   }
   if (opts.approveHook) {
     const { hooks } = readProjectHooks(root);
@@ -743,6 +752,14 @@ async function cmdEnvironment(number, root, opts) {
   if (opts.approveCache) {
     const record = approveCache(root, opts.approveCache);
     console.log(`APPROVED_CACHE=${record.path}`);
+    return null;
+  }
+  if (opts.revokeHook) {
+    console.log(`REVOKED_HOOK=${opts.revokeHook} removed=${revokeHook(root, opts.revokeHook)}`);
+    return null;
+  }
+  if (opts.revokeCache) {
+    console.log(`REVOKED_CACHE=${opts.revokeCache} removed=${revokeCache(root, opts.revokeCache)}`);
     return null;
   }
   if (opts.teardown) {
@@ -1102,6 +1119,8 @@ function main() {
     else if (arg === '--teardown') opts.teardown = true;
     else if (arg === '--approve-hook') opts.approveHook = argv[++i] ?? '';
     else if (arg === '--approve-cache') opts.approveCache = argv[++i] ?? '';
+    else if (arg === '--revoke-hook') opts.revokeHook = argv[++i] ?? '';
+    else if (arg === '--revoke-cache') opts.revokeCache = argv[++i] ?? '';
     else if (arg === '--timeout') opts.timeout = argv[++i] ?? '';
     else if (arg.startsWith('-')) {
       console.error(`✗ 알 수 없는 옵션: ${arg}`);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -323,6 +323,74 @@ test('T43 손으로 만들거나 고친 레코드, 만료된 레코드는 거부
     assert.deepEqual(mutations(r.calls), []);
   } finally {
     w.done();
+  }
+});
+
+test('#351 approval.key 가 32바이트가 아니면 approve 는 기록하지 않고 merge 는 그 키로 서명한 레코드를 인정하지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    const keyFile = path.join(w.commonDir, 'samsara', 'approval.key');
+    for (const bad of ['', 'ab'.repeat(16), 'zz'.repeat(32)]) {
+      writeFileSync(keyFile, bad);
+      const a = w.approveMerge();
+      assert.equal(a.code, HELD, `${JSON.stringify(bad)} ${a.stdout}`);
+      assert.deepEqual([a.json.holdCode, a.json.recorded], ['APPROVAL_STORE_INVALID', false]);
+      assert.match(a.json.detail, /32바이트/);
+      const r = w.merge();
+      assert.equal(r.code, HELD);
+      assert.equal(r.json.holdCode, 'MERGE_APPROVAL_REQUIRED');
+      assert.match(r.json.rejected[0].reason, /^approval-store-invalid: .*32바이트/);
+      assert.deepEqual(mutations(r.calls), []);
+    }
+    assert.equal(approvalFiles(w).length, 1, '거부된 approve 는 레코드를 남기지 않는다');
+
+    rmSync(keyFile);
+    assert.equal(w.approveMerge().code, 0, '키를 지우면 다음 approve 가 새 키를 만든다');
+    assert.equal(readFileSync(keyFile, 'utf8').length, 64);
+    assert.equal(w.merge().code, 0);
+  } finally {
+    w.done();
+  }
+});
+
+test('#351 approvals 디렉터리·approval.key·samsara 가 symlink 면 승인 레코드를 쓰지도 읽지도 않는다', () => {
+  const cases = {
+    approvals: (w, outside) => {
+      rmSync(path.join(w.commonDir, 'samsara', 'approvals'), { recursive: true });
+      symlinkSync(outside, path.join(w.commonDir, 'samsara', 'approvals'));
+    },
+    'approval.key': (w, outside) => {
+      const key = path.join(w.commonDir, 'samsara', 'approval.key');
+      renameSync(key, path.join(outside, 'approval.key'));
+      symlinkSync(path.join(outside, 'approval.key'), key);
+    },
+    samsara: (w, outside) => {
+      rmSync(outside, { recursive: true });
+      renameSync(path.join(w.commonDir, 'samsara'), outside);
+      symlinkSync(outside, path.join(w.commonDir, 'samsara'));
+    },
+  };
+  for (const [name, link] of Object.entries(cases)) {
+    const w = world();
+    try {
+      assert.equal(w.approveMerge().code, 0);
+      const outside = path.join(w.tmp, 'outside');
+      mkdirSync(outside);
+      link(w, outside);
+      const before = readdirSync(outside).sort();
+      const a = w.approveMerge();
+      assert.equal(a.code, HELD, `${name} ${a.stdout}`);
+      assert.deepEqual([a.json.holdCode, a.json.recorded], ['APPROVAL_STORE_INVALID', false], name);
+      assert.match(a.json.detail, /symlink/, name);
+      assert.deepEqual(readdirSync(outside).sort(), before, `${name}: 링크 대상에 쓰지 않는다`);
+      const r = w.merge();
+      assert.equal(r.code, HELD, name);
+      assert.match(r.json.rejected[0].reason, /^approval-store-invalid: .*symlink/, name);
+      assert.deepEqual(mutations(r.calls), [], name);
+    } finally {
+      w.done();
+    }
   }
 });
 

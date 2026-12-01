@@ -10,7 +10,8 @@
  *   approve --operation conflict-push --worktree <p> --critic proceed  충돌 해소 push 승인을 기록
  *
  * 승인 레코드  <git-common-dir>/samsara/approvals/<id>.json   approve 가 쓰고 실행 명령이 읽는다
- * 서명 키      <git-common-dir>/samsara/approval.key          HMAC-SHA256. 손으로 만든 JSON 을 거른다
+ * 서명 키      <git-common-dir>/samsara/approval.key          HMAC-SHA256, 32바이트(hex 64자). 손으로 만든 JSON 을 거른다
+ * 두 경로와 samsara/ 가 symlink·다른 종류·다른 사용자 소유이거나 키가 32바이트가 아니면 승인을 기록하지도 인정하지도 않는다.
  *
  * 신뢰 경계: 키는 같은 OS 사용자면 읽을 수 있다. MAC 은 레코드가 approve 를 거쳐 만들어졌고 이후 고쳐지지
  * 않았다는 것만 보장한다. 사람이 실제로 승인했는지는 증명하지 못한다. 그 보장은 서버 측 보호의 몫이다.
@@ -83,6 +84,7 @@ const HINT = {
   AUTO_CLOSE_TRIGGER_REMAINS: 'merge 하면 GitHub 이 이슈를 닫을 문구나 연결이 있습니다. triggerSources 의 출처(title·body·commits·linked)를 고친 뒤 다시 실행하세요. 커밋 메시지를 고쳤으면 head 가 바뀌므로 다시 승인받습니다.',
   PR_NOT_OPEN: 'PR 이 merge 되지 않은 채 닫혀 있습니다. merge 하지 않습니다.',
   MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았습니다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인합니다.',
+  APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았습니다. detail 의 경로가 symlink·다른 사용자 소유인지, approval.key 가 hex 64자인지 확인해 고친 뒤 다시 승인받으세요. 깨진 approval.key 를 지우면 다음 approve 가 새 키를 만들고, 그 전 레코드는 무효가 됩니다.',
   STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
   STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
   MERGE_RECORD_MISSING: '이 PR 의 merge 를 issue-merge merge 로 하지 않아 Journal 에 merge 기록이 없습니다. 통합 검증 실패를 이번 회차에 묶을 수 없으니 기록하지 않았습니다. 이슈를 닫지 말고 실패를 이슈 코멘트로 남기세요.',
@@ -106,6 +108,26 @@ function samsaraDir(root) {
   return path.join(repoIdentity(root), 'samsara');
 }
 
+const KEY_HEX = /^[0-9a-f]{64}$/;
+
+/**
+ * 승인 저장소를 믿으면 안 되는 이유. 믿을 수 있으면 null.
+ * symlink 를 따라가면 레코드가 저장소 밖에 쓰이고, 짧은 키는 누구나 같은 MAC 을 만든다(빈 키 HMAC).
+ */
+function approvalStoreProblem(root) {
+  const dir = samsaraDir(root);
+  const entries = [[dir, 'directory'], [path.join(dir, 'approvals'), 'directory'], [path.join(dir, 'approval.key'), 'file']];
+  for (const [file, kind] of entries) {
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!stat) continue;
+    if (stat.isSymbolicLink() || !(kind === 'file' ? stat.isFile() : stat.isDirectory())) return `${kind} 가 아니거나 symlink 다: ${file}`;
+    if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) return `다른 사용자 소유다: ${file}`;
+    if (kind === 'file' && !KEY_HEX.test(fs.readFileSync(file, 'utf8').trim())) return `서명 키가 32바이트(hex 64자)가 아니다: ${file}`;
+  }
+  return null;
+}
+
+/** 서명 키. approvalStoreProblem 이 null 일 때만 부른다. 없으면 create 일 때 만들고, 아니면 null 이다. */
 function signingKey(root, { create }) {
   const file = path.join(samsaraDir(root), 'approval.key');
   if (!fs.existsSync(file)) {
@@ -117,7 +139,8 @@ function signingKey(root, { create }) {
       if (error.code !== 'EEXIST') throw error;
     }
   }
-  return Buffer.from(fs.readFileSync(file, 'utf8').trim(), 'hex');
+  const text = fs.readFileSync(file, 'utf8').trim();
+  return KEY_HEX.test(text) ? Buffer.from(text, 'hex') : null;
 }
 
 const sign = (key, body) => createHmac('sha256', key).update(canonicalJsonBytes(body)).digest('hex');
@@ -160,6 +183,8 @@ function recordDefect(record, key, repoId, now) {
  * 거부한 레코드는 사유와 함께 돌려줘서 호출부가 "왜 승인이 없는지" 를 보고할 수 있게 한다.
  */
 export function findApproval(root, operation, match) {
+  const storeProblem = approvalStoreProblem(root);
+  if (storeProblem) return { record: null, target: null, rejected: [{ file: null, reason: `approval-store-invalid: ${storeProblem}` }] };
   const key = signingKey(root, { create: false });
   const repoId = repositoryId(repoIdentity(root));
   const now = Date.now();
@@ -197,8 +222,11 @@ function pruneExpired(root, now) {
 
 function recordApproval(root, kind, targets) {
   const spec = APPROVALS[kind];
+  const storeProblem = approvalStoreProblem(root);
+  if (storeProblem) hold('APPROVAL_STORE_INVALID', { recorded: false, detail: storeProblem });
   pruneExpired(root, Date.now());
   const key = signingKey(root, { create: true });
+  if (!key) hold('APPROVAL_STORE_INVALID', { recorded: false, detail: 'approval.key 가 32바이트(hex 64자)가 아니다' });
   const approvedAt = new Date();
   const repoId = repositoryId(repoIdentity(root));
   const effect = { classification: 'approval-required', type: spec.effectType };

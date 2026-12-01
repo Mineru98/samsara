@@ -123,6 +123,8 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs environment <번�
 
 `.config/wt.toml` 에 `pre-start = "<명령>"` 한 줄로 적었으면 hook 이름이 `pre-start` 입니다. `[pre-start]` 표 아래 `<이름> = "<명령>"` 으로 적었으면 이름마다 `--approve-hook pre-start:<이름>` 으로 승인합니다.
 
+두 키는 `~/.issue/settings.json` 에서만 켜집니다. 저장소 `.issue/settings.json` 의 `true` 는 반영되지 않습니다. 잘못 승인한 hook·cache 는 `--revoke-hook pre-start`·`--revoke-cache <경로>` 로 지웁니다.
+
 명령이 한 글자라도 바뀌면 승인이 무효가 됩니다. 절차와 오류 코드는 [환경 준비](../skills/issue-start/references/worktree.md#환경-준비), 실행 경계는 [15. Environment Setup Trust Boundary](architecture/0.4.0/15-environment-trust-boundary.md) 에 있습니다.
 
 Worktrunk 를 끄려면 `git.provider` 를 지우거나 `native` 로 둡니다. Worktrunk 로 만든 워크트리도 Git 에 등록된 일반 워크트리라 `native` 로 이어서 씁니다.

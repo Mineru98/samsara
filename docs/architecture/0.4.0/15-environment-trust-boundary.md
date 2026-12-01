@@ -18,7 +18,7 @@ Worktree Created            Provider (native | worktrunk --no-hooks)
 
 "before 증거는 pure 상태" 의 pure 는 **추적 소스 트리가 기준 커밋과 같다**는 뜻이다. 무시 대상(cache, 빌드 산출물, `.issue/`)은 pure 판정에 들어가지 않는다. 그래서 setup 은 before 보다 먼저 끝나야 하고, setup 이 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED` 로 멈춘다.
 
-기능은 기본 꺼짐이다. `git.worktrunk.autoSetup`·`git.worktrunk.hooksEnabled` 는 정책 키(`policy.safe: false`)라 사용자·저장소 설정 중 한 곳이라도 false 면 false 이고, 실행 중 override 로 켤 수 없다. 둘 다 꺼져 있으면 `worktree` 출력, `guard` 의 `checks` 키, before 캡처가 #211 이전과 같다(확인(실행): `issue-start-worktree.test.mjs` `#211 기본값(꺼짐)`).
+기능은 기본 꺼짐이다. `git.worktrunk.autoSetup`·`git.worktrunk.hooksEnabled` 는 정책 키(`policy.safe: false`)라 사용자·저장소 설정 중 한 곳이라도 false 면 false 이고, 실행 중 override 로 켤 수 없다. 켜는 값(true)은 사용자 설정에서만 받는다. 저장소 `.issue/settings.json` 은 커밋·브랜치로 들어오므로 그 파일만으로는 켜지지 않는다(#351, 확인(실행): `issue-settings.test.mjs` `#351 저장소 설정은 정책 키를 켜지 못한다`). 둘 다 꺼져 있으면 `worktree` 출력, `guard` 의 `checks` 키, before 캡처가 #211 이전과 같다(확인(실행): `issue-start-worktree.test.mjs` `#211 기본값(꺼짐)`).
 
 ## 2. 승인 모델
 
@@ -27,6 +27,7 @@ Worktree Created            Provider (native | worktrunk --no-hooks)
 | 승인 저장 위치 | `<git-common-dir>/samsara/environment-approvals.json`. 저장소 트리 밖이라 커밋·브랜치·복사로 들어오지 않는다 | `~/.config/worktrunk/approvals.toml` |
 | 승인 단위 | hook 종류 + 이름 + 명령 sha256 + timeout. 명령이 바뀌면 무효 | 프로젝트 + 명령 |
 | 승인 방법 | `issue-start.mjs environment <n> --approve-hook <종류[:이름]>`. 명령을 출력한다 | 대화형 프롬프트, `--yes`, `wt config approvals add` |
+| 승인 철회 | `environment <n> --revoke-hook <종류[:이름]>`·`--revoke-cache <경로>`. 주 체크아웃에서도 된다(#351) | `wt config approvals` |
 | 서로의 승인 인정 | Worktrunk 승인은 읽지 않는다(확인(실행): T15 테스트가 같은 명령을 `approvals.toml` 에 넣어도 실행하지 않는다) | SAMSARA 가 부르는 `wt` 는 언제나 `--no-hooks` 라 hook 을 돌리지 않는다(04 `hook-suppressed-yes`) |
 
 SAMSARA 는 `--yes` 를 붙이지 않는다. hook 은 Worktrunk 가 아니라 SAMSARA 가 `sh -c` 로 실행한다. 그래서 Provider 가 native 든 worktrunk 든 같은 승인·timeout·로그 규칙이 적용된다.
@@ -69,7 +70,7 @@ setup 을 돌리던 SAMSARA 프로세스가 SIGINT·SIGTERM·SIGHUP 으로 끝�
 Worktrunk `copy-ignored` 는 쓰지 않는다. 복사 범위를 실측하지 않았고 allowlist 를 강제할 수 없기 때문이다.
 
 - 승인된 경로(`--approve-cache`)만 복사한다. 상대 경로여야 하고 `..`·절대 경로는 거부한다.
-- 원본 체크아웃에서 그 경로가 git 무시 대상이어야 한다. 추적 파일이면 `CACHE_DENIED`.
+- 원본 체크아웃에서 그 경로가 있고 git 무시 대상이어야 한다. 승인할 때 확인해 없는 경로·추적 파일은 기록하지 않는다(#351). 승인 뒤 추적 파일이 되거나 기록을 손으로 고쳤으면 실행 때 `CACHE_DENIED` 로 멈추고 `--revoke-cache` 를 안내한다.
 - 금지 이름은 승인 단계와 복사 중 모든 깊이에서 뺀다: `.issue`, `.git`, `.env`, `.env.*`, `.npmrc`, `.netrc`, `.pypirc`, `.git-credentials`, `.ssh`, `.aws`, `.gnupg`, `.docker`, `.kube`, `.claude`, `.codex`, `.omc`, `credentials(.json)`, `auth.json`, `*.pem|key|p12|pfx|jks|keystore`, `id_rsa*`·`id_dsa*`·`id_ecdsa*`·`id_ed25519*`. 이슈 메타데이터, 다른 워크트리 증거, 복구 데이터(`.issue`), 인증 상태, 에이전트 세션이 여기에 든다.
 - 워크트리에 같은 경로가 있으면 건드리지 않는다(`skipped-exists`). 파일 단위 복사도 `COPYFILE_EXCL` 이다.
 - 워크트리 쪽 대상의 가장 가까운 기존 조상을 실제 경로로 풀어 워크트리 밖이면 쓰지 않는다(`target-outside`). 워크트리 안 링크를 따라 밖에 쓰지 않기 위해서다.

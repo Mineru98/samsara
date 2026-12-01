@@ -800,6 +800,46 @@ test('#211 T49 autoSetup 은 승인된 cache 만 원본 체크아웃에서 복�
   assert.equal(existsSync(path.join(f.repo, 'node_modules/pkg/index.js')), true);
 });
 
+test('#351 environment --approve-cache 는 추적 파일·없는 경로를 거부하고 --revoke-cache·--revoke-hook 으로 잘못 승인한 것을 지운다', (t) => {
+  const f = fixture(t, { git: { worktrunk: { autoSetup: true } } });
+  commitToOrigin(f, { '.gitignore': `${IGNORE_BLOCK.join('\n')}\nnode_modules/\n` });
+  mkdirSync(path.join(f.repo, 'node_modules'));
+  writeFileSync(path.join(f.repo, 'node_modules/a.js'), '1\n');
+  const approvals = path.join(f.repo, '.git', 'samsara', 'environment-approvals.json');
+  for (const [bad, reason] of [['README.md', 'tracked-or-not-ignored'], ['does-not-exist', 'missing']]) {
+    const r = runIn(f, f.repo, 'environment', '7', '--approve-cache', bad);
+    assert.equal(r.code, 1, bad);
+    assert.match(r.err, new RegExp(`승인할 수 없다\\(${reason}\\): ${bad}`));
+    assert.doesNotMatch(r.out, /APPROVED_CACHE/);
+  }
+  assert.equal(existsSync(approvals), false, '거부한 승인은 기록 파일도 만들지 않는다');
+  assert.equal(runIn(f, f.repo, 'environment', '7', '--approve-cache', 'node_modules').code, 0);
+
+  const legacy = JSON.parse(readFileSync(approvals, 'utf8'));
+  legacy.cache.push({ path: 'README.md', approvedAt: '2026-01-01T00:00:00.000Z' });
+  legacy.hooks.push({ type: 'pre-start', name: null, command: 'true', commandSha256: 'x', timeoutMs: 1000, approvedAt: '2026-01-01T00:00:00.000Z' });
+  writeFileSync(approvals, JSON.stringify(legacy));
+  const held = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(held.code, 9, held.err);
+  assert.equal(keys(held.out).ENVIRONMENT_HOLD, 'CACHE_DENIED');
+  assert.match(held.err, /environment 7 --revoke-cache README\.md/);
+
+  const revoked = runIn(f, f.repo, 'environment', '7', '--revoke-cache', 'README.md');
+  assert.equal(revoked.code, 0, revoked.err);
+  assert.deepEqual(keys(revoked.out), { REVOKED_CACHE: 'README.md removed=1' });
+  assert.deepEqual(keys(runIn(f, f.repo, 'environment', '7', '--revoke-hook', 'pre-start').out), { REVOKED_HOOK: 'pre-start removed=1' });
+  assert.deepEqual(keys(runIn(f, f.repo, 'environment', '7', '--revoke-hook', 'pre-start').out), { REVOKED_HOOK: 'pre-start removed=0' });
+  const conflict = runIn(f, f.repo, 'environment', '7', '--revoke-cache', 'x', '--check');
+  assert.equal(conflict.code, 1);
+  assert.match(conflict.err, /--revoke-cache, --check/);
+
+  const wt = path.join(f.dir, 'repo-issue-7');
+  const again = runIn(f, wt, 'environment', '7');
+  assert.equal(again.code, 0, again.err);
+  assert.match(again.out, /CACHE=node_modules copied/);
+  assert.equal(keys(again.out).ENVIRONMENT, 'completed');
+});
+
 test('#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011)', { skip: NEEDS_WT }, (t) => {
   const home = mkdtempSync(path.join(tmpdir(), 'wt-home-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
