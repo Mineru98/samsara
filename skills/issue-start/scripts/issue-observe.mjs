@@ -382,7 +382,7 @@ function doctor(ctx, opts) {
     if (error?.name !== 'JournalError') throw error;
     journalError = error;
     findings.push(finding('error', error.code, `Journal 폴더를 읽지 못했다: ${redact(error.message.slice(error.code.length + 2))}`, {
-      suggestedAction: 'samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다. 그때까지 Journal 을 쓰는 명령은 멈춘다',
+      suggestedAction: `${error.code === 'JOURNAL_PERMISSION_DENIED' ? '읽기 권한을 되돌린 뒤(chmod u+rwx)' : 'samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤'} 다시 실행한다. 그때까지 Journal 을 쓰는 명령은 멈춘다`,
     }));
   }
   for (const item of unreadable) {

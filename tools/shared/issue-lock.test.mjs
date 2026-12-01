@@ -852,6 +852,32 @@ describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink �
     assert.deepEqual(unsafe.map((e) => [e.path, e.reason]), [[dotIssue, 'not-directory']]);
   });
 
+  test('a dangling ~/.issue symlink is refused as LOCK_UNSAFE_PATH when locking and reported by checkWritable inspection', () => {
+    const home = scratch('dangling-home');
+    const dotIssue = path.join(home, '.issue');
+    fs.symlinkSync(path.join(home, 'missing-target'), dotIssue);
+    assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home }), { code: 'LOCK_UNSAFE_PATH', path: dotIssue, reason: 'dangling' });
+    const cwd = repoWithWorktree('dangling-home-repo').main;
+    const plain = [];
+    inspectLocks({ cwd, home, onUnsafe: (error) => plain.push(error) });
+    assert.deepEqual(plain, []);
+    const checked = [];
+    inspectLocks({ cwd, home, checkWritable: true, onUnsafe: (error) => checked.push(error) });
+    assert.deepEqual(checked.map((e) => [e.path, e.reason]), [[dotIssue, 'dangling']]);
+  });
+
+  test('an unreadable lock folder is reported as LOCK_UNSAFE_PATH instead of a raw EACCES',
+    { skip: process.getuid?.() === 0 && 'root 는 권한 검사를 건너뛴다' }, (t) => {
+      const home = scratch('unreadable-home');
+      const locks = path.join(home, '.issue', 'locks');
+      fs.mkdirSync(locks, { recursive: true });
+      fs.chmodSync(locks, 0o300);
+      t.after(() => fs.chmodSync(locks, 0o700));
+      const unsafe = [];
+      inspectLocks({ cwd: repoWithWorktree('unreadable-home-repo').main, home, onUnsafe: (error) => unsafe.push(error) });
+      assert.deepEqual(unsafe.map((e) => [e.path, e.reason]), [[locks, 'unreadable']]);
+    });
+
   test('an unwritable lock folder or ~/.issue is refused as LOCK_UNSAFE_PATH, and only checkWritable inspection reports it',
     { skip: process.getuid?.() === 0 && 'root 는 권한 검사를 건너뛴다' }, (t) => {
       for (const [name, prepare] of [['locks', (dot) => fs.mkdirSync(path.join(dot, 'locks'))], ['dot', () => {}]]) {

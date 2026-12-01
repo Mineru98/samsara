@@ -87,7 +87,7 @@ const HINT = {
   MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인한다.',
   APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았다. detail 의 경로가 symlink·다른 사용자 소유면 실제 디렉터리·파일로 되돌린 뒤 다시 승인받는다. approval.key 가 hex 64자가 아니면 그 키로 검증되는 레코드가 이미 없으니, 그 파일만 지우고 다시 approve 하면 새 키를 만든다. 형식이 맞는 키는 지우지 않는다. 지우면 그 키로 서명한 승인이 모두 무효가 된다.',
   JOURNAL_UNSAFE_PATH: 'samsara·journal 폴더가 symlink 거나 다른 사용자 소유라 Journal 을 쓰지 않았다. 아무것도 실행하지 않았다. detail 의 경로를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다.',
-  LOCK_UNSAFE_PATH: 'lock 폴더가 symlink·링크 루프거나 다른 사용자 소유라 lock 을 잡지 않았다. 아무것도 실행하지 않았다. detail 의 경로를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다.',
+  LOCK_UNSAFE_PATH: 'lock 경로를 쓸 수 없어(symlink·링크 루프·다른 사용자 소유·디렉터리 아님·권한 없음) lock 을 잡지 않았다. 아무것도 실행하지 않았다. detail 의 사유와 조치대로 고친 뒤 다시 실행한다.',
   LOCK_TIMEOUT: '다른 실행이 같은 lock 을 쥐고 있어 기다리다 멈췄다. 아무것도 실행하지 않았다. issue-start locks 로 소유자를 확인하고 그 실행이 끝난 뒤 다시 실행한다.',
   LOCK_OWNER_UNKNOWN: 'lock 소유자를 확인할 수 없어 회수하지 않았다. 아무것도 실행하지 않았다. detail 의 안내대로 소유 프로세스를 확인한 뒤 다시 실행한다.',
   STALE_HEAD: '승인한 head 와 지금 PR head 가 다르다. 새 head 로 다시 검사하고 승인받는다.',

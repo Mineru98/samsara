@@ -68,9 +68,11 @@ let exitHookInstalled = false;
 const UNSAFE_REASONS = {
   symlink: ['lock 폴더가 symlink 다', 'symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다'],
   loop: ['lock 경로가 링크 루프다', '루프를 만드는 symlink 를 지운 뒤 다시 실행한다'],
+  dangling: ['대상이 없는 symlink 다', '링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다'],
   owner: ['lock 폴더가 다른 사용자 소유다', '현재 사용자 소유의 디렉터리로 바꾸거나 지운 뒤 다시 실행한다'],
   'not-directory': ['디렉터리가 아닌 파일이다', '그 파일을 옮기거나 지운 뒤 다시 실행한다'],
   unwritable: ['쓰기 권한이 없어 lock 을 만들 수 없다', '쓰기 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
+  unreadable: ['읽기 권한이 없어 lock 을 읽을 수 없다', '권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
   'symlink-file': ['lock 파일이 symlink 다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다'],
 };
 
@@ -243,7 +245,7 @@ export function inspectLocks({ cwd, home, onUnsafe, checkWritable = false } = {}
     let names = [];
     try {
       for (const part of guarded) checkLockDirectory(part, key);
-      names = fs.readdirSync(dir).sort();
+      names = readLockDirectory(key, dir);
     } catch (error) {
       if (onUnsafe && error.code === 'LOCK_UNSAFE_PATH') {
         onUnsafe(error, scope);
@@ -427,7 +429,9 @@ function ensureLockDir(key) {
   try {
     fs.mkdirSync(top, { recursive: true, mode: 0o700 });
   } catch (error) {
-    throw lockPathError(key, top, error);
+    // 대상이 없는 symlink 위에서는 mkdir -p 가 ENOENT 로 끝난다.
+    const dangling = error.code === 'ENOENT' && brokenLink(existingAncestor(top)) === 'dangling';
+    throw dangling ? unsafeLockPath(key, existingAncestor(top), 'dangling') : lockPathError(key, top, error);
   }
   for (const part of guarded) {
     try {
@@ -452,7 +456,7 @@ function checkLockDirectory(dir, key) {
   } catch (error) {
     throw lockPathError(key, dir, error);
   }
-  if (stat.isSymbolicLink()) throw unsafeLockPath(key, dir, isLoop(dir) ? 'loop' : 'symlink');
+  if (stat.isSymbolicLink()) throw unsafeLockPath(key, dir, brokenLink(dir) ?? 'symlink');
   if (!stat.isDirectory()) throw unsafeLockPath(key, dir, 'not-directory');
   if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) throw unsafeLockPath(key, dir, 'owner');
 }
@@ -463,7 +467,17 @@ function assertWritable(key, dir) {
   try {
     fs.accessSync(target, fs.constants.W_OK | fs.constants.X_OK);
   } catch (error) {
-    throw lockPathError(key, target, error);
+    // lstat 로 찾은 자리를 access 가 못 찾으면 대상이 없는 symlink 다.
+    throw error.code === 'ENOENT' ? unsafeLockPath(key, target, 'dangling') : lockPathError(key, target, error);
+  }
+}
+
+function readLockDirectory(key, dir) {
+  try {
+    return fs.readdirSync(dir).sort();
+  } catch (error) {
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw unsafeLockPath(key, dir, 'unreadable');
+    throw lockPathError(key, dir, error);
   }
 }
 
@@ -471,7 +485,10 @@ function assertWritable(key, dir) {
 function lockPathError(key, dir, error) {
   switch (error.code) {
     case 'ELOOP': return unsafeLockPath(key, dir, 'loop');
-    case 'ENOTDIR': case 'EEXIST': return unsafeLockPath(key, existingAncestor(dir), 'not-directory');
+    case 'ENOTDIR': case 'EEXIST': {
+      const at = existingAncestor(dir);
+      return unsafeLockPath(key, at, brokenLink(at) ?? 'not-directory');
+    }
     case 'EACCES': case 'EPERM': return unsafeLockPath(key, existingAncestor(dir), 'unwritable');
     default: return error;
   }
@@ -488,12 +505,13 @@ function existingAncestor(dir) {
   }
 }
 
-function isLoop(link) {
+/** symlink 를 따라가지 못하면 그 사유(loop·dangling), 따라가지면 null. */
+function brokenLink(file) {
   try {
-    fs.statSync(link);
-    return false;
+    fs.statSync(file);
+    return null;
   } catch (error) {
-    return error.code === 'ELOOP';
+    return error.code === 'ELOOP' ? 'loop' : error.code === 'ENOENT' ? 'dangling' : null;
   }
 }
 

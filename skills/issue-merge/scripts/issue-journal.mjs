@@ -152,7 +152,7 @@ export function listOperations(cwd) {
   // existsSync 는 symlink 를 따라가 dangling symlink 를 "없음"으로 본다. symlink 면 assertSafeDirs 가 멈춘다.
   if (!fs.existsSync(dir) && !isSymlink(dir) && !isSymlink(path.dirname(dir))) return [];
   assertSafeDirs(dir);
-  return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => {
+  return readJournalDirectory(dir).filter((name) => name.endsWith('.json')).sort().map((name) => {
     try {
       return { record: readFile(path.join(dir, name)) };
     } catch (error) {
@@ -223,6 +223,15 @@ function ensureDir(gitCommonDir) {
   assertSafeDirs(dir);
   if ((fs.statSync(dir).mode & 0o077) !== 0) fs.chmodSync(dir, 0o700);
   return dir;
+}
+
+function readJournalDirectory(dir) {
+  try {
+    return fs.readdirSync(dir);
+  } catch (error) {
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${dir}`);
+    throw error;
+  }
 }
 
 function isSymlink(file) {

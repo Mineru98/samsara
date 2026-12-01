@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -321,6 +321,50 @@ test('~/.issue 나 ~/.issue/locks 에 쓸 수 없으면 doctor 만 [error] 로 �
       } finally {
         chmodSync(target, 0o700);
       }
+    }
+  });
+
+test('~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 수 없어도 Node 원문 없이 doctor 는 [error] 진단과 exit 0 이다',
+  { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용' }, (t) => {
+    const f = fixture(t);
+    const dotIssue = path.join(f.env.HOME, '.issue');
+    const real = path.join(f.dir, 'real-issue');
+    renameSync(dotIssue, real);
+    symlinkSync(path.join(f.dir, 'missing-issue'), dotIssue);
+    let doctor = f.start(['doctor', '--offline']);
+    assert.equal(doctor.code, 0, doctor.err);
+    assert.match(doctor.out, /^✗ LOCK_UNSAFE_PATH  .*\(대상이 없는 symlink 다\)\n {4}조치: \S/m);
+    rmSync(dotIssue);
+    renameSync(real, dotIssue);
+
+    const locks = path.join(dotIssue, 'locks');
+    mkdirSync(locks, { recursive: true });
+    chmodSync(locks, 0o300);
+    try {
+      const r = f.start(['locks']);
+      assert.equal(r.code, 1);
+      assert.equal(r.err, `✗ LOCK_UNSAFE_PATH: global-user-settings (${locks}): 읽기 권한이 없어 lock 을 읽을 수 없다 — 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다\n`);
+      doctor = f.start(['doctor', '--offline']);
+      assert.equal(doctor.code, 0, doctor.err);
+      assert.match(doctor.out, /^\[error\] locks: /m);
+    } finally {
+      chmodSync(locks, 0o700);
+    }
+
+    const journal = path.join(f.common, 'samsara', 'journal');
+    mkdirSync(journal, { recursive: true });
+    chmodSync(journal, 0);
+    try {
+      doctor = f.start(['doctor', '--offline']);
+      assert.equal(doctor.code, 0, doctor.err);
+      assert.doesNotMatch(doctor.out + doctor.err, /EACCES|scandir/);
+      assert.match(doctor.out, /^\[error\] journal: /m);
+      assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 읽지 못했다: 읽을 권한이 없다: .*\n {4}조치: 읽기 권한을/m);
+      const op = f.start(['operations']);
+      assert.equal(op.code, 1);
+      assert.match(op.err, /^✗ JOURNAL_PERMISSION_DENIED: 읽을 권한이 없다: /);
+    } finally {
+      chmodSync(journal, 0o700);
     }
   });
 
