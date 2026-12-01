@@ -4,11 +4,11 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "952390ef9840b52d09c16f7c8568db909dc31eac",
-  "reviewedSha": "899407d6478b1e44f02a394395c45b6911e59a9d",
+  "mergeBase": "02387b58b96185c35067e0f033a77207d08c6bff",
+  "reviewedSha": "6d80f7a919a238d53fa10193ff1c062041dd6e25",
   "coverage": {
-    "total_files": 37,
-    "reviewed_files": 17,
+    "total_files": 47,
+    "reviewed_files": 25,
     "skipped_files": [
       {
         "path": "skills/issue-create/scripts/issue-common.mjs",
@@ -79,6 +79,14 @@
         "reason": "generated copy of tools/shared/issue-journal.mjs"
       },
       {
+        "path": "skills/issue-merge/scripts/issue-scheduler-store.mjs",
+        "reason": "generated copy of tools/shared/issue-scheduler-store.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-scheduler-store.mjs",
+        "reason": "generated copy of tools/shared/issue-scheduler-store.mjs"
+      },
+      {
         "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
         "reason": "generated bundle"
       },
@@ -94,28 +102,28 @@
   },
   "findings": [
     {
-      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
-      "start_line": 98,
-      "end_line": 103,
-      "category": "bug",
-      "severity": "medium",
-      "content": "loadStore still disagrees with the observe queue reader when an entry has a valid status but `history` is missing, null, or not an array. observe (issue-observe.mjs:170) treats a bad history as [] and reports the store as healthy (`unreadable: []`). The scheduler passes loadStore and then crashes with an uncaught TypeError, either at line 396 (`e.history.at(-1)` → \"Cannot read properties of null (reading 'at')\") or at the spreads on lines 131/352. Reproduced: set `entries['101'].history = null` (or delete it) after a first `schedule --owned 1`. `schedule` then exits 1 with a TypeError stack, while `issue-start queue --json` returns exit 0 and `unreadable: []`. This is the same TypeError-vs-SCHEDULER_CORRUPT class the branch fixes for `status`. Either validate `Array.isArray(entry.history)` in loadStore (and mark the store SCHEDULER_CORRUPT in observe), or normalize it in both readers."
-    },
-    {
-      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
-      "start_line": 98,
-      "end_line": 98,
-      "category": "bug",
-      "severity": "medium",
-      "content": "The new entries-shape check (`!store.entries || typeof store.entries !== 'object'`), like observe's matching check, accepts an array. With `entries: []`, both readers accept the store, so their verdicts agree. The scheduler then writes `store.entries[101] = entry` into the array, and saveStore serializes it as a 102-element sparse array padded with `null`. The next run fails with `SCHEDULER_CORRUPT: 항목 0 의 status undefined`, and observe also flags it SCHEDULER_CORRUPT, so the scheduler corrupts its own store. Reproduced with readyWorld: `entries=[]` → first `schedule` exit 0, second exit 2, and the store file now starts with `\"entries\": [ null, null, ...`. Reject `Array.isArray(store.entries)` as SCHEDULER_UNSUPPORTED_SCHEMA in both loadStore and issue-observe.mjs:163, so 'shape of entries' parity actually covers arrays."
+      "path": "tools/shared/issue-scheduler-store.mjs",
+      "start_line": 56,
+      "end_line": 62,
+      "category": "style",
+      "severity": "low",
+      "content": "entryProblem prints a literal \"undefined\" when status or prNumber is missing. For example, entryProblem(\"5\", {issueId:1}) returns `prNumber undefined 가 항목 키와 다르다`, and an entry without status returns `status undefined 는 허용되지 않는다`. These reach `✗ SCHEDULER_CORRUPT: 항목 <key> 의 ...` on issue-merge schedule/mark/hold/release. The #369 rule says that when a value is missing, the message names what is needed and the allowed values instead of `undefined`. The status message also never lists the allowed values (SCHEDULER_STATUSES). The other ENTRY_FIELDS reasons (issueId, retryCount, history, settledOperations, observedAt) omit the received value, which the rule requires. The settings-file exception does not cover scheduler files. A future observedAt gives only `observedAt 가 비었거나 지나간 ISO 시각이 아니다`, so the user cannot tell from the message that the problem is a future timestamp."
     },
     {
       "path": "skills/issue-start/scripts/issue-observe.mjs",
-      "start_line": 163,
-      "end_line": 169,
-      "category": "bug",
+      "start_line": 318,
+      "end_line": 327,
+      "category": "style",
       "severity": "low",
-      "content": "One verdict mismatch is left between collectQueue and loadStore. loadStore throws SCHEDULER_CORRUPT when the store's `baseBranch` or `repositoryId` doesn't match the file it was loaded as (issue-merge-scheduler.mjs:97). collectQueue never checks either field, so doctor/queue/overview report such a file as healthy, with `unreadable: []` and queue `[ok]`, while every `schedule` for that base fails. Reproduced by setting `baseBranch: 'other'` in the store: schedule exits 2 with SCHEDULER_CORRUPT, and `issue-start queue --json` exits 0 with `unreadable: []`. Consider checking that `storePath`'s hash matches `store.baseBranch` and that `repositoryId === repositoryId(repoIdentity(root))`, and adding the file to unreadable as SCHEDULER_CORRUPT."
+      "content": "settingsFindings passes the whole SettingsError message, which already starts with `<CODE>: <file> — `, as the finding message. The doctor text renderer prefixes the code again. Reproduced with a corrupt ~/.issue/settings.json: `✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: <file> — JSON 이 아니다. ... 고치거나 지운 뒤 다시 실행한다.` and then `조치: <file> 를 고치거나 지운 뒤 다시 실행한다...`. The code and the next step both appear twice. This is the same duplication the branch fixed in exitWith (`JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH`) but reintroduced here. One fix is to strip the `<code>: ` prefix as exitWith does, or to build the finding message from the file and the reason."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 1056,
+      "end_line": 1061,
+      "category": "style",
+      "severity": "low",
+      "content": "This branch rewrote the warnRepoOnlyKeys line (moved the text into `message` to warn only once), but the text stays in 합니다체: `... 는 읽지 않습니다. 접속 설정은 사용자 설정(...)에 둡니다.`. The #369 rule says text changed on this branch should be 해라체. The wording itself is unchanged, so this is borderline. Low priority."
     }
   ]
 }
