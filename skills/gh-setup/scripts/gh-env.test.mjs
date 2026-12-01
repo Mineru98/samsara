@@ -577,3 +577,68 @@ test('#355 ~/.issue 가 파일·대상 없는 symlink 거나 ~/.issue·lock 폴�
       }
     }
   });
+
+test('#356 링크 루프 설정에서 읽기 명령은 감지값 대신 node·python 모두 SETTINGS_SYMLINK_LOOP 한 줄과 exit 1 로 멈춘다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '심볼릭 링크 권한 필요') }, (t) => {
+  for (const kind of ['dir', 'file']) {
+    const s = sandbox(t);
+    if (kind === 'dir') {
+      fs.rmSync(path.dirname(s.file), { recursive: true });
+      fs.symlinkSync(path.dirname(s.file), path.dirname(s.file));
+    } else {
+      fs.symlinkSync(s.file, s.file);
+    }
+    for (const args of [['config', 'get', 'terminals'], ['plan'], ['install', '--dry-run']]) {
+      const label = `${kind} ${args.join(' ')}`;
+      const node = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), ...args], { env: s.env, encoding: 'utf8' });
+      const py = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), ...args], { env: s.env, encoding: 'utf8' });
+      assert.equal(node.status, 1, `${label}: ${node.stdout}${node.stderr}`);
+      assert.equal(node.stdout, '', label);
+      assert.equal(node.stderr, `✗ SETTINGS_SYMLINK_LOOP: ${s.file} — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.\n`, label);
+      assert.deepEqual([py.status, py.stdout, py.stderr], [node.status, node.stdout, node.stderr], `${label} python`);
+    }
+  }
+});
+
+for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env.mjs')]], ['python', PYTHON && [PYTHON, path.join(DIR, 'gh_env.py')]]]) {
+  test(`#356 ${runtime}: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다`, { skip: !cmd && 'python 없음' }, (t) => {
+    const s = sandbox(t);
+    const gh = (...args) => spawnSync(cmd[0], [...cmd.slice(1), ...args], { env: s.env, encoding: 'utf8' });
+    for (const [args, cause] of [
+      [['plan', '--downloader', 'bogus'], '✗ --downloader 가 모르는 다운로더다: bogus (가능: curl|wget)'],
+      [['install', '--dry-run', '--downloader', 'bogus'], '✗ --downloader 가 모르는 다운로더다: bogus (가능: curl|wget)'],
+      [['plan', '--distro', 'bogus'], '✗ --distro 가 모르는 배포판이다: bogus (가능: ubuntu|debian|fedora|arch|alpine|opensuse)'],
+      [['detect', '--distro', 'bogus'], '✗ --distro 가 모르는 배포판이다: bogus (가능: ubuntu|debian|fedora|arch|alpine|opensuse)'],
+    ]) {
+      const r = gh(...args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.equal(r.stdout, '', args.join(' '));
+      assert.deepEqual(r.stderr.split('\n').slice(0, 3), [cause, '', '사용법:'], args.join(' '));
+    }
+    assert.equal(fs.existsSync(s.file), false);
+    const ok = gh('plan', '--distro', 'fedora', '--downloader', 'wget');
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.match(ok.stdout, /대상: fedora \/ .* \/ 다운로더 wget/);
+  });
+
+  test(`#356 ${runtime}: 받은 값을 되돌려 보여 줄 때 토큰 모양 값은 한글 바로 뒤에 있어도 가린다`, { skip: !cmd && 'python 없음' }, (t) => {
+    const s = sandbox(t);
+    const token = ['ghp', `QAsecret${'x'.repeat(30)}`].join('_');
+    for (const args of [['plan', '--distro', token], ['plan', '--distro', `한${token}`], ['config', 'set', token, 'a'], ['plan', '--os', token]]) {
+      const r = spawnSync(cmd[0], [...cmd.slice(1), ...args], { env: s.env, encoding: 'utf8' });
+      const label = args.join(' ').replace(token, '<token>');
+      assert.notEqual(r.status, 0, label);
+      assert.ok(!(r.stdout + r.stderr).includes(token), `${label}: ${r.stderr}`);
+      assert.match(r.stderr, /\[REDACTED\]/, label);
+    }
+  });
+
+  test(`#356 ${runtime}: config set 은 토큰 모양 값을 SETTINGS_SECRET 로 거부하고 파일을 만들지 않는다`, { skip: !cmd && 'python 없음' }, (t) => {
+    const s = sandbox(t);
+    const token = ['ghp', `QAsecret${'x'.repeat(30)}`].join('_');
+    const r = spawnSync(cmd[0], [...cmd.slice(1), 'config', 'set', 'terminals', `bash,${token}`], { env: s.env, encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, '');
+    assert.equal(r.stderr, `✗ SETTINGS_SECRET: ${s.file} — terminals.1: GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다. 파일은 바꾸지 않았다.\n`);
+    assert.equal(fs.existsSync(s.file), false);
+  });
+}

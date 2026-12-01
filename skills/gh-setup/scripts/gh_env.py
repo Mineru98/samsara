@@ -55,11 +55,38 @@ RUNTIME_PROCESS_RE = re.compile(r"^(node|deno|bun|python3?|ruby|perl|sh|claude|c
 
 
 OS_NAMES = ("macos", "linux", "wsl", "windows")
+DISTROS = ("ubuntu", "debian", "fedora", "arch", "alpine", "opensuse")
+DOWNLOADERS = ("curl", "wget")
+# issue-redact.mjs 와 같은 규칙. 받은 값을 오류에 되돌려 보여 줄 때 토큰 모양 값은 가린다.
+_SENSITIVE_ENV = re.compile(r"token|secret|passw(?:or)?d|api[-_]?key|credential|private[-_]?key|auth(?!or(?:_|$))", re.I)
+# issue-settings.mjs SECRET_VALUE 와 같다. node 는 설정 쓰기 검사에서 이 값을 SETTINGS_SECRET 로 거부한다.
+_SECRET_VALUE = re.compile(r"^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$", re.ASCII)
+_TOKEN_PATTERNS = [re.compile(p, f | re.ASCII) for p, f in (
+    (r"\bgh[pousr]_[A-Za-z0-9]{20,}", 0),
+    (r"\bgithub_pat_[A-Za-z0-9_]{20,}", 0),
+    (r"\bxox[abposr]-[A-Za-z0-9-]{10,}", 0),
+    (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", 0),
+    (r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}", 0),
+    (r"\bAIza[0-9A-Za-z_-]{35}", 0),
+    (r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", 0),
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", 0),
+    (r"\b(Bearer|token)\s+[A-Za-z0-9._~+/-]{16,}=*", re.I),
+    (r"(?<=//)[^/\s:@]+:[^/\s@]+(?=@)", 0),
+)]
+
+
+def redact(text):
+    secrets = sorted({v for k, v in os.environ.items() if len(v) >= 8 and _SENSITIVE_ENV.search(k)}, key=len, reverse=True)
+    for secret in secrets:
+        text = text.replace(secret, "[REDACTED]")
+    for pattern in _TOKEN_PATTERNS:
+        text = pattern.sub("[REDACTED]", text)
+    return text
 
 
 def usage(exit_code=2, reason=""):
     if reason:
-        sys.stderr.write("✗ %s\n\n" % reason)
+        sys.stderr.write("✗ %s\n\n" % redact(reason))
     (sys.stdout if exit_code == 0 else sys.stderr).write(
         "사용법:\n"
         "  python3 gh_env.py detect [--os <o>] [--distro <d>]\n"
@@ -71,7 +98,7 @@ def usage(exit_code=2, reason=""):
         "  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>\n"
         "\n"
         "  --os <%s>  감지 결과 대신 강제\n"
-        "  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)\n" % "|".join(OS_NAMES)
+        "  --distro <id>                 배포판 강제 (%s)\n" % ("|".join(OS_NAMES), "|".join(DISTROS))
     )
     sys.exit(exit_code)
 
@@ -593,7 +620,7 @@ def ensure_attach_extension(dry_run=False):
     code, out, err = run(["gh", "extension", "install", "sudosubin/gh-attach"])
     if code != 0:
         reason = (err or out or "unknown error").strip().splitlines()[0] if (err or out) else "unknown error"
-        sys.stderr.write("✗ gh-attach 확장 설치 실패: %s\n" % reason)
+        sys.stderr.write("✗ gh-attach 확장 설치 실패: %s\n" % redact(reason))
         return False
     print("✓ gh-attach 확장 설치됨 (private 저장소 이미지 자동 업로드용)")
     return True
@@ -871,12 +898,15 @@ def cmd_config(action, key, value):
     if action != "set" or not key or value is None:
         usage(2, "config get [key] 또는 config set <key> <value> 로 쓴다")
     if key not in LIST_KEYS:
-        sys.stderr.write("✗ config set 은 gh-setup 이 쓰는 배열 설정(%s)만 바꾼다: %s\n" % (", ".join(LIST_KEYS), key))
+        sys.stderr.write("✗ config set 은 gh-setup 이 쓰는 배열 설정(%s)만 바꾼다: %s\n" % (", ".join(LIST_KEYS), redact(key)))
         sys.stderr.write("  issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.\n")
         sys.exit(2)
     items = [v.strip() for v in value.split(",") if v.strip()]
     if not items:
         usage(2, "%s 에 값이 하나 이상 필요하다 (쉼표로 구분)" % key)
+    secrets = ["%s.%d: GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다" % (key, i) for i, item in enumerate(items) if _SECRET_VALUE.match(item)]
+    if secrets:
+        sys.exit("✗ SETTINGS_SECRET: %s — %s. 파일은 바꾸지 않았다." % (SETTINGS_PATH, "; ".join(secrets)))
     settings = load_or_detect()
     settings[key] = items
     write_settings(settings)
@@ -958,6 +988,10 @@ def main():
             usage(2, "--%s 에 값이 필요하다" % key)
     if "os" in opts and opts["os"] not in OS_NAMES:
         usage(2, "--os 는 %s 중 하나다: %s" % ("|".join(OS_NAMES), opts["os"]))
+    if "distro" in opts and opts["distro"] not in DISTROS:
+        usage(2, "--distro 가 모르는 배포판이다: %s (가능: %s)" % (opts["distro"], "|".join(DISTROS)))
+    if "downloader" in opts and opts["downloader"] not in DOWNLOADERS:
+        usage(2, "--downloader 가 모르는 다운로더다: %s (가능: %s)" % (opts["downloader"], "|".join(DOWNLOADERS)))
 
     if mode == "detect":
         cmd_detect(opts)

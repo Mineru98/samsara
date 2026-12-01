@@ -22,6 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { currentBranch, fail, git, inferIssue, resolveSetting, run } from './issue-common.mjs';
+import { redact } from './issue-redact.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { repoIdentity, repositoryId, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
 import { revalidateFor, reviewState } from './issue-history.mjs';
@@ -597,7 +598,7 @@ const APPROVE_USAGE = `사용법: node issue-merge.mjs approve --operation pr-me
        node issue-merge.mjs approve --operation conflict-push --worktree <path> --critic proceed`;
 
 function approveUsageError(reason) {
-  console.error(`✗ ${reason}\n\n${APPROVE_USAGE}`);
+  console.error(`✗ ${redact(reason)}\n\n${APPROVE_USAGE}`);
   process.exit(2);
 }
 

@@ -49,7 +49,7 @@ import { redact } from './issue-redact.mjs';
 const VALUE_OPTIONS = ['url', 'out', 'width', 'height', 'wait', 'delay', 'quality', 'storage', 'box-color', 'box-pad'];
 
 function usageError(reason) {
-  console.error(`✗ ${reason}\n\n${USAGE}`);
+  console.error(`✗ ${redact(reason)}\n\n${USAGE}`);
   process.exit(2);
 }
 
@@ -86,7 +86,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
 }
 const args = parseArgs(process.argv.slice(2));
 if (args.unexpected || !args.url || !args.out) {
-  console.error(`✗ ${args.unexpected ? `알 수 없는 인자: ${args.unexpected}` : '--url 과 --out 이 필요하다'}\n\n${USAGE}`);
+  console.error(`✗ ${args.unexpected ? `알 수 없는 인자: ${redact(args.unexpected)}` : '--url 과 --out 이 필요하다'}\n\n${USAGE}`);
   process.exit(2);
 }
 

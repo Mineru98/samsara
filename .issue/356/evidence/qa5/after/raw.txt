@@ -1,0 +1,1088 @@
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-start/scripts/issue-start.mjs status 7 review
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-merge/scripts/issue-merge.mjs status 7 review
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-end/scripts/issue-end.mjs status 7 review
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-create/scripts/issue-create.mjs status 7 review
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-start/scripts/issue-start.mjs status 7 review
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-merge/scripts/issue-merge.mjs status 7 review
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-end/scripts/issue-end.mjs status 7 review
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-create/scripts/issue-create.mjs status 7 review
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-start/scripts/issue-start.mjs worktree <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 이슈 번호가 아니다: [REDACTED] (예: 59, #59, 이슈 URL)
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  node issue-start.mjs agent-launch <name> [--observed-at <ep
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-start/scripts/issue-start.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 명령: [REDACTED]
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <com
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-start/scripts/issue-start.mjs fetch 1 --<TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ fetch 가 받지 않는 옵션이다: --[REDACTED] (받는 옵션: --issue --repo --allow-pending-predecessors --no-status --dry-run)
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-end/scripts/issue-end.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 명령: [REDACTED]
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-end/scripts/issue-end.mjs status <TOKEN> open
+rc=2
+--- stdout
+
+--- stderr
+✗ 상태 전환 실패: 이슈 번호가 아니다: [REDACTED]
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-end/scripts/issue-end.mjs context --<TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ context 가 받지 않는 옵션이다: --[REDACTED] (받는 옵션: --issue --base)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-merge/scripts/issue-merge.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 명령: [REDACTED]
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+                               --fa
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-merge/scripts/issue-merge.mjs ci --set <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ --set 은 none 또는 present 다: [REDACTED]
+
+사용법: node issue-merge.mjs ci [--set none|present]
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-merge/scripts/issue-merge.mjs deps <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: [REDACTED]
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-merge/scripts/issue-merge.mjs resolver runner --set <TOKEN>
+rc=2
+--- stdout
+{
+  "error": "알 수 없는 실행 계열: [REDACTED] (가능: codex, claude)"
+}
+
+--- stderr
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-merge/scripts/issue-merge.mjs approve --operation <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ --operation 은 pr-merge | conflict-push | worktree-cleanup 중 하나여야 한다: [REDACTED]
+
+사용법: node issue-merge.mjs approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+       node issue-merge.mjs approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+       node issue-merge.mjs approve --operation conflict-push --worktree <path> --critic proceed
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-create/scripts/issue-create.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 명령: [REDACTED]
+
+사용법:
+  node issue-create.mjs mode
+  node issue-create.mjs gate
+  node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
+  node issue-create.mjs labels [--repo <owner/name>]
+  node issue-create.mjs create --title <제목> --body-file <파일> [options]
+  node issue-create.mjs unlabeled [--state open|all] [--limit <n>] [--repo <o/n>]
+  node issue-create.mjs label <issue-number> --label <name> [--label <name>...]
+  node issue-create.mjs ensure-label <name> [--color <hex>] [--desc <설명>]
+  node issue-create.mjs status <issue-number> <open|plan|in-process|review|close>
+  node issue-create.mjs version-label [--bump patch|minor|major]
+
+gate:
+  커밋 수·원격·이슈 이력·빌드 설정·소스 규모를 확인해
+  READY / ASK / SKIP 중 하나를 출력한다.
+
+create options:
+  --title <t>          이슈 제목 (필수)
+  --body-file <f>      이슈 본문 마크다운 파일 (필수)
+  --label <name>       라벨 (필수, 여러 번 지정 가능, 저장소에 있는 것만. version:X.Y.Z 는 없으면 만든다)
+  --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
+  --no-status          생성 후 status:open 자동 부착을 생략한다
+  --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
+  --no-version         대상 버전 라벨(version:X.Y.Z) 자동 부착을 생략한�
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-create/scripts/issue-create.mjs status <TOKEN> open
+rc=2
+--- stdout
+
+--- stderr
+✗ 상태 전환 실패: 이슈 번호가 아니다: [REDACTED]
+
+사용법:
+  node issue-create.mjs mode
+  node issue-create.mjs gate
+  node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
+  node issue-create.mjs labels [--repo <owner/name>]
+  node issue-create.mjs create --title <제목> --body-file <파일> [options]
+  node issue-create.mjs unlabeled [--state open|all] [--limit <n>] [--repo <o/n>]
+  node issue-create.mjs label <issue-number> --label <name> [--label <name>...]
+  node issue-create.mjs ensure-label <name> [--color <hex>] [--desc <설명>]
+  node issue-create.mjs status <issue-number> <open|plan|in-process|review|close>
+  node issue-create.mjs version-label [--bump patch|minor|major]
+
+gate:
+  커밋 수·원격·이슈 이력·빌드 설정·소스 규모를 확인해
+  READY / ASK / SKIP 중 하나를 출력한다.
+
+create options:
+  --title <t>          이슈 제목 (필수)
+  --body-file <f>      이슈 본문 마크다운 파일 (필수)
+  --label <name>       라벨 (필수, 여러 번 지정 가능, 저장소에 있는 것만. version:X.Y.Z 는 없으면 만든다)
+  --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
+  --no-status          생성 후 status:open 자동 부착을 생략한다
+  --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
+  --no-version         대상 버전 라벨(version:X.Y.Z) �
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-create/scripts/attribution-cleanup.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 인자: [REDACTED]
+
+사용법: node attribution-cleanup.mjs [--apply] [--repo owner/name]
+
+  (옵션 없음)  attribution 줄을 찾아 보여 주기만 한다 (dry-run)
+  --apply      사용자 승인 뒤 해당 줄만 지워 다시 올린다
+  --repo       다른 저장소 (기본: 현재 디렉터리의 origin)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-version/scripts/issue-version.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 명령: [REDACTED]
+
+사용법: issue-version.mjs <command> [options]
+
+  current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+                                   파일끼리 값이 어긋났을 때 통일하는 용도
+  bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+      --dry-run                    갱신 없이 대상과 전후 값만 출력
+      --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+      --force                      태그·파일 버전이 어긋나도 진행
+  notes [opts]                     릴리즈 노트를 만든다
+      --from <ref>                 시작 지점 (기본: 최신 태그)
+      --to <ref>                   끝 지점 (기본: HEAD)
+      --version <vX.Y.Z>           노트 제목에 쓸 버전
+      --out <file>                 파일로 저장
+  pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+      --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+      --dry-run                    실제로 태그·릴리즈를 만들지 않는다
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-review/scripts/issue-review.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 명령: [REDACTED]
+
+사용법:
+  node issue-review.mjs target [--base <branch>]
+  node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--base <branch>]
+  node issue-review.mjs skip   --issue <n> --reason <사유> [--base <branch>]
+  node issue-review.mjs check  --issue <n> [--base <branch>]
+
+target  리뷰 대상 커밋·기준 브랜치·ocr 설치 여부를 출력한다.
+record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.json 으로 확정한다.
+        --target 은 리뷰한 커밋(target 의 REVIEW_TARGET)이다. 그 뒤에 코드가 바뀌었으면 exit 4
+skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
+check   review.json 이 현재 코드에 대한 것인지 확인한다.
+        exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
+        REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · stale · missing · unknown 이다.
+        CHANGES= 는 리뷰한 커밋 뒤에 붙은 변경 유형(code, evidence, base, conflict-resolution),
+        INVALIDATES= 는 그 변경으로 다시 검증할 상태다. 증거·base 변경만 있으면 리뷰는 유효하다
+        exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
+        rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니고, unknown 은 리뷰한 커밋을
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 명령: [REDACTED]
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs plan --os <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ --os 는 macos|linux|wsl|windows 중 하나다: [REDACTED]
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py plan --os <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ --os 는 macos|linux|wsl|windows 중 하나다: [REDACTED]
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/github-issue-pr-convention/scripts/convention.mjs <TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 명령: [REDACTED]
+
+사용법: node convention.mjs [scan] --flavor claude|codex|both [--cwd <저장소 경로>]
+
+  scan  저장소의 이슈·PR·브랜치 관례를 조사해 CLAUDE.local.md·AGENTS.local.md 에 적는다 (기본 명령)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-start/scripts/capture.mjs --<TOKEN>
+rc=2
+--- stdout
+
+--- stderr
+✗ 알 수 없는 옵션: --[REDACTED]
+
+사용법: node capture.mjs --url <url> --out <file.webp> [--width 1440] [--height 900] [--full] [--wait <selector>] [--delay 300] [--quality 82] [--storage <state.json>] [--box <selector> [--box-label <text>]]... [--box-rect x,y,w,h] [--box-color <css>] [--box-pad <px>]
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs config get terminals
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py config get terminals
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs plan
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py plan
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs install --dry-run
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py install --dry-run
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs config get terminals
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py config get terminals
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs plan
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py plan
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs install --dry-run
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py install --dry-run
+rc=1
+--- stdout
+
+--- stderr
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs config get terminals
+rc=0
+--- stdout
+bash,herdr,mainthread
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs plan
+rc=0
+--- stdout
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+     → GitHub CLI 공식 keyring 등록
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+PLAN_STEPS=5
+AUTO_STEPS=0
+NEEDS_SUDO=1
+RUNTIME=node
+OS=debian
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs install --dry-run
+rc=0
+--- stdout
+자동으로 실행할 수 있는 명령이 없다. 아래를 직접 실행하라.
+  ! sudo mkdir -p -m 755 /etc/apt/keyrings
+  ! curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  ! sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  ! echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  ! sudo apt update && sudo apt install gh -y
+
+INSTALLED=0
+NEEDS_USER_ACTION=5
+RUNTIME=node
+OS=debian
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py config get terminals
+rc=0
+--- stdout
+bash,herdr
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py plan
+rc=0
+--- stdout
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+     → GitHub CLI 공식 keyring 등록
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+PLAN_STEPS=5
+AUTO_STEPS=0
+NEEDS_SUDO=1
+RUNTIME=python
+OS=debian
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py install --dry-run
+rc=0
+--- stdout
+자동으로 실행할 수 있는 명령이 없다. 아래를 직접 실행하라.
+  ! sudo mkdir -p -m 755 /etc/apt/keyrings
+  ! curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  ! sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  ! echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  ! sudo apt update && sudo apt install gh -y
+
+INSTALLED=0
+NEEDS_USER_ACTION=5
+RUNTIME=python
+OS=debian
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs plan --downloader bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --downloader 가 모르는 다운로더다: bogus (가능: curl|wget)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs plan --distro bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --distro 가 모르는 배포판이다: bogus (가능: ubuntu|debian|fedora|arch|alpine|opensuse)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs install --dry-run --downloader bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --downloader 가 모르는 다운로더다: bogus (가능: curl|wget)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs detect --distro bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --distro 가 모르는 배포판이다: bogus (가능: ubuntu|debian|fedora|arch|alpine|opensuse)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs plan --downloader wget
+rc=0
+--- stdout
+  대상: debian / arm64 / 다운로더 wget
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] wget -qO- https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+     → GitHub CLI 공식 keyring 등록
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+PLAN_STEPS=5
+AUTO_STEPS=0
+NEEDS_SUDO=1
+RUNTIME=node
+OS=debian
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=wget
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.mjs plan --distro fedora
+rc=0
+--- stdout
+  대상: fedora / arm64 / 다운로더 curl
+
+  1. [user] sudo dnf install -y gh
+
+PLAN_STEPS=1
+AUTO_STEPS=0
+NEEDS_SUDO=1
+RUNTIME=node
+OS=fedora
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py plan --downloader bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --downloader 가 모르는 다운로더다: bogus (가능: curl|wget)
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py plan --distro bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --distro 가 모르는 배포판이다: bogus (가능: ubuntu|debian|fedora|arch|alpine|opensuse)
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py install --dry-run --downloader bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --downloader 가 모르는 다운로더다: bogus (가능: curl|wget)
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py detect --distro bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --distro 가 모르는 배포판이다: bogus (가능: ubuntu|debian|fedora|arch|alpine|opensuse)
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py plan --downloader wget
+rc=0
+--- stdout
+  대상: debian / arm64 / 다운로더 wget
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] wget -qO- https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+     → GitHub CLI 공식 keyring 등록
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+PLAN_STEPS=5
+AUTO_STEPS=0
+NEEDS_SUDO=1
+RUNTIME=python
+OS=debian
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=wget
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### python3 /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh_env.py plan --distro fedora
+rc=0
+--- stdout
+  대상: fedora / arm64 / 다운로더 curl
+
+  1. [user] sudo dnf install -y gh
+
+PLAN_STEPS=1
+AUTO_STEPS=0
+NEEDS_SUDO=1
+RUNTIME=python
+OS=fedora
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp.EVzYZ7SWqP/home/.issue/settings.json
+
+--- stderr
+
+### sh /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/gh-setup/scripts/gh-env.sh plan --downloader bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --downloader 가 모르는 다운로더다: bogus (가능: curl|wget)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/watch.sh --interval abc x
+rc=2
+--- stdout
+
+--- stderr
+✗ --interval 은 1 이상의 정수(초)다: abc
+
+사용법: watch.sh [--interval 15] <agent-name>...
+  agent 가 blocked·idle·done 이 되거나 사라질 때까지 INTERVAL 초마다 확인한다.
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/watch.sh --interval 15x x
+rc=2
+--- stdout
+
+--- stderr
+✗ --interval 은 1 이상의 정수(초)다: 15x
+
+사용법: watch.sh [--interval 15] <agent-name>...
+  agent 가 blocked·idle·done 이 되거나 사라질 때까지 INTERVAL 초마다 확인한다.
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/watch.sh --interval -1 x
+rc=2
+--- stdout
+
+--- stderr
+✗ --interval 은 1 이상의 정수(초)다: -1
+
+사용법: watch.sh [--interval 15] <agent-name>...
+  agent 가 blocked·idle·done 이 되거나 사라질 때까지 INTERVAL 초마다 확인한다.
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/watch.sh --interval 0 x
+rc=2
+--- stdout
+
+--- stderr
+✗ --interval 은 1 이상의 정수(초)다: 0
+
+사용법: watch.sh [--interval 15] <agent-name>...
+  agent 가 blocked·idle·done 이 되거나 사라질 때까지 INTERVAL 초마다 확인한다.
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/watch.sh --interval 1 x
+rc=124
+--- stdout
+07:29:55 x working
+07:29:56 x working
+07:29:57 x working
+
+--- stderr
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/watch-tab.sh vX orch
+rc=2
+--- stdout
+
+--- stderr
+✗ 버전은 X.Y.Z 형식이다: vX
+
+사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]
+  버전 배치의 /issue-watch watchdog tab 을 workspace 당 하나 연다.
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/watch-tab.sh 0.4.0 orch
+rc=0
+--- stdout
+STARTED t9 p9
+
+--- stderr
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/issue-watch/scripts/watchdog.sh --repo /tmp/tmp.EVzYZ7SWqP/proj --version abc --orch o --workspace w1 --rounds 1
+rc=2
+--- stdout
+
+--- stderr
+✗ --version 은 X.Y.Z 형식이다: abc
+
+사용법: watchdog.sh --repo <저장소 경로> --version <X.Y.Z> --orch <오케스트레이터 에이전트 이름> [옵션]
+
+필수
+  --repo <경로>            감시할 저장소 (워크트리를 만든 메인 체크아웃)
+  --version <X.Y.Z>        배치 버전. 라벨 version:<X.Y.Z> 이슈와 릴리즈 v<X.Y.Z> 를 본다
+  --orch <이름>            herdr 오케스트레이터 에이전트 이름
+  --workspace <id>         herdr workspace. 없으면 $HERDR_WORKSPACE_ID 를 쓴다
+
+선택
+  --issues <850,852,...>   처음 배치에 넣은 이슈. 라벨이 바뀌어도 감시에서 빠지지 않는다
+                           실행 중에는 <state-dir>/issues.txt 에 번호를 더하면 다음 회차부터 함께 본다
+  --interval <초>          점검 간격 (기본 30)
+  --stall <초>             이 시간 동안 진척이 없으면 정체로 본다 (기본 300)
+  --wake-cooldown <초>     깨우기 최소 간격 (기본 300)
+  --spawn-after <회>       깨우기가 이 횟수만큼 연속 실패하면 교체 오케스트레이터를 띄운다 (기본 3)
+  --timeout <초>           명령 하나의 제한 시간 (기본 25)
+  --base <브랜치>          기준 브랜치 (기본 main)
+  --state-dir <경로>       status.txt·watchdog.log·DONE 위치 (기본 <repo>/.issue/watchdog)
+  --plan <파일>            교체 오케스트레이터에게 읽힐 배치 계획 파일
+  --spawn-prompt <문구>    교체 오케�
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/end-tab.sh a1
+rc=1
+--- stdout
+
+--- stderr
+✗ herdr agent read 가 실패했다: a1 (error: pane p1 read failed: connection refused)
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa5/skills/herdr-orch/scripts/end-tab.sh a1
+rc=0
+--- stdout
+closed t1 (a1)
+
+--- stderr
+

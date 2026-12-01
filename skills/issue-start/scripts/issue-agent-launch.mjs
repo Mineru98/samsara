@@ -104,6 +104,6 @@ export function runAgentLaunchCli(argv, root) {
 }
 
 function usageError(message) {
-  console.error(`AGENT_LAUNCH=error code=INVALID_REQUEST ${message}\n\n${USAGE}`);
+  console.error(`AGENT_LAUNCH=error code=INVALID_REQUEST ${redact(message)}\n\n${USAGE}`);
   return 2;
 }

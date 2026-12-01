@@ -11,6 +11,7 @@
  */
 import process from 'node:process';
 import { run } from './issue-common.mjs';
+import { redact } from './issue-redact.mjs';
 import { stripAttribution } from './issue-media.mjs';
 
 // --paginate 는 저장소 크기에 비례해 오래 걸리므로 gh 기본 상한보다 넉넉히 둔다.
@@ -151,7 +152,7 @@ function main() {
   const repo = repoIndex >= 0 ? argv[repoIndex + 1] : '{owner}/{repo}';
   const unknown = argv.filter((arg, index) => arg !== '--apply' && (repoIndex < 0 || (index !== repoIndex && index !== repoIndex + 1)));
   if (unknown.length || !repo || repo.startsWith('--')) {
-    console.error(`✗ ${unknown.length ? `알 수 없는 인자: ${unknown.join(' ')}` : '--repo 에 owner/name 이 필요하다'}\n\n${USAGE}`);
+    console.error(`✗ ${unknown.length ? `알 수 없는 인자: ${redact(unknown.join(' '))}` : '--repo 에 owner/name 이 필요하다'}\n\n${USAGE}`);
     process.exit(2);
   }
 

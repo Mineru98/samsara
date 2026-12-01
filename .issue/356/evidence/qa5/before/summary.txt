@@ -1,0 +1,75 @@
+## X01 ① 상태 전환 실패 원인(gh issue edit 실패)
+FAIL  start status 7 review (edit 실패)  exit=0 토큰=1 | ✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token <TOKEN>) GITHUB_TOKEN=<TOKEN>
+FAIL  merge status 7 review (edit 실패)  exit=0 토큰=1 | ✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token <TOKEN>) GITHUB_TOKEN=<TOKEN>
+FAIL  end status 7 review (edit 실패)  exit=0 토큰=1 | ✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token <TOKEN>) GITHUB_TOKEN=<TOKEN>
+FAIL  create status 7 review (edit 실패)  exit=0 토큰=1 | ✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token <TOKEN>) GITHUB_TOKEN=<TOKEN>
+## X01 ③ lookupFailure(라벨 읽기 실패)
+FAIL  start status 7 review (view 실패)  exit=0 토큰=1 | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token <TOKEN>) GI
+FAIL  merge status 7 review (view 실패)  exit=0 토큰=1 | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token <TOKEN>) GI
+FAIL  end status 7 review (view 실패)  exit=0 토큰=1 | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token <TOKEN>) GI
+FAIL  create status 7 review (view 실패)  exit=0 토큰=1 | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token <TOKEN>) GI
+## H36 받은 값 에코의 토큰 가림 (exit 2 유지, 토큰 0건, [REDACTED])
+FAIL  start worktree <TOKEN>  exit=2 토큰=1 | ✗ 이슈 번호가 아니다: <TOKEN> (예: 59, #59, 이슈 URL)
+FAIL  start <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 명령: <TOKEN>
+FAIL  start fetch 1 --<TOKEN>  exit=2 토큰=1 | ✗ fetch 가 받지 않는 옵션이다: --<TOKEN> (받는 옵션: --issue --repo --allow-pending-predecessor
+FAIL  end <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 명령: <TOKEN>
+FAIL  end status <TOKEN> open  exit=2 토큰=1 | ✗ 상태 전환 실패: 이슈 번호가 아니다: <TOKEN>
+FAIL  end context --<TOKEN>  exit=2 토큰=1 | ✗ context 가 받지 않는 옵션이다: --<TOKEN> (받는 옵션: --issue --base)
+FAIL  merge <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 명령: <TOKEN>
+FAIL  merge ci --set <TOKEN>  exit=2 토큰=1 | ✗ --set 은 none 또는 present 다: <TOKEN>
+FAIL  merge deps <TOKEN>  exit=2 토큰=1 | ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: <TOKEN>
+FAIL  merge resolver runner --set <TOKEN>  exit=2 토큰=1 |   "error": "알 수 없는 실행 계열: <TOKEN> (가능: codex, claude)"
+FAIL  merge approve --operation <TOKEN>  exit=2 토큰=1 | ✗ --operation 은 pr-merge | conflict-push | worktree-cleanup 중 하나여야 한다: <TOKEN>
+FAIL  create <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 명령: <TOKEN>
+FAIL  create status <TOKEN> open  exit=2 토큰=1 | ✗ 상태 전환 실패: 이슈 번호가 아니다: <TOKEN>
+FAIL  attribution-cleanup <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 인자: <TOKEN>
+FAIL  version <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 명령: <TOKEN>
+FAIL  review <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 명령: <TOKEN>
+FAIL  gh-env <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 명령: <TOKEN>
+FAIL  gh-env plan --os <TOKEN>  exit=2 토큰=1 | ✗ --os 는 macos|linux|wsl|windows 중 하나다: <TOKEN>
+FAIL  gh_env.py plan --os <TOKEN>  exit=2 토큰=1 | ✗ --os 는 macos|linux|wsl|windows 중 하나다: <TOKEN>
+FAIL  convention <TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 명령: <TOKEN>
+FAIL  capture --<TOKEN>  exit=2 토큰=1 | ✗ 알 수 없는 옵션: --<TOKEN>
+## X02 ① 링크 루프 HOME 의 gh-env 읽기 명령 (node·python 같은 결과, exit 1 한 줄)
+FAIL  dirloop gh-env config get terminals  node=0 python=1 같음=아니오 | 
+FAIL  dirloop gh-env plan  node=0 python=1 같음=아니오 | 
+FAIL  dirloop gh-env install --dry-run  node=0 python=1 같음=아니오 | 
+FAIL  fileloop gh-env config get terminals  node=0 python=1 같음=아니오 | 
+FAIL  fileloop gh-env plan  node=0 python=1 같음=아니오 | 
+FAIL  fileloop gh-env install --dry-run  node=0 python=1 같음=아니오 | 
+## X02 ② 빈 HOME 에서 읽기 명령은 설정 파일을 만들지 않는다
+PASS  [node] config get terminals  exit=0 설정파일=없음
+PASS  [node] plan  exit=0 설정파일=없음
+PASS  [node] install --dry-run  exit=0 설정파일=없음
+PASS  [python] config get terminals  exit=0 설정파일=없음
+PASS  [python] plan  exit=0 설정파일=없음
+PASS  [python] install --dry-run  exit=0 설정파일=없음
+## X02 ③ plan --downloader·--distro 허용값 (node·python exit 2, 받은 값, 빈 줄, 사용법)
+FAIL  [node] plan --downloader bogus  exit=0 | 
+FAIL  [node] plan --distro bogus  exit=0 | 
+FAIL  [node] install --dry-run --downloader bogus  exit=0 | 
+FAIL  [node] detect --distro bogus  exit=0 | 
+PASS  [node] plan --downloader wget (대조: 허용값)  exit=0 |   대상: unknown / arm64 / 다운로더 wget
+PASS  [node] plan --distro fedora (대조: 허용값)  exit=0 |   대상: fedora / arm64 / 다운로더 curl
+FAIL  [python] plan --downloader bogus  exit=0 | 
+FAIL  [python] plan --distro bogus  exit=0 | 
+FAIL  [python] install --dry-run --downloader bogus  exit=0 | 
+FAIL  [python] detect --distro bogus  exit=0 | 
+PASS  [python] plan --downloader wget (대조: 허용값)  exit=0 |   대상: unknown / arm64 / 다운로더 wget
+PASS  [python] plan --distro fedora (대조: 허용값)  exit=0 |   대상: fedora / arm64 / 다운로더 curl
+INFO  [sh] plan --downloader bogus  exit=0 (규칙 160행 범위 밖, 기록만)
+## X05 ① watch.sh --interval 값 검증 (exit 2, 받은 값, 빈 줄, 사용법, herdr 0회, sleep: 0줄)
+FAIL  watch.sh --interval abc  exit=124 herdr=141 sleep줄=140 | sleep: invalid time interval ‘abc’
+FAIL  watch.sh --interval 15x  exit=124 herdr=139 sleep줄=138 | sleep: invalid time interval ‘15x’
+FAIL  watch.sh --interval -1  exit=124 herdr=137 sleep줄=136 | sleep: invalid option -- '1'
+FAIL  watch.sh --interval 0  exit=124 herdr=133 sleep줄=0 | 
+PASS  watch.sh --interval 1 (대조: 3초에 2~4회)  exit=124 agent get=3
+## X05 ② watch-tab.sh·watchdog.sh 버전 검증 (exit 2, 받은 값, pane run 0회)
+FAIL  watch-tab.sh vX orch  exit=0 pane run=1 | 
+PASS  watch-tab.sh 0.4.0 orch (대조)  exit=0 | STARTED t9 p9
+FAIL  watchdog.sh --version abc  exit=0 herdr=1 | 
+## X05 ③ end-tab.sh agent read 실패 (send-keys·wait-output 0회, ✗ 한 줄, exit 1)
+FAIL  end-tab.sh a1 (read 실패)  exit=1 send-keys=6 wait-output=6 stderr줄=6 | error: pane p1 read failed: connection refused SKIP: 종료 선택지를 찾지 못함 ()
+PASS  end-tab.sh a1 (대조: 정상 종료)  exit=0 | closed t1 (a1)
+
+합계 PASS=13 FAIL=50 (검사 대상 1a5c945)

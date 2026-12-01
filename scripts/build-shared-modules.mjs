@@ -32,7 +32,7 @@ export const SHARED_MODULES = [
   { file: 'worktree-environment.mjs', skills: ['issue-end', 'issue-start'] },
   { file: 'issue-journal.mjs', skills: ['issue-merge', 'issue-start'] },
   { file: 'issue-scheduler-store.mjs', skills: ['issue-merge', 'issue-start'] },
-  { file: 'issue-redact.mjs', skills: [...ISSUE_SKILLS, 'issue-review'] },
+  { file: 'issue-redact.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'github-issue-pr-convention', 'issue-review', 'issue-version'] },
   { file: 'issue-recovery.mjs', skills: ['issue-merge', 'issue-start'] },
   { file: 'issue-history.mjs', skills: [...ISSUE_SKILLS, 'issue-review'] },
   { file: 'prototype-serve.sh', skills: ISSUE_SKILLS },
