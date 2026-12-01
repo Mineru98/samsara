@@ -1,0 +1,61 @@
+
+## T60 gh pr merge 가 exit 0 인데 PR 이 MERGED 로 관측되지 않음
+merge: {"exit":1,"ghMergeCalls":1,"out":{"merged":false,"mergeObserved":false,"recoveryRequired":true,"cause":"not-observed","mergeCommit":null,"governance":{"branchProtection":"unknown","rulesets":"unknown","requiredUpToDate":"unknown","mergeQueue":"unknown"}}}
+
+## T55 merge API 성공 직후 로컬 프로세스가 죽은 뒤 재실행
+1차(kill): {"exit":null,"signal":"SIGKILL","ghMergeCalls":1,"out":""}
+재실행: {"exit":0,"ghMergeCalls":0,"out":{"merged":true,"mergeObserved":true,"mergeCommit":"088af29663967ab0e2814ffab7a46333d0fe7819","reconciled":true,"verifiedBase":null,"baseAtMerge":"413e482063b8a8d0555aaa574115844e6dd79647","baseRaced":null,"issueState":"OPEN","issueAutoClosed":false,"governance":{"branchProtection":"unknown","rulesets":"unknown","requiredUpToDate":"unknown","mergeQueue":"unknown"}}}
+
+## T61 squash: PR 제목에 닫기 문구
+merge: {"exit":3,"ghMergeCalls":0,"out":{"held":true,"holdCode":"AUTO_CLOSE_TRIGGER_REMAINS","merged":false,"triggerSources":[{"source":"title","issue":7}]}}
+이슈 상태: "OPEN"
+
+## T61 squash: 커밋 메시지에 닫기 문구
+merge: {"exit":3,"ghMergeCalls":0,"out":{"held":true,"holdCode":"AUTO_CLOSE_TRIGGER_REMAINS","merged":false,"triggerSources":[{"source":"commits","issue":7}]}}
+이슈 상태: "OPEN"
+
+## T61 squash: 닫기 문구 없음
+merge: {"exit":0,"ghMergeCalls":1,"out":{"merged":true,"mergeObserved":true,"mergeCommit":"6507d338b6bad3f5c002446232bd3a90c10f5fc2","reconciled":false,"verifiedBase":"dc0f60a743eacdfbe708b3bce1d03f5751d2a56a","baseAtMerge":"dc0f60a743eacdfbe708b3bce1d03f5751d2a56a","baseRaced":false,"issueState":"OPEN","issueAutoClosed":false,"governance":{"branchProtection":"unknown","rulesets":"unknown","requiredUpToDate":"unknown","mergeQueue":"unknown"}}}
+이슈 상태: "OPEN"
+
+## T61 merge: PR 제목에 닫기 문구
+merge: {"exit":3,"ghMergeCalls":0,"out":{"held":true,"holdCode":"AUTO_CLOSE_TRIGGER_REMAINS","merged":false,"triggerSources":[{"source":"title","issue":7}]}}
+이슈 상태: "OPEN"
+
+## T61 merge: 커밋 메시지에 닫기 문구
+merge: {"exit":3,"ghMergeCalls":0,"out":{"held":true,"holdCode":"AUTO_CLOSE_TRIGGER_REMAINS","merged":false,"triggerSources":[{"source":"commits","issue":7}]}}
+이슈 상태: "OPEN"
+
+## T61 merge: 닫기 문구 없음
+merge: {"exit":0,"ghMergeCalls":1,"out":{"merged":true,"mergeObserved":true,"mergeCommit":"4f937dceb46194afea5628964ff73addc9e6a99b","reconciled":false,"verifiedBase":"c33f4c8671cc9e83fd036750b59c9f3969b5a682","baseAtMerge":"c33f4c8671cc9e83fd036750b59c9f3969b5a682","baseRaced":false,"issueState":"OPEN","issueAutoClosed":false,"governance":{"branchProtection":"unknown","rulesets":"unknown","requiredUpToDate":"unknown","mergeQueue":"unknown"}}}
+이슈 상태: "OPEN"
+
+## T61 rebase: PR 제목에 닫기 문구
+merge: {"exit":3,"ghMergeCalls":0,"out":{"held":true,"holdCode":"AUTO_CLOSE_TRIGGER_REMAINS","merged":false,"triggerSources":[{"source":"title","issue":7}]}}
+이슈 상태: "OPEN"
+
+## T61 rebase: 커밋 메시지에 닫기 문구
+merge: {"exit":3,"ghMergeCalls":0,"out":{"held":true,"holdCode":"AUTO_CLOSE_TRIGGER_REMAINS","merged":false,"triggerSources":[{"source":"commits","issue":7}]}}
+이슈 상태: "OPEN"
+
+## T61 rebase: 닫기 문구 없음
+merge: {"exit":0,"ghMergeCalls":1,"out":{"merged":true,"mergeObserved":true,"mergeCommit":"d148c7af1579928000021451db6ab994e07d1be0","reconciled":false,"verifiedBase":"aefb5b2f6b6c8829e577fa9bfe658112c789d77e","baseAtMerge":"aefb5b2f6b6c8829e577fa9bfe658112c789d77e","baseRaced":false,"issueState":"OPEN","issueAutoClosed":false,"governance":{"branchProtection":"unknown","rulesets":"unknown","requiredUpToDate":"unknown","mergeQueue":"unknown"}}}
+이슈 상태: "OPEN"
+
+## T61 squash: 이슈를 PR 에 수동 연결(Development)
+merge: {"exit":3,"ghMergeCalls":0,"out":{"held":true,"holdCode":"AUTO_CLOSE_TRIGGER_REMAINS","merged":false,"triggerSources":[{"source":"linked","issue":7}]}}
+이슈 상태: "OPEN"
+
+## base race: gh 가 본 base 보다 원격 base 가 앞섬(앞선 PR merge, 충돌 없음)
+원격 base: "3809b812be873feff29c7d0bf45e96f48ffe083e"
+merge: {"exit":0,"ghMergeCalls":1,"out":{"merged":true,"mergeObserved":true,"mergeCommit":"3ae8194cae8e4572b1d31a077305f1a47be2fbe5","reconciled":false,"verifiedBase":"3809b812be873feff29c7d0bf45e96f48ffe083e","baseAtMerge":"3809b812be873feff29c7d0bf45e96f48ffe083e","baseRaced":false,"issueState":"OPEN","issueAutoClosed":false,"governance":{"branchProtection":"unknown","rulesets":"unknown","requiredUpToDate":"unknown","mergeQueue":"unknown"}}}
+
+## base race: 원격 base 가 이 PR 과 충돌하게 앞섬
+merge: {"exit":3,"ghMergeCalls":0,"out":{"held":true,"holdCode":"PREFLIGHT_NOT_CLEAN","merged":false,"verifiedBase":"8aae081cdf91956048504a3f068351bc7f861e05"}}
+원격 main 이 이 PR 을 포함: ["conflicting merge","base"]
+
+## merge queue·branch protection 조회
+merge: {"exit":0,"ghMergeCalls":1,"out":{"merged":true,"mergeObserved":true,"mergeCommit":"b42d837dc1c1efc2146a55576a3d1ff0c4c0d151","reconciled":false,"verifiedBase":"b6fa8ecff026a4eb785e0081bf3d9aad9dd8626c","baseAtMerge":"b6fa8ecff026a4eb785e0081bf3d9aad9dd8626c","baseRaced":false,"issueState":"OPEN","issueAutoClosed":false,"governance":{"branchProtection":"enabled","rulesets":"none","requiredUpToDate":"enabled","mergeQueue":"unknown"}}}
+
+## merge queue 가 켜진 저장소
+merge: {"exit":3,"ghMergeCalls":1,"out":{"held":true,"holdCode":"MERGE_QUEUED","merged":false,"mergeObserved":false,"governance":{"branchProtection":"none","rulesets":"enabled","requiredUpToDate":"none","mergeQueue":"enabled"}}}

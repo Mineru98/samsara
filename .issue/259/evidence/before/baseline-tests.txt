@@ -1,0 +1,33 @@
+pass    #184 PR#189 skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs :: one approval result can authorize multiple PR heads and leave others blocked
+pass    #185 PR#192 skills/issue-merge/scripts/issue-merge-cleanup.test.mjs :: merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다
+pass    #185 PR#192 skills/issue-merge/scripts/issue-merge-cleanup.test.mjs :: 조건 밖의 워크트리는 사유와 함께 질문으로 남는다
+pass    #185 PR#192 skills/issue-merge/scripts/issue-merge-cleanup.test.mjs :: 미커밋 변경과 작업 중인 워크트리는 질문으로 남는다
+pass    #187 PR#197 scripts/attribution.test.mjs :: issue-media.mjs 사본 네 벌은 바이트가 같다
+pass    #187 PR#197 scripts/attribution.test.mjs :: attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문장은 남긴다
+pass    #187 PR#197 scripts/attribution.test.mjs :: 리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시킨다
+pass    #187 PR#197 scripts/attribution.test.mjs :: 펜스·들여쓰기·접두어 경계 케이스
+pass    #187 PR#197 scripts/attribution.test.mjs :: 인용과 목록의 펜스 안 예시 및 푸터 외의 바이트를 보존한다
+pass    #187 PR#197 scripts/attribution.test.mjs :: create --dry-run 은 제거 예정 줄을 출력하고 본문 파일은 바꾸지 않는다
+pass    #187 PR#197 scripts/attribution.test.mjs :: pr-body-check 는 PR 본문에서 푸터 줄만 지운다
+pass    #187 PR#197 scripts/attribution.test.mjs :: guard --message 는 attribution 줄이 든 커밋 메시지를 막는다
+pass    #187 PR#197 scripts/attribution.test.mjs :: issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다
+pass    #187 PR#197 skills/issue-merge/scripts/issue-merge-args.test.mjs :: close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다
+fail    #187 PR#197 skills/issue-merge/scripts/issue-merge-head.test.mjs :: PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다
+fail    #187 PR#197 skills/issue-merge/scripts/issue-merge-head.test.mjs :: gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다
+pass    #187 PR#197 skills/issue-version/scripts/issue-version.test.mjs :: release는 지정한 노트의 attribution을 빼고 펜스 안 예시를 남긴다
+pass    #186 PR#200 skills/issue-merge/scripts/issue-merge-ci.test.mjs :: 설정이 없으면 check 0개는 ask 로 한 번 묻게 한다
+pass    #186 PR#200 skills/issue-merge/scripts/issue-merge-ci.test.mjs :: ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다
+pass    #186 PR#200 skills/issue-merge/scripts/issue-merge-ci.test.mjs :: CI 있음으로 기록한 저장소에서 check 0개는 보류한다
+pass    #186 PR#200 skills/issue-merge/scripts/issue-merge-ci.test.mjs :: CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다
+pass    #186 PR#200 skills/issue-merge/scripts/issue-merge-ci.test.mjs :: ci --set 은 모르는 값을 기록하지 않는다
+fail    #201 PR#227 skills/issue-create/scripts/attribution-cleanup.test.mjs :: PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾는다
+fail    #201 PR#227 skills/issue-create/scripts/attribution-cleanup.test.mjs :: --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다
+pass    #201 PR#227 skills/issue-create/scripts/attribution-cleanup.test.mjs :: --repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 gh 를 부르지 않는다
+not-run #191 PR#228 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs :: critic PASS push proposes the unforced push without approval
+pass    #191 PR#228 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs :: push stays approval-required when any auto condition is missing
+pass    #191 PR#228 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs :: critic block or revise still holds before any push effect
+pass    #191 PR#228 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs :: explicit push approval keeps the approval-required effect
+fail    #191 PR#228 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs :: dry-run auto cleanup proposes removal without approval and completes once removed
+pass    #191 PR#228 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs :: cleanup stays approval-required without dry-run auto or with autoProceed off
+pass    #191 PR#228 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs :: auto cleanup does not bypass the closed-issue gate
+TOTAL=32 PASS=26 OTHER=6

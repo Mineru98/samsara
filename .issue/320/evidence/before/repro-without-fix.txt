@@ -1,0 +1,77 @@
+# before — 새 재현 테스트(#320 5라운드)를 수정 전 코드(워크트리 기준 ca60b1c, 제품 코드 미수정)로 실행
+# 명령: node --test --test-name-pattern='#320' scripts/parallel-worktree-recovery.test.mjs
+
+✖ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 1/5) (1587.027786ms)
+✖ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 2/5) (1503.417166ms)
+✖ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 3/5) (1481.935024ms)
+✖ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 4/5) (1596.239699ms)
+✖ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 5/5) (1572.207429ms)
+ℹ fail 5
+ℹ pass 0
+ℹ tests 5
+
+  AssertionError [ERR_ASSERTION]: #726 exit 1 
+  ! native 실행이 일부 상태를 남겼을 수 있습니다. 다른 Provider 로 다시 시도하지 않았습니다.
+    다시 실행하면 재조정이 실제 Git 상태를 분류합니다(RECOVERY_HOLD · exit 7).
+  ERROR: 워크트리 <tmp>/repo-issue-726: HEAD 0c445711317e8d27d7ec0bda85389af549f4dbe6 가 기대 SHA 177f0dc7d6a2ca62e85e1009d2b49c676f4c66cd 와 다르다
+  
+    브랜치 : fix/726-s726 (신규, origin/main 기준)
+    워크트리: <tmp>/repo-issue-726
+  
+  
+  1 !== 0
+  
+--
+  AssertionError [ERR_ASSERTION]: sync-base {
+    "ok": false,
+    "base": "main",
+    "path": "<tmp>/repo",
+    "branch": "main",
+    "skipped": "error",
+    "reason": "From <tmp>/origin\n * branch            main       -> FETCH_HEAD\nThere is no candidate for rebasing against among the refs that you just fetched.\nGenerally this means that you provided a wildcard refspec which had no\nmatches on the remote end.",
+    "received": 0,
+    "discarded": [],
+    "localOnly": "",
+    "restored": true
+  }
+  
+  
+  false !== true
+--
+  AssertionError [ERR_ASSERTION]: preflight exit 1 
+  ERROR: 시험 워크트리 생성 실패: Preparing worktree (detached HEAD 0af5a3a)
+  fatal: not a git repository: '<tmp>/repo/.issue/merge/.preflight/.git'
+  
+  
+  
+  1 !== 0
+  
+--
+  AssertionError [ERR_ASSERTION]: #724 exit 1 
+  ERROR: git fetch origin main --prune 실패: From <tmp>/origin
+   * branch            main       -> FETCH_HEAD
+  error: cannot lock ref 'refs/remotes/origin/main': is at cd48b0a8dcf7efe6ef85929f0617f50942188cc5 but expected eb1dadc962611e1e822c8a72ffe4e8219ee876e2
+   ! eb1dadc..cd48b0a  main       -> origin/main  (unable to update local ref)
+  
+    브랜치 : fix/724-s724 (신규, origin/main 기준)
+    워크트리: <tmp>/repo-issue-724
+  
+  
+  1 !== 0
+  
+--
+  AssertionError [ERR_ASSERTION]: sync-base {
+    "ok": false,
+    "base": "main",
+    "path": "<tmp>/repo",
+    "branch": "main",
+    "skipped": "error",
+    "reason": "From <tmp>/origin\n * branch            main       -> FETCH_HEAD\nerror: cannot lock ref 'refs/remotes/origin/main': is at 0cb3f604888dad626c816b90d567b0ef083b617b but expected 02d34f7ceb8cd3219d34181c7fccb3edf5007fc3\n ! 02d34f7..0cb3f60  main       -> origin/main  (unable to update local ref)",
+    "received": 0,
+    "discarded": [],
+    "localOnly": "",
+    "restored": true
+  }
+  
+  
+  false !== true

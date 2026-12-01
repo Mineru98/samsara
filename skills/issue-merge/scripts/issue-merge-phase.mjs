@@ -435,9 +435,10 @@ const phaseResolveReview = (request) => {
   ));
 };
 
+/** GitHub 이 이슈를 닫는 문구. `Closes #N`, `Closes: #N`, `Closes owner/repo#N`, `Closes https://github.com/owner/repo/issues/N`. */
 export const triggerIssues = (body) => {
   const issues = [];
-  const pattern = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#([0-9]+)\b/giu;
+  const pattern = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:https?:\/\/[^\s/]+\/[\w.-]+\/[\w.-]+\/issues\/|[\w.-]+\/[\w.-]+#|#)([0-9]+)\b/giu;
   for (const match of String(body ?? '').matchAll(pattern)) issues.push(Number(match[1]));
   return issues;
 };
@@ -603,10 +604,13 @@ const phaseCloseCleanup = (request) => {
   };
   // `cleanup --dry-run` judged this worktree at this HEAD safe and merge.autoProceed is on: remove without asking.
   // cleanup may also delete the remote work branch under a lease, so the unapproved effect is a remote one.
+  // The argv carries the judged HEAD so cleanup itself refuses a worktree that moved after the verdict.
   const autoCleanup = data.autoProceed === true
     && cleanupVerdictMatches(data.cleanupAuto, authority, data.worktreeRemoved === true);
   const cleanupEffect = autoCleanup
-    ? effect('closed-issue-worktree-cleanup', 'remote-idempotent', null, effectRequest)
+    ? effect('closed-issue-worktree-cleanup', 'remote-idempotent', null, {
+      argv: [...effectRequest.argv, '--head', data.cleanupAuto.headSha],
+    })
     : approvalEffect({
       effectRequest,
       immutableState: {

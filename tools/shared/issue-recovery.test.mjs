@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
 import { beginOperation, readOperation, transition } from './issue-journal.mjs';
 import {
-  CLASSIFICATIONS, classifyWorktreeCreate, createCheckpoint, readCheckpoint, reconcileSettingsUpdate, settleOperation,
+  CLASSIFICATIONS, classifyWorktreeCleanup, classifyWorktreeCreate, createCheckpoint, readCheckpoint,
+  reconcileSettingsUpdate, reconcileWorktreeCleanup, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
 
 const BASE = 'a'.repeat(40);
@@ -54,6 +55,25 @@ test('워크트리 생성 관측은 여섯 분류 중 하나로, 보류 분류�
   assert.deepEqual(new Set(cases.map((c) => c[3])), new Set(CLASSIFICATIONS));
 });
 
+test('워크트리 정리 관측은 그대로 둔 것, 워크트리만 지운 것, 확정할 수 없는 것으로 나뉜다', () => {
+  const cleanup = { branch: 'fix/9-x', worktreePath: '/w/repo-issue-9' };
+  const cases = [
+    ['워크트리가 깨끗하게 그대로', cleanup, { worktreeRegistered: true, pathExists: true, dirty: false }, 'not-executed', 'run'],
+    ['워크트리에 커밋하지 않은 변경', cleanup, { worktreeRegistered: true, pathExists: true, dirty: true }, 'externally-modified', 'inspect'],
+    ['워크트리만 지워짐', cleanup, { worktreeRegistered: false, pathExists: false, dirty: null }, 'partially-executed', 'delete-branches'],
+    ['등록만 남음', cleanup, { worktreeRegistered: true, pathExists: false, dirty: null }, 'conflicting-state', 'inspect'],
+    ['경로만 남음', cleanup, { worktreeRegistered: false, pathExists: true, dirty: null }, 'conflicting-state', 'inspect'],
+    ['경로 기록 없음', { branch: 'fix/9-x' }, { worktreeRegistered: false, pathExists: false, dirty: null }, 'unknown-state', 'inspect'],
+    ['running 전에 멈춘 기록은 워크트리가 없어도 실행 전', { ...cleanup, status: 'prepared' }, { worktreeRegistered: false, pathExists: false, dirty: null }, 'not-executed', 'run'],
+  ];
+  for (const [name, rec, obs, classification, action] of cases) {
+    const result = classifyWorktreeCleanup(rec, obs);
+    assert.deepEqual([result.classification, result.action], [classification, action], name);
+  }
+  const partial = classifyWorktreeCleanup(cleanup, { worktreeRegistered: false, pathExists: false, dirty: null });
+  assert.deepEqual([partial.retryable, partial.requiresApproval, partial.hold], [true, true, false], '브랜치 정리는 승인(--recover) 뒤에만 이어서 한다');
+});
+
 test('부분 실행은 재시도 가능이지만 승인이 필요하다', () => {
   const result = classifyWorktreeCreate(record(), observed({ branchExists: true, branchHead: BASE }));
   assert.equal(result.retryable, true);
@@ -86,6 +106,19 @@ function runningOperation(root) {
   op = transition(op, 'prepared');
   return transition(op, 'running', { expectedBaseSha: BASE });
 }
+
+test('생성 재조정은 untracked .issue 를 메타데이터로 보고 정리 재조정은 변경으로 본다', (t) => {
+  const { dir, root, g } = repo(t);
+  const worktreePath = path.join(dir, 'worktree');
+  const branch = 'fix/9-x';
+  g(root, 'worktree', 'add', '-qb', branch, worktreePath);
+  mkdirSync(path.join(worktreePath, '.issue'));
+  writeFileSync(path.join(worktreePath, '.issue', 'metadata.json'), '{}');
+
+  const operation = { ...record({ branch, worktreePath }), status: 'running', expectedBaseSha: g(root, 'rev-parse', 'HEAD') };
+  assert.equal(reconcileWorktreeCreate(root, operation).classification, 'already-completed');
+  assert.equal(reconcileWorktreeCleanup(root, operation).classification, 'externally-modified');
+});
 
 test('재조정 결과에 따라 Journal 을 닫고, 확정할 수 없으면 쓰지 않는다', (t) => {
   const { root } = repo(t);

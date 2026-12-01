@@ -60,7 +60,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `worktree-create` | `issue-start.mjs worktree <n> --branch <b> --path <p> --dry-run` 으로 분류를 보고, 이어서 하려면 `--recover`, 직접 확인한 기록을 닫으려면 `--dismiss <operationId>` |
 | `pr-merge` | `issue-merge.mjs schedule --base <base>` 가 Journal 과 원격 PR 상태로 재조정 |
 | `issue-close` | `issue-merge.mjs schedule --base <base>`. 이슈가 열려 있으면 승인 뒤 `issue-merge close --issue <n>` |
-| `worktree-cleanup` | `issue-merge.mjs cleanup --worktree <p> --dry-run` 으로 확인 뒤 승인 받아 다시 실행 |
+| `worktree-cleanup` | 워크트리가 남아 있으면 `issue-merge.mjs cleanup --worktree <p> --branch <b> --dry-run` 으로 확인한다. 이미 제거됐다면 남은 브랜치 정리를 확인하고 승인 뒤 `--dry-run` 자리에 `--recover` 를 넣어 실행한다. 브랜치 기록이 없는 작업에는 `--branch` 를 붙이지 않는다. |
 | `conflict-push` | `git -C <p> status -sb`, `git ls-remote origin <b>` 로 해소 커밋이 원격에 있는지 확인 |
 | 그 밖 | Journal 기록을 열어 실제 상태와 대조 |
 
@@ -69,7 +69,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | exit | 뜻 |
 | --- | --- |
 | 0 | 조회 완료. 문제가 있어도 0 이다. `doctor` 의 판정은 `ok` 로 본다 |
-| 1 | 조회 실패(저장소 아님, Journal 디렉터리가 symlink 등). `--json` 이면 아래 오류 구조 |
+| 1 | 조회 실패(저장소 아님, Journal 디렉터리가 symlink, 안전하지 않은 lock 경로 등). `--json` 이면 아래 오류 구조 |
 | 2 | 잘못된 요청(알 수 없는 옵션) |
 
 ## JSON 구조
@@ -261,4 +261,4 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `LABEL_STATE_MISMATCH` | error | 열린 이슈에 `status:close` 라벨(R-16) |
 | `REMOTE_STATE_UNKNOWN` | warn | 트래커 조회 실패로 라벨·state 를 확인하지 못함 |
 
-다른 명령의 오류 코드와 exit code 대응은 저장소의 `docs/architecture/0.4.0/14-error-code-map.md` 에 있다.
+다른 명령의 오류 코드와 exit code 대응은 저장소의 `docs/architecture/0.4.0/19-error-code-map.md` 에 있다.

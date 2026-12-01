@@ -5,11 +5,28 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "3f5a00236a99a7f5d1735ba2b6cd7b1be6589048",
-  "reviewedSha": "7f46b81c9e114e44e95f30be25bd3e3562e6aa05",
+  "reviewedSha": "0819d506db7207d01c5eda21038b3520a2b1699d",
   "coverage": {
     "total_files": 23,
     "reviewed_files": 23,
     "skipped_files": []
   },
-  "findings": []
+  "findings": [
+    {
+      "path": ".issue/211/evidence/comment.md",
+      "start_line": 35,
+      "end_line": 35,
+      "category": "documentation",
+      "severity": "low",
+      "content": "0819d50 에서 문서를 15-environment-trust-boundary.md 로 옮겼는데 이 증거 코멘트는 아직 옛 이름을 가리킨다. 35행의 링크 URL(.../feat/211-environment-setup-cache-policy/docs/architecture/0.4.0/14-environment-trust-boundary.md)은 해당 경로에 파일이 없어 이슈에 올리면 404 가 된다. 저장소에서 `git grep 14-environment-trust-boundary` 에 남은 유일한 곳이다. 15-environment-trust-boundary.md 로 바꿔야 한다."
+    },
+    {
+      "path": ".issue/211/evidence/comment.md",
+      "start_line": 59,
+      "end_line": 59,
+      "category": "documentation",
+      "severity": "low",
+      "content": "변경 파일 목록에 `docs/architecture/0.4.0/14-environment-trust-boundary.md`(신규) 로 적혀 있다. 실제 파일명은 15-environment-trust-boundary.md 이므로 같이 고쳐야 한다."
+    }
+  ]
 }

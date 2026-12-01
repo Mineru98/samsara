@@ -32,7 +32,7 @@
 | T14 hook 실패 시 `HOOK_FAILED`, 구현 단계로 안 넘어감 | 단위: exit 3, 시간 초과(그룹째 정리), 로그 secret 가림. 통합: 재실행해도 매번 exit 9. guard `environmentReady=false` 로 무확인 커밋 차단 |
 | T48 background hook 이 끝나기 전 before 차단 | 단위: hook 이 백그라운드 프로세스를 남기면 그 그룹만 정리하고 실패, 준비 중 `capture.mjs` 가 `BEFORE_BLOCKED=SETUP_RUNNING`, setup 프로세스가 SIGTERM 으로 끝나면 hook 그룹 정리 뒤 `SETUP_INTERRUPTED` |
 | T49 cache 결과에 `.issue/`·secret 없음 | 단위·통합: allowlist 만 복사, 금지 이름(`.issue`·`.env*`·`.npmrc`·키·인증 파일)은 어느 깊이에서든 빠짐, 원본 밖 링크·워크트리 밖 대상·추적 파일·기존 경로는 건드리지 않음 |
-| T63 Native Git hook·외부 실행 신뢰 경계 문서화·검증 | [14-environment-trust-boundary.md](https://github.com/Mineru98/samsara/blob/feat/211-environment-setup-cache-policy/docs/architecture/0.4.0/14-environment-trust-boundary.md) 7절. 통합: `core.hooksPath` 의 `post-checkout` 과 smudge filter 가 native 생성 중 돌고 SAMSARA 는 끄지 않음(`core.hooksPath` 값 유지), 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED`. submodule 은 git 2.43.0 `worktree add` 가 `submodule.recurse=true` 여도 채우지 않음을 실측 |
+| T63 Native Git hook·외부 실행 신뢰 경계 문서화·검증 | [15-environment-trust-boundary.md](https://github.com/Mineru98/samsara/blob/feat/211-environment-setup-cache-policy/docs/architecture/0.4.0/15-environment-trust-boundary.md) 7절. 통합: `core.hooksPath` 의 `post-checkout` 과 smudge filter 가 native 생성 중 돌고 SAMSARA 는 끄지 않음(`core.hooksPath` 값 유지), 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED`. submodule 은 git 2.43.0 `worktree add` 가 `submodule.recurse=true` 여도 채우지 않음을 실측 |
 | 기능을 끈 상태(기본값)에서 기존 흐름 불변 | 통합 `#211 기본값(꺼짐)`: `wt.toml` hook 이 있어도 실행 안 함, `worktree` 키 3개, guard `checks` 키 3개, `BEFORE_GATE=ok`. 기존 T10·T01·T67 출력 비교 테스트 유지 |
 | 기준선 Risk 매핑 R-24 | `--yes` 를 붙이지 않고 SAMSARA 승인(명령 sha256)만 인정. 09 R-24 완화 갱신 |
 
@@ -56,7 +56,7 @@
 - `skills/issue-start/scripts/issue-start-worktree.test.mjs`: `#211` 통합 9건(1건 `[real]` not-run)
 - `scripts/build-shared-modules.mjs` 와 두 테스트: 새 공통 모듈 등록(16 sources, 58 copies)
 - `skills/issue-start/SKILL.md`, `references/worktree.md`, `references/evidence-capture.md`: exit 9 대응과 환경 준비 절차
-- `docs/architecture/0.4.0/14-environment-trust-boundary.md`(신규), `11-adr.md`(ADR-011 accepted, ADR-002 trade-off), `13-phase-acceptance-criteria.md`, `09-risk-register.md`, `02-existing-contract-inventory.md`, `README.md`
+- `docs/architecture/0.4.0/15-environment-trust-boundary.md`(신규), `11-adr.md`(ADR-011 accepted, ADR-002 trade-off), `13-phase-acceptance-criteria.md`, `09-risk-register.md`, `02-existing-contract-inventory.md`, `README.md`
 - `skills/*/contracts/issue-phase-capability-bundle-v1.json`: 빌드 재생성(82/82)
 
 ## 검증
@@ -66,6 +66,7 @@
 - 구현과 분리된 코드 리뷰를 6회 돌렸습니다(1차는 사용량 한도로 중단되어 다시 실행). critical·high 는 한 번도 없었고, medium 5건과 그에 붙은 low 일부(timeout 상한, 신호 종료 시 hook 그룹 고아, 주 체크아웃 실행, 준비 중 예외의 running 고착, 부분 복사, 워크트리 밖 링크로 쓰기, teardown 경로 재검증, torn-down 뒤 소유 승계)는 모두 이 이슈에서 고치고 회귀 테스트를 붙였습니다.
 - 첫 리포트 뒤 검토에서 결함으로 판정된 두 건(guard 가 깨진 `environment.json` 에서 예외로 끝남, `environment` 배타 옵션을 조용히 하나만 실행)과 리뷰가 찾은 값 누락 옵션 무시를 `18d6422`·`7f46b81` 에서 고쳤습니다. 회귀 테스트는 수정 전 코드에서 실패하고 수정 후 통과하는 것을 확인했습니다. 최종 리뷰는 지적 0건입니다. [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/211/evidence/review.json)
 - 작업 중 main 에 #208 이 들어와 rebase 했습니다. 겹친 곳은 공통 모듈 목록 한 줄이었고 두 변경(`worktree-provider` 를 issue-merge 에, `worktree-environment` 를 issue-end 에)을 모두 살렸습니다.
+- 다른 0.4.0 이슈와 문서 번호가 겹쳐 오케스트레이터 배정(14=#264, 15=#211, 16=#263)대로 신뢰 경계 문서를 `15-environment-trust-boundary.md` 로 옮기고 링크·번호를 고쳤습니다(`0819d50`, 동작 변화 없음).
 - 화면 변경이 없어 증거는 캡처 대신 명령 출력입니다.
 - **not-run**: 실제 Worktrunk 로 `wt.toml` 의 `pre-start` 가 SAMSARA 생성에서 돌지 않는지(`#211 [real]`), Git LFS 저장소, `post-start` 의 실제 실행 시점.
 
@@ -76,4 +77,4 @@
 - guard 는 `torn-down` 기록에서도 `environmentReady=false` 로 막습니다. teardown 은 정리 단계라 실제로 커밋이 막힐 일은 드물지만, 필요하면 torn-down 을 통과로 볼지 정해야 합니다.
 - 준비 도중 SIGKILL 로 죽으면 그 실행이 복사한 cache 기록이 남지 않아 teardown 이 지우지 못합니다(워크트리 제거 때 함께 사라집니다).
 - hook 출력은 메모리에 모았다가 끝날 때 로그로 씁니다. 신호로 끝나면 로그가 남지 않습니다.
-- 문서 14 의 4절 "한계"(`setsid` 이탈, 명령이 부르는 스크립트 내용은 sha256 에 들지 않음, 사용자 환경변수 전달, 동시 시작의 짧은 경쟁 구간)는 설계상 남긴 한계입니다.
+- 문서 15 의 4절 "한계"(`setsid` 이탈, 명령이 부르는 스크립트 내용은 sha256 에 들지 않음, 사용자 환경변수 전달, 동시 시작의 짧은 경쟁 구간)는 설계상 남긴 한계입니다.

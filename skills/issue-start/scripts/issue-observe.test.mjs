@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,6 +16,10 @@ const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' })
 
 /** worktree add -b 가 브랜치만 만든 순간 부모(issue-start)를 SIGKILL 한다. */
 const GIT_WRAPPER = `#!/bin/sh
+if [ -n "$FAIL_GIT_OPERATION" ] && [ "$FAIL_GIT_OPERATION" = "$1" ]; then
+  printf 'git diagnostic: %s\\n' "$OBSERVE_TEST_TOKEN" >&2
+  exit 1
+fi
 if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = worktree ] && [ "$2" = add ]; then
   shift 2; [ "$1" = --track ] && shift
   if [ "$1" = -b ]; then "${REAL_GIT}" branch "$2" "$4" >/dev/null 2>&1; kill -9 $PPID; exit 137; fi
@@ -35,6 +39,10 @@ function fixture(t, { agents = [], openIssues = null } = {}) {
   writeFileSync(path.join(dir, 'agents.json'), JSON.stringify({ result: { agents } }));
   writeFileSync(path.join(bin, 'herdr'), `#!/bin/sh
 echo "herdr $*" >> "${dir}/calls.log"
+case "$HERDR_ERROR_STREAM" in
+  stdout) printf 'herdr diagnostic: %s\\n' "$OBSERVE_TEST_TOKEN"; exit 1 ;;
+  stderr) printf 'herdr diagnostic: %s\\n' "$OBSERVE_TEST_TOKEN" >&2; exit 1 ;;
+esac
 [ "$1 $2" = "agent list" ] && [ ! -e "${dir}/herdr-down" ] && exec cat "${dir}/agents.json"
 exit 1
 `);
@@ -194,6 +202,91 @@ test('살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 �
   assert.deepEqual([after.ownerState, after.reclaimable], ['dead', true]);
 });
 
+test('lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock 디렉터리나 파일을 거부한다',
+  { skip: process.platform === 'win32' }, (t) => {
+    const f = fixture(t);
+    const repository = path.join(f.common, 'samsara');
+    const user = path.join(f.env.HOME, '.issue', 'locks');
+    assert.deepEqual(f.json(['locks']).locks, []);
+    assert.equal(existsSync(repository), false);
+    assert.equal(existsSync(user), false);
+
+    const target = path.join(f.dir, 'elsewhere');
+    mkdirSync(path.join(target, 'locks'), { recursive: true });
+    const record = JSON.stringify(lockRecord(902, process.pid));
+    const file = path.join(target, 'locks', 'issue-902.lock');
+    writeFileSync(file, record);
+
+    const rejectLink = (link, destination) => {
+      symlinkSync(destination, link);
+      const result = f.start(['locks', '--json']);
+      assert.equal(result.code, 1);
+      const { error } = JSON.parse(result.out);
+      assert.equal(error.code, 'LOCK_UNSAFE_PATH');
+      assert.ok(error.message.includes(link));
+      assert.equal(lstatSync(link).isSymbolicLink(), true);
+      assert.equal(readFileSync(file, 'utf8'), record);
+      rmSync(link);
+    };
+    rejectLink(repository, target);
+    mkdirSync(repository);
+    rejectLink(path.join(repository, 'locks'), path.join(target, 'locks'));
+    rejectLink(user, path.join(target, 'locks'));
+    mkdirSync(path.join(repository, 'locks'));
+    rejectLink(path.join(repository, 'locks', 'issue-902.lock'), file);
+  });
+
+test('agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다', (t) => {
+  const f = fixture(t);
+  const secret = 'fake-observe-test-value';
+  const env = { OBSERVE_TEST_TOKEN: secret };
+  for (const stream of ['stdout', 'stderr']) {
+    const extra = { ...env, HERDR_ERROR_STREAM: stream };
+    const agents = f.start(['agents', '--json'], extra);
+    assert.equal(agents.code, 0);
+    const parsed = JSON.parse(agents.out);
+    assert.equal(parsed.available, false);
+    assert.equal(parsed.error, 'herdr diagnostic: [REDACTED]');
+    assert.deepEqual(parsed.agents, []);
+    const doctor = f.start(['doctor', '--offline'], extra);
+    assert.equal(doctor.code, 0);
+    assert.ok(doctor.out.includes(parsed.error));
+    assert.ok(!doctor.out.includes(secret));
+  }
+
+  const list = f.start(['worktrees', '--json'], { ...env, FAIL_GIT_OPERATION: 'worktree' });
+  assert.equal(list.code, 1);
+  const { error } = JSON.parse(list.out);
+  assert.equal(error.code, 'INVALID_REPOSITORY');
+  assert.match(error.message, /git diagnostic: \[REDACTED\]/);
+  const version = f.start(['doctor', '--offline', '--json'], { ...env, FAIL_GIT_OPERATION: '--version' });
+  assert.equal(version.code, 0);
+  assert.deepEqual(JSON.parse(version.out).checks.find((check) => check.name === 'git'), {
+    name: 'git', status: 'error', detail: 'git diagnostic: [REDACTED]',
+  });
+
+  f.interruptWorktree();
+  const [interrupted] = f.json(['operations']).operations;
+  f.g('worktree', 'add', '-q', interrupted.worktreePath, interrupted.branch);
+  const failedStatus = { ...env, FAIL_GIT_OPERATION: '--no-optional-locks' };
+  const observations = f.start(['operations', '--json'], failedStatus);
+  assert.equal(observations.code, 0);
+  const [op] = JSON.parse(observations.out).operations;
+  assert.equal(op.operationId, interrupted.operationId);
+  assert.equal(op.worktreePath, interrupted.worktreePath);
+  assert.equal(op.recovery.classification, 'unknown-state');
+  assert.match(op.recovery.reasons[0], /git diagnostic: \[REDACTED\]/);
+
+  const request = ['worktree', '129', '--branch', op.branch, '--path', op.worktreePath, '--no-status'];
+  for (const [mode, code] of [['--dry-run', 0], ['--recover', 7]]) {
+    const recover = f.start([...request, mode], failedStatus);
+    assert.equal(recover.code, code);
+    assert.match(recover.out, /RECOVERY_HOLD=1/);
+    assert.match(recover.err, /git diagnostic: \[REDACTED\]/);
+    assert.ok(!recover.err.includes(secret));
+  }
+});
+
 test('진행 중인 작업은 active 로 보이고 복구 안내를 내지 않는다', async (t) => {
   const f = fixture(t);
   f.interruptWorktree();
@@ -346,16 +439,43 @@ test('scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 qu
     prNumber, issueId: prNumber * 10, branch: `fix/${prNumber * 10}-x`, status, claimed: false, verdict: 'MERGE', reasons: [],
     holdReason: null, retryCount: 0, lastError: null, history: [{ status, at: '2026-12-01T00:00:00Z' }], ...extra,
   });
-  f.writeSchedule('main', { 3: entry(3, 'recovery-required', { lastError: 'MERGE_NOT_OBSERVED' }), 4: entry(4, 'failed', { retryCount: 4, lastError: 'X' }) });
+  const diagnostic = 'git error: Bearer fake-observe-test-value';
+  f.writeSchedule('main', {
+    3: entry(3, 'recovery-required', { lastError: 'MERGE_NOT_OBSERVED' }),
+    4: entry(4, 'failed', { retryCount: 4, lastError: diagnostic, reasons: [diagnostic], holdReason: diagnostic }),
+  });
   writeFileSync(path.join(f.common, 'samsara', 'scheduler', 'broken.json'), 'not json');
 
   const queue = f.json(['queue']);
-  assert.deepEqual(queue.queues[0].entries.map((e) => [e.prNumber, e.status]), [[3, 'recovery-required'], [4, 'failed']]);
+  const entries = queue.queues[0].entries;
+  assert.deepEqual(entries.map((e) => [e.prNumber, e.status]), [[3, 'recovery-required'], [4, 'failed']]);
+  assert.equal(entries[0].lastError, 'MERGE_NOT_OBSERVED');
+  assert.equal(entries[1].lastError, 'git error: [REDACTED]');
+  assert.deepEqual(entries[1].reasons, ['git error: [REDACTED]']);
+  assert.equal(entries[1].holdReason, 'git error: [REDACTED]');
   assert.deepEqual(queue.unreadable, [{ file: 'broken.json', error: 'SCHEDULER_CORRUPT' }]);
   const findings = f.json(['doctor', '--offline']).findings;
   assert.match(findings.find((x) => x.code === 'RECOVERY_REQUIRED').suggestedAction, /issue-merge\.mjs schedule --base main/);
-  assert.equal(findings.find((x) => x.code === 'SCHEDULER_FAILED').severity, 'warn');
+  const failed = findings.find((x) => x.code === 'SCHEDULER_FAILED');
+  assert.equal(failed.severity, 'warn');
+  assert.match(failed.message, /git error: \[REDACTED\]/);
   assert.equal(findings.find((x) => x.code === 'SCHEDULER_CORRUPT').severity, 'error');
+});
+
+test('중단된 정리에서 워크트리가 사라져도 브랜치를 포함한 복구 명령을 안내한다', async (t) => {
+  const f = fixture(t);
+  const wt = path.join(f.dir, 'removed worktree');
+  const branch = 'fix/129-cleanup';
+  const journal = await import('./issue-journal.mjs');
+  let op = journal.beginOperation({
+    cwd: f.repo, operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${wt}`,
+    issueId: 129, branch, worktreePath: wt,
+  });
+  op = journal.transition(op, 'prepared', { expectedHeadSha: f.g('rev-parse', 'HEAD') });
+  journal.transition(op, 'running');
+  const [pending] = f.json(['operations']).operations;
+  assert.equal(pending.operationId, op.operationId);
+  assert.ok(pending.suggestedAction.includes(`cleanup --worktree '${wt}' --branch ${branch} --recover`));
 });
 
 test('agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 이슈·같은 역할만 겹친다고 본다', (t) => {

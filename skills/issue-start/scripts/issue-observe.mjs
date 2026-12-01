@@ -21,6 +21,7 @@ import { git, inferIssue, run } from './issue-common.mjs';
 import { listOperations, TRANSITIONS } from './issue-journal.mjs';
 import { inspectLocks, repoIdentity, worktreeId } from './issue-lock.mjs';
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
+import { redact } from './issue-redact.mjs';
 import { createTracker } from './issue-tracker.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
 
@@ -47,7 +48,7 @@ function collectLocks(ctx) {
 function collectWorktrees(ctx) {
   if (ctx.worktrees) return ctx.worktrees;
   const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: ctx.root });
-  if (listed.code !== 0) throw new ObserveError('INVALID_REPOSITORY', `git worktree list 실패: ${listed.err}`);
+  if (listed.code !== 0) throw new ObserveError('INVALID_REPOSITORY', `git worktree list 실패: ${listed.err || listed.out}`);
   ctx.worktrees = parseWorktreeList(listed.out).map((entry, index) => ({
     path: entry.path,
     branch: entry.branch,
@@ -72,7 +73,12 @@ function collectAgents(ctx) {
     }
   }
   if (!Array.isArray(list)) {
-    ctx.agents = { available: false, error: r.code === 0 ? 'herdr agent list 출력이 JSON 이 아니다' : (r.err || r.out || 'herdr 를 실행하지 못했다'), agents: [], everyone: [] };
+    ctx.agents = {
+      available: false,
+      error: r.code === 0 ? 'herdr agent list 출력이 JSON 이 아니다' : redact(r.err || r.out || 'herdr 를 실행하지 못했다'),
+      agents: [],
+      everyone: [],
+    };
     return ctx.agents;
   }
   const inside = (dir, wt) => dir === worktreeId(wt.path) || dir.startsWith(`${worktreeId(wt.path)}${path.sep}`);
@@ -158,10 +164,10 @@ function collectQueue(ctx) {
         status: e.status,
         claimed: Boolean(e.claimed),
         verdict: e.verdict ?? null,
-        reasons: e.reasons ?? [],
-        holdReason: e.holdReason ?? null,
+        reasons: redact(e.reasons ?? []),
+        holdReason: redact(e.holdReason ?? null),
         retryCount: e.retryCount ?? 0,
-        lastError: e.lastError ?? null,
+        lastError: redact(e.lastError ?? null),
         updatedAt: e.history?.at(-1)?.at ?? null,
       })),
     });
@@ -230,7 +236,10 @@ const RECOVERY = {
     + ` --dismiss ${op.operationId} 를 붙여 실행한다`,
   'pr-merge': (op, base) => `node ${sh(MERGE)} schedule --base ${sh(base)} 가 Journal 과 원격 PR 상태로 이 merge 를 재조정한다`,
   'issue-close': (op, base) => `node ${sh(MERGE)} schedule --base ${sh(base)} 가 이슈 상태로 재조정한다. 이슈가 열려 있으면 issue-merge close --issue ${op.issueId} 를 승인 뒤 다시 실행한다`,
-  'worktree-cleanup': (op) => `node ${sh(MERGE)} cleanup --worktree ${sh(op.worktreePath)} --dry-run 으로 남은 정리를 확인한 뒤 승인을 받아 다시 실행한다`,
+  'worktree-cleanup': (op) => {
+    const cmd = `node ${sh(MERGE)} cleanup --worktree ${sh(op.worktreePath)}${op.branch ? ` --branch ${sh(op.branch)}` : ''}`;
+    return `워크트리가 남아 있으면 ${cmd} --dry-run 으로 확인한다. 이미 제거됐다면 남은 브랜치 정리를 확인하고 승인 뒤 ${cmd} --recover 를 실행한다`;
+  },
   'conflict-push': (op) => `git -C ${sh(op.worktreePath)} status -sb 와 git ls-remote origin ${sh(op.branch)} 로 해소 커밋이 원격에 올라갔는지 확인한다`,
 };
 
@@ -278,7 +287,7 @@ function doctor(ctx, opts) {
   const major = Number(process.versions.node.split('.')[0]);
   check('node', major >= 18 ? 'ok' : 'error', `node ${process.versions.node}`);
   const gitVersion = git(['--version']);
-  check('git', gitVersion.code === 0 ? 'ok' : 'error', gitVersion.out || gitVersion.err);
+  check('git', gitVersion.code === 0 ? 'ok' : 'error', redact(gitVersion.out || gitVersion.err));
   check('repository', 'ok', repoIdentity(ctx.root));
 
   const { operations, unreadable } = collectOperations(ctx);
@@ -523,7 +532,7 @@ export function runObserveCli(command, argv, ctx) {
 }
 
 function exitWith(opts, command, error, code) {
-  const { severity, ...body } = finding('error', error.code ?? 'INTERNAL_ERROR', error.message, {
+  const { severity, ...body } = finding('error', error.code ?? 'INTERNAL_ERROR', redact(error.message), {
     suggestedAction: code === 2 ? `references/observe.md 의 ${command} 옵션을 확인한다` : null,
   });
   if (opts.json) console.log(JSON.stringify({ schema: SCHEMA, command, error: body }, null, 2));

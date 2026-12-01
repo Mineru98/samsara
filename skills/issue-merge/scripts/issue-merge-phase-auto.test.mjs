@@ -88,7 +88,11 @@ test('dry-run auto cleanup proposes removal without approval and completes once 
   assert.equal(proposed.proposedEffect.type, 'closed-issue-worktree-cleanup');
   assert.equal(proposed.proposedEffect.classification, 'remote-idempotent');
   assert.equal(proposed.proposedEffect.approvalId, null);
-  assert.deepEqual(proposed.proposedEffect.request, { argv: ['cleanup', '--worktree', worktree, '--branch', 'feat/7-x'] });
+  assert.deepEqual(
+    proposed.proposedEffect.request,
+    { argv: ['cleanup', '--worktree', worktree, '--branch', 'feat/7-x', '--head', head] },
+    'the cleanup it runs is bound to the HEAD the dry-run judged',
+  );
 
   const done = phase('issue-merge.close-cleanup', {
     ...cleanup, autoProceed: true, cleanupAuto: verdict, worktreeRemoved: true,

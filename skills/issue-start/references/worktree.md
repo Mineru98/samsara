@@ -258,6 +258,55 @@ exit 8 이면 AskUserQuestion 으로 묻는다.
 3. native 로 되돌리기             git.provider 를 native 로 둡니다.
 ```
 
+## 환경 준비
+
+기본은 꺼져 있다. 두 설정을 켠 저장소에서만 동작한다(`~/.issue/settings.json` 또는 저장소 `.issue/settings.json`. 한 곳이라도 false 면 false).
+
+| 설정 | 뜻 |
+| --- | --- |
+| `git.worktrunk.autoSetup` | `worktree` 가 메타데이터 복사 뒤 환경 준비를 끝까지 기다린다. 끝나기 전에는 before 캡처와 무확인 커밋이 막힌다 |
+| `git.worktrunk.hooksEnabled` | 워크트리의 `.config/wt.toml` 중 `pre-start` hook 을 SAMSARA 가 직접 실행한다. Worktrunk 에게는 계속 `--no-hooks` 를 준다 |
+
+순서는 워크트리 생성 → `.issue/<n>/` 복사 → 승인된 cache 복사 → 승인된 hook → hook 프로세스 그룹 종료 확인 → 소스 트리 무결성 확인 → before 증거다.
+hook 이 백그라운드로 띄운 프로세스가 남으면 완료가 아니다. 그 그룹만 정리하고 실패로 남긴다.
+
+승인은 SAMSARA 승인 기록(`<git-common-dir>/samsara/environment-approvals.json`)에만 있다. Worktrunk 의 승인(`approvals.toml`, `--yes`)은 보지 않는다.
+명령이 한 글자라도 바뀌면 승인이 무효다. 승인은 사용자가 명령을 본 뒤에만 한다.
+
+```bash
+node <skill>/scripts/issue-start.mjs environment <n> --approve-hook pre-start [--timeout 600]   # 워크트리 안에서
+node <skill>/scripts/issue-start.mjs environment <n> --approve-cache node_modules              # 무시 대상 경로만
+node <skill>/scripts/issue-start.mjs environment <n>             # 다시 준비 (completed 면 아무것도 하지 않는다)
+node <skill>/scripts/issue-start.mjs environment <n> --check     # BEFORE_GATE=ok | <코드> · exit 9
+node <skill>/scripts/issue-start.mjs environment <n> --teardown  # 이 준비가 복사한 cache·포트 기록만 되돌린다
+```
+
+옵션은 한 번에 하나만 쓴다. `--approve-hook`·`--approve-cache`·`--teardown`·`--check` 를 함께 주거나 `--timeout` 을 `--approve-hook` 없이 주면 충돌하는 옵션을 알리고 exit 1 로 아무것도 하지 않는다.
+`environment.json` 을 읽을 수 없으면 guard 는 `environmentReady=false`(`SETUP_UNKNOWN`)로, `capture.mjs` 는 `BEFORE_BLOCKED=SETUP_UNKNOWN` 으로 막는다.
+
+| `ENVIRONMENT_HOLD=` | 뜻 |
+| --- | --- |
+| `HOOK_NOT_APPROVED` | 승인 기록이 없거나 명령이 바뀐 hook 이 있다. 아무 hook 도 실행하지 않았다 |
+| `HOOK_FAILED` | 승인된 hook 이 0 이 아닌 exit·시간 초과·백그라운드 잔류로 끝났다. 로그는 `.issue/<n>/environment/*.log` (secret 가림) |
+| `HOOK_CONFIG_UNSUPPORTED` | `pre-start` 를 해석할 수 없다(배열, 여러 줄 문자열, `{{ }}` 템플릿) |
+| `CACHE_DENIED` | 승인된 cache 경로가 추적 파일이거나 무시 대상이 아니다 |
+| `CACHE_FAILED` | cache 복사가 중간에 실패했다(권한·공간 등). 반쯤 복사한 경로는 지웠다 |
+| `SETUP_ERROR` | 준비 중 예상하지 못한 오류(깨진 승인 기록 등). `environment.json` 의 `errorSummary` 를 본다 |
+| `SOURCE_TREE_CHANGED` | 준비 전후로 추적 소스 트리가 깨끗하지 않다(native git hook·filter 가 바꾼 경우 포함) |
+
+exit 9 이면 AskUserQuestion 으로 묻는다. `HOOK_NOT_APPROVED` 면 hook 명령을 그대로 보여 준다.
+
+```text
+질문   issue-start 5단계(워크트리 생성)입니다. 환경 준비가 끝나지 않았습니다(<ENVIRONMENT_HOLD 값>).
+       워크트리는 있고, before 캡처와 구현은 시작하지 않았습니다. 어떻게 할까요?
+
+1. 명령을 승인하고 다시 준비 (HOOK_NOT_APPROVED 일 때)   보여 준 명령 그대로 승인합니다.
+2. 원인을 고치고 다시 준비                               로그를 보고 고친 뒤 environment <n> 을 다시 실행합니다.
+3. 이 저장소는 환경 준비를 끄기                           git.worktrunk.autoSetup 을 false 로 둡니다.
+```
+
+신뢰 경계(native git hook, `core.hooksPath`, filter, LFS, submodule, credential helper)는 `docs/architecture/0.4.0/15-environment-trust-boundary.md` 에 있다.
+
 ## 주의
 
 - 같은 이슈의 워크트리가 이미 있으면 새로 만들지 않고 그 경로를 쓴다. 스크립트가 알아서 재사용한다.

@@ -1,0 +1,16 @@
+✔ #259 0.4.0 설계 문서와 사용자 문서에 attribution 줄이 없다 (19.661149ms)
+✔ #259 issue-version notes 는 커밋에 attribution 이 있어도 노트에 싣지 않는다 (92.834118ms)
+✔ #259 일괄 승인 뒤 한 PR 의 head 가 바뀌면 그 PR 의 승인만 무효이고 나머지는 merge 된다 (1375.925104ms)
+✔ #259 merge.noCi=true 에서 check 0개 PR 은 merge 되고 checks 조회 실패 PR 은 보류된다 (1069.654186ms)
+✔ #259 R-04 check 0개 PR 의 승인 기록은 merge.noCi 세 값 모두에서 ciGate 판정을 따른다 (1121.461404ms)
+✔ #259 merge.autoProceed=true 여도 해소 push 는 승인 레코드와 지금 해소 내용이 맞아야 한다 (524.85615ms)
+✔ #259 Journal·승인 레코드·실행 출력에 attribution 줄과 승인자 밖의 개인 정보가 없다 (735.592246ms)
+✔ #259 T50 쓰기 경로를 모두 거쳐도 merge.noCi·merge.autoProceed·issue.createMode·git.* 가 남는다 (228.072092ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4896.699858

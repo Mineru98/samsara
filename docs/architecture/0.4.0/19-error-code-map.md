@@ -1,4 +1,4 @@
-# 14. 내부 오류 코드와 exit code 대응표
+# 19. 내부 오류 코드와 exit code 대응표
 
 설계 25장은 오류를 구조화된 코드로 정의하고, 기존 스킬 경계의 exit code 계약을 유지한 채 둘의 대응을 문서로 두라고 한다. 이 문서가 그 대응표다(#217). exit code 계약 자체는 [02 계약](02-existing-contract-inventory.md) 1절이 정본이고, 이 문서는 그 계약을 바꾸지 않는다.
 
@@ -49,6 +49,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | --- | --- | --- | --- | --- | --- |
 | `LOCK_TIMEOUT` | `LOCK_TIMEOUT` | `withLocks` | 던짐(1). issue-merge `schedule` 은 2 | true | false |
 | `LOCK_OWNER_UNKNOWN` | `LOCK_OWNER_UNKNOWN` | 같음, doctor finding | 던짐(1). issue-merge `schedule` 은 2 | false | false |
+| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회 | 던짐(1). 조회는 1 | false | false |
 | `LOCK_HELD_IN_PROCESS`, `LOCK_ORDER_VIOLATION`, `LOCK_NOT_OWNER` | - | 같음 (프로그래밍 오류) | 던짐(1) | false | false |
 | `LOCK_STALE`, `LOCK_HELD`, `LOCK_WAITING` | - | doctor finding | 0 | true / - / - | false |
 
