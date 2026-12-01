@@ -86,7 +86,7 @@ test('missing island blocks the human end guard', () => {
 const HEAD = 'a'.repeat(40);
 const FAKE_GH = `#!/bin/sh
 case "$1 $2" in
-  "pr view") h=$(git rev-parse HEAD); printf '{"headRefName":"docs/999-only-docs","baseRefName":"main","headRefOid":"%s","baseRefOid":"%s","title":"PR","body":"","commits":[]}\\n' "$h" "$h" ;;
+  "pr view") h=$(git rev-parse HEAD); printf '{"state":"OPEN","headRefName":"docs/999-only-docs","baseRefName":"main","headRefOid":"%s","baseRefOid":"%s","title":"PR","body":"","commits":[]}\\n' "$h" "$h" ;;
   "pr checks") printf '%s\\n' '[{"name":"ci","bucket":"pass"}]' ;;
 esac
 exit 0
@@ -103,6 +103,13 @@ function evidenceRepo(files) {
   sh(['init', '-q', '-b', 'main']);
   sh(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
   sh(['switch', '-q', '-c', 'docs/999-only-docs']);
+  const reviewedSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
+  const review = path.join('.issue', '999', 'evidence', 'review.json');
+  mkdirSync(path.join(repo, path.dirname(review)), { recursive: true });
+  writeFileSync(path.join(repo, review),
+    JSON.stringify({ schemaVersion: 1, issue: 999, mode: 'delegate', status: 'reviewed', reviewedSha, findings: [] }));
+  sh(['add', '-f', review]);
+  sh(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'record review']);
   for (const rel of files) {
     const file = path.join(repo, '.issue', '999', 'evidence', rel);
     mkdirSync(path.dirname(file), { recursive: true });

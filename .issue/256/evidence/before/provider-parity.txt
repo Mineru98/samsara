@@ -1,0 +1,10 @@
+## provider.remove on issue-start worktree (.issue/ ignored copy), wt v0.83.0 real
+{"provider":"native","blockers":[],"worktreeRemoved":true,"verified":true,"errorCode":null,"branchLeft":true}
+{"provider":"worktrunk","blockers":["ISSUE_DATA"],"worktreeRemoved":false,"verified":false,"errorCode":"ISSUE_DATA","branchLeft":true}
+
+## cleanup provider wiring (main 3efd64b)
+skills/issue-merge/scripts/issue-merge-guard.mjs:30:import { nativeGitProvider } from './worktree-provider.mjs';
+skills/issue-merge/scripts/issue-merge-guard.mjs:454:  const plan = nativeGitProvider.planRemove({
+skills/issue-merge/scripts/issue-merge-guard.mjs:457:  const mainCheckout = nativeGitProvider.list({ repositoryRoot: root })[0]?.path ?? root;
+skills/issue-merge/scripts/issue-merge.mjs:47:import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
+skills/issue-merge/scripts/issue-merge.mjs:1044:  const removal = nativeGitProvider.remove({ ...plan, preserveBranch: true }, { force });

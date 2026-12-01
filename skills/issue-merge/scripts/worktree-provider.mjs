@@ -334,7 +334,6 @@ function planRemoveWith(provider) {
   return ({
     repositoryRoot, worktreePath, expectedBranch, expectedHeadSha, preserveBranch = true, discardIssueData = false,
   }) => {
-    const allowIssueData = provider === PROVIDER_NATIVE && discardIssueData;
     const requestedPath = path.resolve(worktreePath);
     const entries = list({ repositoryRoot });
     const symlink = Boolean(lstatSync(requestedPath, { throwIfNoEntry: false })?.isSymbolicLink());
@@ -351,8 +350,8 @@ function planRemoveWith(provider) {
       if (expectedHeadSha && entry.head !== expectedHeadSha) blockers.push('HEAD_MISMATCH');
       if (entry.dirty) blockers.push('DIRTY');
       if (entry.locked) blockers.push('LOCKED');
-      // .issue/ 는 gitignore 대상이라 dirty 로 잡히지 않는데 git worktree remove 는 --force 없이도 지운다.
-      if (!allowIssueData && existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
+      // .issue/ 는 gitignore 대상이라 dirty 로 잡히지 않는데 git worktree remove 와 wt remove(v0.83.0 실측)는 --force 없이도 지운다.
+      if (!discardIssueData && existsSync(path.join(entry.path, WORKSPACE_DIR))) blockers.push('ISSUE_DATA');
       // detached 워크트리는 Native Git 영역이다(설계 14.10). Worktrunk 는 브랜치 이름으로만 지운다.
       if (provider === PROVIDER_WORKTRUNK && !entry.branch) blockers.push('DETACHED_UNSUPPORTED');
     }
@@ -368,7 +367,7 @@ function planRemoveWith(provider) {
       contentTree: entry ? contentTree(entry.path) : null,
       ignoredFiles: entry ? ignoredFiles(entry.path) : [],
       preserveBranch,
-      discardIssueData: allowIssueData,
+      discardIssueData,
       blockers,
     };
   };

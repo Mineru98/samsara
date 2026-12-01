@@ -22,6 +22,7 @@ const MERGE = path.join(ROOT, 'skills', 'issue-merge', 'scripts', 'issue-merge.m
 const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 const ROUNDS = 5;
 const WIDTH = 10;
+const RECOVERY_SECRET = `ghp_${'Rx3'.repeat(12)}`;
 
 const PATH_WITHOUT_WT = (process.env.PATH ?? '').split(path.delimiter)
   .filter((dir) => dir && !existsSync(path.join(dir, 'wt'))).join(path.delimiter);
@@ -50,6 +51,10 @@ after-remove)
   if [ "$1" = worktree ] && [ "$2" = remove ]; then "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
 before-branch-delete)
   if [ "$1" = branch ] && [ "$2" = -d ]; then kill -9 $PPID; exit 137; fi;;
+after-branch-delete)
+  if [ "$1" = branch ] && [ "$2" = -d ]; then "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
+cleanup-observation-failed)
+  if [ "$1" = worktree ] && [ "$2" = list ] && [ "$4" = -z ]; then echo 'fatal: ${RECOVERY_SECRET}' >&2; exit 128; fi;;
 esac
 exec "$REAL" "$@"
 `;
@@ -300,7 +305,7 @@ test('T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나�
 
 test('cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다', async (t) => {
   const issues = range(401, 4);
-  const faults = { 401: 'before-remove', 402: 'after-remove', 403: 'before-branch-delete' };
+  const faults = { 401: 'before-remove', 402: 'after-remove', 403: 'before-branch-delete', 404: 'after-branch-delete' };
   const f = fixture(t, { issues });
   const created = await Promise.all(issues.map((n) => f.start(n)));
   assertCreated(f, created);
@@ -319,7 +324,7 @@ test('cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, �
   }
 
   const byIssue = Object.fromEntries(created.map((r) => [r.n, r]));
-  const again = Object.fromEntries(await Promise.all([401, 402, 403].map(async (n) => [n, await f.cleanup(byIssue[n].keys.WORKTREE_PATH, byIssue[n].keys.BRANCH)])));
+  const again = Object.fromEntries(await Promise.all(issues.map(async (n) => [n, await f.cleanup(byIssue[n].keys.WORKTREE_PATH, byIssue[n].keys.BRANCH)])));
   assert.equal(again[401].code, 0, `제거 전에 멈췄으면 그대로 다시 실행해 끝난다 ${detail(again[401])}`);
   assert.equal(again[401].json?.branchDeleted, true);
   for (const n of [402, 403]) {
@@ -327,13 +332,39 @@ test('cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, �
     assert.equal(again[n].json?.holdCode, 'CLEANUP_RECOVERY_REQUIRED', `#${n} ${again[n].out}`);
     assert.equal(f.g('rev-parse', `fix/${n}-s${n}`), shaOf[n], `#${n} 보류는 브랜치를 건드리지 않는다`);
   }
+  assert.equal(again[404].json?.holdCode, 'CLEANUP_RECOVERY_REQUIRED', again[404].out);
   const held = f.records().filter((item) => item.record?.operationType === 'worktree-cleanup' && item.record.status === 'recovery-required');
-  assert.deepEqual(held.map((item) => item.record.branch).sort(), ['fix/402-s402', 'fix/403-s403']);
+  assert.deepEqual(held.map(({ record }) => record.branch).sort(), ['fix/402-s402', 'fix/403-s403', 'fix/404-s404']);
+  for (const { record } of held) assert.equal(record.expectedHeadSha, shaOf[record.issueId]);
 
-  const recovered = await Promise.all([402, 403].map((n) => f.cleanup(byIssue[n].keys.WORKTREE_PATH, byIssue[n].keys.BRANCH, { args: ['--recover'] })));
-  for (const r of recovered) {
+  const recover = (n, { fault, head } = {}) => f.cleanup(byIssue[n].keys.WORKTREE_PATH, byIssue[n].keys.BRANCH, {
+    fault, args: ['--recover', ...(head ? ['--head', head] : [])],
+  });
+  const changedHead = f.g('rev-parse', 'main');
+  const wrongHead = await recover(402, { head: changedHead });
+  assert.equal(wrongHead.json?.holdCode, 'CLEANUP_APPROVAL_MISMATCH', detail(wrongHead));
+  f.g('branch', '-f', byIssue[402].keys.BRANCH, changedHead);
+  const changedBranch = await recover(402);
+  assert.equal(changedBranch.json?.holdCode, 'CLEANUP_RECOVERY_REQUIRED', detail(changedBranch));
+  assert.equal(f.g('rev-parse', byIssue[402].keys.BRANCH), changedHead);
+  f.g('branch', '-f', byIssue[402].keys.BRANCH, shaOf[402]);
+
+  const unreadable = await recover(403, { fault: 'cleanup-observation-failed' });
+  assert.equal(unreadable.json?.holdCode, 'CLEANUP_RECOVERY_REQUIRED', detail(unreadable));
+  assert.match(unreadable.json.recovery[0].reasons[0], /fatal: \[REDACTED\]/);
+  assert.equal(unreadable.out.includes(RECOVERY_SECRET), false);
+  const interruptedAgain = await recover(403, { fault: 'before-branch-delete' });
+  assert.equal(interruptedAgain.signal, 'SIGKILL', detail(interruptedAgain));
+  const recoveryRecord = f.records().find(({ record }) => record?.branch === byIssue[403].keys.BRANCH && record.status === 'running');
+  assert.equal(recoveryRecord?.record.expectedHeadSha, shaOf[403]);
+
+  const recovered = await Promise.all([recover(402, { head: shaOf[402] }), recover(403), recover(404)]);
+  for (const [i, r] of recovered.entries()) {
     assert.equal(r.code, 0, detail(r));
-    assert.equal(r.json?.branchDeleted, true, r.out);
+    assert.equal(r.json?.worktreeRemoved, true, r.out);
+    assert.equal(r.json?.verified, true, r.out);
+    assert.equal(r.json?.provider, 'native', r.out);
+    assert.equal(r.json?.branchDeleted, i < 2, r.out);
   }
   assert.deepEqual(f.branches(), ['main']);
   assert.deepEqual(f.worktrees().map((w) => w.branch), ['main']);

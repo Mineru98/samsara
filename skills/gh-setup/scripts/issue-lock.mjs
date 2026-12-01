@@ -186,7 +186,7 @@ function orderKeys(keys, opts) {
 /* ------------------------------------------------------------------ 획득 */
 
 function acquire(key, opts, started, deadline) {
-  fs.mkdirSync(path.dirname(key.path), { recursive: true, mode: 0o700 });
+  ensureLockDir(key);
   const record = {
     version: RECORD_VERSION,
     scope: key.scope,
@@ -248,6 +248,27 @@ function acquire(key, opts, started, deadline) {
     }
   } finally {
     removeIfExists(temp);
+  }
+}
+
+/**
+ * lock 디렉터리(`samsara/`, `locks/`)가 symlink 거나 다른 사용자 소유면 다른 곳에 lock 을 만들게 되므로 멈춘다.
+ * 사용자 범위는 `locks/` 만 본다. `~/.issue` 자체를 dotfiles 로 링크해 두는 설정은 그대로 따른다.
+ */
+function ensureLockDir(key) {
+  const dir = path.dirname(key.path);
+  const guarded = SCOPES[key.scope].home ? [dir] : [path.dirname(dir), dir];
+  fs.mkdirSync(path.dirname(guarded[0]), { recursive: true, mode: 0o700 });
+  for (const part of guarded) {
+    try {
+      fs.mkdirSync(part, { mode: 0o700 });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+    const stat = fs.lstatSync(part);
+    if (stat.isSymbolicLink() || !stat.isDirectory() || (typeof process.getuid === 'function' && stat.uid !== process.getuid())) {
+      throw new LockError('LOCK_UNSAFE_PATH', { scope: key.scope, id: key.id, path: part });
+    }
   }
 }
 
@@ -368,12 +389,19 @@ function unmarkChildren(token) {
 
 const MISSING = Symbol('missing');
 
+/** lock·claim 파일이 symlink 면 따라가지 않는다. 링크 대상의 기록으로 소유자를 판정하거나 그 파일을 지우게 된다. */
 function readRecord(file) {
   let text;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    try {
+      text = fs.readFileSync(fd, 'utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
   } catch (error) {
     if (error.code === 'ENOENT') return MISSING;
+    if (error.code === 'ELOOP') throw new LockError('LOCK_UNSAFE_PATH', { scope: 'symlink', path: file });
     throw error;
   }
   try {
