@@ -17,7 +17,7 @@
 | --- | --- | --- |
 | `LOCK_SCOPES` (`issue-lock.mjs`) | 정의 밖 사용처 0, 테스트도 쓰지 않음 | 제거 |
 | `parsePhaseEnvelope` (`issue-phase-contract.mjs`) | 정의 밖 사용처 0, 테스트도 쓰지 않음 | 제거 |
-| `checkpointRef`·`createCheckpoint`·`readCheckpoint` (`issue-recovery.mjs`) | 운영 코드가 부르지 않고 단위 테스트 하나만 불렀다. 12.6 은 "필요한 작업 전에 만들 수 있다" 이고, #208 은 워크트리 제거 전 백업 ref 를 만들지 않기로 했다. SAMSARA 가 직접 하는 커밋은 증거·merge 해소처럼 새 커밋을 더하는 것뿐이고 amend 는 없다. sync-base 의 `rebase --fork-point` 는 실패하면 `--abort` 로 시작 전 HEAD 로 돌아간다 | 함수와 그 테스트 제거. ADR-017 갱신. T66 은 not-applicable |
+| `checkpointRef`·`createCheckpoint`·`readCheckpoint` (`issue-recovery.mjs`) | 운영 코드가 부르지 않고 단위 테스트 하나만 불렀다. 12.6 은 "필요한 작업 전에 만들 수 있다" 이고, #208 은 워크트리 제거 전 백업 ref 를 만들지 않기로 했다. SAMSARA 가 직접 하는 커밋은 증거·merge 해소처럼 새 커밋을 더하는 것뿐이고 amend 는 없다. sync-base 의 `rebase --fork-point` 는 실패하면 `--abort` 로 시작 전 HEAD 로 돌아간다 | 함수와 그 테스트 제거. ADR-017 갱신. T66 의 checkpoint ref 부분만 not-applicable 이며 복구 데이터 검증은 passed([16](16-test-status-report.md)) |
 | 테스트만 쓰는 export `readOperation`, `OPERATION_STATUSES`, `lockPath`, `worktrunkDetection` | 테스트가 공개 동작(레코드 내용, 전이표, lock 파일 위치, `wt` 판정)을 확인하는 데 쓴다 | 유지 |
 | 파일 안에서만 쓰는데 export 된 이름(약 30개) | 사용처는 있다. 노출만 넓다 | 유지. `export` 를 떼는 것은 동작에 영향이 없고 사본 64개를 다시 만들게 해 이 이슈에서 하지 않았다 |
 | Journal `repositoryId`, `provider`, `providerSelection`, `headAfter`, `recoveryAction` | 코드가 다시 읽지 않고 `issue-start operations` 출력에도 없다. 설계 12장 Journal 스키마가 요구하는 필드이고, 사람이 레코드 파일을 열어 중단 원인을 볼 때 쓴다 | 유지 |
@@ -35,7 +35,7 @@
 
 ### Worktrunk 가 이미 제공하는 기능의 중복
 
-`wt` 는 항상 `--no-hooks` 로 부르고 `.config/wt.toml` 의 hook 은 SAMSARA 승인 기록으로만 실행한다(`worktree-environment.mjs`). Worktrunk 의 hook 승인을 다시 만든 모양이지만 ADR-002·ADR-011 이 정한 신뢰 경계다. Worktrunk 승인은 `--yes` 나 `wt config approvals add` 로 열리는데, SAMSARA 는 명령 sha256 을 담은 자기 승인 기록만 인정하고 Provider 가 native 든 worktrunk 든 같은 규칙을 적용한다([15](15-environment-trust-boundary.md)). 유지한다.
+`wt switch` 와 `wt remove` 는 `--no-hooks` 로 부르고 `.config/wt.toml` 의 hook 은 SAMSARA 승인 기록으로만 실행한다(`worktree-environment.mjs`). Worktrunk 의 hook 승인을 다시 만든 모양이지만 ADR-002·ADR-011 이 정한 신뢰 경계다. Worktrunk 승인은 `--yes` 나 `wt config approvals add` 로 열리는데, SAMSARA 는 명령 sha256 을 담은 자기 승인 기록만 인정하고 Provider 가 native 든 worktrunk 든 같은 규칙을 적용한다([15](15-environment-trust-boundary.md)). 유지한다.
 
 경로 결정, dry-run 계획, postcondition 검증을 SAMSARA 가 하는 것도 같다. Worktrunk 에는 `switch`·`remove` 의 dry-run 이 없고 `--path` 는 experimental 이다([04](04-worktrunk-capability-matrix.md)).
 
