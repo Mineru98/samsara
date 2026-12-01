@@ -23,6 +23,7 @@ import {
   SETTINGS_SCHEMA, SettingsError, copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile,
 } from './issue-settings.mjs';
 import { leasePush, remoteBranchHead } from './issue-history.mjs';
+import { redact } from './issue-redact.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -119,7 +120,7 @@ export function git(args, opts = {}) {
 }
 
 export function fail(msg) {
-  console.error(`ERROR: ${msg}`);
+  console.error(`ERROR: ${redact(msg)}`);
   process.exit(1);
 }
 

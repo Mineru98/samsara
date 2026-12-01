@@ -53,7 +53,7 @@ function env(ctx, pr, mergeFail = '') {
     ...process.env,
     PATH: `${ctx.bin}${path.delimiter}${process.env.PATH}`,
     FAKE_GH_LOG: ctx.log,
-    FAKE_PR: JSON.stringify({ headRefName: 'fix/7-x', baseRefName: 'main', ...pr }),
+    FAKE_PR: JSON.stringify({ state: 'OPEN', headRefName: 'fix/7-x', baseRefName: 'main', ...pr }),
     FAKE_MERGE_FAIL: mergeFail,
   };
 }

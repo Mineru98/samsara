@@ -132,6 +132,7 @@ merge 가 끝나면 출력의 `review.state` 를 마무리 보고에 옮긴다. 
 | `AUTO_CLOSE_TRIGGER_REMAINS` | PR 본문에 자동 종료 문구가 생겼다 | 0절대로 지우고 다시 실행한다 |
 | `CRITIC_BLOCK` | 승인 기록의 critic 이 proceed 가 아니다 | 승인 기록부터 잘못됐다. 다시 검토한다 |
 | `PR_STATE_UNAVAILABLE` | PR 을 조회하지 못했다 | 잠시 뒤 다시 실행한다 |
+| `PR_NOT_OPEN` | PR 이 이미 merge 됐거나 닫혔다(`prState`). 승인 레코드를 다시 써도 merge 를 부르지 않는다 | `MERGED` 면 merge 는 끝났다. close 로 넘어간다. `CLOSED` 면 계획에서 뺀다 |
 | `REVIEW_STALE` | PR head 의 `review.json` 뒤에 리뷰하지 않은 코드 변경이 있다(`review.changes`). 증거 커밋과 코드 충돌 없는 base merge 는 여기 들지 않고, 충돌 해소는 그 해소를 critic 이 본 conflict-push 승인이 있으면 들지 않는다 | **merge 하지 않는다.** 그 워크트리에서 `issue-review` 를 다시 돌려 올린 뒤 이 PR 승인만 다시 받는다 |
 | `REVIEW_MISSING` | PR head 에 이 이슈의 `review.json` 이 없다 | `issue-end` 가 빠뜨린 것이다. `issue-review` 를 돌려 올린 뒤 다시 승인받는다 |
 | `REVIEW_UNKNOWN` | `review.json` 을 읽지 못했거나 리뷰한 커밋·PR head 커밋을 찾지 못했다 | 모르는 리뷰를 통과로 보지 않는다. 원인을 보고하고 묻는다 |
@@ -281,6 +282,7 @@ node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merg
 ```
 
 `close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 `MERGED` 일 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
+이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
 통합 검증 통과 여부는 스크립트가 볼 수 없다. 통과한 것만 닫는 순서는 이 문서가 지킨다.
 
 `close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.

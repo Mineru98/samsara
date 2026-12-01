@@ -86,7 +86,7 @@ test('missing island blocks the human end guard', () => {
 const HEAD = 'a'.repeat(40);
 const FAKE_GH = `#!/bin/sh
 case "$1 $2" in
-  "pr view") h=$(git rev-parse HEAD); printf '{"headRefName":"docs/999-only-docs","baseRefName":"main","headRefOid":"%s","baseRefOid":"%s","title":"PR","body":"","commits":[]}\\n' "$h" "$h" ;;
+  "pr view") h=$(git rev-parse HEAD); printf '{"state":"OPEN","headRefName":"docs/999-only-docs","baseRefName":"main","headRefOid":"%s","baseRefOid":"%s","title":"PR","body":"","commits":[]}\\n' "$h" "$h" ;;
   "pr checks") printf '%s\\n' '[{"name":"ci","bucket":"pass"}]' ;;
 esac
 exit 0

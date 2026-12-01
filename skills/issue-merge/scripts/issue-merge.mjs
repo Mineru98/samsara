@@ -50,8 +50,9 @@ import { isWithin, PROVIDER_NATIVE } from './worktree-provider.mjs';
 import { REWRITE_REVALIDATE, classifyCommits, historyRelation, revalidateFor } from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, SchedulerError } from './issue-merge-scheduler.mjs';
-import { JournalError } from './issue-journal.mjs';
+import { JournalError, listOperations } from './issue-journal.mjs';
 import { LockError } from './issue-lock.mjs';
+import { redact } from './issue-redact.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup> [options]
 
@@ -313,7 +314,7 @@ function cmdPreflight(args) {
     const fb = preflightViaWorktree(root, oid.onto, oid.branch);
     console.log(JSON.stringify({
       branch: args.branch, onto, ...fb, commit: null, via: 'worktree',
-      mergeTreeError: r.err || r.out || null,
+      mergeTreeError: redact(r.err || r.out || null),
       report: conflictReport(root, oid, { ...fb, via: 'worktree' }, cumulative),
     }, null, 2));
     if (!fb.clean) process.exitCode = 1;
@@ -516,7 +517,7 @@ function cmdResolve(args) {
 
   if (args.abort) {
     const r = git(['merge', '--abort'], { cwd: wt });
-    console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : r.err }, null, 2));
+    console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : redact(r.err) }, null, 2));
     if (r.code !== 0) process.exitCode = 1;
     return;
   }
@@ -630,7 +631,7 @@ function continuePush(root, wt, branch) {
   if (outcome.result.error) fail(outcome.result.error);
   console.log(JSON.stringify({
     committed: true, worktree: wt, branch, pushed: outcome.result.pushed, autoProceed: autoProceed(),
-    approvalId: approval.record.approvalId, reason: outcome.result.reason ?? null, note: null,
+    approvalId: approval.record.approvalId, reason: redact(outcome.result.reason ?? null), note: null,
   }, null, 2));
   if (!outcome.result.pushed) process.exit(1);
 }
@@ -697,7 +698,7 @@ function reportMergeFailure(pr, method, reason, head) {
   const cause = mergeFailureCause(reason);
   console.log(JSON.stringify({
     merged: false, pr: Number(pr), method,
-    cause, reason, hint: MERGE_HINT[cause], ...head,
+    cause, reason: redact(reason), hint: MERGE_HINT[cause], ...head,
   }, null, 2));
   process.exit(1);
 }
@@ -770,6 +771,8 @@ function cmdMerge(args) {
   }, () => {
     const live = readPr(root, number);
     if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
+    // 승인 레코드는 merge 뒤에도 close 를 위해 남는다. 이미 merge·close 된 PR 에 다시 쓰이면 merge 를 부르지 않는다.
+    if (live.state !== 'OPEN') return { holdCode: 'PR_NOT_OPEN', facts: { prState: live.state } };
     if (live.headRefOid !== args.head) return { headChanged: live.headRefOid };
     const { code, facts } = mergeVerdict(root, approval.target, live);
     review = facts.review ?? null;
@@ -802,6 +805,12 @@ function cmdMerge(args) {
 
 /* ------------------------------------------------------------------ close */
 
+/** 이 저장소의 close 가 이 이슈를 끝까지 닫은 기록이 Journal 에 있는가. */
+function closedHere(root, issue) {
+  return listOperations(root).some(({ record }) => record?.operationType === 'issue-close'
+    && record.issueId === String(issue) && record.status === 'completed');
+}
+
 function cmdClose(args) {
   if (!args.issue) fail('--issue <번호> 가 필요합니다.');
   const commentFile = args['comment-file'];
@@ -823,6 +832,8 @@ function cmdClose(args) {
     if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
     if (live.state !== 'MERGED') return { holdCode: 'MERGE_NOT_OBSERVED', facts: { pr: approval.target.pr, prState: live.state } };
     if (live.headRefOid !== approval.target.expectedHeadSha) return { holdCode: 'STALE_HEAD', facts: { pr: approval.target.pr } };
+    // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
+    if (closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
     return null;
   }, () => {
     if (!args['no-status']) {
@@ -839,15 +850,16 @@ function cmdClose(args) {
     return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state } };
   });
   if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...outcome.facts });
-  if (outcome.result.error) fail(outcome.result.error);
+  if (outcome.result?.error) fail(outcome.result.error);
   console.log(JSON.stringify({
     closed: true,
     provider: tracker.provider,
     issue: Number(args.issue),
     issueKey: tracker.displayKey(args.issue),
-    commented: Boolean(args['comment-file']),
+    commented: !outcome.alreadyClosed && Boolean(args['comment-file']),
     approvalId: approval.record.approvalId,
-    closeObserved: outcome.result.state === 'CLOSED',
+    closeObserved: outcome.alreadyClosed || outcome.result.state === 'CLOSED',
+    ...(outcome.alreadyClosed ? { alreadyClosed: true } : {}),
   }, null, 2));
 }
 
@@ -995,7 +1007,7 @@ function cmdCleanup(args) {
   const { selection, provider } = cleanupProvider(root);
   if (!provider) {
     hold('CLEANUP_PROVIDER_HOLD', {
-      worktreeRemoved: false, worktree: wt, branch: args.branch ?? null, providerMode: selection.mode, errorCode: selection.errorCode, reason: selection.reason,
+      worktreeRemoved: false, worktree: wt, branch: args.branch ?? null, providerMode: selection.mode, errorCode: selection.errorCode, reason: redact(selection.reason),
     });
   }
   if (args.dryRun) {
@@ -1050,7 +1062,10 @@ function cmdCleanup(args) {
       approvalId: approval.record?.approvalId ?? null, rejected: approval.rejected, ...outcome.facts,
     });
   }
-  console.log(JSON.stringify({ ...outcome.result, approvalId: approval.record?.approvalId ?? null }, null, 2));
+  const { reason, remoteBranchReason } = outcome.result;
+  console.log(JSON.stringify({
+    ...outcome.result, reason: redact(reason), remoteBranchReason: redact(remoteBranchReason), approvalId: approval.record?.approvalId ?? null,
+  }, null, 2));
 }
 
 /** 증거가 의존하는 ref 중 지금 있는 것. 로컬 `evidence/issue-<n>` 과 원격의 같은 브랜치, 그리고 넘겨받은 원격 브랜치. */
@@ -1167,7 +1182,7 @@ reportSettingsError(() => {
         (sub === 'candidates' ? cmdCandidates : cmdSchedule)(repoRoot(), rest);
       } catch (error) {
         if (![CandidatesError, SchedulerError, JournalError, LockError].some((type) => error instanceof type)) throw error;
-        console.error(`ERROR: ${error.message}`);
+        console.error(`ERROR: ${redact(error.message)}`);
         process.exit(2);
       }
       break;

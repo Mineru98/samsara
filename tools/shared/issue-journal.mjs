@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { repoIdentity } from './issue-lock.mjs';
+import { redact } from './issue-redact.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -247,33 +248,6 @@ function assertSafeDirs(dir) {
       throw new JournalError('JOURNAL_UNSAFE_PATH', `다른 사용자 소유: ${part}`);
     }
   }
-}
-
-/* ------------------------------------------------------------------ secret */
-
-const SENSITIVE_ENV = /TOKEN|SECRET|PASSW(OR)?D|API_?KEY|PRIVATE_?KEY|CREDENTIAL|AUTH(?!OR)/i;
-const TOKEN_PATTERNS = [
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
-  /\b(Bearer|token)\s+[A-Za-z0-9._~+/-]{16,}=*/gi,
-  /(?<=\/\/)[^/\s:@]+:[^/\s@]+(?=@)/g,
-];
-
-function redact(value) {
-  if (typeof value === 'string') {
-    let out = value;
-    for (const [name, secret] of Object.entries(process.env)) {
-      if (secret && secret.length >= 8 && SENSITIVE_ENV.test(name)) out = out.split(secret).join('[REDACTED]');
-    }
-    for (const pattern of TOKEN_PATTERNS) out = out.replace(pattern, '[REDACTED]');
-    return out;
-  }
-  if (Array.isArray(value)) return value.map(redact);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, redact(inner)]));
-  }
-  return value;
 }
 
 /* ------------------------------------------------------------------ 보존 */
