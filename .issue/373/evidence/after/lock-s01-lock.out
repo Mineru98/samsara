@@ -1,0 +1,48 @@
+--- 1. 서로 다른 워크트리 cwd 에서 같은 issue lock 경쟁
+ACQUIRED 551740
+ERR LOCK_TIMEOUT LOCK_TIMEOUT: issue 11 (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/edge/S/work/.git/samsara/locks/issue-11.lock)
+exit(b)=3
+RELEASED 551740
+--- 2. 다른 issue id 는 동시에 통과
+ACQUIRED 555849
+ACQUIRED 556308
+RELEASED 556308
+exit=0
+RELEASED 555849
+--- 3. SIGKILL 로 죽은 소유자 lock 회수 (Linux)
+ACQUIRED 558034
+s01-lock.sh: line 11: 558034 Killed                  node $L $S/wt-a issue 14 0 die
+exit(killed)=137
+issue-14.lock
+ACQUIRED 558177
+RELEASED 558177
+exit(reclaim)=0
+--- 4. 손상(비 JSON) lock 기록
+ERR LOCK_OWNER_UNKNOWN LOCK_OWNER_UNKNOWN: issue 15 (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/edge/S/work/.git/samsara/locks/issue-15.lock) — 소유자(기록을 읽을 수 없는 소유자
+exit=3
+--- 5. 빈 파일 lock 기록
+ERR LOCK_OWNER_UNKNOWN LOCK_OWNER_UNKNOWN: issue 16 (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/edge/S/work/.git/samsara/locks/issue-16.lock) — 소유자(기록을 읽을 수 없는 소유자
+exit=3
+--- 6. 소유자 기록이 잘린 lock (JSON 중간 절단)
+ERR LOCK_OWNER_UNKNOWN LOCK_OWNER_UNKNOWN: issue 17 (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/edge/S/work/.git/samsara/locks/issue-17.lock) — 소유자(기록을 읽을 수 없는 소유자
+exit=3
+--- 7. 존재하지 않는 pid 소유자 + host 다름
+ERR LOCK_OWNER_UNKNOWN LOCK_OWNER_UNKNOWN: issue 18 (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/edge/S/work/.git/samsara/locks/issue-18.lock) — 소유자(pid 99999999 @ 
+exit=3
+--- 8. 잘못된 id
+ERR undefined issue lock id 는 양의 정수여야 한다: 0
+id='0' exit=3
+ERR undefined issue lock id 는 양의 정수여야 한다: -1
+id='-1' exit=3
+ERR undefined issue lock id 는 양의 정수여야 한다: abc
+id='abc' exit=3
+ERR undefined issue lock id 는 양의 정수여야 한다: 1.5
+id='1.5' exit=3
+ERR undefined issue lock id 는 양의 정수여야 한다: 99999999999999999999
+id='99999999999999999999' exit=3
+ERR undefined issue lock id 는 양의 정수여야 한다: 
+id='' exit=3
+--- 9. 남은 파일
+total 8
+drwx------ 2 mineru mineru 4096 Dec  1 23:04 .
+drwx------ 3 mineru mineru 4096 Dec  1 23:04 ..

@@ -209,6 +209,9 @@ test('semver 는 선행 0 과 안전 정수를 넘는 자리를 거부한다', (
   assert.equal(parseSemver('v1.2.03'), null);
   assert.equal(parseSemver('99999999999999999999.0.0'), null);
   assert.equal(parseSemver('9007199254740992.0.0'), null);
+  assert.equal(parseSemver('1.2.3 '), null);
+  assert.equal(parseSemver(' v1.2.3'), null);
+  assert.equal(parseSemver('1.2.3\n'), null);
   assert.deepEqual(parseSemver('0.0.0'), { major: 0, minor: 0, patch: 0 });
   assert.deepEqual(parseSemver('9007199254740991.10.0'), { major: 9007199254740991, minor: 10, patch: 0 });
 });
@@ -857,14 +860,19 @@ test('도움말의 파일 수와 current·bump·set 표의 값 열이 버전 소
   }
 });
 
-test('set 은 선행 0·안전 정수 초과 버전을 다른 값으로 바꿔 쓰지 않고 거부한다', (t) => {
+test('set 은 선행 0·안전 정수 초과·앞뒤 공백 버전을 다른 값으로 바꿔 쓰지 않고 거부한다', (t) => {
   const root = seedRepo({ withTags: true });
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const value of ['01.2.3', '99999999999999999999.0.0']) {
-    const result = run(root, ['set', value, '--dry-run']);
-    assert.equal(result.status, 2, `${value}: ${result.stdout}`);
-    assert.match(result.stderr, /선행 0 없는 안전 정수/);
-    assert.equal(field(result.stdout, 'SET_VERSION'), null);
+  const snapshot = () => VERSION_SOURCES.map((source) => readFileSync(path.join(root, source.file), 'utf8'));
+  const before = snapshot();
+  for (const value of ['01.2.3', '99999999999999999999.0.0', '1.2.3 ', ' 1.2.3']) {
+    for (const extra of [['--dry-run'], []]) {
+      const result = run(root, ['set', value, ...extra]);
+      assert.equal(result.status, 2, `[${value}] ${extra.join(' ')}: ${result.stdout}`);
+      assert.match(result.stderr, /선행 0 없는 안전 정수/);
+      assert.equal(field(result.stdout, 'SET_VERSION'), null);
+      assert.deepEqual(snapshot(), before, `[${value}] ${extra.join(' ')} 가 버전 파일을 바꿨다`);
+    }
   }
 });
 

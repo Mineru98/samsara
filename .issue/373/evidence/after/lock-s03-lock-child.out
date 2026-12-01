@@ -1,0 +1,16 @@
+A [["b","LOCK_HELD_IN_PROCESS",27],["a","ok"]]
+B 회수 성공
+C owner {"status":null,"signal":"SIGKILL","stdout":"CHILD 569025"}
+C while-child-alive LOCK_TIMEOUT child-alive
+C after-child-exit 회수 성공
+D 회수 성공
+E SIGTERM owner {"status":null,"signal":"SIGTERM","leftover":true}
+E SIGTERM next 회수 성공
+E SIGINT owner {"status":null,"signal":"SIGINT","leftover":true}
+E SIGINT next 회수 성공
+F LOCK_NOT_OWNER
+G LOCK_NOT_OWNER
+G other lock kept true
+H LOCK_UNSAFE_PATH
+H elsewhere []
+final []

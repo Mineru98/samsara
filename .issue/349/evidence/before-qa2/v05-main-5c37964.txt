@@ -1,0 +1,39 @@
+## main 5c37964 (before)
+######## issue-merge/scripts/issue-merge.mjs deps
+  [0                     ] rc=2   stack=0 gh=[23:44:03.706212579 issue view 0 --json number,title,state,bo] {
+  [-1                    ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: -1
+  [abc                   ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: abc
+  [1.5                   ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: 1.5
+  [1e3                   ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: 1e3
+  [0x10                  ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: 0x10
+  [007                   ] rc=2   stack=0 gh=[23:44:04.043492805 issue view 7 --json number,title,state,bo] {
+  [+7                    ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: +7
+  [ 7                    ] rc=2   stack=0 gh=[23:44:04.157646042 issue view 7 --json number,title,state,bo] {
+  [7                     ] rc=2   stack=0 gh=[23:44:04.233523124 issue view 7 --json number,title,state,bo] {
+  [99999999999999999999  ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: 99999999999999999999
+  [                      ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: (없음)
+  [７                   ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: ７
+  [7;id                  ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: 7;id
+  [../7                  ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: ../7
+  [7/8                   ] rc=1   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: 7/8
+
+[issue-merge/scripts/issue-merge.mjs deps 0] rc=2 stdoutB=222 gh=1
+  stderr: 
+[issue-merge/scripts/issue-merge.mjs deps 00] rc=2 stdoutB=222 gh=1
+  stderr: 
+[issue-merge/scripts/issue-merge.mjs deps #0] rc=2 stdoutB=222 gh=1
+  stderr: 
+[issue-merge/scripts/issue-merge.mjs deps abc] rc=1 stdoutB=0 gh=0
+  stderr: ✗ deps <번호> [<번호>...] 가 필요합니다. 받은 값: abc
+[issue-merge/scripts/issue-merge.mjs deps 7 0] rc=2 stdoutB=256 gh=2
+  stderr: 
+[issue-end/scripts/issue-end.mjs context abc] rc=0 stdoutB=1386 gh=4
+  stderr: 
+[issue-end/scripts/issue-end.mjs context 7] rc=0 stdoutB=1386 gh=4
+  stderr: 
+[issue-end/scripts/issue-end.mjs context ../7] rc=0 stdoutB=1386 gh=4
+  stderr: 
+[issue-end/scripts/issue-end.mjs context] rc=0 stdoutB=1386 gh=4
+  stderr: 
+[issue-end/scripts/issue-end.mjs context --issue 7] rc=0 stdoutB=1367 gh=5
+  stderr: 

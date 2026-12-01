@@ -1,0 +1,11 @@
+suite rc=0
+shared modules: 19 sources, 71 copies match
+check-shared rc=0
+closure: 99/99 match
+capability bundle: 3 copies match
+bundle rc=0
+platform-table rc=0
+ℹ tests 1059
+ℹ pass 1047
+ℹ fail 0
+ℹ skipped 12
