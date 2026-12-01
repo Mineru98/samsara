@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1a5c9451f8f30d83ff7404a5d7127149d7ed954c",
+  "reviewedSha": "42a0e7c197d5a9eecc4519594b4e83d1ada65891",
+  "coverage": {
+    "total_files": 29,
+    "reviewed_files": 10,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 일치 확인(19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일. build-phase-capability-bundle.mjs --check 통과"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일. build-phase-capability-bundle.mjs --check 통과"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 237,
+      "end_line": 245,
+      "category": "bug",
+      "severity": "medium",
+      "content": "isSymlink 는 ELOOP 만 symlink 로 보고 EACCES·EPERM 은 그대로 다시 던진다. `.git/samsara` 를 chmod 000 으로 두면 listOperations(153행)의 isSymlink(journal) 가 원시 EACCES 를 던지고, issue-observe doctor 는 JournalError 만 잡으므로 `issue-start doctor --offline` 이 `✗ EACCES: permission denied, lstat '.../.git/samsara/journal'` 로 exit 1, `--json` 은 error.code=EACCES 로 끝난다(재현 확인). plan H10 의 ELOOP 와 같은 구조의 권한 변형이라 doctor exit 0 + [error] 진단 계약과 'Node 원문 금지' 목표를 어긴다. EACCES·EPERM 을 JOURNAL_PERMISSION_DENIED 로 바꿔야 한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 937,
+      "end_line": 945,
+      "category": "bug",
+      "severity": "medium",
+      "content": "exitWith 는 error.suggestedAction 만 조치로 쓰는데 JournalError 에는 suggestedAction 이 없다. journal 폴더 chmod 000 일 때 `issue-start operations` 는 `✗ JOURNAL_PERMISSION_DENIED: 읽을 권한이 없다: <path>` 로 ` — <조치>` 없이 끝나고 `--json` 은 suggestedAction:null 이다. journal 이 self-loop symlink 일 때의 JOURNAL_UNSAFE_PATH 도 같다(재현 확인). `✗ <CODE>: <경로와 사유> — <조치>` 형식과 plan 의 '--json 오류의 suggestedAction 을 채운다' 를 Journal 오류에서 지키지 못한다. issue-settings.mjs NEXT_STEP 에도 JOURNAL_PERMISSION_DENIED 가 없어 reportSettingsError 경로도 조치가 빠진다. 테스트(issue-observe.test.mjs 365행)는 접두만 확인해 이를 잡지 못한다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 655,
+      "end_line": 668,
+      "category": "bug",
+      "severity": "medium",
+      "content": "readRecord 는 ENOENT·ELOOP 만 변환하고 EACCES 는 그대로 던진다. ~/.issue/locks/global-user-settings.lock 을 chmod 000 으로 두면 `gh-env.mjs detect` 가 `Error: EACCES: permission denied, open ...` 와 스택 트레이스로 끝나고, `issue-start doctor --offline`·`locks`·`operations` 는 `✗ EACCES: ...` 로 exit 1 한다(재현 확인). 폴더 권한은 이번 수정으로 LOCK_UNSAFE_PATH(permission) 가 되지만 lock 파일 자체의 권한 문제는 여전히 원시 Node 오류이고 doctor 도 진단하지 못한다. EACCES·EPERM 을 사유·조치가 있는 LOCK_UNSAFE_PATH 로 바꾸고 inspectLocks 의 onUnsafe 로 넘겨야 한다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 216,
+      "end_line": 226,
+      "category": "bug",
+      "severity": "low",
+      "content": "Journal 쓰기 경로(ensureDir 의 mkdirSync, beginOperation 의 prune readdir, commit 의 writeFileAtomic)는 EACCES 를 변환하지 않는다. journal 0500 에서 beginOperation 은 `open` EACCES, journal 000 에서는 prune 의 `readdir` EACCES, `.git/samsara` 000 에서는 `mkdir` EACCES 를 스택과 함께 던진다(reportSettingsError 로 감싸도 재현). journal 0500 은 listOperations 가 통과하므로 issue-start worktree·issue-merge-guard 같은 Journal 쓰기 명령이 원시 오류로 끝날 수 있다. 기존 코드에서 이어진 문제지만 이번 목표(원시 EACCES 금지)와 같은 범주다."
+    }
+  ]
+}

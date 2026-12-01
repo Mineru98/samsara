@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1a5c9451f8f30d83ff7404a5d7127149d7ed954c",
+  "reviewedSha": "a405ddf3bdd7557406ecaddb9a7862fe0e86e14d",
+  "coverage": {
+    "total_files": 29,
+    "reviewed_files": 10,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인(19 sources, 71 copies match), 원본에서 검토"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인(19 sources, 71 copies match), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인(19 sources, 71 copies match), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인(19 sources, 71 copies match), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인(19 sources, 71 copies match), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인(19 sources, 71 copies match), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인(19 sources, 71 copies match), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 사본. sh scripts/check-shared.sh 로 동일함 확인, 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 산출물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 산출물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 산출물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 57,
+      "end_line": 70,
+      "category": "bug",
+      "severity": "low",
+      "content": "JournalError 의 조치가 코드(JOURNAL_ACTIONS[code])로만 정해져, 폴더가 아니라 개별 Journal 레코드 파일에서 난 오류에도 폴더용 조치가 붙는다. readFile(195-197행)이 transition·checkpoint 에서 레코드 파일 하나가 symlink 일 때 내는 `JOURNAL_UNSAFE_PATH: symlink 는 읽지 않는다: <journal>/<id>.json` 에 '— samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다' 가 붙어, 파일 하나 문제에 Journal 폴더 전체(진행·복구 대기 기록 포함)를 지우라고 안내한다. 같은 파일이 읽기 권한이 없으면 `JOURNAL_PERMISSION_DENIED: 읽을 권한이 없다: <id>.json — 권한을 되돌린 뒤(chmod u+rwx)` 로 JSON 파일에 실행 권한까지 주라고 한다. 임시 저장소에서 beginOperation 뒤 레코드를 symlink·chmod 000 으로 바꾸고 transition 을 호출해 두 메시지를 재현했다. 조회·doctor 경로(listOperations 는 code 만 보관)에는 영향이 없고 작업 도중 레코드가 바뀌는 드문 경우라 low. 파일 대상 오류는 '그 레코드 파일을 확인해 실제 파일로 되돌리거나(chmod u+rw)' 처럼 대상별 조치를 주는 편이 맞다."
+    }
+  ]
+}

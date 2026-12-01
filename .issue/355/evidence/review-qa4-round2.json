@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1a5c9451f8f30d83ff7404a5d7127149d7ed954c",
+  "reviewedSha": "404c8b271c39c16f554f49d6cf09c872eef67c1c",
+  "coverage": {
+    "total_files": 29,
+    "reviewed_files": 11,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 byte 사본(scripts/check-shared.sh 통과). 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 의 byte 사본(check-shared.sh 통과)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일. node scripts/build-phase-capability-bundle.mjs --check 통과"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일. build-phase-capability-bundle --check 통과"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 578,
+      "end_line": 581,
+      "category": "bug",
+      "severity": "high",
+      "content": "~/.issue/locks 가 0300(쓰기·통과는 되고 읽기만 없음)이면 lock 획득 직후 removeLeftovers 의 fs.readdirSync(dir) 가 EACCES 를 그대로 던져 gh-env.mjs detect·status·config set 이 `Error: EACCES: permission denied, scandir ...` 와 스택으로 exit 1 한다(HOME=임시 home 에서 재현). assertWritable 은 W_OK|X_OK 만 보고 R_OK 는 보지 않아 이 상태를 통과시킨다. 라운드 1 의 2번(읽기 불가 lock 폴더)은 inspectLocks 조회 경로만 고쳐졌고 획득 경로는 여전히 원시 오류다. assertWritable 에 R_OK 를 더하거나 removeLeftovers 의 readdir 오류를 lockPathError/unreadable 로 바꿔야 한다. 저장소 범위 samsara/locks 0300 에서 lock 을 잡는 명령도 같은 경로를 탄다."
+    },
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 95,
+      "end_line": 118,
+      "category": "bug",
+      "severity": "high",
+      "content": "~/.issue 자체에 쓸 수 없는데 ~/.issue/locks 는 이미 있는 평범한 상태(한 번이라도 실행한 사용자)에서 gh-env.mjs detect·status·config set 이 모두 원시 Node 오류와 스택으로 끝난다. 재현: ~/.issue 0500 → writeTempFile 의 openSync EACCES, 0300 → prepareTarget/removeDeadTemps 의 readdirSync EACCES, 000 → linkTarget 의 readlinkSync EACCES. 새 assertWritable 은 lock 폴더(~/.issue/locks)만 검사하므로 그 폴더가 있으면 상위 ~/.issue 의 쓰기 불가는 걸러지지 않는다. gh-env.test.mjs 의 'nonwritable-issue' 케이스는 locks 폴더가 없을 때만 확인해 이 경로를 놓친다. 이슈 목표('~/.issue 에 쓸 수 없으면 ✗ <CODE>: 경로와 사유 — 조치 한 줄')를 만족하지 못한다. 설정 쓰기 경로의 EACCES/EPERM 을 SettingsError(예: SETTINGS_UNWRITABLE)로 바꾸거나, global-user-settings lock 획득 시 ~/.issue 자체의 쓰기 권한도 assertWritable 로 확인해야 한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 364,
+      "end_line": 366,
+      "category": "bug",
+      "severity": "medium",
+      "content": "doctor --offline 의 쓰기 불가 진단(checkWritable)은 lock 폴더만 본다. ~/.issue 가 0500·0300 이고 locks 폴더가 이미 있으면 doctor 는 '결과: 조치가 필요한 문제 없음'(exit 0)을 내지만 같은 상태에서 gh-env detect·config set 등 설정을 쓰는 명령은 모두 실패한다(재현 확인). '~/.issue 에 쓸 수 없음' 을 진단하라는 목표와 어긋나는 거짓 정상이다. 설정 폴더(~/.issue) 자체의 W_OK|X_OK(필요하면 R_OK) 도 진단해야 한다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 194,
+      "end_line": 213,
+      "category": "bug",
+      "severity": "medium",
+      "content": "~/.issue 가 0300 또는 000 이면 recordResults 의 catch 가 leftoverTemp() 를 부르고, leftoverTemp 의 readdirSync(dir) 가 EACCES 를 던져 SessionStart hook 이 `Error: EACCES: permission denied, scandir ~/.issue` 스택과 함께 exit 1 로 죽는다(HEAD·base 모두 재현, base 부터 있던 문제지만 이번 변경이 손댄 같은 분기다). hook 은 '쓰기 실패는 가이드를 막지 않는다' 가 계약인데 원시 오류로 끝난다. leftoverTemp 의 readdir 를 try/catch 로 감싸 null(→ unwritable)로 돌려야 한다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 485,
+      "end_line": 493,
+      "category": "bug",
+      "severity": "low",
+      "content": "lockPathError 는 EACCES/EPERM 을 항상 'unwritable'(쓰기 권한이 없어 lock 을 만들 수 없다)로 바꾼다. 그런데 checkLockDirectory 의 lstat 이 상위 폴더 검색(x) 권한 부족으로 EACCES 를 낸 경우(~/.issue 000)에도 같은 사유가 붙어, lock 을 만들지 않는 조회 명령 issue-start operations·locks 가 '쓰기 권한이 없어 lock 을 만들 수 없다' 로 exit 1 한다(재현 확인). 실제 원인은 읽기/검색 불가이므로 사유가 오해를 부른다. lstat·readdir 쪽 EACCES 는 'unreadable'(또는 접근 불가) 사유로 구분하는 편이 맞다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh-env.test.mjs",
+      "start_line": 552,
+      "end_line": 575,
+      "category": "test",
+      "severity": "low",
+      "content": "새 CLI 테스트는 ~/.issue 가 파일, ~/.issue 0500(locks 없음), locks 0500 세 경우만 본다. 라운드 1 의 1·2번에 해당하는 CLI 수준 경우(대상 없는 ~/.issue symlink 에서 gh-env detect·config set, locks 0300 처럼 쓰기는 되고 읽기만 안 되는 lock 폴더), 그리고 locks 가 이미 있는 상태의 ~/.issue 쓰기 불가는 테스트가 없다. 특히 뒤의 두 경우는 지금도 원시 EACCES 가 나므로 회귀 테스트가 있었다면 잡혔을 것이다."
+    }
+  ]
+}

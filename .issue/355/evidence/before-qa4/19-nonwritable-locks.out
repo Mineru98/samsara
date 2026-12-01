@@ -1,0 +1,100 @@
+######## nonwritable-locks
+[gh-env detect] rc=1 out=0B err=1742B 스택줄=10 Node원문=2 | 
+node:fs:621
+[gh-env status] rc=1 out=0B err=1742B 스택줄=10 Node원문=2 | 
+node:fs:621
+[gh-env config get] rc=0 out=347B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=1742B 스택줄=10 Node원문=2 | 
+node:fs:621
+[issue-start doctor --offline] rc=0 out=578B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=28B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=0 out=1296B err=0B 스택줄=0 Node원문=0 | 
+######## nonwritable-issue
+[gh-env detect] rc=1 out=0B err=1712B 스택줄=10 Node원문=2 | 
+node:fs:1410
+[gh-env status] rc=1 out=0B err=1712B 스택줄=10 Node원문=2 | 
+node:fs:1410
+[gh-env config get] rc=0 out=347B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=1712B 스택줄=10 Node원문=2 | 
+node:fs:1410
+[issue-start doctor --offline] rc=0 out=578B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=92B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=0 out=1296B err=0B 스택줄=0 Node원문=0 | 
+######## issue-is-file
+[gh-env detect] rc=1 out=0B err=1693B 스택줄=10 Node원문=2 | 
+node:fs:1410
+[gh-env status] rc=1 out=0B err=1693B 스택줄=10 Node원문=2 | 
+node:fs:1410
+[gh-env config get] rc=0 out=343B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=1693B 스택줄=10 Node원문=2 | 
+node:fs:1410
+[issue-start doctor --offline] rc=1 out=0B err=214B 스택줄=0 Node원문=1 | 
+✗ ENOTDIR: not a directory, lstat '$W/h19/work/tmp.K42AB2mcHx/home-issue-is-file/
+[issue-start operations] rc=1 out=0B err=214B 스택줄=0 Node원문=1 | 
+✗ ENOTDIR: not a directory, lstat '$W/h19/work/tmp.K42AB2mcHx/home-issue-is-file/
+[issue-start locks] rc=1 out=0B err=214B 스택줄=0 Node원문=1 | 
+✗ ENOTDIR: not a directory, lstat '$W/h19/work/tmp.K42AB2mcHx/home-issue-is-file/
+[issue-start queue] rc=0 out=92B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=0 out=1296B err=0B 스택줄=0 Node원문=0 | 
+######## settings-is-dir
+[gh-env detect] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-is-dir/.issue/set
+[gh-env status] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-is-dir/.issue/set
+[gh-env config get] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-is-dir/.issue/set
+[gh-env config set] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-is-dir/.issue/set
+[issue-start doctor --offline] rc=0 out=1123B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=92B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-is-dir/.issue/set
+[issue-start worktree 5 --dry-run] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-is-dir/.issue/set
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-is-dir/.issue/set
+######## settings-unreadable
+[gh-env detect] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-unreadable/.issue
+[gh-env status] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-unreadable/.issue
+[gh-env config get] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-unreadable/.issue
+[gh-env config set] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-unreadable/.issue
+[issue-start doctor --offline] rc=0 out=1119B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=92B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-unreadable/.issue
+[issue-start worktree 5 --dry-run] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-unreadable/.issue
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.K42AB2mcHx/home-settings-unreadable/.issue
+R=$W/h19/work/tmp.K42AB2mcHx

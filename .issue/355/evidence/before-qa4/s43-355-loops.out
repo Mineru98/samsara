@@ -1,0 +1,70 @@
+######## 1. ~/.issue 가 자기 자신을 가리키는 링크 루프
+[loop-home operations] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/s43/home/.issue/locks)~
+[loop-home doctor] rc=0 eloop=0 stack=0 undefined=0 | [ok] node: node 24.22.1~[ok] git: git version 2.43.0~[ok] repository: $S/fx/s43/repo/.git~
+[loop-home doctor --offline] rc=0 eloop=0 stack=0 undefined=0 | [ok] node: node 24.22.1~[ok] git: git version 2.43.0~[ok] repository: $S/fx/s43/repo/.git~
+[loop-home doctor --offline --json] rc=0 eloop=0 stack=0 undefined=0 | {~  "schema": "samsara-observe/v1",~  "command": "doctor",~
+[loop-home locks] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/s43/home/.issue/locks)~
+[loop-home locks --json] rc=1 eloop=0 stack=0 undefined=0 | {~  "schema": "samsara-observe/v1",~  "command": "locks",~
+[loop-home queue] rc=0 eloop=0 stack=0 undefined=0 | scheduler 기록이 없다.~
+[loop-home worktrees] rc=0 eloop=0 stack=0 undefined=0 | (main)  main  clean  $S/fx/s43/repo~
+[loop-home agents] rc=0 eloop=0 stack=0 undefined=0 | 붙은 agent 가 없다.~
+[loop-home overview] rc=2 eloop=0 stack=0 undefined=0 | ✗ INVALID_REQUEST: overview <이슈 번호>... 가 필요하다~
+[loop-home overview --offline] rc=2 eloop=0 stack=0 undefined=0 | ✗ INVALID_REQUEST: overview <이슈 번호>... 가 필요하다~
+[loop-home operations --json] rc=1 eloop=0 stack=0 undefined=0 | {~  "schema": "samsara-observe/v1",~  "command": "operations",~
+[loop-home worktree 129 --dry-run] rc=1 eloop=0 stack=0 undefined=0 | ✗ SETTINGS_SYMLINK_LOOP: $S/fx/s43/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.~
+[loop-home worktree 129] rc=1 eloop=0 stack=0 undefined=0 | ✗ SETTINGS_SYMLINK_LOOP: $S/fx/s43/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.~
+  worktree 생성 수: 1 (1 이어야 함)
+[loop-home base] rc=0 eloop=0 stack=0 undefined=0 | BASE=main~SOURCE=project~
+[loop-home evidence-init] rc=0 eloop=0 stack=0 undefined=0 | {~  "issue": "129",~  "before": "$S/fx/s43/repo/.issue/129/evidence/before",~
+[loop-home merge candidates] rc=0 eloop=0 stack=0 undefined=0 | {~ "base": "main",~ "rows": [],~
+[loop-home merge inventory] rc=1 eloop=0 stack=0 undefined=0 | ✗ SETTINGS_SYMLINK_LOOP: $S/fx/s43/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.~
+[loop-home merge ci] rc=0 eloop=0 stack=0 undefined=0 | {~  "noCi": null~}~
+[loop-home merge locks?] rc=2 eloop=0 stack=0 undefined=0 | ✗ 알 수 없는 명령: queue~~사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]~
+[loop-home end context] rc=1 eloop=0 stack=0 undefined=0 | ✗ SETTINGS_SYMLINK_LOOP: $S/fx/s43/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.~
+[loop-home create labels] rc=1 eloop=0 stack=0 undefined=0 | ✗ SETTINGS_SYMLINK_LOOP: $S/fx/s43/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.~
+[loop-home version current] rc=0 eloop=0 stack=0 undefined=0 | ~
+[loop-home gh-env detect(node)] rc=1 eloop=0 stack=0 undefined=0 | ✗ SETTINGS_SYMLINK_LOOP: $S/fx/s43/home/.issue — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.~
+[loop-home gh-env detect(py)] rc=1 eloop=0 stack=0 undefined=0 | ✗ SETTINGS_SYMLINK_LOOP: $S/fx/s43/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.~
+[loop-home gh-env config set] rc=1 eloop=0 stack=0 undefined=0 | ✗ SETTINGS_SYMLINK_LOOP: $S/fx/s43/home/.issue — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.~
+######## 2. ~/.issue → 실제 다른 폴더 (dotfiles 식 정상 symlink): 계속 동작해야 한다
+[okln operations] rc=0 eloop=0 stack=0 undefined=0 | 끝나지 않은 작업이 없다.~
+[okln doctor --offline] rc=0 eloop=0 stack=0 undefined=0 | [ok] node: node 24.22.1~[ok] git: git version 2.43.0~[ok] repository: $S/fx/s43/repo/.git~
+[okln locks] rc=0 eloop=0 stack=0 undefined=0 | 남은 lock 이 없다.~
+[okln queue] rc=0 eloop=0 stack=0 undefined=0 | scheduler 기록이 없다.~
+[okln base --set] rc=0 eloop=0 stack=0 undefined=0 | BASE=main~SOURCE=project~
+  링크 유지: $S/fx/s43/real-issue / settings: {"worktree":{"layout":"sibling"}}
+######## 3. ~/.issue/locks 가 루프 / 존재하지 않는 대상(dangling)
+[locksloop doctor --offline] rc=0 eloop=0 stack=0 undefined=0 | [ok] node: node 24.22.1~[ok] git: git version 2.43.0~[ok] repository: $S/fx/s43/repo/.git~
+[locksloop locks] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/s43/home/.issue/locks)~
+[locksloop operations] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/s43/home/.issue/locks)~
+[locksloop worktree 129 (사용자 범위 lock 필요?)] rc=0 eloop=0 stack=0 undefined=0 | BASE=main~SOURCE=project~
+[locks-dangling doctor --offline] rc=0 eloop=0 stack=0 undefined=0 | [ok] node: node 24.22.1~[ok] git: git version 2.43.0~[ok] repository: $S/fx/s43/repo/.git~
+[locks-dangling locks] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/s43/home/.issue/locks)~
+[locks-dangling operations] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/s43/home/.issue/locks)~
+######## 4. 저장소 .git/samsara 계열 루프
+[repo-locks-loop doctor --offline] rc=0 eloop=0 stack=0 undefined=0 | [ok] node: node 24.22.1~[ok] git: git version 2.43.0~[ok] repository: $S/fx/s43/repo/.git~
+[repo-locks-loop locks] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: repository ($S/fx/s43/repo/.git/samsara/locks)~
+[repo-locks-loop operations] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: repository ($S/fx/s43/repo/.git/samsara/locks)~
+[repo-locks-loop queue] rc=0 eloop=0 stack=0 undefined=0 | scheduler 기록이 없다.~
+[repo-locks-loop worktree 129] rc=1 eloop=0 stack=0 undefined=0 |   브랜치 : fix/129-x (신규, origin/main 기준)~  워크트리: $S/fx/s43/repo-issue-129~✗ LOCK_UNSAFE_PATH: issue 129 ($S/fx/s43/repo/.git/samsara/locks) — lock 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다~
+  worktree 수: 1
+[repo-locks-loop merge close] rc=3 eloop=0 stack=0 undefined=0 | {~  "held": true,~  "holdCode": "CLOSE_APPROVAL_REQUIRED",~
+[journal-loop doctor --offline] rc=1 eloop=0 stack=0 undefined=0 | ✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다: $S/fx/s43/repo/.git/samsara/journal~
+[journal-loop operations] rc=1 eloop=0 stack=0 undefined=0 | ✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다: $S/fx/s43/repo/.git/samsara/journal~
+[samsara-loop doctor --offline] rc=1 eloop=1 stack=0 undefined=0 | ✗ ELOOP: too many symbolic links encountered, lstat '$S/fx/s43/repo/.git/samsara/journal'~
+[samsara-loop operations] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: repository ($S/fx/s43/repo/.git/samsara)~
+[samsara-loop locks] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: repository ($S/fx/s43/repo/.git/samsara)~
+######## 5. 저장소 lock 파일이 symlink (정상 파일 하나와 같이)
+[lockfile-symlink doctor --offline] rc=0 eloop=0 stack=0 undefined=0 | [ok] node: node 24.22.1~[ok] git: git version 2.43.0~[ok] repository: $S/fx/s43/repo/.git~
+[lockfile-symlink doctor --offline --json] rc=0 eloop=0 stack=0 undefined=0 | {~  "schema": "samsara-observe/v1",~  "command": "doctor",~
+[lockfile-symlink locks] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: symlink ($S/fx/s43/repo/.git/samsara/locks/issue-8.lock)~
+[lockfile-symlink operations] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: symlink ($S/fx/s43/repo/.git/samsara/locks/issue-8.lock)~
+  원본 lock 파일 변동 없음: a20a45007a8f
+######## 6. 사용자 범위 lock 폴더가 파일(디렉터리 아님) / 다른 사용자 소유는 시뮬레이션 불가
+[locks-isfile doctor --offline] rc=0 eloop=0 stack=0 undefined=0 | [ok] node: node 24.22.1~[ok] git: git version 2.43.0~[ok] repository: $S/fx/s43/repo/.git~
+[locks-isfile locks] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/s43/home/.issue/locks)~
+[locks-isfile operations] rc=1 eloop=0 stack=0 undefined=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/s43/home/.issue/locks)~
+######## 7. 사용법 오류 형태 유지(루프 HOME)
+[loop-home locks --bogus] rc=2 eloop=0 stack=0 undefined=0 | ✗ INVALID_REQUEST: locks 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)~
+[loop-home doctor --json (stdout 만)] rc=0 eloop=0 stack=0 undefined=0 | {~  "schema": "samsara-observe/v1",~  "command": "doctor",~
+### exit=0 sha=1a5c945

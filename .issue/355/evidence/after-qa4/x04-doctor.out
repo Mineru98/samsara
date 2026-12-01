@@ -1,0 +1,41 @@
+sha=a405ddf
+######## nonwritable-locks
+$ doctor --offline
+[error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+✗ LOCK_UNSAFE_PATH  검사하지 못한 lock 폴더: $W/home-nonwritable-locks/.issue/locks (권한이 없어 lock 을 만들거나 읽을 수 없다)
+    조치: 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+결과: 조치가 필요한 문제 있음
+rc=0
+$ gh-env status
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/home-nonwritable-locks/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+rc=1
+######## nonwritable-issue
+$ doctor --offline
+[error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+✗ LOCK_UNSAFE_PATH  검사하지 못한 lock 폴더: $W/home-nonwritable-issue/.issue (권한이 없어 lock 을 만들거나 읽을 수 없다)
+    조치: 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+결과: 조치가 필요한 문제 있음
+rc=0
+$ gh-env status
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/home-nonwritable-issue/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+rc=1
+######## nonwritable-issue-with-locks
+$ doctor --offline
+[error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+✗ LOCK_UNSAFE_PATH  검사하지 못한 lock 폴더: $W/home-nonwritable-issue-with-locks/.issue (권한이 없어 lock 을 만들거나 읽을 수 없다)
+    조치: 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+결과: 조치가 필요한 문제 있음
+rc=0
+$ gh-env status
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/home-nonwritable-issue-with-locks/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+rc=1
+######## issue-is-file
+$ doctor --offline
+[error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+✗ LOCK_UNSAFE_PATH  검사하지 못한 lock 폴더: $W/home-issue-is-file/.issue (디렉터리가 아닌 파일이다)
+    조치: 그 파일을 옮기거나 지운 뒤 다시 실행한다
+결과: 조치가 필요한 문제 있음
+rc=0
+$ gh-env status
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/home-issue-is-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+rc=1

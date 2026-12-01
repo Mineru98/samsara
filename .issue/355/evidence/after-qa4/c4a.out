@@ -1,0 +1,314 @@
+=== A. ~/.issue 가 자기 자신을 가리키는 링크 루프
+--- [NEW] loop :: issue-start operations -> exit=1 stdout_bytes=0 stderr_bytes=291
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+--- [OLD] loop :: issue-start operations -> exit=1 stdout_bytes=0 stderr_bytes=191
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)
+--- [NEW] loop :: issue-start operations --json -> exit=1 stdout_bytes=558 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "operations",
+  out|   "error": {
+  out|     "code": "LOCK_UNSAFE_PATH",
+  out|     "message": "LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다",
+--- [OLD] loop :: issue-start operations --json -> exit=1 stdout_bytes=480 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "operations",
+  out|   "error": {
+  out|     "code": "LOCK_UNSAFE_PATH",
+  out|     "message": "LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)",
+--- [NEW] loop :: issue-start locks -> exit=1 stdout_bytes=0 stderr_bytes=291
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+--- [OLD] loop :: issue-start locks -> exit=1 stdout_bytes=0 stderr_bytes=191
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)
+--- [NEW] loop :: issue-start locks --json -> exit=1 stdout_bytes=553 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "locks",
+  out|   "error": {
+  out|     "code": "LOCK_UNSAFE_PATH",
+  out|     "message": "LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다",
+--- [OLD] loop :: issue-start locks --json -> exit=1 stdout_bytes=475 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "locks",
+  out|   "error": {
+  out|     "code": "LOCK_UNSAFE_PATH",
+  out|     "message": "LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)",
+--- [NEW] loop :: issue-start queue -> exit=0 stdout_bytes=17 stderr_bytes=0
+  out| scheduler 기록이 없다.
+--- [OLD] loop :: issue-start queue -> exit=0 stdout_bytes=17 stderr_bytes=0
+  out| scheduler 기록이 없다.
+--- [NEW] loop :: issue-start agents -> exit=0 stdout_bytes=14 stderr_bytes=0
+  out| 붙은 agent 가 없다.
+--- [OLD] loop :: issue-start agents -> exit=0 stdout_bytes=14 stderr_bytes=0
+  out| 붙은 agent 가 없다.
+--- [NEW] loop :: issue-start worktrees -> exit=0 stdout_bytes=153 stderr_bytes=0
+  out| (main)  main  clean  $W/sbx/c4a/work
+--- [OLD] loop :: issue-start worktrees -> exit=0 stdout_bytes=153 stderr_bytes=0
+  out| (main)  main  clean  $W/sbx/c4a/work
+--- [NEW] loop :: issue-start doctor --offline -> exit=0 stdout_bytes=1145 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [error] settings: 설정 파일 문제 1개
+  out| [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+  out| [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+--- [OLD] loop :: issue-start doctor --offline -> exit=0 stdout_bytes=1170 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [error] settings: 설정 파일 문제 1개
+  out| [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+  out| [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+--- [NEW] loop :: issue-start doctor --offline --json -> exit=0 stdout_bytes=2739 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "doctor",
+  out|   "ok": false,
+  out|   "checks": [
+  out|     {
+--- [OLD] loop :: issue-start doctor --offline --json -> exit=0 stdout_bytes=2764 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "doctor",
+  out|   "ok": false,
+  out|   "checks": [
+  out|     {
+--- [NEW] loop :: issue-start overview 5 --offline -> exit=1 stdout_bytes=0 stderr_bytes=291
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+--- [OLD] loop :: issue-start overview 5 --offline -> exit=1 stdout_bytes=0 stderr_bytes=191
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)
+--- [NEW] loop :: issue-start worktree 5 --slug x --allow-pending-predecessors -> exit=1 stdout_bytes=0 stderr_bytes=286
+  out| 
+  err| ✗ SETTINGS_SYMLINK_LOOP: $W/sbx/c4a/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+--- [OLD] loop :: issue-start worktree 5 --slug x --allow-pending-predecessors -> exit=1 stdout_bytes=0 stderr_bytes=286
+  out| 
+  err| ✗ SETTINGS_SYMLINK_LOOP: $W/sbx/c4a/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+--- [NEW] loop :: issue-start worktree 5 --slug x --allow-pending-predecessors --dry-run -> exit=1 stdout_bytes=0 stderr_bytes=286
+  out| 
+  err| ✗ SETTINGS_SYMLINK_LOOP: $W/sbx/c4a/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+--- [OLD] loop :: issue-start worktree 5 --slug x --allow-pending-predecessors --dry-run -> exit=1 stdout_bytes=0 stderr_bytes=286
+  out| 
+  err| ✗ SETTINGS_SYMLINK_LOOP: $W/sbx/c4a/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+--- [NEW] loop :: issue-start status -> exit=1 stdout_bytes=0 stderr_bytes=286
+  out| 
+  err| ✗ SETTINGS_SYMLINK_LOOP: $W/sbx/c4a/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+--- [OLD] loop :: issue-start status -> exit=1 stdout_bytes=0 stderr_bytes=286
+  out| 
+  err| ✗ SETTINGS_SYMLINK_LOOP: $W/sbx/c4a/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+--- gh-env (node/py) on loop
+curl,wget
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=$W/sbx/c4a/home/.issue/settings.json
+gh-env.mjs exit=0
+✗ SETTINGS_SYMLINK_LOOP: $W/sbx/c4a/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+gh_env.py exit=1
+=== B. ~/.issue/locks 가 바깥 폴더로의 symlink
+--- [NEW] home-locks-symlink :: issue-start operations -> exit=1 stdout_bytes=0 stderr_bytes=302
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 폴더가 symlink 다 — symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다
+--- [OLD] home-locks-symlink :: issue-start operations -> exit=1 stdout_bytes=0 stderr_bytes=191
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)
+--- [NEW] home-locks-symlink :: issue-start operations --json -> exit=1 stdout_bytes=573 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "operations",
+  out|   "error": {
+  out|     "code": "LOCK_UNSAFE_PATH",
+  out|     "message": "LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 폴더가 symlink 다 — symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다",
+--- [OLD] home-locks-symlink :: issue-start operations --json -> exit=1 stdout_bytes=480 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "operations",
+  out|   "error": {
+  out|     "code": "LOCK_UNSAFE_PATH",
+  out|     "message": "LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)",
+--- [NEW] home-locks-symlink :: issue-start locks -> exit=1 stdout_bytes=0 stderr_bytes=302
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 폴더가 symlink 다 — symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다
+--- [OLD] home-locks-symlink :: issue-start locks -> exit=1 stdout_bytes=0 stderr_bytes=191
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)
+--- [NEW] home-locks-symlink :: issue-start doctor --offline -> exit=0 stdout_bytes=721 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [ok] settings: 설정 파일 정상
+  out| [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+  out| [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+--- [OLD] home-locks-symlink :: issue-start doctor --offline -> exit=0 stdout_bytes=737 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [ok] settings: 설정 파일 정상
+  out| [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+  out| [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+--- [NEW] home-locks-symlink :: issue-start doctor --offline --json -> exit=0 stdout_bytes=1901 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "doctor",
+  out|   "ok": false,
+  out|   "checks": [
+  out|     {
+--- [OLD] home-locks-symlink :: issue-start doctor --offline --json -> exit=0 stdout_bytes=1917 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "doctor",
+  out|   "ok": false,
+  out|   "checks": [
+  out|     {
+--- [NEW] home-locks-symlink :: issue-start overview 5 --offline -> exit=1 stdout_bytes=0 stderr_bytes=302
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks): lock 폴더가 symlink 다 — symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다
+--- [OLD] home-locks-symlink :: issue-start overview 5 --offline -> exit=1 stdout_bytes=0 stderr_bytes=191
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: global-user-settings ($W/sbx/c4a/home/.issue/locks)
+--- [NEW] home-locks-symlink :: issue-start worktree 6 --slug y --allow-pending-predecessors -> exit=0 stdout_bytes=527 stderr_bytes=0
+  out|   브랜치 : fix/6-y (신규, origin/main 기준)
+  out|   워크트리: $W/sbx/c4a/work-issue-6
+  out| 
+  out| ✓ 워크트리 준비 완료
+  out| WORKTREE_PATH=$W/sbx/c4a/work-issue-6
+  out| WORKTREE_DISPLAY=$W/sbx/c4a/work-issue-6
+--- [OLD] home-locks-symlink :: issue-start worktree 6 --slug y --allow-pending-predecessors -> exit=0 stdout_bytes=810 stderr_bytes=0
+  out|   브랜치 : fix/6-y (기존 재사용)
+  out|   워크트리: $W/sbx/c4a/work-issue-6 (이미 $W/sbx/c4a/work-issue-6 에 연결됨)
+  out| 
+  out| ✓ 이미 워크트리가 있다: $W/sbx/c4a/work-issue-6
+  out| WORKTREE_PATH=$W/sbx/c4a/work-issue-6
+  out| WORKTREE_DISPLAY=$W/sbx/c4a/work-issue-6
+=== C. 저장소 범위 .git/samsara/locks 가 symlink
+--- [NEW] repo-locks-symlink :: issue-start operations -> exit=1 stdout_bytes=0 stderr_bytes=298
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: repository ($W/sbx/c4a/work/.git/samsara/locks): lock 폴더가 symlink 다 — symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다
+--- [OLD] repo-locks-symlink :: issue-start operations -> exit=1 stdout_bytes=0 stderr_bytes=187
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: repository ($W/sbx/c4a/work/.git/samsara/locks)
+--- [NEW] repo-locks-symlink :: issue-start locks -> exit=1 stdout_bytes=0 stderr_bytes=298
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: repository ($W/sbx/c4a/work/.git/samsara/locks): lock 폴더가 symlink 다 — symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다
+--- [OLD] repo-locks-symlink :: issue-start locks -> exit=1 stdout_bytes=0 stderr_bytes=187
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: repository ($W/sbx/c4a/work/.git/samsara/locks)
+--- [NEW] repo-locks-symlink :: issue-start doctor --offline -> exit=0 stdout_bytes=755 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [ok] settings: 설정 파일 정상
+  out| [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+  out| [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+--- [OLD] repo-locks-symlink :: issue-start doctor --offline -> exit=0 stdout_bytes=771 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [ok] settings: 설정 파일 정상
+  out| [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+  out| [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+--- [NEW] repo-locks-symlink :: issue-start worktree 7 --slug z --allow-pending-predecessors -> exit=1 stdout_bytes=185 stderr_bytes=295
+  out|   브랜치 : fix/7-z (신규, origin/main 기준)
+  out|   워크트리: $W/sbx/c4a/work-issue-7
+  err| ✗ LOCK_UNSAFE_PATH: issue 7 ($W/sbx/c4a/work/.git/samsara/locks): lock 폴더가 symlink 다 — symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다
+--- [OLD] repo-locks-symlink :: issue-start worktree 7 --slug z --allow-pending-predecessors -> exit=1 stdout_bytes=185 stderr_bytes=330
+  out|   브랜치 : fix/7-z (신규, origin/main 기준)
+  out|   워크트리: $W/sbx/c4a/work-issue-7
+  err| ✗ LOCK_UNSAFE_PATH: issue 7 ($W/sbx/c4a/work/.git/samsara/locks) — lock 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다
+=== D. lock 파일 자체가 symlink (전역 lock 폴더는 정상)
+--- [NEW] lockfile-symlink :: issue-start locks -> exit=1 stdout_bytes=0 stderr_bytes=290
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: symlink ($W/sbx/c4a/home/.issue/locks/user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+--- [OLD] lockfile-symlink :: issue-start locks -> exit=1 stdout_bytes=0 stderr_bytes=197
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: symlink ($W/sbx/c4a/home/.issue/locks/user-settings.lock)
+--- [NEW] lockfile-symlink :: issue-start operations -> exit=1 stdout_bytes=0 stderr_bytes=290
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: symlink ($W/sbx/c4a/home/.issue/locks/user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+--- [OLD] lockfile-symlink :: issue-start operations -> exit=1 stdout_bytes=0 stderr_bytes=197
+  out| 
+  err| ✗ LOCK_UNSAFE_PATH: symlink ($W/sbx/c4a/home/.issue/locks/user-settings.lock)
+--- [NEW] lockfile-symlink :: issue-start doctor --offline -> exit=0 stdout_bytes=740 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [ok] settings: 설정 파일 정상
+  out| [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+  out| [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+--- [OLD] lockfile-symlink :: issue-start doctor --offline -> exit=0 stdout_bytes=903 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [ok] settings: 설정 파일 정상
+  out| [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+  out| [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+--- [NEW] lockfile-symlink :: issue-start doctor --offline --json -> exit=0 stdout_bytes=1939 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "doctor",
+  out|   "ok": false,
+  out|   "checks": [
+  out|     {
+--- [OLD] lockfile-symlink :: issue-start doctor --offline --json -> exit=0 stdout_bytes=2102 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "doctor",
+  out|   "ok": false,
+  out|   "checks": [
+  out|     {
+drwxrwxr-x 3 mineru mineru 4096 Dec  2 07:22 ..
+lrwxrwxrwx 1 mineru mineru  139 Dec  2 07:22 user-settings.lock -> $W/sbx/c4a/target.json
+{"pid":1}
+=== E. 정상 상태 대조(회귀 없음)
+--- [NEW] clean :: issue-start operations -> exit=0 stdout_bytes=14 stderr_bytes=0
+  out| 끝나지 않은 작업이 없다.
+--- [OLD] clean :: issue-start operations -> exit=0 stdout_bytes=14 stderr_bytes=0
+  out| 끝나지 않은 작업이 없다.
+--- [NEW] clean :: issue-start locks -> exit=0 stdout_bytes=13 stderr_bytes=0
+  out| 남은 lock 이 없다.
+--- [OLD] clean :: issue-start locks -> exit=0 stdout_bytes=13 stderr_bytes=0
+  out| 남은 lock 이 없다.
+--- [NEW] clean :: issue-start doctor --offline -> exit=0 stdout_bytes=445 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [ok] settings: 설정 파일 정상
+--- [OLD] clean :: issue-start doctor --offline -> exit=0 stdout_bytes=445 stderr_bytes=0
+  out| [ok] node: node 24.22.1
+  out| [ok] git: git version 2.43.0
+  out| [ok] repository: $W/sbx/c4a/work/.git
+  out| [ok] settings: 설정 파일 정상
+--- [NEW] clean :: issue-start operations --json -> exit=0 stdout_bytes=103 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "operations",
+  out|   "operations": [],
+--- [OLD] clean :: issue-start operations --json -> exit=0 stdout_bytes=103 stderr_bytes=0
+  out| {
+  out|   "schema": "samsara-observe/v1",
+  out|   "command": "operations",
+  out|   "operations": [],
+=== F. 링크 루프 중 쓰기 명령(실제 settings 쓰기)이 파일을 만들지 않는지
+RECOVERY=settings unknown-state retryable=false action=inspect
+  · 설정 파일을 읽지 못했다(ELOOP): $W/sbx/c4a/home/.issue/settings.json
+✗ 설정 파일을 덮어쓰지 않았다. 파일을 고치거나 지운 뒤 다시 실행한다.
+RECOVERY_HOLD=1
+base --default exit=7
+total 16
+drwxrwxr-x 2 mineru mineru 4096 Dec  2 07:23 .
+drwxrwxr-x 8 mineru mineru 4096 Dec  2 07:22 ..
+-rw-rw-r-- 1 mineru mineru   75 Dec  2 07:22 .gitconfig
+lrwxrwxrwx 1 mineru mineru  139 Dec  2 07:23 .issue -> $W/sbx/c4a/home/.issue
