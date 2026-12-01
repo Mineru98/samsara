@@ -72,9 +72,6 @@ const anyEnabled = (...states) => {
 };
 
 /**
- * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
- */
-/**
  * gh auth status 실패를 원인별로 가른다. null | 'NOT_INSTALLED' | 'TIMEOUT' | 'QUERY_FAILED' | 'AUTH_FAILED'
  * gh 는 연결이 안 돼도 "token is invalid" 라고 말한다. 그래서 인증 없이도 답하는 rate_limit 을
  * 한 번 더 물어 401·로그인 안내가 확인될 때만 AUTH_FAILED 로 본다. 나머지는 조회 실패다.
@@ -96,6 +93,9 @@ const GH_AUTH_HINT = {
   QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
 };
 
+/**
+ * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
+ */
 export const gitHost = {
   name: 'github',
 
@@ -378,15 +378,15 @@ function githubTracker(root, cfg) {
 
 /* --------------------------------------------------------- Jira 트래커 */
 
+/** curl 이 --max-time 에 걸려 끝났는가(exit 28). 쓰기라면 서버 처리 여부가 불확실하다. */
+const curlTimedOut = (r) => r.status === 0 && r.exit === 28;
+
 /**
  * curl 로 동기 HTTP 를 친다.
  *
  * 이 저장소의 스크립트는 전부 동기(spawnSync) 다. fetch 를 쓰면 호출부를 전부
  * async 로 물들여야 해서, 이미 전제 조건에 들어 있는 curl 을 그대로 쓴다.
  */
-/** curl 이 --max-time 에 걸려 끝났는가(exit 28). 쓰기라면 서버 처리 여부가 불확실하다. */
-const curlTimedOut = (r) => r.status === 0 && r.exit === 28;
-
 export function curlJson({ method = 'GET', url, auth, body, timeout = 30 }) {
   const args = ['-sS', '--max-time', String(timeout), '-X', method, '-w', '\n%{http_code}', '-H', 'Accept: application/json'];
   const config = [];
