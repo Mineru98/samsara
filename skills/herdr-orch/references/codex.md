@@ -160,7 +160,7 @@ ORCH=codex node ../issue-merge/scripts/issue-merge.mjs schedule --base <작업 �
 
 gh 조회가 실패하면 exit 2 로 끝난다. "후보 없음" 으로 보지 않는다. 잠시 뒤 다시 돌리고, 계속 실패하면 사용자에게 알린다.
 
-`--base` 는 저장소 설정이 아니라 실제 작업 기준 브랜치다(이 저장소는 `dev/0.4.0-alpha`, 설정값은 `main`).
+`--base` 는 저장소 설정이 아니라 실제 작업 기준 브랜치다(예: 저장소 설정값은 `main` 인데 이번 배치는 `dev/<버전>-alpha` 에서 작업하면 `dev/<버전>-alpha`).
 
 | 판정 | 조건 |
 | --- | --- |

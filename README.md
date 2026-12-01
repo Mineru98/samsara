@@ -9,7 +9,7 @@
 `samsara`는 이슈를 **인(印)** 으로 다루는 이슈 온톨로지 하네스(Harness) 시스템입니다.
 기본 운영 모드에서 개발자는 변경 작업에 앞서 인을 맺고, 그 인에 계획·증거·검토·통합 기록을 잇습니다.
 
-현재 버전은 **v0.3.8** 입니다.
+현재 릴리즈는 **v0.3.15** 입니다. 이 문서는 다음 릴리즈 0.4.0 의 동작(`main`)을 설명합니다. 0.3.x 에서 올리는 방법은 [0.3.x 에서 0.4.0 으로 올리기](docs/migration-0.4.0.md) 에 있습니다.
 
 ---
 
@@ -130,7 +130,7 @@ grok plugin install Mineru98/samsara --trust
 | --- | --- | --- |
 | 필수 | `git`, `node`, `gh` | git 2.41, Node 18 |
 | 기능별 | `gh-attach`(private 저장소 증거 업로드), `herdr`(`herdr-orch`·`issue-watch`), `ocr`(`issue-review`) | - |
-| 선택 | `wt`(Worktrunk) | - |
+| 선택 | `wt`(Worktrunk) | 0.81.0 |
 
 모두 정상이면 아무것도 출력하지 않습니다. 없거나 최소 버전보다 낮으면 OS 에 맞는 설치·업데이트 명령을 출력하며, 설치를 직접 실행하지는 않습니다. `gh` 설치 명령은 `gh-setup` 과 같은 계획을 씁니다. `wt` 는 `git.provider` 가 `worktrunk` 나 `auto` 일 때만 안내하고, 그 밖에는 미설치로 기록만 합니다. Windows 에서는 winget 이 설치하는 `git-wt` 를 찾습니다(`wt` 는 Windows Terminal 입니다). node 가 없으면 Node.js 안내만 출력하고 기록은 건너뜁니다. 설정 파일에 쓸 수 없어도 안내는 그대로 출력하고 경고 한 줄을 덧붙입니다. 점검이 실패하거나 CLI 가 응답하지 않아도 세션은 막히지 않습니다.
 
@@ -167,11 +167,90 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 
 **값을 정하는 순서.** 키 하나는 실행 때 넘긴 명시적 값 → 저장소 설정 → 사용자 설정 → 안전한 기본값 순서로 정해집니다. `worktree.layout`(`--layout`), `git.provider`(세션 시작 CLI 점검 포함), `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.type`, `docs.type` 을 이 규칙으로 읽습니다. `provider.jira` 같은 접속 설정은 사용자 설정에서 읽습니다. 기본값은 `git.provider` 가 `native`, `merge.autoProceed` 가 `true`, `issue.createMode` 가 `issue-first`, `provider.type` 이 `github`, `docs.type` 이 `none` 입니다. 허용되지 않는 값을 만나면 `provider.type` 은 다른 트래커에 쓰지 않도록 멈추고, `docs.type` 은 게시 경고를 냅니다. `issue.createMode` 는 경고 뒤 `issue-first`, `worktree.layout` 은 배치를 다시 묻고, `merge.resolverRunner` 는 경고 뒤 설치 상태로 정하며, 세션 시작 점검의 `git.provider` 는 `native` 로 봅니다. 기준 브랜치는 따로 정해진 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 그대로 씁니다.
 
-**승인 정책 키는 느슨하게 바꿀 수 없습니다.** `merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없고, 저장소·사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 기존 계약대로 저장소 설정에서만 읽습니다. 설정을 쓰는 모든 경로(`issue-merge ci --set`, 배치·기준 브랜치 기록, gh-setup)는 같은 저장 함수를 거쳐 다른 키(`merge.*`, `issue.createMode`, `git.*`)를 지우지 않습니다. `merge.autoProceed` 가 켜져 있어도 merge·해소 push·정리는 실행 직전의 승인 기록과 재검증을 거칩니다.
+**승인 정책 키는 느슨하게 바꿀 수 없습니다.** `merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없고, 저장소·사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 기존 계약대로 저장소 설정에서만 읽습니다. 설정을 쓰는 경로(`issue-merge ci --set`, 배치·기준 브랜치 기록, 세션 시작 점검, gh-setup 의 node 경로)는 같은 저장 함수를 거쳐 다른 키(`merge.*`, `issue.createMode`, `git.*`)를 지우지 않습니다. gh-setup 의 python 경로도 lock 안에서 자기 키만 얹어 원자적으로 쓰지만 스키마 검사(`SETTINGS_INVALID`·`SETTINGS_SECRET`)는 하지 않습니다. sh·ps1 폴백은 파일이 없을 때만 만듭니다. `merge.autoProceed` 가 켜져 있어도 merge·해소 push·정리는 실행 직전의 승인 기록과 재검증을 거칩니다.
 
 **검사.** 허용되지 않는 값(`"git": { "provider": "foo" }`, 문자열 `"false"` 같은 잘못된 형식)을 쓰려 하면 `SETTINGS_INVALID` 로 멈추고 파일은 그대로 둡니다. 파일에 이미 잘못된 값이 있으면 그 키를 읽을 때 같은 오류가 파일 경로와 함께 나옵니다. 플러그인이 모르는 키는 지우지 않고 남기며, 새로 생길 때 경고 한 줄을 냅니다. 토큰·비밀번호처럼 보이는 키(`token`, `password`, `secret`, `apiKey` 등)와 GitHub 토큰 형태의 값은 `SETTINGS_SECRET` 으로 거부합니다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적습니다.
 
 전체 스키마와 결정 근거는 [ADR-019](docs/architecture/0.4.0/adr/ADR-019-configuration-schema-precedence.md) 에 있습니다.
+
+### 상태 조회와 복구
+
+작업 기록(Journal), lock, merge scheduler, 승인 레코드는 `<git-common-dir>/samsara/` 아래 파일로 남습니다. 일반 저장소면 `.git/samsara/` 이고 커밋·push 에 실리지 않습니다. 아래 조회 명령은 이 파일과 실제 Git 상태를 읽기만 합니다.
+
+```bash
+node <플러그인>/skills/issue-start/scripts/issue-start.mjs operations   # 끝나지 않은 작업과 복구 명령
+node <플러그인>/skills/issue-start/scripts/issue-start.mjs worktrees    # 워크트리별 이슈·브랜치·dirty
+node <플러그인>/skills/issue-start/scripts/issue-start.mjs locks        # 남은 lock 과 소유자 상태
+node <플러그인>/skills/issue-start/scripts/issue-start.mjs queue        # merge scheduler 항목
+node <플러그인>/skills/issue-start/scripts/issue-start.mjs agents       # herdr agent 와 이슈 대응
+node <플러그인>/skills/issue-start/scripts/issue-start.mjs doctor [--offline]
+node <플러그인>/skills/issue-start/scripts/issue-start.mjs overview <번호>   # 이슈 묶음의 의존 그래프와 진행 상태
+```
+
+`doctor` 는 `overview` 를 뺀 위 조회와 node·git·저장소 점검을 한 번에 돌려 문제를 모읍니다. `--offline` 을 빼면 트래커의 열린 이슈를 한 번 조회해 라벨 불일치도 찾습니다. 모든 명령은 `--json` 을 받습니다. 출력과 판정은 [상태 조회와 doctor](skills/issue-start/references/observe.md) 에 있습니다.
+
+중단된 작업은 같은 명령을 다시 실행해 이어 갑니다. 스크립트가 끝나지 않은 기록을 실제 Git 상태와 대조해 분류하고, 확인이 필요하면 아무것도 바꾸지 않고 멈춥니다.
+
+* 워크트리 생성이 끊겼으면 `worktree <번호>` 가 분류를 한 줄씩 보여 줍니다. 아무것도 만들어지지 않았거나 이미 다 끝난 기록이면 기록만 닫고 이어서 진행합니다. 일부만 만들어졌거나 확인이 필요하면 exit 7 로 멈춥니다. 남은 단계만 이어서 하려면 `--recover`, 직접 확인한 기록을 닫으려면 `--dismiss <operationId>` 를 붙입니다. 사용자 변경이 있거나 다른 작업이 경로를 차지했으면 `--recover` 로도 진행하지 않습니다([중단된 생성의 재조정](skills/issue-start/references/worktree.md#중단된-생성의-재조정)).
+* 워크트리 정리가 끊겼으면 `issue-merge.mjs cleanup ... --dry-run` 으로 확인한 뒤 `--recover` 로 남은 브랜치 정리만 이어서 합니다.
+* merge·close 가 끊겼으면 `issue-merge.mjs schedule --base <base>` 가 Journal 과 원격 PR 상태로 다시 계산합니다. 원격 상태가 정본입니다.
+* merge 뒤 통합 테스트가 실패하면 `issue-merge.mjs close --issue <번호> --integration failed` 로 실패를 기록합니다. scheduler 는 `recovery-required` 를 표시합니다. 복구 후 통합 테스트를 다시 통과하면 `issue-merge.mjs close --issue <번호> --integration passed` 로 이슈를 닫습니다. [통합 검증과 이슈 close 절차](skills/issue-merge/references/verify-and-close.md) 에 실패 기록과 승인 조건이 있습니다.
+
+복구는 `git reset --hard`, `git clean`, 브랜치 강제 삭제를 하지 않습니다. 소유자를 확인할 수 없는 lock(`unknown`, 다른 호스트나 Linux 밖에서 자식 프로세스를 확인할 수 없는 경우)은 자동으로 회수하지 않으므로 사람이 확인한 뒤 지웁니다. Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [19. 오류 코드 대응표](docs/architecture/0.4.0/19-error-code-map.md) 에 있습니다. 설정 오류(`SETTINGS_*`)와 merge·push 의 보류 코드(`MERGE_QUEUED`, `REMOTE_HISTORY_REWRITE` 등)는 각 스킬 문서에 있습니다.
+
+### Worktrunk 선택 사용
+
+워크트리는 기본으로 `git worktree` 가 만듭니다(`git.provider: native`). [Worktrunk](https://github.com/max-sixty/worktrunk)(`wt` v0.81.0 이상)를 쓰려면 사용자 설정이나 저장소 설정에 `git.provider` 를 `auto` 나 `worktrunk` 로 적습니다. `auto` 는 Worktrunk 를 쓸 수 없을 때 실행 전에 native 로 대체하고, `worktrunk` 는 대체하지 않고 exit 8 로 멈춥니다. SAMSARA 는 `wt` 를 언제나 `--no-hooks` 로 부르고 Worktrunk 의 hook 승인을 보지 않습니다. 워크트리 직후의 cache 복사(`git.worktrunk.autoSetup`)와 `pre-start` hook 실행(`git.worktrunk.hooksEnabled`)은 따로 켜고, `issue-start.mjs environment` 로 명령을 보고 승인한 것만 돌립니다. 두 키는 이름과 달리 native 에서도 동작합니다. 절차는 [마이그레이션 가이드의 Worktrunk 절](docs/migration-0.4.0.md#worktrunk-를-쓰려면) 에 있습니다.
+
+### SAMSARA 가 강제하는 범위와 한계
+
+SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립니다. 같은 OS 사용자 권한과 GitHub 자격 증명을 가진 사람이나 에이전트가 `git`·`gh` 를 직접 실행하면 막지 못합니다. 강한 보장이 필요하면 GitHub 쪽 보호를 함께 켭니다.
+
+| 대상 | 스크립트가 막는 것 | 막지 못하는 것 |
+| --- | --- | --- |
+| PR merge | `issue-merge merge` 에서 승인 레코드, head·base·본문·checks 재검증, `--match-head-commit`, merge 뒤 merge commit 확인. base 에 merge queue 가 켜져 있으면 queue 에 넣는 데서 멈추고 `MERGE_QUEUED` 로 보류 | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 만 원자적으로 고정) |
+| 이슈 close | `issue-merge close` 에서 merge 승인과 PR `MERGED`·merge commit 확인. 이번 merge 의 통합 실패가 기록돼 있으면 `--integration passed` 없이 이슈를 닫을 수 없음 | 통합 테스트 실행과 통과 여부 확인, `gh issue close`·웹 UI, SAMSARA 를 거치지 않은 merge 의 자동 close |
+| 워크트리 정리 | `issue-merge cleanup` 에서 등록된 워크트리인지, 승인 때와 같은 상태인지 확인. 미커밋 변경은 승인과 `--force` 가 있어야 버림 | `git worktree remove`·`git push --delete` 직접 실행 |
+| 브랜치 push | `branch-push` 는 원격 head 가 로컬 HEAD 의 조상일 때만 force 없이 push. 아니면 exit 3 으로 멈춤(`REMOTE_HISTORY_REWRITE`, `REMOTE_AHEAD`, `REMOTE_HISTORY_UNVERIFIED`) | 사용자가 직접 실행하는 `git push --force` |
+| ontology guard | 검증기를 못 쓰면 막음. 스킬 폴더만 설치하면 `ISSUE_ONTOLOGY_ROOT` 없이는 막음 | guard 가 받는 사실은 호출 스크립트가 만든다. 사실 수집이 틀리면 guard 도 틀린다 |
+| secret 검사 | 커밋할 변경의 추가된 줄에서 내장 패턴 8종과 민감 파일 경로를 찾음. `.gitattributes`·textconv 로 가릴 수 없음 | 패턴 밖 형식, 압축·암호화된 binary, 너무 큰 파일(`notScanned` 로 보고). 결과는 보고용이라 커밋을 막지 않음 |
+| 승인 주체 | 레코드가 `approve` 로 만들어진 뒤 바뀌지 않았는지(MAC), 대상·만료·저장소가 맞는지 | 실제로 사람이 승인했는지. 서명 키는 같은 OS 사용자면 읽을 수 있음 |
+
+**로컬 lock 과 원격.** lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로 막습니다. 다른 clone, 다른 기계, 사용자 터미널, GitHub 웹 UI·Actions 는 이 lock 을 모릅니다. 원격 경쟁은 조건부 원격 연산(`--match-head-commit`, `--force-with-lease`)과 서버 규칙이 막고, 결과가 어긋나면 원격 상태를 정본으로 봅니다.
+
+**서버 측 보호 권장 설정.** 기본 브랜치에 아래를 켜 두면 SAMSARA 를 거치지 않은 실행도 서버가 막습니다. `issue-merge merge` 는 base 의 merge queue, branch protection, ruleset, required up-to-date 를 조회해 `governance` 로 보고합니다. 설정을 대신 바꾸지는 않습니다.
+
+* branch protection 또는 ruleset 에서 force push 와 브랜치 삭제 금지
+* required status checks 와 required review
+* 필요하면 merge queue. 켜면 SAMSARA 의 merge 는 queue 에 넣는 데서 멈추고, 같은 명령을 다시 실행하면 원격이 `MERGED` 인지 확인합니다
+* 에이전트용 토큰은 필요한 저장소·권한만 가진 것으로 분리
+
+근거는 [ADR-007·ADR-008 의 강제 범위와 한계](docs/architecture/0.4.0/11-adr.md#강제-범위와-한계) 와 [14. 강제 범위](docs/architecture/0.4.0/14-security-packaging-validation.md#강제-범위) 에 있습니다.
+
+### hook 과 환경 준비의 신뢰 경계
+
+* **SessionStart hook.** `hooks/check-cli.sh` 가 실행하는 외부 명령은 조회뿐입니다. 점검 대상 CLI 의 `--version`, 저장소 설정 위치를 찾는 `git rev-parse`·`git worktree list`, 설치 안내가 필요할 때 패키지 관리자를 찾는 `command -v` 입니다. 설치 명령은 출력만 하고 실행하지 않습니다. `~/.issue/settings.json` 에 `cli` 키를 쓰고, 처음 쓸 때 `schemaVersion`·`updatedAt` 을 더합니다. 다른 키는 바꾸지 않습니다.
+* **환경 준비 hook.** 워크트리의 `.config/wt.toml` 은 저장소에 커밋된 코드라 누구나 바꿀 수 있습니다. 그래서 `pre-start` hook 은 사용자가 명령을 보고 승인한 것만, 승인한 명령 그대로일 때만 실행합니다. 승인은 `<git-common-dir>/samsara/environment-approvals.json` 에 명령 sha256 으로 남습니다. 승인한 명령은 사용자 권한으로 실행되므로, 무엇을 하는지 읽고 승인합니다.
+* **저장소의 Git hook.** 워크트리 생성·커밋이 부르는 저장소 자체의 Git hook(`post-checkout` 등), filter, credential helper 는 사용자의 저장소 설정이라 끄지 않습니다. 커밋 전 검사(`commit-check`)는 저장소가 지정한 diff 프로그램을 실행하지 않습니다.
+* **secret 검사의 한계.** 내장 패턴은 알려진 토큰 형식 8종입니다. 형식이 알려지지 않은 비밀값, 압축·암호화된 파일은 찾지 못합니다. 검사 결과가 깨끗해도 비밀값이 없다는 보장이 아닙니다. Journal·실패 출력의 가림도 알려진 토큰 형식과 이름이 민감한 환경변수의 값에만 적용됩니다.
+
+전체 내용은 [15. Environment Setup Trust Boundary](docs/architecture/0.4.0/15-environment-trust-boundary.md) 와 [14. 신뢰 경계](docs/architecture/0.4.0/14-security-packaging-validation.md#신뢰-경계) 에 있습니다.
+
+### 플랫폼별 설치·실행 확인 결과
+
+0.4.0(`main` `a31c2c8`)을 실제로 설치하고 실행한 결과만 적습니다. 실행하지 않은 것은 미확인으로 남깁니다.
+
+| 플랫폼 | 결과 | 확인한 내용 |
+| --- | --- | --- |
+| Linux aarch64 · Claude Code 2.1.333 | 확인 | 격리 `HOME` 에서 로컬 마켓플레이스 등록, `claude plugin install`, 0.3.15 → 0.4.0 `claude plugin update`, `uninstall`·`marketplace remove` 뒤 v0.3.15 사본으로 재설치. 설치본의 `hooks.json` 명령을 `CLAUDE_PLUGIN_ROOT` 로 직접 실행했고 스킬 스크립트를 실행. 아래 Codex 와 함께 확인 항목 58개 통과 |
+| Linux aarch64 · Codex CLI 0.172.0 | 확인 | 같은 격리 환경에서 로컬 마켓플레이스 등록, `codex plugin add` 로 0.3.15 설치와 0.4.0 갱신, `codex plugin remove`·`marketplace remove` 뒤 v0.3.15 사본으로 재설치 |
+| Linux aarch64 · 저장소 검사 | 확인 | 전체 `*.test.mjs` 54개 파일 876건 중 865 통과, 실패 0, skip 11. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 은 실제 `wt` 가 없어 돌지 않은 Worktrunk 테스트 10건과 `pwsh` 가 없어 돌지 않은 PowerShell 폴백 테스트 1건 |
+| 실제 세션 안의 hook 실행 · Codex hook 신뢰(`/hooks`) | 미확인 | 로그인된 대화형 세션이 필요해 자동 실험에 넣지 못함. hook 명령은 위처럼 직접 실행함 |
+| GitHub 원본 마켓플레이스(`Mineru98/samsara`) | 미확인 | 0.4.0 이 아직 릴리즈 전이라 로컬 사본으로 대신함 |
+| Grok Build | 미확인 | 이 기계에 Grok CLI 가 없음 |
+| macOS · Windows | 미확인 | 실행 환경이 없음. lock 의 자식 프로세스 확인은 Linux 에서만 하고, 그 밖에서는 소유자가 끝난 lock 을 `unknown` 으로 보류하도록 설계됨 |
+
+환경은 Ubuntu 24.04.5 LTS(`/etc/os-release`), Node.js v24.22.1, Git 2.43.0 입니다. 실험 스크립트와 로그는 이슈 #220 의 증거(`.issue/220/evidence/after/`)에 있고, 테스트 상태는 [16. T01~T70 보고서](docs/architecture/0.4.0/16-test-status-report.md) 의 T40 행에 있습니다.
 
 ---
 
@@ -287,9 +366,9 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 
 ### 5. `issue-version` — 결계 각인 (結界刻印)
 
-> **[설화]** 인들이 하나씩 잠들어 명부에 쌓이면, 술자는 그 무덤 전체에 하나의 이름을 새깁니다. 이름 없는 결계는 어느 시점의 것인지 아무도 되짚지 못하고, 각인이 서로 어긋난 결계는 다음 술자가 발을 들이는 순간 무너집니다. 여덟 개의 석판에 같은 이름을 동시에 새기고, 지난 각인 이후 잠든 인들을 모두 헤아려 비문으로 남깁니다.
+> **[설화]** 인들이 하나씩 잠들어 명부에 쌓이면, 술자는 그 무덤 전체에 하나의 이름을 새깁니다. 이름 없는 결계는 어느 시점의 것인지 아무도 되짚지 못하고, 각인이 서로 어긋난 결계는 다음 술자가 발을 들이는 순간 무너집니다. 일곱 개의 석판에 같은 이름을 동시에 새기고, 지난 각인 이후 잠든 인들을 모두 헤아려 비문으로 남깁니다.
 >
-> **[술식]** `major`·`minor`·`patch` 중 하나를 받아 현재 버전을 판정하고 한 단계 올립니다. 버전이 박힌 8개 파일을 함께 갱신한 bump PR 을 만들고 거기서 멈추며, 그 PR 이 merge 된 뒤 다시 부르면 태그를 달고 직전 태그 이후의 커밋을 type 별로 묶은 릴리즈를 발행합니다. 태그도 파일에 적힌 버전도 없는 첫 릴리즈라면 인자와 무관하게 `v0.1.0` 에서 시작합니다.
+> **[술식]** `major`·`minor`·`patch` 중 하나를 받아 현재 버전을 판정하고 한 단계 올립니다. 버전이 박힌 7개 파일을 함께 갱신한 bump PR 을 만들고 거기서 멈추며, 그 PR 이 merge 된 뒤 다시 부르면 태그를 달고 직전 태그 이후의 커밋을 type 별로 묶은 릴리즈를 발행합니다. 태그도 파일에 적힌 버전도 없는 첫 릴리즈라면 인자와 무관하게 `v0.1.0` 에서 시작합니다.
 
 ```bash
 # 지금 태그가 v1.4.2 라면

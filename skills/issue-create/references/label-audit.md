@@ -113,7 +113,7 @@ node <skill>/scripts/issue-create.mjs ensure-label enhancement
 `create` 에 `--label` 로 **성격 라벨**을 넘기는 것이 기본이다. `status:open` 은 등록 직후 자동으로 붙으므로 직접 넘기지 않는다.
 
 ```bash
-node <skill>/scripts/issue-create.mjs create --title "..." --body-file draft.md --label bug
+node <skill>/scripts/issue-create.mjs create --title "..." --body-file draft.md --duplicate-review-file review.json --label bug
 node <skill>/scripts/issue-create.mjs label 59 --label bug --label frontend
 ```
 
