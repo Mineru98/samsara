@@ -57,6 +57,7 @@ import {
 import { gateAction } from './issue-ontology.mjs';
 import { runCommitCheckCli } from './commit-check.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
+import { withLocks } from './issue-lock.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
 
 const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
@@ -69,14 +70,21 @@ const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report
   --remove           pure-tree 정리
   --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)`;
 
+/** Git 공용 디렉터리(워크트리 등록, fetch 가 훑는 ref)를 바꾸는 구간. 네트워크 push 는 넣지 않는다(#320). */
+function gitAdmin(root, operation, fn) {
+  return withLocks([{ scope: 'git-admin' }], fn, { cwd: root, operation });
+}
+
 /** 로컬 증거가 원격 기본/폴백 브랜치에 같은 blob으로 게시됐는지 확인한다. */
 function evidencePublication(root, key, base, evidence) {
   const fallback = `evidence/issue-${key}`;
-  git(['fetch', 'origin', base, '--prune'], { cwd: root });
-  git([
-    'fetch', 'origin',
-    `refs/heads/${fallback}:refs/remotes/origin/${fallback}`,
-  ], { cwd: root });
+  gitAdmin(root, 'issue-end context', () => {
+    git(['fetch', 'origin', base, '--prune'], { cwd: root });
+    git([
+      'fetch', 'origin',
+      `refs/heads/${fallback}:refs/remotes/origin/${fallback}`,
+    ], { cwd: root });
+  });
 
   const checked = [`origin/${base}`, `origin/${fallback}`]
     .filter((ref) => git(['rev-parse', '--verify', ref], { cwd: root }).code === 0)
@@ -305,7 +313,7 @@ function cmdPureTree(args) {
   const target = pureTreePath(root, key);
 
   if (args.remove) {
-    git(['worktree', 'remove', '--force', target], { cwd: root });
+    gitAdmin(root, 'issue-end pure-tree', () => git(['worktree', 'remove', '--force', target], { cwd: root }));
     if (existsSync(target)) rmSync(target, { recursive: true, force: true });
     console.log(JSON.stringify({ removed: true, path: target }, null, 2));
     return;
@@ -317,17 +325,15 @@ function cmdPureTree(args) {
   }
 
   const base = detectBase(root, 'origin', args.base);
-  git(['fetch', 'origin', base, '--prune'], { cwd: root });
-
-  let ref = args.ref;
-  if (!ref) {
-    const mb = git(['merge-base', `origin/${base}`, 'HEAD'], { cwd: root });
-    if (mb.code !== 0) fail(`merge-base 판별 실패: ${mb.err}`);
-    ref = mb.out;
-  }
-
-  mkdirSync(path.dirname(target), { recursive: true });
-  const add = git(['worktree', 'add', '--detach', target, ref], { cwd: root });
+  const { ref, mb, add } = gitAdmin(root, 'issue-end pure-tree', () => {
+    git(['fetch', 'origin', base, '--prune'], { cwd: root });
+    const found = args.ref ? null : git(['merge-base', `origin/${base}`, 'HEAD'], { cwd: root });
+    if (found && found.code !== 0) return { mb: found };
+    const start = args.ref || found.out;
+    mkdirSync(path.dirname(target), { recursive: true });
+    return { ref: start, add: git(['worktree', 'add', '--detach', target, start], { cwd: root }) };
+  });
+  if (mb) fail(`merge-base 판별 실패: ${mb.err}`);
   if (add.code !== 0) fail(`pure 워크트리 생성 실패: ${add.err}`);
 
   console.log(JSON.stringify({

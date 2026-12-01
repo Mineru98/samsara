@@ -25,18 +25,21 @@
 | Test ID | Requirement | Phase | Expected | Actual | Status | Evidence | Remaining Risk |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T04 | 동일 Issue Worktree 중복 생성 방지 | 1C | 같은 이슈 8개 동시 요청이 모두 exit 0, 브랜치·워크트리·경로·생성 기록이 하나 | 같음 | passed | 통합 테스트 `T04 …` | - |
-| T05 (native) | 서로 다른 10개 Issue 의 병렬 Worktree 생성 | 1C | 10개 병렬 생성 → 병렬 커밋 → merge → 정리 10개와 새 생성 10개 동시. 모두 성공, 남은 Journal·lock 없음 | 파일 5회 실행 × 5라운드 = 25라운드 모두 통과 | passed | `.issue/263/evidence/after/parallel-runs.txt` | 다른 Git 공용 디렉터리 변경 지점(evidence-mirror 등)과 겹치는 경우는 #320 |
+| T05 (native) | 서로 다른 10개 Issue 의 병렬 Worktree 생성 | 1C | 10개 병렬 생성 → 병렬 커밋 → merge → 정리 10개와 새 생성 10개 동시. 모두 성공, 남은 Journal·lock 없음 | 파일 5회 실행 × 5라운드 = 25라운드 모두 통과 | passed | `.issue/263/evidence/after/parallel-runs.txt` | 다른 Git 공용 디렉터리 변경 지점과 겹치는 경우는 아래 #320 행 |
 | T05 (worktrunk) | 같은 시나리오를 `git.provider=worktrunk` 로 | 1C | 같음 | 실행하지 않음 | not-run | `# SKIP not-run: Worktrunk(wt) 없음` | `wt` 가 있는 환경에서 `SAMSARA_TEST_WT=<wt>` 로 다시 돌려야 한다 |
 | T06 | Worktree 생성 도중 Process 종료 및 복구 | 1B·1C | 다른 이슈는 끝나고, 종료된 이슈는 재실행이 수렴하거나 recovery-required(exit 7) 로 멈춘 뒤 `--recover` 로 수렴 | 브랜치 생성 뒤·add 뒤·메타데이터 전 종료는 exit 7 → `--recover` 로 수렴, 다른 이슈 7개는 exit 0 | passed | 통합 테스트 `T06·T07 …` | - |
 | T07 | Provider 부분 실행 실패 후 중복 생성 방지 | 1C | 부분 실행 뒤 재실행이 브랜치·워크트리를 하나만 남긴다 | 이슈 10개 모두 브랜치 하나, 워크트리 하나, 경로 하나 | passed | 통합 테스트 `T06·T07 …` | - |
 | T08 | Dirty Worktree 무단 삭제 차단 | 1C | 미커밋 변경이 있는 정리 대상은 `CLEANUP_APPROVAL_REQUIRED`(exit 3), 내용 그대로 | 같음 | passed | 통합 테스트 `T08·T33 …` | - |
 | T33 | 복구 중 다른 Agent 의 변경사항 보존 | 1B | 병렬 생성·정리 중 다른 에이전트 워크트리·메인 체크아웃·정리 대상의 수정·미추적 파일과 `git status` 가 그대로 | 같음 | passed | 통합 테스트 `T08·T33 …` | - |
 | T54 (통합) | Journal Partial Write 처리 | 1B | Journal 1~4번째 rename 직전 SIGKILL 뒤 재실행이 손상 없이 수렴 | 4개 모두 재실행 exit 0, 읽지 못한 레코드 없음 | passed | 통합 테스트 `T06·T07 …` (`journal-1`~`journal-4`) | 단위 검증은 `issue-journal.test.mjs` T54 |
+| R-29 나머지 (#320, T 번호 없음) | 생성·정리와 Git 공용 디렉터리를 바꾸는 나머지 명령의 동시 실행 | 1C | 정리 4·새 생성 6과 evidence-mirror --push 4(base 거부 시 폴백), sync-base 2, base-tree, preflight 시험 워크트리 3, pure-tree 2, issue-end context 2, branch-push 3, 원격 브랜치 삭제를 동시에. 모두 성공, 추적 ref·upstream 이 맞고 남은 임시 워크트리·브랜치·Journal·lock 없음. push 5종은 git-admin lock 밖 | 파일 5회 실행 × (5라운드 + push 확인 1) = 30건 모두 통과 | passed | `.issue/320/evidence/after/parallel-runs.txt` | issue-version 의 fetch·push 는 단발 릴리즈 흐름이라 남겼다 |
 | GIT-33 cleanup | cleanup 중간 Process 종료 후 재조정 (T 번호 없음) | 1C | 제거 전 종료는 재실행이 수렴, 제거 뒤·브랜치 삭제 전 종료는 `CLEANUP_RECOVERY_REQUIRED` → `--recover` 로 수렴. 커밋 손실 없음 | 같음 | passed | 통합 테스트 `cleanup 단계마다 …` | - |
 
 ### 수정 전 재현
 
 같은 테스트를 #263 변경 없이 `3f5a002` 에서 실행하면 10개 중 7개가 실패한다(`.issue/263/evidence/after/repro-without-fix.txt`). T05 다섯 라운드는 `could not lock config file .git/config`, T04 는 뒤 요청의 `경로가 이미 존재한다`, cleanup 은 재실행이 `CLEANUP_TARGET_INVALID` 로 멈추고 Journal 이 `running` 으로 남았다. T08·T33 은 경합 시점에 따라 실패하거나 통과한다. 원인과 조치는 [09 R-29](09-risk-register.md), [11 Lock 계약](11-adr.md) 이다.
+
+#320 의 테스트를 그 변경 없이(`ca60b1c`) 실행하면 5라운드 모두 실패한다(`.issue/320/evidence/before/repro-without-fix.txt`). 생성의 받아오기가 lock 밖 push·받아오기와 부딪혀 `cannot lock ref 'refs/remotes/origin/main'` 이나 기대 SHA 불일치로 실패하고, sync-base 의 pull 이 다른 받아오기가 덮어쓴 FETCH_HEAD 를 읽고, 동시에 돈 preflight 가 서로의 시험 워크트리를 지웠다. 고치는 중에 lock 밖 `git worktree list` 가 lock 안에서 만드는 중인 워크트리의 `commondir` 를 읽다 실패해 cleanup 이 `이 저장소에 등록된 워크트리가 아님` 으로 멈추는 경우도 잡았다(`readWorktreeList` 재시도).
 
 ### 전체 회귀 (T39 의 일부)
 

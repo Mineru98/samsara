@@ -84,6 +84,22 @@ export function repoIdentity(cwd = process.cwd()) {
   return fs.realpathSync(out);
 }
 
+/**
+ * `git worktree list --porcelain [...extra]` 를 git-admin 밖에서 읽는다. 결과는 { code, out, err } 다.
+ * 다른 프로세스가 lock 안에서 워크트리를 만들거나 지우는 순간에는 반쯤 쓴 `.git/worktrees/<x>/` 를 읽다가
+ * 명령 전체가 실패한다(`failed to read .git/worktrees/<x>/commondir`, #320 실측). 그 실패만 잠깐 뒤 다시 읽는다.
+ */
+export function readWorktreeList(cwd, extra = [], { timeout } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    const r = spawnSync('git', ['worktree', 'list', '--porcelain', ...extra], {
+      cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout,
+    });
+    const result = { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
+    if (result.code === 0 || attempt === 20 || !/worktrees\//.test(result.err)) return result;
+    sleep(50);
+  }
+}
+
 export function lockPath(key, opts = {}) {
   return resolveKey(key, opts).path;
 }

@@ -12,6 +12,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
+import { withLocks } from './issue-lock.mjs';
 
 const CHECKS = ['review', 'evidence', 'pr-head', 'merge-approval', 'ci', 'merge-preflight', 'auto-close-trigger'];
 
@@ -166,7 +167,32 @@ export function remoteBranchHead(cwd, branch, remote = 'origin') {
  */
 export function leasePush(cwd, branch, expectedSha, { remote = 'origin' } = {}) {
   const ref = `refs/heads/${branch}`;
-  return git(cwd, ['push', `--force-with-lease=${ref}:${expectedSha ?? ''}`, remote, `HEAD:${ref}`]);
+  return pushTracked(cwd, remote, [`--force-with-lease=${ref}:${expectedSha ?? ''}`, `HEAD:${ref}`], { [ref]: git(cwd, ['rev-parse', 'HEAD']).out });
+}
+
+/**
+ * remote 의 push URL 로 push 하고, 성공하면 원격 추적 ref 를 git-admin lock 안에서 맞춘다.
+ * 원격 이름으로 push 하면 git 이 lock 밖에서 추적 ref 를 바꿔 다른 프로세스의 fetch 와 `cannot lock ref` 로 부딪힌다(#320).
+ * 네트워크 push 는 lock 밖에서 한다. updates 는 { 'refs/heads/<b>': push 한 sha | null(삭제) } 이다.
+ * 추적 ref 는 기본 fetch refspec(refs/heads/* → refs/remotes/<remote>/*)일 때만, 앞으로만 움직인다.
+ * 먼저 push 한 프로세스가 lock 을 늦게 잡아도 뒤에 받아 온 값을 옛 커밋으로 되돌리지 않는다. 남은 차이는 다음 fetch 가 맞춘다.
+ */
+export function pushTracked(cwd, remote, args, updates) {
+  const url = git(cwd, ['remote', 'get-url', '--push', remote]);
+  if (url.code !== 0) return url;
+  const pushed = git(cwd, ['push', url.out, ...args]);
+  if (pushed.code !== 0) return pushed;
+  const specs = git(cwd, ['config', '--get-all', `remote.${remote}.fetch`]).out.split('\n');
+  if (!specs.some((spec) => spec.replace(/^\+/, '') === `refs/heads/*:refs/remotes/${remote}/*`)) return pushed;
+  withLocks([{ scope: 'git-admin' }], () => {
+    for (const [ref, sha] of Object.entries(updates)) {
+      const tracking = ref.replace(/^refs\/heads\//, `refs/remotes/${remote}/`);
+      const current = git(cwd, ['rev-parse', '--verify', '--quiet', tracking]).out;
+      if (!sha) git(cwd, ['update-ref', '-d', tracking]);
+      else if (!current || git(cwd, ['merge-base', '--is-ancestor', current, sha]).code === 0) git(cwd, ['update-ref', tracking, sha]);
+    }
+  }, { cwd, operation: 'push tracking refs' });
+  return pushed;
 }
 
 /**
@@ -181,7 +207,7 @@ export function pushBranch(cwd, { remote = 'origin' } = {}) {
   if (remoteSha && remoteSha !== localSha) {
     let relation = historyRelation(cwd, remoteSha, localSha);
     if (relation === 'unknown') {
-      git(cwd, ['fetch', '--quiet', remote, `refs/heads/${branch}`]);
+      withLocks([{ scope: 'git-admin' }], () => git(cwd, ['fetch', '--quiet', remote, `refs/heads/${branch}`]), { cwd, operation: 'branch-push fetch' });
       relation = historyRelation(cwd, remoteSha, localSha);
     }
     if (relation === 'rewritten' && historyRelation(cwd, localSha, remoteSha) === 'appended') {
@@ -209,8 +235,14 @@ export function pushBranch(cwd, { remote = 'origin' } = {}) {
       };
     }
   }
-  const p = git(cwd, ['push', '-u', remote, `refs/heads/${branch}:refs/heads/${branch}`]);
+  const ref = `refs/heads/${branch}`;
+  const p = pushTracked(cwd, remote, [`${ref}:${ref}`], { [ref]: localSha });
   if (p.code !== 0) return { pushed: false, branch, localSha, remoteSha, error: p.err || p.out };
+  // `push -u` 가 하던 upstream 기록이다. .git/config 쓰기라 lock 안에서 한다.
+  withLocks([{ scope: 'git-admin' }], () => {
+    git(cwd, ['config', `branch.${branch}.remote`, remote]);
+    git(cwd, ['config', `branch.${branch}.merge`, ref]);
+  }, { cwd, operation: 'branch-push upstream' });
   return { pushed: true, branch, localSha, remoteSha };
 }
 

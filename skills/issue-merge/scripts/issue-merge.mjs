@@ -47,7 +47,9 @@ import {
   cleanupPlan, cleanupProvider, cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr,
 } from './issue-merge-guard.mjs';
 import { isWithin, PROVIDER_NATIVE } from './worktree-provider.mjs';
-import { REWRITE_REVALIDATE, classifyCommits, historyRelation, revalidateFor } from './issue-history.mjs';
+import {
+  REWRITE_REVALIDATE, classifyCommits, historyRelation, pushTracked, revalidateFor,
+} from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, SchedulerError } from './issue-merge-scheduler.mjs';
 import { JournalError, listOperations, transition } from './issue-journal.mjs';
@@ -84,6 +86,11 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
           [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
 
   --base <branch>   기준 브랜치 고정`;
+
+/** Git 공용 디렉터리(워크트리 등록, fetch 가 훑는 ref)를 바꾸는 구간. 네트워크 push 는 넣지 않는다(#320). */
+function gitAdmin(root, operation, fn) {
+  return withLocks([{ scope: 'git-admin' }], fn, { cwd: root, operation });
+}
 
 function baseTreePath(root) {
   return path.join(root, WORKSPACE_DIR, 'merge', 'base');
@@ -219,26 +226,27 @@ function cmdBaseTree(args) {
   const target = baseTreePath(root);
 
   if (args.remove) {
-    git(['worktree', 'remove', '--force', target], { cwd: root });
+    gitAdmin(root, 'issue-merge base-tree', () => git(['worktree', 'remove', '--force', target], { cwd: root }));
     if (existsSync(target)) rmSync(target, { recursive: true, force: true });
     console.log(JSON.stringify({ removed: true, path: target }, null, 2));
     return;
   }
 
   const base = detectBase(root, 'origin', args.base);
-  git(['fetch', 'origin', base, '--prune'], { cwd: root });
-
-  if (existsSync(target)) {
+  const refreshed = existsSync(target);
+  const r = gitAdmin(root, 'issue-merge base-tree', () => {
+    git(['fetch', 'origin', base, '--prune'], { cwd: root });
     // 이미 있으면 최신 base 로 맞추기만 한다.
-    const r = git(['checkout', '--detach', `origin/${base}`], { cwd: target });
+    if (refreshed) return git(['checkout', '--detach', `origin/${base}`], { cwd: target });
+    mkdirSync(path.dirname(target), { recursive: true });
+    return git(['worktree', 'add', '--detach', target, `origin/${base}`], { cwd: root });
+  });
+  if (refreshed) {
     if (r.code !== 0) fail(`base 워크트리 갱신 실패: ${r.err}`);
     console.log(JSON.stringify({ path: target, created: false, base, refreshed: true }, null, 2));
     return;
   }
-
-  mkdirSync(path.dirname(target), { recursive: true });
-  const add = git(['worktree', 'add', '--detach', target, `origin/${base}`], { cwd: root });
-  if (add.code !== 0) fail(`base 워크트리 생성 실패: ${add.err}`);
+  if (r.code !== 0) fail(`base 워크트리 생성 실패: ${r.err}`);
   console.log(JSON.stringify({
     path: target, created: true, base,
     note: '통합 작업은 이 경로에서 수행하세요. 끝나면 base-tree --remove 로 정리합니다.',
@@ -296,7 +304,7 @@ function cmdPreflight(args) {
   const base = detectBase(root, 'origin', args.base);
   const onto = args.onto || `origin/${base}`;
 
-  git(['fetch', 'origin', base, '--prune'], { cwd: root });
+  gitAdmin(root, 'issue-merge preflight', () => git(['fetch', 'origin', base, '--prune'], { cwd: root }));
 
   const oid = {};
   for (const [name, ref] of [['onto', onto], ['branch', args.branch]]) {
@@ -358,26 +366,31 @@ function cmdPreflight(args) {
 /**
  * merge-tree 를 쓸 수 없을 때의 폴백.
  * 버리는 detached 워크트리에서 시험 merge 하고 즉시 되돌린다. base-tree 는 건드리지 않는다.
+ * 시험 경로가 하나라서 만들기부터 지우기까지 git-admin lock 안에서 한다. 동시에 돈 preflight 가 서로의 시험 워크트리를 지우지 않는다.
  */
 function preflightViaWorktree(root, onto, branch) {
   const probe = path.join(root, WORKSPACE_DIR, 'merge', '.preflight');
-  git(['worktree', 'remove', '--force', probe], { cwd: root });
-  if (existsSync(probe)) rmSync(probe, { recursive: true, force: true });
-
-  mkdirSync(path.dirname(probe), { recursive: true });
-  const add = git(['worktree', 'add', '--detach', probe, onto], { cwd: root });
-  if (add.code !== 0) fail(`시험 워크트리 생성 실패: ${add.err}`);
-
-  try {
-    const m = git(['merge', '--no-commit', '--no-ff', branch], { cwd: probe });
-    const conflicts = m.code === 0 ? [] : git(['diff', '--name-only', '--diff-filter=U'], { cwd: probe })
-      .out.split('\n').filter(Boolean).map((p) => ({ path: p, kind: conflictKind(p) }));
-    git(['merge', '--abort'], { cwd: probe });
-    return { clean: m.code === 0, tree: null, conflicts, conflictCount: conflicts.length };
-  } finally {
+  const outcome = gitAdmin(root, 'issue-merge preflight', () => {
     git(['worktree', 'remove', '--force', probe], { cwd: root });
     if (existsSync(probe)) rmSync(probe, { recursive: true, force: true });
-  }
+
+    mkdirSync(path.dirname(probe), { recursive: true });
+    const add = git(['worktree', 'add', '--detach', probe, onto], { cwd: root });
+    if (add.code !== 0) return { error: add.err };
+
+    try {
+      const m = git(['merge', '--no-commit', '--no-ff', branch], { cwd: probe });
+      const conflicts = m.code === 0 ? [] : git(['diff', '--name-only', '--diff-filter=U'], { cwd: probe })
+        .out.split('\n').filter(Boolean).map((p) => ({ path: p, kind: conflictKind(p) }));
+      git(['merge', '--abort'], { cwd: probe });
+      return { clean: m.code === 0, tree: null, conflicts, conflictCount: conflicts.length };
+    } finally {
+      git(['worktree', 'remove', '--force', probe], { cwd: root });
+      if (existsSync(probe)) rmSync(probe, { recursive: true, force: true });
+    }
+  });
+  if (outcome.error !== undefined) fail(`시험 워크트리 생성 실패: ${outcome.error}`);
+  return outcome;
 }
 
 // 뒤로 갈수록 위험하다. 보고 전체의 classification 은 항목 중 가장 뒤에 있는 값이다.
@@ -570,7 +583,7 @@ function cmdResolve(args) {
     process.exit(1);
   }
 
-  git(['fetch', 'origin', base, '--prune'], { cwd: wt });
+  gitAdmin(wt, 'issue-merge resolve', () => git(['fetch', 'origin', base, '--prune'], { cwd: wt }));
   // zdiff3 는 마커에 공통 조상을 함께 찍는다. 조상이 없으면 어느 쪽이 무엇을 바꿨는지 알 수 없다.
   const m = git(['-c', 'merge.conflictStyle=zdiff3', 'merge', '--no-edit', `origin/${base}`], { cwd: wt });
   if (m.code === 0) {
@@ -622,8 +635,8 @@ function continuePush(root, wt, branch) {
   }, () => (matches(conflictPushState(wt))(approval.target) === true ? null : { holdCode: 'CONFLICT_PUSH_APPROVAL_REQUIRED' }), () => {
     const error = commitResolution(wt);
     if (error) return { status: 'failed', update: { errorCode: 'COMMIT_FAILED', errorSummary: error }, result: { error } };
-    const p = git(['push', 'origin', `HEAD:refs/heads/${branch}`], { cwd: wt });
     const head = git(['rev-parse', 'HEAD'], { cwd: wt }).out;
+    const p = pushTracked(wt, 'origin', [`HEAD:refs/heads/${branch}`], { [`refs/heads/${branch}`]: head });
     const remote = git(['ls-remote', 'origin', `refs/heads/${branch}`], { cwd: wt }).out.split(/\s/)[0] || null;
     if (p.code === 0 && remote === head) return { status: 'completed', update: { headAfter: head }, result: { pushed: true } };
     if (p.code !== 0 && remote !== head) return { status: 'failed', update: { errorCode: 'PUSH_FAILED', errorSummary: p.err || p.out }, result: { pushed: false, reason: p.err || p.out } };
@@ -712,7 +725,7 @@ function reportMergeFailure(pr, method, reason, head) {
 function headHistory(root, branch, expectedHead, currentHead, baseRef) {
   let history = historyRelation(root, expectedHead, currentHead);
   if (history === 'unknown') {
-    git(['fetch', '--quiet', 'origin', `refs/heads/${branch}`], { cwd: root });
+    gitAdmin(root, 'issue-merge merge', () => git(['fetch', '--quiet', 'origin', `refs/heads/${branch}`], { cwd: root }));
     history = historyRelation(root, expectedHead, currentHead);
   }
   if (history !== 'appended') return { history, revalidate: [...REWRITE_REVALIDATE] };
@@ -1182,11 +1195,11 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
   const issue = branch ? inferIssue(branch) : null;
   let branchDeleted = false;
   if (removed && branch && !branch.startsWith('evidence/issue-')) {
-    const local = withLocks([{ scope: 'git-admin' }], () => {
+    const local = gitAdmin(root, 'issue-merge cleanup', () => {
       const reason = cleanupBranchMismatch(root, branch, expectedHeadSha);
       if (reason) return { reason };
       return { deleted: git(['branch', '-d', '--', branch], { cwd: root }).code === 0 };
-    }, { cwd: root, operation: 'issue-merge cleanup' });
+    });
     if (local.reason) return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', reason: local.reason };
     branchDeleted = local.deleted;
   }
@@ -1204,7 +1217,7 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
     } else if (remote.blockers.length) {
       remoteBranchReason = remote.blockers.join(', ');
     } else {
-      const push = git(['push', `--force-with-lease=refs/heads/${branch}:${remote.remoteHead}`, 'origin', '--delete', branch], { cwd: root });
+      const push = pushTracked(root, 'origin', [`--force-with-lease=refs/heads/${branch}:${remote.remoteHead}`, '--delete', branch], { [`refs/heads/${branch}`]: null });
       remoteBranchDeleted = push.code === 0;
       remoteBranchReason = remoteBranchDeleted ? null : `원격 삭제 실패: ${push.err || push.out}`;
     }

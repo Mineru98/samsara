@@ -810,7 +810,9 @@ function cmdBase(root, opts) {
   }
   if ('set' in opts) {
     const branch = branchArg('--set', opts.set);
-    if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
+    if (!remoteBranchExists(root, remote, branch)) {
+      withLocks([{ scope: 'git-admin' }], () => git(['fetch', remote, branch], { cwd: root }), { cwd: root, operation: 'issue-start base' });
+    }
     if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
     updateSettingsOnce(projectSettingsPath(root), { git: { baseBranch: branch } }, () => {
       const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });
