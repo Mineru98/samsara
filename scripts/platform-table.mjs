@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+/**
+ * platform-table.mjs — README `플랫폼별 설치·실행 확인 결과` 표의 저장소 검사 행을 실측으로 다시 쓴다 (#220).
+ *
+ *   node scripts/platform-table.mjs           HEAD 에서 전체 `*.test.mjs` 와 verify-distribution 을 돌려 행을 다시 쓴다
+ *   node scripts/platform-table.mjs --check   테스트를 돌리지 않고 행의 파일 수·기준 커밋이 HEAD 와 맞는지만 본다
+ *
+ * 테스트는 저장소 밖 임시 TMPDIR 에서 돌리고 끝나면 지운다. 기준 커밋과 HEAD 의 차이는 README.md·.issue/ 밖에 없어야 한다.
+ * 테스트·배포 검사에 실패가 있거나 --check 가 어긋나면 exit 1.
+ */
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const ROW = /^\| [^|\n]+ · 저장소 검사 \|.*$/m;
+const OUTSIDE_DOCS = ['--', '.', ':(exclude)README.md', ':(exclude).issue'];
+
+const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+const testFiles = (root) => git(root, 'ls-files', '*.test.mjs').split('\n').filter(Boolean);
+
+function measure(root) {
+  const files = testFiles(root);
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'platform-table-'));
+  if (realpathSync(tmp).startsWith(realpathSync(root) + path.sep)) throw new Error(`TMPDIR 이 저장소 안이다: ${tmp}`);
+  try {
+    const env = { ...process.env, TMPDIR: tmp };
+    const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 28 });
+    const total = (name) => Number(run.stdout.match(new RegExp(`^# ${name} (\\d+)$`, 'm'))?.[1] ?? NaN);
+    const skipReasons = new Map();
+    for (const [, reason] of run.stdout.matchAll(/^\s*ok \d+ - .* # SKIP (.*)$/gm)) {
+      const key = reason.replace(/^not-run: /, '').split('. ')[0];
+      skipReasons.set(key, (skipReasons.get(key) ?? 0) + 1);
+    }
+    const dist = JSON.parse(spawnSync(process.execPath, ['scripts/verify-distribution.mjs', '--json'], { cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 26 }).stdout);
+    const by = (s) => dist.results.filter((r) => r.status === s);
+    return {
+      sha: git(root, 'rev-parse', '--short=7', 'HEAD'),
+      files: files.length, tests: total('tests'), pass: total('pass'), fail: total('fail'), skipped: total('skipped'), skipReasons,
+      dist: { pass: by('pass').length, fail: by('fail').length, notRun: by('not-run').length, notRunT: [...new Set(by('not-run').flatMap((r) => r.t))] },
+    };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function renderRow(m) {
+  const ok = m.fail === 0 && m.dist.fail === 0;
+  const reasons = [...m.skipReasons].map(([r, n]) => `${r} ${n}건`).join(', ');
+  return `| ${os.type()} ${os.machine()} · 저장소 검사 | ${ok ? '확인' : '실패'} | 기준 커밋 \`${m.sha}\`. 전체 \`*.test.mjs\` ${m.files}개 파일 ${m.tests}건 중 ${m.pass} 통과, 실패 ${m.fail}, skip ${m.skipped}. `
+    + `\`node scripts/verify-distribution.mjs\` 는 pass ${m.dist.pass}, fail ${m.dist.fail}, not-run ${m.dist.notRun}${m.dist.notRunT.length ? `(${m.dist.notRunT.join(' ')})` : ''}.`
+    + `${reasons ? ` skip 사유는 ${reasons}` : ''} |`;
+}
+
+function check(root, readme) {
+  const row = readme.match(ROW)?.[0];
+  if (!row) return ['README 에 저장소 검사 행이 없다'];
+  const sha = row.match(/기준 커밋 `([0-9a-f]{7,40})`/)?.[1];
+  const files = Number(row.match(/`\*\.test\.mjs` (\d+)개 파일/)?.[1]);
+  const problems = [];
+  const head = testFiles(root).length;
+  if (files !== head) problems.push(`테스트 파일 수가 다르다: README ${files}, HEAD ${head}`);
+  if (!sha) problems.push('기준 커밋이 없다');
+  else if (spawnSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: root }).status !== 0) problems.push(`기준 커밋 ${sha} 를 찾지 못했다`);
+  else if (spawnSync('git', ['diff', '--quiet', sha, 'HEAD', ...OUTSIDE_DOCS], { cwd: root }).status !== 0) problems.push(`기준 커밋 ${sha} 와 HEAD 의 차이가 README.md·.issue/ 밖에 있다. 다시 측정한다`);
+  return problems;
+}
+
+const root = git(process.cwd(), 'rev-parse', '--show-toplevel');
+const readmePath = path.join(root, 'README.md');
+const readme = readFileSync(readmePath, 'utf8');
+
+if (process.argv.includes('--check')) {
+  const problems = check(root, readme);
+  console.log(problems.length ? problems.map((p) => `✗ ${p}`).join('\n') : `✓ ${readme.match(ROW)[0]}`);
+  process.exit(problems.length ? 1 : 0);
+}
+
+if (!ROW.test(readme)) throw new Error('README 에 저장소 검사 행이 없다');
+const dirty = git(root, 'status', '--porcelain', ...OUTSIDE_DOCS);
+if (dirty) {
+  console.error(`커밋하지 않은 변경이 있어 HEAD 를 잴 수 없다:\n${dirty}`);
+  process.exit(1);
+}
+const m = measure(root);
+const row = renderRow(m);
+writeFileSync(readmePath, readme.replace(ROW, row));
+console.log(row);
+process.exit(row.includes('| 확인 |') ? 0 : 1);

@@ -179,6 +179,8 @@ node ../issue-merge/scripts/issue-merge.mjs schedule --base <작업 기준 브�
   --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>   # 이 스킬 폴더 기준
 ```
 
+0.3.x 의 `python3 scripts/merge-candidates.py` 는 없어졌다. 같은 옵션(`--base`·`--live`·`--owned`·`--merging`)으로 위 `schedule` 을 쓰고, 상태를 남기지 않고 판정만 보려면 `node ../issue-merge/scripts/issue-merge.mjs candidates` 를 쓴다.
+
 gh 조회가 실패하면 exit 2 로 끝난다. "후보 없음" 으로 보지 않는다. 잠시 뒤 다시 돌리고, 계속 실패하면 사용자에게 알린다.
 
 `--base` 는 저장소 설정이 아니라 실제 작업 기준 브랜치다(예: 저장소 설정값은 `main` 인데 이번 배치는 `dev/<버전>-alpha` 에서 작업하면 `dev/<버전>-alpha`).

@@ -63,7 +63,7 @@
 
 ## 설치 (Installation)
 
-`samsara`는 하나의 저장소(`Mineru98/samsara`)로 배포되며, Claude Code · Codex · Grok Build 세 가지 CLI 모두 같은 방식(마켓플레이스 등록 → 플러그인 설치)으로 설치할 수 있습니다.
+`samsara`는 하나의 저장소(`Mineru98/samsara`)로 배포됩니다. Claude Code · Codex 는 마켓플레이스를 등록한 뒤 플러그인을 설치하고, Grok Build 는 저장소에서 플러그인을 바로 설치합니다.
 
 ### Claude Code
 
@@ -111,14 +111,13 @@ codex plugin add samsara@samsara
 <summary>Grok Build(xAI)에서 설치하기</summary>
 
 ```bash
-# 1. samsara 저장소를 마켓플레이스로 등록합니다.
-grok plugin marketplace add Mineru98/samsara
-
-# 2. samsara 플러그인을 설치합니다. (--trust는 플러그인의 코드 실행·리소스 접근을 허용하는 필수 플래그입니다)
+# samsara 저장소에서 플러그인을 바로 설치합니다. (--trust는 플러그인의 hook 실행을 허용합니다)
 grok plugin install Mineru98/samsara --trust
 ```
 
-> Grok Build는 플러그인 마켓플레이스 기능이 비교적 최근에 도입되어 CLI 버전에 따라 세부 옵션이 달라질 수 있습니다. 위 명령이 동작하지 않으면 `grok plugin --help`로 최신 문법을 확인해 주세요.
+업데이트는 `grok plugin update samsara` 입니다. 특정 버전은 `Mineru98/samsara@v0.4.0` 처럼 `@<태그>` 를 붙여 설치합니다. 이렇게 설치하면 그 태그에 고정되어 `update` 가 건너뜁니다.
+
+> `grok plugin marketplace add Mineru98/samsara` 는 쓰지 않습니다. Grok Build 1.0.97 의 마켓플레이스는 저장소 루트를 가리키는 플러그인 경로(`./`)를 받지 않아 "No installable plugins found" 로 실패합니다. samsara 는 저장소 루트가 곧 플러그인입니다.
 
 </details>
 
@@ -246,7 +245,7 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 
 ### 플랫폼별 설치·실행 확인 결과
 
-0.4.0(`main` `a31c2c8`)을 실제로 설치하고 실행한 결과만 적습니다. 실행하지 않은 것은 미확인으로 남깁니다.
+실제로 설치하고 실행한 결과만 적습니다. 실행하지 않은 것은 미확인으로 남깁니다. Claude Code·Codex 설치 실험은 0.4.0(`main` `a31c2c8`) 사본으로 했습니다. 저장소 검사 행은 `node scripts/platform-table.mjs` 가 행에 적힌 기준 커밋에서 잰 값으로 다시 쓰고, `--check` 로 그 커밋과 지금 코드가 같은지 확인합니다.
 
 | 플랫폼 | 결과 | 확인한 내용 |
 | --- | --- | --- |
@@ -255,7 +254,8 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 | Linux aarch64 · 저장소 검사 | 확인 | 전체 `*.test.mjs` 54개 파일 876건 중 865 통과, 실패 0, skip 11. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 은 실제 `wt` 가 없어 돌지 않은 Worktrunk 테스트 10건과 `pwsh` 가 없어 돌지 않은 PowerShell 폴백 테스트 1건 |
 | 실제 세션 안의 hook 실행 · Codex hook 신뢰(`/hooks`) | 미확인 | 로그인된 대화형 세션이 필요해 자동 실험에 넣지 못함. hook 명령은 위처럼 직접 실행함 |
 | GitHub 원본 마켓플레이스(`Mineru98/samsara`) | 미확인 | 0.4.0 이 아직 릴리즈 전이라 로컬 사본으로 대신함 |
-| Grok Build | 미확인 | 이 기계에 Grok CLI 가 없음 |
+| Linux aarch64 · Grok Build 1.0.97 | 확인 | 빈 `HOME` 에서 위 설치 명령으로 GitHub 원본 설치, `plugin list`·`details`. 로컬 git 사본으로 0.3.14 설치 뒤 `grok plugin update samsara` 로 0.3.15 갱신. `marketplace add` 가 저장소 루트 플러그인을 받지 않는 것도 확인 |
+| Grok Build 세션 안의 hook 실행 | 미확인 | 로그인된 세션이 필요함 |
 | macOS · Windows | 미확인 | 실행 환경이 없음. lock 의 자식 프로세스 확인은 Linux 에서만 하고, 그 밖에서는 소유자가 끝난 lock 을 `unknown` 으로 보류하도록 설계됨 |
 
 환경은 Ubuntu 24.04.5 LTS(`/etc/os-release`), Node.js v24.22.1, Git 2.43.0 입니다. 실험 스크립트와 로그는 이슈 #220 의 증거(`.issue/220/evidence/after/`)에 있고, 테스트 상태는 [16. T01~T70 보고서](docs/architecture/0.4.0/16-test-status-report.md) 의 T40 행에 있습니다.

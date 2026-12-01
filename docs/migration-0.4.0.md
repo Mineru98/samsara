@@ -24,7 +24,13 @@ codex plugin add samsara@samsara
 
 Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 업데이트한 뒤 세션에서 `/hooks` 로 `hooks/check-cli.sh` 를 검토하고 신뢰합니다.
 
-Grok Build 는 `--trust` 로 설치한 플러그인의 hook 만 실행합니다. Grok 에서의 업데이트 절차는 이 기계에 Grok 이 없어 확인하지 못했습니다. `grok plugin --help` 로 확인합니다.
+Grok Build 는 저장소에서 바로 설치한 플러그인을 갱신합니다. Grok 1.0.97 에서 0.3.14 로 설치한 사본이 이 명령으로 0.3.15 가 되는 것을 확인했습니다.
+
+```bash
+grok plugin update samsara
+```
+
+Grok Build 는 `--trust` 로 설치한 플러그인의 hook 만 실행합니다.
 
 ## 그대로인 것
 
@@ -57,6 +63,16 @@ Grok Build 는 `--trust` 로 설치한 플러그인의 hook 만 실행합니다.
 **원격 브랜치 이력 보호.** `branch-push` 는 원격 브랜치가 로컬 HEAD 의 조상일 때만 force 없이 push 합니다. 아니면 push 하지 않고 exit 3 으로 멈춥니다. 원격 이력이 다시 쓰였으면 `REMOTE_HISTORY_REWRITE`, 원격이 앞서 있으면 `REMOTE_AHEAD`, 관계를 판정하지 못하면 `REMOTE_HISTORY_UNVERIFIED` 입니다. 스크립트가 force push 를 하지 않습니다.
 
 **ontology guard.** 검증기가 `ajv` 없이 동작합니다. 0.3.15 에서는 `ajv` 가 없는 설치본에서 guard 가 꺼진 채 통과했습니다. 스킬 폴더만 따로 복사해 설치한 경우에는 guard 가 막힙니다. 이때는 `ISSUE_ONTOLOGY_ROOT` 환경변수로 플러그인의 `tools/issue-ontology` 폴더를 가리킵니다.
+
+**herdr-orch merge 후보 판정.** `skills/herdr-orch/scripts/merge-candidates.py` 가 없어졌습니다. 옛 경로를 실행하면 Python 의 `can't open file` 만 나옵니다. 같은 판정은 `issue-merge` 로 옮겨졌고 옵션은 그대로입니다. 읽기만 하는 판정은 `candidates`, 판정과 진행 상태를 `<git-common-dir>/samsara/scheduler/` 에 남기는 판정은 `schedule` 입니다. herdr-orch 는 `schedule` 을 씁니다.
+
+```bash
+# 0.3.x
+python3 skills/herdr-orch/scripts/merge-candidates.py --base <b> --live <N>... --owned <N>... [--merging]
+# 0.4.0
+node skills/issue-merge/scripts/issue-merge.mjs candidates --base <b> --live <N>... --owned <N>... [--merging]
+node skills/issue-merge/scripts/issue-merge.mjs schedule --base <b> --live <N>... --owned <N>... [--merging]
+```
 
 **lock 경로 검사.** `<git-common-dir>/samsara/` 나 그 아래 `locks/` 가 symlink 면 `LOCK_UNSAFE_PATH` 로 멈춥니다.
 
@@ -167,4 +183,4 @@ codex plugin add samsara@samsara
 - 결과: 확인 항목 58개가 모두 통과했습니다.
 - 원본: 이슈 #220 증거의 `after/migration/run.sh`, `after/migration/fake-gh.sh`, 실행 로그 `after/migration/run.log`.
 
-Grok Build, macOS, Windows 에서는 확인하지 못했습니다. 이 기계에 Grok CLI 가 없고 macOS·Windows 실행 환경도 없습니다.
+Grok Build 1.0.97 에서는 빈 `HOME` 에 README 의 설치 명령과 위 업데이트 명령을 실행해 확인했습니다. 0.3.x → 0.4.0 업데이트 흐름과 실제 세션 안의 hook 실행은 확인하지 못했습니다. macOS·Windows 는 실행 환경이 없어 확인하지 못했습니다.
