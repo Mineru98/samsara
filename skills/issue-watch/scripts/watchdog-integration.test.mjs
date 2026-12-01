@@ -30,16 +30,23 @@ const out = (o) => { process.stdout.write(JSON.stringify({ result: o }) + '\\n')
 const find = (s, t) => s.agents.find((x) => x.name === t || x.pane_id === t);
 const cmd = a[0] + ' ' + a[1];
 if (cmd === 'agent list') { if (fs.existsSync(path.join(F, 'fail-agent-list'))) process.exit(1); out({ agents: locked((s) => s.agents) }); }
-if (cmd === 'agent get') { const g = locked((s) => find(s, a[2])); if (!g) process.exit(1); out({ agent: g }); }
+const fail = (code) => { process.stdout.write(JSON.stringify({ error: { code, message: code } }) + '\\n'); process.exit(1); };
+if (cmd === 'agent get') {
+  if (fs.existsSync(path.join(F, 'fail-agent-get'))) { process.stderr.write('connection refused\\n'); process.exit(1); }
+  const g = locked((s) => find(s, a[2])); if (!g) fail('agent_not_found'); out({ agent: g });
+}
 if (cmd === 'agent rename') {
-  const ok = locked((s) => {
-    const g = find(s, a[2]); if (!g) return false;
-    if (a[3] === '--clear') { g.name = null; return true; }
-    if (s.agents.some((x) => x !== g && x.name === a[3])) return false;
-    g.name = a[3]; return true;
+  const why = locked((s) => {
+    const g = find(s, a[2]); if (!g) return 'agent_not_found';
+    if ((s.pending ?? 0) > 0 && a[3] !== '--clear') { s.pending -= 1; return 'agent_launch_pending'; }
+    if (s.takenOnRename && a[3] !== '--clear') return 'agent_name_taken';
+    if (a[3] === '--clear') { g.name = null; return null; }
+    if (s.agents.some((x) => x !== g && x.name === a[3])) return 'agent_name_taken';
+    g.name = a[3]; return null;
   });
-  log('RENAME ' + a[2] + ' ' + a[3] + ' ' + (ok ? 'ok' : 'FAILED'));
-  process.exit(ok ? 0 : 1);
+  log('RENAME ' + a[2] + ' ' + a[3] + ' ' + (why ?? 'ok'));
+  if (why) fail(why);
+  process.exit(0);
 }
 if (cmd === 'agent prompt') {
   const s = locked((x) => x);
@@ -56,6 +63,7 @@ if (cmd === 'tab create') {
   log('TAB_CREATE ' + label);
   out({ tab: { tab_id: 't' + id }, root_pane: { pane_id: 'p' + id } });
 }
+if (cmd === 'tab close') { log('TAB_CLOSE ' + a[2]); process.exit(0); }
 if (cmd === 'pane run') {
   locked((s) => { s.agents.push({ name: null, pane_id: a[2], tab_id: 't' + a[2].slice(1), workspace_id: 'w9', agent_status: 'idle' }); });
   process.exit(0);
@@ -68,9 +76,11 @@ const fs = require('fs'), path = require('path');
 const F = process.env.FIX, a = process.argv.slice(2);
 const facts = JSON.parse(fs.readFileSync(path.join(F, 'gh.json'), 'utf8'));
 const field = a.includes('--json') ? a[a.indexOf('--json') + 1] : '';
+fs.appendFileSync(path.join(F, 'gh.calls'), a.join(' ') + '\\n');
 const say = (s) => { process.stdout.write(s + '\\n'); process.exit(0); };
 const cmd = a[0] + ' ' + a[1];
-if (cmd === 'issue list') say(facts.label.map((n) => n + ':' + facts.issues[n].state).join('\\n'));
+const closing = (it) => (it.labels ?? []).includes('status:close');
+if (cmd === 'issue list') say(facts.label.flatMap((n) => [n + ':' + facts.issues[n].state, ...(closing(facts.issues[n]) ? [n + ':closing'] : [])]).join('\\n'));
 if (cmd === 'issue view') {
   const n = a[2], it = facts.issues[n];
   if (!it) { process.stderr.write('GraphQL: Could not resolve to an issue or pull request with the number of ' + n + '.\\n'); process.exit(1); }
@@ -78,6 +88,7 @@ if (cmd === 'issue view') {
   const labels = it.labels ?? [];
   if (field === 'body') { if (it.bodyFails) process.exit(1); say(it.body ?? ''); }
   if (field === 'state') say(it.state);
+  if (field === 'state,labels') say(it.state + (closing(it) ? ':closing' : ''));
   if (field === 'state,labels,url') say([it.state, 'https://github.com/o/r/' + (it.pull ? 'pull/' : 'issues/') + n, ...labels].join('\\t'));
   if (it.bodyFails) process.exit(1);
   say(JSON.stringify({ number: Number(n), state: it.state, body: it.body ?? '', labels: labels.map((name) => ({ name })), url: 'https://github.com/o/r/' + (it.pull ? 'pull/' : 'issues/') + n }));
@@ -92,7 +103,7 @@ function git(cwd, ...args) {
 }
 
 /** 임시 저장소(bare origin) + 가짜 herdr·gh. */
-function setup(t, { agents = [], stuck = [], issues = { 850: { state: 'OPEN' } }, label = [850], release = null } = {}) {
+function setup(t, { agents = [], stuck = [], pending = 0, takenOnRename = false, issues = { 850: { state: 'OPEN' } }, label = [850], release = null } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'watchdog-0400-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = path.join(dir, 'bin');
@@ -107,7 +118,7 @@ function setup(t, { agents = [], stuck = [], issues = { 850: { state: 'OPEN' } }
   git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', path.join(dir, 'origin.git'));
   git(repo, 'push', '-q', 'origin', 'main');
-  writeFileSync(path.join(dir, 'herdr.json'), JSON.stringify({ agents, tabs: [], stuck }));
+  writeFileSync(path.join(dir, 'herdr.json'), JSON.stringify({ agents, tabs: [], stuck, pending, takenOnRename }));
   writeFileSync(path.join(dir, 'gh.json'), JSON.stringify({ issues, label, release }));
   const env = { ...process.env, FIX: dir, PATH: `${bin}:${process.env.PATH}` };
   for (const key of ['HERDR_WORKSPACE_ID', 'HERDR_PANE_ID', 'SAMSARA_LOCK_OWNERS']) delete env[key];
@@ -191,11 +202,12 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
     853: { state: 'OPEN', labels: ['status:close'], body: '' },
     854: { state: 'OPEN', body: section('선행 이슈', [851]) },
     855: { state: 'OPEN', body: section('선행 이슈', [880]) },
+    856: { state: 'OPEN', labels: ['status:close'], body: section('선행 이슈', [860]) },
     880: { state: 'CLOSED', pull: true },
     860: { state: 'OPEN', body: '' },
     870: { state: 'OPEN', bodyFails: true },
   };
-  const label = [850, 851, 853, 854, 855, 860, 870];
+  const label = [850, 851, 853, 854, 855, 856, 860, 870];
   const ctx = setup(t, { agents: [agent('orch-1')], issues, label });
   assert.equal(await watch(ctx, ['--rounds', '1']), 0);
   const s = ctx.status();
@@ -210,6 +222,12 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
   assert.deepEqual(deps.blocked.map((b) => b.number), [851, 854, 855]);
   assert.match(s, new RegExp(`^ {2}판정 못 함: ${fmt(deps.unknown)} \\(본문 조회 실패\\)$`, 'm'));
   assert.match(s, /^조회 오류: 이슈 #870 본문 — /m);
+  const judged = new Set([...deps.ready, ...deps.unknown, ...deps.blocked.map((b) => b.number)]);
+  assert.deepEqual(label.filter((n) => !judged.has(n)), [853, 856], 'deps 는 status:close 이슈를 끝난 것으로 본다');
+  assert.match(s, /^ {2}끝남\(닫는 중\): #853 #856 \(status:close, deps 판정\)$/m);
+  assert.match(s, /^\[미해결 이슈\].*\n {2}#850 #851 #853 #854 #855 #856 #860 #870$/m, '닫히기 전에는 미해결로 남아 완료를 막는다');
+  const views = readFileSync(path.join(ctx.dir, 'gh.calls'), 'utf8').split('\n').filter((l) => /^issue view \d+ --json state,labels /.test(l));
+  assert.deepEqual(views, [], '배치 이슈 라벨은 목록 조회 응답에서 받는다(추가 조회 없음)');
 });
 
 test('선행 이슈 상태를 읽지 못하면 조회 오류로 남기고 그 이슈를 착수 가능으로 세지 않는다', async (t) => {
@@ -289,4 +307,33 @@ test('교체 모드는 lock 안에서 오케스트레이터를 다시 보고, �
   const stuck = setup(t, { agents: [agent('orch-1', { pane_id: 'p1', agent_status: 'idle' })] });
   assert.equal(spawnMode(stuck, 'p1').status, 0, '대조군: 교체 대상 세션이 그대로 idle 이면 띄운다');
   assert.equal(replacements(stuck), 1);
+});
+
+test('교체 모드의 lock 안 재확인에서 herdr 조회가 실패하면 없음으로 보지 않고 이번 회차는 만들지 않는다', (t) => {
+  const ctx = setup(t, { agents: [] });
+  writeFileSync(path.join(ctx.dir, 'fail-agent-get'), '');
+  const r = spawnSync('bash', [SCRIPT, ...args(ctx)], { env: { ...ctx.env, WATCHDOG_SPAWN_REASON: '오케스트레이터 없음', WATCHDOG_STALE_PANE: '' }, encoding: 'utf8' });
+  assert.equal(r.status, 4);
+  assert.equal(replacements(ctx), 0);
+  assert.match(ctx.log(), /교체 보류 — orch-1 를 다시 조회하지 못했다\(exit 1\)\. 이번 회차는 만들지 않는다/);
+
+  rmSync(path.join(ctx.dir, 'fail-agent-get'));
+  const ok = spawnSync('bash', [SCRIPT, ...args(ctx)], { env: { ...ctx.env, WATCHDOG_SPAWN_REASON: '오케스트레이터 없음', WATCHDOG_STALE_PANE: '' }, encoding: 'utf8' });
+  assert.equal(ok.status, 0, '대조군: agent_not_found 면 없음으로 보고 띄운다');
+  assert.equal(replacements(ctx), 1);
+});
+
+test('새 세션이 아직 기동 중이라 이름을 거부하면 기다렸다가 붙이고, 다른 세션이 이름을 쓰면 tab 을 닫고 프롬프트를 보내지 않는다', (t) => {
+  const spawnMode = (ctx) => spawnSync('bash', [SCRIPT, ...args(ctx)], { env: { ...ctx.env, WATCHDOG_SPAWN_REASON: '오케스트레이터 없음', WATCHDOG_STALE_PANE: '' }, encoding: 'utf8' });
+  const slow = setup(t, { agents: [], pending: 2 });
+  assert.equal(spawnMode(slow).status, 0);
+  assert.equal(slow.herdr().agents.filter((a) => a.name === 'orch-1').length, 1);
+  assert.equal((slow.herdrLog().match(/^RENAME \S+ orch-1 agent_launch_pending$/gm) ?? []).length, 2);
+  assert.match(slow.herdrLog(), /^PROMPT \S+ \/samsara:herdr-orch /m);
+
+  const taken = setup(t, { agents: [], takenOnRename: true });
+  assert.equal(spawnMode(taken).status, 4);
+  assert.doesNotMatch(taken.herdrLog(), /^PROMPT /m, '이름 없는 세션에 진행 프롬프트를 보내지 않는다');
+  assert.match(taken.herdrLog(), /^TAB_CLOSE t\d+$/m, '만든 tab 을 닫는다');
+  assert.match(taken.log(), /교체 취소 — 새 세션\(\S+\)에 이름을 붙이지 못했다\(orch-1 를 다른 세션이 쓰는 중\)\. 만든 tab 을 닫는다/);
 });

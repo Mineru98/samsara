@@ -174,17 +174,21 @@ for a in json.load(sys.stdin)["result"]["agents"]:
 }
 
 # ── 2) 배치 이슈 — 버전 라벨 + 추적 목록(--issues · issues.txt, 라벨이 바뀌어도 빠지지 않게) ─────
+# status:close 라벨은 같은 응답에서 함께 받아 `<번호>:closing` 줄로 남긴다. 끝났는지는 선행 게이트에서 deps 가 정한다.
 check_issues() {
   local lab n s tracked
-  lab=$(q gh issue list --label "$LABEL" --state all --limit 200 --json number,state --jq '.[]|"\(.number):\(.state)"') \
+  lab=$(q gh issue list --label "$LABEL" --state all --limit 200 --json number,state,labels \
+    --jq '.[]|"\(.number):\(.state)", (select(any(.labels[]; .name == "status:close"))|"\(.number):closing")') \
     || err+=("$LABEL 이슈 목록")
   tracked=$( { printf '%s\n' "${INITIAL[@]}"; [ -f "$TRACK" ] && tr -s ', #\t' '\n' <"$TRACK"; } | grep -E '^[0-9]+$' | sort -un)
   init_states=()
   for n in $tracked; do
-    s=$(timeout "$T" gh issue view "$n" --json state --jq .state 2>"$FACTS.gherr") \
+    s=$(timeout "$T" gh issue view "$n" --json state,labels --jq '.state + (if any(.labels[]; .name == "status:close") then ":closing" else "" end)' 2>"$FACTS.gherr") \
       || if grep -q 'Could not resolve to an issue' "$FACTS.gherr"; then s=MISSING; else err+=("이슈 #$n 상태"); s=ERR; fi
+    [ "${s%:closing}" = "$s" ] || { lab+=$'\n'"$n:closing"; s=${s%:closing}; }
     init_states+=("$n:$s")
   done
+  closing=$(grep -E '^[0-9]+:closing$' <<<"$lab" | cut -d: -f1 | sort -un | tr '\n' ' ')
   open_issues=$( { printf '%s\n' "${init_states[@]}"; echo "$lab"; } | grep -E ':(OPEN|ERR)$' | cut -d: -f1 | sort -un | tr '\n' ' ')
   open_issues=${open_issues% }
 }
@@ -207,6 +211,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
     body = facts.get(n, {}).get("issue", {}).get("body")
     if "/pull/" in url: facts[n] = {"notIssue": True}
     else: facts[n] = {"issue": {"number": int(n), "state": state, "url": url, "labels": [{"name": l} for l in labels if l], "body": body}}
+  elif kind == "closing" and "issue" in facts.get(n, {}): facts[n]["issue"]["labels"].append({"name": "status:close"})
   elif kind == "missing": facts[n] = {"missing": True}
   else: facts[n] = {"error": rest}
 json.dump(facts, open(sys.argv[2], "w", encoding="utf-8"))
@@ -219,21 +224,20 @@ json.dump(facts, open(sys.argv[2], "w", encoding="utf-8"))
 
 check_dependencies() {
   local n p body st out lines fetched=""
-  ready="" blocked="" unreadable=""
+  ready="" blocked="" unreadable="" finished=""
   [ -n "$open_issues" ] || return 0
   : > "$FACTS.tsv"
   for n in $open_issues; do
     if body=$(q gh issue view "$n" --json body --jq .body); then facts_row root "$n" "$(printf '%s' "$body" | base64 | tr -d '\n')"
     else err+=("이슈 #$n 본문"); facts_row error "$n" "본문 조회 실패"; fi
+    [[ " $closing " == *" $n "* ]] && facts_row closing "$n" ""
   done
   out=$(run_deps) || { err+=("선행 이슈 판정"); return; }
-  # 상태를 읽을 번호: facts 에 없는 선행(unknown)과, 다른 미해결 이슈의 선행인 미해결 이슈(닫힘 대기·status:close 를 deps 와 같게 본다)
+  # 상태를 읽을 번호는 facts 에 없는 선행(unknown 중 미해결 목록 밖)이다. 미해결 이슈의 상태·라벨은 이미 받았다.
   for p in $(ROOTS="$open_issues" python3 -c '
 import json, os, sys
 d = json.load(sys.stdin); roots = set(map(int, os.environ["ROOTS"].split()))
-unknown = set(d["unknown"])
-waits = {p for b in d["blocked"] for p in b["waitingOn"] if p in roots} - unknown
-print(" ".join(map(str, sorted(unknown - roots | waits))))' <<<"$out"); do
+print(" ".join(map(str, sorted(set(d["unknown"]) - roots))))' <<<"$out"); do
     fetched=1
     if st=$(timeout "$T" gh issue view "$p" --json state,labels,url --jq '[.state, .url] + [.labels[].name] | join("\t")' 2>"$FACTS.gherr"); then facts_row state "$p" "$st"
     elif grep -q 'Could not resolve to an issue' "$FACTS.gherr"; then facts_row missing "$p" ""
@@ -245,10 +249,12 @@ import json, os, sys
 d = json.load(sys.stdin); roots = set(map(int, os.environ["ROOTS"].split()))
 print(" ".join("#%d" % n for n in d["ready"] if n in roots))
 print(" ".join("#%d" % n for n in d["unknown"] if n in roots))
+judged = set(d["ready"]) | set(d["unknown"]) | set(d["missing"]) | set(d["notIssue"]) | {b["number"] for b in d["blocked"]}
+print(" ".join("#%d" % n for n in sorted(roots - judged)))
 for b in d["blocked"]:
   if b["number"] in roots: print("#%d ← %s" % (b["number"], " ".join("#%d" % p for p in b["waitingOn"])))
 ' <<<"$out") || { err+=("선행 이슈 판정"); return; }
-  { read -r ready; read -r unreadable; blocked=$(cat); } <<<"$lines"
+  { read -r ready; read -r unreadable; read -r finished; blocked=$(cat); } <<<"$lines"
 }
 
 # ── 4) 열린 PR · 체크 · merge 상태, 최근 merge, 기준 브랜치 CI ─────────
@@ -328,6 +334,7 @@ write_status() {
     echo "  착수 가능: ${ready:-없음}"
     if [ -n "$blocked" ]; then echo "  선행 대기:"; indent "    " "$blocked"; else echo "  선행 대기: 없음"; fi
     [ -z "$unreadable" ] || echo "  판정 못 함: $unreadable (본문 조회 실패)"
+    [ -z "$finished" ] || echo "  끝남(닫는 중): $finished (status:close, deps 판정)"
     echo
     echo "[열린 PR]"
     if [ -n "$prs" ]; then
@@ -390,11 +397,16 @@ spawn_replacement() {
   esac
 }
 
-# 교체 모드 본체. agent lock 안에서 돈다. exit 0 띄움 · 3 tab 을 만들지 못함 · 4 이미 살아 있는 오케스트레이터가 있어 그만둠
+# 교체 모드 본체. agent lock 안에서 돈다. exit 0 띄움 · 3 tab 을 만들지 못함 · 4 이번 회차는 만들지 않음
 # lock 은 agent-launch 를 거친 실행끼리만 막는다. 사람이 띄웠거나 이전 세션이 돌아온 경우를 잡으려고 lock 안에서 이름을 다시 본다.
+# herdr 는 없는 이름에 agent_not_found 로 실패한다(실측). 그 밖의 실패는 조회 실패라 없음으로 보지 않는다.
 spawn_now() {
-  local r t p prompt live st
-  live=$(timeout 20 herdr agent get "$ORCH" 2>/dev/null | python3 -c 'import sys,json;a=json.load(sys.stdin)["result"]["agent"];print(a["pane_id"], a["agent_status"])' 2>/dev/null)
+  local r t p prompt out rc live st named=""
+  out=$(timeout 20 herdr agent get "$ORCH" 2>&1); rc=$?
+  live=$(python3 -c 'import sys,json;a=json.load(sys.stdin)["result"]["agent"];print(a["pane_id"], a["agent_status"])' <<<"$out" 2>/dev/null)
+  if [ "$rc" != 0 ] && ! grep -q '"agent_not_found"' <<<"$out"; then
+    log "교체 보류 — $ORCH 를 다시 조회하지 못했다(exit $rc). 이번 회차는 만들지 않는다"; return 4
+  fi
   if [ -n "$live" ] && ! { [ "${live%% *}" = "${WATCHDOG_STALE_PANE:-}" ] && [[ "${live#* }" =~ ^(idle|done)$ ]]; }; then
     log "교체 취소 — $ORCH 가 이미 살아 있다($live)"; return 4
   fi
@@ -415,9 +427,16 @@ spawn_now() {
       log "이전 $ORCH($WATCHDOG_STALE_PANE) 상태 ${st:-확인 불가} — 이름을 그대로 둔다"
     fi
   fi
-  # 이름을 못 붙였다면 다른 세션이 그 이름으로 살아 있다. 배치를 둘이 진행하지 않게 프롬프트를 보내지 않고 만든 tab 을 닫는다.
-  if ! herdr agent rename "$p" "$ORCH" >/dev/null 2>&1; then
-    log "교체 취소 — 새 세션($p)에 이름을 붙이지 못했다($ORCH 가 살아 있음). 만든 tab 을 닫는다"
+  # 기동 중인 세션은 agent_launch_pending 으로 이름을 거부한다(실측). 그동안은 기다린다.
+  for _ in $(seq 1 15); do
+    out=$(herdr agent rename "$p" "$ORCH" 2>&1) && { named=1; break; }
+    grep -q '"agent_launch_pending"' <<<"$out" || break
+    herdr pane wait-output "$p" --regex 'zzz_never' --timeout 2000 >/dev/null 2>&1
+  done
+  # 이름을 못 붙였으면 배치를 둘이 진행하지 않게 프롬프트를 보내지 않고 만든 tab 을 닫는다.
+  if [ -z "$named" ]; then
+    if grep -q '"agent_name_taken"' <<<"$out"; then log "교체 취소 — 새 세션($p)에 이름을 붙이지 못했다($ORCH 를 다른 세션이 쓰는 중). 만든 tab 을 닫는다"
+    else st=$(grep -o '"code":"[a-z_]*"' <<<"$out" | head -1); log "교체 실패 — 새 세션($p)에 이름을 붙이지 못했다(${st:-응답 없음}). 만든 tab 을 닫는다"; fi
     [ -z "$t" ] || herdr tab close "$t" >/dev/null 2>&1
     return 4
   fi

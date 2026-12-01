@@ -103,6 +103,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `LAUNCH_IN_PROGRESS` | `LOCK_TIMEOUT` | herdr-orch `start-tab.sh` (agent-launch 75) | 4 | true | false |
 | `LAUNCH_LOCK_FAILED` | 그 lock·Journal 코드 | herdr-orch `start-tab.sh` (agent-launch 76) | 4 | false | false |
 | `교체 보류 — …` | - | `watchdog.sh` 로그 (agent-launch 75·76) | 감시 계속 | true | false |
+| `교체 보류 — … 다시 조회하지 못했다` | `REMOTE_STATE_UNKNOWN` | `watchdog.sh` 교체 모드 (lock 안 `herdr agent get` 이 `agent_not_found` 가 아닌 이유로 실패) | 4, 감시 계속 | true | false |
 | `교체 취소 — …` | `OWNERSHIP_MISMATCH` | `watchdog.sh` 교체 모드 (lock 안 재확인에서 살아 있는 오케스트레이터, 이름 붙이기 실패) | 4, 감시 계속 | true | false |
 
 ## 기존 exit code 요약
