@@ -85,6 +85,10 @@ const HINT = {
   PR_NOT_OPEN: 'PR 이 merge 되지 않은 채 닫혀 있습니다. merge 하지 않습니다.',
   MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았습니다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인합니다.',
   APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았습니다. detail 의 경로가 symlink·다른 사용자 소유면 실제 디렉터리·파일로 되돌린 뒤 다시 승인받으세요. approval.key 가 hex 64자가 아니면 그 키로 검증되는 레코드가 이미 없으니, 그 파일만 지우고 다시 approve 하면 새 키를 만듭니다. 형식이 맞는 키는 지우지 않습니다. 지우면 그 키로 서명한 승인이 모두 무효가 됩니다.',
+  JOURNAL_UNSAFE_PATH: 'samsara·journal 폴더가 symlink 거나 다른 사용자 소유라 Journal 을 쓰지 않았습니다. 아무것도 실행하지 않았습니다. detail 의 경로를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행하세요.',
+  LOCK_UNSAFE_PATH: 'lock 폴더가 symlink·링크 루프거나 다른 사용자 소유라 lock 을 잡지 않았습니다. 아무것도 실행하지 않았습니다. detail 의 경로를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행하세요.',
+  LOCK_TIMEOUT: '다른 실행이 같은 lock 을 쥐고 있어 기다리다 멈췄습니다. 아무것도 실행하지 않았습니다. issue-start locks 로 소유자를 확인하고 그 실행이 끝난 뒤 다시 실행하세요.',
+  LOCK_OWNER_UNKNOWN: 'lock 소유자를 확인할 수 없어 회수하지 않았습니다. 아무것도 실행하지 않았습니다. detail 의 안내대로 소유 프로세스를 확인한 뒤 다시 실행하세요.',
   STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
   STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
   MERGE_RECORD_MISSING: '이 PR 의 merge 를 issue-merge merge 로 하지 않아 Journal 에 merge 기록이 없습니다. 통합 검증 실패를 이번 회차에 묶을 수 없으니 기록하지 않았습니다. 이슈를 닫지 말고 실패를 이슈 코멘트로 남기세요.',
@@ -420,16 +424,24 @@ export function mergeVerdict(root, target, live) {
  * execute(op) 는 실행과 postcondition 확인을 하고 Journal 종료 상태를 돌려준다.
  */
 export function guarded(root, { locks, journal, timeoutMs, prepare }, revalidate, execute) {
-  return withLocks(locks, () => {
-    const verdict = revalidate();
-    if (verdict) return verdict;
-    let op = beginOperation({ cwd: root, ...journal });
-    op = transition(op, 'prepared', prepare?.());
-    op = transition(op, 'running');
-    const { status, update = {}, result } = execute(op);
-    transition(op, status, update);
-    return { result };
-  }, { cwd: root, operation: `issue-merge ${journal.operationType}`, timeoutMs });
+  let executing = false;
+  try {
+    return withLocks(locks, () => {
+      const verdict = revalidate();
+      if (verdict) return verdict;
+      let op = beginOperation({ cwd: root, ...journal });
+      op = transition(op, 'prepared', prepare?.());
+      op = transition(op, 'running');
+      executing = true;
+      const { status, update = {}, result } = execute(op);
+      transition(op, status, update);
+      return { result };
+    }, { cwd: root, operation: `issue-merge ${journal.operationType}`, timeoutMs });
+  } catch (error) {
+    // 실행 전에 lock·Journal 을 쓸 수 없으면 아무것도 바꾸지 않았으므로 다른 guard 처럼 멈춘다.
+    if (executing || !['JournalError', 'LockError'].includes(error?.name)) throw error;
+    return { holdCode: error.code, facts: { detail: error.message } };
+  }
 }
 
 /* ---------------------------------------------------------------- approve */
@@ -584,7 +596,13 @@ export function cmdApprove(root, args) {
   let checked;
   if (kind === 'pr-merge') {
     if (!args['batch-file']) fail('--batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요합니다.');
-    checked = parseBatch(fs.readFileSync(args['batch-file'], 'utf8')).map((item) => ({ pr: item.pr, ...mergeTarget(root, item) }));
+    let text;
+    try {
+      text = fs.readFileSync(args['batch-file'], 'utf8');
+    } catch (error) {
+      fail(`--batch-file 을 읽지 못했습니다(${error.code ?? error.message}): ${args['batch-file']}. MERGE-BATCH 줄을 저장한 파일 경로를 확인하세요.`);
+    }
+    checked = parseBatch(text).map((item) => ({ pr: item.pr, ...mergeTarget(root, item) }));
   } else {
     if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
     const target = kind === 'conflict-push' ? conflictPushTarget(args) : cleanupTarget(root, args);

@@ -338,3 +338,13 @@ describe('retention', () => {
     assert.equal(fs.existsSync(fresh), true);
   });
 });
+
+test('#355 Journal 디렉터리가 대상 없는 symlink 면 listOperations 가 "없음" 대신 JOURNAL_UNSAFE_PATH 로 멈춘다', () => {
+  const main = repo();
+  const dir = journalDir(main);
+  fs.mkdirSync(path.dirname(dir), { recursive: true });
+  fs.symlinkSync(path.join(root, 'nowhere-355'), dir);
+  rejects(() => listOperations(main), 'JOURNAL_UNSAFE_PATH');
+  fs.rmSync(dir);
+  assert.deepEqual(listOperations(main), [], 'symlink 가 없으면 기록 없음이다');
+});

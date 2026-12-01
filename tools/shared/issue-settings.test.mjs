@@ -749,3 +749,73 @@ test('#259 T50 쓰기 경로를 모두 거쳐도 merge.noCi·merge.autoProceed·
   assert.deepEqual(project.merge, { autoProceed: false, noCi: true }, 'ci --set 은 merge.noCi 만 바꾼다');
   assert.deepEqual(project.issue, kept.issue);
 });
+
+test('#355 상위 키가 객체가 아니면 미설정이 아니라 SETTINGS_INVALID 다', (t) => {
+  const s = sandbox(t);
+  put(s.user, { worktree: 'sibling' });
+  const r = nodeIn(s.env, `
+    const { getWorktreeLayout, resolveSetting } = await import(${JSON.stringify(COMMON_URL)});
+    console.log(JSON.stringify(getWorktreeLayout({ root: ${JSON.stringify(s.repo)} })));
+    try { resolveSetting('worktree.layout', { root: ${JSON.stringify(s.repo)} }); } catch (e) { console.log(e.code); }
+  `);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n'), ['null', 'SETTINGS_INVALID']);
+  assert.match(r.stderr, /! SETTINGS_INVALID: .*settings\.json — worktree\.layout: 상위 키 worktree 는 객체여야 한다/);
+});
+
+test('#355 설정 파일이 디렉터리·권한 없음이면 SETTINGS_UNREADABLE 로 멈추고 CLI 는 한 줄로 끝낸다', (t) => {
+  const s = sandbox(t);
+  fs.mkdirSync(s.user, { recursive: true });
+  assert.throws(() => readSettingsFile(s.user), (e) => e instanceof SettingsError && e.code === 'SETTINGS_UNREADABLE' && /EISDIR/.test(e.message));
+  const r = nodeIn(s.env, `
+    const { reportSettingsError, readSettingsFile } = await import(${JSON.stringify(SETTINGS_URL)});
+    reportSettingsError(() => readSettingsFile(${JSON.stringify(s.user)}));
+  `);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^✗ SETTINGS_UNREADABLE: .*settings\.json — 읽지 못했다\(EISDIR\)/);
+  assert.doesNotMatch(r.stderr, /\n\s+at /, '스택을 내지 않는다');
+});
+
+test('#355 CLI 진입점은 Journal·lock 경로 오류를 스택 없이 코드와 조치 한 줄로 끝낸다', (t) => {
+  const s = sandbox(t);
+  const lockUrl = pathToFileURL(path.join(import.meta.dirname, 'issue-lock.mjs')).href;
+  const r = nodeIn(s.env, `
+    const { reportSettingsError } = await import(${JSON.stringify(SETTINGS_URL)});
+    const { LockError } = await import(${JSON.stringify(lockUrl)});
+    reportSettingsError(() => { throw new LockError('LOCK_UNSAFE_PATH', { scope: 'global-user-settings', path: '/x/locks' }); });
+  `);
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
+  assert.match(r.stderr, /^✗ LOCK_UNSAFE_PATH: global-user-settings \(\/x\/locks\) — lock 폴더가 symlink/);
+  const other = nodeIn(s.env, `
+    const { reportSettingsError } = await import(${JSON.stringify(SETTINGS_URL)});
+    reportSettingsError(() => { throw new TypeError('bug'); });
+  `);
+  assert.match(other.stderr, /TypeError: bug\n\s+at /, '모르는 예외는 그대로 던진다');
+});
+
+test('#355 저장소 설정의 접속 키 무시 경고는 한 프로세스에서 한 번만 낸다', (t) => {
+  const s = sandbox(t);
+  put(s.project, { provider: { github: { host: 'x' } } });
+  const r = nodeIn(s.env, `
+    const { warnRepoOnlyKeys } = await import(${JSON.stringify(COMMON_URL)});
+    warnRepoOnlyKeys(${JSON.stringify(s.repo)}, 'provider', ['github', 'jira']);
+    warnRepoOnlyKeys(${JSON.stringify(s.repo)}, 'provider', ['github', 'jira']);
+  `);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr.match(/provider\.github 는 읽지 않습니다/g)?.length, 1, r.stderr);
+});
+
+test('#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 값을 쓰거나 덮지 않는다', (t) => {
+  const s = sandbox(t);
+  put(s.project, { git: { baseBranch: 123 } });
+  const r = nodeIn({ ...s.env, GIT_DIR: undefined }, `
+    process.chdir(${JSON.stringify(s.repo)});
+    const { detectBase } = await import(${JSON.stringify(COMMON_URL)});
+    console.log(JSON.stringify(detectBase(${JSON.stringify(s.repo)})));
+  `);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(typeof JSON.parse(r.stdout.trim()), 'string');
+  assert.match(r.stderr, /! SETTINGS_INVALID: .*git\.baseBranch: string 이어야 한다\. 받은 값: 123/);
+  assert.equal(json(s.project).git.baseBranch, 123, '잘못 쓴 값을 판별 결과로 덮지 않는다');
+});

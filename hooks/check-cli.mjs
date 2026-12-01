@@ -231,9 +231,9 @@ function settingsForCheck() {
   try {
     return { settings: readIssueSettings() };
   } catch (error) {
+    if (error?.code === 'SETTINGS_UNREADABLE' || error?.syscall) return { settings: {}, readError: error };
     if (error instanceof SettingsError) return { settings: {} };
-    if (!error?.syscall) throw error;
-    return { settings: {}, readError: error };
+    throw error;
   }
 }
 

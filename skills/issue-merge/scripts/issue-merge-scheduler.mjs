@@ -95,6 +95,11 @@ function loadStore(root, base) {
   }
   if (store?.schemaVersion !== SCHEMA_VERSION) throw new SchedulerError('SCHEDULER_UNSUPPORTED_SCHEMA', `schemaVersion ${store?.schemaVersion}: ${file}`);
   if (store.baseBranch !== base || store.repositoryId !== repoId) throw new SchedulerError('SCHEDULER_CORRUPT', `다른 저장소·base 의 파일: ${file}`);
+  for (const [key, entry] of Object.entries(store.entries ?? {})) {
+    if (!Object.hasOwn(TRANSITIONS, entry?.status)) {
+      throw new SchedulerError('SCHEDULER_CORRUPT', `항목 ${key} 의 status ${JSON.stringify(entry?.status)} 는 허용되지 않는다: ${file}`);
+    }
+  }
   return { file, store };
 }
 

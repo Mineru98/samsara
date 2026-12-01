@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { copySettingsIfAbsent, readSettingsFile, SettingsError, updateSettingsFile } from './issue-settings.mjs';
+import { copySettingsIfAbsent, readSettingsFile, reportSettingsError, updateSettingsFile } from './issue-settings.mjs';
 
 const RUNTIME = 'node';
 const SETTINGS_DIR = path.join(os.homedir(), '.issue');
@@ -568,7 +568,7 @@ function main() {
     } else positional.push(arg);
   }
 
-  try {
+  reportSettingsError(() => {
     if (mode === 'detect') cmdDetect(opts);
     else if (mode === 'status') cmdStatus();
     else if (mode === 'plan') cmdPlan(opts);
@@ -579,11 +579,7 @@ function main() {
       console.error(`✗ 알 수 없는 모드: ${mode}`);
       usage();
     }
-  } catch (error) {
-    if (!(error instanceof SettingsError)) throw error;
-    console.error(`✗ ${error.message}`);
-    process.exit(1);
-  }
+  });
 }
 
 /**

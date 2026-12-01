@@ -828,7 +828,8 @@ function prDetails(root, number, { allowUnavailable = false } = {}) {
   const result = run('gh', ['pr', 'view', String(number), '--json', 'state,mergeCommit,headRefName,headRefOid,baseRefName,baseRefOid,title,body,commits,closingIssuesReferences'], { cwd: root });
   if (result.code !== 0) {
     if (allowUnavailable) return null;
-    fail('PR head branch 조회 실패: ' + (result.err || result.out));
+    fail('PR head branch 조회 실패: ' + (result.err || result.out
+      || `gh pr view 가 출력 없이 exit ${result.code} 로 끝났습니다. gh 가 설치돼 PATH 에 있는지와 gh auth status 를 확인하세요.`));
   }
   let data;
   try {

@@ -768,6 +768,7 @@ test('overview 의 --json 출력이 references/observe.md 의 구조와 같다',
   const f = fixture(t);
   f.interruptWorktree();
   seedBundle(f);
+  writeFileSync(path.join(f.common, 'samsara', 'scheduler', 'broken.json'), '{');
   const shape = documentedShapes().overview;
   const out = f.json(OVERVIEW_ARGS);
   assert.equal(out.schema, 'samsara-observe/v1');
@@ -775,4 +776,70 @@ test('overview 의 --json 출력이 references/observe.md 의 구조와 같다',
   const seen = new Set();
   assertShape(out, shape, 'overview', seen);
   assert.deepEqual(arrayPaths(shape).filter((p) => !seen.has(p)), [], 'overview: 원소로 대조하지 못한 배열');
+});
+
+test('#355 손상·무효 설정은 doctor 가 settings [error] 와 조치로 알린다', (t) => {
+  const f = fixture(t);
+  const user = path.join(f.env.HOME, '.issue', 'settings.json');
+  for (const [body, code] of [['{"worktree":{"layout":', 'SETTINGS_CORRUPT'], ['[]', 'SETTINGS_CORRUPT'], ['{"worktree":"sibling"}', 'SETTINGS_INVALID']]) {
+    writeFileSync(user, body);
+    const r = f.start(['doctor', '--offline']);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /^\[error\] settings: /m);
+    assert.match(r.out, new RegExp(`✗ ${code}  `));
+    assert.match(r.out, /조치: .*settings\.json/);
+    assert.match(r.out, /결과: 조치가 필요한 문제 있음/);
+  }
+  writeFileSync(user, '{"worktree":{"layout":"sibling"}}');
+  rmSync(path.join(f.repo, '.issue', 'settings.json'));
+  mkdirSync(path.join(f.repo, '.issue', 'settings.json'));
+  const repoDir = f.json(['doctor']);
+  assert.equal(repoDir.ok, false);
+  assert.ok(repoDir.findings.some((x) => x.code === 'SETTINGS_UNREADABLE'));
+  assert.equal(repoDir.checks.find((c) => c.name === 'tracker').status, 'skipped', '설정을 못 읽으면 트래커를 건너뛰고 doctor 는 끝까지 돈다');
+});
+
+test('#355 손상 scheduler 파일만 있으면 queue 가 "기록이 없다"를 함께 내지 않고 doctor 요약이 손상 수를 센다', (t) => {
+  const f = fixture(t);
+  const dir = path.join(f.common, 'samsara', 'scheduler');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'deadbeefdeadbeef.json'), '{"schemaVersion":');
+  const queue = f.start(['queue']);
+  assert.equal(queue.code, 0, queue.err);
+  assert.doesNotMatch(queue.out, /기록이 없다/);
+  assert.match(queue.out, /읽지 못한 scheduler 파일 deadbeefdeadbeef\.json \(SCHEDULER_CORRUPT\)/);
+  assert.match(f.start(['doctor', '--offline']).out, /\[error\] queue: scheduler 0개, 읽지 못한 파일 1개/);
+});
+
+test('#355 허용값 밖 status 항목은 손상으로 보고하고 나머지 항목과 overview 는 그대로 보여 준다', (t) => {
+  const f = fixture(t);
+  f.writeSchedule('main', {
+    11: { prNumber: 11, issueId: 129, status: 'bogus', history: [] },
+    12: { prNumber: 12, issueId: 130, status: 'waiting', history: [] },
+  });
+  const queue = f.json(['queue']);
+  assert.deepEqual(queue.queues[0].entries.map((e) => e.prNumber), [12]);
+  assert.equal(queue.unreadable[0].error, 'SCHEDULER_CORRUPT');
+  assert.equal(f.json(['doctor', '--offline']).ok, false);
+  const overview = f.json(['overview', '129', '--offline']);
+  assert.deepEqual(overview.schedulerUnreadable.map((u) => u.error), ['SCHEDULER_CORRUPT']);
+  assert.match(f.start(['overview', '129', '--offline']).out, /✗ 읽지 못한 scheduler 파일 .*\(SCHEDULER_CORRUPT\)/);
+});
+
+test('#355 SCHEDULER_STATUSES 는 issue-merge scheduler 의 상태 목록과 같다', async () => {
+  const { SCHEDULER_STATUSES } = await import('./issue-observe.mjs');
+  const scheduler = await import('../../issue-merge/scripts/issue-merge-scheduler.mjs');
+  assert.deepEqual(SCHEDULER_STATUSES, scheduler.SCHEDULER_STATUSES);
+});
+
+test('#355 Journal 디렉터리가 dangling symlink 면 operations·doctor 가 exit 1 이고 코드를 한 번만 적는다', (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.common, 'samsara'), { recursive: true });
+  symlinkSync(path.join(f.dir, 'nowhere'), path.join(f.common, 'samsara', 'journal'));
+  for (const cmd of ['operations', 'doctor']) {
+    const r = f.start([cmd, ...(cmd === 'doctor' ? ['--offline'] : [])]);
+    assert.equal(r.code, 1, `${cmd}: ${r.out}`);
+    assert.match(r.err, /^✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다/);
+    assert.doesNotMatch(r.err, /JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH/);
+  }
 });
