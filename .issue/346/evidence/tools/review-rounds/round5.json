@@ -1,0 +1,29 @@
+{
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {"path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"},
+      {"path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"},
+      {"path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"}
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 508,
+      "end_line": 508,
+      "category": "bug",
+      "severity": "medium",
+      "content": "MARKER_LINE 이 마커 길이를 정확히 7자로 고정해 conflict-marker-size 속성을 무시한다. .gitattributes 에 `guide.md conflict-marker-size=32` 가 있으면 git 은 32자 마커(`<<<<<<<<…<<<< HEAD`, `||||…`, `====…`, `>>>>…`)를 찍는데, 위치 규칙·개수 규칙 모두 이 줄을 마커로 세지 않는다. 재현: base 에 해당 속성을 커밋하고 guide.md 를 양쪽에서 바꿔 충돌시킨 뒤, 파일을 손대지 않고 git add → `resolve --continue` 가 exit 0, committed:true 로 충돌 전체(zdiff3 4종 마커)를 그대로 커밋했다. 이전 scanMarkers 의 startsWith('<<<<<<<') 는 긴 마커도 잡았으므로 회귀다. 이 속성은 바로 마커 모양 예시를 담은 문서 파일에 쓰는 설정이라 이 기능이 겨냥한 파일군과 겹친다. `git check-attr conflict-marker-size -- <file>` 로 길이를 읽어 정규식을 만들거나 최소 `{7,}` 로 받아야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 550,
+      "end_line": 558,
+      "category": "bug",
+      "severity": "medium",
+      "content": "stagedBothChanged 가 경로 이름 교집합으로만 '양쪽이 바꾼 경로'를 찾아 rename/modify 충돌을 놓친다. 브랜치가 old.md→new.md 로 옮기며 고치고 main 이 old.md 를 고치면 충돌은 new.md 에 생기지만, `MERGE_HEAD...HEAD` 는 new.md, `HEAD...MERGE_HEAD` 는 old.md 를 내놓아 교집합이 비고, git add 로 unmerged 에서 빠진 new.md 는 아예 검사되지 않는다. 재현: 위 상황에서 resolve 가 conflicts:[new.md] 를 보고한 뒤 마커(`<<<<<<< HEAD:new.md` … `>>>>>>> origin/main:old.md`)를 그대로 두고 git add → `--continue` 가 exit 0, committed:true. D04(git add 한 파일의 남은 마커)의 바로 그 경로다. (add 하지 않으면 unmerged 로 잡혀 검사된다.) 교집합 대신 merge 시작 시 보고한 충돌 경로 목록을 기준으로 삼거나, `git diff --name-only --no-renames` 가 아닌 rename 쌍을 양쪽 이름으로 매핑해 비교해야 한다."
+    }
+  ]
+}

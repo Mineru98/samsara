@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "issue": 346,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3887eaeb100a05c0e0d2e293a8c5796f79927fa1",
+  "reviewedSha": "859d6d7efc4ae18eab0c7d33562efa493c108d22",
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일(빌드 산출물). node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일(빌드 산출물). node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일(빌드 산출물). node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 274,
+      "end_line": 289,
+      "category": "bug",
+      "severity": "high",
+      "content": "settleInterrupted 가 이번 회차의 끝나지 않은 issue-close 기록(running/interrupted)을 completed(RECONCILED)로 닫는다. 그런데 항목이 completed 가 되는 조건은 '이슈 CLOSED' 만으로도 성립하고(deriveVerify), GitHub 의 'Closes #N' 자동 close 는 흔하다. close 가 라벨 전환 뒤·코멘트 전에 죽고 이슈는 자동으로 닫혀 있으면, scheduler sync 가 그 기록을 completed 로 바꾸고, 이후 close 재실행은 closedHere()(issue-merge.mjs:989, errorCode 를 보지 않음)가 true 라 alreadyClosed 로 빠져 통합 검증 코멘트를 끝내 달지 않는다. 이 변경 전에는 running 기록이라 재실행이 코멘트를 달았으므로 회귀다(D17 의도와도 반대). issue-close 는 cancelled 로 닫거나, closedHere 가 RECONCILED 기록을 제외해야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 518,
+      "end_line": 526,
+      "category": "bug",
+      "severity": "medium",
+      "content": "stagedBothChanged 는 양쪽이 바꾼 경로를 충돌 여부와 무관하게(자동 merge 가 깨끗이 된 파일 포함) 넣고, scanMarkers 는 그 파일 전체 줄을 MARKER_LINE 으로 본다. git diff --check 와 달리 이번 해소로 추가된 줄이 아니라 원래 있던 줄도 잡으므로, 마커 예시를 정당하게 담은 파일을 양쪽이 바꾸면 --continue 가 영구히 거부되고 우회 수단이 없다. 이 저장소에도 agents/yamato-merge-resolver.md:29-35, agents/yamato-merge-resolver.toml:27-33 에 '<<<<<<< HEAD'·'|||||||'·'======='·'>>>>>>>' 줄이 있어 두 브랜치가 이 문서를 함께 고치면 바로 걸린다. 마크다운의 7자 '=' setext 밑줄도 같다. 'git diff --cached --check' 처럼 HEAD 대비 추가된 줄만 보거나, 해당 경로의 HEAD/MERGE_HEAD 버전에 이미 있던 마커 줄은 빼야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 502,
+      "end_line": 512,
+      "category": "bug",
+      "severity": "low",
+      "content": "stagedBothChanged 가 넘긴 경로가 디렉터리(양쪽이 gitlink 를 올린 submodule 등)면 existsSync·statSync 는 통과하고 readFileSync 가 EISDIR 를 던져 resolve --continue 가 처리되지 않은 예외로 죽는다. 이전에는 unmerged 경로만 읽어 이 경우가 드물었다. statSync().isFile() 이 아니면 건너뛰거나 unreadable 로 남겨야 한다. 바이너리 파일도 utf8 로 통째로 읽어 검사하는데 kind 가 'content' 로만 표시된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1056,
+      "end_line": 1061,
+      "category": "bug",
+      "severity": "medium",
+      "content": "D17 중복 코멘트 방지는 원격 코멘트 본문과 파일 본문의 trim 정확 일치로 판정한다. Jira 에서는 issueComment 가 markdownToAdf 로 변환해 올리고 issueView 는 adfToMarkdown 으로 되돌리는데, 빈 줄 제거·'\\n\\n' 재결합·인라인 마크(굵게/코드 등) 손실 때문에 일반적인 close 코멘트는 왕복 후 같은 문자열이 아니다. 그래서 Jira 트래커에서는 죽은 직전 실행이 단 코멘트를 찾지 못해 다시 단다(D17 이 Jira 에서 고쳐지지 않음). 비교 전에 양쪽을 같은 정규화(ADF 왕복)로 맞추거나 코멘트에 고유 표식을 넣어 찾아야 한다. 테스트도 GitHub fake 만 다룬다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1035,
+      "end_line": 1040,
+      "category": "bug",
+      "severity": "low",
+      "content": "JOURNAL_UNREADABLE 판정이 alreadyClosed 판정보다 앞에 있고 저장소 전체 Journal 의 아무 손상 파일(다른 이슈·다른 작업 포함)에도 걸린다. 그래서 이미 이 저장소가 정상적으로 닫은 이슈에 같은 승인 레코드로 close 를 다시 부르는 멱등 재실행도, 무관한 손상 파일 하나 때문에 alreadyClosed 대신 hold 로 끝난다. fail-closed 의도라면 최소한 alreadyClosed 확인 뒤로 옮기거나, 손상 파일이 이 이슈의 것일 수 있을 때만 막는 편이 회귀가 적다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.test.mjs",
+      "start_line": 378,
+      "end_line": 397,
+      "category": "test",
+      "severity": "medium",
+      "content": "새 T26 테스트는 모든 실행이 죽은 경우만 본다. settleInterrupted 의 핵심 안전장치인 'executorAlive 면 건드리지 않음', 'requested/prepared 는 cancelled', '이전 회차(merge 이전 startedAt) issue-close 기록은 건드리지 않음' 을 검증하는 경우가 없어, executorAlive 검사나 startedAt 회차 조건을 지워도 이 테스트는 통과한다. 살아 있는 hangingExecutor 를 둔 채 sync 해 기록이 running 으로 남는지, merge 이전 issue-close 기록이 그대로인지 보는 경우를 추가해야 한다."
+    }
+  ]
+}

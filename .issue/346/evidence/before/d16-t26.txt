@@ -1,0 +1,75 @@
+### 준비: approve + schedule --claim
+approve exit=0
+  schedule --claim exit=0
+  entry: pr141 analyzing lastError=null retry=0 reason="claim" | action=merge | claimed=[41] | resume=[] | errors=[]
+### A. merging 중 SIGKILL (원격은 아직 OPEN)
+  merge 프로세스 PID=3405316, gh pr merge PID=3408444 실행 중
+  schedule  exit=0
+  entry: pr141 merging lastError=null retry=0 reason="journal running" | action=wait | claimed=[] | resume=[] | errors=[]
+  Journal:
+20261201T074633014Z-15b73dbd.json
+  killed
+  schedule  exit=0
+  entry: pr141 awaiting-approval lastError=MERGE_INTERRUPTED retry=0 reason="MERGE_INTERRUPTED: merge tab 이 이어가거나 release 한다" | action=wait | claimed=[] | resume=[] | errors=[]
+  release + 재claim
+  release exit=0
+  schedule  exit=0
+  entry: pr141 ready lastError=DISPATCH_RELEASED retry=1 reason="null" | action=merge | claimed=[] | resume=[] | errors=[]
+  schedule --claim exit=0
+  entry: pr141 analyzing lastError=DISPATCH_RELEASED retry=1 reason="claim" | action=merge | claimed=[41] | resume=[] | errors=[]
+### B. 원격은 merge 됐는데 로컬이 죽음 (T26/T55 verifying)
+  schedule --claim exit=0
+  entry: pr141 analyzing lastError=DISPATCH_RELEASED retry=2 reason="claim" | action=merge | claimed=[41] | resume=[] | errors=[]
+  schedule  exit=0
+  entry: pr141 verifying lastError=DISPATCH_RELEASED retry=2 reason="journal running, 원격 MERGED" | action=none | claimed=[] | resume=[{"pr":141,"issue":41,"next":"issue-merge close --issue 41","reason":"merge 뒤 close 전"}] | errors=[]
+### C. close 중 SIGKILL (verifying)
+  close 프로세스 PID=3432410 gh PID=3434622 실행 중
+  schedule  exit=0
+  entry: pr141 verifying lastError=DISPATCH_RELEASED retry=2 reason="journal running, 원격 MERGED" | action=none | claimed=[] | resume=[] | errors=[]
+  schedule  exit=0
+  entry: pr141 verifying lastError=DISPATCH_RELEASED retry=2 reason="journal running, 원격 MERGED" | action=none | claimed=[] | resume=[{"pr":141,"issue":41,"next":"issue-merge close --issue 41","reason":"issue-close running"}] | errors=[]
+### D. 재실행: close 를 새로 실행
+  close exit=0
+{
+  "closed": true,
+  "provider": "github",
+  "issue": 41,
+  "issueKey": "#41",
+  "commented": true,
+  "approvalId": "issue-merge:pr-merge:07575701ea9676b35b52e2c1175225265999dc0bbb0bd2af1536d013711f0528",
+  "closeObserved": true
+}
+  schedule  exit=0
+  entry: pr141 completed lastError=DISPATCH_RELEASED retry=2 reason="issue-close completed" | action=none | claimed=[] | resume=[] | errors=[]
+### gh 쓰기 호출 목록
+1796111193140	WRITE	gh pr merge 141 --squash --match-head-commit d0fae202b1b2c3499b66990b190237eb54fde15a
+1796111197055	WRITE	gh pr merge 141 --squash --match-head-commit d0fae202b1b2c3499b66990b190237eb54fde15a
+1796111198296	WRITE	gh label create status:close --color 6a737d --description merge 되어 종료됨
+1796111198323	WRITE	gh issue edit 41 --add-label status:close --remove-label status:review
+1796111198384	WRITE	gh issue comment 41 --body-file /dev/null
+1796111199805	WRITE	gh label create status:close --color 6a737d --description merge 되어 종료됨
+1796111199842	WRITE	gh issue edit 41 --add-label status:close --remove-label status:review
+1796111199875	WRITE	gh issue comment 41 --body-file /dev/null
+1796111200013	WRITE	gh issue close 41
+### operations
+중단됨  pr-merge #41  running  20261201T074633014Z-15b73dbd
+  브랜치 feat/41-a  경로 -  갱신 2026-12-01T07:46:33.104Z
+  복구: node /home/mineru/Documents/Github/samsara-issue-346/skills/issue-merge/scripts/issue-merge.mjs schedule --base main 가 Journal 과 원격 PR 상태로 이 merge 를 재조정한다
+중단됨  pr-merge #41  running  20261201T074636953Z-f0ebaaca
+  브랜치 feat/41-a  경로 -  갱신 2026-12-01T07:46:36.992Z
+  복구: node /home/mineru/Documents/Github/samsara-issue-346/skills/issue-merge/scripts/issue-merge.mjs schedule --base main 가 Journal 과 원격 PR 상태로 이 merge 를 재조정한다
+중단됨  issue-close #41  running  20261201T074638069Z-913d23ca
+  브랜치 feat/41-a  경로 -  갱신 2026-12-01T07:46:38.193Z
+  복구: node /home/mineru/Documents/Github/samsara-issue-346/skills/issue-merge/scripts/issue-merge.mjs schedule --base main 가 이슈 상태로 재조정한다. 이슈가 열려 있으면 issue-merge close --issue 41 를 승인 뒤 다시 실행한다
+exit=0
+### doctor --offline (RECOVERY_REQUIRED 줄)
+exit=0
+RECOVERY_REQUIRED count=3
+✗ RECOVERY_REQUIRED  중단된 작업: pr-merge #41 (running)  (20261201T074633014Z-15b73dbd)
+✗ RECOVERY_REQUIRED  중단된 작업: pr-merge #41 (running)  (20261201T074636953Z-f0ebaaca)
+✗ RECOVERY_REQUIRED  중단된 작업: issue-close #41 (running)  (20261201T074638069Z-913d23ca)
+### journal
+pr-merge running -
+pr-merge running -
+issue-close running -
+issue-close completed -

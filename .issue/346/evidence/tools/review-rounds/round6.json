@@ -1,0 +1,29 @@
+{
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {"path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"},
+      {"path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"},
+      {"path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"}
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 539,
+      "end_line": 543,
+      "category": "bug",
+      "severity": "medium",
+      "content": "개수 규칙 `result > count(HEAD) + count(MERGE_HEAD) - count(base)` 는 base 의 마커 모양 줄이 양쪽 모두에 남아 있다고 가정한다. 227f87e 에서 후보가 '양쪽과 다른 모든 경로'(충돌이 없던 자동 병합 파일 포함)로 넓어지면서 정상 결과를 막는다. 재현 1(양쪽 동일 삭제): base doc.md 에 `Title\\n=======` 와 `Old\\n=======` 두 setext 제목, 양쪽 브랜치가 같은 `Old` 섹션을 지우고 서로 다른 줄을 고침 → doc.md 는 충돌 없이 합쳐졌는데 `resolve --continue` 가 remaining doc.md markers [2] 로 거부(결과 1 > 1+1-2=0). 재현 2(이름 변경): main 이 old.md→new.md 로 옮기고 브랜치가 old.md 끝에 `Section\\n=======` 추가 → git 이 깨끗이 합친 new.md 를 markers [9] 로 거부(HEAD:new.md·base:new.md 가 없어 0 으로 셈). 둘 다 다른 파일의 충돌만 해소하고 git add 한 정상 상태다. 계약상 우회로가 없고(수동 git commit 뒤 --continue 만 통과) 재시도해도 같은 결과라 merge 흐름이 막힌다. 개수 상한을 base 기준 inclusion–exclusion 대신 rename 을 따라간 각 쪽 원본(또는 git merge-file 로 재구성한 자동 병합 결과)과 비교하거나, 충돌이 없던 경로는 개수 규칙에서 빼는 편이 안전하다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 508,
+      "end_line": 508,
+      "category": "bug",
+      "severity": "medium",
+      "content": "MARKER_LINE 을 `={7,}` 등 7자 이상으로 넓힌 뒤(227f87e) 위치 규칙(537행)이 '양쪽 어디에도 없던 `=` 줄'을 모두 마커로 본다. RST/Markdown 제목을 양쪽이 고쳐 충돌하면 해소 결과는 새 제목 길이에 맞춘 새 밑줄을 쓰게 되는데 그 줄이 그대로 남은 마커로 거부된다. 재현: base `My Title\\n========`, 브랜치 `My Title Branch\\n===============`, main `My Title Main\\n=============`, 해소 `My Title Branch Main\\n====================` 후 git add → `--continue` 가 doc.rst markers [4] 로 거부. RST 는 밑줄이 제목보다 짧으면 안 되므로 한쪽 밑줄을 재사용하는 길도 막힌다. 이전(정확히 7자)에는 통과하던 정상 해소라 이번 델타의 회귀다. conflict-marker-size 를 지원하려면 길이를 .gitattributes 의 conflict-marker-size(git check-attr)에서 읽어 정확히 그 길이만 보거나, `=` 구분선은 같은 파일에 `<`/`>` 마커가 있을 때만 남은 마커로 보는 식으로 좁히는 것이 맞다."
+    }
+  ]
+}
