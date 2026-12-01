@@ -957,6 +957,41 @@ function secondPr(w, { issue = 8, number = 43 } = {}) {
   return { wt, branch, setPr, headOf, line, mergePr };
 }
 
+test('T32 지난 회차의 통합 실패 기록은 revert 뒤 새 PR 을 merge 한 다음 회차의 close 를 막지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    assert.equal(w.cli('close', '--issue', '7', '--no-status').json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+
+    const b = secondPr(w, { issue: 7, number: 43 });
+    assert.equal(w.batch([b.line(43), 'MERGE-BATCH integration=1/1']).code, 0);
+    assert.equal(b.mergePr(43).code, 0);
+    const next = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(next.code, 0, next.stdout + next.stderr);
+    assert.deepEqual([next.json.closed, next.json.closeObserved], [true, true]);
+    assert.deepEqual(mutations(next.calls), ['issue close 7']);
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 merge 기록이 없는 PR 의 통합 실패는 회차에 묶을 수 없어 기록하지 않고 멈춘다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    w.setPr({ state: 'MERGED', mergeCommit: { oid: 'f'.repeat(40) } });
+    const r = w.cli('close', '--issue', '7', '--integration', 'failed');
+    assert.equal(r.code, HELD, r.stderr);
+    assert.equal(r.json.holdCode, 'MERGE_RECORD_MISSING');
+    assert.deepEqual(journal(w).filter((o) => o.operationType === 'issue-close'), []);
+    assert.deepEqual(mutations(r.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
 test('#259 일괄 승인 뒤 한 PR 의 head 가 바뀌면 그 PR 의 승인만 무효이고 나머지는 merge 된다', () => {
   const w = world();
   try {
