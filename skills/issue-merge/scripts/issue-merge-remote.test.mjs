@@ -24,6 +24,11 @@ fs.appendFileSync(process.env.GH_LOG, argv.join(' ') + '\n');
 const save = () => fs.writeFileSync(file, JSON.stringify(s));
 const out = (v) => process.stdout.write(JSON.stringify(v) + '\n');
 const git = (...a) => execFileSync('git', ['-C', process.env.ORIGIN, '-c', 'user.name=gh', '-c', 'user.email=gh@x', ...a], { encoding: 'utf8' }).trim();
+if (argv[0] === 'api' && argv.some((a) => a.includes('isInMergeQueue'))) {
+  if (!s.api.graphql) process.exit(1);
+  out({ data: { repository: { pullRequest: { isInMergeQueue: Boolean(s.inQueue) } } } });
+  process.exit(0);
+}
 if (argv[0] === 'api') {
   const reply = s.api[argv[1]];
   if (!reply || reply.fail) { process.stderr.write((reply && reply.fail) || 'gh: Not Found (HTTP 404)\n'); process.exit(1); }
@@ -36,12 +41,26 @@ switch (argv.slice(0, 2).join(' ')) {
   case 'pr merge': {
     if (s.pr.state === 'MERGED') { process.stderr.write('Pull request #42 was already merged\n'); process.exit(1); }
     if (s.mergeMode === 'unobserved') break;
-    if (s.mergeMode === 'queue') { process.stdout.write('Pull request #42 will be added to the merge queue for main when ready\n'); break; }
+    // gh 는 터미널이 아니면 queue 에 넣을 때 아무것도 찍지 않고, 이미 queue 에 있으면 이 줄을 찍는다.
+    if (s.mergeMode === 'queue') {
+      if (s.inQueue) process.stdout.write('! Pull request #42 is already queued to merge\n');
+      s.inQueue = true; save(); break;
+    }
     const method = argv[3].slice(2);
     const closing = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#[0-9]+\b/i;
     const sources = [s.pr.body, ...s.pr.commits.map((c) => c.messageHeadline + '\n\n' + c.messageBody), ...(method === 'rebase' ? [] : [s.pr.title])];
     if (sources.some((t) => closing.test(t)) || s.pr.closingIssuesReferences.length) s.issueState = 'CLOSED';
-    const oid = git('commit-tree', git('rev-parse', s.pr.headRefOid + '^{tree}'), '-p', git('rev-parse', 'refs/heads/main'), '-m', s.pr.title);
+    if (s.mergeMode === 'race') git('update-ref', 'refs/heads/main', git('commit-tree', git('rev-parse', 'refs/heads/main^{tree}'), '-p', 'refs/heads/main', '-m', 'other merge'));
+    const base = git('rev-parse', 'refs/heads/main');
+    const tree = (c) => git('rev-parse', c + '^{tree}');
+    let oid;
+    if (method === 'squash') oid = git('commit-tree', tree(s.pr.headRefOid), '-p', base, '-m', s.pr.title);
+    else if (method === 'merge') oid = git('commit-tree', tree(s.pr.headRefOid), '-p', base, '-p', s.pr.headRefOid, '-m', 'Merge pull request #42');
+    else {
+      oid = base;
+      const fork = git('merge-base', base, s.pr.headRefOid);
+      for (const c of git('rev-list', '--reverse', fork + '..' + s.pr.headRefOid).split('\n')) oid = git('commit-tree', tree(c), '-p', oid, '-m', 'rebased');
+    }
     git('update-ref', 'refs/heads/main', oid);
     s.pr.state = 'MERGED';
     s.pr.mergeCommit = s.mergeMode === 'no-commit' ? null : { oid };
@@ -60,7 +79,7 @@ function git(cwd, ...args) {
   return r.stdout.trim();
 }
 
-function world({ title = 'feat: work', body = '작업 요약', commitMessage = 'work', linked = [] } = {}) {
+function world({ title = 'feat: work', body = '작업 요약', commitMessage = 'work', linked = [], extraCommits = 0 } = {}) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-remote-'));
   const bin = path.join(tmp, 'bin');
   const origin = path.join(tmp, 'origin.git');
@@ -77,6 +96,11 @@ function world({ title = 'feat: work', body = '작업 요약', commitMessage = '
   writeFileSync(path.join(wt, 'b.txt'), 'work\n');
   git(wt, 'add', 'b.txt');
   git(wt, 'commit', '-q', '-m', commitMessage);
+  for (let i = 0; i < extraCommits; i += 1) {
+    writeFileSync(path.join(wt, `c${i}.txt`), `${i}\n`);
+    git(wt, 'add', '.');
+    git(wt, 'commit', '-q', '-m', `more ${i}`);
+  }
   git(wt, 'push', '-q', 'origin', 'feat/7-x');
   mkdirSync(path.join(repo, '.issue', '7', 'evidence'), { recursive: true });
   writeFileSync(path.join(repo, '.issue', '7', 'evidence', 'comment.md'), '# report\n');
@@ -122,7 +146,7 @@ function world({ title = 'feat: work', body = '작업 요약', commitMessage = '
       .filter((op) => op.operationType === 'pr-merge')
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt)) : [];
   };
-  return { repo, origin, read, patch, cli, approve, merge, journal, done: () => rmSync(tmp, { recursive: true, force: true }) };
+  return { repo, wt, origin, read, patch, cli, approve, merge, journal, done: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
 function within(opts, body) {
@@ -186,8 +210,9 @@ test('T55 merge API 성공 직후 프로세스가 죽어도 재실행은 merge �
   assert.equal(again.json.reconciled, true);
   assert.equal(again.json.mergeCommit, w.read().pr.mergeCommit.oid);
   const ops = w.journal();
-  assert.equal(ops.at(-1).status, 'completed');
-  assert.equal(ops.at(-1).headAfter, w.read().pr.mergeCommit.oid);
+  assert.equal(ops.length, 2);
+  assert.deepEqual(ops.map((op) => op.status), ['completed', 'completed'], '죽은 프로세스의 running 기록도 확인된 merge 로 닫는다');
+  assert.ok(ops.every((op) => op.headAfter === w.read().pr.mergeCommit.oid));
 }));
 
 test('T61 세 merge 방식 모두 통합 검증 전에 이슈가 자동으로 닫히지 않는다', () => {
@@ -196,17 +221,19 @@ test('T61 세 merge 방식 모두 통합 검증 전에 이슈가 자동으로 �
     { name: '본문', opts: { body: 'Resolves #7' }, blocks: { squash: 'body', merge: 'body', rebase: 'body' } },
     { name: '커밋', opts: { commitMessage: 'work\n\nFixes #7' }, blocks: { squash: 'commits', merge: 'commits', rebase: 'commits' } },
     { name: '수동 연결', opts: { linked: [7] }, blocks: { squash: 'linked', merge: 'linked', rebase: 'linked' } },
+    { name: '저장소·URL 형식', opts: { commitMessage: 'work\n\nCloses: o/r#7\nFixes https://github.com/o/r/issues/7' }, blocks: { squash: 'commits', merge: 'commits', rebase: 'commits' } },
     { name: '없음', opts: {}, blocks: { squash: null, merge: null, rebase: null } },
   ];
   for (const { name, opts, blocks } of cases) {
     for (const method of ['squash', 'merge', 'rebase']) {
       within(opts, (w) => {
+        w.patch({ api: PROTECTED });
         const r = w.merge(method);
         const label = `${method} ${name}`;
         if (blocks[method]) {
           assert.equal(r.code, HELD, label);
           assert.equal(r.json.holdCode, 'AUTO_CLOSE_TRIGGER_REMAINS', label);
-          assert.deepEqual(r.json.triggerSources.map((t) => t.source), [blocks[method]], label);
+          assert.deepEqual([...new Set(r.json.triggerSources.map((t) => t.source))], [blocks[method]], label);
           assert.deepEqual(r.merges, [], label);
         } else {
           assert.equal(r.code, 0, `${label}: ${r.stderr}`);
@@ -218,6 +245,14 @@ test('T61 세 merge 방식 모두 통합 검증 전에 이슈가 자동으로 �
   }
 });
 
+test('merge queue 가 없다고 확인되지 않으면 rebase 도 PR 제목을 검사한다', () => within({ title: 'fix: closes #7' }, (w) => {
+  const r = w.merge('rebase');
+  assert.equal(r.code, HELD, r.stderr);
+  assert.equal(r.json.holdCode, 'AUTO_CLOSE_TRIGGER_REMAINS');
+  assert.deepEqual(r.json.triggerSources, [{ source: 'title', issue: 7 }]);
+  assert.equal(w.read().issueState, 'OPEN');
+}));
+
 test('merge 뒤 이슈가 닫혀 있으면 자동 종료로 보고한다', () => within({}, (w) => {
   w.patch({ issueState: 'CLOSED' });
   const r = w.merge();
@@ -226,15 +261,49 @@ test('merge 뒤 이슈가 닫혀 있으면 자동 종료로 보고한다', () =>
   assert.match(r.json.hint, /이미 자동으로 닫혀 있다면/);
 }));
 
-test('gh 가 본 base 보다 원격 base 가 앞서 있으면 merge 하지 않고 STALE_BASE 로 멈춘다', () => within({}, (w) => {
-  git(w.repo, 'commit', '-q', '--allow-empty', '-m', 'other merge');
+test('열린 PR 의 baseRefOid 가 낡았어도 원격 base 를 읽어 그 base 로 검증하고 merge 한다', () => within({}, (w) => {
+  git(w.repo, 'commit', '-q', '--allow-empty', '-m', 'earlier merge');
+  git(w.repo, 'push', '-q', 'origin', 'main');
+  const remoteBase = git(w.origin, 'rev-parse', 'refs/heads/main');
+  const r = w.merge();
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.json.verifiedBase, remoteBase);
+  assert.equal(r.json.baseAtMerge, remoteBase);
+  assert.equal(r.json.baseRaced, false);
+}));
+
+test('원격 base 가 이 PR 과 충돌하게 움직였으면 merge 하지 않고 멈춘다', () => within({}, (w) => {
+  writeFileSync(path.join(w.repo, 'b.txt'), 'other side\n');
+  git(w.repo, 'add', 'b.txt');
+  git(w.repo, 'commit', '-q', '-m', 'conflicting merge');
   git(w.repo, 'push', '-q', 'origin', 'main');
   const r = w.merge();
   assert.equal(r.code, HELD, r.stderr);
-  assert.equal(r.json.holdCode, 'STALE_BASE');
-  assert.equal(r.json.remoteBase, git(w.origin, 'rev-parse', 'refs/heads/main'));
+  assert.equal(r.json.holdCode, 'PREFLIGHT_NOT_CLEAN');
   assert.deepEqual(r.merges, []);
 }));
+
+test('검증한 base 와 서버 merge 사이에 다른 merge 가 들어가면 baseRaced 로 보고한다', () => within({}, (w) => {
+  w.patch({ mergeMode: 'race' });
+  const verified = git(w.origin, 'rev-parse', 'refs/heads/main');
+  const r = w.merge();
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.json.verifiedBase, verified);
+  assert.notEqual(r.json.baseAtMerge, verified);
+  assert.equal(r.json.baseRaced, true);
+}));
+
+test('merge·rebase 방식에서도 merge commit 이 올라간 base 를 찾는다', () => {
+  for (const method of ['merge', 'rebase']) {
+    within({ extraCommits: 2 }, (w) => {
+      const verified = git(w.origin, 'rev-parse', 'refs/heads/main');
+      const r = w.merge(method);
+      assert.equal(r.code, 0, `${method}: ${r.stderr}`);
+      assert.equal(r.json.baseAtMerge, verified, method);
+      assert.equal(r.json.baseRaced, false, method);
+    });
+  }
+});
 
 test('merge 되지 않고 닫힌 PR 은 merge 하지 않는다', () => within({}, (w) => {
   w.patch({ pr: { ...w.read().pr, state: 'CLOSED' } });
@@ -290,9 +359,13 @@ test('merge queue 가 켜진 저장소에서는 queue 에 넣는 데서 멈추�
   });
   const queued = w.merge();
   assert.equal(queued.code, HELD, queued.stderr);
-  assert.equal(queued.json.holdCode, 'MERGE_QUEUED');
+  assert.equal(queued.json.holdCode, 'MERGE_QUEUED', '터미널이 아니어서 gh 가 안내를 찍지 않아도 PR 을 조회해 안다');
   assert.equal(queued.json.governance.mergeQueue, 'enabled');
   assert.equal(w.journal()[0].errorCode, 'MERGE_QUEUED');
+
+  const still = w.merge();
+  assert.equal(still.code, HELD, still.stderr);
+  assert.equal(still.json.holdCode, 'MERGE_QUEUED');
 
   const oid = git(w.origin, 'rev-parse', 'refs/heads/main');
   w.patch({ pr: { ...w.read().pr, state: 'MERGED', mergeCommit: { oid } } });
@@ -301,4 +374,5 @@ test('merge queue 가 켜진 저장소에서는 queue 에 넣는 데서 멈추�
   assert.deepEqual(done.merges, []);
   assert.equal(done.json.reconciled, true);
   assert.equal(done.json.mergeCommit, oid);
+  assert.ok(w.journal().every((op) => op.status === 'completed'), 'queue 대기로 남은 기록도 닫는다');
 }));

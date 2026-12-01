@@ -64,15 +64,15 @@ function ghJson(args, opts = {}) {
   }
 }
 
-/**
- * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
- */
 /** 같은 보호를 두 출처에서 읽었을 때. 하나라도 켜져 있으면 enabled, 둘 다 없음이 확인돼야 none 이다. */
 const anyEnabled = (...states) => {
   if (states.includes('enabled')) return 'enabled';
   return states.every((s) => s === 'none') ? 'none' : 'unknown';
 };
 
+/**
+ * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
+ */
 export const gitHost = {
   name: 'github',
 
@@ -172,6 +172,19 @@ export const gitHost = {
         && r.parameters?.strict_required_status_checks_policy === true)),
       mergeQueue: anyEnabled(queueField, hasRule((r) => r.type === 'merge_queue')),
     };
+  },
+
+  /** PR 이 merge queue 에 들어 있는지. gh pr view --json 에는 이 필드가 없어 GraphQL 로 읽는다. 조회 실패는 null. */
+  prInMergeQueue(number, opts = {}) {
+    const query = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isInMergeQueue}}}';
+    const r = run('gh', ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-F', `number=${number}`, '-f', `query=${query}`], opts);
+    if (r.code !== 0) return null;
+    try {
+      const value = JSON.parse(r.out)?.data?.repository?.pullRequest?.isInMergeQueue;
+      return typeof value === 'boolean' ? value : null;
+    } catch {
+      return null;
+    }
   },
 
   hasPrHistory(opts = {}) {

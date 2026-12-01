@@ -50,7 +50,7 @@ import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
 import { REWRITE_REVALIDATE, historyRelation } from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, SchedulerError } from './issue-merge-scheduler.mjs';
-import { JournalError } from './issue-journal.mjs';
+import { JournalError, listOperations, transition } from './issue-journal.mjs';
 import { LockError } from './issue-lock.mjs';
 
 const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup> [options]
@@ -723,10 +723,14 @@ const AUTO_CLOSE_SOURCES = {
   rebase: ['body', 'commits'],
 };
 
-/** merge 하면 닫힐 이슈와 그 출처. 수동 연결(Development)은 문구 없이도 닫히므로 GitHub 이 준 목록을 그대로 쓴다. */
-function autoCloseTriggers(method, pr, commitMessages) {
+/**
+ * merge 하면 닫힐 이슈와 그 출처. 수동 연결(Development)은 문구 없이도 닫히므로 GitHub 이 준 목록을 그대로 쓴다.
+ * merge queue 가 없다고 확인되지 않으면 queue 설정이 방식을 바꿀 수 있으므로 모든 출처를 본다.
+ */
+function autoCloseTriggers(method, pr, commitMessages, mergeQueue) {
   const texts = { title: [pr.title], body: [pr.body], commits: commitMessages };
-  const found = AUTO_CLOSE_SOURCES[method].flatMap((source) => texts[source]
+  const sources = mergeQueue === 'none' ? AUTO_CLOSE_SOURCES[method] : ['title', 'body', 'commits'];
+  const found = sources.flatMap((source) => texts[source]
     .flatMap((text) => triggerIssues(text).map((issue) => ({ source, issue }))));
   return [...found, ...pr.closingIssuesReferences.map((ref) => ({ source: 'linked', issue: ref.number }))];
 }
@@ -770,8 +774,17 @@ function mergeFacts(root, { method, mergeCommit, verifiedBase, baseBranch, head,
     baseAtMerge,
     baseRaced: baseAtMerge && verifiedBase ? baseAtMerge !== verifiedBase : null,
     issueState,
-    issueAutoClosed: issueState === 'CLOSED',
+    issueAutoClosed: issueState ? issueState === 'CLOSED' : null,
   };
+}
+
+/** 같은 merge 의 이전 작업 중 끝나지 않은 것(죽은 프로세스의 running, 미관측·queue 의 recovery-required)을 확인된 merge 로 닫는다. */
+function settleEarlierMerges(root, op, update) {
+  for (const { record } of listOperations(root)) {
+    if (!record || record.operationId === op.operationId || record.idempotencyKey !== op.idempotencyKey) continue;
+    if (!['running', 'interrupted', 'recovery-required'].includes(record.status)) continue;
+    transition(record, 'completed', { ...update, recoveryAction: `${op.operationId} 가 원격 merge 를 확인` });
+  }
 }
 
 const NOT_OBSERVED_HINT = 'merge 요청 뒤 PR 이 merge commit 과 함께 MERGED 로 조회되지 않았습니다. 완료로 보지 않습니다. 같은 명령을 다시 실행하면 원격이 merge 됐을 때 merge 를 다시 부르지 않고 확인만 합니다. gh pr merge 를 직접 호출하지 마세요.';
@@ -816,7 +829,8 @@ function cmdMerge(args) {
   }
 
   const number = Number(args.pr);
-  const triggers = autoCloseTriggers(method, pr, commitMessages);
+  const governance = gitHost.mergeGovernance(pr.baseRefName, { cwd: root });
+  const triggers = autoCloseTriggers(method, pr, commitMessages, governance.mergeQueue);
   if (triggers.length) hold('AUTO_CLOSE_TRIGGER_REMAINS', { merged: false, pr: number, method, triggerSources: triggers });
 
   const approval = findApproval(root, 'pr-merge', (t) => {
@@ -825,7 +839,6 @@ function cmdMerge(args) {
   });
   if (!approval.target) hold('MERGE_APPROVAL_REQUIRED', { merged: false, pr: number, method, rejected: approval.rejected });
 
-  const governance = gitHost.mergeGovernance(pr.baseRefName, { cwd: root });
   // 재검증이 정한 실행 방식. 이미 MERGED 면 merge 를 다시 부르지 않고 확인만 한다(T55).
   const plan = { reconcile: false, verifiedBase: null };
   const outcome = guarded(root, {
@@ -840,22 +853,26 @@ function cmdMerge(args) {
       return null;
     }
     if (live.state !== 'OPEN') return { holdCode: 'PR_NOT_OPEN', facts: { prState: live.state } };
-    const { code, facts } = mergeVerdict(root, approval.target, live);
-    if (code) return { holdCode: code, facts };
-    // gh 가 본 base 와 원격 ref 가 다르면 방금 검증한 base 가 이미 낡았다. 원격을 읽지 못하면 gh 의 값을 쓴다.
+    // 열린 PR 의 baseRefOid 는 base 끝을 따라가지 않는다. 원격 ref 를 읽었으면 그것을 최신 base 로 보고 다시 합쳐 본다.
     const remote = git(['ls-remote', 'origin', `refs/heads/${live.baseRefName}`], { cwd: root });
-    const remoteBase = remote.code === 0 ? remote.out.split(/\s/)[0] || null : null;
-    if (remoteBase && remoteBase !== live.baseRefOid) return { holdCode: 'STALE_BASE', facts: { baseRefOid: live.baseRefOid, remoteBase } };
-    plan.verifiedBase = live.baseRefOid;
+    const remoteBase = remote.code === 0 && /^[0-9a-f]{40}\b/.test(remote.out) ? remote.out.slice(0, 40) : null;
+    const current = remoteBase ? { ...live, baseRefOid: remoteBase } : live;
+    const { code, facts } = mergeVerdict(root, approval.target, current);
+    if (code) return { holdCode: code, facts: { ...facts, verifiedBase: current.baseRefOid } };
+    plan.verifiedBase = current.baseRefOid;
     return null;
-  }, () => {
+  }, (op) => {
     const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(args.pr, method, { matchHead: args.head });
     const seen = observeMerge(root, number, r.ok && !plan.reconcile ? 2 : 0);
-    const queued = seen.kind !== 'merged' && /merge queue/i.test(`${r.out}\n${r.err}`);
+    // gh 는 터미널이 아니면 queue 안내를 찍지 않는다. queue 가 없다고 확인되지 않았으면 PR 을 직접 조회한다.
+    const queued = seen.kind === 'open' && (/merge queue|queued to merge/i.test(`${r.out}\n${r.err}`)
+      || (governance.mergeQueue !== 'none' && gitHost.prInMergeQueue(number, { cwd: root }) === true));
     const base = { state: seen.pr?.state ?? null, mergeCommit: seen.mergeCommit ?? null, governance };
     if (seen.kind === 'merged') {
       const facts = mergeFacts(root, { method, mergeCommit: seen.mergeCommit, verifiedBase: plan.verifiedBase, baseBranch: pr.baseRefName, head: args.head, issue });
-      return { status: 'completed', update: { headAfter: seen.mergeCommit, observedState: { ...base, ...facts } }, result: { r, seen, queued, facts } };
+      const update = { headAfter: seen.mergeCommit, observedState: { ...base, ...facts } };
+      settleEarlierMerges(root, op, update);
+      return { status: 'completed', update, result: { r, seen, queued, facts } };
     }
     if (queued) return { status: 'recovery-required', update: { errorCode: 'MERGE_QUEUED', errorSummary: r.out || r.err || null, observedState: base, recoveryAction: 'merge queue 가 끝난 뒤 같은 merge 명령을 다시 실행' }, result: { r, seen, queued } };
     // gh 가 실패했고 PR 이 merge 되지 않은 것을 확인했을 때만 외부 변경 없는 실패다.
