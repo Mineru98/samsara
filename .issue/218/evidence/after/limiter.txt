@@ -1,0 +1,42 @@
+# limiter.sh — 2026-12-01T00:54:41Z, wt v0.83.0 /tmp/claude-1000/-home-mineru-Documents-Github-samsara/9a2202cb-0ee6-43c3-b854-82c2e4e1edbf/scratchpad/wt-bin/v0.83.0/worktrunk-aarch64-unknown-linux-musl/wt, git version 2.43.0, load 7.34 7.34 9.95
+## 기동 시간 median (ms, 20회)
+node -e 0            23.1
+git --version        3.7
+wt --version         6.85
+
+## 생성 명령 하나가 띄우는 git 프로세스 수 (GIT_TRACE)
+git worktree add               git 프로세스 4개
+✓ Created branch w1 from fe0622231cfe8ce3c5a9cd3624bb5b2eb072c41f and worktree @ /tmp/tmp.7bGVTlP51y/w1
+↳ To customize worktree locations, run wt config create
+wt switch --create             git 프로세스 18개
+
+## 조회 명령 하나가 띄우는 git 프로세스 수
+git worktree list              git 프로세스 1개
+wt list --format=json          git 프로세스 22개
+
+## 제거 명령 하나가 띄우는 git 프로세스 수
+git worktree remove            git 프로세스 2개
+◎ Removing w1 worktree...
+✓ Removed w1 worktree (2 files · 53 B)
+↳ Branch integrated (same commit as main, _); retained with --no-delete-branch
+wt remove                      git 프로세스 22개
+
+## wt switch --create 가 부른 git 하위 명령(앞 40개)
+git version
+git rev-parse --git-common-dir --is-inside-work-tree --show-toplevel --git-dir --symbolic-full-name HEAD
+git config --list -z
+git rev-parse --verify --quiet --end-of-options 'fe0622231cfe8ce3c5a9cd3624bb5b2eb072c41f^{commit}'
+git rev-parse --verify --quiet --end-of-options 'fe0622231cfe8ce3c5a9cd3624bb5b2eb072c41f^{commit}'
+git check-ref-format --branch w1
+git rev-parse --verify --quiet --end-of-options 'refs/heads/w1^{commit}'
+git for-each-ref '--format=%(refname:lstrip=2)%00%(objectname)%00%(committerdate:unix)' refs/remotes/
+git worktree list --porcelain -z
+git worktree add -b w1 -- /tmp/tmp.7bGVTlP51y/w1 fe0622231cfe8ce3c5a9cd3624bb5b2eb072c41f
+git branch w1 fe0622231cfe8ce3c5a9cd3624bb5b2eb072c41f
+git symbolic-ref HEAD refs/heads/w1
+git reset --hard --no-recurse-submodules
+git worktree list --porcelain -z
+git config --null --get-regexp '^worktrunk\.history(-path)?$'
+git config worktrunk.history main
+git config worktrunk.history-path /tmp/tmp.7bGVTlP51y/repo
+git config worktrunk.hints.worktree-path 1
