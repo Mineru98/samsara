@@ -262,6 +262,7 @@ test('observe 명령의 잘못된 요청은 gh 를 부르지 않고 원인·사�
     [['overview', 'abc'], 'INVALID_REQUEST: 이슈 번호가 아니다: abc (overview <이슈 번호>...)'],
     [['overview', '5', '--bogus'], 'INVALID_REQUEST: overview 가 받지 않는 옵션이다: --bogus (받는 옵션: --json --offline --mermaid)'],
     [['agents', '--issue', '0'], 'INVALID_REQUEST: --issue 의 값이 올바르지 않다: 0'],
+    [['agents', '--for', '--issue', '5'], 'INVALID_REQUEST: --for 의 값이 올바르지 않다: --issue'],
     ...['doctor', 'operations', 'locks', 'worktrees', 'queue'].map((command) => [[command, '--bogus'], `INVALID_REQUEST: ${command} 가 받지 않는 옵션이다: --bogus`]),
   ]) {
     const r = run('node', [start, ...args]);

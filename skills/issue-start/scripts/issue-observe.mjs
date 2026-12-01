@@ -915,7 +915,7 @@ export function runObserveCli(command, argv, ctx) {
     if (arg === '--json') continue;
     else if (arg === '--offline' && command === 'doctor') opts.offline = true;
     else if (arg === '--issue' && command === 'agents' && isIssueNumber(argv[i + 1])) opts.issue = argv[++i].replace('#', '');
-    else if (arg === '--for' && command === 'agents' && argv[i + 1]) opts.for = argv[++i];
+    else if (arg === '--for' && command === 'agents' && argv[i + 1] && !argv[i + 1].startsWith('--')) opts.for = argv[++i];
     else if (arg === '--offline' && command === 'overview') opts.offline = true;
     else if (arg === '--mermaid' && command === 'overview') opts.mermaid = true;
     else if (command === 'overview' && isIssueNumber(arg)) opts.issues = [...new Set([...(opts.issues ?? []), Number(arg.replace('#', ''))])];
