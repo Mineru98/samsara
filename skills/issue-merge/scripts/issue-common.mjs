@@ -1272,7 +1272,12 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
   // 받아오기부터 rebase 까지 git-admin lock 안에서 하고, 받아 온 ref 위로 rebase 한다(#320).
   // pull 로 다시 받아오면 막는 파일을 살핀 뒤에 push 된 커밋이 섞여, 확인하지 않은 파일을 덮어쓰려다 실패한다.
   return withLocks([{ scope: 'git-admin' }], () => {
-    git(['fetch', 'origin', base, '--prune'], { cwd: target });
+    const fetched = git(['fetch', 'origin', base, '--prune'], { cwd: target });
+    if (fetched.code !== 0) {
+      result.skipped = 'error';
+      result.reason = fetched.err || fetched.out;
+      return result;
+    }
 
     const blocking = blockingPaths(target, base);
     const unresolvable = blocking.filter((p) => !p.resolvable);

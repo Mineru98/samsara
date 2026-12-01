@@ -32,7 +32,7 @@
 | T08 | Dirty Worktree 무단 삭제 차단 | 1C | 미커밋 변경이 있는 정리 대상은 `CLEANUP_APPROVAL_REQUIRED`(exit 3), 내용 그대로 | 같음 | passed | 통합 테스트 `T08·T33 …` | - |
 | T33 | 복구 중 다른 Agent 의 변경사항 보존 | 1B | 병렬 생성·정리 중 다른 에이전트 워크트리·메인 체크아웃·정리 대상의 수정·미추적 파일과 `git status` 가 그대로 | 같음 | passed | 통합 테스트 `T08·T33 …` | - |
 | T54 (통합) | Journal Partial Write 처리 | 1B | Journal 1~4번째 rename 직전 SIGKILL 뒤 재실행이 손상 없이 수렴 | 4개 모두 재실행 exit 0, 읽지 못한 레코드 없음 | passed | 통합 테스트 `T06·T07 …` (`journal-1`~`journal-4`) | 단위 검증은 `issue-journal.test.mjs` T54 |
-| R-29 나머지 (#320, T 번호 없음) | 생성·정리와 Git 공용 디렉터리를 바꾸는 나머지 명령의 동시 실행 | 1C | 정리 4·새 생성 6과 evidence-mirror --push 4(base 거부 시 폴백), sync-base 2, base-tree, preflight 시험 워크트리 3, pure-tree 2, issue-end context 2, branch-push 3, 원격 브랜치 삭제를 동시에. 모두 성공, 추적 ref·upstream 이 맞고 남은 임시 워크트리·브랜치·Journal·lock 없음. push 5종은 git-admin lock 밖 | 파일 5회 실행 × (5라운드 + push 확인 1) = 30건 모두 통과 | passed | `.issue/320/evidence/after/parallel-runs.txt` | issue-version 의 fetch·push 는 단발 릴리즈 흐름이라 남겼다 |
+| R-29 나머지 (#320, T 번호 없음) | 생성·정리와 Git 공용 디렉터리를 바꾸는 나머지 명령의 동시 실행 | 1C | 정리 4·새 생성 6과 evidence-mirror --push 4(base 거부 시 폴백), sync-base 2, 동시 base-tree 2, preflight 시험 워크트리 3, pure-tree 2, issue-end context 2, branch-push 3, 원격 브랜치 삭제를 동시에. 모두 성공, 추적 ref·upstream 이 맞고 남은 임시 워크트리·브랜치·Journal·lock 없음. push 5종은 git-admin lock 밖 | 파일 5회 실행 × (5라운드 + push 확인 1 + sync-base 받아오기 실패 1) = 35건 모두 통과. 전체 회귀 751건 중 742 통과, 실패 0, skip 9(`wt`·`pwsh` 없음) | passed | `.issue/320/evidence/after/parallel-runs.txt` | issue-version 의 fetch·push 는 단발 릴리즈 흐름이라 남겼다 |
 | GIT-33 cleanup | cleanup 중간 Process 종료 후 재조정 (T 번호 없음) | 1C | 제거 전 종료는 재실행이 수렴, 제거 뒤·브랜치 삭제 전 종료는 `CLEANUP_RECOVERY_REQUIRED` → `--recover` 로 수렴. 커밋 손실 없음 | 같음 | passed | 통합 테스트 `cleanup 단계마다 …` | - |
 
 ### 수정 전 재현

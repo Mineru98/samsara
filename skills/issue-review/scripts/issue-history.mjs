@@ -184,15 +184,22 @@ export function pushTracked(cwd, remote, args, updates) {
   if (pushed.code !== 0) return pushed;
   const specs = git(cwd, ['config', '--get-all', `remote.${remote}.fetch`]).out.split('\n');
   if (!specs.some((spec) => spec.replace(/^\+/, '') === `refs/heads/*:refs/remotes/${remote}/*`)) return pushed;
-  withLocks([{ scope: 'git-admin' }], () => {
-    for (const [ref, sha] of Object.entries(updates)) {
-      const tracking = ref.replace(/^refs\/heads\//, `refs/remotes/${remote}/`);
-      const current = git(cwd, ['rev-parse', '--verify', '--quiet', tracking]).out;
-      if (!sha) git(cwd, ['update-ref', '-d', tracking]);
-      else if (!current || git(cwd, ['merge-base', '--is-ancestor', current, sha]).code === 0) git(cwd, ['update-ref', tracking, sha]);
-    }
-  }, { cwd, operation: 'push tracking refs' });
+  // push 는 이미 끝났다. 추적 ref 는 다음 fetch 가 맞추므로, 맞추지 못해도 push 를 실패로 보고하지 않는다.
+  try {
+    withLocks([{ scope: 'git-admin' }], () => updateTracking(cwd, remote, updates), { cwd, operation: 'push tracking refs' });
+  } catch (error) {
+    return { ...pushed, trackingError: error.message };
+  }
   return pushed;
+}
+
+function updateTracking(cwd, remote, updates) {
+  for (const [ref, sha] of Object.entries(updates)) {
+    const tracking = ref.replace(/^refs\/heads\//, `refs/remotes/${remote}/`);
+    const current = git(cwd, ['rev-parse', '--verify', '--quiet', tracking]).out;
+    if (!sha) git(cwd, ['update-ref', '-d', tracking]);
+    else if (!current || git(cwd, ['merge-base', '--is-ancestor', current, sha]).code === 0) git(cwd, ['update-ref', tracking, sha]);
+  }
 }
 
 /**
@@ -239,10 +246,14 @@ export function pushBranch(cwd, { remote = 'origin' } = {}) {
   const p = pushTracked(cwd, remote, [`${ref}:${ref}`], { [ref]: localSha });
   if (p.code !== 0) return { pushed: false, branch, localSha, remoteSha, error: p.err || p.out };
   // `push -u` 가 하던 upstream 기록이다. .git/config 쓰기라 lock 안에서 한다.
-  withLocks([{ scope: 'git-admin' }], () => {
-    git(cwd, ['config', `branch.${branch}.remote`, remote]);
-    git(cwd, ['config', `branch.${branch}.merge`, ref]);
-  }, { cwd, operation: 'branch-push upstream' });
+  try {
+    withLocks([{ scope: 'git-admin' }], () => {
+      git(cwd, ['config', `branch.${branch}.remote`, remote]);
+      git(cwd, ['config', `branch.${branch}.merge`, ref]);
+    }, { cwd, operation: 'branch-push upstream' });
+  } catch (error) {
+    return { pushed: true, branch, localSha, remoteSha, upstreamError: error.message };
+  }
   return { pushed: true, branch, localSha, remoteSha };
 }
 

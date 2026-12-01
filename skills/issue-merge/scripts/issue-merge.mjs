@@ -233,10 +233,11 @@ function cmdBaseTree(args) {
   }
 
   const base = detectBase(root, 'origin', args.base);
-  const refreshed = existsSync(target);
+  let refreshed = false;
   const r = gitAdmin(root, 'issue-merge base-tree', () => {
     git(['fetch', 'origin', base, '--prune'], { cwd: root });
-    // 이미 있으면 최신 base 로 맞추기만 한다.
+    // 이미 있으면 최신 base 로 맞추기만 한다. 동시에 돈 base-tree 가 lock 을 기다리는 사이 만들었을 수 있어 lock 안에서 본다.
+    refreshed = existsSync(target);
     if (refreshed) return git(['checkout', '--detach', `origin/${base}`], { cwd: target });
     mkdirSync(path.dirname(target), { recursive: true });
     return git(['worktree', 'add', '--detach', target, `origin/${base}`], { cwd: root });

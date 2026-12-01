@@ -88,14 +88,16 @@ export function repoIdentity(cwd = process.cwd()) {
  * `git worktree list --porcelain [...extra]` 를 git-admin 밖에서 읽는다. 결과는 { code, out, err } 다.
  * 다른 프로세스가 lock 안에서 워크트리를 만들거나 지우는 순간에는 반쯤 쓴 `.git/worktrees/<x>/` 를 읽다가
  * 명령 전체가 실패한다(`failed to read .git/worktrees/<x>/commondir`, #320 실측). 그 실패만 잠깐 뒤 다시 읽는다.
+ * 다시 읽는 창은 1초, timeout 을 주면 재시도를 합친 전체 기한이다.
  */
 export function readWorktreeList(cwd, extra = [], { timeout } = {}) {
-  for (let attempt = 1; ; attempt += 1) {
+  const deadline = Date.now() + (timeout ?? 1_000);
+  for (;;) {
     const r = spawnSync('git', ['worktree', 'list', '--porcelain', ...extra], {
-      cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout,
+      cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: timeout && Math.max(1, deadline - Date.now()),
     });
     const result = { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
-    if (result.code === 0 || attempt === 20 || !/worktrees\//.test(result.err)) return result;
+    if (result.code === 0 || Date.now() + 50 >= deadline || !/failed to read .*worktrees\//.test(result.err)) return result;
     sleep(50);
   }
 }

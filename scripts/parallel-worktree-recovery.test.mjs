@@ -468,7 +468,7 @@ async function sharedDirRound(t) {
     Promise.all(later.map((n) => f.start(n))),
     Promise.all(mirrored.map((n) => f.node(START, ['evidence-mirror', String(n), '--push']))),
     chain(() => f.node(START, ['sync-base']), () => f.node(START, ['sync-base'])),
-    chain(() => f.node(MERGE, ['base-tree']), () => f.node(MERGE, ['base-tree']), () => f.node(MERGE, ['base-tree', '--remove'])),
+    chain(() => Promise.all([f.node(MERGE, ['base-tree']), f.node(MERGE, ['base-tree'])]), () => f.node(MERGE, ['base-tree', '--remove'])),
     Promise.all(range(0, 3).map(() => f.node(MERGE, ['preflight', '--branch', 'side'], { fault: 'no-merge-tree' }))),
     Promise.all(ended.map((n) => chain(
       () => f.node(END, ['pure-tree', '--issue', String(n)]), () => f.node(END, ['pure-tree', '--issue', String(n), '--remove']),
@@ -494,8 +494,10 @@ async function sharedDirRound(t) {
     assert.equal(r.code, 0, `sync-base ${detail(r)}`);
     assert.equal(r.json?.ok, true, `sync-base ${r.out}`);
   }
-  for (const r of baseTree) assert.equal(r.code, 0, `base-tree ${detail(r)}`);
-  assert.equal(baseTree[2].json?.removed, true);
+  const [[firstTree, secondTree], removedTree] = baseTree;
+  for (const r of [firstTree, secondTree, removedTree]) assert.equal(r.code, 0, `base-tree ${detail(r)}`);
+  assert.deepEqual([firstTree.json?.created, secondTree.json?.created].sort(), [false, true], '동시에 돈 base-tree 는 하나가 만들고 하나가 갱신한다');
+  assert.equal(removedTree.json?.removed, true);
   for (const r of preflights) {
     assert.equal(r.code, 0, `preflight ${detail(r)}`);
     assert.equal(r.json?.via, 'worktree', r.out);
@@ -564,5 +566,16 @@ test('#320 네트워크 push 는 git-admin lock 밖에서 하고, 원격 추적 
 
   const pushes = readFileSync(log, 'utf8').trim().split('\n');
   assert.deepEqual(pushes, ['free', 'free', 'free', 'free', 'free'], 'base·거부된 base·폴백·branch-push·원격 삭제 push 모두 lock 밖이다');
+  assertSettled(f);
+});
+
+test('#320 sync-base 는 받아오기에 실패하면 낡은 origin/<base> 로 rebase 하지 않고 error 로 알린다', async (t) => {
+  const f = fixture(t, { issues: [] });
+  const before = f.g('rev-parse', 'HEAD');
+  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  const r = await f.node(START, ['sync-base']);
+  assert.equal(r.json?.ok, false, detail(r));
+  assert.equal(r.json?.skipped, 'error', r.out);
+  assert.equal(f.g('rev-parse', 'HEAD'), before);
   assertSettled(f);
 });
