@@ -10,14 +10,14 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 기준 커밋 | #219 의 마지막 코드 커밋 `0950bc6`(`main` `888cb27` 위). 변경 전 `888cb27` 그대로도 같은 러너로 돌렸다 |
+| 기준 커밋 | #219 의 마지막 코드 커밋 `87b7e45`(`main` `888cb27` 위). 변경 전 `888cb27` 그대로도 같은 러너로 돌렸다 |
 | OS | Ubuntu 24.04.5 LTS, Linux 7.0.0-1019-nvidia aarch64 |
 | Node.js / Git | v24.22.1 / 2.43.0 |
 | Worktrunk | 실제 `wt` v0.83.0(aarch64 musl 릴리즈 빌드)을 `SAMSARA_TEST_WT` 로 지정. 실제 `wt` 가 필요한 테스트도 모두 실행했다 |
 | PowerShell | 없음(`pwsh`). 해당 1건은 skip |
 | GitHub | 테스트마다 가짜 `gh` 와 임시 bare 저장소. 실제 GitHub 원격 상태는 바꾸지 않았다 |
 | 실행 일시 | 2026-12-01 (UTC) |
-| 명령 | `SAMSARA_TEST_WT=<wt> sh .issue/219/evidence/regression.sh <tap-dir>`. `git ls-files '*.test.mjs'` 53개 파일을 파일 단위 `node --test --test-reporter=tap` 로 돌리고, 이어서 `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check`, `node scripts/verify-distribution.mjs` 를 돌린다 |
+| 명령 | `SAMSARA_TEST_WT=<wt> sh .issue/219/evidence/regression.sh <tap-dir>`. `git ls-files '*.test.mjs'` 54개 파일(변경 전은 53개)을 파일 단위 `node --test --test-reporter=tap` 로 돌리고, 이어서 `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check`, `node scripts/verify-distribution.mjs` 를 돌린다 |
 | 집계 | `node .issue/219/evidence/t-report.mjs <tap-dir>`. 테스트 이름에 든 T 번호로 묶고, 이름에 번호가 없는 T41·T57·T66 은 스크립트 안의 테스트 이름 목록으로 찾는다 |
 
 ### 판정 규칙
@@ -73,7 +73,7 @@ T66 은 passed 로 셌지만 checkpoint ref 부분은 not-applicable 이다(행�
 | T36 | 독립 Skill 설치 및 실행 검증 | Packaging·Regression | `node scripts/verify-distribution.mjs` | `verify-distribution` standalone-imports(모듈 78개)·standalone-load(스크립트 91개)·guard-plugin·guard-standalone 모두 pass | passed | `after/regression.txt` 끝부분, [14](14-security-packaging-validation.md) | linux 에서만 실행했다(T40) |
 | T37 | Path Traversal 및 Symlink Escape 차단 | Packaging·Regression | `node --test skills/issue-merge/scripts/issue-merge-cleanup.test.mjs` `node --test skills/issue-start/scripts/worktree-provider.test.mjs` `node --test tools/shared/issue-lock.test.mjs` | pass 4 / fail 0 / skip 0 | passed | pass issue-merge-cleanup.test.mjs "T37 symlink 경로와 .. 로 벗어난 경로는 거부하고 바깥 파일을 건드리지 않는다"<br>pass worktree-provider.test.mjs "T37 planRemove 는 symlink 경로와 등록되지 않은 경로를 지우지 않는다"<br>pass issue-lock.test.mjs "a symlinked locks or samsara directory is refused before any lock is w"<br>pass issue-lock.test.mjs "a lock file replaced by a symlink is neither followed nor deleted (T37" | - |
 | T38 | 비정상 CLI JSON Output 처리 | Packaging·Regression | `node --test skills/issue-start/scripts/worktree-provider.test.mjs` | pass 2 / fail 0 / skip 0 | passed | pass worktree-provider.test.mjs "T07·T38 실행 중 실패는 성공으로 보지 않고 native 로 다시 만들지 않는다"<br>pass worktree-provider.test.mjs "T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다" | 실제 `wt` 는 v0.83.0 aarch64 musl 빌드 하나로 실행했다 |
-| T39 | 기존 SAMSARA 전체 회귀 테스트 | Packaging·Regression | `.issue/219/evidence/regression.sh` | 53개 파일 872건 중 871 통과, 실패 0, skip 1. 검사 스크립트 3개 exit 0 | passed | `after/regression.txt`, `after/tap/` | skip 1건은 `pwsh` 가 없어 돌지 않은 `gh-env.ps1` 폴백 테스트다(not-run). macOS·Windows 는 T40 |
+| T39 | 기존 SAMSARA 전체 회귀 테스트 | Packaging·Regression | `.issue/219/evidence/regression.sh` | 54개 파일 876건 중 875 통과, 실패 0, skip 1. 검사 스크립트 3개 exit 0 | passed | `after/regression.txt`, `after/tap/` | skip 1건은 `pwsh` 가 없어 돌지 않은 `gh-env.ps1` 폴백 테스트다(not-run). macOS·Windows 는 T40 |
 | T40 | 지원 플랫폼별 설치 및 실행 검증 | Packaging·Regression | `node scripts/verify-distribution.mjs` | 실행하지 않음 | not-run | `verify-distribution` 의 marketplace-install·other-platforms 가 not-run | 실제 마켓플레이스 설치는 사용자 설치 상태를 바꿔 돌리지 않았고, macOS·Windows 실행 환경이 없다(R-17, #341) |
 | T41 | Dry-run 전후 파일, 설정, Ref 상태 불변 검증 | Execution Safety | `node --test skills/issue-start/scripts/issue-start-dryrun.test.mjs` `node --test skills/issue-start/scripts/issue-start-recovery.test.mjs` `node --test skills/issue-start/scripts/issue-start-base.test.mjs` | pass 5 / fail 0 / skip 0 | passed | pass issue-start-dryrun.test.mjs "dry-run 은 기본 브랜치가 기록되지 않은 저장소에서 파일·ref·홈 설정을 바꾸지 않는다"<br>pass issue-start-dryrun.test.mjs "dry-run 은 children 배치이고 .gitignore 에 .issue 블록이 없는 저장소에서 파일·ref·홈 설정을 "<br>pass issue-start-dryrun.test.mjs "dry-run 은 legacy 설정만 있는 홈 디렉터리에서 파일·ref·홈 설정을 바꾸지 않는다"<br>pass issue-start-recovery.test.mjs "dry-run 은 재조정 분류만 알리고 Journal 과 워크트리를 바꾸지 않는다"<br>pass issue-start-base.test.mjs "워크트리 생성은 journal 에 completed 로 남고 dry-run 은 journal 을 바꾸지 않는다" | - |
 | T42 | Phase Guard 를 우회한 실행 Script 직접 호출 차단 | Execution Safety | `node --test skills/issue-merge/scripts/issue-merge-guard.test.mjs` | pass 2 / fail 0 / skip 0 | passed | pass issue-merge-guard.test.mjs "T42 승인 레코드 없이 merge·close 를 직접 부르면 실행하지 않고 held 한다"<br>pass issue-merge-guard.test.mjs "T42 dry-run 이 auto 가 아닌 워크트리는 승인 없이 지우지 않는다" | - |
@@ -111,9 +111,9 @@ T66 은 passed 로 셌지만 checkpoint ref 부분은 not-applicable 이다(행�
 | 실행 | tests | pass | fail | skipped | 검사 스크립트 | 원본 |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
 | 변경 전 `888cb27` | 873 | 872 | 0 | 1 | check-shared 0, bundle 0, verify-distribution 0 (pass 11 · not-run 2) | `.issue/219/evidence/before/regression.txt` |
-| 변경 후 `0950bc6` | 872 | 871 | 0 | 1 | check-shared 0, bundle 0, verify-distribution 0 (pass 11 · not-run 2) | `.issue/219/evidence/after/regression.txt` |
+| 변경 후 `87b7e45` | 876 | 875 | 0 | 1 | check-shared 0, bundle 0, verify-distribution 0 (pass 11 · not-run 2) | `.issue/219/evidence/after/regression.txt` |
 
-변경 후 1건이 줄어든 것은 #219 가 지운 checkpoint ref 테스트다([22](22-complexity-review.md)). 그 밖의 T 번호별 실행 결과는 변경 전후가 같다(`before/t-status.txt`, `after/t-status.txt`). skip 1건은 두 번 모두 `pwsh` 가 없는 `gh-env.ps1` 폴백 테스트다.
+변경 후 건수는 #219 가 지운 checkpoint ref 테스트 1건이 빠지고, 가림 규칙을 고정하는 `tools/shared/issue-redact.test.mjs` 4건이 더해진 것이다([22](22-complexity-review.md)). 그 밖의 T 번호별 실행 결과는 변경 전후가 같다(`before/t-status.txt`, `after/t-status.txt`). skip 1건은 두 번 모두 `pwsh` 가 없는 `gh-env.ps1` 폴백 테스트다.
 
 기준선([08](08-baseline-test-report.md))은 21개 파일 212건이었고 `ajv` 없이 3건이 실패했다. 지금은 `ajv` 의존이 없어(ADR-018) 새 워크트리 그대로 실패가 없다.
 

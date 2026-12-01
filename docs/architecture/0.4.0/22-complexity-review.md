@@ -68,7 +68,7 @@ resolver·critic·리뷰는 에이전트에 남아 있고 스크립트는 사실
 | 대상 | 판정 | 조치 |
 | --- | --- | --- |
 | 요청 키 검증(`isRecord`·`exactKeys` 류)이 `issue-phase-contract.mjs`, `issue-start-phase.mjs`, `issue-merge-phase.mjs`, `issue-end.mjs`, `issue-merge-guard.mjs` 에 다섯 벌 | 비교 로직과 메시지 형식은 같고 던지는 오류 종류(`PhaseContractError`, `RequestError`, `TypeError`, `Error`, 불리언)만 다르다 | 이 이슈에서 반영. `issue-phase-contract.mjs` 가 `isRecord`·`hasExactKeys`·`exactKeys` 를 export 하고, 호출자는 오류를 만드는 `report` 만 넘긴다. 메시지와 오류 종류는 그대로다 |
-| 민감값 가림 두 벌. `worktree-environment.mjs` `redactSecrets` 가 hook 환경의 값을 가린 뒤 `issue-redact.mjs` `redact` 가 다시 가렸다 | 환경변수 이름 규칙과 토큰 패턴이 조금씩 달랐다 | 이 이슈에서 반영. `redact(value, env)` 하나로 합쳤다. 이름 규칙과 패턴은 두 벌의 합집합이라 어느 호출자도 전보다 덜 가리지 않는다. 환경변수 값은 `process.env` 와 넘긴 `env` 에서 모아 긴 값부터 가린다 |
+| 민감값 가림 두 벌. `worktree-environment.mjs` `redactSecrets` 가 hook 환경의 값을 가린 뒤 `issue-redact.mjs` `redact` 가 다시 가렸다 | 환경변수 이름 규칙과 토큰 패턴이 조금씩 달랐다 | 이 이슈에서 반영. `redact(value, env)` 하나로 합쳤다. 토큰 패턴은 두 벌의 합집합이다. 환경변수 값은 `process.env` 와 넘긴 `env` 에서 모아 긴 값부터 가린다. 이름 규칙도 합집합이되 `AUTHOR` 로 끝나는 이름 조각은 뺐다. hook 로그 쪽 규칙(`auth`)을 그대로 합치면 Journal·실패 출력까지 `GIT_AUTHOR_NAME`·`GIT_AUTHOR_EMAIL` 값을 가리게 되기 때문이다(리뷰에서 발견). 그래서 hook 로그는 작성자 정보를 더 이상 가리지 않고, Journal·실패 출력은 `AUTHORIZATION` 이름의 값을 새로 가린다. `issue-redact.test.mjs` 가 이 규칙을 고정한다 |
 
 ## 22.3 설정 중복
 
@@ -95,12 +95,12 @@ resolver·critic·리뷰는 에이전트에 남아 있고 스크립트는 사실
 | 지표 | 기준선 `58c9350` | 점검 전 `888cb27` | 점검 후 | 해석 |
 | --- | ---: | ---: | ---: | --- |
 | 손으로 쓴 파일 | 55 | 56 | 56 | 기능은 늘었지만 사본을 원본 하나로 모아 파일 수는 거의 그대로다 |
-| 손으로 쓴 줄 | 17,642 | 22,197 | 22,128 | +26%. Provider·Journal·lock·복구·scheduler·승인·환경 준비가 들어왔다 |
+| 손으로 쓴 줄 | 17,642 | 22,197 | 22,131 | +26%. Provider·Journal·lock·복구·scheduler·승인·환경 준비가 들어왔다 |
 | 공통 모듈 원본 / 생성 사본 | 0 / 3(부분 블록 비교) | 17 / 64 | 17 / 64 | 사본은 손으로 고치지 않고 빌드로만 만든다. 원본 하나를 고치면 사본이 최대 7개 바뀐다 |
 | 외부 런타임 의존성 | 1 (`ajv`) | 0 | 0 | ontology 검증기가 `ajv` 없이 동작한다(ADR-018). R-12 해소 |
 | 설정 스키마 키(끝 값) | 스키마 없음 | 30 | 30 | 모든 키가 스키마에 형식·허용값·기본값을 갖는다(ADR-019) |
-| 테스트 파일 / 테스트 선언 | 21 / 208 | 53 / 817 | 53 / 816 | 실행 기준으로는 212건에서 873건이다([16](16-test-status-report.md)) |
-| 테스트 코드 줄 | 3,938 | 17,359 | 17,333 | 제품 코드 1줄당 0.22줄에서 0.78줄이다. 병렬·장애 주입 통합 테스트가 대부분이다 |
+| 테스트 파일 / 테스트 선언 | 21 / 208 | 53 / 817 | 54 / 820 | 실행 기준으로는 212건에서 876건이다([16](16-test-status-report.md)) |
+| 테스트 코드 줄 | 3,938 | 17,359 | 17,363 | 제품 코드 1줄당 0.22줄에서 0.78줄이다. 병렬·장애 주입 통합 테스트가 대부분이다 |
 | 오류 코드 문자열 | 23 | 76 | 76 | 새 실패 유형. 코드와 exit 대응은 [19](19-error-code-map.md) |
 
 변경 영향 범위는 `58c9350..888cb27` 의 first-parent 커밋 51개에서 셌다. 커밋 하나가 바꾼 제품 코드 파일은 중앙값 12개, 90분위 24개, 최대 45개다. 생성 사본을 빼면 중앙값 8개, 90분위 13개, 최대 17개다. 생성 사본은 `build-shared-modules.mjs` 가 만들고 `check-shared` 가 검사하므로 리뷰 대상은 뒤의 숫자다.
