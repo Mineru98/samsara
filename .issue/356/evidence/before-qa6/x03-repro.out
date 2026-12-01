@@ -1,0 +1,151 @@
+REPO_SHA=9a1aefe844c80cdff76b82a3f2bf6c844a41c251
+######## ① H03
+### [H03] issue-start.mjs worktree 62 --slug --dry-run --allow-pending-predecessors -> exit=0 stdout=261B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=2 worktrees=2 gh=2
+    o|   브랜치 : fix/62-dry-run (신규, origin/main 기준)
+    o|   워크트리: /tmp/tmp.TtGtaHcRqD/work-issue-62
+    gh| GH issue view 62 --json number,title,state,body,labels,assignees,milestone,comments,url,createdAt,updatedAt
+    gh| GH issue view 62 --json number,title,state,body,labels,url
+### [H03] issue-start.mjs worktree 62 --slug --allow-pending-predecessors --dry-run -> exit=2 stdout=0B stderr줄=2 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ 이슈 #62 를 트래커에서 읽지 못해 선행을 확인하지 못했다. 워크트리를 만들지 않았다.
+    e|   다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다. 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pendin
+    gh| GH issue view 62 --json number,title,state,body,labels,assignees,milestone,comments,url,createdAt,updatedAt
+### [H03] issue-start.mjs worktree 62 --dry-run --slug --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=2 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ 이슈 #62 를 트래커에서 읽지 못해 선행을 확인하지 못했다. 워크트리를 만들지 않았다.
+    e|   다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다. 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pendin
+    gh| GH issue view 62 --json number,title,state,body,labels,assignees,milestone,comments,url,createdAt,updatedAt
+### [H03] issue-start.mjs worktree 62 --base --dry-run --allow-pending-predecessors -> exit=1 stdout=114B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ origin/--dry-run 를 커밋으로 해석하지 못했다
+    o|   브랜치 : fix/62-issue-62 (신규, origin/--dry-run 기준)
+    o|   워크트리: /tmp/tmp.TtGtaHcRqD/work-issue-62
+### [H03] issue-start.mjs worktree 62 --path --dry-run --allow-pending-predecessors -> exit=1 stdout=0B stderr줄=3 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ! 설정(layout=sibling)과 다른 경로를 강제한다: /tmp/tmp.TtGtaHcRqD/work/--dry-run
+    e| ✗ 저장소 안 워크트리인데 --dry-run/ 가 무시되지 않는다.
+### [H03] issue-start.mjs worktree 62 --branch --dry-run --allow-pending-predecessors -> exit=1 stdout=0B stderr줄=2 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 올바른 브랜치 이름이 아니다: --dry-run
+    e|   공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+### [H03] issue-start.mjs worktree 62 --prefix --dry-run --allow-pending-predecessors -> exit=1 stdout=0B stderr줄=2 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 올바른 브랜치 이름이 아니다: --dry-run/62-issue-62
+    e|   공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+### [H03] issue-start.mjs worktree 62 --slug ok --dismiss --dry-run --allow-pending-predecessors -> exit=1 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --dismiss 에 operationId 가 필요하다
+### [H03] issue-start.mjs worktree 62 --layout bogus --dry-run --allow-pending-predecessors -> exit=1 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 알 수 없는 배치: bogus (가능: sibling, children)
+### [H03] issue-start.mjs base --set -> exit=1 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --set 에 올바른 브랜치 이름이 필요하다: (없음)
+### [H03] issue-start.mjs fetch 62 --repo --dry-run --allow-pending-predecessors -> exit=4 stdout=0B stderr줄=2 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=2
+    e| ✗ github 인증 실패: gh 인증 실패
+    e|   네트워크와 gh 상태를 확인한 뒤 다시 실행한다.
+    gh| GH auth status
+    gh| GH api rate_limit
+### [H03-ctl] issue-start.mjs worktree 62 --slug ok --dry-run --allow-pending-predecessors -> exit=0 stdout=267B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o|   브랜치 : fix/62-ok (신규, origin/main 기준)
+    o|   워크트리: /tmp/tmp.TtGtaHcRqD/work-issue-62
+### [H03-merge] issue-merge.mjs cleanup --worktree /tmp/tmp.TtGtaHcRqD/nope --branch --dry-run -> exit=3 stdout=425B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o| {
+    o|   "held": true,
+### [H03-end] issue-end.mjs mirror --issue 62 --base --push -> exit=1 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 증거 파일이 없다: .issue/62/evidence
+######## ② H04
+### [H04] issue-start.mjs overview 0 -> exit=0 stdout=432B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=2
+    o| 의존 그래프 (기준 #0)
+    o|   #0? unknown
+    gh| GH issue view 0 --json number,title,state,body,labels,url
+    gh| GH pr list --state all --limit 200 --json number,state,url,isDraft,headRefName,statusCheckRollup
+### [H04] issue-merge.mjs candidates --base main --live 0 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ GH_QUERY_FAILED: gh pr list: exit 1
+    gh| GH pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files
+### [H04] issue-merge.mjs candidates --base main --owned 0 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ GH_QUERY_FAILED: gh pr list: exit 1
+    gh| GH pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files
+### [H04] issue-merge.mjs schedule --base main --live 0 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ GH_QUERY_FAILED: gh pr list: exit 1
+    gh| GH pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files
+### [H04] issue-merge.mjs schedule --base main --owned 0 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ GH_QUERY_FAILED: gh pr list: exit 1
+    gh| GH pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files
+### [H04] issue-start.mjs overview 99999999999999999999 -> exit=0 stdout=492B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=2
+    o| 의존 그래프 (기준 #100000000000000000000)
+    o|   #100000000000000000000? unknown
+    gh| GH issue view 100000000000000000000 --json number,title,state,body,labels,url
+    gh| GH pr list --state all --limit 200 --json number,state,url,isDraft,headRefName,statusCheckRollup
+### [H04] issue-merge.mjs candidates --base main --live 99999999999999999999 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ GH_QUERY_FAILED: gh pr list: exit 1
+    gh| GH pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files
+### [H04] issue-merge.mjs candidates --base main --owned 99999999999999999999 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ GH_QUERY_FAILED: gh pr list: exit 1
+    gh| GH pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files
+### [H04] issue-merge.mjs schedule --base main --live 99999999999999999999 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ GH_QUERY_FAILED: gh pr list: exit 1
+    gh| GH pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files
+### [H04] issue-merge.mjs schedule --base main --owned 99999999999999999999 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=1
+    e| ✗ GH_QUERY_FAILED: gh pr list: exit 1
+    gh| GH pr list --state open --limit 200 --json number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files
+### [H04] issue-merge.mjs schedule release --base main --owned 0 -> exit=0 stdout=33B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o| {
+    o|  "released": [],
+######## ③ H05
+### [H05] issue-start.mjs agent-launch qa-x --wait-ms abc -- true -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| AGENT_LAUNCH=error code=INVALID_REQUEST 알 수 없는 옵션: --wait-ms
+    e| 
+### [H05] issue-start.mjs agent-launch qa-x --wait-ms -5 -- true -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| AGENT_LAUNCH=error code=INVALID_REQUEST 알 수 없는 옵션: --wait-ms
+    e| 
+### [H05] issue-start.mjs agent-launch qa-x --wait-ms -- true -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| AGENT_LAUNCH=error code=INVALID_REQUEST 알 수 없는 옵션: --wait-ms
+    e| 
+### [H05] issue-start.mjs agent-launch qa-x --observed-at abc -- true -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| AGENT_LAUNCH=error code=INVALID_REQUEST 알 수 없는 옵션: --observed-at
+    e| 
+######## ④ H06
+### [H06] issue-merge.mjs resolver ladder --runner bogus -> exit=1 stdout=53B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o| {
+    o|   "error": "알 수 없는 실행 계열: bogus"
+### [H06] issue-merge.mjs resolver run --runner bogus --worktree /tmp/tmp.TtGtaHcRqD/wt-dummy --step 1 --prompt-file /tmp/tmp.TtGtaHcRqD/empty.json --out /tmp/tmp.TtGtaHcRqD/o1 -> exit=1 stdout=53B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o| {
+    o|   "error": "알 수 없는 실행 계열: bogus"
+### [H06] issue-merge.mjs resolver runner --set bogus -> exit=2 stdout=77B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o| {
+    o|   "error": "알 수 없는 실행 계열: bogus (가능: codex, claude)"
+### [H06-ctl] issue-merge.mjs resolver ladder -> exit=2 stdout=305B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o| {
+    o|   "runner": null,
+######## ⑤ H14
+### [H14] issue-start.mjs overview 5 --bogus -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: overview 가 받지 않는 옵션이다: --bogus (받는 옵션: --json --offline --mermaid)
+### [H14] issue-start.mjs overview abc -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: 이슈 번호가 아니다: abc (overview <이슈 번호>...)
+### [H14] issue-start.mjs doctor --bogus -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: doctor 가 받지 않는 옵션이다: --bogus (받는 옵션: --json --offline)
+### [H14] issue-start.mjs operations --bogus -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: operations 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)
+### [H14] issue-start.mjs locks --bogus -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: locks 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)
+### [H14] issue-start.mjs worktrees --bogus -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: worktrees 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)
+### [H14] issue-start.mjs queue --bogus -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: queue 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)
+### [H14] issue-start.mjs phase -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ PHASE_USAGE: phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다
+### [H14] issue-version.mjs set 01.2.3 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+### [H14] issue-version.mjs set -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+### [H14] issue-version.mjs bump bogus -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 단계는 major | minor | patch 중 하나여야 한다.
+### [H14] issue-version.mjs bump -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 단계는 major | minor | patch 중 하나여야 한다.
+### [H14] issue-review.mjs record -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --input <findings.json> 이 필요하다
+######## H15
+### [H15] issue-merge.mjs schedule hold --base main --pr abc --reason x -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ SCHEDULER_ENTRY_NOT_FOUND: PR #abc 는 이 base 의 scheduler 에 없다
+### [H15] issue-merge.mjs schedule mark --base main --pr abc --status preflight -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ SCHEDULER_ENTRY_NOT_FOUND: PR #abc 는 이 base 의 scheduler 에 없다
+### [H15] issue-merge.mjs schedule release --base main --pr abc -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ SCHEDULER_ENTRY_NOT_FOUND: PR #abc 는 이 base 의 scheduler 에 없다
+### [H15] issue-merge.mjs schedule hold --base main --pr 0 --reason x -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ SCHEDULER_ENTRY_NOT_FOUND: PR #0 는 이 base 의 scheduler 에 없다
+### [H15] issue-merge.mjs schedule mark --base main --pr 0 --status preflight -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ SCHEDULER_ENTRY_NOT_FOUND: PR #0 는 이 base 의 scheduler 에 없다
+### [H15] issue-merge.mjs schedule release --base main --pr 0 -> exit=2 stdout=0B stderr줄=1 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ SCHEDULER_ENTRY_NOT_FOUND: PR #0 는 이 base 의 scheduler 에 없다

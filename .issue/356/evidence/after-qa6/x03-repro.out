@@ -1,0 +1,163 @@
+REPO_SHA=676f57cb9ff10907acacc82b16e52b9e6d9ca521
+######## ① H03
+### [H03] issue-start.mjs worktree 62 --slug --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --slug 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs worktree 62 --slug --allow-pending-predecessors --dry-run -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --slug 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs worktree 62 --dry-run --slug --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --slug 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs worktree 62 --base --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --base 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs worktree 62 --path --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --path 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs worktree 62 --branch --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --branch 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs worktree 62 --prefix --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --prefix 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs worktree 62 --slug ok --dismiss --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --dismiss 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs worktree 62 --layout bogus --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 알 수 없는 배치: bogus (가능: sibling, children)
+    e| 
+### [H03] issue-start.mjs base --set -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --set 에 값이 필요하다
+    e| 
+### [H03] issue-start.mjs fetch 62 --repo --dry-run --allow-pending-predecessors -> exit=2 stdout=0B stderr줄=59 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --repo 에 값이 필요하다
+    e| 
+### [H03-ctl] issue-start.mjs worktree 62 --slug ok --dry-run --allow-pending-predecessors -> exit=0 stdout=267B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o|   브랜치 : fix/62-ok (신규, origin/main 기준)
+    o|   워크트리: /tmp/tmp.36Z5FBhzou/work-issue-62
+### [H03-merge] issue-merge.mjs cleanup --worktree /tmp/tmp.36Z5FBhzou/nope --branch --dry-run -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ cleanup 옵션에 값이 필요하다: --branch
+    e| 
+### [H03-end] issue-end.mjs mirror --issue 62 --base --push -> exit=2 stdout=0B stderr줄=12 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ mirror 옵션에 값이 필요하다: --base
+    e| 
+######## ② H04
+### [H04] issue-start.mjs overview 0 -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: 이슈 번호가 아니다: 0 (overview <이슈 번호>...)
+    e| 
+### [H04] issue-merge.mjs candidates --base main --live 0 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+### [H04] issue-merge.mjs candidates --base main --owned 0 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+### [H04] issue-merge.mjs schedule --base main --live 0 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+### [H04] issue-merge.mjs schedule --base main --owned 0 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+### [H04] issue-start.mjs overview 99999999999999999999 -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: 이슈 번호가 아니다: 99999999999999999999 (overview <이슈 번호>...)
+    e| 
+### [H04] issue-merge.mjs candidates --base main --live 99999999999999999999 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 99999999999999999999 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+### [H04] issue-merge.mjs candidates --base main --owned 99999999999999999999 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 99999999999999999999 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+### [H04] issue-merge.mjs schedule --base main --live 99999999999999999999 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 99999999999999999999 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+### [H04] issue-merge.mjs schedule --base main --owned 99999999999999999999 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 99999999999999999999 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+### [H04] issue-merge.mjs schedule release --base main --owned 0 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)
+    e| 
+######## ③ H05
+### [H05] issue-start.mjs agent-launch qa-x --wait-ms abc -- true -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| AGENT_LAUNCH=error code=INVALID_REQUEST --wait-ms 는 0 이상의 정수(밀리초)다: abc
+    e| 
+### [H05] issue-start.mjs agent-launch qa-x --wait-ms -5 -- true -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| AGENT_LAUNCH=error code=INVALID_REQUEST --wait-ms 는 0 이상의 정수(밀리초)다: -5
+    e| 
+### [H05] issue-start.mjs agent-launch qa-x --wait-ms -- true -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| AGENT_LAUNCH=error code=INVALID_REQUEST --wait-ms 에 값이 필요하다 (0 이상의 정수, 밀리초)
+    e| 
+### [H05] issue-start.mjs agent-launch qa-x --observed-at abc -- true -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| AGENT_LAUNCH=error code=INVALID_REQUEST --observed-at 는 0 이상의 정수(epoch 밀리초)다: abc
+    e| 
+######## ④ H06
+### [H06] issue-merge.mjs resolver ladder --runner bogus -> exit=2 stdout=0B stderr줄=5 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 알 수 없는 실행 계열: bogus (가능: codex, claude)
+    e| 
+### [H06] issue-merge.mjs resolver run --runner bogus --worktree /tmp/tmp.36Z5FBhzou/wt-dummy --step 1 --prompt-file /tmp/tmp.36Z5FBhzou/empty.json --out /tmp/tmp.36Z5FBhzou/o1 -> exit=2 stdout=0B stderr줄=5 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 알 수 없는 실행 계열: bogus (가능: codex, claude)
+    e| 
+### [H06] issue-merge.mjs resolver runner --set bogus -> exit=2 stdout=0B stderr줄=5 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 알 수 없는 실행 계열: bogus (가능: codex, claude)
+    e| 
+### [H06-ctl] issue-merge.mjs resolver ladder -> exit=2 stdout=305B stderr줄=0 사용법블록=0 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    o| {
+    o|   "runner": null,
+######## ⑤ H14
+### [H14] issue-start.mjs overview 5 --bogus -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: overview 가 받지 않는 옵션이다: --bogus (받는 옵션: --json --offline --mermaid)
+    e| 
+### [H14] issue-start.mjs overview abc -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: 이슈 번호가 아니다: abc (overview <이슈 번호>...)
+    e| 
+### [H14] issue-start.mjs doctor --bogus -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: doctor 가 받지 않는 옵션이다: --bogus (받는 옵션: --json --offline)
+    e| 
+### [H14] issue-start.mjs operations --bogus -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: operations 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)
+    e| 
+### [H14] issue-start.mjs locks --bogus -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: locks 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)
+    e| 
+### [H14] issue-start.mjs worktrees --bogus -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: worktrees 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)
+    e| 
+### [H14] issue-start.mjs queue --bogus -> exit=2 stdout=0B stderr줄=7 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ INVALID_REQUEST: queue 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)
+    e| 
+### [H14] issue-start.mjs phase -> exit=2 stdout=0B stderr줄=3 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ PHASE_USAGE: phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다
+    e| 
+### [H14] issue-version.mjs set 01.2.3 -> exit=2 stdout=0B stderr줄=22 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): 01.2.3
+    e| 
+### [H14] issue-version.mjs set -> exit=2 stdout=0B stderr줄=22 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 버전이 필요하다 (X.Y.Z 또는 vX.Y.Z)
+    e| 
+### [H14] issue-version.mjs bump bogus -> exit=2 stdout=0B stderr줄=22 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 단계는 major | minor | patch 중 하나여야 한다: bogus
+    e| 
+### [H14] issue-version.mjs bump -> exit=2 stdout=0B stderr줄=22 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ 단계가 필요하다 (가능: major | minor | patch)
+    e| 
+### [H14] issue-review.mjs record -> exit=2 stdout=0B stderr줄=22 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ --input <findings.json> 이 필요하다
+    e| 
+######## H15
+### [H15] issue-merge.mjs schedule hold --base main --pr abc --reason x -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ PR 번호가 아니다: abc (--pr 는 1 이상의 숫자만 받는다)
+    e| 
+### [H15] issue-merge.mjs schedule mark --base main --pr abc --status preflight -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ PR 번호가 아니다: abc (--pr 는 1 이상의 숫자만 받는다)
+    e| 
+### [H15] issue-merge.mjs schedule release --base main --pr abc -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ PR 번호가 아니다: abc (--pr 는 1 이상의 숫자만 받는다)
+    e| 
+### [H15] issue-merge.mjs schedule hold --base main --pr 0 --reason x -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ PR 번호가 아니다: 0 (--pr 는 1 이상의 숫자만 받는다)
+    e| 
+### [H15] issue-merge.mjs schedule mark --base main --pr 0 --status preflight -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ PR 번호가 아니다: 0 (--pr 는 1 이상의 숫자만 받는다)
+    e| 
+### [H15] issue-merge.mjs schedule release --base main --pr 0 -> exit=2 stdout=0B stderr줄=33 사용법블록=1 | before branches=1 worktrees=1 gh=0 | after branches=1 worktrees=1 gh=0
+    e| ✗ PR 번호가 아니다: 0 (--pr 는 1 이상의 숫자만 받는다)
+    e| 
