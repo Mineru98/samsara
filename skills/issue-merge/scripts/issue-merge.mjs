@@ -598,6 +598,24 @@ function stagedConflicts(wt, unmerged) {
     .map((p) => ({ path: p, kind: 'content' }));
 }
 
+/**
+ * merge 를 커밋한 뒤 critic 요구로 고친 추적 파일에서 HEAD 에 없던 마커 줄. 보정 커밋에 마커가 실리지 않게 한다.
+ * 진행 중인 merge 가 있으면 위의 충돌 경로 검사가 맡는다.
+ */
+function revisionMarkers(wt) {
+  if (git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code === 0) return [];
+  return git(['diff', '--no-renames', '--name-only', '-z', 'HEAD'], { cwd: wt }).out.split('\0').filter(Boolean)
+    .filter((p) => existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
+    .map((p) => {
+      const work = git(['hash-object', '-w', '--', p], { cwd: wt });
+      const added = work.code === 0 && addedLines(wt, 'HEAD', p, work.out);
+      if (!added) return { path: p, kind: 'content', markers: [], unreadable: 'git diff 실패 — 직접 열어 확인' };
+      const marker = markerLine(wt, p);
+      return { path: p, kind: 'content', markers: [...added].filter(([, text]) => marker.test(text)).map(([n]) => n) };
+    })
+    .filter((f) => f.unreadable || f.markers.length);
+}
+
 /** 들어오는 쪽에서 이 파일을 건드린 커밋. resolver 가 반대편 의도를 요약이 아니라 커밋으로 읽게 한다. */
 function withIncoming(wt, files) {
   return files.map((f) => ({
@@ -647,7 +665,8 @@ function cmdResolve(args) {
         if (!existsSync(path.join(wt, e.path))) return { ...e, unreadable: '파일이 없음' };
         return { ...e, ...leftoverMarkers(wt, e.path) };
       })
-      .filter((f) => DECISION_KINDS.has(f.kind) || f.unreadable || f.markers.length);
+      .filter((f) => DECISION_KINDS.has(f.kind) || f.unreadable || f.markers.length)
+      .concat(revisionMarkers(wt));
     if (left.length) {
       console.log(JSON.stringify({
         committed: false, worktree: wt, branch,
@@ -732,7 +751,6 @@ function commitResolution(wt) {
   const c = git(['commit', ...(merging ? ['--no-edit'] : ['-m', REVISION_MESSAGE])], { cwd: wt });
   return c.code !== 0 ? `커밋 실패: ${c.err || c.out}` : null;
 }
-
 
 /** critic 이 본 해소 내용 그대로일 때만 커밋하고 push 한다. push 는 force 가 아니라서 원격이 앞서 있으면 거부된다. */
 function continuePush(root, wt, branch) {

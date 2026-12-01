@@ -91,7 +91,7 @@ const HINT = {
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
   REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',
-  REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소는 여기에 들지 않지만, 그 conflict-push 승인이 만료(12시간)됐거나 다른 clone 에서 기록됐으면 리뷰를 다시 돌려야 합니다.',
+  REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소 merge 커밋은 여기에 들지 않지만, 그 conflict-push 승인이 만료(12시간)됐거나 다른 clone 에서 기록됐으면 리뷰를 다시 돌려야 합니다. merge 커밋 뒤 critic 요구로 만든 보정 커밋은 코드 변경이라 리뷰를 다시 돌립니다.',
   REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했습니다. 모르는 리뷰를 통과로 보지 않습니다.',
 };
 

@@ -665,6 +665,47 @@ test('--continue 로 merge 를 커밋한 뒤 critic 요구로 고친 내용은 m
   }
 });
 
+test('merge 커밋 뒤 보정에 충돌 마커가 다시 들어가면 --continue 와 --continue --push 가 거부한다', () => {
+  const w = conflictWorld();
+  try {
+    assert.equal(w.cli('resolve', '--worktree', w.wt, '--continue').code, 0);
+    const before = w.remoteHead();
+    const merge = w.git(w.wt, 'rev-parse', 'HEAD');
+    writeFileSync(path.join(w.wt, 'a.txt'), 'both sides\n=======\nbase side\n');
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+
+    for (const args of [['--continue'], ['--continue', '--push']]) {
+      const r = w.cli('resolve', '--worktree', w.wt, ...args);
+      assert.equal(r.code, 1, r.stdout + r.stderr);
+      assert.deepEqual(r.json.remaining.map((f) => [f.path, f.markers]), [['a.txt', [2]]]);
+    }
+    assert.equal(w.git(w.wt, 'rev-parse', 'HEAD'), merge, '보정 커밋을 만들지 않았다');
+    assert.equal(w.remoteHead(), before);
+  } finally {
+    w.done();
+  }
+});
+
+test('critic 이 승인한 충돌 해소 merge 커밋 뒤 보정 커밋을 올리면 PR merge 승인 전에 리뷰를 다시 요구한다', () => {
+  const w = conflictWorld({ reviewed: true });
+  try {
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+    assert.equal(w.cli('resolve', '--worktree', w.wt, '--continue', '--push').code, 0);
+    w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD'), baseRefOid: w.git(w.repo, 'rev-parse', 'HEAD') });
+    assert.equal(w.approveMerge().code, 0, 'critic 이 승인한 merge 커밋만이면 리뷰를 다시 요구하지 않는다');
+
+    writeFileSync(path.join(w.wt, 'a.txt'), 'both sides, revised after critic\n');
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+    assert.equal(w.cli('resolve', '--worktree', w.wt, '--continue', '--push').code, 0);
+    w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD') });
+    const a = w.approveMerge();
+    assert.equal(a.code, HELD, a.stdout + a.stderr);
+    assert.equal(a.json.refused[0].refused, 'REVIEW_STALE');
+  } finally {
+    w.done();
+  }
+});
+
 test('resolve push 승인 뒤 해소 내용이 바뀌거나 critic 이 proceed 가 아니면 push 하지 않는다', () => {
   const w = conflictWorld();
   try {
