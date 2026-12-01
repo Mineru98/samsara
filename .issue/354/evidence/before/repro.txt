@@ -1,0 +1,27 @@
+target: /home/mineru/Documents/Github/samsara-issue-354 @ aad34f3
+
+## D24 pr-body.md 만 untracked 인 워크트리 cleanup (PR MERGED, 이슈 CLOSED, autoProceed=true)
+cleanup --dry-run
+  {"auto":false,"askReasons":["미커밋 변경 있음"],"dirty":["?? .issue/7/evidence/pr-body.md"]}
+cleanup --head (승인 없음)
+  {"code":3,"holdCode":"CLEANUP_APPROVAL_REQUIRED","worktreeRemoved":false,"askReasons":["미커밋 변경 있음"],"wtExists":true}
+
+## D24 PR 생성 뒤 issue-end context (pr-body.md untracked, 증거는 main 에 게시됨)
+context
+  {"code":0,"evidencePublished":false,"evidence":[".issue/7/evidence/after/r.txt",".issue/7/evidence/before/r.txt",".issue/7/evidence/comment.md",".issue/7/evidence/pr-body.md"],"missing":[[".issue/7/evidence/pr-body.md"]]}
+
+## D25 push 안 된 로컬 커밋이 있는 워크트리 cleanup
+cleanup --dry-run
+  {"auto":true,"askReasons":[],"headSha":"22508c8","remoteHead":"dda1a13"}
+cleanup --head (승인 없음)
+  {"code":0,"worktreeRemoved":true,"wtExists":false}
+
+## D26 squash merge 뒤 cleanup: git branch -d 가 거부해 로컬 브랜치가 남음
+cleanup --head
+  {"code":0,"worktreeRemoved":true,"branchDeleted":false,"reason":null,"remoteBranchDeleted":true,"branchExists":true}
+
+## D26 branch -d 직후 중단 → cleanup --recover
+cleanup (branch -d 직후 SIGKILL)
+  {"code":null,"signal":"SIGKILL","branchExists":false}
+cleanup --recover
+  {"code":0,"worktreeRemoved":true,"branchDeleted":false,"reason":null,"branchExists":false}

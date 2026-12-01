@@ -1,0 +1,12 @@
+target: d46ffbe (origin/main 40c6139 반영 뒤)
+$ TMPDIR=~/.cache/samsara-354-tmp node --test $(git ls-files '*.test.mjs')
+ℹ tests 1006
+ℹ pass 995
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 11
+$ sh scripts/check-shared.sh
+shared modules: 17 sources, 64 copies match
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 92/92 match
+capability bundle: 3 copies match
