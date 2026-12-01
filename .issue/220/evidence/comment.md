@@ -70,7 +70,7 @@ T40 상태는 not-run 그대로 두고 Actual Result 에 이번 실측을 적었
 
 ## 남은 이슈
 
-- #339 와의 순서. close 에 통합 검증 실패를 기록하는 새 플래그는 이 리포트 시점(`origin/main` = `a31c2c8`)에 main 에 없어 사용자 문서에 쓰지 않았습니다. #339 가 먼저 merge 되면 실제 옵션 이름을 확인해 반영합니다.
+- #339 와의 순서. close 에 통합 검증 실패를 기록하는 새 플래그는 이 리포트 시점에 main 에 들어오지 않아(`origin/main` 은 `a31c2c8` 위에 이 이슈의 증거 미러 커밋만 있음) 사용자 문서에 쓰지 않았습니다. #339 가 먼저 merge 되면 실제 옵션 이름을 확인해 반영합니다.
 - 이슈 코멘트의 "같은 승인 레코드로 merge 를 다시 부르면 `PR_NOT_OPEN`" 은 코드와 다릅니다. PR 이 이미 MERGED 면 merge 를 다시 부르지 않고 `reconciled: true` 로 끝나고, `PR_NOT_OPEN` 은 merge 없이 닫힌 PR 에서만 나옵니다(`issue-merge-guard.test.mjs` T43). 문서는 코드대로 적었습니다.
 - 제품 코드라 고치지 않은 것. `issue-start.mjs --help` 에 `overview`·`status`·`phase` 가 없고, `issue-end`·`issue-merge` 의 `--help` 에 `phase` 가 없습니다. `issue-version.mjs --help` 는 "6개 파일" 이라고 출력하지만 실제 버전 소스는 7개입니다.
 - 스킬 문서의 `migrate-skill-agent.sh` 는 플러그인 밖의 외부 스킬이라 그대로 두었습니다.
