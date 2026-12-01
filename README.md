@@ -187,15 +187,15 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs doctor [--offline
 node <플러그인>/skills/issue-start/scripts/issue-start.mjs overview <번호>   # 이슈 묶음의 의존 그래프와 진행 상태
 ```
 
-`doctor` 는 위 조회를 한 번에 돌려 문제를 모읍니다. `--offline` 을 빼면 트래커의 열린 이슈를 한 번 조회해 라벨 불일치도 찾습니다. 모든 명령은 `--json` 을 받습니다. 출력과 판정은 [상태 조회와 doctor](skills/issue-start/references/observe.md) 에 있습니다.
+`doctor` 는 `overview` 를 뺀 위 조회와 node·git·저장소 점검을 한 번에 돌려 문제를 모읍니다. `--offline` 을 빼면 트래커의 열린 이슈를 한 번 조회해 라벨 불일치도 찾습니다. 모든 명령은 `--json` 을 받습니다. 출력과 판정은 [상태 조회와 doctor](skills/issue-start/references/observe.md) 에 있습니다.
 
 중단된 작업은 같은 명령을 다시 실행해 이어 갑니다. 스크립트가 끝나지 않은 기록을 실제 Git 상태와 대조해 분류하고, 확인이 필요하면 아무것도 바꾸지 않고 멈춥니다.
 
-* 워크트리 생성이 끊겼으면 `worktree <번호>` 가 분류를 보여 주고 exit 7 로 멈춥니다. 남은 단계만 이어서 하려면 `--recover`, 직접 확인한 기록을 닫으려면 `--dismiss <operationId>` 를 붙입니다. 사용자 변경이 있거나 다른 작업이 경로를 차지했으면 `--recover` 로도 진행하지 않습니다([중단된 생성의 재조정](skills/issue-start/references/worktree.md#중단된-생성의-재조정)).
+* 워크트리 생성이 끊겼으면 `worktree <번호>` 가 분류를 한 줄씩 보여 줍니다. 아무것도 만들어지지 않았거나 이미 다 끝난 기록이면 기록만 닫고 이어서 진행합니다. 일부만 만들어졌거나 확인이 필요하면 exit 7 로 멈춥니다. 남은 단계만 이어서 하려면 `--recover`, 직접 확인한 기록을 닫으려면 `--dismiss <operationId>` 를 붙입니다. 사용자 변경이 있거나 다른 작업이 경로를 차지했으면 `--recover` 로도 진행하지 않습니다([중단된 생성의 재조정](skills/issue-start/references/worktree.md#중단된-생성의-재조정)).
 * 워크트리 정리가 끊겼으면 `issue-merge.mjs cleanup ... --dry-run` 으로 확인한 뒤 `--recover` 로 남은 브랜치 정리만 이어서 합니다.
 * merge·close 가 끊겼으면 `issue-merge.mjs schedule --base <base>` 가 Journal 과 원격 PR 상태로 다시 계산합니다. 원격 상태가 정본입니다.
 
-복구는 `git reset --hard`, `git clean`, 브랜치 강제 삭제를 하지 않습니다. 소유자를 확인할 수 없는 lock(`unknown`, 다른 호스트나 Linux 밖에서 자식 프로세스를 확인할 수 없는 경우)은 자동으로 회수하지 않으므로 사람이 확인한 뒤 지웁니다. 오류 코드와 exit code 는 [19. 오류 코드 대응표](docs/architecture/0.4.0/19-error-code-map.md) 에 있습니다.
+복구는 `git reset --hard`, `git clean`, 브랜치 강제 삭제를 하지 않습니다. 소유자를 확인할 수 없는 lock(`unknown`, 다른 호스트나 Linux 밖에서 자식 프로세스를 확인할 수 없는 경우)은 자동으로 회수하지 않으므로 사람이 확인한 뒤 지웁니다. Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [19. 오류 코드 대응표](docs/architecture/0.4.0/19-error-code-map.md) 에 있습니다. 설정 오류(`SETTINGS_*`)와 merge·push 의 보류 코드(`MERGE_QUEUED`, `REMOTE_HISTORY_REWRITE` 등)는 각 스킬 문서에 있습니다.
 
 ### Worktrunk 선택 사용
 
@@ -210,7 +210,7 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 | PR merge | `issue-merge merge` 에서 승인 레코드, head·base·본문·checks 재검증, `--match-head-commit`, merge 뒤 merge commit 확인. base 에 merge queue 가 켜져 있으면 queue 에 넣는 데서 멈추고 `MERGE_QUEUED` 로 보류 | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 만 원자적으로 고정) |
 | 이슈 close | `issue-merge close` 에서 merge 승인과 PR `MERGED`·merge commit 확인 | `gh issue close`·웹 UI, SAMSARA 를 거치지 않은 merge 의 자동 close |
 | 워크트리 정리 | `issue-merge cleanup` 에서 등록된 워크트리인지, 승인 때와 같은 상태인지 확인. 미커밋 변경은 승인과 `--force` 가 있어야 버림 | `git worktree remove`·`git push --delete` 직접 실행 |
-| 브랜치 push | `branch-push` 는 원격 head 가 로컬 HEAD 의 조상일 때만 force 없이 push. 아니면 `REMOTE_HISTORY_REWRITE` 로 멈춤 | 사용자가 직접 실행하는 `git push --force` |
+| 브랜치 push | `branch-push` 는 원격 head 가 로컬 HEAD 의 조상일 때만 force 없이 push. 아니면 exit 3 으로 멈춤(`REMOTE_HISTORY_REWRITE`, `REMOTE_AHEAD`, `REMOTE_HISTORY_UNVERIFIED`) | 사용자가 직접 실행하는 `git push --force` |
 | ontology guard | 검증기를 못 쓰면 막음. 스킬 폴더만 설치하면 `ISSUE_ONTOLOGY_ROOT` 없이는 막음 | guard 가 받는 사실은 호출 스크립트가 만든다. 사실 수집이 틀리면 guard 도 틀린다 |
 | secret 검사 | 커밋할 변경의 추가된 줄에서 내장 패턴 8종과 민감 파일 경로를 찾음. `.gitattributes`·textconv 로 가릴 수 없음 | 패턴 밖 형식, 압축·암호화된 binary, 너무 큰 파일(`notScanned` 로 보고). 결과는 보고용이라 커밋을 막지 않음 |
 | 승인 주체 | 레코드가 `approve` 로 만들어진 뒤 바뀌지 않았는지(MAC), 대상·만료·저장소가 맞는지 | 실제로 사람이 승인했는지. 서명 키는 같은 OS 사용자면 읽을 수 있음 |
@@ -228,7 +228,7 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 
 ### hook 과 환경 준비의 신뢰 경계
 
-* **SessionStart hook.** `hooks/check-cli.sh` 는 점검 대상 CLI 의 `--version` 과 저장소 설정 위치를 찾는 `git rev-parse` 만 실행합니다. 설치 명령은 출력만 하고, 결과는 `~/.issue/settings.json` 의 `cli` 키에만 씁니다.
+* **SessionStart hook.** `hooks/check-cli.sh` 가 실행하는 외부 명령은 조회뿐입니다. 점검 대상 CLI 의 `--version`, 저장소 설정 위치를 찾는 `git rev-parse`·`git worktree list`, 설치 안내가 필요할 때 패키지 관리자를 찾는 `command -v` 입니다. 설치 명령은 출력만 하고 실행하지 않습니다. `~/.issue/settings.json` 에 `cli` 키를 쓰고, 처음 쓸 때 `schemaVersion`·`updatedAt` 을 더합니다. 다른 키는 바꾸지 않습니다.
 * **환경 준비 hook.** 워크트리의 `.config/wt.toml` 은 저장소에 커밋된 코드라 누구나 바꿀 수 있습니다. 그래서 `pre-start` hook 은 사용자가 명령을 보고 승인한 것만, 승인한 명령 그대로일 때만 실행합니다. 승인은 `<git-common-dir>/samsara/environment-approvals.json` 에 명령 sha256 으로 남습니다. 승인한 명령은 사용자 권한으로 실행되므로, 무엇을 하는지 읽고 승인합니다.
 * **저장소의 Git hook.** 워크트리 생성·커밋이 부르는 저장소 자체의 Git hook(`post-checkout` 등), filter, credential helper 는 사용자의 저장소 설정이라 끄지 않습니다. 커밋 전 검사(`commit-check`)는 저장소가 지정한 diff 프로그램을 실행하지 않습니다.
 * **secret 검사의 한계.** 내장 패턴은 알려진 토큰 형식 8종입니다. 형식이 알려지지 않은 비밀값, 압축·암호화된 파일은 찾지 못합니다. 검사 결과가 깨끗해도 비밀값이 없다는 보장이 아닙니다. Journal·실패 출력의 가림도 알려진 토큰 형식과 이름이 민감한 환경변수의 값에만 적용됩니다.
@@ -241,15 +241,15 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 
 | 플랫폼 | 결과 | 확인한 내용 |
 | --- | --- | --- |
-| Linux aarch64 · Claude Code 2.1.333 | 확인 | 격리 `HOME` 에서 로컬 마켓플레이스 등록, `claude plugin install`, 0.3.15 → 0.4.0 `claude plugin update`, `uninstall` 뒤 0.3.15 재설치. 설치본의 `hooks.json` 명령과 스킬 스크립트 실행. 아래 Codex 와 함께 확인 항목 50개 통과 |
-| Linux aarch64 · Codex CLI 0.172.0 | 확인 | 같은 격리 환경에서 로컬 마켓플레이스 등록, `codex plugin add` 로 0.3.15 설치와 0.4.0 갱신, `codex plugin remove` 뒤 0.3.15 재설치 |
+| Linux aarch64 · Claude Code 2.1.333 | 확인 | 격리 `HOME` 에서 로컬 마켓플레이스 등록, `claude plugin install`, 0.3.15 → 0.4.0 `claude plugin update`, `uninstall`·`marketplace remove` 뒤 v0.3.15 사본으로 재설치. 설치본의 `hooks.json` 명령을 `CLAUDE_PLUGIN_ROOT` 로 직접 실행했고 스킬 스크립트를 실행. 아래 Codex 와 함께 확인 항목 58개 통과 |
+| Linux aarch64 · Codex CLI 0.172.0 | 확인 | 같은 격리 환경에서 로컬 마켓플레이스 등록, `codex plugin add` 로 0.3.15 설치와 0.4.0 갱신, `codex plugin remove`·`marketplace remove` 뒤 v0.3.15 사본으로 재설치 |
 | Linux aarch64 · 저장소 검사 | 확인 | 전체 `*.test.mjs` 54개 파일 876건 중 865 통과, 실패 0, skip 11. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 은 실제 `wt` 가 없어 돌지 않은 Worktrunk 테스트 10건과 `pwsh` 가 없어 돌지 않은 PowerShell 폴백 테스트 1건 |
-| Codex hook 신뢰(`/hooks`) | 미확인 | 대화형 세션이 필요해 자동 실험에 넣지 못함 |
+| 실제 세션 안의 hook 실행 · Codex hook 신뢰(`/hooks`) | 미확인 | 로그인된 대화형 세션이 필요해 자동 실험에 넣지 못함. hook 명령은 위처럼 직접 실행함 |
 | GitHub 원본 마켓플레이스(`Mineru98/samsara`) | 미확인 | 0.4.0 이 아직 릴리즈 전이라 로컬 사본으로 대신함 |
 | Grok Build | 미확인 | 이 기계에 Grok CLI 가 없음 |
 | macOS · Windows | 미확인 | 실행 환경이 없음. lock 의 자식 프로세스 확인은 Linux 에서만 하고, 그 밖에서는 소유자가 끝난 lock 을 `unknown` 으로 보류하도록 설계됨 |
 
-환경은 Ubuntu 24.04.5 LTS, Node.js v24.22.1, Git 2.43.0 입니다. 실험 스크립트와 로그는 이슈 #220 의 증거(`.issue/220/evidence/after/`)에 있고, 테스트 상태는 [16. T01~T70 보고서](docs/architecture/0.4.0/16-test-status-report.md) 의 T40 행에 있습니다.
+환경은 Ubuntu 24.04.5 LTS(`/etc/os-release`), Node.js v24.22.1, Git 2.43.0 입니다. 실험 스크립트와 로그는 이슈 #220 의 증거(`.issue/220/evidence/after/`)에 있고, 테스트 상태는 [16. T01~T70 보고서](docs/architecture/0.4.0/16-test-status-report.md) 의 T40 행에 있습니다.
 
 ---
 
