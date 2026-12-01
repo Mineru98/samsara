@@ -749,7 +749,12 @@ export function inferIssue(branch) {
 
 /** 이슈 번호가 없을 때도 안정적인 작업 키를 만든다. */
 export function evidenceKey(args, branch) {
-  const issue = args?.issue || inferIssue(branch);
+  if (args && Object.hasOwn(args, 'issue')) {
+    const n = parseIssueNumber(args.issue);
+    if (!n) fail(`INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ${args.issue ?? '(없음)'}`);
+    return { key: String(n), issue: String(n) };
+  }
+  const issue = inferIssue(branch);
   if (issue) return { key: String(issue), issue: String(issue) };
   const slug = (branch || 'detached').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
   return { key: `no-issue-${slug || 'work'}`, issue: null };
@@ -1072,13 +1077,32 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
   // 사용자가 기대한 위치와 다른 곳에 워크트리가 생기는 것이 더 나쁘다.
   if (!WORKTREE_LAYOUTS.includes(layout)) return null;
   if (layout === 'children') {
-    const name = slug ? `${number}-${slugify(slug)}` : String(number);
+    const slugText = slug ? slugify(slug) : '';
+    const name = slugText ? `${number}-${slugText}` : String(number);
     return path.join(root, WORKSPACE_DIR, 'worktrees', name);
   }
   return path.join(path.dirname(root), `${path.basename(root)}-issue-${number}`);
 }
 
 /* --------------------------------------------------------------- 증거 미러 */
+
+/** 증거 캡처 형식. secret 검사가 읽지 못해도 미러를 막지 않는 유일한 파일이다. 확장자와 파일 시그니처가 모두 맞아야 한다. */
+const EVIDENCE_IMAGE = [
+  { ext: /\.webp$/i, sig: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
+  { ext: /\.png$/i, sig: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  { ext: /\.jpe?g$/i, sig: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { ext: /\.gif$/i, sig: (b) => /^GIF8[79]a$/.test(b.subarray(0, 6).toString('latin1')) },
+];
+
+function isEvidenceImage(dir, rel) {
+  const kind = EVIDENCE_IMAGE.find(({ ext }) => ext.test(rel));
+  if (!kind) return false;
+  try {
+    return kind.sig(readFileSync(path.join(dir, rel)));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * 기본 브랜치 사본에 증거 파일만 담은 커밋을 만든다.
@@ -1088,10 +1112,14 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
  * (이 경우 이미지 URL 기준이 base 가 아니므로 호출부가 코멘트에 그 사실을 남겨야 한다).
  * 폴백 브랜치가 이미 있으면 그 위에 커밋을 쌓아 이전 증거 커밋을 지우지 않는다(#212).
  * push 는 ls-remote 로 직접 읽은 원격 SHA 를 명시한 lease 라서, 그 사이 원격이 바뀌면 덮어쓰지 않는다.
+ * push 전에 미러 커밋을 secretCheck(commit-check 의 scanMirror)로 검사한다. 검출이 있거나 scanner 가 돌지
+ * 못했으면 held(SUSPECTED_SECRET), 이미지가 아닌 파일을 읽지 못했으면 held(UNSCANNED_FILE)로 push 하지 않는다.
+ * issue-common 은 commit-check 사본이 없는 스킬에도 실리므로 검사 함수를 호출부가 넘긴다.
  */
-export function mirrorEvidence({ root, key, issue, push = false, base: explicitBase, extraFiles = [] }) {
+export function mirrorEvidence({ root, key, issue, push = false, base: explicitBase, extraFiles = [], secretCheck }) {
   const files = [...new Set([...listEvidence(root, key), ...extraFiles])];
   if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  if (push && typeof secretCheck !== 'function') fail('증거 미러 push 에는 secret 검사(secretCheck)가 필요합니다.');
 
   const base = detectBase(root, 'origin', explicitBase);
   const tmp = path.join(os.tmpdir(), `issue-mirror-${key}-${process.pid}`);
@@ -1139,10 +1167,25 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
     return false;
   };
 
+  const checkEvidence = (parent) => {
+    const secrets = redact(secretCheck(tmp, parent));
+    result.secrets = secrets;
+    if (!secrets.scanner.ran || secrets.findings.length > 0) {
+      return { holdCode: 'SUSPECTED_SECRET', hint: '증거 파일에 secret 으로 보이는 내용이 있거나 검사를 끝내지 못해 push 하지 않았다. findings 의 파일에서 값을 지우거나 파일을 빼고 다시 실행한다' };
+    }
+    const unscanned = (secrets.scanner.notScanned ?? []).filter((file) => !isEvidenceImage(tmp, file));
+    return unscanned.length > 0
+      ? { holdCode: 'UNSCANNED_FILE', hint: '내용을 검사하지 못한 이미지 아닌 파일이 있어 push 하지 않았다. unscanned 의 파일을 텍스트로 바꾸거나 증거에서 빼고 다시 실행한다', unscanned }
+      : null;
+  };
+
   try {
+    const parent = push ? git(['rev-parse', 'HEAD'], { cwd: tmp }).out : null;
     if (!commitEvidence()) result.noChange = true;
 
     if (push) {
+      const hold = checkEvidence(parent);
+      if (hold) return { ...result, held: true, ...hold };
       const p = pushTracked(tmp, 'origin', { ref: `refs/heads/${base}`, src: 'HEAD' });
       if (p.code === 0) {
         result.mirrorRef = base;
@@ -1160,6 +1203,8 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
           if (co.code !== 0) throw new Error(`${evidenceBranch} 위로 옮기지 못했다: ${co.err}`);
           if (commitEvidence()) delete result.noChange;
           else result.noChange = true;
+          const fallbackHold = checkEvidence(expected);
+          if (fallbackHold) return { ...result, held: true, ...fallbackHold };
         }
         const p2 = leasePush(tmp, evidenceBranch, expected);
         if (p2.code !== 0) {
@@ -1171,7 +1216,6 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
         result.baseRejectReason = p.err;
         if (p2.trackingError) result.trackingError = p2.trackingError;
       }
-      cleanup();
     } else {
       result.mirrorRef = `${tmpBranch} (local only)`;
       result.localWorktree = tmp;
@@ -1180,6 +1224,8 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
   } catch (e) {
     cleanup();
     fail(e.message);
+  } finally {
+    if (push) cleanup();
   }
 
   return result;

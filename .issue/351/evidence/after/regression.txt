@@ -1,0 +1,10 @@
+## fe35b7e 와 같은 트리(커밋 직전 git stash create 임시 워크트리)에서 실행. TMPDIR=~/.cache/samsara-351-run
+## node --test $(git ls-files '*.test.mjs')
+ℹ tests 915
+ℹ pass 904
+ℹ fail 0
+ℹ skipped 11
+EXIT=0
+shared modules: 17 sources, 64 copies match
+closure: 92/92 match
+capability bundle: 3 copies match

@@ -114,7 +114,7 @@ function makeFixture(base, provider, opts, wt) {
   const bin = path.join(dir, 'bin');
   const faultBin = path.join(dir, 'fault-bin');
   for (const d of [path.join(home, '.issue'), bin, faultBin]) mkdirSync(d, { recursive: true });
-  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"}}\n');
+  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"},"git":{"worktrunk":{"hooksEnabled":true}}}\n');
   writeFileSync(path.join(bin, 'gh'), GH);
   writeFileSync(path.join(faultBin, 'git'), FAULT_GIT);
   chmodSync(path.join(bin, 'gh'), 0o755);
@@ -157,7 +157,7 @@ function makeFixture(base, provider, opts, wt) {
   g('remote', 'set-head', 'origin', 'main');
   mkdirSync(path.join(repo, '.issue'), { recursive: true });
   writeFileSync(path.join(repo, '.issue', 'settings.json'), JSON.stringify({
-    git: { baseBranch: 'main', provider, worktrunk: { hooksEnabled: true } },
+    git: { baseBranch: 'main', provider },
   }));
 
   let next = 1000;
@@ -650,7 +650,10 @@ async function main() {
 
   log(`환경 setup cold ${opts.samples}회`);
   for (const f of fixtures) {
+    const deps = path.join(f.repo, '.bench-deps');
+    mkdirSync(deps);
     const a = await run(f, [START, 'environment', '1', '--approve-cache', '.bench-deps'], { timed: false });
+    rmSync(deps, { recursive: true });
     if (a.code !== 0) throw new Error(`cache 승인 실패(${f.provider}): ${why(a)}`);
   }
   const approved = new Set();

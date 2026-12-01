@@ -1,0 +1,53 @@
+
+## worktree 972 (autoSetup=true)
+EXIT=0
+ENVIRONMENT=completed
+
+## approve tracked file README.md
+ERROR: cache 경로로 승인할 수 없다(tracked-or-not-ignored): README.md
+EXIT=1
+
+## approve nonexistent path does-not-exist
+ERROR: cache 경로로 승인할 수 없다(missing): does-not-exist
+EXIT=1
+
+## approve ignored cache node_modules (control)
+APPROVED_CACHE=node_modules
+EXIT=0
+
+## approvals file
+      "path": "node_modules",
+
+## teardown + rerun environment 972
+CACHE=node_modules copied files=1 bytes=2
+ENVIRONMENT=completed
+EXIT=0
+
+## second issue worktree 973 in same repo
+EXIT=0
+CACHE=node_modules copied files=1 bytes=2
+ENVIRONMENT=completed
+
+## simulate a stale bad approval (hand-written) and revoke it
+EXIT=0
+REVOKED_CACHE=README.md removed=1
+
+## revoke hook pre-start (none approved)
+EXIT=1
+ERROR: 해당 승인 없음: pre-start (지금 승인된 것: 없음)
+
+## approvals file after revoke
+      "path": "node_modules",
+
+## rerun environment 972 after revoke
+CACHE=node_modules copied files=1 bytes=2
+ENVIRONMENT=completed
+EXIT=0
+
+## worktree.md mentions revoke
+5
+
+## D20 follow-up: repo-only hooksEnabled/autoSetup warning
+! ~/.cache/samsara-351-run/d20-eAUPHw/r/.issue/settings.json 의 git.worktrunk.hooksEnabled, git.worktrunk.autoSetup = true 는 반영하지 않습니다. 저장소 설정은 커밋으로 들어오므로 이 키는 사용자 설정(~/.issue/settings.json)에서만 켭니다.
+BEFORE_GATE=ok
+EXIT=0

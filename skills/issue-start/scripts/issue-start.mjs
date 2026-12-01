@@ -42,7 +42,7 @@
  * 요구사항: git, curl, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import {
-  mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, cpSync,
+  mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, copyFileSync,
   realpathSync, lstatSync, readlinkSync, symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -55,7 +55,7 @@ import {
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, mainCheckout, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
-  getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
+  readIssueSettings, getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -66,11 +66,11 @@ import {
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
-import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
+import { affectedPaths, runCommitCheckCli, scanMirror } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import {
-  approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readEnvironment, readProjectHooks,
-  setupEnvironment, teardownEnvironment,
+  approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readApprovals, readEnvironment, readProjectHooks,
+  revokeCache, revokeHook, setupEnvironment, teardownEnvironment,
 } from './worktree-environment.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
@@ -87,7 +87,7 @@ export { affectedPaths };
 
 function usage(exitCode = 1) {
   console.error(`Usage:
-  node issue-start.mjs fetch <issue-number> [--repo <owner/name>]
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
   node issue-start.mjs worktree <issue-number> [options]
   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
@@ -96,7 +96,7 @@ function usage(exitCode = 1) {
   node issue-start.mjs branch-push
   node issue-start.mjs sync-base [--base <branch>]
   node issue-start.mjs base [--set <branch>] [--default <branch>]
-  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
   node issue-start.mjs operations|worktrees|locks|queue [--json]
   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
   node issue-start.mjs doctor [--offline] [--json]
@@ -114,6 +114,7 @@ worktree options:
   --layout <l>     이번 실행에 한해 배치 강제 (${WORKTREE_LAYOUTS.join('|')})
   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
+  --allow-pending-predecessors  선행 이슈가 끝나지 않아도 병행 착수한다 (fetch 도 같다)
   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
   --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
   --dry-run        실행 계획과 재조정 분류만 출력
@@ -123,7 +124,9 @@ environment options (워크트리 안에서 실행):
   --check                 before 증거를 수집해도 되는지 확인한다. 막히면 BEFORE_GATE=<코드> · exit 9
   --approve-hook <h>      .config/wt.toml 의 지원 hook(pre-start) 을 지금 명령 그대로 SAMSARA 승인 기록에 올린다
   --timeout <초>          --approve-hook 과 함께. hook 시간 제한 (기본 600)
-  --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules)
+  --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules). 없는 경로·추적 파일은 거부
+  --revoke-hook <h>       hook 승인을 철회한다 (주 체크아웃에서도 된다)
+  --revoke-cache <경로>   cache 승인을 철회한다 (주 체크아웃에서도 된다)
   --teardown              이 이슈의 환경 준비가 만든 cache 복사본과 포트 기록만 되돌린다
 
 base options:
@@ -177,7 +180,7 @@ export function readyFact(issue, tracker) {
   return { readyChecked: true, ready: true };
 }
 
-function cmdFetch(number, root, tracker, providedAuth) {
+function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessors = false } = {}) {
   const auth = providedAuth || tracker.auth();
   if (!auth.ok) {
     console.error('✗ ' + tracker.provider + ' 인증 실패: ' + auth.detail);
@@ -192,7 +195,7 @@ function cmdFetch(number, root, tracker, providedAuth) {
       trackerAuth: auth.ok,
       issueExists: true,
       trackerStateOpen: String(issue.state ?? '').toUpperCase() === 'OPEN',
-      ...readyFact(issue, tracker),
+      ...(allowPendingPredecessors ? { readyChecked: false } : readyFact(issue, tracker)),
     });
     if (!guard.ok) {
       console.error('✗ start 온톨로지 guard 실패: ' + guard.error);
@@ -328,14 +331,57 @@ function checkBasePaths(root, remote, base, number) {
  */
 export function planWorktree(number, root, opts) {
   const persist = !opts.dryRun;
+  const slug = slugify(opts.slug ?? '');
+  if (opts.slug && !slug) console.error(`! slug "${opts.slug}" 에 영문·숫자가 없어 issue-${number} 로 대신한다. 영문 kebab-case slug 를 --slug 로 넘기면 바뀐다.`);
+  const branch = opts.branch
+    || `${opts.prefix || prefixFromLabels(labelsOf(root, number))}/${number}-${slug || `issue-${number}`}`;
+  checkBranchName(root, number, branch);
   const remote = detectRemote(root);
   const base = detectBase(root, remote, opts.base, { persist });
-  const labels = labelsOf(root, number);
-  const slug = slugify(opts.slug || `issue-${number}`);
-  const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
+  if (branch === base) fail(`기준 브랜치 ${base} 를 작업 브랜치로 쓰지 않는다.\n  --branch 를 <prefix>/${number}-<slug> 로 고친다.`);
   const layout = getWorktreeLayout({ root, override: opts.layout, persist });
   const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
   return { remote, base, branch, layout, worktreePath };
+}
+
+/** dry-run 과 실제 실행이 같은 판정을 내도록, git 에 넘기기 전에 브랜치 이름과 이슈 번호를 확인한다. */
+function checkBranchName(root, number, branch) {
+  const owner = inferIssue(branch);
+  if (owner && Number(owner) !== number) {
+    fail(`브랜치 ${branch} 는 이슈 #${owner} 의 브랜치다. 이슈 #${number} 의 워크트리로 쓰지 않는다.\n`
+      + `  --branch 를 <prefix>/${number}-<slug> 로 고친다.`);
+  }
+  if (git(['check-ref-format', '--branch', branch], { cwd: root }).code !== 0) {
+    fail(`올바른 브랜치 이름이 아니다: ${branch}\n  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.`);
+  }
+}
+
+/**
+ * 선행 이슈가 끝나지 않았으면 워크트리를 만들지 않는다(fetch 의 start guard 와 같은 판정).
+ * fetch 가 남긴 issue.json 이 있으면 그 본문을, 없으면 트래커의 본문을 본다. 선행이 없으면 트래커를 부르지 않는다.
+ * 본문이나 선행 이슈를 조회하지 못하면 통과로 보지 않고 멈춘다.
+ */
+function checkPredecessors(root, number, opts) {
+  if (opts.allowPendingPredecessors) return;
+  const local = issueJson(root, number);
+  const tracker = createTracker(root, { repo: opts.repo, settings: readIssueSettings({ persist: !opts.dryRun }) });
+  const issue = typeof local.body === 'string' ? local : tracker.issueView(number);
+  const stop = (reason) => {
+    console.error(`✗ ${reason} 워크트리를 만들지 않았다.\n`
+      + '  다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다.'
+      + ' 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.');
+    process.exit(2);
+  };
+  if (!issue) stop(`이슈 ${tracker.displayKey(number)} 를 트래커에서 읽지 못해 선행을 확인하지 못했다.`);
+  const fact = readyFact(issue, tracker);
+  if (fact.ready) return;
+  if (!fact.readyChecked) {
+    if (predecessorNumbers(issue.body).length) stop('선행 이슈를 조회하지 못해 선행을 확인하지 못했다.');
+    return;
+  }
+  console.error('✗ 선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다.\n'
+    + '  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.');
+  process.exit(2);
 }
 
 /**
@@ -375,6 +421,12 @@ function cmdWorktree(number, root, opts) {
   const plan = provider.planCreate({
     repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath,
   });
+  // 이미 착수한 이슈에 다시 들어가는 경우(기존 워크트리 재사용, 끝나지 않은 생성 기록의 복구·정리)는 선행을 다시 막지 않는다.
+  // --recover·--dismiss 는 이 이슈에 끝나지 않은 기록이 실제로 있을 때만 재진입이다. 그렇지 않으면 선행 우회가 된다.
+  const reentry = plan.creationMode === 'existing-worktree'
+    || ((opts.recover || opts.dismiss?.length > 0)
+      && pendingOperations(root, { operationType: 'worktree-create', issueId: number }).pending.length > 0);
+  if (!reentry) checkPredecessors(root, number, opts);
   // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
   // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.
@@ -414,18 +466,37 @@ function cmdWorktree(number, root, opts) {
     if (unignored) notIgnored(unignored);
   }
 
-  const reusesBranch = plan.creationMode === 'existing-worktree' || plan.creationMode === 'local-branch';
+  const origin = {
+    'existing-worktree': '기존 재사용',
+    'local-branch': '기존 재사용',
+    'remote-branch': `원격 브랜치 재사용, ${remote}/${branch} 추적`,
+    'new-branch': `신규, ${remote}/${base} 기준`,
+  }[plan.creationMode];
   console.log([
-    `  브랜치 : ${branch}${reusesBranch ? ' (기존 재사용)' : ` (신규, ${remote}/${base} 기준)`}`,
+    `  브랜치 : ${branch} (${origin})`,
     `  워크트리: ${wtPath}${plan.existingPath ? ` (이미 ${plan.existingPath} 에 연결됨)` : ''}`,
   ].join('\n'));
+
+  // 실제 실행은 로컬 브랜치가 아니면 만들기 전에 기준을 받아온다. dry-run 은 받아오지 않고 원격에 기준이 있는지만 묻는다.
+  if (opts.dryRun && ['new-branch', 'remote-branch'].includes(plan.creationMode)) {
+    const probe = git(['ls-remote', '--exit-code', '--heads', remote, `refs/heads/${base}`], { cwd: root, timeout: 30_000 });
+    if (probe.code === 2) fail(`기준 브랜치 ${remote}/${base} 가 원격에 없다. 실제 실행도 받아오기에서 멈춘다.\n  이번만: --base <branch> / 기준 고정: base --set <branch>`);
+    if (probe.code !== 0) console.error(`! (dry-run) 원격 미확인: ${remote} 에 닿지 못했다. 실제 실행은 받아오기가 실패하면 만들지 않고 멈춘다.`);
+  }
 
   const pathTaken = () => {
     console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
     process.exit(1);
   };
 
-  const reconcileOpts = { pendingMetadata: (target) => carryIssueDir(root, target, number, { dryRun: true }) };
+  const reconcileOpts = {
+    pendingMetadata: (target) => carryIssueDir(root, target, number, { dryRun: true }),
+    differingMetadata: (target) => {
+      const differing = [];
+      carryIssueDir(root, target, number, { dryRun: true, differing });
+      return differing;
+    },
+  };
   if (opts.dryRun) {
     reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: false, branch, wtPath, dismiss: opts.dismiss });
     if (plan.pathExists) pathTaken();
@@ -476,7 +547,9 @@ function chooseProvider(root) {
  * 승인된 부분 실행은 이번 요청과 브랜치·경로가 같을 때만 이어서 실행할 기록으로 돌려준다.
  * 이미 끝났거나 실행되지 않은 기록은 Journal 에서 닫는다. dismiss 에 든 보류 기록은 재조정하지 않고 cancelled 로 닫는다.
  */
-function reconcileWorktree(root, number, { approved, settle, pendingMetadata, branch, wtPath, dismiss = [] }) {
+function reconcileWorktree(root, number, {
+  approved, settle, pendingMetadata, differingMetadata, branch, wtPath, dismiss = [],
+}) {
   const found = pendingOperations(root, { operationType: 'worktree-create', issueId: number });
   const { unreadable } = found;
   const unknownIds = dismiss.filter((id) => !found.pending.some((record) => record.operationId === id));
@@ -513,6 +586,16 @@ function reconcileWorktree(root, number, { approved, settle, pendingMetadata, br
     }
     console.log(`RECOVERY=${record.operationId} ${result.classification} retryable=${result.retryable} action=${result.action}`);
     for (const reason of result.reasons) console.error(`  · ${reason}`);
+    if (result.action === 'copy-issue-metadata') {
+      for (const { file, change } of differingMetadata(record.worktreePath)) {
+        console.error({
+          remove: `  · --recover 가 지울 임시 파일: ${file}`,
+          replace: `  · --recover 가 원본으로 바꿀 자리(원본과 다르다): ${file}`,
+          block: `  · 파일과 폴더가 엇갈려 --recover 로 바꿀 수 없다. 직접 치운다: ${file}`,
+          unreadable: `  · 읽을 수 없어 --recover 가 보류할 폴더. 권한을 고친다: ${file}`,
+        }[change]);
+      }
+    }
     if (result.hold || (result.requiresApproval && !approved)) {
       held.push(result);
       settleQuietly(record, result);
@@ -584,7 +667,21 @@ function createWorktree(root, number, opts, {
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
   // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다. 재사용할 때는 빠진 파일만 채운다.
   // 복사까지 끝나야 생성이 끝난 것이다. 그 전에 끊기면 기록이 running 으로 남아 재조정이 남은 복사를 찾는다.
-  const copied = carryIssueDir(root, finalPath, number);
+  let copied;
+  try {
+    copied = carryIssueDir(root, finalPath, number, { replace: resumed.length > 0 });
+  } catch (error) {
+    if (error.code !== 'METADATA_COPY_FAILED') throw error;
+    const failure = { errorCode: error.code, errorSummary: error.message };
+    if (operation) journalSafely(() => transition(operation, 'recovery-required', failure), operation);
+    for (const { record: old } of resumed) {
+      if (['running', 'interrupted'].includes(old.status)) journalSafely(() => transition(old, 'recovery-required', failure), old);
+    }
+    console.error(`✗ ${error.message}`);
+    console.error('  워크트리는 그대로 두었다. 위 경로의 원인을 고치거나 치운 뒤 --recover 를 붙여 다시 실행한다.');
+    console.log('RECOVERY_HOLD=1');
+    process.exit(7);
+  }
   if (operation) journalSafely(() => finishWorktreeOperation(root, operation, result), operation);
   for (const { record: old, result: recovery } of resumed) {
     journalSafely(() => transition(old, 'completed', {
@@ -632,18 +729,24 @@ function finishWorktreeOperation(root, operation, result) {
 
 /**
  * 원본 체크아웃의 `.issue/<번호>/` 를 워크트리로 옮겨 담고 옮긴 파일 수를 돌려준다.
- * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 파일은 덮어쓰지 않는다.
+ * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 것은 건드리지 않는다.
+ * replace(승인된 복구)면 원본과 같지 않은 자리(내용이 다른 파일, 다른 종류, 다른 링크)도 원본으로 바꾸고,
+ * 이전 실행이 남긴 임시 파일을 지운다. dryRun 은 그만큼을 남은 일로 세고, differing 배열을 주면
+ * { file: 워크트리 기준 경로, change: 'replace' | 'remove' | 'block' | 'unreadable' } 로 담는다. block 은 파일과 폴더가 엇갈려
+ * 바꾸지 못하는 자리, unreadable 은 읽지 못한 폴더다.
+ * 파일과 링크는 같은 폴더의 임시 이름(.<이름>.samsara-copy)에 만든 뒤 rename 한다. 끊겨도 대상 이름에 잘린 것이 남지 않는다.
+ * 원본이나 워크트리 쪽 어디서든 읽기·쓰기에 실패하면 METADATA_COPY_FAILED 오류로 원인 경로와 함께 던진다.
+ * dryRun 은 던지지 않고, 읽을 수 없는 폴더를 남은 일 하나로 센다. 실제 복사가 그 경로와 함께 보류한다.
  *
  * evidence/ 는 제외한다. 증거는 워크트리 브랜치에서 새로 만들어 커밋해야 하고,
  * 원본에 남아 있던 이전 회차 증거를 끌고 오면 before/after 가 뒤섞인다.
  */
-function carryIssueDir(root, wtPath, number, { dryRun = false } = {}) {
+function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, differing = null } = {}) {
   const src = issueDir(root, number);
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
   if (!existsSync(src) || isWithin(src, wtPath) || isWithin(wtPath, src)) return 0;
 
-  // 심볼릭 링크는 양쪽 모두 따라 들어가지 않는다. 원본의 링크는 링크 그대로 옮기고, 워크트리 쪽에 같은 이름이
-  // 무엇이든(깨진 링크 포함) 있으면 건드리지 않는다. 이름이 같은데 한쪽만 폴더여도 건너뛴다.
+  // 심볼릭 링크는 양쪽 모두 따라 들어가지 않는다. 원본의 링크는 링크 그대로 옮긴다.
   const present = (p) => {
     try {
       return lstatSync(p);
@@ -651,27 +754,103 @@ function carryIssueDir(root, wtPath, number, { dryRun = false } = {}) {
       return null;
     }
   };
-  const realDirOrAbsent = (p) => !present(p) || present(p).isDirectory();
-  if (![path.join(wtPath, WORKSPACE_DIR), dest].every(realDirOrAbsent)) return 0;
-  if (!dryRun) mkdirSync(dest, { recursive: true });
+  const reconciling = dryRun || replace;
+  const note = (target, change) => differing?.push({ file: isWithin(target, wtPath) ? path.relative(wtPath, target) : target, change });
+  const attempt = (fn, reasonPaths) => {
+    try {
+      return fn();
+    } catch (error) {
+      throw Object.assign(
+        new Error(`이슈 메타데이터를 옮기지 못했다(${error.code ?? error.message}): ${reasonPaths.join(' → ')}`),
+        { code: 'METADATA_COPY_FAILED' },
+      );
+    }
+  };
+  const TEMP = /^\..+\.samsara-copy$/;
+  const place = (source, target, write) => attempt(() => {
+    const temp = path.join(path.dirname(target), `.${path.basename(target)}.samsara-copy`);
+    try {
+      rmSync(temp, { force: true });
+      write(temp);
+      renameSync(temp, target);
+    } catch (error) {
+      rmSync(temp, { force: true });
+      throw error;
+    }
+  }, [source, target]);
+  // 원본과 같은 자리인가. 양쪽이 일반 파일일 때만 내용을 읽는다(FIFO 를 읽으면 멈춘다).
+  const matches = (entry, source, target, existing) => {
+    try {
+      if (entry.isSymbolicLink()) return existing.isSymbolicLink() && readlinkSync(source) === readlinkSync(target);
+      return entry.isFile() && existing.isFile() && lstatSync(source).size === existing.size
+        && readFileSync(source).equals(readFileSync(target));
+    } catch {
+      return false;
+    }
+  };
+  const list = (dir, names) => {
+    try {
+      return readdirSync(dir, names ? undefined : { withFileTypes: true });
+    } catch (error) {
+      if (!dryRun) attempt(() => { throw error; }, [dir]);
+      note(dir, 'unreadable');
+      return null;
+    }
+  };
 
-  const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
-    .filter((entry) => !skip.includes(entry.name))
-    .reduce((count, entry) => {
-      const source = path.join(from, entry.name);
-      const target = path.join(to, entry.name);
-      const existing = present(target);
-      if (entry.isDirectory()) {
-        if (existing && !existing.isDirectory()) return count;
-        if (!existing && !dryRun) mkdirSync(target);
-        return count + fill(source, target);
-      }
-      if (existing) return count;
-      if (dryRun) return count + 1;
-      if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
-      else cpSync(source, target);
-      return count + 1;
-    }, 0);
+  // 워크트리 쪽 .issue 나 .issue/<n> 자리에 폴더가 아닌 것이 있으면 평소에는 건드리지 않는다.
+  // 복구·재조정에서는 메타데이터를 옮기지 못한 것이므로 완료로 보지 않고 그 경로와 함께 보류한다.
+  const notDir = [path.join(wtPath, WORKSPACE_DIR), dest].find((p) => present(p) && !present(p).isDirectory());
+  if (notDir) {
+    if (!reconciling) return 0;
+    note(notDir, 'block');
+    if (dryRun) return 1;
+    attempt(() => { throw new Error('폴더 자리에 다른 것이 있다'); }, [notDir]);
+  }
+  if (!dryRun) attempt(() => mkdirSync(dest, { recursive: true }), [dest]);
+  const fill = (from, to, skip = []) => {
+    const entries = list(from);
+    const targetNames = reconciling && present(to)?.isDirectory() ? list(to, true) : [];
+    if (!entries || !targetNames) return 1;
+    const sourceNames = new Set(entries.map((entry) => entry.name));
+    const leftovers = targetNames.filter((name) => TEMP.test(name) && !sourceNames.has(name)).map((name) => path.join(to, name));
+    for (const leftover of leftovers) {
+      note(leftover, 'remove');
+      if (!dryRun) attempt(() => rmSync(leftover, { force: true }), [leftover]);
+    }
+    return entries
+      .filter((entry) => !skip.includes(entry.name))
+      .reduce((count, entry) => {
+        const source = path.join(from, entry.name);
+        const target = path.join(to, entry.name);
+        const existing = present(target);
+        if (entry.isDirectory()) {
+          if (!existing || existing.isDirectory()) {
+            if (!existing && !dryRun) attempt(() => mkdirSync(target), [target]);
+            return count + fill(source, target);
+          }
+          if (!reconciling) return count;
+          note(target, 'block');
+          if (dryRun) return count + 1;
+          return attempt(() => { throw new Error('폴더 자리에 다른 것이 있다'); }, [target]);
+        }
+        if (existing) {
+          if (!reconciling || matches(entry, source, target, existing)) return count;
+          note(target, existing.isDirectory() ? 'block' : 'replace');
+        }
+        if (dryRun) return count + 1;
+        if (existing?.isDirectory()) attempt(() => { throw new Error('파일 자리에 폴더가 있다'); }, [target]);
+        if (entry.isSymbolicLink()) {
+          const link = attempt(() => readlinkSync(source), [source]);
+          place(source, target, (temp) => symlinkSync(link, temp));
+        } else if (entry.isFile()) {
+          place(source, target, (temp) => copyFileSync(source, temp));
+        } else {
+          attempt(() => { throw new Error('일반 파일이 아니다'); }, [source]);
+        }
+        return count + 1;
+      }, dryRun ? leftovers.length : 0);
+  };
   return fill(src, dest, ['evidence', 'pure-tree']);
 }
 
@@ -705,6 +884,9 @@ async function runEnvironmentSetup(worktree, number) {
     if (record.errorCode === 'HOOK_NOT_APPROVED') {
       console.error(`  hook 을 확인한 뒤 승인하려면: issue-start.mjs environment ${number} --approve-hook <종류[:이름]>`);
     }
+    for (const entry of record.cache.filter((c) => c.outcome === 'denied')) {
+      console.error(`  잘못 승인한 cache 라면 철회합니다: issue-start.mjs environment ${number} --revoke-cache ${entry.path}`);
+    }
     console.log(`ENVIRONMENT_HOLD=${record.errorCode}`);
     process.exit(ENVIRONMENT_HOLD_EXIT);
   }
@@ -719,16 +901,20 @@ async function autoSetupEnvironment(worktree, number) {
 
 async function cmdEnvironment(number, root, opts) {
   const actions = [
-    ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--teardown', opts.teardown], ['--check', opts.check],
+    ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
+    ['--revoke-cache', opts.revokeCache], ['--teardown', opts.teardown], ['--check', opts.check],
   ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
   if (actions.length > 1) fail(`environment 옵션이 충돌합니다: ${actions.join(', ')} — 한 번에 하나만 씁니다.`);
   if (opts.timeout !== undefined && opts.approveHook === undefined) fail('environment 옵션이 충돌합니다: --timeout 은 --approve-hook 과 함께만 씁니다.');
-  for (const [flag, value] of [['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--timeout', opts.timeout]]) {
+  for (const [flag, value] of [
+    ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
+    ['--revoke-cache', opts.revokeCache], ['--timeout', opts.timeout],
+  ]) {
     if (value !== undefined && (value === '' || value.startsWith('-'))) fail(`environment 옵션 ${flag} 에 값이 없습니다.`);
   }
   // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
-  if ((opts.approveHook || !(opts.approveCache || opts.teardown || opts.check)) && !isLinkedWorktree(root)) {
-    fail('environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--check 만 쓴다.');
+  if ((opts.approveHook || actions.length === 0) && !isLinkedWorktree(root)) {
+    fail('environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--revoke-*·--check 만 쓴다.');
   }
   if (opts.approveHook) {
     const { hooks } = readProjectHooks(root);
@@ -743,6 +929,14 @@ async function cmdEnvironment(number, root, opts) {
   if (opts.approveCache) {
     const record = approveCache(root, opts.approveCache);
     console.log(`APPROVED_CACHE=${record.path}`);
+    return null;
+  }
+  if (opts.revokeHook || opts.revokeCache) {
+    const [key, target, removed, listed] = opts.revokeHook
+      ? ['REVOKED_HOOK', opts.revokeHook, revokeHook(root, opts.revokeHook), readApprovals(root).hooks.map(hookLabel)]
+      : ['REVOKED_CACHE', opts.revokeCache, revokeCache(root, opts.revokeCache), readApprovals(root).cache.map((c) => c.path)];
+    if (removed === 0) fail(`해당 승인 없음: ${target} (지금 승인된 것: ${listed.join(', ') || '없음'})`);
+    console.log(`${key}=${target} removed=${removed}`);
     return null;
   }
   if (opts.teardown) {
@@ -901,10 +1095,9 @@ function cmdEvidenceCommit(number, root) {
 
 function cmdEvidenceMirror(number, root, opts) {
   const key = String(number);
-  console.log(JSON.stringify(
-    mirrorEvidence({ root, key, issue: key, push: Boolean(opts.push), base: opts.base }),
-    null, 2,
-  ));
+  const result = mirrorEvidence({ root, key, issue: key, push: Boolean(opts.push), base: opts.base, secretCheck: scanMirror });
+  console.log(JSON.stringify(result, null, 2));
+  if (result.held) process.exit(3);
 }
 
 function cmdEvidenceUrls(number, root, opts) {
@@ -1087,6 +1280,7 @@ function main() {
     else if (arg === '--set') opts.set = argv[++i];
     else if (arg === '--default') opts.setDefault = argv[++i];
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
+    else if (arg === '--allow-pending-predecessors') opts.allowPendingPredecessors = true;
     else if (arg === '--recover') opts.recover = true;
     else if (arg === '--dismiss') {
       const id = argv[++i];
@@ -1102,6 +1296,8 @@ function main() {
     else if (arg === '--teardown') opts.teardown = true;
     else if (arg === '--approve-hook') opts.approveHook = argv[++i] ?? '';
     else if (arg === '--approve-cache') opts.approveCache = argv[++i] ?? '';
+    else if (arg === '--revoke-hook') opts.revokeHook = argv[++i] ?? '';
+    else if (arg === '--revoke-cache') opts.revokeCache = argv[++i] ?? '';
     else if (arg === '--timeout') opts.timeout = argv[++i] ?? '';
     else if (arg.startsWith('-')) {
       console.error(`✗ 알 수 없는 옵션: ${arg}`);
@@ -1128,7 +1324,7 @@ function main() {
         if (auth.hint) console.error(`  ${auth.hint}`);
         process.exit(4);
       }
-      cmdFetch(number, root, tracker, auth);
+      cmdFetch(number, root, tracker, auth, opts);
       if (!opts.noStatus && !opts.dryRun) setTrackerStatus(tracker, number, 'plan', { quiet: true });
       break;
     }
@@ -1152,7 +1348,7 @@ function main() {
     case 'evidence-mirror': cmdEvidenceMirror(number, root, opts); break;
     case 'evidence-urls': cmdEvidenceUrls(number, root, opts); break;
     case 'report-check': cmdReportCheck(number, root); break;
-    case 'branch-push': runBranchPushCli(root); break;
+    case 'branch-push': runBranchPushCli(root, { base: detectBase(root, 'origin', opts.base, { persist: false }) }); break;
     case 'migrate': cmdMigrate(root, opts); break;
     case 'sync-base': cmdSyncBase(root, opts); break;
     case 'base': cmdBase(root, opts); break;

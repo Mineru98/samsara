@@ -1,0 +1,8 @@
+## 실제 gh 2.102.0, HTTPS_PROXY=http://127.0.0.1:9 (연결 거부), HOME 격리 + GH_CONFIG_DIR 읽기
+! github 확인 실패(QUERY_FAILED): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 github 상태를 확인한 뒤 다시 실행하세요.
+! gh 확인 실패(QUERY_FAILED): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.
+  "trackerAuth": false,
+  "trackerError": "QUERY_FAILED",
+  "ghAuth": false,
+  "ghError": "QUERY_FAILED",
+exit=0

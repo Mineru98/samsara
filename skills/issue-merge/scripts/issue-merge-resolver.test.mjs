@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 /*
@@ -11,6 +11,13 @@ import { fileURLToPath } from 'node:url';
  * 사다리 모델을 실행 시점 최신 버전으로 해석하는지 가짜 codex/claude 로 확인한다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
+const scratch = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolver-test-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+// 기계의 전역·시스템 git 설정(서명, hook)과 상속된 git 환경 변수가 결과를 바꾸지 않게 한다.
+for (const key of Object.keys(process.env)) {
+  if (/^GIT_(CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)|DIR|WORK_TREE)$/.test(key)) delete process.env[key];
+}
+Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
 
 const CATALOG = {
   models: [
@@ -38,7 +45,7 @@ console.log('{"verdict":"resolved"}');
 }
 
 function env({ codex = true, claude = true, catalog } = {}) {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolver-'));
+  const tmp = mkdtempSync(path.join(scratch, 'issue-merge-resolver-'));
   const bin = path.join(tmp, 'bin');
   const home = path.join(tmp, 'home');
   mkdirSync(bin);
@@ -66,7 +73,13 @@ function gitRepo(e) {
 /** git 도 보이는 PATH 로 돌린다. 실행 계열은 --runner 로 고정하는 테스트에만 쓴다. */
 function resolverWithGit(e, ...args) {
   const r = spawnSync(process.execPath, [SCRIPT, 'resolver', ...args], {
-    cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home },
+    cwd: e.tmp,
+    encoding: 'utf8',
+    env: {
+      PATH: `${e.bin}${path.delimiter}${process.env.PATH}`,
+      HOME: e.home,
+      GIT_CEILING_DIRECTORIES: scratch,
+    },
   });
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }

@@ -1,0 +1,53 @@
+## D01 issue-end --issue ../../x (저장소 밖 경로)
+pure-tree --remove --issue ../../victim          rc=0  gh=0 | {
+  -> 저장소 밖 victim/pure-tree/f.txt: 없음
+pure-tree --issue ../../outside                  rc=0  gh=0 | {
+  -> 저장소 밖 outside/: 있음
+init --issue ../../trav-init                     rc=0  gh=0 | {
+  -> 저장소 밖 trav-init/: 있음
+commit --issue ../../x-commit                    rc=1  gh=0 | ERROR: 리포트가 없습니다: ../x-commit/evidence/comment.md
+  -> 저장소 밖 x-commit/: 없음
+mirror --issue ../../x-mirror                    rc=1  gh=0 | ERROR: 증거 파일이 없습니다: ../x-mirror/evidence
+  -> 저장소 밖 x-mirror/: 없음
+urls --issue ../../x-urls                        rc=1  gh=1 | ERROR: 저장소 식별 실패. gh 로그인 상태 또는 origin 설정을 확인하세요.
+  -> 저장소 밖 x-urls/: 없음
+context --issue abc                              rc=0  gh=5 | {
+
+## D46 숫자가 아닌 번호 (gh 호출 전 거부 기대)
+issue-create status 'abc' open                   rc=0  gh=3 | ✓ #abc (없음) → status:open
+issue-merge status 'abc' open                    rc=0  gh=3 | ✓ #abc (없음) → status:open
+issue-merge unblocked --issue 'abc'              rc=0  gh=1 | {
+issue-merge merge --pr 'abc' --head x            rc=1  gh=1 | ERROR: PR head branch가 비어 있어 merge하지 않습니다.
+issue-merge plan-dir 5 'abc'                     rc=0  gh=0 | {
+issue-create status '7;id' open                  rc=0  gh=3 | ✓ #7;id (없음) → status:open
+issue-merge status '7;id' open                   rc=0  gh=3 | ✓ #7;id (없음) → status:open
+issue-merge unblocked --issue '7;id'             rc=0  gh=1 | {
+issue-merge merge --pr '7;id' --head x           rc=1  gh=1 | ERROR: PR head branch가 비어 있어 merge하지 않습니다.
+issue-merge plan-dir 5 '7;id'                    rc=0  gh=0 | {
+issue-create status '../7' open                  rc=0  gh=3 | ✓ #../7 (없음) → status:open
+issue-merge status '../7' open                   rc=0  gh=3 | ✓ #../7 (없음) → status:open
+issue-merge unblocked --issue '../7'             rc=0  gh=1 | {
+issue-merge merge --pr '../7' --head x           rc=1  gh=1 | ERROR: PR head branch가 비어 있어 merge하지 않습니다.
+issue-merge plan-dir 5 '../7'                    rc=0  gh=0 | {
+issue-create status '' open                      rc=0  gh=3 | ✓ # (없음) → status:open
+issue-merge status '' open                       rc=0  gh=3 | ✓ # (없음) → status:open
+issue-merge unblocked --issue ''                 rc=1  gh=0 | ERROR: --issue <번호> 가 필요합니다.
+issue-merge merge --pr '' --head x               rc=1  gh=0 | ERROR: --pr <번호> 가 필요합니다.
+issue-merge plan-dir 5 ''                        rc=0  gh=0 | {
+issue-create status '1.5' open                   rc=0  gh=3 | ✓ #1.5 (없음) → status:open
+issue-merge status '1.5' open                    rc=0  gh=3 | ✓ #1.5 (없음) → status:open
+issue-merge unblocked --issue '1.5'              rc=0  gh=1 | {
+issue-merge merge --pr '1.5' --head x            rc=1  gh=1 | ERROR: PR head branch가 비어 있어 merge하지 않습니다.
+issue-merge plan-dir 5 '1.5'                     rc=0  gh=0 | {
+  -> .issue/merge/ 목록: 0-5 1.5-5 5-NaN 
+
+## D45 값 없는 옵션
+issue-merge close --issue 5 --integration        rc=3  gh=0 | {
+issue-merge ci --set                             rc=0  gh=0 | {
+
+## D47 lock id 안전 정수
+lock issue id '99999999999999999999'             rc=0  gh=0 | ACQUIRED
+lock issue id '9007199254740993'                 rc=0  gh=0 | ACQUIRED
+lock issue id '1e3'                              rc=0  gh=0 | ACQUIRED
+lock issue id '7'                                rc=0  gh=0 | ACQUIRED
+  -> lock 파일: 

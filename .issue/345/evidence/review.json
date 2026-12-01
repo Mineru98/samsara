@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 345,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3887eaeb100a05c0e0d2e293a8c5796f79927fa1",
+  "reviewedSha": "efae4ea43f0c159cebaae16477b490ef62897eee",
+  "coverage": {
+    "total_files": 11,
+    "reviewed_files": 11,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/commit-check.mjs",
+      "start_line": 201,
+      "end_line": 201,
+      "category": "security",
+      "severity": "low",
+      "content": "(남은 한계, 의도적으로 유지) id_* 백업 접미사가 bak|old|orig|backup 으로 고정되고 대소문자를 구분한다. 실행 확인: isSensitiveName('id_rsa.BAK') === false, isSensitiveName('id_rsa~') === false 이므로 commit-check 는 이를 sensitive 로 보지 않는다(cache 는 CACHE_ONLY 앞부분 일치로 거부). 같은 이유로 .env 템플릿 제외도 대소문자를 구분해 '.env.Example' 은 sensitive 로 분류된다(보수적 방향이라 영향은 작음). 스킬 사본 skills/issue-start|issue-end/scripts/commit-check.mjs 에도 동일."
+    },
+    {
+      "path": "tools/shared/commit-check.mjs",
+      "start_line": 191,
+      "end_line": 200,
+      "category": "security",
+      "severity": "low",
+      "content": "kubeconfig 는 정확한 이름 'kubeconfig' 와 .kube/ 디렉터리 아래만 잡는다. 실행 확인: isSensitiveName('kubeconfig.yaml') === false, isSensitiveName('prod.kubeconfig') === false 이며 cache isDeniedName 도 false 다(둘이 같은 원본이라 일관성은 유지됨). 흔한 변형 이름의 kubeconfig 가 staged 되면 sensitive 로 보고되지 않는다. D06 범위가 정확한 이름이라면 문서에 한계로 적어 두는 것을 권한다."
+    }
+  ]
+}

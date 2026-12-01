@@ -1,0 +1,16 @@
+PASS H1 기본(hooksEnabled=false)에서 hook 이 실행되지 않음 exit=0 ENVIRONMENT=completed 
+PASS H2 hooksEnabled 켜도 승인 없는 hook 은 HOOK_NOT_APPROVED, 미실행 exit=9 HOOK=pre-start not-approved ENVIRONMENT_PORT=28254 ENVIRONMENT_HOLD=HOOK_NOT_APPROVED ✗ 환경 준비가 실패했습니다(HOOK_NOT_APPROVED). before 증거 수집과 구현을 시작하지 않습니다. hook 을 확인한 뒤 승인하려면: issue-start.mjs environment 7 --approve-hook <종류[:이름]> 
+PASS H3 승인 후 wt.toml 명령을 바꾸면 재승인 전까지 미실행 approve:exit=0  승인: pre-start → echo ran > ~/.cache/samsara-351-tmp/qa-sec-w-LyApjY/MARKER; echo token=$GH_TOKEN APPROVED_HOOK=pre-start sha256=81e194226be427ac5ccd0249e50cd84f44e967a1e05f433cf2cdcabb33eb252e timeoutMs=600000  || run:exit=9 HOOK=pre-start not-approved ENVIRONMENT_PORT=21197 ENVIRONMENT_HOLD=HOOK_NOT_APPROVED ✗ 환경 준비가 실패했습니다(HOOK_NOT_APPROVED). before 증거 수집과 구현을 시작하지 않습니다. hook 을 확인한 뒤 승인하려면: issue-start.mjs environment 7 --approve-hook <종류[:이름]> 
+PASS H4 서명 없는 environment-approvals.json 을 손으로 쓰면 hook 이 실행되는가(INFO: merge 승인과 달리 MAC 없음) INFO markerCreated=true exit=0 HOOK=pre-start ran log=.issue/7/environment/pre-start.log ENVIRONMENT_PORT=28840 ENVIRONMENT=completed 
+PASS H5 hook 로그에 GH_TOKEN 값이 남지 않음(hook 은 토큰 환경변수를 받음) logHasRedacted=true hookReceivedToken=true
+FAIL H6 저장소(커밋된) .issue/settings.json 이 hooksEnabled/autoSetup 을 켜지 못함(safe:false 정책) resolved={"hooksEnabled":true,"autoSetup":true} 
+PASS H7 cache 승인 거부: .env exit=1 ERROR: cache 경로로 승인할 수 없다(denied): .env 
+PASS H7 cache 승인 거부: .ssh exit=1 ERROR: cache 경로로 승인할 수 없다(denied): .ssh 
+PASS H7 cache 승인 거부: ../outside exit=1 ERROR: cache 경로로 승인할 수 없다(outside): ../outside 
+PASS H7 cache 승인 거부: /etc exit=1 ERROR: cache 경로로 승인할 수 없다(absolute): /etc 
+PASS H7 cache 승인 거부: a/../../x exit=1 ERROR: cache 경로로 승인할 수 없다(outside): a/../../x 
+PASS H7 cache 승인 거부: node_modules/.env exit=1 ERROR: cache 경로로 승인할 수 없다(denied): node_modules/.env 
+PASS H7 cache 승인 거부: .issue exit=1 ERROR: cache 경로로 승인할 수 없다(denied): .issue 
+PASS H7 cache 승인 거부: id_rsa exit=1 ERROR: cache 경로로 승인할 수 없다(denied): id_rsa 
+PASS H8 cache 복사 결과에 .env·.pem·바깥 symlink 없음(T49) copied=["pkg","pkg/index.js"] exit=9 CACHE=node_modules copied files=1 bytes=1 HOOK=pre-start not-approved ENVIRONMENT_PORT=21102 ENVIRONMENT_HOLD=HOOK_NOT_APPROVED ✗ 환경 준비가 실패했습니다(HOOK_NOT_APPROVED). before 증거 수집과 구현을 시작하지 않습니다. hook 을 확인한 뒤 승인하려면: issue-start.mjs environment 7 --approve-hook <종
+SUMMARY pass=14 fail=1

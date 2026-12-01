@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { cpSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -12,11 +11,19 @@ import {
   validateActionDocument,
 } from './validate.mjs';
 import { readyFact } from '../../skills/issue-start/scripts/issue-start.mjs';
+import { gateAction } from '../../skills/issue-start/scripts/issue-ontology.mjs';
 import { predecessorNumbers } from '../../skills/issue-start/scripts/issue-common.mjs';
 import { resolveSkillScript } from '../../skills/issue-create/scripts/issue-common.mjs';
 import { canonicalJsonBytes, PHASE_API_VERSION } from '../../skills/issue-end/scripts/issue-phase-contract.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const scratch = mkdtempSync(path.join(tmpdir(), 'issue-ontology-test-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+// 기계의 전역·시스템 git 설정(서명, hook)과 상속된 git 환경 변수가 결과를 바꾸지 않게 한다.
+for (const key of Object.keys(process.env)) {
+  if (/^GIT_(CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)|DIR|WORK_TREE)$/.test(key)) delete process.env[key];
+}
+Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
 test('start requires an open tracker issue and a ready result when checked', () => {
   const base = {
     gitRepo: true,
@@ -71,7 +78,7 @@ test('end and merge require complete before and after evidence', () => {
 });
 
 test('missing island blocks the human end guard', () => {
-  const empty = mkdtempSync(path.join(tmpdir(), 'issue-ontology-'));
+  const empty = mkdtempSync(path.join(scratch, 'issue-ontology-'));
   const script = path.join(root, 'skills/issue-end/scripts/issue-end.mjs');
   const result = spawnSync(process.execPath, [script, 'ontology-guard', '--issue', '261'], {
     cwd: root,
@@ -96,7 +103,7 @@ exit 0
 `;
 
 function evidenceRepo(files) {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'evidence-repo-'));
+  const tmp = mkdtempSync(path.join(scratch, 'evidence-repo-'));
   const repo = path.join(tmp, 'repo');
   const bin = path.join(tmp, 'bin');
   const home = path.join(tmp, 'home');
@@ -169,6 +176,7 @@ test('end guard rejects a lone before capture for its evidence, not tracker auth
   assert.equal(lone.status, 2);
   assert.match(lone.stderr, /\/observed\/evidenceComplete/);
   assert.doesNotMatch(lone.stderr, /trackerAuth/);
+  assert.match(lone.stderr, /증거가 아직 완성되지 않았습니다\.\n {2}다음 행동: /);
 });
 
 test('issue-end.pr phase runs the end guard before the PR handler', () => {
@@ -204,7 +212,7 @@ test('issue-end.pr phase runs the end guard before the PR handler', () => {
 });
 
 function pluginCacheCopy() {
-  const plugin = mkdtempSync(path.join(tmpdir(), 'samsara-plugin-cache-'));
+  const plugin = mkdtempSync(path.join(scratch, 'samsara-plugin-cache-'));
   const tracked = execFileSync('git', ['ls-files', '--', 'skills', 'tools'], { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean);
   for (const rel of tracked) {
@@ -220,7 +228,7 @@ function gateFrom(plugin, skill, document, env = {}) {
     + 'console.log(JSON.stringify(gateAction(JSON.parse(process.argv[2]))));';
   const { ISSUE_ONTOLOGY_ROOT, ...inherited } = process.env;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', runner, adapter, JSON.stringify(document)], {
-    cwd: mkdtempSync(path.join(tmpdir(), 'user-repo-')),
+    cwd: mkdtempSync(path.join(scratch, 'user-repo-')),
     encoding: 'utf8',
     env: { ...inherited, ...env },
   });
@@ -230,7 +238,10 @@ function gateFrom(plugin, skill, document, env = {}) {
 
 test('start and merge guards validate inside a plugin cache copy without ajv', () => {
   const plugin = pluginCacheCopy();
-  assert.throws(() => createRequire(path.join(plugin, 'tools/issue-ontology/validate.mjs')).resolve('ajv'));
+  // 사본 안의 ajv 가 조상 node_modules 의 ajv 보다 먼저 풀리므로, 어디서 돌리든 ajv 를 불러오면 실패한다.
+  mkdirSync(path.join(plugin, 'node_modules/ajv'), { recursive: true });
+  writeFileSync(path.join(plugin, 'node_modules/ajv/package.json'), '{"name":"ajv","main":"index.js"}');
+  writeFileSync(path.join(plugin, 'node_modules/ajv/index.js'), "throw new Error('ajv must not be loaded');\n");
 
   const start = { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: false };
   const merge = { gitRepo: true, trackerAuth: true, issueExists: true, evidenceComplete: true };
@@ -245,7 +256,7 @@ test('start and merge guards fail closed when the validator cannot be used', () 
   const plugin = pluginCacheCopy();
   const start = { action: 'start', observed: { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: false } };
   const merge = { action: 'merge', observed: { gitRepo: true, trackerAuth: true, issueExists: true, evidenceComplete: true } };
-  const empty = { ISSUE_ONTOLOGY_ROOT: mkdtempSync(path.join(tmpdir(), 'issue-ontology-')) };
+  const empty = { ISSUE_ONTOLOGY_ROOT: mkdtempSync(path.join(scratch, 'issue-ontology-')) };
   assert.equal(gateFrom(plugin, 'issue-start', start, empty).ok, false);
   assert.equal(gateFrom(plugin, 'issue-merge', merge, empty).ok, false);
   assert.equal(gateFrom(plugin, 'issue-create', { action: 'create', observed: { gitRepo: true, trackerAuth: true } }, empty).ok, false);
@@ -260,6 +271,17 @@ test('start and merge guards fail closed when the validator cannot be used', () 
 test('sibling skills resolve from the plugin root without hidden install directories', () => {
   const script = resolveSkillScript('', 'issue-end', 'issue-end.mjs', { root });
   assert.equal(script, path.join(root, 'skills/issue-end/scripts/issue-end.mjs'));
+});
+
+test('a failed guard names the unmet fact and the next action in Korean, keeping the schema detail', () => {
+  const start = { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: true, ready: false };
+  const blocked = gateAction('start', start);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /^선행 이슈가 아직 끝나지 않았습니다\.\n {2}다음 행동: .*--allow-pending-predecessors/);
+  assert.match(blocked.error, /검증 원문: start schema validation failed: \/observed\/ready/);
+
+  const missing = gateAction('create', { gitRepo: true });
+  assert.match(missing.error, /^트래커 인증이 없습니다\./);
 });
 
 test('start ready is unchecked when the body has no predecessors', () => {

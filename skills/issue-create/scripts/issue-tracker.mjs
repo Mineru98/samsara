@@ -33,8 +33,10 @@ import process from 'node:process';
 import {
   git, run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
   resolveSetting, warnRepoOnlyKeys,
-  isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
+  isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
 } from './issue-common.mjs';
+
+const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]*-\d{1,6}$/;
 
 /* ------------------------------------------------------------------ 설정 */
 
@@ -699,9 +701,12 @@ export function checkTrackerAuth(tracker) {
 }
 
 /** 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다. */
-export function setTrackerStatus(tracker, number, status, { dryRun = false, quiet = false } = {}) {
+export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet = false } = {}) {
+  const parsed = parseIssueNumber(raw);
+  if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: `이슈 번호가 아닙니다: ${raw ?? '(없음)'}` };
   const target = resolveStatus(status);
   if (!target) return { ok: false, changed: false, status: null, previous: null, err: `모르는 상태: ${status}` };
+  const number = JIRA_KEY.test(String(raw).trim()) ? String(raw).trim() : parsed;
   const issue = tracker.issueView(number);
   if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했습니다.' };
   const labels = (issue.labels ?? []).map((label) => label.name);

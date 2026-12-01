@@ -5,6 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { pluginCacheCopy, verifyDistribution } from './verify-distribution.mjs';
 
+// TMPDIR 이 다른 git 저장소 안에 있어도 테스트가 만든 임시 폴더에서 그 저장소를 찾지 않게 한다.
+process.env.GIT_CEILING_DIRECTORIES = tmpdir();
+
 const byId = (report) => Object.fromEntries(report.results.map((r) => [r.id, r]));
 const NOT_RUN = ['marketplace-install', 'other-platforms', 'security-tests'];
 
@@ -44,15 +47,17 @@ test('설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-po
   const work = mkdtempSync(path.join(tmpdir(), 'verify-cache-'));
   try {
     const cases = [
-      { name: 'issue', from: "WORKSPACE_DIR, '.git',", to: "'.git',", copied: /복사됨: .*node_modules\/\.issue\/9\/evidence\/old\.txt/, accepted: /승인이 거부되지 않음: \.issue, \.issue\/7/ },
-      { name: 'secret', from: 'const DENY_PATTERNS = [/^\\.env\\./, ', to: 'const DENY_PATTERNS = [', copied: /복사됨: .*node_modules\/pkg\/\.env\.local/, accepted: /승인이 거부되지 않음: config\/\.env\.local/ },
+      { name: 'issue', edits: [['worktree-environment.mjs', "WORKSPACE_DIR, '.git',", "'.git',"]], copied: /복사됨: .*node_modules\/\.issue\/9\/evidence\/old\.txt/, accepted: /승인이 거부되지 않음: \.issue, \.issue\/7/ },
+      { name: 'secret', edits: [['commit-check.mjs', 'if (/^\\.env\\./.test(name))', 'if (false)'], ['worktree-environment.mjs', ', /^\\.env\\./]', ']']], copied: /복사됨: .*node_modules\/pkg\/\.env\.local/, accepted: /승인이 거부되지 않음: config\/\.env\.local/ },
     ];
     for (const c of cases) {
       const plugin = pluginCacheCopy(path.join(work, c.name));
-      const file = path.join(plugin, 'skills/issue-start/scripts/worktree-environment.mjs');
-      const source = readFileSync(file, 'utf8');
-      assert.ok(source.includes(c.from), `${c.name}: 금지 규칙 위치를 찾지 못했다`);
-      writeFileSync(file, source.replace(c.from, c.to));
+      for (const [name, from, to] of c.edits) {
+        const file = path.join(plugin, 'skills/issue-start/scripts', name);
+        const source = readFileSync(file, 'utf8');
+        assert.ok(source.includes(from), `${c.name}: 금지 규칙 위치를 찾지 못했다(${name})`);
+        writeFileSync(file, source.replace(from, to));
+      }
 
       const r = byId(await verifyDistribution({ plugin, skipTests: true }))['cache-copy-policy'];
       assert.equal(r.status, 'fail', `${c.name}: ${r.detail}`);
