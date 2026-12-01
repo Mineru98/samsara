@@ -1,0 +1,18 @@
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: <T>/repo/.git
+[error] settings: 설정 파일 문제 1개
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[error] locks: lock 폴더를 검사하지 못했다(LOCK_UNSAFE_PATH)
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[ok] agents: herdr agent 0개
+[skipped] tracker: --offline
+
+✗ SETTINGS_SYMLINK_LOOP  <T>/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+    조치: <T>/home/.issue/settings.json 를 고치거나 지운 뒤 다시 실행한다. 이 파일을 읽는 명령은 모두 멈춘다
+✗ LOCK_UNSAFE_PATH  lock 폴더를 검사하지 못했다: <T>/home/.issue/locks — 진행 중인 작업도 중단된 것으로 보일 수 있다
+    조치: lock 폴더나 그 상위 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다
+
+결과: 조치가 필요한 문제 있음
+rc=0
