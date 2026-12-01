@@ -36,7 +36,7 @@ export function cmdCi(args) {
   if (args.set !== undefined) {
     if (!Object.hasOwn(SET_VALUES, args.set)) fail(`알 수 없는 값: ${args.set} (가능: none, present)`);
     if (!writeProjectSettings(root, { merge: { noCi: SET_VALUES[args.set] } })) {
-      fail(`${projectSettingsPath(root)} 에 기록하지 못했습니다.`);
+      fail(`${projectSettingsPath(root)} 에 기록하지 못했다.`);
     }
   }
   console.log(JSON.stringify({ noCi: readNoCi(root) }, null, 2));

@@ -101,7 +101,7 @@ test('ci --set 이 저장소 설정을 기록하지 못하면 실제 설정 파�
     writeFileSync(path.join(ctx.root, '.gitignore'), '# issue-* workspace — evidence only stays committed so issue comments render\n');
     const r = spawnSync('node', [SCRIPT, 'ci', '--set', 'none'], { cwd: ctx.root, encoding: 'utf8', env: { ...process.env, HOME: ctx.tmp } });
     assert.equal(r.status, 1, r.stderr);
-    assert.ok(r.stderr.includes(`${path.join(ctx.root, '.issue', 'settings.json')} 에 기록하지 못했습니다.`), r.stderr);
+    assert.ok(r.stderr.includes(`${path.join(ctx.root, '.issue', 'settings.json')} 에 기록하지 못했다.`), r.stderr);
   } finally { ctx.cleanup(); }
 });
 

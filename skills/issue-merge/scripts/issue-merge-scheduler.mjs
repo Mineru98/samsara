@@ -495,7 +495,7 @@ function entryFor(store, pr) {
 
 /** 사유가 풀렸다는 근거(새 commit)가 오기 전까지 MERGE 판정이어도 보류한다. */
 export function holdEntry(root, { base, pr, reason, clear }) {
-  if (!clear && !reason) throw new SchedulerError('USAGE', '--reason <사유> 또는 --clear 가 필요합니다.');
+  if (!clear && !reason) throw new SchedulerError('USAGE', '--reason <사유> 또는 --clear 가 필요하다.');
   return withStore(root, base, (store) => {
     const entry = entryFor(store, pr);
     if (!QUEUED.includes(entry.status)) throw new SchedulerError('SCHEDULER_INVALID_TRANSITION', `PR #${pr} 가 ${entry.status} 라 보류를 바꾸지 않는다`);
@@ -506,7 +506,7 @@ export function holdEntry(root, { base, pr, reason, clear }) {
 }
 
 export function markEntry(root, { base, pr, status }) {
-  if (!MARKABLE.includes(status)) throw new SchedulerError('USAGE', `--status 는 ${MARKABLE.join(' | ')} 중 하나여야 합니다.`);
+  if (!MARKABLE.includes(status)) throw new SchedulerError('USAGE', `--status 는 ${MARKABLE.join(' | ')} 중 하나여야 한다.`);
   return withStore(root, base, (store) => {
     const entry = entryFor(store, pr);
     move(entry, status, 'mark');
@@ -516,7 +516,7 @@ export function markEntry(root, { base, pr, status }) {
 
 /** merge tab 이 merge 없이 끝났을 때 넘긴 항목을 되돌린다. 재시도 횟수에 들어간다. */
 export function releaseEntries(root, { base, pr, owned = [] }) {
-  if (!pr && !owned.length) throw new SchedulerError('USAGE', '--pr <n> 또는 --owned <N>... 가 필요합니다. 다른 오케스트레이터가 넘긴 항목은 되돌리지 않습니다.');
+  if (!pr && !owned.length) throw new SchedulerError('USAGE', '--pr <n> 또는 --owned <N>... 가 필요하다. 다른 오케스트레이터가 넘긴 항목은 되돌리지 않는다.');
   return withStore(root, base, (store) => {
     const claimed = (e) => DISPATCHED.includes(e.status) || (e.status === 'merging' && e.claimed);
     const picked = pr ? [entryFor(store, pr)] : Object.values(store.entries).filter((e) => claimed(e) && owned.includes(e.issueId));
@@ -542,7 +542,7 @@ export function releaseEntries(root, { base, pr, owned = [] }) {
 export function cmdSchedule(root, argv) {
   const sub = ['hold', 'mark', 'release'].includes(argv[0]) ? argv[0] : 'sync';
   const args = parseCandidateArgs(sub === 'sync' ? argv : argv.slice(1));
-  if (!args.base) throw new SchedulerError('USAGE', '--base <branch> 가 필요합니다.');
+  if (!args.base) throw new SchedulerError('USAGE', '--base <branch> 가 필요하다.');
   let result;
   if (sub === 'hold') result = holdEntry(root, args);
   else if (sub === 'mark') result = markEntry(root, args);

@@ -57,7 +57,7 @@ function parseArgs(argv) {
       out.boxes.push({ rect: { x, y, width: w, height: h } });
     } else if (a === '--box-label') {
       if (!out.boxes.length) {
-        console.error('✗ --box-label 은 --box 또는 --box-rect 뒤에 와야 합니다.');
+        console.error('✗ --box-label 은 --box 또는 --box-rect 뒤에 와야 한다.');
         process.exit(1);
       }
       out.boxes[out.boxes.length - 1].label = argv[++i];
@@ -92,7 +92,7 @@ if (beforeTarget) {
     gate = { ok: false, code: 'SETUP_UNKNOWN', detail: error.message };
   }
   if (!gate.ok) {
-    console.error(`✗ before 증거를 아직 찍을 수 없습니다(${gate.code}): ${redact(gate.detail)}`);
+    console.error(`✗ before 증거를 아직 찍을 수 없다(${gate.code}): ${redact(gate.detail)}`);
     console.log(`BEFORE_BLOCKED=${gate.code}`);
     process.exit(9);
   }
@@ -133,7 +133,7 @@ async function loadPlaywright() {
 
 const playwright = await loadPlaywright();
 if (!playwright) {
-  console.error('✗ playwright 를 찾지 못했습니다. 프로젝트 루트에서 `npm i -D playwright && npx playwright install chromium` 후 다시 실행하세요.');
+  console.error('✗ playwright 를 찾지 못했다. 프로젝트 루트에서 `npm i -D playwright && npx playwright install chromium` 후 다시 실행한다.');
   process.exit(1);
 }
 const { chromium } = playwright;
@@ -225,7 +225,7 @@ try {
       },
     );
     for (const sel of boxResult.missed) {
-      console.error(`! 셀렉터를 찾지 못해 박스를 건너뜁니다: ${sel}`);
+      console.error(`! 셀렉터를 찾지 못해 박스를 건너뛴다: ${sel}`);
     }
   }
 
@@ -265,6 +265,6 @@ if (converted) {
     format: 'png',
     file: path.relative(process.cwd(), fallback),
     boxes: boxResult,
-    note: 'sharp/cwebp/ffmpeg 가 없어 webp 변환을 건너뛰었습니다. 증거 이미지는 webp 여야 하므로 변환 도구를 설치하세요.',
+    note: 'sharp/cwebp/ffmpeg 가 없어 webp 변환을 건너뛰었다. 증거 이미지는 webp 여야 하므로 변환 도구를 설치한다.',
   }, null, 2));
 }

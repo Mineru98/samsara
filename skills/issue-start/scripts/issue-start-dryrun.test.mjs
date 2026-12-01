@@ -131,7 +131,7 @@ test('블록 없는 children 배치에서 하위 .gitignore negation 이 있으�
   const real = f.worktree();
   assert.notEqual(real.code, 0, real.out);
   assert.equal(plan.code, real.code, plan.out);
-  assert.match(plan.err, /\.issue\/worktrees\/902-x\/\.git 가 무시되지 않습니다/);
+  assert.match(plan.err, /\.issue\/worktrees\/902-x\/\.git 가 무시되지 않는다/);
 });
 
 test('루트 .gitignore 가 심볼릭 링크면 dry-run 은 링크 대상을 고치지 않고 실제 실행과 같은 판정을 낸다', (t) => {

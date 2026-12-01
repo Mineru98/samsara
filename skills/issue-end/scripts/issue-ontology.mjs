@@ -25,17 +25,17 @@ export function ontologyStatus() {
 }
 
 const UNMET_FACTS = {
-  gitRepo: ['git 저장소 안이 아닙니다.', '저장소 폴더에서 다시 실행합니다.'],
-  trackerAuth: ['트래커 인증이 없습니다.', 'gh auth login(Jira 면 토큰 환경 변수)을 마친 뒤 다시 실행합니다.'],
-  issueExists: ['연결된 이슈를 찾지 못했습니다.', '이슈 번호나 브랜치 이름(<prefix>/<번호>-<slug>)을 확인합니다.'],
-  trackerStateOpen: ['이슈가 열려 있지 않습니다.', '이슈를 다시 열거나 열린 이슈 번호로 실행합니다.'],
+  gitRepo: ['git 저장소 안이 아니다.', '저장소 폴더에서 다시 실행한다.'],
+  trackerAuth: ['트래커 인증이 없다.', 'gh auth login(Jira 면 토큰 환경 변수)을 마친 뒤 다시 실행한다.'],
+  issueExists: ['연결된 이슈를 찾지 못했다.', '이슈 번호나 브랜치 이름(<prefix>/<번호>-<slug>)을 확인한다.'],
+  trackerStateOpen: ['이슈가 열려 있지 않다.', '이슈를 다시 열거나 열린 이슈 번호로 실행한다.'],
   ready: [
-    '선행 이슈가 아직 끝나지 않았습니다.',
-    '선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행합니다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙입니다.',
+    '선행 이슈가 아직 끝나지 않았다.',
+    '선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.',
   ],
   evidenceComplete: [
-    '증거가 아직 완성되지 않았습니다.',
-    'issue-start 9~11단계(after 캡처, 증거 커밋, 이슈 리포트)를 끝낸 뒤 다시 실행합니다.',
+    '증거가 아직 완성되지 않았다.',
+    'issue-start 9~11단계(after 캡처, 증거 커밋, 이슈 리포트)를 끝낸 뒤 다시 실행한다.',
   ],
 };
 
@@ -53,7 +53,7 @@ function explain(errors, raw) {
 }
 
 function blocked(document, reason) {
-  const error = '온톨로지 검증기를 쓸 수 없어 막았습니다: ' + reason;
+  const error = '온톨로지 검증기를 쓸 수 없어 막았다: ' + reason;
   return { ok: false, document, error, errors: [] };
 }
 

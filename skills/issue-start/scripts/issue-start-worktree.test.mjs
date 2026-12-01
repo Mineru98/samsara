@@ -90,7 +90,7 @@ test('T09 사용자 지정 경로: --path 를 그대로 쓰고 설정과 다르�
   const r = f.run('worktree', '7', '--slug', 'demo', '--path', custom, '--no-status');
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(keys(r.out), { WORKTREE_PATH: custom, WORKTREE_DISPLAY: custom, BRANCH });
-  assert.match(r.err, /설정\(layout=sibling\)과 다른 경로를 강제합니다/);
+  assert.match(r.err, /설정\(layout=sibling\)과 다른 경로를 강제한다/);
   assert.equal(f.gitIn(custom, 'branch', '--show-current'), BRANCH);
 });
 
@@ -421,7 +421,7 @@ test('#286 --path 가 저장소 안이면 children 안전장치를 똑같이 적
   const inside = path.join(f.repo, 'inside');
   const refused = f.run('worktree', '7', '--slug', 'demo', '--path', inside, '--no-status');
   assert.equal(refused.code, 1, refused.out);
-  assert.match(refused.err, /inside\/ 가 무시되지 않습니다/);
+  assert.match(refused.err, /inside\/ 가 무시되지 않는다/);
   assert.equal(existsSync(inside), false);
   assert.equal(f.worktreeCount(), 1);
 
@@ -749,7 +749,7 @@ test('git.provider=auto 는 실행 전에만 native 로 대체하고 그 사실�
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
   assert.equal(keys(r.out).PROVIDER, 'native');
-  assert.match(r.err, /Worktrunk 를 쓸 수 없어 native 로 실행합니다\(PROVIDER_UNAVAILABLE\)/);
+  assert.match(r.err, /Worktrunk 를 쓸 수 없어 native 로 실행한다\(PROVIDER_UNAVAILABLE\)/);
   const [record] = journalRecords(f);
   assert.equal(record.provider, 'native');
   assert.equal(record.status, 'completed');
@@ -764,7 +764,7 @@ test('T07 Worktrunk 실행 중 실패는 native 로 다시 만들지 않고, 재
   const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: shim.PATH } });
   const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(first.code, 1, first.err);
-  assert.match(first.err, /다른 Provider 로 다시 시도하지 않았습니다/);
+  assert.match(first.err, /다른 Provider 로 다시 시도하지 않았다/);
   assert.equal(f.worktreeCount(), 2);
   assert.equal(journalRecords(f)[0].status, 'recovery-required');
 
@@ -784,7 +784,7 @@ test('T07 Worktrunk 생성이 시간 초과면 남은 흔적이 없어도 Journa
   const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(first.code, 1, first.err);
   assert.match(first.err, /1000ms 안에 끝나지 않았다/);
-  assert.match(first.err, /다른 Provider 로 다시 시도하지 않았습니다/);
+  assert.match(first.err, /다른 Provider 로 다시 시도하지 않았다/);
   assert.equal(f.worktreeCount(), 1);
   const [record] = journalRecords(f);
   assert.deepEqual([record.status, record.errorCode, record.provider], ['recovery-required', 'PROVIDER_TIMEOUT', 'worktrunk']);
@@ -886,14 +886,14 @@ test('#211 environment 는 서로 배타인 옵션을 함께 받으면 충돌하
     [['--approve-hook', 'pre-start', '--check'], /--approve-hook, --check/],
     [['--timeout', '30'], /--timeout 은 --approve-hook 과 함께만/],
     [['--check', '--timeout', '30'], /--timeout 은 --approve-hook 과 함께만/],
-    [['--approve-hook'], /--approve-hook 에 값이 없습니다/],
-    [['--approve-cache', ''], /--approve-cache 에 값이 없습니다/],
-    [['--approve-hook', '--check'], /--approve-hook, --check|--approve-hook 에 값이 없습니다/],
-    [['--approve-hook', 'pre-start', '--timeout'], /--timeout 에 값이 없습니다/],
+    [['--approve-hook'], /--approve-hook 에 값이 없다/],
+    [['--approve-cache', ''], /--approve-cache 에 값이 없다/],
+    [['--approve-hook', '--check'], /--approve-hook, --check|--approve-hook 에 값이 없다/],
+    [['--approve-hook', 'pre-start', '--timeout'], /--timeout 에 값이 없다/],
   ]) {
     const c = runIn(f, wt, 'environment', '7', ...args);
     assert.equal(c.code, 1, `${args.join(' ')}: ${c.out}${c.err}`);
-    assert.match(c.err, /environment 옵션(이 충돌합니다| --[a-z-]+ 에 값이 없습니다)/);
+    assert.match(c.err, /environment 옵션(이 충돌한다| --[a-z-]+ 에 값이 없다)/);
     assert.match(c.err, flags);
     assert.doesNotMatch(c.out, /BEFORE_GATE|ENVIRONMENT=|APPROVED_/);
   }
