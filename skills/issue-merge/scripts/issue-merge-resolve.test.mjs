@@ -172,7 +172,7 @@ test('--continue 는 git add 한 파일에 공통 조상·구분·끝 마커가 
 });
 
 /** guide.md 를 base·branch·main 내용으로 만들고 a.txt 를 충돌시킨 뒤 a.txt 를 해소해 둔다. */
-function docWorld(base, branch, main, conflicts = ['a.txt']) {
+function docWorld(base, branch, main, conflicts = ['a.txt'], before = () => {}) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-doc-markers-'));
   const origin = path.join(tmp, 'origin.git');
   const root = path.join(tmp, 'repo');
@@ -193,6 +193,7 @@ function docWorld(base, branch, main, conflicts = ['a.txt']) {
   write(root, 'a.txt', 'main\n');
   commitAll(root, 'main');
   sh(root, 'git', 'push', '-q', 'origin', 'main');
+  before(wt);
   const started = resolve(root, '--worktree', wt);
   assert.deepEqual(started.json.conflicts.map((c) => c.path), conflicts);
   write(wt, 'a.txt', 'both\n');
@@ -270,7 +271,7 @@ test('--continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한
     {
       name: 'conflict-marker-size 로 늘린 마커',
       docs: ['top\nmid\nbottom\n', 'top\nB\nbottom\n', 'top\nM\nbottom\n'],
-      prepare: () => {},
+      prepare: (wt) => writeFileSync(path.join(sh(wt, 'git', 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'info', 'attributes'), 'guide.md conflict-marker-size=32\n'),
       resolved: `top\nB\n${'='.repeat(32)}\nM\nbottom\n`,
     },
     {
@@ -281,9 +282,8 @@ test('--continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한
     },
   ];
   for (const c of cases) {
-    const { root, wt, cleanup } = docWorld(...c.docs, ['a.txt', 'guide.md']);
+    const { root, wt, cleanup } = docWorld(...c.docs, ['a.txt', 'guide.md'], c.prepare);
     try {
-      c.prepare(wt);
       write(wt, 'guide.md', c.resolved);
       sh(wt, 'git', 'add', 'guide.md');
       const { code, json } = resolve(root, '--worktree', wt, '--continue');
@@ -292,6 +292,20 @@ test('--continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한
     } finally {
       cleanup();
     }
+  }
+});
+
+test('--continue 는 충돌 없이 합쳐진 파일과 마커 길이가 아닌 밑줄을 남은 충돌로 보지 않는다', () => {
+  const section = 'Title\n=======\nbody\n';
+  const { root, wt, cleanup } = docWorld(`intro\n${section}tail\n`, 'intro\ntail\n', 'intro\ntail\nmain\n');
+  try {
+    write(wt, 'a.txt', 'Heading both\n============\n');
+    sh(wt, 'git', 'add', 'a.txt');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
   }
 });
 

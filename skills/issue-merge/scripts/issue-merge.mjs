@@ -504,8 +504,14 @@ function scanMarkers(wt, entries) {
   });
 }
 
-/** git diff --check 와 같은 충돌 마커 규칙. zdiff3 의 공통 조상 구간(|||||||)과 conflict-marker-size 로 늘린 마커도 포함한다. */
-const MARKER_LINE = /^(?:<{7,}|\|{7,}|>{7,})(?:[ \r]|$)|^={7,}\r?$/;
+/**
+ * git 이 이 경로에 찍는 충돌 마커 줄. 길이는 conflict-marker-size 속성(기본 7)과 정확히 같다.
+ * zdiff3 의 공통 조상 구간(|||||||)도 포함한다.
+ */
+function markerLine(wt, file) {
+  const size = Number(/: conflict-marker-size: (\d+)$/m.exec(git(['check-attr', 'conflict-marker-size', '--', file], { cwd: wt }).out)?.[1]) || 7;
+  return new RegExp(`^(?:<{${size}}|\\|{${size}}|>{${size}})(?:[ \\r]|$)|^={${size}}\\r?$`);
+}
 
 /**
  * 작업 트리 파일에서 rev 에 없던(새로 생긴) 줄. 작업 트리 쪽 줄 번호 → 내용. diff 가 실패하면 null.
@@ -531,12 +537,13 @@ function addedLines(wt, rev, file) {
  * 문서 예시처럼 한쪽에서 온 마커 모양 줄은 어느 규칙에도 걸리지 않는다. 판정할 수 없으면 unreadable 이다.
  */
 function leftoverMarkers(wt, file) {
+  const marker = markerLine(wt, file);
   const ours = addedLines(wt, 'HEAD', file);
   const theirs = addedLines(wt, 'MERGE_HEAD', file);
   if (!ours || !theirs) return { markers: [], unreadable: 'git diff 실패 — 직접 열어 확인' };
-  const placed = [...ours].filter(([n, text]) => theirs.has(n) && MARKER_LINE.test(text)).map(([n]) => n);
+  const placed = [...ours].filter(([n, text]) => theirs.has(n) && marker.test(text)).map(([n]) => n);
   if (placed.length) return { markers: placed };
-  const lines = (text) => text.split('\n').reduce((acc, l, i) => (MARKER_LINE.test(l) ? [...acc, i + 1] : acc), []);
+  const lines = (text) => text.split('\n').reduce((acc, l, i) => (marker.test(l) ? [...acc, i + 1] : acc), []);
   const count = (rev) => (rev ? lines(git(['show', `${rev}:${file}`], { cwd: wt }).out).length : 0);
   const result = lines(readFileSync(path.join(wt, file), 'utf8'));
   const base = git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out;
@@ -544,17 +551,23 @@ function leftoverMarkers(wt, file) {
 }
 
 /**
- * 진행 중인 merge 에서 git add 로 unmerged 에서 빠졌지만 해소 결과가 HEAD 와도 MERGE_HEAD 와도 다른 경로.
- * add 한 뒤에도 해소 결과에 마커가 남았는지 다시 보게 한다. 한쪽과 같은 결과에는 새 마커가 있을 수 없다.
- * 이름 변경 충돌도 해소 결과의 경로로 잡히게 rename 탐지를 끈다. 해소하며 지운 경로는 검사할 내용이 없다.
+ * 이번 merge 에서 git 이 충돌로 기록한 경로(MERGE_MSG 의 Conflicts 목록) 가운데 git add 로 unmerged 에서 빠진 것.
+ * add 한 뒤에도 해소 결과에 마커가 남았는지 다시 보게 한다. 충돌 없이 합쳐진 경로와 해소하며 지운 경로는 보지 않는다.
  */
-function stagedBothChanged(wt, unmerged) {
-  if (git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code !== 0) return [];
-  const changed = (rev) => new Set(git(['diff', '--no-renames', '--name-only', '-z', rev], { cwd: wt }).out.split('\0').filter(Boolean));
-  const theirs = changed('MERGE_HEAD');
+function stagedConflicts(wt, unmerged) {
+  const file = path.resolve(wt, git(['rev-parse', '--git-path', 'MERGE_MSG'], { cwd: wt }).out);
+  if (!existsSync(file)) return [];
+  const lines = readFileSync(file, 'utf8').split('\n');
+  const start = lines.indexOf('# Conflicts:');
+  if (start < 0) return [];
+  const listed = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith('#')) break;
+    if (line.startsWith('#\t')) listed.push(line.slice(2));
+  }
   const skip = new Set(unmerged.map((e) => e.path));
-  return [...changed('HEAD')]
-    .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
+  return listed
+    .filter((p) => !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
     .map((p) => ({ path: p, kind: 'content' }));
 }
 
@@ -601,7 +614,7 @@ function cmdResolve(args) {
 
   if (args.continue) {
     const entries = unmergedEntries(wt);
-    const left = [...entries, ...stagedBothChanged(wt, entries)]
+    const left = [...entries, ...stagedConflicts(wt, entries)]
       .map((e) => {
         if (DECISION_KINDS.has(e.kind)) return e;
         if (!existsSync(path.join(wt, e.path))) return { ...e, unreadable: '파일이 없음' };
