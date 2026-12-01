@@ -309,6 +309,34 @@ test('--continue 는 충돌 없이 합쳐진 파일과 마커 길이가 아닌 �
   }
 });
 
+test('--continue 는 한쪽이 지운 예시를 다른 쪽에서 고쳐 남긴 해소를 막지 않는다', () => {
+  const doc = (inner) => `top\n예시:\n<<<<<<< HEAD\n${inner}\n=======\ntheirs\n>>>>>>> main\nbottom\n`;
+  const { root, wt, cleanup } = docWorld(doc('ours'), 'top\nbottom\n', doc('ours fixed'), ['a.txt', 'guide.md']);
+  try {
+    write(wt, 'guide.md', doc('ours fixed'));
+    sh(wt, 'git', 'add', 'guide.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 core.commentChar 를 바꾼 저장소에서도 git add 한 충돌 파일의 남은 마커를 거부한다', () => {
+  const { root, wt, cleanup } = docWorld('top\nmid\nbottom\n', 'top\nB\nbottom\n', 'top\nM\nbottom\n', ['a.txt', 'guide.md'],
+    (w) => sh(w, 'git', 'config', 'core.commentChar', ';'));
+  try {
+    write(wt, 'guide.md', 'top\nB\n=======\nM\nbottom\n');
+    sh(wt, 'git', 'add', 'guide.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1, JSON.stringify(json));
+    assert.deepEqual(json.remaining.map((f) => f.path), ['guide.md']);
+  } finally {
+    cleanup();
+  }
+});
+
 test('--continue 는 이름 변경 충돌을 git add 한 파일의 남은 마커도 거부한다', () => {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-rename-markers-'));
   try {

@@ -533,7 +533,8 @@ function addedLines(wt, rev, file) {
 /**
  * 해소 결과에 남은 충돌 마커의 줄 번호. 두 규칙 중 하나라도 걸리면 남은 것으로 본다.
  * 위치: 양쪽 어디에도 없던 줄(HEAD·MERGE_HEAD 양쪽 diff 가 같은 줄을 새 줄로 본다) 가운데 마커 모양인 것.
- * 개수: 결과의 마커 모양 줄이 양쪽 원본이 가진 수(공통 조상분은 한 번)보다 많다. diff 정렬이 갈려 위치 규칙이 놓친 경우를 막는다.
+ * 개수: 결과의 마커 모양 줄이 양쪽 원본이 가질 수 있는 수보다 많다. 한쪽 원본 전체, 또는 양쪽이 더한 것(공통 조상분은 한 번)을
+ *   넘으면 걸린다. diff 정렬이 갈려 위치 규칙이 놓친 경우를 막는다.
  * 문서 예시처럼 한쪽에서 온 마커 모양 줄은 어느 규칙에도 걸리지 않는다. 판정할 수 없으면 unreadable 이다.
  */
 function leftoverMarkers(wt, file) {
@@ -546,8 +547,9 @@ function leftoverMarkers(wt, file) {
   const lines = (text) => text.split('\n').reduce((acc, l, i) => (marker.test(l) ? [...acc, i + 1] : acc), []);
   const count = (rev) => (rev ? lines(git(['show', `${rev}:${file}`], { cwd: wt }).out).length : 0);
   const result = lines(readFileSync(path.join(wt, file), 'utf8'));
-  const base = git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out;
-  return { markers: result.length > count('HEAD') + count('MERGE_HEAD') - count(base) ? result : [] };
+  const [head, merge] = [count('HEAD'), count('MERGE_HEAD')];
+  const base = count(git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out);
+  return { markers: result.length > Math.max(head, merge, head + merge - base) ? result : [] };
 }
 
 /**
@@ -558,12 +560,14 @@ function stagedConflicts(wt, unmerged) {
   const file = path.resolve(wt, git(['rev-parse', '--git-path', 'MERGE_MSG'], { cwd: wt }).out);
   if (!existsSync(file)) return [];
   const lines = readFileSync(file, 'utf8').split('\n');
-  const start = lines.indexOf('# Conflicts:');
+  // 주석 문자는 core.commentChar 를 따른다(기본 #).
+  const start = lines.findIndex((l) => /^\S Conflicts:$/.test(l));
   if (start < 0) return [];
+  const mark = lines[start][0];
   const listed = [];
   for (const line of lines.slice(start + 1)) {
-    if (!line.startsWith('#')) break;
-    if (line.startsWith('#\t')) listed.push(line.slice(2));
+    if (!line.startsWith(mark)) break;
+    if (line.startsWith(`${mark}\t`)) listed.push(line.slice(2));
   }
   const skip = new Set(unmerged.map((e) => e.path));
   return listed
