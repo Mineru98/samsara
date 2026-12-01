@@ -184,3 +184,33 @@ test('issue-start comment phase는 푸터가 없는 코멘트만 게시 효과�
   assert.equal(blocked.proposedEffect, null);
   assert.equal(effect(FENCED).proposedEffect.type, 'tracker-comment');
 });
+
+/*
+ * 이슈 #259. 0.4.0 이 새로 만든 기록·문서에도 같은 금지 규칙을 적용한다.
+ * Journal·승인 레코드·실행 출력은 issue-merge-guard.test.mjs 의 #259 테스트가 본다.
+ */
+test('#259 0.4.0 설계 문서와 사용자 문서에 attribution 줄이 없다', () => {
+  const { findAttribution } = copies[0].media;
+  const files = spawnSync('git', ['ls-files', 'docs/architecture/0.4.0', 'README.md', 'skills/*/SKILL.md', 'skills/*/references/*.md'], {
+    cwd: repo, encoding: 'utf8',
+  }).stdout.split('\n').filter((file) => file.endsWith('.md'));
+  assert.ok(files.some((file) => file.startsWith('docs/architecture/0.4.0/')), '0.4.0 문서를 찾지 못했다');
+  const found = files.flatMap((file) => findAttribution(readFileSync(path.join(repo, file), 'utf8')).map((hit) => `${file}: ${JSON.stringify(hit)}`));
+  assert.deepEqual(found, []);
+});
+
+test('#259 issue-version notes 는 커밋에 attribution 이 있어도 노트에 싣지 않는다', (t) => {
+  const { findAttribution } = copies[0].media;
+  const dir = gitRepo(t, 'main');
+  const commit = (message) => run(dir, 'git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', message]);
+  commit(`feat(merge): 일괄 승인 보존 (#259)\n\n${FOOTERS[4]}`);
+  commit(FOOTERS[0]);
+  commit(`fix: ${FOOTERS[1]}`);
+  const out = path.join(dir, 'NOTES.md');
+  const r = run(dir, process.execPath, [path.join(repo, 'skills', 'issue-version', 'scripts', 'issue-version.mjs'), 'notes', '--version', 'v0.4.0', '--out', out]);
+  assert.equal(r.code, 0, r.err);
+  const notes = readFileSync(out, 'utf8');
+  assert.match(notes, /일괄 승인 보존/);
+  assert.deepEqual(findAttribution(notes), [], notes);
+  assert.deepEqual(findAttribution(r.out), [], r.out);
+});

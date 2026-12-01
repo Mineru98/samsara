@@ -48,6 +48,16 @@ function spawnNode(env, code) {
   return new Promise((resolve) => child.on('exit', (code) => resolve({ code, stderr })));
 }
 
+test('저장소 설정 위치 조회가 실패하면 Git 종료 코드와 오류를 알린다', (t) => {
+  const s = sandbox(t);
+  const r = nodeIn({ ...s.env, GIT_CEILING_DIRECTORIES: s.dir }, `
+    const { repoSettingsLocation } = await import(${JSON.stringify(SETTINGS_URL)});
+    repoSettingsLocation(${JSON.stringify(s.home)});
+  `);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /git 저장소가 아니다: .* \(exit 128: fatal: /);
+});
+
 test('T50 같은 최상위 키 아래 다른 중첩 키를 써도 기존 중첩 키가 남는다', (t) => {
   const s = sandbox(t);
   put(s.user, { git: { defaultBaseBranch: 'main' }, merge: { autoProceed: false, nested: { a: 1 } }, unknown: [1, 2] });
@@ -687,4 +697,41 @@ test('승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중
   assert.deepEqual(resolveIn(s, 'merge.noCi', { override: true }), { error: 'SETTINGS_POLICY_OVERRIDE' });
   put(s.user, { merge: { autoProceed: true } });
   assert.deepEqual([resolveIn(s, 'merge.autoProceed').value, resolveIn(s, 'merge.autoProceed').source], [true, 'repo']);
+});
+
+test('#259 T50 쓰기 경로를 모두 거쳐도 merge.noCi·merge.autoProceed·issue.createMode·git.* 가 남는다', (t) => {
+  const s = sandbox(t);
+  const kept = {
+    git: { provider: 'auto', worktrunk: { hooksEnabled: true, autoSetup: true }, defaultBaseBranch: 'main' },
+    merge: { autoProceed: false, noCi: false },
+    issue: { createMode: 'direct' },
+  };
+  put(s.user, kept);
+  put(s.project, { ...kept, git: { ...kept.git, baseBranch: 'main', detectedAt: 'd' }, merge: { autoProceed: false } });
+  const opts = { cwd: s.repo, env: s.env, encoding: 'utf8' };
+  const ci = spawnSync(process.execPath, [cli('issue-merge', 'issue-merge.mjs'), 'ci', '--set', 'none'], opts);
+  assert.equal(ci.status, 0, ci.stderr);
+  const gh = spawnSync(process.execPath, [cli('gh-setup', 'gh-env.mjs'), 'detect', '--os', 'linux'], opts);
+  assert.equal(gh.status, 0, gh.stderr);
+  const r = nodeIn({ ...s.env }, `
+    process.chdir(${JSON.stringify(s.repo)});
+    const m = await import(${JSON.stringify(COMMON_URL)});
+    m.setWorktreeLayout('children');
+    m.setDefaultBaseBranch('main');
+    m.writeIssueSettings({ merge: { resolverRunner: 'codex' } });
+    m.writeProjectSettings(${JSON.stringify(s.repo)}, { git: { baseBranch: 'main' } });`);
+  assert.equal(r.status, 0, r.stderr);
+
+  const user = json(s.user);
+  const { decidedAt, ...userGit } = user.git;
+  assert.deepEqual(userGit, kept.git);
+  assert.match(decidedAt, /^\d{4}-/, 'setDefaultBaseBranch 는 결정 시각만 더한다');
+  assert.deepEqual(user.merge, { ...kept.merge, resolverRunner: 'codex' });
+  assert.deepEqual(user.issue, kept.issue);
+  assert.equal(user.worktree.layout, 'children');
+  assert.ok(user.platform, 'gh-setup 의 키도 함께 남는다');
+  const project = json(s.project);
+  assert.deepEqual(project.git, { ...kept.git, baseBranch: 'main', detectedAt: 'd' });
+  assert.deepEqual(project.merge, { autoProceed: false, noCi: true }, 'ci --set 은 merge.noCi 만 바꾼다');
+  assert.deepEqual(project.issue, kept.issue);
 });

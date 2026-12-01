@@ -20,7 +20,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { analyzeDependencies, dependencyGraph, git, inferIssue, run } from './issue-common.mjs';
 import { listOperations, TRANSITIONS } from './issue-journal.mjs';
-import { inspectLocks, repoIdentity, worktreeId } from './issue-lock.mjs';
+import { inspectLocks, readWorktreeList, repoIdentity, worktreeId } from './issue-lock.mjs';
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { redact } from './issue-redact.mjs';
 import { createTracker, resolveProviderConfig } from './issue-tracker.mjs';
@@ -49,7 +49,7 @@ function collectLocks(ctx) {
 
 function collectWorktrees(ctx) {
   if (ctx.worktrees) return ctx.worktrees;
-  const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: ctx.root });
+  const listed = readWorktreeList(ctx.root, ['-z']);
   if (listed.code !== 0) throw new ObserveError('INVALID_REPOSITORY', `git worktree list 실패: ${listed.err || listed.out}`);
   ctx.worktrees = parseWorktreeList(listed.out).map((entry, index) => ({
     path: entry.path,

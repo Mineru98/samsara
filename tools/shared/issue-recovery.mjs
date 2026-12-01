@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { git } from './issue-common.mjs';
+import { readWorktreeList } from './issue-lock.mjs';
 import { listOperations, transition } from './issue-journal.mjs';
 import { redact } from './issue-redact.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
@@ -70,7 +71,7 @@ export function pendingOperations(cwd, { operationType, issueId }) {
  */
 export function observeWorktreeCreate(root, record, { pendingMetadata = () => 0 } = {}) {
   const ref = git(['rev-parse', '--verify', '--quiet', `refs/heads/${record.branch}^{commit}`], { cwd: root });
-  const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: root });
+  const listed = readWorktreeList(root, ['-z']);
   if (ref.code > 1 || listed.code !== 0) {
     throw new Error(`실제 상태를 조회하지 못했다: ${redact(ref.err || listed.err || (ref.code > 1 ? ref.out : listed.out))}`);
   }
@@ -164,7 +165,7 @@ export function reconcileWorktreeCreate(root, record, opts) {
  * 워크트리 등록, 경로, 사용자 변경을 본다. git 조회가 실패하면 던진다.
  */
 export function observeWorktreeCleanup(root, record) {
-  const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: root });
+  const listed = readWorktreeList(root, ['-z']);
   if (listed.code !== 0) throw new Error(`실제 상태를 조회하지 못했다: ${listed.err}`);
   const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
   const entry = parseWorktreeList(listed.out).find((e) => real(e.path) === real(record.worktreePath)) ?? null;

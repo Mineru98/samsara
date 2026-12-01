@@ -19,6 +19,7 @@ import { listOperations } from '../tools/shared/issue-journal.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const START = path.join(ROOT, 'skills', 'issue-start', 'scripts', 'issue-start.mjs');
 const MERGE = path.join(ROOT, 'skills', 'issue-merge', 'scripts', 'issue-merge.mjs');
+const END = path.join(ROOT, 'skills', 'issue-end', 'scripts', 'issue-end.mjs');
 const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 const ROUNDS = 5;
 const WIDTH = 10;
@@ -53,6 +54,14 @@ before-branch-delete)
   if [ "$1" = branch ] && [ "$2" = -d ]; then kill -9 $PPID; exit 137; fi;;
 after-branch-delete)
   if [ "$1" = branch ] && [ "$2" = -d ]; then "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
+fetch-after-push)
+  if [ "$1" = push ]; then "$REAL" "$@"; s=$?; [ $s = 0 ] && "$REAL" fetch -q origin; exit $s; fi;;
+move-tracking-after-push)
+  if [ "$1" = push ]; then "$REAL" "$@"; s=$?; [ $s = 0 ] && "$REAL" update-ref "$SAMSARA_MOVE_REF" "$SAMSARA_MOVE_TO"; exit $s; fi;;
+record-push)
+  if [ "$1" = push ]; then if [ -e "$SAMSARA_GIT_ADMIN_LOCK" ]; then echo held; else echo free; fi >> "$SAMSARA_PUSH_LOG"; fi;;
+no-merge-tree)
+  if [ "$1" = merge-tree ]; then echo 'fatal: merge-tree disabled' >&2; exit 128; fi;;
 cleanup-observation-failed)
   if [ "$1" = worktree ] && [ "$2" = list ] && [ "$4" = -z ]; then echo 'fatal: ${RECOVERY_SECRET}' >&2; exit 128; fi;;
 esac
@@ -74,7 +83,8 @@ const GH = `#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0;;
   "issue view") echo "{\\"number\\":$3,\\"state\\":\\"CLOSED\\",\\"labels\\":[],\\"body\\":\\"\\",\\"comments\\":[]}";;
-  "pr list") echo '[{"number":9,"state":"MERGED"}]';;
+  "pr list") n=$(echo "$4" | sed -n 's#^fix/\\([0-9]*\\)-.*#\\1#p'); echo "[{\\"number\\":\${n:-9},\\"state\\":\\"MERGED\\"}]";;
+  "pr view") sha=$(git ls-remote origin "refs/heads/fix/$3-s$3" | cut -f1); echo "{\\"headRefOid\\":\\"$sha\\",\\"body\\":\\"\\",\\"comments\\":[]}";;
 esac
 exit 0
 `;
@@ -178,8 +188,17 @@ function fixture(t, { issues, git = {}, pathPrefix = '' }) {
     const locks = path.join(repo, '.git', 'samsara', 'locks');
     return existsSync(locks) ? readdirSync(locks).filter((name) => name.endsWith('.lock')) : [];
   };
+  const node = (script, args, { fault, cwd = repo, extra = {} } = {}) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [script, ...args], { cwd, env: { ...env, ...(fault ? { SAMSARA_FAULT: fault } : {}), ...extra } });
+    children.add(child);
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (code, signal) => { children.delete(child); resolve({ code, signal, out, err, json: parseJson(out) }); });
+  });
   return {
-    dir, repo, env, g, gitIn, start, cleanup, commitIn, land, worktrees, branches, records, pending, leftLocks,
+    dir, repo, env, g, gitIn, start, cleanup, commitIn, land, worktrees, branches, records, pending, leftLocks, node,
   };
 }
 
@@ -408,5 +427,231 @@ test('T08·T33 병렬 생성·정리는 다른 에이전트 워크트리, 메인
   assert.deepEqual([agent, f.repo, dirtyTarget.keys.WORKTREE_PATH].map((wt) => f.gitIn(wt, 'status', '--porcelain')), statusBefore);
   assert.ok(f.worktrees().some((w) => w.branch === 'agent/x'));
   assert.ok(f.worktrees().some((w) => w.branch === dirtyTarget.keys.BRANCH));
+  assertSettled(f);
+});
+
+/**
+ * 이슈 #320. 생성·정리와 같은 순간에 Git 공용 디렉터리를 바꾸는 나머지 명령을 실제로 돌린다.
+ * 증거 미러 push(base 거부 시 evidence 폴백), sync-base, base-tree, preflight 시험 워크트리, pure-tree,
+ * issue-end context 의 fetch, 작업 브랜치 push(-u), cleanup 의 원격 브랜치 삭제.
+ */
+async function sharedDirRound(t) {
+  const cleaned = range(701, 4);
+  const pushed = range(711, 3);
+  const later = range(721, WIDTH - 4);
+  const mirrored = range(731, 4);
+  const ended = range(741, 2);
+  const f = fixture(t, { issues: [...cleaned, ...pushed, ...later, ...ended] });
+  f.g('branch', 'side');
+  f.gitIn(f.repo, 'worktree', 'add', '-q', '--detach', path.join(f.dir, 'side-wt'), 'side');
+  writeFileSync(path.join(f.dir, 'side-wt', 'side.txt'), 'side\n');
+  f.gitIn(path.join(f.dir, 'side-wt'), 'add', 'side.txt');
+  f.gitIn(path.join(f.dir, 'side-wt'), 'commit', '-qm', 'side');
+  f.g('branch', '-f', 'side', f.gitIn(path.join(f.dir, 'side-wt'), 'rev-parse', 'HEAD'));
+  f.g('worktree', 'remove', '--force', path.join(f.dir, 'side-wt'));
+  for (const n of mirrored) {
+    mkdirSync(path.join(f.repo, '.issue', String(n), 'evidence', 'after'), { recursive: true });
+    writeFileSync(path.join(f.repo, '.issue', String(n), 'evidence', 'after', 'result.txt'), `evidence ${n}\n`);
+  }
+
+  const created = await Promise.all([...cleaned, ...pushed].map((n) => f.start(n)));
+  assertCreated(f, created);
+  for (const r of created) assert.equal((await f.commitIn(r.keys.WORKTREE_PATH, `work-${r.n}.txt`)).code, 0);
+  const toClean = created.filter((r) => cleaned.includes(r.n));
+  const toPush = created.filter((r) => pushed.includes(r.n));
+  f.land(toClean.map((r) => r.keys.BRANCH));
+  for (const r of toClean) f.g('push', '-q', 'origin', r.keys.BRANCH);
+
+  const chain = async (...steps) => {
+    const out = [];
+    for (const step of steps) out.push(await step());
+    return out;
+  };
+  const [cleanups, createdLater, mirrors, syncs, baseTree, preflights, pureTrees, contexts, branchPushes] = await Promise.all([
+    Promise.all(toClean.map((r) => f.cleanup(r.keys.WORKTREE_PATH, r.keys.BRANCH))),
+    Promise.all(later.map((n) => f.start(n))),
+    Promise.all(mirrored.map((n) => f.node(START, ['evidence-mirror', String(n), '--push']))),
+    chain(() => f.node(START, ['sync-base']), () => f.node(START, ['sync-base'])),
+    chain(() => Promise.all([f.node(MERGE, ['base-tree']), f.node(MERGE, ['base-tree'])]), () => f.node(MERGE, ['base-tree', '--remove'])),
+    Promise.all(range(0, 3).map(() => f.node(MERGE, ['preflight', '--branch', 'side'], { fault: 'no-merge-tree' }))),
+    Promise.all(ended.map((n) => chain(
+      () => f.node(END, ['pure-tree', '--issue', String(n)]), () => f.node(END, ['pure-tree', '--issue', String(n), '--remove']),
+    ))),
+    Promise.all(ended.map((n) => f.node(END, ['context', '--issue', String(n)]))),
+    Promise.all(toPush.map((r) => f.node(START, ['branch-push'], { cwd: r.keys.WORKTREE_PATH }))),
+  ]);
+
+  cleanups.forEach((r, i) => {
+    const branch = toClean[i].keys.BRANCH;
+    assert.equal(r.code, 0, `cleanup ${branch} ${detail(r)}`);
+    assert.equal(r.json?.worktreeRemoved, true, r.out);
+    assert.equal(r.json?.branchDeleted, true, r.out);
+    assert.equal(r.json?.remoteBranchDeleted, true, r.out);
+    assert.equal(f.gitIn(f.repo, 'for-each-ref', `refs/remotes/origin/${branch}`), '', `${branch} 의 원격 추적 ref 도 지워진다`);
+  });
+  assertCreated(f, createdLater);
+  for (const r of mirrors) {
+    assert.equal(r.code, 0, `evidence-mirror ${detail(r)}`);
+    assert.equal(r.json?.pushed, true, r.out);
+  }
+  for (const r of syncs) {
+    assert.equal(r.code, 0, `sync-base ${detail(r)}`);
+    assert.equal(r.json?.ok, true, `sync-base ${r.out}`);
+  }
+  const [[firstTree, secondTree], removedTree] = baseTree;
+  for (const r of [firstTree, secondTree, removedTree]) assert.equal(r.code, 0, `base-tree ${detail(r)}`);
+  assert.deepEqual([firstTree.json?.created, secondTree.json?.created].sort(), [false, true], '동시에 돈 base-tree 는 하나가 만들고 하나가 갱신한다');
+  assert.equal(removedTree.json?.removed, true);
+  for (const r of preflights) {
+    assert.equal(r.code, 0, `preflight ${detail(r)}`);
+    assert.equal(r.json?.via, 'worktree', r.out);
+    assert.equal(r.json?.clean, true, r.out);
+  }
+  for (const [create, remove] of pureTrees) {
+    assert.equal(create.code, 0, `pure-tree ${detail(create)}`);
+    assert.equal(create.json?.created, true, create.out);
+    assert.equal(remove.code, 0, `pure-tree --remove ${detail(remove)}`);
+  }
+  for (const r of contexts) assert.equal(r.code, 0, `issue-end context ${detail(r)}`);
+  branchPushes.forEach((r, i) => {
+    const { BRANCH: branch, WORKTREE_PATH: wt } = toPush[i].keys;
+    assert.equal(r.code, 0, `branch-push ${branch} ${detail(r)}`);
+    assert.equal(r.json?.pushed, true, r.out);
+    assert.equal(f.gitIn(wt, 'rev-parse', '@{u}'), f.gitIn(wt, 'rev-parse', 'HEAD'), `${branch} upstream 이 원격 추적 ref 로 잡힌다`);
+  });
+
+  const left = f.worktrees().map((w) => w.branch).sort();
+  assert.deepEqual(left, ['main', ...[...toPush, ...createdLater].map((r) => r.keys.BRANCH)].sort(), '임시 워크트리가 남지 않는다');
+  assert.deepEqual(f.g('for-each-ref', '--format=%(refname)', 'refs/heads/issue-mirror/'), '', '미러 임시 브랜치가 남지 않는다');
+  const behind = spawnSync(REAL_GIT, ['merge-base', '--is-ancestor', 'HEAD', 'refs/remotes/origin/main'], { cwd: f.repo, env: f.env });
+  assert.equal(behind.status, 0, 'sync-base 뒤 주 체크아웃은 받아온 main 과 갈라지지 않는다');
+  assertSettled(f);
+}
+
+for (let round = 1; round <= ROUNDS; round += 1) {
+  test(`#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 ${round}/${ROUNDS})`, async (t) => {
+    await sharedDirRound(t);
+  });
+}
+
+test('#320 네트워크 push 는 git-admin lock 밖에서 하고, 원격 추적 ref 와 upstream 은 맞춘다', async (t) => {
+  const f = fixture(t, { issues: [801, 802] });
+  const log = path.join(f.dir, 'push-log');
+  const opts = (cwd = f.repo) => ({
+    cwd, fault: 'record-push', extra: { SAMSARA_PUSH_LOG: log, SAMSARA_GIT_ADMIN_LOCK: path.join(f.repo, '.git', 'samsara', 'locks', 'git-admin.lock') },
+  });
+  const [kept, cleaned] = await Promise.all([801, 802].map((n) => f.start(n)));
+  assertCreated(f, [kept, cleaned]);
+  for (const r of [kept, cleaned]) assert.equal((await f.commitIn(r.keys.WORKTREE_PATH, `work-${r.n}.txt`)).code, 0);
+  f.land([cleaned.keys.BRANCH]);
+  f.g('push', '-q', 'origin', cleaned.keys.BRANCH);
+  for (const n of [801, 802]) {
+    mkdirSync(path.join(f.repo, '.issue', String(n), 'evidence', 'after'), { recursive: true });
+    writeFileSync(path.join(f.repo, '.issue', String(n), 'evidence', 'after', 'result.txt'), `evidence ${n}\n`);
+  }
+
+  const toBase = await f.node(START, ['evidence-mirror', '801', '--push'], opts());
+  assert.equal(toBase.json?.mirrorRef, 'main', detail(toBase));
+  assert.equal(f.g('rev-parse', 'refs/remotes/origin/main'), f.gitIn(path.join(f.dir, 'origin.git'), 'rev-parse', 'main'), 'base push 뒤 추적 ref 가 원격과 같다');
+
+  writeFileSync(path.join(f.dir, 'origin.git', 'hooks', 'pre-receive'), '#!/bin/sh\nwhile read old new ref; do [ "$ref" = refs/heads/main ] && exit 1; done\nexit 0\n');
+  chmodSync(path.join(f.dir, 'origin.git', 'hooks', 'pre-receive'), 0o755);
+  const fallback = await f.node(START, ['evidence-mirror', '802', '--push'], opts());
+  assert.equal(fallback.json?.mirrorRef, 'evidence/issue-802', detail(fallback));
+  assert.equal(f.g('rev-parse', 'refs/remotes/origin/evidence/issue-802'), f.gitIn(path.join(f.dir, 'origin.git'), 'rev-parse', 'evidence/issue-802'));
+
+  const branchPush = await f.node(START, ['branch-push'], opts(kept.keys.WORKTREE_PATH));
+  assert.equal(branchPush.json?.pushed, true, detail(branchPush));
+  assert.equal(f.gitIn(kept.keys.WORKTREE_PATH, 'rev-parse', '@{u}'), f.gitIn(kept.keys.WORKTREE_PATH, 'rev-parse', 'HEAD'));
+
+  const cleanup = await f.node(MERGE, ['cleanup', '--worktree', cleaned.keys.WORKTREE_PATH, '--branch', cleaned.keys.BRANCH], opts());
+  assert.equal(cleanup.json?.remoteBranchDeleted, true, detail(cleanup));
+  assert.equal(f.g('for-each-ref', `refs/remotes/origin/${cleaned.keys.BRANCH}`), '', '원격 삭제 뒤 추적 ref 도 없다');
+
+  const pushes = readFileSync(log, 'utf8').trim().split('\n');
+  assert.deepEqual(pushes, ['free', 'free', 'free', 'free', 'free'], 'base·거부된 base·폴백·branch-push·원격 삭제 push 모두 lock 밖이다');
+  assertSettled(f);
+});
+
+test('#320 sync-base 는 받아오기에 실패하면 낡은 origin/<base> 로 rebase 하지 않고 error 로 알린다', async (t) => {
+  const f = fixture(t, { issues: [] });
+  const before = f.g('rev-parse', 'HEAD');
+  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  const r = await f.node(START, ['sync-base']);
+  assert.equal(r.json?.ok, false, detail(r));
+  assert.equal(r.json?.skipped, 'error', r.out);
+  assert.equal(f.g('rev-parse', 'HEAD'), before);
+  assertSettled(f);
+});
+
+test('#320 push 는 원격 이름 push 처럼 모든 pushurl 로 보내고, pre-push 훅에 원격 이름·URL 과 같은 입력을 넘긴다', async (t) => {
+  const f = fixture(t, { issues: [811] });
+  const origin = path.join(f.dir, 'origin.git');
+  const second = path.join(f.dir, 'second.git');
+  f.gitIn(f.dir, 'init', '-q', '--bare', '-b', 'main', second);
+  f.g('remote', 'set-url', '--add', '--push', 'origin', origin);
+  f.g('remote', 'set-url', '--add', '--push', 'origin', second);
+  const hookLog = path.join(f.dir, 'pre-push-log');
+  const hook = path.join(f.repo, '.git', 'hooks', 'pre-push');
+  const hookSecret = 'local-test-secret-from-pre-push';
+  writeFileSync(hook, `#!/bin/sh\necho "args $1 $2" >> '${hookLog}'\ncat >> '${hookLog}'\necho "hook output: $TEST_HOOK_SECRET"\necho "hook error: $TEST_HOOK_SECRET" >&2\n[ ! -e '${path.join(f.dir, 'block')}' ]\n`);
+  chmodSync(hook, 0o755);
+  const [created] = [await f.start(811)];
+  assertCreated(f, [created]);
+  const { WORKTREE_PATH: wt, BRANCH: branch } = created.keys;
+  assert.equal((await f.commitIn(wt, 'work-811.txt')).code, 0);
+  const head = f.gitIn(wt, 'rev-parse', 'HEAD');
+
+  const options = { cwd: wt, extra: { TEST_HOOK_SECRET: hookSecret } };
+  const pushed = await f.node(START, ['branch-push'], options);
+  assert.equal(pushed.json?.pushed, true, detail(pushed));
+  assert.match(pushed.err, /hook output: \[REDACTED\]/);
+  assert.match(pushed.err, /hook error: \[REDACTED\]/);
+  assert.ok(!`${pushed.out}\n${pushed.err}`.includes(hookSecret));
+  for (const remote of [origin, second]) assert.equal(f.gitIn(remote, 'rev-parse', branch), head, `${remote} 에도 push 된다`);
+  const line = `refs/heads/${branch} ${head} refs/heads/${branch} ${'0'.repeat(40)}`;
+  assert.deepEqual(readFileSync(hookLog, 'utf8').trim().split('\n'), [`args origin ${origin}`, line, `args origin ${second}`, line]);
+  assert.equal(f.g('rev-parse', `refs/remotes/origin/${branch}`), head);
+
+  writeFileSync(path.join(f.dir, 'block'), '');
+  assert.equal((await f.commitIn(wt, 'work-811-b.txt')).code, 0);
+  const blocked = await f.node(START, ['branch-push'], options);
+  assert.equal(blocked.json?.pushed, false, detail(blocked));
+  assert.match(blocked.json?.error ?? '', /pre-push 훅이 push 를 막았다/);
+  assert.match(blocked.json?.error ?? '', /hook error: \[REDACTED\]/);
+  assert.ok(!`${blocked.out}\n${blocked.err}`.includes(hookSecret));
+  for (const remote of [origin, second]) assert.equal(f.gitIn(remote, 'rev-parse', branch), head, '훅이 막으면 어느 원격에도 push 하지 않는다');
+  assertSettled(f);
+});
+
+test('#320 push 와 추적 ref 갱신 사이에 lock 밖 쓰기가 추적 ref 를 옮기면 덮지 않고 trackingError 로 알린다', async (t) => {
+  const f = fixture(t, { issues: [] });
+  f.g('branch', 'side');
+  f.gitIn(f.repo, 'commit', '-q', '--allow-empty', '-m', 'moved by someone else');
+  const moved = f.g('rev-parse', 'HEAD');
+  f.g('reset', '-q', '--hard', 'HEAD~1');
+  mkdirSync(path.join(f.repo, '.issue', '812', 'evidence', 'after'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue', '812', 'evidence', 'after', 'result.txt'), 'evidence 812\n');
+
+  const r = await f.node(START, ['evidence-mirror', '812', '--push'], {
+    fault: 'move-tracking-after-push', extra: { SAMSARA_MOVE_REF: 'refs/remotes/origin/main', SAMSARA_MOVE_TO: moved },
+  });
+  assert.equal(r.json?.pushed, true, detail(r));
+  assert.equal(r.json?.mirrorRef, 'main', r.out);
+  assert.match(r.json?.trackingError ?? '', /refs\/remotes\/origin\/main 가 push 전 값\([0-9a-f]{40}\)에서 [0-9a-f]{40}\(으\)로 바뀌어 덮지 않았다/);
+  assert.equal(f.g('rev-parse', 'refs/remotes/origin/main'), moved, 'lock 밖에서 옮긴 값을 덮지 않는다');
+  assert.notEqual(f.gitIn(path.join(f.dir, 'origin.git'), 'rev-parse', 'main'), moved, 'push 자체는 원격에 반영됐다');
+  assertSettled(f);
+});
+
+test('#320 다른 fetch 가 추적 ref 를 이미 push 한 값으로 맞췄으면 비교 갱신 실패를 알리지 않는다', async (t) => {
+  const f = fixture(t, { issues: [] });
+  mkdirSync(path.join(f.repo, '.issue', '813', 'evidence', 'after'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue', '813', 'evidence', 'after', 'result.txt'), 'evidence 813\n');
+  const r = await f.node(START, ['evidence-mirror', '813', '--push'], { fault: 'fetch-after-push' });
+  assert.equal(r.json?.pushed, true, detail(r));
+  assert.equal(r.json?.trackingError, undefined, r.out);
+  assert.doesNotMatch(r.err, /덮지 않았다/);
+  assert.equal(f.g('rev-parse', 'refs/remotes/origin/main'), f.gitIn(path.join(f.dir, 'origin.git'), 'rev-parse', 'main'));
   assertSettled(f);
 });

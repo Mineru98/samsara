@@ -76,12 +76,40 @@ function unknownOwnerHint({ owner, path: file, claim }) {
   return ` — 소유자(${who})를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 ${claim ?? file} 를 지우고 다시 실행한다.`;
 }
 
+/** git 실행이 실패한 이유. 저장소가 아닌 경우와 git 이 시그널로 죽거나 실행되지 못한 경우를 오류에서 구분할 수 있게 한다. */
+export function gitFailure(r) {
+  const why = r.error?.code ?? (r.signal ? `signal ${r.signal}` : `exit ${r.status}`);
+  const detail = (r.stderr || '').trim().split('\n')[0];
+  return detail ? `${why}: ${detail}` : why;
+}
+
 /** 로컬 저장소 식별자. linked worktree 는 같은 값, 다른 clone 은 다른 값이 나온다. */
 export function repoIdentity(cwd = process.cwd()) {
   const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' });
   const out = (r.stdout || '').trim();
-  if (r.status !== 0 || !out) throw new Error(`git 저장소가 아니다: ${cwd}`);
+  if (r.status !== 0 || !out) throw new Error(`git 저장소가 아니다: ${cwd} (${gitFailure(r)})`);
   return fs.realpathSync(out);
+}
+
+/**
+ * `git worktree list --porcelain [...extra]` 를 git-admin 밖에서 읽는다.
+ * 다른 프로세스가 lock 안에서 워크트리를 만들거나 지우는 순간에는 반쯤 쓴 `.git/worktrees/<x>/` 를 읽다가
+ * 명령 전체가 실패한다(`failed to read .git/worktrees/<x>/commondir`, #320 실측). 그 실패만 잠깐 뒤 다시 읽는다.
+ * 다시 읽는 창은 1초, timeout 을 주면 재시도를 합친 전체 기한이다.
+ */
+export function readWorktreeList(cwd, extra = [], { timeout } = {}) {
+  const deadline = Date.now() + (timeout ?? 1_000);
+  for (;;) {
+    const r = spawnSync('git', ['worktree', 'list', '--porcelain', ...extra], {
+      cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: timeout && Math.max(1, deadline - Date.now()),
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    });
+    const result = { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
+    if (result.code === 0 || Date.now() + 50 >= deadline || !/failed to read .*worktrees\//.test(result.err)) {
+      return { ...result, diagnostic: gitFailure(r) };
+    }
+    sleep(50);
+  }
 }
 
 export function lockPath(key, opts = {}) {

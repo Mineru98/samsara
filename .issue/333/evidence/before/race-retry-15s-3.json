@@ -1,0 +1,14 @@
+{
+  "mode": "retry",
+  "lockModule": "file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/f1514f38-ee8c-43aa-a3dd-657314489a24/scratchpad/issue-lock-d34564e.mjs",
+  "git": "git version 2.43.0",
+  "seconds": 15,
+  "writers": 6,
+  "readers": 6,
+  "addRemoveCycles": 4906,
+  "reads": 22252,
+  "failed": 14,
+  "failures": {
+    "exit 128: fatal: Invalid path '<repo>/.git/worktrees/<x>': No such file or directory": 14
+  }
+}

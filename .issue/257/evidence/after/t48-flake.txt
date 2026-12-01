@@ -1,0 +1,7 @@
+# T48 (tools/shared/worktree-environment.test.mjs) 부하 실행 비교 · 2026-12-01 · node v24.22.1
+# 같은 테스트를 동시 6~8개씩 반복. main = git archive 5d9022e tools/shared, head = 작업 브랜치 tools/shared (차이는 issue-lock.mjs 의 agent 범위뿐)
+main 54회 중 실패 0, head 54회 중 실패 2 (번갈아 실행)
+main 단독 96회(동시 8개) 중 실패 2
+실패 단언은 모두 'hook 프로세스가 남지 않았다' (SIGTERM 뒤 gone(pid, 3000) 3초 대기)
+판단: main 에서도 같은 단언이 부하에서 실패하므로 기존 시간 의존 흔들림이다. #257 변경과 무관하다.
+전체 실행(git ls-files *.test.mjs) 중 2회 1건 실패, 같은 커밋 재실행 845건 통과(after/tests.txt).
