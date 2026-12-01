@@ -1,0 +1,162 @@
+## D29 다른 이슈의 브랜치를 --branch 로 준다
+$ issue-start worktree 12 --slug fix-x --no-status
+  브랜치 : fix/12-fix-x (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-12
+
+✓ 워크트리 준비 완료
+exit=0
+$ issue-start worktree 13 --branch fix/12-fix-x --no-status
+ERROR: 브랜치 fix/12-fix-x 는 이슈 #12 의 브랜치다. 이슈 #13 의 워크트리로 쓰지 않는다.
+  --branch 를 <prefix>/13-<slug> 로 고친다.
+exit=1
+
+## D30 dry-run 과 실제 실행의 판정
+$ issue-start worktree 32 --branch bad branch --no-status --dry-run
+ERROR: 올바른 브랜치 이름이 아니다: bad branch
+  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+exit=1
+$ issue-start worktree 32 --branch bad branch --no-status
+ERROR: 올바른 브랜치 이름이 아니다: bad branch
+  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+exit=1
+$ issue-start worktree 32 --branch a..b --no-status --dry-run
+ERROR: 올바른 브랜치 이름이 아니다: a..b
+  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+exit=1
+$ issue-start worktree 32 --branch a..b --no-status
+ERROR: 올바른 브랜치 이름이 아니다: a..b
+  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+exit=1
+$ issue-start worktree 32 --branch a.lock --no-status --dry-run
+ERROR: 올바른 브랜치 이름이 아니다: a.lock
+  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+exit=1
+$ issue-start worktree 32 --branch a.lock --no-status
+ERROR: 올바른 브랜치 이름이 아니다: a.lock
+  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+exit=1
+$ issue-start worktree 32 --branch -x --no-status --dry-run
+ERROR: 올바른 브랜치 이름이 아니다: -x
+  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+exit=1
+$ issue-start worktree 32 --branch -x --no-status
+ERROR: 올바른 브랜치 이름이 아니다: -x
+  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.
+exit=1
+$ issue-start worktree 36 --base nope --no-status --dry-run
+  브랜치 : fix/36-issue-36 (신규, origin/nope 기준)
+  워크트리: <S>/proj-issue-36
+ERROR: 기준 브랜치 origin/nope 가 원격에 없다. 실제 실행도 받아오기에서 멈춘다.
+  이번만: --base <branch> / 기준 고정: base --set <branch>
+exit=1
+$ issue-start worktree 36 --base nope --no-status
+  브랜치 : fix/36-issue-36 (신규, origin/nope 기준)
+  워크트리: <S>/proj-issue-36
+ERROR: git fetch origin nope --prune 실패: fatal: couldn't find remote ref nope
+exit=1
+$ issue-start worktree 37 --no-status --dry-run
+  브랜치 : fix/37-issue-37 (신규, origin/nope 기준)
+  워크트리: <S>/proj-issue-37
+ERROR: 기준 브랜치 origin/nope 가 원격에 없다. 실제 실행도 받아오기에서 멈춘다.
+  이번만: --base <branch> / 기준 고정: base --set <branch>
+exit=1
+$ issue-start worktree 37 --no-status
+  브랜치 : fix/37-issue-37 (신규, origin/nope 기준)
+  워크트리: <S>/proj-issue-37
+ERROR: git fetch origin nope --prune 실패: fatal: couldn't find remote ref nope
+exit=1
+$ issue-start worktree 38 --slug offline --no-status --dry-run
+  브랜치 : fix/38-offline (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-38
+! (dry-run) 원격 미확인: origin 에 닿지 못했다. 실제 실행은 받아오기가 실패하면 만들지 않고 멈춘다.
+
+exit=0
+$ issue-start worktree 38 --slug offline --no-status
+  브랜치 : fix/38-offline (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-38
+ERROR: git fetch origin main --prune 실패: fatal: '<S>/nonexistent.git' does not appear to be a git repository
+fatal: Could not read from remote repository.
+exit=1
+$ issue-start worktree 50 --branch main --no-status --dry-run
+ERROR: 기준 브랜치 main 를 작업 브랜치로 쓰지 않는다.
+  --branch 를 <prefix>/50-<slug> 로 고친다.
+exit=1
+$ issue-start worktree 50 --branch main --no-status
+ERROR: 기준 브랜치 main 를 작업 브랜치로 쓰지 않는다.
+  --branch 를 <prefix>/50-<slug> 로 고친다.
+exit=1
+
+## D31 영문 없는 slug
+$ issue-start worktree 43 --slug 한글 --no-status --dry-run
+! slug "한글" 에 영문·숫자가 없어 issue-43 로 대신한다. 영문 kebab-case slug 를 --slug 로 넘기면 바뀐다.
+  브랜치 : fix/43-issue-43 (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-43
+
+exit=0
+$ issue-start worktree 43 --slug 한글 --no-status --dry-run --layout children
+! slug "한글" 에 영문·숫자가 없어 issue-43 로 대신한다. 영문 kebab-case slug 를 --slug 로 넘기면 바뀐다.
+(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.
+  브랜치 : fix/43-issue-43 (신규, origin/main 기준)
+  워크트리: <S>/proj/.issue/worktrees/43
+exit=0
+
+## D32 원격 브랜치 재사용 표시
+$ issue-start worktree 907 --slug rb --no-status
+  브랜치 : fix/907-rb (원격 브랜치 재사용, origin/fix/907-rb 추적)
+  워크트리: <S>/proj-issue-907
+
+✓ 워크트리 준비 완료
+exit=0
+
+## D33·D34 선행 미완료(#6 → #5 열림)
+$ issue-start fetch 6 --no-status
+! 선행 이슈 #5 이 아직 끝나지 않았습니다.
+✗ start 온톨로지 guard 실패: 선행 이슈가 아직 끝나지 않았습니다.
+  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행합니다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙입니다.
+  (검증 원문: start schema validation failed: /observed/ready must be equal to constant)
+exit=2
+$ issue-start worktree 6 --slug dep --no-status
+! 선행 이슈 #5 이 아직 끝나지 않았습니다.
+✗ 선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다.
+  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.
+exit=2
+$ issue-start worktree 6 --slug dep --no-status --dry-run --allow-pending-predecessors
+  브랜치 : fix/6-dep (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-6
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 404 --slug lookup --no-status
+✗ 이슈 #404 를 트래커에서 읽지 못해 선행을 확인하지 못했다. 워크트리를 만들지 않았다.
+  다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다. 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.
+exit=2
+$ issue-start worktree 404 --slug lookup --no-status --dry-run --allow-pending-predecessors
+  브랜치 : fix/404-lookup (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-404
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 6 --slug dep --no-status --allow-pending-predecessors
+  브랜치 : fix/6-dep (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-6
+
+✓ 워크트리 준비 완료
+exit=0
+$ issue-start worktree 6 --slug dep --no-status
+  브랜치 : fix/6-dep (기존 재사용)
+  워크트리: <S>/proj-issue-6 (이미 <S>/proj-issue-6 에 연결됨)
+
+✓ 이미 워크트리가 있다: <S>/proj-issue-6
+exit=0
+$ issue-start worktree 6 --slug dep2 --no-status --recover --branch fix/6-other
+! 선행 이슈 #5 이 아직 끝나지 않았습니다.
+✗ 선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다.
+  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.
+exit=2
+
+## D34 issue-end ontology-guard (증거 없는 워크트리)
+$ issue-end ontology-guard
+✗ end 온톨로지 guard 실패: 증거가 아직 완성되지 않았습니다.
+  다음 행동: issue-start 9~11단계(after 캡처, 증거 커밋, 이슈 리포트)를 끝낸 뒤 다시 실행합니다.
+  (검증 원문: end schema validation failed: /observed/evidenceComplete must be equal to constant)
+exit=2

@@ -124,6 +124,29 @@ for (const [name, mirror] of MIRRORS) {
     assert.deepEqual(r.json.unscanned, ['.issue/7/evidence/after/trace.zip']);
     assert.equal(f.head('main'), before, 'origin main untouched');
   });
+
+  test(`${name} --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다`, (t) => {
+    const f = fixture(t);
+    const fallback = 'evidence/issue-7';
+    f.git(f.repo, 'push', '-q', 'origin', `HEAD:refs/heads/${fallback}`);
+    const beforeFallback = f.head(fallback);
+    f.evidence('trace.zip', Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0x41]));
+    const evidencePath = '.issue/7/evidence/after/trace.zip';
+    f.git(f.repo, 'add', '-f', evidencePath);
+    f.git(f.repo, 'commit', '-q', '-m', 'existing evidence on main');
+    f.git(f.repo, 'push', '-q', 'origin', 'main');
+    const beforeMain = f.head('main');
+    const updateHook = path.join(f.origin, 'hooks/update');
+    writeFileSync(updateHook, '#!/bin/sh\n[ "$1" != refs/heads/main ]\n', { mode: 0o755 });
+    f.evidence('note.txt', 'safe evidence\n');
+
+    const r = mirror(f);
+    assert.equal(r.status, 3, r.stderr);
+    assert.equal(r.json.holdCode, 'UNSCANNED_FILE');
+    assert.deepEqual(r.json.unscanned, [evidencePath]);
+    assert.equal(f.head('main'), beforeMain);
+    assert.equal(f.head(fallback), beforeFallback);
+  });
 }
 
 for (const [name, script] of [['issue-end', END], ['issue-start', START]]) {

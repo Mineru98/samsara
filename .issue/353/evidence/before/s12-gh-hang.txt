@@ -1,0 +1,9 @@
+rc=124 200s  issue-create/scripts/issue-create.mjs labels
+    | 
+rc=124 200s  issue-start/scripts/issue-start.mjs fetch 129
+    | 
+rc=124 200s  issue-merge/scripts/issue-merge.mjs candidates --base main
+    | 
+rc=124 200s  issue-merge/scripts/issue-merge.mjs inventory
+    | 
+남은 gh(sleep) 프로세스: 1

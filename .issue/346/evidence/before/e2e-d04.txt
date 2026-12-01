@@ -1,0 +1,43 @@
+# case=d04 repo=3887eae
+--- conflicted index.js
+export const a = 1;
+// 1
+// 2
+// 3
+<<<<<<< HEAD
+export const c = 2;
+||||||| 2c343e0
+=======
+export const b = 2;
+>>>>>>> origin/main
+--- resolved index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+||||||| 2c343e0
+export const b = 2;
+--- untracked
+?? .issue/2/evidence/pr-body.md
+$ resolve --continue
+{
+  "committed": true,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "pushed": null,
+  "autoProceed": true,
+  "note": "아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요."
+}
+exit=0
+--- local vs remote
+4f83f38c0ebafb10ecb5fbbf75184d6bdeaeee33
+763b179d23db0d8f210bf6abc0ff28dda5380e9e
+--- HEAD:index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+||||||| 2c343e0
+export const b = 2;

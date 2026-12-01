@@ -749,7 +749,12 @@ export function inferIssue(branch) {
 
 /** 이슈 번호가 없을 때도 안정적인 작업 키를 만든다. */
 export function evidenceKey(args, branch) {
-  const issue = args?.issue || inferIssue(branch);
+  if (args && Object.hasOwn(args, 'issue')) {
+    const n = parseIssueNumber(args.issue);
+    if (!n) fail(`INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ${args.issue ?? '(없음)'}`);
+    return { key: String(n), issue: String(n) };
+  }
+  const issue = inferIssue(branch);
   if (issue) return { key: String(issue), issue: String(issue) };
   const slug = (branch || 'detached').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
   return { key: `no-issue-${slug || 'work'}`, issue: null };
@@ -1161,22 +1166,25 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
     return false;
   };
 
+  const checkEvidence = (parent) => {
+    const secrets = redact(secretCheck(tmp, parent));
+    result.secrets = secrets;
+    if (!secrets.scanner.ran || secrets.findings.length > 0) {
+      return { holdCode: 'SUSPECTED_SECRET', hint: '증거 파일에 secret 으로 보이는 내용이 있거나 검사를 끝내지 못해 push 하지 않았다. findings 의 파일에서 값을 지우거나 파일을 빼고 다시 실행한다' };
+    }
+    const unscanned = (secrets.scanner.notScanned ?? []).filter((file) => !isEvidenceImage(tmp, file));
+    return unscanned.length > 0
+      ? { holdCode: 'UNSCANNED_FILE', hint: '내용을 검사하지 못한 이미지 아닌 파일이 있어 push 하지 않았다. unscanned 의 파일을 텍스트로 바꾸거나 증거에서 빼고 다시 실행한다', unscanned }
+      : null;
+  };
+
   try {
+    const parent = push ? git(['rev-parse', 'HEAD'], { cwd: tmp }).out : null;
     if (!commitEvidence()) result.noChange = true;
 
     if (push) {
-      const secrets = redact(secretCheck(tmp, `origin/${base}`));
-      const unscanned = (secrets.scanner.notScanned ?? []).filter((file) => !isEvidenceImage(tmp, file));
-      const hold = !secrets.scanner.ran || secrets.findings.length > 0
-        ? { holdCode: 'SUSPECTED_SECRET', hint: '증거 파일에 secret 으로 보이는 내용이 있거나 검사를 끝내지 못해 push 하지 않았다. findings 의 파일에서 값을 지우거나 파일을 빼고 다시 실행한다' }
-        : unscanned.length > 0
-          ? { holdCode: 'UNSCANNED_FILE', hint: '내용을 검사하지 못한 이미지 아닌 파일이 있어 push 하지 않았다. unscanned 의 파일을 텍스트로 바꾸거나 증거에서 빼고 다시 실행한다', unscanned }
-          : null;
-      if (hold) {
-        cleanup();
-        return { ...result, held: true, ...hold, secrets };
-      }
-      result.secrets = secrets;
+      const hold = checkEvidence(parent);
+      if (hold) return { ...result, held: true, ...hold };
       const p = pushTracked(tmp, 'origin', { ref: `refs/heads/${base}`, src: 'HEAD' });
       if (p.code === 0) {
         result.mirrorRef = base;
@@ -1194,6 +1202,8 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
           if (co.code !== 0) throw new Error(`${evidenceBranch} 위로 옮기지 못했다: ${co.err}`);
           if (commitEvidence()) delete result.noChange;
           else result.noChange = true;
+          const fallbackHold = checkEvidence(expected);
+          if (fallbackHold) return { ...result, held: true, ...fallbackHold };
         }
         const p2 = leasePush(tmp, evidenceBranch, expected);
         if (p2.code !== 0) {
@@ -1205,7 +1215,6 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
         result.baseRejectReason = p.err;
         if (p2.trackingError) result.trackingError = p2.trackingError;
       }
-      cleanup();
     } else {
       result.mirrorRef = `${tmpBranch} (local only)`;
       result.localWorktree = tmp;
@@ -1214,6 +1223,8 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
   } catch (e) {
     cleanup();
     fail(e.message);
+  } finally {
+    if (push) cleanup();
   }
 
   return result;
