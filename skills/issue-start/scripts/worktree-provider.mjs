@@ -665,7 +665,49 @@ function isolatedEnvironment(env) {
   };
 }
 
-function runWorktrunk({ command, env, timeout }, args, cwd) {
+/** 저장소 설정의 `worktrunk.*` 값. 키마다 값 배열이다. 읽지 못하면 null 이다. */
+function readWorktrunkRepoConfig(cwd) {
+  const r = git(['config', '--local', '--null', '--get-regexp', '^worktrunk\\.'], { cwd });
+  if (r.code !== 0 && r.code !== 1) return null;
+  const values = new Map();
+  for (const entry of r.out.split('\0').filter(Boolean)) {
+    const at = entry.indexOf('\n');
+    const key = at < 0 ? entry : entry.slice(0, at);
+    values.set(key, [...(values.get(key) ?? []), at < 0 ? 'true' : entry.slice(at + 1)]);
+  }
+  return values;
+}
+
+/** 실행 전과 달라진 키만 그때 값으로 되돌린다. */
+function restoreWorktrunkRepoConfig(cwd, before) {
+  const after = readWorktrunkRepoConfig(cwd);
+  if (!after) return false;
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    const was = before.get(key) ?? [];
+    if (JSON.stringify(was) === JSON.stringify(after.get(key) ?? [])) continue;
+    const unset = git(['config', '--local', '--unset-all', key], { cwd });
+    if (unset.code !== 0 && unset.code !== 5) return false;
+    for (const value of was) if (git(['config', '--local', '--add', key, value], { cwd }).code !== 0) return false;
+  }
+  return true;
+}
+
+/**
+ * wt 는 옵션과 무관하게 저장소 설정에 자기 상태를 쓴다(v0.83.0 실측: switch 는 worktrunk.history·history-path·hints.*,
+ * list 는 worktrunk.default-branch). 사용자의 `wt switch -` 대상과 기본 브랜치 판정이 바뀌므로 실행 전 값으로 되돌린다(14.5).
+ * 생성·제거는 git-admin lock 안에서 부르므로 이 되돌림도 다른 SAMSARA 프로세스와 겹치지 않는다.
+ */
+function runWorktrunk(ctx, args, cwd) {
+  const userConfig = readWorktrunkRepoConfig(cwd);
+  if (!userConfig) return { errorCode: 'PROVIDER_ENV_UNPREDICTABLE', detail: `${cwd} 의 저장소 설정을 읽지 못했다` };
+  const result = spawnWorktrunk(ctx, args, cwd);
+  if (!restoreWorktrunkRepoConfig(cwd, userConfig)) {
+    return { errorCode: 'PROVIDER_ENV_UNPREDICTABLE', detail: `wt ${args[0]} 가 바꾼 ${cwd} 의 worktrunk.* 설정을 되돌리지 못했다` };
+  }
+  return result;
+}
+
+function spawnWorktrunk({ command, env, timeout }, args, cwd) {
   let isolation;
   try {
     isolation = isolatedEnvironment(env);

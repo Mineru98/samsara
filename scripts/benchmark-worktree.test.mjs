@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { MIN_SAMPLES, median, p95, verdict } from './benchmark-worktree.mjs';
+
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'benchmark-worktree.mjs');
+const PATH_WITHOUT_WT = (process.env.PATH ?? '').split(path.delimiter)
+  .filter((dir) => dir && !existsSync(path.join(dir, 'wt'))).join(path.delimiter);
+
+test('wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run 이며 29.5 조건과 median·p95·실패율을 남긴다', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bench-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const out = path.join(dir, 'result.json');
+  const env = { ...process.env, PATH: PATH_WITHOUT_WT };
+  delete env.SAMSARA_TEST_WT;
+  const r = spawnSync(process.execPath, [SCRIPT, '--samples', '2', '--width', '3', '--files', '40', '--deps-files', '5', '--deps-kb', '4', '--out', out], {
+    env, encoding: 'utf8', timeout: 240_000,
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const result = JSON.parse(readFileSync(out, 'utf8'));
+
+  const c = result.conditions;
+  for (const key of ['repository', 'workloadCommitSha', 'samsaraCommitSha', 'hardware', 'operatingSystem', 'filesystem', 'gitVersion', 'cacheCondition', 'workload']) {
+    assert.ok(c[key], `조건 ${key}`);
+  }
+  assert.equal(c.worktrunk.status, 'not-run');
+  assert.equal(c.concurrentAgentCount, 3);
+  assert.equal(c.sampleCount, 2);
+
+  const expected = ['create', 'discover-1', 'remove', 'raw-add', 'parallel-create', 'parallel-create-process', 'discover-4', 'parallel-remove',
+    'env-setup-cold', 'env-setup-warm', 'preflight-clean', 'preflight-conflict', 'recovery'];
+  assert.deepEqual(Object.keys(result.metrics).sort(), [...expected].sort());
+  for (const metric of expected) {
+    const { native, worktrunk } = result.metrics[metric];
+    assert.equal(worktrunk.status, 'not-run', metric);
+    assert.equal(native.failureRate, 0, `${metric}: ${native.failures.join(' | ')}`);
+    assert.ok(native.medianMs > 0 && native.p95Ms >= native.medianMs, metric);
+    assert.equal(result.verdicts[metric].verdict, 'not-run', metric);
+  }
+  assert.equal(result.metrics['parallel-create'].native.attempts, 2, '라운드마다 병렬 생성 하나');
+  assert.equal(result.metrics['parallel-create-process'].native.attempts, 6, '라운드마다 서로 다른 이슈 3개');
+  assert.ok(result.cacheStorage.native.allocated > 0, '복사한 cache 의 저장 공간');
+
+  assert.match(r.stdout, /\| Worktrunk Version \| not-run/);
+  assert.match(r.stdout, /\| 성공\/시도 \| 실패율 \| median \| p95 \|/);
+});
+
+test('판정은 표본이 모자라면 개선율을 내지 않고, p95 가 상대 median 보다 작을 때만 빠르다고 본다', () => {
+  const m = (medianMs, p95Ms, { n = MIN_SAMPLES, failureRate = 0 } = {}) => ({ status: 'measured', n, medianMs, p95Ms, failureRate });
+  assert.deepEqual(verdict(m(100, 110, { n: MIN_SAMPLES - 1 }), m(50, 55)), { verdict: 'insufficient-samples', ratio: null });
+  assert.deepEqual(verdict(m(100, 110), { status: 'not-run' }), { verdict: 'not-run', ratio: null });
+  assert.equal(verdict(m(100, 110), m(150, 160)).verdict, 'native-faster');
+  assert.equal(verdict(m(100, 110), m(150, 160)).ratio, 1.5);
+  assert.equal(verdict(m(100, 110), m(60, 90)).verdict, 'worktrunk-faster');
+  assert.equal(verdict(m(100, 130), m(120, 140)).verdict, 'no-clear-difference');
+  assert.equal(verdict(m(100, 110), m(50, 55, { failureRate: 0.1 })).verdict, 'native-fewer-failures');
+});
+
+test('median 과 nearest-rank p95', () => {
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+  assert.equal(p95(Array.from({ length: 20 }, (_, i) => i + 1)), 19);
+  assert.equal(p95([5]), 5);
+  assert.equal(median([]), null);
+});
