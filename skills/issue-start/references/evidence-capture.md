@@ -151,6 +151,10 @@ AskUserQuestion 으로 묻고, 사용자가 승인하면 출력의 `forcePushCom
 
 `evidence-mirror` 는 임시 detached 워크트리에서 기본 브랜치 사본을 만들고 증거만 담은 커밋을 얹는다. **현재 워크트리는 건드리지 않는다.**
 
+`branch-push` 는 기본 브랜치에서 부르면 push 하지 않고 exit 1(`errorCode: BASE_BRANCH`)로 끝난다. 이슈 워크트리의 작업 브랜치에서 다시 실행한다. 성공 출력의 `remoteShaBefore` 는 push 전, `remoteShaAfter` 는 push 뒤 원격 head 다.
+
+`evidence-mirror --push` 는 push 전에 미러 커밋을 commit-check 와 같은 규칙으로 검사한다. secret 으로 보이는 내용이나 민감 파일명이 있거나 검사를 끝내지 못하면 push 하지 않고 exit 3(`holdCode: SUSPECTED_SECRET`)으로 끝난다. `secrets.findings` 의 파일에서 값을 지우거나 파일을 증거에서 뺀 뒤 다시 실행한다. 검사를 건너뛰는 옵션은 없다.
+
 출력을 확인한다.
 
 ```json

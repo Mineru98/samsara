@@ -159,7 +159,9 @@ flowchart TD
 
     F -- 아니오 --> G[누락·변경 증거와 comment.md 보강]
     G --> H[증거 커밋 + 브랜치 push]
-    H --> I[evidence mirror --push]
+    H --> I0{mirror --push: 미러 커밋 secret 검사}
+    I0 -- 검출 · 검사 실패 --> I3[push 안 함 · exit 3 SUSPECTED_SECRET · 증거에서 지우고 다시] --> I0
+    I0 -- 통과 --> I[기본 브랜치에 증거 커밋 push]
     I --> I1[sync-base: 메인 체크아웃 최신화]
     I1 -- 막힘 --> I2[AskUserQuestion: 어떻게 받아올지] --> J
     I1 -- 성공 --> J[gh issue comment 갱신]

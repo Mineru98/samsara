@@ -1088,10 +1088,14 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
  * (이 경우 이미지 URL 기준이 base 가 아니므로 호출부가 코멘트에 그 사실을 남겨야 한다).
  * 폴백 브랜치가 이미 있으면 그 위에 커밋을 쌓아 이전 증거 커밋을 지우지 않는다(#212).
  * push 는 ls-remote 로 직접 읽은 원격 SHA 를 명시한 lease 라서, 그 사이 원격이 바뀌면 덮어쓰지 않는다.
+ * push 전에 미러 커밋을 secretCheck(commit-check 의 scanMirror)로 검사한다. 검출이 있거나 scanner 가 돌지
+ * 못했으면 push 하지 않고 held(SUSPECTED_SECRET)를 돌려준다. issue-common 은 commit-check 사본이 없는
+ * 스킬에도 실리므로 검사 함수를 호출부가 넘긴다.
  */
-export function mirrorEvidence({ root, key, issue, push = false, base: explicitBase, extraFiles = [] }) {
+export function mirrorEvidence({ root, key, issue, push = false, base: explicitBase, extraFiles = [], secretCheck }) {
   const files = [...new Set([...listEvidence(root, key), ...extraFiles])];
   if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  if (push && typeof secretCheck !== 'function') fail('증거 미러 push 에는 secret 검사(secretCheck)가 필요합니다.');
 
   const base = detectBase(root, 'origin', explicitBase);
   const tmp = path.join(os.tmpdir(), `issue-mirror-${key}-${process.pid}`);
@@ -1143,6 +1147,18 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
     if (!commitEvidence()) result.noChange = true;
 
     if (push) {
+      const secrets = redact(secretCheck(tmp, `origin/${base}`));
+      if (!secrets.scanner.ran || secrets.findings.length > 0) {
+        cleanup();
+        return {
+          ...result,
+          held: true,
+          holdCode: 'SUSPECTED_SECRET',
+          hint: '증거 파일에 secret 으로 보이는 내용이 있거나 검사를 끝내지 못해 push 하지 않았다. findings 의 파일에서 값을 지우거나 파일을 빼고 다시 실행한다',
+          secrets,
+        };
+      }
+      result.secrets = secrets;
       const p = pushTracked(tmp, 'origin', { ref: `refs/heads/${base}`, src: 'HEAD' });
       if (p.code === 0) {
         result.mirrorRef = base;

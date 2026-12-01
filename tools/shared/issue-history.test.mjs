@@ -11,6 +11,7 @@ import {
 
 const COMMON_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-common.mjs')).href;
 const HISTORY_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-history.mjs')).href;
+const CHECK_URL = pathToFileURL(path.join(import.meta.dirname, 'commit-check.mjs')).href;
 const BRANCH = 'feat/7-x';
 
 function fixture(t) {
@@ -80,13 +81,34 @@ test('branch push 는 새 브랜치와 추가 커밋을 force 없이 올리고 u
   const f = fixture(t);
   const first = pushBranch(f.repo);
   assert.equal(first.pushed, true, first.error);
+  assert.equal(first.remoteShaBefore, null);
+  assert.equal(first.remoteShaAfter, f.impl);
   assert.equal(f.remoteHead(), f.impl);
   assert.equal(f.git(f.repo, 'rev-parse', '--abbrev-ref', '@{u}'), `origin/${BRANCH}`);
 
   const next = f.commit(f.repo, 'b.js', '1\n', 'next');
   const second = pushBranch(f.repo);
   assert.equal(second.pushed, true, second.error);
+  assert.equal(second.remoteShaBefore, f.impl);
+  assert.equal(second.remoteShaAfter, next);
   assert.equal(f.remoteHead(), next);
+});
+
+test('기본 브랜치에서는 branch push 하지 않고 CLI 가 0 아닌 exit 로 끝난다', (t) => {
+  const f = fixture(t);
+  f.git(f.repo, 'checkout', '-q', 'main');
+  f.commit(f.repo, 'local.js', '1\n', 'local on main');
+  const result = pushBranch(f.repo, { base: 'main' });
+  assert.equal(result.pushed, false);
+  assert.equal(result.errorCode, 'BASE_BRANCH');
+  assert.equal(f.remoteHead('main'), f.base, 'remote untouched');
+
+  const cli = spawnSync(process.execPath, [
+    '--input-type=module', '-e', `import(${JSON.stringify(HISTORY_URL)}).then((m) => m.runBranchPushCli(process.cwd(), { base: 'main' }))`,
+  ], { cwd: f.repo, env: f.env, encoding: 'utf8' });
+  assert.equal(cli.status, 1, cli.stderr);
+  assert.equal(JSON.parse(cli.stdout).errorCode, 'BASE_BRANCH');
+  assert.equal(f.remoteHead('main'), f.base, 'remote untouched');
 });
 
 test('T31: amend 뒤 branch push 는 held 로 멈추고 원격 history 를 바꾸지 않는다', (t) => {
@@ -164,10 +186,10 @@ test('lease push 는 직접 확인한 원격 SHA 와 다르면 덮어쓰지 않�
   assert.equal(f.remoteHead(), amended);
 });
 
-function mirror(f, file) {
-  f.write(f.repo, `.issue/7/evidence/after/${file}`, `${file}\n`);
-  const code = `import(${JSON.stringify(COMMON_URL)}).then((m) => {
-    const r = m.mirrorEvidence({ root: process.cwd(), key: '7', issue: '7', push: true, base: 'main' });
+function mirror(f, file, content = `${file}\n`) {
+  f.write(f.repo, `.issue/7/evidence/after/${file}`, content);
+  const code = `Promise.all([import(${JSON.stringify(COMMON_URL)}), import(${JSON.stringify(CHECK_URL)})]).then(([m, c]) => {
+    const r = m.mirrorEvidence({ root: process.cwd(), key: '7', issue: '7', push: true, base: 'main', secretCheck: c.scanMirror });
     console.log(JSON.stringify(r));
   })`;
   const trace = path.join(f.tmp, `trace-${file}.log`);
@@ -211,6 +233,35 @@ test('증거 브랜치 폴백은 기대 SHA lease 로 push 하고 이전 증거 
   for (const file of ['one.txt', 'two.txt']) {
     assert.equal(f.git(f.tmp, '--git-dir', f.remote, 'show', `${secondHead}:.issue/7/evidence/after/${file}`), file);
   }
+});
+
+test('증거 미러는 secret 이 든 증거를 push 하지 않고 SUSPECTED_SECRET 로 보류한다', (t) => {
+  const cases = [
+    ['env-dump.txt', `GH_TOKEN=ghp_${'a'.repeat(36)}\n`, 'github-token'],
+    ['private.pem', 'not a key\n', 'sensitive-file'],
+  ];
+  for (const [file, content, rule] of cases) {
+    const f = fixture(t);
+    const r = mirror(f, file, content);
+    assert.equal(r.held, true, file);
+    assert.equal(r.holdCode, 'SUSPECTED_SECRET', file);
+    assert.equal(r.pushed, false, file);
+    assert.deepEqual(r.secrets.findings.map((x) => [x.path, x.rule]), [[`.issue/7/evidence/after/${file}`, rule]]);
+    assert.deepEqual(r.pushes, [], `${file}: push not attempted`);
+    assert.equal(f.remoteHead('main'), f.base, `${file}: remote untouched`);
+    assert.equal(f.remoteHead('evidence/issue-7'), null, `${file}: no fallback branch`);
+  }
+});
+
+test('증거 미러 push 는 secret 검사 없이 부르면 실패한다', (t) => {
+  const f = fixture(t);
+  f.write(f.repo, '.issue/7/evidence/after/one.txt', 'one\n');
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(COMMON_URL)}).then((m) => {
+    m.mirrorEvidence({ root: process.cwd(), key: '7', issue: '7', push: true, base: 'main' });
+  })`], { cwd: f.repo, env: f.env, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /secretCheck/);
+  assert.equal(f.remoteHead('main'), f.base);
 });
 
 test('#213 변경 유형별 무효화 표는 설계 17.3 대로 다시 검증할 상태를 낸다', () => {

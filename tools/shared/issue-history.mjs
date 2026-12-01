@@ -272,10 +272,19 @@ function prePushHook(cwd, remote, url, { ref, src, sha, lease }) {
 /**
  * 현재 브랜치를 force 없이 push 한다. 원격 head 가 로컬 HEAD 의 조상이 아니면 push 하지 않고 held 를 돌려준다.
  * 조상 확인 뒤 원격이 바뀌어도 force 가 아니므로 git 이 non-fast-forward 로 거부한다.
+ * 기본 브랜치(base)에서는 push 하지 않는다. 성공 결과는 push 전후 원격 head 를 remoteShaBefore·remoteShaAfter 로 나눠 보인다.
  */
-export function pushBranch(cwd, { remote = 'origin' } = {}) {
+export function pushBranch(cwd, { remote = 'origin', base } = {}) {
   const branch = git(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD']).out;
   if (!branch) return { pushed: false, error: 'HEAD 가 브랜치가 아니다(detached). 브랜치에서 실행한다' };
+  if (base && branch === base) {
+    return {
+      pushed: false,
+      branch,
+      errorCode: 'BASE_BRANCH',
+      error: `기본 브랜치 ${base} 에서는 branch-push 하지 않는다. 이슈 워크트리의 작업 브랜치에서 실행한다`,
+    };
+  }
   const localSha = git(cwd, ['rev-parse', 'HEAD']).out;
   const remoteSha = remoteBranchHead(cwd, branch, remote);
   if (remoteSha && remoteSha !== localSha) {
@@ -313,24 +322,26 @@ export function pushBranch(cwd, { remote = 'origin' } = {}) {
   const p = pushTracked(cwd, remote, { ref, src: ref });
   if (p.code !== 0) return { pushed: false, branch, localSha, remoteSha, error: p.err || p.out };
   const tracked = p.trackingError ? { trackingError: p.trackingError } : {};
+  // non-force push 가 성공했으므로 원격 ref 는 방금 올린 localSha 다.
+  const pushed = { pushed: true, branch, localSha, remoteShaBefore: remoteSha, remoteShaAfter: localSha };
   // `push -u` 가 하던 upstream 기록이다. .git/config 쓰기라 lock 안에서 한다.
   try {
     const failed = withLocks([{ scope: 'git-admin' }], () => [
       git(cwd, ['config', `branch.${branch}.remote`, remote]),
       git(cwd, ['config', `branch.${branch}.merge`, ref]),
     ].find((r) => r.code !== 0), { cwd, operation: 'branch-push upstream' });
-    if (failed) return { pushed: true, branch, localSha, remoteSha, ...tracked, upstreamError: redact(failed.err || failed.out) };
+    if (failed) return { ...pushed, ...tracked, upstreamError: redact(failed.err || failed.out) };
   } catch (error) {
-    return { pushed: true, branch, localSha, remoteSha, ...tracked, upstreamError: redact(error.message) };
+    return { ...pushed, ...tracked, upstreamError: redact(error.message) };
   }
-  return { pushed: true, branch, localSha, remoteSha, ...tracked };
+  return { ...pushed, ...tracked };
 }
 
 /** `branch-push` 하위 명령. held 는 phase 와 같은 exit 3, push 실패는 exit 1 이다. */
-export function runBranchPushCli(cwd) {
+export function runBranchPushCli(cwd, { base } = {}) {
   let result;
   try {
-    result = pushBranch(cwd);
+    result = pushBranch(cwd, { base });
   } catch (error) {
     result = { pushed: false, error: error.message };
   }

@@ -57,7 +57,7 @@ import {
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
-import { runCommitCheckCli } from './commit-check.mjs';
+import { runCommitCheckCli, scanMirror } from './commit-check.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
 import { withLocks } from './issue-lock.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
@@ -273,8 +273,9 @@ function cmdCommit(args) {
 function cmdMirror(args) {
   const root = repoRoot();
   const { key, issue } = evidenceKey(args, currentBranch());
-  const result = mirrorEvidence({ root, key, issue, push: Boolean(args.push), base: args.base });
+  const result = mirrorEvidence({ root, key, issue, push: Boolean(args.push), base: args.base, secretCheck: scanMirror });
   console.log(JSON.stringify(result, null, 2));
+  if (result.held) process.exit(3);
 }
 
 function cmdUrls(args) {
@@ -812,7 +813,7 @@ reportSettingsError(() => {
     case 'pr-body-check': cmdPrBodyCheck(args); break;
     case 'ontology-guard': cmdOntologyGuard(args); break;
     case 'commit-check': cmdCommitCheck(args); break;
-    case 'branch-push': runBranchPushCli(repoRoot()); break;
+    case 'branch-push': runBranchPushCli(repoRoot(), { base: detectBase(repoRoot(), 'origin', args.base) }); break;
     case 'sync-base': cmdSyncBase(args); break;
     case 'status': cmdStatus(args); break;
     case 'pure-tree': cmdPureTree(args); break;

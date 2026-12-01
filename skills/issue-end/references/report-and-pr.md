@@ -98,6 +98,7 @@ node <skill>/scripts/issue-end.mjs mirror --issue 59 --push
 ```
 
 `branch-push` 가 exit 3(`REMOTE_HISTORY_REWRITE`)이면 push 하지 않았다. 처리는 issue-start `references/evidence-capture.md` 5절과 같다.
+기본 브랜치에서 부른 `branch-push`(exit 1 `BASE_BRANCH`)와 secret 이 든 증거의 `mirror --push`(exit 3 `SUSPECTED_SECRET`)도 push 하지 않는다. 처리는 같은 문서 5절의 설명을 따른다.
 스스로 force push 하지 않고 AskUserQuestion 으로 묻는다. 승인되면 출력의 `forcePushCommand` 를 실행하고 `revalidate` 의 상태를 다시 검증한다.
 
 ### 언제 다시 미러하는가

@@ -473,6 +473,11 @@ export function scanSecrets(root, { source, base, scanner = 'auto', changes }) {
   };
 }
 
+/** 증거 미러 커밋(`<base>...HEAD`)을 commit-check 와 같은 규칙으로 검사한다. */
+export function scanMirror(cwd, base) {
+  return scanSecrets(cwd, { source: 'range', base, changes: listChanges(cwd, 'range', base) });
+}
+
 /* -------------------------------------------------------------- 보고 */
 
 /**

@@ -192,7 +192,9 @@ flowchart TD
     V -- 통과 또는 건너뜀 --> O[after 캡처 · 바운딩 박스 포함]
 
     O --> P[증거 커밋 + 브랜치 push]
-    P --> Q[evidence-mirror --push: 기본 브랜치에 증거 커밋]
+    P --> Q0{evidence-mirror --push: 미러 커밋 secret 검사}
+    Q0 -- 검출 · 검사 실패 --> Q1[push 안 함 · exit 3 SUSPECTED_SECRET · 증거에서 지우고 다시] --> Q0
+    Q0 -- 통과 --> Q[기본 브랜치에 증거 커밋 push]
     Q --> R{비공개 저장소?}
     R -- 아니오 --> R1[evidence-urls: 미러 기준 raw URL]
     R -- 예 --> R3[evidence-urls: gh-attach 자동 업로드 시도]
@@ -523,6 +525,8 @@ node <skill>/scripts/issue-start.mjs report-check {issue_number} \
 
 **`report-check` 가 실패하면(exit ≠ 0) 게시하지 않는다.** 두 명령을 `&&` 로 묶어 실패가 게시로 새지 않게 한다.
 `branch-push` 가 exit 3 이면 원격 history 를 다시 써야 하는 상태라 push 하지 않았다. 직접 force push 하지 말고 `references/evidence-capture.md` 의 5절을 따른다.
+`branch-push` 는 기본 브랜치에서 부르면 push 하지 않고 exit 1(`errorCode: BASE_BRANCH`)로 끝난다. 이슈 워크트리의 작업 브랜치에서 다시 실행한다. 성공 출력의 `remoteShaBefore` 는 push 전, `remoteShaAfter` 는 push 뒤 원격 head 다.
+`evidence-mirror --push` 는 push 전에 미러 커밋을 commit-check 와 같은 규칙으로 검사한다. secret 으로 보이는 내용이나 민감 파일명이 있거나 검사를 끝내지 못하면 push 하지 않고 exit 3(`holdCode: SUSPECTED_SECRET`)으로 끝난다. `secrets.findings` 의 파일에서 값을 지우거나 파일을 증거에서 뺀 뒤 다시 실행한다. 검사를 건너뛰는 옵션은 없다.
 exit 5 면 `errors` 대로 `comment.md` 를 고쳐 다시 검사하고, exit 6 이면 아래 수동 업로드 절차를 따른다.
 
 `evidence-urls` 의 `renderMode` 가 `auto-upload` 면(= `isPrivate: true` 이고 gh-attach 가 전부 성공)
