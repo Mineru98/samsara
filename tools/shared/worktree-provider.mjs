@@ -695,7 +695,8 @@ function restoreWorktrunkRepoConfig(cwd, before) {
 /**
  * wt 는 옵션과 무관하게 저장소 설정에 자기 상태를 쓴다(v0.83.0 실측: switch 는 worktrunk.history·history-path·hints.*,
  * list 는 worktrunk.default-branch). 사용자의 `wt switch -` 대상과 기본 브랜치 판정이 바뀌므로 실행 전 값으로 되돌린다(14.5).
- * 생성·제거는 git-admin lock 안에서 부르므로 이 되돌림도 다른 SAMSARA 프로세스와 겹치지 않는다.
+ * 생성·제거는 git-admin lock 안에서 부르므로 이 되돌림이 다른 SAMSARA 생성·제거와 겹치지 않는다.
+ * list 는 lock 밖이라 동시에 돈 생성의 쓰기를 옛 값으로 덮을 수 있다. 제품 코드의 조회는 native 로 하므로 Worktrunk list 를 부르지 않는다.
  */
 function runWorktrunk(ctx, args, cwd) {
   const userConfig = readWorktrunkRepoConfig(cwd);

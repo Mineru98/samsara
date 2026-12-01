@@ -27,7 +27,7 @@ node scripts/benchmark-worktree.mjs [--wt <wt 실행 파일>] [--samples 10] [--
 - 표본마다 실제로 그 provider 가 실행했는지 확인한다. `issue-start` 의 `PROVIDER=` 출력과 `cleanup` JSON 의 `provider` 가 기대와 다르면 실패로 센다.
 - 조회는 `provider.list()` 를 같은 프로세스에서 부른 시간이다. 프로세스 기동 비용이 없고, 자원 사용량 열은 비어 있다.
 - 자원 사용량은 GNU time 이 잰 프로세스 트리의 user+sys CPU 와 최대 RSS 다. 병렬 항목은 wall time 만 잰다.
-- 판정 규칙은 측정 전에 정했다. 표본이 10개 미만이면 `insufficient-samples` 로 개선율을 내지 않는다. 실패율이 다르면 실패가 적은 쪽으로 본다. 한쪽 p95 가 다른 쪽 median 보다 작을 때만 빠르다고 본다. 비율은 worktrunk median ÷ native median 이다.
+- 판정 규칙은 측정 전에 정했다. 시도가 10회 미만이면 `insufficient-samples` 로 판정하지 않는다. 실패율이 다르면 실패가 적은 쪽으로 본다. 시간은 성공 표본이 양쪽 10개 이상일 때만 비교하고, 한쪽 p95 가 다른 쪽 median 보다 작을 때만 빠르다고 본다. 비율은 worktrunk median ÷ native median 이다. 리뷰 뒤 실패율을 성공 표본 수보다 먼저 보도록 순서를 고쳤다(`scripts/benchmark-worktree.mjs` `verdict`). 공개용 2회는 모든 항목의 실패율이 0 이라 판정이 같다. 저장한 원본에 고친 규칙을 다시 적용해 확인했다(`.issue/218/evidence/after/verdict-recheck.txt`).
 
 ## 측정 조건 (설계 29.5)
 
@@ -134,7 +134,7 @@ reflink unsupported. copy-on-write 가 없어 cache 를 복사하는 워크트�
 
 이 표가 결과를 설명한다.
 
-- 조회가 20배 넘게 느린 것은 `wt list` 가 git 을 22번 띄우고, SAMSARA 가 호출마다 격리용 빈 설정 파일을 만들기 때문이다. native 는 git 한 번이다.
+- 조회가 20배 넘게 느린 것은 `wt list` 가 git 을 22번 띄우고, SAMSARA 가 호출마다 격리용 빈 설정 파일을 만들고 `worktrunk.*` 설정을 앞뒤로 읽어 되돌리기(git 2회 이상) 때문이다. native 는 git 한 번이다.
 - 생성에서 native 와 Worktrunk 의 차이(1회차 51 ms, 2회차 57 ms)는 provider 명령 단독 차이(22 ms, 4 ms)보다 크다. 나머지는 이번에 넣은 설정 복원(아래 결함)이 wt 호출마다 더하는 git 설정 읽기 2회와 바뀐 키 되돌리기로 본다(추정). 복원을 넣기 전 첫 측정(`.issue/218/evidence/after/pre-fix-run.json`, 부하가 더 높았던 때)에서는 생성 차이가 26 ms 였다. 생성 전체 240 ms 중 provider 명령은 약 67 ms 다. 나머지 약 170 ms 는 node 기동(23 ms), 받아오기, lock, Journal, postcondition, 이슈 메타데이터 복사로 두 provider 가 같다. 그래서 provider 명령이 0 ms 가 되더라도 생성은 약 1.4배 이상 빨라질 수 없다(계산).
 - 병렬 생성 10개의 wall time(약 1.23 s)이 단일 생성(약 0.24 s)의 10배가 아니라 5배인 것은 각 프로세스가 대부분의 단계를 동시에 하고, Git 공용 디렉터리를 바꾸는 구간만 `git-admin` lock 으로 줄을 서기 때문이다(11 ADR Lock 계약). 프로세스 하나의 median(743 ms)이 단일 생성의 3배인 것이 그 대기다.
 - 병렬 정리에서 차이가 커지는 것(×1.65~1.71)도 같은 이유다. `wt remove` 의 git 22회가 lock 안에서 실행되어 직렬 구간이 길어진다. 10개면 차이가 약 0.7 s 쌓인다. 단일 제거는 전체 약 520 ms 중 provider 몫이 작아 회차마다 판정이 갈렸다.

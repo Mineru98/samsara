@@ -340,8 +340,9 @@ async function rawProviderCommand(f, rec, wt) {
   }
   const ms = performance.now() - t0;
   rec.add('raw-add', f.provider, r.status === 0 && existsSync(target) ? { ok: true, ms, resources: null } : { ok: false, ms, reason: firstLine(r.stderr) });
-  f.g('worktree', 'remove', '--force', target);
-  f.g('branch', '-D', branch);
+  sh(REAL_GIT, ['worktree', 'remove', '--force', target], { cwd: f.repo, env: f.env });
+  sh(REAL_GIT, ['worktree', 'prune'], { cwd: f.repo, env: f.env });
+  sh(REAL_GIT, ['branch', '-D', branch], { cwd: f.repo, env: f.env });
 }
 
 async function parallelRound(f, rec, width, disk) {
@@ -482,15 +483,16 @@ export function summarize(samples) {
 }
 
 /**
- * 측정 전에 정한 판정 규칙. 표본이 MIN_SAMPLES 미만이면 개선율을 내지 않는다.
- * 한쪽의 p95 가 다른 쪽 median 보다 작을 때만 차이가 있다고 본다. 실패율이 다르면 실패가 적은 쪽을 먼저 본다.
+ * 측정 전에 정한 판정 규칙. 시도가 MIN_SAMPLES 미만이면 판정하지 않는다. 실패율이 다르면 실패가 적은 쪽을 먼저 본다.
+ * 시간은 성공 표본이 양쪽 모두 MIN_SAMPLES 이상일 때만 비교하고, 한쪽의 p95 가 다른 쪽 median 보다 작을 때만 차이가 있다고 본다.
  */
 export function verdict(native, worktrunk) {
   if (native?.status !== 'measured' || worktrunk?.status !== 'measured') return { verdict: 'not-run', ratio: null };
-  if (native.n < MIN_SAMPLES || worktrunk.n < MIN_SAMPLES) return { verdict: 'insufficient-samples', ratio: null };
+  if (native.attempts < MIN_SAMPLES || worktrunk.attempts < MIN_SAMPLES) return { verdict: 'insufficient-samples', ratio: null };
   if (native.failureRate !== worktrunk.failureRate) {
     return { verdict: native.failureRate < worktrunk.failureRate ? 'native-fewer-failures' : 'worktrunk-fewer-failures', ratio: null };
   }
+  if (native.n < MIN_SAMPLES || worktrunk.n < MIN_SAMPLES) return { verdict: 'insufficient-samples', ratio: null };
   const ratio = worktrunk.medianMs / native.medianMs;
   if (native.p95Ms < worktrunk.medianMs) return { verdict: 'native-faster', ratio };
   if (worktrunk.p95Ms < native.medianMs) return { verdict: 'worktrunk-faster', ratio };
@@ -591,7 +593,7 @@ export function renderReport(result) {
     }
   }
 
-  lines.push('', '### 판정', '', `규칙: 표본 ${c.minSamplesForVerdict}개 미만이면 insufficient-samples. 실패율이 다르면 실패가 적은 쪽. 한쪽 p95 < 다른 쪽 median 일 때만 빠르다고 본다. 비율은 worktrunk median ÷ native median.`, '', '| 항목 | native median | worktrunk median | 판정 | 비율 |', '| --- | --- | --- | --- | --- |');
+  lines.push('', '### 판정', '', `규칙: 시도 ${c.minSamplesForVerdict}회 미만이면 insufficient-samples. 실패율이 다르면 실패가 적은 쪽. 성공 표본이 양쪽 ${c.minSamplesForVerdict}개 이상일 때만 시간을 비교하고, 한쪽 p95 < 다른 쪽 median 일 때만 빠르다고 본다. 비율은 worktrunk median ÷ native median.`, '', '| 항목 | native median | worktrunk median | 판정 | 비율 |', '| --- | --- | --- | --- | --- |');
   for (const [metric, v] of Object.entries(result.verdicts)) {
     const m = result.metrics[metric];
     lines.push(`| ${labelOf(metric)} | ${fmtMs(m.native.medianMs)} | ${m.worktrunk.status === 'measured' ? fmtMs(m.worktrunk.medianMs) : 'not-run'} | ${v.verdict} | ${v.ratio == null ? '-' : `×${v.ratio.toFixed(2)}`} |`);

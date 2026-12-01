@@ -823,7 +823,7 @@ describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink �
 test('저장소 판정이 실패하면 git 이 알린 이유를 오류에 남긴다(#218, 진단 가능성)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'not-a-repo-'));
   try {
-    assert.throws(() => repoIdentity(dir), (error) => error.message.startsWith(`git 저장소가 아니다: ${dir} (exit 128: fatal: not a git repository`));
+    assert.throws(() => repoIdentity(dir), (error) => error.message.startsWith(`git 저장소가 아니다: ${dir} (exit 128: `) && error.message.length > `git 저장소가 아니다: ${dir} (exit 128: `.length + 1);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

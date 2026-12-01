@@ -50,15 +50,19 @@ test('wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run �
   assert.match(r.stdout, /\| 성공\/시도 \| 실패율 \| median \| p95 \|/);
 });
 
-test('판정은 표본이 모자라면 개선율을 내지 않고, p95 가 상대 median 보다 작을 때만 빠르다고 본다', () => {
-  const m = (medianMs, p95Ms, { n = MIN_SAMPLES, failureRate = 0 } = {}) => ({ status: 'measured', n, medianMs, p95Ms, failureRate });
-  assert.deepEqual(verdict(m(100, 110, { n: MIN_SAMPLES - 1 }), m(50, 55)), { verdict: 'insufficient-samples', ratio: null });
+test('판정은 시도가 모자라면 내지 않고, 실패율을 먼저 보고, p95 가 상대 median 보다 작을 때만 빠르다고 본다', () => {
+  const m = (medianMs, p95Ms, { attempts = MIN_SAMPLES, failed = 0 } = {}) => ({
+    status: 'measured', attempts, n: attempts - failed, failureRate: failed / attempts, medianMs, p95Ms,
+  });
+  assert.deepEqual(verdict(m(100, 110, { attempts: MIN_SAMPLES - 1 }), m(50, 55)), { verdict: 'insufficient-samples', ratio: null });
+  assert.equal(verdict(m(100, 110), m(50, 55, { failed: 1 })).verdict, 'native-fewer-failures', '실패 한 번도 성공 표본 부족보다 먼저 보인다');
+  assert.equal(verdict(m(100, 110, { failed: MIN_SAMPLES }), m(50, 55)).verdict, 'worktrunk-fewer-failures');
+  assert.equal(verdict(m(100, 110, { failed: 1 }), m(50, 55, { failed: 1 })).verdict, 'insufficient-samples', '실패율이 같아도 성공 표본이 모자라면 시간을 비교하지 않는다');
   assert.deepEqual(verdict(m(100, 110), { status: 'not-run' }), { verdict: 'not-run', ratio: null });
   assert.equal(verdict(m(100, 110), m(150, 160)).verdict, 'native-faster');
   assert.equal(verdict(m(100, 110), m(150, 160)).ratio, 1.5);
   assert.equal(verdict(m(100, 110), m(60, 90)).verdict, 'worktrunk-faster');
   assert.equal(verdict(m(100, 130), m(120, 140)).verdict, 'no-clear-difference');
-  assert.equal(verdict(m(100, 110), m(50, 55, { failureRate: 0.1 })).verdict, 'native-fewer-failures');
 });
 
 test('median 과 nearest-rank p95', () => {
