@@ -29,14 +29,21 @@ export class CandidatesError extends Error {
   }
 }
 
-function ghJson(args, cwd) {
+/** gh 목록 조회. 항목마다 arrayFields 가 배열이어야 한다. 모양이 다르면 판정하지 않고 멈춘다. */
+function ghList(args, cwd, arrayFields = []) {
   const r = run('gh', args, { cwd });
-  if (r.code !== 0) throw new CandidatesError('GH_QUERY_FAILED', `gh ${args.slice(0, 2).join(' ')}: ${r.err || `exit ${r.code}`}`);
+  const what = `gh ${args.slice(0, 2).join(' ')}`;
+  if (r.code !== 0) throw new CandidatesError('GH_QUERY_FAILED', `${what}: ${r.err || `exit ${r.code}`}`);
+  let list;
   try {
-    return JSON.parse(r.out);
+    list = JSON.parse(r.out);
   } catch {
-    throw new CandidatesError('GH_QUERY_FAILED', `gh ${args.slice(0, 2).join(' ')}: 출력이 JSON 이 아님`);
+    throw new CandidatesError('GH_QUERY_FAILED', `${what}: 출력이 JSON 이 아님`);
   }
+  const bad = !Array.isArray(list) || list.some((item) => !item || typeof item !== 'object'
+    || arrayFields.some((field) => !Array.isArray(item[field])));
+  if (bad) throw new CandidatesError('GH_QUERY_FAILED', `${what}: 응답이 예상한 목록 모양이 아님`);
+  return list;
 }
 
 /** 워크트리 브랜치 → 경로. 조회에 실패하면 null 이다. 빈 맵과 섞지 않는다. */
@@ -91,11 +98,11 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
   let prs;
   // GitHub 는 push·base 이동 뒤 mergeable 을 늦게 다시 계산한다. UNKNOWN 이면 다시 묻는다.
   for (let attempt = 0; attempt < UNKNOWN_RETRIES; attempt += 1) {
-    prs = ghJson(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_FIELDS], root);
+    prs = ghList(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_FIELDS], root, ['files']);
     if (!prs.some((p) => p.mergeable === 'UNKNOWN')) break;
     sleep(UNKNOWN_WAIT_MS);
   }
-  const issues = new Map(ghJson(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root)
+  const issues = new Map(ghList(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root)
     .map((i) => [i.number, i]));
   const worktrees = worktreesByBranch(root);
   let noCiValue;

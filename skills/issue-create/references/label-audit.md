@@ -86,6 +86,7 @@ node <skill>/scripts/issue-create.mjs labels
 ```
 
 출력의 `LABELS=` 목록에 있는 이름만 쓴다. 대상 버전 라벨은 예외로, 없으면 `create` 가 만든다.
+`LABELS_FAILED=1` 과 exit 2 는 조회 실패다. 라벨이 없는 저장소로 보지 말고 인증·네트워크를 고친 뒤 다시 실행한다.
 
 ## 2. 쓸 라벨이 없을 때
 

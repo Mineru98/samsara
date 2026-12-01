@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { curlJson } from '../tools/shared/issue-tracker.mjs';
+import { publishDocumentation } from '../tools/shared/issue-docs.mjs';
+import { downloadImageReference } from '../tools/shared/issue-media.mjs';
+
+/*
+ * 이슈 #353. gh 가 응답하지 않거나 실패·이상한 JSON 을 줄 때 명령이 정한 시간 안에 원인을 말하고 끝나는지,
+ * Jira·Confluence·미디어 curl 의 비밀이 ps 로 보이는 argv 에 실리지 않는지 실제 CLI·모듈로 확인한다.
+ */
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CREATE = path.join(ROOT, 'skills/issue-create/scripts/issue-create.mjs');
+const MERGE = path.join(ROOT, 'skills/issue-merge/scripts/issue-merge.mjs');
+
+const FAKE_GH = `#!/usr/bin/env node
+const mode = process.env.FAKE_GH_MODE;
+const sub = process.argv.slice(2, 4).join(' ');
+if (mode === 'hang') setTimeout(() => {}, 60_000);
+else if (mode === 'noauth') { process.stderr.write('HTTP 401: Bad credentials\\n'); process.exit(4); }
+else if (mode === 'null') process.stdout.write('null\\n');
+else if (mode === 'emptyobj') process.stdout.write('{}\\n');
+else if (mode === 'no-files' && sub === 'pr list') process.stdout.write(JSON.stringify([{ number: 1, headRefName: 'fix/1-x', baseRefName: 'main' }]) + '\\n');
+else process.stdout.write('[]\\n');
+`;
+
+function world(t) {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'samsara-external-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const bin = path.join(tmp, 'bin');
+  const repo = path.join(tmp, 'repo');
+  mkdirSync(bin);
+  mkdirSync(path.join(tmp, 'home'));
+  writeFileSync(path.join(bin, 'gh'), FAKE_GH);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  spawnSync('git', ['init', '-q', '-b', 'main', repo]);
+  const env = { ...process.env, HOME: path.join(tmp, 'home'), PATH: `${bin}${path.delimiter}${process.env.PATH}`, SAMSARA_GH_TIMEOUT_MS: '500' };
+  return (script, args, mode) => {
+    const started = Date.now();
+    const r = spawnSync('node', [script, ...args], { cwd: repo, env: { ...env, FAKE_GH_MODE: mode }, encoding: 'utf8', timeout: 20_000 });
+    return { code: r.status, out: r.stdout, err: r.stderr, ms: Date.now() - started };
+  };
+}
+
+const STACK = /^\s+at |node:internal/m;
+
+test('labels 는 gh 실패·응답 없음·이상한 JSON 을 라벨 없음과 구분해 실패로 끝낸다', (t) => {
+  const cli = world(t);
+  for (const mode of ['noauth', 'hang', 'emptyobj', 'null']) {
+    const r = cli(CREATE, ['labels'], mode);
+    assert.equal(r.code, 2, `${mode}: ${r.err}`);
+    assert.match(r.out, /^LABELS_FAILED=1$/m, mode);
+    assert.doesNotMatch(r.out, /^LABELS=/m, mode);
+    assert.doesNotMatch(r.err, STACK, mode);
+    assert.ok(r.ms < 10_000, `${mode}: ${r.ms}ms`);
+  }
+  const empty = cli(CREATE, ['labels'], 'emptyarr');
+  assert.equal(empty.code, 0);
+  assert.match(empty.out, /^LABELS=$/m);
+});
+
+test('candidates 는 응답 없는 gh 와 목록이 아닌 응답에서 스택 없이 GH_QUERY_FAILED 로 멈춘다', (t) => {
+  const cli = world(t);
+  for (const mode of ['hang', 'null', 'emptyobj', 'no-files']) {
+    const r = cli(MERGE, ['candidates', '--base', 'main'], mode);
+    assert.equal(r.code, 2, `${mode}: ${r.err}`);
+    assert.match(r.err, /GH_QUERY_FAILED/, mode);
+    assert.doesNotMatch(r.err, STACK, mode);
+    assert.ok(r.ms < 10_000, `${mode}: ${r.ms}ms`);
+  }
+  assert.match(cli(MERGE, ['candidates', '--base', 'main'], 'hang').err, /TIMEOUT: gh pr list/);
+});
+
+test('Jira·Confluence·미디어 curl 은 인증 값을 argv 가 아니라 stdin 설정으로 넘긴다', (t) => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'samsara-curl-'));
+  const saved = { PATH: process.env.PATH, CONFLUENCE_API_TOKEN: process.env.CONFLUENCE_API_TOKEN };
+  t.after(() => {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    rmSync(tmp, { recursive: true, force: true });
+  });
+  const log = path.join(tmp, 'curl.log');
+  mkdirSync(path.join(tmp, 'bin'));
+  writeFileSync(path.join(tmp, 'bin', 'curl'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const argv = process.argv.slice(2);
+const stdin = argv.includes('-K') ? fs.readFileSync(0, 'utf8') : '';
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv, stdin }) + '\\n');
+const url = argv.at(-1);
+const o = argv.indexOf('-o');
+if (o >= 0) { fs.writeFileSync(argv[o + 1], Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0])); process.stdout.write('200\\nimage/png'); }
+else if (/releases\\/tags/.test(url)) process.stdout.write('{"assets":[{"name":"a.png","id":1}]}\\n200');
+else if (/rest\\/api\\/content\\?/.test(url)) process.stdout.write('{"results":[]}\\n200');
+else if (/rest\\/api\\/content$/.test(url)) process.stdout.write('{"id":"9","_links":{"base":"https://c.invalid/wiki","webui":"/p/9"}}\\n200');
+else process.stdout.write('{}\\n200');
+`);
+  chmodSync(path.join(tmp, 'bin', 'curl'), 0o755);
+  process.env.PATH = `${path.join(tmp, 'bin')}${path.delimiter}${saved.PATH}`;
+  const jira = Buffer.from('me@example.com:jira-secret-Zx9').toString('base64');
+  const conf = 'conf-secret-"Q7\\w';
+  const media = 'ghp_mediaSecretAbc123';
+  process.env.CONFLUENCE_API_TOKEN = conf;
+
+  assert.equal(curlJson({ method: 'POST', url: 'https://jira.invalid/rest/api/3/issue', auth: jira, body: { a: 'b"c' } }).ok, true);
+
+  const root = path.join(tmp, 'docrepo');
+  const evidence = path.join(root, '.issue', '7', 'evidence');
+  mkdirSync(evidence, { recursive: true });
+  writeFileSync(path.join(root, '.issue', '7', 'issue.json'), JSON.stringify({ number: 7, title: 't' }));
+  writeFileSync(path.join(evidence, 'comment.md'), '# r\n');
+  writeFileSync(path.join(evidence, 'a.webp'), Buffer.from('RIFF\0\0\0\0WEBPVP8 '));
+  const settings = { docs: { type: 'confluence', confluence: { baseUrl: 'https://c.invalid/wiki', spaceKey: 'S', parentPageId: '1', email: 'me@example.com' } } };
+  const published = publishDocumentation({ root, key: '7', reportFile: path.join(evidence, 'comment.md'), settings });
+  assert.equal(published.ok, true, published.warning);
+
+  const dl = path.join(tmp, 'dl');
+  mkdirSync(dl);
+  const auth = { scheme: 'Bearer', token: media, trustedHosts: ['github.com', 'api.github.com'] };
+  assert.equal(downloadImageReference('https://github.com/o/r/releases/download/v1/a.png', dl, 1, auth).ok, true);
+
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(calls.length, 6);
+  const secrets = [jira, conf, media];
+  for (const call of calls) {
+    const argv = call.argv.join(' ');
+    assert.ok(!secrets.some((s) => argv.includes(s)) && !/Authorization|-u /.test(argv), argv);
+    assert.match(call.stdin, /^(header = "Authorization: |user = "me@example\.com:)/, argv);
+  }
+  assert.match(calls[0].stdin, /data-binary = "\{\\"a\\":\\"b\\\\\\"c\\"\}"/);
+});

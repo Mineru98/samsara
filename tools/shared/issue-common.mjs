@@ -111,8 +111,15 @@ export const PROJECT_SETTINGS_REL = `${WORKSPACE_DIR}/${PROJECT_SETTINGS_FILE}`;
 
 /* ------------------------------------------------------------- 프로세스 */
 
+/** 응답 없는 gh 가 명령 전체를 붙잡지 않게 하는 상한. SAMSARA_GH_TIMEOUT_MS 로 바꾼다. */
+export const GH_TIMEOUT_MS = Number(process.env.SAMSARA_GH_TIMEOUT_MS) > 0 ? Number(process.env.SAMSARA_GH_TIMEOUT_MS) : 60_000;
+
 export function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
+  const timeout = opts.timeout ?? (cmd === 'gh' ? GH_TIMEOUT_MS : undefined);
+  const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts, timeout });
+  if (r.error?.code === 'ETIMEDOUT') {
+    return { code: 124, out: '', err: `TIMEOUT: ${cmd} ${args.slice(0, 2).join(' ')} 가 ${timeout / 1000}초 안에 응답하지 않았습니다.` };
+  }
   return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
 }
 

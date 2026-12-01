@@ -692,7 +692,7 @@ function prDetails(root, number, { allowUnavailable = false } = {}) {
     if (allowUnavailable) return null;
     fail('PR head branch 응답이 JSON이 아닙니다.');
   }
-  if (!data.headRefName) fail('PR head branch가 비어 있어 merge하지 않습니다.');
+  if (!data?.headRefName) fail('PR head branch가 비어 있어 merge하지 않습니다.');
   if (typeof data.title !== 'string' || typeof data.body !== 'string' || !Array.isArray(data.commits)
     || !Array.isArray(data.closingIssuesReferences)) {
     if (allowUnavailable) return null;

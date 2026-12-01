@@ -222,8 +222,9 @@ function cmdSearch(query, opts, tracker) {
 function cmdLabels(tracker) {
   const list = tracker.labelList();
   if (list === null) {
-    console.log('LABELS=');
-    return;
+    console.error('✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.');
+    console.log('LABELS_FAILED=1');
+    process.exit(2);
   }
   for (const l of list) console.log(`  ${l.name}${l.description ? `  — ${l.description}` : ''}`);
   console.log('');

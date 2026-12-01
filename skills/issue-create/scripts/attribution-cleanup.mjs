@@ -9,24 +9,36 @@
  *
  * PR 본문까지 다뤄야 해서 GitHub 전용이다. gh 로그인이 필요하다.
  */
-import { spawnSync } from 'node:child_process';
 import process from 'node:process';
+import { run } from './issue-common.mjs';
 import { stripAttribution } from './issue-media.mjs';
 
+// --paginate 는 저장소 크기에 비례해 오래 걸리므로 gh 기본 상한보다 넉넉히 둔다.
+const PAGINATE_TIMEOUT_MS = 10 * 60_000;
+
 function gh(args, input) {
-  const res = spawnSync('gh', args, { encoding: 'utf8', input, maxBuffer: 256 * 1024 * 1024 });
-  if (res.status !== 0) {
-    console.error(`✗ gh ${args.join(' ')} 실패: ${(res.stderr || res.error?.message || '').trim()}`);
+  const timeout = args.includes('--paginate') ? PAGINATE_TIMEOUT_MS : undefined;
+  const res = run('gh', args, { input, maxBuffer: 256 * 1024 * 1024, timeout });
+  if (res.code !== 0) {
+    console.error(`✗ gh ${args.join(' ')} 실패: ${res.err || `exit ${res.code}`}`);
     process.exit(1);
   }
-  return res.stdout;
+  return res.out;
 }
 
 function jsonLines(args) {
   return gh(args)
     .split('\n')
     .filter(Boolean)
-    .map((line) => JSON.parse(line));
+    .map((line) => {
+      let item;
+      try { item = JSON.parse(line); } catch { item = null; }
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        console.error(`✗ gh ${args.slice(0, 3).join(' ')} 응답이 예상한 객체 모양이 아닙니다: ${line.slice(0, 80)}`);
+        process.exit(1);
+      }
+      return item;
+    });
 }
 
 function listJson(path, jq) {

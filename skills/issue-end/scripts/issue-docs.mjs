@@ -12,6 +12,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { evidenceDir, issueDir, readIssueSettings, resolveSetting, warnRepoOnlyKeys } from './issue-common.mjs';
+import { curlConfig } from './issue-media.mjs';
 import { SettingsError } from './issue-settings.mjs';
 
 /**
@@ -53,14 +54,15 @@ function confluenceAuth(config) {
 }
 
 function requestJson({ method = 'GET', url, auth, body }) {
-  const args = ['-sS', '--max-time', '30', '-u', `${auth.email}:${auth.token}`, '-X', method];
+  const args = ['-sS', '--max-time', '30', '-K', '-', '-X', method];
   args.push('-H', 'Accept: application/json');
-  if (body !== undefined) args.push('-H', 'Content-Type: application/json', '--data-binary', '@-');
+  const config = [['user', `${auth.email}:${auth.token}`]];
+  if (body !== undefined) {
+    args.push('-H', 'Content-Type: application/json');
+    config.push(['data-binary', JSON.stringify(body)]);
+  }
   args.push('-w', '\n%{http_code}', url);
-  const res = spawnSync('curl', args, {
-    encoding: 'utf8',
-    input: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const res = spawnSync('curl', args, { encoding: 'utf8', input: curlConfig(config) });
   if (res.status !== 0) {
     return { ok: false, status: 0, warning: (res.stderr || '').trim() || `curl exit ${res.status}` };
   }
@@ -81,13 +83,13 @@ function requestJson({ method = 'GET', url, auth, body }) {
 function uploadAttachment({ pageId, file, filename, auth }) {
   const url = `${auth.baseUrl}/rest/api/content/${encodeURIComponent(pageId)}/child/attachment`;
   const args = [
-    '-sS', '--max-time', '30', '-u', `${auth.email}:${auth.token}`, '-X', 'POST',
+    '-sS', '--max-time', '30', '-K', '-', '-X', 'POST',
     '-H', 'Accept: application/json', '-H', 'X-Atlassian-Token: no-check',
     '-F', `file=@${file};filename=${filename};type=image/webp`,
     '-F', 'comment=issue evidence',
     '-w', '\n%{http_code}', url,
   ];
-  const res = spawnSync('curl', args, { encoding: 'utf8' });
+  const res = spawnSync('curl', args, { encoding: 'utf8', input: curlConfig([['user', `${auth.email}:${auth.token}`]]) });
   if (res.status !== 0) return { ok: false, warning: (res.stderr || '').trim() || `curl exit ${res.status}` };
   const out = (res.stdout || '').trim();
   const index = out.lastIndexOf('\n');

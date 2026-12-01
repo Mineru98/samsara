@@ -35,6 +35,7 @@ import {
   resolveSetting, warnRepoOnlyKeys,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl,
 } from './issue-common.mjs';
+import { curlConfig } from './issue-media.mjs';
 
 /* ------------------------------------------------------------------ 설정 */
 
@@ -236,7 +237,7 @@ function githubTracker(root, cfg) {
       return {
         ok: r.code === 0,
         detail: r.code === 0 ? '로그인 상태' : (r.err || r.out || 'gh 인증 실패'),
-        hint: r.code === 0 ? null : 'gh-setup 스킬로 설치·로그인을 끝내세요.',
+        hint: r.code === 0 ? null : r.code === 124 ? '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.' : 'gh-setup 스킬로 설치·로그인을 끝내세요.',
       };
     },
 
@@ -252,7 +253,7 @@ function githubTracker(root, cfg) {
 
     labelList() {
       const j = ghJson(repoArgs(['label', 'list', '--limit', '100', '--json', 'name,description']), opts);
-      return j ?? null;
+      return Array.isArray(j) ? j : null;
     },
 
     labelCreate(name, { color, description } = {}) {
@@ -300,7 +301,7 @@ function githubTracker(root, cfg) {
       const args = repoArgs(['issue', 'list', '--state', state, '--limit', String(limit), '--json', f]);
       if (search) args.push('--search', search);
       const j = ghJson(args, opts);
-      return j ? j.map(normalize) : null;
+      return Array.isArray(j) ? j.map(normalize) : null;
     },
 
     issueAddLabels(number, labels) {
@@ -356,18 +357,17 @@ function githubTracker(root, cfg) {
  * async 로 물들여야 해서, 이미 전제 조건에 들어 있는 curl 을 그대로 쓴다.
  */
 export function curlJson({ method = 'GET', url, auth, body, timeout = 30 }) {
-  const args = ['-sS', '--max-time', String(timeout), '-X', method, '-w', '\n%{http_code}'];
-  if (auth) args.push('-H', `Authorization: Basic ${auth}`);
-  args.push('-H', 'Accept: application/json');
+  const args = ['-sS', '--max-time', String(timeout), '-X', method, '-w', '\n%{http_code}', '-H', 'Accept: application/json'];
+  const config = [];
+  if (auth) config.push(['header', `Authorization: Basic ${auth}`]);
   if (body !== undefined) {
-    args.push('-H', 'Content-Type: application/json', '--data-binary', '@-');
+    args.push('-H', 'Content-Type: application/json');
+    config.push(['data-binary', JSON.stringify(body)]);
   }
+  if (config.length) args.push('-K', '-');
   args.push(url);
 
-  const res = spawnSync('curl', args, {
-    encoding: 'utf8',
-    input: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const res = spawnSync('curl', args, { encoding: 'utf8', input: config.length ? curlConfig(config) : undefined });
   if (res.status !== 0) {
     return { ok: false, status: 0, err: (res.stderr || '').trim() || `curl exit ${res.status}` };
   }
