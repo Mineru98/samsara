@@ -12,7 +12,8 @@
  */
 import process from 'node:process';
 
-const SENSITIVE_ENV = /token|secret|passw(?:or)?d|api[-_]?key|credential|private[-_]?key|auth/i;
+// 작성자 정보(GIT_AUTHOR_NAME·GIT_AUTHOR_EMAIL)는 비밀이 아니라 AUTHOR 로 끝나는 이름 조각만 뺀다. AUTHORIZATION 은 가린다.
+const SENSITIVE_ENV = /token|secret|passw(?:or)?d|api[-_]?key|credential|private[-_]?key|auth(?!or(?:_|$))/i;
 const TOKEN_PATTERNS = [
   /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
@@ -37,15 +38,17 @@ function secretValues(env) {
 }
 
 export function redact(value, env = process.env) {
-  if (typeof value === 'string') {
-    let out = value;
-    for (const secret of secretValues(env)) out = out.split(secret).join('[REDACTED]');
-    for (const pattern of TOKEN_PATTERNS) out = out.replace(pattern, '[REDACTED]');
-    return out;
-  }
-  if (Array.isArray(value)) return value.map((inner) => redact(inner, env));
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, redact(inner, env)]));
-  }
-  return value;
+  const secrets = secretValues(env);
+  const walk = (inner) => {
+    if (typeof inner === 'string') {
+      let out = inner;
+      for (const secret of secrets) out = out.split(secret).join('[REDACTED]');
+      for (const pattern of TOKEN_PATTERNS) out = out.replace(pattern, '[REDACTED]');
+      return out;
+    }
+    if (Array.isArray(inner)) return inner.map(walk);
+    if (inner && typeof inner === 'object') return Object.fromEntries(Object.entries(inner).map(([key, item]) => [key, walk(item)]));
+    return inner;
+  };
+  return walk(value);
 }
