@@ -392,8 +392,28 @@ test('죽은 merge·close 를 이어 completed 가 되면 그 실행들의 Journ
   const records = () => listOperations(w.repo).map((x) => [x.record.operationType, x.record.status]);
   assert.deepEqual(records(), [['pr-merge', 'running'], ['pr-merge', 'running'], ['issue-close', 'running'], ['issue-close', 'completed']]);
   assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'completed');
-  assert.deepEqual(records(), [['pr-merge', 'completed'], ['pr-merge', 'completed'], ['issue-close', 'completed'], ['issue-close', 'completed']]);
+  assert.deepEqual(records(), [['pr-merge', 'completed'], ['pr-merge', 'completed'], ['issue-close', 'failed'], ['issue-close', 'completed']]);
+  assert.equal(listOperations(w.repo)[2].record.errorCode, 'INTERRUPTED', '코멘트를 달았는지 모르는 close 는 완료로 보지 않는다');
   assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'completed', '다시 돌려도 같다');
+});
+
+test('완료된 항목이어도 이슈 lock 을 쥔 close 실행의 기록은 그 실행이 끝날 때까지 건드리지 않는다', async (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1', '--claim']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1' }, ['prepared', 'running', 'completed']);
+  w.state.prState[101] = 'MERGED';
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  const close = await hangingExecutor(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' });
+  t.after(() => close.exitCode === null && close.kill('SIGKILL'));
+  const closeStatus = () => listOperations(w.repo).find((x) => x.record.operationType === 'issue-close').record.status;
+
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'completed');
+  assert.equal(closeStatus(), 'running', '살아 있는 실행의 기록이다');
+  await kill(close);
+  w.schedule(['--owned', '1']);
+  assert.equal(closeStatus(), 'failed');
 });
 
 test('대기 중 PR 에 새 commit 이 오면 재평가하고 이전 head 의 승인을 쓰지 않는다', (t) => {

@@ -269,7 +269,9 @@ const UNFINISHED = ['requested', 'prepared', 'running', 'interrupted'];
 /**
  * 완료된 항목에 남은 끝나지 않은 pr-merge·이번 회차 issue-close 기록을 닫는다. 죽은 실행이 남긴 기록이라
  * 닫지 않으면 doctor 가 끝난 merge 를 계속 복구 대기로 보고한다. 이슈 lock 을 쥔 실행이 있으면 건드리지 않는다.
- * 시작한 실행은 completed(RECONCILED), 시작하지 못한 기록은 cancelled 로 닫는다.
+ * 시작하지 못한 기록은 cancelled 다. 시작한 merge 는 원격 merge 가 결과이므로 completed(RECONCILED) 다.
+ * 시작한 close 는 코멘트를 달았는지 모르므로 failed(INTERRUPTED) 로 둔다. completed 로 두면 close 재실행이
+ * 이미 닫은 것으로 보고 코멘트를 건너뛴다. close 는 이 표식을 보고 원격 코멘트를 확인한 뒤 이어 단다.
  */
 function settleInterrupted(ctx, entry) {
   const merge = ctx.ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${entry.prNumber}:`));
@@ -279,8 +281,10 @@ function settleInterrupted(ctx, entry) {
   if (!stale.length || executorAlive(ctx.root, entry.issueId)) return;
   for (const op of stale) {
     const started = ['running', 'interrupted'].includes(op.status);
+    const close = op.operationType === 'issue-close';
+    const [status, errorCode] = !started ? ['cancelled', 'RECONCILED'] : close ? ['failed', 'INTERRUPTED'] : ['completed', 'RECONCILED'];
     try {
-      transition(op, started ? 'completed' : 'cancelled', { errorCode: 'RECONCILED', recoveryAction: `scheduler: PR #${entry.prNumber} 완료 확인` });
+      transition(op, status, { errorCode, recoveryAction: `scheduler: PR #${entry.prNumber} 완료 확인` });
     } catch (error) {
       // 조회한 뒤 그 실행이 스스로 끝냈다. 디스크의 기록이 정본이다.
       if (!(error instanceof JournalError) || error.code !== 'JOURNAL_INVALID_TRANSITION') throw error;

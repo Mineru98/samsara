@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { findAttribution } from './issue-media.mjs';
 import { ciGate } from './issue-merge-ci.mjs';
 import { canonicalJsonBytes } from './issue-phase-contract.mjs';
+import { transition } from './issue-journal.mjs';
 
 /*
  * 이슈 #206. phase 를 거치지 않고 merge·close·cleanup 을 직접 불러도 승인 레코드와 최신 상태 재검증을
@@ -752,6 +753,29 @@ test('close 가 코멘트를 달기 전에 죽으면 재실행이 코멘트를 �
     assert.equal(again.code, 0, again.stdout + again.stderr);
     assert.equal(again.json.commented, true);
     assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n']);
+  } finally {
+    w.done();
+  }
+});
+
+test('코멘트 전에 죽은 close 를 scheduler 가 INTERRUPTED 로 닫고 이슈가 자동으로 닫혀도 재실행이 코멘트를 단다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n\n- 항목\n');
+    w.setState({ crashOn: 'issue edit' });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
+    w.setState({ crashOn: null, issueState: 'CLOSED' });
+    transition(journal(w).find((op) => op.operationType === 'issue-close'), 'failed', { errorCode: 'INTERRUPTED' });
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.equal(again.json.commented, true);
+    const third = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(third.json.alreadyClosed, true);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n\n- 항목\n']);
   } finally {
     w.done();
   }

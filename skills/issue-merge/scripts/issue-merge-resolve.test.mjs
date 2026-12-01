@@ -171,6 +171,43 @@ test('--continue 는 git add 한 파일에 공통 조상·구분·끝 마커가 
   }
 });
 
+test('--continue 는 양쪽 원본에 원래 있던 마커 모양 줄을 남은 충돌로 보지 않는다', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-doc-markers-'));
+  try {
+    const origin = path.join(tmp, 'origin.git');
+    const root = path.join(tmp, 'repo');
+    const wt = path.join(tmp, 'repo-issue-4');
+    const doc = (top, bottom) => `${top}\n예시:\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main\n${bottom}\n`;
+    sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
+    sh(tmp, 'git', 'clone', '-q', origin, root);
+    sh(root, 'git', 'checkout', '-q', '-b', 'main');
+    write(root, 'guide.md', doc('top', 'bottom'));
+    write(root, 'a.txt', 'base\n');
+    commitAll(root, 'base');
+    sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
+    sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
+    sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/4-x', wt);
+    write(wt, 'guide.md', doc('top', 'bottom by branch'));
+    write(wt, 'a.txt', 'branch\n');
+    commitAll(wt, 'branch');
+    write(root, 'guide.md', doc('top by main', 'bottom'));
+    write(root, 'a.txt', 'main\n');
+    commitAll(root, 'main');
+    sh(root, 'git', 'push', '-q', 'origin', 'main');
+
+    assert.deepEqual(resolve(root, '--worktree', wt).json.conflicts.map((c) => c.path), ['a.txt']);
+    assert.equal(readFileSync(path.join(wt, 'guide.md'), 'utf8'), doc('top by main', 'bottom by branch'), '문서는 충돌 없이 합쳐졌다');
+    write(wt, 'a.txt', 'both\n');
+    sh(wt, 'git', 'add', 'a.txt');
+
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('git 사용자 정보가 없으면 resolve 는 merge 를 시작하지 않고 그 원인을 먼저 알린다', () => {
   const { tmp, root, wt, cleanup } = setup();
   try {

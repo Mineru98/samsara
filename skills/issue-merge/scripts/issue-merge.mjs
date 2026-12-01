@@ -521,8 +521,14 @@ function stagedBothChanged(wt, unmerged) {
   const theirs = changed('HEAD...MERGE_HEAD');
   const skip = new Set(unmerged.map((e) => e.path));
   return [...changed('MERGE_HEAD...HEAD')]
-    .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)))
+    .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
     .map((p) => ({ path: p, kind: 'content' }));
+}
+
+/** 양쪽 원본에 원래 있던 마커 모양 줄 수(문서 예시 등). 해소 결과가 이보다 많아야 남은 마커다. */
+function originalMarkers(wt, file) {
+  const count = (rev) => git(['show', `${rev}:${file}`], { cwd: wt }).out.split('\n').filter((l) => MARKER_LINE.test(l)).length;
+  return Math.max(count('HEAD'), count('MERGE_HEAD'));
 }
 
 /** 들어오는 쪽에서 이 파일을 건드린 커밋. resolver 가 반대편 의도를 요약이 아니라 커밋으로 읽게 한다. */
@@ -569,7 +575,7 @@ function cmdResolve(args) {
   if (args.continue) {
     const entries = unmergedEntries(wt);
     const left = scanMarkers(wt, [...entries, ...stagedBothChanged(wt, entries)])
-      .filter((f) => DECISION_KINDS.has(f.kind) || f.markers.length || f.unreadable);
+      .filter((f) => DECISION_KINDS.has(f.kind) || f.unreadable || f.markers.length > originalMarkers(wt, f.path));
     if (left.length) {
       console.log(JSON.stringify({
         committed: false, worktree: wt, branch,
@@ -1032,15 +1038,17 @@ function cmdClose(args) {
     }
     const failedBefore = Boolean(integrationFailureHere(root, approval.target.pr, issue));
     if (!integration && failedBefore) return { holdCode: 'INTEGRATION_NOT_VERIFIED', facts: { pr: approval.target.pr } };
-    // 읽지 못한 기록이 통합 검증 실패였을 수 있다. 모르는 기록을 통과로 보지 않는다.
-    const unreadable = listOperations(root).filter((x) => x.error).map((x) => x.file);
-    if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
     if (!failedBefore && closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
-    // 이슈 lock 을 쥔 지금 끝나지 않은 직전 close 기록은 도중에 죽은 실행이다. 코멘트를 이미 달았을 수 있다.
+    // 읽지 못한 기록이 통합 검증 실패였을 수 있다. 모르는 기록을 통과로 보지 않는다.
+    const unreadable = listOperations(root).filter((x) => x.error).map((x) => x.file);
+    if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
+    // 이슈 lock 을 쥔 지금 끝나지 않은 직전 close 기록은 도중에 죽은 실행이다. scheduler 가 그 기록을
+    // INTERRUPTED 로 닫았어도 같다. 그 실행이 코멘트를 이미 달았을 수 있다.
     const last = listOperations(root).filter((x) => x.record?.idempotencyKey === `issue-close:${issue}`).at(-1)?.record;
-    interrupted = ['requested', 'prepared', 'running', 'interrupted'].includes(last?.status);
+    interrupted = ['requested', 'prepared', 'running', 'interrupted'].includes(last?.status)
+      || (last?.status === 'failed' && last.errorCode === 'INTERRUPTED');
     return null;
   }, () => {
     if (integration === 'failed') {
@@ -1055,9 +1063,11 @@ function cmdClose(args) {
       if (!status.ok) return { status: 'failed', update: { errorCode: 'STATUS_FAILED', errorSummary: status.err }, result: { error: `status:close 전환 실패: ${status.err}` } };
     }
     // 죽은 직전 실행이 같은 코멘트를 이미 달았으면 다시 달지 않는다. 원격 코멘트가 정본이다.
-    const body = commentFile && readFileSync(commentFile, 'utf8').trim();
+    // 트래커가 본문을 저장하며 줄바꿈·공백을 바꿀 수 있어(Jira ADF) 공백을 접어 비교한다.
+    const squash = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
+    const body = commentFile && squash(readFileSync(commentFile, 'utf8'));
     const posted = Boolean(body) && interrupted
-      && (tracker.issueView(args.issue)?.comments ?? []).some((c) => c.body?.trim() === body);
+      && (tracker.issueView(args.issue)?.comments ?? []).some((c) => squash(c.body) === body);
     if (commentFile && !posted) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
