@@ -18,11 +18,15 @@ echo "--- untracked"; git status --porcelain --untracked-files=all | grep '^??' 
 echo '$ resolve --continue'; node $M resolve --worktree $W2 --continue; echo "exit=$?"
 if [ "$CASE" != d04 ]; then
   echo '$ resolve --continue --push WITHOUT approval'; node $M resolve --worktree $W2 --continue --push; echo "exit=$?"
+  if [ "$CASE" = revise ]; then
+    echo '--- critic 요구로 해소 수정'; echo '// critic: keep both exports' >> index.js
+  fi
   if [ "$CASE" != noapproval ]; then
     echo '$ approve conflict-push'; node $M approve --operation conflict-push --worktree $W2 --critic proceed >/dev/null; echo "exit=$?"
     echo '$ resolve --continue --push'; node $M resolve --worktree $W2 --continue --push; echo "exit=$?"
   fi
 fi
+echo "--- log"; git log --format="%h %p %s" -3
 echo "--- local vs remote"; git rev-parse HEAD; git ls-remote origin refs/heads/feat/2-add-c | cut -f1
 echo "--- HEAD:index.js"; git show HEAD:index.js
 } > "$OUT" 2>&1

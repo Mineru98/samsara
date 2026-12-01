@@ -1,0 +1,64 @@
+# before = 02a91a7 (이 수정 직전 커밋)에서 실행. 기준 3887eae 의 commitResolution 도 같은 `git commit --no-edit` 를 써서 같은 이유로 멈춘다(코드 확인, 실행은 하지 않음).
+# case=revise repo=02a91a7
+--- conflicted index.js
+export const a = 1;
+// 1
+// 2
+// 3
+<<<<<<< HEAD
+export const c = 2;
+||||||| 6f07f2b
+=======
+export const b = 2;
+>>>>>>> origin/main
+--- resolved index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+export const b = 2;
+--- untracked
+?? .issue/2/evidence/pr-body.md
+$ resolve --continue
+{
+  "committed": true,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "pushed": null,
+  "autoProceed": true,
+  "note": "아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요."
+}
+exit=0
+$ resolve --continue --push WITHOUT approval
+{
+  "held": true,
+  "holdCode": "CONFLICT_PUSH_APPROVAL_REQUIRED",
+  "hint": "이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없습니다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로> --critic proceed 로 기록하세요. 해소 내용을 바꿨으면 critic 부터 다시 받습니다.",
+  "committed": false,
+  "pushed": false,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "rejected": []
+}
+exit=3
+--- critic 요구로 해소 수정
+$ approve conflict-push
+exit=0
+$ resolve --continue --push
+ERROR: 커밋 실패: Aborting commit due to empty commit message.
+exit=1
+--- log
+1090a40 593a17e 7d68fba Merge remote-tracking branch 'origin/main' into feat/2-add-c
+7d68fba 22685f2 feat(index): add b (#3)
+22685f2 0f0db84 docs(issue-2): 증거 자료 main 반영
+--- local vs remote
+1090a4084ad8ea57474b1ac5566a689003ca4b2d
+593a17eee0f5266c28b6dc6054ccd7bec07d1153
+--- HEAD:index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+export const b = 2;

@@ -1,0 +1,73 @@
+# case=revise repo=50bcdc7
+--- conflicted index.js
+export const a = 1;
+// 1
+// 2
+// 3
+<<<<<<< HEAD
+export const c = 2;
+||||||| eb52889
+=======
+export const b = 2;
+>>>>>>> origin/main
+--- resolved index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+export const b = 2;
+--- untracked
+?? .issue/2/evidence/pr-body.md
+$ resolve --continue
+{
+  "committed": true,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "pushed": null,
+  "autoProceed": true,
+  "note": "아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요."
+}
+exit=0
+$ resolve --continue --push WITHOUT approval
+{
+  "held": true,
+  "holdCode": "CONFLICT_PUSH_APPROVAL_REQUIRED",
+  "hint": "이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없습니다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로> --critic proceed 로 기록하세요. 해소 내용을 바꿨으면 critic 부터 다시 받습니다.",
+  "committed": false,
+  "pushed": false,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "rejected": []
+}
+exit=3
+--- critic 요구로 해소 수정
+$ approve conflict-push
+exit=0
+$ resolve --continue --push
+{
+  "committed": true,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "pushed": true,
+  "autoProceed": true,
+  "approvalId": "issue-merge:conflict-resolution-push:52f19aaa12ba3798320db7dbb033e1a72dd45a9a24915ab98fe70feb145a70ab",
+  "reason": null,
+  "note": null
+}
+exit=0
+--- log
+33c5e7f 9a8273c fix(merge): critic 지적에 따라 충돌 해소 보정
+9a8273c e5ef85e b1b9214 Merge remote-tracking branch 'origin/main' into feat/2-add-c
+b1b9214 0fda4c3 feat(index): add b (#3)
+--- local vs remote
+33c5e7f23ceab9d5ef61a790c51ce68acc46abe3
+33c5e7f23ceab9d5ef61a790c51ce68acc46abe3
+--- HEAD:index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+export const b = 2;
+// critic: keep both exports
