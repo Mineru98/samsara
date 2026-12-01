@@ -273,6 +273,39 @@ test('phase 요청 오류는 코드는 영어 그대로, 원인은 받은 값을
   }
 });
 
+test('phase 요청 파일을 읽지 못하거나 값이 빠지면 Node 원문·undefined 없이 한국어 원인과 exit 2 로 알린다', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-phase-read-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const deep = path.join(dir, 'deep.json');
+  writeFileSync(deep, '['.repeat(20000));
+  const noIssue = path.join(dir, 'no-issue.json');
+  writeFileSync(noIssue, JSON.stringify({
+    apiVersion: 'issue-phase/v1',
+    checkpoint: { attempt: 1, id: 'cp1' },
+    contractId: 'issue-merge-phase-api-v1',
+    data: { action: 'cleanup', autoProceed: true, worktree: '/nope' },
+    phaseId: 'issue-merge.close-cleanup',
+  }));
+  const cases = [['issue-merge', noIssue, /issue 가 필요하다/]];
+  for (const skill of ['issue-start', 'issue-merge', 'issue-end']) {
+    cases.push(
+      [skill, path.join(dir, 'missing.json'), /--request 파일이 없다: .*missing\.json$/m],
+      [skill, dir, /--request 경로가 파일이 아니라 폴더다: /],
+      [skill, deep, /중첩이 256 단계를 넘는다/],
+    );
+  }
+  for (const [skill, file, reason] of cases) {
+    const r = spawnSync('node', [`skills/${skill}/scripts/${skill}.mjs`, 'phase', '--request', file], { cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: dir } });
+    const label = `${skill} ${path.basename(file)}`;
+    assert.equal(r.status, 2, `${label}: ${r.stderr}`);
+    assert.equal(r.stdout, '', label);
+    assert.match(r.stderr, /^✗ [A-Z_]+: [^\n]+\n$/, label);
+    assert.match(r.stderr, reason, label);
+    assert.doesNotMatch(r.stderr, /ENOENT|EISDIR|no such file|illegal operation|undefined|Maximum call stack/, label);
+    assert.doesNotMatch(r.stderr, /^✗ ([A-Z_]+): \1\b/, `${label}: 코드가 겹치지 않는다`);
+  }
+});
+
 test('capture 는 모르는 옵션·값 없는 옵션·앞선 --box 없는 --box-label 을 사용법과 exit 2 로 알린다', (t) => {
   const { run } = sandbox(t);
   for (const [args, reason] of [

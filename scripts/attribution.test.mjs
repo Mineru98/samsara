@@ -183,6 +183,11 @@ test('issue-start comment phase는 푸터가 없는 코멘트만 게시 효과�
   assert.equal(blocked.data.reason, 'COMMENT_ATTRIBUTION');
   assert.equal(blocked.proposedEffect, null);
   assert.equal(effect(FENCED).proposedEffect.type, 'tracker-comment');
+  rmSync(commentFile);
+  mkdirSync(commentFile);
+  const folder = run(baseCheckout, 'node', [script('start', 'issue-start.mjs'), 'phase', '--request', request]);
+  assert.equal(folder.code, 2);
+  assert.equal(folder.err, `✗ COMMENT_FILE_NOT_FILE: input.commentFile 이 파일이 아니다: ${commentFile}\n`);
 });
 
 /*

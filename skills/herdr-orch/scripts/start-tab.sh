@@ -8,7 +8,7 @@
 #   exit 2  TRUST_PROMPT   folder trust screen is up; the prompt was not (or may not have been) taken
 #   exit 2  HOOKS_REVIEW   codex "hooks need review" screen is up
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
-#   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working
+#   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working (<status> is unknown when the lookup fails)
 #   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
 #   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
@@ -23,7 +23,10 @@ usage() { printf '%s\n' "사용법: [ORCH=codex] [LAUNCH=\"<cmd>\"] start-tab.sh
 [ $# -eq 3 ] || usage
 case $1 in -*) usage;; esac
 NAME=$1 LABEL=$2 PROMPT=$3
-j() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
+j() { python3 -c "import sys,json
+try: d=json.load(sys.stdin);print($1)
+except Exception: sys.exit(1)"; }
+fail() { echo "✗ $*" >&2; exit 1; }
 OBSERVE="$(cd "$(dirname "$0")/../../issue-start/scripts" && pwd)/issue-start.mjs"
 if [ -z "${SAMSARA_AGENT_LAUNCH:-}" ]; then
   rc=0
@@ -40,13 +43,13 @@ case "$D" in
   AGENT_LOOKUP_FAILED) echo "$NAME - - AGENT_LOOKUP_FAILED"; exit 4;;
   *) echo "$NAME - - ALREADY_RUNNING:$D"; exit 4;;
 esac
-R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "$LABEL" --no-focus)
-T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]'); P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]')
+R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다: $LABEL"
+T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') && P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || fail "herdr tab create 응답에서 tab·pane 을 읽지 못했다: $LABEL"
 herdr pane rename "$P" "$LABEL" >/dev/null
 if [ "${ORCH:-}" = codex ]; then DEF="cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"; else DEF="cc --mode=dev --model=opus"; fi
 herdr pane run "$P" "${LAUNCH:-$DEF}" >/dev/null
 for _ in $(seq 1 30); do
-  s=$(herdr pane get "$P" | j 'str(d["result"]["pane"].get("agent"))+" "+d["result"]["pane"]["agent_status"]')
+  s=$(herdr pane get "$P" 2>/dev/null | j 'str(d["result"]["pane"].get("agent"))+" "+d["result"]["pane"]["agent_status"]') || s=""
   case "$s" in None*) ;; *" idle"|*" done"|*" blocked") break;; esac
   herdr pane wait-output "$P" --regex 'zzz_never' --timeout 2000 >/dev/null 2>&1 || true
 done
@@ -67,4 +70,5 @@ if herdr pane read "$P" --source visible --lines 60 2>/dev/null | grep -qF -- "$
   if herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; then echo "$NAME $T $P working"; exit 0; fi
   gate
 fi
-echo "$NAME $T $P NOT_STARTED:$(herdr agent get "$NAME" | j 'd["result"]["agent"]["agent_status"]')"; exit 3
+st=$(herdr agent get "$NAME" 2>/dev/null | j 'd["result"]["agent"]["agent_status"]') || st=unknown
+echo "$NAME $T $P NOT_STARTED:$st"; exit 3

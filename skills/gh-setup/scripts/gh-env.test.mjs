@@ -82,6 +82,44 @@ test('gh-env.mjs 는 손상된 설정을 새로 만들지 않고 오류로 멈�
   }
 });
 
+for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env.mjs')]], ['python', PYTHON && [PYTHON, path.join(DIR, 'gh_env.py')]]]) {
+  test(`${runtime}: 사용법 오류는 stdout 없이 exit 2 이고, 읽기 명령과 사용법 오류는 설정 파일을 만들지 않는다`, { skip: !cmd && 'python 없음' }, (t) => {
+    const s = sandbox(t);
+    const stub = (name, body) => {
+      const bin = path.join(s.dir, name);
+      fs.mkdirSync(bin);
+      fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      return { ...s.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+    };
+    const missing = stub('gh-missing', 'exit 1');
+    const installed = stub('gh-installed', 'case "$1" in --version) echo "gh version 2.0.0";; extension) echo "sudosubin/gh-attach";; esac; exit 0');
+    const gh = (...args) => spawnSync(cmd[0], [...cmd.slice(1), ...args], { env: missing, encoding: 'utf8' });
+    const ghInstalled = (...args) => spawnSync(cmd[0], [...cmd.slice(1), ...args], { env: installed, encoding: 'utf8' });
+    for (const args of [['config', 'set'], ['config', 'set', 'terminals', ',']]) {
+      const r = gh(...args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.equal(r.stdout, '', args.join(' '));
+      assert.match(r.stderr, /^✗ /, args.join(' '));
+    }
+    const nokey = gh('config', 'get', 'nokey');
+    assert.equal(nokey.status, 0);
+    assert.match(nokey.stdout, /^null\n/);
+    for (const args of [['plan'], ['config', 'get'], ['install', '--dry-run'], ['install', '--os', 'windows', '--dry-run']]) {
+      assert.equal(gh(...args).status, 0, args.join(' '));
+    }
+    const dryInstalled = ghInstalled('install', '--dry-run');
+    assert.equal(dryInstalled.status, 0, dryInstalled.stderr);
+    assert.match(dryInstalled.stdout, /이미 설치되어 있다/);
+    assert.equal(fs.existsSync(s.file), false, '읽기 명령과 dry-run 은 설정 파일을 만들지 않는다');
+    for (const [args, run] of [[['detect'], gh], [['status'], gh], [['install', '--os', 'windows'], gh], [['install'], ghInstalled], [['config', 'set', 'terminals', 'bash'], gh]]) {
+      fs.rmSync(s.file, { force: true });
+      assert.equal(run(...args).status, 0, args.join(' '));
+      assert.equal(fs.existsSync(s.file), true, `${args.join(' ')} 는 설정을 저장한다`);
+    }
+    assert.deepEqual(json(s.file).terminals, ['bash']);
+  });
+}
+
 test('gh_env.py detect 는 issue-* 키를 남기고 손상된 설정은 덮지 않는다', { skip: !PYTHON && 'python 없음' }, (t) => {
   const s = sandbox(t);
   fs.writeFileSync(s.file, JSON.stringify(ISSUE_KEYS));

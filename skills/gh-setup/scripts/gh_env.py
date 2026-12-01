@@ -514,7 +514,8 @@ def detect_package_managers(os_name):
     return [c for c in candidates if has(c)]
 
 
-def cmd_detect(opts):
+def detect_settings(opts):
+    """감지 결과를 기존 설정과 합쳐 돌려준다. 저장과 출력은 하지 않는다."""
     os_name = opts.get("os") or detect_os()
     distro = {"id": opts["distro"], "like": ""} if opts.get("distro") else detect_distro()
     prev = read_settings() or {}
@@ -537,6 +538,11 @@ def cmd_detect(opts):
             "installed": False, "version": None, "authenticated": False, "account": None, "attachExtension": False,
         },
     })
+    return settings, distro
+
+
+def cmd_detect(opts):
+    settings, distro = detect_settings(opts)
     write_settings(settings)
 
     print("  OS        : %s%s / %s" % (
@@ -594,11 +600,8 @@ def ensure_attach_extension(dry_run=False):
 
 
 def load_or_detect():
-    existing = read_settings()
-    if existing:
-        return existing
-    cmd_detect({})
-    return read_settings()
+    """저장된 설정, 없으면 감지값. 파일은 쓰지 않는다. 저장은 detect·status·install·login·config set 이 한다."""
+    return read_settings() or detect_settings({})[0]
 
 
 def attach_session_token_set():
@@ -608,7 +611,7 @@ def attach_session_token_set():
 
 
 def cmd_status():
-    settings = read_settings() or load_or_detect()
+    settings = load_or_detect()
     settings["gh"] = gh_state()
     settings["gh"]["attachExtension"] = attach_extension_installed() if settings["gh"]["installed"] else False
     write_settings(settings)
@@ -758,7 +761,8 @@ def cmd_install(opts):
         print("✓ gh 가 이미 설치되어 있다 (%s)" % current["version"])
         current["attachExtension"] = ensure_attach_extension(dry_run=opts.get("dry_run"))
         settings["gh"] = current
-        write_settings(settings)
+        if not opts.get("dry_run"):
+            write_settings(settings)
         emit(settings)
         return
 
@@ -774,6 +778,8 @@ def cmd_install(opts):
         print("")
         print("INSTALLED=0")
         print("NEEDS_USER_ACTION=%d" % len(manual))
+        if not opts.get("dry_run"):
+            write_settings(settings)
         emit(settings, {"OS": ctx["family"]})
         return
 
@@ -849,8 +855,8 @@ LIST_KEYS = ("terminals", "downloaders", "packageManagers")
 
 
 def cmd_config(action, key, value):
-    settings = load_or_detect()
     if action == "get":
+        settings = load_or_detect()
         if not key:
             print(json.dumps(settings, indent=2, ensure_ascii=False))
         else:
@@ -871,6 +877,7 @@ def cmd_config(action, key, value):
     items = [v.strip() for v in value.split(",") if v.strip()]
     if not items:
         usage(2, "%s 에 값이 하나 이상 필요하다 (쉼표로 구분)" % key)
+    settings = load_or_detect()
     settings[key] = items
     write_settings(settings)
     print("✓ %s = %s" % (key, ", ".join(settings[key])))

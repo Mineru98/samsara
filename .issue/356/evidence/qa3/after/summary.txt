@@ -1,0 +1,71 @@
+HEAD abf05c7de2a51192ef0d2bd2c8f3f06176fda819
+== W03 phase
+G03 merge close-cleanup issue 없음 | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: issue 가 필요하다 (1 이상의 정수)
+G04 start 없는 파일 | rc=2 out=0B err1=✗ REQUEST_UNREADABLE: --request 파일이 없다: /nonexistent.json
+G04 start 디렉터리 | rc=2 out=0B err1=✗ REQUEST_UNREADABLE: --request 경로가 파일이 아니라 폴더다: $T/dir
+G19 start 깊은 중첩 | rc=2 out=0B err1=✗ JSON_TOO_DEEP: 256 바이트에서 중첩이 256 단계를 넘는다
+contract start bogus | rc=2 out=0B err1=✗ UNKNOWN_PROPERTY: request 의 키는 정확히 apiVersion, checkpoint, contractId, effectResult, input, phaseId, state 여야 한다
+G04 merge 없는 파일 | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request 파일이 없다: /nonexistent.json
+G04 merge 디렉터리 | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request 경로가 파일이 아니라 폴더다: $T/dir
+G19 merge 깊은 중첩 | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 256 바이트에서 중첩이 256 단계를 넘는다
+contract merge bogus | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request 의 키는 정확히 apiVersion, checkpoint, contractId, data, phaseId 여�
+G04 end 없는 파일 | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request 파일이 없다: /nonexistent.json
+G04 end 디렉터리 | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request 경로가 파일이 아니라 폴더다: $T/dir
+G19 end 깊은 중첩 | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 256 바이트에서 중첩이 256 단계를 넘는다
+contract end bogus | rc=2 out=0B err1=✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request 의 키는 정확히 apiVersion, checkpoint, contractId, input, phaseId 여
+== W05 herdr-orch
+G08 end-tab 없는 agent | rc=1 out=0B err1=✗ herdr 에서 agent 를 찾지 못했다: no-such-agent
+G08 end-tab herdr 호출: send-keys=0 wait-output=0
+G08 start-finish 없는 agent | rc=1 out=0B err1=✗ herdr 에서 agent 를 찾지 못했다: no-such-agent
+G08 start-finish herdr 호출: send-keys=0
+G08 start-tab NOT_STARTED | rc=3 out=34B err1=
+G08 start-tab stdout: issue-9 t1 p1 NOT_STARTED:unknown
+== W06 gh-env (빈 HOME 마다 새로)
+node gh-env.mjs [config set] | rc=2 out=0B err1=✗ config get [key] 또는 config set <key> <value> 로 쓴다
+  -> settings.json 없음
+node gh-env.mjs [config set terminals ,] | rc=2 out=0B err1=✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+  -> settings.json 없음
+node gh-env.mjs [config get nokey] | rc=0 out=191B err1=
+  -> settings.json 없음
+node gh-env.mjs [config get] | rc=0 out=625B err1=
+  -> settings.json 없음
+node gh-env.mjs [plan] | rc=0 out=875B err1=
+  -> settings.json 없음
+node gh-env.mjs [install --dry-run] | rc=0 out=314B err1=
+  -> settings.json 없음
+node gh-env.mjs [detect] | rc=0 out=321B err1=
+  -> settings.json 생성됨
+node gh-env.mjs [status] | rc=0 out=465B err1=
+  -> settings.json 생성됨
+python3 gh_env.py [config set] | rc=2 out=0B err1=✗ config get [key] 또는 config set <key> <value> 로 쓴다
+  -> settings.json 없음
+python3 gh_env.py [config set terminals ,] | rc=2 out=0B err1=✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+  -> settings.json 없음
+python3 gh_env.py [config get nokey] | rc=0 out=192B err1=
+  -> settings.json 없음
+python3 gh_env.py [config get] | rc=0 out=610B err1=
+  -> settings.json 없음
+python3 gh_env.py [plan] | rc=0 out=877B err1=
+  -> settings.json 없음
+python3 gh_env.py [install --dry-run] | rc=0 out=316B err1=
+  -> settings.json 없음
+python3 gh_env.py [detect] | rc=0 out=313B err1=
+  -> settings.json 생성됨
+python3 gh_env.py [status] | rc=0 out=466B err1=
+  -> settings.json 생성됨
+sh gh-env.sh [config set] | rc=2 out=0B err1=✗ config get [key] 또는 config set <key> <value> 로 쓴다
+  -> settings.json 없음
+sh gh-env.sh [config set terminals ,] | rc=2 out=0B err1=✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+  -> settings.json 없음
+sh gh-env.sh [config get nokey] | rc=0 out=191B err1=
+  -> settings.json 없음
+sh gh-env.sh [config get] | rc=0 out=625B err1=
+  -> settings.json 없음
+sh gh-env.sh [plan] | rc=0 out=874B err1=
+  -> settings.json 없음
+sh gh-env.sh [install --dry-run] | rc=0 out=314B err1=
+  -> settings.json 없음
+sh gh-env.sh [detect] | rc=0 out=323B err1=
+  -> settings.json 생성됨
+sh gh-env.sh [status] | rc=0 out=464B err1=
+  -> settings.json 생성됨

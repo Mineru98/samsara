@@ -1,0 +1,51 @@
+E1 병합 효과 없음: merge 결과                          {"code":1,"merged":false,"mergeObserved":false,"cause":"not-observed","err":""}
+E1 journal                                     ["pr-merge:recovery-required/MERGE_NOT_OBSERVED"]
+E1 재실행(여전히 효과 없음)                              {"code":1,"merged":false,"mergeObserved":false,"cause":"not-observed","err":"","mergeCalls":1}
+E1 복구 뒤 재실행                                    {"code":0,"merged":true,"mergeObserved":true,"err":"","mergeCalls":1}
+E1 journal(최종)                                 ["pr-merge:completed/MERGE_NOT_OBSERVED","pr-merge:completed/MERGE_NOT_OBSERVED","pr-merge:completed"]
+E2 kill 된 merge                                {"code":null,"signalExit":true}
+E2 journal(kill 직후)                            ["pr-merge:running"]
+E2 재실행                                         {"code":0,"merged":true,"mergeObserved":true,"err":"","reconciled":true,"mergeCalls":0}
+E2 journal(재실행 뒤)                              ["pr-merge:completed","pr-merge:completed"]
+E2 close                                       {"code":0,"closed":true}
+E3 동시 merge 3개                                 [{"code":0,"merged":true,"err":""},{"code":0,"merged":true,"err":""},{"code":0,"merged":true,"err":""}]
+E3 pr merge 호출 수(마지막 실행 로그)                    1
+E3 journal                                     ["pr-merge:completed","pr-merge:completed","pr-merge:completed"]
+E3 남은 lock                                     []
+E4 pr view=empty merge                         {"code":1,"err":"✗ PR head branch 응답이 JSON이 아니다.","mergeCalls":0,"stack":false}
+E4 pr view=empty close                         {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=null merge                          {"code":1,"err":"✗ PR head branch가 비어 있어 merge하지 않는다.","mergeCalls":0,"stack":false}
+E4 pr view=null close                          {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=string merge                        {"code":1,"err":"✗ PR head branch가 비어 있어 merge하지 않는다.","mergeCalls":0,"stack":false}
+E4 pr view=string close                        {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=truncated merge                     {"code":1,"err":"✗ PR head branch 응답이 JSON이 아니다.","mergeCalls":0,"stack":false}
+E4 pr view=truncated close                     {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=missing-fields merge                {"code":1,"err":"✗ PR head branch가 비어 있어 merge하지 않는다.","mergeCalls":0,"stack":false}
+E4 pr view=missing-fields close                {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=array merge                         {"code":1,"err":"✗ PR head branch가 비어 있어 merge하지 않는다.","mergeCalls":0,"stack":false}
+E4 pr view=array close                         {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E5 approvals 디렉터리                              ["6d923dd29c8ae0c6652b2afdd4a8a23411c1cadbbee94fcc2d46b7bd59a52075.json"]
+E5 승인 레코드 절반 잘림                                {"code":3,"merged":false,"hold":"MERGE_APPROVAL_REQUIRED","err":"","mergeCalls":0,"stack":false}
+E5 승인 레코드 빈 파일                                 {"code":3,"merged":false,"hold":"MERGE_APPROVAL_REQUIRED","err":"","mergeCalls":0,"stack":false}
+E5b samsara 아래 파일                              ["approval.key","approvals","approvals/f5573f4e3248073667c005b9de1be32eb58fa2ff4277806d9049d98dc2cccc9b.json"]
+E5b 서명 키 빈 파일                                  {"code":3,"merged":false,"hold":"MERGE_APPROVAL_REQUIRED","err":"","mergeCalls":0,"stack":false}
+E6 merge 전 close                               {"code":3,"closed":false,"hold":"MERGE_NOT_OBSERVED"}
+E6 close --issue [0]                           {"code":2,"err":"✗ 이슈 번호가 아니다: 0","stack":false}
+E6 close --issue [-1]                          {"code":2,"err":"✗ 이슈 번호가 아니다: -1","stack":false}
+E6 close --issue [abc]                         {"code":2,"err":"✗ 이슈 번호가 아니다: abc","stack":false}
+E6 close --issue [1.5]                         {"code":2,"err":"✗ 이슈 번호가 아니다: 1.5","stack":false}
+E6 close --issue []                            {"code":2,"err":"✗ close 에 --issue <번호> 가 필요하다","stack":false}
+E6 close --issue [99999999999999999999]        {"code":2,"err":"✗ 이슈 번호가 아니다: 99999999999999999999","stack":false}
+E6 close --issue [7 8]                         {"code":2,"err":"✗ 이슈 번호가 아니다: 7 8","stack":false}
+E6 merge --pr abc                              {"code":2,"err":"✗ PR 번호가 아니다: abc","stack":false}
+E6 merge --head 빈값                             {"code":2,"err":"✗ merge 에 --head <검사한 head sha> 가 필요하다"}
+E6 merge --method octopus                      {"code":2,"err":"✗ 알 수 없는 merge 방식: octopus (가능: squash, merge, rebase)","mergeCalls":0}
+E7 failed 기록                                   {"code":0,"closed":false,"integrationFailed":true,"issueState":"OPEN"}
+E7 옵션 없는 close(실패 뒤)                           {"code":3,"closed":false,"hold":"INTEGRATION_NOT_VERIFIED"}
+E7 --integration bogus                         {"code":2,"err":"✗ --integration 은 passed 또는 failed 다: bogus"}
+E7 passed 로 해제                                 {"code":0,"closed":true,"closeObserved":true}
+E7 passed 재호출(멱등)                              {"code":0,"closed":true,"already":true,"closeCalls":0}
+E7 journal                                     ["pr-merge:completed","issue-close:completed/INTEGRATION_FAILED","issue-close:completed"]
+E7b 동시 close 3개                                [{"code":0,"closed":true},{"code":0,"closed":true,"already":true},{"code":0,"closed":true,"already":true}]
+E7b journal                                    ["pr-merge:completed","issue-close:completed"]
+E8 실패 기록 journal 손상 뒤 옵션 없는 close              {"code":3,"closed":false,"hold":"JOURNAL_UNREADABLE","closeCalls":0}

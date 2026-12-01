@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
-  readFileSync,
   realpathSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -11,8 +10,8 @@ import {
   PHASE_CONTRACT_ID,
   canonicalJsonBytes,
   exactKeys as contractExactKeys,
-  parseCanonicalJson,
   phaseApprovalId,
+  readPhaseRequest,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
 import { readWorktreeList } from './issue-lock.mjs';
@@ -69,7 +68,7 @@ const parseRequest = (requestPath) => {
   if (typeof requestPath !== 'string' || !path.isAbsolute(requestPath)) {
     throw new TypeError('--request <JSON 파일의 절대 경로> 가 필요하다');
   }
-  const request = parseCanonicalJson(readFileSync(requestPath));
+  const request = readPhaseRequest(requestPath);
   exactKeys(request, REQUEST_KEYS, 'request');
   exactKeys(request.checkpoint, CHECKPOINT_KEYS, 'request.checkpoint');
   if (request.apiVersion !== PHASE_API_VERSION) throw new TypeError(`지원하지 않는 apiVersion 이다: ${request.apiVersion}`);
@@ -169,7 +168,8 @@ const requiredString = (value, label) => {
   return value;
 };
 const requiredPositive = (value, label) => {
-  if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${label} 는 1 이상의 정수여야 한다: ${value}`);
+  if (value === undefined) throw new TypeError(`${label} 가 필요하다 (1 이상의 정수)`);
+  if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${label} 는 1 이상의 정수여야 한다: ${JSON.stringify(value)}`);
   return value;
 };
 const pathError = (code, message) => {

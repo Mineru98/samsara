@@ -1,0 +1,230 @@
+# code=/home/mineru/Documents/Github/samsara-issue-382 sha=d284d8445147754fa639d8c7fd7063ebea3b0466
+issue=5
+https://github.com/example/demo/pull/6
+approve recorded= true
+merged= true issueState= OPEN
+$ close --integration failed
+{
+  "closed": false,
+  "issue": 5,
+  "integrationFailed": true,
+  "recoveryRequired": true,
+  "issueState": "OPEN",
+  "approvalId": "issue-merge:pr-merge:e6266add0fde2006715c5e7cdd6f90d78b58995ecddecdbfacdb221757366d84"
+}
+exit=0
+  issue state: OPEN enhancement,version:0.1.1,status:in-process
+  comments: 0
+$ close (옵션 없음) → INTEGRATION_NOT_VERIFIED 기대
+{
+  "held": true,
+  "holdCode": "INTEGRATION_NOT_VERIFIED",
+  "hint": "이번 merge 뒤의 close 기록이 통합 검증 실패다. 복구한 뒤 통합 검증을 다시 통과시키고 close --issue <n> --integration passed 로 닫는다.",
+  "closed": false,
+  "issue": 5,
+  "approvalId": "issue-merge:pr-merge:e6266add0fde2006715c5e7cdd6f90d78b58995ecddecdbfacdb221757366d84",
+  "pr": 6
+}
+exit=3
+  issue state: OPEN enhancement,version:0.1.1,status:in-process
+  comments: 0
+$ close --integration failed + --comment-file (문서에 없는 조합)
+✗ --integration failed 는 이슈를 건드리지 않으므로 --comment-file 과 함께 쓰지 않는다. 실패 코멘트는 따로 남긴다
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+                               --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
+  candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
+  schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+  schedule hold --base <b> --pr <n> (--reason <text> | --clear)
+  schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
+  schedule release --base <b> (--pr <n> | --owned <N>...)               merge 없이 끝난 merge tab 의 항목을 되돌림
+  status <n> <open|plan|in-process|review|close>
+  cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
+          [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
+          [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
+  phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
+
+  --base <branch>   기준 브랜치 고정
+exit=2
+$ scheduler queue / doctor
+scheduler 기록이 없다.
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[ok] agents: herdr agent 0개
+[skipped] tracker: --offline
+
+✗ RECOVERY_REQUIRED  중단된 작업: issue-close #5 (recovery-required)  (20261201T191403388Z-09cf413f)
+    조치: node /home/mineru/Documents/Github/samsara-issue-382/skills/issue-merge/scripts/issue-merge.mjs schedule --base '<base>' 가 이슈 상태로 재조정한다. 이슈가 열려 있으면 issue-merge close --issue 5 를 승인 뒤 다시 실행한다
+
+결과: 조치가 필요한 문제 있음
+$ close --integration bogus
+✗ --integration 은 passed 또는 failed 다: bogus
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+                               --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
+  candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
+  schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+  schedule hold --base <b> --pr <n> (--reason <text> | --clear)
+  schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
+  schedule release --base <b> (--pr <n> | --owned <N>...)               merge 없이 끝난 merge tab 의 항목을 되돌림
+  status <n> <open|plan|in-process|review|close>
+  cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
+          [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
+          [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
+  phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
+
+  --base <branch>   기준 브랜치 고정
+exit=2
+$ unblocked --issue (실패 기록 상태)
+{
+  "ok": true,
+  "issue": 5,
+  "candidates": [],
+  "ready": []
+}
+$ close --integration passed
+{
+  "closed": true,
+  "provider": "github",
+  "issue": 5,
+  "issueKey": "#5",
+  "commented": true,
+  "approvalId": "issue-merge:pr-merge:e6266add0fde2006715c5e7cdd6f90d78b58995ecddecdbfacdb221757366d84",
+  "closeObserved": true
+}
+exit=0
+  issue state: CLOSED enhancement,version:0.1.1,status:close
+  comments: 1
+$ close again
+{
+  "closed": true,
+  "provider": "github",
+  "issue": 5,
+  "issueKey": "#5",
+  "commented": false,
+  "approvalId": "issue-merge:pr-merge:e6266add0fde2006715c5e7cdd6f90d78b58995ecddecdbfacdb221757366d84",
+  "closeObserved": true,
+  "alreadyClosed": true
+}
+exit=0
+A=7 B=8
+https://github.com/example/demo/pull/9
+$ close A --integration failed
+{
+  "closed": false,
+  "issue": 7,
+  "integrationFailed": true,
+  "recoveryRequired": true,
+  "issueState": "OPEN",
+  "approvalId": "issue-merge:pr-merge:4bf134cac2ee16916c76763286f60a7a9f6c63bbecab2cfb23b60d5bc8c6a0e1"
+}
+exit=0
+$ unblocked --issue A (실패 기록, 후행 B 가 풀리면 안 됨)
+{"ready":[],"cands":[{"number":8,"title":"feat: add i","url":"https://github.com/example/demo/issues/8","predecessors":[{"number":7,"done":false}],"ready":false}]}
+$ issue-start fetch B (선행 A 가 열려 있음, 기대 차단)
+! 선행 이슈 #7 이 아직 끝나지 않았다.
+✗ start 온톨로지 guard 실패: 선행 이슈가 아직 끝나지 않았다.
+  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.
+  (검증 원문: start schema validation failed: /observed/ready must be equal to constant)
+exit=2
+$ close A --integration passed
+{
+  "closed": true,
+  "provider": "github",
+  "issue": 7,
+exit=0
+$ unblocked --issue A (닫힌 뒤)
+{"ready":[8]}
+$ fetch B (닫힌 뒤)
+✓ 이슈 #8 수집 완료 — feat: add i
+  라벨: enhancement, version:0.1.1, status:open / 상태: OPEN
+  본문: .issue/8/issue.md
+exit=0
+$ doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.EiHPJUtavV/work/.git
+[ok] settings: 설정 파일 정상
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 6개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[ok] agents: herdr agent 0개
+[skipped] tracker: --offline
+
+발견된 문제가 없다.
+
+결과: 조치가 필요한 문제 없음
+exit=0
+$ operations
+끝나지 않은 작업이 없다.
+exit=0
+$ issue-close journal records
+{"operationId":"20261201T191403388Z-09cf413f","key":"issue-close:5","status":"completed","errorCode":"INTEGRATION_FAILED","recoveryAction":"20261201T191404390Z-900614b7 가 이슈 close 를 확인"}
+{"operationId":"20261201T191404390Z-900614b7","key":"issue-close:5","status":"completed","errorCode":null,"recoveryAction":null}
+{"operationId":"20261201T191407659Z-4f04de05","key":"issue-close:7","status":"completed","errorCode":"INTEGRATION_FAILED","recoveryAction":"20261201T191408122Z-c241962d 가 이슈 close 를 확인"}
+{"operationId":"20261201T191408122Z-c241962d","key":"issue-close:7","status":"completed","errorCode":null,"recoveryAction":null}
+$ phase15-doctor.sh
+== doctor: 설정 있는 HOME 전후
+236adb5a2b7ba60b8aee4490dfdaac12a5d0099750975625662d2a58d87d0b08  /tmp/tmp.EiHPJUtavV/home/.issue/settings.json
+total 12
+drwxrwxr-x 2 mineru mineru 4096 2026-12-02 04:14:08.875011072 +0900 .
+drwxrwxr-x 4 mineru mineru 4096 2026-12-02 04:14:08.874011063 +0900 ..
+-rw-rw-r-- 1 mineru mineru   33 2026-12-02 04:14:08.875011072 +0900 settings.json
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.EiHPJUtavV/work/.git
+[ok] settings: 설정 파일 정상
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 6개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[ok] agents: herdr agent 0개
+[skipped] tracker: --offline
+
+발견된 문제가 없다.
+
+결과: 조치가 필요한 문제 없음
+doctor exit=0
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.EiHPJUtavV/work/.git
+[ok] settings: 설정 파일 정상
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 6개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[ok] agents: herdr agent 0개
