@@ -959,6 +959,28 @@ test('원격이 코멘트를 돌려주지 않아도 코멘트 뒤 죽은 close �
   }
 });
 
+test('원격이 코멘트를 돌려주지 않아도 close 가 연달아 끊긴 뒤의 재실행은 코멘트를 다시 달지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    w.setState({ crashOn: 'issue close', hideComments: true });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
+    w.setState({ crashOn: 'issue edit', issueState: 'OPEN' });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
+    w.setState({ crashOn: null });
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.equal(again.json.commented, false);
+    assert.equal(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments.length, 1);
+  } finally {
+    w.done();
+  }
+});
+
 test('끊긴 close 기록이 완료 기록과 함께 남아 있으면 close 재실행이 그 기록을 닫는다', () => {
   const w = world();
   try {

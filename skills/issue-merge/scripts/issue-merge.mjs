@@ -989,7 +989,12 @@ function settleEarlier(root, op, update, what) {
   for (const { record } of listOperations(root)) {
     if (!record || record.operationId === op.operationId || record.idempotencyKey !== op.idempotencyKey) continue;
     if (!['running', 'interrupted', 'recovery-required'].includes(record.status) || record.errorCode === 'INTEGRATION_FAILED') continue;
-    transition(record, 'completed', { ...update, recoveryAction: `${op.operationId} 가 ${what} 확인` });
+    try {
+      transition(record, 'completed', { ...update, recoveryAction: `${op.operationId} 가 ${what} 확인` });
+    } catch (error) {
+      // 조회한 뒤 scheduler 가 먼저 닫았다. 디스크의 기록이 정본이고, 이번 실행의 기록은 그대로 끝내야 한다.
+      if (!(error instanceof JournalError) || error.code !== 'JOURNAL_INVALID_TRANSITION') throw error;
+    }
   }
 }
 
@@ -1154,7 +1159,8 @@ function cmdClose(args) {
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
   const tracker = createTracker(root);
-  let interrupted = null;
+  let interrupted = false;
+  let postedHashes = [];
   const outcome = guarded(root, {
     locks: [{ scope: 'issue', id: issue }],
     journal: { operationType: 'issue-close', idempotencyKey: `issue-close:${issue}`, issueId: String(issue), branch: approval.target.branch },
@@ -1189,8 +1195,11 @@ function cmdClose(args) {
     // 이슈를 다시 열고 새 PR 을 merge 한 회차라면 지난 회차의 기록은 보지 않는다.
     const ops = listOperations(root).map((x) => x.record).filter(Boolean);
     const anchor = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`));
-    const last = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && (!anchor || op.startedAt >= anchor.startedAt)).at(-1);
-    interrupted = last && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED' ? last : null;
+    const round = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && (!anchor || op.startedAt >= anchor.startedAt));
+    const last = round.at(-1);
+    interrupted = Boolean(last) && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED';
+    // 끊긴 실행이 연달아 있으면 코멘트를 단 실행이 마지막이 아닐 수 있다.
+    postedHashes = round.map((op) => op.observedState?.commentSha256).filter(Boolean);
     return null;
   }, (op) => {
     if (integration === 'failed') {
@@ -1210,23 +1219,24 @@ function cmdClose(args) {
     const squash = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
     const body = commentFile && squash(readFileSync(commentFile, 'utf8'));
     const commentSha256 = commentFile && createHash('sha256').update(body).digest('hex');
-    const posted = Boolean(commentFile && interrupted) && (interrupted.observedState?.commentSha256 === commentSha256
+    const posted = Boolean(commentFile) && interrupted && (postedHashes.includes(commentSha256)
       || (Boolean(body) && (tracker.issueView(args.issue)?.comments ?? []).some((c) => squash(c.body) === body)));
     if (commentFile && !posted) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
-      checkpoint(op, { observedState: { commentSha256 } });
     }
+    if (commentFile) checkpoint(op, { observedState: { commentSha256 } });
     // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
     if (tracker.issueView(args.issue)?.state !== 'CLOSED') {
       const r = tracker.issueClose(args.issue);
       if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
     }
     const state = tracker.issueView(args.issue)?.state ?? null;
-    if (state !== 'CLOSED') return { status: 'recovery-required', update: { observedState: { state } }, result: { state, commentAlreadyPosted: posted } };
+    const observedState = { state, ...(commentFile ? { commentSha256 } : {}) };
+    if (state !== 'CLOSED') return { status: 'recovery-required', update: { observedState }, result: { state, commentAlreadyPosted: posted } };
     // 이슈 lock 을 쥔 지금, 앞서 죽은 close 기록은 실행자가 없다. 이번 close 가 닫은 것으로 함께 닫아야 doctor 가 복구를 요구하지 않는다.
     settleEarlier(root, op, { observedState: { state } }, '이슈 close 를');
-    return { status: 'completed', update: { observedState: { state } }, result: { state, commentAlreadyPosted: posted } };
+    return { status: 'completed', update: { observedState }, result: { state, commentAlreadyPosted: posted } };
   });
   if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
   if (outcome.result?.error) fail(outcome.result.error);
