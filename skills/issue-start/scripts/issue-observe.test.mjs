@@ -855,6 +855,9 @@ test('#355 허용값 밖 status 항목은 손상으로 보고하고 나머지 �
   const queue = f.json(['queue']);
   assert.deepEqual(queue.queues[0].entries.map((e) => e.prNumber), [12]);
   assert.equal(queue.unreadable[0].error, 'SCHEDULER_CORRUPT');
+  const human = f.start(['queue']);
+  assert.match(human.out, /PR #12 #130 {2}waiting/);
+  assert.match(human.out, /✗ 읽지 못한 scheduler 파일 .*\(SCHEDULER_CORRUPT\)/);
   assert.equal(f.json(['doctor', '--offline']).ok, false);
   const overview = f.json(['overview', '129', '--offline']);
   assert.deepEqual(overview.schedulerUnreadable.map((u) => u.error), ['SCHEDULER_CORRUPT']);
@@ -871,6 +874,27 @@ test('#355 Journal 디렉터리가 dangling symlink 면 operations·doctor 가 e
     assert.match(r.err, /^✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다/);
     assert.doesNotMatch(r.err, /JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH/);
   }
+});
+
+test('#355 읽을 권한이 없는 Journal 파일은 읽지 못한 파일로 세고 나머지 기록을 보인다', { skip: process.getuid?.() === 0 ? 'root 는 권한 0 파일도 읽는다' : false }, async (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.common, 'samsara', 'journal'), { recursive: true });
+  const journal = await import(fileURLToPath(new URL('./issue-journal.mjs', import.meta.url)));
+  const wt = path.join(f.dir, 'gone');
+  let op = journal.beginOperation({ cwd: f.repo, operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${wt}`, issueId: null, worktreePath: wt });
+  op = journal.transition(op, 'prepared');
+  journal.transition(op, 'running');
+  const locked = path.join(f.common, 'samsara', 'journal', 'zz-locked.json');
+  writeFileSync(locked, '{}');
+  chmodSync(locked, 0);
+
+  const r = f.start(['operations']);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, new RegExp(`worktree-cleanup #- {2}running {2}${op.operationId}`));
+  assert.match(r.out, /✗ 읽지 못한 Journal 파일 zz-locked\.json \(JOURNAL_PERMISSION_DENIED\)/);
+  assert.doesNotMatch(`${r.out}${r.err}`, /EACCES|permission denied/);
+  assert.deepEqual(f.json(['operations']).unreadable, [{ file: 'zz-locked.json', error: 'JOURNAL_PERMISSION_DENIED' }]);
+  assert.match(f.start(['doctor', '--offline']).out, /✗ JOURNAL_PERMISSION_DENIED {2}Journal 파일을 읽지 못했다: zz-locked\.json/);
 });
 
 test('#355 doctor(비오프라인 포함)는 사용자 설정을 쓰지 않는다: 내용·mtime 이 그대로다', (t) => {
