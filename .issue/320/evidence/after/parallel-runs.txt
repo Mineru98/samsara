@@ -1,0 +1,8 @@
+# after — #320 테스트 5회 반복 (파일 5회 실행, 회차마다 병렬 라운드 5 + push lock 밖 1 + sync-base 받아오기 실패 1 + pushurl 2개·pre-push 인자 1 + 추적 ref 비교 갱신 1 + 이미 맞춘 추적 ref 거짓 경보 없음 1)
+# 명령: node --test --test-name-pattern='#320' scripts/parallel-worktree-recovery.test.mjs
+# Node v24.22.1 / git version 2.43.0
+run 1 exit=0 ℹ pass 10 ℹ fail 0 
+run 2 exit=0 ℹ pass 10 ℹ fail 0 
+run 3 exit=0 ℹ pass 10 ℹ fail 0 
+run 4 exit=0 ℹ pass 10 ℹ fail 0 
+run 5 exit=0 ℹ pass 10 ℹ fail 0 

@@ -84,7 +84,7 @@ function world() {
     pr: {
       number: 42, state: 'OPEN', headRefName: 'feat/7-x', baseRefName: 'main',
       headRefOid: git(wt, 'rev-parse', 'HEAD'), baseRefOid: git(repo, 'rev-parse', 'HEAD'),
-      title: 'feat: work', body: '작업 요약', commits: [], mergeCommit: null,
+      title: 'feat: work', body: '작업 요약', commits: [], mergeCommit: null, closingIssuesReferences: [],
     },
     checks: [{ name: 'test', bucket: 'pass' }],
     issueState: 'OPEN',
@@ -590,9 +590,9 @@ test('T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부�
     assert.equal(w.approveMerge().code, 0);
     assert.equal(w.merge().code, 0);
     const again = w.merge();
-    assert.equal(again.code, HELD);
-    assert.equal(again.json.holdCode, 'PR_NOT_OPEN');
-    assert.equal(again.json.prState, 'MERGED');
+    assert.equal(again.code, 0);
+    assert.equal(again.json.reconciled, true);
+    assert.equal(again.json.mergeCommit, 'f'.repeat(40));
     assert.deepEqual(mutations(again.calls), []);
 
     w.setPr({ state: 'CLOSED', mergeCommit: null });

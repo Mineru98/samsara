@@ -64,6 +64,12 @@ function ghJson(args, opts = {}) {
   }
 }
 
+/** 같은 보호를 두 출처에서 읽었을 때. 하나라도 켜져 있으면 enabled, 둘 다 없음이 확인돼야 none 이다. */
+const anyEnabled = (...states) => {
+  if (states.includes('enabled')) return 'enabled';
+  return states.every((s) => s === 'none') ? 'none' : 'unknown';
+};
+
 /**
  * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
  */
@@ -122,6 +128,63 @@ export const gitHost = {
     if (matchHead) args.push('--match-head-commit', matchHead);
     const r = run('gh', args, runOpts);
     return { ok: r.code === 0, out: r.out, err: r.err };
+  },
+
+  /**
+   * base 브랜치의 서버 측 보호(설계 19.6·19.7). 항목마다 'enabled' | 'none' | 'unknown'(조회 실패). 설정은 바꾸지 않는다.
+   * classic protection 의 strict 는 관리자 권한이 있어야 읽힌다. 읽지 못하면 unknown 이다.
+   */
+  mergeGovernance(branch, opts = {}) {
+    const api = (args) => {
+      const r = run('gh', ['api', ...args], opts);
+      if (r.code !== 0) return { ok: false, err: r.err || r.out };
+      try {
+        return { ok: true, body: JSON.parse(r.out) };
+      } catch {
+        return { ok: false, err: 'JSON 이 아님' };
+      }
+    };
+    const flag = (value) => (value ? 'enabled' : 'none');
+    const ref = encodeURIComponent(branch);
+
+    const info = api([`repos/{owner}/{repo}/branches/${ref}`]);
+    const branchProtection = info.ok && typeof info.body?.protected === 'boolean' ? flag(info.body.protected) : 'unknown';
+    let classicStrict = branchProtection === 'none' ? 'none' : 'unknown';
+    if (branchProtection === 'enabled') {
+      const checks = api([`repos/{owner}/{repo}/branches/${ref}/protection/required_status_checks`]);
+      if (checks.ok) classicStrict = flag(checks.body?.strict === true);
+      else if (/required status checks not enabled/i.test(checks.err)) classicStrict = 'none';
+    }
+
+    const rules = api([`repos/{owner}/{repo}/rules/branches/${ref}`]);
+    const ruleList = rules.ok && Array.isArray(rules.body) ? rules.body : null;
+    const hasRule = (test) => (ruleList ? flag(ruleList.some(test)) : 'unknown');
+
+    const query = 'query($owner:String!,$name:String!,$branch:String){repository(owner:$owner,name:$name){mergeQueue(branch:$branch){id}}}';
+    const graph = api(['graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `branch=${branch}`, '-f', `query=${query}`]);
+    const repository = graph.ok && !graph.body?.errors ? graph.body?.data?.repository : undefined;
+    const queueField = repository && 'mergeQueue' in repository ? flag(repository.mergeQueue) : 'unknown';
+
+    return {
+      branchProtection,
+      rulesets: ruleList ? flag(ruleList.length > 0) : 'unknown',
+      requiredUpToDate: anyEnabled(classicStrict, hasRule((r) => r.type === 'required_status_checks'
+        && r.parameters?.strict_required_status_checks_policy === true)),
+      mergeQueue: anyEnabled(queueField, hasRule((r) => r.type === 'merge_queue')),
+    };
+  },
+
+  /** PR 이 merge queue 에 들어 있는지. gh pr view --json 에는 이 필드가 없어 GraphQL 로 읽는다. 조회 실패는 null. */
+  prInMergeQueue(number, opts = {}) {
+    const query = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isInMergeQueue}}}';
+    const r = run('gh', ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-F', `number=${number}`, '-f', `query=${query}`], opts);
+    if (r.code !== 0) return null;
+    try {
+      const value = JSON.parse(r.out)?.data?.repository?.pullRequest?.isInMergeQueue;
+      return typeof value === 'boolean' ? value : null;
+    } catch {
+      return null;
+    }
   },
 
   hasPrHistory(opts = {}) {

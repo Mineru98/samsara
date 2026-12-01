@@ -141,6 +141,50 @@ export function withLocks(keys, fn, opts = {}) {
   return result;
 }
 
+/**
+ * 남은 lock 파일과 그 소유자 상태. 잡거나 회수하거나 지우지 않는다(#217 doctor).
+ * kind: lock(`*.lock`) | claim(`*.lock.reclaim-<token>`, 회수 중) | pending(`*.lock.<token>.tmp`, 대기자의 소유자 기록)
+ * reclaimable 은 다음 획득이 회수하는 상태(dead·reused-pid)다. unknown 은 자동으로 회수되지 않는다.
+ */
+export function inspectLocks({ cwd, home } = {}) {
+  const found = [];
+  for (const scope of ['global-user-settings', 'repository']) {
+    const key = resolveKey({ scope }, { cwd, home });
+    const guarded = lockDirectories(key);
+    const dir = guarded.at(-1);
+    let names;
+    try {
+      for (const part of guarded) checkLockDirectory(part, key);
+      names = fs.readdirSync(dir).sort();
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      throw error;
+    }
+    for (const name of names) {
+      const kind = name.endsWith('.lock') ? 'lock' : name.includes('.lock.reclaim-') ? 'claim' : /\.lock\..+\.tmp$/.test(name) ? 'pending' : null;
+      if (!kind) continue;
+      const file = path.join(dir, name);
+      const owner = readRecord(file);
+      if (owner === MISSING) continue;
+      const ownerState = judgeOwner(owner);
+      const valid = !owner.corrupt;
+      found.push({
+        path: file,
+        kind,
+        scope: valid ? owner.scope ?? null : null,
+        id: valid ? owner.id ?? null : null,
+        operation: valid ? owner.operation ?? null : null,
+        pid: valid ? owner.pid : null,
+        host: valid ? owner.host : null,
+        acquiredAt: valid ? owner.acquiredAt ?? null : null,
+        ownerState,
+        reclaimable: ownerState === 'dead' || ownerState === 'reused-pid',
+      });
+    }
+  }
+  return found;
+}
+
 /* ------------------------------------------------------------------ 키 */
 
 function issueId(value) {
@@ -149,8 +193,8 @@ function issueId(value) {
   return String(n);
 }
 
-/** 아직 없는 워크트리 경로도 만들어진 뒤와 같은 값이 나오게, 존재하는 가장 가까운 조상을 realpath 로 푼다. */
-function worktreeId(value, opts) {
+/** 아직 없는 워크트리 경로도 만들어진 뒤와 같은 값이 나오게, 존재하는 가장 가까운 조상을 realpath 로 푼다. worktree lock 의 id 다. */
+export function worktreeId(value, opts = {}) {
   if (typeof value !== 'string' || !value) throw new TypeError('worktree lock id 는 워크트리 경로여야 한다');
   let existing = path.resolve(opts.cwd ?? process.cwd(), value);
   const missing = [];
@@ -263,8 +307,7 @@ function acquire(key, opts, started, deadline) {
  * 사용자 범위는 `locks/` 만 본다. `~/.issue` 자체를 dotfiles 로 링크해 두는 설정은 그대로 따른다.
  */
 function ensureLockDir(key) {
-  const dir = path.dirname(key.path);
-  const guarded = SCOPES[key.scope].home ? [dir] : [path.dirname(dir), dir];
+  const guarded = lockDirectories(key);
   fs.mkdirSync(path.dirname(guarded[0]), { recursive: true, mode: 0o700 });
   for (const part of guarded) {
     try {
@@ -272,10 +315,19 @@ function ensureLockDir(key) {
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
     }
-    const stat = fs.lstatSync(part);
-    if (stat.isSymbolicLink() || !stat.isDirectory() || (typeof process.getuid === 'function' && stat.uid !== process.getuid())) {
-      throw new LockError('LOCK_UNSAFE_PATH', { scope: key.scope, id: key.id, path: part });
-    }
+    checkLockDirectory(part, key);
+  }
+}
+
+function lockDirectories(key) {
+  const dir = path.dirname(key.path);
+  return SCOPES[key.scope].home ? [dir] : [path.dirname(dir), dir];
+}
+
+function checkLockDirectory(dir, key) {
+  const stat = fs.lstatSync(dir);
+  if (!stat.isDirectory() || (typeof process.getuid === 'function' && stat.uid !== process.getuid())) {
+    throw new LockError('LOCK_UNSAFE_PATH', { scope: key.scope, id: key.id, path: dir });
   }
 }
 

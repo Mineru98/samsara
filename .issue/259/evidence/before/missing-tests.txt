@@ -1,0 +1,18 @@
+# main fff413d 에서 #259 대상 테스트 이름 검색
+== #259
+(없음)
+== 일괄 승인
+skills/issue-start/scripts/worktree-provider.test.mjs:763:test('T15·T62 wt 호출은 격리 설정·hook 억제·SAMSARA 경로·브랜치 보존을 강제하고 일괄 승인을 쓰지 않는다', (t) => {
+== noCi=true
+(없음)
+== T50
+tools/shared/issue-settings.test.mjs:51:test('T50 같은 최상위 키 아래 다른 중첩 키를 써도 기존 중첩 키가 남는다', (t) => {
+== attribution
+scripts/attribution.test.mjs:54:test('attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문장은 남긴다', () => {
+scripts/attribution.test.mjs:68:test('리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시킨다', () => {
+scripts/attribution.test.mjs:140:test('guard --message 는 attribution 줄이 든 커밋 메시지를 막는다', (t) => {
+skills/issue-create/scripts/attribution-cleanup.test.mjs:90:test('PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾고 종류 칸을 맞춘다', (t) => {
+skills/issue-create/scripts/attribution-cleanup.test.mjs:122:test('--apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다', (t) => {
+skills/issue-merge/scripts/issue-merge-args.test.mjs:89:test('close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다', () => {
+skills/issue-merge/scripts/issue-merge-head.test.mjs:140:test('PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다', () => {
+skills/issue-version/scripts/issue-version.test.mjs:777:test('release는 지정한 노트의 attribution을 빼고 펜스 안 예시를 남긴다', (t) => {

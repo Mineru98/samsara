@@ -145,8 +145,8 @@ SAMSARA 가 강제하는 것과 서버에 맡기는 것을 나눈다(설계 11.5
 
 | 범위 | SAMSARA 스크립트가 강제 | 서버 측 보호에 맡김 |
 | --- | --- | --- |
-| PR merge | `issue-merge merge` 경로에서 승인 레코드, head·base·본문·checks 재검증, `--match-head-commit` | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 고정만 원자적이다). branch protection, ruleset, required checks, required review, required up-to-date, merge queue |
-| 이슈 close | `issue-merge close` 경로에서 merge 승인과 PR `MERGED` 확인 | `gh issue close`·웹 UI. 닫기 키워드에 의한 자동 close 는 phase 0절과 #216 |
+| PR merge | `issue-merge merge` 경로에서 승인 레코드, head·base·본문·checks 재검증, 실행 직전 `git ls-remote` base 비교, `--match-head-commit`, merge 뒤 merge commit 조회(미관측은 완료 아님, #216) | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 고정만 원자적이다). branch protection, ruleset, required checks, required review, required up-to-date, merge queue |
+| 이슈 close | `issue-merge close` 경로에서 merge 승인과 PR `MERGED`·merge commit 확인. 자동 close 는 `merge` 가 방식별 출처(제목·본문·커밋·수동 연결)를 gh 호출 전에 막는다(#216) | `gh issue close`·웹 UI. `issue-merge merge` 를 거치지 않은 merge 의 자동 close |
 | 충돌 해소 push | `issue-merge resolve --continue --push` 경로에서 승인 레코드와 해소 내용 대조, force 없는 push | `git push` 직접 실행. 보호 브랜치 규칙 |
 | 워크트리 cleanup | `issue-merge cleanup` 경로에서 승인 또는 dry-run `auto` 재판정, 원격 삭제 lease | `git worktree remove`·`git push --delete` 직접 실행. 원격 브랜치 삭제 권한은 ruleset 의 삭제 제한 |
 | 작업 브랜치 push (#212) | `branch-push` 경로에서 `git ls-remote` 로 읽은 원격 head 가 로컬 HEAD 의 조상일 때만 force 없는 push. 아니면 `REMOTE_HISTORY_REWRITE` 로 held(exit 3) | 사용자가 직접 실행하는 `git push --force`. 강제는 branch protection 의 force push 금지 |
@@ -251,7 +251,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Risks**: R-26.
 - **Compatibility Impact**: 없음(신규).
 - **Validation Method**: scheduler 상태와 실제 PR 상태가 다를 때 재조정이 원격을 따르는지 테스트한다.
-- **Status**: proposed (#215, #216 에서 확정).
+- **Status**: accepted (#215 scheduler, #216 원격 확인). #216 결정: `merge` 는 base 브랜치의 merge queue·branch protection·ruleset·required up-to-date 를 조회해 `governance` 로 보고한다(조회 실패는 `unknown`). queue 가 켜진 저장소에서는 `gh pr merge` 가 queue 에 넣는 데서 멈추고 `MERGE_QUEUED` 로 보류한다. 같은 명령의 재실행은 원격이 `MERGED` 면 merge 를 다시 부르지 않고 merge commit 만 확인한다. 원격 상태가 정본이다(`issue-merge-remote.test.mjs`).
 
 ---
 

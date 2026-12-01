@@ -16,6 +16,7 @@
  *   migrate              .issue-start / .issue-evidence 를 .issue 로 이관
  *   sync-base            증거 미러 뒤 주 체크아웃의 기본 브랜치를 최신화
  *   environment <n>      승인된 환경 준비(cache·hook) 실행 · 승인 · before 차단 확인 · 정리
+ *   operations|worktrees|locks|queue|agents|doctor   읽기 전용 상태 조회 (issue-observe.mjs, references/observe.md)
  *
  * 사용:
  *   node issue-start.mjs fetch 59
@@ -47,7 +48,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
-  git, fail, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
+  git, fail, findRepoRoot, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
   remoteBranchExists, isIgnored, isIgnoredWithBlock, hasIgnoreBlock,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
@@ -77,6 +78,7 @@ import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
+import { COMMANDS as OBSERVE_COMMANDS, runObserveCli } from './issue-observe.mjs';
 import { redact } from './issue-redact.mjs';
 
 export { affectedPaths };
@@ -93,6 +95,9 @@ function usage(exitCode = 1) {
   node issue-start.mjs sync-base [--base <branch>]
   node issue-start.mjs base [--set <branch>] [--default <branch>]
   node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
 
 fetch:
   이슈 본문·코멘트·라벨을 .issue/<번호>/issue.json / issue.md 로 저장하고
@@ -1033,6 +1038,14 @@ function main() {
   if (!argv.length || argv.includes('-h') || argv.includes('--help')) usage(argv.length ? 0 : 1);
 
   const mode = argv[0];
+  if (OBSERVE_COMMANDS.includes(mode)) {
+    const root = findRepoRoot();
+    runObserveCli(mode, argv.slice(1), {
+      root,
+      pendingMetadata: (record, target) => carryIssueDir(root, target, record.issueId, { dryRun: true }),
+    });
+    return;
+  }
   if (!MODES.has(mode)) {
     console.error(`✗ 알 수 없는 모드: ${mode}`);
     usage();

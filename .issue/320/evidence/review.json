@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "issue": 320,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "ca60b1c6d2788ebd8f7a72bb0758e6bce87f3d0f",
+  "reviewedSha": "8b2179e253b0d7dc27eb2535e12ed15fda34ec9f",
+  "coverage": {
+    "total_files": 43,
+    "reviewed_files": 13,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-lock.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-settings.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-common.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-history.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-history.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-lock.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-settings.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. `node scripts/build-phase-capability-bundle.mjs --check` 가 'capability bundle: 3 copies match' 로 원본과 같음을 확인했다."
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-common.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-history.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-history.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-lock.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-settings.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. `node scripts/build-phase-capability-bundle.mjs --check` 가 'capability bundle: 3 copies match' 로 원본과 같음을 확인했다."
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-common.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-history.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-history.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-lock.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-recovery.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-recovery.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-settings.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-merge/scripts/worktree-provider.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/worktree-provider.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-history.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-history.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-lock.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-settings.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. `node scripts/build-phase-capability-bundle.mjs --check` 가 'capability bundle: 3 copies match' 로 원본과 같음을 확인했다."
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-common.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-history.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-history.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-lock.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-recovery.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-recovery.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-settings.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/worktree-provider.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-lock.mjs)을 리뷰했다."
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. `node scripts/build-shared-modules.mjs --check` 가 '16 sources, 61 copies match' 로 원본과 같음을 확인했고 원본(tools/shared/issue-settings.mjs)을 리뷰했다."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-history.mjs",
+      "start_line": 255,
+      "end_line": 258,
+      "category": "bug",
+      "severity": "low",
+      "content": "(직전 low 처리 확인) 낡은 lease·force 없는 non-fast-forward 에서 훅 입력을 비우는 판정은 실측과 맞다(git 2.43 scratchpad: stale info·non-fast-forward·최신 상태는 빈 stdin, 삭제는 `(delete) 000.. <ref> 000..` 한 줄). lease 판정 `remoteSha !== (lease ?? null)` 도 git 의 REJECT_STALE(null=없어야 함)과 같다. 그러나 원격 head 커밋이 로컬에 없는 경우(git 의 `fetch first` 거부)가 다르다. git 은 이 상태를 훅 입력에서 빼지 않아 `HEAD <sha> refs/heads/main <remote>` 줄을 넘기는데(실측), 구현은 `merge-base --is-ancestor` 가 객체 없음으로 128 을 돌려 `!== 0` 에 걸려 rejected 로 보고 빈 입력을 넘긴다. 이 push 는 어차피 거부되므로 영향은 훅의 부수효과·거부 메시지 차이 정도지만, 주석·ADR 의 'git 처럼' 과는 다르다. 종료 코드 1(조상 아님)만 rejected 로 보면 git 과 같아진다."
+    },
+    {
+      "path": "scripts/parallel-worktree-recovery.test.mjs",
+      "start_line": 620,
+      "end_line": 650,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트('#320 다른 fetch 가 추적 ref 를 이미 push 한 값으로 맞췄으면…')는 5355d33 구현에서 실제로 실패한다(scratchpad 에서 5355d33 의 issue-history·issue-merge 로 바꿔 돌리니 trackingError 'is at <sha> but expected <before>' 로 실패, 8b2179e 에서는 #320 테스트 10개가 5회 연속 통과). 남은 빈틈: (1) 삭제 경로의 거짓 경보 방지는 코드상 맞지만(sha=null, 지워진 ref 의 rev-parse 출력 '' → null, null===null; update-ref -d 는 없는 ref 에 rc=1 실측) 이를 지키는 테스트가 없다(deleteBranches 의 원격 삭제 뒤 fetch --prune 경합). (2) 훅 stdin 이 비는 경우(낡은 lease, non-fast-forward)와 continuePush 결과 JSON 의 trackingError, upstream config 실패 시 upstreamError 를 단언하는 테스트가 없다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 642,
+      "end_line": 644,
+      "category": "bug",
+      "severity": "low",
+      "content": "continuePush 는 completed 일 때만 trackingError 를 결과에 싣는다. push 는 성공(p.code===0)했지만 ls-remote 결과가 head 와 달라 recovery-required 로 가는 경로에서는 pushTracked 의 trackingError 가 result 에 없어 stdout JSON 에 나오지 않는다(stderr 한 줄만 남음). 드문 경로라 영향은 작다."
+    },
+    {
+      "path": "tools/shared/issue-history.mjs",
+      "start_line": 251,
+      "end_line": 253,
+      "category": "bug",
+      "severity": "low",
+      "content": "(알려진 남김 항목, 사실 확인) 훅이 있을 때만 하는 `git ls-remote <url> <ref>` 는 push 에 넘기는 remote.<name>.proxy·proxyAuthMethod 를 받지 않고 remote.<name>.uploadpack 도 쓰지 않는다. 원격 단위 proxy 로만 닿는 저장소에서는 ls-remote 가 실패해 push 전체가 훅 실패로 막히거나, 원격 이름 push 때 없던 두 번째 네트워크 연결(인증 프롬프트·ssh passphrase 재요청)이 URL 마다 생긴다. 요구 (b) 의 '원격 단위 설정 누락 제거' 가 이 보조 호출에는 적용되지 않았다."
+    },
+    {
+      "path": "tools/shared/issue-history.mjs",
+      "start_line": 236,
+      "end_line": 241,
+      "category": "bug",
+      "severity": "low",
+      "content": "(알려진 남김 항목, 사실 확인) trackingRef 는 fetch refspec 이 정확히 기본형(refs/heads/*:refs/remotes/<remote>/*)일 때만 추적 ref 를 맞춘다. `git clone --single-branch` 가 쓰는 `+refs/heads/main:refs/remotes/origin/main` 이나 추가 refspec 이 있는 원격에서는 원격 이름 push 라면 git 이 갱신했을 추적 ref 를 갱신하지 않는다(코드상 null 반환 후 바로 return). 요구 (b) 가 없애려던 '원격 이름 push 와의 동작 차이' 가 이 설정에서는 남는다. 최소한 주석이나 결과에 갱신을 건너뛴 사실을 남겨야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 372,
+      "end_line": 395,
+      "category": "performance",
+      "severity": "low",
+      "content": "(알려진 남김 항목, 사실 확인) merge-tree 를 못 쓸 때의 preflight 폴백은 시험 워크트리 생성부터 `merge --no-commit`·`merge --abort`·제거까지 전부 git-admin lock 안에서 한다. 큰 저장소에서 시험 merge 가 길면 같은 저장소의 다른 워크트리 생성·정리·fetch 가 그동안 기다린다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 1111,
+      "end_line": 1117,
+      "category": "bug",
+      "severity": "low",
+      "content": "(알려진 남김 항목, 사실 확인) git-admin 기한은 120초(GIT_ADMIN_TIMEOUT_MS)이고 넘기면 withLocks 가 LockError 를 던진다. mirrorEvidence 의 cleanup 은 catch 블록 안에서도 gitAdmin 을 부르므로, 여기서 LockError 가 나면 fail(e.message) 에 닿지 않고 원래 오류가 가려지며 임시 워크트리·issue-mirror/<key> 브랜치가 남는다. pushTracked 는 LockError 를 trackingError 로 바꿔 삼키므로 push 경로는 안전하다."
+    }
+  ]
+}

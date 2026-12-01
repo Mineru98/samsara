@@ -1,0 +1,4 @@
+shared modules: 17 sources, 63 copies match
+closure: 89/89 match
+capability bundle: 3 copies match
+EXIT=0
