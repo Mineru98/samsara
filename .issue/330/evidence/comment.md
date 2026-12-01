@@ -19,7 +19,7 @@
 
 - `scripts/verify-distribution.mjs` 에 `cachePolicy` 를 추가하고 `cache-copy-policy` 의 고정 not-run 을 이것으로 바꿨습니다.
 - `scripts/verify-distribution.test.mjs` 에서 not-run 목록의 `cache-copy-policy` 를 뺐습니다. `.issue` 와 `.env.*` 금지 규칙을 각각 뺀 설치본에서 fail 이 나는 테스트도 추가했습니다.
-- `docs/architecture/0.4.0/14-security-packaging-validation.md` 의 결과표 T49 줄을 pass 로 바꾸고 "남은 것" 에서 T49 를 뺐습니다.
+- `docs/architecture/0.4.0/14-security-packaging-validation.md` 결과표 전체를 이번 실측(`after/verify-distribution.txt`)에 맞췄습니다. T49 줄을 pass 로 바꾸고 "남은 것" 에서 T49 를 뺐습니다. 사본 수를 60개에서 63개로, 보안 테스트를 228건에서 229건 통과로 고쳤습니다. 각 줄에 건수(매니페스트 4개·스킬 10개·hook 1개, 모듈 75개, 스크립트 88개, guard 사례 5개 중 위반 3개 차단, cli 7종·호출 6회)와 합계 줄(pass 11 · fail 0 · not-run 2)을 넣었습니다.
 - `docs/architecture/0.4.0/15-environment-trust-boundary.md` 의 5절 확인 줄과 완료 기준 표에 설치본 검사를 추가했습니다.
 
 ## 검증
@@ -27,12 +27,11 @@
 - `git ls-files '*.test.mjs'` 47개 파일을 실행했습니다. 783건 중 773 통과, 0 실패, 10 skip 입니다. skip 9건은 `wt` 가 없어서, 1건은 Windows 전용 ps1 테스트라서 건너뛰었습니다.
 - `node --test scripts/verify-distribution.test.mjs` 는 3건 모두 통과했습니다.
 - `node scripts/verify-distribution.mjs` (커밋된 HEAD 기준)는 exit 0 입니다. 보안 테스트 묶음은 229 통과, 0 실패, 6 skip 입니다.
-- 코드 리뷰(`issue-review`)는 두 번 돌렸습니다. 첫 리뷰의 지적 3건을 `a5d847c` 에서 반영했습니다. 승인 거부를 exit 코드만이 아니라 `denied` 사유로도 확인하게 했고, 금지 이름·패턴 전 종류를 심었고, 누출을 잡을 수 없던 주 체크아웃 `.issue` 확인을 뺐습니다. 재리뷰 결과는 critical 0, high 0, medium 1, low 3 입니다.
+- 코드 리뷰(`issue-review`)는 두 번 돌렸습니다. 첫 리뷰의 지적 3건을 `a5d847c` 에서 반영했습니다. 승인 거부를 exit 코드만이 아니라 `denied` 사유로도 확인하게 했고, 금지 이름·패턴 전 종류를 심었고, 누출을 잡을 수 없던 주 체크아웃 `.issue` 확인을 뺐습니다. 재리뷰 결과는 critical 0, high 0, medium 1, low 3 입니다. 문서 14 갱신 커밋(`f532271`) 뒤 같은 기준으로 다시 확인했습니다. 코드 파일은 바뀌지 않았고, 결과표 숫자는 모두 실측과 맞습니다.
 
 ## 남은 이슈
 
-- (재리뷰 medium) 검사는 cache 안에 일반 파일만 심습니다. cache 밖이나 절대 경로를 가리키는 링크를 건너뛰는 규칙이 망가져도 이 항목은 잡지 못합니다. 이 규칙은 `worktree-environment.test.mjs` T49 단위 테스트가 지키고 있습니다.
+- (재리뷰 medium, 그대로 둠) 검사는 cache 안에 일반 파일만 심습니다. 그래서 cache 밖이나 절대 경로를 가리키는 링크를 건너뛰는 규칙이 망가져도 이 항목은 잡지 못합니다. 이 규칙은 `tools/shared/worktree-environment.test.mjs` 의 `T49 cache 는 승인된 무시 경로만 복사하고 …` 테스트가 지킵니다. 그 테스트는 승인한 `node_modules` 안에 저장소 파일을 가리키는 절대 경로 링크 `outside-link` 와 안쪽 상대 링크 `.bin/pkg` 를 둡니다. 그리고 복사 결과가 정확히 `.bin`, `.bin/pkg`, `pkg`, `pkg/index.js` 이고 `linksSkipped` 가 1 인지 확인합니다. 워크트리 안 링크가 밖을 가리키는 경우는 `T49 워크트리 안 링크가 밖을 가리키면 …` 테스트가 `target-outside` 로 확인합니다. 두 테스트 모두 이번 전체 실행(783건 중 실패 0)에 들어 있습니다.
 - (재리뷰 low) 임시 저장소가 시스템 `/etc/gitconfig`(예: `commit.gpgsign`)의 영향을 받습니다. 그런 기계에서는 이 항목이 잘못 fail 할 수 있습니다. 잘못 pass 하는 쪽의 위험은 아닙니다.
 - (재리뷰 low) `git` 이 PATH 에 없으면 메시지가 TypeError 로 나와 원인이 가려집니다. 결과는 그래도 fail 입니다.
 - (재리뷰 low) fail 사례 테스트가 사례마다 전체 검사를 돌려 약 6.7초가 걸립니다.
-- 문서 14 결과표의 다른 줄(shared-drift 사본 60개, security-tests 228 통과)은 이후 merge 된 다른 이슈 때문에 지금 실측(63개, 229 통과)과 다릅니다. 이 이슈의 범위 밖이라 고치지 않았습니다.
