@@ -66,3 +66,30 @@ test('없는 기준 커밋은 exit 1 이다', (t) => {
   assert.equal(res.status, 1);
   assert.match(res.stdout, /기준 커밋 deadbee 를 찾지 못했다/);
 });
+
+test('여러 플랫폼 행 중 하나만 어긋나도 exit 1 이고 그 행을 밝힌다', (t) => {
+  const r = repo(t);
+  const sha = r.git('rev-parse', '--short=7', 'HEAD');
+  r.readme(2, sha);
+  const row = (label, files) => `| ${label} · 저장소 검사 | 확인 | 기준 커밋 \`${sha}\`. 전체 \`*.test.mjs\` ${files}개 파일 |\n`;
+  writeFileSync(path.join(r.root, 'README.md'), readFileSync(path.join(r.root, 'README.md'), 'utf8') + row('Darwin arm64', 9));
+  const res = r.check();
+  assert.equal(res.status, 1);
+  assert.match(res.stdout, /Darwin arm64 · 저장소 검사: 테스트 파일 수가 다르다: README 9, HEAD 2/);
+  assert.doesNotMatch(res.stdout, /Linux x64/);
+});
+
+test('측정 중 취소된 테스트가 있으면 행을 실패로 쓰고 exit 1 이다', (t) => {
+  const r = repo(t);
+  const label = `${os.type()} ${os.machine()}`;
+  writeFileSync(path.join(r.root, 'a/one.test.mjs'), "import test from 'node:test';\ntest('끝나지 않음', { timeout: 50 }, () => new Promise(() => {}));\n");
+  mkdirSync(path.join(r.root, 'scripts'));
+  writeFileSync(path.join(r.root, 'scripts/verify-distribution.mjs'), "console.log(JSON.stringify({ results: [{ status: 'pass', t: [] }] }));\n");
+  writeFileSync(path.join(r.root, 'README.md'), `| ${label} · 저장소 검사 | 확인 | 이전 값 |\n`);
+  r.git('add', '-A');
+  r.git('commit', '-qm', 'cancel');
+  const res = spawnSync(process.execPath, [SCRIPT], { cwd: r.root, encoding: 'utf8' });
+  assert.equal(res.status, 1, res.stderr);
+  const written = readFileSync(path.join(r.root, 'README.md'), 'utf8');
+  assert.match(written, new RegExp(`^\\| ${label} · 저장소 검사 \\| 실패 \\| 기준 커밋 \`[0-9a-f]{7}\`\\. 전체 \`\\*\\.test\\.mjs\` 2개 파일 .*취소 1`, 'm'));
+});

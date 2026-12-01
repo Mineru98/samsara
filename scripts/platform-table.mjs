@@ -13,7 +13,9 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import os from 'node:os';
 import path from 'node:path';
 
-const ROW = /^\| [^|\n]+ · 저장소 검사 \|.*$/m;
+const ROWS = /^\| [^|\n]+ · 저장소 검사 \|.*$/gm;
+const LABEL = `${os.type()} ${os.machine()}`;
+const rowOf = (label) => new RegExp(`^\\| ${label} · 저장소 검사 \\|.*$`, 'm');
 const OUTSIDE_DOCS = ['--', '.', ':(exclude)README.md', ':(exclude).issue'];
 
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -24,20 +26,24 @@ function measure(root) {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'platform-table-'));
   if (realpathSync(tmp).startsWith(realpathSync(root) + path.sep)) throw new Error(`TMPDIR 이 저장소 안이다: ${tmp}`);
   try {
-    const env = { ...process.env, TMPDIR: tmp };
+    const { NODE_TEST_CONTEXT, ...inherited } = process.env;
+    const env = { ...inherited, TMPDIR: tmp };
     const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 28 });
-    const total = (name) => Number(run.stdout.match(new RegExp(`^# ${name} (\\d+)$`, 'm'))?.[1] ?? NaN);
+    const total = (name) => Number(run.stdout?.match(new RegExp(`^# ${name} (\\d+)$`, 'm'))?.[1] ?? NaN);
+    if (Number.isNaN(total('tests'))) throw new Error(`node --test 집계를 읽지 못했다(exit ${run.status}): ${run.error?.message ?? run.stderr.slice(-500)}`);
     for (const [line] of run.stdout.matchAll(/^\s*not ok \d+ - .*$/gm)) console.error(line.trim());
     const skipReasons = new Map();
-    for (const [, reason] of run.stdout.matchAll(/^\s*ok \d+ - .* # SKIP (.*)$/gm)) {
-      const key = reason.replace(/^not-run: /, '').split('. ')[0];
+    for (const [, reason] of run.stdout.matchAll(/^\s*ok \d+ - .* # SKIP(?: (.*))?$/gm)) {
+      const key = (reason ?? '사유 없음').replace(/^not-run: /, '').split('. ')[0];
       skipReasons.set(key, (skipReasons.get(key) ?? 0) + 1);
     }
-    const dist = JSON.parse(spawnSync(process.execPath, ['scripts/verify-distribution.mjs', '--json'], { cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 26 }).stdout);
+    const vd = spawnSync(process.execPath, ['scripts/verify-distribution.mjs', '--json'], { cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 26 });
+    let dist;
+    try { dist = JSON.parse(vd.stdout); } catch { throw new Error(`verify-distribution 출력을 읽지 못했다(exit ${vd.status}): ${vd.stderr.slice(-500)}`); }
     const by = (s) => dist.results.filter((r) => r.status === s);
     return {
       sha: git(root, 'rev-parse', '--short=7', 'HEAD'),
-      files: files.length, tests: total('tests'), pass: total('pass'), fail: total('fail'), skipped: total('skipped'), skipReasons,
+      files: files.length, tests: total('tests'), pass: total('pass'), fail: total('fail'), cancelled: total('cancelled'), skipped: total('skipped'), skipReasons, exit: run.status,
       dist: { pass: by('pass').length, fail: by('fail').length, notRun: by('not-run').length, notRunT: [...new Set(by('not-run').flatMap((r) => r.t))] },
     };
   } finally {
@@ -46,16 +52,20 @@ function measure(root) {
 }
 
 function renderRow(m) {
-  const ok = m.fail === 0 && m.dist.fail === 0;
+  const ok = m.exit === 0 && m.fail === 0 && m.cancelled === 0 && m.dist.fail === 0;
   const reasons = [...m.skipReasons].map(([r, n]) => `${r} ${n}건`).join(', ');
-  return `| ${os.type()} ${os.machine()} · 저장소 검사 | ${ok ? '확인' : '실패'} | 기준 커밋 \`${m.sha}\`. 전체 \`*.test.mjs\` ${m.files}개 파일 ${m.tests}건 중 ${m.pass} 통과, 실패 ${m.fail}, skip ${m.skipped}. `
+  return `| ${LABEL} · 저장소 검사 | ${ok ? '확인' : '실패'} | 기준 커밋 \`${m.sha}\`. 전체 \`*.test.mjs\` ${m.files}개 파일 ${m.tests}건 중 ${m.pass} 통과, 실패 ${m.fail}${m.cancelled ? `, 취소 ${m.cancelled}` : ''}, skip ${m.skipped}. `
     + `\`node scripts/verify-distribution.mjs\` 는 pass ${m.dist.pass}, fail ${m.dist.fail}, not-run ${m.dist.notRun}${m.dist.notRunT.length ? `(${m.dist.notRunT.join(' ')})` : ''}.`
     + `${reasons ? ` skip 사유는 ${reasons}` : ''} |`;
 }
 
 function check(root, readme) {
-  const row = readme.match(ROW)?.[0];
-  if (!row) return ['README 에 저장소 검사 행이 없다'];
+  const rows = readme.match(ROWS);
+  if (!rows) return ['README 에 저장소 검사 행이 없다'];
+  return rows.flatMap((row) => checkRow(root, row).map((p) => `${row.split(' | ')[0].slice(2)}: ${p}`));
+}
+
+function checkRow(root, row) {
   const sha = row.match(/기준 커밋 `([0-9a-f]{7,40})`/)?.[1];
   const files = Number(row.match(/`\*\.test\.mjs` (\d+)개 파일/)?.[1]);
   const problems = [];
@@ -74,11 +84,11 @@ const readme = readFileSync(readmePath, 'utf8');
 
 if (process.argv.includes('--check')) {
   const problems = check(root, readme);
-  console.log(problems.length ? problems.map((p) => `✗ ${p}`).join('\n') : `✓ ${readme.match(ROW)[0]}`);
+  console.log(problems.length ? problems.map((p) => `✗ ${p}`).join('\n') : readme.match(ROWS).map((r) => `✓ ${r}`).join('\n'));
   process.exit(problems.length ? 1 : 0);
 }
 
-if (!ROW.test(readme)) throw new Error('README 에 저장소 검사 행이 없다');
+if (!rowOf(LABEL).test(readme)) throw new Error(`README 에 "${LABEL} · 저장소 검사" 행이 없다. 표에 그 행을 먼저 더한다`);
 const dirty = git(root, 'status', '--porcelain', ...OUTSIDE_DOCS);
 if (dirty) {
   console.error(`커밋하지 않은 변경이 있어 HEAD 를 잴 수 없다:\n${dirty}`);
@@ -86,6 +96,6 @@ if (dirty) {
 }
 const m = measure(root);
 const row = renderRow(m);
-writeFileSync(readmePath, readme.replace(ROW, row));
+writeFileSync(readmePath, readme.replace(rowOf(LABEL), row));
 console.log(row);
 process.exit(row.includes('| 확인 |') ? 0 : 1);
