@@ -37,7 +37,7 @@ import {
   dependencyGraph, analyzeDependencies, parseIssueNumber,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
-import { cmdPhase } from './issue-merge-phase.mjs';
+import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
@@ -676,20 +676,24 @@ const MERGE_HINT = {
   unknown: 'gh pr checks 와 gh pr view 로 확인하세요.',
 };
 
-function prDetails(root, number) {
-  const result = run('gh', ['pr', 'view', String(number), '--json', 'headRefName,headRefOid,baseRefOid,title,body,commits'], { cwd: root });
+function prDetails(root, number, { allowUnavailable = false } = {}) {
+  const result = run('gh', ['pr', 'view', String(number), '--json', 'state,mergeCommit,headRefName,headRefOid,baseRefName,baseRefOid,title,body,commits,closingIssuesReferences'], { cwd: root });
   if (result.code !== 0) {
+    if (allowUnavailable) return null;
     fail('PR head branch 조회 실패: ' + (result.err || result.out));
   }
   let data;
   try {
     data = JSON.parse(result.out);
   } catch {
+    if (allowUnavailable) return null;
     fail('PR head branch 응답이 JSON이 아닙니다.');
   }
   if (!data.headRefName) fail('PR head branch가 비어 있어 merge하지 않습니다.');
-  if (typeof data.title !== 'string' || typeof data.body !== 'string' || !Array.isArray(data.commits)) {
-    fail('PR 제목, 본문 또는 커밋 메시지를 확인할 수 없어 merge하지 않습니다.');
+  if (typeof data.title !== 'string' || typeof data.body !== 'string' || !Array.isArray(data.commits)
+    || !Array.isArray(data.closingIssuesReferences)) {
+    if (allowUnavailable) return null;
+    fail('PR 제목, 본문, 커밋 메시지 또는 연결 이슈를 확인할 수 없어 merge하지 않습니다.');
   }
   return data;
 }
@@ -737,6 +741,89 @@ function headHistory(root, branch, expectedHead, currentHead, baseRef) {
   return { history, changes, invalidates: revalidateFor(changes) };
 }
 
+/**
+ * 방식별로 GitHub 이 닫기 문구를 읽는 곳(설계 19.10). squash·merge 메시지의 제목과 본문은 저장소 설정에 따라
+ * PR 제목·본문·커밋 메시지에서 만들어지고, 세 방식 모두 PR 본문과 기본 브랜치에 들어간 커밋 메시지를 읽는다.
+ * rebase 는 커밋만 옮기므로 PR 제목이 기본 브랜치에 남지 않는다.
+ */
+const AUTO_CLOSE_SOURCES = {
+  squash: ['title', 'body', 'commits'],
+  merge: ['title', 'body', 'commits'],
+  rebase: ['body', 'commits'],
+};
+
+/**
+ * merge 하면 닫힐 이슈와 그 출처. 수동 연결(Development)은 문구 없이도 닫히므로 GitHub 이 준 목록을 그대로 쓴다.
+ * merge queue 가 없다고 확인되지 않으면 queue 설정이 방식을 바꿀 수 있으므로 모든 출처를 본다.
+ */
+function autoCloseTriggers(method, pr, commitMessages, mergeQueue) {
+  const texts = { title: [pr.title], body: [pr.body], commits: commitMessages };
+  const sources = mergeQueue === 'none' ? AUTO_CLOSE_SOURCES[method] : ['title', 'body', 'commits'];
+  const found = sources.flatMap((source) => texts[source]
+    .flatMap((text) => triggerIssues(text).map((issue) => ({ source, issue }))));
+  return [...found, ...pr.closingIssuesReferences.map((ref) => ({ source: 'linked', issue: ref.number }))];
+}
+
+const COMMIT_OID = /^[0-9a-f]{40}$/;
+const OBSERVE_DELAY_MS = 1000;
+
+/**
+ * merge 를 요청한 뒤 원격 PR 의 실제 결과(T60). merge commit 까지 조회돼야 merged 다.
+ * kind  merged | open | closed | unobserved(조회 실패, 또는 MERGED 인데 merge commit 이 없음)
+ */
+function observeMerge(root, number, retries) {
+  for (let attempt = 0; ; attempt += 1) {
+    const pr = readPr(root, number);
+    if (pr?.state === 'MERGED' && COMMIT_OID.test(pr.mergeCommit?.oid ?? '')) return { kind: 'merged', pr, mergeCommit: pr.mergeCommit.oid };
+    if (attempt >= retries) {
+      const kind = pr?.state === 'OPEN' ? 'open' : pr?.state === 'CLOSED' ? 'closed' : 'unobserved';
+      return { kind, pr };
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, OBSERVE_DELAY_MS);
+  }
+}
+
+/**
+ * merge commit 이 실제로 올라간 base 와 이슈 상태. 실패한 조회는 null 이다.
+ * baseAtMerge 는 squash·merge 면 첫 부모, rebase 면 옮긴 커밋 수만큼 거슬러 간 커밋이다.
+ * 검증한 base 와 다르면 그 사이 base 가 움직였다는 뜻이다(baseRaced). merge 는 이미 일어났으므로 되돌리지 않는다.
+ */
+function mergeFacts(root, { method, mergeCommit, verifiedBase, baseBranch, head, issue }) {
+  try {
+    gitAdmin(root, 'issue-merge observe', () => git(['fetch', '--quiet', 'origin', `refs/heads/${baseBranch}`], { cwd: root }));
+  } catch (error) {
+    if (!(error instanceof LockError)) throw error;
+    // 원격 merge 는 이미 확인됐다. lock 을 잡지 못하면 아래 조회는 로컬 객체만 사용한다.
+  }
+  let depth = 1;
+  if (method === 'rebase') {
+    const count = verifiedBase ? git(['rev-list', '--count', '--no-merges', `${verifiedBase}..${head}`], { cwd: root }) : null;
+    depth = count?.code === 0 ? Number(count.out) : null;
+  }
+  const parent = depth ? git(['rev-parse', '--verify', '-q', `${mergeCommit}~${depth}`], { cwd: root }) : null;
+  const baseAtMerge = parent?.code === 0 && COMMIT_OID.test(parent.out) ? parent.out : null;
+  const issueState = createTracker(root).issueView(issue)?.state ?? null;
+  return {
+    verifiedBase,
+    baseAtMerge,
+    baseRaced: baseAtMerge && verifiedBase ? baseAtMerge !== verifiedBase : null,
+    issueState,
+    issueAutoClosed: issueState ? issueState === 'CLOSED' : null,
+  };
+}
+
+/** 같은 merge 의 이전 작업 중 끝나지 않은 것(죽은 프로세스의 running, 미관측·queue 의 recovery-required)을 확인된 merge 로 닫는다. */
+function settleEarlierMerges(root, op, update) {
+  for (const { record } of listOperations(root)) {
+    if (!record || record.operationId === op.operationId || record.idempotencyKey !== op.idempotencyKey) continue;
+    if (!['running', 'interrupted', 'recovery-required'].includes(record.status)) continue;
+    transition(record, 'completed', { ...update, recoveryAction: `${op.operationId} 가 원격 merge 를 확인` });
+  }
+}
+
+const NOT_OBSERVED_HINT = 'merge 요청 뒤 PR 이 merge commit 과 함께 MERGED 로 조회되지 않았습니다. 완료로 보지 않습니다. 같은 명령을 다시 실행하면 원격이 merge 됐을 때 merge 를 다시 부르지 않고 확인만 합니다. gh pr merge 를 직접 호출하지 마세요.';
+const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔습니다. verify-and-close.md 5절 "이미 자동으로 닫혀 있다면" 대로 처리하세요.';
+
 function cmdMerge(args) {
   if (!args.pr) fail('--pr <번호> 가 필요합니다.');
   // 검사·승인한 head 로만 merge 한다. 그 사이 push 된 커밋이 승인 없이 들어가지 않게 한다.
@@ -769,40 +856,74 @@ function cmdMerge(args) {
       ...heads, holdCode: 'STALE_HEAD', ...headHistory(root, pr.headRefName, args.head, pr.headRefOid, pr.baseRefOid),
     });
   }
-  const sources = [pr.title, pr.body, ...prCommitMessages(root, pr)];
+  const commitMessages = prCommitMessages(root, pr);
+  const sources = [pr.title, pr.body, ...commitMessages];
   if (sources.some((source) => findAttribution(source).length > 0)) {
     fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
   }
 
   const number = Number(args.pr);
+  let governance;
+
   const approval = findApproval(root, 'pr-merge', (t) => {
     if (t.pr !== number) return 'other-pr';
     return t.expectedHeadSha === args.head || 'other-head';
   });
   if (!approval.target) hold('MERGE_APPROVAL_REQUIRED', { merged: false, pr: number, method, rejected: approval.rejected });
 
+  // 재검증이 정한 실행 방식. 이미 MERGED 면 merge 를 다시 부르지 않고 확인만 한다(T55).
+  const plan = { reconcile: false, verifiedBase: null };
   let review = null;
   const outcome = guarded(root, {
     locks: [{ scope: 'issue', id: issue }],
     journal: { operationType: 'pr-merge', idempotencyKey: `pr-merge:${number}:${args.head}`, issueId: issue, branch: pr.headRefName },
   }, () => {
-    const live = readPr(root, number);
+    const live = prDetails(root, number, { allowUnavailable: true });
     if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
-    // 승인 레코드는 merge 뒤에도 close 를 위해 남는다. 이미 merge·close 된 PR 에 다시 쓰이면 merge 를 부르지 않는다.
-    if (live.state !== 'OPEN') return { holdCode: 'PR_NOT_OPEN', facts: { prState: live.state } };
     if (live.headRefOid !== args.head) return { headChanged: live.headRefOid };
-    const { code, facts } = mergeVerdict(root, approval.target, live);
+    if (live.baseRefName !== approval.target.baseBranch) return { holdCode: 'STALE_BASE_BRANCH', facts: { baseBranch: live.baseRefName } };
+    if (!['OPEN', 'MERGED'].includes(live.state)) return { holdCode: 'PR_NOT_OPEN', facts: { prState: live.state } };
+    governance = gitHost.mergeGovernance(live.baseRefName, { cwd: root });
+    if (live.state === 'MERGED') {
+      plan.reconcile = true;
+      return null;
+    }
+    const liveMessages = prCommitMessages(root, live);
+    if ([live.title, live.body, ...liveMessages].some((source) => findAttribution(source).length > 0)) {
+      fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
+    }
+    const triggers = autoCloseTriggers(method, live, liveMessages, governance.mergeQueue);
+    if (triggers.length) return { holdCode: 'AUTO_CLOSE_TRIGGER_REMAINS', facts: { triggerSources: triggers } };
+    // 열린 PR 의 baseRefOid 는 base 끝을 따라가지 않는다. 원격 ref 로 최신 base 를 읽어 다시 합쳐 본다. 못 읽으면 검증하지 못한 것이다.
+    const remote = git(['ls-remote', 'origin', `refs/heads/${approval.target.baseBranch}`], { cwd: root });
+    const remoteBase = remote.code === 0 && /^[0-9a-f]{40}\b/.test(remote.out) ? remote.out.slice(0, 40) : null;
+    if (!remoteBase) return { holdCode: 'STALE_BASE', facts: { remoteBase: null, reason: redact(remote.err) || '원격 base ref 를 읽지 못함' } };
+    const current = { ...live, baseRefOid: remoteBase };
+    const { code, facts } = mergeVerdict(root, approval.target, current);
     review = facts.review ?? null;
-    return code ? { holdCode: code, facts } : null;
-  }, () => {
-    const r = gitHost.prMerge(args.pr, method, { matchHead: args.head });
-    const after = readPr(root, number);
-    const merged = after?.state === 'MERGED';
-    const observedState = { state: after?.state ?? null };
-    if (r.ok && merged) return { status: 'completed', update: { headAfter: after.mergeCommit?.oid ?? null, observedState }, result: { r, after } };
+    if (code) return { holdCode: code, facts: { ...facts, verifiedBase: current.baseRefOid } };
+    plan.verifiedBase = current.baseRefOid;
+    return null;
+  }, (op) => {
+    const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(args.pr, method, { matchHead: args.head });
+    const seen = observeMerge(root, number, r.ok && !plan.reconcile ? 2 : 0);
+    // gh 는 터미널이 아니면 queue 안내를 찍지 않고, queue 저장소에서는 실패 전에도 queue 경고를 찍는다.
+    // 그래서 gh 가 성공했을 때만 보고, PR 을 직접 조회한 값이 있으면 그것을 따른다.
+    const inQueue = seen.kind === 'open' && r.ok
+      ? (governance.mergeQueue === 'none' ? null : gitHost.prInMergeQueue(number, { cwd: root }))
+      : false;
+    const queued = inQueue === true || (inQueue === null && /merge queue|queued to merge/i.test(`${r.out}\n${r.err}`));
+    const base = { state: seen.pr?.state ?? null, mergeCommit: seen.mergeCommit ?? null, governance };
+    if (seen.kind === 'merged') {
+      const facts = mergeFacts(root, { method, mergeCommit: seen.mergeCommit, verifiedBase: plan.verifiedBase, baseBranch: pr.baseRefName, head: args.head, issue });
+      const update = { headAfter: seen.mergeCommit, observedState: { ...base, ...facts } };
+      settleEarlierMerges(root, op, update);
+      return { status: 'completed', update, result: { r, seen, queued, facts } };
+    }
+    if (queued) return { status: 'recovery-required', update: { errorCode: 'MERGE_QUEUED', errorSummary: r.out || r.err || null, observedState: base, recoveryAction: 'merge queue 가 끝난 뒤 같은 merge 명령을 다시 실행' }, result: { r, seen, queued } };
     // gh 가 실패했고 PR 이 merge 되지 않은 것을 확인했을 때만 외부 변경 없는 실패다.
-    if (!r.ok && after && !merged) return { status: 'failed', update: { errorCode: 'MERGE_FAILED', errorSummary: r.err || r.out, observedState }, result: { r, after } };
-    return { status: 'recovery-required', update: { errorCode: 'MERGE_NOT_OBSERVED', errorSummary: r.err || r.out || null, observedState }, result: { r, after } };
+    if (!r.ok && ['open', 'closed'].includes(seen.kind)) return { status: 'failed', update: { errorCode: 'MERGE_FAILED', errorSummary: r.err || r.out, observedState: base }, result: { r, seen, queued } };
+    return { status: 'recovery-required', update: { errorCode: 'MERGE_NOT_OBSERVED', errorSummary: r.err || r.out || null, observedState: base, recoveryAction: '같은 merge 명령을 다시 실행해 원격 상태를 확인' }, result: { r, seen, queued } };
   });
 
   if (outcome.headChanged) {
@@ -811,13 +932,24 @@ function cmdMerge(args) {
       ...headHistory(root, pr.headRefName, args.head, outcome.headChanged, pr.baseRefOid),
     });
   }
-  if (outcome.holdCode) hold(outcome.holdCode, { merged: false, pr: number, method, approvalId: approval.record.approvalId, ...outcome.facts });
-  const { r, after } = outcome.result;
-  if (!r.ok) reportMergeFailure(args.pr, method, r.err || r.out, heads);
+  if (outcome.holdCode) hold(outcome.holdCode, { merged: false, pr: number, method, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
+  const { r, seen, queued, facts } = outcome.result;
+  const common = { pr: number, method, head: args.head, approvalId: approval.record.approvalId, review };
+  if (seen.kind === 'merged') {
+    console.log(JSON.stringify({
+      merged: true, ...common, mergeObserved: true, mergeCommit: seen.mergeCommit, reconciled: plan.reconcile,
+      ...facts, hint: facts.issueAutoClosed ? AUTO_CLOSED_HINT : null, governance,
+    }, null, 2));
+    return;
+  }
+  if (queued) hold('MERGE_QUEUED', { merged: false, ...common, mergeObserved: false, prState: seen.pr?.state ?? null, governance });
+  if (!r.ok && ['open', 'closed'].includes(seen.kind)) reportMergeFailure(args.pr, method, r.err || r.out, heads);
   console.log(JSON.stringify({
-    merged: true, pr: number, method, head: args.head, approvalId: approval.record.approvalId, review,
-    mergeObserved: after?.state === 'MERGED', mergeCommit: after?.mergeCommit?.oid ?? null,
+    merged: false, ...common, mergeObserved: false, recoveryRequired: true, cause: 'not-observed',
+    prState: seen.pr?.state ?? null, mergeCommit: seen.pr?.mergeCommit?.oid ?? null, reason: redact(r.err || r.out || null),
+    hint: NOT_OBSERVED_HINT, governance,
   }, null, 2));
+  process.exit(1);
 }
 
 /* ------------------------------------------------------------------ close */
@@ -847,7 +979,9 @@ function cmdClose(args) {
   }, () => {
     const live = readPr(root, approval.target.pr);
     if (!live) return { holdCode: 'PR_STATE_UNAVAILABLE' };
-    if (live.state !== 'MERGED') return { holdCode: 'MERGE_NOT_OBSERVED', facts: { pr: approval.target.pr, prState: live.state } };
+    if (live.state !== 'MERGED' || !COMMIT_OID.test(live.mergeCommit?.oid ?? '')) {
+      return { holdCode: 'MERGE_NOT_OBSERVED', facts: { pr: approval.target.pr, prState: live.state, mergeCommit: live.mergeCommit?.oid ?? null } };
+    }
     if (live.headRefOid !== approval.target.expectedHeadSha) return { holdCode: 'STALE_HEAD', facts: { pr: approval.target.pr } };
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     if (closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
@@ -866,7 +1000,7 @@ function cmdClose(args) {
     const state = tracker.issueView(args.issue)?.state ?? null;
     return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state } };
   });
-  if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...outcome.facts });
+  if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
   if (outcome.result?.error) fail(outcome.result.error);
   console.log(JSON.stringify({
     closed: true,

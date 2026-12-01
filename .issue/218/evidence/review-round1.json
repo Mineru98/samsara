@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "issue": 218,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a3006143560b14597bdd2b58a2d2d98a51cb0059",
+  "reviewedSha": "dbd0c06e8accee8793e42f5a4cd66e45280ec23b",
+  "coverage": {
+    "total_files": 28,
+    "reviewed_files": 9,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-merge/scripts/worktree-provider.mjs",
+        "reason": "tools/shared/worktree-provider.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.mjs",
+        "reason": "tools/shared/worktree-provider.mjs 의 생성 사본. sh scripts/check-shared.sh 통과와 dbd0c06e 기준 바이트 비교(cmp)로 원본과 동일함을 확인했다. 원본에서 리뷰했다"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "scripts/build-phase-capability-bundle.mjs 가 만드는 생성물. `node scripts/build-phase-capability-bundle.mjs --check` 통과(closure 89/89, 3 copies match)로 확인했다"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "scripts/build-phase-capability-bundle.mjs 가 만드는 생성물. `node scripts/build-phase-capability-bundle.mjs --check` 통과(closure 89/89, 3 copies match)로 확인했다"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "scripts/build-phase-capability-bundle.mjs 가 만드는 생성물. `node scripts/build-phase-capability-bundle.mjs --check` 통과(closure 89/89, 3 copies match)로 확인했다"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 488,
+      "end_line": 493,
+      "category": "bug",
+      "severity": "medium",
+      "content": "verdict 가 표본 수 검사(`native.n < MIN_SAMPLES || worktrunk.n < MIN_SAMPLES`)를 실패율 비교보다 먼저 한다. summarize 의 n 은 성공 표본 수라서, 기본 --samples 10 에서 한쪽이 한 번만 실패해도 n=9 가 되어 `insufficient-samples` 로 끝나고 `native-fewer-failures`/`worktrunk-fewer-failures` 판정에 도달하지 못한다. 한쪽이 10/10 실패해도 마찬가지다(직접 실행 확인: verdict(summarize(10 ok), summarize(10 fail)) → insufficient-samples). 문서와 렌더링된 규칙(\"실패율이 다르면 실패가 적은 쪽\")은 parallel-create-process(100표본) 외 항목에서 사실상 작동하지 않는다. 표본 수 기준을 attempts 로 보거나 실패율 비교를 앞으로 옮기고, 실패가 섞인 경우의 테스트를 추가해야 한다(현재 테스트 61행은 n=MIN_SAMPLES 를 유지한 채 failureRate 만 바꿔 이 경로를 잡지 못한다)."
+    },
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 341,
+      "end_line": 345,
+      "category": "bug",
+      "severity": "medium",
+      "content": "rawProviderCommand 는 raw-add 실패를 표본으로 기록한 직후 `f.g('worktree','remove','--force', target)` 와 `f.g('branch','-D', branch)` 를 무조건 부른다. 생성이 실패해 target 이나 branch 가 없으면 gitIn 이 throw 하고 main 전체가 exit 1 로 끝나 그때까지의 모든 측정과 리포트가 사라진다. 실패를 실패율로 남기겠다는 설계와 모순된다. 실패한 경우에는 존재 여부를 확인하고 정리하거나 정리 실패를 무시해야 한다."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 694,
+      "end_line": 708,
+      "category": "bug",
+      "severity": "low",
+      "content": "주석은 \"생성·제거는 git-admin lock 안에서 부르므로 되돌림도 겹치지 않는다\"고 하지만 runWorktrunk 는 lock 밖인 listWorktrees(`wt list`)에서도 스냅샷·복원을 한다. lock 안의 create 와 lock 밖의 list 가 겹치면, list 의 스냅샷이 create 의 wt switch 가 쓴 값(history=새 브랜치)을 잡은 뒤 create 가 사용자 값으로 되돌리고, list 가 끝나며 자신의 스냅샷(=wt 가 쓴 값)으로 다시 '복원'해 사용자 설정을 영구히 바꿀 수 있다. 현재 운영 경로에서 Worktrunk list 를 부르는 곳은 없어(issue-merge-guard 는 nativeGitProvider.list) 실질 위험은 낮지만, list 도 lock 안에서 부르거나 주석의 보장 범위를 바로잡아야 한다. 또한 사용자가 같은 시점에 직접 실행한 `wt`/`git config` 변경은 lock 과 무관하게 되돌려질 수 있다는 한계도 명시하는 편이 좋다."
+    },
+    {
+      "path": "tools/shared/issue-lock.test.mjs",
+      "start_line": 823,
+      "end_line": 830,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트가 git 의 영문 stderr(`fatal: not a git repository`)를 startsWith 로 단언한다. spawnSync 가 사용자 환경(LANG/LC_ALL)을 그대로 넘기므로 한국어 로캘에서는 git 이 `fatal: (현재 폴더 또는 상위 폴더 중 일부가) 깃 저장소가 아닙니다` 를 내 테스트가 실패한다(LC_ALL=ko_KR.UTF-8 로 직접 확인). 또 os.tmpdir() 가 git 저장소 안에 있으면 실패 자체가 일어나지 않는다. `exit 128: ` 까지만 단언하거나 테스트에서 LC_ALL=C 를 주입하는 편이 견고하다."
+    },
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 322,
+      "end_line": 358,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "조회 지표 이름의 숫자가 일관되지 않다. `discover-1` 은 메인을 뺀 워크트리 수(기대 경로 1개, 라벨은 하드코딩으로 '워크트리 2개')이고 `discover-${width + 1}` 은 메인을 포함한 수(f.repo + width 개, 라벨 '워크트리 11개')다. 라벨은 우연히 맞지만 키만 보는 JSON 소비자는 혼동한다. 둘 다 메인 포함 개수(discover-2, discover-11)로 맞추는 편이 낫다."
+    },
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 259,
+      "end_line": 267,
+      "category": "other",
+      "severity": "low",
+      "content": "worktrunk 조회 시간에는 wt list 외에 이번 변경이 추가한 runWorktrunk 의 `git config --get-regexp` 스냅샷·복원(최소 git 2회 기동)이 포함된다. 실제 provider 비용이므로 측정 자체는 맞지만, 18-worktree-benchmark.md 137행은 조회 지연 원인을 wt 의 git 22회 기동과 격리 설정 파일로만 설명한다. 측정 대상에 복원 비용이 포함된다는 점을 문서나 지표 설명에 남기는 것이 정확하다."
+    }
+  ]
+}

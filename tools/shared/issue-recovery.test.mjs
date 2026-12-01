@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
 import { beginOperation, readOperation, transition } from './issue-journal.mjs';
 import {
-  CLASSIFICATIONS, classifyWorktreeCleanup, classifyWorktreeCreate, createCheckpoint, readCheckpoint, reconcileSettingsUpdate, settleOperation,
+  CLASSIFICATIONS, classifyWorktreeCleanup, classifyWorktreeCreate, createCheckpoint, readCheckpoint,
+  reconcileSettingsUpdate, reconcileWorktreeCleanup, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
 
 const BASE = 'a'.repeat(40);
@@ -105,6 +106,19 @@ function runningOperation(root) {
   op = transition(op, 'prepared');
   return transition(op, 'running', { expectedBaseSha: BASE });
 }
+
+test('생성 재조정은 untracked .issue 를 메타데이터로 보고 정리 재조정은 변경으로 본다', (t) => {
+  const { dir, root, g } = repo(t);
+  const worktreePath = path.join(dir, 'worktree');
+  const branch = 'fix/9-x';
+  g(root, 'worktree', 'add', '-qb', branch, worktreePath);
+  mkdirSync(path.join(worktreePath, '.issue'));
+  writeFileSync(path.join(worktreePath, '.issue', 'metadata.json'), '{}');
+
+  const operation = { ...record({ branch, worktreePath }), status: 'running', expectedBaseSha: g(root, 'rev-parse', 'HEAD') };
+  assert.equal(reconcileWorktreeCreate(root, operation).classification, 'already-completed');
+  assert.equal(reconcileWorktreeCleanup(root, operation).classification, 'externally-modified');
+});
 
 test('재조정 결과에 따라 Journal 을 닫고, 확정할 수 없으면 쓰지 않는다', (t) => {
   const { root } = repo(t);

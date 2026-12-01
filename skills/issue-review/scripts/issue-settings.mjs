@@ -45,7 +45,7 @@ export function repoSettingsLocation(cwd = process.cwd()) {
   const r = readWorktreeList(cwd);
   const first = r.code === 0 ? r.out.split('\n\n')[0].split('\n') : [];
   const main = first.find((line) => line.startsWith('worktree '))?.slice('worktree '.length);
-  if (!main) throw new Error(`git 저장소가 아니다: ${cwd}`);
+  if (!main) throw new Error(`git 저장소가 아니다: ${cwd} (${r.diagnostic})`);
   if (first.includes('bare')) return { file: path.join(fs.realpathSync(main), 'samsara', 'settings.json'), checkout: null };
   return { file: path.join(main, '.issue', 'settings.json'), checkout: main };
 }
@@ -156,6 +156,10 @@ export const SETTINGS_SCHEMA = {
   cli: open,
   git: {
     provider: oneOf(['native', 'worktrunk', 'auto'], { fallback: 'native' }),
+    worktrunk: {
+      hooksEnabled: new Field('boolean', { fallback: false, policy: { safe: false } }),
+      autoSetup: new Field('boolean', { fallback: false, policy: { safe: false } }),
+    },
     defaultBaseBranch: text,
     baseBranch: text,
     decidedAt: text,

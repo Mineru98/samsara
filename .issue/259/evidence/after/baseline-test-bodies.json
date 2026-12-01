@@ -1,0 +1,226 @@
+[
+ {
+  "issue": "#184",
+  "pr": "#189",
+  "file": "skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs",
+  "test": "one approval result can authorize multiple PR heads and leave others blocked",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#185",
+  "pr": "#192",
+  "file": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+  "test": "merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#185",
+  "pr": "#192",
+  "file": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+  "test": "조건 밖의 워크트리는 사유와 함께 질문으로 남는다",
+  "state": "modified"
+ },
+ {
+  "issue": "#185",
+  "pr": "#192",
+  "file": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+  "test": "미커밋 변경과 작업 중인 워크트리는 질문으로 남는다",
+  "state": "modified"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "issue-media.mjs 사본 네 벌은 바이트가 같다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문장은 남긴다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시킨다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "펜스·들여쓰기·접두어 경계 케이스",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "인용과 목록의 펜스 안 예시 및 푸터 외의 바이트를 보존한다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "create --dry-run 은 제거 예정 줄을 출력하고 본문 파일은 바꾸지 않는다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "pr-body-check 는 PR 본문에서 푸터 줄만 지운다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "guard --message 는 attribution 줄이 든 커밋 메시지를 막는다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "scripts/attribution.test.mjs",
+  "test": "issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "skills/issue-merge/scripts/issue-merge-args.test.mjs",
+  "test": "close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "skills/issue-merge/scripts/issue-merge-head.test.mjs",
+  "test": "PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "skills/issue-merge/scripts/issue-merge-head.test.mjs",
+  "test": "gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#187",
+  "pr": "#197",
+  "file": "skills/issue-version/scripts/issue-version.test.mjs",
+  "test": "release는 지정한 노트의 attribution을 빼고 펜스 안 예시를 남긴다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#186",
+  "pr": "#200",
+  "file": "skills/issue-merge/scripts/issue-merge-ci.test.mjs",
+  "test": "설정이 없으면 check 0개는 ask 로 한 번 묻게 한다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#186",
+  "pr": "#200",
+  "file": "skills/issue-merge/scripts/issue-merge-ci.test.mjs",
+  "test": "ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#186",
+  "pr": "#200",
+  "file": "skills/issue-merge/scripts/issue-merge-ci.test.mjs",
+  "test": "CI 있음으로 기록한 저장소에서 check 0개는 보류한다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#186",
+  "pr": "#200",
+  "file": "skills/issue-merge/scripts/issue-merge-ci.test.mjs",
+  "test": "CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#186",
+  "pr": "#200",
+  "file": "skills/issue-merge/scripts/issue-merge-ci.test.mjs",
+  "test": "ci --set 은 모르는 값을 기록하지 않는다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#201",
+  "pr": "#227",
+  "file": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+  "test": "PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾는다",
+  "state": "missing"
+ },
+ {
+  "issue": "#201",
+  "pr": "#227",
+  "file": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+  "test": "--apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다",
+  "state": "modified"
+ },
+ {
+  "issue": "#201",
+  "pr": "#227",
+  "file": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+  "test": "--repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 gh 를 부르지 않는다",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#191",
+  "pr": "#228",
+  "file": "skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs",
+  "test": "critic PASS push proposes the unforced push without approval",
+  "state": "missing"
+ },
+ {
+  "issue": "#191",
+  "pr": "#228",
+  "file": "skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs",
+  "test": "push stays approval-required when any auto condition is missing",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#191",
+  "pr": "#228",
+  "file": "skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs",
+  "test": "critic block or revise still holds before any push effect",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#191",
+  "pr": "#228",
+  "file": "skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs",
+  "test": "explicit push approval keeps the approval-required effect",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#191",
+  "pr": "#228",
+  "file": "skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs",
+  "test": "dry-run auto cleanup proposes removal without approval and completes once removed",
+  "state": "modified"
+ },
+ {
+  "issue": "#191",
+  "pr": "#228",
+  "file": "skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs",
+  "test": "cleanup stays approval-required without dry-run auto or with autoProceed off",
+  "state": "unchanged"
+ },
+ {
+  "issue": "#191",
+  "pr": "#228",
+  "file": "skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs",
+  "test": "auto cleanup does not bypass the closed-issue gate",
+  "state": "unchanged"
+ }
+]

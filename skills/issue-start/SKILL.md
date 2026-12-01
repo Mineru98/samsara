@@ -217,6 +217,12 @@ flowchart TD
 두 계약 또는 폐쇄 검증이 실패하면 active 실행을 시작하지 않는다.
 폐쇄 경로는 플러그인 루트(`skills/<name>/…` 가 있는 폴더) 기준이며 `node <플러그인 루트>/scripts/build-phase-capability-bundle.mjs --check` 로 검증한다.
 
+# 상태 조회
+
+진행 중·중단된 작업, 남은 lock, scheduler, agent 대응은 `node <skill>/scripts/issue-start.mjs operations|worktrees|locks|queue|agents|doctor [--json]` 로 본다.
+읽기 전용이고 승인 근거가 아니다. 명령·JSON 구조·복구 안내는 `references/observe.md`.
+`worktree` 가 exit 7(`RECOVERY_HOLD`)로 멈추면 `operations` 로 기록과 분류를 먼저 본다.
+
 # 스크립트 경로
 
 아래 중 **존재하는 첫 번째 경로**를 `<skill>` 로 쓴다. 하나도 없으면 각 레퍼런스의 인라인 절차를 그대로 수행한다.
@@ -441,9 +447,13 @@ neither         문서·설정만 바뀜 — 캡처 대신 변경 근거를 글�
 
 `worktree` 가 exit 8(`PROVIDER_HOLD=`)로 빠지면 `git.provider=worktrunk` 인데 Worktrunk 를 쓸 수 없는 것이다. 아무것도 만들지 않았다. `references/worktree.md` 의 `워크트리를 만드는 도구` 대로 묻는다.
 
+`worktree` 가 exit 9(`ENVIRONMENT_HOLD=`)로 빠지면 `git.worktrunk.autoSetup` 을 켠 저장소에서 승인된 환경 준비가 끝나지 않은 것이다. 워크트리는 있다. before 캡처와 구현으로 넘어가지 않고 `references/worktree.md` 의 `환경 준비` 대로 묻는다. 기능을 끈 저장소(기본)는 이 단계가 없다.
+
 ## 6단계 — before 캡처
 
 **워크트리를 만든 직후, 파일을 하나도 고치기 전에** 찍는다. 이 순간의 워크트리는 정의상 pure 하다.
+환경 준비를 켠 저장소면 준비가 completed 로 끝난 뒤에 찍는다. `capture.mjs` 는 그 전이면 `BEFORE_BLOCKED=<코드>` · exit 9 로 찍지 않는다.
+화면이 아닌 before 증거(측정 원본)는 먼저 `issue-start.mjs environment {issue_number} --check` 가 `BEFORE_GATE=ok` 인지 본다.
 세부는 `references/evidence-capture.md`.
 
 ## 7단계 — 구현

@@ -593,7 +593,8 @@ test('#320 push 는 원격 이름 push 처럼 모든 pushurl 로 보내고, pre-
   f.g('remote', 'set-url', '--add', '--push', 'origin', second);
   const hookLog = path.join(f.dir, 'pre-push-log');
   const hook = path.join(f.repo, '.git', 'hooks', 'pre-push');
-  writeFileSync(hook, `#!/bin/sh\necho "args $1 $2" >> '${hookLog}'\ncat >> '${hookLog}'\n[ ! -e '${path.join(f.dir, 'block')}' ]\n`);
+  const hookSecret = 'local-test-secret-from-pre-push';
+  writeFileSync(hook, `#!/bin/sh\necho "args $1 $2" >> '${hookLog}'\ncat >> '${hookLog}'\necho "hook output: $TEST_HOOK_SECRET"\necho "hook error: $TEST_HOOK_SECRET" >&2\n[ ! -e '${path.join(f.dir, 'block')}' ]\n`);
   chmodSync(hook, 0o755);
   const [created] = [await f.start(811)];
   assertCreated(f, [created]);
@@ -601,8 +602,12 @@ test('#320 push 는 원격 이름 push 처럼 모든 pushurl 로 보내고, pre-
   assert.equal((await f.commitIn(wt, 'work-811.txt')).code, 0);
   const head = f.gitIn(wt, 'rev-parse', 'HEAD');
 
-  const pushed = await f.node(START, ['branch-push'], { cwd: wt });
+  const options = { cwd: wt, extra: { TEST_HOOK_SECRET: hookSecret } };
+  const pushed = await f.node(START, ['branch-push'], options);
   assert.equal(pushed.json?.pushed, true, detail(pushed));
+  assert.match(pushed.err, /hook output: \[REDACTED\]/);
+  assert.match(pushed.err, /hook error: \[REDACTED\]/);
+  assert.ok(!`${pushed.out}\n${pushed.err}`.includes(hookSecret));
   for (const remote of [origin, second]) assert.equal(f.gitIn(remote, 'rev-parse', branch), head, `${remote} 에도 push 된다`);
   const line = `refs/heads/${branch} ${head} refs/heads/${branch} ${'0'.repeat(40)}`;
   assert.deepEqual(readFileSync(hookLog, 'utf8').trim().split('\n'), [`args origin ${origin}`, line, `args origin ${second}`, line]);
@@ -610,9 +615,11 @@ test('#320 push 는 원격 이름 push 처럼 모든 pushurl 로 보내고, pre-
 
   writeFileSync(path.join(f.dir, 'block'), '');
   assert.equal((await f.commitIn(wt, 'work-811-b.txt')).code, 0);
-  const blocked = await f.node(START, ['branch-push'], { cwd: wt });
+  const blocked = await f.node(START, ['branch-push'], options);
   assert.equal(blocked.json?.pushed, false, detail(blocked));
   assert.match(blocked.json?.error ?? '', /pre-push 훅이 push 를 막았다/);
+  assert.match(blocked.json?.error ?? '', /hook error: \[REDACTED\]/);
+  assert.ok(!`${blocked.out}\n${blocked.err}`.includes(hookSecret));
   for (const remote of [origin, second]) assert.equal(f.gitIn(remote, 'rev-parse', branch), head, '훅이 막으면 어느 원격에도 push 하지 않는다');
   assertSettled(f);
 });

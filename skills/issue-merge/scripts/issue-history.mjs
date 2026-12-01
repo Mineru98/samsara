@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { withLocks } from './issue-lock.mjs';
+import { redact } from './issue-redact.mjs';
 
 const CHECKS = ['review', 'evidence', 'pr-head', 'merge-approval', 'ci', 'merge-preflight', 'auto-close-trigger'];
 
@@ -187,7 +188,7 @@ const ZERO_OID = '0000000000000000000000000000000000000000';
  */
 export function pushTracked(cwd, remote, { ref, src, lease }) {
   const listed = git(cwd, ['remote', 'get-url', '--push', '--all', remote]);
-  if (listed.code !== 0) return listed;
+  if (listed.code !== 0) return redact(listed);
   const urls = listed.out.split('\n').filter(Boolean);
   const sha = src ? git(cwd, ['rev-parse', '--verify', `${src}^{commit}`]).out : null;
   const tracking = trackingRef(cwd, remote, ref);
@@ -210,8 +211,8 @@ export function pushTracked(cwd, remote, { ref, src, lease }) {
   const failed = results.filter((r) => r.code !== 0);
   const pushed = {
     code: failed.length ? failed[0].code : 0,
-    out: results.map((r) => r.out).filter(Boolean).join('\n'),
-    err: results.map((r) => r.err).filter(Boolean).join('\n'),
+    out: redact(results.map((r) => r.out).filter(Boolean).join('\n')),
+    err: redact(results.map((r) => r.err).filter(Boolean).join('\n')),
   };
   if (failed.length || !tracking || (!sha && !before)) return pushed;
 
@@ -229,6 +230,7 @@ export function pushTracked(cwd, remote, { ref, src, lease }) {
     trackingError = error.message;
   }
   if (!trackingError) return pushed;
+  trackingError = redact(trackingError);
   process.stderr.write(`! ${trackingError}\n`);
   return { ...pushed, trackingError };
 }
@@ -260,7 +262,7 @@ function prePushHook(cwd, remote, url, { ref, src, sha, lease }) {
   try {
     fs.writeFileSync(path.join(dir, 'stdin'), input);
     const r = git(cwd, ['hook', 'run', '--ignore-missing', `--to-stdin=${path.join(dir, 'stdin')}`, 'pre-push', '--', remote, url]);
-    if (r.code === 0 && (r.out || r.err)) process.stderr.write(`${[r.out, r.err].filter(Boolean).join('\n')}\n`);
+    if (r.code === 0 && (r.out || r.err)) process.stderr.write(`${redact([r.out, r.err].filter(Boolean).join('\n'))}\n`);
     return r.code === 0 ? r : { ...r, err: `pre-push 훅이 push 를 막았다: ${r.err || r.out}` };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -317,9 +319,9 @@ export function pushBranch(cwd, { remote = 'origin' } = {}) {
       git(cwd, ['config', `branch.${branch}.remote`, remote]),
       git(cwd, ['config', `branch.${branch}.merge`, ref]),
     ].find((r) => r.code !== 0), { cwd, operation: 'branch-push upstream' });
-    if (failed) return { pushed: true, branch, localSha, remoteSha, ...tracked, upstreamError: failed.err || failed.out };
+    if (failed) return { pushed: true, branch, localSha, remoteSha, ...tracked, upstreamError: redact(failed.err || failed.out) };
   } catch (error) {
-    return { pushed: true, branch, localSha, remoteSha, ...tracked, upstreamError: error.message };
+    return { pushed: true, branch, localSha, remoteSha, ...tracked, upstreamError: redact(error.message) };
   }
   return { pushed: true, branch, localSha, remoteSha, ...tracked };
 }

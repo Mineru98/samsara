@@ -26,7 +26,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Considered Alternatives**: ① 워크트리 실행만 위임 ② 경로·hook·merge 까지 위임 ③ 도입하지 않음.
 - **Decision**: ① 실행(생성·제거·조회)만 위임한다. 경로 결정, dry-run 계획, postcondition 검증, merge 는 SAMSARA 에 남긴다. 호출 시 `--no-hooks`, `--foreground`, `--format json` 을 기본으로 준다.
 - **Rationale**: 설계 14.10. `wt merge` 는 로컬 merge 라서 SAMSARA 의 PR 기반 merge 거버넌스와 맞지 않는다.
-- **Trade-offs**: Worktrunk 의 경로 템플릿과 hook 을 쓰지 못한다(승인된 setup 은 #211 에서 따로 연다).
+- **Trade-offs**: Worktrunk 의 경로 템플릿과 hook 을 쓰지 못한다. 승인된 setup 은 #211 이 SAMSARA 쪽에서 연다(ADR-011). Worktrunk 호출의 `--no-hooks` 는 그대로다.
 - **Risks**: R-22, R-23, R-24.
 - **Compatibility Impact**: 선택 기능이라 기본 사용자에게는 없음.
 - **Validation Method**: #207 에서 실제 CLI 로 capability 를 판정한다. #210 Provider 계약 테스트를 native·worktrunk 양쪽에서 같은 기대값으로 돌린다.
@@ -145,8 +145,8 @@ SAMSARA 가 강제하는 것과 서버에 맡기는 것을 나눈다(설계 11.5
 
 | 범위 | SAMSARA 스크립트가 강제 | 서버 측 보호에 맡김 |
 | --- | --- | --- |
-| PR merge | `issue-merge merge` 경로에서 승인 레코드, head·base·본문·checks 재검증, `--match-head-commit` | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 고정만 원자적이다). branch protection, ruleset, required checks, required review, required up-to-date, merge queue |
-| 이슈 close | `issue-merge close` 경로에서 merge 승인과 PR `MERGED` 확인 | `gh issue close`·웹 UI. 닫기 키워드에 의한 자동 close 는 phase 0절과 #216 |
+| PR merge | `issue-merge merge` 경로에서 승인 레코드, head·base·본문·checks 재검증, 실행 직전 `git ls-remote` base 비교, `--match-head-commit`, merge 뒤 merge commit 조회(미관측은 완료 아님, #216) | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 고정만 원자적이다). branch protection, ruleset, required checks, required review, required up-to-date, merge queue |
+| 이슈 close | `issue-merge close` 경로에서 merge 승인과 PR `MERGED`·merge commit 확인. 자동 close 는 `merge` 가 방식별 출처(제목·본문·커밋·수동 연결)를 gh 호출 전에 막는다(#216) | `gh issue close`·웹 UI. `issue-merge merge` 를 거치지 않은 merge 의 자동 close |
 | 충돌 해소 push | `issue-merge resolve --continue --push` 경로에서 승인 레코드와 해소 내용 대조, force 없는 push | `git push` 직접 실행. 보호 브랜치 규칙 |
 | 워크트리 cleanup | `issue-merge cleanup` 경로에서 승인 또는 dry-run `auto` 재판정, 원격 삭제 lease | `git worktree remove`·`git push --delete` 직접 실행. 원격 브랜치 삭제 권한은 ruleset 의 삭제 제한 |
 | 작업 브랜치 push (#212) | `branch-push` 경로에서 `git ls-remote` 로 읽은 원격 head 가 로컬 HEAD 의 조상일 때만 force 없는 push. 아니면 `REMOTE_HISTORY_REWRITE` 로 held(exit 3) | 사용자가 직접 실행하는 `git push --force`. 강제는 branch protection 의 force push 금지 |
@@ -200,12 +200,13 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: 워크트리 생성 시 환경 setup 을 누가 승인할지.
 - **Considered Alternatives**: ① Worktrunk 승인 모델에 맡김 ② SAMSARA 가 `--no-hooks` 로 끄고 승인된 setup 만 실행 ③ hook 금지.
 - **Decision**: ②. SAMSARA 는 `--yes` 를 자동으로 붙이지 않는다.
-- **Rationale**: before 증거는 setup 전의 pure 상태여야 한다(issue-start hard-rule). Worktrunk `post-start` 는 백그라운드라 before 캡처와 경쟁한다.
-- **Trade-offs**: Worktrunk 사용자의 기존 hook 이 SAMSARA 워크트리에서 돌지 않는다.
+- **Rationale**: before 증거는 pure 상태여야 한다(issue-start hard-rule). Worktrunk `post-start` 는 백그라운드라 before 캡처와 경쟁한다.
+- **#211 확정**: 실행 순서는 설계 15.4 를 따른다. 워크트리 생성 → `.issue/<n>/` 복사 → 승인된 setup → 완료 확인(hook 프로세스 그룹이 빔) → 소스 트리 무결성 → before 증거. pure 는 "추적 소스 트리가 기준 커밋과 같다" 로 정의한다. 무시 대상(cache, `.issue/`)은 판정에 들지 않고, setup 이 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED` 로 멈춘다. 그래서 setup 은 before 보다 먼저 끝나야 한다. 처음 Rationale 의 "setup 전" 은 이 정의로 대체한다. hook 은 Worktrunk 가 아니라 SAMSARA 가 실행하고, 승인은 `<git-common-dir>/samsara/environment-approvals.json` 의 hook 종류·이름·명령 sha256 이 모두 같을 때만 인정한다. Worktrunk 승인(`approvals.toml`, `--yes`)은 보지 않는다. 지원 hook 은 실측한 `pre-start` 뿐이고 나머지는 보고만 한다. 설정은 `git.worktrunk.hooksEnabled`·`git.worktrunk.autoSetup`(정책 키, 기본 false). 실패는 `ENVIRONMENT_HOLD=<코드>` · exit 9, before 캡처는 `BEFORE_BLOCKED=<코드>` · exit 9, guard 는 `checks.environmentReady=false` 로 막는다. 기능이 꺼져 있으면 출력 키·exit code 는 그대로다. 신뢰 경계는 [15](15-environment-trust-boundary.md).
+- **Trade-offs**: Worktrunk 사용자의 기존 hook 이 SAMSARA 워크트리에서 돌지 않는다. 켜려면 SAMSARA 승인을 따로 받아야 한다. `post-start` 등 실측하지 않은 hook 은 실행하지 않는다.
 - **Risks**: R-24.
-- **Compatibility Impact**: 없음(현재 hook 없음).
-- **Validation Method**: `.config/wt.toml` 에 hook 을 둔 저장소에서 SAMSARA 워크트리를 만들면 hook 이 실행되지 않는지 본다.
-- **Status**: proposed (#211 에서 확정).
+- **Compatibility Impact**: 기본값에서는 없음. 켠 저장소에서는 `worktree` 에 exit 9 와 `CACHE=`·`HOOK=`·`ENVIRONMENT=`·`ENVIRONMENT_PORT=`·`ENVIRONMENT_HOLD=` 키가, `capture.mjs` 에 exit 9 와 `BEFORE_BLOCKED=` 가, `guard` 에 `checks.environmentReady` 가 생긴다. 새 하위 명령 `environment` 가 생긴다.
+- **Validation Method**: `.config/wt.toml` 에 hook 을 둔 저장소에서 SAMSARA 워크트리를 만들면 hook 이 실행되지 않는지 본다(실제 wt 는 `#211 [real]`, 이 기계에는 wt 가 없어 not-run). `worktree-environment.test.mjs`(T14·T15·T48·T49), `issue-start-worktree.test.mjs` `#211`(기본값 불변, T63).
+- **Status**: accepted (#211).
 
 ## ADR-012 Single Source of Truth for Issue Dependency
 
@@ -250,7 +251,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Risks**: R-26.
 - **Compatibility Impact**: 없음(신규).
 - **Validation Method**: scheduler 상태와 실제 PR 상태가 다를 때 재조정이 원격을 따르는지 테스트한다.
-- **Status**: proposed (#215, #216 에서 확정).
+- **Status**: accepted (#215 scheduler, #216 원격 확인). #216 결정: `merge` 는 base 브랜치의 merge queue·branch protection·ruleset·required up-to-date 를 조회해 `governance` 로 보고한다(조회 실패는 `unknown`). queue 가 켜진 저장소에서는 `gh pr merge` 가 queue 에 넣는 데서 멈추고 `MERGE_QUEUED` 로 보류한다. 같은 명령의 재실행은 원격이 `MERGED` 면 merge 를 다시 부르지 않고 merge commit 만 확인한다. 원격 상태가 정본이다(`issue-merge-remote.test.mjs`).
 
 ---
 
@@ -258,6 +259,6 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 
 | ADR | 제목 | 현재 근거 | Status |
 | --- | --- | --- | --- |
-| ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 는 미리보기만 다룬다 | deferred |
+| ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 필요성 검토 결과 보류했다. 간선 대기 중앙값 29분, 사슬 착수 당김 상한 277분에 비해 squash merge 마다 restack·재검증 비용이 든다. 재검토 조건은 [17](17-stacked-preview-necessity.md) | deferred (#222) |
 | ADR-016 | Shared Module Packaging Strategy | 복제 8종, 정본·동기화 스크립트 없음, 검사 범위 일부(07 C). 단일 원본에서 사본을 생성하고 전체 비교를 권한다 | proposed (#196) |
 | ADR-017 | Recovery Data and Checkpoint Protection | #205 결정: checkpoint 는 `refs/samsara/checkpoints/<이슈>/<operation>` 에 커밋을 가리키는 로컬 ref 로만 둔다(`issue-recovery.mjs` 의 `createCheckpoint`, 이미 있으면 덮지 않음). 미커밋 변경·untracked·ignored 파일의 자동 snapshot 은 하지 않는다. `refs/heads`·`refs/tags` 밖이라 `git push`, `git push --all` 로 나가지 않는다(테스트로 확인). `git push --mirror` 는 `refs/*` 를 모두 보내므로 이 ref 도 원격에 나간다. mirror 백업을 쓰는 저장소는 그 원격에 checkpoint 가 복제된다는 것을 알고 써야 한다. Native 워크트리 제거 전 백업 ref 는 만들지 않는다(#208). cleanup 은 깨끗한 워크트리만 승인 없이 지우고, 그때 내용은 모두 커밋에 있다. 로컬 브랜치는 `git branch -d` 라 merge 되지 않은 커밋은 브랜치와 함께 남고, 원격 작업 브랜치는 PR merge·head 일치·증거 URL 미참조일 때만 지운다. 미커밋 변경은 사용자가 그 상태를 승인하고 `--force` 를 준 경우에만 버린다 | accepted (#205, #208) |

@@ -1,0 +1,30 @@
+# 기준선 58c9350 원본 6건을 HEAD e1efaed 코드로 실행 (mode=inject)
+
+## skills/issue-merge/scripts/issue-merge-head.test.mjs
+사본 sha256 2bfe892d4e1ca961 / 기준선 blob sha256 2bfe892d4e1ca961 → 같음
+pass    PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다
+        assert 3줄 기준선과 바이트 동일: yes (현재 파일과 assert 같음)
+pass    gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다
+        assert 4줄 기준선과 바이트 동일: yes (현재 파일과 assert 같음)
+
+## skills/issue-create/scripts/attribution-cleanup.test.mjs
+사본 sha256 920450ce8fec06d4 / 기준선 blob sha256 920450ce8fec06d4 → 같음
+fail    PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾는다
+        assert 7줄 기준선과 바이트 동일: yes (현재 파일에서 이름이 바뀜)
+        실패 지점: skills/issue-create/scripts/attribution-cleanup.base259.test.mjs:64:1 Expected values to be strictly deep-equal:
+pass    --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다
+        assert 3줄 기준선과 바이트 동일: yes (현재 파일과 다른 assert 1줄)
+
+## skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs
+사본 sha256 ab5562ade8d6e20f / 기준선 blob sha256 ab5562ade8d6e20f → 같음
+pass    critic PASS push proposes the unforced push without approval as a remote effect
+        assert 6줄 기준선과 바이트 동일: yes (현재 파일과 assert 같음)
+fail    dry-run auto cleanup proposes removal without approval and completes once removed
+        assert 7줄 기준선과 바이트 동일: yes (현재 파일과 다른 assert 1줄)
+        실패 지점: skills/issue-merge/scripts/issue-merge-phase-auto.base259.test.mjs:85:1 Expected values to be strictly deep-equal:
+
+## preload 가 한 일 (2종)
+{"script":"issue-merge.mjs","sub":"merge","inject":"#216 PR 응답 필드 closingIssuesReferences=[]"}
+{"script":"attribution-cleanup.mjs","sub":"--repo","inject":"#258 GraphQL 리뷰 기록","from":["repos/o/r/pulls/2/reviews"]}
+
+MODE=inject PASS=false ASSERTIONS_BYTE_IDENTICAL=true

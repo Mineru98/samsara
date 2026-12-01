@@ -18,8 +18,8 @@ let BASE;
 const FAKE_GH = `#!/bin/sh
 echo "gh $*" >> "$FAKE_GH_LOG"
 case "$1 $2" in
-  "pr view") printf '%s\\n' "$FAKE_PR" ;;
-  "pr merge") if [ -n "$FAKE_MERGE_FAIL" ]; then echo "$FAKE_MERGE_FAIL" >&2; exit 1; fi ;;
+  "pr view") if [ -f "$FAKE_GH_LOG.merged" ]; then printf '%s\\n' "$FAKE_PR_MERGED"; else printf '%s\\n' "$FAKE_PR"; fi ;;
+  "pr merge") if [ -n "$FAKE_MERGE_FAIL" ]; then echo "$FAKE_MERGE_FAIL" >&2; exit 1; fi; touch "$FAKE_GH_LOG.merged" ;;
   "pr checks") echo '[{"name":"ci","bucket":"pass"}]' ;;
 esac
 exit 0
@@ -45,6 +45,10 @@ function setup() {
     JSON.stringify({ schemaVersion: 1, issue: 7, mode: 'delegate', status: 'reviewed', reviewedSha: BASE, findings: [] }));
   spawnSync('git', ['add', '-f', '.issue/7/evidence/review.json'], { cwd: root });
   INSPECTED = commit('inspected');
+  // #216: merge 는 실행 직전에 원격 base ref 를 읽는다. 원격 main 은 PR 의 base 다.
+  spawnSync('git', ['init', '-q', '--bare', path.join(tmp, 'origin.git')]);
+  spawnSync('git', ['remote', 'add', 'origin', path.join(tmp, 'origin.git')], { cwd: root });
+  spawnSync('git', ['push', '-q', 'origin', `${BASE}:refs/heads/main`], { cwd: root });
   return { tmp, bin, root, log: path.join(tmp, 'gh.log'), cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
@@ -53,7 +57,8 @@ function env(ctx, pr, mergeFail = '') {
     ...process.env,
     PATH: `${ctx.bin}${path.delimiter}${process.env.PATH}`,
     FAKE_GH_LOG: ctx.log,
-    FAKE_PR: JSON.stringify({ state: 'OPEN', headRefName: 'fix/7-x', baseRefName: 'main', ...pr }),
+    FAKE_PR: JSON.stringify({ state: 'OPEN', headRefName: 'fix/7-x', baseRefName: 'main', closingIssuesReferences: [], ...pr }),
+    FAKE_PR_MERGED: JSON.stringify({ headRefName: 'fix/7-x', baseRefName: 'main', closingIssuesReferences: [], ...pr, state: 'MERGED', mergeCommit: { oid: 'c'.repeat(40) } }),
     FAKE_MERGE_FAIL: mergeFail,
   };
 }

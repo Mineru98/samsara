@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 259,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "fff413dbfa3709878f753f95fdacc5090da4fcf5",
+  "reviewedSha": "01099e4e898ab788e1ca5459e92daf5e57d144bb",
+  "coverage": {
+    "total_files": 4,
+    "reviewed_files": 4,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+      "start_line": 969,
+      "end_line": 989,
+      "category": "test",
+      "severity": "low",
+      "content": "(1차 지적 유지) R-04 테스트가 기대값을 구현 함수 ciGate('none', noCi) 로 계산한다. guard 의 ciState 도 같은 ciGate(issue-merge-ci.mjs:21)를 쓰므로, ciGate 의 의미가 바뀌어도(예: noCi=null 을 no-checks 로) 테스트는 다른 분기로 넘어가 통과한다. noCi 값별 기대(true→merge, false→hold, null→ask 이므로 guard 는 기록 거부)를 하드코딩해 단언해야 회귀를 잡는다. 계획 3.1 이 적은 candidates·ciGate·guard 3자 일치에서 issue-merge-candidates 는 이 테스트에 없다(scheduler 테스트에만 있다)."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+      "start_line": 991,
+      "end_line": 1008,
+      "category": "test",
+      "severity": "low",
+      "content": "(1차 지적 유지) merge.autoProceed 기본값이 이미 true 이고 해소 push 경로는 autoProceed 를 판정에 쓰지 않으므로, 저장소 설정에 autoProceed=true 를 쓰는 부분은 결과에 영향이 없다. 출력 JSON 에 autoProceed 필드가 있으니(issue-merge.mjs:545, 635) 최소한 r.json.autoProceed===true 를 단언해야 전제가 확인된다. autoProceed 를 실제로 읽는 cleanup 경로(issue-merge.mjs:1101, 1162)는 #259 테스트에 없다."
+    },
+    {
+      "path": "skills/issue-version/scripts/issue-version.mjs",
+      "start_line": 314,
+      "end_line": 315,
+      "category": "bug",
+      "severity": "low",
+      "content": "(1차 지적 유지) groupCommits 가 attribution 제목 커밋을 빼도 renderNotes 머리말 '커밋 N건'(341~342행)과 cmdNotes 의 NOTES_COMMITS(705행)는 제외 전 commits.length 를 쓴다. 제외된 커밋이 있으면 건수와 항목 수가 어긋나고, 전부 제외되면 '커밋 N건' 뒤에 '기록할 변경이 없다' 가 나온다. 산문 언급(예: 'docs: Co-Authored-By 줄 금지 규칙')이 제외되지 않는지 보는 음성 사례 테스트도 없다."
+    }
+  ]
+}

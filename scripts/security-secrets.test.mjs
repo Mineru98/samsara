@@ -115,7 +115,7 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
     writeFileSync(state, JSON.stringify({
       pr: {
         number: 42, state: 'OPEN', headRefName: 'feat/7-x', baseRefName: 'main', headRefOid: head,
-        baseRefOid: git(repo, 'rev-parse', 'main'), title: 'feat: work', body: '작업 요약', commits: [], mergeCommit: null,
+        baseRefOid: git(repo, 'rev-parse', 'main'), title: 'feat: work', body: '작업 요약', commits: [], mergeCommit: null, closingIssuesReferences: [],
       },
     }));
     const env = {

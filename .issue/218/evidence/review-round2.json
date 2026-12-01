@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "issue": 218,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a3006143560b14597bdd2b58a2d2d98a51cb0059",
+  "reviewedSha": "00db2a03348767675a8239477514a3e04eac2a31",
+  "coverage": {
+    "total_files": 28,
+    "reviewed_files": 9,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인(63 copies match)"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인(63 copies match)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인(63 copies match)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인(63 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인(63 copies match)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인(63 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인(63 copies match)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/worktree-provider.mjs",
+        "reason": "tools/shared/worktree-provider.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.mjs",
+        "reason": "tools/shared/worktree-provider.mjs 의 바이트 사본. sh scripts/check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 314,
+      "end_line": 325,
+      "category": "bug",
+      "severity": "low",
+      "content": "(M1 수정 뒤 남은 경계) lifecycle 은 생성이 실패하면 discover-1·remove 표본을 아예 기록하지 않는다(317-320행). 그래서 한 provider 의 생성이 한 번이라도 실패하면 그 provider 의 discover-1·remove 시도 수가 samples 보다 작아지고, 기본값 samples=10=MIN_SAMPLES 에서는 verdict 491행의 시도 수 검사에 걸려 두 항목이 실패율 비교 없이 insufficient-samples 가 된다. 생성 실패 자체는 create 항목에서 잡히므로 심각하지 않지만, 하위 항목 판정이 조용히 사라진다. 생성 실패 시 discover-1·remove 에도 실패 표본(예: '생성 실패로 측정하지 못함')을 기록하면 시도 수가 provider 간에 같아진다."
+    },
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 322,
+      "end_line": 359,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(L5, 미해결) 조회 항목 키가 discover-1(322행: 새 워크트리 1개만 기대 목록에 넣지만 실제 목록은 main 포함 2개)과 discover-${width+1}(359행: main 포함 11개)로 세는 기준이 다르다. 라벨(547행 '워크트리 2개', 560행 '워크트리 11개')은 둘 다 main 을 포함해 세므로 키와 라벨이 어긋나고, 원본 JSON 을 읽는 사람은 discover-1 을 '1개' 로 오해할 수 있다. 키를 discover-2 로 맞추거나 둘 다 main 제외 기준으로 통일하는 것이 좋다."
+    },
+    {
+      "path": "docs/architecture/0.4.0/benchmark/2026-12-01-run2.json",
+      "start_line": 419,
+      "end_line": 422,
+      "category": "documentation",
+      "severity": "low",
+      "content": "18-worktree-benchmark.md 137행 '조회가 20배 넘게 느린 것은' 은 이 원본과 맞지 않는다. 2회차 discover-1 비율은 18.87(421행)로 20배 미만이다. 같은 문서의 9행·179행은 '×19~25' 로 올바르게 적었으므로 137행도 '약 19~25배' 로 고쳐야 한다."
+    },
+    {
+      "path": "docs/architecture/0.4.0/benchmark/2026-12-01-run2.json",
+      "start_line": 133,
+      "end_line": 152,
+      "category": "documentation",
+      "severity": "low",
+      "content": "18-worktree-benchmark.md 138행의 'provider 명령 단독 차이(22 ms, 4 ms)' 중 2회차 값이 원본과 다르다. raw-add median 은 native 68.42 ms(139행), worktrunk 71.53 ms(152행)로 차이는 3.1 ms 다(1회차 88.98-67.18=21.8 ms 는 맞다). '3 ms' 로 고쳐야 한다. 이 차이가 작을수록 '나머지는 설정 복원 비용' 이라는 추정의 몫이 커지므로 숫자를 정확히 적는 것이 중요하다."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 695,
+      "end_line": 700,
+      "category": "documentation",
+      "severity": "low",
+      "content": "(L3, 코드 주석은 수정됨, 문서는 미수정) 698-699행 주석은 '생성·제거끼리만 겹치지 않고 list 는 lock 밖이라 동시 생성의 쓰기를 옛 값으로 덮을 수 있다' 로 범위를 정확히 줄였고, 제품 코드가 Worktrunk list 를 부르지 않는다는 주장도 grep 으로 확인된다(조회는 nativeGitProvider.list·inspect). 그러나 docs/architecture/0.4.0/18-worktree-benchmark.md 152행은 여전히 '이 되돌림도 다른 SAMSARA 프로세스와 겹치지 않는다' 로 이전의 과한 보장을 적고 있다. 문서도 '다른 SAMSARA 생성·제거와' 로, list 는 lock 밖이라는 한계와 함께 맞춰야 한다."
+    }
+  ]
+}
