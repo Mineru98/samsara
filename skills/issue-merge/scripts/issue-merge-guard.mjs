@@ -23,7 +23,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { currentBranch, fail, git, inferIssue, resolveSetting, run } from './issue-common.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
-import { repoIdentity, repositoryId, withLocks, writeFileAtomic } from './issue-lock.mjs';
+import { repoIdentity, repositoryId, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
 import { revalidateFor, reviewState } from './issue-history.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
@@ -84,7 +84,7 @@ const HINT = {
   AUTO_CLOSE_TRIGGER_REMAINS: 'merge 하면 GitHub 이 이슈를 닫을 문구나 연결이 있습니다. triggerSources 의 출처(title·body·commits·linked)를 고친 뒤 다시 실행하세요. 커밋 메시지를 고쳤으면 head 가 바뀌므로 다시 승인받습니다.',
   PR_NOT_OPEN: 'PR 이 merge 되지 않은 채 닫혀 있습니다. merge 하지 않습니다.',
   MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았습니다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인합니다.',
-  APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았습니다. detail 의 경로가 symlink·다른 사용자 소유인지, approval.key 가 hex 64자인지 확인해 고친 뒤 다시 승인받으세요. 깨진 approval.key 를 지우면 다음 approve 가 새 키를 만들고, 그 전 레코드는 무효가 됩니다.',
+  APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았습니다. detail 의 경로가 symlink·다른 사용자 소유면 실제 디렉터리·파일로 되돌린 뒤 다시 승인받으세요. approval.key 가 hex 64자가 아니면 그 키로 검증되는 레코드가 이미 없으니, 그 파일만 지우고 다시 approve 하면 새 키를 만듭니다. 형식이 맞는 키는 지우지 않습니다. 지우면 그 키로 서명한 승인이 모두 무효가 됩니다.',
   STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
   STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
   MERGE_RECORD_MISSING: '이 PR 의 merge 를 issue-merge merge 로 하지 않아 Journal 에 merge 기록이 없습니다. 통합 검증 실패를 이번 회차에 묶을 수 없으니 기록하지 않았습니다. 이슈를 닫지 말고 실패를 이슈 코멘트로 남기세요.',
@@ -127,16 +127,22 @@ function approvalStoreProblem(root) {
   return null;
 }
 
-/** 서명 키. approvalStoreProblem 이 null 일 때만 부른다. 없으면 create 일 때 만들고, 아니면 null 이다. */
+/**
+ * 서명 키. approvalStoreProblem 이 null 일 때만 부른다. 없으면 create 일 때 만들고, 아니면 null 이다.
+ * 키는 임시 파일에 다 쓴 뒤 link 로 붙인다. 동시에 처음 approve 하는 다른 프로세스가 내용이 빈 키를 읽지 않고, 먼저 붙은 키를 덮지 않는다.
+ */
 function signingKey(root, { create }) {
   const file = path.join(samsaraDir(root), 'approval.key');
   if (!fs.existsSync(file)) {
     if (!create) return null;
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    const temp = writeTempFile(file, randomBytes(32).toString('hex'));
     try {
-      fs.writeFileSync(file, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' });
+      fs.linkSync(temp, file);
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
+    } finally {
+      fs.rmSync(temp, { force: true });
     }
   }
   const text = fs.readFileSync(file, 'utf8').trim();

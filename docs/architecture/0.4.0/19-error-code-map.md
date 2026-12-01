@@ -77,6 +77,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `SETUP_INTERRUPTED` | `PARTIAL_EXECUTION` | 같음 | 9 (guard 는 3) | `environment <n>` 뒤 true | false |
 | `SETUP_UNKNOWN` | - | `capture.mjs` 의 `BEFORE_BLOCKED=`, guard | 9 (guard 는 3) | false | false |
 | `--approve-cache` 거부(`missing`, `tracked-or-not-ignored`, `outside`, `denied`, `absolute`) | `INVALID_REQUEST` | `environment --approve-cache` | 1 | false | false |
+| `해당 승인 없음` (`removed=0`) | `INVALID_REQUEST` | `environment --revoke-hook`·`--revoke-cache` | 1 | false | false |
 
 ### issue-merge guard·승인·scheduler (#206, #208, #215)
 

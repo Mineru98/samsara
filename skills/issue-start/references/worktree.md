@@ -260,7 +260,7 @@ exit 8 이면 AskUserQuestion 으로 묻는다.
 
 ## 환경 준비
 
-기본은 꺼져 있다. 두 설정은 따로 켠다. 켜는 값(`true`)은 사용자 설정(`~/.issue/settings.json`)에서만 받는다. 저장소 `.issue/settings.json` 은 커밋으로 들어오므로 끄는 값(`false`)만 반영된다. 한 곳이라도 false 면 false 다. `autoSetup` 만 켜면 승인된 cache 복사만 하고 hook 은 실행하지 않는다.
+기본은 꺼져 있다. 두 설정은 따로 켠다. 켜는 값(`true`)은 사용자 설정(`~/.issue/settings.json`)에서만 받는다. 저장소 `.issue/settings.json` 은 커밋으로 들어오므로 끄는 값(`false`)만 반영된다. 저장소 설정에만 `true` 가 있으면 명령마다 한 번 `! <저장소 설정> 의 git.worktrunk.<키> = true 는 반영하지 않습니다` 를 stderr 에 낸다. 한 곳이라도 false 면 false 다. `autoSetup` 만 켜면 승인된 cache 복사만 하고 hook 은 실행하지 않는다.
 
 | 설정 | 뜻 |
 | --- | --- |
@@ -284,7 +284,7 @@ node <skill>/scripts/issue-start.mjs environment <n> --teardown  # 이 준비가
 ```
 
 `--approve-cache` 는 주 체크아웃에 없는 경로(`missing`), 추적 파일이거나 무시 대상이 아닌 경로(`tracked-or-not-ignored`), 주 체크아웃 밖을 가리키는 경로(`outside`)를 기록하지 않고 exit 1 로 끝난다.
-승인은 저장소 전체에 걸린다. 잘못 승인한 cache·hook 은 `--revoke-cache <경로>`·`--revoke-hook <종류[:이름]>` 로 지운다. 주 체크아웃에서도 되고, 지금 규칙으로는 승인할 수 없는 예전 기록도 지운다. 출력은 `REVOKED_CACHE=<경로> removed=<지운 개수>`·`REVOKED_HOOK=<종류[:이름]> removed=<지운 개수>` 이고, 기록에 없으면 `removed=0` 으로 exit 0 이다. `--teardown` 은 승인을 지우지 않는다.
+승인은 저장소 전체에 걸린다. 잘못 승인한 cache·hook 은 `--revoke-cache <경로>`·`--revoke-hook <종류[:이름]>` 로 지운다. 주 체크아웃에서도 되고, 지금 규칙으로는 승인할 수 없는 예전 기록도 지운다. 출력은 `REVOKED_CACHE=<경로> removed=<지운 개수>`·`REVOKED_HOOK=<종류[:이름]> removed=<지운 개수>` 다. 기록에 없으면 `removed=0` 과 함께 `해당 승인 없음: <대상> (지금 승인된 것: …)` 을 내고 exit 1 이다. 이름 있는 hook 은 `pre-start:<이름>` 으로 적는다. `--teardown` 은 승인을 지우지 않는다.
 
 옵션은 한 번에 하나만 쓴다. `--approve-hook`·`--approve-cache`·`--revoke-hook`·`--revoke-cache`·`--teardown`·`--check` 를 함께 주거나 `--timeout` 을 `--approve-hook` 없이 주면 충돌하는 옵션을 알리고 exit 1 로 아무것도 하지 않는다.
 `environment.json` 을 읽을 수 없으면 guard 는 `environmentReady=false`(`SETUP_UNKNOWN`)로, `capture.mjs` 는 `BEFORE_BLOCKED=SETUP_UNKNOWN` 으로 막는다.

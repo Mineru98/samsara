@@ -69,7 +69,7 @@ import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import {
-  approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readEnvironment, readProjectHooks,
+  approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readApprovals, readEnvironment, readProjectHooks,
   revokeCache, revokeHook, setupEnvironment, teardownEnvironment,
 } from './worktree-environment.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
@@ -754,12 +754,12 @@ async function cmdEnvironment(number, root, opts) {
     console.log(`APPROVED_CACHE=${record.path}`);
     return null;
   }
-  if (opts.revokeHook) {
-    console.log(`REVOKED_HOOK=${opts.revokeHook} removed=${revokeHook(root, opts.revokeHook)}`);
-    return null;
-  }
-  if (opts.revokeCache) {
-    console.log(`REVOKED_CACHE=${opts.revokeCache} removed=${revokeCache(root, opts.revokeCache)}`);
+  if (opts.revokeHook || opts.revokeCache) {
+    const [key, target, removed, listed] = opts.revokeHook
+      ? ['REVOKED_HOOK', opts.revokeHook, revokeHook(root, opts.revokeHook), readApprovals(root).hooks.map(hookLabel)]
+      : ['REVOKED_CACHE', opts.revokeCache, revokeCache(root, opts.revokeCache), readApprovals(root).cache.map((c) => c.path)];
+    console.log(`${key}=${target} removed=${removed}`);
+    if (removed === 0) fail(`해당 승인 없음: ${target} (지금 승인된 것: ${listed.join(', ') || '없음'})`);
     return null;
   }
   if (opts.teardown) {

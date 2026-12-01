@@ -18,7 +18,7 @@ Worktree Created            Provider (native | worktrunk --no-hooks)
 
 "before 증거는 pure 상태" 의 pure 는 **추적 소스 트리가 기준 커밋과 같다**는 뜻이다. 무시 대상(cache, 빌드 산출물, `.issue/`)은 pure 판정에 들어가지 않는다. 그래서 setup 은 before 보다 먼저 끝나야 하고, setup 이 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED` 로 멈춘다.
 
-기능은 기본 꺼짐이다. `git.worktrunk.autoSetup`·`git.worktrunk.hooksEnabled` 는 정책 키(`policy.safe: false`)라 사용자·저장소 설정 중 한 곳이라도 false 면 false 이고, 실행 중 override 로 켤 수 없다. 켜는 값(true)은 사용자 설정에서만 받는다. 저장소 `.issue/settings.json` 은 커밋·브랜치로 들어오므로 그 파일만으로는 켜지지 않는다(#351, 확인(실행): `issue-settings.test.mjs` `#351 저장소 설정은 정책 키를 켜지 못한다`). 둘 다 꺼져 있으면 `worktree` 출력, `guard` 의 `checks` 키, before 캡처가 #211 이전과 같다(확인(실행): `issue-start-worktree.test.mjs` `#211 기본값(꺼짐)`).
+기능은 기본 꺼짐이다. `git.worktrunk.autoSetup`·`git.worktrunk.hooksEnabled` 는 정책 키(`policy.safe: false`)라 사용자·저장소 설정 중 한 곳이라도 false 면 false 이고, 실행 중 override 로 켤 수 없다. 켜는 값(true)은 사용자 설정에서만 받는다. 저장소 `.issue/settings.json` 은 커밋·브랜치로 들어오므로 그 파일만으로는 켜지지 않고, 그 경우 명령마다 한 번 stderr 로 알린다(#351, 확인(실행): `issue-settings.test.mjs` `#351 저장소 설정은 정책 키를 켜지 못한다`). 둘 다 꺼져 있으면 `worktree` 출력, `guard` 의 `checks` 키, before 캡처가 #211 이전과 같다(확인(실행): `issue-start-worktree.test.mjs` `#211 기본값(꺼짐)`).
 
 ## 2. 승인 모델
 

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findAttribution } from './issue-media.mjs';
 import { ciGate } from './issue-merge-ci.mjs';
 import { canonicalJsonBytes } from './issue-phase-contract.mjs';
@@ -349,6 +349,44 @@ test('#351 approval.key 가 32바이트가 아니면 approve 는 기록하지 �
     assert.equal(w.approveMerge().code, 0, '키를 지우면 다음 approve 가 새 키를 만든다');
     assert.equal(readFileSync(keyFile, 'utf8').length, 64);
     assert.equal(w.merge().code, 0);
+  } finally {
+    w.done();
+  }
+});
+
+test('#351 처음 approve 여럿이 동시에 돌아도 모두 같은 32바이트 키로 서명하고 merge 가 그 레코드를 인정한다', async () => {
+  const w = world();
+  try {
+    const file = path.join(w.tmp, 'batch.txt');
+    writeFileSync(file, `MERGE-BATCH pr=#42 head=${w.head()} preflight=clean ci=success critic=proceed\nMERGE-BATCH integration=1/1\n`);
+    // 키 64자를 쓰기 직전에 0.3초 멈춰, 키 파일이 생겼지만 아직 비어 있는 순간을 다른 approve 가 반드시 보게 한다.
+    const slowKey = path.join(w.tmp, 'slow-key.mjs');
+    writeFileSync(slowKey, `import fs from 'node:fs';
+const hex = (data) => /^[0-9a-f]{64}$/.test(String(data));
+const pause = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+const { writeSync, writeFileSync } = fs;
+fs.writeSync = (fd, data, ...rest) => { if (hex(data)) pause(); return writeSync(fd, data, ...rest); };
+fs.writeFileSync = (file, data, opts) => {
+  if (!String(file).endsWith('approval.key') || !hex(data)) return writeFileSync(file, data, opts);
+  const fd = fs.openSync(file, opts?.flag ?? 'w', opts?.mode ?? 0o666);
+  try { pause(); writeSync(fd, data); } finally { fs.closeSync(fd); }
+};
+`);
+    const env = { ...w.env, NODE_OPTIONS: `--import=${pathToFileURL(slowKey).href}` };
+    const runs = await Promise.all(Array.from({ length: 8 }, () => new Promise((resolve) => {
+      const child = spawn(process.execPath, [SCRIPT, 'approve', '--operation', 'pr-merge', '--batch-file', file], { cwd: w.repo, env });
+      let out = '';
+      child.stdout.on('data', (d) => { out += d; });
+      child.on('close', (code) => resolve({ code, out }));
+    })));
+    assert.deepEqual(runs.map((r) => r.code), Array(8).fill(0), runs.map((r) => r.out).join('\n'));
+    const samsara = path.join(w.commonDir, 'samsara');
+    assert.match(readFileSync(path.join(samsara, 'approval.key'), 'utf8'), /^[0-9a-f]{64}$/);
+    assert.deepEqual(readdirSync(samsara).filter((n) => n.includes('approval.key.')), [], '임시 키 파일이 남지 않는다');
+    assert.ok(approvalFiles(w).length >= 1, '같은 밀리초의 같은 승인은 같은 approvalId 라 한 파일로 모인다');
+    const r = w.merge();
+    assert.equal(r.code, 0, r.stdout);
+    assert.deepEqual(r.json.rejected ?? [], [], '어느 레코드도 서명 오류로 버려지지 않는다');
   } finally {
     w.done();
   }

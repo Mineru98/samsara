@@ -22,7 +22,9 @@ import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { isSensitiveName } from './commit-check.mjs';
-import { git, listWorktrees, mainCheckout, resolveSetting, WORKSPACE_DIR } from './issue-common.mjs';
+import {
+  git, listWorktrees, mainCheckout, projectSettingsPath, readProjectSettings, resolveSetting, WORKSPACE_DIR,
+} from './issue-common.mjs';
 import { repoIdentity, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 
@@ -479,11 +481,26 @@ export function sourceTreeState(worktree) {
   return { head: head.out, status: status.out };
 }
 
+let warnedIgnoredRepoKeys = false;
+
+/**
+ * 두 키의 true 는 사용자 설정에서만 받는다(policy.userOnly). 저장소 설정에만 켜 둔 저장소가 조용히 꺼지지 않게 프로세스마다 한 번 알린다.
+ */
 export function environmentSettings(root) {
-  return {
+  const settings = {
     hooksEnabled: resolveSetting('git.worktrunk.hooksEnabled', { root }).value === true,
     autoSetup: resolveSetting('git.worktrunk.autoSetup', { root }).value === true,
   };
+  if (!warnedIgnoredRepoKeys) {
+    const repo = readProjectSettings(root).git?.worktrunk;
+    const ignored = Object.keys(settings).filter((key) => repo?.[key] === true && !settings[key]);
+    if (ignored.length) {
+      warnedIgnoredRepoKeys = true;
+      console.error(`! ${projectSettingsPath(root)} 의 ${ignored.map((key) => `git.worktrunk.${key}`).join(', ')} = true 는 반영하지 않습니다. `
+        + '저장소 설정은 커밋으로 들어오므로 이 키는 사용자 설정(~/.issue/settings.json)에서만 켭니다.');
+    }
+  }
+  return settings;
 }
 
 /**
