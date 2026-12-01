@@ -781,13 +781,21 @@ test('overview 의 --json 출력이 references/observe.md 의 구조와 같다',
 test('#355 손상·무효 설정은 doctor 가 settings [error] 와 조치로 알린다', (t) => {
   const f = fixture(t);
   const user = path.join(f.env.HOME, '.issue', 'settings.json');
-  for (const [body, code] of [['{"worktree":{"layout":', 'SETTINGS_CORRUPT'], ['[]', 'SETTINGS_CORRUPT'], ['{"worktree":"sibling"}', 'SETTINGS_INVALID']]) {
+  const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const [body, code, detail] of [
+    ['{"worktree":{"layout":', 'SETTINGS_CORRUPT', 'JSON 이 아니다. 원본은 그대로 두었다.'],
+    ['[]', 'SETTINGS_CORRUPT', 'JSON 객체가 아니다. 원본은 그대로 두었다.'],
+    ['{"worktree":"sibling"}', 'SETTINGS_INVALID', 'worktree: 객체여야 한다'],
+  ]) {
     writeFileSync(user, body);
     const r = f.start(['doctor', '--offline']);
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /^\[error\] settings: /m);
-    assert.match(r.out, new RegExp(`✗ ${code}  `));
+    assert.match(r.out, new RegExp(`^✗ ${code}  ${esc(user)} — ${esc(detail)}`, 'm'), '코드 한 번, 파일과 사유');
     assert.doesNotMatch(r.out, /✗ (SETTINGS_\w+) {2}\1:/, '코드를 한 줄에 두 번 쓰지 않는다');
+    assert.doesNotMatch(r.out, /undefined/);
+    const found = f.json(['doctor', '--offline']).findings.find((x) => x.code === code);
+    assert.ok(found.message.startsWith(`${user} — ${detail}`), found.message);
     assert.match(r.out, /조치: .*settings\.json/);
     assert.match(r.out, /결과: 조치가 필요한 문제 있음/);
   }
