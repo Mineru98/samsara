@@ -439,6 +439,7 @@ function cmdInstall(opts) {
     console.log('');
     console.log('INSTALLED=0');
     console.log(`NEEDS_USER_ACTION=${manual.length}`);
+    if (!opts.dryRun) writeSettings(settings);
     emit(settings, { OS: ctx.family });
     return;
   }

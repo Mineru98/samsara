@@ -436,9 +436,11 @@ const precondition = (request) => {
     return 'EVIDENCE_PUSH_REQUIRED';
   }
   if (request.phaseId === 'issue-start.comment' && request.effectResult === null
-    && existsSync(request.input.commentFile)
-    && findAttribution(readFileSync(request.input.commentFile, 'utf8')).length > 0) {
-    return 'COMMENT_ATTRIBUTION';
+    && existsSync(request.input.commentFile)) {
+    if (!lstatSync(request.input.commentFile).isFile()) {
+      reject('COMMENT_FILE_NOT_FILE', `input.commentFile 이 파일이 아니다: ${request.input.commentFile}`);
+    }
+    if (findAttribution(readFileSync(request.input.commentFile, 'utf8')).length > 0) return 'COMMENT_ATTRIBUTION';
   }
   if (request.phaseId === 'issue-start.sync-base' && !request.state.commentPublished) {
     return 'COMMENT_REQUIRED';

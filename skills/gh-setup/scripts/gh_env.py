@@ -778,6 +778,8 @@ def cmd_install(opts):
         print("")
         print("INSTALLED=0")
         print("NEEDS_USER_ACTION=%d" % len(manual))
+        if not opts.get("dry_run"):
+            write_settings(settings)
         emit(settings, {"OS": ctx["family"]})
         return
 
