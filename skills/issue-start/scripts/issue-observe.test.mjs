@@ -359,12 +359,40 @@ test('~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 �
       assert.equal(doctor.code, 0, doctor.err);
       assert.doesNotMatch(doctor.out + doctor.err, /EACCES|scandir/);
       assert.match(doctor.out, /^\[error\] journal: /m);
-      assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 읽지 못했다: 읽을 권한이 없다: .*\n {4}조치: 읽기 권한을/m);
+      assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 읽지 못했다: 읽을 권한이 없다: .*\n {4}조치: 권한을 되돌린 뒤/m);
       const op = f.start(['operations']);
       assert.equal(op.code, 1);
-      assert.match(op.err, /^✗ JOURNAL_PERMISSION_DENIED: 읽을 권한이 없다: /);
+      assert.equal(op.err, `✗ JOURNAL_PERMISSION_DENIED: 읽을 권한이 없다: ${journal} — 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다\n`);
+      assert.equal(JSON.parse(f.start(['operations', '--json']).out).error.suggestedAction, '권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다');
     } finally {
       chmodSync(journal, 0o700);
+    }
+
+    const samsara = path.join(f.common, 'samsara');
+    chmodSync(samsara, 0);
+    try {
+      doctor = f.start(['doctor', '--offline', '--json']);
+      assert.equal(doctor.code, 0, doctor.err);
+      assert.doesNotMatch(doctor.out + doctor.err, /EACCES|lstat/);
+      const report = JSON.parse(doctor.out);
+      assert.equal(report.checks.find((c) => c.name === 'journal').status, 'error');
+      assert.ok(report.findings.some((x) => x.code === 'JOURNAL_PERMISSION_DENIED'));
+    } finally {
+      chmodSync(samsara, 0o700);
+    }
+
+    const lockFile = path.join(samsara, 'locks', 'issue-904.lock');
+    f.writeLock('issue-904.lock', lockRecord(904, 1, { host: 'other-host' }));
+    chmodSync(lockFile, 0);
+    try {
+      const r = f.start(['locks']);
+      assert.equal(r.code, 1);
+      assert.equal(r.err, `✗ LOCK_UNSAFE_PATH: file (${lockFile}): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다\n`);
+      const report = f.json(['doctor', '--offline']);
+      const [unsafe] = report.findings.filter((x) => x.code === 'LOCK_UNSAFE_PATH');
+      assert.ok(unsafe.message.startsWith(`읽지 못한 lock 파일: ${lockFile} (lock 파일을 읽을 권한이 없다)`), unsafe.message);
+    } finally {
+      chmodSync(lockFile, 0o600);
     }
   });
 

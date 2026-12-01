@@ -53,11 +53,20 @@ const RETENTION = { maxAgeMs: 30 * 24 * 60 * 60 * 1000, maxTerminal: 200, tempAg
 const open = new Map();
 let exitHookInstalled = false;
 
+/** 경로·권한 오류의 조치. 한 줄 오류와 doctor 진단이 같은 문구를 쓴다. */
+const JOURNAL_ACTIONS = {
+  JOURNAL_UNSAFE_PATH: 'samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
+  JOURNAL_PERMISSION_DENIED: '권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다',
+};
+
 export class JournalError extends Error {
   constructor(code, detail) {
-    super(`${code}: ${detail}`);
+    const action = JOURNAL_ACTIONS[code];
+    super(`${code}: ${detail}${action ? ` — ${action}` : ''}`);
     this.name = 'JournalError';
     this.code = code;
+    this.detail = detail;
+    this.suggestedAction = action ?? null;
   }
 }
 
@@ -239,6 +248,7 @@ function isSymlink(file) {
     return fs.lstatSync(file).isSymbolicLink();
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${path.dirname(file)}`);
     // 상위 경로가 링크 루프면 그 경로도 symlink 로 보고 assertSafeDirs 가 멈추게 한다.
     if (error.code === 'ELOOP') return true;
     throw error;

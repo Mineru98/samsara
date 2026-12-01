@@ -361,13 +361,13 @@ function doctor(ctx, opts) {
   check('settings', settings.some((f) => f.severity === 'error') ? 'error' : settings.length > 0 ? 'warn' : 'ok',
     `설정 파일 ${settings.length > 0 ? `문제 ${settings.length}개` : '정상'}`);
 
-  // 쓰기 불가는 doctor 만 본다. 조회 명령은 lock 을 만들지 않으므로 그 상태에서도 읽는다.
+  // 쓰기 권한은 doctor 만 본다. 조회 명령은 lock 을 만들지 않으므로 읽을 수 있으면 읽는다.
   const locks = collectLocks(ctx, { checkWritable: true });
   for (const { error, scope } of ctx.unsafeLocks) {
-    const file = error.scope === 'symlink';
+    const label = { symlink: 'symlink 라 읽지 않은 lock 파일', file: '읽지 못한 lock 파일' }[error.scope] ?? '검사하지 못한 lock 폴더';
     // 진행 중 판정에 쓰는 이슈·워크트리·agent lock 은 저장소 범위에만 있다.
     const caveat = scope === 'repository' ? ' — 진행 중인 작업도 중단된 것으로 보일 수 있다' : '';
-    findings.push(finding('error', error.code, `${file ? 'symlink 라 읽지 않은 lock 파일' : '검사하지 못한 lock 폴더'}: ${error.path} (${error.why})${caveat}`, {
+    findings.push(finding('error', error.code, `${label}: ${error.path} (${error.why})${caveat}`, {
       observedState: { scope, path: error.path },
       suggestedAction: error.suggestedAction,
     }));
@@ -381,8 +381,8 @@ function doctor(ctx, opts) {
   } catch (error) {
     if (error?.name !== 'JournalError') throw error;
     journalError = error;
-    findings.push(finding('error', error.code, `Journal 폴더를 읽지 못했다: ${redact(error.message.slice(error.code.length + 2))}`, {
-      suggestedAction: `${error.code === 'JOURNAL_PERMISSION_DENIED' ? '읽기 권한을 되돌린 뒤(chmod u+rwx)' : 'samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤'} 다시 실행한다. 그때까지 Journal 을 쓰는 명령은 멈춘다`,
+    findings.push(finding('error', error.code, `Journal 폴더를 읽지 못했다: ${redact(error.detail)}`, {
+      suggestedAction: `${error.suggestedAction ?? '폴더를 확인한 뒤 다시 실행한다'}. 그때까지 Journal 을 쓰는 명령은 멈춘다`,
     }));
   }
   for (const item of unreadable) {
