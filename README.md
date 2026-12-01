@@ -122,6 +122,14 @@ grok plugin install Mineru98/samsara --trust
 
 </details>
 
+### 설치본에 함께 들어가는 개발 산출물
+
+플러그인은 저장소 루트 전체를 설치합니다. Claude Code 마켓플레이스는 `"source": "./"`, Codex 마켓플레이스는 `"path": "."` 로 루트를 가리킵니다. 그래서 개발용 증거 폴더 `.issue/` 와 README 그림 `assets/` 도 설치본에 들어갑니다. 스킬은 이 두 폴더를 읽지 않으므로 동작에는 영향이 없습니다.
+
+Claude Code 공식 문서([Plugin marketplaces](https://code.claude.com/docs/en/plugins/marketplace-reference.md), [Plugin loading](https://code.claude.com/docs/en/plugins/loading.md))에는 루트 플러그인에서 일부 폴더를 빼는 방법이 없습니다. 무시 파일, `plugin.json`·`marketplace.json` 의 제외 필드, `.gitignore`·`export-ignore` 반영이 모두 문서에 없습니다. 문서에 있는 방법은 플러그인 경로를 하위 폴더로 지정하는 것(상대 경로 또는 `git-subdir`)뿐이고, 이 저장소는 루트가 곧 플러그인이라 그렇게 하려면 저장소 구조를 바꿔야 합니다. Codex·Grok 의 제외 지원은 확인하지 못했습니다.
+
+0.4.0 QA(대상 `3887eae`)에서 GitHub 원본으로 설치한 Claude Code 설치본은 30MB 였습니다. 그중 `assets/` 가 15MB, `.issue/` 가 11MB(파일 968개)입니다. `.issue/` 의 증거 파일 일부에는 작성자 홈 경로 같은 로컬 경로가 들어 있고, 토큰·키 형태의 문자열은 없었습니다.
+
 ### 세션 시작 CLI 점검
 
 플러그인은 세션을 시작할 때 `hooks/check-cli.sh` 를 한 번 실행해 아래 CLI 의 설치 여부와 버전을 점검합니다. 결과(이름, 경로, 버전, 점검 시각, 상태)는 `~/.issue/settings.json` 의 `cli` 키에 기록되고, 다른 설정 키는 그대로 남습니다.
@@ -213,7 +221,7 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 | 워크트리 정리 | `issue-merge cleanup` 에서 등록된 워크트리인지, 승인 때와 같은 상태인지 확인. 미커밋 변경은 승인과 `--force` 가 있어야 버림 | `git worktree remove`·`git push --delete` 직접 실행 |
 | 브랜치 push | `branch-push` 는 원격 head 가 로컬 HEAD 의 조상일 때만 force 없이 push. 아니면 exit 3 으로 멈춤(`REMOTE_HISTORY_REWRITE`, `REMOTE_AHEAD`, `REMOTE_HISTORY_UNVERIFIED`) | 사용자가 직접 실행하는 `git push --force` |
 | ontology guard | 검증기를 못 쓰면 막음. 스킬 폴더만 설치하면 `ISSUE_ONTOLOGY_ROOT` 없이는 막음 | guard 가 받는 사실은 호출 스크립트가 만든다. 사실 수집이 틀리면 guard 도 틀린다 |
-| secret 검사 | 커밋할 변경의 추가된 줄에서 내장 패턴 8종과 민감 파일 경로를 찾음. `.gitattributes`·textconv 로 가릴 수 없음 | 패턴 밖 형식, 압축·암호화된 binary, 너무 큰 파일(`notScanned` 로 보고). 결과는 보고용이라 커밋을 막지 않음 |
+| secret 검사 | 커밋할 변경의 추가된 줄에서 내장 패턴 8종과 민감 파일 경로(환경 cache 거부 목록과 같은 규칙)를 찾음. `.gitattributes`·textconv 로 가릴 수 없음. 검사하지 못한 파일이 있거나 검사할 변경이 없으면 통과로 표시하지 않음. 출력의 경로에 든 토큰 형태 값은 가림 | 패턴 밖 형식, 압축·암호화된 binary, 너무 큰 파일(`notScanned` 로 보고하고 승인을 요구). 결과는 보고용이라 커밋을 막지 않음 |
 | 승인 주체 | 레코드가 `approve` 로 만들어진 뒤 바뀌지 않았는지(MAC), 대상·만료·저장소가 맞는지 | 실제로 사람이 승인했는지. 서명 키는 같은 OS 사용자면 읽을 수 있음 |
 
 **로컬 lock 과 원격.** lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로 막습니다. 다른 clone, 다른 기계, 사용자 터미널, GitHub 웹 UI·Actions 는 이 lock 을 모릅니다. 원격 경쟁은 조건부 원격 연산(`--match-head-commit`, `--force-with-lease`)과 서버 규칙이 막고, 결과가 어긋나면 원격 상태를 정본으로 봅니다.

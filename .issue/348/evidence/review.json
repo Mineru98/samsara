@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "issue": 348,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3887eaeb100a05c0e0d2e293a8c5796f79927fa1",
+  "reviewedSha": "73356cd9d6142a257b3bdae488c139ca97e83fac",
+  "coverage": {
+    "total_files": 16,
+    "reviewed_files": 13,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "빌드 생성 파일"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "빌드 생성 파일"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "빌드 생성 파일"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolve.test.mjs",
+      "start_line": 14,
+      "end_line": 17,
+      "category": "test",
+      "severity": "low",
+      "content": "주석은 '상속된 git 환경 변수가 결과를 바꾸지 않게 한다' 고 하지만 지우는 정규식 /^GIT_(CONFIG_(PARAMETERS|COUNT|KEY_\\d+|VALUE_\\d+)|DIR|WORK_TREE)$/ 는 GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES, GIT_COMMON_DIR, GIT_NAMESPACE 를 남긴다. git hook(pre-commit 등) 안에서 테스트를 돌리면 git 이 GIT_INDEX_FILE 을 내보내는데, 이 값이 남아 있으면 테스트가 만든 임시 저장소의 git add 가 바깥 저장소의 index 파일에 기록된다(스크래치에서 GIT_INDEX_FILE 을 준 채 새 저장소에 git add 하면 지정한 외부 파일에 index 가 써지는 것을 확인함). 같은 정규식이 skills/issue-merge/scripts/issue-merge-resolver.test.mjs:18, skills/issue-version/scripts/issue-version.test.mjs:33, tools/issue-ontology/ontology.test.mjs:23 에도 있다. scripts/verify-distribution.mjs 의 isolatedEnv 처럼 GIT_ 접두사를 통째로 지우거나 위 변수를 목록에 더하면 주석과 동작이 맞는다."
+    }
+  ]
+}

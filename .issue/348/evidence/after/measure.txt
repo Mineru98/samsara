@@ -1,0 +1,29 @@
+## D57 TMPDIR 조상에 node_modules/ajv (regression 04)
+ℹ fail 0
+ℹ pass 1
+✔ start and merge guards validate inside a plugin cache copy without ajv (145.785701ms)
+exit=0
+## D58-a ontology.test.mjs 단독 뒤 TMPDIR 잔여 (perf 07)
+exit=0
+leaked=0
+## D58-b verify-distribution 뒤 TMPDIR 잔여 (perf 06)
+exit=0
+leaked=0
+## D58-c·D59 전체 묶음 (TMPDIR 격리, git identity 없는 빈 HOME) (perf 08)
+exit=0
+ℹ tests 896
+ℹ pass 885
+ℹ fail 0
+ℹ skipped 11
+leaked=0 (4.0K)
+## D59 issue-merge-resolve.test.mjs 단독, 빈 HOME
+ℹ fail 0
+ℹ pass 4
+ℹ tests 4
+exit=0
+## D61 설치본(source ./ = 추적 파일 전체)에 들어가는 개발 산출물
+tracked .issue files=976
+tracked .issue size=8.5M
+tracked assets size=15M
+tracked total size=28M
+125:### 설치본에 함께 들어가는 개발 산출물

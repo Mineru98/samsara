@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
+import { isSensitiveName } from './commit-check.mjs';
 import { git, listWorktrees, resolveSetting, WORKSPACE_DIR } from './issue-common.mjs';
 import { repoIdentity, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
@@ -281,14 +282,15 @@ export async function runApprovedHooks({ worktree, issue, env = process.env, app
 
 /* -------------------------------------------------------------- cache copy */
 
-const DENY_NAMES = new Set([
-  WORKSPACE_DIR, '.git', '.env', '.npmrc', '.netrc', '.pypirc', '.git-credentials', '.ssh', '.aws', '.gnupg',
-  '.docker', '.kube', '.claude', '.codex', '.omc', 'credentials', 'credentials.json', 'auth.json',
-]);
-const DENY_PATTERNS = [/^\.env\./, /\.(?:pem|key|p12|pfx|jks|keystore)$/i, /^id_(?:rsa|dsa|ecdsa|ed25519)/];
+const DENY_NAMES = new Set([WORKSPACE_DIR, '.git', '.claude', '.codex', '.omc']);
+const CACHE_ONLY = [/^id_(?:rsa|dsa|ecdsa|ed25519)/, /^\.env\./];
 
-/** 복사하지 않는 이름. 이슈 메타데이터·증거·복구 데이터(.issue), 인증 상태·키·에이전트 세션. */
-export const isDeniedName = (name) => DENY_NAMES.has(name) || DENY_PATTERNS.some((re) => re.test(name));
+/**
+ * 복사하지 않는 이름. 이슈 메타데이터·증거·복구 데이터(.issue), 에이전트 세션, commit-check 가 민감으로 보는 인증 상태·키.
+ * `id_rsa*`·`.env.*` 전체는 소스 파일·템플릿 이름과 겹쳐 commit-check 는 좁게 보고, cache 는 넓게 막는다.
+ * cache 는 경로의 모든 조각에 이 규칙을 쓰고(`src/credentials/`), commit-check 는 파일 이름과 인증 디렉터리(`.aws/` 등)에만 쓴다.
+ */
+export const isDeniedName = (name) => DENY_NAMES.has(name) || CACHE_ONLY.some((re) => re.test(name)) || isSensitiveName(name);
 
 const normalizeCachePath = (relPath) => path.posix.normalize(String(relPath).replace(/\\/g, '/')).replace(/\/+$/, '');
 

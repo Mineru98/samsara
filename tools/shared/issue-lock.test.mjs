@@ -7,6 +7,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OWNER_ENV, lockPath, readWorktreeList, repoIdentity, withLocks } from './issue-lock.mjs';
 
+// TMPDIR 이 다른 git 저장소 안에 있어도 테스트가 만든 임시 폴더에서 그 저장소를 찾지 않게 한다.
+process.env.GIT_CEILING_DIRECTORIES = os.tmpdir();
+
 const LINUX_ONLY = process.platform !== 'linux' && 'child scan reads Linux /proc only; other platforms hold dead owners as LOCK_OWNER_UNKNOWN (ADR-007)';
 const MODULE_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-lock.mjs')).href;
 

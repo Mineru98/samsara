@@ -1,0 +1,13 @@
+## D21: BEFORE_GATE 코드가 문서에 있는가 (skills/*/SKILL.md, skills/*/references, docs, README)
+SETUP_NOT_RUN docs=0
+SETUP_RUNNING docs=1
+SETUP_INTERRUPTED docs=1
+SETUP_TORN_DOWN docs=0
+ISSUE_STATE_UNAVAILABLE docs=0
+## 소스에서 내는 위치
+tools/shared/worktree-environment.mjs:205:  // environment.json 은 running 으로 남고, pid 가 죽었으므로 gate 는 SETUP_INTERRUPTE
+tools/shared/worktree-environment.mjs:545:      ? { ok: false, code: 'SETUP_NOT_RUN', detail: 'git.worktrunk.autoSetup 이 켜져 있는데 
+tools/shared/worktree-environment.mjs:551:      ? { ok: false, code: 'SETUP_RUNNING', detail: `환경 준비가 실행 중이다(pid ${recor
+tools/shared/worktree-environment.mjs:552:      : { ok: false, code: 'SETUP_INTERRUPTED', detail: `환경 준비가 끝나지 않고 멈췄�
+tools/shared/worktree-environment.mjs:554:  if (record.status === 'torn-down') return { ok: false, code: 'SETUP_TORN_DOWN', detail: '환경�
+skills/issue-merge/scripts/issue-merge-scheduler.mjs:401:    for (const n of deps.unknown) ctx.errors.push({ pr: null, issue: n, code: 'ISSU

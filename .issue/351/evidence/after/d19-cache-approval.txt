@@ -1,0 +1,48 @@
+
+## worktree 972 (autoSetup=true)
+EXIT=0
+ENVIRONMENT=completed
+
+## approve tracked file README.md
+ERROR: cache 경로로 승인할 수 없다(tracked-or-not-ignored): README.md
+EXIT=1
+
+## approve nonexistent path does-not-exist
+ERROR: cache 경로로 승인할 수 없다(missing): does-not-exist
+EXIT=1
+
+## approve ignored cache node_modules (control)
+APPROVED_CACHE=node_modules
+EXIT=0
+
+## approvals file
+      "path": "node_modules",
+
+## teardown + rerun environment 972
+CACHE=node_modules copied files=1 bytes=2
+ENVIRONMENT=completed
+EXIT=0
+
+## second issue worktree 973 in same repo
+EXIT=0
+CACHE=node_modules copied files=1 bytes=2
+ENVIRONMENT=completed
+
+## simulate a stale bad approval (hand-written) and revoke it
+EXIT=0
+REVOKED_CACHE=README.md removed=1
+
+## revoke hook pre-start (none approved)
+EXIT=0
+REVOKED_HOOK=pre-start removed=0
+
+## approvals file after revoke
+      "path": "node_modules",
+
+## rerun environment 972 after revoke
+CACHE=node_modules copied files=1 bytes=2
+ENVIRONMENT=completed
+EXIT=0
+
+## worktree.md mentions revoke
+5
