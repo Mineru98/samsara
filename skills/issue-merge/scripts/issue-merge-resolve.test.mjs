@@ -46,6 +46,15 @@ function resolve(root, ...args) {
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }
 
+/** 해소를 마친 상태로 만든다. api.js 는 text 로 쓰고 나머지 충돌은 정한 대로 add·rm 한다. */
+function settle(wt, apiText) {
+  write(wt, 'api.js', apiText);
+  write(wt, 'new.js', 'export const n = "both";\n');
+  write(wt, 'yarn.lock', 'lock regenerated\n');
+  sh(wt, 'git', 'rm', '-q', 'lib.js');
+  sh(wt, 'git', 'add', 'api.js', 'new.js', 'yarn.lock', 'util.js');
+}
+
 function setup() {
   const tmp = mkdtempSync(path.join(scratch, 'issue-merge-resolve-'));
   const origin = path.join(tmp, 'origin.git');
@@ -148,6 +157,286 @@ test('--continue 는 추적 중인 파일의 수정을 담고 검사 산출물�
 
     const again = resolve(root, '--worktree', wt);
     assert.equal(again.json.started, true, '검사 산출물이 남아 있어도 다시 시작할 수 있다');
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 git add 한 파일에 공통 조상·구분·끝 마커가 남아 있으면 커밋하지 않는다', () => {
+  const { root, wt, cleanup } = setup();
+  try {
+    resolve(root, '--worktree', wt);
+    const head = sh(wt, 'git', 'rev-parse', 'HEAD');
+    settle(wt, 'export function fetchUser(id, opts) {\n||||||| base\n  return http.get(`/v2/users/${id}`, opts);\n=======\n}\n>>>>>>> origin/main\n');
+
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1);
+    assert.equal(json.committed, false);
+    assert.deepEqual(json.remaining.map((f) => [f.path, f.markers]), [['api.js', [2, 4, 6]]]);
+    assert.equal(sh(wt, 'git', 'rev-parse', 'HEAD'), head, '커밋하지 않았다');
+
+    write(wt, 'api.js', 'export function fetchUser(id, opts) {\n  return http.get(`/v2/users/${id}`, opts);\n}\n');
+    sh(wt, 'git', 'add', 'api.js');
+    const done = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(done.code, 0, JSON.stringify(done.json));
+    assert.equal(done.json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+/** guide.md 를 base·branch·main 내용으로 만들고 a.txt 를 충돌시킨 뒤 a.txt 를 해소해 둔다. */
+function docWorld(base, branch, main, conflicts = ['a.txt'], before = () => {}) {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-doc-markers-'));
+  const origin = path.join(tmp, 'origin.git');
+  const root = path.join(tmp, 'repo');
+  const wt = path.join(tmp, 'repo-issue-4');
+  sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
+  sh(tmp, 'git', 'clone', '-q', origin, root);
+  sh(root, 'git', 'checkout', '-q', '-b', 'main');
+  write(root, 'guide.md', base);
+  write(root, 'a.txt', 'base\n');
+  commitAll(root, 'base');
+  sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
+  sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
+  sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/4-x', wt);
+  write(wt, 'guide.md', branch);
+  write(wt, 'a.txt', 'branch\n');
+  commitAll(wt, 'branch');
+  write(root, 'guide.md', main);
+  write(root, 'a.txt', 'main\n');
+  commitAll(root, 'main');
+  sh(root, 'git', 'push', '-q', 'origin', 'main');
+  before(wt);
+  const started = resolve(root, '--worktree', wt);
+  assert.deepEqual(started.json.conflicts.map((c) => c.path), conflicts);
+  write(wt, 'a.txt', 'both\n');
+  sh(wt, 'git', 'add', 'a.txt');
+  return { root, wt, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+}
+
+const EXAMPLE = '예시:\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main\n';
+
+test('--continue 는 양쪽 원본에 원래 있던 마커 모양 줄을 남은 충돌로 보지 않는다', () => {
+  const { root, wt, cleanup } = docWorld(`top\n${EXAMPLE}bottom\n`, `top\n${EXAMPLE}bottom by branch\n`, `top by main\n${EXAMPLE}bottom\n`);
+  try {
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 양쪽이 서로 다른 곳에 새로 넣은 마커 모양 예시도 남은 충돌로 보지 않는다', () => {
+  const pad = Array.from({ length: 8 }, (_, i) => `line ${i}`).join('\n');
+  const { root, wt, cleanup } = docWorld(`top\n${pad}\nbottom\n`, `top\n${EXAMPLE}${pad}\nbottom\n`, `top\n${pad}\n${EXAMPLE}bottom\n`);
+  try {
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 양쪽이 똑같이 넣은 예시가 있어도 git add 한 파일의 남은 충돌 마커를 거부한다', () => {
+  const { root, wt, cleanup } = docWorld('top\nbottom\n', `top\n${EXAMPLE}b1\n`, `top\n${EXAMPLE}b2\n`, ['a.txt', 'guide.md']);
+  try {
+    write(wt, 'guide.md', `top\n${EXAMPLE}b1\n=======\nb2\n>>>>>>> origin/main\n`);
+    sh(wt, 'git', 'add', 'guide.md');
+
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1, JSON.stringify(json));
+    assert.deepEqual(json.remaining.map((f) => [f.path, f.markers]), [['guide.md', [9, 11]]]);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 git add 한 1MB 초과 충돌 파일에 남은 마커도 거부한다', () => {
+  const body = 'x'.repeat(80).concat('\n').repeat(14000);
+  const { root, wt, cleanup } = docWorld(`${body}end\n`, `${body}branch\n`, `${body}main\n`, ['a.txt', 'guide.md']);
+  try {
+    write(wt, 'guide.md', `${body}branch\n=======\nmain\n`);
+    sh(wt, 'git', 'add', 'guide.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1, JSON.stringify(json));
+    assert.deepEqual(json.remaining.map((f) => [f.path, f.markers]), [['guide.md', [14002]]]);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한 파일의 남은 마커를 거부한다', () => {
+  const cases = [
+    {
+      name: '-diff 속성',
+      docs: ['top\nmid\nbottom\n', 'top\nB\nbottom\n', 'top\nM\nbottom\n'],
+      prepare: (wt) => writeFileSync(path.join(sh(wt, 'git', 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'info', 'attributes'), 'guide.md -diff\n'),
+      resolved: 'top\nB\n=======\nM\nbottom\n',
+    },
+    {
+      name: 'diff.interHunkContext',
+      docs: ['top\nl2\nl3\nmid\nbottom\n', 'TOP\nl2\nl3\nB\nbottom\n', 'top\nl2\nl3\nM\nbottom\n'],
+      prepare: (wt) => sh(wt, 'git', 'config', 'diff.interHunkContext', '10'),
+      resolved: 'TOP\nl2\nl3\nB\n=======\nM\nbottom\n',
+    },
+    {
+      name: 'conflict-marker-size 로 늘린 마커',
+      docs: ['top\nmid\nbottom\n', 'top\nB\nbottom\n', 'top\nM\nbottom\n'],
+      prepare: (wt) => writeFileSync(path.join(sh(wt, 'git', 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'info', 'attributes'), 'guide.md conflict-marker-size=32\n'),
+      resolved: `top\nB\n${'='.repeat(32)}\nM\nbottom\n`,
+    },
+    {
+      name: '같은 모양 줄 옆의 구분선',
+      docs: ['p\nx\n=======\n', 'p\nx1\n=======\n', 'p\nx2\n=======\n'],
+      prepare: () => {},
+      resolved: 'p\nx1\n=======\nx2\n=======\n',
+    },
+  ];
+  for (const c of cases) {
+    const { root, wt, cleanup } = docWorld(...c.docs, ['a.txt', 'guide.md'], c.prepare);
+    try {
+      write(wt, 'guide.md', c.resolved);
+      sh(wt, 'git', 'add', 'guide.md');
+      const { code, json } = resolve(root, '--worktree', wt, '--continue');
+      assert.equal(code, 1, `${c.name}: ${JSON.stringify(json)}`);
+      assert.deepEqual(json.remaining.map((f) => f.path), ['guide.md'], c.name);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('--continue 는 충돌 없이 합쳐진 파일과 마커 길이가 아닌 밑줄을 남은 충돌로 보지 않는다', () => {
+  const section = 'Title\n=======\nbody\n';
+  const { root, wt, cleanup } = docWorld(`intro\n${section}tail\n`, 'intro\ntail\n', 'intro\ntail\nmain\n');
+  try {
+    write(wt, 'a.txt', 'Heading both\n============\n');
+    sh(wt, 'git', 'add', 'a.txt');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 한쪽이 지운 예시를 다른 쪽에서 고쳐 남긴 해소를 막지 않는다', () => {
+  const doc = (inner) => `top\n예시:\n<<<<<<< HEAD\n${inner}\n=======\ntheirs\n>>>>>>> main\nbottom\n`;
+  const { root, wt, cleanup } = docWorld(doc('ours'), 'top\nbottom\n', doc('ours fixed'), ['a.txt', 'guide.md']);
+  try {
+    write(wt, 'guide.md', doc('ours fixed'));
+    sh(wt, 'git', 'add', 'guide.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 core.commentChar 를 바꾼 저장소에서도 git add 한 충돌 파일의 남은 마커를 거부한다', () => {
+  const { root, wt, cleanup } = docWorld('top\nmid\nbottom\n', 'top\nB\nbottom\n', 'top\nM\nbottom\n', ['a.txt', 'guide.md'],
+    (w) => sh(w, 'git', 'config', 'core.commentChar', ';'));
+  try {
+    write(wt, 'guide.md', 'top\nB\n=======\nM\nbottom\n');
+    sh(wt, 'git', 'add', 'guide.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1, JSON.stringify(json));
+    assert.deepEqual(json.remaining.map((f) => f.path), ['guide.md']);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 이름 변경 충돌을 git add 한 파일의 남은 마커도 거부한다', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-rename-markers-'));
+  try {
+    const origin = path.join(tmp, 'origin.git');
+    const root = path.join(tmp, 'repo');
+    const wt = path.join(tmp, 'repo-issue-5');
+    sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
+    sh(tmp, 'git', 'clone', '-q', origin, root);
+    sh(root, 'git', 'checkout', '-q', '-b', 'main');
+    write(root, 'old.md', 'one\ntwo\nthree\nfour\nfive\n');
+    commitAll(root, 'base');
+    sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
+    sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
+    sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/5-x', wt);
+    sh(wt, 'git', 'mv', 'old.md', 'new.md');
+    write(wt, 'new.md', 'one\ntwo\nTHREE-branch\nfour\nfive\n');
+    commitAll(wt, 'rename and edit');
+    write(root, 'old.md', 'one\ntwo\nTHREE-main\nfour\nfive\n');
+    commitAll(root, 'edit');
+    sh(root, 'git', 'push', '-q', 'origin', 'main');
+
+    assert.deepEqual(resolve(root, '--worktree', wt).json.conflicts.map((c) => c.path), ['new.md']);
+    sh(wt, 'git', 'add', 'new.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1, JSON.stringify(json));
+    assert.deepEqual(json.remaining.map((f) => f.path), ['new.md']);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('--continue 는 이름 변경 충돌에서 반대쪽이 넣은 마커 모양 제목 밑줄을 남은 마커로 보지 않는다', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-rename-heading-'));
+  try {
+    const origin = path.join(tmp, 'origin.git');
+    const root = path.join(tmp, 'repo');
+    const wt = path.join(tmp, 'repo-issue-6');
+    sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
+    sh(tmp, 'git', 'clone', '-q', origin, root);
+    sh(root, 'git', 'checkout', '-q', '-b', 'main');
+    write(root, 'old.md', 'one\ntwo\nthree\nfour\nfive\n');
+    commitAll(root, 'base');
+    sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
+    sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
+    sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/6-x', wt);
+    sh(wt, 'git', 'mv', 'old.md', 'new.md');
+    write(wt, 'new.md', 'one\ntwo\nTHREE-branch\nfour\nfive\n');
+    commitAll(wt, 'rename and edit');
+    write(root, 'old.md', 'one\ntwo\nTHREE-main\nfour\nfive\n\nInstall\n=======\nrun it\n');
+    commitAll(root, 'edit and add section');
+    sh(root, 'git', 'push', '-q', 'origin', 'main');
+
+    assert.deepEqual(resolve(root, '--worktree', wt).json.conflicts.map((c) => c.path), ['new.md']);
+    write(wt, 'new.md', 'one\ntwo\nTHREE-branch-and-main\nfour\nfive\n\nInstall\n=======\nrun it\n');
+    sh(wt, 'git', 'add', 'new.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('--continue 는 git 이 충돌 없이 합친 1MB 초과 파일 때문에 막히지 않는다', () => {
+  const big = (head, tail) => `${head}\n${'x'.repeat(80).concat('\n').repeat(14000)}${tail}\n`;
+  const { root, wt, cleanup } = docWorld(big('top', 'bottom'), big('top', 'bottom by branch'), big('top by main', 'bottom'));
+  try {
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('git 사용자 정보가 없으면 resolve 는 merge 를 시작하지 않고 그 원인을 먼저 알린다', () => {
+  const { tmp, root, wt, cleanup } = setup();
+  try {
+    // 호스트 이름으로 주소를 짐작하지 않게 해 기계와 무관하게 사용자 정보가 없는 상태를 만든다.
+    write(tmp, 'gitconfig', '[user]\n\tuseConfigOnly = true\n');
+    const env = { ...process.env, HOME: tmp, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(tmp, 'gitconfig') };
+    for (const k of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) delete env[k];
+    const r = spawnSync('node', [SCRIPT, 'resolve', '--worktree', wt], { cwd: root, encoding: 'utf8', env });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^ERROR: git 사용자 정보\(user\.name·user\.email\)가 없어/);
+    assert.ok(!existsSync(path.join(sh(wt, 'git', 'rev-parse', '--absolute-git-dir'), 'MERGE_HEAD')), 'merge 를 시작하지 않았다');
   } finally {
     cleanup();
   }
