@@ -249,30 +249,53 @@ test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행�
   assert.equal(f.worktreeCount(), 2);
 });
 
-test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 재사용·--recover·--dismiss)는 선행을 다시 막지 않는다', (t) => {
+test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 재사용, 끝나지 않은 기록의 --recover)는 선행을 다시 막지 않는다', (t) => {
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const env = fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } });
+  const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  const bin = env.PATH.split(path.delimiter)[0];
+  // worktree add -b 가 브랜치만 만든 순간 부모(issue-start)를 SIGKILL 해 끝나지 않은 생성 기록을 남긴다.
+  writeFileSync(path.join(bin, 'git'), [
+    '#!/bin/sh',
+    'if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = worktree ] && [ "$2" = add ] && [ "$3" = -b ]; then',
+    `  "${realGit}" branch "$4" "$6" >/dev/null 2>&1; kill -9 $PPID; exit 137`,
+    'fi',
+    `exec "${realGit}" "$@"`,
+  ].join('\n'), { mode: 0o755 });
+  const pending = '## 선행 이슈\n\n- #5\n';
+  const seed = (f) => writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({ number: 7, labels: [{ name: 'bug' }], body: pending }));
+
+  const f = fixture(t, { env });
+  seed(f);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
+  const reuse = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(reuse.code, 0, reuse.err);
+  assert.match(reuse.out, /✓ 이미 워크트리가 있다/);
+
+  const g = fixture(t, { env });
+  seed(g);
+  const killed = spawnSync(process.execPath, [SCRIPT, 'worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors'], {
+    cwd: g.repo, env: { ...g.env, KILL_AFTER_BRANCH: '1' }, encoding: 'utf8',
+  });
+  assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+  const recover = g.run('worktree', '7', '--slug', 'demo', '--no-status', '--recover');
+  assert.equal(recover.code, 0, recover.err);
+  assert.doesNotMatch(recover.err, /선행/);
+  assert.equal(g.worktreeCount(), 2);
+});
+
+test('#350 끝나지 않은 기록이 없으면 --recover·--dismiss 를 붙여도 선행 확인을 건너뛰지 않는다', (t) => {
   const url = (n) => `https://github.com/o/r/issues/${n}`;
   const f = fixture(t, { env: fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } }) });
   writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({
     number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
   }));
-  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 2);
-  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
-
-  const reuse = f.run('worktree', '7', '--slug', 'demo', '--no-status');
-  assert.equal(reuse.code, 0, reuse.err);
-  assert.match(reuse.out, /✓ 이미 워크트리가 있다/);
-
-  const g = fixture(t, { env: fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } }) });
-  writeFileSync(path.join(g.repo, '.issue/7/issue.json'), JSON.stringify({
-    number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
-  }));
-  const recover = g.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run', '--recover');
-  assert.equal(recover.code, 0, recover.err);
-  assert.doesNotMatch(recover.err, /선행/);
-  const dismiss = g.run('worktree', '7', '--slug', 'demo', '--no-status', '--dismiss', 'op-unknown');
-  assert.equal(dismiss.code, 1, dismiss.out);
-  assert.match(dismiss.err, /끝나지 않은 워크트리 생성 기록이 아니다/);
-  assert.equal(g.worktreeCount(), 1);
+  for (const extra of [['--recover'], ['--recover', '--dry-run'], ['--dismiss', 'op-unknown']]) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
+    assert.equal(r.code, 2, `${extra.join(' ')}: ${r.out}`);
+    assert.match(r.err, /선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다/);
+  }
+  assert.equal(f.worktreeCount(), 1);
 });
 
 test('#350 issue.json 이 없어도 트래커 본문에 선행이 없으면 만들고, 선행 이슈를 조회하지 못하면 멈춘다', (t) => {
