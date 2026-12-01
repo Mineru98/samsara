@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 /*
@@ -11,18 +11,23 @@ import { fileURLToPath } from 'node:url';
  * 삭제가 섞인 충돌을 사람 결정 없이 커밋하지 않는지 임시 저장소로 확인한다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
-const GIT_ENV = {
-  ...process.env,
+// 기계의 전역·시스템 git 설정(서명, hook)과 상속된 git 환경 변수가 결과를 바꾸지 않게 한다.
+for (const key of Object.keys(process.env)) {
+  if (/^GIT_(CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)|DIR|WORK_TREE)$/.test(key)) delete process.env[key];
+}
+Object.assign(process.env, {
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 't',
   GIT_AUTHOR_EMAIL: 't@t',
   GIT_COMMITTER_NAME: 't',
   GIT_COMMITTER_EMAIL: 't@t',
-};
+});
+const scratch = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolve-test-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
 
 function sh(cwd, cmd, ...args) {
-  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: GIT_ENV });
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
   assert.equal(r.status, 0, `${cmd} ${args.join(' ')}: ${r.stderr}`);
   return r.stdout.trim();
 }
@@ -37,12 +42,12 @@ function write(dir, file, text) {
 }
 
 function resolve(root, ...args) {
-  const r = spawnSync('node', [SCRIPT, 'resolve', ...args], { cwd: root, encoding: 'utf8', env: GIT_ENV });
+  const r = spawnSync('node', [SCRIPT, 'resolve', ...args], { cwd: root, encoding: 'utf8' });
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }
 
 function setup() {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolve-'));
+  const tmp = mkdtempSync(path.join(scratch, 'issue-merge-resolve-'));
   const origin = path.join(tmp, 'origin.git');
   const root = path.join(tmp, 'repo');
   const wt = path.join(tmp, 'repo-issue-1');
@@ -149,7 +154,7 @@ test('--continue 는 추적 중인 파일의 수정을 담고 검사 산출물�
 });
 
 test('이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다', () => {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-rename-'));
+  const tmp = mkdtempSync(path.join(scratch, 'issue-merge-rename-'));
   try {
     const origin = path.join(tmp, 'origin.git');
     const root = path.join(tmp, 'repo');

@@ -13,6 +13,11 @@ import { fileURLToPath } from 'node:url';
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
 const scratch = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolver-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
+// 기계의 전역·시스템 git 설정(서명, hook)과 상속된 git 환경 변수가 결과를 바꾸지 않게 한다.
+for (const key of Object.keys(process.env)) {
+  if (/^GIT_(CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)|DIR|WORK_TREE)$/.test(key)) delete process.env[key];
+}
+Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
 
 const CATALOG = {
   models: [
