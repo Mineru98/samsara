@@ -128,6 +128,18 @@ export function transition(operation, status, update = {}) {
   return commit(dir, next);
 }
 
+/** 실행 중인 작업에 이미 한 외부 변경을 적는다. 상태는 그대로다. 죽은 뒤 재실행이 같은 변경을 되풀이하지 않게 한다. */
+export function checkpoint(operation, update) {
+  const unknown = Object.keys(update).filter((key) => !UPDATE_FIELDS.includes(key));
+  if (unknown.length > 0) throw new TypeError(`journal 에 기록하지 않는 필드: ${unknown.join(', ')}`);
+  const dir = ensureDir(operation.gitCommonDir);
+  const current = readFile(path.join(dir, `${operation.operationId}.json`));
+  if (current.status !== 'running') {
+    throw new JournalError('JOURNAL_INVALID_TRANSITION', `${current.operationId} ${current.status} 는 running 이 아니다`);
+  }
+  return commit(dir, { ...current, ...update, updatedAt: new Date().toISOString() });
+}
+
 export function readOperation(cwd, operationId) {
   const dir = journalDir(cwd);
   assertSafeDirs(dir);
@@ -173,6 +185,7 @@ function readFile(file) {
   } catch (error) {
     if (error.code === 'ENOENT') throw new JournalError('JOURNAL_NOT_FOUND', file);
     if (error.code === 'ELOOP') throw new JournalError('JOURNAL_UNSAFE_PATH', `symlink 는 읽지 않는다: ${file}`);
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${file}`);
     throw error;
   }
   let parsed;

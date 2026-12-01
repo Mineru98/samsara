@@ -38,7 +38,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `conflicting-state` | `PATH_COLLISION`, `BRANCH_COLLISION` | 같음 | 7 | false | true |
 | `unknown-state` | `RECOVERY_REQUIRED` | 같음, 설정 재조정 | 7 | false | true |
 | `JOURNAL_INVALID_TRANSITION` | - | `issue-journal.mjs` | 한 줄 오류(1). issue-merge `schedule` 은 2 | false | false |
-| `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA` | - | 같음. 재조정은 그 파일을 건너뛰고 경고 | 0 (재조정), doctor finding | false | false |
+| `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_PERMISSION_DENIED` | - | 같음. `JOURNAL_PERMISSION_DENIED` 는 읽을 권한이 없는 파일(EACCES·EPERM). 재조정은 그 파일을 건너뛰고 경고 | 0 (재조정), doctor finding | false | false |
 | `JOURNAL_UNSAFE_PATH` | `INVALID_PATH` | 같음. dangling symlink 도 포함 | 한 줄 오류(1). 조회는 1. issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 실행 전이면 hold 3 | false | false |
 | `PROCESS_EXITED` | `PARTIAL_EXECUTION` | Journal 종료 훅이 남기는 `errorCode` | - (기록만) | - | `interrupted` |
 | `RECONCILED`, `RECOVERED`, `NOT_EXECUTED`, `DISMISSED` | - | 재조정이 남기는 `errorCode` | - (기록만) | - | - |

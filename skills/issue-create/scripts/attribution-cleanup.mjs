@@ -63,55 +63,73 @@ function listReviews(repo) {
   return jsonLines([
     'api', 'graphql', '--paginate', ...field('owner', owner), ...field('repo', name), '-f', `query=${REVIEWS_QUERY}`,
     '--jq', '.data.repository.pullRequests.nodes[] | {number, more: .reviews.pageInfo.hasNextPage, reviews: [.reviews.nodes[] | {id: .databaseId, url, body}]}',
-  ]).flatMap((pr) => (pr.more ? listJson(`repos/${repo}/pulls/${pr.number}/reviews?per_page=100`, REVIEW_FIELDS) : pr.reviews)
-    .map((review) => ({ number: pr.number, ...review })));
+  ]).flatMap((pr) => {
+    if (!Number.isSafeInteger(pr.number) || pr.number <= 0 || !Array.isArray(pr.reviews)) {
+      console.error(`✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: ${JSON.stringify(pr).slice(0, 80)}`);
+      process.exit(1);
+    }
+    return (pr.more === true ? listJson(`repos/${repo}/pulls/${pr.number}/reviews?per_page=100`, REVIEW_FIELDS) : pr.reviews)
+      .map((review) => ({ ...review, number: pr.number }));
+  });
 }
 
 function collectTargets(repo) {
   const issues = listJson(`repos/${repo}/issues?state=all&per_page=100`, '{number, url: .html_url, pr: (.pull_request != null), body}')
     .map((item) => ({
       kind: item.pr ? 'pr' : 'issue',
-      ref: `#${item.number}`,
+      id: item.number,
       url: item.url,
-      apiPath: `repos/${repo}/issues/${item.number}`,
+      collectionPath: `repos/${repo}/issues`,
       body: item.body,
     }));
   const comments = listJson(`repos/${repo}/issues/comments?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'comment',
-      ref: `comment ${item.id}`,
+      id: item.id,
       url: item.url,
-      apiPath: `repos/${repo}/issues/comments/${item.id}`,
+      collectionPath: `repos/${repo}/issues/comments`,
       body: item.body,
     }));
   const reviews = listReviews(repo)
     .map((item) => ({
       kind: 'review',
-      ref: `review ${item.id}`,
+      id: item.id,
       url: item.url,
-      apiPath: `repos/${repo}/pulls/${item.number}/reviews/${item.id}`,
+      collectionPath: `repos/${repo}/pulls/${item.number}/reviews`,
       method: 'PUT',
       body: item.body,
     }));
   const reviewComments = listJson(`repos/${repo}/pulls/comments?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'review-comment',
-      ref: `review-comment ${item.id}`,
+      id: item.id,
       url: item.url,
-      apiPath: `repos/${repo}/pulls/comments/${item.id}`,
+      collectionPath: `repos/${repo}/pulls/comments`,
       body: item.body,
     }));
   const releases = listJson(`repos/${repo}/releases?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'release',
-      ref: `release ${item.id}`,
+      id: item.id,
       url: item.url,
-      apiPath: `repos/${repo}/releases/${item.id}`,
+      collectionPath: `repos/${repo}/releases`,
       body: item.body,
     }));
   return [...issues, ...comments, ...reviews, ...reviewComments, ...releases]
     .map((target) => ({ ...target, ...stripAttribution(target.body ?? '') }))
-    .filter((target) => target.removed.length);
+    .filter((target) => {
+      if (!target.removed.length) return false;
+      if (Number.isSafeInteger(target.id) && target.id > 0) return true;
+      const id = target.id && typeof target.id === 'object'
+        ? JSON.stringify(target.id).slice(0, 80)
+        : (target.id ?? '없음');
+      console.error(`! ${target.kind} 건너뜀: id(${id})가 올바르지 않아 수정할 경로를 만들 수 없습니다 ${target.url ?? ''}`.trimEnd());
+      return false;
+    })
+    .map((target) => {
+      const refPrefix = target.kind === 'issue' || target.kind === 'pr' ? '#' : `${target.kind} `;
+      return { ...target, ref: `${refPrefix}${target.id}`, apiPath: `${target.collectionPath}/${target.id}` };
+    });
 }
 
 const KIND_WIDTH = 'review-comment'.length;

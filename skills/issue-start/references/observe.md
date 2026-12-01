@@ -334,7 +334,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `SETTINGS_MIGRATION_PENDING` | warn | 사용자 설정이 아직 legacy 위치(`~/.issue-plugin/settings.json`)에만 있다. doctor 는 옮기지 않고 그 자리에서 읽는다. 트래커를 쓰는 명령(`issue-start fetch`, `issue-merge inventory` 등)이 한 번 옮긴다 |
 | `SETTINGS_INVALID`, `SETTINGS_SECRET` | error | 스키마에 맞지 않는 값(상위 키가 객체가 아님 포함)이나 설정 파일에 든 credential |
 | `OPERATION_RUNNING` | info | 살아 있는 프로세스가 진행 중인 작업 |
-| `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_UNSAFE_PATH` | error | 읽지 못한 Journal 파일 |
+| `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_UNSAFE_PATH`, `JOURNAL_PERMISSION_DENIED` | error | 읽지 못한 Journal 파일. `JOURNAL_PERMISSION_DENIED` 는 읽을 권한이 없는 파일이다 |
 | `LOCK_HELD` | info | 살아 있는 소유자가 쥔 lock (`kind` 가 `lock`·`claim`) |
 | `LOCK_WAITING` | info | lock 을 기다리는 프로세스의 대기 기록(`pending`) |
 | `LOCK_STALE` | warn | 회수 가능한 lock. 다음 획득이 회수한다 |
