@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1a5c9451f8f30d83ff7404a5d7127149d7ed954c",
+  "reviewedSha": "e7889767687bc8c2aecfe3760e7e2354a3fb48bb",
+  "coverage": {
+    "total_files": 31,
+    "reviewed_files": 12,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본 (scripts/check-shared.sh: 71 copies match)"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본 (scripts/check-shared.sh: 71 copies match)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본 (scripts/check-shared.sh: 71 copies match)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본 (scripts/check-shared.sh: 71 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본 (scripts/check-shared.sh: 71 copies match)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본 (scripts/check-shared.sh: 71 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본 (scripts/check-shared.sh: 71 copies match)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 사본 (scripts/check-shared.sh 일치)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일 (build-phase-capability-bundle.mjs --check: 3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 255,
+      "end_line": 265,
+      "category": "bug",
+      "severity": "low",
+      "content": "checkJournalWritable 은 journal 폴더가 없고 `.git/samsara` 가 존재하면 accessSync(W_OK|X_OK) 만 보는데, `.git/samsara` 가 일반 파일이면 실행 비트가 없어 EACCES 가 나고 writeDenied 가 '쓸 권한이 없다: .git/samsara — 권한을 되돌린 뒤(chmod u+rwx)' 로 바꾼다. 실측(HOME=격리, `.git/samsara` 를 파일로 둔 저장소에서 `issue-start doctor --offline`): 같은 경로에 LOCK_UNSAFE_PATH '(디렉터리가 아닌 파일이다) — 그 파일을 옮기거나 지운다' 와 함께 JOURNAL_PERMISSION_DENIED 'chmod u+rwx' 조치가 나란히 나와 서로 다른 조치를 안내한다. chmod 로는 고쳐지지 않으므로 Journal 진단 조치가 틀렸다. statSync 로 디렉터리가 아니면 not-directory 류 사유(또는 건너뜀)로 처리하면 된다. 1a5c945 에는 없던 함수이고 ae32c68 이전(45fb79a)부터 같은 동작이라 이번 수정의 회귀는 아니다. lock 진단이 올바른 조치를 함께 내므로 low."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 90,
+      "end_line": 91,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "hold JSON 의 HINT.JOURNAL_PERMISSION_DENIED 는 'detail 의 경로 권한을 되돌린 뒤 다시 실행한다' 로 고정돼 있어, writeDenied 가 EROFS 에 대해 내는 detail('읽기 전용 파일 시스템이다 — 쓸 수 있게 다시 마운트…')과 서로 다른 조치를 안내한다. 리뷰 7 low #1 과 같은 종류의 문구 불일치가 hold 경로에 남아 있다. 다만 locks 와 journal 이 같은 `.git/samsara` 아래라 보통은 저장소 lock 이 read-only 로 먼저 멈추고, journal 폴더만 따로 읽기 전용 마운트된 경우에만 닿는다. HINT 를 'detail 의 사유와 조치대로 고친 뒤' 로 LOCK_UNSAFE_PATH 처럼 일반화하면 된다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 198,
+      "end_line": 198,
+      "category": "test",
+      "severity": "low",
+      "content": "UNWRITABLE_REASONS 에 'read-only' 를 넣은 수정 자체는 맞다(격리 HOME 에서 mkdir 을 EROFS 로 바꾸는 preload 로 실행하면 ecad357 은 '설정 lock … 을 잡지 못해 (LOCK_UNSAFE_PATH)', e788976 은 '… settings.json 에 쓸 수 없어 점검 결과를 기록하지 않았습니다' 로 바뀜을 확인). 그러나 hooks/check-cli.test.mjs 에 read-only 사유를 고정하는 테스트가 없어 이번 수정이 다시 빠져도 잡히지 않는다."
+    }
+  ]
+}

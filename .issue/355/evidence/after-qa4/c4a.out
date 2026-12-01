@@ -269,8 +269,8 @@ gh_env.py exit=1
   out|   "ok": false,
   out|   "checks": [
   out|     {
-drwxrwxr-x 3 mineru mineru 4096 Dec  2 07:22 ..
-lrwxrwxrwx 1 mineru mineru  139 Dec  2 07:22 user-settings.lock -> $W/sbx/c4a/target.json
+drwxrwxr-x 3 mineru mineru 4096 Dec  2 07:59 ..
+lrwxrwxrwx 1 mineru mineru  139 Dec  2 07:59 user-settings.lock -> $W/sbx/c4a/target.json
 {"pid":1}
 === E. 정상 상태 대조(회귀 없음)
 --- [NEW] clean :: issue-start operations -> exit=0 stdout_bytes=14 stderr_bytes=0
@@ -308,7 +308,7 @@ RECOVERY=settings unknown-state retryable=false action=inspect
 RECOVERY_HOLD=1
 base --default exit=7
 total 16
-drwxrwxr-x 2 mineru mineru 4096 Dec  2 07:23 .
-drwxrwxr-x 8 mineru mineru 4096 Dec  2 07:22 ..
--rw-rw-r-- 1 mineru mineru   75 Dec  2 07:22 .gitconfig
-lrwxrwxrwx 1 mineru mineru  139 Dec  2 07:23 .issue -> $W/sbx/c4a/home/.issue
+drwxrwxr-x 2 mineru mineru 4096 Dec  2 07:59 .
+drwxrwxr-x 8 mineru mineru 4096 Dec  2 07:59 ..
+-rw-rw-r-- 1 mineru mineru   75 Dec  2 07:59 .gitconfig
+lrwxrwxrwx 1 mineru mineru  139 Dec  2 07:59 .issue -> $W/sbx/c4a/home/.issue

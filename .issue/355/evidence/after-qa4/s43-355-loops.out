@@ -67,4 +67,4 @@
 ######## 7. 사용법 오류 형태 유지(루프 HOME)
 [loop-home locks --bogus] rc=2 eloop=0 stack=0 undefined=0 | ✗ INVALID_REQUEST: locks 가 받지 않는 옵션이다: --bogus (받는 옵션: --json)~
 [loop-home doctor --json (stdout 만)] rc=0 eloop=0 stack=0 undefined=0 | {~  "schema": "samsara-observe/v1",~  "command": "doctor",~
-### exit=0 sha=de780c9
+### exit=0 sha=ae32c68

@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1a5c9451f8f30d83ff7404a5d7127149d7ed954c",
+  "reviewedSha": "e0ed47d0e177f5a5170977d3253ed3be29fbbe8b",
+  "coverage": {
+    "total_files": 30,
+    "reviewed_files": 11,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 원본과 동일 확인(19 sources, 71 copies match), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 원본과 동일 확인(19 sources, 71 copies match), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 원본과 동일 확인(19 sources, 71 copies match), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 원본과 동일 확인(19 sources, 71 copies match), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 원본과 동일 확인(19 sources, 71 copies match), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 원본과 동일 확인(19 sources, 71 copies match), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 사본. sh scripts/check-shared.sh 로 원본과 동일 확인(19 sources, 71 copies match), 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared/issue-journal.mjs 사본. check-shared.sh 로 동일 확인, 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 89,
+      "end_line": 89,
+      "category": "bug",
+      "severity": "medium",
+      "content": "HINT 에 JOURNAL_PERMISSION_DENIED 가 없다. 7793c9e 이후 Journal 폴더(samsara/·journal/)에 쓰기 권한이 없으면 ensureDir 가 JOURNAL_PERMISSION_DENIED 를 던지는데, guarded() 의 catch(443행)는 `!Object.hasOwn(HINT, error.code)` 라서 이 오류를 hold 로 바꾸지 않고 다시 던진다. 그 결과 merge·close·conflict-push·cleanup 은 같은 '실행 전 아무것도 바꾸지 않은' 상황인데도 JOURNAL_UNSAFE_PATH·LOCK_UNSAFE_PATH 와 달리 문서화된 hold 계약(exit 3, held:true, holdCode JSON, references/verify-and-close.md 133행)이 아니라 reportSettingsError 의 `✗ ...` 한 줄 + exit 1 로 끝난다. 재현: journal 을 chmod 500 한 저장소에서 guarded(root,{locks:[{scope:'issue',id:'1'}],journal:{operationType:'pr-merge',idempotencyKey:'k'}},()=>null,...) 호출 시 JournalError JOURNAL_PERMISSION_DENIED 가 그대로 throw 됨. HINT 에 JOURNAL_PERMISSION_DENIED 항목(권한 복구 조치)을 추가하고 verify-and-close.md holdCode 표에도 넣는 것이 맞다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 376,
+      "end_line": 410,
+      "category": "bug",
+      "severity": "medium",
+      "content": "doctor 가 Journal 쓰기 권한을 진단하지 않는다. lock 은 collectLocks(ctx,{checkWritable:true}) 로 쓰기 가능 여부를 보지만 Journal 은 listOperations(읽기)만 하므로, journal/ 을 chmod 500 하거나 samsara/ 를 chmod 500 한 상태에서 `issue-start doctor --offline` 은 `[ok] journal ... 결과: 조치가 필요한 문제 없음` 을 출력한다(실측). 같은 상태에서 agent-launch·worktree·issue-merge guarded 경로는 새 ensureDir 접근 검사 때문에 모두 JOURNAL_PERMISSION_DENIED 로 멈춘다. 목표(doctor 가 [error] 와 조치를 낸다)와 어긋나고, 쓰기 경로와 doctor 판정이 서로 다르다. doctor 에서도 journal 폴더(존재하면)에 ensureDir 와 같은 접근 검사를 해 [error] JOURNAL_PERMISSION_DENIED 와 조치를 내야 한다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 198,
+      "end_line": 200,
+      "category": "bug",
+      "severity": "low",
+      "content": "readFile 의 EACCES 를 무조건 '기록 파일 권한(chmod u+rw)' 조치로 안내하는데, journal/ 폴더에 x 권한만 없는 경우(chmod 600)에도 open 이 EACCES 로 실패한다. 이때 readOperation 은 `읽을 권한이 없다: <record>.json — 기록 파일 권한을 되돌린 뒤(chmod u+rw)` 를 내고(실측), doctor/operations 는 모든 기록을 '읽지 못한 파일'로 나열하며 '파일을 직접 열어 확인한다' 를 안내한다. 실제 원인은 폴더 권한이라 안내된 조치로는 고쳐지지 않는다. listOperations/readOperation 에서 폴더 X 권한을 먼저 확인하거나(accessSync(dir, X_OK)) EACCES 시 폴더 접근 여부로 조치를 갈라야 한다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 237,
+      "end_line": 244,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "새 접근 검사가 samsara/ 에도 R|W|X 를 요구한다. Journal 기록(writeFileAtomic, prune)은 journal/ 안에서만 일어나므로 samsara/ 에는 X 만 필요하다. samsara/ 가 500 이고 journal/·locks/ 가 이미 있는 경우 예전에는 기록이 됐지만 이제는 `읽고 쓸 권한이 없다: .../samsara` 로 막힌다(실측, 테스트도 이 동작을 고정). 사용자가 직접 바꾼 권한이라 영향은 작지만, samsara/ 는 X_OK(그리고 mkdir 이 필요할 때만 W)로 좁히는 편이 실제 필요 권한과 맞다. 링크드 워크트리(git-common-dir 공유)·root·Windows(libuv 는 디렉터리의 W_OK 에 readonly 속성을 보지 않고 X_OK 는 존재 확인)에서는 오탐을 확인하지 못했다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 228,
+      "end_line": 235,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "ensureDir 의 mkdir 는 권한 오류만 JournalError 로 바꾸고 ENOTDIR·ENOENT·ELOOP 은 원문으로 던진다. .git/samsara 가 일반 파일·대상 없는 symlink·자기 루프면 beginOperation 이 각각 raw ENOTDIR/ENOENT/ELOOP 을 던진다(라이브러리 직접 호출로 실측). 현재 CLI 호출부(worktree, agent-launch, issue-merge guarded)는 모두 저장소 범위 lock(.git/samsara/locks)을 먼저 잡아 LOCK_UNSAFE_PATH 로 먼저 멈추므로 사용자에게 노출되지는 않는다(worktree 로 실측). 다만 그 보호가 호출 순서에만 의존하므로, mkdir 실패 시에도 assertSafeDirs 를 먼저 돌리거나 ENOTDIR/ENOENT/ELOOP 을 JOURNAL_UNSAFE_PATH 로 바꾸는 편이 안전하다."
+    }
+  ]
+}
