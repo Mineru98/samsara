@@ -267,8 +267,8 @@ function agentName(value) {
 }
 
 function issueId(value) {
-  const n = Number(value);
-  if (!Number.isInteger(n) || n <= 0) throw new TypeError(`issue lock id 는 양의 정수여야 한다: ${value}`);
+  const n = /^\d+$/.test(String(value)) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(n) || n <= 0) throw new TypeError(`issue lock id 는 양의 정수여야 한다: ${value}`);
   return String(n);
 }
 

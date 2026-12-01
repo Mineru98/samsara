@@ -749,7 +749,12 @@ export function inferIssue(branch) {
 
 /** 이슈 번호가 없을 때도 안정적인 작업 키를 만든다. */
 export function evidenceKey(args, branch) {
-  const issue = args?.issue || inferIssue(branch);
+  if (args && Object.hasOwn(args, 'issue')) {
+    const n = parseIssueNumber(args.issue);
+    if (!n) fail(`INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ${args.issue ?? '(없음)'}`);
+    return { key: String(n), issue: String(n) };
+  }
+  const issue = inferIssue(branch);
   if (issue) return { key: String(issue), issue: String(issue) };
   const slug = (branch || 'detached').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
   return { key: `no-issue-${slug || 'work'}`, issue: null };
