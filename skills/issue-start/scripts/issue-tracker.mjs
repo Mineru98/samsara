@@ -75,14 +75,24 @@ const anyEnabled = (...states) => {
  * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
  */
 /**
- * gh auth status 실패를 원인별로 가른다. 응답 없음·연결 실패를 "로그인 안 됨"으로 보고하지 않는다.
- * null | 'TIMEOUT' | 'QUERY_FAILED' | 'AUTH_FAILED'
+ * gh auth status 실패를 원인별로 가른다. null | 'TIMEOUT' | 'QUERY_FAILED' | 'AUTH_FAILED'
+ * gh 는 연결이 안 돼도 "token is invalid" 라고 말한다. 그래서 인증 없이도 답하는 rate_limit 을
+ * 한 번 더 물어 401·로그인 안내가 확인될 때만 AUTH_FAILED 로 본다. 나머지는 조회 실패다.
  */
 function ghAuthError(r) {
   if (r.code === 0) return null;
-  if (r.timedOut) return 'TIMEOUT';
-  return /error connecting to|check your internet connection|could not resolve host/i.test(r.err) ? 'QUERY_FAILED' : 'AUTH_FAILED';
+  if (r.timedOut || /Timeout trying to log in/i.test(r.err)) return 'TIMEOUT';
+  const probe = run('gh', ['api', 'rate_limit']);
+  if (probe.timedOut) return 'TIMEOUT';
+  if (probe.code === 0 || /HTTP 40[13]|Bad credentials|gh auth login/i.test(`${probe.err}\n${probe.out}`)) return 'AUTH_FAILED';
+  return 'QUERY_FAILED';
 }
+
+const GH_AUTH_HINT = {
+  AUTH_FAILED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
+  TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+  QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+};
 
 export const gitHost = {
   name: 'github',
@@ -249,8 +259,7 @@ function githubTracker(root, cfg) {
         ok: r.code === 0,
         error,
         detail: r.code === 0 ? '로그인 상태' : (r.err || r.out || 'gh 인증 실패'),
-        hint: error === null ? null
-          : error === 'AUTH_FAILED' ? 'gh-setup 스킬로 설치·로그인을 끝내세요.' : '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+        hint: GH_AUTH_HINT[error] ?? null,
       };
     },
 
@@ -374,7 +383,7 @@ function githubTracker(root, cfg) {
  * async 로 물들여야 해서, 이미 전제 조건에 들어 있는 curl 을 그대로 쓴다.
  */
 /** curl 이 --max-time 에 걸려 끝났는가(exit 28). 쓰기라면 서버 처리 여부가 불확실하다. */
-const curlTimedOut = (r) => r.status === 0 && /timed out/i.test(r.err ?? '');
+const curlTimedOut = (r) => r.status === 0 && r.exit === 28;
 
 export function curlJson({ method = 'GET', url, auth, body, timeout = 30 }) {
   const args = ['-sS', '--max-time', String(timeout), '-X', method, '-w', '\n%{http_code}', '-H', 'Accept: application/json'];
@@ -389,7 +398,7 @@ export function curlJson({ method = 'GET', url, auth, body, timeout = 30 }) {
 
   const res = spawnSync('curl', args, { encoding: 'utf8', input: config.length ? curlConfig(config) : undefined });
   if (res.status !== 0) {
-    return { ok: false, status: 0, err: (res.stderr || '').trim() || `curl exit ${res.status}` };
+    return { ok: false, status: 0, exit: res.status, err: (res.stderr || '').trim() || `curl exit ${res.status}` };
   }
   const out = (res.stdout || '').trim();
   const nl = out.lastIndexOf('\n');
@@ -554,15 +563,20 @@ function jiraTracker(cfg) {
         };
       }
       const r = call('GET', '/myself');
-      let error = null;
-      if (!r.ok) error = [401, 403].includes(r.status) ? 'AUTH_FAILED' : curlTimedOut(r) ? 'TIMEOUT' : 'QUERY_FAILED';
+      if (r.ok) return { ok: true, error: null, detail: `${r.json?.displayName ?? email} 로 인증됨`, hint: null };
+      if ([401, 403].includes(r.status)) {
+        return {
+          ok: false,
+          error: 'AUTH_FAILED',
+          detail: `Jira 인증 실패 (HTTP ${r.status})`,
+          hint: `${base} 와 ${tokenEnv} 토큰이 유효한지 확인하세요. Jira Cloud 는 계정 이메일 + API 토큰 조합입니다.`,
+        };
+      }
       return {
-        ok: r.ok,
-        error,
-        detail: r.ok ? `${r.json?.displayName ?? email} 로 인증됨`
-          : r.status === 0 ? `Jira 응답 없음: ${r.err}` : `Jira 인증 실패 (HTTP ${r.status})`,
-        hint: r.ok ? null
-          : `${base} 와 ${tokenEnv} 토큰이 유효한지 확인하세요. Jira Cloud 는 계정 이메일 + API 토큰 조합입니다.`,
+        ok: false,
+        error: curlTimedOut(r) ? 'TIMEOUT' : 'QUERY_FAILED',
+        detail: r.status === 0 ? `Jira 응답 없음: ${r.err}` : `Jira 조회 실패 (HTTP ${r.status})`,
+        hint: `${base} 에 닿는지 네트워크를 확인한 뒤 다시 실행하세요.`,
       };
     },
 

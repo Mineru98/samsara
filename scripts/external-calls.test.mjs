@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isGhWrite } from '../tools/shared/issue-common.mjs';
-import { curlJson } from '../tools/shared/issue-tracker.mjs';
+import { createTracker, curlJson } from '../tools/shared/issue-tracker.mjs';
 import { publishDocumentation } from '../tools/shared/issue-docs.mjs';
 import { downloadImageReference } from '../tools/shared/issue-media.mjs';
 
@@ -23,7 +23,8 @@ const mode = process.env.FAKE_GH_MODE;
 const sub = process.argv.slice(2, 4).join(' ');
 require('node:fs').appendFileSync(process.env.FAKE_GH_LOG, sub + '\\n');
 if (mode === 'hang' || (mode === 'hang-create' && sub === 'issue create')) setTimeout(() => {}, 60_000);
-else if (mode === 'offline') { process.stderr.write('error connecting to api.github.com\\ncheck your internet connection or https://githubstatus.com\\n'); process.exit(1); }
+else if (mode === 'offline' && sub === 'api rate_limit') { process.stderr.write('Get "https://api.github.com/rate_limit": dial tcp: lookup api.github.com: no such host\\n'); process.exit(1); }
+else if (mode === 'offline') { process.stderr.write('github.com\\n  X Failed to log in to github.com account me (hosts.yml)\\n  - The token in hosts.yml is invalid.\\n'); process.exit(1); }
 else if (mode === 'label-no-name' && sub === 'label list') process.stdout.write('[{"description":"x"},null]\\n');
 else if (mode === 'noauth') { process.stderr.write('HTTP 401: Bad credentials\\n'); process.exit(4); }
 else if (mode === 'null') process.stdout.write('null\\n');
@@ -116,7 +117,7 @@ test('inventory 는 응답 없는 gh·연결 실패를 인증 없음과 구분�
     const inv = JSON.parse(r.out);
     assert.deepEqual([inv.trackerAuth, inv.trackerError, inv.ghAuth, inv.ghError], [false, error, false, error], mode);
     if (error === 'AUTH_FAILED') assert.doesNotMatch(r.err, /확인 실패/, mode);
-    else assert.match(r.err, new RegExp(`github 확인 실패\\(${error}\\): 인증 없음이 아니라`), mode);
+    else assert.match(r.err, new RegExp(`github 확인 실패\\(${error}\\): 인증 없음이 아니라 조회에 실패`), mode);
     assert.ok(r.ms < 10_000, `${mode}: ${r.ms}ms`);
   }
   const ok = JSON.parse(cli(MERGE, ['inventory'], 'emptyarr').out);
@@ -147,11 +148,13 @@ test('쓰기 gh 가 시간 초과되면 결과 불확실로 알리고 다시 보
   assert.doesNotMatch(r.err, STACK);
 
   for (const write of [['issue', 'create'], ['issue', 'comment', '7'], ['label', 'create', 'x'], ['pr', 'create'], ['pr', 'merge', '7'],
-    ['api', '-X', 'PATCH', 'repos/o/r/issues/1'], ['api', 'repos/o/r/labels', '-f', 'name=x'], ['api', 'graphql', '-f', 'query=mutation { x }']]) {
+    ['api', '-X', 'PATCH', 'repos/o/r/issues/1'], ['api', 'repos/o/r/labels', '-f', 'name=x'], ['api', 'graphql', '-f', 'query=mutation { x }'],
+    ['api', '--method=POST', 'x'], ['api', '-XPOST', 'x'], ['api', 'x', '--field=a=b'], ['api', 'graphql', '--input', 'q.json'], ['pr', 'update-branch']]) {
     assert.equal(isGhWrite(write), true, write.join(' '));
   }
   for (const read of [['issue', 'view', '7'], ['pr', 'list'], ['label', 'list'], ['auth', 'status'], ['api', 'repos/o/r'],
-    ['api', '-X', 'GET', 'repos/o/r/issues', '-f', 'state=all'], ['api', 'graphql', '-f', 'query=query { x }']]) {
+    ['api', '-X', 'GET', 'repos/o/r/issues', '-f', 'state=all'], ['api', 'graphql', '-f', 'query=query { x }'],
+    ['api', 'graphql', '-F', 'owner={owner}', '-f', 'query=query($o: String!) { x }'], ['api', '--method=GET', 'x', '--field=a=b']]) {
     assert.equal(isGhWrite(read), false, read.join(' '));
   }
 });
@@ -214,4 +217,30 @@ else process.stdout.write('{}\\n200');
     assert.match(call.stdin, /^(header = "Authorization: |user = "me@example\.com:)/, argv);
   }
   assert.match(calls[0].stdin, /data-binary = "\{\\"a\\":\\"b\\\\\\"c\\"\}"/);
+});
+
+test('Jira 인증 확인은 응답 없음(curl exit 28)·서버 오류를 인증 실패와 구분한다', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'samsara-jira-auth-'));
+  const saved = { PATH: process.env.PATH, JIRA_API_TOKEN: process.env.JIRA_API_TOKEN };
+  t.after(() => {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  });
+  writeFileSync(path.join(dir, 'curl'), `#!/usr/bin/env node
+const mode = process.env.FAKE_CURL;
+if (mode === 'timeout') { process.stderr.write('curl: (28) Operation timed out after 30001 milliseconds\\n'); process.exit(28); }
+process.stdout.write('{}\\n' + mode);
+`);
+  chmodSync(path.join(dir, 'curl'), 0o755);
+  process.env.PATH = `${dir}${path.delimiter}${saved.PATH}`;
+  process.env.JIRA_API_TOKEN = 'stub';
+  const tracker = createTracker(dir, { settings: { provider: { type: 'jira', jira: { baseUrl: 'https://acme.example', projectKey: 'ACME', email: 'a@b.c' } } } });
+  const errorFor = (mode) => {
+    process.env.FAKE_CURL = mode;
+    try { return tracker.auth().error; } finally { delete process.env.FAKE_CURL; }
+  };
+  assert.deepEqual(['timeout', '401', '500', '200'].map(errorFor), ['TIMEOUT', 'AUTH_FAILED', 'QUERY_FAILED', null]);
 });

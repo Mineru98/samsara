@@ -117,18 +117,22 @@ export const GH_TIMEOUT_MS = Number(process.env.SAMSARA_GH_TIMEOUT_MS) > 0 ? Num
 const GH_WRITE_COMMANDS = new Set([
   'issue create', 'issue comment', 'issue edit', 'issue close', 'issue reopen', 'issue delete', 'issue transfer',
   'pr create', 'pr merge', 'pr edit', 'pr comment', 'pr close', 'pr reopen', 'pr ready', 'pr review',
-  'label create', 'label edit', 'label delete', 'release create', 'release edit', 'release delete', 'release upload',
-  'attach upload',
+  'issue lock', 'issue unlock', 'issue pin', 'issue unpin', 'pr lock', 'pr unlock', 'pr update-branch',
+  'label create', 'label edit', 'label delete', 'label clone', 'release create', 'release edit', 'release delete',
+  'release upload', 'attach upload',
 ]);
 
 /** 서버 상태를 바꾸는 gh 호출인가. 시간 초과 때 결과가 불확실한지 가르는 데만 쓴다. */
 export function isGhWrite(args) {
   if (GH_WRITE_COMMANDS.has(args.slice(0, 2).join(' '))) return true;
   if (args[0] !== 'api') return false;
-  const flag = args.findIndex((a) => a === '-X' || a === '--method');
-  if (flag >= 0) return String(args[flag + 1]).toUpperCase() !== 'GET';
-  if (args[1] === 'graphql') return args.some((a) => /^query=\s*mutation\b/.test(a));
-  return args.some((a) => ['-f', '-F', '--field', '--raw-field', '--input'].includes(a));
+  const method = args.reduce((found, a, i) => found
+    ?? a.match(/^(?:-X|--method=)(.+)$/)?.[1]
+    ?? (a === '-X' || a === '--method' ? args[i + 1] : undefined), undefined);
+  if (method !== undefined) return String(method).toUpperCase() !== 'GET';
+  // graphql 은 질의가 파일·stdin 으로 오면 내용을 볼 수 없다. 쓰기로 보고 불확실을 알리는 편이 안전하다.
+  if (args.includes('graphql')) return !args.some((a) => /^query=\s*(query\b|\{)/.test(a));
+  return args.some((a) => /^(-f|-F|--field|--raw-field|--input)(=|$)/.test(a));
 }
 
 export function run(cmd, args, opts = {}) {

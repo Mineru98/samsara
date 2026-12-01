@@ -108,8 +108,8 @@ function cmdInventory(args) {
   const trackerAuth = trackerCheck.ok;
   const ghAuth = ghCheck.ok;
   for (const [name, check] of [[tracker.provider, trackerCheck], ['gh', ghCheck]]) {
-    if (check.error && check.error !== 'AUTH_FAILED') {
-      console.error(`! ${name} 확인 실패(${check.error}): 인증 없음이 아니라 조회가 끝나지 않았습니다. 네트워크와 ${name} 상태를 확인한 뒤 다시 실행하세요.`);
+    if (check.error === 'TIMEOUT' || check.error === 'QUERY_FAILED') {
+      console.error(`! ${name} 확인 실패(${check.error}): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 ${name} 상태를 확인한 뒤 다시 실행하세요.`);
     }
   }
   const noCi = readNoCi(root);
