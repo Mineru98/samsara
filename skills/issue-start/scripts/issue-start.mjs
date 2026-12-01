@@ -42,7 +42,7 @@
  * 요구사항: git, curl, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import {
-  mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, cpSync,
+  mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, copyFileSync,
   realpathSync, lstatSync, readlinkSync, symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -584,7 +584,21 @@ function createWorktree(root, number, opts, {
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
   // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다. 재사용할 때는 빠진 파일만 채운다.
   // 복사까지 끝나야 생성이 끝난 것이다. 그 전에 끊기면 기록이 running 으로 남아 재조정이 남은 복사를 찾는다.
-  const copied = carryIssueDir(root, finalPath, number);
+  let copied;
+  try {
+    copied = carryIssueDir(root, finalPath, number, { replace: resumed.length > 0 });
+  } catch (error) {
+    if (error.code !== 'METADATA_COPY_FAILED') throw error;
+    if (operation) {
+      journalSafely(() => transition(operation, 'recovery-required', {
+        errorCode: error.code, errorSummary: error.message,
+      }), operation);
+    }
+    console.error(`✗ ${error.message}`);
+    console.error('  워크트리는 그대로 두었다. 이 파일을 읽을 수 있게 고치거나 치운 뒤 --recover 를 붙여 다시 실행한다.');
+    console.log('RECOVERY_HOLD=1');
+    process.exit(7);
+  }
   if (operation) journalSafely(() => finishWorktreeOperation(root, operation, result), operation);
   for (const { record: old, result: recovery } of resumed) {
     journalSafely(() => transition(old, 'completed', {
@@ -633,11 +647,14 @@ function finishWorktreeOperation(root, operation, result) {
 /**
  * 원본 체크아웃의 `.issue/<번호>/` 를 워크트리로 옮겨 담고 옮긴 파일 수를 돌려준다.
  * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 파일은 덮어쓰지 않는다.
+ * replace(승인된 복구)면 원본과 크기·내용이 다른 파일도 다시 옮긴다. dryRun 은 그 파일도 옮길 개수에 센다.
+ * 파일은 같은 폴더의 임시 이름에 쓴 뒤 rename 한다. 복사 도중 끊겨도 대상 이름에 잘린 파일이 남지 않는다.
+ * 읽을 수 없거나 일반 파일이 아닌 원본은 METADATA_COPY_FAILED 오류로 그 경로와 함께 던진다.
  *
  * evidence/ 는 제외한다. 증거는 워크트리 브랜치에서 새로 만들어 커밋해야 하고,
  * 원본에 남아 있던 이전 회차 증거를 끌고 오면 before/after 가 뒤섞인다.
  */
-function carryIssueDir(root, wtPath, number, { dryRun = false } = {}) {
+function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false } = {}) {
   const src = issueDir(root, number);
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
   if (!existsSync(src) || isWithin(src, wtPath) || isWithin(wtPath, src)) return 0;
@@ -655,6 +672,27 @@ function carryIssueDir(root, wtPath, number, { dryRun = false } = {}) {
   if (![path.join(wtPath, WORKSPACE_DIR), dest].every(realDirOrAbsent)) return 0;
   if (!dryRun) mkdirSync(dest, { recursive: true });
 
+  const sameContent = (source, target) => {
+    try {
+      return readFileSync(source).equals(readFileSync(target));
+    } catch {
+      return false;
+    }
+  };
+  const copyFailure = (source, reason) => Object.assign(
+    new Error(`이슈 메타데이터를 옮기지 못했다(${reason}): ${source}`),
+    { code: 'METADATA_COPY_FAILED' },
+  );
+  const copyFile = (source, target) => {
+    const temp = path.join(path.dirname(target), `.${path.basename(target)}.samsara-copy`);
+    try {
+      copyFileSync(source, temp);
+      renameSync(temp, target);
+    } catch (error) {
+      throw copyFailure(source, error.code ?? error.message);
+    }
+  };
+
   const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
     .filter((entry) => !skip.includes(entry.name))
     .reduce((count, entry) => {
@@ -666,10 +704,19 @@ function carryIssueDir(root, wtPath, number, { dryRun = false } = {}) {
         if (!existing && !dryRun) mkdirSync(target);
         return count + fill(source, target);
       }
-      if (existing) return count;
+      if (entry.isSymbolicLink()) {
+        if (existing) return count;
+        if (!dryRun) symlinkSync(readlinkSync(source), target);
+        return count + 1;
+      }
+      if (existing) {
+        const stale = existing.isFile() && entry.isFile() && (dryRun || replace)
+          && (existing.size !== lstatSync(source).size || !sameContent(source, target));
+        if (!stale) return count;
+      }
       if (dryRun) return count + 1;
-      if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
-      else cpSync(source, target);
+      if (!entry.isFile()) throw copyFailure(source, '일반 파일이 아니다');
+      copyFile(source, target);
       return count + 1;
     }, 0);
   return fill(src, dest, ['evidence', 'pure-tree']);

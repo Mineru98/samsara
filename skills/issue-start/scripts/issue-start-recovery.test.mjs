@@ -205,6 +205,70 @@ test('실제 상태를 확정할 수 없으면 unknown-state 로 보고하고 �
   assert.equal(f.records()[0].status, 'running');
 });
 
+test('워크트리 폴더가 사라져 unknown-state 면 확정하지 못한 이유로 그 경로를 보인다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-add' });
+  rmSync(f.wt, { recursive: true, force: true });
+  const r = f.run(['--recover']);
+  assert.equal(r.code, 7, r.err);
+  assert.deepEqual(recoveryLine(r.out), ['unknown-state', 'false', 'inspect']);
+  assert.ok(r.err.includes(`조회하지 못했다: 워크트리로 등록된 경로 ${f.wt} 가 없다`), r.err);
+});
+
+test('복사 도중 끊겨 대상에 잘렸거나 내용이 다른 메타데이터가 있으면 완료로 보지 않고 --recover 가 원본대로 맞춘다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.repo, '.issue/129/plan.md'), '# plan\n');
+  f.run([], { name: 'after-add' });
+  mkdirSync(path.join(f.wt, '.issue/129'), { recursive: true });
+  writeFileSync(path.join(f.wt, '.issue/129/issue.json'), '');
+  writeFileSync(path.join(f.wt, '.issue/129/plan.md'), '# PLAN\n');
+
+  const again = f.run();
+  assert.equal(again.code, 7, again.err);
+  assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
+  assert.match(again.err, /메타데이터 2개가 아직 옮겨지지 않았거나 원본과 다르다/);
+
+  const recovered = f.run(['--recover']);
+  assert.equal(recovered.code, 0, recovered.err);
+  for (const name of ['issue.json', 'plan.md']) {
+    assert.equal(readFileSync(path.join(f.wt, '.issue/129', name), 'utf8'), readFileSync(path.join(f.repo, '.issue/129', name), 'utf8'));
+  }
+  assert.deepEqual(readdirSync(path.join(f.wt, '.issue/129')).sort(), ['issue.json', 'plan.md']);
+  assertCompletedOnce(f);
+});
+
+test('완료된 워크트리를 재사용할 때는 원본과 달라진 메타데이터를 덮어쓰지 않는다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.run().code, 0);
+  writeFileSync(path.join(f.wt, '.issue/129/issue.json'), 'worktree edit');
+  const again = f.run();
+  assert.equal(again.code, 0, again.err);
+  assert.equal(readFileSync(path.join(f.wt, '.issue/129/issue.json'), 'utf8'), 'worktree edit');
+});
+
+for (const [kind, prepare, reason] of [
+  ['읽을 수 없는 파일', (file) => { writeFileSync(file, 'secret'); chmodSync(file, 0o000); }, 'EACCES'],
+  ['FIFO 파일', (file) => assert.equal(spawnSync('mkfifo', [file]).status, 0), '일반 파일이 아니다'],
+]) {
+  test(`메타데이터에 ${kind}이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다`, (t) => {
+    const f = fixture(t);
+    const file = path.join(f.repo, '.issue/129/blocker');
+    prepare(file);
+    const r = f.run();
+    assert.equal(r.code, 7, r.err);
+    assert.ok(r.err.includes(`이슈 메타데이터를 옮기지 못했다(${reason}): ${file}`), r.err);
+    assert.doesNotMatch(r.err, /\n\s+at /);
+    assert.match(r.out, /^RECOVERY_HOLD=1$/m);
+    assert.equal(f.records()[0].status, 'recovery-required');
+    assert.equal(f.records()[0].errorCode, 'METADATA_COPY_FAILED');
+
+    rmSync(file, { force: true });
+    const recovered = f.run(['--recover']);
+    assert.equal(recovered.code, 0, recovered.err);
+    assertCompletedOnce(f);
+  });
+}
+
 test('완성된 워크트리에 interrupted(PROCESS_EXITED) 기록이 남아 있으면 completed 로 닫고 그대로 재사용한다', (t) => {
   const f = fixture(t);
   assert.equal(f.run().code, 0);

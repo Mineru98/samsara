@@ -202,10 +202,13 @@ RECOVERY=<operationId> <분류> retryable=<true|false> action=<다음 단계>
 | --- | --- | --- |
 | `already-completed` | 브랜치·워크트리·HEAD·이슈 메타데이터가 다 맞다 | 기록만 닫고 그대로 진행 |
 | `not-executed` | 아무것도 만들어지지 않았다 | 기록만 닫고 처음부터 진행 |
-| `partially-executed` | 브랜치만 있거나(`attach-worktree`), 메타데이터가 덜 옮겨졌다(`copy-issue-metadata`) | exit 7. `--recover` 가 있어야 남은 단계만 이어서 한다 |
+| `partially-executed` | 브랜치만 있거나(`attach-worktree`), 메타데이터가 덜 옮겨졌거나 원본과 크기·내용이 다르다(`copy-issue-metadata`) | exit 7. `--recover` 가 있어야 남은 단계만 이어서 하고, 다른 파일은 원본으로 다시 옮긴다 |
 | `externally-modified` | 브랜치나 워크트리 HEAD 가 움직였거나 워크트리에 사용자 변경이 있다 | exit 7. `--recover` 로도 진행하지 않는다 |
 | `conflicting-state` | 브랜치가 다른 경로에 붙었거나 경로를 다른 것이 차지했다 | exit 7. `--recover` 로도 진행하지 않는다 |
 | `unknown-state` | 실제 상태를 조회하지 못했다 | exit 7. `retryable=false`. 기록도 바꾸지 않는다 |
+
+메타데이터 파일은 임시 이름에 쓴 뒤 rename 하므로 복사 도중 끊겨도 잘린 파일이 제 이름으로 남지 않는다.
+`.issue/<n>/` 에 읽을 수 없거나 일반 파일이 아닌 것(FIFO 등)이 있으면 `✗ 이슈 메타데이터를 옮기지 못했다(<사유>): <경로>` 를 내고 기록을 `recovery-required`(`METADATA_COPY_FAILED`)로 둔 채 exit 7 로 멈춘다. 그 파일을 고치거나 치운 뒤 `--recover` 로 잇는다.
 
 exit 7 이면 `RECOVERY_HOLD=1` 이 함께 나온다. 이때 AskUserQuestion 으로 묻는다.
 
