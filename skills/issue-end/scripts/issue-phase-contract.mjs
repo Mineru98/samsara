@@ -358,7 +358,3 @@ export function validatePhaseEnvelope(envelope) {
   }
   return envelope;
 }
-
-export function parsePhaseEnvelope(input) {
-  return validatePhaseEnvelope(parseCanonicalJson(input));
-}

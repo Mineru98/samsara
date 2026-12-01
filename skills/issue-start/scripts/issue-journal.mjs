@@ -20,7 +20,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { repoIdentity } from './issue-lock.mjs';
+import { repoIdentity, repositoryId } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 
 export const SCHEMA_VERSION = 1;
@@ -80,7 +80,7 @@ export function beginOperation({ cwd, ...fields }) {
     operationId: `${now.replace(/[-:.]/g, '')}-${randomUUID().slice(0, 8)}`,
     idempotencyKey: fields.idempotencyKey,
     operationType: fields.operationType,
-    repositoryId: createHash('sha256').update(gitCommonDir).digest('hex').slice(0, 16),
+    repositoryId: repositoryId(gitCommonDir),
     gitCommonDir,
     issueId: fields.issueId ?? null,
     provider: fields.provider ?? null,

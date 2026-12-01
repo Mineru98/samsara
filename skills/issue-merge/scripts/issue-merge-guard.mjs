@@ -22,7 +22,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { currentBranch, fail, git, inferIssue, resolveSetting, run } from './issue-common.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
-import { repoIdentity, withLocks } from './issue-lock.mjs';
+import { repoIdentity, repositoryId, withLocks } from './issue-lock.mjs';
 import { revalidateFor, reviewState } from './issue-history.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
@@ -104,10 +104,6 @@ function samsaraDir(root) {
   return path.join(repoIdentity(root), 'samsara');
 }
 
-function repositoryId(root) {
-  return createHash('sha256').update(repoIdentity(root)).digest('hex').slice(0, 16);
-}
-
 function signingKey(root, { create }) {
   const file = path.join(samsaraDir(root), 'approval.key');
   if (!fs.existsSync(file)) {
@@ -168,7 +164,7 @@ function recordDefect(record, key, repoId, now) {
  */
 export function findApproval(root, operation, match) {
   const key = signingKey(root, { create: false });
-  const repoId = repositoryId(root);
+  const repoId = repositoryId(repoIdentity(root));
   const now = Date.now();
   const rejected = [];
   let found = null;
@@ -207,7 +203,7 @@ function recordApproval(root, kind, targets) {
   pruneExpired(root, Date.now());
   const key = signingKey(root, { create: true });
   const approvedAt = new Date();
-  const repoId = repositoryId(root);
+  const repoId = repositoryId(repoIdentity(root));
   const effect = { classification: 'approval-required', type: spec.effectType };
   const body = {
     schemaVersion: SCHEMA_VERSION,

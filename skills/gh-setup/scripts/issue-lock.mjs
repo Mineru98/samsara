@@ -54,8 +54,6 @@ const SCOPES = {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-export const LOCK_SCOPES = Object.keys(SCOPES);
-
 /** 자식 프로세스가 물려받는 환경변수. 지금 쥔 lock 들의 token 을 담아, 소유자가 죽은 뒤 남은 자식을 찾는 데 쓴다. */
 export const OWNER_ENV = 'SAMSARA_LOCK_OWNERS';
 
@@ -93,6 +91,11 @@ export function repoIdentity(cwd = process.cwd()) {
   const out = (r.stdout || '').trim();
   if (r.status !== 0 || !out) throw new Error(`git 저장소가 아니다: ${cwd} (${gitFailure(r)})`);
   return fs.realpathSync(out);
+}
+
+/** 기록마다 남기는 저장소 식별자. repoIdentity 가 돌려준 git 공용 디렉터리의 해시 앞 16자다. */
+export function repositoryId(gitCommonDir) {
+  return createHash('sha256').update(gitCommonDir).digest('hex').slice(0, 16);
 }
 
 /**
