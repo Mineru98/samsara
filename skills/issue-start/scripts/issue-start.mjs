@@ -909,13 +909,13 @@ async function cmdEnvironment(number, root, opts) {
     ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
     ['--revoke-cache', opts.revokeCache], ['--teardown', opts.teardown], ['--check', opts.check],
   ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
-  if (actions.length > 1) fail(`environment 옵션이 충돌한다: ${actions.join(', ')} — 한 번에 하나만 쓴다.`);
-  if (opts.timeout !== undefined && opts.approveHook === undefined) fail('environment 옵션이 충돌한다: --timeout 은 --approve-hook 과 함께만 쓴다.');
+  if (actions.length > 1) usage(2, `environment 옵션이 충돌한다: ${actions.join(', ')} — 한 번에 하나만 쓴다.`);
+  if (opts.timeout !== undefined && opts.approveHook === undefined) usage(2, 'environment 옵션이 충돌한다: --timeout 은 --approve-hook 과 함께만 쓴다.');
   for (const [flag, value] of [
     ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
     ['--revoke-cache', opts.revokeCache], ['--timeout', opts.timeout],
   ]) {
-    if (value !== undefined && (value === '' || value.startsWith('-'))) fail(`environment 옵션 ${flag} 에 값이 없다.`);
+    if (value !== undefined && (value === '' || value.startsWith('-'))) usage(2, `environment 옵션 ${flag} 에 값이 없다.`);
   }
   // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
   if ((opts.approveHook || actions.length === 0) && !isLinkedWorktree(root)) {

@@ -213,6 +213,12 @@ test('저장소 밖 platform-table 과 없는 wt 를 받은 probe-worktrunk 는 
   const outside = await runGroup([path.join(repo, 'scripts/platform-table.mjs'), '--check'], { cwd: tmp, env });
   assert.equal(outside.status, 1, outside.stderr);
   assert.equal(outside.stderr, `✗ git 저장소 안에서 실행해야 한다: ${realpathSync(tmp)}\n`);
+  const bare = path.join(tmp, 'bare');
+  spawnSync('git', ['init', '-q', bare]);
+  const noReadme = await runGroup([path.join(repo, 'scripts/platform-table.mjs'), '--check'], { cwd: bare, env });
+  assert.equal(noReadme.status, 1, noReadme.stderr);
+  assert.equal(noReadme.stderr, `✗ README.md 가 없다: ${path.join(realpathSync(bare), 'README.md')}\n`);
+  rmSync(bare, { recursive: true, force: true });
   const probe = await runGroup(['scripts/probe-worktrunk.mjs', '--wt', path.join(tmp, 'nope', 'wt')], { env });
   assert.equal(probe.status, 1, probe.stderr);
   assert.equal(probe.stderr, `✗ wt 실행 파일이 없다: ${path.join(tmp, 'nope', 'wt')}\n`);

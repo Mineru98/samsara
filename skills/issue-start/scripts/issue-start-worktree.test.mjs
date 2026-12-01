@@ -892,8 +892,8 @@ test('#211 environment 는 서로 배타인 옵션을 함께 받으면 충돌하
     [['--approve-hook', 'pre-start', '--timeout'], /--timeout 에 값이 없다/],
   ]) {
     const c = runIn(f, wt, 'environment', '7', ...args);
-    assert.equal(c.code, 1, `${args.join(' ')}: ${c.out}${c.err}`);
-    assert.match(c.err, /environment 옵션(이 충돌한다| --[a-z-]+ 에 값이 없다)/);
+    assert.equal(c.code, 2, `${args.join(' ')}: ${c.out}${c.err}`);
+    assert.match(c.err, /^✗ environment 옵션(이 충돌한다| --[a-z-]+ 에 값이 없다).*\n\n사용법:/);
     assert.match(c.err, flags);
     assert.doesNotMatch(c.out, /BEFORE_GATE|ENVIRONMENT=|APPROVED_/);
   }
@@ -1034,7 +1034,7 @@ test('#351 environment --approve-cache 는 추적 파일·없는 경로를 거�
   assert.equal(missCache.code, 1);
   assert.match(missCache.err, /해당 승인 없음: node_module \(지금 승인된 것: node_modules\)/);
   const conflict = runIn(f, f.repo, 'environment', '7', '--revoke-cache', 'x', '--check');
-  assert.equal(conflict.code, 1);
+  assert.equal(conflict.code, 2);
   assert.match(conflict.err, /--revoke-cache, --check/);
 
   const wt = path.join(f.dir, 'repo-issue-7');

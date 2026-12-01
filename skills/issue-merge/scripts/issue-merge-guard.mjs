@@ -591,12 +591,23 @@ function cleanupTarget(root, args) {
   return { target: { worktree: fs.realpathSync(wt), branch, expectedHeadSha: plan.headSha, expectedStateDigest: stateDigest } };
 }
 
+const APPROVE_USAGE = `사용법: node issue-merge.mjs approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+       node issue-merge.mjs approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+       node issue-merge.mjs approve --operation conflict-push --worktree <path> --critic proceed`;
+
+function approveUsageError(reason) {
+  console.error(`✗ ${reason}\n\n${APPROVE_USAGE}`);
+  process.exit(2);
+}
+
 export function cmdApprove(root, args) {
   const kind = args.operation;
-  if (!APPROVALS[kind]) fail(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 한다.`);
+  if (!APPROVALS[kind]) {
+    approveUsageError(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 한다: ${kind ?? '(없음)'}`);
+  }
   let checked;
   if (kind === 'pr-merge') {
-    if (!args['batch-file']) fail('--batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요하다.');
+    if (!args['batch-file']) approveUsageError('approve --operation pr-merge 에 --batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요하다');
     let text;
     try {
       text = fs.readFileSync(args['batch-file'], 'utf8');
@@ -605,7 +616,7 @@ export function cmdApprove(root, args) {
     }
     checked = parseBatch(text).map((item) => ({ pr: item.pr, ...mergeTarget(root, item) }));
   } else {
-    if (!args.worktree) fail('--worktree <경로> 가 필요하다.');
+    if (!args.worktree) approveUsageError(`approve --operation ${kind} 에 --worktree <경로> 가 필요하다`);
     const target = kind === 'conflict-push' ? conflictPushTarget(args) : cleanupTarget(root, args);
     checked = [{ worktree: args.worktree, ...target }];
   }

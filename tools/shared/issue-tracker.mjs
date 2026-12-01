@@ -89,10 +89,10 @@ function ghAuthError(r) {
 }
 
 const GH_AUTH_HINT = {
-  NOT_INSTALLED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
-  AUTH_FAILED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
-  TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
-  QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+  NOT_INSTALLED: 'gh-setup 스킬로 설치·로그인을 끝낸다.',
+  AUTH_FAILED: 'gh-setup 스킬로 설치·로그인을 끝낸다.',
+  TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행한다.',
+  QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행한다.',
 };
 
 /**
@@ -770,7 +770,7 @@ export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet =
   }
   const number = JIRA_KEY.test(String(raw).trim()) ? String(raw).trim() : parsed;
   const issue = tracker.issueView(number);
-  if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했습니다.' };
+  if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했다.' };
   const labels = (issue.labels ?? []).map((label) => label.name);
   const stale = labels.filter((label) => isStatusLabel(label) && label !== target);
   const previous = stale[0] ?? (labels.includes(target) ? target : null);

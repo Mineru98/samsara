@@ -11,7 +11,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -124,6 +124,10 @@ if (top.status !== 0) {
 }
 const root = top.stdout.trim();
 const readmePath = path.join(root, 'README.md');
+if (!existsSync(readmePath)) {
+  console.error(`✗ README.md 가 없다: ${readmePath}`);
+  process.exit(1);
+}
 const readme = readFileSync(readmePath, 'utf8');
 
 if (args.includes('--check')) {
@@ -132,7 +136,10 @@ if (args.includes('--check')) {
   process.exit(problems.length ? 1 : 0);
 }
 
-if (!rowOf(LABEL).test(readme)) throw new Error(`README 에 "${LABEL} · 저장소 검사" 행이 없다. 표에 그 행을 먼저 더한다`);
+if (!rowOf(LABEL).test(readme)) {
+  console.error(`✗ README 에 "${LABEL} · 저장소 검사" 행이 없다. 표에 그 행을 먼저 더한다`);
+  process.exit(1);
+}
 const dirty = git(root, 'status', '--porcelain', ...OUTSIDE_DOCS);
 if (dirty) {
   console.error(`커밋하지 않은 변경이 있어 HEAD 를 잴 수 없다:\n${dirty}`);
