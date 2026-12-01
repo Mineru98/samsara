@@ -163,7 +163,10 @@ test('GraphQL 리뷰 응답의 PR 항목에 number·reviews 가 없으면 스택
     '빈 객체': '{}\n',
     'reviews 누락': '{"number":2,"more":false}\n',
     'reviews null': '{"number":2,"more":false,"reviews":null}\n',
+    '다음 페이지가 있는 PR 의 reviews 누락': '{"number":3,"more":true}\n',
+    '다음 페이지가 있는 PR 의 reviews null': '{"number":3,"more":true,"reviews":null}\n',
     'number 누락': '{"more":false,"reviews":[]}\n',
+    'number 0': '{"number":0,"more":false,"reviews":[]}\n',
   }, /^✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: [^\n]*\n$/);
 });
 
