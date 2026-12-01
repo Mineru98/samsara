@@ -1,4 +1,4 @@
-# case=noapproval repo=02a91a7
+# case=noapproval repo=50bcdc7
 --- conflicted index.js
 export const a = 1;
 // 1
@@ -6,7 +6,7 @@ export const a = 1;
 // 3
 <<<<<<< HEAD
 export const c = 2;
-||||||| b0ef93e
+||||||| c7e1091
 =======
 export const b = 2;
 >>>>>>> origin/main
@@ -41,9 +41,13 @@ $ resolve --continue --push WITHOUT approval
   "rejected": []
 }
 exit=3
+--- log
+6022a0e 403ec09 f68356e Merge remote-tracking branch 'origin/main' into feat/2-add-c
+f68356e 3eb5c3c feat(index): add b (#3)
+403ec09 b6c66f8 docs(issue-2): 작업 전후 증거 자료 추가
 --- local vs remote
-c62449423b2898d3a36dcdefa458c26815c34ec1
-fb9c335eb29dbbe0893435abdfeb7defe1fdb925
+6022a0ea1fd315c5756874a792db160b6bfc5350
+403ec09f9a98d6caffdbc8e205c02898a085e5fc
 --- HEAD:index.js
 export const a = 1;
 // 1

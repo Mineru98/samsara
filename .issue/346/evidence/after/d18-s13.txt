@@ -14,7 +14,7 @@ E3 journal                                     ["pr-merge:completed","pr-merge:c
 E3 남은 lock                                     []
 E4 pr view=empty merge                         {"code":1,"err":"ERROR: PR head branch 응답이 JSON이 아닙니다.","mergeCalls":0,"stack":false}
 E4 pr view=empty close                         {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
-E4 pr view=null merge                          {"code":1,"err":"file:///home/mineru/Documents/Github/samsara-issue-346/skills/issue-merge/scripts/issue-merge.mjs:801","mergeCalls":0,"stack":true}
+E4 pr view=null merge                          {"code":1,"err":"file:///home/mineru/Documents/Github/samsara-issue-346/skills/issue-merge/scripts/issue-merge.mjs:836","mergeCalls":0,"stack":true}
 E4 pr view=null close                          {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
 E4 pr view=string merge                        {"code":1,"err":"ERROR: PR head branch가 비어 있어 merge하지 않습니다.","mergeCalls":0,"stack":false}
 E4 pr view=string close                        {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
@@ -24,10 +24,10 @@ E4 pr view=missing-fields merge                {"code":1,"err":"ERROR: PR head b
 E4 pr view=missing-fields close                {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
 E4 pr view=array merge                         {"code":1,"err":"ERROR: PR head branch가 비어 있어 merge하지 않습니다.","mergeCalls":0,"stack":false}
 E4 pr view=array close                         {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
-E5 approvals 디렉터리                              ["5ce2fd7ca584157c5d1e9056b5374ab4abd83af543519d49dee4ce43ffc7ce37.json"]
+E5 approvals 디렉터리                              ["0e4085394c8da8d2770df4469d715223bf70ebe3b5a6988c3bb97176e0612812.json"]
 E5 승인 레코드 절반 잘림                                {"code":3,"merged":false,"hold":"MERGE_APPROVAL_REQUIRED","err":"","mergeCalls":0,"stack":false}
 E5 승인 레코드 빈 파일                                 {"code":3,"merged":false,"hold":"MERGE_APPROVAL_REQUIRED","err":"","mergeCalls":0,"stack":false}
-E5b samsara 아래 파일                              ["approval.key","approvals","approvals/c08022da7a5a11a0637cfca661c901dfb58087b2be1eb5fab7e2b7cd82814dee.json"]
+E5b samsara 아래 파일                              ["approval.key","approvals","approvals/bd99dd251e44427b0a4f77074cbf18924251f3ca6b209d256b5adb5ab88f9b01.json"]
 E5b 서명 키 빈 파일                                  {"code":3,"merged":false,"hold":"MERGE_APPROVAL_REQUIRED","err":"","mergeCalls":0,"stack":false}
 E6 merge 전 close                               {"code":3,"closed":false,"hold":"MERGE_NOT_OBSERVED"}
 E6 close --issue [0]                           {"code":1,"err":"ERROR: 이슈 번호가 아닙니다: 0","stack":false}
@@ -46,6 +46,6 @@ E7 --integration bogus                         {"code":1,"err":"ERROR: --integra
 E7 passed 로 해제                                 {"code":0,"closed":true,"closeObserved":true}
 E7 passed 재호출(멱등)                              {"code":0,"closed":true,"already":true,"closeCalls":0}
 E7 journal                                     ["pr-merge:completed","issue-close:recovery-required/INTEGRATION_FAILED","issue-close:completed"]
-E7b 동시 close 3개                                [{"code":0,"closed":true,"already":true},{"code":0,"closed":true,"already":true},{"code":0,"closed":true}]
+E7b 동시 close 3개                                [{"code":0,"closed":true},{"code":0,"closed":true,"already":true},{"code":0,"closed":true,"already":true}]
 E7b journal                                    ["pr-merge:completed","issue-close:completed"]
 E8 실패 기록 journal 손상 뒤 옵션 없는 close              {"code":3,"closed":false,"hold":"JOURNAL_UNREADABLE","closeCalls":0}

@@ -1,4 +1,4 @@
-# case=untracked repo=02a91a7
+# case=untracked repo=50bcdc7
 --- conflicted index.js
 export const a = 1;
 // 1
@@ -6,7 +6,7 @@ export const a = 1;
 // 3
 <<<<<<< HEAD
 export const c = 2;
-||||||| 9dcd7f2
+||||||| 06d25bd
 =======
 export const b = 2;
 >>>>>>> origin/main
@@ -50,14 +50,18 @@ $ resolve --continue --push
   "branch": "feat/2-add-c",
   "pushed": true,
   "autoProceed": true,
-  "approvalId": "issue-merge:conflict-resolution-push:93036cf2a5f35a8c00f9488816d099d2b24ee12010e458ded36d2903d22e951e",
+  "approvalId": "issue-merge:conflict-resolution-push:1b3d2ab7af720bd9c27763fa7d8c1f5cf7d74526f6792d8fbc7f7c41ce3cd368",
   "reason": null,
   "note": null
 }
 exit=0
+--- log
+0083ddd 6ad3eef c2ff83b Merge remote-tracking branch 'origin/main' into feat/2-add-c
+c2ff83b f8f4861 feat(index): add b (#3)
+6ad3eef 3aa7b0f docs(issue-2): 작업 전후 증거 자료 추가
 --- local vs remote
-4a53a7ef67cfcf348761b97f366cfb419aadcf95
-4a53a7ef67cfcf348761b97f366cfb419aadcf95
+0083dddc8c568c717580e1a5e830dcfcb89bc36f
+0083dddc8c568c717580e1a5e830dcfcb89bc36f
 --- HEAD:index.js
 export const a = 1;
 // 1

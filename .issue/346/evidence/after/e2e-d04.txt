@@ -1,4 +1,4 @@
-# case=d04 repo=02a91a7
+# case=d04 repo=50bcdc7
 --- conflicted index.js
 export const a = 1;
 // 1
@@ -6,7 +6,7 @@ export const a = 1;
 // 3
 <<<<<<< HEAD
 export const c = 2;
-||||||| af426a7
+||||||| 0bd13a5
 =======
 export const b = 2;
 >>>>>>> origin/main
@@ -16,7 +16,7 @@ export const a = 1;
 // 2
 // 3
 export const c = 2;
-||||||| af426a7
+||||||| 0bd13a5
 export const b = 2;
 --- untracked
 ?? .issue/2/evidence/pr-body.md
@@ -37,9 +37,13 @@ $ resolve --continue
   ]
 }
 exit=1
+--- log
+1763d79 92b0122 docs(issue-2): 작업 전후 증거 자료 추가
+92b0122 0bd13a5 feat(index): add c
+0bd13a5 90a6195 chore: ignore issue workspace
 --- local vs remote
-24dcc735850a9f0d99b595a1b03edb66fd87ebb6
-24dcc735850a9f0d99b595a1b03edb66fd87ebb6
+1763d79f457cf31e142121fbd16464b5a0d51ae6
+1763d79f457cf31e142121fbd16464b5a0d51ae6
 --- HEAD:index.js
 export const a = 1;
 // 1

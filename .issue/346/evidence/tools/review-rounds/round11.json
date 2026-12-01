@@ -1,0 +1,37 @@
+{
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {"path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"},
+      {"path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"},
+      {"path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"}
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 742,
+      "end_line": 752,
+      "category": "bug",
+      "severity": "medium",
+      "content": "보정 커밋 경로가 'resolve 가 만든 merge 커밋 뒤'인지 확인하지 않는다. commitResolution 은 MERGE_HEAD 가 없고 staged 변경이 있으면 무조건 `-m REVISION_MESSAGE` 로 커밋한다. 그래서 merge 를 한 번도 시작하지 않은 워크트리(HEAD 가 merge 커밋이 아님)에서 무관한 WIP 를 둔 채 `resolve --worktree <wt> --continue` 를 부르면, 승인·critic 없이 그 WIP 가 `fix(merge): critic 지적에 따라 충돌 해소 보정` 이라는 사실과 다른 메시지로 커밋되고 exit 0 에 committed:true 를 돌려준다. 재현: world() 에서 b.txt 를 고친 뒤 resolve --continue 를 부르니 code 0, 부모 1개짜리 커밋 'fix(merge): critic 지적에 따라 충돌 해소 보정' 이 생겼다. 델타 이전에는 MERGE_MSG 가 없어 `git commit --no-edit` 가 빈 메시지로 실패했으므로 이번 델타에서 새로 생긴 동작이다. merge-plan.md 344행은 보정 커밋이 '고친 내용으로 approve 를 다시 기록한 뒤에만' 생긴다고 적지만, push 없는 `--continue` 는 승인 없이 보정 커밋을 만든다(push 만 승인에 묶인다). 보정 커밋은 HEAD 가 merge 커밋(부모 2개)이고 그 merge 가 이 resolve 흐름에서 나온 경우로 한정하거나, 그 밖에는 거부하는 편이 맞다. 문서도 push 없는 --continue 동작에 맞게 고쳐야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 605,
+      "end_line": 616,
+      "category": "bug",
+      "severity": "low",
+      "content": "revisionMarkers 가 보정 단계에서 새로 `git add` 한 파일(HEAD 에 없는 경로)의 마커를 보지 않는다. addedLines → pathIn(wt,'HEAD',p) 가 HEAD 에 없는 경로면 MERGE_HEAD 없이 merge-base 를 구하려다 실패해 null 을 돌려주고, addedLines 가 빈 Map(539행)을 돌려줘 마커가 0 개로 판정된다. 재현: --continue 로 merge 커밋 뒤 '<<<<<<< HEAD/=======/>>>>>>> main' 이 담긴 n.txt 를 git add 하고 --continue 하니 code 0 으로 보정 커밋이 만들어졌다. merge-plan.md 는 '재생성으로 새로 생긴 파일이 있으면 승인 전에 직접 git add 한다' 고 안내하므로 실제로 지나갈 수 있는 경로이고, 같은 문서의 '보정에 새 충돌 마커 줄이 있으면 거부한다' 와 맞지 않는다. HEAD 에 없는 경로는 파일 전체 줄을 추가 줄로 보고 검사하면 된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 605,
+      "end_line": 616,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "revisionMarkers 는 HEAD 에 없던 마커 모양 줄을 출처와 상관없이 거부한다(merge 진행 중 검사인 leftoverMarkers 의 '한쪽에서 온 마커 모양 줄은 허용' 규칙이 없다). 그래서 보정에서 markdown setext 제목 밑줄처럼 정확히 7개짜리 `=======` 를 정당하게 더해도 막힌다. 재현: merge 커밋 뒤 a.txt 에 'Title\\n=======' 를 더하고 --continue 하니 code 1, remaining [{a.txt, markers:[3]}] 이었다. 길이가 정확히 conflict-marker-size 와 같을 때만 걸리므로 드문 경우지만, 거부 메시지는 '해소되지 않은 충돌이 남아 있습니다' 뿐이라 빠져나갈 길(밑줄 길이 바꾸기, conflict-marker-size 속성)을 알려 주지 않는다. diff 를 계산할 수 없을 때 나오는 unreadable 항목도 같은 이유로 거부된다. 보정 경로에서 거부할 때는 사유와 해결 방법을 따로 안내하는 것이 좋다."
+    }
+  ]
+}
