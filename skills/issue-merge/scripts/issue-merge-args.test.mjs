@@ -28,7 +28,10 @@ function setup() {
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
-  "pr view") h=$(git rev-parse HEAD); echo "{\\"state\\":\\"OPEN\\",\\"headRefName\\":\\"fix/151-x\\",\\"baseRefName\\":\\"main\\",\\"headRefOid\\":\\"$h\\",\\"baseRefOid\\":\\"$h\\",\\"title\\":\\"PR\\",\\"body\\":\\"\\",\\"commits\\":[]}";;
+  "pr view") h=$(git rev-parse HEAD); st=OPEN; mc=null
+    if [ -f "$GH_LOG.merged" ]; then st=MERGED; mc="{\\"oid\\":\\"$h\\"}"; fi
+    echo "{\\"state\\":\\"$st\\",\\"mergeCommit\\":$mc,\\"headRefName\\":\\"fix/151-x\\",\\"baseRefName\\":\\"main\\",\\"headRefOid\\":\\"$h\\",\\"baseRefOid\\":\\"$h\\",\\"title\\":\\"PR\\",\\"body\\":\\"\\",\\"commits\\":[],\\"closingIssuesReferences\\":[]}";;
+  "pr merge") touch "$GH_LOG.merged";;
   "pr checks") echo '[{"name":"ci","bucket":"pass"}]';;
 esac
 exit 0
@@ -47,6 +50,10 @@ exit 0
     JSON.stringify({ schemaVersion: 1, issue: 151, mode: 'delegate', status: 'reviewed', reviewedSha, findings: [] }));
   sh(repo, 'git', 'add', '-f', '.issue');
   sh(repo, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
+  // #216: merge 는 실행 직전에 원격 base ref 를 읽는다.
+  sh(tmp, 'git', 'init', '-q', '--bare', 'origin.git');
+  sh(repo, 'git', 'remote', 'add', 'origin', path.join(tmp, 'origin.git'));
+  sh(repo, 'git', 'push', '-q', 'origin', 'main');
 
   const env = { ...process.env, HOME: tmp, GH_LOG: log, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   const runCli = (...args) => {
