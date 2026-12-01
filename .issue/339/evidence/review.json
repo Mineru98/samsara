@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 339,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a31c2c806b1d44ee6d0e6111320c648eb3bfe25d",
+  "reviewedSha": "235bdc7167f54eedf7abc269656429b4654b375f",
+  "coverage": {
+    "total_files": 17,
+    "reviewed_files": 17,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1000,
+      "end_line": 1022,
+      "category": "bug",
+      "severity": "low",
+      "content": "실패 기록 뒤의 `--integration passed` 는 이제 alreadyClosed 단락을 건너뛰고, 이미 닫힌 이슈에도 status 라벨 전환과 `tracker.issueClose` 를 다시 부릅니다. GitHub 의 `gh issue close` 는 이미 닫힌 이슈에도 exit 0 을 돌려주므로 문제가 없습니다. 반면 Jira 트래커의 issueClose 는 완료 상태로 가는 전이를 찾는데, 이미 Done 인 이슈에는 그 전이가 없는 경우가 많습니다. 그러면 `CLOSE_FAILED` recovery-required 기록이 남고 CLI 는 '이슈 close 실패' 로 exit 1 을 냅니다. 이슈는 실제로 닫혀 있고, 마지막 기록이 CLOSE_FAILED 로 바뀌어 scheduler 는 결국 completed 로 보므로 상태가 망가지지는 않습니다. 다만 운영자에게는 복구가 실패한 것처럼 보입니다. failedBefore 경로에서 close 전에 issueView 로 상태를 확인해, 이미 CLOSED 면 close 호출을 건너뛰고 completed 를 기록하는 편이 트래커와 관계없이 안전합니다."
+    }
+  ]
+}
