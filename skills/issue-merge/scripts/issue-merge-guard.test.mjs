@@ -816,7 +816,7 @@ test('merge 를 시작한 적 없는 워크트리의 변경은 --continue 가 �
     w.git(w.wt, 'add', 'b.txt');
     const r = w.cli('resolve', '--worktree', w.wt, '--continue');
     assert.equal(r.code, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, /충돌 해소와 무관하므로 커밋하지 않았습니다/);
+    assert.match(r.stderr, /충돌 해소와 무관하므로 커밋하지 않았다/);
     assert.equal(w.git(w.wt, 'rev-parse', 'HEAD'), head);
     assert.equal(w.git(w.wt, 'status', '--porcelain', '--untracked-files=no'), 'M  b.txt', 'stage 한 상태도 그대로다');
   } finally {
@@ -1482,7 +1482,7 @@ test('#353 gh pr merge 가 시간 초과되면 결과 불확실로 알리고 다
     assert.equal(r.code, 1, r.stderr);
     assert.equal(r.json.cause, 'uncertain');
     assert.match(r.json.reason, /^TIMEOUT_UNCERTAIN: gh pr merge/);
-    assert.match(r.json.hint, /자동으로 다시 시도하지 않았습니다/);
+    assert.match(r.json.hint, /자동으로 다시 시도하지 않았다/);
     assert.equal(r.calls.filter((c) => c.startsWith('pr merge')).length, 1);
     const op = journal(w).find((o) => o.operationType === 'pr-merge');
     assert.deepEqual([op.status, op.errorCode], ['failed', 'MERGE_UNCERTAIN']);

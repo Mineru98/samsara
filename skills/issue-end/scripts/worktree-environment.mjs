@@ -508,8 +508,8 @@ export function environmentSettings(root) {
       && resolveSetting(`git.worktrunk.${key}`, { root }).source === 'default');
     if (ignored.length) {
       warnedIgnoredRepoKeys = true;
-      console.error(`! ${projectSettingsPath(root)} 의 ${ignored.map((key) => `git.worktrunk.${key}`).join(', ')} = true 는 반영하지 않습니다. `
-        + '저장소 설정은 커밋으로 들어오므로 이 키는 사용자 설정(~/.issue/settings.json)에서만 켭니다.');
+      console.error(`! ${projectSettingsPath(root)} 의 ${ignored.map((key) => `git.worktrunk.${key}`).join(', ')} = true 는 반영하지 않는다. `
+        + '저장소 설정은 커밋으로 들어오므로 이 키는 사용자 설정(~/.issue/settings.json)에서만 켠다.');
     }
   }
   return settings;

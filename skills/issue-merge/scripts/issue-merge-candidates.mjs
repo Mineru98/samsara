@@ -211,7 +211,7 @@ export function parseCandidateArgs(argv) {
       i += 1;
       list = null;
     } else if (list && /^\d+$/.test(a)) list.push(Number(a));
-    else if (list) throw new CandidatesError('USAGE', `이슈 번호가 아닙니다: ${a} (--live·--owned 는 숫자만 받는다)`);
+    else if (list) throw new CandidatesError('USAGE', `이슈 번호가 아니다: ${a} (--live·--owned 는 숫자만 받는다)`);
     else out._.push(a);
   }
   return out;
@@ -219,7 +219,7 @@ export function parseCandidateArgs(argv) {
 
 export function cmdCandidates(root, argv) {
   const args = parseCandidateArgs(argv);
-  if (!args.base) throw new CandidatesError('USAGE', '--base <branch> 가 필요합니다.');
+  if (!args.base) throw new CandidatesError('USAGE', '--base <branch> 가 필요하다.');
   const skill = process.env.ORCH === 'codex' ? '$issue-merge' : '/issue-merge';
   const { issueStates, ...result } = classifyCandidates(root, { ...args, skill });
   console.log(JSON.stringify({ base: args.base, ...result }, null, 1));

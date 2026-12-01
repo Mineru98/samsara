@@ -10,7 +10,7 @@ usage() { printf '%s\n' "사용법: watch-tab.sh <version X.Y.Z> <orch agent nam
 [ $# -ge 2 ] && [ $# -le 3 ] || usage
 case $1 in -*) usage;; esac
 VER=$1 ORCH=$2 ISSUES=${3:-}
-WS=${HERDR_WORKSPACE_ID:?herdr 밖에서는 실행할 수 없습니다}
+WS=${HERDR_WORKSPACE_ID:?herdr 밖에서는 실행할 수 없다}
 LABEL="watchdog $VER"
 j() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
 [ -z "${HERDR_PANE_ID:-}" ] || herdr agent rename "$HERDR_PANE_ID" "$ORCH" >/dev/null 2>&1 || true

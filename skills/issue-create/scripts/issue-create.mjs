@@ -135,7 +135,7 @@ function run(cmd, args, opts = {}) {
 
 function cmdMode() {
   const result = resolveCreateMode({ root: findRepoRoot() });
-  if (!result.valid) console.warn(`! ${result.reason} — ${result.mode} 로 동작합니다.`);
+  if (!result.valid) console.warn(`! ${result.reason} — ${result.mode} 로 동작한다.`);
   console.log(`MODE=${result.mode}`);
   console.log(`MODE_SOURCE=${result.source}`);
   if (!result.valid) console.log('INVALID_MODE=1');
@@ -224,7 +224,7 @@ function cmdSearch(query, opts, tracker) {
 function cmdLabels(tracker) {
   const list = tracker.labelList();
   if (list === null) {
-    console.error('✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.');
+    console.error('✗ 라벨 목록을 읽지 못했다. 트래커 인증·네트워크를 확인한다.');
     console.log('LABELS_FAILED=1');
     process.exit(2);
   }
@@ -598,7 +598,7 @@ function cmdCreate(root, opts, tracker) {
   // 없는 라벨을 넘기면 등록이 통째로 실패한다. 버전 라벨은 메타데이터라 못 만들면 빼고 등록한다.
   const attachedVersions = versionLabels.filter((label) => {
     if (ensureVersionLabel(tracker, label)) return true;
-    console.warn(`  ! ${label} 라벨을 만들지 못해 버전 라벨 없이 등록합니다.`);
+    console.warn(`  ! ${label} 라벨을 만들지 못해 버전 라벨 없이 등록한다.`);
     return false;
   });
 
@@ -609,8 +609,8 @@ function cmdCreate(root, opts, tracker) {
     assignee: opts.assignee,
   });
   if (res.uncertain) {
-    console.error(`✗ 이슈 생성 결과가 불확실합니다: ${res.err}`);
-    console.error(`  다시 실행하기 전에 같은 제목의 열린 이슈가 이미 생겼는지 먼저 확인하세요: issue-create.mjs search ${JSON.stringify(opts.title)}`);
+    console.error(`✗ 이슈 생성 결과가 불확실하다: ${res.err}`);
+    console.error(`  다시 실행하기 전에 같은 제목의 열린 이슈가 이미 생겼는지 먼저 확인한다: issue-create.mjs search ${JSON.stringify(opts.title)}`);
     console.log('CREATE_UNCERTAIN=1');
     process.exit(1);
   }
@@ -634,7 +634,7 @@ function cmdCreate(root, opts, tracker) {
   if (ensureIgnoreBlock(root)) console.log(`  .gitignore 에 ${WORKSPACE_DIR} 블록을 추가했다.`);
   if (!opts.noStatus) {
     const status = setTrackerStatus(tracker, number, 'open', { quiet: true });
-    if (!status.ok) console.warn(`  ! status:open 전환을 건너뜁니다: ${status.err ?? '알 수 없는 오류'}`);
+    if (!status.ok) console.warn(`  ! status:open 전환을 건너뛴다: ${status.err ?? '알 수 없는 오류'}`);
   }
 
   console.log(`✓ 이슈 생성 완료 — ${display} ${opts.title}`);
@@ -722,7 +722,7 @@ function main() {
   else if (mode === 'ensure-label') cmdEnsureLabel(positional, opts, tracker);
   else if (mode === 'status') {
     const result = setTrackerStatus(tracker, positional, positionals[1], { dryRun: opts.dryRun });
-    if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+    if (!result.status) usage(2, `상태 전환 실패: ${result.err}`);
     if (!result.ok) console.log('STATUS_FAILED=1');
   }
   else cmdCreate(root, opts, tracker);

@@ -52,6 +52,6 @@ test('push 되지 않은 미러 ref 와 원격에 없는 ref 는 URL 을 만들�
     const r = urls('--mirrorRef', ref);
     assert.notEqual(r.status, 0, ref);
     assert.equal(r.stdout, '', `${ref}: URL 을 출력하지 않는다`);
-    assert.match(r.stderr, /origin 에 없습니다/);
+    assert.match(r.stderr, /origin 에 없다/);
   }
 });

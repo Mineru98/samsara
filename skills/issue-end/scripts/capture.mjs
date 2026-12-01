@@ -46,25 +46,35 @@ import { redact } from './issue-redact.mjs';
  * --box 는 여러 번 올 수 있고 --box-label 은 바로 앞 --box 에 붙는다.
  * 그래서 일반 옵션과 달리 순서를 지켜 배열로 모은다.
  */
+const VALUE_OPTIONS = ['url', 'out', 'width', 'height', 'wait', 'delay', 'quality', 'storage', 'box-color', 'box-pad'];
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
+
 function parseArgs(argv) {
   const out = { boxes: [] };
+  const valueOf = (i) => {
+    if (argv[i + 1] === undefined || /^--?[A-Za-z]/.test(argv[i + 1])) usageError(`${argv[i]} 에 값이 필요하다`);
+    return argv[i + 1];
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--full') out.full = true;
-    else if (a === '--box') out.boxes.push({ selector: argv[++i] });
+    else if (a === '--box') out.boxes.push({ selector: valueOf(i++) });
     else if (a === '--box-rect') {
-      const [x, y, w, h] = String(argv[++i]).split(',').map(Number);
+      const [x, y, w, h] = valueOf(i++).split(',').map(Number);
       out.boxes.push({ rect: { x, y, width: w, height: h } });
     } else if (a === '--box-label') {
-      if (!out.boxes.length) {
-        console.error('✗ --box-label 은 --box 또는 --box-rect 뒤에 와야 합니다.');
-        process.exit(1);
-      }
-      out.boxes[out.boxes.length - 1].label = argv[++i];
-    } else if (a.startsWith('--')) {
+      if (!out.boxes.length) usageError('--box-label 은 --box 또는 --box-rect 뒤에 와야 한다');
+      out.boxes[out.boxes.length - 1].label = valueOf(i++);
+    } else if (VALUE_OPTIONS.includes(a.slice(2)) && a.startsWith('--')) {
+      if (argv[i + 1] === undefined || /^--?[A-Za-z]/.test(argv[i + 1])) usageError(`${a} 에 값이 필요하다`);
       out[a.slice(2)] = argv[i + 1];
       i += 1;
-    } else out.unexpected ??= a;
+    } else if (a.startsWith('--')) usageError(`알 수 없는 옵션: ${a}`);
+    else out.unexpected ??= a;
   }
   return out;
 }
@@ -92,7 +102,7 @@ if (beforeTarget) {
     gate = { ok: false, code: 'SETUP_UNKNOWN', detail: error.message };
   }
   if (!gate.ok) {
-    console.error(`✗ before 증거를 아직 찍을 수 없습니다(${gate.code}): ${redact(gate.detail)}`);
+    console.error(`✗ before 증거를 아직 찍을 수 없다(${gate.code}): ${redact(gate.detail)}`);
     console.log(`BEFORE_BLOCKED=${gate.code}`);
     process.exit(9);
   }
@@ -133,7 +143,7 @@ async function loadPlaywright() {
 
 const playwright = await loadPlaywright();
 if (!playwright) {
-  console.error('✗ playwright 를 찾지 못했습니다. 프로젝트 루트에서 `npm i -D playwright && npx playwright install chromium` 후 다시 실행하세요.');
+  console.error('✗ playwright 를 찾지 못했다. 프로젝트 루트에서 `npm i -D playwright && npx playwright install chromium` 후 다시 실행한다.');
   process.exit(1);
 }
 const { chromium } = playwright;
@@ -225,7 +235,7 @@ try {
       },
     );
     for (const sel of boxResult.missed) {
-      console.error(`! 셀렉터를 찾지 못해 박스를 건너뜁니다: ${sel}`);
+      console.error(`! 셀렉터를 찾지 못해 박스를 건너뛴다: ${sel}`);
     }
   }
 
@@ -265,6 +275,6 @@ if (converted) {
     format: 'png',
     file: path.relative(process.cwd(), fallback),
     boxes: boxResult,
-    note: 'sharp/cwebp/ffmpeg 가 없어 webp 변환을 건너뛰었습니다. 증거 이미지는 webp 여야 하므로 변환 도구를 설치하세요.',
+    note: 'sharp/cwebp/ffmpeg 가 없어 webp 변환을 건너뛰었다. 증거 이미지는 webp 여야 하므로 변환 도구를 설치한다.',
   }, null, 2));
 }

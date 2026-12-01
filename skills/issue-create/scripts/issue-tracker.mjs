@@ -89,10 +89,10 @@ function ghAuthError(r) {
 }
 
 const GH_AUTH_HINT = {
-  NOT_INSTALLED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
-  AUTH_FAILED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
-  TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
-  QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+  NOT_INSTALLED: 'gh-setup 스킬로 설치·로그인을 끝낸다.',
+  AUTH_FAILED: 'gh-setup 스킬로 설치·로그인을 끝낸다.',
+  TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행한다.',
+  QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행한다.',
 };
 
 /**
@@ -576,8 +576,8 @@ function jiraTracker(cfg) {
         return {
           ok: false,
           error: 'CONFIG_MISSING',
-          detail: `Jira 설정이 비어 있습니다: ${gaps.join(', ')}`,
-          hint: '~/.issue/settings.json 의 provider.jira 를 채우고 토큰을 환경변수로 내보내세요.',
+          detail: `Jira 설정이 비어 있다: ${gaps.join(', ')}`,
+          hint: '~/.issue/settings.json 의 provider.jira 를 채우고 토큰을 환경변수로 내보낸다.',
         };
       }
       const r = call('GET', '/myself');
@@ -587,14 +587,14 @@ function jiraTracker(cfg) {
           ok: false,
           error: 'AUTH_FAILED',
           detail: `Jira 인증 실패 (HTTP ${r.status})`,
-          hint: `${base} 와 ${tokenEnv} 토큰이 유효한지 확인하세요. Jira Cloud 는 계정 이메일 + API 토큰 조합입니다.`,
+          hint: `${base} 와 ${tokenEnv} 토큰이 유효한지 확인한다. Jira Cloud 는 계정 이메일 + API 토큰 조합이다.`,
         };
       }
       return {
         ok: false,
         error: curlTimedOut(r) ? 'TIMEOUT' : 'QUERY_FAILED',
         detail: r.status === 0 ? `Jira 응답 없음: ${r.err}` : `Jira 조회 실패 (HTTP ${r.status})`,
-        hint: `${base} 에 닿는지 네트워크를 확인한 뒤 다시 실행하세요.`,
+        hint: `${base} 에 닿는지 네트워크를 확인한 뒤 다시 실행한다.`,
       };
     },
 
@@ -625,7 +625,7 @@ function jiraTracker(cfg) {
       const description = existsSync(bodyFile) ? readFileSync(bodyFile, 'utf8') : '';
       const clean = labels.map(sanitizeJiraLabel);
       for (const c of clean.filter((x) => x.changed)) {
-        console.error(`! Jira 라벨은 공백을 허용하지 않아 "${c.label}" 로 바꿔 붙입니다.`);
+        console.error(`! Jira 라벨은 공백을 허용하지 않아 "${c.label}" 로 바꿔 붙인다.`);
       }
       const fields = {
         project: { key: projectKey },
@@ -637,7 +637,7 @@ function jiraTracker(cfg) {
       if (assignee) fields.assignee = { accountId: assignee };
       const r = call('POST', '/issue', { fields });
       if (curlTimedOut(r)) {
-        return { ok: false, uncertain: true, err: `TIMEOUT_UNCERTAIN: Jira 이슈 생성 요청이 응답 없이 끝났습니다. 서버에서 이미 만들어졌을 수 있습니다: ${r.err}` };
+        return { ok: false, uncertain: true, err: `TIMEOUT_UNCERTAIN: Jira 이슈 생성 요청이 응답 없이 끝났다. 서버에서 이미 만들어졌을 수 있다: ${r.err}` };
       }
       if (!r.ok) return { ok: false, err: `Jira 이슈 생성 실패 (HTTP ${r.status}): ${r.raw ?? r.err ?? ''}` };
       return { ok: true, number: numberOf(r.json.key), key: r.json.key, url: browse(r.json.key) };
@@ -713,7 +713,7 @@ function jiraTracker(cfg) {
         const names = transitions.map((t) => t.name).join(', ') || '(없음)';
         return {
           ok: false,
-          err: `완료 상태(${doneStatus.join(' / ')})로 가는 전이가 없습니다. 가능한 전이: ${names}`,
+          err: `완료 상태(${doneStatus.join(' / ')})로 가는 전이가 없다. 가능한 전이: ${names}`,
         };
       }
       const r = call('POST', `/issue/${k}/transitions`, { transition: { id: hit.id } });
@@ -761,7 +761,7 @@ export function checkTrackerAuth(tracker) {
 /** 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다. */
 export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet = false } = {}) {
   const parsed = parseIssueNumber(raw);
-  if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: `이슈 번호가 아닙니다: ${raw ?? '(없음)'}` };
+  if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: raw === undefined || raw === null || raw === '' ? '이슈 번호가 필요하다' : `이슈 번호가 아니다: ${raw}` };
   const target = resolveStatus(status);
   if (!target) {
     const allowed = Object.keys(STATUS_LABELS).map((label) => label.slice('status:'.length)).join('|');
@@ -770,7 +770,7 @@ export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet =
   }
   const number = JIRA_KEY.test(String(raw).trim()) ? String(raw).trim() : parsed;
   const issue = tracker.issueView(number);
-  if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했습니다.' };
+  if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했다.' };
   const labels = (issue.labels ?? []).map((label) => label.name);
   const stale = labels.filter((label) => isStatusLabel(label) && label !== target);
   const previous = stale[0] ?? (labels.includes(target) ? target : null);
@@ -803,13 +803,13 @@ export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet =
 /** 증거 파일들의 raw.githubusercontent URL 을 만든다. 코드 호스트 기준이라 gitHost 소관이다. */
 export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
   const repo = gitHost.repoInfo(root);
-  if (!repo?.nameWithOwner) fail('저장소 식별 실패. gh 로그인 상태 또는 origin 설정을 확인하세요.');
+  if (!repo?.nameWithOwner) fail('저장소 식별 실패. gh 로그인 상태 또는 origin 설정을 확인한다.');
   const ref = mirrorRef || detectBase(root, 'origin', base);
   const files = listEvidence(root, key);
-  if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  if (files.length === 0) fail(`증거 파일이 없다: ${evidenceRel(root, key)}`);
   // URL 은 원격 브랜치 이름을 가리킨다. 원격에 없는 ref(push 안 된 미러, `(local only)`)로 만든 URL 은 열리지 않는다.
   if (git(['ls-remote', '--exit-code', 'origin', `refs/heads/${ref}`], { cwd: root }).code !== 0) {
-    fail(`미러 ref ${ref} 가 origin 에 없습니다. evidence-mirror --push 가 성공했는지 확인한 뒤 그 출력의 mirrorRef 로 다시 실행하세요.`);
+    fail(`미러 ref ${ref} 가 origin 에 없다. evidence-mirror --push 가 성공했는지 확인한 뒤 그 출력의 mirrorRef 로 다시 실행한다.`);
   }
 
   const raw = (r, p) => `https://raw.githubusercontent.com/${repo.nameWithOwner}/${r}/${p}`;
@@ -856,11 +856,11 @@ export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
     note: !manual
       ? null
       : pendingManual.length
-        ? 'private 저장소입니다. raw URL 은 <img> 로는 렌더링되지 않습니다(주소창으로는 열립니다). '
-          + `gh-attach 자동 업로드로 안 된 ${pendingManual.length}장이 있습니다(${pendingManual.map((img) => `${img.path}: ${img.autoUploadError}`).join('; ')}). `
+        ? 'private 저장소다. raw URL 은 <img> 로는 렌더링되지 않는다(주소창으로는 열린다). '
+          + `gh-attach 자동 업로드로 안 된 ${pendingManual.length}장이 있다(${pendingManual.map((img) => `${img.path}: ${img.autoUploadError}`).join('; ')}). `
           + 'uploadUrl 의 이슈 코멘트 입력창에 해당 images[].localPath 의 webp 를 끌어다 놓아 user-attachments URL 을 얻은 뒤 '
-          + 'comment.md 의 ![설명](...) 에 그 URL 을 넣으세요. raw URL 은 이미지가 아닌 보조 링크 [파일명](auxUrl) 로만 남깁니다.'
-        : 'private 저장소입니다. 모든 이미지를 gh-attach 로 자동 업로드해 inlineUrl 을 채웠습니다. 그대로 comment.md 의 ![설명](inlineUrl) 에 쓰세요.',
+          + 'comment.md 의 ![설명](...) 에 그 URL 을 넣는다. raw URL 은 이미지가 아닌 보조 링크 [파일명](auxUrl) 로만 남긴다.'
+        : 'private 저장소다. 모든 이미지를 gh-attach 로 자동 업로드해 inlineUrl 을 채웠다. 그대로 comment.md 의 ![설명](inlineUrl) 에 쓴다.',
     images,
     others,
   };

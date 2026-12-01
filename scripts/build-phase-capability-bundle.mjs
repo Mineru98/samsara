@@ -110,12 +110,38 @@ export async function checkBundle(root) {
   return { ok: false, problems, total: entries.length, matched };
 }
 
+const USAGE = `사용법: node scripts/build-phase-capability-bundle.mjs [--check] [--root <plugin-root>]
+
+  (옵션 없음)           세 스킬의 phase capability bundle 사본을 다시 쓴다
+  --check               쓰지 않고 비교만 한다. 어긋나면 exit 1
+  --root <plugin-root>  이 플러그인 루트를 대상으로 한다
+  -h, --help            이 사용법을 보인다`;
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
+
+function parseArgs(argv) {
+  const opts = { check: false, root: path.join(path.dirname(fileURLToPath(import.meta.url)), '..') };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      console.log(USAGE);
+      process.exit(0);
+    } else if (arg === '--check') opts.check = true;
+    else if (arg === '--root') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) usageError('--root 에 플러그인 루트 경로가 필요하다');
+      opts.root = value;
+      i += 1;
+    } else usageError(`알 수 없는 옵션: ${arg}`);
+  }
+  return { ...opts, root: path.resolve(opts.root) };
+}
+
 async function main(argv) {
-  const check = argv.includes('--check');
-  const rootIndex = argv.indexOf('--root');
-  const root = path.resolve(rootIndex >= 0
-    ? argv[rootIndex + 1]
-    : path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
+  const { check, root } = parseArgs(argv);
 
   if (check) {
     const result = await checkBundle(root);

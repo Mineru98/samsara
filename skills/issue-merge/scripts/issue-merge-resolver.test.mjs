@@ -218,9 +218,11 @@ test('run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에
 test('사다리 밖 단계는 거부한다', () => {
   const e = env();
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
-  const r = resolver(e, 'run', '--runner', 'claude', '--step', '5', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
-  assert.equal(r.code, 1);
-  assert.match(r.json.error, /1~4/);
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'claude', '--step', '5', '--worktree', e.tmp,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')], { cwd: e.tmp, encoding: 'utf8', env: { PATH: e.bin, HOME: e.home } });
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /^✗ claude 사다리는 1~4 단계다: 5\n\n사용법: node issue-merge\.mjs resolver/);
 });
 
 test('--dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다', () => {

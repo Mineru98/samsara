@@ -87,7 +87,7 @@ test('missing island blocks the human end guard', () => {
   });
   assert.equal(result.status, 2);
   assert.doesNotMatch(result.stdout, /ONTOLOGY_VALID=1/);
-  assert.match(result.stderr, /온톨로지 검증기를 쓸 수 없어 막았습니다/);
+  assert.match(result.stderr, /온톨로지 검증기를 쓸 수 없어 막았다/);
 });
 
 const HEAD = 'a'.repeat(40);
@@ -176,7 +176,7 @@ test('end guard rejects a lone before capture for its evidence, not tracker auth
   assert.equal(lone.status, 2);
   assert.match(lone.stderr, /\/observed\/evidenceComplete/);
   assert.doesNotMatch(lone.stderr, /trackerAuth/);
-  assert.match(lone.stderr, /증거가 아직 완성되지 않았습니다\.\n {2}다음 행동: /);
+  assert.match(lone.stderr, /증거가 아직 완성되지 않았다\.\n {2}다음 행동: /);
 });
 
 test('issue-end.pr phase runs the end guard before the PR handler', () => {
@@ -277,11 +277,11 @@ test('a failed guard names the unmet fact and the next action in Korean, keeping
   const start = { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: true, ready: false };
   const blocked = gateAction('start', start);
   assert.equal(blocked.ok, false);
-  assert.match(blocked.error, /^선행 이슈가 아직 끝나지 않았습니다\.\n {2}다음 행동: .*--allow-pending-predecessors/);
+  assert.match(blocked.error, /^선행 이슈가 아직 끝나지 않았다\.\n {2}다음 행동: .*--allow-pending-predecessors/);
   assert.match(blocked.error, /검증 원문: start schema validation failed: \/observed\/ready/);
 
   const missing = gateAction('create', { gitRepo: true });
-  assert.match(missing.error, /^트래커 인증이 없습니다\./);
+  assert.match(missing.error, /^트래커 인증이 없다\./);
 });
 
 test('start ready is unchecked when the body has no predecessors', () => {

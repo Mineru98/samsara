@@ -39,7 +39,7 @@ import {
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, fail, parseArgs, repoRoot, currentBranch, isLinkedWorktree, detectBase,
+  git, fail, parseArgs, parseIssueNumber, repoRoot, currentBranch, isLinkedWorktree, detectBase,
   evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock, issueWorkFiles,
   mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings,
 } from './issue-common.mjs';
@@ -216,7 +216,7 @@ function cmdInit(args) {
 
 function checkReport(root, key) {
   const reportFile = path.join(evidenceDir(root, key), 'comment.md');
-  if (!existsSync(reportFile)) fail(`리포트가 없습니다: ${path.relative(root, reportFile)}`);
+  if (!existsSync(reportFile)) fail(`리포트가 없다: ${path.relative(root, reportFile)}`);
   const repo = gitHost.repoInfo(root);
   return {
     reportFile: path.relative(root, reportFile),
@@ -238,7 +238,7 @@ function cmdPrBodyCheck(args) {
   const root = repoRoot();
   const { key } = evidenceKey(args, currentBranch());
   const bodyFile = path.join(evidenceDir(root, key), 'pr-body.md');
-  if (!existsSync(bodyFile)) fail(`PR 본문이 없습니다: ${path.relative(root, bodyFile)}`);
+  if (!existsSync(bodyFile)) fail(`PR 본문이 없다: ${path.relative(root, bodyFile)}`);
   const { text, removed } = stripAttribution(readFileSync(bodyFile, 'utf8'));
   if (removed.length) writeFileSync(bodyFile, text);
   console.log(JSON.stringify({ bodyFile: path.relative(root, bodyFile), removed }, null, 2));
@@ -251,7 +251,7 @@ function cmdCommit(args) {
   const report = checkReport(root, key);
   if (!report.ok) {
     const head = report.needsManualUpload
-      ? 'private 저장소라 이미지를 사람이 올려야 합니다. 아래를 처리한 뒤 다시 실행하세요'
+      ? 'private 저장소라 이미지를 사람이 올려야 한다. 아래를 처리한 뒤 다시 실행한다'
       : '리포트 이미지 검증 실패';
     fail(`${head}:\n- ${report.errors.join('\n- ')}`);
   }
@@ -259,7 +259,7 @@ function cmdCommit(args) {
   if (!docs.ok) console.error(`! Confluence 게시 건너뜀: ${docs.warning}`);
   else if (!docs.skipped) console.log(`✓ Confluence 리포트 게시: ${docs.url}`);
   const files = listEvidence(root, key);
-  if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  if (files.length === 0) fail(`증거 파일이 없다: ${evidenceRel(root, key)}`);
 
   ensureIgnoreBlock(root);
   const add = stageEvidence(root, key, files);
@@ -304,7 +304,7 @@ function cmdStatus(args) {
   const root = repoRoot();
   const number = args._[0] ?? args.issue;
   const result = setTrackerStatus(createTracker(root, { repo: args.repo }), number, args._[1], { dryRun: args.dryRun });
-  if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+  if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}\n\n${USAGE}`); process.exit(2); }
   if (!result.ok) console.log('STATUS_FAILED=1');
 }
 
@@ -351,7 +351,7 @@ function cmdPureTree(args) {
     created: true,
     ref,
     base,
-    note: '캡처가 끝나면 `pure-tree --remove` 로 정리하세요. 이 경로는 .issue/** 로 무시됩니다.',
+    note: '캡처가 끝나면 `pure-tree --remove` 로 정리한다. 이 경로는 .issue/** 로 무시된다.',
   }, null, 2));
 }
 
@@ -432,12 +432,12 @@ function requireExactKeys(value, keys, label) {
 }
 
 function requireBoolean(value, label) {
-  if (typeof value !== 'boolean') throw new Error(`${label} must be boolean`);
+  if (typeof value !== 'boolean') throw new Error(`${label} 는 true 나 false 여야 한다`);
 }
 
 function requireString(value, label, pattern) {
   if (typeof value !== 'string' || value.length === 0 || (pattern && !pattern.test(value))) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} 가 잘못됐다`);
   }
 }
 
@@ -454,16 +454,16 @@ function parsePhaseRequest(file) {
     ['apiVersion', 'contractId', 'phaseId', 'checkpoint', 'input'],
     'request',
   );
-  if (request.apiVersion !== PHASE_API_VERSION) throw new Error('unsupported apiVersion');
-  if (request.contractId !== ISSUE_END_PHASE_CONTRACT_ID) throw new Error('unsupported contractId');
-  if (!ISSUE_END_PHASE_IDS.has(request.phaseId)) throw new Error('unknown issue-end phaseId');
+  if (request.apiVersion !== PHASE_API_VERSION) throw new Error(`지원하지 않는 apiVersion 이다: ${request.apiVersion}`);
+  if (request.contractId !== ISSUE_END_PHASE_CONTRACT_ID) throw new Error(`지원하지 않는 contractId 다: ${request.contractId}`);
+  if (!ISSUE_END_PHASE_IDS.has(request.phaseId)) throw new Error(`모르는 issue-end phaseId 다: ${request.phaseId}`);
   requireExactKeys(request.checkpoint, ['id', 'owner', 'attempt'], 'checkpoint');
   requireString(request.checkpoint.id, 'checkpoint.id');
-  if (request.checkpoint.owner !== 'issue-end') throw new Error('checkpoint.owner must be issue-end');
+  if (request.checkpoint.owner !== 'issue-end') throw new Error(`checkpoint.owner 는 issue-end 여야 한다: ${request.checkpoint.owner}`);
   if (!Number.isSafeInteger(request.checkpoint.attempt) || request.checkpoint.attempt < 1) {
-    throw new Error('checkpoint.attempt must be a positive safe integer');
+    throw new Error('checkpoint.attempt 는 1 이상의 정수여야 한다');
   }
-  if (!isRecord(request.input)) throw new Error('input must be an object');
+  if (!isRecord(request.input)) throw new Error('input 은 객체여야 한다');
   return request;
 }
 
@@ -527,12 +527,12 @@ function phaseContext(request) {
   requireString(input.expectedHeadSha, 'input.expectedHeadSha', /^[0-9a-f]{40}$/);
   requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
   requireBoolean(input.isLinkedWorktree, 'input.isLinkedWorktree');
-  if (!Number.isSafeInteger(input.issue) || input.issue < 1) throw new Error('input.issue is invalid');
+  if (!Number.isSafeInteger(input.issue) || input.issue < 1) throw new Error('input.issue 가 잘못됐다');
   requireNullableRecord(input.openPr, 'input.openPr', ['headSha', 'number', 'url']);
   if (input.openPr !== null) {
     requireString(input.openPr.headSha, 'input.openPr.headSha', /^[0-9a-f]{40}$/);
     if (!Number.isSafeInteger(input.openPr.number) || input.openPr.number < 1) {
-      throw new Error('input.openPr.number is invalid');
+      throw new Error('input.openPr.number 가 잘못됐다');
     }
     requireString(input.openPr.url, 'input.openPr.url');
   }
@@ -704,7 +704,7 @@ function validateOpenPr(openPr) {
   if (openPr === null) return;
   requireString(openPr.headSha, 'input.openPr.headSha', /^[0-9a-f]{40}$/);
   if (!Number.isSafeInteger(openPr.number) || openPr.number < 1) {
-    throw new Error('input.openPr.number is invalid');
+    throw new Error('input.openPr.number 가 잘못됐다');
   }
   requireString(openPr.url, 'input.openPr.url');
 }
@@ -757,11 +757,11 @@ function phaseHandback(request) {
   if (!Array.isArray(input.nextActions)
     || input.nextActions.length !== 4
     || input.nextActions.some((action) => typeof action !== 'string')) {
-    throw new Error('input.nextActions must contain four strings');
+    throw new Error('input.nextActions 는 문자열 네 개여야 한다');
   }
   requireExactKeys(input.pr, ['number', 'url'], 'input.pr');
   if (!Number.isSafeInteger(input.pr.number) || input.pr.number < 1) {
-    throw new Error('input.pr.number is invalid');
+    throw new Error('input.pr.number 가 잘못됐다');
   }
   requireString(input.pr.url, 'input.pr.url');
   requireBoolean(input.statusReview, 'input.statusReview');
@@ -818,6 +818,11 @@ if (!COMMANDS.includes(sub)) {
   process.exit(2);
 }
 const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
+if (sub !== 'status' && Object.hasOwn(args, 'issue') && !parseIssueNumber(args.issue)) {
+  const reason = args.issue === undefined ? '--issue 에 이슈 번호가 필요하다' : `--issue 는 이슈 번호여야 한다: ${args.issue}`;
+  console.error(`✗ INVALID_REQUEST: ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
 
 reportSettingsError(() => {
   switch (sub) {

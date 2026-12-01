@@ -11,7 +11,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -100,17 +100,46 @@ function checkRow(root, row) {
   return problems;
 }
 
-const root = git(process.cwd(), 'rev-parse', '--show-toplevel');
+const USAGE = `사용법: node scripts/platform-table.mjs [--check]
+
+  (옵션 없음)  HEAD 에서 전체 *.test.mjs 와 verify-distribution 을 돌려 README 저장소 검사 행을 다시 쓴다
+  --check      테스트를 돌리지 않고 행의 파일 수·코드 트리가 HEAD 와 같은지만 본다
+  -h, --help   이 사용법을 보인다`;
+
+const args = process.argv.slice(2);
+if (args.some((a) => a === '--help' || a === '-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+const unknown = args.find((a) => a !== '--check');
+if (unknown !== undefined) {
+  console.error(`✗ 알 수 없는 옵션: ${unknown}\n\n${USAGE}`);
+  process.exit(2);
+}
+
+const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+if (top.status !== 0) {
+  console.error(`✗ git 저장소 안에서 실행해야 한다: ${process.cwd()}`);
+  process.exit(1);
+}
+const root = top.stdout.trim();
 const readmePath = path.join(root, 'README.md');
+if (!existsSync(readmePath)) {
+  console.error(`✗ README.md 가 없다: ${readmePath}`);
+  process.exit(1);
+}
 const readme = readFileSync(readmePath, 'utf8');
 
-if (process.argv.includes('--check')) {
+if (args.includes('--check')) {
   const problems = check(root, readme);
   console.log(problems.length ? problems.map((p) => `✗ ${p}`).join('\n') : readme.match(ROWS).map((r) => `✓ ${r}`).join('\n'));
   process.exit(problems.length ? 1 : 0);
 }
 
-if (!rowOf(LABEL).test(readme)) throw new Error(`README 에 "${LABEL} · 저장소 검사" 행이 없다. 표에 그 행을 먼저 더한다`);
+if (!rowOf(LABEL).test(readme)) {
+  console.error(`✗ README 에 "${LABEL} · 저장소 검사" 행이 없다. 표에 그 행을 먼저 더한다`);
+  process.exit(1);
+}
 const dirty = git(root, 'status', '--porcelain', ...OUTSIDE_DOCS);
 if (dirty) {
   console.error(`커밋하지 않은 변경이 있어 HEAD 를 잴 수 없다:\n${dirty}`);

@@ -50,14 +50,14 @@ const exactKeys = (value, names, label) => contractExactKeys(value, names, label
 const string = (value, label, nullable = false) => {
   if (nullable && value === null) return;
   if (typeof value !== 'string' || value.length === 0) {
-    reject('INVALID_REQUEST', `${label} must be a non-empty string`);
+    reject('INVALID_REQUEST', `${label} 는 빈 문자열이 아니어야 한다`);
   }
 };
 
 const absolute = (value, label, nullable = false) => {
   string(value, label, nullable);
   if (value !== null && (!path.isAbsolute(value) || path.resolve(value) !== value)) {
-    reject('INVALID_REQUEST', `${label} must be a normalized absolute path`);
+    reject('INVALID_REQUEST', `${label} 는 정규화된 절대 경로여야 한다: ${value}`);
   }
 };
 
@@ -80,7 +80,7 @@ const rejectSymlinkAncestors = (target, label) => {
       throw error;
     }
     if (stat.isSymbolicLink()) {
-      reject('PATH_SYMLINK', `${label} must not contain a symlink ancestor`);
+      reject('PATH_SYMLINK', `${label} 의 상위 경로에 심볼릭 링크가 있으면 안 된다`);
     }
   }
 };
@@ -88,22 +88,22 @@ const rejectSymlinkAncestors = (target, label) => {
 const verifiedDirectory = (target, label) => {
   rejectSymlinkAncestors(target, label);
   if (!existsSync(target) || !lstatSync(target).isDirectory()) {
-    reject('PATH_ROOT_INVALID', `${label} must be an existing directory`);
+    reject('PATH_ROOT_INVALID', `${label} 는 있는 폴더여야 한다`);
   }
   const real = realpathSync(target);
-  if (real !== target) reject('PATH_SYMLINK', `${label} must resolve without symlinks`);
+  if (real !== target) reject('PATH_SYMLINK', `${label} 는 심볼릭 링크 없이 풀려야 한다`);
   return real;
 };
 
 const containedPath = (root, target, label) => {
   if (!isWithin(root, target)) {
-    reject('PATH_OUTSIDE_ROOT', `${label} must stay within ${root}`);
+    reject('PATH_OUTSIDE_ROOT', `${label} 는 ${root} 안이어야 한다`);
   }
   rejectSymlinkAncestors(target, label);
 };
 
 const boolean = (value, label) => {
-  if (typeof value !== 'boolean') reject('INVALID_REQUEST', `${label} must be boolean`);
+  if (typeof value !== 'boolean') reject('INVALID_REQUEST', `${label} 는 true 나 false 여야 한다`);
 };
 
 const validateState = (state) => {
@@ -113,21 +113,21 @@ const validateState = (state) => {
     'commentPublished', 'baseSynced',
   ], 'state');
   if (!Number.isSafeInteger(state.issue) || state.issue < 1 || state.issue > 999999) {
-    reject('INVALID_REQUEST', 'state.issue must be an issue number');
+    reject('INVALID_REQUEST', 'state.issue 는 이슈 번호여야 한다');
   }
   absolute(state.baseCheckout, 'state.baseCheckout');
   absolute(state.issueWorktree, 'state.issueWorktree', true);
   string(state.branch, 'state.branch', true);
   if (!Array.isArray(state.completedPhases)
     || state.completedPhases.some((phase, index) => phase !== ISSUE_START_PHASES[index])) {
-    reject('PHASE_SEQUENCE', 'state.completedPhases must be an exact phase prefix');
+    reject('PHASE_SEQUENCE', 'state.completedPhases 는 단계 순서의 앞부분과 정확히 같아야 한다');
   }
   for (const name of [
     'beforeCaptured', 'implementationCommitted', 'evidenceCommitted', 'evidencePushed',
     'commentPublished', 'baseSynced',
   ]) boolean(state[name], `state.${name}`);
   if ((state.issueWorktree === null) !== (state.branch === null)) {
-    reject('INVALID_REQUEST', 'state.issueWorktree and state.branch must be set together');
+    reject('INVALID_REQUEST', 'state.issueWorktree 와 state.branch 는 함께 있어야 한다');
   }
 };
 
@@ -141,7 +141,7 @@ const validateInput = (input) => {
   string(input.issueBody, 'input.issueBody');
   if (input.classification !== null
     && !['frontend', 'backend', 'both', 'neither'].includes(input.classification)) {
-    reject('INVALID_REQUEST', 'input.classification is invalid');
+    reject('INVALID_REQUEST', 'input.classification 이 잘못됐다');
   }
   absolute(input.planPath, 'input.planPath');
   absolute(input.intendedWorktree, 'input.intendedWorktree');
@@ -166,7 +166,7 @@ const validatePaths = (state, input) => {
   if (state.issueWorktree !== null) {
     containedPath(workspaceRoot, state.issueWorktree, 'state.issueWorktree');
     if (state.issueWorktree !== input.intendedWorktree) {
-      reject('PATH_OUTSIDE_ROOT', 'state.issueWorktree must match input.intendedWorktree');
+      reject('PATH_OUTSIDE_ROOT', 'state.issueWorktree 와 input.intendedWorktree 가 같아야 한다');
     }
   }
 };
@@ -176,7 +176,7 @@ const validateEffectResult = (result) => {
   exactKeys(result, ['approvalId', 'status', 'receipt'], 'effectResult');
   string(result.approvalId, 'effectResult.approvalId', true);
   if (!['succeeded', 'failed', 'unknown'].includes(result.status)) {
-    reject('INVALID_REQUEST', 'effectResult.status is invalid');
+    reject('INVALID_REQUEST', 'effectResult.status 가 잘못됐다');
   }
   string(result.receipt, 'effectResult.receipt');
 };
@@ -185,30 +185,30 @@ const validateRequest = (request) => {
   exactKeys(request, [
     'apiVersion', 'contractId', 'phaseId', 'checkpoint', 'state', 'input', 'effectResult',
   ], 'request');
-  if (request.apiVersion !== PHASE_API_VERSION) reject('API_VERSION', 'Unsupported apiVersion');
+  if (request.apiVersion !== PHASE_API_VERSION) reject('API_VERSION', `지원하지 않는 apiVersion 이다: ${request.apiVersion}`);
   if (request.contractId !== ISSUE_START_PHASE_CONTRACT_ID) {
-    reject('CONTRACT_ID', 'Unsupported contractId');
+    reject('CONTRACT_ID', `지원하지 않는 contractId 다: ${request.contractId}`);
   }
-  if (!ISSUE_START_PHASES.includes(request.phaseId)) reject('PHASE_ID', 'Unknown issue-start phase');
+  if (!ISSUE_START_PHASES.includes(request.phaseId)) reject('PHASE_ID', `모르는 issue-start phase 다: ${request.phaseId}`);
   validateState(request.state);
   validateInput(request.input);
   if (request.state.issueWorktree === request.state.baseCheckout) {
-    reject('BASE_CHECKOUT_TARGET', 'issue worktree must not be the base checkout');
+    reject('BASE_CHECKOUT_TARGET', '이슈 워크트리가 기준 체크아웃이면 안 된다');
   }
   validatePaths(request.state, request.input);
   validateEffectResult(request.effectResult);
   const expected = ISSUE_START_PHASES[request.state.completedPhases.length];
   if (request.phaseId !== expected) {
-    reject('PHASE_SEQUENCE', `Expected ${expected ?? 'no further phase'}, received ${request.phaseId}`);
+    reject('PHASE_SEQUENCE', `${expected ? `다음 단계는 ${expected} 다` : '남은 단계가 없다'}. 받은 값: ${request.phaseId}`);
   }
   exactKeys(request.checkpoint, ['id', 'owner', 'attempt'], 'checkpoint');
   const checkpointId = `${request.phaseId}:${request.state.completedPhases.length}`;
-  if (request.checkpoint.id !== checkpointId) reject('STALE_CHECKPOINT', `Expected ${checkpointId}`);
+  if (request.checkpoint.id !== checkpointId) reject('STALE_CHECKPOINT', `checkpoint.id 는 ${checkpointId} 여야 한다: ${request.checkpoint.id}`);
   if (request.checkpoint.owner !== 'issue-start') {
-    reject('CHECKPOINT_OWNER', 'checkpoint.owner must be issue-start');
+    reject('CHECKPOINT_OWNER', `checkpoint.owner 는 issue-start 여야 한다: ${request.checkpoint.owner}`);
   }
   if (!Number.isSafeInteger(request.checkpoint.attempt) || request.checkpoint.attempt < 1) {
-    reject('INVALID_REQUEST', 'checkpoint.attempt must be a positive safe integer');
+    reject('INVALID_REQUEST', 'checkpoint.attempt 는 1 이상의 정수여야 한다');
   }
   return request;
 };
@@ -458,7 +458,7 @@ const executeTransition = (request, scriptPath) => {
     return { exitCode: 3, envelope: held(request, 'EFFECT_APPROVAL_OR_EXECUTION_REQUIRED', effect) };
   }
   if (request.effectResult.approvalId !== effect.approvalId) {
-    reject('EFFECT_HANDSHAKE', 'effectResult.approvalId does not match the proposed effect');
+    reject('EFFECT_HANDSHAKE', 'effectResult.approvalId 가 제안한 effect 와 맞지 않는다');
   }
   if (request.effectResult.status !== 'succeeded') {
     return { exitCode: 3, envelope: held(request, 'EFFECT_RECONCILIATION_REQUIRED') };
@@ -472,14 +472,14 @@ export function runIssueStartPhase(argv, scriptPath) {
       reject('PHASE_USAGE', 'phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다');
     }
     const requestPath = argv[1];
-    if (!path.isAbsolute(requestPath)) reject('REQUEST_PATH_ABSOLUTE', 'request path must be absolute');
+    if (!path.isAbsolute(requestPath)) reject('REQUEST_PATH_ABSOLUTE', `--request 는 절대 경로여야 한다: ${requestPath}`);
     const request = validateRequest(parseCanonicalJson(readFileSync(requestPath)));
     const result = executeTransition(request, path.resolve(scriptPath));
     process.stdout.write(canonicalJsonBytes(result.envelope));
     return result.exitCode;
   } catch (error) {
     const code = typeof error?.code === 'string' ? error.code : 'INTERNAL_ERROR';
-    const message = error instanceof Error ? error.message : 'Unknown phase error';
+    const message = error instanceof Error ? error.message : '알 수 없는 phase 오류';
     process.stderr.write(`✗ ${code}: ${message}\n`);
     return error instanceof RequestError || code !== 'INTERNAL_ERROR' ? 2 : 1;
   }

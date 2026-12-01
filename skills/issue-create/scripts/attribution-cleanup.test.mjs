@@ -167,14 +167,14 @@ test('GraphQL 리뷰 응답의 PR 항목에 number·reviews 가 없으면 스택
     '다음 페이지가 있는 PR 의 reviews null': '{"number":3,"more":true,"reviews":null}\n',
     'number 누락': '{"more":false,"reviews":[]}\n',
     'number 0': '{"number":0,"more":false,"reviews":[]}\n',
-  }, /^✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: [^\n]*\n$/);
+  }, /^✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없다: [^\n]*\n$/);
 });
 
 test('GraphQL 리뷰 응답 줄이 객체가 아니면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다', (t) => {
   assertMalformedStops(t, {
     '빈 배열': '[]\n',
     null: 'null\n',
-  }, /^✗ gh api graphql --paginate 응답이 예상한 객체 모양이 아닙니다: [^\n]*\n$/);
+  }, /^✗ gh api graphql --paginate 응답이 예상한 객체 모양이 아니다: [^\n]*\n$/);
 });
 
 test('id 가 없거나 잘못된 리뷰는 attribution 줄이 있어도 건너뛰고 사유를 알리며 그 리뷰로는 쓰지 않는다', (t) => {
@@ -187,9 +187,9 @@ test('id 가 없거나 잘못된 리뷰는 attribution 줄이 있어도 건너�
   const r = run('--repo', 'o/r', '--apply');
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.stderr, [
-    '! review 건너뜀: id(없음)가 올바르지 않아 수정할 경로를 만들 수 없습니다 https://github.com/o/r/pull/2#pullrequestreview-a',
-    '! review 건너뜀: id(없음)가 올바르지 않아 수정할 경로를 만들 수 없습니다 https://github.com/o/r/pull/2#pullrequestreview-b',
-    '! review 건너뜀: id({"toString":null})가 올바르지 않아 수정할 경로를 만들 수 없습니다 https://github.com/o/r/pull/2#pullrequestreview-c',
+    '! review 건너뜀: id(없음)가 올바르지 않아 수정할 경로를 만들 수 없다 https://github.com/o/r/pull/2#pullrequestreview-a',
+    '! review 건너뜀: id(없음)가 올바르지 않아 수정할 경로를 만들 수 없다 https://github.com/o/r/pull/2#pullrequestreview-b',
+    '! review 건너뜀: id({"toString":null})가 올바르지 않아 수정할 경로를 만들 수 없다 https://github.com/o/r/pull/2#pullrequestreview-c',
     '',
   ].join('\n'));
   assert.doesNotMatch(r.stdout, /^review /m);

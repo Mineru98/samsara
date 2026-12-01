@@ -169,9 +169,12 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | 완료 | stdout | `✓ <내용>` | 0 |
 | 기계가 읽는 값 | stdout | `KEY=VALUE` 줄 또는 JSON. 접두어를 붙이지 않는다 | 명령별 계약 |
 
+- 예외: herdr-orch `*.sh` 7개(`end-tab`·`handle`·`merge-launch`·`start-finish`·`start-tab`·`watch`·`watch-tab`)와 issue-watch `watchdog.sh` 의 `--help`·`-h` 는 인자 없음과 같이 stderr 에 사용법을 내고 exit 2 다. #356 완료 기준 3 이 이 동작을 정했다. 사용법 머리말 `사용법:` 과 herdr 호출 0회는 그대로 따른다.
 - 사용법 머리말은 `사용법:` 이다. `Usage:` 와 `ERROR:` 접두어는 쓰지 않는다.
 - 원인 문장에는 받은 값을 그대로 보여 준다. 값이 없으면 `undefined` 가 아니라 무엇이 필요한지와 가능한 값을 쓴다(예: `상태가 필요하다 (가능: open|plan|in-process|review|close)`).
 - 예외: 설정 파일(`~/.issue/settings.json`, 저장소 `.issue/settings.json`) 검증 메시지는 받은 값을 보이지 않는다. 잘못된 타입의 값 안에 credential 이 섞일 수 있어 키 경로와 기대 타입만 쓴다(`worktree: 객체여야 한다`). 허용값 목록이 있는 문자열 필드는 오타를 찾도록 값을 보인다(`"jria" 는 허용되지 않는다`)(#355).
 - Node 의 원문 오류(`ENOENT`, JSON 파싱 오류, 스택)를 그대로 내지 않는다. 어느 입력이 왜 안 되는지 한 줄로 바꿔 쓴다.
-- 문장은 해라체로 끝낸다(`…이 필요하다`, `…하지 않았다`). 한 메시지 안에서 해라체와 합니다체를 섞지 않는다. 이전부터 합니다체로 쓰던 issue-merge 안내 문구는 그 문구를 고칠 때 해라체로 맞춘다.
+- 문장은 해라체로 끝낸다(`…이 필요하다`, `…하지 않았다`). 한 메시지 안에서 해라체와 합니다체를 섞지 않는다.
+- 해라체 적용 범위(#356 QA cycle 2): 모든 스킬 스크립트(`skills/*/scripts/` 의 `*.mjs`·`*.sh`·`*.py`·`*.ps1`)와 `tools/shared/*.mjs` 의 사용자 문구는 합니다체가 0곳이다. 남기는 합니다체 문구는 없다. 집계는 테스트·주석을 빼고 문자열 리터럴 안에서 `니다`(`아니다` 제외)·`세요`·`니까` 로 끝나는 말을 센다(`.issue/356/evidence/qa2-repro.mjs` V06⑤). 오케스트레이터에게 보내는 watchdog 프롬프트도 같은 규칙을 따른다.
+- 예외: `issue-merge deps --facts <파일>` 이 그 파일을 읽지 못하거나 JSON 이 아니면 exit 1 이다(`✗ --facts 파일이 없다: <파일> (ENOENT)`, `✗ --facts 파일이 JSON 이 아니다: <파일>`). exit 2 는 의존 그래프 판정(순환·missing·조회 실패)에만 쓴다. Node 원문 대신 원인과 오류 코드만 괄호로 보인다.
 - phase API(`phase --request`)도 같은 접두어를 쓴다: `✗ <CODE>: <원인>`. `CODE` 는 기계가 읽는 값이라 영어 그대로 두고 원인은 한국어로 쓴다.

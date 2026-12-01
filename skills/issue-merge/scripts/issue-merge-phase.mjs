@@ -72,32 +72,32 @@ const parseRequest = (requestPath) => {
   const request = parseCanonicalJson(readFileSync(requestPath));
   exactKeys(request, REQUEST_KEYS, 'request');
   exactKeys(request.checkpoint, CHECKPOINT_KEYS, 'request.checkpoint');
-  if (request.apiVersion !== PHASE_API_VERSION) throw new TypeError('Unsupported apiVersion');
-  if (request.contractId !== REQUEST_CONTRACT_ID) throw new TypeError('Unsupported contractId');
-  if (!PHASE_IDS.includes(request.phaseId)) throw new TypeError('Unknown issue-merge phaseId');
+  if (request.apiVersion !== PHASE_API_VERSION) throw new TypeError(`지원하지 않는 apiVersion 이다: ${request.apiVersion}`);
+  if (request.contractId !== REQUEST_CONTRACT_ID) throw new TypeError(`지원하지 않는 contractId 다: ${request.contractId}`);
+  if (!PHASE_IDS.includes(request.phaseId)) throw new TypeError(`모르는 issue-merge phaseId 다: ${request.phaseId}`);
   if (typeof request.checkpoint.id !== 'string' || request.checkpoint.id.length === 0) {
-    throw new TypeError('checkpoint.id must be a non-empty string');
+    throw new TypeError('checkpoint.id 는 빈 문자열이 아니어야 한다');
   }
   if (!Number.isSafeInteger(request.checkpoint.attempt) || request.checkpoint.attempt < 1) {
-    throw new TypeError('checkpoint.attempt must be a positive safe integer');
+    throw new TypeError('checkpoint.attempt 는 1 이상의 정수여야 한다');
   }
   if (request.data === null || typeof request.data !== 'object' || Array.isArray(request.data)) {
-    throw new TypeError('data must be an object');
+    throw new TypeError('data 는 객체여야 한다');
   }
   for (const key of Object.keys(request.data)) {
-    if (!DATA_KEYS.has(key)) throw new TypeError(`Unknown data property: ${key}`);
+    if (!DATA_KEYS.has(key)) throw new TypeError(`모르는 data 속성이다: ${key}`);
     const value = request.data[key];
     if (STRING_DATA_KEYS.has(key) && (typeof value !== 'string' || value.length === 0)) {
-      throw new TypeError(`data.${key} must be a non-empty string`);
+      throw new TypeError(`data.${key} 는 빈 문자열이 아니어야 한다`);
     }
     if (BOOLEAN_DATA_KEYS.has(key) && typeof value !== 'boolean') {
-      throw new TypeError(`data.${key} must be boolean`);
+      throw new TypeError(`data.${key} 는 true 나 false 여야 한다`);
     }
     if (INTEGER_DATA_KEYS.has(key) && (!Number.isSafeInteger(value) || value < 0)) {
-      throw new TypeError(`data.${key} must be a non-negative safe integer`);
+      throw new TypeError(`data.${key} 는 0 이상의 정수여야 한다`);
     }
     if (ARRAY_DATA_KEYS.has(key) && !Array.isArray(value)) {
-      throw new TypeError(`data.${key} must be an array`);
+      throw new TypeError(`data.${key} 는 배열이어야 한다`);
     }
   }
   if (request.data.evidence !== undefined) {
@@ -105,7 +105,7 @@ const parseRequest = (requestPath) => {
     if (!Number.isSafeInteger(request.data.evidence.before)
       || !Number.isSafeInteger(request.data.evidence.after)
       || typeof request.data.evidence.report !== 'boolean') {
-      throw new TypeError('data.evidence has invalid field types');
+      throw new TypeError('data.evidence 의 필드 타입이 잘못됐다');
     }
   }
   if (request.data.cleanupAuto !== undefined) {
@@ -113,7 +113,7 @@ const parseRequest = (requestPath) => {
     const { auto, headSha, worktree } = request.data.cleanupAuto;
     if (typeof auto !== 'boolean' || typeof headSha !== 'string' || headSha.length === 0
       || typeof worktree !== 'string' || worktree.length === 0) {
-      throw new TypeError('data.cleanupAuto has invalid field types');
+      throw new TypeError('data.cleanupAuto 의 필드 타입이 잘못됐다');
     }
   }
   if (request.data.pr !== undefined) {
@@ -121,7 +121,7 @@ const parseRequest = (requestPath) => {
     exactKeys(request.data.pr, ['headSha', 'number'], 'data.pr');
     if (!Number.isSafeInteger(request.data.pr.number) || request.data.pr.number < 1
       || typeof request.data.pr.headSha !== 'string' || request.data.pr.headSha.length === 0) {
-      throw new TypeError('data.pr has invalid field types');
+      throw new TypeError('data.pr 의 필드 타입이 잘못됐다');
     }
   }
   return request;
@@ -165,11 +165,11 @@ const hold = (request, holdCode, data = {}, proposedEffect = null, facts = []) =
   held: true,
 });
 const requiredString = (value, label) => {
-  if (typeof value !== 'string' || value.length === 0) throw new TypeError(`${label} is required`);
+  if (typeof value !== 'string' || value.length === 0) throw new TypeError(`${label} 가 필요하다`);
   return value;
 };
 const requiredPositive = (value, label) => {
-  if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${label} must be positive`);
+  if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${label} 는 1 이상의 정수여야 한다: ${value}`);
   return value;
 };
 const pathError = (code, message) => {
@@ -178,7 +178,7 @@ const pathError = (code, message) => {
 const normalizedAbsolutePath = (value, label) => {
   requiredString(value, label);
   if (!path.isAbsolute(value) || path.resolve(value) !== value) {
-    pathError('PATH_NOT_NORMALIZED', `${label} must be a normalized absolute path`);
+    pathError('PATH_NOT_NORMALIZED', `${label} 는 정규화된 절대 경로여야 한다: ${value}`);
   }
   return value;
 };
@@ -200,7 +200,7 @@ const rejectSymlinkAncestors = (target, label) => {
       throw error;
     }
     if (stat.isSymbolicLink()) {
-      pathError('PATH_SYMLINK', `${label} must not contain a symlink ancestor`);
+      pathError('PATH_SYMLINK', `${label} 의 상위 경로에 심볼릭 링크가 있으면 안 된다`);
     }
   }
 };
@@ -208,10 +208,10 @@ const verifiedDirectory = (value, label) => {
   const target = normalizedAbsolutePath(value, label);
   rejectSymlinkAncestors(target, label);
   if (!existsSync(target) || !lstatSync(target).isDirectory()) {
-    pathError('PATH_ROOT_INVALID', `${label} must be an existing directory`);
+    pathError('PATH_ROOT_INVALID', `${label} 는 있는 폴더여야 한다`);
   }
   const real = realpathSync(target);
-  if (real !== target) pathError('PATH_SYMLINK', `${label} must resolve without symlinks`);
+  if (real !== target) pathError('PATH_SYMLINK', `${label} 는 심볼릭 링크 없이 풀려야 한다`);
   return real;
 };
 const registeredWorktrees = (repositoryRoot) => {
@@ -223,14 +223,14 @@ const registeredWorktrees = (repositoryRoot) => {
       { encoding: 'utf8', timeout: 3000 },
     ).trim();
     if (realpathSync(topLevel) !== repositoryRoot) {
-      pathError('REPOSITORY_AUTHORITY_INVALID', 'repositoryRoot must be the git top level');
+      pathError('REPOSITORY_AUTHORITY_INVALID', 'repositoryRoot 는 git 저장소 최상위여야 한다');
     }
     const listed = readWorktreeList(repositoryRoot, ['-z'], { timeout: 3000 });
     if (listed.code !== 0) throw new Error(listed.err);
     output = listed.out;
   } catch (error) {
     if (error instanceof TypeError) throw error;
-    pathError('REPOSITORY_AUTHORITY_INVALID', 'repositoryRoot must expose its git worktree registry');
+    pathError('REPOSITORY_AUTHORITY_INVALID', 'repositoryRoot 에서 git 워크트리 목록을 읽을 수 있어야 한다');
   }
   return output.split('\0\0').filter(Boolean).map((record) => {
     const fields = record.split('\0');
@@ -246,19 +246,19 @@ const verifiedCleanupTarget = (data, { allowRemoved = false } = {}) => {
   const registeredWorktree = normalizedAbsolutePath(data.registeredWorktree, 'registeredWorktree');
   const worktree = normalizedAbsolutePath(data.worktree, 'worktree');
   if (worktree !== registeredWorktree) {
-    pathError('WORKTREE_AUTHORITY_MISMATCH', 'worktree must equal registeredWorktree');
+    pathError('WORKTREE_AUTHORITY_MISMATCH', 'worktree 와 registeredWorktree 가 같아야 한다');
   }
   if (!isWithin(worktreeRoot, worktree) || worktree === worktreeRoot) {
-    pathError('PATH_OUTSIDE_ROOT', 'worktree must be a child of worktreeRoot');
+    pathError('PATH_OUTSIDE_ROOT', 'worktree 는 worktreeRoot 아래여야 한다');
   }
   rejectSymlinkAncestors(worktree, 'worktree');
   const worktreeExists = existsSync(worktree);
   if (!worktreeExists && !allowRemoved) {
-    pathError('PATH_ROOT_INVALID', 'worktree must be an existing directory');
+    pathError('PATH_ROOT_INVALID', 'worktree 는 있는 폴더여야 한다');
   }
   const verifiedWorktree = worktreeExists ? verifiedDirectory(worktree, 'worktree') : worktree;
   if (verifiedWorktree === repositoryRoot) {
-    pathError('WORKTREE_AUTHORITY_MISMATCH', 'cleanup must not target repositoryRoot');
+    pathError('WORKTREE_AUTHORITY_MISMATCH', 'cleanup 대상이 repositoryRoot 이면 안 된다');
   }
   const expectedBranch = `refs/heads/${requiredString(data.branch, 'branch')}`;
   if (worktreeExists) {
@@ -266,7 +266,7 @@ const verifiedCleanupTarget = (data, { allowRemoved = false } = {}) => {
       entry.worktree === verifiedWorktree && entry.branch === expectedBranch
     ));
     if (!registered) {
-      pathError('WORKTREE_NOT_REGISTERED', 'worktree and branch must match the git worktree registry');
+      pathError('WORKTREE_NOT_REGISTERED', 'worktree 와 branch 가 git 워크트리 목록과 맞아야 한다');
     }
   }
   return {

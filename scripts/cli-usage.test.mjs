@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /*
  * 이슈 #356. docs/architecture/0.4.0/19-error-code-map.md 의 "CLI 출력 규칙"을 진입점마다 실행해 확인한다.
@@ -84,8 +84,13 @@ test('상태 인자가 없거나 틀리면 undefined 대신 가능한 값을 알
   for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {
     const missing = run('node', [`skills/${skill}/scripts/${skill}.mjs`, 'status', '7']);
     assert.equal(missing.status, 2, skill);
-    assert.match(missing.stderr, /상태가 필요하다 \(가능: open\|plan\|in-process\|review\|close\)/, skill);
+    assert.match(missing.stderr, /^✗ 상태 전환 실패: 상태가 필요하다 \(가능: open\|plan\|in-process\|review\|close\)\n\n사용법:/, skill);
     assert.doesNotMatch(missing.stderr + missing.stdout, /undefined/, skill);
+  }
+  for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {
+    const bad = run('node', [`skills/${skill}/scripts/${skill}.mjs`, 'status', 'abc', 'open']);
+    assert.equal(bad.status, 2, skill);
+    assert.match(bad.stderr, /^✗ 상태 전환 실패: 이슈 번호가 아니다: abc\n\n사용법:/, skill);
   }
   const wrong = run('node', ['skills/issue-merge/scripts/issue-merge.mjs', 'status', '7', 'bogus']);
   assert.match(wrong.stderr, /모르는 상태: bogus \(가능: /);
@@ -156,4 +161,132 @@ test('issue-review record 는 없는 커밋·없는 입력·깨진 JSON 을 원�
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /--input 파일이 JSON 이 아니다/);
   assert.doesNotMatch(missing.stderr + bad.stderr, /ENOENT|Unexpected token/);
+});
+
+const MAINTENANCE_SCRIPTS = ['platform-table', 'verify-distribution', 'build-shared-modules', 'build-phase-capability-bundle', 'benchmark-worktree', 'probe-worktrunk'];
+
+/** child_process 호출을 SPAWN_LOG 에 한 줄씩 남기는 --import 훅. 짧게 떴다 사라지는 자식도 놓치지 않는다. */
+const SPAWN_HOOK = `import cp from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+for (const name of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) {
+  const original = cp[name];
+  cp[name] = function (...args) {
+    appendFileSync(process.env.SPAWN_LOG, \`\${name} \${args[0]}\\n\`);
+    return original.apply(this, args);
+  };
+}
+syncBuiltinESMExports();
+`;
+
+/** 자기 프로세스 그룹에서 돌리고 끝나면 그룹째 정리한다. 잘못 고쳐 무거운 작업이 시작돼도 손자 프로세스가 남지 않는다. */
+function runGroup(args, { cwd = repo, env, hook } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, hook ? ['--import', pathToFileURL(hook).href, ...args] : args,
+      { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, 15_000);
+    child.on('exit', (status, signal) => {
+      clearTimeout(timer);
+      try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+      resolve({ status, signal, stdout, stderr });
+    });
+  });
+}
+
+test('scripts/ 유지보수 CLI 는 --help·-h 를 무작업 stdout·exit 0 으로, 모르는 옵션을 원인·사용법·exit 2 로 낸다', async (t) => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-scripts-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const hookDir = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-hook-'));
+  t.after(() => rmSync(hookDir, { recursive: true, force: true }));
+  const hook = path.join(hookDir, 'spawn-log.mjs');
+  const spawnLog = path.join(hookDir, 'spawn.log');
+  writeFileSync(hook, SPAWN_HOOK);
+  const env = { ...process.env, HOME: tmp, TMPDIR: tmp, SPAWN_LOG: spawnLog };
+  const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: repo, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+  const mtimes = () => tracked.map((f) => { try { return statSync(path.join(repo, f)).mtimeMs; } catch { return -1; } }).join(',');
+  const status = () => spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: repo, encoding: 'utf8' }).stdout;
+  const before = mtimes();
+  const statusBefore = status();
+  for (const name of MAINTENANCE_SCRIPTS) {
+    const script = `scripts/${name}.mjs`;
+    for (const flag of ['--help', '-h']) {
+      writeFileSync(spawnLog, '');
+      const r = await runGroup([script, flag], { env, hook });
+      assert.equal(r.status, 0, `${script} ${flag}: ${r.signal ?? ''} ${r.stderr}`);
+      assert.match(r.stdout, /^사용법: node scripts\//, `${script} ${flag}`);
+      assert.equal(r.stderr, '', `${script} ${flag}`);
+      assert.equal(readFileSync(spawnLog, 'utf8'), '', `${script} ${flag} 는 자식 프로세스를 띄우지 않는다`);
+    }
+    writeFileSync(spawnLog, '');
+    const bogus = await runGroup([script, '--bogus-opt'], { env, hook });
+    assert.equal(bogus.status, 2, `${script} --bogus-opt: ${bogus.signal ?? ''} ${bogus.stderr}`);
+    assert.match(bogus.stderr, /^✗ 알 수 없는 옵션: --bogus-opt\n\n사용법:/, script);
+    assert.equal(bogus.stdout, '', script);
+    assert.equal(readFileSync(spawnLog, 'utf8'), '', `${script} --bogus-opt 는 자식 프로세스를 띄우지 않는다`);
+  }
+  assert.equal(mtimes(), before, '추적 파일을 다시 쓰지 않는다');
+  assert.equal(status(), statusBefore, '저장소에 새 파일이나 변경을 남기지 않는다');
+  assert.deepEqual(readdirSync(tmp), [], 'TMPDIR 에 남긴 것이 없다');
+});
+
+test('저장소 밖 platform-table 과 없는 wt 를 받은 probe-worktrunk 는 스택 없이 한 줄로 알린다', async (t) => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-outside-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const env = { ...process.env, HOME: tmp, TMPDIR: tmp, GIT_CEILING_DIRECTORIES: tmp };
+  const outside = await runGroup([path.join(repo, 'scripts/platform-table.mjs'), '--check'], { cwd: tmp, env });
+  assert.equal(outside.status, 1, outside.stderr);
+  assert.equal(outside.stderr, `✗ git 저장소 안에서 실행해야 한다: ${realpathSync(tmp)}\n`);
+  const bare = path.join(tmp, 'bare');
+  spawnSync('git', ['init', '-q', bare]);
+  const noReadme = await runGroup([path.join(repo, 'scripts/platform-table.mjs'), '--check'], { cwd: bare, env });
+  assert.equal(noReadme.status, 1, noReadme.stderr);
+  assert.equal(noReadme.stderr, `✗ README.md 가 없다: ${path.join(realpathSync(bare), 'README.md')}\n`);
+  rmSync(bare, { recursive: true, force: true });
+  const probe = await runGroup(['scripts/probe-worktrunk.mjs', '--wt', path.join(tmp, 'nope', 'wt')], { env });
+  assert.equal(probe.status, 1, probe.stderr);
+  assert.equal(probe.stderr, `✗ wt 실행 파일이 없다: ${path.join(tmp, 'nope', 'wt')}\n`);
+  assert.deepEqual(readdirSync(tmp), [], 'TMPDIR 에 남긴 것이 없다');
+});
+
+test('phase 요청 오류는 코드는 영어 그대로, 원인은 받은 값을 담은 한국어로 낸다', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-phase-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const checkpoint = { attempt: 1, id: 'cp1' };
+  const cases = [
+    ['issue-merge', { apiVersion: 'issue-phase/v1', checkpoint, contractId: 'bogus-contract', data: {}, phaseId: 'issue-merge.inventory' }, /지원하지 않는 contractId 다: bogus-contract/],
+    ['issue-merge', { apiVersion: 'issue-phase/v1', checkpoint, contractId: 'issue-merge-phase-api-v1', data: { bogusField: 1 }, phaseId: 'issue-merge.inventory' }, /모르는 data 속성이다: bogusField/],
+    ['issue-start', { apiVersion: 'issue-phase/v1', checkpoint, contractId: 'bogus-contract', input: {}, phaseId: 'issue-start.fetch' }, /의 키는 정확히 .* 여야 한다/],
+    ['issue-end', { apiVersion: 'issue-phase/v1', contractId: 'issue-end-phase-api-v1' }, /request 의 키는 정확히 apiVersion, checkpoint, contractId, input, phaseId 여야 한다/],
+  ];
+  for (const [i, [skill, body, reason]] of cases.entries()) {
+    const file = path.join(dir, `${i}.json`);
+    writeFileSync(file, JSON.stringify(body));
+    const r = spawnSync('node', [`skills/${skill}/scripts/${skill}.mjs`, 'phase', '--request', file], { cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: dir } });
+    assert.equal(r.status, 2, `${skill} ${i}: ${r.stderr}`);
+    assert.match(r.stderr, /^✗ [A-Z_]+: /, `${skill} ${i}`);
+    assert.match(r.stderr, reason, `${skill} ${i}`);
+    assert.doesNotMatch(r.stderr, /\b(Unsupported|Unknown|must|exactly)\b/, `${skill} ${i}`);
+  }
+});
+
+test('capture 는 모르는 옵션·값 없는 옵션·앞선 --box 없는 --box-label 을 사용법과 exit 2 로 알린다', (t) => {
+  const { run } = sandbox(t);
+  for (const [args, reason] of [
+    [['--url', 'http://x', '--out', 'a.webp', '--bogus', 'y'], /알 수 없는 옵션: --bogus/],
+    [['--url', 'http://x', '--out'], /--out 에 값이 필요하다/],
+    [['--box-label', 'x', '--url', 'http://x', '--out', 'a.webp'], /--box-label 은 --box 또는 --box-rect 뒤에 와야 한다/],
+    [['--box', '--full', '--url', 'http://x', '--out', 'a.webp'], /--box 에 값이 필요하다/],
+    [['--url', 'http://x', '--out', 'a.webp', '--box-rect'], /--box-rect 에 값이 필요하다/],
+    [['--box', 'main', '--box-label', '--url', 'http://x', '--out', 'a.webp'], /--box-label 에 값이 필요하다/],
+    [['--box-rect', '-5,0,10,10', '--box', '-x', '--url', 'http://x', '--out', 'a.webp'], /--box 에 값이 필요하다/],
+  ]) {
+    const r = run('node', ['tools/shared/capture.mjs', ...args]);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.match(r.stderr, new RegExp(`^✗ ${reason.source}\\n\\n사용법:`), args.join(' '));
+    assert.equal(r.stdout, '', args.join(' '));
+  }
 });

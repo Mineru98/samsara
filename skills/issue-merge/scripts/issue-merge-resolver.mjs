@@ -72,7 +72,7 @@ export function detectRunners(env = process.env) {
 /** 허용되지 않는 값은 경고하고 미설정으로 본다. 설치 상태와 질문으로 다시 정한다. */
 function configuredRunner() {
   const { value, error } = resolveSettingOrInvalid('merge.resolverRunner', { root: findRepoRoot() });
-  if (error) console.error(`! ${error.message} — 설정이 없는 것으로 보고 설치 상태로 정합니다.`);
+  if (error) console.error(`! ${error.message} — 설정이 없는 것으로 보고 설치 상태로 정한다.`);
   return value ?? null;
 }
 
@@ -86,7 +86,7 @@ export function chooseRunner(env = process.env) {
   const configured = configuredRunner();
 
   if (!available.length) {
-    return { runner: null, installed, configured, error: 'codex 와 claude 가 모두 설치돼 있지 않습니다.' };
+    return { runner: null, installed, configured, error: 'codex 와 claude 가 모두 설치돼 있지 않다.' };
   }
   if (configured && installed[configured]) {
     return { runner: configured, source: 'settings', installed, configured };
@@ -95,7 +95,7 @@ export function chooseRunner(env = process.env) {
     const runner = available[0];
     return {
       runner, source: 'fallback', installed, configured,
-      warning: `설정된 ${configured} 가 설치돼 있지 않아 ${runner} 로 진행합니다.`,
+      warning: `설정된 ${configured} 가 설치돼 있지 않아 ${runner} 로 진행한다.`,
     };
   }
   if (available.length === 1) {
@@ -140,7 +140,7 @@ function codexCatalog() {
   try {
     return JSON.parse(r.out);
   } catch {
-    throw new Error('codex debug models 출력이 JSON 이 아닙니다.');
+    throw new Error('codex debug models 출력이 JSON 이 아니다.');
   }
 }
 
@@ -151,7 +151,7 @@ export function resolveLadder(runner) {
   const catalog = runner === 'codex' ? codexCatalog() : null;
   return ladder.map(({ family, effort }, i) => {
     const model = runner === 'codex' ? latestCodexModel(catalog, family) : family;
-    if (!model) throw new Error(`codex 카탈로그에 ${family} 계열 모델이 없습니다.`);
+    if (!model) throw new Error(`codex 카탈로그에 ${family} 계열 모델이 없다.`);
     return { step: i + 1, family, model, effort };
   });
 }
@@ -166,11 +166,11 @@ export function resolverInstructions() {
     path.join(os.homedir(), '.codex', 'agents', `${RESOLVER_AGENT}.toml`),
   ];
   const file = candidates.find((f) => existsSync(f));
-  if (!file) throw new Error(`${RESOLVER_AGENT} 지침을 찾지 못했습니다: ${candidates.join(', ')}`);
+  if (!file) throw new Error(`${RESOLVER_AGENT} 지침을 찾지 못했다: ${candidates.join(', ')}`);
   const text = readFileSync(file, 'utf8');
   if (file.endsWith('.toml')) {
     const body = text.match(/developer_instructions\s*=\s*"""\n?([\s\S]*?)"""/);
-    if (!body) throw new Error(`${file} 에 developer_instructions 가 없습니다.`);
+    if (!body) throw new Error(`${file} 에 developer_instructions 가 없다.`);
     return body[1].trim();
   }
   return text.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
@@ -217,8 +217,17 @@ function runnerOrExit(explicit) {
   const choice = chooseRunner();
   if (choice.warning) console.error(`! ${choice.warning}`);
   if (choice.runner) return choice.runner;
-  print({ ...choice, error: choice.error ?? '실행 계열이 정해지지 않았습니다. resolver runner --set <codex|claude> 로 정하세요.' }, 2);
+  print({ ...choice, error: choice.error ?? '실행 계열이 정해지지 않았다. resolver runner --set <codex|claude> 로 정한다.' }, 2);
   return null;
+}
+
+const RESOLVER_USAGE = `사용법: node issue-merge.mjs resolver runner [--set codex|claude]
+       node issue-merge.mjs resolver ladder [--runner codex|claude]
+       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]`;
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${RESOLVER_USAGE}`);
+  process.exit(2);
 }
 
 export function cmdResolver(args) {
@@ -235,12 +244,12 @@ export function cmdResolver(args) {
     }
     if (action === 'run') {
       for (const key of ['worktree', 'step', 'prompt-file', 'out']) {
-        if (!args[key]) print({ error: `--${key} 가 필요합니다.` }, 1);
+        if (!args[key]) usageError(`resolver run 에 --${key} 가 필요하다`);
       }
       const runner = runnerOrExit(args.runner);
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
-      if (!step) print({ error: `${runner} 사다리는 1~${steps.length} 단계입니다: ${args.step}` }, 1);
+      if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
       const worktree = path.resolve(args.worktree);
       const out = path.resolve(args.out);
       const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
@@ -260,7 +269,7 @@ export function cmdResolver(args) {
         merging: git(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], { cwd: worktree }).code === 0,
       });
       const before = state();
-      if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했습니다: ${before.head.err}` }, 2);
+      if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
       const after = state();
@@ -273,13 +282,13 @@ export function cmdResolver(args) {
         mergeLost: mergeLost || undefined,
         headBefore: headChanged || mergeLost ? before.head.out : undefined,
         error: headChanged || mergeLost
-          ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}습니다. 해소 실패로 세고 `
-            + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 까세요.`
+          ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
+            + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
           : undefined,
         stderr: r.code === 0 ? undefined : r.err.slice(-2000),
       }, ok ? 0 : 3);
     }
-    print({ error: 'Usage: resolver <runner [--set codex|claude] | ladder [--runner <r>] | run --worktree <p> --step <n> --prompt-file <f> --out <f> [--runner <r>] [--dry-run]>' }, 1);
+    usageError(action ? `알 수 없는 resolver 명령: ${action}` : 'resolver 명령이 필요하다 (runner|ladder|run)');
   } catch (e) {
     print({ error: e.message }, 2);
   }

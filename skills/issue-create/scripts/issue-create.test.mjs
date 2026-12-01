@@ -51,7 +51,7 @@ test('mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 �
 test('mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다', (t) => {
   const r = modeIn(t, fixture(t), { user: { issue: { createMode: 'issue_first' } } });
   assert.match(r.out, /MODE=issue-first\nMODE_SOURCE=invalid\nINVALID_MODE=1/);
-  assert.match(r.err, /SETTINGS_INVALID.*issue\.createMode.*issue-first 로 동작합니다/);
+  assert.match(r.err, /SETTINGS_INVALID.*issue\.createMode.*issue-first 로 동작한다/);
 });
 
 test('parseSemver 는 v 접두와 세 자리 숫자만 받는다', () => {

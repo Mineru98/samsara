@@ -100,7 +100,7 @@ test('close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 
   }
 });
 
-test('모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다', () => {
+test('모르는 옵션은 받는 옵션을 알리며 exit 2 로 끝나고 gh 를 부르지 않는다', () => {
   const t = setup();
   try {
     for (const args of [
@@ -109,10 +109,11 @@ test('모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다', () =
       ['close', '--issue', '1', '--bogus'],
       ['cleanup', '--worktree', t.repo, '--bogus', 'x'],
       ['resolve', '--worktree', t.repo, '--continue', '--push', '--bogus'],
+      ['inventory', '--bogus'],
     ]) {
       const r = t.runCli(...args);
-      assert.equal(r.code, 1, args.join(' '));
-      assert.match(r.stderr, /받지 않는 옵션입니다: --(bogus|dry-run)/, args.join(' '));
+      assert.equal(r.code, 2, args.join(' '));
+      assert.match(r.stderr, /받지 않는 옵션이다: --(bogus|dry-run) \(받는 옵션: --/, args.join(' '));
       assert.deepEqual(r.calls, [], args.join(' '));
     }
     // cleanup 이 실행되지 않았으므로 저장소가 그대로 남아 있다.
@@ -165,8 +166,8 @@ test('값 없는 close --integration·ci --set 은 사용법 오류로 끝난다
   try {
     for (const args of [['close', '--issue', '5', '--integration'], ['ci', '--set']]) {
       const r = t.runCli(...args);
-      assert.equal(r.code, 1, args.join(' '));
-      assert.match(r.stderr, new RegExp(`옵션에 값이 없습니다: ${args.at(-1)}`), args.join(' '));
+      assert.equal(r.code, 2, args.join(' '));
+      assert.match(r.stderr, new RegExp(`옵션에 값이 필요하다: ${args.at(-1)}\n\n사용법:`), args.join(' '));
       assert.deepEqual(r.calls, [], args.join(' '));
     }
   } finally {
@@ -187,6 +188,30 @@ test('merge --pr 는 예전처럼 앞의 # 하나를 떼고 번호로 받는다'
     assert.equal(out.merged, true);
     assert.equal(out.pr, 151);
     assert.ok(r.calls.includes(`pr merge 151 --squash --match-head-commit ${head}`));
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('빠지거나 잘못된 필수 인자는 원인 한 줄·사용법·exit 2 이고 아무것도 만들지 않는다', () => {
+  const t = setup();
+  try {
+    for (const args of [
+      ['plan-dir'], ['plan-dir', '5', 'abc'], ['plan-dir', '0'],
+      ['merge'], ['merge', '--pr', 'abc'], ['merge', '--pr', '5', '--head', 'x', '--method', 'bogus'],
+      ['close'], ['close', '--issue', 'abc'], ['close', '--issue', '5', '--integration', 'maybe'],
+      ['preflight'], ['resolve'], ['cleanup'],
+      ['resolver'], ['resolver', 'bogus'], ['resolver', 'run'],
+      ['unblocked'], ['unblocked', 'abc'], ['deps'], ['deps', 'abc'],
+      ['approve'], ['approve', '--operation', 'bogus'], ['approve', '--operation', 'pr-merge'], ['approve', '--operation', 'worktree-cleanup'],
+    ]) {
+      const r = t.runCli(...args);
+      assert.equal(r.code, 2, args.join(' '));
+      assert.match(r.stderr, /^✗ .+\n\n사용법: node issue-merge\.mjs /, args.join(' '));
+      assert.equal(r.stdout, '', args.join(' '));
+      assert.deepEqual(r.calls, [], args.join(' '));
+    }
+    assert.equal(existsSync(path.join(t.repo, '.issue/merge')), false);
   } finally {
     t.cleanup();
   }

@@ -244,7 +244,7 @@ export function findRepoRoot(cwd) {
 }
 
 export function repoRoot(cwd) {
-  return findRepoRoot(cwd) ?? fail('git 저장소가 아닙니다. 저장소 안에서 실행하세요.');
+  return findRepoRoot(cwd) ?? fail('git 저장소가 아니다. 저장소 안에서 실행한다.');
 }
 
 export function currentBranch(cwd) {
@@ -308,8 +308,8 @@ export function detectBase(root, remote = 'origin', explicit, { persist = true }
         recordBaseBranch(root, detected);
       } catch (error) {
         console.error(error.code === 'LOCK_NOT_OWNER'
-          ? `! 기준 브랜치 ${detected} 를 ${projectSettingsPath(root)} 에 기록했지만, 기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었습니다: ${error.message}`
-          : `! 기준 브랜치 ${detected} 를 판별했지만 기록하지 못했습니다. 다음 실행에서 다시 판별합니다: ${error.message}`);
+          ? `! 기준 브랜치 ${detected} 를 ${projectSettingsPath(root)} 에 기록했지만, 기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다: ${error.message}`
+          : `! 기준 브랜치 ${detected} 를 판별했지만 기록하지 못했다. 다음 실행에서 다시 판별한다: ${error.message}`);
       }
     }
     return detected;
@@ -755,7 +755,7 @@ export function inferIssue(branch) {
 export function evidenceKey(args, branch) {
   if (args && Object.hasOwn(args, 'issue')) {
     const n = parseIssueNumber(args.issue);
-    if (!n) fail(`INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ${args.issue ?? '(없음)'}`);
+    if (!n) fail(`INVALID_REQUEST: --issue 는 이슈 번호여야 한다: ${args.issue ?? '(없음)'}`);
     return { key: String(n), issue: String(n) };
   }
   const issue = inferIssue(branch);
@@ -782,7 +782,7 @@ export function issueDir(root, key) {
   if (existsSync(legacy)) {
     if (!legacyWarned) {
       legacyWarned = true;
-      console.error(`! ${LEGACY_WORKSPACE_DIR}/ 는 폐기 예정입니다. \`node issue-start.mjs migrate\` 를 실행하세요.`);
+      console.error(`! ${LEGACY_WORKSPACE_DIR}/ 는 폐기 예정이다. \`node issue-start.mjs migrate\` 를 실행한다.`);
     }
     return legacy;
   }
@@ -957,7 +957,7 @@ export function writeIssueSettings(patch) {
 function adoptLegacySettings() {
   if (existsSync(SETTINGS_PATH) || !existsSync(LEGACY_SETTINGS_PATH)) return;
   if (copySettingsIfAbsent(LEGACY_SETTINGS_PATH, SETTINGS_PATH)) {
-    console.error(`! 기존 설정을 ${SETTINGS_PATH} 로 한 번 옮겼습니다.`);
+    console.error(`! 기존 설정을 ${SETTINGS_PATH} 로 한 번 옮겼다.`);
   }
 }
 
@@ -996,7 +996,7 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
     if (!ensureIgnored) return null;
     ensureIgnoreBlock(checkout);
     if (!isIgnored(checkout, PROJECT_SETTINGS_REL)) {
-      console.error(`! ${PROJECT_SETTINGS_REL} 이 .gitignore 에 걸리지 않아 설정을 기록하지 않습니다.`);
+      console.error(`! ${PROJECT_SETTINGS_REL} 이 .gitignore 에 걸리지 않아 설정을 기록하지 않는다.`);
       return null;
     }
   }
@@ -1078,7 +1078,7 @@ export function setDefaultBaseBranch(branch) {
  */
 export function getWorktreeLayout({ root, override, persist } = {}) {
   const { value, error } = resolveSettingOrInvalid('worktree.layout', { root, override, persist });
-  if (error) console.error(`! ${error.message} — 배치를 다시 정해야 합니다. 이 파일의 값을 고치거나 지웁니다.`);
+  if (error) console.error(`! ${error.message} — 배치를 다시 정해야 한다. 이 파일의 값을 고치거나 지운다.`);
   return value ?? null;
 }
 
@@ -1149,8 +1149,8 @@ function isEvidenceImage(dir, rel) {
  */
 export function mirrorEvidence({ root, key, issue, push = false, base: explicitBase, extraFiles = [], secretCheck }) {
   const files = [...new Set([...listEvidence(root, key), ...extraFiles])];
-  if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
-  if (push && typeof secretCheck !== 'function') fail('증거 미러 push 에는 secret 검사(secretCheck)가 필요합니다.');
+  if (files.length === 0) fail(`증거 파일이 없다: ${evidenceRel(root, key)}`);
+  if (push && typeof secretCheck !== 'function') fail('증거 미러 push 에는 secret 검사(secretCheck)가 필요하다.');
 
   const base = detectBase(root, 'origin', explicitBase);
   const tmp = path.join(os.tmpdir(), `issue-mirror-${key}-${process.pid}`);
@@ -1335,7 +1335,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
   const target = mainCheckout(root);
   if (!target) {
     result.skipped = 'no-main-checkout';
-    result.reason = '주 체크아웃을 찾지 못했습니다.';
+    result.reason = '주 체크아웃을 찾지 못했다.';
     return result;
   }
   result.path = target;
@@ -1344,7 +1344,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
   result.branch = branch;
   if (branch !== base) {
     result.skipped = 'other-branch';
-    result.reason = `주 체크아웃이 ${branch ?? '이름 없는 상태'} 에 있어 ${base} 를 받아오지 않았습니다.`;
+    result.reason = `주 체크아웃이 ${branch ?? '이름 없는 상태'} 에 있어 ${base} 를 받아오지 않았다.`;
     return result;
   }
 
@@ -1362,7 +1362,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     const unresolvable = blocking.filter((p) => !p.resolvable);
     if (unresolvable.length) {
       result.skipped = 'dirty';
-      result.reason = '주 체크아웃에 저장하지 않은 변경이 있습니다.';
+      result.reason = '주 체크아웃에 저장하지 않은 변경이 있다.';
       result.dirtyPaths = unresolvable.map((p) => p.path);
       return result;
     }

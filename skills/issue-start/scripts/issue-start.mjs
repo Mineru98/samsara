@@ -170,15 +170,15 @@ export function readyFact(issue, tracker) {
   for (const n of preds) {
     const pred = tracker.issueView(n);
     if (!pred) {
-      console.error(`! 선행 이슈 #${n} 조회 실패로 ready 판정을 생략합니다.`);
+      console.error(`! 선행 이슈 #${n} 조회 실패로 ready 판정을 생략한다.`);
       return { readyChecked: false };
     }
     if (isPullRequestUrl(pred.url)) {
-      console.error(`! 선행 #${n} 은 이슈가 아닌 PR 번호입니다. merge·닫힘과 무관하게 끝난 선행으로 보지 않습니다.`);
+      console.error(`! 선행 #${n} 은 이슈가 아닌 PR 번호다. merge·닫힘과 무관하게 끝난 선행으로 보지 않는다.`);
       return { readyChecked: true, ready: false };
     }
     if (!isIssueDone(pred)) {
-      console.error(`! 선행 이슈 #${n} 이 아직 끝나지 않았습니다.`);
+      console.error(`! 선행 이슈 #${n} 이 아직 끝나지 않았다.`);
       return { readyChecked: true, ready: false };
     }
   }
@@ -207,7 +207,7 @@ function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessor
       process.exit(2);
     }
   }
-  if (!issue) fail(`이슈 ${tracker.displayKey(number)} 를 읽지 못했습니다. 번호와 트래커 설정을 확인하세요.`);
+  if (!issue) fail(`이슈 ${tracker.displayKey(number)} 를 읽지 못했다. 번호와 트래커 설정을 확인한다.`);
 
   const dir = issueDir(root, number);
   const imagesDir = path.join(dir, 'images');
@@ -316,12 +316,12 @@ function checkBasePaths(root, remote, base, number) {
   const recorded = readProjectSettings(root).git;
 
   console.error([
-    `✗ 기준 브랜치 ${ref} 에 이슈 #${number} 의 영향 경로가 없습니다. 워크트리를 만들지 않았습니다.`,
+    `✗ 기준 브랜치 ${ref} 에 이슈 #${number} 의 영향 경로가 없다. 워크트리를 만들지 않았다.`,
     ...missing.map((p) => `    - ${p}`),
     recorded?.baseBranch === base
       ? `  기준 출처: ${projectSettingsPath(root)} git.baseBranch (기록 시각 ${recorded.detectedAt ?? '알 수 없음'})`
       : null,
-    `  위 경로는 ${remote}/${candidate} 에는 있습니다.`,
+    `  위 경로는 ${remote}/${candidate} 에는 있다.`,
     '  기준 고정: base --set <branch> / 이번만: --base <branch> / 이 기준이 맞으면: --allow-missing-paths',
   ].filter(Boolean).join('\n'));
   console.log(`BASE_PATHS_MISSING=${missing.join(',')}`);
@@ -411,11 +411,11 @@ function cmdWorktree(number, root, opts) {
 
   if (opts.path) {
     if (layout && wtPath !== resolveWorktreePath(root, number, opts.slug, layout)) {
-      console.error(`! 설정(layout=${layout})과 다른 경로를 강제합니다: ${wtPath}`);
+      console.error(`! 설정(layout=${layout})과 다른 경로를 강제한다: ${wtPath}`);
     }
   } else if (!layout) {
     // 배치 방식이 아직 정해지지 않았다. 스킬이 사용자에게 1회 물어 고정해야 한다.
-    console.error('✗ 워크트리 배치 방식이 결정되지 않았습니다.');
+    console.error('✗ 워크트리 배치 방식이 결정되지 않았다.');
     console.log('WORKTREE_LAYOUT_UNSET=1');
     console.log(`WORKTREE_LAYOUT_CHOICES=${WORKTREE_LAYOUTS.join(',')}`);
     process.exit(2);
@@ -442,11 +442,11 @@ function cmdWorktree(number, root, opts) {
     : null;
   const notIgnored = (probe = `${pathInRepository}/`) => fail(
     childrenPath
-      ? `children 배치인데 ${probe} 가 무시되지 않습니다.\n`
-        + '  .gitignore 의 .issue 블록을 확인하세요. 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.'
-      : `저장소 안 워크트리인데 ${pathInRepository}/ 가 무시되지 않습니다.\n`
-        + `  저장소 안이면 ${WORKSPACE_DIR}/worktrees/<이름> 경로를 쓰고 .gitignore 의 .issue 블록을 확인하세요.`
-        + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적합니다.',
+      ? `children 배치인데 ${probe} 가 무시되지 않는다.\n`
+        + '  .gitignore 의 .issue 블록을 확인한다. 이대로 두면 부모 저장소가 워크트리 전체를 추적한다.'
+      : `저장소 안 워크트리인데 ${pathInRepository}/ 가 무시되지 않는다.\n`
+        + `  저장소 안이면 ${WORKSPACE_DIR}/worktrees/<이름> 경로를 쓰고 .gitignore 의 .issue 블록을 확인한다.`
+        + ' 이대로 두면 부모 저장소가 워크트리 전체를 추적한다.',
   );
   // 기본 children 위치가 링크를 통해 다른 위치로 바뀌면 Git 이 원래 경로를 무시하지 않는다.
   if (childrenPath && childrenPath !== pathInRepository) notIgnored(`${childrenPath}/.git`);
@@ -534,13 +534,13 @@ function chooseProvider(root) {
   const selection = selectProvider({ mode });
   if (mode === 'native') return selection;
   if (selection.status === 'held') {
-    console.error(`✗ git.provider=${mode} 인데 Worktrunk 를 쓸 수 없습니다(${selection.errorCode}): ${selection.reason}`);
-    console.error('  워크트리를 만들지 않았습니다. Worktrunk 를 설치·갱신하거나, 실행 전 native 대체를 허용하려면 git.provider 를 auto 로 둡니다.');
+    console.error(`✗ git.provider=${mode} 인데 Worktrunk 를 쓸 수 없다(${selection.errorCode}): ${selection.reason}`);
+    console.error('  워크트리를 만들지 않았다. Worktrunk 를 설치·갱신하거나, 실행 전 native 대체를 허용하려면 git.provider 를 auto 로 둔다.');
     console.log(`PROVIDER_HOLD=${selection.errorCode}`);
     process.exit(8);
   }
   if (selection.fellBack) {
-    console.error(`! git.provider=auto: Worktrunk 를 쓸 수 없어 native 로 실행합니다(${selection.errorCode}): ${selection.reason}`);
+    console.error(`! git.provider=auto: Worktrunk 를 쓸 수 없어 native 로 실행한다(${selection.errorCode}): ${selection.reason}`);
   }
   console.log(`PROVIDER=${selection.provider}`);
   return selection;
@@ -662,8 +662,8 @@ function createWorktree(root, number, opts, {
     if (operation) journalSafely(() => finishWorktreeOperation(root, operation, result), operation);
     if (result.errorCode === 'PATH_EXISTS') pathTaken();
     if (result.recoveryRequired) {
-      console.error(`! ${result.provider} 실행이 일부 상태를 남겼을 수 있습니다. 다른 Provider 로 다시 시도하지 않았습니다.`);
-      console.error('  다시 실행하면 재조정이 실제 Git 상태를 분류합니다(RECOVERY_HOLD · exit 7).');
+      console.error(`! ${result.provider} 실행이 일부 상태를 남겼을 수 있다. 다른 Provider 로 다시 시도하지 않았다.`);
+      console.error('  다시 실행하면 재조정이 실제 Git 상태를 분류한다(RECOVERY_HOLD · exit 7).');
     }
     fail(result.detail);
   }
@@ -885,12 +885,12 @@ async function runEnvironmentSetup(worktree, number) {
   }
   if (record.resources.port) console.log(`ENVIRONMENT_PORT=${record.resources.port}`);
   if (record.status !== 'completed') {
-    console.error(`✗ 환경 준비가 실패했습니다(${record.errorCode}). before 증거 수집과 구현을 시작하지 않습니다.`);
+    console.error(`✗ 환경 준비가 실패했다(${record.errorCode}). before 증거 수집과 구현을 시작하지 않는다.`);
     if (record.errorCode === 'HOOK_NOT_APPROVED') {
       console.error(`  hook 을 확인한 뒤 승인하려면: issue-start.mjs environment ${number} --approve-hook <종류[:이름]>`);
     }
     for (const entry of record.cache.filter((c) => c.outcome === 'denied')) {
-      console.error(`  잘못 승인한 cache 라면 철회합니다: issue-start.mjs environment ${number} --revoke-cache ${entry.path}`);
+      console.error(`  잘못 승인한 cache 라면 철회한다: issue-start.mjs environment ${number} --revoke-cache ${entry.path}`);
     }
     console.log(`ENVIRONMENT_HOLD=${record.errorCode}`);
     process.exit(ENVIRONMENT_HOLD_EXIT);
@@ -909,13 +909,13 @@ async function cmdEnvironment(number, root, opts) {
     ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
     ['--revoke-cache', opts.revokeCache], ['--teardown', opts.teardown], ['--check', opts.check],
   ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
-  if (actions.length > 1) fail(`environment 옵션이 충돌합니다: ${actions.join(', ')} — 한 번에 하나만 씁니다.`);
-  if (opts.timeout !== undefined && opts.approveHook === undefined) fail('environment 옵션이 충돌합니다: --timeout 은 --approve-hook 과 함께만 씁니다.');
+  if (actions.length > 1) usage(2, `environment 옵션이 충돌한다: ${actions.join(', ')} — 한 번에 하나만 쓴다.`);
+  if (opts.timeout !== undefined && opts.approveHook === undefined) usage(2, 'environment 옵션이 충돌한다: --timeout 은 --approve-hook 과 함께만 쓴다.');
   for (const [flag, value] of [
     ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
     ['--revoke-cache', opts.revokeCache], ['--timeout', opts.timeout],
   ]) {
-    if (value !== undefined && (value === '' || value.startsWith('-'))) fail(`environment 옵션 ${flag} 에 값이 없습니다.`);
+    if (value !== undefined && (value === '' || value.startsWith('-'))) usage(2, `environment 옵션 ${flag} 에 값이 없다.`);
   }
   // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
   if ((opts.approveHook || actions.length === 0) && !isLinkedWorktree(root)) {
@@ -954,7 +954,7 @@ async function cmdEnvironment(number, root, opts) {
     const gate = beforeEvidenceGate({ worktree: root, issue: number });
     console.log(`BEFORE_GATE=${gate.ok ? 'ok' : gate.code}`);
     if (!gate.ok) {
-      console.error(`✗ before 증거를 아직 수집할 수 없습니다: ${redact(gate.detail)}`);
+      console.error(`✗ before 증거를 아직 수집할 수 없다: ${redact(gate.detail)}`);
       process.exit(ENVIRONMENT_HOLD_EXIT);
     }
     return null;
@@ -1020,17 +1020,17 @@ function cmdGuard(root, opts) {
   const reasons = [];
   if (gate && !gate.ok) {
     reasons.push(gate.code === 'SETUP_UNKNOWN'
-      ? `환경 준비 상태를 확인할 수 없습니다(SETUP_UNKNOWN: ${redact(gate.detail)}) — environment.json 을 확인하세요.`
-      : `환경 준비가 끝나지 않았습니다(${gate.code}) — 구현 커밋 전에 환경 준비를 마치세요.`);
+      ? `환경 준비 상태를 확인할 수 없다(SETUP_UNKNOWN: ${redact(gate.detail)}) — environment.json 을 확인한다.`
+      : `환경 준비가 끝나지 않았다(${gate.code}) — 구현 커밋 전에 환경 준비를 마친다.`);
   }
   if (closingKeywords.length) {
-    reasons.push(`커밋 메시지에 자동 종료 문구가 있습니다(${closingKeywords.join(', ')}) — 지우고 다시 검사하세요. 이슈는 issue-merge 가 닫습니다.`);
+    reasons.push(`커밋 메시지에 자동 종료 문구가 있다(${closingKeywords.join(', ')}) — 지우고 다시 검사한다. 이슈는 issue-merge 가 닫는다.`);
   }
   if (attribution.length) {
-    reasons.push(`커밋 메시지에 Claude Code attribution 줄이 있습니다(${attribution.map((item) => item.text).join(', ')}) — 지우고 다시 검사하세요.`);
+    reasons.push(`커밋 메시지에 Claude Code attribution 줄이 있다(${attribution.map((item) => item.text).join(', ')}) — 지우고 다시 검사한다.`);
   }
   if (!checks.isLinkedWorktree || !checks.notOnBaseBranch || !checks.branchHasIssueNumber) {
-    reasons.push('무확인 커밋 조건 미충족 — 사용자에게 확인을 받고 진행하세요.');
+    reasons.push('무확인 커밋 조건 미충족 — 사용자에게 확인을 받고 진행한다.');
   }
   const reason = reasons.length ? reasons.join(' / ') : null;
 
@@ -1056,7 +1056,7 @@ function cmdEvidenceInit(number, root) {
 
 function checkReport(number, root) {
   const reportFile = path.join(evidenceDir(root, String(number)), 'comment.md');
-  if (!existsSync(reportFile)) fail(`리포트가 없습니다: ${path.relative(root, reportFile)}`);
+  if (!existsSync(reportFile)) fail(`리포트가 없다: ${path.relative(root, reportFile)}`);
   const repo = gitHost.repoInfo(root);
   return {
     reportFile: path.relative(root, reportFile),
@@ -1077,7 +1077,7 @@ function cmdEvidenceCommit(number, root) {
   const report = checkReport(number, root);
   if (!report.ok) {
     const head = report.needsManualUpload
-      ? 'private 저장소라 이미지를 사람이 올려야 합니다. 아래를 처리한 뒤 다시 실행하세요'
+      ? 'private 저장소라 이미지를 사람이 올려야 한다. 아래를 처리한 뒤 다시 실행한다'
       : '리포트 이미지 검증 실패';
     fail(`${head}:\n- ${report.errors.join('\n- ')}`);
   }
@@ -1085,7 +1085,7 @@ function cmdEvidenceCommit(number, root) {
   if (!docs.ok) console.error(`! Confluence 게시 건너뜀: ${docs.warning}`);
   else if (!docs.skipped) console.log(`✓ Confluence 리포트 게시: ${docs.url}`);
   const files = listEvidence(root, key);
-  if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  if (files.length === 0) fail(`증거 파일이 없다: ${evidenceRel(root, key)}`);
   ensureIgnoreBlock(root);
   const add = stageEvidence(root, key, files);
   if (add.code !== 0) fail(`git add 실패: ${add.err}`);
@@ -1125,7 +1125,7 @@ function cmdBase(root, opts) {
   const branchArg = (flag, value) => {
     const name = String(value ?? '').replace(new RegExp(`^${remote}/`), '');
     if (!name || git(['check-ref-format', '--branch', name], { cwd: root }).code !== 0 || name.startsWith('-')) {
-      fail(`${flag} 에 올바른 브랜치 이름이 필요합니다: ${value ?? '(없음)'}`);
+      fail(`${flag} 에 올바른 브랜치 이름이 필요하다: ${value ?? '(없음)'}`);
     }
     return name;
   };
@@ -1138,10 +1138,10 @@ function cmdBase(root, opts) {
     if (!remoteBranchExists(root, remote, branch)) {
       withLocks([{ scope: 'git-admin' }], () => git(['fetch', remote, branch], { cwd: root }), { cwd: root, operation: 'issue-start base' });
     }
-    if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
+    if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없다.`);
     updateSettingsOnce(projectSettingsPath(root), { git: { baseBranch: branch } }, () => {
       const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });
-      if (!saved) fail(`${projectSettingsPath(root)} 에 기록하지 못했습니다.`);
+      if (!saved) fail(`${projectSettingsPath(root)} 에 기록하지 못했다.`);
     });
   }
 
@@ -1257,12 +1257,11 @@ function main() {
   if (!MODES.has(mode)) usage(2, `알 수 없는 명령: ${mode}`);
 
   if (mode === 'status') {
-    const number = parseIssueNumber(argv[1]);
     const status = argv[2];
     const repoIndex = argv.indexOf('--repo');
     const repo = repoIndex === -1 ? undefined : argv[repoIndex + 1];
-    const result = setTrackerStatus(createTracker(repoRoot(), { repo }), number, status);
-    if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+    const result = setTrackerStatus(createTracker(repoRoot(), { repo }), argv[1], status);
+    if (!result.status) usage(2, `상태 전환 실패: ${result.err}`);
     if (!result.ok) console.log('STATUS_FAILED=1');
     return;
   }

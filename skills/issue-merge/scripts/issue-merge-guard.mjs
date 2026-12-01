@@ -67,39 +67,39 @@ const APPROVALS = {
 const APPROVAL_BY_EFFECT = Object.fromEntries(Object.values(APPROVALS).map((spec) => [spec.effectType, spec]));
 
 const HINT = {
-  MERGE_APPROVAL_REQUIRED: '이 PR 과 head 를 허가하는 승인 레코드가 없습니다. 사용자 승인을 받은 뒤 approve --operation pr-merge --batch-file <MERGE-BATCH 파일> 로 기록하세요.',
-  CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없습니다(만료 12시간 포함). close 는 승인받아 merge 한 PR 의 이슈만 닫습니다. 만료됐으면 통합 검증 결과를 보여 주고 close 를 다시 승인받아 같은 MERGE-BATCH 줄로 approve 합니다.',
-  CLEANUP_APPROVAL_REQUIRED: 'cleanup --dry-run 이 auto 가 아닙니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록하세요.',
-  CLEANUP_RECOVERY_REQUIRED: '이 워크트리의 정리가 중간에 멈춘 기록이 있습니다. recovery 의 분류가 partially-executed 면 같은 --worktree·--branch 에 --recover 를 붙여 브랜치 정리를 이어서 하고, 그 밖이면 reasons 대로 실제 상태를 정리한 뒤 다시 실행하세요.',
-  CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치·HEAD·미커밋 변경·잠금 상태가 바뀌었습니다. 다시 dry-run 하고 승인받으세요.',
-  CLEANUP_TARGET_INVALID: '이 경로는 지울 수 있는 워크트리가 아닙니다. blockers 를 보고하고 경로를 확인하세요. 승인으로 넘길 수 없습니다.',
-  CLEANUP_FORCE_REQUIRED: '승인한 워크트리에 미커밋 변경이나 잠금이 있습니다. 승인한 그대로 버리려면 --force 를 붙여 다시 실행하세요.',
-  CLEANUP_FORCE_UNSUPPORTED: 'Worktrunk Provider 는 미커밋 변경·잠금이 있는 워크트리를 강제로 지우지 않습니다. 변경을 커밋하거나 git.provider 를 native 로 두고 다시 승인받으세요.',
-  CLEANUP_PROVIDER_HOLD: 'git.provider 로 고른 Provider 를 쓸 수 없어 아무것도 지우지 않았습니다. reason 을 보고하세요. Worktrunk 를 설치·갱신하거나 git.provider 를 auto·native 로 둡니다.',
-  STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했습니다. preflight 를 다시 돌리세요.',
-  PREFLIGHT_NOT_CLEAN: '최신 base 와 합치면 충돌합니다. preflight·resolve 로 해소하고 그 PR 승인을 다시 받으세요.',
-  STALE_CHECKS: '승인할 때 있던 check 가 하나 이상 사라졌습니다. 필수 check 정책을 확인하고 다시 승인받으세요.',
-  CONFLICT_PUSH_APPROVAL_REQUIRED: '이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없습니다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로> --critic proceed 로 기록하세요. 해소 내용을 바꿨으면 critic 부터 다시 받습니다.',
-  CI_NOT_SUCCESSFUL: 'CI 가 성공 또는 check 없음(merge.noCi)이 아닙니다. 조회 실패도 여기에 들어갑니다.',
-  CRITIC_BLOCK: 'critic 판정이 proceed 가 아닙니다.',
-  AUTO_CLOSE_TRIGGER_REMAINS: 'merge 하면 GitHub 이 이슈를 닫을 문구나 연결이 있습니다. triggerSources 의 출처(title·body·commits·linked)를 고친 뒤 다시 실행하세요. 커밋 메시지를 고쳤으면 head 가 바뀌므로 다시 승인받습니다.',
-  PR_NOT_OPEN: 'PR 이 merge 되지 않은 채 닫혀 있습니다. merge 하지 않습니다.',
-  MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았습니다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인합니다.',
-  APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았습니다. detail 의 경로가 symlink·다른 사용자 소유면 실제 디렉터리·파일로 되돌린 뒤 다시 승인받으세요. approval.key 가 hex 64자가 아니면 그 키로 검증되는 레코드가 이미 없으니, 그 파일만 지우고 다시 approve 하면 새 키를 만듭니다. 형식이 맞는 키는 지우지 않습니다. 지우면 그 키로 서명한 승인이 모두 무효가 됩니다.',
+  MERGE_APPROVAL_REQUIRED: '이 PR 과 head 를 허가하는 승인 레코드가 없다. 사용자 승인을 받은 뒤 approve --operation pr-merge --batch-file <MERGE-BATCH 파일> 로 기록한다.',
+  CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없다(만료 12시간 포함). close 는 승인받아 merge 한 PR 의 이슈만 닫는다. 만료됐으면 통합 검증 결과를 보여 주고 close 를 다시 승인받아 같은 MERGE-BATCH 줄로 approve 한다.',
+  CLEANUP_APPROVAL_REQUIRED: 'cleanup --dry-run 이 auto 가 아니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록한다.',
+  CLEANUP_RECOVERY_REQUIRED: '이 워크트리의 정리가 중간에 멈춘 기록이 있다. recovery 의 분류가 partially-executed 면 같은 --worktree·--branch 에 --recover 를 붙여 브랜치 정리를 이어서 하고, 그 밖이면 reasons 대로 실제 상태를 정리한 뒤 다시 실행한다.',
+  CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치·HEAD·미커밋 변경·잠금 상태가 바뀌었다. 다시 dry-run 하고 승인받는다.',
+  CLEANUP_TARGET_INVALID: '이 경로는 지울 수 있는 워크트리가 아니다. blockers 를 보고하고 경로를 확인한다. 승인으로 넘길 수 없다.',
+  CLEANUP_FORCE_REQUIRED: '승인한 워크트리에 미커밋 변경이나 잠금이 있다. 승인한 그대로 버리려면 --force 를 붙여 다시 실행한다.',
+  CLEANUP_FORCE_UNSUPPORTED: 'Worktrunk Provider 는 미커밋 변경·잠금이 있는 워크트리를 강제로 지우지 않는다. 변경을 커밋하거나 git.provider 를 native 로 두고 다시 승인받는다.',
+  CLEANUP_PROVIDER_HOLD: 'git.provider 로 고른 Provider 를 쓸 수 없어 아무것도 지우지 않았다. reason 을 보고한다. Worktrunk 를 설치·갱신하거나 git.provider 를 auto·native 로 둔다.',
+  STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했다. preflight 를 다시 돌린다.',
+  PREFLIGHT_NOT_CLEAN: '최신 base 와 합치면 충돌한다. preflight·resolve 로 해소하고 그 PR 승인을 다시 받는다.',
+  STALE_CHECKS: '승인할 때 있던 check 가 하나 이상 사라졌다. 필수 check 정책을 확인하고 다시 승인받는다.',
+  CONFLICT_PUSH_APPROVAL_REQUIRED: '이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로> --critic proceed 로 기록한다. 해소 내용을 바꿨으면 critic 부터 다시 받는다.',
+  CI_NOT_SUCCESSFUL: 'CI 가 성공 또는 check 없음(merge.noCi)이 아니다. 조회 실패도 여기에 들어간다.',
+  CRITIC_BLOCK: 'critic 판정이 proceed 가 아니다.',
+  AUTO_CLOSE_TRIGGER_REMAINS: 'merge 하면 GitHub 이 이슈를 닫을 문구나 연결이 있다. triggerSources 의 출처(title·body·commits·linked)를 고친 뒤 다시 실행한다. 커밋 메시지를 고쳤으면 head 가 바뀌므로 다시 승인받는다.',
+  PR_NOT_OPEN: 'PR 이 merge 되지 않은 채 닫혀 있다. merge 하지 않는다.',
+  MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인한다.',
+  APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았다. detail 의 경로가 symlink·다른 사용자 소유면 실제 디렉터리·파일로 되돌린 뒤 다시 승인받는다. approval.key 가 hex 64자가 아니면 그 키로 검증되는 레코드가 이미 없으니, 그 파일만 지우고 다시 approve 하면 새 키를 만든다. 형식이 맞는 키는 지우지 않는다. 지우면 그 키로 서명한 승인이 모두 무효가 된다.',
   JOURNAL_UNSAFE_PATH: 'samsara·journal 폴더가 symlink 거나 다른 사용자 소유라 Journal 을 쓰지 않았다. 아무것도 실행하지 않았다. detail 의 경로를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다.',
   LOCK_UNSAFE_PATH: 'lock 폴더가 symlink·링크 루프거나 다른 사용자 소유라 lock 을 잡지 않았다. 아무것도 실행하지 않았다. detail 의 경로를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다.',
   LOCK_TIMEOUT: '다른 실행이 같은 lock 을 쥐고 있어 기다리다 멈췄다. 아무것도 실행하지 않았다. issue-start locks 로 소유자를 확인하고 그 실행이 끝난 뒤 다시 실행한다.',
   LOCK_OWNER_UNKNOWN: 'lock 소유자를 확인할 수 없어 회수하지 않았다. 아무것도 실행하지 않았다. detail 의 안내대로 소유 프로세스를 확인한 뒤 다시 실행한다.',
-  STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
-  STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
-  MERGE_RECORD_MISSING: '이 PR 의 merge 를 issue-merge merge 로 하지 않아 Journal 에 merge 기록이 없습니다. 통합 검증 실패를 이번 회차에 묶을 수 없으니 기록하지 않았습니다. 이슈를 닫지 말고 실패를 이슈 코멘트로 남기세요.',
-  INTEGRATION_NOT_VERIFIED: '이번 merge 뒤의 close 기록이 통합 검증 실패입니다. 복구한 뒤 통합 검증을 다시 통과시키고 close --issue <n> --integration passed 로 닫으세요.',
-  JOURNAL_UNREADABLE: 'Journal 에 읽지 못한 기록이 있어 이번 merge 뒤 통합 검증 실패가 있었는지 판정할 수 없습니다. unreadable 의 파일을 확인하고, 통합 검증을 통과했으면 close --issue <n> --integration passed 로 닫으세요.',
-  MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
-  PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
-  REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',
-  REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소 merge 커밋은 여기에 들지 않지만, 그 conflict-push 승인이 만료(12시간)됐거나 다른 clone 에서 기록됐으면 리뷰를 다시 돌려야 합니다. merge 커밋 뒤 critic 요구로 만든 보정 커밋은 코드 변경이라 리뷰를 다시 돌립니다.',
-  REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했습니다. 모르는 리뷰를 통과로 보지 않습니다.',
+  STALE_HEAD: '승인한 head 와 지금 PR head 가 다르다. 새 head 로 다시 검사하고 승인받는다.',
+  STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었다. 새 base 로 다시 검사하고 승인받는다.',
+  MERGE_RECORD_MISSING: '이 PR 의 merge 를 issue-merge merge 로 하지 않아 Journal 에 merge 기록이 없다. 통합 검증 실패를 이번 회차에 묶을 수 없으니 기록하지 않았다. 이슈를 닫지 말고 실패를 이슈 코멘트로 남긴다.',
+  INTEGRATION_NOT_VERIFIED: '이번 merge 뒤의 close 기록이 통합 검증 실패다. 복구한 뒤 통합 검증을 다시 통과시키고 close --issue <n> --integration passed 로 닫는다.',
+  JOURNAL_UNREADABLE: 'Journal 에 읽지 못한 기록이 있어 이번 merge 뒤 통합 검증 실패가 있었는지 판정할 수 없다. unreadable 의 파일을 확인하고, 통합 검증을 통과했으면 close --issue <n> --integration passed 로 닫는다.',
+  MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했다. merge 결과를 확인한 뒤 다시 실행한다.',
+  PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했다. 모르는 상태를 통과로 보지 않는다.',
+  REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받는다.',
+  REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받는다. critic 이 승인한 충돌 해소 merge 커밋은 여기에 들지 않지만, 그 conflict-push 승인이 만료(12시간)됐거나 다른 clone 에서 기록됐으면 리뷰를 다시 돌려야 한다. merge 커밋 뒤 critic 요구로 만든 보정 커밋은 코드 변경이라 리뷰를 다시 돌린다.',
+  REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했다. 모르는 리뷰를 통과로 보지 않는다.',
 };
 
 /** 실행하지 않고 멈춘다. phase 의 held 와 같은 exit 3 이다. */
@@ -456,10 +456,10 @@ function parseBatch(text) {
   for (const line of lines) {
     if (/^MERGE-BATCH integration=\d+\/\d+$/.test(line)) continue;
     const m = BATCH_LINE.exec(line);
-    if (!m) fail(`MERGE-BATCH 줄 형식이 아닙니다: ${line}`);
+    if (!m) fail(`MERGE-BATCH 줄 형식이 아니다: ${line}`);
     items.push({ pr: Number(m[1]), head: m[2], preflight: m[3], ci: m[4], critic: m[5] });
   }
-  if (!items.length) fail('MERGE-BATCH pr= 줄이 없습니다.');
+  if (!items.length) fail('MERGE-BATCH pr= 줄이 없다.');
   return items;
 }
 
@@ -591,12 +591,23 @@ function cleanupTarget(root, args) {
   return { target: { worktree: fs.realpathSync(wt), branch, expectedHeadSha: plan.headSha, expectedStateDigest: stateDigest } };
 }
 
+const APPROVE_USAGE = `사용법: node issue-merge.mjs approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+       node issue-merge.mjs approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+       node issue-merge.mjs approve --operation conflict-push --worktree <path> --critic proceed`;
+
+function approveUsageError(reason) {
+  console.error(`✗ ${reason}\n\n${APPROVE_USAGE}`);
+  process.exit(2);
+}
+
 export function cmdApprove(root, args) {
   const kind = args.operation;
-  if (!APPROVALS[kind]) fail(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 합니다.`);
+  if (!APPROVALS[kind]) {
+    approveUsageError(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 한다: ${kind ?? '(없음)'}`);
+  }
   let checked;
   if (kind === 'pr-merge') {
-    if (!args['batch-file']) fail('--batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요합니다.');
+    if (!args['batch-file']) approveUsageError('approve --operation pr-merge 에 --batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요하다');
     let text;
     try {
       text = fs.readFileSync(args['batch-file'], 'utf8');
@@ -605,7 +616,7 @@ export function cmdApprove(root, args) {
     }
     checked = parseBatch(text).map((item) => ({ pr: item.pr, ...mergeTarget(root, item) }));
   } else {
-    if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
+    if (!args.worktree) approveUsageError(`approve --operation ${kind} 에 --worktree <경로> 가 필요하다`);
     const target = kind === 'conflict-push' ? conflictPushTarget(args) : cleanupTarget(root, args);
     checked = [{ worktree: args.worktree, ...target }];
   }

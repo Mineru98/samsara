@@ -363,7 +363,7 @@ test('detectBase 는 판별한 기준 브랜치를 기록하다 lock 오류가 �
     withLocks([{ scope: 'shared-settings' }], () => console.log(m.detectBase(root)), { cwd: root });`);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'main');
-  assert.match(r.stderr, /기준 브랜치 main 를 판별했지만 기록하지 못했습니다.*LOCK_ORDER_VIOLATION/);
+  assert.match(r.stderr, /기준 브랜치 main 를 판별했지만 기록하지 못했다.*LOCK_ORDER_VIOLATION/);
   assert.equal(fs.existsSync(s.project), false);
 });
 
@@ -385,7 +385,7 @@ test('detectBase 는 기록을 마친 뒤 lock 이 바뀌어 있으면(LOCK_NOT_
   assert.equal(json(s.project).git.baseBranch, 'main');
   assert.ok(r.stderr.includes(`기준 브랜치 main 를 ${s.project} 에 기록했지만`), r.stderr);
   assert.match(r.stderr, /LOCK_NOT_OWNER/);
-  assert.doesNotMatch(r.stderr, /기록하지 못했습니다/);
+  assert.doesNotMatch(r.stderr, /기록하지 못했다/);
 });
 
 test('설정 파일 링크 루프는 원시 ELOOP 대신 SETTINGS_SYMLINK_LOOP 로 멈춘다', { skip: process.platform === 'win32' && '심볼릭 링크 권한 필요' }, (t) => {
@@ -632,7 +632,7 @@ test('docs.type 은 저장소 설정을 먼저 보고, 허용되지 않는 docs.
   assert.deepEqual(publish(), { ok: true, skipped: true, url: null });
   put(s.user, { docs: { type: 'none' } });
   put(s.project, { docs: { type: 'confluence' } });
-  assert.match(publish().warning, /리포트 파일이 없습니다/);
+  assert.match(publish().warning, /리포트 파일이 없다/);
   put(s.project, { docs: { type: 'confluense' } });
   const bad = publish();
   assert.equal(bad.ok, false);
