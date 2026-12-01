@@ -66,7 +66,7 @@ import {
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
-import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
+import { affectedPaths, runCommitCheckCli, scanMirror } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import {
   approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readApprovals, readEnvironment, readProjectHooks,
@@ -1033,10 +1033,9 @@ function cmdEvidenceCommit(number, root) {
 
 function cmdEvidenceMirror(number, root, opts) {
   const key = String(number);
-  console.log(JSON.stringify(
-    mirrorEvidence({ root, key, issue: key, push: Boolean(opts.push), base: opts.base }),
-    null, 2,
-  ));
+  const result = mirrorEvidence({ root, key, issue: key, push: Boolean(opts.push), base: opts.base, secretCheck: scanMirror });
+  console.log(JSON.stringify(result, null, 2));
+  if (result.held) process.exit(3);
 }
 
 function cmdEvidenceUrls(number, root, opts) {
@@ -1286,7 +1285,7 @@ function main() {
     case 'evidence-mirror': cmdEvidenceMirror(number, root, opts); break;
     case 'evidence-urls': cmdEvidenceUrls(number, root, opts); break;
     case 'report-check': cmdReportCheck(number, root); break;
-    case 'branch-push': runBranchPushCli(root); break;
+    case 'branch-push': runBranchPushCli(root, { base: detectBase(root, 'origin', opts.base, { persist: false }) }); break;
     case 'migrate': cmdMigrate(root, opts); break;
     case 'sync-base': cmdSyncBase(root, opts); break;
     case 'base': cmdBase(root, opts); break;
