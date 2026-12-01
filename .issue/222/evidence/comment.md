@@ -40,10 +40,10 @@
 
 선행 차단 테스트(ontology 19·29~31, issue-deps 1~10, issue-unblocked 11~18)는 전후 모두 통과합니다. 원본은 [before](https://github.com/Mineru98/samsara/blob/main/.issue/222/evidence/before/strict-gate-tests.txt), [after](https://github.com/Mineru98/samsara/blob/main/.issue/222/evidence/after/strict-gate-tests.txt) 입니다.
 
-실패 1건은 `context, end guard and merge guard agree on evidence completeness` 입니다. 이 작업 전 main `b5ceba1` 에서도 같게 실패합니다. #213 merge 뒤 `approve` 가 review 없는 PR 을 `REVIEW_MISSING` 으로 거절하는데, 이 테스트 픽스처에는 review 기록이 없습니다. #222 범위 밖이라 고치지 않았습니다.
+실패 1건은 `context, end guard and merge guard agree on evidence completeness` 입니다. 선행 main 회귀이고 `ad4563f` 에서 수정됐습니다. #213 merge(`b5ceba1`) 뒤에 생겼고, 이 작업 전후에 같게 실패했습니다. `ad4563f`(#323 merge)를 포함한 main 에서는 `tools/issue-ontology/ontology.test.mjs` 13건이 모두 통과합니다.
 
 코드 리뷰는 건너뛰었습니다. 사유는 리뷰 대상 파일 0개입니다(ocr preview 에서 문서 2개가 `unsupported_ext` 로 제외됨). 대신 별도 서브에이전트가 문서 수치를 스크립트 출력과 git 기록에 대조했습니다. 그 지적(HOLD 간선을 0으로 센 것, 재미러 회차의 범위, 근거 없는 원인 문장)은 `f162b85` 에서 고쳤습니다.
 
 ## 남은 이슈
 
-- 위 ontology 테스트 실패(#213 이후 main 기준선)는 별도 이슈로 다루는 것이 좋습니다.
+- 없음. 위 ontology 테스트 실패는 선행 main 회귀이고 `ad4563f` 에서 수정됐습니다.
