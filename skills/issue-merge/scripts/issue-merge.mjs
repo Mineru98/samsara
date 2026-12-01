@@ -670,6 +670,7 @@ function continuePush(root, wt, branch) {
 /** gh 출력에서 실패 원인을 갈라낸다. 호출부가 다시 조사하지 않게 한다. */
 function mergeFailureCause(text) {
   const t = text.toLowerCase();
+  if (t.startsWith('timeout_uncertain')) return 'uncertain';
   // gh 의 "Head branch was modified. Review and try..." 는 review 를 포함하므로 approval 보다 먼저 본다.
   if (/head branch was modified|match-head-commit|expected head|head (sha|commit|ref).*(changed|modified|mismatch)/.test(t)) return 'head-changed';
   if (/not mergeable|merge conflict|conflicts? with the base|dirty/.test(t)) return 'conflict';
@@ -681,6 +682,7 @@ function mergeFailureCause(text) {
 
 const MERGE_HINT = {
   'head-changed': '검사한 뒤 PR head 가 바뀌었습니다. merge 하지 않았습니다. 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인을 다시 받으세요. gh pr merge 를 직접 호출하지 마세요.',
+  uncertain: 'gh pr merge 가 시간 안에 응답하지 않아 결과가 불확실합니다. 자동으로 다시 시도하지 않았습니다. gh pr view <번호> 로 merge 여부를 먼저 확인한 뒤 다시 실행하세요.',
   conflict: 'preflight --branch <브랜치> 로 충돌 파일을 확정하고 resolve 로 해소하세요.',
   checks: 'gh pr checks <번호> 로 실패한 체크를 확인하세요. CI 가 실패한 PR 은 merge 하지 않습니다.',
   approval: '리뷰 승인이나 브랜치 보호 규칙을 확인하세요. 스크립트가 우회하지 않습니다.',
@@ -934,7 +936,7 @@ function cmdMerge(args) {
     }
     if (queued) return { status: 'recovery-required', update: { errorCode: 'MERGE_QUEUED', errorSummary: r.out || r.err || null, observedState: base, recoveryAction: 'merge queue 가 끝난 뒤 같은 merge 명령을 다시 실행' }, result: { r, seen, queued } };
     // gh 가 실패했고 PR 이 merge 되지 않은 것을 확인했을 때만 외부 변경 없는 실패다.
-    if (!r.ok && ['open', 'closed'].includes(seen.kind)) return { status: 'failed', update: { errorCode: 'MERGE_FAILED', errorSummary: r.err || r.out, observedState: base }, result: { r, seen, queued } };
+    if (!r.ok && ['open', 'closed'].includes(seen.kind)) return { status: 'failed', update: { errorCode: r.uncertain ? 'MERGE_UNCERTAIN' : 'MERGE_FAILED', errorSummary: r.err || r.out, observedState: base }, result: { r, seen, queued } };
     return { status: 'recovery-required', update: { errorCode: 'MERGE_NOT_OBSERVED', errorSummary: r.err || r.out || null, observedState: base, recoveryAction: '같은 merge 명령을 다시 실행해 원격 상태를 확인' }, result: { r, seen, queued } };
   });
 

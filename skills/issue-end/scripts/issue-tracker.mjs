@@ -150,7 +150,7 @@ export const gitHost = {
     const args = ['pr', 'merge', String(number), `--${method}`];
     if (matchHead) args.push('--match-head-commit', matchHead);
     const r = run('gh', args, runOpts);
-    return { ok: r.code === 0, out: r.out, err: r.err };
+    return { ok: r.code === 0, uncertain: Boolean(r.uncertain), out: r.out, err: r.err };
   },
 
   /**
