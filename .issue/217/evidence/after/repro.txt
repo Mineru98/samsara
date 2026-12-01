@@ -1,30 +1,31 @@
 # setup: worktree 129 killed after branch → signal=SIGKILL status=null
-# setup: live lock issue-901 (pid 2925021), dead-owner lock issue-902 (pid 2925101), scheduler PR #41 recovery-required
+# setup: live lock issue-901 (pid 3302111), waiter on issue-901 (pid 3302126), dead-owner lock issue-902 (pid 3302209), scheduler PR #41 recovery-required
 
 $ issue-start.mjs operations   → exit 0
-중단됨  worktree-create #129  running  20261201T000929505Z-9532ad14
-  브랜치 fix/129-herdr-tab  경로 <tmp>/repo-issue-129  갱신 2026-12-01T00:09:29.550Z
+중단됨  worktree-create #129  running  20261201T001427148Z-0e7a868f
+  브랜치 fix/129-herdr-tab  경로 <tmp>/repo-issue-129  갱신 2026-12-01T00:14:27.178Z
   재조정 partially-executed (action=attach-worktree, retryable=true)
     · 브랜치만 만들어졌고 워크트리는 없다
-  복구: node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T000929505Z-9532ad14 를 붙여 실행한다
+  복구: node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T001427148Z-0e7a868f 를 붙여 실행한다
 
 $ issue-start.mjs doctor --offline   → exit 0
 [ok] node: node 24.22.1
 [ok] git: git version 2.43.0
 [ok] repository: <tmp>/repo/.git
 [warn] journal: 끝나지 않은 작업 1개, 읽지 못한 파일 0개
-[warn] locks: lock 파일 3개
+[warn] locks: lock 파일 4개
 [ok] worktrees: 워크트리 1개
 [ok] queue: scheduler 1개
 [ok] agents: herdr agent 1개
 [skipped] tracker: --offline
 
-✗ RECOVERY_REQUIRED  중단된 작업: worktree-create #129 (running) — partially-executed  (20261201T000929505Z-9532ad14)
-    조치: node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T000929505Z-9532ad14 를 붙여 실행한다
-! LOCK_STALE  소유자가 끝난 lock: issue 129 (issue-129.lock) — pid 2924825 @ spark-dbf4, issue-start worktree
+✗ RECOVERY_REQUIRED  중단된 작업: worktree-create #129 (running) — partially-executed  (20261201T001427148Z-0e7a868f)
+    조치: node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T001427148Z-0e7a868f 를 붙여 실행한다
+! LOCK_STALE  소유자가 끝난 lock: issue 129 (issue-129.lock) — pid 3302008 @ spark-dbf4, issue-start worktree
     조치: 다음에 같은 lock 을 잡는 명령이 자동으로 회수한다. 지우지 않아도 된다
-· LOCK_HELD  사용 중인 lock: issue 901 (issue-901.lock) — pid 2925021 @ spark-dbf4, repro holder
-! LOCK_STALE  소유자가 끝난 lock: issue 902 (issue-902.lock) — pid 2925101 @ spark-dbf4, repro dead owner
+· LOCK_HELD  사용 중인 lock: issue 901 (issue-901.lock) — pid 3302111 @ spark-dbf4, repro holder
+· LOCK_WAITING  lock 대기 기록: issue 901 (issue-901.lock.2991b234-9f75-4a04-9781-a4cb47981371.tmp) — pid 3302126 @ spark-dbf4, repro waiter
+! LOCK_STALE  소유자가 끝난 lock: issue 902 (issue-902.lock) — pid 3302209 @ spark-dbf4, repro dead owner
     조치: 다음에 같은 lock 을 잡는 명령이 자동으로 회수한다. 지우지 않아도 된다
 ✗ RECOVERY_REQUIRED  scheduler PR #41 (#140) 이 복구 대기다
     조치: node <checkout>/skills/issue-merge/scripts/issue-merge.mjs schedule --base main 로 원격 상태와 재조정한다
@@ -32,9 +33,10 @@ $ issue-start.mjs doctor --offline   → exit 0
 결과: 조치가 필요한 문제 있음
 
 $ issue-start.mjs locks   → exit 0
-회수 가능  issue 129 (issue-129.lock)  lock  pid 2924825 @ spark-dbf4  0초 전  issue-start worktree
-살아 있음  issue 901 (issue-901.lock)  lock  pid 2925021 @ spark-dbf4  0초 전  repro holder
-회수 가능  issue 902 (issue-902.lock)  lock  pid 2925101 @ spark-dbf4  1시간 전  repro dead owner
+회수 가능  issue 129 (issue-129.lock)  lock  pid 3302008 @ spark-dbf4  0초 전  issue-start worktree
+살아 있음  issue 901 (issue-901.lock)  lock  pid 3302111 @ spark-dbf4  0초 전  repro holder
+대기 중  issue 901 (issue-901.lock.2991b234-9f75-4a04-9781-a4cb47981371.tmp)  pending  pid 3302126 @ spark-dbf4  0초 전  repro waiter
+회수 가능  issue 902 (issue-902.lock)  lock  pid 3302209 @ spark-dbf4  1시간 전  repro dead owner
 
 $ issue-start.mjs worktrees   → exit 0
 (main)  main  clean  <tmp>/repo
@@ -52,14 +54,14 @@ $ issue-start.mjs operations --json   → exit 0
   "command": "operations",
   "operations": [
     {
-      "operationId": "20261201T000929505Z-9532ad14",
+      "operationId": "20261201T001427148Z-0e7a868f",
       "operationType": "worktree-create",
       "issueId": 129,
       "branch": "fix/129-herdr-tab",
       "worktreePath": "<tmp>/repo-issue-129",
       "status": "running",
-      "startedAt": "2026-12-01T00:09:29.505Z",
-      "updatedAt": "2026-12-01T00:09:29.550Z",
+      "startedAt": "2026-12-01T00:14:27.148Z",
+      "updatedAt": "2026-12-01T00:14:27.178Z",
       "errorCode": null,
       "active": false,
       "recovery": {
@@ -72,7 +74,7 @@ $ issue-start.mjs operations --json   → exit 0
         ],
         "observed": {
           "branchExists": true,
-          "branchHead": "c4f5b92a5ae052df782f65359a122a7e7e1c74e1",
+          "branchHead": "73f38deadcb1ff09e5bc3649b64c286a7ccd668b",
           "worktreeRegistered": false,
           "worktreeBranch": null,
           "headSha": null,
@@ -80,10 +82,10 @@ $ issue-start.mjs operations --json   → exit 0
           "pathExists": false,
           "dirty": null,
           "pendingMetadata": null,
-          "observedAt": "2026-12-01T00:09:30.229Z"
+          "observedAt": "2026-12-01T00:14:27.831Z"
         }
       },
-      "suggestedAction": "node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T000929505Z-9532ad14 를 붙여 실행한다"
+      "suggestedAction": "node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T001427148Z-0e7a868f 를 붙여 실행한다"
     }
   ],
   "unreadable": []
@@ -118,7 +120,7 @@ $ issue-start.mjs doctor --offline --json   → exit 0
     {
       "name": "locks",
       "status": "warn",
-      "detail": "lock 파일 3개"
+      "detail": "lock 파일 4개"
     },
     {
       "name": "worktrees",
@@ -146,10 +148,10 @@ $ issue-start.mjs doctor --offline --json   → exit 0
       "severity": "error",
       "code": "RECOVERY_REQUIRED",
       "message": "중단된 작업: worktree-create #129 (running) — partially-executed",
-      "operationId": "20261201T000929505Z-9532ad14",
+      "operationId": "20261201T001427148Z-0e7a868f",
       "observedState": {
         "branchExists": true,
-        "branchHead": "c4f5b92a5ae052df782f65359a122a7e7e1c74e1",
+        "branchHead": "73f38deadcb1ff09e5bc3649b64c286a7ccd668b",
         "worktreeRegistered": false,
         "worktreeBranch": null,
         "headSha": null,
@@ -157,7 +159,7 @@ $ issue-start.mjs doctor --offline --json   → exit 0
         "pathExists": false,
         "dirty": null,
         "pendingMetadata": null,
-        "observedAt": "2026-12-01T00:09:30.302Z"
+        "observedAt": "2026-12-01T00:14:27.908Z"
       },
       "expectedState": {
         "branch": "fix/129-herdr-tab",
@@ -166,18 +168,18 @@ $ issue-start.mjs doctor --offline --json   → exit 0
       },
       "retryable": true,
       "recoveryRequired": true,
-      "suggestedAction": "node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T000929505Z-9532ad14 를 붙여 실행한다"
+      "suggestedAction": "node <checkout>/skills/issue-start/scripts/issue-start.mjs worktree 129 --branch fix/129-herdr-tab --path <tmp>/repo-issue-129 --dry-run 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면 --dismiss 20261201T001427148Z-0e7a868f 를 붙여 실행한다"
     },
     {
       "severity": "warn",
       "code": "LOCK_STALE",
-      "message": "소유자가 끝난 lock: issue 129 (issue-129.lock) — pid 2924825 @ spark-dbf4, issue-start worktree",
+      "message": "소유자가 끝난 lock: issue 129 (issue-129.lock) — pid 3302008 @ spark-dbf4, issue-start worktree",
       "operationId": null,
       "observedState": {
         "ownerState": "dead",
         "kind": "lock",
         "path": "<tmp>/repo/.git/samsara/locks/issue-129.lock",
-        "ageMs": 768
+        "ageMs": 727
       },
       "expectedState": null,
       "retryable": true,
@@ -187,13 +189,29 @@ $ issue-start.mjs doctor --offline --json   → exit 0
     {
       "severity": "info",
       "code": "LOCK_HELD",
-      "message": "사용 중인 lock: issue 901 (issue-901.lock) — pid 2925021 @ spark-dbf4, repro holder",
+      "message": "사용 중인 lock: issue 901 (issue-901.lock) — pid 3302111 @ spark-dbf4, repro holder",
       "operationId": null,
       "observedState": {
         "ownerState": "alive",
         "kind": "lock",
         "path": "<tmp>/repo/.git/samsara/locks/issue-901.lock",
-        "ageMs": 666
+        "ageMs": 655
+      },
+      "expectedState": null,
+      "retryable": false,
+      "recoveryRequired": false,
+      "suggestedAction": null
+    },
+    {
+      "severity": "info",
+      "code": "LOCK_WAITING",
+      "message": "lock 대기 기록: issue 901 (issue-901.lock.2991b234-9f75-4a04-9781-a4cb47981371.tmp) — pid 3302126 @ spark-dbf4, repro waiter",
+      "operationId": null,
+      "observedState": {
+        "ownerState": "alive",
+        "kind": "pending",
+        "path": "<tmp>/repo/.git/samsara/locks/issue-901.lock.2991b234-9f75-4a04-9781-a4cb47981371.tmp",
+        "ageMs": 615
       },
       "expectedState": null,
       "retryable": false,
@@ -203,13 +221,13 @@ $ issue-start.mjs doctor --offline --json   → exit 0
     {
       "severity": "warn",
       "code": "LOCK_STALE",
-      "message": "소유자가 끝난 lock: issue 902 (issue-902.lock) — pid 2925101 @ spark-dbf4, repro dead owner",
+      "message": "소유자가 끝난 lock: issue 902 (issue-902.lock) — pid 3302209 @ spark-dbf4, repro dead owner",
       "operationId": null,
       "observedState": {
         "ownerState": "dead",
         "kind": "lock",
         "path": "<tmp>/repo/.git/samsara/locks/issue-902.lock",
-        "ageMs": 3600636
+        "ageMs": 3600582
       },
       "expectedState": null,
       "retryable": true,
@@ -244,12 +262,12 @@ $ issue-start.mjs locks --json   → exit 0
       "scope": "issue",
       "id": "129",
       "operation": "issue-start worktree",
-      "pid": 2924825,
+      "pid": 3302008,
       "host": "spark-dbf4",
-      "acquiredAt": "2026-12-01T00:09:29.500Z",
+      "acquiredAt": "2026-12-01T00:14:27.144Z",
       "ownerState": "dead",
       "reclaimable": true,
-      "ageMs": 868
+      "ageMs": 831
     },
     {
       "path": "<tmp>/repo/.git/samsara/locks/issue-901.lock",
@@ -257,12 +275,25 @@ $ issue-start.mjs locks --json   → exit 0
       "scope": "issue",
       "id": "901",
       "operation": "repro holder",
-      "pid": 2925021,
+      "pid": 3302111,
       "host": "spark-dbf4",
-      "acquiredAt": "2026-12-01T00:09:29.602Z",
+      "acquiredAt": "2026-12-01T00:14:27.216Z",
       "ownerState": "alive",
       "reclaimable": false,
-      "ageMs": 766
+      "ageMs": 759
+    },
+    {
+      "path": "<tmp>/repo/.git/samsara/locks/issue-901.lock.2991b234-9f75-4a04-9781-a4cb47981371.tmp",
+      "kind": "pending",
+      "scope": "issue",
+      "id": "901",
+      "operation": "repro waiter",
+      "pid": 3302126,
+      "host": "spark-dbf4",
+      "acquiredAt": "2026-12-01T00:14:27.256Z",
+      "ownerState": "alive",
+      "reclaimable": false,
+      "ageMs": 719
     },
     {
       "path": "<tmp>/repo/.git/samsara/locks/issue-902.lock",
@@ -270,12 +301,12 @@ $ issue-start.mjs locks --json   → exit 0
       "scope": "issue",
       "id": "902",
       "operation": "repro dead owner",
-      "pid": 2925101,
+      "pid": 3302209,
       "host": "spark-dbf4",
-      "acquiredAt": "2026-11-30T23:09:29.632Z",
+      "acquiredAt": "2026-11-30T23:14:27.289Z",
       "ownerState": "dead",
       "reclaimable": true,
-      "ageMs": 3600736
+      "ageMs": 3600686
     }
   ]
 }
@@ -288,7 +319,7 @@ $ issue-start.mjs worktrees --json   → exit 0
     {
       "path": "<tmp>/repo",
       "branch": "main",
-      "head": "c4f5b92a5ae052df782f65359a122a7e7e1c74e1",
+      "head": "73f38deadcb1ff09e5bc3649b64c286a7ccd668b",
       "issueId": null,
       "main": true,
       "prunable": false,
