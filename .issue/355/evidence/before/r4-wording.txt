@@ -1,9 +1,11 @@
 commit 6d80f7a
-#### (1) scheduler 항목에 status·prNumber 가 없을 때 schedule mark 사유
+#### (1) scheduler 항목의 status·prNumber, 파일의 schemaVersion 이 없을 때 schedule mark 사유
 status 없음 → ✗ SCHEDULER_CORRUPT: 항목 101 의 status undefined 는 허용되지 않는다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
-  undefined 표기 1회
+  undefined·null 표기 1회
 prNumber 없음 → ✗ SCHEDULER_CORRUPT: 항목 101 의 prNumber undefined 가 항목 키와 다르다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
-  undefined 표기 1회
+  undefined·null 표기 1회
+schemaVersion 없음 → ✗ SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion undefined: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  undefined·null 표기 1회
 #### (2) 손상 사용자 설정 → doctor --offline 의 settings 줄
 ✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: $W/home/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
 #### (3) 저장소 설정의 provider.github 무시 경고
