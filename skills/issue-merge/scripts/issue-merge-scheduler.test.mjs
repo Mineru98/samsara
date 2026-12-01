@@ -845,20 +845,48 @@ test('#355 저장 파일에 허용되지 않는 status 가 있으면 schedule·m
   }
 });
 
-test('#355 entries 가 없거나 객체가 아니면 schedule 과 overview 가 둘 다 SCHEDULER_UNSUPPORTED_SCHEMA 로 본다', (t) => {
-  for (const bad of [null, 'x']) {
+test('#355 손상 scheduler 파일은 schedule·mark 와 queue·doctor·overview 가 모두 SCHEDULER_CORRUPT 로 보고 저장 파일을 바꾸지 않는다', (t) => {
+  const cases = {
+    'history 없음': (s, k) => { delete s.entries[k].history; },
+    'history null': (s, k) => { s.entries[k].history = null; },
+    'settledOperations 없음': (s, k) => { delete s.entries[k].settledOperations; },
+    'issueId null': (s, k) => { s.entries[k].issueId = null; },
+    'prNumber 문자열': (s, k) => { s.entries[k].prNumber = String(s.entries[k].prNumber); },
+    'retryCount 없음': (s, k) => { delete s.entries[k].retryCount; },
+    'entries 배열': (s) => { s.entries = []; },
+    'entries null': (s) => { s.entries = null; },
+    'entries 문자열': (s) => { s.entries = 'x'; },
+    'baseBranch 가 위치와 다름': (s) => { s.baseBranch = 'other'; },
+    'repositoryId 가 위치와 다름': (s) => { s.repositoryId = '0000000000000000'; },
+  };
+  for (const [name, corrupt] of Object.entries(cases)) {
     const w = readyWorld();
     t.after(w.cleanup);
     const first = w.schedule(['--owned', '1']).json;
     const store = JSON.parse(readFileSync(first.store, 'utf8'));
-    store.entries = bad;
+    const [key] = Object.keys(store.entries);
+    corrupt(store, key);
     writeFileSync(first.store, JSON.stringify(store));
-    const r = w.schedule(['--owned', '1']);
-    assert.equal(r.code, 2, r.stderr);
-    assert.match(r.stderr, /SCHEDULER_UNSUPPORTED_SCHEMA/);
-    assert.doesNotMatch(r.stderr, /TypeError/);
-    const queue = spawnSync('node', [OBSERVE, 'queue', '--json'], { cwd: w.repo, encoding: 'utf8', env: w.env() });
-    assert.equal(queue.status, 0, queue.stderr);
-    assert.deepEqual(JSON.parse(queue.stdout).unreadable.map((u) => u.error), ['SCHEDULER_UNSUPPORTED_SCHEMA']);
+    const before = readFileSync(first.store, 'utf8');
+    for (const r of [w.schedule(['--owned', '1']), w.exec(['schedule', 'mark', '--base', 'main', '--pr', key, '--status', 'resolving'])]) {
+      assert.equal(r.code, 2, `${name}: ${r.stderr}`);
+      assert.match(r.stderr, /SCHEDULER_CORRUPT: /, name);
+      assert.doesNotMatch(r.stderr, /TypeError|\n\s+at /, name);
+    }
+    assert.equal(readFileSync(first.store, 'utf8'), before, `${name}: 저장 파일을 바꾸지 않는다`);
+    const observe = (args) => {
+      const r = spawnSync('node', [OBSERVE, ...args, '--json'], { cwd: w.repo, encoding: 'utf8', env: w.env() });
+      assert.equal(r.status, 0, `${name} ${args[0]}: ${r.stderr}`);
+      return JSON.parse(r.stdout);
+    };
+    assert.deepEqual(observe(['queue']).unreadable.map((u) => u.error), ['SCHEDULER_CORRUPT'], `${name}: queue`);
+    assert.ok(observe(['doctor', '--offline']).findings.some((f) => f.code === 'SCHEDULER_CORRUPT'), `${name}: doctor`);
+    assert.deepEqual(observe(['overview', '1', '--offline']).schedulerUnreadable.map((u) => u.error), ['SCHEDULER_CORRUPT'], `${name}: overview`);
   }
+});
+
+test('#355 공유 판정의 SCHEDULER_STATUSES 는 scheduler 전이표의 상태와 같다', async () => {
+  const { SCHEDULER_STATUSES } = await import('./issue-scheduler-store.mjs');
+  const { TRANSITIONS } = await import('./issue-merge-scheduler.mjs');
+  assert.deepEqual([...SCHEDULER_STATUSES], Object.keys(TRANSITIONS));
 });

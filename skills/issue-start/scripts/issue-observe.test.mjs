@@ -362,7 +362,7 @@ test('각 명령의 --json 출력이 references/observe.md 의 구조와 같다'
   ] } }));
   f.writeSchedule('main', { 5: {
     prNumber: 5, issueId: 129, branch: 'fix/129-herdr-tab', status: 'waiting', claimed: false, verdict: 'HOLD',
-    reasons: ['CI 대기'], holdReason: null, retryCount: 0, lastError: null, history: [{ status: 'waiting', at: '2026-12-01T00:00:00Z' }],
+    reasons: ['CI 대기'], holdReason: null, retryCount: 0, lastError: null, settledOperations: [], history: [{ status: 'waiting', at: '2026-12-01T00:00:00Z' }],
   } });
   writeFileSync(path.join(f.common, 'samsara', 'scheduler', 'broken.json'), '{');
   writeFileSync(path.join(f.common, 'samsara', 'journal', 'zz-broken.json'), '{');
@@ -452,7 +452,7 @@ test('scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 qu
   const f = fixture(t);
   const entry = (prNumber, status, extra = {}) => ({
     prNumber, issueId: prNumber * 10, branch: `fix/${prNumber * 10}-x`, status, claimed: false, verdict: 'MERGE', reasons: [],
-    holdReason: null, retryCount: 0, lastError: null, history: [{ status, at: '2026-12-01T00:00:00Z' }], ...extra,
+    holdReason: null, retryCount: 0, lastError: null, settledOperations: [], history: [{ status, at: '2026-12-01T00:00:00Z' }], ...extra,
   });
   const diagnostic = 'git error: Bearer fake-observe-test-value';
   f.writeSchedule('main', {
@@ -644,14 +644,14 @@ function seedBundle(f) {
     40: {
       prNumber: 40, issueId: 11, branch: 'feat/11-thing', status: 'analyzing', claimed: true, verdict: 'MERGE', reasons: [],
       holdReason: null, retryCount: 0, lastError: null,
-      history: [
+      settledOperations: [], history: [
         { status: 'discovered', at: at(0), reason: null }, { status: 'waiting', at: at(1), reason: 'CI 대기 / 리뷰 대기' },
         { status: 'ready', at: at(5), reason: null }, { status: 'analyzing', at: at(10), reason: null },
       ],
     },
     42: {
       prNumber: 42, issueId: 12, branch: 'feat/12-bundle', status: 'waiting', claimed: false, verdict: 'HOLD', reasons: ['CI 대기'],
-      holdReason: null, retryCount: 0, lastError: null, history: [{ status: 'waiting', at: at(2), reason: 'CI 대기' }],
+      holdReason: null, retryCount: 0, lastError: null, settledOperations: [], history: [{ status: 'waiting', at: at(2), reason: 'CI 대기' }],
     },
   });
   return { wt };
@@ -748,9 +748,9 @@ test('overview 는 손상된 review.json·scheduler 이력에서도 멈추지 �
   const { wt } = seedBundle(f);
   writeFileSync(path.join(wt, '.issue', '12', 'evidence', 'review.json'), JSON.stringify({ status: 'reviewed', reviewedSha: 7, findings: 'x' }));
   f.writeSchedule('main', {
-    42: { prNumber: 42, issueId: 12, status: 'waiting', reasons: [], history: [null, { status: 'waiting', at: '2026-12-01T00:00:00Z', reason: 'CI 대기' }, 3] },
-    43: { prNumber: 43, issueId: 11, status: 'waiting', reasons: [], history: 'broken' },
-    44: { prNumber: 44, issueId: 12, status: 'blocked', reasons: [], history: {} },
+    42: { prNumber: 42, issueId: 12, status: 'waiting', reasons: [], retryCount: 0, settledOperations: [], history: [null, { status: 'waiting', at: '2026-12-01T00:00:00Z', reason: 'CI 대기' }, 3] },
+    43: { prNumber: 43, issueId: 11, status: 'waiting', reasons: [], retryCount: 0, settledOperations: [], history: [7, 'x', { status: 3 }] },
+    44: { prNumber: 44, issueId: 12, status: 'blocked', reasons: [], retryCount: 0, settledOperations: [], history: [] },
     45: null,
   });
   const out = f.json(['overview', '12']);
@@ -840,8 +840,8 @@ test('#355 손상 scheduler 파일만 있으면 queue 가 "기록이 없다"를 
 test('#355 허용값 밖 status 항목은 손상으로 보고하고 나머지 항목과 overview 는 그대로 보여 준다', (t) => {
   const f = fixture(t);
   f.writeSchedule('main', {
-    11: { prNumber: 11, issueId: 129, status: 'bogus', history: [] },
-    12: { prNumber: 12, issueId: 130, status: 'waiting', history: [] },
+    11: { prNumber: 11, issueId: 129, status: 'bogus', retryCount: 0, settledOperations: [], history: [] },
+    12: { prNumber: 12, issueId: 130, status: 'waiting', retryCount: 0, settledOperations: [], history: [] },
   });
   const queue = f.json(['queue']);
   assert.deepEqual(queue.queues[0].entries.map((e) => e.prNumber), [12]);
@@ -850,12 +850,6 @@ test('#355 허용값 밖 status 항목은 손상으로 보고하고 나머지 �
   const overview = f.json(['overview', '129', '--offline']);
   assert.deepEqual(overview.schedulerUnreadable.map((u) => u.error), ['SCHEDULER_CORRUPT']);
   assert.match(f.start(['overview', '129', '--offline']).out, /✗ 읽지 못한 scheduler 파일 .*\(SCHEDULER_CORRUPT\)/);
-});
-
-test('#355 SCHEDULER_STATUSES 는 issue-merge scheduler 의 상태 목록과 같다', async () => {
-  const { SCHEDULER_STATUSES } = await import('./issue-observe.mjs');
-  const scheduler = await import('../../issue-merge/scripts/issue-merge-scheduler.mjs');
-  assert.deepEqual(SCHEDULER_STATUSES, scheduler.SCHEDULER_STATUSES);
 });
 
 test('#355 Journal 디렉터리가 dangling symlink 면 operations·doctor 가 exit 1 이고 코드를 한 번만 적는다', (t) => {

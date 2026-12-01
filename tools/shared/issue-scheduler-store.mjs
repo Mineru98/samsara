@@ -1,0 +1,54 @@
+/**
+ * scheduler 저장 파일(<git common dir>/samsara/scheduler/<base 해시>.json)의 판정 규칙.
+ * 쓰는 쪽(issue-merge schedule·mark·hold·release)과 읽는 쪽(issue-start queue·doctor·overview)이
+ * 같은 파일을 다르게 판정하지 않도록 한 곳에 둔다.
+ */
+import { createHash } from 'node:crypto';
+
+export const SCHEMA_VERSION = 1;
+
+/** issue-merge-scheduler.mjs 의 TRANSITIONS 키와 같다. 테스트가 대조한다. */
+export const SCHEDULER_STATUSES = Object.freeze(['discovered', 'waiting', 'blocked', 'ready', 'analyzing', 'preflight', 'resolving',
+  'reviewing', 'awaiting-approval', 'merging', 'verifying', 'recovery-required', 'completed', 'failed', 'cancelled']);
+
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+export function storeFileName(base) {
+  return `${createHash('sha256').update(base).digest('hex').slice(0, 16)}.json`;
+}
+
+/** 파일 전체를 쓸 수 없으면 { code, detail }, 쓸 수 있으면 null. fileName 은 실제 파일 이름이다. */
+export function storeProblem(store, { fileName, repositoryId }) {
+  if (store?.schemaVersion !== SCHEMA_VERSION) {
+    return { code: 'SCHEDULER_UNSUPPORTED_SCHEMA', detail: `schemaVersion ${JSON.stringify(store?.schemaVersion)}` };
+  }
+  if (!isRecord(store.entries)) return { code: 'SCHEDULER_CORRUPT', detail: 'entries 가 객체가 아니다' };
+  if (typeof store.baseBranch !== 'string' || storeFileName(store.baseBranch) !== fileName || store.repositoryId !== repositoryId) {
+    return { code: 'SCHEDULER_CORRUPT', detail: '다른 저장소·base 의 파일' };
+  }
+  return null;
+}
+
+const positiveInteger = (value) => Number.isInteger(value) && value > 0;
+
+/**
+ * issue-merge scheduler 가 계산·잠금·전개에 쓰는 항목 필드와 그 모양. 하나라도 어긋나면 그 항목은 쓸 수 없다.
+ * 나머지 필드는 읽기 전에 다시 쓰이거나 출력에만 쓰인다.
+ */
+const ENTRY_FIELDS = [
+  ['status', (v) => SCHEDULER_STATUSES.includes(v), '허용된 상태 문자열'],
+  ['prNumber', positiveInteger, '양의 정수'],
+  ['issueId', positiveInteger, '양의 정수'],
+  ['retryCount', (v) => Number.isInteger(v) && v >= 0, '0 이상의 정수'],
+  ['history', Array.isArray, '배열'],
+  ['settledOperations', Array.isArray, '배열'],
+];
+
+/** 항목 하나를 쓸 수 없으면 사유, 쓸 수 있으면 null. 사유가 있는 항목이 하나라도 있으면 파일은 SCHEDULER_CORRUPT 다. */
+export function entryProblem(entry) {
+  if (!isRecord(entry)) return '값이 객체가 아니다';
+  for (const [key, ok, expected] of ENTRY_FIELDS) {
+    if (!ok(entry[key])) return key === 'status' ? `status ${JSON.stringify(entry.status)} 는 허용되지 않는다` : `${key} 가 ${expected}가 아니다`;
+  }
+  return null;
+}

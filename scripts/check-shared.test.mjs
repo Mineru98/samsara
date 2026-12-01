@@ -30,7 +30,7 @@ function check(root) {
 test('현재 사본은 공통 모듈 검사를 통과한다', (t) => {
   const r = check(fixture(t));
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /shared modules: 18 sources, 69 copies match/);
+  assert.match(r.stdout, /shared modules: 19 sources, 71 copies match/);
 });
 
 test('어느 사본이든 처음·가운데·끝 한 바이트만 달라도 drift 로 잡는다', (t) => {

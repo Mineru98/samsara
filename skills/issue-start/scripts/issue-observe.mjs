@@ -23,9 +23,10 @@ import {
   analyzeDependencies, dependencyGraph, git, inferIssue, LEGACY_SETTINGS_PATH, projectSettingsPath, run, SETTINGS_PATH,
 } from './issue-common.mjs';
 import { listOperations, TRANSITIONS } from './issue-journal.mjs';
-import { inspectLocks, readWorktreeList, repoIdentity, worktreeId } from './issue-lock.mjs';
+import { inspectLocks, readWorktreeList, repoIdentity, repositoryId, worktreeId } from './issue-lock.mjs';
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { redact } from './issue-redact.mjs';
+import { entryProblem, storeProblem } from './issue-scheduler-store.mjs';
 import { checkSettings, readSettingsFile } from './issue-settings.mjs';
 import { createTracker, resolveProviderConfig } from './issue-tracker.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
@@ -40,9 +41,6 @@ const LIVE_OWNER = ['alive', 'child-alive'];
 const CLOSED_LABEL = 'status:close';
 const TRACKER_LIMIT = 200;
 const PR_LIMIT = 200;
-/** issue-merge-scheduler.mjs 의 SCHEDULER_STATUSES 와 같다. 스킬은 따로 설치되므로 옮겨 적고 테스트가 대조한다. */
-export const SCHEDULER_STATUSES = ['discovered', 'waiting', 'blocked', 'ready', 'analyzing', 'preflight', 'resolving', 'reviewing',
-  'awaiting-approval', 'merging', 'verifying', 'recovery-required', 'completed', 'failed', 'cancelled'];
 
 /* ------------------------------------------------------------------ 수집 */
 
@@ -147,7 +145,9 @@ export function conflictingAgents(agents, name) {
 
 function collectQueue(ctx) {
   if (ctx.queue) return ctx.queue;
-  const dir = path.join(repoIdentity(ctx.root), 'samsara', 'scheduler');
+  const common = repoIdentity(ctx.root);
+  const dir = path.join(common, 'samsara', 'scheduler');
+  const repoId = repositoryId(common);
   const queues = [];
   const unreadable = [];
   ctx.schedulerHistory = [];
@@ -160,15 +160,14 @@ function collectQueue(ctx) {
       unreadable.push({ file: name, error: 'SCHEDULER_CORRUPT' });
       continue;
     }
-    if (store?.schemaVersion !== 1 || !store.entries || typeof store.entries !== 'object') {
-      unreadable.push({ file: name, error: 'SCHEDULER_UNSUPPORTED_SCHEMA' });
+    const problem = storeProblem(store, { fileName: name, repositoryId: repoId });
+    if (problem) {
+      unreadable.push({ file: name, error: problem.code });
       continue;
     }
-    const valid = Object.values(store.entries)
-      .filter((e) => e && typeof e === 'object' && !Array.isArray(e) && SCHEDULER_STATUSES.includes(e.status));
+    const valid = Object.values(store.entries).filter((e) => !entryProblem(e));
     if (valid.length !== Object.keys(store.entries).length) unreadable.push({ file: name, error: 'SCHEDULER_CORRUPT' });
-    const histories = new Map(valid.map((e) => [e, Array.isArray(e.history)
-      ? e.history.filter((h) => typeof h?.at === 'string' && typeof h.status === 'string') : []]));
+    const histories = new Map(valid.map((e) => [e, e.history.filter((h) => typeof h?.at === 'string' && typeof h.status === 'string')]));
     for (const e of valid) {
       ctx.schedulerHistory.push({ baseBranch: store.baseBranch ?? null, issueId: e.issueId ?? null, status: e.status, history: histories.get(e) });
     }
