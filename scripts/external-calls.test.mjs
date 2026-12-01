@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -120,6 +120,17 @@ test('inventory 는 응답 없는 gh·연결 실패를 인증 없음과 구분�
     else assert.match(r.err, new RegExp(`github 확인 실패\\(${error}\\): 인증 없음이 아니라 조회에 실패`), mode);
     assert.ok(r.ms < 10_000, `${mode}: ${r.ms}ms`);
   }
+  const nogh = mkdtempSync(path.join(tmpdir(), 'samsara-nogh-'));
+  t.after(() => rmSync(nogh, { recursive: true, force: true }));
+  for (const bin of ['node', 'git']) symlinkSync(spawnSync('which', [bin], { encoding: 'utf8' }).stdout.trim(), path.join(nogh, bin));
+  mkdirSync(path.join(nogh, 'home'));
+  spawnSync('git', ['init', '-q', '-b', 'main', path.join(nogh, 'repo')]);
+  const missing = spawnSync(process.execPath, [MERGE, 'inventory'], {
+    cwd: path.join(nogh, 'repo'), env: { ...process.env, HOME: path.join(nogh, 'home'), PATH: nogh }, encoding: 'utf8',
+  });
+  const inv = JSON.parse(missing.stdout);
+  assert.deepEqual([inv.trackerError, inv.ghError], ['NOT_INSTALLED', 'NOT_INSTALLED']);
+  assert.doesNotMatch(missing.stderr, /확인 실패/);
   const ok = JSON.parse(cli(MERGE, ['inventory'], 'emptyarr').out);
   assert.deepEqual([ok.trackerAuth, ok.trackerError, ok.ghError], [true, null, null]);
 });

@@ -21,7 +21,7 @@ excludedCount   자동으로 제외된 수
 excluded        제외 목록 — { path, branch, reason }
 noCi            이 저장소의 CI 유무 설정 — true(CI 없음) / false(CI 있음) / null(미정, 기본값)
 trackerAuth     트래커 확인 성공 여부. ghAuth 는 gh 확인 성공 여부
-trackerError    trackerAuth 가 false 인 이유 — TIMEOUT / QUERY_FAILED / AUTH_FAILED / CONFIG_MISSING, 성공이면 null. ghError 도 같다
+trackerError    trackerAuth 가 false 인 이유 — TIMEOUT / QUERY_FAILED / AUTH_FAILED / NOT_INSTALLED(gh 없음) / CONFIG_MISSING, 성공이면 null. ghError 도 같다
 ```
 
 `trackerError`·`ghError` 가 `TIMEOUT`·`QUERY_FAILED` 면 로그인 문제가 아니다. 로그인을 다시 권하지 말고 네트워크·gh 상태를 확인한 뒤 다시 실행한다.

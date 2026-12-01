@@ -75,12 +75,13 @@ const anyEnabled = (...states) => {
  * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
  */
 /**
- * gh auth status 실패를 원인별로 가른다. null | 'TIMEOUT' | 'QUERY_FAILED' | 'AUTH_FAILED'
+ * gh auth status 실패를 원인별로 가른다. null | 'NOT_INSTALLED' | 'TIMEOUT' | 'QUERY_FAILED' | 'AUTH_FAILED'
  * gh 는 연결이 안 돼도 "token is invalid" 라고 말한다. 그래서 인증 없이도 답하는 rate_limit 을
  * 한 번 더 물어 401·로그인 안내가 확인될 때만 AUTH_FAILED 로 본다. 나머지는 조회 실패다.
  */
 function ghAuthError(r) {
   if (r.code === 0) return null;
+  if (r.missing) return 'NOT_INSTALLED';
   if (r.timedOut || /Timeout trying to log in/i.test(r.err)) return 'TIMEOUT';
   const probe = run('gh', ['api', 'rate_limit']);
   if (probe.timedOut) return 'TIMEOUT';
@@ -89,6 +90,7 @@ function ghAuthError(r) {
 }
 
 const GH_AUTH_HINT = {
+  NOT_INSTALLED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
   AUTH_FAILED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
   TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
   QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',

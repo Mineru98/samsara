@@ -149,7 +149,7 @@ export function run(cmd, args, opts = {}) {
     }
     return { code: 124, out: '', timedOut: true, uncertain: false, err: `TIMEOUT: ${what}` };
   }
-  return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
+  return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim(), missing: r.error?.code === 'ENOENT' };
 }
 
 export function git(args, opts = {}) {
