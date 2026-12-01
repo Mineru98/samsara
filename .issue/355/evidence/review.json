@@ -5,61 +5,77 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "fca7ebcfb78ead17f25e40b2466d52506aac873e",
-  "reviewedSha": "8feca0067989f28d476ae258cc6436ae932ed44e",
+  "reviewedSha": "30fdc2205c18d2adbfee37dc105f1e0f39e71107",
   "coverage": {
     "total_files": 14,
     "reviewed_files": 4,
     "skipped_files": [
       {
         "path": "skills/gh-setup/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 가 '19 sources, 71 copies match' 로 원본과 같음을 확인"
+        "reason": "생성 사본: tools/shared/issue-lock.mjs 를 scripts/build-shared-modules.mjs 로 복사한 파일. sh scripts/check-shared.sh 결과 '19 sources, 71 copies match' 로 원본과 동일 확인"
       },
       {
         "path": "skills/issue-create/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
+        "reason": "생성 사본: tools/shared/issue-lock.mjs 를 scripts/build-shared-modules.mjs 로 복사한 파일. sh scripts/check-shared.sh 결과 '19 sources, 71 copies match' 로 원본과 동일 확인"
       },
       {
         "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "build-phase-capability-bundle.mjs 생성 해시 bundle. --check 가 'capability bundle: 3 copies match' 로 통과"
+        "reason": "생성 해시 bundle: scripts/build-phase-capability-bundle.mjs 산출물. --check 결과 'capability bundle: 3 copies match' 확인"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "생성 사본: tools/shared/issue-lock.mjs 를 scripts/build-shared-modules.mjs 로 복사한 파일. sh scripts/check-shared.sh 결과 '19 sources, 71 copies match' 로 원본과 동일 확인"
       },
       {
         "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 해시 bundle. --check 통과"
+        "reason": "생성 해시 bundle: scripts/build-phase-capability-bundle.mjs 산출물. --check 결과 'capability bundle: 3 copies match' 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "생성 사본: tools/shared/issue-lock.mjs 를 scripts/build-shared-modules.mjs 로 복사한 파일. sh scripts/check-shared.sh 결과 '19 sources, 71 copies match' 로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "생성 사본: tools/shared/issue-lock.mjs 를 scripts/build-shared-modules.mjs 로 복사한 파일. sh scripts/check-shared.sh 결과 '19 sources, 71 copies match' 로 원본과 동일 확인"
       },
       {
         "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 해시 bundle. --check 통과"
+        "reason": "생성 해시 bundle: scripts/build-phase-capability-bundle.mjs 산출물. --check 결과 'capability bundle: 3 copies match' 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "생성 사본: tools/shared/issue-lock.mjs 를 scripts/build-shared-modules.mjs 로 복사한 파일. sh scripts/check-shared.sh 결과 '19 sources, 71 copies match' 로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "생성 사본: tools/shared/issue-lock.mjs 를 scripts/build-shared-modules.mjs 로 복사한 파일. sh scripts/check-shared.sh 결과 '19 sources, 71 copies match' 로 원본과 동일 확인"
       }
     ]
   },
   "findings": [
     {
-      "path": "skills/issue-start/scripts/issue-observe.mjs",
-      "start_line": 353,
-      "end_line": 365,
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 245,
+      "end_line": 245,
       "category": "bug",
       "severity": "medium",
-      "content": "doctor 가 LOCK_UNSAFE_PATH 를 잡으면 ctx.locks=[] 로 두는데, inspectLocks(tools/shared/issue-lock.mjs:222-233)는 'global-user-settings' 를 먼저 검사하다 throw 하므로 그 뒤의 'repository' 범위(issue·worktree·agent lock 이 모두 놓인 저장소 lock 폴더)는 전혀 읽지 않는다. 그래서 ~/.issue 만 루프이고 저장소 lock 폴더는 정상이어도 collectOperations(202행)가 살아 있는 이슈·워크트리·agent lock 을 못 보고 실제로 도는 작업을 모두 RECOVERY_REQUIRED(error)로 잘못 보고하며, 저장소 범위의 LOCK_HELD·LOCK_STALE·LOCK_OWNER_UNKNOWN 진단도 사라진다. observe.md 에 '진행 중인 작업도 RECOVERY_REQUIRED 로 보일 수 있다' 고 적었지만 피할 수 있는 오판이다: inspectLocks 가 범위별로 실패를 모아(또는 doctor 가 범위별로 조회해) 안전한 저장소 범위 lock 은 계속 반영하면 global 범위만 빠지고 진행 중 판정은 맞게 유지된다. 이 경우(루프 HOME + 살아 있는 이슈 lock)를 단언하는 테스트도 없다."
+      "content": "onUnsafe 는 lock 폴더 검사(checkLockDirectory/readdirSync) try 안에서만 걸린다. 폴더 안의 lock 파일 자체가 symlink 이면 readRecord 가 try 밖(245행)에서 LockError('LOCK_UNSAFE_PATH', scope:'symlink') 를 던져 onUnsafe 를 거치지 않는다. 그래서 doctor 는 범위별 진단을 내지 못하고 통째로 중단된다. 실측: repo/.git/samsara/locks/issue-1.lock 을 symlink 로 두고 `issue-start.mjs doctor --offline` 을 돌리면 '✗ LOCK_UNSAFE_PATH: symlink (...)' 한 줄과 exit 1 로 끝나고 checks·다른 범위 lock 이 하나도 나오지 않는다. '안전하지 않은 범위만 진단으로 남기고 나머지는 계속 읽는다'는 이번 변경의 의도와 어긋난다. 이 동작 자체는 이번 변경 전부터 있었다. 다만 폴더 수준은 진단으로 바뀌었고 파일 수준만 남아 동작이 엇갈린다. readRecord 의 LOCK_UNSAFE_PATH 도 onUnsafe 로 넘기고 그 파일만 건너뛰거나, 이 예외를 문서화하고 테스트로 고정해야 한다. 넘기도록 바꾸면 doctor 의 caveat 분기(error.scope === 'repository')가 scope 'symlink' 를 받으므로 문구 분기도 같이 손봐야 한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 47,
+      "end_line": 51,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "collectLocks 는 `ctx.locks ??=` 로 결과를 캐시하므로 onUnsafe 인자는 ctx 에서 처음 부를 때만 효과가 있다. doctor 가 collectOperations·389행 collectLocks(ctx) 보다 먼저 collectLocks(ctx, onUnsafe) 를 불러야만 범위 격리가 성립한다. 순서가 바뀌거나 settingsFindings 등이 앞에서 collectLocks(ctx) 를 부르면 onUnsafe 가 조용히 무시되고 doctor 가 다시 한 줄 exit 1 로 끝난다. 355행 주석이 순서를 설명하지만 계약이 호출 순서에 숨어 있다. 안전하지 않은 범위 목록도 ctx 에 함께 캐시하거나(예: ctx.unsafeLocks), 첫 호출 이후 다른 onUnsafe 가 오면 실패하게 하는 편이 낫다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.test.mjs",
+      "start_line": 245,
+      "end_line": 282,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트 두 개는 global-user-settings 범위(~/.issue 루프)만 다룬다. doctor 에서 repository 범위 lock 폴더가 안전하지 않은 경우(예: <common>/samsara 가 symlink)는 검증하지 않는다. 그 경우 caveat 문구(' — 진행 중인 작업도 중단된 것으로 보일 수 있다')가 붙는지, global 범위 lock 은 계속 읽히는지, doctor 가 한 줄 exit 1 로 끝나지 않는지가 모두 단언되지 않는다. 기존 rejectLink 테스트는 `locks` 명령만 본다."
     }
   ]
 }
