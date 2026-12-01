@@ -246,11 +246,13 @@ test('완료된 워크트리를 재사용할 때는 원본과 달라진 메타�
   assert.equal(readFileSync(path.join(f.wt, '.issue/129/issue.json'), 'utf8'), 'worktree edit');
 });
 
-for (const [kind, prepare, reason] of [
-  ['읽을 수 없는 파일', (file) => { writeFileSync(file, 'secret'); chmodSync(file, 0o000); }, 'EACCES'],
-  ['FIFO 파일', (file) => assert.equal(spawnSync('mkfifo', [file]).status, 0), '일반 파일이 아니다'],
+const asRoot = process.getuid?.() === 0;
+for (const [kind, prepare, reason, skip] of [
+  ['읽을 수 없는 파일', (file) => { writeFileSync(file, 'secret'); chmodSync(file, 0o000); }, 'EACCES', asRoot],
+  ['읽을 수 없는 폴더', (file) => { mkdirSync(file); chmodSync(file, 0o000); }, 'EACCES', asRoot],
+  ['FIFO 파일', (file) => assert.equal(spawnSync('mkfifo', [file]).status, 0), '일반 파일이 아니다', false],
 ]) {
-  test(`메타데이터에 ${kind}이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다`, (t) => {
+  test(`메타데이터에 ${kind}이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다`, { skip: skip && 'root 는 권한 검사를 받지 않는다' }, (t) => {
     const f = fixture(t);
     const file = path.join(f.repo, '.issue/129/blocker');
     prepare(file);
@@ -262,7 +264,8 @@ for (const [kind, prepare, reason] of [
     assert.equal(f.records()[0].status, 'recovery-required');
     assert.equal(f.records()[0].errorCode, 'METADATA_COPY_FAILED');
 
-    rmSync(file, { force: true });
+    chmodSync(file, 0o700);
+    rmSync(file, { recursive: true, force: true });
     const recovered = f.run(['--recover']);
     assert.equal(recovered.code, 0, recovered.err);
     assertCompletedOnce(f);

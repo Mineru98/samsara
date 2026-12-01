@@ -693,32 +693,42 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false }
     }
   };
 
-  const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
-    .filter((entry) => !skip.includes(entry.name))
-    .reduce((count, entry) => {
-      const source = path.join(from, entry.name);
-      const target = path.join(to, entry.name);
-      const existing = present(target);
-      if (entry.isDirectory()) {
-        if (existing && !existing.isDirectory()) return count;
-        if (!existing && !dryRun) mkdirSync(target);
-        return count + fill(source, target);
-      }
-      if (entry.isSymbolicLink()) {
-        if (existing) return count;
-        if (!dryRun) symlinkSync(readlinkSync(source), target);
+  // 읽을 수 없는 폴더는 dryRun 에서 옮기지 못한 것으로 센다. 실제 복사가 그 경로와 함께 보류한다.
+  const fill = (from, to, skip = []) => {
+    let entries;
+    try {
+      entries = readdirSync(from, { withFileTypes: true });
+    } catch (error) {
+      if (dryRun) return 1;
+      throw copyFailure(from, error.code ?? error.message);
+    }
+    return entries
+      .filter((entry) => !skip.includes(entry.name))
+      .reduce((count, entry) => {
+        const source = path.join(from, entry.name);
+        const target = path.join(to, entry.name);
+        const existing = present(target);
+        if (entry.isDirectory()) {
+          if (existing && !existing.isDirectory()) return count;
+          if (!existing && !dryRun) mkdirSync(target);
+          return count + fill(source, target);
+        }
+        if (entry.isSymbolicLink()) {
+          if (existing) return count;
+          if (!dryRun) symlinkSync(readlinkSync(source), target);
+          return count + 1;
+        }
+        if (existing) {
+          const stale = existing.isFile() && entry.isFile() && (dryRun || replace)
+            && (existing.size !== lstatSync(source).size || !sameContent(source, target));
+          if (!stale) return count;
+        }
+        if (dryRun) return count + 1;
+        if (!entry.isFile()) throw copyFailure(source, '일반 파일이 아니다');
+        copyFile(source, target);
         return count + 1;
-      }
-      if (existing) {
-        const stale = existing.isFile() && entry.isFile() && (dryRun || replace)
-          && (existing.size !== lstatSync(source).size || !sameContent(source, target));
-        if (!stale) return count;
-      }
-      if (dryRun) return count + 1;
-      if (!entry.isFile()) throw copyFailure(source, '일반 파일이 아니다');
-      copyFile(source, target);
-      return count + 1;
-    }, 0);
+      }, 0);
+  };
   return fill(src, dest, ['evidence', 'pure-tree']);
 }
 
