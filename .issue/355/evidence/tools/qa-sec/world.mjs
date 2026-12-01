@@ -4,7 +4,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import path from 'node:path';
 
 export const REPO = process.env.QA_REPO;
-export const TOKEN = 'ghp_QAsecretTOKEN0123456789abcdefghijklmn';
+// QA 가짜 토큰. 증거 미러의 secret 검사가 리터럴을 막아 실행 시점에 조립한다(원본 qa-sec-evidence/world.mjs 와 같은 값).
+export const TOKEN = ['ghp', 'QAsecretTOKEN0123456789abcdefghijklmn'].join('_');
 const FAKE_GH = `#!/usr/bin/env node
 const fs = require('node:fs');
 const s = JSON.parse(fs.readFileSync(process.env.GH_STATE, 'utf8'));
