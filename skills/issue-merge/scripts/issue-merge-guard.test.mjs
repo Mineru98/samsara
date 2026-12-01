@@ -644,6 +644,27 @@ test('resolve --continue 로 커밋한 뒤 추적하지 않는 파일이 있어�
   }
 });
 
+test('--continue 로 merge 를 커밋한 뒤 critic 요구로 고친 내용은 merge 커밋을 그대로 두고 보정 커밋으로 push 한다', () => {
+  const w = conflictWorld();
+  try {
+    const committed = w.cli('resolve', '--worktree', w.wt, '--continue');
+    assert.equal(committed.code, 0, committed.stdout + committed.stderr);
+    const merge = w.git(w.wt, 'rev-parse', 'HEAD');
+    writeFileSync(path.join(w.wt, 'a.txt'), 'both sides, revised after critic\n');
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+
+    const pushed = w.cli('resolve', '--worktree', w.wt, '--continue', '--push');
+    assert.equal(pushed.code, 0, pushed.stdout + pushed.stderr);
+    assert.equal(pushed.json.pushed, true);
+    assert.equal(w.git(w.wt, 'rev-parse', 'HEAD^'), merge, 'merge 커밋은 그대로이고 그 위에 새 커밋이 생긴다');
+    assert.equal(w.git(w.wt, 'log', '-1', '--format=%s'), 'fix(merge): critic 지적에 따라 충돌 해소 보정');
+    assert.equal(w.git(w.wt, 'show', 'HEAD:a.txt'), 'both sides, revised after critic');
+    assert.equal(w.remoteHead(), w.git(w.wt, 'rev-parse', 'HEAD'));
+  } finally {
+    w.done();
+  }
+});
+
 test('resolve push 승인 뒤 해소 내용이 바뀌거나 critic 이 proceed 가 아니면 push 하지 않는다', () => {
   const w = conflictWorld();
   try {

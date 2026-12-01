@@ -341,6 +341,7 @@ node <skill>/scripts/issue-merge.mjs resolve --worktree <경로> --continue --pu
 `--push` 는 승인 레코드가 있어야 실행된다. 레코드는 워크트리·브랜치·HEAD·진행 중인 merge 의 상대 커밋·추적 파일의 해소 내용(`git diff HEAD`)에 묶인다.
 위 표에서 묻지 않고 push 하는 경우는 critic PASS 를, 승인받는 경우는 그 승인을 `approve` 로 기록한다. critic 이 `proceed` 가 아니면 `approve` 가 기록하지 않는다.
 한쪽 경로 결정은 `approve` **전에** 적용한다. 기록한 뒤 해소 내용이 한 글자라도 바뀌면 `--push` 는 exit 3(`CONFLICT_PUSH_APPROVAL_REQUIRED`, 사유 `other-content`)으로 멈춘다. 그때는 critic 부터 다시 받는다.
+`--continue` 로 merge 를 이미 커밋한 뒤 critic 요구로 추적 파일을 고쳤으면, `--push` 는 merge 커밋을 고치지 않고 그 위에 `fix(merge): critic 지적에 따라 충돌 해소 보정` 커밋을 만든 뒤 올린다. 고친 내용으로 `approve` 를 다시 기록한 뒤에만 그렇다.
 
 `--continue` 는 충돌 마커가 하나라도 남았거나, 한쪽에만 있는 경로(`deleted-by-*`, `added-by-*`, `both-deleted`)를 아직 `git add`/`git rm` 으로 정하지 않았으면 커밋하지 않고 거부한다. 남은 파일과 줄 번호를 돌려준다.
 커밋에는 추적 중인 파일만 담는다(`git add -u`). resolver 가 고친 의미 충돌과 재생성한 생성물은 들어가고, 검사가 새로 만든 파일은 들어가지 않는다. 재생성으로 새로 생긴 파일이 있으면 승인 전에 직접 `git add` 한다.

@@ -716,6 +716,9 @@ function cmdResolve(args) {
   process.exitCode = 1;
 }
 
+/** --continue 로 merge 를 커밋한 뒤 critic 요구로 고친 내용을 담는 보정 커밋의 메시지. */
+const REVISION_MESSAGE = 'fix(merge): critic 지적에 따라 충돌 해소 보정';
+
 /** 추적 중인 파일만 담는다. 의미 충돌 수정·재생성한 생성물은 들어가고, 검사가 남긴 새 파일은 빠진다. */
 function commitResolution(wt) {
   const add = git(['add', '-u'], { cwd: wt });
@@ -724,9 +727,12 @@ function commitResolution(wt) {
   // git 출력 문구는 untracked 유무와 언어 설정에 따라 바뀌므로 상태로 판정한다.
   const merging = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code === 0;
   if (!merging && git(['diff', '--cached', '--quiet'], { cwd: wt }).code === 0) return null;
-  const c = git(['commit', '--no-edit'], { cwd: wt });
+  // merge 를 이미 커밋한 뒤 critic 요구로 고친 내용은 merge 커밋을 고치지 않고 그 위에 보정 커밋으로 남긴다.
+  // 이때는 MERGE_MSG 가 없어 --no-edit 로는 메시지가 비므로 정해진 메시지를 쓴다.
+  const c = git(['commit', ...(merging ? ['--no-edit'] : ['-m', REVISION_MESSAGE])], { cwd: wt });
   return c.code !== 0 ? `커밋 실패: ${c.err || c.out}` : null;
 }
+
 
 /** critic 이 본 해소 내용 그대로일 때만 커밋하고 push 한다. push 는 force 가 아니라서 원격이 앞서 있으면 거부된다. */
 function continuePush(root, wt, branch) {
