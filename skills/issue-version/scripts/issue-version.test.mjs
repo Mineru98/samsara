@@ -525,6 +525,41 @@ test('릴리즈 생성이 실패하면 원격·로컬 태그를 되돌린다', (
   assert.equal(remoteTags.stdout.trim(), '');
 });
 
+// #353 gh 가 응답하지 않는 경우. exec 로 sleep 이 gh 자리를 차지해 timeout 이 그 프로세스를 끝낸다.
+function hangingGh(hangCommand) {
+  const dir = mkdtempSync(path.join(scratch, 'hang-gh-'));
+  writeFileSync(path.join(dir, 'gh'), [
+    '#!/bin/sh',
+    `if [ "${hangCommand}" = "*" ] || { [ "$1" = "${hangCommand.split(' ')[0]}" ] && [ "$2" = "${hangCommand.split(' ')[1]}" ]; }; then`,
+    '  exec sleep 30',
+    'fi',
+    'exit 0',
+  ].join('\n'));
+  chmodSync(path.join(dir, 'gh'), 0o755);
+  return dir;
+}
+
+test('#353 릴리즈 생성이 시간 초과되면 결과 불확실로 알리고 태그를 되돌리지 않는다', (t) => {
+  const root = seedRepo({ withTags: true, withOrigin: true });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  run(root, ['bump', 'patch']);
+  spawnSync('git', ['commit', '-qam', 'chore(release): bump version to v0.3.3'], { cwd: root, encoding: 'utf8' });
+  spawnSync('git', ['push', '-q', 'origin', 'main'], { cwd: root, encoding: 'utf8' });
+
+  const hung = run(root, ['release', 'v0.3.3'], { PATH: `${hangingGh('*')}:${process.env.PATH}`, SAMSARA_GH_TIMEOUT_MS: '500' });
+  assert.equal(hung.status, 4, hung.stderr);
+  assert.match(hung.stderr, /TIMEOUT: gh auth status/);
+
+  const env = { PATH: `${hangingGh('release create')}:${process.env.PATH}`, SAMSARA_GH_TIMEOUT_MS: '500' };
+  const uncertain = run(root, ['release', 'v0.3.3'], env);
+  assert.equal(uncertain.status, 3, uncertain.stderr);
+  assert.equal(field(uncertain.stdout, 'RELEASE_UNCERTAIN'), '1');
+  assert.equal(field(uncertain.stdout, 'RELEASE_ROLLED_BACK'), null);
+  assert.match(uncertain.stderr, /TIMEOUT_UNCERTAIN: gh release create .*gh release view v0\.3\.3 로 릴리즈가 생겼는지 먼저 확인한다/s);
+  const remoteTags = spawnSync('git', ['ls-remote', '--tags', 'origin', 'v0.3.3'], { cwd: root, encoding: 'utf8' });
+  assert.match(remoteTags.stdout, /refs\/tags\/v0\.3\.3/);
+});
+
 test('되돌린 뒤 같은 버전으로 다시 릴리즈할 수 있다', (t) => {
   const root = seedRepo({ withTags: true, withOrigin: true });
   t.after(() => rmSync(root, { recursive: true, force: true }));

@@ -175,6 +175,16 @@ export function collectImageReferences(sources) {
   return found;
 }
 
+/**
+ * 비밀(인증 헤더·계정)과 본문을 `curl -K -` 가 stdin 으로 읽을 설정 문자열로 만든다.
+ * argv 에 두면 요청이 도는 동안 같은 호스트의 누구나 `ps` 로 읽는다.
+ */
+export function curlConfig(entries) {
+  const quote = (value) => String(value)
+    .replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+  return entries.map(([name, value]) => `${name} = "${quote(value)}"\n`).join('');
+}
+
 export function isTrustedAuthUrl(url, auth) {
   if (!auth?.token) return false;
   try {
@@ -190,11 +200,11 @@ function curlToFile(url, file, auth, { accept } = {}) {
     '-w', '%{http_code}\n%{content_type}',
   ];
   if (accept) args.push('-H', `Accept: ${accept}`);
-  if (isTrustedAuthUrl(url, auth)) {
-    args.push('-H', `Authorization: ${auth.scheme} ${auth.token}`);
-  }
+  const trusted = isTrustedAuthUrl(url, auth);
+  if (trusted) args.push('-K', '-');
   args.push(url);
-  const res = spawnSync('curl', args, { encoding: 'utf8' });
+  const input = trusted ? curlConfig([['header', `Authorization: ${auth.scheme} ${auth.token}`]]) : undefined;
+  const res = spawnSync('curl', args, { encoding: 'utf8', input });
   if (res.status !== 0) {
     return { ok: false, status: 0, contentType: '', reason: (res.stderr || '').trim() || `curl exit ${res.status}` };
   }
@@ -211,11 +221,11 @@ function curlToFile(url, file, auth, { accept } = {}) {
 
 function curlJson(url, auth) {
   const args = ['-sSL', '--max-time', '30', '-w', '\n%{http_code}', '-H', 'Accept: application/vnd.github+json'];
-  if (isTrustedAuthUrl(url, auth)) {
-    args.push('-H', `Authorization: ${auth.scheme} ${auth.token}`);
-  }
+  const trusted = isTrustedAuthUrl(url, auth);
+  if (trusted) args.push('-K', '-');
   args.push(url);
-  const res = spawnSync('curl', args, { encoding: 'utf8' });
+  const input = trusted ? curlConfig([['header', `Authorization: ${auth.scheme} ${auth.token}`]]) : undefined;
+  const res = spawnSync('curl', args, { encoding: 'utf8', input });
   if (res.status !== 0) return { ok: false, reason: (res.stderr || '').trim() || `curl exit ${res.status}` };
   const output = String(res.stdout ?? '');
   const split = output.lastIndexOf('\n');

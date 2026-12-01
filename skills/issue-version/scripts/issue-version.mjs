@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { run } from './issue-exec.mjs';
 import { findAttribution, stripAttribution } from './issue-media.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 
@@ -747,8 +748,9 @@ function cmdNotes(root, options) {
 }
 
 function requireGh() {
-  const result = spawnSync('gh', ['auth', 'status'], { encoding: 'utf8' });
-  if (result.status !== 0) fail('gh 인증이 필요하다. gh-setup 스킬로 먼저 끝낸다.', 4);
+  const result = run('gh', ['auth', 'status']);
+  if (result.timedOut) fail(`${result.err} 네트워크와 gh 상태를 확인한 뒤 다시 실행한다.`, 4);
+  if (result.code !== 0) fail('gh 인증이 필요하다. gh-setup 스킬로 먼저 끝낸다.', 4);
 }
 
 function requireClean(root) {
@@ -798,11 +800,15 @@ function cmdPr(root, versionArg, options) {
 
   const notes = buildNotes(root, { version: `v${versionText}` });
   const body = `버전을 v${versionText} 로 올린다.\n\n${notes.body}\n\n---\n\n버전 소스 ${VERSION_SOURCES.length}개 파일을 함께 갱신했다.\n`;
-  const created = spawnSync('gh', ['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body', stripAttribution(body).text], {
-    cwd: root, encoding: 'utf8',
+  const created = run('gh', ['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body', stripAttribution(body).text], {
+    cwd: root,
   });
-  if (created.status !== 0) fail(`PR 을 만들지 못했다: ${created.stderr.trim()}`, 3);
-  const url = created.stdout.trim().split('\n').filter(Boolean).pop() ?? '';
+  if (created.uncertain) {
+    console.log('PR_CREATE_UNCERTAIN=1');
+    fail(`${created.err}\n  다시 부르기 전에 gh pr list --head ${branch} 로 PR 이 이미 생겼는지 먼저 확인한다.`, 3);
+  }
+  if (created.code !== 0) fail(`PR 을 만들지 못했다: ${created.err}`, 3);
+  const url = created.out.split('\n').filter(Boolean).pop() ?? '';
   console.log(`✓ PR 생성 — ${url}`);
   console.log(`PR_URL=${url}`);
   console.log(`PR_BRANCH=${branch}`);
@@ -898,14 +904,17 @@ function cmdRelease(root, versionArg, options) {
 
   const notesFile = path.join(root, '.git', `issue-version-notes-${tag}.md`);
   writeFileSync(notesFile, body.endsWith('\n') ? body : `${body}\n`);
-  const released = spawnSync('gh', ['release', 'create', tag, '--title', tag, '--notes-file', notesFile], {
-    cwd: root, encoding: 'utf8',
-  });
-  if (released.status !== 0) {
+  const released = run('gh', ['release', 'create', tag, '--title', tag, '--notes-file', notesFile], { cwd: root });
+  if (released.uncertain) {
+    // 릴리즈가 서버에 이미 생겼을 수 있다. 태그를 되돌리면 그 릴리즈가 깨진다.
+    console.log('RELEASE_UNCERTAIN=1');
+    fail(`${released.err}\n  태그 ${tag} 는 그대로 두었다. gh release view ${tag} 로 릴리즈가 생겼는지 먼저 확인한다.`, 3);
+  }
+  if (released.code !== 0) {
     // 태그는 이미 원격에 올라갔다. 그대로 두면 다음 호출이 "태그가 이미 있다" 에
     // 영구히 막히고, 그 버전 번호는 아무도 쓸 수 없게 된다. 되돌린다.
     const removedRemote = git(['push', 'origin', `:refs/tags/${tag}`], root);
-    console.error(`✗ 릴리즈를 만들지 못했다: ${released.stderr.trim()}`);
+    console.error(`✗ 릴리즈를 만들지 못했다: ${released.err}`);
     if (removedRemote.status === 0) {
       git(['tag', '-d', tag], root);
       console.error(`  태그 ${tag} 를 원격·로컬에서 되돌렸다. 원인을 고친 뒤 다시 부르면 된다.`);
@@ -923,7 +932,7 @@ function cmdRelease(root, versionArg, options) {
     console.log(`RELEASE_TAG=${tag}`);
     process.exit(3);
   }
-  const url = released.stdout.trim().split('\n').filter(Boolean).pop() ?? '';
+  const url = released.out.split('\n').filter(Boolean).pop() ?? '';
   console.log(`✓ 릴리즈 발행 — ${tag}`);
   console.log(`RELEASE_TAG=${tag}`);
   console.log(`RELEASE_URL=${url}`);
