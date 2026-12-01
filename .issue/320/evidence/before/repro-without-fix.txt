@@ -1,4 +1,4 @@
-# before — 새 재현 테스트(#320 5라운드)를 수정 전 코드(main 9d3aa84)로 실행
+# before — 새 재현 테스트(#320 5라운드)를 수정 전 코드(워크트리 기준 ca60b1c, 제품 코드 미수정)로 실행
 # 명령: node --test --test-name-pattern='#320' scripts/parallel-worktree-recovery.test.mjs
 
 ✖ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 1/5) (1587.027786ms)
