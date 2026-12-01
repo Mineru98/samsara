@@ -188,7 +188,7 @@ function cmdContext(args) {
 
   // PR 은 코드 호스트 소관이다. 트래커가 Jira 여도 여기는 GitHub 을 본다.
   if (ctx.ghAuth && branch) {
-    ctx.openPr = gitHost.prForBranch(branch);
+    ctx.openPr = gitHost.prForBranch(branch, { state: 'open' });
   }
 
   console.log(JSON.stringify(ctx, null, 2));

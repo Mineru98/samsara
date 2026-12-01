@@ -85,6 +85,7 @@ const HINT = {
   MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았습니다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인합니다.',
   STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
   STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
+  INTEGRATION_NOT_VERIFIED: '이 이슈의 마지막 close 기록이 통합 검증 실패입니다. 복구한 뒤 통합 검증을 다시 통과시키고 close --issue <n> --integration passed 로 닫으세요.',
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
   REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',

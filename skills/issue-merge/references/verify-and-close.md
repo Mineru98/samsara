@@ -303,7 +303,12 @@ merge 결과는 base-tree 에서 돌린다. merge 전과 브랜치 단독은 bas
 
 통합 테스트가 실패한 항목은:
 
-1. **이슈를 닫지 않는다.**
+1. **이슈를 닫지 않는다.** 대신 실패를 기록한다. 이슈는 그대로 두고 Journal 에 `issue-close` 를 `recovery-required`(`INTEGRATION_FAILED`)로 남긴다. scheduler 는 이 항목을 `recovery-required` 로 보이고 close 를 다음 행동으로 내지 않는다.
+
+   ```bash
+   node <skill>/scripts/issue-merge.mjs close --issue 21 --integration failed
+   ```
+
 2. 원인을 조사해 그 이슈에 코멘트로 남긴다. 어떤 조합에서 깨졌는지 명시한다.
 3. 되돌릴지 후속 수정할지 묻는다.
 
@@ -336,7 +341,7 @@ node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merg
 
 `close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 merge commit 과 함께 `MERGED` 로 조회될 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
 이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
-통합 검증 통과 여부는 스크립트가 볼 수 없다. 통과한 것만 닫는 순서는 이 문서가 지킨다.
+통합 검증 통과 여부는 스크립트가 직접 돌려 보지 않는다. 4절에서 실패를 기록한 이슈는 그 뒤 옵션 없는 `close` 가 `INTEGRATION_NOT_VERIFIED` 로 멈춘다. 복구한 뒤 통합 검증을 다시 통과했으면 `--integration passed` 를 붙여 닫는다. 실패를 기록하지 않은 이슈에서 통과한 것만 닫는 순서는 이 문서가 지킨다.
 
 `close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.
 닫힌 뒤에 붙이면 실패 여지가 늘어나므로 순서를 바꾸지 않는다. 라벨 전환을 건너뛰려면 `--no-status`.
