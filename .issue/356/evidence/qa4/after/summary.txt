@@ -1,0 +1,75 @@
+## ① G05 모르는 옵션 (scenario-06 목록 + G05 의 issue-end exit 1 명령)
+PASS  start operations  exit=2 | ✗ INVALID_REQUEST: operations 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json)
+PASS  start worktrees  exit=2 | ✗ INVALID_REQUEST: worktrees 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json)
+PASS  start locks  exit=2 | ✗ INVALID_REQUEST: locks 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json)
+PASS  start queue  exit=2 | ✗ INVALID_REQUEST: queue 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json)
+PASS  start agents  exit=2 | ✗ INVALID_REQUEST: agents 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json --issue --for)
+PASS  start doctor  exit=2 | ✗ INVALID_REQUEST: doctor 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json --offline)
+PASS  start overview 1  exit=2 | ✗ INVALID_REQUEST: overview 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json --offline --m
+PASS  start status 1 open  exit=2 | ✗ status 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --repo)
+PASS  start base  exit=2 | ✗ base 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set --default)
+PASS  start sync-base  exit=2 | ✗ sync-base 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+PASS  start migrate --dry-run  exit=2 | ✗ migrate 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --dry-run)
+PASS  end context  exit=2 | ✗ context 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --base)
+PASS  end sync-base  exit=2 | ✗ sync-base 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+PASS  end status 1 open  exit=2 | ✗ status 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --repo --dry-run)
+PASS  end init  exit=2 | ✗ init 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+PASS  end pure-tree --ref HEAD  exit=2 | ✗ pure-tree 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --ref --remove --base)
+PASS  end ontology-guard  exit=2 | ✗ ontology-guard 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+PASS  end commit-check  exit=2 | ✗ commit-check 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --base --scanner)
+PASS  end branch-push  exit=2 | ✗ branch-push 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+PASS  end urls  exit=2 | ✗ urls 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --mirrorRef --base)
+PASS  end mirror  exit=2 | ✗ mirror 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --push --base)
+PASS  end report-check  exit=2 | ✗ report-check 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+PASS  end pr-body-check  exit=2 | ✗ pr-body-check 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+PASS  merge inventory  exit=2 | ✗ inventory 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+PASS  merge base-tree  exit=2 | ✗ base-tree 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base --remove)
+PASS  merge schedule --base main  exit=2 | ✗ schedule 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base --live --owned --merging --cla
+PASS  merge candidates --base main  exit=2 | ✗ candidates 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base --live --owned --merging)
+PASS  merge unblocked --issue 1  exit=2 | ✗ unblocked 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+PASS  merge deps 1  exit=2 | ✗ deps 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --facts)
+PASS  merge status 1 open  exit=2 | ✗ status 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --repo --dry-run)
+PASS  merge ci  exit=2 | ✗ ci 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set)
+PASS  merge resolver runner  exit=2 | ✗ resolver 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set --runner --worktree --step --pr
+PASS  merge resolver ladder  exit=2 | ✗ resolver 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set --runner --worktree --step --pr
+PASS  version current  exit=2 | ✗ current 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: 없음)
+PASS  version plan patch  exit=2 | ✗ plan 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: 없음)
+PASS  version notes  exit=2 | ✗ notes 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --from --to --version --out)
+PASS  version set 1.2.3 --dry-run  exit=2 | ✗ set 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --dry-run)
+PASS  version bump patch --dry-run  exit=2 | ✗ bump 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --dry-run --branch --force)
+PASS  gh-env detect  exit=2 | ✗ detect 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --os --distro)
+PASS  gh-env config get terminals  exit=2 | ✗ config 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: 없음)
+PASS  gh-env plan  exit=2 | ✗ plan 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --os --distro --downloader)
+PASS  gh-env status  exit=2 | ✗ status 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: 없음)
+## ① typo-option
+PASS  end pure-tree --issue 9 --remvoe  exit=2 워크트리 2→2줄 | ✗ pure-tree 가 받지 않는 옵션이다: --remvoe (받는 옵션: --issue --ref --remove --base
+PASS  end init --issue 8 --bogus  exit=2 .issue/8 없음 | ✗ init 가 받지 않는 옵션이다: --bogus (받는 옵션: --issue)
+PASS  merge candidates --base main --bsae x  exit=2 | ✗ candidates 가 받지 않는 옵션이다: --bsae (받는 옵션: --base --live --owned --mergin
+## ② G06 ci --set bogus
+PASS  merge ci --set bogus  exit=2 | ✗ --set 은 none 또는 present 다: bogus
+## ③ G07 resolver --prompt-file 없는 파일
+PASS  merge resolver run --prompt-file <없음>  exit=2 stdout=0B stderr=1줄 | ✗ --prompt-file 을 읽지 못했다 (파일이 없다): /tmp/tmp.9Xd8VyJdeU/none
+## ④ G12 받은 값
+PASS  start worktree abc  exit=2 | ✗ 이슈 번호가 아니다: abc (예: 59, #59, 이슈 URL)
+PASS  start fetch abc  exit=2 | ✗ 이슈 번호가 아니다: abc (예: 59, #59, 이슈 URL)
+PASS  merge candidates abc  exit=2 | ✗ candidates 는 위치 인자를 받지 않는다: abc
+PASS  merge candidates --base (값 없음)  exit=2 | ✗ --base 에 값이 필요하다
+## ⑤ G13 사용법 형식
+PASS  merge candidates (인자 없음)  exit=2 | ✗ --base <branch> 가 필요하다. ⏎  ⏎ 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|r
+PASS  merge schedule hold --base main --pr 1  exit=2 | ✗ --reason <사유> 또는 --clear 가 필요하다. ⏎  ⏎ 사용법: node issue-merge.mjs <inventory|base-tree|pla
+PASS  merge schedule mark --base main --pr 1 --status bogus  exit=2 | ✗ --status 는 preflight | resolving | reviewing | awaiting-approval 중 하나여야 한다: bogus ⏎  ⏎ 사용법
+PASS  merge schedule release --base main  exit=2 | ✗ --pr <n> 또는 --owned <N>... 가 필요하다. 다른 오케스트레이터가 넘긴 항목은 되돌리지 않�
+PASS  start agent-launch (이름 없음)  exit=2 | AGENT_LAUNCH=error code=INVALID_REQUEST agent 이름과 -- 뒤의 명령이 필요하다||사용법: node issue-start.mjs agent-launch <name
+## ⑥ G09 상태 전환 실패 원인 (gh 가 GraphQL 오류로 실패)
+PASS  start status 999 open  exit=0 stdout=[STATUS_FAILED=1] stderr=[✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: #999 이슈를 찾지 못했다: GraphQL: Could not resolve to an Issue with th]
+PASS  merge status 999 open  exit=0 stdout=[STATUS_FAILED=1] stderr=[✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: #999 이슈를 찾지 못했다: GraphQL: Could not resolve to an Issue with th]
+PASS  end status 999 open  exit=0 stdout=[STATUS_FAILED=1] stderr=[✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: #999 이슈를 찾지 못했다: GraphQL: Could not resolve to an Issue with th]
+PASS  create status 999 open  exit=0 stdout=[STATUS_FAILED=1] stderr=[✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: #999 이슈를 찾지 못했다: GraphQL: Could not resolve to an Issue with th]
+## L1 #384 리뷰: commentFile 읽기 권한 오류
+PASS  start phase comment (commentFile 000)  exit=2 | ✗ COMMENT_FILE_UNREADABLE: input.commentFile 을 읽지 못했다 (읽을 권한이 없다): /tmp/tmp.9Xd8VyJdeU/ph/issue-59/comment.md
+## L2 #384 리뷰: start-tab.sh pane 조회 실패 시 빈 tab
+PASS  start-tab.sh (pane_id 없는 응답)  exit=1 tab create 1회 close 1회 | ✗ herdr tab create 응답에서 pane 을 읽지 못했다 (만든 tab 을 닫았다): label
+## L3 #384 리뷰: gh-env login 이 설정을 저장하는지 테스트
+PASS  gh-env.test.mjs 가 login 의 설정 저장을 검사  1 줄에 login
+합계 PASS=63 FAIL=0
+검사 대상: e1ea8f4 0개 파일 변경 중
