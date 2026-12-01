@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 /*
@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
  * 사다리 모델을 실행 시점 최신 버전으로 해석하는지 가짜 codex/claude 로 확인한다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
+const scratch = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolver-test-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const CATALOG = {
   models: [
@@ -38,7 +40,7 @@ console.log('{"verdict":"resolved"}');
 }
 
 function env({ codex = true, claude = true, catalog } = {}) {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolver-'));
+  const tmp = mkdtempSync(path.join(scratch, 'issue-merge-resolver-'));
   const bin = path.join(tmp, 'bin');
   const home = path.join(tmp, 'home');
   mkdirSync(bin);

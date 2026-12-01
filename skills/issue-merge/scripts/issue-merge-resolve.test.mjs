@@ -28,7 +28,8 @@ function write(dir, file, text) {
 }
 
 function resolve(root, ...args) {
-  const r = spawnSync('node', [SCRIPT, 'resolve', ...args], { cwd: root, encoding: 'utf8' });
+  const identity = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const r = spawnSync('node', [SCRIPT, 'resolve', ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, ...identity } });
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }
 

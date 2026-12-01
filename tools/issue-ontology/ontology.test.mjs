@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { cpSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -17,6 +16,8 @@ import { resolveSkillScript } from '../../skills/issue-create/scripts/issue-comm
 import { canonicalJsonBytes, PHASE_API_VERSION } from '../../skills/issue-end/scripts/issue-phase-contract.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const scratch = mkdtempSync(path.join(tmpdir(), 'issue-ontology-test-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
 test('start requires an open tracker issue and a ready result when checked', () => {
   const base = {
     gitRepo: true,
@@ -71,7 +72,7 @@ test('end and merge require complete before and after evidence', () => {
 });
 
 test('missing island blocks the human end guard', () => {
-  const empty = mkdtempSync(path.join(tmpdir(), 'issue-ontology-'));
+  const empty = mkdtempSync(path.join(scratch, 'issue-ontology-'));
   const script = path.join(root, 'skills/issue-end/scripts/issue-end.mjs');
   const result = spawnSync(process.execPath, [script, 'ontology-guard', '--issue', '261'], {
     cwd: root,
@@ -96,7 +97,7 @@ exit 0
 `;
 
 function evidenceRepo(files) {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'evidence-repo-'));
+  const tmp = mkdtempSync(path.join(scratch, 'evidence-repo-'));
   const repo = path.join(tmp, 'repo');
   const bin = path.join(tmp, 'bin');
   const home = path.join(tmp, 'home');
@@ -204,7 +205,7 @@ test('issue-end.pr phase runs the end guard before the PR handler', () => {
 });
 
 function pluginCacheCopy() {
-  const plugin = mkdtempSync(path.join(tmpdir(), 'samsara-plugin-cache-'));
+  const plugin = mkdtempSync(path.join(scratch, 'samsara-plugin-cache-'));
   const tracked = execFileSync('git', ['ls-files', '--', 'skills', 'tools'], { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean);
   for (const rel of tracked) {
@@ -220,7 +221,7 @@ function gateFrom(plugin, skill, document, env = {}) {
     + 'console.log(JSON.stringify(gateAction(JSON.parse(process.argv[2]))));';
   const { ISSUE_ONTOLOGY_ROOT, ...inherited } = process.env;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', runner, adapter, JSON.stringify(document)], {
-    cwd: mkdtempSync(path.join(tmpdir(), 'user-repo-')),
+    cwd: mkdtempSync(path.join(scratch, 'user-repo-')),
     encoding: 'utf8',
     env: { ...inherited, ...env },
   });
@@ -230,7 +231,10 @@ function gateFrom(plugin, skill, document, env = {}) {
 
 test('start and merge guards validate inside a plugin cache copy without ajv', () => {
   const plugin = pluginCacheCopy();
-  assert.throws(() => createRequire(path.join(plugin, 'tools/issue-ontology/validate.mjs')).resolve('ajv'));
+  // 사본 안의 ajv 가 조상 node_modules 의 ajv 보다 먼저 풀리므로, 어디서 돌리든 ajv 를 불러오면 실패한다.
+  mkdirSync(path.join(plugin, 'node_modules/ajv'), { recursive: true });
+  writeFileSync(path.join(plugin, 'node_modules/ajv/package.json'), '{"name":"ajv","main":"index.js"}');
+  writeFileSync(path.join(plugin, 'node_modules/ajv/index.js'), "throw new Error('ajv must not be loaded');\n");
 
   const start = { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: false };
   const merge = { gitRepo: true, trackerAuth: true, issueExists: true, evidenceComplete: true };
@@ -245,7 +249,7 @@ test('start and merge guards fail closed when the validator cannot be used', () 
   const plugin = pluginCacheCopy();
   const start = { action: 'start', observed: { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: false } };
   const merge = { action: 'merge', observed: { gitRepo: true, trackerAuth: true, issueExists: true, evidenceComplete: true } };
-  const empty = { ISSUE_ONTOLOGY_ROOT: mkdtempSync(path.join(tmpdir(), 'issue-ontology-')) };
+  const empty = { ISSUE_ONTOLOGY_ROOT: mkdtempSync(path.join(scratch, 'issue-ontology-')) };
   assert.equal(gateFrom(plugin, 'issue-start', start, empty).ok, false);
   assert.equal(gateFrom(plugin, 'issue-merge', merge, empty).ok, false);
   assert.equal(gateFrom(plugin, 'issue-create', { action: 'create', observed: { gitRepo: true, trackerAuth: true } }, empty).ok, false);
