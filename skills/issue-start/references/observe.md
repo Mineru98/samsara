@@ -331,7 +331,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `LOCK_STALE` | warn | 회수 가능한 lock. 다음 획득이 회수한다 |
 | `LOCK_OWNER_UNKNOWN` | error | 소유자를 확인할 수 없는 lock. 사람이 확인 뒤 지운다 |
 | `WORKTREE_MISSING` | warn | 등록됐지만 폴더가 없는 워크트리 |
-| `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA` | error | 읽지 못한 scheduler 파일 |
+| `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA` | error | 읽지 못한 scheduler 파일, 또는 객체가 아닌 항목이 섞인 파일(읽을 수 있는 항목은 그대로 보여 준다) |
 | `SCHEDULER_FAILED` | warn | 재시도 상한을 넘은 scheduler 항목 |
 | `OWNERSHIP_MISMATCH` | error | 한 이슈에 merge 가 아닌 agent(착수 tab, 그 워크트리 안에서 도는 agent)가 둘 이상. `start-tab.sh` 가 막는 조합과 같다 |
 | `LABEL_STATE_MISMATCH` | error | 열린 이슈에 `status:close` 라벨(R-16) |
