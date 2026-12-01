@@ -14,6 +14,7 @@ import { listOperations } from './issue-journal.mjs';
  */
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, 'issue-merge.mjs');
+const OBSERVE = path.join(HERE, '..', '..', 'issue-start', 'scripts', 'issue-start.mjs');
 const REAL_GIT = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 
 const FAKE_GH = `#!/usr/bin/env node
@@ -821,20 +822,43 @@ test('T32 Journal 정리로 merge 기록만 지워져도 scheduler 는 남은 �
   }
 });
 
-test('#355 저장 파일에 허용되지 않는 status 가 있으면 schedule·mark 가 TypeError 대신 SCHEDULER_CORRUPT 로 멈춘다', (t) => {
-  const w = readyWorld();
-  t.after(w.cleanup);
-  const first = w.schedule(['--owned', '1']).json;
-  const store = JSON.parse(readFileSync(first.store, 'utf8'));
-  const [key] = Object.keys(store.entries);
-  store.entries[key].status = 'bogus';
-  writeFileSync(first.store, JSON.stringify(store));
-  const before = readFileSync(first.store, 'utf8');
-  for (const args of [['--owned', '1'], ['mark', '--pr', String(store.entries[key].prNumber), '--status', 'resolving']]) {
-    const r = args[0] === 'mark' ? w.exec(['schedule', 'mark', '--base', 'main', ...args.slice(1)]) : w.schedule(args);
-    assert.equal(r.code, 2, r.stderr);
-    assert.match(r.stderr, /SCHEDULER_CORRUPT: 항목 \S+ 의 status "bogus" 는 허용되지 않는다/);
-    assert.doesNotMatch(r.stderr, /TypeError/);
+test('#355 저장 파일에 허용되지 않는 status 가 있으면 schedule·mark 가 TypeError 대신 SCHEDULER_CORRUPT 로 멈추고 overview 도 같은 판정이다', (t) => {
+  for (const bad of ['bogus', ['preflight'], ['resolving']]) {
+    const w = readyWorld();
+    t.after(w.cleanup);
+    const first = w.schedule(['--owned', '1']).json;
+    const store = JSON.parse(readFileSync(first.store, 'utf8'));
+    const [key] = Object.keys(store.entries);
+    store.entries[key].status = bad;
+    writeFileSync(first.store, JSON.stringify(store));
+    const before = readFileSync(first.store, 'utf8');
+    for (const args of [['--owned', '1'], ['mark', '--pr', String(store.entries[key].prNumber), '--status', 'resolving']]) {
+      const r = args[0] === 'mark' ? w.exec(['schedule', 'mark', '--base', 'main', ...args.slice(1)]) : w.schedule(args);
+      assert.equal(r.code, 2, r.stderr);
+      assert.match(r.stderr, /SCHEDULER_CORRUPT: 항목 \S+ 의 status .* 는 허용되지 않는다/);
+      assert.doesNotMatch(r.stderr, /TypeError/);
+    }
+    assert.equal(readFileSync(first.store, 'utf8'), before, `status ${JSON.stringify(bad)} 를 바꿔 저장하지 않는다`);
+    const queue = spawnSync('node', [OBSERVE, 'queue', '--json'], { cwd: w.repo, encoding: 'utf8', env: w.env() });
+    assert.equal(queue.status, 0, queue.stderr);
+    assert.deepEqual(JSON.parse(queue.stdout).unreadable.map((u) => u.error), ['SCHEDULER_CORRUPT'], `overview 쪽도 ${JSON.stringify(bad)} 를 손상으로 본다`);
   }
-  assert.equal(readFileSync(first.store, 'utf8'), before);
+});
+
+test('#355 entries 가 없거나 객체가 아니면 schedule 과 overview 가 둘 다 SCHEDULER_UNSUPPORTED_SCHEMA 로 본다', (t) => {
+  for (const bad of [null, 'x']) {
+    const w = readyWorld();
+    t.after(w.cleanup);
+    const first = w.schedule(['--owned', '1']).json;
+    const store = JSON.parse(readFileSync(first.store, 'utf8'));
+    store.entries = bad;
+    writeFileSync(first.store, JSON.stringify(store));
+    const r = w.schedule(['--owned', '1']);
+    assert.equal(r.code, 2, r.stderr);
+    assert.match(r.stderr, /SCHEDULER_UNSUPPORTED_SCHEMA/);
+    assert.doesNotMatch(r.stderr, /TypeError/);
+    const queue = spawnSync('node', [OBSERVE, 'queue', '--json'], { cwd: w.repo, encoding: 'utf8', env: w.env() });
+    assert.equal(queue.status, 0, queue.stderr);
+    assert.deepEqual(JSON.parse(queue.stdout).unreadable.map((u) => u.error), ['SCHEDULER_UNSUPPORTED_SCHEMA']);
+  }
 });

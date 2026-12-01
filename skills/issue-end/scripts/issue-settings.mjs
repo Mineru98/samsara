@@ -131,7 +131,7 @@ class Field {
       : this.type === 'object' ? isPlainObject(value)
         : this.type === 'integer' ? Number.isInteger(value)
           : typeof value === this.type;
-    if (!ok) return `${this.type} 이어야 한다. 받은 값: ${JSON.stringify(value)}`;
+    if (!ok) return `${this.type} 이어야 한다`;
     if (this.values && !this.values.includes(value)) return `${JSON.stringify(value)} 는 허용되지 않는다 (가능: ${this.values.join(', ')})`;
     return null;
   }
@@ -229,7 +229,7 @@ export function checkSettings(settings) {
         const problem = spec.problem(child);
         if (problem) errors.push({ path: name, code: 'SETTINGS_INVALID', message: problem, value: child });
       } else if (spec && child !== null && !isPlainObject(child)) {
-        errors.push({ path: name, code: 'SETTINGS_INVALID', message: `객체여야 한다. 받은 값: ${JSON.stringify(child)}`, value: child });
+        errors.push({ path: name, code: 'SETTINGS_INVALID', message: '객체여야 한다', value: child });
       }
       if (isPlainObject(child) || Array.isArray(child)) walk(child, spec instanceof Field || Array.isArray(child) ? undefined : spec, [...at, key]);
     }
@@ -273,7 +273,7 @@ function parentProblem(settings, key) {
     const at = parts.slice(0, i).join('.');
     const value = valueAt(settings, at);
     if (value === undefined) return null;
-    if (value !== null && !isPlainObject(value)) return `상위 키 ${at} 는 객체여야 한다. 받은 값: ${JSON.stringify(value)}`;
+    if (value !== null && !isPlainObject(value)) return `상위 키 ${at} 는 객체여야 한다`;
   }
   return null;
 }
@@ -342,8 +342,8 @@ function parseSettingsFile(file) {
   let value;
   try {
     value = JSON.parse(text.replace(/^\uFEFF/, ''));
-  } catch (error) {
-    throw new SettingsError('SETTINGS_CORRUPT', file, `JSON 이 아니다(${error.message}). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.`);
+  } catch {
+    throw new SettingsError('SETTINGS_CORRUPT', file, 'JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.');
   }
   if (!isPlainObject(value)) {
     throw new SettingsError('SETTINGS_CORRUPT', file, 'JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.');
@@ -354,7 +354,7 @@ function parseSettingsFile(file) {
 function schemaVersionOf(settings, file) {
   const version = settings.schemaVersion ?? 0;
   if (!Number.isInteger(version) || version < 0) {
-    throw new SettingsError('SETTINGS_CORRUPT', file, `schemaVersion 이 0 이상의 정수가 아니다: ${JSON.stringify(version)}`);
+    throw new SettingsError('SETTINGS_CORRUPT', file, 'schemaVersion 이 0 이상의 정수가 아니다');
   }
   return version;
 }

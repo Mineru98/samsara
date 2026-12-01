@@ -818,7 +818,7 @@ test('#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 
     `);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(JSON.parse(r.stdout.trim()), 'main', '원격 ref 로 판별한다');
-    assert.match(r.stderr, /! SETTINGS_INVALID: .*git(\.baseBranch)?: (string|객체) 이어야 한다\. 받은 값: (123|"main")/);
+    assert.match(r.stderr, /! SETTINGS_INVALID: .*git(\.baseBranch)?: (string|객체) 이어야 한다 — /);
     assert.deepEqual(json(s.project), bad, '잘못 쓴 값을 판별 결과로 덮지 않는다');
   }
 });

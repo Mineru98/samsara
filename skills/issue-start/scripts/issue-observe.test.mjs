@@ -799,6 +799,32 @@ test('#355 손상·무효 설정은 doctor 가 settings [error] 와 조치로 �
   assert.equal(repoDir.checks.find((c) => c.name === 'tracker').status, 'skipped', '설정을 못 읽으면 트래커를 건너뛰고 doctor 는 끝까지 돈다');
 });
 
+test('#355 타입이 틀린 설정에 든 credential 값은 doctor 텍스트·JSON 출력에 남지 않는다', (t) => {
+  const f = fixture(t);
+  const secret = 'hunter2-doctor-leak';
+  const user = path.join(f.env.HOME, '.issue', 'settings.json');
+  const bodies = [
+    JSON.stringify({ worktree: [{ password: secret }], git: { baseBranch: { password: secret } }, provider: { type: [secret] } }),
+    `{"password":"${secret}",`,
+    JSON.stringify({ schemaVersion: [{ password: secret }] }),
+  ];
+  for (const body of bodies) {
+    writeFileSync(user, body);
+    const text = f.start(['doctor', '--offline']);
+    const json = f.start(['doctor', '--offline', '--json']);
+    for (const r of [text, json]) {
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.out, /SETTINGS_(INVALID|CORRUPT)/);
+      assert.doesNotMatch(r.out + r.err, new RegExp(secret), body);
+    }
+  }
+  writeFileSync(user, bodies[0]);
+  const text = f.start(['doctor', '--offline']).out;
+  assert.match(text, /worktree: 객체여야 한다/);
+  assert.match(text, /git\.baseBranch: string 이어야 한다/);
+  assert.match(text, /provider\.type: string 이어야 한다/);
+});
+
 test('#355 손상 scheduler 파일만 있으면 queue 가 "기록이 없다"를 함께 내지 않고 doctor 요약이 손상 수를 센다', (t) => {
   const f = fixture(t);
   const dir = path.join(f.common, 'samsara', 'scheduler');
