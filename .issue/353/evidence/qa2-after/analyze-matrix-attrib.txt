@@ -1,0 +1,8 @@
+== before
+cmd                    ESC   CR    undef tty40=tty20 pipe=tty  maxcol 
+attrib                 0     0     3     same      diff      140    
+TypeError=3
+== after
+cmd                    ESC   CR    undef tty40=tty20 pipe=tty  maxcol 
+attrib                 0     0     0     same      same      53     
+TypeError=0
