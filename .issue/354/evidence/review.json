@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "c22fecb70e3afc3daf47fa545ee76d1195e73230",
-  "reviewedSha": "d46ffbe072bed32a115de78efb4011f3232c55dd",
+  "mergeBase": "0f9ffd1300ab51693312f20e3d9c7822e140aa3d",
+  "reviewedSha": "e61226d6e67497fb45d418f0f69d796119655a87",
   "coverage": {
     "total_files": 18,
     "reviewed_files": 18,
@@ -18,15 +18,23 @@
       "end_line": 160,
       "category": "test",
       "severity": "low",
-      "content": "Acceptance criterion 2 and the round-1 context-dirty fix have no direct test. cmdContext now reads `git status --porcelain -uall` and subtracts issueWorkFiles, and evidencePublication depends on listEvidence dropping pr-body.md. The only new coverage is the listEvidence unit test in issue-start.test.mjs. No test runs `issue-end context` with an untracked `.issue/<n>/evidence/pr-body.md` and asserts `dirty: 0` and `evidencePublished: true` against a ref that holds the other evidence. A regression in either line would pass the suite."
+      "content": "The standard test suite does not exercise issue-end context with an untracked pr-body.md and verify dirty: 0 alongside evidencePublished: true. The listEvidence unit test verifies exclusion, while the standalone issue reproducer checks publication against live CLI output."
     },
     {
       "path": "tools/shared/worktree-provider.mjs",
       "start_line": 418,
-      "end_line": 433,
+      "end_line": 435,
       "category": "test",
       "severity": "low",
-      "content": "Round-1 finding 2 is fixed by recomputing expectedTree after the work files are deleted, but nothing tests that path. The existing failure test (issue-merge-cleanup.test.mjs:374, REMOVE_FAILED with recoveryRequired true) has no work files. A drop() failure that leaves the worktree untouched while plan.workFiles is non-empty should report recoveryRequired:false. No test asserts it, so a revert to plan.contentTree would go unnoticed."
+      "content": "Cleanup tests cover successful deletion with a pr-body.md work file and provider failure without one. They leave the combined path uncovered where the work file is discarded, worktree removal fails without further changes, and recoveryRequired should remain false."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1579,
+      "end_line": 1582,
+      "category": "bug",
+      "severity": "low",
+      "content": "The final local ref probe treats every nonzero show-ref exit as a missing branch. A ref lookup failure such as unreadable refs can report branchDeleted: true without confirming absence. Interpret the absent-ref result separately from a lookup error so the cleanup result can report an unverified state."
     }
   ]
 }

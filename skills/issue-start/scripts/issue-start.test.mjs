@@ -109,6 +109,20 @@ test('증거 목록은 숨김 파일과 세션 json 만 제외하고 기존 증�
   }
 });
 
+test('#354 증거 폴더 바로 아래 pr-body.md 는 작업 파일이라 증거 목록에 없다', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'issue-354-'));
+  try {
+    const dir = path.join(root, '.issue/999/evidence');
+    for (const f of ['comment.md', 'pr-body.md', 'tools/pr-body.md']) {
+      mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      writeFileSync(path.join(dir, f), 'x');
+    }
+    assert.deepEqual(listEvidence(root, '999').map((f) => f.replace('.issue/999/evidence/', '')), ['comment.md', 'tools/pr-body.md']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('증거 스테이징은 파일 단위로 넣고 사라진 추적 증거는 삭제로 스테이징한다', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'issue-173-'));
   const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' });

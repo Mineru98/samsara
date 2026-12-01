@@ -383,7 +383,7 @@ test('cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, �
     assert.equal(r.json?.worktreeRemoved, true, r.out);
     assert.equal(r.json?.verified, true, r.out);
     assert.equal(r.json?.provider, 'native', r.out);
-    assert.equal(r.json?.branchDeleted, i < 2, r.out);
+    assert.equal(r.json?.branchDeleted, true, `중단 전에 지워진 브랜치도 지금 없으면 true 다 ${r.out}`);
   }
   assert.deepEqual(f.branches(), ['main']);
   assert.deepEqual(f.worktrees().map((w) => w.branch), ['main']);

@@ -145,8 +145,8 @@ function parityWorld() {
   w.addPr(112, 'feat/12-dirty');
   writeFileSync(path.join(w.wts['feat/12-dirty'], 'base.txt'), 'changed\n');
   w.addPr(113, 'feat/13-scratch');
-  mkdirSync(path.join(w.wts['feat/13-scratch'], '.issue', '13'), { recursive: true });
-  writeFileSync(path.join(w.wts['feat/13-scratch'], '.issue', '13', 'pr-body.md'), 'x\n');
+  mkdirSync(path.join(w.wts['feat/13-scratch'], '.issue', '13', 'evidence'), { recursive: true });
+  writeFileSync(path.join(w.wts['feat/13-scratch'], '.issue', '13', 'evidence', 'pr-body.md'), 'x\n');
   w.addPr(114, 'feat/14-unpushed', { headRefOid: git(w.wts['feat/14-unpushed'], 'rev-parse', 'HEAD~1') });
   w.addPr(115, 'feat/15-zero', { statusCheckRollup: [] });
   w.addPr(116, 'feat/16-overlap', { files: [{ path: '.issue/16/evidence/a.webp' }, { path: 'src/shared.js' }] });
@@ -169,7 +169,7 @@ const PARITY_ROWS = [
   ['pr', 10, 110, 'HOLD', ['tab 이 아직 작업 중']],
   ['pr', 11, 111, 'EXCLUDE', ['이슈 #11 이 CLOSED']],
   ['pr', 12, 112, 'HOLD', ['워크트리에 저장 안 된 변경']],
-  ['pr', 13, 113, 'MERGE', ['작업 파일만 남음: .issue/']],
+  ['pr', 13, 113, 'MERGE', ['작업 파일만 남음: .issue/13/evidence/pr-body.md']],
   ['pr', 14, 114, 'HOLD', ['워크트리 HEAD 와 PR head 가 다름(미push 커밋)']],
   ['pr', 15, 115, 'MERGE', []],
   ['pr', 16, 116, 'MERGE', []],
