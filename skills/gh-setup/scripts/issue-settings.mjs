@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { withLocks } from './issue-lock.mjs';
+import { gitFailure, withLocks } from './issue-lock.mjs';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
@@ -46,7 +46,7 @@ export function repoSettingsLocation(cwd = process.cwd()) {
   const r = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8' });
   const first = r.status === 0 ? r.stdout.split('\n\n')[0].split('\n') : [];
   const main = first.find((line) => line.startsWith('worktree '))?.slice('worktree '.length);
-  if (!main) throw new Error(`git 저장소가 아니다: ${cwd}`);
+  if (!main) throw new Error(`git 저장소가 아니다: ${cwd} (${gitFailure(r)})`);
   if (first.includes('bare')) return { file: path.join(fs.realpathSync(main), 'samsara', 'settings.json'), checkout: null };
   return { file: path.join(main, '.issue', 'settings.json'), checkout: main };
 }

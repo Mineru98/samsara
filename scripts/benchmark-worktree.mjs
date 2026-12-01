@@ -226,7 +226,7 @@ const json = (out) => {
 };
 const why = (r) => (r.code === 0 && r.providerOk === false
   ? `exit 0 이지만 다른 provider 가 실행했다: ${r.ranWith}`
-  : `exit ${r.code ?? r.signal}: ${firstLine(r.err) || firstLine(r.out)}`.slice(0, 300));
+  : `exit ${r.code ?? r.signal}: ${(r.err || r.out || '').trim().replace(/\s*\n\s*/g, ' ⏎ ')}`.slice(0, 600));
 
 const startWorktree = async (f, n, opts = {}) => {
   const r = await run(f, [START, 'worktree', String(n), '--slug', `s${n}`, '--no-status', ...(opts.args ?? [])], opts);

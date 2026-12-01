@@ -76,11 +76,18 @@ function unknownOwnerHint({ owner, path: file, claim }) {
   return ` — 소유자(${who})를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 ${claim ?? file} 를 지우고 다시 실행한다.`;
 }
 
+/** git 실행이 실패한 이유. 저장소가 아닌 경우와 git 이 시그널로 죽거나 실행되지 못한 경우를 오류에서 구분할 수 있게 한다. */
+export function gitFailure(r) {
+  const why = r.error?.code ?? (r.signal ? `signal ${r.signal}` : `exit ${r.status}`);
+  const detail = (r.stderr || '').trim().split('\n')[0];
+  return detail ? `${why}: ${detail}` : why;
+}
+
 /** 로컬 저장소 식별자. linked worktree 는 같은 값, 다른 clone 은 다른 값이 나온다. */
 export function repoIdentity(cwd = process.cwd()) {
   const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' });
   const out = (r.stdout || '').trim();
-  if (r.status !== 0 || !out) throw new Error(`git 저장소가 아니다: ${cwd}`);
+  if (r.status !== 0 || !out) throw new Error(`git 저장소가 아니다: ${cwd} (${gitFailure(r)})`);
   return fs.realpathSync(out);
 }
 
