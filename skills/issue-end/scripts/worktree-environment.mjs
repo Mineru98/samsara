@@ -283,13 +283,13 @@ export async function runApprovedHooks({ worktree, issue, env = process.env, app
 /* -------------------------------------------------------------- cache copy */
 
 const DENY_NAMES = new Set([WORKSPACE_DIR, '.git', '.claude', '.codex', '.omc']);
-const KEY_COPY = /^id_(?:rsa|dsa|ecdsa|ed25519)/;
+const CACHE_ONLY = [/^id_(?:rsa|dsa|ecdsa|ed25519)/, /^\.env\./];
 
 /**
  * 복사하지 않는 이름. 이슈 메타데이터·증거·복구 데이터(.issue), 에이전트 세션, commit-check 가 민감으로 보는 인증 상태·키.
- * 개인 키 사본(`id_rsa.bak`, `.pub`)은 소스 파일 이름과 겹칠 수 있어 commit-check 는 보지 않고 cache 에서만 막는다.
+ * `id_rsa*`·`.env.*` 전체는 소스 파일·템플릿 이름과 겹쳐 commit-check 는 좁게 보고, cache 는 넓게 막는다.
  */
-export const isDeniedName = (name) => DENY_NAMES.has(name) || KEY_COPY.test(name) || isSensitiveName(name);
+export const isDeniedName = (name) => DENY_NAMES.has(name) || CACHE_ONLY.some((re) => re.test(name)) || isSensitiveName(name);
 
 const normalizeCachePath = (relPath) => path.posix.normalize(String(relPath).replace(/\\/g, '/')).replace(/\/+$/, '');
 
