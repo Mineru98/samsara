@@ -298,7 +298,7 @@ export function stripTrailingReference(description) {
 // issue-start 10단계 evidence-mirror 가 기본 브랜치에 남기는 커밋(tools/shared/issue-common.mjs).
 // 증거 파일만 담고 있어 사용자가 읽을 변경이 아니다.
 export function isEvidenceMirrorSubject(subject) {
-  return /^docs\((?:issue-\d+|evidence)\): (?:\S+ )?증거 자료 \S+ 반영$/.test(subject.trim());
+  return /^(?:docs\(issue-\d+\): |docs\(evidence\): \S+ )증거 자료 \S+ 반영$/.test(subject.trim());
 }
 
 export function parseCommitSubject(subject) {
@@ -488,12 +488,16 @@ function computeNext(context, level) {
   const baseVersion = context.tag
     ? context.tag.version
     : (inconsistent ? null : parseSemver(context.fileVersions[0] ?? ''));
+  // 파일에 값은 있는데 semver 로 읽히지 않으면 버전이 "없는" 것이 아니다. 첫 릴리즈로 보면 v0.1.0 으로 되돌아간다.
+  const unparseable = !baseVersion && !inconsistent && context.fileVersions.length === 1;
   if (!baseVersion) {
+    const stop = inconsistent || unparseable;
     return {
-      first: !inconsistent,
+      first: !stop,
       inconsistent,
+      unparseable,
       current: null,
-      next: inconsistent ? null : parseSemver(FIRST_VERSION),
+      next: stop ? null : parseSemver(FIRST_VERSION),
     };
   }
   // 태그가 있으면 base 는 정해지지만, 파일끼리 다르다는 사실이 사라지지는 않는다.
@@ -501,10 +505,17 @@ function computeNext(context, level) {
   return { first: false, inconsistent, current: baseVersion, next: bumpVersion(baseVersion, level) };
 }
 
+function failUnparseable(context) {
+  console.error(`✗ 파일 버전(${context.fileVersions[0]})이 semver 가 아니다. 첫 릴리즈로 보고 v${FIRST_VERSION} 으로 되돌리지 않는다.`);
+  console.error(`  맞는 값으로 맞춘 뒤 다시 부른다. 예: node ${path.basename(process.argv[1] ?? 'issue-version.mjs')} set <버전>`);
+  process.exit(3);
+}
+
 function cmdPlan(root, level) {
   if (!LEVELS.includes(level)) fail(`단계는 ${LEVELS.join(' | ')} 중 하나여야 한다.`);
   const context = resolveCurrent(root);
-  const { first, inconsistent, current, next } = computeNext(context, level);
+  const { first, inconsistent, unparseable, current, next } = computeNext(context, level);
+  if (unparseable) failUnparseable(context);
   if (inconsistent) {
     // 조회 명령이지만 틀린 답을 주는 것보다 멈추는 편이 낫다.
     printCurrent(context);
@@ -547,7 +558,8 @@ function cmdBump(root, level, options) {
     }
     fail('태그와 파일 버전이 어긋난다. 확인 후 --force 로 진행한다.', 3);
   }
-  const { first, inconsistent, current, next } = computeNext(context, level);
+  const { first, inconsistent, unparseable, current, next } = computeNext(context, level);
+  if (unparseable) failUnparseable(context);
   if (inconsistent) {
     console.error(`✗ 버전 소스 파일끼리 값이 다르다 (${context.fileVersions.join(', ')}). --force 로도 이 상태에서는 올리지 않는다.`);
     console.error(`  먼저 하나로 맞춘 뒤 올린다: set <통일할 버전>`);

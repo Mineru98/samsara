@@ -175,12 +175,14 @@ test('증거 미러 커밋은 노트에 싣지 않고 뺀 건수를 밝힌다', 
       { hash: 'a'.repeat(40), subject: 'docs(issue-339): 증거 자료 main 반영', body: '' },
       { hash: 'b'.repeat(40), subject: 'docs(evidence): hotfix-1 증거 자료 develop 반영', body: '' },
       { hash: 'c'.repeat(40), subject: 'docs(readme): 증거 자료 반영 절차 안내', body: '' },
+      { hash: 'e'.repeat(40), subject: 'docs(issue-5): 수동 증거 자료 main 반영', body: '' },
       { hash: 'd'.repeat(40), subject: 'feat(x): 기능 (#7)', body: '' },
     ],
     slug: null,
   });
-  assert.match(body, /v0\.3\.15 이후 커밋 4건\. 증거 미러 커밋 2건은 노트에서 뺐다\./);
-  assert.doesNotMatch(body, /증거 자료 \S+ 반영$/m);
+  assert.match(body, /v0\.3\.15 이후 커밋 5건\. 증거 미러 커밋 2건은 노트에서 뺐다\./);
+  assert.doesNotMatch(body, /^- \*\*(issue-339|evidence)\*\*/m);
+  assert.match(body, /^- \*\*issue-5\*\*: 수동 증거 자료 main 반영$/m);
   assert.match(body, /^- \*\*readme\*\*: 증거 자료 반영 절차 안내$/m);
   assert.match(body, /^- \*\*x\*\*: 기능 \(#7\)$/m);
 });
@@ -813,6 +815,22 @@ test('set 은 선행 0·안전 정수 초과 버전을 다른 값으로 바꿔 �
     assert.match(result.stderr, /선행 0 없는 안전 정수/);
     assert.equal(field(result.stdout, 'SET_VERSION'), null);
   }
+});
+
+test('태그가 없고 파일 버전이 semver 가 아니면 첫 릴리즈로 보지 않고 멈춘다', (t) => {
+  const root = seedRepo({ withTags: false });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const source of VERSION_SOURCES) writeSourceVersion(root, source, '01.2.3');
+  const before = VERSION_SOURCES.map((source) => readFileSync(path.join(root, source.file), 'utf8'));
+  const plan = run(root, ['plan', 'patch']);
+  assert.equal(plan.status, 3, plan.stdout);
+  assert.equal(field(plan.stdout, 'FIRST_RELEASE'), null);
+  assert.match(plan.stderr, /set <버전>/);
+  const bump = run(root, ['bump', 'patch']);
+  assert.equal(bump.status, 3, bump.stdout);
+  VERSION_SOURCES.forEach((source, index) => {
+    assert.equal(readFileSync(path.join(root, source.file), 'utf8'), before[index], `${source.file} 가 바뀌었다`);
+  });
 });
 
 test('release 는 기본 브랜치의 버전이 안 맞으면 태그를 만들지 않는다', (t) => {
