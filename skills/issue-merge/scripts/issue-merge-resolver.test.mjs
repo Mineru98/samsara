@@ -73,7 +73,13 @@ function gitRepo(e) {
 /** git 도 보이는 PATH 로 돌린다. 실행 계열은 --runner 로 고정하는 테스트에만 쓴다. */
 function resolverWithGit(e, ...args) {
   const r = spawnSync(process.execPath, [SCRIPT, 'resolver', ...args], {
-    cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home },
+    cwd: e.tmp,
+    encoding: 'utf8',
+    env: {
+      PATH: `${e.bin}${path.delimiter}${process.env.PATH}`,
+      HOME: e.home,
+      GIT_CEILING_DIRECTORIES: scratch,
+    },
   });
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }

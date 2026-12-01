@@ -1,0 +1,30 @@
+#### (1) journal 디렉터리를 읽기 전용으로 만들어 completed 쓰기를 실패시킨 뒤 정상 종료
+run1 rc=0
+! journal 기록 실패 (20261201T082046564Z-cd0156d1): EACCES: permission denied, open '$S/fx/s26a/repo/.git/samsara/journal/.20261201T082046564Z-cd0156d1.json.550546.f7efd3c4.tmp'
+✓ 워크트리 준비 완료
+journal 상태(권한 복구 뒤): running
+--- 재실행(--recover 없음)
+RECOVERY=20261201T082046564Z-cd0156d1 already-completed retryable=false action=none
+✓ 이미 워크트리가 있다: $S/fx/s26a/repo-issue-129
+rc=0  journal: completed/RECONCILED  worktrees=2
+--- 한 번 더 재실행
+rc=0  journal: completed/RECONCILED
+#### (2) 신호로 끝난 생성: SIGTERM / SIGINT (복사 중)
+[TERM] run1 rc=143 (143=SIGTERM,130=SIGINT) 워크트리 파일 수=1291 journal=running
+RECOVERY=20261201T082047646Z-d25f3057 partially-executed retryable=true action=copy-issue-metadata
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+  rerun rc=7
+RECOVERY=20261201T082047646Z-d25f3057 partially-executed retryable=true action=copy-issue-metadata
+✓ 이미 워크트리가 있다: $S/fx/s26-TERM
+  .issue/129/ 를 워크트리로 복사했다 (4710개 파일)
+  --recover rc=0 파일 수=6001 diff=0 journal=completed/RECOVERED
+[INT] run1 rc=130 (143=SIGTERM,130=SIGINT) 워크트리 파일 수=1833 journal=running
+RECOVERY=20261201T082049307Z-fff5c309 partially-executed retryable=true action=copy-issue-metadata
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+  rerun rc=7
+RECOVERY=20261201T082049307Z-fff5c309 partially-executed retryable=true action=copy-issue-metadata
+✓ 이미 워크트리가 있다: $S/fx/s26-INT/
+  .issue/129/ 를 워크트리로 복사했다 (4169개 파일)
+  --recover rc=0 파일 수=6001 diff=0 journal=completed/RECOVERED

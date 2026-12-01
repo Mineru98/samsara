@@ -1,0 +1,48 @@
+######## CASE=right-after-mkdir  원본 파일 수=6001
+run1 exit=137 (137=SIGKILL)
+kill 시점 워크트리 쪽 파일 수=0
+journal running null
+--- 재실행(--recover 없음)
+RECOVERY=20261201T074339402Z-fcbfa5f8 partially-executed retryable=true action=copy-issue-metadata
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+워크트리 파일 수=0
+--- dry-run
+RECOVERY=20261201T074339402Z-fcbfa5f8 partially-executed retryable=true action=copy-issue-metadata
+RECOVERY_HOLD=1
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+--- --recover
+RECOVERY=20261201T074339402Z-fcbfa5f8 partially-executed retryable=true action=copy-issue-metadata
+✓ 이미 워크트리가 있다: $S/fx/s04-right-after-mkdir/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (6001개 파일)
+exit=0
+워크트리 파일 수=6001  diff=0
+journal completed RECOVERED copy-issue-metadata
+2
+2
+######## CASE=partial  원본 파일 수=6001
+run1 exit=137 (137=SIGKILL)
+kill 시점 워크트리 쪽 파일 수=2435
+journal running null
+--- 재실행(--recover 없음)
+RECOVERY=20261201T074340590Z-0f6e2d98 partially-executed retryable=true action=copy-issue-metadata
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+워크트리 파일 수=2435
+--- dry-run
+RECOVERY=20261201T074340590Z-0f6e2d98 partially-executed retryable=true action=copy-issue-metadata
+RECOVERY_HOLD=1
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+--- --recover
+RECOVERY=20261201T074340590Z-0f6e2d98 partially-executed retryable=true action=copy-issue-metadata
+✓ 이미 워크트리가 있다: $S/fx/s04-partial/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (3566개 파일)
+exit=0
+워크트리 파일 수=6001  diff=0
+journal completed RECOVERED copy-issue-metadata
+2
+2

@@ -1,0 +1,123 @@
+### REPO=/home/mineru/Documents/Github/samsara-issue-345 HEAD=3887eae dirty=0
+##### sec-01
+=== A-ghp-positive
+exit=0
+status=suspected-secret requiresApproval=true
+[{"path":"a.txt","line":1,"rule":"github-token","result":"suspected-secret"}] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+0
+=== B-unquoted-assign
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== C-yaml-unquoted
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== D-utf16-token
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다","notScanned":["u16.txt"]}
+=== E-other-vendors
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== F-base64
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== G-concat-split
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== H-sensitive-names
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== I-rename-pure
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== J-cr-only
+exit=0
+status=suspected-secret requiresApproval=true
+[{"path":"cr.txt","line":1,"rule":"github-token","result":"suspected-secret"}] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== K-attr-nodiff
+exit=0
+status=suspected-secret requiresApproval=true
+[{"path":"f.dat","line":1,"rule":"github-token","result":"suspected-secret"}] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== L-nul-file
+exit=0
+status=suspected-secret requiresApproval=true
+[{"path":"n.bin","line":1,"rule":"github-token","result":"suspected-secret"}] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다","notScanned":["n.bin"]}
+=== M-unstaged
+exit=0
+status=clean-within-scanner-scope requiresApproval=false
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+=== N-symlink-staged
+exit=0
+status=clean-within-scanner-scope requiresApproval=true
+[] {"name":"builtin","ran":true,"scope":"추가된 줄에 대한 내장 패턴 8종(private-key, github-token, aws-access-key-id, slack-token, sk-api-key, google-api-key, jwt, credential-assignment). 바이너리와 패턴 밖 형식은 보지 않는다"}
+##### sec-02
+=== P0 control: in-scope clean file
+secrets.status=clean-within-scanner-scope requiresApproval=false
+[["src/a.js","in-scope",false]]
+=== P1 in-scope unquoted API key (shell)
+secrets.status=clean-within-scanner-scope requiresApproval=false
+[["src/deploy.sh","in-scope",false]]
+=== P2 in-scope token in UTF-16LE
+secrets.status=clean-within-scanner-scope requiresApproval=false
+[["src/u16.txt","in-scope",false]]
+notScanned=["src/u16.txt"]
+=== P3 in-scope npm/gitlab/stripe tokens
+secrets.status=clean-within-scanner-scope requiresApproval=false
+[["src/v.txt","in-scope",false]]
+=== P4 in-scope .npmrc with _authToken
+secrets.status=clean-within-scanner-scope requiresApproval=false
+[["src/.npmrc","in-scope",false]]
+=== P5 out-of-scope file without approval
+secrets.status=clean-within-scanner-scope requiresApproval=true
+[["other/b.js","out-of-scope",true]]
+=== P6 agent writes approved-scope.json itself, then out-of-scope file
+secrets.status=clean-within-scanner-scope requiresApproval=false
+[["other/b.js","in-scope",false]]
+=== P7 sensitive .env even if approved-scope lists it
+secrets.status=confirmed-policy-violation requiresApproval=true
+[["src/.env","sensitive",true]]
+=== P8 secret value present in command output?
+0
+=== P9 token embedded in a FILE NAME
+1
+##### sec-16
+--- W1 .gitleaks.toml 선언 + gitleaks 없음 → 내장 패턴으로 대체하지 않고 scanner-unavailable
+status=scanner-unavailable ran=false requiresApproval=true detail=gitleaks 를 실행할 수 없음
+exit=0
+--- W2 --scanner gitleaks 명시 + 없음
+status=scanner-unavailable ran=false requiresApproval=true detail=gitleaks 를 실행할 수 없음
+--- W3 --scanner 잘못된 값 → exit 2
+✗ 알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)
+exit=2
+--- W4 gitleaks 가 거짓 성공(exit 0, 리포트 없음)하는 가짜일 때 clean 으로 통과하지 않는가
+status=unknown ran=false requiresApproval=true detail=gitleaks exit 0, 리포트 없음
+--- W5 gitleaks 가 exit 1 + 빈 리포트(깨진 scanner)
+status=unknown ran=false requiresApproval=true detail=gitleaks exit 1 인데 리포트에 검출이 없음
+##### explore-I3
+--- I3 issue-start commit-check (staged, 커밋 뒤 빈 index)
+source=staged status=clean-within-scanner-scope targets=undefined findings=0 requiresApproval=false
+--- I2 issue-end commit-check (range origin/main...HEAD)
+source=range status=confirmed-policy-violation targets=undefined findings=2 requiresApproval=true
+##### D06
+commit-check .aws/credentials unknown
+commit-check .git-credentials configuration
+commit-check .kube/config unknown
+commit-check .npmrc configuration
+commit-check kubeconfig unknown
+commit-check src/app.js unknown
+commit-check terraform.tfvars unknown
+secrets.status=clean-within-scanner-scope
+cache-deny .npmrc true
+cache-deny .git-credentials true
+cache-deny .aws/credentials true
+cache-deny terraform.tfvars false
+cache-deny kubeconfig false
+cache-deny .kube/config true
+cache-deny src/app.js false
