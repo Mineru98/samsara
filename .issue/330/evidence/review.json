@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "a2158cf56e6300ae2bcba9af3f4adb79c4241dfe",
-  "reviewedSha": "f532271cc1f4f6600b8602b9a6cd2510c339e6ae",
+  "mergeBase": "bdbf5cdc280519c579bb8c8367320c89feb4a8ec",
+  "reviewedSha": "a4da29c7ae5c9d71aee5c6a20e3b96228156e0a3",
   "coverage": {
     "total_files": 2,
     "reviewed_files": 2,
@@ -14,35 +14,27 @@
   "findings": [
     {
       "path": "scripts/verify-distribution.mjs",
-      "start_line": 292,
-      "end_line": 295,
+      "start_line": 318,
+      "end_line": 329,
       "category": "test",
       "severity": "medium",
-      "content": "cache 안에 심는 것이 일반 파일뿐이라 설치본 copyCacheEntry 의 링크 처리(절대 경로 링크나 cache 밖을 가리키는 링크는 linksSkipped 로 건너뜀)가 회귀해도 cache-copy-policy 는 pass 한다. 예를 들어 node_modules/pkg/creds -> <repo>/.env 나 절대 경로 링크를 심고 워크트리에 lstat 로 없는지 확인하지 않으면, 이름은 금지 목록에 없지만 secret 을 가리키는 링크가 워크트리에 생겨도 잡히지 않는다. 지금 판정은 existsSync(링크를 따라감)로 심은 경로만 보므로 이 경로의 false-pass 위험이 있다. T49 의 secret 제외 범위에 링크를 포함할지 정하고, 포함한다면 링크 사례를 CACHE_PLANTED 에 넣고 lstatSync 로 확인하는 편이 맞다."
+      "content": "설치본 검사는 일반 파일만 심고 이름이 같은 대상의 존재만 확인한다. 설치본의 링크 건너뛰기가 회귀하면 cache 밖의 secret을 가리키는 링크가 워크트리에 생겨도 이 검사는 통과한다. 소스 단위 테스트는 절대 경로 링크를 검사한다. 설치본에서도 cache 밖을 가리키는 링크를 심고 lstat으로 복사 여부를 확인하면 깨진 링크까지 잡을 수 있다."
     },
     {
       "path": "scripts/verify-distribution.mjs",
       "start_line": 301,
-      "end_line": 305,
+      "end_line": 315,
       "category": "test",
       "severity": "low",
-      "content": "격리 env 가 HOME·XDG 와 GIT_* 변수는 정리하지만 GIT_CONFIG_NOSYSTEM 을 설정하지 않아 /etc/gitconfig(commit.gpgsign, init.templateDir 의 hook 등)가 임시 저장소의 git init/commit/worktree add 에 그대로 적용된다. 이렇게 되면 false-pass 가 아니라 환경에 따라 검사가 거짓으로 fail 할 수 있다. GIT_CONFIG_NOSYSTEM=1 을 넣으면 기계마다 결과가 달라지지 않는다."
+      "content": "격리 HOME에서도 Git은 시스템 설정을 읽는다. 시스템 commit.gpgsign=true가 설정된 머신에서는 임시 저장소 커밋이 서명 단계에서 실패해 설치본 cache 정책을 검증하지 못할 수 있다. 이 검사 환경에 GIT_CONFIG_NOSYSTEM=1을 넘기면 시스템 설정에 의존하지 않는다."
     },
     {
       "path": "scripts/verify-distribution.mjs",
-      "start_line": 316,
+      "start_line": 314,
       "end_line": 334,
       "category": "maintainability",
       "severity": "low",
-      "content": "spawnSync 가 실행 자체에 실패하면(git 이 PATH 에 없거나 ENOENT) stdout/stderr 가 null 이 되어 g.stderr.trim()·(approve.stderr || approve.stdout).trim()·r.stderr.trim() 이 TypeError 를 던진다. 바깥 runner 가 이를 fail 로 바꾸므로 false-pass 는 아니지만, 실패 메시지가 'Cannot read properties of null' 이 되어 원인(g.error)을 가린다. 다른 검사(196행)처럼 r.error?.message 를 먼저 쓰거나 `?? ''` 로 받는 편이 낫다."
-    },
-    {
-      "path": "scripts/verify-distribution.test.mjs",
-      "start_line": 50,
-      "end_line": 61,
-      "category": "performance",
-      "severity": "low",
-      "content": "회귀 사례마다 verifyDistribution 전체(standalone-load, guard, hook 등 모든 CHECKS)를 돌리고 cache-copy-policy 결과만 읽는다. 이 테스트만 약 6.7초 걸리고 사례를 늘리면 시간도 비례해 늘어난다. 동작 자체는 맞으므로 지금은 참고 수준이다."
+      "content": "spawnSync가 프로세스를 시작하지 못하면 stdout과 stderr가 비어 있을 수 있다. 현재 stderr.trim()과 stdout.match()는 그 경우 예외를 내므로 검사 실패에 실제 실행 오류가 표시되지 않는다. 실행 결과의 error.message를 먼저 사용하고 출력이 비어 있는 경우를 처리하면 원인을 보존할 수 있다."
     }
   ]
 }

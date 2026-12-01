@@ -77,7 +77,7 @@ Worktrunk `copy-ignored` 는 쓰지 않는다. 복사 범위를 실측하지 않
 - 심볼릭 링크는 복사 대상 안을 가리키는 상대 링크만 옮긴다. 원본 체크아웃을 가리키는 링크를 옮기면 워크트리의 수정이 원본으로 새므로 건너뛴다(`linksSkipped`).
 - 파일은 `COPYFILE_FICLONE` 으로 복제를 먼저 시도한다. copy-on-write 를 지원하지 않는 파일시스템에서는 Node 가 일반 복사로 바꾼다. 그때 저장 공간 비용은 결과의 `bytes` 그대로다(파일 수·바이트를 출력한다).
 
-확인(실행): `worktree-environment.test.mjs` T49, `issue-start-worktree.test.mjs` `#211 T49`.
+확인(실행): `worktree-environment.test.mjs` T49, `issue-start-worktree.test.mjs` `#211 T49`, 설치본에서는 `scripts/verify-distribution.mjs` 의 `cache-copy-policy`([14](14-security-packaging-validation.md)).
 
 ## 6. 자원 (설계 15.6)
 
@@ -113,7 +113,7 @@ Worktrunk `copy-ignored` 는 쓰지 않는다. 복사 범위를 실측하지 않
 | T15 승인 안 된 hook 은 실행하지 않고 `HOOK_NOT_APPROVED` | `worktree-environment.test.mjs` T15 2건, `issue-start-worktree.test.mjs` `#211 T15·T14` |
 | T14 hook 실패 시 `HOOK_FAILED`, 구현 단계로 가지 않음 | 단위 T14 2건(exit code·timeout), 통합 `#211 T14`(exit 9 반복, guard `environmentReady=false`) |
 | T48 background hook 완료 전 before 차단 | 단위 T48 3건(잔류 프로세스, 실행 중 `capture.mjs` → `BEFORE_BLOCKED=SETUP_RUNNING`, 죽은 setup 기록) |
-| T49 cache 에 `.issue/`·secret 없음 | 단위 T49, 통합 `#211 T49` |
+| T49 cache 에 `.issue/`·secret 없음 | 단위 T49, 통합 `#211 T49`, 설치본 `verify-distribution` `cache-copy-policy` |
 | T63 신뢰 경계 문서화·검증 | 이 문서, 통합 `#211 T63` |
 | 기본값에서 흐름 불변 | 통합 `#211 기본값(꺼짐)`, 기존 T10·T01·T67 의 출력 키 비교 |
 
