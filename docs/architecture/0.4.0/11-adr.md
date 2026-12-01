@@ -250,6 +250,6 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 
 | ADR | 제목 | 현재 근거 | Status |
 | --- | --- | --- | --- |
-| ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 는 미리보기만 다룬다 | deferred |
+| ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 필요성 검토 결과 보류했다. 간선 대기 중앙값 29분, 가장 긴 사슬 상한 277분에 비해 squash merge 마다 restack·재검증 비용이 든다. 재검토 조건은 [17](17-stacked-preview-necessity.md) | deferred (#222) |
 | ADR-016 | Shared Module Packaging Strategy | 복제 8종, 정본·동기화 스크립트 없음, 검사 범위 일부(07 C). 단일 원본에서 사본을 생성하고 전체 비교를 권한다 | proposed (#196) |
 | ADR-017 | Recovery Data and Checkpoint Protection | #205 결정: checkpoint 는 `refs/samsara/checkpoints/<이슈>/<operation>` 에 커밋을 가리키는 로컬 ref 로만 둔다(`issue-recovery.mjs` 의 `createCheckpoint`, 이미 있으면 덮지 않음). 미커밋 변경·untracked·ignored 파일의 자동 snapshot 은 하지 않는다. `refs/heads`·`refs/tags` 밖이라 `git push`, `git push --all` 로 나가지 않는다(테스트로 확인). `git push --mirror` 는 `refs/*` 를 모두 보내므로 이 ref 도 원격에 나간다. mirror 백업을 쓰는 저장소는 그 원격에 checkpoint 가 복제된다는 것을 알고 써야 한다. Native 워크트리 제거 전 백업 ref 는 만들지 않는다(#208). cleanup 은 깨끗한 워크트리만 승인 없이 지우고, 그때 내용은 모두 커밋에 있다. 로컬 브랜치는 `git branch -d` 라 merge 되지 않은 커밋은 브랜치와 함께 남고, 원격 작업 브랜치는 PR merge·head 일치·증거 URL 미참조일 때만 지운다. 미커밋 변경은 사용자가 그 상태를 승인하고 `--force` 를 준 경우에만 버린다 | accepted (#205, #208) |
