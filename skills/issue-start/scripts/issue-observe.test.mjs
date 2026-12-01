@@ -49,6 +49,9 @@ exit 1
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "gh $*" >> "${dir}/calls.log"
 [ "$1 $2" = "issue list" ] && [ -e "${dir}/open-issues.json" ] && exec cat "${dir}/open-issues.json"
+[ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && exec cat "${dir}/issues/$3.json"
+[ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.missing" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3." >&2; exit 1; }
+[ "$1 $2" = "pr list" ] && [ -e "${dir}/pulls.json" ] && exec cat "${dir}/pulls.json"
 echo "gh: injected failure" >&2; exit 1
 `);
   if (openIssues) writeFileSync(path.join(dir, 'open-issues.json'), JSON.stringify(openIssues));
@@ -358,7 +361,7 @@ test('각 명령의 --json 출력이 references/observe.md 의 구조와 같다'
   writeFileSync(path.join(f.common, 'samsara', 'journal', 'zz-broken.json'), '{');
 
   const shapes = documentedShapes();
-  assert.deepEqual(Object.keys(shapes).sort(), ['agents', 'doctor', 'error', 'locks', 'operations', 'queue', 'worktrees']);
+  assert.deepEqual(Object.keys(shapes).sort(), ['agents', 'doctor', 'error', 'locks', 'operations', 'overview', 'queue', 'worktrees']);
   for (const command of ['operations', 'worktrees', 'locks', 'queue', 'agents', 'doctor']) {
     const out = f.json([command]);
     assert.equal(out.schema, 'samsara-observe/v1');
@@ -403,10 +406,15 @@ test('조회 전후로 저장소·index·Journal·lock·scheduler 가 그대로�
     return [...files, `index ${index.mtimeMs} ${createHash('sha256').update(readFileSync(path.join(f.common, 'index'))).digest('hex')}`,
       f.g('--no-optional-locks', 'status', '--porcelain', '--ignored'), f.g('worktree', 'list', '--porcelain'), f.g('for-each-ref')].join('\n');
   };
+  seedBundle(f);
   const before = snapshot();
   for (const command of ['operations', 'worktrees', 'locks', 'queue', 'agents', 'doctor']) {
     assert.equal(f.start([command]).code, 0);
     f.json([command]);
+  }
+  for (const args of [OVERVIEW_ARGS, [...OVERVIEW_ARGS, '--mermaid'], [...OVERVIEW_ARGS, '--offline']]) {
+    assert.equal(f.start(args).code, 0);
+    f.json(args);
   }
   assert.equal(snapshot(), before);
 });
@@ -578,4 +586,158 @@ test('lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock �
   holder.kill('SIGKILL');
   await new Promise((resolve) => waiter.once('exit', resolve));
   assert.equal(f.json(['locks']).locks.some((l) => l.kind === 'pending' && l.id === '905'), false);
+});
+
+/**
+ * overview 용 이슈 묶음. #12 ← #11 ← #10(끝남), #12 ← #13(조회 실패), #20 ↔ #21 순환, #20 ← #22(없음)·#23(PR), #129 는 선행 없음.
+ * #12 는 워크트리·agent·review(high 1건)·scheduler HOLD, #11 은 열린 PR(CI 실패)·주 체크아웃 증거·dispatch 된 scheduler 항목을 가진다.
+ */
+function seedBundle(f) {
+  const issues = path.join(f.dir, 'issues');
+  mkdirSync(issues, { recursive: true });
+  const issue = (number, { state = 'OPEN', preds = [], labels = [], pull = false } = {}) => writeFileSync(path.join(issues, `${number}.json`), JSON.stringify({
+    number, title: `issue ${number}`, state, labels: labels.map((name) => ({ name })),
+    body: preds.length ? `## 선행 이슈\n\n${preds.map((p) => `- [ ] #${p}`).join('\n')}\n` : '본문\n',
+    url: `https://github.com/o/r/${pull ? 'pull' : 'issues'}/${number}`,
+  }));
+  issue(10, { state: 'CLOSED', labels: ['status:close'] });
+  issue(11, { preds: [10], labels: ['status:review'] });
+  issue(12, { preds: [11, 13], labels: ['status:in-process'] });
+  issue(20, { preds: [21, 22, 23] });
+  issue(21, { preds: [20] });
+  issue(23, { pull: true });
+  issue(129);
+  writeFileSync(path.join(issues, '22.missing'), '');
+
+  assert.equal(f.start(['worktree', '12', '--slug', 'bundle', '--no-status']).code, 0);
+  const wt = f.g('worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9))
+    .find((p) => p.endsWith('-12'));
+  const evidence = path.join(wt, '.issue', '12', 'evidence');
+  mkdirSync(path.join(evidence, 'before'), { recursive: true });
+  writeFileSync(path.join(evidence, 'before', 'repro.txt'), 'x\n');
+  writeFileSync(path.join(evidence, 'comment.md'), '# report\n');
+  writeFileSync(path.join(evidence, 'review.json'), JSON.stringify({
+    schemaVersion: 1, issue: 12, status: 'reviewed', reviewedSha: 'a'.repeat(40),
+    findings: [{ severity: 'high', content: 'x' }, { severity: 'low', content: 'y' }],
+  }));
+  mkdirSync(path.join(f.repo, '.issue', '11', 'evidence', 'after'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue', '11', 'evidence', 'after', 'tests.txt'), 'ok\n');
+
+  writeFileSync(path.join(f.dir, 'pulls.json'), JSON.stringify([
+    { number: 40, state: 'OPEN', url: 'https://github.com/o/r/pull/40', isDraft: false, headRefName: 'feat/11-thing',
+      statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { status: 'COMPLETED', conclusion: 'FAILURE' }] },
+    { number: 41, state: 'MERGED', url: 'https://github.com/o/r/pull/41', isDraft: false, headRefName: 'feat/10-base', statusCheckRollup: [] },
+  ]));
+  writeFileSync(path.join(f.dir, 'agents.json'), JSON.stringify({ result: { agents: [
+    { name: 'issue-12', pane_id: 'w1:p1', tab_id: 'w1:t1', agent_status: 'working', cwd: wt, foreground_cwd: wt },
+  ] } }));
+  const at = (minutes) => new Date(Date.parse('2026-12-01T00:00:00Z') + minutes * 60_000).toISOString();
+  f.writeSchedule('main', {
+    40: {
+      prNumber: 40, issueId: 11, branch: 'feat/11-thing', status: 'analyzing', claimed: true, verdict: 'MERGE', reasons: [],
+      holdReason: null, retryCount: 0, lastError: null,
+      history: [
+        { status: 'discovered', at: at(0), reason: null }, { status: 'waiting', at: at(1), reason: 'CI 대기 / 리뷰 대기' },
+        { status: 'ready', at: at(5), reason: null }, { status: 'analyzing', at: at(10), reason: null },
+      ],
+    },
+    42: {
+      prNumber: 42, issueId: 12, branch: 'feat/12-bundle', status: 'waiting', claimed: false, verdict: 'HOLD', reasons: ['CI 대기'],
+      holdReason: null, retryCount: 0, lastError: null, history: [{ status: 'waiting', at: at(2), reason: 'CI 대기' }],
+    },
+  });
+  return { wt };
+}
+
+const OVERVIEW_ARGS = ['overview', '12', '#20', '129'];
+
+test('overview 는 선행 관계가 있는 묶음의 의존 그래프와 이슈별 상태를 함께 낸다', (t) => {
+  const f = fixture(t);
+  f.interruptWorktree();
+  const { wt } = seedBundle(f);
+  const out = f.json(OVERVIEW_ARGS);
+  const by = Object.fromEntries(out.issues.map((i) => [i.number, i]));
+
+  assert.deepEqual(out.roots, [12, 20, 129]);
+  assert.deepEqual(out.issues.map((i) => i.number), [10, 11, 12, 13, 20, 21, 22, 23, 129]);
+  assert.deepEqual(out.dependencies.cycles, [[20, 21]]);
+  assert.equal(out.dependencies.order, null);
+  assert.deepEqual([out.dependencies.missing, out.dependencies.notIssue, out.dependencies.unknown], [[22], [23], [13]]);
+  assert.deepEqual(out.dependencies.ready, [11, 129]);
+  assert.ok(out.dependencies.edges.some((e) => e.from === 11 && e.to === 12));
+  assert.match(out.mermaid, /^flowchart LR\n/);
+  assert.match(out.mermaid, /i11 --> i12/);
+
+  assert.deepEqual(by[12].waitingOn, [11, 13]);
+  assert.equal(by[12].statusLabel, 'status:in-process');
+  assert.deepEqual(by[12].worktrees.map((w) => w.path), [wt]);
+  assert.deepEqual(by[12].agents, [{ name: 'issue-12', status: 'working', role: 'start' }]);
+  assert.deepEqual(by[12].review, { status: 'reviewed', blocking: 1, reviewedSha: 'a'.repeat(40) });
+  assert.deepEqual(by[12].evidence, { location: 'worktree', before: 1, after: 0, comment: true });
+  assert.equal(by[12].pr, null);
+  assert.deepEqual(by[12].scheduler.map((e) => [e.prNumber, e.status]), [[42, 'waiting']]);
+  assert.deepEqual(by[11].pr, { number: 40, state: 'OPEN', url: 'https://github.com/o/r/pull/40', isDraft: false, ci: 'fail' });
+  assert.deepEqual(by[11].evidence, { location: 'main', before: 0, after: 1, comment: false });
+  assert.equal(by[10].tracker, 'done');
+  assert.equal(by[10].pr.ci, 'none');
+  assert.equal(by[13].tracker, 'unknown');
+  assert.equal(by[129].operations.length, 1);
+  assert.equal(by[129].operations[0].active, false);
+
+  const create = out.flow.operations.find((o) => o.operationType === 'worktree-create');
+  assert.deepEqual([create.total, create.completed, create.unfinished, create.durationMs.count], [2, 1, 1, 1]);
+  assert.deepEqual(out.flow.merge.waitMs, { count: 1, medianMs: 600_000, maxMs: 600_000 });
+  assert.equal(out.flow.merge.waitingNow, 1);
+  assert.deepEqual(out.flow.merge.holdReasons, [{ reason: 'CI 대기', count: 2 }, { reason: '리뷰 대기', count: 1 }]);
+  assert.deepEqual(out.sources, { tracker: 'unknown', pulls: 'ok', agents: 'ok' });
+
+  const human = f.start(OVERVIEW_ARGS);
+  assert.equal(human.code, 0, human.err);
+  assert.match(human.out, /#12● 막힘 ← #11 #13/);
+  assert.match(human.out, /✗ 순환: #20 → #21/);
+  assert.match(human.out, /PR {8}#40 OPEN {2}CI fail/);
+  assert.match(human.out, /HOLD 2 {2}CI 대기/);
+  assert.match(human.out, /실행 승인의 근거가 아니다/);
+  const chart = f.start([...OVERVIEW_ARGS, '--mermaid']);
+  assert.ok(chart.out.includes(`\`\`\`mermaid\n${out.mermaid}\n\`\`\``));
+});
+
+test('overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다', (t) => {
+  const f = fixture(t);
+  seedBundle(f);
+  rmSync(path.join(f.dir, 'pulls.json'));
+  rmSync(path.join(f.dir, 'issues', '11.json'));
+  const out = f.json(['overview', '12']);
+  const by = Object.fromEntries(out.issues.map((i) => [i.number, i]));
+  assert.deepEqual(out.sources, { tracker: 'unknown', pulls: 'unknown', agents: 'ok' });
+  assert.equal(by[11].tracker, 'unknown');
+  assert.deepEqual(by[12].pr, { number: null, state: 'unknown', url: null, isDraft: null, ci: 'unknown' });
+  assert.deepEqual(by[12].waitingOn, [11, 13]);
+  assert.equal(by[12].review.blocking, 1);
+
+  const ghCalls = () => f.calls().split('\n').filter((line) => line.startsWith('gh ')).length;
+  const before = ghCalls();
+  const offline = f.json(['overview', '12', '--offline']);
+  assert.equal(ghCalls(), before, '--offline 은 gh 를 부르지 않는다');
+  assert.deepEqual(offline.sources, { tracker: 'skipped', pulls: 'skipped', agents: 'ok' });
+  assert.deepEqual(offline.issues.map((i) => [i.number, i.tracker, i.pr.state]), [[12, 'unknown', 'unknown']]);
+
+  const human = f.start(['overview', '12']);
+  assert.match(human.out, /원격 조회: 트래커 unknown\(조회 실패\) · PR unknown\(조회 실패\)/);
+  const missing = f.start(['overview', '--json']);
+  assert.equal(missing.code, 2);
+  assert.equal(JSON.parse(missing.out).error.code, 'INVALID_REQUEST');
+});
+
+test('overview 의 --json 출력이 references/observe.md 의 구조와 같다', (t) => {
+  const f = fixture(t);
+  f.interruptWorktree();
+  seedBundle(f);
+  const shape = documentedShapes().overview;
+  const out = f.json(OVERVIEW_ARGS);
+  assert.equal(out.schema, 'samsara-observe/v1');
+  assert.equal(out.command, 'overview');
+  const seen = new Set();
+  assertShape(out, shape, 'overview', seen);
+  assert.deepEqual(arrayPaths(shape).filter((p) => !seen.has(p)), [], 'overview: 원소로 대조하지 못한 배열');
 });

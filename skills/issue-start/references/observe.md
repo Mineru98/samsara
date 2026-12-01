@@ -9,6 +9,7 @@ node <skill>/scripts/issue-start.mjs locks      [--json]
 node <skill>/scripts/issue-start.mjs queue      [--json]
 node <skill>/scripts/issue-start.mjs agents     [--issue <n>] [--for <agent-name>] [--json]
 node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
+node <skill>/scripts/issue-start.mjs overview   <n> [<n>...] [--mermaid] [--offline] [--json]
 ```
 
 | 명령 | 보여 주는 것 | 출처 |
@@ -19,6 +20,7 @@ node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
 | `queue` | merge scheduler 에 저장된 항목 | `<git-common-dir>/samsara/scheduler/` |
 | `agents` | herdr agent 와 이슈·워크트리 대응 | `herdr agent list` |
 | `doctor` | 위 전부와 환경, 라벨·state 불일치 | 위 출처와 트래커 열린 이슈 목록 1회 |
+| `overview` | 이슈 묶음의 의존 그래프와 이슈별 워크트리·agent·진행 작업·review·증거·PR·CI·scheduler, 흐름 통계 | 위 로컬 출처, `.issue/<n>/evidence/`, 트래커 이슈 조회(묶음의 이슈마다 1회), `gh pr list` 1회 |
 
 ## 원칙
 
@@ -28,6 +30,20 @@ node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
 - `queue` 는 저장된 값이다. 실행 상태(`merging`·`verifying`·`completed`·`recovery-required`)는 `issue-merge schedule` 이 Journal 과 원격 상태로 다시 계산한다.
 - `doctor` 만 네트워크를 쓴다. 트래커의 열린 이슈를 한 번(최대 200개) 조회해 `status:close` 라벨이 붙은 열린 이슈(R-16)를 찾는다. `--offline` 이면 건너뛴다.
 - watchdog(`/issue-watch`)의 `.issue/watchdog/` 와 정본이 겹치지 않는다. 이 조회는 상태를 따로 저장하지 않는다. 두 경로의 통합은 #257 이 맡는다.
+
+## overview
+
+`overview 223` 은 #223 에서 `## 선행 이슈` 를 따라 닿는 이슈를 모두 모아 한 화면에 보여 준다. 번호를 여럿 주면 그 묶음 전체다.
+이름이 `status` 가 아닌 것은 `issue-start.mjs status <n> <상태>` 가 이미 라벨을 바꾸는 쓰기 명령이기 때문이다. 조회 명령이 쓰기 명령과 이름을 나누면 인자 실수가 쓰기로 번지지 않는다.
+
+- 의존 그래프는 `issue-merge deps` 와 같은 `dependencyGraph`·`analyzeDependencies` 로 매번 계산한다(ADR-012). 사람용 출력은 위상 순서의 텍스트 그래프다. `--mermaid` 면 같은 그래프를 mermaid 로 낸다. JSON 에는 둘 다 실린다.
+- 끝난 이슈(닫힘 또는 `status:close`)는 선행을 따라가지 않는 잎이다. 지난 기록의 순환이 지금 판정을 막지 않게 하는 `deps` 의 규칙과 같다.
+- review·증거는 그 이슈 워크트리의 `.issue/<n>/evidence/` 를 먼저 보고, 없으면 증거가 미러된 주 체크아웃을 본다. `review.blocking` 은 `review.json` 의 critical·high 지적 수다.
+- PR 은 저장소의 PR 을 한 번(최대 200개) 읽어 head 브랜치 이름의 이슈 번호로 붙인다. 열린 PR 이 있으면 그것을, 없으면 가장 최근 PR 을 쓴다. CI 는 그 PR 의 check 결과를 `pass`·`fail`·`pending`·`none` 으로 묶는다.
+- 원격 조회가 실패하면 그 값만 `unknown` 이다. 트래커를 못 읽은 이슈는 `tracker: "unknown"`, PR 목록을 못 읽으면 모든 이슈의 `pr.state`·`pr.ci` 가 `unknown` 이다. 어느 쪽인지는 `sources` 에 남는다. `--offline` 은 두 원격 조회를 모두 건너뛴다(`skipped`).
+- 흐름 통계는 묶음 이슈의 Journal 작업과 scheduler 이력에서 계산한다. `durationMs` 는 시작부터 `completed` 까지, `startWaitMs` 는 시작부터 처음 `running` 까지다. `merge.waitMs` 는 scheduler 항목의 가장 이른 이력부터 처음 대기 상태(`discovered`·`waiting`·`blocked`·`ready`)를 벗어날 때까지다. 이력은 항목마다 최근 20개만 남아서 하한값이다. `holdReasons` 는 `waiting` 이력의 사유를 ` / ` 로 나눠 항목 수를 센다.
+- Journal 은 30일·끝난 작업 200개까지만 남는다. 그보다 오래된 흐름은 통계에 없다.
+- 결과는 표시용이다. merge·close·cleanup 이 이 출력을 읽어 판정하지 않는다.
 
 ## 판정
 
@@ -198,6 +214,66 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
   ]
 }
 ```
+
+```json observe:overview
+{
+  "schema": "string",
+  "command": "string",
+  "roots": ["number"],
+  "sources": { "tracker": "string", "pulls": "string", "agents": "string" },
+  "dependencies": {
+    "edges": [{ "from": "number", "to": "number" }],
+    "cycles": [["number"]],
+    "missing": ["number"],
+    "notIssue": ["number"],
+    "unknown": ["number"],
+    "ready": ["number"],
+    "order": "array|null"
+  },
+  "mermaid": "string",
+  "issues": [
+    {
+      "number": "number",
+      "title": "string|null",
+      "root": "boolean",
+      "tracker": "string",
+      "statusLabel": "string|null",
+      "predecessors": ["number"],
+      "waitingOn": ["number"],
+      "worktrees": [{ "path": "string", "branch": "string|null", "dirty": "boolean|null" }],
+      "agents": [{ "name": "string|null", "status": "string|null", "role": "string" }],
+      "operations": [{ "operationId": "string", "operationType": "string", "status": "string", "active": "boolean" }],
+      "review?": { "status": "string", "blocking": "number|null", "reviewedSha": "string|null" },
+      "evidence?": { "location": "string", "before": "number", "after": "number", "comment": "boolean" },
+      "pr?": { "number": "number|null", "state": "string", "url": "string|null", "isDraft": "boolean|null", "ci": "string" },
+      "scheduler": [
+        { "baseBranch": "string|null", "prNumber": "number", "status": "string", "verdict": "string|null", "holdReason": "string|null" }
+      ]
+    }
+  ],
+  "flow": {
+    "operations": [
+      {
+        "operationType": "string",
+        "total": "number",
+        "completed": "number",
+        "unfinished": "number",
+        "durationMs": { "count": "number", "medianMs": "number|null", "maxMs": "number|null" },
+        "startWaitMs": { "count": "number", "medianMs": "number|null", "maxMs": "number|null" }
+      }
+    ],
+    "merge": {
+      "entries": "number",
+      "waitingNow": "number",
+      "waitMs": { "count": "number", "medianMs": "number|null", "maxMs": "number|null" },
+      "holdReasons": [{ "reason": "string", "count": "number" }]
+    }
+  }
+}
+```
+
+`tracker` 는 `open`·`done`·`missing`(없는 번호)·`not-issue`(PR 번호)·`unknown`(조회 실패) 이다. `sources.*` 는 `ok`·`unknown`·`skipped` 다.
+`order` 는 선행이 앞에 오는 위상 순서이고 순환이 있으면 `null` 이다. `pr` 이 `null` 이면 그 이슈의 PR 이 없다는 뜻이고, 조회 실패와는 `state: "unknown"` 으로 구분한다.
 
 `doctor` 의 `findings[]` 는 설계 25장 오류 구조에 `severity`(`error`·`warn`·`info`)를 더한 것이다. `ok` 는 `error` 가 하나도 없을 때 `true` 다.
 `checks[].status` 는 `ok`·`warn`·`error`·`unknown`·`skipped` 다.

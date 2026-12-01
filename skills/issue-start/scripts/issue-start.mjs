@@ -16,7 +16,7 @@
  *   migrate              .issue-start / .issue-evidence 를 .issue 로 이관
  *   sync-base            증거 미러 뒤 주 체크아웃의 기본 브랜치를 최신화
  *   environment <n>      승인된 환경 준비(cache·hook) 실행 · 승인 · before 차단 확인 · 정리
- *   operations|worktrees|locks|queue|agents|doctor   읽기 전용 상태 조회 (issue-observe.mjs, references/observe.md)
+ *   operations|worktrees|locks|queue|agents|doctor|overview   읽기 전용 상태 조회 (issue-observe.mjs, references/observe.md)
  *
  * 사용:
  *   node issue-start.mjs fetch 59

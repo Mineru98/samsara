@@ -46,6 +46,7 @@
 | 13 | Phase별 Acceptance Criteria | [13-phase-acceptance-criteria.md](13-phase-acceptance-criteria.md) |
 | - | Environment Setup Trust Boundary (#211, 설계 15장) | [15-environment-trust-boundary.md](15-environment-trust-boundary.md) |
 | 19 | 내부 오류 코드와 exit code 대응표 (#217, 설계 25장) | [19-error-code-map.md](19-error-code-map.md) |
+| 20 | 통합 상태 조회 필요성 검토와 도입 결론 (#223, 설계 21장) | [20-unified-status-necessity.md](20-unified-status-necessity.md) |
 
 Phase 4 의 배포·보안 통합 검증 결과(#264, 설계 32.1)는 [14-security-packaging-validation.md](14-security-packaging-validation.md) 에 있다.
 

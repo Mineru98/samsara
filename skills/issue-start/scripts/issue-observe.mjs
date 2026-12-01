@@ -7,6 +7,7 @@
  *   queue        merge scheduler 에 저장된 항목
  *   agents       herdr agent 와 이슈·워크트리 대응
  *   doctor       위 전부와 환경·라벨 state 불일치를 25장 오류 구조로 종합
+ *   overview     이슈 묶음의 의존 그래프와 이슈별 워크트리·agent·작업·review·증거·PR·CI·scheduler, Journal 흐름 통계 (#223)
  *
  * 읽기 전용이다. Journal·lock·scheduler 파일, 실제 Git 상태, herdr agent 목록에서 매번 계산하고 아무것도 쓰지 않는다.
  * git 은 --no-optional-locks 로 불러 index 갱신도 하지 않는다. 별도 이벤트 저장소·telemetry 는 없다.
@@ -17,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { git, inferIssue, run } from './issue-common.mjs';
+import { analyzeDependencies, dependencyGraph, git, inferIssue, run } from './issue-common.mjs';
 import { listOperations, TRANSITIONS } from './issue-journal.mjs';
 import { inspectLocks, repoIdentity, worktreeId } from './issue-lock.mjs';
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
@@ -26,7 +27,7 @@ import { createTracker } from './issue-tracker.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
 
 export const SCHEMA = 'samsara-observe/v1';
-export const COMMANDS = ['operations', 'worktrees', 'locks', 'queue', 'agents', 'doctor'];
+export const COMMANDS = ['operations', 'worktrees', 'locks', 'queue', 'agents', 'doctor', 'overview'];
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const START = path.join(HERE, 'issue-start.mjs');
@@ -34,6 +35,7 @@ const MERGE = path.resolve(HERE, '..', '..', 'issue-merge', 'scripts', 'issue-me
 const LIVE_OWNER = ['alive', 'child-alive'];
 const CLOSED_LABEL = 'status:close';
 const TRACKER_LIMIT = 200;
+const PR_LIMIT = 200;
 
 /* ------------------------------------------------------------------ 수집 */
 
@@ -141,6 +143,7 @@ function collectQueue(ctx) {
   const dir = path.join(repoIdentity(ctx.root), 'samsara', 'scheduler');
   const queues = [];
   const unreadable = [];
+  ctx.schedulerHistory = [];
   const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort() : [];
   for (const name of names) {
     let store;
@@ -153,6 +156,9 @@ function collectQueue(ctx) {
     if (store?.schemaVersion !== 1 || !store.entries || typeof store.entries !== 'object') {
       unreadable.push({ file: name, error: 'SCHEDULER_UNSUPPORTED_SCHEMA' });
       continue;
+    }
+    for (const e of Object.values(store.entries)) {
+      ctx.schedulerHistory.push({ baseBranch: store.baseBranch ?? null, issueId: e.issueId ?? null, history: e.history ?? [] });
     }
     queues.push({
       baseBranch: store.baseBranch ?? null,
@@ -407,6 +413,231 @@ function doctor(ctx, opts) {
   return { ok: !findings.some((f) => f.severity === 'error'), checks, findings };
 }
 
+/* ------------------------------------------------------------------ overview */
+
+const BLOCKING_SEVERITY = ['critical', 'high'];
+const CI_FAIL = ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'];
+const CI_PASS = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
+const SCHEDULER_QUEUED = ['discovered', 'waiting', 'blocked', 'ready'];
+
+/** PR 은 저장소 전체를 한 번만 읽는다. 실패하면 null 이고 이슈별 PR 은 unknown 이 된다. */
+function collectPulls(ctx, opts) {
+  if (ctx.pulls !== undefined) return ctx.pulls;
+  ctx.pulls = null;
+  if (opts.offline) return ctx.pulls;
+  const r = run('gh', ['pr', 'list', '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,url,isDraft,headRefName,statusCheckRollup'], { cwd: ctx.root });
+  if (r.code !== 0) return ctx.pulls;
+  try {
+    const list = JSON.parse(r.out);
+    if (Array.isArray(list)) ctx.pulls = list;
+  } catch {
+    ctx.pulls = null;
+  }
+  return ctx.pulls;
+}
+
+function ciSummary(rollup) {
+  if (!Array.isArray(rollup)) return 'unknown';
+  if (rollup.length === 0) return 'none';
+  const states = rollup.map((c) => String(c?.conclusion || c?.state || '').toUpperCase());
+  if (states.some((s) => CI_FAIL.includes(s))) return 'fail';
+  return states.every((s) => CI_PASS.includes(s)) ? 'pass' : 'pending';
+}
+
+function pullFor(pulls, number) {
+  if (pulls === null) return { number: null, state: 'unknown', url: null, isDraft: null, ci: 'unknown' };
+  const mine = pulls.filter((p) => Number(inferIssue(p.headRefName)) === number);
+  const pr = mine.find((p) => p.state === 'OPEN') ?? mine[0];
+  if (!pr) return null;
+  return { number: pr.number, state: pr.state, url: pr.url ?? null, isDraft: Boolean(pr.isDraft), ci: ciSummary(pr.statusCheckRollup) };
+}
+
+/** `.issue/<n>/evidence/` 의 review·증거. 이슈 워크트리를 먼저 보고, 없으면 증거가 미러된 주 체크아웃을 본다. */
+function evidenceFor(dirs, number) {
+  for (const { location, dir } of dirs) {
+    const evidence = path.join(dir, '.issue', String(number), 'evidence');
+    if (!fs.existsSync(evidence)) continue;
+    const count = (sub) => {
+      try {
+        return fs.readdirSync(path.join(evidence, sub)).length;
+      } catch {
+        return 0;
+      }
+    };
+    let review = null;
+    const file = path.join(evidence, 'review.json');
+    if (fs.existsSync(file)) {
+      try {
+        const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+        review = {
+          status: typeof record.status === 'string' ? record.status : 'unknown',
+          blocking: Array.isArray(record.findings)
+            ? record.findings.filter((f) => BLOCKING_SEVERITY.includes(String(f?.severity).toLowerCase())).length
+            : null,
+          reviewedSha: record.reviewedSha ?? null,
+        };
+      } catch {
+        review = { status: 'unknown', blocking: null, reviewedSha: null };
+      }
+    }
+    return {
+      review,
+      evidence: { location, before: count('before'), after: count('after'), comment: fs.existsSync(path.join(evidence, 'comment.md')) },
+    };
+  }
+  return { review: null, evidence: null };
+}
+
+function spread(values) {
+  const sorted = values.filter((v) => Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
+  if (sorted.length === 0) return { count: 0, medianMs: null, maxMs: null };
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+  return { count: sorted.length, medianMs: median, maxMs: sorted.at(-1) };
+}
+
+const span = (from, to) => Date.parse(to) - Date.parse(from);
+
+/**
+ * 묶음 이슈의 Journal 작업과 scheduler 이력에서 계산한 흐름 통계.
+ * 소요는 시작부터 completed 까지, 착수 대기는 시작부터 처음 running 까지다.
+ * merge 대기는 scheduler 항목의 가장 이른 이력부터 처음 dispatch 될 때까지다. 이력은 항목마다 최근 20개만 남아서 하한값이다.
+ */
+function flowStats(ctx, numbers) {
+  const set = new Set(numbers);
+  const records = listOperations(ctx.root).filter((item) => item.record && set.has(Number(item.record.issueId))).map((item) => item.record);
+  const types = [...new Set(records.map((op) => op.operationType))].sort();
+  const operations = types.map((operationType) => {
+    const ops = records.filter((op) => op.operationType === operationType);
+    const done = ops.filter((op) => op.status === 'completed');
+    return {
+      operationType,
+      total: ops.length,
+      completed: done.length,
+      unfinished: ops.filter((op) => TRANSITIONS[op.status].length > 0).length,
+      durationMs: spread(done.map((op) => span(op.startedAt, op.completedAt))),
+      startWaitMs: spread(ops.map((op) => {
+        const running = op.history?.find((h) => h.status === 'running');
+        return running ? span(op.startedAt, running.at) : NaN;
+      })),
+    };
+  });
+
+  collectQueue(ctx);
+  const entries = ctx.schedulerHistory.filter((e) => set.has(Number(e.issueId)));
+  const waits = [];
+  let waitingNow = 0;
+  const holds = new Map();
+  for (const e of entries) {
+    const first = e.history[0];
+    const dispatched = e.history.find((h) => !SCHEDULER_QUEUED.includes(h.status));
+    if (first && dispatched) waits.push(span(first.at, dispatched.at));
+    if (SCHEDULER_QUEUED.includes(e.history.at(-1)?.status)) waitingNow += 1;
+    const reasons = new Set(e.history.filter((h) => h.status === 'waiting' && h.reason)
+      .flatMap((h) => String(h.reason).split(' / ')).map((r) => redact(r.trim())).filter(Boolean));
+    for (const reason of reasons) holds.set(reason, (holds.get(reason) ?? 0) + 1);
+  }
+  return {
+    operations,
+    merge: {
+      entries: entries.length,
+      waitingNow,
+      waitMs: spread(waits),
+      holdReasons: [...holds].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)),
+    },
+  };
+}
+
+const mermaidId = (n) => `i${n}`;
+
+function mermaid(nodes, edges) {
+  const lines = ['flowchart LR'];
+  for (const node of nodes) lines.push(`  ${mermaidId(node.number)}["#${node.number} ${node.tracker}"]:::${node.tracker.replace(/[^a-z]/g, '')}`);
+  for (const { from, to } of edges) lines.push(`  ${mermaidId(from)} --> ${mermaidId(to)}`);
+  lines.push('  classDef done fill:#d3f9d8,stroke:#2b8a3e', '  classDef open fill:#fff3bf,stroke:#e67700',
+    '  classDef unknown fill:#f1f3f5,stroke:#868e96,stroke-dasharray:3', '  classDef missing fill:#ffe3e3,stroke:#c92a2a',
+    '  classDef notissue fill:#ffe3e3,stroke:#c92a2a');
+  return lines.join('\n');
+}
+
+/**
+ * 이슈 묶음 하나의 통합 조회. roots 에서 `## 선행 이슈` 를 따라 닿는 이슈를 모두 본다.
+ * 원격(트래커·PR) 조회가 실패하면 그 값만 unknown 이고 나머지 로컬 상태는 그대로 낸다.
+ */
+function overview(ctx, opts) {
+  const roots = opts.issues;
+  const lookups = new Map();
+  const base = opts.offline ? { issueLookup: () => ({ error: '--offline' }) } : createTracker(ctx.root);
+  const tracker = {
+    issueLookup(n) {
+      const found = base.issueLookup(n);
+      lookups.set(Number(n), found.issue ?? null);
+      return found;
+    },
+  };
+  const graph = dependencyGraph(tracker, roots);
+  const deps = analyzeDependencies(graph, roots);
+  const numbers = deps.order ?? [...graph.keys()].sort((a, b) => a - b);
+  const edges = numbers.flatMap((n) => graph.get(n).predecessors.map((from) => ({ from, to: n })));
+
+  const worktrees = collectWorktrees(ctx);
+  const main = worktrees.find((wt) => wt.main);
+  const agents = collectAgents(ctx);
+  const { operations } = collectOperations(ctx);
+  const { queues } = collectQueue(ctx);
+  const pulls = collectPulls(ctx, opts);
+  const blocked = new Map(deps.blocked.map((b) => [b.number, b.waitingOn]));
+
+  const issues = numbers.map((number) => {
+    const node = graph.get(number);
+    const issue = lookups.get(number);
+    const own = worktrees.filter((wt) => wt.issueId === number && !wt.main);
+    const dirs = [...own.filter((wt) => !wt.prunable).map((wt) => ({ location: 'worktree', dir: wt.path })),
+      ...(main ? [{ location: 'main', dir: main.path }] : [])];
+    const label = (issue?.labels ?? []).map((l) => l?.name ?? l).find((name) => /^status:/.test(name));
+    return {
+      number,
+      title: issue?.title ?? null,
+      root: roots.includes(number),
+      tracker: node.status,
+      statusLabel: label ?? null,
+      predecessors: node.predecessors,
+      waitingOn: blocked.get(number) ?? [],
+      worktrees: own.map((wt) => ({ path: wt.path, branch: wt.branch, dirty: wt.prunable || wt.bare ? null : worktreeDirty(wt.path) })),
+      agents: agents.agents.filter((a) => a.issueIds.includes(number))
+        .map((a) => ({ name: a.name, status: a.status, role: a.role })),
+      operations: operations.filter((op) => op.issueId === number)
+        .map((op) => ({ operationId: op.operationId, operationType: op.operationType, status: op.status, active: op.active })),
+      ...evidenceFor(dirs, number),
+      pr: pullFor(pulls, number),
+      scheduler: queues.flatMap((q) => q.entries.filter((e) => Number(e.issueId) === number)
+        .map((e) => ({ baseBranch: q.baseBranch, prNumber: e.prNumber, status: e.status, verdict: e.verdict, holdReason: e.holdReason }))),
+    };
+  });
+
+  const sources = {
+    tracker: opts.offline ? 'skipped' : deps.unknown.length ? 'unknown' : 'ok',
+    pulls: opts.offline ? 'skipped' : pulls === null ? 'unknown' : 'ok',
+    agents: agents.available ? 'ok' : 'unknown',
+  };
+  return {
+    roots,
+    sources,
+    dependencies: {
+      edges,
+      cycles: deps.cycles,
+      missing: deps.missing,
+      notIssue: deps.notIssue,
+      unknown: deps.unknown,
+      ready: deps.ready,
+      order: deps.order,
+    },
+    mermaid: mermaid(issues, edges),
+    issues,
+    flow: flowStats(ctx, numbers),
+  };
+}
+
 /* ------------------------------------------------------------------ 조회 */
 
 export function observe(command, ctx, opts = {}) {
@@ -433,6 +664,7 @@ export function observe(command, ctx, opts = {}) {
       return { ...base, available, error, agents: list };
     }
     case 'doctor': return { ...base, ...doctor(ctx, opts) };
+    case 'overview': return { ...base, ...overview(ctx, opts) };
     default: throw new ObserveError('INVALID_REQUEST', `알 수 없는 조회: ${command}`);
   }
 }
@@ -442,6 +674,49 @@ export function observe(command, ctx, opts = {}) {
 const ago = (ms) => (ms === null ? '-' : ms < 60_000 ? `${Math.round(ms / 1000)}초` : ms < 3_600_000 ? `${Math.round(ms / 60_000)}분` : `${Math.round(ms / 3_600_000)}시간`);
 const OWNER_TEXT = { alive: '살아 있음', 'child-alive': '살아 있음(자식)', dead: '회수 가능', 'reused-pid': '회수 가능(PID 재사용)', unknown: '확인 불가' };
 const SEVERITY_MARK = { error: '✗', warn: '!', info: '·' };
+
+const TRACKER_MARK = { done: '✓', open: '●', missing: '?', 'not-issue': '?', unknown: '?' };
+const SOURCE_TEXT = { ok: '확인', unknown: 'unknown(조회 실패)', skipped: '건너뜀' };
+
+function renderOverview(result, say) {
+  const { dependencies: deps, issues } = result;
+  const byNumber = new Map(issues.map((i) => [i.number, i]));
+  const mark = (n) => `#${n}${TRACKER_MARK[byNumber.get(n)?.tracker] ?? '?'}`;
+  say(`의존 그래프 (기준 ${result.roots.map((n) => `#${n}`).join(' ')})`);
+  if (result.mermaidOnly) {
+    for (const line of ['```mermaid', ...result.mermaid.split('\n'), '```']) say(line);
+  } else {
+    for (const i of issues) {
+      const state = i.tracker !== 'open' ? i.tracker : i.waitingOn.length ? `막힘 ← ${i.waitingOn.map((n) => `#${n}`).join(' ')}` : '착수 가능';
+      say(`  ${mark(i.number)} ${state}${i.predecessors.length ? `  선행 ${i.predecessors.map(mark).join(' ')}` : ''}`);
+    }
+  }
+  for (const cycle of deps.cycles) say(`  ✗ 순환: ${cycle.map((n) => `#${n}`).join(' → ')}`);
+  say();
+  for (const i of issues) {
+    say(`#${i.number} ${i.title ?? '(제목 모름)'}  ${i.tracker}${i.statusLabel ? ` · ${i.statusLabel}` : ''}`);
+    for (const wt of i.worktrees) say(`  워크트리  ${wt.branch ?? 'detached'}  ${wt.dirty === null ? '상태 모름' : wt.dirty ? 'dirty' : 'clean'}  ${wt.path}`);
+    for (const a of i.agents) say(`  agent     ${a.name ?? '-'}  ${a.status ?? '-'}  ${a.role}`);
+    for (const op of i.operations) say(`  작업      ${op.active ? '진행 중' : '중단됨'}  ${op.operationType}  ${op.status}  ${op.operationId}`);
+    if (i.review) say(`  review    ${i.review.status}  blocking ${i.review.blocking ?? '-'}  ${i.review.reviewedSha?.slice(0, 7) ?? '-'}`);
+    if (i.evidence) say(`  증거      before ${i.evidence.before} · after ${i.evidence.after} · 코멘트 ${i.evidence.comment ? '있음' : '없음'} (${i.evidence.location === 'main' ? '주 체크아웃' : '워크트리'})`);
+    if (i.pr) say(`  PR        ${i.pr.number ? `#${i.pr.number} ` : ''}${i.pr.state}${i.pr.isDraft ? ' draft' : ''}  CI ${i.pr.ci}`);
+    for (const e of i.scheduler) say(`  scheduler base ${e.baseBranch}  PR #${e.prNumber}  ${e.status}  ${e.verdict ?? '-'}${e.holdReason ? `  보류: ${e.holdReason}` : ''}`);
+  }
+  say();
+  say('흐름 통계 (Journal·scheduler 이력)');
+  const time = (s) => (s.count ? `중앙 ${ago(s.medianMs)} · 최대 ${ago(s.maxMs)}` : '-');
+  if (result.flow.operations.length === 0) say('  Journal 기록 없음');
+  for (const op of result.flow.operations) {
+    say(`  ${op.operationType}  ${op.total}건 (완료 ${op.completed} · 미완 ${op.unfinished})  소요 ${time(op.durationMs)}  착수 대기 ${time(op.startWaitMs)}`);
+  }
+  const merge = result.flow.merge;
+  say(`  merge 대기  항목 ${merge.entries}개 · 지금 대기 ${merge.waitingNow}개  ${time(merge.waitMs)}`);
+  for (const h of merge.holdReasons) say(`    HOLD ${h.count}  ${h.reason}`);
+  say();
+  say(`원격 조회: 트래커 ${SOURCE_TEXT[result.sources.tracker]} · PR ${SOURCE_TEXT[result.sources.pulls]} · herdr ${SOURCE_TEXT[result.sources.agents]}`);
+  say('이 결과는 실행 승인의 근거가 아니다. 실행 명령은 실제 상태를 다시 보고 판정한다.');
+}
 
 export function render(result) {
   const lines = [];
@@ -490,6 +765,9 @@ export function render(result) {
         say(`${a.name ?? '-'}  ${a.status ?? '-'}  ${a.role}  이슈 ${a.issueIds.map((id) => `#${id}`).join(' ') || '-'}  ${a.worktreePath ?? '-'}  pane ${a.paneId ?? '-'}`);
       }
       break;
+    case 'overview':
+      renderOverview(result, say);
+      break;
     case 'doctor':
       for (const c of result.checks) say(`[${c.status}] ${c.name}: ${c.detail}`);
       say();
@@ -518,7 +796,13 @@ export function runObserveCli(command, argv, ctx) {
     else if (arg === '--offline' && command === 'doctor') opts.offline = true;
     else if (arg === '--issue' && command === 'agents' && /^#?\d+$/.test(argv[i + 1] ?? '')) opts.issue = argv[++i].replace('#', '');
     else if (arg === '--for' && command === 'agents' && argv[i + 1]) opts.for = argv[++i];
+    else if (arg === '--offline' && command === 'overview') opts.offline = true;
+    else if (arg === '--mermaid' && command === 'overview') opts.mermaid = true;
+    else if (command === 'overview' && /^#?\d+$/.test(arg)) opts.issues = [...new Set([...(opts.issues ?? []), Number(arg.replace('#', ''))])];
     else return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `알 수 없는 옵션: ${arg}`), 2);
+  }
+  if (command === 'overview' && !opts.issues?.length) {
+    return exitWith(opts, command, new ObserveError('INVALID_REQUEST', 'overview <이슈 번호>... 가 필요하다'), 2);
   }
   let result;
   try {
@@ -527,7 +811,7 @@ export function runObserveCli(command, argv, ctx) {
   } catch (error) {
     return exitWith(opts, command, error, 1);
   }
-  console.log(opts.json ? JSON.stringify(result, null, 2) : render(result));
+  console.log(opts.json ? JSON.stringify(result, null, 2) : render({ ...result, mermaidOnly: opts.mermaid }));
   return 0;
 }
 
