@@ -92,7 +92,7 @@ function loadStore(root, base) {
   const problem = storeProblem(store, { fileName: path.basename(file), repositoryId: repoId });
   if (problem) throw new SchedulerError(problem.code, `${problem.detail}: ${file}`);
   for (const [key, entry] of Object.entries(store.entries)) {
-    const reason = entryProblem(entry);
+    const reason = entryProblem(key, entry);
     if (reason) throw new SchedulerError('SCHEDULER_CORRUPT', `항목 ${key} 의 ${reason}: ${file}`);
   }
   return { file, store };

@@ -505,7 +505,7 @@ test('#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config se
   const s = sandbox(t);
   const locks = path.join(s.home, '.issue', 'locks');
   fs.symlinkSync(locks, locks);
-  const r = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), 'config', 'set', 'worktree.layout', 'sibling'], { env: s.env, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), 'config', 'set', 'terminals', 'ghostty'], { env: s.env, encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^✗ LOCK_UNSAFE_PATH: global-user-settings .* — lock 폴더가 symlink·링크 루프/);
   assert.doesNotMatch(r.stderr, /\n\s+at /);

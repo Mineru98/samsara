@@ -772,7 +772,7 @@ test('#355 설정 파일이 디렉터리·권한 없음이면 SETTINGS_UNREADABL
     reportSettingsError(() => readSettingsFile(${JSON.stringify(s.user)}));
   `);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^✗ SETTINGS_UNREADABLE: .*settings\.json — 읽지 못했다: 파일이 아니라 디렉터리다\. /);
+  assert.match(r.stderr, /^✗ SETTINGS_UNREADABLE: .*settings\.json — 읽지 못했다: 파일이 아니라 디렉터리다\. — 파일을 고치거나 지운 뒤 다시 실행한다$/m);
   assert.doesNotMatch(r.stderr, /\n\s+at /, '스택을 내지 않는다');
 });
 
@@ -818,7 +818,7 @@ test('#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 
     `);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(JSON.parse(r.stdout.trim()), 'main', '원격 ref 로 판별한다');
-    assert.match(r.stderr, /! SETTINGS_INVALID: .*git(\.baseBranch)?: (string|객체) 이어야 한다 — /);
+    assert.match(r.stderr, /! SETTINGS_INVALID: .*git(\.baseBranch)?: (string 이어야|객체여야) 한다 — /);
     assert.deepEqual(json(s.project), bad, '잘못 쓴 값을 판별 결과로 덮지 않는다');
   }
 });

@@ -30,6 +30,9 @@ export function storeProblem(store, { fileName, repositoryId }) {
 }
 
 const positiveInteger = (value) => Number.isInteger(value) && value > 0;
+/** scheduler 가 쓰는 toISOString() 형식만. schedule 은 이 값을 새 조회 시각과 문자열로 비교하므로 형식이 다르거나 미래면 그 항목을 영영 건너뛴다. */
+const observedTime = (value) => value == null
+  || (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && Date.parse(value) <= Date.now());
 
 /**
  * issue-merge scheduler 가 계산·잠금·전개에 쓰는 항목 필드와 그 모양. 하나라도 어긋나면 그 항목은 쓸 수 없다.
@@ -42,15 +45,19 @@ const ENTRY_FIELDS = [
   ['retryCount', (v) => Number.isInteger(v) && v >= 0, '0 이상의 정수가'],
   ['history', Array.isArray, '배열이'],
   ['settledOperations', Array.isArray, '배열이'],
-  // 아직 관측하지 않은 항목은 비어 있다. schedule 은 이 값을 새 조회 시각과 문자열로 비교한다.
-  ['observedAt', (v) => v == null || (typeof v === 'string' && !Number.isNaN(Date.parse(v))), '비었거나 시각 문자열이'],
+  // 아직 관측하지 않은 항목은 비어 있다.
+  ['observedAt', observedTime, '비었거나 지나간 ISO 시각이'],
 ];
 
-/** 항목 하나를 쓸 수 없으면 사유, 쓸 수 있으면 null. 사유가 있는 항목이 하나라도 있으면 파일은 SCHEDULER_CORRUPT 다. */
-export function entryProblem(entry) {
+/**
+ * 항목 하나를 쓸 수 없으면 사유, 쓸 수 있으면 null. 사유가 있는 항목이 하나라도 있으면 파일은 SCHEDULER_CORRUPT 다.
+ * key 는 entries 의 키다. schedule 은 키(PR 번호)로 항목을 찾는다.
+ */
+export function entryProblem(key, entry) {
   if (!isRecord(entry)) return '값이 객체가 아니다';
-  for (const [key, ok, expected] of ENTRY_FIELDS) {
-    if (!ok(entry[key])) return expected ? `${key} 가 ${expected} 아니다` : `status ${JSON.stringify(entry.status)} 는 허용되지 않는다`;
+  if (String(entry.prNumber) !== key) return `prNumber ${JSON.stringify(entry.prNumber)} 가 항목 키와 다르다`;
+  for (const [field, ok, expected] of ENTRY_FIELDS) {
+    if (!ok(entry[field])) return expected ? `${field} 가 ${expected} 아니다` : `status ${JSON.stringify(entry.status)} 는 허용되지 않는다`;
   }
   return null;
 }

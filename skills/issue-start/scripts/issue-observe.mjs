@@ -165,7 +165,7 @@ function collectQueue(ctx) {
       unreadable.push({ file: name, error: problem.code });
       continue;
     }
-    const valid = Object.values(store.entries).filter((e) => !entryProblem(e));
+    const valid = Object.entries(store.entries).filter(([key, e]) => !entryProblem(key, e)).map(([, e]) => e);
     if (valid.length !== Object.keys(store.entries).length) unreadable.push({ file: name, error: 'SCHEDULER_CORRUPT' });
     const histories = new Map(valid.map((e) => [e, e.history.filter((h) => typeof h?.at === 'string' && typeof h.status === 'string')]));
     for (const e of valid) {

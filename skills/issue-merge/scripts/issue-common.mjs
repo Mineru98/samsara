@@ -285,7 +285,7 @@ export function detectBase(root, remote = 'origin', explicit, { persist = true }
   const [key, value] = section != null && (typeof section !== 'object' || Array.isArray(section)) ? ['git', section] : ['git.baseBranch', recorded];
   if (value != null && value !== '') {
     // 잘못 쓴 기록을 판별 결과로 덮지 않는다. 사용자가 고칠 파일을 알 수 있게 남겨 둔다.
-    console.error(`! SETTINGS_INVALID: ${projectSettingsPath(root)} — ${key}: ${key === 'git' ? '객체' : 'string'} 이어야 한다 — 원격에서 판별한 브랜치를 쓰고 기록하지 않는다. 이 값을 고치거나 지운다.`);
+    console.error(`! SETTINGS_INVALID: ${projectSettingsPath(root)} — ${key}: ${key === 'git' ? '객체여야' : 'string 이어야'} 한다 — 원격에서 판별한 브랜치를 쓰고 기록하지 않는다. 이 값을 고치거나 지운다.`);
     persist = false;
   }
 

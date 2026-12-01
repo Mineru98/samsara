@@ -1281,7 +1281,7 @@ function autoProceed() {
     return resolveSetting('merge.autoProceed', { root: repoRoot() }).value;
   } catch (error) {
     if (!(error instanceof SettingsError) && !error?.syscall) throw error;
-    console.error(`! ${error.message} — merge.autoProceed 를 false 로 보고 매번 묻습니다.`);
+    console.error(`! ${error.message} — merge.autoProceed 를 false 로 보고 매번 묻는다.`);
     return false;
   }
 }
