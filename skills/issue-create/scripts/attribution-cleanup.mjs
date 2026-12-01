@@ -77,6 +77,7 @@ function collectTargets(repo) {
   const issues = listJson(`repos/${repo}/issues?state=all&per_page=100`, '{number, url: .html_url, pr: (.pull_request != null), body}')
     .map((item) => ({
       kind: item.pr ? 'pr' : 'issue',
+      id: item.number,
       ref: `#${item.number}`,
       url: item.url,
       apiPath: `repos/${repo}/issues/${item.number}`,
@@ -85,6 +86,7 @@ function collectTargets(repo) {
   const comments = listJson(`repos/${repo}/issues/comments?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'comment',
+      id: item.id,
       ref: `comment ${item.id}`,
       url: item.url,
       apiPath: `repos/${repo}/issues/comments/${item.id}`,
@@ -93,6 +95,7 @@ function collectTargets(repo) {
   const reviews = listReviews(repo)
     .map((item) => ({
       kind: 'review',
+      id: item.id,
       ref: `review ${item.id}`,
       url: item.url,
       apiPath: `repos/${repo}/pulls/${item.number}/reviews/${item.id}`,
@@ -102,6 +105,7 @@ function collectTargets(repo) {
   const reviewComments = listJson(`repos/${repo}/pulls/comments?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'review-comment',
+      id: item.id,
       ref: `review-comment ${item.id}`,
       url: item.url,
       apiPath: `repos/${repo}/pulls/comments/${item.id}`,
@@ -110,6 +114,7 @@ function collectTargets(repo) {
   const releases = listJson(`repos/${repo}/releases?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'release',
+      id: item.id,
       ref: `release ${item.id}`,
       url: item.url,
       apiPath: `repos/${repo}/releases/${item.id}`,
@@ -117,7 +122,12 @@ function collectTargets(repo) {
     }));
   return [...issues, ...comments, ...reviews, ...reviewComments, ...releases]
     .map((target) => ({ ...target, ...stripAttribution(target.body ?? '') }))
-    .filter((target) => target.removed.length);
+    .filter((target) => {
+      if (!target.removed.length) return false;
+      if (Number.isSafeInteger(target.id) && target.id > 0) return true;
+      console.error(`! ${target.kind} 건너뜀: id(${target.id ?? '없음'})가 올바르지 않아 수정할 경로를 만들 수 없습니다 ${target.url ?? ''}`.trimEnd());
+      return false;
+    });
 }
 
 const KIND_WIDTH = 'review-comment'.length;

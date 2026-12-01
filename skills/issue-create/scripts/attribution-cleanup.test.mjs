@@ -146,22 +146,49 @@ test('--repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 
   }
 });
 
-test('GraphQL 리뷰 응답의 PR 항목 모양이 어긋나면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다', (t) => {
-  const cases = {
-    '빈 객체': '{}\n',
-    'reviews 누락': '{"number":2,"more":false}\n',
-    'reviews null': '{"number":2,"more":false,"reviews":null}\n',
-    'number 누락': '{"more":false,"reviews":[]}\n',
-    '빈 배열': '[]\n',
-    null: 'null\n',
-  };
+function assertMalformedStops(t, cases, message) {
   for (const [name, raw] of Object.entries(cases)) {
     const run = setup(t, { GH_RAW_GRAPHQL: raw });
     const r = run('--repo', 'o/r', '--apply');
     assert.equal(r.code, 1, name);
-    assert.match(r.stderr, /^✗ gh api graphql [^\n]*\n$/, name);
+    assert.match(r.stderr, message, name);
     assert.doesNotMatch(r.stderr, /TypeError|^ +at /m, name);
     assert.doesNotMatch(r.stdout, /APPLIED=/, name);
     assert.deepEqual(r.calls.filter((call) => call.args.includes('-X')), [], name);
   }
+}
+
+test('GraphQL 리뷰 응답의 PR 항목에 number·reviews 가 없으면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다', (t) => {
+  assertMalformedStops(t, {
+    '빈 객체': '{}\n',
+    'reviews 누락': '{"number":2,"more":false}\n',
+    'reviews null': '{"number":2,"more":false,"reviews":null}\n',
+    'number 누락': '{"more":false,"reviews":[]}\n',
+  }, /^✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: [^\n]*\n$/);
+});
+
+test('GraphQL 리뷰 응답 줄이 객체가 아니면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다', (t) => {
+  assertMalformedStops(t, {
+    '빈 배열': '[]\n',
+    null: 'null\n',
+  }, /^✗ gh api graphql --paginate 응답이 예상한 객체 모양이 아닙니다: [^\n]*\n$/);
+});
+
+test('id 가 없거나 null 인 리뷰는 attribution 줄이 있어도 건너뛰고 사유를 알리며 그 리뷰로는 쓰지 않는다', (t) => {
+  const reviews = [
+    { url: 'https://github.com/o/r/pull/2#pullrequestreview-a', body: `id 없음\n${FOOTER}\n` },
+    { id: null, url: 'https://github.com/o/r/pull/2#pullrequestreview-b', body: `id null\n${FOOTER}\n` },
+  ];
+  const run = setup(t, { GH_RAW_GRAPHQL: `${JSON.stringify({ number: 2, more: false, reviews })}\n` });
+  const r = run('--repo', 'o/r', '--apply');
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.stderr, [
+    '! review 건너뜀: id(없음)가 올바르지 않아 수정할 경로를 만들 수 없습니다 https://github.com/o/r/pull/2#pullrequestreview-a',
+    '! review 건너뜀: id(없음)가 올바르지 않아 수정할 경로를 만들 수 없습니다 https://github.com/o/r/pull/2#pullrequestreview-b',
+    '',
+  ].join('\n'));
+  assert.doesNotMatch(r.stdout, /^review /m);
+  const writes = r.calls.filter((call) => call.args.includes('-X')).map((call) => call.args[3]);
+  assert.deepEqual(writes, ['repos/o/r/pulls/comments/30', 'repos/o/r/releases/40']);
+  assert.match(r.stdout, /^APPLIED=2$/m);
 });
