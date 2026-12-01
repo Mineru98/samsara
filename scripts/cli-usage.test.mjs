@@ -304,7 +304,7 @@ test('모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼�
     [create, ['ensure-label', 'x', '--color', 'zzz'], '--color 는 6자리 16진 색이다(예: d73a4a): zzz'],
     [create, [...body, '--bump', 'bogus', '--dry-run'], '--bump 은 patch | minor | major 중 하나여야 한다: bogus'],
     ['skills/issue-start/scripts/issue-start.mjs', ['guard', '--message', '--issue', '1'], '--message 에 값이 필요하다'],
-    ['skills/issue-start/scripts/issue-start.mjs', ['environment', '1', '--approve-hook', 'h', '--timeout', 'abc'], '--timeout 은 1 이상의 정수(초)다: abc'],
+    ['skills/issue-start/scripts/issue-start.mjs', ['environment', '1', '--approve-hook', 'h', '--timeout', 'abc'], '--timeout 은 1~86400 사이 정수(초)다: abc'],
     ['skills/issue-start/scripts/issue-start.mjs', ['commit-check', '--scanner', 'bogus'], '알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)'],
     ['skills/issue-end/scripts/issue-end.mjs', ['commit-check', '--issue', '1', '--scanner', 'bogus'], '알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)'],
     [version, ['notes', '--from', '--to', 'HEAD'], '--from 에 값이 필요하다'],
@@ -327,6 +327,19 @@ test('모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼�
     assert.match(r.stderr, /^사용법/m, args.join(' '));
   }
   assert.equal(calls(), '', 'gh·herdr 를 부르지 않는다');
+
+  const token = FAKE_TOKEN;
+  const masked = run('bash', [path.join(repo, watchdog), ...wd, '--interval', token], work);
+  assert.equal(masked.stderr.split('\n')[0], '✗ --interval 는 0 이상의 정수다: [REDACTED]');
+
+  for (const [args, passed] of [
+    [['unlabeled', '--state', 'closed', '--limit', '3'], 'issue list --state closed --limit 3'],
+    [['search', 'q', '--limit', '5'], '--limit 5'],
+    [['ensure-label', 'x', '--color', '#d73a4a', '--desc', 'd'], '#d73a4a'],
+  ]) {
+    run('node', [path.join(repo, create), ...args], work);
+    assert.ok(calls().includes(passed), `${args.join(' ')} 는 값을 그대로 gh 에 넘긴다: ${calls()}`);
+  }
 });
 
 test('상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr 에 gh 가 낸 원인과 다음 행동을 낸다', (t) => {

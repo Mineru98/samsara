@@ -70,7 +70,7 @@ import { affectedPaths, runCommitCheckCli, scanMirror, SCANNERS } from './commit
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import {
   approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readApprovals, readEnvironment, readProjectHooks,
-  revokeCache, revokeHook, setupEnvironment, teardownEnvironment,
+  MAX_HOOK_TIMEOUT_MS, revokeCache, revokeHook, setupEnvironment, teardownEnvironment,
 } from './worktree-environment.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
@@ -911,14 +911,15 @@ async function cmdEnvironment(number, root, opts) {
   ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
   if (actions.length > 1) usage(2, `environment 옵션이 충돌한다: ${actions.join(', ')} — 한 번에 하나만 쓴다.`);
   if (opts.timeout !== undefined && opts.approveHook === undefined) usage(2, 'environment 옵션이 충돌한다: --timeout 은 --approve-hook 과 함께만 쓴다.');
-  if (opts.timeout && !opts.timeout.startsWith('-') && !(/^\d+$/.test(opts.timeout) && Number(opts.timeout) > 0 && Number.isSafeInteger(Number(opts.timeout)))) {
-    usage(2, `--timeout 은 1 이상의 정수(초)다: ${opts.timeout}`);
+  const maxTimeout = MAX_HOOK_TIMEOUT_MS / 1000;
+  if (opts.timeout && !opts.timeout.startsWith('-') && !(/^\d{1,6}$/.test(opts.timeout) && Number(opts.timeout) > 0 && Number(opts.timeout) <= maxTimeout)) {
+    usage(2, `--timeout 은 1~${maxTimeout} 사이 정수(초)다: ${opts.timeout}`);
   }
   for (const [flag, value] of [
     ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
     ['--revoke-cache', opts.revokeCache], ['--timeout', opts.timeout],
   ]) {
-    if (value !== undefined && (value === '' || value.startsWith('-'))) usage(2, `environment 옵션 ${flag} 에 값이 없다.`);
+    if (value !== undefined && (value === '' || value.startsWith('-'))) usage(2, `${flag} 에 값이 필요하다`);
   }
   // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
   if ((opts.approveHook || actions.length === 0) && !isLinkedWorktree(root)) {
@@ -1333,11 +1334,11 @@ function main() {
     else if (arg === '--scanner') opts.scanner = optionValue(argv, ++i, arg);
     else if (arg === '--check') opts.check = true;
     else if (arg === '--teardown') opts.teardown = true;
-    else if (arg === '--approve-hook') opts.approveHook = argv[++i] ?? '';
-    else if (arg === '--approve-cache') opts.approveCache = argv[++i] ?? '';
-    else if (arg === '--revoke-hook') opts.revokeHook = argv[++i] ?? '';
-    else if (arg === '--revoke-cache') opts.revokeCache = argv[++i] ?? '';
-    else if (arg === '--timeout') opts.timeout = argv[++i] ?? '';
+    else if (arg === '--approve-hook') opts.approveHook = optionValue(argv, ++i, arg);
+    else if (arg === '--approve-cache') opts.approveCache = optionValue(argv, ++i, arg);
+    else if (arg === '--revoke-hook') opts.revokeHook = optionValue(argv, ++i, arg);
+    else if (arg === '--revoke-cache') opts.revokeCache = optionValue(argv, ++i, arg);
+    else if (arg === '--timeout') opts.timeout = optionValue(argv, ++i, arg);
     else if (arg.startsWith('--')) continue;
     else if (arg.startsWith('-')) usage(2, `알 수 없는 옵션: ${arg}`);
     else {

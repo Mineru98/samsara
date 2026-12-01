@@ -41,6 +41,10 @@ EOF
 }
 
 # ── 인자 ─────────────────────────────────────────────────────────────
+# 받은 값을 오류에 되돌려 보일 때 토큰 모양 값을 가린다(issue-redact.mjs 의 토큰 패턴과 같다).
+shown() {
+  printf '%s' "$1" | sed -E 's/(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|(AKIA|ASIA)[0-9A-Z]{16}|sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/[REDACTED]/g'
+}
 REPO="" VERSION="" ORCH="" WORKSPACE="${HERDR_WORKSPACE_ID:-}" ISSUES_RAW=""
 INTERVAL=30 STALL_SEC=300 WAKE_COOLDOWN=300 SPAWN_AFTER=3 T=25 ROUNDS=0
 BASE=main STATE_DIR="" PLAN="" SPAWN_PROMPT="" SPAWN_CMD="cc --mode=dev --model=opus"
@@ -58,7 +62,7 @@ while [ $# -gt 0 ]; do
       esac
       shift 2;;
     -h|--help) usage;;
-    *) printf '✗ 알 수 없는 인자: %s\n\n' "$1" >&2; usage;;
+    *) printf '✗ 알 수 없는 인자: %s\n\n' "$(shown "$1")" >&2; usage;;
   esac
 done
 
@@ -68,9 +72,9 @@ missing=()
 [ -n "$ORCH" ] || missing+=(--orch)
 [ -n "$WORKSPACE" ] || missing+=("--workspace(또는 HERDR_WORKSPACE_ID)")
 if [ ${#missing[@]} -gt 0 ]; then printf '✗ 필수 인자가 빠졌다: %s\n\n' "${missing[*]}" >&2; usage; fi
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf '✗ --version 은 X.Y.Z 형식이다: %s\n\n' "$VERSION" >&2; usage; }
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf '✗ --version 은 X.Y.Z 형식이다: %s\n\n' "$(shown "$VERSION")" >&2; usage; }
 for pair in "--interval=$INTERVAL" "--stall=$STALL_SEC" "--wake-cooldown=$WAKE_COOLDOWN" "--spawn-after=$SPAWN_AFTER" "--timeout=$T" "--rounds=$ROUNDS"; do
-  [[ "${pair#*=}" =~ ^[0-9]{1,9}$ ]] || { printf '✗ %s 는 0 이상의 정수다: %s\n\n' "${pair%%=*}" "${pair#*=}" >&2; usage; }
+  [[ "${pair#*=}" =~ ^[0-9]{1,9}$ ]] || { printf '✗ %s 는 0 이상의 정수다: %s\n\n' "${pair%%=*}" "$(shown "${pair#*=}")" >&2; usage; }
 done
 for pair in "--interval=$INTERVAL" "--spawn-after=$SPAWN_AFTER" "--timeout=$T"; do
   [ "${pair#*=}" -ge 1 ] || { printf '✗ %s 는 1 이상이어야 한다: %s\n\n' "${pair%%=*}" "${pair#*=}" >&2; usage; }
@@ -78,7 +82,7 @@ done
 INITIAL=()
 for n in ${ISSUES_RAW//,/ }; do
   n=${n#\#}
-  [[ "$n" =~ ^[0-9]{1,9}$ ]] && [ "$n" -ge 1 ] || { printf '✗ --issues 에 이슈 번호가 아닌 값이 있다: %s\n\n' "$n" >&2; usage; }
+  [[ "$n" =~ ^[0-9]{1,9}$ ]] && [ "$n" -ge 1 ] || { printf '✗ --issues 에 이슈 번호가 아닌 값이 있다: %s\n\n' "$(shown "$n")" >&2; usage; }
   INITIAL+=("$n")
 done
 for f in "$START" "$MERGE"; do
