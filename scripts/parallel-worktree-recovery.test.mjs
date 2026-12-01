@@ -54,6 +54,8 @@ before-branch-delete)
   if [ "$1" = branch ] && [ "$2" = -d ]; then kill -9 $PPID; exit 137; fi;;
 after-branch-delete)
   if [ "$1" = branch ] && [ "$2" = -d ]; then "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
+fetch-after-push)
+  if [ "$1" = push ]; then "$REAL" "$@"; s=$?; [ $s = 0 ] && "$REAL" fetch -q origin; exit $s; fi;;
 move-tracking-after-push)
   if [ "$1" = push ]; then "$REAL" "$@"; s=$?; [ $s = 0 ] && "$REAL" update-ref "$SAMSARA_MOVE_REF" "$SAMSARA_MOVE_TO"; exit $s; fi;;
 record-push)
@@ -629,8 +631,20 @@ test('#320 push 와 추적 ref 갱신 사이에 lock 밖 쓰기가 추적 ref �
   });
   assert.equal(r.json?.pushed, true, detail(r));
   assert.equal(r.json?.mirrorRef, 'main', r.out);
-  assert.match(r.json?.trackingError ?? '', /refs\/remotes\/origin\/main 가 push 전 값\([0-9a-f]{40}\)에서 바뀌어 덮지 않았다/);
+  assert.match(r.json?.trackingError ?? '', /refs\/remotes\/origin\/main 가 push 전 값\([0-9a-f]{40}\)에서 [0-9a-f]{40}\(으\)로 바뀌어 덮지 않았다/);
   assert.equal(f.g('rev-parse', 'refs/remotes/origin/main'), moved, 'lock 밖에서 옮긴 값을 덮지 않는다');
   assert.notEqual(f.gitIn(path.join(f.dir, 'origin.git'), 'rev-parse', 'main'), moved, 'push 자체는 원격에 반영됐다');
+  assertSettled(f);
+});
+
+test('#320 다른 fetch 가 추적 ref 를 이미 push 한 값으로 맞췄으면 비교 갱신 실패를 알리지 않는다', async (t) => {
+  const f = fixture(t, { issues: [] });
+  mkdirSync(path.join(f.repo, '.issue', '813', 'evidence', 'after'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue', '813', 'evidence', 'after', 'result.txt'), 'evidence 813\n');
+  const r = await f.node(START, ['evidence-mirror', '813', '--push'], { fault: 'fetch-after-push' });
+  assert.equal(r.json?.pushed, true, detail(r));
+  assert.equal(r.json?.trackingError, undefined, r.out);
+  assert.doesNotMatch(r.err, /덮지 않았다/);
+  assert.equal(f.g('rev-parse', 'refs/remotes/origin/main'), f.gitIn(path.join(f.dir, 'origin.git'), 'rev-parse', 'main'));
   assertSettled(f);
 });

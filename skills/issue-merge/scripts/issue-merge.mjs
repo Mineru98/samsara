@@ -639,7 +639,7 @@ function continuePush(root, wt, branch) {
     const head = git(['rev-parse', 'HEAD'], { cwd: wt }).out;
     const p = pushTracked(wt, 'origin', { ref: `refs/heads/${branch}`, src: 'HEAD' });
     const remote = git(['ls-remote', 'origin', `refs/heads/${branch}`], { cwd: wt }).out.split(/\s/)[0] || null;
-    if (p.code === 0 && remote === head) return { status: 'completed', update: { headAfter: head }, result: { pushed: true } };
+    if (p.code === 0 && remote === head) return { status: 'completed', update: { headAfter: head }, result: { pushed: true, trackingError: p.trackingError } };
     if (p.code !== 0 && remote !== head) return { status: 'failed', update: { errorCode: 'PUSH_FAILED', errorSummary: p.err || p.out }, result: { pushed: false, reason: p.err || p.out } };
     return { status: 'recovery-required', update: { errorCode: 'PUSH_NOT_OBSERVED', observedState: { remote, head } }, result: { pushed: p.code === 0, reason: p.err || p.out || null } };
   });
@@ -648,6 +648,7 @@ function continuePush(root, wt, branch) {
   console.log(JSON.stringify({
     committed: true, worktree: wt, branch, pushed: outcome.result.pushed, autoProceed: autoProceed(),
     approvalId: approval.record.approvalId, reason: redact(outcome.result.reason ?? null), note: null,
+    ...(outcome.result.trackingError ? { trackingError: outcome.result.trackingError } : {}),
   }, null, 2));
   if (!outcome.result.pushed) process.exit(1);
 }
