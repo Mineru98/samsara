@@ -1,0 +1,557 @@
+HEAD fca7ebcfb78ead17f25e40b2466d52506aac873e
+### G03 merge close-cleanup issue 없음
+rc=2 stdout=0B stderr=120B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: issue 는 1 이상의 정수여야 한다: undefined
+### G04 start 없는 파일
+rc=2 stdout=0B stderr=72B
+-- stdout
+-- stderr
+✗ ENOENT: ENOENT: no such file or directory, open '/nonexistent.json'
+### G04 start 디렉터리
+rc=2 stdout=0B stderr=59B
+-- stdout
+-- stderr
+✗ EISDIR: EISDIR: illegal operation on a directory, read
+### G19 start 깊은 중첩
+rc=1 stdout=0B stderr=53B
+-- stdout
+-- stderr
+✗ INTERNAL_ERROR: Maximum call stack size exceeded
+### contract start bogus
+rc=2 stdout=0B stderr=137B
+-- stdout
+-- stderr
+✗ UNKNOWN_PROPERTY: request 의 키는 정확히 apiVersion, checkpoint, contractId, effectResult, input, phaseId, state 여야 한다
+### G04 merge 없는 파일
+rc=2 stdout=0B stderr=127B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: ENOENT: no such file or directory, open '/nonexistent.json'
+### G04 merge 디렉터리
+rc=2 stdout=0B stderr=114B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: EISDIR: illegal operation on a directory, read
+### G19 merge 깊은 중첩
+rc=2 stdout=0B stderr=100B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: Maximum call stack size exceeded
+### contract merge bogus
+rc=2 stdout=0B stderr=160B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request 의 키는 정확히 apiVersion, checkpoint, contractId, data, phaseId 여야 한다
+### G04 end 없는 파일
+rc=2 stdout=0B stderr=127B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: ENOENT: no such file or directory, open '/nonexistent.json'
+### G04 end 디렉터리
+rc=2 stdout=0B stderr=114B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: EISDIR: illegal operation on a directory, read
+### G19 end 깊은 중첩
+rc=2 stdout=0B stderr=100B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: Maximum call stack size exceeded
+### contract end bogus
+rc=2 stdout=0B stderr=161B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request 의 키는 정확히 apiVersion, checkpoint, contractId, input, phaseId 여야 한다
+### G08 end-tab 없는 agent
+rc=1 stdout=43B stderr=455B
+-- stdout
+SKIP: 종료 선택지를 찾지 못함 ()
+-- stderr
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import sys,json;d=json.load(sys.stdin)['result']['agent'];print(d["pane_id"])
+                      ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+KeyError: 'result'
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import sys,json;d=json.load(sys.stdin)['result']['agent'];print(d["tab_id"])
+                      ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+KeyError: 'result'
+### G08 start-finish 없는 agent
+rc=1 stdout=30B stderr=228B
+-- stdout
+STOP: 예상 밖 선택지 ()
+-- stderr
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import sys,json;print(json.load(sys.stdin)['result']['agent']['pane_id'])
+                          ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+KeyError: 'result'
+### G08 start-tab NOT_STARTED
+rc=3 stdout=27B stderr=241B
+-- stdout
+issue-9 t1 p1 NOT_STARTED:
+-- stderr
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import sys,json;d=json.load(sys.stdin);print(d["result"]["agent"]["agent_status"])
+                                                 ~^^^^^^^^^^
+KeyError: 'result'
+### node gh-env.mjs [config set]
+rc=2 stdout=323B stderr=564B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+✗ config get [key] 또는 config set <key> <value> 로 쓴다
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### node gh-env.mjs [config set terminals ,]
+rc=2 stdout=322B stderr=571B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### node gh-env.mjs [config get nokey]
+rc=0 stdout=514B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### node gh-env.mjs [config get]
+rc=0 stdout=1013B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### node gh-env.mjs [plan]
+rc=0 stdout=1196B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### node gh-env.mjs [install --dry-run]
+rc=0 stdout=635B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### node gh-env.mjs [detect]
+rc=0 stdout=323B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### node gh-env.mjs [status]
+rc=0 stdout=788B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### python3 gh_env.py [config set]
+rc=2 stdout=312B stderr=577B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+✗ config get [key] 또는 config set <key> <value> 로 쓴다
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### python3 gh_env.py [config set terminals ,]
+rc=2 stdout=313B stderr=584B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### python3 gh_env.py [config get nokey]
+rc=0 stdout=506B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### python3 gh_env.py [config get]
+rc=0 stdout=990B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### python3 gh_env.py [plan]
+rc=0 stdout=1190B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### python3 gh_env.py [install --dry-run]
+rc=0 stdout=627B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### python3 gh_env.py [detect]
+rc=0 stdout=313B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### python3 gh_env.py [status]
+rc=0 stdout=778B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### sh gh-env.sh [config set]
+rc=2 stdout=322B stderr=564B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+✗ config get [key] 또는 config set <key> <value> 로 쓴다
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### sh gh-env.sh [config set terminals ,]
+rc=2 stdout=323B stderr=571B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### sh gh-env.sh [config get nokey]
+rc=0 stdout=514B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### sh gh-env.sh [config get]
+rc=0 stdout=1013B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### sh gh-env.sh [plan]
+rc=0 stdout=1198B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### sh gh-env.sh [install --dry-run]
+rc=0 stdout=637B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### sh gh-env.sh [detect]
+rc=0 stdout=323B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### sh gh-env.sh [status]
+rc=0 stdout=786B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr

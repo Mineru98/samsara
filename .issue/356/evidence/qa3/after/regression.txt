@@ -1,0 +1,15 @@
+## 전체 회귀 (HEAD abf05c7, TMPDIR=저장소 밖)
+ℹ tests 1079
+ℹ pass 1067
+ℹ fail 0
+ℹ skipped 12
+
+## 공통 검사
+shared modules: 19 sources, 71 copies match
+capability bundle: 3 copies match
+✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `6318603`(main 
+
+## herdr-orch 인자 24건: qa-cli-ux-evidence/03-herdr-orch-args.txt 와 exit·stdout·stderr 바이트 동일 (diff 0)
+## c-herdr.sh 대조: 차이는 NOT_STARTED: → NOT_STARTED:unknown 과 Traceback 4줄 제거뿐(나머지는 시각). c-handle.sh: 임시 저장소 SHA 외 동일
+
+## 새 테스트 6개 + 보강 3개는 수정 전 커밋(fca7ebc, c36c50f)에서 실패하고 HEAD 에서 통과

@@ -1,79 +1,65 @@
-## 작업 요약 (QA cycle 2 추가 수정, 갱신)
+## 작업 요약 (QA cycle 3 추가 수정: W03·W05·W06)
 
-앞선 리포트 뒤에 리뷰 low 4건과 오케스트레이터가 지시한 5개 항목을 고쳤다. 이 코멘트가 최종 상태다.
-
-QA cycle 2 가 남긴 V06·V07 을 고쳤다. 스킬 CLI 와 `scripts/` 유지보수 CLI 를 쓰는 사람과 오케스트레이터는 이제 `--help` 로 무거운 작업이나 파일 쓰기를 일으키지 않는다. 잘못 부르면 받은 값이 담긴 원인 한 줄과 사용법을 exit 2 로 받는다. 규칙은 그대로 `docs/architecture/0.4.0/19-error-code-map.md` 의 "CLI 출력 규칙" 한 곳에 있다.
-#349 리포트의 low 항목도 함께 고쳤다. `issue-merge plan-dir 0` 은 이제 거부되고 `.issue/merge/0` 을 만들지 않는다.
-작업 브랜치는 `fix/356-qa2-cli-help-exit` 이고, #375·#376·#377·#379·#380 이 merge 된 main `2229fa8` 위에 있다. 그 PR 들이 고친 함수(cmdClose·cmdMerge·cmdDeps·cmdUnblocked·pureTreePath)는 문구와 exit 만 바꿨다.
+QA cycle 3 이 남긴 W03·W05·W06 을 고쳤다. 오케스트레이터와 스킬 CLI 를 쓰는 사람은 이제 phase 요청 파일 오류, herdr 조회 실패, gh-env 사용법 오류를 만나도 Node 원문·`undefined`·Python Traceback 없이 한국어 원인 한 줄을 받는다. herdr-orch 는 agent 를 못 찾으면 키를 보내지 않고 멈춘다. gh-env 는 사용법 오류와 읽기 명령에서 설정 파일을 만들지 않는다.
+W04 는 #382·#355 가 merge 된 뒤 main 을 반영해 이어서 한다. 이 리포트에는 들어 있지 않다.
+작업 브랜치는 `fix/356-qa3-phase-herdr-ghenv` 이고 main `fca7ebc`(QA cycle 3 대상과 같은 SHA) 위에 있다.
 
 ## 변경 전후
 
-재현은 [`qa2-repro.mjs`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2-repro.mjs) 하나로 했다. 지정한 커밋을 새로 clone 해서 명령마다 자기 프로세스 그룹(setsid)으로 돌리고, 끝나면 그룹째 정리한다. HOME·TMPDIR 은 임시 폴더이고 gh 는 호출만 기록하는 가짜다. 자식 프로세스는 `--import` 훅으로 child_process 호출을 직접 기록해 센다. 그 밖에 추적 파일의 mtime 변화와 TMPDIR 잔여도 함께 본다. 전은 main `026b64f`(QA 대상 `68bd973` 이후 최신), 후는 `7586b83` 이다.
+재현은 [`qa3-repro.sh`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa3-repro.sh) 하나로 했다. QA 보고서의 절차(`f3-phase-undefined.sh`, `10-phase-errors-2.txt` 6개 입력, `c-herdr.sh` 의 NOT_STARTED, `end-tab-notfound.sh`, `ghenv-config-stdout.txt`, `16-gh-env-writes.txt`)를 그대로 옮겼다. HOME·TMPDIR 은 매번 새 임시 폴더이고 herdr 는 호출만 기록하는 가짜다. 전은 main `fca7ebc`, 후는 `abf05c7` 이다.
 
 | 완료 기준 | 검사 수 | 전 (통과/실패) | 후 (통과/실패) |
 | --- | ---: | ---: | ---: |
-| V07 ① `--help`·`-h` 가 stdout 사용법·exit 0·무작업 (6개 × 2) | 12 | 0 / 12 | **12 / 0** |
-| V07 ② 모르는 옵션 stderr 사용법·exit 2·무작업(미추적 파일 포함) | 6 | 0 / 6 | **6 / 0** |
-| V07 ③ 저장소 밖 platform-table, `probe-worktrunk --wt /nonexistent` 스택 없는 한 줄 | 2 | 0 / 2 | **2 / 0** |
-| V07 ④ `platform-table --check`·build-* `--check` 정상 | 3 | 3 / 0 | **3 / 0** |
-| V06 ① 빠지거나 잘못된 필수 인자 exit 2·사용법 (`plan-dir 0` 포함) | 13 | 0 / 13 | **13 / 0** |
-| V06 ② phase 오류 원인 한국어 | 6 | 0 / 6 | **6 / 0** |
-| V06 ③ `inventory --bogus` exit 2·허용 옵션 안내 | 1 | 0 / 1 | **1 / 0** |
-| V06 ④ `status abc open` 이 `abc` 를 보임 | 1 | 0 / 1 | **1 / 0** |
-| V06 ⑤ 모든 스킬 스크립트·tools/shared 사용자 문구 합니다체 0곳 | 1 | 0 / 1 (240곳) | **1 / 0** (0곳) |
-| V06 ⑥ 규칙 문서의 herdr-orch·watchdog.sh `--help` 예외 | 1 | 0 / 1 | **1 / 0** |
-| 합계 | 46 | 3 / 43 | **46 / 0** |
+| W03 ① `f3-phase-undefined` 출력에 `undefined` 없음, 필요한 값 안내 | 1 | 0 / 1 | **1 / 0** |
+| W03 ② 3개 CLI × (없는 파일·디렉터리) exit 2, 한국어 한 줄, Node 원문 없음, 코드 안 겹침 | 6 | 0 / 6 | **6 / 0** |
+| W03 ③ 기존 contractId 오류 한국어 문구 유지 (`cli-usage.test.mjs` 4건 + 재현 3건) | 7 | 7 / 0 | **7 / 0** |
+| W05 ① start-tab `NOT_STARTED` Traceback 0줄, 값 비지 않음 | 1 | 0 / 1 | **1 / 0** |
+| W05 ② end-tab 없는 agent: Traceback 0줄, send-keys·wait-output 0회, `✗` 한 줄, exit≠0 | 1 | 0 / 1 | **1 / 0** |
+| W05 ③ herdr-orch `*.sh` 의 `j()` 호출부 전부 결과 검사 | 1 | 0 / 1 | **1 / 0** |
+| W05 ④ `03-herdr-orch-args.txt` 24건·handle.sh 결과 그대로 | 2 | 2 / 0 | **2 / 0** |
+| W06 ① 빈 HOME `config set`(값 없음)·`config set terminals ,` exit 2, stdout 0B, 파일 미생성 (node·python·sh) | 6 | 0 / 6 | **6 / 0** |
+| W06 ② `plan`·`config get`·`install --dry-run` 파일 미생성 (node·python·sh) | 9 | 0 / 9 | **9 / 0** |
+| W06 ③ node·python·sh exit 동일 | 1 | 1 / 0 | **1 / 0** |
+| W06 ④ `gh-env.test.mjs` 통과 | 1 | 1 / 0 | **1 / 0** |
+| 합계 | 36 | 11 / 25 | **36 / 0** |
 
 대표 사례는 다음과 같다.
 
 | 명령 | 전 | 후 |
 | --- | --- | --- |
-| `platform-table.mjs --help` | 전체 측정 시작(자식 70개 이상, 20초 뒤 강제 종료) | `사용법:` stdout, exit 0, 자식 0 |
-| `verify-distribution.mjs -h` | 전체 검사 시작, 강제 종료하면 TMPDIR 에 폴더가 남음 | `사용법:` stdout, exit 0, 잔여 0 |
-| `build-shared-modules.mjs --bogus-opt` | 사본 71개를 다시 쓰고 exit 0 | `✗ 알 수 없는 옵션: --bogus-opt` + 사용법, exit 2, 쓰기 0 |
-| `benchmark-worktree.mjs --help` | 영어 `usage:`, stderr, exit 2, 자식 2개 | `사용법:` stdout, exit 0, 자식 0 |
-| `probe-worktrunk.mjs --wt /nonexistent/wt` | Node 스택 18줄 | `✗ wt 실행 파일이 없다: /nonexistent/wt` |
-| 저장소 밖 `platform-table.mjs --check` | `fatal:` 와 스택 30줄 | `✗ git 저장소 안에서 실행해야 한다: <cwd>` |
-| `issue-merge plan-dir 0` | `.issue/merge/0` 생성, exit 0 | `✗ plan-dir 는 1 이상의 이슈 번호만 받는다: 0` + 사용법, exit 2 |
-| `issue-merge resolver` | stdout 영어 JSON, exit 1 | `✗ resolver 명령이 필요하다 (runner\|ladder\|run)` + 사용법, exit 2 |
-| `issue-merge phase` (잘못된 contractId) | `Unsupported contractId` | `지원하지 않는 contractId 다: bogus` |
-| `issue-merge inventory --bogus` | 그대로 실행, exit 0 | `✗ inventory 가 받지 않는 옵션이다: --bogus (받는 옵션: --base)`, exit 2 |
-| `issue-start status abc open` | `이슈 번호가 아닙니다: (없음)` | `이슈 번호가 아니다: abc` + 사용법 |
-| 선행 게이트 출력 | `! …않았습니다.` 와 `✗ …않았다.` 혼재 | 모두 해라체 |
-| `capture.mjs --box --full …` | `--full` 을 셀렉터로 먹고 계속 진행 | `✗ --box 에 값이 필요하다` + 사용법, exit 2 (음수 좌표 `--box-rect -5,0,10,10` 은 받는다) |
-| `issue-merge deps --facts /없는.json 5` | `(ENOENT: no such file or directory, open …)` 원문 | `✗ --facts 파일이 없다: /없는.json (ENOENT)`, exit 1 |
+| `issue-merge phase` (close-cleanup, issue 없음) | `… issue 는 1 이상의 정수여야 한다: undefined` | `… issue 가 필요하다 (1 이상의 정수)` |
+| `issue-start phase --request /nonexistent.json` | `✗ ENOENT: ENOENT: no such file or directory, open …` | `✗ REQUEST_UNREADABLE: --request 파일이 없다: /nonexistent.json` |
+| `issue-merge`·`issue-end phase --request <폴더>` | `… 처리하지 못했다: EISDIR: illegal operation on a directory, read` | `… 처리하지 못했다: --request 경로가 파일이 아니라 폴더다: <경로>` |
+| `issue-start phase` (2만 단계 중첩 JSON) | `✗ INTERNAL_ERROR: Maximum call stack size exceeded`, exit 1 | `✗ JSON_TOO_DEEP: … 중첩이 256 단계를 넘는다`, exit 2 |
+| `end-tab.sh no-such-agent` | `KeyError: 'result'` Traceback 2회, send-keys 6회, wait-output 6회 | `✗ herdr 에서 agent 를 찾지 못했다: no-such-agent`, herdr 키 입력 0회 |
+| `start-finish.sh no-such-agent <폴더>` | Traceback | `✗ herdr 에서 agent 를 찾지 못했다: no-such-agent` |
+| `start-tab.sh` 시작 실패 | `NOT_STARTED:` 뒤 Traceback | `NOT_STARTED:unknown` |
+| 빈 HOME `gh-env config set` | stdout 요약 323B, `settings.json` 생성, exit 2 | stdout 0B, 파일 없음, exit 2 |
+| 빈 HOME `gh-env plan`·`config get`·`install --dry-run` | `settings.json` 생성 | 파일 없음 |
 
-원본은 [qa2/before/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/before/summary.txt)·[qa2/before/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/before/raw.txt), [qa2/after/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/after/summary.txt)·[qa2/after/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/after/raw.txt) 이다.
+원본은 [qa3/before/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa3/before/summary.txt)·[qa3/before/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa3/before/raw.txt), [qa3/after/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa3/after/summary.txt)·[qa3/after/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa3/after/raw.txt), [qa3/after/regression.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa3/after/regression.txt) 이다.
 
 ## 변경 파일
 
-- `scripts/` 유지보수 CLI 6개(`platform-table`·`verify-distribution`·`build-shared-modules`·`build-phase-capability-bundle`·`benchmark-worktree`·`probe-worktrunk`)는 어떤 작업보다 먼저 인자를 해석한다. benchmark-worktree 가 모듈을 읽을 때 띄우던 `git`·`/usr/bin/time` 확인은 `main` 안으로 옮겼다.
-- issue-merge 의 plan-dir·preflight·merge·close·resolve·cleanup·unblocked·deps·resolver·approve 는 빠지거나 잘못된 필수 인자를 `usageError` 로 알린다. 조회 명령(inventory·base-tree·plan-dir·preflight·unblocked·deps)도 받는 옵션만 허용한다. 기존 "받지 않는 옵션·값 없음" 오류는 exit 1 에서 2 로 바꿨다.
-- issue-end 는 잘못된 `--issue` 를 진입부에서 `INVALID_REQUEST` 와 사용법, exit 2 로 막는다. #380 의 "저장소 밖에 만들거나 지우지 않는다" 동작은 그대로다.
-- issue-start `environment` 의 옵션 충돌·값 누락과 네 CLI 의 `status` 오류에 사용법을 붙였다. capture 는 모르는 옵션·값 없는 옵션·순서가 틀린 `--box-label` 을 exit 2 로 알린다.
-- phase 오류 문구(`tools/shared/issue-phase-contract.mjs`, `issue-merge-phase.mjs`, `issue-start-phase.mjs`, issue-end `parsePhaseRequest`)는 `CODE` 는 그대로 두고 원인만 한국어로 바꿨다. 원인에는 받은 값을 넣었다.
-- 모든 스킬 스크립트(`skills/*/scripts/` 의 mjs·sh·py·ps1)와 `tools/shared/*.mjs` 의 사용자 문구를 해라체로 바꿨다. issue-create·issue-end·convention·attribution-cleanup·watchdog.sh 도 포함한다. watchdog 이 오케스트레이터에게 보내는 프롬프트는 해라체 명령형(`…하라`, `…하지 마라`)으로 썼다. 어미 치환표는 직접 검토했고, 형태소를 추측하지 않도록 표에 없는 어미는 손으로 고쳤다. 스킬 사본과 capability bundle 은 빌드로 다시 만들었다.
-- `docs/architecture/0.4.0/19-error-code-map.md` 에 세 가지를 적었다. 첫째, herdr-orch `*.sh` 7개와 issue-watch `watchdog.sh` 의 `--help` 예외(stderr·exit 2, #356 기준 3). 둘째, 해라체 적용 범위와 집계 방법. 범위는 모든 스킬 스크립트와 tools/shared 이고, 남기는 합니다체 문구는 없다. 셋째, `deps --facts` 파일 오류의 exit 1 예외. `skills/issue-start/references/worktree.md`·`skills/issue-create/references/provider-settings.md` 의 출력 예시와 environment exit 안내를 맞췄다.
-- 테스트는 `scripts/cli-usage.test.mjs` 에 4개를 더했다. 쓰기 없음 검사는 추적 파일 mtime 에 더해 `git status --porcelain --untracked-files=all` 도 비교한다. 유지보수 CLI 의 무작업 `--help`(자식 프로세스 훅·mtime·TMPDIR), 저장소 밖·README 없음·없는 wt, phase 한국어, capture 사용법 오류를 확인한다. `issue-merge-args.test.mjs` 에는 사용법 오류 23가지를 더했다. `issue-deps.test.mjs` 에는 `--facts` 의 없는 파일·JSON 아님 출력 검사를 더했다. 바꾼 테스트 파일은 모두 18개다(새 검사 추가, 옛 문구·exit 기대값 갱신).
+- `tools/shared/issue-phase-contract.mjs` 에 `readPhaseRequest` 를 더했다. 파일 읽기 실패를 `REQUEST_UNREADABLE` 과 한국어 원인(없음·폴더·권한·그 밖)으로 바꾼다. 정규 JSON 파서에는 중첩 256 단계 상한(`JSON_TOO_DEEP`)을 두었다. issue-start·issue-merge·issue-end 의 phase 진입부가 이 함수를 쓴다. 스킬 사본과 capability bundle 은 빌드로 다시 만들었다.
+- `issue-merge-phase.mjs` 의 `requiredPositive` 는 값이 없으면 무엇이 필요한지 쓰고, 잘못된 값은 JSON 으로 보인다.
+- `issue-start-phase.mjs` 의 comment 단계는 `input.commentFile` 이 폴더면 `COMMENT_FILE_NOT_FILE` 로 멈춘다(리뷰 지적).
+- herdr-orch `end-tab.sh`·`start-tab.sh`·`watch-tab.sh`·`start-finish.sh` 의 JSON 파싱은 실패하면 Traceback 없이 exit 1 만 내고, 모든 호출부가 결과를 본다. end-tab·start-finish 는 agent 를 못 찾으면 `✗` 한 줄로 멈춘다. start-tab 의 tab 생성 응답을 못 읽으면 `✗` 한 줄로 멈추고, 상태 조회 실패는 `unknown` 으로 적는다. watch-tab 은 pane 을 못 읽으면 만든 tab 을 닫는다. `SKILL.md` 의 `NOT_STARTED` 행에 `unknown` 을 적었다.
+- `gh-env.mjs`·`gh_env.py` 는 감지 계산(`detectSettings`)을 출력·저장과 나눴다. `loadOrDetect` 는 이제 파일을 쓰지 않는다. `config set` 은 인자를 먼저 검증한다. `install --dry-run` 은 저장하지 않는다. 저장은 detect·status·실제 install·login·올바른 config set 만 한다.
+- 테스트는 `scripts/cli-usage.test.mjs`(phase 읽기 오류·undefined·깊은 중첩, 3개 CLI), `skills/herdr-orch/scripts/herdr-lookup.test.mjs`(새 파일, end-tab·start-finish·start-tab), `skills/gh-setup/scripts/gh-env.test.mjs`(node·python 쓰기 범위), `scripts/attribution.test.mjs`(commentFile 폴더)에 더했다. 새 테스트는 수정 전 커밋에서 실패하고 수정 뒤에 통과하는 것을 확인했다.
 - README 플랫폼 표 저장소 검사 행은 `node scripts/platform-table.mjs` 로 다시 측정했다.
 
 ## 검증
 
-- 전체 회귀는 1073개 중 1061개 통과, 실패 0개, skip 12개다. TMPDIR 은 저장소 밖이었고 잔여는 0이다. `sh scripts/check-shared.sh` 는 71개 사본이 일치했다. `node scripts/build-phase-capability-bundle.mjs --check` 는 99/99 와 사본 3개가 일치했다. `node scripts/platform-table.mjs --check` 는 통과했다. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2 였다. [qa2/after/regression.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/after/regression.txt)
-- `--help` 시험은 모두 setsid 프로세스 그룹으로 돌리고 끝나면 그룹째 정리했다. 재현 스크립트는 HOME 을 임시 폴더로 두고서만 돌렸다. 매 실행 뒤 TMPDIR 잔여는 0이었다.
-- 코드 리뷰(issue-review)는 7회 했다. 지적은 모두 고쳤다.
-  - 1회차: medium 1·low 4
-  - 2회차: medium 1·low 4
-  - 3회차: low 4
-  - 4회차: medium 2·low 2
-  - 5회차: medium 2
-  - 6회차: low 1
-  - 7회차(`7586b83`): 0건
-- 2회차 medium 은 benchmark-worktree 가 `--help` 에서 자식 2개를 띄운 것이었다. 처음 재현 판정은 50ms 간격의 프로세스 그룹 조회라 이를 놓쳤다. 판정을 child_process 훅으로 바꾸고 before·after 를 다시 찍었다. [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/review.json)
-- 4·5회차 medium 은 남기는 문구 목록이 소스와 어긋난 것이었다. 집계 패턴이 `뜁니다`·`닙니다` 같은 어미를 놓쳤다. 목록을 고치는 대신 남은 스킬 고유 문구를 모두 해라체로 바꿨다. 집계는 `니다`(`아니다` 제외)·`세요`·`니까` 로 넓혔다.
-- 완료 기준 "수정 뒤 독립 QA(fe-qa) cycle 3 재검증"은 오케스트레이터가 확인한다.
+- 전체 회귀 `node --test $(git ls-files '*.test.mjs')` (TMPDIR 저장소 밖): 1079건 중 1067 통과, 실패 0, skip 12(Worktrunk 없음 10, pwsh 없음 2. 이전과 같음).
+- `sh scripts/check-shared.sh`(71개 사본 일치), `node scripts/build-phase-capability-bundle.mjs --check`(3개 일치), `node scripts/platform-table.mjs --check` 통과.
+- `qa-func-merge-evidence/C/c-herdr.sh`·`c-handle.sh` 를 수정 전후로 돌려 비교했다. 차이는 `NOT_STARTED:unknown` 과 Traceback 제거뿐이다(나머지는 시각과 임시 SHA).
+- 코드 리뷰(issue-review, 별도 서브에이전트) 2회. 1회차 medium 3·low 1 은 모두 고쳤다. 최종 `abf05c7` 기준 critical 0, high 0, medium 0, low 3.
 
 ## 남은 이슈
 
-- 없음. 리뷰 지적은 모두 고쳤고, 규칙 문서의 남기는 합니다체 문구도 0곳이다.
-- 참고로 `hooks/check-cli.*` 의 합니다체는 스킬 스크립트가 아니라 규칙 문서가 정한 적용 범위 밖이다.
+- (리뷰 low) `issue-start-phase.mjs` comment 단계에서 `commentFile` 을 읽을 권한이 없으면 `✗ EACCES: EACCES: …` 원문이 나온다. 이 이슈의 기준 문구(`--request` 경로)는 아니지만 같은 계열이다.
+- (리뷰 low) `start-tab.sh` 가 tab 은 만들었는데 응답에서 pane 을 못 읽으면 그 tab 을 닫지 않고 exit 1 이다. watch-tab 은 닫는다. 이 exit 1 경로는 상단 주석에 없다.
+- (리뷰 low) `gh-env.test.mjs` 의 저장 경로 확인에 `login` 이 빠졌다. 동작은 맞다.
+- W04(G05·G06·G07·G09·G12·G13)는 아직 하지 않았다. #382·#355 merge 뒤 진행한다.
+- fe-qa cycle 4 재검증 항목은 체크하지 않았다.
