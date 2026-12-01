@@ -251,16 +251,23 @@ function assertWritableDirs(dir) {
   }
 }
 
-/** doctor 용. Journal 폴더가 있으면 기록 명령이 쓸 수 있는지, 없으면 `samsara/` 에 만들 수 있는지 본다. */
+/** doctor 용. Journal 폴더가 있으면 기록 명령이 쓸 수 있는지, 없으면 `ensureDir` 가 만들 자리(`samsara/`, 그것도 없으면 git 폴더)에 만들 수 있는지 본다. */
 export function checkJournalWritable(cwd) {
   const dir = journalDir(cwd);
   if (fs.existsSync(dir)) return assertWritableDirs(dir);
   const samsara = path.dirname(dir);
-  if (!fs.existsSync(samsara)) return undefined;
+  let parent = samsara;
   try {
-    fs.accessSync(samsara, fs.constants.W_OK | fs.constants.X_OK);
+    fs.lstatSync(samsara);
   } catch (error) {
-    throw writeDenied(error, samsara, '쓸 권한이 없다');
+    if (error.code !== 'ENOENT') throw writeDenied(error, path.dirname(samsara), '쓸 권한이 없다');
+    parent = path.dirname(samsara);
+  }
+  if (parent === samsara) assertSafeDir(samsara);
+  try {
+    fs.accessSync(parent, fs.constants.W_OK | fs.constants.X_OK);
+  } catch (error) {
+    throw writeDenied(error, parent, '쓸 권한이 없다');
   }
   return undefined;
 }
@@ -309,14 +316,16 @@ function isSymlink(file) {
 
 /** `samsara/`, `journal/` 이 symlink 거나 다른 사용자 소유면 다른 곳에 쓰게 될 수 있으므로 멈춘다. */
 function assertSafeDirs(dir) {
-  for (const part of [path.dirname(dir), dir]) {
-    const stat = fs.lstatSync(part);
-    if (stat.isSymbolicLink() || !stat.isDirectory()) {
-      throw new JournalError('JOURNAL_UNSAFE_PATH', `디렉터리가 아니거나 symlink 다: ${part}`);
-    }
-    if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) {
-      throw new JournalError('JOURNAL_UNSAFE_PATH', `다른 사용자 소유: ${part}`);
-    }
+  for (const part of [path.dirname(dir), dir]) assertSafeDir(part);
+}
+
+function assertSafeDir(part) {
+  const stat = fs.lstatSync(part);
+  if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new JournalError('JOURNAL_UNSAFE_PATH', `디렉터리가 아니거나 symlink 다: ${part}`);
+  }
+  if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) {
+    throw new JournalError('JOURNAL_UNSAFE_PATH', `다른 사용자 소유: ${part}`);
   }
 }
 
