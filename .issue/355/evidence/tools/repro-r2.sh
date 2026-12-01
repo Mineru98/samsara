@@ -9,7 +9,7 @@ git -C "$SRC" archive "$C" skills tools | tar -x -C "$W/tree"
 IS=$W/tree/skills/issue-start/scripts/issue-start.mjs; IM=$W/tree/skills/issue-merge/scripts/issue-merge.mjs
 export HOME=$W/home; cd "$W/repo"; git init -q -b main; git -c user.name=r2 -c user.email=r2@example.invalid commit -q --allow-empty -m init
 echo "commit $(git -C "$SRC" rev-parse --short "$C")"
-SECRET=hunter2-r2-secret
+SECRET=LEAK-R2-X1  # 증거 secret 검사(12자 이상 따옴표 값)에 걸리지 않는 가짜 값
 echo "#### (1) 설정 credential 노출: 출력에 '$SECRET' 가 몇 번 나오는가"
 for body in \
   '{"worktree":[{"password":"'$SECRET'"}]}' \
