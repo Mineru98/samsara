@@ -501,17 +501,19 @@ export function verdict(native, worktrunk) {
 
 function conditions(base, opts, wt, fixtures, loadAverage) {
   const osRelease = existsSync('/etc/os-release') ? readFileSync('/etc/os-release', 'utf8').match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1] : null;
-  const fsType = sh('stat', ['-f', '-c', '%T', base]).stdout.trim() || sh('df', ['-T', base]).stdout.trim().split('\n')[1]?.split(/\s+/)[1] || 'unknown';
+  const fsType = sh('findmnt', ['-n', '-o', 'FSTYPE', '--target', base]).stdout.trim() || sh('stat', ['-f', '-c', '%T', base]).stdout.trim() || 'unknown';
   const samsaraSha = sh('git', ['rev-parse', 'HEAD'], { cwd: ROOT }).stdout.trim() || 'unknown';
   const dirty = sh('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: ROOT }).stdout.trim() !== '';
   const cpus = os.cpus();
+  const lscpuModels = [...new Set([...(sh('lscpu', []).stdout ?? '').matchAll(/^\s*Model name:\s*(.+)$/gm)].map((m) => m[1].trim()))];
+  const cpuModel = cpus[0]?.model && cpus[0].model !== 'unknown' ? cpus[0].model : lscpuModels.join(' + ') || 'unknown';
   return {
     measuredAt: new Date().toISOString(),
     repository: `격리된 임시 합성 저장소(추적 파일 ${opts.files}개 × ${opts.fileKb}KB, 50개 디렉터리) + 임시 bare origin. 사용자 저장소에서 돌리지 않는다`,
     workloadCommitSha: fixtures[0].headSha,
     workloadIdentical: fixtures.every((f) => f.headSha === fixtures[0].headSha),
     samsaraCommitSha: `${samsaraSha}${dirty ? ' (추적 파일 수정 있음)' : ''}`,
-    hardware: `${cpus[0]?.model ?? 'unknown'} × ${cpus.length}, RAM ${(os.totalmem() / 2 ** 30).toFixed(1)} GiB`,
+    hardware: `${cpuModel}, 논리 CPU ${cpus.length}, RAM ${(os.totalmem() / 2 ** 30).toFixed(1)} GiB`,
     operatingSystem: `${osRelease ?? os.type()}, ${os.type()} ${os.release()} ${os.arch()}`,
     filesystem: fsType,
     reflink: reflinkSupported(base) ? 'supported' : 'unsupported',
