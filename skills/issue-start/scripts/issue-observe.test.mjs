@@ -624,6 +624,7 @@ function seedBundle(f) {
   writeFileSync(path.join(f.repo, '.issue', '11', 'evidence', 'after', 'tests.txt'), 'ok\n');
 
   writeFileSync(path.join(f.dir, 'pulls.json'), JSON.stringify([
+    { number: 39, state: 'MERGED', url: 'https://github.com/o/r/pull/39', isDraft: false, headRefName: 'feat/11-first', statusCheckRollup: [] },
     { number: 40, state: 'OPEN', url: 'https://github.com/o/r/pull/40', isDraft: false, headRefName: 'feat/11-thing',
       statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { status: 'COMPLETED', conclusion: 'FAILURE' }] },
     { number: 41, state: 'MERGED', url: 'https://github.com/o/r/pull/41', isDraft: false, headRefName: 'feat/10-base', statusCheckRollup: [] },
@@ -716,6 +717,12 @@ test('overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 �
   assert.equal(by[12].review.blocking, 1);
 
   const ghCalls = () => f.calls().split('\n').filter((line) => line.startsWith('gh ')).length;
+  writeFileSync(path.join(f.dir, 'pulls.json'), JSON.stringify(Array.from({ length: 200 }, (_, i) => ({
+    number: 1000 + i, state: 'MERGED', url: null, isDraft: false, headRefName: `feat/${5000 + i}-x`, statusCheckRollup: [],
+  }))));
+  assert.equal(f.json(['overview', '12']).issues.find((i) => i.number === 12).pr.state, 'unknown', '상한까지 찬 목록에 없는 PR 은 없다고 하지 않는다');
+  rmSync(path.join(f.dir, 'pulls.json'));
+
   const before = ghCalls();
   const offline = f.json(['overview', '12', '--offline']);
   assert.equal(ghCalls(), before, '--offline 은 gh 를 부르지 않는다');
@@ -727,6 +734,21 @@ test('overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 �
   const missing = f.start(['overview', '--json']);
   assert.equal(missing.code, 2);
   assert.equal(JSON.parse(missing.out).error.code, 'INVALID_REQUEST');
+});
+
+test('overview 는 손상된 review.json·scheduler 이력에서도 멈추지 않는다', (t) => {
+  const f = fixture(t);
+  const { wt } = seedBundle(f);
+  writeFileSync(path.join(wt, '.issue', '12', 'evidence', 'review.json'), JSON.stringify({ status: 'reviewed', reviewedSha: 7, findings: 'x' }));
+  f.writeSchedule('main', {
+    42: { prNumber: 42, issueId: 12, status: 'waiting', reasons: [], history: [null, { status: 'waiting', at: '2026-12-01T00:00:00Z', reason: 'CI 대기' }, 3] },
+    43: { prNumber: 43, issueId: 11, status: 'waiting', reasons: [], history: 'broken' },
+  });
+  const out = f.json(['overview', '12']);
+  assert.deepEqual(out.issues.find((i) => i.number === 12).review, { status: 'reviewed', blocking: null, reviewedSha: null });
+  assert.deepEqual(out.flow.merge.holdReasons, [{ reason: 'CI 대기', count: 1 }]);
+  const human = f.start(['overview', '12']);
+  assert.equal(human.code, 0, human.err);
 });
 
 test('overview 의 --json 출력이 references/observe.md 의 구조와 같다', (t) => {

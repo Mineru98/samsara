@@ -23,7 +23,7 @@ import { listOperations, TRANSITIONS } from './issue-journal.mjs';
 import { inspectLocks, repoIdentity, worktreeId } from './issue-lock.mjs';
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { redact } from './issue-redact.mjs';
-import { createTracker } from './issue-tracker.mjs';
+import { createTracker, resolveProviderConfig } from './issue-tracker.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
 
 export const SCHEMA = 'samsara-observe/v1';
@@ -158,7 +158,8 @@ function collectQueue(ctx) {
       continue;
     }
     for (const e of Object.values(store.entries)) {
-      ctx.schedulerHistory.push({ baseBranch: store.baseBranch ?? null, issueId: e.issueId ?? null, history: e.history ?? [] });
+      const history = Array.isArray(e?.history) ? e.history.filter((h) => typeof h?.at === 'string' && typeof h.status === 'string') : [];
+      ctx.schedulerHistory.push({ baseBranch: store.baseBranch ?? null, issueId: e?.issueId ?? null, history });
     }
     queues.push({
       baseBranch: store.baseBranch ?? null,
@@ -425,7 +426,9 @@ function collectPulls(ctx, opts) {
   if (ctx.pulls !== undefined) return ctx.pulls;
   ctx.pulls = null;
   if (opts.offline) return ctx.pulls;
-  const r = run('gh', ['pr', 'list', '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,url,isDraft,headRefName,statusCheckRollup'], { cwd: ctx.root });
+  const repo = resolveProviderConfig(undefined, { root: ctx.root }).github.repo;
+  const args = ['pr', 'list', '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,url,isDraft,headRefName,statusCheckRollup'];
+  const r = run('gh', repo ? [...args, '--repo', repo] : args, { cwd: ctx.root });
   if (r.code !== 0) return ctx.pulls;
   try {
     const list = JSON.parse(r.out);
@@ -444,11 +447,13 @@ function ciSummary(rollup) {
   return states.every((s) => CI_PASS.includes(s)) ? 'pass' : 'pending';
 }
 
+/** 목록이 상한까지 찼는데 이 이슈의 PR 이 없으면, 상한 밖에 있을 수 있어 없다고 하지 않고 unknown 이다. */
 function pullFor(pulls, number) {
-  if (pulls === null) return { number: null, state: 'unknown', url: null, isDraft: null, ci: 'unknown' };
+  const unknown = { number: null, state: 'unknown', url: null, isDraft: null, ci: 'unknown' };
+  if (pulls === null) return unknown;
   const mine = pulls.filter((p) => Number(inferIssue(p.headRefName)) === number);
   const pr = mine.find((p) => p.state === 'OPEN') ?? mine[0];
-  if (!pr) return null;
+  if (!pr) return pulls.length >= PR_LIMIT ? unknown : null;
   return { number: pr.number, state: pr.state, url: pr.url ?? null, isDraft: Boolean(pr.isDraft), ci: ciSummary(pr.statusCheckRollup) };
 }
 
@@ -474,7 +479,7 @@ function evidenceFor(dirs, number) {
           blocking: Array.isArray(record.findings)
             ? record.findings.filter((f) => BLOCKING_SEVERITY.includes(String(f?.severity).toLowerCase())).length
             : null,
-          reviewedSha: record.reviewedSha ?? null,
+          reviewedSha: typeof record.reviewedSha === 'string' ? record.reviewedSha : null,
         };
       } catch {
         review = { status: 'unknown', blocking: null, reviewedSha: null };

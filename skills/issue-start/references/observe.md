@@ -39,7 +39,7 @@ node <skill>/scripts/issue-start.mjs overview   <n> [<n>...] [--mermaid] [--offl
 - 의존 그래프는 `issue-merge deps` 와 같은 `dependencyGraph`·`analyzeDependencies` 로 매번 계산한다(ADR-012). 사람용 출력은 위상 순서의 텍스트 그래프다. `--mermaid` 면 같은 그래프를 mermaid 로 낸다. JSON 에는 둘 다 실린다.
 - 끝난 이슈(닫힘 또는 `status:close`)는 선행을 따라가지 않는 잎이다. 지난 기록의 순환이 지금 판정을 막지 않게 하는 `deps` 의 규칙과 같다.
 - review·증거는 그 이슈 워크트리의 `.issue/<n>/evidence/` 를 먼저 보고, 없으면 증거가 미러된 주 체크아웃을 본다. `review.blocking` 은 `review.json` 의 critical·high 지적 수다.
-- PR 은 저장소의 PR 을 한 번(최대 200개) 읽어 head 브랜치 이름의 이슈 번호로 붙인다. 열린 PR 이 있으면 그것을, 없으면 가장 최근 PR 을 쓴다. CI 는 그 PR 의 check 결과를 `pass`·`fail`·`pending`·`none` 으로 묶는다.
+- PR 은 저장소의 PR 을 한 번(최대 200개) 읽어 head 브랜치 이름의 이슈 번호로 붙인다. 저장소는 트래커와 같은 `provider.github.repo` 설정을 따르고, 없으면 origin 이다. 열린 PR 이 있으면 그것을, 없으면 가장 최근 PR 을 쓴다. 200개가 다 찼는데 그 이슈의 PR 이 없으면 상한 밖에 있을 수 있어 `pr: null` 이 아니라 `unknown` 이다. CI 는 그 PR 의 check 결과를 `pass`·`fail`·`pending`·`none` 으로 묶는다.
 - 원격 조회가 실패하면 그 값만 `unknown` 이다. 트래커를 못 읽은 이슈는 `tracker: "unknown"`, PR 목록을 못 읽으면 모든 이슈의 `pr.state`·`pr.ci` 가 `unknown` 이다. 어느 쪽인지는 `sources` 에 남는다. `--offline` 은 두 원격 조회를 모두 건너뛴다(`skipped`).
 - 흐름 통계는 묶음 이슈의 Journal 작업과 scheduler 이력에서 계산한다. `durationMs` 는 시작부터 `completed` 까지, `startWaitMs` 는 시작부터 처음 `running` 까지다. `merge.waitMs` 는 scheduler 항목의 가장 이른 이력부터 처음 대기 상태(`discovered`·`waiting`·`blocked`·`ready`)를 벗어날 때까지다. 이력은 항목마다 최근 20개만 남아서 하한값이다. `holdReasons` 는 `waiting` 이력의 사유를 ` / ` 로 나눠 항목 수를 센다.
 - Journal 은 30일·끝난 작업 200개까지만 남는다. 그보다 오래된 흐름은 통계에 없다.
