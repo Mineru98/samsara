@@ -11,6 +11,19 @@ watchdog 은 코드를 고치거나 merge 하지 않는다. 상태를 읽고, �
 
 상태 표시: `[검증]` 은 herdr·gh stub 테스트(`scripts/watchdog.test.mjs`)로 확인한 동작, `[미검증]` 은 실제 herdr 에서 아직 확인 전.
 
+## 0.4.0 조회 명령과의 관계
+
+watchdog 은 상태를 판정하거나 저장하지 않는다. 0.4.0 명령의 판정을 읽어 `status.txt` 에 옮긴다(#257, 설계 문서 `docs/architecture/0.4.0/20-watch-integration.md`).
+
+| 항목 | 판정하는 명령 |
+| --- | --- |
+| 선행 이슈 게이트 | `issue-merge deps --facts` (본문 `## 선행 이슈` 목록 줄, 끝난 이슈 = 닫힘 또는 `status:close`) |
+| merge 대기열 | `issue-start queue --json` (`issue-merge schedule` 이 저장한 상태) |
+| 교체 오케스트레이터 | `issue-start agent-launch <orch>` (오케스트레이터 이름의 lock, 한 번만 띄움) |
+
+그래서 `issue-start`·`issue-merge` 스킬과 함께 설치돼 있어야 한다. 플러그인 설치는 늘 그렇다. 없으면 watchdog 은 사유를 적고 exit 2 로 시작하지 않는다.
+작업·lock·scheduler·agent 를 따로 보려면 `issue-start` 의 `doctor`·`operations`·`locks`·`queue`·`agents` 를 쓴다.
+
 ## 언제 쓰는가
 
 - `herdr-orch` 가 버전 라벨(`version:X.Y.Z`) 배치를 진행 중이고, 끝까지 사람 없이 굴러가야 할 때.
@@ -65,11 +78,12 @@ echo 860 >> .issue/watchdog/issues.txt   # 기본 state-dir 기준
 
 ## 점검 항목 [검증]
 
-1. herdr 에이전트 상태 — 지정 workspace 의 에이전트만 본다.
+1. herdr 에이전트 상태 — `[에이전트]` 는 지정 workspace 의 에이전트만 보여 준다. 오케스트레이터는 herdr 전체에서 이름으로 찾는다. 다른 workspace 에 살아 있으면 `· 다른 workspace <id>` 를 붙이고 없음으로 보지 않는다.
 2. 배치 이슈 — 버전 라벨 이슈 + `--issues` 목록 + `<state-dir>/issues.txt`. 조회 실패한 이슈는 미해결로 남긴다. GitHub 에 없는 번호는 `없음(not found)` 으로 표시만 하고 미해결·완료 판정에서 뺀다.
-3. 선행 이슈 게이트 — 미해결 이슈 본문의 `## 선행 이슈` 섹션에 있는 `#번호` 가 모두 닫혔으면 착수 가능, 아니면 선행 대기.
+3. 선행 이슈 게이트 — `issue-merge deps` 와 같은 규칙이다. `## 선행 이슈` 섹션의 목록 줄(`- #852`, `- [ ] [#852](…)`)만 선행이다. 선행이 모두 닫혔거나 `status:close` 라벨이면 착수 가능, 아니면 선행 대기. 본문을 읽지 못한 이슈는 `판정 못 함` 으로 따로 적는다.
 4. 열린 PR · 체크 · merge 상태, 최근 merge 15개, 기준 브랜치 CI 최근 3개.
 5. 워크트리(메인 체크아웃 제외) · `origin/<base>` HEAD · 릴리즈 `vX.Y.Z`.
+6. merge 대기열 — `issue-merge schedule` 이 저장한 항목(PR, 이슈, 상태, claim, 판정, 보류 사유). 상태가 바뀌면 진척으로 센다. scheduler 파일을 읽지 못하면 조회 오류다.
 
 ## 출력 읽는 법 [검증]
 
@@ -109,7 +123,12 @@ echo 860 >> .issue/watchdog/issues.txt   # 기본 state-dir 기준
 | `작업 중 — 방해하지 않음` | 오케스트레이터가 working. 방해하지 않는다 |
 | `herdr 조회 실패 — 깨우기·교체 보류` | 오케스트레이터 상태를 모르는 회차라 아무것도 하지 않았다 |
 | `교체 오케스트레이터 스폰 (사유: …)` | 새 tab 에 교체 세션을 띄우고 같은 이름을 붙였다 |
+| `교체 보류 — 다른 watchdog 이 교체 중이거나, 이번 회차 관측 뒤에 <orch> 교체 기록이 있다` | 같은 저장소의 다른 watchdog 이 이미 띄웠거나 띄우는 중이다. 다음 회차에 다시 본다 |
+| `응답 없는 이전 <orch>(<pane>)의 이름을 비웠다` | 깨우기에 답하지 않던 세션이 아직 idle·done 이라 이름만 넘겼다. 세션은 닫지 않는다 |
+| `새 세션(<pane>)에 이름을 붙이지 못했다(<orch>)` | 이름이 아직 다른 세션에 있다. 첫 프롬프트는 새 pane 으로 보냈다 |
 | `완료 검증: …` | 종료 조건을 만족했다 |
+
+교체는 `issue-start agent-launch` 가 오케스트레이터 이름의 lock 을 쥔 채 실행한다. 같은 배치에 watchdog 이 둘 떠 있어도 교체 세션은 하나만 생긴다.
 
 정체 사유는 `오케스트레이터 없음` · `진척 없음 N분 N초` · `하위 에이전트 확인 필요`(오케스트레이터는 쉬는데 다른 tab 이 blocked·idle·done) 중 하나다.
 
@@ -122,5 +141,5 @@ echo 860 >> .issue/watchdog/issues.txt   # 기본 state-dir 기준
 - 워크트리 0(메인 체크아웃 제외)
 - 릴리즈 `vX.Y.Z` 존재
 
-중간에 조회 오류가 한 번이라도 끼면 연속 횟수는 0 으로 돌아간다. `--rounds` 를 준 경우 그 횟수를 채우면 완료가 아니어도 exit 0 으로 끝난다.
+중간에 조회 오류가 한 번이라도 끼면 연속 횟수는 0 으로 돌아간다. 선행 판정·merge 대기열 조회 실패도 조회 오류다. `--rounds` 를 준 경우 그 횟수를 채우면 완료가 아니어도 exit 0 으로 끝난다.
 그 밖에는 사용자가 tab 을 닫을 때까지 돈다.

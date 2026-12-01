@@ -3,7 +3,14 @@
 # 점검 간격마다 herdr 에이전트, 배치 이슈, 선행 이슈 게이트, PR·체크·merge 상태,
 # 워크트리·origin/<base>·릴리즈를 GitHub 실제 상태로 확인한다. 조회 실패는 진척·완료로 세지 않는다.
 # 할 일이 남았는데 진척이 없으면 오케스트레이터를 깨우거나 교체 세션을 띄운다.
+# 선행 게이트는 issue-merge deps, merge 대기열은 issue-start queue 가 판정하고(#257), 교체 생성은
+# issue-start agent-launch 가 오케스트레이터 이름의 lock 아래에서 한 번만 실행한다.
 set -uo pipefail
+SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+ARGV=("$@")
+SKILLS=$(cd "$(dirname "$0")/../.." && pwd)
+START=$SKILLS/issue-start/scripts/issue-start.mjs
+MERGE=$SKILLS/issue-merge/scripts/issue-merge.mjs
 
 usage() {
   cat >&2 <<'EOF'
@@ -73,6 +80,9 @@ for n in ${ISSUES_RAW//,/ }; do
   [[ "$n" =~ ^[0-9]+$ ]] || { echo "이슈 번호가 아닌 값: $n" >&2; usage; }
   INITIAL+=("$n")
 done
+for f in "$START" "$MERGE"; do
+  [ -f "$f" ] || { echo "0.4.0 조회 명령이 없습니다: $f (issue-start·issue-merge 스킬과 함께 설치해야 합니다)" >&2; exit 2; }
+done
 cd "$REPO" 2>/dev/null || { echo "저장소 경로로 이동할 수 없습니다: $REPO" >&2; exit 2; }
 REPO_DIR=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "git 저장소가 아닙니다: $REPO" >&2; exit 2; }
 cd "$REPO_DIR" || exit 2
@@ -80,6 +90,7 @@ cd "$REPO_DIR" || exit 2
 LABEL="version:$VERSION"
 D=${STATE_DIR:-$REPO_DIR/.issue/watchdog}
 mkdir -p "$D" || exit 1
+D=$(cd "$D" && pwd)
 LOG=$D/watchdog.log
 STATE=$D/status.txt
 TRACK=$D/issues.txt
@@ -141,16 +152,23 @@ ci_ko() {
 }
 
 # ── 1) herdr 에이전트 상태 ───────────────────────────────────────────
+# 오케스트레이터는 herdr 전체에서 이름으로 찾는다. 이름은 살아 있는 agent 사이에서 하나라 다른 workspace 에 있어도 같은 세션이다.
 check_agents() {
-  herdr_ok=1
-  agents=$(q herdr agent list | WS="$WORKSPACE" python3 -c '
+  local raw
+  herdr_ok=1 orch_status="" orch_pane="" orch_ws=""
+  raw=$(q herdr agent list)
+  agents=$(WS="$WORKSPACE" python3 -c '
 import os, sys, json
 try: d = json.load(sys.stdin)
 except Exception: sys.exit(1)
 for a in d["result"]["agents"]:
   if a.get("workspace_id") == os.environ["WS"]: print((a.get("name") or a["pane_id"]) + ":" + a["agent_status"])
-') || { herdr_ok=0; err+=("herdr 에이전트 목록"); }
-  orch_status=$(awk -v o="$ORCH" '{n=$0; sub(/:[^:]*$/, "", n); if (n == o) { sub(/.*:/, ""); print; exit }}' <<<"$agents")
+' <<<"$raw") || { herdr_ok=0; err+=("herdr 에이전트 목록"); agents=""; return; }
+  read -r orch_status orch_pane orch_ws < <(O="$ORCH" python3 -c '
+import os, sys, json
+for a in json.load(sys.stdin)["result"]["agents"]:
+  if a.get("name") == os.environ["O"]: print(a["agent_status"], a["pane_id"], a.get("workspace_id") or "-"); break
+' <<<"$raw")
 }
 
 # ── 2) 배치 이슈 — 버전 라벨 + 추적 목록(--issues · issues.txt, 라벨이 바뀌어도 빠지지 않게) ─────
@@ -169,21 +187,59 @@ check_issues() {
   open_issues=${open_issues% }
 }
 
-# ── 3) 선행 이슈 게이트 — 본문 `## 선행 이슈` 의 참조가 아직 열려 있으면 대기 ──
+# ── 3) 선행 이슈 게이트 — issue-merge deps 가 판정한다(ADR-012, #221) ─────────────
+# 미해결 이슈 본문과 그 선행 이슈의 상태·라벨을 gh 로 읽어 deps --facts 에 넘긴다. 본문 형식·끝난 이슈 규칙은 deps 의 것이다.
+# 선행 번호는 deps 가 본문에서 찾아 facts 에 없는 번호(unknown)로 돌려준다. 그 상태를 읽어 한 번 더 판정한다.
+# 본문이나 선행 상태를 읽지 못하면 조회 오류다. 그 이슈는 착수 가능으로 세지 않는다.
+facts_row() { printf '%s\t%s\t%s\n' "$@" >> "$D/deps-facts.tsv"; }
+
+run_deps() {
+  python3 -c '
+import base64, json, sys
+facts = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+  kind, n, rest = line.rstrip("\n").split("\t", 2)
+  if kind == "root": facts[n] = {"issue": {"number": int(n), "state": "OPEN", "labels": [], "body": base64.b64decode(rest).decode("utf-8", "replace")}}
+  elif kind == "state":
+    state, *labels = rest.split("\t")
+    facts[n] = {"issue": {"number": int(n), "state": state, "labels": [{"name": l} for l in labels if l], "body": None}}
+  elif kind == "missing": facts[n] = {"missing": True}
+  else: facts[n] = {"error": rest}
+json.dump(facts, open(sys.argv[2], "w", encoding="utf-8"))
+' "$D/deps-facts.tsv" "$D/deps-facts.json" || return 1
+  local rc
+  timeout "$T" node "$MERGE" deps --facts "$D/deps-facts.json" $open_issues 2>/dev/null
+  rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 2 ]
+}
+
 check_dependencies() {
-  local n body deps p ps b
-  ready="" blocked=""
+  local n p body st out lines fetched=""
+  ready="" blocked="" unreadable=""
+  [ -n "$open_issues" ] || return 0
+  : > "$D/deps-facts.tsv"
   for n in $open_issues; do
-    body=$(q gh issue view "$n" --json body --jq .body) || { err+=("이슈 #$n 본문"); body=""; }
-    deps=$(awk '/^## 선행 이슈/{f=1;next} /^## /{f=0} f' <<<"$body" | grep -o '#[0-9]\+' | tr -d '#')
-    b=""
-    for p in $deps; do
-      ps=$(q gh issue view "$p" --json state --jq .state) || ps=ERR
-      [ "$ps" = CLOSED ] || b+="#$p "
-    done
-    if [ -n "$b" ]; then blocked+="#$n ← ${b% }"$'\n'; else ready+="#$n "; fi
+    if body=$(q gh issue view "$n" --json body --jq .body); then facts_row root "$n" "$(printf '%s' "$body" | base64 | tr -d '\n')"
+    else err+=("이슈 #$n 본문"); facts_row error "$n" "본문 조회 실패"; fi
   done
-  ready=${ready% }; blocked=${blocked%$'\n'}
+  out=$(run_deps) || { err+=("선행 이슈 판정"); return; }
+  for p in $(python3 -c 'import json,sys; print(" ".join(map(str, json.load(sys.stdin)["unknown"])))' <<<"$out"); do
+    awk -F'\t' -v n="$p" '$2 == n { f = 1 } END { exit !f }' "$D/deps-facts.tsv" && continue
+    fetched=1
+    if st=$(timeout "$T" gh issue view "$p" --json state,labels --jq '[.state] + [.labels[].name] | join("\t")' 2>"$D/gh.err"); then facts_row state "$p" "$st"
+    elif grep -q 'Could not resolve to an issue' "$D/gh.err"; then facts_row missing "$p" ""
+    else err+=("선행 이슈 #$p 상태"); facts_row error "$p" "상태 조회 실패"; fi
+  done
+  if [ -n "$fetched" ]; then out=$(run_deps) || { err+=("선행 이슈 판정"); return; }; fi
+  lines=$(ROOTS="$open_issues" python3 -c '
+import json, os, sys
+d = json.load(sys.stdin); roots = set(map(int, os.environ["ROOTS"].split()))
+print(" ".join("#%d" % n for n in d["ready"] if n in roots))
+print(" ".join("#%d" % n for n in d["unknown"] if n in roots))
+for b in d["blocked"]:
+  if b["number"] in roots: print("#%d ← %s" % (b["number"], " ".join("#%d" % p for p in b["waitingOn"])))
+' <<<"$out") || { err+=("선행 이슈 판정"); return; }
+  { read -r ready; read -r unreadable; blocked=$(cat); } <<<"$lines"
 }
 
 # ── 4) 열린 PR · 체크 · merge 상태, 최근 merge, 기준 브랜치 CI ─────────
@@ -208,6 +264,25 @@ check_repo() {
   rel=$(q gh release view "v$VERSION" --json tagName,url --jq '"\(.tagName) \(.url)"') || rel=""
 }
 
+# ── 6) merge 대기열 — issue-merge schedule 이 저장한 상태를 issue-start queue 로 읽는다(#215, #217) ──
+# 판정·진행 상태의 정본은 scheduler 다. watchdog 은 저장하지 않고 보여 주며, 바뀌면 진척으로 센다.
+check_queue() {
+  local out
+  queue=""
+  out=$(q node "$START" queue --json) || { err+=("merge 대기열"); return; }
+  queue=$(python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+for q in d["queues"]:
+  for e in q["entries"]:
+    print("base %s · PR #%s #%s %s%s %s%s" % (q["baseBranch"], e["prNumber"], e["issueId"] if e["issueId"] is not None else "-", e["status"],
+      " (claimed)" if e["claimed"] else "", e["verdict"] or "-", ("  보류: " + e["holdReason"]) if e["holdReason"] else ""))
+for u in d["unreadable"]: print("읽지 못함 %s (%s)" % (u["file"], u["error"]))
+' <<<"$out") || { err+=("merge 대기열"); queue=""; return; }
+  grep -q '^읽지 못함 ' <<<"$queue" && err+=("merge 대기열 파일")
+  return 0
+}
+
 # ── status.txt — 사람이 읽는 한국어 블록 ──────────────────────────────
 indent() { local l; while IFS= read -r l; do printf '%s%s\n' "$1" "$l"; done <<<"$2"; }
 
@@ -222,7 +297,7 @@ write_status() {
       echo "조회 오류: $(printf '%s, ' "${err[@]}" | sed 's/, $//') — 이번 회차는 진척·완료로 세지 않음"; fi
     echo
     echo "[오케스트레이터]"
-    if [ -n "$orch_status" ]; then echo "  $ORCH — $(agent_status_ko "$orch_status")"
+    if [ -n "$orch_status" ]; then echo "  $ORCH — $(agent_status_ko "$orch_status")$([ "$orch_ws" != "$WORKSPACE" ] && echo " · 다른 workspace $orch_ws")"
     elif [ "$herdr_ok" = 1 ]; then echo "  $ORCH — 없음 (herdr 목록에 없음)"
     else echo "  $ORCH — 알 수 없음 (herdr 조회 실패)"; fi
     echo
@@ -243,6 +318,7 @@ write_status() {
     echo "[착수 가능 / 선행 대기]"
     echo "  착수 가능: ${ready:-없음}"
     if [ -n "$blocked" ]; then echo "  선행 대기:"; indent "    " "$blocked"; else echo "  선행 대기: 없음"; fi
+    [ -z "$unreadable" ] || echo "  판정 못 함: $unreadable (본문 조회 실패)"
     echo
     echo "[열린 PR]"
     if [ -n "$prs" ]; then
@@ -252,6 +328,9 @@ write_status() {
         echo "    체크: $(checks_ko "$checks")"
       done <<<"$prs"
     else echo "  없음"; fi
+    echo
+    echo "[merge 대기열] issue-merge schedule 저장 상태"
+    if [ -n "$queue" ]; then indent "  " "$queue"; else echo "  없음"; fi
     echo
     echo "[최근 merge]"
     echo "  ${merged:-없음}"
@@ -268,7 +347,7 @@ write_status() {
   cat "$STATE"
 }
 
-# ── 6) 완료 — 오류 없는 조회로 2회 연속 확인될 때만 ───────────────────
+# ── 7) 완료 — 오류 없는 조회로 2회 연속 확인될 때만 ───────────────────
 check_completion() {
   if [ ${#err[@]} -eq 0 ] && [ -z "$open_issues" ] && [ -z "$prs" ] && [ -z "$wts" ] && [ -n "$rel" ]; then
     done_streak=$((done_streak + 1))
@@ -283,20 +362,48 @@ check_completion() {
   fi
 }
 
-# ── 7) 정체 처리 — 깨우기 / 교체 오케스트레이터 스폰 ─────────────────
+# ── 8) 정체 처리 — 깨우기 / 교체 오케스트레이터 스폰 ─────────────────
+# 교체는 issue-start agent-launch 가 오케스트레이터 이름의 agent lock 을 쥔 채 이 스크립트를 교체 모드로 다시 부른다.
+# 다른 watchdog 이 띄우는 중이거나, 이번 회차 관측(now) 뒤에 같은 이름으로 띄운 기록이 있으면 실행하지 않는다(exit 75).
 spawn_replacement() {
-  local reason=$1 r p prompt
+  local reason=$1 stale="" rc
   # 성공·실패와 관계없이 연속 실패 횟수를 비운다. 남겨 두면 다음 회차에 working·blocked 여도 다시 스폰한다
   failed_wakes=0
+  [[ "$orch_status" =~ ^(idle|done)$ ]] && stale=$orch_pane
   log "교체 오케스트레이터 스폰 (사유: $reason)"
+  WATCHDOG_SPAWN_REASON=$reason WATCHDOG_STALE_PANE=$stale node "$START" agent-launch "$ORCH" --observed-at "$((now * 1000))" \
+    -- bash "$SELF" "${ARGV[@]}" --repo "$REPO_DIR" --state-dir "$D" 2>>"$LOG"
+  rc=$?
+  case "$rc" in
+    0|3) ;;
+    75) log "교체 보류 — 다른 watchdog 이 교체 중이거나, 이번 회차 관측 뒤에 $ORCH 교체 기록이 있다";;
+    *) log "교체 보류 — agent-launch 실패(exit $rc). 위 AGENT_LAUNCH 줄을 본다";;
+  esac
+}
+
+# 교체 모드 본체. agent lock 안에서 돈다. exit 0 띄움 · 3 tab 을 만들지 못함
+spawn_now() {
+  local r p prompt st target
   r=$(timeout 20 herdr tab create --workspace "$WORKSPACE" --cwd "$REPO_DIR" --label "오케스트레이터 $VERSION (교체)" --no-focus)
   p=$(python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["root_pane"]["pane_id"])' <<<"$r" 2>/dev/null)
-  if [ -z "$p" ]; then log "교체 스폰 실패 — herdr tab 을 만들지 못함"; return; fi
+  if [ -z "$p" ]; then log "교체 스폰 실패 — herdr tab 을 만들지 못함"; return 3; fi
   prompt=${SPAWN_PROMPT:-"/samsara:herdr-orch 이전 오케스트레이터가 사라졌다. ${PLAN:+$PLAN 와 }$STATE 를 읽고 $LABEL 배치를 이어서 끝까지 진행하라(merge 를 마치면 릴리즈까지). 사용자에게 묻지 말고 진행한다."}
   herdr pane run "$p" "$SPAWN_CMD" >/dev/null
   timeout 60 herdr pane wait-output "$p" --match "❯" --source visible --timeout 55000 >/dev/null 2>&1
-  herdr agent rename "$p" "$ORCH" >/dev/null 2>&1
-  timeout 20 herdr agent prompt "$ORCH" "$prompt" >/dev/null 2>&1
+  # herdr 이름은 살아 있는 agent 사이에서 하나다. 깨우기에 답하지 않는 이전 세션이 이름을 쥐고 있으면 새 세션이 받지 못한다.
+  # 지금도 idle·done 일 때만 이름을 비운다. 세션은 닫지 않는다.
+  if [ -n "${WATCHDOG_STALE_PANE:-}" ]; then
+    st=$(timeout 20 herdr agent get "$WATCHDOG_STALE_PANE" 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["agent"]["agent_status"])' 2>/dev/null)
+    if [[ "$st" =~ ^(idle|done)$ ]] && herdr agent rename "$WATCHDOG_STALE_PANE" --clear >/dev/null 2>&1; then
+      log "응답 없는 이전 $ORCH($WATCHDOG_STALE_PANE)의 이름을 비웠다 — 세션은 그대로 둔다"
+    else
+      log "이전 $ORCH($WATCHDOG_STALE_PANE) 상태 ${st:-확인 불가} — 이름을 그대로 둔다"
+    fi
+  fi
+  target=$ORCH
+  herdr agent rename "$p" "$ORCH" >/dev/null 2>&1 || { target=$p; log "새 세션($p)에 이름을 붙이지 못했다($ORCH) — 첫 프롬프트는 pane 으로 보낸다"; }
+  timeout 20 herdr agent prompt "$target" "$prompt" >/dev/null 2>&1
+  return 0
 }
 
 handle_stall() {
@@ -334,6 +441,8 @@ handle_stall() {
   return 0
 }
 
+if [ -n "${WATCHDOG_SPAWN_REASON:-}" ]; then spawn_now; exit $?; fi
+
 # ── 루프 ─────────────────────────────────────────────────────────────
 last_sig="" last_change=$(date +%s) last_wake=0 failed_wakes=0 done_streak=0 round=0
 
@@ -344,8 +453,9 @@ while :; do
   check_dependencies
   check_prs
   check_repo
+  check_queue
 
-  sig=$(printf '%s|%s|%s|%s|%s|%s|%s' "$agents" "$open_issues" "$prs" "$merged" "$wts" "$main_head" "$rel" | md5sum | cut -c1-12)
+  sig=$(printf '%s|%s|%s|%s|%s|%s|%s|%s' "$agents" "$open_issues" "$prs" "$merged" "$wts" "$main_head" "$rel" "$queue" | md5sum | cut -c1-12)
   # 조회 오류가 하나라도 있으면 서명이 바뀌어도 진척으로 세지 않는다
   if [ ${#err[@]} -eq 0 ] && [ "$sig" != "$last_sig" ]; then last_sig=$sig; last_change=$now; failed_wakes=0; fi
   idle_for=$((now - last_change))

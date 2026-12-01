@@ -27,11 +27,11 @@ node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
 - 조회 결과는 실행 승인의 근거가 아니다. `worktree --recover`, `issue-merge approve`·`merge`·`close`·`cleanup` 은 실행 직전에 실제 상태를 다시 보고 스스로 판정한다.
 - `queue` 는 저장된 값이다. 실행 상태(`merging`·`verifying`·`completed`·`recovery-required`)는 `issue-merge schedule` 이 Journal 과 원격 상태로 다시 계산한다.
 - `doctor` 만 네트워크를 쓴다. 트래커의 열린 이슈를 한 번(최대 200개) 조회해 `status:close` 라벨이 붙은 열린 이슈(R-16)를 찾는다. `--offline` 이면 건너뛴다.
-- watchdog(`/issue-watch`)의 `.issue/watchdog/` 와 정본이 겹치지 않는다. 이 조회는 상태를 따로 저장하지 않는다. 두 경로의 통합은 #257 이 맡는다.
+- watchdog(`/issue-watch`)의 `.issue/watchdog/` 와 정본이 겹치지 않는다. 이 조회는 상태를 따로 저장하지 않는다. watchdog 은 `queue` 를 읽어 표시하고 판정은 하지 않는다(#257, 설계 문서 [20](../../../docs/architecture/0.4.0/20-watch-integration.md)).
 
 ## 판정
 
-`operations` 의 `active` 는 그 이슈 lock(이슈를 모르는 작업은 그 워크트리 lock)을 살아 있는 프로세스가 쥐고 있다는 뜻이다. 작업이 실제로 도는 중이라 복구 안내를 내지 않는다. 다른 명령이 같은 lock 을 쥐고 있는 동안에도 `active` 로 보이므로, 끝난 뒤 다시 조회한다.
+`operations` 의 `active` 는 그 이슈 lock(이슈를 모르는 작업은 그 워크트리 lock, `agent-launch` 는 그 이름의 `agent` lock)을 살아 있는 프로세스가 쥐고 있다는 뜻이다. 작업이 실제로 도는 중이라 복구 안내를 내지 않는다. 다른 명령이 같은 lock 을 쥐고 있는 동안에도 `active` 로 보이므로, 끝난 뒤 다시 조회한다.
 `active: false` 인 끝나지 않은 작업은 중단된 것이다. 워크트리 생성은 `issue-recovery` 처리기로 브랜치·워크트리·HEAD·사용자 변경·이슈 메타데이터를 관측해 `recovery.classification` 을 채운다.
 
 `locks` 의 `ownerState`
@@ -52,6 +52,7 @@ node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
 `issueIds` 는 이름의 번호와, agent 의 작업 폴더가 들어 있는 워크트리의 이슈 번호를 합친 것이다.
 `--for <agent-name>` 은 그 이름으로 새 agent 를 띄우면 겹치는 agent 만 남긴다. 같은 이름이거나, 같은 이슈에 같은 역할(`merge` 끼리, 그 밖끼리)로 붙은 agent 다. herdr 의 agent 이름은 서버 전체에서 하나라 같은 이름은 다른 저장소의 agent 까지 본다. 이슈 대응은 이 저장소의 agent 만 본다.
 herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 겹치는 agent 가 있으면 아무것도 만들지 않고 exit 4 로 멈춘다.
+이 확인과 tab 생성은 `issue-start.mjs agent-launch <agent 이름> -- <명령>` 이 쥔 `agent` lock 안에서 한다(#257). 같은 이름을 다른 실행이 띄우는 중이면 감싼 명령을 실행하지 않고 exit 75, lock·Journal 오류는 exit 76 이다. `--observed-at <ms>` 를 주면 그 시각 뒤에 같은 이름의 `agent-launch` 기록이 갱신됐을 때도 exit 75 다(watchdog 교체 오케스트레이터).
 
 ## 복구 안내
 
@@ -62,6 +63,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `issue-close` | `issue-merge.mjs schedule --base <base>`. 이슈가 열려 있으면 승인 뒤 `issue-merge close --issue <n>` |
 | `worktree-cleanup` | 워크트리가 남아 있으면 `issue-merge.mjs cleanup --worktree <p> --branch <b> --dry-run` 으로 확인한다. 이미 제거됐다면 남은 브랜치 정리를 확인하고 승인 뒤 `--dry-run` 자리에 `--recover` 를 넣어 실행한다. 브랜치 기록이 없는 작업에는 `--branch` 를 붙이지 않는다. |
 | `conflict-push` | `git -C <p> status -sb`, `git ls-remote origin <b>` 로 해소 커밋이 원격에 있는지 확인 |
+| `agent-launch` | `herdr agent list` 로 그 이름의 agent 가 떠 있는지 확인한다. 떠 있으면 띄우기는 끝난 것이다. 없으면 남은 tab 을 닫고 띄운 명령(`start-tab.sh`, watchdog)을 다시 실행한다 |
 | 그 밖 | Journal 기록을 열어 실제 상태와 대조 |
 
 ## exit code

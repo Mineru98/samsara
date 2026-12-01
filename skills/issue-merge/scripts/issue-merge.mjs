@@ -12,7 +12,7 @@
  *   merge --pr <n>         PR merge 래퍼. 실패 사유를 구조화해 출력
  *   close --issue <n> [--comment-file <f>]  이슈를 닫는다
  *   unblocked --issue <n>  닫은 이슈를 선행으로 둔 열린 이슈와 착수 가능 여부
- *   deps <n> [<n>...]      선행 이슈 의존 그래프: 순환·missing·조회 실패·막힘·위상 정렬
+ *   deps <n> [<n>...]      선행 이슈 의존 그래프: 순환·missing·조회 실패·막힘·위상 정렬. --facts 는 이미 조회한 결과로 같은 판정
  *   candidates --base <b>  herdr-orch merge 후보 MERGE / HOLD / EXCLUDE 판정 (issue-merge-candidates.mjs)
  *   schedule --base <b>    판정과 진행 상태를 저장소·base 별로 영속화하는 scheduler (issue-merge-scheduler.mjs)
  *   cleanup                통합이 끝난 워크트리와 base-tree 를 정리
@@ -72,7 +72,8 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
   close --issue <n> [--comment-file <f>]                                  merge 승인 레코드 필요
   unblocked --issue <n>
-  deps <n> [<n>...]            의존 그래프. 순환·missing·조회 실패면 exit 2
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+                               --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
   candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
@@ -1009,10 +1010,21 @@ function cmdUnblocked(args) {
 function cmdDeps(args) {
   const roots = args._.map(parseIssueNumber);
   if (!roots.length || roots.includes(null)) fail(`deps <번호> [<번호>...] 가 필요합니다. 받은 값: ${args._.join(' ') || '(없음)'}`);
-  const graph = dependencyGraph(createTracker(repoRoot()), roots);
+  const graph = dependencyGraph(args.facts ? factsLookup(args.facts) : createTracker(repoRoot()), roots);
   const result = analyzeDependencies(graph, roots);
   console.log(JSON.stringify({ roots, ...result }, null, 2));
   if (result.cycles.length || result.missing.length || result.notIssue.length || result.unknown.length) process.exit(2);
+}
+
+/** watchdog 처럼 이슈를 이미 조회한 호출자가 같은 판정을 받게, 그 결과를 트래커의 issueLookup 자리에 넣는다. */
+function factsLookup(file) {
+  let facts;
+  try {
+    facts = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    fail(`--facts 파일을 읽지 못했습니다: ${file} (${error.message})`);
+  }
+  return { issueLookup: (n) => facts?.[n] ?? { error: '--facts 에 없는 번호' } };
 }
 
 /* ---------------------------------------------------------------- cleanup */
