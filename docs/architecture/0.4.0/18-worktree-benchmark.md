@@ -134,8 +134,8 @@ reflink unsupported. copy-on-write 가 없어 cache 를 복사하는 워크트�
 
 이 표가 결과를 설명한다.
 
-- 조회가 20배 넘게 느린 것은 `wt list` 가 git 을 22번 띄우고, SAMSARA 가 호출마다 격리용 빈 설정 파일을 만들고 `worktrunk.*` 설정을 앞뒤로 읽어 되돌리기(git 2회 이상) 때문이다. native 는 git 한 번이다.
-- 생성에서 native 와 Worktrunk 의 차이(1회차 51 ms, 2회차 57 ms)는 provider 명령 단독 차이(22 ms, 4 ms)보다 크다. 나머지는 이번에 넣은 설정 복원(아래 결함)이 wt 호출마다 더하는 git 설정 읽기 2회와 바뀐 키 되돌리기로 본다(추정). 복원을 넣기 전 첫 측정(`.issue/218/evidence/after/pre-fix-run.json`, 부하가 더 높았던 때)에서는 생성 차이가 26 ms 였다. 생성 전체 240 ms 중 provider 명령은 약 67 ms 다. 나머지 약 170 ms 는 node 기동(23 ms), 받아오기, lock, Journal, postcondition, 이슈 메타데이터 복사로 두 provider 가 같다. 그래서 provider 명령이 0 ms 가 되더라도 생성은 약 1.4배 이상 빨라질 수 없다(계산).
+- 조회가 19~25배 느린 것은 `wt list` 가 git 을 22번 띄우고, SAMSARA 가 호출마다 격리용 빈 설정 파일을 만들고 `worktrunk.*` 설정을 앞뒤로 읽어 되돌리기(git 2회 이상) 때문이다. native 는 git 한 번이다.
+- 생성에서 native 와 Worktrunk 의 차이(1회차 51 ms, 2회차 57 ms)는 provider 명령 단독 차이(22 ms, 3 ms)보다 크다. 나머지는 이번에 넣은 설정 복원(아래 결함)이 wt 호출마다 더하는 git 설정 읽기 2회와 바뀐 키 되돌리기로 본다(추정). 복원을 넣기 전 첫 측정(`.issue/218/evidence/after/pre-fix-run.json`, 부하가 더 높았던 때)에서는 생성 차이가 26 ms 였다. 생성 전체 240 ms 중 provider 명령은 약 67 ms 다. 나머지 약 170 ms 는 node 기동(23 ms), 받아오기, lock, Journal, postcondition, 이슈 메타데이터 복사로 두 provider 가 같다. 그래서 provider 명령이 0 ms 가 되더라도 생성은 약 1.4배 이상 빨라질 수 없다(계산).
 - 병렬 생성 10개의 wall time(약 1.23 s)이 단일 생성(약 0.24 s)의 10배가 아니라 5배인 것은 각 프로세스가 대부분의 단계를 동시에 하고, Git 공용 디렉터리를 바꾸는 구간만 `git-admin` lock 으로 줄을 서기 때문이다(11 ADR Lock 계약). 프로세스 하나의 median(743 ms)이 단일 생성의 3배인 것이 그 대기다.
 - 병렬 정리에서 차이가 커지는 것(×1.65~1.71)도 같은 이유다. `wt remove` 의 git 22회가 lock 안에서 실행되어 직렬 구간이 길어진다. 10개면 차이가 약 0.7 s 쌓인다. 단일 제거는 전체 약 520 ms 중 provider 몫이 작아 회차마다 판정이 갈렸다.
 - 환경 setup, merge preflight, 중단 복구는 provider 를 거치지 않거나(setup, preflight) 재조정을 native git 으로 한다(복구). 차이가 없는 것이 맞다.
@@ -149,7 +149,7 @@ reflink unsupported. copy-on-write 가 없어 cache 를 복사하는 워크트�
 
 그래서 `git.provider=worktrunk` 로 워크트리를 만들 때마다 사용자가 쓰던 `wt switch -` 의 대상이 SAMSARA 가 만든 브랜치 기준으로 바뀌었다. `worktrunk.default-branch` 는 Worktrunk 의 기본 브랜치 판정에 쓰인다. 14.5 의 "사용자의 Worktrunk 설정을 SAMSARA가 무단으로 변경하지 않는다" 를 지키지 못한 것이다.
 
-조치는 모든 `wt` 호출이 지나는 `runWorktrunk`(`tools/shared/worktree-provider.mjs`)에 있다. 실행 전 `worktrunk.*` 값을 읽고, 실행 뒤 달라진 키만 그때 값으로 되돌린다. 생성·제거는 이미 `git-admin` lock 안에서 실행되므로 이 되돌림도 다른 SAMSARA 프로세스와 겹치지 않는다. 설정을 읽거나 되돌리지 못하면 `PROVIDER_ENV_UNPREDICTABLE` 로 실패한다. 회귀 테스트는 `worktree-provider.test.mjs` 의 `[native|worktrunk(scripted)|worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)` 다. 수정 전에는 worktrunk 두 종류가 실패했다(`.issue/218/evidence/before/provider-config-test-red.txt`).
+조치는 모든 `wt` 호출이 지나는 `runWorktrunk`(`tools/shared/worktree-provider.mjs`)에 있다. 실행 전 `worktrunk.*` 값을 읽고, 실행 뒤 달라진 키만 그때 값으로 되돌린다. 생성·제거는 이미 `git-admin` lock 안에서 실행되므로 이 되돌림이 다른 SAMSARA 생성·제거와 겹치지 않는다. `wt list` 는 lock 밖이라 동시에 돈 생성의 쓰기를 옛 값으로 덮을 수 있지만, 제품 코드의 조회는 native 로 해서 Worktrunk list 를 부르지 않는다. 설정을 읽거나 되돌리지 못하면 `PROVIDER_ENV_UNPREDICTABLE` 로 실패한다. 회귀 테스트는 `worktree-provider.test.mjs` 의 `[native|worktrunk(scripted)|worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)` 다. 수정 전에는 worktrunk 두 종류가 실패했다(`.issue/218/evidence/before/provider-config-test-red.txt`).
 
 ### 병렬 생성 중 한 번 "git 저장소가 아니다" (원인 미확정, 진단 보강)
 

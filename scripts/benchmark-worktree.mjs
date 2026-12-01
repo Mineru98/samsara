@@ -315,7 +315,9 @@ async function lifecycle(f, rec, { record = true } = {}) {
   const n = f.newIssue();
   const c = await startWorktree(f, n);
   if (!created(c)) {
-    if (record) rec.add('create', f.provider, failed(c));
+    if (!record) return;
+    rec.add('create', f.provider, failed(c));
+    for (const metric of ['discover-1', 'remove']) rec.add(metric, f.provider, failed(c, `생성 실패로 측정하지 못했다: ${why(c)}`));
     return;
   }
   if (record) rec.add('create', f.provider, ok(c));
