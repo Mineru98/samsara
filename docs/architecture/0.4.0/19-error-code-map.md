@@ -1,0 +1,108 @@
+# 19. 내부 오류 코드와 exit code 대응표
+
+설계 25장은 오류를 구조화된 코드로 정의하고, 기존 스킬 경계의 exit code 계약을 유지한 채 둘의 대응을 문서로 두라고 한다. 이 문서가 그 대응표다(#217). exit code 계약 자체는 [02 계약](02-existing-contract-inventory.md) 1절이 정본이고, 이 문서는 그 계약을 바꾸지 않는다.
+
+## 오류 구조
+
+25장의 오류 응답 필드는 `code`, `message`, `operationId`, `observedState`, `expectedState`, `retryable`, `recoveryRequired`, `suggestedAction` 이다. 지금 이 구조를 그대로 내는 곳은 두 군데다.
+
+| 출력 | 구조 | 정의 |
+| --- | --- | --- |
+| `issue-start doctor --json` 의 `findings[]` | 25장 필드 + `severity` | `skills/issue-start/references/observe.md` |
+| `issue-start <조회> --json` 실패 시 `error` | 25장 필드 | 같은 문서 |
+
+나머지 명령은 기존 출력(KEY=VALUE, `held`·`holdCode` JSON, `RECOVERY=` 줄, Journal 레코드의 `errorCode`)을 유지한다. 25장 필드는 아래처럼 기존 값에서 얻는다.
+
+| 25장 필드 | 기존 출처 |
+| --- | --- |
+| `code` | 아래 표의 내부 코드 |
+| `operationId` | Journal 레코드 `operationId`, `RECOVERY=<operationId> …` 줄 |
+| `observedState` | Journal `observedState`, 재조정 결과 `observed`, lock `ownerState` |
+| `expectedState` | Journal `branch`·`worktreePath`·`expectedBaseSha`, 승인 레코드 `target` |
+| `retryable` | 재조정 정책표(`issue-recovery.mjs` `POLICY`). 실제 상태를 모르면 `false` 다 |
+| `recoveryRequired` | Journal `recoveryRequired`, Provider 결과 `recoveryRequired` |
+| `suggestedAction` | guard `hint`, 재조정 안내 문장, `observe.md` 의 복구 안내 표 |
+
+## 대응표
+
+exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "던짐" 은 잡히지 않은 예외로 Node 가 exit 1 로 끝나는 경우다.
+
+### 재조정과 Journal (#203, #205)
+
+| 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
+| --- | --- | --- | --- | --- | --- |
+| `not-executed` | - | `issue-start worktree` 재조정 | 0 (이어서 실행) | true | false |
+| `already-completed` | - | 같음 | 0 | false | false |
+| `partially-executed` | `PARTIAL_EXECUTION` | 같음 | 7 (`RECOVERY_HOLD=1`, `--recover` 없을 때) | true | true |
+| `externally-modified` | `HEAD_MISMATCH`, `WORKTREE_DIRTY` | 같음 | 7 | false | true |
+| `conflicting-state` | `PATH_COLLISION`, `BRANCH_COLLISION` | 같음 | 7 | false | true |
+| `unknown-state` | `RECOVERY_REQUIRED` | 같음, 설정 재조정 | 7 | false | true |
+| `JOURNAL_INVALID_TRANSITION` | - | `issue-journal.mjs` | 던짐(1). issue-merge `schedule` 은 2 | false | false |
+| `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA` | - | 같음. 재조정은 그 파일을 건너뛰고 경고 | 0 (재조정), doctor finding | false | false |
+| `JOURNAL_UNSAFE_PATH` | `INVALID_PATH` | 같음 | 던짐(1). 조회는 1 | false | false |
+| `PROCESS_EXITED` | `PARTIAL_EXECUTION` | Journal 종료 훅이 남기는 `errorCode` | - (기록만) | - | `interrupted` |
+| `RECONCILED`, `RECOVERED`, `NOT_EXECUTED`, `DISMISSED` | - | 재조정이 남기는 `errorCode` | - (기록만) | - | - |
+
+### lock (#202)
+
+| 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
+| --- | --- | --- | --- | --- | --- |
+| `LOCK_TIMEOUT` | `LOCK_TIMEOUT` | `withLocks` | 던짐(1). issue-merge `schedule` 은 2 | true | false |
+| `LOCK_OWNER_UNKNOWN` | `LOCK_OWNER_UNKNOWN` | 같음, doctor finding | 던짐(1). issue-merge `schedule` 은 2 | false | false |
+| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회 | 던짐(1). 조회는 1 | false | false |
+| `LOCK_HELD_IN_PROCESS`, `LOCK_ORDER_VIOLATION`, `LOCK_NOT_OWNER` | - | 같음 (프로그래밍 오류) | 던짐(1) | false | false |
+| `LOCK_STALE`, `LOCK_HELD`, `LOCK_WAITING` | - | doctor finding | 0 | true / - / - | false |
+
+### Provider (#210)
+
+| 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
+| --- | --- | --- | --- | --- | --- |
+| `PROVIDER_UNAVAILABLE`, `PROVIDER_VERSION_UNSUPPORTED`, `PROVIDER_ENV_UNPREDICTABLE` | 같은 이름 | `issue-start worktree` 실행 전 선택 | 8 (`PROVIDER_HOLD=<code>`) | false | false |
+| `PROVIDER_COMMAND_FAILED`, `PROVIDER_EXEC_FAILED`, `ADD_FAILED`, `FETCH_FAILED`, `BASE_UNRESOLVED` | - | 실행 뒤 실패 | 1 | false | 남은 상태가 있으면 true |
+| `PROVIDER_TIMEOUT` | `REMOTE_STATE_UNKNOWN` | 같음 | 1 | false | true |
+| `JSON_PARSE_FAILED`, `JSON_SCHEMA_UNSUPPORTED` | `OUTPUT_PARSE_FAILED`, `OUTPUT_SCHEMA_UNSUPPORTED` | 같음 | 1 | false | 남은 상태가 있으면 true |
+| `PATH_EXISTS` | `PATH_COLLISION` | 같음 | 1 | false | false |
+| `POSTCONDITION_FAILED` | `POSTCONDITION_FAILED` | 같음 | 1 | false | true |
+
+### issue-merge guard·승인·scheduler (#206, #208, #215)
+
+| 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
+| --- | --- | --- | --- | --- | --- |
+| `MERGE_APPROVAL_REQUIRED`, `CLOSE_APPROVAL_REQUIRED`, `CLEANUP_APPROVAL_REQUIRED`, `CONFLICT_PUSH_APPROVAL_REQUIRED` | `APPROVAL_REQUIRED` | `merge`·`close`·`cleanup`·해소 push 직접 실행, phase | 3 (`held`) | 승인 뒤 true | false |
+| `STALE_HEAD`, `STALE_BASE_BRANCH`, `STALE_BASE`, `STALE_CHECKS`, `CLEANUP_APPROVAL_MISMATCH` | `APPROVAL_STALE` | 같음 | 3 | 재승인 뒤 true | false |
+| `PREFLIGHT_NOT_CLEAN` | `BASE_MISMATCH` | 같음 | 3 | 해소 뒤 true | false |
+| `CI_NOT_SUCCESSFUL`, `CRITIC_BLOCK`, `AUTO_CLOSE_TRIGGER_REMAINS` | - | 같음 | 3 | 원인 해소 뒤 true | false |
+| `CLEANUP_TARGET_INVALID` | `INVALID_PATH` | 같음 | 3 | false | false |
+| `PR_STATE_UNAVAILABLE` | `REMOTE_STATE_UNKNOWN` | 같음 | 3 | true | false |
+| `PUSH_NOT_OBSERVED`, `COMMENT_FAILED`, `CLOSE_FAILED` | `REMOTE_STATE_UNKNOWN` | Journal `recovery-required` 로 기록 | 1 | false | true |
+| `MERGE_NOT_OBSERVED` | `REMOTE_STATE_UNKNOWN` | 같음 | `gh pr merge` 실패면 1, 성공했지만 merge 를 관측하지 못했으면 0 (`mergeObserved: false`) | false | true |
+| `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA`, `SCHEDULER_INVALID_TRANSITION`, `SCHEDULER_ENTRY_NOT_FOUND` | - | `issue-merge schedule` | 2 | false | false |
+| `GH_QUERY_FAILED` | `REMOTE_STATE_UNKNOWN` | `issue-merge candidates`·`schedule` | 2 | true | false |
+
+### 상태 조회 (#217)
+
+| 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
+| --- | --- | --- | --- | --- | --- |
+| `RECOVERY_REQUIRED` | `RECOVERY_REQUIRED` | doctor finding (중단된 작업, scheduler 복구 대기) | 0 (`ok: false`) | 분류를 따름 | true |
+| `OWNERSHIP_MISMATCH` | `OWNERSHIP_MISMATCH` | doctor finding (한 이슈에 merge 가 아닌 agent 둘 이상) | 0 | false | false |
+| `LABEL_STATE_MISMATCH` | - | doctor finding (R-16) | 0 | false | true |
+| `REMOTE_STATE_UNKNOWN` | `REMOTE_STATE_UNKNOWN` | doctor finding (트래커 조회 실패) | 0 | true | false |
+| `WORKTREE_MISSING`, `SCHEDULER_FAILED`, `OPERATION_RUNNING` | - | doctor finding | 0 | - | false |
+| `INVALID_REQUEST` | `INVALID_REQUEST` | 조회 명령 옵션 오류 | 2 | false | false |
+| `INVALID_REPOSITORY`, `INTERNAL_ERROR` | `INVALID_REPOSITORY` | 조회 실패 | 1 | false | false |
+| `ALREADY_RUNNING`, `AGENT_LOOKUP_FAILED` | `OWNERSHIP_MISMATCH`, `REMOTE_STATE_UNKNOWN` | herdr-orch `start-tab.sh` | 4 | false / true | false |
+
+## 기존 exit code 요약
+
+| 스킬 | exit | 뜻 |
+| --- | --- | --- |
+| issue-start | 1 | `fail()`, 잡히지 않은 예외(Journal·lock), Provider 실행 뒤 실패, 조회 실패 |
+| issue-start | 2 | layout 미정, ontology 실패, status 실패, 조회 옵션 오류 |
+| issue-start | 3·4·5·6 | guard 실패 · 트래커 인증 · 영향 경로 없음·report-check 형식 · 수동 업로드 필요 |
+| issue-start | 7 | 재조정 보류 (`RECOVERY_HOLD=1`) |
+| issue-start | 8 | Provider 보류 (`PROVIDER_HOLD=<code>`) |
+| issue-merge | 1 | preflight 충돌, resolve 진행 중, merge·push 실패 |
+| issue-merge | 2 | unblocked·candidates·schedule 조회 실패와 scheduler·Journal·lock 오류 |
+| issue-merge | 3 | guard held (`held: true`, `holdCode`) |
+| phase 공통 | 0·1·2·3 | 완료 · 내부 오류 · 잘못된 요청 · held (`schemas/issue-phase/phase-protocol-v1.json`) |
+| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 · 시작 안 됨 · 이미 붙은 agent 또는 조회 실패 |

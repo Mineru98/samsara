@@ -22,7 +22,8 @@ import { fileURLToPath } from 'node:url';
 import {
   SETTINGS_SCHEMA, SettingsError, copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile,
 } from './issue-settings.mjs';
-import { leasePush, remoteBranchHead } from './issue-history.mjs';
+import { leasePush, pushTracked, remoteBranchHead } from './issue-history.mjs';
+import { readWorktreeList, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
@@ -339,7 +340,7 @@ export function remoteBranchExists(root, remote, branch) {
 }
 
 export function existingWorktreeFor(root, branch) {
-  const out = git(['worktree', 'list', '--porcelain'], { cwd: root }).out;
+  const out = readWorktreeList(root).out;
   let current = null;
   for (const line of out.split('\n')) {
     if (line.startsWith('worktree ')) current = line.slice('worktree '.length).trim();
@@ -349,7 +350,7 @@ export function existingWorktreeFor(root, branch) {
 }
 
 export function listWorktrees(root) {
-  return git(['worktree', 'list', '--porcelain'], { cwd: root }).out
+  return readWorktreeList(root).out
     .split('\n\n')
     .map((block) => {
       const p = block.match(/^worktree (.+)$/m)?.[1];
@@ -1093,18 +1094,25 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
   if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
 
   const base = detectBase(root, 'origin', explicitBase);
-  git(['fetch', 'origin', base, '--prune'], { cwd: root });
-
   const tmp = path.join(os.tmpdir(), `issue-mirror-${key}-${process.pid}`);
   const tmpBranch = `issue-mirror/${key}`;
   const result = { base, mirrorRef: null, pushed: false, fallback: false, files };
+  // 받아오기·임시 워크트리·임시 브랜치는 Git 공용 디렉터리를 바꾼다. push 는 lock 밖이다(#320).
+  const gitAdmin = (fn) => withLocks([{ scope: 'git-admin' }], fn, { cwd: root, operation: 'evidence-mirror' });
 
-  const add = git(['worktree', 'add', '--detach', tmp, `origin/${base}`], { cwd: root });
+  const add = gitAdmin(() => {
+    git(['fetch', 'origin', base, '--prune'], { cwd: root });
+    const added = git(['worktree', 'add', '--detach', tmp, `origin/${base}`], { cwd: root });
+    if (added.code === 0) git(['checkout', '-B', tmpBranch], { cwd: tmp });
+    return added;
+  });
   if (add.code !== 0) fail(`미러용 워크트리 생성 실패: ${add.err}`);
 
   const cleanup = () => {
-    git(['worktree', 'remove', '--force', tmp], { cwd: root });
-    git(['branch', '-D', tmpBranch], { cwd: root });
+    gitAdmin(() => {
+      git(['worktree', 'remove', '--force', tmp], { cwd: root });
+      git(['branch', '-D', tmpBranch], { cwd: root });
+    });
     if (existsSync(tmp)) rmSync(tmp, { recursive: true, force: true });
   };
 
@@ -1132,21 +1140,23 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
   };
 
   try {
-    git(['checkout', '-B', tmpBranch], { cwd: tmp });
     if (!commitEvidence()) result.noChange = true;
 
     if (push) {
-      const p = git(['push', 'origin', `HEAD:${base}`], { cwd: tmp });
+      const p = pushTracked(tmp, 'origin', { ref: `refs/heads/${base}`, src: 'HEAD' });
       if (p.code === 0) {
         result.mirrorRef = base;
         result.pushed = true;
+        if (p.trackingError) result.trackingError = p.trackingError;
       } else {
         const evidenceBranch = issue ? `evidence/issue-${issue}` : `evidence/${key}`;
         const expected = remoteBranchHead(tmp, evidenceBranch);
         if (expected) {
-          const f = git(['fetch', '--quiet', 'origin', `refs/heads/${evidenceBranch}`], { cwd: tmp });
+          const { f, co } = gitAdmin(() => {
+            const fetched = git(['fetch', '--quiet', 'origin', `refs/heads/${evidenceBranch}`], { cwd: tmp });
+            return { f: fetched, co: fetched.code === 0 ? git(['checkout', '-B', tmpBranch, expected], { cwd: tmp }) : null };
+          });
           if (f.code !== 0) throw new Error(`${evidenceBranch} 를 받아 오지 못했다: ${f.err}`);
-          const co = git(['checkout', '-B', tmpBranch, expected], { cwd: tmp });
           if (co.code !== 0) throw new Error(`${evidenceBranch} 위로 옮기지 못했다: ${co.err}`);
           if (commitEvidence()) delete result.noChange;
           else result.noChange = true;
@@ -1159,6 +1169,7 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
         result.pushed = true;
         result.fallback = true;
         result.baseRejectReason = p.err;
+        if (p2.trackingError) result.trackingError = p2.trackingError;
       }
       cleanup();
     } else {
@@ -1260,44 +1271,53 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     return result;
   }
 
-  git(['fetch', 'origin', base, '--prune'], { cwd: target });
+  // 받아오기부터 rebase 까지 git-admin lock 안에서 하고, 받아 온 ref 위로 rebase 한다(#320).
+  // pull 로 다시 받아오면 막는 파일을 살핀 뒤에 push 된 커밋이 섞여, 확인하지 않은 파일을 덮어쓰려다 실패한다.
+  return withLocks([{ scope: 'git-admin' }], () => {
+    const fetched = git(['fetch', 'origin', base, '--prune'], { cwd: target });
+    if (fetched.code !== 0) {
+      result.skipped = 'error';
+      result.reason = fetched.err || fetched.out;
+      return result;
+    }
 
-  const blocking = blockingPaths(target, base);
-  const unresolvable = blocking.filter((p) => !p.resolvable);
-  if (unresolvable.length) {
-    result.skipped = 'dirty';
-    result.reason = '주 체크아웃에 저장하지 않은 변경이 있습니다.';
-    result.dirtyPaths = unresolvable.map((p) => p.path);
+    const blocking = blockingPaths(target, base);
+    const unresolvable = blocking.filter((p) => !p.resolvable);
+    if (unresolvable.length) {
+      result.skipped = 'dirty';
+      result.reason = '주 체크아웃에 저장하지 않은 변경이 있습니다.';
+      result.dirtyPaths = unresolvable.map((p) => p.path);
+      return result;
+    }
+
+    // 여기 남은 것은 받아올 내용과 글자 하나까지 같은 파일들이다.
+    // 미러 커밋이 `.gitignore` 와 증거를 담고 있어서, 이걸 치우지 않으면 받아오기가 거부된다.
+    for (const p of blocking) {
+      if (p.tracked) git(['checkout', '--', p.path], { cwd: target });
+      else rmSync(path.join(target, p.path), { force: true });
+    }
+    result.discarded = blocking.map((p) => p.path);
+
+    const before = git(['rev-parse', 'HEAD'], { cwd: target }).out;
+    const pull = git(['rebase', '--fork-point', `origin/${base}`], { cwd: target });
+    if (pull.code !== 0) {
+      // 되돌리는 것이 먼저다. 중간 상태로 두면 사용자가 손댈 수 없다.
+      git(['rebase', '--abort'], { cwd: target });
+      const text = `${pull.err}\n${pull.out}`;
+      result.skipped = /conflict|could not apply/i.test(text) ? 'conflict' : 'error';
+      result.reason = pull.err || pull.out;
+      result.localOnly = git(['log', '--oneline', `origin/${base}..HEAD`], { cwd: target }).out;
+      result.restored = git(['rev-parse', 'HEAD'], { cwd: target }).out === before;
+      return result;
+    }
+
+    const after = git(['rev-parse', 'HEAD'], { cwd: target }).out;
+    result.ok = true;
+    result.before = before;
+    result.after = after;
+    result.received = before === after
+      ? 0
+      : Number(git(['rev-list', '--count', `${before}..${after}`], { cwd: target }).out || 0);
     return result;
-  }
-
-  // 여기 남은 것은 받아올 내용과 글자 하나까지 같은 파일들이다.
-  // 미러 커밋이 `.gitignore` 와 증거를 담고 있어서, 이걸 치우지 않으면 받아오기가 거부된다.
-  for (const p of blocking) {
-    if (p.tracked) git(['checkout', '--', p.path], { cwd: target });
-    else rmSync(path.join(target, p.path), { force: true });
-  }
-  result.discarded = blocking.map((p) => p.path);
-
-  const before = git(['rev-parse', 'HEAD'], { cwd: target }).out;
-  const pull = git(['pull', '--rebase', 'origin', base], { cwd: target });
-  if (pull.code !== 0) {
-    // 되돌리는 것이 먼저다. 중간 상태로 두면 사용자가 손댈 수 없다.
-    git(['rebase', '--abort'], { cwd: target });
-    const text = `${pull.err}\n${pull.out}`;
-    result.skipped = /conflict|could not apply/i.test(text) ? 'conflict' : 'error';
-    result.reason = pull.err || pull.out;
-    result.localOnly = git(['log', '--oneline', `origin/${base}..HEAD`], { cwd: target }).out;
-    result.restored = git(['rev-parse', 'HEAD'], { cwd: target }).out === before;
-    return result;
-  }
-
-  const after = git(['rev-parse', 'HEAD'], { cwd: target }).out;
-  result.ok = true;
-  result.before = before;
-  result.after = after;
-  result.received = before === after
-    ? 0
-    : Number(git(['rev-list', '--count', `${before}..${after}`], { cwd: target }).out || 0);
-  return result;
+  }, { cwd: target, operation: 'sync-base' });
 }

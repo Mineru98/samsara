@@ -30,7 +30,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 `agents --for <이름>` �
 | 조회 전후 상태 불변 | lock 은 잡거나 회수하지 않고 기록만 읽는다(`inspectLocks`). git 은 `--no-optional-locks`. 테스트가 `samsara/`·`~/.issue/` 파일 내용과 mtime, index 내용과 mtime, `status --ignored`, worktree, ref 를 전후 비교한다 |
 | herdr-orch 가 이미 agent 가 붙은 이슈를 다시 띄우지 않는다 | `start-tab.test.mjs` 6건. 같은 이름(herdr 전체), 같은 이슈의 착수 tab, 그 워크트리 안의 이름 없는 agent 는 막는다. 착수 tab 이 있어도 merge tab 은 열린다. 조회 실패는 `AGENT_LOOKUP_FAILED` 로 막는다 |
 | 13 Phase 2: doctor 가 남은 lock, 중단된 journal, 라벨·state 불일치를 보고 | `LOCK_STALE`·`LOCK_OWNER_UNKNOWN`, `RECOVERY_REQUIRED`, `LABEL_STATE_MISMATCH`(열린 이슈에 `status:close`, R-16). 트래커 조회는 열린 이슈 목록 1회이고 `--offline` 이면 건너뛴다. 조회 실패는 `REMOTE_STATE_UNKNOWN` 으로 통과로 보지 않는다 |
-| 오류 25장 구조와 exit code 대응표 | doctor `findings[]` 와 조회 실패 `error` 가 `code, message, operationId, observedState, expectedState, retryable, recoveryRequired, suggestedAction`. 대응표는 `docs/architecture/0.4.0/14-error-code-map.md` |
+| 오류 25장 구조와 exit code 대응표 | doctor `findings[]` 와 조회 실패 `error` 가 `code, message, operationId, observedState, expectedState, retryable, recoveryRequired, suggestedAction`. 대응표는 `docs/architecture/0.4.0/19-error-code-map.md` |
 
 ## 설계 결정
 
@@ -48,7 +48,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 `agents --for <이름>` �
 - `tools/shared/issue-recovery.mjs`: `worktreeDirty` export, `observeWorktreeCreate` 가 재사용 (사본 1개)
 - `skills/herdr-orch/scripts/start-tab.sh`: tab 생성 전 중복 agent 조회, exit 4
 - `skills/issue-start/references/observe.md`: 명령·판정·복구 안내·JSON 구조 정본
-- `docs/architecture/0.4.0/14-error-code-map.md`, `README.md`: 내부 오류 코드 ↔ exit code 대응표
+- `docs/architecture/0.4.0/19-error-code-map.md`, `README.md`: 내부 오류 코드 ↔ exit code 대응표
 - `skills/issue-start/SKILL.md`, `skills/herdr-orch/SKILL.md`, `skills/herdr-orch/references/codex.md`: 안내
 - 테스트: `issue-observe.test.mjs` 10건, `start-tab.test.mjs` 6건
 - `skills/*/contracts/issue-phase-capability-bundle-v1.json`: 빌드 재생성

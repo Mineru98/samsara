@@ -530,7 +530,10 @@ const rest = at >= 0 ? args.filter((_, i) => i !== at && i !== at + 1) : args;
 const opt = (name) => rest[rest.indexOf(name) + 1];
 const git = (...a) => spawnSync('git', a, { encoding: 'utf8' });
 if (mode === 'hang') { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000); process.exit(0); }
+// v0.83.0 실측: switch 는 저장소 설정에 history·hint 를, list 는 default-branch 를 쓴다(.issue/218/evidence/after/worktrunk-config-writes.txt).
+const remember = (...pairs) => { for (let i = 0; i < pairs.length; i += 2) git('config', pairs[i], pairs[i + 1]); };
 if (rest[0] === 'switch') {
+  remember('worktrunk.history', 'main', 'worktrunk.history-path', process.cwd(), 'worktrunk.hints.worktree-path', '1');
   const p = opt('--path');
   const branch = rest.includes('--create') ? opt('--create') : rest[1];
   const local = git('show-ref', '--verify', '--quiet', 'refs/heads/' + branch).status === 0;
@@ -559,6 +562,7 @@ if (rest[0] === 'remove') {
   process.exit(0);
 }
 if (rest[0] === 'list') {
+  remember('worktrunk.default-branch', 'main');
   const items = git('worktree', 'list', '--porcelain').stdout.trim().split('\\n\\n').map((block) => {
     const field = (key) => block.split('\\n').find((l) => l.startsWith(key + ' '))?.slice(key.length + 1);
     return {
@@ -655,6 +659,24 @@ const CONTRACT = {
 for (const [kind, setup] of WORKTRUNK_KINDS) {
   test(`T02·T03·T47 [${kind}] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다`, { skip: kind === 'worktrunk(real)' && NEEDS_WT }, (t) => {
     assert.deepEqual(contractTranscript(t, setup(t).make()), CONTRACT);
+  });
+
+  test(`[${kind}] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)`, { skip: kind === 'worktrunk(real)' && NEEDS_WT }, (t) => {
+    const f = fixture(t);
+    const p = setup(t).make();
+    f.g('config', 'worktrunk.history', 'mine');
+    f.g('config', 'worktrunk.history-path', '/elsewhere');
+    f.g('config', '--add', 'worktrunk.history-path', '/elsewhere-2');
+    const userConfig = () => f.g('config', '--local', '--get-regexp', '^worktrunk\\.').split('\n').reduce((byKey, line) => {
+      const [key, ...value] = line.split(' ');
+      return { ...byKey, [key]: [...(byKey[key] ?? []), value.join(' ')] };
+    }, {});
+    const before = userConfig();
+    const plan = p.planCreate({ repositoryRoot: f.repo, remote: 'origin', branch: BRANCH, baseRef: 'main', worktreePath: path.join(f.dir, 'repo-issue-7') });
+    assert.equal(p.create(plan).status, 'ok');
+    assert.ok(p.list({ repositoryRoot: f.repo }).some((e) => e.branch === BRANCH));
+    assert.equal(p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: path.join(f.dir, 'repo-issue-7'), expectedBranch: BRANCH })).status, 'ok');
+    assert.deepEqual(userConfig(), before);
   });
 
   test(`[${kind}] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다`, { skip: kind === 'worktrunk(real)' && NEEDS_WT }, (t) => {

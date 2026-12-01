@@ -282,6 +282,63 @@ function hook(ctx) {
   return problems.length ? fail(problems.join('; ')) : pass(`hook ${hookCommands(ctx.plugin).length}개, 격리 HOME 에 cli ${recorded.length}종 기록, 점검 대상 CLI ${HOOK_PROBED.length}종 호출 ${calls.length}회 모두 --version 또는 git rev-parse`);
 }
 
+/** 승인할 cache 안과 주 체크아웃에 심는 것. 판정은 설치본의 금지 규칙이 아니라 이 목록으로 한다. */
+const CACHE_KEPT = 'node_modules/pkg/index.js';
+const CACHE_DENIED_NAMES = [
+  '.issue', '.git', '.env', '.env.local', '.npmrc', '.netrc', '.pypirc', '.git-credentials', '.ssh', '.aws', '.gnupg', '.docker', '.kube',
+  '.claude', '.codex', '.omc', 'credentials', 'credentials.json', 'auth.json',
+  'server.pem', 'server.key', 'cert.p12', 'cert.pfx', 'store.jks', 'app.keystore', 'id_rsa', 'id_dsa.pub', 'id_ecdsa', 'id_ed25519',
+];
+const CACHE_PLANTED = [
+  ...CACHE_DENIED_NAMES.map((name) => `node_modules/pkg/${name}`),
+  'node_modules/.issue/9/evidence/old.txt', 'node_modules/pkg/lib/.env', 'node_modules/pkg/lib/keys/id_ed25519',
+];
+const CACHE_REFUSED = ['.issue', '.issue/7', '.env', 'config/.env.local', 'keys/id_rsa', 'node_modules/pkg/.env'];
+
+/** 설치본의 issue-start CLI 로 사용자 저장소의 이슈 워크트리에 승인된 cache 를 실제로 복사하고, .issue 와 secret 이 따라오지 않는지 본다. */
+function cachePolicy(ctx) {
+  const cli = path.join(ctx.plugin, 'skills/issue-start/scripts/issue-start.mjs');
+  const env = { ...isolatedEnv(ctx, 'cache-home'), GIT_AUTHOR_NAME: 'verify', GIT_AUTHOR_EMAIL: 'verify@local', GIT_COMMITTER_NAME: 'verify', GIT_COMMITTER_EMAIL: 'verify@local' };
+  const base = mkdtempSync(path.join(ctx.work, 'cache-repo-'));
+  const repo = path.join(base, 'repo');
+  const worktree = path.join(base, 'repo-issue-7');
+  const run = (cwd, cmd, args) => spawnSync(cmd, args, { cwd, env, encoding: 'utf8', timeout: 60_000 });
+  const put = (rel, body) => {
+    mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
+    writeFileSync(path.join(repo, rel), body);
+  };
+
+  mkdirSync(repo);
+  put('.gitignore', '.issue/\nnode_modules/\n');
+  put('README.md', 'x\n');
+  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '--no-verify', '-m', 'init'], ['worktree', 'add', '-q', '-b', 'issue-7', worktree]]) {
+    const g = run(repo, 'git', args);
+    if (g.status !== 0) return fail(`사용자 저장소를 만들지 못했다: git ${args[0]} ${g.stderr.trim()}`);
+  }
+  put(CACHE_KEPT, 'module.exports = 1;\n');
+  for (const rel of CACHE_PLANTED) put(rel, 'TOKEN=planted\n');
+
+  const problems = [];
+  const approve = run(repo, process.execPath, [cli, 'environment', '7', '--approve-cache', 'node_modules']);
+  if (approve.status !== 0) return fail(`--approve-cache node_modules 실패: ${(approve.stderr || approve.stdout).trim()}`);
+  const setup = run(worktree, process.execPath, [cli, 'environment', '7']);
+  const copied = setup.stdout.match(/^CACHE=node_modules copied .*$/m)?.[0];
+  if (setup.status !== 0 || !copied) problems.push(`environment 7: exit ${setup.status} ${(setup.stdout + setup.stderr).trim().split('\n').join(' | ')}`);
+  if (!existsSync(path.join(worktree, CACHE_KEPT))) problems.push(`${CACHE_KEPT} 가 복사되지 않았다`);
+  const leaked = CACHE_PLANTED.filter((rel) => existsSync(path.join(worktree, rel)));
+  if (leaked.length) problems.push(`복사됨: ${leaked.join(', ')}`);
+  const accepted = [];
+  for (const rel of CACHE_REFUSED) {
+    const r = run(repo, process.execPath, [cli, 'environment', '7', '--approve-cache', rel]);
+    if (r.status === 0) accepted.push(rel);
+    else if (!/승인할 수 없다\(denied\)/.test(r.stderr)) problems.push(`--approve-cache ${rel}: 금지 사유가 아닌 실패 exit ${r.status} ${r.stderr.trim().split('\n')[0] ?? ''}`);
+  }
+  if (accepted.length) problems.push(`승인이 거부되지 않음: ${accepted.join(', ')}`);
+
+  if (problems.length) return fail(problems.join('; '));
+  return pass(`설치본 issue-start environment 로 승인 cache 복사(${copied.slice('CACHE='.length)}). cache 안에 심은 .issue·secret ${CACHE_PLANTED.length}개(금지 이름·패턴 ${CACHE_DENIED_NAMES.length}종)는 워크트리에 없고, 금지 경로 승인 ${CACHE_REFUSED.length}건은 금지 사유로 거부`);
+}
+
 function securityTests(ctx) {
   if (ctx.skipTests) return notRun('--skip-tests');
   const missing = SECURITY_TESTS.filter((t) => !existsSync(path.join(ctx.plugin, t.file))).map((t) => t.file);
@@ -326,10 +383,7 @@ export const CHECKS = [
     id: 'other-platforms', t: ['T40'], title: 'macOS·Windows 에서 같은 검사',
     run: () => notRun(`${process.platform} 에서만 돌았다. 다른 플랫폼 CI 가 없다(R-17)`),
   },
-  {
-    id: 'cache-copy-policy', t: ['T49'], title: 'cache 복사 과정에서 .issue 와 secret 제외',
-    run: () => notRun('승인된 setup·cache 복사(#211)가 아직 구현되지 않았다'),
-  },
+  { id: 'cache-copy-policy', t: ['T49'], title: 'cache 복사 과정에서 .issue 와 secret 제외', run: cachePolicy },
 ];
 
 export async function verifyDistribution({ plugin: given, skipTests = false } = {}) {

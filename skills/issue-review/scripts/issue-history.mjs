@@ -11,7 +11,12 @@
  * 리뷰 상태 판정(reviewState)을 여기 한 곳에 두고 issue-review check 와 issue-merge guard 가 함께 쓴다.
  */
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
+import { withLocks } from './issue-lock.mjs';
+import { redact } from './issue-redact.mjs';
 
 const CHECKS = ['review', 'evidence', 'pr-head', 'merge-approval', 'ci', 'merge-preflight', 'auto-close-trigger'];
 
@@ -165,8 +170,103 @@ export function remoteBranchHead(cwd, branch, remote = 'origin') {
  * 원격이 그 사이 바뀌었으면 git 이 거부하고 아무것도 덮어쓰지 않는다.
  */
 export function leasePush(cwd, branch, expectedSha, { remote = 'origin' } = {}) {
-  const ref = `refs/heads/${branch}`;
-  return git(cwd, ['push', `--force-with-lease=${ref}:${expectedSha ?? ''}`, remote, `HEAD:${ref}`]);
+  return pushTracked(cwd, remote, { ref: `refs/heads/${branch}`, src: 'HEAD', lease: expectedSha });
+}
+
+const ZERO_OID = '0000000000000000000000000000000000000000';
+
+/**
+ * ref 하나를 remote 의 모든 push URL 로 push 하고, 성공하면 원격 추적 ref 를 git-admin lock 안에서 맞춘다.
+ * 원격 이름으로 push 하면 git 이 lock 밖에서 추적 ref 를 바꿔, lock 안의 fetch·워크트리 생성이
+ * `cannot lock ref` 와 기대 SHA 불일치로 실패한다(#320). git 2.43 에는 이 갱신만 끄는 옵션이 없어서 URL 로 보낸다.
+ * 원격 이름 push 와 같게 하려고 URL 마다 pre-push 훅을 `<remote> <url>` 인자로 먼저 실행하고(--no-verify),
+ * remote.<name>.receivepack·proxy·proxyAuthMethod 를 넘긴다. 네트워크 push 는 lock 밖이다.
+ *
+ * target: { ref: 'refs/heads/<b>', src: 'HEAD' | 'refs/heads/<b>' | null(삭제), lease?: 기대 원격 sha | null(없어야 함) }
+ * 추적 ref 는 push 전에 읽은 값을 기대값으로 비교 갱신한다. 그 사이 lock 을 모르는 fetch 가 바꿨으면 덮지 않고
+ * trackingError 로 알린다. push 결과는 그대로 성공이다.
+ */
+export function pushTracked(cwd, remote, { ref, src, lease }) {
+  const listed = git(cwd, ['remote', 'get-url', '--push', '--all', remote]);
+  if (listed.code !== 0) return redact(listed);
+  const urls = listed.out.split('\n').filter(Boolean);
+  const sha = src ? git(cwd, ['rev-parse', '--verify', `${src}^{commit}`]).out : null;
+  const tracking = trackingRef(cwd, remote, ref);
+  const before = tracking ? git(cwd, ['rev-parse', '--verify', '--quiet', tracking]).out || null : null;
+
+  const config = (key) => git(cwd, ['config', '--get', `remote.${remote}.${key}`]).out;
+  const proxy = [['proxy', 'http.proxy'], ['proxyAuthMethod', 'http.proxyAuthMethod']]
+    .flatMap(([key, name]) => (config(key) ? ['-c', `${name}=${config(key)}`] : []));
+  const receivePack = config('receivepack');
+  const options = [
+    '--no-verify',
+    ...(receivePack ? [`--receive-pack=${receivePack}`] : []),
+    ...(lease !== undefined ? [`--force-with-lease=${ref}:${lease ?? ''}`] : []),
+  ];
+
+  const results = urls.map((url) => {
+    const hook = prePushHook(cwd, remote, url, { ref, src, sha, lease });
+    return hook.code !== 0 ? hook : git(cwd, [...proxy, 'push', ...options, url, src ? `${src}:${ref}` : `:${ref}`]);
+  });
+  const failed = results.filter((r) => r.code !== 0);
+  const pushed = {
+    code: failed.length ? failed[0].code : 0,
+    out: redact(results.map((r) => r.out).filter(Boolean).join('\n')),
+    err: redact(results.map((r) => r.err).filter(Boolean).join('\n')),
+  };
+  if (failed.length || !tracking || (!sha && !before)) return pushed;
+
+  // push 는 이미 끝났다. 추적 ref 는 다음 fetch 가 맞추므로, 맞추지 못해도 push 를 실패로 보고하지 않는다.
+  let trackingError;
+  try {
+    trackingError = withLocks([{ scope: 'git-admin' }], () => {
+      const r = git(cwd, sha ? ['update-ref', tracking, sha, before ?? ZERO_OID] : ['update-ref', '-d', tracking, before]);
+      if (r.code === 0) return null;
+      // 다른 프로세스의 fetch 가 이미 같은 결과로 맞춰 놓았으면 덮을 것도, 알릴 것도 없다.
+      const now = git(cwd, ['rev-parse', '--verify', '--quiet', tracking]).out || null;
+      return now === sha ? null : `${tracking} 가 push 전 값(${before ?? '없음'})에서 ${now ?? '없음'}(으)로 바뀌어 덮지 않았다`;
+    }, { cwd, operation: 'push tracking refs' });
+  } catch (error) {
+    trackingError = error.message;
+  }
+  if (!trackingError) return pushed;
+  trackingError = redact(trackingError);
+  process.stderr.write(`! ${trackingError}\n`);
+  return { ...pushed, trackingError };
+}
+
+/** 기본 fetch refspec(refs/heads/* → refs/remotes/<remote>/*)으로 매핑되는 추적 ref. 그 밖의 배치면 null 이다. */
+function trackingRef(cwd, remote, ref) {
+  const specs = git(cwd, ['config', '--get-all', `remote.${remote}.fetch`]).out.split('\n');
+  const mapped = specs.some((spec) => spec.replace(/^\+/, '') === `refs/heads/*:refs/remotes/${remote}/*`);
+  return mapped && ref.startsWith('refs/heads/') ? ref.replace(/^refs\/heads\//, `refs/remotes/${remote}/`) : null;
+}
+
+/** git push 가 원격 이름으로 부를 때와 같은 인자·입력으로 pre-push 훅을 실행한다. 훅이 없으면 성공이다. */
+function prePushHook(cwd, remote, url, { ref, src, sha, lease }) {
+  const hook = git(cwd, ['rev-parse', '--git-path', 'hooks/pre-push']).out;
+  try {
+    fs.accessSync(path.resolve(cwd, hook), fs.constants.X_OK);
+  } catch {
+    return { code: 0, out: '', err: '' };
+  }
+  const remoteLine = git(cwd, ['ls-remote', url, ref]);
+  if (remoteLine.code !== 0) return remoteLine;
+  const remoteSha = remoteLine.out.split('\n').find((l) => l.endsWith(`\t${ref}`))?.split('\t')[0] ?? null;
+  // git 은 최신 상태이거나 push 전에 거부될 ref(낡은 lease, force 없는 non-fast-forward)는 훅 입력에서 뺀다.
+  const rejected = lease !== undefined
+    ? remoteSha !== (lease ?? null)
+    : Boolean(remoteSha && sha) && git(cwd, ['merge-base', '--is-ancestor', remoteSha, sha]).code !== 0;
+  const input = sha === remoteSha || rejected ? '' : `${src ?? '(delete)'} ${sha ?? ZERO_OID} ${ref} ${remoteSha ?? ZERO_OID}\n`;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'samsara-pre-push-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'stdin'), input);
+    const r = git(cwd, ['hook', 'run', '--ignore-missing', `--to-stdin=${path.join(dir, 'stdin')}`, 'pre-push', '--', remote, url]);
+    if (r.code === 0 && (r.out || r.err)) process.stderr.write(`${redact([r.out, r.err].filter(Boolean).join('\n'))}\n`);
+    return r.code === 0 ? r : { ...r, err: `pre-push 훅이 push 를 막았다: ${r.err || r.out}` };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -181,7 +281,7 @@ export function pushBranch(cwd, { remote = 'origin' } = {}) {
   if (remoteSha && remoteSha !== localSha) {
     let relation = historyRelation(cwd, remoteSha, localSha);
     if (relation === 'unknown') {
-      git(cwd, ['fetch', '--quiet', remote, `refs/heads/${branch}`]);
+      withLocks([{ scope: 'git-admin' }], () => git(cwd, ['fetch', '--quiet', remote, `refs/heads/${branch}`]), { cwd, operation: 'branch-push fetch' });
       relation = historyRelation(cwd, remoteSha, localSha);
     }
     if (relation === 'rewritten' && historyRelation(cwd, localSha, remoteSha) === 'appended') {
@@ -209,9 +309,21 @@ export function pushBranch(cwd, { remote = 'origin' } = {}) {
       };
     }
   }
-  const p = git(cwd, ['push', '-u', remote, `refs/heads/${branch}:refs/heads/${branch}`]);
+  const ref = `refs/heads/${branch}`;
+  const p = pushTracked(cwd, remote, { ref, src: ref });
   if (p.code !== 0) return { pushed: false, branch, localSha, remoteSha, error: p.err || p.out };
-  return { pushed: true, branch, localSha, remoteSha };
+  const tracked = p.trackingError ? { trackingError: p.trackingError } : {};
+  // `push -u` 가 하던 upstream 기록이다. .git/config 쓰기라 lock 안에서 한다.
+  try {
+    const failed = withLocks([{ scope: 'git-admin' }], () => [
+      git(cwd, ['config', `branch.${branch}.remote`, remote]),
+      git(cwd, ['config', `branch.${branch}.merge`, ref]),
+    ].find((r) => r.code !== 0), { cwd, operation: 'branch-push upstream' });
+    if (failed) return { pushed: true, branch, localSha, remoteSha, ...tracked, upstreamError: redact(failed.err || failed.out) };
+  } catch (error) {
+    return { pushed: true, branch, localSha, remoteSha, ...tracked, upstreamError: redact(error.message) };
+  }
+  return { pushed: true, branch, localSha, remoteSha, ...tracked };
 }
 
 /** `branch-push` 하위 명령. held 는 phase 와 같은 exit 3, push 실패는 exit 1 이다. */

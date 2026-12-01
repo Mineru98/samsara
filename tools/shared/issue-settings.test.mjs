@@ -48,6 +48,16 @@ function spawnNode(env, code) {
   return new Promise((resolve) => child.on('exit', (code) => resolve({ code, stderr })));
 }
 
+test('저장소 설정 위치 조회가 실패하면 Git 종료 코드와 오류를 알린다', (t) => {
+  const s = sandbox(t);
+  const r = nodeIn({ ...s.env, GIT_CEILING_DIRECTORIES: s.dir }, `
+    const { repoSettingsLocation } = await import(${JSON.stringify(SETTINGS_URL)});
+    repoSettingsLocation(${JSON.stringify(s.home)});
+  `);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /git 저장소가 아니다: .* \(exit 128: fatal: /);
+});
+
 test('T50 같은 최상위 키 아래 다른 중첩 키를 써도 기존 중첩 키가 남는다', (t) => {
   const s = sandbox(t);
   put(s.user, { git: { defaultBaseBranch: 'main' }, merge: { autoProceed: false, nested: { a: 1 } }, unknown: [1, 2] });
