@@ -1,18 +1,20 @@
 ## 작업 요약 (마지막 재진입 갱신)
 
-main 에 들어간 #356 의 CLI 출력 규칙(문구에 `undefined` 누출 0건, 오류 접두어·문체)에 걸리던 low 3건을 오케스트레이터 지시대로 고쳤습니다. 이 리포트는 최종 커밋(7e5c4d7) 기준입니다.
+main 에 들어간 #356 의 CLI 출력 규칙(문구에 `undefined` 누출 0건, 오류 접두어·문체)에 걸리던 low 3건을 오케스트레이터 지시대로 고쳤습니다. 이어서 남아 있던 `schemaVersion undefined` 를 고치고, 이 PR 이 만든 scheduler·settings 사유 문구 전체를 훑어 값이 없을 때(undefined·null) 그대로 찍히는 자리를 '없음' 으로 바꿨습니다. 이 리포트는 최종 커밋(907a564) 기준입니다.
 
-| 문구 | 전 (6d80f7a) | 후 (374ab12, 7e5c4d7 은 테스트만 더함) |
+| 문구 | 전 (6d80f7a) | 후 (907a564) |
 | --- | --- | --- |
-| scheduler 항목에 `status` 가 없음 → `schedule mark` | `항목 101 의 status undefined 는 허용되지 않는다` | `항목 101 의 status 가 없다 (가능: discovered\|waiting\|…\|cancelled)` |
-| scheduler 항목에 `prNumber` 가 없음 | `항목 101 의 prNumber undefined 가 항목 키와 다르다` | `항목 101 의 prNumber 가 없다 (필요: 양의 정수)` |
-| 그 밖의 필드 값이 틀림 | `issueId 가 양의 정수가 아니다` (받은 값 없음) | `issueId 값이 맞지 않는다 (받은 값: null, 필요: 양의 정수)`, 받은 값은 40자에서 줄임 |
+| scheduler 항목에 `status` 가 없음 → `schedule mark` | `항목 101 의 status undefined 는 허용되지 않는다` | `항목 101 의 status 없음 (가능: discovered\|waiting\|…\|cancelled)` |
+| scheduler 항목에 `prNumber` 가 없음 | `항목 101 의 prNumber undefined 가 항목 키와 다르다` | `항목 101 의 prNumber 없음 (필요: 양의 정수)` |
+| 저장 파일에 `schemaVersion` 이 없음 | `schemaVersion undefined` | `schemaVersion 없음 (지원: 1)` |
+| 항목 필드가 `null` | `issueId 가 양의 정수가 아니다` | `issueId 없음 (필요: 양의 정수)` (null 도 없음으로 본다) |
+| 그 밖의 필드 값이 틀림 | `issueId 가 양의 정수가 아니다` (받은 값 없음) | `issueId 값이 맞지 않는다 (받은 값: 0, 필요: 양의 정수)`, 받은 값은 40자에서 줄임 |
 | 손상 사용자 설정 → `doctor --offline` | `✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: <파일> — JSON 이 아니다. …` | `✗ SETTINGS_CORRUPT  <파일> — JSON 이 아니다. …` (JSON `message` 도 같음) |
 | 저장소 설정의 `provider.github` 무시 경고 | `… 는 읽지 않습니다. 접속 설정은 사용자 설정(…)에 둡니다.` | `… 는 읽지 않는다. 접속 설정은 사용자 설정(…)에 둔다.` |
 
 원본 출력: [before/r4-wording.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/before/r4-wording.txt) · [after/r4-wording.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/r4-wording.txt). 재현 도구: [repro-r4.sh](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/tools/repro-r4.sh).
 
-회귀 테스트. `entryProblem` 단위 테스트가 없는 필드·틀린 값·키 불일치 문구를 그대로 고정하고, scheduler 표 테스트에 `status`·`prNumber` 없음 2가지를 더해 schedule·mark 출력에 `undefined` 가 없는지 확인합니다(17가지). doctor settings 테스트는 세 경우마다 `✗ <코드>  <파일> — <사유>` 줄과 `--json` 의 `message` 를 고정합니다. `SettingsError` 의 `detail` 을 지우면 이 테스트가 실패하는 것을 확인했습니다. 접속 키 경고 테스트는 줄 전체와 합니다체가 없음을 확인합니다. 네 테스트 모두 수정 전 코드에서 실패합니다.
+회귀 테스트. `entryProblem` 단위 테스트가 없는 필드·틀린 값·키 불일치 문구를 그대로 고정하고, scheduler 표 테스트에 `status`·`prNumber` 없음 2가지를 더해 schedule·mark 출력에 `undefined` 가 없는지 확인합니다(17가지). doctor settings 테스트는 세 경우마다 `✗ <코드>  <파일> — <사유>` 줄과 `--json` 의 `message` 를 고정합니다. `SettingsError` 의 `detail` 을 지우면 이 테스트가 실패하는 것을 확인했습니다. 접속 키 경고 테스트는 줄 전체와 합니다체가 없음을 확인합니다. 값이 없는 경우는 한 테스트(`값이 없을(undefined·null) 때 scheduler 사유 문구는 undefined·null 대신 "없음" 을 쓴다`)로 묶었습니다. `storeProblem` 의 schemaVersion 없음·null·파일이 null·배열과 `entryProblem` 의 6개 필드 × undefined·null 사유에 `undefined`·`null` 이 없는지, schedule·mark 가 `SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion 없음 (지원: 1)` 로 멈추고 queue 판정이 같은지 확인합니다. 다섯 테스트 모두 수정 전 코드에서 실패합니다. 문구 전수 확인: 이 PR 이 더하거나 바꾼 메시지의 보간 값은 상수·파일 경로·개수이거나 먼저 검증된 값이고, `SettingsError` 는 모든 호출에서 사유를 받습니다(리뷰어가 grep 과 실행으로 다시 확인).
 
 ---
 
@@ -119,8 +121,8 @@ D37 재현 조건: 저장소 설정에 `provider.github`(또는 `provider.jira`)
 
 ## 검증
 
-- 마지막 재진입 최종(7e5c4d7) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1048건 pass 1036 / fail 0 / skip 12. skip 12건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다. `node scripts/build-shared-modules.mjs --check`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r4.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r4.txt)
-- 마지막 재진입 코드 리뷰(issue-review, 별도 서브에이전트). 374ab12 리뷰가 doctor settings 테스트가 문구를 고정하지 못한다(medium)고 지적해 테스트를 보강했고, 같은 리뷰어가 7e5c4d7 에서 닫힘을 확인했습니다. 최종 critical 0·high 0·medium 0·low 2 입니다. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
+- 마지막 재진입 최종(907a564) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1049건 pass 1037 / fail 0 / skip 12. skip 12건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다. `node scripts/build-shared-modules.mjs --check`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r4.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r4.txt)
+- 마지막 재진입 코드 리뷰(issue-review, 별도 서브에이전트). 374ab12 리뷰가 doctor settings 테스트가 문구를 고정하지 못한다(medium)고 지적해 테스트를 보강했고, 같은 리뷰어가 7e5c4d7 에서 닫힘을 확인했습니다. 이어서 907a564 의 '없음' 변경을 같은 리뷰어가 검토해 `schemaVersion undefined` 가 닫혔고 다른 undefined·null 누출이 없음을 확인했습니다. 최종(907a564) critical 0·high 0·medium 0·low 2 입니다. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
 - 재진입 2차(6d80f7a, 최신 main 02387b5 반영) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1047건 pass 1035 / fail 0 / skip 12. skip 12건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다(목록은 결과 파일에 있습니다). `node scripts/build-shared-modules.mjs --check`(19 sources, 71 copies), `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r3.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r3.txt)
 - 재진입 2차 코드 리뷰(issue-review, 별도 서브에이전트) 4회. 매번 critical·high 0 이었고, medium 으로 나온 `settledOperations`·`issueId`·`observedAt`(객체, 그다음 형식·미래)를 차례로 막았습니다. 최종(6d80f7a)은 critical 0·high 0·medium 0·low 3 이었습니다.
 - 재진입 1차(899407d) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1038건 pass 1027 / fail 0 / skip 11. skip 11건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다. `node scripts/build-shared-modules.mjs --check`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r2.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r2.txt)
@@ -132,7 +134,7 @@ D37 재현 조건: 저장소 설정에 `provider.github`(또는 `provider.jira`)
 
 ## 남은 이슈
 
-- scheduler 저장 파일에 `schemaVersion` 이 없으면(또는 파일이 `null`·배열이면) schedule·mark 사유에 `schemaVersion undefined` 가 찍힙니다. 판정(`SCHEDULER_UNSUPPORTED_SCHEMA`, exit 2)은 맞습니다. (마지막 재진입 리뷰 low)
+- 값이 없는 사유를 지시대로 `<필드> 없음 (필요: …)`·`status 없음 (가능: …)`·`schemaVersion 없음 (지원: 1)` 으로 썼는데, #356 규칙 문서는 문장을 해라체로 끝내라고 하고 예시도 `상태가 필요하다 (가능: …)` 입니다. 같은 함수의 다른 사유는 `…지 않는다` 로 끝나 문체가 섞입니다. `<필드> 가 없다` 로 되돌릴지 정해 주세요. (마지막 재진입 리뷰 low)
 - `entries 가 객체가 아니다`·`값이 객체가 아니다` 사유는 다른 항목 사유와 달리 받은 값을 보이지 않습니다. (마지막 재진입 리뷰 low)
 - scheduler 를 읽지 못한 이유는 queue·doctor·overview 에 코드(`SCHEDULER_CORRUPT`)로만 나오고 사유 문장은 schedule 쪽에만 나옵니다. JSON 구조를 바꾸지 않으려고 두었습니다. (재진입 2차 리뷰 low)
 - `hooks/check-cli.mjs` 세션 시작 안내가 설정 읽기 실패 원인을 `SETTINGS_UNREADABLE` 로만 보여 주고 EISDIR·EACCES 는 빠집니다. hook 은 멈추지 않고 이전처럼 한 줄로 알립니다. (리뷰 low)
