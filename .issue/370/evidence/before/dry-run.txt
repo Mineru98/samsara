@@ -1,0 +1,35 @@
+$ issue-merge.mjs resolver run --runner codex --step 1 --worktree <len 209> --dry-run
+[
+ "codex",
+ "exec",
+ "-C",
+ "<지침>",
+ "-m",
+ "gpt-6.2-sol",
+ "-c",
+ "model_reasoning_effort=\"medium\"",
+ "-s",
+ "workspace-write",
+ "--add-dir",
+ "/home/mineru/.cache/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/repo/.git",
+ "-o",
+ "/home/mineru/.cache/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/o.json",
+ "-"
+]
+$ issue-merge.mjs resolver run --runner claude --step 1 --worktree <len 209> --dry-run
+[
+ "claude",
+ "-p",
+ "--model",
+ "opus",
+ "--effort",
+ "high",
+ "--permission-mode",
+ "acceptEdits",
+ "--allowedTools",
+ "Read Edit Write Grep Glob Bash",
+ "--disallowedTools",
+ "Bash(git commit *),Bash(git push *),Bash(git merge *)",
+ "--append-system-prompt",
+ "<지침>"
+]
