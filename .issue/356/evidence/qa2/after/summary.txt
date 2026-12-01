@@ -1,4 +1,4 @@
-# ref 7fe6d20 (7fe6d202cc2f72cbd76aeef6aea25835330fb2a0)
+# ref 7586b83 (7586b8380ec90000e9b69d616a7779b30f035271)
 PASS  V07① platform-table --help → stdout 사용법·exit 0·무작업
 PASS  V07① platform-table -h → stdout 사용법·exit 0·무작업
 PASS  V07② platform-table --bogus-opt → stderr 사용법·exit 2·무작업
@@ -43,7 +43,7 @@ PASS  V06② issue-start phase 잘못된 contractId → 원인 한국어
 PASS  V06② issue-end phase 빠진 키 → 원인 한국어
 PASS  V06③ issue-merge inventory --bogus → exit 2·허용 옵션 안내
 PASS  V06④ issue-start status abc open → 받은 값 abc 표시
-PASS  V06⑤ issue-start·issue-merge·capture 사용자 문구 합니다체 0
+PASS  V06⑤ 모든 스킬 스크립트·tools/shared 사용자 문구 합니다체 0
 PASS  V06⑥ 19-error-code-map CLI 출력 규칙에 herdr-orch·watchdog.sh --help 예외(exit 2·stderr)
 
 pass 46 · fail 0

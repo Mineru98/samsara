@@ -1,13 +1,13 @@
 # ref 026b64f (026b64fcb74cbb137a1f279d19bb4e100a01076c)
 
 $ node scripts/platform-table.mjs --help
-  exit=timeout children=81 tmp-leftovers=1 touched=0
+  exit=timeout children=67 tmp-leftovers=1 touched=0
 
 $ node scripts/platform-table.mjs -h
-  exit=timeout children=84 tmp-leftovers=1 touched=0
+  exit=timeout children=67 tmp-leftovers=1 touched=0
 
 $ node scripts/platform-table.mjs --bogus-opt
-  exit=timeout children=83 tmp-leftovers=1 touched=0
+  exit=timeout children=76 tmp-leftovers=1 touched=0
 
 $ node scripts/verify-distribution.mjs --help
   exit=timeout children=119 tmp-leftovers=2 touched=0
@@ -80,8 +80,8 @@ $ (cwd outside) node scripts/platform-table.mjs --check
   err|     at wrappedFn (node:internal/errors:540:14)
   err|     at checkExecSyncError (node:child_process:943:11)
   err|     at execFileSync (node:child_process:979:15)
-  err|     at cp.<computed> (file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/spawn-log.mjs:8:21)
-  err|     at git (file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/repo/scripts/platform-table.mjs:23:32)
+  err|     at cp.<computed> (file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/spawn-log.mjs:8:21)
+  err|     at git (file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/repo/scripts/platform-table.mjs:23:32)
   exit=1 children=1 tmp-leftovers=0 touched=0
 
 $ node scripts/probe-worktrunk.mjs --wt /nonexistent/wt
@@ -91,7 +91,7 @@ $ node scripts/probe-worktrunk.mjs --wt /nonexistent/wt
   err| Error: ENOENT: no such file or directory, open '/nonexistent/wt'
   err|     at Object.openSync (node:fs:621:18)
   err|     at readFileSync (node:fs:487:35)
-  err|     at file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/repo/scripts/probe-worktrunk.mjs:301:16
+  err|     at file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/repo/scripts/probe-worktrunk.mjs:301:16
   err|     at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
   err|     at async node:internal/modules/esm/loader:647:26
   err|     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
@@ -118,10 +118,10 @@ $ node skills/issue-merge/scripts/issue-merge.mjs plan-dir 5 abc
 
 $ node skills/issue-merge/scripts/issue-merge.mjs plan-dir 0
   out| {
-  out|   "dir": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/repo/.issue/merge/0",
+  out|   "dir": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/repo/.issue/merge/0",
   out|   "rel": ".issue/merge/0",
-  out|   "planFile": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/repo/.issue/merge/0/plan.md",
-  out|   "reviewFile": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/repo/.issue/merge/0/review.md",
+  out|   "planFile": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/repo/.issue/merge/0/plan.md",
+  out|   "reviewFile": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/repo/.issue/merge/0/review.md",
   out|   "issues": [
   out|     0
   out|   ],
@@ -199,33 +199,33 @@ $ node skills/issue-end/scripts/issue-end.mjs pure-tree --issue ../../x
   err| ✗ INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ../../x
   exit=1 children=2 tmp-leftovers=0 touched=0
 
-$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/phase-zOdhHE/0.json
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/phase-USfOgY/0.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: Unsupported contractId
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/phase-zOdhHE/1.json
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/phase-USfOgY/1.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: Unknown issue-merge phaseId
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/phase-zOdhHE/2.json
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/phase-USfOgY/2.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: Unknown data property: bogusField
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/phase-zOdhHE/3.json
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/phase-USfOgY/3.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: checkpoint.attempt must be a positive safe integer
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-start/scripts/issue-start.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/phase-zOdhHE/4.json
+$ node skills/issue-start/scripts/issue-start.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/phase-USfOgY/4.json
   err| ✗ UNKNOWN_PROPERTY: request must contain exactly: apiVersion, checkpoint, contractId, effectResult, input, phaseId, state
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-end/scripts/issue-end.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/phase-zOdhHE/5.json
+$ node skills/issue-end/scripts/issue-end.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/phase-USfOgY/5.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request must contain exactly: apiVersion, checkpoint, contractId, input, phaseId
   exit=2 children=0 tmp-leftovers=0 touched=0
 
 $ node skills/issue-merge/scripts/issue-merge.mjs inventory --bogus
   out| {
-  out|   "repoRoot": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-zBVnXY/repo",
+  out|   "repoRoot": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-2Re66F/repo",
   out|   "baseBranch": "fix/356-qa2-cli-help-exit",
   out|   "noCi": null,
   out|   "currentBranch": null,
@@ -244,7 +244,137 @@ $ node skills/issue-start/scripts/issue-start.mjs status abc open
   err| ✗ 상태 전환 실패: 이슈 번호가 아닙니다: (없음)
   exit=2 children=4 tmp-leftovers=0 touched=0
 
-# 합니다체 사용자 문구 (issue-start·issue-merge 스킬 고유 스크립트, tools/shared 의 capture·issue-ontology·issue-tracker·issue-common, 테스트·주석 제외)
+# 합니다체 사용자 문구 (모든 skills/*/scripts 와 tools/shared, 테스트·주석 제외, 니다(아니다 제외)·세요·니까)
+  skills/github-issue-pr-convention/scripts/convention.mjs:37: throw new Error(`${command} 출력이 JSON이 아닙니다`);
+  skills/github-issue-pr-convention/scripts/convention.mjs:162: throw new Error('기여 컨벤션 블록 마커가 한쪽만 있거나 순서가 잘못됐습니다');
+  skills/github-issue-pr-convention/scripts/convention.mjs:195: fail(`${error.message}. GitHub CLI 로그인과 저장소 접근 권한을 확인하세요`);
+  skills/github-issue-pr-convention/scripts/convention.mjs:201: if (!repo || (isFork && !parent)) fail('저장소 또는 fork 원본 정보를 판별하지 못했습니다');
+  skills/issue-create/scripts/attribution-cleanup.mjs:37: console.error(`✗ gh ${args.slice(0, 3).join(' ')} 응답이 예상한 객체 모양이 아닙니다: ${line.slice(0, 80)}`);
+  skills/issue-create/scripts/issue-create.mjs:138: if (!result.valid) console.warn(`! ${result.reason} — ${result.mode} 로 동작합니다.`);
+  skills/issue-create/scripts/issue-create.mjs:227: console.error('✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.');
+  skills/issue-create/scripts/issue-create.mjs:601: console.warn(`  ! ${label} 라벨을 만들지 못해 버전 라벨 없이 등록합니다.`);
+  skills/issue-create/scripts/issue-create.mjs:612: console.error(`✗ 이슈 생성 결과가 불확실합니다: ${res.err}`);
+  skills/issue-create/scripts/issue-create.mjs:613: console.error(`  다시 실행하기 전에 같은 제목의 열린 이슈가 이미 생겼는지 먼저 확인하세요: issue-create.mjs search ${JSON.stringify(opts.title)}`);
+  skills/issue-create/scripts/issue-create.mjs:637: if (!status.ok) console.warn(`  ! status:open 전환을 건너뜁니다: ${status.err ?? '알 수 없는 오류'}`);
+  skills/issue-end/scripts/issue-end.mjs:215: if (!existsSync(reportFile)) fail(`리포트가 없습니다: ${path.relative(root, reportFile)}`);
+  skills/issue-end/scripts/issue-end.mjs:237: if (!existsSync(bodyFile)) fail(`PR 본문이 없습니다: ${path.relative(root, bodyFile)}`);
+  skills/issue-end/scripts/issue-end.mjs:250: ? 'private 저장소라 이미지를 사람이 올려야 합니다. 아래를 처리한 뒤 다시 실행하세요'
+  skills/issue-end/scripts/issue-end.mjs:258: if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  skills/issue-end/scripts/issue-end.mjs:350: note: '캡처가 끝나면 `pure-tree --remove` 로 정리하세요. 이 경로는 .issue/** 로 무시됩니다.',
+  skills/issue-merge/scripts/issue-merge-candidates.mjs:214: else if (list) throw new CandidatesError('USAGE', `이슈 번호가 아닙니다: ${a} (--live·--owned 는 숫자만 받는다)`);
+  skills/issue-merge/scripts/issue-merge-candidates.mjs:222: if (!args.base) throw new CandidatesError('USAGE', '--base <branch> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge-ci.mjs:39: fail(`${projectSettingsPath(root)} 에 기록하지 못했습니다.`);
+  skills/issue-merge/scripts/issue-merge-guard.mjs:70: MERGE_APPROVAL_REQUIRED: '이 PR 과 head 를 허가하는 승인 레코드가 없습니다. 사용자 승인을 받은 뒤 approve --operation pr-merge --batch-file <MERGE-BATCH 파일> 로 기록하세요.'
+  skills/issue-merge/scripts/issue-merge-guard.mjs:71: CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없습니다(만료 12시간 포함). close 는 승인받아 merge 한 PR 의 이슈만 닫습니다. 만료됐으면 통합 검증 결과를 보여 주고 close 를 다시 승인
+  skills/issue-merge/scripts/issue-merge-guard.mjs:72: CLEANUP_APPROVAL_REQUIRED: 'cleanup --dry-run 이 auto 가 아닙니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록하세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:73: CLEANUP_RECOVERY_REQUIRED: '이 워크트리의 정리가 중간에 멈춘 기록이 있습니다. recovery 의 분류가 partially-executed 면 같은 --worktree·--branch 에 --recover 를 붙여 브랜치 정리를
+  skills/issue-merge/scripts/issue-merge-guard.mjs:74: CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치·HEAD·미커밋 변경·잠금 상태가 바뀌었습니다. 다시 dry-run 하고 승인받으세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:75: CLEANUP_TARGET_INVALID: '이 경로는 지울 수 있는 워크트리가 아닙니다. blockers 를 보고하고 경로를 확인하세요. 승인으로 넘길 수 없습니다.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:76: CLEANUP_FORCE_REQUIRED: '승인한 워크트리에 미커밋 변경이나 잠금이 있습니다. 승인한 그대로 버리려면 --force 를 붙여 다시 실행하세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:77: CLEANUP_FORCE_UNSUPPORTED: 'Worktrunk Provider 는 미커밋 변경·잠금이 있는 워크트리를 강제로 지우지 않습니다. 변경을 커밋하거나 git.provider 를 native 로 두고 다시 승인받으세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:78: CLEANUP_PROVIDER_HOLD: 'git.provider 로 고른 Provider 를 쓸 수 없어 아무것도 지우지 않았습니다. reason 을 보고하세요. Worktrunk 를 설치·갱신하거나 git.provider 를 auto·native 
+  skills/issue-merge/scripts/issue-merge-guard.mjs:79: STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했습니다. preflight 를 다시 돌리세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:80: PREFLIGHT_NOT_CLEAN: '최신 base 와 합치면 충돌합니다. preflight·resolve 로 해소하고 그 PR 승인을 다시 받으세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:81: STALE_CHECKS: '승인할 때 있던 check 가 하나 이상 사라졌습니다. 필수 check 정책을 확인하고 다시 승인받으세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:82: CONFLICT_PUSH_APPROVAL_REQUIRED: '이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없습니다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로>
+  skills/issue-merge/scripts/issue-merge-guard.mjs:83: CI_NOT_SUCCESSFUL: 'CI 가 성공 또는 check 없음(merge.noCi)이 아닙니다. 조회 실패도 여기에 들어갑니다.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:84: CRITIC_BLOCK: 'critic 판정이 proceed 가 아닙니다.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:85: AUTO_CLOSE_TRIGGER_REMAINS: 'merge 하면 GitHub 이 이슈를 닫을 문구나 연결이 있습니다. triggerSources 의 출처(title·body·commits·linked)를 고친 뒤 다시 실행하세요. 커밋 메시지를 고
+  skills/issue-merge/scripts/issue-merge-guard.mjs:86: PR_NOT_OPEN: 'PR 이 merge 되지 않은 채 닫혀 있습니다. merge 하지 않습니다.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:87: MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았습니다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인합니다.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:88: APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았습니다. detail 의 경로가 symlink·다른 사용자 소유면
+  skills/issue-merge/scripts/issue-merge-guard.mjs:93: STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:94: STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:95: MERGE_RECORD_MISSING: '이 PR 의 merge 를 issue-merge merge 로 하지 않아 Journal 에 merge 기록이 없습니다. 통합 검증 실패를 이번 회차에 묶을 수 없으니 기록하지 않았습니다. 이슈를 닫지 말고 실패
+  skills/issue-merge/scripts/issue-merge-guard.mjs:96: INTEGRATION_NOT_VERIFIED: '이번 merge 뒤의 close 기록이 통합 검증 실패입니다. 복구한 뒤 통합 검증을 다시 통과시키고 close --issue <n> --integration passed 로 닫으세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:97: JOURNAL_UNREADABLE: 'Journal 에 읽지 못한 기록이 있어 이번 merge 뒤 통합 검증 실패가 있었는지 판정할 수 없습니다. unreadable 의 파일을 확인하고, 통합 검증을 통과했으면 close --issue <n> --in
+  skills/issue-merge/scripts/issue-merge-guard.mjs:98: MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:99: PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:100: REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:101: REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소 merge 커밋은 여기에 들지 않지만, 
+  skills/issue-merge/scripts/issue-merge-guard.mjs:102: REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했습니다. 모르는 리뷰를 통과로 보지 않습니다.',
+  skills/issue-merge/scripts/issue-merge-guard.mjs:459: if (!m) fail(`MERGE-BATCH 줄 형식이 아닙니다: ${line}`);
+  skills/issue-merge/scripts/issue-merge-guard.mjs:462: if (!items.length) fail('MERGE-BATCH pr= 줄이 없습니다.');
+  skills/issue-merge/scripts/issue-merge-guard.mjs:596: if (!APPROVALS[kind]) fail(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 합니다.`);
+  skills/issue-merge/scripts/issue-merge-guard.mjs:599: if (!args['batch-file']) fail('--batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요합니다.');
+  skills/issue-merge/scripts/issue-merge-guard.mjs:608: if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:75: if (error) console.error(`! ${error.message} — 설정이 없는 것으로 보고 설치 상태로 정합니다.`);
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:89: return { runner: null, installed, configured, error: 'codex 와 claude 가 모두 설치돼 있지 않습니다.' };
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:98: warning: `설정된 ${configured} 가 설치돼 있지 않아 ${runner} 로 진행합니다.`,
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:143: throw new Error('codex debug models 출력이 JSON 이 아닙니다.');
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:154: if (!model) throw new Error(`codex 카탈로그에 ${family} 계열 모델이 없습니다.`);
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:169: if (!file) throw new Error(`${RESOLVER_AGENT} 지침을 찾지 못했습니다: ${candidates.join(', ')}`);
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:173: if (!body) throw new Error(`${file} 에 developer_instructions 가 없습니다.`);
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:220: print({ ...choice, error: choice.error ?? '실행 계열이 정해지지 않았습니다. resolver runner --set <codex|claude> 로 정하세요.' }, 2);
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:238: if (!args[key]) print({ error: `--${key} 가 필요합니다.` }, 1);
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:243: if (!step) print({ error: `${runner} 사다리는 1~${steps.length} 단계입니다: ${args.step}` }, 1);
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:263: if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했습니다: ${before.head.err}` }, 2);
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:276: ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}습니다. 해소 실패로 세고 `
+  skills/issue-merge/scripts/issue-merge-resolver.mjs:277: + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 까세요.`
+  skills/issue-merge/scripts/issue-merge-scheduler.mjs:498: if (!clear && !reason) throw new SchedulerError('USAGE', '--reason <사유> 또는 --clear 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge-scheduler.mjs:509: if (!MARKABLE.includes(status)) throw new SchedulerError('USAGE', `--status 는 ${MARKABLE.join(' | ')} 중 하나여야 합니다.`);
+  skills/issue-merge/scripts/issue-merge-scheduler.mjs:519: if (!pr && !owned.length) throw new SchedulerError('USAGE', '--pr <n> 또는 --owned <N>... 가 필요합니다. 다른 오케스트레이터가 넘긴 항목은 되돌리지 않습니다.');
+  skills/issue-merge/scripts/issue-merge-scheduler.mjs:545: if (!args.base) throw new SchedulerError('USAGE', '--base <branch> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:113: console.error(`! ${name} 확인 실패(${check.error}): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 ${name} 상태를 확인한 뒤 다시 실행하세요.`);
+  skills/issue-merge/scripts/issue-merge.mjs:273: note: '통합 작업은 이 경로에서 수행하세요. 끝나면 base-tree --remove 로 정리합니다.',
+  skills/issue-merge/scripts/issue-merge.mjs:281: if (!raws.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
+  skills/issue-merge/scripts/issue-merge.mjs:283: if (numbers.includes(null)) fail(`plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: ${raws.join(' ')}`);
+  skills/issue-merge/scripts/issue-merge.mjs:294: note: '.issue/merge/** 는 무시되는 경로입니다. 계획 문서는 커밋되지 않습니다.',
+  skills/issue-merge/scripts/issue-merge.mjs:326: if (!args.branch) fail('--branch <브랜치> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:335: if (v.code !== 0) fail(`커밋으로 해석할 수 없습니다: ${ref} (--onto 에는 앞선 preflight 의 commit 값을 넘기세요)`);
+  skills/issue-merge/scripts/issue-merge.mjs:383: ? 'commit 값을 다음 preflight 의 --onto 로 넘기면 계획 순서대로 누적 확인이 됩니다.'
+  skills/issue-merge/scripts/issue-merge.mjs:384: : '충돌이 남아 있어 누적 체인을 이을 수 없습니다. resolve 로 먼저 해소하세요.',
+  skills/issue-merge/scripts/issue-merge.mjs:663: if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:665: if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
+  skills/issue-merge/scripts/issue-merge.mjs:666: if (wt === baseTreePath(root)) fail('base 워크트리에서는 해소하지 않습니다. 작업 브랜치의 워크트리를 지정하세요.');
+  skills/issue-merge/scripts/issue-merge.mjs:670: if (!branch) fail(`detached 상태의 워크트리입니다: ${wt} — 브랜치를 체크아웃한 뒤 다시 실행하세요.`);
+  skills/issue-merge/scripts/issue-merge.mjs:683: fail(`git 사용자 정보(user.name·user.email)가 없어 merge 커밋을 만들 수 없습니다. git config user.name·user.email 을 설정한 뒤 다시 실행하세요: ${(ident.err || ident.out)
+  skills/issue-merge/scripts/issue-merge.mjs:699: reason: '해소되지 않은 충돌이 남아 있습니다. 마커를 전부 지우고, 한쪽에만 있는 경로(deleted-by-*, added-by-*, both-deleted)는 승인받은 뒤 git add(남김) 또는 git rm(지움)으로 정한 다음 다시 실행
+  skills/issue-merge/scripts/issue-merge.mjs:712: note: '아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요.',
+  skills/issue-merge/scripts/issue-merge.mjs:733: reason: '저장 안 된 변경이 있습니다. 먼저 커밋하거나 치운 뒤 다시 실행하세요.',
+  skills/issue-merge/scripts/issue-merge.mjs:746: note: '충돌 없이 최신 base 를 받았습니다. 해소할 것이 없습니다.',
+  skills/issue-merge/scripts/issue-merge.mjs:754: fail(`merge 가 실패했지만 충돌 파일이 없습니다. 되돌렸습니다: ${m.err || m.out}`);
+  skills/issue-merge/scripts/issue-merge.mjs:759: note: 'merge 를 진행 중 상태로 멈춰 두었습니다. 해소 후 --continue, 되돌리려면 --abort.',
+  skills/issue-merge/scripts/issue-merge.mjs:778: if (!afterMerge) return '진행 중인 merge 도, 해소한 merge 커밋도 없습니다. 이 변경은 충돌 해소와 무관하므로 커밋하지 않았습니다. 직접 커밋하거나 치운 뒤 다시 실행하세요.';
+  skills/issue-merge/scripts/issue-merge.mjs:837: 'head-changed': '검사한 뒤 PR head 가 바뀌었습니다. merge 하지 않았습니다. 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인을 다시 받으세요. gh pr merge 를 직접 호출하지 마세요.'
+  skills/issue-merge/scripts/issue-merge.mjs:838: uncertain: 'gh pr merge 가 시간 안에 응답하지 않아 결과가 불확실합니다. 자동으로 다시 시도하지 않았습니다. gh pr view <번호> 로 merge 여부를 먼저 확인한 뒤 다시 실행하세요.',
+  skills/issue-merge/scripts/issue-merge.mjs:839: conflict: 'preflight --branch <브랜치> 로 충돌 파일을 확정하고 resolve 로 해소하세요.',
+  skills/issue-merge/scripts/issue-merge.mjs:840: checks: 'gh pr checks <번호> 로 실패한 체크를 확인하세요. CI 가 실패한 PR 은 merge 하지 않습니다.',
+  skills/issue-merge/scripts/issue-merge.mjs:841: approval: '리뷰 승인이나 브랜치 보호 규칙을 확인하세요. 스크립트가 우회하지 않습니다.',
+  skills/issue-merge/scripts/issue-merge.mjs:842: state: 'gh pr view <번호> 로 PR 상태를 확인하세요. 이미 닫혔거나 merge 됐을 수 있습니다.',
+  skills/issue-merge/scripts/issue-merge.mjs:843: unknown: 'gh pr checks 와 gh pr view 로 확인하세요.',
+  skills/issue-merge/scripts/issue-merge.mjs:858: fail('PR head branch 응답이 JSON이 아닙니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:860: if (!data?.headRefName) fail('PR head branch가 비어 있어 merge하지 않습니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:864: fail('PR 제목, 본문, 커밋 메시지 또는 연결 이슈를 확인할 수 없어 merge하지 않습니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:877: fail('PR의 전체 커밋 메시지를 확인할 수 없어 merge하지 않습니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:881: fail('PR의 전체 커밋 메시지를 읽을 수 없습니다. 기본 브랜치와 PR 브랜치를 fetch한 뒤 다시 실행하세요.');
+  skills/issue-merge/scripts/issue-merge.mjs:992: const NOT_OBSERVED_HINT = 'merge 요청 뒤 PR 이 merge commit 과 함께 MERGED 로 조회되지 않았습니다. 완료로 보지 않습니다. 같은 명령을 다시 실행하면 원격이 merge 됐을 때 merge 를 다시 부르지 
+  skills/issue-merge/scripts/issue-merge.mjs:993: const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔습니다. verify-and-close.md 5절 "이미 자동으로 닫혀 있다면" 대로 처리하세요.';
+  skills/issue-merge/scripts/issue-merge.mjs:996: if (!args.pr) fail('--pr <번호> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:997: const prNumber = args.pr.match(/^#?([1-9]\d{0,9})$/)?.[1] ?? fail(`PR 번호가 아닙니다: ${args.pr}`);
+  skills/issue-merge/scripts/issue-merge.mjs:999: if (!args.head || typeof args.head !== 'string') fail('--head <검사한 head sha> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:1009: if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:1024: reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
+  skills/issue-merge/scripts/issue-merge.mjs:1031: fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
+  skills/issue-merge/scripts/issue-merge.mjs:1062: fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
+  skills/issue-merge/scripts/issue-merge.mjs:1099: reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
+  skills/issue-merge/scripts/issue-merge.mjs:1138: if (!args.issue) fail('--issue <번호> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:1141: fail('close 코멘트에 attribution 줄이 있습니다. 해당 줄을 제거한 뒤 다시 실행하세요.');
+  skills/issue-merge/scripts/issue-merge.mjs:1145: if (!issue) fail(`이슈 번호가 아닙니다: ${args.issue}`);
+  skills/issue-merge/scripts/issue-merge.mjs:1147: if (integration !== undefined && !['passed', 'failed'].includes(integration)) fail('--integration 은 passed 또는 failed 입니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:1148: if (integration === 'failed' && commentFile) fail('--integration failed 는 이슈를 건드리지 않습니다. 실패 코멘트는 따로 남기세요.');
+  skills/issue-merge/scripts/issue-merge.mjs:1243: if (!raw) fail('--issue <번호> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:1245: if (!number) fail(`이슈 번호가 아닙니다: ${raw}`);
+  skills/issue-merge/scripts/issue-merge.mjs:1255: if (!roots.length || roots.includes(null)) fail(`deps <번호> [<번호>...] 가 필요합니다. 받은 값: ${args._.join(' ') || '(없음)'}`);
+  skills/issue-merge/scripts/issue-merge.mjs:1268: fail(`--facts 파일을 읽지 못했습니다: ${file} (${error.message})`);
+  skills/issue-merge/scripts/issue-merge.mjs:1395: if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
+  skills/issue-merge/scripts/issue-merge.mjs:1404: if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
+  skills/issue-merge/scripts/issue-merge.mjs:1437: return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', facts: { reason: '정리 기록에 HEAD 가 없습니다. 확인한 HEAD 를 --head 로 넘기세요.' } };
+  skills/issue-merge/scripts/issue-merge.mjs:1560: if (listed.code !== 0 || listed.err) return `로컬 브랜치 HEAD 를 확인하지 못했습니다: ${listed.err || listed.out}`;
+  skills/issue-merge/scripts/issue-merge.mjs:1562: return current && current !== expectedHeadSha ? '로컬 브랜치 HEAD 가 정리 대상 HEAD 와 다릅니다.' : null;
+  skills/issue-merge/scripts/issue-merge.mjs:1616: note: 'evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않습니다.',
+  skills/issue-merge/scripts/issue-merge.mjs:1651: console.error(`✗ ${sub} 가 받지 않는 옵션입니다: ${unknown.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
+  skills/issue-merge/scripts/issue-merge.mjs:1656: console.error(`✗ ${sub} 옵션에 값이 없습니다: ${empty.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
   skills/issue-start/scripts/issue-start.mjs:173: console.error(`! 선행 이슈 #${n} 조회 실패로 ready 판정을 생략합니다.`);
   skills/issue-start/scripts/issue-start.mjs:177: console.error(`! 선행 #${n} 은 이슈가 아닌 PR 번호입니다. merge·닫힘과 무관하게 끝난 선행으로 보지 않습니다.`);
   skills/issue-start/scripts/issue-start.mjs:181: console.error(`! 선행 이슈 #${n} 이 아직 끝나지 않았습니다.`);
@@ -280,134 +410,19 @@ $ node skills/issue-start/scripts/issue-start.mjs status abc open
   skills/issue-start/scripts/issue-start.mjs:1128: fail(`${flag} 에 올바른 브랜치 이름이 필요합니다: ${value ?? '(없음)'}`);
   skills/issue-start/scripts/issue-start.mjs:1141: if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
   skills/issue-start/scripts/issue-start.mjs:1144: if (!saved) fail(`${projectSettingsPath(root)} 에 기록하지 못했습니다.`);
-  skills/issue-merge/scripts/issue-merge-candidates.mjs:222: if (!args.base) throw new CandidatesError('USAGE', '--base <branch> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge-ci.mjs:39: fail(`${projectSettingsPath(root)} 에 기록하지 못했습니다.`);
-  skills/issue-merge/scripts/issue-merge-guard.mjs:70: MERGE_APPROVAL_REQUIRED: '이 PR 과 head 를 허가하는 승인 레코드가 없습니다. 사용자 승인을 받은 뒤 approve --operation pr-merge --batch-file <MERGE-BATCH 파일> 로 기록하세요.'
-  skills/issue-merge/scripts/issue-merge-guard.mjs:71: CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없습니다(만료 12시간 포함). close 는 승인받아 merge 한 PR 의 이슈만 닫습니다. 만료됐으면 통합 검증 결과를 보여 주고 close 를 다시 승인
-  skills/issue-merge/scripts/issue-merge-guard.mjs:72: CLEANUP_APPROVAL_REQUIRED: 'cleanup --dry-run 이 auto 가 아닙니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록하세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:73: CLEANUP_RECOVERY_REQUIRED: '이 워크트리의 정리가 중간에 멈춘 기록이 있습니다. recovery 의 분류가 partially-executed 면 같은 --worktree·--branch 에 --recover 를 붙여 브랜치 정리를
-  skills/issue-merge/scripts/issue-merge-guard.mjs:74: CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치·HEAD·미커밋 변경·잠금 상태가 바뀌었습니다. 다시 dry-run 하고 승인받으세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:75: CLEANUP_TARGET_INVALID: '이 경로는 지울 수 있는 워크트리가 아닙니다. blockers 를 보고하고 경로를 확인하세요. 승인으로 넘길 수 없습니다.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:76: CLEANUP_FORCE_REQUIRED: '승인한 워크트리에 미커밋 변경이나 잠금이 있습니다. 승인한 그대로 버리려면 --force 를 붙여 다시 실행하세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:77: CLEANUP_FORCE_UNSUPPORTED: 'Worktrunk Provider 는 미커밋 변경·잠금이 있는 워크트리를 강제로 지우지 않습니다. 변경을 커밋하거나 git.provider 를 native 로 두고 다시 승인받으세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:78: CLEANUP_PROVIDER_HOLD: 'git.provider 로 고른 Provider 를 쓸 수 없어 아무것도 지우지 않았습니다. reason 을 보고하세요. Worktrunk 를 설치·갱신하거나 git.provider 를 auto·native 
-  skills/issue-merge/scripts/issue-merge-guard.mjs:79: STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했습니다. preflight 를 다시 돌리세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:80: PREFLIGHT_NOT_CLEAN: '최신 base 와 합치면 충돌합니다. preflight·resolve 로 해소하고 그 PR 승인을 다시 받으세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:81: STALE_CHECKS: '승인할 때 있던 check 가 하나 이상 사라졌습니다. 필수 check 정책을 확인하고 다시 승인받으세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:82: CONFLICT_PUSH_APPROVAL_REQUIRED: '이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없습니다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로>
-  skills/issue-merge/scripts/issue-merge-guard.mjs:85: AUTO_CLOSE_TRIGGER_REMAINS: 'merge 하면 GitHub 이 이슈를 닫을 문구나 연결이 있습니다. triggerSources 의 출처(title·body·commits·linked)를 고친 뒤 다시 실행하세요. 커밋 메시지를 고
-  skills/issue-merge/scripts/issue-merge-guard.mjs:86: PR_NOT_OPEN: 'PR 이 merge 되지 않은 채 닫혀 있습니다. merge 하지 않습니다.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:87: MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았습니다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인합니다.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:88: APPROVAL_STORE_INVALID: '승인 저장소(<git-common-dir>/samsara 의 approvals/·approval.key)를 믿을 수 없어 승인을 기록하지 않았습니다. detail 의 경로가 symlink·다른 사용자 소유면
-  skills/issue-merge/scripts/issue-merge-guard.mjs:94: STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:95: MERGE_RECORD_MISSING: '이 PR 의 merge 를 issue-merge merge 로 하지 않아 Journal 에 merge 기록이 없습니다. 통합 검증 실패를 이번 회차에 묶을 수 없으니 기록하지 않았습니다. 이슈를 닫지 말고 실패
-  skills/issue-merge/scripts/issue-merge-guard.mjs:96: INTEGRATION_NOT_VERIFIED: '이번 merge 뒤의 close 기록이 통합 검증 실패입니다. 복구한 뒤 통합 검증을 다시 통과시키고 close --issue <n> --integration passed 로 닫으세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:97: JOURNAL_UNREADABLE: 'Journal 에 읽지 못한 기록이 있어 이번 merge 뒤 통합 검증 실패가 있었는지 판정할 수 없습니다. unreadable 의 파일을 확인하고, 통합 검증을 통과했으면 close --issue <n> --in
-  skills/issue-merge/scripts/issue-merge-guard.mjs:98: MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:99: PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:100: REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:101: REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소 merge 커밋은 여기에 들지 않지만, 
-  skills/issue-merge/scripts/issue-merge-guard.mjs:102: REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했습니다. 모르는 리뷰를 통과로 보지 않습니다.',
-  skills/issue-merge/scripts/issue-merge-guard.mjs:462: if (!items.length) fail('MERGE-BATCH pr= 줄이 없습니다.');
-  skills/issue-merge/scripts/issue-merge-guard.mjs:596: if (!APPROVALS[kind]) fail(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 합니다.`);
-  skills/issue-merge/scripts/issue-merge-guard.mjs:599: if (!args['batch-file']) fail('--batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요합니다.');
-  skills/issue-merge/scripts/issue-merge-guard.mjs:608: if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:75: if (error) console.error(`! ${error.message} — 설정이 없는 것으로 보고 설치 상태로 정합니다.`);
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:89: return { runner: null, installed, configured, error: 'codex 와 claude 가 모두 설치돼 있지 않습니다.' };
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:98: warning: `설정된 ${configured} 가 설치돼 있지 않아 ${runner} 로 진행합니다.`,
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:154: if (!model) throw new Error(`codex 카탈로그에 ${family} 계열 모델이 없습니다.`);
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:169: if (!file) throw new Error(`${RESOLVER_AGENT} 지침을 찾지 못했습니다: ${candidates.join(', ')}`);
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:173: if (!body) throw new Error(`${file} 에 developer_instructions 가 없습니다.`);
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:220: print({ ...choice, error: choice.error ?? '실행 계열이 정해지지 않았습니다. resolver runner --set <codex|claude> 로 정하세요.' }, 2);
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:238: if (!args[key]) print({ error: `--${key} 가 필요합니다.` }, 1);
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:243: if (!step) print({ error: `${runner} 사다리는 1~${steps.length} 단계입니다: ${args.step}` }, 1);
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:263: if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했습니다: ${before.head.err}` }, 2);
-  skills/issue-merge/scripts/issue-merge-resolver.mjs:276: ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}습니다. 해소 실패로 세고 `
-  skills/issue-merge/scripts/issue-merge-scheduler.mjs:498: if (!clear && !reason) throw new SchedulerError('USAGE', '--reason <사유> 또는 --clear 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge-scheduler.mjs:509: if (!MARKABLE.includes(status)) throw new SchedulerError('USAGE', `--status 는 ${MARKABLE.join(' | ')} 중 하나여야 합니다.`);
-  skills/issue-merge/scripts/issue-merge-scheduler.mjs:519: if (!pr && !owned.length) throw new SchedulerError('USAGE', '--pr <n> 또는 --owned <N>... 가 필요합니다. 다른 오케스트레이터가 넘긴 항목은 되돌리지 않습니다.');
-  skills/issue-merge/scripts/issue-merge-scheduler.mjs:545: if (!args.base) throw new SchedulerError('USAGE', '--base <branch> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:113: console.error(`! ${name} 확인 실패(${check.error}): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 ${name} 상태를 확인한 뒤 다시 실행하세요.`);
-  skills/issue-merge/scripts/issue-merge.mjs:273: note: '통합 작업은 이 경로에서 수행하세요. 끝나면 base-tree --remove 로 정리합니다.',
-  skills/issue-merge/scripts/issue-merge.mjs:281: if (!raws.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
-  skills/issue-merge/scripts/issue-merge.mjs:283: if (numbers.includes(null)) fail(`plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: ${raws.join(' ')}`);
-  skills/issue-merge/scripts/issue-merge.mjs:294: note: '.issue/merge/** 는 무시되는 경로입니다. 계획 문서는 커밋되지 않습니다.',
-  skills/issue-merge/scripts/issue-merge.mjs:326: if (!args.branch) fail('--branch <브랜치> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:335: if (v.code !== 0) fail(`커밋으로 해석할 수 없습니다: ${ref} (--onto 에는 앞선 preflight 의 commit 값을 넘기세요)`);
-  skills/issue-merge/scripts/issue-merge.mjs:383: ? 'commit 값을 다음 preflight 의 --onto 로 넘기면 계획 순서대로 누적 확인이 됩니다.'
-  skills/issue-merge/scripts/issue-merge.mjs:384: : '충돌이 남아 있어 누적 체인을 이을 수 없습니다. resolve 로 먼저 해소하세요.',
-  skills/issue-merge/scripts/issue-merge.mjs:663: if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:665: if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
-  skills/issue-merge/scripts/issue-merge.mjs:666: if (wt === baseTreePath(root)) fail('base 워크트리에서는 해소하지 않습니다. 작업 브랜치의 워크트리를 지정하세요.');
-  skills/issue-merge/scripts/issue-merge.mjs:670: if (!branch) fail(`detached 상태의 워크트리입니다: ${wt} — 브랜치를 체크아웃한 뒤 다시 실행하세요.`);
-  skills/issue-merge/scripts/issue-merge.mjs:683: fail(`git 사용자 정보(user.name·user.email)가 없어 merge 커밋을 만들 수 없습니다. git config user.name·user.email 을 설정한 뒤 다시 실행하세요: ${(ident.err || ident.out)
-  skills/issue-merge/scripts/issue-merge.mjs:699: reason: '해소되지 않은 충돌이 남아 있습니다. 마커를 전부 지우고, 한쪽에만 있는 경로(deleted-by-*, added-by-*, both-deleted)는 승인받은 뒤 git add(남김) 또는 git rm(지움)으로 정한 다음 다시 실행
-  skills/issue-merge/scripts/issue-merge.mjs:712: note: '아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요.',
-  skills/issue-merge/scripts/issue-merge.mjs:733: reason: '저장 안 된 변경이 있습니다. 먼저 커밋하거나 치운 뒤 다시 실행하세요.',
-  skills/issue-merge/scripts/issue-merge.mjs:746: note: '충돌 없이 최신 base 를 받았습니다. 해소할 것이 없습니다.',
-  skills/issue-merge/scripts/issue-merge.mjs:754: fail(`merge 가 실패했지만 충돌 파일이 없습니다. 되돌렸습니다: ${m.err || m.out}`);
-  skills/issue-merge/scripts/issue-merge.mjs:759: note: 'merge 를 진행 중 상태로 멈춰 두었습니다. 해소 후 --continue, 되돌리려면 --abort.',
-  skills/issue-merge/scripts/issue-merge.mjs:778: if (!afterMerge) return '진행 중인 merge 도, 해소한 merge 커밋도 없습니다. 이 변경은 충돌 해소와 무관하므로 커밋하지 않았습니다. 직접 커밋하거나 치운 뒤 다시 실행하세요.';
-  skills/issue-merge/scripts/issue-merge.mjs:837: 'head-changed': '검사한 뒤 PR head 가 바뀌었습니다. merge 하지 않았습니다. 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인을 다시 받으세요. gh pr merge 를 직접 호출하지 마세요.'
-  skills/issue-merge/scripts/issue-merge.mjs:838: uncertain: 'gh pr merge 가 시간 안에 응답하지 않아 결과가 불확실합니다. 자동으로 다시 시도하지 않았습니다. gh pr view <번호> 로 merge 여부를 먼저 확인한 뒤 다시 실행하세요.',
-  skills/issue-merge/scripts/issue-merge.mjs:839: conflict: 'preflight --branch <브랜치> 로 충돌 파일을 확정하고 resolve 로 해소하세요.',
-  skills/issue-merge/scripts/issue-merge.mjs:840: checks: 'gh pr checks <번호> 로 실패한 체크를 확인하세요. CI 가 실패한 PR 은 merge 하지 않습니다.',
-  skills/issue-merge/scripts/issue-merge.mjs:841: approval: '리뷰 승인이나 브랜치 보호 규칙을 확인하세요. 스크립트가 우회하지 않습니다.',
-  skills/issue-merge/scripts/issue-merge.mjs:842: state: 'gh pr view <번호> 로 PR 상태를 확인하세요. 이미 닫혔거나 merge 됐을 수 있습니다.',
-  skills/issue-merge/scripts/issue-merge.mjs:843: unknown: 'gh pr checks 와 gh pr view 로 확인하세요.',
-  skills/issue-merge/scripts/issue-merge.mjs:860: if (!data?.headRefName) fail('PR head branch가 비어 있어 merge하지 않습니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:864: fail('PR 제목, 본문, 커밋 메시지 또는 연결 이슈를 확인할 수 없어 merge하지 않습니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:877: fail('PR의 전체 커밋 메시지를 확인할 수 없어 merge하지 않습니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:881: fail('PR의 전체 커밋 메시지를 읽을 수 없습니다. 기본 브랜치와 PR 브랜치를 fetch한 뒤 다시 실행하세요.');
-  skills/issue-merge/scripts/issue-merge.mjs:992: const NOT_OBSERVED_HINT = 'merge 요청 뒤 PR 이 merge commit 과 함께 MERGED 로 조회되지 않았습니다. 완료로 보지 않습니다. 같은 명령을 다시 실행하면 원격이 merge 됐을 때 merge 를 다시 부르지 
-  skills/issue-merge/scripts/issue-merge.mjs:993: const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔습니다. verify-and-close.md 5절 "이미 자동으로 닫혀 있다면" 대로 처리하세요.';
-  skills/issue-merge/scripts/issue-merge.mjs:996: if (!args.pr) fail('--pr <번호> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:999: if (!args.head || typeof args.head !== 'string') fail('--head <검사한 head sha> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:1009: if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:1031: fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
-  skills/issue-merge/scripts/issue-merge.mjs:1062: fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
-  skills/issue-merge/scripts/issue-merge.mjs:1138: if (!args.issue) fail('--issue <번호> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:1141: fail('close 코멘트에 attribution 줄이 있습니다. 해당 줄을 제거한 뒤 다시 실행하세요.');
-  skills/issue-merge/scripts/issue-merge.mjs:1147: if (integration !== undefined && !['passed', 'failed'].includes(integration)) fail('--integration 은 passed 또는 failed 입니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:1148: if (integration === 'failed' && commentFile) fail('--integration failed 는 이슈를 건드리지 않습니다. 실패 코멘트는 따로 남기세요.');
-  skills/issue-merge/scripts/issue-merge.mjs:1243: if (!raw) fail('--issue <번호> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:1255: if (!roots.length || roots.includes(null)) fail(`deps <번호> [<번호>...] 가 필요합니다. 받은 값: ${args._.join(' ') || '(없음)'}`);
-  skills/issue-merge/scripts/issue-merge.mjs:1268: fail(`--facts 파일을 읽지 못했습니다: ${file} (${error.message})`);
-  skills/issue-merge/scripts/issue-merge.mjs:1395: if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
-  skills/issue-merge/scripts/issue-merge.mjs:1404: if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
-  skills/issue-merge/scripts/issue-merge.mjs:1437: return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', facts: { reason: '정리 기록에 HEAD 가 없습니다. 확인한 HEAD 를 --head 로 넘기세요.' } };
-  skills/issue-merge/scripts/issue-merge.mjs:1560: if (listed.code !== 0 || listed.err) return `로컬 브랜치 HEAD 를 확인하지 못했습니다: ${listed.err || listed.out}`;
-  skills/issue-merge/scripts/issue-merge.mjs:1616: note: 'evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않습니다.',
-  skills/issue-merge/scripts/issue-merge.mjs:1651: console.error(`✗ ${sub} 가 받지 않는 옵션입니다: ${unknown.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
-  skills/issue-merge/scripts/issue-merge.mjs:1656: console.error(`✗ ${sub} 옵션에 값이 없습니다: ${empty.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
+  skills/issue-watch/scripts/watchdog.sh:70: if [ ${#missing[@]} -gt 0 ]; then echo "필수 인자가 빠졌습니다: ${missing[*]}" >&2; usage; fi
+  skills/issue-watch/scripts/watchdog.sh:75: [ "$v" -ge 1 ] || { echo "--interval·--spawn-after·--timeout 은 1 이상이어야 합니다: $v" >&2; usage; }
+  skills/issue-watch/scripts/watchdog.sh:84: [ -f "$f" ] || { echo "0.4.0 조회 명령이 없습니다: $f (issue-start·issue-merge 스킬과 함께 설치해야 합니다)" >&2; exit 2; }
+  skills/issue-watch/scripts/watchdog.sh:86: cd "$REPO" 2>/dev/null || { echo "저장소 경로로 이동할 수 없습니다: $REPO" >&2; exit 2; }
+  skills/issue-watch/scripts/watchdog.sh:87: REPO_DIR=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "git 저장소가 아닙니다: $REPO" >&2; exit 2; }
+  skills/issue-watch/scripts/watchdog.sh:375: herdr agent prompt "$ORCH" "[watchdog] 완료 검증: $LABEL 이슈 전부 닫힘, 열린 PR 0, 워크트리 0, 릴리즈 $rel. 최종 보고 후 종료해도 됩니다." >/dev/null 2>&1 || true
+  skills/issue-watch/scripts/watchdog.sh:466: msg="[watchdog] $reason. 미해결: ${open_issues:-없음} / 착수 가능: ${ready:-없음} / 열린 PR: $pr_count / 에이전트: $(tr '\n' ' ' <<<"$agents"). $STATE 를 읽고 G
   tools/shared/capture.mjs:60: console.error('✗ --box-label 은 --box 또는 --box-rect 뒤에 와야 합니다.');
   tools/shared/capture.mjs:95: console.error(`✗ before 증거를 아직 찍을 수 없습니다(${gate.code}): ${redact(gate.detail)}`);
   tools/shared/capture.mjs:136: console.error('✗ playwright 를 찾지 못했습니다. 프로젝트 루트에서 `npm i -D playwright && npx playwright install chromium` 후 다시 실행하세요.');
+  tools/shared/capture.mjs:228: console.error(`! 셀렉터를 찾지 못해 박스를 건너뜁니다: ${sel}`);
   tools/shared/capture.mjs:268: note: 'sharp/cwebp/ffmpeg 가 없어 webp 변환을 건너뛰었습니다. 증거 이미지는 webp 여야 하므로 변환 도구를 설치하세요.',
-  tools/shared/issue-ontology.mjs:28: gitRepo: ['git 저장소 안이 아닙니다.', '저장소 폴더에서 다시 실행합니다.'],
-  tools/shared/issue-ontology.mjs:29: trackerAuth: ['트래커 인증이 없습니다.', 'gh auth login(Jira 면 토큰 환경 변수)을 마친 뒤 다시 실행합니다.'],
-  tools/shared/issue-ontology.mjs:30: issueExists: ['연결된 이슈를 찾지 못했습니다.', '이슈 번호나 브랜치 이름(<prefix>/<번호>-<slug>)을 확인합니다.'],
-  tools/shared/issue-ontology.mjs:31: trackerStateOpen: ['이슈가 열려 있지 않습니다.', '이슈를 다시 열거나 열린 이슈 번호로 실행합니다.'],
-  tools/shared/issue-ontology.mjs:33: '선행 이슈가 아직 끝나지 않았습니다.',
-  tools/shared/issue-ontology.mjs:34: '선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행합니다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙입니다.',
-  tools/shared/issue-ontology.mjs:37: '증거가 아직 완성되지 않았습니다.',
-  tools/shared/issue-ontology.mjs:38: 'issue-start 9~11단계(after 캡처, 증거 커밋, 이슈 리포트)를 끝낸 뒤 다시 실행합니다.',
-  tools/shared/issue-ontology.mjs:56: const error = '온톨로지 검증기를 쓸 수 없어 막았습니다: ' + reason;
-  tools/shared/issue-tracker.mjs:94: TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
-  tools/shared/issue-tracker.mjs:95: QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
-  tools/shared/issue-tracker.mjs:579: detail: `Jira 설정이 비어 있습니다: ${gaps.join(', ')}`,
-  tools/shared/issue-tracker.mjs:590: hint: `${base} 와 ${tokenEnv} 토큰이 유효한지 확인하세요. Jira Cloud 는 계정 이메일 + API 토큰 조합입니다.`,
-  tools/shared/issue-tracker.mjs:597: hint: `${base} 에 닿는지 네트워크를 확인한 뒤 다시 실행하세요.`,
-  tools/shared/issue-tracker.mjs:628: console.error(`! Jira 라벨은 공백을 허용하지 않아 "${c.label}" 로 바꿔 붙입니다.`);
-  tools/shared/issue-tracker.mjs:640: return { ok: false, uncertain: true, err: `TIMEOUT_UNCERTAIN: Jira 이슈 생성 요청이 응답 없이 끝났습니다. 서버에서 이미 만들어졌을 수 있습니다: ${r.err}` };
-  tools/shared/issue-tracker.mjs:716: err: `완료 상태(${doneStatus.join(' / ')})로 가는 전이가 없습니다. 가능한 전이: ${names}`,
-  tools/shared/issue-tracker.mjs:773: if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했습니다.' };
-  tools/shared/issue-tracker.mjs:806: if (!repo?.nameWithOwner) fail('저장소 식별 실패. gh 로그인 상태 또는 origin 설정을 확인하세요.');
-  tools/shared/issue-tracker.mjs:809: if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
-  tools/shared/issue-tracker.mjs:812: fail(`미러 ref ${ref} 가 origin 에 없습니다. evidence-mirror --push 가 성공했는지 확인한 뒤 그 출력의 mirrorRef 로 다시 실행하세요.`);
-  tools/shared/issue-tracker.mjs:859: ? 'private 저장소입니다. raw URL 은 <img> 로는 렌더링되지 않습니다(주소창으로는 열립니다). '
-  tools/shared/issue-tracker.mjs:860: + `gh-attach 자동 업로드로 안 된 ${pendingManual.length}장이 있습니다(${pendingManual.map((img) => `${img.path}: ${img.autoUploadError}`).join('; ')}). `
-  tools/shared/issue-tracker.mjs:863: : 'private 저장소입니다. 모든 이미지를 gh-attach 로 자동 업로드해 inlineUrl 을 채웠습니다. 그대로 comment.md 의 ![설명](inlineUrl) 에 쓰세요.',
+  tools/shared/commit-check.mjs:98: throw new Error(`${path.relative(root, approvedFile)} 의 paths 는 비어 있지 않은 문자열 배열이어야 합니다.`);
   tools/shared/issue-common.mjs:247: return findRepoRoot(cwd) ?? fail('git 저장소가 아닙니다. 저장소 안에서 실행하세요.');
   tools/shared/issue-common.mjs:311: ? `! 기준 브랜치 ${detected} 를 ${projectSettingsPath(root)} 에 기록했지만, 기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었습니다: ${error.message}`
   tools/shared/issue-common.mjs:312: : `! 기준 브랜치 ${detected} 를 판별했지만 기록하지 못했습니다. 다음 실행에서 다시 판별합니다: ${error.message}`);
@@ -421,4 +436,53 @@ $ node skills/issue-start/scripts/issue-start.mjs status abc open
   tools/shared/issue-common.mjs:1338: result.reason = '주 체크아웃을 찾지 못했습니다.';
   tools/shared/issue-common.mjs:1347: result.reason = `주 체크아웃이 ${branch ?? '이름 없는 상태'} 에 있어 ${base} 를 받아오지 않았습니다.`;
   tools/shared/issue-common.mjs:1365: result.reason = '주 체크아웃에 저장하지 않은 변경이 있습니다.';
-  합계 176
+  tools/shared/issue-docs.mjs:43: warning: `Confluence 설정이 비어 있습니다: ${missing.join(', ')}`,
+  tools/shared/issue-docs.mjs:211: if (!existsSync(reportFile)) return { ok: false, warning: `리포트 파일이 없습니다: ${reportFile}` };
+  tools/shared/issue-docs.mjs:228: if (!page.ok || !page.page?.id) return { ok: false, warning: page.warning || 'Confluence 페이지 ID를 받지 못했습니다.' };
+  tools/shared/issue-docs.mjs:236: if (!url) return { ok: false, warning: 'Confluence 페이지 URL을 만들지 못했습니다.' };
+  tools/shared/issue-exec.mjs:36: const what = `${cmd} ${args.slice(0, 2).join(' ')} 가 ${timeout / 1000}초 안에 응답하지 않았습니다.`;
+  tools/shared/issue-exec.mjs:41: err: `TIMEOUT_UNCERTAIN: ${what} 서버에서 이미 처리됐을 수 있어 결과가 불확실합니다. 자동으로 다시 시도하지 않았습니다. 다시 실행하기 전에 실제 상태를 먼저 확인하세요.`,
+  tools/shared/issue-history.mjs:55: REMOTE_HISTORY_REWRITE: '원격 브랜치 head 가 로컬 HEAD 의 조상이 아닙니다. push 하면 원격 history 를 다시 쓰게 되므로 스크립트는 하지 않습니다. remoteOnlyCommits 가 force push 로 사라
+  tools/shared/issue-history.mjs:56: REMOTE_AHEAD: '원격 브랜치에 로컬에 없는 커밋이 있고 로컬은 그 조상입니다. 덮어쓰지 말고 먼저 받아 오세요.',
+  tools/shared/issue-history.mjs:57: REMOTE_HISTORY_UNVERIFIED: '원격 브랜치 head 커밋을 받아 오지 못해 조상 관계를 확인하지 못했습니다. 확인하지 못한 상태로 push 하지 않습니다.',
+  tools/shared/issue-media.mjs:429: errors.push(`Claude Code attribution 푸터·세션 링크는 GitHub 에 남기지 않습니다 (${item.line}행): ${item.text}`);
+  tools/shared/issue-media.mjs:435: errors.push('HTML <img> 대신 ![설명](직접 이미지 링크)를 사용하세요.');
+  tools/shared/issue-media.mjs:438: errors.push(`이미지 설명(alt)이 비어 있습니다: ${ref.originalUrl}`);
+  tools/shared/issue-media.mjs:441: errors.push(`이미지가 일반 링크로 작성되었습니다: ${ref.originalUrl}`);
+  tools/shared/issue-media.mjs:444: errors.push(`이미지 URL이 bare URL로 작성되었습니다: ${ref.originalUrl}`);
+  tools/shared/issue-media.mjs:447: errors.push(`GitHub 페이지 URL은 직접 이미지 링크가 아닙니다: ${ref.originalUrl}`);
+  tools/shared/issue-media.mjs:453: errors.push(`private 저장소라 인라인 렌더링이 안 됩니다(주소창으로는 열려도 <img>로는 깨집니다): ${ref.originalUrl}\n  → 이슈 웹 UI에 해당 webp를 끌어다 놓고 생성된 user-attachments URL
+  tools/shared/issue-ontology.mjs:28: gitRepo: ['git 저장소 안이 아닙니다.', '저장소 폴더에서 다시 실행합니다.'],
+  tools/shared/issue-ontology.mjs:29: trackerAuth: ['트래커 인증이 없습니다.', 'gh auth login(Jira 면 토큰 환경 변수)을 마친 뒤 다시 실행합니다.'],
+  tools/shared/issue-ontology.mjs:30: issueExists: ['연결된 이슈를 찾지 못했습니다.', '이슈 번호나 브랜치 이름(<prefix>/<번호>-<slug>)을 확인합니다.'],
+  tools/shared/issue-ontology.mjs:31: trackerStateOpen: ['이슈가 열려 있지 않습니다.', '이슈를 다시 열거나 열린 이슈 번호로 실행합니다.'],
+  tools/shared/issue-ontology.mjs:33: '선행 이슈가 아직 끝나지 않았습니다.',
+  tools/shared/issue-ontology.mjs:34: '선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행합니다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙입니다.',
+  tools/shared/issue-ontology.mjs:37: '증거가 아직 완성되지 않았습니다.',
+  tools/shared/issue-ontology.mjs:38: 'issue-start 9~11단계(after 캡처, 증거 커밋, 이슈 리포트)를 끝낸 뒤 다시 실행합니다.',
+  tools/shared/issue-ontology.mjs:56: const error = '온톨로지 검증기를 쓸 수 없어 막았습니다: ' + reason;
+  tools/shared/issue-tracker.mjs:92: NOT_INSTALLED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
+  tools/shared/issue-tracker.mjs:93: AUTH_FAILED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
+  tools/shared/issue-tracker.mjs:94: TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+  tools/shared/issue-tracker.mjs:95: QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+  tools/shared/issue-tracker.mjs:579: detail: `Jira 설정이 비어 있습니다: ${gaps.join(', ')}`,
+  tools/shared/issue-tracker.mjs:580: hint: '~/.issue/settings.json 의 provider.jira 를 채우고 토큰을 환경변수로 내보내세요.',
+  tools/shared/issue-tracker.mjs:590: hint: `${base} 와 ${tokenEnv} 토큰이 유효한지 확인하세요. Jira Cloud 는 계정 이메일 + API 토큰 조합입니다.`,
+  tools/shared/issue-tracker.mjs:597: hint: `${base} 에 닿는지 네트워크를 확인한 뒤 다시 실행하세요.`,
+  tools/shared/issue-tracker.mjs:628: console.error(`! Jira 라벨은 공백을 허용하지 않아 "${c.label}" 로 바꿔 붙입니다.`);
+  tools/shared/issue-tracker.mjs:640: return { ok: false, uncertain: true, err: `TIMEOUT_UNCERTAIN: Jira 이슈 생성 요청이 응답 없이 끝났습니다. 서버에서 이미 만들어졌을 수 있습니다: ${r.err}` };
+  tools/shared/issue-tracker.mjs:716: err: `완료 상태(${doneStatus.join(' / ')})로 가는 전이가 없습니다. 가능한 전이: ${names}`,
+  tools/shared/issue-tracker.mjs:764: if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: `이슈 번호가 아닙니다: ${raw ?? '(없음)'}` };
+  tools/shared/issue-tracker.mjs:773: if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했습니다.' };
+  tools/shared/issue-tracker.mjs:806: if (!repo?.nameWithOwner) fail('저장소 식별 실패. gh 로그인 상태 또는 origin 설정을 확인하세요.');
+  tools/shared/issue-tracker.mjs:809: if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  tools/shared/issue-tracker.mjs:812: fail(`미러 ref ${ref} 가 origin 에 없습니다. evidence-mirror --push 가 성공했는지 확인한 뒤 그 출력의 mirrorRef 로 다시 실행하세요.`);
+  tools/shared/issue-tracker.mjs:859: ? 'private 저장소입니다. raw URL 은 <img> 로는 렌더링되지 않습니다(주소창으로는 열립니다). '
+  tools/shared/issue-tracker.mjs:860: + `gh-attach 자동 업로드로 안 된 ${pendingManual.length}장이 있습니다(${pendingManual.map((img) => `${img.path}: ${img.autoUploadError}`).join('; ')}). `
+  tools/shared/issue-tracker.mjs:862: + 'comment.md 의 ![설명](...) 에 그 URL 을 넣으세요. raw URL 은 이미지가 아닌 보조 링크 [파일명](auxUrl) 로만 남깁니다.'
+  tools/shared/issue-tracker.mjs:863: : 'private 저장소입니다. 모든 이미지를 gh-attach 로 자동 업로드해 inlineUrl 을 채웠습니다. 그대로 comment.md 의 ![설명](inlineUrl) 에 쓰세요.',
+  tools/shared/worktree-environment.mjs:511: console.error(`! ${projectSettingsPath(root)} 의 ${ignored.map((key) => `git.worktrunk.${key}`).join(', ')} = true 는 반영하지 않습니다. `
+  tools/shared/worktree-environment.mjs:512: + '저장소 설정은 커밋으로 들어오므로 이 키는 사용자 설정(~/.issue/settings.json)에서만 켭니다.');
+  tools/shared/worktree-provider.mjs:415: return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
+  tools/shared/worktree-provider.mjs:444: else warnings.push(`브랜치 ${branch} 를 지우지 않았습니다: ${deleted.err || deleted.out}`);
+  합계 240
