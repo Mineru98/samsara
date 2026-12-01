@@ -16,6 +16,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { findRepoRoot, git, readFailureReason, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
+import { redact } from './issue-redact.mjs';
 import { SETTINGS_SCHEMA } from './issue-settings.mjs';
 
 export const RUNNERS = SETTINGS_SCHEMA.merge.resolverRunner.values;
@@ -211,7 +212,7 @@ function print(obj, code = 0) {
 
 function runnerOrExit(explicit) {
   if (explicit) {
-    if (!RUNNERS.includes(explicit)) print({ error: `알 수 없는 실행 계열: ${explicit}` }, 1);
+    if (!RUNNERS.includes(explicit)) print({ error: `알 수 없는 실행 계열: ${redact(explicit)}` }, 1);
     return explicit;
   }
   const choice = chooseRunner();
@@ -226,7 +227,7 @@ const RESOLVER_USAGE = `사용법: node issue-merge.mjs resolver runner [--set c
        node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]`;
 
 function usageError(reason) {
-  console.error(`✗ ${reason}\n\n${RESOLVER_USAGE}`);
+  console.error(`✗ ${redact(reason)}\n\n${RESOLVER_USAGE}`);
   process.exit(2);
 }
 
@@ -257,7 +258,7 @@ export function cmdResolver(args) {
       try {
         prompt = readFileSync(args['prompt-file'], 'utf8');
       } catch (error) {
-        console.error(`✗ --prompt-file 을 읽지 못했다 (${readFailureReason(error)}): ${args['prompt-file']}`);
+        console.error(`✗ --prompt-file 을 읽지 못했다 (${readFailureReason(error)}): ${redact(args['prompt-file'])}`);
         process.exit(2);
       }
       const instructions = resolverInstructions();
@@ -297,6 +298,6 @@ export function cmdResolver(args) {
     }
     usageError(action ? `알 수 없는 resolver 명령: ${action}` : 'resolver 명령이 필요하다 (runner|ladder|run)');
   } catch (e) {
-    print({ error: e.message }, 2);
+    print({ error: redact(e.message) }, 2);
   }
 }

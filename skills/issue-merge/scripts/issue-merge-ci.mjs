@@ -9,6 +9,7 @@
  *   없음   미정(기본값) — check 0개를 만나면 한 번 묻는다
  */
 import { fail, projectSettingsPath, readProjectSettings, repoRoot, writeProjectSettings } from './issue-common.mjs';
+import { redact } from './issue-redact.mjs';
 
 const SET_VALUES = { none: true, present: false };
 
@@ -35,7 +36,7 @@ export function cmdCi(args) {
   const root = repoRoot();
   if (args.set !== undefined) {
     if (!Object.hasOwn(SET_VALUES, args.set)) {
-      console.error(`✗ --set 은 none 또는 present 다: ${args.set}\n\n사용법: node issue-merge.mjs ci [--set none|present]`);
+      console.error(`✗ --set 은 none 또는 present 다: ${redact(args.set)}\n\n사용법: node issue-merge.mjs ci [--set none|present]`);
       process.exit(2);
     }
     if (!writeProjectSettings(root, { merge: { noCi: SET_VALUES[args.set] } })) {

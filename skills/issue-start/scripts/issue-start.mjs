@@ -87,7 +87,7 @@ export { affectedPaths };
 
 function usage(exitCode = 2, reason = '') {
   const write = exitCode === 0 ? console.log : console.error;
-  if (reason) console.error(`✗ ${reason}\n`);
+  if (reason) console.error(`✗ ${redact(reason)}\n`);
   write(`사용법:
   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
   node issue-start.mjs worktree <issue-number> [options]

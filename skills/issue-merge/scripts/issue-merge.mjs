@@ -91,7 +91,7 @@ const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|pre
   --base <branch>   기준 브랜치 고정`;
 
 function usageError(reason) {
-  console.error(`✗ ${reason}\n\n${USAGE}`);
+  console.error(`✗ ${redact(reason)}\n\n${USAGE}`);
   process.exit(2);
 }
 
@@ -1666,7 +1666,7 @@ if ([sub, ...rest].includes('--help') || [sub, ...rest].includes('-h')) {
 const COMMANDS = ['phase', 'inventory', 'base-tree', 'plan-dir', 'preflight', 'resolve', 'resolver', 'ci', 'approve', 'merge',
   'close', 'unblocked', 'deps', 'candidates', 'schedule', 'status', 'cleanup'];
 if (!COMMANDS.includes(sub)) {
-  console.error(`✗ ${sub ? `알 수 없는 명령: ${sub}` : '명령이 필요하다'}\n\n${USAGE}`);
+  console.error(`✗ ${sub ? `알 수 없는 명령: ${redact(sub)}` : '명령이 필요하다'}\n\n${USAGE}`);
   process.exit(2);
 }
 
@@ -1692,7 +1692,7 @@ const ALLOWED_OPTIONS = {
 if (ALLOWED_OPTIONS[sub]) {
   const unknown = unknownOptionReason(sub, Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun'), ALLOWED_OPTIONS[sub]);
   if (unknown) {
-    console.error(`✗ ${unknown}\n\n${USAGE}`);
+    console.error(`✗ ${redact(unknown)}\n\n${USAGE}`);
     process.exit(2);
   }
   const empty = Object.keys(args).filter((k) => args[k] === undefined);

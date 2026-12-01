@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { redact } from './issue-redact.mjs';
 
 const START = '<!-- contribution-convention:START -->';
 const END = '<!-- contribution-convention:END -->';
@@ -14,12 +15,12 @@ const USAGE = `사용법: node convention.mjs [scan] --flavor claude|codex|both 
   scan  저장소의 이슈·PR·브랜치 관례를 조사해 CLAUDE.local.md·AGENTS.local.md 에 적는다 (기본 명령)`;
 
 function fail(message) {
-  console.error(`✗ ${message}`);
+  console.error(`✗ ${redact(message)}`);
   process.exit(1);
 }
 
 function usageError(reason) {
-  console.error(`✗ ${reason}\n\n${USAGE}`);
+  console.error(`✗ ${redact(reason)}\n\n${USAGE}`);
   process.exit(2);
 }
 

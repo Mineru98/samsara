@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { run } from './issue-exec.mjs';
 import { findAttribution, stripAttribution } from './issue-media.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
+import { redact } from './issue-redact.mjs';
 
 // 버전이 박혀 있는 파일 전부. 하나라도 빠지면 태그와 매니페스트가 어긋난다.
 // path 의 '*' 는 배열 전체를 뜻한다 (marketplace 의 plugins[] 처럼 항목이 늘 수 있다).
@@ -403,13 +404,13 @@ export function readCommits(root, from, to) {
 // ── 출력 ────────────────────────────────────────────────────────────────────
 
 function fail(message, code = 2) {
-  console.error(`✗ ${message}`);
+  console.error(`✗ ${redact(message)}`);
   process.exit(code);
 }
 
 function usage(exitCode = 2, reason = '') {
   const write = exitCode === 0 ? console.log : console.error;
-  if (reason) console.error(`✗ ${reason}\n`);
+  if (reason) console.error(`✗ ${redact(reason)}\n`);
   write(`사용법: issue-version.mjs <command> [options]
 
   current                          현재 버전 상태를 진단한다 (태그 · ${VERSION_SOURCES.length}개 파일)
