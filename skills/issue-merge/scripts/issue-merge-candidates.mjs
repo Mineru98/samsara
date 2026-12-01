@@ -202,7 +202,7 @@ export function mergeAction(nums, { live, merging, skill }) {
 /**
  * `--live 1 2 --owned 3` 처럼 값 여러 개를 받는 옵션을 읽는다.
  * accepted 밖의 옵션, 위치 인자, 값이 빠진 옵션은 USAGE 로 막는다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
- * 값 자리의 `--…` 는 이 명령이 받는 옵션 이름일 때만 값이 빠진 것으로 본다(`--reason "--no-ff 금지"` 는 값이다).
+ * 값 자리의 `--…` 는 값이 빠진 것으로 보고 다음 옵션으로 읽는다. 자유 문장인 `--reason` 만 `--` 로 시작하는 값을 받는다.
  */
 export function parseCandidateArgs(argv, command, accepted) {
   const out = { live: [], owned: [], merging: false, _: [] };
@@ -217,7 +217,7 @@ export function parseCandidateArgs(argv, command, accepted) {
     else if (a.startsWith('--')) {
       const value = argv[i + 1];
       list = null;
-      if (value === undefined || (value.startsWith('--') && accepted.includes(value.slice(2)))) missing ??= a;
+      if (value === undefined || (value.startsWith('--') && a !== '--reason')) missing ??= a;
       else {
         out[a.slice(2)] = value;
         i += 1;

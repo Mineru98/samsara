@@ -140,6 +140,8 @@ test('잘못된 값·읽지 못한 파일·빠진 값은 받은 값을 담은 �
     [['candidates', '--base'], '--base 에 값이 필요하다'],
     [['schedule', 'hold', '--base', 'main', '--pr', '1'], '--reason <사유> 또는 --clear 가 필요하다.'],
     [['candidates', '--base', '--live', '1'], '--base 에 값이 필요하다'],
+    [['candidates', '--base', '--typo'], 'candidates 가 받지 않는 옵션이다: --typo (받는 옵션: --base --live --owned --merging)'],
+    [['schedule', 'hold', '--base', 'main', '--pr', '--bogus', '--reason', 'x'], 'schedule hold 가 받지 않는 옵션이다: --bogus (받는 옵션: --base --pr --reason --clear)'],
     [['schedule', 'hold', '--base', 'main', '--pr', '1', '--reason', '--no-ff', '--bogus'], 'schedule hold 가 받지 않는 옵션이다: --bogus (받는 옵션: --base --pr --reason --clear)'],
     [['schedule', 'mark', '--base', 'main', '--pr', '1', '--status', 'bogus'], '--status 는 preflight | resolving | reviewing | awaiting-approval 중 하나여야 한다: bogus'],
   ]) {
