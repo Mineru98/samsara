@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "3887eaeb100a05c0e0d2e293a8c5796f79927fa1",
-  "reviewedSha": "80a3a2c414f4034f4f546f56b59bc8ac03a34f64",
+  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
+  "reviewedSha": "81a4f2e34aadc4b9a9144688cdb7e9f77f76ee8c",
   "coverage": {
     "total_files": 2,
     "reviewed_files": 2,
@@ -14,19 +14,11 @@
   "findings": [
     {
       "path": "skills/issue-version/scripts/issue-version.mjs",
-      "start_line": 68,
-      "end_line": 70,
-      "category": "style",
+      "start_line": 52,
+      "end_line": 54,
+      "category": "test",
       "severity": "low",
-      "content": "bumpVersion 이 major/minor/patch 분기를 중첩 삼항식으로 바꿨다. 규칙 그룹의 'Nested ternary expressions are not allowed' 에 걸린다. 이전처럼 level 별 if 로 next 를 정한 뒤 안전 정수 검사를 하면 같은 동작을 유지하면서 읽기 쉬워진다."
-    },
-    {
-      "path": "skills/issue-version/scripts/issue-version.mjs",
-      "start_line": 50,
-      "end_line": 56,
-      "category": "bug",
-      "severity": "low",
-      "content": "parseSemver 가 선행 0 을 거부하면서 pickLatestTag(77-84행)도 같은 함수를 쓰므로 v01.2.3 처럼 선행 0 이 붙은 기존 태그는 경고 없이 후보에서 빠진다. 그런 태그가 최신이면 더 오래된 태그를 기준으로 다음 버전을 계산할 수 있다. 실제 저장소에 그런 태그가 있을 가능성은 낮지만, 태그 후보에서 빠진 semver 유사 태그가 있으면 current 진단에 표시하는 편이 안전하다."
+      "content": "trim 제거로 동작이 바뀌는 호출 경로 중 JSON 매니페스트 값 경로만 회귀 테스트가 없다. 태그 목록(latestTag, line 122/125)과 VERSION 텍스트 파일(readSourceVersion line 200)은 호출 전에 이미 trim 하므로 영향이 없지만, JSON 값은 readSourceVersion(line 212)에서 공백 여부만 거르고 원문 그대로 넘긴다. 그래서 package.json 등에 \"version\": \"1.2.3 \" 이 있으면 이전에는 1.2.3 으로 읽히던 것이 이제 driftDirection 에서 'unparseable', 태그 없는 저장소의 computeNext/cmdPlan·bump 에서 failUnparseable(exit 3)로 바뀐다. 받은 값과 다른 값을 조용히 쓰지 않는다는 이번 변경의 취지와 맞고, 출구(set)도 안내되므로 결함은 아니다. 다만 이 의도된 동작 변화를 고정하는 테스트(공백 섞인 JSON 버전 → DRIFT_DIRECTION=unparseable, plan 이 exit 3)가 없어 이후 누군가 trim 을 되살려도 잡히지 않는다."
     }
   ]
 }
