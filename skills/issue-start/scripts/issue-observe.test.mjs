@@ -359,11 +359,22 @@ test('~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 �
       assert.equal(doctor.code, 0, doctor.err);
       assert.doesNotMatch(doctor.out + doctor.err, /EACCES|scandir/);
       assert.match(doctor.out, /^\[error\] journal: /m);
-      assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 읽지 못했다: 읽을 권한이 없다: .*\n {4}조치: 권한을 되돌린 뒤/m);
+      assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 쓰거나 읽을 수 없다: 읽을 권한이 없다: .*\n {4}조치: 권한을 되돌린 뒤/m);
       const op = f.start(['operations']);
       assert.equal(op.code, 1);
       assert.equal(op.err, `✗ JOURNAL_PERMISSION_DENIED: 읽을 권한이 없다: ${journal} — 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다\n`);
       assert.equal(JSON.parse(f.start(['operations', '--json']).out).error.suggestedAction, '권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다');
+    } finally {
+      chmodSync(journal, 0o700);
+    }
+
+    chmodSync(journal, 0o500);
+    try {
+      doctor = f.start(['doctor', '--offline']);
+      assert.equal(doctor.code, 0, doctor.err);
+      assert.match(doctor.out, /^\[error\] journal: /m);
+      assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 쓰거나 읽을 수 없다: 읽고 쓸 권한이 없다: /m);
+      assert.equal(f.start(['operations']).code, 0, '읽을 수 있으면 조회는 그대로다');
     } finally {
       chmodSync(journal, 0o700);
     }
@@ -1085,7 +1096,7 @@ test('#355 Journal 디렉터리가 dangling symlink 면 operations 는 exit 1 �
   const doctor = f.start(['doctor', '--offline']);
   assert.equal(doctor.code, 0, doctor.err);
   assert.match(doctor.out, /^\[error\] journal: /m);
-  assert.match(doctor.out, /^✗ JOURNAL_UNSAFE_PATH  Journal 폴더를 읽지 못했다: 디렉터리가 아니거나 symlink 다: .*\n {4}조치: \S/m);
+  assert.match(doctor.out, /^✗ JOURNAL_UNSAFE_PATH  Journal 폴더를 쓰거나 읽을 수 없다: 디렉터리가 아니거나 symlink 다: .*\n {4}조치: \S/m);
   assert.doesNotMatch(doctor.out, /JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH/);
 });
 

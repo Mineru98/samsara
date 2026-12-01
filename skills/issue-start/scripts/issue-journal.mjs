@@ -196,6 +196,8 @@ function readFile(file) {
       throw new JournalError('JOURNAL_UNSAFE_PATH', `symlink 는 읽지 않는다: ${file}`, '그 기록을 쓰는 작업이 없는지 확인한 뒤 symlink 를 지우고 다시 실행한다');
     }
     if (isPermission(error)) {
+      // 폴더에 들어갈 수 없어도 EACCES 다. 그때는 폴더 조치를 낸다.
+      if (!canEnter(path.dirname(file))) throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${path.dirname(file)}`);
       throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${file}`, '기록 파일 권한을 되돌린 뒤(chmod u+rw) 다시 실행한다');
     }
     throw error;
@@ -234,16 +236,36 @@ function ensureDir(gitCommonDir) {
     }
   }
   assertSafeDirs(dir);
-  for (const part of [path.dirname(dir), dir]) {
+  assertWritableDirs(dir);
+  if ((fs.statSync(dir).mode & 0o077) !== 0) fs.chmodSync(dir, 0o700);
+  return dir;
+}
+
+/** 기록하려면 `samsara/` 는 들어갈 수만 있으면 되고 `journal/` 은 읽고 쓸 수 있어야 한다. */
+function assertWritableDirs(dir) {
+  for (const [part, mode] of [[path.dirname(dir), fs.constants.X_OK], [dir, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK]]) {
     try {
-      fs.accessSync(part, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
+      fs.accessSync(part, mode);
     } catch (error) {
       if (isPermission(error)) throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽고 쓸 권한이 없다: ${part}`);
       throw error;
     }
   }
-  if ((fs.statSync(dir).mode & 0o077) !== 0) fs.chmodSync(dir, 0o700);
-  return dir;
+}
+
+/** doctor 용. Journal 폴더가 있으면 기록 명령이 쓸 수 있는지 본다. 없으면 기록 명령이 만든다. */
+export function checkJournalWritable(cwd) {
+  const dir = journalDir(cwd);
+  if (fs.existsSync(dir)) assertWritableDirs(dir);
+}
+
+function canEnter(dir) {
+  try {
+    fs.accessSync(dir, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function isPermission(error) {

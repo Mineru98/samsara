@@ -23,7 +23,7 @@ import {
   analyzeDependencies, dependencyGraph, git, inferIssue, LEGACY_SETTINGS_PATH, projectSettingsPath, run, SETTINGS_PATH,
   unknownOptionReason,
 } from './issue-common.mjs';
-import { listOperations, TRANSITIONS } from './issue-journal.mjs';
+import { checkJournalWritable, listOperations, TRANSITIONS } from './issue-journal.mjs';
 import { inspectLocks, readWorktreeList, repoIdentity, repositoryId, worktreeId } from './issue-lock.mjs';
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { redact } from './issue-redact.mjs';
@@ -378,10 +378,11 @@ function doctor(ctx, opts) {
   let journalError = null;
   try {
     ({ operations, unreadable } = collectOperations(ctx));
+    checkJournalWritable(ctx.root);
   } catch (error) {
     if (error?.name !== 'JournalError') throw error;
     journalError = error;
-    findings.push(finding('error', error.code, `Journal 폴더를 읽지 못했다: ${redact(error.detail)}`, {
+    findings.push(finding('error', error.code, `Journal 폴더를 쓰거나 읽을 수 없다: ${redact(error.detail)}`, {
       suggestedAction: `${error.suggestedAction ?? '폴더를 확인한 뒤 다시 실행한다'}. 그때까지 Journal 을 쓰는 명령은 멈춘다`,
     }));
   }

@@ -381,4 +381,12 @@ test('#355 기록 파일 하나가 symlink 거나 읽기 불가면 그 파일에
     fs.symlinkSync(moved, file);
     assert.throws(() => transition(op, 'prepared'), (error) => error.code === 'JOURNAL_UNSAFE_PATH'
       && error.suggestedAction === '그 기록을 쓰는 작업이 없는지 확인한 뒤 symlink 를 지우고 다시 실행한다');
+    fs.rmSync(file);
+    fs.renameSync(moved, file);
+    const dir = path.dirname(file);
+    fs.chmodSync(dir, 0o600);
+    t.after(() => fs.chmodSync(dir, 0o700));
+    assert.throws(() => readOperation(main, op.operationId), (error) => error.code === 'JOURNAL_PERMISSION_DENIED'
+      && error.message === `JOURNAL_PERMISSION_DENIED: 읽을 권한이 없다: ${dir} — 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다`, '폴더에 들어갈 수 없으면 폴더 조치');
+    fs.chmodSync(dir, 0o700);
   });

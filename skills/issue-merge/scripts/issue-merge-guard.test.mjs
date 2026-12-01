@@ -1775,6 +1775,25 @@ test('#355 samsara/journal·locks 가 symlink 면 merge 는 스택 대신 holdCo
   }
 });
 
+test('#355 samsara/journal 에 쓸 수 없으면 merge 는 스택 대신 JOURNAL_PERMISSION_DENIED hold 로 멈춘다',
+  { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용' }, () => {
+    const w = world();
+    const journal = path.join(w.commonDir, 'samsara', 'journal');
+    try {
+      assert.equal(w.approveMerge().code, 0);
+      mkdirSync(journal, { recursive: true });
+      chmodSync(journal, 0o500);
+      const r = w.merge();
+      assert.equal(r.code, 3, r.stderr);
+      assert.equal(r.json.holdCode, 'JOURNAL_PERMISSION_DENIED');
+      assert.match(r.json.hint, /아무것도 실행하지 않았다/);
+      assert.deepEqual(mutations(r.calls), []);
+    } finally {
+      chmodSync(journal, 0o700);
+      w.done();
+    }
+  });
+
 test('#355 없는 --batch-file 은 스택 없이 한 줄로 끝난다', () => {
   const w = world();
   try {
