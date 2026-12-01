@@ -3,7 +3,7 @@
  *
  * 보고 전용이다. 읽기 전용 git 명령만 쓰고 작업 트리와 index 를 바꾸지 않는다.
  * 범위를 벗어난 변경을 지우거나 되돌리지 않고, 승인이 필요한 항목을 표시만 한다.
- * 검출한 secret 값은 결과에 담지 않는다. 경로·줄·규칙 이름만 남긴다.
+ * 검출한 secret 값은 결과에 담지 않는다. 경로·줄·규칙 이름만 남기고, 경로에 든 토큰 형태 값도 출력 전에 가린다.
  *
  * issue-start 와 issue-end 의 scripts/ 에 같은 사본이 있다. 한쪽을 고치면 다른 쪽도 같이 고친다.
  */
@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { git, issueDir, run } from './issue-common.mjs';
+import { redact } from './issue-redact.mjs';
 
 export const SCANNERS = ['auto', 'builtin', 'gitleaks'];
 
@@ -186,14 +187,21 @@ function within(file, p) {
   return globsOf(p).some((parts) => matchGlob(parts, segments));
 }
 
-function isSensitivePath(file) {
-  const base = file.split('/').pop();
-  if (/^\.env(\..+)?$/.test(base)) return !/\.(example|sample|template|dist)$/.test(base);
-  return /\.(pem|key|p12|pfx|jks|keystore)$/i.test(base)
-    || /^id_(rsa|dsa|ecdsa|ed25519)$/.test(base)
-    || /^(credentials|\.auth|storage-state)\.json$/.test(base)
-    || /^\.(netrc|pgpass)$/.test(base);
+const SENSITIVE_NAMES = new Set([
+  '.env', '.npmrc', '.netrc', '.pgpass', '.pypirc', '.git-credentials', '.ssh', '.aws', '.gnupg', '.docker', '.kube',
+  'kubeconfig', 'credentials', 'credentials.json', 'auth.json', '.auth.json', 'storage-state.json',
+]);
+
+/** 비밀을 담는 파일·디렉터리 이름. 환경 cache 복사(worktree-environment.mjs)도 이 규칙으로 거부한다. */
+export function isSensitiveName(name) {
+  if (/^\.env\./.test(name)) return !/\.(example|sample|template|dist)$/.test(name);
+  return SENSITIVE_NAMES.has(name)
+    || /\.(pem|key|p12|pfx|jks|keystore)$/i.test(name)
+    || /^id_(rsa|dsa|ecdsa|ed25519)$/.test(name)
+    || /\.tfvars(\.json)?$/.test(name);
 }
+
+const isSensitivePath = (file) => file.split('/').some(isSensitiveName);
 
 const TYPE_RULES = [
   {
@@ -315,7 +323,7 @@ const SECRET_RULES = [
 const BUILTIN_SCOPE = `추가된 줄에 대한 내장 패턴 ${SECRET_RULES.length}종(${SECRET_RULES.map((r) => r.rule).join(', ')}). 바이너리와 패턴 밖 형식은 보지 않는다`;
 
 /** 결과가 겹치면 더 나쁜 쪽을 쓴다. */
-const SECRET_SEVERITY = ['clean-within-scanner-scope', 'scanner-unavailable', 'unknown', 'suspected-secret', 'confirmed-policy-violation'];
+const SECRET_SEVERITY = ['clean-within-scanner-scope', 'no-changes', 'scanner-unavailable', 'unknown', 'suspected-secret', 'confirmed-policy-violation'];
 const worse = (a, b) => (SECRET_SEVERITY.indexOf(a) >= SECRET_SEVERITY.indexOf(b) ? a : b);
 
 const C_ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
@@ -444,10 +452,13 @@ export function scanSecrets(root, { source, base, scanner = 'auto', changes }) {
 
   const findings = [...sensitive, ...(ran.findings ?? [])];
   let status = ran.ok ? 'clean-within-scanner-scope' : ran.unavailable ? 'scanner-unavailable' : 'unknown';
+  if (ran.notScanned?.length) status = worse(status, 'unknown');
+  if (!changes.length) status = worse(status, 'no-changes');
   for (const f of findings) status = worse(status, f.result);
 
   return {
     status,
+    targets: changes.filter((c) => c.change !== 'D').length,
     scanner: {
       name, ran: Boolean(ran.ok), scope: ran.scope,
       ...(ran.detail ? { detail: ran.detail } : {}),
@@ -496,9 +507,9 @@ export function runCommitCheckCli(opts) {
     process.exit(2);
   }
   try {
-    console.log(JSON.stringify(commitCheck(opts), null, 2));
+    console.log(JSON.stringify(redact(commitCheck(opts)), null, 2));
   } catch (error) {
-    console.error(`✗ commit-check 실패: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`✗ commit-check 실패: ${redact(error instanceof Error ? error.message : String(error))}`);
     process.exit(2);
   }
 }

@@ -10,6 +10,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { classifyPath } from './commit-check.mjs';
+import { cacheEntryProblem } from './worktree-environment.mjs';
 
 const START = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const END = fileURLToPath(new URL('../../issue-end/scripts/issue-end.mjs', import.meta.url));
@@ -445,4 +446,61 @@ test('다시 읽을 수 없을 만큼 큰 binary 는 notScanned 로만 남고 �
   assert.equal(report.secrets.scanner.ran, true);
   assert.deepEqual(report.secrets.findings.map((x) => x.path), ['src/app/notes.txt']);
   assert.deepEqual(report.secrets.scanner.notScanned, ['src/app/huge.bin']);
+});
+
+test('검사하지 못한 파일이 있으면 범위 안이어도 clean 이 아니고 승인이 필요하다 (D05)', (t) => {
+  const f = fixture(t, SCOPED);
+  writeFileSync(path.join(f.repo, 'src/app/u16.txt'), Buffer.from(`x=ghp_${'Mn9'.repeat(12)}\n`, 'utf16le'));
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report } = f.check(START, ['7']);
+
+  assert.equal(entryOf(report, 'src/app/u16.txt').requiresApproval, false);
+  assert.deepEqual(report.secrets.scanner.notScanned, ['src/app/u16.txt']);
+  assert.equal(report.secrets.status, 'unknown');
+  assert.equal(report.requiresApproval, true);
+});
+
+test('민감 파일명은 commit-check 와 환경 cache 가 같은 규칙으로 판정한다 (D06)', (t) => {
+  const f = fixture(t, '## 영향 범위\n\n- `config`\n');
+  const names = ['.npmrc', '.git-credentials', '.aws/credentials', 'terraform.tfvars', 'kubeconfig', '.kube/config'];
+  for (const name of names) f.write(`config/${name}`, 'k=v\n');
+  f.g('add', '-f', '--', 'config');
+
+  const { report } = f.check(START, ['7']);
+
+  for (const name of names) {
+    assert.equal(entryOf(report, `config/${name}`).classification, 'sensitive', name);
+    assert.equal(cacheEntryProblem(name), 'denied', name);
+  }
+  assert.equal(report.secrets.status, 'confirmed-policy-violation');
+  assert.equal(cacheEntryProblem('src/app/main.js'), null);
+});
+
+test('파일 이름에 든 토큰은 출력에서 가린다 (D07)', (t) => {
+  const f = fixture(t, SCOPED);
+  const token = `ghp_${'Op1'.repeat(12)}`;
+  f.write(`src/app/${token}.txt`, 'y\n');
+  f.g('add', '-A', '--', ':!.issue');
+
+  const { report, raw } = f.check(START, ['7']);
+
+  assert.equal(raw.includes(token.slice(4, 20)), false);
+  assert.deepEqual(report.scope.entries.map((e) => e.path), ['src/app/[REDACTED].txt']);
+});
+
+test('staged 가 비면 검사 대상 0건으로 표시하고 통과로 보지 않는다 (D08)', (t) => {
+  const f = fixture(t, SCOPED);
+  f.write('src/app/config.js', `export const auth = '${`ghp_${'Qr2'.repeat(12)}`}';\n`);
+  f.g('add', '-A', '--', ':!.issue');
+  f.g('commit', '-q', '-m', 'work');
+
+  const staged = f.check(START, ['7']).report;
+  assert.equal(staged.secrets.targets, 0);
+  assert.equal(staged.secrets.status, 'no-changes');
+  assert.equal(staged.requiresApproval, true);
+
+  const range = f.check(END, ['7']).report;
+  assert.equal(range.secrets.targets, 1);
+  assert.equal(range.secrets.status, 'suspected-secret');
 });

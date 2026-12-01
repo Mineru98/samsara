@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
+import { isSensitiveName } from './commit-check.mjs';
 import { git, listWorktrees, resolveSetting, WORKSPACE_DIR } from './issue-common.mjs';
 import { repoIdentity, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
@@ -281,14 +282,10 @@ export async function runApprovedHooks({ worktree, issue, env = process.env, app
 
 /* -------------------------------------------------------------- cache copy */
 
-const DENY_NAMES = new Set([
-  WORKSPACE_DIR, '.git', '.env', '.npmrc', '.netrc', '.pypirc', '.git-credentials', '.ssh', '.aws', '.gnupg',
-  '.docker', '.kube', '.claude', '.codex', '.omc', 'credentials', 'credentials.json', 'auth.json',
-]);
-const DENY_PATTERNS = [/^\.env\./, /\.(?:pem|key|p12|pfx|jks|keystore)$/i, /^id_(?:rsa|dsa|ecdsa|ed25519)/];
+const DENY_NAMES = new Set([WORKSPACE_DIR, '.git', '.claude', '.codex', '.omc']);
 
-/** 복사하지 않는 이름. 이슈 메타데이터·증거·복구 데이터(.issue), 인증 상태·키·에이전트 세션. */
-export const isDeniedName = (name) => DENY_NAMES.has(name) || DENY_PATTERNS.some((re) => re.test(name));
+/** 복사하지 않는 이름. 이슈 메타데이터·증거·복구 데이터(.issue), 에이전트 세션, commit-check 가 민감으로 보는 인증 상태·키. */
+export const isDeniedName = (name) => DENY_NAMES.has(name) || isSensitiveName(name);
 
 const normalizeCachePath = (relPath) => path.posix.normalize(String(relPath).replace(/\\/g, '/')).replace(/\/+$/, '');
 
