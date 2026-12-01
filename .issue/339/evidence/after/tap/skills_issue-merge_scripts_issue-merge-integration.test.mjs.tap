@@ -2,25 +2,25 @@ TAP version 13
 # Subtest: T32 통합 검증이 실패하면 담당자 결정 전까지 멈추고 close 효과를 내지 않는다
 ok 1 - T32 통합 검증이 실패하면 담당자 결정 전까지 멈추고 close 효과를 내지 않는다
   ---
-  duration_ms: 172.993065
+  duration_ms: 161.924409
   type: 'test'
   ...
 # Subtest: T32 되돌리기 결정은 승인을 받아야 진행하고, 자동으로 닫힌 이슈는 재오픈 승인을 거친다
 ok 2 - T32 되돌리기 결정은 승인을 받아야 진행하고, 자동으로 닫힌 이슈는 재오픈 승인을 거친다
   ---
-  duration_ms: 157.780483
+  duration_ms: 143.486606
   type: 'test'
   ...
 # Subtest: T32 후속 이슈·실패 수용 결정도 승인 전에는 진행하지 않는다
 ok 3 - T32 후속 이슈·실패 수용 결정도 승인 전에는 진행하지 않는다
   ---
-  duration_ms: 102.264652
+  duration_ms: 144.590263
   type: 'test'
   ...
 # Subtest: T32 복구 뒤 통합 검증을 다시 통과해야 verified-issue-close 가 제안된다
 ok 4 - T32 복구 뒤 통합 검증을 다시 통과해야 verified-issue-close 가 제안된다
   ---
-  duration_ms: 77.26768
+  duration_ms: 83.138175
   type: 'test'
   ...
 1..4
@@ -31,4 +31,4 @@ ok 4 - T32 복구 뒤 통합 검증을 다시 통과해야 verified-issue-close 
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 570.496197
+# duration_ms 595.446481
