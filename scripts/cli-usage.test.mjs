@@ -181,7 +181,8 @@ test('값 옵션 뒤에 값이 없으면 다음 옵션을 값으로 삼키지 �
     [['worktree', '62', '--path', '--dry-run', A], '--path 에 값이 필요하다'],
     [['worktree', '62', '--branch', '--dry-run', A], '--branch 에 값이 필요하다'],
     [['worktree', '62', '--prefix', '--dry-run', A], '--prefix 에 값이 필요하다'],
-    [['worktree', '62', '--slug', 'ok', '--dismiss', '--dry-run', A], '--dismiss 에 operationId 가 필요하다'],
+    [['worktree', '62', '--slug', 'ok', '--dismiss', '--dry-run', A], '--dismiss 에 값이 필요하다'],
+    [['worktree', '62', '--slug', 'ok', '--dismiss', '-x', '--dry-run', A], '--dismiss 는 operationId 를 받는다: -x'],
     [['worktree', '62', '--layout', 'bogus', '--dry-run', A], '알 수 없는 배치: bogus (가능: sibling, children)'],
     [['base', '--set'], '--set 에 값이 필요하다'],
     [['fetch', '62', '--repo', '--dry-run'], '--repo 에 값이 필요하다'],
@@ -243,7 +244,7 @@ test('issue-version set·bump·issue-review record·phase 의 인자 오류는 �
     [version, ['bump', 'bogus'], '단계는 major | minor | patch 중 하나여야 한다: bogus'],
     [version, ['bump'], '단계가 필요하다 (가능: major | minor | patch)'],
     ['skills/issue-review/scripts/issue-review.mjs', ['record'], '--input <findings.json> 이 필요하다'],
-    ['skills/issue-review/scripts/issue-review.mjs', ['skip', '--issue', 'abc', '--reason', 'x'], '--issue 는 1 이상의 이슈 번호여야 한다: abc'],
+    ['skills/issue-review/scripts/issue-review.mjs', ['skip', '--issue', 'abc', '--reason', '--no-verify 를 쓴 사유'], '--issue 는 1 이상의 이슈 번호여야 한다: abc'],
     ['skills/issue-start/scripts/issue-start.mjs', ['phase'], 'PHASE_USAGE: phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다'],
   ]) {
     const r = run('node', [script, ...args]);

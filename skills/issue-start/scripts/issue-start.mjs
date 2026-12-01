@@ -1252,9 +1252,9 @@ const MODE_OPTIONS = {
 };
 
 /** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
-function optionValue(argv, index, option, what = '값이') {
+function optionValue(argv, index, option) {
   const value = argv[index];
-  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 ${what} 필요하다`);
+  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
   return value;
 }
 
@@ -1315,7 +1315,11 @@ function main() {
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
     else if (arg === '--allow-pending-predecessors') opts.allowPendingPredecessors = true;
     else if (arg === '--recover') opts.recover = true;
-    else if (arg === '--dismiss') opts.dismiss = [...(opts.dismiss ?? []), optionValue(argv, ++i, arg, 'operationId 가')];
+    else if (arg === '--dismiss') {
+      const id = optionValue(argv, ++i, arg);
+      if (id.startsWith('-')) usage(2, `--dismiss 는 operationId 를 받는다: ${id}`);
+      opts.dismiss = [...(opts.dismiss ?? []), id];
+    }
     else if (arg === '--repo') opts.repo = optionValue(argv, ++i, arg);
     else if (arg === '--issue') {
       rawNumber = optionValue(argv, ++i, arg);
