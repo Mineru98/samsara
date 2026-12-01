@@ -74,12 +74,22 @@ const anyEnabled = (...states) => {
 /**
  * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
  */
+/**
+ * gh auth status 실패를 원인별로 가른다. 응답 없음·연결 실패를 "로그인 안 됨"으로 보고하지 않는다.
+ * null | 'TIMEOUT' | 'QUERY_FAILED' | 'AUTH_FAILED'
+ */
+function ghAuthError(r) {
+  if (r.code === 0) return null;
+  if (r.timedOut) return 'TIMEOUT';
+  return /error connecting to|check your internet connection|could not resolve host/i.test(r.err) ? 'QUERY_FAILED' : 'AUTH_FAILED';
+}
+
 export const gitHost = {
   name: 'github',
 
   auth() {
     const r = run('gh', ['auth', 'status']);
-    return { ok: r.code === 0, detail: r.code === 0 ? (r.err || r.out) : null };
+    return { ok: r.code === 0, error: ghAuthError(r), detail: r.code === 0 ? (r.err || r.out) : r.err || null };
   },
 
   /** owner/name + private 여부. gh 실패 시 origin URL 파싱으로 낮춰 잡는다. */
@@ -234,10 +244,13 @@ function githubTracker(root, cfg) {
 
     auth() {
       const r = run('gh', ['auth', 'status']);
+      const error = ghAuthError(r);
       return {
         ok: r.code === 0,
+        error,
         detail: r.code === 0 ? '로그인 상태' : (r.err || r.out || 'gh 인증 실패'),
-        hint: r.code === 0 ? null : r.code === 124 ? '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.' : 'gh-setup 스킬로 설치·로그인을 끝내세요.',
+        hint: error === null ? null
+          : error === 'AUTH_FAILED' ? 'gh-setup 스킬로 설치·로그인을 끝내세요.' : '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
       };
     },
 
@@ -253,7 +266,7 @@ function githubTracker(root, cfg) {
 
     labelList() {
       const j = ghJson(repoArgs(['label', 'list', '--limit', '100', '--json', 'name,description']), opts);
-      return Array.isArray(j) ? j : null;
+      return Array.isArray(j) && j.every((label) => typeof label?.name === 'string') ? j : null;
     },
 
     labelCreate(name, { color, description } = {}) {
@@ -268,7 +281,7 @@ function githubTracker(root, cfg) {
       for (const l of labels) args.push('--label', l);
       if (assignee) args.push('--assignee', assignee);
       const r = run('gh', args, { ...opts, stdio: ['ignore', 'pipe', 'inherit'] });
-      if (r.code !== 0) return { ok: false, err: r.err || r.out };
+      if (r.code !== 0) return { ok: false, uncertain: Boolean(r.uncertain), err: r.err || r.out };
       const url = (r.out.split('\n').find((l) => l.includes('/issues/')) ?? r.out).trim();
       const number = Number(url.match(/\/issues\/(\d+)/)?.[1]);
       return number ? { ok: true, number, url } : { ok: false, err: `이슈 번호 파싱 실패:\n${r.out}` };
@@ -360,6 +373,9 @@ function githubTracker(root, cfg) {
  * 이 저장소의 스크립트는 전부 동기(spawnSync) 다. fetch 를 쓰면 호출부를 전부
  * async 로 물들여야 해서, 이미 전제 조건에 들어 있는 curl 을 그대로 쓴다.
  */
+/** curl 이 --max-time 에 걸려 끝났는가(exit 28). 쓰기라면 서버 처리 여부가 불확실하다. */
+const curlTimedOut = (r) => r.status === 0 && /timed out/i.test(r.err ?? '');
+
 export function curlJson({ method = 'GET', url, auth, body, timeout = 30 }) {
   const args = ['-sS', '--max-time', String(timeout), '-X', method, '-w', '\n%{http_code}', '-H', 'Accept: application/json'];
   const config = [];
@@ -532,14 +548,19 @@ function jiraTracker(cfg) {
       if (gaps.length) {
         return {
           ok: false,
+          error: 'CONFIG_MISSING',
           detail: `Jira 설정이 비어 있습니다: ${gaps.join(', ')}`,
           hint: '~/.issue/settings.json 의 provider.jira 를 채우고 토큰을 환경변수로 내보내세요.',
         };
       }
       const r = call('GET', '/myself');
+      let error = null;
+      if (!r.ok) error = [401, 403].includes(r.status) ? 'AUTH_FAILED' : curlTimedOut(r) ? 'TIMEOUT' : 'QUERY_FAILED';
       return {
         ok: r.ok,
-        detail: r.ok ? `${r.json?.displayName ?? email} 로 인증됨` : `Jira 인증 실패 (HTTP ${r.status})`,
+        error,
+        detail: r.ok ? `${r.json?.displayName ?? email} 로 인증됨`
+          : r.status === 0 ? `Jira 응답 없음: ${r.err}` : `Jira 인증 실패 (HTTP ${r.status})`,
         hint: r.ok ? null
           : `${base} 와 ${tokenEnv} 토큰이 유효한지 확인하세요. Jira Cloud 는 계정 이메일 + API 토큰 조합입니다.`,
       };
@@ -583,7 +604,10 @@ function jiraTracker(cfg) {
       };
       if (assignee) fields.assignee = { accountId: assignee };
       const r = call('POST', '/issue', { fields });
-      if (!r.ok) return { ok: false, err: `Jira 이슈 생성 실패 (HTTP ${r.status}): ${r.raw ?? ''}` };
+      if (curlTimedOut(r)) {
+        return { ok: false, uncertain: true, err: `TIMEOUT_UNCERTAIN: Jira 이슈 생성 요청이 응답 없이 끝났습니다. 서버에서 이미 만들어졌을 수 있습니다: ${r.err}` };
+      }
+      if (!r.ok) return { ok: false, err: `Jira 이슈 생성 실패 (HTTP ${r.status}): ${r.raw ?? r.err ?? ''}` };
       return { ok: true, number: numberOf(r.json.key), key: r.json.key, url: browse(r.json.key) };
     },
 

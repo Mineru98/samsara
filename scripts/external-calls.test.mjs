@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { isGhWrite } from '../tools/shared/issue-common.mjs';
 import { curlJson } from '../tools/shared/issue-tracker.mjs';
 import { publishDocumentation } from '../tools/shared/issue-docs.mjs';
 import { downloadImageReference } from '../tools/shared/issue-media.mjs';
@@ -20,7 +21,10 @@ const MERGE = path.join(ROOT, 'skills/issue-merge/scripts/issue-merge.mjs');
 const FAKE_GH = `#!/usr/bin/env node
 const mode = process.env.FAKE_GH_MODE;
 const sub = process.argv.slice(2, 4).join(' ');
-if (mode === 'hang') setTimeout(() => {}, 60_000);
+require('node:fs').appendFileSync(process.env.FAKE_GH_LOG, sub + '\\n');
+if (mode === 'hang' || (mode === 'hang-create' && sub === 'issue create')) setTimeout(() => {}, 60_000);
+else if (mode === 'offline') { process.stderr.write('error connecting to api.github.com\\ncheck your internet connection or https://githubstatus.com\\n'); process.exit(1); }
+else if (mode === 'label-no-name' && sub === 'label list') process.stdout.write('[{"description":"x"},null]\\n');
 else if (mode === 'noauth') { process.stderr.write('HTTP 401: Bad credentials\\n'); process.exit(4); }
 else if (mode === 'null') process.stdout.write('null\\n');
 else if (mode === 'emptyobj') process.stdout.write('{}\\n');
@@ -40,19 +44,25 @@ function world(t) {
   writeFileSync(path.join(bin, 'gh'), FAKE_GH);
   chmodSync(path.join(bin, 'gh'), 0o755);
   spawnSync('git', ['init', '-q', '-b', 'main', repo]);
-  const env = { ...process.env, HOME: path.join(tmp, 'home'), PATH: `${bin}${path.delimiter}${process.env.PATH}`, SAMSARA_GH_TIMEOUT_MS: '500' };
-  return (script, args, mode) => {
+  const log = path.join(tmp, 'gh.log');
+  writeFileSync(log, '');
+  const env = {
+    ...process.env, HOME: path.join(tmp, 'home'), PATH: `${bin}${path.delimiter}${process.env.PATH}`, SAMSARA_GH_TIMEOUT_MS: '500', FAKE_GH_LOG: log,
+  };
+  const cli = (script, args, mode) => {
     const started = Date.now();
     const r = spawnSync('node', [script, ...args], { cwd: repo, env: { ...env, FAKE_GH_MODE: mode }, encoding: 'utf8', timeout: 20_000 });
     return { code: r.status, out: r.stdout, err: r.stderr, ms: Date.now() - started };
   };
+  cli.calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean);
+  return cli;
 }
 
 const STACK = /^\s+at |node:internal/m;
 
 test('labels 는 gh 실패·응답 없음·이상한 JSON 을 라벨 없음과 구분해 실패로 끝낸다', (t) => {
   const cli = world(t);
-  for (const mode of ['noauth', 'hang', 'emptyobj', 'null']) {
+  for (const mode of ['noauth', 'hang', 'emptyobj', 'null', 'label-no-name']) {
     const r = cli(CREATE, ['labels'], mode);
     assert.equal(r.code, 2, `${mode}: ${r.err}`);
     assert.match(r.out, /^LABELS_FAILED=1$/m, mode);
@@ -96,6 +106,54 @@ test('fetch 는 응답 없는 gh 에서 시간 초과를 원인으로 밝히고 
   assert.match(r.err, /TIMEOUT: gh auth status/);
   assert.doesNotMatch(r.err, STACK);
   assert.ok(r.ms < 10_000, `${r.ms}ms`);
+});
+
+test('inventory 는 응답 없는 gh·연결 실패를 인증 없음과 구분해 trackerError·ghError 와 안내로 알린다', (t) => {
+  const cli = world(t);
+  for (const [mode, error] of [['hang', 'TIMEOUT'], ['offline', 'QUERY_FAILED'], ['noauth', 'AUTH_FAILED']]) {
+    const r = cli(MERGE, ['inventory'], mode);
+    assert.equal(r.code, 0, `${mode}: ${r.err}`);
+    const inv = JSON.parse(r.out);
+    assert.deepEqual([inv.trackerAuth, inv.trackerError, inv.ghAuth, inv.ghError], [false, error, false, error], mode);
+    if (error === 'AUTH_FAILED') assert.doesNotMatch(r.err, /확인 실패/, mode);
+    else assert.match(r.err, new RegExp(`github 확인 실패\\(${error}\\): 인증 없음이 아니라`), mode);
+    assert.ok(r.ms < 10_000, `${mode}: ${r.ms}ms`);
+  }
+  const ok = JSON.parse(cli(MERGE, ['inventory'], 'emptyarr').out);
+  assert.deepEqual([ok.trackerAuth, ok.trackerError, ok.ghError], [true, null, null]);
+});
+
+test('fetch 는 이슈 조회가 null·{} 이면 스택 없이 실패로 끝난다', (t) => {
+  const cli = world(t);
+  for (const mode of ['null', 'emptyobj']) {
+    const r = cli(path.join(ROOT, 'skills/issue-start/scripts/issue-start.mjs'), ['fetch', '7'], mode);
+    assert.notEqual(r.code, 0, mode);
+    assert.doesNotMatch(r.err, STACK, mode);
+  }
+});
+
+test('쓰기 gh 가 시간 초과되면 결과 불확실로 알리고 다시 보내지 않으며 create 는 먼저 확인하라고 안내한다', (t) => {
+  const cli = world(t);
+  const tmp = mkdtempSync(path.join(tmpdir(), 'samsara-create-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const body = path.join(tmp, 'body.md');
+  writeFileSync(body, '본문\n');
+  const r = cli(CREATE, ['create', '--title', '중복 확인용 제목', '--body-file', body, '--no-label', '--no-status', '--no-version', '--skip-duplicate-review'], 'hang-create');
+  assert.equal(r.code, 1, r.err);
+  assert.match(r.out, /^CREATE_UNCERTAIN=1$/m);
+  assert.equal(cli.calls().filter((call) => call === 'issue create').length, 1);
+  assert.match(r.err, /TIMEOUT_UNCERTAIN: gh issue create .*자동으로 다시 시도하지 않았습니다/);
+  assert.match(r.err, /먼저 확인하세요: issue-create\.mjs search "중복 확인용 제목"/);
+  assert.doesNotMatch(r.err, STACK);
+
+  for (const write of [['issue', 'create'], ['issue', 'comment', '7'], ['label', 'create', 'x'], ['pr', 'create'], ['pr', 'merge', '7'],
+    ['api', '-X', 'PATCH', 'repos/o/r/issues/1'], ['api', 'repos/o/r/labels', '-f', 'name=x'], ['api', 'graphql', '-f', 'query=mutation { x }']]) {
+    assert.equal(isGhWrite(write), true, write.join(' '));
+  }
+  for (const read of [['issue', 'view', '7'], ['pr', 'list'], ['label', 'list'], ['auth', 'status'], ['api', 'repos/o/r'],
+    ['api', '-X', 'GET', 'repos/o/r/issues', '-f', 'state=all'], ['api', 'graphql', '-f', 'query=query { x }']]) {
+    assert.equal(isGhWrite(read), false, read.join(' '));
+  }
 });
 
 test('Jira·Confluence·미디어 curl 은 인증 값을 argv 가 아니라 stdin 설정으로 넘긴다', (t) => {

@@ -103,8 +103,15 @@ function cmdInventory(args) {
   const root = repoRoot();
   const base = detectBase(root, 'origin', args.base);
   const tracker = createTracker(root);
-  const trackerAuth = tracker.auth().ok;
-  const ghAuth = gitHost.auth().ok;
+  const trackerCheck = tracker.auth();
+  const ghCheck = gitHost.auth();
+  const trackerAuth = trackerCheck.ok;
+  const ghAuth = ghCheck.ok;
+  for (const [name, check] of [[tracker.provider, trackerCheck], ['gh', ghCheck]]) {
+    if (check.error && check.error !== 'AUTH_FAILED') {
+      console.error(`! ${name} 확인 실패(${check.error}): 인증 없음이 아니라 조회가 끝나지 않았습니다. 네트워크와 ${name} 상태를 확인한 뒤 다시 실행하세요.`);
+    }
+  }
   const noCi = readNoCi(root);
 
   const worktrees = listWorktrees(root);
@@ -208,7 +215,9 @@ function cmdInventory(args) {
     currentBranch: currentBranch(),
     provider: tracker.provider,
     trackerAuth,
+    trackerError: trackerCheck.error ?? null,
     ghAuth,
+    ghError: ghCheck.error ?? null,
     count: items.length,
     worktrees: items,
     excludedCount: excluded.length,
