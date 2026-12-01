@@ -388,7 +388,12 @@ function acquire(key, opts, started, deadline) {
  */
 function ensureLockDir(key) {
   const guarded = lockDirectories(key);
-  fs.mkdirSync(path.dirname(guarded[0]), { recursive: true, mode: 0o700 });
+  try {
+    fs.mkdirSync(path.dirname(guarded[0]), { recursive: true, mode: 0o700 });
+  } catch (error) {
+    if (error.code === 'ELOOP') throw unsafeLockPath(key, path.dirname(guarded[0]));
+    throw error;
+  }
   for (const part of guarded) {
     try {
       fs.mkdirSync(part, { mode: 0o700 });
@@ -405,10 +410,20 @@ function lockDirectories(key) {
 }
 
 function checkLockDirectory(dir, key) {
-  const stat = fs.lstatSync(dir);
-  if (!stat.isDirectory() || (typeof process.getuid === 'function' && stat.uid !== process.getuid())) {
-    throw new LockError('LOCK_UNSAFE_PATH', { scope: key.scope, id: key.id, path: dir });
+  let stat;
+  try {
+    stat = fs.lstatSync(dir);
+  } catch (error) {
+    if (error.code === 'ELOOP') throw unsafeLockPath(key, dir);
+    throw error;
   }
+  if (!stat.isDirectory() || (typeof process.getuid === 'function' && stat.uid !== process.getuid())) {
+    throw unsafeLockPath(key, dir);
+  }
+}
+
+function unsafeLockPath(key, dir) {
+  return new LockError('LOCK_UNSAFE_PATH', { scope: key.scope, id: key.id, path: dir });
 }
 
 function heldLongerThan(file, ms) {

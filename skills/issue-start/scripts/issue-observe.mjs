@@ -350,6 +350,20 @@ function doctor(ctx, opts) {
   check('settings', settings.some((f) => f.severity === 'error') ? 'error' : settings.length > 0 ? 'warn' : 'ok',
     `설정 파일 ${settings.length > 0 ? `문제 ${settings.length}개` : '정상'}`);
 
+  // Journal 의 진행 중 판정도 lock 을 읽는다. lock 폴더가 안전하지 않으면 lock 이 없는 것으로 보고 진단을 이어 간다.
+  let unsafeLocks = null;
+  try {
+    collectLocks(ctx);
+  } catch (error) {
+    if (error?.code !== 'LOCK_UNSAFE_PATH') throw error;
+    unsafeLocks = error;
+    ctx.locks = [];
+    findings.push(finding('error', error.code, `lock 폴더를 검사하지 못했다: ${error.path} — 진행 중인 작업도 중단된 것으로 보일 수 있다`, {
+      observedState: { path: error.path },
+      suggestedAction: 'lock 폴더나 그 상위 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
+    }));
+  }
+
   const { operations, unreadable } = collectOperations(ctx);
   for (const item of unreadable) {
     findings.push(finding('error', item.error, `Journal 파일을 읽지 못했다: ${item.file}`, {
@@ -394,7 +408,8 @@ function doctor(ctx, opts) {
       }));
     }
   }
-  check('locks', locks.some((l) => l.ownerState === 'unknown' && l.kind !== 'pending') ? 'error' : locks.some((l) => l.reclaimable) ? 'warn' : 'ok',
+  if (unsafeLocks) check('locks', 'error', `lock 폴더를 검사하지 못했다(${unsafeLocks.code})`);
+  else check('locks', locks.some((l) => l.ownerState === 'unknown' && l.kind !== 'pending') ? 'error' : locks.some((l) => l.reclaimable) ? 'warn' : 'ok',
     `lock 파일 ${locks.length}개`);
 
   const worktrees = collectWorktrees(ctx);

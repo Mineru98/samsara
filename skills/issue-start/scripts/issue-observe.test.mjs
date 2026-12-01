@@ -242,6 +242,25 @@ test('lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock
     rejectLink(path.join(repository, 'locks', 'issue-902.lock'), file);
   });
 
+test('~/.issue 가 링크 루프면 operations·locks 는 LOCK_UNSAFE_PATH 한 줄로 끝나고 doctor 는 [error] 진단과 조치를 낸다',
+  { skip: process.platform === 'win32' }, (t) => {
+    const f = fixture(t);
+    const dotIssue = path.join(f.env.HOME, '.issue');
+    rmSync(dotIssue, { recursive: true });
+    symlinkSync(dotIssue, dotIssue);
+    for (const command of ['operations', 'locks']) {
+      const r = f.start([command]);
+      assert.equal(r.code, 1, command);
+      assert.equal(r.err, `✗ LOCK_UNSAFE_PATH: global-user-settings (${path.join(dotIssue, 'locks')})\n`, command);
+    }
+    const doctor = f.start(['doctor', '--offline']);
+    assert.equal(doctor.code, 0);
+    assert.doesNotMatch(doctor.out + doctor.err, /ELOOP|lstat/);
+    assert.match(doctor.out, /^\[error\] locks: /m);
+    assert.match(doctor.out, /^✗ LOCK_UNSAFE_PATH  .*\.issue\/locks.*\n {4}조치: \S/m);
+    assert.match(doctor.out, /^✗ SETTINGS_SYMLINK_LOOP  /m);
+  });
+
 test('agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다', (t) => {
   const f = fixture(t);
   const secret = 'fake-observe-test-value';
