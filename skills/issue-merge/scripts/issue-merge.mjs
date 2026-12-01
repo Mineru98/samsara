@@ -163,7 +163,9 @@ function cmdInventory(args) {
         issueState: null,
         issueTitle: null,
         issueUrl: null,
+        issueError: null,
         pr: null,
+        prError: null,
         checks: null,
         ciGate: null,
         evidence: {
@@ -179,18 +181,23 @@ function cmdInventory(args) {
       };
 
       if (trackerAuth && issue) {
-        const j = tracker.issueView(issue);
+        const found = tracker.issueLookup(issue);
+        const j = found.issue;
         if (j) {
           item.issueState = j.state;
           item.issueTitle = j.title;
           item.issueUrl = j.url;
           item.issueKey = j.key;
-        }
+        } else if (found.missing) item.issueError = 'NOT_FOUND';
+        else if (found.notIssue) item.issueError = 'NOT_ISSUE';
+        else item.issueError = /TIMEOUT|timed out/i.test(found.error ?? '') ? 'TIMEOUT' : 'QUERY_FAILED';
       }
 
       // PR 은 코드 호스트 소관이다. 트래커가 Jira 여도 여기는 GitHub 을 본다.
       if (ghAuth && w.branch) {
-        item.pr = gitHost.prForBranch(w.branch);
+        const found = gitHost.prLookup(w.branch);
+        item.pr = found.pr;
+        item.prError = found.error;
         if (item.pr) {
           item.checks = gitHost.prChecks(item.pr.number);
           item.ciGate = ciGate(item.checks, noCi);

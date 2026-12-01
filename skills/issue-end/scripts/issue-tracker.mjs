@@ -112,12 +112,22 @@ export const gitHost = {
     return repoSlugFromRemote(root);
   },
 
-  prForBranch(branch, { state = 'all', ...opts } = {}) {
-    const list = ghJson(
-      ['pr', 'list', '--head', branch, '--state', state, '--json', 'number,state,url,isDraft,mergeable'],
-      opts,
-    );
-    return list?.[0] ?? null;
+  /** 브랜치의 PR. { pr: PR | null(없음), error: null | 'TIMEOUT' | 'QUERY_FAILED' }. 조회 실패를 "PR 없음"과 섞지 않는다. */
+  prLookup(branch, { state = 'all', ...opts } = {}) {
+    const r = run('gh', ['pr', 'list', '--head', branch, '--state', state, '--json', 'number,state,url,isDraft,mergeable'], opts);
+    if (r.code !== 0) return { pr: null, error: r.timedOut ? 'TIMEOUT' : 'QUERY_FAILED' };
+    let list;
+    try {
+      list = JSON.parse(r.out);
+    } catch {
+      return { pr: null, error: 'QUERY_FAILED' };
+    }
+    if (!Array.isArray(list) || (list.length && !Number.isInteger(list[0]?.number))) return { pr: null, error: 'QUERY_FAILED' };
+    return { pr: list[0] ?? null, error: null };
+  },
+
+  prForBranch(branch, opts) {
+    return this.prLookup(branch, opts).pr;
   },
 
   /** 'pass' | 'fail' | 'pending' | 'none' | null(조회 실패) */
@@ -248,8 +258,10 @@ function githubTracker(root, cfg) {
   const repoArgs = (base) => (cfg.repo ? [...base, '--repo', cfg.repo] : base);
   const opts = { cwd: root };
 
-  /** gh 이슈 JSON 을 정규화 모양으로. gh 는 이미 이 모양이라 통과시킨다. */
-  const normalize = (it) => (it ? { ...it, key: `#${it.number}` } : null);
+  /** gh 이슈 JSON 을 정규화 모양으로. 번호나 라벨 이름이 없는 응답은 조회 실패(null)로 본다. */
+  const normalize = (it) => (Number.isInteger(it?.number)
+    && (it.labels === undefined || (Array.isArray(it.labels) && it.labels.every((l) => typeof l?.name === 'string')))
+    ? { ...it, key: `#${it.number}` } : null);
 
   return {
     provider: 'github',
@@ -303,7 +315,8 @@ function githubTracker(root, cfg) {
         'number', 'title', 'state', 'body', 'labels', 'assignees',
         'milestone', 'comments', 'url', 'createdAt', 'updatedAt',
       ].join(',');
-      return normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
+      const issue = normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
+      return typeof issue?.state === 'string' ? issue : null;
     },
 
     /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. */
@@ -318,8 +331,8 @@ function githubTracker(root, cfg) {
       } catch {
         return { error: 'gh 출력이 JSON 이 아님' };
       }
-      if (!Number.isInteger(issue?.number) || typeof issue.state !== 'string' || typeof issue.body !== 'string') {
-        return { error: 'gh 응답에 이슈 번호·상태·본문이 없음' };
+      if (!normalize(issue) || typeof issue.state !== 'string' || typeof issue.body !== 'string') {
+        return { error: 'gh 응답에 이슈 번호·상태·본문·라벨이 없음' };
       }
       return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
     },
@@ -329,7 +342,8 @@ function githubTracker(root, cfg) {
       const args = repoArgs(['issue', 'list', '--state', state, '--limit', String(limit), '--json', f]);
       if (search) args.push('--search', search);
       const j = ghJson(args, opts);
-      return Array.isArray(j) ? j.map(normalize) : null;
+      const list = Array.isArray(j) ? j.map(normalize) : null;
+      return list?.every(Boolean) ? list : null;
     },
 
     issueAddLabels(number, labels) {

@@ -22,7 +22,9 @@ const FAKE_GH = `#!/usr/bin/env node
 const mode = process.env.FAKE_GH_MODE;
 const sub = process.argv.slice(2, 4).join(' ');
 require('node:fs').appendFileSync(process.env.FAKE_GH_LOG, sub + '\\n');
-if (mode === 'hang' || (mode === 'hang-create' && sub === 'issue create')) setTimeout(() => {}, 60_000);
+if (mode === 'hang' || (mode === 'hang-create' && sub === 'issue create') || (mode === 'hang-' + sub.replace(' ', '-'))) setTimeout(() => {}, 60_000);
+else if (mode === 'obj-' + sub.replace(' ', '-')) process.stdout.write('{}\\n');
+else if (mode === 'missing-issue' && sub === 'issue view') { process.stderr.write('GraphQL: Could not resolve to an issue or pull request with the number of 7.\\n'); process.exit(1); }
 else if (mode === 'offline' && sub === 'api rate_limit') { process.stderr.write('Get "https://api.github.com/rate_limit": dial tcp: lookup api.github.com: no such host\\n'); process.exit(1); }
 else if (mode === 'offline') { process.stderr.write('github.com\\n  X Failed to log in to github.com account me (hosts.yml)\\n  - The token in hosts.yml is invalid.\\n'); process.exit(1); }
 else if (mode === 'label-no-name' && sub === 'label list') process.stdout.write('[{"description":"x"},null]\\n');
@@ -32,6 +34,7 @@ else if (mode === 'emptyobj') process.stdout.write('{}\\n');
 else if (mode === 'no-files' && sub === 'pr list') process.stdout.write(JSON.stringify([{ number: 1, headRefName: 'fix/1-x', baseRefName: 'main' }]) + '\\n');
 else if (mode === 'no-path' && sub === 'pr list') process.stdout.write(JSON.stringify([{ number: 1, headRefName: 'fix/1-x', baseRefName: 'main', files: [{}] }]) + '\\n');
 else if (mode === 'no-body' && sub === 'issue view') process.stdout.write(JSON.stringify({ number: 5, title: 't', state: 'OPEN', labels: [], url: 'https://github.com/o/r/issues/5' }) + '\\n');
+else if (sub === 'issue view' && mode !== 'emptyarr' && mode !== 'no-body') process.stdout.write(JSON.stringify({ number: 7, title: 't', state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' }) + '\\n');
 else process.stdout.write('[]\\n');
 `;
 
@@ -56,6 +59,7 @@ function world(t) {
     return { code: r.status, out: r.stdout, err: r.stderr, ms: Date.now() - started };
   };
   cli.calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean);
+  cli.repo = repo;
   return cli;
 }
 
@@ -133,6 +137,30 @@ test('inventory 는 응답 없는 gh·연결 실패를 인증 없음과 구분�
   assert.doesNotMatch(missing.stderr, /확인 실패/);
   const ok = JSON.parse(cli(MERGE, ['inventory'], 'emptyarr').out);
   assert.deepEqual([ok.trackerAuth, ok.trackerError, ok.ghError], [true, null, null]);
+});
+
+test('inventory 는 인증 뒤 워크트리별 PR·이슈 조회 실패를 prError·issueError 로 남긴다', (t) => {
+  const cli = world(t);
+  const repo = cli.repo;
+  const g = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, encoding: 'utf8' });
+  g('commit', '-q', '--allow-empty', '-m', 'init');
+  spawnSync('git', ['init', '-q', '--bare', '-b', 'main', path.join(repo, '..', 'origin.git')]);
+  g('remote', 'add', 'origin', path.join(repo, '..', 'origin.git'));
+  g('push', '-q', '-u', 'origin', 'main');
+  g('worktree', 'add', '-q', '-b', 'fix/7-x', path.join(repo, '..', 'wt'));
+  g('-C', path.join(repo, '..', 'wt'), 'commit', '-q', '--allow-empty', '-m', 'work');
+  const row = (mode) => {
+    const r = cli(MERGE, ['inventory'], mode);
+    assert.equal(r.code, 0, `${mode}: ${r.err}`);
+    const [wt] = JSON.parse(r.out).worktrees;
+    return [wt.pr, wt.prError, wt.issueState ?? null, wt.issueError];
+  };
+  assert.deepEqual(row('ok'), [null, null, 'OPEN', null]);
+  assert.deepEqual(row('hang-pr-list'), [null, 'TIMEOUT', 'OPEN', null]);
+  assert.deepEqual(row('obj-pr-list'), [null, 'QUERY_FAILED', 'OPEN', null]);
+  assert.deepEqual(row('hang-issue-view'), [null, null, null, 'TIMEOUT']);
+  assert.deepEqual(row('obj-issue-view'), [null, null, null, 'QUERY_FAILED']);
+  assert.deepEqual(row('missing-issue'), [null, null, null, 'NOT_FOUND']);
 });
 
 test('fetch 는 이슈 조회가 null·{} 이면 스택 없이 실패로 끝난다', (t) => {

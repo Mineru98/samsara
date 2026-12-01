@@ -34,7 +34,9 @@ display         보고에 쓸 경로 — children 이면 상대, sibling 이면 
 branch          브랜치 이름
 issue           브랜치에서 추론한 이슈 번호 (null 이면 연결 불명)
 issueState      OPEN / CLOSED
-pr              { number, state, isDraft, mergeable } 또는 null
+issueError      이슈 조회 실패 사유 — NOT_FOUND / NOT_ISSUE / TIMEOUT / QUERY_FAILED, 성공·미조회면 null
+pr              { number, state, isDraft, mergeable } 또는 null(PR 없음·조회 실패)
+prError         PR 조회 실패 사유 — TIMEOUT / QUERY_FAILED. null 이면 pr:null 은 PR 이 없다는 뜻
 checks          pass / fail / pending / none(check 0개) / null(조회 실패)
 ciGate          CI 판정 — pass / no-checks / ask / hold. PR 이 없거나 gh 미로그인이면 null. 아래 `CI 판정` 참고
 evidence        { dir, before, after, report }
