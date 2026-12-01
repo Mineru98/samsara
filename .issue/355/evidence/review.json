@@ -4,170 +4,118 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "40c6139fa06d47ae0f69a26102ad317e67f170eb",
-  "reviewedSha": "8ea904cfe6d79d3d3d28f2083139d2281d1c9679",
+  "mergeBase": "952390ef9840b52d09c16f7c8568db909dc31eac",
+  "reviewedSha": "899407d6478b1e44f02a394395c45b6911e59a9d",
   "coverage": {
     "total_files": 37,
-    "reviewed_files": 4,
+    "reviewed_files": 17,
     "skipped_files": [
       {
-        "path": "hooks/check-cli.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/gh-setup/scripts/gh-env.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/gh-setup/scripts/gh-env.test.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/gh-setup/scripts/issue-settings.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
         "path": "skills/issue-create/scripts/issue-common.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-settings.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-tracker.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+        "reason": "generated copy of tools/shared/issue-common.mjs"
       },
       {
         "path": "skills/issue-end/scripts/issue-common.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-settings.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-tracker.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+        "reason": "generated copy of tools/shared/issue-common.mjs"
       },
       {
         "path": "skills/issue-merge/scripts/issue-common.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-journal.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-merge-scheduler.test.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-merge.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-settings.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-settings.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+        "reason": "generated copy of tools/shared/issue-common.mjs"
       },
       {
         "path": "skills/issue-start/scripts/issue-common.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+        "reason": "generated copy of tools/shared/issue-common.mjs"
       },
       {
-        "path": "skills/issue-start/scripts/issue-journal.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
       },
       {
-        "path": "skills/issue-start/scripts/issue-observe.test.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
       },
       {
         "path": "skills/issue-start/scripts/issue-settings.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-start.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-tracker.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
       },
       {
         "path": "skills/issue-version/scripts/issue-settings.mjs",
-        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
       },
       {
-        "path": "tools/shared/issue-common.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
       },
       {
-        "path": "tools/shared/issue-journal.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
       },
       {
-        "path": "tools/shared/issue-journal.test.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
       },
       {
-        "path": "tools/shared/issue-settings.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
       },
       {
-        "path": "tools/shared/issue-settings.test.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "generated copy of tools/shared/issue-journal.mjs"
       },
       {
-        "path": "tools/shared/issue-tracker.mjs",
-        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "generated copy of tools/shared/issue-journal.mjs"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "generated bundle"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "generated bundle"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "generated bundle"
       }
     ]
   },
   "findings": [
     {
-      "path": "hooks/check-cli.mjs",
-      "start_line": 234,
-      "end_line": 277,
-      "category": "maintainability",
-      "severity": "low",
-      "content": "(round2·round3 low, 8ea904c 에서도 여전히 사실·파일 변경 없음) parseSettingsFile 이 EISDIR·EACCES 를 SettingsError(SETTINGS_UNREADABLE)로 감싸므로 settingsForCheck(234행)가 돌려주는 readError.code 는 사실상 항상 SETTINGS_UNREADABLE 이고, 277행 안내 \"설정을 읽지 못해(${readError.code})\" 에는 EISDIR·EACCES 원인이 나오지 않는다(원인은 error.message 안에만 있음). hook 을 멈추지 않는 분기는 유지된다. readError.message 를 쓰면 진단 수준이 돌아온다."
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 98,
+      "end_line": 103,
+      "category": "bug",
+      "severity": "medium",
+      "content": "loadStore still disagrees with the observe queue reader when an entry has a valid status but `history` is missing, null, or not an array. observe (issue-observe.mjs:170) treats a bad history as [] and reports the store as healthy (`unreadable: []`). The scheduler passes loadStore and then crashes with an uncaught TypeError, either at line 396 (`e.history.at(-1)` → \"Cannot read properties of null (reading 'at')\") or at the spreads on lines 131/352. Reproduced: set `entries['101'].history = null` (or delete it) after a first `schedule --owned 1`. `schedule` then exits 1 with a TypeError stack, while `issue-start queue --json` returns exit 0 and `unreadable: []`. This is the same TypeError-vs-SCHEDULER_CORRUPT class the branch fixes for `status`. Either validate `Array.isArray(entry.history)` in loadStore (and mark the store SCHEDULER_CORRUPT in observe), or normalize it in both readers."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 98,
+      "end_line": 98,
+      "category": "bug",
+      "severity": "medium",
+      "content": "The new entries-shape check (`!store.entries || typeof store.entries !== 'object'`), like observe's matching check, accepts an array. With `entries: []`, both readers accept the store, so their verdicts agree. The scheduler then writes `store.entries[101] = entry` into the array, and saveStore serializes it as a 102-element sparse array padded with `null`. The next run fails with `SCHEDULER_CORRUPT: 항목 0 의 status undefined`, and observe also flags it SCHEDULER_CORRUPT, so the scheduler corrupts its own store. Reproduced with readyWorld: `entries=[]` → first `schedule` exit 0, second exit 2, and the store file now starts with `\"entries\": [ null, null, ...`. Reject `Array.isArray(store.entries)` as SCHEDULER_UNSUPPORTED_SCHEMA in both loadStore and issue-observe.mjs:163, so 'shape of entries' parity actually covers arrays."
     },
     {
       "path": "skills/issue-start/scripts/issue-observe.mjs",
-      "start_line": 774,
-      "end_line": 774,
+      "start_line": 163,
+      "end_line": 169,
       "category": "bug",
       "severity": "low",
-      "content": "(round2·round3 low, 8ea904c 에서도 여전히 사실·파일 변경 없음) overview 의 \"✗ 읽지 못한 scheduler 파일 … — 이 파일의 항목은 위에 없다\" 문구는 파일 전체를 못 읽은 경우에만 맞다. collectQueue(167~169행)는 허용값 밖 status 항목만 빼고 같은 파일의 나머지 유효 항목을 queues 에 넣으면서 SCHEDULER_CORRUPT 를 함께 남기므로, 부분 손상 파일의 유효 항목은 위 이슈 블록에 실제로 나오는데 문구는 '없다'고 말한다."
-    },
-    {
-      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
-      "start_line": 1607,
-      "end_line": 1629,
-      "category": "test",
-      "severity": "low",
-      "content": "(round2·round3 low, 8ea904c 에서도 여전히 사실·파일 변경 없음) c296b8a 가 고친 두 동작에 회귀 테스트가 없다. (a) resolve --continue --push(continuePush, issue-merge.mjs 794행)의 hold JSON 에 detail 이 실린다는 것 — #355 테스트는 merge 경로만 본다. (b) guarded 가 HINT 에 없는 JournalError·LockError 코드(LOCK_HELD_IN_PROCESS·JOURNAL_INVALID_TRANSITION 등)를 hold 로 바꾸지 않고 다시 던진다는 것(issue-merge-guard.mjs 442행 Object.hasOwn(HINT, error.code)). 조건을 지워도 현재 테스트는 통과한다."
+      "content": "One verdict mismatch is left between collectQueue and loadStore. loadStore throws SCHEDULER_CORRUPT when the store's `baseBranch` or `repositoryId` doesn't match the file it was loaded as (issue-merge-scheduler.mjs:97). collectQueue never checks either field, so doctor/queue/overview report such a file as healthy, with `unreadable: []` and queue `[ok]`, while every `schedule` for that base fails. Reproduced by setting `baseBranch: 'other'` in the store: schedule exits 2 with SCHEDULER_CORRUPT, and `issue-start queue --json` exits 0 with `unreadable: []`. Consider checking that `storePath`'s hash matches `store.baseBranch` and that `repositoryId === repositoryId(repoIdentity(root))`, and adding the file to unreadable as SCHEDULER_CORRUPT."
     }
   ]
 }

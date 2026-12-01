@@ -1,4 +1,27 @@
-## 작업 요약 (갱신)
+## 작업 요약 (재진입 갱신)
+
+merge 직전 통합 재리뷰에서 이 PR 코드의 medium 2건이 나와 merge 를 보류했고, 두 건을 고쳤습니다. 이 리포트는 최종 커밋(899407d) 기준입니다.
+
+- security. doctor 의 settings 점검이 설정 오류 메시지를 그대로 출력하는데, 타입이 틀린 설정이면 그 값을 `JSON.stringify` 해 메시지에 넣었습니다. 그래서 `worktree` 배열 안 `password` 같은 credential 이 doctor 텍스트와 `--json` 출력에 평문으로 남았습니다. 이제 메시지에는 키 경로와 기대 타입만 씁니다. 같은 리뷰가 찾은 `schemaVersion` 오류와 JSON 파싱 오류 메시지의 값·파일 조각도 뺐습니다.
+- bug. scheduler `loadStore` 가 `Object.hasOwn` 로 status 를 검사해 `["preflight"]` 같은 배열 status 가 문자열 키로 바뀌어 통과했습니다. queue·overview 는 이 항목을 `SCHEDULER_CORRUPT` 로 보는데 `schedule mark` 는 상태를 바꿔 저장했습니다. 이제 `SCHEDULER_STATUSES.includes` 로 문자열 상태만 받습니다. `entries` 가 없거나 객체가 아닐 때도 두 쪽 모두 `SCHEDULER_UNSUPPORTED_SCHEMA` 로 봅니다.
+
+| 결함 | 재현 | 전 (7904152, PR head) | 후 (899407d) |
+| --- | --- | --- | --- |
+| 리뷰 security | 사용자 설정 `{"worktree":[{"password":"…"}]}` → `doctor --offline` / `--json` | 텍스트·JSON 각 1회 노출. `받은 값: [{"password":"…"}]` | 0회. `worktree: 객체여야 한다` |
+| 리뷰 security | `{"git":{"baseBranch":{"password":"…"}}}` | 각 1회 노출 | 0회. `git.baseBranch: string 이어야 한다` |
+| 리뷰 security | `{"schemaVersion":[{"password":"…"}]}` | 각 1회 노출 | 0회. `schemaVersion 이 0 이상의 정수가 아니다` |
+| 리뷰 security | 깨진 JSON `{"password":"…",` | 0회지만 파서 오류 문구를 그대로 실음 | 0회. `JSON 이 아니다` |
+| 리뷰 bug | status `["preflight"]` 항목 → `queue --json` / `schedule mark --status resolving` | queue `SCHEDULER_CORRUPT`, mark exit 0 · 저장 status `"resolving"` | queue `SCHEDULER_CORRUPT`, mark exit 2 `SCHEDULER_CORRUPT` · 저장 status 그대로 |
+
+원본 출력: [before/r2-reentry.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/before/r2-reentry.txt) · [after/r2-reentry.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/r2-reentry.txt). 재현 도구: [repro-r2.sh](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/tools/repro-r2.sh) (`repro-r2.sh <커밋> <작업 폴더>`).
+
+허용값 목록이 있는 필드(`provider.type` 등)의 오타 값 표시(`"jria" 는 허용되지 않는다`)는 유지했습니다. 값이 이미 문자열 타입이고, 기존 테스트가 오타 확인용으로 고정한 동작입니다. 토큰 형태 값은 doctor 의 redact 가 가립니다.
+
+회귀 테스트는 두 건을 고정합니다. `issue-observe.test.mjs` 는 credential 이 든 잘못된 타입·손상 설정 3종에서 doctor 텍스트·JSON 에 값이 없음을, `issue-merge-scheduler.test.mjs` 는 `"bogus"`·`["preflight"]`·`["resolving"]` status 와 `entries` 가 `null`·문자열일 때 schedule·mark 와 queue 의 판정이 같고 저장 파일이 그대로임을 확인합니다. 두 테스트 모두 수정 전 코드에서 실패하는 것을 확인했습니다.
+
+---
+
+## 이전 리포트 (8ea904c 기준)
 
 첫 리포트 뒤 오케스트레이터 요청으로 한 가지를 더 고쳤습니다. doctor(비오프라인 포함)와 overview 가 트래커를 정하면서 legacy 사용자 설정을 `~/.issue/settings.json` 으로 옮겨 쓰던 경로를 막았습니다. 이 리포트는 최종 커밋(8ea904c) 기준으로 다시 쓴 것입니다.
 
@@ -50,13 +73,18 @@ D37 재현 조건: 저장소 설정에 `provider.github`(또는 `provider.jira`)
 
 ## 검증
 
-- 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1018건 pass 1007 / fail 0 / skip 11. 중간 실행 한 번에서 `issue-lock.test.mjs` 의 lock 대기 시간 테스트(#301)가 1건 실패했습니다. `issue-lock.mjs` 는 바꾸지 않았고 단독 3회와 전체 재실행에서 모두 통과했습니다. `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests.txt)
+- 재진입 최종(899407d) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1038건 pass 1027 / fail 0 / skip 11. skip 11건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다. `node scripts/build-shared-modules.mjs --check`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r2.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r2.txt)
+- 재진입 코드 리뷰(issue-review, 별도 서브에이전트) 2회. 1차(d18184a) medium 1·low 2 중 medium(schemaVersion·JSON 파싱 메시지)과 low(entries 형태 판정)를 고쳤고, 허용값 오타 표시는 위 사유로 유지했습니다. 2차(899407d, 최종) critical 0·high 0·medium 2·low 1. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
+- 이전 라운드 전체 회귀(8ea904c): 1018건 pass 1007 / fail 0 / skip 11. 중간 실행 한 번에서 `issue-lock.test.mjs` 의 lock 대기 시간 테스트(#301)가 1건 실패했습니다. `issue-lock.mjs` 는 바꾸지 않았고 단독 3회와 전체 재실행에서 모두 통과했습니다. `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests.txt)
 - 최신 main(40c6139, #365 포함)에 rebase 한 뒤 다시 돌린 결과입니다. 겹친 곳은 생성물인 계약 번들뿐이었고 빌드로 재생성했습니다. `guarded`·`prDetails`·scheduler `loadStore` 는 #365 변경과 함께 남아 있습니다.
 - 코드 리뷰(issue-review, 별도 서브에이전트) 4회. 1차 medium 2·low 4 중 5건을 고쳤습니다. 3차에서 새로 나온 low 1건(이전 필요 안내가 legacy 를 옮기지 않는 `issue-start base` 를 예로 듦)은 실행으로 확인해 `issue-start fetch`·`issue-merge inventory` 로 고쳤습니다. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
 - 독립 QA(fe-qa) 재검증은 오케스트레이터의 QA cycle 2 에서 확인합니다.
 
 ## 남은 이슈
 
+- scheduler 항목의 `history` 가 없거나 `null` 이면 queue·overview 는 정상으로 보지만 `schedule` 은 `TypeError` 로 멈춥니다. main(952390e)에서도 같은 동작입니다. (재진입 리뷰 medium)
+- `entries` 가 배열(`[]`)이면 두 쪽 모두 받아들이고, `schedule` 이 배열에 항목을 써서 다음 실행부터 `SCHEDULER_CORRUPT` 가 됩니다. main 에서도 같은 동작입니다. (재진입 리뷰 medium)
+- 저장 파일의 `baseBranch`·`repositoryId` 가 파일 위치와 다르면 `schedule` 은 `SCHEDULER_CORRUPT` 로 멈추지만 queue·doctor·overview 는 이 필드를 보지 않아 `[ok]` 로 보입니다. main 에서도 같은 동작입니다. (재진입 리뷰 low)
 - `hooks/check-cli.mjs` 세션 시작 안내가 설정 읽기 실패 원인을 `SETTINGS_UNREADABLE` 로만 보여 주고 EISDIR·EACCES 는 빠집니다. hook 은 멈추지 않고 이전처럼 한 줄로 알립니다. (리뷰 low)
 - overview 의 "이 파일의 항목은 위에 없다" 문구는 status 만 잘못된 부분 손상 파일에서는 정확하지 않습니다. 그 파일의 유효 항목은 위에 표시됩니다. (리뷰 low)
 - `resolve --push` hold 의 detail 과, 안내에 없는 lock 코드를 다시 던지는 분기에는 전용 회귀 테스트가 없습니다. merge 경로 테스트가 같은 `guarded` 를 지납니다. (리뷰 low)

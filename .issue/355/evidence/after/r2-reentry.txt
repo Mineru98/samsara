@@ -1,0 +1,21 @@
+commit 899407d
+#### (1) 설정 credential 노출: 출력에 'LEAK-R2-X1' 가 몇 번 나오는가
+설정 {"worktree":[{"password":"LEAK-R2-X1"}]}
+  text 노출 0회 | json 노출 0회
+  | ✗ SETTINGS_INVALID  $W/home/.issue/settings.json — worktree: 객체여야 한다
+  | ✗ SETTINGS_SECRET  $W/home/.issue/settings.json — worktree.0.password: credential 은 설정 파일에 쓰지 않는다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적는다
+설정 {"git":{"baseBranch":{"password":"LEAK-R2-X1"}}}
+  text 노출 0회 | json 노출 0회
+  | ✗ SETTINGS_INVALID  $W/home/.issue/settings.json — git.baseBranch: string 이어야 한다
+  | ✗ SETTINGS_SECRET  $W/home/.issue/settings.json — git.baseBranch.password: credential 은 설정 파일에 쓰지 않는다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적는다
+설정 {"password":"LEAK-R2-X1",
+  text 노출 0회 | json 노출 0회
+  | ✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: $W/home/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+설정 {"schemaVersion":[{"password":"LEAK-R2-X1"}]}
+  text 노출 0회 | json 노출 0회
+  | ✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: $W/home/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+#### (2) 배열 status ["preflight"] 항목
+queue(overview 와 같은 판정): [{"file":"0d6e4079e36703eb.json","error":"SCHEDULER_CORRUPT"}]
+schedule mark → exit=2
+  | ERROR: SCHEDULER_CORRUPT: 항목 101 의 status ["preflight"] 는 허용되지 않는다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+mark 뒤 저장된 status: ["preflight"]
