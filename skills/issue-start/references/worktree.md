@@ -142,7 +142,7 @@ children 은 워크트리 사본이 부모 저장소 안에 생긴다. `.issue/*
 ```
 
 - **prefix** 는 라벨로 추론한다: `bug|fix`→`fix`, `enhancement|feature|feat`→`feat`, `documentation|docs`→`docs`, `chore|maintenance`→`chore`. 기본값은 `fix`.
-- **slug** 는 영문 kebab-case 로 **직접 지어서** `--slug` 로 넘긴다. 한글 제목을 자동 slug 로 만들면 글자가 전부 날아가 `issue-59` 만 남는다.
+- **slug** 는 영문 kebab-case 로 **직접 지어서** `--slug` 로 넘긴다. 영문·숫자가 없는 slug(`--slug 한글`)는 경고와 함께 `issue-59` 로 대신한다. 브랜치가 `-` 로 끝나지 않는다.
 - 저장소에 기존 컨벤션이 있으면 그쪽을 우선한다.
 
 ```bash
@@ -159,13 +159,18 @@ node <skill>/scripts/issue-start.mjs worktree {issue_number} --slug <영문-slug
 ```
 
 - `--prefix` 로 라벨 추론을 덮어쓴다.
-- `--branch` 로 이름 전체를 직접 지정한다.
+- `--branch` 로 이름 전체를 직접 지정한다. 다른 이슈 번호가 든 이름(`worktree 13 --branch fix/12-x`)과 `git check-ref-format --branch` 를 통과하지 못하는 이름(공백, `..`, `.lock`, `-x`)은 dry-run 과 실제 실행 모두 exit 1 로 거부한다. 기준 브랜치(`--branch main`)도 같은 이유로 거부한다.
 - `--base <branch>` 로 이번 실행의 분기 기준을 정한다. 기본은 위의 `detectBase` 순서.
 - `--allow-missing-paths` 로 영향 경로 검사를 건너뛴다.
+- 본문 `## 선행 이슈` 가 아직 끝나지 않았으면 `fetch` 와 마찬가지로 `worktree` 도 exit 2 로 멈춘다. 병행 착수가 맞으면 두 명령에 `--allow-pending-predecessors` 를 붙인다. `issue.json` 이 없으면 트래커에서 본문을 읽고, 본문이나 선행 이슈를 조회하지 못하면 통과로 보지 않고 "선행을 확인하지 못했다" 로 exit 2 다. 기존 워크트리 재사용과, 이 이슈에 끝나지 않은 생성 기록이 있을 때의 `--recover`·`--dismiss` 는 이미 착수한 이슈에 다시 들어가는 것이라 선행을 확인하지 않는다. 기록이 없으면 두 옵션을 붙여도 선행을 확인한다.
 - `--layout` 으로 이번 실행만 배치를 강제한다(설정은 바뀌지 않는다).
 - `--path` 로 경로를 직접 지정한다. 설정과 다르면 경고가 뜨지만 진행한다.
 
 출력의 `WORKTREE_PATH=` 와 `BRANCH=` 를 다음 단계에 쓴다.
+
+브랜치 줄의 괄호는 생성 방식이다. `신규, origin/<base> 기준`, `기존 재사용`(로컬 브랜치·기존 워크트리), `원격 브랜치 재사용, origin/<branch> 추적`.
+
+`--dry-run` 은 받아오지 않는다. 새 브랜치나 원격 브랜치 재사용이면 기준 브랜치가 원격에 있는지 `git ls-remote` 로 묻는다. 없으면 실제 실행처럼 exit 1 이고, 원격에 닿지 못하면 `원격 미확인` 을 알린다. 실제 실행은 이때 받아오기에서 멈춘다.
 
 `WORKTREE_DISPLAY=` 도 함께 나온다. **사용자에게 경로를 보여줄 때는 이 값을 쓴다.** 배치에 맞는 형태라서 터미널에서 `ctrl+클릭` 으로 열린다. 자세한 이유는 각 SKILL.md 의 `링크와 경로 쓰는 법`.
 
