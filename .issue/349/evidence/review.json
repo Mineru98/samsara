@@ -4,33 +4,37 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "dfb4dfc0960813e7e7cce480626ae8776fc4375a",
-  "reviewedSha": "d919eb0b839ab7d6c9cf764c5eef2368e61e827d",
+  "mergeBase": "5c37964a4132998b016d53feba71be7f135934ce",
+  "reviewedSha": "87fb5241a24b0a9517cbf650585b58e2704b576e",
   "coverage": {
-    "total_files": 30,
-    "reviewed_files": 25,
-    "skipped_files": [
-      {
-        "path": ".issue/349/evidence/after.txt",
-        "reason": "증거 파일, 코드 아님"
-      },
-      {
-        "path": ".issue/349/evidence/before.txt",
-        "reason": "증거 파일, 코드 아님"
-      },
-      {
-        "path": ".issue/349/evidence/comment.md",
-        "reason": "증거 파일, 코드 아님"
-      },
-      {
-        "path": ".issue/349/evidence/repro.sh",
-        "reason": "증거 파일, 코드 아님"
-      },
-      {
-        "path": ".issue/349/evidence/review.json",
-        "reason": "증거 파일, 코드 아님"
-      }
-    ]
+    "total_files": 7,
+    "reviewed_files": 7,
+    "skipped_files": []
   },
-  "findings": []
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1253,
+      "end_line": 1258,
+      "category": "other",
+      "severity": "low",
+      "content": "deps 의 사용법 오류가 exit 1 에서 exit 2 로 바뀌어, exit 0 또는 2 를 성공으로 보는 skills/issue-watch/scripts/watchdog.sh 의 run_deps(222-224행)가 이제 사용법 오류도 성공으로 받는다. 실제 회귀로 이어지지는 않는다. open_issues 는 gh 가 준 양수 번호뿐이라 이 경로를 타지 않고, 타더라도 빈 stdout 을 읽는 뒤쪽 python json.load 가 실패해 '선행 이슈 판정' 오류로 잡힌다. 다만 exit 2 가 '판정 결과 있음(순환·missing 등)'과 '사용법 오류'를 함께 뜻하게 되었으니, 호출부가 stdout 이 비었는지로 둘을 가른다는 계약을 주석이나 문서로 남겨 두면 좋다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 282,
+      "end_line": 282,
+      "category": "bug",
+      "severity": "low",
+      "content": "이번에 고친 cmdDeps 와 같은 결함이 cmdPlanDir 에 그대로 남아 있다. parseIssueNumber('0') 이 0 을 돌려주는데 `numbers.includes(null)` 검사로는 걸러지지 않아, `plan-dir 0` 이 .issue/merge/0 디렉터리를 만든다. #349 범위(deps·context) 밖이고 gh 호출도 없어 영향은 작지만, 같은 `!n` 검사로 맞추거나 후속 이슈로 남길 만하다."
+    },
+    {
+      "path": "skills/issue-end/scripts/issue-end-args.test.mjs",
+      "start_line": 66,
+      "end_line": 66,
+      "category": "test",
+      "severity": "low",
+      "content": "`value.replace('.', '\\\\.')` 는 첫 번째 '.' 하나만 이스케이프한다. '../7' 은 '\\\\../7' 이 되어 두 번째 '.' 이 아무 문자와 맞는 정규식이 된다. 지금 입력으로는 테스트가 통과하지만 검증이 의도보다 느슨하다. replaceAll 이나 정규식 특수문자 전체를 이스케이프하는 방식이 정확하다."
+    }
+  ]
 }
