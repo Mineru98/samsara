@@ -618,7 +618,7 @@ def ensure_attach_extension(dry_run=False):
     code, out, err = run(["gh", "extension", "install", "sudosubin/gh-attach"])
     if code != 0:
         reason = (err or out or "unknown error").strip().splitlines()[0] if (err or out) else "unknown error"
-        sys.stderr.write("✗ gh-attach 확장 설치 실패: %s\n" % reason)
+        sys.stderr.write("✗ gh-attach 확장 설치 실패: %s\n" % redact(reason))
         return False
     print("✓ gh-attach 확장 설치됨 (private 저장소 이미지 자동 업로드용)")
     return True

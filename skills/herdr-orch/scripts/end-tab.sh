@@ -17,7 +17,7 @@ c=""
 ERR=$(mktemp)
 trap 'rm -f "$ERR"' EXIT
 for _ in 1 2 3 4 5 6; do
-  R=$(herdr agent read "$A" --source visible 2>"$ERR") || fail "herdr agent read 가 실패했다: $A ($(tr '\n' ' ' <"$ERR" | sed 's/ *$//'))"
+  R=$(herdr agent read "$A" --source visible 2>"$ERR") || fail "herdr agent read 가 실패했다: $A ($(tr '\n' ' ' <"$ERR" | sed 's/ *$//; s/^$/원인 출력 없음/'))"
   c=$(printf '%s\n' "$R" | grep "❯" | tail -1)
   case "$c" in *종료*) break;; esac
   herdr agent send-keys "$A" down >/dev/null

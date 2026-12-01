@@ -265,7 +265,7 @@ function ensureAttachExtension({ dryRun = false } = {}) {
   console.log('$ gh extension install sudosubin/gh-attach');
   const res = run('gh', ['extension', 'install', 'sudosubin/gh-attach']);
   if (res.status !== 0) {
-    console.error(`✗ gh-attach 확장 설치 실패: ${((res.stderr || res.stdout) || '').trim().split('\n')[0] || 'unknown error'}`);
+    console.error(`✗ gh-attach 확장 설치 실패: ${redact(((res.stderr || res.stdout) || '').trim().split('\n')[0] || 'unknown error')}`);
     return false;
   }
   console.log('✓ gh-attach 확장 설치됨 (private 저장소 이미지 자동 업로드용)');

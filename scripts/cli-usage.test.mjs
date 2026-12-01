@@ -210,7 +210,7 @@ test('받은 값을 되돌려 보여 주는 인자 오류는 토큰 모양 값�
   const T = FAKE_TOKEN;
   const cases = [
     ['skills/issue-start/scripts/issue-start.mjs', 'worktree', T], ['skills/issue-start/scripts/issue-start.mjs', T],
-    ['skills/issue-start/scripts/issue-start.mjs', 'fetch', '1', `--${T}`],
+    ['skills/issue-start/scripts/issue-start.mjs', 'fetch', '1', `--${T}`], ['skills/issue-start/scripts/issue-start.mjs', 'agent-launch', 'a', `--${T}`],
     ['skills/issue-end/scripts/issue-end.mjs', T], ['skills/issue-end/scripts/issue-end.mjs', 'status', T, 'open'],
     ['skills/issue-end/scripts/issue-end.mjs', 'context', `--${T}`], ['skills/issue-end/scripts/issue-end.mjs', 'context', T],
     ['skills/issue-end/scripts/issue-end.mjs', 'init', '--issue', T],
