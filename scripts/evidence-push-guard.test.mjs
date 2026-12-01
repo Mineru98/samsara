@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -21,7 +21,9 @@ function fixture(t) {
   const bin = path.join(tmp, 'bin');
   mkdirSync(bin);
   writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\necho "gh must not be called: $*" >&2\nexit 1\n');
-  chmodSync(path.join(bin, 'gh'), 0o755);
+  // 검출 없음 리포트만 쓰는 gitleaks. 실제 gitleaks 처럼 바이너리 diff 는 보지 않는다.
+  writeFileSync(path.join(bin, 'gitleaks'), '#!/bin/sh\n[ "$1" = version ] && exit 0\nwhile [ $# -gt 0 ]; do [ "$1" = --report-path ] && echo "[]" > "$2"; shift; done\nexit 0\n');
+  for (const name of ['gh', 'gitleaks']) chmodSync(path.join(bin, name), 0o755);
   const env = {
     ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: tmp, GIT_CONFIG_GLOBAL: path.join(tmp, '.gitconfig'), GIT_CONFIG_NOSYSTEM: '1',
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
@@ -38,7 +40,8 @@ function fixture(t) {
   git(tmp, 'init', '-q', '--bare', '-b', 'main', origin);
   git(tmp, 'clone', '-q', origin, repo);
   writeFileSync(path.join(repo, 'a.txt'), 'base\n');
-  git(repo, 'add', 'a.txt');
+  writeFileSync(path.join(repo, '.gitignore'), '.issue/\n');
+  git(repo, 'add', 'a.txt', '.gitignore');
   git(repo, 'commit', '-q', '-m', 'base');
   git(repo, 'push', '-q', 'origin', 'main');
   const head = (branch) => {
@@ -89,11 +92,36 @@ for (const [name, mirror] of MIRRORS) {
     f.git(f.tmp, '--git-dir', f.origin, 'cat-file', '-e', 'main:.issue/7/evidence/after/shot.webp');
 
     const before = f.head('main');
-    f.evidence('trace.zip', Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0x41]));
+    const zip = Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0x41]);
+    f.evidence('trace.zip', zip);
     const held = mirror(f);
     assert.equal(held.status, 3, held.stderr);
     assert.equal(held.json.holdCode, 'UNSCANNED_FILE');
     assert.deepEqual(held.json.unscanned, ['.issue/7/evidence/after/trace.zip']);
+    assert.equal(f.head('main'), before, 'origin main untouched');
+
+    rmSync(path.join(f.repo, '.issue/7/evidence/after/trace.zip'));
+    f.evidence('disguised.png', zip);
+    const renamed = mirror(f);
+    assert.equal(renamed.status, 3, renamed.stderr);
+    assert.equal(renamed.json.holdCode, 'UNSCANNED_FILE', 'extension alone is not an image');
+    assert.deepEqual(renamed.json.unscanned, ['.issue/7/evidence/after/disguised.png']);
+    assert.equal(f.head('main'), before, 'origin main untouched');
+  });
+
+  test(`${name} --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다`, (t) => {
+    const f = fixture(t);
+    writeFileSync(path.join(f.repo, '.gitleaks.toml'), '');
+    f.git(f.repo, 'add', '.gitleaks.toml');
+    f.git(f.repo, 'commit', '-q', '-m', 'gitleaks');
+    f.git(f.repo, 'push', '-q', 'origin', 'main');
+    const before = f.head('main');
+    f.evidence('trace.zip', Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0x41]));
+    const r = mirror(f);
+    assert.equal(r.status, 3, r.stderr);
+    assert.equal(r.json.secrets.scanner.name, 'gitleaks');
+    assert.equal(r.json.holdCode, 'UNSCANNED_FILE');
+    assert.deepEqual(r.json.unscanned, ['.issue/7/evidence/after/trace.zip']);
     assert.equal(f.head('main'), before, 'origin main untouched');
   });
 }
@@ -127,6 +155,15 @@ for (const [name, script] of [['issue-end', END], ['issue-start', START]]) {
     assert.equal(f.head('develop'), before, 'origin develop untouched');
   });
 
+  test(`${name} branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다`, (t) => {
+    const f = fixture(t);
+    f.git(f.repo, 'checkout', '-q', '-b', 'release');
+    const r = f.cli(script, 'branch-push', '--base', 'release');
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(r.json.errorCode, 'BASE_BRANCH');
+    assert.equal(f.head('release'), null, 'nothing pushed');
+  });
+
   test(`${name} branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다`, (t) => {
     const f = fixture(t);
     f.git(f.tmp, '--git-dir', f.origin, 'symbolic-ref', 'HEAD', 'refs/heads/gone');
@@ -151,6 +188,6 @@ for (const [name, script] of [['issue-end', END], ['issue-start', START]]) {
     assert.equal(r.json.remoteShaAfter, sha);
     assert.equal(r.json.remoteSha, undefined);
     assert.equal(f.head('fix/7-x'), sha);
-    assert.equal(spawnSync('test', ['-e', path.join(f.repo, '.issue/settings.json')]).status, 1, 'settings not written');
+    assert.equal(existsSync(path.join(f.repo, '.issue/settings.json')), false, 'settings not written');
   });
 }

@@ -1080,8 +1080,23 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
 
 /* --------------------------------------------------------------- 증거 미러 */
 
-/** 증거 캡처 형식. secret 검사가 읽지 못해도 미러를 막지 않는 유일한 파일이다. */
-const EVIDENCE_IMAGE = /\.(webp|png|jpe?g|gif)$/i;
+/** 증거 캡처 형식. secret 검사가 읽지 못해도 미러를 막지 않는 유일한 파일이다. 확장자와 파일 시그니처가 모두 맞아야 한다. */
+const EVIDENCE_IMAGE = [
+  { ext: /\.webp$/i, sig: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
+  { ext: /\.png$/i, sig: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  { ext: /\.jpe?g$/i, sig: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { ext: /\.gif$/i, sig: (b) => /^GIF8[79]a$/.test(b.subarray(0, 6).toString('latin1')) },
+];
+
+function isEvidenceImage(dir, rel) {
+  const kind = EVIDENCE_IMAGE.find(({ ext }) => ext.test(rel));
+  if (!kind) return false;
+  try {
+    return kind.sig(readFileSync(path.join(dir, rel)));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * 기본 브랜치 사본에 증거 파일만 담은 커밋을 만든다.
@@ -1151,7 +1166,7 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
 
     if (push) {
       const secrets = redact(secretCheck(tmp, `origin/${base}`));
-      const unscanned = (secrets.scanner.notScanned ?? []).filter((file) => !EVIDENCE_IMAGE.test(file));
+      const unscanned = (secrets.scanner.notScanned ?? []).filter((file) => !isEvidenceImage(tmp, file));
       const hold = !secrets.scanner.ran || secrets.findings.length > 0
         ? { holdCode: 'SUSPECTED_SECRET', hint: '증거 파일에 secret 으로 보이는 내용이 있거나 검사를 끝내지 못해 push 하지 않았다. findings 의 파일에서 값을 지우거나 파일을 빼고 다시 실행한다' }
         : unscanned.length > 0
