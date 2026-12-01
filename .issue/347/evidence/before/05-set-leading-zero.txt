@@ -1,0 +1,15 @@
+$ issue-version.mjs set 01.2.3 --dry-run
+  VERSION                              0.3.15 -> 1.2.3
+  .claude-plugin/plugin.json           0.3.15 -> 1.2.3
+  .claude-plugin/marketplace.json      0.3.15 -> 1.2.3
+  .codex-plugin/plugin.json            0.3.15 -> 1.2.3
+  .grok-plugin/plugin.json             0.3.15 -> 1.2.3
+  tools/issue-ontology/package.json    0.3.15 -> 1.2.3
+  tools/issue-ontology/package-lock.json 0.3.15, 0.3.15 -> 1.2.3
+
+(--dry-run — 파일을 건드리지 않았다)
+
+SET_VERSION=1.2.3
+CHANGED_FILES=
+DRY_RUN=1
+exit=0

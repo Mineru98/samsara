@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 347,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3887eaeb100a05c0e0d2e293a8c5796f79927fa1",
+  "reviewedSha": "cc9b5344791c8f29f86b944478974f5954aa0a91",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-version/scripts/issue-version.mjs",
+      "start_line": 355,
+      "end_line": 359,
+      "category": "documentation",
+      "severity": "low",
+      "content": "release-notes.md 의 새 절 '노트에 싣지 않는 커밋' 은 증거 미러 커밋과 attribution 푸터뿐인 커밋 두 종류를 표로 들고 '뺀 건수를 함께 적는다' 고 쓰지만, renderNotes 는 증거 미러 커밋 수만 첫 줄에 적고 groupCommits 에서 findAttribution 으로 빠진 커밋은 세지 않는다. 그런 커밋이 있으면 첫 줄의 커밋 수와 노트에 실린 항목 수의 차이가 설명되지 않는다. 문서 문구를 '증거 미러 커밋 수를 적는다' 로 좁히거나, 뺀 건수를 종류별로 함께 세는 쪽으로 맞춘다."
+    },
+    {
+      "path": "skills/issue-version/scripts/issue-version.mjs",
+      "start_line": 337,
+      "end_line": 338,
+      "category": "bug",
+      "severity": "low",
+      "content": "참조 제외 필터 `new RegExp(`${reference}(?!\\\\d)`).test(parsed.description)` 는 뒤쪽 경계만 보고 앞쪽 경계는 보지 않는다. 설명에 `C#41`, `page#41` 처럼 이슈 참조가 아닌 `#41` 이 들어 있으면 본문의 `Closes #41` 에서 온 진짜 참조까지 목록에서 빠진다. 앞쪽에도 `(?<![\\\\w&])` 같은 경계를 두면 의도(설명에 이미 참조로 찍힌 번호만 뺀다)와 맞는다. 실제 저장소 커밋에서는 재현되지 않는 경계 사례다."
+    },
+    {
+      "path": "skills/issue-version/scripts/issue-version.mjs",
+      "start_line": 66,
+      "end_line": 71,
+      "category": "bug",
+      "severity": "low",
+      "content": "parseSemver 는 이제 Number.MAX_SAFE_INTEGER(9007199254740991) 자리까지 받는데 bumpVersion 은 +1 결과를 검사하지 않는다. 9007199254740991.x.y 에서 major(또는 해당 자리) bump 하면 9007199254740992 가 파일에 써지고, 다음 호출부터 그 값은 parseSemver 가 거부해 unparseable 로 멈춘다. 이번 변경이 막으려던 '안전 정수 초과 값이 기록되는' 경로가 bump 쪽에 남아 있다. bumpVersion 결과에도 Number.isSafeInteger 를 확인해 거부하는 편이 일관된다. 현실적 발생 가능성은 매우 낮다."
+    }
+  ]
+}
