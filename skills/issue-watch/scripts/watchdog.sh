@@ -93,7 +93,7 @@ mkdir -p "$D" || exit 1
 D=$(cd "$D" && pwd)
 LOG=$D/watchdog.log
 FACTS=$D/deps-facts.$$
-trap 'rm -f "$FACTS.tsv" "$FACTS.json"' EXIT
+trap 'rm -f "$FACTS.tsv" "$FACTS.json" "$FACTS.gherr"' EXIT
 STATE=$D/status.txt
 TRACK=$D/issues.txt
 
@@ -181,8 +181,8 @@ check_issues() {
   tracked=$( { printf '%s\n' "${INITIAL[@]}"; [ -f "$TRACK" ] && tr -s ', #\t' '\n' <"$TRACK"; } | grep -E '^[0-9]+$' | sort -un)
   init_states=()
   for n in $tracked; do
-    s=$(timeout "$T" gh issue view "$n" --json state --jq .state 2>"$D/gh.err") \
-      || if grep -q 'Could not resolve to an issue' "$D/gh.err"; then s=MISSING; else err+=("이슈 #$n 상태"); s=ERR; fi
+    s=$(timeout "$T" gh issue view "$n" --json state --jq .state 2>"$FACTS.gherr") \
+      || if grep -q 'Could not resolve to an issue' "$FACTS.gherr"; then s=MISSING; else err+=("이슈 #$n 상태"); s=ERR; fi
     init_states+=("$n:$s")
   done
   open_issues=$( { printf '%s\n' "${init_states[@]}"; echo "$lab"; } | grep -E ':(OPEN|ERR)$' | cut -d: -f1 | sort -un | tr '\n' ' ')
@@ -235,8 +235,8 @@ unknown = set(d["unknown"])
 waits = {p for b in d["blocked"] for p in b["waitingOn"] if p in roots} - unknown
 print(" ".join(map(str, sorted(unknown - roots | waits))))' <<<"$out"); do
     fetched=1
-    if st=$(timeout "$T" gh issue view "$p" --json state,labels,url --jq '[.state, .url] + [.labels[].name] | join("\t")' 2>"$D/gh.err"); then facts_row state "$p" "$st"
-    elif grep -q 'Could not resolve to an issue' "$D/gh.err"; then facts_row missing "$p" ""
+    if st=$(timeout "$T" gh issue view "$p" --json state,labels,url --jq '[.state, .url] + [.labels[].name] | join("\t")' 2>"$FACTS.gherr"); then facts_row state "$p" "$st"
+    elif grep -q 'Could not resolve to an issue' "$FACTS.gherr"; then facts_row missing "$p" ""
     else err+=("선행 이슈 #$p 상태"); facts_row error "$p" "상태 조회 실패"; fi
   done
   if [ -n "$fetched" ]; then out=$(run_deps) || { err+=("선행 이슈 판정"); return; }; fi

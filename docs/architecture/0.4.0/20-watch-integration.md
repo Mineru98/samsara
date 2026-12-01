@@ -85,7 +85,7 @@ lock 과 관측 시각 비교는 `agent-launch` 를 거친 실행끼리만 막�
 
 #219(복잡도 점검과 아키텍처 리뷰)는 아래를 확인한다.
 
-1. 선행 게이트, PR 판정(merge 대기열), 워크트리 소유를 watchdog 과 0.4.0 모듈이 따로 정본으로 저장하지 않는다. watchdog 상태 디렉터리에는 `status.txt`·`watchdog.log`·`DONE`·`issues.txt`·회차 입력 파일(`deps-facts.*`, `gh.err`)만 있다.
+1. 선행 게이트, PR 판정(merge 대기열), 워크트리 소유를 watchdog 과 0.4.0 모듈이 따로 정본으로 저장하지 않는다. watchdog 상태 디렉터리에는 `status.txt`·`watchdog.log`·`DONE`·`issues.txt`·회차 입력 파일(`deps-facts.<pid>.*`, 프로세스마다 따로)만 있다.
 2. 선행 섹션 파서는 `predecessorNumbers` 하나다. `skills/` 에 `## 선행 이슈` 를 따로 파싱하는 셸 코드가 없다.
 3. herdr agent 세션을 띄우는 코드는 `start-tab.sh` 와 watchdog 교체 모드 둘이고, 둘 다 `issue-start agent-launch` 를 거친다. `watch-tab.sh` 는 agent 가 아닌 watchdog 셸 tab 을 열고, 같은 버전 tab 이 있으면 `EXISTS` 로 멈춘다. 그래도 감시 tab 이 둘 뜨는 경우(동시 실행, 다른 workspace)는 위 lock 과 관측 시각 비교가 교체를 하나로 막는다.
 4. `agent-launch` Journal 기록과 `agent` lock 이 doctor 에 보인다. 띄우는 중이면 진행 중, 띄우다 죽었으면 복구 안내가 나온다.
