@@ -15,6 +15,7 @@
  *   base                 기준 브랜치 확인 · --set 으로 저장소 고정 · --default 로 사용자 기본값 고정
  *   migrate              .issue-start / .issue-evidence 를 .issue 로 이관
  *   sync-base            증거 미러 뒤 주 체크아웃의 기본 브랜치를 최신화
+ *   environment <n>      승인된 환경 준비(cache·hook) 실행 · 승인 · before 차단 확인 · 정리
  *
  * 사용:
  *   node issue-start.mjs fetch 59
@@ -30,6 +31,8 @@
  *     --recover 승인이 필요하고, 남이 바꾼 상태나 확정할 수 없는 상태면 RECOVERY_HOLD=1 · exit 7 로 멈춘다.
  *   - 워크트리를 만드는 도구는 설정 git.provider(native 기본 | worktrunk | auto)가 실행 전에 정한다.
  *     worktrunk 인데 쓸 수 없으면 PROVIDER_HOLD=<사유> · exit 8 로 멈춘다. native 가 아니면 PROVIDER=<선택> 을 출력한다.
+ *   - git.worktrunk.autoSetup 이 켜져 있으면 워크트리·메타데이터 준비 뒤 승인된 환경 준비를 끝까지 기다린다.
+ *     실패하면 ENVIRONMENT_HOLD=<코드> · exit 9 로 멈추고, before 증거와 무확인 커밋이 막힌다. 기본은 꺼져 있다.
  *
  * 이슈 백엔드는 ~/.issue/settings.json 의 provider 설정이 정한다 (github 기본 | jira).
  * 트래커 호출은 전부 issue-tracker.mjs 를 거친다. 이 파일은 gh 를 직접 부르지 않는다.
@@ -48,7 +51,7 @@ import {
   remoteBranchExists, isIgnored, isIgnoredWithBlock, hasIgnoreBlock,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
-  mirrorEvidence, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
+  mirrorEvidence, mainCheckout, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
   getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
 } from './issue-common.mjs';
@@ -63,6 +66,10 @@ import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
+import {
+  approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readEnvironment, readProjectHooks,
+  setupEnvironment, teardownEnvironment,
+} from './worktree-environment.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
@@ -70,6 +77,7 @@ import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
+import { redact } from './issue-redact.mjs';
 
 export { affectedPaths };
 
@@ -84,6 +92,7 @@ function usage(exitCode = 1) {
   node issue-start.mjs branch-push
   node issue-start.mjs sync-base [--base <branch>]
   node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>]
 
 fetch:
   이슈 본문·코멘트·라벨을 .issue/<번호>/issue.json / issue.md 로 저장하고
@@ -100,6 +109,14 @@ worktree options:
   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
   --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
   --dry-run        실행 계획과 재조정 분류만 출력
+
+environment options (워크트리 안에서 실행):
+  (없음)                  승인된 cache 복사와 hook 을 실행하고 끝날 때까지 기다린다. 실패하면 ENVIRONMENT_HOLD · exit 9
+  --check                 before 증거를 수집해도 되는지 확인한다. 막히면 BEFORE_GATE=<코드> · exit 9
+  --approve-hook <h>      .config/wt.toml 의 지원 hook(pre-start) 을 지금 명령 그대로 SAMSARA 승인 기록에 올린다
+  --timeout <초>          --approve-hook 과 함께. hook 시간 제한 (기본 600)
+  --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules)
+  --teardown              이 이슈의 환경 준비가 만든 cache 복사본과 포트 기록만 되돌린다
 
 base options:
   --set <branch>      이 저장소의 기준 브랜치를 저장소 설정에 고정
@@ -413,11 +430,11 @@ function cmdWorktree(number, root, opts) {
 
   // 재조정부터 결과 기록까지 이슈 lock 안에서 한다. 남은 running 기록은 lock 을 쥔 프로세스가 죽은 뒤의 것이다.
   // 설정 쓰기(shared-settings lock)는 planWorktree·ensureIgnoreBlock 에서 끝났으므로 이 안에서 하지 않는다.
-  withLocks([{ scope: 'issue', id: number }], () => {
+  return withLocks([{ scope: 'issue', id: number }], () => {
     const resumed = reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: true, branch, wtPath, dismiss: opts.dismiss });
     // lock 을 기다리는 동안 같은 이슈의 다른 요청이 워크트리를 만들었을 수 있다. lock 밖에서 세운 계획을 쓰지 않는다.
     const current = provider.planCreate({ repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath });
-    createWorktree(root, number, opts, {
+    return createWorktree(root, number, opts, {
       provider, selection, plan: current, remote, base, branch, wtPath, pathTaken, resumed,
     });
   }, { cwd: root, operation: 'issue-start worktree', timeoutMs: GIT_ADMIN_TIMEOUT_MS });
@@ -572,6 +589,7 @@ function createWorktree(root, number, opts, {
   console.log(`WORKTREE_PATH=${finalPath}`);
   console.log(`WORKTREE_DISPLAY=${worktreeDisplayPath(root, finalPath)}`);
   console.log(`BRANCH=${branch}`);
+  return finalPath;
 }
 
 /**
@@ -654,6 +672,91 @@ function isWithin(child, parent) {
   return rel === '' || !(rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel));
 }
 
+/* ------------------------------------------------------------ environment */
+
+const ENVIRONMENT_HOLD_EXIT = 9;
+
+/**
+ * 승인된 환경 준비를 실행하고 결과를 출력한다. 실패하면 ENVIRONMENT_HOLD=<코드> · exit 9 로 멈춘다.
+ * 이 상태로는 before 증거(capture.mjs)와 무확인 커밋(guard)이 막힌다.
+ */
+async function runEnvironmentSetup(worktree, number) {
+  const settings = environmentSettings(worktree);
+  const source = mainCheckout(worktree) ?? worktree;
+  const record = await setupEnvironment({ worktree, issue: number, source, settings });
+  for (const entry of record.cache) {
+    console.log(`CACHE=${entry.path} ${entry.outcome}${entry.reason ? ` (${entry.reason})` : ''}`
+      + `${entry.outcome === 'copied' ? ` files=${entry.files} bytes=${entry.bytes}` : ''}`);
+  }
+  for (const hook of record.hooks) {
+    console.log(`HOOK=${hookLabel(hook)} ${hook.outcome}${hook.reason ? ` (${hook.reason})` : ''}${hook.log ? ` log=${hook.log}` : ''}`);
+  }
+  if (record.resources.port) console.log(`ENVIRONMENT_PORT=${record.resources.port}`);
+  if (record.status !== 'completed') {
+    console.error(`✗ 환경 준비가 실패했습니다(${record.errorCode}). before 증거 수집과 구현을 시작하지 않습니다.`);
+    if (record.errorCode === 'HOOK_NOT_APPROVED') {
+      console.error(`  hook 을 확인한 뒤 승인하려면: issue-start.mjs environment ${number} --approve-hook <종류[:이름]>`);
+    }
+    console.log(`ENVIRONMENT_HOLD=${record.errorCode}`);
+    process.exit(ENVIRONMENT_HOLD_EXIT);
+  }
+  console.log('ENVIRONMENT=completed');
+}
+
+/** worktree 직후 자동 준비. git.worktrunk.autoSetup 이 꺼져 있으면(기본) 아무것도 하지 않는다. */
+async function autoSetupEnvironment(worktree, number) {
+  if (!worktree || !environmentSettings(worktree).autoSetup) return;
+  await runEnvironmentSetup(worktree, number);
+}
+
+async function cmdEnvironment(number, root, opts) {
+  const actions = [
+    ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--teardown', opts.teardown], ['--check', opts.check],
+  ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
+  if (actions.length > 1) fail(`environment 옵션이 충돌합니다: ${actions.join(', ')} — 한 번에 하나만 씁니다.`);
+  if (opts.timeout !== undefined && opts.approveHook === undefined) fail('environment 옵션이 충돌합니다: --timeout 은 --approve-hook 과 함께만 씁니다.');
+  for (const [flag, value] of [['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--timeout', opts.timeout]]) {
+    if (value !== undefined && (value === '' || value.startsWith('-'))) fail(`environment 옵션 ${flag} 에 값이 없습니다.`);
+  }
+  // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
+  if ((opts.approveHook || !(opts.approveCache || opts.teardown || opts.check)) && !isLinkedWorktree(root)) {
+    fail('environment 의 준비 실행과 --approve-hook 은 이슈 워크트리 안에서만 한다. 주 체크아웃에서는 --approve-cache·--check 만 쓴다.');
+  }
+  if (opts.approveHook) {
+    const { hooks } = readProjectHooks(root);
+    const hook = hooks.find((h) => hookLabel(h) === opts.approveHook);
+    if (!hook) fail(`${path.join(root, '.config', 'wt.toml')} 에 실행할 수 있는 hook ${opts.approveHook} 이 없다 (있는 것: ${hooks.map(hookLabel).join(', ') || '없음'})`);
+    const timeoutMs = opts.timeout === undefined ? undefined : Number(opts.timeout) * 1000;
+    const record = approveHook(root, hook, { timeoutMs });
+    console.log(`  승인: ${hookLabel(hook)} → ${redact(hook.command)}`);
+    console.log(`APPROVED_HOOK=${hookLabel(hook)} sha256=${record.commandSha256} timeoutMs=${record.timeoutMs}`);
+    return null;
+  }
+  if (opts.approveCache) {
+    const record = approveCache(root, opts.approveCache);
+    console.log(`APPROVED_CACHE=${record.path}`);
+    return null;
+  }
+  if (opts.teardown) {
+    const record = teardownEnvironment({ worktree: root, issue: number });
+    console.log(`ENVIRONMENT=${record?.status ?? 'none'}`);
+    for (const removed of record?.removed ?? []) console.log(`REMOVED=${removed}`);
+    return null;
+  }
+  if (opts.check) {
+    const gate = beforeEvidenceGate({ worktree: root, issue: number });
+    console.log(`BEFORE_GATE=${gate.ok ? 'ok' : gate.code}`);
+    if (!gate.ok) {
+      console.error(`✗ before 증거를 아직 수집할 수 없습니다: ${redact(gate.detail)}`);
+      process.exit(ENVIRONMENT_HOLD_EXIT);
+    }
+    return null;
+  }
+  return runEnvironmentSetup(root, number);
+}
+
+const exitOnError = (promise) => promise?.catch((error) => fail(error.message));
+
 /* ------------------------------------------------------------------ guard */
 
 /**
@@ -694,9 +797,25 @@ function cmdGuard(root, opts) {
   if (opts.message !== undefined) checks.noClosingKeyword = closingKeywords.length === 0;
   const attribution = opts.message === undefined ? [] : findAttribution(opts.message);
   if (opts.message !== undefined) checks.noAttribution = attribution.length === 0;
+  // 환경 준비를 쓰는 워크트리에서만 확인한다. 기능을 끈 저장소의 guard 출력은 그대로다.
+  // 기록·설정을 읽지 못하면 capture.mjs 와 같이 SETUP_UNKNOWN 으로 막고 사유를 남긴다.
+  let gate = null;
+  if (issue) {
+    try {
+      if (readEnvironment(root, issue) || environmentSettings(root).autoSetup) gate = beforeEvidenceGate({ worktree: root, issue });
+    } catch (error) {
+      gate = { ok: false, code: 'SETUP_UNKNOWN', detail: error.message };
+    }
+  }
+  if (gate) checks.environmentReady = gate.ok;
   const ok = Object.values(checks).every(Boolean);
 
   const reasons = [];
+  if (gate && !gate.ok) {
+    reasons.push(gate.code === 'SETUP_UNKNOWN'
+      ? `환경 준비 상태를 확인할 수 없습니다(SETUP_UNKNOWN: ${redact(gate.detail)}) — environment.json 을 확인하세요.`
+      : `환경 준비가 끝나지 않았습니다(${gate.code}) — 구현 커밋 전에 환경 준비를 마치세요.`);
+  }
   if (closingKeywords.length) {
     reasons.push(`커밋 메시지에 자동 종료 문구가 있습니다(${closingKeywords.join(', ')}) — 지우고 다시 검사하세요. 이슈는 issue-merge 가 닫습니다.`);
   }
@@ -901,7 +1020,7 @@ function cmdMigrate(root, opts) {
 /* ------------------------------------------------------------------- main */
 
 const NEEDS_NUMBER = new Set([
-  'fetch', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check',
+  'fetch', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check', 'environment',
 ]);
 const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'branch-push', 'migrate', 'sync-base', 'status', 'base']);
 
@@ -957,6 +1076,11 @@ function main() {
     else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];
     else if (arg === '--message') opts.message = argv[++i] ?? '';
     else if (arg === '--scanner') opts.scanner = argv[++i];
+    else if (arg === '--check') opts.check = true;
+    else if (arg === '--teardown') opts.teardown = true;
+    else if (arg === '--approve-hook') opts.approveHook = argv[++i] ?? '';
+    else if (arg === '--approve-cache') opts.approveCache = argv[++i] ?? '';
+    else if (arg === '--timeout') opts.timeout = argv[++i] ?? '';
     else if (arg.startsWith('-')) {
       console.error(`✗ 알 수 없는 옵션: ${arg}`);
       usage();
@@ -987,12 +1111,14 @@ function main() {
       break;
     }
     case 'worktree': {
-      cmdWorktree(number, root, opts);
+      const worktree = cmdWorktree(number, root, opts);
       if (!opts.noStatus && !opts.dryRun) {
         setTrackerStatus(createTracker(root, { repo: opts.repo }), number, 'in-process', { quiet: true });
       }
+      if (!opts.dryRun) exitOnError(autoSetupEnvironment(worktree, number));
       break;
     }
+    case 'environment': exitOnError(cmdEnvironment(number, root, opts)); break;
     case 'guard': cmdGuard(root, { ...opts, issue: number }); break;
     case 'commit-check':
       runCommitCheckCli({

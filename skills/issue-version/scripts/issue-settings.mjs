@@ -157,6 +157,10 @@ export const SETTINGS_SCHEMA = {
   cli: open,
   git: {
     provider: oneOf(['native', 'worktrunk', 'auto'], { fallback: 'native' }),
+    worktrunk: {
+      hooksEnabled: new Field('boolean', { fallback: false, policy: { safe: false } }),
+      autoSetup: new Field('boolean', { fallback: false, policy: { safe: false } }),
+    },
     defaultBaseBranch: text,
     baseBranch: text,
     decidedAt: text,

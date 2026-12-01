@@ -26,7 +26,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Considered Alternatives**: ① 워크트리 실행만 위임 ② 경로·hook·merge 까지 위임 ③ 도입하지 않음.
 - **Decision**: ① 실행(생성·제거·조회)만 위임한다. 경로 결정, dry-run 계획, postcondition 검증, merge 는 SAMSARA 에 남긴다. 호출 시 `--no-hooks`, `--foreground`, `--format json` 을 기본으로 준다.
 - **Rationale**: 설계 14.10. `wt merge` 는 로컬 merge 라서 SAMSARA 의 PR 기반 merge 거버넌스와 맞지 않는다.
-- **Trade-offs**: Worktrunk 의 경로 템플릿과 hook 을 쓰지 못한다(승인된 setup 은 #211 에서 따로 연다).
+- **Trade-offs**: Worktrunk 의 경로 템플릿과 hook 을 쓰지 못한다. 승인된 setup 은 #211 이 SAMSARA 쪽에서 연다(ADR-011). Worktrunk 호출의 `--no-hooks` 는 그대로다.
 - **Risks**: R-22, R-23, R-24.
 - **Compatibility Impact**: 선택 기능이라 기본 사용자에게는 없음.
 - **Validation Method**: #207 에서 실제 CLI 로 capability 를 판정한다. #210 Provider 계약 테스트를 native·worktrunk 양쪽에서 같은 기대값으로 돌린다.
@@ -200,12 +200,13 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: 워크트리 생성 시 환경 setup 을 누가 승인할지.
 - **Considered Alternatives**: ① Worktrunk 승인 모델에 맡김 ② SAMSARA 가 `--no-hooks` 로 끄고 승인된 setup 만 실행 ③ hook 금지.
 - **Decision**: ②. SAMSARA 는 `--yes` 를 자동으로 붙이지 않는다.
-- **Rationale**: before 증거는 setup 전의 pure 상태여야 한다(issue-start hard-rule). Worktrunk `post-start` 는 백그라운드라 before 캡처와 경쟁한다.
-- **Trade-offs**: Worktrunk 사용자의 기존 hook 이 SAMSARA 워크트리에서 돌지 않는다.
+- **Rationale**: before 증거는 pure 상태여야 한다(issue-start hard-rule). Worktrunk `post-start` 는 백그라운드라 before 캡처와 경쟁한다.
+- **#211 확정**: 실행 순서는 설계 15.4 를 따른다. 워크트리 생성 → `.issue/<n>/` 복사 → 승인된 setup → 완료 확인(hook 프로세스 그룹이 빔) → 소스 트리 무결성 → before 증거. pure 는 "추적 소스 트리가 기준 커밋과 같다" 로 정의한다. 무시 대상(cache, `.issue/`)은 판정에 들지 않고, setup 이 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED` 로 멈춘다. 그래서 setup 은 before 보다 먼저 끝나야 한다. 처음 Rationale 의 "setup 전" 은 이 정의로 대체한다. hook 은 Worktrunk 가 아니라 SAMSARA 가 실행하고, 승인은 `<git-common-dir>/samsara/environment-approvals.json` 의 hook 종류·이름·명령 sha256 이 모두 같을 때만 인정한다. Worktrunk 승인(`approvals.toml`, `--yes`)은 보지 않는다. 지원 hook 은 실측한 `pre-start` 뿐이고 나머지는 보고만 한다. 설정은 `git.worktrunk.hooksEnabled`·`git.worktrunk.autoSetup`(정책 키, 기본 false). 실패는 `ENVIRONMENT_HOLD=<코드>` · exit 9, before 캡처는 `BEFORE_BLOCKED=<코드>` · exit 9, guard 는 `checks.environmentReady=false` 로 막는다. 기능이 꺼져 있으면 출력 키·exit code 는 그대로다. 신뢰 경계는 [15](15-environment-trust-boundary.md).
+- **Trade-offs**: Worktrunk 사용자의 기존 hook 이 SAMSARA 워크트리에서 돌지 않는다. 켜려면 SAMSARA 승인을 따로 받아야 한다. `post-start` 등 실측하지 않은 hook 은 실행하지 않는다.
 - **Risks**: R-24.
-- **Compatibility Impact**: 없음(현재 hook 없음).
-- **Validation Method**: `.config/wt.toml` 에 hook 을 둔 저장소에서 SAMSARA 워크트리를 만들면 hook 이 실행되지 않는지 본다.
-- **Status**: proposed (#211 에서 확정).
+- **Compatibility Impact**: 기본값에서는 없음. 켠 저장소에서는 `worktree` 에 exit 9 와 `CACHE=`·`HOOK=`·`ENVIRONMENT=`·`ENVIRONMENT_PORT=`·`ENVIRONMENT_HOLD=` 키가, `capture.mjs` 에 exit 9 와 `BEFORE_BLOCKED=` 가, `guard` 에 `checks.environmentReady` 가 생긴다. 새 하위 명령 `environment` 가 생긴다.
+- **Validation Method**: `.config/wt.toml` 에 hook 을 둔 저장소에서 SAMSARA 워크트리를 만들면 hook 이 실행되지 않는지 본다(실제 wt 는 `#211 [real]`, 이 기계에는 wt 가 없어 not-run). `worktree-environment.test.mjs`(T14·T15·T48·T49), `issue-start-worktree.test.mjs` `#211`(기본값 불변, T63).
+- **Status**: accepted (#211).
 
 ## ADR-012 Single Source of Truth for Issue Dependency
 
