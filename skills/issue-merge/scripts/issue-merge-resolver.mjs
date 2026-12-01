@@ -244,12 +244,13 @@ export function cmdResolver(args) {
       const worktree = path.resolve(args.worktree);
       const out = path.resolve(args.out);
       const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
+      const instructions = resolverInstructions();
       const command = buildCommand(runner, step, {
-        worktree, out, prompt: readFileSync(args['prompt-file'], 'utf8'), instructions: resolverInstructions(),
+        worktree, out, prompt: readFileSync(args['prompt-file'], 'utf8'), instructions,
         gitDir: gitDir.code === 0 ? gitDir.out : null,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
-      const shown = command.args.map((a) => (a === command.input || a.length > 200 ? '<지침>' : a));
+      const shown = command.args.map((a) => (a === instructions ? '<지침>' : a));
       const summary = { runner, ...step, worktree, out, command: [command.cmd, ...shown] };
       if (args.dryRun) print({ dryRun: true, ...summary });
       // resolver 는 커밋하지 않고 merge 상태도 지우지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니

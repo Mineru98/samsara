@@ -251,6 +251,21 @@ test('링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 �
   assert.equal(realpathSync(json.command[i + 1]), realpathSync(path.join(repo, '.git')));
 });
 
+test('요약은 지침만 가리고 200자 넘는 경로는 그대로 보여준다', () => {
+  const e = env();
+  const wt = path.join(e.tmp, 'w'.repeat(210));
+  mkdirSync(wt);
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const run = (runner) => resolver(e, 'run', '--runner', runner, '--step', '1', '--worktree', wt,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'), '--dry-run').json.command;
+  const codex = run('codex');
+  assert.equal(codex[codex.indexOf('-C') + 1], wt);
+  assert.ok(!codex.includes('<지침>'), JSON.stringify(codex));
+  const claude = run('claude');
+  assert.deepEqual(claude.slice(-2), ['--append-system-prompt', '<지침>']);
+  assert.equal(claude.filter((a) => a === '<지침>').length, 1);
+});
+
 test('워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다', () => {
   const e = env();
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
