@@ -1,7 +1,7 @@
 ## D57 TMPDIR 조상에 node_modules/ajv (regression 04)
 ℹ fail 0
 ℹ pass 1
-✔ start and merge guards validate inside a plugin cache copy without ajv (158.014526ms)
+✔ start and merge guards validate inside a plugin cache copy without ajv (144.478525ms)
 exit=0
 ## D58-a ontology.test.mjs 단독 뒤 TMPDIR 잔여 (perf 07)
 exit=0
@@ -22,7 +22,7 @@ leaked=0 (4.0K)
 ℹ tests 4
 exit=0
 ## D61 설치본(source ./ = 추적 파일 전체)에 들어가는 개발 산출물
-tracked .issue files=968
+tracked .issue files=973
 tracked .issue size=8.4M
 tracked assets size=15M
 tracked total size=28M

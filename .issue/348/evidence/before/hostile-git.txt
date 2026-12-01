@@ -1,0 +1,18 @@
+## 전역 설정
+user.name=hostile
+user.email=hostile@example.com
+commit.gpgsign=true
+gpg.program=/bin/false
+core.hookspath=<scratch>/home/hooks
+✖ 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다 (17.446342ms)
+✖ --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다 (16.518827ms)
+✖ --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다 (18.644479ms)
+✖ failing tests:
+ℹ fail 4
+ℹ pass 0
+ℹ tests 4
+✖ resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다 (22.397255ms)
+  AssertionError [ERR_ASSERTION]: git -c user.name=t -c user.email=t@t commit -qm base: hostile pre-commit hook
+  AssertionError [ERR_ASSERTION]: git -c user.name=t -c user.email=t@t commit -qm base: hostile pre-commit hook
+  AssertionError [ERR_ASSERTION]: git -c user.name=t -c user.email=t@t commit -qm base: hostile pre-commit hook
+exit=1 leaked=3
