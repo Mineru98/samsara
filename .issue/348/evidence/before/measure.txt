@@ -1,0 +1,55 @@
+## D57 TMPDIR 조상에 node_modules/ajv (regression 04)
+✖ failing tests:
+ℹ fail 1
+ℹ pass 0
+✖ start and merge guards validate inside a plugin cache copy without ajv (20.558389ms)
+exit=1
+## D58-a ontology.test.mjs 단독 뒤 TMPDIR 잔여 (perf 07)
+exit=0
+leaked=21
+      8 evidence-repo
+      2 issue-ontology
+      2 samsara-plugin-cache
+      9 user-repo
+## D58-b verify-distribution 뒤 TMPDIR 잔여 (perf 06)
+exit=0
+leaked=21
+      8 evidence-repo
+      2 issue-ontology
+      2 samsara-plugin-cache
+      9 user-repo
+## D58-c·D59 전체 묶음 (TMPDIR 격리, git identity 없는 빈 HOME) (perf 08)
+exit=1
+ℹ tests 895
+ℹ pass 880
+ℹ fail 4
+ℹ skipped 11
+✖ 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다 (220.693802ms)
+✖ --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다 (199.983082ms)
+✖ --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다 (234.583396ms)
+✖ failing tests:
+✖ resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다 (244.575323ms)
+leaked=66 (18M)
+      8 evidence-repo
+      8 fake-gh
+     22 issue-merge-resolver
+      2 issue-ontology
+      9 issue-version-origin
+      2 samsara-plugin-cache
+      9 user-repo
+      6 watch-tab
+## D59 issue-merge-resolve.test.mjs 단독, 빈 HOME
+✖ 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다 (179.774961ms)
+✖ --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다 (146.135136ms)
+✖ --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다 (154.605639ms)
+✖ failing tests:
+ℹ fail 4
+ℹ pass 0
+ℹ tests 4
+✖ resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다 (166.533251ms)
+exit=1
+## D61 설치본(source ./ = 추적 파일 전체)에 들어가는 개발 산출물
+tracked .issue files=968
+tracked .issue size=8.4M
+tracked assets size=15M
+tracked total size=28M
