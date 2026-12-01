@@ -1,0 +1,23 @@
+## provider.remove on issue-start worktree (.issue/ ignored copy), wt v0.83.0 real
+{"provider":"native","blockers":[],"worktreeRemoved":true,"verified":true,"errorCode":null,"branchLeft":true}
+{"provider":"worktrunk","blockers":[],"worktreeRemoved":true,"verified":true,"errorCode":null,"branchLeft":true}
+
+## cleanup provider wiring (after)
+skills/issue-merge/scripts/issue-merge-guard.mjs:30:import { nativeGitProvider, providerFor, selectProvider } from './worktree-provider.mjs';
+skills/issue-merge/scripts/issue-merge-guard.mjs:456:  const plan = provider.planRemove({
+skills/issue-merge/scripts/issue-merge-guard.mjs:471:export function cleanupProvider(root) {
+skills/issue-merge/scripts/issue-merge-guard.mjs:472:  const selection = selectProvider({ mode: resolveSetting('git.provider', { root }).value, operation: 'remove' });
+skills/issue-merge/scripts/issue-merge-guard.mjs:479:  const { selection, provider } = cleanupProvider(root);
+skills/issue-merge/scripts/issue-merge.mjs:45:  cleanupPlan, cleanupProvider, cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr,
+skills/issue-merge/scripts/issue-merge.mjs:975:  const { selection, provider } = cleanupProvider(root);
+skills/issue-merge/scripts/issue-merge.mjs:1056:  const removal = provider.remove({ ...plan, preserveBranch: true }, { force });
+
+## #256 cleanup tests (SAMSARA_TEST_WT=wt v0.83.0 real)
+✔ 실제 제거 경로에서 브랜치·HEAD 불일치, 다른 이슈 소유, dirty 워크트리는 지우지 않고 로컬·원격 브랜치도 남긴다 (1005.702312ms)
+✔ dry-run 이 판정한 HEAD 를 --head 로 주면 그대로일 때만 지우고 브랜치 삭제 계약은 같다 (401.898536ms)
+✔ #212 lease: 원격 head 를 읽은 뒤 누가 push 하면 원격을 지우지 않고 remoteBranchReason 에 사유를 남긴다 (316.313912ms)
+✔ native·worktrunk Provider 는 issue-start 워크트리(.issue 사본 포함)에서 같은 cleanup 결과와 exit code 를 낸다 (4550.37743ms)
+✔ Worktrunk Provider 는 승인한 미커밋 변경을 --force 로 지우지 않고, 쓸 수 없으면 아무것도 지우지 않는다 (523.039016ms)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0

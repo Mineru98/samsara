@@ -71,12 +71,13 @@ import {
   setupEnvironment, teardownEnvironment,
 } from './worktree-environment.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
-import { withLocks } from './issue-lock.mjs';
+import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
 import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
+import { redact } from './issue-redact.mjs';
 
 export { affectedPaths };
 
@@ -431,10 +432,12 @@ function cmdWorktree(number, root, opts) {
   // 설정 쓰기(shared-settings lock)는 planWorktree·ensureIgnoreBlock 에서 끝났으므로 이 안에서 하지 않는다.
   return withLocks([{ scope: 'issue', id: number }], () => {
     const resumed = reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: true, branch, wtPath, dismiss: opts.dismiss });
+    // lock 을 기다리는 동안 같은 이슈의 다른 요청이 워크트리를 만들었을 수 있다. lock 밖에서 세운 계획을 쓰지 않는다.
+    const current = provider.planCreate({ repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath });
     return createWorktree(root, number, opts, {
-      provider, selection, plan, remote, base, branch, wtPath, pathTaken, resumed,
+      provider, selection, plan: current, remote, base, branch, wtPath, pathTaken, resumed,
     });
-  }, { cwd: root, operation: 'issue-start worktree' });
+  }, { cwd: root, operation: 'issue-start worktree', timeoutMs: GIT_ADMIN_TIMEOUT_MS });
 }
 
 /**
@@ -725,7 +728,7 @@ async function cmdEnvironment(number, root, opts) {
     if (!hook) fail(`${path.join(root, '.config', 'wt.toml')} 에 실행할 수 있는 hook ${opts.approveHook} 이 없다 (있는 것: ${hooks.map(hookLabel).join(', ') || '없음'})`);
     const timeoutMs = opts.timeout === undefined ? undefined : Number(opts.timeout) * 1000;
     const record = approveHook(root, hook, { timeoutMs });
-    console.log(`  승인: ${hookLabel(hook)} → ${hook.command}`);
+    console.log(`  승인: ${hookLabel(hook)} → ${redact(hook.command)}`);
     console.log(`APPROVED_HOOK=${hookLabel(hook)} sha256=${record.commandSha256} timeoutMs=${record.timeoutMs}`);
     return null;
   }
@@ -744,7 +747,7 @@ async function cmdEnvironment(number, root, opts) {
     const gate = beforeEvidenceGate({ worktree: root, issue: number });
     console.log(`BEFORE_GATE=${gate.ok ? 'ok' : gate.code}`);
     if (!gate.ok) {
-      console.error(`✗ before 증거를 아직 수집할 수 없습니다: ${gate.detail}`);
+      console.error(`✗ before 증거를 아직 수집할 수 없습니다: ${redact(gate.detail)}`);
       process.exit(ENVIRONMENT_HOLD_EXIT);
     }
     return null;
@@ -752,10 +755,7 @@ async function cmdEnvironment(number, root, opts) {
   return runEnvironmentSetup(root, number);
 }
 
-const exitOnError = (promise) => promise?.catch((error) => {
-  console.error(`✗ ${error.message}`);
-  process.exit(1);
-});
+const exitOnError = (promise) => promise?.catch((error) => fail(error.message));
 
 /* ------------------------------------------------------------------ guard */
 
@@ -813,7 +813,7 @@ function cmdGuard(root, opts) {
   const reasons = [];
   if (gate && !gate.ok) {
     reasons.push(gate.code === 'SETUP_UNKNOWN'
-      ? `환경 준비 상태를 확인할 수 없습니다(SETUP_UNKNOWN: ${gate.detail}) — environment.json 을 확인하세요.`
+      ? `환경 준비 상태를 확인할 수 없습니다(SETUP_UNKNOWN: ${redact(gate.detail)}) — environment.json 을 확인하세요.`
       : `환경 준비가 끝나지 않았습니다(${gate.code}) — 구현 커밋 전에 환경 준비를 마치세요.`);
   }
   if (closingKeywords.length) {

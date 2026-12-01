@@ -162,14 +162,20 @@ test('승인 기록은 저장소 트리 밖(git common dir)에 있어 워크트�
 
 test('T14 hook 이 실패하면 HOOK_FAILED 로 남고 before 증거·구현 진입이 막힌다. 로그는 secret 을 가린다', async (t) => {
   const fakeToken = `ghp_${'a'.repeat(36)}`;
-  const f = fixture(t, { hooks: `pre-start = "echo token=$MY_API_TOKEN ${fakeToken}; exit 3"\n` });
+  const bearer = 'example-bearer-0123456789';
+  const credentials = 'example-user:example-password';
+  const f = fixture(t, {
+    hooks: `pre-start = "echo token=$MY_API_TOKEN ${fakeToken}; echo Bearer ${bearer}; echo https://${credentials}@example.invalid; exit 3"\n`,
+  });
   approve(f);
   const record = await f.setup(ON, { env: { ...process.env, MY_API_TOKEN: 'super-secret-value-123' } });
   assert.equal(record.status, 'failed');
   assert.equal(record.errorCode, 'HOOK_FAILED');
   assert.deepEqual(record.hooks.map((h) => [h.outcome, h.reason, h.exitCode]), [['failed', 'exit-code', 3]]);
   const log = readFileSync(path.join(f.worktree, record.hooks[0].log), 'utf8');
-  assert.equal(log.includes('super-secret-value-123') || log.includes(fakeToken), false);
+  for (const secret of ['super-secret-value-123', fakeToken, bearer, credentials]) {
+    assert.ok(!log.includes(secret), `hook log exposes ${secret}`);
+  }
   assert.match(log, /\[REDACTED\]/);
   assert.equal(env.beforeEvidenceGate({ worktree: f.worktree, issue: 7 }).code, 'HOOK_FAILED');
 });

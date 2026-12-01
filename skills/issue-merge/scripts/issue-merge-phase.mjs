@@ -603,10 +603,13 @@ const phaseCloseCleanup = (request) => {
   };
   // `cleanup --dry-run` judged this worktree at this HEAD safe and merge.autoProceed is on: remove without asking.
   // cleanup may also delete the remote work branch under a lease, so the unapproved effect is a remote one.
+  // The argv carries the judged HEAD so cleanup itself refuses a worktree that moved after the verdict.
   const autoCleanup = data.autoProceed === true
     && cleanupVerdictMatches(data.cleanupAuto, authority, data.worktreeRemoved === true);
   const cleanupEffect = autoCleanup
-    ? effect('closed-issue-worktree-cleanup', 'remote-idempotent', null, effectRequest)
+    ? effect('closed-issue-worktree-cleanup', 'remote-idempotent', null, {
+      argv: [...effectRequest.argv, '--head', data.cleanupAuto.headSha],
+    })
     : approvalEffect({
       effectRequest,
       immutableState: {

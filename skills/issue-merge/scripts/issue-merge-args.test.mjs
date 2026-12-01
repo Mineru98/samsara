@@ -28,7 +28,7 @@ function setup() {
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
-  "pr view") h=$(git rev-parse HEAD); echo "{\\"headRefName\\":\\"fix/151-x\\",\\"baseRefName\\":\\"main\\",\\"headRefOid\\":\\"$h\\",\\"baseRefOid\\":\\"$h\\",\\"title\\":\\"PR\\",\\"body\\":\\"\\",\\"commits\\":[]}";;
+  "pr view") h=$(git rev-parse HEAD); echo "{\\"state\\":\\"OPEN\\",\\"headRefName\\":\\"fix/151-x\\",\\"baseRefName\\":\\"main\\",\\"headRefOid\\":\\"$h\\",\\"baseRefOid\\":\\"$h\\",\\"title\\":\\"PR\\",\\"body\\":\\"\\",\\"commits\\":[]}";;
   "pr checks") echo '[{"name":"ci","bucket":"pass"}]';;
 esac
 exit 0
@@ -36,8 +36,15 @@ exit 0
   chmodSync(path.join(bin, 'gh'), 0o755);
 
   sh(repo, 'git', 'init', '-q', '-b', 'main');
+  // #213: merge 는 head 에 실린 review.json 이 그 head 의 코드에 유효해야 한다.
+  writeFileSync(path.join(repo, 'a.txt'), 'code\n');
+  sh(repo, 'git', 'add', 'a.txt');
+  sh(repo, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'code');
+  const reviewedSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   mkdirSync(path.join(repo, '.issue/151/evidence'), { recursive: true });
   writeFileSync(path.join(repo, '.issue/151/evidence/comment.md'), 'report\n');
+  writeFileSync(path.join(repo, '.issue/151/evidence/review.json'),
+    JSON.stringify({ schemaVersion: 1, issue: 151, mode: 'delegate', status: 'reviewed', reviewedSha, findings: [] }));
   sh(repo, 'git', 'add', '-f', '.issue');
   sh(repo, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
 

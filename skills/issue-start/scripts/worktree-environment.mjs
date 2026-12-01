@@ -23,6 +23,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { git, listWorktrees, resolveSetting, WORKSPACE_DIR } from './issue-common.mjs';
 import { repoIdentity, withLocks } from './issue-lock.mjs';
+import { redact } from './issue-redact.mjs';
 
 export const ENVIRONMENT_VERSION = 1;
 
@@ -187,7 +188,7 @@ export function redactSecrets(text, env = process.env) {
     .sort((a, b) => b.length - a.length);
   for (const value of values) out = out.split(value).join('[REDACTED]');
   for (const re of SECRET_PATTERNS) out = out.replace(re, '[REDACTED]');
-  return out;
+  return redact(out);
 }
 
 const groupAlive = (pgid) => {
@@ -501,7 +502,7 @@ export async function setupEnvironment({ worktree, issue, source, settings, env 
   try {
     return await prepare();
   } catch (error) {
-    return finish('SETUP_ERROR', { errorSummary: error.message });
+    return finish('SETUP_ERROR', { errorSummary: redactSecrets(error.message, env) });
   }
 
   async function prepare() {

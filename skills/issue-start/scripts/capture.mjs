@@ -40,6 +40,7 @@ import { mkdirSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { beforeEvidenceGate, beforeEvidenceIssue } from './worktree-environment.mjs';
+import { redact } from './issue-redact.mjs';
 
 /**
  * --box 는 여러 번 올 수 있고 --box-label 은 바로 앞 --box 에 붙는다.
@@ -86,7 +87,7 @@ if (beforeTarget) {
     gate = { ok: false, code: 'SETUP_UNKNOWN', detail: error.message };
   }
   if (!gate.ok) {
-    console.error(`ERROR: before 증거를 아직 찍을 수 없습니다(${gate.code}): ${gate.detail}`);
+    console.error(`ERROR: before 증거를 아직 찍을 수 없습니다(${gate.code}): ${redact(gate.detail)}`);
     console.log(`BEFORE_BLOCKED=${gate.code}`);
     process.exit(9);
   }

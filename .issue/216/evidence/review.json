@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "issue": 216,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "649a4e719ed63a72791555b60b090b3f6192a2b9",
+  "reviewedSha": "c51939e79611787a1e8b3511e32ed495b4f17fda",
+  "coverage": {
+    "total_files": 15,
+    "reviewed_files": 8,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 의 빌드 사본. c51939e 에서 원본과 바이트 동일(cmp 확인), 원본 리뷰로 갈음"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 의 빌드 사본. c51939e 에서 원본과 바이트 동일(cmp 확인)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 의 빌드 사본. c51939e 에서 원본과 바이트 동일(cmp 확인)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 의 빌드 사본. c51939e 에서 원본과 바이트 동일(cmp 확인)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "capability bundle 빌드 생성물(한 줄 해시 갱신)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "capability bundle 빌드 생성물(한 줄 해시 갱신)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "capability bundle 빌드 생성물(한 줄 해시 갱신)"
+      }
+    ]
+  },
+  "findings": []
+}

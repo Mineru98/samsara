@@ -657,6 +657,20 @@ for (const [kind, setup] of WORKTRUNK_KINDS) {
     assert.deepEqual(contractTranscript(t, setup(t).make()), CONTRACT);
   });
 
+  test(`[${kind}] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다`, { skip: kind === 'worktrunk(real)' && NEEDS_WT }, (t) => {
+    const p = setup(t).make();
+    const f = fixture(t);
+    assert.equal(provider.create(f.plan()).status, 'ok');
+    writeFileSync(path.join(f.repo, '.git', 'info', 'exclude'), '.issue/\n');
+    mkdirSync(path.join(f.wtPath, '.issue/7'), { recursive: true });
+    writeFileSync(path.join(f.wtPath, '.issue/7/plan.md'), 'plan\n');
+    assert.deepEqual(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath }).blockers, ['ISSUE_DATA'], '요청이 없으면 막는다');
+    const removed = p.remove(p.planRemove({ repositoryRoot: f.repo, worktreePath: f.wtPath, discardIssueData: true }));
+    assert.deepEqual([removed.status, removed.worktreeRemoved, removed.verified], ['ok', true, true]);
+    assert.equal(existsSync(f.wtPath), false);
+    assert.notEqual(f.g('branch', '--list', BRANCH), '', '브랜치는 남는다');
+  });
+
   test(`T65 [${kind}] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다`, { skip: kind === 'worktrunk(real)' && NEEDS_WT }, (t) => {
     const p = setup(t).make();
     const f = fixture(t);

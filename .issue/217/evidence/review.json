@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "issue": 217,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "649a4e719ed63a72791555b60b090b3f6192a2b9",
+  "reviewedSha": "e8ad966987a9c0d439cbc3ca2f156e029b9d788f",
+  "coverage": {
+    "total_files": 18,
+    "reviewed_files": 7,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (e8ad966 에서 cmp 재확인, build-shared-modules --check 56 copies match). 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (e8ad966 에서 cmp 재확인, build-shared-modules --check 56 copies match). 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (e8ad966 에서 cmp 재확인, build-shared-modules --check 56 copies match). 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (e8ad966 에서 cmp 재확인, build-shared-modules --check 56 copies match). 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (e8ad966 에서 cmp 재확인, build-shared-modules --check 56 copies match). 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (e8ad966 에서 cmp 재확인, build-shared-modules --check 56 copies match). 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 와 byte-identical (e8ad966 에서 cmp 재확인, build-shared-modules --check 56 copies match). 원본에서 리뷰"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. e8ad966 에서 다시 확인: node scripts/build-phase-capability-bundle.mjs --check 통과(closure 83/83, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. e8ad966 에서 다시 확인: node scripts/build-phase-capability-bundle.mjs --check 통과(closure 83/83, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. e8ad966 에서 다시 확인: node scripts/build-phase-capability-bundle.mjs --check 통과(closure 83/83, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-recovery.mjs",
+        "reason": "tools/shared/issue-recovery.mjs 와 byte-identical (cmp 확인, build-shared-modules --check 통과). 원본에서 리뷰"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/SKILL.md",
+      "start_line": 74,
+      "end_line": 75,
+      "category": "docs",
+      "severity": "low",
+      "content": "82cd59f 로 merge 사다리 표(231행)와 ALREADY_RUNNING 행(75행)에 '다시 열기 전 실패한 tab 을 닫는다' 가 들어가 이전 리뷰의 medium 지적(start-tab.sh 37행에서 exit 2·3 전에 agent 이름을 붙여 재실행이 ALREADY_RUNNING 으로 막힘)은 문서상 해소됐다. 남은 빈틈 두 가지: (1) 착수 tab 표의 NOT_STARTED 행(74행)은 '화면을 읽어 원인을 가린다' 만 있고 merge 표(231행)와 달리 재실행 전 `herdr tab close <tab_id>` 단계를 적지 않아, 오케스트레이터가 ALREADY_RUNNING 을 받은 뒤에야 75행 단서로 돌아가게 된다. (2) 75행은 ALREADY_RUNNING 시 '그 tab 을 먼저 닫고' 라고 하지만 start-tab.sh 25행 출력은 `<NAME> - - ALREADY_RUNNING:<agent>@<pane>` 로 tab_id 칸이 `-` 이고 pane id 만 준다. 앞선 exit 2·3 출력의 tab_id(2번째 칸)를 써야 한다는 점, 또는 pane 에서 tab 을 찾는 방법을 적어 두는 것이 좋다. 같은 내용이 references/codex.md 78행(출력 상태 요약)에도 빠져 있다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 78,
+      "end_line": 88,
+      "category": "bug",
+      "severity": "low",
+      "content": "agent 의 worktreePath 는 `issueId !== null && !main` 인 워크트리에서만 찾는다(80행). 그래서 `worktrees` 출력의 `agents`(414행)는 주 체크아웃이나 이슈 번호가 없는 브랜치·detached HEAD 워크트리에서 도는 agent 를 항상 빈 배열로 낸다. 같은 이유로 detached 상태의 이슈 워크트리 안에서 도는 이름 없는 agent 는 `--for issue-<N>` 충돌 검사에도 걸리지 않는다. observe.md 는 `worktrees` 를 \"워크트리마다 … 붙은 agent\" 로 설명하므로, 실제 범위(이슈 워크트리만)를 문서에 적거나 `here` 계산을 모든 비-main 워크트리로 넓혀야 한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 78,
+      "end_line": 86,
+      "category": "performance",
+      "severity": "low",
+      "content": "`inside(dir, wt)` 는 호출될 때마다 `worktreeId(wt.path)` 를 두 번 계산하고(existsSync + realpathSync), 이를 agent 수 × 작업 폴더 수 × 워크트리 수만큼 반복한다(78·82·84행). e8ad966 에서 realish 를 worktreeId 로 바꿨지만 반복 계산은 그대로다. 워크트리 경로의 worktreeId 는 collectAgents 시작 시 한 번만 계산해 두면 된다. 규모가 작아 실해는 적지만 불필요한 syscall 반복이다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.test.mjs",
+      "start_line": 402,
+      "end_line": 423,
+      "category": "test",
+      "severity": "low",
+      "content": "이번 수정의 핵심인 '워크트리 경로를 lock id 와 같은 방식(가장 가까운 존재 조상 realpath)으로 정규화해 active 를 판정'하는 동작을 symlink 경로로 검증하는 테스트가 없다(파일 전체에 symlink/realpath 사례 없음). e8ad966 으로 정규화가 공유 worktreeId 하나가 돼 두 구현이 어긋날 위험은 사라졌지만, 정규화 자체(symlink 경로 → 실경로)는 여전히 검증되지 않는다. Linux 의 /tmp 는 보통 symlink 가 아니어서 현재 테스트는 정규화가 빠져도 통과한다. Journal 의 worktreePath 를 symlink 경유 경로로 기록하고 lock 은 실경로로 잡는 사례, 그리고 operations/doctor 가 git status 를 부르지 않는다(dirty 는 worktrees 전용)는 사례를 추가하는 것이 좋다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 312,
+      "end_line": 315,
+      "category": "bug",
+      "severity": "low",
+      "content": "읽을 수 없는(corrupt) pending 은 이제 kind·reclaimable 만 보고 LOCK_WAITING(info) 으로 내고, locks check 도 `kind !== 'pending'` 으로 빼서 ok 가 된다(328행). 그런데 대기자가 `writeFileSync(temp, …, {flag:'wx'})`(issue-lock.mjs 232행) 도중 죽어 반쯤 쓰인 .tmp 는 pid 를 읽을 수 없어 영원히 unknown 이고, removeLeftovers(issue-lock.mjs 339행)도 corrupt 파일을 건너뛰므로 아무도 지우지 않는다. acquiredAt 도 없어 ageMs 가 null 이라 doctor 는 '대기 중' info 만 계속 내고 사람이 정리할 계기를 주지 않는다. 또 다른 호스트의 대기 기록(읽을 수는 있으나 host 불일치로 unknown)에도 '쓰는 중일 수 있다' 문구가 붙어 원인을 오인하게 한다. 파일 mtime 으로 일정 시간(예: 수 분) 이상 corrupt 로 남은 pending 은 warn 으로 올리고 정리 안내를 붙이며, 문구는 corrupt 와 다른 호스트를 구분하는 것이 좋다. 획득을 막지 않으므로 심각도는 낮다."
+    },
+    {
+      "path": "tools/shared/issue-recovery.mjs",
+      "start_line": 82,
+      "end_line": 85,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "worktreeDirty 로 통합하면서 git status 실패 시 여전히 throw 하는 동작과 `.issue/` untracked 제외 정규식은 그대로 보존됐다(cmp·테스트 32/32 통과 확인). 다만 예전 메시지는 `status.err`(git 의 stderr)를 담았는데, 이제 worktreeDirty 가 null 만 돌려줘 `워크트리 상태를 조회하지 못했다: <경로>` 로 원인(예: 'not a git repository', index.lock 손상)이 사라졌다. 복구 분류에서 이 오류는 사람이 원인을 봐야 하는 경로이므로, worktreeDirty 가 `{ dirty, error }` 를 돌려주거나 실패 시 stderr 를 담은 Error 를 던지는 옵션을 두어 진단 정보를 유지하는 것이 좋다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.test.mjs",
+      "start_line": 433,
+      "end_line": 452,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트는 실제 대기자 프로세스를 띄워 pending 을 만들고 holder 를 SIGKILL 한 뒤 waiter 종료까지 기다리며, 두 자식 모두 t.after 에서 자기 PID 로만 정리해 의도대로 동작한다. 사소한 점 두 가지: (1) 434-436행 대기 루프는 lockDir 에 '.tmp' 가 하나라도 생기면 빠지고 시간 초과 시 실패를 명시하지 않아, 실패하면 441행 `waiting.ownerState` 에서 TypeError 로 원인이 흐려진다. 루프 뒤에 `issue-905.lock.*.tmp` 존재를 assert 하는 편이 진단에 낫다. (2) 452행 `locks.find((l) => l === waiting).path` 는 `waiting.path` 와 같아 불필요한 재탐색이다."
+    }
+  ]
+}

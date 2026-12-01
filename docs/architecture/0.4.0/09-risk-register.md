@@ -23,6 +23,7 @@
 | R-15 | `evidence-mirror` 가 원격 base 브랜치에 직접 push 한다. 보호 규칙이 없는 저장소에서는 리뷰 없이 base 가 바뀐다 | intentional-contract (위험 수용) | 높음 (설계상 매번) | 낮음 (`.issue/<n>/evidence/` 만 바뀜) | 03 실행 지도 | 현재 계약을 유지한다. 증거 외 파일이 섞이지 않는지 검사를 보강할 수 있다 | - |
 | R-16 | `close` 는 라벨, 코멘트, close 를 차례로 실행한다. 중간에 멈추면 `status:close` 라벨만 붙은 열린 이슈가 남고, `isIssueDone` 은 이것을 "끝남" 으로 본다. 후속 이슈의 착수가 열린다 | existing-defect | 낮음 | 중간 | 03 원자성 표 | 상태 재조정에서 라벨과 state 불일치를 잡는다 | #205, #216 |
 | R-17 | CI 워크플로가 없어서 drift 검사, 번들 검사, 테스트가 사람 손으로만 돈다 | compatibility-risk | 중간 | 중간 | 01, 08 | 0.4.0 Hardening 에서 CI 도입 여부를 결정한다 | #219 |
+| R-29 | 같은 저장소에서 SAMSARA 프로세스 여럿이 워크트리를 동시에 만들거나 지우면 Git 공용 디렉터리 변경이 겹쳐 실패한다. `git worktree add` 의 upstream 쓰기·`git branch -d` 가 `.git/config` lock 에서 부딪히고(`could not lock config file`), `git fetch` 가 다른 프로세스가 만드는 중인 워크트리 HEAD 를 읽다 죽는다(`bad object worktrees/<x>/HEAD`). 같은 이슈 동시 요청은 lock 밖에서 세운 계획 때문에 뒤 요청이 `경로가 이미 존재한다` 로 실패했다. cleanup 이 워크트리 제거 뒤 죽으면 재실행이 수렴하지 않고 Journal 이 `running` 으로 남았다 | existing-defect | 높음 (병렬 10개 생성 5회 중 3회, 생성 5·정리 5 동시 6회 중 5회 실측) | 중간 (실패한 생성이 recovery-required 로 남아 사람 확인이 필요) | #263 통합 테스트 `scripts/parallel-worktree-recovery.test.mjs`, `.issue/263/evidence/after/repro-without-fix.txt` | `git-admin` lock 으로 공용 디렉터리 변경 구간만 직렬화, lock 안에서 다시 계획, cleanup 재조정과 `--recover`(ADR #202·#205 보강). 해결됨. evidence-mirror·issue-merge 임시 워크트리·issue-end 는 같은 유형이 남아 #320 으로 넘겼다 | #263, #320 |
 
 ## 도입 위험 (0.4.0 작업이 만들 수 있는 것)
 

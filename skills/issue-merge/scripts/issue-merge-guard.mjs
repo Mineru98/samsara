@@ -20,14 +20,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { currentBranch, fail, git, inferIssue, run } from './issue-common.mjs';
+import { currentBranch, fail, git, inferIssue, resolveSetting, run } from './issue-common.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { repoIdentity, withLocks } from './issue-lock.mjs';
+import { revalidateFor, reviewState } from './issue-history.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
 import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, phaseApprovalId } from './issue-phase-contract.mjs';
 import { gitHost } from './issue-tracker.mjs';
-import { nativeGitProvider } from './worktree-provider.mjs';
+import { nativeGitProvider, providerFor, selectProvider } from './worktree-provider.mjs';
 
 const SCHEMA_VERSION = 1;
 const POLICY_VERSION = 1;
@@ -67,9 +68,12 @@ const HINT = {
   MERGE_APPROVAL_REQUIRED: '이 PR 과 head 를 허가하는 승인 레코드가 없습니다. 사용자 승인을 받은 뒤 approve --operation pr-merge --batch-file <MERGE-BATCH 파일> 로 기록하세요.',
   CLOSE_APPROVAL_REQUIRED: '이 이슈를 허가하는 merge 승인 레코드가 없습니다(만료 12시간 포함). close 는 승인받아 merge 한 PR 의 이슈만 닫습니다. 만료됐으면 통합 검증 결과를 보여 주고 close 를 다시 승인받아 같은 MERGE-BATCH 줄로 approve 합니다.',
   CLEANUP_APPROVAL_REQUIRED: 'cleanup --dry-run 이 auto 가 아닙니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록하세요.',
+  CLEANUP_RECOVERY_REQUIRED: '이 워크트리의 정리가 중간에 멈춘 기록이 있습니다. recovery 의 분류가 partially-executed 면 같은 --worktree·--branch 에 --recover 를 붙여 브랜치 정리를 이어서 하고, 그 밖이면 reasons 대로 실제 상태를 정리한 뒤 다시 실행하세요.',
   CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치·HEAD·미커밋 변경·잠금 상태가 바뀌었습니다. 다시 dry-run 하고 승인받으세요.',
   CLEANUP_TARGET_INVALID: '이 경로는 지울 수 있는 워크트리가 아닙니다. blockers 를 보고하고 경로를 확인하세요. 승인으로 넘길 수 없습니다.',
   CLEANUP_FORCE_REQUIRED: '승인한 워크트리에 미커밋 변경이나 잠금이 있습니다. 승인한 그대로 버리려면 --force 를 붙여 다시 실행하세요.',
+  CLEANUP_FORCE_UNSUPPORTED: 'Worktrunk Provider 는 미커밋 변경·잠금이 있는 워크트리를 강제로 지우지 않습니다. 변경을 커밋하거나 git.provider 를 native 로 두고 다시 승인받으세요.',
+  CLEANUP_PROVIDER_HOLD: 'git.provider 로 고른 Provider 를 쓸 수 없어 아무것도 지우지 않았습니다. reason 을 보고하세요. Worktrunk 를 설치·갱신하거나 git.provider 를 auto·native 로 둡니다.',
   STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했습니다. preflight 를 다시 돌리세요.',
   PREFLIGHT_NOT_CLEAN: '최신 base 와 합치면 충돌합니다. preflight·resolve 로 해소하고 그 PR 승인을 다시 받으세요.',
   STALE_CHECKS: '승인할 때 있던 check 가 하나 이상 사라졌습니다. 필수 check 정책을 확인하고 다시 승인받으세요.',
@@ -81,6 +85,10 @@ const HINT = {
   STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
+  PR_NOT_OPEN: 'PR 이 열려 있지 않습니다(prState). 승인 레코드는 열린 PR 의 merge 에만 씁니다. MERGED 면 merge 는 끝났으니 close 로 넘어갑니다.',
+  REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',
+  REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소는 여기에 들지 않지만, 그 conflict-push 승인이 만료(12시간)됐거나 다른 clone 에서 기록됐으면 리뷰를 다시 돌려야 합니다.',
+  REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했습니다. 모르는 리뷰를 통과로 보지 않습니다.',
 };
 
 /** 실행하지 않고 멈춘다. phase 의 held 와 같은 exit 3 이다. */
@@ -274,27 +282,81 @@ function preflightAgainst(root, pr) {
   return r.code === 0 ? 'clean' : 'conflict';
 }
 
+// 승인 때(작업 트리 대 HEAD)와 merge 때(커밋 대 커밋) 같은 지문이 나오게 diff.mnemonicPrefix·noprefix 설정을 무시한다.
+const DIFF_DIGEST_ARGS = ['--binary', '--src-prefix=a/', '--dst-prefix=b/'];
+
+/** 충돌 해소 merge 커밋을 critic 이 보고 승인한 conflict-push 레코드가 있는지. 해소 diff 까지 같아야 한다. */
+function criticReviewed(root, branch, commit) {
+  const [head, mergeHead] = commit.parents;
+  const diff = git(['diff', ...DIFF_DIGEST_ARGS, head, commit.sha], { cwd: root });
+  if (diff.code !== 0) return false;
+  const digest = sha256(diff.out);
+  return Boolean(findApproval(root, 'conflict-push', (t) => (t.branch === branch && t.expectedHeadSha === head
+    && t.expectedMergeHead === mergeHead && t.expectedDiffDigest === digest && t.critic === 'proceed') || 'other-content').target);
+}
+
+const REVIEW_HOLD = { stale: 'REVIEW_STALE', missing: 'REVIEW_MISSING', unknown: 'REVIEW_UNKNOWN' };
+
+/**
+ * PR head 커밋에 실린 review.json 이 그 head 의 코드에 유효한지(ADR-009, R-11). issue-review check 와 같은 판정이다.
+ * 리뷰 뒤의 증거 커밋과 코드 충돌 없는 base merge 는 리뷰를 무효화하지 않는다. 충돌 해소는 critic 승인이 리뷰 재검증이다.
+ * failed·skipped-with-reason 은 기존 정책대로 막지 않고 상태만 구분해 낸다.
+ */
+export function reviewGate(root, live, issue) {
+  const head = live.headRefOid;
+  if (git(['cat-file', '-e', `${head}^{commit}`], { cwd: root }).code !== 0) {
+    git(['fetch', '--quiet', 'origin', live.headRefName], { cwd: root });
+  }
+  if (git(['cat-file', '-e', `${head}^{commit}`], { cwd: root }).code !== 0) {
+    return { holdCode: REVIEW_HOLD.unknown, review: { state: 'unknown', reason: 'head-unavailable' } };
+  }
+  const shown = git(['show', `${head}:.issue/${issue}/evidence/review.json`], { cwd: root });
+  const verdict = reviewState(root, shown.code === 0 ? shown.out : null, {
+    head,
+    baseRef: live.baseRefOid,
+    reviewedElsewhere: (commit) => commit.change === 'conflict-resolution' && criticReviewed(root, live.headRefName, commit),
+  });
+  const review = {
+    state: verdict.state,
+    reviewedSha: verdict.review?.reviewedSha ?? null,
+    prHeadSha: head,
+    ...(verdict.reason ? { reason: verdict.reason } : {}),
+    ...(verdict.changes?.length ? { changes: verdict.changes, invalidates: verdict.revalidate } : {}),
+    ...(verdict.criticReviewed?.length ? { criticReviewed: verdict.criticReviewed } : {}),
+  };
+  return { holdCode: REVIEW_HOLD[verdict.state] ?? null, review };
+}
+
 /**
  * 승인 대상과 지금 PR 을 비교해 phase 와 같은 guard 코드를 낸다(staleMergeCode 재사용).
- * 무효화는 변경 종류별로 다르다(설계 11.4, 17.3).
- *   head 변경    승인 무효
- *   base 변경    preflight 만 다시 계산. 깨끗하면 승인은 유지
- *   본문 변경    자동 종료 문구만 다시 검사
+ * 무엇을 다시 계산할지는 변경 유형별 표(REVALIDATE, 설계 11.4·17.3)가 정한다. head 변경은 호출부가 먼저 막는다.
+ *   base 변경    merge-preflight 를 다시 계산. 깨끗하면 승인은 유지
+ *   본문 변경    자동 종료 문구를 다시 검사
  *   checks 변경  CI 판정을 다시 계산. 승인 때 있던 check 가 하나라도 사라졌으면 STALE_CHECKS
+ * 리뷰는 head 가 승인 때와 같아도 매번 본다. 승인 전에 기록된 레코드도 같은 기준을 거치게 하려는 것이다.
  */
 export function mergeVerdict(root, target, live) {
   if (live.baseRefName !== target.baseBranch) return { code: 'STALE_BASE_BRANCH', facts: { baseBranch: live.baseRefName } };
   const checks = readChecks(root, target.pr);
+  const changed = {
+    base: live.baseRefOid !== target.expectedBaseSha,
+    'pr-body': sha256(live.body) !== target.expectedPrBodyDigest,
+    ci: checks.digest !== target.expectedChecksDigest,
+  };
+  const changes = Object.keys(changed).filter((change) => changed[change]);
+  const revalidate = revalidateFor(changes);
   const facts = {
     ci: checks.ci,
     headChanged: live.headRefOid !== target.expectedHeadSha,
-    baseChanged: live.baseRefOid !== target.expectedBaseSha,
-    bodyChanged: sha256(live.body) !== target.expectedPrBodyDigest,
-    checksChanged: checks.digest !== target.expectedChecksDigest,
+    baseChanged: changed.base,
+    bodyChanged: changed['pr-body'],
+    checksChanged: changed.ci,
+    changes,
+    revalidate,
     preflight: target.preflight,
   };
   let expectedBaseHead = target.expectedBaseSha;
-  if (facts.baseChanged) {
+  if (revalidate.includes('merge-preflight')) {
     facts.preflight = preflightAgainst(root, live);
     if (facts.preflight !== null) expectedBaseHead = live.baseRefOid;
   }
@@ -316,7 +378,9 @@ export function mergeVerdict(root, target, live) {
     ci: checks.ci,
     mergeApproved: true,
   });
-  return { code, facts };
+  if (code) return { code, facts };
+  const { holdCode, review } = reviewGate(root, live, target.issue);
+  return { code: holdCode, facts: { ...facts, review } };
 }
 
 /* ------------------------------------------------------------- 실행 경계 */
@@ -326,17 +390,17 @@ export function mergeVerdict(root, target, live) {
  * revalidate() 가 guard 코드를 내면 Journal 을 열지 않고 멈춘다. 아무것도 바꾸지 않았기 때문이다.
  * execute(op) 는 실행과 postcondition 확인을 하고 Journal 종료 상태를 돌려준다.
  */
-export function guarded(root, { locks, journal }, revalidate, execute) {
+export function guarded(root, { locks, journal, timeoutMs, prepare }, revalidate, execute) {
   return withLocks(locks, () => {
     const verdict = revalidate();
     if (verdict) return verdict;
     let op = beginOperation({ cwd: root, ...journal });
-    op = transition(op, 'prepared');
+    op = transition(op, 'prepared', prepare?.());
     op = transition(op, 'running');
     const { status, update = {}, result } = execute(op);
     transition(op, status, update);
     return { result };
-  }, { cwd: root, operation: `issue-merge ${journal.operationType}` });
+  }, { cwd: root, operation: `issue-merge ${journal.operationType}`, timeoutMs });
 }
 
 /* ---------------------------------------------------------------- approve */
@@ -370,6 +434,8 @@ function mergeTarget(root, item) {
   const preflight = preflightAgainst(root, live);
   if (preflight === null) return { refused: 'STALE_BASE' };
   if (preflight !== 'clean') return { refused: 'PREFLIGHT_NOT_CLEAN' };
+  const { holdCode, review } = reviewGate(root, live, Number(issue));
+  if (holdCode) return { refused: holdCode, review };
   const checks = readChecks(root, item.pr);
   if (!['success', 'none'].includes(checks.ci)) return { refused: 'CI_NOT_SUCCESSFUL' };
   if (checks.ci !== item.ci) return { refused: 'STALE_CHECKS' };
@@ -395,7 +461,7 @@ function mergeTarget(root, item) {
 export function conflictPushState(wt) {
   const head = git(['rev-parse', 'HEAD'], { cwd: wt });
   const mergeHead = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt });
-  const diff = git(['diff', '--binary', 'HEAD'], { cwd: wt });
+  const diff = git(['diff', ...DIFF_DIGEST_ARGS, 'HEAD'], { cwd: wt });
   if (head.code !== 0 || diff.code !== 0) return null;
   return {
     worktree: fs.realpathSync(wt),
@@ -450,8 +516,8 @@ function layoutIssue(mainCheckout, worktreePath) {
  * `invalid` 는 어떤 승인으로도 지울 수 없는 사유다. `stateDigest` 는 미커밋 변경의 내용(작업 트리 tree id)과 잠금 상태를 묶는다.
  * 워크트리의 gitignore 대상(.issue/ 사본 포함)은 기존 cleanup 처럼 함께 지운다. 증거는 커밋돼 있어야 깨끗한 상태다.
  */
-export function cleanupPlan(root, worktree, branch, { expectedHeadSha } = {}) {
-  const plan = nativeGitProvider.planRemove({
+export function cleanupPlan(root, worktree, branch, { expectedHeadSha, provider = nativeGitProvider } = {}) {
+  const plan = provider.planRemove({
     repositoryRoot: root, worktreePath: worktree, expectedBranch: branch ?? undefined, expectedHeadSha, discardIssueData: true,
   });
   const mainCheckout = nativeGitProvider.list({ repositoryRoot: root })[0]?.path ?? root;
@@ -462,11 +528,22 @@ export function cleanupPlan(root, worktree, branch, { expectedHeadSha } = {}) {
   return { plan, invalid, invalidReasons: invalid.map((code) => TARGET_BLOCKERS[code]), stateDigest };
 }
 
+/**
+ * cleanup 이 워크트리를 지울 Provider. issue-start 와 같은 git.provider 설정으로 실행 전에 고른다(설계 14.8).
+ * Provider 는 워크트리 제거만 한다. 브랜치 삭제(로컬 `git branch -d`, 원격 lease 삭제)는 어느 Provider 든 cleanup 이 따로 한다.
+ */
+export function cleanupProvider(root) {
+  const selection = selectProvider({ mode: resolveSetting('git.provider', { root }).value, operation: 'remove' });
+  return { selection, provider: selection.status === 'selected' ? providerFor(selection) : null };
+}
+
 function cleanupTarget(root, args) {
   const wt = path.resolve(args.worktree);
   if (!fs.existsSync(wt)) return { refused: 'PATH_ROOT_INVALID' };
+  const { selection, provider } = cleanupProvider(root);
+  if (!provider) return { refused: 'CLEANUP_PROVIDER_HOLD', reason: selection.reason };
   const branch = args.branch ?? currentBranch(wt);
-  const { plan, invalid, invalidReasons, stateDigest } = cleanupPlan(root, wt, branch);
+  const { plan, invalid, invalidReasons, stateDigest } = cleanupPlan(root, wt, branch, { provider });
   if (invalid.length) return { refused: 'CLEANUP_TARGET_INVALID', blockers: invalidReasons };
   if (!branch || plan.branch !== branch || !plan.headSha || !stateDigest) return { refused: 'CLEANUP_APPROVAL_MISMATCH' };
   return { target: { worktree: fs.realpathSync(wt), branch, expectedHeadSha: plan.headSha, expectedStateDigest: stateDigest } };
