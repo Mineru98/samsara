@@ -475,6 +475,10 @@ test('민감 파일명은 commit-check 와 환경 cache 가 같은 규칙으로 
   }
   assert.equal(report.secrets.status, 'confirmed-policy-violation');
   assert.equal(cacheEntryProblem('src/app/main.js'), null);
+  assert.equal(cacheEntryProblem('keys/id_rsa.bak'), 'denied');
+  assert.equal(cacheEntryProblem('keys/id_rsa.pub'), null);
+  assert.equal(classifyPath('src/credentials/index.js', { issue: '7', affected: ['src'], related: [], approved: [] }).classification, 'in-scope');
+  assert.equal(classifyPath('keys/id_ed25519_old', { issue: '7', affected: ['keys'], related: [], approved: [] }).classification, 'sensitive');
 });
 
 test('파일 이름에 든 토큰은 출력에서 가린다 (D07)', (t) => {

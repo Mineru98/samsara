@@ -187,8 +187,9 @@ function within(file, p) {
   return globsOf(p).some((parts) => matchGlob(parts, segments));
 }
 
+const SENSITIVE_DIRS = new Set(['.ssh', '.aws', '.gnupg', '.docker', '.kube']);
 const SENSITIVE_NAMES = new Set([
-  '.env', '.npmrc', '.netrc', '.pgpass', '.pypirc', '.git-credentials', '.ssh', '.aws', '.gnupg', '.docker', '.kube',
+  ...SENSITIVE_DIRS, '.env', '.npmrc', '.netrc', '.pgpass', '.pypirc', '.git-credentials',
   'kubeconfig', 'credentials', 'credentials.json', 'auth.json', '.auth.json', 'storage-state.json',
 ]);
 
@@ -197,11 +198,15 @@ export function isSensitiveName(name) {
   if (/^\.env\./.test(name)) return !/\.(example|sample|template|dist)$/.test(name);
   return SENSITIVE_NAMES.has(name)
     || /\.(pem|key|p12|pfx|jks|keystore)$/i.test(name)
-    || /^id_(rsa|dsa|ecdsa|ed25519)$/.test(name)
+    || /^id_(rsa|dsa|ecdsa|ed25519)(?!\.pub$)/.test(name)
     || /\.tfvars(\.json)?$/.test(name);
 }
 
-const isSensitivePath = (file) => file.split('/').some(isSensitiveName);
+/** 파일 이름은 전체 규칙으로, 그 위 디렉터리는 인증 정보 디렉터리(`.aws/` 등)인지만 본다. */
+function isSensitivePath(file) {
+  const parts = file.split('/');
+  return isSensitiveName(parts.pop()) || parts.some((dir) => SENSITIVE_DIRS.has(dir));
+}
 
 const TYPE_RULES = [
   {
