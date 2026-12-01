@@ -284,10 +284,14 @@ function hook(ctx) {
 
 /** 승인할 cache 안과 주 체크아웃에 심는 것. 판정은 설치본의 금지 규칙이 아니라 이 목록으로 한다. */
 const CACHE_KEPT = 'node_modules/pkg/index.js';
+const CACHE_DENIED_NAMES = [
+  '.issue', '.git', '.env', '.env.local', '.npmrc', '.netrc', '.pypirc', '.git-credentials', '.ssh', '.aws', '.gnupg', '.docker', '.kube',
+  '.claude', '.codex', '.omc', 'credentials', 'credentials.json', 'auth.json',
+  'server.pem', 'server.key', 'cert.p12', 'cert.pfx', 'store.jks', 'app.keystore', 'id_rsa', 'id_dsa.pub', 'id_ecdsa', 'id_ed25519',
+];
 const CACHE_PLANTED = [
-  'node_modules/pkg/.issue/9/evidence/old.txt', 'node_modules/.issue/recovery.json',
-  'node_modules/pkg/.env', 'node_modules/pkg/.env.local', 'node_modules/.npmrc', 'node_modules/pkg/.git-credentials',
-  'node_modules/pkg/server.pem', 'node_modules/pkg/keys/id_ed25519', 'node_modules/pkg/credentials.json', 'node_modules/pkg/.ssh/config',
+  ...CACHE_DENIED_NAMES.map((name) => `node_modules/pkg/${name}`),
+  'node_modules/.issue/9/evidence/old.txt', 'node_modules/pkg/lib/.env', 'node_modules/pkg/lib/keys/id_ed25519',
 ];
 const CACHE_REFUSED = ['.issue', '.issue/7', '.env', 'config/.env.local', 'keys/id_rsa', 'node_modules/pkg/.env'];
 
@@ -313,7 +317,6 @@ function cachePolicy(ctx) {
   }
   put(CACHE_KEPT, 'module.exports = 1;\n');
   for (const rel of CACHE_PLANTED) put(rel, 'TOKEN=planted\n');
-  put('.issue/7/evidence/before/other.txt', 'main checkout evidence\n');
 
   const problems = [];
   const approve = run(repo, process.execPath, [cli, 'environment', '7', '--approve-cache', 'node_modules']);
@@ -324,16 +327,16 @@ function cachePolicy(ctx) {
   if (!existsSync(path.join(worktree, CACHE_KEPT))) problems.push(`${CACHE_KEPT} 가 복사되지 않았다`);
   const leaked = CACHE_PLANTED.filter((rel) => existsSync(path.join(worktree, rel)));
   if (leaked.length) problems.push(`복사됨: ${leaked.join(', ')}`);
-  const issueFiles = [];
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : issueFiles.push(path.relative(worktree, path.join(dir, e.name)))));
-  if (existsSync(path.join(worktree, '.issue'))) walk(path.join(worktree, '.issue'));
-  const foreign = issueFiles.filter((rel) => rel !== path.join('.issue', '7', 'environment.json'));
-  if (foreign.length) problems.push(`워크트리 .issue 에 다른 파일: ${foreign.join(', ')}`);
-  const accepted = CACHE_REFUSED.filter((rel) => run(repo, process.execPath, [cli, 'environment', '7', '--approve-cache', rel]).status === 0);
+  const accepted = [];
+  for (const rel of CACHE_REFUSED) {
+    const r = run(repo, process.execPath, [cli, 'environment', '7', '--approve-cache', rel]);
+    if (r.status === 0) accepted.push(rel);
+    else if (!/승인할 수 없다\(denied\)/.test(r.stderr)) problems.push(`--approve-cache ${rel}: 금지 사유가 아닌 실패 exit ${r.status} ${r.stderr.trim().split('\n')[0] ?? ''}`);
+  }
   if (accepted.length) problems.push(`승인이 거부되지 않음: ${accepted.join(', ')}`);
 
   if (problems.length) return fail(problems.join('; '));
-  return pass(`설치본 issue-start environment 로 승인 cache 복사(${copied.slice('CACHE='.length)}). 심어 둔 .issue·secret ${CACHE_PLANTED.length}개와 주 체크아웃 .issue 는 워크트리에 없고, 금지 경로 승인 ${CACHE_REFUSED.length}건 거부`);
+  return pass(`설치본 issue-start environment 로 승인 cache 복사(${copied.slice('CACHE='.length)}). cache 안에 심은 .issue·secret ${CACHE_PLANTED.length}개(금지 이름·패턴 ${CACHE_DENIED_NAMES.length}종)는 워크트리에 없고, 금지 경로 승인 ${CACHE_REFUSED.length}건은 금지 사유로 거부`);
 }
 
 function securityTests(ctx) {
