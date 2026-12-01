@@ -1,0 +1,11 @@
+# before 샌드박스(main fca7ebc 로 만든, 실패 기록이 recovery-required 로 남은 Journal)에 수정 코드로 passed 를 다시 실행
+$ (수정 코드) close --issue 5 --integration passed --no-status
+{ "closed": true, "provider": "github", "issue": 5, "issueKey": "#5", "commented": false, ... }
+$ close --issue 7 --integration passed --no-status
+{ "closed": true, "provider": "github", "issue": 7, "issueKey": "#7", "commented": false, ... }
+$ doctor --offline | tail -3
+발견된 문제가 없다.
+
+결과: 조치가 필요한 문제 없음
+$ operations
+끝나지 않은 작업이 없다.

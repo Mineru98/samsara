@@ -4,21 +4,70 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
-  "reviewedSha": "928db7fccf1aec9865989053ea3ae982a9bd7c80",
+  "mergeBase": "fca7ebcfb78ead17f25e40b2466d52506aac873e",
+  "reviewedSha": "18756db3662e46d5bb678524a6c35b6a4eae2bf5",
   "coverage": {
-    "total_files": 7,
-    "reviewed_files": 7,
-    "skipped_files": []
+    "total_files": 14,
+    "reviewed_files": 4,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build-phase-capability-bundle.mjs 생성 해시 bundle. --check exit 0 확인"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build-phase-capability-bundle.mjs 생성 해시 bundle. --check exit 0 확인"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build-phase-capability-bundle.mjs 생성 해시 bundle. --check exit 0 확인"
+      }
+    ]
   },
   "findings": [
     {
-      "path": "tools/shared/issue-journal.mjs",
-      "start_line": 176,
-      "end_line": 176,
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 228,
+      "end_line": 256,
+      "category": "bug",
+      "severity": "low",
+      "content": "onUnsafe 가 있을 때 앞 범위(global-user-settings)의 LOCK_UNSAFE_PATH 는 모아 두고 계속 진행하므로, 뒤 범위(repository)의 readdirSync/readRecord 가 LOCK_UNSAFE_PATH 가 아닌 오류(EACCES·ENOTDIR 등)를 내면 그 오류가 즉시 throw 된다. 이전에는 collectLocks 가 첫 범위에서 바로 LOCK_UNSAFE_PATH 를 던졌으므로, operations·locks·overview 의 첫 오류가 '~/.issue 루프 + 저장소 lock 폴더 권한 오류' 같은 복합 상황에서 LOCK_UNSAFE_PATH → 원문 Node 오류로 바뀐다. safeLocks 는 collectLocks 가 정상 반환해야만 unsafeLocks[0] 을 던질 수 있다. 일반 경로(단일 원인)에는 영향 없음. 필요하면 onUnsafe 가 하나라도 모였을 때 이후 일반 오류를 래핑하거나 collectLocks 에서 catch 후 unsafeLocks 가 있으면 그 첫 오류를 우선 던지는 식으로 순서를 보존할 수 있다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.test.mjs",
+      "start_line": 245,
+      "end_line": 262,
       "category": "test",
       "severity": "low",
-      "content": "(1차 지적 2 유지) readFile 의 EACCES·EPERM → JOURNAL_PERMISSION_DENIED 변환은 listOperations 뿐 아니라 prune(260-265행: 이전에는 권한 0 파일 하나가 beginOperation 전체를 원문 EACCES 로 멈췄으나 이제 JournalError 로 잡혀 조용히 건너뜀), transition·readOperation(114·134행: 원문 Error 대신 JournalError), issue-merge close 의 JOURNAL_UNREADABLE 보류(skills/issue-merge/scripts/issue-merge.mjs:1178, 이전 크래시 → 이제 보류)의 동작까지 바꾼다. 방향은 기존 JOURNAL_CORRUPT 처리와 일관돼 회귀로 보지는 않지만 이 경로들의 바뀐 동작을 단언하는 테스트가 없다. issue-merge-guard 의 HINT·issue-settings 의 NEXT_STEP 에도 JOURNAL_PERMISSION_DENIED 항목이 없다(이전과 같은 결과라 낮음)."
+      "content": "요구사항 'caveat 문구(진행 중인 작업도 중단된 것으로 보일 수 있다)는 저장소 범위일 때만 붙는다' 중 '사용자 범위에는 붙지 않는다' 쪽을 단언하는 테스트가 없다. ~/.issue 루프 테스트(245행, 다음 테스트 observedState 단언)는 global-user-settings 진단의 message 에 caveat 가 없는지 확인하지 않아, issue-observe.mjs 367행의 scope === 'repository' 조건이 빠져도 통과한다. 또 overview 에 추가된 safeLocks(ctx) 경로(issue-observe.mjs 675행)는 어떤 테스트도 루프 HOME 에서 실행하지 않는다."
     }
   ]
 }

@@ -1,0 +1,26 @@
+# checkout fca7ebc
+$ node /home/mineru/Documents/Github/samsara-issue-355-qa3/skills/issue-start/scripts/issue-start.mjs operations
+rc=1
+✗ ELOOP: too many symbolic links encountered, lstat '<T>/home/.issue/locks'
+!! ELOOP/lstat 원문 포함
+$ node /home/mineru/Documents/Github/samsara-issue-355-qa3/skills/issue-start/scripts/issue-start.mjs doctor --offline
+rc=1
+✗ ELOOP: too many symbolic links encountered, lstat '<T>/home/.issue/locks'
+!! ELOOP/lstat 원문 포함
+$ node /home/mineru/Documents/Github/samsara-issue-355-qa3/skills/issue-start/scripts/issue-start.mjs locks
+rc=1
+✗ ELOOP: too many symbolic links encountered, lstat '<T>/home/.issue/locks'
+!! ELOOP/lstat 원문 포함
+$ node /home/mineru/Documents/Github/samsara-issue-355-qa3/skills/issue-start/scripts/issue-start.mjs queue
+rc=0
+scheduler 기록이 없다.
+## gh-env
+$ node /home/mineru/Documents/Github/samsara-issue-355-qa3/skills/gh-setup/scripts/gh-env.mjs detect
+rc=1
+✗ SETTINGS_SYMLINK_LOOP: <T>/home/.issue — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+$ python3 /home/mineru/Documents/Github/samsara-issue-355-qa3/skills/gh-setup/scripts/gh_env.py detect
+rc=1
+✗ SETTINGS_SYMLINK_LOOP: <T>/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+$ node /home/mineru/Documents/Github/samsara-issue-355-qa3/skills/gh-setup/scripts/gh-env.mjs config set terminals iterm
+rc=1
+✗ SETTINGS_SYMLINK_LOOP: <T>/home/.issue — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.

@@ -249,7 +249,11 @@ test('T32 merge 뒤 통합 검증이 실패하면 close 가 이슈를 닫지 않
     assert.equal(passed.code, 0, passed.stderr);
     assert.deepEqual([passed.json.closed, passed.json.closeObserved], [true, true]);
     assert.deepEqual(mutations(passed.calls), ['issue close 7']);
-    assert.equal(journal(w).filter((o) => o.operationType === 'issue-close').map((o) => o.status).sort().join(','), 'completed,recovery-required');
+    const closes = journal(w).filter((o) => o.operationType === 'issue-close').sort((a, b) => a.operationId.localeCompare(b.operationId));
+    assert.deepEqual(closes.map((o) => o.status), ['completed', 'completed'], 'passed 로 닫으면 앞의 실패 기록도 끝난다');
+    const [settled, closer] = closes;
+    assert.equal(settled.errorCode, 'INTEGRATION_FAILED', '실패 이력은 남는다');
+    assert.ok(settled.recoveryAction.includes(closer.operationId), settled.recoveryAction);
   } finally {
     w.done();
   }
@@ -267,7 +271,7 @@ test('T32 이미 닫은 이슈에 실패를 기록한 뒤 passed 로 다시 닫�
     const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
     assert.equal(passed.code, 0, passed.stderr);
     assert.equal(passed.json.alreadyClosed, undefined, '지름길로 끝나지 않는다');
-    assert.equal(journal(w).filter((o) => o.operationType === 'issue-close').sort((a, b) => a.operationId.localeCompare(b.operationId)).at(-1).status, 'completed');
+    assert.deepEqual(journal(w).filter((o) => o.operationType === 'issue-close').map((o) => o.status), ['completed', 'completed', 'completed']);
 
     const plain = w.cli('close', '--issue', '7', '--no-status');
     assert.equal(plain.code, 0, plain.stderr);

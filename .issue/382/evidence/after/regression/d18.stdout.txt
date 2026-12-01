@@ -1,0 +1,5 @@
+PASS  failed 뒤 옵션 없는 close 는 닫지 않음(issue OPEN) :: OPEN
+20261201T185812627Z-27bc7984.json
+20261201T185813290Z-7581e8ef.json
+corrupt /tmp/claude-1000/-home-mineru-Documents-Github-samsara/cfd17063-40a4-462d-84f9-d3bd98987540/scratchpad/reg/A/work/sb/d18/repo/.git/samsara/journal/20261201T185813290Z-7581e8ef.json
+PASS  손상 뒤 옵션 없는 close 는 닫지 않음(해제 방향 fail-open 금지) :: OPEN
