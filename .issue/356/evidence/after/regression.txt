@@ -1,8 +1,9 @@
-ℹ tests 1025
-ℹ pass 1014
+ℹ tests 1027
+ℹ pass 1015
 ℹ fail 0
-ℹ skipped 11
+ℹ skipped 12
 shared_exit=0
 closure: 97/97 match
 capability bundle: 3 copies match
 bundle_exit=0
+# gh-env.test.mjs with SAMSARA_TEST_PWSH (pwsh 7.7.0): 27 pass / 0 fail / 0 skip
