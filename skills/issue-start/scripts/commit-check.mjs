@@ -198,7 +198,7 @@ export function isSensitiveName(name) {
   if (/^\.env\./.test(name)) return !/\.(example|sample|template|dist)$/.test(name);
   return SENSITIVE_NAMES.has(name)
     || /\.(pem|key|p12|pfx|jks|keystore)$/i.test(name)
-    || /^id_(rsa|dsa|ecdsa|ed25519)(?!\.pub$)/.test(name)
+    || /^id_(rsa|dsa|ecdsa|ed25519)/.test(name)
     || /\.tfvars(\.json)?$/.test(name);
 }
 

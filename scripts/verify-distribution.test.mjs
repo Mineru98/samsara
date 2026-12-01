@@ -44,12 +44,12 @@ test('설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-po
   const work = mkdtempSync(path.join(tmpdir(), 'verify-cache-'));
   try {
     const cases = [
-      { name: 'issue', from: "WORKSPACE_DIR, '.git',", to: "'.git',", copied: /복사됨: .*node_modules\/\.issue\/9\/evidence\/old\.txt/, accepted: /승인이 거부되지 않음: \.issue, \.issue\/7/ },
-      { name: 'secret', from: 'const DENY_PATTERNS = [/^\\.env\\./, ', to: 'const DENY_PATTERNS = [', copied: /복사됨: .*node_modules\/pkg\/\.env\.local/, accepted: /승인이 거부되지 않음: config\/\.env\.local/ },
+      { name: 'issue', file: 'worktree-environment.mjs', from: "WORKSPACE_DIR, '.git',", to: "'.git',", copied: /복사됨: .*node_modules\/\.issue\/9\/evidence\/old\.txt/, accepted: /승인이 거부되지 않음: \.issue, \.issue\/7/ },
+      { name: 'secret', file: 'commit-check.mjs', from: 'if (/^\\.env\\./.test(name))', to: 'if (false)', copied: /복사됨: .*node_modules\/pkg\/\.env\.local/, accepted: /승인이 거부되지 않음: config\/\.env\.local/ },
     ];
     for (const c of cases) {
       const plugin = pluginCacheCopy(path.join(work, c.name));
-      const file = path.join(plugin, 'skills/issue-start/scripts/worktree-environment.mjs');
+      const file = path.join(plugin, 'skills/issue-start/scripts', c.file);
       const source = readFileSync(file, 'utf8');
       assert.ok(source.includes(c.from), `${c.name}: 금지 규칙 위치를 찾지 못했다`);
       writeFileSync(file, source.replace(c.from, c.to));
