@@ -251,7 +251,7 @@ function cmdCommit(args) {
   const report = checkReport(root, key);
   if (!report.ok) {
     const head = report.needsManualUpload
-      ? 'private 저장소라 이미지를 사람이 올려야 합니다. 아래를 처리한 뒤 다시 실행하세요'
+      ? 'private 저장소라 이미지를 사람이 올려야 한다. 아래를 처리한 뒤 다시 실행한다'
       : '리포트 이미지 검증 실패';
     fail(`${head}:\n- ${report.errors.join('\n- ')}`);
   }

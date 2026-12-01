@@ -183,7 +183,7 @@ test('쓰기 gh 가 시간 초과되면 결과 불확실로 알리고 다시 보
   assert.match(r.out, /^CREATE_UNCERTAIN=1$/m);
   assert.equal(cli.calls().filter((call) => call === 'issue create').length, 1);
   assert.match(r.err, /TIMEOUT_UNCERTAIN: gh issue create .*자동으로 다시 시도하지 않았다/);
-  assert.match(r.err, /먼저 확인하세요: issue-create\.mjs search "중복 확인용 제목"/);
+  assert.match(r.err, /먼저 확인한다: issue-create\.mjs search "중복 확인용 제목"/);
   assert.doesNotMatch(r.err, STACK);
 
   for (const write of [['issue', 'create'], ['issue', 'comment', '7'], ['label', 'create', 'x'], ['pr', 'create'], ['pr', 'merge', '7'],

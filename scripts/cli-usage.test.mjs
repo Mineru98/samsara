@@ -282,6 +282,7 @@ test('capture 는 모르는 옵션·값 없는 옵션·앞선 --box 없는 --box
     [['--box', '--full', '--url', 'http://x', '--out', 'a.webp'], /--box 에 값이 필요하다/],
     [['--url', 'http://x', '--out', 'a.webp', '--box-rect'], /--box-rect 에 값이 필요하다/],
     [['--box', 'main', '--box-label', '--url', 'http://x', '--out', 'a.webp'], /--box-label 에 값이 필요하다/],
+    [['--box-rect', '-5,0,10,10', '--box', '-x', '--url', 'http://x', '--out', 'a.webp'], /--box 에 값이 필요하다/],
   ]) {
     const r = run('node', ['tools/shared/capture.mjs', ...args]);
     assert.equal(r.status, 2, args.join(' '));
