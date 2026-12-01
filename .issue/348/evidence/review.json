@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 348,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "3887eaeb100a05c0e0d2e293a8c5796f79927fa1",
+  "reviewedSha": "0e39a33a66635a4a7ae502f6afa68f00cbb63991",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolve.test.mjs",
+      "start_line": 30,
+      "end_line": 34,
+      "category": "test",
+      "severity": "low",
+      "content": "resolve() 가 GIT_AUTHOR_*/GIT_COMMITTER_* 만 주입하고 HOME·GIT_CONFIG_GLOBAL 은 그대로 상속합니다. HOME 이 비어 있는 경우(D59)는 해결되지만, 사용자의 ~/.gitconfig 에 commit.gpgsign=true 나 전역 hooksPath 같은 설정이 있으면 제품의 commitResolution()(issue-merge.mjs:617 git commit --no-edit) 이 여전히 실패할 수 있어 완전한 밀폐는 아닙니다. 필요하면 GIT_CONFIG_GLOBAL=/dev/null(또는 GIT_CONFIG_NOSYSTEM) 를 함께 주는 것을 고려할 수 있습니다. 제품은 커밋 실패를 '커밋 실패:' 로 보고하므로 identity 주입이 실제 제품 동작을 가리지는 않습니다."
+    },
+    {
+      "path": "tools/issue-ontology/ontology.test.mjs",
+      "start_line": 19,
+      "end_line": 20,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`const scratch = mkdtempSync(path.join(tmpdir(), '...-test-')); after(() => rmSync(scratch, ...))` 패턴이 watch-tab / issue-merge-resolver / issue-version / ontology 네 테스트 파일에 똑같이 복제되었습니다. 동작상 문제는 없으나(파일 수준 after 는 해당 파일의 모든 테스트와 각 t.after 이후 실행되며, 실측 결과 격리 TMPDIR·빈 HOME 에서 101개 통과, 잔여 임시 디렉터리 0개) 공용 테스트 헬퍼로 묶으면 이후 새 테스트가 tmpdir() 을 직접 쓰는 회귀를 줄일 수 있습니다."
+    }
+  ]
+}
