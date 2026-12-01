@@ -35,6 +35,7 @@ switch (argv.slice(0, 2).join(' ')) {
     if (checks === 'zero') { process.stderr.write("no checks reported on the 'feat/7-x' branch\\n"); process.exit(1); }
     out(checks); break;
   case 'pr merge':
+    if (s.mergeFails) { process.stderr.write('HTTP 502: Server Error\\n'); process.exit(1); }
     pr.state = 'MERGED'; pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
   case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: [] }); break;
   case 'issue close': s.issueState = 'CLOSED'; save(); break;
@@ -982,6 +983,29 @@ test('T32 이미 merge 된 PR 에 merge 를 다시 돌려도 이번 회차의 �
   try {
     assert.equal(w.approveMerge().code, 0);
     assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    const again = w.merge();
+    assert.equal(again.code, 0, again.stderr);
+    assert.equal(again.json.reconciled, true);
+    const close = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(close.code, HELD, close.stdout + close.stderr);
+    assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+    assert.deepEqual(mutations(close.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 첫 merge 가 실패한 뒤 GitHub 에서 merge 된 PR 도 merge 재실행이 통합 실패 기록을 가리지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    w.setState({ mergeFails: true });
+    assert.notEqual(w.merge().code, 0);
+    assert.equal(journal(w).find((o) => o.operationType === 'pr-merge').status, 'failed');
+    w.setState({ mergeFails: false });
+    w.setPr({ state: 'MERGED', mergeCommit: { oid: 'f'.repeat(40) } });
+
     assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
     const again = w.merge();
     assert.equal(again.code, 0, again.stderr);

@@ -164,12 +164,11 @@ const latest = (ops, key) => ops.filter((op) => op.idempotencyKey === key).at(-1
  * 지난 회차의 close 가 남아 있다. 이 PR 의 merge 작업(head 무관)보다 늦게 시작한 것만 본다.
  * merge 작업이 없으면(GitHub 에서 직접 merge) 어느 close 가 이번 것인지 모르므로 실제 이슈 상태만 믿는다.
  * close 명령도 같은 함수로 통합 검증 실패를 판정한다.
- * 기준은 merge 를 처음 관찰한 completed 작업이다. 이미 merge 된 PR 에 merge 를 다시 돌려 생긴 기록이
- * 기준을 뒤로 밀면 그 사이에 남긴 통합 검증 실패가 구간 밖으로 빠진다.
+ * 기준은 그 PR 의 가장 이른 merge 작업이다(상태 무관). PR 은 한 번만 merge 되므로 그 뒤 기록은 모두 이번 회차다.
+ * 이미 merge 된 PR 에 merge 를 다시 돌려 생긴 기록이 기준을 뒤로 밀면 그 사이에 남긴 통합 검증 실패가 구간 밖으로 빠진다.
  */
 export function closeAfterMerge(ops, pr, issue) {
-  const merges = ops.filter((op) => op.idempotencyKey?.startsWith(`pr-merge:${pr}:`));
-  const merge = merges.find((op) => op.status === 'completed') ?? merges.at(-1);
+  const merge = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${pr}:`));
   if (!merge) return null;
   return ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && op.startedAt >= merge.startedAt).at(-1) ?? null;
 }
