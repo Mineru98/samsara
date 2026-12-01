@@ -40,7 +40,7 @@ T01~T70 집계는 passed 66, not-run 3(T32, T40, T56), not-applicable 1(T30), fa
 
 - `SAMSARA_TEST_WT=<wt> sh .issue/219/evidence/regression.sh <tap-dir>` 를 변경 전(`888cb27`)과 최종 코드(`87b7e45`)에서 돌렸습니다. 둘 다 실패 0 입니다. 이 러너는 저장소의 모든 `*.test.mjs` 와 `check-shared`, capability bundle `--check`, `verify-distribution` 을 돌립니다.
 - 22.3 의 세 예시는 모두 없습니다. 나머지 설정 키에도 같은 동작을 두 키가 정하는 곳은 없습니다.
-- 코드 리뷰(`issue-review`, 매번 새 서브에이전트)를 세 번 받았습니다. 1차(첫 정리, 24개 파일)는 지적 0건입니다. 2차(공통 코드 통합, 44개 파일)는 medium 1·low 1 이었습니다. 가림 통합이 작성자 정보까지 가리던 문제와 값 목록을 문자열마다 다시 만들던 비용입니다. 둘 다 고쳤습니다. 3차(최종 `4c67a96`, 45개 파일)는 지적 0건입니다(critical 0 · high 0 · medium 0 · low 0). 최종 결과는 `evidence/review.json` 입니다.
+- 코드 리뷰(`issue-review`, 매번 새 서브에이전트)를 네 번 받았습니다. 1차(첫 정리, 24개 파일)는 지적 0건입니다. 2차(공통 코드 통합, 44개 파일)는 medium 1·low 1 이었습니다. 가림 통합이 작성자 정보까지 가리던 문제와 값 목록을 문자열마다 다시 만들던 비용입니다. 둘 다 고쳤습니다. 3차(`4c67a96`, 45개 파일)는 지적 0건입니다. 4차(최종 `09ff8b2`, 테스트의 가짜 키 값 조립만 바뀜)도 지적 0건입니다(critical 0 · high 0 · medium 0 · low 0). 최종 결과는 `evidence/review.json` 입니다.
 
 ## 남은 이슈
 
