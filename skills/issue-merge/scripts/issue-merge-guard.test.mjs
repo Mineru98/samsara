@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { findAttribution } from './issue-media.mjs';
+import { ciGate } from './issue-merge-ci.mjs';
 import { canonicalJsonBytes } from './issue-phase-contract.mjs';
 
 /*
@@ -23,15 +25,17 @@ const argv = process.argv.slice(2);
 fs.appendFileSync(process.env.GH_LOG, argv.join(' ') + '\\n');
 const save = () => fs.writeFileSync(file, JSON.stringify(s));
 const out = (v) => process.stdout.write(JSON.stringify(v) + '\\n');
+const pr = (s.prs && s.prs[argv[2]]) || s.pr;
+const checks = s.checksByPr && s.checksByPr[argv[2]] !== undefined ? s.checksByPr[argv[2]] : s.checks;
 switch (argv.slice(0, 2).join(' ')) {
-  case 'pr view': if (s.prViewFails) process.exit(1); out(s.pr); break;
+  case 'pr view': if (s.prViewFails) process.exit(1); out(pr); break;
   case 'pr list': out([{ number: s.pr.number, state: s.pr.state }]); break;
   case 'pr checks':
-    if (s.checks === 'error') { process.stderr.write('error connecting to api.github.com\\n'); process.exit(1); }
-    if (s.checks === 'zero') { process.stderr.write("no checks reported on the 'feat/7-x' branch\\n"); process.exit(1); }
-    out(s.checks); break;
+    if (checks === 'error') { process.stderr.write('error connecting to api.github.com\\n'); process.exit(1); }
+    if (checks === 'zero') { process.stderr.write("no checks reported on the 'feat/7-x' branch\\n"); process.exit(1); }
+    out(checks); break;
   case 'pr merge':
-    s.pr.state = 'MERGED'; s.pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
+    pr.state = 'MERGED'; pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
   case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: [] }); break;
   case 'issue close': s.issueState = 'CLOSED'; save(); break;
 }
@@ -849,6 +853,178 @@ test('diff.mnemonicPrefix 설정이 있어도 critic 승인한 해소를 알아�
     w.setPr({ headRefOid: w.git(w.wt, 'rev-parse', 'HEAD'), baseRefOid: w.git(w.repo, 'rev-parse', 'HEAD') });
     const a = w.approveMerge();
     assert.equal(a.code, 0, a.stdout + a.stderr);
+  } finally {
+    w.done();
+  }
+});
+
+/* ------------------------------------------------------------------ #259 */
+
+/*
+ * 0.3.11~0.3.12 계약이 승인 레코드·guard 위에서 유지되는지 본다.
+ * 일괄 승인(#184)은 레코드 하나의 targets 여러 개이고, head 가 바뀐 PR 의 대상만 무효다(ADR-008, ADR-009 표).
+ */
+function secondPr(w, { issue = 8, number = 43 } = {}) {
+  const branch = `feat/${issue}-y`;
+  const wt = path.join(w.tmp, `wt-${issue}`);
+  w.git(w.repo, 'worktree', 'add', '-q', '-b', branch, wt, 'main');
+  writeFileSync(path.join(wt, `${issue}.txt`), 'work\n');
+  w.git(wt, 'add', `${issue}.txt`);
+  w.git(wt, 'commit', '-q', '-m', 'work');
+  writeReview(wt, issue, w.git(wt, 'rev-parse', 'HEAD'));
+  w.git(wt, 'add', '-f', '.issue');
+  w.git(wt, 'commit', '-q', '-m', `docs(issue-${issue}): review`);
+  w.git(wt, 'push', '-q', 'origin', branch);
+  mkdirSync(path.join(w.repo, '.issue', String(issue), 'evidence'), { recursive: true });
+  writeFileSync(path.join(w.repo, '.issue', String(issue), 'evidence', 'comment.md'), '# report\n');
+  const first = JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).pr;
+  const pr = { ...first, number, headRefName: branch, headRefOid: w.git(wt, 'rev-parse', 'HEAD') };
+  w.setState({ prs: { [first.number]: first, [number]: pr } });
+  const setPr = (n, patch) => {
+    const { prs } = JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8'));
+    w.setState({ prs: { ...prs, [n]: { ...prs[n], ...patch } } });
+  };
+  const headOf = (n) => JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).prs[n].headRefOid;
+  const line = (n, ci = 'success') => `MERGE-BATCH pr=#${n} head=${headOf(n)} preflight=clean ci=${ci} critic=proceed`;
+  const mergePr = (n, head = headOf(n)) => w.cli('merge', '--pr', String(n), '--head', head, '--method', 'squash');
+  return { wt, branch, setPr, headOf, line, mergePr };
+}
+
+test('#259 일괄 승인 뒤 한 PR 의 head 가 바뀌면 그 PR 의 승인만 무효이고 나머지는 merge 된다', () => {
+  const w = world();
+  try {
+    const b = secondPr(w);
+    const a = w.batch([b.line(42), b.line(43), 'MERGE-BATCH integration=2/2']);
+    assert.equal(a.code, 0, a.stdout + a.stderr);
+    assert.deepEqual(a.json.targets.map((t) => t.pr), [42, 43], '일괄 승인 1회가 후보 전체를 레코드 하나에 담는다');
+    assert.equal(approvalFiles(w).length, 1);
+
+    const approved = b.headOf(42);
+    writeFileSync(path.join(w.wt, '.issue', '7', 'evidence', 'late.md'), 'late evidence\n');
+    w.git(w.wt, 'add', '-f', '.issue');
+    w.git(w.wt, 'commit', '-q', '-m', 'docs(issue-7): late evidence');
+    w.git(w.wt, 'push', '-q', 'origin', 'feat/7-x');
+    b.setPr(42, { headRefOid: w.git(w.wt, 'rev-parse', 'HEAD') });
+
+    const stale = b.mergePr(42, approved);
+    assert.equal(stale.json.holdCode, 'STALE_HEAD');
+    assert.equal(stale.json.merged, false);
+    assert.equal(stale.json.history, 'appended');
+    assert.deepEqual(mutations(stale.calls), []);
+    const fresh = b.mergePr(42);
+    assert.equal(fresh.code, HELD, fresh.stdout + fresh.stderr);
+    assert.equal(fresh.json.holdCode, 'MERGE_APPROVAL_REQUIRED', '바뀐 head 는 같은 레코드로 merge 하지 않는다');
+    assert.deepEqual(mutations(fresh.calls), []);
+
+    const other = b.mergePr(43);
+    assert.equal(other.code, 0, other.stdout + other.stderr);
+    assert.equal(other.json.merged, true, 'head 가 그대로인 PR 은 같은 일괄 승인으로 merge 된다');
+    assert.equal(other.json.approvalId, a.json.approvalId);
+    assert.deepEqual(mutations(other.calls), [`pr merge 43 --squash --match-head-commit ${b.headOf(43)}`]);
+
+    const again = w.batch([b.line(42), 'MERGE-BATCH integration=1/1']);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.equal(again.json.targets[0].expectedHeadSha, b.headOf(42), '증거 전용 변경은 리뷰를 다시 돌리지 않고 승인만 다시 받는다');
+    assert.equal(b.mergePr(42).json.merged, true, '바뀐 PR 만 다시 승인받으면 merge 된다');
+  } finally {
+    w.done();
+  }
+});
+
+test('#259 merge.noCi=true 에서 check 0개 PR 은 merge 되고 checks 조회 실패 PR 은 보류된다', () => {
+  const w = world();
+  try {
+    writeFileSync(path.join(w.repo, '.issue', 'settings.json'), JSON.stringify({ merge: { noCi: true } }));
+    const b = secondPr(w);
+    w.setState({ checksByPr: { 42: 'zero', 43: 'error' } });
+
+    const a = w.batch([b.line(42, 'none'), b.line(43, 'none'), 'MERGE-BATCH integration=2/2']);
+    assert.equal(a.code, HELD, a.stdout + a.stderr);
+    assert.deepEqual(a.json.targets.map((t) => [t.pr, t.ci]), [[42, 'none']]);
+    assert.deepEqual(a.json.refused, [{ pr: 43, refused: 'CI_NOT_SUCCESSFUL' }], '조회 실패는 CI 없음이 아니다');
+
+    const none = b.mergePr(42);
+    assert.equal(none.code, 0, none.stdout + none.stderr);
+    assert.equal(none.json.merged, true);
+
+    const failed = b.mergePr(43);
+    assert.equal(failed.code, HELD);
+    assert.deepEqual(mutations(failed.calls), []);
+
+    w.setState({ checksByPr: { 42: 'zero', 43: 'zero' } });
+    assert.equal(w.batch([b.line(43, 'none'), 'MERGE-BATCH integration=1/1']).code, 0);
+    w.setState({ checksByPr: { 42: 'zero', 43: 'error' } });
+    const flaky = b.mergePr(43);
+    assert.equal(flaky.code, HELD);
+    assert.equal(flaky.json.holdCode, 'CI_NOT_SUCCESSFUL');
+    assert.equal(flaky.json.ci, 'unavailable', '승인 뒤 조회가 실패해도 none 으로 보지 않는다');
+    assert.deepEqual(mutations(flaky.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('#259 R-04 check 0개 PR 의 승인 기록은 merge.noCi 세 값 모두에서 ciGate 판정을 따른다', () => {
+  for (const noCi of [true, false, null]) {
+    const w = world();
+    try {
+      if (noCi !== null) writeFileSync(path.join(w.repo, '.issue', 'settings.json'), JSON.stringify({ merge: { noCi } }));
+      w.setState({ checks: 'zero' });
+      const gate = ciGate('none', noCi);
+      const a = w.approveMerge({ ci: 'none' });
+      if (gate === 'no-checks') {
+        assert.equal(a.code, 0, `noCi=${noCi} ${a.stdout}`);
+        assert.equal(w.merge().json.merged, true);
+      } else {
+        assert.equal(a.code, HELD, `noCi=${noCi} gate=${gate}`);
+        assert.deepEqual(a.json.refused, [{ pr: 42, refused: 'CI_NOT_SUCCESSFUL' }]);
+        assert.equal(w.merge().json.holdCode, 'MERGE_APPROVAL_REQUIRED');
+      }
+    } finally {
+      w.done();
+    }
+  }
+});
+
+test('#259 merge.autoProceed=true 여도 해소 push 는 승인 레코드와 지금 해소 내용이 맞아야 한다', () => {
+  const w = conflictWorld();
+  try {
+    writeFileSync(path.join(w.repo, '.issue', 'settings.json'), JSON.stringify({ merge: { autoProceed: true } }));
+    const before = w.remoteHead();
+    const r = w.cli('resolve', '--worktree', w.wt, '--continue', '--push');
+    assert.equal(r.code, HELD, r.stdout + r.stderr);
+    assert.equal(r.json.holdCode, 'CONFLICT_PUSH_APPROVAL_REQUIRED');
+    assert.equal(w.remoteHead(), before);
+
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+    const pushed = w.cli('resolve', '--worktree', w.wt, '--continue', '--push');
+    assert.equal(pushed.code, 0, pushed.stdout + pushed.stderr);
+    assert.equal(w.remoteHead(), w.git(w.wt, 'rev-parse', 'HEAD'));
+    assert.equal(w.git(w.wt, 'merge-base', '--is-ancestor', before, 'HEAD'), '', 'force 없는 push 라 원격 head 가 새 head 의 조상이다');
+  } finally {
+    w.done();
+  }
+});
+
+test('#259 Journal·승인 레코드·실행 출력에 attribution 줄과 승인자 밖의 개인 정보가 없다', () => {
+  const w = world();
+  try {
+    const a = w.approveMerge();
+    const m = w.merge();
+    const c = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(c.code, 0, c.stdout + c.stderr);
+    const records = approvalFiles(w).map((f) => JSON.parse(readFileSync(f, 'utf8')));
+    const ops = journal(w);
+    assert.ok(ops.length >= 2);
+    for (const text of [a.stdout, m.stdout, c.stdout, ...records.map((r) => JSON.stringify(r, null, 2)), ...ops.map((o) => JSON.stringify(o, null, 2))]) {
+      assert.deepEqual(findAttribution(text), [], text);
+      assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.[\w.]+/, '메일 주소를 남기지 않는다');
+    }
+    const identity = /^(approvedBy|author|user|userName|email|host|hostname)$/;
+    const keys = (value) => (value && typeof value === 'object'
+      ? Object.entries(value).flatMap(([k, v]) => [k, ...keys(v)]) : []);
+    for (const op of ops) assert.deepEqual(keys(op).filter((k) => identity.test(k)), [], 'Journal 은 승인자도 남기지 않는다');
+    for (const record of records) assert.deepEqual(keys(record).filter((k) => identity.test(k)), ['approvedBy'], '승인 레코드의 신원은 승인자뿐이다');
   } finally {
     w.done();
   }
