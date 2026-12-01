@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -486,11 +486,11 @@ test('scheduler 밖 PR 상태 조회가 실패하면 상태를 추측하지 않�
 });
 
 /** Journal 에 작업 하나를 남기고 끝나는 프로세스. statuses 순서대로 전이한다. */
-function journalOp(w, journal, statuses) {
+function journalOp(w, journal, statuses, errorCode = 'MERGE_NOT_OBSERVED') {
   const code = `
     import { beginOperation, transition } from ${JSON.stringify(path.join(HERE, 'issue-journal.mjs'))};
     let op = beginOperation({ cwd: process.cwd(), ...${JSON.stringify(journal)} });
-    for (const s of ${JSON.stringify(statuses)}) op = transition(op, s, s === 'recovery-required' ? { errorCode: 'MERGE_NOT_OBSERVED' } : {});
+    for (const s of ${JSON.stringify(statuses)}) op = transition(op, s, s === 'recovery-required' ? { errorCode: ${JSON.stringify(errorCode)} } : {});
   `;
   execFileSync('node', ['--input-type=module', '-e', code], { cwd: w.repo, env: w.env() });
 }
@@ -725,4 +725,56 @@ test('merge 기록 없이 원격에서 merge 된 PR 은 지난 close 기록이 �
   w.save();
   r = w.schedule(['--owned', '1']).json;
   assert.equal(w.entry(r, 101).status, 'completed');
+});
+
+test('T32 merge 뒤 통합 검증 실패를 기록하면 verifying 에서 recovery-required 로 가고, 재실행은 close 를 내지 않고 그 상태에서 이어진다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'completed']);
+  w.state.prState[101] = 'MERGED';
+  w.save();
+  let r = w.schedule(['--owned', '1']).json;
+  assert.deepEqual([w.entry(r, 101).status, r.resume.map((x) => x.next)], ['verifying', ['issue-merge close --issue 1']]);
+
+  const close = { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' };
+  journalOp(w, close, ['prepared', 'running', 'recovery-required'], 'INTEGRATION_FAILED');
+  for (let i = 0; i < 2; i += 1) {
+    r = w.schedule(['--owned', '1']).json;
+    const e = w.entry(r, 101);
+    assert.deepEqual([e.status, e.statusReason, r.resume], ['recovery-required', 'INTEGRATION_FAILED', []], '이슈를 닫으라고 하지 않는다');
+  }
+  assert.equal(w.state.issues[0].state, 'OPEN');
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  r = w.schedule(['--owned', '1']).json;
+  assert.equal(w.entry(r, 101).status, 'recovery-required', '자동으로 닫힌 이슈도 실패 기록이 있으면 완료가 아니다');
+
+  journalOp(w, close, ['prepared', 'running', 'completed']);
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  r = w.schedule(['--owned', '1']).json;
+  assert.equal(w.entry(r, 101).status, 'completed');
+});
+
+test('T32 Journal 정리로 merge 기록만 지워져도 scheduler 는 남은 통합 실패 기록으로 recovery-required 를 유지한다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'completed']);
+  w.state.prState[101] = 'MERGED';
+  w.save();
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'recovery-required'], 'INTEGRATION_FAILED');
+  const dir = path.join(w.repo, '.git', 'samsara', 'journal');
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+    if (JSON.parse(readFileSync(path.join(dir, f), 'utf8')).operationType === 'pr-merge') rmSync(path.join(dir, f));
+  }
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  for (let i = 0; i < 2; i += 1) {
+    const r = w.schedule(['--owned', '1']).json;
+    const e = w.entry(r, 101);
+    assert.deepEqual([e.status, e.statusReason, r.resume], ['recovery-required', 'INTEGRATION_FAILED', []], '기준을 잃어도 완료로 기울지 않는다');
+  }
 });

@@ -89,9 +89,9 @@ export const gitHost = {
     return repoSlugFromRemote(root);
   },
 
-  prForBranch(branch, opts = {}) {
+  prForBranch(branch, { state = 'all', ...opts } = {}) {
     const list = ghJson(
-      ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'number,state,url,isDraft,mergeable'],
+      ['pr', 'list', '--head', branch, '--state', state, '--json', 'number,state,url,isDraft,mergeable'],
       opts,
     );
     return list?.[0] ?? null;
