@@ -44,9 +44,9 @@ const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]*-\d{1,6}$/;
  * provider.type 은 resolveSetting 순서(저장소 → 사용자 → 기본값 github)로 읽는다. 허용되지 않는 값이면
  * SettingsError 로 멈춘다. 다른 트래커에 쓰는 것보다 낫다. 하위 설정(github·jira)은 사용자 설정에서 읽는다.
  */
-export function resolveProviderConfig(settings, { root } = {}) {
+export function resolveProviderConfig(settings, { root, persist = true } = {}) {
   if (!settings) warnRepoOnlyKeys(root, 'provider', ['github', 'jira']);
-  const raw = (settings ?? readIssueSettings()).provider ?? {};
+  const raw = (settings ?? readIssueSettings({ persist })).provider ?? {};
   return { type: resolveSetting('provider.type', { root, settings }).value, github: raw.github ?? {}, jira: raw.jira ?? {} };
 }
 
@@ -681,8 +681,8 @@ function jiraTracker(cfg) {
 
 /* ------------------------------------------------------------- 팩토리 */
 
-export function createTracker(root, { settings, repo } = {}) {
-  const cfg = resolveProviderConfig(settings, { root });
+export function createTracker(root, { settings, repo, persist } = {}) {
+  const cfg = resolveProviderConfig(settings, { root, persist });
   if (cfg.type === 'jira') return jiraTracker(cfg.jira);
   return githubTracker(root, { ...cfg.github, repo: repo ?? cfg.github.repo });
 }

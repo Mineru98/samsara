@@ -304,10 +304,17 @@ function lockLabel(lock) {
   return `${lock.scope ?? '?'}${lock.id ? ` ${lock.id}` : ''} (${path.basename(lock.path)})`;
 }
 
-/** 사용자·저장소 설정 파일을 다른 명령이 읽는 그대로 읽어 본다. 손상·읽기 실패와 스키마 위반을 낸다. */
+/**
+ * 사용자·저장소 설정 파일을 다른 명령이 읽는 그대로 읽어 본다. 손상·읽기 실패와 스키마 위반을 낸다.
+ * legacy 사용자 설정은 옮기지 않고 그 자리에서 읽는다. 옮기는 일은 다음 issue-* 실행이 한다.
+ */
 function settingsFindings(ctx) {
-  const user = !fs.existsSync(SETTINGS_PATH) && fs.existsSync(LEGACY_SETTINGS_PATH) ? LEGACY_SETTINGS_PATH : SETTINGS_PATH;
-  const findings = [];
+  const legacy = !fs.existsSync(SETTINGS_PATH) && fs.existsSync(LEGACY_SETTINGS_PATH);
+  const user = legacy ? LEGACY_SETTINGS_PATH : SETTINGS_PATH;
+  const findings = legacy ? [finding('warn', 'SETTINGS_MIGRATION_PENDING', `이전 필요: legacy 설정 ${LEGACY_SETTINGS_PATH} 를 아직 ${SETTINGS_PATH} 로 옮기지 않았다`, {
+    observedState: { file: LEGACY_SETTINGS_PATH }, expectedState: { file: SETTINGS_PATH },
+    suggestedAction: '다음 issue-* 실행(예: issue-start base)이 한 번 옮긴다. doctor 는 설정 파일을 쓰지 않는다',
+  })] : [];
   for (const file of [user, projectSettingsPath(ctx.root)]) {
     let settings;
     try {
@@ -341,7 +348,8 @@ function doctor(ctx, opts) {
 
   const settings = settingsFindings(ctx);
   findings.push(...settings);
-  check('settings', settings.length > 0 ? 'error' : 'ok', `설정 파일 ${settings.length > 0 ? `문제 ${settings.length}개` : '정상'}`);
+  check('settings', settings.some((f) => f.severity === 'error') ? 'error' : settings.length > 0 ? 'warn' : 'ok',
+    `설정 파일 ${settings.length > 0 ? `문제 ${settings.length}개` : '정상'}`);
 
   const { operations, unreadable } = collectOperations(ctx);
   for (const item of unreadable) {
@@ -443,7 +451,7 @@ function doctor(ctx, opts) {
     let issues;
     let settingsError = null;
     try {
-      issues = createTracker(ctx.root).issueList({ state: 'open', limit: TRACKER_LIMIT, fields: 'number,title,labels' });
+      issues = createTracker(ctx.root, { persist: false }).issueList({ state: 'open', limit: TRACKER_LIMIT, fields: 'number,title,labels' });
     } catch (error) {
       if (error?.name !== 'SettingsError') throw error;
       settingsError = error;
@@ -480,7 +488,7 @@ function collectPulls(ctx, opts) {
   if (ctx.pulls !== undefined) return ctx.pulls;
   ctx.pulls = null;
   if (opts.offline) return ctx.pulls;
-  const repo = resolveProviderConfig(undefined, { root: ctx.root }).github.repo;
+  const repo = resolveProviderConfig(undefined, { root: ctx.root, persist: false }).github.repo;
   const args = ['pr', 'list', '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,url,isDraft,headRefName,statusCheckRollup'];
   const r = run('gh', repo ? [...args, '--repo', repo] : args, { cwd: ctx.root });
   if (r.code !== 0) return ctx.pulls;
@@ -626,7 +634,7 @@ function mermaid(nodes, edges) {
 function overview(ctx, opts) {
   const roots = opts.issues;
   const lookups = new Map();
-  const base = opts.offline ? { issueLookup: () => ({ error: '--offline' }) } : createTracker(ctx.root);
+  const base = opts.offline ? { issueLookup: () => ({ error: '--offline' }) } : createTracker(ctx.root, { persist: false });
   const tracker = {
     issueLookup(n) {
       const found = base.issueLookup(n);

@@ -282,7 +282,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 
 `doctor` 의 `findings[]` 는 설계 25장 오류 구조에 `severity`(`error`·`warn`·`info`)를 더한 것이다. `ok` 는 `error` 가 하나도 없을 때 `true` 다.
 `checks[].status` 는 `ok`·`warn`·`error`·`unknown`·`skipped` 다.
-`settings` 점검은 사용자 설정(`~/.issue/settings.json`, 없으면 legacy)과 저장소 설정을 다른 명령이 읽는 방식 그대로 읽는다. 읽지 못하면 그 파일을 읽는 명령이 모두 멈추므로 `[error]` 다. 이때 `tracker` 는 `skipped` 다.
+`settings` 점검은 사용자 설정(`~/.issue/settings.json`, 없으면 legacy)과 저장소 설정을 다른 명령이 읽는 방식 그대로 읽는다. doctor 와 overview 는 트래커를 정할 때도 설정 파일을 쓰지 않는다(legacy 이전 없음). 읽지 못하면 그 파일을 읽는 명령이 모두 멈추므로 `[error]` 다. 이때 `tracker` 는 `skipped` 다.
 
 ```json observe:doctor
 {
@@ -331,6 +331,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | --- | --- | --- |
 | `RECOVERY_REQUIRED` | error | 중단된 Journal 작업, 또는 scheduler 의 복구 대기 항목 |
 | `SETTINGS_CORRUPT`, `SETTINGS_UNREADABLE`, `SETTINGS_SYMLINK_LOOP` | error | 사용자·저장소 설정 파일을 읽지 못함(JSON·객체 아님, schemaVersion 오류, 디렉터리·권한 없음, 링크 순환). 조치는 그 파일을 고치거나 지우는 것이다 |
+| `SETTINGS_MIGRATION_PENDING` | warn | 사용자 설정이 아직 legacy 위치(`~/.issue-plugin/settings.json`)에만 있다. doctor 는 옮기지 않고 그 자리에서 읽는다 |
 | `SETTINGS_INVALID`, `SETTINGS_SECRET` | error | 스키마에 맞지 않는 값(상위 키가 객체가 아님 포함)이나 설정 파일에 든 credential |
 | `OPERATION_RUNNING` | info | 살아 있는 프로세스가 진행 중인 작업 |
 | `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_UNSAFE_PATH` | error | 읽지 못한 Journal 파일 |

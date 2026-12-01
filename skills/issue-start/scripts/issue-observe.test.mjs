@@ -843,3 +843,35 @@ test('#355 Journal 디렉터리가 dangling symlink 면 operations·doctor 가 e
     assert.doesNotMatch(r.err, /JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH/);
   }
 });
+
+test('#355 doctor(비오프라인 포함)는 사용자 설정을 쓰지 않는다: 내용·mtime 이 그대로다', (t) => {
+  const f = fixture(t, { openIssues: [] });
+  const user = path.join(f.env.HOME, '.issue', 'settings.json');
+  const before = () => `${lstatSync(user).mtimeMs} ${readFileSync(user, 'utf8')}`;
+  const snapshot = before();
+  for (const args of [['doctor'], ['doctor', '--offline'], ['doctor', '--json'], ['overview', '129']]) {
+    const r = f.start(args);
+    assert.equal(r.code, 0, `${args.join(' ')}: ${r.err}`);
+    assert.equal(before(), snapshot, `${args.join(' ')} 가 ${user} 를 바꿨다`);
+  }
+});
+
+test('#355 legacy 설정만 있으면 doctor 는 옮기지 않고 "이전 필요" 로 보고한다', (t) => {
+  const f = fixture(t, { openIssues: [] });
+  const user = path.join(f.env.HOME, '.issue', 'settings.json');
+  const legacy = path.join(f.env.HOME, '.issue-plugin', 'settings.json');
+  mkdirSync(path.dirname(legacy), { recursive: true });
+  writeFileSync(legacy, '{"worktree":{"layout":"sibling"}}\n');
+  rmSync(user);
+  const stamp = `${lstatSync(legacy).mtimeMs} ${readFileSync(legacy, 'utf8')}`;
+  const out = f.json(['doctor']);
+  assert.equal(existsSync(user), false, 'doctor 가 legacy 설정을 옮겼다');
+  assert.equal(`${lstatSync(legacy).mtimeMs} ${readFileSync(legacy, 'utf8')}`, stamp);
+  const pending = out.findings.find((x) => x.code === 'SETTINGS_MIGRATION_PENDING');
+  assert.equal(pending?.severity, 'warn');
+  assert.match(pending.message, /^이전 필요: /);
+  assert.equal(out.checks.find((c) => c.name === 'settings').status, 'warn');
+  assert.equal(out.checks.find((c) => c.name === 'tracker').status, 'ok', '트래커 점검은 legacy 설정을 읽어 그대로 돈다');
+  assert.equal(f.start(['overview', '129']).code, 0);
+  assert.equal(existsSync(user), false, 'overview 도 옮기지 않는다');
+});

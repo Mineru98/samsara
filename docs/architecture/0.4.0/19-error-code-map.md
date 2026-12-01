@@ -65,6 +65,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `SETTINGS_SYMLINK_LOOP` | `INVALID_PATH` | 설정 파일·폴더 링크 순환. doctor finding | 한 줄 오류(1). doctor 는 0 | false | false |
 | `SETTINGS_INVALID` | - | 허용되지 않는 값, 상위 키가 객체가 아님. 미설정처럼 다루는 reader(`worktree.layout`, `issue.createMode`, 저장소 `git.baseBranch`)는 `! SETTINGS_INVALID` 경고 뒤 계속한다. doctor finding | 경고만(0) 또는 한 줄 오류(1). doctor 는 0 | false | false |
 | `SETTINGS_SECRET` | - | 설정 파일의 credential. doctor finding | 쓰기는 한 줄 오류(1). doctor 는 0 | false | false |
+| `SETTINGS_MIGRATION_PENDING` | - | 사용자 설정이 legacy 위치에만 있음. doctor finding(warn). doctor 는 옮기지 않는다 | 0 (`ok` 유지) | true | false |
 
 ### Provider (#210)
 
