@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
-  "reviewedSha": "5d7b1ae77a851b15f5ea5dc71c5a8ec936bfce5f",
+  "mergeBase": "e0fec119c827176d9b1de225bef829dd07c39bd9",
+  "reviewedSha": "47980c97b8aba6c5236265713462b4b108c10a35",
   "coverage": {
     "total_files": 2,
     "reviewed_files": 2,
@@ -13,28 +13,12 @@
   },
   "findings": [
     {
-      "path": "skills/issue-create/scripts/attribution-cleanup.mjs",
-      "start_line": 67,
-      "end_line": 72,
-      "category": "bug",
-      "severity": "low",
-      "content": "PR 항목 가드는 Number.isInteger(pr.number) 만 확인해 0 이나 음수 number 를 통과시킵니다. 반면 127행의 대상 id 검사는 Number.isSafeInteger(id) && id > 0 으로 더 엄격합니다. 그래서 {\"number\":0,\"more\":false,\"reviews\":[{\"id\":5,\"body\":\"...푸터...\"}]} 같은 응답이 오면 리뷰 id 는 유효하므로 걸러지지 않고, --apply 시 repos/<repo>/pulls/0/reviews/5 로 PUT 쓰기 호출이 나갑니다. 리뷰 쓰기 경로에는 PR 번호도 들어가므로 number 도 id 와 같은 기준(양의 안전 정수)으로 검사하는 편이 일관됩니다. 또 number 가 문자열처럼 '있지만 정수가 아닌' 경우에도 오류 문구는 'number·reviews 가 없습니다' 라고 나와 원인을 오해하게 만듭니다."
-    },
-    {
-      "path": "skills/issue-create/scripts/attribution-cleanup.mjs",
-      "start_line": 67,
-      "end_line": 71,
-      "category": "maintainability",
-      "severity": "low",
-      "content": "가드는 pr.more !== true 일 때만 reviews 배열을 요구하는데, 71행 분기는 pr.more 의 참/거짓(truthiness)으로 REST 재조회를 결정합니다. more 가 1 이나 \"yes\" 같은 참 값이면서 reviews 가 정상 배열이면, 가드는 배열을 확인하고 넘어가지만 실제로는 REST 경로를 탑니다. 반대 경우(참 값 + reviews 없음)는 가드에서 막히므로 지금 당장 잘못 쓰는 일은 없습니다. 다만 같은 필드를 두 곳에서 다른 기준으로 해석하므로, 분기도 pr.more === true 로 맞추면 읽기 쉽고 안전합니다."
-    },
-    {
       "path": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
-      "start_line": 177,
-      "end_line": 193,
+      "start_line": 180,
+      "end_line": 198,
       "category": "test",
       "severity": "low",
-      "content": "id 검증 테스트는 GraphQL 경로(more:false)로 들어온 review 종류만 다룹니다. 127행 필터는 issue·comment·review-comment·release 와 REST 재조회(more:true) 리뷰에도 적용되는 공통 로직이지만, 이 경로에서 id 가 없거나 0/null 일 때 쓰기 호출이 0회인지는 고정되어 있지 않습니다. 또 dry-run(--apply 없음)에서 건너뜀 안내가 나오고 FOUND 에서 빠지는지도 확인하지 않습니다. 수락 기준 2(리뷰 id 누락·null 시 쓰기 0회)는 충족하지만, 다른 종류 하나(예: release id null)를 케이스로 추가하면 회귀를 더 넓게 막을 수 있습니다."
+      "content": "잘못된 ID 테스트는 GraphQL 리뷰만 다룹니다. REST로 다시 읽은 리뷰와 릴리즈의 잘못된 ID는 별도 가짜 gh 실행에서 건너뜀 안내와 함께 제외되고 정상 대상만 수정되는 것을 확인했습니다. 기존 테스트에는 이 조합이 없어 REST 재조회나 릴리즈 매핑에서 잘못된 ID를 그대로 쓰는 회귀를 놓칠 수 있습니다."
     }
   ]
 }
