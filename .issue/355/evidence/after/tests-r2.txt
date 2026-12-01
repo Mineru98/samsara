@@ -1,0 +1,9 @@
+ℹ tests 1038
+ℹ suites 18
+ℹ pass 1027
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 11
+ℹ todo 0
+ℹ duration_ms 60410.602821
+HEAD 899407d · node --test $(git ls-files '*.test.mjs') · TMPDIR=저장소 밖

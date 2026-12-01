@@ -5,52 +5,117 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "952390ef9840b52d09c16f7c8568db909dc31eac",
-  "reviewedSha": "7904152f365fe452189992f77389ea69b6269afa",
+  "reviewedSha": "899407d6478b1e44f02a394395c45b6911e59a9d",
   "coverage": {
     "total_files": 37,
-    "reviewed_files": 37,
-    "skipped_files": []
+    "reviewed_files": 17,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "generated copy of tools/shared/issue-common.mjs"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "generated copy of tools/shared/issue-common.mjs"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "generated copy of tools/shared/issue-common.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "generated copy of tools/shared/issue-common.mjs"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "generated copy of tools/shared/issue-journal.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "generated copy of tools/shared/issue-journal.mjs"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "generated bundle"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "generated bundle"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "generated bundle"
+      }
+    ]
   },
   "findings": [
     {
-      "path": "skills/issue-start/scripts/issue-observe.mjs",
-      "start_line": 329,
-      "end_line": 331,
-      "category": "security",
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 98,
+      "end_line": 103,
+      "category": "bug",
       "severity": "medium",
-      "content": "doctor가 설정의 잘못된 타입을 설명하며 credential 값을 평문 출력한다. checkSettings는 타입이 틀린 컨테이너 전체를 JSON.stringify한 메시지를 만들고, redact는 환경변수의 값과 알려진 토큰 패턴만 가린다. worktree 배열 안에 password를 넣은 임시 설정으로 실행하면 SETTINGS_SECRET이 함께 나와도 SETTINGS_INVALID에 비밀번호가 남는다. 텍스트와 JSON 진단에 설정값 대신 키 경로와 기대 타입을 쓰면 출력이나 증거에 credential이 남지 않는다."
+      "content": "loadStore still disagrees with the observe queue reader when an entry has a valid status but `history` is missing, null, or not an array. observe (issue-observe.mjs:170) treats a bad history as [] and reports the store as healthy (`unreadable: []`). The scheduler passes loadStore and then crashes with an uncaught TypeError, either at line 396 (`e.history.at(-1)` → \"Cannot read properties of null (reading 'at')\") or at the spreads on lines 131/352. Reproduced: set `entries['101'].history = null` (or delete it) after a first `schedule --owned 1`. `schedule` then exits 1 with a TypeError stack, while `issue-start queue --json` returns exit 0 and `unreadable: []`. This is the same TypeError-vs-SCHEDULER_CORRUPT class the branch fixes for `status`. Either validate `Array.isArray(entry.history)` in loadStore (and mark the store SCHEDULER_CORRUPT in observe), or normalize it in both readers."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
       "start_line": 98,
-      "end_line": 101,
+      "end_line": 98,
       "category": "bug",
       "severity": "medium",
-      "content": "Object.hasOwn이 status를 문자열 키로 강제 변환한다. 임시 저장소에서 preflight 문자열 하나가 든 배열를 넣으면 issue-start overview는 SCHEDULER_CORRUPT로 보고하지만 issue-merge schedule mark는 손상된 항목의 상태를 resolving으로 바꾸고 저장한다. SCHEDULER_STATUSES.includes(entry?.status)로 검사하면 문자열 상태만 받아 두 명령의 판정이 일치한다."
-    },
-    {
-      "path": "hooks/check-cli.mjs",
-      "start_line": 277,
-      "end_line": 277,
-      "category": "maintainability",
-      "severity": "low",
-      "content": "설정 읽기 오류의 실제 원인인 EISDIR·EACCES가 SettingsError.message로 옮겨졌지만 hook은 readError.code만 출력한다. 점검은 계속되지만 사용자는 SETTINGS_UNREADABLE만 보고 권한 문제와 디렉터리 경로를 구분할 수 없다."
+      "content": "The new entries-shape check (`!store.entries || typeof store.entries !== 'object'`), like observe's matching check, accepts an array. With `entries: []`, both readers accept the store, so their verdicts agree. The scheduler then writes `store.entries[101] = entry` into the array, and saveStore serializes it as a 102-element sparse array padded with `null`. The next run fails with `SCHEDULER_CORRUPT: 항목 0 의 status undefined`, and observe also flags it SCHEDULER_CORRUPT, so the scheduler corrupts its own store. Reproduced with readyWorld: `entries=[]` → first `schedule` exit 0, second exit 2, and the store file now starts with `\"entries\": [ null, null, ...`. Reject `Array.isArray(store.entries)` as SCHEDULER_UNSUPPORTED_SCHEMA in both loadStore and issue-observe.mjs:163, so 'shape of entries' parity actually covers arrays."
     },
     {
       "path": "skills/issue-start/scripts/issue-observe.mjs",
-      "start_line": 774,
-      "end_line": 774,
+      "start_line": 163,
+      "end_line": 169,
       "category": "bug",
       "severity": "low",
-      "content": "overview의 손상 파일 안내가 그 파일의 항목은 위에 없다고 단정한다. 실제로 collectQueue는 잘못된 항목만 빼므로, 같은 파일에 있는 정상 항목을 이슈 블록에 표시한 직후 그 파일의 항목이 없다고 알려 준다. observe.md의 schedulerUnreadable 설명에도 같은 모순이 있다."
-    },
-    {
-      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
-      "start_line": 1627,
-      "end_line": 1643,
-      "category": "test",
-      "severity": "low",
-      "content": "#355의 unsafe path 테스트는 merge의 hold JSON만 확인한다. resolve --continue --push가 hold의 detail을 유지한다는 것(issue-merge.mjs:810)과 guarded가 HINT에 없는 LOCK_HELD_IN_PROCESS·JOURNAL_INVALID_TRANSITION을 hold로 바꾸지 않는다는 것(issue-merge-guard.mjs:442)은 현재 테스트에서 검증하지 않는다. 각 조건을 제거해도 이 테스트는 통과한다."
+      "content": "One verdict mismatch is left between collectQueue and loadStore. loadStore throws SCHEDULER_CORRUPT when the store's `baseBranch` or `repositoryId` doesn't match the file it was loaded as (issue-merge-scheduler.mjs:97). collectQueue never checks either field, so doctor/queue/overview report such a file as healthy, with `unreadable: []` and queue `[ok]`, while every `schedule` for that base fails. Reproduced by setting `baseBranch: 'other'` in the store: schedule exits 2 with SCHEDULER_CORRUPT, and `issue-start queue --json` exits 0 with `unreadable: []`. Consider checking that `storePath`'s hash matches `store.baseBranch` and that `repositoryId === repositoryId(repoIdentity(root))`, and adding the file to unreadable as SCHEDULER_CORRUPT."
     }
   ]
 }
