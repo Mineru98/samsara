@@ -1,0 +1,10 @@
+{
+  "repo": "Mineru98/samsara",
+  "base": "main",
+  "governance": {
+    "branchProtection": "none",
+    "rulesets": "none",
+    "requiredUpToDate": "none",
+    "mergeQueue": "none"
+  }
+}
