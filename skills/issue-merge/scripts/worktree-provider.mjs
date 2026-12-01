@@ -95,11 +95,11 @@ function findEntry(repositoryRoot, worktreePath) {
   return list({ repositoryRoot }).find((e) => canonical(e.path) === target) ?? null;
 }
 
-/** discardIssueData 면 `.issue/` 아래 untracked 작업 파일은 워크트리와 함께 버릴 것이라 dirty 로 세지 않고 workFiles 로 돌려준다. */
+/** discardIssueData 면 untracked 작업 파일(issueWorkFiles)은 워크트리와 함께 버릴 것이라 dirty 로 세지 않고 workFiles 로 돌려준다. */
 function inspect({ repositoryRoot, worktreePath }, { discardIssueData = false } = {}) {
   const entry = findEntry(repositoryRoot, worktreePath);
   if (!entry) return null;
-  const status = git(['status', '--porcelain', '-z'], { cwd: entry.path });
+  const status = git(['status', '--porcelain', '-z', '-uall'], { cwd: entry.path });
   const lines = status.out.split('\0').filter(Boolean);
   const workFiles = discardIssueData && status.code === 0 ? issueWorkFiles(lines) : [];
   return { ...entry, dirty: status.code !== 0 || lines.length > workFiles.length, workFiles };
@@ -418,8 +418,9 @@ function removeWith(provider, drop) {
       // git worktree remove·wt remove 는 untracked 가 있으면 --force 를 요구한다. 계획이 버리기로 한 작업 파일만 먼저 지운다.
       for (const file of plan.workFiles ?? []) {
         const target = path.join(worktreePath, file);
-        if (isWithin(path.join(worktreePath, WORKSPACE_DIR), target)) rmSync(target, { recursive: true, force: true });
+        if (isWithin(path.join(worktreePath, WORKSPACE_DIR), target)) rmSync(target, { force: true });
       }
+      const expectedTree = plan.workFiles?.length ? contentTree(worktreePath) : plan.contentTree;
       const failure = drop(plan, { force: allowForce });
       const gone = () => !findEntry(root, worktreePath) && !occupied(worktreePath);
       const branchLost = () => Boolean(branch) && !refExists(root, `refs/heads/${branch}`);
@@ -429,7 +430,7 @@ function removeWith(provider, drop) {
         const after = findEntry(root, worktreePath);
         const untouched = failure.errorCode !== 'PROVIDER_TIMEOUT'
           && after?.branch === branch && after?.head === plan.headSha && after?.locked === plan.locked
-          && occupied(worktreePath) && !branchLost() && contentTree(worktreePath) === plan.contentTree;
+          && occupied(worktreePath) && !branchLost() && contentTree(worktreePath) === expectedTree;
         return result({
           ...failure, worktreeRemoved: gone(), remainingFiles: remainingFiles(worktreePath), recoveryRequired: !untouched,
         });

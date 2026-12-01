@@ -58,7 +58,7 @@ function worktreeReasons(wt, headRefOid) {
   const head = git(['rev-parse', 'HEAD'], { cwd: wt });
   if (head.code !== 0) hold.push('워크트리 HEAD 를 조회하지 못함');
   else if (head.out !== headRefOid) hold.push('워크트리 HEAD 와 PR head 가 다름(미push 커밋)');
-  const status = git(['status', '--porcelain'], { cwd: wt });
+  const status = git(['status', '--porcelain', '-uall'], { cwd: wt });
   if (status.code !== 0) return { hold: [...hold, '워크트리 상태를 조회하지 못함'], notes };
   const dirty = status.out.split('\n').filter(Boolean);
   const scratch = issueWorkFiles(dirty);

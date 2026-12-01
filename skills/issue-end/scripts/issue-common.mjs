@@ -822,12 +822,18 @@ export function isImageEvidence(file) {
 /** issue-end 가 증거 폴더 바로 아래에 두는 작업 파일. PR 본문 원고라 증거가 아니다. */
 export const EVIDENCE_WORK_FILES = Object.freeze(['pr-body.md']);
 
+/** 저장소 기준 경로가 `.issue/<key>/evidence/` 바로 아래의 작업 파일인지. */
+export function isEvidenceWorkFile(rel) {
+  const parts = rel.split('/');
+  return parts.length === 4 && parts[0] === WORKSPACE_DIR && parts[2] === 'evidence' && EVIDENCE_WORK_FILES.includes(parts[3]);
+}
+
 /**
- * `git status --porcelain` 줄 중 `.issue/` 아래 untracked 항목의 경로. issue-* 가 남긴 작업 파일이지 코드 변경이 아니다.
- * candidates 와 cleanup 이 같은 규칙으로 판정한다.
+ * `git status --porcelain -uall` 줄 중 untracked 작업 파일의 경로. 코드 변경도 증거도 아니다.
+ * candidates·cleanup·context 가 같은 규칙으로 판정한다. `-uall` 이 아니면 폴더째 한 줄로 접혀 걸러지지 않는다.
  */
 export function issueWorkFiles(lines) {
-  return lines.filter((line) => line.startsWith(`?? ${WORKSPACE_DIR}/`)).map((line) => line.slice(3));
+  return lines.filter((line) => line.startsWith('?? ') && isEvidenceWorkFile(line.slice(3))).map((line) => line.slice(3));
 }
 
 /**
@@ -845,8 +851,10 @@ export function listEvidence(root, key) {
       const full = path.join(p, e.name);
       if (e.isDirectory()) walk(full);
       else if (isSessionJson(full, e.name)) continue;
-      else if (p === base && EVIDENCE_WORK_FILES.includes(e.name)) continue;
-      else files.push(path.relative(root, full).split(path.sep).join('/'));
+      else {
+        const rel = path.relative(root, full).split(path.sep).join('/');
+        if (!isEvidenceWorkFile(rel)) files.push(rel);
+      }
     }
   };
   walk(base);

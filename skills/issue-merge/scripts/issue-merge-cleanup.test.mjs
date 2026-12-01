@@ -271,7 +271,7 @@ test('#354 issue-end 가 남긴 pr-body.md 만 untracked 면 auto 이고 승인 
       const dry = t.runCleanup('--dry-run');
       assert.equal(dry.auto, true, `${provider}: ${JSON.stringify(dry)}`);
       assert.deepEqual(dry.dirty, []);
-      assert.deepEqual(dry.workFiles, ['.issue/']);
+      assert.deepEqual(dry.workFiles, ['.issue/185/evidence/pr-body.md']);
 
       const r = t.runCleanup();
       assert.equal(r.worktreeRemoved, true, `${provider}: ${JSON.stringify(r)}`);
@@ -298,6 +298,27 @@ test('#354 작업 파일 밖의 미커밋 변경은 작업 파일이 함께 있�
   }
 });
 
+test('#354 커밋 안 된 증거는 작업 파일이 아니라 pr-body.md 와 함께 있어도 승인 없이 지우지 않는다', () => {
+  const t = setupRemote();
+  try {
+    const ev = path.join(t.wt, '.issue', '185', 'evidence');
+    mkdirSync(path.join(ev, 'after'), { recursive: true });
+    writeFileSync(path.join(ev, 'pr-body.md'), '본문\n');
+    writeFileSync(path.join(ev, 'after', 'a.webp'), 'x');
+    const dry = t.runCleanup('--dry-run');
+    assert.equal(dry.auto, false);
+    assert.deepEqual(dry.dirty, ['?? .issue/185/evidence/after/a.webp']);
+    assert.deepEqual(dry.workFiles, ['.issue/185/evidence/pr-body.md']);
+
+    const r = t.cli(['cleanup', '--worktree', t.wt]);
+    assert.equal(r.code, 3, r.stderr);
+    assert.ok(existsSync(path.join(ev, 'after', 'a.webp')));
+    assert.ok(existsSync(path.join(ev, 'pr-body.md')), '멈추면 작업 파일도 건드리지 않는다');
+  } finally {
+    t.cleanup();
+  }
+});
+
 test('#354 워크트리 HEAD 가 원격 브랜치와 다르면(push 안 된 커밋) 승인 없이 지우지 않는다', () => {
   const t = setupRemote();
   try {
@@ -305,7 +326,7 @@ test('#354 워크트리 HEAD 가 원격 브랜치와 다르면(push 안 된 커�
     const dry = t.runCleanup('--dry-run');
     assert.equal(dry.auto, false);
     assert.notEqual(dry.headSha, dry.remoteHead);
-    assert.deepEqual(dry.askReasons, ['워크트리 HEAD 가 원격 브랜치와 다름(push 안 된 커밋)']);
+    assert.deepEqual(dry.askReasons, ['워크트리 HEAD 가 원격 브랜치 HEAD 와 다름']);
 
     const r = t.cli(['cleanup', '--worktree', t.wt, '--head', dry.headSha]);
     assert.equal(r.code, 3, r.stderr);

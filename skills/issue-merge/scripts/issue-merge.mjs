@@ -1328,7 +1328,7 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
   const tracker = createTracker(root);
   const view = issue && tracker.auth().ok ? tracker.issueView(issue) : null;
   const pr = branch && gitHost.auth().ok ? gitHost.prForBranch(branch) : null;
-  const status = git(['status', '--porcelain'], { cwd: wt });
+  const status = git(['status', '--porcelain', '-uall'], { cwd: wt });
   const lines = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
   // issue-end 가 남긴 pr-body.md 같은 작업 파일은 워크트리와 함께 지운다(candidates 와 같은 규칙).
   const workFiles = lines ? issueWorkFiles(lines) : [];
@@ -1355,7 +1355,7 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
   ].filter(Boolean);
   const remote = remoteBranchFacts(root, branch, () => ({ pr, view }));
   askReasons.push(...remote.blockers.filter((reason) => !askReasons.includes(reason)));
-  if (remote.remoteHead && headSha && headSha !== remote.remoteHead) askReasons.push('워크트리 HEAD 가 원격 브랜치와 다름(push 안 된 커밋)');
+  if (remote.remoteHead && headSha && headSha !== remote.remoteHead) askReasons.push('워크트리 HEAD 가 원격 브랜치 HEAD 와 다름');
   return {
     dryRun: true, provider: plan.provider, worktree: wt, branch: branch ?? null, issue,
     issueState: view?.state ?? null, prState: pr?.state ?? null, dirty, workFiles,

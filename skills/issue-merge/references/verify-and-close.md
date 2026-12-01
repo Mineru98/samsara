@@ -391,7 +391,7 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 
 | `--dry-run` 출력 | 행동 |
 | --- | --- |
-| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 워크트리 HEAD 가 원격 작업 브랜치와 같고(push 안 된 커밋 없음), 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않고, 원격 작업 브랜치가 없거나 지워도 안전하다는 뜻이다 |
+| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 워크트리 HEAD 가 원격 작업 브랜치 HEAD 와 같고(push 안 된 커밋 없음), 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않고, 원격 작업 브랜치가 없거나 지워도 안전하다는 뜻이다 |
 | `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다. 사용자가 지우라고 답한 워크트리만 `approve --operation worktree-cleanup --worktree <경로> --branch <브랜치>` 로 기록한 뒤 지운다 |
 
 `cleanup` 은 실행 직전에 판정을 다시 한다. 멈출 때는 모두 exit 3 이고 아무것도 지우지 않는다.
@@ -424,7 +424,7 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 
 로컬 브랜치는 `git branch -d` 로만 지운다. squash·rebase merge 처럼 base 에 그 커밋이 없으면 git 이 거부해 브랜치가 남고, `branchDeleted: false` 와 함께 `reason` 에 사유가 실린다. `branchDeleted` 는 실행 뒤 브랜치가 실제로 없는지다(`--recover` 로 이어 받은 정리에서 이미 지워진 브랜치도 `true`).
 결과는 출력의 `remoteBranchDeleted` 와 `remoteBranchReason` 에 있다. 원격 삭제 실패(권한, 이미 삭제됨)는 `remoteBranchReason` 에 사유만 남기고 정리를 계속한다. exit code 는 바뀌지 않는다.
-제거 뒤 상태도 다시 확인해 함께 낸다. `verified` 는 워크트리가 git 목록과 디스크에서 모두 사라졌는지, `remainingFiles` 는 경로에 남은 항목, `evidencePreserved` 는 `evidence/issue-<n>`(로컬·원격)과 증거 URL 때문에 남긴 원격 브랜치가 제거 뒤에도 있는지다. `evidencePreserved: false` 면 정리 보고에 그대로 올린다. 워크트리의 gitignore 대상(`.issue/<번호>/` 사본 등)은 예전처럼 함께 지워지고, dry-run 의 `ignoredFiles` 에 목록이 있다. `.issue/` 아래 untracked 항목(issue-end 가 남긴 `pr-body.md` 등)은 candidates 와 같은 규칙으로 작업 파일로 보고 미커밋 변경으로 세지 않는다. dry-run 의 `workFiles` 에 목록이 있고 워크트리와 함께 지워진다.
+제거 뒤 상태도 다시 확인해 함께 낸다. `verified` 는 워크트리가 git 목록과 디스크에서 모두 사라졌는지, `remainingFiles` 는 경로에 남은 항목, `evidencePreserved` 는 `evidence/issue-<n>`(로컬·원격)과 증거 URL 때문에 남긴 원격 브랜치가 제거 뒤에도 있는지다. `evidencePreserved: false` 면 정리 보고에 그대로 올린다. 워크트리의 gitignore 대상(`.issue/<번호>/` 사본 등)은 예전처럼 함께 지워지고, dry-run 의 `ignoredFiles` 에 목록이 있다. issue-end 가 남긴 untracked `.issue/<번호>/evidence/pr-body.md` 는 candidates·`issue-end context` 와 같은 규칙으로 작업 파일로 보고 미커밋 변경으로 세지 않는다. dry-run 의 `workFiles` 에 목록이 있고 워크트리와 함께 지워진다. 커밋 안 된 다른 증거는 그대로 미커밋 변경이다.
 
 자동으로 지운 워크트리·로컬 브랜치·원격 브랜치·base-tree 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
 

@@ -40,7 +40,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   git, fail, parseArgs, repoRoot, currentBranch, isLinkedWorktree, detectBase,
-  evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock,
+  evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock, issueWorkFiles,
   mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings,
 } from './issue-common.mjs';
 import { createTracker, gitHost, evidenceUrls, setTrackerStatus } from './issue-tracker.mjs';
@@ -135,6 +135,7 @@ function cmdContext(args) {
   const trackerAuth = tracker.auth();
   const evidence = evidenceSummary(root, key);
   const publication = evidencePublication(root, key, base, evidence);
+  const status = git(['status', '--porcelain', '-uall']).out.split('\n').filter(Boolean);
 
   const ctx = {
     repoRoot: root,
@@ -155,7 +156,8 @@ function cmdContext(args) {
     evidencePublished: publication.published,
     evidencePublishedRef: publication.ref,
     evidencePublication: publication,
-    dirty: git(['status', '--porcelain']).out.split('\n').filter(Boolean).length,
+    // PR 본문 원고(pr-body.md)는 작업 파일이라 미커밋 변경으로 세지 않는다.
+    dirty: status.length - issueWorkFiles(status).length,
     ahead: null,
     upstream: git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']).out || null,
     provider: tracker.provider,
