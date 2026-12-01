@@ -1,0 +1,78 @@
+#### 정상 기록 1개 + 손상 기록들
+$ node issue-start.mjs operations
+끝나지 않은 작업이 없다.
+✗ 읽지 못한 Journal 파일 20261201T000001Z-trunc.json (JOURNAL_CORRUPT)
+✗ 읽지 못한 Journal 파일 20261201T000002Z-empty.json (JOURNAL_CORRUPT)
+✗ 읽지 못한 Journal 파일 20261201T000003Z-schema.json (JOURNAL_CORRUPT)
+✗ 읽지 못한 Journal 파일 20261201T000004Z-status.json (JOURNAL_CORRUPT)
+✗ 읽지 못한 Journal 파일 20261201T000005Z-nohist.json (JOURNAL_CORRUPT)
+✗ 읽지 못한 Journal 파일 20261201T000006Z-array.json (JOURNAL_CORRUPT)
+✗ 읽지 못한 Journal 파일 20261201T000007Z-null.json (JOURNAL_CORRUPT)
+✗ 읽지 못한 Journal 파일 20261201T000008Z-evil.json (JOURNAL_CORRUPT)
+  → exit=0
+$ node issue-start.mjs operations --json
+{
+  "schema": "samsara-observe/v1",
+  "command": "operations",
+  "operations": [],
+  "unreadable": [
+    {
+      "file": "20261201T000001Z-trunc.json",
+      "error": "JOURNAL_CORRUPT"
+    },
+    {
+  → exit=0
+$ node issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s09/repo/.git
+[ok] settings: 설정 파일 정상
+[error] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 8개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 2개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[ok] agents: herdr agent 0개
+[skipped] tracker: --offline
+  → exit=0
+$ node issue-start.mjs worktree 129 --slug herdr-tab --no-status
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/fx/s09/repo-issue-129 (이미 $S/fx/s09/repo-issue-129 에 연결됨)
+! journal 파일을 읽지 못해 재조정에서 뺐다(JOURNAL_CORRUPT): 20261201T000001Z-trunc.json
+! journal 파일을 읽지 못해 재조정에서 뺐다(JOURNAL_CORRUPT): 20261201T000002Z-empty.json
+! journal 파일을 읽지 못해 재조정에서 뺐다(JOURNAL_CORRUPT): 20261201T000003Z-schema.json
+! journal 파일을 읽지 못해 재조정에서 뺐다(JOURNAL_CORRUPT): 20261201T000004Z-status.json
+! journal 파일을 읽지 못해 재조정에서 뺐다(JOURNAL_CORRUPT): 20261201T000005Z-nohist.json
+! journal 파일을 읽지 못해 재조정에서 뺐다(JOURNAL_CORRUPT): 20261201T000006Z-array.json
+! journal 파일을 읽지 못해 재조정에서 뺐다(JOURNAL_CORRUPT): 20261201T000007Z-null.json
+! journal 파일을 읽지 못해 재조정에서 뺐다(JOURNAL_CORRUPT): 20261201T000008Z-evil.json
+  → exit=0
+$ node issue-start.mjs worktree 130 --slug other --no-status --dry-run
+✗ 이슈 #130 를 트래커에서 읽지 못해 선행을 확인하지 못했다. 워크트리를 만들지 않았다.
+  다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다. 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pending-predecessors 를 �
+  → exit=2
+#### --dismiss 로 손상·위조 기록 처리
+$ node issue-start.mjs worktree 129 --slug herdr-tab --dismiss ../../evil
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/fx/s09/repo-issue-129 (이미 $S/fx/s09/repo-issue-129 에 연결됨)
+✗ 이 이슈의 끝나지 않은 워크트리 생성 기록이 아니다: ../../evil
+  → exit=1
+$ node issue-start.mjs worktree 129 --slug herdr-tab --dismiss nonexistent
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/fx/s09/repo-issue-129 (이미 $S/fx/s09/repo-issue-129 에 연결됨)
+✗ 이 이슈의 끝나지 않은 워크트리 생성 기록이 아니다: nonexistent
+  → exit=1
+/etc 가 건드려졌는가: 287  (워크트리 목록)
+$S/fx/s09/repo            a288d32 [main]
+$S/fx/s09/repo-issue-129  a288d32 [fix/129-herdr-tab]
+#### journal 디렉터리가 symlink
+$ node issue-start.mjs operations
+✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다: $S/fx/s09/repo/.git/samsara/journal
+  → exit=1
+$ node issue-start.mjs worktree 131 --slug sym --no-status
+✗ 이슈 #131 를 트래커에서 읽지 못해 선행을 확인하지 못했다. 워크트리를 만들지 않았다.
+  다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다. 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pending-predecessors 를 �
+  → exit=2
+#### journal 파일 권한 000
+$ node issue-start.mjs operations
+✗ EACCES: permission denied, open '$S/fx/s09/repo/.git/samsara/journal/20261201T000001Z-trunc.json'
+  → exit=1

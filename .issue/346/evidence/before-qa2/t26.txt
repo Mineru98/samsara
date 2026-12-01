@@ -1,0 +1,61 @@
+### 준비: approve + schedule --claim
+approve exit=0
+  schedule --claim exit=0
+  entry: pr141 analyzing lastError=null retry=0 reason="claim" | action=merge | claimed=[41] | resume=[] | errors=[]
+### A. merging 중 SIGKILL (원격은 아직 OPEN)
+  merge 프로세스 PID=3887382, gh pr merge PID=3887465 실행 중
+  schedule  exit=0
+  entry: pr141 merging lastError=null retry=0 reason="journal running" | action=wait | claimed=[] | resume=[] | errors=[]
+  Journal:
+20261201T132258350Z-1c2f1afd.json
+  killed
+  schedule  exit=0
+  entry: pr141 awaiting-approval lastError=MERGE_INTERRUPTED retry=0 reason="MERGE_INTERRUPTED: merge tab 이 이어가거나 release 한다" | action=wait | claimed=[] | resume=[] | errors=[]
+  release + 재claim
+  release exit=0
+  schedule  exit=0
+  entry: pr141 ready lastError=DISPATCH_RELEASED retry=1 reason="null" | action=merge | claimed=[] | resume=[] | errors=[]
+  schedule --claim exit=0
+  entry: pr141 analyzing lastError=DISPATCH_RELEASED retry=1 reason="claim" | action=merge | claimed=[41] | resume=[] | errors=[]
+### B. 원격은 merge 됐는데 로컬이 죽음 (T26/T55 verifying)
+  schedule --claim exit=0
+  entry: pr141 analyzing lastError=DISPATCH_RELEASED retry=2 reason="claim" | action=merge | claimed=[41] | resume=[] | errors=[]
+  schedule  exit=0
+  entry: pr141 verifying lastError=DISPATCH_RELEASED retry=2 reason="journal running, 원격 MERGED" | action=none | claimed=[] | resume=[{"pr":141,"issue":41,"next":"issue-merge close --issue 41","reason":"merge 뒤 close 전"}] | errors=[]
+### C. close 중 SIGKILL (verifying)
+  close 프로세스 PID=3888106 gh PID=3888160 실행 중
+  schedule  exit=0
+  entry: pr141 verifying lastError=DISPATCH_RELEASED retry=2 reason="journal running, 원격 MERGED" | action=none | claimed=[] | resume=[] | errors=[]
+  schedule  exit=0
+  entry: pr141 verifying lastError=DISPATCH_RELEASED retry=2 reason="journal running, 원격 MERGED" | action=none | claimed=[] | resume=[{"pr":141,"issue":41,"next":"issue-merge close --issue 41","reason":"issue-close running"}] | errors=[]
+### D. 재실행: close 를 새로 실행
+  close exit=0
+{
+  "closed": true,
+  "provider": "github",
+  "issue": 41,
+  "issueKey": "#41",
+  "commented": true,
+  "approvalId": "issue-merge:pr-merge:6148c5427d8899bed3948919ad384d844a9e0b737f643a61b622cd9226535404",
+  "closeObserved": true
+}
+  schedule  exit=0
+  entry: pr141 completed lastError=DISPATCH_RELEASED retry=2 reason="issue-close completed" | action=none | claimed=[] | resume=[] | errors=[]
+### gh 쓰기 호출 목록
+1796131378398	WRITE	gh pr merge 141 --squash --match-head-commit 59c515311d4f251dff4bafaf4313fa9921eaeafe
+1796131380124	WRITE	gh pr merge 141 --squash --match-head-commit 59c515311d4f251dff4bafaf4313fa9921eaeafe
+1796131380618	WRITE	gh label create status:close --color 6a737d --description merge 되어 종료됨
+1796131380633	WRITE	gh issue edit 41 --add-label status:close --remove-label status:review
+1796131380654	WRITE	gh issue comment 41 --body-file /dev/null
+1796131381682	WRITE	gh label create status:close --color 6a737d --description merge 되어 종료됨
+1796131381704	WRITE	gh issue edit 41 --add-label status:close --remove-label status:review
+1796131381728	WRITE	gh issue comment 41 --body-file /dev/null
+1796131381771	WRITE	gh issue close 41
+t26 exit=0
+$ issue-start operations
+끝나지 않은 작업이 없다.
+exit=0
+$ issue-start doctor --offline
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+결과: 조치가 필요한 문제 없음
+exit=0

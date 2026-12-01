@@ -369,6 +369,7 @@ function acquire(key, opts, started, deadline) {
 
       const now = Date.now();
       // brief lock 은 기한보다 오래 쥐지 않는다. 그보다 오래된 확인 불가 소유자는 기다려도 풀리지 않는다.
+      // 기준은 요청 시점이 아니라 lock 파일 나이(소유자가 잡은 시각으로 맞춘 mtime)다. 방금 잡힌 lock 이면 나이가 기한을 넘을 때 멈춘다.
       if (now >= deadline || (state === 'unknown' && opts.brief && heldLongerThan(key.path, deadline - started))) {
         throw new LockError(state === 'unknown' ? 'LOCK_OWNER_UNKNOWN' : 'LOCK_TIMEOUT', {
           scope: key.scope, id: key.id, path: key.path, owner: owner.corrupt ? null : owner, ownerState: state, waitedMs: now - started, claim,
@@ -457,8 +458,14 @@ function reclaim(file, owner, temp) {
 }
 
 /**
+ * 대기자는 `.tmp` 를 만들자마자 기록을 쓴다. JSON 으로 읽을 수 없는 `.tmp` 가 이보다 오래됐으면 기록을 쓰기 전에 죽은 것이다(#373).
+ * 형식만 다른 기록(다른 버전의 대기자)은 살아 있을 수 있으므로 지우지 않는다.
+ */
+const UNREADABLE_TEMP_MS = 60_000;
+
+/**
  * 막 잡은 lock 옆에 crash 로 남은 파일을 치운다. 대기자가 죽어 남은 `.tmp` 소유자 기록은 그 대기자만 쓰므로 바로 지우고,
- * 회수자가 죽어 남은 claim 은 reclaim 으로 지운다. 소유자를 확인할 수 없거나 아직 쓰는 중이라 읽을 수 없는 파일은 둔다.
+ * 회수자가 죽어 남은 claim 은 reclaim 으로 지운다. 소유자를 확인할 수 없는 파일과 아직 쓰는 중일 수 있는 파일은 둔다.
  */
 function removeLeftovers(file, temp) {
   const dir = path.dirname(file);
@@ -467,7 +474,11 @@ function removeLeftovers(file, temp) {
     const leftover = path.join(dir, name);
     if (!name.startsWith(prefix) || leftover === temp) continue;
     const owner = readRecord(leftover);
-    if (owner === MISSING || owner.corrupt) continue;
+    if (owner === MISSING) continue;
+    if (owner.corrupt) {
+      if (owner.unparsable && name.endsWith('.tmp') && heldLongerThan(leftover, UNREADABLE_TEMP_MS)) removeIfExists(leftover);
+      continue;
+    }
     const state = judgeOwner(owner);
     if (state !== 'dead' && state !== 'reused-pid') continue;
     if (name.endsWith('.tmp')) removeIfExists(leftover);
@@ -548,7 +559,7 @@ function readRecord(file) {
       && typeof record.host === 'string' && typeof record.token === 'string';
     return valid ? record : { corrupt: true };
   } catch {
-    return { corrupt: true };
+    return { corrupt: true, unparsable: true };
   }
 }
 

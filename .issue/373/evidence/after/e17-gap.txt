@@ -1,0 +1,18 @@
+  test('a brief waiter keeps waiting on an unverifiable owner that took the lock just now until the lock is older than its timeout', () => {
+    fs.writeFileSync(file, JSON.stringify({ ...ownRecord(key[0], main), host: 'another-machine.invalid' }));
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,Number(process.env.GAP_MS));
+--- GAP_MS=0
+  ✔ a brief waiter keeps waiting on an unverifiable owner that took the lock just now until the lock is older than its timeout
+  ✔ a brief waiter stops at once on an unverifiable owner older than its timeout and names the file to delete
+ℹ fail 0
+ℹ pass 47
+--- GAP_MS=10
+  ✔ a brief waiter keeps waiting on an unverifiable owner that took the lock just now until the lock is older than its timeout
+  ✔ a brief waiter stops at once on an unverifiable owner older than its timeout and names the file to delete
+ℹ fail 0
+ℹ pass 47
+--- GAP_MS=50
+  ✔ a brief waiter keeps waiting on an unverifiable owner that took the lock just now until the lock is older than its timeout
+  ✔ a brief waiter stops at once on an unverifiable owner older than its timeout and names the file to delete
+ℹ fail 0
+ℹ pass 47

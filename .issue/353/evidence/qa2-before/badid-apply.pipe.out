@@ -1,0 +1,8 @@
+review         review undefined  https://github.com/o/r/pull/2#pullrequestreview-a
+    2행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+review         review null  https://github.com/o/r/pull/2#pullrequestreview-b
+    2행: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+FOUND=2
+✓ review undefined 정리
+✓ review null 정리
+APPLIED=2

@@ -1,0 +1,1 @@
+✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_request != null), body} 실패: HTTP 500: Server Error (https://api.github.com/repos/o/r/issues)

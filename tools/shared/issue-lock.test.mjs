@@ -503,12 +503,24 @@ describe('leftover files after a crash', { skip: LINUX_ONLY }, () => {
     const liveTemp = plant('live-waiter.tmp', { token: 'live-waiter' });
     const otherLockTemp = `${lockPath({ scope: 'issue', id: 630 }, { cwd: main })}.crashed.tmp`;
     fs.writeFileSync(otherLockTemp, JSON.stringify({ ...record, pid: await exitedPid(), token: 'other' }));
+    const emptyStaleTemp = `${file}.killed-before-writing.tmp`;
+    fs.writeFileSync(emptyStaleTemp, '');
+    const old = new Date(Date.now() - 120_000);
+    fs.utimesSync(emptyStaleTemp, old, old);
+    const emptyFreshTemp = `${file}.still-writing.tmp`;
+    fs.writeFileSync(emptyFreshTemp, '');
+    const otherVersionTemp = `${file}.other-version-waiter.tmp`;
+    fs.writeFileSync(otherVersionTemp, JSON.stringify({ ...record, version: 99, token: 'other-version' }));
+    fs.utimesSync(otherVersionTemp, old, old);
 
     const result = attempt([key], { cwd: main, timeoutMs: 0 });
 
     assert.equal(result.ok, true, result.error?.message);
     assert.equal(fs.existsSync(deadTemp), false);
     assert.equal(fs.existsSync(deadClaim), false);
+    assert.equal(fs.existsSync(emptyStaleTemp), false, 'an old empty temp record of a waiter killed before writing is removed');
+    assert.equal(fs.existsSync(emptyFreshTemp), true, 'an empty temp record that may still be written is kept');
+    assert.equal(fs.existsSync(otherVersionTemp), true, 'an old temp record in another format may belong to a live waiter and is kept');
     assert.equal(fs.existsSync(liveTemp), true, 'a live waiter keeps its temp record');
     assert.equal(fs.existsSync(otherLockTemp), true, 'another lock is not touched');
   });
@@ -604,16 +616,19 @@ describe('brief locks (#301)', () => {
     assert.deepEqual(fs.readFileSync(file), before);
   });
 
-  test('a brief waiter still waits out its timeout on an unverifiable owner that took the lock just now', () => {
+  // 기한은 요청 시점이 아니라 lock 파일 나이로 센다(구현과 같은 기준). lock 을 쓴 뒤 attempt 가 시작될 때까지의 틈은 기다림에서 빠진다.
+  test('a brief waiter keeps waiting on an unverifiable owner that took the lock just now until the lock is older than its timeout', () => {
     const { main } = repoWithWorktree('brief-fresh-unknown');
     const key = [{ scope: 'shared-settings' }];
     const file = lockPath(key[0], { cwd: main });
     fs.writeFileSync(file, JSON.stringify({ ...ownRecord(key[0], main), host: 'another-machine.invalid' }));
+    const taken = fs.statSync(file).mtimeMs;
 
     const result = attempt(key, { cwd: main, timeoutMs: 300, pollMs: 20, brief: true });
+    const age = Date.now() - taken;
 
     assert.equal(result.error?.code, 'LOCK_OWNER_UNKNOWN');
-    assert.ok(result.error.waitedMs >= 300, `waited ${result.error.waitedMs}ms`);
+    assert.ok(age >= 300, `gave up when the lock was ${age}ms old, after waiting ${result.error.waitedMs}ms`);
   });
 
   test('a lock taken after a wait is dated from when it was taken, not from when the wait began', async () => {
