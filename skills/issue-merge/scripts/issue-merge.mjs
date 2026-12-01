@@ -1176,9 +1176,11 @@ function cmdClose(args) {
     const failedBefore = Boolean(integrationFailureHere(root, approval.target.pr, issue));
     if (!integration && failedBefore) return { holdCode: 'INTEGRATION_NOT_VERIFIED', facts: { pr: approval.target.pr } };
     // 회차는 승인한 PR 의 첫 merge 기록부터다. 이슈를 다시 열고 새 PR 을 merge 한 회차라면 지난 회차의 기록은 보지 않는다.
+    // issue-merge 밖에서 merge 해 그 기록이 없으면 승인한 브랜치로 가른다.
     const ops = listOperations(root).map((x) => x.record).filter(Boolean);
     const anchor = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`));
-    const round = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && (!anchor || op.startedAt >= anchor.startedAt));
+    const round = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}`
+      && (anchor ? op.startedAt >= anchor.startedAt : op.branch === approval.target.branch));
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
     const done = !failedBefore && round.find((op) => op.status === 'completed');
@@ -1195,7 +1197,8 @@ function cmdClose(args) {
     interrupted = Boolean(last) && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED';
     // 끊긴 실행이 연달아 있으면 코멘트를 단 실행이 마지막이 아닐 수 있다.
     postedHashes = round.map((op) => op.observedState?.commentSha256).filter(Boolean);
-    roundStart = anchor ? Date.parse(anchor.startedAt) : null;
+    const start = anchor?.startedAt ?? round[0]?.startedAt;
+    roundStart = start ? Date.parse(start) : null;
     return null;
   }, (op) => {
     if (integration === 'failed') {

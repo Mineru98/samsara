@@ -1362,6 +1362,32 @@ test('다시 연 회차의 close 가 코멘트 전에 죽고 이슈가 다른 �
   }
 });
 
+test('issue-merge 밖에서 merge 한 다시 연 회차의 close 재실행도 지난 회차 완료 기록을 보지 않고 코멘트를 단다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, 0);
+
+    w.setState({ issueState: 'OPEN' });
+    const b = secondPr(w, { issue: 7, number: 43 });
+    assert.equal(w.batch([b.line(43), 'MERGE-BATCH integration=1/1']).code, 0);
+    b.setPr(43, { state: 'MERGED', mergeCommit: { oid: 'e'.repeat(40) } });
+    w.setState({ crashOn: 'issue edit' });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
+    w.setState({ crashOn: null, issueState: 'CLOSED' });
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.equal(again.json.alreadyClosed, undefined);
+    assert.equal(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments.length, 2, '회차마다 코멘트 하나');
+  } finally {
+    w.done();
+  }
+});
+
 test('지난 회차의 끝나지 않은 close 기록은 다음 회차 close 의 코멘트를 막지 않는다', () => {
   const w = world();
   try {
