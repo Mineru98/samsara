@@ -1,0 +1,53 @@
+## D01 issue-end --issue ../../x (저장소 밖 경로)
+pure-tree --remove --issue ../../victim          rc=1  gh=0 | ERROR: INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ../../victim
+  -> 저장소 밖 victim/pure-tree/f.txt: 있음
+pure-tree --issue ../../outside                  rc=1  gh=0 | ERROR: INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ../../outside
+  -> 저장소 밖 outside/: 없음
+init --issue ../../trav-init                     rc=1  gh=0 | ERROR: INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ../../trav-init
+  -> 저장소 밖 trav-init/: 없음
+commit --issue ../../x-commit                    rc=1  gh=0 | ERROR: INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ../../x-commit
+  -> 저장소 밖 x-commit/: 없음
+mirror --issue ../../x-mirror                    rc=1  gh=0 | ERROR: INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ../../x-mirror
+  -> 저장소 밖 x-mirror/: 없음
+urls --issue ../../x-urls                        rc=1  gh=0 | ERROR: INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: ../../x-urls
+  -> 저장소 밖 x-urls/: 없음
+context --issue abc                              rc=1  gh=0 | ERROR: INVALID_REQUEST: --issue 는 이슈 번호여야 합니다: abc
+
+## D46 숫자가 아닌 번호 (gh 호출 전 거부 기대)
+issue-create status 'abc' open                   rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: abc
+issue-merge status 'abc' open                    rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: abc
+issue-merge unblocked --issue 'abc'              rc=1  gh=0 | ERROR: 이슈 번호가 아닙니다: abc
+issue-merge merge --pr 'abc' --head x            rc=1  gh=0 | ERROR: PR 번호가 아닙니다: abc
+issue-merge plan-dir 5 'abc'                     rc=1  gh=0 | ERROR: plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: 5 abc
+issue-create status '7;id' open                  rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: 7;id
+issue-merge status '7;id' open                   rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: 7;id
+issue-merge unblocked --issue '7;id'             rc=1  gh=0 | ERROR: 이슈 번호가 아닙니다: 7;id
+issue-merge merge --pr '7;id' --head x           rc=1  gh=0 | ERROR: PR 번호가 아닙니다: 7;id
+issue-merge plan-dir 5 '7;id'                    rc=1  gh=0 | ERROR: plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: 5 7;id
+issue-create status '../7' open                  rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: ../7
+issue-merge status '../7' open                   rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: ../7
+issue-merge unblocked --issue '../7'             rc=1  gh=0 | ERROR: 이슈 번호가 아닙니다: ../7
+issue-merge merge --pr '../7' --head x           rc=1  gh=0 | ERROR: PR 번호가 아닙니다: ../7
+issue-merge plan-dir 5 '../7'                    rc=1  gh=0 | ERROR: plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: 5 ../7
+issue-create status '' open                      rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: 
+issue-merge status '' open                       rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: 
+issue-merge unblocked --issue ''                 rc=1  gh=0 | ERROR: --issue <번호> 가 필요합니다.
+issue-merge merge --pr '' --head x               rc=1  gh=0 | ERROR: --pr <번호> 가 필요합니다.
+issue-merge plan-dir 5 ''                        rc=1  gh=0 | ERROR: plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: 5 
+issue-create status '1.5' open                   rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: 1.5
+issue-merge status '1.5' open                    rc=2  gh=0 | ✗ 상태 전환 실패: 이슈 번호가 아닙니다: 1.5
+issue-merge unblocked --issue '1.5'              rc=1  gh=0 | ERROR: 이슈 번호가 아닙니다: 1.5
+issue-merge merge --pr '1.5' --head x            rc=1  gh=0 | ERROR: PR 번호가 아닙니다: 1.5
+issue-merge plan-dir 5 '1.5'                     rc=1  gh=0 | ERROR: plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: 5 1.5
+  -> .issue/merge/ 목록: 
+
+## D45 값 없는 옵션
+issue-merge close --issue 5 --integration        rc=1  gh=0 | ✗ close 옵션에 값이 없습니다: --integration
+issue-merge ci --set                             rc=1  gh=0 | ✗ ci 옵션에 값이 없습니다: --set
+
+## D47 lock id 안전 정수
+lock issue id '99999999999999999999'             rc=3  gh=0 | ERR issue lock id 는 양의 정수여야 한다: 99999999999999999999
+lock issue id '9007199254740993'                 rc=3  gh=0 | ERR issue lock id 는 양의 정수여야 한다: 9007199254740993
+lock issue id '1e3'                              rc=3  gh=0 | ERR issue lock id 는 양의 정수여야 한다: 1e3
+lock issue id '7'                                rc=0  gh=0 | ACQUIRED
+  -> lock 파일: 
