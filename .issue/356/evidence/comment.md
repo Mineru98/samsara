@@ -1,66 +1,69 @@
-## 작업 요약
+## 작업 요약 (QA cycle 2 추가 수정)
 
-CLI 의 사용법·도움말·오류 문구를 한 규칙으로 맞췄다. 사용자와 오케스트레이터는 이제 모든 Node CLI 의 `--help` 를 실패 없이 읽을 수 있고, 잘못 부르면 원인 한 줄과 사용법을 같은 exit 2 로 받는다.
-규칙은 `docs/architecture/0.4.0/19-error-code-map.md` 의 "CLI 출력 규칙" 절 한 곳에 적었고, `scripts/cli-usage.test.mjs` 가 진입점마다 실행해 지킨다.
-QA cycle 1 의 D41·D42·D43·D44·D48·D49·D50 을 최신 main 에서 먼저 재현했고(이미 해소된 항목 없음), 같은 절차로 해소를 확인했다.
+QA cycle 2 가 남긴 V06·V07 을 고쳤다. 스킬 CLI 와 `scripts/` 유지보수 CLI 를 쓰는 사람과 오케스트레이터는 이제 `--help` 로 무거운 작업이나 파일 쓰기를 일으키지 않는다. 잘못 부르면 받은 값이 담긴 원인 한 줄과 사용법을 exit 2 로 받는다. 규칙은 그대로 `docs/architecture/0.4.0/19-error-code-map.md` 의 "CLI 출력 규칙" 한 곳에 있다.
+#349 리포트의 low 항목도 함께 고쳤다. `issue-merge plan-dir 0` 은 이제 거부되고 `.issue/merge/0` 을 만들지 않는다.
+작업 브랜치는 `fix/356-qa2-cli-help-exit` 이고, #375·#376·#377·#379·#380 이 merge 된 main `2229fa8` 위에 있다. 그 PR 들이 고친 함수(cmdClose·cmdMerge·cmdDeps·cmdUnblocked·pureTreePath)는 문구와 exit 만 바꿨다.
 
 ## 변경 전후
 
-재현 절차는 QA 증거(`help-streams.sh`, cli-ux `01`·`02`·`08`·`12`·`14`·`15`, install `21`)를 하나로 묶은 [`repro.sh`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/repro.sh) 다. 가짜 gh·herdr 는 호출 기록만 남기고 실패하며, HOME 은 빈 임시 폴더다. 전은 main `585ac12`(수정 전 워크트리), 후는 `5b35a05` 이다.
+재현은 [`qa2-repro.mjs`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2-repro.mjs) 하나로 했다. 지정한 커밋을 새로 clone 해서 명령마다 자기 프로세스 그룹(setsid)으로 돌리고, 끝나면 그룹째 정리한다. HOME·TMPDIR 은 임시 폴더이고 gh 는 호출만 기록하는 가짜다. 자식 프로세스는 `--import` 훅으로 child_process 호출을 직접 기록해 센다. 그 밖에 추적 파일의 mtime 변화와 TMPDIR 잔여도 함께 본다. 전은 main `026b64f`(QA 대상 `68bd973` 이후 최신), 후는 `7fe6d20` 이다.
 
 | 완료 기준 | 검사 수 | 전 (통과/실패) | 후 (통과/실패) |
 | --- | ---: | ---: | ---: |
-| ① Node CLI 9개 `--help`·`-h`·인자 없음·모르는 명령 | 35 | 3 / 32 | **35 / 0** |
-| ② usage 의 `overview`·`phase`, `overview abc`, phase 오류 문구 | 8 | 0 / 8 | **8 / 0** |
-| ③ herdr-orch 7개 인자 없음·`--help` (exit 2·한국어·herdr 0회) | 14 | 0 / 14 | **14 / 0** |
-| ④ `undefined` 누출, `ERROR:` 접두어, 규칙 문서 | 7 | 0 / 7 | **7 / 0** |
-| ⑤ gh-env `--os`·config, ps1 폴백 os·권한, issue-review record | 12 | 0 / 12 | **12 / 0** |
-| 합계 | 76 | 3 / 73 | **76 / 0** |
+| V07 ① `--help`·`-h` 가 stdout 사용법·exit 0·무작업 (6개 × 2) | 12 | 0 / 12 | **12 / 0** |
+| V07 ② 모르는 옵션 stderr 사용법·exit 2·무작업 | 6 | 0 / 6 | **6 / 0** |
+| V07 ③ 저장소 밖 platform-table, `probe-worktrunk --wt /nonexistent` 스택 없는 한 줄 | 2 | 0 / 2 | **2 / 0** |
+| V07 ④ `platform-table --check`·build-* `--check` 정상 | 3 | 3 / 0 | **3 / 0** |
+| V06 ① 빠지거나 잘못된 필수 인자 exit 2·사용법 (`plan-dir 0` 포함) | 13 | 0 / 13 | **13 / 0** |
+| V06 ② phase 오류 원인 한국어 | 6 | 0 / 6 | **6 / 0** |
+| V06 ③ `inventory --bogus` exit 2·허용 옵션 안내 | 1 | 0 / 1 | **1 / 0** |
+| V06 ④ `status abc open` 이 `abc` 를 보임 | 1 | 0 / 1 | **1 / 0** |
+| V06 ⑤ issue-start·issue-merge·capture 사용자 문구 합니다체 0곳 | 1 | 0 / 1 (176곳) | **1 / 0** (0곳) |
+| V06 ⑥ 규칙 문서의 herdr-orch·watchdog.sh `--help` 예외 | 1 | 0 / 1 | **1 / 0** |
+| 합계 | 46 | 3 / 43 | **46 / 0** |
 
 대표 사례는 다음과 같다.
 
 | 명령 | 전 | 후 |
 | --- | --- | --- |
-| `issue-merge.mjs --help` | stderr, exit 1 | stdout, exit 0 |
-| `issue-review.mjs` (인자 없음) | exit 0 | `✗ 명령이 필요하다` + 사용법, exit 2 |
-| `issue-start.mjs overview abc` | `알 수 없는 옵션: abc` | `이슈 번호가 아니다: abc`, exit 2 |
-| `end-tab.sh --help` | Python Traceback, herdr 20회 호출 | `사용법: end-tab.sh <agent-name>`, exit 2, herdr 0회 |
-| `issue-merge.mjs status 7` | `모르는 상태: undefined` | `상태가 필요하다 (가능: open\|plan\|in-process\|review\|close)` |
-| `gh-env.mjs plan --os darwin` | debian 계획, exit 0 | `--os 는 macos\|linux\|wsl\|windows 중 하나다`, exit 2 |
-| `gh-env.ps1 detect` (node 없는 Linux pwsh) | `windows/windows/x64`, 775/664 | `linux/debian/arm64`(node 와 같음), 700/600 |
-| `gh-env.ps1 detect` (구 경로 `~/.issue-plugin` 설정 0644 를 옮김) | 0644 그대로 | 폴더 700, 파일 600 (`gh-env.test.mjs` 실행 테스트) |
-| `issue-review record --target deadbeef` | "코드가 바뀌었다" | `--target 의 커밋을 이 저장소에서 찾지 못했다` |
+| `platform-table.mjs --help` | 전체 측정 시작(자식 70개 이상, 20초 뒤 강제 종료) | `사용법:` stdout, exit 0, 자식 0 |
+| `verify-distribution.mjs -h` | 전체 검사 시작, 강제 종료하면 TMPDIR 에 폴더가 남음 | `사용법:` stdout, exit 0, 잔여 0 |
+| `build-shared-modules.mjs --bogus-opt` | 사본 71개를 다시 쓰고 exit 0 | `✗ 알 수 없는 옵션: --bogus-opt` + 사용법, exit 2, 쓰기 0 |
+| `benchmark-worktree.mjs --help` | 영어 `usage:`, stderr, exit 2, 자식 2개 | `사용법:` stdout, exit 0, 자식 0 |
+| `probe-worktrunk.mjs --wt /nonexistent/wt` | Node 스택 18줄 | `✗ wt 실행 파일이 없다: /nonexistent/wt` |
+| 저장소 밖 `platform-table.mjs --check` | `fatal:` 와 스택 30줄 | `✗ git 저장소 안에서 실행해야 한다: <cwd>` |
+| `issue-merge plan-dir 0` | `.issue/merge/0` 생성, exit 0 | `✗ plan-dir 는 1 이상의 이슈 번호만 받는다: 0` + 사용법, exit 2 |
+| `issue-merge resolver` | stdout 영어 JSON, exit 1 | `✗ resolver 명령이 필요하다 (runner\|ladder\|run)` + 사용법, exit 2 |
+| `issue-merge phase` (잘못된 contractId) | `Unsupported contractId` | `지원하지 않는 contractId 다: bogus` |
+| `issue-merge inventory --bogus` | 그대로 실행, exit 0 | `✗ inventory 가 받지 않는 옵션이다: --bogus (받는 옵션: --base)`, exit 2 |
+| `issue-start status abc open` | `이슈 번호가 아닙니다: (없음)` | `이슈 번호가 아니다: abc` + 사용법 |
+| 선행 게이트 출력 | `! …않았습니다.` 와 `✗ …않았다.` 혼재 | 모두 해라체 |
 
-원본은 [before/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/before/summary.txt)·[before/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/before/raw.txt), [after/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/after/summary.txt)·[after/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/after/raw.txt) 이다.
+원본은 [qa2/before/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/before/summary.txt)·[qa2/before/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/before/raw.txt), [qa2/after/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/after/summary.txt)·[qa2/after/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/after/raw.txt) 이다.
 
 ## 변경 파일
 
-- `tools/shared/issue-tracker.mjs` 는 상태 인자가 없거나 틀리면 가능한 값을 알린다.
-- `tools/shared/issue-common.mjs`·`tools/shared/capture.mjs` 는 `ERROR:` 접두어를 `✗` 로 바꿨고, capture 는 사용법 규칙을 따른다. 스킬 사본과 phase capability bundle 은 빌드로 다시 만들었다.
-- issue-create·issue-start·issue-end·issue-merge·issue-review·issue-version·gh-env·convention·attribution-cleanup 진입점은 `--help` 를 stdout·exit 0 으로, 인자 없음·모르는 명령을 원인 한 줄·사용법·exit 2 로 낸다. 사용법 머리말은 `사용법:` 이다.
-- issue-start usage 에 `overview`·`status`·`phase` 를 더했고 issue-end·issue-merge usage 에 `phase` 를 더했다. `issue-observe.mjs` 는 overview 의 숫자 아닌 인자를 번호 오류로 알린다. phase 오류 3곳은 `✗ <CODE>: <한국어 원인>` 이다.
-- `issue-review.mjs record` 는 없는 커밋, 없는 입력 파일, JSON 아닌 입력을 각각 원인대로 알린다.
-- `skills/herdr-orch/scripts/*.sh` 7개는 herdr 를 부르기 전에 인자를 검사하고 한국어 사용법을 exit 2 로 낸다.
-- `gh-env.mjs`·`gh_env.py` 는 `--os` 허용값과 값 누락을 검사하고, `config set` 빈 값을 거부하며, 비배열 키는 바꿀 곳을 알린다. `gh-env.ps1` 폴백은 node 와 같은 os·family·arch 를 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 폴더 0700·파일 0600 으로 둔다. Windows 는 node 경로처럼 권한을 따로 바꾸지 않고 사용자 프로필의 상속 ACL 을 쓴다.
-- `docs/architecture/0.4.0/19-error-code-map.md` 에 "CLI 출력 규칙" 절을 더했다. `skills/issue-review/SKILL.md`·`skills/issue-create/references/attribution-cleanup.md` 의 exit 안내를 맞췄다.
-- `skills/gh-setup/scripts/gh-env.test.mjs` 에 ps1 테스트 2개를 더했다. 정적 테스트는 pwsh 없이도 판정 표가 node 와 같은지, 설정을 만들거나 옮기는 모든 경로가 0700/0600 을 거는지 검사한다. 실행 테스트는 pwsh 가 있으면(PATH 또는 `SAMSARA_TEST_PWSH`) pwsh 만 든 PATH 로 폴백을 실제로 타고 node 와 platform·권한을 비교한다. 수정 줄을 빼면 둘 다 실패하는 것을 확인했다.
-- `scripts/cli-usage.test.mjs` 를 새로 만들었다(7개 테스트). 옛 계약을 고정하던 테스트 5개(`security-secrets`, `issue-merge-resolve`, `issue-merge-args`, `attribution-cleanup`, `watch-tab`)의 기대값을 새 규칙에 맞췄다.
+- `scripts/` 유지보수 CLI 6개(`platform-table`·`verify-distribution`·`build-shared-modules`·`build-phase-capability-bundle`·`benchmark-worktree`·`probe-worktrunk`)는 어떤 작업보다 먼저 인자를 해석한다. benchmark-worktree 가 모듈을 읽을 때 띄우던 `git`·`/usr/bin/time` 확인은 `main` 안으로 옮겼다.
+- issue-merge 의 plan-dir·preflight·merge·close·resolve·cleanup·unblocked·deps·resolver·approve 는 빠지거나 잘못된 필수 인자를 `usageError` 로 알린다. 조회 명령(inventory·base-tree·plan-dir·preflight·unblocked·deps)도 받는 옵션만 허용한다. 기존 "받지 않는 옵션·값 없음" 오류는 exit 1 에서 2 로 바꿨다.
+- issue-end 는 잘못된 `--issue` 를 진입부에서 `INVALID_REQUEST` 와 사용법, exit 2 로 막는다. #380 의 "저장소 밖에 만들거나 지우지 않는다" 동작은 그대로다.
+- issue-start `environment` 의 옵션 충돌·값 누락과 네 CLI 의 `status` 오류에 사용법을 붙였다. capture 는 모르는 옵션·값 없는 옵션·순서가 틀린 `--box-label` 을 exit 2 로 알린다.
+- phase 오류 문구(`tools/shared/issue-phase-contract.mjs`, `issue-merge-phase.mjs`, `issue-start-phase.mjs`, issue-end `parsePhaseRequest`)는 `CODE` 는 그대로 두고 원인만 한국어로 바꿨다. 원인에는 받은 값을 넣었다.
+- issue-start·issue-merge(보조 모듈 포함)·capture·issue-ontology·issue-tracker·issue-common 의 사용자 문구를 해라체로 바꿨다. 어미 치환표는 직접 검토했고, 형태소를 추측하지 않도록 표에 없는 어미는 손으로 고쳤다. 스킬 사본과 capability bundle 은 빌드로 다시 만들었다.
+- `docs/architecture/0.4.0/19-error-code-map.md` 에 herdr-orch `*.sh` 7개와 issue-watch `watchdog.sh` 의 `--help` 예외(stderr·exit 2, #356 기준 3)를 적었다. `skills/issue-start/references/worktree.md` 의 출력 예시와 environment exit 안내를 맞췄다.
+- 테스트는 `scripts/cli-usage.test.mjs` 에 4개를 더했다. 유지보수 CLI 의 무작업 `--help`(자식 프로세스 훅·mtime·TMPDIR), 저장소 밖·README 없음·없는 wt, phase 한국어, capture 사용법 오류를 확인한다. `issue-merge-args.test.mjs` 에는 사용법 오류 23가지를 더했다. 옛 문구·exit 를 고정하던 테스트 12개 파일의 기대값도 새 규칙에 맞췄다.
+- README 플랫폼 표 저장소 검사 행은 `node scripts/platform-table.mjs` 로 다시 측정했다.
 
 ## 검증
 
-- `node --test $(git ls-files '*.test.mjs')` (TMPDIR 은 `~/.cache` 아래) 결과 1027개 중 1015개 통과, 실패 0개, skip 12개다. 늘어난 skip 1개는 PATH 에 pwsh 가 없어 건너뛴 ps1 실행 테스트다. 이 테스트는 `SAMSARA_TEST_PWSH`(pwsh 7.7.0)로 따로 돌려 `gh-env.test.mjs` 27개가 모두 통과했다. [after/regression.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/after/regression.txt)
-- `sh scripts/check-shared.sh` 는 69개 사본이 일치하고, `node scripts/build-phase-capability-bundle.mjs --check` 는 97/97 일치·3개 사본 일치로 통과했다.
-- 코드 리뷰(issue-review)를 4회 했다. 1회차는 critical 0·high 0·medium 3·low 6 이었고, 고친 뒤 2회차는 medium 1·low 4 였다. 오케스트레이터 지시로 medium(ps1 구 경로 이관 권한)을 고친 뒤 3회차는 테스트 견고성 medium 1·low 1 이었고, 이를 고친 4회차(`5b35a05`)는 지적 0건이다. 2회차 low 4건은 오케스트레이터 판단에 따라 남겼다. [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/review.json)
-- 기준은 #367 이 들어간 main `952390e` 다. #368(doctor·observe·issue-merge-guard 문구)은 아직 열려 있어, 그 브랜치가 고치는 문구와 겹치지 않게 했다. merge 되면 main 을 다시 반영한다.
-- 완료 기준 "수정 뒤 독립 QA(fe-qa) 재검증"은 오케스트레이터가 QA cycle 2 에서 확인한다.
+- 전체 회귀는 1073개 중 1061개 통과, 실패 0개, skip 12개다. TMPDIR 은 저장소 밖이었고 잔여는 0이다. `sh scripts/check-shared.sh` 는 71개 사본이 일치했다. `node scripts/build-phase-capability-bundle.mjs --check` 는 99/99 와 사본 3개가 일치했다. `node scripts/platform-table.mjs --check` 는 통과했다. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2 였다. [qa2/after/regression.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa2/after/regression.txt)
+- `--help` 시험은 모두 setsid 프로세스 그룹으로 돌리고 끝나면 그룹째 정리했다. 재현 스크립트는 HOME 을 임시 폴더로 두고서만 돌렸다. 매 실행 뒤 TMPDIR 잔여는 0이었다.
+- 코드 리뷰(issue-review)는 3회 했다. 1회차는 medium 1·low 4, 2회차는 medium 1·low 4 였고, 지적은 모두 고쳤다. 3회차(`7fe6d20`)는 critical 0·high 0·medium 0·low 4 다. 2회차 medium 은 benchmark-worktree 가 `--help` 에서 자식 2개를 띄운 것이었다. 1회차 재현 판정이 50ms 간격 프로세스 그룹 조회라 이를 놓쳤고, 판정을 child_process 훅으로 바꿔 before·after 를 다시 찍었다. [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/review.json)
+- 완료 기준 "수정 뒤 독립 QA(fe-qa) cycle 3 재검증"은 오케스트레이터가 확인한다.
 
 ## 남은 이슈
 
-- (리뷰 low) `herdr-orch/SKILL.md` 의 `start-finish.sh` exit 2 안내가 "기다린다"만 말한다. 사용법 오류와는 stderr 첫 줄 `사용법:` 으로 구분된다.
-- (리뷰 low) `issue-merge` 의 `ALLOWED_OPTIONS` 검사(받지 않는 옵션·값 없는 옵션)는 아직 exit 1·합니다체다. 테스트가 exit 1 을 고정하고 있다.
-- (리뷰 low) `capture.mjs` 는 `--box-label` 순서 오류를 사용법 없이 exit 1 로 내고, 모르는 `--옵션` 을 조용히 받는다.
-- (리뷰 low) `issue-start status abc open` 은 받은 값 대신 `(없음)` 을 보여 준다.
-- 문체 규칙(해라체)은 문서로 정했지만 기존 합니다체 문구(issue-merge 안내 등)는 일괄 변환하지 않았다. #368 이 고치는 문구와 겹치기 때문이다. 오케스트레이터는 문서화로 기준 ④ 를 충족한 것으로 봤다.
-- (범위 밖, 별도 이슈 후보) node·python 경로도 구 경로 설정을 옮길 때 `~/.issue` 폴더를 0700 으로 만들지 않는다(umask 를 따름). python 경로는 새 파일도 0664 다. ps1 폴백이 더 엄격한 쪽이다.
-- 기존 ps1 테스트(설정 폴더 권한 실패 사유)는 아직 `PATH=dirname(pwsh)` 를 써서, pwsh 가 node 와 같은 폴더에 있는 기계에서는 폴백을 타지 않을 수 있다.
-- 이슈 범위 밖이라 고치지 않은 것으로 QA cycle 1 의 D45·D46·D47(인자 검증, W01) 이 있다.
+- (리뷰 low) capture 의 `--box`·`--box-rect`·`--box-label` 은 다음 인자를 검사 없이 값으로 먹는다. `--box --full` 은 `--full` 을 셀렉터로 쓴다.
+- (리뷰 low) `issue-merge deps --facts <없는 파일>` 은 `(ENOENT: …)` 원문을 덧붙인다. exit 1 은 `issue-deps.test` 가 기대하는 값이라 그대로다.
+- (리뷰 low) `skills/issue-create/references/provider-settings.md` 128~129행의 Jira 설정 누락 출력 예시가 아직 합니다체다.
+- (리뷰 low) `cli-usage` 테스트의 "쓰기 없음" 검사는 추적 파일 mtime 과 TMPDIR 만 본다. 저장소 안에 새 미추적 파일을 만드는 회귀는 잡지 못한다. 재현 스크립트는 `git status --untracked-files=all` 도 본다.
+- 합니다체 0곳은 issue-start·issue-merge 스킬 고유 스크립트와 tools/shared 의 capture·issue-ontology·issue-tracker·issue-common 을 센 결과다. 그 밖의 shared 모듈(issue-settings 등)과 issue-create·issue-end·issue-version 고유 문구는 이번 기준 범위 밖이라 그대로 두었다.
