@@ -151,11 +151,13 @@ reflink unsupported. copy-on-write 가 없어 cache 를 복사하는 워크트�
 
 조치는 모든 `wt` 호출이 지나는 `runWorktrunk`(`tools/shared/worktree-provider.mjs`)에 있다. 실행 전 `worktrunk.*` 값을 읽고, 실행 뒤 달라진 키만 그때 값으로 되돌린다. 생성·제거는 이미 `git-admin` lock 안에서 실행되므로 이 되돌림이 다른 SAMSARA 생성·제거와 겹치지 않는다. `wt list` 는 lock 밖이라 동시에 돈 생성의 쓰기를 옛 값으로 덮을 수 있지만, 제품 코드의 조회는 native 로 해서 Worktrunk list 를 부르지 않는다. 설정을 읽거나 되돌리지 못하면 `PROVIDER_ENV_UNPREDICTABLE` 로 실패한다. 회귀 테스트는 `worktree-provider.test.mjs` 의 `[native|worktrunk(scripted)|worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)` 다. 수정 전에는 worktrunk 두 종류가 실패했다(`.issue/218/evidence/before/provider-config-test-red.txt`).
 
-### 병렬 생성 중 한 번 "git 저장소가 아니다" (원인 미확정, 진단 보강)
+### 병렬 생성 중 한 번 "git 저장소가 아니다" (#333 에서 원인 확정, 고침)
 
 `2f600c7` 에서 돌린 확인용 측정 한 회차에서 native 병렬 생성 100개 중 1개가 `ERROR: git 저장소가 아니다: <새 워크트리 경로>` 로 실패했다(`.issue/218/evidence/after/pre-diagnostic-run1.json`). 같은 회차 worktrunk 100개는 모두 성공했다. 메시지 형태로 보면 생성이 끝난 뒤 `autoSetupEnvironment` → `environmentSettings` → `repoSettingsLocation` 이 새 워크트리에서 실행한 `git worktree list --porcelain` 이 실패했거나 빈 출력을 냈다. 이 호출은 `git-admin` lock 밖이다.
 
 그 뒤 native 병렬 생성 약 1,500회(같은 측정 5회 500, native 전용 측정 3회 300, 생성·정리를 번갈아 돌리는 재현 스크립트 700)와 연결된 워크트리 안에서 동시 add·remove 중 조회 799회를 돌렸지만 다시 나오지 않았다. 원인은 확정하지 못했다. 다만 `repoSettingsLocation`·`repoIdentity` 가 git 이 시그널로 죽거나 실행되지 못한 경우까지 모두 "git 저장소가 아니다" 로 바꿔 원인을 지웠다. 이 부분은 고쳤다(`9992712`). 이제 오류에 git 의 종료 코드·시그널·stderr 첫 줄이 붙는다. 남은 위험은 [09 R-30](09-risk-register.md) 에 적었다.
+
+#333 에서 원인을 git 사유로 확정했다. 다른 프로세스가 워크트리를 만들고 지우는 동안 연결된 워크트리에서 `git worktree list --porcelain` 을 반복해 읽으면(`.issue/333/evidence/lever/worktree-list-race.mjs`, git 2.43.0) 15초 3회 측정의 중앙값으로 37회가 exit 128 로 실패했다(`.issue/333/evidence/before/race-raw-15s-{1,2,3}.json`). stderr 는 네 가지다. 만드는 중에는 `failed to read <repo>/.git/worktrees/<x>/commondir: Success`(빈 파일)·`… No such file or directory`, 지우는 중에는 `failed to read '<repo>/.git/worktrees/<x>/locked'` 와 `Invalid path '<repo>/.git/worktrees/<x>': No such file or directory` 다. #320 의 `readWorktreeList` 재시도는 `failed to read …worktrees/` 만 다시 읽었다. 그래서 #320 코드(`d34564e`)로 읽으면 같은 측정에서 `Invalid path` 만 중앙값 14회 그대로 실패했다(`.issue/333/evidence/before/race-retry-15s-{1,2,3}.json`). T05 는 정리(remove)와 새 생성을 동시에 돌리므로 이 경로를 탄다. 고친 뒤 같은 측정 3회(읽기 8,732·14,117·20,383회)에서 실패는 모두 0회다(`.issue/333/evidence/after/race-retry-15s-{1,2,3}.json`). `scripts/parallel-worktree-recovery.test.mjs` 를 50회 반복해 T05 native 250라운드를 포함한 전 회차가 통과했다(`.issue/333/evidence/after/repeat-50/summary.txt`). `T05 [worktrunk(real)]` 는 측정 기계에 wt 가 없어 not-run 이다. 수정은 `tools/shared/issue-lock.mjs` `readWorktreeList` 가 `Invalid path …worktrees/` 도 다시 읽는 것뿐이다. 목록 읽기는 계속 lock 밖이고, 읽는 쪽이 일시 상태를 다시 읽는 [ADR](11-adr.md) git-admin 계약 그대로다.
 
 ## 측정하지 않은 항목
 

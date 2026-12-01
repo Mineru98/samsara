@@ -1,0 +1,17 @@
+{
+  "mode": "raw",
+  "lockModule": "file:///home/mineru/Documents/Github/samsara-issue-333/tools/shared/issue-lock.mjs",
+  "git": "git version 2.43.0",
+  "seconds": 15,
+  "writers": 6,
+  "readers": 6,
+  "addRemoveCycles": 1584,
+  "reads": 11006,
+  "failed": 27,
+  "failures": {
+    "exit 128: fatal: Invalid path '<repo>/.git/worktrees/<x>': No such file or directory": 11,
+    "exit 128: fatal: failed to read '<repo>/.git/worktrees/<x>/locked': No such file or directory": 2,
+    "exit 128: fatal: failed to read <repo>/.git/worktrees/<x>/commondir: No such file or directory": 8,
+    "exit 128: fatal: failed to read <repo>/.git/worktrees/<x>/commondir: Success": 6
+  }
+}

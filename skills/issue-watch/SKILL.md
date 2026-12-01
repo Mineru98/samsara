@@ -13,7 +13,7 @@ watchdog 은 코드를 고치거나 merge 하지 않는다. 상태를 읽고, �
 
 ## 0.4.0 조회 명령과의 관계
 
-watchdog 은 상태를 판정하거나 저장하지 않는다. 0.4.0 명령의 판정을 읽어 `status.txt` 에 옮긴다(#257, 설계 문서 `docs/architecture/0.4.0/20-watch-integration.md`).
+watchdog 은 상태를 판정하거나 저장하지 않는다. 0.4.0 명령의 판정을 읽어 `status.txt` 에 옮긴다(#257, 설계 문서 `docs/architecture/0.4.0/21-watch-integration.md`).
 
 | 항목 | 판정하는 명령 |
 | --- | --- |

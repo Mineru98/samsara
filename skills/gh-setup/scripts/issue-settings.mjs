@@ -11,12 +11,11 @@
  *          도중에 죽어도 파일은 이전 내용 또는 새 내용 중 하나다.
  *   스키마  SETTINGS_SCHEMA. 허용되지 않는 값과 credential 은 쓰지 않고, 미지 필드는 경고하고 남긴다.
  */
-import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { gitFailure, withLocks } from './issue-lock.mjs';
+import { readWorktreeList, withLocks } from './issue-lock.mjs';
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
@@ -43,10 +42,10 @@ export class SettingsError extends Error {
  * checkout 은 파일이 놓인 작업 트리다. 쓰기 전에 그 트리의 .gitignore 가 파일을 무시하는지 본다.
  */
 export function repoSettingsLocation(cwd = process.cwd()) {
-  const r = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8' });
-  const first = r.status === 0 ? r.stdout.split('\n\n')[0].split('\n') : [];
+  const r = readWorktreeList(cwd);
+  const first = r.code === 0 ? r.out.split('\n\n')[0].split('\n') : [];
   const main = first.find((line) => line.startsWith('worktree '))?.slice('worktree '.length);
-  if (!main) throw new Error(`git 저장소가 아니다: ${cwd} (${gitFailure(r)})`);
+  if (!main) throw new Error(`git 저장소가 아니다: ${cwd} (${r.diagnostic})`);
   if (first.includes('bare')) return { file: path.join(fs.realpathSync(main), 'samsara', 'settings.json'), checkout: null };
   return { file: path.join(main, '.issue', 'settings.json'), checkout: main };
 }

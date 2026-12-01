@@ -16,7 +16,7 @@
  *   migrate              .issue-start / .issue-evidence 를 .issue 로 이관
  *   sync-base            증거 미러 뒤 주 체크아웃의 기본 브랜치를 최신화
  *   environment <n>      승인된 환경 준비(cache·hook) 실행 · 승인 · before 차단 확인 · 정리
- *   operations|worktrees|locks|queue|agents|doctor   읽기 전용 상태 조회 (issue-observe.mjs, references/observe.md)
+ *   operations|worktrees|locks|queue|agents|doctor|overview   읽기 전용 상태 조회 (issue-observe.mjs, references/observe.md)
  *   agent-launch <name> -- <cmd...>   herdr agent 를 띄우는 명령을 그 이름의 lock 아래에서 실행 (issue-agent-launch.mjs)
  *
  * 사용:
@@ -937,7 +937,9 @@ function cmdBase(root, opts) {
   }
   if ('set' in opts) {
     const branch = branchArg('--set', opts.set);
-    if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
+    if (!remoteBranchExists(root, remote, branch)) {
+      withLocks([{ scope: 'git-admin' }], () => git(['fetch', remote, branch], { cwd: root }), { cwd: root, operation: 'issue-start base' });
+    }
     if (!remoteBranchExists(root, remote, branch)) fail(`원격에 ${remote}/${branch} 가 없습니다.`);
     updateSettingsOnce(projectSettingsPath(root), { git: { baseBranch: branch } }, () => {
       const saved = writeProjectSettings(root, { git: { baseBranch: branch, detectedAt: new Date().toISOString() } });

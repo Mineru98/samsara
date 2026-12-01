@@ -158,14 +158,16 @@ ci_ko() {
 check_agents() {
   local raw
   herdr_ok=1 orch_status="" orch_pane="" orch_ws=""
-  raw=$(q herdr agent list)
-  agents=$(WS="$WORKSPACE" python3 -c '
+  if ! raw=$(q herdr agent list) || ! agents=$(WS="$WORKSPACE" python3 -c '
 import os, sys, json
 try: d = json.load(sys.stdin)
 except Exception: sys.exit(1)
 for a in d["result"]["agents"]:
   if a.get("workspace_id") == os.environ["WS"]: print((a.get("name") or a["pane_id"]) + ":" + a["agent_status"])
-' <<<"$raw") || { herdr_ok=0; err+=("herdr 에이전트 목록"); agents=""; return; }
+' <<<"$raw"); then
+    herdr_ok=0; err+=("herdr 에이전트 목록"); agents=""
+    return
+  fi
   read -r orch_status orch_pane orch_ws < <(O="$ORCH" python3 -c '
 import os, sys, json
 for a in json.load(sys.stdin)["result"]["agents"]:

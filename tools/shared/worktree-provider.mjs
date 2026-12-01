@@ -22,7 +22,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
-import { withLocks } from './issue-lock.mjs';
+import { readWorktreeList, withLocks } from './issue-lock.mjs';
 
 export const PROVIDER_NATIVE = 'native';
 export const PROVIDER_WORKTRUNK = 'worktrunk';
@@ -86,7 +86,7 @@ export function parseWorktreeList(raw) {
 }
 
 function list({ repositoryRoot }) {
-  const r = git(['worktree', 'list', '--porcelain', '-z'], { cwd: repositoryRoot });
+  const r = readWorktreeList(repositoryRoot, ['-z']);
   return r.code === 0 ? parseWorktreeList(r.out) : [];
 }
 
@@ -465,7 +465,7 @@ function nativeDrop({ repositoryRoot: root, worktreePath, dirty, locked }, { for
 function healthCheck({ repositoryRoot }) {
   const tool = detect();
   const gitCommonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repositoryRoot });
-  const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: repositoryRoot });
+  const listed = readWorktreeList(repositoryRoot, ['-z']);
   const problems = [];
   if (!tool.available) problems.push('GIT_UNAVAILABLE');
   if (gitCommonDir.code !== 0) problems.push('NOT_A_REPOSITORY');

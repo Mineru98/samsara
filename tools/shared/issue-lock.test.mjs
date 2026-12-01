@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { OWNER_ENV, lockPath, repoIdentity, withLocks } from './issue-lock.mjs';
+import { OWNER_ENV, lockPath, readWorktreeList, repoIdentity, withLocks } from './issue-lock.mjs';
 
 const LINUX_ONLY = process.platform !== 'linux' && 'child scan reads Linux /proc only; other platforms hold dead owners as LOCK_OWNER_UNKNOWN (ADR-007)';
 const MODULE_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-lock.mjs')).href;
@@ -828,3 +828,25 @@ test('저장소 판정이 실패하면 git 이 알린 이유를 오류에 남긴
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+for (const transient of [
+  "fatal: failed to read /r/.git/worktrees/w1/commondir: Success",
+  "fatal: failed to read '/r/.git/worktrees/w1/locked': No such file or directory",
+  "fatal: Invalid path '/r/.git/worktrees/w1': No such file or directory",
+]) {
+  test(`워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): ${transient}`, () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worktree-list-retry-'));
+    const savedPath = process.env.PATH;
+    try {
+      const calls = path.join(dir, 'calls');
+      fs.writeFileSync(path.join(dir, 'git'), `#!/bin/sh\necho x >> "${calls}"\nif [ "$(wc -l < "${calls}")" -lt 3 ]; then echo "${transient}" >&2; exit 128; fi\nprintf 'worktree /r\\nHEAD abc\\nbranch refs/heads/main\\n'\n`, { mode: 0o755 });
+      process.env.PATH = `${dir}${path.delimiter}${savedPath}`;
+      const r = readWorktreeList(dir);
+      assert.equal(r.code, 0, r.err);
+      assert.equal(r.out.split('\n')[0], 'worktree /r');
+    } finally {
+      process.env.PATH = savedPath;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}

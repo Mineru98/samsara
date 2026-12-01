@@ -1,4 +1,4 @@
-# 20. issue-watch 와 0.4.0 상태 조회·scheduler·lock 의 관계
+# 21. issue-watch 와 0.4.0 상태 조회·scheduler·lock 의 관계
 
 0.3.13~0.3.14 에 들어온 배치 감시(`/issue-watch` watchdog, herdr-orch 감시 tab, issue-create 의 herdr 착수)는 0.4.0 의 lock(#202), merge scheduler(#215), 상태 조회(#217), 의존 그래프(#221)보다 먼저 만들어졌다. 그래서 같은 상태를 따로 판정했다. 이 문서는 #257 에서 정한 관계를 적는다(설계 5.3, 5.6, 13장, 19장, 21장, 23.6).
 

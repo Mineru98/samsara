@@ -167,7 +167,7 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 
 **값을 정하는 순서.** 키 하나는 실행 때 넘긴 명시적 값 → 저장소 설정 → 사용자 설정 → 안전한 기본값 순서로 정해집니다. `worktree.layout`(`--layout`), `git.provider`(세션 시작 CLI 점검 포함), `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.type`, `docs.type` 을 이 규칙으로 읽습니다. `provider.jira` 같은 접속 설정은 사용자 설정에서 읽습니다. 기본값은 `git.provider` 가 `native`, `merge.autoProceed` 가 `true`, `issue.createMode` 가 `issue-first`, `provider.type` 이 `github`, `docs.type` 이 `none` 입니다. 허용되지 않는 값을 만나면 `provider.type` 은 다른 트래커에 쓰지 않도록 멈추고, `docs.type` 은 게시 경고를 냅니다. `issue.createMode` 는 경고 뒤 `issue-first`, `worktree.layout` 은 배치를 다시 묻고, `merge.resolverRunner` 는 경고 뒤 설치 상태로 정하며, 세션 시작 점검의 `git.provider` 는 `native` 로 봅니다. 기준 브랜치는 따로 정해진 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 그대로 씁니다.
 
-**승인 정책 키는 느슨하게 바꿀 수 없습니다.** `merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없고, 저장소·사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 기존 계약대로 저장소 설정에서만 읽습니다.
+**승인 정책 키는 느슨하게 바꿀 수 없습니다.** `merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없고, 저장소·사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 기존 계약대로 저장소 설정에서만 읽습니다. 설정을 쓰는 모든 경로(`issue-merge ci --set`, 배치·기준 브랜치 기록, gh-setup)는 같은 저장 함수를 거쳐 다른 키(`merge.*`, `issue.createMode`, `git.*`)를 지우지 않습니다. `merge.autoProceed` 가 켜져 있어도 merge·해소 push·정리는 실행 직전의 승인 기록과 재검증을 거칩니다.
 
 **검사.** 허용되지 않는 값(`"git": { "provider": "foo" }`, 문자열 `"false"` 같은 잘못된 형식)을 쓰려 하면 `SETTINGS_INVALID` 로 멈추고 파일은 그대로 둡니다. 파일에 이미 잘못된 값이 있으면 그 키를 읽을 때 같은 오류가 파일 경로와 함께 나옵니다. 플러그인이 모르는 키는 지우지 않고 남기며, 새로 생길 때 경고 한 줄을 냅니다. 토큰·비밀번호처럼 보이는 키(`token`, `password`, `secret`, `apiKey` 등)와 GitHub 토큰 형태의 값은 `SETTINGS_SECRET` 으로 거부합니다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적습니다.
 
@@ -321,7 +321,7 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 ### 여러 인을 동시에 발동하는 술식
 
 * `herdr-orch` — herdr 안에서 이슈마다 tab 을 열어 `issue-start` 를 병렬로 진행하고, 끝난 PR 을 모아 `issue-merge` 로 통합합니다. 오케스트레이터 pane 은 직접 코드를 고치지 않고 감시와 질문 대리, 종료, 통합 판단만 맡습니다.
-* `issue-watch` — `herdr-orch` 버전 배치와 나란히 별도 tab 에서 돌며 GitHub 실제 상태를 주기적으로 확인합니다. 진척이 없으면 오케스트레이터를 깨우거나 교체 세션을 띄우고, 상태와 로그를 한국어로 남깁니다. 선행 이슈 판정은 `issue-merge deps`, merge 대기열은 `issue-start queue` 결과를 그대로 쓰고 따로 판정하거나 저장하지 않습니다. 교체 세션은 `issue-start agent-launch` 가 오케스트레이터 이름의 lock 아래에서 한 번만 띄우므로 watchdog 이 둘 떠도 하나만 생깁니다. 그래서 `issue-start`·`issue-merge` 와 함께 설치돼 있어야 합니다(관계는 `docs/architecture/0.4.0/20-watch-integration.md`).
+* `issue-watch` — `herdr-orch` 버전 배치와 나란히 별도 tab 에서 돌며 GitHub 실제 상태를 주기적으로 확인합니다. 진척이 없으면 오케스트레이터를 깨우거나 교체 세션을 띄우고, 상태와 로그를 한국어로 남깁니다. 선행 이슈 판정은 `issue-merge deps`, merge 대기열은 `issue-start queue` 결과를 그대로 쓰고 따로 판정하거나 저장하지 않습니다. 교체 세션은 `issue-start agent-launch` 가 오케스트레이터 이름의 lock 아래에서 한 번만 띄우므로 watchdog 이 둘 떠도 하나만 생깁니다. 그래서 `issue-start`·`issue-merge` 와 함께 설치돼 있어야 합니다(관계는 `docs/architecture/0.4.0/21-watch-integration.md`).
 
 ---
 

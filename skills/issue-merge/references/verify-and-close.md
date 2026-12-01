@@ -200,6 +200,8 @@ merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 �
 
 **스크립트 merge 가 어떤 이유로 실패해도 `gh pr merge` 를 직접 호출하지 않는다.** 우회하면 head 고정과 승인한 head 결속이 함께 빠진다.
 일괄 승인한 PR 은 다음 PR 로 넘어갈 때 다시 묻지 않는다. 승인 시점 head 와 달라진 PR 만 `head-changed` 로 걸러 재승인한다.
+승인은 PR 단위로 무효가 된다. 한 PR 의 head 가 바뀌어도 같은 승인으로 묶인 다른 PR 은 그대로 merge 한다. 바뀐 PR 은 그 PR 의 `MERGE-BATCH` 줄만 다시 물어 `approve` 로 기록한다.
+`merge.noCi: true` 저장소에서 check 0개 PR 은 표의 CI 칸이 `none` 이고 merge 된다. checks 를 조회하지 못한 PR 은 설정과 무관하게 기록하지 않고 merge 하지 않는다. `merge.autoProceed` 는 묻지 않고 진행할지만 정하고, 위의 승인 기록과 실행 직전 재검증은 건너뛰지 않는다.
 
 `conflict` 이면 4단계에서 preflight 를 통과했는데도 실패했다는 뜻이다 —
 그 사이 base 가 움직였거나, 5단계 해소 이후 다른 PR 이 먼저 들어갔다. 계획이 틀린 것이 아니라 기준선이 바뀐 것이다.

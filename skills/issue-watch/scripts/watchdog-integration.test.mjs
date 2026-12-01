@@ -29,7 +29,11 @@ const log = (line) => fs.appendFileSync(path.join(F, 'herdr.log'), line + '\\n')
 const out = (o) => { process.stdout.write(JSON.stringify({ result: o }) + '\\n'); process.exit(0); };
 const find = (s, t) => s.agents.find((x) => x.name === t || x.pane_id === t);
 const cmd = a[0] + ' ' + a[1];
-if (cmd === 'agent list') { if (fs.existsSync(path.join(F, 'fail-agent-list'))) process.exit(1); out({ agents: locked((s) => s.agents) }); }
+if (cmd === 'agent list') {
+  const failure = path.join(F, 'fail-agent-list');
+  if (fs.existsSync(failure)) { fs.writeSync(1, fs.readFileSync(failure)); process.exit(1); }
+  out({ agents: locked((s) => s.agents) });
+}
 const fail = (code) => { process.stdout.write(JSON.stringify({ error: { code, message: code } }) + '\\n'); process.exit(1); };
 if (cmd === 'agent get') {
   if (fs.existsSync(path.join(F, 'fail-agent-get'))) { process.stderr.write('connection refused\\n'); process.exit(1); }
@@ -292,6 +296,14 @@ test('herdr 조회가 실패한 회차는 오케스트레이터를 없음으로 
   rmSync(path.join(ctx.dir, 'fail-agent-list'));
   assert.equal(await watch(ctx, ['--rounds', '1']), 0);
   assert.equal(replacements(ctx), 1, '대조군: herdr 를 읽은 회차에 없으면 교체한다');
+});
+
+test('herdr 가 유효한 목록을 출력하고도 실패하면 끝난 배치에 DONE 을 쓰지 않는다', async (t) => {
+  const ctx = setup(t, { issues: { 850: { state: 'CLOSED' } }, release: 'v9.9.9 https://example.test/v9.9.9' });
+  writeFileSync(path.join(ctx.dir, 'fail-agent-list'), JSON.stringify({ result: { agents: [] } }));
+  assert.equal(await watch(ctx, ['--rounds', '2', '--issues', '850']), 0);
+  assert.equal(ctx.done(), false, '실패한 herdr 호출은 완료 확인에 포함되지 않는다');
+  assert.match(ctx.status(), /^조회 오류: herdr 에이전트 목록 — /m);
 });
 
 test('교체 모드는 lock 안에서 오케스트레이터를 다시 보고, 살아 있으면 tab 을 만들지 않는다', (t) => {
