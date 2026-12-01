@@ -13,6 +13,7 @@
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
 #   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
 #   exit 4  LAUNCH_LOCK_FAILED   could not take the agent lock or write the launch record; nothing created
+#   exit 1  ✗ <cause> on stderr   herdr tab create failed or its reply had no tab/pane id; a tab it created is closed again
 #   The check and the tab creation run under issue-start agent-launch <agent-name> (one lock per agent name, #257),
 #   so herdr-orch and issue-create launching the same issue at once start it only once.
 #   The script never answers these screens itself; see SKILL.md step 1.
@@ -44,7 +45,8 @@ case "$D" in
   *) echo "$NAME - - ALREADY_RUNNING:$D"; exit 4;;
 esac
 R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다: $LABEL"
-T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') && P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || fail "herdr tab create 응답에서 tab·pane 을 읽지 못했다: $LABEL"
+T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다: $LABEL"
+P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || { if herdr tab close "$T" >/dev/null 2>&1; then c="만든 tab 을 닫았다"; else c="만든 tab $T 을 닫지 못했다"; fi; fail "herdr tab create 응답에서 pane 을 읽지 못했다 ($c): $LABEL"; }
 herdr pane rename "$P" "$LABEL" >/dev/null
 if [ "${ORCH:-}" = codex ]; then DEF="cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"; else DEF="cc --mode=dev --model=opus"; fi
 herdr pane run "$P" "${LAUNCH:-$DEF}" >/dev/null

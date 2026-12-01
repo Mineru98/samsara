@@ -70,6 +70,7 @@ export class SchedulerError extends Error {
     super(`${code}: ${detail}`);
     this.name = 'SchedulerError';
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -506,7 +507,7 @@ export function holdEntry(root, { base, pr, reason, clear }) {
 }
 
 export function markEntry(root, { base, pr, status }) {
-  if (!MARKABLE.includes(status)) throw new SchedulerError('USAGE', `--status 는 ${MARKABLE.join(' | ')} 중 하나여야 한다.`);
+  if (!MARKABLE.includes(status)) throw new SchedulerError('USAGE', `--status 는 ${MARKABLE.join(' | ')} 중 하나여야 한다: ${status ?? '(없음)'}`);
   return withStore(root, base, (store) => {
     const entry = entryFor(store, pr);
     move(entry, status, 'mark');
@@ -539,10 +540,18 @@ export function releaseEntries(root, { base, pr, owned = [] }) {
   });
 }
 
+const SCHEDULE_OPTIONS = {
+  sync: ['base', 'live', 'owned', 'merging', 'claim'],
+  hold: ['base', 'pr', 'reason', 'clear'],
+  mark: ['base', 'pr', 'status'],
+  release: ['base', 'pr', 'owned'],
+};
+
 export function cmdSchedule(root, argv) {
   const sub = ['hold', 'mark', 'release'].includes(argv[0]) ? argv[0] : 'sync';
-  const args = parseCandidateArgs(sub === 'sync' ? argv : argv.slice(1));
+  const args = parseCandidateArgs(sub === 'sync' ? argv : argv.slice(1), sub === 'sync' ? 'schedule' : `schedule ${sub}`, SCHEDULE_OPTIONS[sub]);
   if (!args.base) throw new SchedulerError('USAGE', '--base <branch> 가 필요하다.');
+  if ((sub === 'hold' || sub === 'mark') && !args.pr) throw new SchedulerError('USAGE', '--pr <n> 가 필요하다.');
   let result;
   if (sub === 'hold') result = holdEntry(root, args);
   else if (sub === 'mark') result = markEntry(root, args);

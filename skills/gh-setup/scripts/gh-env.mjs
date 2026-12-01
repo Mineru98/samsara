@@ -563,6 +563,12 @@ function emit(settings, extra = {}) {
 
 /* ------------------------------------------------------------------- main */
 
+// 명령마다 받는 옵션. 다른 명령의 옵션이나 오타가 조용히 무시되지 않게 한다.
+const MODE_OPTIONS = {
+  detect: ['os', 'distro'], status: [], plan: ['os', 'distro', 'downloader'],
+  install: ['dry-run', 'os', 'distro', 'downloader'], login: [], config: [],
+};
+
 function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('-h') || argv.includes('--help')) usage(0);
@@ -571,14 +577,23 @@ function main() {
   const mode = argv[0];
   const opts = { dryRun: false };
   const positional = [];
+  const given = [];
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i];
+    if (arg.startsWith('--')) given.push(arg.slice(2));
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--os') opts.os = argv[++i];
     else if (arg === '--distro') opts.distro = argv[++i];
     else if (arg === '--downloader') opts.downloader = argv[++i];
-    else if (arg.startsWith('--')) usage(2, `알 수 없는 옵션: ${arg}`);
+    else if (arg.startsWith('--')) continue;
     else positional.push(arg);
+  }
+  if (Object.hasOwn(MODE_OPTIONS, mode)) {
+    const unknown = [...new Set(given)].filter((name) => !MODE_OPTIONS[mode].includes(name));
+    if (unknown.length) {
+      const accepted = MODE_OPTIONS[mode].map((name) => `--${name}`).join(' ') || '없음';
+      usage(2, `${mode} 가 받지 않는 옵션이다: ${unknown.map((name) => `--${name}`).join(', ')} (받는 옵션: ${accepted})`);
+    }
   }
   for (const key of ['os', 'distro', 'downloader']) {
     if (key in opts && (opts[key] === undefined || opts[key].startsWith('-'))) usage(2, `--${key} 에 값이 필요하다`);

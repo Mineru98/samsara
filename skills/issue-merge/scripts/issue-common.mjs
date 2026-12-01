@@ -235,6 +235,21 @@ export function parseArgs(argv, flags = ['push', 'json', 'dry-run', 'force']) {
   return out;
 }
 
+/** 명령이 받지 않는 옵션이 있으면 원인 한 줄을, 없으면 null 을 돌려준다. 옵션 이름은 `--` 를 뗀 값이다. */
+export function unknownOptionReason(command, given, accepted) {
+  const unknown = [...new Set(given)].filter((name) => !accepted.includes(name));
+  if (!unknown.length) return null;
+  const list = (names) => names.map((name) => `--${name}`).join(' ');
+  return `${command} 가 받지 않는 옵션이다: ${unknown.map((name) => `--${name}`).join(', ')} (받는 옵션: ${list(accepted) || '없음'})`;
+}
+
+const READ_FAILURE_REASONS = { ENOENT: '파일이 없다', EISDIR: '파일이 아니라 폴더다', EACCES: '읽을 권한이 없다', EPERM: '읽을 권한이 없다' };
+
+/** 파일 읽기 오류를 Node 원문 대신 한국어 사유로 바꾼다. */
+export function readFailureReason(error) {
+  return READ_FAILURE_REASONS[error?.code] ?? `읽지 못했다 (${error?.code ?? '알 수 없는 오류'})`;
+}
+
 /* ------------------------------------------------------------------- git */
 
 /** cwd 가 git 저장소 안이면 최상위 경로, 아니면 null. */

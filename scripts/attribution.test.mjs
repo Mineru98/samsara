@@ -188,6 +188,12 @@ test('issue-start comment phase는 푸터가 없는 코멘트만 게시 효과�
   const folder = run(baseCheckout, 'node', [script('start', 'issue-start.mjs'), 'phase', '--request', request]);
   assert.equal(folder.code, 2);
   assert.equal(folder.err, `✗ COMMENT_FILE_NOT_FILE: input.commentFile 이 파일이 아니다: ${commentFile}\n`);
+  if (process.getuid?.() === 0) return;
+  rmSync(commentFile, { recursive: true });
+  writeFileSync(commentFile, BODY, { mode: 0o000 });
+  const unreadable = run(baseCheckout, 'node', [script('start', 'issue-start.mjs'), 'phase', '--request', request]);
+  assert.equal(unreadable.code, 2);
+  assert.equal(unreadable.err, `✗ COMMENT_FILE_UNREADABLE: input.commentFile 을 읽지 못했다 (읽을 권한이 없다): ${commentFile}\n`);
 });
 
 /*

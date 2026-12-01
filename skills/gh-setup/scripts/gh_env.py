@@ -909,6 +909,17 @@ def emit(settings, extra=None):
 # ---------------------------------------------------------------------- main
 
 
+# 명령마다 받는 옵션. 다른 명령의 옵션이나 오타가 조용히 무시되지 않게 한다.
+MODE_OPTIONS = {
+    "detect": ["os", "distro"],
+    "status": [],
+    "plan": ["os", "distro", "downloader"],
+    "install": ["dry-run", "os", "distro", "downloader"],
+    "login": [],
+    "config": [],
+}
+
+
 def main():
     argv = sys.argv[1:]
     if "-h" in argv or "--help" in argv:
@@ -919,31 +930,32 @@ def main():
     mode = argv[0]
     opts = {"dry_run": False}
     positional = []
+    given = []
     i = 1
     while i < len(argv):
         arg = argv[i]
+        if arg.startswith("--"):
+            given.append(arg[2:])
         if arg == "--dry-run":
             opts["dry_run"] = True
-        elif arg == "--os":
+        elif arg in ("--os", "--distro", "--downloader"):
             i += 1
-            if i >= len(argv) or argv[i].startswith("-"):
-                usage(2, "--os 에 값이 필요하다")
-            opts["os"] = argv[i]
-        elif arg == "--distro":
-            i += 1
-            if i >= len(argv) or argv[i].startswith("-"):
-                usage(2, "--distro 에 값이 필요하다")
-            opts["distro"] = argv[i]
-        elif arg == "--downloader":
-            i += 1
-            if i >= len(argv) or argv[i].startswith("-"):
-                usage(2, "--downloader 에 값이 필요하다")
-            opts["downloader"] = argv[i]
-        elif arg.startswith("--"):
-            usage(2, "알 수 없는 옵션: %s" % arg)
-        else:
+            opts[arg[2:]] = argv[i] if i < len(argv) else None
+        elif not arg.startswith("--"):
             positional.append(arg)
         i += 1
+    if mode in MODE_OPTIONS:
+        accepted = MODE_OPTIONS[mode]
+        unknown = []
+        for name in given:
+            if name not in accepted and name not in unknown:
+                unknown.append(name)
+        if unknown:
+            usage(2, "%s 가 받지 않는 옵션이다: %s (받는 옵션: %s)" % (
+                mode, ", ".join("--" + name for name in unknown), " ".join("--" + name for name in accepted) or "없음"))
+    for key in ("os", "distro", "downloader"):
+        if key in opts and (opts[key] is None or opts[key].startswith("-")):
+            usage(2, "--%s 에 값이 필요하다" % key)
     if "os" in opts and opts["os"] not in OS_NAMES:
         usage(2, "--os 는 %s 중 하나다: %s" % ("|".join(OS_NAMES), opts["os"]))
 

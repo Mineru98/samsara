@@ -39,11 +39,11 @@ import {
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, fail, parseArgs, parseIssueNumber, repoRoot, currentBranch, isLinkedWorktree, detectBase,
+  git, fail, parseArgs, parseIssueNumber, unknownOptionReason, repoRoot, currentBranch, isLinkedWorktree, detectBase,
   evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock, issueWorkFiles,
   mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings,
 } from './issue-common.mjs';
-import { createTracker, gitHost, evidenceUrls, setTrackerStatus } from './issue-tracker.mjs';
+import { createTracker, gitHost, evidenceUrls, reportStatusFailure, setTrackerStatus } from './issue-tracker.mjs';
 import { publishDocumentation } from './issue-docs.mjs';
 import { stripAttribution, validateEvidenceReport } from './issue-media.mjs';
 import {
@@ -305,7 +305,7 @@ function cmdStatus(args) {
   const number = args._[0] ?? args.issue;
   const result = setTrackerStatus(createTracker(root, { repo: args.repo }), number, args._[1], { dryRun: args.dryRun });
   if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}\n\n${USAGE}`); process.exit(2); }
-  if (!result.ok) console.log('STATUS_FAILED=1');
+  if (!result.ok) reportStatusFailure(result);
 }
 
 /**
@@ -818,6 +818,28 @@ if (!COMMANDS.includes(sub)) {
   process.exit(2);
 }
 const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
+// 명령마다 받는 옵션만 허용한다. 오타 옵션(--remvoe)이 조용히 무시돼 반대 동작이 성공처럼 끝나지 않게 한다.
+const ALLOWED_OPTIONS = {
+  context: ['issue', 'base'],
+  init: ['issue'],
+  commit: ['issue'],
+  mirror: ['issue', 'push', 'base'],
+  urls: ['issue', 'mirrorRef', 'base'],
+  'report-check': ['issue'],
+  'pr-body-check': ['issue'],
+  'ontology-guard': ['issue'],
+  'commit-check': ['issue', 'base', 'scanner'],
+  'branch-push': ['base'],
+  'sync-base': ['base'],
+  status: ['issue', 'repo', 'dry-run'],
+  'pure-tree': ['issue', 'ref', 'remove', 'base'],
+  phase: ['request'],
+};
+const unknownOption = unknownOptionReason(sub, Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun'), ALLOWED_OPTIONS[sub]);
+if (unknownOption) {
+  console.error(`✗ ${unknownOption}\n\n${USAGE}`);
+  process.exit(2);
+}
 if (sub !== 'status' && Object.hasOwn(args, 'issue') && !parseIssueNumber(args.issue)) {
   const reason = args.issue === undefined ? '--issue 에 이슈 번호가 필요하다' : `--issue 는 이슈 번호여야 한다: ${args.issue}`;
   console.error(`✗ INVALID_REQUEST: ${reason}\n\n${USAGE}`);

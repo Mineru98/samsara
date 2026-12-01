@@ -35,9 +35,9 @@ import process from 'node:process';
 import {
   git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, resolveSetting,
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
-  dependencyGraph, analyzeDependencies, parseIssueNumber, issueWorkFiles,
+  dependencyGraph, analyzeDependencies, parseIssueNumber, issueWorkFiles, unknownOptionReason,
 } from './issue-common.mjs';
-import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
+import { createTracker, gitHost, reportStatusFailure, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
@@ -1687,12 +1687,12 @@ const ALLOWED_OPTIONS = {
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
   ci: ['set'],
+  status: ['issue', 'repo', 'dry-run'],
 };
 if (ALLOWED_OPTIONS[sub]) {
-  const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
-  if (unknown.length) {
-    const accepted = ALLOWED_OPTIONS[sub].map((k) => `--${k}`).join(' ') || '없음';
-    console.error(`✗ ${sub} 가 받지 않는 옵션이다: ${unknown.map((k) => `--${k}`).join(', ')} (받는 옵션: ${accepted})\n\n${USAGE}`);
+  const unknown = unknownOptionReason(sub, Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun'), ALLOWED_OPTIONS[sub]);
+  if (unknown) {
+    console.error(`✗ ${unknown}\n\n${USAGE}`);
     process.exit(2);
   }
   const empty = Object.keys(args).filter((k) => args[k] === undefined);
@@ -1723,14 +1723,14 @@ reportSettingsError(() => {
         (sub === 'candidates' ? cmdCandidates : cmdSchedule)(repoRoot(), rest);
       } catch (error) {
         if (![CandidatesError, SchedulerError, JournalError, LockError].some((type) => error instanceof type)) throw error;
-        console.error(`✗ ${redact(error.message)}`);
+        console.error(error.code === 'USAGE' ? `✗ ${redact(error.detail)}\n\n${USAGE}` : `✗ ${redact(error.message)}`);
         process.exit(2);
       }
       break;
     case 'status': {
       const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
       if (!result.status) usageError(`상태 전환 실패: ${result.err}`);
-      if (!result.ok) console.log('STATUS_FAILED=1');
+      if (!result.ok) reportStatusFailure(result);
       break;
     }
     case 'cleanup': cmdCleanup(args); break;

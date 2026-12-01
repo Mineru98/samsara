@@ -15,6 +15,7 @@ import {
   readPhaseRequest,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
+import { readFailureReason } from './issue-common.mjs';
 import { findAttribution } from './issue-media.mjs';
 
 export const ISSUE_START_PHASE_CONTRACT_ID = 'issue-start-phase-api-v1';
@@ -440,7 +441,13 @@ const precondition = (request) => {
     if (!lstatSync(request.input.commentFile).isFile()) {
       reject('COMMENT_FILE_NOT_FILE', `input.commentFile 이 파일이 아니다: ${request.input.commentFile}`);
     }
-    if (findAttribution(readFileSync(request.input.commentFile, 'utf8')).length > 0) return 'COMMENT_ATTRIBUTION';
+    let comment;
+    try {
+      comment = readFileSync(request.input.commentFile, 'utf8');
+    } catch (error) {
+      reject('COMMENT_FILE_UNREADABLE', `input.commentFile 을 읽지 못했다 (${readFailureReason(error)}): ${request.input.commentFile}`);
+    }
+    if (findAttribution(comment).length > 0) return 'COMMENT_ATTRIBUTION';
   }
   if (request.phaseId === 'issue-start.sync-base' && !request.state.commentPublished) {
     return 'COMMENT_REQUIRED';

@@ -649,7 +649,8 @@ test('--live·--owned 에 숫자가 아닌 값이 오면 조용히 무시하지 
   t.after(w.cleanup);
   const r = w.exec(['candidates', '--base', 'main', '--owned', '1', '--live', '#1']);
   assert.equal(r.code, 2);
-  assert.match(r.stderr, /USAGE: 이슈 번호가 아니다: #1/);
+  assert.match(r.stderr, /^✗ 이슈 번호가 아니다: #1 .*\n\n사용법:/);
+  assert.doesNotMatch(r.stderr, /USAGE/);
 });
 
 test('실행 중에 죽은 merge 를 release 하면 한 번만 센다', async (t) => {

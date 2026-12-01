@@ -41,7 +41,7 @@ import {
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
   predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies,
 } from './issue-common.mjs';
-import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
+import { createTracker, gitHost, reportStatusFailure, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { stripAttribution } from './issue-media.mjs';
 import { SETTINGS_SCHEMA, reportSettingsError } from './issue-settings.mjs';
@@ -723,7 +723,7 @@ function main() {
   else if (mode === 'status') {
     const result = setTrackerStatus(tracker, positional, positionals[1], { dryRun: opts.dryRun });
     if (!result.status) usage(2, `상태 전환 실패: ${result.err}`);
-    if (!result.ok) console.log('STATUS_FAILED=1');
+    if (!result.ok) reportStatusFailure(result);
   }
   else cmdCreate(root, opts, tracker);
 }
