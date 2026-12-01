@@ -80,12 +80,13 @@ const HINT = {
   CONFLICT_PUSH_APPROVAL_REQUIRED: '이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없습니다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로> --critic proceed 로 기록하세요. 해소 내용을 바꿨으면 critic 부터 다시 받습니다.',
   CI_NOT_SUCCESSFUL: 'CI 가 성공 또는 check 없음(merge.noCi)이 아닙니다. 조회 실패도 여기에 들어갑니다.',
   CRITIC_BLOCK: 'critic 판정이 proceed 가 아닙니다.',
-  AUTO_CLOSE_TRIGGER_REMAINS: 'PR 본문에 이슈 자동 종료 문구가 있습니다. 본문을 고친 뒤 다시 실행하세요.',
+  AUTO_CLOSE_TRIGGER_REMAINS: 'merge 하면 GitHub 이 이슈를 닫을 문구나 연결이 있습니다. triggerSources 의 출처(title·body·commits·linked)를 고친 뒤 다시 실행하세요. 커밋 메시지를 고쳤으면 head 가 바뀌므로 다시 승인받습니다.',
+  PR_NOT_OPEN: 'PR 이 merge 되지 않은 채 닫혀 있습니다. merge 하지 않습니다.',
+  MERGE_QUEUED: 'GitHub merge queue 에 들어갔고 아직 merge 되지 않았습니다. queue 가 끝난 뒤 같은 merge 명령을 다시 실행하면 merge commit 을 확인합니다.',
   STALE_HEAD: '승인한 head 와 지금 PR head 가 다릅니다. 새 head 로 다시 검사하고 승인받으세요.',
   STALE_BASE_BRANCH: '승인한 뒤 PR 의 base 브랜치가 바뀌었습니다. 새 base 로 다시 검사하고 승인받으세요.',
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했습니다. merge 결과를 확인한 뒤 다시 실행하세요.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.',
-  PR_NOT_OPEN: 'PR 이 열려 있지 않습니다(prState). 승인 레코드는 열린 PR 의 merge 에만 씁니다. MERGED 면 merge 는 끝났으니 close 로 넘어갑니다.',
   REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없습니다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받으세요.',
   REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있습니다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받으세요. critic 이 승인한 충돌 해소는 여기에 들지 않지만, 그 conflict-push 승인이 만료(12시간)됐거나 다른 clone 에서 기록됐으면 리뷰를 다시 돌려야 합니다.',
   REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했습니다. 모르는 리뷰를 통과로 보지 않습니다.',
@@ -274,7 +275,7 @@ function readChecks(root, pr) {
 function preflightAgainst(root, pr) {
   const have = (sha) => git(['cat-file', '-e', `${sha}^{commit}`], { cwd: root }).code === 0;
   if (!have(pr.baseRefOid) || !have(pr.headRefOid)) {
-    git(['fetch', '--quiet', 'origin', pr.baseRefName, pr.headRefName], { cwd: root });
+    withLocks([{ scope: 'git-admin' }], () => git(['fetch', '--quiet', 'origin', pr.baseRefName, pr.headRefName], { cwd: root }), { cwd: root, operation: 'issue-merge guard' });
   }
   if (!have(pr.baseRefOid) || !have(pr.headRefOid)) return null;
   const r = git(['merge-tree', '--write-tree', '--no-messages', pr.baseRefOid, pr.headRefOid], { cwd: root });
@@ -305,7 +306,7 @@ const REVIEW_HOLD = { stale: 'REVIEW_STALE', missing: 'REVIEW_MISSING', unknown:
 export function reviewGate(root, live, issue) {
   const head = live.headRefOid;
   if (git(['cat-file', '-e', `${head}^{commit}`], { cwd: root }).code !== 0) {
-    git(['fetch', '--quiet', 'origin', live.headRefName], { cwd: root });
+    withLocks([{ scope: 'git-admin' }], () => git(['fetch', '--quiet', 'origin', live.headRefName], { cwd: root }), { cwd: root, operation: 'issue-merge guard' });
   }
   if (git(['cat-file', '-e', `${head}^{commit}`], { cwd: root }).code !== 0) {
     return { holdCode: REVIEW_HOLD.unknown, review: { state: 'unknown', reason: 'head-unavailable' } };

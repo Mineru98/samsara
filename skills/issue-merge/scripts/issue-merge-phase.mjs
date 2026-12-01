@@ -14,6 +14,7 @@ import {
   phaseApprovalId,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
+import { readWorktreeList } from './issue-lock.mjs';
 
 const REQUEST_CONTRACT_ID = 'issue-merge-phase-api-v1';
 const PHASE_IDS = [
@@ -230,11 +231,9 @@ const registeredWorktrees = (repositoryRoot) => {
     if (realpathSync(topLevel) !== repositoryRoot) {
       pathError('REPOSITORY_AUTHORITY_INVALID', 'repositoryRoot must be the git top level');
     }
-    output = execFileSync(
-      'git',
-      ['-C', repositoryRoot, 'worktree', 'list', '--porcelain', '-z'],
-      { encoding: 'utf8', timeout: 3000 },
-    );
+    const listed = readWorktreeList(repositoryRoot, ['-z'], { timeout: 3000 });
+    if (listed.code !== 0) throw new Error(listed.err);
+    output = listed.out;
   } catch (error) {
     if (error instanceof TypeError) throw error;
     pathError('REPOSITORY_AUTHORITY_INVALID', 'repositoryRoot must expose its git worktree registry');
@@ -435,9 +434,10 @@ const phaseResolveReview = (request) => {
   ));
 };
 
+/** GitHub 이 이슈를 닫는 문구. `Closes #N`, `Closes: #N`, `Closes owner/repo#N`, `Closes https://github.com/owner/repo/issues/N`. */
 export const triggerIssues = (body) => {
   const issues = [];
-  const pattern = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#([0-9]+)\b/giu;
+  const pattern = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:https?:\/\/[^\s/]+\/[\w.-]+\/[\w.-]+\/issues\/|[\w.-]+\/[\w.-]+#|#)([0-9]+)\b/giu;
   for (const match of String(body ?? '').matchAll(pattern)) issues.push(Number(match[1]));
   return issues;
 };

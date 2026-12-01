@@ -1,0 +1,581 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
+import os, { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
+const LOCK_MODULE = fileURLToPath(new URL('./issue-lock.mjs', import.meta.url));
+const DOC = fileURLToPath(new URL('../references/observe.md', import.meta.url));
+const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+
+/** worktree add -b 가 브랜치만 만든 순간 부모(issue-start)를 SIGKILL 한다. */
+const GIT_WRAPPER = `#!/bin/sh
+if [ -n "$FAIL_GIT_OPERATION" ] && [ "$FAIL_GIT_OPERATION" = "$1" ]; then
+  printf 'git diagnostic: %s\\n' "$OBSERVE_TEST_TOKEN" >&2
+  exit 1
+fi
+if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = worktree ] && [ "$2" = add ]; then
+  shift 2; [ "$1" = --track ] && shift
+  if [ "$1" = -b ]; then "${REAL_GIT}" branch "$2" "$4" >/dev/null 2>&1; kill -9 $PPID; exit 137; fi
+fi
+exec "${REAL_GIT}" "$@"
+`;
+
+function fixture(t, { agents = [], openIssues = null } = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'issue-observe-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const home = path.join(dir, 'home');
+  const bin = path.join(dir, 'bin');
+  mkdirSync(path.join(home, '.issue'), { recursive: true });
+  mkdirSync(bin);
+  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"}}\n');
+  writeFileSync(path.join(bin, 'git'), GIT_WRAPPER);
+  writeFileSync(path.join(dir, 'agents.json'), JSON.stringify({ result: { agents } }));
+  writeFileSync(path.join(bin, 'herdr'), `#!/bin/sh
+echo "herdr $*" >> "${dir}/calls.log"
+case "$HERDR_ERROR_STREAM" in
+  stdout) printf 'herdr diagnostic: %s\\n' "$OBSERVE_TEST_TOKEN"; exit 1 ;;
+  stderr) printf 'herdr diagnostic: %s\\n' "$OBSERVE_TEST_TOKEN" >&2; exit 1 ;;
+esac
+[ "$1 $2" = "agent list" ] && [ ! -e "${dir}/herdr-down" ] && exec cat "${dir}/agents.json"
+exit 1
+`);
+  writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
+echo "gh $*" >> "${dir}/calls.log"
+[ "$1 $2" = "issue list" ] && [ -e "${dir}/open-issues.json" ] && exec cat "${dir}/open-issues.json"
+echo "gh: injected failure" >&2; exit 1
+`);
+  if (openIssues) writeFileSync(path.join(dir, 'open-issues.json'), JSON.stringify(openIssues));
+  for (const name of ['git', 'herdr', 'gh']) chmodSync(path.join(bin, name), 0o755);
+  const env = {
+    ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, SAMSARA_LOCK_OWNERS: '',
+    GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
+  };
+  const repo = path.join(dir, 'repo');
+  const sh = (cwd, cmd, args, extra = {}) => {
+    const r = spawnSync(cmd, args, { cwd, env: { ...env, ...extra }, encoding: 'utf8' });
+    return { code: r.status, signal: r.signal, out: r.stdout, err: r.stderr };
+  };
+  const g = (...args) => {
+    const r = sh(repo, REAL_GIT, args);
+    assert.equal(r.code, 0, `${args.join(' ')}: ${r.err}`);
+    return r.out.trim();
+  };
+  sh(dir, REAL_GIT, ['init', '-q', '--bare', '-b', 'main', path.join(dir, 'origin.git')]);
+  sh(dir, REAL_GIT, ['init', '-q', '-b', 'main', repo]);
+  writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
+  writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+  g('add', '-A'); g('commit', '-qm', 'init');
+  g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
+  g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin'); g('remote', 'set-head', 'origin', 'main');
+  mkdirSync(path.join(repo, '.issue/129'), { recursive: true });
+  writeFileSync(path.join(repo, '.issue/129/issue.json'), JSON.stringify({ number: 129, labels: [{ name: 'bug' }], body: 'x\n' }));
+  writeFileSync(path.join(repo, '.issue/settings.json'), JSON.stringify({ git: { baseBranch: 'main' } }));
+  const common = g('rev-parse', '--path-format=absolute', '--git-common-dir');
+
+  const start = (args, extra) => sh(repo, process.execPath, [SCRIPT, ...args], extra);
+  const json = (args) => {
+    const r = start([...args, '--json']);
+    assert.equal(r.code, 0, r.err);
+    return JSON.parse(r.out);
+  };
+  const interruptWorktree = () => {
+    const r = start(['worktree', '129', '--slug', 'herdr-tab', '--no-status'], { KILL_AFTER_BRANCH: '1' });
+    assert.equal(r.signal, 'SIGKILL', r.err);
+  };
+  const writeLock = (name, record) => {
+    const dirPath = path.join(common, 'samsara', 'locks');
+    mkdirSync(dirPath, { recursive: true });
+    writeFileSync(path.join(dirPath, name), typeof record === 'string' ? record : JSON.stringify(record));
+  };
+  const writeSchedule = (base, entries) => {
+    const dirPath = path.join(common, 'samsara', 'scheduler');
+    mkdirSync(dirPath, { recursive: true });
+    const repositoryId = createHash('sha256').update(common).digest('hex').slice(0, 16);
+    writeFileSync(path.join(dirPath, `${createHash('sha256').update(base).digest('hex').slice(0, 16)}.json`),
+      JSON.stringify({ schemaVersion: 1, repositoryId, baseBranch: base, entries }));
+  };
+  const calls = () => (existsSync(path.join(dir, 'calls.log')) ? readFileSync(path.join(dir, 'calls.log'), 'utf8') : '');
+  return { dir, repo, common, env, g, sh, start, json, interruptWorktree, writeLock, writeSchedule, calls };
+}
+
+/** 끝난 프로세스의 PID. 그 PID 를 기록한 lock 은 소유자가 죽은 lock 이다. */
+function deadPid() {
+  return Number(spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout);
+}
+
+function lockRecord(id, pid, extra = {}) {
+  return {
+    version: 2, scope: 'issue', id: String(id), operation: 'test', pid, thread: 0, host: os.hostname(),
+    startToken: 'gone', acquiredAt: new Date(Date.now() - 60_000).toISOString(), token: `token-${id}`, ...extra,
+  };
+}
+
+/** 이 테스트가 띄운 자식이 issue lock 을 쥔 채 기다린다. 정리는 그 자식의 PID 로만 한다. */
+async function holdIssueLock(t, f, id) {
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { withLocks } from ${JSON.stringify(LOCK_MODULE)};
+    withLocks([{ scope: 'issue', id: ${id} }], () => {
+      process.stdout.write('held\\n');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000);
+    }, { cwd: ${JSON.stringify(f.repo)}, operation: 'test holder' });
+  `], { cwd: f.repo, env: f.env, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGKILL'); });
+  await new Promise((resolve, reject) => {
+    child.stdout.once('data', resolve);
+    child.once('exit', (code) => reject(new Error(`holder exited ${code}`)));
+  });
+  return child;
+}
+
+test('중단된 워크트리 생성을 operations·doctor 가 복구 명령과 함께 보여 주고, 안내대로 하면 끝난다', (t) => {
+  const f = fixture(t);
+  f.interruptWorktree();
+
+  const ops = f.json(['operations']);
+  assert.equal(ops.operations.length, 1);
+  const [op] = ops.operations;
+  assert.equal(op.operationType, 'worktree-create');
+  assert.equal(op.issueId, 129);
+  assert.equal(op.status, 'running');
+  assert.equal(op.active, false);
+  assert.equal(op.recovery.classification, 'partially-executed');
+  assert.equal(op.recovery.action, 'attach-worktree');
+  assert.match(op.suggestedAction, /issue-start\.mjs worktree 129 --branch fix\/129-herdr-tab --path \S+repo-issue-129 --dry-run/);
+  assert.match(op.suggestedAction, new RegExp(`--recover.*--dismiss ${op.operationId}`));
+
+  const human = f.start(['operations']);
+  assert.equal(human.code, 0);
+  assert.match(human.out, /중단됨\s+worktree-create #129/);
+  assert.match(human.out, /복구: .*--dry-run/);
+
+  const doctor = f.json(['doctor', '--offline']);
+  assert.equal(doctor.ok, false);
+  const found = doctor.findings.find((x) => x.code === 'RECOVERY_REQUIRED');
+  assert.equal(found.operationId, op.operationId);
+  assert.equal(found.recoveryRequired, true);
+  assert.equal(found.suggestedAction, op.suggestedAction);
+  assert.match(f.start(['doctor', '--offline']).out, /✗ RECOVERY_REQUIRED .*worktree-create #129[\s\S]*조치: .*--dry-run/);
+
+  const command = op.suggestedAction.split(' 로 분류를')[0].split(' ').slice(2);
+  const dry = f.start(command);
+  assert.equal(dry.code, 0, dry.err);
+  assert.match(dry.out, /RECOVERY=\S+ partially-executed/);
+  const resumed = f.start([...command.filter((arg) => arg !== '--dry-run'), '--recover', '--no-status']);
+  assert.equal(resumed.code, 0, resumed.err);
+  assert.deepEqual(f.json(['operations']).operations, []);
+  assert.equal(f.json(['worktrees']).worktrees.find((wt) => wt.issueId === 129).branch, 'fix/129-herdr-tab');
+});
+
+test('살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 없는 lock 을 구분한다', async (t) => {
+  const f = fixture(t);
+  const holder = await holdIssueLock(t, f, 901);
+  f.writeLock('issue-902.lock', lockRecord(902, deadPid()));
+  f.writeLock('issue-903.lock', lockRecord(903, 1, { host: 'other-host' }));
+
+  const { locks } = f.json(['locks']);
+  const byId = Object.fromEntries(locks.map((l) => [l.id, l]));
+  assert.deepEqual([byId['901'].ownerState, byId['901'].reclaimable, byId['901'].pid], ['alive', false, holder.pid]);
+  assert.deepEqual([byId['902'].ownerState, byId['902'].reclaimable], ['dead', true]);
+  assert.deepEqual([byId['903'].ownerState, byId['903'].reclaimable], ['unknown', false]);
+
+  const human = f.start(['locks']).out.split('\n');
+  assert.match(human.find((l) => l.includes('issue-901.lock')), /^살아 있음 /);
+  assert.match(human.find((l) => l.includes('issue-902.lock')), /^회수 가능 /);
+  assert.match(human.find((l) => l.includes('issue-903.lock')), /^확인 불가 /);
+
+  const codes = Object.fromEntries(f.json(['doctor', '--offline']).findings
+    .filter((x) => x.code.startsWith('LOCK')).map((x) => [x.message.match(/issue-(\d+)\.lock/)[1], x]));
+  assert.deepEqual([codes['901'].code, codes['901'].severity], ['LOCK_HELD', 'info']);
+  assert.deepEqual([codes['902'].code, codes['902'].severity, codes['902'].retryable], ['LOCK_STALE', 'warn', true]);
+  assert.deepEqual([codes['903'].code, codes['903'].severity], ['LOCK_OWNER_UNKNOWN', 'error']);
+
+  holder.kill('SIGKILL');
+  await new Promise((resolve) => holder.once('exit', resolve));
+  const after = f.json(['locks']).locks.find((l) => l.id === '901');
+  assert.deepEqual([after.ownerState, after.reclaimable], ['dead', true]);
+});
+
+test('lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock 디렉터리나 파일을 거부한다',
+  { skip: process.platform === 'win32' }, (t) => {
+    const f = fixture(t);
+    const repository = path.join(f.common, 'samsara');
+    const user = path.join(f.env.HOME, '.issue', 'locks');
+    assert.deepEqual(f.json(['locks']).locks, []);
+    assert.equal(existsSync(repository), false);
+    assert.equal(existsSync(user), false);
+
+    const target = path.join(f.dir, 'elsewhere');
+    mkdirSync(path.join(target, 'locks'), { recursive: true });
+    const record = JSON.stringify(lockRecord(902, process.pid));
+    const file = path.join(target, 'locks', 'issue-902.lock');
+    writeFileSync(file, record);
+
+    const rejectLink = (link, destination) => {
+      symlinkSync(destination, link);
+      const result = f.start(['locks', '--json']);
+      assert.equal(result.code, 1);
+      const { error } = JSON.parse(result.out);
+      assert.equal(error.code, 'LOCK_UNSAFE_PATH');
+      assert.ok(error.message.includes(link));
+      assert.equal(lstatSync(link).isSymbolicLink(), true);
+      assert.equal(readFileSync(file, 'utf8'), record);
+      rmSync(link);
+    };
+    rejectLink(repository, target);
+    mkdirSync(repository);
+    rejectLink(path.join(repository, 'locks'), path.join(target, 'locks'));
+    rejectLink(user, path.join(target, 'locks'));
+    mkdirSync(path.join(repository, 'locks'));
+    rejectLink(path.join(repository, 'locks', 'issue-902.lock'), file);
+  });
+
+test('agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다', (t) => {
+  const f = fixture(t);
+  const secret = 'fake-observe-test-value';
+  const env = { OBSERVE_TEST_TOKEN: secret };
+  for (const stream of ['stdout', 'stderr']) {
+    const extra = { ...env, HERDR_ERROR_STREAM: stream };
+    const agents = f.start(['agents', '--json'], extra);
+    assert.equal(agents.code, 0);
+    const parsed = JSON.parse(agents.out);
+    assert.equal(parsed.available, false);
+    assert.equal(parsed.error, 'herdr diagnostic: [REDACTED]');
+    assert.deepEqual(parsed.agents, []);
+    const doctor = f.start(['doctor', '--offline'], extra);
+    assert.equal(doctor.code, 0);
+    assert.ok(doctor.out.includes(parsed.error));
+    assert.ok(!doctor.out.includes(secret));
+  }
+
+  const list = f.start(['worktrees', '--json'], { ...env, FAIL_GIT_OPERATION: 'worktree' });
+  assert.equal(list.code, 1);
+  const { error } = JSON.parse(list.out);
+  assert.equal(error.code, 'INVALID_REPOSITORY');
+  assert.match(error.message, /git diagnostic: \[REDACTED\]/);
+  const version = f.start(['doctor', '--offline', '--json'], { ...env, FAIL_GIT_OPERATION: '--version' });
+  assert.equal(version.code, 0);
+  assert.deepEqual(JSON.parse(version.out).checks.find((check) => check.name === 'git'), {
+    name: 'git', status: 'error', detail: 'git diagnostic: [REDACTED]',
+  });
+
+  f.interruptWorktree();
+  const [interrupted] = f.json(['operations']).operations;
+  f.g('worktree', 'add', '-q', interrupted.worktreePath, interrupted.branch);
+  const failedStatus = { ...env, FAIL_GIT_OPERATION: '--no-optional-locks' };
+  const observations = f.start(['operations', '--json'], failedStatus);
+  assert.equal(observations.code, 0);
+  const [op] = JSON.parse(observations.out).operations;
+  assert.equal(op.operationId, interrupted.operationId);
+  assert.equal(op.worktreePath, interrupted.worktreePath);
+  assert.equal(op.recovery.classification, 'unknown-state');
+  assert.match(op.recovery.reasons[0], /git diagnostic: \[REDACTED\]/);
+
+  const request = ['worktree', '129', '--branch', op.branch, '--path', op.worktreePath, '--no-status'];
+  for (const [mode, code] of [['--dry-run', 0], ['--recover', 7]]) {
+    const recover = f.start([...request, mode], failedStatus);
+    assert.equal(recover.code, code);
+    assert.match(recover.out, /RECOVERY_HOLD=1/);
+    assert.match(recover.err, /git diagnostic: \[REDACTED\]/);
+    assert.ok(!recover.err.includes(secret));
+  }
+});
+
+test('진행 중인 작업은 active 로 보이고 복구 안내를 내지 않는다', async (t) => {
+  const f = fixture(t);
+  f.interruptWorktree();
+  const lockDir = path.join(f.common, 'samsara', 'locks');
+  for (const name of readdirSync(lockDir)) rmSync(path.join(lockDir, name));
+  await holdIssueLock(t, f, 129);
+
+  const [op] = f.json(['operations']).operations;
+  assert.equal(op.active, true);
+  assert.equal(op.recovery, null);
+  assert.equal(op.suggestedAction, null);
+  const doctor = f.json(['doctor', '--offline']);
+  assert.equal(doctor.findings.find((x) => x.operationId === op.operationId).code, 'OPERATION_RUNNING');
+  assert.equal(doctor.ok, true);
+});
+
+/**
+ * 문서 블록의 타입 표기와 실제 값을 대조한다. 객체 키는 정확히 같아야 한다.
+ * 빈 배열은 통과시키되, 원소를 하나라도 대조한 배열 경로를 seen 에 남겨 문서의 모든 배열 구조가 한 번은 대조됐는지 본다.
+ */
+function assertShape(actual, spec, where, seen, specPath = '') {
+  if (typeof spec === 'string') {
+    const kind = actual === null ? 'null' : Array.isArray(actual) ? 'array' : typeof actual;
+    assert.ok(spec.split('|').includes(kind), `${where}: ${kind} 는 문서의 ${spec} 가 아니다`);
+    return;
+  }
+  if (Array.isArray(spec)) {
+    assert.ok(Array.isArray(actual), `${where}: 배열이 아니다`);
+    if (actual.length > 0) seen.add(specPath);
+    actual.forEach((item, i) => assertShape(item, spec[0], `${where}[${i}]`, seen, `${specPath}[]`));
+    return;
+  }
+  assert.ok(actual && typeof actual === 'object' && !Array.isArray(actual), `${where}: 객체가 아니다`);
+  const keys = Object.keys(spec).map((k) => k.replace(/\?$/, ''));
+  assert.deepEqual(Object.keys(actual).sort(), [...keys].sort(), `${where}: 키가 문서와 다르다`);
+  for (const [rawKey, inner] of Object.entries(spec)) {
+    const key = rawKey.replace(/\?$/, '');
+    if (rawKey.endsWith('?') && actual[key] === null) continue;
+    assertShape(actual[key], inner, `${where}.${key}`, seen, `${specPath}.${key}`);
+  }
+}
+
+function arrayPaths(spec, specPath = '') {
+  if (typeof spec === 'string') return [];
+  if (Array.isArray(spec)) return [specPath, ...arrayPaths(spec[0], `${specPath}[]`)];
+  return Object.entries(spec).flatMap(([k, v]) => arrayPaths(v, `${specPath}.${k.replace(/\?$/, '')}`));
+}
+
+function documentedShapes() {
+  const text = readFileSync(DOC, 'utf8');
+  return Object.fromEntries([...text.matchAll(/```json observe:(\w+)\n([\s\S]*?)```/g)].map(([, name, body]) => [name, JSON.parse(body)]));
+}
+
+test('각 명령의 --json 출력이 references/observe.md 의 구조와 같다', async (t) => {
+  const f = fixture(t, {
+    openIssues: [{ number: 7, title: 'x', labels: [{ name: 'status:close' }] }],
+  });
+  f.interruptWorktree();
+  assert.equal(f.start(['worktree', '130', '--slug', 'other', '--no-status']).code, 0);
+  await holdIssueLock(t, f, 901);
+  writeFileSync(path.join(f.dir, 'agents.json'), JSON.stringify({ result: { agents: [
+    { name: 'issue-130', pane_id: 'w1:p1', tab_id: 'w1:t1', agent_status: 'working', cwd: f.repo, foreground_cwd: f.repo },
+  ] } }));
+  f.writeSchedule('main', { 5: {
+    prNumber: 5, issueId: 129, branch: 'fix/129-herdr-tab', status: 'waiting', claimed: false, verdict: 'HOLD',
+    reasons: ['CI 대기'], holdReason: null, retryCount: 0, lastError: null, history: [{ status: 'waiting', at: '2026-12-01T00:00:00Z' }],
+  } });
+  writeFileSync(path.join(f.common, 'samsara', 'scheduler', 'broken.json'), '{');
+  writeFileSync(path.join(f.common, 'samsara', 'journal', 'zz-broken.json'), '{');
+
+  const shapes = documentedShapes();
+  assert.deepEqual(Object.keys(shapes).sort(), ['agents', 'doctor', 'error', 'locks', 'operations', 'queue', 'worktrees']);
+  for (const command of ['operations', 'worktrees', 'locks', 'queue', 'agents', 'doctor']) {
+    const out = f.json([command]);
+    assert.equal(out.schema, 'samsara-observe/v1');
+    assert.equal(out.command, command);
+    const seen = new Set();
+    assertShape(out, shapes[command], command, seen);
+    assert.deepEqual(arrayPaths(shapes[command]).filter((p) => !seen.has(p)), [], `${command}: 원소로 대조하지 못한 배열`);
+  }
+  const bad = f.start(['locks', '--bogus', '--json']);
+  assert.equal(bad.code, 2);
+  assertShape(JSON.parse(bad.out), shapes.error, 'error', new Set());
+  assert.equal(JSON.parse(bad.out).error.code, 'INVALID_REQUEST');
+  const outside = f.sh(f.dir, process.execPath, [SCRIPT, 'doctor', '--json']);
+  assert.equal(outside.code, 1);
+  assertShape(JSON.parse(outside.out), shapes.error, 'error', new Set());
+  assert.equal(JSON.parse(outside.out).error.code, 'INVALID_REPOSITORY');
+});
+
+test('조회 전후로 저장소·index·Journal·lock·scheduler 가 그대로다', async (t) => {
+  const f = fixture(t, { openIssues: [] });
+  f.interruptWorktree();
+  await holdIssueLock(t, f, 901);
+  f.writeLock('issue-902.lock', lockRecord(902, deadPid()));
+  f.writeLock('issue-902.lock.reclaim-token-902', lockRecord(902, deadPid(), { token: 'claimant' }));
+  f.writeSchedule('main', {});
+  writeFileSync(path.join(f.repo, 'a.txt'), 'changed\n');
+
+  const snapshot = () => {
+    const files = [];
+    const walk = (p) => {
+      if (!existsSync(p)) return;
+      for (const name of readdirSync(p).sort()) {
+        const file = path.join(p, name);
+        const st = lstatSync(file);
+        if (st.isDirectory()) walk(file);
+        else files.push(`${path.relative(f.common, file)} ${st.mtimeMs} ${createHash('sha256').update(readFileSync(file)).digest('hex')}`);
+      }
+    };
+    walk(path.join(f.common, 'samsara'));
+    walk(path.join(f.dir, 'home', '.issue'));
+    const index = lstatSync(path.join(f.common, 'index'));
+    return [...files, `index ${index.mtimeMs} ${createHash('sha256').update(readFileSync(path.join(f.common, 'index'))).digest('hex')}`,
+      f.g('--no-optional-locks', 'status', '--porcelain', '--ignored'), f.g('worktree', 'list', '--porcelain'), f.g('for-each-ref')].join('\n');
+  };
+  const before = snapshot();
+  for (const command of ['operations', 'worktrees', 'locks', 'queue', 'agents', 'doctor']) {
+    assert.equal(f.start([command]).code, 0);
+    f.json([command]);
+  }
+  assert.equal(snapshot(), before);
+});
+
+test('doctor 는 열린 이슈의 status:close 라벨을 잡고, 트래커 조회 실패는 확인 못 함으로 낸다', (t) => {
+  const f = fixture(t, { openIssues: [
+    { number: 7, title: 'half closed', labels: [{ name: 'status:close' }] },
+    { number: 8, title: 'normal', labels: [{ name: 'status:review' }] },
+  ] });
+  const mismatch = f.json(['doctor']).findings.filter((x) => x.code === 'LABEL_STATE_MISMATCH');
+  assert.equal(mismatch.length, 1);
+  assert.match(mismatch[0].message, /#7/);
+  assert.match(mismatch[0].suggestedAction, /close --issue 7/);
+  assert.equal((f.calls().match(/^gh issue list/gm) ?? []).length, 1);
+
+  rmSync(path.join(f.dir, 'open-issues.json'));
+  const down = f.json(['doctor']);
+  assert.equal(down.checks.find((c) => c.name === 'tracker').status, 'unknown');
+  assert.equal(down.findings.find((x) => x.code === 'REMOTE_STATE_UNKNOWN').severity, 'warn');
+  assert.equal(down.ok, true);
+
+  const before = (f.calls().match(/^gh /gm) ?? []).length;
+  assert.equal(f.json(['doctor', '--offline']).checks.find((c) => c.name === 'tracker').status, 'skipped');
+  assert.equal((f.calls().match(/^gh /gm) ?? []).length, before);
+});
+
+test('scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 queue·doctor 가 보여 준다', (t) => {
+  const f = fixture(t);
+  const entry = (prNumber, status, extra = {}) => ({
+    prNumber, issueId: prNumber * 10, branch: `fix/${prNumber * 10}-x`, status, claimed: false, verdict: 'MERGE', reasons: [],
+    holdReason: null, retryCount: 0, lastError: null, history: [{ status, at: '2026-12-01T00:00:00Z' }], ...extra,
+  });
+  const diagnostic = 'git error: Bearer fake-observe-test-value';
+  f.writeSchedule('main', {
+    3: entry(3, 'recovery-required', { lastError: 'MERGE_NOT_OBSERVED' }),
+    4: entry(4, 'failed', { retryCount: 4, lastError: diagnostic, reasons: [diagnostic], holdReason: diagnostic }),
+  });
+  writeFileSync(path.join(f.common, 'samsara', 'scheduler', 'broken.json'), 'not json');
+
+  const queue = f.json(['queue']);
+  const entries = queue.queues[0].entries;
+  assert.deepEqual(entries.map((e) => [e.prNumber, e.status]), [[3, 'recovery-required'], [4, 'failed']]);
+  assert.equal(entries[0].lastError, 'MERGE_NOT_OBSERVED');
+  assert.equal(entries[1].lastError, 'git error: [REDACTED]');
+  assert.deepEqual(entries[1].reasons, ['git error: [REDACTED]']);
+  assert.equal(entries[1].holdReason, 'git error: [REDACTED]');
+  assert.deepEqual(queue.unreadable, [{ file: 'broken.json', error: 'SCHEDULER_CORRUPT' }]);
+  const findings = f.json(['doctor', '--offline']).findings;
+  assert.match(findings.find((x) => x.code === 'RECOVERY_REQUIRED').suggestedAction, /issue-merge\.mjs schedule --base main/);
+  const failed = findings.find((x) => x.code === 'SCHEDULER_FAILED');
+  assert.equal(failed.severity, 'warn');
+  assert.match(failed.message, /git error: \[REDACTED\]/);
+  assert.equal(findings.find((x) => x.code === 'SCHEDULER_CORRUPT').severity, 'error');
+});
+
+test('중단된 정리에서 워크트리가 사라져도 브랜치를 포함한 복구 명령을 안내한다', async (t) => {
+  const f = fixture(t);
+  const wt = path.join(f.dir, 'removed worktree');
+  const branch = 'fix/129-cleanup';
+  const journal = await import('./issue-journal.mjs');
+  let op = journal.beginOperation({
+    cwd: f.repo, operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${wt}`,
+    issueId: 129, branch, worktreePath: wt,
+  });
+  op = journal.transition(op, 'prepared', { expectedHeadSha: f.g('rev-parse', 'HEAD') });
+  journal.transition(op, 'running');
+  const [pending] = f.json(['operations']).operations;
+  assert.equal(pending.operationId, op.operationId);
+  assert.ok(pending.suggestedAction.includes(`cleanup --worktree '${wt}' --branch ${branch} --recover`));
+});
+
+test('agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 이슈·같은 역할만 겹친다고 본다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.start(['worktree', '129', '--slug', 'herdr-tab', '--no-status']).code, 0);
+  const wt = f.json(['worktrees']).worktrees.find((w) => w.issueId === 129).path;
+  writeFileSync(path.join(f.dir, 'agents.json'), JSON.stringify({ result: { agents: [
+    { name: 'orch-0400', pane_id: 'p0', agent_status: 'working', cwd: f.repo },
+    { name: 'helper', pane_id: 'p1', agent_status: 'idle', cwd: f.repo, foreground_cwd: path.join(wt, 'sub') },
+    { name: 'merge-129-130', pane_id: 'p2', agent_status: 'working', cwd: f.repo },
+    { name: 'issue-131', pane_id: 'p3', agent_status: 'blocked', cwd: f.repo },
+    { name: 'issue-129', pane_id: 'p9', agent_status: 'working', cwd: '/other-repo', foreground_cwd: '/other-repo' },
+  ] } }));
+
+  const listed = f.json(['agents']).agents;
+  assert.equal(listed.some((a) => a.paneId === 'p9'), false, '다른 저장소의 issue-129 는 이 저장소의 agent 가 아니다');
+  const all = Object.fromEntries(listed.map((a) => [a.name, a]));
+  assert.deepEqual([all.helper.role, all.helper.issueIds, all.helper.worktreePath], ['other', [129], wt]);
+  assert.deepEqual([all['merge-129-130'].role, all['merge-129-130'].issueIds], ['merge', [129, 130]]);
+  assert.deepEqual(all['orch-0400'].issueIds, []);
+  assert.deepEqual(f.json(['worktrees']).worktrees.find((w) => w.issueId === 129).agents.sort(), ['helper', 'merge-129-130']);
+  assert.deepEqual(f.json(['agents', '--issue', '129']).agents.map((a) => a.name).sort(), ['helper', 'merge-129-130']);
+
+  const conflicts = (name) => f.json(['agents', '--for', name]).agents.map((a) => a.name).sort();
+  assert.deepEqual(conflicts('issue-129'), ['helper', 'issue-129'], 'herdr 이름은 서버 전체에서 하나라 다른 저장소의 같은 이름도 겹친다');
+  assert.deepEqual(conflicts('issue-131'), ['issue-131']);
+  assert.deepEqual(conflicts('issue-132'), []);
+  assert.deepEqual(conflicts('merge-130-140'), ['merge-129-130']);
+  assert.deepEqual(conflicts('merge-131'), []);
+
+  writeFileSync(path.join(f.dir, 'agents.json'), JSON.stringify({ result: { agents: [
+    { name: 'issue-129', pane_id: 'p1', agent_status: 'working', cwd: f.repo },
+    { name: null, pane_id: 'p2', agent_status: 'idle', cwd: wt },
+  ] } }));
+  assert.deepEqual(f.json(['worktrees']).worktrees.find((w) => w.issueId === 129).agents, ['issue-129', 'p2']);
+  const dup = f.json(['doctor', '--offline']).findings.find((x) => x.code === 'OWNERSHIP_MISMATCH');
+  assert.deepEqual(dup.observedState, { issueId: 129, agents: ['issue-129', 'p2'] });
+
+  writeFileSync(path.join(f.dir, 'herdr-down'), '');
+  const down = f.json(['agents', '--for', 'issue-129']);
+  assert.deepEqual([down.available, down.agents], [false, []]);
+});
+
+test('이슈를 모르는 작업은 워크트리 lock 을 쥔 프로세스가 살아 있으면 진행 중이다', async (t) => {
+  const f = fixture(t);
+  const wt = path.join(f.dir, 'some-worktree');
+  mkdirSync(path.join(f.common, 'samsara', 'journal'), { recursive: true });
+  const journal = await import(fileURLToPath(new URL('./issue-journal.mjs', import.meta.url)));
+  let op = journal.beginOperation({ cwd: f.repo, operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${wt}`, issueId: null, worktreePath: wt });
+  op = journal.transition(op, 'prepared');
+  journal.transition(op, 'running');
+  assert.equal(f.json(['operations']).operations[0].active, false);
+
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { withLocks } from ${JSON.stringify(LOCK_MODULE)};
+    withLocks([{ scope: 'worktree', id: ${JSON.stringify(wt)} }], () => {
+      process.stdout.write('held\\n');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000);
+    }, { cwd: ${JSON.stringify(f.repo)}, operation: 'test holder' });
+  `], { cwd: f.repo, env: f.env, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGKILL'); });
+  await new Promise((resolve) => child.stdout.once('data', resolve));
+  const [running] = f.json(['operations']).operations;
+  assert.deepEqual([running.active, running.suggestedAction], [true, null]);
+});
+
+test('lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock 이 아니라 대기로 보인다', async (t) => {
+  const f = fixture(t);
+  const holder = await holdIssueLock(t, f, 905);
+  const waiter = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { withLocks } from ${JSON.stringify(LOCK_MODULE)};
+    withLocks([{ scope: 'issue', id: 905 }], () => {}, { cwd: ${JSON.stringify(f.repo)}, operation: 'test waiter', timeoutMs: 120000 });
+  `], { cwd: f.repo, env: f.env, stdio: 'ignore' });
+  t.after(() => { if (waiter.exitCode === null) waiter.kill('SIGKILL'); });
+  const lockDir = path.join(f.common, 'samsara', 'locks');
+  for (let i = 0; i < 200 && !readdirSync(lockDir).some((n) => n.endsWith('.tmp')); i += 1) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  }
+  f.writeLock('issue-906.lock.dead-waiter.tmp', lockRecord(906, deadPid()));
+  f.writeLock('issue-907.lock.half-written.tmp', '{"version":2,');
+
+  const locks = f.json(['locks']).locks;
+  const waiting = locks.find((l) => l.kind === 'pending' && l.id === '905');
+  assert.deepEqual([waiting.ownerState, waiting.reclaimable, waiting.pid], ['alive', false, waiter.pid]);
+  const human = f.start(['locks']).out.split('\n');
+  assert.match(human.find((l) => l.includes('issue-905.lock') && l.includes('pending')), /^대기 중 /);
+  assert.match(human.find((l) => l.includes('issue-905.lock') && /\slock\s/.test(l)), /^살아 있음 /);
+  assert.match(human.find((l) => l.includes('issue-906')), /^회수 가능 /);
+  assert.match(human.find((l) => l.includes('issue-907')), /^대기 중 /);
+
+  const doctor = f.json(['doctor', '--offline']);
+  const about = (file) => doctor.findings.filter((x) => x.observedState?.path?.endsWith(file)).map((x) => [x.code, x.severity]);
+  assert.deepEqual(about('issue-905.lock'), [['LOCK_HELD', 'info']]);
+  assert.deepEqual(about(path.basename(locks.find((l) => l === waiting).path)), [['LOCK_WAITING', 'info']]);
+  assert.deepEqual(about('issue-906.lock.dead-waiter.tmp'), [['LOCK_STALE', 'warn']]);
+  assert.deepEqual(about('issue-907.lock.half-written.tmp'), [['LOCK_WAITING', 'info']]);
+  assert.equal(doctor.checks.find((c) => c.name === 'locks').status, 'warn');
+  assert.equal(doctor.findings.some((x) => x.code === 'LOCK_OWNER_UNKNOWN'), false);
+
+  holder.kill('SIGKILL');
+  await new Promise((resolve) => waiter.once('exit', resolve));
+  assert.equal(f.json(['locks']).locks.some((l) => l.kind === 'pending' && l.id === '905'), false);
+});

@@ -13,6 +13,7 @@
 import process from 'node:process';
 import { git, inferIssue, run } from './issue-common.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
+import { readWorktreeList } from './issue-lock.mjs';
 
 const PR_FIELDS = 'number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files';
 const PASSING_CHECK = ['SUCCESS', 'NEUTRAL', 'SKIPPED'];
@@ -40,7 +41,7 @@ function ghJson(args, cwd) {
 
 /** 워크트리 브랜치 → 경로. 조회에 실패하면 null 이다. 빈 맵과 섞지 않는다. */
 function worktreesByBranch(cwd) {
-  const r = git(['worktree', 'list', '--porcelain'], { cwd });
+  const r = readWorktreeList(cwd);
   if (r.code !== 0) return null;
   const map = new Map();
   for (const block of r.out.split('\n\n')) {

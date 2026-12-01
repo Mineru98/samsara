@@ -1,0 +1,542 @@
+/**
+ * issue-observe.mjs — 작업·워크트리·lock·scheduler·agent 상태 조회와 doctor (#217, 설계 21장·23.6·25장).
+ *
+ *   operations   끝나지 않은 Journal 작업과 복구 안내
+ *   worktrees    워크트리의 이슈·브랜치·경로·dirty 와 붙은 agent
+ *   locks        lock 파일과 소유자 상태(살아 있음 · 회수 가능 · 확인 불가)
+ *   queue        merge scheduler 에 저장된 항목
+ *   agents       herdr agent 와 이슈·워크트리 대응
+ *   doctor       위 전부와 환경·라벨 state 불일치를 25장 오류 구조로 종합
+ *
+ * 읽기 전용이다. Journal·lock·scheduler 파일, 실제 Git 상태, herdr agent 목록에서 매번 계산하고 아무것도 쓰지 않는다.
+ * git 은 --no-optional-locks 로 불러 index 갱신도 하지 않는다. 별도 이벤트 저장소·telemetry 는 없다.
+ * 결과는 실행 승인의 근거가 아니다. 실행 명령은 실제 상태를 다시 보고 스스로 판정한다.
+ * JSON 구조는 references/observe.md 가 정본이고 issue-observe.test.mjs 가 대조한다.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { git, inferIssue, run } from './issue-common.mjs';
+import { listOperations, TRANSITIONS } from './issue-journal.mjs';
+import { inspectLocks, readWorktreeList, repoIdentity, worktreeId } from './issue-lock.mjs';
+import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
+import { redact } from './issue-redact.mjs';
+import { createTracker } from './issue-tracker.mjs';
+import { parseWorktreeList } from './worktree-provider.mjs';
+
+export const SCHEMA = 'samsara-observe/v1';
+export const COMMANDS = ['operations', 'worktrees', 'locks', 'queue', 'agents', 'doctor'];
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const START = path.join(HERE, 'issue-start.mjs');
+const MERGE = path.resolve(HERE, '..', '..', 'issue-merge', 'scripts', 'issue-merge.mjs');
+const LIVE_OWNER = ['alive', 'child-alive'];
+const CLOSED_LABEL = 'status:close';
+const TRACKER_LIMIT = 200;
+
+/* ------------------------------------------------------------------ 수집 */
+
+function collectLocks(ctx) {
+  ctx.locks ??= inspectLocks({ cwd: ctx.root, home: ctx.home }).map((lock) => ({
+    ...lock,
+    ageMs: lock.acquiredAt ? Math.max(0, ctx.now - Date.parse(lock.acquiredAt)) : null,
+  }));
+  return ctx.locks;
+}
+
+function collectWorktrees(ctx) {
+  if (ctx.worktrees) return ctx.worktrees;
+  const listed = readWorktreeList(ctx.root, ['-z']);
+  if (listed.code !== 0) throw new ObserveError('INVALID_REPOSITORY', `git worktree list 실패: ${listed.err || listed.out}`);
+  ctx.worktrees = parseWorktreeList(listed.out).map((entry, index) => ({
+    path: entry.path,
+    branch: entry.branch,
+    head: entry.head,
+    issueId: entry.branch && inferIssue(entry.branch) ? Number(inferIssue(entry.branch)) : null,
+    main: index === 0,
+    prunable: entry.prunable,
+    bare: entry.bare,
+  }));
+  return ctx.worktrees;
+}
+
+function collectAgents(ctx) {
+  if (ctx.agents) return ctx.agents;
+  const r = run('herdr', ['agent', 'list']);
+  let list = null;
+  if (r.code === 0) {
+    try {
+      list = JSON.parse(r.out)?.result?.agents;
+    } catch {
+      list = null;
+    }
+  }
+  if (!Array.isArray(list)) {
+    ctx.agents = {
+      available: false,
+      error: r.code === 0 ? 'herdr agent list 출력이 JSON 이 아니다' : redact(r.err || r.out || 'herdr 를 실행하지 못했다'),
+      agents: [],
+      everyone: [],
+    };
+    return ctx.agents;
+  }
+  const inside = (dir, wt) => dir === worktreeId(wt.path) || dir.startsWith(`${worktreeId(wt.path)}${path.sep}`);
+  const all = collectWorktrees(ctx);
+  const worktrees = all.filter((wt) => wt.issueId !== null && !wt.main);
+  const everyone = list.map((a) => {
+    const dirs = [a.cwd, a.foreground_cwd].filter(Boolean).map((dir) => worktreeId(dir));
+    // 이슈 번호는 저장소마다 따로다. 다른 저장소에서 도는 agent 는 이 저장소의 어느 이슈에도 붙지 않는다.
+    const inRepo = dirs.some((dir) => all.some((wt) => inside(dir, wt)));
+    const { role, issueIds } = roleOf(a.name);
+    const here = inRepo ? worktrees.find((wt) => dirs.some((dir) => inside(dir, wt))) : null;
+    const ids = inRepo ? [...new Set([...issueIds, ...(here ? [here.issueId] : [])])] : [];
+    const worktree = here ?? worktrees.find((wt) => ids.includes(wt.issueId)) ?? null;
+    return {
+      inRepo,
+      agent: {
+        name: a.name ?? null,
+        paneId: a.pane_id ?? null,
+        tabId: a.tab_id ?? null,
+        status: a.agent_status ?? null,
+        cwd: a.foreground_cwd ?? a.cwd ?? null,
+        role,
+        issueIds: ids,
+        worktreePath: worktree?.path ?? null,
+      },
+    };
+  });
+  // herdr 의 agent 이름은 서버 전체에서 하나다. 같은 이름 충돌은 다른 저장소의 agent 까지 본다.
+  ctx.agents = {
+    available: true,
+    error: null,
+    agents: everyone.filter((x) => x.inRepo).map((x) => x.agent),
+    everyone: everyone.map((x) => x.agent),
+  };
+  return ctx.agents;
+}
+
+/** herdr-orch 의 agent 이름 규칙: 착수 tab `issue-<N>`, 통합 tab `merge-<N>-<M>...`. */
+export function roleOf(name) {
+  const start = /^issue-(\d+)$/.exec(name ?? '');
+  if (start) return { role: 'start', issueIds: [Number(start[1])] };
+  const merge = /^merge-(\d+(?:-\d+)*)$/.exec(name ?? '');
+  if (merge) return { role: 'merge', issueIds: merge[1].split('-').map(Number) };
+  return { role: 'other', issueIds: [] };
+}
+
+/**
+ * name 이라는 agent 를 새로 띄우면 겹치는 agent. 같은 이름이거나, 같은 이슈에 같은 역할로 붙은 agent 다.
+ * 착수 역할은 그 이슈 워크트리 안에서 도는 이름 없는 agent 와도 겹친다. 통합 tab 은 착수 tab 과 겹치지 않는다.
+ */
+export function conflictingAgents(agents, name) {
+  const want = roleOf(name);
+  const sameRole = (a) => (want.role === 'merge' ? a.role === 'merge' : a.role !== 'merge');
+  return agents.filter((a) => a.name === name
+    || (want.issueIds.some((id) => a.issueIds.includes(id)) && sameRole(a)));
+}
+
+function collectQueue(ctx) {
+  if (ctx.queue) return ctx.queue;
+  const dir = path.join(repoIdentity(ctx.root), 'samsara', 'scheduler');
+  const queues = [];
+  const unreadable = [];
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort() : [];
+  for (const name of names) {
+    let store;
+    try {
+      store = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+    } catch {
+      unreadable.push({ file: name, error: 'SCHEDULER_CORRUPT' });
+      continue;
+    }
+    if (store?.schemaVersion !== 1 || !store.entries || typeof store.entries !== 'object') {
+      unreadable.push({ file: name, error: 'SCHEDULER_UNSUPPORTED_SCHEMA' });
+      continue;
+    }
+    queues.push({
+      baseBranch: store.baseBranch ?? null,
+      file: name,
+      entries: Object.values(store.entries).sort((a, b) => a.prNumber - b.prNumber).map((e) => ({
+        prNumber: e.prNumber,
+        issueId: e.issueId ?? null,
+        branch: e.branch ?? null,
+        status: e.status,
+        claimed: Boolean(e.claimed),
+        verdict: e.verdict ?? null,
+        reasons: redact(e.reasons ?? []),
+        holdReason: redact(e.holdReason ?? null),
+        retryCount: e.retryCount ?? 0,
+        lastError: redact(e.lastError ?? null),
+        updatedAt: e.history?.at(-1)?.at ?? null,
+      })),
+    });
+  }
+  ctx.queue = { queues, unreadable };
+  return ctx.queue;
+}
+
+/**
+ * 끝나지 않은 Journal 작업. active 는 그 이슈 lock 을 살아 있는 프로세스가 쥐고 있다는 뜻이다(작업이 실제로 도는 중).
+ * 멈춘 워크트리 생성은 issue-recovery 의 처리기로 실제 상태를 분류한다. 분류는 관측만 하고 Journal 을 쓰지 않는다.
+ */
+function collectOperations(ctx) {
+  if (ctx.operations) return ctx.operations;
+  const held = collectLocks(ctx).filter((l) => l.kind === 'lock' && LIVE_OWNER.includes(l.ownerState));
+  const heldIssues = new Set(held.filter((l) => l.scope === 'issue').map((l) => String(l.id)));
+  const heldWorktrees = new Set(held.filter((l) => l.scope === 'worktree').map((l) => l.id));
+  const operations = [];
+  const unreadable = [];
+  for (const item of listOperations(ctx.root)) {
+    if (item.error) {
+      unreadable.push({ file: item.file, error: item.error });
+      continue;
+    }
+    const op = item.record;
+    if (TRANSITIONS[op.status].length === 0) continue;
+    // 실행 경계는 이슈 lock 이나(이슈를 모르면) 워크트리 lock 을 쥔다. 다른 명령이 같은 lock 을 쥐어도 active 로 보인다.
+    const active = (op.issueId !== null && heldIssues.has(String(op.issueId)))
+      || (op.worktreePath !== null && heldWorktrees.has(worktreeId(op.worktreePath)));
+    const recovery = !active && op.operationType === 'worktree-create'
+      ? reconcileWorktreeCreate(ctx.root, op, { pendingMetadata: (target) => ctx.pendingMetadata(op, target) })
+      : null;
+    operations.push({
+      operationId: op.operationId,
+      operationType: op.operationType,
+      issueId: op.issueId === null ? null : Number(op.issueId),
+      branch: op.branch,
+      worktreePath: op.worktreePath,
+      status: op.status,
+      startedAt: op.startedAt,
+      updatedAt: op.updatedAt,
+      errorCode: op.errorCode,
+      active,
+      recovery: recovery && {
+        classification: recovery.classification,
+        action: recovery.action,
+        retryable: recovery.retryable,
+        requiresApproval: recovery.requiresApproval,
+        reasons: recovery.reasons,
+        observed: recovery.observed,
+      },
+      suggestedAction: active ? null : suggestRecovery(ctx, op),
+    });
+  }
+  ctx.operations = { operations, unreadable };
+  return ctx.operations;
+}
+
+/** 작업 종류마다 재조정을 맡은 명령. 실행은 그 명령이 실제 상태와 승인을 다시 보고 정한다. */
+/** 안내 명령을 그대로 붙여 넣어도 되게 공백·특수문자가 든 인자를 감싼다. */
+const sh = (value) => (/^[\w@%+=:,./-]+$/.test(String(value)) ? String(value) : `'${String(value).replaceAll("'", "'\\''")}'`);
+
+const RECOVERY = {
+  'worktree-create': (op) => `node ${sh(START)} worktree ${op.issueId} --branch ${sh(op.branch)} --path ${sh(op.worktreePath)} --dry-run`
+    + ' 로 분류를 확인한 뒤, 남은 단계를 이으려면 --dry-run 대신 --recover, 직접 확인한 기록을 닫으려면'
+    + ` --dismiss ${op.operationId} 를 붙여 실행한다`,
+  'pr-merge': (op, base) => `node ${sh(MERGE)} schedule --base ${sh(base)} 가 Journal 과 원격 PR 상태로 이 merge 를 재조정한다`,
+  'issue-close': (op, base) => `node ${sh(MERGE)} schedule --base ${sh(base)} 가 이슈 상태로 재조정한다. 이슈가 열려 있으면 issue-merge close --issue ${op.issueId} 를 승인 뒤 다시 실행한다`,
+  'worktree-cleanup': (op) => {
+    const cmd = `node ${sh(MERGE)} cleanup --worktree ${sh(op.worktreePath)}${op.branch ? ` --branch ${sh(op.branch)}` : ''}`;
+    return `워크트리가 남아 있으면 ${cmd} --dry-run 으로 확인한다. 이미 제거됐다면 남은 브랜치 정리를 확인하고 승인 뒤 ${cmd} --recover 를 실행한다`;
+  },
+  'conflict-push': (op) => `git -C ${sh(op.worktreePath)} status -sb 와 git ls-remote origin ${sh(op.branch)} 로 해소 커밋이 원격에 올라갔는지 확인한다`,
+};
+
+function suggestRecovery(ctx, op) {
+  const guide = RECOVERY[op.operationType];
+  if (!guide) return `Journal 기록 ${op.operationId} 를 열어 실제 상태와 대조한다`;
+  const pr = /^pr-merge:(\d+):/.exec(op.idempotencyKey ?? '')?.[1];
+  const entry = collectQueue(ctx).queues.find((q) => q.entries.some((e) => String(e.prNumber) === pr || String(e.issueId) === String(op.issueId)));
+  return guide(op, entry?.baseBranch ?? '<base>');
+}
+
+/* ------------------------------------------------------------------ doctor */
+
+export class ObserveError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/** 25장 오류 구조. */
+function finding(severity, code, message, fields = {}) {
+  return {
+    severity,
+    code,
+    message,
+    operationId: fields.operationId ?? null,
+    observedState: fields.observedState ?? null,
+    expectedState: fields.expectedState ?? null,
+    retryable: fields.retryable ?? false,
+    recoveryRequired: fields.recoveryRequired ?? false,
+    suggestedAction: fields.suggestedAction ?? null,
+  };
+}
+
+function lockLabel(lock) {
+  return `${lock.scope ?? '?'}${lock.id ? ` ${lock.id}` : ''} (${path.basename(lock.path)})`;
+}
+
+function doctor(ctx, opts) {
+  const checks = [];
+  const findings = [];
+  const check = (name, status, detail) => checks.push({ name, status, detail });
+
+  const major = Number(process.versions.node.split('.')[0]);
+  check('node', major >= 18 ? 'ok' : 'error', `node ${process.versions.node}`);
+  const gitVersion = git(['--version']);
+  check('git', gitVersion.code === 0 ? 'ok' : 'error', redact(gitVersion.out || gitVersion.err));
+  check('repository', 'ok', repoIdentity(ctx.root));
+
+  const { operations, unreadable } = collectOperations(ctx);
+  for (const item of unreadable) {
+    findings.push(finding('error', item.error, `Journal 파일을 읽지 못했다: ${item.file}`, {
+      suggestedAction: '파일을 직접 열어 확인한다. 재조정은 이 파일을 건너뛴다',
+    }));
+  }
+  for (const op of operations) {
+    const label = `${op.operationType} #${op.issueId ?? '-'} (${op.status})`;
+    if (op.active) {
+      findings.push(finding('info', 'OPERATION_RUNNING', `진행 중: ${label}`, { operationId: op.operationId }));
+      continue;
+    }
+    findings.push(finding('error', 'RECOVERY_REQUIRED', `중단된 작업: ${label}${op.recovery ? ` — ${op.recovery.classification}` : ''}`, {
+      operationId: op.operationId,
+      observedState: op.recovery?.observed ?? null,
+      expectedState: Object.fromEntries(Object.entries({ branch: op.branch, worktreePath: op.worktreePath, status: 'completed' })
+        .filter(([, value]) => value !== null)),
+      retryable: op.recovery?.retryable ?? false,
+      recoveryRequired: true,
+      suggestedAction: op.suggestedAction,
+    }));
+  }
+  check('journal', unreadable.length > 0 ? 'error' : operations.some((op) => !op.active) ? 'warn' : 'ok',
+    `끝나지 않은 작업 ${operations.length}개, 읽지 못한 파일 ${unreadable.length}개`);
+
+  const locks = collectLocks(ctx);
+  for (const lock of locks) {
+    const owner = lock.pid ? `pid ${lock.pid} @ ${lock.host}${lock.operation ? `, ${lock.operation}` : ''}` : '소유자 기록 없음';
+    const observedState = { ownerState: lock.ownerState, kind: lock.kind, path: lock.path, ageMs: lock.ageMs };
+    // pending 은 lock 을 기다리는 프로세스가 미리 써 둔 소유자 기록이다. lock 을 쥔 것도, 획득을 막는 것도 아니다.
+    if (lock.kind === 'pending' && !lock.reclaimable) {
+      findings.push(finding('info', 'LOCK_WAITING', `lock 대기 기록: ${lockLabel(lock)} — ${owner}${lock.ownerState === 'unknown' ? ' (소유자 확인 불가, 쓰는 중일 수 있다)' : ''}`, { observedState }));
+    } else if (LIVE_OWNER.includes(lock.ownerState)) {
+      findings.push(finding('info', 'LOCK_HELD', `사용 중인 lock: ${lockLabel(lock)} — ${owner}`, { observedState }));
+    } else if (lock.reclaimable) {
+      findings.push(finding('warn', 'LOCK_STALE', `소유자가 끝난 lock: ${lockLabel(lock)} — ${owner}`, {
+        observedState, retryable: true, suggestedAction: '다음에 같은 lock 을 잡는 명령이 자동으로 회수한다. 지우지 않아도 된다',
+      }));
+    } else {
+      findings.push(finding('error', 'LOCK_OWNER_UNKNOWN', `소유자를 확인할 수 없는 lock: ${lockLabel(lock)} — ${owner}`, {
+        observedState, suggestedAction: `소유 프로세스가 끝났는지 직접 확인한 뒤 ${lock.path} 를 지운다`,
+      }));
+    }
+  }
+  check('locks', locks.some((l) => l.ownerState === 'unknown' && l.kind !== 'pending') ? 'error' : locks.some((l) => l.reclaimable) ? 'warn' : 'ok',
+    `lock 파일 ${locks.length}개`);
+
+  const worktrees = collectWorktrees(ctx);
+  for (const wt of worktrees.filter((w) => w.prunable)) {
+    findings.push(finding('warn', 'WORKTREE_MISSING', `등록됐지만 폴더가 없는 워크트리: ${wt.path} (${wt.branch ?? 'detached'})`, {
+      observedState: { path: wt.path, prunable: true },
+      suggestedAction: 'git worktree prune --dry-run 으로 확인한 뒤 git worktree prune 으로 등록을 정리한다',
+    }));
+  }
+  check('worktrees', worktrees.some((w) => w.prunable) ? 'warn' : 'ok', `워크트리 ${worktrees.length}개`);
+
+  const queue = collectQueue(ctx);
+  for (const item of queue.unreadable) {
+    findings.push(finding('error', item.error, `scheduler 파일을 읽지 못했다: ${item.file}`, {
+      suggestedAction: 'issue-merge schedule 은 이 파일이 있는 base 에서 멈춘다. 파일을 확인하고 고치거나 지운다',
+    }));
+  }
+  for (const q of queue.queues) {
+    for (const e of q.entries.filter((x) => x.status === 'recovery-required')) {
+      findings.push(finding('error', 'RECOVERY_REQUIRED', `scheduler PR #${e.prNumber} (#${e.issueId}) 이 복구 대기다`, {
+        observedState: { status: e.status, lastError: e.lastError }, recoveryRequired: true,
+        suggestedAction: `node ${sh(MERGE)} schedule --base ${sh(q.baseBranch)} 로 원격 상태와 재조정한다`,
+      }));
+    }
+    for (const e of q.entries.filter((x) => x.status === 'failed')) {
+      findings.push(finding('warn', 'SCHEDULER_FAILED', `scheduler PR #${e.prNumber} (#${e.issueId}) 이 재시도 상한을 넘었다(${e.lastError ?? '-'})`, {
+        observedState: { status: e.status, retryCount: e.retryCount },
+        suggestedAction: '원인을 고친 새 commit 을 올리면 다시 판정된다',
+      }));
+    }
+  }
+  check('queue', queue.unreadable.length > 0 ? 'error' : 'ok', `scheduler ${queue.queues.length}개`);
+
+  const agents = collectAgents(ctx);
+  if (!agents.available) check('agents', 'skipped', agents.error);
+  else {
+    const starts = new Map();
+    for (const a of agents.agents.filter((x) => x.role !== 'merge')) {
+      for (const id of a.issueIds) starts.set(id, [...(starts.get(id) ?? []), a.name ?? a.paneId]);
+    }
+    for (const [id, names] of starts) {
+      if (names.length < 2) continue;
+      findings.push(finding('error', 'OWNERSHIP_MISMATCH', `이슈 #${id} 에 착수 agent 가 ${names.length}개 붙어 있다: ${names.join(', ')}`, {
+        observedState: { issueId: id, agents: names }, expectedState: { agents: 1 },
+        suggestedAction: '하나만 남기고 나머지 tab 을 닫는다',
+      }));
+    }
+    check('agents', 'ok', `herdr agent ${agents.agents.length}개`);
+  }
+
+  if (opts.offline) check('tracker', 'skipped', '--offline');
+  else {
+    const issues = createTracker(ctx.root).issueList({ state: 'open', limit: TRACKER_LIMIT, fields: 'number,title,labels' });
+    if (!issues) {
+      check('tracker', 'unknown', '열린 이슈를 조회하지 못했다');
+      findings.push(finding('warn', 'REMOTE_STATE_UNKNOWN', '라벨·state 불일치를 확인하지 못했다(열린 이슈 조회 실패)', {
+        retryable: true, suggestedAction: '트래커 인증과 네트워크를 확인한 뒤 다시 실행하거나 --offline 으로 건너뛴다',
+      }));
+    } else {
+      for (const issue of issues.filter((i) => (i.labels ?? []).some((l) => l.name === CLOSED_LABEL))) {
+        findings.push(finding('error', 'LABEL_STATE_MISMATCH', `${issue.key ?? `#${issue.number}`} 은 열려 있는데 ${CLOSED_LABEL} 라벨이 붙어 있다`, {
+          observedState: { state: 'OPEN', label: CLOSED_LABEL }, expectedState: { state: 'CLOSED' }, recoveryRequired: true,
+          suggestedAction: `통합 검증이 끝난 이슈면 issue-merge close --issue ${issue.number} 를 승인 뒤 다시 실행하고, 아니면 상태 라벨을 실제 진행에 맞춘다`,
+        }));
+      }
+      check('tracker', 'ok', `열린 이슈 ${issues.length}개${issues.length >= TRACKER_LIMIT ? ` (상한 ${TRACKER_LIMIT}개까지만 봤다)` : ''}`);
+    }
+  }
+
+  return { ok: !findings.some((f) => f.severity === 'error'), checks, findings };
+}
+
+/* ------------------------------------------------------------------ 조회 */
+
+export function observe(command, ctx, opts = {}) {
+  const base = { schema: SCHEMA, command };
+  switch (command) {
+    case 'operations': return { ...base, ...collectOperations(ctx) };
+    case 'worktrees': {
+      const agents = collectAgents(ctx).agents;
+      return {
+        ...base,
+        worktrees: collectWorktrees(ctx).map(({ bare, ...wt }) => ({
+          ...wt,
+          dirty: wt.prunable || bare ? null : worktreeDirty(wt.path),
+          agents: agents.filter((a) => a.worktreePath === wt.path).map((a) => a.name ?? a.paneId),
+        })),
+      };
+    }
+    case 'locks': return { ...base, locks: collectLocks(ctx) };
+    case 'queue': return { ...base, ...collectQueue(ctx) };
+    case 'agents': {
+      const { available, error, agents, everyone } = collectAgents(ctx);
+      let list = opts.for ? conflictingAgents(everyone, opts.for) : agents;
+      if (opts.issue) list = list.filter((a) => a.issueIds.includes(Number(opts.issue)));
+      return { ...base, available, error, agents: list };
+    }
+    case 'doctor': return { ...base, ...doctor(ctx, opts) };
+    default: throw new ObserveError('INVALID_REQUEST', `알 수 없는 조회: ${command}`);
+  }
+}
+
+/* ------------------------------------------------------------------ 사람용 출력 */
+
+const ago = (ms) => (ms === null ? '-' : ms < 60_000 ? `${Math.round(ms / 1000)}초` : ms < 3_600_000 ? `${Math.round(ms / 60_000)}분` : `${Math.round(ms / 3_600_000)}시간`);
+const OWNER_TEXT = { alive: '살아 있음', 'child-alive': '살아 있음(자식)', dead: '회수 가능', 'reused-pid': '회수 가능(PID 재사용)', unknown: '확인 불가' };
+const SEVERITY_MARK = { error: '✗', warn: '!', info: '·' };
+
+export function render(result) {
+  const lines = [];
+  const say = (line = '') => lines.push(line);
+  switch (result.command) {
+    case 'operations':
+      if (result.operations.length === 0) say('끝나지 않은 작업이 없다.');
+      for (const op of result.operations) {
+        say(`${op.active ? '진행 중' : '중단됨'}  ${op.operationType} #${op.issueId ?? '-'}  ${op.status}  ${op.operationId}`);
+        say(`  브랜치 ${op.branch ?? '-'}  경로 ${op.worktreePath ?? '-'}  갱신 ${op.updatedAt}${op.errorCode ? `  오류 ${op.errorCode}` : ''}`);
+        if (op.recovery) {
+          say(`  재조정 ${op.recovery.classification} (action=${op.recovery.action}, retryable=${op.recovery.retryable})`);
+          for (const reason of op.recovery.reasons) say(`    · ${reason}`);
+        }
+        if (op.suggestedAction) say(`  복구: ${op.suggestedAction}`);
+      }
+      for (const item of result.unreadable) say(`✗ 읽지 못한 Journal 파일 ${item.file} (${item.error})`);
+      break;
+    case 'worktrees':
+      for (const wt of result.worktrees) {
+        const state = wt.prunable ? '폴더 없음' : wt.dirty === null ? '상태 모름' : wt.dirty ? 'dirty' : 'clean';
+        say(`${wt.issueId ? `#${wt.issueId}` : wt.main ? '(main)' : '-'}  ${wt.branch ?? 'detached'}  ${state}  ${wt.path}${wt.agents.length ? `  agent ${wt.agents.join(', ')}` : ''}`);
+      }
+      break;
+    case 'locks':
+      if (result.locks.length === 0) say('남은 lock 이 없다.');
+      for (const lock of result.locks) {
+        const state = lock.kind === 'pending' && !lock.reclaimable ? '대기 중' : OWNER_TEXT[lock.ownerState];
+        say(`${state}  ${lockLabel(lock)}  ${lock.kind}  ${lock.pid ? `pid ${lock.pid} @ ${lock.host}` : '기록 없음'}  ${ago(lock.ageMs)} 전  ${lock.operation ?? ''}`.trimEnd());
+      }
+      break;
+    case 'queue':
+      if (result.queues.length === 0) say('scheduler 기록이 없다.');
+      for (const q of result.queues) {
+        say(`base ${q.baseBranch} (저장된 상태. 실행 상태는 issue-merge schedule 이 다시 계산한다)`);
+        for (const e of q.entries) {
+          say(`  PR #${e.prNumber} #${e.issueId ?? '-'}  ${e.status}${e.claimed ? ' (claimed)' : ''}  ${e.verdict ?? '-'}${e.holdReason ? `  보류: ${e.holdReason}` : ''}${e.lastError ? `  오류 ${e.lastError} (${e.retryCount}회)` : ''}`);
+        }
+      }
+      for (const item of result.unreadable) say(`✗ 읽지 못한 scheduler 파일 ${item.file} (${item.error})`);
+      break;
+    case 'agents':
+      if (!result.available) say(`herdr agent 를 조회하지 못했다: ${result.error}`);
+      else if (result.agents.length === 0) say('붙은 agent 가 없다.');
+      for (const a of result.agents) {
+        say(`${a.name ?? '-'}  ${a.status ?? '-'}  ${a.role}  이슈 ${a.issueIds.map((id) => `#${id}`).join(' ') || '-'}  ${a.worktreePath ?? '-'}  pane ${a.paneId ?? '-'}`);
+      }
+      break;
+    case 'doctor':
+      for (const c of result.checks) say(`[${c.status}] ${c.name}: ${c.detail}`);
+      say();
+      if (result.findings.length === 0) say('발견된 문제가 없다.');
+      for (const f of result.findings) {
+        say(`${SEVERITY_MARK[f.severity]} ${f.code}  ${f.message}${f.operationId ? `  (${f.operationId})` : ''}`);
+        if (f.suggestedAction) say(`    조치: ${f.suggestedAction}`);
+      }
+      say();
+      say(result.ok ? '결과: 조치가 필요한 문제 없음' : '결과: 조치가 필요한 문제 있음');
+      break;
+    default:
+  }
+  return lines.join('\n');
+}
+
+/**
+ * CLI 진입. 조회 실패도 25장 구조로 낸다. --json 이면 stdout 에 { schema, command, error } 를, 아니면 stderr 에 사람용 문장을 쓴다.
+ * exit 0 조회 완료(문제가 있어도) · 1 조회 실패 · 2 잘못된 요청.
+ */
+export function runObserveCli(command, argv, ctx) {
+  const opts = { json: argv.includes('--json'), offline: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--json') continue;
+    else if (arg === '--offline' && command === 'doctor') opts.offline = true;
+    else if (arg === '--issue' && command === 'agents' && /^#?\d+$/.test(argv[i + 1] ?? '')) opts.issue = argv[++i].replace('#', '');
+    else if (arg === '--for' && command === 'agents' && argv[i + 1]) opts.for = argv[++i];
+    else return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `알 수 없는 옵션: ${arg}`), 2);
+  }
+  let result;
+  try {
+    if (!ctx.root) throw new ObserveError('INVALID_REPOSITORY', 'git 저장소가 아니다. 저장소 안에서 실행한다');
+    result = observe(command, { now: Date.now(), ...ctx }, opts);
+  } catch (error) {
+    return exitWith(opts, command, error, 1);
+  }
+  console.log(opts.json ? JSON.stringify(result, null, 2) : render(result));
+  return 0;
+}
+
+function exitWith(opts, command, error, code) {
+  const { severity, ...body } = finding('error', error.code ?? 'INTERNAL_ERROR', redact(error.message), {
+    suggestedAction: code === 2 ? `references/observe.md 의 ${command} 옵션을 확인한다` : null,
+  });
+  if (opts.json) console.log(JSON.stringify({ schema: SCHEMA, command, error: body }, null, 2));
+  else console.error(`✗ ${body.code}: ${body.message}`);
+  process.exitCode = code;
+  return code;
+}
