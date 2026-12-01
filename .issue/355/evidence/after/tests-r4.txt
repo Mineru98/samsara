@@ -1,0 +1,21 @@
+ℹ tests 1048
+ℹ suites 18
+ℹ pass 1036
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+ℹ duration_ms 68358.284696
+HEAD 7e5c4d7 (main 02387b5 반영) · node --test $(git ls-files '*.test.mjs') · TMPDIR=저장소 밖
+﹣ T05 [worktrunk(real)] 서로 다른 10개 이슈를 병렬로 만들고 정리한다 # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다 # pwsh 없음
+﹣ #356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 0700/0600 으로 둔다 # pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다)
+﹣ T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다 # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ #211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다 # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ [worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ [worktrunk(real)] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다 # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T65 [worktrunk(real)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다 # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T64 신규 브랜치의 upstream 은 Provider 마다 다르다: native 는 기준 원격 브랜치, Worktrunk 는 없음 # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T15·T62 [real] 사용자·저장소 Worktrunk 설정과 hook 이 경로·hook·브랜치 정책을 바꾸지 못한다 # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다 # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다

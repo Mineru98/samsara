@@ -1,4 +1,22 @@
-## 작업 요약 (재진입 2차 갱신)
+## 작업 요약 (마지막 재진입 갱신)
+
+main 에 들어간 #356 의 CLI 출력 규칙(문구에 `undefined` 누출 0건, 오류 접두어·문체)에 걸리던 low 3건을 오케스트레이터 지시대로 고쳤습니다. 이 리포트는 최종 커밋(7e5c4d7) 기준입니다.
+
+| 문구 | 전 (6d80f7a) | 후 (374ab12, 7e5c4d7 은 테스트만 더함) |
+| --- | --- | --- |
+| scheduler 항목에 `status` 가 없음 → `schedule mark` | `항목 101 의 status undefined 는 허용되지 않는다` | `항목 101 의 status 가 없다 (가능: discovered\|waiting\|…\|cancelled)` |
+| scheduler 항목에 `prNumber` 가 없음 | `항목 101 의 prNumber undefined 가 항목 키와 다르다` | `항목 101 의 prNumber 가 없다 (필요: 양의 정수)` |
+| 그 밖의 필드 값이 틀림 | `issueId 가 양의 정수가 아니다` (받은 값 없음) | `issueId 값이 맞지 않는다 (받은 값: null, 필요: 양의 정수)`, 받은 값은 40자에서 줄임 |
+| 손상 사용자 설정 → `doctor --offline` | `✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: <파일> — JSON 이 아니다. …` | `✗ SETTINGS_CORRUPT  <파일> — JSON 이 아니다. …` (JSON `message` 도 같음) |
+| 저장소 설정의 `provider.github` 무시 경고 | `… 는 읽지 않습니다. 접속 설정은 사용자 설정(…)에 둡니다.` | `… 는 읽지 않는다. 접속 설정은 사용자 설정(…)에 둔다.` |
+
+원본 출력: [before/r4-wording.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/before/r4-wording.txt) · [after/r4-wording.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/r4-wording.txt). 재현 도구: [repro-r4.sh](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/tools/repro-r4.sh).
+
+회귀 테스트. `entryProblem` 단위 테스트가 없는 필드·틀린 값·키 불일치 문구를 그대로 고정하고, scheduler 표 테스트에 `status`·`prNumber` 없음 2가지를 더해 schedule·mark 출력에 `undefined` 가 없는지 확인합니다(17가지). doctor settings 테스트는 세 경우마다 `✗ <코드>  <파일> — <사유>` 줄과 `--json` 의 `message` 를 고정합니다. `SettingsError` 의 `detail` 을 지우면 이 테스트가 실패하는 것을 확인했습니다. 접속 키 경고 테스트는 줄 전체와 합니다체가 없음을 확인합니다. 네 테스트 모두 수정 전 코드에서 실패합니다.
+
+---
+
+## 재진입 2차 (6d80f7a 기준)
 
 1차 재진입 리뷰가 남긴 scheduler 결함 3건(history 없음, entries 배열, base·저장소 불일치)을 오케스트레이터 지시대로 이 PR 에서 고쳤습니다. 셋 다 D36(손상 scheduler 를 queue·doctor·overview 와 schedule 이 다르게 판정)과 같은 결함입니다. 최신 main(02387b5, #369 도움말·오류 문구)도 반영했습니다. 이 리포트는 최종 커밋(6d80f7a) 기준입니다.
 
@@ -101,8 +119,10 @@ D37 재현 조건: 저장소 설정에 `provider.github`(또는 `provider.jira`)
 
 ## 검증
 
-- 재진입 2차 최종(6d80f7a, 최신 main 02387b5 반영) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1047건 pass 1035 / fail 0 / skip 12. skip 12건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다(목록은 결과 파일에 있습니다). `node scripts/build-shared-modules.mjs --check`(19 sources, 71 copies), `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r3.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r3.txt)
-- 재진입 2차 코드 리뷰(issue-review, 별도 서브에이전트) 4회. 매번 critical·high 0 이었고, medium 으로 나온 `settledOperations`·`issueId`·`observedAt`(객체, 그다음 형식·미래)를 차례로 막았습니다. 최종(6d80f7a)은 critical 0·high 0·medium 0·low 3 입니다. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
+- 마지막 재진입 최종(7e5c4d7) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1048건 pass 1036 / fail 0 / skip 12. skip 12건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다. `node scripts/build-shared-modules.mjs --check`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r4.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r4.txt)
+- 마지막 재진입 코드 리뷰(issue-review, 별도 서브에이전트). 374ab12 리뷰가 doctor settings 테스트가 문구를 고정하지 못한다(medium)고 지적해 테스트를 보강했고, 같은 리뷰어가 7e5c4d7 에서 닫힘을 확인했습니다. 최종 critical 0·high 0·medium 0·low 2 입니다. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
+- 재진입 2차(6d80f7a, 최신 main 02387b5 반영) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1047건 pass 1035 / fail 0 / skip 12. skip 12건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다(목록은 결과 파일에 있습니다). `node scripts/build-shared-modules.mjs --check`(19 sources, 71 copies), `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r3.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r3.txt)
+- 재진입 2차 코드 리뷰(issue-review, 별도 서브에이전트) 4회. 매번 critical·high 0 이었고, medium 으로 나온 `settledOperations`·`issueId`·`observedAt`(객체, 그다음 형식·미래)를 차례로 막았습니다. 최종(6d80f7a)은 critical 0·high 0·medium 0·low 3 이었습니다.
 - 재진입 1차(899407d) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1038건 pass 1027 / fail 0 / skip 11. skip 11건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다. `node scripts/build-shared-modules.mjs --check`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r2.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r2.txt)
 - 재진입 코드 리뷰(issue-review, 별도 서브에이전트) 2회. 1차(d18184a) medium 1·low 2 중 medium(schemaVersion·JSON 파싱 메시지)과 low(entries 형태 판정)를 고쳤고, 허용값 오타 표시는 위 사유로 유지했습니다. 2차(899407d, 최종) critical 0·high 0·medium 2·low 1. 2차 이전 결과입니다.
 - 이전 라운드 전체 회귀(8ea904c): 1018건 pass 1007 / fail 0 / skip 11. 중간 실행 한 번에서 `issue-lock.test.mjs` 의 lock 대기 시간 테스트(#301)가 1건 실패했습니다. `issue-lock.mjs` 는 바꾸지 않았고 단독 3회와 전체 재실행에서 모두 통과했습니다. `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests.txt)
@@ -112,9 +132,8 @@ D37 재현 조건: 저장소 설정에 `provider.github`(또는 `provider.jira`)
 
 ## 남은 이슈
 
-- scheduler 항목에 `status`·`prNumber` 가 아예 없으면 손상 사유 문구에 `undefined` 가 찍히고, status 사유에 허용값 목록이 없습니다. 판정(`SCHEDULER_CORRUPT`, exit 2)은 맞습니다. (재진입 2차 리뷰 low)
-- doctor 의 settings 항목이 SettingsError 메시지를 그대로 써서 `✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: …` 처럼 코드가 두 번 나옵니다. (재진입 2차 리뷰 low)
-- `warnRepoOnlyKeys` 경고(접속 키를 저장소 설정에서 읽지 않는다는 안내)는 이전부터 쓰던 합니다체 그대로입니다. 이번에 문구가 아니라 한 번만 내는 동작만 바꿨습니다. (재진입 2차 리뷰 low)
+- scheduler 저장 파일에 `schemaVersion` 이 없으면(또는 파일이 `null`·배열이면) schedule·mark 사유에 `schemaVersion undefined` 가 찍힙니다. 판정(`SCHEDULER_UNSUPPORTED_SCHEMA`, exit 2)은 맞습니다. (마지막 재진입 리뷰 low)
+- `entries 가 객체가 아니다`·`값이 객체가 아니다` 사유는 다른 항목 사유와 달리 받은 값을 보이지 않습니다. (마지막 재진입 리뷰 low)
 - scheduler 를 읽지 못한 이유는 queue·doctor·overview 에 코드(`SCHEDULER_CORRUPT`)로만 나오고 사유 문장은 schedule 쪽에만 나옵니다. JSON 구조를 바꾸지 않으려고 두었습니다. (재진입 2차 리뷰 low)
 - `hooks/check-cli.mjs` 세션 시작 안내가 설정 읽기 실패 원인을 `SETTINGS_UNREADABLE` 로만 보여 주고 EISDIR·EACCES 는 빠집니다. hook 은 멈추지 않고 이전처럼 한 줄로 알립니다. (리뷰 low)
 - overview 의 "이 파일의 항목은 위에 없다" 문구는 status 만 잘못된 부분 손상 파일에서는 정확하지 않습니다. 그 파일의 유효 항목은 위에 표시됩니다. (리뷰 low)
