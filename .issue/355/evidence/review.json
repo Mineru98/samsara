@@ -4,21 +4,62 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
-  "reviewedSha": "928db7fccf1aec9865989053ea3ae982a9bd7c80",
+  "mergeBase": "fca7ebcfb78ead17f25e40b2466d52506aac873e",
+  "reviewedSha": "8feca0067989f28d476ae258cc6436ae932ed44e",
   "coverage": {
-    "total_files": 7,
-    "reviewed_files": 7,
-    "skipped_files": []
+    "total_files": 14,
+    "reviewed_files": 4,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh 가 '19 sources, 71 copies match' 로 원본과 같음을 확인"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. check-shared.sh 일치 확인"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "build-phase-capability-bundle.mjs 생성 해시 bundle. --check 가 'capability bundle: 3 copies match' 로 통과"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 해시 bundle. --check 통과"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 해시 bundle. --check 통과"
+      }
+    ]
   },
   "findings": [
     {
-      "path": "tools/shared/issue-journal.mjs",
-      "start_line": 176,
-      "end_line": 176,
-      "category": "test",
-      "severity": "low",
-      "content": "(1차 지적 2 유지) readFile 의 EACCES·EPERM → JOURNAL_PERMISSION_DENIED 변환은 listOperations 뿐 아니라 prune(260-265행: 이전에는 권한 0 파일 하나가 beginOperation 전체를 원문 EACCES 로 멈췄으나 이제 JournalError 로 잡혀 조용히 건너뜀), transition·readOperation(114·134행: 원문 Error 대신 JournalError), issue-merge close 의 JOURNAL_UNREADABLE 보류(skills/issue-merge/scripts/issue-merge.mjs:1178, 이전 크래시 → 이제 보류)의 동작까지 바꾼다. 방향은 기존 JOURNAL_CORRUPT 처리와 일관돼 회귀로 보지는 않지만 이 경로들의 바뀐 동작을 단언하는 테스트가 없다. issue-merge-guard 의 HINT·issue-settings 의 NEXT_STEP 에도 JOURNAL_PERMISSION_DENIED 항목이 없다(이전과 같은 결과라 낮음)."
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 353,
+      "end_line": 365,
+      "category": "bug",
+      "severity": "medium",
+      "content": "doctor 가 LOCK_UNSAFE_PATH 를 잡으면 ctx.locks=[] 로 두는데, inspectLocks(tools/shared/issue-lock.mjs:222-233)는 'global-user-settings' 를 먼저 검사하다 throw 하므로 그 뒤의 'repository' 범위(issue·worktree·agent lock 이 모두 놓인 저장소 lock 폴더)는 전혀 읽지 않는다. 그래서 ~/.issue 만 루프이고 저장소 lock 폴더는 정상이어도 collectOperations(202행)가 살아 있는 이슈·워크트리·agent lock 을 못 보고 실제로 도는 작업을 모두 RECOVERY_REQUIRED(error)로 잘못 보고하며, 저장소 범위의 LOCK_HELD·LOCK_STALE·LOCK_OWNER_UNKNOWN 진단도 사라진다. observe.md 에 '진행 중인 작업도 RECOVERY_REQUIRED 로 보일 수 있다' 고 적었지만 피할 수 있는 오판이다: inspectLocks 가 범위별로 실패를 모아(또는 doctor 가 범위별로 조회해) 안전한 저장소 범위 lock 은 계속 반영하면 global 범위만 빠지고 진행 중 판정은 맞게 유지된다. 이 경우(루프 HOME + 살아 있는 이슈 lock)를 단언하는 테스트도 없다."
     }
   ]
 }
