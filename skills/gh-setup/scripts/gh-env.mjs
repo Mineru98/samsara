@@ -186,7 +186,8 @@ export function detectPackageManagers(osName) {
   return candidates.filter((c) => has(c));
 }
 
-function cmdDetect(opts) {
+/** 감지 결과를 기존 설정과 합쳐 돌려준다. 저장과 출력은 하지 않는다. */
+function detectSettings(opts) {
   const osName = opts.os ?? detectOs();
   const distro = opts.distro ? { id: opts.distro, like: '' } : detectDistro();
   const prev = readSettings() ?? {};
@@ -209,6 +210,11 @@ function cmdDetect(opts) {
       installed: false, version: null, authenticated: false, account: null, attachExtension: false,
     },
   };
+  return { settings, distro };
+}
+
+function cmdDetect(opts) {
+  const { settings, distro } = detectSettings(opts);
   writeSettings(settings);
 
   console.log(`  OS        : ${settings.platform.os}${distro?.id ? ` (${distro.id})` : ''} / ${settings.platform.arch}`);
@@ -268,7 +274,7 @@ function attachSessionTokenSet() {
 }
 
 function cmdStatus() {
-  const settings = readSettings() ?? loadOrDetect();
+  const settings = loadOrDetect();
   settings.gh = ghState();
   settings.gh.attachExtension = settings.gh.installed ? attachExtensionInstalled() : false;
   writeSettings(settings);
@@ -288,11 +294,9 @@ function cmdStatus() {
   emit(settings, { GH_ATTACH_SESSION_TOKEN_SET: sessionTokenSet ? 1 : 0 });
 }
 
+/** 저장된 설정, 없으면 감지값. 파일은 쓰지 않는다. 저장은 detect·status·install·login·config set 이 한다. */
 function loadOrDetect() {
-  const existing = readSettings();
-  if (existing) return existing;
-  cmdDetect({});
-  return readSettings();
+  return readSettings() ?? detectSettings({}).settings;
 }
 
 /* ------------------------------------------------------------------- plan */
@@ -419,7 +423,7 @@ function cmdInstall(opts) {
     console.log(`✓ gh 가 이미 설치되어 있다 (${current.version})`);
     current.attachExtension = ensureAttachExtension({ dryRun: opts.dryRun });
     settings.gh = current;
-    writeSettings(settings);
+    if (!opts.dryRun) writeSettings(settings);
     emit(settings);
     return;
   }
@@ -510,8 +514,8 @@ function cmdLogin() {
 const LIST_KEYS = new Set(['terminals', 'downloaders', 'packageManagers']);
 
 function cmdConfig(action, key, value) {
-  const settings = loadOrDetect();
   if (action === 'get') {
+    const settings = loadOrDetect();
     if (!key) {
       console.log(JSON.stringify(settings, null, 2));
     } else {
@@ -530,6 +534,7 @@ function cmdConfig(action, key, value) {
   }
   const items = value.split(',').map((v) => v.trim()).filter(Boolean);
   if (!items.length) usage(2, `${key} 에 값이 하나 이상 필요하다 (쉼표로 구분)`);
+  const settings = loadOrDetect();
   settings[key] = items;
   writeSettings(settings);
   console.log(`✓ ${key} = ${settings[key].join(', ')}`);

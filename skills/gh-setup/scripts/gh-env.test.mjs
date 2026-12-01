@@ -82,6 +82,30 @@ test('gh-env.mjs 는 손상된 설정을 새로 만들지 않고 오류로 멈�
   }
 });
 
+for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env.mjs')]], ['python', PYTHON && [PYTHON, path.join(DIR, 'gh_env.py')]]]) {
+  test(`${runtime}: 사용법 오류는 stdout 없이 exit 2 이고, 읽기 명령과 사용법 오류는 설정 파일을 만들지 않는다`, { skip: !cmd && 'python 없음' }, (t) => {
+    const s = sandbox(t);
+    const bin = path.join(s.dir, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const env = { ...s.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+    const gh = (...args) => spawnSync(cmd[0], [...cmd.slice(1), ...args], { env, encoding: 'utf8' });
+    for (const args of [['config', 'set'], ['config', 'set', 'terminals', ',']]) {
+      const r = gh(...args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.equal(r.stdout, '', args.join(' '));
+      assert.match(r.stderr, /^✗ /, args.join(' '));
+    }
+    const nokey = gh('config', 'get', 'nokey');
+    assert.equal(nokey.status, 0);
+    assert.match(nokey.stdout, /^null\n/);
+    for (const args of [['plan'], ['config', 'get'], ['install', '--dry-run']]) assert.equal(gh(...args).status, 0, args.join(' '));
+    assert.equal(fs.existsSync(s.file), false, '설정 파일을 만들지 않는다');
+    assert.equal(gh('config', 'set', 'terminals', 'bash').status, 0);
+    assert.deepEqual(json(s.file).terminals, ['bash']);
+  });
+}
+
 test('gh_env.py detect 는 issue-* 키를 남기고 손상된 설정은 덮지 않는다', { skip: !PYTHON && 'python 없음' }, (t) => {
   const s = sandbox(t);
   fs.writeFileSync(s.file, JSON.stringify(ISSUE_KEYS));

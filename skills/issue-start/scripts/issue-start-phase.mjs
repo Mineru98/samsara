@@ -11,8 +11,8 @@ import {
   canonicalJsonSha256,
   exactKeys as contractExactKeys,
   isRecord,
-  parseCanonicalJson,
   phaseApprovalId,
+  readPhaseRequest,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
 import { findAttribution } from './issue-media.mjs';
@@ -473,7 +473,7 @@ export function runIssueStartPhase(argv, scriptPath) {
     }
     const requestPath = argv[1];
     if (!path.isAbsolute(requestPath)) reject('REQUEST_PATH_ABSOLUTE', `--request 는 절대 경로여야 한다: ${requestPath}`);
-    const request = validateRequest(parseCanonicalJson(readFileSync(requestPath)));
+    const request = validateRequest(readPhaseRequest(requestPath));
     const result = executeTransition(request, path.resolve(scriptPath));
     process.stdout.write(canonicalJsonBytes(result.envelope));
     return result.exitCode;
