@@ -1,0 +1,28 @@
+issue	preds	last	ready	merged	mode	gain_min
+#196	194	#194	12-01 01:19	12-01 01:49	stack	30
+#198	194	#194	12-01 01:19	12-01 01:49	stack	30
+#199	194,196,198	#196	12-01 02:02	12-01 02:26	HOLD	13
+#202	194,196	#196	12-01 02:02	12-01 02:26	stack	24
+#203	194,196,202	#202	12-01 02:51	12-01 03:12	stack	21
+#204	194,196,202	#202	12-01 02:51	12-01 03:12	stack	21
+#205	194,202,203	#203	12-01 03:37	12-01 04:15	stack	37
+#206	194,202,203	#203	12-01 03:37	12-01 04:15	stack	37
+#207	194,195,199	#199	12-01 02:41	12-01 03:00	stack	19
+#208	199,206	#206	12-01 04:46	12-01 05:16	stack	29
+#209	194	#194	12-01 01:19	12-01 01:49	stack	30
+#210	199,203,205,207	#205	12-01 04:47	12-01 05:12	stack	24
+#211	210	#210	12-01 05:46	12-01 06:06	stack	21
+#212	194,206	#206	12-01 04:46	12-01 05:16	stack	29
+#213	194,206,212	#212	12-01 05:39	12-01 05:57	stack	18
+#214	194	#194	12-01 01:19	12-01 01:49	stack	30
+#215	203,206	#206	12-01 04:46	12-01 05:16	stack	29
+#216	206,215	#215	12-01 06:22	12-01 08:38	stack	135
+#217	202,203,205,215	#215	12-01 06:22	12-01 08:38	stack	135
+#221	194	#194	12-01 01:19	12-01 01:49	stack	30
+#222	205,210,212,213,214,215,221	#213	12-01 08:33	12-01 08:53	HOLD	15
+
+measured issues: 21 / HOLD first: 2
+gain per edge (min): median 29 / min 13 / max 135 / sum 757
+max chain gain (start of the last issue moves earlier, same work time): 277 min along #194 -> #196 -> #202 -> #203 -> #206 -> #215 -> #216
+PR merges on b5ceba1 after the last merge-commit PR (2026-11-07): 78, single-parent (squash/rebase) 78; each stacked child needs a restack after its parent lands
+evidence re-mirror gaps of the same issue (min, interval between mirror commits, not work time): whole history n=66 median 6.0 / batch issues n=16 median 5.0

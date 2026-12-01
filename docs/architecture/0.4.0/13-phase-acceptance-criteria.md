@@ -66,7 +66,7 @@ Gate: Native/Worktrunk Provider 가 기존 SAMSARA 계약을 똑같이 만족한
 | 실행 뒤 postcondition 을 git 으로 다시 확인한다 | `wt remove` 반환 직후 `git worktree list --porcelain` 으로 제거를 확인한다 | #210, R-23 |
 | cleanup 이 실제 실행 전에 `cleanupFacts` 를 다시 평가하고 증거를 보존한다 | 열린 이슈, 현재 워크트리, SHA URL 참조에서 실제 cleanup 이 멈춘다. `evidence/issue-*` 는 남는다 | #208, R-05, R-06 |
 | Worktrunk 가 없어도 Phase 1A 조건이 그대로 통과한다 | Phase 1A 표 재실행 | ADR-001 |
-| 병렬 워크트리 10개와 중단 복구를 통합 검증한다(설계 32.1) | 같은 저장소에서 워크트리 10개를 동시에 만들고 지운다. 중간 종료 뒤 재조정이 같은 상태로 수렴한다 | #263 |
+| 병렬 워크트리 10개와 중단 복구를 통합 검증한다(설계 32.1) | 같은 저장소에서 워크트리 10개를 동시에 만들고 지운다. 중간 종료 뒤 재조정이 같은 상태로 수렴한다. `node --test scripts/parallel-worktree-recovery.test.mjs` (native 5라운드 통과, worktrunk 는 `wt` 가 없으면 not-run). 결과는 [16 T 상태 보고서](16-test-status-report.md) | #263, ADR-005·#202 Lock 계약, R-29 |
 
 ## Phase 2 Workflow Intelligence (#209, #211~#217, #256, #257, #259)
 
@@ -75,7 +75,7 @@ Gate: 기존 거버넌스를 우회하지 않으며 실제 운영 효용이 확�
 | 조건 | 확인 방법 | 관련 |
 | --- | --- | --- |
 | 커밋 전 범위 대조와 secret 검사가 결과를 확정·추정·미검사로 구분한다 | 이슈 영향 범위 밖 파일, 알려진 secret 패턴을 넣은 커밋에서 보고가 나온다 | #209 |
-| 환경 setup 은 승인된 것만 실행하고 before 캡처 뒤에 돈다 | `--no-hooks` 기본, 승인 기록 없는 setup 은 실행하지 않는다 | #211, ADR-011, R-24 |
+| 환경 setup 은 승인된 것만 실행하고, 완료·소스 트리 무결성을 확인한 뒤에야 before 캡처가 열린다(설계 15.4. #211 에서 "before 캡처 뒤에 돈다" 를 바로잡음, ADR-011) | `--no-hooks` 기본, 승인 기록 없는 setup 은 실행하지 않는다(`HOOK_NOT_APPROVED`). 실행 중·실패면 `capture.mjs` 가 `BEFORE_BLOCKED` | #211, ADR-011, R-24, [15](15-environment-trust-boundary.md) |
 | history rewrite 를 감지하고 force push 를 막거나 승인받는다 | rebase 뒤 push 시도가 held 된다 | #212 |
 | review·evidence·approval 이 변경 유형별로 무효화된다 | 코드 커밋은 리뷰를 무효화하고, 증거 커밋은 무효화하지 않는다. merge 단계가 `issue-review check` 결과를 본다 | #213, ADR-009, R-11 |
 | 충돌 보고가 확정과 추정을 구분한다 | resolver 출력 스키마 테스트 | #214 |
@@ -103,4 +103,4 @@ Gate: 실제 사용자 요구와 운영상 필요가 확인된다. 별도 승인
 | Worktrunk 도입 효과를 수치로 설명한다 | native 대비 생성·제거 시간, 같은 기계, 반복 측정, 한계 요인 설명(설계 29장) | #218 |
 | 0.4.0 이 늘린 복잡도를 점검했다 | 새 모듈·옵션마다 사용처와 삭제 가능성 검토. 정책 중복 제거 확인([10](10-to-be-architecture.md) 마지막 표) | #219 |
 | 사용자 문서와 이관 가이드가 있다 | 설정 위치 변경, provider 설정, 승인 흐름 변경을 문서로 설명 | #220 |
-| 배포 형태와 보안을 통합 검증한다(설계 32.1 Security Test) | 스킬 단독 설치, 설치된 플러그인에서 ontology guard 동작, 명령 주입·경로 검사 테스트 | #264 |
+| 배포 형태와 보안을 통합 검증한다(설계 32.1 Security Test) | 스킬 단독 설치, 설치된 플러그인에서 ontology guard 동작, 명령 주입·경로 검사 테스트. `node scripts/verify-distribution.mjs` exit 0, 결과와 T 번호는 [14](14-security-packaging-validation.md) | #264 |

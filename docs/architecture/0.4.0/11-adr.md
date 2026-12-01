@@ -26,7 +26,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Considered Alternatives**: ① 워크트리 실행만 위임 ② 경로·hook·merge 까지 위임 ③ 도입하지 않음.
 - **Decision**: ① 실행(생성·제거·조회)만 위임한다. 경로 결정, dry-run 계획, postcondition 검증, merge 는 SAMSARA 에 남긴다. 호출 시 `--no-hooks`, `--foreground`, `--format json` 을 기본으로 준다.
 - **Rationale**: 설계 14.10. `wt merge` 는 로컬 merge 라서 SAMSARA 의 PR 기반 merge 거버넌스와 맞지 않는다.
-- **Trade-offs**: Worktrunk 의 경로 템플릿과 hook 을 쓰지 못한다(승인된 setup 은 #211 에서 따로 연다).
+- **Trade-offs**: Worktrunk 의 경로 템플릿과 hook 을 쓰지 못한다. 승인된 setup 은 #211 이 SAMSARA 쪽에서 연다(ADR-011). Worktrunk 호출의 `--no-hooks` 는 그대로다.
 - **Risks**: R-22, R-23, R-24.
 - **Compatibility Impact**: 선택 기능이라 기본 사용자에게는 없음.
 - **Validation Method**: #207 에서 실제 CLI 로 capability 를 판정한다. #210 Provider 계약 테스트를 native·worktrunk 양쪽에서 같은 기대값으로 돌린다.
@@ -66,7 +66,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Decision**: ②. journal 은 의도와 단계만 기록하고, 판정은 실제 상태로 한다.
 - **Decision (journal, #203)**: 구현은 `tools/shared/issue-journal.mjs` 다(사본은 `scripts/build-shared-modules.mjs` 가 만든다). 작업 하나가 레코드 하나이고, 상태는 `requested`, `prepared`, `running`, `completed`, `failed`, `interrupted`, `recovery-required`, `compensating`, `compensated`, `cancelled` 다. 허용 전이는 `TRANSITIONS` 표 하나가 정하고 표에 없는 전이는 `JOURNAL_INVALID_TRANSITION` 이다. 전이는 넘겨받은 레코드가 아니라 디스크에 기록된 상태를 기준으로 판정한다. `failed` 는 외부 변경이 없었다고 확인된 실패에만 쓴다. 실행 단계에 들어간 뒤 실패하면 실제 상태를 다시 관측해 변화가 없으면 `failed`, 일부가 남았으면 `recovery-required`, 관측하지 못하면 `interrupted` 로 남긴다. `process.exit` 나 잡히지 않은 예외로 끝나면 `running` 은 `interrupted`, 그 앞 단계는 `failed`(`PROCESS_EXITED`)로 닫는다. SIGKILL·SIGINT·SIGTERM 은 `exit` 이벤트를 거치지 않아 `running` 으로 남고 재조정(#205)이 다룬다. `status` 는 기록한 상태, `observedState` 는 기록 시점의 관측(branch 존재, 워크트리 등록, 경로 존재, HEAD)이다. 둘이 어긋나면 실제 Git 상태가 맞다. journal 은 승인 여부를 정하지 않는다. 첫 연결은 `issue-start worktree` 의 생성 경로다. dry-run 과 기존 워크트리 재사용은 기록하지 않는다. 생성 전 기록(시작·`running` 전이)이 실패하면 아무것도 만들지 않고 멈추고, 생성 뒤 결과 기록이 실패하면 경고만 내고 `.issue/<번호>/` 복사 등 나머지 준비를 이어 간다.
 - **이벤트 메타데이터 (#203, 설계 21.2)**: 별도 이벤트 저장소를 두지 않는다. 레코드의 `history[i]` 하나가 이벤트 하나다. `eventId` = `<operationId>#<i>`, `timestamp` = `history[i].at`, `eventType` = `OPERATION_<STATUS>`, `status`·`errorCode` = `history[i]` 값, `correlationId` = `idempotencyKey`, `headSha` = `headAfter`, `baseSha` = `expectedBaseSha`, 나머지(`repositoryId`, `issueId`, `operationId`, `provider`, `branch`, `worktreePath`)는 레코드 필드를 그대로 쓴다. `agentId` 는 아직 쓰는 곳이 없어 기록하지 않는다.
-- **Decision (재조정, #205)**: 구현은 `tools/shared/issue-recovery.mjs` 다. 끝나지 않은 레코드(`requested`, `prepared`, `running`, `interrupted`, `recovery-required`)를 실제 상태로 `not-executed`, `partially-executed`, `already-completed`, `externally-modified`, `conflicting-state`, `unknown-state` 로 나눈다. 처리기는 작업별이다. 워크트리 생성은 브랜치, 워크트리 등록, 경로, HEAD(`expectedBaseSha` 대조), 사용자 변경(`git status`), `.issue/<n>/` 복사 여부를 본다. 설정 갱신은 기대 값이 파일에 있는지 보고, 읽을 수 없는 파일은 덮지 않는다. 범용 rollback 은 없다. Journal 정리는 `already-completed` → `completed`(`RECONCILED`), `not-executed` → `failed`(`recovery-required` 면 `cancelled`), 보류 → `recovery-required` 이고 `unknown-state` 는 쓰지 않는다. `partially-executed` 는 `--recover` 승인이 있을 때만 남은 단계를 이어서 하고, 끝나면 옛 레코드를 `completed`(`RECOVERED`)로 닫는다. 나머지 보류는 승인이 있어도 진행하지 않는다(exit 7, `RECOVERY_HOLD=1`). `issue-start worktree` 는 재조정부터 결과 기록까지 `issue` lock 안에서 해서, 남은 `running` 레코드가 살아 있는 프로세스의 것이 아님을 보장한다. 생성의 `completed` 는 `.issue/<n>/` 복사 뒤에 기록한다. 그래서 `completed` 기록이 실패한 뒤 정상 종료해 `interrupted`(`PROCESS_EXITED`)가 남아도 다음 실행이 `already-completed` 로 닫는다.
+- **Decision (재조정, #205)**: 구현은 `tools/shared/issue-recovery.mjs` 다. 끝나지 않은 레코드(`requested`, `prepared`, `running`, `interrupted`, `recovery-required`)를 실제 상태로 `not-executed`, `partially-executed`, `already-completed`, `externally-modified`, `conflicting-state`, `unknown-state` 로 나눈다. 처리기는 작업별이다. 워크트리 생성은 브랜치, 워크트리 등록, 경로, HEAD(`expectedBaseSha` 대조), 사용자 변경(`git status`), `.issue/<n>/` 복사 여부를 본다. 설정 갱신은 기대 값이 파일에 있는지 보고, 읽을 수 없는 파일은 덮지 않는다. 범용 rollback 은 없다. Journal 정리는 `already-completed` → `completed`(`RECONCILED`), `not-executed` → `failed`(`recovery-required` 면 `cancelled`), 보류 → `recovery-required` 이고 `unknown-state` 는 쓰지 않는다. `partially-executed` 는 `--recover` 승인이 있을 때만 남은 단계를 이어서 하고, 끝나면 옛 레코드를 `completed`(`RECOVERED`)로 닫는다. 나머지 보류는 승인이 있어도 진행하지 않는다(exit 7, `RECOVERY_HOLD=1`). `issue-start worktree` 는 재조정부터 결과 기록까지 `issue` lock 안에서 해서, 남은 `running` 레코드가 살아 있는 프로세스의 것이 아님을 보장한다. 생성의 `completed` 는 `.issue/<n>/` 복사 뒤에 기록한다. 그래서 `completed` 기록이 실패한 뒤 정상 종료해 `interrupted`(`PROCESS_EXITED`)가 남아도 다음 실행이 `already-completed` 로 닫는다. 워크트리 정리(`issue-merge cleanup`, #263)는 lock 안에서 같은 워크트리 경로의 끝나지 않은 `worktree-cleanup` 레코드를 먼저 분류한다. `running` 전에 멈춘 레코드는 제거를 시작하지 않았으므로 `not-executed` 다. 그 밖에 워크트리가 그대로면 `not-executed`(커밋하지 않은 변경이 있으면 `externally-modified`), 워크트리 등록과 경로가 모두 없으면 `partially-executed`(`delete-branches`), 둘 중 하나만 남았으면 `conflicting-state` 다. 보류는 `CLEANUP_RECOVERY_REQUIRED`(exit 3)이고, `partially-executed` 는 `--recover` 로 로컬 `-d`·원격 조건부 삭제만 이어서 하고 옛 레코드를 `completed`(`RECOVERED`)로 닫는다.
 - **Rationale**: 현재 재실행 방식(③)은 이미 실제 상태 기반이다. 무엇을 하다 멈췄는지만 빠져 있다. 설계 5.3 의 이중 정본 금지.
 - **Trade-offs**: journal 이 낡아도 무해하도록 설계해야 한다.
 - **Risks**: R-26.
@@ -80,7 +80,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Problem**: journal, lock, 설정이 어느 위치를 기준으로 할지.
 - **Considered Alternatives**: ① 주 체크아웃(`git worktree list` 첫 항목) ② `git rev-parse --git-common-dir` ③ 각 워크트리 toplevel.
 - **Decision**: ② 를 기준으로 한다. 기존 `<main checkout>/.issue/settings.json` 은 읽기 호환을 유지한다.
-- **Decision (lock, #202)**: 저장소 범위 lock(`repository`, `shared-settings`, `issue`, `worktree`)은 `<git-common-dir>/samsara/locks/` 에 둔다. 사용자 홈 설정(`~/.issue/settings.json`)을 보호하는 `global-user-settings` 만 `<home>/.issue/locks/` 에 둔다. 구현은 `tools/shared/issue-lock.mjs` 이며 `repoIdentity` 가 `git rev-parse --path-format=absolute --git-common-dir` 를 realpath 로 정규화한다. lock 파일은 누가 잡고 있는지만 적고 진척 판정 정본이 되지 않는다. issue-watch 상태(`<repo>/.issue/watchdog/`)와 경로가 겹치지 않는다.
+- **Decision (lock, #202)**: 저장소 범위 lock(`repository`, `shared-settings`, `issue`, `worktree`, `git-admin`)은 `<git-common-dir>/samsara/locks/` 에 둔다. 사용자 홈 설정(`~/.issue/settings.json`)을 보호하는 `global-user-settings` 만 `<home>/.issue/locks/` 에 둔다. 구현은 `tools/shared/issue-lock.mjs` 이며 `repoIdentity` 가 `git rev-parse --path-format=absolute --git-common-dir` 를 realpath 로 정규화한다. lock 파일은 누가 잡고 있는지만 적고 진척 판정 정본이 되지 않는다. issue-watch 상태(`<repo>/.issue/watchdog/`)와 경로가 겹치지 않는다.
 - **Decision (journal, #203)**: journal 은 `<git-common-dir>/samsara/journal/<operationId>.json` 에 작업마다 파일 하나로 둔다. 위치는 lock 과 같은 `repoIdentity` 로 정하므로 주 체크아웃과 모든 linked worktree 가 같은 journal 을 읽는다. 작업 하나는 시작한 프로세스만 쓰므로 공유 쓰기 대상이 없고 lock 을 쓰지 않는다. 쓰기는 같은 디렉터리 임시 파일(`O_EXCL`, 0600) → fsync → rename → 디렉터리 fsync 로 원자적이다. 본문에 sha256 `checksum` 을 넣어 잘린 파일·변조를 `JOURNAL_CORRUPT` 로, 다른 `schemaVersion` 은 `JOURNAL_UNSUPPORTED_SCHEMA` 로 구분한다. 디렉터리는 0700 이고 `samsara/`·`journal/` 이 symlink 거나 다른 사용자 소유면 `JOURNAL_UNSAFE_PATH` 로 멈춘다. 레코드는 `O_NOFOLLOW` 로 읽는다. 스키마에 없는 필드는 받지 않고, 외부 출력이 들어가는 `errorSummary`·`observedState` 에서 민감한 이름의 환경변수 값, GitHub·Slack 토큰 형식, `Bearer`/`token` 값, URL 자격증명을 가린다. 보존은 끝난 작업만 대상으로 30일 경과분과 최근 200개 밖을 지우고, 진행·복구 대기 작업과 읽지 못한 파일은 남긴다. 죽은 쓰기가 남긴 임시 파일은 1시간 뒤 지운다. 데이터베이스나 상주 프로세스는 두지 않는다.
 - **Rationale**: bare 저장소와 링크된 워크트리에서도 하나로 정해진다. 이미 issue-review 가 이 방식이다.
 - **Trade-offs**: 사용자가 파일을 찾기 어렵다(`.git` 아래). 설정 파일 위치를 옮길지는 #204 에서 정한다.
@@ -96,11 +96,12 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Considered Alternatives**: ① 로컬 lock 으로 전부 막기 ② 로컬 lock 은 같은 기계의 동시 실행만 막고, 원격은 조건부 연산으로 막기.
 - **Decision**: ②.
 - **Scope (#202)**: `tools/shared/issue-lock.mjs` 는 같은 기계에서 SAMSARA 프로세스끼리의 동시 실행만 막는다. GitHub 쪽 전역 lock 이 아니다. 다른 clone, 다른 머신, 사용자 터미널, 다른 에이전트 하네스, 외부 Git 클라이언트, GitHub 웹 UI·Actions 는 이 lock 을 모른다. 원격 경쟁은 `--match-head-commit`, `--force-with-lease`, 브랜치 보호로 막는다.
-- **Lock 계약 (#202)**: 획득은 소유자 기록을 다 쓴 임시 파일을 `link` 하는 원자 연산이다. 여러 lock 은 `global-user-settings` → `repository` → `shared-settings` → `issue` → `worktree` 순서(같은 범위는 id 순, issue 는 번호 순)로 잡고, 같은 실행 흐름(동기 중첩·async 콜백)에서 이미 잡은 것보다 앞선 순위를 다시 잡으면 `LOCK_ORDER_VIOLATION` 이다. 회수는 소유 프로세스가 없거나(PID 미존재·zombie) 같은 PID 의 시작 시각이 다를 때(PID 재사용)만 하고, 소유자 토큰을 물려받은 자식 프로세스가 남아 있으면 회수하지 않는다. 다른 host, 깨진 기록, 시작 시각을 읽을 수 없는 경우는 `LOCK_OWNER_UNKNOWN` 으로 보류한다. 기한이 지나면 `LOCK_TIMEOUT`(scope, id, path, owner, ownerState, waitedMs)을 던진다. API 는 콜백 동안만 잡는 `withLocks` 하나라서 사용자 승인 대기·에이전트 추론 중에 lock 이 남지 않는다. 자식 프로세스 스캔은 Linux `/proc` 에서만 한다. 그 밖의 플랫폼에서 소유자가 죽은 lock 은 `LOCK_OWNER_UNKNOWN` 으로 보류된다.
+- **Lock 계약 (#202)**: 획득은 소유자 기록을 다 쓴 임시 파일을 `link` 하는 원자 연산이다. 여러 lock 은 `global-user-settings` → `repository` → `shared-settings` → `issue` → `worktree` → `git-admin` 순서(같은 범위는 id 순, issue 는 번호 순)로 잡고, 같은 실행 흐름(동기 중첩·async 콜백)에서 이미 잡은 것보다 앞선 순위를 다시 잡으면 `LOCK_ORDER_VIOLATION` 이다. 회수는 소유 프로세스가 없거나(PID 미존재·zombie) 같은 PID 의 시작 시각이 다를 때(PID 재사용)만 하고, 소유자 토큰을 물려받은 자식 프로세스가 남아 있으면 회수하지 않는다. 다른 host, 깨진 기록, 시작 시각을 읽을 수 없는 경우는 `LOCK_OWNER_UNKNOWN` 으로 보류한다. 기한이 지나면 `LOCK_TIMEOUT`(scope, id, path, owner, ownerState, waitedMs)을 던진다. API 는 콜백 동안만 잡는 `withLocks` 하나라서 사용자 승인 대기·에이전트 추론 중에 lock 이 남지 않는다. 자식 프로세스 스캔은 Linux `/proc` 에서만 한다. 그 밖의 플랫폼에서 소유자가 죽은 lock 은 `LOCK_OWNER_UNKNOWN` 으로 보류된다. `git-admin`(#263)은 가장 안쪽 범위다. Git 공용 디렉터리(`.git/config`, 워크트리 등록, fetch 가 훑는 ref)를 바꾸는 git 명령 구간만 잡는다. Provider 생성의 받아오기~postcondition, Provider 제거의 재확인~postcondition, cleanup 의 `git branch -d` 가 대상이다. 이 구간이 겹치면 Git 자체가 `could not lock config file .git/config` 나 `bad object worktrees/<x>/HEAD` 로 실패한다(병렬 10개 생성 5회 중 3회, 실측). 하나의 저장소라는 공유 대상은 나눌 수 없어 직렬화한다. 안에 원격 fetch 가 들 수 있어 기본 대기 기한이 120초다(다른 범위 10초). 안에서 `git-admin` 을 잡는 바깥 lock(`issue-start worktree` 의 `issue`, `cleanup` 의 `issue`·`worktree`)을 기다리는 쪽도 같은 기한(`GIT_ADMIN_TIMEOUT_MS`)을 쓴다. 기한을 넘기면 `LOCK_TIMEOUT` 으로 아무것도 바꾸지 않고 멈춘다.
 - **보강 (#289)**:
   - 같은 이벤트 루프(같은 pid·threadId)가 이미 쥔 키를 다른 async 흐름이 요청하면 기다리지 않고 바로 `LOCK_HELD_IN_PROCESS`(scope, id, path, owner, ownerState, waitedMs)를 던진다. `withLocks` 는 동기로 기다리므로 그 대기 동안 이벤트 루프가 멈춰 소유 흐름이 절대 끝나지 않는다. 판정은 메모리가 아니라 소유자 기록으로 해서, 같은 프로세스에 모듈 사본이 둘 로드돼도 같다. 다른 worker thread 는 이벤트 루프가 따로 돌므로 기존처럼 기다린다. `LOCK_TIMEOUT` 을 재사용하지 않은 것은 호출자가 "나중에 다시 시도" 와 "이 흐름이 끝나기를 await 해야 함" 을 구분해야 하기 때문이다.
   - 자식 표식은 프로세스 단위가 아니라 lock 단위다. `SAMSARA_LOCK_OWNERS` 에는 지금 쥔 lock 들의 기록 token 이 들어가고, 놓을 때 그 token 만 뺀다. lock A 를 쥔 동안 띄운 자식은 lock B 의 회수를 막지 않는다. 같은 시점에 다른 async 흐름이 쥔 lock 의 token 도 함께 물려받는 것은 보수적 방향(회수를 늦춤)이라 허용한다. 기록의 `processToken` 필드는 없애고 기록 version 을 2 로 올렸다. version 1 기록은 자식 표식 의미가 달라 확인할 수 없는 소유자(`LOCK_OWNER_UNKNOWN`)로 본다.
   - 회수 claim(`<lock>.reclaim-<소유자 token>`)을 잡은 회수자가 죽어 claim 이 남으면, 다음 회수자가 같은 claim 방식으로 그 claim 을 회수하고 이어서 lock 을 회수한다. claimant 를 확인할 수 없으면 `LOCK_OWNER_UNKNOWN` 으로 보류하고 오류의 `claim` 에 그 경로를 담는다.
+  - lock 디렉터리(`<git-common-dir>/samsara/`, `locks/`, 사용자 범위는 `~/.issue/locks/`)가 symlink·디렉터리 아님·다른 사용자 소유면, 또는 lock·claim 파일이 symlink 면 `LOCK_UNSAFE_PATH`(scope, path)로 멈춘다(#264, T37). 링크 대상에 lock 을 만들거나 대상 파일의 기록으로 소유자를 판정하지 않기 위해서다. `~/.issue` 자체를 dotfiles 로 링크한 설정은 그대로 따른다. Journal 의 `JOURNAL_UNSAFE_PATH` 와 같은 규칙이다.
   - lock 을 잡은 프로세스는 같은 lock 이름으로 시작하는 잔여 파일을 치운다. 소유자가 죽은 `.tmp` 기록은 지우고, 회수자가 죽은 claim 은 회수 방식으로 지운다. 소유자가 살아 있거나, 확인할 수 없거나, 아직 쓰는 중이라 읽을 수 없는 파일은 두며 #217 doctor 가 보고한다. doctor 가 보는 파일은 `*.lock`, `*.lock.reclaim-<token>`(중첩 가능), `*.lock.<token>.tmp` 세 종류다.
   - child-alive 대기 중에는 마지막에 찾은 자식 pid 를 먼저 확인해 poll 마다 `/proc` 전체를 훑지 않는다.
   - **비 Linux 결정**: macOS·Windows 에서 자식 생존 확인은 지원하지 않고, 소유자가 죽은 lock 을 `LOCK_OWNER_UNKNOWN` 으로 보류하는 현재 동작을 유지한다. 근거: ① 다른 프로세스의 환경변수를 읽는 방법이 macOS 에서는 `ps -E` 뿐인데, 다른 사용자·SIP 보호·hardened runtime 프로세스는 환경을 보여 주지 않아 자식을 놓치면 살아 있는 작업을 "죽음" 으로 잘못 판정한다. 잘못된 쪽이 회수(중복 실행)라서 설계 13.4 "소유자 확인 불가면 강제 해제하지 않는다" 와 충돌한다. ② Windows 는 다른 프로세스 환경을 읽는 표준 명령이 없다. ③ 이 저장소에는 macOS·Windows 테스트 환경(CI)이 없어 T27·T53 을 그 플랫폼에서 검증할 수 없다. 검증할 수 없는 회수 경로를 넣는 것보다 보류가 안전하다. 보류된 lock 은 #217 doctor 가 보고하고 사람이 소유자 상태를 확인한 뒤 지운다. macOS CI 가 생기면 `ps -E` 경로를 테스트와 함께 다시 검토한다.
@@ -165,13 +166,18 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Context**: `reviewedSha` 는 `.issue` 밖 마지막 커밋이고, PR head 는 증거 커밋을 포함한다. 둘을 대조하는 코드가 없다(07 E).
 - **Problem**: merge 가 무엇을 기준으로 "리뷰된 코드" 를 확인할지.
 - **Considered Alternatives**: ① PR head 를 리뷰 대상으로 ② `reviewedSha` 가 PR head 의 코드 조상과 같은지 대조 ③ 대조하지 않음(현재).
-- **Decision**: ②. 증거만 바꾼 커밋은 리뷰를 무효로 만들지 않는다는 현재 의미론을 유지한다.
-- **Rationale**: issue-review 가 이미 이 의미론을 테스트로 보장한다(`issue-review.test.mjs:53`).
-- **Trade-offs**: `resolve` 가 만드는 merge 커밋을 어떻게 볼지 규칙이 필요하다(#213).
+- **Decision**: ②. 증거만 바꾼 커밋은 리뷰를 무효로 만들지 않는다는 현재 의미론을 유지한다. 세부는 다음과 같다(#213).
+  - 변경 유형별 재검증 표(설계 17.3)는 `tools/shared/issue-history.mjs` 의 `REVALIDATE` 하나다. `code`, `evidence`, `base`, `conflict-resolution`, `pr-body`, `ci`, `rewrite` 가 각각 `review`, `evidence`, `pr-head`, `merge-approval`, `ci`, `merge-preflight`, `auto-close-trigger` 중 무엇을 다시 보게 하는지 정한다. #212 의 `REWRITE_REVALIDATE` 는 이 표의 `rewrite` 행이다.
+  - 리뷰 판정은 같은 모듈의 `reviewState` 하나다. `reviewedSha` 뒤에 붙은 커밋을 first-parent 로 따라가며 분류한다. `.issue` 밖이 그대로면 `evidence`, base 를 합친 merge 커밋은 코드 경로에 충돌이 없고 자동 merge 결과와 코드가 같으면 `base`, 코드 충돌이 있었거나(표식 없는 modify/delete·바이너리 충돌 포함) 코드가 다르면 `conflict-resolution`, 나머지는 `code` 다. 증거(`.issue`)에서만 난 충돌은 `base` 로 볼 수 있다. 표에서 `review` 를 다시 보게 하는 변경이 있으면 `stale` 이다. 상태는 `reviewed`, `failed`(critical·high 가 남음), `skipped-with-reason`, `stale`, `missing`, `unknown`(읽지 못함, 리뷰한 커밋을 찾지 못함) 이다.
+  - `issue-review check`(issue-end 가 PR 전에 부른다)는 작업 트리의 HEAD 로, `issue-merge` 의 `approve`·`merge` 는 PR head 커밋에 실린 `.issue/<n>/evidence/review.json` 으로 이 판정을 부른다. 승인 레코드에 새 필드를 두지 않는다. 승인이 묶은 head 에서 리뷰 대상이 결정적으로 나오기 때문이다.
+  - `resolve` 가 만드는 충돌 해소 merge 커밋은 표대로 리뷰를 다시 보게 한다. merge 에서는 그 커밋과 부모 둘, 해소 diff 가 같은 conflict-push 승인(critic `proceed`)이 있으면 그 critic 검토를 리뷰 재검증으로 본다. 해소한 쪽이 스스로 승인하지 않는다는 원칙을 critic 이 이미 지키기 때문이다. 기록이 없거나 만료됐으면 `REVIEW_STALE` 이다. 코드 충돌 없이 base 를 합친 커밋은 base 변경이라 리뷰를 무효화하지 않고 preflight 만 다시 본다.
+  - `failed`·`skipped-with-reason` 은 기존 정책대로 막지 않는다. 대신 `check` 의 `REVIEW_STATE=`, merge 출력의 `review.state` 로 통과한 리뷰와 구분해 보고한다.
+- **Rationale**: issue-review 가 이미 이 의미론을 테스트로 보장한다(`issue-review.test.mjs:53`). 판정을 한 함수로 두면 issue-end 와 issue-merge 가 같은 결과를 낸다.
+- **Trade-offs**: 충돌 해소 뒤 conflict-push 승인이 만료(12시간)되면 merge 전에 `issue-review` 를 다시 돌려야 한다. merge 승인 하나마다 `git show`·`rev-list` 가 몇 번 더 돈다.
 - **Risks**: R-11.
-- **Compatibility Impact**: 리뷰 뒤 코드 커밋이 있으면 merge 가 막힌다.
-- **Validation Method**: 리뷰 → 코드 커밋 → merge 시도가 held 되는지, 리뷰 → 증거 커밋 → merge 가 통과하는지 본다.
-- **Status**: accepted.
+- **Compatibility Impact**: 리뷰 뒤 코드 커밋이 있거나 PR head 에 `review.json` 이 없으면 `approve` 가 그 PR 을 기록하지 않고 merge 가 막힌다(`REVIEW_STALE`, `REVIEW_MISSING`, `REVIEW_UNKNOWN`). `check` 의 exit 코드와 `STATUS=` 는 그대로이고 `REVIEW_STATE=`·`HEAD_SHA=`·`CHANGES=`·`INVALIDATES=` 가 붙었다. 코드 충돌 없는 base merge 뒤의 `check` 는 exit 4 에서 exit 0 이 됐다. `review.json` 형식은 그대로다. 기존 merge 테스트 fixture 는 PR head 에 `review.json` 을 싣는 단계를 넣었다(단언은 그대로다).
+- **Validation Method**: `node --test skills/issue-review/scripts/issue-review.test.mjs skills/issue-merge/scripts/issue-merge-guard.test.mjs tools/shared/issue-history.test.mjs`. T18(리뷰 뒤 코드 커밋 stale, approve 거부), T44(증거 커밋 뒤 리뷰 유효, `STALE_HEAD` 의 `invalidates` 가 `evidence, pr-head, merge-approval`), T45(리뷰 대상과 PR head 가 달라도 merge), T68(skip 은 `skipped-with-reason` 으로 보고하고 통과), 충돌 해소 + critic 승인 통과·미승인 거부, 기존 `review.json` 읽기.
+- **Status**: accepted (#213).
 
 ## ADR-010 Safe Provider Fallback
 
@@ -179,6 +185,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: worktrunk 모드에서 Worktrunk 를 쓸 수 없을 때 어떻게 할지.
 - **Considered Alternatives**: ① 실패로 멈춤 ② 실행 전 capability 판정이 실패하면 native 로 되돌아가기 ③ 실행 중 실패해도 native 로 재시도.
 - **Decision**: ②. 실행이 시작된 뒤의 실패는 되돌아가지 않고 재조정한다(③ 금지).
+- **#256**: cleanup 도 같은 선택을 실행 전에 한다(`operation: 'remove'`). `worktrunk` 판정 실패는 issue-merge 의 held 규약대로 `CLEANUP_PROVIDER_HOLD` · exit 3 이다.
 - **#210 확정**: ②의 대체는 `git.provider=auto` 에서만 한다. `worktrunk` 는 사용자가 명시한 선택이므로 판정이 실패하면 HOLD(exit 8)한다. 대체를 허용하는 별도 설정 키는 두지 않는다(설계 22.3). 대체 사실은 stderr 와 Journal `providerSelection` 에 남는다.
 - **Rationale**: ③은 같은 워크트리를 두 Provider 가 만들게 되어 부분 상태가 생긴다(설계 14.9).
 - **Trade-offs**: 사용자가 worktrunk 를 명시했는데 native 로 돌 수 있다. 출력에 사실을 남긴다.
@@ -193,12 +200,13 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: 워크트리 생성 시 환경 setup 을 누가 승인할지.
 - **Considered Alternatives**: ① Worktrunk 승인 모델에 맡김 ② SAMSARA 가 `--no-hooks` 로 끄고 승인된 setup 만 실행 ③ hook 금지.
 - **Decision**: ②. SAMSARA 는 `--yes` 를 자동으로 붙이지 않는다.
-- **Rationale**: before 증거는 setup 전의 pure 상태여야 한다(issue-start hard-rule). Worktrunk `post-start` 는 백그라운드라 before 캡처와 경쟁한다.
-- **Trade-offs**: Worktrunk 사용자의 기존 hook 이 SAMSARA 워크트리에서 돌지 않는다.
+- **Rationale**: before 증거는 pure 상태여야 한다(issue-start hard-rule). Worktrunk `post-start` 는 백그라운드라 before 캡처와 경쟁한다.
+- **#211 확정**: 실행 순서는 설계 15.4 를 따른다. 워크트리 생성 → `.issue/<n>/` 복사 → 승인된 setup → 완료 확인(hook 프로세스 그룹이 빔) → 소스 트리 무결성 → before 증거. pure 는 "추적 소스 트리가 기준 커밋과 같다" 로 정의한다. 무시 대상(cache, `.issue/`)은 판정에 들지 않고, setup 이 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED` 로 멈춘다. 그래서 setup 은 before 보다 먼저 끝나야 한다. 처음 Rationale 의 "setup 전" 은 이 정의로 대체한다. hook 은 Worktrunk 가 아니라 SAMSARA 가 실행하고, 승인은 `<git-common-dir>/samsara/environment-approvals.json` 의 hook 종류·이름·명령 sha256 이 모두 같을 때만 인정한다. Worktrunk 승인(`approvals.toml`, `--yes`)은 보지 않는다. 지원 hook 은 실측한 `pre-start` 뿐이고 나머지는 보고만 한다. 설정은 `git.worktrunk.hooksEnabled`·`git.worktrunk.autoSetup`(정책 키, 기본 false). 실패는 `ENVIRONMENT_HOLD=<코드>` · exit 9, before 캡처는 `BEFORE_BLOCKED=<코드>` · exit 9, guard 는 `checks.environmentReady=false` 로 막는다. 기능이 꺼져 있으면 출력 키·exit code 는 그대로다. 신뢰 경계는 [15](15-environment-trust-boundary.md).
+- **Trade-offs**: Worktrunk 사용자의 기존 hook 이 SAMSARA 워크트리에서 돌지 않는다. 켜려면 SAMSARA 승인을 따로 받아야 한다. `post-start` 등 실측하지 않은 hook 은 실행하지 않는다.
 - **Risks**: R-24.
-- **Compatibility Impact**: 없음(현재 hook 없음).
-- **Validation Method**: `.config/wt.toml` 에 hook 을 둔 저장소에서 SAMSARA 워크트리를 만들면 hook 이 실행되지 않는지 본다.
-- **Status**: proposed (#211 에서 확정).
+- **Compatibility Impact**: 기본값에서는 없음. 켠 저장소에서는 `worktree` 에 exit 9 와 `CACHE=`·`HOOK=`·`ENVIRONMENT=`·`ENVIRONMENT_PORT=`·`ENVIRONMENT_HOLD=` 키가, `capture.mjs` 에 exit 9 와 `BEFORE_BLOCKED=` 가, `guard` 에 `checks.environmentReady` 가 생긴다. 새 하위 명령 `environment` 가 생긴다.
+- **Validation Method**: `.config/wt.toml` 에 hook 을 둔 저장소에서 SAMSARA 워크트리를 만들면 hook 이 실행되지 않는지 본다(실제 wt 는 `#211 [real]`, 이 기계에는 wt 가 없어 not-run). `worktree-environment.test.mjs`(T14·T15·T48·T49), `issue-start-worktree.test.mjs` `#211`(기본값 불변, T63).
+- **Status**: accepted (#211).
 
 ## ADR-012 Single Source of Truth for Issue Dependency
 
@@ -219,6 +227,12 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: 0.4.0 scheduler·conflict 기능을 새로 만들지 기존에 얹을지.
 - **Considered Alternatives**: ① 새 merge 엔진 ② 기존 issue-merge 하위 명령과 에이전트를 재사용하고 상태만 영속화 ③ Worktrunk `wt merge`.
 - **Decision**: ②.
+- **Decision (cleanup 브랜치 삭제 경계, #256)**: 0.3.15 계약(#237·#238·#244)을 0.4.0 cleanup 의 기준선으로 둔다. 단계는 셋이고 순서가 고정이다.
+  1. 제거 전 검증(#208). 등록된 linked 워크트리, 경로 소유 이슈, 기대 브랜치, HEAD, 미커밋 변경, 잠금을 dry-run 과 실제 제거 경로가 같은 `cleanupPlan`·`cleanupFacts` 로 본다. 승인 레코드가 있으면 승인 때의 브랜치·HEAD·상태 다이제스트와, 없으면 dry-run 과 같은 `auto` 판정과 비교한다. `--head <sha>` 를 주면 두 경로 모두 그 HEAD 일 때만 지운다. phase 의 자동 정리(`cleanupAuto`)는 dry-run 이 판정한 `headSha` 를 이 인자로 넘긴다. 하나라도 어긋나면 held(exit 3)이고 워크트리·로컬 브랜치·원격 브랜치를 모두 그대로 둔다.
+  2. 워크트리 제거. `git.provider` 로 고른 Provider 의 `remove` 를 `preserveBranch: true` 로 부른다. Provider(#210)의 "브랜치 보존" 은 이 단계의 규칙이다. Worktrunk 에도 `--no-delete-branch` 를 주고, 제거 뒤 브랜치가 없으면 성공으로 보지 않는다.
+  3. 브랜치 삭제. 워크트리 제거가 검증된 뒤에만 cleanup 의 정책 단계로 한다. Provider 와 무관하게 같은 코드다. `evidence/issue-*` 가 아닌 로컬 작업 브랜치는 `git branch -d`(merge 되지 않은 커밋이 있으면 남는다). 원격 작업 브랜치는 `remoteBranchFacts` 의 blocker(PR 미merge, 증거 URL 이 브랜치나 그 브랜치에만 있는 커밋을 참조, 원격 HEAD ≠ merge 된 head, 조회 실패)가 없을 때만 `--force-with-lease=refs/heads/<b>:<ls-remote 로 읽은 SHA>` 로 지운다. #212 의 force push 규칙과 같은 명시 SHA lease 라서 읽은 뒤 원격이 움직이면 git 이 거부하고 `remoteBranchReason` 에 `원격 삭제 실패: …` 로 남는다. 증거 URL 이 참조하는 원격 브랜치와 `evidence/issue-*` 는 지우지 않고 `evidencePreserved` 로 제거 뒤 다시 확인한다.
+  출력 필드(`worktreeRemoved`, `branchDeleted`, `remoteBranchDeleted`, `remoteBranchReason`, `evidencePreserved`)와 exit code 는 두 Provider 에서 같다. 다른 값은 `provider` 하나다. `merge.autoProceed` 와 7단계 질문(보존 / 보관하고 정리)은 1단계의 `auto`·승인 판정만 바꾸고 2·3단계 규칙은 바꾸지 않는다.
+  0.3.15 테스트 13건 중 6건은 dry-run 이 "물어야 함" 으로 판정한 워크트리를 기록 없이 직접 지운다. 그 호출은 ADR-008(#206)로 held 다. 그 6건은 단언을 바꾸지 않고 사용자 승인에 해당하는 `approve` 단계만 앞에 둔다. #256 증거가 원본 파일을 그대로 돌리며 승인만 주입해 13건 통과와 단언 동일성을 확인한다.
 - **Rationale**: 기존 기능이 이미 테스트로 검증되어 있다. ③은 로컬 merge 라서 PR 거버넌스와 맞지 않는다.
 - **Trade-offs**: `merge-candidates.py`(Python)와 issue-merge(Node)의 판정 규칙을 합치는 작업이 필요하다.
 - **Risks**: R-03, R-04.
@@ -245,6 +259,6 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 
 | ADR | 제목 | 현재 근거 | Status |
 | --- | --- | --- | --- |
-| ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 는 미리보기만 다룬다 | deferred |
+| ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 필요성 검토 결과 보류했다. 간선 대기 중앙값 29분, 사슬 착수 당김 상한 277분에 비해 squash merge 마다 restack·재검증 비용이 든다. 재검토 조건은 [17](17-stacked-preview-necessity.md) | deferred (#222) |
 | ADR-016 | Shared Module Packaging Strategy | 복제 8종, 정본·동기화 스크립트 없음, 검사 범위 일부(07 C). 단일 원본에서 사본을 생성하고 전체 비교를 권한다 | proposed (#196) |
 | ADR-017 | Recovery Data and Checkpoint Protection | #205 결정: checkpoint 는 `refs/samsara/checkpoints/<이슈>/<operation>` 에 커밋을 가리키는 로컬 ref 로만 둔다(`issue-recovery.mjs` 의 `createCheckpoint`, 이미 있으면 덮지 않음). 미커밋 변경·untracked·ignored 파일의 자동 snapshot 은 하지 않는다. `refs/heads`·`refs/tags` 밖이라 `git push`, `git push --all` 로 나가지 않는다(테스트로 확인). `git push --mirror` 는 `refs/*` 를 모두 보내므로 이 ref 도 원격에 나간다. mirror 백업을 쓰는 저장소는 그 원격에 checkpoint 가 복제된다는 것을 알고 써야 한다. Native 워크트리 제거 전 백업 ref 는 만들지 않는다(#208). cleanup 은 깨끗한 워크트리만 승인 없이 지우고, 그때 내용은 모두 커밋에 있다. 로컬 브랜치는 `git branch -d` 라 merge 되지 않은 커밋은 브랜치와 함께 남고, 원격 작업 브랜치는 PR merge·head 일치·증거 URL 미참조일 때만 지운다. 미커밋 변경은 사용자가 그 상태를 승인하고 `--force` 를 준 경우에만 버린다 | accepted (#205, #208) |

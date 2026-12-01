@@ -1,0 +1,39 @@
+# before — main ca60b1c, 파일 수정 전
+# Git 공용 디렉터리를 바꾸는 명령 중 git-admin lock 밖에 있는 지점 (grep)
+skills/issue-start/scripts/issue-start.mjs:279:  git(['fetch', remote, head, '--prune'], { cwd: root });
+skills/issue-start/scripts/issue-start.mjs:813:    if (!remoteBranchExists(root, remote, branch)) git(['fetch', remote, branch], { cwd: root });
+skills/issue-start/scripts/issue-start.mjs:976:    case 'fetch': {
+skills/issue-merge/scripts/issue-merge-guard.mjs:277:    git(['fetch', '--quiet', 'origin', pr.baseRefName, pr.headRefName], { cwd: root });
+skills/issue-merge/scripts/issue-merge-guard.mjs:308:    git(['fetch', '--quiet', 'origin', live.headRefName], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:222:    git(['worktree', 'remove', '--force', target], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:229:  git(['fetch', 'origin', base, '--prune'], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:240:  const add = git(['worktree', 'add', '--detach', target, `origin/${base}`], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:299:  git(['fetch', 'origin', base, '--prune'], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:364:  git(['worktree', 'remove', '--force', probe], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:368:  const add = git(['worktree', 'add', '--detach', probe, onto], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:378:    git(['worktree', 'remove', '--force', probe], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:573:  git(['fetch', 'origin', base, '--prune'], { cwd: wt });
+skills/issue-merge/scripts/issue-merge.mjs:625:    const p = git(['push', 'origin', `HEAD:refs/heads/${branch}`], { cwd: wt });
+skills/issue-merge/scripts/issue-merge.mjs:715:    git(['fetch', '--quiet', 'origin', `refs/heads/${branch}`], { cwd: root });
+skills/issue-merge/scripts/issue-merge.mjs:1207:      const push = git(['push', `--force-with-lease=refs/heads/${branch}:${remote.remoteHead}`, 'origin', '--delete', branch], { cwd: root });
+tools/shared/issue-history.mjs:169:  return git(cwd, ['push', `--force-with-lease=${ref}:${expectedSha ?? ''}`, remote, `HEAD:${ref}`]);
+tools/shared/issue-history.mjs:184:      git(cwd, ['fetch', '--quiet', remote, `refs/heads/${branch}`]);
+tools/shared/issue-history.mjs:212:  const p = git(cwd, ['push', '-u', remote, `refs/heads/${branch}:refs/heads/${branch}`]);
+tools/shared/issue-common.mjs:1096:  git(['fetch', 'origin', base, '--prune'], { cwd: root });
+tools/shared/issue-common.mjs:1102:  const add = git(['worktree', 'add', '--detach', tmp, `origin/${base}`], { cwd: root });
+tools/shared/issue-common.mjs:1106:    git(['worktree', 'remove', '--force', tmp], { cwd: root });
+tools/shared/issue-common.mjs:1107:    git(['branch', '-D', tmpBranch], { cwd: root });
+tools/shared/issue-common.mjs:1139:      const p = git(['push', 'origin', `HEAD:${base}`], { cwd: tmp });
+tools/shared/issue-common.mjs:1147:          const f = git(['fetch', '--quiet', 'origin', `refs/heads/${evidenceBranch}`], { cwd: tmp });
+tools/shared/issue-common.mjs:1263:  git(['fetch', 'origin', base, '--prune'], { cwd: target });
+tools/shared/issue-common.mjs:1283:  const pull = git(['pull', '--rebase', 'origin', base], { cwd: target });
+skills/issue-end/scripts/issue-end.mjs:75:  git(['fetch', 'origin', base, '--prune'], { cwd: root });
+skills/issue-end/scripts/issue-end.mjs:77:    'fetch', 'origin',
+skills/issue-end/scripts/issue-end.mjs:308:    git(['worktree', 'remove', '--force', target], { cwd: root });
+skills/issue-end/scripts/issue-end.mjs:320:  git(['fetch', 'origin', base, '--prune'], { cwd: root });
+skills/issue-end/scripts/issue-end.mjs:330:  const add = git(['worktree', 'add', '--detach', target, ref], { cwd: root });
+
+# git-admin lock 을 잡는 곳
+tools/shared/worktree-provider.mjs:239:    return withLocks([{ scope: 'git-admin' }], () => {
+tools/shared/worktree-provider.mjs:402:    return withLocks([{ scope: 'git-admin' }], () => {
+skills/issue-merge/scripts/issue-merge.mjs:1185:    const local = withLocks([{ scope: 'git-admin' }], () => {

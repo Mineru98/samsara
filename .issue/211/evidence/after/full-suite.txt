@@ -1,14 +1,14 @@
-7f46b81c9e114e44e95f30be25bd3e3562e6aa05
+0819d506db7207d01c5eda21038b3520a2b1699d
 shared modules: 16 sources, 58 copies match
 closure: 82/82 match
 capability bundle: 3 copies match
-﹣ T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다 (0.088253ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
-﹣ #211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011) (0.082189ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
-﹣ T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다 (0.042783ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
-﹣ T65 [worktrunk(real)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다 (0.02104ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
-﹣ T64 신규 브랜치의 upstream 은 Provider 마다 다르다: native 는 기준 원격 브랜치, Worktrunk 는 없음 (0.072734ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
-﹣ T15·T62 [real] 사용자·저장소 Worktrunk 설정과 hook 이 경로·hook·브랜치 정책을 바꾸지 못한다 (0.037647ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
-﹣ T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다 (0.02144ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다 (0.045344ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ #211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011) (0.049728ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다 (0.066575ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T65 [worktrunk(real)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다 (0.026671ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T64 신규 브랜치의 upstream 은 Provider 마다 다르다: native 는 기준 원격 브랜치, Worktrunk 는 없음 (0.021808ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T15·T62 [real] 사용자·저장소 Worktrunk 설정과 hook 이 경로·hook·브랜치 정책을 바꾸지 못한다 (0.076991ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+﹣ T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다 (0.050016ms) # not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
 ℹ tests 697
 ℹ suites 17
 ℹ pass 689
@@ -16,4 +16,4 @@ capability bundle: 3 copies match
 ℹ cancelled 0
 ℹ skipped 8
 ℹ todo 0
-ℹ duration_ms 21813.040226
+ℹ duration_ms 20428.413382

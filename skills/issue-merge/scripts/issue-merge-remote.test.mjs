@@ -102,6 +102,12 @@ function world({ title = 'feat: work', body = '작업 요약', commitMessage = '
     git(wt, 'add', '.');
     git(wt, 'commit', '-q', '-m', `more ${i}`);
   }
+  const reviewedSha = git(wt, 'rev-parse', 'HEAD');
+  mkdirSync(path.join(wt, '.issue', '7', 'evidence'), { recursive: true });
+  writeFileSync(path.join(wt, '.issue', '7', 'evidence', 'review.json'),
+    JSON.stringify({ schemaVersion: 1, issue: 7, mode: 'delegate', status: 'reviewed', reviewedSha, findings: [] }));
+  git(wt, 'add', '-f', '.issue/7/evidence/review.json');
+  git(wt, 'commit', '-q', '-m', 'docs(issue-7): review');
   git(wt, 'push', '-q', 'origin', 'feat/7-x');
   mkdirSync(path.join(repo, '.issue', '7', 'evidence'), { recursive: true });
   writeFileSync(path.join(repo, '.issue', '7', 'evidence', 'comment.md'), '# report\n');

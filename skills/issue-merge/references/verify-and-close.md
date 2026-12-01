@@ -131,6 +131,8 @@ node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method 
 - `--delete-branch` 를 붙이지 않는다. 원격 작업 브랜치는 7단계 `cleanup` 이 안전 조건을 확인한 뒤 지운다.
 
 merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. `MERGE_QUEUED` 말고는 아무것도 바꾸지 않은 상태다.
+`approve` 도 같은 코드로 그 PR 을 `refused` 에 남기고 기록하지 않는다. 리뷰 판정은 `refused[].review` 에 있다.
+merge 가 끝나면 출력의 `review.state` 를 마무리 보고에 옮긴다. `skipped-with-reason`·`failed` 는 막지 않지만 통과한 리뷰(`reviewed`)와 구분해 적는다.
 
 | holdCode | 뜻 | 다음 행동 |
 | --- | --- | --- |
@@ -145,12 +147,15 @@ merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. `M
 | `PR_STATE_UNAVAILABLE` | PR 을 조회하지 못했다 | 잠시 뒤 다시 실행한다 |
 | `PR_NOT_OPEN` | PR 이 merge 되지 않은 채 닫혔다 | merge 하지 않는다. 계획에서 빼고 사유를 기록한다 |
 | `MERGE_QUEUED` | gh 가 성공했고 PR 이 merge queue 에 들어 있다(GraphQL `isInMergeQueue`, 조회할 수 없으면 gh 의 queue 안내). 아직 merge 되지 않았다. 이것만은 원격이 바뀐 상태다 | queue 가 끝난 뒤 같은 명령을 다시 실행한다. merge 됐으면 확인만 하고 완료한다 |
+| `REVIEW_STALE` | PR head 의 `review.json` 뒤에 리뷰하지 않은 코드 변경이 있다(`review.changes`). 증거 커밋과 코드 충돌 없는 base merge 는 여기 들지 않고, 충돌 해소는 그 해소를 critic 이 본 conflict-push 승인이 있으면 들지 않는다 | **merge 하지 않는다.** 그 워크트리에서 `issue-review` 를 다시 돌려 올린 뒤 이 PR 승인만 다시 받는다 |
+| `REVIEW_MISSING` | PR head 에 이 이슈의 `review.json` 이 없다 | `issue-end` 가 빠뜨린 것이다. `issue-review` 를 돌려 올린 뒤 다시 승인받는다 |
+| `REVIEW_UNKNOWN` | `review.json` 을 읽지 못했거나 리뷰한 커밋·PR head 커밋을 찾지 못했다 | 모르는 리뷰를 통과로 보지 않는다. 원인을 보고하고 묻는다 |
 
 merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 갈라 놓았으므로 다시 조사하지 않는다.
 
 | cause | 뜻 | 다음 행동 |
 | --- | --- | --- |
-| `head-changed` | 검사한 뒤 PR head 가 바뀌었다 | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인만 다시 받는다. 나머지 승인 PR 은 다시 묻지 않는다 |
+| `head-changed` | 검사한 뒤 PR head 가 바뀌었다. 커밋이 뒤에 붙었으면 `changes` 와 다시 볼 검증 `invalidates` 가 함께 나온다(증거 커밋이면 `evidence, pr-head, merge-approval` 뿐이다) | **merge 하지 않는다.** 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인만 다시 받는다. 나머지 승인 PR 은 다시 묻지 않는다 |
 | `conflict` | 합쳐지지 않는다 | `preflight` 로 다시 확정하고 `resolve` 로 해소한다 |
 | `checks` | CI 가 실패했다 | **merge 하지 않는다.** 계획에서 빼고 사유를 기록한다 |
 | `approval` | 리뷰 승인이나 브랜치 보호 | 스크립트가 우회하지 않는다. 사용자에게 알린다 |
@@ -328,6 +333,7 @@ node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merg
 ```
 
 `close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 merge commit 과 함께 `MERGED` 로 조회될 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
+이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
 통합 검증 통과 여부는 스크립트가 볼 수 없다. 통과한 것만 닫는 순서는 이 문서가 지킨다.
 
 `close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.
@@ -382,9 +388,12 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 | holdCode | 뜻 | 행동 |
 | --- | --- | --- |
 | `CLEANUP_TARGET_INVALID` | 경로가 이 저장소에 등록된 워크트리가 아니거나(`..` 로 벗어난 경로 포함), 심볼릭 링크거나, 주 체크아웃이거나, 다른 워크트리를 안에 품었거나, `<repo>-issue-<n>`·`.issue/worktrees/<n>-…` 경로의 이슈 번호가 브랜치의 이슈와 다르다. 사유는 `blockers` 에 있다 | 승인으로 넘길 수 없다. 경로를 확인해 보고한다 |
-| `CLEANUP_APPROVAL_REQUIRED` | 승인 레코드가 없고 지금 판정이 `auto` 가 아니다. 승인 없이 `--force` 를 준 경우도 여기다 | `askReasons` 를 정리 질문에 올린다 |
+| `CLEANUP_APPROVAL_REQUIRED` | 승인 레코드가 없고 지금 판정이 `auto` 가 아니다. 승인 없이 `--force` 를 준 경우, `--head` 와 워크트리 HEAD 가 다른 경우도 여기다 | `askReasons` 를 정리 질문에 올린다 |
 | `CLEANUP_APPROVAL_MISMATCH` | 승인 뒤 워크트리의 브랜치·HEAD·미커밋 변경 목록·잠금 상태가 바뀌었다 | 다시 dry-run 하고 승인받는다 |
 | `CLEANUP_FORCE_REQUIRED` | 승인한 워크트리에 미커밋 변경이나 잠금이 있다 | 사용자가 그 변경을 버리기로 승인했으면 같은 명령에 `--force` 를 붙인다 |
+| `CLEANUP_FORCE_UNSUPPORTED` | `git.provider` 가 Worktrunk 인데 승인한 워크트리에 미커밋 변경이나 잠금이 있다. Worktrunk 로는 강제 제거하지 않는다 | 사용자에게 알리고, 변경을 커밋하거나 `git.provider` 를 `native` 로 둔 뒤 다시 승인받는다 |
+| `CLEANUP_PROVIDER_HOLD` | `git.provider` 로 고른 Provider(Worktrunk)를 쓸 수 없다. dry-run·approve 도 같다 | `reason` 을 보고한다. native 로 대신 지우지 않는다 |
+| `CLEANUP_RECOVERY_REQUIRED` | 같은 워크트리의 이전 `cleanup` 이 중간에 멈췄다(프로세스 종료). `recovery[]` 에 분류와 사유가 있다 | `partially-executed`(워크트리만 지워짐)면 같은 `--worktree`·`--branch` 에 `--recover` 를 붙여 브랜치 정리를 이어서 한다(워크트리가 지워져 `--branch` 를 생략하면 브랜치를 알 수 없어 다시 멈춘다). 기록에 HEAD 가 없으면 이전 승인이나 `--head` 로 확인한 HEAD 를 넘긴다. 브랜치 HEAD 가 바뀌었거나 그 밖의 사유로 멈추면 실제 상태를 확인해 보고한다 |
 
 승인 레코드는 승인할 때의 미커밋 변경 내용과 잠금 상태까지 묶는다. 그래서 `--force` 는 사용자가 본 그 변경만 버린다. 승인 뒤 새 파일이 생기거나 이미 바뀐 파일의 내용이 더 바뀌면 지우지 않고 멈춘다. 제거를 시도했지만 경로가 남았으면 `recoveryRequired: true` 다. 남은 경로를 정리 보고에 올린다.
 
@@ -394,7 +403,8 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 ```
 
 `.issue/merge/base`(base-tree)는 이번 회차의 임시 워크트리라 `autoProceed` 가 켜져 있으면 묻지 않고 지운다.
-`cleanup` 은 워크트리와 로컬 브랜치를 지운 뒤 원격 작업 브랜치도 `git push origin --delete` 로 지운다. 지우기 직전에 아래 조건을 다시 확인하고, 하나라도 걸리면 원격을 남긴다. 걸린 조건은 `--dry-run` 의 `askReasons` 에도 같은 문구로 실린다.
+워크트리는 issue-start 와 같은 `git.provider` 의 Provider 가 브랜치를 남긴 채 지운다. 브랜치 삭제는 Provider 와 무관하게 `cleanup` 이 그 뒤에 한다. phase 의 자동 정리는 dry-run 이 판정한 HEAD 를 `--head` 로 넘기고, 그 HEAD 가 아니면 지우지 않는다.
+`cleanup` 은 워크트리와 로컬 브랜치를 지운 뒤 원격 작업 브랜치도 `git push --force-with-lease=refs/heads/<브랜치>:<읽은 원격 SHA> origin --delete <브랜치>` 로 지운다. 읽은 뒤 원격이 움직였으면 git 이 거부하고 `remoteBranchReason` 에 `원격 삭제 실패: …` 로 남는다. 지우기 직전에 아래 조건을 다시 확인하고, 하나라도 걸리면 원격을 남긴다. 걸린 조건은 `--dry-run` 의 `askReasons` 에도 같은 문구로 실린다.
 
 - PR 이 `MERGED` 다.
 - PR 본문·PR 코멘트·이슈 본문·이슈 코멘트의 URL 중 이 브랜치 이름을 가리키는 것이 없다. 원격에서 이 브랜치에만 있는 커밋의 SHA 를 가리키는 URL(`blob/<sha>/…` 등)도 없다. squash merge 뒤 그 커밋은 이 브랜치로만 닿는다. 증거는 기본 브랜치·`evidence/issue-*`·user-attachments 에 있어야 한다.
