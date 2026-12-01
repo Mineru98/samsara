@@ -1,4 +1,4 @@
-# 기존 테스트 파일 변경 (origin/main..HEAD)
+# 기존 테스트 파일 변경 (origin/main..8f23aca)
 ## skills/issue-watch/scripts/watchdog.test.mjs: 삭제 줄 0개, 추가 줄 0개
 ## skills/herdr-orch/scripts/watch-tab.test.mjs: 삭제 줄 0개, 추가 줄 0개
 ## skills/herdr-orch/scripts/start-tab.test.mjs: 삭제 줄 1개, 추가 줄 57개
