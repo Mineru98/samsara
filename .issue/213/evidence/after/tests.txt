@@ -1,0 +1,9 @@
+# 브랜치 ef5f217 (base 3f5a002 위) — node --test skills/*/scripts/*.test.mjs tools/shared/*.test.mjs scripts/*.test.mjs
+ℹ tests 628
+ℹ suites 17
+ℹ pass 621
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 7
+ℹ todo 0
+ℹ duration_ms 20406.865529

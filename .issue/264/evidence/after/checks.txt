@@ -1,0 +1,11 @@
+full exit=0
+ℹ tests 674
+ℹ pass 667
+ℹ fail 0
+ℹ skipped 7
+shared modules: 16 sources, 60 copies match
+capability bundle: 3 copies match
+verify exit=0
+pass 10 · fail 0 · not-run 3
+        pass 214 / fail 0 / skipped 5 (9개 파일)
+refused 7/7

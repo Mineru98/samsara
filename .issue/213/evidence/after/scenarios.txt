@@ -1,0 +1,92 @@
+$ issue-review check --issue 7   # T68 skip 직후
+REVIEW_STATE=skipped-with-reason
+REVIEW_FILE=.issue/7/evidence/review.json
+STATUS=skipped
+REVIEWED_SHA=c9199a5970b09ce719b769f2eb981f51f3d0f8a2
+SKIP_REASON=ocr 미설치
+FINDINGS=critical:0,high:0,medium:0,low:0
+BLOCKING=0
+HEAD_SHA=c9199a5970b09ce719b769f2eb981f51f3d0f8a2
+exit=0
+
+$ issue-review check --issue 7   # high 지적이 남은 리뷰
+REVIEW_STATE=failed
+REVIEW_FILE=.issue/7/evidence/review.json
+STATUS=reviewed
+REVIEWED_SHA=c9199a5970b09ce719b769f2eb981f51f3d0f8a2
+FINDINGS=critical:0,high:1,medium:0,low:0
+BLOCKING=1
+HEAD_SHA=c9199a5970b09ce719b769f2eb981f51f3d0f8a2
+exit=0
+
+$ issue-review check --issue 7   # T44/T45 증거 전용 커밋 뒤 (HEAD != reviewedSha)
+REVIEW_STATE=reviewed
+REVIEW_FILE=.issue/7/evidence/review.json
+STATUS=reviewed
+REVIEWED_SHA=c9199a5970b09ce719b769f2eb981f51f3d0f8a2
+FINDINGS=critical:0,high:0,medium:0,low:0
+BLOCKING=0
+HEAD_SHA=793f8b20dd683a8173bbc485878402469daa6f8e
+CHANGES=evidence
+INVALIDATES=evidence,pr-head,merge-approval
+exit=0
+
+$ issue-review check --issue 7   # base 를 충돌 없이 합친 merge 커밋 뒤
+REVIEW_STATE=reviewed
+REVIEW_FILE=.issue/7/evidence/review.json
+STATUS=reviewed
+REVIEWED_SHA=c9199a5970b09ce719b769f2eb981f51f3d0f8a2
+FINDINGS=critical:0,high:0,medium:0,low:0
+BLOCKING=0
+HEAD_SHA=569a5a06f8dc7b9cdb05b209edcb7a960f150e26
+CHANGES=evidence,base
+INVALIDATES=evidence,pr-head,merge-approval,merge-preflight
+exit=0
+
+$ issue-review check --issue 7   # base 를 합치며 충돌을 손으로 해소한 merge 커밋 뒤
+REVIEW_STATE=stale
+STATUS=stale
+REVIEWED_SHA=a7b325153a14124760f123fc52199e0df9d1b064
+CURRENT_SHA=d7a88675672c47ab1951b089bdf978897dfdf891
+UNCOMMITTED=0
+HISTORY=appended
+CHANGES=evidence,conflict-resolution
+INVALIDATES=review,evidence,pr-head,merge-approval,ci,merge-preflight
+✗ 리뷰 뒤에 base 를 합치며 코드를 손으로 고쳤다(충돌 해소). issue-review 를 다시 돌린다
+exit=4
+
+$ issue-review check --issue 7   # T18 코드 커밋 뒤
+REVIEW_STATE=stale
+STATUS=stale
+REVIEWED_SHA=d7a88675672c47ab1951b089bdf978897dfdf891
+CURRENT_SHA=2b01e5f930d5f29ed624074a74eef3ef8a42873d
+UNCOMMITTED=0
+HISTORY=appended
+CHANGES=evidence,code
+INVALIDATES=review,evidence,pr-head,merge-approval,ci
+✗ 리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다
+exit=4
+
+$ issue-review check --issue 7   # 커밋하지 않은 코드 변경
+REVIEW_STATE=stale
+STATUS=stale
+REVIEWED_SHA=d7a88675672c47ab1951b089bdf978897dfdf891
+CURRENT_SHA=d7a88675672c47ab1951b089bdf978897dfdf891
+UNCOMMITTED=1
+HISTORY=appended
+CHANGES=evidence,code
+INVALIDATES=review,evidence,pr-head,merge-approval,ci
+✗ 리뷰 뒤에 코드가 바뀌었다. 변경을 커밋하고 issue-review 를 다시 돌린다
+exit=4
+
+$ issue-review check --issue 7   # 손상된 review.json
+REVIEW_STATE=unknown
+✗ review.json 을 읽지 못했다: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+exit=3
+
+$ issue-review check --issue 7   # review.json 없음
+REVIEW_STATE=missing
+STATUS=missing
+✗ 리뷰 결과가 없다: /tmp/tmp.J2MsbmzVho/repo/.issue/7/evidence/review.json
+exit=3
+

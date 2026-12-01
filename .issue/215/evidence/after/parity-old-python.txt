@@ -1,0 +1,7 @@
+✔ 같은 입력이면 MERGE·HOLD·EXCLUDE 판정과 사유가 merge-candidates.py 와 같다 (783.1222ms)
+﹣ gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T59) (0.146611ms) # 옛 분류기는 이 결함을 갖고 있다
+﹣ git 조회가 실패하면 로컬 검사를 건너뛰지 않고 HOLD 다(R-03) (0.097858ms) # 옛 분류기는 이 결함을 갖고 있다
+﹣ check 0개는 ciGate 와 merge.noCi 로 판정한다(R-04) (0.119506ms) # 옛 분류기는 이 결함을 갖고 있다
+ℹ pass 1
+ℹ fail 0
+ℹ skipped 3

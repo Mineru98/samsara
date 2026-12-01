@@ -165,13 +165,18 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Context**: `reviewedSha` 는 `.issue` 밖 마지막 커밋이고, PR head 는 증거 커밋을 포함한다. 둘을 대조하는 코드가 없다(07 E).
 - **Problem**: merge 가 무엇을 기준으로 "리뷰된 코드" 를 확인할지.
 - **Considered Alternatives**: ① PR head 를 리뷰 대상으로 ② `reviewedSha` 가 PR head 의 코드 조상과 같은지 대조 ③ 대조하지 않음(현재).
-- **Decision**: ②. 증거만 바꾼 커밋은 리뷰를 무효로 만들지 않는다는 현재 의미론을 유지한다.
-- **Rationale**: issue-review 가 이미 이 의미론을 테스트로 보장한다(`issue-review.test.mjs:53`).
-- **Trade-offs**: `resolve` 가 만드는 merge 커밋을 어떻게 볼지 규칙이 필요하다(#213).
+- **Decision**: ②. 증거만 바꾼 커밋은 리뷰를 무효로 만들지 않는다는 현재 의미론을 유지한다. 세부는 다음과 같다(#213).
+  - 변경 유형별 재검증 표(설계 17.3)는 `tools/shared/issue-history.mjs` 의 `REVALIDATE` 하나다. `code`, `evidence`, `base`, `conflict-resolution`, `pr-body`, `ci`, `rewrite` 가 각각 `review`, `evidence`, `pr-head`, `merge-approval`, `ci`, `merge-preflight`, `auto-close-trigger` 중 무엇을 다시 보게 하는지 정한다. #212 의 `REWRITE_REVALIDATE` 는 이 표의 `rewrite` 행이다.
+  - 리뷰 판정은 같은 모듈의 `reviewState` 하나다. `reviewedSha` 뒤에 붙은 커밋을 first-parent 로 따라가며 분류한다. `.issue` 밖이 그대로면 `evidence`, base 를 합친 merge 커밋은 코드 경로에 충돌이 없고 자동 merge 결과와 코드가 같으면 `base`, 코드 충돌이 있었거나(표식 없는 modify/delete·바이너리 충돌 포함) 코드가 다르면 `conflict-resolution`, 나머지는 `code` 다. 증거(`.issue`)에서만 난 충돌은 `base` 로 볼 수 있다. 표에서 `review` 를 다시 보게 하는 변경이 있으면 `stale` 이다. 상태는 `reviewed`, `failed`(critical·high 가 남음), `skipped-with-reason`, `stale`, `missing`, `unknown`(읽지 못함, 리뷰한 커밋을 찾지 못함) 이다.
+  - `issue-review check`(issue-end 가 PR 전에 부른다)는 작업 트리의 HEAD 로, `issue-merge` 의 `approve`·`merge` 는 PR head 커밋에 실린 `.issue/<n>/evidence/review.json` 으로 이 판정을 부른다. 승인 레코드에 새 필드를 두지 않는다. 승인이 묶은 head 에서 리뷰 대상이 결정적으로 나오기 때문이다.
+  - `resolve` 가 만드는 충돌 해소 merge 커밋은 표대로 리뷰를 다시 보게 한다. merge 에서는 그 커밋과 부모 둘, 해소 diff 가 같은 conflict-push 승인(critic `proceed`)이 있으면 그 critic 검토를 리뷰 재검증으로 본다. 해소한 쪽이 스스로 승인하지 않는다는 원칙을 critic 이 이미 지키기 때문이다. 기록이 없거나 만료됐으면 `REVIEW_STALE` 이다. 코드 충돌 없이 base 를 합친 커밋은 base 변경이라 리뷰를 무효화하지 않고 preflight 만 다시 본다.
+  - `failed`·`skipped-with-reason` 은 기존 정책대로 막지 않는다. 대신 `check` 의 `REVIEW_STATE=`, merge 출력의 `review.state` 로 통과한 리뷰와 구분해 보고한다.
+- **Rationale**: issue-review 가 이미 이 의미론을 테스트로 보장한다(`issue-review.test.mjs:53`). 판정을 한 함수로 두면 issue-end 와 issue-merge 가 같은 결과를 낸다.
+- **Trade-offs**: 충돌 해소 뒤 conflict-push 승인이 만료(12시간)되면 merge 전에 `issue-review` 를 다시 돌려야 한다. merge 승인 하나마다 `git show`·`rev-list` 가 몇 번 더 돈다.
 - **Risks**: R-11.
-- **Compatibility Impact**: 리뷰 뒤 코드 커밋이 있으면 merge 가 막힌다.
-- **Validation Method**: 리뷰 → 코드 커밋 → merge 시도가 held 되는지, 리뷰 → 증거 커밋 → merge 가 통과하는지 본다.
-- **Status**: accepted.
+- **Compatibility Impact**: 리뷰 뒤 코드 커밋이 있거나 PR head 에 `review.json` 이 없으면 `approve` 가 그 PR 을 기록하지 않고 merge 가 막힌다(`REVIEW_STALE`, `REVIEW_MISSING`, `REVIEW_UNKNOWN`). `check` 의 exit 코드와 `STATUS=` 는 그대로이고 `REVIEW_STATE=`·`HEAD_SHA=`·`CHANGES=`·`INVALIDATES=` 가 붙었다. 코드 충돌 없는 base merge 뒤의 `check` 는 exit 4 에서 exit 0 이 됐다. `review.json` 형식은 그대로다. 기존 merge 테스트 fixture 는 PR head 에 `review.json` 을 싣는 단계를 넣었다(단언은 그대로다).
+- **Validation Method**: `node --test skills/issue-review/scripts/issue-review.test.mjs skills/issue-merge/scripts/issue-merge-guard.test.mjs tools/shared/issue-history.test.mjs`. T18(리뷰 뒤 코드 커밋 stale, approve 거부), T44(증거 커밋 뒤 리뷰 유효, `STALE_HEAD` 의 `invalidates` 가 `evidence, pr-head, merge-approval`), T45(리뷰 대상과 PR head 가 달라도 merge), T68(skip 은 `skipped-with-reason` 으로 보고하고 통과), 충돌 해소 + critic 승인 통과·미승인 거부, 기존 `review.json` 읽기.
+- **Status**: accepted (#213).
 
 ## ADR-010 Safe Provider Fallback
 
