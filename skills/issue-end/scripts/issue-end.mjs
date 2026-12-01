@@ -813,7 +813,7 @@ reportSettingsError(() => {
     case 'pr-body-check': cmdPrBodyCheck(args); break;
     case 'ontology-guard': cmdOntologyGuard(args); break;
     case 'commit-check': cmdCommitCheck(args); break;
-    case 'branch-push': runBranchPushCli(repoRoot(), { base: detectBase(repoRoot(), 'origin', args.base) }); break;
+    case 'branch-push': runBranchPushCli(repoRoot(), { base: detectBase(repoRoot(), 'origin', args.base, { persist: false }) }); break;
     case 'sync-base': cmdSyncBase(args); break;
     case 'status': cmdStatus(args); break;
     case 'pure-tree': cmdPureTree(args); break;

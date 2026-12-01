@@ -121,7 +121,7 @@ test('T31: amend 뒤 branch push 는 held 로 멈추고 원격 history 를 바�
   assert.equal(result.held, true);
   assert.equal(result.pushed, false);
   assert.equal(result.holdCode, 'REMOTE_HISTORY_REWRITE');
-  assert.equal(result.remoteSha, f.impl);
+  assert.equal(result.remoteShaBefore, f.impl);
   assert.deepEqual(result.revalidate, [...REWRITE_REVALIDATE]);
   assert.equal(result.forcePushCommand, `'git' 'push' '--force-with-lease=refs/heads/${BRANCH}:${f.impl}' 'origin' 'HEAD:refs/heads/${BRANCH}'`);
   assert.deepEqual(result.remoteOnlyCommits.map((line) => line.split(' ')[0]), [f.impl]);

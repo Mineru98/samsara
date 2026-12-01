@@ -1080,6 +1080,9 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
 
 /* --------------------------------------------------------------- 증거 미러 */
 
+/** 증거 캡처 형식. secret 검사가 읽지 못해도 미러를 막지 않는 유일한 파일이다. */
+const EVIDENCE_IMAGE = /\.(webp|png|jpe?g|gif)$/i;
+
 /**
  * 기본 브랜치 사본에 증거 파일만 담은 커밋을 만든다.
  *
@@ -1089,8 +1092,8 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
  * 폴백 브랜치가 이미 있으면 그 위에 커밋을 쌓아 이전 증거 커밋을 지우지 않는다(#212).
  * push 는 ls-remote 로 직접 읽은 원격 SHA 를 명시한 lease 라서, 그 사이 원격이 바뀌면 덮어쓰지 않는다.
  * push 전에 미러 커밋을 secretCheck(commit-check 의 scanMirror)로 검사한다. 검출이 있거나 scanner 가 돌지
- * 못했으면 push 하지 않고 held(SUSPECTED_SECRET)를 돌려준다. issue-common 은 commit-check 사본이 없는
- * 스킬에도 실리므로 검사 함수를 호출부가 넘긴다.
+ * 못했으면 held(SUSPECTED_SECRET), 이미지가 아닌 파일을 읽지 못했으면 held(UNSCANNED_FILE)로 push 하지 않는다.
+ * issue-common 은 commit-check 사본이 없는 스킬에도 실리므로 검사 함수를 호출부가 넘긴다.
  */
 export function mirrorEvidence({ root, key, issue, push = false, base: explicitBase, extraFiles = [], secretCheck }) {
   const files = [...new Set([...listEvidence(root, key), ...extraFiles])];
@@ -1148,15 +1151,15 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
 
     if (push) {
       const secrets = redact(secretCheck(tmp, `origin/${base}`));
-      if (!secrets.scanner.ran || secrets.findings.length > 0) {
+      const unscanned = (secrets.scanner.notScanned ?? []).filter((file) => !EVIDENCE_IMAGE.test(file));
+      const hold = !secrets.scanner.ran || secrets.findings.length > 0
+        ? { holdCode: 'SUSPECTED_SECRET', hint: '증거 파일에 secret 으로 보이는 내용이 있거나 검사를 끝내지 못해 push 하지 않았다. findings 의 파일에서 값을 지우거나 파일을 빼고 다시 실행한다' }
+        : unscanned.length > 0
+          ? { holdCode: 'UNSCANNED_FILE', hint: '내용을 검사하지 못한 이미지 아닌 파일이 있어 push 하지 않았다. unscanned 의 파일을 텍스트로 바꾸거나 증거에서 빼고 다시 실행한다', unscanned }
+          : null;
+      if (hold) {
         cleanup();
-        return {
-          ...result,
-          held: true,
-          holdCode: 'SUSPECTED_SECRET',
-          hint: '증거 파일에 secret 으로 보이는 내용이 있거나 검사를 끝내지 못해 push 하지 않았다. findings 의 파일에서 값을 지우거나 파일을 빼고 다시 실행한다',
-          secrets,
-        };
+        return { ...result, held: true, ...hold, secrets };
       }
       result.secrets = secrets;
       const p = pushTracked(tmp, 'origin', { ref: `refs/heads/${base}`, src: 'HEAD' });

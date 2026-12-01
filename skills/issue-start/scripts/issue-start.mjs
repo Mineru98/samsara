@@ -1151,7 +1151,7 @@ function main() {
     case 'evidence-mirror': cmdEvidenceMirror(number, root, opts); break;
     case 'evidence-urls': cmdEvidenceUrls(number, root, opts); break;
     case 'report-check': cmdReportCheck(number, root); break;
-    case 'branch-push': runBranchPushCli(root, { base: detectBase(root, 'origin', opts.base) }); break;
+    case 'branch-push': runBranchPushCli(root, { base: detectBase(root, 'origin', opts.base, { persist: false }) }); break;
     case 'migrate': cmdMigrate(root, opts); break;
     case 'sync-base': cmdSyncBase(root, opts); break;
     case 'base': cmdBase(root, opts); break;
