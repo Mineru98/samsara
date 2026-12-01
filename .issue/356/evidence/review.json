@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "fca7ebcfb78ead17f25e40b2466d52506aac873e",
-  "reviewedSha": "abf05c7de2a51192ef0d2bd2c8f3f06176fda819",
+  "mergeBase": "b25d0306be182f88db0b031e043ed94e98cb97ee",
+  "reviewedSha": "770215ed8ce5985f07f9152c1d75905a42862931",
   "coverage": {
     "total_files": 20,
     "reviewed_files": 20,

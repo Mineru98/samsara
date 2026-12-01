@@ -9,6 +9,7 @@
  */
 // allow: SIZE_OK — the dependency-free JSON parser and its phase boundary ship as one vendored module.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { TextDecoder } from 'node:util';
 
 export const PHASE_API_VERSION = 'issue-phase/v1';
@@ -84,10 +85,13 @@ const decodeInput = (input) => {
   fail('INVALID_INPUT', 'JSON 입력은 문자열이나 UTF-8 바이트여야 한다');
 };
 
+const MAX_JSON_DEPTH = 256;
+
 class CanonicalJsonParser {
   constructor(text) {
     this.text = text;
     this.offset = 0;
+    this.depth = 0;
   }
 
   parse() {
@@ -100,8 +104,13 @@ class CanonicalJsonParser {
   value() {
     const token = this.text[this.offset];
     if (token === '"') return this.string();
-    if (token === '{') return this.object();
-    if (token === '[') return this.array();
+    if (token === '{' || token === '[') {
+      this.depth += 1;
+      if (this.depth > MAX_JSON_DEPTH) fail('JSON_TOO_DEEP', `${this.offset} 바이트에서 중첩이 ${MAX_JSON_DEPTH} 단계를 넘는다`);
+      const value = token === '{' ? this.object() : this.array();
+      this.depth -= 1;
+      return value;
+    }
     if (token === 't') return this.literal('true', true);
     if (token === 'f') return this.literal('false', false);
     if (token === 'n') return this.literal('null', null);
@@ -271,6 +280,24 @@ export function parseCanonicalJson(input) {
     fail('NON_CANONICAL_JSON', 'JSON 입력이 RFC 8785 정규 바이트열이 아니다');
   }
   return value;
+}
+
+const READ_FAILURES = {
+  ENOENT: '--request 파일이 없다',
+  EISDIR: '--request 경로가 파일이 아니라 폴더다',
+  EACCES: '--request 파일을 읽을 권한이 없다',
+  EPERM: '--request 파일을 읽을 권한이 없다',
+};
+
+/** phase --request 파일을 읽어 정규 JSON 으로 푼다. 읽기 실패는 Node 원문 대신 REQUEST_UNREADABLE 로 알린다. */
+export function readPhaseRequest(requestPath) {
+  let bytes;
+  try {
+    bytes = readFileSync(requestPath);
+  } catch (error) {
+    fail('REQUEST_UNREADABLE', `${READ_FAILURES[error?.code] ?? '--request 파일을 읽지 못했다'}: ${requestPath}`);
+  }
+  return parseCanonicalJson(bytes);
 }
 
 /** JSON 으로 읽은 일반 객체인가. 배열과 클래스 인스턴스는 아니다. */

@@ -9,7 +9,9 @@ usage() { printf '%s\n' "사용법: start-finish.sh <agent-name> <main-checkout>
 case $1 in -*) usage;; esac
 [ -d "$2" ] || usage
 A=$1; M=$2
-P=$(herdr agent get "$A" | python3 -c "import sys,json;print(json.load(sys.stdin)['result']['agent']['pane_id'])")
+P=$(herdr agent get "$A" 2>/dev/null | python3 -c 'import sys,json
+try: print(json.load(sys.stdin)["result"]["agent"]["pane_id"])
+except Exception: sys.exit(1)') || { echo "✗ herdr 에서 agent 를 찾지 못했다: $A" >&2; exit 1; }
 [ "$(git -C "$M" stash list | grep -c issue-sync)" = 0 ] || { echo "WAIT: 메인 폴더에 다른 세션의 issue-sync stash 가 있음"; exit 2; }
 for _ in 1 2 3 4 5 6 7 8; do
   scr=$(herdr agent read "$A" --source visible); c=$(echo "$scr" | grep "❯" | tail -1)

@@ -7,8 +7,12 @@ usage() { printf '%s\n' "사용법: end-tab.sh <agent-name>" "  마지막 '다�
 [ $# -eq 1 ] || usage
 case $1 in -*) usage;; esac
 A=$1
-j() { python3 -c "import sys,json;d=json.load(sys.stdin)['result']['agent'];print(d[\"$1\"])"; }
-P=$(herdr agent get "$A" | j pane_id); T=$(herdr agent get "$A" | j tab_id)
+j() { python3 -c 'import sys,json
+try: print(json.load(sys.stdin)["result"]["agent"][sys.argv[1]])
+except Exception: sys.exit(1)' "$1"; }
+fail() { echo "✗ $*" >&2; exit 1; }
+G=$(herdr agent get "$A" 2>/dev/null) || fail "herdr 에서 agent 를 찾지 못했다: $A"
+P=$(printf '%s' "$G" | j pane_id) && T=$(printf '%s' "$G" | j tab_id) || fail "herdr agent get 응답에서 pane·tab 을 읽지 못했다: $A"
 c=""
 for _ in 1 2 3 4 5 6; do
   c=$(herdr agent read "$A" --source visible | grep "❯" | tail -1)

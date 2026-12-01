@@ -52,8 +52,8 @@ import {
   canonicalJsonBytes,
   exactKeys,
   isRecord,
-  parseCanonicalJson,
   phaseApprovalId,
+  readPhaseRequest,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -448,7 +448,7 @@ function requireNullableRecord(value, label, keys) {
 
 function parsePhaseRequest(file) {
   if (!path.isAbsolute(file ?? '')) throw new Error('--request <JSON 파일의 절대 경로> 가 필요하다');
-  const request = parseCanonicalJson(readFileSync(file));
+  const request = readPhaseRequest(file);
   requireExactKeys(
     request,
     ['apiVersion', 'contractId', 'phaseId', 'checkpoint', 'input'],

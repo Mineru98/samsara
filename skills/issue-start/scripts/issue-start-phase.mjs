@@ -11,8 +11,8 @@ import {
   canonicalJsonSha256,
   exactKeys as contractExactKeys,
   isRecord,
-  parseCanonicalJson,
   phaseApprovalId,
+  readPhaseRequest,
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
 import { findAttribution } from './issue-media.mjs';
@@ -436,9 +436,11 @@ const precondition = (request) => {
     return 'EVIDENCE_PUSH_REQUIRED';
   }
   if (request.phaseId === 'issue-start.comment' && request.effectResult === null
-    && existsSync(request.input.commentFile)
-    && findAttribution(readFileSync(request.input.commentFile, 'utf8')).length > 0) {
-    return 'COMMENT_ATTRIBUTION';
+    && existsSync(request.input.commentFile)) {
+    if (!lstatSync(request.input.commentFile).isFile()) {
+      reject('COMMENT_FILE_NOT_FILE', `input.commentFile 이 파일이 아니다: ${request.input.commentFile}`);
+    }
+    if (findAttribution(readFileSync(request.input.commentFile, 'utf8')).length > 0) return 'COMMENT_ATTRIBUTION';
   }
   if (request.phaseId === 'issue-start.sync-base' && !request.state.commentPublished) {
     return 'COMMENT_REQUIRED';
@@ -473,7 +475,7 @@ export function runIssueStartPhase(argv, scriptPath) {
     }
     const requestPath = argv[1];
     if (!path.isAbsolute(requestPath)) reject('REQUEST_PATH_ABSOLUTE', `--request 는 절대 경로여야 한다: ${requestPath}`);
-    const request = validateRequest(parseCanonicalJson(readFileSync(requestPath)));
+    const request = validateRequest(readPhaseRequest(requestPath));
     const result = executeTransition(request, path.resolve(scriptPath));
     process.stdout.write(canonicalJsonBytes(result.envelope));
     return result.exitCode;
