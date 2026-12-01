@@ -61,7 +61,7 @@
 
 ## 남은 이슈
 
-- (범위 밖, 오케스트레이터가 다음 배치로 등록 예정) 전역에 `commit.gpgsign=true`·`tag.gpgSign=true`·실패하는 `core.hooksPath` 를 둔 임시 HOME 에서 전체 묶음은 아직 실패합니다. 다른 24개 테스트 파일이 전역 git 설정을 그대로 읽기 때문입니다. 수정 전에는 885건 중 fail 332, 잔여 147 이었고, 지금은 886건 중 fail 305, 잔여 148 입니다. 이번에 격리한 4개 파일은 실패 목록에서 빠졌습니다. 늘어난 1건은 격리 대상이 아닌 \`issue-merge-ci.test.mjs\` 에 더한 회귀 테스트입니다.
+- (범위 밖, 오케스트레이터가 다음 배치로 등록 예정) 전역에 `commit.gpgsign=true`·`tag.gpgSign=true`·실패하는 `core.hooksPath` 를 둔 임시 HOME 에서 전체 묶음은 아직 실패합니다. 다른 24개 테스트 파일이 전역 git 설정을 그대로 읽기 때문입니다. 수정 전에는 885건 중 fail 332, 잔여 147 이었고, 지금은 886건 중 fail 305, 잔여 148 입니다. 이번에 격리한 4개 파일은 실패 목록에서 빠졌습니다. 늘어난 1건은 격리 대상이 아닌 `issue-merge-ci.test.mjs` 에 더한 회귀 테스트입니다.
 - (리뷰 low) 4개 파일이 지우는 git 환경 변수는 지시된 목록뿐이라 `GIT_INDEX_FILE`·`GIT_OBJECT_DIRECTORY`·`GIT_COMMON_DIR` 등은 남습니다. git hook 안에서 테스트를 돌리면 영향을 받을 수 있습니다.
 - (리뷰 medium, 앞선 회차) `issue-merge-resolver.test.mjs` 의 일부 호출은 `PATH`·`HOME` 만 넘겨, 시스템 git 설정(`/etc/gitconfig`)을 여전히 읽습니다. 이 기계에서는 재현하지 못했습니다.
 - (리뷰 low, 앞선 회차) `issue-merge-ci.test.mjs` 의 `setup()` 은 도중에 실패하면 임시 폴더가 남을 수 있습니다. 정상 실행 뒤 잔여는 0 입니다.
