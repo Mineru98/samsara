@@ -1,0 +1,31 @@
+issue	deps	pr	state	title
+194	-	267	DONE	0.4.0 Architecture Discovery와 기준선 분석
+195	-	255	DONE	필수 CLI 설치·버전 점검 hook 추가
+196	194	279	DONE	공통 모듈 단일 원본화와 drift 검증 범위 확대
+198	194	275	DONE	워크트리 dry-run 부작용 제거
+199	194,196,198	287	DONE	WorktreeProvider 계약과 NativeGitProvider 추출
+202	194,196	290	DONE	저장소·이슈·워크트리 단위 lock 추가
+203	194,196,202	300	DONE	Operation Journal 추가
+204	194,196,202	303	DONE	설정 파일 저장의 원자성·중첩 키 보존·동시 갱신 보호
+205	194,202,203	310	DONE	중단된 작업의 상태 재조정과 최소 복구
+206	194,202,203	311	DONE	실행 시점 guard 재검증과 승인 레코드 결합
+207	194,195,199	296	DONE	Worktrunk capability 판정과 최소 지원 버전 확정
+208	199,206	318	DONE	워크트리 제거 전 검증과 증거 보존 cleanup
+209	194	280	DONE	커밋 전 이슈 범위 대조와 secret 검사
+210	199,203,205,207	317	DONE	WorktrunkProvider와 Provider 선택·postcondition 검증
+211	210	326	REVIEW	승인된 환경 setup과 cache 복사 정책
+212	194,206	315	DONE	history rewrite 감지와 force push 거버넌스
+213	194,206,212	322	DONE	review·evidence·approval 상태 구분과 변경 유형별 무효화
+214	194	285	DONE	merge 충돌 보고의 확정·추정 구분과 에이전트 출력 구조화
+215	203,206	319	DONE	merge 후보 분류의 영속 scheduler 화
+216	206,215	-	IN_PROGRESS	원격 merge 경쟁 조건 재검증과 자동 종료 방지
+217	202,203,205,215	-	IN_PROGRESS	작업·lock·복구 상태 조회 명령과 doctor
+218	210,211	-	PENDING	Native Git 대비 Worktrunk 벤치마크
+219	210,213,215,216,218	-	PENDING	0.4.0 복잡도 점검과 아키텍처 리뷰
+220	204,210,215,219	-	PENDING	0.4.0 사용자 문서와 마이그레이션 가이드
+221	194	283	DONE	이슈 의존 그래프 계산과 순환 감지
+222	205,210,212,213,214,215,221	-	IN_PROGRESS	의존 관계 기반 stacked branch 미리보기 모드
+223	217,221	-	PENDING	의존 관계를 포함한 통합 status 조회
+229	190	251	DONE	herdr-orch 의 issue-merge 6단계 응답 절차를 일괄 승인 질문 기준으로 
+230	191	253	DONE	issue-merge phase API 의 원격 push 효과 분류와 자동 정리 대상 확인
+231	193,201	258	DONE	0.3.12 리뷰 low 정리: merge-analyst ciGate ask·null 규칙

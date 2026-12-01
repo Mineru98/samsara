@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 222,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개 (ocr preview: 문서 2개 unsupported_ext 제외). 문서 수치는 별도 서브에이전트가 원자료와 대조",
+  "base": "main",
+  "mergeBase": "b5ceba1ec73dec4bdae1a7da1ee8b4c79481a18b",
+  "reviewedSha": "f162b852cf37f231fdb438d68e973e6925d2b3d6",
+  "findings": []
+}
