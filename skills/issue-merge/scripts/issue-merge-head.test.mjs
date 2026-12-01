@@ -41,6 +41,10 @@ function setup() {
   };
   BASE = commit('base');
   INSPECTED = commit('inspected');
+  // #216: merge 는 실행 직전에 원격 base ref 를 읽는다. 원격 main 은 PR 의 base 다.
+  spawnSync('git', ['init', '-q', '--bare', path.join(tmp, 'origin.git')]);
+  spawnSync('git', ['remote', 'add', 'origin', path.join(tmp, 'origin.git')], { cwd: root });
+  spawnSync('git', ['push', '-q', 'origin', `${BASE}:refs/heads/main`], { cwd: root });
   return { tmp, bin, root, log: path.join(tmp, 'gh.log'), cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 

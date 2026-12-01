@@ -42,6 +42,7 @@ switch (argv.slice(0, 2).join(' ')) {
     if (s.pr.state === 'MERGED') { process.stderr.write('Pull request #42 was already merged\n'); process.exit(1); }
     if (s.mergeMode === 'unobserved') break;
     // gh 는 터미널이 아니면 queue 에 넣을 때 아무것도 찍지 않고, 이미 queue 에 있으면 이 줄을 찍는다.
+    if (s.mergeMode === 'queue-fail') { process.stderr.write('! The merge strategy for main is set by the merge queue\nGraphQL: Pull request is not mergeable\n'); process.exit(1); }
     if (s.mergeMode === 'queue') {
       if (s.inQueue) process.stdout.write('! Pull request #42 is already queued to merge\n');
       s.inQueue = true; save(); break;
@@ -305,6 +306,15 @@ test('merge·rebase 방식에서도 merge commit 이 올라간 base 를 찾는�
   }
 });
 
+test('원격 base ref 를 읽지 못하면 최신 base 를 검증하지 못한 것이라 merge 하지 않는다', () => within({}, (w) => {
+  git(w.repo, 'remote', 'set-url', 'origin', path.join(w.repo, 'missing.git'));
+  const r = w.merge();
+  assert.equal(r.code, HELD, r.stderr);
+  assert.equal(r.json.holdCode, 'STALE_BASE');
+  assert.equal(r.json.remoteBase, null);
+  assert.deepEqual(r.merges, []);
+}));
+
 test('merge 되지 않고 닫힌 PR 은 merge 하지 않는다', () => within({}, (w) => {
   w.patch({ pr: { ...w.read().pr, state: 'CLOSED' } });
   const r = w.merge();
@@ -351,6 +361,15 @@ test('branch protection·ruleset·required up-to-date·merge queue 를 조회해
     });
   }
 });
+
+test('queue 경고를 찍고 실패한 merge 는 queue 대기가 아니라 실패다', () => within({}, (w) => {
+  w.patch({ mergeMode: 'queue-fail', api: { ...PROTECTED, 'repos/{owner}/{repo}/rules/branches/main': { body: [{ type: 'merge_queue', parameters: {} }] } } });
+  const r = w.merge();
+  assert.equal(r.code, 1, r.stderr);
+  assert.equal(r.json.merged, false);
+  assert.equal(r.json.held, undefined);
+  assert.equal(w.journal()[0].status, 'failed');
+}));
 
 test('merge queue 가 켜진 저장소에서는 queue 에 넣는 데서 멈추고 merge 된 뒤 재실행이 완료를 확인한다', () => within({}, (w) => {
   w.patch({

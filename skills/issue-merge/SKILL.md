@@ -54,7 +54,7 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>같은 PR 의 해소 시도는 실행 계열의 resolver 사다리 4단계까지다(1단계가 첫 시도). 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
     <rule>resolver 의 실행 계열은 `resolver runner` 로만 정한다. `needsChoice` 일 때만 `references/ask.md` 의 질문 블록으로 한 번 묻고 `--set` 으로 저장한다. 모델 이름을 문서에서 옮겨 적지 않고 `resolver ladder` 가 해석한 값을 쓴다.</rule>
     <rule>이슈 close 는 통합 테스트 뒤에 한다. 순서를 바꾸지 않는다.</rule>
-    <rule>merge 전에 PR 본문의 `Closes/Fixes/Resolves #N` 을 제거한다. 두면 merge 순간 자동 close 되어 위 순서가 깨진다. 제거 실패 시 merge 하지 않는다.</rule>
+    <rule>merge 전에 PR 제목·본문·커밋 메시지의 `Closes/Fixes/Resolves #N`(`Closes: #N`, `owner/repo#N`, 이슈 URL 형식 포함)과 Development 수동 연결을 제거한다. 두면 merge 순간 자동 close 되어 위 순서가 깨진다. `merge` 는 남아 있으면 `AUTO_CLOSE_TRIGGER_REMAINS` 로 멈춘다. 제거 실패 시 merge 하지 않는다.</rule>
     <rule>CI 가 실패한 PR 은 merge 하지 않는다. check 0개는 inventory 의 `ciGate` 를 따른다(`references/inventory.md`).</rule>
     <rule>`evidence/issue-*` 브랜치는 삭제하지 않는다. 증거 URL 이 의존한다.</rule>
     <rule>원격 작업 브랜치는 `cleanup` 으로만 지운다. PR 이 merge 됐고, 증거 URL 이 그 브랜치나 그 브랜치에만 있는 커밋을 참조하지 않고, 원격 HEAD 가 merge 된 head 와 같을 때만 지운다. 걸리면 `askReasons` 와 `remoteBranchReason` 의 사유를 보고하고 남긴다.</rule>

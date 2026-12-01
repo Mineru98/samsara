@@ -2,27 +2,27 @@
 
 ## 0. 자동 close 트리거 제거 — merge 보다 먼저
 
-PR 본문에 `Closes #N` / `Fixes #N` / `Resolves #N` 이 있으면 **merge 되는 순간 GitHub 이 이슈를 닫는다.**
+PR 본문에 `Closes #N` / `Fixes #N` / `Resolves #N`(`Closes: #N`, `Closes owner/repo#N`, `Closes <이슈 URL>` 형식 포함)이 있으면 **merge 되는 순간 GitHub 이 이슈를 닫는다.**
 통합 테스트를 돌리기 전에 닫히므로, "close 는 통합 테스트 뒤" 규칙이 그대로 깨진다.
 
 검증되지 않은 이슈가 닫히는 것을 막는 것이 규칙의 목적이다. 따라서 **merge 전에 트리거를 걷어낸다.**
 
 ```bash
-gh pr view <PR> --json body -q .body | grep -inE '(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]+'
+gh pr view <PR> --json body -q .body | grep -inE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):? +([^ ]*/issues/|[[:alnum:]_.-]+/[[:alnum:]_.-]+#|#)[0-9]+'
 ```
 
 걸리면 해당 키워드만 무력화하고 본문을 다시 올린다. 이슈 참조 자체는 남긴다 — 추적을 잃지 않기 위해서다.
 
 ```bash
 gh pr view <PR> --json body -q .body > /tmp/pr-body.md
-# "Closes #3" → "관련 이슈: #3 (통합 테스트 뒤 수동 close)"
+# "Closes #3", "Fixes: o/r#3" → "관련 이슈: #3 (통합 테스트 뒤 수동 close)"
 gh pr edit <PR> --body-file /tmp/pr-body.md
 ```
 
 수정 뒤 반드시 재확인한다. 남아 있으면 merge 하지 않는다.
 
 ```bash
-gh pr view <PR> --json body -q .body | grep -icE '(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]+'   # 0 이어야 한다
+gh pr view <PR> --json body -q .body | grep -icE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):? +([^ ]*/issues/|[[:alnum:]_.-]+/[[:alnum:]_.-]+#|#)[0-9]+'   # 0 이어야 한다
 ```
 
 `merge` 는 gh 를 부르기 전에 merge 방식별로 GitHub 이 닫기 문구를 읽는 곳을 모두 검사한다. 하나라도 걸리면 `AUTO_CLOSE_TRIGGER_REMAINS`(exit 3)로 멈추고 `triggerSources` 에 출처와 이슈 번호를 남긴다.
@@ -123,7 +123,7 @@ node <skill>/scripts/issue-merge.mjs merge --pr 103 --head "$HEAD_SHA" --method 
 
 - **`--head` 는 preflight·CI·critic 을 돌리고 승인받은 그 head 다.** merge 직전에 다시 조회한 값을 넣지 않는다.
   그 사이 push 된 커밋이 있으면 스크립트와 `gh --match-head-commit` 이 merge 를 거부한다.
-- `merge` 는 실행 직전에 승인 레코드와 최신 상태를 다시 본다. 최신 base 는 `git ls-remote origin refs/heads/<base>` 로 읽는다. 열린 PR 의 `baseRefOid` 는 base 끝을 따라가지 않기 때문이다. 원격을 읽지 못하면 gh 의 값을 쓴다. 앞 PR 의 merge 로 base 가 움직였으면 새 base 로 합쳐 보고 깨끗하면 그대로 진행한다. 다시 묻지 않는다.
+- `merge` 는 실행 직전에 승인 레코드와 최신 상태를 다시 본다. 최신 base 는 `git ls-remote origin refs/heads/<base>` 로 읽는다. 열린 PR 의 `baseRefOid` 는 base 끝을 따라가지 않기 때문이다. 원격을 읽지 못하면 최신 base 를 검증하지 못한 것이므로 `STALE_BASE` 로 멈춘다. 앞 PR 의 merge 로 base 가 움직였으면 새 base 로 합쳐 보고 깨끗하면 그대로 진행한다. 다시 묻지 않는다.
 
 - **CI 가 실패한 PR 은 merge 하지 않는다.** 계획에서 빼고 사유를 기록한다.
 - check 0개는 실패가 아니다. inventory 의 `ciGate` 가 `no-checks` 면 진행하고, `hold` 면 계획에서 뺀다(`references/inventory.md` 의 `CI 판정`).
@@ -136,7 +136,7 @@ merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. `M
 | --- | --- | --- |
 | `MERGE_APPROVAL_REQUIRED` | 이 PR·head 를 허가하는 레코드가 없다. `rejected` 에 거른 레코드와 사유가 있다 | 승인을 받았으면 `approve` 로 기록한다. 받지 않았으면 묻는다 |
 | `PREFLIGHT_NOT_CLEAN` | 바뀐 base 와 합치면 충돌한다 | 아래 `conflict` 와 같다 |
-| `STALE_BASE` | base 가 바뀌었는데 새 base 로 합쳐 보지 못했다 | `preflight` 를 다시 돌린다 |
+| `STALE_BASE` | base 가 바뀌었는데 새 base 로 합쳐 보지 못했다. `remoteBase: null` 이면 원격 base ref 를 읽지 못했다 | `preflight` 를 다시 돌린다. 원격을 못 읽었으면 `git ls-remote origin` 이 되는지 확인하고 다시 실행한다 |
 | `STALE_BASE_BRANCH` | 승인 뒤 PR 의 base 브랜치가 바뀌었다 | 새 base 로 다시 검사하고 그 PR 승인을 다시 받는다 |
 | `CI_NOT_SUCCESSFUL` | CI 가 성공·check 없음이 아니다. `ci: unavailable` 은 조회 실패다 | 계획에서 빼거나 CI 를 기다린다. 조회 실패를 통과로 보지 않는다 |
 | `STALE_CHECKS` | 승인 때 있던 check 가 하나라도 사라졌다 | 필수 check 정책을 확인하고 그 PR 승인을 다시 받는다 |
@@ -144,7 +144,7 @@ merge 가 멈추면(exit 3, `held: true`) 출력의 `holdCode` 를 읽는다. `M
 | `CRITIC_BLOCK` | 승인 기록의 critic 이 proceed 가 아니다 | 승인 기록부터 잘못됐다. 다시 검토한다 |
 | `PR_STATE_UNAVAILABLE` | PR 을 조회하지 못했다 | 잠시 뒤 다시 실행한다 |
 | `PR_NOT_OPEN` | PR 이 merge 되지 않은 채 닫혔다 | merge 하지 않는다. 계획에서 빼고 사유를 기록한다 |
-| `MERGE_QUEUED` | merge queue 에 들어갔고 아직 merge 되지 않았다. 이것만은 원격이 바뀐 상태다 | queue 가 끝난 뒤 같은 명령을 다시 실행한다. merge 됐으면 확인만 하고 완료한다 |
+| `MERGE_QUEUED` | gh 가 성공했고 PR 이 merge queue 에 들어 있다(GraphQL `isInMergeQueue`, 조회할 수 없으면 gh 의 queue 안내). 아직 merge 되지 않았다. 이것만은 원격이 바뀐 상태다 | queue 가 끝난 뒤 같은 명령을 다시 실행한다. merge 됐으면 확인만 하고 완료한다 |
 
 merge 가 실패하면 출력의 `cause` 를 읽는다. 스크립트가 이미 갈라 놓았으므로 다시 조사하지 않는다.
 

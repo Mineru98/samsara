@@ -853,10 +853,11 @@ function cmdMerge(args) {
       return null;
     }
     if (live.state !== 'OPEN') return { holdCode: 'PR_NOT_OPEN', facts: { prState: live.state } };
-    // 열린 PR 의 baseRefOid 는 base 끝을 따라가지 않는다. 원격 ref 를 읽었으면 그것을 최신 base 로 보고 다시 합쳐 본다.
-    const remote = git(['ls-remote', 'origin', `refs/heads/${live.baseRefName}`], { cwd: root });
+    // 열린 PR 의 baseRefOid 는 base 끝을 따라가지 않는다. 원격 ref 로 최신 base 를 읽어 다시 합쳐 본다. 못 읽으면 검증하지 못한 것이다.
+    const remote = git(['ls-remote', 'origin', `refs/heads/${approval.target.baseBranch}`], { cwd: root });
     const remoteBase = remote.code === 0 && /^[0-9a-f]{40}\b/.test(remote.out) ? remote.out.slice(0, 40) : null;
-    const current = remoteBase ? { ...live, baseRefOid: remoteBase } : live;
+    if (!remoteBase) return { holdCode: 'STALE_BASE', facts: { remoteBase: null, reason: remote.err || '원격 base ref 를 읽지 못함' } };
+    const current = { ...live, baseRefOid: remoteBase };
     const { code, facts } = mergeVerdict(root, approval.target, current);
     if (code) return { holdCode: code, facts: { ...facts, verifiedBase: current.baseRefOid } };
     plan.verifiedBase = current.baseRefOid;
@@ -864,9 +865,12 @@ function cmdMerge(args) {
   }, (op) => {
     const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(args.pr, method, { matchHead: args.head });
     const seen = observeMerge(root, number, r.ok && !plan.reconcile ? 2 : 0);
-    // gh 는 터미널이 아니면 queue 안내를 찍지 않는다. queue 가 없다고 확인되지 않았으면 PR 을 직접 조회한다.
-    const queued = seen.kind === 'open' && (/merge queue|queued to merge/i.test(`${r.out}\n${r.err}`)
-      || (governance.mergeQueue !== 'none' && gitHost.prInMergeQueue(number, { cwd: root }) === true));
+    // gh 는 터미널이 아니면 queue 안내를 찍지 않고, queue 저장소에서는 실패 전에도 queue 경고를 찍는다.
+    // 그래서 gh 가 성공했을 때만 보고, PR 을 직접 조회한 값이 있으면 그것을 따른다.
+    const inQueue = seen.kind === 'open' && r.ok
+      ? (governance.mergeQueue === 'none' ? null : gitHost.prInMergeQueue(number, { cwd: root }))
+      : false;
+    const queued = inQueue === true || (inQueue === null && /merge queue|queued to merge/i.test(`${r.out}\n${r.err}`));
     const base = { state: seen.pr?.state ?? null, mergeCommit: seen.mergeCommit ?? null, governance };
     if (seen.kind === 'merged') {
       const facts = mergeFacts(root, { method, mergeCommit: seen.mergeCommit, verifiedBase: plan.verifiedBase, baseBranch: pr.baseRefName, head: args.head, issue });

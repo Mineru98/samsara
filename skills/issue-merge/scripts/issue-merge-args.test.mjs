@@ -43,6 +43,10 @@ exit 0
   writeFileSync(path.join(repo, '.issue/151/evidence/comment.md'), 'report\n');
   sh(repo, 'git', 'add', '-f', '.issue');
   sh(repo, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
+  // #216: merge 는 실행 직전에 원격 base ref 를 읽는다.
+  sh(tmp, 'git', 'init', '-q', '--bare', 'origin.git');
+  sh(repo, 'git', 'remote', 'add', 'origin', path.join(tmp, 'origin.git'));
+  sh(repo, 'git', 'push', '-q', 'origin', 'main');
 
   const env = { ...process.env, HOME: tmp, GH_LOG: log, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   const runCli = (...args) => {
