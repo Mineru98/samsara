@@ -53,11 +53,19 @@ const RETENTION = { maxAgeMs: 30 * 24 * 60 * 60 * 1000, maxTerminal: 200, tempAg
 const open = new Map();
 let exitHookInstalled = false;
 
+/** 폴더 경로·권한 오류의 조치. 한 줄 오류와 doctor 진단이 같은 문구를 쓴다. 기록 파일 하나의 오류는 action 을 따로 넘긴다. */
+const JOURNAL_ACTIONS = {
+  JOURNAL_UNSAFE_PATH: 'samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
+  JOURNAL_PERMISSION_DENIED: '권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다',
+};
+
 export class JournalError extends Error {
-  constructor(code, detail) {
-    super(`${code}: ${detail}`);
+  constructor(code, detail, action = JOURNAL_ACTIONS[code]) {
+    super(`${code}: ${detail}${action ? ` — ${action}` : ''}`);
     this.name = 'JournalError';
     this.code = code;
+    this.detail = detail;
+    this.suggestedAction = action ?? null;
   }
 }
 
@@ -152,7 +160,7 @@ export function listOperations(cwd) {
   // existsSync 는 symlink 를 따라가 dangling symlink 를 "없음"으로 본다. symlink 면 assertSafeDirs 가 멈춘다.
   if (!fs.existsSync(dir) && !isSymlink(dir) && !isSymlink(path.dirname(dir))) return [];
   assertSafeDirs(dir);
-  return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => {
+  return readJournalDirectory(dir).filter((name) => name.endsWith('.json')).sort().map((name) => {
     try {
       return { record: readFile(path.join(dir, name)) };
     } catch (error) {
@@ -184,8 +192,14 @@ function readFile(file) {
     }
   } catch (error) {
     if (error.code === 'ENOENT') throw new JournalError('JOURNAL_NOT_FOUND', file);
-    if (error.code === 'ELOOP') throw new JournalError('JOURNAL_UNSAFE_PATH', `symlink 는 읽지 않는다: ${file}`);
-    if (error.code === 'EACCES' || error.code === 'EPERM') throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${file}`);
+    if (error.code === 'ELOOP') {
+      throw new JournalError('JOURNAL_UNSAFE_PATH', `symlink 는 읽지 않는다: ${file}`, '그 기록을 쓰는 작업이 없는지 확인한 뒤 symlink 를 지우고 다시 실행한다');
+    }
+    if (isPermission(error)) {
+      // 폴더에 들어갈 수 없어도 EACCES 다. 그때는 폴더 조치를 낸다.
+      if (!canEnter(path.dirname(file))) throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${path.dirname(file)}`);
+      throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${file}`, '기록 파일 권한을 되돌린 뒤(chmod u+rw) 다시 실행한다');
+    }
     throw error;
   }
   let parsed;
@@ -217,12 +231,68 @@ function ensureDir(gitCommonDir) {
     try {
       fs.mkdirSync(part, { mode: 0o700 });
     } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
+      if (error.code !== 'EEXIST') throw writeDenied(error, path.dirname(part), '쓸 권한이 없다');
     }
   }
   assertSafeDirs(dir);
+  assertWritableDirs(dir);
   if ((fs.statSync(dir).mode & 0o077) !== 0) fs.chmodSync(dir, 0o700);
   return dir;
+}
+
+/** 기록하려면 `samsara/` 는 들어갈 수만 있으면 되고 `journal/` 은 읽고 쓸 수 있어야 한다. */
+function assertWritableDirs(dir) {
+  for (const [part, mode] of [[path.dirname(dir), fs.constants.X_OK], [dir, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK]]) {
+    try {
+      fs.accessSync(part, mode);
+    } catch (error) {
+      throw writeDenied(error, part, '읽고 쓸 권한이 없다');
+    }
+  }
+}
+
+/** doctor 용. Journal 폴더가 있으면 기록 명령이 쓸 수 있는지, 없으면 `samsara/` 에 만들 수 있는지 본다. */
+export function checkJournalWritable(cwd) {
+  const dir = journalDir(cwd);
+  if (fs.existsSync(dir)) return assertWritableDirs(dir);
+  const samsara = path.dirname(dir);
+  if (!fs.existsSync(samsara)) return undefined;
+  try {
+    fs.accessSync(samsara, fs.constants.W_OK | fs.constants.X_OK);
+  } catch (error) {
+    throw writeDenied(error, samsara, '쓸 권한이 없다');
+  }
+  return undefined;
+}
+
+/** 쓰기 확인 실패를 JOURNAL_PERMISSION_DENIED 로 바꾼다. 읽기 전용 파일 시스템은 권한이 아니라 마운트를 안내한다. 그 밖의 오류는 그대로 돌려준다. */
+function writeDenied(error, dir, reason) {
+  if (error.code === 'EROFS') {
+    return new JournalError('JOURNAL_PERMISSION_DENIED', `읽기 전용 파일 시스템이다: ${dir}`, '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다');
+  }
+  return isPermission(error) ? new JournalError('JOURNAL_PERMISSION_DENIED', `${reason}: ${dir}`) : error;
+}
+
+function canEnter(dir) {
+  try {
+    fs.accessSync(dir, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isPermission(error) {
+  return error.code === 'EACCES' || error.code === 'EPERM';
+}
+
+function readJournalDirectory(dir) {
+  try {
+    return fs.readdirSync(dir);
+  } catch (error) {
+    if (isPermission(error)) throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${dir}`);
+    throw error;
+  }
 }
 
 function isSymlink(file) {
@@ -230,6 +300,9 @@ function isSymlink(file) {
     return fs.lstatSync(file).isSymbolicLink();
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    if (isPermission(error)) throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${path.dirname(file)}`);
+    // 상위 경로가 링크 루프면 그 경로도 symlink 로 보고 assertSafeDirs 가 멈추게 한다.
+    if (error.code === 'ELOOP') return true;
     throw error;
   }
 }

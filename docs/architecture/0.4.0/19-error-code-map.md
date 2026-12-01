@@ -38,8 +38,8 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `conflicting-state` | `PATH_COLLISION`, `BRANCH_COLLISION` | 같음 | 7 | false | true |
 | `unknown-state` | `RECOVERY_REQUIRED` | 같음, 설정 재조정 | 7 | false | true |
 | `JOURNAL_INVALID_TRANSITION` | - | `issue-journal.mjs` | 한 줄 오류(1). issue-merge `schedule` 은 2 | false | false |
-| `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_PERMISSION_DENIED` | - | 같음. `JOURNAL_PERMISSION_DENIED` 는 읽을 권한이 없는 파일(EACCES·EPERM). 재조정은 그 파일을 건너뛰고 경고 | 0 (재조정), doctor finding | false | false |
-| `JOURNAL_UNSAFE_PATH` | `INVALID_PATH` | 같음. dangling symlink 도 포함 | 한 줄 오류(1). 조회는 1. issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 실행 전이면 hold 3 | false | false |
+| `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_PERMISSION_DENIED` | - | 같음. `JOURNAL_PERMISSION_DENIED` 는 읽을 권한이 없는 파일(EACCES·EPERM). Journal 폴더 자체를 읽지 못하면 조회는 한 줄 오류(1), doctor 는 `[error]` 진단(0). 재조정은 그 파일을 건너뛰고 경고 | 0 (재조정), doctor finding | false | false |
+| `JOURNAL_UNSAFE_PATH` | `INVALID_PATH` | 같음. dangling symlink 와 `samsara/` 링크 루프도 포함 | 한 줄 오류(1). 조회는 1, doctor 는 `[error]` 진단(0). issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 실행 전이면 hold 3 | false | false |
 | `PROCESS_EXITED` | `PARTIAL_EXECUTION` | Journal 종료 훅이 남기는 `errorCode` | - (기록만) | - | `interrupted` |
 | `RECONCILED`, `RECOVERED`, `NOT_EXECUTED`, `DISMISSED` | - | 재조정이 남기는 `errorCode` | - (기록만) | - | - |
 | `METADATA_COPY_FAILED` | `PARTIAL_EXECUTION` | `issue-start worktree` 가 `.issue/<n>/` 메타데이터를 원본에서 읽거나 워크트리에 쓰지 못함(EACCES, 일반 파일 아님, 공간 부족 등). 원인 경로를 출력 | 7 (`RECOVERY_HOLD=1`) | true | `recovery-required` |
@@ -50,7 +50,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | --- | --- | --- | --- | --- | --- |
 | `LOCK_TIMEOUT` | `LOCK_TIMEOUT` | `withLocks` | 한 줄 오류(1). issue-merge `schedule` 은 2, `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | true | false |
 | `LOCK_OWNER_UNKNOWN` | `LOCK_OWNER_UNKNOWN` | 같음, doctor finding | 한 줄 오류(1). issue-merge `schedule` 은 2, `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
-| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회 | 한 줄 오류(1). 링크 루프도 같다. 조회는 1, doctor 는 `[error]` 진단(0), issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
+| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회. 사유는 symlink·링크 루프·대상 없는 symlink·다른 사용자 소유·디렉터리 아님·쓰기 불가·읽기 불가이고, 메시지가 사유와 조치를 담는다(`✗ LOCK_UNSAFE_PATH: <범위> (<경로>): <사유> — <조치>`). 권한(사용자 범위는 `~/.issue` 와 `locks/` 의 rwx)은 lock 을 잡을 때와 doctor 만 본다 | 한 줄 오류(1). 링크 루프도 같다. 조회는 1, doctor 는 `[error]` 진단(0), issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
 | `LOCK_HELD_IN_PROCESS`, `LOCK_ORDER_VIOLATION`, `LOCK_NOT_OWNER` | - | 같음 (프로그래밍 오류) | 한 줄 오류(1) | false | false |
 | `LOCK_STALE`, `LOCK_HELD`, `LOCK_WAITING` | - | doctor finding | 0 | true / - / - | false |
 

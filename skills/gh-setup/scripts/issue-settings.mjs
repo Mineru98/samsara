@@ -50,12 +50,10 @@ export function repoSettingsLocation(cwd = process.cwd()) {
   return { file: path.join(main, '.issue', 'settings.json'), checkout: main };
 }
 
-/** 메시지가 `코드: 경로와 사유` 한 줄인 오류. 스킬마다 모듈 사본이 따로라 instanceof 대신 이름으로 본다. */
+/** 메시지가 `코드: 경로와 사유` 한 줄인 오류. LOCK_UNSAFE_PATH 와 Journal 경로·권한 오류는 메시지에 조치까지 담는다. 스킬마다 모듈 사본이 따로라 instanceof 대신 이름으로 본다. */
 const KNOWN_ERRORS = ['SettingsError', 'JournalError', 'LockError'];
 const NEXT_STEP = {
   SETTINGS_UNREADABLE: '파일을 고치거나 지운 뒤 다시 실행한다',
-  JOURNAL_UNSAFE_PATH: 'samsara·journal 폴더가 symlink 거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
-  LOCK_UNSAFE_PATH: 'lock 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
 };
 
 /**
@@ -392,6 +390,7 @@ function linkTarget(file) {
       link = fs.readlinkSync(target);
     } catch (error) {
       if (error.code === 'EINVAL' || error.code === 'ENOENT' || error.code === 'ENOTDIR') return target;
+      if (error.code === 'EACCES' || error.code === 'EPERM') throw new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`);
       throw error;
     }
     target = path.resolve(dir, link);

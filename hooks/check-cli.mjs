@@ -189,10 +189,13 @@ function recordResults(records) {
   } catch (error) {
     if (error instanceof SettingsError && error.code === 'SETTINGS_CORRUPT') return { result: 'corrupt', error };
     if (error instanceof SettingsError && error.code === 'SETTINGS_SCHEMA_NEWER') return { result: 'newer', error };
-    if (error instanceof LockError) return { result: LOCK_RESULTS[error.code] ?? 'lock-error', error };
+    // 설정 폴더에 쓸 수 없거나 폴더 자리에 파일이 있는 것은 lock 문제가 아니라 기록 불가다.
+    if (error instanceof LockError && !UNWRITABLE_REASONS.includes(error.reason)) return { result: LOCK_RESULTS[error.code] ?? 'lock-error', error };
     return { result: leftoverTemp() ? 'stranded' : 'unwritable', error };
   }
 }
+
+const UNWRITABLE_REASONS = ['permission', 'read-only', 'not-directory', 'dangling'];
 
 const LOCK_RESULTS = {
   LOCK_TIMEOUT: 'locked',
@@ -204,8 +207,13 @@ const LOCK_RESULTS = {
 function leftoverTemp() {
   const dir = path.dirname(SETTINGS_PATH);
   const prefix = `.${path.basename(SETTINGS_PATH)}.${process.pid}.`;
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
-  const name = readdirSync(dir).find((entry) => entry.startsWith(prefix) && entry.endsWith('.tmp'));
+  let names;
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return null;
+  }
+  const name = names.find((entry) => entry.startsWith(prefix) && entry.endsWith('.tmp'));
   return name ? path.join(dir, name) : null;
 }
 

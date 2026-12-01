@@ -841,6 +841,65 @@ describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink �
     assert.throws(() => inspectLocks({ cwd: scratch('no-repo-loop'), home: loopHome }), { code: 'LOCK_UNSAFE_PATH', path: path.join(dotIssue, 'locks') });
   });
 
+  test('a ~/.issue that is a file is refused as LOCK_UNSAFE_PATH naming that file when locking and when inspecting', () => {
+    const fileHome = scratch('file-home');
+    const dotIssue = path.join(fileHome, '.issue');
+    fs.writeFileSync(dotIssue, 'hi');
+    assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home: fileHome }),
+      { code: 'LOCK_UNSAFE_PATH', path: dotIssue, reason: 'not-directory', message: `LOCK_UNSAFE_PATH: global-user-settings (${dotIssue}): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다` });
+    const unsafe = [];
+    inspectLocks({ cwd: repoWithWorktree('file-home-repo').main, home: fileHome, onUnsafe: (error) => unsafe.push(error) });
+    assert.deepEqual(unsafe.map((e) => [e.path, e.reason]), [[dotIssue, 'not-directory']]);
+  });
+
+  test('a dangling ~/.issue symlink is refused as LOCK_UNSAFE_PATH when locking and reported by checkWritable inspection', () => {
+    const home = scratch('dangling-home');
+    const dotIssue = path.join(home, '.issue');
+    fs.symlinkSync(path.join(home, 'missing-target'), dotIssue);
+    assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home }), { code: 'LOCK_UNSAFE_PATH', path: dotIssue, reason: 'dangling' });
+    const cwd = repoWithWorktree('dangling-home-repo').main;
+    const plain = [];
+    inspectLocks({ cwd, home, onUnsafe: (error) => plain.push(error) });
+    assert.deepEqual(plain, []);
+    const checked = [];
+    inspectLocks({ cwd, home, checkWritable: true, onUnsafe: (error) => checked.push(error) });
+    assert.deepEqual(checked.map((e) => [e.path, e.reason]), [[dotIssue, 'dangling']]);
+  });
+
+  test('an unreadable lock folder is reported as LOCK_UNSAFE_PATH instead of a raw EACCES',
+    { skip: process.getuid?.() === 0 && 'root 는 권한 검사를 건너뛴다' }, (t) => {
+      const home = scratch('unreadable-home');
+      const locks = path.join(home, '.issue', 'locks');
+      fs.mkdirSync(locks, { recursive: true });
+      fs.chmodSync(locks, 0o300);
+      t.after(() => fs.chmodSync(locks, 0o700));
+      const unsafe = [];
+      inspectLocks({ cwd: repoWithWorktree('unreadable-home-repo').main, home, onUnsafe: (error) => unsafe.push(error) });
+      assert.deepEqual(unsafe.map((e) => [e.path, e.reason]), [[locks, 'permission']]);
+    });
+
+  test('an unwritable lock folder or ~/.issue is refused as LOCK_UNSAFE_PATH, and only checkWritable inspection reports it',
+    { skip: process.getuid?.() === 0 && 'root 는 권한 검사를 건너뛴다' }, (t) => {
+      for (const [name, prepare] of [['locks', (dot) => fs.mkdirSync(path.join(dot, 'locks'))], ['dot', () => {}]]) {
+        const home = scratch(`unwritable-${name}`);
+        const dotIssue = path.join(home, '.issue');
+        fs.mkdirSync(dotIssue);
+        prepare(dotIssue);
+        const target = name === 'locks' ? path.join(dotIssue, 'locks') : dotIssue;
+        fs.chmodSync(target, 0o500);
+        t.after(() => fs.chmodSync(target, 0o700));
+        assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home }),
+          { code: 'LOCK_UNSAFE_PATH', path: target, reason: 'permission', suggestedAction: '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다' }, name);
+        const cwd = repoWithWorktree(`unwritable-${name}-repo`).main;
+        const plain = [];
+        inspectLocks({ cwd, home, onUnsafe: (error) => plain.push(error) });
+        assert.deepEqual(plain, [], name);
+        const checked = [];
+        inspectLocks({ cwd, home, checkWritable: true, onUnsafe: (error) => checked.push(error) });
+        assert.deepEqual(checked.map((e) => [e.path, e.reason]), [[target, 'permission']], name);
+      }
+    });
+
   test('lock directories are private to the user and lock records hold no environment values', () => {
     const { main } = repoWithWorktree('perm');
     const file = lockPath({ scope: 'issue', id: 3 }, { cwd: main });

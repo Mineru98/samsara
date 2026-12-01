@@ -23,7 +23,7 @@ import {
   analyzeDependencies, dependencyGraph, git, inferIssue, LEGACY_SETTINGS_PATH, projectSettingsPath, run, SETTINGS_PATH,
   unknownOptionReason,
 } from './issue-common.mjs';
-import { listOperations, TRANSITIONS } from './issue-journal.mjs';
+import { checkJournalWritable, listOperations, TRANSITIONS } from './issue-journal.mjs';
 import { inspectLocks, readWorktreeList, repoIdentity, repositoryId, worktreeId } from './issue-lock.mjs';
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { redact } from './issue-redact.mjs';
@@ -46,10 +46,10 @@ const PR_LIMIT = 200;
 /* ------------------------------------------------------------------ 수집 */
 
 /** 안전하지 않은 lock 경로는 건너뛰고 ctx.unsafeLocks 에 모은다. doctor 는 진단으로 내고, 다른 조회는 safeLocks 로 멈춘다. */
-function collectLocks(ctx) {
+function collectLocks(ctx, { checkWritable = false } = {}) {
   if (ctx.locks) return ctx.locks;
   const unsafe = [];
-  ctx.locks = inspectLocks({ cwd: ctx.root, home: ctx.home, onUnsafe: (error, scope) => unsafe.push({ error, scope }) }).map((lock) => ({
+  ctx.locks = inspectLocks({ cwd: ctx.root, home: ctx.home, checkWritable, onUnsafe: (error, scope) => unsafe.push({ error, scope }) }).map((lock) => ({
     ...lock,
     ageMs: lock.acquiredAt ? Math.max(0, ctx.now - Date.parse(lock.acquiredAt)) : null,
   }));
@@ -361,20 +361,31 @@ function doctor(ctx, opts) {
   check('settings', settings.some((f) => f.severity === 'error') ? 'error' : settings.length > 0 ? 'warn' : 'ok',
     `설정 파일 ${settings.length > 0 ? `문제 ${settings.length}개` : '정상'}`);
 
-  const locks = collectLocks(ctx);
+  // 쓰기 권한은 doctor 만 본다. 조회 명령은 lock 을 만들지 않으므로 읽을 수 있으면 읽는다.
+  const locks = collectLocks(ctx, { checkWritable: true });
   for (const { error, scope } of ctx.unsafeLocks) {
-    const file = error.scope === 'symlink';
+    const label = { symlink: 'symlink 라 읽지 않은 lock 파일', file: '읽지 못한 lock 파일' }[error.scope] ?? '검사하지 못한 lock 폴더';
     // 진행 중 판정에 쓰는 이슈·워크트리·agent lock 은 저장소 범위에만 있다.
     const caveat = scope === 'repository' ? ' — 진행 중인 작업도 중단된 것으로 보일 수 있다' : '';
-    findings.push(finding('error', error.code, `${file ? 'symlink 라 읽지 않은 lock 파일' : '검사하지 못한 lock 폴더'}: ${error.path}${caveat}`, {
+    findings.push(finding('error', error.code, `${label}: ${error.path} (${error.why})${caveat}`, {
       observedState: { scope, path: error.path },
-      suggestedAction: file
-        ? `${error.path} 는 실제 lock 파일이 아니다. 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다`
-        : 'lock 폴더나 그 상위 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
+      suggestedAction: error.suggestedAction,
     }));
   }
 
-  const { operations, unreadable } = collectOperations(ctx);
+  let operations = [];
+  let unreadable = [];
+  let journalError = null;
+  try {
+    ({ operations, unreadable } = collectOperations(ctx));
+    checkJournalWritable(ctx.root);
+  } catch (error) {
+    if (error?.name !== 'JournalError') throw error;
+    journalError = error;
+    findings.push(finding('error', error.code, `Journal 폴더를 쓰거나 읽을 수 없다: ${redact(error.detail)}`, {
+      suggestedAction: `${error.suggestedAction ?? '폴더를 확인한 뒤 다시 실행한다'}. 그때까지 Journal 을 쓰는 명령은 멈춘다`,
+    }));
+  }
   for (const item of unreadable) {
     findings.push(finding('error', item.error, `Journal 파일을 읽지 못했다: ${item.file}`, {
       suggestedAction: '파일을 직접 열어 확인한다. 재조정은 이 파일을 건너뛴다',
@@ -396,7 +407,7 @@ function doctor(ctx, opts) {
       suggestedAction: op.suggestedAction,
     }));
   }
-  check('journal', unreadable.length > 0 ? 'error' : operations.some((op) => !op.active) ? 'warn' : 'ok',
+  check('journal', journalError || unreadable.length > 0 ? 'error' : operations.some((op) => !op.active) ? 'warn' : 'ok',
     `끝나지 않은 작업 ${operations.length}개, 읽지 못한 파일 ${unreadable.length}개`);
 
   for (const lock of locks) {
@@ -926,7 +937,7 @@ export function runObserveCli(command, argv, ctx) {
 
 function exitWith(opts, command, error, code) {
   const { severity, ...body } = finding('error', error.code ?? 'INTERNAL_ERROR', redact(error.message), {
-    suggestedAction: code === 2 ? `references/observe.md 의 ${command} 옵션을 확인한다` : null,
+    suggestedAction: code === 2 ? `references/observe.md 의 ${command} 옵션을 확인한다` : error.suggestedAction ?? null,
   });
   if (opts.json) console.log(JSON.stringify({ schema: SCHEMA, command, error: body }, null, 2));
   // Journal·lock·fs 오류의 메시지는 이미 코드로 시작한다.

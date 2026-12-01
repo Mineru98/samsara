@@ -64,12 +64,28 @@ const heldInFlow = new AsyncLocalStorage();
 const live = new Set();
 let exitHookInstalled = false;
 
+/** LOCK_UNSAFE_PATH 의 사유별 [사유, 조치]. 한 줄 오류와 doctor 진단이 같은 문구를 쓴다. */
+const UNSAFE_REASONS = {
+  symlink: ['lock 폴더가 symlink 다', 'symlink 를 지우고 실제 디렉터리로 되돌린 뒤 다시 실행한다'],
+  loop: ['lock 경로가 링크 루프다', '루프를 만드는 symlink 를 지운 뒤 다시 실행한다'],
+  dangling: ['대상이 없는 symlink 다', '링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다'],
+  owner: ['lock 폴더가 다른 사용자 소유다', '현재 사용자 소유의 디렉터리로 바꾸거나 지운 뒤 다시 실행한다'],
+  'not-directory': ['디렉터리가 아닌 파일이다', '그 파일을 옮기거나 지운 뒤 다시 실행한다'],
+  permission: ['권한이 없어 lock 을 만들거나 읽을 수 없다', '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
+  'read-only': ['읽기 전용 파일 시스템이라 lock 을 만들 수 없다', '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다'],
+  'symlink-file': ['lock 파일이 symlink 다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다'],
+  'file-permission': ['lock 파일을 읽을 권한이 없다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다'],
+};
+
 export class LockError extends Error {
   constructor(code, detail) {
-    super(`${code}: ${detail.scope}${detail.id ? ` ${detail.id}` : ''} (${detail.path})${code === 'LOCK_OWNER_UNKNOWN' ? unknownOwnerHint(detail) : ''}`);
+    const unsafe = code === 'LOCK_UNSAFE_PATH' ? UNSAFE_REASONS[detail.reason] : null;
+    const tail = unsafe ? `: ${unsafe[0]} — ${unsafe[1]}` : code === 'LOCK_OWNER_UNKNOWN' ? unknownOwnerHint(detail) : '';
+    super(`${code}: ${detail.scope}${detail.id ? ` ${detail.id}` : ''} (${detail.path})${tail}`);
     this.name = 'LockError';
     this.code = code;
     Object.assign(this, detail);
+    if (unsafe) [this.why, this.suggestedAction] = unsafe;
   }
 }
 
@@ -219,24 +235,32 @@ export function withLocks(keys, fn, opts = {}) {
  * kind: lock(`*.lock`) | claim(`*.lock.reclaim-<token>`, 회수 중) | pending(`*.lock.<token>.tmp`, 대기자의 소유자 기록)
  * reclaimable 은 다음 획득이 회수하는 상태(dead·reused-pid)다. unknown 은 자동으로 회수되지 않는다.
  * onUnsafe(error, scope) 를 주면 안전하지 않은 lock 폴더(그 범위 전체)나 symlink 인 lock 파일(그 파일만)을 넘기고 건너뛰어 나머지를 계속 읽는다.
+ * checkWritable 이면 lock 을 잡고 쓸 폴더(없으면 만들어질 자리의 상위 폴더)에 권한이 없는 것도 onUnsafe 로 넘긴다.
  */
-export function inspectLocks({ cwd, home, onUnsafe } = {}) {
+export function inspectLocks({ cwd, home, onUnsafe, checkWritable = false } = {}) {
   const found = [];
   for (const scope of ['global-user-settings', 'repository']) {
     const key = resolveKey({ scope }, { cwd, home });
     const guarded = lockDirectories(key);
     const dir = guarded.at(-1);
-    let names;
+    let names = [];
     try {
       for (const part of guarded) checkLockDirectory(part, key);
-      names = fs.readdirSync(dir).sort();
+      names = readLockDirectory(key, dir);
     } catch (error) {
-      if (error.code === 'ENOENT') continue;
       if (onUnsafe && error.code === 'LOCK_UNSAFE_PATH') {
         onUnsafe(error, scope);
         continue;
       }
-      throw error;
+      if (error.code !== 'ENOENT') throw error;
+    }
+    if (checkWritable && onUnsafe) {
+      try {
+        for (const usable of usableDirectories(key)) assertUsable(key, usable);
+      } catch (error) {
+        if (error.code !== 'LOCK_UNSAFE_PATH') throw error;
+        onUnsafe(error, scope);
+      }
     }
     for (const name of names) {
       const kind = name.endsWith('.lock') ? 'lock' : name.includes('.lock.reclaim-') ? 'claim' : /\.lock\..+\.tmp$/.test(name) ? 'pending' : null;
@@ -402,20 +426,23 @@ function acquire(key, opts, started, deadline) {
  */
 function ensureLockDir(key) {
   const guarded = lockDirectories(key);
+  const top = path.dirname(guarded[0]);
   try {
-    fs.mkdirSync(path.dirname(guarded[0]), { recursive: true, mode: 0o700 });
+    fs.mkdirSync(top, { recursive: true, mode: 0o700 });
   } catch (error) {
-    if (error.code === 'ELOOP') throw unsafeLockPath(key, path.dirname(guarded[0]));
-    throw error;
+    // 대상이 없는 symlink 위에서는 mkdir -p 가 ENOENT 로 끝난다.
+    const dangling = error.code === 'ENOENT' && brokenLink(existingAncestor(top)) === 'dangling';
+    throw dangling ? unsafeLockPath(key, existingAncestor(top), 'dangling') : lockPathError(key, top, error);
   }
   for (const part of guarded) {
     try {
       fs.mkdirSync(part, { mode: 0o700 });
     } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
+      if (error.code !== 'EEXIST') throw lockPathError(key, part, error);
     }
     checkLockDirectory(part, key);
   }
+  for (const dir of usableDirectories(key)) assertUsable(key, dir);
 }
 
 function lockDirectories(key) {
@@ -423,21 +450,81 @@ function lockDirectories(key) {
   return SCOPES[key.scope].home ? [dir] : [path.dirname(dir), dir];
 }
 
+/** lock 을 쥔 동안 읽고 쓸 폴더. 사용자 범위 lock 은 설정 폴더(`~/.issue`)에 쓰려고 잡는다. */
+function usableDirectories(key) {
+  const dir = path.dirname(key.path);
+  return SCOPES[key.scope].home ? [path.dirname(dir), dir] : [dir];
+}
+
 function checkLockDirectory(dir, key) {
   let stat;
   try {
     stat = fs.lstatSync(dir);
   } catch (error) {
-    if (error.code === 'ELOOP') throw unsafeLockPath(key, dir);
-    throw error;
+    throw lockPathError(key, dir, error);
   }
-  if (!stat.isDirectory() || (typeof process.getuid === 'function' && stat.uid !== process.getuid())) {
-    throw unsafeLockPath(key, dir);
+  if (stat.isSymbolicLink()) throw unsafeLockPath(key, dir, brokenLink(dir) ?? 'symlink');
+  if (!stat.isDirectory()) throw unsafeLockPath(key, dir, 'not-directory');
+  if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) throw unsafeLockPath(key, dir, 'owner');
+}
+
+/** dir 이 아직 없으면 만들어질 자리의 가장 가까운 상위 폴더를 본다. lock 정리는 폴더를 읽으므로 읽기 권한도 본다. */
+function assertUsable(key, dir) {
+  const target = existingAncestor(dir);
+  try {
+    fs.accessSync(target, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
+  } catch (error) {
+    // lstat 로 찾은 자리를 access 가 못 찾으면 대상이 없는 symlink 다.
+    throw error.code === 'ENOENT' ? unsafeLockPath(key, target, 'dangling') : lockPathError(key, target, error);
   }
 }
 
-function unsafeLockPath(key, dir) {
-  return new LockError('LOCK_UNSAFE_PATH', { scope: key.scope, id: key.id, path: dir });
+function readLockDirectory(key, dir) {
+  try {
+    return fs.readdirSync(dir).sort();
+  } catch (error) {
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw unsafeLockPath(key, dir, 'permission');
+    throw lockPathError(key, dir, error);
+  }
+}
+
+/** lock 경로의 fs 오류를 사유가 붙은 LOCK_UNSAFE_PATH 로 바꾼다. ENOENT 처럼 경로 문제가 아닌 오류는 그대로 돌려준다. */
+function lockPathError(key, dir, error) {
+  switch (error.code) {
+    case 'ELOOP': return unsafeLockPath(key, dir, 'loop');
+    case 'ENOTDIR': case 'EEXIST': {
+      const at = existingAncestor(dir);
+      return unsafeLockPath(key, at, brokenLink(at) ?? 'not-directory');
+    }
+    case 'EACCES': case 'EPERM': return unsafeLockPath(key, existingAncestor(dir), 'permission');
+    case 'EROFS': return unsafeLockPath(key, existingAncestor(dir), 'read-only');
+    default: return error;
+  }
+}
+
+function existingAncestor(dir) {
+  for (let current = dir; ; current = path.dirname(current)) {
+    try {
+      fs.lstatSync(current);
+      return current;
+    } catch {
+      if (path.dirname(current) === current) return current;
+    }
+  }
+}
+
+/** symlink 를 따라가지 못하면 그 사유(loop·dangling), 따라가지면 null. */
+function brokenLink(file) {
+  try {
+    fs.statSync(file);
+    return null;
+  } catch (error) {
+    return error.code === 'ELOOP' ? 'loop' : error.code === 'ENOENT' ? 'dangling' : null;
+  }
+}
+
+function unsafeLockPath(key, dir, reason) {
+  return new LockError('LOCK_UNSAFE_PATH', { scope: key.scope, id: key.id, path: dir, reason });
 }
 
 function heldLongerThan(file, ms) {
@@ -579,7 +666,8 @@ function readRecord(file) {
     }
   } catch (error) {
     if (error.code === 'ENOENT') return MISSING;
-    if (error.code === 'ELOOP') throw new LockError('LOCK_UNSAFE_PATH', { scope: 'symlink', path: file });
+    if (error.code === 'ELOOP') throw new LockError('LOCK_UNSAFE_PATH', { scope: 'symlink', path: file, reason: 'symlink-file' });
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw new LockError('LOCK_UNSAFE_PATH', { scope: 'file', path: file, reason: 'file-permission' });
     throw error;
   }
   try {
