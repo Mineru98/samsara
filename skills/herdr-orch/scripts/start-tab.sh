@@ -46,7 +46,7 @@ case "$D" in
 esac
 R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다: $LABEL"
 T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다: $LABEL"
-P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || { herdr tab close "$T" >/dev/null 2>&1; fail "herdr tab create 응답에서 pane 을 읽지 못해 만든 tab 을 닫았다: $LABEL"; }
+P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || { if herdr tab close "$T" >/dev/null 2>&1; then c="만든 tab 을 닫았다"; else c="만든 tab $T 을 닫지 못했다"; fi; fail "herdr tab create 응답에서 pane 을 읽지 못했다 ($c): $LABEL"; }
 herdr pane rename "$P" "$LABEL" >/dev/null
 if [ "${ORCH:-}" = codex ]; then DEF="cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"; else DEF="cc --mode=dev --model=opus"; fi
 herdr pane run "$P" "${LAUNCH:-$DEF}" >/dev/null

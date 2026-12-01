@@ -139,6 +139,8 @@ test('잘못된 값·읽지 못한 파일·빠진 값은 받은 값을 담은 �
     [['candidates', 'abc'], 'candidates 는 위치 인자를 받지 않는다: abc'],
     [['candidates', '--base'], '--base 에 값이 필요하다'],
     [['schedule', 'hold', '--base', 'main', '--pr', '1'], '--reason <사유> 또는 --clear 가 필요하다.'],
+    [['candidates', '--base', '--live', '1'], '--base 에 값이 필요하다'],
+    [['schedule', 'hold', '--base', 'main', '--pr', '1', '--reason', '--no-ff', '--bogus'], 'schedule hold 가 받지 않는 옵션이다: --bogus (받는 옵션: --base --pr --reason --clear)'],
     [['schedule', 'mark', '--base', 'main', '--pr', '1', '--status', 'bogus'], '--status 는 preflight | resolving | reviewing | awaiting-approval 중 하나여야 한다: bogus'],
   ]) {
     const r = run('node', [merge, ...args]);
@@ -169,7 +171,7 @@ test('상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr �
     assert.equal(r.stdout, 'STATUS_FAILED=1\n', skill);
     const [cause, next, ...rest] = r.stderr.trimEnd().split('\n');
     assert.match(cause, /^✗ 상태 전환 실패: .*GraphQL: Could not resolve to an Issue with the number of 999/, skill);
-    assert.match(next, /라벨은 바뀌지 않았다\. .*다시 실행한다\.$/, skill);
+    assert.match(next, /흐름은 막지 않았다\. .*gh auth status.*다시 실행한다\.$/, skill);
     assert.deepEqual(rest, [], skill);
   }
 });

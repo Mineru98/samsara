@@ -202,25 +202,33 @@ export function mergeAction(nums, { live, merging, skill }) {
 /**
  * `--live 1 2 --owned 3` 처럼 값 여러 개를 받는 옵션을 읽는다.
  * accepted 밖의 옵션, 위치 인자, 값이 빠진 옵션은 USAGE 로 막는다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
+ * 값 자리의 `--…` 는 이 명령이 받는 옵션 이름일 때만 값이 빠진 것으로 본다(`--reason "--no-ff 금지"` 는 값이다).
  */
 export function parseCandidateArgs(argv, command, accepted) {
-  const reason = unknownOptionReason(command, argv.filter((a) => a.startsWith('--')).map((a) => a.slice(2)), accepted);
-  if (reason) throw new CandidatesError('USAGE', reason);
   const out = { live: [], owned: [], merging: false, _: [] };
+  const given = [];
+  let missing = null;
   let list = null;
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
+    if (a.startsWith('--')) given.push(a.slice(2));
     if (a === '--live' || a === '--owned') list = out[a.slice(2)];
     else if (['--merging', '--claim', '--clear'].includes(a)) [out[a.slice(2)], list] = [true, null];
     else if (a.startsWith('--')) {
-      if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw new CandidatesError('USAGE', `${a} 에 값이 필요하다`);
-      out[a.slice(2)] = argv[i + 1];
-      i += 1;
+      const value = argv[i + 1];
       list = null;
+      if (value === undefined || (value.startsWith('--') && accepted.includes(value.slice(2)))) missing ??= a;
+      else {
+        out[a.slice(2)] = value;
+        i += 1;
+      }
     } else if (list && /^\d+$/.test(a)) list.push(Number(a));
     else if (list) throw new CandidatesError('USAGE', `이슈 번호가 아니다: ${a} (--live·--owned 는 숫자만 받는다)`);
     else out._.push(a);
   }
+  const reason = unknownOptionReason(command, given, accepted);
+  if (reason) throw new CandidatesError('USAGE', reason);
+  if (missing) throw new CandidatesError('USAGE', `${missing} 에 값이 필요하다`);
   if (out._.length) throw new CandidatesError('USAGE', `${command} 는 위치 인자를 받지 않는다: ${out._.join(' ')}`);
   return out;
 }

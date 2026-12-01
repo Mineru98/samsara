@@ -879,15 +879,15 @@ export function render(result) {
   return lines.join('\n');
 }
 
-/**
- * CLI 진입. 조회 실패도 25장 구조로 낸다. --json 이면 stdout 에 { schema, command, error } 를, 아니면 stderr 에 사람용 문장을 쓴다.
- * exit 0 조회 완료(문제가 있어도) · 1 조회 실패 · 2 잘못된 요청.
- */
 const OPTIONS = {
   operations: ['json'], worktrees: ['json'], locks: ['json'], queue: ['json'],
   agents: ['json', 'issue', 'for'], doctor: ['json', 'offline'], overview: ['json', 'offline', 'mermaid'],
 };
 
+/**
+ * CLI 진입. 조회 실패도 25장 구조로 낸다. --json 이면 stdout 에 { schema, command, error } 를, 아니면 stderr 에 사람용 문장을 쓴다.
+ * exit 0 조회 완료(문제가 있어도) · 1 조회 실패 · 2 잘못된 요청.
+ */
 export function runObserveCli(command, argv, ctx) {
   const opts = { json: argv.includes('--json'), offline: false };
   for (let i = 0; i < argv.length; i += 1) {

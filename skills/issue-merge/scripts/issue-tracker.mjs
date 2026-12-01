@@ -758,7 +758,6 @@ export function checkTrackerAuth(tracker) {
   return r;
 }
 
-/** 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다. */
 /** issueView 는 실패 원인을 버린다. 실패했을 때만 issueLookup 으로 다시 물어 트래커가 낸 원인을 얻는다. */
 function lookupFailure(tracker, number) {
   const key = tracker.displayKey(number);
@@ -766,9 +765,10 @@ function lookupFailure(tracker, number) {
   if (lookup.error) return lookup.error;
   if (lookup.notIssue) return `${key} 는 이슈가 아니라 PR 이다`;
   if (lookup.missing) return `${key} 이슈를 찾지 못했다${lookup.detail ? `: ${lookup.detail}` : ''}`;
-  return '응답에 라벨이 없다';
+  return '다시 조회하니 읽혔다. 일시적인 조회 실패였을 수 있다';
 }
 
+/** 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다. */
 export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet = false } = {}) {
   const parsed = parseIssueNumber(raw);
   if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: raw === undefined || raw === null || raw === '' ? '이슈 번호가 필요하다' : `이슈 번호가 아니다: ${raw}` };
@@ -816,7 +816,7 @@ export function reportStatusFailure(result) {
   const cause = String(result.err ?? '').split('\n').map((line) => line.trim()).filter(Boolean).join(' / ');
   console.log('STATUS_FAILED=1');
   console.error(`✗ 상태 전환 실패: ${cause || '원인을 받지 못했다'}`);
-  console.error('  라벨은 바뀌지 않았다. 이슈 번호와 트래커 로그인(gh auth status)을 확인한 뒤 status 명령을 다시 실행한다.');
+  console.error('  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.');
 }
 
 /* --------------------------------------------------------- 증거 URL */
