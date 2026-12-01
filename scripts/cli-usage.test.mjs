@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -156,4 +156,60 @@ test('issue-review record 는 없는 커밋·없는 입력·깨진 JSON 을 원�
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /--input 파일이 JSON 이 아니다/);
   assert.doesNotMatch(missing.stderr + bad.stderr, /ENOENT|Unexpected token/);
+});
+
+const MAINTENANCE_SCRIPTS = ['platform-table', 'verify-distribution', 'build-shared-modules', 'build-phase-capability-bundle', 'benchmark-worktree', 'probe-worktrunk'];
+
+/** 자기 프로세스 그룹에서 돌리고 끝나면 그룹째 정리한다. 잘못 고쳐 무거운 작업이 시작돼도 손자 프로세스가 남지 않는다. */
+function runGroup(args, { cwd = repo, env } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, 15_000);
+    child.on('exit', (status, signal) => {
+      clearTimeout(timer);
+      try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+      resolve({ status, signal, stdout, stderr });
+    });
+  });
+}
+
+test('scripts/ 유지보수 CLI 는 --help·-h 를 무작업 stdout·exit 0 으로, 모르는 옵션을 원인·사용법·exit 2 로 낸다', async (t) => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-scripts-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const env = { ...process.env, HOME: tmp, TMPDIR: tmp };
+  const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: repo, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+  const mtimes = () => tracked.map((f) => { try { return statSync(path.join(repo, f)).mtimeMs; } catch { return -1; } }).join(',');
+  const before = mtimes();
+  for (const name of MAINTENANCE_SCRIPTS) {
+    const script = `scripts/${name}.mjs`;
+    for (const flag of ['--help', '-h']) {
+      const r = await runGroup([script, flag], { env });
+      assert.equal(r.status, 0, `${script} ${flag}: ${r.signal ?? ''} ${r.stderr}`);
+      assert.match(r.stdout, /^사용법: node scripts\//, `${script} ${flag}`);
+      assert.equal(r.stderr, '', `${script} ${flag}`);
+    }
+    const bogus = await runGroup([script, '--bogus-opt'], { env });
+    assert.equal(bogus.status, 2, `${script} --bogus-opt: ${bogus.signal ?? ''} ${bogus.stderr}`);
+    assert.match(bogus.stderr, /^✗ 알 수 없는 옵션: --bogus-opt\n\n사용법:/, script);
+    assert.equal(bogus.stdout, '', script);
+  }
+  assert.equal(mtimes(), before, '추적 파일을 다시 쓰지 않는다');
+  assert.deepEqual(readdirSync(tmp), [], 'TMPDIR 에 남긴 것이 없다');
+});
+
+test('저장소 밖 platform-table 과 없는 wt 를 받은 probe-worktrunk 는 스택 없이 한 줄로 알린다', async (t) => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-outside-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const env = { ...process.env, HOME: tmp, TMPDIR: tmp, GIT_CEILING_DIRECTORIES: tmp };
+  const outside = await runGroup([path.join(repo, 'scripts/platform-table.mjs'), '--check'], { cwd: tmp, env });
+  assert.equal(outside.status, 1, outside.stderr);
+  assert.equal(outside.stderr, `✗ git 저장소 안에서 실행해야 한다: ${realpathSync(tmp)}\n`);
+  const probe = await runGroup(['scripts/probe-worktrunk.mjs', '--wt', path.join(tmp, 'nope', 'wt')], { env });
+  assert.equal(probe.status, 1, probe.stderr);
+  assert.equal(probe.stderr, `✗ wt 실행 파일이 없다: ${path.join(tmp, 'nope', 'wt')}\n`);
+  assert.deepEqual(readdirSync(tmp), [], 'TMPDIR 에 남긴 것이 없다');
 });

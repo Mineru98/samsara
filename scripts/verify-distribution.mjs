@@ -422,14 +422,42 @@ function render(report) {
   return lines.join('\n');
 }
 
-async function main(argv) {
-  const index = argv.indexOf('--plugin');
-  if (index >= 0 && (!argv[index + 1] || argv[index + 1].startsWith('--'))) {
-    console.error('--plugin <설치된 플러그인 폴더> 가 필요합니다');
-    process.exit(2);
+const USAGE = `사용법: node scripts/verify-distribution.mjs [--plugin <dir>] [--skip-tests] [--json]
+
+  (옵션 없음)      커밋된 HEAD 트리로 플러그인 캐시 사본을 만들어 검사한다
+  --plugin <dir>   설치된 플러그인 폴더를 그대로 검사한다
+  --skip-tests     보안 테스트 묶음을 돌리지 않는다. 그 항목은 not-run 으로 남는다
+  --json           결과를 JSON 으로 낸다
+  -h, --help       이 사용법을 보인다`;
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
+
+function parseArgs(argv) {
+  const opts = { plugin: undefined, skipTests: false, json: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      console.log(USAGE);
+      process.exit(0);
+    } else if (arg === '--plugin') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) usageError('--plugin 에 설치된 플러그인 폴더가 필요하다');
+      opts.plugin = value;
+      i += 1;
+    } else if (arg === '--skip-tests') opts.skipTests = true;
+    else if (arg === '--json') opts.json = true;
+    else usageError(`알 수 없는 옵션: ${arg}`);
   }
-  const report = await verifyDistribution({ plugin: index >= 0 ? argv[index + 1] : undefined, skipTests: argv.includes('--skip-tests') });
-  console.log(argv.includes('--json') ? JSON.stringify(report, null, 2) : render(report));
+  return opts;
+}
+
+async function main(argv) {
+  const opts = parseArgs(argv);
+  const report = await verifyDistribution({ plugin: opts.plugin, skipTests: opts.skipTests });
+  console.log(opts.json ? JSON.stringify(report, null, 2) : render(report));
   if (report.results.some((r) => r.status === 'fail')) process.exitCode = 1;
 }
 

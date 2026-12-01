@@ -10,21 +10,42 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+const USAGE = `사용법: node scripts/probe-worktrunk.mjs --wt <wt 실행 파일> [--out <file.json>]
+
+  --wt <path>         실측할 Worktrunk 실행 파일
+  --out <file.json>   결과 JSON 을 쓸 파일 (없으면 stdout 으로 낸다)
+  -h, --help          이 사용법을 보인다`;
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
 
 function parseArgs(argv) {
   const opts = {};
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--wt') opts.wt = argv[++i];
-    else if (argv[i] === '--out') opts.out = argv[++i];
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      console.log(USAGE);
+      process.exit(0);
+    } else if (arg === '--wt' || arg === '--out') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) usageError(`${arg} 에 값이 필요하다`);
+      opts[arg.slice(2)] = value;
+      i += 1;
+    } else usageError(`알 수 없는 옵션: ${arg}`);
   }
-  if (!opts.wt) {
-    console.error('usage: node scripts/probe-worktrunk.mjs --wt <wt 실행 파일> [--out <file.json>]');
-    process.exit(2);
+  if (!opts.wt) usageError('--wt <wt 실행 파일> 이 필요하다');
+  const wt = path.resolve(opts.wt);
+  if (!existsSync(wt) || !statSync(wt).isFile()) {
+    console.error(`✗ wt 실행 파일이 없다: ${wt}`);
+    process.exit(1);
   }
-  return { ...opts, wt: path.resolve(opts.wt) };
+  return { ...opts, wt };
 }
 
 const opts = parseArgs(process.argv.slice(2));

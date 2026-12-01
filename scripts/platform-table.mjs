@@ -100,11 +100,33 @@ function checkRow(root, row) {
   return problems;
 }
 
-const root = git(process.cwd(), 'rev-parse', '--show-toplevel');
+const USAGE = `사용법: node scripts/platform-table.mjs [--check]
+
+  (옵션 없음)  HEAD 에서 전체 *.test.mjs 와 verify-distribution 을 돌려 README 저장소 검사 행을 다시 쓴다
+  --check      테스트를 돌리지 않고 행의 파일 수·코드 트리가 HEAD 와 같은지만 본다
+  -h, --help   이 사용법을 보인다`;
+
+const args = process.argv.slice(2);
+if (args.some((a) => a === '--help' || a === '-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+const unknown = args.find((a) => a !== '--check');
+if (unknown !== undefined) {
+  console.error(`✗ 알 수 없는 옵션: ${unknown}\n\n${USAGE}`);
+  process.exit(2);
+}
+
+const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+if (top.status !== 0) {
+  console.error(`✗ git 저장소 안에서 실행해야 한다: ${process.cwd()}`);
+  process.exit(1);
+}
+const root = top.stdout.trim();
 const readmePath = path.join(root, 'README.md');
 const readme = readFileSync(readmePath, 'utf8');
 
-if (process.argv.includes('--check')) {
+if (args.includes('--check')) {
   const problems = check(root, readme);
   console.log(problems.length ? problems.map((p) => `✗ ${p}`).join('\n') : readme.match(ROWS).map((r) => `✓ ${r}`).join('\n'));
   process.exit(problems.length ? 1 : 0);

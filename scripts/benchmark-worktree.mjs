@@ -29,8 +29,19 @@ const PROVIDERS = ['native', 'worktrunk'];
 export const MIN_SAMPLES = 10;
 const FIXED_DATE = '2026-01-01T00:00:00Z';
 
-const USAGE = 'usage: node scripts/benchmark-worktree.mjs [--wt <path>] [--samples n] [--width n] [--files n] [--file-kb n] '
-  + '[--deps-files n] [--deps-kb n] [--out file.json] [--report file.md]';
+const USAGE = `사용법: node scripts/benchmark-worktree.mjs [--wt <path>] [--samples n] [--width n] [--files n] [--file-kb n]
+         [--deps-files n] [--deps-kb n] [--out file.json] [--report file.md]
+
+  --wt <path>        Worktrunk 실행 파일. 없으면 SAMSARA_TEST_WT, PATH 의 wt 순서로 찾는다
+  --samples n        반복 횟수 (기본 10. ${MIN_SAMPLES} 미만이면 판정하지 않는다)
+  --width n          동시에 도는 에이전트 수 (기본 10)
+  --files n          합성 저장소의 추적 파일 수 (기본 2000)
+  --file-kb n        파일 크기 KB (기본 4)
+  --deps-files n     pre-start 가 설치하는 의존성 파일 수 (기본 400)
+  --deps-kb n        의존성 파일 크기 KB (기본 32)
+  --out file.json    결과 JSON 을 쓸 파일
+  --report file.md   보고서를 쓸 파일
+  -h, --help         이 사용법을 보인다`;
 
 function parseArgs(argv) {
   const opts = { samples: 10, width: 10, files: 2000, fileKb: 4, depsFiles: 400, depsKb: 32 };
@@ -38,21 +49,24 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     const value = argv[i + 1];
-    if (numeric[flag]) {
+    if (flag === '--help' || flag === '-h') {
+      console.log(USAGE);
+      process.exit(0);
+    } else if (numeric[flag]) {
       opts[numeric[flag]] = Number(value);
-      if (!Number.isInteger(opts[numeric[flag]]) || opts[numeric[flag]] < 1) usage(`${flag} 는 1 이상의 정수여야 한다`);
+      if (!Number.isInteger(opts[numeric[flag]]) || opts[numeric[flag]] < 1) usage(`${flag} 는 1 이상의 정수여야 한다: ${value ?? '(없음)'}`);
       i += 1;
     } else if (['--wt', '--out', '--report'].includes(flag)) {
-      if (!value) usage(`${flag} 에 값이 없다`);
+      if (!value) usage(`${flag} 에 값이 필요하다`);
       opts[flag.slice(2)] = path.resolve(value);
       i += 1;
-    } else usage(`모르는 옵션 ${flag}`);
+    } else usage(`알 수 없는 옵션: ${flag}`);
   }
   return opts;
 }
 
 function usage(message) {
-  console.error(`${message}\n${USAGE}`);
+  console.error(`✗ ${message}\n\n${USAGE}`);
   process.exit(2);
 }
 
