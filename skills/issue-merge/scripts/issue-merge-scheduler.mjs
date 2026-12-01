@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { analyzeDependencies, dependencyGraph } from './issue-common.mjs';
-import { listOperations } from './issue-journal.mjs';
+import { JournalError, listOperations, transition } from './issue-journal.mjs';
 import { LockError, repoIdentity, repositoryId, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { classifyCandidates, mergeAction, parseCandidateArgs } from './issue-merge-candidates.mjs';
 import { findApproval, readPr } from './issue-merge-guard.mjs';
@@ -264,6 +264,30 @@ function deriveVerify(ctx, entry) {
   ctx.resume.push({ pr: entry.prNumber, issue: entry.issueId, next: `issue-merge close --issue ${entry.issueId}`, reason: op ? `issue-close ${op.status}` : 'merge 뒤 close 전' });
 }
 
+const UNFINISHED = ['requested', 'prepared', 'running', 'interrupted'];
+
+/**
+ * 완료된 항목에 남은 끝나지 않은 pr-merge·이번 회차 issue-close 기록을 닫는다. 죽은 실행이 남긴 기록이라
+ * 닫지 않으면 doctor 가 끝난 merge 를 계속 복구 대기로 보고한다. 이슈 lock 을 쥔 실행이 있으면 건드리지 않는다.
+ * 시작한 실행은 completed(RECONCILED), 시작하지 못한 기록은 cancelled 로 닫는다.
+ */
+function settleInterrupted(ctx, entry) {
+  const merge = ctx.ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${entry.prNumber}:`));
+  const stale = ctx.ops.filter((op) => UNFINISHED.includes(op.status)
+    && (op.idempotencyKey?.startsWith(`pr-merge:${entry.prNumber}:`)
+      || (merge && op.idempotencyKey === `issue-close:${entry.issueId}` && op.startedAt >= merge.startedAt)));
+  if (!stale.length || executorAlive(ctx.root, entry.issueId)) return;
+  for (const op of stale) {
+    const started = ['running', 'interrupted'].includes(op.status);
+    try {
+      transition(op, started ? 'completed' : 'cancelled', { errorCode: 'RECONCILED', recoveryAction: `scheduler: PR #${entry.prNumber} 완료 확인` });
+    } catch (error) {
+      // 조회한 뒤 그 실행이 스스로 끝냈다. 디스크의 기록이 정본이다.
+      if (!(error instanceof JournalError) || error.code !== 'JOURNAL_INVALID_TRANSITION') throw error;
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ sync */
 
 /** MERGE 후보의 선행 이슈. 같은 묶음의 MERGE 후보는 순서로 풀리므로 막지 않는다. */
@@ -416,6 +440,7 @@ export function syncSchedule(root, opts) {
     for (const [pr, entry] of Object.entries(store.entries)) {
       if (open.has(pr) || !owned.includes(entry.issueId) || !fresh(entry)) continue;
       reconcileGone(ctx, entry);
+      if (entry.status === 'completed') settleInterrupted(ctx, entry);
       entry.observedAt = snapshotAt;
     }
     blockOnPredecessors(Object.values(store.entries).filter((e) => owned.includes(e.issueId)), deps);

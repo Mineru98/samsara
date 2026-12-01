@@ -37,8 +37,10 @@ switch (argv.slice(0, 2).join(' ')) {
   case 'pr merge':
     if (s.mergeFails) { process.stderr.write('HTTP 502: Server Error\\n'); process.exit(1); }
     pr.state = 'MERGED'; pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
-  case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: [] }); break;
-  case 'issue close': s.issueState = 'CLOSED'; save(); break;
+  case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: (s.comments || []).map((body) => ({ body })) }); break;
+  case 'issue edit': if (s.crashOn === 'issue edit') process.kill(process.ppid, 'SIGKILL'); break;
+  case 'issue comment': s.comments = [...(s.comments || []), fs.readFileSync(argv[argv.indexOf('--body-file') + 1], 'utf8')]; save(); break;
+  case 'issue close': s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
 }
 `;
 
@@ -623,6 +625,24 @@ test('resolve --continue --push 는 승인 레코드 없이 push 하지 않는�
   }
 });
 
+test('resolve --continue 로 커밋한 뒤 추적하지 않는 파일이 있어도 --continue --push 가 push 한다', () => {
+  const w = conflictWorld();
+  try {
+    writeFileSync(path.join(w.wt, 'pr-body.md'), 'issue-end 가 남긴 작업 파일\n');
+    const committed = w.cli('resolve', '--worktree', w.wt, '--continue');
+    assert.equal(committed.code, 0, committed.stdout + committed.stderr);
+    assert.equal(w.cli('approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed').code, 0);
+
+    const pushed = w.cli('resolve', '--worktree', w.wt, '--continue', '--push');
+    assert.equal(pushed.code, 0, pushed.stdout + pushed.stderr);
+    assert.equal(pushed.json.pushed, true);
+    assert.equal(w.remoteHead(), w.git(w.wt, 'rev-parse', 'HEAD'));
+    assert.match(w.git(w.wt, 'status', '--porcelain'), /^\?\? pr-body\.md$/m, '작업 파일은 커밋되지 않는다');
+  } finally {
+    w.done();
+  }
+});
+
 test('resolve push 승인 뒤 해소 내용이 바뀌거나 critic 이 proceed 가 아니면 push 하지 않는다', () => {
   const w = conflictWorld();
   try {
@@ -690,6 +710,48 @@ test('T43 같은 승인 레코드로 close 를 다시 불러도 라벨·코멘�
     assert.equal(again.json.alreadyClosed, true);
     assert.equal(again.json.commented, false);
     assert.deepEqual(mutations(again.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('close 가 코멘트를 단 뒤 죽으면 재실행은 같은 코멘트를 다시 달지 않고 닫기를 마친다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    w.setState({ crashOn: 'issue close' });
+    const crashed = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(crashed.code, null, '프로세스가 죽었다');
+    w.setState({ crashOn: null });
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.equal(again.json.commented, false);
+    assert.equal(again.json.closeObserved, true);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n']);
+  } finally {
+    w.done();
+  }
+});
+
+test('close 가 코멘트를 달기 전에 죽으면 재실행이 코멘트를 단다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    w.setState({ crashOn: 'issue edit' });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
+    w.setState({ crashOn: null });
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.equal(again.json.commented, true);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n']);
   } finally {
     w.done();
   }
@@ -1089,6 +1151,27 @@ test('T32 Journal 정리로 merge 기록만 지워져도 남은 통합 실패 �
     const close = w.cli('close', '--issue', '7', '--no-status');
     assert.equal(close.code, HELD, close.stdout + close.stderr);
     assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+    assert.deepEqual(mutations(close.calls), []);
+    const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.equal(passed.code, 0, passed.stderr);
+    assert.deepEqual(mutations(passed.calls), ['issue close 7']);
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 통합 실패 기록 파일이 손상되면 옵션 없는 close 는 닫지 않고 passed 로만 닫는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    const dir = path.join(w.commonDir, 'samsara', 'journal');
+    for (const op of journal(w).filter((o) => o.operationType === 'issue-close')) writeFileSync(path.join(dir, `${op.operationId}.json`), '{"corrupt');
+
+    const close = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(close.code, HELD, close.stdout + close.stderr);
+    assert.equal(close.json.holdCode, 'JOURNAL_UNREADABLE');
     assert.deepEqual(mutations(close.calls), []);
     const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
     assert.equal(passed.code, 0, passed.stderr);

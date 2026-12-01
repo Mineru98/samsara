@@ -492,16 +492,37 @@ function unmergedEntries(wt) {
   return [...stages].map(([p, s]) => ({ path: p, kind: unmergedKind(p, s) }));
 }
 
-/** 충돌 마커가 남은 파일과 각 마커의 줄 번호. 1MB 초과 파일은 내용을 읽지 않는다. */
+/** git diff --check 와 같은 충돌 마커 규칙. zdiff3 의 공통 조상 구간(|||||||)도 포함한다. */
+const MARKER_LINE = /^(?:<{7}|\|{7}|>{7})(?:[ \r]|$)|^={7}\r?$/;
+
+/**
+ * 충돌 마커가 남은 파일. hunks 는 헌크 시작(<<<<<<<) 줄, markers 는 마커 4종 전부의 줄 번호다.
+ * 1MB 초과 파일은 내용을 읽지 않는다.
+ */
 function scanMarkers(wt, entries) {
   return entries.map((e) => {
     const full = path.join(wt, e.path);
-    if (!existsSync(full)) return { ...e, hunks: [], unreadable: '파일이 없음' };
-    if (statSync(full).size > MAX_SCAN) return { ...e, hunks: [], unreadable: '1MB 초과 — 직접 열어 확인' };
+    if (!existsSync(full)) return { ...e, hunks: [], markers: [], unreadable: '파일이 없음' };
+    if (statSync(full).size > MAX_SCAN) return { ...e, hunks: [], markers: [], unreadable: '1MB 초과 — 직접 열어 확인' };
     const lines = readFileSync(full, 'utf8').split('\n');
     const hunks = lines.reduce((acc, l, i) => (l.startsWith('<<<<<<<') ? [...acc, i + 1] : acc), []);
-    return { ...e, hunks };
+    const markers = lines.reduce((acc, l, i) => (MARKER_LINE.test(l) ? [...acc, i + 1] : acc), []);
+    return { ...e, hunks, markers };
   });
+}
+
+/**
+ * 진행 중인 merge 에서 양쪽이 모두 바꾼 경로 중 git add 로 unmerged 에서 빠진 것.
+ * add 한 뒤에도 해소 결과에 마커가 남았는지 다시 보게 한다. 해소하며 지운 경로는 검사할 내용이 없다.
+ */
+function stagedBothChanged(wt, unmerged) {
+  if (git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code !== 0) return [];
+  const changed = (range) => new Set(git(['diff', '--name-only', '-z', range], { cwd: wt }).out.split('\0').filter(Boolean));
+  const theirs = changed('HEAD...MERGE_HEAD');
+  const skip = new Set(unmerged.map((e) => e.path));
+  return [...changed('MERGE_HEAD...HEAD')]
+    .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)))
+    .map((p) => ({ path: p, kind: 'content' }));
 }
 
 /** 들어오는 쪽에서 이 파일을 건드린 커밋. resolver 가 반대편 의도를 요약이 아니라 커밋으로 읽게 한다. */
@@ -539,9 +560,16 @@ function cmdResolve(args) {
     return;
   }
 
+  // 사용자 정보가 없으면 git merge 는 충돌을 보기도 전에, commit 은 해소를 담지 못하고 멈춘다. 원인을 먼저 알린다.
+  const ident = git(['var', 'GIT_COMMITTER_IDENT'], { cwd: wt });
+  if (ident.code !== 0) {
+    fail(`git 사용자 정보(user.name·user.email)가 없어 merge 커밋을 만들 수 없습니다. git config user.name·user.email 을 설정한 뒤 다시 실행하세요: ${(ident.err || ident.out).split('\n')[0]}`);
+  }
+
   if (args.continue) {
     const entries = unmergedEntries(wt);
-    const left = scanMarkers(wt, entries).filter((f) => DECISION_KINDS.has(f.kind) || f.hunks.length || f.unreadable);
+    const left = scanMarkers(wt, [...entries, ...stagedBothChanged(wt, entries)])
+      .filter((f) => DECISION_KINDS.has(f.kind) || f.markers.length || f.unreadable);
     if (left.length) {
       console.log(JSON.stringify({
         committed: false, worktree: wt, branch,
@@ -614,10 +642,12 @@ function cmdResolve(args) {
 function commitResolution(wt) {
   const add = git(['add', '-u'], { cwd: wt });
   if (add.code !== 0) return `git add 실패: ${add.err}`;
+  // --continue 로 merge 를 이미 커밋했고 그 뒤 바뀐 추적 파일이 없으면 커밋할 것이 없다. 실패가 아니다.
+  // git 출력 문구는 untracked 유무와 언어 설정에 따라 바뀌므로 상태로 판정한다.
+  const merging = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code === 0;
+  if (!merging && git(['diff', '--cached', '--quiet'], { cwd: wt }).code === 0) return null;
   const c = git(['commit', '--no-edit'], { cwd: wt });
-  // 해소 결과가 base 와 동일하면 커밋할 것이 없다. 실패가 아니다.
-  const nothing = /nothing to commit|no changes added/i.test(c.out + c.err);
-  return c.code !== 0 && !nothing ? `커밋 실패: ${c.err || c.out}` : null;
+  return c.code !== 0 ? `커밋 실패: ${c.err || c.out}` : null;
 }
 
 /** critic 이 본 해소 내용 그대로일 때만 커밋하고 push 한다. push 는 force 가 아니라서 원격이 앞서 있으면 거부된다. */
@@ -982,6 +1012,7 @@ function cmdClose(args) {
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
   const tracker = createTracker(root);
+  let interrupted = false;
   const outcome = guarded(root, {
     locks: [{ scope: 'issue', id: issue }],
     journal: { operationType: 'issue-close', idempotencyKey: `issue-close:${issue}`, issueId: String(issue), branch: approval.target.branch },
@@ -1001,9 +1032,15 @@ function cmdClose(args) {
     }
     const failedBefore = Boolean(integrationFailureHere(root, approval.target.pr, issue));
     if (!integration && failedBefore) return { holdCode: 'INTEGRATION_NOT_VERIFIED', facts: { pr: approval.target.pr } };
+    // 읽지 못한 기록이 통합 검증 실패였을 수 있다. 모르는 기록을 통과로 보지 않는다.
+    const unreadable = listOperations(root).filter((x) => x.error).map((x) => x.file);
+    if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
     if (!failedBefore && closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
+    // 이슈 lock 을 쥔 지금 끝나지 않은 직전 close 기록은 도중에 죽은 실행이다. 코멘트를 이미 달았을 수 있다.
+    const last = listOperations(root).filter((x) => x.record?.idempotencyKey === `issue-close:${issue}`).at(-1)?.record;
+    interrupted = ['requested', 'prepared', 'running', 'interrupted'].includes(last?.status);
     return null;
   }, () => {
     if (integration === 'failed') {
@@ -1017,7 +1054,11 @@ function cmdClose(args) {
       const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
       if (!status.ok) return { status: 'failed', update: { errorCode: 'STATUS_FAILED', errorSummary: status.err }, result: { error: `status:close 전환 실패: ${status.err}` } };
     }
-    if (commentFile) {
+    // 죽은 직전 실행이 같은 코멘트를 이미 달았으면 다시 달지 않는다. 원격 코멘트가 정본이다.
+    const body = commentFile && readFileSync(commentFile, 'utf8').trim();
+    const posted = Boolean(body) && interrupted
+      && (tracker.issueView(args.issue)?.comments ?? []).some((c) => c.body?.trim() === body);
+    if (commentFile && !posted) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
     }
@@ -1027,7 +1068,7 @@ function cmdClose(args) {
       if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
     }
     const state = tracker.issueView(args.issue)?.state ?? null;
-    return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state } };
+    return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state, commentAlreadyPosted: posted } };
   });
   if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
   if (outcome.result?.error) fail(outcome.result.error);
@@ -1043,7 +1084,8 @@ function cmdClose(args) {
     provider: tracker.provider,
     issue: Number(args.issue),
     issueKey: tracker.displayKey(args.issue),
-    commented: !outcome.alreadyClosed && Boolean(args['comment-file']),
+    commented: !outcome.alreadyClosed && Boolean(args['comment-file']) && !outcome.result?.commentAlreadyPosted,
+    ...(outcome.result?.commentAlreadyPosted ? { commentAlreadyPosted: true } : {}),
     approvalId: approval.record.approvalId,
     closeObserved: outcome.alreadyClosed || outcome.result.state === 'CLOSED',
     ...(outcome.alreadyClosed ? { alreadyClosed: true } : {}),

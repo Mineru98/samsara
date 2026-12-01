@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { listOperations } from './issue-journal.mjs';
 
 /*
  * 이슈 #215. merge 후보 판정(candidates)과 영속 scheduler(schedule).
@@ -372,6 +373,27 @@ test('merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying �
   w.save();
   r = w.schedule(['--owned', '1']).json;
   assert.deepEqual([w.entry(r, 101).status, r.resume], ['completed', []]);
+});
+
+test('죽은 merge·close 를 이어 completed 가 되면 그 실행들의 Journal 기록도 끝난 상태로 닫힌다(T26)', async (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1', '--claim']);
+  const key = `pr-merge:101:${w.head('feat/1-a')}`;
+  await kill(await hangingExecutor(w, { operationType: 'pr-merge', idempotencyKey: key, issueId: '1', branch: 'feat/1-a' }));
+  const merge = await hangingExecutor(w, { operationType: 'pr-merge', idempotencyKey: key, issueId: '1', branch: 'feat/1-a' });
+  w.state.prState[101] = 'MERGED';
+  w.save();
+  await kill(merge);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'verifying');
+  await kill(await hangingExecutor(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' }));
+  journalOp(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1' }, ['prepared', 'running', 'completed']);
+
+  const records = () => listOperations(w.repo).map((x) => [x.record.operationType, x.record.status]);
+  assert.deepEqual(records(), [['pr-merge', 'running'], ['pr-merge', 'running'], ['issue-close', 'running'], ['issue-close', 'completed']]);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'completed');
+  assert.deepEqual(records(), [['pr-merge', 'completed'], ['pr-merge', 'completed'], ['issue-close', 'completed'], ['issue-close', 'completed']]);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'completed', '다시 돌려도 같다');
 });
 
 test('대기 중 PR 에 새 commit 이 오면 재평가하고 이전 head 의 승인을 쓰지 않는다', (t) => {

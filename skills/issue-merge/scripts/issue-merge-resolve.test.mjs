@@ -32,6 +32,15 @@ function resolve(root, ...args) {
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }
 
+/** 해소를 마친 상태로 만든다. api.js 는 text 로 쓰고 나머지 충돌은 정한 대로 add·rm 한다. */
+function settle(wt, apiText) {
+  write(wt, 'api.js', apiText);
+  write(wt, 'new.js', 'export const n = "both";\n');
+  write(wt, 'yarn.lock', 'lock regenerated\n');
+  sh(wt, 'git', 'rm', '-q', 'lib.js');
+  sh(wt, 'git', 'add', 'api.js', 'new.js', 'yarn.lock', 'util.js');
+}
+
 function setup() {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolve-'));
   const origin = path.join(tmp, 'origin.git');
@@ -134,6 +143,45 @@ test('--continue 는 추적 중인 파일의 수정을 담고 검사 산출물�
 
     const again = resolve(root, '--worktree', wt);
     assert.equal(again.json.started, true, '검사 산출물이 남아 있어도 다시 시작할 수 있다');
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 git add 한 파일에 공통 조상·구분·끝 마커가 남아 있으면 커밋하지 않는다', () => {
+  const { root, wt, cleanup } = setup();
+  try {
+    resolve(root, '--worktree', wt);
+    const head = sh(wt, 'git', 'rev-parse', 'HEAD');
+    settle(wt, 'export function fetchUser(id, opts) {\n||||||| base\n  return http.get(`/v2/users/${id}`, opts);\n=======\n}\n>>>>>>> origin/main\n');
+
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1);
+    assert.equal(json.committed, false);
+    assert.deepEqual(json.remaining.map((f) => [f.path, f.markers]), [['api.js', [2, 4, 6]]]);
+    assert.equal(sh(wt, 'git', 'rev-parse', 'HEAD'), head, '커밋하지 않았다');
+
+    write(wt, 'api.js', 'export function fetchUser(id, opts) {\n  return http.get(`/v2/users/${id}`, opts);\n}\n');
+    sh(wt, 'git', 'add', 'api.js');
+    const done = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(done.code, 0, JSON.stringify(done.json));
+    assert.equal(done.json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('git 사용자 정보가 없으면 resolve 는 merge 를 시작하지 않고 그 원인을 먼저 알린다', () => {
+  const { tmp, root, wt, cleanup } = setup();
+  try {
+    // 호스트 이름으로 주소를 짐작하지 않게 해 기계와 무관하게 사용자 정보가 없는 상태를 만든다.
+    write(tmp, 'gitconfig', '[user]\n\tuseConfigOnly = true\n');
+    const env = { ...process.env, HOME: tmp, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(tmp, 'gitconfig') };
+    for (const k of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) delete env[k];
+    const r = spawnSync('node', [SCRIPT, 'resolve', '--worktree', wt], { cwd: root, encoding: 'utf8', env });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /^ERROR: git 사용자 정보\(user\.name·user\.email\)가 없어/);
+    assert.ok(!existsSync(path.join(sh(wt, 'git', 'rev-parse', '--absolute-git-dir'), 'MERGE_HEAD')), 'merge 를 시작하지 않았다');
   } finally {
     cleanup();
   }
