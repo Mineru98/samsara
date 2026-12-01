@@ -1271,9 +1271,9 @@ function cmdClose(args) {
 
 function cmdUnblocked(args) {
   const raw = args.issue ?? args._[0];
-  if (!raw) fail('--issue <번호> 가 필요합니다.');
+  if (!raw) usageError('unblocked 에 --issue <번호> 가 필요하다');
   const number = parseIssueNumber(raw);
-  if (!number) fail(`이슈 번호가 아닙니다: ${raw}`);
+  if (!number) usageError(`이슈 번호가 아니다: ${raw}`);
   const result = unblockedSuccessors(createTracker(repoRoot()), number);
   console.log(JSON.stringify(result, null, 2));
   if (!result.ok) process.exit(2);
@@ -1283,10 +1283,7 @@ function cmdUnblocked(args) {
 
 function cmdDeps(args) {
   const roots = args._.map(parseIssueNumber);
-  if (!roots.length || roots.some((n) => !n)) {
-    console.error(`✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: ${args._.join(' ') || '(없음)'}\n\n${USAGE}`);
-    process.exit(2);
-  }
+  if (!roots.length || roots.some((n) => !n)) usageError(`deps <번호> [<번호>...] 가 필요하다. 받은 값: ${args._.join(' ') || '(없음)'}`);
   const graph = dependencyGraph(args.facts ? factsLookup(args.facts) : createTracker(repoRoot()), roots);
   const result = analyzeDependencies(graph, roots);
   console.log(JSON.stringify({ roots, ...result }, null, 2));

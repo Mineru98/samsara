@@ -36,8 +36,8 @@ test('--issue 가 이슈 번호가 아니면 저장소 밖에 만들거나 지�
       ['init', '--issue'],
     ]) {
       const r = spawnSync('node', [SCRIPT, ...args], { cwd: repo, env, encoding: 'utf8' });
-      assert.equal(r.status, 1, `${args.join(' ')}: ${r.stdout}${r.stderr}`);
-      assert.match(r.stderr, /INVALID_REQUEST/, args.join(' '));
+      assert.equal(r.status, 2, `${args.join(' ')}: ${r.stdout}${r.stderr}`);
+      assert.match(r.stderr, /^✗ INVALID_REQUEST: --issue (는 이슈 번호여야 한다: .+|에 이슈 번호가 필요하다)\n\n사용법:/, args.join(' '));
     }
     assert.ok(existsSync(victim));
     assert.equal(existsSync(path.join(tmp, 'w', 'outside')), false);

@@ -202,6 +202,7 @@ test('빠지거나 잘못된 필수 인자는 원인 한 줄·사용법·exit 2 
       ['close'], ['close', '--issue', 'abc'], ['close', '--issue', '5', '--integration', 'maybe'],
       ['preflight'], ['resolve'], ['cleanup'],
       ['resolver'], ['resolver', 'bogus'], ['resolver', 'run'],
+      ['unblocked'], ['unblocked', 'abc'], ['deps'], ['deps', 'abc'],
     ]) {
       const r = t.runCli(...args);
       assert.equal(r.code, 2, args.join(' '));

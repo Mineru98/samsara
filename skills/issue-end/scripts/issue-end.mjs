@@ -39,7 +39,7 @@ import {
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, fail, parseArgs, repoRoot, currentBranch, isLinkedWorktree, detectBase,
+  git, fail, parseArgs, parseIssueNumber, repoRoot, currentBranch, isLinkedWorktree, detectBase,
   evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock, issueWorkFiles,
   mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings,
 } from './issue-common.mjs';
@@ -818,6 +818,11 @@ if (!COMMANDS.includes(sub)) {
   process.exit(2);
 }
 const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
+if (sub !== 'status' && Object.hasOwn(args, 'issue') && !parseIssueNumber(args.issue)) {
+  const reason = args.issue === undefined ? '--issue 에 이슈 번호가 필요하다' : `--issue 는 이슈 번호여야 한다: ${args.issue}`;
+  console.error(`✗ INVALID_REQUEST: ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
 
 reportSettingsError(() => {
   switch (sub) {
