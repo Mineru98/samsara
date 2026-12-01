@@ -67,12 +67,12 @@ missing=()
 [ -n "$VERSION" ] || missing+=(--version)
 [ -n "$ORCH" ] || missing+=(--orch)
 [ -n "$WORKSPACE" ] || missing+=("--workspace(또는 HERDR_WORKSPACE_ID)")
-if [ ${#missing[@]} -gt 0 ]; then echo "필수 인자가 빠졌습니다: ${missing[*]}" >&2; usage; fi
+if [ ${#missing[@]} -gt 0 ]; then echo "필수 인자가 빠졌다: ${missing[*]}" >&2; usage; fi
 for v in "$INTERVAL" "$STALL_SEC" "$WAKE_COOLDOWN" "$SPAWN_AFTER" "$T" "$ROUNDS"; do
   [[ "$v" =~ ^[0-9]+$ ]] || { echo "숫자가 아닌 값: $v" >&2; usage; }
 done
 for v in "$INTERVAL" "$SPAWN_AFTER" "$T"; do
-  [ "$v" -ge 1 ] || { echo "--interval·--spawn-after·--timeout 은 1 이상이어야 합니다: $v" >&2; usage; }
+  [ "$v" -ge 1 ] || { echo "--interval·--spawn-after·--timeout 은 1 이상이어야 한다: $v" >&2; usage; }
 done
 INITIAL=()
 for n in ${ISSUES_RAW//,/ }; do
@@ -81,10 +81,10 @@ for n in ${ISSUES_RAW//,/ }; do
   INITIAL+=("$n")
 done
 for f in "$START" "$MERGE"; do
-  [ -f "$f" ] || { echo "0.4.0 조회 명령이 없습니다: $f (issue-start·issue-merge 스킬과 함께 설치해야 합니다)" >&2; exit 2; }
+  [ -f "$f" ] || { echo "0.4.0 조회 명령이 없다: $f (issue-start·issue-merge 스킬과 함께 설치해야 한다)" >&2; exit 2; }
 done
-cd "$REPO" 2>/dev/null || { echo "저장소 경로로 이동할 수 없습니다: $REPO" >&2; exit 2; }
-REPO_DIR=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "git 저장소가 아닙니다: $REPO" >&2; exit 2; }
+cd "$REPO" 2>/dev/null || { echo "저장소 경로로 이동할 수 없다: $REPO" >&2; exit 2; }
+REPO_DIR=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "git 저장소가 아니다: $REPO" >&2; exit 2; }
 cd "$REPO_DIR" || exit 2
 
 LABEL="version:$VERSION"
@@ -372,7 +372,7 @@ check_completion() {
     if [ "$done_streak" -ge 2 ]; then
       log "완료 검증: 오류 없는 조회 2회 연속 — $LABEL 이슈 전부 닫힘, 열린 PR 0, 워크트리 0, 릴리즈 $rel"
       echo "DONE $(date '+%F %T') $rel" > "$D/DONE"
-      herdr agent prompt "$ORCH" "[watchdog] 완료 검증: $LABEL 이슈 전부 닫힘, 열린 PR 0, 워크트리 0, 릴리즈 $rel. 최종 보고 후 종료해도 됩니다." >/dev/null 2>&1 || true
+      herdr agent prompt "$ORCH" "[watchdog] 완료 검증: $LABEL 이슈 전부 닫힘, 열린 PR 0, 워크트리 0, 릴리즈 $rel. 최종 보고 후 종료해도 된다." >/dev/null 2>&1 || true
       exit 0
     fi
   else
@@ -463,7 +463,7 @@ handle_stall() {
   if [ "$herdr_ok" != 1 ]; then log "herdr 조회 실패 — 깨우기·교체 보류 (사유: $reason)"; return 0; fi
 
   pr_count=$(grep -c . <<<"$prs")
-  msg="[watchdog] $reason. 미해결: ${open_issues:-없음} / 착수 가능: ${ready:-없음} / 열린 PR: $pr_count / 에이전트: $(tr '\n' ' ' <<<"$agents"). $STATE 를 읽고 GitHub 실제 상태 기준으로 막힌 tab 을 확인해 재시도·교체·재할당하세요. 정상 작업 중인 세션은 종료하지 마세요."
+  msg="[watchdog] $reason. 미해결: ${open_issues:-없음} / 착수 가능: ${ready:-없음} / 열린 PR: $pr_count / 에이전트: $(tr '\n' ' ' <<<"$agents"). $STATE 를 읽고 GitHub 실제 상태 기준으로 막힌 tab 을 확인해 재시도·교체·재할당한다. 정상 작업 중인 세션은 종료하지 않는다."
   if [ "$reason" != "오케스트레이터 없음" ] && [[ "$orch_status" =~ ^(idle|done)$ ]]; then
     if timeout 20 herdr agent prompt "$ORCH" "$msg" >/dev/null 2>&1; then
       log "깨움 $ORCH (사유: $reason)"; failed_wakes=0

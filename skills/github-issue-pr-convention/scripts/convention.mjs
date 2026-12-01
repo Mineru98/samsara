@@ -34,7 +34,7 @@ function run(command, args, cwd, { json = false } = {}) {
   try {
     return output ? JSON.parse(output) : null;
   } catch {
-    throw new Error(`${command} 출력이 JSON이 아닙니다`);
+    throw new Error(`${command} 출력이 JSON이 아니다`);
   }
 }
 
@@ -159,7 +159,7 @@ function replaceBlock(current, block) {
   const start = current.indexOf(START);
   const end = current.indexOf(END);
   if ((start === -1) !== (end === -1) || (start !== -1 && end < start)) {
-    throw new Error('기여 컨벤션 블록 마커가 한쪽만 있거나 순서가 잘못됐습니다');
+    throw new Error('기여 컨벤션 블록 마커가 한쪽만 있거나 순서가 잘못됐다');
   }
   if (start === -1) return current.trimEnd() ? `${current.trimEnd()}\n\n${block}\n` : `${block}\n`;
   const after = end + END.length;
@@ -192,13 +192,13 @@ function main() {
   try {
     metadata = ghJson(root, ['repo', 'view', '--json', 'nameWithOwner,isFork,parent,defaultBranchRef,url']);
   } catch (error) {
-    fail(`${error.message}. GitHub CLI 로그인과 저장소 접근 권한을 확인하세요`);
+    fail(`${error.message}. GitHub CLI 로그인과 저장소 접근 권한을 확인한다`);
   }
 
   const repo = metadata?.nameWithOwner;
   const isFork = Boolean(metadata?.isFork);
   const parent = metadata?.parent?.nameWithOwner || null;
-  if (!repo || (isFork && !parent)) fail('저장소 또는 fork 원본 정보를 판별하지 못했습니다');
+  if (!repo || (isFork && !parent)) fail('저장소 또는 fork 원본 정보를 판별하지 못했다');
   const targetRepo = isFork ? parent : repo;
   const base = (isFork ? metadata?.parent?.defaultBranchRef?.name : metadata?.defaultBranchRef?.name) || 'main';
 

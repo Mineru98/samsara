@@ -216,7 +216,7 @@ function cmdInit(args) {
 
 function checkReport(root, key) {
   const reportFile = path.join(evidenceDir(root, key), 'comment.md');
-  if (!existsSync(reportFile)) fail(`리포트가 없습니다: ${path.relative(root, reportFile)}`);
+  if (!existsSync(reportFile)) fail(`리포트가 없다: ${path.relative(root, reportFile)}`);
   const repo = gitHost.repoInfo(root);
   return {
     reportFile: path.relative(root, reportFile),
@@ -238,7 +238,7 @@ function cmdPrBodyCheck(args) {
   const root = repoRoot();
   const { key } = evidenceKey(args, currentBranch());
   const bodyFile = path.join(evidenceDir(root, key), 'pr-body.md');
-  if (!existsSync(bodyFile)) fail(`PR 본문이 없습니다: ${path.relative(root, bodyFile)}`);
+  if (!existsSync(bodyFile)) fail(`PR 본문이 없다: ${path.relative(root, bodyFile)}`);
   const { text, removed } = stripAttribution(readFileSync(bodyFile, 'utf8'));
   if (removed.length) writeFileSync(bodyFile, text);
   console.log(JSON.stringify({ bodyFile: path.relative(root, bodyFile), removed }, null, 2));
@@ -259,7 +259,7 @@ function cmdCommit(args) {
   if (!docs.ok) console.error(`! Confluence 게시 건너뜀: ${docs.warning}`);
   else if (!docs.skipped) console.log(`✓ Confluence 리포트 게시: ${docs.url}`);
   const files = listEvidence(root, key);
-  if (files.length === 0) fail(`증거 파일이 없습니다: ${evidenceRel(root, key)}`);
+  if (files.length === 0) fail(`증거 파일이 없다: ${evidenceRel(root, key)}`);
 
   ensureIgnoreBlock(root);
   const add = stageEvidence(root, key, files);
@@ -351,7 +351,7 @@ function cmdPureTree(args) {
     created: true,
     ref,
     base,
-    note: '캡처가 끝나면 `pure-tree --remove` 로 정리하세요. 이 경로는 .issue/** 로 무시됩니다.',
+    note: '캡처가 끝나면 `pure-tree --remove` 로 정리한다. 이 경로는 .issue/** 로 무시된다.',
   }, null, 2));
 }
 

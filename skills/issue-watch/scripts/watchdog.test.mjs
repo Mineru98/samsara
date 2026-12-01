@@ -128,7 +128,7 @@ test('필수 인자가 빠지면 한국어 사용법을 내고 exit 2', () => {
   try {
     const r = run(ctx, ['--repo', ctx.repo]);
     assert.equal(r.status, 2);
-    assert.match(r.stderr, /필수 인자가 빠졌습니다: --version --orch --workspace/);
+    assert.match(r.stderr, /필수 인자가 빠졌다: --version --orch --workspace/);
     assert.match(r.stderr, /사용법: watchdog\.sh/);
     assert.equal(run(ctx, [...base(ctx), '--interval', '3s']).status, 2);
     assert.equal(run(ctx, [...base(ctx), '--issues', '850,abc']).status, 2);

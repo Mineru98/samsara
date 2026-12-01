@@ -34,7 +34,7 @@ function jsonLines(args) {
       let item;
       try { item = JSON.parse(line); } catch { item = null; }
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
-        console.error(`✗ gh ${args.slice(0, 3).join(' ')} 응답이 예상한 객체 모양이 아닙니다: ${line.slice(0, 80)}`);
+        console.error(`✗ gh ${args.slice(0, 3).join(' ')} 응답이 예상한 객체 모양이 아니다: ${line.slice(0, 80)}`);
         process.exit(1);
       }
       return item;
@@ -65,7 +65,7 @@ function listReviews(repo) {
     '--jq', '.data.repository.pullRequests.nodes[] | {number, more: .reviews.pageInfo.hasNextPage, reviews: [.reviews.nodes[] | {id: .databaseId, url, body}]}',
   ]).flatMap((pr) => {
     if (!Number.isSafeInteger(pr.number) || pr.number <= 0 || !Array.isArray(pr.reviews)) {
-      console.error(`✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: ${JSON.stringify(pr).slice(0, 80)}`);
+      console.error(`✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없다: ${JSON.stringify(pr).slice(0, 80)}`);
       process.exit(1);
     }
     return (pr.more === true ? listJson(`repos/${repo}/pulls/${pr.number}/reviews?per_page=100`, REVIEW_FIELDS) : pr.reviews)
@@ -123,7 +123,7 @@ function collectTargets(repo) {
       const id = target.id && typeof target.id === 'object'
         ? JSON.stringify(target.id).slice(0, 80)
         : (target.id ?? '없음');
-      console.error(`! ${target.kind} 건너뜀: id(${id})가 올바르지 않아 수정할 경로를 만들 수 없습니다 ${target.url ?? ''}`.trimEnd());
+      console.error(`! ${target.kind} 건너뜀: id(${id})가 올바르지 않아 수정할 경로를 만들 수 없다 ${target.url ?? ''}`.trimEnd());
       return false;
     })
     .map((target) => {
