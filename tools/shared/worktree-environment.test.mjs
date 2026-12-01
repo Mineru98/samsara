@@ -66,6 +66,14 @@ const approve = (f, label = 'pre-start', opts) => {
   return env.approveHook(f.worktree, hook, opts);
 };
 
+/** 지금 규칙으로는 승인할 수 없는 예전 기록을 승인 파일에 직접 더한다. */
+const addLegacyCache = (f, relPath) => {
+  const approvals = env.readApprovals(f.main);
+  approvals.cache.push({ path: relPath, approvedAt: '2026-01-01T00:00:00.000Z' });
+  mkdirSync(path.dirname(env.approvalsPath(f.main)), { recursive: true });
+  writeFileSync(env.approvalsPath(f.main), JSON.stringify(approvals));
+};
+
 const alive = (pid) => {
   try {
     process.kill(pid, 0);
@@ -282,7 +290,7 @@ test('T49 cache 는 승인된 무시 경로만 복사하고 .issue·secret·밖�
   }
   env.approveCache(f.worktree, 'node_modules');
   env.approveCache(f.worktree, 'cache');
-  env.approveCache(f.worktree, 'README.md');
+  addLegacyCache(f, 'README.md');
 
   const record = await f.setup(OFF);
   const byPath = Object.fromEntries(record.cache.map((c) => [c.path, c]));
@@ -301,6 +309,44 @@ test('T49 cache 는 승인된 무시 경로만 복사하고 .issue·secret·밖�
   assert.equal(byPath.node_modules.linksSkipped, 1);
   assert.equal(readFileSync(path.join(f.worktree, 'cache', 'a'), 'utf8'), 'mine\n', '기존 파일을 덮어쓰지 않았다');
   assert.equal(readFileSync(path.join(f.worktree, 'node_modules', '.bin', 'pkg'), 'utf8'), 'module.exports = 1;\n');
+});
+
+test('#351 cache 승인은 주 체크아웃에 있고 git 이 무시하는 경로만 기록한다', (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.main, 'node_modules'));
+  writeFileSync(path.join(f.main, 'node_modules', 'a'), '1');
+  symlinkSync(f.dir, path.join(f.main, 'node_modules', 'link'));
+  for (const [bad, reason] of [['README.md', 'tracked-or-not-ignored'], ['does-not-exist', 'missing'], ['node_modules/none', 'missing'], ['node_modules/link', 'outside']]) {
+    assert.throws(() => env.approveCache(f.worktree, bad), new RegExp(`승인할 수 없다\\(${reason}\\)`), bad);
+  }
+  assert.deepEqual(env.readApprovals(f.worktree).cache, [], '거부한 경로는 기록하지 않는다');
+  assert.equal(env.approveCache(f.worktree, 'node_modules/').path, 'node_modules');
+  assert.deepEqual(env.readApprovals(f.main).cache.map((c) => c.path), ['node_modules'], '승인은 저장소 전체에 하나다');
+});
+
+test('#351 잘못 승인한 cache·hook 을 철회하면 다음 준비가 그 경로·명령을 쓰지 않는다', async (t) => {
+  const f = fixture(t, { hooks: 'pre-start = "true"\n' });
+  mkdirSync(path.join(f.main, 'node_modules'));
+  writeFileSync(path.join(f.main, 'node_modules', 'a'), '1');
+  env.approveCache(f.worktree, 'node_modules');
+  approve(f);
+  addLegacyCache(f, 'README.md');
+
+  const denied = await f.setup(OFF);
+  assert.equal(denied.errorCode, 'CACHE_DENIED');
+  env.teardownEnvironment({ worktree: f.worktree, issue: 7 });
+
+  assert.equal(env.revokeCache(f.main, 'README.md'), 1, '주 체크아웃에서 철회한다');
+  assert.equal(env.revokeCache(f.main, 'README.md'), 0, '다시 철회해도 오류가 아니다');
+  assert.equal(env.revokeHook(f.main, 'pre-start'), 1);
+  const left = env.readApprovals(f.main);
+  assert.deepEqual([left.hooks, left.cache.map((c) => c.path)], [[], ['node_modules']]);
+
+  const record = await f.setup(OFF);
+  assert.deepEqual([record.status, record.cache.map((c) => `${c.path}:${c.outcome}`)], ['completed', ['node_modules:copied']]);
+  env.teardownEnvironment({ worktree: f.worktree, issue: 7 });
+  const hooked = await f.setup(ON);
+  assert.equal(hooked.errorCode, 'HOOK_NOT_APPROVED', '철회한 hook 은 실행하지 않는다');
 });
 
 test('T49 워크트리 안 링크가 밖을 가리키면 cache 를 그 너머에 쓰지 않는다', async (t) => {
@@ -381,6 +427,7 @@ test('teardown 은 이 setup 이 복사한 cache 와 포트 기록만 되돌린�
   const f = fixture(t, { hooks: 'pre-start = "true"\n' });
   mkdirSync(path.join(f.main, 'node_modules'));
   writeFileSync(path.join(f.main, 'node_modules', 'a'), '1');
+  mkdirSync(path.join(f.main, 'cache'));
   mkdirSync(path.join(f.worktree, 'cache'));
   writeFileSync(path.join(f.worktree, 'cache', 'keep'), '1');
   env.approveCache(f.worktree, 'node_modules');

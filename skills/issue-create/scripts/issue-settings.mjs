@@ -141,6 +141,7 @@ const oneOf = (values, opts) => new Field('string', { values, ...opts });
  * fallback 은 어느 파일에도 값이 없을 때의 안전한 기본값이다.
  * policy.safe 는 보안·승인 정책 키의 안전한 쪽 값이다. override 는 이 값으로만 바꿀 수 있고,
  * 사용자·저장소 중 한 곳이라도 이 값이면 우선순위와 무관하게 이 값을 쓴다.
+ * policy.userOnly 면 안전하지 않은 값은 사용자 설정에서만 받는다. 저장소 설정은 커밋으로 들어오므로 그 키를 켜지 못한다.
  */
 export const SETTINGS_SCHEMA = {
   schemaVersion: new Field('integer'),
@@ -156,8 +157,8 @@ export const SETTINGS_SCHEMA = {
   git: {
     provider: oneOf(['native', 'worktrunk', 'auto'], { fallback: 'native' }),
     worktrunk: {
-      hooksEnabled: new Field('boolean', { fallback: false, policy: { safe: false } }),
-      autoSetup: new Field('boolean', { fallback: false, policy: { safe: false } }),
+      hooksEnabled: new Field('boolean', { fallback: false, policy: { safe: false, userOnly: true } }),
+      autoSetup: new Field('boolean', { fallback: false, policy: { safe: false, userOnly: true } }),
     },
     defaultBaseBranch: text,
     baseBranch: text,
@@ -261,6 +262,7 @@ function valueAt(settings, key) {
 /**
  * 설정 키 하나의 값을 우선순위대로 정한다: override → sources 순서(저장소, 사용자) → fallback.
  * sources 는 [{ source, file, settings }]. 정책 키는 policy.safe 가 어느 곳에든 있으면 그 값이다.
+ * policy.userOnly 키는 저장소(source: 'repo')의 안전하지 않은 값을 건너뛴다.
  * 기준 브랜치(git.baseBranch·git.defaultBaseBranch)는 detectBase 의 별도 순서를 따르므로 여기로 읽지 않는다.
  */
 export function resolveSettingValue(key, { override, sources = [] } = {}) {
@@ -278,11 +280,12 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
   const found = sources
     .map((s) => ({ source: s.source, file: s.file, value: valueAt(s.settings, key) }))
     .filter((s) => s.value != null);
+  const trusted = spec.policy?.userOnly ? found.filter((s) => s.source !== 'repo' || s.value === spec.policy.safe) : found;
   for (const s of found) {
     const problem = spec.problem(s.value);
     if (problem) throw new SettingsError('SETTINGS_INVALID', s.file, `${key}: ${problem}`);
   }
-  const chosen = (spec.policy && found.find((s) => s.value === spec.policy.safe)) || found[0];
+  const chosen = (spec.policy && trusted.find((s) => s.value === spec.policy.safe)) || trusted[0];
   return chosen ?? { value: spec.fallback, source: 'default' };
 }
 
