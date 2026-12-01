@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 220,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개 (ocr delegate preview: 변경 10개 모두 .md, unsupported_ext). 문서 사실 검토는 별도 읽기 전용 에이전트 2회(스킬 문서 대조 11건, 새 문서 사실 검토 18건)로 수행해 반영",
+  "base": "main",
+  "mergeBase": "a31c2c806b1d44ee6d0e6111320c648eb3bfe25d",
+  "reviewedSha": "c9a0f8180eb4e4174e3161c62dcda89da32d9cb8",
+  "findings": []
+}
