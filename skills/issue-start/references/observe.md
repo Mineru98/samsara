@@ -49,7 +49,7 @@ node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
 `agents` 는 작업 폴더가 이 저장소의 주 체크아웃이나 워크트리 안에 있는 agent 만 보여 준다. 이슈 번호는 저장소마다 따로라서 다른 저장소의 `issue-<N>` 은 이 저장소의 이슈에 붙은 것이 아니다.
 `role` 은 agent 이름에서 정한다. `issue-<N>` 은 `start`, `merge-<N>-<M>…` 은 `merge`, 나머지는 `other` 다.
 `issueIds` 는 이름의 번호와, agent 의 작업 폴더가 들어 있는 워크트리의 이슈 번호를 합친 것이다.
-`--for <agent-name>` 은 그 이름으로 새 agent 를 띄우면 겹치는 agent 만 남긴다. 같은 이름이거나, 같은 이슈에 같은 역할(`merge` 끼리, 그 밖끼리)로 붙은 agent 다.
+`--for <agent-name>` 은 그 이름으로 새 agent 를 띄우면 겹치는 agent 만 남긴다. 같은 이름이거나, 같은 이슈에 같은 역할(`merge` 끼리, 그 밖끼리)로 붙은 agent 다. herdr 의 agent 이름은 서버 전체에서 하나라 같은 이름은 다른 저장소의 agent 까지 본다. 이슈 대응은 이 저장소의 agent 만 본다.
 herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 겹치는 agent 가 있으면 아무것도 만들지 않고 exit 4 로 멈춘다.
 
 ## 복구 안내
