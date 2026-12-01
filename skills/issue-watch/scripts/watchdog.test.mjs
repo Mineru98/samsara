@@ -25,6 +25,8 @@ ${STUB_COMMON}case "$1 $2" in
     cat "$(pick agents.json)";;
   "agent prompt") failed agent-prompt && exit 1; printf '%s\\t%s\\n' "$3" "$4" >> "$F/prompts.log";;
   "tab create") failed tab-create && exit 1; echo '{"result":{"root_pane":{"pane_id":"p-new"}}}';;
+  "agent get") python3 -c 'import json,sys; t=sys.argv[2]; a=[x for x in json.load(open(sys.argv[1]))["result"]["agents"] if t in (x.get("name"), x.get("pane_id"))]
+print(json.dumps({"result":{"agent":a[0]}} if a else {"error":{"code":"agent_not_found","message":"agent target "+t+" not found"}})); sys.exit(0 if a else 1)' "$(pick agents.json)" "$3";;
   *) :;;
 esac
 `;

@@ -57,7 +57,7 @@ lock 만으로는 부족한 경우가 하나 있다. watchdog A 가 교체를 �
 
 herdr 이름은 살아 있는 agent 사이에서 하나다. 격리 세션(`herdr --session zz257probe`, 실측 뒤 삭제)에서 실측했다. 이미 쓰는 이름으로 rename 하거나 `agent start` 하면 `agent_name_taken`(exit 1)으로 거부되고, `--clear` 로 비우면 다른 pane 이 받는다. 기동 중인 세션의 rename 은 `agent_launch_pending` 으로 거부되고, 없는 이름 조회는 `agent_not_found`(exit 1)다(`.issue/257/evidence/after/herdr-name-probe.txt`). 깨우기가 `--spawn-after` 번 실패해 교체할 때 이전 세션이 이름을 쥐고 있으면 새 세션이 이름을 받지 못하고, 첫 프롬프트가 이전 세션으로 갔다(before 재현 S2). 교체 모드는 lock 안에서 이전 pane 을 다시 조회해 아직 idle·done 일 때만 이름을 비운다. 세션은 닫지 않는다.
 
-lock 과 관측 시각 비교는 `agent-launch` 를 거친 실행끼리만 막는다. 사람이 같은 이름으로 띄웠거나 교체하려던 세션이 다시 working 이 된 경우는 기록에 없다. 그래서 교체 모드는 tab 을 만들기 전에 lock 안에서 `herdr agent get <orch>` 를 다시 본다. 그 이름이 교체 대상 pane(아직 idle·done)이 아닌 살아 있는 세션에 있으면 아무것도 만들지 않고 끝낸다(`교체 취소`, exit 4). 이 조회가 `agent_not_found` 가 아닌 이유로 실패하면 없음으로 보지 않고 이번 회차는 만들지 않는다(`교체 보류`, exit 4). 새 세션의 이름 붙이기는 `agent_launch_pending` 이면 2초 간격으로 15번까지 기다린다. 그래도 못 붙이면(`agent_name_taken` 이면 다른 세션이 쓰는 중) 프롬프트를 보내지 않고 방금 만든 tab 을 닫는다. 배치를 오케스트레이터 둘이 진행하지 않게 하기 위해서다.
+lock 과 관측 시각 비교는 `agent-launch` 를 거친 실행끼리만 막는다. 사람이 같은 이름으로 띄웠거나 교체하려던 세션이 다시 working 이 된 경우는 기록에 없다. 그래서 교체 모드는 tab 을 만들기 전에 lock 안에서 `herdr agent get <orch>` 를 다시 본다. 그 이름이 교체 대상 pane(아직 idle·done)이 아닌 살아 있는 세션에 있으면 아무것도 만들지 않고 끝낸다(`교체 취소`, exit 4). 이 조회가 `agent_not_found` 가 아닌 이유로 실패하거나 exit 0 인데 agent JSON 으로 읽을 수 없으면 없음으로 보지 않고 이번 회차는 만들지 않는다(`교체 보류`, exit 4). 교체 함수의 herdr 호출(`tab create`, `pane run`, `agent get`, `agent rename`, `tab close`, `agent prompt`)은 모두 바깥 `timeout 20` 안에서 돌아, herdr 가 응답하지 않아도 회차와 agent lock 이 멈추지 않는다. 새 세션의 이름 붙이기는 `agent_launch_pending` 이면 2초 간격으로 15번까지 기다린다. 그래도 못 붙이면(`agent_name_taken` 이면 다른 세션이 쓰는 중) 프롬프트를 보내지 않고 방금 만든 tab 을 닫는다. 배치를 오케스트레이터 둘이 진행하지 않게 하기 위해서다.
 
 ## 조회 실패
 
@@ -70,7 +70,7 @@ lock 과 관측 시각 비교는 `agent-launch` 를 거친 실행끼리만 막�
 | `issue-merge deps` 실행·출력 | `선행 이슈 판정` | 착수 가능·선행 대기를 비운다 |
 | `issue-start queue` 실행·출력 | `merge 대기열` | 대기열을 비워 표시한다 |
 | scheduler 파일 손상 | `merge 대기열 파일` | 파일 이름과 오류 코드를 표시한다. DONE 을 쓰지 않는다 |
-| 교체 모드의 `herdr agent get <orch>` (lock 안 재확인) | 로그 `교체 보류 — … 다시 조회하지 못했다` | 이번 회차는 교체를 만들지 않는다. `agent_not_found` 만 없음으로 본다 |
+| 교체 모드의 `herdr agent get <orch>` (lock 안 재확인) | 로그 `교체 보류 — … 다시 조회하지 못했다` | 이번 회차는 교체를 만들지 않는다. `agent_not_found` 만 없음으로 보고, exit 0 이어도 읽을 수 없는 응답은 판정 불가다 |
 | herdr agent 목록 | `herdr 에이전트 목록` | 오케스트레이터를 없음으로 보지 않는다. 깨우기·교체를 보류한다 |
 
 `issue-start`·`issue-merge` 스킬이 없으면 watchdog 은 시작하지 않는다(exit 2). 0.4.0 판정을 대신할 예비 로직을 두지 않기 위해서다. 플러그인 설치는 이 조건을 늘 만족한다. 스킬 하나만 홈에 설치한 경우는 herdr-orch 의 `start-tab.sh` 가 이미 issue-start 를 요구하는 것과 같다.
@@ -81,7 +81,7 @@ lock 과 관측 시각 비교는 `agent-launch` 를 거친 실행끼리만 막�
 - `watch-tab.sh` 출력 `STARTED <tab> <pane>`, `EXISTS <tab>`.
 - `start-tab.sh` 출력 형식과 기존 exit. 새 상태는 `LAUNCH_IN_PROGRESS`, `LAUNCH_LOCK_FAILED`(둘 다 exit 4, tab 을 만들지 않음)다.
 - `status.txt` 의 기존 섹션과 줄. 새 줄은 `[merge 대기열]` 섹션, `판정 못 함:` 줄, 다른 workspace 오케스트레이터 표시다.
-- `watchdog.test.mjs` 8건, `watch-tab.test.mjs` 6건은 단언을 바꾸지 않고 통과한다.
+- `watchdog.test.mjs` 8건, `watch-tab.test.mjs` 6건은 단언을 바꾸지 않고 통과한다. `watchdog.test.mjs` 의 가짜 herdr 에는 실측한 `agent get` 응답(찾으면 `result.agent`, 없으면 `agent_not_found` exit 1)을 더했다. 이전 stub 은 이 명령에 빈 응답·exit 0 으로 답해 실제 herdr 와 달랐다.
 
 ## #219 점검 항목
 

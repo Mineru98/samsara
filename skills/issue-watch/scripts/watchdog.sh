@@ -399,12 +399,12 @@ spawn_replacement() {
 
 # 교체 모드 본체. agent lock 안에서 돈다. exit 0 띄움 · 3 tab 을 만들지 못함 · 4 이번 회차는 만들지 않음
 # lock 은 agent-launch 를 거친 실행끼리만 막는다. 사람이 띄웠거나 이전 세션이 돌아온 경우를 잡으려고 lock 안에서 이름을 다시 본다.
-# herdr 는 없는 이름에 agent_not_found 로 실패한다(실측). 그 밖의 실패는 조회 실패라 없음으로 보지 않는다.
+# herdr 는 없는 이름에 agent_not_found 로 실패한다(실측). 그 밖의 실패와 읽을 수 없는 응답은 조회 실패라 없음으로 보지 않는다.
 spawn_now() {
   local r t p prompt out rc live st named=""
   out=$(timeout 20 herdr agent get "$ORCH" 2>&1); rc=$?
   live=$(python3 -c 'import sys,json;a=json.load(sys.stdin)["result"]["agent"];print(a["pane_id"], a["agent_status"])' <<<"$out" 2>/dev/null)
-  if [ "$rc" != 0 ] && ! grep -q '"agent_not_found"' <<<"$out"; then
+  if { [ "$rc" != 0 ] && ! grep -q '"agent_not_found"' <<<"$out"; } || { [ "$rc" = 0 ] && [ -z "$live" ]; }; then
     log "교체 보류 — $ORCH 를 다시 조회하지 못했다(exit $rc). 이번 회차는 만들지 않는다"; return 4
   fi
   if [ -n "$live" ] && ! { [ "${live%% *}" = "${WATCHDOG_STALE_PANE:-}" ] && [[ "${live#* }" =~ ^(idle|done)$ ]]; }; then
@@ -415,13 +415,13 @@ spawn_now() {
   if [ -z "$p" ]; then log "교체 스폰 실패 — herdr tab 을 만들지 못함"; return 3; fi
   t=$(python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["tab"]["tab_id"])' <<<"$r" 2>/dev/null)
   prompt=${SPAWN_PROMPT:-"/samsara:herdr-orch 이전 오케스트레이터가 사라졌다. ${PLAN:+$PLAN 와 }$STATE 를 읽고 $LABEL 배치를 이어서 끝까지 진행하라(merge 를 마치면 릴리즈까지). 사용자에게 묻지 말고 진행한다."}
-  herdr pane run "$p" "$SPAWN_CMD" >/dev/null
+  timeout 20 herdr pane run "$p" "$SPAWN_CMD" >/dev/null
   timeout 60 herdr pane wait-output "$p" --match "❯" --source visible --timeout 55000 >/dev/null 2>&1
   # herdr 이름은 살아 있는 agent 사이에서 하나다. 깨우기에 답하지 않는 이전 세션이 이름을 쥐고 있으면 새 세션이 받지 못한다.
   # 지금도 idle·done 일 때만 이름을 비운다. 세션은 닫지 않는다.
   if [ -n "${WATCHDOG_STALE_PANE:-}" ]; then
     st=$(timeout 20 herdr agent get "$WATCHDOG_STALE_PANE" 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["agent"]["agent_status"])' 2>/dev/null)
-    if [[ "$st" =~ ^(idle|done)$ ]] && herdr agent rename "$WATCHDOG_STALE_PANE" --clear >/dev/null 2>&1; then
+    if [[ "$st" =~ ^(idle|done)$ ]] && timeout 20 herdr agent rename "$WATCHDOG_STALE_PANE" --clear >/dev/null 2>&1; then
       log "응답 없는 이전 $ORCH($WATCHDOG_STALE_PANE)의 이름을 비웠다 — 세션은 그대로 둔다"
     else
       log "이전 $ORCH($WATCHDOG_STALE_PANE) 상태 ${st:-확인 불가} — 이름을 그대로 둔다"
@@ -437,7 +437,7 @@ spawn_now() {
   if [ -z "$named" ]; then
     if grep -q '"agent_name_taken"' <<<"$out"; then log "교체 취소 — 새 세션($p)에 이름을 붙이지 못했다($ORCH 를 다른 세션이 쓰는 중). 만든 tab 을 닫는다"
     else st=$(grep -o '"code":"[a-z_]*"' <<<"$out" | head -1); log "교체 실패 — 새 세션($p)에 이름을 붙이지 못했다(${st:-응답 없음}). 만든 tab 을 닫는다"; fi
-    [ -z "$t" ] || herdr tab close "$t" >/dev/null 2>&1
+    [ -z "$t" ] || timeout 20 herdr tab close "$t" >/dev/null 2>&1
     return 4
   fi
   timeout 20 herdr agent prompt "$ORCH" "$prompt" >/dev/null 2>&1

@@ -33,6 +33,7 @@ if (cmd === 'agent list') { if (fs.existsSync(path.join(F, 'fail-agent-list'))) 
 const fail = (code) => { process.stdout.write(JSON.stringify({ error: { code, message: code } }) + '\\n'); process.exit(1); };
 if (cmd === 'agent get') {
   if (fs.existsSync(path.join(F, 'fail-agent-get'))) { process.stderr.write('connection refused\\n'); process.exit(1); }
+  if (fs.existsSync(path.join(F, 'garbled-agent-get'))) { process.stdout.write('warning: protocol mismatch\\n'); process.exit(0); }
   const g = locked((s) => find(s, a[2])); if (!g) fail('agent_not_found'); out({ agent: g });
 }
 if (cmd === 'agent rename') {
@@ -320,6 +321,13 @@ test('교체 모드의 lock 안 재확인에서 herdr 조회가 실패하면 없
   assert.match(ctx.log(), /교체 보류 — orch-1 를 다시 조회하지 못했다\(exit 1\)\. 이번 회차는 만들지 않는다/);
 
   rmSync(path.join(ctx.dir, 'fail-agent-get'));
+  writeFileSync(path.join(ctx.dir, 'garbled-agent-get'), '');
+  const garbled = spawnSync('bash', [SCRIPT, ...args(ctx)], { env: { ...ctx.env, WATCHDOG_SPAWN_REASON: '오케스트레이터 없음', WATCHDOG_STALE_PANE: '' }, encoding: 'utf8' });
+  assert.equal(garbled.status, 4, 'exit 0 이어도 읽을 수 없는 응답은 판정 불가다');
+  assert.equal(replacements(ctx), 0);
+  assert.match(ctx.log(), /교체 보류 — orch-1 를 다시 조회하지 못했다\(exit 0\)/);
+
+  rmSync(path.join(ctx.dir, 'garbled-agent-get'));
   const ok = spawnSync('bash', [SCRIPT, ...args(ctx)], { env: { ...ctx.env, WATCHDOG_SPAWN_REASON: '오케스트레이터 없음', WATCHDOG_STALE_PANE: '' }, encoding: 'utf8' });
   assert.equal(ok.status, 0, '대조군: agent_not_found 면 없음으로 보고 띄운다');
   assert.equal(replacements(ctx), 1);
