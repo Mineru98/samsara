@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1a5c9451f8f30d83ff7404a5d7127149d7ed954c",
+  "reviewedSha": "ecad357c65bcdd027d5011efbf1950fb6ba85da6",
+  "coverage": {
+    "total_files": 31,
+    "reviewed_files": 12,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared 원본의 사본. sh scripts/check-shared.sh 가 71개 사본 일치를 확인했고 원본(tools/shared/*)에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. node scripts/build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 265,
+      "end_line": 269,
+      "category": "bug",
+      "severity": "low",
+      "content": "checkJournalWritable 의 새 samsara 분기는 EROFS 도 isPermission 과 같은 JournalError('JOURNAL_PERMISSION_DENIED', '쓸 권한이 없다: …') 로 바꾸고 suggestedAction 을 주지 않는다. 그래서 journal/ 이 아직 없는 저장소의 .git/samsara 가 읽기 전용 파일 시스템이면 doctor 가 '쓸 권한이 없다' 와 기본 조치 '권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다' 를 낸다. 같은 커밋의 assertWritableDirs 는 '읽기 전용 파일 시스템이다' 와 '다시 마운트' 조치를 내므로 사유와 조치가 어긋나고, 읽기 전용 마운트에서 chmod 는 실패한다. accessSync 가 W_OK 에 EROFS 를 던지게 하는 preload 로 .git/samsara 만 있고 journal/ 이 없는 저장소에서 issue-start doctor --offline 을 실행해 확인했다(exit 0, 원문 노출은 없음). 같은 코드가 skills/issue-start·issue-merge 사본에도 있다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 198,
+      "end_line": 198,
+      "category": "bug",
+      "severity": "low",
+      "content": "이번 커밋이 lockPathError 에 EROFS → LOCK_UNSAFE_PATH reason 'read-only' 를 넣었는데 check-cli 의 UNWRITABLE_REASONS 는 ['permission','not-directory','dangling'] 그대로다. 그래서 ~/.issue 가 읽기 전용 파일 시스템이면 기록 결과가 이전의 'unwritable'('settings.json 에 쓸 수 없어 기록 못 함') 에서 'lock-error'('설정 lock(~/.issue) 을 잡지 못해 … (LOCK_UNSAFE_PATH)') 로 바뀐다. 이 파일의 주석이 말하는 '설정 폴더에 쓸 수 없는 것은 lock 문제가 아니라 기록 불가' 규칙과 어긋난다. EROFS preload 를 건 HOME 격리 환경에서 hooks/check-cli.mjs 를 실행해 확인했다. hook 은 멈추지 않고 원문도 나오지 않으므로 low 다. 'read-only' 를 UNWRITABLE_REASONS 에 넣으면 된다."
+    }
+  ]
+}

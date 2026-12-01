@@ -1,5 +1,5 @@
 #### ~/.issue 링크 루프
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
 [ok] node: node 24.22.1
 [ok] git: git version 2.43.0
 [ok] repository: $S/fx/s43b/repo/.git
@@ -19,7 +19,7 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
 결과: 조치가 필요한 문제 있음
 rc=0
 #### 저장소 lock 파일 symlink
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
 [ok] node: node 24.22.1
 [ok] git: git version 2.43.0
 [ok] repository: $S/fx/s43b/repo/.git
@@ -37,7 +37,7 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
 결과: 조치가 필요한 문제 있음
 rc=0
 #### 사용자 lock 폴더가 파일
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
 [ok] node: node 24.22.1
 [ok] git: git version 2.43.0
 [ok] repository: $S/fx/s43b/repo/.git
@@ -55,7 +55,7 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
 결과: 조치가 필요한 문제 있음
 rc=0
 #### .git/samsara 자기 루프
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
 [ok] node: node 24.22.1
 [ok] git: git version 2.43.0
 [ok] repository: $S/fx/s43b/repo/.git
@@ -69,12 +69,12 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
 
 ✗ LOCK_UNSAFE_PATH  검사하지 못한 lock 폴더: $S/fx/s43b/repo/.git/samsara (lock 경로가 링크 루프다) — 진행 중인 작업도 중단된 것으로 보일 수 있다
     조치: 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
-✗ JOURNAL_UNSAFE_PATH  Journal 폴더를 읽지 못했다: 디렉터리가 아니거나 symlink 다: $S/fx/s43b/repo/.git/samsara
+✗ JOURNAL_UNSAFE_PATH  Journal 폴더를 쓰거나 읽을 수 없다: 디렉터리가 아니거나 symlink 다: $S/fx/s43b/repo/.git/samsara
     조치: samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다. 그때까지 Journal 을 쓰는 명령은 멈춘다
 
 결과: 조치가 필요한 문제 있음
 rc=0
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline --json
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline --json
 {
   "schema": "samsara-observe/v1",
   "command": "doctor",
@@ -149,7 +149,7 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
     {
       "severity": "error",
       "code": "JOURNAL_UNSAFE_PATH",
-      "message": "Journal 폴더를 읽지 못했다: 디렉터리가 아니거나 symlink 다: $S/fx/s43b/repo/.git/samsara",
+      "message": "Journal 폴더를 쓰거나 읽을 수 없다: 디렉터리가 아니거나 symlink 다: $S/fx/s43b/repo/.git/samsara",
       "operationId": null,
       "observedState": null,
       "expectedState": null,
@@ -161,12 +161,12 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
 }
 rc=0
 #### .git/samsara 자기 루프: worktree·merge 계열
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs worktree 129 --slug x --no-status
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs worktree 129 --slug x --no-status
   브랜치 : fix/129-x (신규, origin/main 기준)
   워크트리: $S/fx/s43b/repo-issue-129
 ✗ LOCK_UNSAFE_PATH: issue 129 ($S/fx/s43b/repo/.git/samsara): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
 rc=1
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-merge/scripts/issue-merge.mjs close --issue 129 --no-status --integration passed
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-merge/scripts/issue-merge.mjs close --issue 129 --no-status --integration passed
 {
   "held": true,
   "holdCode": "CLOSE_APPROVAL_REQUIRED",
@@ -181,7 +181,7 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
   ]
 }
 rc=3
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-merge/scripts/issue-merge.mjs cleanup --worktree /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/fx/s43b/repo --dry-run
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-merge/scripts/issue-merge.mjs cleanup --worktree /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/fx/s43b/repo --dry-run
 {
   "dryRun": true,
   "provider": "native",
@@ -192,8 +192,8 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
   "prState": null,
   "dirty": [],
   "workFiles": [],
-  "headSha": "e01c9605a055fd72eb02594b6c206d6faae1405b",
-  "remoteHead": "e01c9605a055fd72eb02594b6c206d6faae1405b",
+  "headSha": "74865d633d9c018cff643ade2158d78267a0930e",
+  "remoteHead": "74865d633d9c018cff643ade2158d78267a0930e",
   "autoProceed": true,
   "auto": false,
   "askReasons": [
@@ -212,13 +212,13 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
   ]
 }
 rc=0
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-version/scripts/issue-version.mjs bump --dry-run
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-version/scripts/issue-version.mjs bump --dry-run
 rc=0
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs agent-launch issue-1 -- true
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs agent-launch issue-1 -- true
 AGENT_LAUNCH=error code=LOCK_UNSAFE_PATH LOCK_UNSAFE_PATH: agent issue-1 ($S/fx/s43b/repo/.git/samsara): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
 rc=76
 #### .git/samsara/journal 가 존재하지 않는 대상을 가리키는 dangling
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
 [ok] node: node 24.22.1
 [ok] git: git version 2.43.0
 [ok] repository: $S/fx/s43b/repo/.git
@@ -230,12 +230,12 @@ $ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652
 [ok] agents: herdr agent 0개
 [skipped] tracker: --offline
 
-✗ JOURNAL_UNSAFE_PATH  Journal 폴더를 읽지 못했다: 디렉터리가 아니거나 symlink 다: $S/fx/s43b/repo/.git/samsara/journal
+✗ JOURNAL_UNSAFE_PATH  Journal 폴더를 쓰거나 읽을 수 없다: 디렉터리가 아니거나 symlink 다: $S/fx/s43b/repo/.git/samsara/journal
     조치: samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다. 그때까지 Journal 을 쓰는 명령은 멈춘다
 
 결과: 조치가 필요한 문제 있음
 rc=0
-$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.LAcPaNG4F4/S/repo/skills/issue-start/scripts/issue-start.mjs operations
+$ node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/112795e7-b04b-4652-ae09-ee4e97b25e76/scratchpad/h/tmp.BukdEz3Ar6/S/repo/skills/issue-start/scripts/issue-start.mjs operations
 ✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다: $S/fx/s43b/repo/.git/samsara/journal — samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다
 rc=1
-### exit=0 sha=de780c9
+### exit=0 sha=ae32c68

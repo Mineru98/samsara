@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1a5c9451f8f30d83ff7404a5d7127149d7ed954c",
+  "reviewedSha": "33f23b56fa9bf15658fc38eadaf6e64c2065e303",
+  "coverage": {
+    "total_files": 31,
+    "reviewed_files": 12,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일이다(node scripts/build-phase-capability-bundle.mjs --check: 3 copies match). 수동 검토 대상 아님"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일이다(node scripts/build-phase-capability-bundle.mjs --check: 3 copies match). 수동 검토 대상 아님"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 파일이다(node scripts/build-phase-capability-bundle.mjs --check: 3 copies match). 수동 검토 대상 아님"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/ 원본과 같은 사본이다(sh scripts/check-shared.sh: 19 sources, 71 copies match). 원본 tools/shared/ 파일에서 검토했다"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 245,
+      "end_line": 260,
+      "category": "bug",
+      "severity": "low",
+      "content": "새 checkJournalWritable 은 assertWritableDirs 의 accessSync 오류 중 EACCES/EPERM 만 JournalError 로 바꾸고 나머지는 그대로 던진다. Journal 폴더가 읽기 전용 파일시스템(ro bind mount·squashfs 등)에 있으면 access(W_OK) 가 EROFS 를 내고(이 머신의 /snap/* 에서 실제로 EROFS 확인), doctor 의 catch 는 JournalError 가 아니면 다시 던지므로 `issue-start doctor --offline` 이 exit 1 과 `✗ EROFS: read-only file system, access '<repo>/.git/samsara/journal'` 라는 Node 원문 한 줄로 끝난다(accessSync 를 EROFS 로 바꾼 --import 재현). 이 커밋 전에는 doctor 가 Journal 쓰기를 보지 않아 exit 0 이었다. 읽기 전용 저장소라는 드문 환경이지만 'doctor 는 exit 0 + [error] 진단' 계약을 깨는 회귀다. EROFS 도 JOURNAL_PERMISSION_DENIED(또는 별도 코드)로 바꾸는 편이 맞다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 471,
+      "end_line": 478,
+      "category": "bug",
+      "severity": "low",
+      "content": "doctor 의 checkWritable 경로(assertUsable)도 accessSync 실패를 lockPathError 로 넘기는데 lockPathError 는 ELOOP·ENOTDIR·EEXIST·EACCES·EPERM 만 LOCK_UNSAFE_PATH 로 바꾸고 EROFS 는 원래 오류를 돌려준다. inspectLocks 는 LOCK_UNSAFE_PATH 가 아니면 다시 던지므로 .git 이 읽기 전용 파일시스템이면 doctor --offline 이 `✗ EROFS: read-only file system, access '<repo>/.git'` 로 exit 1 한다. 같은 조건에서 main(1a5c945) 의 doctor 는 exit 0 '발견된 문제가 없다' 였다(git archive 한 기준 사본과 EROFS 를 흉내 낸 --import 로 비교 확인). lockPathError 에 EROFS 를 'permission' 계열 사유로 더하면 된다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 257,
+      "end_line": 260,
+      "category": "bug",
+      "severity": "low",
+      "content": "checkJournalWritable 은 journal/ 이 있을 때만 검사한다. samsara/ 는 있지만 쓰기 권한이 없고(예: chmod 500, locks/ 는 rwx) journal/ 이 아직 없으면 doctor 는 '[ok] journal' 과 '조치가 필요한 문제 없음' 을 내지만, beginOperation 의 ensureDir 는 journal/ 을 만들지 못해 `JOURNAL_PERMISSION_DENIED: 쓸 권한이 없다: <repo>/.git/samsara` 로 멈춘다(직접 재현). 리뷰 5의 2번 지적(doctor 가 쓰기 불가를 ok 로 낸다)이 이 경우에는 아직 남아 있다. journal/ 이 없으면 만들어질 자리의 상위(samsara/, 없으면 git common dir)에 W|X 를 보는 식으로 lock 쪽 existingAncestor 와 맞추는 것이 좋다."
+    }
+  ]
+}

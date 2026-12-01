@@ -1,4 +1,4 @@
-sha=a405ddf
+sha=ae32c68
 ######## nonwritable-locks
 $ doctor --offline
 [error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)

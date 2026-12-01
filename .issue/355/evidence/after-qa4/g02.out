@@ -1,4 +1,4 @@
-HEAD de780c98be482f6d1ffd22e3eeb1b404cae2357b
+HEAD ae32c68d7df668d1282c1a8cec2c3ccf5df78f65
 ##### G02 링크 루프
 --- $ node $R/skills/issue-start/scripts/issue-start.mjs operations
 rc=1
