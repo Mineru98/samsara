@@ -892,18 +892,48 @@ test('#355 손상 scheduler 파일은 schedule·mark 와 queue·doctor·overview
   }
 });
 
-test('#355 손상 사유는 없는 필드를 undefined 대신 "없다" 와 허용값·필요한 모양으로 알린다', async () => {
+test('#355 손상 사유는 없는 필드를 undefined 대신 "없음" 과 허용값·필요한 모양으로 알린다', async () => {
   const { entryProblem, SCHEDULER_STATUSES } = await import('./issue-scheduler-store.mjs');
   const base = { prNumber: 5, issueId: 1, status: 'waiting', retryCount: 0, history: [], settledOperations: [] };
   assert.equal(entryProblem('5', base), null);
   const { status: _s, ...noStatus } = base;
-  assert.equal(entryProblem('5', noStatus), `status 가 없다 (가능: ${SCHEDULER_STATUSES.join('|')})`);
+  assert.equal(entryProblem('5', noStatus), `status 없음 (가능: ${SCHEDULER_STATUSES.join('|')})`);
   assert.equal(entryProblem('5', { ...base, status: 'bogus' }), `status "bogus" 는 허용되지 않는다 (가능: ${SCHEDULER_STATUSES.join('|')})`);
   const { prNumber: _p, ...noPr } = base;
-  assert.equal(entryProblem('5', noPr), 'prNumber 가 없다 (필요: 양의 정수)');
-  assert.equal(entryProblem('5', { ...base, issueId: null }), 'issueId 값이 맞지 않는다 (받은 값: null, 필요: 양의 정수)');
+  assert.equal(entryProblem('5', noPr), 'prNumber 없음 (필요: 양의 정수)');
+  assert.equal(entryProblem('5', { ...base, issueId: 0 }), 'issueId 값이 맞지 않는다 (받은 값: 0, 필요: 양의 정수)');
   assert.equal(entryProblem('5', { ...base, prNumber: 9 }), 'prNumber 9 가 항목 키 "5" 와 다르다');
   assert.equal(entryProblem('5', { ...base, history: 'x'.repeat(100) }), `history 값이 맞지 않는다 (받은 값: "${'x'.repeat(36)}..., 필요: 배열)`);
+});
+
+test('#355 값이 없을(undefined·null) 때 scheduler 사유 문구는 undefined·null 대신 "없음" 을 쓴다', async (t) => {
+  const { entryProblem, storeProblem } = await import('./issue-scheduler-store.mjs');
+  const where = { fileName: 'x.json', repositoryId: 'r' };
+  const reasons = [
+    ...[{}, null, [], { schemaVersion: null }, { schemaVersion: undefined }].map((store) => storeProblem(store, where).detail),
+    storeProblem({ schemaVersion: 2 }, where).detail,
+  ];
+  const base = { prNumber: 5, issueId: 1, status: 'waiting', retryCount: 0, history: [], settledOperations: [] };
+  for (const field of ['status', 'prNumber', 'issueId', 'retryCount', 'history', 'settledOperations']) {
+    for (const absent of [undefined, null]) reasons.push(entryProblem('5', { ...base, [field]: absent }));
+  }
+  for (const reason of reasons) assert.doesNotMatch(reason, /undefined|null/, reason);
+  assert.deepEqual(reasons.slice(0, 6), [...Array(5).fill('schemaVersion 없음 (지원: 1)'), 'schemaVersion 2 는 지원하지 않는다 (지원: 1)']);
+  assert.ok(reasons.slice(6).every((reason) => / 없음 \((가능|필요): /.test(reason)), reasons.slice(6).join('\n'));
+
+  const w = readyWorld();
+  t.after(w.cleanup);
+  const first = w.schedule(['--owned', '1']).json;
+  const store = JSON.parse(readFileSync(first.store, 'utf8'));
+  delete store.schemaVersion;
+  writeFileSync(first.store, JSON.stringify(store));
+  for (const r of [w.schedule(['--owned', '1']), w.exec(['schedule', 'mark', '--base', 'main', '--pr', Object.keys(store.entries)[0], '--status', 'resolving'])]) {
+    assert.equal(r.code, 2, r.stderr);
+    assert.match(r.stderr, /SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion 없음 \(지원: 1\): /);
+    assert.doesNotMatch(r.stderr, /undefined/);
+  }
+  const queue = spawnSync('node', [OBSERVE, 'queue', '--json'], { cwd: w.repo, encoding: 'utf8', env: w.env() });
+  assert.deepEqual(JSON.parse(queue.stdout).unreadable.map((u) => u.error), ['SCHEDULER_UNSUPPORTED_SCHEMA']);
 });
 
 test('#355 공유 판정의 SCHEDULER_STATUSES 는 scheduler 전이표의 상태와 같다', async () => {

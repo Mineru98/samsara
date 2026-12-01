@@ -17,10 +17,18 @@ export function storeFileName(base) {
   return `${createHash('sha256').update(base).digest('hex').slice(0, 16)}.json`;
 }
 
+/** 사유에 싣는 받은 값. 길면 줄인다. 값이 없을(null·undefined) 때는 부르지 않고 "없음" 으로 쓴다. */
+function shown(value) {
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length > 40 ? `${text.slice(0, 37)}...` : text;
+}
+
 /** 파일 전체를 쓸 수 없으면 { code, detail }, 쓸 수 있으면 null. fileName 은 실제 파일 이름이다. */
 export function storeProblem(store, { fileName, repositoryId }) {
   if (store?.schemaVersion !== SCHEMA_VERSION) {
-    return { code: 'SCHEDULER_UNSUPPORTED_SCHEMA', detail: `schemaVersion ${JSON.stringify(store?.schemaVersion)}` };
+    const version = store?.schemaVersion;
+    return { code: 'SCHEDULER_UNSUPPORTED_SCHEMA',
+      detail: version == null ? `schemaVersion 없음 (지원: ${SCHEMA_VERSION})` : `schemaVersion ${shown(version)} 는 지원하지 않는다 (지원: ${SCHEMA_VERSION})` };
   }
   if (!isRecord(store.entries)) return { code: 'SCHEDULER_CORRUPT', detail: 'entries 가 객체가 아니다' };
   if (typeof store.baseBranch !== 'string' || storeFileName(store.baseBranch) !== fileName || store.repositoryId !== repositoryId) {
@@ -48,12 +56,6 @@ const ENTRY_FIELDS = [
   ['observedAt', observedTime, '비었거나 지나간 ISO 시각'],
 ];
 
-/** 사유에 싣는 받은 값. 길면 줄인다. */
-function shown(value) {
-  const text = JSON.stringify(value) ?? String(value);
-  return text.length > 40 ? `${text.slice(0, 37)}...` : text;
-}
-
 /**
  * 항목 하나를 쓸 수 없으면 사유, 쓸 수 있으면 null. 사유가 있는 항목이 하나라도 있으면 파일은 SCHEDULER_CORRUPT 다.
  * key 는 entries 의 키다. schedule 은 키(PR 번호)로 항목을 찾는다.
@@ -62,11 +64,11 @@ export function entryProblem(key, entry) {
   if (!isRecord(entry)) return '값이 객체가 아니다';
   if (!SCHEDULER_STATUSES.includes(entry.status)) {
     const allowed = `(가능: ${SCHEDULER_STATUSES.join('|')})`;
-    return entry.status === undefined ? `status 가 없다 ${allowed}` : `status ${shown(entry.status)} 는 허용되지 않는다 ${allowed}`;
+    return entry.status == null ? `status 없음 ${allowed}` : `status ${shown(entry.status)} 는 허용되지 않는다 ${allowed}`;
   }
   for (const [field, ok, expected] of ENTRY_FIELDS) {
     if (ok(entry[field])) continue;
-    return entry[field] === undefined ? `${field} 가 없다 (필요: ${expected})` : `${field} 값이 맞지 않는다 (받은 값: ${shown(entry[field])}, 필요: ${expected})`;
+    return entry[field] == null ? `${field} 없음 (필요: ${expected})` : `${field} 값이 맞지 않는다 (받은 값: ${shown(entry[field])}, 필요: ${expected})`;
   }
   if (String(entry.prNumber) !== key) return `prNumber ${entry.prNumber} 가 항목 키 ${shown(key)} 와 다르다`;
   return null;
