@@ -829,7 +829,7 @@ const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔습니다. verify
 
 function cmdMerge(args) {
   if (!args.pr) fail('--pr <번호> 가 필요합니다.');
-  if (!/^[1-9]\d{0,9}$/.test(args.pr)) fail(`PR 번호가 아닙니다: ${args.pr}`);
+  const prNumber = args.pr.match(/^#?([1-9]\d{0,9})$/)?.[1] ?? fail(`PR 번호가 아닙니다: ${args.pr}`);
   // 검사·승인한 head 로만 merge 한다. 그 사이 push 된 커밋이 승인 없이 들어가지 않게 한다.
   if (!args.head || typeof args.head !== 'string') fail('--head <검사한 head sha> 가 필요합니다.');
   const root = repoRoot();
@@ -839,7 +839,7 @@ function cmdMerge(args) {
   }
 
   // 증거 URL 이 브랜치에 의존할 수 있으므로 --delete-branch 를 붙이지 않는다.
-  const pr = prDetails(root, args.pr);
+  const pr = prDetails(root, prNumber);
   const issue = inferIssue(pr.headRefName);
   if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
   const observed = {
@@ -856,7 +856,7 @@ function cmdMerge(args) {
 
   const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
   if (pr.headRefOid && pr.headRefOid !== args.head) {
-    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
+    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
       ...heads, holdCode: 'STALE_HEAD', ...headHistory(root, pr.headRefName, args.head, pr.headRefOid, pr.baseRefOid),
     });
   }
@@ -866,7 +866,7 @@ function cmdMerge(args) {
     fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
   }
 
-  const number = Number(args.pr);
+  const number = Number(prNumber);
   let governance;
 
   const approval = findApproval(root, 'pr-merge', (t) => {
@@ -909,7 +909,7 @@ function cmdMerge(args) {
     plan.verifiedBase = current.baseRefOid;
     return null;
   }, (op) => {
-    const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(args.pr, method, { matchHead: args.head });
+    const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(prNumber, method, { matchHead: args.head });
     const seen = observeMerge(root, number, r.ok && !plan.reconcile ? 2 : 0);
     // gh 는 터미널이 아니면 queue 안내를 찍지 않고, queue 저장소에서는 실패 전에도 queue 경고를 찍는다.
     // 그래서 gh 가 성공했을 때만 보고, PR 을 직접 조회한 값이 있으면 그것을 따른다.
@@ -931,7 +931,7 @@ function cmdMerge(args) {
   });
 
   if (outcome.headChanged) {
-    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
+    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
       ...heads, currentHead: outcome.headChanged, holdCode: 'STALE_HEAD',
       ...headHistory(root, pr.headRefName, args.head, outcome.headChanged, pr.baseRefOid),
     });
@@ -947,7 +947,7 @@ function cmdMerge(args) {
     return;
   }
   if (queued) hold('MERGE_QUEUED', { merged: false, ...common, mergeObserved: false, prState: seen.pr?.state ?? null, governance });
-  if (!r.ok && ['open', 'closed'].includes(seen.kind)) reportMergeFailure(args.pr, method, r.err || r.out, heads);
+  if (!r.ok && ['open', 'closed'].includes(seen.kind)) reportMergeFailure(prNumber, method, r.err || r.out, heads);
   console.log(JSON.stringify({
     merged: false, ...common, mergeObserved: false, recoveryRequired: true, cause: 'not-observed',
     prState: seen.pr?.state ?? null, mergeCommit: seen.pr?.mergeCommit?.oid ?? null, reason: redact(r.err || r.out || null),
