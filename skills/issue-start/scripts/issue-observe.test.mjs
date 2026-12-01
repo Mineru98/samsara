@@ -261,6 +261,26 @@ test('~/.issue 가 링크 루프면 operations·locks 는 LOCK_UNSAFE_PATH 한 �
     assert.match(doctor.out, /^✗ SETTINGS_SYMLINK_LOOP  /m);
   });
 
+test('~/.issue 만 링크 루프여도 doctor 는 저장소 lock 을 계속 읽어 진행 중인 작업을 RECOVERY_REQUIRED 로 보고하지 않는다',
+  { skip: process.platform === 'win32' }, async (t) => {
+    const f = fixture(t);
+    f.interruptWorktree();
+    const lockDir = path.join(f.common, 'samsara', 'locks');
+    for (const name of readdirSync(lockDir)) rmSync(path.join(lockDir, name));
+    await holdIssueLock(t, f, 129);
+    const [op] = f.json(['operations']).operations;
+
+    const dotIssue = path.join(f.env.HOME, '.issue');
+    rmSync(dotIssue, { recursive: true });
+    symlinkSync(dotIssue, dotIssue);
+    const doctor = f.json(['doctor', '--offline']);
+    assert.equal(doctor.findings.find((x) => x.operationId === op.operationId).code, 'OPERATION_RUNNING');
+    assert.equal(doctor.findings.some((x) => x.code === 'RECOVERY_REQUIRED'), false);
+    assert.ok(doctor.findings.some((x) => x.code === 'LOCK_HELD' && x.message.includes('issue-129.lock')));
+    assert.deepEqual(doctor.findings.filter((x) => x.code === 'LOCK_UNSAFE_PATH').map((x) => x.observedState),
+      [{ scope: 'global-user-settings', path: path.join(dotIssue, 'locks') }]);
+  });
+
 test('agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다', (t) => {
   const f = fixture(t);
   const secret = 'fake-observe-test-value';

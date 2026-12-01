@@ -218,8 +218,9 @@ export function withLocks(keys, fn, opts = {}) {
  * 남은 lock 파일과 그 소유자 상태. 잡거나 회수하거나 지우지 않는다(#217 doctor).
  * kind: lock(`*.lock`) | claim(`*.lock.reclaim-<token>`, 회수 중) | pending(`*.lock.<token>.tmp`, 대기자의 소유자 기록)
  * reclaimable 은 다음 획득이 회수하는 상태(dead·reused-pid)다. unknown 은 자동으로 회수되지 않는다.
+ * onUnsafe 를 주면 lock 폴더가 안전하지 않은 범위는 그 LockError 를 넘기고 건너뛰어 나머지 범위를 계속 읽는다.
  */
-export function inspectLocks({ cwd, home } = {}) {
+export function inspectLocks({ cwd, home, onUnsafe } = {}) {
   const found = [];
   for (const scope of ['global-user-settings', 'repository']) {
     const key = resolveKey({ scope }, { cwd, home });
@@ -231,6 +232,10 @@ export function inspectLocks({ cwd, home } = {}) {
       names = fs.readdirSync(dir).sort();
     } catch (error) {
       if (error.code === 'ENOENT') continue;
+      if (onUnsafe && error.code === 'LOCK_UNSAFE_PATH') {
+        onUnsafe(error);
+        continue;
+      }
       throw error;
     }
     for (const name of names) {
