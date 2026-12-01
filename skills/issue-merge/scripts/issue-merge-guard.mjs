@@ -275,7 +275,7 @@ function readChecks(root, pr) {
 function preflightAgainst(root, pr) {
   const have = (sha) => git(['cat-file', '-e', `${sha}^{commit}`], { cwd: root }).code === 0;
   if (!have(pr.baseRefOid) || !have(pr.headRefOid)) {
-    git(['fetch', '--quiet', 'origin', pr.baseRefName, pr.headRefName], { cwd: root });
+    withLocks([{ scope: 'git-admin' }], () => git(['fetch', '--quiet', 'origin', pr.baseRefName, pr.headRefName], { cwd: root }), { cwd: root, operation: 'issue-merge guard' });
   }
   if (!have(pr.baseRefOid) || !have(pr.headRefOid)) return null;
   const r = git(['merge-tree', '--write-tree', '--no-messages', pr.baseRefOid, pr.headRefOid], { cwd: root });
@@ -306,7 +306,7 @@ const REVIEW_HOLD = { stale: 'REVIEW_STALE', missing: 'REVIEW_MISSING', unknown:
 export function reviewGate(root, live, issue) {
   const head = live.headRefOid;
   if (git(['cat-file', '-e', `${head}^{commit}`], { cwd: root }).code !== 0) {
-    git(['fetch', '--quiet', 'origin', live.headRefName], { cwd: root });
+    withLocks([{ scope: 'git-admin' }], () => git(['fetch', '--quiet', 'origin', live.headRefName], { cwd: root }), { cwd: root, operation: 'issue-merge guard' });
   }
   if (git(['cat-file', '-e', `${head}^{commit}`], { cwd: root }).code !== 0) {
     return { holdCode: REVIEW_HOLD.unknown, review: { state: 'unknown', reason: 'head-unavailable' } };
