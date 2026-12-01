@@ -500,3 +500,13 @@ test('#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고,
     else assert.deepEqual(json(s.file).platform, json(nodeSide.file).platform);
   }
 });
+
+test('#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
+  const s = sandbox(t);
+  const locks = path.join(s.home, '.issue', 'locks');
+  fs.symlinkSync(locks, locks);
+  const r = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), 'config', 'set', 'terminals', 'ghostty'], { env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^✗ LOCK_UNSAFE_PATH: global-user-settings .* — lock 폴더가 symlink·링크 루프/);
+  assert.doesNotMatch(r.stderr, /\n\s+at /);
+});

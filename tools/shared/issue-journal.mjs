@@ -137,7 +137,8 @@ export function readOperation(cwd, operationId) {
 /** 시작 순으로 돌려준다. 읽지 못한 파일은 { file, error } 로 남겨 손상을 숨기지 않는다. */
 export function listOperations(cwd) {
   const dir = journalDir(cwd);
-  if (!fs.existsSync(dir)) return [];
+  // existsSync 는 symlink 를 따라가 dangling symlink 를 "없음"으로 본다. symlink 면 assertSafeDirs 가 멈춘다.
+  if (!fs.existsSync(dir) && !isSymlink(dir) && !isSymlink(path.dirname(dir))) return [];
   assertSafeDirs(dir);
   return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => {
     try {
@@ -209,6 +210,15 @@ function ensureDir(gitCommonDir) {
   assertSafeDirs(dir);
   if ((fs.statSync(dir).mode & 0o077) !== 0) fs.chmodSync(dir, 0o700);
   return dir;
+}
+
+function isSymlink(file) {
+  try {
+    return fs.lstatSync(file).isSymbolicLink();
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    throw error;
+  }
 }
 
 /** `samsara/`, `journal/` 이 symlink 거나 다른 사용자 소유면 다른 곳에 쓰게 될 수 있으므로 멈춘다. */

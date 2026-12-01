@@ -362,7 +362,7 @@ test('각 명령의 --json 출력이 references/observe.md 의 구조와 같다'
   ] } }));
   f.writeSchedule('main', { 5: {
     prNumber: 5, issueId: 129, branch: 'fix/129-herdr-tab', status: 'waiting', claimed: false, verdict: 'HOLD',
-    reasons: ['CI 대기'], holdReason: null, retryCount: 0, lastError: null, history: [{ status: 'waiting', at: '2026-12-01T00:00:00Z' }],
+    reasons: ['CI 대기'], holdReason: null, retryCount: 0, lastError: null, settledOperations: [], history: [{ status: 'waiting', at: '2026-12-01T00:00:00Z' }],
   } });
   writeFileSync(path.join(f.common, 'samsara', 'scheduler', 'broken.json'), '{');
   writeFileSync(path.join(f.common, 'samsara', 'journal', 'zz-broken.json'), '{');
@@ -452,7 +452,7 @@ test('scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 qu
   const f = fixture(t);
   const entry = (prNumber, status, extra = {}) => ({
     prNumber, issueId: prNumber * 10, branch: `fix/${prNumber * 10}-x`, status, claimed: false, verdict: 'MERGE', reasons: [],
-    holdReason: null, retryCount: 0, lastError: null, history: [{ status, at: '2026-12-01T00:00:00Z' }], ...extra,
+    holdReason: null, retryCount: 0, lastError: null, settledOperations: [], history: [{ status, at: '2026-12-01T00:00:00Z' }], ...extra,
   });
   const diagnostic = 'git error: Bearer fake-observe-test-value';
   f.writeSchedule('main', {
@@ -644,14 +644,14 @@ function seedBundle(f) {
     40: {
       prNumber: 40, issueId: 11, branch: 'feat/11-thing', status: 'analyzing', claimed: true, verdict: 'MERGE', reasons: [],
       holdReason: null, retryCount: 0, lastError: null,
-      history: [
+      settledOperations: [], history: [
         { status: 'discovered', at: at(0), reason: null }, { status: 'waiting', at: at(1), reason: 'CI 대기 / 리뷰 대기' },
         { status: 'ready', at: at(5), reason: null }, { status: 'analyzing', at: at(10), reason: null },
       ],
     },
     42: {
       prNumber: 42, issueId: 12, branch: 'feat/12-bundle', status: 'waiting', claimed: false, verdict: 'HOLD', reasons: ['CI 대기'],
-      holdReason: null, retryCount: 0, lastError: null, history: [{ status: 'waiting', at: at(2), reason: 'CI 대기' }],
+      holdReason: null, retryCount: 0, lastError: null, settledOperations: [], history: [{ status: 'waiting', at: at(2), reason: 'CI 대기' }],
     },
   });
   return { wt };
@@ -748,9 +748,9 @@ test('overview 는 손상된 review.json·scheduler 이력에서도 멈추지 �
   const { wt } = seedBundle(f);
   writeFileSync(path.join(wt, '.issue', '12', 'evidence', 'review.json'), JSON.stringify({ status: 'reviewed', reviewedSha: 7, findings: 'x' }));
   f.writeSchedule('main', {
-    42: { prNumber: 42, issueId: 12, status: 'waiting', reasons: [], history: [null, { status: 'waiting', at: '2026-12-01T00:00:00Z', reason: 'CI 대기' }, 3] },
-    43: { prNumber: 43, issueId: 11, status: 'waiting', reasons: [], history: 'broken' },
-    44: { prNumber: 44, issueId: 12, status: 'blocked', reasons: [], history: {} },
+    42: { prNumber: 42, issueId: 12, status: 'waiting', reasons: [], retryCount: 0, settledOperations: [], history: [null, { status: 'waiting', at: '2026-12-01T00:00:00Z', reason: 'CI 대기' }, 3] },
+    43: { prNumber: 43, issueId: 11, status: 'waiting', reasons: [], retryCount: 0, settledOperations: [], history: [7, 'x', { status: 3 }] },
+    44: { prNumber: 44, issueId: 12, status: 'blocked', reasons: [], retryCount: 0, settledOperations: [], history: [] },
     45: null,
   });
   const out = f.json(['overview', '12']);
@@ -768,6 +768,7 @@ test('overview 의 --json 출력이 references/observe.md 의 구조와 같다',
   const f = fixture(t);
   f.interruptWorktree();
   seedBundle(f);
+  writeFileSync(path.join(f.common, 'samsara', 'scheduler', 'broken.json'), '{');
   const shape = documentedShapes().overview;
   const out = f.json(OVERVIEW_ARGS);
   assert.equal(out.schema, 'samsara-observe/v1');
@@ -775,4 +776,131 @@ test('overview 의 --json 출력이 references/observe.md 의 구조와 같다',
   const seen = new Set();
   assertShape(out, shape, 'overview', seen);
   assert.deepEqual(arrayPaths(shape).filter((p) => !seen.has(p)), [], 'overview: 원소로 대조하지 못한 배열');
+});
+
+test('#355 손상·무효 설정은 doctor 가 settings [error] 와 조치로 알린다', (t) => {
+  const f = fixture(t);
+  const user = path.join(f.env.HOME, '.issue', 'settings.json');
+  const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const [body, code, detail] of [
+    ['{"worktree":{"layout":', 'SETTINGS_CORRUPT', 'JSON 이 아니다. 원본은 그대로 두었다.'],
+    ['[]', 'SETTINGS_CORRUPT', 'JSON 객체가 아니다. 원본은 그대로 두었다.'],
+    ['{"worktree":"sibling"}', 'SETTINGS_INVALID', 'worktree: 객체여야 한다'],
+  ]) {
+    writeFileSync(user, body);
+    const r = f.start(['doctor', '--offline']);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /^\[error\] settings: /m);
+    assert.match(r.out, new RegExp(`^✗ ${code}  ${esc(user)} — ${esc(detail)}`, 'm'), '코드 한 번, 파일과 사유');
+    assert.doesNotMatch(r.out, /✗ (SETTINGS_\w+) {2}\1:/, '코드를 한 줄에 두 번 쓰지 않는다');
+    assert.doesNotMatch(r.out, /undefined/);
+    const found = f.json(['doctor', '--offline']).findings.find((x) => x.code === code);
+    assert.ok(found.message.startsWith(`${user} — ${detail}`), found.message);
+    assert.match(r.out, /조치: .*settings\.json/);
+    assert.match(r.out, /결과: 조치가 필요한 문제 있음/);
+  }
+  writeFileSync(user, '{"worktree":{"layout":"sibling"}}');
+  rmSync(path.join(f.repo, '.issue', 'settings.json'));
+  mkdirSync(path.join(f.repo, '.issue', 'settings.json'));
+  const repoDir = f.json(['doctor']);
+  assert.equal(repoDir.ok, false);
+  assert.ok(repoDir.findings.some((x) => x.code === 'SETTINGS_UNREADABLE'));
+  assert.equal(repoDir.checks.find((c) => c.name === 'tracker').status, 'skipped', '설정을 못 읽으면 트래커를 건너뛰고 doctor 는 끝까지 돈다');
+});
+
+test('#355 타입이 틀린 설정에 든 credential 값은 doctor 텍스트·JSON 출력에 남지 않는다', (t) => {
+  const f = fixture(t);
+  const secret = 'hunter2-doctor-leak';
+  const user = path.join(f.env.HOME, '.issue', 'settings.json');
+  const bodies = [
+    JSON.stringify({ worktree: [{ password: secret }], git: { baseBranch: { password: secret } }, provider: { type: [secret] } }),
+    `{"password":"${secret}",`,
+    JSON.stringify({ schemaVersion: [{ password: secret }] }),
+  ];
+  for (const body of bodies) {
+    writeFileSync(user, body);
+    const text = f.start(['doctor', '--offline']);
+    const json = f.start(['doctor', '--offline', '--json']);
+    for (const r of [text, json]) {
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.out, /SETTINGS_(INVALID|CORRUPT)/);
+      assert.doesNotMatch(r.out + r.err, new RegExp(secret), body);
+    }
+  }
+  writeFileSync(user, bodies[0]);
+  const text = f.start(['doctor', '--offline']).out;
+  assert.match(text, /worktree: 객체여야 한다/);
+  assert.match(text, /git\.baseBranch: string 이어야 한다/);
+  assert.match(text, /provider\.type: string 이어야 한다/);
+});
+
+test('#355 손상 scheduler 파일만 있으면 queue 가 "기록이 없다"를 함께 내지 않고 doctor 요약이 손상 수를 센다', (t) => {
+  const f = fixture(t);
+  const dir = path.join(f.common, 'samsara', 'scheduler');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'deadbeefdeadbeef.json'), '{"schemaVersion":');
+  const queue = f.start(['queue']);
+  assert.equal(queue.code, 0, queue.err);
+  assert.doesNotMatch(queue.out, /기록이 없다/);
+  assert.match(queue.out, /읽지 못한 scheduler 파일 deadbeefdeadbeef\.json \(SCHEDULER_CORRUPT\)/);
+  assert.match(f.start(['doctor', '--offline']).out, /\[error\] queue: scheduler 0개, 읽지 못한 파일 1개/);
+});
+
+test('#355 허용값 밖 status 항목은 손상으로 보고하고 나머지 항목과 overview 는 그대로 보여 준다', (t) => {
+  const f = fixture(t);
+  f.writeSchedule('main', {
+    11: { prNumber: 11, issueId: 129, status: 'bogus', retryCount: 0, settledOperations: [], history: [] },
+    12: { prNumber: 12, issueId: 130, status: 'waiting', retryCount: 0, settledOperations: [], history: [] },
+  });
+  const queue = f.json(['queue']);
+  assert.deepEqual(queue.queues[0].entries.map((e) => e.prNumber), [12]);
+  assert.equal(queue.unreadable[0].error, 'SCHEDULER_CORRUPT');
+  assert.equal(f.json(['doctor', '--offline']).ok, false);
+  const overview = f.json(['overview', '129', '--offline']);
+  assert.deepEqual(overview.schedulerUnreadable.map((u) => u.error), ['SCHEDULER_CORRUPT']);
+  assert.match(f.start(['overview', '129', '--offline']).out, /✗ 읽지 못한 scheduler 파일 .*\(SCHEDULER_CORRUPT\)/);
+});
+
+test('#355 Journal 디렉터리가 dangling symlink 면 operations·doctor 가 exit 1 이고 코드를 한 번만 적는다', (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.common, 'samsara'), { recursive: true });
+  symlinkSync(path.join(f.dir, 'nowhere'), path.join(f.common, 'samsara', 'journal'));
+  for (const cmd of ['operations', 'doctor']) {
+    const r = f.start([cmd, ...(cmd === 'doctor' ? ['--offline'] : [])]);
+    assert.equal(r.code, 1, `${cmd}: ${r.out}`);
+    assert.match(r.err, /^✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다/);
+    assert.doesNotMatch(r.err, /JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH/);
+  }
+});
+
+test('#355 doctor(비오프라인 포함)는 사용자 설정을 쓰지 않는다: 내용·mtime 이 그대로다', (t) => {
+  const f = fixture(t, { openIssues: [] });
+  const user = path.join(f.env.HOME, '.issue', 'settings.json');
+  const before = () => `${lstatSync(user).mtimeMs} ${readFileSync(user, 'utf8')}`;
+  const snapshot = before();
+  for (const args of [['doctor'], ['doctor', '--offline'], ['doctor', '--json'], ['overview', '129']]) {
+    const r = f.start(args);
+    assert.equal(r.code, 0, `${args.join(' ')}: ${r.err}`);
+    assert.equal(before(), snapshot, `${args.join(' ')} 가 ${user} 를 바꿨다`);
+  }
+});
+
+test('#355 legacy 설정만 있으면 doctor 는 옮기지 않고 "이전 필요" 로 보고한다', (t) => {
+  const f = fixture(t, { openIssues: [] });
+  const user = path.join(f.env.HOME, '.issue', 'settings.json');
+  const legacy = path.join(f.env.HOME, '.issue-plugin', 'settings.json');
+  mkdirSync(path.dirname(legacy), { recursive: true });
+  writeFileSync(legacy, '{"worktree":{"layout":"sibling"}}\n');
+  rmSync(user);
+  const stamp = `${lstatSync(legacy).mtimeMs} ${readFileSync(legacy, 'utf8')}`;
+  const out = f.json(['doctor']);
+  assert.equal(existsSync(user), false, 'doctor 가 legacy 설정을 옮겼다');
+  assert.equal(`${lstatSync(legacy).mtimeMs} ${readFileSync(legacy, 'utf8')}`, stamp);
+  const pending = out.findings.find((x) => x.code === 'SETTINGS_MIGRATION_PENDING');
+  assert.equal(pending?.severity, 'warn');
+  assert.match(pending.message, /^이전 필요: /);
+  assert.equal(out.checks.find((c) => c.name === 'settings').status, 'warn');
+  assert.equal(out.checks.find((c) => c.name === 'tracker').status, 'ok', '트래커 점검은 legacy 설정을 읽어 그대로 돈다');
+  assert.equal(f.start(['overview', '129']).code, 0);
+  assert.equal(existsSync(user), false, 'overview 도 옮기지 않는다');
 });

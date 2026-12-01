@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -248,16 +249,20 @@ test('선행 이슈 상태를 읽지 못하면 조회 오류로 남기고 그 �
   assert.match(ctx.status(), /^ {4}#850 ← #852$/m);
 });
 
+/** issue-merge schedule 이 쓰는 위치(base 해시 이름)와 저장소 식별자. 둘이 어긋난 파일은 queue 가 손상으로 본다. */
+const sha16 = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
+const schedulerRepositoryId = (ctx) => sha16(realpathSync(path.join(ctx.repo, '.git')));
+
 function writeScheduler(ctx, body) {
   const dir = path.join(ctx.repo, '.git', 'samsara', 'scheduler');
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, 'main.json'), body);
+  writeFileSync(path.join(dir, `${sha16('main')}.json`), body);
 }
 
 test('merge 대기열은 issue-merge schedule 이 저장한 상태를 보여 주고, 바뀌면 진척으로 센다', async (t) => {
   const ctx = setup(t, { agents: [agent('orch-1')] });
-  const entry = (status) => JSON.stringify({ schemaVersion: 1, baseBranch: 'main', entries: { 901: {
-    prNumber: 901, issueId: 850, branch: 'feat/850-x', status, claimed: status === 'awaiting-approval', verdict: 'MERGE', reasons: [], retryCount: 0, history: [],
+  const entry = (status) => JSON.stringify({ schemaVersion: 1, repositoryId: schedulerRepositoryId(ctx), baseBranch: 'main', entries: { 901: {
+    prNumber: 901, issueId: 850, branch: 'feat/850-x', status, claimed: status === 'awaiting-approval', verdict: 'MERGE', reasons: [], retryCount: 0, settledOperations: [], history: [],
   } } });
   writeScheduler(ctx, entry('ready'));
   assert.equal(await watch(ctx, ['--rounds', '1']), 0);
@@ -282,7 +287,7 @@ test('끝난 배치라도 merge 대기열 파일을 읽지 못하면 조회 오�
   assert.equal(await watch(broken, ['--rounds', '4', '--issues', '850']), 0);
   assert.equal(broken.done(), false);
   assert.match(broken.status(), /^조회 오류: merge 대기열 파일 — /m);
-  assert.match(broken.status(), /^ {2}읽지 못함 main\.json \(SCHEDULER_CORRUPT\)$/m);
+  assert.match(broken.status(), new RegExp(`^ {2}읽지 못함 ${sha16('main')}\\.json \\(SCHEDULER_CORRUPT\\)$`, 'm'));
 });
 
 test('herdr 조회가 실패한 회차는 오케스트레이터를 없음으로 보지 않아 교체하지 않는다', async (t) => {

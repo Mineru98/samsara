@@ -37,9 +37,9 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `externally-modified` | `HEAD_MISMATCH`, `WORKTREE_DIRTY` | 같음 | 7 | false | true |
 | `conflicting-state` | `PATH_COLLISION`, `BRANCH_COLLISION` | 같음 | 7 | false | true |
 | `unknown-state` | `RECOVERY_REQUIRED` | 같음, 설정 재조정 | 7 | false | true |
-| `JOURNAL_INVALID_TRANSITION` | - | `issue-journal.mjs` | 던짐(1). issue-merge `schedule` 은 2 | false | false |
+| `JOURNAL_INVALID_TRANSITION` | - | `issue-journal.mjs` | 한 줄 오류(1). issue-merge `schedule` 은 2 | false | false |
 | `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA` | - | 같음. 재조정은 그 파일을 건너뛰고 경고 | 0 (재조정), doctor finding | false | false |
-| `JOURNAL_UNSAFE_PATH` | `INVALID_PATH` | 같음 | 던짐(1). 조회는 1 | false | false |
+| `JOURNAL_UNSAFE_PATH` | `INVALID_PATH` | 같음. dangling symlink 도 포함 | 한 줄 오류(1). 조회는 1. issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 실행 전이면 hold 3 | false | false |
 | `PROCESS_EXITED` | `PARTIAL_EXECUTION` | Journal 종료 훅이 남기는 `errorCode` | - (기록만) | - | `interrupted` |
 | `RECONCILED`, `RECOVERED`, `NOT_EXECUTED`, `DISMISSED` | - | 재조정이 남기는 `errorCode` | - (기록만) | - | - |
 | `METADATA_COPY_FAILED` | `PARTIAL_EXECUTION` | `issue-start worktree` 가 `.issue/<n>/` 메타데이터를 원본에서 읽거나 워크트리에 쓰지 못함(EACCES, 일반 파일 아님, 공간 부족 등). 원인 경로를 출력 | 7 (`RECOVERY_HOLD=1`) | true | `recovery-required` |
@@ -48,11 +48,24 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 
 | 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
 | --- | --- | --- | --- | --- | --- |
-| `LOCK_TIMEOUT` | `LOCK_TIMEOUT` | `withLocks` | 던짐(1). issue-merge `schedule` 은 2 | true | false |
-| `LOCK_OWNER_UNKNOWN` | `LOCK_OWNER_UNKNOWN` | 같음, doctor finding | 던짐(1). issue-merge `schedule` 은 2 | false | false |
-| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회 | 던짐(1). 조회는 1 | false | false |
-| `LOCK_HELD_IN_PROCESS`, `LOCK_ORDER_VIOLATION`, `LOCK_NOT_OWNER` | - | 같음 (프로그래밍 오류) | 던짐(1) | false | false |
+| `LOCK_TIMEOUT` | `LOCK_TIMEOUT` | `withLocks` | 한 줄 오류(1). issue-merge `schedule` 은 2, `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | true | false |
+| `LOCK_OWNER_UNKNOWN` | `LOCK_OWNER_UNKNOWN` | 같음, doctor finding | 한 줄 오류(1). issue-merge `schedule` 은 2, `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
+| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회 | 한 줄 오류(1). 조회는 1, issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
+| `LOCK_HELD_IN_PROCESS`, `LOCK_ORDER_VIOLATION`, `LOCK_NOT_OWNER` | - | 같음 (프로그래밍 오류) | 한 줄 오류(1) | false | false |
 | `LOCK_STALE`, `LOCK_HELD`, `LOCK_WAITING` | - | doctor finding | 0 | true / - / - | false |
+
+한 줄 오류는 CLI 진입점(`reportSettingsError`)이 스택 대신 `✗ <코드>: <경로와 사유> — <조치>` 한 줄을 stderr 에 쓰고 exit 1 로 끝나는 것이다.
+
+### 설정 (#355)
+
+| 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
+| --- | --- | --- | --- | --- | --- |
+| `SETTINGS_CORRUPT` | - | 사용자·저장소 `settings.json` 이 JSON·객체가 아니거나 schemaVersion 이 잘못됨. doctor finding | 한 줄 오류(1). doctor 는 0 (`ok: false`) | false | false |
+| `SETTINGS_UNREADABLE` | - | 설정 파일이 디렉터리거나 권한이 없음(EISDIR·EACCES 등). doctor finding | 한 줄 오류(1). doctor 는 0 | false | false |
+| `SETTINGS_SYMLINK_LOOP` | `INVALID_PATH` | 설정 파일·폴더 링크 순환. doctor finding | 한 줄 오류(1). doctor 는 0 | false | false |
+| `SETTINGS_INVALID` | - | 허용되지 않는 값, 상위 키가 객체가 아님. 미설정처럼 다루는 reader(`worktree.layout`, `issue.createMode`, 저장소 `git.baseBranch`)는 `! SETTINGS_INVALID` 경고 뒤 계속한다. doctor finding | 경고만(0) 또는 한 줄 오류(1). doctor 는 0 | false | false |
+| `SETTINGS_SECRET` | - | 설정 파일의 credential. doctor finding | 쓰기는 한 줄 오류(1). doctor 는 0 | false | false |
+| `SETTINGS_MIGRATION_PENDING` | - | 사용자 설정이 legacy 위치에만 있음. doctor finding(warn). doctor 는 옮기지 않는다 | 0 (`ok` 유지) | true | false |
 
 ### Provider (#210)
 
@@ -158,6 +171,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 
 - 사용법 머리말은 `사용법:` 이다. `Usage:` 와 `ERROR:` 접두어는 쓰지 않는다.
 - 원인 문장에는 받은 값을 그대로 보여 준다. 값이 없으면 `undefined` 가 아니라 무엇이 필요한지와 가능한 값을 쓴다(예: `상태가 필요하다 (가능: open|plan|in-process|review|close)`).
+- 예외: 설정 파일(`~/.issue/settings.json`, 저장소 `.issue/settings.json`) 검증 메시지는 받은 값을 보이지 않는다. 잘못된 타입의 값 안에 credential 이 섞일 수 있어 키 경로와 기대 타입만 쓴다(`worktree: 객체여야 한다`). 허용값 목록이 있는 문자열 필드는 오타를 찾도록 값을 보인다(`"jria" 는 허용되지 않는다`)(#355).
 - Node 의 원문 오류(`ENOENT`, JSON 파싱 오류, 스택)를 그대로 내지 않는다. 어느 입력이 왜 안 되는지 한 줄로 바꿔 쓴다.
 - 문장은 해라체로 끝낸다(`…이 필요하다`, `…하지 않았다`). 한 메시지 안에서 해라체와 합니다체를 섞지 않는다. 이전부터 합니다체로 쓰던 issue-merge 안내 문구는 그 문구를 고칠 때 해라체로 맞춘다.
 - phase API(`phase --request`)도 같은 접두어를 쓴다: `✗ <CODE>: <원인>`. `CODE` 는 기계가 읽는 값이라 영어 그대로 두고 원인은 한국어로 쓴다.

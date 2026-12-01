@@ -19,11 +19,15 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { launchKey, OPERATION_TYPE as AGENT_LAUNCH } from './issue-agent-launch.mjs';
-import { analyzeDependencies, dependencyGraph, git, inferIssue, run } from './issue-common.mjs';
+import {
+  analyzeDependencies, dependencyGraph, git, inferIssue, LEGACY_SETTINGS_PATH, projectSettingsPath, run, SETTINGS_PATH,
+} from './issue-common.mjs';
 import { listOperations, TRANSITIONS } from './issue-journal.mjs';
-import { inspectLocks, readWorktreeList, repoIdentity, worktreeId } from './issue-lock.mjs';
+import { inspectLocks, readWorktreeList, repoIdentity, repositoryId, worktreeId } from './issue-lock.mjs';
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { redact } from './issue-redact.mjs';
+import { entryProblem, storeProblem } from './issue-scheduler-store.mjs';
+import { checkSettings, readSettingsFile } from './issue-settings.mjs';
 import { createTracker, resolveProviderConfig } from './issue-tracker.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
 
@@ -141,7 +145,9 @@ export function conflictingAgents(agents, name) {
 
 function collectQueue(ctx) {
   if (ctx.queue) return ctx.queue;
-  const dir = path.join(repoIdentity(ctx.root), 'samsara', 'scheduler');
+  const common = repoIdentity(ctx.root);
+  const dir = path.join(common, 'samsara', 'scheduler');
+  const repoId = repositoryId(common);
   const queues = [];
   const unreadable = [];
   ctx.schedulerHistory = [];
@@ -154,14 +160,14 @@ function collectQueue(ctx) {
       unreadable.push({ file: name, error: 'SCHEDULER_CORRUPT' });
       continue;
     }
-    if (store?.schemaVersion !== 1 || !store.entries || typeof store.entries !== 'object') {
-      unreadable.push({ file: name, error: 'SCHEDULER_UNSUPPORTED_SCHEMA' });
+    const problem = storeProblem(store, { fileName: name, repositoryId: repoId });
+    if (problem) {
+      unreadable.push({ file: name, error: problem.code });
       continue;
     }
-    const valid = Object.values(store.entries).filter((e) => e && typeof e === 'object' && !Array.isArray(e));
+    const valid = Object.entries(store.entries).filter(([key, e]) => !entryProblem(key, e)).map(([, e]) => e);
     if (valid.length !== Object.keys(store.entries).length) unreadable.push({ file: name, error: 'SCHEDULER_CORRUPT' });
-    const histories = new Map(valid.map((e) => [e, Array.isArray(e.history)
-      ? e.history.filter((h) => typeof h?.at === 'string' && typeof h.status === 'string') : []]));
+    const histories = new Map(valid.map((e) => [e, e.history.filter((h) => typeof h?.at === 'string' && typeof h.status === 'string')]));
     for (const e of valid) {
       ctx.schedulerHistory.push({ baseBranch: store.baseBranch ?? null, issueId: e.issueId ?? null, status: e.status, history: histories.get(e) });
     }
@@ -297,6 +303,37 @@ function lockLabel(lock) {
   return `${lock.scope ?? '?'}${lock.id ? ` ${lock.id}` : ''} (${path.basename(lock.path)})`;
 }
 
+/**
+ * 사용자·저장소 설정 파일을 다른 명령이 읽는 그대로 읽어 본다. 손상·읽기 실패와 스키마 위반을 낸다.
+ * legacy 사용자 설정은 옮기지 않고 그 자리에서 읽는다. 옮기는 일은 다음 issue-* 실행이 한다.
+ */
+function settingsFindings(ctx) {
+  const legacy = !fs.existsSync(SETTINGS_PATH) && fs.existsSync(LEGACY_SETTINGS_PATH);
+  const user = legacy ? LEGACY_SETTINGS_PATH : SETTINGS_PATH;
+  const findings = legacy ? [finding('warn', 'SETTINGS_MIGRATION_PENDING', `이전 필요: legacy 설정 ${LEGACY_SETTINGS_PATH} 를 아직 ${SETTINGS_PATH} 로 옮기지 않았다`, {
+    observedState: { file: LEGACY_SETTINGS_PATH }, expectedState: { file: SETTINGS_PATH },
+    suggestedAction: '트래커를 쓰는 issue-* 명령(예: issue-start fetch, issue-merge inventory)이 한 번 옮긴다. doctor 는 설정 파일을 쓰지 않는다',
+  })] : [];
+  for (const file of [user, projectSettingsPath(ctx.root)]) {
+    let settings;
+    try {
+      settings = readSettingsFile(file);
+    } catch (error) {
+      if (error?.name !== 'SettingsError') throw error;
+      findings.push(finding('error', error.code, redact(`${error.file} — ${error.detail}`), {
+        observedState: { file }, suggestedAction: `${file} 를 고치거나 지운 뒤 다시 실행한다. 이 파일을 읽는 명령은 모두 멈춘다`,
+      }));
+      continue;
+    }
+    for (const e of checkSettings(settings).errors) {
+      findings.push(finding('error', e.code, `${file} — ${e.path}: ${redact(e.message)}`, {
+        observedState: { file, path: e.path }, suggestedAction: `${file} 의 ${e.path} 를 고치거나 지운다. 그때까지 이 값은 쓰이지 않거나 명령을 멈춘다`,
+      }));
+    }
+  }
+  return findings;
+}
+
 function doctor(ctx, opts) {
   const checks = [];
   const findings = [];
@@ -307,6 +344,11 @@ function doctor(ctx, opts) {
   const gitVersion = git(['--version']);
   check('git', gitVersion.code === 0 ? 'ok' : 'error', redact(gitVersion.out || gitVersion.err));
   check('repository', 'ok', repoIdentity(ctx.root));
+
+  const settings = settingsFindings(ctx);
+  findings.push(...settings);
+  check('settings', settings.some((f) => f.severity === 'error') ? 'error' : settings.length > 0 ? 'warn' : 'ok',
+    `설정 파일 ${settings.length > 0 ? `문제 ${settings.length}개` : '정상'}`);
 
   const { operations, unreadable } = collectOperations(ctx);
   for (const item of unreadable) {
@@ -384,7 +426,7 @@ function doctor(ctx, opts) {
       }));
     }
   }
-  check('queue', queue.unreadable.length > 0 ? 'error' : 'ok', `scheduler ${queue.queues.length}개`);
+  check('queue', queue.unreadable.length > 0 ? 'error' : 'ok', `scheduler ${queue.queues.length}개, 읽지 못한 파일 ${queue.unreadable.length}개`);
 
   const agents = collectAgents(ctx);
   if (!agents.available) check('agents', 'skipped', agents.error);
@@ -405,8 +447,16 @@ function doctor(ctx, opts) {
 
   if (opts.offline) check('tracker', 'skipped', '--offline');
   else {
-    const issues = createTracker(ctx.root).issueList({ state: 'open', limit: TRACKER_LIMIT, fields: 'number,title,labels' });
-    if (!issues) {
+    let issues;
+    let settingsError = null;
+    try {
+      issues = createTracker(ctx.root, { persist: false }).issueList({ state: 'open', limit: TRACKER_LIMIT, fields: 'number,title,labels' });
+    } catch (error) {
+      if (error?.name !== 'SettingsError') throw error;
+      settingsError = error;
+    }
+    if (settingsError) check('tracker', 'skipped', `설정 파일 문제로 트래커를 정하지 못했다: ${redact(settingsError.message)}`);
+    else if (!issues) {
       check('tracker', 'unknown', '열린 이슈를 조회하지 못했다');
       findings.push(finding('warn', 'REMOTE_STATE_UNKNOWN', '라벨·state 불일치를 확인하지 못했다(열린 이슈 조회 실패)', {
         retryable: true, suggestedAction: '트래커 인증과 네트워크를 확인한 뒤 다시 실행하거나 --offline 으로 건너뛴다',
@@ -437,7 +487,7 @@ function collectPulls(ctx, opts) {
   if (ctx.pulls !== undefined) return ctx.pulls;
   ctx.pulls = null;
   if (opts.offline) return ctx.pulls;
-  const repo = resolveProviderConfig(undefined, { root: ctx.root }).github.repo;
+  const repo = resolveProviderConfig(undefined, { root: ctx.root, persist: false }).github.repo;
   const args = ['pr', 'list', '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,url,isDraft,headRefName,statusCheckRollup'];
   const r = run('gh', repo ? [...args, '--repo', repo] : args, { cwd: ctx.root });
   if (r.code !== 0) return ctx.pulls;
@@ -583,7 +633,7 @@ function mermaid(nodes, edges) {
 function overview(ctx, opts) {
   const roots = opts.issues;
   const lookups = new Map();
-  const base = opts.offline ? { issueLookup: () => ({ error: '--offline' }) } : createTracker(ctx.root);
+  const base = opts.offline ? { issueLookup: () => ({ error: '--offline' }) } : createTracker(ctx.root, { persist: false });
   const tracker = {
     issueLookup(n) {
       const found = base.issueLookup(n);
@@ -600,7 +650,7 @@ function overview(ctx, opts) {
   const main = worktrees.find((wt) => wt.main);
   const agents = collectAgents(ctx);
   const { operations } = collectOperations(ctx);
-  const { queues } = collectQueue(ctx);
+  const { queues, unreadable: schedulerUnreadable } = collectQueue(ctx);
   const pulls = collectPulls(ctx, opts);
   const blocked = new Map(deps.blocked.map((b) => [b.number, b.waitingOn]));
 
@@ -650,6 +700,7 @@ function overview(ctx, opts) {
     },
     mermaid: mermaid(issues, edges),
     issues,
+    schedulerUnreadable,
     flow: flowStats(ctx, numbers),
   };
 }
@@ -719,6 +770,7 @@ function renderOverview(result, say) {
     if (i.pr) say(`  PR        ${i.pr.number ? `#${i.pr.number} ` : ''}${i.pr.state}${i.pr.isDraft ? ' draft' : ''}  CI ${i.pr.ci}`);
     for (const e of i.scheduler) say(`  scheduler base ${e.baseBranch}  PR #${e.prNumber}  ${e.status}  ${e.verdict ?? '-'}${e.holdReason ? `  보류: ${e.holdReason}` : ''}`);
   }
+  for (const item of result.schedulerUnreadable) say(`✗ 읽지 못한 scheduler 파일 ${item.file} (${item.error}) — 이 파일의 항목은 위에 없다`);
   say();
   say('흐름 통계 (Journal·scheduler 이력)');
   const time = (s) => (s.count ? `중앙 ${ago(s.medianMs)} · 최대 ${ago(s.maxMs)}` : '-');
@@ -765,7 +817,7 @@ export function render(result) {
       }
       break;
     case 'queue':
-      if (result.queues.length === 0) say('scheduler 기록이 없다.');
+      if (result.queues.length === 0 && result.unreadable.length === 0) say('scheduler 기록이 없다.');
       for (const q of result.queues) {
         say(`base ${q.baseBranch} (저장된 상태. 실행 상태는 issue-merge schedule 이 다시 계산한다)`);
         for (const e of q.entries) {
@@ -839,7 +891,8 @@ function exitWith(opts, command, error, code) {
     suggestedAction: code === 2 ? `references/observe.md 의 ${command} 옵션을 확인한다` : null,
   });
   if (opts.json) console.log(JSON.stringify({ schema: SCHEMA, command, error: body }, null, 2));
-  else console.error(`✗ ${body.code}: ${body.message}`);
+  // Journal·lock·fs 오류의 메시지는 이미 코드로 시작한다.
+  else console.error(`✗ ${body.message.startsWith(`${body.code}:`) ? body.message : `${body.code}: ${body.message}`}`);
   process.exitCode = code;
   return code;
 }

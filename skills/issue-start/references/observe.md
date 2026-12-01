@@ -19,7 +19,7 @@ node <skill>/scripts/issue-start.mjs overview   <n> [<n>...] [--mermaid] [--offl
 | `locks` | lock 파일과 소유자 상태 | `<git-common-dir>/samsara/locks/`, `~/.issue/locks/` |
 | `queue` | merge scheduler 에 저장된 항목 | `<git-common-dir>/samsara/scheduler/` |
 | `agents` | herdr agent 와 이슈·워크트리 대응 | `herdr agent list` |
-| `doctor` | 위 전부와 환경, 라벨·state 불일치 | 위 출처와 트래커 열린 이슈 목록 1회 |
+| `doctor` | 위 전부와 환경, 설정 파일, 라벨·state 불일치 | 위 출처, 사용자·저장소 `settings.json`, 트래커 열린 이슈 목록 1회 |
 | `overview` | 이슈 묶음의 의존 그래프와 이슈별 워크트리·agent·진행 작업·review·증거·PR·CI·scheduler, 흐름 통계 | 위 로컬 출처, `.issue/<n>/evidence/`, 트래커 이슈 조회(묶음의 이슈마다 1회), `gh pr list` 1회 |
 
 ## 원칙
@@ -87,7 +87,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | exit | 뜻 |
 | --- | --- |
 | 0 | 조회 완료. 문제가 있어도 0 이다. `doctor` 의 판정은 `ok` 로 본다 |
-| 1 | 조회 실패(저장소 아님, Journal 디렉터리가 symlink, 안전하지 않은 lock 경로 등). `--json` 이면 아래 오류 구조 |
+| 1 | 조회 실패(저장소 아님, Journal 디렉터리가 symlink(대상이 없는 dangling symlink 포함), 안전하지 않은 lock 경로 등). `--json` 이면 아래 오류 구조 |
 | 2 | 잘못된 요청(알 수 없는 옵션) |
 
 ## JSON 구조
@@ -270,15 +270,19 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
       "waitMs": { "count": "number", "medianMs": "number|null", "maxMs": "number|null" },
       "holdReasons": [{ "reason": "string", "count": "number" }]
     }
-  }
+  },
+  "schedulerUnreadable": [{ "file": "string", "error": "string" }]
 }
 ```
+
+`schedulerUnreadable` 은 `queue` 의 `unreadable` 과 같다. 파일 전체를 쓸 수 없으면(JSON 아님·`schemaVersion`·`entries`·`baseBranch`·`repositoryId`) 그 파일의 항목은 `issues[].scheduler` 에 들지 않고, 일부 항목만 어긋나면 나머지 항목은 그대로 든다.
 
 `tracker` 는 `open`·`done`·`missing`(없는 번호)·`not-issue`(PR 번호)·`unknown`(조회 실패) 이다. `sources.*` 는 `ok`·`unknown`·`skipped` 다.
 `order` 는 선행이 앞에 오는 위상 순서이고 순환이 있으면 `null` 이다. `pr` 이 `null` 이면 그 이슈의 PR 이 없다는 뜻이고, 조회 실패와는 `state: "unknown"` 으로 구분한다.
 
 `doctor` 의 `findings[]` 는 설계 25장 오류 구조에 `severity`(`error`·`warn`·`info`)를 더한 것이다. `ok` 는 `error` 가 하나도 없을 때 `true` 다.
 `checks[].status` 는 `ok`·`warn`·`error`·`unknown`·`skipped` 다.
+`settings` 점검은 사용자 설정(`~/.issue/settings.json`, 없으면 legacy)과 저장소 설정을 다른 명령이 읽는 방식 그대로 읽는다. doctor 와 overview 는 트래커를 정할 때도 설정 파일을 쓰지 않는다(legacy 이전 없음). 읽지 못하면 그 파일을 읽는 명령이 모두 멈추므로 `[error]` 다. 이때 `tracker` 는 `skipped` 다.
 
 ```json observe:doctor
 {
@@ -326,6 +330,9 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | code | severity | 뜻 |
 | --- | --- | --- |
 | `RECOVERY_REQUIRED` | error | 중단된 Journal 작업, 또는 scheduler 의 복구 대기 항목 |
+| `SETTINGS_CORRUPT`, `SETTINGS_UNREADABLE`, `SETTINGS_SYMLINK_LOOP` | error | 사용자·저장소 설정 파일을 읽지 못함(JSON·객체 아님, schemaVersion 오류, 디렉터리·권한 없음, 링크 순환). 조치는 그 파일을 고치거나 지우는 것이다 |
+| `SETTINGS_MIGRATION_PENDING` | warn | 사용자 설정이 아직 legacy 위치(`~/.issue-plugin/settings.json`)에만 있다. doctor 는 옮기지 않고 그 자리에서 읽는다. 트래커를 쓰는 명령(`issue-start fetch`, `issue-merge inventory` 등)이 한 번 옮긴다 |
+| `SETTINGS_INVALID`, `SETTINGS_SECRET` | error | 스키마에 맞지 않는 값(상위 키가 객체가 아님 포함)이나 설정 파일에 든 credential |
 | `OPERATION_RUNNING` | info | 살아 있는 프로세스가 진행 중인 작업 |
 | `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_UNSAFE_PATH` | error | 읽지 못한 Journal 파일 |
 | `LOCK_HELD` | info | 살아 있는 소유자가 쥔 lock (`kind` 가 `lock`·`claim`) |
@@ -333,7 +340,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `LOCK_STALE` | warn | 회수 가능한 lock. 다음 획득이 회수한다 |
 | `LOCK_OWNER_UNKNOWN` | error | 소유자를 확인할 수 없는 lock. 사람이 확인 뒤 지운다 |
 | `WORKTREE_MISSING` | warn | 등록됐지만 폴더가 없는 워크트리 |
-| `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA` | error | 읽지 못한 scheduler 파일, 또는 객체가 아닌 항목이 섞인 파일(읽을 수 있는 항목은 그대로 보여 준다) |
+| `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA` | error | 읽지 못한 scheduler 파일. `SCHEDULER_UNSUPPORTED_SCHEMA` 는 `schemaVersion` 이 다른 파일, `SCHEDULER_CORRUPT` 는 JSON 이 아니거나 `entries` 가 객체가 아니거나 `baseBranch`·`repositoryId` 가 파일 위치와 다른 파일, 또는 객체가 아니거나 허용되지 않는 `status`·`prNumber`(항목 키와 같아야 한다)·`issueId`·`retryCount`·`history`·`settledOperations`·`observedAt`(비었거나 지나간 ISO 시각) 모양이 맞지 않는 항목이 섞인 파일(나머지 항목은 그대로 보여 준다). `issue-merge schedule` 도 같은 규칙(`issue-scheduler-store.mjs`)으로 같은 코드를 내고 멈춘다 |
 | `SCHEDULER_FAILED` | warn | 재시도 상한을 넘은 scheduler 항목 |
 | `OWNERSHIP_MISMATCH` | error | 한 이슈에 merge 가 아닌 agent(착수 tab, 그 워크트리 안에서 도는 agent)가 둘 이상. `start-tab.sh` 가 막는 조합과 같다 |
 | `LABEL_STATE_MISMATCH` | error | 열린 이슈에 `status:close` 라벨(R-16) |

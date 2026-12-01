@@ -29,6 +29,7 @@ export class SettingsError extends Error {
     this.name = 'SettingsError';
     this.code = code;
     this.file = file;
+    this.detail = detail;
   }
 }
 
@@ -49,16 +50,24 @@ export function repoSettingsLocation(cwd = process.cwd()) {
   return { file: path.join(main, '.issue', 'settings.json'), checkout: main };
 }
 
+/** 메시지가 `코드: 경로와 사유` 한 줄인 오류. 스킬마다 모듈 사본이 따로라 instanceof 대신 이름으로 본다. */
+const KNOWN_ERRORS = ['SettingsError', 'JournalError', 'LockError'];
+const NEXT_STEP = {
+  SETTINGS_UNREADABLE: '파일을 고치거나 지운 뒤 다시 실행한다',
+  JOURNAL_UNSAFE_PATH: 'samsara·journal 폴더가 symlink 거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
+  LOCK_UNSAFE_PATH: 'lock 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
+};
+
 /**
- * CLI 진입점을 감싼다. SettingsError 는 스택 트레이스 대신 경로와 조치를 한 줄로 알리고 exit 1 로 끝낸다.
+ * CLI 진입점을 감싼다. 설정·Journal·lock 오류는 스택 트레이스 대신 코드와 경로를 한 줄로 알리고 exit 1 로 끝낸다.
  * 그 밖의 예외는 그대로 던진다.
  */
 export function reportSettingsError(main) {
   try {
     return main();
   } catch (error) {
-    if (!(error instanceof SettingsError)) throw error;
-    console.error(`✗ ${error.message}`);
+    if (!KNOWN_ERRORS.includes(error?.name)) throw error;
+    console.error(`✗ ${error.message}${NEXT_STEP[error.code] ? ` — ${NEXT_STEP[error.code]}` : ''}`);
     process.exit(1);
   }
 }
@@ -110,6 +119,12 @@ export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
   }, { operation: `settings ${path.basename(path.dirname(file))}/${path.basename(file)}`, ...lockOpts, brief: true });
 }
 
+/** 파일을 읽지 못한 이유를 사람이 읽는 말로. Node 오류 코드를 그대로 내보내지 않는다. */
+export function readFailureReason(error) {
+  return { ENOENT: '파일이 없다', EISDIR: '파일이 아니라 디렉터리다', EACCES: '읽기 권한이 없다', EPERM: '읽기 권한이 없다' }[error?.code]
+    ?? '파일을 열 수 없다';
+}
+
 /* ---------------------------------------------------------------- schema */
 
 class Field {
@@ -124,7 +139,7 @@ class Field {
       : this.type === 'object' ? isPlainObject(value)
         : this.type === 'integer' ? Number.isInteger(value)
           : typeof value === this.type;
-    if (!ok) return `${this.type} 이어야 한다. 받은 값: ${JSON.stringify(value)}`;
+    if (!ok) return `${this.type} 이어야 한다`;
     if (this.values && !this.values.includes(value)) return `${JSON.stringify(value)} 는 허용되지 않는다 (가능: ${this.values.join(', ')})`;
     return null;
   }
@@ -222,7 +237,7 @@ export function checkSettings(settings) {
         const problem = spec.problem(child);
         if (problem) errors.push({ path: name, code: 'SETTINGS_INVALID', message: problem, value: child });
       } else if (spec && child !== null && !isPlainObject(child)) {
-        errors.push({ path: name, code: 'SETTINGS_INVALID', message: `객체여야 한다. 받은 값: ${JSON.stringify(child)}`, value: child });
+        errors.push({ path: name, code: 'SETTINGS_INVALID', message: '객체여야 한다', value: child });
       }
       if (isPlainObject(child) || Array.isArray(child)) walk(child, spec instanceof Field || Array.isArray(child) ? undefined : spec, [...at, key]);
     }
@@ -259,6 +274,18 @@ function valueAt(settings, key) {
   return key.split('.').reduce((value, part) => (isPlainObject(value) ? value[part] : undefined), settings);
 }
 
+/** key 로 가는 길의 상위 키가 객체가 아니면 사유. 그 값은 미설정이 아니라 잘못 쓴 설정이다. */
+function parentProblem(settings, key) {
+  const parts = key.split('.');
+  for (let i = 1; i < parts.length; i += 1) {
+    const at = parts.slice(0, i).join('.');
+    const value = valueAt(settings, at);
+    if (value === undefined) return null;
+    if (value !== null && !isPlainObject(value)) return `상위 키 ${at} 는 객체여야 한다`;
+  }
+  return null;
+}
+
 /**
  * 설정 키 하나의 값을 우선순위대로 정한다: override → sources 순서(저장소, 사용자) → fallback.
  * sources 는 [{ source, file, settings }]. 정책 키는 policy.safe 가 어느 곳에든 있으면 그 값이다.
@@ -276,6 +303,10 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
     const problem = spec.problem(override);
     if (problem) throw new SettingsError('SETTINGS_INVALID', 'override', `${key}: ${problem}`);
     return { value: override, source: 'override' };
+  }
+  for (const s of sources) {
+    const parent = parentProblem(s.settings, key);
+    if (parent) throw new SettingsError('SETTINGS_INVALID', s.file, `${key}: ${parent}`);
   }
   const found = sources
     .map((s) => ({ source: s.source, file: s.file, value: valueAt(s.settings, key) }))
@@ -314,13 +345,13 @@ function parseSettingsFile(file) {
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return {};
     if (error.code === 'ELOOP') throw symlinkLoop(file);
-    throw error;
+    throw new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`);
   }
   let value;
   try {
     value = JSON.parse(text.replace(/^\uFEFF/, ''));
-  } catch (error) {
-    throw new SettingsError('SETTINGS_CORRUPT', file, `JSON 이 아니다(${error.message}). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.`);
+  } catch {
+    throw new SettingsError('SETTINGS_CORRUPT', file, 'JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.');
   }
   if (!isPlainObject(value)) {
     throw new SettingsError('SETTINGS_CORRUPT', file, 'JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.');
@@ -331,7 +362,7 @@ function parseSettingsFile(file) {
 function schemaVersionOf(settings, file) {
   const version = settings.schemaVersion ?? 0;
   if (!Number.isInteger(version) || version < 0) {
-    throw new SettingsError('SETTINGS_CORRUPT', file, `schemaVersion 이 0 이상의 정수가 아니다: ${JSON.stringify(version)}`);
+    throw new SettingsError('SETTINGS_CORRUPT', file, 'schemaVersion 이 0 이상의 정수가 아니다');
   }
   return version;
 }

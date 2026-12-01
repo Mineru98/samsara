@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { copySettingsIfAbsent, readSettingsFile, SettingsError, updateSettingsFile } from './issue-settings.mjs';
+import { copySettingsIfAbsent, readSettingsFile, reportSettingsError, updateSettingsFile } from './issue-settings.mjs';
 
 const RUNTIME = 'node';
 const SETTINGS_DIR = path.join(os.homedir(), '.issue');
@@ -579,7 +579,7 @@ function main() {
   }
   if (opts.os !== undefined && !OS_NAMES.includes(opts.os)) usage(2, `--os 는 ${OS_NAMES.join('|')} 중 하나다: ${opts.os}`);
 
-  try {
+  reportSettingsError(() => {
     if (mode === 'detect') cmdDetect(opts);
     else if (mode === 'status') cmdStatus();
     else if (mode === 'plan') cmdPlan(opts);
@@ -587,11 +587,7 @@ function main() {
     else if (mode === 'login') cmdLogin();
     else if (mode === 'config') cmdConfig(positional[0], positional[1], positional[2]);
     else usage(2, `알 수 없는 명령: ${mode}`);
-  } catch (error) {
-    if (!(error instanceof SettingsError)) throw error;
-    console.error(`✗ ${error.message}`);
-    process.exit(1);
-  }
+  });
 }
 
 /**

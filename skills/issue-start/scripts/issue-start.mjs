@@ -1147,7 +1147,7 @@ function cmdBase(root, opts) {
 
   let source = 'project';
   let base = readProjectSettings(root).git?.baseBranch;
-  if (!base) {
+  if (typeof base !== 'string' || !base) {
     base = detectBase(root, remote);
     // detectBase 는 .issue 가 무시 대상이 아니면 기록을 건너뛰므로, 기록 여부가 아니라 원격 ref 로 출처를 가린다.
     const fromRemote = git(['symbolic-ref', '--quiet', `refs/remotes/${remote}/HEAD`], { cwd: root }).code === 0

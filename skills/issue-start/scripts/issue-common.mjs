@@ -279,8 +279,15 @@ export function detectRemote(root) {
 export function detectBase(root, remote = 'origin', explicit, { persist = true } = {}) {
   if (explicit) return String(explicit).replace(new RegExp(`^${remote}/`), '');
 
-  const recorded = readProjectSettings(root).git?.baseBranch;
-  if (recorded) return recorded;
+  const section = readProjectSettings(root).git;
+  const recorded = section?.baseBranch;
+  if (typeof recorded === 'string' && recorded) return recorded;
+  const [key, value] = section != null && (typeof section !== 'object' || Array.isArray(section)) ? ['git', section] : ['git.baseBranch', recorded];
+  if (value != null && value !== '') {
+    // 잘못 쓴 기록을 판별 결과로 덮지 않는다. 사용자가 고칠 파일을 알 수 있게 남겨 둔다.
+    console.error(`! SETTINGS_INVALID: ${projectSettingsPath(root)} — ${key}: ${key === 'git' ? '객체여야' : 'string 이어야'} 한다 — 원격에서 판별한 브랜치를 쓰고 기록하지 않는다. 이 값을 고치거나 지운다.`);
+    persist = false;
+  }
 
   const opts = root ? { cwd: root } : {};
   let detected = null;
@@ -1031,6 +1038,8 @@ export function resolveSettingOrInvalid(key, opts) {
   }
 }
 
+const warnedRepoOnly = new Set();
+
 /**
  * 사용자 설정에서만 읽는 하위 키(접속 설정)가 저장소 설정에 있으면 반영되지 않는다고 알린다.
  * 저장소 설정을 읽지 못하면 조용히 넘어간다. 그 오류는 같은 파일을 읽는 type 해석이 알린다.
@@ -1044,7 +1053,12 @@ export function warnRepoOnlyKeys(root, section, keys) {
     return;
   }
   const found = keys.filter((k) => repo?.[k] != null).map((k) => `${section}.${k}`);
-  if (found.length) console.error(`! ${projectSettingsPath(root)} 의 ${found.join(', ')} 는 읽지 않습니다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둡니다.`);
+  if (!found.length) return;
+  // overview 처럼 한 명령이 트래커를 여러 번 만들어도 같은 경고는 한 번만 낸다.
+  const message = `! ${projectSettingsPath(root)} 의 ${found.join(', ')} 는 읽지 않는다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둔다.`;
+  if (warnedRepoOnly.has(message)) return;
+  warnedRepoOnly.add(message);
+  console.error(message);
 }
 
 /** 사용자가 보통 쓰는 기본 브랜치. 미결정이면 null — 호출부가 1회만 물어야 한다. */

@@ -13,7 +13,6 @@
  * 믿지 않고 매번 Journal 과 실제 PR·이슈 상태에서 다시 구한다. 원격 상태가 정본이다(ADR-014).
  * 로컬 scheduler 는 같은 저장소 안의 중복 dispatch 만 막는다. 원격 merge 의 전역 원자성은 보장하지 않는다.
  */
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -22,9 +21,9 @@ import { JournalError, listOperations, transition } from './issue-journal.mjs';
 import { LockError, repoIdentity, repositoryId, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { classifyCandidates, mergeAction, parseCandidateArgs } from './issue-merge-candidates.mjs';
 import { findApproval, readPr } from './issue-merge-guard.mjs';
+import { entryProblem, SCHEMA_VERSION, storeFileName, storeProblem } from './issue-scheduler-store.mjs';
 import { createTracker } from './issue-tracker.mjs';
 
-const SCHEMA_VERSION = 1;
 export const MAX_RETRIES = 3;
 const HISTORY_LIMIT = 20;
 const LOCK_WAIT_MS = 60_000;
@@ -66,8 +65,6 @@ export const TRANSITIONS = Object.freeze({
   cancelled: ['discovered', 'merging', 'verifying', 'recovery-required', 'failed'],
 });
 
-export const SCHEDULER_STATUSES = Object.keys(TRANSITIONS);
-
 export class SchedulerError extends Error {
   constructor(code, detail) {
     super(`${code}: ${detail}`);
@@ -79,8 +76,7 @@ export class SchedulerError extends Error {
 /* ------------------------------------------------------------------ 저장 */
 
 export function storePath(root, base) {
-  const key = createHash('sha256').update(base).digest('hex').slice(0, 16);
-  return path.join(repoIdentity(root), 'samsara', 'scheduler', `${key}.json`);
+  return path.join(repoIdentity(root), 'samsara', 'scheduler', storeFileName(base));
 }
 
 function loadStore(root, base) {
@@ -93,8 +89,12 @@ function loadStore(root, base) {
   } catch {
     throw new SchedulerError('SCHEDULER_CORRUPT', `JSON 이 아니다: ${file}`);
   }
-  if (store?.schemaVersion !== SCHEMA_VERSION) throw new SchedulerError('SCHEDULER_UNSUPPORTED_SCHEMA', `schemaVersion ${store?.schemaVersion}: ${file}`);
-  if (store.baseBranch !== base || store.repositoryId !== repoId) throw new SchedulerError('SCHEDULER_CORRUPT', `다른 저장소·base 의 파일: ${file}`);
+  const problem = storeProblem(store, { fileName: path.basename(file), repositoryId: repoId });
+  if (problem) throw new SchedulerError(problem.code, `${problem.detail}: ${file}`);
+  for (const [key, entry] of Object.entries(store.entries)) {
+    const reason = entryProblem(key, entry);
+    if (reason) throw new SchedulerError('SCHEDULER_CORRUPT', `항목 ${key} 의 ${reason}: ${file}`);
+  }
   return { file, store };
 }
 
