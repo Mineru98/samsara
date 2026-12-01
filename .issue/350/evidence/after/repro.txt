@@ -77,6 +77,14 @@ $ issue-start worktree 38 --slug offline --no-status
 ERROR: git fetch origin main --prune 실패: fatal: '<S>/nonexistent.git' does not appear to be a git repository
 fatal: Could not read from remote repository.
 exit=1
+$ issue-start worktree 50 --branch main --no-status --dry-run
+ERROR: 기준 브랜치 main 를 작업 브랜치로 쓰지 않는다.
+  --branch 를 <prefix>/50-<slug> 로 고친다.
+exit=1
+$ issue-start worktree 50 --branch main --no-status
+ERROR: 기준 브랜치 main 를 작업 브랜치로 쓰지 않는다.
+  --branch 를 <prefix>/50-<slug> 로 고친다.
+exit=1
 
 ## D31 영문 없는 slug
 $ issue-start worktree 43 --slug 한글 --no-status --dry-run
@@ -128,6 +136,23 @@ $ issue-start worktree 404 --slug lookup --no-status --dry-run --allow-pending-p
 
 (dry-run) 아무것도 생성하지 않았다.
 exit=0
+$ issue-start worktree 6 --slug dep --no-status --allow-pending-predecessors
+  브랜치 : fix/6-dep (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-6
+
+✓ 워크트리 준비 완료
+exit=0
+$ issue-start worktree 6 --slug dep --no-status
+  브랜치 : fix/6-dep (기존 재사용)
+  워크트리: <S>/proj-issue-6 (이미 <S>/proj-issue-6 에 연결됨)
+
+✓ 이미 워크트리가 있다: <S>/proj-issue-6
+exit=0
+$ issue-start worktree 6 --slug dep2 --no-status --recover --branch fix/6-other
+! 선행 이슈 #5 이 아직 끝나지 않았습니다.
+✗ 선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다.
+  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.
+exit=2
 
 ## D34 issue-end ontology-guard (증거 없는 워크트리)
 $ issue-end ontology-guard
