@@ -1637,7 +1637,7 @@ test('#355 samsara/journal·locks 가 symlink 면 merge 는 스택 대신 holdCo
       assert.equal(r.code, 3, r.stderr);
       assert.equal(r.json.held, true);
       assert.equal(r.json.holdCode, code);
-      assert.match(r.json.hint, /아무것도 실행하지 않았습니다/);
+      assert.match(r.json.hint, /아무것도 실행하지 않았다/);
       assert.match(r.json.detail, new RegExp(code));
       assert.deepEqual(mutations(r.calls), []);
       assert.deepEqual(readdirSync(outside), [], '바깥 디렉터리에 쓰지 않는다');
@@ -1652,7 +1652,7 @@ test('#355 없는 --batch-file 은 스택 없이 한 줄로 끝난다', () => {
   try {
     const r = w.cli('approve', '--operation', 'pr-merge', '--batch-file', path.join(w.tmp, 'missing.txt'));
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /^✗ --batch-file 을 읽지 못했습니다\(ENOENT\): /);
+    assert.match(r.stderr, /^✗ --batch-file \S+ 를 읽지 못했다: 파일이 없다\. /);
     assert.doesNotMatch(r.stderr, /\n\s+at /);
   } finally {
     w.done();
@@ -1671,7 +1671,7 @@ test('#355 gh 를 찾지 못하면 merge 오류가 빈 이유 대신 확인할 �
     const r = spawnSync(path.join(nogh, 'node'), [SCRIPT, 'merge', '--pr', '42', '--head', w.head(), '--method', 'squash'],
       { cwd: w.repo, env: { ...w.env, PATH: nogh }, encoding: 'utf8' });
     assert.equal(r.status, 1, r.stderr);
-    assert.match(r.stderr, /PR head branch 조회 실패: gh pr view 가 출력 없이 exit \d+ 로 끝났습니다\. gh 가 설치돼 PATH 에 있는지/);
+    assert.match(r.stderr, /PR head branch 조회 실패: gh pr view 가 출력 없이 exit \d+ 로 끝났다\. gh 가 설치돼 PATH 에 있는지/);
   } finally {
     w.done();
   }

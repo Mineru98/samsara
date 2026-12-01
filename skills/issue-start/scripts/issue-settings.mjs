@@ -117,6 +117,12 @@ export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
   }, { operation: `settings ${path.basename(path.dirname(file))}/${path.basename(file)}`, ...lockOpts, brief: true });
 }
 
+/** 파일을 읽지 못한 이유를 사람이 읽는 말로. Node 오류 코드를 그대로 내보내지 않는다. */
+export function readFailureReason(error) {
+  return { ENOENT: '파일이 없다', EISDIR: '파일이 아니라 디렉터리다', EACCES: '읽기 권한이 없다', EPERM: '읽기 권한이 없다' }[error?.code]
+    ?? '파일을 열 수 없다';
+}
+
 /* ---------------------------------------------------------------- schema */
 
 class Field {
@@ -337,7 +343,7 @@ function parseSettingsFile(file) {
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return {};
     if (error.code === 'ELOOP') throw symlinkLoop(file);
-    throw new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다(${error.code ?? error.message}). 파일이 디렉터리거나 권한이 없는지 확인한 뒤 다시 실행한다.`);
+    throw new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}. 고친 뒤 다시 실행한다.`);
   }
   let value;
   try {

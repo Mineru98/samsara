@@ -853,6 +853,7 @@ test('#355 손상 scheduler 파일은 schedule·mark 와 queue·doctor·overview
     'issueId null': (s, k) => { s.entries[k].issueId = null; },
     'prNumber 문자열': (s, k) => { s.entries[k].prNumber = String(s.entries[k].prNumber); },
     'retryCount 없음': (s, k) => { delete s.entries[k].retryCount; },
+    'observedAt 객체': (s, k) => { s.entries[k].observedAt = {}; },
     'entries 배열': (s) => { s.entries = []; },
     'entries null': (s) => { s.entries = null; },
     'entries 문자열': (s) => { s.entries = 'x'; },

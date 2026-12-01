@@ -726,7 +726,7 @@ test('merge.autoProceed 를 읽지 못하면 commit 뒤에도 멈추지 않고 f
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
     assert.deepEqual([out.committed, out.autoProceed], [true, false]);
-    assert.match(r.stderr, /EISDIR.*merge\.autoProceed 를 false 로 보고 매번 묻습니다/);
+    assert.match(r.stderr, /SETTINGS_UNREADABLE.*디렉터리다.*merge\.autoProceed 를 false 로 보고 매번 묻습니다/);
   } finally {
     t.cleanup();
   }

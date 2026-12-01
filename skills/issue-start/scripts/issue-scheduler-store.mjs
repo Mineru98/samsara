@@ -36,19 +36,21 @@ const positiveInteger = (value) => Number.isInteger(value) && value > 0;
  * 나머지 필드는 읽기 전에 다시 쓰이거나 출력에만 쓰인다.
  */
 const ENTRY_FIELDS = [
-  ['status', (v) => SCHEDULER_STATUSES.includes(v), '허용된 상태 문자열'],
-  ['prNumber', positiveInteger, '양의 정수'],
-  ['issueId', positiveInteger, '양의 정수'],
-  ['retryCount', (v) => Number.isInteger(v) && v >= 0, '0 이상의 정수'],
-  ['history', Array.isArray, '배열'],
-  ['settledOperations', Array.isArray, '배열'],
+  ['status', (v) => SCHEDULER_STATUSES.includes(v), null],
+  ['prNumber', positiveInteger, '양의 정수가'],
+  ['issueId', positiveInteger, '양의 정수가'],
+  ['retryCount', (v) => Number.isInteger(v) && v >= 0, '0 이상의 정수가'],
+  ['history', Array.isArray, '배열이'],
+  ['settledOperations', Array.isArray, '배열이'],
+  // 아직 관측하지 않은 항목은 비어 있다. schedule 은 이 값을 새 조회 시각과 문자열로 비교한다.
+  ['observedAt', (v) => v == null || (typeof v === 'string' && !Number.isNaN(Date.parse(v))), '비었거나 시각 문자열이'],
 ];
 
 /** 항목 하나를 쓸 수 없으면 사유, 쓸 수 있으면 null. 사유가 있는 항목이 하나라도 있으면 파일은 SCHEDULER_CORRUPT 다. */
 export function entryProblem(entry) {
   if (!isRecord(entry)) return '값이 객체가 아니다';
   for (const [key, ok, expected] of ENTRY_FIELDS) {
-    if (!ok(entry[key])) return key === 'status' ? `status ${JSON.stringify(entry.status)} 는 허용되지 않는다` : `${key} 가 ${expected}가 아니다`;
+    if (!ok(entry[key])) return expected ? `${key} 가 ${expected} 아니다` : `status ${JSON.stringify(entry.status)} 는 허용되지 않는다`;
   }
   return null;
 }

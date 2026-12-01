@@ -671,7 +671,7 @@ test('docs 게시는 손상·읽을 수 없는 설정에서도 던지지 않고 
   assert.match(publish().warning, /SETTINGS_CORRUPT/);
   fs.rmSync(s.user);
   fs.mkdirSync(s.project, { recursive: true });
-  assert.match(publish().warning, /EISDIR/);
+  assert.match(publish().warning, /SETTINGS_UNREADABLE.*파일이 아니라 디렉터리다/);
 });
 
 test('저장소 설정의 접속 설정은 읽지 않는다고 경고하고, 사용자 접속 설정을 가리지 않는다', (t) => {
@@ -766,13 +766,13 @@ test('#355 상위 키가 객체가 아니면 미설정이 아니라 SETTINGS_INV
 test('#355 설정 파일이 디렉터리·권한 없음이면 SETTINGS_UNREADABLE 로 멈추고 CLI 는 한 줄로 끝낸다', (t) => {
   const s = sandbox(t);
   fs.mkdirSync(s.user, { recursive: true });
-  assert.throws(() => readSettingsFile(s.user), (e) => e instanceof SettingsError && e.code === 'SETTINGS_UNREADABLE' && /EISDIR/.test(e.message));
+  assert.throws(() => readSettingsFile(s.user), (e) => e instanceof SettingsError && e.code === 'SETTINGS_UNREADABLE' && /디렉터리다/.test(e.message));
   const r = nodeIn(s.env, `
     const { reportSettingsError, readSettingsFile } = await import(${JSON.stringify(SETTINGS_URL)});
     reportSettingsError(() => readSettingsFile(${JSON.stringify(s.user)}));
   `);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^✗ SETTINGS_UNREADABLE: .*settings\.json — 읽지 못했다\(EISDIR\)/);
+  assert.match(r.stderr, /^✗ SETTINGS_UNREADABLE: .*settings\.json — 읽지 못했다: 파일이 아니라 디렉터리다\. /);
   assert.doesNotMatch(r.stderr, /\n\s+at /, '스택을 내지 않는다');
 });
 
