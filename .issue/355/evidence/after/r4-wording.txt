@@ -1,0 +1,10 @@
+commit 374ab12
+#### (1) scheduler 항목에 status·prNumber 가 없을 때 schedule mark 사유
+status 없음 → ✗ SCHEDULER_CORRUPT: 항목 101 의 status 가 없다 (가능: discovered|waiting|blocked|ready|analyzing|preflight|resolving|reviewing|awaiting-approval|merging|verifying|recovery-required|completed|failed|cancelled): $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  undefined 표기 0회
+prNumber 없음 → ✗ SCHEDULER_CORRUPT: 항목 101 의 prNumber 가 없다 (필요: 양의 정수): $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  undefined 표기 0회
+#### (2) 손상 사용자 설정 → doctor --offline 의 settings 줄
+✗ SETTINGS_CORRUPT  $W/home/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+#### (3) 저장소 설정의 provider.github 무시 경고
+! $W/repo/.issue/settings.json 의 provider.github 는 읽지 않는다. 접속 설정은 사용자 설정($W/home/.issue/settings.json)에 둔다.

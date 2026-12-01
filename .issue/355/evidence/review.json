@@ -5,53 +5,21 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "02387b58b96185c35067e0f033a77207d08c6bff",
-  "reviewedSha": "6d80f7a919a238d53fa10193ff1c062041dd6e25",
+  "reviewedSha": "7e5c4d7fdbf5123ae5da9d3c78fceff71514ab2e",
   "coverage": {
-    "total_files": 47,
-    "reviewed_files": 25,
+    "total_files": 45,
+    "reviewed_files": 23,
     "skipped_files": [
-      {
-        "path": "skills/issue-create/scripts/issue-common.mjs",
-        "reason": "generated copy of tools/shared/issue-common.mjs"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-common.mjs",
-        "reason": "generated copy of tools/shared/issue-common.mjs"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-common.mjs",
-        "reason": "generated copy of tools/shared/issue-common.mjs"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-common.mjs",
-        "reason": "generated copy of tools/shared/issue-common.mjs"
-      },
       {
         "path": "skills/gh-setup/scripts/issue-settings.mjs",
         "reason": "generated copy of tools/shared/issue-settings.mjs"
       },
       {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "generated copy of tools/shared/issue-common.mjs"
+      },
+      {
         "path": "skills/issue-create/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-settings.mjs",
         "reason": "generated copy of tools/shared/issue-settings.mjs"
       },
       {
@@ -59,23 +27,31 @@
         "reason": "generated copy of tools/shared/issue-tracker.mjs"
       },
       {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "generated bundle"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "generated copy of tools/shared/issue-common.mjs"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
         "path": "skills/issue-end/scripts/issue-tracker.mjs",
         "reason": "generated copy of tools/shared/issue-tracker.mjs"
       },
       {
-        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
-        "reason": "generated copy of tools/shared/issue-tracker.mjs"
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "generated bundle"
       },
       {
-        "path": "skills/issue-start/scripts/issue-tracker.mjs",
-        "reason": "generated copy of tools/shared/issue-tracker.mjs"
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "generated copy of tools/shared/issue-common.mjs"
       },
       {
         "path": "skills/issue-merge/scripts/issue-journal.mjs",
-        "reason": "generated copy of tools/shared/issue-journal.mjs"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-journal.mjs",
         "reason": "generated copy of tools/shared/issue-journal.mjs"
       },
       {
@@ -83,47 +59,63 @@
         "reason": "generated copy of tools/shared/issue-scheduler-store.mjs"
       },
       {
-        "path": "skills/issue-start/scripts/issue-scheduler-store.mjs",
-        "reason": "generated copy of tools/shared/issue-scheduler-store.mjs"
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
       },
       {
-        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "generated bundle"
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
       },
       {
-        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "generated bundle"
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
       },
       {
         "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
         "reason": "generated bundle"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "generated copy of tools/shared/issue-common.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "generated copy of tools/shared/issue-journal.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-scheduler-store.mjs",
+        "reason": "generated copy of tools/shared/issue-scheduler-store.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "generated copy of tools/shared/issue-tracker.mjs"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "generated copy of tools/shared/issue-settings.mjs"
       }
     ]
   },
   "findings": [
     {
       "path": "tools/shared/issue-scheduler-store.mjs",
-      "start_line": 56,
+      "start_line": 22,
+      "end_line": 24,
+      "category": "bug",
+      "severity": "low",
+      "content": "storeProblem still leaks `undefined`. When schemaVersion is missing, or the file is JSON `null` or an array, `JSON.stringify(undefined)` returns undefined, so detail becomes `schemaVersion undefined`. The write side prints it as `SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion undefined: <file>` (reproduced with `storeProblem({entries:{}}, ...)` and `storeProblem(null, ...)`). The read side shows only the code, so the leak reaches only issue-merge schedule/mark/hold/release. The old loadStore already had it, but this branch rewrote the line, and #369 requires zero `undefined` in messages. Here the value is also echoed without `shown()`, so it is not shortened. Suggested: `store?.schemaVersion === undefined ? 'schemaVersion 이 없다 (필요: 1)' : \\`schemaVersion ${shown(store.schemaVersion)} 는 지원하지 않는다 (필요: 1)\\``."
+    },
+    {
+      "path": "tools/shared/issue-scheduler-store.mjs",
+      "start_line": 25,
       "end_line": 62,
       "category": "style",
       "severity": "low",
-      "content": "entryProblem prints a literal \"undefined\" when status or prNumber is missing. For example, entryProblem(\"5\", {issueId:1}) returns `prNumber undefined 가 항목 키와 다르다`, and an entry without status returns `status undefined 는 허용되지 않는다`. These reach `✗ SCHEDULER_CORRUPT: 항목 <key> 의 ...` on issue-merge schedule/mark/hold/release. The #369 rule says that when a value is missing, the message names what is needed and the allowed values instead of `undefined`. The status message also never lists the allowed values (SCHEDULER_STATUSES). The other ENTRY_FIELDS reasons (issueId, retryCount, history, settledOperations, observedAt) omit the received value, which the rule requires. The settings-file exception does not cover scheduler files. A future observedAt gives only `observedAt 가 비었거나 지나간 ISO 시각이 아니다`, so the user cannot tell from the message that the problem is a future timestamp."
-    },
-    {
-      "path": "skills/issue-start/scripts/issue-observe.mjs",
-      "start_line": 318,
-      "end_line": 327,
-      "category": "style",
-      "severity": "low",
-      "content": "settingsFindings passes the whole SettingsError message, which already starts with `<CODE>: <file> — `, as the finding message. The doctor text renderer prefixes the code again. Reproduced with a corrupt ~/.issue/settings.json: `✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: <file> — JSON 이 아니다. ... 고치거나 지운 뒤 다시 실행한다.` and then `조치: <file> 를 고치거나 지운 뒤 다시 실행한다...`. The code and the next step both appear twice. This is the same duplication the branch fixed in exitWith (`JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH`) but reintroduced here. One fix is to strip the `<code>: ` prefix as exitWith does, or to build the finding message from the file and the reason."
-    },
-    {
-      "path": "tools/shared/issue-common.mjs",
-      "start_line": 1056,
-      "end_line": 1061,
-      "category": "style",
-      "severity": "low",
-      "content": "This branch rewrote the warnRepoOnlyKeys line (moved the text into `message` to warn only once), but the text stays in 합니다체: `... 는 읽지 않습니다. 접속 설정은 사용자 설정(...)에 둡니다.`. The #369 rule says text changed on this branch should be 해라체. The wording itself is unchanged, so this is borderline. Low priority."
+      "content": "Two new reasons in the shared store module do not show the received value, against the #369 rule that a cause sentence shows what it received. `entries 가 객체가 아니다` (line 25) and `값이 객체가 아니다` (line 62) give neither the value nor its shape. For example, a `45: null` entry on the write side prints `항목 45 의 값이 객체가 아니다`. The other entry reasons from fix 1 already use `shown()` (`받은 값: …, 필요: …`). Using it here too, e.g. `값이 객체가 아니다 (받은 값: null)`, would make the messages consistent. Scheduler files hold no credentials, so settings' documented no-echo exception does not apply."
     }
   ]
 }
