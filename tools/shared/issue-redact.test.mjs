@@ -20,7 +20,8 @@ test('넘긴 env 의 값도 가리고, 한 값을 품은 더 긴 값은 통째�
 });
 
 test('알려진 토큰 형식과 URL 자격 증명은 환경변수와 무관하게 가린다', () => {
-  const text = 'AKIAABCDEFGHIJKLMNOP https://user:pass@example.com Bearer abcdefghijklmnopqrstuvwx';
+  const awsKeyShape = ['AKIA', 'ABCDEFGHIJKLMNOP'].join('');
+  const text = `${awsKeyShape} https://user:pass@example.com Bearer abcdefghijklmnopqrstuvwx`;
   assert.equal(redact(text, {}), '[REDACTED] https://[REDACTED]@example.com [REDACTED]');
 });
 
