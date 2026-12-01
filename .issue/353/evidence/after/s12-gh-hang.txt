@@ -5,9 +5,9 @@ rc=2 60s  issue-create/scripts/issue-create.mjs labels
 rc=4 60s  issue-start/scripts/issue-start.mjs fetch 129
     | ✗ github 인증 실패: TIMEOUT: gh auth status 가 60초 안에 응답하지 않았습니다.
     |   네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.
-rc=2 61s  issue-merge/scripts/issue-merge.mjs candidates --base main
+rc=2 60s  issue-merge/scripts/issue-merge.mjs candidates --base main
     | ERROR: GH_QUERY_FAILED: gh pr list: TIMEOUT: gh pr list 가 60초 안에 응답하지 않았습니다.
-rc=0 120s  issue-merge/scripts/issue-merge.mjs inventory
+rc=0 121s  issue-merge/scripts/issue-merge.mjs inventory
     | ! github 확인 실패(TIMEOUT): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 github 상태를 확인한 뒤 다시 실행하세요.
     | ! gh 확인 실패(TIMEOUT): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.
     | {
