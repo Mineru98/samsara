@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "issue": 350,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b65690327d299076c4006cef15e547bb419e6073",
+  "reviewedSha": "b4b6d343d6329d051ebe17bb90df4dd375810bd8",
+  "coverage": {
+    "total_files": 18,
+    "reviewed_files": 7,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "생성 사본: tools/shared 원본과 바이트 동일(cmp 확인), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-ontology.mjs",
+        "reason": "생성 사본: tools/shared 원본과 바이트 동일(cmp 확인), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본: 사본 해시 번들, build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "생성 사본: tools/shared 원본과 바이트 동일(cmp 확인), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-ontology.mjs",
+        "reason": "생성 사본: tools/shared 원본과 바이트 동일(cmp 확인), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본: 사본 해시 번들, build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "생성 사본: tools/shared 원본과 바이트 동일(cmp 확인), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-ontology.mjs",
+        "reason": "생성 사본: tools/shared 원본과 바이트 동일(cmp 확인), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본: 사본 해시 번들, build-phase-capability-bundle.mjs --check 통과(3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "생성 사본: tools/shared 원본과 바이트 동일(cmp 확인), 원본에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-ontology.mjs",
+        "reason": "생성 사본: tools/shared 원본과 바이트 동일(cmp 확인), 원본에서 검토"
+      }
+    ]
+  },
+  "findings": []
+}
