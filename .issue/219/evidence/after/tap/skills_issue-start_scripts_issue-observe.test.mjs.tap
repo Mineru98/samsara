@@ -1,0 +1,112 @@
+TAP version 13
+# Subtest: 중단된 워크트리 생성을 operations·doctor 가 복구 명령과 함께 보여 주고, 안내대로 하면 끝난다
+ok 1 - 중단된 워크트리 생성을 operations·doctor 가 복구 명령과 함께 보여 주고, 안내대로 하면 끝난다
+  ---
+  duration_ms: 925.04944
+  type: 'test'
+  ...
+# Subtest: 살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 없는 lock 을 구분한다
+ok 2 - 살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 없는 lock 을 구분한다
+  ---
+  duration_ms: 447.17746
+  type: 'test'
+  ...
+# Subtest: lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock 디렉터리나 파일을 거부한다
+ok 3 - lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock 디렉터리나 파일을 거부한다
+  ---
+  duration_ms: 267.068698
+  type: 'test'
+  ...
+# Subtest: agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다
+ok 4 - agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다
+  ---
+  duration_ms: 859.297575
+  type: 'test'
+  ...
+# Subtest: 진행 중인 작업은 active 로 보이고 복구 안내를 내지 않는다
+ok 5 - 진행 중인 작업은 active 로 보이고 복구 안내를 내지 않는다
+  ---
+  duration_ms: 387.506045
+  type: 'test'
+  ...
+# Subtest: 각 명령의 --json 출력이 references/observe.md 의 구조와 같다
+ok 6 - 각 명령의 --json 출력이 references/observe.md 의 구조와 같다
+  ---
+  duration_ms: 791.009171
+  type: 'test'
+  ...
+# Subtest: 조회 전후로 저장소·index·Journal·lock·scheduler 가 그대로다
+ok 7 - 조회 전후로 저장소·index·Journal·lock·scheduler 가 그대로다
+  ---
+  duration_ms: 2003.364723
+  type: 'test'
+  ...
+# Subtest: doctor 는 열린 이슈의 status:close 라벨을 잡고, 트래커 조회 실패는 확인 못 함으로 낸다
+ok 8 - doctor 는 열린 이슈의 status:close 라벨을 잡고, 트래커 조회 실패는 확인 못 함으로 낸다
+  ---
+  duration_ms: 262.422897
+  type: 'test'
+  ...
+# Subtest: scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 queue·doctor 가 보여 준다
+ok 9 - scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 queue·doctor 가 보여 준다
+  ---
+  duration_ms: 169.708259
+  type: 'test'
+  ...
+# Subtest: 중단된 정리에서 워크트리가 사라져도 브랜치를 포함한 복구 명령을 안내한다
+ok 10 - 중단된 정리에서 워크트리가 사라져도 브랜치를 포함한 복구 명령을 안내한다
+  ---
+  duration_ms: 169.129191
+  type: 'test'
+  ...
+# Subtest: agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 이슈·같은 역할만 겹친다고 본다
+ok 11 - agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 이슈·같은 역할만 겹친다고 본다
+  ---
+  duration_ms: 887.600145
+  type: 'test'
+  ...
+# Subtest: 이슈를 모르는 작업은 워크트리 lock 을 쥔 프로세스가 살아 있으면 진행 중이다
+ok 12 - 이슈를 모르는 작업은 워크트리 lock 을 쥔 프로세스가 살아 있으면 진행 중이다
+  ---
+  duration_ms: 216.289357
+  type: 'test'
+  ...
+# Subtest: lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock 이 아니라 대기로 보인다
+ok 13 - lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock 이 아니라 대기로 보인다
+  ---
+  duration_ms: 431.969291
+  type: 'test'
+  ...
+# Subtest: overview 는 선행 관계가 있는 묶음의 의존 그래프와 이슈별 상태를 함께 낸다
+ok 14 - overview 는 선행 관계가 있는 묶음의 의존 그래프와 이슈별 상태를 함께 낸다
+  ---
+  duration_ms: 747.688291
+  type: 'test'
+  ...
+# Subtest: overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다
+ok 15 - overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다
+  ---
+  duration_ms: 633.64334
+  type: 'test'
+  ...
+# Subtest: overview 는 손상된 review.json·scheduler 이력에서도 멈추지 않는다
+ok 16 - overview 는 손상된 review.json·scheduler 이력에서도 멈추지 않는다
+  ---
+  duration_ms: 562.186884
+  type: 'test'
+  ...
+# Subtest: overview 의 --json 출력이 references/observe.md 의 구조와 같다
+ok 17 - overview 의 --json 출력이 references/observe.md 의 구조와 같다
+  ---
+  duration_ms: 491.478761
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10308.424974

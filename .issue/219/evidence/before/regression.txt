@@ -1,0 +1,93 @@
+# commit 888cb271d63c192a0a8861910c18201d4608152a 2026-12-01T04:18:25Z node v24.22.1 git 2.43.0 wt=/tmp/claude-1000/-home-mineru-Documents-Github-samsara/9a2202cb-0ee6-43c3-b854-82c2e4e1edbf/scratchpad/wt-bin/v0.83.0/worktrunk-aarch64-unknown-linux-musl/wt pwsh=missing
+hooks/check-cli.test.mjs tests=39 pass=39 fail=0 skipped=0 exit=0
+scripts/agent-copies.test.mjs tests=9 pass=9 fail=0 skipped=0 exit=0
+scripts/attribution.test.mjs tests=11 pass=11 fail=0 skipped=0 exit=0
+scripts/benchmark-worktree.test.mjs tests=3 pass=3 fail=0 skipped=0 exit=0
+scripts/build-phase-capability-bundle.test.mjs tests=9 pass=9 fail=0 skipped=0 exit=0
+scripts/build-shared-modules.test.mjs tests=2 pass=2 fail=0 skipped=0 exit=0
+scripts/check-shared.test.mjs tests=6 pass=6 fail=0 skipped=0 exit=0
+scripts/issue-number-inference.test.mjs tests=1 pass=1 fail=0 skipped=0 exit=0
+scripts/parallel-worktree-recovery.test.mjs tests=20 pass=20 fail=0 skipped=0 exit=0
+scripts/security-secrets.test.mjs tests=1 pass=1 fail=0 skipped=0 exit=0
+scripts/verify-distribution.test.mjs tests=3 pass=3 fail=0 skipped=0 exit=0
+skills/gh-setup/scripts/gh-env.test.mjs tests=25 pass=24 fail=0 skipped=1 exit=0
+    skip: ok 23 - gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다 # SKIP pwsh 없음
+skills/herdr-orch/scripts/handle.test.mjs tests=47 pass=47 fail=0 skipped=0 exit=0
+skills/herdr-orch/scripts/start-tab.test.mjs tests=8 pass=8 fail=0 skipped=0 exit=0
+skills/herdr-orch/scripts/watch-tab.test.mjs tests=6 pass=6 fail=0 skipped=0 exit=0
+skills/issue-create/scripts/attribution-cleanup.test.mjs tests=4 pass=4 fail=0 skipped=0 exit=0
+skills/issue-create/scripts/issue-create.test.mjs tests=15 pass=15 fail=0 skipped=0 exit=0
+skills/issue-create/scripts/issue-tracker-jira.test.mjs tests=4 pass=4 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-deps.test.mjs tests=11 pass=11 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-args.test.mjs tests=4 pass=4 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-ci.test.mjs tests=6 pass=6 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-cleanup.test.mjs tests=29 pass=29 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-guard.test.mjs tests=39 pass=39 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-head.test.mjs tests=8 pass=8 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs tests=11 pass=11 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs tests=8 pass=8 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-preflight.test.mjs tests=5 pass=5 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-remote.test.mjs tests=16 pass=16 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-resolver.test.mjs tests=21 pass=21 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-resolve.test.mjs tests=4 pass=4 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-scheduler.test.mjs tests=29 pass=29 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-unblocked.test.mjs tests=8 pass=8 fail=0 skipped=0 exit=0
+skills/issue-review/scripts/issue-review.test.mjs tests=20 pass=20 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/commit-check.test.mjs tests=26 pass=26 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/issue-agent-launch.test.mjs tests=5 pass=5 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/issue-observe.test.mjs tests=17 pass=17 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/issue-start-base.test.mjs tests=15 pass=15 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/issue-start-dryrun.test.mjs tests=14 pass=14 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/issue-start-evidence-urls.test.mjs tests=2 pass=2 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/issue-start-recovery.test.mjs tests=16 pass=16 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/issue-start.test.mjs tests=8 pass=8 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/issue-start-worktree.test.mjs tests=40 pass=40 fail=0 skipped=0 exit=0
+skills/issue-start/scripts/worktree-provider.test.mjs tests=48 pass=48 fail=0 skipped=0 exit=0
+skills/issue-version/scripts/issue-version.test.mjs tests=57 pass=57 fail=0 skipped=0 exit=0
+skills/issue-watch/scripts/watchdog-integration.test.mjs tests=13 pass=13 fail=0 skipped=0 exit=0
+skills/issue-watch/scripts/watchdog.test.mjs tests=8 pass=8 fail=0 skipped=0 exit=0
+tools/issue-ontology/ontology.test.mjs tests=13 pass=13 fail=0 skipped=0 exit=0
+tools/shared/issue-history.test.mjs tests=15 pass=15 fail=0 skipped=0 exit=0
+tools/shared/issue-journal.test.mjs tests=17 pass=17 fail=0 skipped=0 exit=0
+tools/shared/issue-lock.test.mjs tests=46 pass=46 fail=0 skipped=0 exit=0
+tools/shared/issue-recovery.test.mjs tests=8 pass=8 fail=0 skipped=0 exit=0
+tools/shared/issue-settings.test.mjs tests=44 pass=44 fail=0 skipped=0 exit=0
+tools/shared/worktree-environment.test.mjs tests=29 pass=29 fail=0 skipped=0 exit=0
+TOTAL tests=873 pass=872 fail=0 skipped=1
+shared modules: 17 sources, 64 copies match
+check-shared exit=0
+closure: 92/92 match
+capability bundle: 3 copies match
+capability-bundle exit=0
+대상: HEAD 사본 (/home/mineru/Documents/Github/samsara-issue-219)
+환경: linux · node v24.22.1
+
+pass    manifest-version    매니페스트·버전 소스의 버전이 모두 같다
+        7개 버전 소스 모두 0.3.15
+pass    manifest-paths      매니페스트가 가리키는 skills·agents·hook 파일이 설치본에 있다
+        매니페스트 4개, 스킬 10개, hook 명령 1개
+pass    shared-drift        [T34] 공통 모듈 사본이 tools/shared 단일 원본과 같다
+        사본 64개가 tools/shared 와 같다
+pass    capability-bundle   [T35] phase capability bundle 폐쇄가 설치본 파일과 맞다
+        capability bundle: 3 copies match
+pass    standalone-imports  [T36] 스킬 단독 설치에서 import 가 스킬 폴더 안에서 끝난다
+        모듈 78개, 선택 의존성: sharp (issue-end/scripts/capture.mjs), sharp (issue-start/scripts/capture.mjs)
+pass    standalone-load     [T36] 스킬 단독 설치에서 모든 스크립트가 로드된다
+        스크립트 91개 로드·구문 확인
+pass    guard-plugin        [T36] 플러그인 캐시에서 ontology guard 가 실제로 판정한다 (R-01)
+        무관한 cwd 에서 5개 사례 판정 (위반 3개 차단)
+pass    guard-standalone    [T36] 스킬 단독 설치에서 guard 는 막히고 ISSUE_ONTOLOGY_ROOT 로 동작한다 (ADR-018)
+        island 없으면 정상 사실도 막고(fail-closed), ISSUE_ONTOLOGY_ROOT 를 주면 사례대로 판정
+pass    hook                [T63] SessionStart hook 이 설치본에서 돌고 버전·읽기 조회만 실행한다
+        hook 1개, 격리 HOME 에 cli 7종 기록, 점검 대상 CLI 6종 호출 6회 모두 --version 또는 git rev-parse
+pass    security-tests      [T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70] 보안 테스트 묶음이 설치본에서 통과한다
+        pass 242 / fail 0 / skipped 7 (9개 파일)
+not-run marketplace-install [T40] Claude Code·Codex·Grok 마켓플레이스 실제 설치
+        실제 plugin install 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 커밋된 HEAD 트리(git archive) 사본으로 대신 검사했다
+not-run other-platforms     [T40] macOS·Windows 에서 같은 검사
+        linux 에서만 돌았다. 다른 플랫폼 CI 가 없다(R-17)
+pass    cache-copy-policy   [T49] cache 복사 과정에서 .issue 와 secret 제외
+        설치본 issue-start environment 로 승인 cache 복사(node_modules copied files=1 bytes=20). cache 안에 심은 .issue·secret 32개(금지 이름·패턴 29종)는 워크트리에 없고, 금지 경로 승인 6건은 금지 사유로 거부
+
+pass 11 · fail 0 · not-run 2
+verify-distribution exit=0

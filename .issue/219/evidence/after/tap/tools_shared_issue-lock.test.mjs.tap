@@ -1,0 +1,370 @@
+TAP version 13
+# Subtest: repository identity
+    # Subtest: linked worktree and subdirectory share the identity, a bare repo has its own
+    ok 1 - linked worktree and subdirectory share the identity, a bare repo has its own
+      ---
+      duration_ms: 45.558253
+      type: 'test'
+      ...
+    # Subtest: repository locks live under <git-common-dir>/samsara/locks, user settings lock under home
+    ok 2 - repository locks live under <git-common-dir>/samsara/locks, user settings lock under home
+      ---
+      duration_ms: 21.744555
+      type: 'test'
+      ...
+    1..2
+ok 1 - repository identity
+  ---
+  duration_ms: 67.651694
+  type: 'suite'
+  ...
+# Subtest: T52 same repository through linked worktrees
+    # Subtest: simultaneous requests from two linked worktrees: exactly one acquires
+    ok 1 - simultaneous requests from two linked worktrees: exactly one acquires
+      ---
+      duration_ms: 1546.293558
+      type: 'test'
+      ...
+    # Subtest: a lock held from the main checkout blocks the same scope from the linked worktree
+    ok 2 - a lock held from the main checkout blocks the same scope from the linked worktree
+      ---
+      duration_ms: 425.416341
+      type: 'test'
+      ...
+    1..2
+ok 2 - T52 same repository through linked worktrees
+  ---
+  duration_ms: 1972.235557
+  type: 'suite'
+  ...
+# Subtest: T69 separate clones
+    # Subtest: two clones of one origin do not block each other
+    ok 1 - two clones of one origin do not block each other
+      ---
+      duration_ms: 86.813079
+      type: 'test'
+      ...
+    1..1
+ok 3 - T69 separate clones
+  ---
+  duration_ms: 87.078492
+  type: 'suite'
+  ...
+# Subtest: T27 T28 owner liveness
+    # Subtest: T27 a lock whose owner process was killed is reclaimed
+    ok 1 - T27 a lock whose owner process was killed is reclaimed
+      ---
+      duration_ms: 88.503511
+      type: 'test'
+      ...
+    # Subtest: T27 several processes reclaiming the same dead lock: exactly one acquires
+    ok 2 - T27 several processes reclaiming the same dead lock: exactly one acquires
+      ---
+      duration_ms: 1594.428057
+      type: 'test'
+      ...
+    # Subtest: T28 a lock held by a live owner is never force-released
+    ok 3 - T28 a lock held by a live owner is never force-released
+      ---
+      duration_ms: 396.131204
+      type: 'test'
+      ...
+    # Subtest: an owner that exits inside the callback still releases
+    ok 4 - an owner that exits inside the callback still releases
+      ---
+      duration_ms: 64.98353
+      type: 'test'
+      ...
+    1..4
+ok 4 - T27 T28 owner liveness
+  ---
+  duration_ms: 2144.651866
+  type: 'suite'
+  ...
+# Subtest: T53 PID reuse and surviving children
+    # Subtest: a live PID that started at a different time is treated as a reused PID and reclaimed
+    ok 1 - a live PID that started at a different time is treated as a reused PID and reclaimed
+      ---
+      duration_ms: 71.833756
+      type: 'test'
+      ...
+    # Subtest: a dead owner whose child is still running is not reclaimed until the child ends
+    ok 2 - a dead owner whose child is still running is not reclaimed until the child ends
+      ---
+      duration_ms: 410.625781
+      type: 'test'
+      ...
+    1..2
+ok 5 - T53 PID reuse and surviving children
+  ---
+  duration_ms: 482.773318
+  type: 'suite'
+  ...
+# Subtest: same process
+    # Subtest: a second async flow asking for a key this process holds fails at once instead of waiting out the timeout
+    ok 1 - a second async flow asking for a key this process holds fails at once instead of waiting out the timeout
+      ---
+      duration_ms: 136.08044
+      type: 'test'
+      ...
+    # Subtest: another copy of the module loaded in the same process also fails at once
+    ok 2 - another copy of the module loaded in the same process also fails at once
+      ---
+      duration_ms: 34.530204
+      type: 'test'
+      ...
+    # Subtest: a worker thread of the same process still waits for the main thread to release
+    ok 3 - a worker thread of the same process still waits for the main thread to release
+      ---
+      duration_ms: 285.082866
+      type: 'test'
+      ...
+    1..3
+ok 6 - same process
+  ---
+  duration_ms: 456.130941
+  type: 'suite'
+  ...
+# Subtest: child marker per lock
+    # Subtest: a child started under lock A does not hold back reclaiming lock B
+    ok 1 - a child started under lock A does not hold back reclaiming lock B
+      ---
+      duration_ms: 73.454201
+      type: 'test'
+      ...
+    1..1
+ok 7 - child marker per lock
+  ---
+  duration_ms: 73.660621
+  type: 'suite'
+  ...
+# Subtest: leftover files after a crash
+    # Subtest: a claim left by a reclaimer that died is itself reclaimed, so the dead owner lock is taken
+    ok 1 - a claim left by a reclaimer that died is itself reclaimed, so the dead owner lock is taken
+      ---
+      duration_ms: 103.260732
+      type: 'test'
+      ...
+    # Subtest: a claim whose claimant cannot be verified holds the lock as LOCK_OWNER_UNKNOWN and names the claim
+    ok 2 - a claim whose claimant cannot be verified holds the lock as LOCK_OWNER_UNKNOWN and names the claim
+      ---
+      duration_ms: 266.448914
+      type: 'test'
+      ...
+    # Subtest: taking a lock clears its leftover temp records and claims of dead processes, and keeps those of live ones
+    ok 3 - taking a lock clears its leftover temp records and claims of dead processes, and keeps those of live ones
+      ---
+      duration_ms: 110.853818
+      type: 'test'
+      ...
+    1..3
+ok 8 - leftover files after a crash
+  ---
+  duration_ms: 481.015217
+  type: 'suite'
+  ...
+# Subtest: owners that cannot be verified
+    # Subtest: a lock from another host is held as LOCK_OWNER_UNKNOWN even when its PID is gone
+    ok 1 - a lock from another host is held as LOCK_OWNER_UNKNOWN even when its PID is gone
+      ---
+      duration_ms: 260.784294
+      type: 'test'
+      ...
+    # Subtest: an unreadable owner record is held as LOCK_OWNER_UNKNOWN and left in place
+    ok 2 - an unreadable owner record is held as LOCK_OWNER_UNKNOWN and left in place
+      ---
+      duration_ms: 134.026271
+      type: 'test'
+      ...
+    1..2
+ok 9 - owners that cannot be verified
+  ---
+  duration_ms: 395.045385
+  type: 'suite'
+  ...
+# Subtest: brief locks (\#301)
+    # Subtest: without a child scan, a brief lock whose owner was killed is reclaimed without waiting
+    ok 1 - without a child scan, a brief lock whose owner was killed is reclaimed without waiting
+      ---
+      duration_ms: 138.799177
+      type: 'test'
+      ...
+    # Subtest: without a child scan, a plain lock whose owner was killed is still held as LOCK_OWNER_UNKNOWN
+    ok 2 - without a child scan, a plain lock whose owner was killed is still held as LOCK_OWNER_UNKNOWN
+      ---
+      duration_ms: 314.610508
+      type: 'test'
+      ...
+    # Subtest: a brief lock whose owner is alive is never reclaimed
+    ok 3 - a brief lock whose owner is alive is never reclaimed
+      ---
+      duration_ms: 325.265124
+      type: 'test'
+      ...
+    # Subtest: a brief waiter stops at once on an unverifiable owner older than its timeout and names the file to delete
+    ok 4 - a brief waiter stops at once on an unverifiable owner older than its timeout and names the file to delete
+      ---
+      duration_ms: 38.431476
+      type: 'test'
+      ...
+    # Subtest: a brief waiter still waits out its timeout on an unverifiable owner that took the lock just now
+    ok 5 - a brief waiter still waits out its timeout on an unverifiable owner that took the lock just now
+      ---
+      duration_ms: 331.833486
+      type: 'test'
+      ...
+    # Subtest: a lock taken after a wait is dated from when it was taken, not from when the wait began
+    ok 6 - a lock taken after a wait is dated from when it was taken, not from when the wait began
+      ---
+      duration_ms: 1571.358807
+      type: 'test'
+      ...
+    # Subtest: a brief lock does not hand its token to child processes
+    ok 7 - a brief lock does not hand its token to child processes
+      ---
+      duration_ms: 18.801331
+      type: 'test'
+      ...
+    1..7
+ok 10 - brief locks (\#301)
+  ---
+  duration_ms: 2739.724352
+  type: 'suite'
+  ...
+# Subtest: timeout, ordering and release
+    # Subtest: timeout returns a structured LOCK_TIMEOUT error
+    ok 1 - timeout returns a structured LOCK_TIMEOUT error
+      ---
+      duration_ms: 304.428085
+      type: 'test'
+      ...
+    # Subtest: nested acquisition must follow the canonical order
+    ok 2 - nested acquisition must follow the canonical order
+      ---
+      duration_ms: 42.214075
+      type: 'test'
+      ...
+    # Subtest: git-admin is the innermost scope: it nests inside issue and worktree, never around them
+    ok 3 - git-admin is the innermost scope: it nests inside issue and worktree, never around them
+      ---
+      duration_ms: 27.395795
+      type: 'test'
+      ...
+    # Subtest: issue ids are ordered numerically, so issue 10 nests inside issue 9
+    ok 4 - issue ids are ordered numerically, so issue 10 nests inside issue 9
+      ---
+      duration_ms: 23.864978
+      type: 'test'
+      ...
+    # Subtest: a timeout on a later key gives back the keys already taken
+    ok 5 - a timeout on a later key gives back the keys already taken
+      ---
+      duration_ms: 271.764381
+      type: 'test'
+      ...
+    # Subtest: unrelated async callbacks running side by side are not ordering violations
+    ok 6 - unrelated async callbacks running side by side are not ordering violations
+      ---
+      duration_ms: 144.413407
+      type: 'test'
+      ...
+    # Subtest: a worktree path names one lock before and after it exists, through symlinks and relative to cwd
+    ok 7 - a worktree path names one lock before and after it exists, through symlinks and relative to cwd
+      ---
+      duration_ms: 30.337612
+      type: 'test'
+      ...
+    # Subtest: the owner token is not handed to processes started after the last release
+    ok 8 - the owner token is not handed to processes started after the last release
+      ---
+      duration_ms: 23.006385
+      type: 'test'
+      ...
+    # Subtest: release refuses to delete a lock someone else now owns
+    ok 9 - release refuses to delete a lock someone else now owns
+      ---
+      duration_ms: 25.765013
+      type: 'test'
+      ...
+    # Subtest: global-user-settings lock lives under the given home and needs no repository
+    ok 10 - global-user-settings lock lives under the given home and needs no repository
+      ---
+      duration_ms: 0.367687
+      type: 'test'
+      ...
+    # Subtest: an async callback keeps the lock until it settles
+    ok 11 - an async callback keeps the lock until it settles
+      ---
+      duration_ms: 41.034708
+      type: 'test'
+      ...
+    1..11
+ok 11 - timeout, ordering and release
+  ---
+  duration_ms: 935.514673
+  type: 'suite'
+  ...
+# Subtest: unsafe lock paths
+    # Subtest: a symlinked locks or samsara directory is refused before any lock is written there (T37)
+    ok 1 - a symlinked locks or samsara directory is refused before any lock is written there (T37)
+      ---
+      duration_ms: 40.625005
+      type: 'test'
+      ...
+    # Subtest: a lock file replaced by a symlink is neither followed nor deleted (T37)
+    ok 2 - a lock file replaced by a symlink is neither followed nor deleted (T37)
+      ---
+      duration_ms: 21.749849
+      type: 'test'
+      ...
+    # Subtest: a user lock under a symlinked ~/.issue still works, but a symlinked ~/.issue/locks is refused
+    ok 3 - a user lock under a symlinked ~/.issue still works, but a symlinked ~/.issue/locks is refused
+      ---
+      duration_ms: 0.518314
+      type: 'test'
+      ...
+    # Subtest: lock directories are private to the user and lock records hold no environment values
+    ok 4 - lock directories are private to the user and lock records hold no environment values
+      ---
+      duration_ms: 20.314735
+      type: 'test'
+      ...
+    1..4
+ok 12 - unsafe lock paths
+  ---
+  duration_ms: 83.477348
+  type: 'suite'
+  ...
+# Subtest: 저장소 판정이 실패하면 git 이 알린 이유를 오류에 남긴다(\#218, 진단 가능성)
+ok 13 - 저장소 판정이 실패하면 git 이 알린 이유를 오류에 남긴다(\#218, 진단 가능성)
+  ---
+  duration_ms: 2.619345
+  type: 'test'
+  ...
+# Subtest: 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: failed to read /r/.git/worktrees/w1/commondir: Success
+ok 14 - 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: failed to read /r/.git/worktrees/w1/commondir: Success
+  ---
+  duration_ms: 109.751826
+  type: 'test'
+  ...
+# Subtest: 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: failed to read '/r/.git/worktrees/w1/locked': No such file or directory
+ok 15 - 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: failed to read '/r/.git/worktrees/w1/locked': No such file or directory
+  ---
+  duration_ms: 110.895399
+  type: 'test'
+  ...
+# Subtest: 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: Invalid path '/r/.git/worktrees/w1': No such file or directory
+ok 16 - 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: Invalid path '/r/.git/worktrees/w1': No such file or directory
+  ---
+  duration_ms: 110.60189
+  type: 'test'
+  ...
+1..16
+# tests 46
+# suites 12
+# pass 46
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10363.490686

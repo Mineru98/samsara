@@ -1,0 +1,200 @@
+T01	pass=2 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T01 Worktrunk(wt) 가 PATH 에 없어도 기존 흐름이 그대로 동작한다
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T01·T67 git.provider 가 native 면 미설정과 같은 출력이고 wt 를 부르지 않는다
+T02	pass=4 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [native] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [worktrunk(scripted)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+T03	pass=3 fail=0 skip=0
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [native] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [worktrunk(scripted)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+T04	pass=2 fail=0 skip=0
+    pass	scripts/parallel-worktree-recovery.test.mjs	T04 같은 이슈를 8번 동시에 요청해도 워크트리와 브랜치는 하나다
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T04 같은 이슈를 다시 요청하면 기존 워크트리를 재사용하고 새로 만들지 않는다
+T05	pass=6 fail=0 skip=0
+    pass	scripts/parallel-worktree-recovery.test.mjs	T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 1/5)
+    pass	scripts/parallel-worktree-recovery.test.mjs	T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 2/5)
+    pass	scripts/parallel-worktree-recovery.test.mjs	T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 3/5)
+    pass	scripts/parallel-worktree-recovery.test.mjs	T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 4/5)
+    pass	scripts/parallel-worktree-recovery.test.mjs	T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 5/5)
+    pass	scripts/parallel-worktree-recovery.test.mjs	T05 [worktrunk(real)] 서로 다른 10개 이슈를 병렬로 만들고 정리한다
+T06	pass=1 fail=0 skip=0
+    pass	scripts/parallel-worktree-recovery.test.mjs	T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다
+T07	pass=4 fail=0 skip=0
+    pass	scripts/parallel-worktree-recovery.test.mjs	T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T07 Worktrunk 실행 중 실패는 native 로 다시 만들지 않고, 재실행은 재조정으로 넘어가 중복 생성이 없다
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T07 Worktrunk 생성이 시간 초과면 남은 흔적이 없어도 Journal 을 recovery-required 로 남기고 재조정이 분류한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T07·T38 실행 중 실패는 성공으로 보지 않고 native 로 다시 만들지 않는다
+T08	pass=4 fail=0 skip=0
+    pass	scripts/parallel-worktree-recovery.test.mjs	T08·T33 병렬 생성·정리는 다른 에이전트 워크트리, 메인 체크아웃, 정리 대상의 미커밋 변경을 건드리지 않는다
+    pass	skills/issue-merge/scripts/issue-merge-cleanup.test.mjs	T08 승인 없는 --force 와 승인 뒤 생긴 미커밋 변경은 지우지 않는다
+    pass	skills/issue-merge/scripts/issue-merge-cleanup.test.mjs	T08 승인한 미커밋 변경은 --force 가 있을 때만 버린다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T08 force 는 계획한 미커밋 상태만 버리고, 계획 뒤 상태가 바뀌면 PLAN_STALE 로 멈춘다
+T09	pass=1 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T09 사용자 지정 경로: --path 를 그대로 쓰고 설정과 다르면 경고만 한다
+T10	pass=2 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T10 sibling: 저장소 옆에 <repo>-issue-<n> 을 만들고 세 키를 출력한다
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T10 children: .issue/worktrees/<n>-<slug> 에 만들고 표시 경로는 상대 경로다
+T11	pass=2 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T11 로컬 브랜치가 있으면 그 브랜치를 그대로 체크아웃한다
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T11 원격 브랜치만 있으면 추적 브랜치를 만들어 체크아웃한다
+T12	pass=1 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T12 .issue/<n>/ 를 복사하되 evidence·pure-tree 는 빼고 기존 파일은 덮어쓰지 않는다
+T13	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-cleanup.test.mjs	T13 제거 뒤 evidence/issue-* 브랜치가 로컬·원격에 남고 evidencePreserved 로 확인된다
+T14	pass=4 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	\#211 T15·T14 autoSetup 이면 메타데이터 복사 뒤 setup 을 기다리고, 승인 없는 hook 은 ENVIRONMENT_HOLD · exit 9 로 구현 전에 멈춘다
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	\#211 T14 승인된 hook 이 실패하면 worktree 가 HOOK_FAILED · exit 9 로 멈추고 재실행해도 completed 로 바뀌지 않는다
+    pass	tools/shared/worktree-environment.test.mjs	T14 hook 이 실패하면 HOOK_FAILED 로 남고 before 증거·구현 진입이 막힌다. 로그는 secret 을 가린다
+    pass	tools/shared/worktree-environment.test.mjs	T14 시간 제한을 넘긴 hook 은 그룹째 정리되고 HOOK_FAILED(timeout) 다
+T15	pass=5 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	\#211 T15·T14 autoSetup 이면 메타데이터 복사 뒤 setup 을 기다리고, 승인 없는 hook 은 ENVIRONMENT_HOLD · exit 9 로 구현 전에 멈춘다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T15·T62 wt 호출은 격리 설정·hook 억제·SAMSARA 경로·브랜치 보존을 강제하고 일괄 승인을 쓰지 않는다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T15·T62 [real] 사용자·저장소 Worktrunk 설정과 hook 이 경로·hook·브랜치 정책을 바꾸지 못한다
+    pass	tools/shared/worktree-environment.test.mjs	T15 승인 기록이 없는 hook 은 실행하지 않고 HOOK_NOT_APPROVED 로 남긴다. Worktrunk 승인과 --yes 는 승인으로 보지 않는다
+    pass	tools/shared/worktree-environment.test.mjs	T15 승인 뒤 명령이 바뀌면 승인이 무효이고, 같은 명령이면 실행된다
+T16	pass=1 fail=0 skip=0
+    pass	skills/issue-start/scripts/commit-check.test.mjs	이슈 영향 범위 밖 파일은 승인이 필요한 out-of-scope 로 보고된다 (T16)
+T17	pass=2 fail=0 skip=0
+    pass	skills/issue-start/scripts/commit-check.test.mjs	staged 내용의 토큰은 suspected-secret 으로 보고되고 값은 출력에 나오지 않는다 (T17)
+    pass	skills/issue-start/scripts/commit-check.test.mjs	.gitattributes 로 binary 처리한 텍스트 파일의 토큰도 찾고, 실제 binary 만 notScanned 다 (T17 우회)
+T18	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T18 R-11 리뷰 뒤 코드 커밋이 올라오면 approve 가 기록하지 않고 merge 도 하지 않는다
+    pass	skills/issue-review/scripts/issue-review.test.mjs	T18 리뷰 뒤 코드 커밋은 stale 이고 무효화된 검증을 알린다
+T19	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T19 승인 뒤 head 가 바뀌면 merge 를 막는다
+T20	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T20 T58 승인 뒤 base 가 바뀌면 preflight 를 다시 계산하고 결과대로 진행하거나 막는다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T20 T58 preflight 를 본 뒤 승인 전에 base 가 움직여 충돌하면 approve 가 기록하지 않는다
+T21	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T21 승인 뒤 checks 가 바뀌면 CI 판정을 다시 계산한다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T21 승인 때 있던 check 일부만 사라져도 STALE_CHECKS 로 멈춘다
+T22	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-preflight.test.mjs	T22 실제 텍스트 충돌은 confirmed 로 보고된다
+T23	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-preflight.test.mjs	T23 같은 파일을 건드렸지만 merge 가 깨끗하면 confirmed 가 아니다
+T24	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-preflight.test.mjs	T24 누적 시뮬레이션에서만 나는 충돌이 보고에 반영된다
+T25	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-scheduler.test.mjs	같은 scheduler 를 동시에 두 번 돌려도 같은 PR 은 한 번만 merge 단계로 간다(T25)
+T26	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-scheduler.test.mjs	merging 중 죽은 merge 는 실제 PR 상태를 보고 이어간다: 열려 있으면 재시도(T26)
+    pass	skills/issue-merge/scripts/issue-merge-scheduler.test.mjs	merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying 으로 이어 close 를 남긴다(T26, T55)
+T27	pass=3 fail=0 skip=0
+    pass	tools/shared/issue-lock.test.mjs	T27 a lock whose owner process was killed is reclaimed
+    pass	tools/shared/issue-lock.test.mjs	T27 several processes reclaiming the same dead lock: exactly one acquires
+    pass	tools/shared/issue-lock.test.mjs	T27 T28 owner liveness
+T28	pass=2 fail=0 skip=0
+    pass	tools/shared/issue-lock.test.mjs	T28 a lock held by a live owner is never force-released
+    pass	tools/shared/issue-lock.test.mjs	T27 T28 owner liveness
+T29	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-deps.test.mjs	서로를 선행으로 적은 이슈 묶음은 순환으로 보고되고 순서를 내지 않는다(T29)
+T30	pass=0 fail=0 skip=0
+T31	pass=1 fail=0 skip=0
+    pass	tools/shared/issue-history.test.mjs	T31: amend 뒤 branch push 는 held 로 멈추고 원격 history 를 바꾸지 않는다
+T32	pass=0 fail=0 skip=0
+T33	pass=1 fail=0 skip=0
+    pass	scripts/parallel-worktree-recovery.test.mjs	T08·T33 병렬 생성·정리는 다른 에이전트 워크트리, 메인 체크아웃, 정리 대상의 미커밋 변경을 건드리지 않는다
+T34	pass=0 fail=0 skip=0
+T35	pass=0 fail=0 skip=0
+T36	pass=0 fail=0 skip=0
+T37	pass=4 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-cleanup.test.mjs	T37 symlink 경로와 .. 로 벗어난 경로는 거부하고 바깥 파일을 건드리지 않는다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T37 planRemove 는 symlink 경로와 등록되지 않은 경로를 지우지 않는다
+    pass	tools/shared/issue-lock.test.mjs	a symlinked locks or samsara directory is refused before any lock is written there (T37)
+    pass	tools/shared/issue-lock.test.mjs	a lock file replaced by a symlink is neither followed nor deleted (T37)
+T38	pass=2 fail=0 skip=0
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T07·T38 실행 중 실패는 성공으로 보지 않고 native 로 다시 만들지 않는다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다
+T39	pass=0 fail=0 skip=0
+T40	pass=0 fail=0 skip=0
+T41	pass=0 fail=0 skip=0
+T42	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T42 승인 레코드 없이 merge·close 를 직접 부르면 실행하지 않고 held 한다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T42 dry-run 이 auto 가 아닌 워크트리는 승인 없이 지우지 않는다
+T43	pass=5 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T43 다른 PR·다른 head 의 승인으로는 merge 하지 않는다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T43 손으로 만들거나 고친 레코드, 만료된 레코드는 거부한다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부르지 않는다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T43 같은 승인 레코드로 close 를 다시 불러도 라벨·코멘트·close 를 되풀이하지 않는다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T43 다른 clone 으로 복사한 승인 레코드는 서명이 맞지 않아 거부한다
+T44	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T44 T45 증거 전용 커밋 뒤에는 리뷰가 유효하고 PR head 와 merge 승인만 다시 받는다
+    pass	skills/issue-review/scripts/issue-review.test.mjs	T44 T45 증거 전용 커밋 뒤 리뷰는 유효하고 HEAD 와 리뷰 대상이 다른 것이 정상으로 보고된다
+T45	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T44 T45 증거 전용 커밋 뒤에는 리뷰가 유효하고 PR head 와 merge 승인만 다시 받는다
+    pass	skills/issue-review/scripts/issue-review.test.mjs	T44 T45 증거 전용 커밋 뒤 리뷰는 유효하고 HEAD 와 리뷰 대상이 다른 것이 정상으로 보고된다
+T46	pass=2 fail=0 skip=0
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T46: list JSON 은 스키마 2 envelope 만 정상으로 받는다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다
+T47	pass=7 fail=0 skip=0
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [native] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [worktrunk(scripted)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T47 Worktrunk 가 브랜치를 지웠다고 알리면 제거를 성공으로 보지 않는다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T47 wt 가 브랜치를 건드리지 않았다고 알려도 제거 뒤 브랜치가 없으면 성공이 아니다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T47 제거가 실패하며 워크트리는 남기고 브랜치만 지웠으면 preserveBranch 와 무관하게 복구 대상이다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T47 제거가 시간 초과면 상태가 그대로 보여도 복구 대상이고 브랜치는 남는다
+T48	pass=4 fail=0 skip=0
+    pass	tools/shared/worktree-environment.test.mjs	T48 hook 이 백그라운드 프로세스를 남기면 시작을 완료로 보지 않고, 그 프로세스만 정리한 뒤 실패로 막는다
+    pass	tools/shared/worktree-environment.test.mjs	T48 setup 이 끝나기 전에는 before 캡처(capture.mjs)가 BEFORE_BLOCKED 로 막히고, 끝난 뒤에만 통과한다
+    pass	tools/shared/worktree-environment.test.mjs	T48 setup 을 실행한 프로세스가 죽어 running 으로 남은 기록도 before 를 막는다
+    pass	tools/shared/worktree-environment.test.mjs	T48 setup 프로세스가 신호로 끝나면 hook 그룹을 정리하고, 남은 running 기록은 before 를 막는다
+T49	pass=4 fail=0 skip=0
+    pass	scripts/verify-distribution.test.mjs	설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-policy 가 실패한다(T49)
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	\#211 T49 autoSetup 은 승인된 cache 만 원본 체크아웃에서 복사하고 .issue 와 secret 은 옮기지 않는다
+    pass	tools/shared/worktree-environment.test.mjs	T49 cache 는 승인된 무시 경로만 복사하고 .issue·secret·밖을 가리키는 링크·기존 파일은 옮기지 않는다
+    pass	tools/shared/worktree-environment.test.mjs	T49 워크트리 안 링크가 밖을 가리키면 cache 를 그 너머에 쓰지 않는다
+T50	pass=2 fail=0 skip=0
+    pass	tools/shared/issue-settings.test.mjs	T50 같은 최상위 키 아래 다른 중첩 키를 써도 기존 중첩 키가 남는다
+    pass	tools/shared/issue-settings.test.mjs	\#259 T50 쓰기 경로를 모두 거쳐도 merge.noCi·merge.autoProceed·issue.createMode·git.* 가 남는다
+T51	pass=2 fail=0 skip=0
+    pass	tools/shared/issue-settings.test.mjs	T51 여러 프로세스가 병렬로 서로 다른 키를 N 회 써도 모든 값이 남는다
+    pass	tools/shared/issue-settings.test.mjs	T51 저장소 설정도 주 체크아웃과 linked worktree 에서 병렬로 써도 모든 값이 주 체크아웃 파일에 남는다
+T52	pass=1 fail=0 skip=0
+    pass	tools/shared/issue-lock.test.mjs	T52 same repository through linked worktrees
+T53	pass=1 fail=0 skip=0
+    pass	tools/shared/issue-lock.test.mjs	T53 PID reuse and surviving children
+T54	pass=1 fail=0 skip=0
+    pass	tools/shared/issue-journal.test.mjs	persistence (T54)
+T55	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-remote.test.mjs	T55 merge API 성공 직후 프로세스가 죽어도 재실행은 merge 를 다시 부르지 않고 완료를 확인한다
+    pass	skills/issue-merge/scripts/issue-merge-scheduler.test.mjs	merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying 으로 이어 close 를 남긴다(T26, T55)
+T56	pass=0 fail=0 skip=0
+T57	pass=0 fail=0 skip=0
+T58	pass=3 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T58 승인을 기다리는 사이 head 가 바뀌면 approve 가 그 PR 을 기록하지 않는다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T20 T58 승인 뒤 base 가 바뀌면 preflight 를 다시 계산하고 결과대로 진행하거나 막는다
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T20 T58 preflight 를 본 뒤 승인 전에 base 가 움직여 충돌하면 approve 가 기록하지 않는다
+T59	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-scheduler.test.mjs	gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T59)
+    pass	skills/issue-merge/scripts/issue-merge-scheduler.test.mjs	scheduler 의 gh 조회 실패는 오류로 끝나고 저장된 상태를 바꾸지 않는다(T59)
+T60	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-remote.test.mjs	T60 merge 뒤 merge commit 을 조회해 Journal 과 출력에 기록한다
+    pass	skills/issue-merge/scripts/issue-merge-remote.test.mjs	T60 gh 가 성공해도 MERGED 가 관측되지 않으면 완료가 아니다
+T61	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-remote.test.mjs	T61 세 merge 방식 모두 통합 검증 전에 이슈가 자동으로 닫히지 않는다
+T62	pass=2 fail=0 skip=0
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T15·T62 wt 호출은 격리 설정·hook 억제·SAMSARA 경로·브랜치 보존을 강제하고 일괄 승인을 쓰지 않는다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T15·T62 [real] 사용자·저장소 Worktrunk 설정과 hook 이 경로·hook·브랜치 정책을 바꾸지 못한다
+T63	pass=2 fail=0 skip=0
+    pass	skills/issue-start/scripts/commit-check.test.mjs	저장소 설정의 textconv·external diff 는 검사 중에 실행되지 않고 검사를 가리지 못한다 (T63)
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	\#211 T63 native git hook(core.hooksPath post-checkout)과 smudge filter 는 SAMSARA 가 끄지 않고 생성 중에 돈다. 추적 파일을 바꾸면 무결성 검사가 막는다
+T64	pass=1 fail=0 skip=0
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T64 신규 브랜치의 upstream 은 Provider 마다 다르다: native 는 기준 원격 브랜치, Worktrunk 는 없음
+T65	pass=3 fail=0 skip=0
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T65 [native] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T65 [worktrunk(scripted)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
+    pass	skills/issue-start/scripts/worktree-provider.test.mjs	T65 [worktrunk(real)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
+T66	pass=0 fail=0 skip=0
+T67	pass=1 fail=0 skip=0
+    pass	skills/issue-start/scripts/issue-start-worktree.test.mjs	T01·T67 git.provider 가 native 면 미설정과 같은 출력이고 wt 를 부르지 않는다
+T68	pass=2 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T68 skip 기록은 기존 정책대로 merge 를 막지 않고 skipped-with-reason 으로 보고한다
+    pass	skills/issue-review/scripts/issue-review.test.mjs	T68 skip 기록은 통과시키되 skipped-with-reason 으로 구분한다
+T69	pass=1 fail=0 skip=0
+    pass	tools/shared/issue-lock.test.mjs	T69 separate clones
+T70	pass=1 fail=0 skip=0
+    pass	skills/issue-merge/scripts/issue-merge-guard.test.mjs	T70 checks 조회 실패는 CI 없음이나 성공이 아니라 보류다
