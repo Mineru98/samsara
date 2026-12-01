@@ -192,3 +192,25 @@ test('merge --pr 는 예전처럼 앞의 # 하나를 떼고 번호로 받는다'
     t.cleanup();
   }
 });
+
+test('빠지거나 잘못된 필수 인자는 원인 한 줄·사용법·exit 2 이고 아무것도 만들지 않는다', () => {
+  const t = setup();
+  try {
+    for (const args of [
+      ['plan-dir'], ['plan-dir', '5', 'abc'], ['plan-dir', '0'],
+      ['merge'], ['merge', '--pr', 'abc'], ['merge', '--pr', '5', '--head', 'x', '--method', 'bogus'],
+      ['close'], ['close', '--issue', 'abc'], ['close', '--issue', '5', '--integration', 'maybe'],
+      ['preflight'], ['resolve'], ['cleanup'],
+      ['resolver'], ['resolver', 'bogus'], ['resolver', 'run'],
+    ]) {
+      const r = t.runCli(...args);
+      assert.equal(r.code, 2, args.join(' '));
+      assert.match(r.stderr, /^✗ .+\n\n사용법: node issue-merge\.mjs /, args.join(' '));
+      assert.equal(r.stdout, '', args.join(' '));
+      assert.deepEqual(r.calls, [], args.join(' '));
+    }
+    assert.equal(existsSync(path.join(t.repo, '.issue/merge')), false);
+  } finally {
+    t.cleanup();
+  }
+});

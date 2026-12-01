@@ -160,7 +160,7 @@ test('gh 의 Head branch was modified 는 approval 이 아니라 head-changed �
     const r = merge(ctx, { mergeFail: 'Head branch was modified. Review and try the merge again.' });
     assert.equal(r.code, 1);
     assert.equal(r.json.cause, 'head-changed');
-    assert.match(r.json.hint, /gh pr merge 를 직접 호출하지 마세요/);
+    assert.match(r.json.hint, /gh pr merge 를 직접 호출하지 않는다/);
   } finally {
     ctx.cleanup();
   }
@@ -203,8 +203,8 @@ test('--head 없이는 merge 하지 않는다', () => {
   const ctx = setup();
   try {
     const r = merge(ctx, { args: [] });
-    assert.equal(r.code, 1);
-    assert.match(r.stderr, /--head/);
+    assert.equal(r.code, 2);
+    assert.match(r.stderr, /^✗ merge 에 --head <검사한 head sha> 가 필요하다\n\n사용법:/);
     assert.deepEqual(r.merges, []);
   } finally {
     ctx.cleanup();

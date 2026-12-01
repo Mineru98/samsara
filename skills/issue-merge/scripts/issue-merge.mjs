@@ -90,6 +90,11 @@ const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|pre
 
   --base <branch>   기준 브랜치 고정`;
 
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
+
 /** Git 공용 디렉터리(워크트리 등록, fetch 가 훑는 ref)를 바꾸는 구간. 네트워크 push 는 넣지 않는다(#320). */
 function gitAdmin(root, operation, fn) {
   return withLocks([{ scope: 'git-admin' }], fn, { cwd: root, operation });
@@ -111,7 +116,7 @@ function cmdInventory(args) {
   const ghAuth = ghCheck.ok;
   for (const [name, check] of [[tracker.provider, trackerCheck], ['gh', ghCheck]]) {
     if (check.error === 'TIMEOUT' || check.error === 'QUERY_FAILED') {
-      console.error(`! ${name} 확인 실패(${check.error}): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 ${name} 상태를 확인한 뒤 다시 실행하세요.`);
+      console.error(`! ${name} 확인 실패(${check.error}): 인증 없음이 아니라 조회에 실패했다. 네트워크와 ${name} 상태를 확인한 뒤 다시 실행한다.`);
     }
   }
   const noCi = readNoCi(root);
@@ -271,7 +276,7 @@ function cmdBaseTree(args) {
   if (r.code !== 0) fail(`base 워크트리 생성 실패: ${r.err}`);
   console.log(JSON.stringify({
     path: target, created: true, base,
-    note: '통합 작업은 이 경로에서 수행하세요. 끝나면 base-tree --remove 로 정리합니다.',
+    note: '통합 작업은 이 경로에서 수행한다. 끝나면 base-tree --remove 로 정리한다.',
   }, null, 2));
 }
 
@@ -279,9 +284,10 @@ function cmdBaseTree(args) {
 
 function cmdPlanDir(raws) {
   const root = repoRoot();
-  if (!raws.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
+  if (!raws.length) usageError('이슈 번호가 하나 이상 필요하다 (예: plan-dir 16 21 53 64)');
   const numbers = raws.map(parseIssueNumber);
-  if (numbers.includes(null)) fail(`plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: ${raws.join(' ')}`);
+  const bad = raws.filter((_, i) => !numbers[i]);
+  if (bad.length) usageError(`plan-dir 는 1 이상의 이슈 번호만 받는다: ${bad.join(' ')}`);
   setTerminalTitle(`merge ${numbers.map((number) => `#${number}`).join(' ')}`);
   const name = [...numbers].sort((a, b) => a - b).join('-');
   const dir = path.join(root, WORKSPACE_DIR, 'merge', name);
@@ -292,7 +298,7 @@ function cmdPlanDir(raws) {
     planFile: path.join(dir, 'plan.md'),
     reviewFile: path.join(dir, 'review.md'),
     issues: numbers,
-    note: '.issue/merge/** 는 무시되는 경로입니다. 계획 문서는 커밋되지 않습니다.',
+    note: '.issue/merge/** 는 무시되는 경로다. 계획 문서는 커밋되지 않는다.',
   }, null, 2));
 }
 
@@ -324,7 +330,7 @@ function conflictKind(p) {
  */
 function cmdPreflight(args) {
   const root = repoRoot();
-  if (!args.branch) fail('--branch <브랜치> 가 필요합니다.');
+  if (!args.branch) usageError('preflight 에 --branch <브랜치> 가 필요하다');
   const base = detectBase(root, 'origin', args.base);
   const onto = args.onto || `origin/${base}`;
 
@@ -333,7 +339,7 @@ function cmdPreflight(args) {
   const oid = {};
   for (const [name, ref] of [['onto', onto], ['branch', args.branch]]) {
     const v = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: root });
-    if (v.code !== 0) fail(`커밋으로 해석할 수 없습니다: ${ref} (--onto 에는 앞선 preflight 의 commit 값을 넘기세요)`);
+    if (v.code !== 0) fail(`커밋으로 해석할 수 없다: ${ref} (--onto 에는 앞선 preflight 의 commit 값을 넘긴다)`);
     oid[name] = v.out;
   }
   const cumulative = oid.onto !== git(['rev-parse', `origin/${base}`], { cwd: root }).out;
@@ -381,8 +387,8 @@ function cmdPreflight(args) {
     via: 'merge-tree',
     report,
     note: clean
-      ? 'commit 값을 다음 preflight 의 --onto 로 넘기면 계획 순서대로 누적 확인이 됩니다.'
-      : '충돌이 남아 있어 누적 체인을 이을 수 없습니다. resolve 로 먼저 해소하세요.',
+      ? 'commit 값을 다음 preflight 의 --onto 로 넘기면 계획 순서대로 누적 확인이 된다.'
+      : '충돌이 남아 있어 누적 체인을 이을 수 없다. resolve 로 먼저 해소한다.',
   }, null, 2));
   if (!clean) process.exitCode = 1;
 }
@@ -661,14 +667,14 @@ function withIncoming(wt, files) {
  */
 function cmdResolve(args) {
   const root = repoRoot();
-  if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
+  if (!args.worktree) usageError('resolve 에 --worktree <경로> 가 필요하다');
   const wt = path.resolve(args.worktree);
-  if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
-  if (wt === baseTreePath(root)) fail('base 워크트리에서는 해소하지 않습니다. 작업 브랜치의 워크트리를 지정하세요.');
+  if (!existsSync(wt)) fail(`워크트리를 찾을 수 없다: ${wt}`);
+  if (wt === baseTreePath(root)) fail('base 워크트리에서는 해소하지 않는다. 작업 브랜치의 워크트리를 지정한다.');
 
   const branch = currentBranch(wt);
   // detached 면 push 대상이 없다. 해소해도 PR 에 반영되지 않으므로 시작하지 않는다.
-  if (!branch) fail(`detached 상태의 워크트리입니다: ${wt} — 브랜치를 체크아웃한 뒤 다시 실행하세요.`);
+  if (!branch) fail(`detached 상태의 워크트리다: ${wt} — 브랜치를 체크아웃한 뒤 다시 실행한다.`);
   const base = detectBase(root, 'origin', args.base);
 
   if (args.abort) {
@@ -681,7 +687,7 @@ function cmdResolve(args) {
   // 사용자 정보가 없으면 git merge 는 충돌을 보기도 전에, commit 은 해소를 담지 못하고 멈춘다. 원인을 먼저 알린다.
   const ident = git(['var', 'GIT_COMMITTER_IDENT'], { cwd: wt });
   if (ident.code !== 0) {
-    fail(`git 사용자 정보(user.name·user.email)가 없어 merge 커밋을 만들 수 없습니다. git config user.name·user.email 을 설정한 뒤 다시 실행하세요: ${(ident.err || ident.out).split('\n')[0]}`);
+    fail(`git 사용자 정보(user.name·user.email)가 없어 merge 커밋을 만들 수 없다. git config user.name·user.email 을 설정한 뒤 다시 실행한다: ${(ident.err || ident.out).split('\n')[0]}`);
   }
 
   if (args.continue) {
@@ -697,7 +703,7 @@ function cmdResolve(args) {
     if (left.length) {
       console.log(JSON.stringify({
         committed: false, worktree: wt, branch,
-        reason: '해소되지 않은 충돌이 남아 있습니다. 마커를 전부 지우고, 한쪽에만 있는 경로(deleted-by-*, added-by-*, both-deleted)는 승인받은 뒤 git add(남김) 또는 git rm(지움)으로 정한 다음 다시 실행하세요.',
+        reason: '해소되지 않은 충돌이 남아 있다. 마커를 전부 지우고, 한쪽에만 있는 경로(deleted-by-*, added-by-*, both-deleted)는 승인받은 뒤 git add(남김) 또는 git rm(지움)으로 정한 다음 다시 실행한다.',
         remaining: left,
       }, null, 2));
       process.exit(1);
@@ -710,7 +716,7 @@ function cmdResolve(args) {
     if (error) fail(error);
     console.log(JSON.stringify({
       committed: true, worktree: wt, branch, pushed: null, autoProceed: autoProceed(),
-      note: '아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요.',
+      note: '아직 push 하지 않았다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올린다.',
     }, null, 2));
     return;
   }
@@ -731,7 +737,7 @@ function cmdResolve(args) {
   if (dirty) {
     console.log(JSON.stringify({
       worktree: wt, branch, started: false,
-      reason: '저장 안 된 변경이 있습니다. 먼저 커밋하거나 치운 뒤 다시 실행하세요.',
+      reason: '저장 안 된 변경이 있다. 먼저 커밋하거나 치운 뒤 다시 실행한다.',
       dirty: dirty.split('\n').filter(Boolean),
     }, null, 2));
     process.exit(1);
@@ -744,7 +750,7 @@ function cmdResolve(args) {
     console.log(JSON.stringify({
       worktree: wt, branch, base, started: true, clean: true,
       conflicts: [], conflictCount: 0,
-      note: '충돌 없이 최신 base 를 받았습니다. 해소할 것이 없습니다.',
+      note: '충돌 없이 최신 base 를 받았다. 해소할 것이 없다.',
     }, null, 2));
     return;
   }
@@ -752,12 +758,12 @@ function cmdResolve(args) {
   const files = withIncoming(wt, scanMarkers(wt, unmergedEntries(wt)));
   if (!files.length) {
     git(['merge', '--abort'], { cwd: wt });
-    fail(`merge 가 실패했지만 충돌 파일이 없습니다. 되돌렸습니다: ${m.err || m.out}`);
+    fail(`merge 가 실패했지만 충돌 파일이 없다. 되돌렸다: ${m.err || m.out}`);
   }
   console.log(JSON.stringify({
     worktree: wt, branch, base, started: true, clean: false,
     conflicts: files, conflictCount: files.length,
-    note: 'merge 를 진행 중 상태로 멈춰 두었습니다. 해소 후 --continue, 되돌리려면 --abort.',
+    note: 'merge 를 진행 중 상태로 멈춰 두었다. 해소 후 --continue, 되돌리려면 --abort.',
   }, null, 2));
   process.exitCode = 1;
 }
@@ -776,7 +782,7 @@ function commitResolution(wt) {
     // 그 위의 보정 커밋이 아니면 해소와 무관한 변경이므로 건드리지 않는다.
     const afterMerge = git(['rev-parse', '-q', '--verify', 'HEAD^2'], { cwd: wt }).code === 0
       || git(['log', '-1', '--format=%s'], { cwd: wt }).out === REVISION_MESSAGE;
-    if (!afterMerge) return '진행 중인 merge 도, 해소한 merge 커밋도 없습니다. 이 변경은 충돌 해소와 무관하므로 커밋하지 않았습니다. 직접 커밋하거나 치운 뒤 다시 실행하세요.';
+    if (!afterMerge) return '진행 중인 merge 도, 해소한 merge 커밋도 없다. 이 변경은 충돌 해소와 무관하므로 커밋하지 않았다. 직접 커밋하거나 치운 뒤 다시 실행한다.';
   }
   const add = git(['add', '-u'], { cwd: wt });
   if (add.code !== 0) return `git add 실패: ${add.err}`;
@@ -835,13 +841,13 @@ function mergeFailureCause(text) {
 }
 
 const MERGE_HINT = {
-  'head-changed': '검사한 뒤 PR head 가 바뀌었습니다. merge 하지 않았습니다. 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인을 다시 받으세요. gh pr merge 를 직접 호출하지 마세요.',
-  uncertain: 'gh pr merge 가 시간 안에 응답하지 않아 결과가 불확실합니다. 자동으로 다시 시도하지 않았습니다. gh pr view <번호> 로 merge 여부를 먼저 확인한 뒤 다시 실행하세요.',
-  conflict: 'preflight --branch <브랜치> 로 충돌 파일을 확정하고 resolve 로 해소하세요.',
-  checks: 'gh pr checks <번호> 로 실패한 체크를 확인하세요. CI 가 실패한 PR 은 merge 하지 않습니다.',
-  approval: '리뷰 승인이나 브랜치 보호 규칙을 확인하세요. 스크립트가 우회하지 않습니다.',
-  state: 'gh pr view <번호> 로 PR 상태를 확인하세요. 이미 닫혔거나 merge 됐을 수 있습니다.',
-  unknown: 'gh pr checks 와 gh pr view 로 확인하세요.',
+  'head-changed': '검사한 뒤 PR head 가 바뀌었다. merge 하지 않았다. 새 head 로 preflight·CI·critic 을 다시 돌리고 이 PR 승인을 다시 받는다. gh pr merge 를 직접 호출하지 않는다.',
+  uncertain: 'gh pr merge 가 시간 안에 응답하지 않아 결과가 불확실하다. 자동으로 다시 시도하지 않았다. gh pr view <번호> 로 merge 여부를 먼저 확인한 뒤 다시 실행한다.',
+  conflict: 'preflight --branch <브랜치> 로 충돌 파일을 확정하고 resolve 로 해소한다.',
+  checks: 'gh pr checks <번호> 로 실패한 체크를 확인한다. CI 가 실패한 PR 은 merge 하지 않는다.',
+  approval: '리뷰 승인이나 브랜치 보호 규칙을 확인한다. 스크립트가 우회하지 않는다.',
+  state: 'gh pr view <번호> 로 PR 상태를 확인한다. 이미 닫혔거나 merge 됐을 수 있다.',
+  unknown: 'gh pr checks 와 gh pr view 로 확인한다.',
 };
 
 function prDetails(root, number, { allowUnavailable = false } = {}) {
@@ -856,13 +862,13 @@ function prDetails(root, number, { allowUnavailable = false } = {}) {
     data = JSON.parse(result.out);
   } catch {
     if (allowUnavailable) return null;
-    fail('PR head branch 응답이 JSON이 아닙니다.');
+    fail('PR head branch 응답이 JSON이 아니다.');
   }
-  if (!data?.headRefName) fail('PR head branch가 비어 있어 merge하지 않습니다.');
+  if (!data?.headRefName) fail('PR head branch가 비어 있어 merge하지 않는다.');
   if (typeof data.title !== 'string' || typeof data.body !== 'string' || !Array.isArray(data.commits)
     || !Array.isArray(data.closingIssuesReferences)) {
     if (allowUnavailable) return null;
-    fail('PR 제목, 본문, 커밋 메시지 또는 연결 이슈를 확인할 수 없어 merge하지 않습니다.');
+    fail('PR 제목, 본문, 커밋 메시지 또는 연결 이슈를 확인할 수 없어 merge하지 않는다.');
   }
   return data;
 }
@@ -875,11 +881,11 @@ function prCommitMessages(root, pr) {
   }
   const commitOid = /^[a-f0-9]{40}$/i;
   if (!commitOid.test(pr.baseRefOid) || !commitOid.test(pr.headRefOid)) {
-    fail('PR의 전체 커밋 메시지를 확인할 수 없어 merge하지 않습니다.');
+    fail('PR의 전체 커밋 메시지를 확인할 수 없어 merge하지 않는다.');
   }
   const messages = git(['log', '--format=%B%x00', `${pr.baseRefOid}..${pr.headRefOid}`], { cwd: root });
   if (messages.code !== 0) {
-    fail('PR의 전체 커밋 메시지를 읽을 수 없습니다. 기본 브랜치와 PR 브랜치를 fetch한 뒤 다시 실행하세요.');
+    fail('PR의 전체 커밋 메시지를 읽을 수 없다. 기본 브랜치와 PR 브랜치를 fetch한 뒤 다시 실행한다.');
   }
   return messages.out.split('\0');
 }
@@ -998,24 +1004,24 @@ function settleEarlier(root, op, update, what) {
   }
 }
 
-const NOT_OBSERVED_HINT = 'merge 요청 뒤 PR 이 merge commit 과 함께 MERGED 로 조회되지 않았습니다. 완료로 보지 않습니다. 같은 명령을 다시 실행하면 원격이 merge 됐을 때 merge 를 다시 부르지 않고 확인만 합니다. gh pr merge 를 직접 호출하지 마세요.';
-const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔습니다. verify-and-close.md 5절 "이미 자동으로 닫혀 있다면" 대로 처리하세요.';
+const NOT_OBSERVED_HINT = 'merge 요청 뒤 PR 이 merge commit 과 함께 MERGED 로 조회되지 않았다. 완료로 보지 않는다. 같은 명령을 다시 실행하면 원격이 merge 됐을 때 merge 를 다시 부르지 않고 확인만 한다. gh pr merge 를 직접 호출하지 않는다.';
+const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔다. verify-and-close.md 5절 "이미 자동으로 닫혀 있다면" 대로 처리한다.';
 
 function cmdMerge(args) {
-  if (!args.pr) fail('--pr <번호> 가 필요합니다.');
-  const prNumber = args.pr.match(/^#?([1-9]\d{0,9})$/)?.[1] ?? fail(`PR 번호가 아닙니다: ${args.pr}`);
+  if (!args.pr) usageError('merge 에 --pr <번호> 가 필요하다');
+  const prNumber = args.pr.match(/^#?([1-9]\d{0,9})$/)?.[1] ?? usageError(`PR 번호가 아니다: ${args.pr}`);
   // 검사·승인한 head 로만 merge 한다. 그 사이 push 된 커밋이 승인 없이 들어가지 않게 한다.
-  if (!args.head || typeof args.head !== 'string') fail('--head <검사한 head sha> 가 필요합니다.');
+  if (!args.head || typeof args.head !== 'string') usageError('merge 에 --head <검사한 head sha> 가 필요하다');
   const root = repoRoot();
   const method = args.method || 'squash';
   if (!['squash', 'merge', 'rebase'].includes(method)) {
-    fail(`알 수 없는 merge 방식: ${method} (가능: squash, merge, rebase)`);
+    usageError(`알 수 없는 merge 방식: ${method} (가능: squash, merge, rebase)`);
   }
 
   // 증거 URL 이 브랜치에 의존할 수 있으므로 --delete-branch 를 붙이지 않는다.
   const pr = prDetails(root, prNumber);
   const issue = inferIssue(pr.headRefName);
-  if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
+  if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않는다.');
   const observed = {
     gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
     trackerAuth: createTracker(root).auth().ok,
@@ -1030,14 +1036,14 @@ function cmdMerge(args) {
 
   const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
   if (pr.headRefOid && pr.headRefOid !== args.head) {
-    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
+    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 검사한 head 와 다르다.', {
       ...heads, holdCode: 'STALE_HEAD', ...headHistory(root, pr.headRefName, args.head, pr.headRefOid, pr.baseRefOid),
     });
   }
   const commitMessages = prCommitMessages(root, pr);
   const sources = [pr.title, pr.body, ...commitMessages];
   if (sources.some((source) => findAttribution(source).length > 0)) {
-    fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
+    fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있다. 해당 줄을 정리한 뒤 merge를 다시 검증한다.');
   }
 
   const number = Number(prNumber);
@@ -1068,7 +1074,7 @@ function cmdMerge(args) {
     }
     const liveMessages = prCommitMessages(root, live);
     if ([live.title, live.body, ...liveMessages].some((source) => findAttribution(source).length > 0)) {
-      fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
+      fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있다. 해당 줄을 정리한 뒤 merge를 다시 검증한다.');
     }
     const triggers = autoCloseTriggers(method, live, liveMessages, governance.mergeQueue);
     if (triggers.length) return { holdCode: 'AUTO_CLOSE_TRIGGER_REMAINS', facts: { triggerSources: triggers } };
@@ -1105,7 +1111,7 @@ function cmdMerge(args) {
   });
 
   if (outcome.headChanged) {
-    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
+    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 승인한 head 와 다르다.', {
       ...heads, currentHead: outcome.headChanged, holdCode: 'STALE_HEAD',
       ...headHistory(root, pr.headRefName, args.head, outcome.headChanged, pr.baseRefOid),
     });
@@ -1138,17 +1144,17 @@ function integrationFailureHere(root, pr, issue) {
 }
 
 function cmdClose(args) {
-  if (!args.issue) fail('--issue <번호> 가 필요합니다.');
+  if (!args.issue) usageError('close 에 --issue <번호> 가 필요하다');
   const commentFile = args['comment-file'];
   if (commentFile && findAttribution(readFileSync(commentFile, 'utf8')).length) {
-    fail('close 코멘트에 attribution 줄이 있습니다. 해당 줄을 제거한 뒤 다시 실행하세요.');
+    fail('close 코멘트에 attribution 줄이 있다. 해당 줄을 제거한 뒤 다시 실행한다.');
   }
   const root = repoRoot();
   const issue = parseIssueNumber(args.issue);
-  if (!issue) fail(`이슈 번호가 아닙니다: ${args.issue}`);
+  if (!issue) usageError(`이슈 번호가 아니다: ${args.issue}`);
   const integration = args.integration;
-  if (integration !== undefined && !['passed', 'failed'].includes(integration)) fail('--integration 은 passed 또는 failed 입니다.');
-  if (integration === 'failed' && commentFile) fail('--integration failed 는 이슈를 건드리지 않습니다. 실패 코멘트는 따로 남기세요.');
+  if (integration !== undefined && !['passed', 'failed'].includes(integration)) usageError(`--integration 은 passed 또는 failed 다: ${integration}`);
+  if (integration === 'failed' && commentFile) usageError('--integration failed 는 이슈를 건드리지 않으므로 --comment-file 과 함께 쓰지 않는다. 실패 코멘트는 따로 남긴다');
   const approval = findApproval(root, 'issue-close', (t) => t.issue === issue || 'other-issue');
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
@@ -1293,7 +1299,7 @@ function factsLookup(file) {
   try {
     facts = JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
-    fail(`--facts 파일을 읽지 못했습니다: ${file} (${error.message})`);
+    fail(`--facts 파일을 읽지 못했다: ${file} (${error.message})`);
   }
   return { issueLookup: (n) => facts?.[n] ?? { error: '--facts 에 없는 번호' } };
 }
@@ -1420,7 +1426,7 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
  */
 function cmdCleanup(args) {
   const root = repoRoot();
-  if (!args.worktree) fail('--worktree <경로> 가 필요합니다.');
+  if (!args.worktree) usageError('cleanup 에 --worktree <경로> 가 필요하다');
   const wt = path.resolve(args.worktree);
   const { selection, provider } = cleanupProvider(root);
   if (!provider) {
@@ -1429,7 +1435,7 @@ function cmdCleanup(args) {
     });
   }
   if (args.dryRun) {
-    if (!existsSync(wt)) fail(`워크트리를 찾을 수 없습니다: ${wt}`);
+    if (!existsSync(wt)) fail(`워크트리를 찾을 수 없다: ${wt}`);
     console.log(JSON.stringify(cleanupFacts(root, wt, args.branch ?? currentBranch(wt), { provider, expectedHeadSha: args.head }), null, 2));
     return;
   }
@@ -1462,7 +1468,7 @@ function cmdCleanup(args) {
       if (heads.size > 1) return { holdCode: 'CLEANUP_APPROVAL_MISMATCH' };
       expectedHeadSha = heads.values().next().value ?? null;
       if (branch && !expectedHeadSha) {
-        return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', facts: { reason: '정리 기록에 HEAD 가 없습니다. 확인한 HEAD 를 --head 로 넘기세요.' } };
+        return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', facts: { reason: '정리 기록에 HEAD 가 없다. 확인한 HEAD 를 --head 로 넘긴다.' } };
       }
       const reason = cleanupBranchMismatch(root, branch, expectedHeadSha);
       return reason ? { holdCode: 'CLEANUP_RECOVERY_REQUIRED', facts: { reason } } : null;
@@ -1585,9 +1591,9 @@ function cleanupBranchMismatch(root, branch, expectedHeadSha) {
   if (!branch) return null;
   const ref = `refs/heads/${branch}`;
   const listed = git(['for-each-ref', '--format=%(objectname) %(refname)', '--', ref], { cwd: root });
-  if (listed.code !== 0 || listed.err) return `로컬 브랜치 HEAD 를 확인하지 못했습니다: ${listed.err || listed.out}`;
+  if (listed.code !== 0 || listed.err) return `로컬 브랜치 HEAD 를 확인하지 못했다: ${listed.err || listed.out}`;
   const current = listed.out.split('\n').find((line) => line.endsWith(` ${ref}`))?.split(' ')[0];
-  return current && current !== expectedHeadSha ? '로컬 브랜치 HEAD 가 정리 대상 HEAD 와 다릅니다.' : null;
+  return current && current !== expectedHeadSha ? '로컬 브랜치 HEAD 가 정리 대상 HEAD 와 다르다.' : null;
 }
 
 /**
@@ -1641,7 +1647,7 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
     remoteBranchReason,
     ...(trackingError ? { trackingError } : {}),
     evidencePreserved: Boolean(expected && evidenceAfter && expected.every((ref) => evidenceAfter.includes(ref))),
-    note: 'evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않습니다.',
+    note: 'evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않는다.',
   };
 }
 

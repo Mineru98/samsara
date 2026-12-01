@@ -221,6 +221,15 @@ function runnerOrExit(explicit) {
   return null;
 }
 
+const RESOLVER_USAGE = `사용법: node issue-merge.mjs resolver runner [--set codex|claude]
+       node issue-merge.mjs resolver ladder [--runner codex|claude]
+       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]`;
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${RESOLVER_USAGE}`);
+  process.exit(2);
+}
+
 export function cmdResolver(args) {
   const [action] = args._;
   try {
@@ -235,12 +244,12 @@ export function cmdResolver(args) {
     }
     if (action === 'run') {
       for (const key of ['worktree', 'step', 'prompt-file', 'out']) {
-        if (!args[key]) print({ error: `--${key} 가 필요하다.` }, 1);
+        if (!args[key]) usageError(`resolver run 에 --${key} 가 필요하다`);
       }
       const runner = runnerOrExit(args.runner);
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
-      if (!step) print({ error: `${runner} 사다리는 1~${steps.length} 단계다: ${args.step}` }, 1);
+      if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
       const worktree = path.resolve(args.worktree);
       const out = path.resolve(args.out);
       const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
@@ -279,7 +288,7 @@ export function cmdResolver(args) {
         stderr: r.code === 0 ? undefined : r.err.slice(-2000),
       }, ok ? 0 : 3);
     }
-    print({ error: 'Usage: resolver <runner [--set codex|claude] | ladder [--runner <r>] | run --worktree <p> --step <n> --prompt-file <f> --out <f> [--runner <r>] [--dry-run]>' }, 1);
+    usageError(action ? `알 수 없는 resolver 명령: ${action}` : 'resolver 명령이 필요하다 (runner|ladder|run)');
   } catch (e) {
     print({ error: e.message }, 2);
   }
