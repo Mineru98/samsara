@@ -485,6 +485,7 @@ let warnedIgnoredRepoKeys = false;
 
 /**
  * 두 키의 true 는 사용자 설정에서만 받는다(policy.userOnly). 저장소 설정에만 켜 둔 저장소가 조용히 꺼지지 않게 프로세스마다 한 번 알린다.
+ * 사용자 설정이 그 키를 직접 정했으면 사용자의 뜻이므로 알리지 않는다.
  */
 export function environmentSettings(root) {
   const settings = {
@@ -493,7 +494,8 @@ export function environmentSettings(root) {
   };
   if (!warnedIgnoredRepoKeys) {
     const repo = readProjectSettings(root).git?.worktrunk;
-    const ignored = Object.keys(settings).filter((key) => repo?.[key] === true && !settings[key]);
+    const ignored = Object.keys(settings).filter((key) => repo?.[key] === true
+      && resolveSetting(`git.worktrunk.${key}`, { root }).source === 'default');
     if (ignored.length) {
       warnedIgnoredRepoKeys = true;
       console.error(`! ${projectSettingsPath(root)} 의 ${ignored.map((key) => `git.worktrunk.${key}`).join(', ')} = true 는 반영하지 않습니다. `

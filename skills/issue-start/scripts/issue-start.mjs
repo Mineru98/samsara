@@ -758,8 +758,8 @@ async function cmdEnvironment(number, root, opts) {
     const [key, target, removed, listed] = opts.revokeHook
       ? ['REVOKED_HOOK', opts.revokeHook, revokeHook(root, opts.revokeHook), readApprovals(root).hooks.map(hookLabel)]
       : ['REVOKED_CACHE', opts.revokeCache, revokeCache(root, opts.revokeCache), readApprovals(root).cache.map((c) => c.path)];
-    console.log(`${key}=${target} removed=${removed}`);
     if (removed === 0) fail(`해당 승인 없음: ${target} (지금 승인된 것: ${listed.join(', ') || '없음'})`);
+    console.log(`${key}=${target} removed=${removed}`);
     return null;
   }
   if (opts.teardown) {

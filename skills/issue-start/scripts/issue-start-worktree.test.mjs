@@ -830,6 +830,7 @@ test('#351 environment --approve-cache 는 추적 파일·없는 경로를 거�
   assert.deepEqual(keys(runIn(f, f.repo, 'environment', '7', '--revoke-hook', 'pre-start').out), { REVOKED_HOOK: 'pre-start removed=1' });
   const missHook = runIn(f, f.repo, 'environment', '7', '--revoke-hook', 'pre-start');
   assert.equal(missHook.code, 1);
+  assert.equal(missHook.out, '', '실패한 철회는 REVOKED_* 를 내지 않는다');
   assert.match(missHook.err, /해당 승인 없음: pre-start \(지금 승인된 것: 없음\)/);
   const missCache = runIn(f, f.repo, 'environment', '7', '--revoke-cache', 'node_module');
   assert.equal(missCache.code, 1);
@@ -860,6 +861,10 @@ test('#351 저장소 설정에만 hooksEnabled·autoSetup 을 켜 두면 반영�
   const check = runIn(f, path.join(f.dir, 'repo-issue-7'), 'environment', '7', '--check');
   assert.doesNotMatch(check.err, /autoSetup = true/, '사용자 설정이 켠 키는 알리지 않는다');
   assert.match(check.err, /git\.worktrunk\.hooksEnabled = true .*반영하지 않습니다/);
+
+  writeFileSync(path.join(f.dir, 'home', '.issue', 'settings.json'), JSON.stringify({ worktree: { layout: 'sibling' }, git: { worktrunk: { hooksEnabled: false, autoSetup: false } } }));
+  const off = runIn(f, path.join(f.dir, 'repo-issue-7'), 'environment', '7', '--check');
+  assert.doesNotMatch(off.err, /반영하지 않습니다/, '사용자 설정이 직접 끈 키는 알리지 않는다');
 });
 
 test('#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011)', { skip: NEEDS_WT }, (t) => {

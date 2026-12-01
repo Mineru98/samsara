@@ -363,7 +363,7 @@ test('#351 처음 approve 여럿이 동시에 돌아도 모두 같은 32바이�
     const slowKey = path.join(w.tmp, 'slow-key.mjs');
     writeFileSync(slowKey, `import fs from 'node:fs';
 const hex = (data) => /^[0-9a-f]{64}$/.test(String(data));
-const pause = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+const pause = () => { fs.appendFileSync(${JSON.stringify(path.join(w.tmp, 'paused'))}, '1'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300); };
 const { writeSync, writeFileSync } = fs;
 fs.writeSync = (fd, data, ...rest) => { if (hex(data)) pause(); return writeSync(fd, data, ...rest); };
 fs.writeFileSync = (file, data, opts) => {
@@ -380,6 +380,7 @@ fs.writeFileSync = (file, data, opts) => {
       child.on('close', (code) => resolve({ code, out }));
     })));
     assert.deepEqual(runs.map((r) => r.code), Array(8).fill(0), runs.map((r) => r.out).join('\n'));
+    assert.ok(existsSync(path.join(w.tmp, 'paused')), '키를 쓰는 순간의 지연이 실제로 걸렸다');
     const samsara = path.join(w.commonDir, 'samsara');
     assert.match(readFileSync(path.join(samsara, 'approval.key'), 'utf8'), /^[0-9a-f]{64}$/);
     assert.deepEqual(readdirSync(samsara).filter((n) => n.includes('approval.key.')), [], '임시 키 파일이 남지 않는다');
