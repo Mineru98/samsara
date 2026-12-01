@@ -21,6 +21,9 @@ export const VERSION_SOURCES = [
   { file: 'tools/issue-ontology/package-lock.json', kind: 'json', paths: [['version'], ['packages', '', 'version']] },
 ];
 
+// 표의 값 열을 맞추는 폭. 가장 긴 파일명에 맞춘다.
+const FILE_COLUMN = Math.max(...VERSION_SOURCES.map((source) => source.file.length));
+
 export const LEVELS = ['major', 'minor', 'patch'];
 export const FIRST_VERSION = '0.1.0';
 
@@ -43,10 +46,13 @@ export const BREAKING_SECTION = '💥 호환성이 깨지는 변경';
 
 // ── semver ──────────────────────────────────────────────────────────────────
 
+// 선행 0 과 안전 정수를 넘는 자리는 Number 로 바꾸면 다른 값(01 → 1, 20자리 → 1e20)이 되므로 거부한다.
 export function parseSemver(input) {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(input ?? '').trim());
+  const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(String(input ?? '').trim());
   if (!match) return null;
-  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+  const [major, minor, patch] = match.slice(1).map(Number);
+  if (![major, minor, patch].every(Number.isSafeInteger)) return null;
+  return { major, minor, patch };
 }
 
 export function formatVersion(version) {
@@ -284,8 +290,15 @@ export function collectVersionState(root) {
 
 // squash merge 가 제목 끝에 붙인 "(#39)" 는 설명이 아니라 PR 번호다.
 // 떼어내지 않으면 참조 목록에서 한 번 더 찍혀 "(#39) (#39)" 가 된다.
+// 이슈 번호를 단 PR 제목이 squash 되면 "(#220) (#343)" 처럼 둘 이상 붙으므로 끝의 묶음을 모두 뗀다.
 export function stripTrailingReference(description) {
-  return description.replace(/\s*\(#\d+\)\s*$/, '').trim() || description.trim();
+  return description.replace(/(?:\s*\(#\d+\))+\s*$/, '').trim() || description.trim();
+}
+
+// issue-start 10단계 evidence-mirror 가 기본 브랜치에 남기는 커밋(tools/shared/issue-common.mjs).
+// 증거 파일만 담고 있어 사용자가 읽을 변경이 아니다.
+export function isEvidenceMirrorSubject(subject) {
+  return /^docs\((?:issue-\d+|evidence)\): (?:\S+ )?증거 자료 \S+ 반영$/.test(subject.trim());
 }
 
 export function parseCommitSubject(subject) {
@@ -310,6 +323,7 @@ export function groupCommits(commits) {
   const typeLabels = new Map(TYPE_SECTIONS);
   const groups = new Map();
   for (const commit of commits) {
+    if (isEvidenceMirrorSubject(commit.subject)) continue;
     const parsed = parseCommitSubject(commit.subject);
     // 제목이 attribution 푸터뿐인 커밋은 노트에 옮기면 그 줄이 그대로 게시된다(#187, #259).
     if (findAttribution(parsed.description).length) continue;
@@ -320,7 +334,8 @@ export function groupCommits(commits) {
     const entry = {
       scope: parsed.scope,
       description: parsed.description,
-      references: extractReferences(`${commit.subject}\n${commit.body ?? ''}`),
+      references: extractReferences(`${commit.subject}\n${commit.body ?? ''}`)
+        .filter((reference) => !new RegExp(`${reference}(?!\\d)`).test(parsed.description)),
       shortHash: (commit.hash ?? '').slice(0, 7),
     };
     if (!groups.has(label)) groups.set(label, []);
@@ -337,9 +352,11 @@ export function renderNotes({ version, previousTag, commits, slug }) {
   const previousLabel = previousTag ?? '최초 릴리즈';
   lines.push(`## ${version}`);
   lines.push('');
-  lines.push(previousTag
+  const mirrored = commits.filter((commit) => isEvidenceMirrorSubject(commit.subject)).length;
+  lines.push((previousTag
     ? `${previousTag} 이후 커밋 ${commits.length}건.`
-    : `최초 릴리즈. 커밋 ${commits.length}건.`);
+    : `최초 릴리즈. 커밋 ${commits.length}건.`)
+    + (mirrored ? ` 증거 미러 커밋 ${mirrored}건은 노트에서 뺐다.` : ''));
   lines.push('');
   if (!groups.length) {
     lines.push('기록할 변경이 없다.');
@@ -387,9 +404,9 @@ function fail(message, code = 2) {
 function usage() {
   console.log(`사용법: issue-version.mjs <command> [options]
 
-  current                          현재 버전 상태를 진단한다 (태그 · 6개 파일)
+  current                          현재 버전 상태를 진단한다 (태그 · ${VERSION_SOURCES.length}개 파일)
   plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
-  set <X.Y.Z> [--dry-run]          6개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+  set <X.Y.Z> [--dry-run]          ${VERSION_SOURCES.length}개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
                                    파일끼리 값이 어긋났을 때 통일하는 용도
   bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
       --dry-run                    갱신 없이 대상과 전후 값만 출력
@@ -438,7 +455,7 @@ function printCurrent(context) {
       : entry.parseError
         ? `(JSON 오류) ${entry.parseError}`
         : entry.versions.join(', ') || '(version 없음)';
-    console.log(`  ${entry.file.padEnd(36)} ${shown}`);
+    console.log(`  ${entry.file.padEnd(FILE_COLUMN)} ${shown}`);
   }
   for (const problem of state.problems) console.log(`  ! ${problem}`);
   if (drift) {
@@ -548,13 +565,13 @@ function cmdBump(root, level, options) {
     console.log(`브랜치 생성 : ${branch}`);
   }
 
-  // 파일을 하나씩 쓰다가 중간에서 실패하면 "6개 중 5개만 올라간" 트리가 남는다.
+  // 파일을 하나씩 쓰다가 중간에서 실패하면 "일부 파일만 올라간" 트리가 남는다.
   // 그건 이 스킬이 막으려는 사고 그 자체다. 전부 렌더해 본 뒤에 한꺼번에 쓴다.
   const planned = [];
   for (const source of VERSION_SOURCES) {
     const before = readSourceVersion(root, source).versions.join(', ');
     if (options.dryRun) {
-      console.log(`  ${source.file.padEnd(36)} ${before} -> ${nextVersion}`);
+      console.log(`  ${source.file.padEnd(FILE_COLUMN)} ${before} -> ${nextVersion}`);
       continue;
     }
     const absolute = path.join(root, source.file);
@@ -632,7 +649,7 @@ function buildNotes(root, options) {
 // 모르면 할 수 없지만, "맞추는" 일은 사용자가 값을 지정하면 할 수 있다.
 function cmdSet(root, versionArg, options) {
   const version = parseSemver(versionArg);
-  if (!version) fail('버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다.');
+  if (!version) fail('버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).');
   const versionText = formatVersion(version);
   const state = collectVersionState(root);
   // set 이 고칠 수 없는 것만 막는다. 파일이 아예 없거나 JSON 이 깨졌으면 값을 써 넣을 자리가
@@ -651,7 +668,7 @@ function cmdSet(root, versionArg, options) {
   for (const source of VERSION_SOURCES) {
     const before = readSourceVersion(root, source).versions.join(', ') || '(없음)';
     if (options.dryRun) {
-      console.log(`  ${source.file.padEnd(36)} ${before} -> ${versionText}`);
+      console.log(`  ${source.file.padEnd(FILE_COLUMN)} ${before} -> ${versionText}`);
       continue;
     }
     const absolute = path.join(root, source.file);
@@ -721,7 +738,7 @@ function requireClean(root) {
 
 function cmdPr(root, versionArg, options) {
   const version = parseSemver(versionArg);
-  if (!version) fail('버전은 vX.Y.Z 형식이어야 한다.');
+  if (!version) fail('버전은 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).');
   const versionText = formatVersion(version);
   const base = baseBranch(root);
   const branch = gitOut(['branch', '--show-current'], root);
@@ -772,7 +789,7 @@ function cmdPr(root, versionArg, options) {
 
 function cmdRelease(root, versionArg, options) {
   const version = parseSemver(versionArg);
-  if (!version) fail('버전은 vX.Y.Z 형식이어야 한다.');
+  if (!version) fail('버전은 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).');
   const versionText = formatVersion(version);
   const tag = `v${versionText}`;
   const base = baseBranch(root);

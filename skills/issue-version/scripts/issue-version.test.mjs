@@ -152,6 +152,49 @@ test('제목 끝의 squash PR 번호는 설명에서 떼어내 참조로만 남�
   assert.deepEqual(entry.references, ['#32', '#29']);
 });
 
+test('이슈 번호를 단 PR 제목이 squash 돼도 한 줄에 같은 번호가 두 번 나오지 않는다', () => {
+  const body = renderNotes({
+    version: 'v0.4.0',
+    previousTag: 'v0.3.15',
+    commits: [
+      { hash: 'a'.repeat(40), subject: 'docs(readme): 0.4.0 사용자 문서 (#220) (#343)', body: '' },
+      { hash: 'b'.repeat(40), subject: 'fix(x): 이슈 #41 후속 정리 (#50)', body: 'Closes #41' },
+    ],
+    slug: null,
+  });
+  assert.match(body, /^- \*\*readme\*\*: 0\.4\.0 사용자 문서 \(#220, #343\)$/m);
+  assert.match(body, /^- \*\*x\*\*: 이슈 #41 후속 정리 \(#50\)$/m);
+  assert.doesNotMatch(body, /\(#\d+\) \(#/);
+});
+
+test('증거 미러 커밋은 노트에 싣지 않고 뺀 건수를 밝힌다', () => {
+  const body = renderNotes({
+    version: 'v0.4.0',
+    previousTag: 'v0.3.15',
+    commits: [
+      { hash: 'a'.repeat(40), subject: 'docs(issue-339): 증거 자료 main 반영', body: '' },
+      { hash: 'b'.repeat(40), subject: 'docs(evidence): hotfix-1 증거 자료 develop 반영', body: '' },
+      { hash: 'c'.repeat(40), subject: 'docs(readme): 증거 자료 반영 절차 안내', body: '' },
+      { hash: 'd'.repeat(40), subject: 'feat(x): 기능 (#7)', body: '' },
+    ],
+    slug: null,
+  });
+  assert.match(body, /v0\.3\.15 이후 커밋 4건\. 증거 미러 커밋 2건은 노트에서 뺐다\./);
+  assert.doesNotMatch(body, /증거 자료 \S+ 반영$/m);
+  assert.match(body, /^- \*\*readme\*\*: 증거 자료 반영 절차 안내$/m);
+  assert.match(body, /^- \*\*x\*\*: 기능 \(#7\)$/m);
+});
+
+test('semver 는 선행 0 과 안전 정수를 넘는 자리를 거부한다', () => {
+  assert.equal(parseSemver('01.2.3'), null);
+  assert.equal(parseSemver('1.02.3'), null);
+  assert.equal(parseSemver('v1.2.03'), null);
+  assert.equal(parseSemver('99999999999999999999.0.0'), null);
+  assert.equal(parseSemver('9007199254740992.0.0'), null);
+  assert.deepEqual(parseSemver('0.0.0'), { major: 0, minor: 0, patch: 0 });
+  assert.deepEqual(parseSemver('9007199254740991.10.0'), { major: 9007199254740991, minor: 10, patch: 0 });
+});
+
 test('이슈·PR 번호를 중복 없이 뽑는다', () => {
   assert.deepEqual(extractReferences('feat: x (#41)\n\nCloses #41, refs #12'), ['#41', '#12']);
 });
@@ -744,6 +787,32 @@ test('notes --out 은 파일로 저장한다', (t) => {
   const saved = readFileSync(path.join(root, 'NOTES.md'), 'utf8');
   assert.match(saved, /^## v0\.3\.3/);
   assert.ok(saved.endsWith('\n'));
+});
+
+test('도움말의 파일 수와 current·bump·set 표의 값 열이 버전 소스와 맞는다', (t) => {
+  const root = seedRepo({ withTags: true });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const help = run(root, ['--help']).stdout;
+  assert.deepEqual([...help.matchAll(/(\d+)개 파일/g)].map((m) => Number(m[1])), [VERSION_SOURCES.length, VERSION_SOURCES.length]);
+  for (const args of [['current'], ['bump', 'patch', '--dry-run'], ['set', '0.3.9', '--dry-run']]) {
+    const result = run(root, args);
+    assert.equal(result.status, 0, result.stderr);
+    const rows = result.stdout.split('\n').filter((line) => VERSION_SOURCES.some((source) => line.startsWith(`  ${source.file} `)));
+    assert.equal(rows.length, VERSION_SOURCES.length, args.join(' '));
+    const starts = new Set(rows.map((line) => /^  \S+ +/.exec(line)[0].length));
+    assert.equal(starts.size, 1, `${args.join(' ')} 값 열이 어긋났다: ${[...starts]}`);
+  }
+});
+
+test('set 은 선행 0·안전 정수 초과 버전을 다른 값으로 바꿔 쓰지 않고 거부한다', (t) => {
+  const root = seedRepo({ withTags: true });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const value of ['01.2.3', '99999999999999999999.0.0']) {
+    const result = run(root, ['set', value, '--dry-run']);
+    assert.equal(result.status, 2, `${value}: ${result.stdout}`);
+    assert.match(result.stderr, /선행 0 없는 안전 정수/);
+    assert.equal(field(result.stdout, 'SET_VERSION'), null);
+  }
 });
 
 test('release 는 기본 브랜치의 버전이 안 맞으면 태그를 만들지 않는다', (t) => {
