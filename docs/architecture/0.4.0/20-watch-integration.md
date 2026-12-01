@@ -54,7 +54,9 @@ lock 만으로는 부족한 경우가 하나 있다. watchdog A 가 교체를 �
 
 ### 응답 없는 오케스트레이터의 이름
 
-herdr 이름은 살아 있는 agent 사이에서 하나다. 깨우기가 `--spawn-after` 번 실패해 교체할 때 이전 세션이 이름을 쥐고 있으면 새 세션이 이름을 받지 못하고, 첫 프롬프트가 이전 세션으로 갔다(before 재현 S2). 교체 모드는 lock 안에서 이전 pane 을 다시 조회해 아직 idle·done 일 때만 이름을 비운다. 세션은 닫지 않는다. 이름을 붙이지 못하면 첫 프롬프트를 pane id 로 보낸다.
+herdr 이름은 살아 있는 agent 사이에서 하나다. 깨우기가 `--spawn-after` 번 실패해 교체할 때 이전 세션이 이름을 쥐고 있으면 새 세션이 이름을 받지 못하고, 첫 프롬프트가 이전 세션으로 갔다(before 재현 S2). 교체 모드는 lock 안에서 이전 pane 을 다시 조회해 아직 idle·done 일 때만 이름을 비운다. 세션은 닫지 않는다.
+
+lock 과 관측 시각 비교는 `agent-launch` 를 거친 실행끼리만 막는다. 사람이 같은 이름으로 띄웠거나 교체하려던 세션이 다시 working 이 된 경우는 기록에 없다. 그래서 교체 모드는 tab 을 만들기 전에 lock 안에서 `herdr agent get <orch>` 를 다시 본다. 그 이름이 교체 대상 pane(아직 idle·done)이 아닌 살아 있는 세션에 있으면 아무것도 만들지 않고 끝낸다(`교체 취소`, exit 4). 새 세션에 이름을 붙이지 못한 경우도 같다. 프롬프트를 보내지 않고 방금 만든 tab 을 닫는다. 배치를 오케스트레이터 둘이 진행하지 않게 하기 위해서다.
 
 ## 조회 실패
 
@@ -94,7 +96,7 @@ herdr 이름은 살아 있는 agent 사이에서 하나다. 깨우기가 `--spaw
 | --- | --- |
 | 기존 watchdog·watch-tab 테스트 유지 | `watchdog.test.mjs` 8건, `watch-tab.test.mjs` 6건 |
 | watchdog 둘이 동시에 교체해도 하나 | `watchdog-integration.test.mjs` 첫 두 테스트, before/after 재현 S1 |
-| 응답 없는 오케스트레이터 교체 시 이름 이전 | `watchdog-integration.test.mjs`, 재현 S2 |
+| 응답 없는 오케스트레이터 교체 시 이름 이전, 살아 있는 오케스트레이터가 있으면 교체 취소 | `watchdog-integration.test.mjs`, 재현 S2 |
 | 다른 workspace 오케스트레이터를 없음으로 보지 않음 | `watchdog-integration.test.mjs`, 재현 S3 |
 | 선행 게이트가 `issue-merge deps` 와 같은 이슈 집합에서 같은 판정 | `watchdog-integration.test.mjs`(트래커 경로와 비교), `issue-deps.test.mjs` `--facts`, 재현 S4 |
 | herdr-orch·issue-create 동시 착수가 하나 | `start-tab.test.mjs` #257 두 테스트, 재현 S5 |

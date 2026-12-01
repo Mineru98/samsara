@@ -51,7 +51,12 @@ export function launchAgent(root, name, run, { observedAt = null, waitMs = DEFAU
       }
       const op = transition(transition(beginOperation({ cwd: root, operationType: OPERATION_TYPE, idempotencyKey: launchKey(name) }), 'prepared'), 'running');
       const code = run();
-      transition(op, 'completed', code === 0 ? {} : { errorCode: `EXIT_${code}` });
+      // 감싼 명령은 이미 끝났다(tab 을 만들었을 수 있다). 기록을 닫지 못해도 그 결과를 lock 오류로 바꾸지 않는다.
+      try {
+        transition(op, 'completed', code === 0 ? {} : { errorCode: `EXIT_${code}` });
+      } catch (error) {
+        console.error(`AGENT_LAUNCH=warn code=${error.code ?? 'INTERNAL_ERROR'} 기록 ${op.operationId} 를 닫지 못했다: ${redact(error.message)}`);
+      }
       return { status: 'ran', code, operationId: op.operationId };
     }, { cwd: root, operation: `agent-launch ${name}`, timeoutMs: waitMs });
   } catch (error) {

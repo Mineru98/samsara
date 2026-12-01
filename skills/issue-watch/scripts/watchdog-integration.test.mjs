@@ -78,9 +78,9 @@ if (cmd === 'issue view') {
   const labels = it.labels ?? [];
   if (field === 'body') { if (it.bodyFails) process.exit(1); say(it.body ?? ''); }
   if (field === 'state') say(it.state);
-  if (field === 'state,labels') say([it.state, ...labels].join('\\t'));
+  if (field === 'state,labels,url') say([it.state, 'https://github.com/o/r/' + (it.pull ? 'pull/' : 'issues/') + n, ...labels].join('\\t'));
   if (it.bodyFails) process.exit(1);
-  say(JSON.stringify({ number: Number(n), state: it.state, body: it.body ?? '', labels: labels.map((name) => ({ name })), url: 'https://github.com/o/r/issues/' + n }));
+  say(JSON.stringify({ number: Number(n), state: it.state, body: it.body ?? '', labels: labels.map((name) => ({ name })), url: 'https://github.com/o/r/' + (it.pull ? 'pull/' : 'issues/') + n }));
 }
 if (cmd === 'release view') { if (!facts.release) process.exit(1); say(facts.release); }
 process.exit(0);
@@ -183,28 +183,31 @@ test('다른 workspace 에 같은 이름의 오케스트레이터가 살아 있�
 
 const section = (title, preds, tail = '') => `## 배경\n\n설명\n\n## ${title}\n\n${preds.map((n) => `- [ ] [#${n}](https://github.com/o/r/issues/${n}) 제목`).join('\n')}${tail}\n\n## 후행 이슈\n\n없음\n`;
 
-test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은 판정이다(목록 밖 언급·status:close·없는 번호·본문 조회 실패)', async (t) => {
+test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은 판정이다(목록 밖 언급·status:close·없는 번호·PR 번호·본문 조회 실패)', async (t) => {
   const issues = {
     850: { state: 'OPEN', body: section('선행 이슈', [852, 853], '\n\n관련 논의는 #860 참고') },
     851: { state: 'OPEN', body: section('선행 이슈', [860, 999]) },
     852: { state: 'CLOSED', body: '' },
     853: { state: 'OPEN', labels: ['status:close'], body: '' },
     854: { state: 'OPEN', body: section('선행 이슈', [851]) },
+    855: { state: 'OPEN', body: section('선행 이슈', [880]) },
+    880: { state: 'CLOSED', pull: true },
     860: { state: 'OPEN', body: '' },
     870: { state: 'OPEN', bodyFails: true },
   };
-  const ctx = setup(t, { agents: [agent('orch-1')], issues, label: [850, 851, 854, 860, 870] });
+  const label = [850, 851, 853, 854, 855, 860, 870];
+  const ctx = setup(t, { agents: [agent('orch-1')], issues, label });
   assert.equal(await watch(ctx, ['--rounds', '1']), 0);
   const s = ctx.status();
-  const deps = JSON.parse(spawnSync('node', [MERGE, 'deps', '850', '851', '854', '860', '870'], { cwd: ctx.repo, env: ctx.env, encoding: 'utf8' }).stdout);
-  const roots = new Set([850, 851, 854, 860, 870]);
+  const deps = JSON.parse(spawnSync('node', [MERGE, 'deps', ...label.map(String)], { cwd: ctx.repo, env: ctx.env, encoding: 'utf8' }).stdout);
+  const roots = new Set(label);
   const fmt = (ns) => ns.filter((n) => roots.has(n)).map((n) => `#${n}`).join(' ');
-  assert.equal(fmt(deps.ready), '#850 #860');
+  assert.equal(fmt(deps.ready), '#850 #860', '미해결 목록에 든 status:close 이슈(#853)도 끝난 선행이라 #850 을 막지 않는다');
   assert.match(s, new RegExp(`^ {2}착수 가능: ${fmt(deps.ready)}$`, 'm'));
   for (const b of deps.blocked.filter((x) => roots.has(x.number))) {
     assert.match(s, new RegExp(`^ {4}#${b.number} ← ${b.waitingOn.map((p) => `#${p}`).join(' ')}$`, 'm'));
   }
-  assert.deepEqual(deps.blocked.map((b) => b.number), [851, 854]);
+  assert.deepEqual(deps.blocked.map((b) => b.number), [851, 854, 855]);
   assert.match(s, new RegExp(`^ {2}판정 못 함: ${fmt(deps.unknown)} \\(본문 조회 실패\\)$`, 'm'));
   assert.match(s, /^조회 오류: 이슈 #870 본문 — /m);
 });
@@ -268,4 +271,22 @@ test('herdr 조회가 실패한 회차는 오케스트레이터를 없음으로 
   rmSync(path.join(ctx.dir, 'fail-agent-list'));
   assert.equal(await watch(ctx, ['--rounds', '1']), 0);
   assert.equal(replacements(ctx), 1, '대조군: herdr 를 읽은 회차에 없으면 교체한다');
+});
+
+test('교체 모드는 lock 안에서 오케스트레이터를 다시 보고, 살아 있으면 tab 을 만들지 않는다', (t) => {
+  const spawnMode = (ctx, stale) => spawnSync('bash', [SCRIPT, ...args(ctx)], {
+    env: { ...ctx.env, WATCHDOG_SPAWN_REASON: '진척 없음', WATCHDOG_STALE_PANE: stale }, encoding: 'utf8',
+  });
+  const back = setup(t, { agents: [agent('orch-1', { pane_id: 'p1', agent_status: 'working' })] });
+  assert.equal(spawnMode(back, 'p1').status, 4, '교체하려던 세션이 다시 working 이다');
+  assert.equal(replacements(back), 0);
+  assert.match(back.log(), /교체 취소 — orch-1 가 이미 살아 있다\(p1 working\)/);
+
+  const human = setup(t, { agents: [agent('orch-1', { pane_id: 'p7', agent_status: 'idle' })] });
+  assert.equal(spawnMode(human, '').status, 4, '관측 뒤에 누가 같은 이름으로 띄웠다');
+  assert.equal(replacements(human), 0);
+
+  const stuck = setup(t, { agents: [agent('orch-1', { pane_id: 'p1', agent_status: 'idle' })] });
+  assert.equal(spawnMode(stuck, 'p1').status, 0, '대조군: 교체 대상 세션이 그대로 idle 이면 띄운다');
+  assert.equal(replacements(stuck), 1);
 });

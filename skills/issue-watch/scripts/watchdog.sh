@@ -92,6 +92,8 @@ D=${STATE_DIR:-$REPO_DIR/.issue/watchdog}
 mkdir -p "$D" || exit 1
 D=$(cd "$D" && pwd)
 LOG=$D/watchdog.log
+FACTS=$D/deps-facts.$$
+trap 'rm -f "$FACTS.tsv" "$FACTS.json"' EXIT
 STATE=$D/status.txt
 TRACK=$D/issues.txt
 
@@ -191,7 +193,7 @@ check_issues() {
 # 미해결 이슈 본문과 그 선행 이슈의 상태·라벨을 gh 로 읽어 deps --facts 에 넘긴다. 본문 형식·끝난 이슈 규칙은 deps 의 것이다.
 # 선행 번호는 deps 가 본문에서 찾아 facts 에 없는 번호(unknown)로 돌려준다. 그 상태를 읽어 한 번 더 판정한다.
 # 본문이나 선행 상태를 읽지 못하면 조회 오류다. 그 이슈는 착수 가능으로 세지 않는다.
-facts_row() { printf '%s\t%s\t%s\n' "$@" >> "$D/deps-facts.tsv"; }
+facts_row() { printf '%s\t%s\t%s\n' "$@" >> "$FACTS.tsv"; }
 
 run_deps() {
   python3 -c '
@@ -201,14 +203,16 @@ for line in open(sys.argv[1], encoding="utf-8"):
   kind, n, rest = line.rstrip("\n").split("\t", 2)
   if kind == "root": facts[n] = {"issue": {"number": int(n), "state": "OPEN", "labels": [], "body": base64.b64decode(rest).decode("utf-8", "replace")}}
   elif kind == "state":
-    state, *labels = rest.split("\t")
-    facts[n] = {"issue": {"number": int(n), "state": state, "labels": [{"name": l} for l in labels if l], "body": None}}
+    state, url, *labels = (rest + "\t").split("\t")
+    body = facts.get(n, {}).get("issue", {}).get("body")
+    if "/pull/" in url: facts[n] = {"notIssue": True}
+    else: facts[n] = {"issue": {"number": int(n), "state": state, "url": url, "labels": [{"name": l} for l in labels if l], "body": body}}
   elif kind == "missing": facts[n] = {"missing": True}
   else: facts[n] = {"error": rest}
 json.dump(facts, open(sys.argv[2], "w", encoding="utf-8"))
-' "$D/deps-facts.tsv" "$D/deps-facts.json" || return 1
+' "$FACTS.tsv" "$FACTS.json" || return 1
   local rc
-  timeout "$T" node "$MERGE" deps --facts "$D/deps-facts.json" $open_issues 2>/dev/null
+  timeout "$T" node "$MERGE" deps --facts "$FACTS.json" $open_issues 2>/dev/null
   rc=$?
   [ "$rc" = 0 ] || [ "$rc" = 2 ]
 }
@@ -217,16 +221,21 @@ check_dependencies() {
   local n p body st out lines fetched=""
   ready="" blocked="" unreadable=""
   [ -n "$open_issues" ] || return 0
-  : > "$D/deps-facts.tsv"
+  : > "$FACTS.tsv"
   for n in $open_issues; do
     if body=$(q gh issue view "$n" --json body --jq .body); then facts_row root "$n" "$(printf '%s' "$body" | base64 | tr -d '\n')"
     else err+=("이슈 #$n 본문"); facts_row error "$n" "본문 조회 실패"; fi
   done
   out=$(run_deps) || { err+=("선행 이슈 판정"); return; }
-  for p in $(python3 -c 'import json,sys; print(" ".join(map(str, json.load(sys.stdin)["unknown"])))' <<<"$out"); do
-    awk -F'\t' -v n="$p" '$2 == n { f = 1 } END { exit !f }' "$D/deps-facts.tsv" && continue
+  # 상태를 읽을 번호: facts 에 없는 선행(unknown)과, 다른 미해결 이슈의 선행인 미해결 이슈(닫힘 대기·status:close 를 deps 와 같게 본다)
+  for p in $(ROOTS="$open_issues" python3 -c '
+import json, os, sys
+d = json.load(sys.stdin); roots = set(map(int, os.environ["ROOTS"].split()))
+unknown = set(d["unknown"])
+waits = {p for b in d["blocked"] for p in b["waitingOn"] if p in roots} - unknown
+print(" ".join(map(str, sorted(unknown - roots | waits))))' <<<"$out"); do
     fetched=1
-    if st=$(timeout "$T" gh issue view "$p" --json state,labels --jq '[.state] + [.labels[].name] | join("\t")' 2>"$D/gh.err"); then facts_row state "$p" "$st"
+    if st=$(timeout "$T" gh issue view "$p" --json state,labels,url --jq '[.state, .url] + [.labels[].name] | join("\t")' 2>"$D/gh.err"); then facts_row state "$p" "$st"
     elif grep -q 'Could not resolve to an issue' "$D/gh.err"; then facts_row missing "$p" ""
     else err+=("선행 이슈 #$p 상태"); facts_row error "$p" "상태 조회 실패"; fi
   done
@@ -375,18 +384,24 @@ spawn_replacement() {
     -- bash "$SELF" "${ARGV[@]}" --repo "$REPO_DIR" --state-dir "$D" 2>>"$LOG"
   rc=$?
   case "$rc" in
-    0|3) ;;
+    0|3|4) ;;
     75) log "교체 보류 — 다른 watchdog 이 교체 중이거나, 이번 회차 관측 뒤에 $ORCH 교체 기록이 있다";;
     *) log "교체 보류 — agent-launch 실패(exit $rc). 위 AGENT_LAUNCH 줄을 본다";;
   esac
 }
 
-# 교체 모드 본체. agent lock 안에서 돈다. exit 0 띄움 · 3 tab 을 만들지 못함
+# 교체 모드 본체. agent lock 안에서 돈다. exit 0 띄움 · 3 tab 을 만들지 못함 · 4 이미 살아 있는 오케스트레이터가 있어 그만둠
+# lock 은 agent-launch 를 거친 실행끼리만 막는다. 사람이 띄웠거나 이전 세션이 돌아온 경우를 잡으려고 lock 안에서 이름을 다시 본다.
 spawn_now() {
-  local r p prompt st target
+  local r t p prompt live st
+  live=$(timeout 20 herdr agent get "$ORCH" 2>/dev/null | python3 -c 'import sys,json;a=json.load(sys.stdin)["result"]["agent"];print(a["pane_id"], a["agent_status"])' 2>/dev/null)
+  if [ -n "$live" ] && ! { [ "${live%% *}" = "${WATCHDOG_STALE_PANE:-}" ] && [[ "${live#* }" =~ ^(idle|done)$ ]]; }; then
+    log "교체 취소 — $ORCH 가 이미 살아 있다($live)"; return 4
+  fi
   r=$(timeout 20 herdr tab create --workspace "$WORKSPACE" --cwd "$REPO_DIR" --label "오케스트레이터 $VERSION (교체)" --no-focus)
   p=$(python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["root_pane"]["pane_id"])' <<<"$r" 2>/dev/null)
   if [ -z "$p" ]; then log "교체 스폰 실패 — herdr tab 을 만들지 못함"; return 3; fi
+  t=$(python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["tab"]["tab_id"])' <<<"$r" 2>/dev/null)
   prompt=${SPAWN_PROMPT:-"/samsara:herdr-orch 이전 오케스트레이터가 사라졌다. ${PLAN:+$PLAN 와 }$STATE 를 읽고 $LABEL 배치를 이어서 끝까지 진행하라(merge 를 마치면 릴리즈까지). 사용자에게 묻지 말고 진행한다."}
   herdr pane run "$p" "$SPAWN_CMD" >/dev/null
   timeout 60 herdr pane wait-output "$p" --match "❯" --source visible --timeout 55000 >/dev/null 2>&1
@@ -400,9 +415,13 @@ spawn_now() {
       log "이전 $ORCH($WATCHDOG_STALE_PANE) 상태 ${st:-확인 불가} — 이름을 그대로 둔다"
     fi
   fi
-  target=$ORCH
-  herdr agent rename "$p" "$ORCH" >/dev/null 2>&1 || { target=$p; log "새 세션($p)에 이름을 붙이지 못했다($ORCH) — 첫 프롬프트는 pane 으로 보낸다"; }
-  timeout 20 herdr agent prompt "$target" "$prompt" >/dev/null 2>&1
+  # 이름을 못 붙였다면 다른 세션이 그 이름으로 살아 있다. 배치를 둘이 진행하지 않게 프롬프트를 보내지 않고 만든 tab 을 닫는다.
+  if ! herdr agent rename "$p" "$ORCH" >/dev/null 2>&1; then
+    log "교체 취소 — 새 세션($p)에 이름을 붙이지 못했다($ORCH 가 살아 있음). 만든 tab 을 닫는다"
+    [ -z "$t" ] || herdr tab close "$t" >/dev/null 2>&1
+    return 4
+  fi
+  timeout 20 herdr agent prompt "$ORCH" "$prompt" >/dev/null 2>&1
   return 0
 }
 
