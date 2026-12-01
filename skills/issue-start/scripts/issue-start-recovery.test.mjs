@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -227,7 +227,7 @@ test('복사 도중 끊겨 대상에 잘렸거나 내용이 다른 메타데이�
   assert.equal(again.code, 7, again.err);
   assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
   assert.match(again.err, /메타데이터 2개가 아직 옮겨지지 않았거나 원본과 다르다/);
-  const overwrite = /--recover 가 원본으로 덮어쓸 파일\(내용이 다름\): (.+)$/gm;
+  const overwrite = /--recover 가 원본으로 바꿀 자리\(원본과 다르다\): (.+)$/gm;
   assert.deepEqual([...again.err.matchAll(overwrite)].map((m) => m[1]).sort(), ['.issue/129/issue.json', '.issue/129/plan.md']);
   const planned = f.run(['--dry-run']);
   assert.equal(planned.code, 0, planned.err);
@@ -247,9 +247,11 @@ test('완료된 워크트리를 재사용할 때는 원본과 달라진 메타�
   const f = fixture(t);
   assert.equal(f.run().code, 0);
   writeFileSync(path.join(f.wt, '.issue/129/issue.json'), 'worktree edit');
+  writeFileSync(path.join(f.wt, '.issue/129/.note.samsara-copy'), 'user');
   const again = f.run();
   assert.equal(again.code, 0, again.err);
   assert.equal(readFileSync(path.join(f.wt, '.issue/129/issue.json'), 'utf8'), 'worktree edit');
+  assert.equal(readFileSync(path.join(f.wt, '.issue/129/.note.samsara-copy'), 'utf8'), 'user');
 });
 
 // 권한 비트로 읽기·쓰기를 막는 시험은 root 와 Windows 에서 성립하지 않고, Windows 에는 mkfifo 가 없다.
@@ -267,6 +269,7 @@ test('복사 도중 남은 임시 파일은 재조정이 남은 일로 세고 --
   const again = f.run();
   assert.equal(again.code, 7, again.err);
   assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
+  assert.match(again.err, /--recover 가 지울 임시 파일: \.issue\/129\/\.gone\.txt\.samsara-copy$/m);
   const recovered = f.run(['--recover']);
   assert.equal(recovered.code, 0, recovered.err);
   assert.deepEqual(readdirSync(path.join(f.wt, '.issue/129')), ['issue.json']);
@@ -288,7 +291,7 @@ for (const [kind, prepare, outcome, skip] of [
     const again = f.run();
     assert.equal(again.code, 7, again.err);
     assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
-    assert.match(again.err, /--recover 가 원본으로 덮어쓸 파일\(내용이 다름\): \.issue\/129\/issue\.json$/m);
+    assert.match(again.err, /--recover 가 원본으로 바꿀 자리\(원본과 다르다\): \.issue\/129\/issue\.json$/m);
 
     const recovered = f.run(['--recover']);
     if (outcome === 'replaced') {
@@ -304,12 +307,35 @@ for (const [kind, prepare, outcome, skip] of [
   });
 }
 
+test('원본이 심볼릭 링크인데 워크트리 쪽 같은 자리가 다른 것이면 완료로 보지 않고 --recover 가 링크로 바꾼다', { skip: noFifo }, (t) => {
+  const f = fixture(t);
+  symlinkSync('issue.json', path.join(f.repo, '.issue/129/link'));
+  f.run([], { name: 'after-add' });
+  const dir = path.join(f.wt, '.issue/129');
+  mkdirSync(dir, { recursive: true });
+  assert.equal(spawnSync('mkfifo', [path.join(dir, 'link')]).status, 0);
+
+  const again = f.run();
+  assert.equal(again.code, 7, again.err);
+  assert.match(again.err, /--recover 가 원본으로 바꿀 자리\(원본과 다르다\): \.issue\/129\/link$/m);
+  const recovered = f.run(['--recover']);
+  assert.equal(recovered.code, 0, recovered.err);
+  assert.equal(readlinkSync(path.join(dir, 'link')), 'issue.json');
+  assertCompletedOnce(f);
+});
+
 for (const [kind, where, prepare, reason] of [
-  ['읽을 수 없는 메타데이터 폴더', 'worktree .issue 폴더', (f) => {
+  ['쓸 수 없는 메타데이터 폴더', 'worktree .issue 폴더', (f) => {
     const dir = path.join(f.wt, '.issue');
     mkdirSync(dir);
     chmodSync(dir, 0o500);
     return { blocked: dir, cause: path.join(dir, '129') };
+  }, 'EACCES'],
+  ['읽을 수 없는 메타데이터 폴더', 'worktree .issue/129 폴더', (f) => {
+    const dir = path.join(f.wt, '.issue/129');
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o000);
+    return { blocked: dir, cause: dir };
   }, 'EACCES'],
   ['쓸 수 없는 메타데이터 폴더', 'worktree .issue/129 폴더', (f) => {
     const dir = path.join(f.wt, '.issue/129');
@@ -328,6 +354,7 @@ for (const [kind, where, prepare, reason] of [
     assert.ok(r.err.includes(`이슈 메타데이터를 옮기지 못했다(${reason}): ${cause}`), r.err);
     assert.doesNotMatch(r.err, /\n\s+at /);
     assert.match(r.out, /^RECOVERY_HOLD=1$/m);
+    assert.deepEqual(f.records().map((record) => [record.status, record.errorCode]), [['recovery-required', 'METADATA_COPY_FAILED']]);
 
     chmodSync(blocked, 0o700);
     assert.ok(!readdirSync(blocked, { recursive: true }).some((name) => name.endsWith('.samsara-copy')));
