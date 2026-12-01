@@ -313,7 +313,7 @@ function settingsFindings(ctx) {
   const user = legacy ? LEGACY_SETTINGS_PATH : SETTINGS_PATH;
   const findings = legacy ? [finding('warn', 'SETTINGS_MIGRATION_PENDING', `이전 필요: legacy 설정 ${LEGACY_SETTINGS_PATH} 를 아직 ${SETTINGS_PATH} 로 옮기지 않았다`, {
     observedState: { file: LEGACY_SETTINGS_PATH }, expectedState: { file: SETTINGS_PATH },
-    suggestedAction: '다음 issue-* 실행(예: issue-start base)이 한 번 옮긴다. doctor 는 설정 파일을 쓰지 않는다',
+    suggestedAction: '트래커를 쓰는 issue-* 명령(예: issue-start fetch, issue-merge inventory)이 한 번 옮긴다. doctor 는 설정 파일을 쓰지 않는다',
   })] : [];
   for (const file of [user, projectSettingsPath(ctx.root)]) {
     let settings;
