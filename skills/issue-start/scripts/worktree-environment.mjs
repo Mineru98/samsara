@@ -215,6 +215,9 @@ const killGroup = (pgid, signal) => {
 
 const delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
+/** 신호를 받고 SIGKILL 한 sh 의 exit 를 기다리는 상한. 넘기면 거두지 못한 채 다시 끝낸다. */
+const SIGNAL_REAP_MS = 1_000;
+
 /**
  * 명령 하나를 자기 프로세스 그룹에서 실행하고 그룹이 빌 때까지 기다린다.
  * sh 가 끝나도 그룹에 남은 프로세스(백그라운드로 띄운 서버·watcher)가 있으면 완료가 아니다. 그 그룹만 정리하고 실패로 돌린다.
@@ -231,14 +234,21 @@ export async function runHookCommand(command, { cwd, env, timeoutMs, logFile, gr
   child.stdout.on('data', (d) => chunks.push(d));
   child.stderr.on('data', (d) => chunks.push(d));
   // 이 프로세스가 신호로 끝나면 hook 그룹이 고아로 남는다. 그룹을 먼저 정리하고 같은 신호로 다시 끝낸다.
+  // sh 는 이 프로세스가 거둬야 사라진다. 먼저 끝나면 sh 는 입양한 프로세스가 거둘 때까지 좀비로 남으므로(#373),
+  // sh 의 exit 를 받은 뒤에 다시 끝낸다. 그 사이 setup 흐름은 exit 를 기다리고 있어 environment.json 을 쓰지 않는다.
   // environment.json 은 running 으로 남고, pid 가 죽었으므로 gate 는 SETUP_INTERRUPTED 로 막는다.
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  let childExited = false;
   const onSignal = (signal) => {
-    killGroup(child.pid, 'SIGKILL');
     for (const name of signals) process.removeListener(name, onSignal);
-    process.kill(process.pid, signal);
+    killGroup(child.pid, 'SIGKILL');
+    const reraise = () => process.kill(process.pid, signal);
+    if (childExited) return reraise();
+    child.once('exit', reraise);
+    setTimeout(reraise, SIGNAL_REAP_MS);
   };
   for (const name of signals) process.on(name, onSignal);
+  child.once('exit', () => { childExited = true; });
   const exited = new Promise((resolve) => {
     child.on('error', (error) => resolve({ code: null, error }));
     child.on('exit', (code, signal) => resolve({ code, signal }));

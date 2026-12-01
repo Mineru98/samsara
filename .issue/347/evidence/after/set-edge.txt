@@ -1,0 +1,34 @@
+code=81a4f2e HOME=/home/mineru/.cache/samsara-347-repro/after/home
+#### set (--dry-run)
+  set [x] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3.4] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [v1.2.3] rc=0 files=unchanged |   VERSION                                0.3.15 -> 1.2.3
+  set [01.2.3] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [-1.0.0] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3-rc1] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [99999999999999999999.0.0] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3 ] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [ 1.2.3] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3;id] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [１.２.３] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3] rc=0 files=unchanged |   VERSION                                0.3.15 -> 1.2.3
+#### set (real)
+  set [x] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3.4] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [v1.2.3] rc=0 files=CHANGED |   맞춤 VERSION
+  set [01.2.3] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [-1.0.0] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3-rc1] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [99999999999999999999.0.0] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3 ] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [ 1.2.3] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3;id] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [１.２.３] rc=2 files=unchanged | ✗ 버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).
+  set [1.2.3] rc=0 files=CHANGED |   맞춤 VERSION
+#### bump 정상 경로
+  bump patch --dry-run rc=0 files=unchanged |   VERSION                                0.3.15 -> 0.3.16
+  bump patch rc=0 files=CHANGED |   갱신 VERSION

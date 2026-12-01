@@ -1,0 +1,20 @@
+# origin/main 68bd973
+### skills/herdr-orch/SKILL.md 의 schedule 블록
+node ../issue-merge/scripts/issue-merge.mjs schedule --base <작업 기준 브랜치> \
+  --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>   # 이 스킬 폴더 기준
+# cwd=plugin/skills/herdr-orch
+# 실행: node ../issue-merge/scripts/issue-merge.mjs schedule --base main    --live 62 --owned 61    
+{"base":"main","rows":[],"action":"none"}
+exit=0
+### skills/herdr-orch/SKILL.md 의 candidates 안내: node ../issue-merge/scripts/issue-merge.mjs candidates
+# cwd=plugin/skills/herdr-orch
+{"base":"main","rows":[],"action":"none"}
+exit=0
+### skills/herdr-orch/references/codex.md 의 schedule 블록
+ORCH=codex node ../issue-merge/scripts/issue-merge.mjs schedule --base <작업 기준 브랜치> \
+  --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>   # 이 스킬 폴더 기준
+# cwd=plugin/skills/herdr-orch
+# 실행: ORCH=codex node ../issue-merge/scripts/issue-merge.mjs schedule --base main    --live 62 --owned 61    
+{"base":"main","rows":[],"action":"none"}
+exit=0
+(candidates 안내 없음)

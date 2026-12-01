@@ -4,45 +4,21 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "b65690327d299076c4006cef15e547bb419e6073",
-  "reviewedSha": "9e06d7c248d024003cdc90039eec1b3c9df034f1",
+  "mergeBase": "e0fec119c827176d9b1de225bef829dd07c39bd9",
+  "reviewedSha": "47980c97b8aba6c5236265713462b4b108c10a35",
   "coverage": {
-    "total_files": 41,
-    "reviewed_files": 41,
+    "total_files": 2,
+    "reviewed_files": 2,
     "skipped_files": []
   },
   "findings": [
     {
-      "path": "skills/issue-merge/scripts/issue-merge.mjs",
-      "start_line": 929,
-      "end_line": 947,
-      "category": "bug",
+      "path": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+      "start_line": 180,
+      "end_line": 198,
+      "category": "test",
       "severity": "low",
-      "content": "(라운드 7~8 지적, 9e06d7c 에서도 유효) prMerge 가 uncertain 이어도 observeMerge(root, number, 0) 으로 PR 을 한 번만 읽는다. 재시도 2회는 r.ok 경로에만 있다. 이때 PR 이 OPEN 이면 op status 를 'failed'(errorCode MERGE_UNCERTAIN)로 두고 recoveryAction 을 남기지 않는다. 바로 위 주석은 '외부 변경 없는 실패' 일 때만 failed 라고 말한다. 시간 초과 직후 서버가 늦게 merge 를 끝내면 Journal 에는 확정 실패로 남는다. 테스트 '#353 gh pr merge 가 시간 초과되면…' 도 ['failed','MERGE_UNCERTAIN'] 을 기대값으로 고정한다. uncertain 이면 관찰을 몇 번 더 하거나, status 를 recovery-required 로 두고 'gh pr view 로 확인한 뒤 같은 merge 명령 재실행' recoveryAction 을 남기기를 권한다."
-    },
-    {
-      "path": "skills/issue-merge/scripts/issue-merge.mjs",
-      "start_line": 704,
-      "end_line": 717,
-      "category": "bug",
-      "severity": "low",
-      "content": "(라운드 8 지적, 지금도 유효) prDetails 의 `if (!data?.headRefName) fail(...)` 은 allowUnavailable 검사보다 앞에 있다. 그래서 merge 실행 콜백(:902, allowUnavailable: true)에서 gh pr view 가 null·{} 을 주면 PR_STATE_UNAVAILABLE hold 로 가지 않고 fail() 로 바로 끝난다. exit code 0 이 아닌 실패나 JSON 파싱 실패는 null 을 돌려 hold 로 간다. 같은 '조회 불가' 상황이 응답 모양에 따라 hold 와 fail 로 갈린다. headRefName 검사에도 `if (allowUnavailable) return null;` 을 먼저 두기를 권한다."
-    },
-    {
-      "path": "tools/shared/issue-docs.mjs",
-      "start_line": 56,
-      "end_line": 65,
-      "category": "bug",
-      "severity": "low",
-      "content": "(라운드 1~8 지적, 지금도 유효) 요청 본문 전체를 `-K -` 설정의 한 줄(`data-binary = \"<JSON>\"`)로 넘긴다. tools/shared/issue-tracker.mjs:404-415 의 Jira curlJson 도 같다. curl 은 설정 파일 한 줄을 약 10MB(MAX_CONFIG_LINE_LENGTH)까지만 읽는다. 그보다 큰 본문(큰 Confluence 페이지 등)은 config 읽기 오류로 실패한다. 예전 `--data-binary @-` 에는 이 상한이 없었다. 비밀만 설정으로 넘기고, 본문은 0600 임시 파일(`data-binary = \"@path\"`)로 넘기기를 권한다."
-    },
-    {
-      "path": "tools/shared/issue-tracker.mjs",
-      "start_line": 129,
-      "end_line": 131,
-      "category": "bug",
-      "severity": "low",
-      "content": "(새 지적) prLookup 은 '조회 실패' 와 'PR 없음' 을 구분하지만, 구분은 inventory 에서만 쓰인다. prForBranch 는 여전히 `.pr` 만 돌려줘 실패를 null 로 접는다. 그래서 issue-end context(skills/issue-end/scripts/issue-end.mjs:191 ctx.openPr)는 gh pr list 가 시간 초과되거나 모양이 틀린 응답을 받아도 openPr:null('열린 PR 없음')으로 내보낸다. report-and-pr.md 는 openPr 가 없으면 기존 PR 확인 없이 새 PR 생성 경로로 간다. gh pr create 가 중복을 거부하므로 피해는 작다. 하지만 '조회 실패를 없음으로 보지 않음' 원칙에 어긋난다. issue-end 의 issueView 실패(issueState null)도 마찬가지다. issue-end context 에 openPrError 같은 필드를 두거나, 범위 밖이면 후속 이슈로 남기기를 권한다."
+      "content": "잘못된 ID 테스트는 GraphQL 리뷰만 다룹니다. REST로 다시 읽은 리뷰와 릴리즈의 잘못된 ID는 별도 가짜 gh 실행에서 건너뜀 안내와 함께 제외되고 정상 대상만 수정되는 것을 확인했습니다. 기존 테스트에는 이 조합이 없어 REST 재조회나 릴리즈 매핑에서 잘못된 ID를 그대로 쓰는 회귀를 놓칠 수 있습니다."
     }
   ]
 }

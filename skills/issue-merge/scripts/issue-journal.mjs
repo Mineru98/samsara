@@ -185,6 +185,7 @@ function readFile(file) {
   } catch (error) {
     if (error.code === 'ENOENT') throw new JournalError('JOURNAL_NOT_FOUND', file);
     if (error.code === 'ELOOP') throw new JournalError('JOURNAL_UNSAFE_PATH', `symlink 는 읽지 않는다: ${file}`);
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽을 권한이 없다: ${file}`);
     throw error;
   }
   let parsed;

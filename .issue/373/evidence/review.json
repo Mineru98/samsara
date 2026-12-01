@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "issue": 373,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
+  "reviewedSha": "281a9ed721aba26a0c531295fab7e930a6f0c580",
+  "coverage": {
+    "total_files": 16,
+    "reviewed_files": 4,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-end/scripts/worktree-environment.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-environment.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본 (node scripts/build-phase-capability-bundle.mjs --check -> closure 99/99, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본 (node scripts/build-phase-capability-bundle.mjs --check -> closure 99/99, 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본 (node scripts/build-phase-capability-bundle.mjs --check -> closure 99/99, 3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/worktree-environment.mjs",
+      "start_line": 242,
+      "end_line": 249,
+      "category": "bug",
+      "severity": "low",
+      "content": "onSignal 은 child 'exit' 리스너와 1초 setTimeout 양쪽에 같은 reraise 를 걸고, 어느 쪽이 먼저 실행돼도 다른 쪽을 취소하지 않는다(clearTimeout/once 가드 없음). 호스트 프로세스가 같은 신호에 자기 리스너를 달아 두어 첫 process.kill 로 종료되지 않으면, sh 가 거둬진 직후 한 번, 1초 뒤 타이머로 또 한 번 신호가 재발생해 호스트 핸들러가 두 번 실행되고, 그 타이머가 이벤트 루프를 최대 1초 붙잡는다. 이슈 목표의 '한 번만 다시 끝낸다' 를 코드가 보장하지 않으므로 `let raised=false; const reraise=()=>{ if (raised) return; raised=true; clearTimeout(t); process.kill(process.pid, signal); }` 처럼 한 번만 실행되게 하고 타이머를 unref 하는 편이 맞다. 리스너가 없는 일반 경로에서는 첫 kill 로 프로세스가 끝나 실제 문제가 되지 않는다."
+    }
+  ]
+}
