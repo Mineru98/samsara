@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { findRepoRoot, git, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
+import { findRepoRoot, git, readFailureReason, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
 import { SETTINGS_SCHEMA } from './issue-settings.mjs';
 
 export const RUNNERS = SETTINGS_SCHEMA.merge.resolverRunner.values;
@@ -253,9 +253,16 @@ export function cmdResolver(args) {
       const worktree = path.resolve(args.worktree);
       const out = path.resolve(args.out);
       const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
+      let prompt;
+      try {
+        prompt = readFileSync(args['prompt-file'], 'utf8');
+      } catch (error) {
+        console.error(`✗ --prompt-file 을 읽지 못했다 (${readFailureReason(error)}): ${args['prompt-file']}`);
+        process.exit(2);
+      }
       const instructions = resolverInstructions();
       const command = buildCommand(runner, step, {
-        worktree, out, prompt: readFileSync(args['prompt-file'], 'utf8'), instructions,
+        worktree, out, prompt, instructions,
         gitDir: gitDir.code === 0 ? gitDir.out : null,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.

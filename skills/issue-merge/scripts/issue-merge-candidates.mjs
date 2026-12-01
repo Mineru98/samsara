@@ -11,7 +11,7 @@
  * 읽기만 하고 아무것도 바꾸지 않는다.
  */
 import process from 'node:process';
-import { git, inferIssue, issueWorkFiles, run } from './issue-common.mjs';
+import { git, inferIssue, issueWorkFiles, run, unknownOptionReason } from './issue-common.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { readWorktreeList } from './issue-lock.mjs';
 
@@ -26,6 +26,7 @@ export class CandidatesError extends Error {
     super(`${code}: ${detail}`);
     this.name = 'CandidatesError';
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -198,8 +199,13 @@ export function mergeAction(nums, { live, merging, skill }) {
   };
 }
 
-/** `--live 1 2 --owned 3` 처럼 값 여러 개를 받는 옵션을 읽는다. */
-export function parseCandidateArgs(argv) {
+/**
+ * `--live 1 2 --owned 3` 처럼 값 여러 개를 받는 옵션을 읽는다.
+ * accepted 밖의 옵션, 위치 인자, 값이 빠진 옵션은 USAGE 로 막는다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
+ */
+export function parseCandidateArgs(argv, command, accepted) {
+  const reason = unknownOptionReason(command, argv.filter((a) => a.startsWith('--')).map((a) => a.slice(2)), accepted);
+  if (reason) throw new CandidatesError('USAGE', reason);
   const out = { live: [], owned: [], merging: false, _: [] };
   let list = null;
   for (let i = 0; i < argv.length; i += 1) {
@@ -207,6 +213,7 @@ export function parseCandidateArgs(argv) {
     if (a === '--live' || a === '--owned') list = out[a.slice(2)];
     else if (['--merging', '--claim', '--clear'].includes(a)) [out[a.slice(2)], list] = [true, null];
     else if (a.startsWith('--')) {
+      if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw new CandidatesError('USAGE', `${a} 에 값이 필요하다`);
       out[a.slice(2)] = argv[i + 1];
       i += 1;
       list = null;
@@ -214,11 +221,12 @@ export function parseCandidateArgs(argv) {
     else if (list) throw new CandidatesError('USAGE', `이슈 번호가 아니다: ${a} (--live·--owned 는 숫자만 받는다)`);
     else out._.push(a);
   }
+  if (out._.length) throw new CandidatesError('USAGE', `${command} 는 위치 인자를 받지 않는다: ${out._.join(' ')}`);
   return out;
 }
 
 export function cmdCandidates(root, argv) {
-  const args = parseCandidateArgs(argv);
+  const args = parseCandidateArgs(argv, 'candidates', ['base', 'live', 'owned', 'merging']);
   if (!args.base) throw new CandidatesError('USAGE', '--base <branch> 가 필요하다.');
   const skill = process.env.ORCH === 'codex' ? '$issue-merge' : '/issue-merge';
   const { issueStates, ...result } = classifyCandidates(root, { ...args, skill });

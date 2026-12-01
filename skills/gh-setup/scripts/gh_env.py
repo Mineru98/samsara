@@ -909,6 +909,17 @@ def emit(settings, extra=None):
 # ---------------------------------------------------------------------- main
 
 
+# 명령마다 받는 옵션. 다른 명령의 옵션이나 오타가 조용히 무시되지 않게 한다.
+MODE_OPTIONS = {
+    "detect": ["os", "distro"],
+    "status": [],
+    "plan": ["os", "distro", "downloader"],
+    "install": ["dry-run", "os", "distro", "downloader"],
+    "login": [],
+    "config": [],
+}
+
+
 def main():
     argv = sys.argv[1:]
     if "-h" in argv or "--help" in argv:
@@ -917,6 +928,15 @@ def main():
         usage(2, "명령이 필요하다")
 
     mode = argv[0]
+    if mode in MODE_OPTIONS:
+        accepted = MODE_OPTIONS[mode]
+        unknown = []
+        for arg in argv[1:]:
+            if arg.startswith("--") and arg[2:] not in accepted and arg[2:] not in unknown:
+                unknown.append(arg[2:])
+        if unknown:
+            usage(2, "%s 가 받지 않는 옵션이다: %s (받는 옵션: %s)" % (
+                mode, ", ".join("--" + name for name in unknown), " ".join("--" + name for name in accepted) or "없음"))
     opts = {"dry_run": False}
     positional = []
     i = 1

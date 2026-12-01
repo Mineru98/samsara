@@ -65,7 +65,7 @@ export function launchAgent(root, name, run, { observedAt = null, waitMs = DEFAU
   }
 }
 
-const USAGE = 'usage: issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]';
+const USAGE = '사용법: node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]';
 
 export function runAgentLaunchCli(argv, root) {
   const split = argv.indexOf('--');
@@ -104,6 +104,6 @@ export function runAgentLaunchCli(argv, root) {
 }
 
 function usageError(message) {
-  console.error(`AGENT_LAUNCH=error code=INVALID_REQUEST ${message}\n${USAGE}`);
+  console.error(`AGENT_LAUNCH=error code=INVALID_REQUEST ${message}\n\n${USAGE}`);
   return 2;
 }

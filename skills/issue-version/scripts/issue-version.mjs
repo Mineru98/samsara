@@ -943,10 +943,17 @@ function cmdRelease(root, versionArg, options) {
   console.log(`PREVIOUS_TAG=${previous ? previous.tag : ''}`);
 }
 
+// 명령마다 받는 옵션. 다른 명령의 옵션이나 오타가 조용히 무시되지 않게 한다.
+const COMMAND_OPTIONS = {
+  current: [], plan: [], set: ['dry-run'], bump: ['dry-run', 'branch', 'force'],
+  notes: ['from', 'to', 'version', 'out'], pr: ['dry-run'], release: ['notes-file', 'dry-run'],
+};
+
 function parseArgs(argv) {
-  const options = { positional: [] };
+  const options = { positional: [], given: [] };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    if (arg.startsWith('--') && arg !== '--help') options.given.push(arg.slice(2));
     if (arg === '--dry-run') options.dryRun = true;
     else if (arg === '--branch') options.branch = true;
     else if (arg === '--force') options.force = true;
@@ -956,7 +963,7 @@ function parseArgs(argv) {
     else if (arg === '--out') options.out = argv[++index];
     else if (arg === '--notes-file') options.notesFile = argv[++index];
     else if (arg === '--help' || arg === '-h') options.help = true;
-    else if (arg.startsWith('--')) options.unknown ??= arg;
+    else if (arg.startsWith('--')) continue;
     else options.positional.push(arg);
   }
   return options;
@@ -966,9 +973,13 @@ function main(argv) {
   const options = parseArgs(argv);
   const [command, ...rest] = options.positional;
   if (options.help) usage(0);
-  if (options.unknown) usage(2, `알 수 없는 옵션: ${options.unknown}`);
   if (!command) usage(2, '명령이 필요하다');
-  if (!['current', 'plan', 'bump', 'set', 'notes', 'pr', 'release'].includes(command)) usage(2, `알 수 없는 명령: ${command}`);
+  if (!Object.hasOwn(COMMAND_OPTIONS, command)) usage(2, `알 수 없는 명령: ${command}`);
+  const unknown = [...new Set(options.given)].filter((name) => !COMMAND_OPTIONS[command].includes(name));
+  if (unknown.length) {
+    const accepted = COMMAND_OPTIONS[command].map((name) => `--${name}`).join(' ') || '없음';
+    usage(2, `${command} 가 받지 않는 옵션이다: ${unknown.map((name) => `--${name}`).join(', ')} (받는 옵션: ${accepted})`);
+  }
   const root = repoRoot();
   if (command === 'current') return cmdCurrent(root);
   if (command === 'plan') return cmdPlan(root, rest[0]);

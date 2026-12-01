@@ -111,7 +111,7 @@ for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env
     assert.equal(dryInstalled.status, 0, dryInstalled.stderr);
     assert.match(dryInstalled.stdout, /이미 설치되어 있다/);
     assert.equal(fs.existsSync(s.file), false, '읽기 명령과 dry-run 은 설정 파일을 만들지 않는다');
-    for (const [args, run] of [[['detect'], gh], [['status'], gh], [['install', '--os', 'windows'], gh], [['install'], ghInstalled], [['config', 'set', 'terminals', 'bash'], gh]]) {
+    for (const [args, run] of [[['detect'], gh], [['status'], gh], [['install', '--os', 'windows'], gh], [['install'], ghInstalled], [['login'], gh], [['login'], ghInstalled], [['config', 'set', 'terminals', 'bash'], gh]]) {
       fs.rmSync(s.file, { force: true });
       assert.equal(run(...args).status, 0, args.join(' '));
       assert.equal(fs.existsSync(s.file), true, `${args.join(' ')} 는 설정을 저장한다`);

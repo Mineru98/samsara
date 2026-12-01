@@ -49,7 +49,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
-  git, fail, findRepoRoot, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
+  git, fail, findRepoRoot, unknownOptionReason, repoRoot, currentBranch, isLinkedWorktree, detectRemote, detectBase,
   remoteBranchExists, isIgnored, isIgnoredWithBlock, hasIgnoreBlock,
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
@@ -58,7 +58,7 @@ import {
   readIssueSettings, getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS, STATUS_ORDER,
 } from './issue-common.mjs';
 import {
-  createTracker, evidenceUrls, gitHost, setTrackerStatus,
+  createTracker, evidenceUrls, gitHost, reportStatusFailure, setTrackerStatus,
 } from './issue-tracker.mjs';
 import { publishDocumentation } from './issue-docs.mjs';
 import {
@@ -1231,6 +1231,25 @@ const NEEDS_NUMBER = new Set([
   'fetch', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check', 'environment',
 ]);
 const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'branch-push', 'migrate', 'sync-base', 'status', 'base']);
+// 명령마다 받는 옵션. 한 옵션 루프를 공유하므로 다른 명령의 옵션이나 오타가 조용히 무시되지 않게 여기서 거른다.
+const MODE_OPTIONS = {
+  fetch: ['issue', 'repo', 'allow-pending-predecessors', 'no-status', 'dry-run'],
+  worktree: ['issue', 'slug', 'prefix', 'branch', 'base', 'layout', 'path', 'allow-missing-paths', 'allow-pending-predecessors',
+    'recover', 'dismiss', 'no-status', 'repo', 'dry-run'],
+  environment: ['issue', 'check', 'teardown', 'approve-hook', 'timeout', 'approve-cache', 'revoke-hook', 'revoke-cache'],
+  guard: ['issue', 'message', 'base'],
+  'commit-check': ['issue', 'scanner'],
+  'evidence-init': ['issue'],
+  'evidence-commit': ['issue'],
+  'evidence-mirror': ['issue', 'push', 'base'],
+  'evidence-urls': ['issue', 'mirrorRef', 'base'],
+  'report-check': ['issue'],
+  'branch-push': ['base'],
+  migrate: ['dry-run'],
+  'sync-base': ['base'],
+  base: ['set', 'default'],
+  status: ['repo'],
+};
 
 function main() {
   const argv = process.argv.slice(2);
@@ -1257,19 +1276,24 @@ function main() {
   if (!MODES.has(mode)) usage(2, `알 수 없는 명령: ${mode}`);
 
   if (mode === 'status') {
+    const unknown = unknownOptionReason(mode, argv.filter((arg) => arg.startsWith('--')).map((arg) => arg.slice(2)), MODE_OPTIONS.status);
+    if (unknown) usage(2, unknown);
     const status = argv[2];
     const repoIndex = argv.indexOf('--repo');
     const repo = repoIndex === -1 ? undefined : argv[repoIndex + 1];
     const result = setTrackerStatus(createTracker(repoRoot(), { repo }), argv[1], status);
     if (!result.status) usage(2, `상태 전환 실패: ${result.err}`);
-    if (!result.ok) console.log('STATUS_FAILED=1');
+    if (!result.ok) reportStatusFailure(result);
     return;
   }
 
   const opts = { dryRun: false };
   let number = null;
+  let rawNumber;
+  const given = [];
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i];
+    if (arg.startsWith('--')) given.push(arg.slice(2));
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--no-status') opts.noStatus = true;
     else if (arg === '--push') opts.push = true;
@@ -1290,7 +1314,10 @@ function main() {
       opts.dismiss = [...(opts.dismiss ?? []), id];
     }
     else if (arg === '--repo') opts.repo = argv[++i];
-    else if (arg === '--issue') number = parseIssueNumber(argv[++i]);
+    else if (arg === '--issue') {
+      rawNumber = argv[++i];
+      number = parseIssueNumber(rawNumber);
+    }
     else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];
     else if (arg === '--message') opts.message = argv[++i] ?? '';
     else if (arg === '--scanner') opts.scanner = argv[++i];
@@ -1301,14 +1328,22 @@ function main() {
     else if (arg === '--revoke-hook') opts.revokeHook = argv[++i] ?? '';
     else if (arg === '--revoke-cache') opts.revokeCache = argv[++i] ?? '';
     else if (arg === '--timeout') opts.timeout = argv[++i] ?? '';
+    else if (arg.startsWith('--')) continue;
     else if (arg.startsWith('-')) usage(2, `알 수 없는 옵션: ${arg}`);
-    else number = parseIssueNumber(arg);
+    else {
+      rawNumber = arg;
+      number = parseIssueNumber(arg);
+    }
   }
+  const unknownOption = unknownOptionReason(mode, given, MODE_OPTIONS[mode]);
+  if (unknownOption) usage(2, unknownOption);
 
   if (opts.layout && !WORKTREE_LAYOUTS.includes(opts.layout)) {
     fail(`알 수 없는 배치: ${opts.layout} (가능: ${WORKTREE_LAYOUTS.join(', ')})`);
   }
-  if (NEEDS_NUMBER.has(mode) && !number) usage(2, '이슈 번호가 필요하다 (예: 59, #59, 이슈 URL)');
+  if (NEEDS_NUMBER.has(mode) && !number) {
+    usage(2, rawNumber === undefined ? '이슈 번호가 필요하다 (예: 59, #59, 이슈 URL)' : `이슈 번호가 아니다: ${rawNumber} (예: 59, #59, 이슈 URL)`);
+  }
 
   const root = repoRoot();
   switch (mode) {

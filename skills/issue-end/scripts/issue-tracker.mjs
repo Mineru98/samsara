@@ -325,7 +325,7 @@ function githubTracker(root, cfg) {
     issueLookup(number) {
       const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'number,title,state,body,labels,url']), opts);
       if (r.code !== 0) {
-        return /Could not resolve to an issue/i.test(r.err) ? { missing: true } : { error: r.err || `gh exit ${r.code}` };
+        return /Could not resolve to an issue/i.test(r.err) ? { missing: true, detail: r.err } : { error: r.err || `gh exit ${r.code}` };
       }
       let issue;
       try {
@@ -759,6 +759,16 @@ export function checkTrackerAuth(tracker) {
 }
 
 /** 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다. */
+/** issueView 는 실패 원인을 버린다. 실패했을 때만 issueLookup 으로 다시 물어 트래커가 낸 원인을 얻는다. */
+function lookupFailure(tracker, number) {
+  const key = tracker.displayKey(number);
+  const lookup = tracker.issueLookup(number);
+  if (lookup.error) return lookup.error;
+  if (lookup.notIssue) return `${key} 는 이슈가 아니라 PR 이다`;
+  if (lookup.missing) return `${key} 이슈를 찾지 못했다${lookup.detail ? `: ${lookup.detail}` : ''}`;
+  return '응답에 라벨이 없다';
+}
+
 export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet = false } = {}) {
   const parsed = parseIssueNumber(raw);
   if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: raw === undefined || raw === null || raw === '' ? '이슈 번호가 필요하다' : `이슈 번호가 아니다: ${raw}` };
@@ -770,7 +780,7 @@ export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet =
   }
   const number = JIRA_KEY.test(String(raw).trim()) ? String(raw).trim() : parsed;
   const issue = tracker.issueView(number);
-  if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했다.' };
+  if (!issue) return { ok: false, changed: false, status: target, previous: null, err: `이슈 라벨을 읽지 못했다: ${lookupFailure(tracker, number)}` };
   const labels = (issue.labels ?? []).map((label) => label.name);
   const stale = labels.filter((label) => isStatusLabel(label) && label !== target);
   const previous = stale[0] ?? (labels.includes(target) ? target : null);
@@ -796,6 +806,17 @@ export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet =
   }
   if (!quiet) console.log(`✓ ${tracker.displayKey(number)} ${previous ?? '(없음)'} → ${target}`);
   return { ok: true, changed: true, status: target, previous };
+}
+
+/**
+ * 상태 전환 실패를 알린다. 전환은 비차단이라 exit 를 바꾸지 않고, 기계가 읽는 stdout `STATUS_FAILED=1` 은 그대로 두고
+ * 사람이 읽을 원인 한 줄과 다음 행동을 stderr 에 더한다.
+ */
+export function reportStatusFailure(result) {
+  const cause = String(result.err ?? '').split('\n').map((line) => line.trim()).filter(Boolean).join(' / ');
+  console.log('STATUS_FAILED=1');
+  console.error(`✗ 상태 전환 실패: ${cause || '원인을 받지 못했다'}`);
+  console.error('  라벨은 바뀌지 않았다. 이슈 번호와 트래커 로그인(gh auth status)을 확인한 뒤 status 명령을 다시 실행한다.');
 }
 
 /* --------------------------------------------------------- 증거 URL */

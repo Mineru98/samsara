@@ -34,7 +34,10 @@ export function readNoCi(root) {
 export function cmdCi(args) {
   const root = repoRoot();
   if (args.set !== undefined) {
-    if (!Object.hasOwn(SET_VALUES, args.set)) fail(`알 수 없는 값: ${args.set} (가능: none, present)`);
+    if (!Object.hasOwn(SET_VALUES, args.set)) {
+      console.error(`✗ --set 은 none 또는 present 다: ${args.set}\n\n사용법: node issue-merge.mjs ci [--set none|present]`);
+      process.exit(2);
+    }
     if (!writeProjectSettings(root, { merge: { noCi: SET_VALUES[args.set] } })) {
       fail(`${projectSettingsPath(root)} 에 기록하지 못했다.`);
     }

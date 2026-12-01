@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { launchKey, OPERATION_TYPE as AGENT_LAUNCH } from './issue-agent-launch.mjs';
 import {
   analyzeDependencies, dependencyGraph, git, inferIssue, LEGACY_SETTINGS_PATH, projectSettingsPath, run, SETTINGS_PATH,
+  unknownOptionReason,
 } from './issue-common.mjs';
 import { listOperations, TRANSITIONS } from './issue-journal.mjs';
 import { inspectLocks, readWorktreeList, repoIdentity, repositoryId, worktreeId } from './issue-lock.mjs';
@@ -882,6 +883,11 @@ export function render(result) {
  * CLI 진입. 조회 실패도 25장 구조로 낸다. --json 이면 stdout 에 { schema, command, error } 를, 아니면 stderr 에 사람용 문장을 쓴다.
  * exit 0 조회 완료(문제가 있어도) · 1 조회 실패 · 2 잘못된 요청.
  */
+const OPTIONS = {
+  operations: ['json'], worktrees: ['json'], locks: ['json'], queue: ['json'],
+  agents: ['json', 'issue', 'for'], doctor: ['json', 'offline'], overview: ['json', 'offline', 'mermaid'],
+};
+
 export function runObserveCli(command, argv, ctx) {
   const opts = { json: argv.includes('--json'), offline: false };
   for (let i = 0; i < argv.length; i += 1) {
@@ -896,7 +902,13 @@ export function runObserveCli(command, argv, ctx) {
     else if (command === 'overview' && !arg.startsWith('-')) {
       return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `이슈 번호가 아니다: ${arg} (overview <이슈 번호>...)`), 2);
     }
-    else return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `알 수 없는 옵션: ${arg}`), 2);
+    else if (arg.startsWith('--') && !OPTIONS[command].includes(arg.slice(2))) {
+      return exitWith(opts, command, new ObserveError('INVALID_REQUEST', unknownOptionReason(command, [arg.slice(2)], OPTIONS[command])), 2);
+    }
+    else if (arg.startsWith('--')) {
+      return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `${arg} 의 값이 올바르지 않다: ${argv[i + 1] ?? '(없음)'}`), 2);
+    }
+    else return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `알 수 없는 인자: ${arg}`), 2);
   }
   if (command === 'overview' && !opts.issues?.length) {
     return exitWith(opts, command, new ObserveError('INVALID_REQUEST', 'overview <이슈 번호>... 가 필요하다'), 2);

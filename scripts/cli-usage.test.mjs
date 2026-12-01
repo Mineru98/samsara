@@ -96,6 +96,84 @@ test('상태 인자가 없거나 틀리면 undefined 대신 가능한 값을 알
   assert.match(wrong.stderr, /모르는 상태: bogus \(가능: /);
 });
 
+test('스킬 CLI 는 명령마다 받지 않는 옵션을 이름과 받는 옵션으로 알리고 아무것도 하지 않은 채 exit 2 로 끝낸다', (t) => {
+  const { run, calls } = sandbox(t);
+  const start = 'skills/issue-start/scripts/issue-start.mjs';
+  const end = 'skills/issue-end/scripts/issue-end.mjs';
+  const merge = 'skills/issue-merge/scripts/issue-merge.mjs';
+  const cases = [
+    [start, 'status', '1', 'open'], [start, 'overview', '1'], [start, 'base'], [start, 'worktree', '1'],
+    [end, 'context'], [end, 'sync-base'], [end, 'status', '1', 'open'], [end, 'init'], [end, 'urls'], [end, 'branch-push'],
+    [merge, 'status', '1', 'open'], [merge, 'candidates', '--base', 'main'], [merge, 'schedule', '--base', 'main'],
+    [merge, 'schedule', 'hold', '--base', 'main', '--pr', '1', '--clear'],
+    ['skills/issue-version/scripts/issue-version.mjs', 'current'], ['skills/gh-setup/scripts/gh-env.mjs', 'status'],
+  ];
+  for (const [script, ...args] of cases) {
+    const r = run('node', [script, ...args, '--bogus-opt']);
+    const label = `${path.basename(script)} ${args.join(' ')}`;
+    assert.equal(r.status, 2, `${label}: ${r.stderr}`);
+    assert.equal(r.stdout, '', label);
+    assert.match(r.stderr, /^✗ (INVALID_REQUEST: )?[a-z-]+( [a-z]+)? 가 받지 않는 옵션이다: --bogus-opt \(받는 옵션: [^)]+\)\n/, label);
+  }
+  const typo = run('node', [end, 'pure-tree', '--issue', '9', '--remvoe']);
+  assert.equal(typo.status, 2, typo.stderr);
+  assert.match(typo.stderr, /^✗ pure-tree 가 받지 않는 옵션이다: --remvoe \(받는 옵션: --issue --ref --remove --base\)\n\n사용법:/);
+  assert.equal(calls(), '', 'gh·herdr 를 부르지 않는다');
+});
+
+test('잘못된 값·읽지 못한 파일·빠진 값은 받은 값을 담은 원인과 exit 2 로 알리고 USAGE 라벨을 쓰지 않는다', (t) => {
+  const { run } = sandbox(t);
+  const merge = 'skills/issue-merge/scripts/issue-merge.mjs';
+  const ci = run('node', [merge, 'ci', '--set', 'bogus']);
+  assert.equal(ci.status, 2);
+  assert.match(ci.stderr, /^✗ --set 은 none 또는 present 다: bogus\n\n사용법:/);
+
+  const missing = path.join(os.tmpdir(), `cli-usage-none-${process.pid}`);
+  const resolver = run('node', [merge, 'resolver', 'run', '--worktree', repo, '--step', '1', '--prompt-file', missing, '--out', missing, '--runner', 'codex', '--dry-run']);
+  assert.equal(resolver.status, 2);
+  assert.equal(resolver.stdout, '');
+  assert.equal(resolver.stderr, `✗ --prompt-file 을 읽지 못했다 (파일이 없다): ${missing}\n`);
+
+  for (const [args, cause] of [
+    [['candidates'], '--base <branch> 가 필요하다.'],
+    [['candidates', 'abc'], 'candidates 는 위치 인자를 받지 않는다: abc'],
+    [['candidates', '--base'], '--base 에 값이 필요하다'],
+    [['schedule', 'hold', '--base', 'main', '--pr', '1'], '--reason <사유> 또는 --clear 가 필요하다.'],
+    [['schedule', 'mark', '--base', 'main', '--pr', '1', '--status', 'bogus'], '--status 는 preflight | resolving | reviewing | awaiting-approval 중 하나여야 한다: bogus'],
+  ]) {
+    const r = run('node', [merge, ...args]);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(r.stderr.split('\n').slice(0, 3).join('\n'), `✗ ${cause}\n\n사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]`, args.join(' '));
+  }
+
+  for (const sub of ['worktree', 'fetch']) {
+    const r = run('node', ['skills/issue-start/scripts/issue-start.mjs', sub, 'abc']);
+    assert.equal(r.status, 2, sub);
+    assert.match(r.stderr, /^✗ 이슈 번호가 아니다: abc /, sub);
+  }
+  const launch = run('node', ['skills/issue-start/scripts/issue-start.mjs', 'agent-launch']);
+  assert.equal(launch.status, 2);
+  assert.match(launch.stderr, /^AGENT_LAUNCH=error code=INVALID_REQUEST .*\n\n사용법: node issue-start\.mjs agent-launch /);
+  assert.doesNotMatch(launch.stderr, /usage:/);
+});
+
+test('상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr 에 gh 가 낸 원인과 다음 행동을 낸다', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-status-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, 'gh'), '#!/bin/sh\necho "GraphQL: Could not resolve to an Issue with the number of 999. (repository.issue)" >&2\nexit 1\n');
+  chmodSync(path.join(dir, 'gh'), 0o755);
+  const env = { ...process.env, HOME: dir, PATH: `${dir}${path.delimiter}${process.env.PATH}` };
+  for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {
+    const r = spawnSync('node', [`skills/${skill}/scripts/${skill}.mjs`, 'status', '999', 'open'], { cwd: repo, env, encoding: 'utf8', input: '' });
+    assert.equal(r.status, 0, skill);
+    assert.equal(r.stdout, 'STATUS_FAILED=1\n', skill);
+    const [cause, next, ...rest] = r.stderr.trimEnd().split('\n');
+    assert.match(cause, /^✗ 상태 전환 실패: .*GraphQL: Could not resolve to an Issue with the number of 999/, skill);
+    assert.match(next, /라벨은 바뀌지 않았다\. .*다시 실행한다\.$/, skill);
+    assert.deepEqual(rest, [], skill);
+  }
+});
+
 test('스킬 스크립트는 ERROR: 접두어로 출력하지 않는다', () => {
   const r = spawnSync('git', ['grep', '-nE', String.raw`(console\.(error|warn|log)|stderr\.write)\(.?ERROR:`, '--', 'skills/*.mjs', 'tools/*.mjs', ':!*.test.mjs'],
     { cwd: repo, encoding: 'utf8' });
