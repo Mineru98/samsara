@@ -222,8 +222,8 @@ export function parseCandidateArgs(argv, command, accepted) {
         out[a.slice(2)] = value;
         i += 1;
       }
-    } else if (list && /^\d+$/.test(a)) list.push(Number(a));
-    else if (list) throw new CandidatesError('USAGE', `이슈 번호가 아니다: ${a} (--live·--owned 는 숫자만 받는다)`);
+    } else if (list && /^\d+$/.test(a) && Number(a) > 0 && Number.isSafeInteger(Number(a))) list.push(Number(a));
+    else if (list) throw new CandidatesError('USAGE', `이슈 번호가 아니다: ${a} (--live·--owned 는 1 이상의 숫자만 받는다)`);
     else out._.push(a);
   }
   const reason = unknownOptionReason(command, given, accepted);

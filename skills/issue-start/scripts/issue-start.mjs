@@ -1251,6 +1251,13 @@ const MODE_OPTIONS = {
   status: ['repo'],
 };
 
+/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
+function optionValue(argv, index, option, what = '값이') {
+  const value = argv[index];
+  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 ${what} 필요하다`);
+  return value;
+}
+
 function main() {
   const argv = process.argv.slice(2);
   if (argv[0] === 'phase') {
@@ -1297,30 +1304,26 @@ function main() {
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--no-status') opts.noStatus = true;
     else if (arg === '--push') opts.push = true;
-    else if (arg === '--slug') opts.slug = argv[++i];
-    else if (arg === '--prefix') opts.prefix = argv[++i];
-    else if (arg === '--branch') opts.branch = argv[++i];
-    else if (arg === '--base') opts.base = argv[++i];
-    else if (arg === '--path') opts.path = argv[++i];
-    else if (arg === '--layout') opts.layout = argv[++i];
-    else if (arg === '--set') opts.set = argv[++i];
-    else if (arg === '--default') opts.setDefault = argv[++i];
+    else if (arg === '--slug') opts.slug = optionValue(argv, ++i, arg);
+    else if (arg === '--prefix') opts.prefix = optionValue(argv, ++i, arg);
+    else if (arg === '--branch') opts.branch = optionValue(argv, ++i, arg);
+    else if (arg === '--base') opts.base = optionValue(argv, ++i, arg);
+    else if (arg === '--path') opts.path = optionValue(argv, ++i, arg);
+    else if (arg === '--layout') opts.layout = optionValue(argv, ++i, arg);
+    else if (arg === '--set') opts.set = optionValue(argv, ++i, arg);
+    else if (arg === '--default') opts.setDefault = optionValue(argv, ++i, arg);
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
     else if (arg === '--allow-pending-predecessors') opts.allowPendingPredecessors = true;
     else if (arg === '--recover') opts.recover = true;
-    else if (arg === '--dismiss') {
-      const id = argv[++i];
-      if (!id || id.startsWith('-')) fail('--dismiss 에 operationId 가 필요하다');
-      opts.dismiss = [...(opts.dismiss ?? []), id];
-    }
-    else if (arg === '--repo') opts.repo = argv[++i];
+    else if (arg === '--dismiss') opts.dismiss = [...(opts.dismiss ?? []), optionValue(argv, ++i, arg, 'operationId 가')];
+    else if (arg === '--repo') opts.repo = optionValue(argv, ++i, arg);
     else if (arg === '--issue') {
-      rawNumber = argv[++i];
+      rawNumber = optionValue(argv, ++i, arg);
       number = parseIssueNumber(rawNumber);
     }
-    else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];
+    else if (arg === '--mirrorRef') opts.mirrorRef = optionValue(argv, ++i, arg);
     else if (arg === '--message') opts.message = argv[++i] ?? '';
-    else if (arg === '--scanner') opts.scanner = argv[++i];
+    else if (arg === '--scanner') opts.scanner = optionValue(argv, ++i, arg);
     else if (arg === '--check') opts.check = true;
     else if (arg === '--teardown') opts.teardown = true;
     else if (arg === '--approve-hook') opts.approveHook = argv[++i] ?? '';
@@ -1339,7 +1342,7 @@ function main() {
   if (unknownOption) usage(2, unknownOption);
 
   if (opts.layout && !WORKTREE_LAYOUTS.includes(opts.layout)) {
-    fail(`알 수 없는 배치: ${opts.layout} (가능: ${WORKTREE_LAYOUTS.join(', ')})`);
+    usage(2, `알 수 없는 배치: ${opts.layout} (가능: ${WORKTREE_LAYOUTS.join(', ')})`);
   }
   if (NEEDS_NUMBER.has(mode) && !number) {
     usage(2, rawNumber === undefined ? '이슈 번호가 필요하다 (예: 59, #59, 이슈 URL)' : `이슈 번호가 아니다: ${rawNumber} (예: 59, #59, 이슈 URL)`);

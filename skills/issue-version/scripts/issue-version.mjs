@@ -528,8 +528,20 @@ function failUnparseable(context) {
   process.exit(3);
 }
 
+function requireLevel(level) {
+  if (level === undefined) usage(2, `단계가 필요하다 (가능: ${LEVELS.join(' | ')})`);
+  if (!LEVELS.includes(level)) usage(2, `단계는 ${LEVELS.join(' | ')} 중 하나여야 한다: ${level}`);
+}
+
+function requireVersion(versionArg, shape) {
+  if (versionArg === undefined) usage(2, `버전이 필요하다 (${shape})`);
+  const version = parseSemver(versionArg);
+  if (!version) usage(2, `버전은 ${shape} 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): ${versionArg}`);
+  return version;
+}
+
 function cmdPlan(root, level) {
-  if (!LEVELS.includes(level)) fail(`단계는 ${LEVELS.join(' | ')} 중 하나여야 한다.`);
+  requireLevel(level);
   const context = resolveCurrent(root);
   const { first, inconsistent, unparseable, current, next } = computeNext(context, level);
   if (unparseable) failUnparseable(context);
@@ -559,7 +571,7 @@ function cmdPlan(root, level) {
 }
 
 function cmdBump(root, level, options) {
-  if (!LEVELS.includes(level)) fail(`단계는 ${LEVELS.join(' | ')} 중 하나여야 한다.`);
+  requireLevel(level);
   const context = resolveCurrent(root);
   if (context.state.problems.length) {
     for (const problem of context.state.problems) console.error(`✗ ${problem}`);
@@ -677,8 +689,7 @@ function buildNotes(root, options) {
 // files-inconsistent 상태의 유일한 출구. bump 는 "올리는" 일이라 어느 값이 맞는지
 // 모르면 할 수 없지만, "맞추는" 일은 사용자가 값을 지정하면 할 수 있다.
 function cmdSet(root, versionArg, options) {
-  const version = parseSemver(versionArg);
-  if (!version) fail('버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).');
+  const version = requireVersion(versionArg, 'X.Y.Z 또는 vX.Y.Z');
   const versionText = formatVersion(version);
   const state = collectVersionState(root);
   // set 이 고칠 수 없는 것만 막는다. 파일이 아예 없거나 JSON 이 깨졌으면 값을 써 넣을 자리가
@@ -767,8 +778,7 @@ function requireClean(root) {
 }
 
 function cmdPr(root, versionArg, options) {
-  const version = parseSemver(versionArg);
-  if (!version) fail('버전은 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).');
+  const version = requireVersion(versionArg, 'vX.Y.Z');
   const versionText = formatVersion(version);
   const base = baseBranch(root);
   const branch = gitOut(['branch', '--show-current'], root);
@@ -822,8 +832,7 @@ function cmdPr(root, versionArg, options) {
 }
 
 function cmdRelease(root, versionArg, options) {
-  const version = parseSemver(versionArg);
-  if (!version) fail('버전은 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수).');
+  const version = requireVersion(versionArg, 'vX.Y.Z');
   const versionText = formatVersion(version);
   const tag = `v${versionText}`;
   const base = baseBranch(root);

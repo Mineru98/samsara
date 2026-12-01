@@ -841,6 +841,11 @@ if (unknownOption) {
   console.error(`✗ ${redact(unknownOption)}\n\n${USAGE}`);
   process.exit(2);
 }
+const emptyOptions = Object.keys(args).filter((k) => k !== 'issue' && args[k] === undefined);
+if (emptyOptions.length) {
+  console.error(`✗ ${sub} 옵션에 값이 필요하다: ${emptyOptions.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
+  process.exit(2);
+}
 if (sub !== 'status' && Object.hasOwn(args, 'issue') && !parseIssueNumber(args.issue)) {
   const reason = args.issue === undefined ? '--issue 에 이슈 번호가 필요하다' : `--issue 는 이슈 번호여야 한다: ${args.issue}`;
   console.error(`✗ INVALID_REQUEST: ${redact(reason)}\n\n${USAGE}`);

@@ -212,7 +212,7 @@ function print(obj, code = 0) {
 
 function runnerOrExit(explicit) {
   if (explicit) {
-    if (!RUNNERS.includes(explicit)) print({ error: `알 수 없는 실행 계열: ${redact(explicit)}` }, 1);
+    if (!RUNNERS.includes(explicit)) usageError(`알 수 없는 실행 계열: ${explicit} (가능: ${RUNNERS.join(', ')})`);
     return explicit;
   }
   const choice = chooseRunner();
@@ -235,6 +235,7 @@ export function cmdResolver(args) {
   const [action] = args._;
   try {
     if (action === 'runner') {
+      if (args.set && !RUNNERS.includes(args.set)) usageError(`알 수 없는 실행 계열: ${args.set} (가능: ${RUNNERS.join(', ')})`);
       if (args.set) setRunner(args.set);
       const choice = chooseRunner();
       print(choice, choice.runner || choice.needsChoice ? 0 : 2);
