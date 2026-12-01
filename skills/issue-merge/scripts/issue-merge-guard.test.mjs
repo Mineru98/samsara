@@ -39,7 +39,7 @@ switch (argv.slice(0, 2).join(' ')) {
     if (s.mergeFails) { process.stderr.write('HTTP 502: Server Error\\n'); process.exit(1); }
     if (s.mergeHangs) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000); process.exit(0); }
     pr.state = 'MERGED'; pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
-  case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: (s.comments || []).map((body) => ({ body })) }); break;
+  case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: s.hideComments ? [] : (s.comments || []).map((body) => ({ body })) }); break;
   case 'issue edit': if (s.crashOn === 'issue edit') process.kill(process.ppid, 'SIGKILL'); break;
   case 'issue comment': s.comments = [...(s.comments || []), fs.readFileSync(argv[argv.indexOf('--body-file') + 1], 'utf8')]; save(); break;
   case 'issue close': if (s.closeFails) { process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
@@ -933,6 +933,52 @@ test('close 가 코멘트를 단 뒤 죽으면 재실행은 같은 코멘트를 
     assert.equal(again.json.commented, false);
     assert.equal(again.json.closeObserved, true);
     assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n']);
+  } finally {
+    w.done();
+  }
+});
+
+test('원격이 코멘트를 돌려주지 않아도 코멘트 뒤 죽은 close 의 재실행은 코멘트를 다시 달지 않고 끊긴 기록을 닫는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    w.setState({ crashOn: 'issue close', hideComments: true });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
+    w.setState({ crashOn: null });
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.equal(again.json.commented, false);
+    assert.equal(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments.length, 1);
+    assert.deepEqual(journal(w).filter((op) => op.operationType === 'issue-close').map((op) => op.status), ['completed', 'completed']);
+  } finally {
+    w.done();
+  }
+});
+
+test('끊긴 close 기록이 완료 기록과 함께 남아 있으면 close 재실행이 그 기록을 닫는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    w.setState({ crashOn: 'issue close' });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
+    w.setState({ crashOn: null });
+    const dir = path.join(w.commonDir, 'samsara', 'journal');
+    const stale = `${journal(w).find((op) => op.operationType === 'issue-close' && op.status === 'running').operationId}.json`;
+    const leftover = readFileSync(path.join(dir, stale), 'utf8');
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, 0);
+    writeFileSync(path.join(dir, stale), leftover);
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.json.alreadyClosed, true, again.stdout + again.stderr);
+    assert.deepEqual(mutations(again.calls), []);
+    assert.deepEqual(journal(w).filter((op) => op.operationType === 'issue-close').map((op) => op.status), ['completed', 'completed']);
   } finally {
     w.done();
   }

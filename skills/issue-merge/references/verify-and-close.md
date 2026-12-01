@@ -344,7 +344,7 @@ node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merg
 ```
 
 `close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 merge commit 과 함께 `MERGED` 로 조회될 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
-이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 직전 `close` 가 도중에 죽어 기록이 끝나지 않았으면, 이슈에 같은 본문 코멘트가 이미 있는지 보고 있으면 다시 달지 않는다(`commentAlreadyPosted: true`). 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
+이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 직전 `close` 가 도중에 죽어 기록이 끝나지 않았으면, 그 실행이 코멘트를 단 직후 Journal 에 남긴 본문 해시나 이슈의 같은 본문 코멘트가 있을 때 다시 달지 않는다(`commentAlreadyPosted: true`). close 가 완료되면(`alreadyClosed` 포함) 같은 이슈의 끝나지 않은 앞 `issue-close` 기록을 `completed` 로 닫아 `doctor` 가 `RECOVERY_REQUIRED` 를 남기지 않는다. 통합 검증 실패 기록은 그대로 둔다. 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
 통합 검증 통과 여부는 스크립트가 직접 돌려 보지 않는다. 4절에서 실패를 기록한 이슈는 그 뒤 옵션 없는 `close` 가 `INTEGRATION_NOT_VERIFIED` 로 멈춘다. Journal 에 읽지 못한 기록이 있으면 실패 기록이었을 수 있어 `JOURNAL_UNREADABLE` 로 멈춘다. 복구한 뒤 통합 검증을 다시 통과했으면 `--integration passed` 를 붙여 닫는다. 이슈가 이미 완료 상태면 트래커에 close 를 다시 부르지 않고 완료로 기록한다(Jira 처럼 완료 상태에서 닫는 전이가 없는 트래커). 실패를 기록하지 않은 이슈에서 통과한 것만 닫는 순서는 이 문서가 지킨다.
 
 `close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.

@@ -28,6 +28,7 @@
  *
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
+import { createHash } from 'node:crypto';
 import { mkdirSync, existsSync, rmSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -52,7 +53,7 @@ import {
 } from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
-import { JournalError, listOperations, transition } from './issue-journal.mjs';
+import { checkpoint, JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 import { pendingOperations, reconcileWorktreeCleanup, settleOperation } from './issue-recovery.mjs';
@@ -980,12 +981,15 @@ function mergeFacts(root, { method, mergeCommit, verifiedBase, baseBranch, head,
   };
 }
 
-/** 같은 merge 의 이전 작업 중 끝나지 않은 것(죽은 프로세스의 running, 미관측·queue 의 recovery-required)을 확인된 merge 로 닫는다. */
-function settleEarlierMerges(root, op, update) {
+/**
+ * 같은 작업의 끝나지 않은 앞 기록(죽은 프로세스의 running, 미관측·queue 의 recovery-required)을 이번 실행이 확인한 결과로 닫는다.
+ * 통합 검증 실패 기록은 그 판정 자체라 남긴다.
+ */
+function settleEarlier(root, op, update, what) {
   for (const { record } of listOperations(root)) {
     if (!record || record.operationId === op.operationId || record.idempotencyKey !== op.idempotencyKey) continue;
-    if (!['running', 'interrupted', 'recovery-required'].includes(record.status)) continue;
-    transition(record, 'completed', { ...update, recoveryAction: `${op.operationId} 가 원격 merge 를 확인` });
+    if (!['running', 'interrupted', 'recovery-required'].includes(record.status) || record.errorCode === 'INTEGRATION_FAILED') continue;
+    transition(record, 'completed', { ...update, recoveryAction: `${op.operationId} 가 ${what} 확인` });
   }
 }
 
@@ -1086,7 +1090,7 @@ function cmdMerge(args) {
     if (seen.kind === 'merged') {
       const facts = mergeFacts(root, { method, mergeCommit: seen.mergeCommit, verifiedBase: plan.verifiedBase, baseBranch: pr.baseRefName, head: args.head, issue });
       const update = { headAfter: seen.mergeCommit, observedState: { ...base, ...facts } };
-      settleEarlierMerges(root, op, update);
+      settleEarlier(root, op, update, '원격 merge 를');
       return { status: 'completed', update, result: { r, seen, queued, facts } };
     }
     if (queued) return { status: 'recovery-required', update: { errorCode: 'MERGE_QUEUED', errorSummary: r.out || r.err || null, observedState: base, recoveryAction: 'merge queue 가 끝난 뒤 같은 merge 명령을 다시 실행' }, result: { r, seen, queued } };
@@ -1123,10 +1127,10 @@ function cmdMerge(args) {
 
 /* ------------------------------------------------------------------ close */
 
-/** 이 저장소의 close 가 이 이슈를 끝까지 닫은 기록이 Journal 에 있는가. */
+/** 이 저장소의 close 가 이 이슈를 끝까지 닫은 Journal 기록. */
 function closedHere(root, issue) {
-  return listOperations(root).some(({ record }) => record?.operationType === 'issue-close'
-    && record.issueId === String(issue) && record.status === 'completed');
+  return listOperations(root).find(({ record }) => record?.operationType === 'issue-close'
+    && record.issueId === String(issue) && record.status === 'completed')?.record;
 }
 
 /** 승인한 PR 의 이번 회차 통합 검증 실패 기록. scheduler 와 같은 함수로 판정한다. */
@@ -1150,7 +1154,7 @@ function cmdClose(args) {
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
   const tracker = createTracker(root);
-  let interrupted = false;
+  let interrupted = null;
   const outcome = guarded(root, {
     locks: [{ scope: 'issue', id: issue }],
     journal: { operationType: 'issue-close', idempotencyKey: `issue-close:${issue}`, issueId: String(issue), branch: approval.target.branch },
@@ -1172,7 +1176,11 @@ function cmdClose(args) {
     if (!integration && failedBefore) return { holdCode: 'INTEGRATION_NOT_VERIFIED', facts: { pr: approval.target.pr } };
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
-    if (!failedBefore && closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
+    const done = !failedBefore && closedHere(root, issue);
+    if (done && tracker.issueView(args.issue)?.state === 'CLOSED') {
+      settleEarlier(root, done, { observedState: { state: 'CLOSED' } }, '이슈 close 를');
+      return { alreadyClosed: true };
+    }
     // 읽지 못한 기록이 통합 검증 실패였을 수 있다. 모르는 기록을 통과로 보지 않는다.
     const unreadable = listOperations(root).filter((x) => x.error).map((x) => x.file);
     if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
@@ -1182,9 +1190,9 @@ function cmdClose(args) {
     const ops = listOperations(root).map((x) => x.record).filter(Boolean);
     const anchor = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`));
     const last = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && (!anchor || op.startedAt >= anchor.startedAt)).at(-1);
-    interrupted = Boolean(last) && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED';
+    interrupted = last && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED' ? last : null;
     return null;
-  }, () => {
+  }, (op) => {
     if (integration === 'failed') {
       return {
         status: 'recovery-required',
@@ -1196,15 +1204,18 @@ function cmdClose(args) {
       const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
       if (!status.ok) return { status: 'failed', update: { errorCode: 'STATUS_FAILED', errorSummary: status.err }, result: { error: `status:close 전환 실패: ${status.err}` } };
     }
-    // 죽은 직전 실행이 같은 코멘트를 이미 달았으면 다시 달지 않는다. 원격 코멘트가 정본이다.
+    // 죽은 직전 실행이 같은 코멘트를 이미 달았으면 다시 달지 않는다. 그 실행이 Journal 에 남긴 기록을 먼저 보고,
+    // 코멘트와 기록 사이에 죽었을 때를 위해 원격 코멘트도 본다.
     // 트래커가 본문을 저장하며 줄바꿈·공백을 바꿀 수 있어(Jira ADF) 공백을 접어 비교한다.
     const squash = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
     const body = commentFile && squash(readFileSync(commentFile, 'utf8'));
-    const posted = Boolean(body) && interrupted
-      && (tracker.issueView(args.issue)?.comments ?? []).some((c) => squash(c.body) === body);
+    const commentSha256 = commentFile && createHash('sha256').update(body).digest('hex');
+    const posted = Boolean(commentFile && interrupted) && (interrupted.observedState?.commentSha256 === commentSha256
+      || (Boolean(body) && (tracker.issueView(args.issue)?.comments ?? []).some((c) => squash(c.body) === body)));
     if (commentFile && !posted) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
+      checkpoint(op, { observedState: { commentSha256 } });
     }
     // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
     if (tracker.issueView(args.issue)?.state !== 'CLOSED') {
@@ -1212,7 +1223,10 @@ function cmdClose(args) {
       if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
     }
     const state = tracker.issueView(args.issue)?.state ?? null;
-    return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state, commentAlreadyPosted: posted } };
+    if (state !== 'CLOSED') return { status: 'recovery-required', update: { observedState: { state } }, result: { state, commentAlreadyPosted: posted } };
+    // 이슈 lock 을 쥔 지금, 앞서 죽은 close 기록은 실행자가 없다. 이번 close 가 닫은 것으로 함께 닫아야 doctor 가 복구를 요구하지 않는다.
+    settleEarlier(root, op, { observedState: { state } }, '이슈 close 를');
+    return { status: 'completed', update: { observedState: { state } }, result: { state, commentAlreadyPosted: posted } };
   });
   if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
   if (outcome.result?.error) fail(outcome.result.error);
