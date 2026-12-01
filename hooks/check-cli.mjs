@@ -189,10 +189,13 @@ function recordResults(records) {
   } catch (error) {
     if (error instanceof SettingsError && error.code === 'SETTINGS_CORRUPT') return { result: 'corrupt', error };
     if (error instanceof SettingsError && error.code === 'SETTINGS_SCHEMA_NEWER') return { result: 'newer', error };
-    if (error instanceof LockError) return { result: LOCK_RESULTS[error.code] ?? 'lock-error', error };
+    // 설정 폴더에 쓸 수 없거나 폴더 자리에 파일이 있는 것은 lock 문제가 아니라 기록 불가다.
+    if (error instanceof LockError && !UNWRITABLE_REASONS.includes(error.reason)) return { result: LOCK_RESULTS[error.code] ?? 'lock-error', error };
     return { result: leftoverTemp() ? 'stranded' : 'unwritable', error };
   }
 }
+
+const UNWRITABLE_REASONS = ['unwritable', 'not-directory'];
 
 const LOCK_RESULTS = {
   LOCK_TIMEOUT: 'locked',

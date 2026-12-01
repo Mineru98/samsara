@@ -782,11 +782,11 @@ test('#355 CLI 진입점은 Journal·lock 경로 오류를 스택 없이 코드�
   const r = nodeIn(s.env, `
     const { reportSettingsError } = await import(${JSON.stringify(SETTINGS_URL)});
     const { LockError } = await import(${JSON.stringify(lockUrl)});
-    reportSettingsError(() => { throw new LockError('LOCK_UNSAFE_PATH', { scope: 'global-user-settings', path: '/x/locks' }); });
+    reportSettingsError(() => { throw new LockError('LOCK_UNSAFE_PATH', { scope: 'global-user-settings', path: '/x/locks', reason: 'loop' }); });
   `);
   assert.equal(r.status, 1);
   assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
-  assert.match(r.stderr, /^✗ LOCK_UNSAFE_PATH: global-user-settings \(\/x\/locks\) — lock 폴더가 symlink/);
+  assert.equal(r.stderr, '✗ LOCK_UNSAFE_PATH: global-user-settings (/x/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다\n');
   const other = nodeIn(s.env, `
     const { reportSettingsError } = await import(${JSON.stringify(SETTINGS_URL)});
     reportSettingsError(() => { throw new TypeError('bug'); });

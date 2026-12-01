@@ -545,6 +545,31 @@ test('#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config se
   fs.symlinkSync(locks, locks);
   const r = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), 'config', 'set', 'terminals', 'ghostty'], { env: s.env, encoding: 'utf8' });
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^✗ LOCK_UNSAFE_PATH: global-user-settings .* — lock 폴더가 symlink·링크 루프/);
+  assert.match(r.stderr, /^✗ LOCK_UNSAFE_PATH: global-user-settings .*: lock 경로가 링크 루프다 — \S/);
   assert.doesNotMatch(r.stderr, /\n\s+at /);
 });
+
+test('#355 ~/.issue 가 파일이거나 lock 폴더에 쓸 수 없으면 gh-env.mjs detect·status·config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다',
+  { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용' }, (t) => {
+    for (const [name, prepare, why] of [
+      ['issue-is-file', (dot) => { fs.rmSync(dot, { recursive: true, force: true }); fs.writeFileSync(dot, 'hi'); }, '디렉터리가 아닌 파일이다'],
+      ['nonwritable-issue', (dot) => { fs.mkdirSync(dot, { recursive: true }); fs.chmodSync(dot, 0o500); }, '쓰기 권한이 없어'],
+      ['nonwritable-locks', (dot) => { fs.mkdirSync(path.join(dot, 'locks'), { recursive: true }); fs.chmodSync(path.join(dot, 'locks'), 0o500); }, '쓰기 권한이 없어'],
+    ]) {
+      const s = sandbox(t);
+      const dot = path.join(s.home, '.issue');
+      prepare(dot);
+      try {
+        for (const args of [['detect'], ['status'], ['config', 'set', 'terminals', 'bash']]) {
+          const r = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), ...args], { env: s.env, encoding: 'utf8' });
+          assert.equal(r.status, 1, `${name} ${args[0]}`);
+          assert.equal(r.stderr.trim().split('\n').length, 1, `${name} ${args[0]}: ${r.stderr}`);
+          assert.ok(r.stderr.startsWith('✗ LOCK_UNSAFE_PATH: global-user-settings (') && r.stderr.includes(why) && r.stderr.includes(' — '), r.stderr);
+          assert.doesNotMatch(r.stderr, /ENOTDIR|EEXIST|EACCES/);
+        }
+      } finally {
+        if (fs.statSync(dot).isDirectory()) fs.chmodSync(dot, 0o700);
+        if (fs.existsSync(path.join(dot, 'locks'))) fs.chmodSync(path.join(dot, 'locks'), 0o700);
+      }
+    }
+  });

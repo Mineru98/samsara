@@ -841,6 +841,39 @@ describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink �
     assert.throws(() => inspectLocks({ cwd: scratch('no-repo-loop'), home: loopHome }), { code: 'LOCK_UNSAFE_PATH', path: path.join(dotIssue, 'locks') });
   });
 
+  test('a ~/.issue that is a file is refused as LOCK_UNSAFE_PATH naming that file when locking and when inspecting', () => {
+    const fileHome = scratch('file-home');
+    const dotIssue = path.join(fileHome, '.issue');
+    fs.writeFileSync(dotIssue, 'hi');
+    assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home: fileHome }),
+      { code: 'LOCK_UNSAFE_PATH', path: dotIssue, reason: 'not-directory', message: `LOCK_UNSAFE_PATH: global-user-settings (${dotIssue}): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다` });
+    const unsafe = [];
+    inspectLocks({ cwd: repoWithWorktree('file-home-repo').main, home: fileHome, onUnsafe: (error) => unsafe.push(error) });
+    assert.deepEqual(unsafe.map((e) => [e.path, e.reason]), [[dotIssue, 'not-directory']]);
+  });
+
+  test('an unwritable lock folder or ~/.issue is refused as LOCK_UNSAFE_PATH, and only checkWritable inspection reports it',
+    { skip: process.getuid?.() === 0 && 'root 는 권한 검사를 건너뛴다' }, (t) => {
+      for (const [name, prepare] of [['locks', (dot) => fs.mkdirSync(path.join(dot, 'locks'))], ['dot', () => {}]]) {
+        const home = scratch(`unwritable-${name}`);
+        const dotIssue = path.join(home, '.issue');
+        fs.mkdirSync(dotIssue);
+        prepare(dotIssue);
+        const target = name === 'locks' ? path.join(dotIssue, 'locks') : dotIssue;
+        fs.chmodSync(target, 0o500);
+        t.after(() => fs.chmodSync(target, 0o700));
+        assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home }),
+          { code: 'LOCK_UNSAFE_PATH', path: target, reason: 'unwritable', suggestedAction: '쓰기 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다' }, name);
+        const cwd = repoWithWorktree(`unwritable-${name}-repo`).main;
+        const plain = [];
+        inspectLocks({ cwd, home, onUnsafe: (error) => plain.push(error) });
+        assert.deepEqual(plain, [], name);
+        const checked = [];
+        inspectLocks({ cwd, home, checkWritable: true, onUnsafe: (error) => checked.push(error) });
+        assert.deepEqual(checked.map((e) => [e.path, e.reason]), [[target, 'unwritable']], name);
+      }
+    });
+
   test('lock directories are private to the user and lock records hold no environment values', () => {
     const { main } = repoWithWorktree('perm');
     const file = lockPath({ scope: 'issue', id: 3 }, { cwd: main });

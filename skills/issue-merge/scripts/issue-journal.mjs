@@ -230,6 +230,8 @@ function isSymlink(file) {
     return fs.lstatSync(file).isSymbolicLink();
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    // 상위 경로가 링크 루프면 그 경로도 symlink 로 보고 assertSafeDirs 가 멈추게 한다.
+    if (error.code === 'ELOOP') return true;
     throw error;
   }
 }

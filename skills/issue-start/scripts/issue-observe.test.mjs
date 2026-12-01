@@ -251,7 +251,7 @@ test('~/.issue 가 링크 루프면 operations·locks 는 LOCK_UNSAFE_PATH 한 �
     for (const command of ['operations', 'locks']) {
       const r = f.start([command]);
       assert.equal(r.code, 1, command);
-      assert.equal(r.err, `✗ LOCK_UNSAFE_PATH: global-user-settings (${path.join(dotIssue, 'locks')})\n`, command);
+      assert.equal(r.err, `✗ LOCK_UNSAFE_PATH: global-user-settings (${path.join(dotIssue, 'locks')}): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다\n`, command);
     }
     const doctor = f.start(['doctor', '--offline']);
     assert.equal(doctor.code, 0);
@@ -259,6 +259,69 @@ test('~/.issue 가 링크 루프면 operations·locks 는 LOCK_UNSAFE_PATH 한 �
     assert.match(doctor.out, /^\[error\] locks: /m);
     assert.match(doctor.out, /^✗ LOCK_UNSAFE_PATH  .*\.issue\/locks.*\n {4}조치: \S/m);
     assert.match(doctor.out, /^✗ SETTINGS_SYMLINK_LOOP  /m);
+  });
+
+test('저장소 .git/samsara 가 링크 루프면 doctor 는 ELOOP 대신 journal·locks 를 [error] 진단과 조치로 내고 exit 0 이다',
+  { skip: process.platform === 'win32' }, (t) => {
+    const f = fixture(t);
+    const samsara = path.join(f.common, 'samsara');
+    rmSync(samsara, { recursive: true, force: true });
+    symlinkSync(samsara, samsara);
+    const text = f.start(['doctor', '--offline']);
+    assert.equal(text.code, 0, text.err);
+    assert.doesNotMatch(text.out + text.err, /ELOOP|lstat/);
+    assert.match(text.out, /^\[error\] journal: /m);
+    assert.match(text.out, /^\[error\] locks: /m);
+    assert.match(text.out, /^✗ JOURNAL_UNSAFE_PATH  .*\n {4}조치: \S/m);
+    assert.match(text.out, /^✗ LOCK_UNSAFE_PATH  .*\(lock 경로가 링크 루프다\).*\n {4}조치: \S/m);
+    const json = f.start(['doctor', '--offline', '--json']);
+    assert.equal(json.code, 0, json.err);
+    const doctor = JSON.parse(json.out);
+    assert.equal(doctor.error, undefined);
+    assert.equal(doctor.ok, false);
+    assert.ok(doctor.findings.some((x) => x.code === 'JOURNAL_UNSAFE_PATH'));
+  });
+
+test('~/.issue 가 파일이면 operations·locks 는 사유와 조치가 있는 LOCK_UNSAFE_PATH 한 줄이고 doctor 는 [error] 로 진단한다',
+  { skip: process.platform === 'win32' }, (t) => {
+    const f = fixture(t);
+    const dotIssue = path.join(f.env.HOME, '.issue');
+    rmSync(dotIssue, { recursive: true });
+    writeFileSync(dotIssue, 'hi');
+    for (const command of ['operations', 'locks']) {
+      const r = f.start([command]);
+      assert.equal(r.code, 1, command);
+      assert.equal(r.err, `✗ LOCK_UNSAFE_PATH: global-user-settings (${dotIssue}): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다\n`, command);
+    }
+    const json = f.start(['operations', '--json']);
+    assert.equal(JSON.parse(json.out).error.suggestedAction, '그 파일을 옮기거나 지운 뒤 다시 실행한다');
+    const doctor = f.start(['doctor', '--offline']);
+    assert.equal(doctor.code, 0, doctor.err);
+    assert.doesNotMatch(doctor.out + doctor.err, /ENOTDIR|lstat/);
+    assert.match(doctor.out, /^\[error\] locks: /m);
+    assert.match(doctor.out, /^✗ LOCK_UNSAFE_PATH  .*\(디렉터리가 아닌 파일이다\)\n {4}조치: \S/m);
+  });
+
+test('~/.issue 나 ~/.issue/locks 에 쓸 수 없으면 doctor 만 [error] 로 진단하고 조회 명령은 그대로 읽는다',
+  { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용' }, (t) => {
+    const f = fixture(t);
+    const dotIssue = path.join(f.env.HOME, '.issue');
+    const locks = path.join(dotIssue, 'locks');
+    mkdirSync(locks, { recursive: true });
+    for (const target of [locks, dotIssue]) {
+      if (target === dotIssue) rmSync(locks, { recursive: true });
+      chmodSync(target, 0o500);
+      try {
+        const doctor = f.json(['doctor', '--offline']);
+        assert.equal(doctor.checks.find((c) => c.name === 'locks').status, 'error', target);
+        const [unsafe] = doctor.findings.filter((x) => x.code === 'LOCK_UNSAFE_PATH');
+        assert.ok(unsafe.message.includes(`${target} (쓰기 권한이 없어 lock 을 만들 수 없다)`), unsafe.message);
+        assert.equal(unsafe.suggestedAction, '쓰기 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다');
+        assert.equal(f.start(['locks']).code, 0, target);
+      } finally {
+        chmodSync(target, 0o700);
+      }
+    }
   });
 
 test('~/.issue 만 링크 루프여도 doctor 는 저장소 lock 을 계속 읽어 진행 중인 작업을 RECOVERY_REQUIRED 로 보고하지 않는다',
@@ -939,16 +1002,19 @@ test('#355 허용값 밖 status 항목은 손상으로 보고하고 나머지 �
   assert.match(f.start(['overview', '129', '--offline']).out, /✗ 읽지 못한 scheduler 파일 .*\(SCHEDULER_CORRUPT\)/);
 });
 
-test('#355 Journal 디렉터리가 dangling symlink 면 operations·doctor 가 exit 1 이고 코드를 한 번만 적는다', (t) => {
+test('#355 Journal 디렉터리가 dangling symlink 면 operations 는 exit 1 이고 doctor 는 [error] 진단으로 내며 코드를 한 번만 적는다', (t) => {
   const f = fixture(t);
   mkdirSync(path.join(f.common, 'samsara'), { recursive: true });
   symlinkSync(path.join(f.dir, 'nowhere'), path.join(f.common, 'samsara', 'journal'));
-  for (const cmd of ['operations', 'doctor']) {
-    const r = f.start([cmd, ...(cmd === 'doctor' ? ['--offline'] : [])]);
-    assert.equal(r.code, 1, `${cmd}: ${r.out}`);
-    assert.match(r.err, /^✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다/);
-    assert.doesNotMatch(r.err, /JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH/);
-  }
+  const r = f.start(['operations']);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.err, /^✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다/);
+  assert.doesNotMatch(r.err, /JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH/);
+  const doctor = f.start(['doctor', '--offline']);
+  assert.equal(doctor.code, 0, doctor.err);
+  assert.match(doctor.out, /^\[error\] journal: /m);
+  assert.match(doctor.out, /^✗ JOURNAL_UNSAFE_PATH  Journal 폴더를 읽지 못했다: 디렉터리가 아니거나 symlink 다: .*\n {4}조치: \S/m);
+  assert.doesNotMatch(doctor.out, /JOURNAL_UNSAFE_PATH: JOURNAL_UNSAFE_PATH/);
 });
 
 test('#355 읽을 권한이 없는 Journal 파일은 읽지 못한 파일로 세고 나머지 기록을 보인다', { skip: process.platform === 'win32' ? 'Windows 의 chmod 0 은 읽기를 막지 않는다' : process.getuid?.() === 0 ? 'root 는 권한 0 파일도 읽는다' : false }, async (t) => {
