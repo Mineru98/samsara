@@ -787,6 +787,7 @@ test('#355 손상·무효 설정은 doctor 가 settings [error] 와 조치로 �
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /^\[error\] settings: /m);
     assert.match(r.out, new RegExp(`✗ ${code}  `));
+    assert.doesNotMatch(r.out, /✗ (SETTINGS_\w+) {2}\1:/, '코드를 한 줄에 두 번 쓰지 않는다');
     assert.match(r.out, /조치: .*settings\.json/);
     assert.match(r.out, /결과: 조치가 필요한 문제 있음/);
   }

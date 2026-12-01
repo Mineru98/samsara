@@ -36,18 +36,23 @@ const observedTime = (value) => value == null
 
 /**
  * issue-merge scheduler 가 계산·잠금·전개에 쓰는 항목 필드와 그 모양. 하나라도 어긋나면 그 항목은 쓸 수 없다.
- * 나머지 필드는 읽기 전에 다시 쓰이거나 출력에만 쓰인다.
+ * 나머지 필드는 읽기 전에 다시 쓰이거나 출력에만 쓰인다. status 는 허용값 목록으로 따로 본다.
  */
 const ENTRY_FIELDS = [
-  ['status', (v) => SCHEDULER_STATUSES.includes(v), null],
-  ['prNumber', positiveInteger, '양의 정수가'],
-  ['issueId', positiveInteger, '양의 정수가'],
-  ['retryCount', (v) => Number.isInteger(v) && v >= 0, '0 이상의 정수가'],
-  ['history', Array.isArray, '배열이'],
-  ['settledOperations', Array.isArray, '배열이'],
+  ['prNumber', positiveInteger, '양의 정수'],
+  ['issueId', positiveInteger, '양의 정수'],
+  ['retryCount', (v) => Number.isInteger(v) && v >= 0, '0 이상의 정수'],
+  ['history', Array.isArray, '배열'],
+  ['settledOperations', Array.isArray, '배열'],
   // 아직 관측하지 않은 항목은 비어 있다.
-  ['observedAt', observedTime, '비었거나 지나간 ISO 시각이'],
+  ['observedAt', observedTime, '비었거나 지나간 ISO 시각'],
 ];
+
+/** 사유에 싣는 받은 값. 길면 줄인다. */
+function shown(value) {
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length > 40 ? `${text.slice(0, 37)}...` : text;
+}
 
 /**
  * 항목 하나를 쓸 수 없으면 사유, 쓸 수 있으면 null. 사유가 있는 항목이 하나라도 있으면 파일은 SCHEDULER_CORRUPT 다.
@@ -55,9 +60,14 @@ const ENTRY_FIELDS = [
  */
 export function entryProblem(key, entry) {
   if (!isRecord(entry)) return '값이 객체가 아니다';
-  if (String(entry.prNumber) !== key) return `prNumber ${JSON.stringify(entry.prNumber)} 가 항목 키와 다르다`;
-  for (const [field, ok, expected] of ENTRY_FIELDS) {
-    if (!ok(entry[field])) return expected ? `${field} 가 ${expected} 아니다` : `status ${JSON.stringify(entry.status)} 는 허용되지 않는다`;
+  if (!SCHEDULER_STATUSES.includes(entry.status)) {
+    const allowed = `(가능: ${SCHEDULER_STATUSES.join('|')})`;
+    return entry.status === undefined ? `status 가 없다 ${allowed}` : `status ${shown(entry.status)} 는 허용되지 않는다 ${allowed}`;
   }
+  for (const [field, ok, expected] of ENTRY_FIELDS) {
+    if (ok(entry[field])) continue;
+    return entry[field] === undefined ? `${field} 가 없다 (필요: ${expected})` : `${field} 값이 맞지 않는다 (받은 값: ${shown(entry[field])}, 필요: ${expected})`;
+  }
+  if (String(entry.prNumber) !== key) return `prNumber ${entry.prNumber} 가 항목 키 ${shown(key)} 와 다르다`;
   return null;
 }

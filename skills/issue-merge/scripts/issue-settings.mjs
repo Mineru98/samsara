@@ -29,6 +29,7 @@ export class SettingsError extends Error {
     this.name = 'SettingsError';
     this.code = code;
     this.file = file;
+    this.detail = detail;
   }
 }
 

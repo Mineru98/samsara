@@ -803,7 +803,9 @@ test('#355 저장소 설정의 접속 키 무시 경고는 한 프로세스에�
     warnRepoOnlyKeys(${JSON.stringify(s.repo)}, 'provider', ['github', 'jira']);
   `);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stderr.match(/provider\.github 는 읽지 않습니다/g)?.length, 1, r.stderr);
+  assert.equal(r.stderr.match(/provider\.github 는 읽지 않는다/g)?.length, 1, r.stderr);
+  assert.match(r.stderr, /^! \S+settings\.json 의 provider\.github 는 읽지 않는다\. 접속 설정은 사용자 설정\(\S+\)에 둔다\.$/m);
+  assert.doesNotMatch(r.stderr, /습니다|합니다/, 'CLI 출력 규칙: 해라체로 끝내고 합니다체를 섞지 않는다');
 });
 
 test('#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 값을 쓰거나 덮지 않는다', (t) => {

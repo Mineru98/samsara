@@ -320,7 +320,7 @@ function settingsFindings(ctx) {
       settings = readSettingsFile(file);
     } catch (error) {
       if (error?.name !== 'SettingsError') throw error;
-      findings.push(finding('error', error.code, redact(error.message), {
+      findings.push(finding('error', error.code, redact(`${error.file} — ${error.detail}`), {
         observedState: { file }, suggestedAction: `${file} 를 고치거나 지운 뒤 다시 실행한다. 이 파일을 읽는 명령은 모두 멈춘다`,
       }));
       continue;

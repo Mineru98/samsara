@@ -847,6 +847,8 @@ test('#355 저장 파일에 허용되지 않는 status 가 있으면 schedule·m
 
 test('#355 손상 scheduler 파일은 schedule·mark 와 queue·doctor·overview 가 모두 SCHEDULER_CORRUPT 로 보고 저장 파일을 바꾸지 않는다', (t) => {
   const cases = {
+    'status 없음': (s, k) => { delete s.entries[k].status; },
+    'prNumber 없음': (s, k) => { delete s.entries[k].prNumber; },
     'history 없음': (s, k) => { delete s.entries[k].history; },
     'history null': (s, k) => { s.entries[k].history = null; },
     'settledOperations 없음': (s, k) => { delete s.entries[k].settledOperations; },
@@ -876,6 +878,7 @@ test('#355 손상 scheduler 파일은 schedule·mark 와 queue·doctor·overview
       assert.equal(r.code, 2, `${name}: ${r.stderr}`);
       assert.match(r.stderr, /SCHEDULER_CORRUPT: /, name);
       assert.doesNotMatch(r.stderr, /TypeError|\n\s+at /, name);
+      assert.doesNotMatch(r.stderr, /undefined/, `${name}: 사유에 undefined 를 쓰지 않는다`);
     }
     assert.equal(readFileSync(first.store, 'utf8'), before, `${name}: 저장 파일을 바꾸지 않는다`);
     const observe = (args) => {
@@ -887,6 +890,20 @@ test('#355 손상 scheduler 파일은 schedule·mark 와 queue·doctor·overview
     assert.ok(observe(['doctor', '--offline']).findings.some((f) => f.code === 'SCHEDULER_CORRUPT'), `${name}: doctor`);
     assert.deepEqual(observe(['overview', '1', '--offline']).schedulerUnreadable.map((u) => u.error), ['SCHEDULER_CORRUPT'], `${name}: overview`);
   }
+});
+
+test('#355 손상 사유는 없는 필드를 undefined 대신 "없다" 와 허용값·필요한 모양으로 알린다', async () => {
+  const { entryProblem, SCHEDULER_STATUSES } = await import('./issue-scheduler-store.mjs');
+  const base = { prNumber: 5, issueId: 1, status: 'waiting', retryCount: 0, history: [], settledOperations: [] };
+  assert.equal(entryProblem('5', base), null);
+  const { status: _s, ...noStatus } = base;
+  assert.equal(entryProblem('5', noStatus), `status 가 없다 (가능: ${SCHEDULER_STATUSES.join('|')})`);
+  assert.equal(entryProblem('5', { ...base, status: 'bogus' }), `status "bogus" 는 허용되지 않는다 (가능: ${SCHEDULER_STATUSES.join('|')})`);
+  const { prNumber: _p, ...noPr } = base;
+  assert.equal(entryProblem('5', noPr), 'prNumber 가 없다 (필요: 양의 정수)');
+  assert.equal(entryProblem('5', { ...base, issueId: null }), 'issueId 값이 맞지 않는다 (받은 값: null, 필요: 양의 정수)');
+  assert.equal(entryProblem('5', { ...base, prNumber: 9 }), 'prNumber 9 가 항목 키 "5" 와 다르다');
+  assert.equal(entryProblem('5', { ...base, history: 'x'.repeat(100) }), `history 값이 맞지 않는다 (받은 값: "${'x'.repeat(36)}..., 필요: 배열)`);
 });
 
 test('#355 공유 판정의 SCHEDULER_STATUSES 는 scheduler 전이표의 상태와 같다', async () => {

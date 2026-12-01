@@ -1055,7 +1055,7 @@ export function warnRepoOnlyKeys(root, section, keys) {
   const found = keys.filter((k) => repo?.[k] != null).map((k) => `${section}.${k}`);
   if (!found.length) return;
   // overview 처럼 한 명령이 트래커를 여러 번 만들어도 같은 경고는 한 번만 낸다.
-  const message = `! ${projectSettingsPath(root)} 의 ${found.join(', ')} 는 읽지 않습니다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둡니다.`;
+  const message = `! ${projectSettingsPath(root)} 의 ${found.join(', ')} 는 읽지 않는다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둔다.`;
   if (warnedRepoOnly.has(message)) return;
   warnedRepoOnly.add(message);
   console.error(message);
