@@ -477,7 +477,9 @@ test('민감 파일명은 commit-check 와 환경 cache 가 같은 규칙으로 
   assert.equal(cacheEntryProblem('src/app/main.js'), null);
   assert.equal(cacheEntryProblem('keys/id_rsa.bak'), 'denied');
   assert.equal(classifyPath('src/credentials/index.js', { issue: '7', affected: ['src'], related: [], approved: [] }).classification, 'in-scope');
-  assert.equal(classifyPath('keys/id_ed25519_old', { issue: '7', affected: ['keys'], related: [], approved: [] }).classification, 'sensitive');
+  for (const file of ['src/id_rsa_parser.js', 'docker/.docker/php/Dockerfile']) {
+    assert.equal(classifyPath(file, { issue: '7', affected: ['src', 'docker'], related: [], approved: [] }).classification, 'in-scope', file);
+  }
 });
 
 test('파일 이름에 든 토큰은 출력에서 가린다 (D07)', (t) => {

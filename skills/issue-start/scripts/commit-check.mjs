@@ -187,9 +187,9 @@ function within(file, p) {
   return globsOf(p).some((parts) => matchGlob(parts, segments));
 }
 
-const SENSITIVE_DIRS = new Set(['.ssh', '.aws', '.gnupg', '.docker', '.kube']);
+const SENSITIVE_DIRS = new Set(['.ssh', '.aws', '.gnupg', '.kube']);
 const SENSITIVE_NAMES = new Set([
-  ...SENSITIVE_DIRS, '.env', '.npmrc', '.netrc', '.pgpass', '.pypirc', '.git-credentials',
+  ...SENSITIVE_DIRS, '.docker', '.env', '.npmrc', '.netrc', '.pgpass', '.pypirc', '.git-credentials',
   'kubeconfig', 'credentials', 'credentials.json', 'auth.json', '.auth.json', 'storage-state.json',
 ]);
 
@@ -198,7 +198,7 @@ export function isSensitiveName(name) {
   if (/^\.env\./.test(name)) return !/\.(example|sample|template|dist)$/.test(name);
   return SENSITIVE_NAMES.has(name)
     || /\.(pem|key|p12|pfx|jks|keystore)$/i.test(name)
-    || /^id_(rsa|dsa|ecdsa|ed25519)/.test(name)
+    || /^id_(rsa|dsa|ecdsa|ed25519)$/.test(name)
     || /\.tfvars(\.json)?$/.test(name);
 }
 
