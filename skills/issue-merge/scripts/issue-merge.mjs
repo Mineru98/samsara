@@ -514,11 +514,30 @@ function markerLine(wt, file) {
 }
 
 /**
- * 작업 트리 파일에서 rev 에 없던(새로 생긴) 줄. 작업 트리 쪽 줄 번호 → 내용. diff 가 실패하면 null.
- * 사용자 설정(-diff 속성, diff.interHunkContext 등)이 헌크 모양을 바꾸지 않게 옵션을 고정한다.
+ * rev 에서 이 파일에 해당하는 경로. 이름이 바뀐 충돌이면 반대쪽이 옮겨 온 원래 경로다. 찾지 못하면 null.
  */
-function addedLines(wt, rev, file) {
-  const r = git(['--literal-pathspecs', 'diff', '-U0', '--inter-hunk-context=0', '--text', '--no-color', '--no-ext-diff', '--no-textconv', rev, '--', file], { cwd: wt });
+function pathIn(wt, rev, file) {
+  const has = (p) => git(['cat-file', '-e', `${rev}:${p}`], { cwd: wt }).code === 0;
+  if (has(file)) return file;
+  const base = git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out;
+  for (const side of ['HEAD', 'MERGE_HEAD']) {
+    const fields = git(['diff', '-M', '--name-status', '-z', base, side], { cwd: wt }).out.split('\0');
+    for (let i = 0; i < fields.length; i += /^[RC]/.test(fields[i]) ? 3 : 2) {
+      if (/^R/.test(fields[i]) && fields[i + 2] === file && has(fields[i + 1])) return fields[i + 1];
+    }
+  }
+  return null;
+}
+
+/**
+ * 작업 트리 파일에서 rev 쪽 같은 파일에 없던(새로 생긴) 줄. 작업 트리 쪽 줄 번호 → 내용. diff 가 실패하면 null.
+ * 이름이 바뀐 경로도 비교하게 blob 끼리 비교하고, 사용자 설정(-diff 속성, diff.interHunkContext 등)이
+ * 헌크 모양을 바꾸지 않게 옵션을 고정한다. rev 에 그 파일이 없으면 비교할 수 없어 빈 결과다.
+ */
+function addedLines(wt, rev, file, work) {
+  const src = pathIn(wt, rev, file);
+  if (!src) return new Map();
+  const r = git(['diff', '-U0', '--inter-hunk-context=0', '--text', '--no-color', '--no-ext-diff', '--no-textconv', `${rev}:${src}`, work], { cwd: wt });
   if (r.code !== 0) return null;
   const added = new Map();
   let next = 0;
@@ -539,13 +558,17 @@ function addedLines(wt, rev, file) {
  */
 function leftoverMarkers(wt, file) {
   const marker = markerLine(wt, file);
-  const ours = addedLines(wt, 'HEAD', file);
-  const theirs = addedLines(wt, 'MERGE_HEAD', file);
+  const work = git(['hash-object', '-w', '--', file], { cwd: wt });
+  const ours = work.code === 0 && addedLines(wt, 'HEAD', file, work.out);
+  const theirs = work.code === 0 && addedLines(wt, 'MERGE_HEAD', file, work.out);
   if (!ours || !theirs) return { markers: [], unreadable: 'git diff 실패 — 직접 열어 확인' };
   const placed = [...ours].filter(([n, text]) => theirs.has(n) && marker.test(text)).map(([n]) => n);
   if (placed.length) return { markers: placed };
   const lines = (text) => text.split('\n').reduce((acc, l, i) => (marker.test(l) ? [...acc, i + 1] : acc), []);
-  const count = (rev) => (rev ? lines(git(['show', `${rev}:${file}`], { cwd: wt }).out).length : 0);
+  const count = (rev) => {
+    const src = rev && pathIn(wt, rev, file);
+    return src ? lines(git(['show', `${rev}:${src}`], { cwd: wt }).out).length : 0;
+  };
   const result = lines(readFileSync(path.join(wt, file), 'utf8'));
   const [head, merge] = [count('HEAD'), count('MERGE_HEAD')];
   const base = count(git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out);
@@ -560,14 +583,14 @@ function stagedConflicts(wt, unmerged) {
   const file = path.resolve(wt, git(['rev-parse', '--git-path', 'MERGE_MSG'], { cwd: wt }).out);
   if (!existsSync(file)) return [];
   const lines = readFileSync(file, 'utf8').split('\n');
-  // 주석 문자는 core.commentChar 를 따른다(기본 #).
-  const start = lines.findIndex((l) => /^\S Conflicts:$/.test(l));
+  // 주석 문자열은 core.commentChar·core.commentString 을 따른다(기본 #).
+  const start = lines.findIndex((l) => /^\S+ Conflicts:$/.test(l));
   if (start < 0) return [];
-  const mark = lines[start][0];
+  const mark = lines[start].slice(0, lines[start].indexOf(' '));
   const listed = [];
   for (const line of lines.slice(start + 1)) {
     if (!line.startsWith(mark)) break;
-    if (line.startsWith(`${mark}\t`)) listed.push(line.slice(2));
+    if (line.startsWith(`${mark}\t`)) listed.push(line.slice(mark.length + 1));
   }
   const skip = new Set(unmerged.map((e) => e.path));
   return listed

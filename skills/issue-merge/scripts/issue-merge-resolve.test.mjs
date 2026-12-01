@@ -368,6 +368,38 @@ test('--continue 는 이름 변경 충돌을 git add 한 파일의 남은 마커
   }
 });
 
+test('--continue 는 이름 변경 충돌에서 반대쪽이 넣은 마커 모양 제목 밑줄을 남은 마커로 보지 않는다', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-rename-heading-'));
+  try {
+    const origin = path.join(tmp, 'origin.git');
+    const root = path.join(tmp, 'repo');
+    const wt = path.join(tmp, 'repo-issue-6');
+    sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
+    sh(tmp, 'git', 'clone', '-q', origin, root);
+    sh(root, 'git', 'checkout', '-q', '-b', 'main');
+    write(root, 'old.md', 'one\ntwo\nthree\nfour\nfive\n');
+    commitAll(root, 'base');
+    sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
+    sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
+    sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/6-x', wt);
+    sh(wt, 'git', 'mv', 'old.md', 'new.md');
+    write(wt, 'new.md', 'one\ntwo\nTHREE-branch\nfour\nfive\n');
+    commitAll(wt, 'rename and edit');
+    write(root, 'old.md', 'one\ntwo\nTHREE-main\nfour\nfive\n\nInstall\n=======\nrun it\n');
+    commitAll(root, 'edit and add section');
+    sh(root, 'git', 'push', '-q', 'origin', 'main');
+
+    assert.deepEqual(resolve(root, '--worktree', wt).json.conflicts.map((c) => c.path), ['new.md']);
+    write(wt, 'new.md', 'one\ntwo\nTHREE-branch-and-main\nfour\nfive\n\nInstall\n=======\nrun it\n');
+    sh(wt, 'git', 'add', 'new.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('--continue 는 git 이 충돌 없이 합친 1MB 초과 파일 때문에 막히지 않는다', () => {
   const big = (head, tail) => `${head}\n${'x'.repeat(80).concat('\n').repeat(14000)}${tail}\n`;
   const { root, wt, cleanup } = docWorld(big('top', 'bottom'), big('top', 'bottom by branch'), big('top by main', 'bottom'));
