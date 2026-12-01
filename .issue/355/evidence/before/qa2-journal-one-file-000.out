@@ -1,0 +1,16 @@
+$ ls -l journal (권한 000 은 trunc 하나)
+  ---------- 20261201T000001Z-trunc.json
+  -rw------- 20261201T000002Z-empty.json
+  -rw------- 20261201T000003Z-schema.json
+  -rw------- 20261201T000004Z-status.json
+  -rw------- 20261201T000005Z-nohist.json
+  -rw------- 20261201T000006Z-array.json
+  -rw------- 20261201T000007Z-null.json
+  -rw------- 20261201T000008Z-evil.json
+  -rw-rw-r-- 20261201T000009Z-x.json.tmp
+  -rw------- 20261201T132205037Z-9b3cff08.json
+$ issue-start.mjs operations
+✗ EACCES: permission denied, open '$S/fx/s09/repo/.git/samsara/journal/20261201T000001Z-trunc.json'
+→ exit=1
+$ issue-start.mjs doctor --offline (journal 관련 줄)
+✗ EACCES: permission denied, open '$S/fx/s09/repo/.git/samsara/journal/20261201T000001Z-trunc.json'

@@ -1,0 +1,16 @@
+file:///home/mineru/.cache/v04-base-wt/skills/issue-create/scripts/attribution-cleanup.mjs:67
+    .map((review) => ({ number: pr.number, ...review })));
+     ^
+
+TypeError: Cannot read properties of undefined (reading 'map')
+    at file:///home/mineru/.cache/v04-base-wt/skills/issue-create/scripts/attribution-cleanup.mjs:67:6
+    at Array.flatMap (<anonymous>)
+    at listReviews (file:///home/mineru/.cache/v04-base-wt/skills/issue-create/scripts/attribution-cleanup.mjs:66:6)
+    at collectTargets (file:///home/mineru/.cache/v04-base-wt/skills/issue-create/scripts/attribution-cleanup.mjs:87:19)
+    at main (file:///home/mineru/.cache/v04-base-wt/skills/issue-create/scripts/attribution-cleanup.mjs:140:19)
+    at file:///home/mineru/.cache/v04-base-wt/skills/issue-create/scripts/attribution-cleanup.mjs:157:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.22.1

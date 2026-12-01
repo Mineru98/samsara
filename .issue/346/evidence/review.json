@@ -4,42 +4,37 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "3887eaeb100a05c0e0d2e293a8c5796f79927fa1",
-  "reviewedSha": "50bcdc7593aeea6989e06bc6ad418dc5ee67e4c6",
+  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
+  "reviewedSha": "5f8b74e35a625072363faed5e46f69b2ecc572f3",
   "coverage": {
-    "total_files": 9,
-    "reviewed_files": 6,
-    "skipped_files": [
-      {
-        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"
-      },
-      {
-        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"
-      },
-      {
-        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"
-      }
-    ]
+    "total_files": 8,
+    "reviewed_files": 8,
+    "skipped_files": []
   },
   "findings": [
     {
       "path": "skills/issue-merge/scripts/issue-merge.mjs",
-      "start_line": 751,
-      "end_line": 758,
+      "start_line": 1199,
+      "end_line": 1222,
       "category": "bug",
       "severity": "low",
-      "content": "보정 커밋 게이트가 'HEAD 가 merge 커밋(HEAD^2 존재)'만 보고 그 merge 가 resolve 로 만든 해소 merge 인지는 확인하지 않는다. 재현: world() 브랜치에서 사용자가 git merge origin/main 으로 일반 merge 커밋을 만든 뒤 b.txt 를 무관하게 수정하고 resolve --continue 를 부르면 exit 0, HEAD 제목이 'fix(merge): critic 지적에 따라 충돌 해소 보정' 인 커밋이 생긴다(이전 라운드 medium 과 같은 모양이 merge 커밋이 하나라도 있는 브랜치에서는 그대로 남음). resolve 의 clean merge 나 이전 회차 push 완료 뒤 HEAD 가 merge 커밋으로 남는 경우도 같다. --push 는 승인 digest 로 막히지만 --continue 단독은 커밋한다. 필요하면 HEAD^2 가 origin/<base> 의 조상인지(또는 conflict-push 승인 기록의 expectedMergeHead 와 같은지)까지 보거나, 문서에 이 한계를 적는다."
+      "content": "anchor 가 없을 때(issue-merge 밖에서 merge) roundStart 는 이번 회차 첫 issue-close 기록의 startedAt(로컬 시각, ms 정밀도)이다. GitHub comment createdAt 은 서버 시각이고 초 단위로 잘린다. --no-status 로 실행하면 begin 직후 첫 원격 호출이 코멘트라 같은 초 안에 달릴 수 있다. 그러면 Date.parse(createdAt) < roundStart 가 되어 이번 회차 코멘트가 지난 회차로 빠진다. 로컬 시계가 서버보다 빠를 때도 같다. 이 경로는 코멘트를 단 뒤 checkpoint 를 쓰기 전에 죽은 경우에만 쓰이므로(postedHashes 가 먼저 잡음) 창은 좁다. 다만 그 창에서는 코멘트가 두 번 달린다. roundStart 를 초 단위로 내림하거나 몇 초 여유를 빼면 막을 수 있다."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge.mjs",
-      "start_line": 664,
-      "end_line": 675,
+      "start_line": 1176,
+      "end_line": 1183,
       "category": "maintainability",
       "severity": "low",
-      "content": "revisionMarkers 가 commitResolution 의 '해소와 무관' 게이트보다 먼저 돈다. merge 를 시작한 적 없는 워크트리에서 무관한 변경에 마커 모양 줄(예: Markdown setext '=======')이 있으면 '무관하므로 커밋하지 않았습니다' 대신 '해소되지 않은 충돌이 남아 있습니다' + remaining 으로 거부한다(재현: world() 에서 b.txt='Title\\n=======\\n' 후 --continue → exit 1, reason=해소되지 않은 충돌). 커밋은 안 되므로 안전하지만 안내가 오도적이다. revisionMarkers 를 afterMerge 일 때만 돌리면 일관된다."
+      "content": "close 의 회차 판정과 integrationFailure(scheduler) 의 회차 판정이 anchor 가 없을 때 갈린다. close 는 approval.target.branch 가 같은 기록만 회차로 보지만, integrationFailure 는 브랜치와 상관없이 마지막 issue-close 기록을 본다. 그래서 지난 회차(다른 브랜치)의 해소되지 않은 INTEGRATION_FAILED 기록이 issue-merge 밖에서 merge 한 이번 회차의 옵션 없는 close 를 INTEGRATION_NOT_VERIFIED 로 막는다. 막히는 쪽이라 안전하지만 두 정의를 한곳(예: scheduler 에서 export 하는 함수)에 모아 두지 않으면 다음 수정에서 또 어긋날 수 있다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+      "start_line": 42,
+      "end_line": 44,
+      "category": "test",
+      "severity": "low",
+      "content": "가짜 gh 는 crash 지점으로 'issue edit'(코멘트 전)과 'issue close'(checkpoint 뒤)만 지원한다. 그래서 '코멘트를 단 뒤 checkpoint 전에 죽음' 다음에 원격 코멘트의 createdAt 으로 이번 회차라고 인정하는 경로를 어떤 테스트도 거치지 않는다. 현재 테스트는 postedHashes 로 통과하고, 원격 비교는 지난 회차 코멘트를 빼는 쪽만 확인한다. 또 commentTimes 는 ms 정밀도의 로컬 new Date() 라서 GitHub 의 초 단위 createdAt 과 시계 차이를 흉내 내지 못한다."
     }
   ]
 }

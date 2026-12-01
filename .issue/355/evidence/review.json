@@ -4,118 +4,21 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "02387b58b96185c35067e0f033a77207d08c6bff",
-  "reviewedSha": "907a564333e7c85de8e7f06ac7c903b868416c50",
+  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
+  "reviewedSha": "928db7fccf1aec9865989053ea3ae982a9bd7c80",
   "coverage": {
-    "total_files": 45,
-    "reviewed_files": 23,
-    "skipped_files": [
-      {
-        "path": "skills/gh-setup/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-common.mjs",
-        "reason": "generated copy of tools/shared/issue-common.mjs"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-tracker.mjs",
-        "reason": "generated copy of tools/shared/issue-tracker.mjs"
-      },
-      {
-        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "generated bundle"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-common.mjs",
-        "reason": "generated copy of tools/shared/issue-common.mjs"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-tracker.mjs",
-        "reason": "generated copy of tools/shared/issue-tracker.mjs"
-      },
-      {
-        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "generated bundle"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-common.mjs",
-        "reason": "generated copy of tools/shared/issue-common.mjs"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-journal.mjs",
-        "reason": "generated copy of tools/shared/issue-journal.mjs"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-scheduler-store.mjs",
-        "reason": "generated copy of tools/shared/issue-scheduler-store.mjs"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
-        "reason": "generated copy of tools/shared/issue-tracker.mjs"
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "generated bundle"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-common.mjs",
-        "reason": "generated copy of tools/shared/issue-common.mjs"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-journal.mjs",
-        "reason": "generated copy of tools/shared/issue-journal.mjs"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-scheduler-store.mjs",
-        "reason": "generated copy of tools/shared/issue-scheduler-store.mjs"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-tracker.mjs",
-        "reason": "generated copy of tools/shared/issue-tracker.mjs"
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-settings.mjs",
-        "reason": "generated copy of tools/shared/issue-settings.mjs"
-      }
-    ]
+    "total_files": 7,
+    "reviewed_files": 7,
+    "skipped_files": []
   },
   "findings": [
     {
-      "path": "tools/shared/issue-scheduler-store.mjs",
-      "start_line": 33,
-      "end_line": 64,
-      "category": "style",
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 176,
+      "end_line": 176,
+      "category": "test",
       "severity": "low",
-      "content": "Two reasons in the shared store module do not show the received value, against the #369 rule that a cause sentence shows what it received. `entries 가 객체가 아니다` (storeProblem) and `값이 객체가 아니다` (entryProblem) give neither the value nor its shape. For example, a `45: null` entry on the write side prints `항목 45 의 값이 객체가 아니다`. The other entry reasons already use `shown()` (`받은 값: …, 필요: …`), and `shown` is now defined above storeProblem, so both functions can use it, e.g. `값이 객체가 아니다 (받은 값: null)` or `entries 가 없다 (필요: 객체)` when absent. Scheduler files hold no credentials, so settings' documented no-echo exception does not apply."
-    },
-    {
-      "path": "tools/shared/issue-scheduler-store.mjs",
-      "start_line": 31,
-      "end_line": 71,
-      "category": "style",
-      "severity": "low",
-      "content": "907a564 changed the absent-value reasons from 해라체 sentences to noun endings: `schemaVersion 없음 (지원: 1)`, `status 없음 (가능: …)`, `<field> 없음 (필요: …)`. The #369 CLI output rules (docs/architecture/0.4.0/19-error-code-map.md) say `문장은 해라체로 끝낸다 (…이 필요하다, …하지 않았다)`, and the doc's own absent-value example is `상태가 필요하다 (가능: …)`. Fix 1's required wording was `status 가 없다 (가능: <list>)` / `<field> 가 없다 (필요: <shape>)`. The sibling reasons in the same functions end in 해라체 (`는 지원하지 않는다`, `값이 맞지 않는다`, `는 허용되지 않는다`), so one function now mixes the two styles. Example output on the write side: `SCHEDULER_CORRUPT: 항목 5 의 prNumber 없음 (필요: 양의 정수): <file>`. The null-as-absent change itself is correct and has no undefined/null leak (verified). Only the wording drifts. Suggested: keep `== null` and use `<field> 가 없다 (필요: …)` / `schemaVersion 이 없다 (지원: 1)`, updating the two tests in issue-merge-scheduler.test.mjs."
+      "content": "(1차 지적 2 유지) readFile 의 EACCES·EPERM → JOURNAL_PERMISSION_DENIED 변환은 listOperations 뿐 아니라 prune(260-265행: 이전에는 권한 0 파일 하나가 beginOperation 전체를 원문 EACCES 로 멈췄으나 이제 JournalError 로 잡혀 조용히 건너뜀), transition·readOperation(114·134행: 원문 Error 대신 JournalError), issue-merge close 의 JOURNAL_UNREADABLE 보류(skills/issue-merge/scripts/issue-merge.mjs:1178, 이전 크래시 → 이제 보류)의 동작까지 바꾼다. 방향은 기존 JOURNAL_CORRUPT 처리와 일관돼 회귀로 보지는 않지만 이 경로들의 바뀐 동작을 단언하는 테스트가 없다. issue-merge-guard 의 HINT·issue-settings 의 NEXT_STEP 에도 JOURNAL_PERMISSION_DENIED 항목이 없다(이전과 같은 결과라 낮음)."
     }
   ]
 }

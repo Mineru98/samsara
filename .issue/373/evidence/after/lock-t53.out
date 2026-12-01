@@ -1,0 +1,11 @@
+## T53b owner killed, child (inherits SAMSARA_LOCK_OWNERS) alive
+PARENT pid=640704 child=641013
+ERR LOCK_TIMEOUT LOCK_TIMEOUT: repository (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/19003fe4-45c8-4bd4-acb4-2f12474b17f1/scratchpad/fg/sbx/t53/work/.git/samsara/locks/repository.lock)
+while child alive exit=3 (expect 3)
+ACQUIRED pid=667271
+RELEASED
+after child ended exit=0 (expect 0)
+## T53a dead owner record with live unrelated pid + wrong startToken
+ACQUIRED pid=669099
+RELEASED
+pid-reuse exit=0 (expect 0)

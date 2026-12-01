@@ -488,7 +488,8 @@ await m.setupEnvironment({ worktree: ${JSON.stringify(f.worktree)}, issue: 7, so
   const ended = new Promise((resolve) => { runner.on('exit', (code, signal) => resolve(signal)); });
   runner.kill('SIGTERM');
   assert.equal(await ended, 'SIGTERM');
-  assert.equal(await gone(hookPid), true, 'hook 프로세스가 남지 않았다');
+  // setup 프로세스는 자기가 띄운 sh 를 거둔 뒤에 끝난다. 그래서 끝난 그 순간 sh 는 좀비로도 남아 있지 않다(입양한 프로세스의 회수 시간에 기대지 않는다).
+  assert.equal(alive(hookPid), false, 'hook 프로세스가 남지 않았다');
   assert.equal(env.beforeEvidenceGate({ worktree: f.worktree, issue: 7 }).code, 'SETUP_INTERRUPTED');
 });
 

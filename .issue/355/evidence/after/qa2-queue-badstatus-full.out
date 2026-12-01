@@ -1,0 +1,9 @@
+$ issue-start.mjs queue
+base main (저장된 상태. 실행 상태는 issue-merge schedule 이 다시 계산한다)
+  PR #12 #2  waiting  HOLD
+  PR #13 #3  waiting  HOLD
+✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_CORRUPT)
+→ exit=0
+$ issue-start.mjs doctor --offline (queue 관련 줄)
+[error] queue: scheduler 1개, 읽지 못한 파일 1개
+✗ SCHEDULER_CORRUPT  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json

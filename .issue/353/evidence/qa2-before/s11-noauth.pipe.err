@@ -1,0 +1,2 @@
+✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_request != null), body} 실패: gh: To get started with GitHub CLI, please run:  gh auth login
+HTTP 401: Bad credentials (https://api.github.com/graphql)

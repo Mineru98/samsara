@@ -1,0 +1,30 @@
+$ issue-start operations
+중단됨  issue-close #31  running  20261201T132256693Z-4b94ada5
+  브랜치 issue/31-x  경로 -  갱신 2026-12-01T13:22:56.708Z
+  복구: node /home/mineru/Documents/Github/samsara-issue-346-qa2/skills/issue-merge/scripts/issue-merge.mjs schedule --base '<base>' 가 이슈 상태로 재조정한다. 이슈가 열려 있으면 issue-merge close --issue 31 를 승인 뒤 다시 실행한다
+exit=0
+$ issue-start doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $SCRATCH/qa/sbox/sb/cc/repo/.git
+[ok] settings: 설정 파일 정상
+[warn] journal: 끝나지 않은 작업 1개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[ok] agents: herdr agent 0개
+[skipped] tracker: --offline
+
+✗ RECOVERY_REQUIRED  중단된 작업: issue-close #31 (running)  (20261201T132256693Z-4b94ada5)
+    조치: node /home/mineru/Documents/Github/samsara-issue-346-qa2/skills/issue-merge/scripts/issue-merge.mjs schedule --base '<base>' 가 이슈 상태로 재조정한다. 이슈가 열려 있으면 issue-merge close --issue 31 를 승인 뒤 다시 실행한다
+
+결과: 조치가 필요한 문제 있음
+exit=0
+$ issue-merge schedule --base main
+ "entries": [],
+ "action": "none",
+exit=0
+$ journal
+pr-merge completed 
+issue-close running 
+issue-close completed 
