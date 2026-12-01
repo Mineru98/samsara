@@ -21,7 +21,7 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { git, run, WORKSPACE_DIR } from './issue-common.mjs';
+import { git, issueWorkFiles, run, WORKSPACE_DIR } from './issue-common.mjs';
 import { readWorktreeList, withLocks } from './issue-lock.mjs';
 
 export const PROVIDER_NATIVE = 'native';
@@ -95,11 +95,14 @@ function findEntry(repositoryRoot, worktreePath) {
   return list({ repositoryRoot }).find((e) => canonical(e.path) === target) ?? null;
 }
 
-function inspect({ repositoryRoot, worktreePath }) {
+/** discardIssueData 면 `.issue/` 아래 untracked 작업 파일은 워크트리와 함께 버릴 것이라 dirty 로 세지 않고 workFiles 로 돌려준다. */
+function inspect({ repositoryRoot, worktreePath }, { discardIssueData = false } = {}) {
   const entry = findEntry(repositoryRoot, worktreePath);
   if (!entry) return null;
-  const status = git(['status', '--porcelain=v2', '-z'], { cwd: entry.path });
-  return { ...entry, dirty: status.code !== 0 || status.out !== '' };
+  const status = git(['status', '--porcelain', '-z'], { cwd: entry.path });
+  const lines = status.out.split('\0').filter(Boolean);
+  const workFiles = discardIssueData && status.code === 0 ? issueWorkFiles(lines) : [];
+  return { ...entry, dirty: status.code !== 0 || lines.length > workFiles.length, workFiles };
 }
 
 function detect() {
@@ -339,7 +342,7 @@ function planRemoveWith(provider) {
     const symlink = Boolean(lstatSync(requestedPath, { throwIfNoEntry: false })?.isSymbolicLink());
     const target = canonical(requestedPath);
     const found = symlink ? null : entries.find((e) => canonical(e.path) === target) ?? null;
-    const entry = found && existsSync(found.path) ? inspect({ repositoryRoot, worktreePath: found.path }) : null;
+    const entry = found && existsSync(found.path) ? inspect({ repositoryRoot, worktreePath: found.path }, { discardIssueData }) : null;
     const blockers = [];
     if (symlink) blockers.push('PATH_SYMLINK');
     else if (!entry) blockers.push('NOT_A_WORKTREE');
@@ -363,6 +366,7 @@ function planRemoveWith(provider) {
       branch: entry?.branch ?? null,
       headSha: entry?.head ?? null,
       dirty: entry?.dirty ?? null,
+      workFiles: entry?.workFiles ?? [],
       locked: entry?.locked ?? null,
       contentTree: entry ? contentTree(entry.path) : null,
       ignoredFiles: entry ? ignoredFiles(entry.path) : [],
@@ -411,6 +415,11 @@ function removeWith(provider, drop) {
         return result({ errorCode: 'PLAN_STALE', detail: `계획한 뒤 ${worktreePath} 의 상태가 바뀌었습니다` });
       }
 
+      // git worktree remove·wt remove 는 untracked 가 있으면 --force 를 요구한다. 계획이 버리기로 한 작업 파일만 먼저 지운다.
+      for (const file of plan.workFiles ?? []) {
+        const target = path.join(worktreePath, file);
+        if (isWithin(path.join(worktreePath, WORKSPACE_DIR), target)) rmSync(target, { recursive: true, force: true });
+      }
       const failure = drop(plan, { force: allowForce });
       const gone = () => !findEntry(root, worktreePath) && !occupied(worktreePath);
       const branchLost = () => Boolean(branch) && !refExists(root, `refs/heads/${branch}`);

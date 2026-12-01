@@ -262,6 +262,75 @@ test('조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지�
   }
 });
 
+test('#354 issue-end 가 남긴 pr-body.md 만 untracked 면 auto 이고 승인 없이 지운다', () => {
+  for (const provider of ['native', 'worktrunk']) {
+    const t = setupRemote({ provider });
+    try {
+      mkdirSync(path.join(t.wt, '.issue', '185', 'evidence'), { recursive: true });
+      writeFileSync(path.join(t.wt, '.issue', '185', 'evidence', 'pr-body.md'), '본문\n');
+      const dry = t.runCleanup('--dry-run');
+      assert.equal(dry.auto, true, `${provider}: ${JSON.stringify(dry)}`);
+      assert.deepEqual(dry.dirty, []);
+      assert.deepEqual(dry.workFiles, ['.issue/']);
+
+      const r = t.runCleanup();
+      assert.equal(r.worktreeRemoved, true, `${provider}: ${JSON.stringify(r)}`);
+      assert.equal(existsSync(t.wt), false);
+      assert.equal(t.localHas(), false);
+    } finally {
+      t.cleanup();
+    }
+  }
+});
+
+test('#354 작업 파일 밖의 미커밋 변경은 작업 파일이 함께 있어도 질문으로 남는다', () => {
+  const t = setupRemote();
+  try {
+    mkdirSync(path.join(t.wt, '.issue', '185', 'evidence'), { recursive: true });
+    writeFileSync(path.join(t.wt, '.issue', '185', 'evidence', 'pr-body.md'), '본문\n');
+    writeFileSync(path.join(t.wt, 'wip.txt'), 'wip\n');
+    const dry = t.runCleanup('--dry-run');
+    assert.equal(dry.auto, false);
+    assert.deepEqual(dry.dirty, ['?? wip.txt']);
+    assert.ok(dry.askReasons.includes('미커밋 변경 있음'), JSON.stringify(dry.askReasons));
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('#354 워크트리 HEAD 가 원격 브랜치와 다르면(push 안 된 커밋) 승인 없이 지우지 않는다', () => {
+  const t = setupRemote();
+  try {
+    sh(t.wt, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'local only');
+    const dry = t.runCleanup('--dry-run');
+    assert.equal(dry.auto, false);
+    assert.notEqual(dry.headSha, dry.remoteHead);
+    assert.deepEqual(dry.askReasons, ['워크트리 HEAD 가 원격 브랜치와 다름(push 안 된 커밋)']);
+
+    const r = t.cli(['cleanup', '--worktree', t.wt, '--head', dry.headSha]);
+    assert.equal(r.code, 3, r.stderr);
+    assert.equal(r.json.holdCode, 'CLEANUP_APPROVAL_REQUIRED');
+    assert.ok(existsSync(t.wt));
+    assert.ok(t.remoteHas());
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('#354 squash merge 처럼 base 에 없는 로컬 브랜치를 남기면 reason 에 사유를 적는다', () => {
+  const t = setupRemote();
+  try {
+    sh(t.repo, 'git', 'reset', '-q', '--hard', 'origin/main');
+    const r = t.runCleanup();
+    assert.equal(r.worktreeRemoved, true);
+    assert.equal(r.branchDeleted, false);
+    assert.ok(t.localHas());
+    assert.match(r.reason, /^로컬 브랜치를 남김: .*not fully merged/);
+  } finally {
+    t.cleanup();
+  }
+});
+
 test('워크트리 제거 명령이 실패하면 경로가 사라져도 로컬·원격 브랜치를 보존한다', () => {
   const t = setupRemote();
   try {

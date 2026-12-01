@@ -34,7 +34,7 @@ import process from 'node:process';
 import {
   git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, resolveSetting,
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
-  dependencyGraph, analyzeDependencies, parseIssueNumber,
+  dependencyGraph, analyzeDependencies, parseIssueNumber, issueWorkFiles,
 } from './issue-common.mjs';
 import { createTracker, gitHost, setTrackerStatus } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
@@ -1329,7 +1329,10 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
   const view = issue && tracker.auth().ok ? tracker.issueView(issue) : null;
   const pr = branch && gitHost.auth().ok ? gitHost.prForBranch(branch) : null;
   const status = git(['status', '--porcelain'], { cwd: wt });
-  const dirty = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
+  const lines = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
+  // issue-end 가 남긴 pr-body.md 같은 작업 파일은 워크트리와 함께 지운다(candidates 와 같은 규칙).
+  const workFiles = lines ? issueWorkFiles(lines) : [];
+  const dirty = lines && lines.filter((line) => !workFiles.includes(line.slice(3)));
   const head = git(['rev-parse', 'HEAD'], { cwd: wt });
   const headSha = head.code === 0 ? head.out.trim() : null;
   const current = isWithin(realpathSync(wt), realpathSync(process.cwd()));
@@ -1352,9 +1355,10 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
   ].filter(Boolean);
   const remote = remoteBranchFacts(root, branch, () => ({ pr, view }));
   askReasons.push(...remote.blockers.filter((reason) => !askReasons.includes(reason)));
+  if (remote.remoteHead && headSha && headSha !== remote.remoteHead) askReasons.push('워크트리 HEAD 가 원격 브랜치와 다름(push 안 된 커밋)');
   return {
     dryRun: true, provider: plan.provider, worktree: wt, branch: branch ?? null, issue,
-    issueState: view?.state ?? null, prState: pr?.state ?? null, dirty,
+    issueState: view?.state ?? null, prState: pr?.state ?? null, dirty, workFiles,
     headSha, remoteHead: remote.remoteHead,
     autoProceed: proceed, auto: askReasons.length === 0, askReasons,
     blockers: plan.blockers, ignoredFiles: plan.ignoredFiles,
@@ -1545,14 +1549,19 @@ function cleanupBranchMismatch(root, branch, expectedHeadSha) {
 function deleteBranches(root, branch, evidenceBefore, { removed = true, expectedHeadSha }) {
   const issue = branch ? inferIssue(branch) : null;
   let branchDeleted = false;
-  if (removed && branch && !branch.startsWith('evidence/issue-')) {
+  let branchReason = null;
+  if (removed && branch?.startsWith('evidence/issue-')) branchReason = 'evidence/issue-* 브랜치는 지우지 않음';
+  else if (removed && branch) {
     const local = gitAdmin(root, 'issue-merge cleanup', () => {
       const reason = cleanupBranchMismatch(root, branch, expectedHeadSha);
       if (reason) return { reason };
-      return { deleted: git(['branch', '-d', '--', branch], { cwd: root }).code === 0 };
+      const deleted = git(['branch', '-d', '--', branch], { cwd: root });
+      return { refused: deleted.code === 0 ? null : (deleted.err || deleted.out).split('\n')[0].replace(/\.$/, '') };
     });
     if (local.reason) return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', reason: local.reason };
-    branchDeleted = local.deleted;
+    // 중단 뒤 --recover 면 브랜치가 이미 없을 수 있다. 결과는 명령 성패가 아니라 지금 브랜치가 있는지로 정한다.
+    branchDeleted = git(['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: root }).code !== 0;
+    if (!branchDeleted) branchReason = `로컬 브랜치를 남김: ${local.refused}. squash·rebase merge 면 내용이 base 에 있는지 확인한 뒤 git branch -D 로 지운다`;
   }
   let remoteBranchDeleted = false;
   let trackingError;
@@ -1579,6 +1588,7 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
   const evidenceAfter = evidenceRefs(root, issue, keptForEvidence);
   return {
     branchDeleted,
+    ...(branchReason ? { reason: branchReason } : {}),
     remoteBranchDeleted,
     remoteBranchReason,
     ...(trackingError ? { trackingError } : {}),

@@ -11,7 +11,7 @@
  * 읽기만 하고 아무것도 바꾸지 않는다.
  */
 import process from 'node:process';
-import { git, inferIssue, run } from './issue-common.mjs';
+import { git, inferIssue, issueWorkFiles, run } from './issue-common.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { readWorktreeList } from './issue-lock.mjs';
 
@@ -61,8 +61,7 @@ function worktreeReasons(wt, headRefOid) {
   const status = git(['status', '--porcelain'], { cwd: wt });
   if (status.code !== 0) return { hold: [...hold, '워크트리 상태를 조회하지 못함'], notes };
   const dirty = status.out.split('\n').filter(Boolean);
-  // issue-end 는 .issue/<N>/ 아래에 pr-body.md 같은 작업 파일을 untracked 로 남긴다. 코드 변경이 아니다.
-  const scratch = dirty.filter((line) => line.startsWith('?? .issue/')).map((line) => line.slice(3));
+  const scratch = issueWorkFiles(dirty);
   if (dirty.length > scratch.length) hold.push('워크트리에 저장 안 된 변경');
   else if (scratch.length) notes.push(`작업 파일만 남음: ${scratch.join(', ')}`);
   return { hold, notes };

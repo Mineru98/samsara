@@ -819,9 +819,20 @@ export function isImageEvidence(file) {
   return IMAGE_EVIDENCE_EXT.has(path.extname(file).toLowerCase());
 }
 
+/** issue-end 가 증거 폴더 바로 아래에 두는 작업 파일. PR 본문 원고라 증거가 아니다. */
+export const EVIDENCE_WORK_FILES = Object.freeze(['pr-body.md']);
+
+/**
+ * `git status --porcelain` 줄 중 `.issue/` 아래 untracked 항목의 경로. issue-* 가 남긴 작업 파일이지 코드 변경이 아니다.
+ * candidates 와 cleanup 이 같은 규칙으로 판정한다.
+ */
+export function issueWorkFiles(lines) {
+  return lines.filter((line) => line.startsWith(`?? ${WORKSPACE_DIR}/`)).map((line) => line.slice(3));
+}
+
 /**
  * 증거 폴더에서 업로드·커밋·미러 대상 파일을 모은다.
- * 로그인 세션 파일이 섞이지 않도록 숨김 항목(.auth.json 등)과 세션 json 은 건너뛴다.
+ * 로그인 세션 파일이 섞이지 않도록 숨김 항목(.auth.json 등)과 세션 json 은 건너뛴다. 작업 파일(EVIDENCE_WORK_FILES)도 뺀다.
  * 재현 스크립트 같은 그 밖의 증거 파일은 그대로 남긴다.
  */
 export function listEvidence(root, key) {
@@ -834,6 +845,7 @@ export function listEvidence(root, key) {
       const full = path.join(p, e.name);
       if (e.isDirectory()) walk(full);
       else if (isSessionJson(full, e.name)) continue;
+      else if (p === base && EVIDENCE_WORK_FILES.includes(e.name)) continue;
       else files.push(path.relative(root, full).split(path.sep).join('/'));
     }
   };
