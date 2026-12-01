@@ -1,53 +1,47 @@
-## 작업 요약 (QA cycle 3 W02)
+## 작업 요약 (QA cycle 4 X04)
 
-설정 폴더 `~/.issue` 의 링크가 꼬인 사용자가 진단 명령으로 원인을 알 수 있게 하는 것이 목표입니다. G02 를 최신 main(fca7ebc)에서 다시 재현했고 고쳤습니다. 이 리포트는 최종 커밋(18756db) 기준입니다. 첫 리포트 뒤 오케스트레이터 지시로 리뷰 지적도 고쳤습니다. 1차 medium 은 사용자 lock 폴더 실패가 저장소 lock 조회까지 막아 살아 있는 작업을 `RECOVERY_REQUIRED` 로 오보한 것이고, 2차 medium 은 lock 파일 하나가 symlink 면 doctor 가 진단 대신 한 줄과 exit 1 로 끝난 것입니다.
+QA cycle 4 가 남긴 X04(H10~H13)를 고쳤습니다. 목표는 lock·Journal 경로가 깨진 환경에서 사용자가 Node 원문이나 스택 대신 원인과 조치를 한 줄로 받고, doctor 가 그 상태를 스스로 진단하는 것입니다.
 
-| 명령 (`~/.issue` 가 자기 자신을 가리키는 HOME) | 전 (fca7ebc) | 후 (18756db) |
-| --- | --- | --- |
-| `issue-start operations` | `✗ ELOOP: too many symbolic links encountered, lstat '<T>/home/.issue/locks'`, exit 1 | `✗ LOCK_UNSAFE_PATH: global-user-settings (<T>/home/.issue/locks)`, exit 1 |
-| `issue-start locks` | 같은 `ELOOP … lstat` 줄, exit 1 | 같은 `LOCK_UNSAFE_PATH` 한 줄, exit 1 |
-| `issue-start doctor --offline` | 같은 `ELOOP … lstat` 줄, exit 1. 진단 없음 | exit 0. `[error] settings`, `[error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)` 와 `✗ SETTINGS_SYMLINK_LOOP`·`✗ LOCK_UNSAFE_PATH` 진단, 각각 `조치:` 줄 |
-| `gh-env.mjs detect`·`gh_env.py detect`·`gh-env.mjs config set` | `✗ SETTINGS_SYMLINK_LOOP: …`, exit 1 | 같음(전후 출력 diff 0줄) |
+원인은 공통 모듈 두 곳이었습니다. `tools/shared/issue-lock.mjs` 가 ELOOP 외의 fs 오류(ENOTDIR·EEXIST·EACCES)를 그대로 던졌고, lock 폴더 권한을 보지 않아 임시 파일 쓰기에서 EACCES 스택이 났습니다. `tools/shared/issue-journal.mjs` 는 상위 경로 링크 루프의 ELOOP 를 그대로 던졌고, doctor 는 Journal 오류를 진단으로 바꾸지 않았습니다. gh-env 스택도 모두 `issue-lock.mjs` 에서 나왔으므로 `gh-env.mjs` 본체는 고치지 않았습니다(#356 과 겹치지 않음).
 
-원인. `tools/shared/issue-lock.mjs` 의 `checkLockDirectory` 는 lock 폴더가 symlink 이거나 다른 사용자 소유면 `LOCK_UNSAFE_PATH` 로 멈췄습니다. 그런데 상위 `~/.issue` 가 순환하면 `lstatSync` 가 `ELOOP` 를 던지고, 이 오류는 그대로 올라갔습니다. lock 을 잡는 `withLocks` 의 `mkdirSync(recursive)` 도 같은 상태에서 원문 `ELOOP` 를 냈습니다(직접 호출로 확인). 두 곳 모두 `LOCK_UNSAFE_PATH` 로 바꿨습니다. doctor 는 Journal 진행 중 판정이 lock 목록을 먼저 읽어서, lock 조회 실패가 진단 전체를 멈췄습니다. 이제 `inspectLocks` 는 `onUnsafe` 를 받으면 lock 폴더가 안전하지 않은 범위(`~/.issue/locks/` 또는 저장소 `samsara/locks/`)만 그 오류로 넘기고 다음 범위를 계속 읽습니다. doctor 는 이 콜백으로 lock 을 먼저 모아, 못 읽은 범위를 `[error]` 진단과 조치로 남기고 나머지 진단을 이어 갑니다. `~/.issue` 만 꼬였을 때도 저장소 lock 은 읽히므로 진행 중인 작업은 `OPERATION_RUNNING` 으로 보입니다. 이 경우를 재현하는 테스트는 8feca00 코드에서 `RECOVERY_REQUIRED` 로 실패하고 지금은 통과합니다.
+재현은 QA 스크립트 사본(`s43-355-loops.sh`, `s43b-doctor-full.sh`, `19-nonwritable-locks.sh`, `c4a.sh`, `g-core.sh` G02 구간)을 코드 경로만 바꿔 같은 절차로 돌렸습니다. HOME 은 매번 임시 폴더입니다. 전은 최신 main `1a5c945`, 후는 작업 브랜치 `a405ddf` 입니다.
 
-lock 파일 자체가 symlink 인 경우도 같은 콜백으로 그 파일만 건너뜁니다. 안전하지 않은 경로 목록은 lock 목록과 함께 `ctx` 에 캐시해서, doctor 는 호출 순서와 무관하게 이 목록을 봅니다. `operations`·`locks`·`overview` 는 이 목록의 첫 오류로 기존처럼 한 줄 exit 1 입니다. 진행 중 판정에 쓰는 lock 은 저장소 범위에만 있어서 "진행 중인 작업도 중단된 것으로 보일 수 있다" 는 저장소 범위 진단에만 붙습니다.
+## 변경 전후
 
-| 저장소 lock 경로 상태, `doctor --offline` | 전 (30fdc22 계열, 80ad15c) | 후 (18756db) |
-| --- | --- | --- |
-| lock 파일 `issue-8.lock` 이 symlink(`issue-7.lock` 은 정상) | `✗ LOCK_UNSAFE_PATH: symlink (…/issue-8.lock)`, exit 1. 진단 없음 | exit 0. `[error] locks: lock 파일 1개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)`, `✗ LOCK_UNSAFE_PATH  symlink 라 읽지 않은 lock 파일: …/issue-8.lock — 진행 중인 작업도…` 와 조치, `issue-7.lock` 의 `LOCK_OWNER_UNKNOWN` 도 표시 |
-| lock 폴더 `samsara/locks` 가 symlink | exit 0. `[error] locks` 와 `검사하지 못한 lock 폴더` 진단(테스트 없음) | 같음. 테스트 추가 |
-| 두 경우의 `locks` | exit 1, `✗ LOCK_UNSAFE_PATH: …` 한 줄 | 같음 |
+| 결함 | 재현 | 전 (main 1a5c945) | 후 (a405ddf) |
+| --- | --- | --- | --- |
+| H10 | s43b `.git/samsara` 자기 루프 → `doctor --offline` | `✗ ELOOP: … lstat '…/.git/samsara/journal'`, exit 1. `--json` `error.code=ELOOP` | exit 0. `[error] journal`·`[error] locks`, `✗ JOURNAL_UNSAFE_PATH`·`✗ LOCK_UNSAFE_PATH … (lock 경로가 링크 루프다)` 와 `조치:`. `--json` 에 `error` 없음, `ok:false`. ELOOP·lstat 0건 |
+| H11 | 19 issue-is-file → `doctor`·`operations`·`locks` | `✗ ENOTDIR: not a directory, lstat '…/.issue/locks'`, exit 1 | doctor exit 0 `[error] locks … (디렉터리가 아닌 파일이다)`. 조회는 `✗ LOCK_UNSAFE_PATH: global-user-settings (…/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다`, exit 1 |
+| H12 | 19 nonwritable-locks·nonwritable-issue·issue-is-file → `gh-env detect`·`status`·`config set` | node:fs 스택 10줄(1.7KB), `EACCES`·`EEXIST` 원문 | `✗ LOCK_UNSAFE_PATH: global-user-settings (<경로>): <사유> — <조치>` 한 줄, exit 1. 스택 0, Node 원문 0 |
+| H12 | 같은 상태 → `doctor --offline` | "조치가 필요한 문제 없음" | `[error] locks … (권한이 없어 lock 을 만들거나 읽을 수 없다)` 와 `조치: 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다` |
+| H13 | s43·c4a B·C·D → `operations`·`locks`·`overview` | `✗ LOCK_UNSAFE_PATH: global-user-settings (<경로>)` 뿐 | `✗ LOCK_UNSAFE_PATH: <범위> (<경로>): <사유> — <조치>`. 사유는 symlink·링크 루프·대상 없는 symlink·다른 사용자 소유·디렉터리 아님·권한 없음·lock 파일 symlink·lock 파일 읽기 불가. `--json` `suggestedAction` 도 채운다 |
+| ④ | G02 `~/.issue` 자기 루프 → `operations`·`doctor`·`locks`·`gh-env status` | gh-env `✗ SETTINGS_SYMLINK_LOOP` 한 줄 | 그대로(gh-env 줄 동일). 조회 줄만 사유와 조치가 붙었다 |
 
-`operations`·`locks` 의 exit 1 은 그대로 뒀습니다. `references/observe.md` 는 안전하지 않은 lock 경로를 조회 실패(exit 1)로 정해 두었고, symlink 된 lock 폴더도 이미 같은 한 줄로 끝납니다. doctor 의 진단 줄은 doctor 의 기존 형식(`✗ <CODE>  <내용>` 과 `조치:`)을 따릅니다.
+스크립트별 집계(ELOOP·lstat / ENOTDIR·EEXIST·EACCES / 스택줄): `s43-355-loops` 1/0/0 → 0/0/0, `s43b-doctor-full` 3/0/0 → 0/0/0, `19-nonwritable-locks` 3/3/9 → 0/0/0. `c4a` 의 ELOOP 1건은 F 절 `base --default` 의 설정 읽기 안내 `(ELOOP)` 괄호 표기로, 전후가 같고 규칙이 허용하는 형태입니다.
 
-원본 출력.
-
-- before: [qa3-loop.out](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/before/qa3-loop.out)
-- before(lock symlink): [qa3-lock-symlink.out](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/before/qa3-lock-symlink.out)
-- after: [qa3-loop.out](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/qa3-loop.out) · [qa3-doctor-full.out](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/qa3-doctor-full.out) · [qa3-lock-symlink.out](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/qa3-lock-symlink.out)
-- 재현 도구: [loop.sh](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/tools/qa3/loop.sh). `sh loop.sh <체크아웃 경로>` 로 실행합니다. HOME 은 `mktemp -d` 아래 임시 폴더만 쓰고, 세 명령과 `queue`, gh-env 세 경로를 돌립니다. QA 증거 폴더에 재현 스크립트가 없어 `qa-func-merge.md` §7 문제 1 의 재현 절차대로 만들었습니다. [lock-symlink.sh](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/tools/qa3/lock-symlink.sh) 는 임시 HOME·저장소에서 저장소 lock 파일 symlink 와 lock 폴더 symlink 두 경우의 `doctor --offline`·`locks` 를 돌립니다.
+원본 출력: [before-qa4/](https://github.com/Mineru98/samsara/tree/main/.issue/355/evidence/before-qa4) · [after-qa4/](https://github.com/Mineru98/samsara/tree/main/.issue/355/evidence/after-qa4). doctor·gh-env 본문 전후: [before x04-doctor.out](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/before-qa4/x04-doctor.out) · [after x04-doctor.out](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after-qa4/x04-doctor.out). 재현 도구: [tools-qa4/](https://github.com/Mineru98/samsara/tree/main/.issue/355/evidence/tools-qa4) (`run.sh <label> <checkout>`).
 
 ## 변경 파일
 
-- `tools/shared/issue-lock.mjs`. lock 폴더 검사와 생성에서 `ELOOP` 를 `LOCK_UNSAFE_PATH` 로 바꿉니다. `inspectLocks` 에 안전하지 않은 lock 폴더(그 범위)나 symlink lock 파일(그 파일)을 건너뛰는 `onUnsafe(error, scope)` 를 더했습니다(주지 않으면 기존대로 멈춥니다). 스킬 사본 7개와 capability bundle 3개는 빌드로 다시 만들었습니다.
-- `skills/issue-start/scripts/issue-observe.mjs`. lock 수집(`collectLocks`·`safeLocks`)과 doctor 의 lock 진단, `operations`·`locks`·`overview` 의 lock 확인 한 줄씩만 바꿨습니다(#382 와 겹치지 않게).
-- `tools/shared/issue-lock.test.mjs`. 루프 HOME 에서 `withLocks`·`inspectLocks` 가 `LOCK_UNSAFE_PATH` 와 해당 경로를 내는지 확인합니다.
-- `skills/issue-start/scripts/issue-observe.test.mjs`. `~/.issue` 만 루프이고 저장소 이슈 lock 을 살아 있는 프로세스가 쥔 상태에서 doctor 가 `OPERATION_RUNNING`·`LOCK_HELD` 를 내고 `RECOVERY_REQUIRED` 가 없으며 `LOCK_UNSAFE_PATH` 는 사용자 범위 하나뿐인지 확인합니다. 저장소 lock 파일 symlink·lock 폴더 symlink 에서 doctor 가 exit 0 으로 그 경로만 진단하고(저장소 범위 문구 포함) 다른 lock 과 checks 10개를 모두 내며 `locks` 는 exit 1 인지 확인합니다. 루프 HOME 에서 `operations`·`locks` 의 stderr 가 정확히 한 줄인지, doctor 가 exit 0 과 `[error] locks`, `✗ LOCK_UNSAFE_PATH` 와 `조치:`, `✗ SETTINGS_SYMLINK_LOOP` 를 내고 ELOOP·lstat 이 없는지 확인합니다.
-- `skills/issue-start/references/observe.md`, `docs/architecture/0.4.0/19-error-code-map.md`. doctor 의 `LOCK_UNSAFE_PATH` 진단을 적었습니다.
-- `README.md`. 플랫폼 표 저장소 검사 행을 06ea147 의 코드 트리 실측으로 다시 만들었습니다.
+- `tools/shared/issue-lock.mjs`. `LOCK_UNSAFE_PATH` 가 사유와 조치를 메시지와 `why`·`suggestedAction` 에 싣습니다. fs 오류를 사유로 바꾸는 `lockPathError`, lock 을 잡을 때 rwx 를 보는 `assertUsable`(사용자 범위는 `~/.issue` 와 `locks/`), `inspectLocks({ checkWritable })` 를 더했습니다.
+- `tools/shared/issue-journal.mjs`. 상위 경로 링크 루프를 symlink 로 보고, Journal 폴더 권한 오류를 `JOURNAL_PERMISSION_DENIED` 로 냅니다. `JOURNAL_UNSAFE_PATH`·`JOURNAL_PERMISSION_DENIED` 메시지가 조치를 담습니다.
+- `tools/shared/issue-settings.mjs`. 메시지가 조치를 담게 된 코드의 `NEXT_STEP` 항목을 지웠고, 설정 경로 symlink 확인의 권한 오류를 `SETTINGS_UNREADABLE` 로 냅니다.
+- `skills/issue-start/scripts/issue-observe.mjs`. doctor 가 Journal 경로·권한 오류와 lock 폴더 권한을 `[error]` 진단으로 냅니다. 조회 오류 `--json` 의 `suggestedAction` 을 채웁니다.
+- `hooks/check-cli.mjs`. 권한·디렉터리 아님·대상 없는 symlink 사유는 예전처럼 "쓸 수 없어 기록하지 않았다" 경고로 처리하고, 남은 임시 파일을 찾다 폴더를 못 읽어도 멈추지 않습니다.
+- `skills/issue-merge/scripts/issue-merge-guard.mjs`. `LOCK_UNSAFE_PATH` hold 안내 문구를 새 사유에 맞췄습니다.
+- 문서 `docs/architecture/0.4.0/19-error-code-map.md`, `skills/issue-start/references/observe.md`. 공유 모듈 사본·계약 번들은 빌드로 재생성했고 README 플랫폼 표를 다시 측정했습니다.
+- 테스트. lock·observe·gh-env·settings 에 회귀 테스트를 더하고 바뀐 문구의 기대값을 고쳤습니다. `gh-env.test.mjs` 는 테스트 1건 추가와 기존 기대 문구 1줄만 바뀌었습니다.
 
 ## 검증
 
-- 새 테스트 두 개는 fca7ebc 코드에서 `ELOOP` 로 실패하고, 수정 뒤 통과합니다.
-- 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 `~/.cache` 아래). 1077건 중 1065 통과, 실패 0, skip 12. 8a940d9 표 재생성 첫 실행에서 `scripts/external-calls.test.mjs` 의 `inventory 는 인증 뒤 워크트리별 PR·이슈 조회 실패…` 1건이 실패했습니다. 단독 3회와 재측정 전체 실행은 통과했고, 이 경로는 바뀐 `inspectLocks` 를 쓰지 않아 부하에 따른 흔들림으로 봅니다(추정). 실패 행은 커밋하지 않고 재측정 결과로 바꿨습니다.
-- `sh scripts/check-shared.sh` 19개 원본·71개 사본 일치. `node scripts/build-phase-capability-bundle.mjs --check` 사본 3개 일치. `node scripts/platform-table.mjs --check` 통과.
-- 새 lock symlink 테스트는 30fdc22 계열 코드에서 doctor exit 1 로 실패하고 지금은 통과합니다.
-- 코드 리뷰 3회. 1차 medium 1(범위별 조회로 고침). 2차 medium 1·low 2(lock 파일 symlink, 캐시 순서 의존, 저장소 lock 폴더 테스트 공백을 고침). 3차 critical 0 · high 0 · medium 0 · low 2.
+- 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1095건 pass 1083 / fail 0 / skip 12. `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check`, `node scripts/platform-table.mjs --check` 통과. [after-qa4/tests.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after-qa4/tests.txt)
+- 코드 리뷰(issue-review, 별도 서브에이전트) 4회. 1회차 high 1·medium 2, 2회차 high 2·medium 2, 3회차 medium 3 을 모두 고쳤습니다. 4회차는 critical 0 / high 0 / medium 0 / low 1 입니다. 회차별 결과는 `evidence/review-qa4-round1~4.json`.
+- 판단 하나를 적습니다. 기존 D39 기준 "journal dangling symlink 는 observe.md 대로 exit 1" 과 X04 ① "doctor exit 0, `[error]`" 가 doctor 에서 겹칩니다. `operations` 는 exit 1 을 유지했고, doctor 는 다른 손상 진단과 같이 exit 0 과 `[error] journal` 로 맞췄습니다. observe.md 진단 표가 이미 `JOURNAL_UNSAFE_PATH` 를 doctor finding 으로 적고 있었고, exit 표에 doctor 예외를 적었습니다.
+- 독립 QA(fe-qa) 재검증은 오케스트레이터의 QA cycle 5 에서 확인합니다.
 
 ## 남은 이슈
 
-- 3차 리뷰 low. `~/.issue` 가 루프이면서 저장소 lock 폴더가 다른 이유(예: 권한 `EACCES`)로 실패하는 복합 경우에는 `operations`·`locks`·`overview` 가 이전의 `LOCK_UNSAFE_PATH` 대신 Node 원문 오류를 먼저 냅니다. 원인이 하나일 때는 이전과 같습니다.
-- 3차 리뷰 low. 사용자 범위 진단에 저장소 범위 문구가 붙지 않는지, 루프 HOME 에서 `overview` 의 `safeLocks` 경로를 직접 단언하는 테스트는 없습니다.
-- 기존 워크트리 `samsara-issue-355`·`samsara-issue-355-qa2` 의 저장 안 된 `pr-body.md` 는 그대로 두었습니다.
-- fe-qa cycle 4 재검증은 오케스트레이터가 확인합니다.
+- Journal 기록 파일 하나가 symlink 거나 읽기 불가일 때 `transition`·`checkpoint` 의 한 줄 오류가 폴더 단위 조치(폴더 되돌리기, `chmod u+rwx`)를 안내합니다. 오류 코드로만 조치를 고르기 때문입니다. 조회 명령과 doctor 는 영향이 없습니다. (리뷰 4회차 low)
+- Journal 에 쓰는 경로(`beginOperation`)는 Journal·`samsara` 폴더 쓰기 불가에서 아직 EACCES 를 코드로 바꾸지 않습니다. 이번 변경 전부터 있던 동작입니다. (리뷰 3회차 low)
+- `issue-merge-guard` hold 의 `detail` 은 이제 오류 메시지에 조치가 들어 있어 `hint` 와 조치가 두 번 보일 수 있습니다. lock 오류와 같은 모양입니다.
+- doctor 의 `검사하지 못한 lock 폴더` 라벨은 권한 문제(폴더는 읽히지만 쓸 수 없음)에도 같이 쓰입니다. 괄호 안 사유가 실제 원인을 말합니다.

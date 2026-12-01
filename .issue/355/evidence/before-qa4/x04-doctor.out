@@ -1,0 +1,37 @@
+sha=1a5c945
+######## nonwritable-locks
+$ doctor --offline
+결과: 조치가 필요한 문제 없음
+rc=0
+$ gh-env status
+node:fs:621
+  return binding.open(
+                 ^
+rc=1
+######## nonwritable-issue
+$ doctor --offline
+결과: 조치가 필요한 문제 없음
+rc=0
+$ gh-env status
+node:fs:1410
+  const result = binding.mkdir(
+                         ^
+rc=1
+######## nonwritable-issue-with-locks
+$ doctor --offline
+결과: 조치가 필요한 문제 없음
+rc=0
+$ gh-env status
+node:fs:621
+  return binding.open(
+                 ^
+rc=1
+######## issue-is-file
+$ doctor --offline
+✗ ENOTDIR: not a directory, lstat '$W/home-issue-is-file/.issue/locks'
+rc=1
+$ gh-env status
+node:fs:1410
+  const result = binding.mkdir(
+                         ^
+rc=1
