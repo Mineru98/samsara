@@ -336,6 +336,7 @@ export function planWorktree(number, root, opts) {
   checkBranchName(root, number, branch);
   const remote = detectRemote(root);
   const base = detectBase(root, remote, opts.base, { persist });
+  if (branch === base) fail(`기준 브랜치 ${base} 를 작업 브랜치로 쓰지 않는다.\n  --branch 를 <prefix>/${number}-<slug> 로 고친다.`);
   const layout = getWorktreeLayout({ root, override: opts.layout, persist });
   const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
   return { remote, base, branch, layout, worktreePath };
@@ -399,7 +400,6 @@ function repositoryRelative(root, target) {
 
 function cmdWorktree(number, root, opts) {
   const persist = !opts.dryRun;
-  checkPredecessors(root, number, opts);
   const { remote, base, branch, layout, worktreePath: wtPath } = planWorktree(number, root, opts);
 
   if (opts.path) {
@@ -419,6 +419,9 @@ function cmdWorktree(number, root, opts) {
   const plan = provider.planCreate({
     repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath,
   });
+  // 이미 착수한 이슈에 다시 들어가는 경우(기존 워크트리 재사용, 중단된 생성의 복구·정리)는 선행을 다시 막지 않는다.
+  const reentry = plan.creationMode === 'existing-worktree' || opts.recover || opts.dismiss?.length > 0;
+  if (!reentry) checkPredecessors(root, number, opts);
   // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
   // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.

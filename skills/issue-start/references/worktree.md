@@ -159,10 +159,10 @@ node <skill>/scripts/issue-start.mjs worktree {issue_number} --slug <영문-slug
 ```
 
 - `--prefix` 로 라벨 추론을 덮어쓴다.
-- `--branch` 로 이름 전체를 직접 지정한다. 다른 이슈 번호가 든 이름(`worktree 13 --branch fix/12-x`)과 `git check-ref-format --branch` 를 통과하지 못하는 이름(공백, `..`, `.lock`, `-x`)은 dry-run 과 실제 실행 모두 exit 1 로 거부한다.
+- `--branch` 로 이름 전체를 직접 지정한다. 다른 이슈 번호가 든 이름(`worktree 13 --branch fix/12-x`)과 `git check-ref-format --branch` 를 통과하지 못하는 이름(공백, `..`, `.lock`, `-x`)은 dry-run 과 실제 실행 모두 exit 1 로 거부한다. 기준 브랜치(`--branch main`)도 같은 이유로 거부한다.
 - `--base <branch>` 로 이번 실행의 분기 기준을 정한다. 기본은 위의 `detectBase` 순서.
 - `--allow-missing-paths` 로 영향 경로 검사를 건너뛴다.
-- 본문 `## 선행 이슈` 가 아직 끝나지 않았으면 `fetch` 와 마찬가지로 `worktree` 도 exit 2 로 멈춘다. 병행 착수가 맞으면 두 명령에 `--allow-pending-predecessors` 를 붙인다. `issue.json` 이 없으면 트래커에서 본문을 읽고, 본문이나 선행 이슈를 조회하지 못하면 통과로 보지 않고 "선행을 확인하지 못했다" 로 exit 2 다.
+- 본문 `## 선행 이슈` 가 아직 끝나지 않았으면 `fetch` 와 마찬가지로 `worktree` 도 exit 2 로 멈춘다. 병행 착수가 맞으면 두 명령에 `--allow-pending-predecessors` 를 붙인다. `issue.json` 이 없으면 트래커에서 본문을 읽고, 본문이나 선행 이슈를 조회하지 못하면 통과로 보지 않고 "선행을 확인하지 못했다" 로 exit 2 다. 기존 워크트리 재사용, `--recover`, `--dismiss` 는 이미 착수한 이슈에 다시 들어가는 것이라 선행을 확인하지 않는다.
 - `--layout` 으로 이번 실행만 배치를 강제한다(설정은 바뀌지 않는다).
 - `--path` 로 경로를 직접 지정한다. 설정과 다르면 경고가 뜨지만 진행한다.
 

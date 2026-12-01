@@ -150,8 +150,6 @@ test('T11 원격 브랜치만 있으면 추적 브랜치를 만들어 체크아�
 test('#350 다른 이슈 번호가 든 --branch 는 그 이슈의 워크트리를 돌려주지 않고 dry-run 과 실제 실행 모두 거부한다', (t) => {
   const f = fixture(t);
   assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 0);
-  mkdirSync(path.join(f.repo, '.issue/8'), { recursive: true });
-  writeFileSync(path.join(f.repo, '.issue/8/issue.json'), JSON.stringify({ number: 8, labels: [{ name: 'bug' }], body: '' }));
   const before = f.worktreeCount();
   for (const extra of [['--dry-run'], []]) {
     const r = f.run('worktree', '8', '--branch', BRANCH, '--no-status', ...extra);
@@ -213,6 +211,17 @@ test('#350 영문·숫자가 없는 slug 는 issue-<n> 으로 대신해 브랜�
   assert.equal(keys(r.out).WORKTREE_DISPLAY, '.issue/worktrees/7');
 });
 
+test('#350 기준 브랜치를 --branch 로 주면 주 체크아웃을 돌려주지 않고 dry-run 과 실제 실행 모두 거부한다', (t) => {
+  const f = fixture(t);
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '7', '--branch', 'main', '--no-status', ...extra);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.err, /기준 브랜치 main 를 작업 브랜치로 쓰지 않는다/);
+    assert.doesNotMatch(r.out, /WORKTREE_PATH=/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+});
+
 /** issue view 에 대해 이슈 번호별로 응답하는 가짜 gh. 표에 없는 번호는 조회 실패(exit 1)다. */
 function fakeGh(t, issues) {
   const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-fake-gh-'));
@@ -238,6 +247,32 @@ test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행�
   assert.equal(f.worktreeCount(), 1);
   assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
   assert.equal(f.worktreeCount(), 2);
+});
+
+test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 재사용·--recover·--dismiss)는 선행을 다시 막지 않는다', (t) => {
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const f = fixture(t, { env: fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } }) });
+  writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({
+    number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
+  }));
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 2);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
+
+  const reuse = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(reuse.code, 0, reuse.err);
+  assert.match(reuse.out, /✓ 이미 워크트리가 있다/);
+
+  const g = fixture(t, { env: fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } }) });
+  writeFileSync(path.join(g.repo, '.issue/7/issue.json'), JSON.stringify({
+    number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
+  }));
+  const recover = g.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run', '--recover');
+  assert.equal(recover.code, 0, recover.err);
+  assert.doesNotMatch(recover.err, /선행/);
+  const dismiss = g.run('worktree', '7', '--slug', 'demo', '--no-status', '--dismiss', 'op-unknown');
+  assert.equal(dismiss.code, 1, dismiss.out);
+  assert.match(dismiss.err, /끝나지 않은 워크트리 생성 기록이 아니다/);
+  assert.equal(g.worktreeCount(), 1);
 });
 
 test('#350 issue.json 이 없어도 트래커 본문에 선행이 없으면 만들고, 선행 이슈를 조회하지 못하면 멈춘다', (t) => {
