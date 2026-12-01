@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -48,6 +48,15 @@ test('테스트 파일이 늘었는데 README 가 그대로면 exit 1 이다', (
   assert.equal(res.status, 1);
   assert.match(res.stdout, /테스트 파일 수가 다르다: README 2, HEAD 3/);
   assert.match(res.stdout, /차이가 README\.md·\.issue\/ 밖에 있다/);
+});
+
+test('측정 결과가 실패로 적혀 있으면 exit 1 이다', (t) => {
+  const r = repo(t);
+  r.readme(2, r.git('rev-parse', '--short=7', 'HEAD'));
+  writeFileSync(path.join(r.root, 'README.md'), readFileSync(path.join(r.root, 'README.md'), 'utf8').replace('| 확인 |', '| 실패 |'));
+  const res = r.check();
+  assert.equal(res.status, 1);
+  assert.match(res.stdout, /측정 결과가 확인이 아니다/);
 });
 
 test('없는 기준 커밋은 exit 1 이다', (t) => {

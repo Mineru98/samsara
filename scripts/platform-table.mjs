@@ -27,6 +27,7 @@ function measure(root) {
     const env = { ...process.env, TMPDIR: tmp };
     const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 28 });
     const total = (name) => Number(run.stdout.match(new RegExp(`^# ${name} (\\d+)$`, 'm'))?.[1] ?? NaN);
+    for (const [line] of run.stdout.matchAll(/^\s*not ok \d+ - .*$/gm)) console.error(line.trim());
     const skipReasons = new Map();
     for (const [, reason] of run.stdout.matchAll(/^\s*ok \d+ - .* # SKIP (.*)$/gm)) {
       const key = reason.replace(/^not-run: /, '').split('. ')[0];
@@ -58,6 +59,7 @@ function check(root, readme) {
   const sha = row.match(/기준 커밋 `([0-9a-f]{7,40})`/)?.[1];
   const files = Number(row.match(/`\*\.test\.mjs` (\d+)개 파일/)?.[1]);
   const problems = [];
+  if (!/ · 저장소 검사 \| 확인 \|/.test(row)) problems.push('측정 결과가 확인이 아니다');
   const head = testFiles(root).length;
   if (files !== head) problems.push(`테스트 파일 수가 다르다: README ${files}, HEAD ${head}`);
   if (!sha) problems.push('기준 커밋이 없다');
