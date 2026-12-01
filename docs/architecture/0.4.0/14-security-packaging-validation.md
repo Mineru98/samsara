@@ -31,7 +31,7 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 | security-tests | T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70 | pass | 아래 9개 파일을 설치본 사본에서 돌린다. 228 통과, 0 실패, 6 skip. skip 6건은 실제 `wt` 가 있어야 도는 Worktrunk 테스트이고 이 기계에는 `wt` 가 없다(`SAMSARA_TEST_WT=<wt 경로>` 로 실행) |
 | marketplace-install | T40 | not-run | 실제 `plugin install` 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 같은 파일 구성의 사본으로 대신했다 |
 | other-platforms | T40 | not-run | linux 에서만 돌았다. macOS·Windows CI 가 없다(R-17) |
-| cache-copy-policy | T49 | not-run | 승인된 setup·cache 복사(#211)가 아직 없다 |
+| cache-copy-policy | T49 | pass | 격리 `HOME` 의 임시 사용자 저장소에서 설치본의 `issue-start.mjs environment` 로 `node_modules` 를 승인하고 이슈 워크트리에 실제로 복사한다(#211, 문서 [15](15-environment-trust-boundary.md) 5절). 승인한 cache 안 여러 깊이에 심은 `.issue`·`.env`·`.env.*`·`.npmrc`·`.git-credentials`·`*.pem`·`id_ed25519`·`credentials.json`·`.ssh` 10개와 주 체크아웃의 `.issue/` 가 워크트리에 없고, `.issue`·`.env`·`id_rsa` 같은 금지 경로 승인 6건이 거부되는지 본다. 판정은 설치본의 금지 규칙이 아니라 검사 쪽 고정 목록으로 한다. 설치본의 금지 규칙에서 `.issue` 나 `.env.*` 를 뺀 사본에서는 fail 이다(`verify-distribution.test.mjs`) |
 
 보안 테스트 묶음과 각 파일이 지키는 항목은 다음과 같다.
 
@@ -82,4 +82,4 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 
 - 가림은 알려진 토큰 형식과 이름이 민감한 환경변수의 값에만 적용된다. 형식이 알려지지 않은 비밀값이 다른 이름의 환경변수에 있으면 가리지 못한다.
 - lock 디렉터리의 소유자 검사는 Journal 과 같은 규칙이라 `core.sharedRepository` 로 여러 사용자가 쓰는 저장소나 sudo 실행에서는 lock 을 잡지 못한다. 사본을 풀 때 쓰는 `tar` 는 macOS·Windows 에서 돌려 보지 않았다(T40).
-- T40(실제 설치·다른 플랫폼), T49(#211 cache 복사), T66(checkpoint ref 외부 전송)은 이 검사에서 확인하지 않았다. T15·T62 의 실제 `wt` 사례는 `wt` 가 있는 환경에서 다시 돌려야 한다.
+- T40(실제 설치·다른 플랫폼), T66(checkpoint ref 외부 전송)은 이 검사에서 확인하지 않았다. T15·T62 의 실제 `wt` 사례는 `wt` 가 있는 환경에서 다시 돌려야 한다.
