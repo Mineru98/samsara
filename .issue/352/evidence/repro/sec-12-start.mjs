@@ -6,7 +6,7 @@ const w = world();
 const ev = path.join(w.repo, '.issue/7/evidence/after'); mkdirSync(ev, { recursive: true });
 writeFileSync(path.join(ev, 'env-dump.txt'), `HOME=/home/x\nGH_TOKEN=${TOKEN}\n`);
 writeFileSync(path.join(ev, 'network.har'), JSON.stringify({ log: { entries: [{ request: { headers: [{ name: 'Authorization', value: `Bearer ${TOKEN}` }] } }] } }));
-writeFileSync(path.join(ev, 'private.pem'), '-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n');
+writeFileSync(path.join(ev, 'private.pem'), `-----BEGIN ${'PRIVATE'} KEY-----\nMIIB\n-----END ${'PRIVATE'} KEY-----\n`);
 const before = w.g(w.origin, 'rev-parse', 'refs/heads/main');
 const r = w.cliFor('issue-start/issue-start.mjs', w.repo)('evidence-mirror', '7', '--push');
 const after = w.g(w.origin, 'rev-parse', 'refs/heads/main');

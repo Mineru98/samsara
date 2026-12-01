@@ -32,6 +32,7 @@
 - `TMPDIR=~/.cache/... node --test $(git ls-files '*.test.mjs')`: tests 911, pass 900, fail 0, skipped 11.
 - `sh scripts/check-shared.sh`: 17 sources, 64 copies match. `node scripts/build-phase-capability-bundle.mjs --check`: closure 92/92, 3 copies match.
 - 코드 리뷰(issue-review, 별도 서브에이전트): 20개 파일, critical 0 / high 0 / medium 0 / low 5.
+- 이 리포트 증거를 새 코드로 미러할 때 실제로 보류가 한 번 걸렸다. 재현 스크립트 `repro/sec-12-start.mjs` 에 가짜 PEM 머리줄이 문자 그대로 있어서 exit 3 `SUSPECTED_SECRET`(`private-key`, line 9)로 push 하지 않았다. 머리줄을 이어 붙여 만들도록 고친 뒤 같은 결과(PASS S2)를 확인하고 다시 미러했다.
 - 착수 게이트는 선행 #349 가 PR #361 로 merge 대기라 멈췄고, 지시대로 병행 착수(인라인 수집)했다. #361 은 `evidenceKey` 만 바꿔 이 변경과 함수가 겹치지 않는다. 두 PR 모두 capability bundle 해시를 바꾸므로 나중에 merge 되는 쪽이 번들을 다시 생성해야 한다.
 
 ## 남은 이슈
