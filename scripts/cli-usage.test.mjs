@@ -87,6 +87,11 @@ test('상태 인자가 없거나 틀리면 undefined 대신 가능한 값을 알
     assert.match(missing.stderr, /상태가 필요하다 \(가능: open\|plan\|in-process\|review\|close\)/, skill);
     assert.doesNotMatch(missing.stderr + missing.stdout, /undefined/, skill);
   }
+  for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {
+    const bad = run('node', [`skills/${skill}/scripts/${skill}.mjs`, 'status', 'abc', 'open']);
+    assert.equal(bad.status, 2, skill);
+    assert.match(bad.stderr, /이슈 번호가 아니다: abc/, skill);
+  }
   const wrong = run('node', ['skills/issue-merge/scripts/issue-merge.mjs', 'status', '7', 'bogus']);
   assert.match(wrong.stderr, /모르는 상태: bogus \(가능: /);
 });
@@ -212,4 +217,25 @@ test('저장소 밖 platform-table 과 없는 wt 를 받은 probe-worktrunk 는 
   assert.equal(probe.status, 1, probe.stderr);
   assert.equal(probe.stderr, `✗ wt 실행 파일이 없다: ${path.join(tmp, 'nope', 'wt')}\n`);
   assert.deepEqual(readdirSync(tmp), [], 'TMPDIR 에 남긴 것이 없다');
+});
+
+test('phase 요청 오류는 코드는 영어 그대로, 원인은 받은 값을 담은 한국어로 낸다', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-phase-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const checkpoint = { attempt: 1, id: 'cp1' };
+  const cases = [
+    ['issue-merge', { apiVersion: 'issue-phase/v1', checkpoint, contractId: 'bogus-contract', data: {}, phaseId: 'issue-merge.inventory' }, /지원하지 않는 contractId 다: bogus-contract/],
+    ['issue-merge', { apiVersion: 'issue-phase/v1', checkpoint, contractId: 'issue-merge-phase-api-v1', data: { bogusField: 1 }, phaseId: 'issue-merge.inventory' }, /모르는 data 속성이다: bogusField/],
+    ['issue-start', { apiVersion: 'issue-phase/v1', checkpoint, contractId: 'bogus-contract', input: {}, phaseId: 'issue-start.fetch' }, /의 키는 정확히 .* 여야 한다/],
+    ['issue-end', { apiVersion: 'issue-phase/v1', contractId: 'issue-end-phase-api-v1' }, /request 의 키는 정확히 apiVersion, checkpoint, contractId, input, phaseId 여야 한다/],
+  ];
+  for (const [i, [skill, body, reason]] of cases.entries()) {
+    const file = path.join(dir, `${i}.json`);
+    writeFileSync(file, JSON.stringify(body));
+    const r = spawnSync('node', [`skills/${skill}/scripts/${skill}.mjs`, 'phase', '--request', file], { cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: dir } });
+    assert.equal(r.status, 2, `${skill} ${i}: ${r.stderr}`);
+    assert.match(r.stderr, /^✗ [A-Z_]+: /, `${skill} ${i}`);
+    assert.match(r.stderr, reason, `${skill} ${i}`);
+    assert.doesNotMatch(r.stderr, /\b(Unsupported|Unknown|must|exactly)\b/, `${skill} ${i}`);
+  }
 });

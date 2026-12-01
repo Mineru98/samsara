@@ -169,6 +169,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | 완료 | stdout | `✓ <내용>` | 0 |
 | 기계가 읽는 값 | stdout | `KEY=VALUE` 줄 또는 JSON. 접두어를 붙이지 않는다 | 명령별 계약 |
 
+- 예외: herdr-orch `*.sh` 7개(`end-tab`·`handle`·`merge-launch`·`start-finish`·`start-tab`·`watch`·`watch-tab`)와 issue-watch `watchdog.sh` 의 `--help`·`-h` 는 인자 없음과 같이 stderr 에 사용법을 내고 exit 2 다. #356 완료 기준 3 이 이 동작을 정했다. 사용법 머리말 `사용법:` 과 herdr 호출 0회는 그대로 따른다.
 - 사용법 머리말은 `사용법:` 이다. `Usage:` 와 `ERROR:` 접두어는 쓰지 않는다.
 - 원인 문장에는 받은 값을 그대로 보여 준다. 값이 없으면 `undefined` 가 아니라 무엇이 필요한지와 가능한 값을 쓴다(예: `상태가 필요하다 (가능: open|plan|in-process|review|close)`).
 - 예외: 설정 파일(`~/.issue/settings.json`, 저장소 `.issue/settings.json`) 검증 메시지는 받은 값을 보이지 않는다. 잘못된 타입의 값 안에 credential 이 섞일 수 있어 키 경로와 기대 타입만 쓴다(`worktree: 객체여야 한다`). 허용값 목록이 있는 문자열 필드는 오타를 찾도록 값을 보인다(`"jria" 는 허용되지 않는다`)(#355).

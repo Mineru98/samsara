@@ -761,7 +761,7 @@ export function checkTrackerAuth(tracker) {
 /** 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다. */
 export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet = false } = {}) {
   const parsed = parseIssueNumber(raw);
-  if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: `이슈 번호가 아닙니다: ${raw ?? '(없음)'}` };
+  if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: raw === undefined || raw === null || raw === '' ? '이슈 번호가 필요하다' : `이슈 번호가 아니다: ${raw}` };
   const target = resolveStatus(status);
   if (!target) {
     const allowed = Object.keys(STATUS_LABELS).map((label) => label.slice('status:'.length)).join('|');

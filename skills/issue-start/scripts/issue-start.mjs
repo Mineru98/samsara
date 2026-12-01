@@ -1257,11 +1257,10 @@ function main() {
   if (!MODES.has(mode)) usage(2, `알 수 없는 명령: ${mode}`);
 
   if (mode === 'status') {
-    const number = parseIssueNumber(argv[1]);
     const status = argv[2];
     const repoIndex = argv.indexOf('--repo');
     const repo = repoIndex === -1 ? undefined : argv[repoIndex + 1];
-    const result = setTrackerStatus(createTracker(repoRoot(), { repo }), number, status);
+    const result = setTrackerStatus(createTracker(repoRoot(), { repo }), argv[1], status);
     if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
     if (!result.ok) console.log('STATUS_FAILED=1');
     return;

@@ -1663,8 +1663,14 @@ if (!COMMANDS.includes(sub)) {
 
 const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover']);
 
-// 되돌리기 어려운 서브커맨드는 받는 옵션만 허용한다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
+// 서브커맨드는 받는 옵션만 허용한다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
 const ALLOWED_OPTIONS = {
+  inventory: ['base'],
+  'base-tree': ['base', 'remove'],
+  'plan-dir': [],
+  preflight: ['branch', 'onto', 'base'],
+  unblocked: ['issue'],
+  deps: ['facts'],
   approve: ['operation', 'batch-file', 'worktree', 'branch', 'critic'],
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status', 'integration'],
@@ -1676,13 +1682,14 @@ const ALLOWED_OPTIONS = {
 if (ALLOWED_OPTIONS[sub]) {
   const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
   if (unknown.length) {
-    console.error(`✗ ${sub} 가 받지 않는 옵션입니다: ${unknown.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
-    process.exit(1);
+    const accepted = ALLOWED_OPTIONS[sub].map((k) => `--${k}`).join(' ') || '없음';
+    console.error(`✗ ${sub} 가 받지 않는 옵션이다: ${unknown.map((k) => `--${k}`).join(', ')} (받는 옵션: ${accepted})\n\n${USAGE}`);
+    process.exit(2);
   }
   const empty = Object.keys(args).filter((k) => args[k] === undefined);
   if (empty.length) {
-    console.error(`✗ ${sub} 옵션에 값이 없습니다: ${empty.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
-    process.exit(1);
+    console.error(`✗ ${sub} 옵션에 값이 필요하다: ${empty.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
+    process.exit(2);
   }
 }
 

@@ -432,12 +432,12 @@ function requireExactKeys(value, keys, label) {
 }
 
 function requireBoolean(value, label) {
-  if (typeof value !== 'boolean') throw new Error(`${label} must be boolean`);
+  if (typeof value !== 'boolean') throw new Error(`${label} 는 true 나 false 여야 한다`);
 }
 
 function requireString(value, label, pattern) {
   if (typeof value !== 'string' || value.length === 0 || (pattern && !pattern.test(value))) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} 가 잘못됐다`);
   }
 }
 
@@ -454,16 +454,16 @@ function parsePhaseRequest(file) {
     ['apiVersion', 'contractId', 'phaseId', 'checkpoint', 'input'],
     'request',
   );
-  if (request.apiVersion !== PHASE_API_VERSION) throw new Error('unsupported apiVersion');
-  if (request.contractId !== ISSUE_END_PHASE_CONTRACT_ID) throw new Error('unsupported contractId');
-  if (!ISSUE_END_PHASE_IDS.has(request.phaseId)) throw new Error('unknown issue-end phaseId');
+  if (request.apiVersion !== PHASE_API_VERSION) throw new Error(`지원하지 않는 apiVersion 이다: ${request.apiVersion}`);
+  if (request.contractId !== ISSUE_END_PHASE_CONTRACT_ID) throw new Error(`지원하지 않는 contractId 다: ${request.contractId}`);
+  if (!ISSUE_END_PHASE_IDS.has(request.phaseId)) throw new Error(`모르는 issue-end phaseId 다: ${request.phaseId}`);
   requireExactKeys(request.checkpoint, ['id', 'owner', 'attempt'], 'checkpoint');
   requireString(request.checkpoint.id, 'checkpoint.id');
-  if (request.checkpoint.owner !== 'issue-end') throw new Error('checkpoint.owner must be issue-end');
+  if (request.checkpoint.owner !== 'issue-end') throw new Error(`checkpoint.owner 는 issue-end 여야 한다: ${request.checkpoint.owner}`);
   if (!Number.isSafeInteger(request.checkpoint.attempt) || request.checkpoint.attempt < 1) {
-    throw new Error('checkpoint.attempt must be a positive safe integer');
+    throw new Error('checkpoint.attempt 는 1 이상의 정수여야 한다');
   }
-  if (!isRecord(request.input)) throw new Error('input must be an object');
+  if (!isRecord(request.input)) throw new Error('input 은 객체여야 한다');
   return request;
 }
 
@@ -527,12 +527,12 @@ function phaseContext(request) {
   requireString(input.expectedHeadSha, 'input.expectedHeadSha', /^[0-9a-f]{40}$/);
   requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
   requireBoolean(input.isLinkedWorktree, 'input.isLinkedWorktree');
-  if (!Number.isSafeInteger(input.issue) || input.issue < 1) throw new Error('input.issue is invalid');
+  if (!Number.isSafeInteger(input.issue) || input.issue < 1) throw new Error('input.issue 가 잘못됐다');
   requireNullableRecord(input.openPr, 'input.openPr', ['headSha', 'number', 'url']);
   if (input.openPr !== null) {
     requireString(input.openPr.headSha, 'input.openPr.headSha', /^[0-9a-f]{40}$/);
     if (!Number.isSafeInteger(input.openPr.number) || input.openPr.number < 1) {
-      throw new Error('input.openPr.number is invalid');
+      throw new Error('input.openPr.number 가 잘못됐다');
     }
     requireString(input.openPr.url, 'input.openPr.url');
   }
@@ -704,7 +704,7 @@ function validateOpenPr(openPr) {
   if (openPr === null) return;
   requireString(openPr.headSha, 'input.openPr.headSha', /^[0-9a-f]{40}$/);
   if (!Number.isSafeInteger(openPr.number) || openPr.number < 1) {
-    throw new Error('input.openPr.number is invalid');
+    throw new Error('input.openPr.number 가 잘못됐다');
   }
   requireString(openPr.url, 'input.openPr.url');
 }
@@ -757,11 +757,11 @@ function phaseHandback(request) {
   if (!Array.isArray(input.nextActions)
     || input.nextActions.length !== 4
     || input.nextActions.some((action) => typeof action !== 'string')) {
-    throw new Error('input.nextActions must contain four strings');
+    throw new Error('input.nextActions 는 문자열 네 개여야 한다');
   }
   requireExactKeys(input.pr, ['number', 'url'], 'input.pr');
   if (!Number.isSafeInteger(input.pr.number) || input.pr.number < 1) {
-    throw new Error('input.pr.number is invalid');
+    throw new Error('input.pr.number 가 잘못됐다');
   }
   requireString(input.pr.url, 'input.pr.url');
   requireBoolean(input.statusReview, 'input.statusReview');

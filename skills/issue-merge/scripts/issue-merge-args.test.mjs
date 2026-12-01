@@ -100,7 +100,7 @@ test('close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 
   }
 });
 
-test('모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다', () => {
+test('모르는 옵션은 받는 옵션을 알리며 exit 2 로 끝나고 gh 를 부르지 않는다', () => {
   const t = setup();
   try {
     for (const args of [
@@ -109,10 +109,11 @@ test('모르는 옵션은 exit 1 로 끝나고 gh 를 부르지 않는다', () =
       ['close', '--issue', '1', '--bogus'],
       ['cleanup', '--worktree', t.repo, '--bogus', 'x'],
       ['resolve', '--worktree', t.repo, '--continue', '--push', '--bogus'],
+      ['inventory', '--bogus'],
     ]) {
       const r = t.runCli(...args);
-      assert.equal(r.code, 1, args.join(' '));
-      assert.match(r.stderr, /받지 않는 옵션입니다: --(bogus|dry-run)/, args.join(' '));
+      assert.equal(r.code, 2, args.join(' '));
+      assert.match(r.stderr, /받지 않는 옵션이다: --(bogus|dry-run) \(받는 옵션: --/, args.join(' '));
       assert.deepEqual(r.calls, [], args.join(' '));
     }
     // cleanup 이 실행되지 않았으므로 저장소가 그대로 남아 있다.
@@ -165,8 +166,8 @@ test('값 없는 close --integration·ci --set 은 사용법 오류로 끝난다
   try {
     for (const args of [['close', '--issue', '5', '--integration'], ['ci', '--set']]) {
       const r = t.runCli(...args);
-      assert.equal(r.code, 1, args.join(' '));
-      assert.match(r.stderr, new RegExp(`옵션에 값이 없습니다: ${args.at(-1)}`), args.join(' '));
+      assert.equal(r.code, 2, args.join(' '));
+      assert.match(r.stderr, new RegExp(`옵션에 값이 필요하다: ${args.at(-1)}\n\n사용법:`), args.join(' '));
       assert.deepEqual(r.calls, [], args.join(' '));
     }
   } finally {
