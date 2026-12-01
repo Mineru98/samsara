@@ -1,0 +1,22 @@
+# 커밋 de86625
+### skills/herdr-orch/SKILL.md 의 schedule 블록
+cd <작업 저장소 루트>
+node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs schedule --base <작업 기준 브랜치> \
+  --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>
+# cwd=proj
+# 실행: node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/aabbffbd-7325-4ff4-9828-7a7c1ccc8edc/scratchpad/v09-after/run/plugin/skills/herdr-orch/../issue-merge/scripts/issue-merge.mjs schedule --base main    --live 62 --owned 61 
+{"base":"main","rows":[{"issue":61,"branch":"fix/61-issue-61","verdict":"EXCLUDE"}],"action":"none"}
+exit=0
+### skills/herdr-orch/SKILL.md 의 candidates 안내: node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs candidates
+# cwd=proj
+{"base":"main","rows":[{"issue":61,"branch":"fix/61-issue-61","verdict":"EXCLUDE"}],"action":"none"}
+exit=0
+### skills/herdr-orch/references/codex.md 의 schedule 블록
+cd <작업 저장소 루트>
+ORCH=codex node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs schedule --base <작업 기준 브랜치> \
+  --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>
+# cwd=proj
+# 실행: ORCH=codex node /tmp/claude-1000/-home-mineru-Documents-Github-samsara/aabbffbd-7325-4ff4-9828-7a7c1ccc8edc/scratchpad/v09-after/run/plugin/skills/herdr-orch/../issue-merge/scripts/issue-merge.mjs schedule --base main    --live 62 --owned 61 
+{"base":"main","rows":[{"issue":61,"branch":"fix/61-issue-61","verdict":"EXCLUDE"}],"action":"none"}
+exit=0
+(candidates 안내 없음)

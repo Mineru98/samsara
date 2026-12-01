@@ -2,31 +2,10 @@
   "schemaVersion": 1,
   "issue": 220,
   "mode": "delegate",
-  "status": "reviewed",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개 (ocr: .md 는 unsupported_ext). 대신 읽기 전용 서브에이전트 2회 검토: 1차 medium 2건 수정(de86625), 2차 critical·high·medium 0. 51efbc7 은 platform-table.mjs 가 다시 쓴 README 표 한 행",
   "base": "main",
-  "mergeBase": "1097493d358f661a7bc1282ffcfbb4b8bb1bb7ac",
-  "reviewedSha": "7ba7241845b1531de92f19c600544eb462361d79",
-  "coverage": {
-    "total_files": 2,
-    "reviewed_files": 2,
-    "skipped_files": []
-  },
-  "findings": [
-    {
-      "path": "scripts/platform-table.mjs",
-      "start_line": 26,
-      "end_line": 31,
-      "category": "bug",
-      "severity": "low",
-      "content": "codeTree 는 README.md 를 통째로 해시에서 뺀다. 그런데 scripts/attribution.test.mjs:192-199 의 '#259 ... attribution 줄이 없다' 테스트는 저장소의 README.md 를 직접 읽어 검사한다. 그래서 측정 뒤 README 만 바뀌어 이 테스트가 실패하게 되더라도 코드 트리 해시는 그대로라 --check 가 '확인' 행을 계속 통과시킨다. 표의 행이 실제 측정과 같아야 한다는 목표에 작은 틈이 생긴다. README 를 빼는 대신 저장소 검사 행만 지운(또는 정규화한) README 내용을 해시에 넣으면 이 틈을 막을 수 있다."
-    },
-    {
-      "path": "scripts/platform-table.test.mjs",
-      "start_line": 41,
-      "end_line": 73,
-      "category": "test",
-      "severity": "low",
-      "content": "README.md 제외는 measure() 가 README 를 커밋한 뒤에도 --check 가 통과하는지로 간접 검증된다. 하지만 '.issue/' 제외(platform-table.mjs:29)는 아무 테스트에서도 다루지 않는다. 측정 뒤 .issue/ 아래 파일만 커밋했을 때 --check 가 계속 통과하는지 보는 케이스가 없으므로, 필터가 깨져도(예: 접두사 오타) 테스트가 잡지 못한다."
-    }
-  ]
+  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
+  "reviewedSha": "51efbc78653e832c6bcf1d130364222d3d70e407",
+  "findings": []
 }
