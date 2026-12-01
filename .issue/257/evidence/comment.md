@@ -9,7 +9,8 @@
   - 회차 관측 시각 뒤에 같은 이름의 launch 기록이 있으면 띄우지 않습니다.
   - lock 안에서 그 이름을 다시 확인해, 살아 있으면 tab 을 만들지 않습니다.
   - 깨우기에 답하지 않는 이전 세션은 아직 idle·done 일 때만 이름을 비웁니다.
-  - lock 안 재확인이 `agent_not_found` 가 아닌 이유로 실패하면 없음으로 보지 않고 이번 회차는 만들지 않습니다.
+  - lock 안 재확인이 `agent_not_found` 가 아닌 이유로 실패하거나, exit 0 이어도 응답을 읽을 수 없으면 없음으로 보지 않고 이번 회차는 만들지 않습니다.
+  - 교체 함수의 herdr 호출은 모두 바깥 timeout 안에서 돌아 배치 감시가 멈추지 않습니다.
   - 새 세션이 기동 중이라 이름을 거부하면(`agent_launch_pending`) 기다리고, 그래도 못 붙이면 프롬프트를 보내지 않고 만든 tab 을 닫습니다.
 - 배치 이슈의 `status:close` 라벨은 이미 하던 이슈 조회(버전 라벨 목록, 추적 이슈 조회)의 응답에서 함께 받습니다. 끝났는지는 deps 결과를 그대로 가져와 `끝남(닫는 중)` 으로 표시합니다. 회차당 gh 호출은 늘지 않았고, 리뷰어가 같은 fixture 로 센 결과 19회에서 16회로 줄었습니다.
 
@@ -17,7 +18,7 @@
 
 같은 재현 스크립트를 실행했습니다. 가짜 herdr(이름 유일성 흉내)와 가짜 gh, 임시 저장소와 로컬 bare remote 를 씁니다.
 
-| 시나리오 | 전 (`5d9022e`) | 후 (`8f23aca`) | 기대 |
+| 시나리오 | 전 (`5d9022e`) | 후 (`d33845e`) | 기대 |
 | --- | ---: | ---: | ---: |
 | S1 watchdog 2개 동시 · 교체 tab 수 | 2 | **1** | 1 |
 | S2 응답 없는 오케스트레이터 교체 · 이름을 가진 pane | 이전 pane(p1) | **새 pane** | 새 pane |
@@ -46,7 +47,7 @@
 
 | 기준 | 결과 | 근거 |
 | --- | --- | --- |
-| `watchdog.test.mjs`, `watch-tab.test.mjs` 기존 테스트 통과 | 충족 | 두 파일은 한 줄도 바뀌지 않았고 14건 모두 통과([after/existing-tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/257/evidence/after/existing-tests.txt)) |
+| `watchdog.test.mjs`, `watch-tab.test.mjs` 기존 테스트 통과 | 충족 | 단언은 한 줄도 바뀌지 않았고 14건 모두 통과. `watchdog.test.mjs` 의 가짜 herdr 에만 실측한 `agent get` 응답 형태 2줄을 더했다(이전 stub 은 빈 응답·exit 0 으로 실제와 달랐다)([after/existing-tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/257/evidence/after/existing-tests.txt)) |
 | 이미 agent 가 붙은 이슈는 세 경로 어디서도 중복 실행되지 않음 | 충족 | `start-tab.test.mjs` 의 #257 테스트 2건(issue-create 형태 호출, 동시 착수), `watchdog-integration.test.mjs`(다른 workspace, lock 안 재확인) |
 | watchdog 두 개를 동시에 띄워도 교체는 한 번 | 충족 | `watchdog-integration.test.mjs` 첫 두 테스트, 재현 S1 |
 | 선행 게이트·PR 판정·워크트리 소유를 두 모듈이 따로 정본으로 저장하지 않음(#219 점검 항목) | 충족 | `status:close` 를 포함한 선행·완료 판정은 deps 결과를 그대로 씀(통합 테스트가 같은 이슈 집합에서 비교). watchdog 은 `status.txt`·`watchdog.log`·`DONE`·`issues.txt` 와 회차 입력 파일만 씀. 정본 표와 #219 점검 항목은 `docs/architecture/0.4.0/20-watch-integration.md` |
@@ -69,10 +70,8 @@
 - 전체 테스트(`git ls-files '*.test.mjs'` 53개): 전 825건 실패 0, 후 845건 실패 0, 건너뜀은 양쪽 모두 11건입니다([before/tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/257/evidence/before/tests.txt), [after/tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/257/evidence/after/tests.txt)).
   - 중간 전체 실행 두 번에서 `worktree-environment.test.mjs` T48 이 1건씩 실패했습니다. 이 파일은 바뀌지 않았습니다. 같은 테스트를 부하에서 반복하면 main 사본도 96회 중 2회 같은 단언(`hook 프로세스가 남지 않았다`, 3초 대기)으로 실패해, 이 이슈 전부터 있던 시간 의존 흔들림으로 판단했습니다([after/t48-flake.txt](https://github.com/Mineru98/samsara/blob/main/.issue/257/evidence/after/t48-flake.txt)).
 - `build-shared-modules --check`, `build-phase-capability-bundle --check` 가 통과했습니다. 커밋된 트리로 돌린 `verify-distribution` 은 pass 10, fail 0, not-run 3(기준선과 같은 항목)입니다.
-- 코드 리뷰(issue-review, 구현과 분리된 서브에이전트)를 다섯 번 했습니다. high 1건(lock 안 재확인 누락), medium 2건(`status:close` 판정 차이)과 low 여러 건을 고쳤습니다. 최종 기록(`8f23aca`)은 critical 0, high 0, medium 0, low 3 입니다.
+- 코드 리뷰(issue-review, 구현과 분리된 서브에이전트)를 여섯 번 했습니다. high 1건(lock 안 재확인 누락), medium 2건(`status:close` 판정 차이)과 low 여러 건을 고쳤습니다. 최종 기록(`d33845e`)은 critical 0, high 0, medium 0, low 1 입니다.
 
 ## 남은 이슈
 
-- (low) `--issues`·`issues.txt` 로만 추적하는 이슈의 상태 조회가 실패해도 본문을 읽으면 착수 가능으로 나옵니다. 기존 `watchdog.test.mjs` 가 이 동작을 단언하고 있어 바꾸지 않았습니다. 조회 오류로 남으므로 진척·완료로 세지는 않습니다.
-- (low) 교체 모드의 lock 안 재확인에서 `herdr agent get` 이 exit 0 인데 JSON 이 아닌 응답이면 없음으로 봅니다. 실제 herdr 는 없음을 `agent_not_found`(exit 1)로 답하고(실측), 기존 테스트의 가짜 herdr 가 빈 응답·exit 0 으로 답해서 남긴 절충입니다. 이름이 실제로 쓰이고 있으면 rename 이 `agent_name_taken` 으로 실패해 tab 을 닫으므로 배치가 둘로 진행되지는 않습니다.
-- (low) 교체 함수 안의 `rename --clear`, `pane run`, `tab close` 에는 바깥 timeout 이 없습니다. herdr 가 응답하지 않으면 그 회차와 agent lock 이 함께 멈출 수 있습니다.
+- (low, 의도적으로 유지) `--issues`·`issues.txt` 로만 추적하는 이슈의 상태 조회가 실패해도, 본문을 읽을 수 있으면 착수 가능으로 나옵니다. 기존 `watchdog.test.mjs` 의 `1회 점검` 테스트가 상태 조회에 실패한 #858 을 `착수 가능: #853 #858` 로 단언하고 있어서 바꾸지 않았습니다(완료 기준 1: 기존 테스트 유지). 조회 오류로 기록되므로 그 회차는 진척으로도 완료(`DONE`)로도 세지 않습니다.

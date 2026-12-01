@@ -1,9 +1,12 @@
-# 기존 테스트 파일 변경 (origin/main..8f23aca)
-## skills/issue-watch/scripts/watchdog.test.mjs: 삭제 줄 0개, 추가 줄 0개
+# 기존 테스트 파일 변경 (origin/main..d33845e)
+## skills/issue-watch/scripts/watchdog.test.mjs: 삭제 줄 0개, 추가 줄 2개
 ## skills/herdr-orch/scripts/watch-tab.test.mjs: 삭제 줄 0개, 추가 줄 0개
 ## skills/herdr-orch/scripts/start-tab.test.mjs: 삭제 줄 1개, 추가 줄 57개
 -import { spawnSync } from 'node:child_process';
 ## skills/issue-merge/scripts/issue-deps.test.mjs: 삭제 줄 0개, 추가 줄 26개
+## watchdog.test.mjs 추가 줄(가짜 herdr 의 agent get 응답, 단언 아님)
++  "agent get") python3 -c 'import json,sys; t=sys.argv[2]; a=[x for x in json.load(open(sys.argv[1]))["result"]["agents"] if t in (x.get("name"), x.get("pane_id"))]
++print(json.dumps({"result":{"agent":a[0]}} if a else {"error":{"code":"agent_not_found","message":"agent target "+t+" not found"}})); sys.exit(0 if a else 1)' "$(pick agents.json)" "$3";;
 
 # 단독 실행
 ok 1 - starts one watchdog tab with the batch arguments and exits the shell after it
