@@ -1,0 +1,30 @@
+commit=5d7b1ae dirty=0
+attrib                     pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
+attrib                     tty40  rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
+attrib                     tty20  rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
+s11-noauth                 pipe   rc=1   stack=0  writes=0  HTTP 401: Bad credentials (https://api.github.com/graphql)
+s11-noauth-apply           pipe   rc=1   stack=0  writes=0  HTTP 401: Bad credentials (https://api.github.com/graphql)
+s11-empty                  pipe   rc=0   stack=0  writes=0  (dry-run) 아무것도 바꾸지 않았다. 승인받은 뒤 --apply 로 다시 실행한다.
+s11-empty-apply            pipe   rc=0   stack=0  writes=0  APPLIED=0
+s11-garbage                pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: <html>502 Bad Gateway</html>
+s11-garbage-apply          pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: <html>502 Bad Gateway</html>
+s11-truncated              pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: [{"number":1,"title":"x
+s11-truncated-apply        pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: [{"number":1,"title":"x
+s11-http500                pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_req
+s11-http500-apply          pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_req
+s11-notfound               pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_req
+s11-notfound-apply         pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_req
+s11-rate                   pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_req
+s11-rate-apply             pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 --jq .[] | {number, url: .html_url, pr: (.pull_req
+s11-nullobj                pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: null
+s11-nullobj-apply          pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: null
+s11-emptyarr               pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: []
+s11-emptyarr-apply         pipe   rc=1   stack=0  writes=0  ✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: []
+s11-emptyobj               pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
+s11-emptyobj-apply         pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
+noreviews                  pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {"number":2,"more":false}
+noreviews-apply            pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {"number":2,"more":false}
+badid                      pipe   rc=0   stack=0  writes=0  (dry-run) 아무것도 바꾸지 않았다. 승인받은 뒤 --apply 로 다시 실행한다.
+badid-apply                pipe   rc=0   stack=0  writes=0  APPLIED=0
+BAD_PATH_WRITES=0
+TOTAL_STACK=0

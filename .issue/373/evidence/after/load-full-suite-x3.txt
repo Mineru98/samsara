@@ -1,0 +1,31 @@
+### suite run1
+# 2026-12-01T23:05:31+09:00 load 43.03 38.26 50.13 files=61
+exit=0 elapsed=313s
+ℹ tests 1058
+ℹ pass 1046
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+residue=0 size=4KB
+### suite run2
+# 2026-12-01T23:10:44+09:00 load 64.63 57.60 55.64 files=61
+exit=0 elapsed=281s
+ℹ tests 1058
+ℹ pass 1046
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+residue=0 size=4KB
+### suite run3
+# 2026-12-01T23:15:25+09:00 load 57.90 58.87 56.78 files=61
+exit=0 elapsed=308s
+ℹ tests 1058
+ℹ pass 1046
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+residue=0 size=4KB
+platform-table rc=0

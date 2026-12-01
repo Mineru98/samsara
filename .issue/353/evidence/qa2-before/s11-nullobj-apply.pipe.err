@@ -1,0 +1,1 @@
+✗ gh api --paginate repos/o/r/issues?state=all&per_page=100 응답이 예상한 객체 모양이 아닙니다: null

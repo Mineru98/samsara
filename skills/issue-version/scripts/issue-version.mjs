@@ -48,8 +48,9 @@ export const BREAKING_SECTION = '💥 호환성이 깨지는 변경';
 // ── semver ──────────────────────────────────────────────────────────────────
 
 // 선행 0 과 안전 정수를 넘는 자리는 Number 로 바꾸면 다른 값(01 → 1, 20자리 → 1e20)이 되므로 거부한다.
+// 앞뒤 공백도 다듬지 않는다. 받은 문자열과 다른 값을 조용히 쓰는 것은 같은 사고다.
 export function parseSemver(input) {
-  const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(String(input ?? '').trim());
+  const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(String(input ?? ''));
   if (!match) return null;
   const [major, minor, patch] = match.slice(1).map(Number);
   if (![major, minor, patch].every(Number.isSafeInteger)) return null;
