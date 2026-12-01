@@ -1,0 +1,39 @@
+## 브랜치 HEAD 87fb524 (after, main 5c37964 기준)
+######## issue-merge/scripts/issue-merge.mjs deps
+  [0                     ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 0
+  [-1                    ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: -1
+  [abc                   ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: abc
+  [1.5                   ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 1.5
+  [1e3                   ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 1e3
+  [0x10                  ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 0x10
+  [007                   ] rc=2   stack=0 gh=[23:52:09.392133184 issue view 7 --json number,title,state,bo] {
+  [+7                    ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: +7
+  [ 7                    ] rc=2   stack=0 gh=[23:52:09.504726915 issue view 7 --json number,title,state,bo] {
+  [7                     ] rc=2   stack=0 gh=[23:52:09.573738268 issue view 7 --json number,title,state,bo] {
+  [99999999999999999999  ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 99999999999999999999
+  [                      ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: (없음)
+  [７                   ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: ７
+  [7;id                  ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 7;id
+  [../7                  ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: ../7
+  [7/8                   ] rc=2   stack=0 gh=[] ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 7/8
+
+[issue-merge/scripts/issue-merge.mjs deps 0] rc=2 stdoutB=0 gh=0
+  stderr: ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 0
+[issue-merge/scripts/issue-merge.mjs deps 00] rc=2 stdoutB=0 gh=0
+  stderr: ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 00
+[issue-merge/scripts/issue-merge.mjs deps #0] rc=2 stdoutB=0 gh=0
+  stderr: ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: #0
+[issue-merge/scripts/issue-merge.mjs deps abc] rc=2 stdoutB=0 gh=0
+  stderr: ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: abc
+[issue-merge/scripts/issue-merge.mjs deps 7 0] rc=2 stdoutB=0 gh=0
+  stderr: ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: 7 0
+[issue-end/scripts/issue-end.mjs context abc] rc=2 stdoutB=0 gh=0
+  stderr: ✗ context 는 이슈 번호를 --issue <번호> 로 받는다. 받은 값: abc
+[issue-end/scripts/issue-end.mjs context 7] rc=2 stdoutB=0 gh=0
+  stderr: ✗ context 는 이슈 번호를 --issue <번호> 로 받는다. 받은 값: 7
+[issue-end/scripts/issue-end.mjs context ../7] rc=2 stdoutB=0 gh=0
+  stderr: ✗ context 는 이슈 번호를 --issue <번호> 로 받는다. 받은 값: ../7
+[issue-end/scripts/issue-end.mjs context] rc=0 stdoutB=1384 gh=4
+  stderr: 
+[issue-end/scripts/issue-end.mjs context --issue 7] rc=0 stdoutB=1365 gh=5
+  stderr: 
