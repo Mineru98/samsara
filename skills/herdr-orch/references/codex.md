@@ -209,7 +209,7 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 | `TRUST_PROMPT` | 2 | 1 의 `TRUST_PROMPT` 항목. 질문 제목은 `[#<N> #<M> tab 질문 대리]` |
 | `HOOKS_REVIEW` | 2 | 아래 "cx tab 동작" 의 hooks 항목 |
 | `UPDATE_PROMPT` | 2 | 1 의 `UPDATE_PROMPT` 항목 (실측: astra low·medium tab 에서 첫 프롬프트를 두 번 삼켰다) |
-| `NOT_STARTED:<status>` | 3 | Enter 재전송까지 실패했다. `agent read <agent> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다. 같은 단계로 한 번 다시 열어도 같으면 사다리 다음 단계로 올리지 말고 묻는다(모델 문제가 아니다) |
+| `NOT_STARTED:<status>` | 3 | Enter 재전송까지 실패했다. `agent read <agent> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다. 다시 열 때는 실패한 tab 을 `herdr tab close <tab_id>` 로 먼저 닫는다(그 agent 이름이 남아 있으면 `start-tab.sh` 가 `ALREADY_RUNNING` 으로 막는다). 같은 단계로 한 번 다시 열어도 같으면 사다리 다음 단계로 올리지 말고 묻는다(모델 문제가 아니다) |
 
 | 사다리 (앞에서부터) | 첫 프롬프트 |
 | --- | --- |
