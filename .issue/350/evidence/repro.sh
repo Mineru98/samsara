@@ -19,6 +19,7 @@ case "$1 $2" in
   "issue view")
     n=$3
     case $n in
+      404) echo "fake gh: lookup failed" >&2; exit 1;;
       6) body='## 배경\n5에 의존\n\n## 선행 이슈\n\n- #5\n';;
       *) body='## 배경\n테스트\n';;
     esac
@@ -75,6 +76,8 @@ runx fetch 6 --no-status
 rm -rf "${S:?}/proj/.issue/6"
 runx worktree 6 --slug dep --no-status
 runx worktree 6 --slug dep --no-status --dry-run --allow-pending-predecessors
+runx worktree 404 --slug lookup --no-status
+runx worktree 404 --slug lookup --no-status --dry-run --allow-pending-predecessors
 
 echo; echo "## D34 issue-end ontology-guard (증거 없는 워크트리)"
 cd "$S/proj-issue-12" && { echo "\$ issue-end ontology-guard"; node "$IE" ontology-guard > "$S/out" 2>&1; code=$?; sed "s#$S#<S>#g" "$S/out" | head -4; echo "exit=$code"; }

@@ -118,6 +118,16 @@ $ issue-start worktree 6 --slug dep --no-status --dry-run --allow-pending-predec
 
 (dry-run) 아무것도 생성하지 않았다.
 exit=0
+$ issue-start worktree 404 --slug lookup --no-status
+✗ 이슈 #404 를 트래커에서 읽지 못해 선행을 확인하지 못했다. 워크트리를 만들지 않았다.
+  다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다. 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.
+exit=2
+$ issue-start worktree 404 --slug lookup --no-status --dry-run --allow-pending-predecessors
+  브랜치 : fix/404-lookup (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-404
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
 
 ## D34 issue-end ontology-guard (증거 없는 워크트리)
 $ issue-end ontology-guard
