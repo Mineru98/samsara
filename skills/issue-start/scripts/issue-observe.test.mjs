@@ -876,7 +876,7 @@ test('#355 Journal 디렉터리가 dangling symlink 면 operations·doctor 가 e
   }
 });
 
-test('#355 읽을 권한이 없는 Journal 파일은 읽지 못한 파일로 세고 나머지 기록을 보인다', { skip: process.getuid?.() === 0 ? 'root 는 권한 0 파일도 읽는다' : false }, async (t) => {
+test('#355 읽을 권한이 없는 Journal 파일은 읽지 못한 파일로 세고 나머지 기록을 보인다', { skip: process.platform === 'win32' ? 'Windows 의 chmod 0 은 읽기를 막지 않는다' : process.getuid?.() === 0 ? 'root 는 권한 0 파일도 읽는다' : false }, async (t) => {
   const f = fixture(t);
   mkdirSync(path.join(f.common, 'samsara', 'journal'), { recursive: true });
   const journal = await import(fileURLToPath(new URL('./issue-journal.mjs', import.meta.url)));
