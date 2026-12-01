@@ -25,6 +25,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { copySettingsIfAbsent, readSettingsFile, reportSettingsError, updateSettingsFile } from './issue-settings.mjs';
+import { redact } from './issue-redact.mjs';
 
 const RUNTIME = 'node';
 const SETTINGS_DIR = path.join(os.homedir(), '.issue');
@@ -46,10 +47,12 @@ const TERMINAL_PROGRAMS = {
 };
 
 const OS_NAMES = ['macos', 'linux', 'wsl', 'windows'];
+const DISTROS = ['ubuntu', 'debian', 'fedora', 'arch', 'alpine', 'opensuse'];
+const DOWNLOADERS = ['curl', 'wget'];
 
 function usage(exitCode = 2, reason = '') {
   const write = exitCode === 0 ? console.log : console.error;
-  if (reason) console.error(`✗ ${reason}\n`);
+  if (reason) console.error(`✗ ${redact(reason)}\n`);
   write(`사용법:
   node gh-env.mjs detect [--os <o>] [--distro <d>]
   node gh-env.mjs status
@@ -60,7 +63,7 @@ function usage(exitCode = 2, reason = '') {
   node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
 
   --os <${OS_NAMES.join('|')}>  감지 결과 대신 강제
-  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  --distro <id>                 배포판 강제 (${DISTROS.join('|')})
 `);
   process.exit(exitCode);
 }
@@ -90,10 +93,14 @@ function migrateSettings() {
   return true;
 }
 
-/** 파일이 없으면 null. JSON 이 깨졌으면 SettingsError 로 멈춘다 — 새로 만들면 issue-* 설정이 사라진다. */
+/**
+ * 파일이 없으면 null. JSON 이 깨졌으면 SettingsError 로 멈춘다 — 새로 만들면 issue-* 설정이 사라진다.
+ * 먼저 읽는다. existsSync 는 링크 루프를 '없음'으로 봐서 감지값을 설정값처럼 내지만, 읽기는 SETTINGS_SYMLINK_LOOP 로 멈춘다.
+ */
 function readSettings() {
-  migrateSettings();
-  return existsSync(SETTINGS_PATH) ? readSettingsFile(SETTINGS_PATH) : null;
+  const settings = readSettingsFile(SETTINGS_PATH);
+  if (existsSync(SETTINGS_PATH)) return settings;
+  return migrateSettings() ? readSettingsFile(SETTINGS_PATH) : null;
 }
 
 function writeSettings(settings) {
@@ -529,7 +536,7 @@ function cmdConfig(action, key, value) {
   }
   if (action !== 'set' || !key || value === undefined) usage(2, 'config get [key] 또는 config set <key> <value> 로 쓴다');
   if (!LIST_KEYS.has(key)) {
-    console.error(`✗ config set 은 gh-setup 이 쓰는 배열 설정(${[...LIST_KEYS].join(', ')})만 바꾼다: ${key}`);
+    console.error(`✗ config set 은 gh-setup 이 쓰는 배열 설정(${[...LIST_KEYS].join(', ')})만 바꾼다: ${redact(key)}`);
     console.error('  issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.');
     process.exit(2);
   }
@@ -599,6 +606,8 @@ function main() {
     if (key in opts && (opts[key] === undefined || opts[key].startsWith('-'))) usage(2, `--${key} 에 값이 필요하다`);
   }
   if (opts.os !== undefined && !OS_NAMES.includes(opts.os)) usage(2, `--os 는 ${OS_NAMES.join('|')} 중 하나다: ${opts.os}`);
+  if (opts.distro !== undefined && !DISTROS.includes(opts.distro)) usage(2, `--distro 가 모르는 배포판이다: ${opts.distro} (가능: ${DISTROS.join('|')})`);
+  if (opts.downloader !== undefined && !DOWNLOADERS.includes(opts.downloader)) usage(2, `--downloader 가 모르는 다운로더다: ${opts.downloader} (가능: ${DOWNLOADERS.join('|')})`);
 
   reportSettingsError(() => {
     if (mode === 'detect') cmdDetect(opts);

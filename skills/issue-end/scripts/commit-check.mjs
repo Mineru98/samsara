@@ -522,7 +522,7 @@ export function commitCheck({ root, issue, source, base, scanner = 'auto' }) {
 /** 두 스크립트의 `commit-check` 진입점. 보고 전용이라 결과와 무관하게 exit 0, 검사 자체가 못 돌면 exit 2. */
 export function runCommitCheckCli(opts) {
   if (opts.scanner !== undefined && !SCANNERS.includes(opts.scanner)) {
-    console.error(`✗ 알 수 없는 scanner: ${opts.scanner} (가능: ${SCANNERS.join(', ')})`);
+    console.error(`✗ 알 수 없는 scanner: ${redact(opts.scanner)} (가능: ${SCANNERS.join(', ')})`);
     process.exit(2);
   }
   try {

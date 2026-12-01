@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
+import { redact } from './issue-redact.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
@@ -29,7 +30,7 @@ exit 2 는 인자·입력 오류다.`;
 const SEVERITIES = ['critical', 'high', 'medium', 'low'];
 
 function fail(message, code = 2) {
-  console.error(`✗ ${message}`);
+  console.error(`✗ ${redact(message)}`);
   process.exit(code);
 }
 

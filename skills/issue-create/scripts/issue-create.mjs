@@ -36,6 +36,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { redact } from './issue-redact.mjs';
 import {
   git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
@@ -81,7 +82,7 @@ export function resolveCreateMode({ root, settings } = {}) {
 
 function usage(exitCode = 2, reason = '') {
   const write = exitCode === 0 ? console.log : console.error;
-  if (reason) console.error(`✗ ${reason}\n`);
+  if (reason) console.error(`✗ ${redact(reason)}\n`);
   write(`사용법:
   node issue-create.mjs mode
   node issue-create.mjs gate
@@ -566,7 +567,7 @@ function cmdCreate(root, opts, tracker) {
   // 대상 버전 라벨. 직접 넘긴 version:* 이 있으면 그 값을, 없으면 현재 버전에서 계산한 값을 쓴다.
   const explicitVersions = opts.labels.filter(isVersionLabel);
   if (explicitVersions.length > 1 || explicitVersions.some((label) => !parseSemver(label.slice('version:'.length)))) {
-    console.error(`✗ 버전 라벨은 version:X.Y.Z 형식으로 하나만 넘길 수 있다: ${explicitVersions.join(', ')}`);
+    console.error(`✗ 버전 라벨은 version:X.Y.Z 형식으로 하나만 넘길 수 있다: ${redact(explicitVersions.join(', '))}`);
     process.exit(2);
   }
   // --repo 로 다른 저장소에 등록할 때는 이 체크아웃의 버전이 그 저장소의 버전이 아니다.
@@ -687,7 +688,7 @@ function main() {
 
   const positional = positionals[0] ?? null;
   if (opts.bump !== undefined && !BUMP_LEVELS.includes(opts.bump)) {
-    console.error(`✗ --bump 은 ${BUMP_LEVELS.join(' | ')} 중 하나여야 한다: ${opts.bump}`);
+    console.error(`✗ --bump 은 ${BUMP_LEVELS.join(' | ')} 중 하나여야 한다: ${redact(opts.bump)}`);
     process.exit(2);
   }
 

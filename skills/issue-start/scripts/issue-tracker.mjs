@@ -36,6 +36,7 @@ import {
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
 } from './issue-common.mjs';
 import { curlConfig } from './issue-media.mjs';
+import { redact } from './issue-redact.mjs';
 
 const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]*-\d{1,6}$/;
 
@@ -768,8 +769,16 @@ function lookupFailure(tracker, number) {
   return '다시 조회하니 읽혔다. 일시적인 조회 실패였을 수 있다';
 }
 
-/** 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다. */
-export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet = false } = {}) {
+/**
+ * 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다.
+ * 실패 원인(err)은 트래커 CLI 의 오류 문장과 받은 값을 담고 출력·기록으로 나가므로 가려서 돌려준다.
+ */
+export function setTrackerStatus(tracker, raw, status, opts) {
+  const result = applyTrackerStatus(tracker, raw, status, opts);
+  return result.err ? { ...result, err: redact(result.err) } : result;
+}
+
+function applyTrackerStatus(tracker, raw, status, { dryRun = false, quiet = false } = {}) {
   const parsed = parseIssueNumber(raw);
   if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: raw === undefined || raw === null || raw === '' ? '이슈 번호가 필요하다' : `이슈 번호가 아니다: ${raw}` };
   const target = resolveStatus(status);

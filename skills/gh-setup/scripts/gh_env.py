@@ -55,11 +55,36 @@ RUNTIME_PROCESS_RE = re.compile(r"^(node|deno|bun|python3?|ruby|perl|sh|claude|c
 
 
 OS_NAMES = ("macos", "linux", "wsl", "windows")
+DISTROS = ("ubuntu", "debian", "fedora", "arch", "alpine", "opensuse")
+DOWNLOADERS = ("curl", "wget")
+# issue-redact.mjs 와 같은 규칙. 받은 값을 오류에 되돌려 보여 줄 때 토큰 모양 값은 가린다.
+_SENSITIVE_ENV = re.compile(r"token|secret|passw(?:or)?d|api[-_]?key|credential|private[-_]?key|auth(?!or(?:_|$))", re.I)
+_TOKEN_PATTERNS = [re.compile(p, f) for p, f in (
+    (r"\bgh[pousr]_[A-Za-z0-9]{20,}", 0),
+    (r"\bgithub_pat_[A-Za-z0-9_]{20,}", 0),
+    (r"\bxox[abposr]-[A-Za-z0-9-]{10,}", 0),
+    (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", 0),
+    (r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}", 0),
+    (r"\bAIza[0-9A-Za-z_-]{35}", 0),
+    (r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", 0),
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", 0),
+    (r"\b(Bearer|token)\s+[A-Za-z0-9._~+/-]{16,}=*", re.I),
+    (r"(?<=//)[^/\s:@]+:[^/\s@]+(?=@)", 0),
+)]
+
+
+def redact(text):
+    secrets = sorted({v for k, v in os.environ.items() if len(v) >= 8 and _SENSITIVE_ENV.search(k)}, key=len, reverse=True)
+    for secret in secrets:
+        text = text.replace(secret, "[REDACTED]")
+    for pattern in _TOKEN_PATTERNS:
+        text = pattern.sub("[REDACTED]", text)
+    return text
 
 
 def usage(exit_code=2, reason=""):
     if reason:
-        sys.stderr.write("✗ %s\n\n" % reason)
+        sys.stderr.write("✗ %s\n\n" % redact(reason))
     (sys.stdout if exit_code == 0 else sys.stderr).write(
         "사용법:\n"
         "  python3 gh_env.py detect [--os <o>] [--distro <d>]\n"
@@ -71,7 +96,7 @@ def usage(exit_code=2, reason=""):
         "  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>\n"
         "\n"
         "  --os <%s>  감지 결과 대신 강제\n"
-        "  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)\n" % "|".join(OS_NAMES)
+        "  --distro <id>                 배포판 강제 (%s)\n" % ("|".join(OS_NAMES), "|".join(DISTROS))
     )
     sys.exit(exit_code)
 
@@ -958,6 +983,10 @@ def main():
             usage(2, "--%s 에 값이 필요하다" % key)
     if "os" in opts and opts["os"] not in OS_NAMES:
         usage(2, "--os 는 %s 중 하나다: %s" % ("|".join(OS_NAMES), opts["os"]))
+    if "distro" in opts and opts["distro"] not in DISTROS:
+        usage(2, "--distro 가 모르는 배포판이다: %s (가능: %s)" % (opts["distro"], "|".join(DISTROS)))
+    if "downloader" in opts and opts["downloader"] not in DOWNLOADERS:
+        usage(2, "--downloader 가 모르는 다운로더다: %s (가능: %s)" % (opts["downloader"], "|".join(DOWNLOADERS)))
 
     if mode == "detect":
         cmd_detect(opts)

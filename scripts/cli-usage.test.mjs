@@ -178,6 +178,61 @@ test('상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr �
   }
 });
 
+const FAKE_TOKEN = ['ghp', `QAsecret${'x'.repeat(30)}`].join('_');
+
+test('상태 전환 실패 원인은 gh 오류에 섞인 토큰을 가린다 (이슈 편집 실패·라벨 읽기 실패)', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-status-token-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+if [ "$FAKE_GH" = edit ]; then
+  case "$*" in "issue view"*) echo '{"number":7,"state":"OPEN","labels":[{"name":"status:plan"}]}'; exit 0;; "label"*) exit 0;; esac
+fi
+echo "HTTP 401: Bad credentials (Authorization: token $GH_TOKEN) GITHUB_TOKEN=$GH_TOKEN" >&2
+exit 1
+`);
+  chmodSync(path.join(dir, 'gh'), 0o755);
+  for (const [mode, prefix] of [['edit', '✗ 상태 전환 실패: HTTP 401: Bad credentials'], ['view', '✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials']]) {
+    const env = { ...process.env, HOME: dir, FAKE_GH: mode, GH_TOKEN: FAKE_TOKEN, PATH: `${dir}${path.delimiter}${process.env.PATH}` };
+    for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {
+      const r = spawnSync('node', [`skills/${skill}/scripts/${skill}.mjs`, 'status', '7', 'review'], { cwd: repo, env, encoding: 'utf8', input: '' });
+      assert.equal(r.status, 0, `${mode} ${skill}`);
+      assert.equal(r.stdout, 'STATUS_FAILED=1\n', `${mode} ${skill}`);
+      const cause = r.stderr.split('\n')[0];
+      assert.ok(cause.startsWith(prefix), `${mode} ${skill}: ${cause}`);
+      assert.match(cause, /\[REDACTED\]/, `${mode} ${skill}`);
+      assert.ok(!r.stderr.includes(FAKE_TOKEN), `${mode} ${skill}: ${r.stderr}`);
+    }
+  }
+});
+
+test('받은 값을 되돌려 보여 주는 인자 오류는 토큰 모양 값을 가린다', (t) => {
+  const { run } = sandbox(t);
+  const T = FAKE_TOKEN;
+  const cases = [
+    ['skills/issue-start/scripts/issue-start.mjs', 'worktree', T], ['skills/issue-start/scripts/issue-start.mjs', T],
+    ['skills/issue-start/scripts/issue-start.mjs', 'fetch', '1', `--${T}`],
+    ['skills/issue-end/scripts/issue-end.mjs', T], ['skills/issue-end/scripts/issue-end.mjs', 'status', T, 'open'],
+    ['skills/issue-end/scripts/issue-end.mjs', 'context', `--${T}`], ['skills/issue-end/scripts/issue-end.mjs', 'context', T],
+    ['skills/issue-end/scripts/issue-end.mjs', 'init', '--issue', T],
+    ['skills/issue-merge/scripts/issue-merge.mjs', T], ['skills/issue-merge/scripts/issue-merge.mjs', 'ci', '--set', T],
+    ['skills/issue-merge/scripts/issue-merge.mjs', 'deps', T], ['skills/issue-merge/scripts/issue-merge.mjs', 'resolver', 'runner', '--set', T],
+    ['skills/issue-merge/scripts/issue-merge.mjs', 'approve', '--operation', T],
+    ['skills/issue-create/scripts/issue-create.mjs', T], ['skills/issue-create/scripts/issue-create.mjs', 'status', T, 'open'],
+    ['skills/issue-create/scripts/attribution-cleanup.mjs', T],
+    ['skills/issue-version/scripts/issue-version.mjs', T], ['skills/issue-review/scripts/issue-review.mjs', T],
+    ['skills/gh-setup/scripts/gh-env.mjs', T], ['skills/gh-setup/scripts/gh-env.mjs', 'plan', '--os', T],
+    ['skills/gh-setup/scripts/gh-env.mjs', 'plan', '--distro', T], ['skills/gh-setup/scripts/gh-env.mjs', 'config', 'set', T, 'a'],
+    ['skills/github-issue-pr-convention/scripts/convention.mjs', T], ['skills/issue-start/scripts/capture.mjs', `--${T}`],
+  ];
+  for (const args of cases) {
+    const r = run('node', args);
+    const label = args.join(' ').replace(T, '<token>');
+    assert.notEqual(r.status, 0, label);
+    assert.ok(!(r.stdout + r.stderr).includes(T), `${label}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stdout + r.stderr, /\[REDACTED\]/, label);
+  }
+});
+
 test('스킬 스크립트는 ERROR: 접두어로 출력하지 않는다', () => {
   const r = spawnSync('git', ['grep', '-nE', String.raw`(console\.(error|warn|log)|stderr\.write)\(.?ERROR:`, '--', 'skills/*.mjs', 'tools/*.mjs', ':!*.test.mjs'],
     { cwd: repo, encoding: 'utf8' });

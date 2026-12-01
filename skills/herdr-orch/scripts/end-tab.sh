@@ -15,7 +15,8 @@ G=$(herdr agent get "$A" 2>/dev/null) || fail "herdr 에서 agent 를 찾지 못
 P=$(printf '%s' "$G" | j pane_id) && T=$(printf '%s' "$G" | j tab_id) || fail "herdr agent get 응답에서 pane·tab 을 읽지 못했다: $A"
 c=""
 for _ in 1 2 3 4 5 6; do
-  c=$(herdr agent read "$A" --source visible | grep "❯" | tail -1)
+  R=$(herdr agent read "$A" --source visible 2>&1) || fail "herdr agent read 가 실패했다: $A ($(printf '%s' "$R" | tr '\n' ' ' | cut -c1-200))"
+  c=$(printf '%s\n' "$R" | grep "❯" | tail -1)
   case "$c" in *종료*) break;; esac
   herdr agent send-keys "$A" down >/dev/null
   herdr pane wait-output "$P" --regex zzz_never --timeout 400 >/dev/null 2>&1

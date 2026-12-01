@@ -61,6 +61,7 @@ import { runCommitCheckCli, scanMirror } from './commit-check.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
 import { withLocks } from './issue-lock.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
+import { redact } from './issue-redact.mjs';
 
 const USAGE = `사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
        node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
@@ -128,7 +129,7 @@ function pureTreePath(root, key) {
 
 function cmdContext(args) {
   if (args._.length) {
-    console.error(`✗ context 는 이슈 번호를 --issue <번호> 로 받는다. 받은 값: ${args._.join(' ')}\n\n${USAGE}`);
+    console.error(`✗ context 는 이슈 번호를 --issue <번호> 로 받는다. 받은 값: ${redact(args._.join(' '))}\n\n${USAGE}`);
     process.exit(2);
   }
   const root = repoRoot();
@@ -814,7 +815,7 @@ if ([sub, ...rest].includes('--help') || [sub, ...rest].includes('-h')) {
   process.exit(0);
 }
 if (!COMMANDS.includes(sub)) {
-  console.error(`✗ ${sub ? `알 수 없는 명령: ${sub}` : '명령이 필요하다'}\n\n${USAGE}`);
+  console.error(`✗ ${sub ? `알 수 없는 명령: ${redact(sub)}` : '명령이 필요하다'}\n\n${USAGE}`);
   process.exit(2);
 }
 const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
@@ -837,12 +838,12 @@ const ALLOWED_OPTIONS = {
 };
 const unknownOption = unknownOptionReason(sub, Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun'), ALLOWED_OPTIONS[sub]);
 if (unknownOption) {
-  console.error(`✗ ${unknownOption}\n\n${USAGE}`);
+  console.error(`✗ ${redact(unknownOption)}\n\n${USAGE}`);
   process.exit(2);
 }
 if (sub !== 'status' && Object.hasOwn(args, 'issue') && !parseIssueNumber(args.issue)) {
   const reason = args.issue === undefined ? '--issue 에 이슈 번호가 필요하다' : `--issue 는 이슈 번호여야 한다: ${args.issue}`;
-  console.error(`✗ INVALID_REQUEST: ${reason}\n\n${USAGE}`);
+  console.error(`✗ INVALID_REQUEST: ${redact(reason)}\n\n${USAGE}`);
   process.exit(2);
 }
 

@@ -6,10 +6,11 @@
 # Names the calling pane <orch> so the watchdog and a replacement orchestrator share one agent name.
 # The tab runs "watchdog.sh ...; exit", so the tab disappears when the watchdog ends (DONE or error).
 set -euo pipefail
-usage() { printf '%s\n' "사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]" "  버전 배치의 /issue-watch watchdog tab 을 workspace 당 하나 연다." >&2; exit 2; }
+usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]" "  버전 배치의 /issue-watch watchdog tab 을 workspace 당 하나 연다." >&2; exit 2; }
 [ $# -ge 2 ] && [ $# -le 3 ] || usage
 case $1 in -*) usage;; esac
 VER=$1 ORCH=$2 ISSUES=${3:-}
+[[ $VER =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage "버전은 X.Y.Z 형식이다: $VER"
 WS=${HERDR_WORKSPACE_ID:?herdr 밖에서는 실행할 수 없다}
 LABEL="watchdog $VER"
 j() { python3 -c "import sys,json
