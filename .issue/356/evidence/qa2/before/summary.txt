@@ -1,7 +1,7 @@
 # ref 026b64f (026b64fcb74cbb137a1f279d19bb4e100a01076c)
-FAIL  V07① platform-table --help → stdout 사용법·exit 0·무작업  (exit=timeout, stdout 에 사용법: 없음, 자식 81, TMPDIR 잔여 1)
-FAIL  V07① platform-table -h → stdout 사용법·exit 0·무작업  (exit=timeout, stdout 에 사용법: 없음, 자식 84, TMPDIR 잔여 1)
-FAIL  V07② platform-table --bogus-opt → stderr 사용법·exit 2·무작업  (exit=timeout, 원인 한 줄 없음, stderr 에 사용법: 없음, 자식 83, TMPDIR 잔여 1)
+FAIL  V07① platform-table --help → stdout 사용법·exit 0·무작업  (exit=timeout, stdout 에 사용법: 없음, 자식 67, TMPDIR 잔여 1)
+FAIL  V07① platform-table -h → stdout 사용법·exit 0·무작업  (exit=timeout, stdout 에 사용법: 없음, 자식 67, TMPDIR 잔여 1)
+FAIL  V07② platform-table --bogus-opt → stderr 사용법·exit 2·무작업  (exit=timeout, 원인 한 줄 없음, stderr 에 사용법: 없음, 자식 76, TMPDIR 잔여 1)
 FAIL  V07① verify-distribution --help → stdout 사용법·exit 0·무작업  (exit=timeout, stdout 에 사용법: 없음, 자식 119, TMPDIR 잔여 2)
 FAIL  V07① verify-distribution -h → stdout 사용법·exit 0·무작업  (exit=timeout, stdout 에 사용법: 없음, 자식 119, TMPDIR 잔여 2)
 FAIL  V07② verify-distribution --bogus-opt → stderr 사용법·exit 2·무작업  (exit=timeout, 원인 한 줄 없음, stderr 에 사용법: 없음, 자식 119, TMPDIR 잔여 2)
@@ -43,7 +43,7 @@ FAIL  V06② issue-start phase 잘못된 contractId → 원인 한국어  (exit=
 FAIL  V06② issue-end phase 빠진 키 → 원인 한국어  (exit=2, ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request must contain exactly: apiVersion, checkpoint, contractId, input, phaseId)
 FAIL  V06③ issue-merge inventory --bogus → exit 2·허용 옵션 안내  (exit=0, ! github 확인 실패(QUERY_FAILED): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 github 상태를 확인한 뒤 다시 실행하세요.)
 FAIL  V06④ issue-start status abc open → 받은 값 abc 표시  (exit=2, ✗ 상태 전환 실패: 이슈 번호가 아닙니다: (없음))
-FAIL  V06⑤ issue-start·issue-merge·capture 사용자 문구 합니다체 0  (176곳)
+FAIL  V06⑤ 모든 스킬 스크립트·tools/shared 사용자 문구 합니다체 0  (240곳)
 FAIL  V06⑥ 19-error-code-map CLI 출력 규칙에 herdr-orch·watchdog.sh --help 예외(exit 2·stderr)  (예외 줄 없음)
 
 pass 3 · fail 43

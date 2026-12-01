@@ -1,4 +1,4 @@
-# ref 7fe6d20 (7fe6d202cc2f72cbd76aeef6aea25835330fb2a0)
+# ref 7586b83 (7586b8380ec90000e9b69d616a7779b30f035271)
 
 $ node scripts/platform-table.mjs --help
   out| 사용법: node scripts/platform-table.mjs [--check]
@@ -168,7 +168,7 @@ $ node scripts/probe-worktrunk.mjs --bogus-opt
   exit=2 children=0 tmp-leftovers=0 touched=0
 
 $ (cwd outside) node scripts/platform-table.mjs --check
-  err| ✗ git 저장소 안에서 실행해야 한다: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/outside
+  err| ✗ git 저장소 안에서 실행해야 한다: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-Nupd2c/outside
   exit=1 children=1 tmp-leftovers=0 touched=0
 
 $ node scripts/probe-worktrunk.mjs --wt /nonexistent/wt
@@ -176,7 +176,7 @@ $ node scripts/probe-worktrunk.mjs --wt /nonexistent/wt
   exit=1 children=0 tmp-leftovers=0 touched=0
 
 $ node scripts/platform-table.mjs --check
-  out| ✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `ed3bb42`(main `2229fa8` 에 이 브랜치를 얹은 커밋), 코드 트리 `123bacf75676`. 전체 `*.test.mjs` 61개 파일 1073건 중 1061 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+  out| ✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `62ce26d`(main `2229fa8` 에 이 브랜치를 얹은 커밋), 코드 트리 `7817b67e8470`. 전체 `*.test.mjs` 61개 파일 1073건 중 1061 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
   exit=0 children=3 tmp-leftovers=0 touched=0
 
 $ node scripts/build-shared-modules.mjs --check
@@ -365,27 +365,27 @@ $ node skills/issue-end/scripts/issue-end.mjs pure-tree --issue ../../x
   err|   --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/0.json
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-Nupd2c/phase-w2e7NS/0.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 지원하지 않는 contractId 다: bogus
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/1.json
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-Nupd2c/phase-w2e7NS/1.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 모르는 issue-merge phaseId 다: issue-merge.bogus
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/2.json
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-Nupd2c/phase-w2e7NS/2.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 모르는 data 속성이다: bogusField
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/3.json
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-Nupd2c/phase-w2e7NS/3.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: checkpoint.attempt 는 1 이상의 정수여야 한다
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-start/scripts/issue-start.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/4.json
+$ node skills/issue-start/scripts/issue-start.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-Nupd2c/phase-w2e7NS/4.json
   err| ✗ UNKNOWN_PROPERTY: request 의 키는 정확히 apiVersion, checkpoint, contractId, effectResult, input, phaseId, state 여야 한다
   exit=2 children=0 tmp-leftovers=0 touched=0
 
-$ node skills/issue-end/scripts/issue-end.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/5.json
+$ node skills/issue-end/scripts/issue-end.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-Nupd2c/phase-w2e7NS/5.json
   err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request 의 키는 정확히 apiVersion, checkpoint, contractId, input, phaseId 여야 한다
   exit=2 children=0 tmp-leftovers=0 touched=0
 
@@ -419,5 +419,5 @@ $ node skills/issue-start/scripts/issue-start.mjs status abc open
   err|   node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
   exit=2 children=4 tmp-leftovers=0 touched=0
 
-# 합니다체 사용자 문구 (issue-start·issue-merge 스킬 고유 스크립트, tools/shared 의 capture·issue-ontology·issue-tracker·issue-common, 테스트·주석 제외)
+# 합니다체 사용자 문구 (모든 skills/*/scripts 와 tools/shared, 테스트·주석 제외, 니다(아니다 제외)·세요·니까)
   합계 0

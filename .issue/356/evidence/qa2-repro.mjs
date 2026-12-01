@@ -212,22 +212,24 @@ for (const [script, args] of usageCases) {
 }
 {
   const files = [
-    ...readdirSync(path.join(R, 'skills', 'issue-start', 'scripts')).map((f) => path.join('skills', 'issue-start', 'scripts', f)),
-    ...readdirSync(path.join(R, 'skills', 'issue-merge', 'scripts')).map((f) => path.join('skills', 'issue-merge', 'scripts', f)),
-    ...['capture.mjs', 'issue-ontology.mjs', 'issue-tracker.mjs', 'issue-common.mjs'].map((f) => path.join('tools', 'shared', f)),
-  ].filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs'));
+    ...readdirSync(path.join(R, 'skills')).flatMap((skill) => {
+      const dir = path.join(R, 'skills', skill, 'scripts');
+      return existsSync(dir) ? readdirSync(dir).map((f) => path.join('skills', skill, 'scripts', f)) : [];
+    }),
+    ...readdirSync(path.join(R, 'tools', 'shared')).map((f) => path.join('tools', 'shared', f)),
+  ].filter((f) => /\.(mjs|sh|py|ps1)$/.test(f) && !/\.test\./.test(f));
   const shared = new Set(readdirSync(path.join(R, 'tools', 'shared')));
   const hits = [];
   for (const file of files) {
     if (path.dirname(file) !== path.join('tools', 'shared') && shared.has(path.basename(file))) continue;
     readFileSync(path.join(R, file), 'utf8').split('\n').forEach((line, i) => {
-      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      if (/^\s*(\/\/|\*|\/\*|#)/.test(line)) return;
       const strings = line.match(/(['"`])(?:\\.|(?!\1).)*\1/g) ?? [];
-      if (strings.some((s) => /(합니다|습니다|됩니다|입니다|니까|하세요|주세요)/.test(s))) hits.push(`${file}:${i + 1}: ${line.trim().slice(0, 140)}`);
+      if (strings.some((s) => /(?<!아)니다|세요|니까/.test(s))) hits.push(`${file}:${i + 1}: ${line.trim().slice(0, 140)}`);
     });
   }
-  raw.push(['# 합니다체 사용자 문구 (issue-start·issue-merge 스킬 고유 스크립트, tools/shared 의 capture·issue-ontology·issue-tracker·issue-common, 테스트·주석 제외)', ...hits.map((h) => `  ${h}`), `  합계 ${hits.length}`, ''].join('\n'));
-  verdict('V06⑤ issue-start·issue-merge·capture 사용자 문구 합니다체 0', hits.length === 0, `${hits.length}곳`);
+  raw.push(['# 합니다체 사용자 문구 (모든 skills/*/scripts 와 tools/shared, 테스트·주석 제외, 니다(아니다 제외)·세요·니까)', ...hits.map((h) => `  ${h}`), `  합계 ${hits.length}`, ''].join('\n'));
+  verdict('V06⑤ 모든 스킬 스크립트·tools/shared 사용자 문구 합니다체 0', hits.length === 0, `${hits.length}곳`);
   const doc = readFileSync(path.join(R, 'docs', 'architecture', '0.4.0', '19-error-code-map.md'), 'utf8');
   const rules = doc.slice(doc.indexOf('## CLI 출력 규칙'));
   verdict('V06⑥ 19-error-code-map CLI 출력 규칙에 herdr-orch·watchdog.sh --help 예외(exit 2·stderr)', /herdr-orch[^\n]*--help[^\n]*(stderr|exit 2)/.test(rules) && /watchdog\.sh[^\n]*--help/.test(rules), '예외 줄 없음');

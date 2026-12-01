@@ -1,4 +1,4 @@
-# HEAD 7fe6d20, TMPDIR=<scratchpad>/rg (저장소 밖), HOME=<scratchpad>/rgh
+# HEAD 7586b83, TMPDIR=<scratchpad>/rg (저장소 밖), HOME=<scratchpad>/rgh
 $ node --test $(git ls-files '*.test.mjs')
 ℹ tests 1073
 ℹ suites 18
@@ -7,7 +7,7 @@ $ node --test $(git ls-files '*.test.mjs')
 ℹ cancelled 0
 ℹ skipped 12
 ℹ todo 0
-ℹ duration_ms 68733.684182
+ℹ duration_ms 66012.664343
 exit=0
 $ sh scripts/check-shared.sh
 shared modules: 19 sources, 71 copies match
@@ -17,11 +17,9 @@ closure: 99/99 match
 capability bundle: 3 copies match
 exit=0
 $ node scripts/platform-table.mjs --check
-✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `ed3bb42`(main `2229fa8` 에 이 브랜치를 얹은 커밋), 코드 트리 `123bacf75676`. 전
+✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `62ce26d`(main `2229fa8` 에 이 브랜치를 얹은 커밋), 코드 트리 `7817b67e8470`. 전
 exit=0
 $ node scripts/verify-distribution.mjs
-        설치본 issue-start environment 로 승인 cache 복사(node_modules copied files=1 bytes=20). cache 안에 심은 .issue·secret 32개(금지 이름·패턴 29종)는 워크트리에 없고, 금지 경로 승인 6건은 금지 사유로 거부
-
 pass 11 · fail 0 · not-run 2
 exit=0
 TMPDIR 잔여: 0

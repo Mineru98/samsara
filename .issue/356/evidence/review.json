@@ -5,125 +5,392 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "2229fa89a4de3bc9128cd3538781e42d672fd797",
-  "reviewedSha": "7fe6d202cc2f72cbd76aeef6aea25835330fb2a0",
+  "reviewedSha": "7586b8380ec90000e9b69d616a7779b30f035271",
   "coverage": {
-    "total_files": 55,
-    "reviewed_files": 35,
+    "total_files": 96,
+    "reviewed_files": 1,
     "skipped_files": [
       {
+        "path": "scripts/benchmark-worktree.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "scripts/build-phase-capability-bundle.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "scripts/build-shared-modules.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "scripts/cli-usage.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "scripts/external-calls.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "scripts/platform-table.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "scripts/probe-worktrunk.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "scripts/verify-distribution.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/github-issue-pr-convention/scripts/convention.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/watch-tab.sh",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-create/scripts/attribution-cleanup.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
         "path": "skills/issue-create/scripts/issue-common.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-create.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-create.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-docs.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-exec.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-history.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-media.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
       },
       {
         "path": "skills/issue-create/scripts/issue-ontology.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
       },
       {
         "path": "skills/issue-create/scripts/issue-tracker.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-end/scripts/capture.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-common.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-ontology.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-phase-contract.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-tracker.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-common.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-ontology.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-phase-contract.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-start/scripts/capture.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-common.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-ontology.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-phase-contract.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-tracker.mjs",
-        "reason": "tools/shared 원본의 생성 사본"
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
       },
       {
         "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일"
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/capture.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/commit-check.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-docs.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-end-args.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-end.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-exec.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-history.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-media.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-ontology.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-phase-contract.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-end/scripts/worktree-environment.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
       },
       {
         "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일"
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-deps.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-docs.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-exec.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-history.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-media.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-args.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-candidates.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-ci.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-ci.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-head.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-phase.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-resolver.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-resolver.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-scheduler.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-ontology.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-phase-contract.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/worktree-provider.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-history.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
       },
       {
         "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 파일"
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/capture.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/commit-check.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-docs.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-exec.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-history.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-media.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-ontology.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-phase-contract.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start-dryrun.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start-evidence-urls.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start-phase.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start-worktree.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-environment.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-start/scripts/worktree-provider.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-exec.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-media.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "skills/issue-watch/scripts/watchdog.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/issue-ontology/ontology.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/capture.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/commit-check.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-common.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-docs.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-exec.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-history.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-media.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-ontology.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-phase-contract.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-settings.test.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/issue-tracker.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/worktree-environment.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
+      },
+      {
+        "path": "tools/shared/worktree-provider.mjs",
+        "reason": "0929deb 리뷰 뒤 변경 없음(직전 회차 리뷰)"
       }
     ]
   },
-  "findings": [
-    {
-      "path": "tools/shared/capture.mjs",
-      "start_line": 61,
-      "end_line": 67,
-      "category": "bug",
-      "severity": "low",
-      "content": "이번에 값 옵션(VALUE_OPTIONS)에는 '값이 필요하다' 검사를 넣었지만 --box·--box-rect·--box-label 은 여전히 argv[++i] 를 검사 없이 소비한다. `--box --full --url … --out …` 은 --full 을 셀렉터로 먹고 전체 페이지 캡처 없이 계속 진행하며(실측: playwright 로딩 단계까지 진행), 끝에 오는 `--box` 는 selector undefined, `--box-rect` 는 NaN 좌표 박스를 만든다. 같은 parseArgs 안에서 값 누락 처리가 옵션마다 달라 '값이 빠진 필수 인자는 원인·사용법·exit 2' 규칙이 박스 옵션에만 적용되지 않는다. 세 옵션에도 같은 값 검사를 적용하는 편이 맞다."
-    },
-    {
-      "path": "skills/issue-merge/scripts/issue-merge.mjs",
-      "start_line": 1299,
-      "end_line": 1299,
-      "category": "style",
-      "severity": "low",
-      "content": "이번 diff 에서 문구를 고친 줄인데 `(${error.message})` 로 Node 원문 오류를 그대로 붙인다. `deps --facts /nonexistent.json 5` 실측 출력이 `✗ --facts 파일을 읽지 못했다: /nonexistent.json (ENOENT: no such file or directory, open '/nonexistent.json')` 이고, JSON 이 깨지면 SyntaxError 원문이 나온다. 19-error-code-map.md 'CLI 출력 규칙' 의 'Node 의 원문 오류(ENOENT, JSON 파싱 오류)를 그대로 내지 않는다' 에 어긋난다. 없음/JSON 아님을 나눠 한 줄 원인으로 바꾸는 것이 규칙에 맞다(exit 1 은 issue-deps.test 가 기대하므로 유지)."
-    },
-    {
-      "path": "tools/shared/issue-tracker.mjs",
-      "start_line": 579,
-      "end_line": 580,
-      "category": "documentation",
-      "severity": "low",
-      "content": "CONFIG_MISSING 의 detail·hint 를 해라체('Jira 설정이 비어 있다', '…내보낸다')로 바꿨지만 skills/issue-create/references/provider-settings.md 128~129행의 '인증 실패' 출력 예시는 여전히 'Jira 설정이 비어 있습니다: …', '…토큰을 환경변수로 내보내세요.' 로 남아 실제 출력과 문서가 어긋난다. 예시를 새 문구로 맞춰야 한다."
-    },
-    {
-      "path": "scripts/cli-usage.test.mjs",
-      "start_line": 209,
-      "end_line": 229,
-      "category": "test",
-      "severity": "low",
-      "content": "'--help 무작업' 검사의 파일 쓰기 확인이 `git ls-files` 추적 파일의 mtime 과 HOME=TMPDIR 디렉터리만 본다. 저장소 안에 새 untracked 파일(예: 보고서·JSON 출력, .issue/ 아래 산출물)을 만드는 회귀는 잡지 못한다. child_process 훅으로 자식 프로세스는 잡지만 fs 쓰기는 이 경로만 의존하므로, 실행 전후 `git status --porcelain --untracked-files=all` (또는 ignored 포함) 비교를 더해야 'no file writes' 기준을 온전히 검증한다."
-    }
-  ]
+  "findings": []
 }
