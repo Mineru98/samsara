@@ -1,0 +1,6 @@
+TMPDIR 이 속한 저장소: <scratch>/d62/outer
+ℹ tests 896
+ℹ pass 885
+ℹ fail 0
+ℹ skipped 11
+exit=0 leaked=0

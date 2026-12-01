@@ -4,11 +4,11 @@ user.email=hostile@example.com
 commit.gpgsign=true
 gpg.program=/bin/false
 core.hookspath=<scratch>/home/hooks
-✔ 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다 (208.781936ms)
-✔ --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다 (204.35973ms)
-✔ --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다 (299.325742ms)
+✔ 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다 (231.812884ms)
+✔ --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다 (251.137869ms)
+✔ --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다 (354.415999ms)
 ℹ fail 0
 ℹ pass 4
 ℹ tests 4
-✔ resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다 (171.945751ms)
+✔ resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다 (166.681042ms)
 exit=0 leaked=0
