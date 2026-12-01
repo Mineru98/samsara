@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 382,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "fca7ebcfb78ead17f25e40b2466d52506aac873e",
+  "reviewedSha": "d284d8445147754fa639d8c7fd7063ebea3b0466",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 994,
+      "end_line": 1005,
+      "category": "bug",
+      "severity": "low",
+      "content": "settleEarlier now settles every non-terminal issue-close:<issue> record, including INTEGRATION_FAILED ones, for any close that completes. It does not check that this close ran with --integration passed, and it ignores the round. Concrete path: the existing test 'T32 지난 회차의 통합 실패 기록은 revert 뒤 새 PR 을 merge 한 다음 회차의 close 를 막지 않는다' (guard.test.mjs:1418). In the round-2 plain `close --issue 7` (no --integration), integrationFailureHere anchors on PR 43, so failedBefore=false and execution continues. Line 1245 then marks the round-1 INTEGRATION_FAILED record completed with recoveryAction '<round-2 op> 가 이슈 close 를 확인'. The alreadyClosed shortcut (line 1194) does the same with `done`, the operationId of an older completed close. In the round [completed C1, F, crashed passed attempt], that id can even predate the failure. A record that is live in the current round is still protected, because failedBefore holds any plain close while F is the last record in the round. So this is not a gate bypass. But the new verify-and-close.md §4 text says the failure record is ended by the `--integration passed` close, and recoveryAction can name a close that never verified integration. Consider settling INTEGRATION_FAILED records only when integration === 'passed' (or only out-of-round ones), or document the cross-round and shortcut behavior. This new behavior is also untested."
+    },
+    {
+      "path": "skills/issue-merge/references/verify-and-close.md",
+      "start_line": 349,
+      "end_line": 349,
+      "category": "documentation",
+      "severity": "low",
+      "content": "Section 5 still says that when a close completes, earlier unfinished issue-close records are set to completed, but '통합 검증 실패 기록은 그대로 둔다' (integration-failure records are left as they are). After this change, settleEarlier also settles INTEGRATION_FAILED records. That contradicts the new §4 paragraph (line 314) and the updated settleEarlier JSDoc. Update the sentence to match. (The file is excluded from the review set; the finding is reported against the reviewed change in issue-merge.mjs:994-998.)"
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+      "start_line": 252,
+      "end_line": 256,
+      "category": "test",
+      "severity": "low",
+      "content": "The new assertions check Journal record status, errorCode and recoveryAction, but they never run the user-facing symptom from #382. No test calls `doctor`/`operations` to assert that RECOVERY_REQUIRED is gone after a passed close, or still reported with only a failed record. The test also tells the settled record from the closer by lexical operationId order (timestamp prefix) instead of by errorCode. Selecting by `errorCode === 'INTEGRATION_FAILED'` would be order-independent. Separately, the cross-round test (line 1418) has no assertion on what happens to the round-1 failure record. That record is now settled by a plain close, a new and unpinned behavior."
+    }
+  ]
+}
