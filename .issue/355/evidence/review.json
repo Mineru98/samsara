@@ -4,70 +4,12 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "fca7ebcfb78ead17f25e40b2466d52506aac873e",
-  "reviewedSha": "18756db3662e46d5bb678524a6c35b6a4eae2bf5",
+  "mergeBase": "c1ae9dd3df2dbf118ff03cb33ba69636e3d7f557",
+  "reviewedSha": "c458fe46cffca6938ce5c4225f8b4c09f5648510",
   "coverage": {
     "total_files": 14,
-    "reviewed_files": 4,
-    "skipped_files": [
-      {
-        "path": "skills/gh-setup/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 생성 사본. sh scripts/check-shared.sh exit 0 으로 원본과 동일 확인"
-      },
-      {
-        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "build-phase-capability-bundle.mjs 생성 해시 bundle. --check exit 0 확인"
-      },
-      {
-        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "build-phase-capability-bundle.mjs 생성 해시 bundle. --check exit 0 확인"
-      },
-      {
-        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "build-phase-capability-bundle.mjs 생성 해시 bundle. --check exit 0 확인"
-      }
-    ]
+    "reviewed_files": 14,
+    "skipped_files": []
   },
-  "findings": [
-    {
-      "path": "tools/shared/issue-lock.mjs",
-      "start_line": 228,
-      "end_line": 256,
-      "category": "bug",
-      "severity": "low",
-      "content": "onUnsafe 가 있을 때 앞 범위(global-user-settings)의 LOCK_UNSAFE_PATH 는 모아 두고 계속 진행하므로, 뒤 범위(repository)의 readdirSync/readRecord 가 LOCK_UNSAFE_PATH 가 아닌 오류(EACCES·ENOTDIR 등)를 내면 그 오류가 즉시 throw 된다. 이전에는 collectLocks 가 첫 범위에서 바로 LOCK_UNSAFE_PATH 를 던졌으므로, operations·locks·overview 의 첫 오류가 '~/.issue 루프 + 저장소 lock 폴더 권한 오류' 같은 복합 상황에서 LOCK_UNSAFE_PATH → 원문 Node 오류로 바뀐다. safeLocks 는 collectLocks 가 정상 반환해야만 unsafeLocks[0] 을 던질 수 있다. 일반 경로(단일 원인)에는 영향 없음. 필요하면 onUnsafe 가 하나라도 모였을 때 이후 일반 오류를 래핑하거나 collectLocks 에서 catch 후 unsafeLocks 가 있으면 그 첫 오류를 우선 던지는 식으로 순서를 보존할 수 있다."
-    },
-    {
-      "path": "skills/issue-start/scripts/issue-observe.test.mjs",
-      "start_line": 245,
-      "end_line": 262,
-      "category": "test",
-      "severity": "low",
-      "content": "요구사항 'caveat 문구(진행 중인 작업도 중단된 것으로 보일 수 있다)는 저장소 범위일 때만 붙는다' 중 '사용자 범위에는 붙지 않는다' 쪽을 단언하는 테스트가 없다. ~/.issue 루프 테스트(245행, 다음 테스트 observedState 단언)는 global-user-settings 진단의 message 에 caveat 가 없는지 확인하지 않아, issue-observe.mjs 367행의 scope === 'repository' 조건이 빠져도 통과한다. 또 overview 에 추가된 safeLocks(ctx) 경로(issue-observe.mjs 675행)는 어떤 테스트도 루프 HOME 에서 실행하지 않는다."
-    }
-  ]
+  "findings": []
 }
