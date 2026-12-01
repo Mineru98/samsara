@@ -469,7 +469,7 @@ test('#356 gh-env.ps1 폴백은 node 와 같은 os·family 판정 표를 쓰고,
   assert.equal((body.match(/Move-IfAbsent \$tmpPath/g) ?? []).length, 2, '설정 파일을 만드는 경로는 두 곳뿐이다');
 });
 
-test('#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고 새로 만들거나 옮긴 설정을 0700/0600 으로 둔다', {
+test('#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 0700/0600 으로 둔다', {
   skip: (!PWSH && 'pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다)') || (process.platform === 'win32' && 'POSIX 권한 비교'),
 }, (t) => {
   const mode = (file) => (fs.statSync(file).mode & 0o777).toString(8);
@@ -485,10 +485,15 @@ test('#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고 
       fs.mkdirSync(path.join(s.home, '.issue-plugin'));
       fs.writeFileSync(path.join(s.home, '.issue-plugin', 'settings.json'), `${JSON.stringify({ ...json(nodeSide.file), ...ISSUE_KEYS })}\n`, { mode: 0o644 });
     }
-    const r = spawnSync(PWSH, ['-NoProfile', '-File', path.join(DIR, 'gh-env.ps1'), 'detect'], {
-      env: { HOME: s.home, PATH: path.dirname(PWSH), DOTNET_CLI_TELEMETRY_OPTOUT: '1' }, encoding: 'utf8', timeout: 60_000,
+    // pwsh 가 node·python 과 같은 폴더에 있으면 ps1 이 그쪽으로 넘어가므로 pwsh 링크만 든 PATH 를 준다.
+    const bin = path.join(s.dir, 'pwsh-only');
+    fs.mkdirSync(bin);
+    fs.symlinkSync(PWSH, path.join(bin, 'pwsh'));
+    const r = spawnSync(path.join(bin, 'pwsh'), ['-NoProfile', '-File', path.join(DIR, 'gh-env.ps1'), 'detect'], {
+      env: { HOME: s.home, PATH: bin, DOTNET_CLI_TELEMETRY_OPTOUT: '1' }, encoding: 'utf8', timeout: 60_000,
     });
     assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^RUNTIME=ps1$/m, '폴백을 탔다');
     assert.equal(mode(path.dirname(s.file)), '700', `legacy=${legacy}`);
     assert.equal(mode(s.file), '600', `legacy=${legacy}`);
     if (legacy) assert.deepEqual(issueKeysOf(json(s.file)), ISSUE_KEYS);
