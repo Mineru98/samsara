@@ -177,10 +177,11 @@ test('GraphQL 리뷰 응답 줄이 객체가 아니면 스택 없이 한 줄 오
   }, /^✗ gh api graphql --paginate 응답이 예상한 객체 모양이 아닙니다: [^\n]*\n$/);
 });
 
-test('id 가 없거나 null 인 리뷰는 attribution 줄이 있어도 건너뛰고 사유를 알리며 그 리뷰로는 쓰지 않는다', (t) => {
+test('id 가 없거나 잘못된 리뷰는 attribution 줄이 있어도 건너뛰고 사유를 알리며 그 리뷰로는 쓰지 않는다', (t) => {
   const reviews = [
     { url: 'https://github.com/o/r/pull/2#pullrequestreview-a', body: `id 없음\n${FOOTER}\n` },
     { id: null, url: 'https://github.com/o/r/pull/2#pullrequestreview-b', body: `id null\n${FOOTER}\n` },
+    { id: { toString: null }, url: 'https://github.com/o/r/pull/2#pullrequestreview-c', body: `id 객체\n${FOOTER}\n` },
   ];
   const run = setup(t, { GH_RAW_GRAPHQL: `${JSON.stringify({ number: 2, more: false, reviews })}\n` });
   const r = run('--repo', 'o/r', '--apply');
@@ -188,6 +189,7 @@ test('id 가 없거나 null 인 리뷰는 attribution 줄이 있어도 건너뛰
   assert.equal(r.stderr, [
     '! review 건너뜀: id(없음)가 올바르지 않아 수정할 경로를 만들 수 없습니다 https://github.com/o/r/pull/2#pullrequestreview-a',
     '! review 건너뜀: id(없음)가 올바르지 않아 수정할 경로를 만들 수 없습니다 https://github.com/o/r/pull/2#pullrequestreview-b',
+    '! review 건너뜀: id({"toString":null})가 올바르지 않아 수정할 경로를 만들 수 없습니다 https://github.com/o/r/pull/2#pullrequestreview-c',
     '',
   ].join('\n'));
   assert.doesNotMatch(r.stdout, /^review /m);

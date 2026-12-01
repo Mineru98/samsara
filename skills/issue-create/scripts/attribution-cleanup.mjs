@@ -78,27 +78,24 @@ function collectTargets(repo) {
     .map((item) => ({
       kind: item.pr ? 'pr' : 'issue',
       id: item.number,
-      ref: `#${item.number}`,
       url: item.url,
-      apiPath: `repos/${repo}/issues/${item.number}`,
+      collectionPath: `repos/${repo}/issues`,
       body: item.body,
     }));
   const comments = listJson(`repos/${repo}/issues/comments?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'comment',
       id: item.id,
-      ref: `comment ${item.id}`,
       url: item.url,
-      apiPath: `repos/${repo}/issues/comments/${item.id}`,
+      collectionPath: `repos/${repo}/issues/comments`,
       body: item.body,
     }));
   const reviews = listReviews(repo)
     .map((item) => ({
       kind: 'review',
       id: item.id,
-      ref: `review ${item.id}`,
       url: item.url,
-      apiPath: `repos/${repo}/pulls/${item.number}/reviews/${item.id}`,
+      collectionPath: `repos/${repo}/pulls/${item.number}/reviews`,
       method: 'PUT',
       body: item.body,
     }));
@@ -106,18 +103,16 @@ function collectTargets(repo) {
     .map((item) => ({
       kind: 'review-comment',
       id: item.id,
-      ref: `review-comment ${item.id}`,
       url: item.url,
-      apiPath: `repos/${repo}/pulls/comments/${item.id}`,
+      collectionPath: `repos/${repo}/pulls/comments`,
       body: item.body,
     }));
   const releases = listJson(`repos/${repo}/releases?per_page=100`, '{id, url: .html_url, body}')
     .map((item) => ({
       kind: 'release',
       id: item.id,
-      ref: `release ${item.id}`,
       url: item.url,
-      apiPath: `repos/${repo}/releases/${item.id}`,
+      collectionPath: `repos/${repo}/releases`,
       body: item.body,
     }));
   return [...issues, ...comments, ...reviews, ...reviewComments, ...releases]
@@ -125,8 +120,15 @@ function collectTargets(repo) {
     .filter((target) => {
       if (!target.removed.length) return false;
       if (Number.isSafeInteger(target.id) && target.id > 0) return true;
-      console.error(`! ${target.kind} 건너뜀: id(${target.id ?? '없음'})가 올바르지 않아 수정할 경로를 만들 수 없습니다 ${target.url ?? ''}`.trimEnd());
+      const id = target.id && typeof target.id === 'object'
+        ? JSON.stringify(target.id).slice(0, 80)
+        : (target.id ?? '없음');
+      console.error(`! ${target.kind} 건너뜀: id(${id})가 올바르지 않아 수정할 경로를 만들 수 없습니다 ${target.url ?? ''}`.trimEnd());
       return false;
+    })
+    .map((target) => {
+      const refPrefix = target.kind === 'issue' || target.kind === 'pr' ? '#' : `${target.kind} `;
+      return { ...target, ref: `${refPrefix}${target.id}`, apiPath: `${target.collectionPath}/${target.id}` };
     });
 }
 
