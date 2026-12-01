@@ -315,6 +315,21 @@ test('원격 base ref 를 읽지 못하면 최신 base 를 검증하지 못한 �
   assert.deepEqual(r.merges, []);
 }));
 
+test('스택 base 가 지워져 PR 이 기본 브랜치로 재지정되면 원격 조회보다 먼저 STALE_BASE_BRANCH 로 멈춘다', () => {
+  const w = world();
+  try {
+    w.patch({ pr: { ...w.read().pr, baseRefName: 'stack' } });
+    w.approve();
+    w.patch({ pr: { ...w.read().pr, baseRefName: 'main' } });
+    const r = w.merge();
+    assert.equal(r.code, HELD, r.stderr);
+    assert.equal(r.json.holdCode, 'STALE_BASE_BRANCH');
+    assert.deepEqual(r.merges, []);
+  } finally {
+    w.done();
+  }
+});
+
 test('merge 되지 않고 닫힌 PR 은 merge 하지 않는다', () => within({}, (w) => {
   w.patch({ pr: { ...w.read().pr, state: 'CLOSED' } });
   const r = w.merge();

@@ -853,6 +853,7 @@ function cmdMerge(args) {
       return null;
     }
     if (live.state !== 'OPEN') return { holdCode: 'PR_NOT_OPEN', facts: { prState: live.state } };
+    if (live.baseRefName !== approval.target.baseBranch) return { holdCode: 'STALE_BASE_BRANCH', facts: { baseBranch: live.baseRefName } };
     // 열린 PR 의 baseRefOid 는 base 끝을 따라가지 않는다. 원격 ref 로 최신 base 를 읽어 다시 합쳐 본다. 못 읽으면 검증하지 못한 것이다.
     const remote = git(['ls-remote', 'origin', `refs/heads/${approval.target.baseBranch}`], { cwd: root });
     const remoteBase = remote.code === 0 && /^[0-9a-f]{40}\b/.test(remote.out) ? remote.out.slice(0, 40) : null;
