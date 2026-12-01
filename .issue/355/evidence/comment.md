@@ -1,9 +1,37 @@
-## 작업 요약 (재진입 갱신)
+## 작업 요약 (재진입 2차 갱신)
+
+1차 재진입 리뷰가 남긴 scheduler 결함 3건(history 없음, entries 배열, base·저장소 불일치)을 오케스트레이터 지시대로 이 PR 에서 고쳤습니다. 셋 다 D36(손상 scheduler 를 queue·doctor·overview 와 schedule 이 다르게 판정)과 같은 결함입니다. 최신 main(02387b5, #369 도움말·오류 문구)도 반영했습니다. 이 리포트는 최종 커밋(6d80f7a) 기준입니다.
+
+- 판정 규칙을 공유 모듈 `tools/shared/issue-scheduler-store.mjs` 한 곳에 모았습니다. issue-merge 의 `loadStore`(schedule·mark·hold·release)와 issue-start 의 `collectQueue`(queue·doctor·overview, issue-watch watchdog 도 queue 를 씁니다)가 같은 `storeProblem`·`entryProblem` 을 씁니다.
+- 파일 단위. `schemaVersion` 이 다르면 `SCHEDULER_UNSUPPORTED_SCHEMA`. `entries` 가 객체가 아니거나(배열·null·문자열) 파일의 `baseBranch`·`repositoryId` 가 위치와 다르면 `SCHEDULER_CORRUPT`.
+- 항목 단위. schedule 이 덮어쓰기 전에 읽는 필드를 모두 봅니다. 항목 키와 같은 `prNumber`, 허용된 `status`, 양의 정수 `issueId`, 0 이상 정수 `retryCount`, 배열 `history`·`settledOperations`, 비었거나 지나간 ISO 시각인 `observedAt`. 어긋나면 `SCHEDULER_CORRUPT` 이고, queue·overview 는 나머지 항목을 그대로 보여 줍니다.
+- schedule·mark·release 는 이 경우 `TypeError` 없이 `✗ SCHEDULER_CORRUPT: <사유>: <파일>` 로 exit 2 이고 저장 파일을 바꾸지 않습니다.
+- 리뷰가 순서대로 찾은 `settledOperations`·`issueId`·`retryCount`·`observedAt`·키 불일치도 같은 결함이라 함께 막았습니다.
+- #369 의 CLI 출력 규칙에 맞춰 이 PR 이 더한 문구를 해라체로 바꾸고 Node 원문 오류 코드(`EISDIR`·`ENOENT`)를 사유 문장으로 바꿨습니다. 설정 검증 메시지가 받은 값을 보이지 않는 것은 규칙 문서에 예외로 적었습니다. main 과 겹친 `gh-env.mjs` 는 main 의 사용법·검증을 그대로 두고 이 PR 의 `reportSettingsError` 감싸기만 얹었습니다.
+
+| 손상 저장 파일 | 전 (816ec2b, PR head): queue · mark · release | 후 (6d80f7a): queue · mark · release |
+| --- | --- | --- |
+| `history` 없음 / `null` | `[ok]` · `TypeError` exit 1 · `TypeError` exit 1 | `SCHEDULER_CORRUPT` · exit 2 · exit 2 |
+| `settledOperations` 없음 | `[ok]` · exit 0, 파일 바뀜 · `TypeError` exit 1 | `SCHEDULER_CORRUPT` · exit 2 · exit 2 |
+| `issueId` null | `[ok]` · exit 2(다른 사유) · `TypeError` exit 1 | `SCHEDULER_CORRUPT` · exit 2 · exit 2 |
+| `retryCount` 없음 | `[ok]` · exit 0 · exit 0, `NaN` 기록 | `SCHEDULER_CORRUPT` · exit 2 · exit 2 |
+| `observedAt` 객체·미래·ISO 아님 | `[ok]` · exit 0 · exit 0 (sync 가 그 항목을 계속 건너뜀) | `SCHEDULER_CORRUPT` · exit 2 · exit 2 |
+| 키 101 에 `prNumber` 999 | `[ok]` · exit 0 · exit 0 | `SCHEDULER_CORRUPT` · exit 2 · exit 2 |
+| `entries` 배열 | `[ok]` · `SCHEDULER_ENTRY_NOT_FOUND` · 같음 | `SCHEDULER_CORRUPT` · exit 2 · exit 2 |
+| `baseBranch`·`repositoryId` 가 위치와 다름 | `[ok]` · `SCHEDULER_CORRUPT` · 같음 | `SCHEDULER_CORRUPT` · exit 2 · exit 2 |
+
+후 열의 저장 파일은 12종 모두 그대로입니다. 원본 출력: [before/r3-scheduler.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/before/r3-scheduler.txt) · [after/r3-scheduler.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/r3-scheduler.txt). 재현 도구: [repro-r3.sh](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/tools/repro-r3.sh) (`repro-r3.sh <커밋> <작업 폴더>`). 1차 재현([repro-r2.sh](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/tools/repro-r2.sh))도 6d80f7a 에서 다시 돌려 credential 노출 0회를 확인했습니다([after/r2-reentry.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/r2-reentry.txt)).
+
+회귀 테스트. `issue-merge-scheduler.test.mjs` 의 표 테스트가 위 손상 15가지마다 schedule·mark 가 exit 2 `SCHEDULER_CORRUPT` 이고 `TypeError`·스택이 없으며 저장 파일이 그대로인지, 같은 파일을 queue·doctor·overview 가 `SCHEDULER_CORRUPT` 로 보는지 확인합니다. 공유 상태 목록과 scheduler 전이표가 같은지도 고정합니다. 수정 전 코드에서는 첫 경우부터 `TypeError` 로 실패합니다. issue-watch 와 observe 테스트의 저장 파일 fixture 는 schedule 이 실제로 쓰는 위치(base 해시 이름)·`repositoryId`·필드로 맞췄습니다.
+
+---
+
+## 재진입 1차 (899407d 기준)
 
 merge 직전 통합 재리뷰에서 이 PR 코드의 medium 2건이 나와 merge 를 보류했고, 두 건을 고쳤습니다. 이 리포트는 최종 커밋(899407d) 기준입니다.
 
 - security. doctor 의 settings 점검이 설정 오류 메시지를 그대로 출력하는데, 타입이 틀린 설정이면 그 값을 `JSON.stringify` 해 메시지에 넣었습니다. 그래서 `worktree` 배열 안 `password` 같은 credential 이 doctor 텍스트와 `--json` 출력에 평문으로 남았습니다. 이제 메시지에는 키 경로와 기대 타입만 씁니다. 같은 리뷰가 찾은 `schemaVersion` 오류와 JSON 파싱 오류 메시지의 값·파일 조각도 뺐습니다.
-- bug. scheduler `loadStore` 가 `Object.hasOwn` 로 status 를 검사해 `["preflight"]` 같은 배열 status 가 문자열 키로 바뀌어 통과했습니다. queue·overview 는 이 항목을 `SCHEDULER_CORRUPT` 로 보는데 `schedule mark` 는 상태를 바꿔 저장했습니다. 이제 `SCHEDULER_STATUSES.includes` 로 문자열 상태만 받습니다. `entries` 가 없거나 객체가 아닐 때도 두 쪽 모두 `SCHEDULER_UNSUPPORTED_SCHEMA` 로 봅니다.
+- bug. scheduler `loadStore` 가 `Object.hasOwn` 로 status 를 검사해 `["preflight"]` 같은 배열 status 가 문자열 키로 바뀌어 통과했습니다. queue·overview 는 이 항목을 `SCHEDULER_CORRUPT` 로 보는데 `schedule mark` 는 상태를 바꿔 저장했습니다. 이제 `SCHEDULER_STATUSES.includes` 로 문자열 상태만 받습니다. `entries` 판정은 2차에서 `SCHEDULER_CORRUPT` 로 바꿨습니다(위).
 
 | 결함 | 재현 | 전 (7904152, PR head) | 후 (899407d) |
 | --- | --- | --- | --- |
@@ -73,8 +101,10 @@ D37 재현 조건: 저장소 설정에 `provider.github`(또는 `provider.jira`)
 
 ## 검증
 
-- 재진입 최종(899407d) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1038건 pass 1027 / fail 0 / skip 11. skip 11건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다. `node scripts/build-shared-modules.mjs --check`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r2.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r2.txt)
-- 재진입 코드 리뷰(issue-review, 별도 서브에이전트) 2회. 1차(d18184a) medium 1·low 2 중 medium(schemaVersion·JSON 파싱 메시지)과 low(entries 형태 판정)를 고쳤고, 허용값 오타 표시는 위 사유로 유지했습니다. 2차(899407d, 최종) critical 0·high 0·medium 2·low 1. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
+- 재진입 2차 최종(6d80f7a, 최신 main 02387b5 반영) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1047건 pass 1035 / fail 0 / skip 12. skip 12건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다(목록은 결과 파일에 있습니다). `node scripts/build-shared-modules.mjs --check`(19 sources, 71 copies), `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r3.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r3.txt)
+- 재진입 2차 코드 리뷰(issue-review, 별도 서브에이전트) 4회. 매번 critical·high 0 이었고, medium 으로 나온 `settledOperations`·`issueId`·`observedAt`(객체, 그다음 형식·미래)를 차례로 막았습니다. 최종(6d80f7a)은 critical 0·high 0·medium 0·low 3 입니다. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
+- 재진입 1차(899407d) 전체 회귀 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1038건 pass 1027 / fail 0 / skip 11. skip 11건은 Worktrunk(wt)·pwsh 미설치 환경 조건입니다. `node scripts/build-shared-modules.mjs --check`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests-r2.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests-r2.txt)
+- 재진입 코드 리뷰(issue-review, 별도 서브에이전트) 2회. 1차(d18184a) medium 1·low 2 중 medium(schemaVersion·JSON 파싱 메시지)과 low(entries 형태 판정)를 고쳤고, 허용값 오타 표시는 위 사유로 유지했습니다. 2차(899407d, 최종) critical 0·high 0·medium 2·low 1. 2차 이전 결과입니다.
 - 이전 라운드 전체 회귀(8ea904c): 1018건 pass 1007 / fail 0 / skip 11. 중간 실행 한 번에서 `issue-lock.test.mjs` 의 lock 대기 시간 테스트(#301)가 1건 실패했습니다. `issue-lock.mjs` 는 바꾸지 않았고 단독 3회와 전체 재실행에서 모두 통과했습니다. `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check` 통과. [after/tests.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/after/tests.txt)
 - 최신 main(40c6139, #365 포함)에 rebase 한 뒤 다시 돌린 결과입니다. 겹친 곳은 생성물인 계약 번들뿐이었고 빌드로 재생성했습니다. `guarded`·`prDetails`·scheduler `loadStore` 는 #365 변경과 함께 남아 있습니다.
 - 코드 리뷰(issue-review, 별도 서브에이전트) 4회. 1차 medium 2·low 4 중 5건을 고쳤습니다. 3차에서 새로 나온 low 1건(이전 필요 안내가 legacy 를 옮기지 않는 `issue-start base` 를 예로 듦)은 실행으로 확인해 `issue-start fetch`·`issue-merge inventory` 로 고쳤습니다. 최종 결과는 [review.json](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/355/evidence/review.json) 입니다.
@@ -82,9 +112,10 @@ D37 재현 조건: 저장소 설정에 `provider.github`(또는 `provider.jira`)
 
 ## 남은 이슈
 
-- scheduler 항목의 `history` 가 없거나 `null` 이면 queue·overview 는 정상으로 보지만 `schedule` 은 `TypeError` 로 멈춥니다. main(952390e)에서도 같은 동작입니다. (재진입 리뷰 medium)
-- `entries` 가 배열(`[]`)이면 두 쪽 모두 받아들이고, `schedule` 이 배열에 항목을 써서 다음 실행부터 `SCHEDULER_CORRUPT` 가 됩니다. main 에서도 같은 동작입니다. (재진입 리뷰 medium)
-- 저장 파일의 `baseBranch`·`repositoryId` 가 파일 위치와 다르면 `schedule` 은 `SCHEDULER_CORRUPT` 로 멈추지만 queue·doctor·overview 는 이 필드를 보지 않아 `[ok]` 로 보입니다. main 에서도 같은 동작입니다. (재진입 리뷰 low)
+- scheduler 항목에 `status`·`prNumber` 가 아예 없으면 손상 사유 문구에 `undefined` 가 찍히고, status 사유에 허용값 목록이 없습니다. 판정(`SCHEDULER_CORRUPT`, exit 2)은 맞습니다. (재진입 2차 리뷰 low)
+- doctor 의 settings 항목이 SettingsError 메시지를 그대로 써서 `✗ SETTINGS_CORRUPT  SETTINGS_CORRUPT: …` 처럼 코드가 두 번 나옵니다. (재진입 2차 리뷰 low)
+- `warnRepoOnlyKeys` 경고(접속 키를 저장소 설정에서 읽지 않는다는 안내)는 이전부터 쓰던 합니다체 그대로입니다. 이번에 문구가 아니라 한 번만 내는 동작만 바꿨습니다. (재진입 2차 리뷰 low)
+- scheduler 를 읽지 못한 이유는 queue·doctor·overview 에 코드(`SCHEDULER_CORRUPT`)로만 나오고 사유 문장은 schedule 쪽에만 나옵니다. JSON 구조를 바꾸지 않으려고 두었습니다. (재진입 2차 리뷰 low)
 - `hooks/check-cli.mjs` 세션 시작 안내가 설정 읽기 실패 원인을 `SETTINGS_UNREADABLE` 로만 보여 주고 EISDIR·EACCES 는 빠집니다. hook 은 멈추지 않고 이전처럼 한 줄로 알립니다. (리뷰 low)
 - overview 의 "이 파일의 항목은 위에 없다" 문구는 status 만 잘못된 부분 손상 파일에서는 정확하지 않습니다. 그 파일의 유효 항목은 위에 표시됩니다. (리뷰 low)
 - `resolve --push` hold 의 detail 과, 안내에 없는 lock 코드를 다시 던지는 분기에는 전용 회귀 테스트가 없습니다. merge 경로 테스트가 같은 `guarded` 를 지납니다. (리뷰 low)

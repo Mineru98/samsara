@@ -1,0 +1,61 @@
+commit 6d80f7a
+#### history 없음
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 history 가 배열이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 history 가 배열이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### history null
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 history 가 배열이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 history 가 배열이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### settledOperations 없음
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 settledOperations 가 배열이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 settledOperations 가 배열이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### issueId null
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 issueId 가 양의 정수가 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 issueId 가 양의 정수가 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### retryCount 없음
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 retryCount 가 0 이상의 정수가 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 retryCount 가 0 이상의 정수가 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### observedAt 객체
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 observedAt 가 비었거나 지나간 ISO 시각이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 observedAt 가 비었거나 지나간 ISO 시각이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### observedAt 미래
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 observedAt 가 비었거나 지나간 ISO 시각이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 observedAt 가 비었거나 지나간 ISO 시각이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### observedAt ISO 아님
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 observedAt 가 비었거나 지나간 ISO 시각이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 observedAt 가 비었거나 지나간 ISO 시각이 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### prNumber 가 키와 다름
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 1개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 prNumber 999 가 항목 키와 다르다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 항목 101 의 prNumber 999 가 항목 키와 다르다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### entries 배열
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 0개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: entries 가 객체가 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: entries 가 객체가 아니다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### baseBranch 다름
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 0개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 다른 저장소·base 의 파일: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 다른 저장소·base 의 파일: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### repositoryId 다름
+  queue unreadable: ["SCHEDULER_CORRUPT"] | doctor: [error] queue: scheduler 0개, 읽지 못한 파일 1개
+  schedule mark exit=2 | ✗ SCHEDULER_CORRUPT: 다른 저장소·base 의 파일: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ✗ SCHEDULER_CORRUPT: 다른 저장소·base 의 파일: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로

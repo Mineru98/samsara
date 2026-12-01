@@ -1,4 +1,4 @@
-commit 899407d
+commit 6d80f7a
 #### (1) 설정 credential 노출: 출력에 'LEAK-R2-X1' 가 몇 번 나오는가
 설정 {"worktree":[{"password":"LEAK-R2-X1"}]}
   text 노출 0회 | json 노출 0회
@@ -17,5 +17,5 @@ commit 899407d
 #### (2) 배열 status ["preflight"] 항목
 queue(overview 와 같은 판정): [{"file":"0d6e4079e36703eb.json","error":"SCHEDULER_CORRUPT"}]
 schedule mark → exit=2
-  | ERROR: SCHEDULER_CORRUPT: 항목 101 의 status ["preflight"] 는 허용되지 않는다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  | ✗ SCHEDULER_CORRUPT: 항목 101 의 status ["preflight"] 는 허용되지 않는다: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
 mark 뒤 저장된 status: ["preflight"]

@@ -1,0 +1,61 @@
+commit 816ec2b
+#### history 없음
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=1 | TypeError: entry.history is not iterable
+  schedule release exit=1 | TypeError: entry.history is not iterable
+  저장 파일 그대로
+#### history null
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=1 | TypeError: entry.history is not iterable
+  schedule release exit=1 | TypeError: entry.history is not iterable
+  저장 파일 그대로
+#### settledOperations 없음
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=0 | 
+  schedule release exit=1 | TypeError: entry.settledOperations is not iterable
+  저장 파일 바뀜
+#### issueId null
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=2 | ERROR: SCHEDULER_INVALID_TRANSITION: PR #101 merging -> resolving
+  schedule release exit=1 |   if (!Number.isSafeInteger(n) || n <= 0) throw new TypeError(`issue lock id 는 양의 정수여야 한다: ${value}`);
+  저장 파일 그대로
+#### retryCount 없음
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=0 | 
+  schedule release exit=0 |    "pr": 101,
+  저장 파일 바뀜
+#### observedAt 객체
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=0 | 
+  schedule release exit=0 |    "pr": 101,
+  저장 파일 바뀜
+#### observedAt 미래
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=0 | 
+  schedule release exit=0 |    "pr": 101,
+  저장 파일 바뀜
+#### observedAt ISO 아님
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=0 | 
+  schedule release exit=0 |    "pr": 101,
+  저장 파일 바뀜
+#### prNumber 가 키와 다름
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=0 | 
+  schedule release exit=0 |    "pr": 999,
+  저장 파일 바뀜
+#### entries 배열
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=2 | ERROR: SCHEDULER_ENTRY_NOT_FOUND: PR #101 는 이 base 의 scheduler 에 없다
+  schedule release exit=2 | ERROR: SCHEDULER_ENTRY_NOT_FOUND: PR #101 는 이 base 의 scheduler 에 없다
+  저장 파일 그대로
+#### baseBranch 다름
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=2 | ERROR: SCHEDULER_CORRUPT: 다른 저장소·base 의 파일: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ERROR: SCHEDULER_CORRUPT: 다른 저장소·base 의 파일: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
+#### repositoryId 다름
+  queue unreadable: [] | doctor: [ok] queue: scheduler 1개, 읽지 못한 파일 0개
+  schedule mark exit=2 | ERROR: SCHEDULER_CORRUPT: 다른 저장소·base 의 파일: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  schedule release exit=2 | ERROR: SCHEDULER_CORRUPT: 다른 저장소·base 의 파일: $W/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+  저장 파일 그대로
