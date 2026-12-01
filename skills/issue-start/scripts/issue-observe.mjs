@@ -19,8 +19,8 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { git, inferIssue, run } from './issue-common.mjs';
 import { listOperations, TRANSITIONS } from './issue-journal.mjs';
-import { inspectLocks, repoIdentity } from './issue-lock.mjs';
-import { reconcileWorktreeCreate } from './issue-recovery.mjs';
+import { inspectLocks, repoIdentity, worktreeId } from './issue-lock.mjs';
+import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { createTracker } from './issue-tracker.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
 
@@ -35,17 +35,6 @@ const CLOSED_LABEL = 'status:close';
 const TRACKER_LIMIT = 200;
 
 /* ------------------------------------------------------------------ 수집 */
-
-/** lock 의 worktree id 와 같은 정규화. 아직 없거나 지워진 경로는 존재하는 가장 가까운 조상만 realpath 로 푼다. */
-function realish(p) {
-  let existing = path.resolve(p);
-  const missing = [];
-  while (!fs.existsSync(existing)) {
-    missing.unshift(path.basename(existing));
-    existing = path.dirname(existing);
-  }
-  return path.join(fs.realpathSync(existing), ...missing);
-}
 
 function collectLocks(ctx) {
   ctx.locks ??= inspectLocks({ cwd: ctx.root, home: ctx.home }).map((lock) => ({
@@ -71,13 +60,6 @@ function collectWorktrees(ctx) {
   return ctx.worktrees;
 }
 
-/** 옮겨 온 .issue/ 는 기준 브랜치가 무시 블록을 커밋하지 않았으면 untracked 로 보인다. 사용자 변경이 아니다. */
-function dirtyOf(worktree) {
-  const status = git(['--no-optional-locks', 'status', '--porcelain=v2', '-z'], { cwd: worktree });
-  if (status.code !== 0) return null;
-  return status.out.split('\0').some((item) => item !== '' && !/^\? \.issue(\/|$)/.test(item));
-}
-
 function collectAgents(ctx) {
   if (ctx.agents) return ctx.agents;
   const r = run('herdr', ['agent', 'list']);
@@ -93,11 +75,11 @@ function collectAgents(ctx) {
     ctx.agents = { available: false, error: r.code === 0 ? 'herdr agent list 출력이 JSON 이 아니다' : (r.err || r.out || 'herdr 를 실행하지 못했다'), agents: [], everyone: [] };
     return ctx.agents;
   }
-  const inside = (dir, wt) => dir === realish(wt.path) || dir.startsWith(`${realish(wt.path)}${path.sep}`);
+  const inside = (dir, wt) => dir === worktreeId(wt.path) || dir.startsWith(`${worktreeId(wt.path)}${path.sep}`);
   const all = collectWorktrees(ctx);
   const worktrees = all.filter((wt) => wt.issueId !== null && !wt.main);
   const everyone = list.map((a) => {
-    const dirs = [a.cwd, a.foreground_cwd].filter(Boolean).map(realish);
+    const dirs = [a.cwd, a.foreground_cwd].filter(Boolean).map((dir) => worktreeId(dir));
     // 이슈 번호는 저장소마다 따로다. 다른 저장소에서 도는 agent 는 이 저장소의 어느 이슈에도 붙지 않는다.
     const inRepo = dirs.some((dir) => all.some((wt) => inside(dir, wt)));
     const { role, issueIds } = roleOf(a.name);
@@ -208,7 +190,7 @@ function collectOperations(ctx) {
     if (TRANSITIONS[op.status].length === 0) continue;
     // 실행 경계는 이슈 lock 이나(이슈를 모르면) 워크트리 lock 을 쥔다. 다른 명령이 같은 lock 을 쥐어도 active 로 보인다.
     const active = (op.issueId !== null && heldIssues.has(String(op.issueId)))
-      || (op.worktreePath !== null && heldWorktrees.has(realish(op.worktreePath)));
+      || (op.worktreePath !== null && heldWorktrees.has(worktreeId(op.worktreePath)));
     const recovery = !active && op.operationType === 'worktree-create'
       ? reconcileWorktreeCreate(ctx.root, op, { pendingMetadata: (target) => ctx.pendingMetadata(op, target) })
       : null;
@@ -328,7 +310,10 @@ function doctor(ctx, opts) {
   for (const lock of locks) {
     const owner = lock.pid ? `pid ${lock.pid} @ ${lock.host}${lock.operation ? `, ${lock.operation}` : ''}` : '소유자 기록 없음';
     const observedState = { ownerState: lock.ownerState, kind: lock.kind, path: lock.path, ageMs: lock.ageMs };
-    if (LIVE_OWNER.includes(lock.ownerState)) {
+    // pending 은 lock 을 기다리는 프로세스가 미리 써 둔 소유자 기록이다. lock 을 쥔 것도, 획득을 막는 것도 아니다.
+    if (lock.kind === 'pending' && !lock.reclaimable) {
+      findings.push(finding('info', 'LOCK_WAITING', `lock 대기 기록: ${lockLabel(lock)} — ${owner}${lock.ownerState === 'unknown' ? ' (소유자 확인 불가, 쓰는 중일 수 있다)' : ''}`, { observedState }));
+    } else if (LIVE_OWNER.includes(lock.ownerState)) {
       findings.push(finding('info', 'LOCK_HELD', `사용 중인 lock: ${lockLabel(lock)} — ${owner}`, { observedState }));
     } else if (lock.reclaimable) {
       findings.push(finding('warn', 'LOCK_STALE', `소유자가 끝난 lock: ${lockLabel(lock)} — ${owner}`, {
@@ -340,7 +325,7 @@ function doctor(ctx, opts) {
       }));
     }
   }
-  check('locks', locks.some((l) => l.ownerState === 'unknown') ? 'error' : locks.some((l) => l.reclaimable) ? 'warn' : 'ok',
+  check('locks', locks.some((l) => l.ownerState === 'unknown' && l.kind !== 'pending') ? 'error' : locks.some((l) => l.reclaimable) ? 'warn' : 'ok',
     `lock 파일 ${locks.length}개`);
 
   const worktrees = collectWorktrees(ctx);
@@ -425,7 +410,7 @@ export function observe(command, ctx, opts = {}) {
         ...base,
         worktrees: collectWorktrees(ctx).map(({ bare, ...wt }) => ({
           ...wt,
-          dirty: wt.prunable || bare ? null : dirtyOf(wt.path),
+          dirty: wt.prunable || bare ? null : worktreeDirty(wt.path),
           agents: agents.filter((a) => a.worktreePath === wt.path).map((a) => a.name ?? a.paneId),
         })),
       };
@@ -475,7 +460,8 @@ export function render(result) {
     case 'locks':
       if (result.locks.length === 0) say('남은 lock 이 없다.');
       for (const lock of result.locks) {
-        say(`${OWNER_TEXT[lock.ownerState]}  ${lockLabel(lock)}  ${lock.kind}  ${lock.pid ? `pid ${lock.pid} @ ${lock.host}` : '기록 없음'}  ${ago(lock.ageMs)} 전  ${lock.operation ?? ''}`.trimEnd());
+        const state = lock.kind === 'pending' && !lock.reclaimable ? '대기 중' : OWNER_TEXT[lock.ownerState];
+        say(`${state}  ${lockLabel(lock)}  ${lock.kind}  ${lock.pid ? `pid ${lock.pid} @ ${lock.host}` : '기록 없음'}  ${ago(lock.ageMs)} 전  ${lock.operation ?? ''}`.trimEnd());
       }
       break;
     case 'queue':

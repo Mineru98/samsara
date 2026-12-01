@@ -45,6 +45,7 @@ node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
 | `unknown` | 확인 불가 | 다른 호스트, 읽을 수 없는 기록, 비 Linux 의 자식 확인 불가. 자동으로 회수되지 않는다. 사람이 확인한 뒤 지운다 |
 
 `kind` 는 `lock`(`*.lock`), `claim`(`*.lock.reclaim-<token>`, 회수 중), `pending`(`*.lock.<token>.tmp`, 대기자의 소유자 기록)이다.
+`pending` 은 lock 을 기다리는 프로세스가 미리 써 둔 기록이라 lock 을 쥔 것이 아니다. 소유자가 살아 있거나 확인할 수 없으면 사람용 출력은 `대기 중`, doctor 는 `LOCK_WAITING`(info)으로 낸다. 쓰는 도중에 읽혀 확인할 수 없는 경우도 있어 지우라고 안내하지 않는다. 소유자가 끝난 pending 은 `회수 가능`(`LOCK_STALE`)이고 다음 획득이 지운다.
 
 `agents` 는 작업 폴더가 이 저장소의 주 체크아웃이나 워크트리 안에 있는 agent 만 보여 준다. 이슈 번호는 저장소마다 따로라서 다른 저장소의 `issue-<N>` 은 이 저장소의 이슈에 붙은 것이 아니다.
 `role` 은 agent 이름에서 정한다. `issue-<N>` 은 `start`, `merge-<N>-<M>…` 은 `merge`, 나머지는 `other` 다.
@@ -249,7 +250,8 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `RECOVERY_REQUIRED` | error | 중단된 Journal 작업, 또는 scheduler 의 복구 대기 항목 |
 | `OPERATION_RUNNING` | info | 살아 있는 프로세스가 진행 중인 작업 |
 | `JOURNAL_CORRUPT`, `JOURNAL_UNSUPPORTED_SCHEMA`, `JOURNAL_UNSAFE_PATH` | error | 읽지 못한 Journal 파일 |
-| `LOCK_HELD` | info | 살아 있는 소유자의 lock |
+| `LOCK_HELD` | info | 살아 있는 소유자가 쥔 lock (`kind` 가 `lock`·`claim`) |
+| `LOCK_WAITING` | info | lock 을 기다리는 프로세스의 대기 기록(`pending`) |
 | `LOCK_STALE` | warn | 회수 가능한 lock. 다음 획득이 회수한다 |
 | `LOCK_OWNER_UNKNOWN` | error | 소유자를 확인할 수 없는 lock. 사람이 확인 뒤 지운다 |
 | `WORKTREE_MISSING` | warn | 등록됐지만 폴더가 없는 워크트리 |

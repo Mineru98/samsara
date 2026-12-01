@@ -421,3 +421,41 @@ test('이슈를 모르는 작업은 워크트리 lock 을 쥔 프로세스가 �
   const [running] = f.json(['operations']).operations;
   assert.deepEqual([running.active, running.suggestedAction], [true, null]);
 });
+
+test('lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock 이 아니라 대기로 보인다', async (t) => {
+  const f = fixture(t);
+  const holder = await holdIssueLock(t, f, 905);
+  const waiter = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { withLocks } from ${JSON.stringify(LOCK_MODULE)};
+    withLocks([{ scope: 'issue', id: 905 }], () => {}, { cwd: ${JSON.stringify(f.repo)}, operation: 'test waiter', timeoutMs: 120000 });
+  `], { cwd: f.repo, env: f.env, stdio: 'ignore' });
+  t.after(() => { if (waiter.exitCode === null) waiter.kill('SIGKILL'); });
+  const lockDir = path.join(f.common, 'samsara', 'locks');
+  for (let i = 0; i < 200 && !readdirSync(lockDir).some((n) => n.endsWith('.tmp')); i += 1) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  }
+  f.writeLock('issue-906.lock.dead-waiter.tmp', lockRecord(906, deadPid()));
+  f.writeLock('issue-907.lock.half-written.tmp', '{"version":2,');
+
+  const locks = f.json(['locks']).locks;
+  const waiting = locks.find((l) => l.kind === 'pending' && l.id === '905');
+  assert.deepEqual([waiting.ownerState, waiting.reclaimable, waiting.pid], ['alive', false, waiter.pid]);
+  const human = f.start(['locks']).out.split('\n');
+  assert.match(human.find((l) => l.includes('issue-905.lock') && l.includes('pending')), /^대기 중 /);
+  assert.match(human.find((l) => l.includes('issue-905.lock') && /\slock\s/.test(l)), /^살아 있음 /);
+  assert.match(human.find((l) => l.includes('issue-906')), /^회수 가능 /);
+  assert.match(human.find((l) => l.includes('issue-907')), /^대기 중 /);
+
+  const doctor = f.json(['doctor', '--offline']);
+  const about = (file) => doctor.findings.filter((x) => x.observedState?.path?.endsWith(file)).map((x) => [x.code, x.severity]);
+  assert.deepEqual(about('issue-905.lock'), [['LOCK_HELD', 'info']]);
+  assert.deepEqual(about(path.basename(locks.find((l) => l === waiting).path)), [['LOCK_WAITING', 'info']]);
+  assert.deepEqual(about('issue-906.lock.dead-waiter.tmp'), [['LOCK_STALE', 'warn']]);
+  assert.deepEqual(about('issue-907.lock.half-written.tmp'), [['LOCK_WAITING', 'info']]);
+  assert.equal(doctor.checks.find((c) => c.name === 'locks').status, 'warn');
+  assert.equal(doctor.findings.some((x) => x.code === 'LOCK_OWNER_UNKNOWN'), false);
+
+  holder.kill('SIGKILL');
+  await new Promise((resolve) => waiter.once('exit', resolve));
+  assert.equal(f.json(['locks']).locks.some((l) => l.kind === 'pending' && l.id === '905'), false);
+});

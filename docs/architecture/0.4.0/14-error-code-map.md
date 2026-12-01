@@ -50,7 +50,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `LOCK_TIMEOUT` | `LOCK_TIMEOUT` | `withLocks` | 던짐(1). issue-merge `schedule` 은 2 | true | false |
 | `LOCK_OWNER_UNKNOWN` | `LOCK_OWNER_UNKNOWN` | 같음, doctor finding | 던짐(1). issue-merge `schedule` 은 2 | false | false |
 | `LOCK_HELD_IN_PROCESS`, `LOCK_ORDER_VIOLATION`, `LOCK_NOT_OWNER` | - | 같음 (프로그래밍 오류) | 던짐(1) | false | false |
-| `LOCK_STALE`, `LOCK_HELD` | - | doctor finding | 0 | true / - | false |
+| `LOCK_STALE`, `LOCK_HELD`, `LOCK_WAITING` | - | doctor finding | 0 | true / - / - | false |
 
 ### Provider (#210)
 

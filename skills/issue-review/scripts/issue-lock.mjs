@@ -170,8 +170,8 @@ function issueId(value) {
   return String(n);
 }
 
-/** 아직 없는 워크트리 경로도 만들어진 뒤와 같은 값이 나오게, 존재하는 가장 가까운 조상을 realpath 로 푼다. */
-function worktreeId(value, opts) {
+/** 아직 없는 워크트리 경로도 만들어진 뒤와 같은 값이 나오게, 존재하는 가장 가까운 조상을 realpath 로 푼다. worktree lock 의 id 다. */
+export function worktreeId(value, opts = {}) {
   if (typeof value !== 'string' || !value) throw new TypeError('worktree lock id 는 워크트리 경로여야 한다');
   let existing = path.resolve(opts.cwd ?? process.cwd(), value);
   const missing = [];
