@@ -127,6 +127,10 @@ function pureTreePath(root, key) {
 // ---------------------------------------------------------------- commands
 
 function cmdContext(args) {
+  if (args._.length) {
+    console.error(`✗ context 는 이슈 번호를 --issue <번호> 로 받는다. 받은 값: ${args._.join(' ')}\n\n${USAGE}`);
+    process.exit(2);
+  }
   const root = repoRoot();
   const branch = currentBranch();
   const base = detectBase(root, 'origin', args.base);
