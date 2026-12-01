@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 333,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "d34564ef0e637d8d27e58a480581ed4c88103a9e",
+  "reviewedSha": "6606a54bf8926fbfcab31b9f0686fe9e75392993",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 12,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-lock.test.mjs",
+      "start_line": 832,
+      "end_line": 852,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트는 '일시 오류 뒤 성공' 경로만 확인한다. 이번 변경으로 재시도 정규식이 넓어졌는데, (a) 재시도 대상이 아닌 오류(예: 'not a git repository')는 다시 읽지 않고 곧바로 반환하는지, (b) 일시 오류가 1초 기한(또는 timeout)을 넘도록 계속되면 실패 code·diagnostic 을 그대로 돌려주는지는 검증하지 않는다. 호출 횟수(calls 파일 줄 수 = 3)도 assert 하지 않아 재시도가 실제로 몇 번 일어났는지 확인되지 않는다. 구현(issue-lock.mjs:109)은 기한 뒤 실패를 그대로 돌려주므로 현재 동작은 맞지만, 회귀를 막을 테스트가 없다."
+    },
+    {
+      "path": "tools/shared/issue-lock.test.mjs",
+      "start_line": 842,
+      "end_line": 844,
+      "category": "test",
+      "severity": "low",
+      "content": "가짜 git 을 '#!/bin/sh' 스크립트로 만들어 PATH 앞에 둔다(PATH 는 finally 에서 원복되어 문제없음). Windows 에서는 spawnSync('git') 이 확장자 없는 sh 스크립트를 실행하지 못해 실제 git 이 호출되고 테스트가 실패하거나 의도와 다르게 통과한다. 같은 파일의 플랫폼 의존 테스트는 { skip: process.platform === 'win32' && ... } 처럼 건너뛰는데(768행), 이 테스트에는 skip 이 없다. path.delimiter 를 쓴 것으로 보아 이식성을 의도한 듯하나 실제로는 POSIX 전용이다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 109,
+      "end_line": 109,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "재시도 조건 /(failed to read|Invalid path) .*worktrees\\//는 stderr 의 어느 위치든 'worktrees/' 가 있으면 일치한다. 저장소 경로 자체에 'worktrees/' 가 들어 있으면(예: ~/worktrees/repo) 등록 항목과 무관한 영구 'failed to read'/'Invalid path' 오류도 매번 1초 동안 재시도한 뒤 반환된다. 기한 뒤 실패를 그대로 돌려주므로 오류를 삼키지는 않지만, '/worktrees/[^/]+' 처럼 등록 항목 경로 모양으로 좁히면 의도가 더 분명하고 불필요한 지연을 줄일 수 있다."
+    }
+  ]
+}
