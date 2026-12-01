@@ -1,0 +1,13 @@
+#!/bin/bash
+echo "$*" >> "${FAKE_GH_LOG:-/dev/null}"
+case "$1 $2" in
+"pr list") cat <<J
+[{"number":11,"headRefName":"fix/1-a","baseRefName":"main","isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","files":[{"path":".issue/1/evidence/e.md"}],"statusCheckRollup":[{"name":"t","conclusion":"SUCCESS"}],"headRefOid":"$(git rev-parse HEAD)","title":"a","url":"u","updatedAt":"2026-01-01T00:00:00Z"},
+{"number":12,"headRefName":"fix/2-b","baseRefName":"main","isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","files":[{"path":".issue/2/evidence/e.md"}],"statusCheckRollup":[{"name":"t","conclusion":"SUCCESS"}],"headRefOid":"x","title":"b","url":"u","updatedAt":"2026-01-01T00:00:00Z"},
+{"number":13,"headRefName":"fix/3-c","baseRefName":"main","isDraft":false,"mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","files":[{"path":".issue/3/evidence/e.md"}],"statusCheckRollup":[{"name":"t","conclusion":"SUCCESS"}],"headRefOid":"y","title":"c","url":"u","updatedAt":"2026-01-01T00:00:00Z"}]
+J
+;;
+"issue list") echo '[{"number":1,"state":"OPEN","labels":[{"name":"status:review"}]},{"number":2,"state":"OPEN","labels":[{"name":"status:review"}]},{"number":3,"state":"OPEN","labels":[{"name":"status:review"}]}]';;
+"auth status") exit 0;;
+*) echo "[]";;
+esac

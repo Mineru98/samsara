@@ -1,0 +1,85 @@
+#### D37 저장소 설정의 provider.github 무시 경고 횟수 (명령별 stderr 줄 수)
+issue-start/scripts/issue-start.mjs doctor → 경고 1회
+issue-start/scripts/issue-start.mjs overview 129 → 경고 2회
+issue-merge/scripts/issue-merge.mjs inventory → 경고 1회
+issue-create/scripts/issue-create.mjs mode → 경고 0회
+issue-start/scripts/issue-start.mjs fetch 129 --no-status → 경고 1회
+#### D38 저장소 설정 상위 키 타입 오류
+$ node issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ 워크트리 배치 방식이 결정되지 않았습니다.
+WORKTREE_LAYOUT_UNSET=1
+WORKTREE_LAYOUT_CHOICES=sibling,children
+  → exit=2
+$ node issue-start/scripts/issue-start.mjs base
+BASE=123
+SOURCE=project
+  → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/r37/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+#### D36 overview 가 손상된 scheduler 파일을 표시하는가
+$ node issue-start/scripts/issue-start.mjs overview 129 --offline
+의존 그래프 (기준 #129)
+  #129? unknown
+
+#129 (제목 모름)  unknown
+  PR        unknown  CI unknown
+
+흐름 통계 (Journal·scheduler 이력)
+  Journal 기록 없음
+  merge 대기  항목 0개 · 지금 대기 0개  -
+
+원격 조회: 트래커 건너뜀 · PR 건너뜀 · herdr 확인
+이 결과는 실행 승인의 근거가 아니다. 실행 명령은 실제 상태를 다시 보고 판정한다.
+  → exit=0
+#### D40 journal 디렉터리가 dangling symlink 일 때 worktree 생성
+$ node issue-start/scripts/issue-start.mjs worktree 129 --slug x --no-status
+  브랜치 : fix/129-x (신규, origin/main 기준)
+  워크트리: $S/fx/r37/repo-issue-129
+file://$S/repo/skills/issue-start/scripts/issue-journal.mjs:219
+      throw new JournalError('JOURNAL_UNSAFE_PATH', `디렉터리가 아니거나 symlink 다: ${part}`);
+            ^
+
+JournalError: JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다: $S/fx/r37/repo/.git/samsara/journal
+    at assertSafeDirs (file://$S/repo/skills/issue-start/scripts/issue-journal.mjs:219:13)
+  → exit=1
+#### D40 journal 파일 하나를 읽을 수 없을 때 operations (코드 중복 표기)
+$ node issue-start/scripts/issue-start.mjs operations
+✗ EACCES: EACCES: permission denied, open '$S/fx/r37/repo/.git/samsara/journal/20261201T094303785Z-56406bf4.json'
+  → exit=1
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+✗ EACCES: EACCES: permission denied, open '$S/fx/r37/repo/.git/samsara/journal/20261201T094303785Z-56406bf4.json'
+  → exit=1
+#### D40 없는 --batch-file
+$ node issue-merge/scripts/issue-merge.mjs approve --operation pr-merge --batch-file /nonexistent-355
+node:fs:483
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: ENOENT: no such file or directory, open '/nonexistent-355'
+    at Object.readFileSync (node:fs:483:20)
+    at cmdApprove (file://$S/repo/skills/issue-merge/scripts/issue-merge-guard.mjs:586:29)
+    at file://$S/repo/skills/issue-merge/scripts/issue-merge.mjs:1474:21
+  → exit=1
+#### D40 사용자 설정 lock 폴더가 링크 루프일 때 gh-env config set (f3-loop)
+$ node gh-setup/scripts/gh-env.mjs config set worktree.layout sibling
+file://$S/repo/skills/gh-setup/scripts/issue-lock.mjs:409
+    throw new LockError('LOCK_UNSAFE_PATH', { scope: key.scope, id: key.id, path: dir });
+          ^
+
+LockError: LOCK_UNSAFE_PATH: global-user-settings ($S/fx/r40-loop/.issue/locks)
+    at checkLockDirectory (file://$S/repo/skills/gh-setup/scripts/issue-lock.mjs:409:11)
+    at ensureLockDir (file://$S/repo/skills/gh-setup/scripts/issue-lock.mjs:397:5)
+    at acquire (file://$S/repo/skills/gh-setup/scripts/issue-lock.mjs:319:3)
+    at withLocks (file://$S/repo/skills/gh-setup/scripts/issue-lock.mjs:192:21)
+    at updateSettingsFile (file://$S/repo/skills/gh-setup/scripts/issue-settings.mjs:90:10)
+    at writeSettings (file://$S/repo/skills/gh-setup/scripts/gh-env.mjs:94:34)
+    at cmdDetect (file://$S/repo/skills/gh-setup/scripts/gh-env.mjs:205:3)
+  → exit=1

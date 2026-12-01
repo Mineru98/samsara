@@ -1,0 +1,122 @@
+{
+  "coverage": {
+    "total_files": 32,
+    "reviewed_files": 16,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-common.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-common.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-common.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-common.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-journal.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-journal.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(3 copies match) 확인"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(3 copies match) 확인"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(3 copies match) 확인"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 794,
+      "end_line": 794,
+      "category": "bug",
+      "severity": "medium",
+      "content": "resolve --push(conflict-push) 경로는 guarded 가 새로 돌려주는 { holdCode: JOURNAL_UNSAFE_PATH|LOCK_UNSAFE_PATH|LOCK_TIMEOUT|LOCK_OWNER_UNKNOWN, facts: { detail } } 의 facts 를 hold 에 넘기지 않는다(merge 1085·close 1198·cleanup 1462 는 ...redact(outcome.facts) 를 넘김). 새 HINT 는 \"detail 의 경로를 실제 디렉터리로 되돌리거나 지운 뒤\" 라고 안내하고 19-error-code-map.md 도 resolve --push 가 hold 3 으로 알린다고 적지만, conflict-push hold JSON 에는 detail 이 없어 사용자가 고칠 경로를 알 수 없다. ...redact(outcome.facts) 를 추가하고 resolve --push 회귀 테스트를 두어야 한다."
+    },
+    {
+      "path": "tools/shared/issue-settings.test.mjs",
+      "start_line": 809,
+      "end_line": 821,
+      "category": "test",
+      "severity": "medium",
+      "content": "\"git.baseBranch 가 문자열이 아니면 ... 덮지 않는다\" 테스트의 sandbox 저장소에는 refs/remotes/origin/* 가 없어 detectBase 의 detected 가 null 이고 recordBaseBranch(쓰기) 경로에 들어가지 않는다. 그래서 issue-common.mjs 의 persist = false 를 지워도 마지막 assert(baseBranch === 123)가 통과해 \"덮지 않는다\"를 검증하지 못한다. 같은 파일 358·372행처럼 git update-ref refs/remotes/origin/main HEAD 를 먼저 만들어야 한다(origin/main 을 만든 재현에서 현재 코드가 123 을 보존함은 확인)."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 285,
+      "end_line": 291,
+      "category": "bug",
+      "severity": "low",
+      "content": "새 보호는 git.baseBranch 값 자체가 문자열이 아닐 때만 동작한다. 저장소 설정이 {\"git\":\"main\"} 처럼 상위 키 git 이 객체가 아니면 readProjectSettings(root).git?.baseBranch 가 undefined 라 경고 없이 판별을 진행하고 recordBaseBranch → mergeSettings 가 git 문자열을 {baseBranch, detectedAt} 로 조용히 덮어쓴다(origin/main 을 둔 임시 저장소에서 재현: 경고 0줄, 파일의 git 이 객체로 바뀜). ④의 상위 키 타입 오류 = SETTINGS_INVALID 방침(parentProblem)과 어긋나므로, git 이 null/undefined 가 아니면서 객체가 아닐 때도 경고하고 persist=false 로 두는 것이 일관된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 440,
+      "end_line": 444,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "실행 전 오류를 hold 로 바꾸는 조건이 error.name(JournalError·LockError) 뿐이라 HINT 에 없는 코드(LOCK_HELD_IN_PROCESS·LOCK_ORDER_VIOLATION·LOCK_NOT_OWNER 같은 프로그래밍 오류, JOURNAL_INVALID_TRANSITION 등)도 hint:null 인 exit 3 hold 로 바뀐다. 19-error-code-map.md 는 이들을 \"한 줄 오류(1)\" 로 적어 문서와 다르고, 버그가 \"보류\"로 보여 원인 추적이 어려워진다. 실행 뒤 오류는 executing 플래그로 다시 던져 외부 변경을 숨기지 않는 점은 확인했다. hold 대상을 HINT 에 정의한 4개 코드로 좁히는 편이 안전하다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 443,
+      "end_line": 449,
+      "category": "bug",
+      "severity": "low",
+      "content": "tracker 단계에서 SettingsError 를 잡으면 오류 내용을 버리고 \"설정 파일 문제로 ... (위 settings 참고)\" skipped 만 남긴다. 그런데 createTracker → resolveProviderConfig → readIssueSettings() 는 persist 기본값(true)으로 legacy 설정 이전(adoptLegacySettings → copySettingsIfAbsent, ~/.issue 쓰기)을 시도하므로, settingsFindings 가 legacy 파일을 정상으로 읽은 뒤 이전 단계에서 SettingsError(링크 순환 등)가 나면 settings 는 ok, tracker 는 skipped 이고 원인은 어디에도 나오지 않는다. 이 경로는 doctor(비 --offline)가 홈 설정을 쓰는 기존 동작이라 읽기 전용 원칙과도 어긋난다(새 settingsFindings 자체는 readSettingsFile 만 써서 쓰기 없음 확인). 잡은 오류를 finding 으로 남기고 readIssueSettings({ persist: false }) 결과를 settings 로 넘기는 것이 낫다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 234,
+      "end_line": 234,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "parseSettingsFile 이 EISDIR·EACCES 를 SettingsError(SETTINGS_UNREADABLE) 로 감싸면서 277행 안내 \"설정을 읽지 못해(${readError.code})\" 가 SETTINGS_UNREADABLE 만 찍고 이전에 보이던 EISDIR·EACCES 원인이 사라진다. hook 을 멈추지 않는 분기 자체는 유지됐다. readError.message 를 쓰거나 원인 errno 를 보존하면 진단이 이전 수준으로 돌아온다."
+    }
+  ]
+}
