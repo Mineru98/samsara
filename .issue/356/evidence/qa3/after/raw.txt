@@ -1,0 +1,459 @@
+HEAD abf05c7de2a51192ef0d2bd2c8f3f06176fda819
+### G03 merge close-cleanup issue 없음
+rc=2 stdout=0B stderr=111B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: issue 가 필요하다 (1 이상의 정수)
+### G04 start 없는 파일
+rc=2 stdout=0B stderr=70B
+-- stdout
+-- stderr
+✗ REQUEST_UNREADABLE: --request 파일이 없다: /nonexistent.json
+### G04 start 디렉터리
+rc=2 stdout=0B stderr=99B
+-- stdout
+-- stderr
+✗ REQUEST_UNREADABLE: --request 경로가 파일이 아니라 폴더다: $T/dir
+### G19 start 깊은 중첩
+rc=2 stdout=0B stderr=73B
+-- stdout
+-- stderr
+✗ JSON_TOO_DEEP: 256 바이트에서 중첩이 256 단계를 넘는다
+### contract start bogus
+rc=2 stdout=0B stderr=137B
+-- stdout
+-- stderr
+✗ UNKNOWN_PROPERTY: request 의 키는 정확히 apiVersion, checkpoint, contractId, effectResult, input, phaseId, state 여야 한다
+### G04 merge 없는 파일
+rc=2 stdout=0B stderr=113B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request 파일이 없다: /nonexistent.json
+### G04 merge 디렉터리
+rc=2 stdout=0B stderr=142B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request 경로가 파일이 아니라 폴더다: $T/dir
+### G19 merge 깊은 중첩
+rc=2 stdout=0B stderr=121B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 256 바이트에서 중첩이 256 단계를 넘는다
+### contract merge bogus
+rc=2 stdout=0B stderr=160B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request 의 키는 정확히 apiVersion, checkpoint, contractId, data, phaseId 여야 한다
+### G04 end 없는 파일
+rc=2 stdout=0B stderr=113B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request 파일이 없다: /nonexistent.json
+### G04 end 디렉터리
+rc=2 stdout=0B stderr=142B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request 경로가 파일이 아니라 폴더다: $T/dir
+### G19 end 깊은 중첩
+rc=2 stdout=0B stderr=121B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 256 바이트에서 중첩이 256 단계를 넘는다
+### contract end bogus
+rc=2 stdout=0B stderr=161B
+-- stdout
+-- stderr
+✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request 의 키는 정확히 apiVersion, checkpoint, contractId, input, phaseId 여야 한다
+### G08 end-tab 없는 agent
+rc=1 stdout=0B stderr=59B
+-- stdout
+-- stderr
+✗ herdr 에서 agent 를 찾지 못했다: no-such-agent
+### G08 start-finish 없는 agent
+rc=1 stdout=0B stderr=59B
+-- stdout
+-- stderr
+✗ herdr 에서 agent 를 찾지 못했다: no-such-agent
+### G08 start-tab NOT_STARTED
+rc=3 stdout=34B stderr=0B
+-- stdout
+issue-9 t1 p1 NOT_STARTED:unknown
+-- stderr
+### node gh-env.mjs [config set]
+rc=2 stdout=0B stderr=564B
+-- stdout
+-- stderr
+✗ config get [key] 또는 config set <key> <value> 로 쓴다
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### node gh-env.mjs [config set terminals ,]
+rc=2 stdout=0B stderr=571B
+-- stdout
+-- stderr
+✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### node gh-env.mjs [config get nokey]
+rc=0 stdout=191B stderr=0B
+-- stdout
+null
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=$T/h-19049/.issue/settings.json
+-- stderr
+### node gh-env.mjs [config get]
+rc=0 stdout=625B stderr=0B
+-- stdout
+{
+  "version": 1,
+  "platform": {
+    "os": "linux",
+    "distro": "ubuntu",
+    "family": "debian",
+    "arch": "arm64"
+  },
+  "runtime": "node",
+  "terminals": [
+    "bash",
+    "herdr",
+-- stderr
+### node gh-env.mjs [plan]
+rc=0 stdout=875B stderr=0B
+-- stdout
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+     → GitHub CLI 공식 keyring 등록
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+PLAN_STEPS=5
+AUTO_STEPS=0
+NEEDS_SUDO=1
+-- stderr
+### node gh-env.mjs [install --dry-run]
+rc=0 stdout=314B stderr=0B
+-- stdout
+✓ gh 가 이미 설치되어 있다 (2.102.0)
+  (dry-run) gh extension install sudosubin/gh-attach 를 실행하지 않았다.
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=1
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=$T/h-17338/.issue/settings.json
+-- stderr
+### node gh-env.mjs [detect]
+rc=0 stdout=321B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### node gh-env.mjs [status]
+rc=0 stdout=465B stderr=0B
+-- stdout
+  gh        : 설치됨 (2.102.0)
+  로그인     : 안 됨
+  gh-attach  : 없음 (private 저장소 이미지 자동 업로드용, install 단계에서 자동 설치)
+  세션 토큰  : GH_ATTACH_SESSION_TOKEN 설정됨 (헤드리스 업로드용)
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=1
+GH_AUTHENTICATED=0
+-- stderr
+### python3 gh_env.py [config set]
+rc=2 stdout=0B stderr=577B
+-- stdout
+-- stderr
+✗ config get [key] 또는 config set <key> <value> 로 쓴다
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### python3 gh_env.py [config set terminals ,]
+rc=2 stdout=0B stderr=584B
+-- stdout
+-- stderr
+✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+
+사용법:
+  python3 gh_env.py detect [--os <o>] [--distro <d>]
+  python3 gh_env.py status
+  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  python3 gh_env.py install [--dry-run]
+  python3 gh_env.py login
+  python3 gh_env.py config get [key]
+  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### python3 gh_env.py [config get nokey]
+rc=0 stdout=192B stderr=0B
+-- stdout
+null
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=$T/h-9052/.issue/settings.json
+-- stderr
+### python3 gh_env.py [config get]
+rc=0 stdout=610B stderr=0B
+-- stdout
+{
+  "version": 1,
+  "platform": {
+    "os": "linux",
+    "distro": "ubuntu",
+    "family": "debian",
+    "arch": "arm64"
+  },
+  "runtime": "python",
+  "terminals": [
+    "bash",
+    "herdr"
+-- stderr
+### python3 gh_env.py [plan]
+rc=0 stdout=877B stderr=0B
+-- stdout
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+     → GitHub CLI 공식 keyring 등록
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+PLAN_STEPS=5
+AUTO_STEPS=0
+NEEDS_SUDO=1
+-- stderr
+### python3 gh_env.py [install --dry-run]
+rc=0 stdout=316B stderr=0B
+-- stdout
+✓ gh 가 이미 설치되어 있다 (2.102.0)
+  (dry-run) gh extension install sudosubin/gh-attach 를 실행하지 않았다.
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=1
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=$T/h-17601/.issue/settings.json
+-- stderr
+### python3 gh_env.py [detect]
+rc=0 stdout=313B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### python3 gh_env.py [status]
+rc=0 stdout=466B stderr=0B
+-- stdout
+  gh        : 설치됨 (2.102.0)
+  로그인     : 안 됨
+  gh-attach  : 없음 (private 저장소 이미지 자동 업로드용, install 단계에서 자동 설치)
+  세션 토큰  : GH_ATTACH_SESSION_TOKEN 설정됨 (헤드리스 업로드용)
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=1
+GH_AUTHENTICATED=0
+-- stderr
+### sh gh-env.sh [config set]
+rc=2 stdout=0B stderr=564B
+-- stdout
+-- stderr
+✗ config get [key] 또는 config set <key> <value> 로 쓴다
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### sh gh-env.sh [config set terminals ,]
+rc=2 stdout=0B stderr=571B
+-- stdout
+-- stderr
+✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+### sh gh-env.sh [config get nokey]
+rc=0 stdout=191B stderr=0B
+-- stdout
+null
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=$T/h-29139/.issue/settings.json
+-- stderr
+### sh gh-env.sh [config get]
+rc=0 stdout=625B stderr=0B
+-- stdout
+{
+  "version": 1,
+  "platform": {
+    "os": "linux",
+    "distro": "ubuntu",
+    "family": "debian",
+    "arch": "arm64"
+  },
+  "runtime": "node",
+  "terminals": [
+    "bash",
+    "herdr",
+-- stderr
+### sh gh-env.sh [plan]
+rc=0 stdout=874B stderr=0B
+-- stdout
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+     → GitHub CLI 공식 keyring 등록
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+PLAN_STEPS=5
+AUTO_STEPS=0
+NEEDS_SUDO=1
+-- stderr
+### sh gh-env.sh [install --dry-run]
+rc=0 stdout=314B stderr=0B
+-- stdout
+✓ gh 가 이미 설치되어 있다 (2.102.0)
+  (dry-run) gh extension install sudosubin/gh-attach 를 실행하지 않았다.
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=1
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=$T/h-29557/.issue/settings.json
+-- stderr
+### sh gh-env.sh [detect]
+rc=0 stdout=323B stderr=0B
+-- stdout
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr, mainthread
+  다운로더   : curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+-- stderr
+### sh gh-env.sh [status]
+rc=0 stdout=464B stderr=0B
+-- stdout
+  gh        : 설치됨 (2.102.0)
+  로그인     : 안 됨
+  gh-attach  : 없음 (private 저장소 이미지 자동 업로드용, install 단계에서 자동 설치)
+  세션 토큰  : GH_ATTACH_SESSION_TOKEN 설정됨 (헤드리스 업로드용)
+
+RUNTIME=node
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=curl
+GH_INSTALLED=1
+GH_AUTHENTICATED=0
+-- stderr
