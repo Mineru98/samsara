@@ -1,0 +1,166 @@
+{
+  "coverage": {
+    "total_files": 37,
+    "reviewed_files": 4,
+    "skipped_files": [
+      {
+        "path": "hooks/check-cli.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/gh-setup/scripts/gh-env.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/gh-setup/scripts/gh-env.test.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-scheduler.test.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-observe.test.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, 8ea904c 에서 check-shared 동일 확인(17 sources, 64 copies match) / 9e06921..8ea904c diff 에 없음(변경 없음), 원본은 9e06921 기준 3차 리뷰(round3.json)에서 검토"
+      },
+      {
+        "path": "tools/shared/issue-common.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "tools/shared/issue-journal.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "tools/shared/issue-journal.test.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "tools/shared/issue-settings.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "tools/shared/issue-settings.test.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      },
+      {
+        "path": "tools/shared/issue-tracker.mjs",
+        "reason": "9e06921 기준 3차 리뷰(round3.json)에서 검토, 이후 변경 없음(9e06921..8ea904c diff 에 없음(변경 없음))"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 234,
+      "end_line": 277,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(round2·round3 low, 8ea904c 에서도 여전히 사실·파일 변경 없음) parseSettingsFile 이 EISDIR·EACCES 를 SettingsError(SETTINGS_UNREADABLE)로 감싸므로 settingsForCheck(234행)가 돌려주는 readError.code 는 사실상 항상 SETTINGS_UNREADABLE 이고, 277행 안내 \"설정을 읽지 못해(${readError.code})\" 에는 EISDIR·EACCES 원인이 나오지 않는다(원인은 error.message 안에만 있음). hook 을 멈추지 않는 분기는 유지된다. readError.message 를 쓰면 진단 수준이 돌아온다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 774,
+      "end_line": 774,
+      "category": "bug",
+      "severity": "low",
+      "content": "(round2·round3 low, 8ea904c 에서도 여전히 사실·파일 변경 없음) overview 의 \"✗ 읽지 못한 scheduler 파일 … — 이 파일의 항목은 위에 없다\" 문구는 파일 전체를 못 읽은 경우에만 맞다. collectQueue(167~169행)는 허용값 밖 status 항목만 빼고 같은 파일의 나머지 유효 항목을 queues 에 넣으면서 SCHEDULER_CORRUPT 를 함께 남기므로, 부분 손상 파일의 유효 항목은 위 이슈 블록에 실제로 나오는데 문구는 '없다'고 말한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+      "start_line": 1607,
+      "end_line": 1629,
+      "category": "test",
+      "severity": "low",
+      "content": "(round2·round3 low, 8ea904c 에서도 여전히 사실·파일 변경 없음) c296b8a 가 고친 두 동작에 회귀 테스트가 없다. (a) resolve --continue --push(continuePush, issue-merge.mjs 794행)의 hold JSON 에 detail 이 실린다는 것 — #355 테스트는 merge 경로만 본다. (b) guarded 가 HINT 에 없는 JournalError·LockError 코드(LOCK_HELD_IN_PROCESS·JOURNAL_INVALID_TRANSITION 등)를 hold 로 바꾸지 않고 다시 던진다는 것(issue-merge-guard.mjs 442행 Object.hasOwn(HINT, error.code)). 조건을 지워도 현재 테스트는 통과한다."
+    }
+  ]
+}

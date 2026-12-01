@@ -1,0 +1,122 @@
+{
+  "coverage": {
+    "total_files": 37,
+    "reviewed_files": 17,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-settings.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-common.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-settings.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-tracker.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-common.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-settings.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-tracker.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-common.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-journal.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-settings.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-tracker.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-settings.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-common.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-journal.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-settings.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-tracker.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (sh scripts/check-shared.sh: 17 sources, 64 copies match / 9e06921 에서 원본 tools/shared/issue-settings.mjs 와 바이트 동일, 원본에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(closure 92/92, capability bundle: 3 copies match) 확인"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(closure 92/92, capability bundle: 3 copies match) 확인"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(closure 92/92, capability bundle: 3 copies match) 확인"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 315,
+      "end_line": 318,
+      "category": "documentation",
+      "severity": "low",
+      "content": "(9e06921 신규) SETTINGS_MIGRATION_PENDING 의 suggestedAction 이 \"다음 issue-* 실행(예: issue-start base)이 한 번 옮긴다\"고 안내하지만, issue-start base 는 대개 옮기지 않는다. cmdBase 는 저장소 기록이 있으면 사용자 설정을 읽지 않고, 없으면 detectBase 가 원격 HEAD·main/master 로 판별한 뒤 바로 돌려주어 readIssueSettings(persist:true)→adoptLegacySettings 에 닿지 않는다(issue-common.mjs 282~321행, 사용자 설정은 판별 실패 때 getDefaultBaseBranch 로만 읽음). 임시 HOME(legacy 만 존재)+origin/main 이 있는 저장소에서 `issue-start.mjs base` 실행 → BASE=main SOURCE=detected, ~/.issue 미생성, 이어진 doctor 가 여전히 SETTINGS_MIGRATION_PENDING 을 냈다. 실제로 옮기는 경로(createTracker 기본 persist, check-cli hook 의 readIssueSettings(), gh-env.mjs status 등)를 예로 들거나 예시를 빼야 안내대로 했을 때 경고가 사라진다. 완료 기준 ⑥(doctor 는 쓰지 않음·이전 필요 보고) 자체는 충족한다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 234,
+      "end_line": 277,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(round2 low, 여전히 사실) parseSettingsFile 이 EISDIR·EACCES 를 SettingsError(SETTINGS_UNREADABLE)로 감싸므로 settingsForCheck(234행)가 돌려주는 readError.code 는 사실상 항상 SETTINGS_UNREADABLE 이고, 277행 안내 \"설정을 읽지 못해(${readError.code})\" 에는 EISDIR·EACCES 원인이 나오지 않는다(원인은 error.message 안에만 있음). hook 을 멈추지 않는 분기는 유지된다. readError.message 를 쓰면 진단 수준이 돌아온다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 774,
+      "end_line": 774,
+      "category": "bug",
+      "severity": "low",
+      "content": "(round2 low, 여전히 사실) overview 의 \"✗ 읽지 못한 scheduler 파일 … — 이 파일의 항목은 위에 없다\" 문구는 파일 전체를 못 읽은 경우에만 맞다. collectQueue(167~169행)는 허용값 밖 status 항목만 빼고 같은 파일의 나머지 유효 항목을 queues 에 넣으면서 SCHEDULER_CORRUPT 를 함께 남기므로, 부분 손상 파일의 유효 항목은 위 이슈 블록에 실제로 나오는데 문구는 '없다'고 말한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+      "start_line": 1607,
+      "end_line": 1629,
+      "category": "test",
+      "severity": "low",
+      "content": "(round2 low, 여전히 사실) c296b8a 가 고친 두 동작에 회귀 테스트가 없다. (a) resolve --continue --push(continuePush, issue-merge.mjs 794행)의 hold JSON 에 detail 이 실린다는 것 — #355 테스트는 merge 경로만 본다. (b) guarded 가 HINT 에 없는 JournalError·LockError 코드(LOCK_HELD_IN_PROCESS·JOURNAL_INVALID_TRANSITION 등)를 hold 로 바꾸지 않고 다시 던진다는 것(issue-merge-guard.mjs 442행 Object.hasOwn(HINT, error.code)). 조건을 지워도 현재 테스트는 통과한다."
+    }
+  ]
+}

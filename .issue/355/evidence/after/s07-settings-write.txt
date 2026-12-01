@@ -58,25 +58,25 @@ ERROR: 원격에 origin/develop 가 없습니다.
 $ node repo/skills/issue-start/scripts/issue-start.mjs base --set develop
 ERROR: 원격에 origin/develop 가 없습니다.
   → exit=1
-lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:03 settings2.json -> /etc/hostname
-lrwxrwxrwx 1 mineru mineru    9 Dec  1 19:03 settings.json -> real.json
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:17 settings2.json -> /etc/hostname
+lrwxrwxrwx 1 mineru mineru    9 Dec  1 19:17 settings.json -> real.json
 {"git":{"baseBranch":"main"}}
 #### D. 동시 base --set 20 회 (서로 다른 값) 뒤 파일이 유효한 JSON 인가
 valid JSON: {"git":{"baseBranch":"main"}}
-lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:03 settings2.json -> /etc/hostname
--rw-r--r-- 1 mineru mineru   30 Dec  1 19:03 settings.json
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:17 settings2.json -> /etc/hostname
+-rw-r--r-- 1 mineru mineru   30 Dec  1 19:17 settings.json
 #### E. 쓰기 중 kill: 임시파일 잔존과 본 파일 무결성(40회 무작위 시점 SIGKILL)
 손상 횟수=0
 .git/samsara/locks:
-drwx------ 2 mineru mineru 4096 Dec  1 19:03 .
-drwx------ 3 mineru mineru 4096 Dec  1 19:03 ..
+drwx------ 2 mineru mineru 4096 Dec  1 19:17 .
+drwx------ 3 mineru mineru 4096 Dec  1 19:17 ..
 
 .issue:
-drwxrwxr-x 3 mineru mineru 4096 Dec  1 19:03 .
-drwxrwxr-x 4 mineru mineru 4096 Dec  1 19:03 ..
-drwxrwxr-x 2 mineru mineru 4096 Dec  1 19:03 129
-lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:03 settings2.json -> /etc/hostname
--rw-r--r-- 1 mineru mineru   30 Dec  1 19:03 settings.json
+drwxrwxr-x 3 mineru mineru 4096 Dec  1 19:17 .
+drwxrwxr-x 4 mineru mineru 4096 Dec  1 19:17 ..
+drwxrwxr-x 2 mineru mineru 4096 Dec  1 19:17 129
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:17 settings2.json -> /etc/hostname
+-rw-r--r-- 1 mineru mineru   30 Dec  1 19:17 settings.json
 남은 lock 으로 다음 실행:
 $ node repo/skills/issue-start/scripts/issue-start.mjs base --set final
 ERROR: 원격에 origin/final 가 없습니다.

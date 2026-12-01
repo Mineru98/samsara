@@ -1,13 +1,14 @@
-대상 커밋 c296b8a431e937c8c705f7a64324e90af1506c17
+대상 커밋 8ea904cfe6d79d3d3d28f2083139d2281d1c9679
 $ TMPDIR=~/.cache/samsara-355/tmp node --test $(git ls-files '*.test.mjs')
-ℹ tests 1016
+ℹ tests 1018
 ℹ suites 18
-ℹ pass 1005
+ℹ pass 1007
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 11
 ℹ todo 0
-ℹ duration_ms 60149.430018
+ℹ duration_ms 59250.176456
+(앞선 실행 1회에서 issue-lock.test.mjs 의 lock 대기 시간 테스트 #301 이 1건 실패. issue-lock.mjs 는 바꾸지 않았고 단독 3회·전체 재실행 모두 통과)
 
 $ sh scripts/check-shared.sh
 shared modules: 17 sources, 64 copies match

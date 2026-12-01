@@ -1,17 +1,17 @@
-before=adf3e96b4503384a  lock files: issue-41.lock issue-41.lock.reclaim-t41 issue-41.lock.zz.tmp 
-operations exit=0 snap=adf3e96b4503384a
-worktrees exit=0 snap=adf3e96b4503384a
-locks exit=0 snap=adf3e96b4503384a
-queue exit=0 snap=adf3e96b4503384a
-doctor exit=0 snap=adf3e96b4503384a
-doctor --offline exit=0 snap=adf3e96b4503384a
-agents exit=0 snap=adf3e96b4503384a
-operations --json exit=0 snap=adf3e96b4503384a
-locks --json exit=0 snap=adf3e96b4503384a
-doctor --json exit=0 snap=adf3e96b4503384a
-after=adf3e96b4503384a  lock files: issue-41.lock issue-41.lock.reclaim-t41 issue-41.lock.zz.tmp   journal: 20261201T100350968Z-aa5ddc87.json OLD.json 
+before=da07374a6cbfb88d  lock files: issue-41.lock issue-41.lock.reclaim-t41 issue-41.lock.zz.tmp 
+operations exit=0 snap=da07374a6cbfb88d
+worktrees exit=0 snap=da07374a6cbfb88d
+locks exit=0 snap=da07374a6cbfb88d
+queue exit=0 snap=da07374a6cbfb88d
+doctor exit=0 snap=da07374a6cbfb88d
+doctor --offline exit=0 snap=da07374a6cbfb88d
+agents exit=0 snap=da07374a6cbfb88d
+operations --json exit=0 snap=da07374a6cbfb88d
+locks --json exit=0 snap=da07374a6cbfb88d
+doctor --json exit=0 snap=da07374a6cbfb88d
+after=da07374a6cbfb88d  lock files: issue-41.lock issue-41.lock.reclaim-t41 issue-41.lock.zz.tmp   journal: 20261201T101749861Z-da929296.json OLD.json 
 #### 보존기간 지난 journal 은 worktree 새 작업 시작 시 prune (정상)
-20261201T100350968Z-aa5ddc87.json
+20261201T101749861Z-da929296.json
 OLD.json
 #### Journal 디렉터리가 존재하는 다른 곳으로의 symlink / dangling symlink
 ✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다: $S/fx/s10/repo/.git/samsara/journal
