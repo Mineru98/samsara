@@ -251,18 +251,15 @@ function assertWritableDirs(dir) {
   }
 }
 
-/** doctor 용. Journal 폴더가 있으면 기록 명령이 쓸 수 있는지, 없으면 `ensureDir` 가 만들 자리(`samsara/`, 그것도 없으면 git 폴더)에 만들 수 있는지 본다. */
+/** doctor 용. 기록 명령(`ensureDir`)과 같은 검사를 한다. 아직 없는 폴더는 만들어질 자리(`samsara/`, 그것도 없으면 git 폴더)에 만들 수 있는지 본다. */
 export function checkJournalWritable(cwd) {
   const dir = journalDir(cwd);
-  if (fs.existsSync(dir)) return assertWritableDirs(dir);
   const samsara = path.dirname(dir);
-  let parent = samsara;
-  try {
-    fs.lstatSync(samsara);
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw writeDenied(error, path.dirname(samsara), '쓸 권한이 없다');
-    parent = path.dirname(samsara);
+  if (lexists(dir)) {
+    assertSafeDirs(dir);
+    return assertWritableDirs(dir);
   }
+  const parent = lexists(samsara) ? samsara : path.dirname(samsara);
   if (parent === samsara) assertSafeDir(samsara);
   try {
     fs.accessSync(parent, fs.constants.W_OK | fs.constants.X_OK);
@@ -270,6 +267,16 @@ export function checkJournalWritable(cwd) {
     throw writeDenied(error, parent, '쓸 권한이 없다');
   }
   return undefined;
+}
+
+function lexists(file) {
+  try {
+    fs.lstatSync(file);
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    throw writeDenied(error, path.dirname(file), '읽고 쓸 권한이 없다');
+  }
 }
 
 /** 쓰기 확인 실패를 JOURNAL_PERMISSION_DENIED 로 바꾼다. 읽기 전용 파일 시스템은 권한이 아니라 마운트를 안내한다. 그 밖의 오류는 그대로 돌려준다. */
