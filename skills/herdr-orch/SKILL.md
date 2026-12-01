@@ -8,7 +8,7 @@ description: herdr 안에서 이슈마다 tab 을 열어 `cc --mode=dev --model=
 이 pane(오케스트레이터)은 직접 코드를 고치지 않는다. 이슈마다 tab 을 열어 작업을 맡기고,
 감시·질문 대리·종료·통합 판단만 한다. 사용자는 이 pane 하고만 대화한다.
 
-오케스트레이터가 Codex(`cx`)면 이 문서 대신 `references/codex.md` 를 따른다. 아래 `scripts/` 는 이 스킬 폴더 기준이다.
+오케스트레이터가 Codex(`cx`)면 이 문서 대신 `references/codex.md` 를 따른다. 아래 `scripts/` 는 이 스킬 폴더 기준 경로이고, 명령은 모두 작업 저장소 루트에서 실행한다. `start-tab.sh`·`watch-tab.sh` 는 `$PWD` 를 tab 과 감시의 작업 폴더로 쓴다.
 
 상태 표시: `[검증]` 은 이 저장소에서 실측으로 확인한 동작, `[미검증]` 은 아직 확인 전.
 
@@ -180,7 +180,7 @@ node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge
   --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>
 ```
 
-`schedule`·`candidates`·`schedule release` 는 cwd 의 git 저장소를 판정한다. 그래서 작업 저장소에서 스크립트를 절대 경로로 부른다. 스킬 폴더에서 `../issue-merge/…` 로 부르면 플러그인 저장소를 조회해 오류 없이 `rows: []`·`action: none` 이 나온다. 이것을 "후보 없음" 으로 읽지 않는다.
+`schedule`(하위 명령 `release`·`hold`·`mark` 포함)과 `candidates` 는 cwd 의 git 저장소를 판정한다. 그래서 작업 저장소에서 스크립트를 절대 경로로 부른다. 스킬 폴더에서 `../issue-merge/…` 로 부르면 작업 저장소가 아닌 곳을 본다. 설치 폴더가 git 저장소면 그 저장소를 판정하고(예: PR 이 없으면 오류 없이 `rows: []`·`action: none`), 아니면 git 저장소가 아니라는 오류로 끝난다. 어느 쪽도 "후보 없음" 으로 읽지 않는다.
 
 0.3.x 의 `python3 scripts/merge-candidates.py` 는 없어졌다. 같은 옵션(`--base`·`--live`·`--owned`·`--merging`)으로 위 `schedule` 을 쓰고, 상태를 남기지 않고 판정만 보려면 같은 자리에서 `node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs candidates` 를 쓴다.
 

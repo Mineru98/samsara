@@ -15,7 +15,7 @@ tab 실행 명령·모델·스킬 호출·질문에 답하는 방법이 다르�
 | tab 질문은 AskUserQuestion 화면(`blocked`), `send-keys` 로 고른다 | 일반 텍스트 질문(`done`/`idle`), `agent prompt` 로 답한다 |
 | 오케스트레이터가 AskUserQuestion 으로 묻는다 | 이슈 번호·질문·선택지·권장안을 일반 메시지로 적고 턴을 끝내 답을 기다린다 |
 | `run_in_background` 로 감시기를 띄운다 | 감시기를 포그라운드로 돌린다. 이벤트가 나면 스스로 끝난다 |
-| 스크립트를 그대로 부른다 | 스크립트 앞에 `ORCH=codex` 를 붙인다. `scripts/` 는 스킬 폴더(`SKILL.md` 옆) 기준 |
+| 스크립트를 그대로 부른다 | 스크립트 앞에 `ORCH=codex` 를 붙인다. `scripts/` 는 스킬 폴더(`SKILL.md` 옆) 기준 경로이고, 실행은 작업 저장소 루트에서 한다 |
 
 cx tab 의 동작은 merge tab(#64~#71 회차)에서 실측했다. 이슈 tab(issue-start·issue-end)을 cx 로 돌린 실측은 아직 없어 해당 항목에 `[미검증: cx 이슈 tab]` 을 붙인다.
 
@@ -159,7 +159,7 @@ ORCH=codex node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/
   --live <아직 tab 이 도는 이슈들> --owned <이 오케스트레이터가 착수한 이슈들>
 ```
 
-`schedule`·`candidates`·`schedule release` 는 cwd 의 git 저장소를 판정한다. 그래서 작업 저장소에서 스크립트를 절대 경로로 부른다. 스킬 폴더에서 `../issue-merge/…` 로 부르면 플러그인 저장소를 조회해 오류 없이 `rows: []`·`action: none` 이 나온다. 이것을 "후보 없음" 으로 읽지 않는다.
+`schedule`(하위 명령 `release`·`hold`·`mark` 포함)과 `candidates` 는 cwd 의 git 저장소를 판정한다. 그래서 작업 저장소에서 스크립트를 절대 경로로 부른다. 스킬 폴더에서 `../issue-merge/…` 로 부르면 작업 저장소가 아닌 곳을 본다. 설치 폴더가 git 저장소면 그 저장소를 판정하고(예: PR 이 없으면 오류 없이 `rows: []`·`action: none`), 아니면 git 저장소가 아니라는 오류로 끝난다. 어느 쪽도 "후보 없음" 으로 읽지 않는다.
 
 gh 조회가 실패하면 exit 2 로 끝난다. "후보 없음" 으로 보지 않는다. 잠시 뒤 다시 돌리고, 계속 실패하면 사용자에게 알린다.
 
