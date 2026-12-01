@@ -695,9 +695,10 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, 
       );
     }
   };
-  const sameContent = (source, target) => {
+  // 워크트리 쪽이 일반 파일일 때만 부른다. FIFO 를 읽으면 멈춘다.
+  const sameFile = (source, target, size) => {
     try {
-      return readFileSync(source).equals(readFileSync(target));
+      return lstatSync(source).size === size && readFileSync(source).equals(readFileSync(target));
     } catch {
       return false;
     }
@@ -735,8 +736,15 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, 
         const source = path.join(from, entry.name);
         const target = path.join(to, entry.name);
         const existing = present(target);
+        // 복구와 dryRun 에서는 원본과 같은 일반 파일·폴더가 아닌 대상을 완료로 보지 않는다.
+        // 복구가 그 자리를 원본으로 바꾸지 못하면(폴더 자리 등) 원인 경로와 함께 보류한다.
         if (entry.isDirectory()) {
-          if (existing && !existing.isDirectory()) return count;
+          if (existing && !existing.isDirectory()) {
+            if (!(dryRun || replace)) return count;
+            differing?.push(path.relative(wtPath, target));
+            if (dryRun) return count + 1;
+            return attempt(() => { throw new Error('폴더 자리에 다른 것이 있다'); }, [target]);
+          }
           if (!existing && !dryRun) attempt(() => mkdirSync(target), [target]);
           return count + fill(source, target);
         }
@@ -746,8 +754,8 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, 
           return count + 1;
         }
         if (existing) {
-          const stale = existing.isFile() && entry.isFile() && (dryRun || replace)
-            && (existing.size !== lstatSync(source).size || !sameContent(source, target));
+          const stale = entry.isFile() && (dryRun || replace)
+            && !(existing.isFile() && sameFile(source, target, existing.size));
           if (!stale) return count;
           differing?.push(path.relative(wtPath, target));
         }
@@ -1058,9 +1066,6 @@ function updateSettingsOnce(file, expected, apply) {
   if (result.hold) {
     console.log(`RECOVERY=settings ${result.classification} retryable=${result.retryable} action=${result.action}`);
     for (const reason of result.reasons) console.error(`  · ${reason}`);
-    if (result.action === 'copy-issue-metadata') {
-      for (const file of differingMetadata(record.worktreePath)) console.error(`  · --recover 가 원본으로 덮어쓸 파일(내용이 다름): ${file}`);
-    }
     console.error('✗ 설정 파일을 덮어쓰지 않았다. 파일을 고치거나 지운 뒤 다시 실행한다.');
     console.log('RECOVERY_HOLD=1');
     process.exit(7);

@@ -273,6 +273,37 @@ test('복사 도중 남은 임시 파일은 재조정이 남은 일로 세고 --
   assertCompletedOnce(f);
 });
 
+for (const [kind, prepare, outcome, skip] of [
+  ['FIFO', (file) => assert.equal(spawnSync('mkfifo', [file]).status, 0), 'replaced', noFifo],
+  ['읽을 수 없는 파일', (file) => { writeFileSync(file, 'x'); chmodSync(file, 0o000); }, 'replaced', noPermissionBits],
+  ['폴더', (file) => mkdirSync(file), 'held', false],
+]) {
+  test(`워크트리 쪽 메타데이터 자리에 ${kind}가 있으면 완료로 보지 않고, 덮어쓸 파일로 보인 뒤 --recover 가 원본으로 바꾸거나 경로와 함께 보류한다`, { skip }, (t) => {
+    const f = fixture(t);
+    f.run([], { name: 'after-add' });
+    const dir = path.join(f.wt, '.issue/129');
+    mkdirSync(dir, { recursive: true });
+    prepare(path.join(dir, 'issue.json'));
+
+    const again = f.run();
+    assert.equal(again.code, 7, again.err);
+    assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
+    assert.match(again.err, /--recover 가 원본으로 덮어쓸 파일\(내용이 다름\): \.issue\/129\/issue\.json$/m);
+
+    const recovered = f.run(['--recover']);
+    if (outcome === 'replaced') {
+      assert.equal(recovered.code, 0, recovered.err);
+      assert.equal(readFileSync(path.join(dir, 'issue.json'), 'utf8'), readFileSync(path.join(f.repo, '.issue/129/issue.json'), 'utf8'));
+      assertCompletedOnce(f);
+    } else {
+      assert.equal(recovered.code, 7, recovered.err);
+      assert.ok(recovered.err.includes(`이슈 메타데이터를 옮기지 못했다(`) && recovered.err.includes(path.join(dir, 'issue.json')), recovered.err);
+      assert.doesNotMatch(recovered.err, /\n\s+at /);
+      assert.deepEqual(readdirSync(dir), ['issue.json']);
+    }
+  });
+}
+
 for (const [kind, where, prepare, reason] of [
   ['읽을 수 없는 메타데이터 폴더', 'worktree .issue 폴더', (f) => {
     const dir = path.join(f.wt, '.issue');
