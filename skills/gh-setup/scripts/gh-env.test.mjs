@@ -602,4 +602,14 @@ for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env
       assert.match(r.stderr, /\[REDACTED\]/, label);
     }
   });
+
+  test(`#356 ${runtime}: config set 은 토큰 모양 값을 SETTINGS_SECRET 로 거부하고 파일을 만들지 않는다`, { skip: !cmd && 'python 없음' }, (t) => {
+    const s = sandbox(t);
+    const token = ['ghp', `QAsecret${'x'.repeat(30)}`].join('_');
+    const r = spawnSync(cmd[0], [...cmd.slice(1), 'config', 'set', 'terminals', `bash,${token}`], { env: s.env, encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, '');
+    assert.equal(r.stderr, `✗ SETTINGS_SECRET: ${s.file} — terminals.1: GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다. 파일은 바꾸지 않았다.\n`);
+    assert.equal(fs.existsSync(s.file), false);
+  });
 }

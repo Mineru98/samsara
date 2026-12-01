@@ -59,6 +59,8 @@ DISTROS = ("ubuntu", "debian", "fedora", "arch", "alpine", "opensuse")
 DOWNLOADERS = ("curl", "wget")
 # issue-redact.mjs 와 같은 규칙. 받은 값을 오류에 되돌려 보여 줄 때 토큰 모양 값은 가린다.
 _SENSITIVE_ENV = re.compile(r"token|secret|passw(?:or)?d|api[-_]?key|credential|private[-_]?key|auth(?!or(?:_|$))", re.I)
+# issue-settings.mjs SECRET_VALUE 와 같다. node 는 설정 쓰기 검사에서 이 값을 SETTINGS_SECRET 로 거부한다.
+_SECRET_VALUE = re.compile(r"^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$", re.ASCII)
 _TOKEN_PATTERNS = [re.compile(p, f | re.ASCII) for p, f in (
     (r"\bgh[pousr]_[A-Za-z0-9]{20,}", 0),
     (r"\bgithub_pat_[A-Za-z0-9_]{20,}", 0),
@@ -902,6 +904,9 @@ def cmd_config(action, key, value):
     items = [v.strip() for v in value.split(",") if v.strip()]
     if not items:
         usage(2, "%s 에 값이 하나 이상 필요하다 (쉼표로 구분)" % key)
+    secrets = ["%s.%d: GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다" % (key, i) for i, item in enumerate(items) if _SECRET_VALUE.match(item)]
+    if secrets:
+        sys.exit("✗ SETTINGS_SECRET: %s — %s. 파일은 바꾸지 않았다." % (SETTINGS_PATH, "; ".join(secrets)))
     settings = load_or_detect()
     settings[key] = items
     write_settings(settings)
