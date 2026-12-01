@@ -1,0 +1,8 @@
+## 금지 규칙에서 issue 항목을 뺀 설치본
+fail    cache-copy-policy   [T49] cache 복사 과정에서 .issue 와 secret 제외
+        복사됨: node_modules/pkg/.issue, node_modules/.issue/9/evidence/old.txt; 승인이 거부되지 않음: .issue, .issue/7
+exit=1
+## 금지 규칙에서 secret 항목을 뺀 설치본
+fail    cache-copy-policy   [T49] cache 복사 과정에서 .issue 와 secret 제외
+        복사됨: node_modules/pkg/.env.local; 승인이 거부되지 않음: config/.env.local
+exit=1
