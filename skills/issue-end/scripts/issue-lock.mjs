@@ -72,6 +72,7 @@ const UNSAFE_REASONS = {
   owner: ['lock 폴더가 다른 사용자 소유다', '현재 사용자 소유의 디렉터리로 바꾸거나 지운 뒤 다시 실행한다'],
   'not-directory': ['디렉터리가 아닌 파일이다', '그 파일을 옮기거나 지운 뒤 다시 실행한다'],
   permission: ['권한이 없어 lock 을 만들거나 읽을 수 없다', '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
+  'read-only': ['읽기 전용 파일 시스템이라 lock 을 만들 수 없다', '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다'],
   'symlink-file': ['lock 파일이 symlink 다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다'],
   'file-permission': ['lock 파일을 읽을 권한이 없다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다'],
 };
@@ -496,6 +497,7 @@ function lockPathError(key, dir, error) {
       return unsafeLockPath(key, at, brokenLink(at) ?? 'not-directory');
     }
     case 'EACCES': case 'EPERM': return unsafeLockPath(key, existingAncestor(dir), 'permission');
+    case 'EROFS': return unsafeLockPath(key, existingAncestor(dir), 'read-only');
     default: return error;
   }
 }

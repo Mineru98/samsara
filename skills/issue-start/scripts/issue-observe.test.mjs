@@ -7,7 +7,7 @@ import {
 import os, { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // TMPDIR 이 다른 git 저장소 안에 있어도 테스트가 만든 임시 폴더에서 그 저장소를 찾지 않게 한다.
 process.env.GIT_CEILING_DIRECTORIES = tmpdir();
@@ -379,6 +379,17 @@ test('~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 �
       chmodSync(journal, 0o700);
     }
 
+    rmSync(journal, { recursive: true });
+    chmodSync(path.join(f.common, 'samsara'), 0o500);
+    try {
+      doctor = f.start(['doctor', '--offline']);
+      assert.equal(doctor.code, 0, doctor.err);
+      assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 쓰거나 읽을 수 없다: 쓸 권한이 없다: .*samsara\n/m, 'journal 이 없으면 samsara 에 만들 수 있는지 본다');
+    } finally {
+      chmodSync(path.join(f.common, 'samsara'), 0o700);
+    }
+    mkdirSync(journal, { recursive: true });
+
     const samsara = path.join(f.common, 'samsara');
     chmodSync(samsara, 0);
     try {
@@ -406,6 +417,24 @@ test('~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 �
       chmodSync(lockFile, 0o600);
     }
   });
+
+test('읽기 전용 파일 시스템(EROFS)이어도 doctor 는 원문 대신 lock·Journal 을 [error] 진단으로 낸다', { skip: process.platform === 'win32' }, (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.common, 'samsara', 'journal'), { recursive: true });
+  const preload = path.join(f.dir, 'erofs.mjs');
+  writeFileSync(preload, `import fs from 'node:fs';
+const access = fs.accessSync;
+fs.accessSync = (file, mode) => {
+  if (mode & fs.constants.W_OK) throw Object.assign(new Error('EROFS: read-only file system'), { code: 'EROFS' });
+  return access(file, mode);
+};
+`);
+  const doctor = f.start(['doctor', '--offline'], { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` });
+  assert.equal(doctor.code, 0, doctor.err);
+  assert.doesNotMatch(doctor.out + doctor.err, /EROFS/);
+  assert.match(doctor.out, /^✗ LOCK_UNSAFE_PATH  .*\(읽기 전용 파일 시스템이라 lock 을 만들 수 없다\)/m);
+  assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 쓰거나 읽을 수 없다: 읽기 전용 파일 시스템이다: /m);
+});
 
 test('~/.issue 만 링크 루프여도 doctor 는 저장소 lock 을 계속 읽어 진행 중인 작업을 RECOVERY_REQUIRED 로 보고하지 않는다',
   { skip: process.platform === 'win32' }, async (t) => {

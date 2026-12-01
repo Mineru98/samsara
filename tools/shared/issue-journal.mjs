@@ -247,16 +247,28 @@ function assertWritableDirs(dir) {
     try {
       fs.accessSync(part, mode);
     } catch (error) {
+      if (error.code === 'EROFS') {
+        throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽기 전용 파일 시스템이다: ${part}`, '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다');
+      }
       if (isPermission(error)) throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽고 쓸 권한이 없다: ${part}`);
       throw error;
     }
   }
 }
 
-/** doctor 용. Journal 폴더가 있으면 기록 명령이 쓸 수 있는지 본다. 없으면 기록 명령이 만든다. */
+/** doctor 용. Journal 폴더가 있으면 기록 명령이 쓸 수 있는지, 없으면 `samsara/` 에 만들 수 있는지 본다. */
 export function checkJournalWritable(cwd) {
   const dir = journalDir(cwd);
-  if (fs.existsSync(dir)) assertWritableDirs(dir);
+  if (fs.existsSync(dir)) return assertWritableDirs(dir);
+  const samsara = path.dirname(dir);
+  if (!fs.existsSync(samsara)) return undefined;
+  try {
+    fs.accessSync(samsara, fs.constants.W_OK | fs.constants.X_OK);
+  } catch (error) {
+    if (error.code === 'EROFS' || isPermission(error)) throw new JournalError('JOURNAL_PERMISSION_DENIED', `쓸 권한이 없다: ${samsara}`);
+    throw error;
+  }
+  return undefined;
 }
 
 function canEnter(dir) {
