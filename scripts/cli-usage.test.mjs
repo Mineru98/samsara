@@ -271,11 +271,62 @@ test('observe 명령의 잘못된 요청은 gh 를 부르지 않고 원인·사�
     assert.ok(r.stderr.startsWith(`✗ ${cause}`), `${args.join(' ')}: ${r.stderr.split('\n')[0]}`);
     assert.match(r.stderr, /\n\n사용법:\n {2}node issue-start\.mjs operations/, args.join(' '));
   }
-  const json = run('node', [start, 'overview', '0', '--json']);
-  assert.equal(json.status, 2);
-  assert.equal(json.stderr, '');
-  assert.equal(JSON.parse(json.stdout).error.code, 'INVALID_REQUEST');
+  for (const args of [['overview', '0', '--json'], ['agents', '--for', '--json']]) {
+    const json = run('node', [start, ...args]);
+    assert.equal(json.status, 2, args.join(' '));
+    assert.equal(json.stderr, '', args.join(' '));
+    assert.equal(JSON.parse(json.stdout).error.code, 'INVALID_REQUEST', args.join(' '));
+  }
+  assert.match(JSON.parse(run('node', [start, 'agents', '--for', '--json']).stdout).error.message, /^--for 의 값이 올바르지 않다: --json$/);
   assert.equal(calls(), '', 'gh 를 부르지 않는다');
+});
+
+test('모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼키지 않고, 허용 밖 값은 받은 값과 함께 사용법·exit 2 로 거부한다', (t) => {
+  const { run, calls } = sandbox(t);
+  const work = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-values-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  spawnSync('git', ['-C', work, 'init', '-q', '-b', 'main']);
+  const create = 'skills/issue-create/scripts/issue-create.mjs';
+  const version = 'skills/issue-version/scripts/issue-version.mjs';
+  const conv = 'skills/github-issue-pr-convention/scripts/convention.mjs';
+  const watchdog = 'skills/issue-watch/scripts/watchdog.sh';
+  const wd = ['--repo', work, '--version', '1.2.3', '--orch', 'o', '--workspace', 'w1'];
+  const body = ['create', '--title', 't', '--body-file', 'b.md'];
+  for (const [script, args, cause] of [
+    [create, ['create', '--title', '--dry-run'], '--title 에 값이 필요하다'],
+    [create, [...body, '--label', '--dry-run'], '--label 에 값이 필요하다'],
+    [create, [...body, '--assignee', '--dry-run'], '--assignee 에 값이 필요하다'],
+    [create, ['label', '5', '--remove-label', '--dry-run'], '--remove-label 에 값이 필요하다'],
+    [create, ['search', 'q', '--limit', '--repo', 'o/n'], '--limit 에 값이 필요하다'],
+    [create, ['ensure-label', 'x', '--color', '--desc', 'd'], '--color 에 값이 필요하다'],
+    [create, ['search', 'q', '--limit', '0'], '--limit 는 1 이상의 정수다: 0'],
+    [create, ['unlabeled', '--state', 'bogus'], '--state 는 open|closed|all 중 하나다: bogus'],
+    [create, ['ensure-label', 'x', '--color', 'zzz'], '--color 는 6자리 16진 색이다(예: d73a4a): zzz'],
+    [create, [...body, '--bump', 'bogus', '--dry-run'], '--bump 은 patch | minor | major 중 하나여야 한다: bogus'],
+    ['skills/issue-start/scripts/issue-start.mjs', ['guard', '--message', '--issue', '1'], '--message 에 값이 필요하다'],
+    ['skills/issue-start/scripts/issue-start.mjs', ['environment', '1', '--approve-hook', 'h', '--timeout', 'abc'], '--timeout 은 1 이상의 정수(초)다: abc'],
+    ['skills/issue-start/scripts/issue-start.mjs', ['commit-check', '--scanner', 'bogus'], '알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)'],
+    ['skills/issue-end/scripts/issue-end.mjs', ['commit-check', '--issue', '1', '--scanner', 'bogus'], '알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)'],
+    [version, ['notes', '--from', '--to', 'HEAD'], '--from 에 값이 필요하다'],
+    [version, ['notes', '--version', '--out', 'n.md'], '--version 에 값이 필요하다'],
+    [version, ['notes', '--out'], '--out 에 값이 필요하다'],
+    [version, ['notes', '--version', 'bogus'], '--version 은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): bogus'],
+    ['skills/issue-review/scripts/issue-review.mjs', ['skip', '--issue', '0', '--reason', 'x'], '--issue 는 1 이상의 이슈 번호여야 한다: 0'],
+    ['skills/issue-merge/scripts/issue-merge.mjs', ['resolver', 'run', '--runner', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude)'],
+    [conv, ['scan', '--flavor', '--cwd', '.'], '--flavor 에 값이 필요하다'],
+    [conv, ['scan', '--cwd', '--flavor', 'claude'], '--cwd 에 값이 필요하다'],
+    [conv, ['scan', '--flavor', 'bogus'], '--flavor 는 claude|codex|both 중 하나다: bogus'],
+    [watchdog, ['--repo', '--version', '1.2.3', '--orch', 'o', '--workspace', 'w1'], '--repo 에 값이 필요하다'],
+    [watchdog, [...wd, '--interval', '--rounds', '1'], '--interval 에 값이 필요하다'],
+    [watchdog, [...wd, '--interval', 'abc'], '--interval 는 0 이상의 정수다: abc'],
+    [watchdog, [...wd, '--issues', 'x1'], '--issues 에 이슈 번호가 아닌 값이 있다: x1'],
+  ]) {
+    const r = run(script.endsWith('.sh') ? 'bash' : 'node', [path.join(repo, script), ...args], work);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(r.stderr.split('\n')[0], `✗ ${cause}`, args.join(' '));
+    assert.match(r.stderr, /^사용법/m, args.join(' '));
+  }
+  assert.equal(calls(), '', 'gh·herdr 를 부르지 않는다');
 });
 
 test('상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr 에 gh 가 낸 원인과 다음 행동을 낸다', (t) => {

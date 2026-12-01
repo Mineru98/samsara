@@ -57,7 +57,7 @@ import {
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
-import { runCommitCheckCli, scanMirror } from './commit-check.mjs';
+import { runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
 import { withLocks } from './issue-lock.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
@@ -844,6 +844,10 @@ if (unknownOption) {
 const emptyOptions = Object.keys(args).filter((k) => k !== 'issue' && args[k] === undefined);
 if (emptyOptions.length) {
   console.error(`✗ ${sub} 옵션에 값이 필요하다: ${emptyOptions.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
+  process.exit(2);
+}
+if (args.scanner !== undefined && !SCANNERS.includes(args.scanner)) {
+  console.error(`✗ 알 수 없는 scanner: ${redact(args.scanner)} (가능: ${SCANNERS.join(', ')})\n\n${USAGE}`);
   process.exit(2);
 }
 if (sub !== 'status' && Object.hasOwn(args, 'issue') && !parseIssueNumber(args.issue)) {

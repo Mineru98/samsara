@@ -959,6 +959,13 @@ const COMMAND_OPTIONS = {
   notes: ['from', 'to', 'version', 'out'], pr: ['dry-run'], release: ['notes-file', 'dry-run'],
 };
 
+/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
+function optionValue(argv, index, option) {
+  const value = argv[index];
+  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
+  return value;
+}
+
 function parseArgs(argv) {
   const options = { positional: [], given: [] };
   for (let index = 0; index < argv.length; index += 1) {
@@ -967,11 +974,11 @@ function parseArgs(argv) {
     if (arg === '--dry-run') options.dryRun = true;
     else if (arg === '--branch') options.branch = true;
     else if (arg === '--force') options.force = true;
-    else if (arg === '--from') options.from = argv[++index];
-    else if (arg === '--to') options.to = argv[++index];
-    else if (arg === '--version') options.version = argv[++index];
-    else if (arg === '--out') options.out = argv[++index];
-    else if (arg === '--notes-file') options.notesFile = argv[++index];
+    else if (arg === '--from') options.from = optionValue(argv, ++index, arg);
+    else if (arg === '--to') options.to = optionValue(argv, ++index, arg);
+    else if (arg === '--version') options.version = optionValue(argv, ++index, arg);
+    else if (arg === '--out') options.out = optionValue(argv, ++index, arg);
+    else if (arg === '--notes-file') options.notesFile = optionValue(argv, ++index, arg);
     else if (arg === '--help' || arg === '-h') options.help = true;
     else if (arg.startsWith('--')) continue;
     else options.positional.push(arg);
@@ -989,6 +996,9 @@ function main(argv) {
   if (unknown.length) {
     const accepted = COMMAND_OPTIONS[command].map((name) => `--${name}`).join(' ') || '없음';
     usage(2, `${command} 가 받지 않는 옵션이다: ${unknown.map((name) => `--${name}`).join(', ')} (받는 옵션: ${accepted})`);
+  }
+  if (options.version !== undefined && !parseSemver(options.version)) {
+    usage(2, `--version 은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): ${options.version}`);
   }
   const root = repoRoot();
   if (command === 'current') return cmdCurrent(root);

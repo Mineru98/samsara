@@ -66,7 +66,7 @@ import {
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
-import { affectedPaths, runCommitCheckCli, scanMirror } from './commit-check.mjs';
+import { affectedPaths, runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import {
   approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readApprovals, readEnvironment, readProjectHooks,
@@ -911,6 +911,9 @@ async function cmdEnvironment(number, root, opts) {
   ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
   if (actions.length > 1) usage(2, `environment 옵션이 충돌한다: ${actions.join(', ')} — 한 번에 하나만 쓴다.`);
   if (opts.timeout !== undefined && opts.approveHook === undefined) usage(2, 'environment 옵션이 충돌한다: --timeout 은 --approve-hook 과 함께만 쓴다.');
+  if (opts.timeout && !opts.timeout.startsWith('-') && !(/^\d+$/.test(opts.timeout) && Number(opts.timeout) > 0 && Number.isSafeInteger(Number(opts.timeout)))) {
+    usage(2, `--timeout 은 1 이상의 정수(초)다: ${opts.timeout}`);
+  }
   for (const [flag, value] of [
     ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
     ['--revoke-cache', opts.revokeCache], ['--timeout', opts.timeout],
@@ -1326,7 +1329,7 @@ function main() {
       number = parseIssueNumber(rawNumber);
     }
     else if (arg === '--mirrorRef') opts.mirrorRef = optionValue(argv, ++i, arg);
-    else if (arg === '--message') opts.message = argv[++i] ?? '';
+    else if (arg === '--message') opts.message = optionValue(argv, ++i, arg);
     else if (arg === '--scanner') opts.scanner = optionValue(argv, ++i, arg);
     else if (arg === '--check') opts.check = true;
     else if (arg === '--teardown') opts.teardown = true;
@@ -1345,6 +1348,7 @@ function main() {
   const unknownOption = unknownOptionReason(mode, given, MODE_OPTIONS[mode]);
   if (unknownOption) usage(2, unknownOption);
 
+  if (opts.scanner !== undefined && !SCANNERS.includes(opts.scanner)) usage(2, `알 수 없는 scanner: ${opts.scanner} (가능: ${SCANNERS.join(', ')})`);
   if (opts.layout && !WORKTREE_LAYOUTS.includes(opts.layout)) {
     usage(2, `알 수 없는 배치: ${opts.layout} (가능: ${WORKTREE_LAYOUTS.join(', ')})`);
   }

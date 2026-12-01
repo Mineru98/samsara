@@ -99,9 +99,13 @@ function hasOcr() {
   }
 }
 
-function reviewFile(issue) {
+function requireIssue(issue) {
   if (issue === undefined) usageError('--issue <번호> 가 필요하다');
   if (!/^\d+$/.test(issue) || Number(issue) < 1) usageError(`--issue 는 1 이상의 이슈 번호여야 한다: ${issue}`);
+}
+
+function reviewFile(issue) {
+  requireIssue(issue);
   return path.join(git(['rev-parse', '--show-toplevel']), '.issue', String(Number(issue)), 'evidence', 'review.json');
 }
 
@@ -248,4 +252,9 @@ if ([command, ...rest].includes('--help') || [command, ...rest].includes('-h')) 
   process.exit(0);
 }
 if (!Object.hasOwn(commands, command ?? '')) usageError(command ? `알 수 없는 명령: ${command}` : '명령이 필요하다');
-reportSettingsError(() => commands[command](parseArgs(rest)));
+reportSettingsError(() => {
+  const opts = parseArgs(rest);
+  // 기준 브랜치 판별·입력 검증보다 먼저 번호를 본다. 그래야 잘못된 번호가 다른 원인에 가려지지 않는다.
+  if (opts.issue !== undefined) requireIssue(opts.issue);
+  commands[command](opts);
+});

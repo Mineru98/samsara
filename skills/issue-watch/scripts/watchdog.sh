@@ -48,7 +48,7 @@ BASE=main STATE_DIR="" PLAN="" SPAWN_PROMPT="" SPAWN_CMD="cc --mode=dev --model=
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo|--version|--orch|--workspace|--issues|--interval|--stall|--wake-cooldown|--spawn-after|--timeout|--base|--state-dir|--plan|--spawn-prompt|--spawn-cmd|--rounds)
-      [ $# -ge 2 ] || usage
+      { [ $# -ge 2 ] && [[ "$2" != --* ]]; } || { printf '✗ %s 에 값이 필요하다\n\n' "$1" >&2; usage; }
       case "$1" in
         --repo) REPO=$2;; --version) VERSION=$2;; --orch) ORCH=$2;; --workspace) WORKSPACE=$2;;
         --issues) ISSUES_RAW=$2;; --interval) INTERVAL=$2;; --stall) STALL_SEC=$2;;
@@ -58,7 +58,7 @@ while [ $# -gt 0 ]; do
       esac
       shift 2;;
     -h|--help) usage;;
-    *) echo "알 수 없는 인자: $1" >&2; usage;;
+    *) printf '✗ 알 수 없는 인자: %s\n\n' "$1" >&2; usage;;
   esac
 done
 
@@ -67,18 +67,18 @@ missing=()
 [ -n "$VERSION" ] || missing+=(--version)
 [ -n "$ORCH" ] || missing+=(--orch)
 [ -n "$WORKSPACE" ] || missing+=("--workspace(또는 HERDR_WORKSPACE_ID)")
-if [ ${#missing[@]} -gt 0 ]; then echo "필수 인자가 빠졌다: ${missing[*]}" >&2; usage; fi
+if [ ${#missing[@]} -gt 0 ]; then printf '✗ 필수 인자가 빠졌다: %s\n\n' "${missing[*]}" >&2; usage; fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf '✗ --version 은 X.Y.Z 형식이다: %s\n\n' "$VERSION" >&2; usage; }
-for v in "$INTERVAL" "$STALL_SEC" "$WAKE_COOLDOWN" "$SPAWN_AFTER" "$T" "$ROUNDS"; do
-  [[ "$v" =~ ^[0-9]+$ ]] || { echo "숫자가 아닌 값: $v" >&2; usage; }
+for pair in "--interval=$INTERVAL" "--stall=$STALL_SEC" "--wake-cooldown=$WAKE_COOLDOWN" "--spawn-after=$SPAWN_AFTER" "--timeout=$T" "--rounds=$ROUNDS"; do
+  [[ "${pair#*=}" =~ ^[0-9]{1,9}$ ]] || { printf '✗ %s 는 0 이상의 정수다: %s\n\n' "${pair%%=*}" "${pair#*=}" >&2; usage; }
 done
-for v in "$INTERVAL" "$SPAWN_AFTER" "$T"; do
-  [ "$v" -ge 1 ] || { echo "--interval·--spawn-after·--timeout 은 1 이상이어야 한다: $v" >&2; usage; }
+for pair in "--interval=$INTERVAL" "--spawn-after=$SPAWN_AFTER" "--timeout=$T"; do
+  [ "${pair#*=}" -ge 1 ] || { printf '✗ %s 는 1 이상이어야 한다: %s\n\n' "${pair%%=*}" "${pair#*=}" >&2; usage; }
 done
 INITIAL=()
 for n in ${ISSUES_RAW//,/ }; do
   n=${n#\#}
-  [[ "$n" =~ ^[0-9]+$ ]] || { echo "이슈 번호가 아닌 값: $n" >&2; usage; }
+  [[ "$n" =~ ^[0-9]{1,9}$ ]] && [ "$n" -ge 1 ] || { printf '✗ --issues 에 이슈 번호가 아닌 값이 있다: %s\n\n' "$n" >&2; usage; }
   INITIAL+=("$n")
 done
 for f in "$START" "$MERGE"; do

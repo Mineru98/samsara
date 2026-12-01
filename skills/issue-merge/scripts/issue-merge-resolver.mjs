@@ -245,6 +245,7 @@ export function cmdResolver(args) {
       print({ runner, steps: resolveLadder(runner) });
     }
     if (action === 'run') {
+      if (args.runner && !RUNNERS.includes(args.runner)) usageError(`알 수 없는 실행 계열: ${args.runner} (가능: ${RUNNERS.join(', ')})`);
       for (const key of ['worktree', 'step', 'prompt-file', 'out']) {
         if (!args[key]) usageError(`resolver run 에 --${key} 가 필요하다`);
       }
