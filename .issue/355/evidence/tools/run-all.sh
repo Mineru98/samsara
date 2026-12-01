@@ -14,3 +14,4 @@ for s in sec-06-symlink-perm-cleanup sec-17-gh-auth-path; do
   (cd "$E/qa-sec" && QA_REPO="$S/repo" node "$s.mjs") 2>&1 | mask > "$OUT/$s.txt"
 done
 bash "$E/repro-355.sh" "$S" 2>&1 | mask > "$OUT/repro-355.txt"
+bash "$E/repro-nowrite.sh" "$S" 2>&1 | mask > "$OUT/doctor-nowrite.txt"

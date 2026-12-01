@@ -50,10 +50,10 @@ $ node issue-start/scripts/issue-start.mjs worktree 129 --slug x --no-status
   → exit=1
 #### D40 journal 파일 하나를 읽을 수 없을 때 operations (코드 중복 표기)
 $ node issue-start/scripts/issue-start.mjs operations
-✗ EACCES: permission denied, open '$S/fx/r37/repo/.git/samsara/journal/20261201T100401331Z-a7585725.json'
+✗ EACCES: permission denied, open '$S/fx/r37/repo/.git/samsara/journal/20261201T101800173Z-d666db5b.json'
   → exit=1
 $ node issue-start/scripts/issue-start.mjs doctor --offline
-✗ EACCES: permission denied, open '$S/fx/r37/repo/.git/samsara/journal/20261201T100401331Z-a7585725.json'
+✗ EACCES: permission denied, open '$S/fx/r37/repo/.git/samsara/journal/20261201T101800173Z-d666db5b.json'
   → exit=1
 #### D40 없는 --batch-file
 $ node issue-merge/scripts/issue-merge.mjs approve --operation pr-merge --batch-file /nonexistent-355

@@ -1,0 +1,12 @@
+#### A. 홈 설정이 있을 때 doctor·overview 전후
+doctor → exit=0 홈 설정 그대로
+doctor --offline → exit=0 홈 설정 그대로
+overview 129 → exit=0 홈 설정 그대로
+#### B. legacy 설정(~/.issue-plugin)만 있을 때 doctor
+전: ~/.issue/settings.json 없음
+[warn] settings: 설정 파일 문제 1개
+[ok] tracker: 열린 이슈 3개
+! SETTINGS_MIGRATION_PENDING  이전 필요: legacy 설정 $S/fx/nw/home/.issue-plugin/settings.json 를 아직 $S/fx/nw/home/.issue/settings.json 로 옮기지 않았다
+후: ~/.issue/settings.json 없음
+#### C. 같은 상태에서 overview
+overview → ~/.issue/settings.json 없음
