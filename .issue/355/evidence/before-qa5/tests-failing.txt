@@ -1,0 +1,62 @@
+✖ #355 Journal 이 아직 없으면 doctor 검사는 기록 명령이 실제로 만들 수 있을 때만 통과한다 (37.039796ms)
+▶ unsafe lock paths
+  ✖ a lock folder that lists but cannot be searched points at the folder, not at the lock files inside (33.305255ms)
+✖ unsafe lock paths (34.334339ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 92.367543
+
+✖ failing tests:
+
+test at tools/shared/issue-journal.test.mjs:369:1
+✖ #355 Journal 이 아직 없으면 doctor 검사는 기록 명령이 실제로 만들 수 있을 때만 통과한다 (37.039796ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception: .git 0555: doctor 도 알린다
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-355-qa5/tools/shared/issue-journal.test.mjs:381:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at tools/shared/issue-lock.test.mjs:881:3
+✖ a lock folder that lists but cannot be searched points at the folder, not at the lock files inside (33.305255ms)
+  AssertionError [ERR_ASSERTION]: checkWritable=false
+  + actual - expected
+  
+    [
+      [
+  +     '<tmp>/samsara-lock-r2MF3P/unsearchable-home/.issue/locks/global-user-settings.lock',
+  +     'file-permission',
+  +     '그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다'
+  -     '<tmp>/samsara-lock-r2MF3P/unsearchable-home/.issue/locks',
+  -     'permission',
+  -     '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'
+      ]
+    ]
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-355-qa5/tools/shared/issue-lock.test.mjs:893:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at node:internal/test_runner/test:1903:71
+      at node:internal/per_context/primordials:504:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:478:3)
+      at node:internal/per_context/primordials:504:9
+      at Array.map (<anonymous>) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ [ '<tmp>/samsara-lock-r2MF3P/unsearchable-home/.issue/locks/global-user-settings.lock', 'file-permission', '그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다' ] ],
+    expected: [ [ '<tmp>/samsara-lock-r2MF3P/unsearchable-home/.issue/locks', 'permission', '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
