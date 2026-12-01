@@ -1132,12 +1132,6 @@ function cmdMerge(args) {
 
 /* ------------------------------------------------------------------ close */
 
-/** 이 저장소의 close 가 이 이슈를 끝까지 닫은 Journal 기록. */
-function closedHere(root, issue) {
-  return listOperations(root).find(({ record }) => record?.operationType === 'issue-close'
-    && record.issueId === String(issue) && record.status === 'completed')?.record;
-}
-
 /** 승인한 PR 의 이번 회차 통합 검증 실패 기록. scheduler 와 같은 함수로 판정한다. */
 function integrationFailureHere(root, pr, issue) {
   return integrationFailure(listOperations(root).filter((x) => x.record).map((x) => x.record), pr, String(issue));
@@ -1161,6 +1155,7 @@ function cmdClose(args) {
   const tracker = createTracker(root);
   let interrupted = false;
   let postedHashes = [];
+  let roundStart = null;
   const outcome = guarded(root, {
     locks: [{ scope: 'issue', id: issue }],
     journal: { operationType: 'issue-close', idempotencyKey: `issue-close:${issue}`, issueId: String(issue), branch: approval.target.branch },
@@ -1180,9 +1175,13 @@ function cmdClose(args) {
     }
     const failedBefore = Boolean(integrationFailureHere(root, approval.target.pr, issue));
     if (!integration && failedBefore) return { holdCode: 'INTEGRATION_NOT_VERIFIED', facts: { pr: approval.target.pr } };
+    // 회차는 승인한 PR 의 첫 merge 기록부터다. 이슈를 다시 열고 새 PR 을 merge 한 회차라면 지난 회차의 기록은 보지 않는다.
+    const ops = listOperations(root).map((x) => x.record).filter(Boolean);
+    const anchor = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`));
+    const round = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && (!anchor || op.startedAt >= anchor.startedAt));
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
-    const done = !failedBefore && closedHere(root, issue);
+    const done = !failedBefore && round.find((op) => op.status === 'completed');
     if (done && tracker.issueView(args.issue)?.state === 'CLOSED') {
       settleEarlier(root, done, { observedState: { state: 'CLOSED' } }, '이슈 close 를');
       return { alreadyClosed: true };
@@ -1192,14 +1191,11 @@ function cmdClose(args) {
     if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
     // 직전 close 가 끝나지 못했으면(도중에 죽음, scheduler 가 INTERRUPTED 로 닫음, 코멘트 뒤 close 실패)
     // 그 실행이 코멘트를 이미 달았을 수 있다. 통합 검증 실패 기록은 코멘트를 달지 않는다.
-    // 이슈를 다시 열고 새 PR 을 merge 한 회차라면 지난 회차의 기록은 보지 않는다.
-    const ops = listOperations(root).map((x) => x.record).filter(Boolean);
-    const anchor = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`));
-    const round = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && (!anchor || op.startedAt >= anchor.startedAt));
     const last = round.at(-1);
     interrupted = Boolean(last) && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED';
     // 끊긴 실행이 연달아 있으면 코멘트를 단 실행이 마지막이 아닐 수 있다.
     postedHashes = round.map((op) => op.observedState?.commentSha256).filter(Boolean);
+    roundStart = anchor ? Date.parse(anchor.startedAt) : null;
     return null;
   }, (op) => {
     if (integration === 'failed') {
@@ -1219,8 +1215,10 @@ function cmdClose(args) {
     const squash = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
     const body = commentFile && squash(readFileSync(commentFile, 'utf8'));
     const commentSha256 = commentFile && createHash('sha256').update(body).digest('hex');
+    // 지난 회차에 단 같은 본문은 이번 회차 코멘트가 아니다. 작성 시각을 모르는 코멘트는 회차를 가를 수 없어 비교에 넣는다.
+    const thisRound = (c) => roundStart === null || !(Date.parse(c.createdAt) < roundStart);
     const posted = Boolean(commentFile) && interrupted && (postedHashes.includes(commentSha256)
-      || (Boolean(body) && (tracker.issueView(args.issue)?.comments ?? []).some((c) => squash(c.body) === body)));
+      || (Boolean(body) && (tracker.issueView(args.issue)?.comments ?? []).some((c) => thisRound(c) && squash(c.body) === body)));
     if (commentFile && !posted) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
