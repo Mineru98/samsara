@@ -380,7 +380,7 @@ test('agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 �
   assert.deepEqual(f.json(['agents', '--issue', '129']).agents.map((a) => a.name).sort(), ['helper', 'merge-129-130']);
 
   const conflicts = (name) => f.json(['agents', '--for', name]).agents.map((a) => a.name).sort();
-  assert.deepEqual(conflicts('issue-129'), ['helper']);
+  assert.deepEqual(conflicts('issue-129'), ['helper', 'issue-129'], 'herdr 이름은 서버 전체에서 하나라 다른 저장소의 같은 이름도 겹친다');
   assert.deepEqual(conflicts('issue-131'), ['issue-131']);
   assert.deepEqual(conflicts('issue-132'), []);
   assert.deepEqual(conflicts('merge-130-140'), ['merge-129-130']);
@@ -390,6 +390,7 @@ test('agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 �
     { name: 'issue-129', pane_id: 'p1', agent_status: 'working', cwd: f.repo },
     { name: null, pane_id: 'p2', agent_status: 'idle', cwd: wt },
   ] } }));
+  assert.deepEqual(f.json(['worktrees']).worktrees.find((w) => w.issueId === 129).agents, ['issue-129', 'p2']);
   const dup = f.json(['doctor', '--offline']).findings.find((x) => x.code === 'OWNERSHIP_MISMATCH');
   assert.deepEqual(dup.observedState, { issueId: 129, agents: ['issue-129', 'p2'] });
 

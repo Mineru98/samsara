@@ -73,10 +73,15 @@ test('agent 목록을 조회하지 못하면 띄우지 않고 exit 4', (t) => {
   assert.equal(r.tabCreates, 0);
 });
 
-test('다른 저장소에서 도는 같은 이름의 agent 는 겹치지 않는다', (t) => {
-  const r = run(t, [agent('issue-901', { cwd: '/elsewhere', foreground_cwd: '/elsewhere' })], 'issue-901');
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.tabCreates, 1);
+test('다른 저장소의 같은 번호 이슈 agent 는 겹치지 않지만, 같은 이름은 herdr 전체에서 하나라 겹친다', (t) => {
+  const other = { cwd: '/elsewhere', foreground_cwd: '/elsewhere' };
+  const free = run(t, [agent('helper', { ...other, foreground_cwd: '/elsewhere/repo-issue-901' }), agent('merge-901', other)], 'issue-901');
+  assert.equal(free.status, 0, free.stderr);
+  assert.equal(free.tabCreates, 1);
+  const named = run(t, [agent('issue-901', other)], 'issue-901');
+  assert.equal(named.status, 4);
+  assert.equal(named.stdout.trim(), 'issue-901 - - ALREADY_RUNNING:issue-901@w9:p-issue-901');
+  assert.equal(named.tabCreates, 0);
 });
 
 test('이슈 워크트리 안에서 도는 이름 없는 agent 와 겹치면 그 pane 을 알리고 멈춘다', (t) => {
