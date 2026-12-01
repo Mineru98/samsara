@@ -260,7 +260,7 @@ exit 8 이면 AskUserQuestion 으로 묻는다.
 
 ## 환경 준비
 
-기본은 꺼져 있다. 두 설정을 켠 저장소에서만 동작한다(`~/.issue/settings.json` 또는 저장소 `.issue/settings.json`. 한 곳이라도 false 면 false).
+기본은 꺼져 있다. 두 설정은 따로 켠다(`~/.issue/settings.json` 또는 저장소 `.issue/settings.json`. 한 곳이라도 false 면 false). `autoSetup` 만 켜면 승인된 cache 복사만 하고 hook 은 실행하지 않는다.
 
 | 설정 | 뜻 |
 | --- | --- |

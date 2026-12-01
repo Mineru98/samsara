@@ -100,7 +100,7 @@ gh issue view <번호> --json number,title,state,body,labels,comments
 
 ### CI 판정
 
-`ciGate` 는 `checks` 와 `<repo>/.issue/settings.json` 의 `merge.noCi` 로 정해진다.
+`ciGate` 는 `checks` 와 저장소 설정(`<repo>/.issue/settings.json`, bare 저장소는 `<git-common-dir>/samsara/settings.json`)의 `merge.noCi` 로 정해진다.
 
 ```text
 pass        모든 check 통과

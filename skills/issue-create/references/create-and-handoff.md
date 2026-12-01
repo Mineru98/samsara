@@ -8,8 +8,10 @@
 node <skill>/scripts/issue-create.mjs create \
   --title "탭 활성 상태가 새로고침 후 초기화됨" \
   --body-file /tmp/issue-draft.md \
+  --duplicate-review-file /tmp/duplicate-review.json \
   --label bug
 
+# 중복 검토 파일은 필수다(SKILL.md 3단계). 검토 자체가 불가능한 예외만 --skip-duplicate-review
 # 확인만: --dry-run
 # 다른 저장소: --repo <owner>/<name>
 # 원본 요청을 따로 남길 때: --request-file /tmp/user-request.md
@@ -40,7 +42,7 @@ Co-Authored-By: Claude <...@anthropic.com>
 `--label` 은 생략할 수 없다. **스크립트가 막는다** — 라벨 없이 `create` 를 부르면 exit 2 로 빠지고 이슈를 만들지 않는다.
 
 ```text
-✗ --label 이 하나 이상 필요하다. 라벨 없는 이슈는 만들지 않는다.
+✗ 성격 라벨(--label)이 하나 이상 필요하다. 라벨 없는 이슈는 만들지 않는다.
 ```
 
 붙일 라벨을 정하지 못했으면 등록 전에 `references/label-audit.md` 로 돌아간다. 저장소에 쓸 라벨이 하나도 없으면 `ensure-label` 로 만들되 **사용자 승인을 먼저 받는다.**
@@ -55,15 +57,15 @@ Co-Authored-By: Claude <...@anthropic.com>
 ```bash
 node <skill>/scripts/issue-create.mjs create \
   --title "대시보드 기간 필터 추가" --body-file /tmp/draft-1.md \
-  --request-file /tmp/request-1.md --label enhancement
+  --request-file /tmp/request-1.md --duplicate-review-file /tmp/duplicate-review-1.json --label enhancement
 
 node <skill>/scripts/issue-create.mjs create \
   --title "주문 목록 빈 렌더링 수정" --body-file /tmp/draft-2.md \
-  --request-file /tmp/request-2.md --label bug
+  --request-file /tmp/request-2.md --duplicate-review-file /tmp/duplicate-review-2.json --label bug
 
 node <skill>/scripts/issue-create.mjs create \
   --title "레거시 export 스크립트 제거" --body-file /tmp/draft-3.md \
-  --request-file /tmp/request-3.md --label chore
+  --request-file /tmp/request-3.md --duplicate-review-file /tmp/duplicate-review-3.json --label chore
 ```
 
 규칙은 셋이다.
