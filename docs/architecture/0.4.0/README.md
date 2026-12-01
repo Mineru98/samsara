@@ -45,6 +45,7 @@
 | 12 | Dependency-aware Backlog | [12-backlog.md](12-backlog.md) |
 | 13 | Phase별 Acceptance Criteria | [13-phase-acceptance-criteria.md](13-phase-acceptance-criteria.md) |
 | - | Environment Setup Trust Boundary (#211, 설계 15장) | [15-environment-trust-boundary.md](15-environment-trust-boundary.md) |
+| - | Native Git 대비 Worktrunk 벤치마크 (#218, 설계 29장) | [18-worktree-benchmark.md](18-worktree-benchmark.md), 원본 [benchmark/](benchmark/) |
 
 Phase 4 의 배포·보안 통합 검증 결과(#264, 설계 32.1)는 [14-security-packaging-validation.md](14-security-packaging-validation.md) 에 있다.
 
