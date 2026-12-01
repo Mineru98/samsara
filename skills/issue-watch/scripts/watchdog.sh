@@ -463,7 +463,7 @@ handle_stall() {
   if [ "$herdr_ok" != 1 ]; then log "herdr 조회 실패 — 깨우기·교체 보류 (사유: $reason)"; return 0; fi
 
   pr_count=$(grep -c . <<<"$prs")
-  msg="[watchdog] $reason. 미해결: ${open_issues:-없음} / 착수 가능: ${ready:-없음} / 열린 PR: $pr_count / 에이전트: $(tr '\n' ' ' <<<"$agents"). $STATE 를 읽고 GitHub 실제 상태 기준으로 막힌 tab 을 확인해 재시도·교체·재할당한다. 정상 작업 중인 세션은 종료하지 않는다."
+  msg="[watchdog] $reason. 미해결: ${open_issues:-없음} / 착수 가능: ${ready:-없음} / 열린 PR: $pr_count / 에이전트: $(tr '\n' ' ' <<<"$agents"). $STATE 를 읽고 GitHub 실제 상태 기준으로 막힌 tab 을 확인해 재시도·교체·재할당하라. 정상 작업 중인 세션은 종료하지 마라."
   if [ "$reason" != "오케스트레이터 없음" ] && [[ "$orch_status" =~ ^(idle|done)$ ]]; then
     if timeout 20 herdr agent prompt "$ORCH" "$msg" >/dev/null 2>&1; then
       log "깨움 $ORCH (사유: $reason)"; failed_wakes=0
