@@ -1,0 +1,7 @@
+## 동시 approve 8개 + 키 쓰기 직전 0.3초 지연 주입 (issue-merge-guard.test.mjs '#351 처음 approve 여럿이 동시에')
+## before: e1170f6 의 issue-merge-guard.mjs (wx 로 만든 뒤 내용 쓰기), 5회
+ℹ pass 0 ℹ fail 1  "holdCode": "APPROVAL_STORE_INVALID", 
+ℹ pass 0 ℹ fail 1  "holdCode": "APPROVAL_STORE_INVALID", 
+ℹ pass 0 ℹ fail 1  "holdCode": "APPROVAL_STORE_INVALID", 
+ℹ pass 0 ℹ fail 1  "holdCode": "APPROVAL_STORE_INVALID", 
+ℹ pass 0 ℹ fail 1  "holdCode": "APPROVAL_STORE_INVALID", 
