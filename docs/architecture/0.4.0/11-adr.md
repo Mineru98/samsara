@@ -166,13 +166,18 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Context**: `reviewedSha` 는 `.issue` 밖 마지막 커밋이고, PR head 는 증거 커밋을 포함한다. 둘을 대조하는 코드가 없다(07 E).
 - **Problem**: merge 가 무엇을 기준으로 "리뷰된 코드" 를 확인할지.
 - **Considered Alternatives**: ① PR head 를 리뷰 대상으로 ② `reviewedSha` 가 PR head 의 코드 조상과 같은지 대조 ③ 대조하지 않음(현재).
-- **Decision**: ②. 증거만 바꾼 커밋은 리뷰를 무효로 만들지 않는다는 현재 의미론을 유지한다.
-- **Rationale**: issue-review 가 이미 이 의미론을 테스트로 보장한다(`issue-review.test.mjs:53`).
-- **Trade-offs**: `resolve` 가 만드는 merge 커밋을 어떻게 볼지 규칙이 필요하다(#213).
+- **Decision**: ②. 증거만 바꾼 커밋은 리뷰를 무효로 만들지 않는다는 현재 의미론을 유지한다. 세부는 다음과 같다(#213).
+  - 변경 유형별 재검증 표(설계 17.3)는 `tools/shared/issue-history.mjs` 의 `REVALIDATE` 하나다. `code`, `evidence`, `base`, `conflict-resolution`, `pr-body`, `ci`, `rewrite` 가 각각 `review`, `evidence`, `pr-head`, `merge-approval`, `ci`, `merge-preflight`, `auto-close-trigger` 중 무엇을 다시 보게 하는지 정한다. #212 의 `REWRITE_REVALIDATE` 는 이 표의 `rewrite` 행이다.
+  - 리뷰 판정은 같은 모듈의 `reviewState` 하나다. `reviewedSha` 뒤에 붙은 커밋을 first-parent 로 따라가며 분류한다. `.issue` 밖이 그대로면 `evidence`, base 를 합친 merge 커밋은 코드 경로에 충돌이 없고 자동 merge 결과와 코드가 같으면 `base`, 코드 충돌이 있었거나(표식 없는 modify/delete·바이너리 충돌 포함) 코드가 다르면 `conflict-resolution`, 나머지는 `code` 다. 증거(`.issue`)에서만 난 충돌은 `base` 로 볼 수 있다. 표에서 `review` 를 다시 보게 하는 변경이 있으면 `stale` 이다. 상태는 `reviewed`, `failed`(critical·high 가 남음), `skipped-with-reason`, `stale`, `missing`, `unknown`(읽지 못함, 리뷰한 커밋을 찾지 못함) 이다.
+  - `issue-review check`(issue-end 가 PR 전에 부른다)는 작업 트리의 HEAD 로, `issue-merge` 의 `approve`·`merge` 는 PR head 커밋에 실린 `.issue/<n>/evidence/review.json` 으로 이 판정을 부른다. 승인 레코드에 새 필드를 두지 않는다. 승인이 묶은 head 에서 리뷰 대상이 결정적으로 나오기 때문이다.
+  - `resolve` 가 만드는 충돌 해소 merge 커밋은 표대로 리뷰를 다시 보게 한다. merge 에서는 그 커밋과 부모 둘, 해소 diff 가 같은 conflict-push 승인(critic `proceed`)이 있으면 그 critic 검토를 리뷰 재검증으로 본다. 해소한 쪽이 스스로 승인하지 않는다는 원칙을 critic 이 이미 지키기 때문이다. 기록이 없거나 만료됐으면 `REVIEW_STALE` 이다. 코드 충돌 없이 base 를 합친 커밋은 base 변경이라 리뷰를 무효화하지 않고 preflight 만 다시 본다.
+  - `failed`·`skipped-with-reason` 은 기존 정책대로 막지 않는다. 대신 `check` 의 `REVIEW_STATE=`, merge 출력의 `review.state` 로 통과한 리뷰와 구분해 보고한다.
+- **Rationale**: issue-review 가 이미 이 의미론을 테스트로 보장한다(`issue-review.test.mjs:53`). 판정을 한 함수로 두면 issue-end 와 issue-merge 가 같은 결과를 낸다.
+- **Trade-offs**: 충돌 해소 뒤 conflict-push 승인이 만료(12시간)되면 merge 전에 `issue-review` 를 다시 돌려야 한다. merge 승인 하나마다 `git show`·`rev-list` 가 몇 번 더 돈다.
 - **Risks**: R-11.
-- **Compatibility Impact**: 리뷰 뒤 코드 커밋이 있으면 merge 가 막힌다.
-- **Validation Method**: 리뷰 → 코드 커밋 → merge 시도가 held 되는지, 리뷰 → 증거 커밋 → merge 가 통과하는지 본다.
-- **Status**: accepted.
+- **Compatibility Impact**: 리뷰 뒤 코드 커밋이 있거나 PR head 에 `review.json` 이 없으면 `approve` 가 그 PR 을 기록하지 않고 merge 가 막힌다(`REVIEW_STALE`, `REVIEW_MISSING`, `REVIEW_UNKNOWN`). `check` 의 exit 코드와 `STATUS=` 는 그대로이고 `REVIEW_STATE=`·`HEAD_SHA=`·`CHANGES=`·`INVALIDATES=` 가 붙었다. 코드 충돌 없는 base merge 뒤의 `check` 는 exit 4 에서 exit 0 이 됐다. `review.json` 형식은 그대로다. 기존 merge 테스트 fixture 는 PR head 에 `review.json` 을 싣는 단계를 넣었다(단언은 그대로다).
+- **Validation Method**: `node --test skills/issue-review/scripts/issue-review.test.mjs skills/issue-merge/scripts/issue-merge-guard.test.mjs tools/shared/issue-history.test.mjs`. T18(리뷰 뒤 코드 커밋 stale, approve 거부), T44(증거 커밋 뒤 리뷰 유효, `STALE_HEAD` 의 `invalidates` 가 `evidence, pr-head, merge-approval`), T45(리뷰 대상과 PR head 가 달라도 merge), T68(skip 은 `skipped-with-reason` 으로 보고하고 통과), 충돌 해소 + critic 승인 통과·미승인 거부, 기존 `review.json` 읽기.
+- **Status**: accepted (#213).
 
 ## ADR-010 Safe Provider Fallback
 
@@ -180,6 +185,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: worktrunk 모드에서 Worktrunk 를 쓸 수 없을 때 어떻게 할지.
 - **Considered Alternatives**: ① 실패로 멈춤 ② 실행 전 capability 판정이 실패하면 native 로 되돌아가기 ③ 실행 중 실패해도 native 로 재시도.
 - **Decision**: ②. 실행이 시작된 뒤의 실패는 되돌아가지 않고 재조정한다(③ 금지).
+- **#256**: cleanup 도 같은 선택을 실행 전에 한다(`operation: 'remove'`). `worktrunk` 판정 실패는 issue-merge 의 held 규약대로 `CLEANUP_PROVIDER_HOLD` · exit 3 이다.
 - **#210 확정**: ②의 대체는 `git.provider=auto` 에서만 한다. `worktrunk` 는 사용자가 명시한 선택이므로 판정이 실패하면 HOLD(exit 8)한다. 대체를 허용하는 별도 설정 키는 두지 않는다(설계 22.3). 대체 사실은 stderr 와 Journal `providerSelection` 에 남는다.
 - **Rationale**: ③은 같은 워크트리를 두 Provider 가 만들게 되어 부분 상태가 생긴다(설계 14.9).
 - **Trade-offs**: 사용자가 worktrunk 를 명시했는데 native 로 돌 수 있다. 출력에 사실을 남긴다.
@@ -220,6 +226,12 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: 0.4.0 scheduler·conflict 기능을 새로 만들지 기존에 얹을지.
 - **Considered Alternatives**: ① 새 merge 엔진 ② 기존 issue-merge 하위 명령과 에이전트를 재사용하고 상태만 영속화 ③ Worktrunk `wt merge`.
 - **Decision**: ②.
+- **Decision (cleanup 브랜치 삭제 경계, #256)**: 0.3.15 계약(#237·#238·#244)을 0.4.0 cleanup 의 기준선으로 둔다. 단계는 셋이고 순서가 고정이다.
+  1. 제거 전 검증(#208). 등록된 linked 워크트리, 경로 소유 이슈, 기대 브랜치, HEAD, 미커밋 변경, 잠금을 dry-run 과 실제 제거 경로가 같은 `cleanupPlan`·`cleanupFacts` 로 본다. 승인 레코드가 있으면 승인 때의 브랜치·HEAD·상태 다이제스트와, 없으면 dry-run 과 같은 `auto` 판정과 비교한다. `--head <sha>` 를 주면 두 경로 모두 그 HEAD 일 때만 지운다. phase 의 자동 정리(`cleanupAuto`)는 dry-run 이 판정한 `headSha` 를 이 인자로 넘긴다. 하나라도 어긋나면 held(exit 3)이고 워크트리·로컬 브랜치·원격 브랜치를 모두 그대로 둔다.
+  2. 워크트리 제거. `git.provider` 로 고른 Provider 의 `remove` 를 `preserveBranch: true` 로 부른다. Provider(#210)의 "브랜치 보존" 은 이 단계의 규칙이다. Worktrunk 에도 `--no-delete-branch` 를 주고, 제거 뒤 브랜치가 없으면 성공으로 보지 않는다.
+  3. 브랜치 삭제. 워크트리 제거가 검증된 뒤에만 cleanup 의 정책 단계로 한다. Provider 와 무관하게 같은 코드다. `evidence/issue-*` 가 아닌 로컬 작업 브랜치는 `git branch -d`(merge 되지 않은 커밋이 있으면 남는다). 원격 작업 브랜치는 `remoteBranchFacts` 의 blocker(PR 미merge, 증거 URL 이 브랜치나 그 브랜치에만 있는 커밋을 참조, 원격 HEAD ≠ merge 된 head, 조회 실패)가 없을 때만 `--force-with-lease=refs/heads/<b>:<ls-remote 로 읽은 SHA>` 로 지운다. #212 의 force push 규칙과 같은 명시 SHA lease 라서 읽은 뒤 원격이 움직이면 git 이 거부하고 `remoteBranchReason` 에 `원격 삭제 실패: …` 로 남는다. 증거 URL 이 참조하는 원격 브랜치와 `evidence/issue-*` 는 지우지 않고 `evidencePreserved` 로 제거 뒤 다시 확인한다.
+  출력 필드(`worktreeRemoved`, `branchDeleted`, `remoteBranchDeleted`, `remoteBranchReason`, `evidencePreserved`)와 exit code 는 두 Provider 에서 같다. 다른 값은 `provider` 하나다. `merge.autoProceed` 와 7단계 질문(보존 / 보관하고 정리)은 1단계의 `auto`·승인 판정만 바꾸고 2·3단계 규칙은 바꾸지 않는다.
+  0.3.15 테스트 13건 중 6건은 dry-run 이 "물어야 함" 으로 판정한 워크트리를 기록 없이 직접 지운다. 그 호출은 ADR-008(#206)로 held 다. 그 6건은 단언을 바꾸지 않고 사용자 승인에 해당하는 `approve` 단계만 앞에 둔다. #256 증거가 원본 파일을 그대로 돌리며 승인만 주입해 13건 통과와 단언 동일성을 확인한다.
 - **Rationale**: 기존 기능이 이미 테스트로 검증되어 있다. ③은 로컬 merge 라서 PR 거버넌스와 맞지 않는다.
 - **Trade-offs**: `merge-candidates.py`(Python)와 issue-merge(Node)의 판정 규칙을 합치는 작업이 필요하다.
 - **Risks**: R-03, R-04.

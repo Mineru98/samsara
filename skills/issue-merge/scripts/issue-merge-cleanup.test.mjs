@@ -102,12 +102,37 @@ test('미커밋 변경과 작업 중인 워크트리는 질문으로 남는다',
   }
 });
 
+/**
+ * Worktrunk v0.83.0 처럼 행동하는 가짜 wt. 제거는 git 으로 하고 받은 인자를 기록한다.
+ * `SAMSARA_TEST_WT=<wt 경로>` 를 주면 setupRemote 가 이 대신 실제 wt 를 쓴다.
+ */
+function fakeWt(log, versionLine) {
+  return `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const all = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(log)}, all.join(' ') + '\\n');
+const at = all.indexOf('--config');
+const args = at >= 0 ? all.filter((_, i) => i !== at && i !== at + 1) : all;
+if (args.includes('--version')) { console.log(${JSON.stringify(versionLine)}); process.exit(0); }
+if (args[0] !== 'remove') process.exit(2);
+const branch = args[1];
+const block = spawnSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8' }).stdout.split('\\n\\n')
+  .find((b) => b.includes('branch refs/heads/' + branch));
+const p = block.split('\\n')[0].slice('worktree '.length);
+const r = spawnSync('git', ['worktree', 'remove', p], { encoding: 'utf8' });
+if (r.status !== 0) { process.stderr.write(r.stderr); process.exit(1); }
+console.log(JSON.stringify([{ kind: 'worktree', branch, path: p, branch_outcome: 'not_attempted', branch_checked_out_at: null }]));
+`;
+}
+
 /*
  * 이슈 #237. bare origin 과 가짜 gh 로 원격 작업 브랜치 삭제 조건을 확인한다.
  */
 function setupRemote({
   branch = 'feat/185-x', prState = 'MERGED', prBody = 'merged', issueBody = '', comments = [], prComments = [],
   pushAfterMerge = false, rejectDelete = false, prViewFails = false, noOrigin = false, wtName = 'wt', evidenceBranch = false,
+  provider = 'native', wtVersion = 'wt v0.83.0', issueData = false, raceOnPrView = 0,
 } = {}) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-remote-'));
   const bin = path.join(tmp, 'bin');
@@ -137,6 +162,24 @@ function setupRemote({
     writeFileSync(path.join(origin, 'hooks', 'pre-receive'), '#!/bin/sh\necho "deletion denied" >&2\nexit 1\n');
     chmodSync(path.join(origin, 'hooks', 'pre-receive'), 0o755);
   }
+  if (issueData) {
+    writeFileSync(path.join(repo, '.git', 'info', 'exclude'), '.issue/\n');
+    mkdirSync(path.join(wt, '.issue', '185'), { recursive: true });
+    writeFileSync(path.join(wt, '.issue', '185', 'plan.md'), 'issue-start 가 복사한 사본\n');
+  }
+  const racer = path.join(tmp, 'racer');
+  if (raceOnPrView) {
+    sh(tmp, 'git', 'clone', '-q', '-b', branch, origin, racer);
+    commit(racer, 'pushed by someone else');
+  }
+  const wtLog = path.join(tmp, 'wt.log');
+  if (provider !== 'native') {
+    mkdirSync(path.join(tmp, '.issue'), { recursive: true });
+    writeFileSync(path.join(tmp, '.issue', 'settings.json'), JSON.stringify({ git: { provider } }));
+    writeFileSync(path.join(bin, 'wt'), process.env.SAMSARA_TEST_WT && !wtVersion.endsWith('0.80.0')
+      ? `#!/bin/sh\necho "$@" >> '${wtLog}'\nexec '${process.env.SAMSARA_TEST_WT}' "$@"\n`
+      : fakeWt(wtLog, wtVersion), { mode: 0o755 });
+  }
   if (noOrigin) sh(repo, 'git', 'remote', 'remove', 'origin');
   const ghLog = path.join(tmp, 'gh.log');
   const baseSha = spawnSync('git', ['rev-parse', 'origin/main'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
@@ -153,7 +196,9 @@ ${issueJson}
 JSON
 ;;
   "pr list") echo '[{"number":9,"state":"${prState}"}]';;
-  "pr view") ${prViewFails ? 'exit 1' : `cat <<'JSON'
+  "pr view") ${raceOnPrView ? `n=$(cat '${tmp}/pr-view.count' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '${tmp}/pr-view.count'
+    [ "$n" = "${raceOnPrView}" ] && git -C '${racer}' push -q origin '${branch}'
+` : ''}${prViewFails ? 'exit 1' : `cat <<'JSON'
 ${JSON.stringify({ headRefOid: head, body: sha(prBody), comments: fill(prComments) })}
 JSON`}
 ;;
@@ -187,8 +232,10 @@ exit 0
   const ghCalls = () => (existsSync(ghLog) ? readFileSync(ghLog, 'utf8').split('\n').filter(Boolean) : []);
   const refHas = (ref) => spawnSync('git', ['show-ref', '--verify', '--quiet', ref], { cwd: repo }).status === 0;
   const remoteRefHas = (name) => spawnSync('git', ['ls-remote', origin, `refs/heads/${name}`], { encoding: 'utf8' }).stdout.trim() !== '';
+  const remoteHead = () => spawnSync('git', ['ls-remote', origin, `refs/heads/${branch}`], { encoding: 'utf8' }).stdout.split(/\s/)[0];
+  const wtCalls = () => (existsSync(wtLog) ? readFileSync(wtLog, 'utf8').split('\n').filter(Boolean) : []);
   return {
-    tmp, repo, wt, head, exec, cli, runCleanup, approve, deleteRemote, remoteHas, localHas, ghCalls, refHas, remoteRefHas,
+    tmp, repo, wt, head, exec, cli, runCleanup, approve, deleteRemote, remoteHas, localHas, ghCalls, refHas, remoteRefHas, remoteHead, wtCalls,
     cleanup: () => rmSync(tmp, { recursive: true, force: true }),
   };
 }
@@ -592,5 +639,151 @@ test('merge.autoProceed 를 읽지 못하면 commit 뒤에도 멈추지 않고 f
     assert.match(r.stderr, /EISDIR.*merge\.autoProceed 를 false 로 보고 매번 묻습니다/);
   } finally {
     t.cleanup();
+  }
+});
+
+/*
+ * 이슈 #256. 0.3.15 브랜치 삭제 계약(#237·#238·#244)이 #208 제거 전 검증, #210 Provider, #212 lease 규칙 위에서도 유지되는지.
+ */
+const OTHER_SHA = '0'.repeat(40);
+
+test('실제 제거 경로에서 브랜치·HEAD 불일치, 다른 이슈 소유, dirty 워크트리는 지우지 않고 로컬·원격 브랜치도 남긴다', () => {
+  const cases = [
+    ['브랜치 불일치', {}, (t) => t.cli(['cleanup', '--worktree', t.wt, '--branch', 'feat/185-other']), 'CLEANUP_APPROVAL_REQUIRED'],
+    ['HEAD 불일치', {}, (t) => t.cli(['cleanup', '--worktree', t.wt, '--head', OTHER_SHA]), 'CLEANUP_APPROVAL_REQUIRED'],
+    ['승인 뒤 HEAD 불일치', {}, (t) => {
+      t.approve();
+      return t.cli(['cleanup', '--worktree', t.wt, '--head', OTHER_SHA]);
+    }, 'CLEANUP_APPROVAL_MISMATCH'],
+    ['다른 이슈 소유', { wtName: 'repo-issue-12' }, (t) => t.cli(['cleanup', '--worktree', t.wt]), 'CLEANUP_TARGET_INVALID'],
+    ['dirty', {}, (t) => {
+      writeFileSync(path.join(t.wt, 'wip.txt'), 'wip\n');
+      return t.cli(['cleanup', '--worktree', t.wt]);
+    }, 'CLEANUP_APPROVAL_REQUIRED'],
+  ];
+  for (const [label, opts, run, holdCode] of cases) {
+    const t = setupRemote(opts);
+    try {
+      const remoteBefore = t.remoteHead();
+      const r = run(t);
+      assert.equal(r.code, HELD, `${label}: ${r.stderr}`);
+      assert.equal(r.json.holdCode, holdCode, label);
+      assert.equal(r.json.worktreeRemoved, false, label);
+      assert.ok(existsSync(t.wt), `${label}: 워크트리가 남는다`);
+      assert.ok(t.localHas(), `${label}: 로컬 브랜치가 남는다`);
+      assert.equal(t.remoteHead(), remoteBefore, `${label}: 원격 브랜치가 그대로다`);
+    } finally {
+      t.cleanup();
+    }
+  }
+});
+
+test('dry-run 이 판정한 HEAD 를 --head 로 주면 그대로일 때만 지우고 브랜치 삭제 계약은 같다', () => {
+  const t = setupRemote({ evidenceBranch: true });
+  try {
+    const dry = t.runCleanup('--dry-run', '--head', t.head);
+    assert.equal(dry.auto, true, JSON.stringify(dry.askReasons));
+    const r = t.runCleanup('--head', dry.headSha);
+    assert.deepEqual(
+      [r.worktreeRemoved, r.branchDeleted, r.remoteBranchDeleted, r.remoteBranchReason, r.evidencePreserved],
+      [true, true, true, null, true],
+    );
+    assert.ok(t.refHas('refs/heads/evidence/issue-185') && t.remoteRefHas('evidence/issue-185'), 'T13 증거 브랜치는 남는다');
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('#212 lease: 원격 head 를 읽은 뒤 누가 push 하면 원격을 지우지 않고 remoteBranchReason 에 사유를 남긴다', () => {
+  const t = setupRemote({ raceOnPrView: 2 });
+  try {
+    const r = t.runCleanup();
+    assert.equal(r.worktreeRemoved, true);
+    assert.equal(r.branchDeleted, true);
+    assert.equal(r.remoteBranchDeleted, false);
+    assert.match(r.remoteBranchReason, /^원격 삭제 실패: .*stale info/s);
+    assert.notEqual(t.remoteHead(), t.head, '다른 사람이 올린 원격 head 가 남는다');
+  } finally {
+    t.cleanup();
+  }
+});
+
+/** 두 Provider 결과에서 실행마다 달라지는 값(임시 경로, 저장소별 approvalId)과 Provider 이름을 지운다. */
+function comparable(r, t) {
+  const { provider, approvalId, ...rest } = r.json ?? {};
+  return JSON.parse(JSON.stringify({ code: r.code, ...rest }).replaceAll(t.tmp, '<tmp>'));
+}
+
+const PARITY = [
+  ['조건 통과: 로컬·원격 삭제, T13', { evidenceBranch: true }, (t) => t.cli(['cleanup', '--worktree', t.wt])],
+  ['증거 URL 이 원격 브랜치를 참조', { comments: ['![후](https://raw.githubusercontent.com/o/r/feat/185-x/a.webp)'] }, (t) => {
+    t.approve();
+    return t.cli(['cleanup', '--worktree', t.wt]);
+  }],
+  ['원격 head 가 merge 된 head 와 다름', { pushAfterMerge: true }, (t) => {
+    t.approve();
+    return t.cli(['cleanup', '--worktree', t.wt]);
+  }],
+  ['원격 head 경쟁(lease)', { raceOnPrView: 2 }, (t) => t.cli(['cleanup', '--worktree', t.wt])],
+  ['evidence/issue-* 브랜치', { branch: 'evidence/issue-185' }, (t) => {
+    t.approve();
+    return t.cli(['cleanup', '--worktree', t.wt]);
+  }],
+  ['HEAD 불일치', {}, (t) => t.cli(['cleanup', '--worktree', t.wt, '--head', OTHER_SHA])],
+  ['dirty', {}, (t) => {
+    writeFileSync(path.join(t.wt, 'wip.txt'), 'wip\n');
+    return t.cli(['cleanup', '--worktree', t.wt]);
+  }],
+];
+
+test('native·worktrunk Provider 는 issue-start 워크트리(.issue 사본 포함)에서 같은 cleanup 결과와 exit code 를 낸다', () => {
+  for (const [label, opts, run] of PARITY) {
+    const results = {};
+    for (const provider of ['native', 'worktrunk']) {
+      const t = setupRemote({ ...opts, provider, issueData: true });
+      try {
+        const r = run(t);
+        results[provider] = comparable(r, t);
+        if (r.json?.worktreeRemoved) {
+          assert.equal(r.json.provider, provider, `${label}: ${provider} 로 지웠다`);
+          assert.equal(t.wtCalls().some((c) => c.includes('remove feat/185-x') || c.includes('remove evidence/issue-185')), provider === 'worktrunk', `${label}: wt remove 호출`);
+          assert.ok(t.wtCalls().every((c) => !c.includes('--force')), `${label}: wt 에 --force 를 주지 않는다`);
+        }
+      } finally {
+        t.cleanup();
+      }
+    }
+    assert.deepEqual(results.worktrunk, results.native, label);
+  }
+});
+
+test('Worktrunk Provider 는 승인한 미커밋 변경을 --force 로 지우지 않고, 쓸 수 없으면 아무것도 지우지 않는다', () => {
+  const forced = setupRemote({ provider: 'worktrunk' });
+  try {
+    writeFileSync(path.join(forced.wt, 'wip.txt'), 'wip\n');
+    forced.approve();
+    for (const args of [[], ['--force']]) {
+      const r = forced.cli(['cleanup', '--worktree', forced.wt, ...args]);
+      assert.equal(r.code, HELD, r.stderr);
+      assert.equal(r.json.holdCode, 'CLEANUP_FORCE_UNSUPPORTED', `--force 를 붙이라고 안내하지 않는다 (${args.join(' ') || '인자 없음'})`);
+    }
+    assert.ok(existsSync(path.join(forced.wt, 'wip.txt')));
+    assert.ok(forced.localHas() && forced.remoteHas());
+  } finally {
+    forced.cleanup();
+  }
+
+  const old = setupRemote({ provider: 'worktrunk', wtVersion: 'wt v0.80.0' });
+  try {
+    for (const args of [['cleanup', '--worktree', old.wt], ['cleanup', '--worktree', old.wt, '--dry-run']]) {
+      const r = old.cli(args);
+      assert.equal(r.code, HELD, r.stderr);
+      assert.equal(r.json.holdCode, 'CLEANUP_PROVIDER_HOLD');
+      assert.equal(r.json.providerMode, 'worktrunk');
+    }
+    assert.ok(existsSync(old.wt) && old.localHas() && old.remoteHas(), 'native 로 대신 지우지 않는다');
+    assert.ok(old.wtCalls().every((c) => !c.includes('remove')));
+  } finally {
+    old.cleanup();
   }
 });

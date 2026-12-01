@@ -21,14 +21,14 @@ fail 이 하나라도 있으면 exit 1 이다. 릴리즈 전(`issue-version` 2�
 | --- | --- | --- | --- |
 | manifest-version | - | pass | `VERSION`, 세 플러그인 매니페스트, marketplace, `tools/issue-ontology` package 7개 버전 소스가 같다. 소스 목록은 `issue-version` 의 `VERSION_SOURCES` 를 그대로 쓴다 |
 | manifest-paths | - | pass | 매니페스트의 `skills`·`agents`, `hooks.json` 명령이 가리키는 파일, 스킬마다 `SKILL.md` 가 설치본에 있다 |
-| shared-drift | T34 | pass | 사본 56개가 `tools/shared` 와 바이트 단위로 같다 |
+| shared-drift | T34 | pass | 사본 60개가 `tools/shared` 와 바이트 단위로 같다 |
 | capability-bundle | T35 | pass | 설치본에서 `build-phase-capability-bundle.mjs --check` |
 | standalone-imports | T36 | pass | 스킬 단독 설치에서 상대 import 가 스킬 폴더 안에서 끝나고 정적 npm 의존이 없다. 선택 의존성은 `capture.mjs` 의 `sharp`(동적 import) 하나 |
 | standalone-load | T36 | pass | 스킬 단독 설치에서 `.mjs` 를 모두 실제로 불러오고 셸 스크립트는 shebang 의 셸로 `-n` 검사 |
 | guard-plugin | T36 | pass | 플러그인 캐시에서 무관한 cwd 로 start·merge guard 를 부르면 위반 사실은 막고 정상 사실은 통과한다(R-01 해소 확인) |
 | guard-standalone | T36 | pass | 스킬 단독 설치는 island 가 없어 정상 사실도 막는다(fail-closed). `ISSUE_ONTOLOGY_ROOT` 로 `tools/issue-ontology` 를 주면 사례대로 판정한다(ADR-018) |
 | hook | T63 | pass | `hooks.json` 의 SessionStart 명령을 `CLAUDE_PLUGIN_ROOT` 와 격리 `HOME` 으로 실행한다. 점검 대상 CLI 를 호출 기록용 가짜로 바꿔, 외부 실행이 `--version` 과 `git rev-parse` 조회뿐인지 본다 |
-| security-tests | T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70 | pass | 아래 9개 파일을 설치본 사본에서 돌린다. 212 통과, 0 실패, 5 skip. skip 5건은 실제 `wt` 가 있어야 도는 Worktrunk 테스트이고 이 기계에는 `wt` 가 없다(`SAMSARA_TEST_WT=<wt 경로>` 로 실행) |
+| security-tests | T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70 | pass | 아래 9개 파일을 설치본 사본에서 돌린다. 228 통과, 0 실패, 6 skip. skip 6건은 실제 `wt` 가 있어야 도는 Worktrunk 테스트이고 이 기계에는 `wt` 가 없다(`SAMSARA_TEST_WT=<wt 경로>` 로 실행) |
 | marketplace-install | T40 | not-run | 실제 `plugin install` 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 같은 파일 구성의 사본으로 대신했다 |
 | other-platforms | T40 | not-run | linux 에서만 돌았다. macOS·Windows CI 가 없다(R-17) |
 | cache-copy-policy | T49 | not-run | 승인된 setup·cache 복사(#211)가 아직 없다 |

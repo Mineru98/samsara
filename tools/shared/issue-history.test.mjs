@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { REWRITE_REVALIDATE, historyRelation, leasePush, pushBranch, remoteBranchHead } from './issue-history.mjs';
+import {
+  REVALIDATE, REWRITE_REVALIDATE, classifyCommits, historyRelation, leasePush, pushBranch, remoteBranchHead, revalidateFor,
+} from './issue-history.mjs';
 
 const COMMON_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-common.mjs')).href;
 const HISTORY_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-history.mjs')).href;
@@ -209,4 +211,106 @@ test('증거 브랜치 폴백은 기대 SHA lease 로 push 하고 이전 증거 
   for (const file of ['one.txt', 'two.txt']) {
     assert.equal(f.git(f.tmp, '--git-dir', f.remote, 'show', `${secondHead}:.issue/7/evidence/after/${file}`), file);
   }
+});
+
+test('#213 변경 유형별 무효화 표는 설계 17.3 대로 다시 검증할 상태를 낸다', () => {
+  assert.deepEqual(revalidateFor(['code']), ['review', 'evidence', 'pr-head', 'merge-approval', 'ci']);
+  assert.deepEqual(revalidateFor(['evidence']), ['evidence', 'pr-head', 'merge-approval']);
+  assert.deepEqual(revalidateFor(['base']), ['merge-preflight']);
+  assert.deepEqual(revalidateFor(['conflict-resolution']),
+    ['review', 'evidence', 'pr-head', 'merge-approval', 'ci', 'merge-preflight']);
+  assert.deepEqual(revalidateFor(['pr-body']), ['merge-approval', 'auto-close-trigger']);
+  assert.deepEqual(revalidateFor(['ci']), ['merge-approval', 'ci']);
+  assert.deepEqual(revalidateFor(['evidence', 'base']), ['evidence', 'pr-head', 'merge-approval', 'merge-preflight']);
+  assert.deepEqual(revalidateFor([]), []);
+  assert.deepEqual(revalidateFor(['not-a-change']), revalidateFor(['code']), '모르는 유형은 코드 변경으로 본다');
+  assert.equal(REWRITE_REVALIDATE, REVALIDATE.rewrite);
+});
+
+test('#213 base 가 아닌 브랜치를 합친 merge 커밋은 충돌이 없어도 코드 변경이다', (t) => {
+  const f = fixture(t);
+  const reviewed = f.git(f.repo, 'rev-parse', 'HEAD');
+  f.git(f.repo, 'checkout', '-q', '-b', 'other', 'main');
+  f.commit(f.repo, 'other.js', 'x\n', 'other work');
+  f.git(f.repo, 'checkout', '-q', BRANCH);
+  f.git(f.repo, 'merge', '-q', '--no-edit', 'other');
+  const [merge] = classifyCommits(f.repo, reviewed, 'HEAD', { baseRef: 'main' });
+  assert.equal(merge.change, 'code');
+  assert.equal(merge.parents.length, 2);
+});
+
+test('#213 표식이 남지 않는 코드 충돌(modify/delete, 바이너리)을 해소한 base merge 는 base 가 아니라 충돌 해소다', (t) => {
+  const cases = [
+    { name: 'modify/delete', base: (f) => { f.write(f.repo, 'c.js', 'c\n'); fs.rmSync(path.join(f.repo, 'a.js')); }, branch: (f) => f.write(f.repo, 'a.js', 'branch\n') },
+    {
+      name: 'binary', base: (f) => { f.write(f.repo, 'c.js', 'c\n'); f.write(f.repo, 'bin.dat', Buffer.from([0, 9, 9, 0])); },
+      branch: (f) => f.write(f.repo, 'bin.dat', Buffer.from([0, 5, 5, 0])), resolve: (f) => f.git(f.repo, 'checkout', '--ours', 'bin.dat'),
+    },
+  ];
+  for (const c of cases) {
+    const f = fixture(t);
+    f.write(f.repo, 'bin.dat', Buffer.from([0, 1, 2, 0]));
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'binary');
+    c.branch(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'branch change');
+    const reviewed = f.git(f.repo, 'rev-parse', 'HEAD');
+    f.git(f.repo, 'checkout', '-q', 'main');
+    c.base(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'base change');
+    f.git(f.repo, 'checkout', '-q', BRANCH);
+    spawnSync('git', ['merge', '-q', '--no-edit', 'main'], { cwd: f.repo, env: f.env });
+    c.resolve?.(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '--no-edit');
+    const changes = classifyCommits(f.repo, reviewed, 'HEAD', { baseRef: 'main' }).map((x) => x.change);
+    assert.deepEqual(changes, ['conflict-resolution'], c.name);
+  }
+});
+
+test('#213 base merge 충돌 판정은 실행 위치와 경로 인용(core.quotePath)에 따라 바뀌지 않는다', (t) => {
+  const merged = (setup) => {
+    const f = fixture(t);
+    setup.init(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'init');
+    setup.branch(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'branch');
+    const reviewed = f.git(f.repo, 'rev-parse', 'HEAD');
+    f.git(f.repo, 'checkout', '-q', 'main');
+    setup.base(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '-m', 'base');
+    f.git(f.repo, 'checkout', '-q', BRANCH);
+    spawnSync('git', ['merge', '-q', '--no-edit', 'main'], { cwd: f.repo, env: f.env });
+    setup.resolve(f);
+    f.git(f.repo, 'add', '-A');
+    f.git(f.repo, 'commit', '-q', '--no-edit');
+    const classify = (sub = '') => classifyCommits(path.join(f.repo, sub), reviewed, 'HEAD', { baseRef: 'main' }).map((c) => c.change);
+    return { f, classify };
+  };
+
+  const nested = merged({
+    init: (f) => f.write(f.repo, 'pkg/.issue/data.bin', Buffer.from([0, 1, 0])),
+    branch: (f) => f.write(f.repo, 'pkg/.issue/data.bin', Buffer.from([0, 2, 0])),
+    base: (f) => { f.write(f.repo, 'pkg/.issue/data.bin', Buffer.from([0, 3, 0])); f.write(f.repo, 'c.js', 'c\n'); },
+    resolve: (f) => f.git(f.repo, 'checkout', '--ours', 'pkg/.issue/data.bin'),
+  });
+  assert.deepEqual(nested.classify(), ['conflict-resolution'], '루트');
+  assert.deepEqual(nested.classify('pkg'), ['conflict-resolution'], '하위 폴더에서도 pkg/.issue 는 코드다');
+
+  const evidence = merged({
+    init: (f) => f.write(f.repo, '.issue/7/평가.md', 'e\n'),
+    branch: (f) => f.write(f.repo, '.issue/7/평가.md', 'branch\n'),
+    base: (f) => { f.write(f.repo, '.issue/7/평가.md', 'mirror\n'); f.write(f.repo, 'c.js', 'c\n'); },
+    resolve: (f) => f.write(f.repo, '.issue/7/평가.md', 'branch\n'),
+  });
+  fs.mkdirSync(path.join(evidence.f.repo, 'sub'));
+  assert.deepEqual(evidence.classify(), ['base'], '한글 이름 증거 충돌은 루트에서 base');
+  assert.deepEqual(evidence.classify('sub'), ['base'], '하위 폴더에서도 base');
+  evidence.f.git(evidence.f.repo, 'config', 'core.quotePath', 'false');
+  assert.deepEqual(evidence.classify(), ['base'], 'quotePath 설정과 무관');
 });

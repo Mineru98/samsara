@@ -35,7 +35,13 @@ switch (argv.slice(0, 2).join(' ')) {
   case 'auth status': process.exit(0);
   case 'auth token': process.stdout.write(process.env.GH_TOKEN + '\\n'); break;
   case 'pr view': out(s.pr); break;
-  case 'pr list': out([]); break;
+  case 'pr list':
+    if (s.failPrList) {
+      process.stderr.write('HTTP 401: Bad credentials (Authorization: token ' + process.env.GH_TOKEN + ')\\n');
+      process.exit(1);
+    }
+    out([]);
+    break;
   case 'pr checks': out([{ name: 'test', bucket: 'pass' }]); break;
   case 'pr merge':
     process.stderr.write('HTTP 401: Bad credentials (Authorization: token ' + process.env.GH_TOKEN + ') via https://x-access-token:' + process.env.GITHUB_TOKEN + '@github.com/acme/demo; cached ${UNLISTED_TOKEN}\\n');
@@ -88,11 +94,21 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
     writeFileSync(path.join(repo, 'b.txt'), 'work\n');
     git(repo, 'add', '.');
     git(repo, 'commit', '-qm', 'work');
+    const evidenceDir = path.join(repo, '.issue', '7', 'evidence');
+    mkdirSync(evidenceDir, { recursive: true });
+    const review = path.join(evidenceDir, 'review.json');
+    writeFileSync(review, JSON.stringify({
+      schemaVersion: 1, issue: 7, mode: 'delegate', status: 'reviewed', base: 'main', mergeBase: null,
+      reviewedSha: git(repo, 'rev-parse', 'HEAD'),
+      coverage: { total_files: 1, reviewed_files: 1, skipped_files: [] }, findings: [],
+    }) + '\n');
+    git(repo, 'add', '-f', review);
+    git(repo, 'commit', '-qm', 'docs(issue-7): review');
     git(repo, 'push', '-q', 'origin', 'feat/7-x');
     git(repo, 'checkout', '-q', 'main');
     git(repo, 'remote', 'set-url', '--push', 'origin', `https://x-access-token:${PUSH_URL_SECRET}@github.com/acme/demo.git`);
-    mkdirSync(path.join(repo, '.issue', '7', 'evidence'), { recursive: true });
-    writeFileSync(path.join(repo, '.issue', '7', 'evidence', 'comment.md'), '# report\n');
+    mkdirSync(evidenceDir, { recursive: true });
+    writeFileSync(path.join(evidenceDir, 'comment.md'), '# report\n');
 
     const state = path.join(tmp, 'gh-state.json');
     const head = git(repo, 'rev-parse', 'feat/7-x');
@@ -140,6 +156,13 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
     for (const args of [[MERGE, 'inventory'], [START, 'base'], [START, 'worktree', '7', '--slug', 'x', '--layout', 'sibling', '--dry-run']]) {
       const r = cli('node', args);
       assert.equal(r.status, 0, `${args.slice(1).join(' ')}: ${r.stderr}`);
+    }
+
+    writeFileSync(state, JSON.stringify({ failPrList: true }));
+    for (const subcommand of ['candidates', 'schedule']) {
+      const r = cli('node', [MERGE, subcommand, '--base', 'main']);
+      assert.equal(r.status, 2, subcommand);
+      assert.match(r.stderr, /^ERROR: GH_QUERY_FAILED: gh pr list: HTTP 401: Bad credentials .*\[REDACTED\]/m);
     }
 
     const commonDir = path.join(repo, '.git', 'samsara');

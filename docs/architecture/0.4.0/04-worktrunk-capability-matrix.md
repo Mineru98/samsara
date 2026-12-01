@@ -116,8 +116,9 @@ v0.80.0 은 `--path` 를 쓰는 모든 생성 명령이 exit 2 로 실행되지 
 | 실행 뒤 실패 | 0 이 아닌 exit(`PROVIDER_COMMAND_FAILED`), 시간 초과(`PROVIDER_TIMEOUT`, 120초. 테스트만 `SAMSARA_WORKTRUNK_TIMEOUT_MS` 로 줄인다. 늘릴 수는 없다), JSON 해석 실패(`JSON_PARSE_FAILED`), 모르는 모양(`JSON_SCHEMA_UNSUPPORTED`)은 native 로 다시 시도하지 않는다. 실제 상태를 다시 보고 무언가 남았으면 `recoveryRequired: true` 다. issue-start 는 Journal 을 `recovery-required` 로 닫고, 다음 실행의 재조정(#205)이 exit 7 로 넘긴다 | 설계 14.9, T07, T38 |
 | JSON | `switch` 는 `schema` 없는 `{ action, branch, path }` 객체, `remove` 는 `{ kind, branch_outcome }` 배열, `list` 는 스키마 2 envelope 만 받는다. 사람이 읽는 출력은 해석하지 않는다 | 14.4, T46 |
 | 격리 | 매 호출 `wt --config <빈 임시 파일>`, `WORKTRUNK_*` 환경변수 제거, `--path`, `--no-cd`, `--no-hooks`, `--format=json`. 제거는 `--no-delete-branch --foreground`. `--yes`·force·prune 은 쓰지 않는다. 격리 파일을 만들 수 없으면 `PROVIDER_ENV_UNPREDICTABLE` 로 쓰지 않는다 | 14.5, 14.7, T15, T62 |
-| 제거 | 차단 판정은 native 와 같고 detached 워크트리는 `DETACHED_UNSUPPORTED` 로 막는다. `branch_outcome` 이 `not_attempted` 가 아니거나 제거 뒤 브랜치가 없으면 성공이 아니다. 브랜치 삭제는 `preserveBranch: false` 일 때만 별도 `git branch -d` 다 | 14.7, T47 |
-| native 로 남는 곳 | 증거 미러, pure-tree, issue-merge 의 임시·검증 워크트리, cleanup 은 Provider 를 거치지 않는다. 이 이슈는 issue-start `worktree` 만 Provider 선택에 연결했다. cleanup 의 Provider 제거 통합은 #256 이다 | 14.10 |
+| 제거 | 차단 판정은 native 와 같고 detached 워크트리는 `DETACHED_UNSUPPORTED` 로 막는다. `branch_outcome` 이 `not_attempted` 가 아니거나 제거 뒤 브랜치가 없으면 성공이 아니다. 브랜치 삭제는 `preserveBranch: false` 일 때만 별도 `git branch -d` 다. gitignore 된 `.issue/` 사본은 `discardIssueData` 일 때 두 Provider 모두 함께 지운다. `wt remove` 가 ignored 파일을 `git worktree remove` 처럼 지우는 것을 v0.83.0 에서 실측했다(exit 0, `branch_outcome=not_attempted`, #256) | 14.7, T47 |
+| native 로 남는 곳 | 증거 미러, pure-tree, issue-merge 의 임시·검증 워크트리는 Provider 를 거치지 않는다 | 14.10 |
+| cleanup (#256) | `issue-merge cleanup`(dry-run·approve 포함)도 실행 전에 `git.provider` 로 `selectProvider({ operation: 'remove' })` 를 한다. 쓸 수 없는 `worktrunk` 는 `CLEANUP_PROVIDER_HOLD` · exit 3 이고 아무것도 지우지 않는다. Provider 는 워크트리만 지운다(`preserveBranch: true`). 로컬 `git branch -d` 와 원격 lease 삭제는 어느 Provider 든 cleanup 이 같은 코드로 한다. Worktrunk 는 승인된 미커밋 변경·잠금도 강제로 지우지 않는다(`CLEANUP_FORCE_UNSUPPORTED`) | 14.7, 14.8, ADR-013 |
 
 ### upstream 차이 (T64)
 
