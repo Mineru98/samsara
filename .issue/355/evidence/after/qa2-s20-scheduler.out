@@ -1,0 +1,160 @@
+저장 파일 키: schemaVersion,repositoryId,baseBranch,entries
+#### 동시 claim 4개: 같은 PR 을 둘 이상이 가져가면 결함
+claim1 claimed= []
+claim2 claimed= []
+claim3 claimed= []
+claim4 claimed= [1]
+######## 변형=trunc
+$ node issue-start/scripts/issue-start.mjs queue
+   ✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_CORRUPT)
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] settings: 설정 파일 정상
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 0개, 읽지 못한 파일 1개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_CORRUPT  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ✗ SCHEDULER_CORRUPT: JSON 이 아니다: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ✗ SCHEDULER_CORRUPT: JSON 이 아니다: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+   저장 파일 상태: { "schemaVersion": 1, "repositoryId": "ddc5afd3e
+######## 변형=empty
+$ node issue-start/scripts/issue-start.mjs queue
+   ✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_CORRUPT)
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] settings: 설정 파일 정상
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 0개, 읽지 못한 파일 1개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_CORRUPT  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ✗ SCHEDULER_CORRUPT: JSON 이 아니다: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ✗ SCHEDULER_CORRUPT: JSON 이 아니다: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+   저장 파일 상태: 
+######## 변형=array
+$ node issue-start/scripts/issue-start.mjs queue
+   ✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_UNSUPPORTED_SCHEMA)
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] settings: 설정 파일 정상
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 0개, 읽지 못한 파일 1개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_UNSUPPORTED_SCHEMA  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ✗ SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion 없음 (지원: 1): $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ✗ SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion 없음 (지원: 1): $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+   저장 파일 상태: []
+######## 변형=wrongschema
+$ node issue-start/scripts/issue-start.mjs queue
+   ✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_UNSUPPORTED_SCHEMA)
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] settings: 설정 파일 정상
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 0개, 읽지 못한 파일 1개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_UNSUPPORTED_SCHEMA  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ✗ SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion 99 는 지원하지 않는다 (지원: 1): $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ✗ SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion 99 는 지원하지 않는다 (지원: 1): $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+   저장 파일 상태: {"schemaVersion":99,"repositoryId":"ddc5afd3edec5a
+######## 변형=badstatus
+$ node issue-start/scripts/issue-start.mjs queue
+   base main (저장된 상태. 실행 상태는 issue-merge schedule 이 다시 계산한다)
+     PR #12 #2  waiting  HOLD
+     PR #13 #3  waiting  HOLD
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] settings: 설정 파일 정상
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 1개, 읽지 못한 파일 1개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_CORRUPT  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ✗ SCHEDULER_CORRUPT: 항목 11 의 status "bogus" 는 허용되지 않는다 (가능: discovered|waiting|blocked|ready|analyzing|preflight|resolving|reviewing|awaiting-approval|merging|ver
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ✗ SCHEDULER_CORRUPT: 항목 11 의 status "bogus" 는 허용되지 않는다 (가능: discovered|waiting|blocked|ready|analyzing|preflight|resolving|reviewing|awaiting-approval|merging|ver
+   → exit=2
+   저장 파일 상태: {"schemaVersion":1,"repositoryId":"ddc5afd3edec5ab
+#### 정상 복구 확인
+$ node issue-start/scripts/issue-start.mjs queue
+   base main (저장된 상태. 실행 상태는 issue-merge schedule 이 다시 계산한다)
+     PR #11 #1  ready  MERGE
+     PR #12 #2  waiting  HOLD
+     PR #13 #3  waiting  HOLD
+   → exit=0
