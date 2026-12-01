@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "3887eaeb100a05c0e0d2e293a8c5796f79927fa1",
-  "reviewedSha": "b57f4ead9c50e3405c36af5c04eea4a8ee6b5f12",
+  "reviewedSha": "29345d6d10efe3a1261d617c426f62d0f55a8f33",
   "coverage": {
     "total_files": 8,
     "reviewed_files": 8,
@@ -14,43 +14,35 @@
   "findings": [
     {
       "path": "skills/issue-start/scripts/issue-start.mjs",
-      "start_line": 686,
-      "end_line": 694,
+      "start_line": 706,
+      "end_line": 709,
       "category": "bug",
       "severity": "low",
-      "content": "copyFile 은 copyFileSync·renameSync 의 어떤 실패든 원본 경로(source)를 원인 경로로 보고한다. 대상 쪽 문제(워크트리 .issue 폴더 쓰기 권한 EACCES, ENOSPC 등)도 '옮기지 못했다(EACCES): <원본 경로>' 로 나와, 사용자가 멀쩡한 원본 권한을 고치게 되고 완료 기준 ③(원인 경로와 함께 보류)을 대상 쪽 실패에서는 지키지 못한다. 또 catch 에서 임시 파일(.<이름>.samsara-copy)을 지우지 않아, 부분 기록(ENOSPC 등) 뒤 사용자가 원본 파일을 치우고 복구하면 고아 임시 파일이 워크트리 메타데이터에 남아 원본과 diff 가 생긴다(SIGKILL 직후 같은 원본으로 재시도하는 경우는 같은 임시 이름을 덮고 rename 하므로 정리된다)."
+      "content": "임시 이름이 `.${basename}.samsara-copy` 라 원래 이름보다 14바이트 깁니다. 원본 파일 이름이 242바이트를 넘으면(한글 약 80자) 임시 이름이 NAME_MAX(255)를 넘어 ENAMETOOLONG 이 납니다. 예전 cpSync 로는 옮겨지던 파일인데, 이제는 METADATA_COPY_FAILED 로 보류되고 --recover 를 해도 계속 실패합니다. 원본 이름을 바꾸는 것 말고는 풀 방법이 없습니다. 이름이 길면 해시처럼 짧은 임시 이름으로 바꾸는 방안을 검토할 만합니다."
     },
     {
       "path": "skills/issue-start/scripts/issue-start.mjs",
-      "start_line": 711,
-      "end_line": 719,
+      "start_line": 739,
+      "end_line": 745,
       "category": "bug",
       "severity": "low",
-      "content": "METADATA_COPY_FAILED 로 감싸는 것은 원본 readdir 과 파일 복사뿐이다. mkdirSync(dest)(673행), 하위 폴더 mkdirSync(target)(713행), symlinkSync(718행) 실패는 그대로 던져져 createWorktree 의 catch 에서 code 가 달라 재던져지고 Node 스택으로 끝난다. QA 범위(원본 EACCES·FIFO)는 해결됐지만 대상 쪽 권한·공간 문제에서는 D15 와 같은 형태의 크래시가 남는다."
+      "content": "reconciling 이 아닐 때(새 생성 replace=false)는 워크트리 쪽 .issue·.issue/<n> 자리가 폴더가 아니면 경고 없이 0 을 돌려줍니다. 768행의 파일·폴더가 엇갈린 자리도 조용히 건너뜁니다. 그 결과 createWorktree 가 operation 을 completed 로 닫습니다. 기록이 닫혔으니 이후 재조정도 이 자리를 다시 보지 않습니다. 메타데이터가 옮겨지지 않았는데 생성이 '완료'로 남는 셈이라 완료 기준 ②와 어긋납니다. 새 워크트리에서 이 자리가 폴더가 아닐 일은 드물지만(브랜치가 .issue 를 파일·링크로 추적하는 경우), 재사용(operation=null)이 아닌 새 생성이라면 경고하거나 보류하는 편이 일관됩니다."
     },
     {
       "path": "skills/issue-start/scripts/issue-start.mjs",
-      "start_line": 711,
-      "end_line": 714,
-      "category": "bug",
+      "start_line": 608,
+      "end_line": 619,
+      "category": "other",
       "severity": "low",
-      "content": "읽을 수 없는 원본 하위 폴더는 대상에 mkdirSync(target) 를 먼저 한 뒤 readdir 에서 실패해 보류한다. 안내대로 사용자가 원본 폴더를 '치운' 뒤 --recover 하면 워크트리에는 빈 폴더가 남는다(테스트 '읽을 수 없는 폴더' 도 이 잔여물을 확인하지 않는다). git diff 에는 안 나오지만 원본과 워크트리 .issue/<n>/ 를 diff -r 로 비교하면 차이가 생긴다. readdir 이 성공한 뒤에 대상 폴더를 만드는 순서가 더 안전하다."
-    },
-    {
-      "path": "skills/issue-start/scripts/issue-start.mjs",
-      "start_line": 596,
-      "end_line": 597,
-      "category": "documentation",
-      "severity": "low",
-      "content": "보류 안내가 '이 파일을 읽을 수 있게 고치거나 치운 뒤' 로 고정돼 있지만, 원인은 폴더(readdir 실패)일 수도 있고 위 지적처럼 대상 쪽 문제일 수도 있다. 오류 메시지의 경로 종류와 맞춰 '이 경로' 정도로 표현하는 편이 정확하다."
+      "content": "이미 있는 워크트리를 재사용하면(plan.creationMode=existing-worktree 라 operation=null, resumed=[]) 원본 쪽 FIFO·EACCES 로 복사가 실패할 수 있습니다. 이때도 RECOVERY_HOLD=1·exit 7 과 함께 '--recover 를 붙여 다시 실행한다'를 안내합니다. 하지만 Journal 기록이 없어서 --recover 를 붙여도 resumed 가 비고 replace=false 그대로라, 붙이지 않고 실행한 것과 똑같습니다. 이 경우에는 원인만 고치고 다시 실행하라고 안내하는 편이 정확합니다."
     },
     {
       "path": "skills/issue-start/scripts/issue-start-recovery.test.mjs",
-      "start_line": 249,
-      "end_line": 255,
+      "start_line": 351,
+      "end_line": 393,
       "category": "test",
       "severity": "low",
-      "content": "권한·FIFO 테스트는 root 일 때만 건너뛴다. Windows 에서는 chmod 0o000 이 읽기를 막지 않고 mkfifo 도 없어 세 케이스가 실패한다. 같은 폴더의 issue-observe.test.mjs 는 비슷한 테스트를 process.platform === 'win32' 로 건너뛰므로, 플랫폼 확인을 문서화한 저장소 관례와 맞게 win32 skip 조건을 더하는 것이 좋다."
+      "content": "워크트리 쪽 권한 실패 테스트(.issue 를 쓸 수 없음, .issue/129 를 읽거나 쓸 수 없음)는 --recover 실제 실행만 확인합니다. 완료 기준 ③의 'dry-run 재조정은 던지지 않고 남은 일로 센다'와 ⑥의 '읽지 못한 폴더'(unreadable) 표시는 원본 쪽 '읽을 수 없는 폴더' 경우에서만 검증합니다. 워크트리 쪽 .issue/129 가 0o000 일 때 --dry-run 과 --recover 없는 재실행이 partially-executed 로 분류하는지, 그 폴더를 '읽을 수 없어 --recover 가 보류할 폴더'로 보이는지 확인하는 단언이 없습니다(현재 코드 동작은 맞는 것으로 보입니다)."
     }
   ]
 }
