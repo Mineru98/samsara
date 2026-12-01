@@ -1,0 +1,10 @@
+# HEAD 7ba7241845b1531de92f19c600544eb462361d79
+$ node scripts/platform-table.mjs --check
+✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `532667b`(main `1097493` 에 이 브랜치를 얹은 커밋), 코드 트리 `fa1c97785f23`. 전체 `*.test.mjs` 61개 파일 1057건 중 1045 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+exit=0
+# 일부러 틀린 README(파일 수 60)
+✗ Linux aarch64 · 저장소 검사: 테스트 파일 수가 다르다: README 60, HEAD 61
+exit=1
+$ node .issue/220/evidence/after/doc-claims.mjs README.md docs/migration-0.4.0.md skills/*/SKILL.md skills/*/references/*.md
+대조한 주장 555개, 어긋남 0개
+exit=0

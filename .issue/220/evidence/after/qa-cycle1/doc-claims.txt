@@ -1,0 +1,4 @@
+# HEAD 336b14475b0d6ad9dc729a9ba112f48a542044ad
+$ node .issue/220/evidence/after/doc-claims.mjs README.md docs/migration-0.4.0.md skills/*/SKILL.md skills/*/references/*.md
+대조한 주장 555개, 어긋남 0개
+exit=0

@@ -1,0 +1,6 @@
+# HEAD 9b8ff6e95b73c60c625d55b53817c74b7fb1a5b1
+$ grep README 저장소 검사 행
+255:| Linux aarch64 · 저장소 검사 | 확인 | 전체 `*.test.mjs` 54개 파일 876건 중 865 통과, 실패 0, skip 11. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 은 실제 `wt` 가 없어 돌지 않은 Worktrunk 테스트 10건과 `pwsh` 가 없어 돌지 않은 PowerShell 폴백 테스트 1건 |
+249:0.4.0(`main` `a31c2c8`)을 실제로 설치하고 실행한 결과만 적습니다. 실행하지 않은 것은 미확인으로 남깁니다.
+$ git ls-files '*.test.mjs' | wc -l
+59

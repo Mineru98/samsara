@@ -1,0 +1,16 @@
+# README 업데이트·고정 설치 문장 확인 · grok 1.0.97 (945b2101f8a1)
+$ grok plugin install Mineru98/samsara --trust
+Installed 1 plugin(s) from Mineru98/samsara: samsara
+exit=0
+$ grok plugin update samsara
+samsara-513b8588: already up to date
+exit=0
+$ grok plugin uninstall samsara
+Uninstalled 1 plugin(s): samsara
+exit=0
+$ grok plugin install Mineru98/samsara@v0.3.14 --trust
+Installed 1 plugin(s) from Mineru98/samsara@v0.3.14: samsara
+exit=0
+$ grok plugin update samsara
+samsara-513b8588: pinned to v0.3.14, skipping
+exit=0

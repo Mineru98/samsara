@@ -1,0 +1,4 @@
+# squash merge 흉내: 1097493 위에 브랜치 트리를 커밋 하나로 얹음 = 104b5e55ed1a696dac4b0e57646e91ee4a29032f (측정한 532667b 의 조상 아님: 아님)
+$ node scripts/platform-table.mjs --check
+✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `532667b`(main `1097493` 에 이 브랜치를 얹은 �
+exit=0
