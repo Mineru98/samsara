@@ -27,7 +27,8 @@ const out = (o) => { process.stdout.write(JSON.stringify({ result: o }) + '\\n')
 const find = (s, t) => s.agents.find((x) => x.name === t || x.pane_id === t);
 const cmd = a[0] + ' ' + a[1];
 if (cmd === 'agent list') out({ agents: locked((s) => s.agents) });
-if (cmd === 'agent get') { const g = locked((s) => find(s, a[2])); if (!g) process.exit(1); out({ agent: g }); }
+// 없는 이름은 실제 herdr 0.9.3 처럼 agent_not_found JSON 과 exit 1 로 답한다(after/herdr-name-probe.txt)
+if (cmd === 'agent get') { const g = locked((s) => find(s, a[2])); if (!g) { process.stdout.write(JSON.stringify({ error: { code: 'agent_not_found' } }) + '\\n'); process.exit(1); } out({ agent: g }); }
 if (cmd === 'agent rename') {
   const ok = locked((s) => {
     const g = find(s, a[2]); if (!g) return false;
