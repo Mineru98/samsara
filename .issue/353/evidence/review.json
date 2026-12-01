@@ -5,28 +5,44 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "b65690327d299076c4006cef15e547bb419e6073",
-  "reviewedSha": "e42758c692aeb0883f788f59db18c863d0c21f5f",
+  "reviewedSha": "6939b6966663977e80d324af2214bd4724d5b934",
   "coverage": {
-    "total_files": 29,
-    "reviewed_files": 29,
+    "total_files": 30,
+    "reviewed_files": 30,
     "skipped_files": []
   },
   "findings": [
     {
-      "path": "tools/shared/issue-common.mjs",
-      "start_line": 114,
-      "end_line": 124,
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 181,
+      "end_line": 198,
       "category": "bug",
       "severity": "medium",
-      "content": "(라운드 1·2 지적, 지금도 유효) run() 은 cmd==='gh' 인 호출 전부에 기본 60초 timeout 을 걸고, 되돌릴 수 없는 쓰기도 예외로 두지 않는다. 대표적인 예가 issueCreate(tools/shared/issue-tracker.mjs:266-273 `gh issue create`)다. timeout 이 나면 code 124 가 일반 실패와 똑같이 { ok:false } 로 돌아가고, issue-create.mjs:609-611 은 '✗ 이슈 생성 실패: TIMEOUT…' 을 찍고 exit 1 로 끝난다. 그런데 서버에서는 이슈가 이미 만들어졌을 수 있어, 사용자가 다시 실행하면 이슈가 중복으로 생길 수 있다. `gh attach upload`(:211)도 큰 첨부가 60초를 넘기면 수동 업로드로 넘어간다. pr merge 는 journal 과 재관찰로 보호되지만 issueCreate 는 그런 보호가 없다. 해결 방법은 둘 중 하나다. 쓰기 호출에는 timeout 을 넉넉히 따로 준다. 또는 124 를 '결과 불명' 으로 구분해 알리고, 같은 제목의 이슈를 다시 조회해 확인하도록 안내한다."
+      "content": "(라운드 2~7 지적, 6939b69 에서도 유효) 인증 단계 실패는 trackerError·ghError 로 구분된다. 하지만 auth 가 통과한 뒤 워크트리별 조회가 실패하면 여전히 '없음' 으로 접힌다. `gh pr list --head` 가 시간 초과되거나 실패하면 gitHost.prForBranch(tools/shared/issue-tracker.mjs:115-121)는 ghJson 의 null 을 받아 `list?.[0] ?? null` 을 돌려준다. 그러면 item.pr=null 이 되어 'PR 없음' 과 구분되지 않는다. tracker.issueView 가 실패해도 issueState 는 null 로 남을 뿐이다. 그래서 요구 (a)의 '조회 실패를 없음과 구분' 에 어긋난다. 또 auth 뒤에 gh 가 멈추면 워크트리마다 최대 60초씩 두 번 기다리며 경고도 없다. 항목마다 prError·issueError 를 두거나 실패를 null 과 다른 값으로 표시하기를 권한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 922,
+      "end_line": 939,
+      "category": "bug",
+      "severity": "low",
+      "content": "(라운드 7 지적, 지금도 유효) prMerge 가 uncertain 이어도 observeMerge(root, number, 0) 으로 PR 을 한 번만 읽는다(r.ok 경로만 retries 2). 이때 OPEN 이면 op status 를 'failed'(errorCode MERGE_UNCERTAIN)로 두고 recoveryAction 을 남기지 않는다. 바로 위 주석은 '외부 변경 없는 실패' 일 때만 failed 라고 말한다. 시간 초과 직후 서버가 늦게 merge 를 끝내면 Journal 에는 확정 실패로 남는다. uncertain 이면 관찰을 몇 번 더 하거나, status 를 recovery-required 로 두고 'gh pr view 로 확인한 뒤 같은 merge 명령 재실행' recoveryAction 을 남기기를 권한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 704,
+      "end_line": 711,
+      "category": "bug",
+      "severity": "low",
+      "content": "(새 지적) prDetails 의 `if (!data?.headRefName) fail(...)` 은 allowUnavailable 검사보다 앞에 있다. 그래서 merge 실행 콜백(:895, allowUnavailable: true)에서 gh pr view 가 null·{} 을 주면 PR_STATE_UNAVAILABLE hold 로 가지 않는다. 대신 Journal op 안에서 fail() 로 바로 끝난다. exit code 0 이 아닌 실패나 JSON 파싱 실패는 null 을 돌려 hold 로 가므로 동작이 어긋난다. 스택은 안 나오지만, 같은 '조회 불가' 상황이 응답 모양에 따라 다른 결과(hold 와 fail)로 갈린다. headRefName 검사에도 `if (allowUnavailable) return null;` 을 먼저 두기를 권한다."
     },
     {
       "path": "tools/shared/issue-tracker.mjs",
-      "start_line": 254,
-      "end_line": 257,
+      "start_line": 301,
+      "end_line": 307,
       "category": "bug",
       "severity": "low",
-      "content": "labelList 는 응답이 배열인지만 확인하고 원소 모양은 보지 않는다. candidates 의 named() 검사와 비교하면 이 부분이 빠져 있다. 재현: fake gh 의 `label list` 가 `[{\"description\":\"x\"}]`(name 누락)을 주면 `issue-create.mjs labels` 가 '  undefined  — x' 와 `LABELS=` 를 찍고 exit 0 으로 끝난다. 완료 기준 (3) 이 구분하려는 '라벨 없음' 과 똑같은 출력이고, 완료 기준 (4) 의 '필드 누락이면 구조화 오류' 에도 맞지 않는다. `[null]` 을 주면 issue-create.mjs:229 `l.name` 에서 TypeError 스택과 함께 exit 1 로 끝난다. 원소가 객체이고 name 이 문자열인지 검사해, 맞지 않으면 null(LABELS_FAILED)로 돌려주기를 권한다. skills/*/scripts/issue-tracker.mjs 사본도 같다."
+      "content": "(라운드 5~7 지적, 지금도 유효) issueLookup 은 응답 모양을 검증하지만 GitHub issueView 는 검증하지 않고 normalize 만 거친다. gh 가 `{}` 를 주면 `{ key: '#undefined' }` 가 그대로 쓰인다. inventory 의 issueState·issueTitle·issueUrl 은 undefined 가 되어 JSON 에서 빠진다. labels 를 순회하는 호출부(`(issue.labels ?? []).map((label) => label.name)`)는 labels 가 `[null]` 이거나 배열이 아니면 TypeError 를 던진다. 이는 '스택 없이 구조화 오류' 목표에 어긋난다. issueView 에서도 number·state·labels 모양을 검증해 어긋나면 null 을 돌려주기를 권한다."
     },
     {
       "path": "tools/shared/issue-docs.mjs",
@@ -34,23 +50,23 @@
       "end_line": 65,
       "category": "bug",
       "severity": "low",
-      "content": "(라운드 1·2 지적, 지금도 유효하며 실측으로 확인) 요청 본문이 `-K -` 설정의 한 줄(`data-binary = \"...\"`)로 넘어간다. 실측: 로컬 HTTP 서버에서 curl 8.5.0 으로 확인했다. 11MB 본문으로 curlJson(tools/shared/issue-tracker.mjs:363-374)을 부르면 `curl: option -K: error encountered when reading a file` 로 실패한다. 예전 `--data-binary @-` 방식은 이 크기 제한이 없었다. 따옴표·역슬래시·개행·한글을 넣은 작은 본문은 제대로 넘어가는 것도 확인했다. 비밀만 설정에 두고, 본문은 0600 임시 파일을 `data-binary = \"@path\"` 로 넘기거나 다른 fd 로 넘기면 이 상한을 피한다."
+      "content": "(라운드 1~7 지적, 지금도 유효) 요청 본문 전체를 `-K -` 설정의 한 줄(`data-binary = \"<JSON>\"`)로 넘긴다. tools/shared/issue-tracker.mjs:390-401 의 Jira curlJson 도 같다. curl 은 설정 파일 한 줄을 약 10MB 까지만 읽는다. 그보다 큰 본문은 `curl: option -K: error encountered when reading a file`(exit 26)로 실패한다. 예전 `--data-binary @-` 에는 이 상한이 없었다. 비밀만 설정으로 넘기고, 본문은 0600 임시 파일(`data-binary = \"@path\"`)이나 별도 경로로 넘기기를 권한다."
     },
     {
-      "path": "skills/issue-merge/scripts/issue-merge.mjs",
-      "start_line": 106,
-      "end_line": 107,
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 138,
+      "end_line": 139,
       "category": "bug",
       "severity": "low",
-      "content": "(라운드 2 지적, 지금도 유효) 완료 기준 (1) 은 inventory 를 포함한다. 그런데 gh 가 응답하지 않으면 inventory 는 tracker.auth()·gitHost.auth() 의 `.ok` 만 남기고 detail(`TIMEOUT: gh auth status …`)은 버린다. 그래서 exit 0 에 `trackerAuth:false, ghAuth:false` 인 정상 JSON 을 낸다(:209-211). 호출부는 '로그인 안 됨' 과 'gh 응답 없음' 을 구분하지 못한다. 또 issue view 가 `{}` 를 주면 issueView→normalize 가 그대로 통과시켜 issueState 등이 조용히 빠진다(:174-181). auth 실패 사유를 JSON 에 함께 실어 주거나(예: trackerAuthError), code 124 이면 구조화 오류로 끝내기를 권한다."
+      "content": "(라운드 6~7 지적, 지금도 유효, 범위 밖 파일과 관련) gh 기본 60초 상한은 run() 을 거칠 때만 걸린다. 그런데 skills/issue-version/scripts/issue-version.mjs:750·801·901 은 `gh auth status`·`gh pr create`·`gh release create` 를 spawnSync 로 직접 부르고 timeout 을 주지 않는다. 그래서 gh 가 응답하지 않으면 issue-version CLI 는 여전히 무기한 멈춘다. 쓰기(pr create·release create)는 '결과 불확실' 안내도 받지 못한다. 같은 run() 으로 옮기거나 후속 이슈로 남기기를 권한다."
     },
     {
       "path": "scripts/external-calls.test.mjs",
-      "start_line": 90,
-      "end_line": 97,
+      "start_line": 112,
+      "end_line": 136,
       "category": "test",
       "severity": "low",
-      "content": "(라운드 2 지적, 일부 해소) e42758c 가 no-files·no-path·no-body 사례를 추가해 candidates·deps 의 필드 누락 경로는 이제 검증된다. 남은 빈칸은 다음과 같다. (a) fetch 는 hang 만 보고, 그것도 `gh auth status` 단계에서 끝난다. 그래서 issue view 가 null·{}·필드 누락 응답을 줄 때의 경로는 검증되지 않는다. (b) 완료 기준 (1) 에 들어 있는 inventory 는 hang·null·{} 사례가 하나도 없다. (c) labels 의 원소 필드 누락 사례(`[{}]`)가 없어, 위의 labelList 결함이 잡히지 않는다."
+      "content": "(라운드 6~7 지적, 지금도 유효) inventory 테스트는 auth 단계(hang·offline·noauth)만 본다. auth 성공 뒤 pr list·issue view 가 멈추거나 `{}` 를 주는 경우를 검증하는 사례가 없다. 그래서 위 inventory 항목별 '없음' 접힘이 테스트로 드러나지 않는다."
     }
   ]
 }
