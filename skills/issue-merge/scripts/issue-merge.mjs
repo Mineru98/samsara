@@ -507,11 +507,16 @@ function scanMarkers(wt, entries) {
 /** git diff --check 와 같은 충돌 마커 규칙. zdiff3 의 공통 조상 구간(|||||||)도 포함한다. */
 const MARKER_LINE = /^(?:<{7}|\|{7}|>{7})(?:[ \r]|$)|^={7}\r?$/;
 
-/** 작업 트리 파일에서 rev 에 없던(새로 생긴) 줄. 작업 트리 쪽 줄 번호 → 내용. */
+/**
+ * 작업 트리 파일에서 rev 에 없던(새로 생긴) 줄. 작업 트리 쪽 줄 번호 → 내용. diff 가 실패하면 null.
+ * 사용자 설정(-diff 속성, diff.interHunkContext 등)이 헌크 모양을 바꾸지 않게 옵션을 고정한다.
+ */
 function addedLines(wt, rev, file) {
+  const r = git(['--literal-pathspecs', 'diff', '-U0', '--inter-hunk-context=0', '--text', '--no-color', '--no-ext-diff', '--no-textconv', rev, '--', file], { cwd: wt });
+  if (r.code !== 0) return null;
   const added = new Map();
   let next = 0;
-  for (const line of git(['diff', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', rev, '--', file], { cwd: wt }).out.split('\n')) {
+  for (const line of r.out.split('\n')) {
     const hunk = /^@@ -\S+ \+(\d+)(?:,\d+)? @@/.exec(line);
     if (hunk) next = Number(hunk[1]);
     else if (next && line.startsWith('+')) added.set(next++, line.slice(1));
@@ -520,13 +525,22 @@ function addedLines(wt, rev, file) {
 }
 
 /**
- * 해소 결과에 남은 충돌 마커의 줄 번호. 양쪽 어디에도 없던 줄 가운데 마커 모양인 것만 센다.
- * 문서 예시처럼 한쪽에서 온 마커 모양 줄은 그쪽 기준으로 새 줄이 아니므로 세지 않는다.
- * diff 만 읽으므로 파일 크기와 무관하다.
+ * 해소 결과에 남은 충돌 마커의 줄 번호. 두 규칙 중 하나라도 걸리면 남은 것으로 본다.
+ * 위치: 양쪽 어디에도 없던 줄(HEAD·MERGE_HEAD 양쪽 diff 가 같은 줄을 새 줄로 본다) 가운데 마커 모양인 것.
+ * 개수: 결과의 마커 모양 줄이 양쪽 원본이 가진 수(공통 조상분은 한 번)보다 많다. diff 정렬이 갈려 위치 규칙이 놓친 경우를 막는다.
+ * 문서 예시처럼 한쪽에서 온 마커 모양 줄은 어느 규칙에도 걸리지 않는다. 판정할 수 없으면 unreadable 이다.
  */
 function leftoverMarkers(wt, file) {
+  const ours = addedLines(wt, 'HEAD', file);
   const theirs = addedLines(wt, 'MERGE_HEAD', file);
-  return [...addedLines(wt, 'HEAD', file)].filter(([n, text]) => theirs.has(n) && MARKER_LINE.test(text)).map(([n]) => n);
+  if (!ours || !theirs) return { markers: [], unreadable: 'git diff 실패 — 직접 열어 확인' };
+  const placed = [...ours].filter(([n, text]) => theirs.has(n) && MARKER_LINE.test(text)).map(([n]) => n);
+  if (placed.length) return { markers: placed };
+  const lines = (text) => text.split('\n').reduce((acc, l, i) => (MARKER_LINE.test(l) ? [...acc, i + 1] : acc), []);
+  const count = (rev) => (rev ? lines(git(['show', `${rev}:${file}`], { cwd: wt }).out).length : 0);
+  const result = lines(readFileSync(path.join(wt, file), 'utf8'));
+  const base = git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out;
+  return { markers: result.length > count('HEAD') + count('MERGE_HEAD') - count(base) ? result : [] };
 }
 
 /**
@@ -590,7 +604,7 @@ function cmdResolve(args) {
       .map((e) => {
         if (DECISION_KINDS.has(e.kind)) return e;
         if (!existsSync(path.join(wt, e.path))) return { ...e, unreadable: '파일이 없음' };
-        return { ...e, markers: leftoverMarkers(wt, e.path) };
+        return { ...e, ...leftoverMarkers(wt, e.path) };
       })
       .filter((f) => DECISION_KINDS.has(f.kind) || f.unreadable || f.markers.length);
     if (left.length) {

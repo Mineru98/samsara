@@ -357,7 +357,7 @@ push 한 뒤 같은 `--onto` 로 `preflight` 를 다시 돌려 `clean: true` 를
 
 ```text
 - verdict 가 partial 이거나 escalate 인데, 남은 항목이 제품 판단이 아니다
-- --continue 가 마커나 생성물이 남아서 커밋을 거부했다 (remaining 에 markers 나 unreadable 이 있는 항목, 또는 한쪽 경로가 아닌 kind 가 있다. git add 한 파일도 양쪽이 바꾼 경로면 다시 본다. 양쪽 어디에도 없던 `<<<<<<<`·`|||||||`·`=======`·`>>>>>>>` 줄만 남은 마커로 센다)
+- --continue 가 마커나 생성물이 남아서 커밋을 거부했다 (remaining 에 markers 나 unreadable 이 있는 항목, 또는 한쪽 경로가 아닌 kind 가 있다. git add 한 파일도 양쪽이 바꾼 경로면 다시 본다. 양쪽 어디에도 없던 `<<<<<<<`·`|||||||`·`=======`·`>>>>>>>` 줄이 있거나, 그런 모양 줄이 양쪽 원본이 가진 수보다 많으면 남은 마커로 본다)
 - push 뒤 preflight 가 아직 clean: false 다
 - 6절 비판 서브에이전트가 해소 결과를 block 했다 (한쪽 변경을 버림, 근거 없는 해소)
 ```

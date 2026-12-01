@@ -253,6 +253,42 @@ test('--continue 는 git add 한 1MB 초과 충돌 파일에 남은 마커도 �
   }
 });
 
+test('--continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한 파일의 남은 마커를 거부한다', () => {
+  const cases = [
+    {
+      name: '-diff 속성',
+      docs: ['top\nmid\nbottom\n', 'top\nB\nbottom\n', 'top\nM\nbottom\n'],
+      prepare: (wt) => writeFileSync(path.join(sh(wt, 'git', 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'info', 'attributes'), 'guide.md -diff\n'),
+      resolved: 'top\nB\n=======\nM\nbottom\n',
+    },
+    {
+      name: 'diff.interHunkContext',
+      docs: ['top\nl2\nl3\nmid\nbottom\n', 'TOP\nl2\nl3\nB\nbottom\n', 'top\nl2\nl3\nM\nbottom\n'],
+      prepare: (wt) => sh(wt, 'git', 'config', 'diff.interHunkContext', '10'),
+      resolved: 'TOP\nl2\nl3\nB\n=======\nM\nbottom\n',
+    },
+    {
+      name: '같은 모양 줄 옆의 구분선',
+      docs: ['p\nx\n=======\n', 'p\nx1\n=======\n', 'p\nx2\n=======\n'],
+      prepare: () => {},
+      resolved: 'p\nx1\n=======\nx2\n=======\n',
+    },
+  ];
+  for (const c of cases) {
+    const { root, wt, cleanup } = docWorld(...c.docs, ['a.txt', 'guide.md']);
+    try {
+      c.prepare(wt);
+      write(wt, 'guide.md', c.resolved);
+      sh(wt, 'git', 'add', 'guide.md');
+      const { code, json } = resolve(root, '--worktree', wt, '--continue');
+      assert.equal(code, 1, `${c.name}: ${JSON.stringify(json)}`);
+      assert.deepEqual(json.remaining.map((f) => f.path), ['guide.md'], c.name);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
 test('--continue 는 git 이 충돌 없이 합친 1MB 초과 파일 때문에 막히지 않는다', () => {
   const big = (head, tail) => `${head}\n${'x'.repeat(80).concat('\n').repeat(14000)}${tail}\n`;
   const { root, wt, cleanup } = docWorld(big('top', 'bottom'), big('top', 'bottom by branch'), big('top by main', 'bottom'));
