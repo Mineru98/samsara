@@ -988,13 +988,13 @@ function mergeFacts(root, { method, mergeCommit, verifiedBase, baseBranch, head,
 }
 
 /**
- * 같은 작업의 끝나지 않은 앞 기록(죽은 프로세스의 running, 미관측·queue 의 recovery-required)을 이번 실행이 확인한 결과로 닫는다.
- * 통합 검증 실패 기록은 그 판정 자체라 남긴다.
+ * 같은 작업의 끝나지 않은 앞 기록(죽은 프로세스의 running, 미관측·queue·통합 검증 실패의 recovery-required)을 이번 실행이 확인한 결과로 닫는다.
+ * 통합 검증 실패 기록도 이번 close 가 해소했으므로 completed 로 닫는다. errorCode 는 그대로 남아 실패 이력이 된다.
  */
 function settleEarlier(root, op, update, what) {
   for (const { record } of listOperations(root)) {
     if (!record || record.operationId === op.operationId || record.idempotencyKey !== op.idempotencyKey) continue;
-    if (!['running', 'interrupted', 'recovery-required'].includes(record.status) || record.errorCode === 'INTEGRATION_FAILED') continue;
+    if (!['running', 'interrupted', 'recovery-required'].includes(record.status)) continue;
     try {
       transition(record, 'completed', { ...update, recoveryAction: `${op.operationId} 가 ${what} 확인` });
     } catch (error) {
