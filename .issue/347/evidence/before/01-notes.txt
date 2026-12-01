@@ -1,0 +1,191 @@
+$ issue-version.mjs notes --version v0.4.0 --to 3887eae
+## v0.4.0
+
+v0.3.15 이후 커밋 161건.
+
+### ✨ 기능
+
+- **issue-watch**: watchdog·herdr 착수를 0.4.0 deps·scheduler·lock 과 같은 상태 원천으로 통합 (#257) (#257, #338)
+- **issue-start**: 의존 그래프를 포함한 통합 조회 overview 와 필요성 검토 (#223) (#223, #336)
+- **issue-merge**: 0.3.11~0.3.12 승인·CI·설정·attribution 계약을 0.4.0 guard 위에 고정 (#259) (#259, #335)
+- **issue-start**: 작업·lock·복구 상태 조회 명령과 doctor, herdr-orch 중복 agent 기동 차단 (#217) (#217, #329)
+- **issue-merge**: merge 뒤 merge commit 확인과 방식별 자동 종료 차단 (#216) (#216, #328)
+- **issue-start**: 승인된 환경 setup·cache 복사와 before 증거 차단 (#211) (#211, #326)
+- **issue-merge**: cleanup 브랜치 삭제 계약을 Provider 선택·HEAD 검증·lease 규칙 위로 통합 (#256) (#256, #323)
+- **shared**: 변경 유형별 무효화 매트릭스와 review 상태 구분을 review·merge 가 공유 (#213) (#213, #322)
+- **issue-merge**: merge 후보 판정 통합과 영속 scheduler (#215) (#215, #319)
+- **issue-merge**: 워크트리 제거 전 대상 검증과 증거 보존 cleanup (#208) (#208, #318, #316)
+- **issue-start**: WorktrunkProvider 와 실행 전 Provider 선택·postcondition 검증 (#210) (#210, #317)
+- **shared**: history rewrite 감지와 force push 거버넌스 (#212) (#212, #315)
+- **issue-merge**: 실행 시점 guard 재검증과 승인 레코드 결합 (#206) (#206, #311, #309)
+- **shared**: 중단된 워크트리 생성의 상태 재조정과 최소 복구 (#205) (#205, #310)
+- **settings**: 설정 스키마 검증·우선순위 해석·credential 배제 (#262) (#262, #307)
+- **shared**: 워크트리 생성 의도·진행을 남기는 Operation Journal 추가 (#203) (#203, #300)
+- **worktree-provider**: Worktrunk capability 판정과 최소 지원 버전 v0.81.0 확정 (#296)
+- **commit-check**: 영향 범위 루트 파일·glob 해석, 따옴표 경로 해제, gitleaks 실패 경로 테스트 (#293, #277)
+- **shared**: 저장소·이슈·워크트리 단위 로컬 lock 모듈 추가 (#290, #202)
+- **herdr-orch**: handle.sh 가 마지막 6단계 질문 바로 앞 MERGE-BATCH 블록만 인정 (#276) (#276, #288)
+- **issue-merge**: 충돌 보고를 확정·겹침·추정·기존 실패로 나누고 merge 에이전트 출력 구조를 맞춘다 (#285)
+- **issue-deps**: 선행 이슈 의존 그래프 계산과 순환·missing 감지 (#283)
+- **issue-commit-check**: 커밋·PR 전 이슈 범위 대조와 secret 검사 (보고 전용) (#280, #209)
+- **herdr-orch**: issue-merge 6단계 MERGE-BATCH 줄로 일괄 승인 자동 응답 판정 (#278)
+- **hooks**: 세션 시작 CLI 점검 hook 견고성 보강 (#274)
+- **herdr-orch**: handle.sh 가 issue-merge 6단계 일괄 승인 화면을 표 기준으로 자동 응답 (#271)
+- **issue-merge**: 정리 효과 요청에서 읽히지 않는 retainRemoteBranches 를 지우고 제거 완료 경로의 대상 판정을 테스트로 고정 (#265, #252)
+- **hooks**: 세션 시작 CLI 설치·버전 점검 hook 추가 (#255, #195)
+- **issue-merge**: phase 원격 효과를 remote-idempotent 로 분류하고 자동 정리를 대상 판정에 묶음 (#253, #230)
+
+### 🐛 버그 수정
+
+- **issue-merge,issue-end**: T32·T56 시나리오 실행 테스트와 드러난 결함 수정 (#344, #339)
+- **git-admin**: 워크트리 목록이 제거 중 등록 항목의 Invalid path 실패도 다시 읽는다 (#333) (#333, #337)
+- **security**: verify-distribution 이 설치본에서 #211 cache 복사를 실행해 T49 를 판정 (#330) (#211, #330, #334)
+- **git-admin**: Git 공용 디렉터리 변경 지점과 push 추적 ref 를 git-admin lock 으로 직렬화 (#320) (#320, #332)
+- **worktree**: 병렬 워크트리 생성·정리 경합과 cleanup 중단 재조정, GIT-33 통합 테스트 (#263) (#263, #325, #264, #211)
+- **settings**: lock 해제·폴백 실패 문구 구분과 설정·lock 폴더 링크 루프 안내 (#306, #312) (#306, #312, #314)
+- **settings**: 설정 reader 를 resolveSetting 으로 모으고 허용값·기본값을 스키마에만 두기 (#304) (#304, #313)
+- **settings**: 저장소 설정 위치 단일 해석(R-14)과 손상·경합·lock 오류 처리 정리 (#308, #302)
+- **lock**: 비 Linux 에서 강제 종료로 남은 설정 lock 회수 (#301) (#301, #305)
+- **settings**: 설정 저장의 원자성·중첩 키 보존·동시 갱신 보호 (#204) (#204, #303)
+- **issue-start**: 워크트리 생성 결함 3종과 재사용 dry-run·.issue 복사 보정 (#286, #294) (#286, #294, #299)
+- **shared**: lock 의 같은 프로세스 즉시 오류, lock 단위 자식 표식, 잔여 claim·tmp 회수 (#289) (#289, #298)
+- **issue-start**: dry-run 이 무시 검사와 경로 충돌을 실제 실행과 같게 판정한다 (#297, #295)
+- **issue-tracker**: 권한 없는 Jira 선행 이슈 404 를 조회 실패로 분류 (#291, #282)
+- **issue-deps**: 선행에 적은 PR 번호를 이슈와 구분하고 완료로 보지 않음 (#292)
+- **issue-start**: worktree --dry-run 이 기본 브랜치 기록·legacy 설정 이관·.gitignore 블록 추가를 하지 않게 한다 (#275, #198)
+- **issue-ontology**: 검증기를 못 쓰면 guard 를 막고 ajv 없이 플러그인 위치 기준으로 검증 (#272, #261)
+- **issue-number**: 이슈 번호 판정 규칙 통일과 없는 파일 참조·resolver model 정리 (#266)
+
+### ⚡ 성능
+
+- **attribution-cleanup**: 리뷰 일괄 조회와 merge-analyst ciGate ask·null 규칙 (#258, #231)
+
+### ♻️ 리팩터링
+
+- **issue-start**: 워크트리 생성을 planWorktree 정책과 NativeGitProvider 실행으로 분리 (#287, #199)
+- **issue-evidence**: issue-end·issue-merge 증거 완결성 판정 단일화 (#284, #268)
+
+### 📝 문서
+
+- **readme**: 0.4.0 사용자 문서·마이그레이션 가이드·강제 범위와 플랫폼 확인 결과 (#220) (#220, #343)
+- **issue-339**: 증거 자료 main 반영
+- **issue-339**: 증거 자료 main 반영
+- **issue-339**: 증거 자료 main 반영
+- **issue-220**: 증거 자료 main 반영
+- **issue-220**: 증거 자료 main 반영
+- **issue-219**: 증거 자료 main 반영
+- **issue-219**: 증거 자료 main 반영
+- **issue-219**: 증거 자료 main 반영
+- **issue-257**: 증거 자료 main 반영
+- **issue-333**: 증거 자료 main 반영
+- **issue-257**: 증거 자료 main 반영
+- **issue-257**: 증거 자료 main 반영
+- **issue-223**: 증거 자료 main 반영
+- **issue-259**: 증거 자료 main 반영
+- **issue-259**: 증거 자료 main 반영
+- **issue-330**: 증거 자료 main 반영
+- **issue-330**: 증거 자료 main 반영
+- **issue-320**: 증거 자료 main 반영
+- **issue-320**: 증거 자료 main 반영
+- **issue-218**: 증거 자료 main 반영
+- **issue-320**: 증거 자료 main 반영
+- **architecture**: stacked preview 필요성 검토와 보류 결론 (#222) (#222, #327)
+- **issue-217**: 증거 자료 main 반영
+- **issue-216**: 증거 자료 main 반영
+- **issue-217**: 증거 자료 main 반영
+- **issue-222**: 증거 자료 main 반영
+- **issue-222**: 증거 자료 main 반영
+- **issue-211**: 증거 자료 main 반영
+- **issue-263**: 증거 자료 main 반영
+- **issue-264**: 증거 자료 main 반영
+- **issue-211**: 증거 자료 main 반영
+- **issue-263**: 증거 자료 main 반영
+- **issue-264**: 증거 자료 main 반영
+- **issue-211**: 증거 자료 main 반영
+- **issue-256**: 증거 자료 main 반영
+- **issue-213**: 증거 자료 main 반영
+- **issue-264**: 증거 자료 main 반영
+- **issue-264**: 증거 자료 main 반영
+- **issue-215**: 증거 자료 main 반영
+- **issue-208**: 증거 자료 main 반영
+- **issue-208**: 증거 자료 main 반영
+- **issue-208**: 증거 자료 main 반영
+- **issue-210**: 증거 자료 main 반영
+- **issue-210**: 증거 자료 main 반영
+- **issue-212**: 증거 자료 main 반영
+- **issue-306**: 증거 자료 main 반영
+- **issue-304**: 증거 자료 main 반영
+- **issue-306**: 증거 자료 main 반영
+- **issue-304**: 증거 자료 main 반영
+- **issue-206**: 증거 자료 main 반영
+- **issue-205**: 증거 자료 main 반영
+- **issue-206**: 증거 자료 main 반영
+- **issue-302**: 증거 자료 main 반영
+- **issue-262**: 증거 자료 main 반영
+- **issue-301**: 증거 자료 main 반영
+- **issue-204**: 증거 자료 main 반영
+- **issue-203**: 증거 자료 main 반영
+- **issue-203**: 증거 자료 main 반영
+- **issue-286**: 증거 자료 main 반영
+- **issue-203**: 증거 자료 main 반영
+- **issue-286**: 증거 자료 main 반영
+- **issue-203**: 증거 자료 main 반영
+- **issue-289**: 증거 자료 main 반영
+- **issue-273**: 증거 자료 main 반영
+- **issue-207**: 증거 자료 main 반영
+- **issue-273**: 증거 자료 main 반영
+- **issue-286**: 증거 자료 main 반영
+- **issue-286**: 증거 자료 main 반영
+- **issue-286**: 증거 자료 main 반영
+- **issue-277**: 증거 자료 main 반영
+- **issue-281**: 증거 자료 main 반영
+- **issue-202**: 증거 자료 main 반영
+- **issue-202**: 증거 자료 main 반영
+- **issue-282**: 증거 자료 main 반영
+- **issue-281**: 증거 자료 main 반영
+- **issue-276**: 증거 자료 main 반영
+- **issue-276**: 증거 자료 main 반영
+- **issue-277**: 증거 자료 main 반영
+- **issue-199**: 증거 자료 main 반영
+- **issue-214**: 증거 자료 main 반영
+- **issue-268**: 증거 자료 main 반영
+- **issue-221**: 증거 자료 main 반영
+- **issue-221**: 증거 자료 main 반영
+- **issue-196**: 증거 자료 main 반영
+- **issue-209**: 증거 자료 main 반영
+- **issue-269**: 증거 자료 main 반영
+- **issue-214**: 증거 자료 main 반영
+- **issue-196**: 증거 자료 main 반영
+- **issue-198**: 증거 자료 main 반영
+- **issue-254**: 증거 자료 main 반영
+- **issue-254**: 증거 자료 main 반영
+- **architecture**: 0.4.0 Architecture Discovery와 기준선 분석 문서 추가 (#267, #194, #256, #257, #259, #260, #264, #231)
+- **issue-261**: 증거 자료 main 반영
+- **issue-250**: 증거 자료 main 반영
+- **issue-261**: 증거 자료 main 반영
+- **issue-194**: 증거 자료 main 반영
+- **issue-260**: 증거 자료 main 반영
+- **issue-195**: 증거 자료 main 반영
+- **issue-195**: 증거 자료 main 반영
+- **issue-252**: 증거 자료 main 반영
+- **issue-194**: 증거 자료 main 반영
+- **issue-231**: 증거 자료 main 반영
+- **issue-195**: 증거 자료 main 반영
+- **herdr-orch**: issue-merge 6단계 응답 절차를 일괄 승인 질문 기준으로 갱신 (#251, #229)
+- **issue-230**: 증거 자료 main 반영
+- **issue-229**: 증거 자료 main 반영
+
+### 🧹 유지보수
+
+- **architecture**: 0.4.0 복잡도 점검 — 미사용 구조 제거·공통 코드 통합·ADR 대조·T01~T70 보고서 (#219) (#219, #342)
+- **benchmark**: Native Git 대비 Worktrunk 벤치마크와 wt 의 저장소 설정 쓰기 복원 (#218) (#218, #331)
+- **security**: 배포 형태·보안 통합 검증과 lock·secret·승인 재사용·출력 토큰 방어 (#264, #321) (#264, #321, #324, #210)
+- **shared**: 공통 모듈 tools/shared 단일 원본화와 사본 전체 drift 검사 (#279)
+
+**전체 변경**: https://github.com/Mineru98/samsara/compare/v0.3.15...v0.4.0
+
+NOTES_FROM=v0.3.15
+NOTES_TO=3887eae
+NOTES_COMMITS=161
+NOTES_FILE=
+exit=0

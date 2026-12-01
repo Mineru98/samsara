@@ -1,0 +1,19 @@
+$ issue-version.mjs bump patch --dry-run
+  VERSION                              0.3.15 -> 0.3.16
+  .claude-plugin/plugin.json           0.3.15 -> 0.3.16
+  .claude-plugin/marketplace.json      0.3.15 -> 0.3.16
+  .codex-plugin/plugin.json            0.3.15 -> 0.3.16
+  .grok-plugin/plugin.json             0.3.15 -> 0.3.16
+  tools/issue-ontology/package.json    0.3.15 -> 0.3.16
+  tools/issue-ontology/package-lock.json 0.3.15, 0.3.15 -> 0.3.16
+
+(--dry-run — 파일을 건드리지 않았다)
+
+LEVEL=patch
+CURRENT_VERSION=0.3.15
+NEXT_VERSION=0.3.16
+NEXT_TAG=v0.3.16
+FIRST_RELEASE=0
+CHANGED_FILES=
+DRY_RUN=1
+exit=0
