@@ -1,0 +1,52 @@
+# case=d04 repo=50bcdc7
+--- conflicted index.js
+export const a = 1;
+// 1
+// 2
+// 3
+<<<<<<< HEAD
+export const c = 2;
+||||||| 0bd13a5
+=======
+export const b = 2;
+>>>>>>> origin/main
+--- resolved index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+||||||| 0bd13a5
+export const b = 2;
+--- untracked
+?? .issue/2/evidence/pr-body.md
+$ resolve --continue
+{
+  "committed": false,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "reason": "해소되지 않은 충돌이 남아 있습니다. 마커를 전부 지우고, 한쪽에만 있는 경로(deleted-by-*, added-by-*, both-deleted)는 승인받은 뒤 git add(남김) 또는 git rm(지움)으로 정한 다음 다시 실행하세요.",
+  "remaining": [
+    {
+      "path": "index.js",
+      "kind": "content",
+      "markers": [
+        6
+      ]
+    }
+  ]
+}
+exit=1
+--- log
+1763d79 92b0122 docs(issue-2): 작업 전후 증거 자료 추가
+92b0122 0bd13a5 feat(index): add c
+0bd13a5 90a6195 chore: ignore issue workspace
+--- local vs remote
+1763d79f457cf31e142121fbd16464b5a0d51ae6
+1763d79f457cf31e142121fbd16464b5a0d51ae6
+--- HEAD:index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;

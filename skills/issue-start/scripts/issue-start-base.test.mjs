@@ -272,6 +272,7 @@ test('워크트리 생성은 journal 에 completed 로 남고 dry-run 은 journa
   assert.equal(op.observedState.worktreeRegistered, true);
 
   const before = journalSnapshot(f.repo);
+  f.setBody(130, '');
   for (const args of [['129', '--slug', 'herdr-tab'], ['130', '--slug', 'other']]) {
     const again = f.run('worktree', ...args, '--no-status', '--dry-run');
     assert.equal(again.code, 0, again.err);

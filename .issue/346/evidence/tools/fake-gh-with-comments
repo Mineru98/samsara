@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+// 가짜 gh. 상태: $GH_STATE(JSON), 호출 로그: $GH_LOG(JSONL). 원격: $GH_REMOTE(bare). 실제 GitHub 에 접근하지 않는다.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+const argv = process.argv.slice(2);
+const STATE = process.env.GH_STATE, LOG = process.env.GH_LOG, REMOTE = process.env.GH_REMOTE;
+const load = () => JSON.parse(fs.readFileSync(STATE, 'utf8'));
+const save = (s) => fs.writeFileSync(STATE, JSON.stringify(s, null, 2));
+const WRITE = (() => {
+  const [a, b] = argv;
+  if (a === 'pr' && ['merge', 'create', 'edit', 'close', 'comment', 'ready'].includes(b)) return true;
+  if (a === 'issue' && ['close', 'comment', 'edit', 'create', 'reopen'].includes(b)) return true;
+  if (a === 'label' && b === 'create') return true;
+  if (a === 'api' && argv.some((x, i) => x === '-X' && argv[i + 1] !== 'GET')) return true;
+  return false;
+})();
+fs.appendFileSync(LOG, JSON.stringify({ t: Date.now(), argv, write: WRITE, cwd: process.cwd() }) + '\n');
+const out = (v) => { process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v)); process.exit(0); };
+const die = (msg, code = 1) => { process.stderr.write(msg + '\n'); process.exit(code); };
+const g = (args, cwd) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8' }); return { code: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; };
+const rg = (args) => g(['--git-dir', REMOTE, ...args]);
+const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+const s = load();
+const [a, b, c] = argv;
+
+function prView(n) {
+  const p = s.prs[n]; if (!p) die('no pull requests found for number ' + n);
+  if (p.viewFail) die('HTTP 502: bad gateway');
+  const head = rg(['rev-parse', `refs/heads/${p.headRefName}`]).out;
+  const baseLive = rg(['rev-parse', `refs/heads/${p.baseRefName}`]).out;
+  const commits = rg(['log', '--reverse', '--format=%H%x01%s%x01%b%x02', `refs/heads/${p.baseRefName}..refs/heads/${p.headRefName}`]).out
+    .split('\x02').map((x) => x.trim()).filter(Boolean).map((x) => { const [oid, h, bd] = x.split('\x01'); return { oid, messageHeadline: h, messageBody: (bd || '').trim() }; });
+  return {
+    number: Number(n), state: p.state, headRefName: p.headRefName, headRefOid: p.headOverride ?? head,
+    baseRefName: p.baseRefName, baseRefOid: p.baseRefOid ?? baseLive, title: p.title, body: p.body,
+    commits, closingIssuesReferences: p.closing ?? [], mergeCommit: p.mergeCommit ?? null, url: `https://github.com/o/r/pull/${n}`,
+    isDraft: false, mergeable: 'MERGEABLE',
+  };
+}
+
+if (a === 'auth' && b === 'status') out('Logged in (fake)');
+if (a === 'auth' && b === 'token') out('fake-token');
+if (a === 'extension') out('');
+if (a === 'repo' && b === 'view') out({ nameWithOwner: 'o/r', isPrivate: false, defaultBranchRef: { name: 'main' } });
+if (a === 'pr' && b === 'view') { const v = prView(c); const f = (flag('--json') || '').split(','); out(Object.fromEntries(f.filter((k) => k in v).map((k) => [k, v[k]]))); }
+if (a === 'pr' && b === 'list') {
+  const head = flag('--head'); const st = (flag('--state') || 'open').toLowerCase();
+  const list = Object.keys(s.prs).map((n) => prView(n)).filter((p) => (!head || p.headRefName === head) && (st === 'all' || p.state.toLowerCase() === st));
+  if (!head && (flag('--json') || '').includes('statusCheckRollup')) {
+    out(list.map((p) => { const ck = s.checks?.[p.number] ?? { mode: 'none' };
+      if (ck.mode === 'error') die('HTTP 500: checks api failure');
+      const files = rg(['diff', '--name-only', `refs/heads/${p.baseRefName}...refs/heads/${p.headRefName}`]).out.split('\n').filter(Boolean).map((path) => ({ path }));
+      return { number: p.number, title: p.title, headRefName: p.headRefName, headRefOid: p.headRefOid, baseRefName: p.baseRefName, isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
+        statusCheckRollup: (ck.runs ?? []).map((r) => ({ name: r.name, conclusion: r.bucket === 'pass' ? 'SUCCESS' : r.bucket === 'fail' ? 'FAILURE' : null, state: r.bucket === 'pass' ? 'SUCCESS' : 'PENDING' })), files }; }));
+  }
+  out(list.map((p) => ({ number: p.number, state: p.state, url: p.url, isDraft: false, mergeable: 'MERGEABLE' })));
+}
+if (a === 'pr' && b === 'checks') {
+  const ck = s.checks?.[c] ?? { mode: 'none' };
+  if (ck.mode === 'error') die('HTTP 500: checks api failure');
+  if (ck.mode === 'none') die("no checks reported on the 'x' branch");
+  out(ck.runs);
+}
+if (a === 'pr' && b === 'merge') {
+  const p = s.prs[c]; if (!p) die('no pull requests found');
+  const method = argv.includes('--squash') ? 'squash' : argv.includes('--rebase') ? 'rebase' : 'merge';
+  const match = flag('--match-head-commit');
+  const head = rg(['rev-parse', `refs/heads/${p.headRefName}`]).out;
+  s.mergeCalls = [...(s.mergeCalls ?? []), { pr: c, method, match }]; save(s);
+  if (match && match !== head) die('Head branch was modified. Review and try the merge again.');
+  const mode = s.mergeMode ?? 'real';
+  if (mode === 'fail') die('Pull request is not mergeable: required status check failing');
+  if (mode === 'noop') out('');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fakegh-'));
+  const wd = path.join(tmp, 'w');
+  const T = process.env.TMPDIR || os.tmpdir();
+  spawnSync('git', ['clone', '-q', REMOTE, wd]);
+  const gc = (args) => g(['-c', 'user.name=GitHub', '-c', 'user.email=noreply@github.com', ...args], wd);
+  gc(['checkout', '-q', p.baseRefName]);
+  const msgs = rg(['log', '--reverse', '--format=%B%x02', `refs/heads/${p.baseRefName}..refs/heads/${p.headRefName}`]).out.split('\x02').map((x) => x.trim()).filter(Boolean);
+  let message;
+  if (method === 'squash') {
+    gc(['merge', '--squash', `origin/${p.headRefName}`]);
+    message = `${p.title} (#${c})\n\n${msgs.map((m) => '* ' + m).join('\n\n')}`;
+    const r = gc(['commit', '-q', '-m', message]); if (r.code !== 0) die('merge failed: ' + r.err);
+  } else if (method === 'merge') {
+    message = `Merge pull request #${c} from o/${p.headRefName}\n\n${p.title}`;
+    const r = gc(['merge', '--no-ff', '-m', message, `origin/${p.headRefName}`]); if (r.code !== 0) die('merge failed: ' + r.out + r.err);
+  } else {
+    const r = gc(['merge', '--ff-only', `origin/${p.headRefName}`]); if (r.code !== 0) die('rebase merge failed (only ff supported by fake): ' + r.err);
+    message = msgs.join('\n\n');
+  }
+  const pr = gc(['push', '-q', 'origin', `HEAD:refs/heads/${p.baseRefName}`]); if (pr.code !== 0) die('push failed: ' + pr.err);
+  const oid = gc(['rev-parse', 'HEAD']).out;
+  const s2 = load();
+  s2.prs[c].state = 'MERGED'; s2.prs[c].mergeCommit = { oid };
+  // GitHub 자동 종료 흉내: 본문·메시지에 닫기 문구가 있거나 linked 면 이슈를 닫는다.
+  const text = method === 'rebase' ? `${p.body}\n${message}` : `${p.body}\n${message}\n${p.title}`;
+  for (const m of text.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)/gi)) if (s2.issues[m[1]]) { s2.issues[m[1]].state = 'CLOSED'; s2.autoClosed = [...(s2.autoClosed ?? []), { issue: m[1], pr: c }]; }
+  if (p.closeOnMerge && s2.issues[Object.keys(s2.issues).find((k)=>true)]) { for (const k of Object.keys(s2.issues)) s2.issues[k].state = 'CLOSED'; }
+  for (const r of p.closing ?? []) if (s2.issues[r.number]) { s2.issues[r.number].state = 'CLOSED'; s2.autoClosed = [...(s2.autoClosed ?? []), { issue: String(r.number), pr: c }]; }
+  save(s2);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (mode === 'error-after') { die('HTTP 504: gateway timeout after merge'); }
+  if (mode === 'merged-nocommit') { const s3 = load(); s3.prs[c].mergeCommit = null; save(s3); out('Merged\n'); }
+  if (mode === 'crash-after') { process.kill(process.ppid, 'SIGKILL'); process.exit(137); }
+  if (mode === 'queue') { s2.prs[c].state = 'OPEN'; s2.prs[c].mergeCommit = null; save(s2); die('Pull request #' + c + ' will be added to the merge queue (queued to merge)', 0); }
+  out(`Merged pull request #${c}\n`);
+}
+if (a === 'issue' && b === 'view') {
+  const i = s.issues[c]; if (!i) die('Could not resolve to an issue with the number of ' + c);
+  out({ ...i, comments: (s.issueComments ?? []).filter((x) => x.issue === c).map((x) => ({ body: x.body })), number: Number(c), url: `https://github.com/o/r/issues/${c}` });
+}
+if (a === 'issue' && b === 'close') { s.issues[c].state = 'CLOSED'; s.issueCloses = [...(s.issueCloses ?? []), c]; save(s); if (s.crashOnIssueClose) { process.kill(process.ppid, 'SIGKILL'); process.exit(137); } out(''); }
+if (a === 'issue' && b === 'comment') { s.issueComments = [...(s.issueComments ?? []), { issue: c, body: fs.readFileSync(flag('--body-file'), 'utf8') }]; save(s); out(''); }
+if (a === 'issue' && b === 'edit') {
+  const i = s.issues[c]; const names = new Set(i.labels.map((l) => l.name));
+  argv.forEach((x, k) => { if (x === '--add-label') names.add(argv[k + 1]); if (x === '--remove-label') names.delete(argv[k + 1]); });
+  i.labels = [...names].map((name) => ({ name })); save(s); out('');
+}
+if (a === 'issue' && b === 'list') out(Object.entries(s.issues).map(([n, i]) => ({ number: Number(n), state: i.state, labels: i.labels, title: i.title, url: `https://github.com/o/r/issues/${n}`, createdAt: '2026-01-01T00:00:00Z' })));
+if (a === 'label') out(b === 'list' ? [] : '');
+if (a === 'api') {
+  const gv = s.governance ?? {};
+  const url = argv[1];
+  if (url === 'graphql') {
+    const q = argv.join(' ');
+    if (/isInMergeQueue/.test(q)) { const p = s.prs[Object.keys(s.prs).find((n) => n)]; out({ data: { repository: { pullRequest: { isInMergeQueue: s.inQueue ?? false } } } }); }
+    if (gv.queue === 'error') die('HTTP 403: forbidden');
+    out({ data: { repository: { mergeQueue: gv.queue === 'enabled' ? { id: 'Q1' } : null } } });
+  }
+  if (/\/branches\/[^/]+\/protection\/required_status_checks$/.test(url)) {
+    if (gv.strict === 'error') die('HTTP 403: forbidden');
+    out({ strict: gv.strict === 'enabled' });
+  }
+  if (/\/rules\/branches\//.test(url)) { if (gv.rules === 'error') die('HTTP 500'); out(gv.rules === 'enabled' ? [{ type: 'required_status_checks', parameters: { strict_required_status_checks_policy: true } }] : (gv.rules === 'queue' ? [{ type: 'merge_queue' }] : [])); }
+  if (/\/branches\/[^/]+$/.test(url)) { if (gv.protection === 'error') die('HTTP 500: error'); out({ protected: gv.protection === 'enabled' }); }
+  die('unhandled api ' + url);
+}
+die('fake gh: unhandled ' + argv.join(' '));

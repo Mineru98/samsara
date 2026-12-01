@@ -42,6 +42,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `JOURNAL_UNSAFE_PATH` | `INVALID_PATH` | 같음 | 던짐(1). 조회는 1 | false | false |
 | `PROCESS_EXITED` | `PARTIAL_EXECUTION` | Journal 종료 훅이 남기는 `errorCode` | - (기록만) | - | `interrupted` |
 | `RECONCILED`, `RECOVERED`, `NOT_EXECUTED`, `DISMISSED` | - | 재조정이 남기는 `errorCode` | - (기록만) | - | - |
+| `METADATA_COPY_FAILED` | `PARTIAL_EXECUTION` | `issue-start worktree` 가 `.issue/<n>/` 메타데이터를 원본에서 읽거나 워크트리에 쓰지 못함(EACCES, 일반 파일 아님, 공간 부족 등). 원인 경로를 출력 | 7 (`RECOVERY_HOLD=1`) | true | `recovery-required` |
 
 ### lock (#202)
 
@@ -64,6 +65,21 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `PATH_EXISTS` | `PATH_COLLISION` | 같음 | 1 | false | false |
 | `POSTCONDITION_FAILED` | `POSTCONDITION_FAILED` | 같음 | 1 | false | true |
 
+### 환경 준비 (#211, #351)
+
+`git.worktrunk.autoSetup` 을 켜거나 `environment` 를 부른 저장소만 낸다. 뜻과 다음 행동은 `skills/issue-start/references/worktree.md` 의 `환경 준비` 표가 정본이다.
+
+| 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
+| --- | --- | --- | --- | --- | --- |
+| `HOOK_NOT_APPROVED`, `CACHE_DENIED` | `APPROVAL_REQUIRED` | `worktree`(autoSetup)·`environment` 의 `ENVIRONMENT_HOLD=`, `environment.json` 의 `errorCode` | 9 | 승인·철회 뒤 true | false |
+| `HOOK_FAILED`, `HOOK_CONFIG_UNSUPPORTED`, `CACHE_FAILED`, `SETUP_ERROR`, `SOURCE_TREE_CHANGED` | - | 같음 | 9 | 원인 해소 뒤 true | false |
+| `SETUP_NOT_RUN`, `SETUP_TORN_DOWN` | - | `environment --check` 의 `BEFORE_GATE=`, `capture.mjs` 의 `BEFORE_BLOCKED=`, guard `checks.environmentReady=false` | 9 (guard 는 3) | `environment <n>` 뒤 true | false |
+| `SETUP_RUNNING` | `OPERATION_RUNNING` | 같음 | 9 (guard 는 3) | true | false |
+| `SETUP_INTERRUPTED` | `PARTIAL_EXECUTION` | 같음 | 9 (guard 는 3) | `environment <n>` 뒤 true | false |
+| `SETUP_UNKNOWN` | - | `capture.mjs` 의 `BEFORE_BLOCKED=`, guard | 9 (guard 는 3) | false | false |
+| `--approve-cache` 거부(`missing`, `tracked-or-not-ignored`, `outside`, `denied`, `absolute`) | `INVALID_REQUEST` | `environment --approve-cache` | 1 | false | false |
+| `해당 승인 없음` (`removed=0`) | `INVALID_REQUEST` | `environment --revoke-hook`·`--revoke-cache` | 1 | false | false |
+
 ### issue-merge guard·승인·scheduler (#206, #208, #215)
 
 | 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
@@ -73,11 +89,13 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `PREFLIGHT_NOT_CLEAN` | `BASE_MISMATCH` | 같음 | 3 | 해소 뒤 true | false |
 | `CI_NOT_SUCCESSFUL`, `CRITIC_BLOCK`, `AUTO_CLOSE_TRIGGER_REMAINS` | - | 같음 | 3 | 원인 해소 뒤 true | false |
 | `CLEANUP_TARGET_INVALID` | `INVALID_PATH` | 같음 | 3 | false | false |
+| `APPROVAL_STORE_INVALID` | `INVALID_PATH` | `approve`. `samsara/`·`approvals/`·`approval.key` 가 symlink·다른 종류·다른 사용자 소유이거나 키가 32바이트(hex 64자)가 아니다. 실행 명령은 같은 이유로 레코드를 인정하지 않고 `*_APPROVAL_REQUIRED` 의 `rejected[].reason` 에 `approval-store-invalid` 를 남긴다 | 3 | 고친 뒤 true | false |
 | `PR_STATE_UNAVAILABLE` | `REMOTE_STATE_UNKNOWN` | 같음 | 3 | true | false |
 | `PUSH_NOT_OBSERVED`, `COMMENT_FAILED`, `CLOSE_FAILED` | `REMOTE_STATE_UNKNOWN` | Journal `recovery-required` 로 기록 | 1 | false | true |
 | `MERGE_NOT_OBSERVED` | `REMOTE_STATE_UNKNOWN` | 같음 | `gh pr merge` 실패면 1, 성공했지만 merge 를 관측하지 못했으면 0 (`mergeObserved: false`) | false | true |
 | `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA`, `SCHEDULER_INVALID_TRANSITION`, `SCHEDULER_ENTRY_NOT_FOUND` | - | `issue-merge schedule` | 2 | false | false |
 | `GH_QUERY_FAILED` | `REMOTE_STATE_UNKNOWN` | `issue-merge candidates`·`schedule` | 2 | true | false |
+| `ISSUE_STATE_UNAVAILABLE` | `REMOTE_STATE_UNKNOWN` | `issue-merge schedule` 결과의 `errors[]`. 선행 이슈 상태를 조회하지 못했다. 다음 행동이 merge 면 wait 로 바꾼다 | 2 | true | false |
 
 ### 상태 조회 (#217)
 

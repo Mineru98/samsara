@@ -1,0 +1,71 @@
+# case=untracked repo=50bcdc7
+--- conflicted index.js
+export const a = 1;
+// 1
+// 2
+// 3
+<<<<<<< HEAD
+export const c = 2;
+||||||| 06d25bd
+=======
+export const b = 2;
+>>>>>>> origin/main
+--- resolved index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+export const b = 2;
+--- untracked
+?? .issue/2/evidence/pr-body.md
+$ resolve --continue
+{
+  "committed": true,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "pushed": null,
+  "autoProceed": true,
+  "note": "아직 push 하지 않았습니다. critic PASS 이거나 승인받은 뒤 approve --operation conflict-push 로 기록하고 --continue --push 로 올리세요."
+}
+exit=0
+$ resolve --continue --push WITHOUT approval
+{
+  "held": true,
+  "holdCode": "CONFLICT_PUSH_APPROVAL_REQUIRED",
+  "hint": "이 워크트리의 지금 해소 내용을 허가하는 push 승인이 없습니다. critic PASS 와 승인 뒤 approve --operation conflict-push --worktree <경로> --critic proceed 로 기록하세요. 해소 내용을 바꿨으면 critic 부터 다시 받습니다.",
+  "committed": false,
+  "pushed": false,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "rejected": []
+}
+exit=3
+$ approve conflict-push
+exit=0
+$ resolve --continue --push
+{
+  "committed": true,
+  "worktree": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/5bfc4001-b79f-4584-b9ac-00a67524590e/scratchpad/qa/e2e/sb/work/.issue/worktrees/2-add-c",
+  "branch": "feat/2-add-c",
+  "pushed": true,
+  "autoProceed": true,
+  "approvalId": "issue-merge:conflict-resolution-push:1b3d2ab7af720bd9c27763fa7d8c1f5cf7d74526f6792d8fbc7f7c41ce3cd368",
+  "reason": null,
+  "note": null
+}
+exit=0
+--- log
+0083ddd 6ad3eef c2ff83b Merge remote-tracking branch 'origin/main' into feat/2-add-c
+c2ff83b f8f4861 feat(index): add b (#3)
+6ad3eef 3aa7b0f docs(issue-2): 작업 전후 증거 자료 추가
+--- local vs remote
+0083dddc8c568c717580e1a5e830dcfcb89bc36f
+0083dddc8c568c717580e1a5e830dcfcb89bc36f
+--- HEAD:index.js
+export const a = 1;
+// 1
+// 2
+// 3
+export const c = 2;
+export const b = 2;

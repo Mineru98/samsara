@@ -341,6 +341,7 @@ node <skill>/scripts/issue-merge.mjs resolve --worktree <경로> --continue --pu
 `--push` 는 승인 레코드가 있어야 실행된다. 레코드는 워크트리·브랜치·HEAD·진행 중인 merge 의 상대 커밋·추적 파일의 해소 내용(`git diff HEAD`)에 묶인다.
 위 표에서 묻지 않고 push 하는 경우는 critic PASS 를, 승인받는 경우는 그 승인을 `approve` 로 기록한다. critic 이 `proceed` 가 아니면 `approve` 가 기록하지 않는다.
 한쪽 경로 결정은 `approve` **전에** 적용한다. 기록한 뒤 해소 내용이 한 글자라도 바뀌면 `--push` 는 exit 3(`CONFLICT_PUSH_APPROVAL_REQUIRED`, 사유 `other-content`)으로 멈춘다. 그때는 critic 부터 다시 받는다.
+`--continue` 로 merge 를 이미 커밋한 뒤 critic 요구로 추적 파일을 고쳤으면, `--continue` 는 merge 커밋을 고치지 않고 그 위에 `fix(merge): critic 지적에 따라 충돌 해소 보정` 커밋을 만든다. `--push` 는 고친 내용으로 `approve` 를 다시 기록한 뒤에만 그 커밋을 올린다. HEAD 가 해소 merge 커밋이나 보정 커밋이 아니면 충돌 해소와 무관한 변경으로 보고 아무것도 커밋하지 않고 멈춘다. 보정에 새 충돌 마커 줄이 있으면 거부한다. 보정 커밋은 merge 커밋이 아닌 코드 변경이라, PR merge 승인 전에 `issue-review` 를 다시 돌려야 한다(`REVIEW_STALE`).
 
 `--continue` 는 충돌 마커가 하나라도 남았거나, 한쪽에만 있는 경로(`deleted-by-*`, `added-by-*`, `both-deleted`)를 아직 `git add`/`git rm` 으로 정하지 않았으면 커밋하지 않고 거부한다. 남은 파일과 줄 번호를 돌려준다.
 커밋에는 추적 중인 파일만 담는다(`git add -u`). resolver 가 고친 의미 충돌과 재생성한 생성물은 들어가고, 검사가 새로 만든 파일은 들어가지 않는다. 재생성으로 새로 생긴 파일이 있으면 승인 전에 직접 `git add` 한다.
@@ -357,7 +358,7 @@ push 한 뒤 같은 `--onto` 로 `preflight` 를 다시 돌려 `clean: true` 를
 
 ```text
 - verdict 가 partial 이거나 escalate 인데, 남은 항목이 제품 판단이 아니다
-- --continue 가 마커나 생성물이 남아서 커밋을 거부했다 (remaining 에 hunks 나 unreadable 이 있는 항목, 또는 한쪽 경로가 아닌 kind 가 있다)
+- --continue 가 마커나 생성물이 남아서 커밋을 거부했다 (remaining 에 markers 나 unreadable 이 있는 항목, 또는 한쪽 경로가 아닌 kind 가 있다. git 이 이번 merge 에서 충돌로 기록한 경로(MERGE_MSG 의 Conflicts)는 git add 한 뒤에도 다시 본다. 양쪽 어디에도 없던 `<<<<<<<`·`|||||||`·`=======`·`>>>>>>>` 줄(길이는 conflict-marker-size, 기본 7)이 있거나, 그런 모양 줄이 양쪽 원본이 가진 수보다 많으면 남은 마커로 본다)
 - push 뒤 preflight 가 아직 clean: false 다
 - 6절 비판 서브에이전트가 해소 결과를 block 했다 (한쪽 변경을 버림, 근거 없는 해소)
 ```

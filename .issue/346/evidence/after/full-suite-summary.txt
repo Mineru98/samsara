@@ -1,0 +1,8 @@
+ℹ tests 922
+ℹ suites 18
+ℹ pass 911
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 11
+ℹ todo 0
+ℹ duration_ms 59652.837486

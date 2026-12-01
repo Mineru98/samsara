@@ -1,0 +1,37 @@
+{
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {"path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"},
+      {"path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"},
+      {"path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — node scripts/build-phase-capability-bundle.mjs --check 통과(closure 92/92, 3 copies match)"}
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 719,
+      "end_line": 734,
+      "category": "documentation",
+      "severity": "medium",
+      "content": "새 보정 커밋(fix(merge): critic 지적에 따라 충돌 해소 보정)은 부모가 하나인 일반 커밋이라 issue-history commitChange 가 'code' 로 분류하고, reviewGate 의 reviewedElsewhere 는 change==='conflict-resolution' 인 merge 커밋에만 critic 승인을 인정한다. 그래서 critic 이 proceed 로 approve 한 보정이라도 push 뒤 pr-merge approve 가 REVIEW_STALE 로 거부된다. 재현: conflictWorld({reviewed:true}) → (approve 유무 무관) resolve --continue → a.txt 수정 → approve conflict-push --critic proceed → --continue --push(성공) → setPr → approveMerge = exit 3, refused REVIEW_STALE, changes [evidence, conflict-resolution, code]. approve 를 --continue 전에 하지 않은 경우 merge 커밋 자체도 criticReviewed 에 들지 않는다(approve 레코드의 expectedHeadSha 가 merge 커밋이고 expectedMergeHead 가 null). fail-closed 라 안전하지만, merge-plan.md 에 새로 넣은 줄은 이 경로가 리뷰 재실행을 요구한다는 것을 말하지 않고, REVIEW_STALE 힌트(issue-merge-guard.mjs:94)는 'critic 이 승인한 충돌 해소는 여기에 들지 않는다' 고 해 운영자가 critic 승인으로 충분하다고 오해하게 된다. 이 동작이 의도라면 merge-plan.md 와 REVIEW_STALE 힌트에 '--continue 뒤 보정 커밋을 만들면 issue-review 를 다시 돌려야 한다' 를 적고, 그 계약을 고정하는 테스트(보정 커밋 뒤 approveMerge 가 REVIEW_STALE)를 추가해야 한다. 의도가 아니라면 criticReviewed 를 보정 커밋(부모 diff 가 conflict-push 승인 digest 와 같은 비-merge 커밋)까지 넓혀야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 641,
+      "end_line": 666,
+      "category": "bug",
+      "severity": "medium",
+      "content": "D04 의 남은 마커 검사는 unmergedEntries 와 MERGE_MSG 의 Conflicts 목록(stagedConflicts)에만 기대므로, merge 를 이미 커밋한 뒤(MERGE_HEAD·MERGE_MSG 없음)에는 검사 대상이 비어 새 보정 커밋 경로가 마커를 그대로 커밋·push 한다. 재현: conflictWorld() → resolve --continue → a.txt 를 '<<<<<<< HEAD\\nx\\n=======\\ny\\n>>>>>>> origin/main\\n' 로 덮음 → approve conflict-push --critic proceed → --continue --push 가 exit 0, pushed:true, HEAD:a.txt 에 마커가 그대로 실림. ccb3ec1 전에는 이 경로가 빈 커밋 메시지로 실패해 노출되지 않았으므로 이번 변경이 연 경로다. 비 push 의 두 번째 --continue 도 같은 commitResolution 을 타서 마커 검사 없이 보정 커밋을 만든다. 보정 커밋을 만들 때는 HEAD 대비 바뀐 추적 파일(git diff --name-only HEAD)에 대해 HEAD 에 없던 마커 모양 줄이 새로 생겼는지 검사해 거부하는 것이 D04 의 목적과 맞다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 734,
+      "end_line": 736,
+      "category": "style",
+      "severity": "low",
+      "content": "commitResolution 과 continuePush 사이에 빈 줄이 두 개 들어갔다(735-736). 파일의 다른 함수 경계는 빈 줄 하나다."
+    }
+  ]
+}

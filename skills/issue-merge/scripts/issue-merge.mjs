@@ -275,11 +275,13 @@ function cmdBaseTree(args) {
 
 /* --------------------------------------------------------------- plan-dir */
 
-function cmdPlanDir(numbers) {
+function cmdPlanDir(raws) {
   const root = repoRoot();
-  if (!numbers.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
-  setTerminalTitle(`merge ${numbers.map((number) => `#${Number(number)}`).join(' ')}`);
-  const name = numbers.map(Number).sort((a, b) => a - b).join('-');
+  if (!raws.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
+  const numbers = raws.map(parseIssueNumber);
+  if (numbers.includes(null)) fail(`plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: ${raws.join(' ')}`);
+  setTerminalTitle(`merge ${numbers.map((number) => `#${number}`).join(' ')}`);
+  const name = [...numbers].sort((a, b) => a - b).join('-');
   const dir = path.join(root, WORKSPACE_DIR, 'merge', name);
   mkdirSync(dir, { recursive: true });
   console.log(JSON.stringify({
@@ -287,7 +289,7 @@ function cmdPlanDir(numbers) {
     rel: path.relative(root, dir).split(path.sep).join('/'),
     planFile: path.join(dir, 'plan.md'),
     reviewFile: path.join(dir, 'review.md'),
-    issues: numbers.map(Number),
+    issues: numbers,
     note: '.issue/merge/** 는 무시되는 경로입니다. 계획 문서는 커밋되지 않습니다.',
   }, null, 2));
 }
@@ -522,6 +524,123 @@ function scanMarkers(wt, entries) {
   });
 }
 
+/**
+ * git 이 이 경로에 찍는 충돌 마커 줄. 길이는 conflict-marker-size 속성(기본 7)과 정확히 같다.
+ * zdiff3 의 공통 조상 구간(|||||||)도 포함한다.
+ */
+function markerLine(wt, file) {
+  const size = Number(/: conflict-marker-size: (\d+)$/m.exec(git(['check-attr', 'conflict-marker-size', '--', file], { cwd: wt }).out)?.[1]) || 7;
+  return new RegExp(`^(?:<{${size}}|\\|{${size}}|>{${size}})(?:[ \\r]|$)|^={${size}}\\r?$`);
+}
+
+/**
+ * rev 에서 이 파일에 해당하는 경로. 이름이 바뀐 충돌이면 반대쪽이 옮겨 온 원래 경로다. 찾지 못하면 null.
+ */
+function pathIn(wt, rev, file) {
+  const has = (p) => git(['cat-file', '-e', `${rev}:${p}`], { cwd: wt }).code === 0;
+  if (has(file)) return file;
+  const base = git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out;
+  for (const side of ['HEAD', 'MERGE_HEAD']) {
+    const fields = git(['diff', '-M', '--name-status', '-z', base, side], { cwd: wt }).out.split('\0');
+    for (let i = 0; i < fields.length; i += /^[RC]/.test(fields[i]) ? 3 : 2) {
+      if (/^R/.test(fields[i]) && fields[i + 2] === file && has(fields[i + 1])) return fields[i + 1];
+    }
+  }
+  return null;
+}
+
+/**
+ * 작업 트리 파일에서 rev 쪽 같은 파일에 없던(새로 생긴) 줄. 작업 트리 쪽 줄 번호 → 내용. diff 가 실패하면 null.
+ * 이름이 바뀐 경로도 비교하게 blob 끼리 비교하고, 사용자 설정(-diff 속성, diff.interHunkContext 등)이
+ * 헌크 모양을 바꾸지 않게 옵션을 고정한다. rev 에 그 파일이 없으면 비교할 수 없어 빈 결과다.
+ */
+function addedLines(wt, rev, file, work) {
+  const src = pathIn(wt, rev, file);
+  if (!src) return new Map();
+  const r = git(['diff', '-U0', '--inter-hunk-context=0', '--text', '--no-color', '--no-ext-diff', '--no-textconv', `${rev}:${src}`, work], { cwd: wt });
+  if (r.code !== 0) return null;
+  const added = new Map();
+  let next = 0;
+  for (const line of r.out.split('\n')) {
+    const hunk = /^@@ -\S+ \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (hunk) next = Number(hunk[1]);
+    else if (next && line.startsWith('+')) added.set(next++, line.slice(1));
+  }
+  return added;
+}
+
+/**
+ * 해소 결과에 남은 충돌 마커의 줄 번호. 두 규칙 중 하나라도 걸리면 남은 것으로 본다.
+ * 위치: 양쪽 어디에도 없던 줄(HEAD·MERGE_HEAD 양쪽 diff 가 같은 줄을 새 줄로 본다) 가운데 마커 모양인 것.
+ * 개수: 결과의 마커 모양 줄이 양쪽 원본이 가질 수 있는 수보다 많다. 한쪽 원본 전체, 또는 양쪽이 더한 것(공통 조상분은 한 번)을
+ *   넘으면 걸린다. diff 정렬이 갈려 위치 규칙이 놓친 경우를 막는다.
+ * 문서 예시처럼 한쪽에서 온 마커 모양 줄은 어느 규칙에도 걸리지 않는다. 판정할 수 없으면 unreadable 이다.
+ */
+function leftoverMarkers(wt, file) {
+  const marker = markerLine(wt, file);
+  const work = git(['hash-object', '-w', '--', file], { cwd: wt });
+  const ours = work.code === 0 && addedLines(wt, 'HEAD', file, work.out);
+  const theirs = work.code === 0 && addedLines(wt, 'MERGE_HEAD', file, work.out);
+  if (!ours || !theirs) return { markers: [], unreadable: 'git diff 실패 — 직접 열어 확인' };
+  const placed = [...ours].filter(([n, text]) => theirs.has(n) && marker.test(text)).map(([n]) => n);
+  if (placed.length) return { markers: placed };
+  const lines = (text) => text.split('\n').reduce((acc, l, i) => (marker.test(l) ? [...acc, i + 1] : acc), []);
+  const count = (rev) => {
+    const src = rev && pathIn(wt, rev, file);
+    return src ? lines(git(['show', `${rev}:${src}`], { cwd: wt }).out).length : 0;
+  };
+  const result = lines(readFileSync(path.join(wt, file), 'utf8'));
+  const [head, merge] = [count('HEAD'), count('MERGE_HEAD')];
+  const base = count(git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out);
+  return { markers: result.length > Math.max(head, merge, head + merge - base) ? result : [] };
+}
+
+/**
+ * 이번 merge 에서 git 이 충돌로 기록한 경로(MERGE_MSG 의 Conflicts 목록) 가운데 git add 로 unmerged 에서 빠진 것.
+ * add 한 뒤에도 해소 결과에 마커가 남았는지 다시 보게 한다. 충돌 없이 합쳐진 경로와 해소하며 지운 경로는 보지 않는다.
+ */
+function stagedConflicts(wt, unmerged) {
+  const file = path.resolve(wt, git(['rev-parse', '--git-path', 'MERGE_MSG'], { cwd: wt }).out);
+  if (!existsSync(file)) return [];
+  const lines = readFileSync(file, 'utf8').split('\n');
+  // 주석 문자열은 core.commentChar·core.commentString 을 따른다(기본 #).
+  const start = lines.findIndex((l) => /^\S+ Conflicts:$/.test(l));
+  if (start < 0) return [];
+  const mark = lines[start].slice(0, lines[start].indexOf(' '));
+  const listed = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith(mark)) break;
+    if (line.startsWith(`${mark}\t`)) listed.push(line.slice(mark.length + 1));
+  }
+  const skip = new Set(unmerged.map((e) => e.path));
+  return listed
+    .filter((p) => !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
+    .map((p) => ({ path: p, kind: 'content' }));
+}
+
+/**
+ * merge 를 커밋한 뒤 critic 요구로 고친 추적 파일에서 HEAD 에 없던 마커 줄. 보정 커밋에 마커가 실리지 않게 한다.
+ * 진행 중인 merge 가 있으면 위의 충돌 경로 검사가 맡는다.
+ */
+function revisionMarkers(wt) {
+  if (git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code === 0) return [];
+  return git(['diff', '--no-renames', '--name-only', '-z', 'HEAD'], { cwd: wt }).out.split('\0').filter(Boolean)
+    .filter((p) => existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
+    .map((p) => {
+      const marker = markerLine(wt, p);
+      // 보정에서 새로 add 한 파일은 HEAD 에 비교할 내용이 없어 모든 줄이 새 줄이다.
+      if (git(['cat-file', '-e', `HEAD:${p}`], { cwd: wt }).code !== 0) {
+        const lines = readFileSync(path.join(wt, p), 'utf8').split('\n');
+        return { path: p, kind: 'content', markers: lines.reduce((acc, l, i) => (marker.test(l) ? [...acc, i + 1] : acc), []) };
+      }
+      const work = git(['hash-object', '-w', '--', p], { cwd: wt });
+      const added = work.code === 0 && addedLines(wt, 'HEAD', p, work.out);
+      if (!added) return { path: p, kind: 'content', markers: [], unreadable: 'git diff 실패 — 직접 열어 확인' };
+      return { path: p, kind: 'content', markers: [...added].filter(([, text]) => marker.test(text)).map(([n]) => n) };
+    })
+    .filter((f) => f.unreadable || f.markers.length);
+}
+
 /** 들어오는 쪽에서 이 파일을 건드린 커밋. resolver 가 반대편 의도를 요약이 아니라 커밋으로 읽게 한다. */
 function withIncoming(wt, files) {
   return files.map((f) => ({
@@ -557,9 +676,22 @@ function cmdResolve(args) {
     return;
   }
 
+  // 사용자 정보가 없으면 git merge 는 충돌을 보기도 전에, commit 은 해소를 담지 못하고 멈춘다. 원인을 먼저 알린다.
+  const ident = git(['var', 'GIT_COMMITTER_IDENT'], { cwd: wt });
+  if (ident.code !== 0) {
+    fail(`git 사용자 정보(user.name·user.email)가 없어 merge 커밋을 만들 수 없습니다. git config user.name·user.email 을 설정한 뒤 다시 실행하세요: ${(ident.err || ident.out).split('\n')[0]}`);
+  }
+
   if (args.continue) {
     const entries = unmergedEntries(wt);
-    const left = scanMarkers(wt, entries).filter((f) => DECISION_KINDS.has(f.kind) || f.hunks.length || f.unreadable);
+    const left = [...entries, ...stagedConflicts(wt, entries)]
+      .map((e) => {
+        if (DECISION_KINDS.has(e.kind)) return e;
+        if (!existsSync(path.join(wt, e.path))) return { ...e, unreadable: '파일이 없음' };
+        return { ...e, ...leftoverMarkers(wt, e.path) };
+      })
+      .filter((f) => DECISION_KINDS.has(f.kind) || f.unreadable || f.markers.length)
+      .concat(revisionMarkers(wt));
     if (left.length) {
       console.log(JSON.stringify({
         committed: false, worktree: wt, branch,
@@ -628,14 +760,27 @@ function cmdResolve(args) {
   process.exitCode = 1;
 }
 
+/** --continue 로 merge 를 커밋한 뒤 critic 요구로 고친 내용을 담는 보정 커밋의 메시지. */
+const REVISION_MESSAGE = 'fix(merge): critic 지적에 따라 충돌 해소 보정';
+
 /** 추적 중인 파일만 담는다. 의미 충돌 수정·재생성한 생성물은 들어가고, 검사가 남긴 새 파일은 빠진다. */
 function commitResolution(wt) {
+  // --continue 로 merge 를 이미 커밋했고 그 뒤 바뀐 추적 파일이 없으면 커밋할 것이 없다. 실패가 아니다.
+  // git 출력 문구는 untracked 유무와 언어 설정에 따라 바뀌므로 상태로 판정한다.
+  const merging = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code === 0;
+  if (!merging) {
+    if (git(['diff', '--quiet', 'HEAD'], { cwd: wt }).code === 0) return null;
+    // merge 를 이미 커밋한 뒤 critic 요구로 고친 내용만 보정 커밋으로 남긴다. HEAD 가 해소 merge 커밋이나
+    // 그 위의 보정 커밋이 아니면 해소와 무관한 변경이므로 건드리지 않는다.
+    const afterMerge = git(['rev-parse', '-q', '--verify', 'HEAD^2'], { cwd: wt }).code === 0
+      || git(['log', '-1', '--format=%s'], { cwd: wt }).out === REVISION_MESSAGE;
+    if (!afterMerge) return '진행 중인 merge 도, 해소한 merge 커밋도 없습니다. 이 변경은 충돌 해소와 무관하므로 커밋하지 않았습니다. 직접 커밋하거나 치운 뒤 다시 실행하세요.';
+  }
   const add = git(['add', '-u'], { cwd: wt });
   if (add.code !== 0) return `git add 실패: ${add.err}`;
-  const c = git(['commit', '--no-edit'], { cwd: wt });
-  // 해소 결과가 base 와 동일하면 커밋할 것이 없다. 실패가 아니다.
-  const nothing = /nothing to commit|no changes added/i.test(c.out + c.err);
-  return c.code !== 0 && !nothing ? `커밋 실패: ${c.err || c.out}` : null;
+  // merge 커밋은 고치지 않는다. 보정은 MERGE_MSG 가 없어 --no-edit 로는 메시지가 비므로 정해진 메시지를 쓴다.
+  const c = git(['commit', ...(merging ? ['--no-edit'] : ['-m', REVISION_MESSAGE])], { cwd: wt });
+  return c.code !== 0 ? `커밋 실패: ${c.err || c.out}` : null;
 }
 
 /** critic 이 본 해소 내용 그대로일 때만 커밋하고 push 한다. push 는 force 가 아니라서 원격이 앞서 있으면 거부된다. */
@@ -847,6 +992,7 @@ const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔습니다. verify
 
 function cmdMerge(args) {
   if (!args.pr) fail('--pr <번호> 가 필요합니다.');
+  const prNumber = args.pr.match(/^#?([1-9]\d{0,9})$/)?.[1] ?? fail(`PR 번호가 아닙니다: ${args.pr}`);
   // 검사·승인한 head 로만 merge 한다. 그 사이 push 된 커밋이 승인 없이 들어가지 않게 한다.
   if (!args.head || typeof args.head !== 'string') fail('--head <검사한 head sha> 가 필요합니다.');
   const root = repoRoot();
@@ -856,7 +1002,7 @@ function cmdMerge(args) {
   }
 
   // 증거 URL 이 브랜치에 의존할 수 있으므로 --delete-branch 를 붙이지 않는다.
-  const pr = prDetails(root, args.pr);
+  const pr = prDetails(root, prNumber);
   const issue = inferIssue(pr.headRefName);
   if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
   const observed = {
@@ -873,7 +1019,7 @@ function cmdMerge(args) {
 
   const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
   if (pr.headRefOid && pr.headRefOid !== args.head) {
-    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
+    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
       ...heads, holdCode: 'STALE_HEAD', ...headHistory(root, pr.headRefName, args.head, pr.headRefOid, pr.baseRefOid),
     });
   }
@@ -883,7 +1029,7 @@ function cmdMerge(args) {
     fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
   }
 
-  const number = Number(args.pr);
+  const number = Number(prNumber);
   let governance;
 
   const approval = findApproval(root, 'pr-merge', (t) => {
@@ -926,7 +1072,7 @@ function cmdMerge(args) {
     plan.verifiedBase = current.baseRefOid;
     return null;
   }, (op) => {
-    const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(args.pr, method, { matchHead: args.head });
+    const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(prNumber, method, { matchHead: args.head });
     const seen = observeMerge(root, number, r.ok && !plan.reconcile ? 2 : 0);
     // gh 는 터미널이 아니면 queue 안내를 찍지 않고, queue 저장소에서는 실패 전에도 queue 경고를 찍는다.
     // 그래서 gh 가 성공했을 때만 보고, PR 을 직접 조회한 값이 있으면 그것을 따른다.
@@ -948,7 +1094,7 @@ function cmdMerge(args) {
   });
 
   if (outcome.headChanged) {
-    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
+    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
       ...heads, currentHead: outcome.headChanged, holdCode: 'STALE_HEAD',
       ...headHistory(root, pr.headRefName, args.head, outcome.headChanged, pr.baseRefOid),
     });
@@ -964,7 +1110,7 @@ function cmdMerge(args) {
     return;
   }
   if (queued) hold('MERGE_QUEUED', { merged: false, ...common, mergeObserved: false, prState: seen.pr?.state ?? null, governance });
-  if (!r.ok && ['open', 'closed'].includes(seen.kind)) reportMergeFailure(args.pr, method, r.err || r.out, heads);
+  if (!r.ok && ['open', 'closed'].includes(seen.kind)) reportMergeFailure(prNumber, method, r.err || r.out, heads);
   console.log(JSON.stringify({
     merged: false, ...common, mergeObserved: false, recoveryRequired: true, cause: 'not-observed',
     prState: seen.pr?.state ?? null, mergeCommit: seen.pr?.mergeCommit?.oid ?? null, reason: redact(r.err || r.out || null),
@@ -1002,6 +1148,7 @@ function cmdClose(args) {
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
   const tracker = createTracker(root);
+  let interrupted = false;
   const outcome = guarded(root, {
     locks: [{ scope: 'issue', id: issue }],
     journal: { operationType: 'issue-close', idempotencyKey: `issue-close:${issue}`, issueId: String(issue), branch: approval.target.branch },
@@ -1024,6 +1171,16 @@ function cmdClose(args) {
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
     if (!failedBefore && closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
+    // 읽지 못한 기록이 통합 검증 실패였을 수 있다. 모르는 기록을 통과로 보지 않는다.
+    const unreadable = listOperations(root).filter((x) => x.error).map((x) => x.file);
+    if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
+    // 직전 close 가 끝나지 못했으면(도중에 죽음, scheduler 가 INTERRUPTED 로 닫음, 코멘트 뒤 close 실패)
+    // 그 실행이 코멘트를 이미 달았을 수 있다. 통합 검증 실패 기록은 코멘트를 달지 않는다.
+    // 이슈를 다시 열고 새 PR 을 merge 한 회차라면 지난 회차의 기록은 보지 않는다.
+    const ops = listOperations(root).map((x) => x.record).filter(Boolean);
+    const anchor = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`));
+    const last = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && (!anchor || op.startedAt >= anchor.startedAt)).at(-1);
+    interrupted = Boolean(last) && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED';
     return null;
   }, () => {
     if (integration === 'failed') {
@@ -1037,7 +1194,13 @@ function cmdClose(args) {
       const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
       if (!status.ok) return { status: 'failed', update: { errorCode: 'STATUS_FAILED', errorSummary: status.err }, result: { error: `status:close 전환 실패: ${status.err}` } };
     }
-    if (commentFile) {
+    // 죽은 직전 실행이 같은 코멘트를 이미 달았으면 다시 달지 않는다. 원격 코멘트가 정본이다.
+    // 트래커가 본문을 저장하며 줄바꿈·공백을 바꿀 수 있어(Jira ADF) 공백을 접어 비교한다.
+    const squash = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
+    const body = commentFile && squash(readFileSync(commentFile, 'utf8'));
+    const posted = Boolean(body) && interrupted
+      && (tracker.issueView(args.issue)?.comments ?? []).some((c) => squash(c.body) === body);
+    if (commentFile && !posted) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
     }
@@ -1047,7 +1210,7 @@ function cmdClose(args) {
       if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
     }
     const state = tracker.issueView(args.issue)?.state ?? null;
-    return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state } };
+    return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state, commentAlreadyPosted: posted } };
   });
   if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
   if (outcome.result?.error) fail(outcome.result.error);
@@ -1063,7 +1226,8 @@ function cmdClose(args) {
     provider: tracker.provider,
     issue: Number(args.issue),
     issueKey: tracker.displayKey(args.issue),
-    commented: !outcome.alreadyClosed && Boolean(args['comment-file']),
+    commented: !outcome.alreadyClosed && Boolean(args['comment-file']) && !outcome.result?.commentAlreadyPosted,
+    ...(outcome.result?.commentAlreadyPosted ? { commentAlreadyPosted: true } : {}),
     approvalId: approval.record.approvalId,
     closeObserved: outcome.alreadyClosed || outcome.result.state === 'CLOSED',
     ...(outcome.alreadyClosed ? { alreadyClosed: true } : {}),
@@ -1073,8 +1237,10 @@ function cmdClose(args) {
 /* -------------------------------------------------------------- unblocked */
 
 function cmdUnblocked(args) {
-  const number = args.issue ?? args._[0];
-  if (!number) fail('--issue <번호> 가 필요합니다.');
+  const raw = args.issue ?? args._[0];
+  if (!raw) fail('--issue <번호> 가 필요합니다.');
+  const number = parseIssueNumber(raw);
+  if (!number) fail(`이슈 번호가 아닙니다: ${raw}`);
   const result = unblockedSuccessors(createTracker(repoRoot()), number);
   console.log(JSON.stringify(result, null, 2));
   if (!result.ok) process.exit(2);
@@ -1465,6 +1631,11 @@ if (ALLOWED_OPTIONS[sub]) {
   const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
   if (unknown.length) {
     console.error(`✗ ${sub} 가 받지 않는 옵션입니다: ${unknown.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
+    process.exit(1);
+  }
+  const empty = Object.keys(args).filter((k) => args[k] === undefined);
+  if (empty.length) {
+    console.error(`✗ ${sub} 옵션에 값이 없습니다: ${empty.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
     process.exit(1);
   }
 }

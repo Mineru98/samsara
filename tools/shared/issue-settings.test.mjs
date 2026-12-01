@@ -699,6 +699,20 @@ test('승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중
   assert.deepEqual([resolveIn(s, 'merge.autoProceed').value, resolveIn(s, 'merge.autoProceed').source], [true, 'repo']);
 });
 
+test('#351 저장소 설정은 정책 키를 켜지 못한다: git.worktrunk.hooksEnabled·autoSetup 의 true 는 사용자 설정에서만 받는다', (t) => {
+  const s = sandbox(t);
+  const pick = (key) => { const v = resolveIn(s, key); return `${v.source}:${v.value}`; };
+  put(s.project, { git: { worktrunk: { hooksEnabled: true, autoSetup: true } } });
+  assert.deepEqual([pick('git.worktrunk.hooksEnabled'), pick('git.worktrunk.autoSetup')], ['default:false', 'default:false']);
+  put(s.user, { git: { worktrunk: { hooksEnabled: true, autoSetup: true } } });
+  assert.deepEqual([pick('git.worktrunk.hooksEnabled'), pick('git.worktrunk.autoSetup')], ['user:true', 'user:true']);
+  put(s.project, { git: { worktrunk: { hooksEnabled: false } } });
+  assert.deepEqual([pick('git.worktrunk.hooksEnabled'), pick('git.worktrunk.autoSetup')], ['repo:false', 'user:true'], '저장소의 false 는 그대로 끈다');
+  put(s.user, {});
+  put(s.project, { merge: { noCi: true } });
+  assert.equal(pick('merge.noCi'), 'repo:true', 'merge.noCi 는 저장소 설정이 정본이다');
+});
+
 test('#259 T50 쓰기 경로를 모두 거쳐도 merge.noCi·merge.autoProceed·issue.createMode·git.* 가 남는다', (t) => {
   const s = sandbox(t);
   const kept = {

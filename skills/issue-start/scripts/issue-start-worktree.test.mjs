@@ -144,6 +144,202 @@ test('T11 원격 브랜치만 있으면 추적 브랜치를 만들어 체크아�
   const wt = keys(r.out).WORKTREE_PATH;
   assert.equal(f.gitIn(wt, 'rev-parse', 'HEAD'), remoteSha);
   assert.equal(f.gitIn(wt, 'rev-parse', '--abbrev-ref', `${BRANCH}@{upstream}`), `origin/${BRANCH}`);
+  assert.match(r.out, /브랜치 : fix\/7-demo \(원격 브랜치 재사용, origin\/fix\/7-demo 추적\)/);
+});
+
+test('#350 다른 이슈 번호가 든 --branch 는 그 이슈의 워크트리를 돌려주지 않고 dry-run 과 실제 실행 모두 거부한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 0);
+  const before = f.worktreeCount();
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '8', '--branch', BRANCH, '--no-status', ...extra);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.err, /이슈 #7 의 브랜치다/);
+    assert.doesNotMatch(r.out, /WORKTREE_PATH=/);
+  }
+  assert.equal(f.worktreeCount(), before);
+});
+
+for (const name of ['bad branch', 'a..b', 'a.lock', '-x']) {
+  test(`#350 git 이 받지 않는 브랜치 이름 "${name}" 은 dry-run 과 실제 실행이 같은 이유로 거부한다`, (t) => {
+    const f = fixture(t);
+    const runs = [['--dry-run'], []].map((extra) => f.run('worktree', '7', '--branch', name, '--no-status', ...extra));
+    for (const r of runs) {
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.err, /올바른 브랜치 이름이 아니다/);
+      assert.doesNotMatch(r.err, /unknown switch|usage:/);
+    }
+    assert.equal(f.worktreeCount(), 1);
+  });
+}
+
+test('#350 원격에 없는 기준 브랜치는 dry-run 도 실제 실행처럼 exit 1 이다', (t) => {
+  const f = fixture(t);
+  const dry = f.run('worktree', '7', '--base', 'nope', '--no-status', '--dry-run');
+  const real = f.run('worktree', '7', '--base', 'nope', '--no-status');
+  assert.equal(dry.code, 1, dry.out);
+  assert.match(dry.err, /기준 브랜치 origin\/nope 가 원격에 없다/);
+  assert.equal(real.code, 1, real.out);
+  assert.equal(f.worktreeCount(), 1);
+});
+
+test('#350 원격 브랜치를 재사용해도 원격에 없는 기준이면 dry-run 이 실제 실행처럼 exit 1 이다', (t) => {
+  const f = fixture(t);
+  f.g('push', 'origin', `main:${BRANCH}`);
+  f.g('fetch', 'origin');
+  const dry = f.run('worktree', '7', '--slug', 'demo', '--base', 'nope', '--no-status', '--dry-run');
+  assert.match(dry.out, /원격 브랜치 재사용/);
+  assert.equal(dry.code, 1, dry.out);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--base', 'nope', '--no-status').code, 1);
+});
+
+test('#350 원격에 닿지 않으면 dry-run 은 새 브랜치 계획에 원격 미확인을 알린다', (t) => {
+  const f = fixture(t);
+  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  const dry = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(dry.code, 0, dry.err);
+  assert.match(dry.err, /원격 미확인/);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 1);
+});
+
+test('#350 영문·숫자가 없는 slug 는 issue-<n> 으로 대신해 브랜치와 children 경로가 - 로 끝나지 않는다', (t) => {
+  const f = fixture(t, { layout: 'children' });
+  const r = f.run('worktree', '7', '--slug', '한글', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /issue-7 로 대신한다/);
+  assert.equal(keys(r.out).BRANCH, 'fix/7-issue-7');
+  assert.equal(keys(r.out).WORKTREE_DISPLAY, '.issue/worktrees/7');
+});
+
+test('#350 기준 브랜치를 --branch 로 주면 주 체크아웃을 돌려주지 않고 dry-run 과 실제 실행 모두 거부한다', (t) => {
+  const f = fixture(t);
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '7', '--branch', 'main', '--no-status', ...extra);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.err, /기준 브랜치 main 를 작업 브랜치로 쓰지 않는다/);
+    assert.doesNotMatch(r.out, /WORKTREE_PATH=/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+});
+
+/** issue view 에 대해 이슈 번호별로 응답하는 가짜 gh. 표에 없는 번호는 조회 실패(exit 1)다. */
+function fakeGh(t, issues) {
+  const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-fake-gh-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  for (const [number, issue] of Object.entries(issues)) writeFileSync(path.join(bin, `${number}.json`), JSON.stringify(issue));
+  writeFileSync(path.join(bin, 'gh'), [
+    '#!/bin/sh',
+    `[ "$1 $2" = "issue view" ] && [ -e "${bin}/$3.json" ] && exec cat "${bin}/$3.json"`,
+    'exit 1',
+  ].join('\n'), { mode: 0o755 });
+  return { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+}
+
+test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 병행 착수 옵션이면 만든다', (t) => {
+  const f = fixture(t, { env: fakeGh(t, {}) });
+  rmSync(path.join(f.repo, '.issue/7/issue.json'));
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.err, /트래커에서 읽지 못해 선행을 확인하지 못했다/);
+    assert.match(r.err, /다음 행동: .*--allow-pending-predecessors/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
+  assert.equal(f.worktreeCount(), 2);
+});
+
+test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 재사용, 끝나지 않은 기록의 --recover)는 선행을 다시 막지 않는다', (t) => {
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const env = fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } });
+  const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  const bin = env.PATH.split(path.delimiter)[0];
+  // worktree add -b 가 브랜치만 만든 순간 부모(issue-start)를 SIGKILL 해 끝나지 않은 생성 기록을 남긴다.
+  writeFileSync(path.join(bin, 'git'), [
+    '#!/bin/sh',
+    'if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = worktree ] && [ "$2" = add ] && [ "$3" = -b ]; then',
+    `  "${realGit}" branch "$4" "$6" >/dev/null 2>&1; kill -9 $PPID; exit 137`,
+    'fi',
+    `exec "${realGit}" "$@"`,
+  ].join('\n'), { mode: 0o755 });
+  const pending = '## 선행 이슈\n\n- #5\n';
+  const seed = (f) => writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({ number: 7, labels: [{ name: 'bug' }], body: pending }));
+
+  const f = fixture(t, { env });
+  seed(f);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
+  const reuse = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(reuse.code, 0, reuse.err);
+  assert.match(reuse.out, /✓ 이미 워크트리가 있다/);
+
+  const g = fixture(t, { env });
+  seed(g);
+  const killed = spawnSync(process.execPath, [SCRIPT, 'worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors'], {
+    cwd: g.repo, env: { ...g.env, KILL_AFTER_BRANCH: '1' }, encoding: 'utf8',
+  });
+  assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+  const recover = g.run('worktree', '7', '--slug', 'demo', '--no-status', '--recover');
+  assert.equal(recover.code, 0, recover.err);
+  assert.doesNotMatch(recover.err, /선행/);
+  assert.equal(g.worktreeCount(), 2);
+});
+
+test('#350 끝나지 않은 기록이 없으면 --recover·--dismiss 를 붙여도 선행 확인을 건너뛰지 않는다', (t) => {
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const f = fixture(t, { env: fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } }) });
+  writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({
+    number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
+  }));
+  for (const extra of [['--recover'], ['--recover', '--dry-run'], ['--dismiss', 'op-unknown']]) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
+    assert.equal(r.code, 2, `${extra.join(' ')}: ${r.out}`);
+    assert.match(r.err, /선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+});
+
+test('#350 issue.json 이 없어도 트래커 본문에 선행이 없으면 만들고, 선행 이슈를 조회하지 못하면 멈춘다', (t) => {
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const f = fixture(t, { env: fakeGh(t, {
+    7: { number: 7, title: 't', state: 'OPEN', body: '## 선행 이슈\n\n- #5\n', labels: [], url: url(7) },
+  }) });
+  rmSync(path.join(f.repo, '.issue/7/issue.json'));
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 2, r.out);
+  assert.match(r.err, /선행 이슈를 조회하지 못해 선행을 확인하지 못했다/);
+  assert.equal(f.worktreeCount(), 1);
+
+  const g = fixture(t, { env: fakeGh(t, { 7: { number: 7, title: 't', state: 'OPEN', body: '본문\n', labels: [], url: url(7) } }) });
+  rmSync(path.join(g.repo, '.issue/7/issue.json'));
+  assert.equal(g.run('worktree', '7', '--slug', 'demo', '--no-status').code, 0);
+});
+
+test('#350 선행 이슈가 끝나지 않았으면 worktree 직접 호출도 만들지 않고, 병행 착수 옵션이면 만든다', (t) => {
+  const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-fake-gh-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(path.join(bin, 'gh'), [
+    '#!/bin/sh',
+    'case "$1 $2" in',
+    '  "issue view") printf \'{"number":%s,"title":"t","state":"OPEN","body":"","labels":[],"url":"https://github.com/o/r/issues/%s"}\\n\' "$3" "$3"; exit 0;;',
+    'esac',
+    'exit 1',
+  ].join('\n'), { mode: 0o755 });
+  const f = fixture(t, { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+  writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({
+    number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
+  }));
+
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.err, /선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다/);
+    assert.match(r.err, /다음 행동: .*--allow-pending-predecessors/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+
+  const parallel = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors');
+  assert.equal(parallel.code, 0, parallel.err);
+  assert.equal(f.worktreeCount(), 2);
 });
 
 test('T12 .issue/<n>/ 를 복사하되 evidence·pure-tree 는 빼고 기존 파일은 덮어쓰지 않는다', (t) => {
@@ -274,6 +470,8 @@ test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재�
   const wt = keys(r.out).WORKTREE_PATH;
   assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
 
+  mkdirSync(path.join(f.repo, '.issue/8'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue/8/issue.json'), JSON.stringify({ number: 8, labels: [{ name: 'bug' }], body: '' }));
   const fresh = f.run('worktree', '8', '--slug', 'other', '--branch', 'fix/8-other', '--no-status');
   assert.equal(fresh.code, 1, fresh.out);
   assert.match(fresh.err, /git fetch origin main --prune 실패/);
@@ -798,6 +996,73 @@ test('#211 T49 autoSetup 은 승인된 cache 만 원본 체크아웃에서 복�
   assert.deepEqual(keys(down.out), { ENVIRONMENT: 'torn-down', REMOVED: 'node_modules' });
   assert.equal(existsSync(path.join(wt, 'node_modules')), false);
   assert.equal(existsSync(path.join(f.repo, 'node_modules/pkg/index.js')), true);
+});
+
+test('#351 environment --approve-cache 는 추적 파일·없는 경로를 거부하고 --revoke-cache·--revoke-hook 으로 잘못 승인한 것을 지운다', (t) => {
+  const f = fixture(t, { git: { worktrunk: { autoSetup: true } } });
+  commitToOrigin(f, { '.gitignore': `${IGNORE_BLOCK.join('\n')}\nnode_modules/\n` });
+  mkdirSync(path.join(f.repo, 'node_modules'));
+  writeFileSync(path.join(f.repo, 'node_modules/a.js'), '1\n');
+  const approvals = path.join(f.repo, '.git', 'samsara', 'environment-approvals.json');
+  for (const [bad, reason] of [['README.md', 'tracked-or-not-ignored'], ['does-not-exist', 'missing']]) {
+    const r = runIn(f, f.repo, 'environment', '7', '--approve-cache', bad);
+    assert.equal(r.code, 1, bad);
+    assert.match(r.err, new RegExp(`승인할 수 없다\\(${reason}\\): ${bad}`));
+    assert.doesNotMatch(r.out, /APPROVED_CACHE/);
+  }
+  assert.equal(existsSync(approvals), false, '거부한 승인은 기록 파일도 만들지 않는다');
+  assert.equal(runIn(f, f.repo, 'environment', '7', '--approve-cache', 'node_modules').code, 0);
+
+  const legacy = JSON.parse(readFileSync(approvals, 'utf8'));
+  legacy.cache.push({ path: 'README.md', approvedAt: '2026-01-01T00:00:00.000Z' });
+  legacy.hooks.push({ type: 'pre-start', name: null, command: 'true', commandSha256: 'x', timeoutMs: 1000, approvedAt: '2026-01-01T00:00:00.000Z' });
+  writeFileSync(approvals, JSON.stringify(legacy));
+  const held = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(held.code, 9, held.err);
+  assert.equal(keys(held.out).ENVIRONMENT_HOLD, 'CACHE_DENIED');
+  assert.match(held.err, /environment 7 --revoke-cache README\.md/);
+
+  const revoked = runIn(f, f.repo, 'environment', '7', '--revoke-cache', 'README.md');
+  assert.equal(revoked.code, 0, revoked.err);
+  assert.deepEqual(keys(revoked.out), { REVOKED_CACHE: 'README.md removed=1' });
+  assert.deepEqual(keys(runIn(f, f.repo, 'environment', '7', '--revoke-hook', 'pre-start').out), { REVOKED_HOOK: 'pre-start removed=1' });
+  const missHook = runIn(f, f.repo, 'environment', '7', '--revoke-hook', 'pre-start');
+  assert.equal(missHook.code, 1);
+  assert.equal(missHook.out, '', '실패한 철회는 REVOKED_* 를 내지 않는다');
+  assert.match(missHook.err, /해당 승인 없음: pre-start \(지금 승인된 것: 없음\)/);
+  const missCache = runIn(f, f.repo, 'environment', '7', '--revoke-cache', 'node_module');
+  assert.equal(missCache.code, 1);
+  assert.match(missCache.err, /해당 승인 없음: node_module \(지금 승인된 것: node_modules\)/);
+  const conflict = runIn(f, f.repo, 'environment', '7', '--revoke-cache', 'x', '--check');
+  assert.equal(conflict.code, 1);
+  assert.match(conflict.err, /--revoke-cache, --check/);
+
+  const wt = path.join(f.dir, 'repo-issue-7');
+  const again = runIn(f, wt, 'environment', '7');
+  assert.equal(again.code, 0, again.err);
+  assert.match(again.out, /CACHE=node_modules copied/);
+  assert.equal(keys(again.out).ENVIRONMENT, 'completed');
+});
+
+test('#351 저장소 설정에만 hooksEnabled·autoSetup 을 켜 두면 반영하지 않고 한 번 알린다', (t) => {
+  const f = fixture(t);
+  mkdirSync(path.join(f.repo, '.issue'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue', 'settings.json'), JSON.stringify({ git: { worktrunk: { hooksEnabled: true, autoSetup: true } } }));
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(keys(r.out).ENVIRONMENT, undefined, '환경 준비를 돌리지 않는다');
+  const warnings = r.err.split('\n').filter((line) => line.includes('반영하지 않습니다'));
+  assert.equal(warnings.length, 1, r.err);
+  assert.match(warnings[0], /git\.worktrunk\.hooksEnabled, git\.worktrunk\.autoSetup = true .*사용자 설정/);
+
+  writeFileSync(path.join(f.dir, 'home', '.issue', 'settings.json'), JSON.stringify({ worktree: { layout: 'sibling' }, git: { worktrunk: { autoSetup: true } } }));
+  const check = runIn(f, path.join(f.dir, 'repo-issue-7'), 'environment', '7', '--check');
+  assert.doesNotMatch(check.err, /autoSetup = true/, '사용자 설정이 켠 키는 알리지 않는다');
+  assert.match(check.err, /git\.worktrunk\.hooksEnabled = true .*반영하지 않습니다/);
+
+  writeFileSync(path.join(f.dir, 'home', '.issue', 'settings.json'), JSON.stringify({ worktree: { layout: 'sibling' }, git: { worktrunk: { hooksEnabled: false, autoSetup: false } } }));
+  const off = runIn(f, path.join(f.dir, 'repo-issue-7'), 'environment', '7', '--check');
+  assert.doesNotMatch(off.err, /반영하지 않습니다/, '사용자 설정이 직접 끈 키는 알리지 않는다');
 });
 
 test('#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011)', { skip: NEEDS_WT }, (t) => {
