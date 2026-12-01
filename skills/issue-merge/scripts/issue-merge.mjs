@@ -637,7 +637,7 @@ function continuePush(root, wt, branch) {
     const error = commitResolution(wt);
     if (error) return { status: 'failed', update: { errorCode: 'COMMIT_FAILED', errorSummary: error }, result: { error } };
     const head = git(['rev-parse', 'HEAD'], { cwd: wt }).out;
-    const p = pushTracked(wt, 'origin', [`HEAD:refs/heads/${branch}`], { [`refs/heads/${branch}`]: head });
+    const p = pushTracked(wt, 'origin', { ref: `refs/heads/${branch}`, src: 'HEAD' });
     const remote = git(['ls-remote', 'origin', `refs/heads/${branch}`], { cwd: wt }).out.split(/\s/)[0] || null;
     if (p.code === 0 && remote === head) return { status: 'completed', update: { headAfter: head }, result: { pushed: true } };
     if (p.code !== 0 && remote !== head) return { status: 'failed', update: { errorCode: 'PUSH_FAILED', errorSummary: p.err || p.out }, result: { pushed: false, reason: p.err || p.out } };
@@ -1205,6 +1205,7 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
     branchDeleted = local.deleted;
   }
   let remoteBranchDeleted = false;
+  let trackingError;
   let remoteBranchReason = removed ? null : '워크트리를 지우지 못해 원격 브랜치를 남김';
   const keptForEvidence = [];
   if (removed && branch) {
@@ -1218,9 +1219,10 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
     } else if (remote.blockers.length) {
       remoteBranchReason = remote.blockers.join(', ');
     } else {
-      const push = pushTracked(root, 'origin', [`--force-with-lease=refs/heads/${branch}:${remote.remoteHead}`, '--delete', branch], { [`refs/heads/${branch}`]: null });
+      const push = pushTracked(root, 'origin', { ref: `refs/heads/${branch}`, src: null, lease: remote.remoteHead });
       remoteBranchDeleted = push.code === 0;
       remoteBranchReason = remoteBranchDeleted ? null : `원격 삭제 실패: ${push.err || push.out}`;
+      if (push.trackingError) trackingError = push.trackingError;
     }
   }
   const expected = evidenceBefore && [...evidenceBefore, ...keptForEvidence.map((name) => `origin:${name}`)];
@@ -1229,6 +1231,7 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
     branchDeleted,
     remoteBranchDeleted,
     remoteBranchReason,
+    ...(trackingError ? { trackingError } : {}),
     evidencePreserved: Boolean(expected && evidenceAfter && expected.every((ref) => evidenceAfter.includes(ref))),
     note: 'evidence/issue-* 브랜치와 증거 URL 이 참조하는 원격 브랜치는 지우지 않습니다.',
   };

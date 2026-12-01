@@ -54,6 +54,8 @@ before-branch-delete)
   if [ "$1" = branch ] && [ "$2" = -d ]; then kill -9 $PPID; exit 137; fi;;
 after-branch-delete)
   if [ "$1" = branch ] && [ "$2" = -d ]; then "$REAL" "$@"; kill -9 $PPID; exit 137; fi;;
+move-tracking-after-push)
+  if [ "$1" = push ]; then "$REAL" "$@"; s=$?; [ $s = 0 ] && "$REAL" update-ref "$SAMSARA_MOVE_REF" "$SAMSARA_MOVE_TO"; exit $s; fi;;
 record-push)
   if [ "$1" = push ]; then if [ -e "$SAMSARA_GIT_ADMIN_LOCK" ]; then echo held; else echo free; fi >> "$SAMSARA_PUSH_LOG"; fi;;
 no-merge-tree)
@@ -577,5 +579,58 @@ test('#320 sync-base 는 받아오기에 실패하면 낡은 origin/<base> 로 r
   assert.equal(r.json?.ok, false, detail(r));
   assert.equal(r.json?.skipped, 'error', r.out);
   assert.equal(f.g('rev-parse', 'HEAD'), before);
+  assertSettled(f);
+});
+
+test('#320 push 는 원격 이름 push 처럼 모든 pushurl 로 보내고, pre-push 훅에 원격 이름·URL 과 같은 입력을 넘긴다', async (t) => {
+  const f = fixture(t, { issues: [811] });
+  const origin = path.join(f.dir, 'origin.git');
+  const second = path.join(f.dir, 'second.git');
+  f.gitIn(f.dir, 'init', '-q', '--bare', '-b', 'main', second);
+  f.g('remote', 'set-url', '--add', '--push', 'origin', origin);
+  f.g('remote', 'set-url', '--add', '--push', 'origin', second);
+  const hookLog = path.join(f.dir, 'pre-push-log');
+  const hook = path.join(f.repo, '.git', 'hooks', 'pre-push');
+  writeFileSync(hook, `#!/bin/sh\necho "args $1 $2" >> '${hookLog}'\ncat >> '${hookLog}'\n[ ! -e '${path.join(f.dir, 'block')}' ]\n`);
+  chmodSync(hook, 0o755);
+  const [created] = [await f.start(811)];
+  assertCreated(f, [created]);
+  const { WORKTREE_PATH: wt, BRANCH: branch } = created.keys;
+  assert.equal((await f.commitIn(wt, 'work-811.txt')).code, 0);
+  const head = f.gitIn(wt, 'rev-parse', 'HEAD');
+
+  const pushed = await f.node(START, ['branch-push'], { cwd: wt });
+  assert.equal(pushed.json?.pushed, true, detail(pushed));
+  for (const remote of [origin, second]) assert.equal(f.gitIn(remote, 'rev-parse', branch), head, `${remote} 에도 push 된다`);
+  const line = `refs/heads/${branch} ${head} refs/heads/${branch} ${'0'.repeat(40)}`;
+  assert.deepEqual(readFileSync(hookLog, 'utf8').trim().split('\n'), [`args origin ${origin}`, line, `args origin ${second}`, line]);
+  assert.equal(f.g('rev-parse', `refs/remotes/origin/${branch}`), head);
+
+  writeFileSync(path.join(f.dir, 'block'), '');
+  assert.equal((await f.commitIn(wt, 'work-811-b.txt')).code, 0);
+  const blocked = await f.node(START, ['branch-push'], { cwd: wt });
+  assert.equal(blocked.json?.pushed, false, detail(blocked));
+  assert.match(blocked.json?.error ?? '', /pre-push 훅이 push 를 막았다/);
+  for (const remote of [origin, second]) assert.equal(f.gitIn(remote, 'rev-parse', branch), head, '훅이 막으면 어느 원격에도 push 하지 않는다');
+  assertSettled(f);
+});
+
+test('#320 push 와 추적 ref 갱신 사이에 lock 밖 쓰기가 추적 ref 를 옮기면 덮지 않고 trackingError 로 알린다', async (t) => {
+  const f = fixture(t, { issues: [] });
+  f.g('branch', 'side');
+  f.gitIn(f.repo, 'commit', '-q', '--allow-empty', '-m', 'moved by someone else');
+  const moved = f.g('rev-parse', 'HEAD');
+  f.g('reset', '-q', '--hard', 'HEAD~1');
+  mkdirSync(path.join(f.repo, '.issue', '812', 'evidence', 'after'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue', '812', 'evidence', 'after', 'result.txt'), 'evidence 812\n');
+
+  const r = await f.node(START, ['evidence-mirror', '812', '--push'], {
+    fault: 'move-tracking-after-push', extra: { SAMSARA_MOVE_REF: 'refs/remotes/origin/main', SAMSARA_MOVE_TO: moved },
+  });
+  assert.equal(r.json?.pushed, true, detail(r));
+  assert.equal(r.json?.mirrorRef, 'main', r.out);
+  assert.match(r.json?.trackingError ?? '', /refs\/remotes\/origin\/main 가 push 전 값\([0-9a-f]{40}\)에서 바뀌어 덮지 않았다/);
+  assert.equal(f.g('rev-parse', 'refs/remotes/origin/main'), moved, 'lock 밖에서 옮긴 값을 덮지 않는다');
+  assert.notEqual(f.gitIn(path.join(f.dir, 'origin.git'), 'rev-parse', 'main'), moved, 'push 자체는 원격에 반영됐다');
   assertSettled(f);
 });

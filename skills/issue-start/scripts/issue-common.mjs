@@ -1143,10 +1143,11 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
     if (!commitEvidence()) result.noChange = true;
 
     if (push) {
-      const p = pushTracked(tmp, 'origin', [`HEAD:${base}`], { [`refs/heads/${base}`]: git(['rev-parse', 'HEAD'], { cwd: tmp }).out });
+      const p = pushTracked(tmp, 'origin', { ref: `refs/heads/${base}`, src: 'HEAD' });
       if (p.code === 0) {
         result.mirrorRef = base;
         result.pushed = true;
+        if (p.trackingError) result.trackingError = p.trackingError;
       } else {
         const evidenceBranch = issue ? `evidence/issue-${issue}` : `evidence/${key}`;
         const expected = remoteBranchHead(tmp, evidenceBranch);
@@ -1168,6 +1169,7 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
         result.pushed = true;
         result.fallback = true;
         result.baseRejectReason = p.err;
+        if (p2.trackingError) result.trackingError = p2.trackingError;
       }
       cleanup();
     } else {
