@@ -171,40 +171,69 @@ test('--continue 는 git add 한 파일에 공통 조상·구분·끝 마커가 
   }
 });
 
-test('--continue 는 양쪽 원본에 원래 있던 마커 모양 줄을 남은 충돌로 보지 않는다', () => {
+/** guide.md 를 base·branch·main 내용으로 만들고 a.txt 만 충돌시킨 뒤 a.txt 를 해소해 둔다. */
+function docWorld(base, branch, main) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-doc-markers-'));
+  const origin = path.join(tmp, 'origin.git');
+  const root = path.join(tmp, 'repo');
+  const wt = path.join(tmp, 'repo-issue-4');
+  sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
+  sh(tmp, 'git', 'clone', '-q', origin, root);
+  sh(root, 'git', 'checkout', '-q', '-b', 'main');
+  write(root, 'guide.md', base);
+  write(root, 'a.txt', 'base\n');
+  commitAll(root, 'base');
+  sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
+  sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
+  sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/4-x', wt);
+  write(wt, 'guide.md', branch);
+  write(wt, 'a.txt', 'branch\n');
+  commitAll(wt, 'branch');
+  write(root, 'guide.md', main);
+  write(root, 'a.txt', 'main\n');
+  commitAll(root, 'main');
+  sh(root, 'git', 'push', '-q', 'origin', 'main');
+  const started = resolve(root, '--worktree', wt);
+  assert.deepEqual(started.json.conflicts.map((c) => c.path), ['a.txt'], 'guide.md 는 충돌 없이 합쳐진다');
+  write(wt, 'a.txt', 'both\n');
+  sh(wt, 'git', 'add', 'a.txt');
+  return { root, wt, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+}
+
+const EXAMPLE = '예시:\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main\n';
+
+test('--continue 는 양쪽 원본에 원래 있던 마커 모양 줄을 남은 충돌로 보지 않는다', () => {
+  const { root, wt, cleanup } = docWorld(`top\n${EXAMPLE}bottom\n`, `top\n${EXAMPLE}bottom by branch\n`, `top by main\n${EXAMPLE}bottom\n`);
   try {
-    const origin = path.join(tmp, 'origin.git');
-    const root = path.join(tmp, 'repo');
-    const wt = path.join(tmp, 'repo-issue-4');
-    const doc = (top, bottom) => `${top}\n예시:\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main\n${bottom}\n`;
-    sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
-    sh(tmp, 'git', 'clone', '-q', origin, root);
-    sh(root, 'git', 'checkout', '-q', '-b', 'main');
-    write(root, 'guide.md', doc('top', 'bottom'));
-    write(root, 'a.txt', 'base\n');
-    commitAll(root, 'base');
-    sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
-    sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
-    sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/4-x', wt);
-    write(wt, 'guide.md', doc('top', 'bottom by branch'));
-    write(wt, 'a.txt', 'branch\n');
-    commitAll(wt, 'branch');
-    write(root, 'guide.md', doc('top by main', 'bottom'));
-    write(root, 'a.txt', 'main\n');
-    commitAll(root, 'main');
-    sh(root, 'git', 'push', '-q', 'origin', 'main');
-
-    assert.deepEqual(resolve(root, '--worktree', wt).json.conflicts.map((c) => c.path), ['a.txt']);
-    assert.equal(readFileSync(path.join(wt, 'guide.md'), 'utf8'), doc('top by main', 'bottom by branch'), '문서는 충돌 없이 합쳐졌다');
-    write(wt, 'a.txt', 'both\n');
-    sh(wt, 'git', 'add', 'a.txt');
-
     const { code, json } = resolve(root, '--worktree', wt, '--continue');
     assert.equal(code, 0, JSON.stringify(json));
     assert.equal(json.committed, true);
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    cleanup();
+  }
+});
+
+test('--continue 는 양쪽이 서로 다른 곳에 새로 넣은 마커 모양 예시도 남은 충돌로 보지 않는다', () => {
+  const pad = Array.from({ length: 8 }, (_, i) => `line ${i}`).join('\n');
+  const { root, wt, cleanup } = docWorld(`top\n${pad}\nbottom\n`, `top\n${EXAMPLE}${pad}\nbottom\n`, `top\n${pad}\n${EXAMPLE}bottom\n`);
+  try {
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 git 이 충돌 없이 합친 1MB 초과 파일 때문에 막히지 않는다', () => {
+  const big = (head, tail) => `${head}\n${'x'.repeat(80).concat('\n').repeat(14000)}${tail}\n`;
+  const { root, wt, cleanup } = docWorld(big('top', 'bottom'), big('top', 'bottom by branch'), big('top by main', 'bottom'));
+  try {
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 0, JSON.stringify(json));
+    assert.equal(json.committed, true);
+  } finally {
+    cleanup();
   }
 });
 

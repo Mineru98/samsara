@@ -514,6 +514,7 @@ function scanMarkers(wt, entries) {
 /**
  * 진행 중인 merge 에서 양쪽이 모두 바꾼 경로 중 git add 로 unmerged 에서 빠진 것.
  * add 한 뒤에도 해소 결과에 마커가 남았는지 다시 보게 한다. 해소하며 지운 경로는 검사할 내용이 없다.
+ * 1MB 초과 파일은 git 이 충돌로 남긴 경로만 사람이 직접 본다(unmerged 쪽 검사). 여기서는 막지 않는다.
  */
 function stagedBothChanged(wt, unmerged) {
   if (git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code !== 0) return [];
@@ -521,14 +522,19 @@ function stagedBothChanged(wt, unmerged) {
   const theirs = changed('HEAD...MERGE_HEAD');
   const skip = new Set(unmerged.map((e) => e.path));
   return [...changed('MERGE_HEAD...HEAD')]
-    .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
+    .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile()
+      && statSync(path.join(wt, p)).size <= MAX_SCAN)
     .map((p) => ({ path: p, kind: 'content' }));
 }
 
-/** 양쪽 원본에 원래 있던 마커 모양 줄 수(문서 예시 등). 해소 결과가 이보다 많아야 남은 마커다. */
+/**
+ * 양쪽 원본이 가진 마커 모양 줄 수(문서 예시 등). 공통 조상에 있던 줄은 한 번만 센다.
+ * 해소 결과가 이보다 많아야 남은 마커다.
+ */
 function originalMarkers(wt, file) {
-  const count = (rev) => git(['show', `${rev}:${file}`], { cwd: wt }).out.split('\n').filter((l) => MARKER_LINE.test(l)).length;
-  return Math.max(count('HEAD'), count('MERGE_HEAD'));
+  const count = (rev) => (rev ? git(['show', `${rev}:${file}`], { cwd: wt }).out.split('\n').filter((l) => MARKER_LINE.test(l)).length : 0);
+  const base = git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out;
+  return count('HEAD') + count('MERGE_HEAD') - count(base);
 }
 
 /** 들어오는 쪽에서 이 파일을 건드린 커밋. resolver 가 반대편 의도를 요약이 아니라 커밋으로 읽게 한다. */
@@ -1044,11 +1050,10 @@ function cmdClose(args) {
     // 읽지 못한 기록이 통합 검증 실패였을 수 있다. 모르는 기록을 통과로 보지 않는다.
     const unreadable = listOperations(root).filter((x) => x.error).map((x) => x.file);
     if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
-    // 이슈 lock 을 쥔 지금 끝나지 않은 직전 close 기록은 도중에 죽은 실행이다. scheduler 가 그 기록을
-    // INTERRUPTED 로 닫았어도 같다. 그 실행이 코멘트를 이미 달았을 수 있다.
+    // 직전 close 가 끝나지 못했으면(도중에 죽음, scheduler 가 INTERRUPTED 로 닫음, 코멘트 뒤 close 실패)
+    // 그 실행이 코멘트를 이미 달았을 수 있다. 통합 검증 실패 기록은 코멘트를 달지 않는다.
     const last = listOperations(root).filter((x) => x.record?.idempotencyKey === `issue-close:${issue}`).at(-1)?.record;
-    interrupted = ['requested', 'prepared', 'running', 'interrupted'].includes(last?.status)
-      || (last?.status === 'failed' && last.errorCode === 'INTERRUPTED');
+    interrupted = Boolean(last) && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED';
     return null;
   }, () => {
     if (integration === 'failed') {

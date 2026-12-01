@@ -41,7 +41,7 @@ switch (argv.slice(0, 2).join(' ')) {
   case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: (s.comments || []).map((body) => ({ body })) }); break;
   case 'issue edit': if (s.crashOn === 'issue edit') process.kill(process.ppid, 'SIGKILL'); break;
   case 'issue comment': s.comments = [...(s.comments || []), fs.readFileSync(argv[argv.indexOf('--body-file') + 1], 'utf8')]; save(); break;
-  case 'issue close': s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
+  case 'issue close': if (s.closeFails) { process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
 }
 `;
 
@@ -776,6 +776,26 @@ test('코멘트 전에 죽은 close 를 scheduler 가 INTERRUPTED 로 닫고 이
     const third = w.cli('close', '--issue', '7', '--comment-file', comment);
     assert.equal(third.json.alreadyClosed, true);
     assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n\n- 항목\n']);
+  } finally {
+    w.done();
+  }
+});
+
+test('코멘트 뒤 이슈 close 가 실패하면 재실행은 코멘트를 다시 달지 않고 닫기만 한다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    w.setState({ closeFails: true });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, 1);
+    w.setState({ closeFails: false });
+
+    const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.code, 0, again.stdout + again.stderr);
+    assert.equal(again.json.closeObserved, true);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n']);
   } finally {
     w.done();
   }
