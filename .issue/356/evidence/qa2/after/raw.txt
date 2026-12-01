@@ -1,0 +1,423 @@
+# ref 7fe6d20 (7fe6d202cc2f72cbd76aeef6aea25835330fb2a0)
+
+$ node scripts/platform-table.mjs --help
+  out| 사용법: node scripts/platform-table.mjs [--check]
+  out|   (옵션 없음)  HEAD 에서 전체 *.test.mjs 와 verify-distribution 을 돌려 README 저장소 검사 행을 다시 쓴다
+  out|   --check      테스트를 돌리지 않고 행의 파일 수·코드 트리가 HEAD 와 같은지만 본다
+  out|   -h, --help   이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/platform-table.mjs -h
+  out| 사용법: node scripts/platform-table.mjs [--check]
+  out|   (옵션 없음)  HEAD 에서 전체 *.test.mjs 와 verify-distribution 을 돌려 README 저장소 검사 행을 다시 쓴다
+  out|   --check      테스트를 돌리지 않고 행의 파일 수·코드 트리가 HEAD 와 같은지만 본다
+  out|   -h, --help   이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/platform-table.mjs --bogus-opt
+  err| ✗ 알 수 없는 옵션: --bogus-opt
+  err| 사용법: node scripts/platform-table.mjs [--check]
+  err|   (옵션 없음)  HEAD 에서 전체 *.test.mjs 와 verify-distribution 을 돌려 README 저장소 검사 행을 다시 쓴다
+  err|   --check      테스트를 돌리지 않고 행의 파일 수·코드 트리가 HEAD 와 같은지만 본다
+  err|   -h, --help   이 사용법을 보인다
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/verify-distribution.mjs --help
+  out| 사용법: node scripts/verify-distribution.mjs [--plugin <dir>] [--skip-tests] [--json]
+  out|   (옵션 없음)      커밋된 HEAD 트리로 플러그인 캐시 사본을 만들어 검사한다
+  out|   --plugin <dir>   설치된 플러그인 폴더를 그대로 검사한다
+  out|   --skip-tests     보안 테스트 묶음을 돌리지 않는다. 그 항목은 not-run 으로 남는다
+  out|   --json           결과를 JSON 으로 낸다
+  out|   -h, --help       이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/verify-distribution.mjs -h
+  out| 사용법: node scripts/verify-distribution.mjs [--plugin <dir>] [--skip-tests] [--json]
+  out|   (옵션 없음)      커밋된 HEAD 트리로 플러그인 캐시 사본을 만들어 검사한다
+  out|   --plugin <dir>   설치된 플러그인 폴더를 그대로 검사한다
+  out|   --skip-tests     보안 테스트 묶음을 돌리지 않는다. 그 항목은 not-run 으로 남는다
+  out|   --json           결과를 JSON 으로 낸다
+  out|   -h, --help       이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/verify-distribution.mjs --bogus-opt
+  err| ✗ 알 수 없는 옵션: --bogus-opt
+  err| 사용법: node scripts/verify-distribution.mjs [--plugin <dir>] [--skip-tests] [--json]
+  err|   (옵션 없음)      커밋된 HEAD 트리로 플러그인 캐시 사본을 만들어 검사한다
+  err|   --plugin <dir>   설치된 플러그인 폴더를 그대로 검사한다
+  err|   --skip-tests     보안 테스트 묶음을 돌리지 않는다. 그 항목은 not-run 으로 남는다
+  err|   --json           결과를 JSON 으로 낸다
+  err|   -h, --help       이 사용법을 보인다
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/build-shared-modules.mjs --help
+  out| 사용법: node scripts/build-shared-modules.mjs [--check] [--root <plugin-root>]
+  out|   (옵션 없음)           tools/shared/ 원본으로 스킬별 사본을 모두 다시 쓴다
+  out|   --check               쓰지 않고 비교만 한다. 어긋나면 exit 1
+  out|   --root <plugin-root>  이 플러그인 루트를 대상으로 한다
+  out|   -h, --help            이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/build-shared-modules.mjs -h
+  out| 사용법: node scripts/build-shared-modules.mjs [--check] [--root <plugin-root>]
+  out|   (옵션 없음)           tools/shared/ 원본으로 스킬별 사본을 모두 다시 쓴다
+  out|   --check               쓰지 않고 비교만 한다. 어긋나면 exit 1
+  out|   --root <plugin-root>  이 플러그인 루트를 대상으로 한다
+  out|   -h, --help            이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/build-shared-modules.mjs --bogus-opt
+  err| ✗ 알 수 없는 옵션: --bogus-opt
+  err| 사용법: node scripts/build-shared-modules.mjs [--check] [--root <plugin-root>]
+  err|   (옵션 없음)           tools/shared/ 원본으로 스킬별 사본을 모두 다시 쓴다
+  err|   --check               쓰지 않고 비교만 한다. 어긋나면 exit 1
+  err|   --root <plugin-root>  이 플러그인 루트를 대상으로 한다
+  err|   -h, --help            이 사용법을 보인다
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/build-phase-capability-bundle.mjs --help
+  out| 사용법: node scripts/build-phase-capability-bundle.mjs [--check] [--root <plugin-root>]
+  out|   (옵션 없음)           세 스킬의 phase capability bundle 사본을 다시 쓴다
+  out|   --check               쓰지 않고 비교만 한다. 어긋나면 exit 1
+  out|   --root <plugin-root>  이 플러그인 루트를 대상으로 한다
+  out|   -h, --help            이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/build-phase-capability-bundle.mjs -h
+  out| 사용법: node scripts/build-phase-capability-bundle.mjs [--check] [--root <plugin-root>]
+  out|   (옵션 없음)           세 스킬의 phase capability bundle 사본을 다시 쓴다
+  out|   --check               쓰지 않고 비교만 한다. 어긋나면 exit 1
+  out|   --root <plugin-root>  이 플러그인 루트를 대상으로 한다
+  out|   -h, --help            이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/build-phase-capability-bundle.mjs --bogus-opt
+  err| ✗ 알 수 없는 옵션: --bogus-opt
+  err| 사용법: node scripts/build-phase-capability-bundle.mjs [--check] [--root <plugin-root>]
+  err|   (옵션 없음)           세 스킬의 phase capability bundle 사본을 다시 쓴다
+  err|   --check               쓰지 않고 비교만 한다. 어긋나면 exit 1
+  err|   --root <plugin-root>  이 플러그인 루트를 대상으로 한다
+  err|   -h, --help            이 사용법을 보인다
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/benchmark-worktree.mjs --help
+  out| 사용법: node scripts/benchmark-worktree.mjs [--wt <path>] [--samples n] [--width n] [--files n] [--file-kb n]
+  out|          [--deps-files n] [--deps-kb n] [--out file.json] [--report file.md]
+  out|   --wt <path>        Worktrunk 실행 파일. 없으면 SAMSARA_TEST_WT, PATH 의 wt 순서로 찾는다
+  out|   --samples n        반복 횟수 (기본 10. 10 미만이면 판정하지 않는다)
+  out|   --width n          동시에 도는 에이전트 수 (기본 10)
+  out|   --files n          합성 저장소의 추적 파일 수 (기본 2000)
+  out|   --file-kb n        파일 크기 KB (기본 4)
+  out|   --deps-files n     pre-start 가 설치하는 의존성 파일 수 (기본 400)
+  out|   --deps-kb n        의존성 파일 크기 KB (기본 32)
+  out|   --out file.json    결과 JSON 을 쓸 파일
+  out|   --report file.md   보고서를 쓸 파일
+  out|   -h, --help         이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/benchmark-worktree.mjs -h
+  out| 사용법: node scripts/benchmark-worktree.mjs [--wt <path>] [--samples n] [--width n] [--files n] [--file-kb n]
+  out|          [--deps-files n] [--deps-kb n] [--out file.json] [--report file.md]
+  out|   --wt <path>        Worktrunk 실행 파일. 없으면 SAMSARA_TEST_WT, PATH 의 wt 순서로 찾는다
+  out|   --samples n        반복 횟수 (기본 10. 10 미만이면 판정하지 않는다)
+  out|   --width n          동시에 도는 에이전트 수 (기본 10)
+  out|   --files n          합성 저장소의 추적 파일 수 (기본 2000)
+  out|   --file-kb n        파일 크기 KB (기본 4)
+  out|   --deps-files n     pre-start 가 설치하는 의존성 파일 수 (기본 400)
+  out|   --deps-kb n        의존성 파일 크기 KB (기본 32)
+  out|   --out file.json    결과 JSON 을 쓸 파일
+  out|   --report file.md   보고서를 쓸 파일
+  out|   -h, --help         이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/benchmark-worktree.mjs --bogus-opt
+  err| ✗ 알 수 없는 옵션: --bogus-opt
+  err| 사용법: node scripts/benchmark-worktree.mjs [--wt <path>] [--samples n] [--width n] [--files n] [--file-kb n]
+  err|          [--deps-files n] [--deps-kb n] [--out file.json] [--report file.md]
+  err|   --wt <path>        Worktrunk 실행 파일. 없으면 SAMSARA_TEST_WT, PATH 의 wt 순서로 찾는다
+  err|   --samples n        반복 횟수 (기본 10. 10 미만이면 판정하지 않는다)
+  err|   --width n          동시에 도는 에이전트 수 (기본 10)
+  err|   --files n          합성 저장소의 추적 파일 수 (기본 2000)
+  err|   --file-kb n        파일 크기 KB (기본 4)
+  err|   --deps-files n     pre-start 가 설치하는 의존성 파일 수 (기본 400)
+  err|   --deps-kb n        의존성 파일 크기 KB (기본 32)
+  err|   --out file.json    결과 JSON 을 쓸 파일
+  err|   --report file.md   보고서를 쓸 파일
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/probe-worktrunk.mjs --help
+  out| 사용법: node scripts/probe-worktrunk.mjs --wt <wt 실행 파일> [--out <file.json>]
+  out|   --wt <path>         실측할 Worktrunk 실행 파일
+  out|   --out <file.json>   결과 JSON 을 쓸 파일 (없으면 stdout 으로 낸다)
+  out|   -h, --help          이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/probe-worktrunk.mjs -h
+  out| 사용법: node scripts/probe-worktrunk.mjs --wt <wt 실행 파일> [--out <file.json>]
+  out|   --wt <path>         실측할 Worktrunk 실행 파일
+  out|   --out <file.json>   결과 JSON 을 쓸 파일 (없으면 stdout 으로 낸다)
+  out|   -h, --help          이 사용법을 보인다
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/probe-worktrunk.mjs --bogus-opt
+  err| ✗ 알 수 없는 옵션: --bogus-opt
+  err| 사용법: node scripts/probe-worktrunk.mjs --wt <wt 실행 파일> [--out <file.json>]
+  err|   --wt <path>         실측할 Worktrunk 실행 파일
+  err|   --out <file.json>   결과 JSON 을 쓸 파일 (없으면 stdout 으로 낸다)
+  err|   -h, --help          이 사용법을 보인다
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ (cwd outside) node scripts/platform-table.mjs --check
+  err| ✗ git 저장소 안에서 실행해야 한다: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/outside
+  exit=1 children=1 tmp-leftovers=0 touched=0
+
+$ node scripts/probe-worktrunk.mjs --wt /nonexistent/wt
+  err| ✗ wt 실행 파일이 없다: /nonexistent/wt
+  exit=1 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/platform-table.mjs --check
+  out| ✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `ed3bb42`(main `2229fa8` 에 이 브랜치를 얹은 커밋), 코드 트리 `123bacf75676`. 전체 `*.test.mjs` 61개 파일 1073건 중 1061 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+  exit=0 children=3 tmp-leftovers=0 touched=0
+
+$ node scripts/build-shared-modules.mjs --check
+  out| shared modules: 19 sources, 71 copies match
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node scripts/build-phase-capability-bundle.mjs --check
+  out| closure: 99/99 match
+  out| capability bundle: 3 copies match
+  exit=0 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs plan-dir 5 abc
+  err| ✗ plan-dir 는 1 이상의 이슈 번호만 받는다: abc
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=1 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs plan-dir 0
+  err| ✗ plan-dir 는 1 이상의 이슈 번호만 받는다: 0
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=1 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs close --integration
+  err| ✗ close 옵션에 값이 필요하다: --integration
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs ci --set
+  err| ✗ ci 옵션에 값이 필요하다: --set
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs merge --pr abc
+  err| ✗ PR 번호가 아니다: abc
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs unblocked abc
+  err| ✗ 이슈 번호가 아니다: abc
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs close
+  err| ✗ close 에 --issue <번호> 가 필요하다
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs merge
+  err| ✗ merge 에 --pr <번호> 가 필요하다
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs preflight
+  err| ✗ preflight 에 --branch <브랜치> 가 필요하다
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=1 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs deps
+  err| ✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: (없음)
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs resolver
+  err| ✗ resolver 명령이 필요하다 (runner|ladder|run)
+  err| 사용법: node issue-merge.mjs resolver runner [--set codex|claude]
+  err|        node issue-merge.mjs resolver ladder [--runner codex|claude]
+  err|        node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs resolver run
+  err| ✗ resolver run 에 --worktree 가 필요하다
+  err| 사용법: node issue-merge.mjs resolver runner [--set codex|claude]
+  err|        node issue-merge.mjs resolver ladder [--runner codex|claude]
+  err|        node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-end/scripts/issue-end.mjs pure-tree --issue ../../x
+  err| ✗ INVALID_REQUEST: --issue 는 이슈 번호여야 한다: ../../x
+  err| 사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+  err|        node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+  err|   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  err|   --base <branch>    기준 브랜치 고정
+  err|   --push             mirror 에서 push 까지 수행
+  err|   --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  err|   --ref <ref>        pure-tree 기준 ref
+  err|   --remove           pure-tree 정리
+  err|   --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/0.json
+  err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 지원하지 않는 contractId 다: bogus
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/1.json
+  err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 모르는 issue-merge phaseId 다: issue-merge.bogus
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/2.json
+  err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: 모르는 data 속성이다: bogusField
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/3.json
+  err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: checkpoint.attempt 는 1 이상의 정수여야 한다
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-start/scripts/issue-start.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/4.json
+  err| ✗ UNKNOWN_PROPERTY: request 의 키는 정확히 apiVersion, checkpoint, contractId, effectResult, input, phaseId, state 여야 한다
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-end/scripts/issue-end.mjs phase --request /tmp/claude-1000/-home-mineru-Documents-Github-samsara/fa3e8c90-6e0c-47ae-92fc-685b3ee31624/scratchpad/sbx/repro-356-qa2-B9Ugt7/phase-9Z4RcN/5.json
+  err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: request 의 키는 정확히 apiVersion, checkpoint, contractId, input, phaseId 여야 한다
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs inventory --bogus
+  err| ✗ inventory 가 받지 않는 옵션이다: --bogus (받는 옵션: --base)
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  exit=2 children=0 tmp-leftovers=0 touched=0
+
+$ node skills/issue-start/scripts/issue-start.mjs status abc open
+  err| ✗ 상태 전환 실패: 이슈 번호가 아니다: abc
+  err| 사용법:
+  err|   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  err|   node issue-start.mjs worktree <issue-number> [options]
+  err|   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  err|   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  err|   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  err|   node issue-start.mjs migrate [--dry-run]
+  err|   node issue-start.mjs branch-push
+  err|   node issue-start.mjs sync-base [--base <branch>]
+  err|   node issue-start.mjs base [--set <branch>] [--default <branch>]
+  err|   node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  exit=2 children=4 tmp-leftovers=0 touched=0
+
+# 합니다체 사용자 문구 (issue-start·issue-merge 스킬 고유 스크립트, tools/shared 의 capture·issue-ontology·issue-tracker·issue-common, 테스트·주석 제외)
+  합계 0

@@ -1,0 +1,49 @@
+# ref 7fe6d20 (7fe6d202cc2f72cbd76aeef6aea25835330fb2a0)
+PASS  V07① platform-table --help → stdout 사용법·exit 0·무작업
+PASS  V07① platform-table -h → stdout 사용법·exit 0·무작업
+PASS  V07② platform-table --bogus-opt → stderr 사용법·exit 2·무작업
+PASS  V07① verify-distribution --help → stdout 사용법·exit 0·무작업
+PASS  V07① verify-distribution -h → stdout 사용법·exit 0·무작업
+PASS  V07② verify-distribution --bogus-opt → stderr 사용법·exit 2·무작업
+PASS  V07① build-shared-modules --help → stdout 사용법·exit 0·무작업
+PASS  V07① build-shared-modules -h → stdout 사용법·exit 0·무작업
+PASS  V07② build-shared-modules --bogus-opt → stderr 사용법·exit 2·무작업
+PASS  V07① build-phase-capability-bundle --help → stdout 사용법·exit 0·무작업
+PASS  V07① build-phase-capability-bundle -h → stdout 사용법·exit 0·무작업
+PASS  V07② build-phase-capability-bundle --bogus-opt → stderr 사용법·exit 2·무작업
+PASS  V07① benchmark-worktree --help → stdout 사용법·exit 0·무작업
+PASS  V07① benchmark-worktree -h → stdout 사용법·exit 0·무작업
+PASS  V07② benchmark-worktree --bogus-opt → stderr 사용법·exit 2·무작업
+PASS  V07① probe-worktrunk --help → stdout 사용법·exit 0·무작업
+PASS  V07① probe-worktrunk -h → stdout 사용법·exit 0·무작업
+PASS  V07② probe-worktrunk --bogus-opt → stderr 사용법·exit 2·무작업
+PASS  V07③ 저장소 밖 cwd 의 platform-table --check → 스택 없는 한 줄 오류
+PASS  V07③ probe-worktrunk --wt /nonexistent/wt → 스택 없는 한 줄 오류
+PASS  V07④ platform-table --check 정상 실행
+PASS  V07④ build-shared-modules --check 정상 실행
+PASS  V07④ build-phase-capability-bundle --check 정상 실행
+PASS  V06① issue-merge plan-dir 5 abc → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge plan-dir 0 → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge close --integration → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge ci --set → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge merge --pr abc → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge unblocked abc → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge close → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge merge → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge preflight → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge deps → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge resolver → stderr 원인·사용법·exit 2
+PASS  V06① issue-merge resolver run → stderr 원인·사용법·exit 2
+PASS  V06① issue-end pure-tree --issue ../../x → stderr 원인·사용법·exit 2
+PASS  V06② issue-merge phase 잘못된 contractId → 원인 한국어
+PASS  V06② issue-merge phase 모르는 phaseId → 원인 한국어
+PASS  V06② issue-merge phase 모르는 data 필드 → 원인 한국어
+PASS  V06② issue-merge phase checkpoint.attempt 0 → 원인 한국어
+PASS  V06② issue-start phase 잘못된 contractId → 원인 한국어
+PASS  V06② issue-end phase 빠진 키 → 원인 한국어
+PASS  V06③ issue-merge inventory --bogus → exit 2·허용 옵션 안내
+PASS  V06④ issue-start status abc open → 받은 값 abc 표시
+PASS  V06⑤ issue-start·issue-merge·capture 사용자 문구 합니다체 0
+PASS  V06⑥ 19-error-code-map CLI 출력 규칙에 herdr-orch·watchdog.sh --help 예외(exit 2·stderr)
+
+pass 46 · fail 0
