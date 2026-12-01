@@ -1,0 +1,10 @@
+# 5d9022e · node v24.22.1 · 파일 51개 · 2026-12-01 02:55:41 UTC
+# tests 825
+# suites 18
+# pass 814
+# fail 0
+# cancelled 0
+# skipped 11
+# todo 0
+# duration_ms 31740.243995
+exit=0

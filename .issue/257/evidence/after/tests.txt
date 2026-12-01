@@ -1,0 +1,10 @@
+# b4f5c14 · node v24.22.1 · 파일 53개 · 2026-12-01 03:24:21 UTC
+# tests 843
+# suites 18
+# pass 832
+# fail 0
+# cancelled 0
+# skipped 11
+# todo 0
+# duration_ms 42373.360608
+exit=0
