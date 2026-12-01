@@ -1,0 +1,20 @@
+// Jira curlJson · Confluence publishDocumentation · GitHub 미디어(release 조회 + 파일 다운로드)를 차례로 부른다.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+const [repo, work] = process.argv.slice(2);
+const S = `${repo}/skills/issue-start/scripts`;
+const { curlJson } = await import(`${S}/issue-tracker.mjs`);
+const { publishDocumentation } = await import(`${S}/issue-docs.mjs`);
+const { downloadImageReference } = await import(`${S}/issue-media.mjs`);
+const auth = Buffer.from('me@example.com:' + process.env.JIRA_API_TOKEN).toString('base64');
+console.log('jira', JSON.stringify(curlJson({ url: 'https://jira.invalid/rest/api/3/myself', auth })).slice(0, 80));
+const root = path.join(work, 'docrepo'); const ev = path.join(root, '.issue', '7', 'evidence');
+mkdirSync(ev, { recursive: true });
+writeFileSync(path.join(root, '.issue', '7', 'issue.json'), JSON.stringify({ number: 7, title: 't' }));
+writeFileSync(path.join(ev, 'comment.md'), '# r\n');
+writeFileSync(path.join(ev, 'a.webp'), Buffer.from('RIFF\0\0\0\0WEBPVP8 '));
+const settings = { docs: { type: 'confluence', confluence: { baseUrl: 'https://c.invalid/wiki', spaceKey: 'S', parentPageId: '1', email: 'me@example.com' } } };
+console.log('confluence', JSON.stringify(publishDocumentation({ root, key: '7', reportFile: path.join(ev, 'comment.md'), settings })).slice(0, 120));
+const media = { scheme: 'Bearer', token: process.env.MEDIA_TOKEN, trustedHosts: ['github.com', 'api.github.com'] };
+const dl = path.join(work, 'dl'); mkdirSync(dl, { recursive: true });
+console.log('media', JSON.stringify(downloadImageReference('https://github.com/o/r/releases/download/v1/a.png', dl, 1, media)).slice(0, 120));

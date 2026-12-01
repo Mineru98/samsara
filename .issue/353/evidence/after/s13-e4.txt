@@ -1,0 +1,12 @@
+E4 pr view=empty merge                         {"code":1,"err":"ERROR: PR head branch 응답이 JSON이 아닙니다.","mergeCalls":0,"stack":false}
+E4 pr view=empty close                         {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=null merge                          {"code":1,"err":"ERROR: PR head branch가 비어 있어 merge하지 않습니다.","mergeCalls":0,"stack":false}
+E4 pr view=null close                          {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=string merge                        {"code":1,"err":"ERROR: PR head branch가 비어 있어 merge하지 않습니다.","mergeCalls":0,"stack":false}
+E4 pr view=string close                        {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=truncated merge                     {"code":1,"err":"ERROR: PR head branch 응답이 JSON이 아닙니다.","mergeCalls":0,"stack":false}
+E4 pr view=truncated close                     {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=missing-fields merge                {"code":1,"err":"ERROR: PR head branch가 비어 있어 merge하지 않습니다.","mergeCalls":0,"stack":false}
+E4 pr view=missing-fields close                {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
+E4 pr view=array merge                         {"code":1,"err":"ERROR: PR head branch가 비어 있어 merge하지 않습니다.","mergeCalls":0,"stack":false}
+E4 pr view=array close                         {"code":3,"closed":false,"hold":"PR_STATE_UNAVAILABLE","err":"","stack":false}
