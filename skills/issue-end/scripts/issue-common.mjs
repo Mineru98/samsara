@@ -11,7 +11,6 @@
  *
  * 의존성 없음. Node 18+.
  */
-import { spawnSync } from 'node:child_process';
 import {
   mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync, lstatSync,
 } from 'node:fs';
@@ -25,6 +24,7 @@ import {
 import { leasePush, pushTracked, remoteBranchHead } from './issue-history.mjs';
 import { readWorktreeList, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
+import { GH_TIMEOUT_MS, isGhWrite, run } from './issue-exec.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -111,10 +111,7 @@ export const PROJECT_SETTINGS_REL = `${WORKSPACE_DIR}/${PROJECT_SETTINGS_FILE}`;
 
 /* ------------------------------------------------------------- 프로세스 */
 
-export function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
-  return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
-}
+export { GH_TIMEOUT_MS, isGhWrite, run };
 
 export function git(args, opts = {}) {
   return run('git', args, opts);

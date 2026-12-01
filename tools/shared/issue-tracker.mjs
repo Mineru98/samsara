@@ -35,6 +35,7 @@ import {
   resolveSetting, warnRepoOnlyKeys,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
 } from './issue-common.mjs';
+import { curlConfig } from './issue-media.mjs';
 
 const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]*-\d{1,6}$/;
 
@@ -73,6 +74,28 @@ const anyEnabled = (...states) => {
 };
 
 /**
+ * gh auth status 실패를 원인별로 가른다. null | 'NOT_INSTALLED' | 'TIMEOUT' | 'QUERY_FAILED' | 'AUTH_FAILED'
+ * gh 는 연결이 안 돼도 "token is invalid" 라고 말한다. 그래서 인증 없이도 답하는 rate_limit 을
+ * 한 번 더 물어 401·로그인 안내가 확인될 때만 AUTH_FAILED 로 본다. 나머지는 조회 실패다.
+ */
+function ghAuthError(r) {
+  if (r.code === 0) return null;
+  if (r.missing) return 'NOT_INSTALLED';
+  if (r.timedOut || /Timeout trying to log in/i.test(r.err)) return 'TIMEOUT';
+  const probe = run('gh', ['api', 'rate_limit']);
+  if (probe.timedOut) return 'TIMEOUT';
+  if (probe.code === 0 || /HTTP 40[13]|Bad credentials|gh auth login/i.test(`${probe.err}\n${probe.out}`)) return 'AUTH_FAILED';
+  return 'QUERY_FAILED';
+}
+
+const GH_AUTH_HINT = {
+  NOT_INSTALLED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
+  AUTH_FAILED: 'gh-setup 스킬로 설치·로그인을 끝내세요.',
+  TIMEOUT: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+  QUERY_FAILED: '네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.',
+};
+
+/**
  * PR 과 저장소 메타. 트래커가 Jira 여도 코드 호스트는 GitHub 이므로 분기하지 않는다.
  */
 export const gitHost = {
@@ -80,7 +103,7 @@ export const gitHost = {
 
   auth() {
     const r = run('gh', ['auth', 'status']);
-    return { ok: r.code === 0, detail: r.code === 0 ? (r.err || r.out) : null };
+    return { ok: r.code === 0, error: ghAuthError(r), detail: r.code === 0 ? (r.err || r.out) : r.err || null };
   },
 
   /** owner/name + private 여부. gh 실패 시 origin URL 파싱으로 낮춰 잡는다. */
@@ -91,12 +114,22 @@ export const gitHost = {
     return repoSlugFromRemote(root);
   },
 
-  prForBranch(branch, { state = 'all', ...opts } = {}) {
-    const list = ghJson(
-      ['pr', 'list', '--head', branch, '--state', state, '--json', 'number,state,url,isDraft,mergeable'],
-      opts,
-    );
-    return list?.[0] ?? null;
+  /** 브랜치의 PR. { pr: PR | null(없음), error: null | 'TIMEOUT' | 'QUERY_FAILED' }. 조회 실패를 "PR 없음"과 섞지 않는다. */
+  prLookup(branch, { state = 'all', ...opts } = {}) {
+    const r = run('gh', ['pr', 'list', '--head', branch, '--state', state, '--json', 'number,state,url,isDraft,mergeable'], opts);
+    if (r.code !== 0) return { pr: null, error: r.timedOut ? 'TIMEOUT' : 'QUERY_FAILED' };
+    let list;
+    try {
+      list = JSON.parse(r.out);
+    } catch {
+      return { pr: null, error: 'QUERY_FAILED' };
+    }
+    if (!Array.isArray(list) || (list.length && !Number.isInteger(list[0]?.number))) return { pr: null, error: 'QUERY_FAILED' };
+    return { pr: list[0] ?? null, error: null };
+  },
+
+  prForBranch(branch, opts) {
+    return this.prLookup(branch, opts).pr;
   },
 
   /** 'pass' | 'fail' | 'pending' | 'none' | null(조회 실패) */
@@ -129,7 +162,7 @@ export const gitHost = {
     const args = ['pr', 'merge', String(number), `--${method}`];
     if (matchHead) args.push('--match-head-commit', matchHead);
     const r = run('gh', args, runOpts);
-    return { ok: r.code === 0, out: r.out, err: r.err };
+    return { ok: r.code === 0, uncertain: Boolean(r.uncertain), out: r.out, err: r.err };
   },
 
   /**
@@ -227,18 +260,22 @@ function githubTracker(root, cfg) {
   const repoArgs = (base) => (cfg.repo ? [...base, '--repo', cfg.repo] : base);
   const opts = { cwd: root };
 
-  /** gh 이슈 JSON 을 정규화 모양으로. gh 는 이미 이 모양이라 통과시킨다. */
-  const normalize = (it) => (it ? { ...it, key: `#${it.number}` } : null);
+  /** gh 이슈 JSON 을 정규화 모양으로. 번호나 라벨 이름이 없는 응답은 조회 실패(null)로 본다. */
+  const normalize = (it) => (Number.isInteger(it?.number)
+    && (it.labels === undefined || (Array.isArray(it.labels) && it.labels.every((l) => typeof l?.name === 'string')))
+    ? { ...it, key: `#${it.number}` } : null);
 
   return {
     provider: 'github',
 
     auth() {
       const r = run('gh', ['auth', 'status']);
+      const error = ghAuthError(r);
       return {
         ok: r.code === 0,
+        error,
         detail: r.code === 0 ? '로그인 상태' : (r.err || r.out || 'gh 인증 실패'),
-        hint: r.code === 0 ? null : 'gh-setup 스킬로 설치·로그인을 끝내세요.',
+        hint: GH_AUTH_HINT[error] ?? null,
       };
     },
 
@@ -254,7 +291,7 @@ function githubTracker(root, cfg) {
 
     labelList() {
       const j = ghJson(repoArgs(['label', 'list', '--limit', '100', '--json', 'name,description']), opts);
-      return j ?? null;
+      return Array.isArray(j) && j.every((label) => typeof label?.name === 'string') ? j : null;
     },
 
     labelCreate(name, { color, description } = {}) {
@@ -269,7 +306,7 @@ function githubTracker(root, cfg) {
       for (const l of labels) args.push('--label', l);
       if (assignee) args.push('--assignee', assignee);
       const r = run('gh', args, { ...opts, stdio: ['ignore', 'pipe', 'inherit'] });
-      if (r.code !== 0) return { ok: false, err: r.err || r.out };
+      if (r.code !== 0) return { ok: false, uncertain: Boolean(r.uncertain), err: r.err || r.out };
       const url = (r.out.split('\n').find((l) => l.includes('/issues/')) ?? r.out).trim();
       const number = Number(url.match(/\/issues\/(\d+)/)?.[1]);
       return number ? { ok: true, number, url } : { ok: false, err: `이슈 번호 파싱 실패:\n${r.out}` };
@@ -280,7 +317,8 @@ function githubTracker(root, cfg) {
         'number', 'title', 'state', 'body', 'labels', 'assignees',
         'milestone', 'comments', 'url', 'createdAt', 'updatedAt',
       ].join(',');
-      return normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
+      const issue = normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
+      return typeof issue?.state === 'string' ? issue : null;
     },
 
     /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. */
@@ -289,12 +327,16 @@ function githubTracker(root, cfg) {
       if (r.code !== 0) {
         return /Could not resolve to an issue/i.test(r.err) ? { missing: true } : { error: r.err || `gh exit ${r.code}` };
       }
+      let issue;
       try {
-        const issue = JSON.parse(r.out);
-        return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
+        issue = JSON.parse(r.out);
       } catch {
         return { error: 'gh 출력이 JSON 이 아님' };
       }
+      if (!normalize(issue) || typeof issue.state !== 'string' || typeof issue.body !== 'string') {
+        return { error: 'gh 응답에 이슈 번호·상태·본문·라벨이 없음' };
+      }
+      return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
     },
 
     issueList({ state = 'open', limit = 50, search, fields } = {}) {
@@ -302,7 +344,8 @@ function githubTracker(root, cfg) {
       const args = repoArgs(['issue', 'list', '--state', state, '--limit', String(limit), '--json', f]);
       if (search) args.push('--search', search);
       const j = ghJson(args, opts);
-      return j ? j.map(normalize) : null;
+      const list = Array.isArray(j) ? j.map(normalize) : null;
+      return list?.every(Boolean) ? list : null;
     },
 
     issueAddLabels(number, labels) {
@@ -351,6 +394,9 @@ function githubTracker(root, cfg) {
 
 /* --------------------------------------------------------- Jira 트래커 */
 
+/** curl 이 --max-time 에 걸려 끝났는가(exit 28). 쓰기라면 서버 처리 여부가 불확실하다. */
+const curlTimedOut = (r) => r.status === 0 && r.exit === 28;
+
 /**
  * curl 로 동기 HTTP 를 친다.
  *
@@ -358,20 +404,19 @@ function githubTracker(root, cfg) {
  * async 로 물들여야 해서, 이미 전제 조건에 들어 있는 curl 을 그대로 쓴다.
  */
 export function curlJson({ method = 'GET', url, auth, body, timeout = 30 }) {
-  const args = ['-sS', '--max-time', String(timeout), '-X', method, '-w', '\n%{http_code}'];
-  if (auth) args.push('-H', `Authorization: Basic ${auth}`);
-  args.push('-H', 'Accept: application/json');
+  const args = ['-sS', '--max-time', String(timeout), '-X', method, '-w', '\n%{http_code}', '-H', 'Accept: application/json'];
+  const config = [];
+  if (auth) config.push(['header', `Authorization: Basic ${auth}`]);
   if (body !== undefined) {
-    args.push('-H', 'Content-Type: application/json', '--data-binary', '@-');
+    args.push('-H', 'Content-Type: application/json');
+    config.push(['data-binary', JSON.stringify(body)]);
   }
+  if (config.length) args.push('-K', '-');
   args.push(url);
 
-  const res = spawnSync('curl', args, {
-    encoding: 'utf8',
-    input: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const res = spawnSync('curl', args, { encoding: 'utf8', input: config.length ? curlConfig(config) : undefined });
   if (res.status !== 0) {
-    return { ok: false, status: 0, err: (res.stderr || '').trim() || `curl exit ${res.status}` };
+    return { ok: false, status: 0, exit: res.status, err: (res.stderr || '').trim() || `curl exit ${res.status}` };
   }
   const out = (res.stdout || '').trim();
   const nl = out.lastIndexOf('\n');
@@ -530,16 +575,26 @@ function jiraTracker(cfg) {
       if (gaps.length) {
         return {
           ok: false,
+          error: 'CONFIG_MISSING',
           detail: `Jira 설정이 비어 있습니다: ${gaps.join(', ')}`,
           hint: '~/.issue/settings.json 의 provider.jira 를 채우고 토큰을 환경변수로 내보내세요.',
         };
       }
       const r = call('GET', '/myself');
+      if (r.ok) return { ok: true, error: null, detail: `${r.json?.displayName ?? email} 로 인증됨`, hint: null };
+      if ([401, 403].includes(r.status)) {
+        return {
+          ok: false,
+          error: 'AUTH_FAILED',
+          detail: `Jira 인증 실패 (HTTP ${r.status})`,
+          hint: `${base} 와 ${tokenEnv} 토큰이 유효한지 확인하세요. Jira Cloud 는 계정 이메일 + API 토큰 조합입니다.`,
+        };
+      }
       return {
-        ok: r.ok,
-        detail: r.ok ? `${r.json?.displayName ?? email} 로 인증됨` : `Jira 인증 실패 (HTTP ${r.status})`,
-        hint: r.ok ? null
-          : `${base} 와 ${tokenEnv} 토큰이 유효한지 확인하세요. Jira Cloud 는 계정 이메일 + API 토큰 조합입니다.`,
+        ok: false,
+        error: curlTimedOut(r) ? 'TIMEOUT' : 'QUERY_FAILED',
+        detail: r.status === 0 ? `Jira 응답 없음: ${r.err}` : `Jira 조회 실패 (HTTP ${r.status})`,
+        hint: `${base} 에 닿는지 네트워크를 확인한 뒤 다시 실행하세요.`,
       };
     },
 
@@ -581,7 +636,10 @@ function jiraTracker(cfg) {
       };
       if (assignee) fields.assignee = { accountId: assignee };
       const r = call('POST', '/issue', { fields });
-      if (!r.ok) return { ok: false, err: `Jira 이슈 생성 실패 (HTTP ${r.status}): ${r.raw ?? ''}` };
+      if (curlTimedOut(r)) {
+        return { ok: false, uncertain: true, err: `TIMEOUT_UNCERTAIN: Jira 이슈 생성 요청이 응답 없이 끝났습니다. 서버에서 이미 만들어졌을 수 있습니다: ${r.err}` };
+      }
+      if (!r.ok) return { ok: false, err: `Jira 이슈 생성 실패 (HTTP ${r.status}): ${r.raw ?? r.err ?? ''}` };
       return { ok: true, number: numberOf(r.json.key), key: r.json.key, url: browse(r.json.key) };
     },
 

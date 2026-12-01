@@ -1,0 +1,65 @@
+#### D37 저장소 설정의 provider.github 무시 경고 횟수 (명령별 stderr 줄 수)
+issue-start/scripts/issue-start.mjs doctor → 경고 1회
+issue-start/scripts/issue-start.mjs overview 129 → 경고 1회
+issue-merge/scripts/issue-merge.mjs inventory → 경고 1회
+issue-create/scripts/issue-create.mjs mode → 경고 0회
+issue-start/scripts/issue-start.mjs fetch 129 --no-status → 경고 1회
+#### D38 저장소 설정 상위 키 타입 오류
+$ node issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+! SETTINGS_INVALID: $S/fx/r37/repo/.issue/settings.json — worktree.layout: 상위 키 worktree 는 객체여야 한다. 받은 값: "children" — 배치를 다시 정해야 합니다. 이 파일의 값을 고치거나
+✗ 워크트리 배치 방식이 결정되지 않았습니다.
+WORKTREE_LAYOUT_UNSET=1
+WORKTREE_LAYOUT_CHOICES=sibling,children
+  → exit=2
+$ node issue-start/scripts/issue-start.mjs base
+! SETTINGS_INVALID: $S/fx/r37/repo/.issue/settings.json — git.baseBranch: string 이어야 한다. 받은 값: 123 — 원격에서 판별한 브랜치를 쓰고 기록하지 않습니다. 이 값을 고치거나 지�
+BASE=main
+SOURCE=detected
+  → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/r37/repo/.git
+[error] settings: 설정 파일 문제 1개
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+  → exit=0
+#### D36 overview 가 손상된 scheduler 파일을 표시하는가
+$ node issue-start/scripts/issue-start.mjs overview 129 --offline
+의존 그래프 (기준 #129)
+  #129? unknown
+
+#129 (제목 모름)  unknown
+  PR        unknown  CI unknown
+✗ 읽지 못한 scheduler 파일 deadbeefdeadbeef.json (SCHEDULER_CORRUPT) — 이 파일의 항목은 위에 없다
+
+흐름 통계 (Journal·scheduler 이력)
+  Journal 기록 없음
+  merge 대기  항목 0개 · 지금 대기 0개  -
+
+원격 조회: 트래커 건너뜀 · PR 건너뜀 · herdr 확인
+이 결과는 실행 승인의 근거가 아니다. 실행 명령은 실제 상태를 다시 보고 판정한다.
+  → exit=0
+#### D40 journal 디렉터리가 dangling symlink 일 때 worktree 생성
+$ node issue-start/scripts/issue-start.mjs worktree 129 --slug x --no-status
+  브랜치 : fix/129-x (신규, origin/main 기준)
+  워크트리: $S/fx/r37/repo-issue-129
+✗ JOURNAL_UNSAFE_PATH: 디렉터리가 아니거나 symlink 다: $S/fx/r37/repo/.git/samsara/journal — samsara·journal 폴더가 symlink 거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지�
+  → exit=1
+#### D40 journal 파일 하나를 읽을 수 없을 때 operations (코드 중복 표기)
+$ node issue-start/scripts/issue-start.mjs operations
+✗ EACCES: permission denied, open '$S/fx/r37/repo/.git/samsara/journal/20261201T100401331Z-a7585725.json'
+  → exit=1
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+✗ EACCES: permission denied, open '$S/fx/r37/repo/.git/samsara/journal/20261201T100401331Z-a7585725.json'
+  → exit=1
+#### D40 없는 --batch-file
+$ node issue-merge/scripts/issue-merge.mjs approve --operation pr-merge --batch-file /nonexistent-355
+ERROR: --batch-file 을 읽지 못했습니다(ENOENT): /nonexistent-355. MERGE-BATCH 줄을 저장한 파일 경로를 확인하세요.
+  → exit=1
+#### D40 사용자 설정 lock 폴더가 링크 루프일 때 gh-env config set (f3-loop)
+$ node gh-setup/scripts/gh-env.mjs config set worktree.layout sibling
+✗ LOCK_UNSAFE_PATH: global-user-settings ($S/fx/r40-loop/.issue/locks) — lock 폴더가 symlink·링크 루프거나 다른 사용자 소유다. 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다
+  → exit=1

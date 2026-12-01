@@ -1,0 +1,7 @@
+PASS A1 gh 가 PATH 에 없으면 merge 하지 않고 오류 exit=1 mut=[] out=ERROR: PR head branch 조회 실패: gh pr view 가 출력 없이 exit 1 로 끝났습니다. gh 가 설치돼 PATH 에 있는지와 gh auth status 를 확인하세요. 
+PASS A2 인증 오류로 merge 실패 시 merged:false 로 보고 exit=1 mut=["pr merge 42 --squash --match-head-commit 91be6a80ae1b27b64013157c2207f95714968ec5"] out={ "merged": false, "pr": 42, "method": "squash", "cause": "unknown", "reason": "gh: To use GitHub CLI in automation, set the GH_TOKEN environment variable. (HTTP 401: Bad credentials)", "hint": "gh pr
+PASS A3 gh 없이 close → closed:true 로 보고하지 않음 exit=3 mut=[] out={ "held": true, "holdCode": "PR_STATE_UNAVAILABLE", "hint": "PR 상태를 조회하지 못했습니다. 모르는 상태를 통과로 보지 않습니다.", "closed": false, "issue": 7, "approvalId": "issue-merge:pr-merge:6d43b5cf989a4b5cbbb0975ba1f40b40
+PASS A4 gh 미설치 환경에서 gh-env 가 오류 없이 안내하고 토큰 값을 출력하지 않음 exit=1 
+PASS A5 rename 실패 시 임시 파일(.tmp)이 남지 않음 ERR EISDIR leftover=[]
+PASS A6 writeFileAtomic 기본 권한 0600 (umask 0) mode=600
+SUMMARY pass=6 fail=0
