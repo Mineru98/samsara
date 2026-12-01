@@ -1,76 +1,77 @@
 ## 작업 요약
 
-0.3.x 사용자가 문서만 보고 0.4.0 으로 올리고 선택 기능을 켤 수 있게 사용자 문서를 정리했습니다. 새 마이그레이션 가이드(`docs/migration-0.4.0.md`)를 썼습니다. README 에 상태 조회·복구, Worktrunk 선택 사용, 강제 범위와 한계, 신뢰 경계, 플랫폼별 확인 결과 절을 더했습니다. 스킬 문서에서 코드와 어긋난 곳을 고쳤습니다.
+QA cycle 1(3887eae)에서 재현된 사용자 문서 결함 D54·D55·D56 을 고쳤습니다. 목표는 0.3.x 사용자가 README 와 migration 가이드만 보고 0.4.0 을 설치하고 올리는 것입니다. 세 결함 모두 최신 main 에서 먼저 재현했고(before), 같은 절차로 고친 뒤를 확인했습니다(after).
 
-가이드의 업데이트와 되돌리기 절차는 격리 환경에서 실제로 돌렸습니다. 임시 `HOME`, 임시 저장소, 가짜 `gh` 를 써서 실제 `~/.claude`·`~/.codex`·`~/.issue` 와 GitHub 는 건드리지 않았습니다. 확인 항목 58개가 모두 통과했습니다.
+- **D54 Grok 설치.** README 1단계 `grok plugin marketplace add Mineru98/samsara` 를 뺐습니다. 이제 `grok plugin install Mineru98/samsara --trust` 한 줄로 설치하고, 갱신은 `grok plugin update samsara` 입니다.
+- **D55 merge-candidates.py.** 옛 명령과 같은 옵션의 대체 명령(`issue-merge.mjs candidates`·`schedule`)을 `docs/migration-0.4.0.md` 와 `skills/herdr-orch/SKILL.md` 에 적었습니다.
+- **D56 플랫폼 표.** 표를 손으로 고치지 않고 `scripts/platform-table.mjs` 로 실측해 다시 쓰게 했습니다. 지금 표는 main `1097493`(#368·#369 merge 뒤)에 이 브랜치를 얹은 트리에서 잰 값입니다.
 
-## 완료 기준
+## 원인
+
+- **D54.** Grok Build 1.0.97 의 마켓플레이스 스캐너는 저장소 루트를 가리키는 플러그인 경로를 받지 않습니다. `.claude-plugin/marketplace.json` 의 `"source": "./"` 는 `marketplace path is empty` 로, `.`·`./.`·`{type:local,path:"."}` 는 `must not contain current-directory components` 로 거부됩니다(`--debug-file` WARN). samsara 는 저장소 루트가 곧 플러그인이라 상대 경로로는 가리킬 수 없습니다. 반면 `grok plugin install Mineru98/samsara --trust` 는 마켓플레이스 없이 git 에서 바로 설치됩니다.
+- **D55.** #215 가 스크립트를 지우면서 herdr-orch 본문만 `schedule` 로 바꿨습니다. 옛 이름으로 찾는 사용자를 위한 안내는 없었습니다.
+- **D56.** 표는 a31c2c8 에서 손으로 잰 값(54개 파일)이었고, 다시 잴 도구가 없었습니다.
+
+## 결정
+
+Grok 용 마켓플레이스 매니페스트(`.grok-plugin/marketplace.json`)는 추가하지 않았습니다. URL source(`{"source":"url","url":"https://github.com/Mineru98/samsara.git"}`)면 `marketplace add` 가 통과하는 것을 확인했습니다. 하지만 그렇게 하면 플러그인 출처가 저장소 기본 브랜치에 묶여, `--git-ref` 로 고른 마켓플레이스 버전과 설치되는 플러그인 버전이 어긋날 수 있습니다. 버전을 맞춰야 할 파일도 하나 늘어납니다. 바로 설치하는 한 줄로 완료 기준을 채울 수 있어, 매니페스트를 추가할 이유가 없다고 판단했습니다.
+
+플랫폼 표의 기준은 "main `1097493` 에 이 브랜치를 얹은 커밋"입니다. main 을 그대로 재면 이 PR 이 더하는 테스트 파일이 빠집니다. 그러면 merge 직후 표가 1개 적어지고 `--check` 가 바로 실패합니다. squash merge 뒤에는 측정한 커밋이 main 에서 사라집니다. 그래서 `--check` 는 커밋이 아니라 README.md·`.issue/` 를 뺀 코드 트리 해시를 비교합니다.
+
+## 완료 기준 (QA cycle 1 추가분)
 
 | 기준 | 결과 | 근거 |
 | --- | --- | --- |
-| README 와 관련 스킬 문서가 0.4.0 동작과 일치한다 | 충족 | 읽기 전용 에이전트 대조 11건과 새 문서 사실 검토 18건을 반영했다. 문서의 하위 명령·오류 코드·설정 키·링크 504개를 코드와 기계 대조해 어긋남 0개(`after/doc-claims.txt`) |
-| 마이그레이션 가이드대로 0.3.x 설정 환경에서 올렸을 때 기존 흐름이 동작한다 | 충족 | `after/migration/run.log` 의 확인 항목 58/58 |
-| 강제 범위와 한계 절이 있다 | 충족 | README `SAMSARA 가 강제하는 범위와 한계`, `hook 과 환경 준비의 신뢰 경계` |
-| 플랫폼별 설치·실행 확인 결과는 실제 실행한 것만(T40) | 충족 | README `플랫폼별 설치·실행 확인 결과` 표, 16 보고서 T40 행. 실행하지 않은 것은 미확인과 사유로 남김 |
+| 빈 HOME 의 Grok 1.0.97 에서 README Grok 절 명령이 모두 exit 0, `plugin list` 에 samsara | 충족 | before 는 1단계 exit 1, RESULT fail. after 는 모든 명령 exit 0, RESULT pass(`grok-readme.txt`). 실제 `~/.grok` 은 처음부터 없었고 만들지 않았다 |
+| 옛 `merge-candidates.py` 의 대체 명령 안내가 README 또는 migration 과 herdr-orch SKILL.md 에 있다 | 충족 | migration `바뀌는 것` 절, herdr-orch SKILL.md 5절. 문서의 `candidates` 명령을 실제로 실행해 exit 0 |
+| README 플랫폼 표의 테스트 수·기준 SHA 가 대상 SHA 실측과 같다 | 충족(이 PR 기준) | `platform-table.mjs` 실측 61개 파일 1057건 중 1045 통과, 실패 0, skip 12. `--check` exit 0. squash 를 흉내 낸 커밋에서도 exit 0 |
+| `doc-claims.mjs` 재실행 어긋남 0 | 충족 | 555개 대조, 어긋남 0 |
+| 전체 회귀 실패 0, check-shared·capability-bundle 통과 | 충족 | 1057건 중 1045 통과, 실패 0, skip 12. TMPDIR 은 저장소 밖 |
+| 수정 뒤 독립 QA(fe-qa) 재검증 | 이 세션 범위 밖 | 체크하지 않음 |
 
-## 격리 마이그레이션 실험
+## 변경 전후
 
-`run.sh <work> <repo> a31c2c8` 가 아래 순서를 돌립니다. 0.4.0 은 릴리즈 전이라 실험용 사본에서만 버전 소스 7곳을 0.4.0 으로 올려 업데이트를 흉내 냈습니다.
+| 항목 | before (9b8ff6e) | after |
+| --- | --- | --- |
+| README Grok 절 명령 | `marketplace add` exit 1 → RESULT fail | `install --trust` exit 0, `plugin list` 에 samsara → RESULT pass |
+| 옛 `merge-candidates.py` 실행 | `can't open file`, 세 문서에 언급 0건 | migration·herdr-orch SKILL.md 에 같은 옵션의 대체 명령 |
+| 플랫폼 표 저장소 검사 행 | 54개 파일(a31c2c8 손 측정), HEAD 는 59개 | 61개 파일, 코드 트리 `fa1c97785f23`, `--check` 통과 |
+| doc-claims | 543개 어긋남 0 | 555개 어긋남 0 |
 
-1. 로컬 마켓플레이스로 v0.3.15 설치(Claude Code 2.1.333, Codex CLI 0.172.0)
-2. 0.3.x 형식의 사용자·저장소 설정으로 0.3.15 의 `base`·`fetch`·`worktree`·`guard`·`evidence-commit`
-3. `claude plugin update`, `codex plugin add` 로 0.4.0. 설치본 `hooks.json` 명령 실행
-4. 0.3.15 가 만든 워크트리에서 0.4.0 의 `guard`·`commit-check`·`issue-end context`·`evidence-commit`, 새 워크트리 생성, `issue-merge deps`·`ci`
-5. `operations`·`worktrees`·`locks`·`doctor --offline`
-6. 설정 쓰기 뒤 기존 키 보존(hook 은 `cli`·`schemaVersion`·`updatedAt` 만 더함)
-7. `git.provider: auto` 를 남긴 채 가이드의 되돌리기 명령 그대로 0.3.15 재설치, 0.3.15 의 `base`·`fetch`·`worktree`·`guard`
+## Grok 실측 (Grok Build 1.0.97, Linux aarch64, 빈 HOME)
 
-## 플랫폼별 확인 결과 (T40)
-
-| 플랫폼 | 결과 |
-| --- | --- |
-| Linux aarch64 · Claude Code 2.1.333 | 확인. 설치·업데이트·제거·재설치와 스크립트·hook 명령 실행 |
-| Linux aarch64 · Codex CLI 0.172.0 | 확인. 설치·갱신·제거·재설치 |
-| 실제 세션 안의 hook 실행, Codex `/hooks` 신뢰 | 미확인. 로그인된 대화형 세션이 필요 |
-| GitHub 원본 마켓플레이스 | 미확인. 0.4.0 릴리즈 전 |
-| Grok Build | 미확인. 이 기계에 Grok CLI 없음 |
-| macOS · Windows | 미확인. 실행 환경 없음 |
-
-T40 상태는 not-run 그대로 두고 Actual Result 에 이번 실측을 적었습니다.
+- `grok plugin install Mineru98/samsara --trust` 는 GitHub 원본에서 설치되고 `plugin list`·`details` 에 samsara 가 나옵니다.
+- `grok plugin update samsara` 는 로컬 git 사본을 v0.3.14 로 설치한 뒤 사본을 main 으로 옮기면 0.3.15 로 갱신합니다(`b5b4b4e → 02387b5`).
+- `Mineru98/samsara@v0.3.14` 처럼 태그를 붙여 설치하면 `update` 가 `pinned to v0.3.14, skipping` 으로 건너뜁니다. README 에 이 동작을 적었습니다.
+- 세션 안의 hook 실행은 로그인이 필요해 확인하지 못했고, 표에 미확인으로 남겼습니다.
 
 ## 변경 파일
 
-- `docs/migration-0.4.0.md` 새 사용자 문서. 업데이트, 그대로인 것과 바뀌는 것, 설정 변화, 상태 조회와 복구, Worktrunk, 되돌리기, 확인 결과
-- `README.md` 현재 릴리즈 표기(v0.3.8 → v0.3.15 와 0.4.0 설명), `wt` 최소 버전 0.81.0, 설정 저장 경로 예외, 새 절 다섯 개, 버전 파일 수 8 → 7
-- `docs/architecture/0.4.0/16-test-status-report.md` T40 행만. T32·T56 행은 #339 범위라 건드리지 않음
-- `skills/issue-create/references/create-and-handoff.md`, `label-audit.md` 필수인 `--duplicate-review-file` 을 예시에 넣음(없으면 exit 2 를 실행으로 확인), 라벨 오류 문구를 코드와 맞춤
-- `skills/issue-version/SKILL.md` 버전 파일 수 6 → 7(`VERSION_SOURCES`)
-- `skills/issue-start/references/worktree.md` `autoSetup`·`hooksEnabled` 를 따로 켠다는 점
-- `skills/issue-merge/references/inventory.md` bare 저장소의 `merge.noCi` 위치
-- `skills/herdr-orch/SKILL.md`, `references/codex.md` 없어진 `dev/0.4.0-alpha` 예시를 일반화
-
-`skills/issue-merge/references/verify-and-close.md` 는 #339 가 고치는 파일이라 건드리지 않았습니다.
+- `README.md`. 설치 절 첫 문장, Grok 절(바로 설치·업데이트·태그 고정, `marketplace add` 를 쓰지 않는 이유), 플랫폼 표 머리말, Grok 행 실측, 저장소 검사 행 실측.
+- `docs/migration-0.4.0.md`. Grok 업데이트 명령, `herdr-orch merge 후보 판정` 항목, 확인 결과의 Grok 문장.
+- `skills/herdr-orch/SKILL.md`. 5절에 옛 `merge-candidates.py` 의 대체 명령 한 단락.
+- `scripts/platform-table.mjs`(새 파일). 실측해 행을 다시 쓰는 기본 실행과 테스트를 돌리지 않는 `--check`.
+- `scripts/platform-table.test.mjs`(새 파일). 측정·검사 8건. squash 뒤 측정 커밋이 사라진 경우, 취소된 테스트, 여러 플랫폼 행, 기본 브랜치 표기, 공통 조상이 없는 경우를 다룹니다.
 
 ## 검증
 
-- 전체 회귀 `sh .issue/219/evidence/regression.sh`(`git ls-files '*.test.mjs'` 54개 파일): 876건 중 865 통과, 실패 0, skip 11. skip 은 실제 `wt` 가 없어 돌지 않은 Worktrunk 테스트 10건과 `pwsh` 테스트 1건. 이 PR 은 `.md` 만 바꿔서 제품 코드는 `a31c2c8` 그대로
-- `check-shared` exit 0, `build-phase-capability-bundle --check` exit 0, `verify-distribution` pass 11 · fail 0 · not-run 2(T40)
-- 격리 마이그레이션 실험 58/58
-- 문서 대조 검사 `doc-claims.mjs` 504개 주장 어긋남 0. 일부러 틀린 문서 5건은 모두 잡는 것을 확인
-- 코드 리뷰(`issue-review`)는 건너뜀. ocr 기준 리뷰 대상 파일이 0개(변경 10개 모두 `.md`)라서다. 대신 구현과 분리된 읽기 전용 에이전트 두 번으로 문서 사실 검토를 했다
+- 전체 회귀 `node --test $(git ls-files '*.test.mjs')`. TMPDIR 은 저장소 밖 스크래치패드였고, 61개 파일 1057건 중 1045 통과, 실패 0, skip 12 입니다. skip 은 `wt` 가 없어서 10건, `pwsh` 가 없어서 2건입니다.
+- `sh scripts/check-shared.sh` exit 0, `node scripts/build-phase-capability-bundle.mjs --check` exit 0, 남은 임시 폴더 0.
+- `node scripts/platform-table.mjs --check` exit 0. 일부러 파일 수를 60 으로 바꾼 README 는 exit 1.
+- #369·#368 merge 뒤 rebase 해서 다시 확인했습니다. 두 PR 은 README·migration·herdr-orch SKILL.md 를 건드리지 않았습니다. 바뀐 `--help` 의 `candidates`·`schedule` 사용법은 문서와 같습니다.
+- 코드 리뷰(`issue-review`). 1차 high 1건(취소된 테스트를 확인으로 기록)과 3차 high 1건(squash 뒤 `--check` 실패)을 고쳤고, 매번 다시 리뷰를 받았습니다. 최종 리뷰는 critical 0, high 0, medium 0, low 2 이고 `review.json` 에 있습니다.
 
 ## 증거 원본
 
-- [before/state.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/before/state.txt) 변경 전 README 버전 줄, 관련 용어 0건, 마이그레이션 문서 없음
-- [after/migration/run.sh](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/migration/run.sh), [fake-gh.sh](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/migration/fake-gh.sh), [run.log](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/migration/run.log)
-- [after/regression.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/regression.txt)
-- [after/doc-claims.mjs](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/doc-claims.mjs), [doc-claims.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/doc-claims.txt)
+- before: [grok-readme.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/before/qa-cycle1/grok-readme.txt), [merge-candidates.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/before/qa-cycle1/merge-candidates.txt), [platform-table.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/before/qa-cycle1/platform-table.txt), [doc-claims.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/before/qa-cycle1/doc-claims.txt)
+- 원인 실험: [grok-source-probe.sh](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/qa-cycle1/grok-source-probe.sh), [grok-source-probe.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/qa-cycle1/grok-source-probe.txt), 재실행용 [grok-readme.sh](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/qa-cycle1/grok-readme.sh)
+- after: [grok-readme.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/grok-readme.txt), [grok-update.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/grok-update.txt), [grok-update-git.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/grok-update-git.txt), [merge-candidates.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/merge-candidates.txt), [platform-table.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/platform-table.txt), [platform-table-check.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/platform-table-check.txt), [platform-table-squash.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/platform-table-squash.txt), [doc-claims.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/doc-claims.txt), [regression.txt](https://github.com/Mineru98/samsara/blob/main/.issue/220/evidence/after/qa-cycle1/regression.txt)
 
-캡처 이미지는 없습니다. 문서만 바뀐 이슈라 화면 비교가 의미가 없어서, 변경 근거를 위 텍스트 증거로 남겼습니다.
+캡처 이미지는 없습니다. 문서와 문서 측정 스크립트만 바뀐 이슈라 화면 비교가 의미가 없습니다. 대신 명령 실행 원문을 위 텍스트 증거로 남겼습니다.
 
 ## 남은 이슈
 
-- #339 와의 순서. close 에 통합 검증 실패를 기록하는 새 플래그는 이 리포트 시점에 main 에 들어오지 않아(`origin/main` 은 `a31c2c8` 위에 이 이슈의 증거 미러 커밋만 있음) 사용자 문서에 쓰지 않았습니다. #339 가 먼저 merge 되면 실제 옵션 이름을 확인해 반영합니다.
-- 이슈 코멘트의 "같은 승인 레코드로 merge 를 다시 부르면 `PR_NOT_OPEN`" 은 코드와 다릅니다. PR 이 이미 MERGED 면 merge 를 다시 부르지 않고 `reconciled: true` 로 끝나고, `PR_NOT_OPEN` 은 merge 없이 닫힌 PR 에서만 나옵니다(`issue-merge-guard.test.mjs` T43). 문서는 코드대로 적었습니다.
-- 제품 코드라 고치지 않은 것. `issue-start.mjs --help` 에 `overview`·`status`·`phase` 가 없고, `issue-end`·`issue-merge` 의 `--help` 에 `phase` 가 없습니다. `issue-version.mjs --help` 는 "6개 파일" 이라고 출력하지만 실제 버전 소스는 7개입니다.
-- 스킬 문서의 `migrate-skill-agent.sh` 는 플러그인 밖의 외부 스킬이라 그대로 두었습니다.
+- **릴리즈 직전 재측정.** 표는 이 PR 을 얹은 트리 기준입니다. 이 PR 뒤에 다른 코드가 main 에 들어오면 `node scripts/platform-table.mjs --check` 가 exit 1 이 됩니다. 그때는 릴리즈 대상 커밋에서 `node scripts/platform-table.mjs` 를 다시 돌려 README 를 커밋합니다.
+- **긴 TMPDIR 에서 실패하는 기존 테스트(이 이슈 범위 밖).** `issue-merge-resolver.test.mjs` 의 "링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다" 는 TMPDIR 이 길면(177자에서 재현) 실패합니다. 원인은 `issue-merge-resolver.mjs:252` 입니다. 이 줄은 요약 출력에서 200자가 넘는 인자를 모두 `<지침>` 으로 가려서, 긴 `--add-dir` 경로까지 가립니다. 측정은 기본 `/tmp` 아래 임시 폴더로 했습니다.
+- **Grok 세션 안의 hook 실행.** 로그인된 세션이 필요해 미확인입니다.
+- **리뷰에서 넘긴 지적(medium·low).** `platform-table.mjs` 는 Windows 에서 TEMP/TMP 를 격리하지 않습니다. 이 밖에 하위 테스트 실패 시 `not ok` 줄 중복 출력, skip 사유의 `|` 미이스케이프, 테스트 파일 수를 index 로 셈, 로컬 `origin/HEAD` 가 낡으면 기본 브랜치 표기가 틀릴 수 있음이 남아 있습니다. 마지막 리뷰의 low 2건도 남깁니다. 코드 트리 해시가 README.md 전체를 빼서, README 를 읽는 테스트(`attribution.test.mjs`)에 영향을 주는 README 변경을 `--check` 가 잡지 못합니다. 또 `.issue/` 제외를 직접 검증하는 테스트가 없습니다.

@@ -1,0 +1,5 @@
+# HEAD 532667b5a935958342157fd8c25beb7f71e813a5 · origin/main 1097493d358f661a7bc1282ffcfbb4b8bb1bb7ac · node v24.22.1 · os.tmpdir()=/tmp
+$ node scripts/platform-table.mjs
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `532667b`(main `1097493` 에 이 브랜치를 얹은 커밋), 코드 트리 `fa1c97785f23`. 전체 `*.test.mjs` 61개 파일 1057건 중 1045 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+exit=0
+실행 뒤 /tmp/platform-table-* 잔여: 0
