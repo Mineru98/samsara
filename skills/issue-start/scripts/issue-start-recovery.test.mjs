@@ -309,6 +309,28 @@ for (const [kind, prepare, outcome, skip] of [
   });
 }
 
+test('워크트리 쪽 .issue/<n> 자리가 폴더가 아니면 완료로 보지 않고, 치울 자리로 보인 뒤 --recover 가 그 경로와 함께 보류한다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-add' });
+  const blocker = path.join(f.wt, '.issue/129');
+  mkdirSync(path.dirname(blocker), { recursive: true });
+  writeFileSync(blocker, 'not a folder');
+
+  const again = f.run();
+  assert.equal(again.code, 7, again.err);
+  assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
+  assert.match(again.err, /파일과 폴더가 엇갈려 --recover 로 바꿀 수 없다\. 직접 치운다: \.issue\/129$/m);
+  const held = f.run(['--recover']);
+  assert.equal(held.code, 7, held.err);
+  assert.ok(held.err.includes(`이슈 메타데이터를 옮기지 못했다(폴더 자리에 다른 것이 있다): ${blocker}`), held.err);
+  assert.doesNotMatch(held.err, /\n\s+at /);
+
+  rmSync(blocker);
+  const recovered = f.run(['--recover']);
+  assert.equal(recovered.code, 0, recovered.err);
+  assertCompletedOnce(f);
+});
+
 test('원본이 심볼릭 링크인데 워크트리 쪽 같은 자리가 다른 것이면 완료로 보지 않고 --recover 가 링크로 바꾼다', { skip: noFifo }, (t) => {
   const f = fixture(t);
   symlinkSync('issue.json', path.join(f.repo, '.issue/129/link'));
@@ -379,19 +401,28 @@ for (const [kind, prepare, reason, skip] of [
     const f = fixture(t);
     const file = path.join(f.repo, '.issue/129/blocker');
     prepare(file);
-    const r = f.run();
-    assert.equal(r.code, 7, r.err);
-    assert.ok(r.err.includes(`이슈 메타데이터를 옮기지 못했다(${reason}): ${file}`), r.err);
-    assert.doesNotMatch(r.err, /\n\s+at /);
-    assert.match(r.out, /^RECOVERY_HOLD=1$/m);
-    assert.equal(f.records()[0].status, 'recovery-required');
-    assert.equal(f.records()[0].errorCode, 'METADATA_COPY_FAILED');
+    const restore = () => existsSync(file) && chmodSync(file, 0o700);
+    try {
+      const r = f.run();
+      assert.equal(r.code, 7, r.err);
+      assert.ok(r.err.includes(`이슈 메타데이터를 옮기지 못했다(${reason}): ${file}`), r.err);
+      assert.doesNotMatch(r.err, /\n\s+at /);
+      assert.match(r.out, /^RECOVERY_HOLD=1$/m);
+      assert.equal(f.records()[0].status, 'recovery-required');
+      assert.equal(f.records()[0].errorCode, 'METADATA_COPY_FAILED');
 
-    chmodSync(file, 0o700);
-    rmSync(file, { recursive: true, force: true });
-    const recovered = f.run(['--recover']);
-    assert.equal(recovered.code, 0, recovered.err);
-    assertCompletedOnce(f);
+      if (kind === '읽을 수 없는 폴더') {
+        const planned = f.run(['--dry-run']);
+        assert.ok(planned.err.includes(`읽을 수 없어 --recover 가 보류할 폴더. 권한을 고친다: ${file}`), planned.err);
+      }
+      restore();
+      rmSync(file, { recursive: true, force: true });
+      const recovered = f.run(['--recover']);
+      assert.equal(recovered.code, 0, recovered.err);
+      assertCompletedOnce(f);
+    } finally {
+      restore();
+    }
   });
 }
 

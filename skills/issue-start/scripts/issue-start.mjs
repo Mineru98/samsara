@@ -528,6 +528,7 @@ function reconcileWorktree(root, number, {
           remove: `  · --recover 가 지울 임시 파일: ${file}`,
           replace: `  · --recover 가 원본으로 바꿀 자리(원본과 다르다): ${file}`,
           block: `  · 파일과 폴더가 엇갈려 --recover 로 바꿀 수 없다. 직접 치운다: ${file}`,
+          unreadable: `  · 읽을 수 없어 --recover 가 보류할 폴더. 권한을 고친다: ${file}`,
         }[change]);
       }
     }
@@ -667,7 +668,8 @@ function finishWorktreeOperation(root, operation, result) {
  * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 것은 건드리지 않는다.
  * replace(승인된 복구)면 원본과 같지 않은 자리(내용이 다른 파일, 다른 종류, 다른 링크)도 원본으로 바꾸고,
  * 이전 실행이 남긴 임시 파일을 지운다. dryRun 은 그만큼을 남은 일로 세고, differing 배열을 주면
- * { file: 워크트리 기준 경로, change: 'replace' | 'remove' | 'block' } 로 담는다. block 은 파일과 폴더가 엇갈려 바꾸지 못하는 자리다.
+ * { file: 워크트리 기준 경로, change: 'replace' | 'remove' | 'block' | 'unreadable' } 로 담는다. block 은 파일과 폴더가 엇갈려
+ * 바꾸지 못하는 자리, unreadable 은 읽지 못한 폴더다.
  * 파일과 링크는 같은 폴더의 임시 이름(.<이름>.samsara-copy)에 만든 뒤 rename 한다. 끊겨도 대상 이름에 잘린 것이 남지 않는다.
  * 원본이나 워크트리 쪽 어디서든 읽기·쓰기에 실패하면 METADATA_COPY_FAILED 오류로 원인 경로와 함께 던진다.
  * dryRun 은 던지지 않고, 읽을 수 없는 폴더를 남은 일 하나로 센다. 실제 복사가 그 경로와 함께 보류한다.
@@ -688,11 +690,8 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, 
       return null;
     }
   };
-  const realDirOrAbsent = (p) => !present(p) || present(p).isDirectory();
-  if (![path.join(wtPath, WORKSPACE_DIR), dest].every(realDirOrAbsent)) return 0;
-
   const reconciling = dryRun || replace;
-  const note = (target, change) => differing?.push({ file: path.relative(wtPath, target), change });
+  const note = (target, change) => differing?.push({ file: isWithin(target, wtPath) ? path.relative(wtPath, target) : target, change });
   const attempt = (fn, reasonPaths) => {
     try {
       return fn();
@@ -729,11 +728,21 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, 
     try {
       return readdirSync(dir, names ? undefined : { withFileTypes: true });
     } catch (error) {
-      if (dryRun) return null;
-      return attempt(() => { throw error; }, [dir]);
+      if (!dryRun) attempt(() => { throw error; }, [dir]);
+      note(dir, 'unreadable');
+      return null;
     }
   };
 
+  // 워크트리 쪽 .issue 나 .issue/<n> 자리에 폴더가 아닌 것이 있으면 평소에는 건드리지 않는다.
+  // 복구·재조정에서는 메타데이터를 옮기지 못한 것이므로 완료로 보지 않고 그 경로와 함께 보류한다.
+  const notDir = [path.join(wtPath, WORKSPACE_DIR), dest].find((p) => present(p) && !present(p).isDirectory());
+  if (notDir) {
+    if (!reconciling) return 0;
+    note(notDir, 'block');
+    if (dryRun) return 1;
+    attempt(() => { throw new Error('폴더 자리에 다른 것이 있다'); }, [notDir]);
+  }
   if (!dryRun) attempt(() => mkdirSync(dest, { recursive: true }), [dest]);
   const fill = (from, to, skip = []) => {
     const entries = list(from);

@@ -73,7 +73,8 @@ export function observeWorktreeCreate(root, record, { pendingMetadata = () => 0 
   const ref = git(['rev-parse', '--verify', '--quiet', `refs/heads/${record.branch}^{commit}`], { cwd: root });
   const listed = readWorktreeList(root, ['-z']);
   if (ref.code > 1 || listed.code !== 0) {
-    throw new Error(`실제 상태를 조회하지 못했다: ${redact(ref.err || listed.err || (ref.code > 1 ? ref.out : listed.out))}`);
+    const failed = ref.code > 1 ? ref : listed;
+    throw new Error(`실제 상태를 조회하지 못했다: ${redact(failed.err || failed.out || `git 이 exit ${failed.code} 로 끝났다`)}`);
   }
 
   const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
