@@ -1,0 +1,16 @@
+driver exit=0
+jira {"ok":true,"status":200,"json":{},"raw":"{}"}
+confluence {"ok":true,"skipped":false,"created":true,"url":"https://c.invalid/wiki/p/9","attachments":[".issue-7-evidence-a.webp"]}
+media {"url":"https://github.com/o/r/releases/download/v1/a.png","originalUrl":"https://github.com/o/r/releases/download/v1/a.
+--- ps 로 관측한 curl 프로세스 줄 수: 6
+ps 에 Jira 비밀/헤더 노출: 6줄
+ps 에 Confluence 비밀/헤더 노출: 19줄
+ps 에 Media 비밀/헤더 노출: 13줄
+ps 에 Authorization 비밀/헤더 노출: 19줄
+--- curl 호출별 argv(비밀 마스킹)와 stdin 설정에 인증이 들어 있는지
+{"argv":["-sS","--max-time","30","-X","GET","-w","\n%{http_code}","-H","Authorization: Basic <jira-basic>","-H","Accept: application/json","https://jira.invalid/rest/api/3/myself"],"stdinHasAuth":false}
+{"argv":["-sS","--max-time","30","-u","me@example.com:<conf-token>","-X","GET","-H","Accept: application/json","-w","\n%{http_code}","https://c.invalid/wiki/rest/api/content?spaceKey=S&title=%237+t&expand=version%2Cancestors"],"stdinHasAuth":false}
+{"argv":["-sS","--max-time","30","-u","me@example.com:<conf-token>","-X","POST","-H","Accept: application/json","-H","Content-Type: application/json","--data-binary","@-","-w","\n%{http_code}","https://c.invalid/wiki/rest/api/content"],"stdinHasAuth":false}
+{"argv":["-sS","--max-time","30","-u","me@example.com:<conf-token>","-X","POST","-H","Accept: application/json","-H","X-Atlassian-Token: no-check","-F","file=@$W/docrepo/.issue/7/evidence/a.webp;filename=.issue-7-evidence-a.webp;type=image/webp","-F","comment=issue evidence","-w","\n%{http_code}","https://c.invalid/wiki/rest/api/content/9/child/attachment"],"stdinHasAuth":false}
+{"argv":["-sSL","--max-time","30","-w","\n%{http_code}","-H","Accept: application/vnd.github+json","-H","Authorization: Bearer <media-token>","https://api.github.com/repos/o/r/releases/tags/v1"],"stdinHasAuth":false}
+{"argv":["-sSL","--max-time","60","-o","$W/dl/image-01.download","-w","%{http_code}\n%{content_type}","-H","Accept: application/octet-stream","-H","Authorization: Bearer <media-token>","https://api.github.com/repos/o/r/releases/assets/1"],"stdinHasAuth":false}

@@ -473,6 +473,20 @@ export function scanSecrets(root, { source, base, scanner = 'auto', changes }) {
   };
 }
 
+/**
+ * 증거 미러 커밋(`<base>...HEAD`)을 commit-check 와 같은 규칙으로 검사한다.
+ * gitleaks 는 바이너리 diff 를 보지 않으므로 내장 scanner 처럼 바이너리 파일을 notScanned 로 남긴다.
+ */
+export function scanMirror(cwd, base) {
+  const result = scanSecrets(cwd, { source: 'range', base, changes: listChanges(cwd, 'range', base) });
+  if (result.scanner.name === 'builtin') return result;
+  const binary = readGit(cwd, ['diff', '--numstat', '-z', '--no-renames', '--no-ext-diff', ...diffTarget('range', base)])
+    .split('\0').filter((line) => line.startsWith('-\t-\t')).map((line) => line.slice(4));
+  if (!binary.length) return result;
+  const notScanned = [...new Set([...(result.scanner.notScanned ?? []), ...binary])];
+  return { ...result, status: worse(result.status, 'unknown'), scanner: { ...result.scanner, notScanned } };
+}
+
 /* -------------------------------------------------------------- 보고 */
 
 /**

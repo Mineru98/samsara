@@ -1,0 +1,4 @@
+114c114
+<   out({ ...i, number: Number(c), url: `https://github.com/o/r/issues/${c}` });
+---
+>   out({ ...i, comments: (s.issueComments ?? []).filter((x) => x.issue === c).map((x) => ({ body: x.body })), number: Number(c), url: `https://github.com/o/r/issues/${c}` });

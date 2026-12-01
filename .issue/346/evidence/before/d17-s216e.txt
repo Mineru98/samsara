@@ -1,0 +1,6 @@
+comments=2 issueCloses=1
+pr-merge completed
+issue-close running
+issue-close completed
+FAIL  재실행 후 코멘트 1회(중복 없음) :: actual=2 expected=1
+PASS  재실행 후 이슈 close 호출 1회 :: 1

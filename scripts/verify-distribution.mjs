@@ -318,6 +318,9 @@ function cachePolicy(ctx) {
   }
   put(CACHE_KEPT, 'module.exports = 1;\n');
   for (const rel of CACHE_PLANTED) put(rel, 'TOKEN=planted\n');
+  // 승인은 원본 체크아웃에 있는 무시 경로만 받는다. 금지 경로도 그렇게 만들어 두어야 이름 규칙만이 거부할 수 있다.
+  for (const rel of CACHE_REFUSED) if (!existsSync(path.join(repo, rel))) put(path.posix.join(rel, '.keep'), 'TOKEN=planted\n');
+  writeFileSync(path.join(repo, '.git', 'info', 'exclude'), `${CACHE_REFUSED.map((rel) => `/${rel}`).join('\n')}\n`);
 
   const problems = [];
   const approve = run(repo, process.execPath, [cli, 'environment', '7', '--approve-cache', 'node_modules']);

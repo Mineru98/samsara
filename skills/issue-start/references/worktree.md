@@ -207,10 +207,14 @@ RECOVERY=<operationId> <분류> retryable=<true|false> action=<다음 단계>
 | --- | --- | --- |
 | `already-completed` | 브랜치·워크트리·HEAD·이슈 메타데이터가 다 맞다 | 기록만 닫고 그대로 진행 |
 | `not-executed` | 아무것도 만들어지지 않았다 | 기록만 닫고 처음부터 진행 |
-| `partially-executed` | 브랜치만 있거나(`attach-worktree`), 메타데이터가 덜 옮겨졌다(`copy-issue-metadata`) | exit 7. `--recover` 가 있어야 남은 단계만 이어서 한다 |
+| `partially-executed` | 브랜치만 있거나(`attach-worktree`), 메타데이터가 덜 옮겨졌거나 원본과 크기·내용이 다르다(`copy-issue-metadata`) | exit 7. `--recover` 가 있어야 남은 단계만 이어서 하고, 다른 파일은 원본으로 다시 옮긴다 |
 | `externally-modified` | 브랜치나 워크트리 HEAD 가 움직였거나 워크트리에 사용자 변경이 있다 | exit 7. `--recover` 로도 진행하지 않는다 |
 | `conflicting-state` | 브랜치가 다른 경로에 붙었거나 경로를 다른 것이 차지했다 | exit 7. `--recover` 로도 진행하지 않는다 |
 | `unknown-state` | 실제 상태를 조회하지 못했다 | exit 7. `retryable=false`. 기록도 바꾸지 않는다 |
+
+메타데이터 파일과 링크는 임시 이름(`.<이름>.samsara-copy`)에 만든 뒤 rename 하므로 복사 도중 끊겨도 잘린 파일이 제 이름으로 남지 않는다. 재조정은 원본과 같지 않은 자리(내용이 다른 파일, FIFO·폴더처럼 종류가 다른 것, 다른 링크)와 남은 임시 파일을 남은 일로 센다. 완료 기록이 있는 워크트리를 재사용할 때는 둘 다 건드리지 않는다.
+`copy-issue-metadata` 보류는 `--recover` 가 할 일을 `· --recover 가 원본으로 바꿀 자리(원본과 다르다): <경로>`, `· --recover 가 지울 임시 파일: <경로>` 로 한 줄씩 보인다. dry-run 도 같다. 파일과 폴더가 엇갈린 자리(워크트리 쪽 `.issue`·`.issue/<n>` 자리 포함)는 `· 파일과 폴더가 엇갈려 --recover 로 바꿀 수 없다. 직접 치운다: <경로>`, 읽지 못한 폴더는 `· 읽을 수 없어 --recover 가 보류할 폴더. 권한을 고친다: <경로>` 로 따로 보이고, `--recover` 는 그 경로를 원인으로 보류한다. 승인 질문의 <이유> 에 이 목록을 그대로 옮겨, 사용자가 무엇이 덮이는지 알고 고르게 한다.
+원본이나 워크트리 쪽에서 메타데이터를 읽거나 쓰지 못하면(EACCES, FIFO 같은 일반 파일이 아닌 것, 공간 부족 등) `✗ 이슈 메타데이터를 옮기지 못했다(<사유>): <원인 경로>` 를 낸다. 파일 복사 실패는 `<원본> → <대상>` 을 함께 적는다. 기록은 `recovery-required`(`METADATA_COPY_FAILED`)로 두고 exit 7 로 멈춘다. 원인을 고치거나 치운 뒤 `--recover` 로 잇는다.
 
 exit 7 이면 `RECOVERY_HOLD=1` 이 함께 나온다. 이때 AskUserQuestion 으로 묻는다.
 
@@ -265,7 +269,7 @@ exit 8 이면 AskUserQuestion 으로 묻는다.
 
 ## 환경 준비
 
-기본은 꺼져 있다. 두 설정은 따로 켠다(`~/.issue/settings.json` 또는 저장소 `.issue/settings.json`. 한 곳이라도 false 면 false). `autoSetup` 만 켜면 승인된 cache 복사만 하고 hook 은 실행하지 않는다.
+기본은 꺼져 있다. 두 설정은 따로 켠다. 켜는 값(`true`)은 사용자 설정(`~/.issue/settings.json`)에서만 받는다. 저장소 `.issue/settings.json` 은 커밋으로 들어오므로 끄는 값(`false`)만 반영된다. 저장소 설정에만 `true` 가 있으면 명령마다 한 번 `! <저장소 설정> 의 git.worktrunk.<키> = true 는 반영하지 않습니다` 를 stderr 에 낸다. 한 곳이라도 false 면 false 다. `autoSetup` 만 켜면 승인된 cache 복사만 하고 hook 은 실행하지 않는다.
 
 | 설정 | 뜻 |
 | --- | --- |
@@ -280,13 +284,18 @@ hook 이 백그라운드로 띄운 프로세스가 남으면 완료가 아니다
 
 ```bash
 node <skill>/scripts/issue-start.mjs environment <n> --approve-hook pre-start [--timeout 600]   # 워크트리 안에서
-node <skill>/scripts/issue-start.mjs environment <n> --approve-cache node_modules              # 무시 대상 경로만
+node <skill>/scripts/issue-start.mjs environment <n> --approve-cache node_modules              # 주 체크아웃에 있는 무시 대상 경로만
+node <skill>/scripts/issue-start.mjs environment <n> --revoke-hook pre-start      # hook 승인 철회
+node <skill>/scripts/issue-start.mjs environment <n> --revoke-cache README.md     # cache 승인 철회
 node <skill>/scripts/issue-start.mjs environment <n>             # 다시 준비 (completed 면 아무것도 하지 않는다)
 node <skill>/scripts/issue-start.mjs environment <n> --check     # BEFORE_GATE=ok | <코드> · exit 9
 node <skill>/scripts/issue-start.mjs environment <n> --teardown  # 이 준비가 복사한 cache·포트 기록만 되돌린다
 ```
 
-옵션은 한 번에 하나만 쓴다. `--approve-hook`·`--approve-cache`·`--teardown`·`--check` 를 함께 주거나 `--timeout` 을 `--approve-hook` 없이 주면 충돌하는 옵션을 알리고 exit 1 로 아무것도 하지 않는다.
+`--approve-cache` 는 주 체크아웃에 없는 경로(`missing`), 추적 파일이거나 무시 대상이 아닌 경로(`tracked-or-not-ignored`), 주 체크아웃 밖을 가리키는 경로(`outside`)를 기록하지 않고 exit 1 로 끝난다.
+승인은 저장소 전체에 걸린다. 잘못 승인한 cache·hook 은 `--revoke-cache <경로>`·`--revoke-hook <종류[:이름]>` 로 지운다. 주 체크아웃에서도 되고, 지금 규칙으로는 승인할 수 없는 예전 기록도 지운다. 출력은 `REVOKED_CACHE=<경로> removed=<지운 개수>`·`REVOKED_HOOK=<종류[:이름]> removed=<지운 개수>` 다. 기록에 없으면 `removed=0` 과 함께 `해당 승인 없음: <대상> (지금 승인된 것: …)` 을 내고 exit 1 이다. 이름 있는 hook 은 `pre-start:<이름>` 으로 적는다. `--teardown` 은 승인을 지우지 않는다.
+
+옵션은 한 번에 하나만 쓴다. `--approve-hook`·`--approve-cache`·`--revoke-hook`·`--revoke-cache`·`--teardown`·`--check` 를 함께 주거나 `--timeout` 을 `--approve-hook` 없이 주면 충돌하는 옵션을 알리고 exit 1 로 아무것도 하지 않는다.
 `environment.json` 을 읽을 수 없으면 guard 는 `environmentReady=false`(`SETUP_UNKNOWN`)로, `capture.mjs` 는 `BEFORE_BLOCKED=SETUP_UNKNOWN` 으로 막는다.
 
 | `ENVIRONMENT_HOLD=` | 뜻 |
@@ -294,10 +303,21 @@ node <skill>/scripts/issue-start.mjs environment <n> --teardown  # 이 준비가
 | `HOOK_NOT_APPROVED` | 승인 기록이 없거나 명령이 바뀐 hook 이 있다. 아무 hook 도 실행하지 않았다 |
 | `HOOK_FAILED` | 승인된 hook 이 0 이 아닌 exit·시간 초과·백그라운드 잔류로 끝났다. 로그는 `.issue/<n>/environment/*.log` (secret 가림) |
 | `HOOK_CONFIG_UNSUPPORTED` | `pre-start` 를 해석할 수 없다(배열, 여러 줄 문자열, `{{ }}` 템플릿) |
-| `CACHE_DENIED` | 승인된 cache 경로가 추적 파일이거나 무시 대상이 아니다 |
+| `CACHE_DENIED` | 승인된 cache 경로가 추적 파일이거나 무시 대상이 아니다. 출력이 가리키는 `--revoke-cache <경로>` 로 철회한 뒤 다시 준비한다 |
 | `CACHE_FAILED` | cache 복사가 중간에 실패했다(권한·공간 등). 반쯤 복사한 경로는 지웠다 |
 | `SETUP_ERROR` | 준비 중 예상하지 못한 오류(깨진 승인 기록 등). `environment.json` 의 `errorSummary` 를 본다 |
 | `SOURCE_TREE_CHANGED` | 준비 전후로 추적 소스 트리가 깨끗하지 않다(native git hook·filter 가 바꾼 경우 포함) |
+
+`environment --check` 와 `capture.mjs` 는 before 증거를 막을 때 아래 코드를 낸다(`BEFORE_GATE=<코드>`·`BEFORE_BLOCKED=<코드>` · exit 9). 준비가 실패했으면 위 표의 `ENVIRONMENT_HOLD` 코드를 그대로 낸다.
+
+| `BEFORE_GATE=` | 뜻 | 다음 행동 |
+| --- | --- | --- |
+| `ok` | 준비가 completed 다. 또는 기록이 없고 `autoSetup` 이 꺼져 있다 | before 캡처 |
+| `SETUP_NOT_RUN` | `autoSetup` 이 켜져 있는데 이 이슈의 환경 기록(`.issue/<n>/environment.json`)이 없다 | `environment <n>` 실행 |
+| `SETUP_RUNNING` | 다른 프로세스가 준비를 돌리고 있다(기록의 pid 가 살아 있다) | 끝난 뒤 다시 확인 |
+| `SETUP_INTERRUPTED` | 준비가 running 으로 남았는데 그 pid 가 죽었다(신호·강제 종료) | `environment <n>` 이 처음부터 다시 준비 |
+| `SETUP_TORN_DOWN` | `--teardown` 으로 정리한 환경이다 | `environment <n>` 로 다시 준비 |
+| `SETUP_UNKNOWN` | 환경 기록이나 설정을 읽지 못했다. `capture.mjs` 의 `BEFORE_BLOCKED` 와 guard 만 낸다. `--check` 는 같은 경우 오류 한 줄과 exit 1 이다 | `environment.json` 확인 |
 
 exit 9 이면 AskUserQuestion 으로 묻는다. `HOOK_NOT_APPROVED` 면 hook 명령을 그대로 보여 준다.
 

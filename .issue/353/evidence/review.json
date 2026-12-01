@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 353,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b65690327d299076c4006cef15e547bb419e6073",
+  "reviewedSha": "e42758c692aeb0883f788f59db18c863d0c21f5f",
+  "coverage": {
+    "total_files": 29,
+    "reviewed_files": 29,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 114,
+      "end_line": 124,
+      "category": "bug",
+      "severity": "medium",
+      "content": "(라운드 1·2 지적, 지금도 유효) run() 은 cmd==='gh' 인 호출 전부에 기본 60초 timeout 을 걸고, 되돌릴 수 없는 쓰기도 예외로 두지 않는다. 대표적인 예가 issueCreate(tools/shared/issue-tracker.mjs:266-273 `gh issue create`)다. timeout 이 나면 code 124 가 일반 실패와 똑같이 { ok:false } 로 돌아가고, issue-create.mjs:609-611 은 '✗ 이슈 생성 실패: TIMEOUT…' 을 찍고 exit 1 로 끝난다. 그런데 서버에서는 이슈가 이미 만들어졌을 수 있어, 사용자가 다시 실행하면 이슈가 중복으로 생길 수 있다. `gh attach upload`(:211)도 큰 첨부가 60초를 넘기면 수동 업로드로 넘어간다. pr merge 는 journal 과 재관찰로 보호되지만 issueCreate 는 그런 보호가 없다. 해결 방법은 둘 중 하나다. 쓰기 호출에는 timeout 을 넉넉히 따로 준다. 또는 124 를 '결과 불명' 으로 구분해 알리고, 같은 제목의 이슈를 다시 조회해 확인하도록 안내한다."
+    },
+    {
+      "path": "tools/shared/issue-tracker.mjs",
+      "start_line": 254,
+      "end_line": 257,
+      "category": "bug",
+      "severity": "low",
+      "content": "labelList 는 응답이 배열인지만 확인하고 원소 모양은 보지 않는다. candidates 의 named() 검사와 비교하면 이 부분이 빠져 있다. 재현: fake gh 의 `label list` 가 `[{\"description\":\"x\"}]`(name 누락)을 주면 `issue-create.mjs labels` 가 '  undefined  — x' 와 `LABELS=` 를 찍고 exit 0 으로 끝난다. 완료 기준 (3) 이 구분하려는 '라벨 없음' 과 똑같은 출력이고, 완료 기준 (4) 의 '필드 누락이면 구조화 오류' 에도 맞지 않는다. `[null]` 을 주면 issue-create.mjs:229 `l.name` 에서 TypeError 스택과 함께 exit 1 로 끝난다. 원소가 객체이고 name 이 문자열인지 검사해, 맞지 않으면 null(LABELS_FAILED)로 돌려주기를 권한다. skills/*/scripts/issue-tracker.mjs 사본도 같다."
+    },
+    {
+      "path": "tools/shared/issue-docs.mjs",
+      "start_line": 56,
+      "end_line": 65,
+      "category": "bug",
+      "severity": "low",
+      "content": "(라운드 1·2 지적, 지금도 유효하며 실측으로 확인) 요청 본문이 `-K -` 설정의 한 줄(`data-binary = \"...\"`)로 넘어간다. 실측: 로컬 HTTP 서버에서 curl 8.5.0 으로 확인했다. 11MB 본문으로 curlJson(tools/shared/issue-tracker.mjs:363-374)을 부르면 `curl: option -K: error encountered when reading a file` 로 실패한다. 예전 `--data-binary @-` 방식은 이 크기 제한이 없었다. 따옴표·역슬래시·개행·한글을 넣은 작은 본문은 제대로 넘어가는 것도 확인했다. 비밀만 설정에 두고, 본문은 0600 임시 파일을 `data-binary = \"@path\"` 로 넘기거나 다른 fd 로 넘기면 이 상한을 피한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 106,
+      "end_line": 107,
+      "category": "bug",
+      "severity": "low",
+      "content": "(라운드 2 지적, 지금도 유효) 완료 기준 (1) 은 inventory 를 포함한다. 그런데 gh 가 응답하지 않으면 inventory 는 tracker.auth()·gitHost.auth() 의 `.ok` 만 남기고 detail(`TIMEOUT: gh auth status …`)은 버린다. 그래서 exit 0 에 `trackerAuth:false, ghAuth:false` 인 정상 JSON 을 낸다(:209-211). 호출부는 '로그인 안 됨' 과 'gh 응답 없음' 을 구분하지 못한다. 또 issue view 가 `{}` 를 주면 issueView→normalize 가 그대로 통과시켜 issueState 등이 조용히 빠진다(:174-181). auth 실패 사유를 JSON 에 함께 실어 주거나(예: trackerAuthError), code 124 이면 구조화 오류로 끝내기를 권한다."
+    },
+    {
+      "path": "scripts/external-calls.test.mjs",
+      "start_line": 90,
+      "end_line": 97,
+      "category": "test",
+      "severity": "low",
+      "content": "(라운드 2 지적, 일부 해소) e42758c 가 no-files·no-path·no-body 사례를 추가해 candidates·deps 의 필드 누락 경로는 이제 검증된다. 남은 빈칸은 다음과 같다. (a) fetch 는 hang 만 보고, 그것도 `gh auth status` 단계에서 끝난다. 그래서 issue view 가 null·{}·필드 누락 응답을 줄 때의 경로는 검증되지 않는다. (b) 완료 기준 (1) 에 들어 있는 inventory 는 hang·null·{} 사례가 하나도 없다. (c) labels 의 원소 필드 누락 사례(`[{}]`)가 없어, 위의 labelList 결함이 잡히지 않는다."
+    }
+  ]
+}

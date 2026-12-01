@@ -47,4 +47,10 @@ step "rerun environment 972 after revoke"
 cd "$WT"; issue environment 972 --teardown >/dev/null 2>&1; issue environment 972 2>&1; echo "EXIT=$?"
 step "worktree.md mentions revoke"
 grep -c -- '--revoke-cache\|--revoke-hook' "$QA_REPO/skills/issue-start/references/worktree.md"
+step "D20 follow-up: repo-only hooksEnabled/autoSetup warning"
+D2=$(mktemp -d "$QA_TMP_BASE/d20-XXXXXX"); git init -q "$D2/r" && cd "$D2/r" && printf 'x\n' > a && git add a && git commit -qm i
+mkdir -p .issue && printf '{"git":{"worktrunk":{"hooksEnabled":true,"autoSetup":true}}}\n' > .issue/settings.json
+printf '{"worktree":{"layout":"sibling"}}\n' > "$HOME/.issue/settings.json"
+issue environment 1 --check 2>&1; echo "EXIT=$?"
+cd /; rm -rf "${D2:?}"
 cd /; rm -rf "${D:?}"
