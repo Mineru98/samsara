@@ -12,7 +12,7 @@
  *     retryable          남은 단계를 다시 실행해도 되는가
  *     requiresApproval   이어서 실행하려면 승인이 필요한가
  *     hold               승인이 있어도 자동으로 진행하지 않는가
- *     action             호출자가 이어서 할 단계 (none | run | attach-worktree | copy-issue-metadata | apply-settings | inspect)
+ *     action             호출자가 이어서 할 단계 (none | run | attach-worktree | copy-issue-metadata | apply-settings | delete-branches | inspect)
  *     reasons[]          판정 근거
  *     observed           관측한 실제 상태 (관측하지 못했으면 null)
  *   }
@@ -48,14 +48,14 @@ function verdict(classification, action, reasons, observed = null) {
   return { classification, ...POLICY[classification], action, reasons: [reasons].flat(), observed };
 }
 
-/** 이 이슈의 끝나지 않은 작업과 읽지 못한 Journal 파일. */
+/** 이 이슈(issueId 를 주지 않으면 모든 이슈)의 끝나지 않은 작업과 읽지 못한 Journal 파일. */
 export function pendingOperations(cwd, { operationType, issueId }) {
   const pending = [];
   const unreadable = [];
   for (const item of listOperations(cwd)) {
     if (item.error) unreadable.push(item);
-    else if (item.record.operationType === operationType && String(item.record.issueId) === String(issueId)
-      && PENDING.includes(item.record.status)) pending.push(item.record);
+    else if (item.record.operationType === operationType && PENDING.includes(item.record.status)
+      && (issueId === undefined || String(item.record.issueId) === String(issueId))) pending.push(item.record);
   }
   return { pending, unreadable };
 }
@@ -144,6 +144,54 @@ export function reconcileWorktreeCreate(root, record, opts) {
     return verdict('unknown-state', 'inspect', error.message);
   }
   return classifyWorktreeCreate(record, observed);
+}
+
+/* ------------------------------------------------------------------ 워크트리 정리 */
+
+/**
+ * 워크트리 정리(issue-merge cleanup)는 워크트리 제거 → 로컬 브랜치 삭제 → 원격 브랜치 삭제 순이다.
+ * 워크트리 등록, 경로, 사용자 변경을 본다. git 조회가 실패하면 던진다.
+ */
+export function observeWorktreeCleanup(root, record) {
+  const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: root });
+  if (listed.code !== 0) throw new Error(`실제 상태를 조회하지 못했다: ${listed.err}`);
+  const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
+  const entry = parseWorktreeList(listed.out).find((e) => real(e.path) === real(record.worktreePath)) ?? null;
+  const pathExists = Boolean(fs.lstatSync(record.worktreePath, { throwIfNoEntry: false }));
+  let dirty = null;
+  if (entry && pathExists) {
+    const status = git(['--no-optional-locks', 'status', '--porcelain', '-z'], { cwd: entry.path });
+    if (status.code !== 0) throw new Error(`워크트리 상태를 조회하지 못했다: ${status.err}`);
+    dirty = status.out !== '';
+  }
+  return { worktreeRegistered: Boolean(entry), pathExists, dirty, observedAt: new Date().toISOString() };
+}
+
+/** 관측을 분류한다. 순수 함수다. */
+export function classifyWorktreeCleanup(record, o) {
+  if (!record.worktreePath) return verdict('unknown-state', 'inspect', '레코드에 워크트리 경로가 없다', o);
+  // 정리는 running 에 들어간 뒤에야 지운다. 그 전에 멈춘 기록은 지금 상태와 무관하게 아무것도 하지 않았다.
+  if (record.status === 'requested' || record.status === 'prepared') {
+    return verdict('not-executed', 'run', `기록이 ${record.status} 에서 멈춰 제거를 시작하지 않았다`, o);
+  }
+  if (o.worktreeRegistered && o.pathExists) {
+    return o.dirty
+      ? verdict('externally-modified', 'inspect', '워크트리가 남아 있고 커밋하지 않은 변경이 있다. 제거가 일부 진행됐는지 사용자 변경인지 알 수 없다', o)
+      : verdict('not-executed', 'run', '워크트리가 그대로 등록돼 있다', o);
+  }
+  if (o.worktreeRegistered) return verdict('conflicting-state', 'inspect', '워크트리 등록은 남았는데 경로가 없다', o);
+  if (o.pathExists) return verdict('conflicting-state', 'inspect', `경로 ${record.worktreePath} 가 남았는데 워크트리로 등록되지 않았다`, o);
+  return verdict('partially-executed', 'delete-branches', '워크트리는 지워졌고 브랜치 정리가 끝났는지 알 수 없다', o);
+}
+
+export function reconcileWorktreeCleanup(root, record) {
+  let observed;
+  try {
+    observed = observeWorktreeCleanup(root, record);
+  } catch (error) {
+    return verdict('unknown-state', 'inspect', error.message);
+  }
+  return classifyWorktreeCleanup(record, observed);
 }
 
 /* ------------------------------------------------------------------ 설정 갱신 */

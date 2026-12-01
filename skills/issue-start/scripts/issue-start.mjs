@@ -64,7 +64,7 @@ import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
-import { withLocks } from './issue-lock.mjs';
+import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
 import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
@@ -415,10 +415,12 @@ function cmdWorktree(number, root, opts) {
   // 설정 쓰기(shared-settings lock)는 planWorktree·ensureIgnoreBlock 에서 끝났으므로 이 안에서 하지 않는다.
   withLocks([{ scope: 'issue', id: number }], () => {
     const resumed = reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: true, branch, wtPath, dismiss: opts.dismiss });
+    // lock 을 기다리는 동안 같은 이슈의 다른 요청이 워크트리를 만들었을 수 있다. lock 밖에서 세운 계획을 쓰지 않는다.
+    const current = provider.planCreate({ repositoryRoot: root, remote, branch, baseRef: base, worktreePath: wtPath });
     createWorktree(root, number, opts, {
-      provider, selection, plan, remote, base, branch, wtPath, pathTaken, resumed,
+      provider, selection, plan: current, remote, base, branch, wtPath, pathTaken, resumed,
     });
-  }, { cwd: root, operation: 'issue-start worktree' });
+  }, { cwd: root, operation: 'issue-start worktree', timeoutMs: GIT_ADMIN_TIMEOUT_MS });
 }
 
 /**

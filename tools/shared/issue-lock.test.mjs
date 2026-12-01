@@ -665,6 +665,18 @@ describe('timeout, ordering and release', () => {
     assert.equal(attempt([{ scope: 'repository' }], { cwd: main, timeoutMs: 0 }).ok, true, 'violation leaks no lock');
   });
 
+  test('git-admin is the innermost scope: it nests inside issue and worktree, never around them', () => {
+    const { main, linked } = repoWithWorktree('git-admin');
+    let inner = false;
+    withLocks([{ scope: 'issue', id: 4 }, { scope: 'worktree', id: linked }], () => {
+      withLocks([{ scope: 'git-admin' }], () => { inner = true; }, { cwd: main });
+    }, { cwd: main });
+    assert.equal(inner, true);
+    withLocks([{ scope: 'git-admin' }], () => {
+      assert.throws(() => withLocks([{ scope: 'worktree', id: linked }], () => {}, { cwd: main }), { code: 'LOCK_ORDER_VIOLATION' });
+    }, { cwd: main });
+  });
+
   test('issue ids are ordered numerically, so issue 10 nests inside issue 9', () => {
     const { main } = repoWithWorktree('numeric');
     let inner = false;

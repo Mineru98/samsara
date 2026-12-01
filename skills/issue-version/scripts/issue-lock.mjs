@@ -6,8 +6,12 @@
  * GitHub 웹 UI·Actions 는 이 lock 을 모른다. 원격 경쟁은 조건부 원격 연산이 막는다(ADR-007).
  *
  * 위치(ADR-006)
- *   repository · shared-settings · issue · worktree   <git-common-dir>/samsara/locks/
- *   global-user-settings                               <home>/.issue/locks/
+ *   repository · shared-settings · issue · worktree · git-admin   <git-common-dir>/samsara/locks/
+ *   global-user-settings                                           <home>/.issue/locks/
+ *
+ * git-admin 은 가장 안쪽 lock 이다. Git 공용 디렉터리(.git/config, 워크트리 등록, fetch 가 훑는 ref)를 바꾸는
+ * git 명령 구간만 잡는다. Git 은 이 구간이 겹치면 config lock 충돌이나 만드는 중인 워크트리 HEAD 로 실패한다(#263).
+ * 안에 원격 fetch 가 들 수 있어 기다리는 기한이 다른 범위보다 길다.
  *
  * 쓰는 법은 withLocks 하나다. 콜백이 도는 동안만 잡고, 끝나면 놓는다.
  * 사용자 승인 대기나 에이전트 추론을 콜백 안에 넣지 않는다.
@@ -28,6 +32,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { threadId } from 'node:worker_threads';
 
+/**
+ * git-admin 을 기다리는 기한. 안에서 git-admin 을 잡는 바깥 lock(issue·worktree)을 기다리는 쪽도 이 값을 넘긴다.
+ * 바깥 lock 의 소유자가 git-admin 을 이만큼 기다릴 수 있기 때문이다.
+ */
+export const GIT_ADMIN_TIMEOUT_MS = 120_000;
+
 /** 획득 순서. 순위가 낮은 것부터 잡는다. 범위끼리 포함 관계는 없다. */
 const SCOPES = {
   'global-user-settings': { rank: 0, home: true, file: () => 'global-user-settings.lock' },
@@ -35,7 +45,10 @@ const SCOPES = {
   'shared-settings': { rank: 2, file: () => 'shared-settings.lock' },
   issue: { rank: 3, normalize: issueId, file: (id) => `issue-${id}.lock` },
   worktree: { rank: 4, normalize: worktreeId, file: (id) => `worktree-${createHash('sha256').update(id).digest('hex').slice(0, 16)}.lock` },
+  'git-admin': { rank: 5, file: () => 'git-admin.lock', timeoutMs: GIT_ADMIN_TIMEOUT_MS },
 };
+
+const DEFAULT_TIMEOUT_MS = 10_000;
 
 export const LOCK_SCOPES = Object.keys(SCOPES);
 
@@ -79,7 +92,7 @@ export function lockPath(key, opts = {}) {
  * keys 를 고정 순서로 모두 잡고 fn 을 실행한 뒤 역순으로 놓는다.
  * fn 이 Promise 를 돌려주면 settle 된 뒤에 놓는다.
  *
- * opts: cwd, home, operation, timeoutMs(기본 10000), pollMs(기본 50), brief
+ * opts: cwd, home, operation, timeoutMs(기본은 잡는 범위의 기한 중 가장 긴 값, 범위에 없으면 10000), pollMs(기본 50), brief
  */
 export function withLocks(keys, fn, opts = {}) {
   const ordered = orderKeys(keys, opts);
@@ -92,7 +105,7 @@ export function withLocks(keys, fn, opts = {}) {
   }
 
   const started = Date.now();
-  const deadline = started + (opts.timeoutMs ?? 10_000);
+  const deadline = started + (opts.timeoutMs ?? Math.max(DEFAULT_TIMEOUT_MS, ...ordered.map((key) => SCOPES[key.scope].timeoutMs ?? 0)));
   const acquired = [];
   try {
     for (const key of ordered) {
