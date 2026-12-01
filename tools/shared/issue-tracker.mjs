@@ -294,7 +294,9 @@ function githubTracker(root, cfg) {
       } catch {
         return { error: 'gh 출력이 JSON 이 아님' };
       }
-      if (!Number.isInteger(issue?.number) || typeof issue.state !== 'string') return { error: 'gh 응답에 이슈 번호·상태가 없음' };
+      if (!Number.isInteger(issue?.number) || typeof issue.state !== 'string' || typeof issue.body !== 'string') {
+        return { error: 'gh 응답에 이슈 번호·상태·본문이 없음' };
+      }
       return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
     },
 
