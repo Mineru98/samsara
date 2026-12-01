@@ -62,6 +62,9 @@ runx worktree 38 --slug offline --no-status --dry-run
 runx worktree 38 --slug offline --no-status
 git remote set-url origin "$S/origin.git"
 
+runx worktree 50 --branch main --no-status --dry-run
+runx worktree 50 --branch main --no-status
+
 echo; echo "## D31 영문 없는 slug"
 runx worktree 43 --slug 한글 --no-status --dry-run
 runx worktree 43 --slug 한글 --no-status --dry-run --layout children
@@ -78,6 +81,9 @@ runx worktree 6 --slug dep --no-status
 runx worktree 6 --slug dep --no-status --dry-run --allow-pending-predecessors
 runx worktree 404 --slug lookup --no-status
 runx worktree 404 --slug lookup --no-status --dry-run --allow-pending-predecessors
+runx worktree 6 --slug dep --no-status --allow-pending-predecessors
+runx worktree 6 --slug dep --no-status
+runx worktree 6 --slug dep2 --no-status --recover --branch fix/6-other
 
 echo; echo "## D34 issue-end ontology-guard (증거 없는 워크트리)"
 cd "$S/proj-issue-12" && { echo "\$ issue-end ontology-guard"; node "$IE" ontology-guard > "$S/out" 2>&1; code=$?; sed "s#$S#<S>#g" "$S/out" | head -4; echo "exit=$code"; }
