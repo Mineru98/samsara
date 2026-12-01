@@ -1,0 +1,250 @@
+TAP version 13
+# Subtest: T10 sibling: 저장소 옆에 <repo>-issue-<n> 을 만들고 세 키를 출력한다
+ok 1 - T10 sibling: 저장소 옆에 <repo>-issue-<n> 을 만들고 세 키를 출력한다
+  ---
+  duration_ms: 224.597194
+  type: 'test'
+  ...
+# Subtest: T10 children: .issue/worktrees/<n>-<slug> 에 만들고 표시 경로는 상대 경로다
+ok 2 - T10 children: .issue/worktrees/<n>-<slug> 에 만들고 표시 경로는 상대 경로다
+  ---
+  duration_ms: 249.041899
+  type: 'test'
+  ...
+# Subtest: T09 사용자 지정 경로: --path 를 그대로 쓰고 설정과 다르면 경고만 한다
+ok 3 - T09 사용자 지정 경로: --path 를 그대로 쓰고 설정과 다르면 경고만 한다
+  ---
+  duration_ms: 231.245372
+  type: 'test'
+  ...
+# Subtest: T04 같은 이슈를 다시 요청하면 기존 워크트리를 재사용하고 새로 만들지 않는다
+ok 4 - T04 같은 이슈를 다시 요청하면 기존 워크트리를 재사용하고 새로 만들지 않는다
+  ---
+  duration_ms: 384.816322
+  type: 'test'
+  ...
+# Subtest: T11 로컬 브랜치가 있으면 그 브랜치를 그대로 체크아웃한다
+ok 5 - T11 로컬 브랜치가 있으면 그 브랜치를 그대로 체크아웃한다
+  ---
+  duration_ms: 219.598806
+  type: 'test'
+  ...
+# Subtest: T11 원격 브랜치만 있으면 추적 브랜치를 만들어 체크아웃한다
+ok 6 - T11 원격 브랜치만 있으면 추적 브랜치를 만들어 체크아웃한다
+  ---
+  duration_ms: 290.912973
+  type: 'test'
+  ...
+# Subtest: T12 .issue/<n>/ 를 복사하되 evidence·pure-tree 는 빼고 기존 파일은 덮어쓰지 않는다
+ok 7 - T12 .issue/<n>/ 를 복사하되 evidence·pure-tree 는 빼고 기존 파일은 덮어쓰지 않는다
+  ---
+  duration_ms: 206.967215
+  type: 'test'
+  ...
+# Subtest: 배치가 정해지지 않으면 exit 2 와 선택지를 출력하고 아무것도 만들지 않는다
+ok 8 - 배치가 정해지지 않으면 exit 2 와 선택지를 출력하고 아무것도 만들지 않는다
+  ---
+  duration_ms: 99.305596
+  type: 'test'
+  ...
+# Subtest: 워크트리가 아닌 경로가 이미 있으면 exit 1 로 멈추고 덮어쓰지 않는다
+ok 9 - 워크트리가 아닌 경로가 이미 있으면 exit 1 로 멈추고 덮어쓰지 않는다
+  ---
+  duration_ms: 146.901458
+  type: 'test'
+  ...
+# Subtest: dry-run 이 내는 세 키는 실제 생성 결과와 같다
+ok 10 - dry-run 이 내는 세 키는 실제 생성 결과와 같다
+  ---
+  duration_ms: 281.715127
+  type: 'test'
+  ...
+# Subtest: T01 Worktrunk(wt) 가 PATH 에 없어도 기존 흐름이 그대로 동작한다
+ok 11 - T01 Worktrunk(wt) 가 PATH 에 없어도 기존 흐름이 그대로 동작한다
+  ---
+  duration_ms: 250.10769
+  type: 'test'
+  ...
+# Subtest: \#286 --path 가 저장소 안이면 children 안전장치를 똑같이 적용한다
+ok 12 - \#286 --path 가 저장소 안이면 children 안전장치를 똑같이 적용한다
+  ---
+  duration_ms: 442.589641
+  type: 'test'
+  ...
+# Subtest: \#286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 않고 복사한다
+ok 13 - \#286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 않고 복사한다
+  ---
+  duration_ms: 325.468526
+  type: 'test'
+  ...
+# Subtest: \#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다
+ok 14 - \#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다
+  ---
+  duration_ms: 335.763736
+  type: 'test'
+  ...
+# Subtest: \#286 저장소 밖 기존 워크트리를 재사용하면 요청한 저장소 안 경로로 안전장치를 판정하지 않는다
+ok 15 - \#286 저장소 밖 기존 워크트리를 재사용하면 요청한 저장소 안 경로로 안전장치를 판정하지 않는다
+  ---
+  duration_ms: 292.703657
+  type: 'test'
+  ...
+# Subtest: \#286 저장소 안 기존 워크트리를 재사용하면 요청 경로가 밖이어도 안전장치를 건다
+ok 16 - \#286 저장소 안 기존 워크트리를 재사용하면 요청 경로가 밖이어도 안전장치를 건다
+  ---
+  duration_ms: 329.685646
+  type: 'test'
+  ...
+# Subtest: 디렉터리 전용 ignore 패턴으로 무시된 기존 워크트리는 dry-run 에서도 재사용한다
+ok 17 - 디렉터리 전용 ignore 패턴으로 무시된 기존 워크트리는 dry-run 에서도 재사용한다
+  ---
+  duration_ms: 235.489159
+  type: 'test'
+  ...
+# Subtest: \#294 재사용할 때 이미 있는 폴더 안의 새 파일도 채우고 기존 파일은 덮어쓰지 않는다
+ok 18 - \#294 재사용할 때 이미 있는 폴더 안의 새 파일도 채우고 기존 파일은 덮어쓰지 않는다
+  ---
+  duration_ms: 305.987085
+  type: 'test'
+  ...
+# Subtest: \#294 기존 워크트리를 재사용할 때 dry-run 의 세 키는 실제 실행과 같다
+ok 19 - \#294 기존 워크트리를 재사용할 때 dry-run 의 세 키는 실제 실행과 같다
+  ---
+  duration_ms: 371.350971
+  type: 'test'
+  ...
+# Subtest: \#294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다
+ok 20 - \#294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다
+  ---
+  duration_ms: 307.013614
+  type: 'test'
+  ...
+# Subtest: \#286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 안 경로(.issue 밖, evidence 아래)는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다
+ok 21 - \#286 .issue 블록이 없을 때 블록이 무시하지 않을 저장소 안 경로(.issue 밖, evidence 아래)는 dry-run 도 실제 실행도 거부하고 .gitignore 를 바꾸지 않는다
+  ---
+  duration_ms: 437.861184
+  type: 'test'
+  ...
+# Subtest: \#286 .issue 바로 아래 폴더는 블록이 폴더 자체를 무시하지 않으므로 워크트리 자리로 거부한다
+ok 22 - \#286 .issue 바로 아래 폴더는 블록이 폴더 자체를 무시하지 않으므로 워크트리 자리로 거부한다
+  ---
+  duration_ms: 225.222378
+  type: 'test'
+  ...
+# Subtest: \#294 재사용 복사는 워크트리 쪽 심볼릭 링크를 따라가거나 덮어쓰지 않는다
+ok 23 - \#294 재사용 복사는 워크트리 쪽 심볼릭 링크를 따라가거나 덮어쓰지 않는다
+  ---
+  duration_ms: 317.799006
+  type: 'test'
+  ...
+# Subtest: \#294 워크트리 쪽 .issue 나 .issue/<n> 가 링크·파일이면 따라가지 않고 복사를 건너뛴다
+ok 24 - \#294 워크트리 쪽 .issue 나 .issue/<n> 가 링크·파일이면 따라가지 않고 복사를 건너뛴다
+  ---
+  duration_ms: 607.761354
+  type: 'test'
+  ...
+# Subtest: \#294 원본의 빈 하위 폴더도 워크트리로 옮긴다
+ok 25 - \#294 원본의 빈 하위 폴더도 워크트리로 옮긴다
+  ---
+  duration_ms: 231.095339
+  type: 'test'
+  ...
+# Subtest: T01·T67 git.provider 가 native 면 미설정과 같은 출력이고 wt 를 부르지 않는다
+ok 26 - T01·T67 git.provider 가 native 면 미설정과 같은 출력이고 wt 를 부르지 않는다
+  ---
+  duration_ms: 422.707889
+  type: 'test'
+  ...
+# Subtest: git.provider=worktrunk 인데 wt 가 없으면 아무것도 만들지 않고 PROVIDER_HOLD · exit 8 로 멈춘다
+ok 27 - git.provider=worktrunk 인데 wt 가 없으면 아무것도 만들지 않고 PROVIDER_HOLD · exit 8 로 멈춘다
+  ---
+  duration_ms: 184.404776
+  type: 'test'
+  ...
+# Subtest: git.provider=auto 는 실행 전에만 native 로 대체하고 그 사실을 출력과 Journal 에 남긴다
+ok 28 - git.provider=auto 는 실행 전에만 native 로 대체하고 그 사실을 출력과 Journal 에 남긴다
+  ---
+  duration_ms: 231.210011
+  type: 'test'
+  ...
+# Subtest: T07 Worktrunk 실행 중 실패는 native 로 다시 만들지 않고, 재실행은 재조정으로 넘어가 중복 생성이 없다
+ok 29 - T07 Worktrunk 실행 중 실패는 native 로 다시 만들지 않고, 재실행은 재조정으로 넘어가 중복 생성이 없다
+  ---
+  duration_ms: 510.789944
+  type: 'test'
+  ...
+# Subtest: T07 Worktrunk 생성이 시간 초과면 남은 흔적이 없어도 Journal 을 recovery-required 로 남기고 재조정이 분류한다
+ok 30 - T07 Worktrunk 생성이 시간 초과면 남은 흔적이 없어도 Journal 을 recovery-required 로 남기고 재조정이 분류한다
+  ---
+  duration_ms: 1315.797246
+  type: 'test'
+  ...
+# Subtest: T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다
+ok 31 - T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다
+  ---
+  duration_ms: 275.647227
+  type: 'test'
+  ...
+# Subtest: \#211 기본값(꺼짐)에서는 wt.toml hook 이 있어도 아무것도 실행하지 않고 출력·guard·before 가 그대로다
+ok 32 - \#211 기본값(꺼짐)에서는 wt.toml hook 이 있어도 아무것도 실행하지 않고 출력·guard·before 가 그대로다
+  ---
+  duration_ms: 360.574183
+  type: 'test'
+  ...
+# Subtest: \#211 environment 준비 실행과 --approve-hook 은 주 체크아웃에서 거부한다
+ok 33 - \#211 environment 준비 실행과 --approve-hook 은 주 체크아웃에서 거부한다
+  ---
+  duration_ms: 234.796092
+  type: 'test'
+  ...
+# Subtest: \#211 guard 는 깨진 environment.json 에서 예외로 끝나지 않고 SETUP_UNKNOWN 으로 사유를 남기고 막는다
+ok 34 - \#211 guard 는 깨진 environment.json 에서 예외로 끝나지 않고 SETUP_UNKNOWN 으로 사유를 남기고 막는다
+  ---
+  duration_ms: 317.545852
+  type: 'test'
+  ...
+# Subtest: \#211 environment 는 서로 배타인 옵션을 함께 받으면 충돌하는 옵션을 알리고 아무것도 하지 않는다
+ok 35 - \#211 environment 는 서로 배타인 옵션을 함께 받으면 충돌하는 옵션을 알리고 아무것도 하지 않는다
+  ---
+  duration_ms: 629.703741
+  type: 'test'
+  ...
+# Subtest: \#211 T15·T14 autoSetup 이면 메타데이터 복사 뒤 setup 을 기다리고, 승인 없는 hook 은 ENVIRONMENT_HOLD · exit 9 로 구현 전에 멈춘다
+ok 36 - \#211 T15·T14 autoSetup 이면 메타데이터 복사 뒤 setup 을 기다리고, 승인 없는 hook 은 ENVIRONMENT_HOLD · exit 9 로 구현 전에 멈춘다
+  ---
+  duration_ms: 729.90398
+  type: 'test'
+  ...
+# Subtest: \#211 T14 승인된 hook 이 실패하면 worktree 가 HOOK_FAILED · exit 9 로 멈추고 재실행해도 completed 로 바뀌지 않는다
+ok 37 - \#211 T14 승인된 hook 이 실패하면 worktree 가 HOOK_FAILED · exit 9 로 멈추고 재실행해도 completed 로 바뀌지 않는다
+  ---
+  duration_ms: 1007.46464
+  type: 'test'
+  ...
+# Subtest: \#211 T63 native git hook(core.hooksPath post-checkout)과 smudge filter 는 SAMSARA 가 끄지 않고 생성 중에 돈다. 추적 파일을 바꾸면 무결성 검사가 막는다
+ok 38 - \#211 T63 native git hook(core.hooksPath post-checkout)과 smudge filter 는 SAMSARA 가 끄지 않고 생성 중에 돈다. 추적 파일을 바꾸면 무결성 검사가 막는다
+  ---
+  duration_ms: 258.101037
+  type: 'test'
+  ...
+# Subtest: \#211 T49 autoSetup 은 승인된 cache 만 원본 체크아웃에서 복사하고 .issue 와 secret 은 옮기지 않는다
+ok 39 - \#211 T49 autoSetup 은 승인된 cache 만 원본 체크아웃에서 복사하고 .issue 와 secret 은 옮기지 않는다
+  ---
+  duration_ms: 346.803613
+  type: 'test'
+  ...
+# Subtest: \#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011)
+ok 40 - \#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011)
+  ---
+  duration_ms: 264.461527
+  type: 'test'
+  ...
+1..40
+# tests 40
+# suites 0
+# pass 40
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 14490.148294

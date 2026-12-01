@@ -1,0 +1,160 @@
+TAP version 13
+# Subtest: gh-env.mjs detect 는 issue-* 키를 남기고, issue-common 쓰기는 gh-setup 키를 남긴다
+ok 1 - gh-env.mjs detect 는 issue-* 키를 남기고, issue-common 쓰기는 gh-setup 키를 남긴다
+  ---
+  duration_ms: 136.576041
+  type: 'test'
+  ...
+# Subtest: gh-env.mjs 는 자기 키(gh 등)를 통째로 바꿔 이전 값이 섞이지 않는다
+ok 2 - gh-env.mjs 는 자기 키(gh 등)를 통째로 바꿔 이전 값이 섞이지 않는다
+  ---
+  duration_ms: 32.796109
+  type: 'test'
+  ...
+# Subtest: gh-env.mjs 는 손상된 설정을 새로 만들지 않고 오류로 멈춘다
+ok 3 - gh-env.mjs 는 손상된 설정을 새로 만들지 않고 오류로 멈춘다
+  ---
+  duration_ms: 45.716706
+  type: 'test'
+  ...
+# Subtest: gh_env.py detect 는 issue-* 키를 남기고 손상된 설정은 덮지 않는다
+ok 4 - gh_env.py detect 는 issue-* 키를 남기고 손상된 설정은 덮지 않는다
+  ---
+  duration_ms: 116.737984
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 BOM 붙은 설정(ps1 폴백)을 읽고 심볼릭 링크 설정은 대상 파일을 갱신한다
+ok 5 - gh_env.py 는 BOM 붙은 설정(ps1 폴백)을 읽고 심볼릭 링크 설정은 대상 파일을 갱신한다
+  ---
+  duration_ms: 58.874779
+  type: 'test'
+  ...
+# Subtest: R-07 gh-env.sh 폴백은 기존 설정을 덮지 않고, 없을 때만 만든다
+ok 6 - R-07 gh-env.sh 폴백은 기존 설정을 덮지 않고, 없을 때만 만든다
+  ---
+  duration_ms: 46.400608
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 설정 lock 을 기다렸다가 다시 읽어, 그사이 node 가 쓴 키를 지우지 않는다
+ok 7 - gh_env.py 는 설정 lock 을 기다렸다가 다시 읽어, 그사이 node 가 쓴 키를 지우지 않는다
+  ---
+  duration_ms: 1572.093402
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 쓴다
+ok 8 - gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 쓴다
+  ---
+  duration_ms: 98.106848
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 회수 도중 죽은 프로세스가 남긴 claim 도 회수하고 바로 쓴다
+ok 9 - gh_env.py 는 회수 도중 죽은 프로세스가 남긴 claim 도 회수하고 바로 쓴다
+  ---
+  duration_ms: 110.831664
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 lock 을 잡은 뒤 죽은 회수자의 claim 과 죽은 대기자의 .tmp 를 치운다
+ok 10 - gh_env.py 는 lock 을 잡은 뒤 죽은 회수자의 claim 과 죽은 대기자의 .tmp 를 치운다
+  ---
+  duration_ms: 122.39495
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 확인할 수 없는 회수자의 claim 이 막으면 그 claim 경로를 알리고 지우지 않는다
+ok 11 - gh_env.py 는 확인할 수 없는 회수자의 claim 이 막으면 그 claim 경로를 알리고 지우지 않는다
+  ---
+  duration_ms: 105.754178
+  type: 'test'
+  ...
+# Subtest: Node 와 Python 은 비 Linux 에서 서로 남긴 brief 설정 lock 을 회수한다
+ok 12 - Node 와 Python 은 비 Linux 에서 서로 남긴 brief 설정 lock 을 회수한다
+  ---
+  duration_ms: 267.857335
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 경로를 알리고 파일들을 보존한다
+ok 13 - gh_env.py 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 경로를 알리고 파일들을 보존한다
+  ---
+  duration_ms: 80.488295
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 이 플러그인보다 새 schemaVersion 설정을 덮지 않는다
+ok 14 - gh_env.py 는 이 플러그인보다 새 schemaVersion 설정을 덮지 않는다
+  ---
+  duration_ms: 75.824259
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백은 "없음" 확인 뒤 다른 프로세스가 만든 설정을 덮지 않는다
+ok 15 - gh-env.sh 폴백은 "없음" 확인 뒤 다른 프로세스가 만든 설정을 덮지 않는다
+  ---
+  duration_ms: 38.462373
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백의 legacy 이관도 그사이 생긴 설정을 덮지 않는다
+ok 16 - gh-env.sh 폴백의 legacy 이관도 그사이 생긴 설정을 덮지 않는다
+  ---
+  duration_ms: 36.746096
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백의 legacy 이관은 설정이 없으면 그대로 옮긴다
+ok 17 - gh-env.sh 폴백의 legacy 이관은 설정이 없으면 그대로 옮긴다
+  ---
+  duration_ms: 38.664154
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 설정 파일 링크 루프를 빈 설정으로 덮지 않고 SETTINGS_SYMLINK_LOOP 로 멈춘다
+ok 18 - gh_env.py 는 설정 파일 링크 루프를 빈 설정으로 덮지 않고 SETTINGS_SYMLINK_LOOP 로 멈춘다
+  ---
+  duration_ms: 26.018715
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 설정 폴더가 링크 루프이고 구 설정이 있어도 이관 전에 SETTINGS_SYMLINK_LOOP 로 멈춘다
+ok 19 - gh_env.py 는 설정 폴더가 링크 루프이고 구 설정이 있어도 이관 전에 SETTINGS_SYMLINK_LOOP 로 멈춘다
+  ---
+  duration_ms: 37.397438
+  type: 'test'
+  ...
+# Subtest: \#312 gh_env.py 는 설정 lock 폴더가 링크 루프면 스택 트레이스 없이 경로와 조치를 한 줄로 알린다
+ok 20 - \#312 gh_env.py 는 설정 lock 폴더가 링크 루프면 스택 트레이스 없이 경로와 조치를 한 줄로 알린다
+  ---
+  duration_ms: 38.558504
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다
+ok 21 - gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다
+  ---
+  duration_ms: 40.903353
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백의 legacy 이관이 실패하면 사유를 알린다
+ok 22 - gh-env.sh 폴백의 legacy 이관이 실패하면 사유를 알린다
+  ---
+  duration_ms: 36.988742
+  type: 'test'
+  ...
+# Subtest: gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다
+ok 23 - gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다 # SKIP pwsh 없음
+  ---
+  duration_ms: 0.036801
+  type: 'test'
+  ...
+# Subtest: gh_env.py 가 쥔 설정 lock 을 node 는 살아 있는 소유자로 보고 기다린다
+ok 24 - gh_env.py 가 쥔 설정 lock 을 node 는 살아 있는 소유자로 보고 기다린다
+  ---
+  duration_ms: 375.450652
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 쥔 동안 lock 파일이 지워져도 놓을 때 예외 없이 끝난다
+ok 25 - gh_env.py 는 쥔 동안 lock 파일이 지워져도 놓을 때 예외 없이 끝난다
+  ---
+  duration_ms: 36.840594
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 3616.894383

@@ -1,0 +1,244 @@
+TAP version 13
+# Subtest: T42 승인 레코드 없이 merge·close 를 직접 부르면 실행하지 않고 held 한다
+ok 1 - T42 승인 레코드 없이 merge·close 를 직접 부르면 실행하지 않고 held 한다
+  ---
+  duration_ms: 253.57005
+  type: 'test'
+  ...
+# Subtest: T42 dry-run 이 auto 가 아닌 워크트리는 승인 없이 지우지 않는다
+ok 2 - T42 dry-run 이 auto 가 아닌 워크트리는 승인 없이 지우지 않는다
+  ---
+  duration_ms: 658.757522
+  type: 'test'
+  ...
+# Subtest: 승인한 PR·head 는 lock·Journal 을 거쳐 merge 되고 postcondition 을 확인한다
+ok 3 - 승인한 PR·head 는 lock·Journal 을 거쳐 merge 되고 postcondition 을 확인한다
+  ---
+  duration_ms: 750.322101
+  type: 'test'
+  ...
+# Subtest: T43 다른 PR·다른 head 의 승인으로는 merge 하지 않는다
+ok 4 - T43 다른 PR·다른 head 의 승인으로는 merge 하지 않는다
+  ---
+  duration_ms: 979.546797
+  type: 'test'
+  ...
+# Subtest: T43 손으로 만들거나 고친 레코드, 만료된 레코드는 거부한다
+ok 5 - T43 손으로 만들거나 고친 레코드, 만료된 레코드는 거부한다
+  ---
+  duration_ms: 611.827099
+  type: 'test'
+  ...
+# Subtest: T19 승인 뒤 head 가 바뀌면 merge 를 막는다
+ok 6 - T19 승인 뒤 head 가 바뀌면 merge 를 막는다
+  ---
+  duration_ms: 452.023653
+  type: 'test'
+  ...
+# Subtest: T58 승인을 기다리는 사이 head 가 바뀌면 approve 가 그 PR 을 기록하지 않는다
+ok 7 - T58 승인을 기다리는 사이 head 가 바뀌면 approve 가 그 PR 을 기록하지 않는다
+  ---
+  duration_ms: 171.164209
+  type: 'test'
+  ...
+# Subtest: T20 T58 승인 뒤 base 가 바뀌면 preflight 를 다시 계산하고 결과대로 진행하거나 막는다
+ok 8 - T20 T58 승인 뒤 base 가 바뀌면 preflight 를 다시 계산하고 결과대로 진행하거나 막는다
+  ---
+  duration_ms: 1197.890168
+  type: 'test'
+  ...
+# Subtest: T21 승인 뒤 checks 가 바뀌면 CI 판정을 다시 계산한다
+ok 9 - T21 승인 뒤 checks 가 바뀌면 CI 판정을 다시 계산한다
+  ---
+  duration_ms: 986.246849
+  type: 'test'
+  ...
+# Subtest: T70 checks 조회 실패는 CI 없음이나 성공이 아니라 보류다
+ok 10 - T70 checks 조회 실패는 CI 없음이나 성공이 아니라 보류다
+  ---
+  duration_ms: 539.109466
+  type: 'test'
+  ...
+# Subtest: 본문에 자동 종료 문구가 생기면 merge 를 막고, merge 되지 않은 PR 의 이슈는 닫지 않는다
+ok 11 - 본문에 자동 종료 문구가 생기면 merge 를 막고, merge 되지 않은 PR 의 이슈는 닫지 않는다
+  ---
+  duration_ms: 506.432845
+  type: 'test'
+  ...
+# Subtest: cleanup 승인 뒤 워크트리 HEAD 가 바뀌면 지우지 않는다
+ok 12 - cleanup 승인 뒤 워크트리 HEAD 가 바뀌면 지우지 않는다
+  ---
+  duration_ms: 250.494589
+  type: 'test'
+  ...
+# Subtest: 승인 뒤 PR 의 base 브랜치가 바뀌면 merge 를 막는다
+ok 13 - 승인 뒤 PR 의 base 브랜치가 바뀌면 merge 를 막는다
+  ---
+  duration_ms: 361.372769
+  type: 'test'
+  ...
+# Subtest: 승인 없는 cleanup 은 --branch 이름만 바꿔서 auto 판정을 빌릴 수 없다
+ok 14 - 승인 없는 cleanup 은 --branch 이름만 바꿔서 auto 판정을 빌릴 수 없다
+  ---
+  duration_ms: 280.742959
+  type: 'test'
+  ...
+# Subtest: cleanup --dry-run 도 워크트리 브랜치가 --branch 와 다르면 auto 가 아니다
+ok 15 - cleanup --dry-run 도 워크트리 브랜치가 --branch 와 다르면 auto 가 아니다
+  ---
+  duration_ms: 250.564971
+  type: 'test'
+  ...
+# Subtest: T20 T58 preflight 를 본 뒤 승인 전에 base 가 움직여 충돌하면 approve 가 기록하지 않는다
+ok 16 - T20 T58 preflight 를 본 뒤 승인 전에 base 가 움직여 충돌하면 approve 가 기록하지 않는다
+  ---
+  duration_ms: 332.361618
+  type: 'test'
+  ...
+# Subtest: T21 승인 때 있던 check 일부만 사라져도 STALE_CHECKS 로 멈춘다
+ok 17 - T21 승인 때 있던 check 일부만 사라져도 STALE_CHECKS 로 멈춘다
+  ---
+  duration_ms: 452.661443
+  type: 'test'
+  ...
+# Subtest: approve 는 만료된 승인 레코드를 지운다
+ok 18 - approve 는 만료된 승인 레코드를 지운다
+  ---
+  duration_ms: 273.260609
+  type: 'test'
+  ...
+# Subtest: resolve --continue --push 는 승인 레코드 없이 push 하지 않는다
+ok 19 - resolve --continue --push 는 승인 레코드 없이 push 하지 않는다
+  ---
+  duration_ms: 548.990195
+  type: 'test'
+  ...
+# Subtest: resolve push 승인 뒤 해소 내용이 바뀌거나 critic 이 proceed 가 아니면 push 하지 않는다
+ok 20 - resolve push 승인 뒤 해소 내용이 바뀌거나 critic 이 proceed 가 아니면 push 하지 않는다
+  ---
+  duration_ms: 430.797591
+  type: 'test'
+  ...
+# Subtest: resolve --continue 는 커밋이 실패하면 committed 로 보고하지 않는다
+ok 21 - resolve --continue 는 커밋이 실패하면 committed 로 보고하지 않는다
+  ---
+  duration_ms: 285.538717
+  type: 'test'
+  ...
+# Subtest: T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부르지 않는다
+ok 22 - T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부르지 않는다
+  ---
+  duration_ms: 994.050356
+  type: 'test'
+  ...
+# Subtest: T43 같은 승인 레코드로 close 를 다시 불러도 라벨·코멘트·close 를 되풀이하지 않는다
+ok 23 - T43 같은 승인 레코드로 close 를 다시 불러도 라벨·코멘트·close 를 되풀이하지 않는다
+  ---
+  duration_ms: 878.908674
+  type: 'test'
+  ...
+# Subtest: 남이 먼저 닫은 이슈에도 close 는 라벨과 통합 검증 코멘트를 남긴다
+ok 24 - 남이 먼저 닫은 이슈에도 close 는 라벨과 통합 검증 코멘트를 남긴다
+  ---
+  duration_ms: 855.814874
+  type: 'test'
+  ...
+# Subtest: T43 다른 clone 으로 복사한 승인 레코드는 서명이 맞지 않아 거부한다
+ok 25 - T43 다른 clone 으로 복사한 승인 레코드는 서명이 맞지 않아 거부한다
+  ---
+  duration_ms: 354.513129
+  type: 'test'
+  ...
+# Subtest: 승인 서명 키와 레코드는 소유자만 읽고 쓸 수 있다
+ok 26 - 승인 서명 키와 레코드는 소유자만 읽고 쓸 수 있다
+  ---
+  duration_ms: 218.442289
+  type: 'test'
+  ...
+# Subtest: T18 R-11 리뷰 뒤 코드 커밋이 올라오면 approve 가 기록하지 않고 merge 도 하지 않는다
+ok 27 - T18 R-11 리뷰 뒤 코드 커밋이 올라오면 approve 가 기록하지 않고 merge 도 하지 않는다
+  ---
+  duration_ms: 334.767356
+  type: 'test'
+  ...
+# Subtest: T44 T45 증거 전용 커밋 뒤에는 리뷰가 유효하고 PR head 와 merge 승인만 다시 받는다
+ok 28 - T44 T45 증거 전용 커밋 뒤에는 리뷰가 유효하고 PR head 와 merge 승인만 다시 받는다
+  ---
+  duration_ms: 844.740372
+  type: 'test'
+  ...
+# Subtest: PR head 에 review.json 이 없거나 읽을 수 없으면 approve 가 기록하지 않는다
+ok 29 - PR head 에 review.json 이 없거나 읽을 수 없으면 approve 가 기록하지 않는다
+  ---
+  duration_ms: 324.91006
+  type: 'test'
+  ...
+# Subtest: T68 skip 기록은 기존 정책대로 merge 를 막지 않고 skipped-with-reason 으로 보고한다
+ok 30 - T68 skip 기록은 기존 정책대로 merge 를 막지 않고 skipped-with-reason 으로 보고한다
+  ---
+  duration_ms: 654.139982
+  type: 'test'
+  ...
+# Subtest: 충돌 해소 merge 커밋은 그 해소를 critic 이 승인한 기록이 있을 때만 리뷰를 다시 요구하지 않는다
+ok 31 - 충돌 해소 merge 커밋은 그 해소를 critic 이 승인한 기록이 있을 때만 리뷰를 다시 요구하지 않는다
+  ---
+  duration_ms: 1653.068716
+  type: 'test'
+  ...
+# Subtest: 리뷰 뒤 base 를 충돌 없이 합친 PR head 는 리뷰를 다시 요구하지 않고 preflight 만 다시 본다
+ok 32 - 리뷰 뒤 base 를 충돌 없이 합친 PR head 는 리뷰를 다시 요구하지 않고 preflight 만 다시 본다
+  ---
+  duration_ms: 661.975133
+  type: 'test'
+  ...
+# Subtest: critic 승인 뒤 해소 내용이 바뀐 merge 커밋은 리뷰를 다시 요구한다
+ok 33 - critic 승인 뒤 해소 내용이 바뀐 merge 커밋은 리뷰를 다시 요구한다
+  ---
+  duration_ms: 444.658732
+  type: 'test'
+  ...
+# Subtest: diff.mnemonicPrefix 설정이 있어도 critic 승인한 해소를 알아본다
+ok 34 - diff.mnemonicPrefix 설정이 있어도 critic 승인한 해소를 알아본다
+  ---
+  duration_ms: 697.534229
+  type: 'test'
+  ...
+# Subtest: \#259 일괄 승인 뒤 한 PR 의 head 가 바뀌면 그 PR 의 승인만 무효이고 나머지는 merge 된다
+ok 35 - \#259 일괄 승인 뒤 한 PR 의 head 가 바뀌면 그 PR 의 승인만 무효이고 나머지는 merge 된다
+  ---
+  duration_ms: 1399.084236
+  type: 'test'
+  ...
+# Subtest: \#259 merge.noCi=true 에서 check 0개 PR 은 merge 되고 checks 조회 실패 PR 은 보류된다
+ok 36 - \#259 merge.noCi=true 에서 check 0개 PR 은 merge 되고 checks 조회 실패 PR 은 보류된다
+  ---
+  duration_ms: 1135.551046
+  type: 'test'
+  ...
+# Subtest: \#259 R-04 check 0개 PR 의 승인 기록은 merge.noCi 세 값 모두에서 ciGate 판정을 따른다
+ok 37 - \#259 R-04 check 0개 PR 의 승인 기록은 merge.noCi 세 값 모두에서 ciGate 판정을 따른다
+  ---
+  duration_ms: 1255.577107
+  type: 'test'
+  ...
+# Subtest: \#259 merge.autoProceed=true 여도 해소 push 는 승인 레코드와 지금 해소 내용이 맞아야 한다
+ok 38 - \#259 merge.autoProceed=true 여도 해소 push 는 승인 레코드와 지금 해소 내용이 맞아야 한다
+  ---
+  duration_ms: 577.722684
+  type: 'test'
+  ...
+# Subtest: \#259 Journal·승인 레코드·실행 출력에 attribution 줄과 승인자 밖의 개인 정보가 없다
+ok 39 - \#259 Journal·승인 레코드·실행 출력에 attribution 줄과 승인자 밖의 개인 정보가 없다
+  ---
+  duration_ms: 729.417182
+  type: 'test'
+  ...
+1..39
+# tests 39
+# suites 0
+# pass 39
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 24647.652467

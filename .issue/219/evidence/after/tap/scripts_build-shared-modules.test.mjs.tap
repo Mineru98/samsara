@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: 원본을 고치고 빌드 한 번이면 모든 사본이 원본과 같아진다
+ok 1 - 원본을 고치고 빌드 한 번이면 모든 사본이 원본과 같아진다
+  ---
+  duration_ms: 35.16452
+  type: 'test'
+  ...
+# Subtest: 스킬 폴더만 복사해도 각 스크립트가 다른 스킬 없이 실행된다
+ok 2 - 스킬 폴더만 복사해도 각 스크립트가 다른 스킬 없이 실행된다
+  ---
+  duration_ms: 2449.186175
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2518.273508

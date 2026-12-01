@@ -1,0 +1,11 @@
+ref	58c9350	3046b88
+handwrittenFiles	55	56
+handwrittenLines	17642	22165
+sharedSources	0	17
+generatedCopies	3	64
+testFiles	21	53
+testLines	3938	17333
+testCaseDeclarations	208	816
+externalDeps	1 [ajv(tools/issue-ontology/package.json)]	0 []
+settingsSchemaLeaves	schema 없음	30
+failureCodes	23	76

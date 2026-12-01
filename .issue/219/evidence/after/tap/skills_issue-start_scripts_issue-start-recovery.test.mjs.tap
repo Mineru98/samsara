@@ -1,0 +1,106 @@
+TAP version 13
+# Subtest: 브랜치 생성 후 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+ok 1 - 브랜치 생성 후 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+  ---
+  duration_ms: 470.276655
+  type: 'test'
+  ...
+# Subtest: worktree add 후 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+ok 2 - worktree add 후 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+  ---
+  duration_ms: 393.819308
+  type: 'test'
+  ...
+# Subtest: 메타데이터 복사 전 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+ok 3 - 메타데이터 복사 전 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+  ---
+  duration_ms: 378.793859
+  type: 'test'
+  ...
+# Subtest: worktree add 후 SIGTERM 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+ok 4 - worktree add 후 SIGTERM 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+  ---
+  duration_ms: 448.413418
+  type: 'test'
+  ...
+# Subtest: git worktree add 가 실패해 recovery-required 로 남은 기록도 --recover 로 남은 단계만 이어서 끝난다
+ok 5 - git worktree add 가 실패해 recovery-required 로 남은 기록도 --recover 로 남은 단계만 이어서 끝난다
+  ---
+  duration_ms: 362.486511
+  type: 'test'
+  ...
+# Subtest: 중단된 기록과 다른 브랜치로 다시 요청하면 --recover 로도 남의 단계를 이어서 하지 않는다
+ok 6 - 중단된 기록과 다른 브랜치로 다시 요청하면 --recover 로도 남의 단계를 이어서 하지 않는다
+  ---
+  duration_ms: 292.479867
+  type: 'test'
+  ...
+# Subtest: 중단 뒤 다른 주체가 브랜치를 옮겼으면 --recover 로도 진행하지 않고 보류한다
+ok 7 - 중단 뒤 다른 주체가 브랜치를 옮겼으면 --recover 로도 진행하지 않고 보류한다
+  ---
+  duration_ms: 388.787809
+  type: 'test'
+  ...
+# Subtest: 중단 뒤 다른 주체가 워크트리에서 커밋했거나 다른 경로에 붙였으면 보류한다
+ok 8 - 중단 뒤 다른 주체가 워크트리에서 커밋했거나 다른 경로에 붙였으면 보류한다
+  ---
+  duration_ms: 576.686703
+  type: 'test'
+  ...
+# Subtest: dirty 워크트리의 사용자 변경은 재조정과 --recover 를 거쳐도 그대로 남는다
+ok 9 - dirty 워크트리의 사용자 변경은 재조정과 --recover 를 거쳐도 그대로 남는다
+  ---
+  duration_ms: 414.779788
+  type: 'test'
+  ...
+# Subtest: 실제 상태를 확정할 수 없으면 unknown-state 로 보고하고 재시도 가능으로 표시하지 않는다
+ok 10 - 실제 상태를 확정할 수 없으면 unknown-state 로 보고하고 재시도 가능으로 표시하지 않는다
+  ---
+  duration_ms: 294.742724
+  type: 'test'
+  ...
+# Subtest: 완성된 워크트리에 interrupted(PROCESS_EXITED) 기록이 남아 있으면 completed 로 닫고 그대로 재사용한다
+ok 11 - 완성된 워크트리에 interrupted(PROCESS_EXITED) 기록이 남아 있으면 completed 로 닫고 그대로 재사용한다
+  ---
+  duration_ms: 372.746751
+  type: 'test'
+  ...
+# Subtest: dry-run 은 재조정 분류만 알리고 Journal 과 워크트리를 바꾸지 않는다
+ok 12 - dry-run 은 재조정 분류만 알리고 Journal 과 워크트리를 바꾸지 않는다
+  ---
+  duration_ms: 275.868367
+  type: 'test'
+  ...
+# Subtest: base --set 은 이미 같은 값이면 다시 쓰지 않고, 읽을 수 없는 설정은 덮지 않고 멈춘다
+ok 13 - base --set 은 이미 같은 값이면 다시 쓰지 않고, 읽을 수 없는 설정은 덮지 않고 멈춘다
+  ---
+  duration_ms: 183.084526
+  type: 'test'
+  ...
+# Subtest: 기준 브랜치가 .issue 무시를 커밋하지 않아도 옮겨 온 메타데이터를 사용자 변경으로 보지 않는다
+ok 14 - 기준 브랜치가 .issue 무시를 커밋하지 않아도 옮겨 온 메타데이터를 사용자 변경으로 보지 않는다
+  ---
+  duration_ms: 344.26851
+  type: 'test'
+  ...
+# Subtest: 직접 확인한 보류 기록은 --dismiss 로 닫고, Git 상태는 그대로 둔 채 다시 진행한다
+ok 15 - 직접 확인한 보류 기록은 --dismiss 로 닫고, Git 상태는 그대로 둔 채 다시 진행한다
+  ---
+  duration_ms: 500.382647
+  type: 'test'
+  ...
+# Subtest: 확정할 수 없어 running 으로 남은 기록도 --dismiss 로 닫히고, 없는 기록은 거부한다
+ok 16 - 확정할 수 없어 running 으로 남은 기록도 --dismiss 로 닫히고, 없는 기록은 거부한다
+  ---
+  duration_ms: 400.99423
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6154.272609

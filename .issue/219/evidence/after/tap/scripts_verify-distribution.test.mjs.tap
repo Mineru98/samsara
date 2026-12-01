@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: 저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다
+ok 1 - 저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다
+  ---
+  duration_ms: 3525.907142
+  type: 'test'
+  ...
+# Subtest: 버전 불일치, 스킬 밖 import, 로드 중 예외, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다
+ok 2 - 버전 불일치, 스킬 밖 import, 로드 중 예외, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다
+  ---
+  duration_ms: 3293.291007
+  type: 'test'
+  ...
+# Subtest: 설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-policy 가 실패한다(T49)
+ok 3 - 설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-policy 가 실패한다(T49)
+  ---
+  duration_ms: 7090.486212
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13944.78438

@@ -1,0 +1,292 @@
+TAP version 13
+# Subtest: batch approval: every PR passes → picks 전부 승인 (box table)
+ok 1 - batch approval: every PR passes → picks 전부 승인 (box table)
+  ---
+  duration_ms: 122.507334
+  type: 'test'
+  ...
+# Subtest: batch approval: every PR passes → picks 전부 승인 (pipe table, full SHA)
+ok 2 - batch approval: every PR passes → picks 전부 승인 (pipe table, full SHA)
+  ---
+  duration_ms: 107.119934
+  type: 'test'
+  ...
+# Subtest: batch approval: table head differs from the PR head → NEEDS
+ok 3 - batch approval: table head differs from the PR head → NEEDS
+  ---
+  duration_ms: 110.526407
+  type: 'test'
+  ...
+# Subtest: batch approval: worktree HEAD moved past the PR head → NEEDS
+ok 4 - batch approval: worktree HEAD moved past the PR head → NEEDS
+  ---
+  duration_ms: 112.114632
+  type: 'test'
+  ...
+# Subtest: batch approval: PR branch has no worktree → NEEDS
+ok 5 - batch approval: PR branch has no worktree → NEEDS
+  ---
+  duration_ms: 110.32301
+  type: 'test'
+  ...
+# Subtest: batch approval: PR not MERGEABLE+CLEAN → NEEDS
+ok 6 - batch approval: PR not MERGEABLE+CLEAN → NEEDS
+  ---
+  duration_ms: 100.50144
+  type: 'test'
+  ...
+# Subtest: batch approval: worktree has uncommitted changes → NEEDS
+ok 7 - batch approval: worktree has uncommitted changes → NEEDS
+  ---
+  duration_ms: 93.724783
+  type: 'test'
+  ...
+# Subtest: batch approval: table preflight=conflict → NEEDS
+ok 8 - batch approval: table preflight=conflict → NEEDS
+  ---
+  duration_ms: 84.090161
+  type: 'test'
+  ...
+# Subtest: batch approval: table ci=failure → NEEDS
+ok 9 - batch approval: table ci=failure → NEEDS
+  ---
+  duration_ms: 101.055339
+  type: 'test'
+  ...
+# Subtest: batch approval: table critic=block → NEEDS
+ok 10 - batch approval: table critic=block → NEEDS
+  ---
+  duration_ms: 110.04249
+  type: 'test'
+  ...
+# Subtest: batch approval: PR whose issue is outside merge_issues → NEEDS
+ok 11 - batch approval: PR whose issue is outside merge_issues → NEEDS
+  ---
+  duration_ms: 97.981673
+  type: 'test'
+  ...
+# Subtest: batch approval: an issue of merge_issues missing from the table → NEEDS
+ok 12 - batch approval: an issue of merge_issues missing from the table → NEEDS
+  ---
+  duration_ms: 101.434819
+  type: 'test'
+  ...
+# Subtest: batch approval: no MERGE-BATCH line on screen → NEEDS
+ok 13 - batch approval: no MERGE-BATCH line on screen → NEEDS
+  ---
+  duration_ms: 82.406045
+  type: 'test'
+  ...
+# Subtest: batch approval: no integration line → NEEDS
+ok 14 - batch approval: no integration line → NEEDS
+  ---
+  duration_ms: 83.788283
+  type: 'test'
+  ...
+# Subtest: batch approval: two integration lines → NEEDS
+ok 15 - batch approval: two integration lines → NEEDS
+  ---
+  duration_ms: 85.174488
+  type: 'test'
+  ...
+# Subtest: batch approval: only the integration line, no PR line → NEEDS
+ok 16 - batch approval: only the integration line, no PR line → NEEDS
+  ---
+  duration_ms: 84.456921
+  type: 'test'
+  ...
+# Subtest: batch approval: integration=3/4 → NEEDS
+ok 17 - batch approval: integration=3/4 → NEEDS
+  ---
+  duration_ms: 87.69075
+  type: 'test'
+  ...
+# Subtest: batch approval: integration=0/0 → NEEDS
+ok 18 - batch approval: integration=0/0 → NEEDS
+  ---
+  duration_ms: 80.195117
+  type: 'test'
+  ...
+# Subtest: batch approval: integration=0/4 → NEEDS
+ok 19 - batch approval: integration=0/4 → NEEDS
+  ---
+  duration_ms: 72.753087
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (integration with spaces) → NEEDS
+ok 20 - batch approval: malformed MERGE-BATCH line (integration with spaces) → NEEDS
+  ---
+  duration_ms: 87.923586
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (integration with a unit) → NEEDS
+ok 21 - batch approval: malformed MERGE-BATCH line (integration with a unit) → NEEDS
+  ---
+  duration_ms: 77.534932
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (integration with a note) → NEEDS
+ok 22 - batch approval: malformed MERGE-BATCH line (integration with a note) → NEEDS
+  ---
+  duration_ms: 84.323893
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (text after a PR line) → NEEDS
+ok 23 - batch approval: malformed MERGE-BATCH line (text after a PR line) → NEEDS
+  ---
+  duration_ms: 80.956509
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (two spaces between fields) → NEEDS
+ok 24 - batch approval: malformed MERGE-BATCH line (two spaces between fields) → NEEDS
+  ---
+  duration_ms: 88.31065
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (a missing field) → NEEDS
+ok 25 - batch approval: malformed MERGE-BATCH line (a missing field) → NEEDS
+  ---
+  duration_ms: 87.516425
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (an upper-case value) → NEEDS
+ok 26 - batch approval: malformed MERGE-BATCH line (an upper-case value) → NEEDS
+  ---
+  duration_ms: 66.26898
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (a 6-char head) → NEEDS
+ok 27 - batch approval: malformed MERGE-BATCH line (a 6-char head) → NEEDS
+  ---
+  duration_ms: 74.658647
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (a line wrapped by the terminal) → NEEDS
+ok 28 - batch approval: malformed MERGE-BATCH line (a line wrapped by the terminal) → NEEDS
+  ---
+  duration_ms: 86.951485
+  type: 'test'
+  ...
+# Subtest: batch approval: malformed MERGE-BATCH line (MERGE-BATCH mentioned in prose) → NEEDS
+ok 29 - batch approval: malformed MERGE-BATCH line (MERGE-BATCH mentioned in prose) → NEEDS
+  ---
+  duration_ms: 70.485678
+  type: 'test'
+  ...
+# Subtest: batch approval: MERGE-BATCH, not the table, decides (table clean, line says critic=block) → NEEDS
+ok 30 - batch approval: MERGE-BATCH, not the table, decides (table clean, line says critic=block) → NEEDS
+  ---
+  duration_ms: 101.308862
+  type: 'test'
+  ...
+# Subtest: batch approval: MERGE-BATCH lines with bullet, indent and trailing spaces → picks 전부 승인
+ok 31 - batch approval: MERGE-BATCH lines with bullet, indent and trailing spaces → picks 전부 승인
+  ---
+  duration_ms: 115.296152
+  type: 'test'
+  ...
+# Subtest: batch approval: \#250 low screen without MERGE-BATCH (failure text after the step-6 heading) → NEEDS
+ok 32 - batch approval: \#250 low screen without MERGE-BATCH (failure text after the step-6 heading) → NEEDS
+  ---
+  duration_ms: 82.4631
+  type: 'test'
+  ...
+# Subtest: batch approval: \#250 low screen without MERGE-BATCH (a │ line right under the last row (box)) → NEEDS
+ok 33 - batch approval: \#250 low screen without MERGE-BATCH (a │ line right under the last row (box)) → NEEDS
+  ---
+  duration_ms: 76.520078
+  type: 'test'
+  ...
+# Subtest: batch approval: \#250 low screen without MERGE-BATCH (a | line right under the last row (pipe)) → NEEDS
+ok 34 - batch approval: \#250 low screen without MERGE-BATCH (a | line right under the last row (pipe)) → NEEDS
+  ---
+  duration_ms: 87.237986
+  type: 'test'
+  ...
+# Subtest: batch approval: \#250 low screen without MERGE-BATCH (통합  테스트 with two spaces) → NEEDS
+ok 35 - batch approval: \#250 low screen without MERGE-BATCH (통합  테스트 with two spaces) → NEEDS
+  ---
+  duration_ms: 77.349695
+  type: 'test'
+  ...
+# Subtest: batch approval: question merges more PRs than MERGE-BATCH lists → NEEDS
+ok 36 - batch approval: question merges more PRs than MERGE-BATCH lists → NEEDS
+  ---
+  duration_ms: 76.65224
+  type: 'test'
+  ...
+# Subtest: batch approval: question count missing → NEEDS
+ok 37 - batch approval: question count missing → NEEDS
+  ---
+  duration_ms: 75.738877
+  type: 'test'
+  ...
+# Subtest: batch approval: Claude Code question layout (rule, header chip, two-line question) → picks 전부 승인
+ok 38 - batch approval: Claude Code question layout (rule, header chip, two-line question) → picks 전부 승인
+  ---
+  duration_ms: 110.074393
+  type: 'test'
+  ...
+# Subtest: batch approval: re-asked question still shows the previous block and question → NEEDS
+ok 39 - batch approval: re-asked question still shows the previous block and question → NEEDS
+  ---
+  duration_ms: 80.608469
+  type: 'test'
+  ...
+# Subtest: batch approval: re-asked question with the previous question scrolled off, previous block left → NEEDS
+ok 40 - batch approval: re-asked question with the previous question scrolled off, previous block left → NEEDS
+  ---
+  duration_ms: 79.193399
+  type: 'test'
+  ...
+# Subtest: batch approval: previous block left, prose naming the step before the re-asked question → NEEDS
+ok 41 - batch approval: previous block left, prose naming the step before the re-asked question → NEEDS
+  ---
+  duration_ms: 74.637669
+  type: 'test'
+  ...
+# Subtest: batch approval: previous block left, ✔/☐ lines without the question rule before the re-asked question → NEEDS
+ok 42 - batch approval: previous block left, ✔/☐ lines without the question rule before the re-asked question → NEEDS
+  ---
+  duration_ms: 70.975063
+  type: 'test'
+  ...
+# Subtest: batch approval: previous block left, a rule and chip under prose before the re-asked question → NEEDS
+ok 43 - batch approval: previous block left, a rule and chip under prose before the re-asked question → NEEDS
+  ---
+  duration_ms: 79.68016
+  type: 'test'
+  ...
+# Subtest: batch approval: MERGE-BATCH block only below the question → NEEDS
+ok 44 - batch approval: MERGE-BATCH block only below the question → NEEDS
+  ---
+  duration_ms: 85.258998
+  type: 'test'
+  ...
+# Subtest: batch approval: MERGE-BATCH an extra line below the question → NEEDS
+ok 45 - batch approval: MERGE-BATCH an extra line below the question → NEEDS
+  ---
+  duration_ms: 74.336527
+  type: 'test'
+  ...
+# Subtest: batch approval: the same PR listed twice → NEEDS
+ok 46 - batch approval: the same PR listed twice → NEEDS
+  ---
+  duration_ms: 110.734101
+  type: 'test'
+  ...
+# Subtest: batch approval: cursor not on 전부 승인 → NEEDS
+ok 47 - batch approval: cursor not on 전부 승인 → NEEDS
+  ---
+  duration_ms: 77.891786
+  type: 'test'
+  ...
+1..47
+# tests 47
+# suites 0
+# pass 47
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4222.111531

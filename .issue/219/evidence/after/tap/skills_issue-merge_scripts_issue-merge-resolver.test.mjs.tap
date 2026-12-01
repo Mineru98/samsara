@@ -1,0 +1,136 @@
+TAP version 13
+# Subtest: 둘 다 설치돼 있고 설정이 없으면 codex 를 권장하며 묻게 한다
+ok 1 - 둘 다 설치돼 있고 설정이 없으면 codex 를 권장하며 묻게 한다
+  ---
+  duration_ms: 42.514875
+  type: 'test'
+  ...
+# Subtest: --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다
+ok 2 - --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다
+  ---
+  duration_ms: 101.203902
+  type: 'test'
+  ...
+# Subtest: 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다
+ok 3 - 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다
+  ---
+  duration_ms: 115.54904
+  type: 'test'
+  ...
+# Subtest: 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다
+ok 4 - 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다
+  ---
+  duration_ms: 51.403695
+  type: 'test'
+  ...
+# Subtest: 저장소 설정의 실행 계열이 사용자 설정보다 먼저다
+ok 5 - 저장소 설정의 실행 계열이 사용자 설정보다 먼저다
+  ---
+  duration_ms: 45.492759
+  type: 'test'
+  ...
+# Subtest: 허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 다시 묻는다
+ok 6 - 허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 다시 묻는다
+  ---
+  duration_ms: 34.309478
+  type: 'test'
+  ...
+# Subtest: 둘 다 없으면 실패한다
+ok 7 - 둘 다 없으면 실패한다
+  ---
+  duration_ms: 35.750659
+  type: 'test'
+  ...
+# Subtest: codex 사다리는 계열별 최신 버전으로 해석된다
+ok 8 - codex 사다리는 계열별 최신 버전으로 해석된다
+  ---
+  duration_ms: 68.522873
+  type: 'test'
+  ...
+# Subtest: 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다
+ok 9 - 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다
+  ---
+  duration_ms: 48.502773
+  type: 'test'
+  ...
+# Subtest: claude 사다리는 별칭 그대로 opus high → fable low·medium·high
+ok 10 - claude 사다리는 별칭 그대로 opus high → fable low·medium·high
+  ---
+  duration_ms: 31.575359
+  type: 'test'
+  ...
+# Subtest: 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다
+ok 11 - 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다
+  ---
+  duration_ms: 56.647753
+  type: 'test'
+  ...
+# Subtest: run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다
+ok 12 - run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다
+  ---
+  duration_ms: 125.638379
+  type: 'test'
+  ...
+# Subtest: run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다
+ok 13 - run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다
+  ---
+  duration_ms: 101.924364
+  type: 'test'
+  ...
+# Subtest: 사다리 밖 단계는 거부한다
+ok 14 - 사다리 밖 단계는 거부한다
+  ---
+  duration_ms: 29.552437
+  type: 'test'
+  ...
+# Subtest: --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다
+ok 15 - --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다
+  ---
+  duration_ms: 82.949148
+  type: 'test'
+  ...
+# Subtest: 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다
+ok 16 - 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다
+  ---
+  duration_ms: 99.681422
+  type: 'test'
+  ...
+# Subtest: 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다
+ok 17 - 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다
+  ---
+  duration_ms: 86.248062
+  type: 'test'
+  ...
+# Subtest: CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다
+ok 18 - CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다
+  ---
+  duration_ms: 67.866587
+  type: 'test'
+  ...
+# Subtest: merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다
+ok 19 - merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다
+  ---
+  duration_ms: 122.441802
+  type: 'test'
+  ...
+# Subtest: resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다
+ok 20 - resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다
+  ---
+  duration_ms: 108.584161
+  type: 'test'
+  ...
+# Subtest: 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다
+ok 21 - 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다
+  ---
+  duration_ms: 143.318415
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1643.371064
