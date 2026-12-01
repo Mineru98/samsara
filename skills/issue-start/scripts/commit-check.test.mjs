@@ -478,10 +478,10 @@ test('민감 파일명은 commit-check 와 환경 cache 가 같은 규칙으로 
   assert.equal(cacheEntryProblem('keys/id_rsa.bak'), 'denied');
   assert.equal(classifyPath('src/credentials/index.js', { issue: '7', affected: ['src'], related: [], approved: [] }).classification, 'in-scope');
   assert.equal(cacheEntryProblem('config/.env.example'), 'denied');
-  for (const file of ['keys/id_rsa.bak', 'keys/id_ed25519_old', 'docker/.docker/config.json']) {
+  for (const file of ['keys/id_rsa.bak', 'keys/id_ed25519_old', 'docker/.docker/config.json', 'keys/.env.local']) {
     assert.equal(classifyPath(file, { issue: '7', affected: ['keys', 'docker'], related: [], approved: [] }).classification, 'sensitive', file);
   }
-  for (const file of ['src/id_rsa_parser.js', 'docker/.docker/php/Dockerfile']) {
+  for (const file of ['src/id_rsa_parser.js', 'docker/.docker/php/Dockerfile', 'docker/.env.example']) {
     assert.equal(classifyPath(file, { issue: '7', affected: ['src', 'docker'], related: [], approved: [] }).classification, 'in-scope', file);
   }
 });

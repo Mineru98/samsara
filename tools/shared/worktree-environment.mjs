@@ -288,6 +288,7 @@ const CACHE_ONLY = [/^id_(?:rsa|dsa|ecdsa|ed25519)/, /^\.env\./];
 /**
  * 복사하지 않는 이름. 이슈 메타데이터·증거·복구 데이터(.issue), 에이전트 세션, commit-check 가 민감으로 보는 인증 상태·키.
  * `id_rsa*`·`.env.*` 전체는 소스 파일·템플릿 이름과 겹쳐 commit-check 는 좁게 보고, cache 는 넓게 막는다.
+ * cache 는 경로의 모든 조각에 이 규칙을 쓰고(`src/credentials/`), commit-check 는 파일 이름과 인증 디렉터리(`.aws/` 등)에만 쓴다.
  */
 export const isDeniedName = (name) => DENY_NAMES.has(name) || CACHE_ONLY.some((re) => re.test(name)) || isSensitiveName(name);
 
