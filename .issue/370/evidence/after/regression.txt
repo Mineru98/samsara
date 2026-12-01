@@ -1,0 +1,16 @@
+$ TMPDIR=$HOME/.cache/samsara-370-tmp node --test $(git ls-files '*.test.mjs')
+ℹ tests 1050
+ℹ suites 18
+ℹ pass 1038
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+ℹ duration_ms 62093.395778
+
+$ sh scripts/check-shared.sh
+shared modules: 19 sources, 71 copies match
+
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 99/99 match
+capability bundle: 3 copies match

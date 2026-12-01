@@ -1,0 +1,49 @@
+$ TMPDIR=<len 190> node --test skills/issue-merge/scripts/issue-merge-resolver.test.mjs
+✔ 둘 다 설치돼 있고 설정이 없으면 codex 를 권장하며 묻게 한다 (59.051712ms)
+✔ --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다 (106.632088ms)
+✔ 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다 (72.328532ms)
+✔ 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다 (66.894251ms)
+✔ 저장소 설정의 실행 계열이 사용자 설정보다 먼저다 (52.562894ms)
+✔ 허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 다시 묻는다 (57.612181ms)
+✔ 둘 다 없으면 실패한다 (74.267347ms)
+✔ codex 사다리는 계열별 최신 버전으로 해석된다 (83.157399ms)
+✔ 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다 (81.112119ms)
+✔ claude 사다리는 별칭 그대로 opus high → fable low·medium·high (55.309523ms)
+✔ 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다 (65.295712ms)
+✔ run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다 (105.66741ms)
+✔ run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다 (92.656175ms)
+✔ 사다리 밖 단계는 거부한다 (31.07302ms)
+✔ --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다 (79.856126ms)
+✖ 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다 (78.6297ms)
+✔ 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다 (68.575992ms)
+✔ CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다 (102.439546ms)
+✔ merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다 (138.975486ms)
+✔ resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다 (145.663249ms)
+✔ 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다 (163.546553ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 20
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1839.29776
+
+✖ failing tests:
+
+test at skills/issue-merge/scripts/issue-merge-resolver.test.mjs:236:1
+✖ 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다 (78.6297ms)
+  Error: ENOENT: no such file or directory, lstat '/home/mineru/Documents/Github/samsara-issue-370/<지침>'
+      at realpathSync (node:fs:2872:29)
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-370/skills/issue-merge/scripts/issue-merge-resolver.test.mjs:251:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'lstat',
+    path: '/home/mineru/Documents/Github/samsara-issue-370/<지침>'
+  }
