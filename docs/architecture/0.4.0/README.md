@@ -41,7 +41,7 @@
 | 8 | Baseline Test Report | [08-baseline-test-report.md](08-baseline-test-report.md) |
 | 9 | Risk Register | [09-risk-register.md](09-risk-register.md) |
 | 10 | TO-BE Architecture | [10-to-be-architecture.md](10-to-be-architecture.md) |
-| 11 | ADR (001~014 검토, 015~017 상태) | [11-adr.md](11-adr.md) |
+| 11 | ADR (001~014 검토, 015~017 상태. #219 에서 구현과 대조해 갱신) | [11-adr.md](11-adr.md) |
 | 12 | Dependency-aware Backlog | [12-backlog.md](12-backlog.md) |
 | 13 | Phase별 Acceptance Criteria | [13-phase-acceptance-criteria.md](13-phase-acceptance-criteria.md) |
 | - | Environment Setup Trust Boundary (#211, 설계 15장) | [15-environment-trust-boundary.md](15-environment-trust-boundary.md) |
@@ -49,8 +49,9 @@
 | 19 | 내부 오류 코드와 exit code 대응표 (#217, 설계 25장) | [19-error-code-map.md](19-error-code-map.md) |
 | 20 | 통합 상태 조회 필요성 검토와 도입 결론 (#223, 설계 21장) | [20-unified-status-necessity.md](20-unified-status-necessity.md) |
 | 21 | issue-watch 와 0.4.0 상태 조회·scheduler·lock 의 관계 (#257, 설계 5.3·13장·19장·21장) | [21-watch-integration.md](21-watch-integration.md) |
+| 22 | 0.4.0 복잡도 점검 (#219, 설계 5.6·22.3·29.4) | [22-complexity-review.md](22-complexity-review.md) |
 
-Phase 4 의 배포·보안 통합 검증 결과(#264, 설계 32.1)는 [14-security-packaging-validation.md](14-security-packaging-validation.md) 에 있다.
+Phase 4 의 배포·보안 통합 검증 결과(#264, 설계 32.1)는 [14-security-packaging-validation.md](14-security-packaging-validation.md) 에 있다. 설계 26.4 형식의 T01~T70 상태 보고서(#219)는 [16-test-status-report.md](16-test-status-report.md) 에 있다.
 
 설계 33장의 Phase 0 목록에는 "Worktrunk Integration Analysis" 와 "Provider Capability Matrix" 가 따로 있다. 이 묶음에서는 04 하나로 합쳤다.
 

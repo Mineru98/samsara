@@ -2,7 +2,7 @@
 
 설계 30장의 ADR-001~017 을 현재 코드에 비추어 검토했다. 이슈 #194 의 범위는 ADR-001~014 이고, 015~017 은 같은 형식으로 상태만 적었다. 각 ADR 은 설계 30장의 열 가지 항목(Context, Problem, Considered Alternatives, Decision, Rationale, Trade-offs, Risks, Compatibility Impact, Validation Method, Status)을 갖는다.
 
-Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권하는 것이다. `proposed` 는 방향은 맞지만 해당 Phase 착수 때 다시 확인할 것이다. `deferred` 는 지금 필요하지 않은 것이다. 이 문서의 결정은 기준선 분석 결과이고, 각 구현 이슈가 착수할 때 다시 확인한다.
+Status 값은 세 가지다. `accepted` 는 채택해 구현과 테스트가 있는 것이다. `proposed` 는 방향은 맞지만 아직 구현으로 확인하지 못한 것이다. `deferred` 는 지금 필요하지 않은 것이다. 처음 판은 기준선 분석(#194) 결과였다. #219 에서 0.4.0 구현이 모두 들어온 main `888cb27` 의 코드와 대조해 달라진 결정과 근거를 고쳤다. 각 결정이 어느 테스트로 확인되는지와 그 테스트의 실행 결과는 [16](16-test-status-report.md), 구조 점검은 [22](22-complexity-review.md) 에 있다.
 
 ---
 
@@ -24,13 +24,13 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Context**: Worktrunk v0.83.0 은 생성, 재사용, 조회, 브랜치 보존 제거, JSON 출력을 제공한다. dry-run 은 `switch`/`remove` 에 없고 `--path` 는 experimental 이다([04](04-worktrunk-capability-matrix.md)).
 - **Problem**: Worktrunk 에 무엇을 맡길지.
 - **Considered Alternatives**: ① 워크트리 실행만 위임 ② 경로·hook·merge 까지 위임 ③ 도입하지 않음.
-- **Decision**: ① 실행(생성·제거·조회)만 위임한다. 경로 결정, dry-run 계획, postcondition 검증, merge 는 SAMSARA 에 남긴다. 호출 시 `--no-hooks`, `--foreground`, `--format json` 을 기본으로 준다.
+- **Decision**: ① 실행(생성·제거·조회)만 위임한다. 경로 결정, dry-run 계획, postcondition 검증, merge 는 SAMSARA 에 남긴다. 모든 호출에 `--no-hooks` 와 `--format=json` 을 준다. `switch` 는 `--no-cd` 와 SAMSARA 가 정한 `--path` 를, `remove` 는 `--foreground` 와 `--no-delete-branch` 를 더한다(`worktree-provider.mjs` `worktrunkProvider`). `--foreground` 는 백그라운드 제거가 기본인 `remove` 에만 있는 옵션이다(R-23).
 - **Rationale**: 설계 14.10. `wt merge` 는 로컬 merge 라서 SAMSARA 의 PR 기반 merge 거버넌스와 맞지 않는다.
 - **Trade-offs**: Worktrunk 의 경로 템플릿과 hook 을 쓰지 못한다. 승인된 setup 은 #211 이 SAMSARA 쪽에서 연다(ADR-011). Worktrunk 호출의 `--no-hooks` 는 그대로다.
 - **Risks**: R-22, R-23, R-24.
 - **Compatibility Impact**: 선택 기능이라 기본 사용자에게는 없음.
-- **Validation Method**: #207 에서 실제 CLI 로 capability 를 판정한다. #210 Provider 계약 테스트를 native·worktrunk 양쪽에서 같은 기대값으로 돌린다.
-- **Status**: proposed (로컬 미검증).
+- **Validation Method**: #207 에서 실제 CLI 로 capability 를 판정한다. #210 Provider 계약 테스트를 native·worktrunk 양쪽에서 같은 기대값으로 돌린다(`worktree-provider.test.mjs`, `issue-start-worktree.test.mjs`). 실제 `wt` 사례는 `SAMSARA_TEST_WT` 를 줄 때만 돈다. #219 에서 v0.83.0(aarch64 musl)으로 모두 실행했다([16](16-test-status-report.md) T02·T03·T15·T46·T47·T62).
+- **Status**: accepted (#207, #210). 다른 플랫폼 빌드의 `wt` 로는 돌려 보지 않았다.
 
 ## ADR-003 GitButler Reference-only Integration
 
@@ -55,7 +55,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Trade-offs**: phase 와 실행 명령이 같은 함수를 공유해야 하므로 공통 모듈 정리(#196)가 먼저다.
 - **Risks**: R-20, R-21.
 - **Compatibility Impact**: 실행 명령의 사전 검사가 늘어난다. 기존 호출이 held 될 수 있다.
-- **Validation Method**: 직접 호출 재현(`close --issue` 를 phase 없이 실행)이 held 로 바뀌는지 테스트한다. 기존 merge 테스트 38건이 통과하는지 본다.
+- **Validation Method**: 직접 호출 재현(`close --issue` 를 phase 없이 실행)이 held 로 바뀌는지 테스트한다(`issue-merge-guard.test.mjs` T42). 기준선의 merge 테스트 38건은 지금 `issue-merge-*.test.mjs` 안에 그대로 있고 통과한다([16](16-test-status-report.md) T39).
 - **Status**: accepted.
 
 ## ADR-005 Operation Journal instead of Global ACID Transaction
@@ -83,11 +83,12 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Decision (lock, #202)**: 저장소 범위 lock(`repository`, `shared-settings`, `issue`, `worktree`, `agent`(#257), `git-admin`)은 `<git-common-dir>/samsara/locks/` 에 둔다. 사용자 홈 설정(`~/.issue/settings.json`)을 보호하는 `global-user-settings` 만 `<home>/.issue/locks/` 에 둔다. 구현은 `tools/shared/issue-lock.mjs` 이며 `repoIdentity` 가 `git rev-parse --path-format=absolute --git-common-dir` 를 realpath 로 정규화한다. lock 파일은 누가 잡고 있는지만 적고 진척 판정 정본이 되지 않는다. issue-watch 상태(`<repo>/.issue/watchdog/`)와 경로가 겹치지 않는다.
 - **Decision (journal, #203)**: journal 은 `<git-common-dir>/samsara/journal/<operationId>.json` 에 작업마다 파일 하나로 둔다. 위치는 lock 과 같은 `repoIdentity` 로 정하므로 주 체크아웃과 모든 linked worktree 가 같은 journal 을 읽는다. 작업 하나는 시작한 프로세스만 쓰므로 공유 쓰기 대상이 없고 lock 을 쓰지 않는다. 쓰기는 같은 디렉터리 임시 파일(`O_EXCL`, 0600) → fsync → rename → 디렉터리 fsync 로 원자적이다. 본문에 sha256 `checksum` 을 넣어 잘린 파일·변조를 `JOURNAL_CORRUPT` 로, 다른 `schemaVersion` 은 `JOURNAL_UNSUPPORTED_SCHEMA` 로 구분한다. 디렉터리는 0700 이고 `samsara/`·`journal/` 이 symlink 거나 다른 사용자 소유면 `JOURNAL_UNSAFE_PATH` 로 멈춘다. 레코드는 `O_NOFOLLOW` 로 읽는다. 스키마에 없는 필드는 받지 않고, 외부 출력이 들어가는 `errorSummary`·`observedState` 에서 민감한 이름의 환경변수 값, GitHub·Slack 토큰 형식, `Bearer`/`token` 값, URL 자격증명을 가린다. 보존은 끝난 작업만 대상으로 30일 경과분과 최근 200개 밖을 지우고, 진행·복구 대기 작업과 읽지 못한 파일은 남긴다. 죽은 쓰기가 남긴 임시 파일은 1시간 뒤 지운다. 데이터베이스나 상주 프로세스는 두지 않는다.
 - **Rationale**: bare 저장소와 링크된 워크트리에서도 하나로 정해진다. 이미 issue-review 가 이 방식이다.
-- **Trade-offs**: 사용자가 파일을 찾기 어렵다(`.git` 아래). 설정 파일 위치를 옮길지는 #204 에서 정한다.
-- **Risks**: 위치를 바꾸면 기존 기록을 못 읽는다. 이관 경로가 필요하다.
-- **Compatibility Impact**: 중간. 설정 파일 위치가 바뀔 수 있다.
-- **Validation Method**: 주 체크아웃, 링크된 워크트리, 하위 디렉터리, bare 저장소에서 같은 경로가 나오는지 테스트한다.
-- **Status**: proposed.
+- **Decision (설정, #204·#262)**: ② 는 lock·journal·승인 레코드·scheduler 에만 적용한다. 저장소 설정은 옮기지 않는다. 일반 저장소는 주 체크아웃의 `.issue/settings.json`, 주 체크아웃이 없는 bare 저장소만 `<git-common-dir>/samsara/settings.json` 이다(ADR-019, `issue-settings.mjs` `projectSettingsPath`).
+- **Trade-offs**: 사용자가 파일을 찾기 어렵다(`.git` 아래). 그래서 사람이 고치는 설정은 주 체크아웃에 남겼다.
+- **Risks**: 없음. 설정 위치를 바꾸지 않아 이관 경로가 필요 없다.
+- **Compatibility Impact**: 없음.
+- **Validation Method**: 주 체크아웃, 링크된 워크트리, 하위 디렉터리, bare 저장소에서 같은 경로가 나오는지 테스트한다(`issue-lock.test.mjs`, `issue-journal.test.mjs`, `issue-settings.test.mjs` R-14).
+- **Status**: accepted (#202, #203, #204).
 
 ## ADR-007 Local Lock and Remote Enforcement Separation
 
@@ -114,7 +115,7 @@ Status 값은 다섯 가지다. `accepted` 는 Phase 0 근거로 채택을 권�
 - **Trade-offs**: 원격 경쟁 실패를 재시도·재검증 경로로 처리해야 한다(#216).
 - **Risks**: lock 을 원격 보호로 오해하는 문서화.
 - **Compatibility Impact**: 없음.
-- **Validation Method**: 같은 이슈로 `worktree` 를 동시에 두 번 실행해 하나만 진행되는지 본다. 원격 head 가 바뀐 상태에서 merge 가 `head-changed` 로 실패하는지 본다(기존 테스트 `issue-merge-head.test.mjs:69`).
+- **Validation Method**: 같은 이슈로 `worktree` 를 동시에 여러 번 실행해 하나만 진행되는지 본다(`parallel-worktree-recovery.test.mjs` T04). 원격 head 가 바뀐 상태에서 merge 가 `head-changed` 로 실패하는지 본다(`issue-merge-head.test.mjs`).
 - **Status**: accepted.
 
 ## ADR-008 Execution-time Approval Validation
@@ -197,7 +198,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **#256**: cleanup 도 같은 선택을 실행 전에 한다(`operation: 'remove'`). `worktrunk` 판정 실패는 issue-merge 의 held 규약대로 `CLEANUP_PROVIDER_HOLD` · exit 3 이다.
 - **#210 확정**: ②의 대체는 `git.provider=auto` 에서만 한다. `worktrunk` 는 사용자가 명시한 선택이므로 판정이 실패하면 HOLD(exit 8)한다. 대체를 허용하는 별도 설정 키는 두지 않는다(설계 22.3). 대체 사실은 stderr 와 Journal `providerSelection` 에 남는다.
 - **Rationale**: ③은 같은 워크트리를 두 Provider 가 만들게 되어 부분 상태가 생긴다(설계 14.9).
-- **Trade-offs**: 사용자가 worktrunk 를 명시했는데 native 로 돌 수 있다. 출력에 사실을 남긴다.
+- **Trade-offs**: `auto` 를 고른 사용자는 판정이 실패하면 native 로 돈다. 출력과 Journal 에 사실을 남긴다. `worktrunk` 를 명시한 사용자는 native 로 돌지 않고 exit 8 로 멈춘다.
 - **Risks**: 되돌아간 사실을 놓치면 사용자가 혼란스럽다.
 - **Compatibility Impact**: 없음.
 - **Validation Method**: `wt` 가 없는 PATH 와 플래그가 없는 가짜 `wt` 로 판정 실패 → native 경로를 테스트한다.
@@ -219,7 +220,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 
 ## ADR-012 Single Source of Truth for Issue Dependency
 
-- **Context**: 의존 관계 정본은 이슈 본문 `## 선행 이슈` 다. 파서가 둘이다. `predecessorNumbers` 는 목록 줄만 읽고, `watchdog.sh:172-181` 은 섹션 안의 `#N` 을 모두 잡는다.
+- **Context**: 의존 관계 정본은 이슈 본문 `## 선행 이슈` 다. 기준선에서는 파서가 둘이었다. `predecessorNumbers` 는 목록 줄만 읽고, `watchdog.sh` 는 섹션 안의 `#N` 을 모두 잡았다. #257 뒤로 watchdog 은 `issue-merge deps --facts` 를 불러 같은 `predecessorNumbers` 로 판정한다([21](21-watch-integration.md)).
 - **Problem**: 의존 그래프를 어디에 둘지.
 - **Considered Alternatives**: ① 별도 그래프 파일 ② 이슈 본문을 정본으로 두고 그래프는 계산값으로 ③ GitHub sub-issue/관계 기능.
 - **Decision**: ②. 파서는 `predecessorNumbers` 하나로 맞춘다.
@@ -243,7 +244,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
   출력 필드(`worktreeRemoved`, `branchDeleted`, `remoteBranchDeleted`, `remoteBranchReason`, `evidencePreserved`)와 exit code 는 두 Provider 에서 같다. 다른 값은 `provider` 하나다. `merge.autoProceed` 와 7단계 질문(보존 / 보관하고 정리)은 1단계의 `auto`·승인 판정만 바꾸고 2·3단계 규칙은 바꾸지 않는다.
   0.3.15 테스트 13건 중 6건은 dry-run 이 "물어야 함" 으로 판정한 워크트리를 기록 없이 직접 지운다. 그 호출은 ADR-008(#206)로 held 다. 그 6건은 단언을 바꾸지 않고 사용자 승인에 해당하는 `approve` 단계만 앞에 둔다. #256 증거가 원본 파일을 그대로 돌리며 승인만 주입해 13건 통과와 단언 동일성을 확인한다.
 - **Rationale**: 기존 기능이 이미 테스트로 검증되어 있다. ③은 로컬 merge 라서 PR 거버넌스와 맞지 않는다.
-- **Trade-offs**: `merge-candidates.py`(Python)와 issue-merge(Node)의 판정 규칙을 합치는 작업이 필요하다.
+- **Trade-offs**: 기준선에서는 `merge-candidates.py`(Python)와 issue-merge(Node)의 판정 규칙이 갈라져 있었다. #215 가 후보 판정을 `issue-merge-candidates.mjs` 로 옮겨 `ciGate` 를 쓰게 했고 `.py` 는 지웠다.
 - **Risks**: R-03, R-04.
 - **Compatibility Impact**: herdr-orch 의 후보 판정이 바뀐다.
 - **Validation Method**: 기존 issue-merge 테스트 전체 통과. 조회 실패 stub 에서 MERGE 가 나오지 않는다.
@@ -251,7 +252,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 
 ## ADR-014 Local Merge Scheduler and GitHub Merge Queue Separation
 
-- **Context**: 이 저장소에는 GitHub merge queue 나 CI 워크플로가 없다(`.github/` 없음). 로컬 scheduler 는 없다.
+- **Context**: 이 저장소에는 GitHub merge queue 나 CI 워크플로가 없다(`.github/` 없음). 기준선에는 로컬 scheduler 가 없었고, #215 가 `issue-merge-scheduler.mjs` 를 더했다.
 - **Problem**: merge 순서와 대기를 로컬에서 관리할지 GitHub 에 맡길지.
 - **Considered Alternatives**: ① GitHub merge queue 만 사용 ② 로컬 scheduler 만 ③ 로컬 scheduler 는 이슈 의존 순서와 승인 대기를 관리하고, 원격 merge 경쟁은 GitHub(head 조건, 브랜치 보호)이 막는다.
 - **Decision**: ③. merge queue 가 켜진 저장소에서는 로컬 scheduler 가 queue 에 넣는 데서 멈춘다.
@@ -269,5 +270,5 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 | ADR | 제목 | 현재 근거 | Status |
 | --- | --- | --- | --- |
 | ADR-015 | Optional Stacked Branch | 지금은 모든 브랜치를 base 에서 독립적으로 뗀다. 32.3 은 별도 승인을 조건으로 둔다. #222 필요성 검토 결과 보류했다. 간선 대기 중앙값 29분, 사슬 착수 당김 상한 277분에 비해 squash merge 마다 restack·재검증 비용이 든다. 재검토 조건은 [17](17-stacked-preview-necessity.md) | deferred (#222) |
-| ADR-016 | Shared Module Packaging Strategy | 복제 8종, 정본·동기화 스크립트 없음, 검사 범위 일부(07 C). 단일 원본에서 사본을 생성하고 전체 비교를 권한다 | proposed (#196) |
-| ADR-017 | Recovery Data and Checkpoint Protection | #205 결정: checkpoint 는 `refs/samsara/checkpoints/<이슈>/<operation>` 에 커밋을 가리키는 로컬 ref 로만 둔다(`issue-recovery.mjs` 의 `createCheckpoint`, 이미 있으면 덮지 않음). 미커밋 변경·untracked·ignored 파일의 자동 snapshot 은 하지 않는다. `refs/heads`·`refs/tags` 밖이라 `git push`, `git push --all` 로 나가지 않는다(테스트로 확인). `git push --mirror` 는 `refs/*` 를 모두 보내므로 이 ref 도 원격에 나간다. mirror 백업을 쓰는 저장소는 그 원격에 checkpoint 가 복제된다는 것을 알고 써야 한다. Native 워크트리 제거 전 백업 ref 는 만들지 않는다(#208). cleanup 은 깨끗한 워크트리만 승인 없이 지우고, 그때 내용은 모두 커밋에 있다. 로컬 브랜치는 `git branch -d` 라 merge 되지 않은 커밋은 브랜치와 함께 남고, 원격 작업 브랜치는 PR merge·head 일치·증거 URL 미참조일 때만 지운다. 미커밋 변경은 사용자가 그 상태를 승인하고 `--force` 를 준 경우에만 버린다 | accepted (#205, #208) |
+| ADR-016 | Shared Module Packaging Strategy | #196 결정: `tools/shared/` 가 단일 원본이고 `scripts/build-shared-modules.mjs` 가 스킬마다 사본을 만든다(원본 17개, 사본 64개). `--check`(`scripts/check-shared.sh`)는 사본 전체를 바이트 단위로 비교한다. 기준선의 부분 블록 비교(07 C, R-10)는 없어졌다. 스킬 단독 설치는 `verify-distribution.mjs` 가 확인한다(T34·T36) | accepted (#196) |
+| ADR-017 | Recovery Data and Checkpoint Protection | #205 결정: checkpoint 를 둔다면 `refs/samsara/checkpoints/<이슈>/<operation>` 에 커밋을 가리키는 로컬 ref 로만 둔다. 미커밋 변경·untracked·ignored 파일의 자동 snapshot 은 하지 않는다. #219 갱신: 0.4.0 에서 checkpoint 를 만드는 작업이 없다. Native 워크트리 제거 전 백업 ref 는 만들지 않기로 했고(#208), commit·amend·rebase 같은 history 변경은 SAMSARA 가 실행하지 않는다. #205 가 만든 `createCheckpoint`·`readCheckpoint` 는 테스트만 불러서 5.6(쓰이지 않는 인터페이스)에 따라 지웠다([22](22-complexity-review.md)). 다시 필요해지면 이 결정의 ref 위치와 아래 전송 조건을 그대로 쓴다. `refs/heads`·`refs/tags` 밖의 ref 는 `git push`, `git push --all` 로 나가지 않지만 `git push --mirror` 로는 나간다. 복구 데이터(Journal·lock·승인 레코드·scheduler)는 ref 가 아니라 `<git-common-dir>/samsara/` 아래 파일이라 어떤 push 로도 나가지 않는다. cleanup 은 깨끗한 워크트리만 승인 없이 지우고, 그때 내용은 모두 커밋에 있다. 로컬 브랜치는 `git branch -d` 라 merge 되지 않은 커밋은 브랜치와 함께 남고, 원격 작업 브랜치는 PR merge·head 일치·증거 URL 미참조일 때만 지운다. 미커밋 변경은 사용자가 그 상태를 승인하고 `--force` 를 준 경우에만 버린다 | accepted (#205, #208) |
