@@ -356,13 +356,26 @@ function checkBranchName(root, number, branch) {
 /**
  * 선행 이슈가 끝나지 않았으면 워크트리를 만들지 않는다(fetch 의 start guard 와 같은 판정).
  * fetch 가 남긴 issue.json 이 있으면 그 본문을, 없으면 트래커의 본문을 본다. 선행이 없으면 트래커를 부르지 않는다.
+ * 본문이나 선행 이슈를 조회하지 못하면 통과로 보지 않고 멈춘다.
  */
 function checkPredecessors(root, number, opts) {
   if (opts.allowPendingPredecessors) return;
   const local = issueJson(root, number);
   const tracker = createTracker(root, { repo: opts.repo, settings: readIssueSettings({ persist: !opts.dryRun }) });
-  const fact = readyFact(typeof local.body === 'string' ? local : tracker.issueView(number), tracker);
-  if (!fact.readyChecked || fact.ready) return;
+  const issue = typeof local.body === 'string' ? local : tracker.issueView(number);
+  const stop = (reason) => {
+    console.error(`✗ ${reason} 워크트리를 만들지 않았다.\n`
+      + '  다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다.'
+      + ' 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.');
+    process.exit(2);
+  };
+  if (!issue) stop(`이슈 ${tracker.displayKey(number)} 를 트래커에서 읽지 못해 선행을 확인하지 못했다.`);
+  const fact = readyFact(issue, tracker);
+  if (fact.ready) return;
+  if (!fact.readyChecked) {
+    if (predecessorNumbers(issue.body).length) stop('선행 이슈를 조회하지 못해 선행을 확인하지 못했다.');
+    return;
+  }
   console.error('✗ 선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다.\n'
     + '  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.');
   process.exit(2);

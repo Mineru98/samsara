@@ -351,6 +351,10 @@ test('각 명령의 --json 출력이 references/observe.md 의 구조와 같다'
     openIssues: [{ number: 7, title: 'x', labels: [{ name: 'status:close' }] }],
   });
   f.interruptWorktree();
+  mkdirSync(path.join(f.dir, 'issues'), { recursive: true });
+  writeFileSync(path.join(f.dir, 'issues', '130.json'), JSON.stringify({
+    number: 130, title: 'other', state: 'OPEN', labels: [], body: '본문\n', url: 'https://github.com/o/r/issues/130',
+  }));
   assert.equal(f.start(['worktree', '130', '--slug', 'other', '--no-status']).code, 0);
   await holdIssueLock(t, f, 901);
   writeFileSync(path.join(f.dir, 'agents.json'), JSON.stringify({ result: { agents: [

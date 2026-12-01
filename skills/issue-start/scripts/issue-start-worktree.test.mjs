@@ -150,6 +150,8 @@ test('T11 원격 브랜치만 있으면 추적 브랜치를 만들어 체크아�
 test('#350 다른 이슈 번호가 든 --branch 는 그 이슈의 워크트리를 돌려주지 않고 dry-run 과 실제 실행 모두 거부한다', (t) => {
   const f = fixture(t);
   assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 0);
+  mkdirSync(path.join(f.repo, '.issue/8'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue/8/issue.json'), JSON.stringify({ number: 8, labels: [{ name: 'bug' }], body: '' }));
   const before = f.worktreeCount();
   for (const extra of [['--dry-run'], []]) {
     const r = f.run('worktree', '8', '--branch', BRANCH, '--no-status', ...extra);
@@ -209,6 +211,49 @@ test('#350 영문·숫자가 없는 slug 는 issue-<n> 으로 대신해 브랜�
   assert.match(r.err, /issue-7 로 대신한다/);
   assert.equal(keys(r.out).BRANCH, 'fix/7-issue-7');
   assert.equal(keys(r.out).WORKTREE_DISPLAY, '.issue/worktrees/7');
+});
+
+/** issue view 에 대해 이슈 번호별로 응답하는 가짜 gh. 표에 없는 번호는 조회 실패(exit 1)다. */
+function fakeGh(t, issues) {
+  const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-fake-gh-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  for (const [number, issue] of Object.entries(issues)) writeFileSync(path.join(bin, `${number}.json`), JSON.stringify(issue));
+  writeFileSync(path.join(bin, 'gh'), [
+    '#!/bin/sh',
+    `[ "$1 $2" = "issue view" ] && [ -e "${bin}/$3.json" ] && exec cat "${bin}/$3.json"`,
+    'exit 1',
+  ].join('\n'), { mode: 0o755 });
+  return { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+}
+
+test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 병행 착수 옵션이면 만든다', (t) => {
+  const f = fixture(t, { env: fakeGh(t, {}) });
+  rmSync(path.join(f.repo, '.issue/7/issue.json'));
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.err, /트래커에서 읽지 못해 선행을 확인하지 못했다/);
+    assert.match(r.err, /다음 행동: .*--allow-pending-predecessors/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
+  assert.equal(f.worktreeCount(), 2);
+});
+
+test('#350 issue.json 이 없어도 트래커 본문에 선행이 없으면 만들고, 선행 이슈를 조회하지 못하면 멈춘다', (t) => {
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const f = fixture(t, { env: fakeGh(t, {
+    7: { number: 7, title: 't', state: 'OPEN', body: '## 선행 이슈\n\n- #5\n', labels: [], url: url(7) },
+  }) });
+  rmSync(path.join(f.repo, '.issue/7/issue.json'));
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 2, r.out);
+  assert.match(r.err, /선행 이슈를 조회하지 못해 선행을 확인하지 못했다/);
+  assert.equal(f.worktreeCount(), 1);
+
+  const g = fixture(t, { env: fakeGh(t, { 7: { number: 7, title: 't', state: 'OPEN', body: '본문\n', labels: [], url: url(7) } }) });
+  rmSync(path.join(g.repo, '.issue/7/issue.json'));
+  assert.equal(g.run('worktree', '7', '--slug', 'demo', '--no-status').code, 0);
 });
 
 test('#350 선행 이슈가 끝나지 않았으면 worktree 직접 호출도 만들지 않고, 병행 착수 옵션이면 만든다', (t) => {
@@ -367,6 +412,8 @@ test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재�
   const wt = keys(r.out).WORKTREE_PATH;
   assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
 
+  mkdirSync(path.join(f.repo, '.issue/8'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.issue/8/issue.json'), JSON.stringify({ number: 8, labels: [{ name: 'bug' }], body: '' }));
   const fresh = f.run('worktree', '8', '--slug', 'other', '--branch', 'fix/8-other', '--no-status');
   assert.equal(fresh.code, 1, fresh.out);
   assert.match(fresh.err, /git fetch origin main --prune 실패/);

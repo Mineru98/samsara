@@ -48,10 +48,14 @@ function fixture(t, {
   const settingsDir = path.join(home, legacy ? '.issue-plugin' : '.issue');
   mkdirSync(settingsDir, { recursive: true });
   writeFileSync(path.join(settingsDir, 'settings.json'), `${JSON.stringify({ worktree: { layout } })}\n`);
-  // issue.json 이 없으면 worktree 가 트래커에서 선행 이슈를 읽는다. 실제 gh 를 부르지 않게 조회 실패를 돌려준다.
+  // issue.json 이 없으면 worktree 가 트래커에서 선행 이슈를 읽는다. 실제 gh 대신 선행 없는 이슈를 돌려준다.
   const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-dryrun-gh-'));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
-  writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  writeFileSync(path.join(bin, 'gh'), [
+    '#!/bin/sh',
+    '[ "$1 $2" = "issue view" ] || exit 1',
+    'printf \'{"number":%s,"title":"t","state":"OPEN","body":"","labels":[],"url":"https://github.com/o/r/issues/%s"}\\n\' "$3" "$3"',
+  ].join('\n'), { mode: 0o755 });
   const env = {
     ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`,
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
