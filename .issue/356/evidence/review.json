@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "issue": 356,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "952390ef9840b52d09c16f7c8568db909dc31eac",
+  "reviewedSha": "5b35a0593fa8cd1fb9e243886ef7e47d7fa89009",
+  "coverage": {
+    "total_files": 44,
+    "reviewed_files": 1,
+    "skipped_files": [
+      {
+        "path": "scripts/cli-usage.test.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "scripts/security-secrets.test.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/gh-setup/scripts/gh-env.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/gh-setup/scripts/gh-env.ps1",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/gh-setup/scripts/gh_env.py",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/github-issue-pr-convention/scripts/convention.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/end-tab.sh",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/handle.sh",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/merge-launch.sh",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/start-finish.sh",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/start-tab.sh",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/watch-tab.sh",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/watch-tab.test.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/watch.sh",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-create/scripts/attribution-cleanup.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-create/scripts/attribution-cleanup.test.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-create.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-end/scripts/capture.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-end.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-args.test.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-phase.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-resolve.test.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-review.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-start/scripts/capture.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-observe.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start-phase.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-version.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "tools/shared/capture.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "tools/shared/issue-common.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      },
+      {
+        "path": "tools/shared/issue-tracker.mjs",
+        "reason": "ac246b5 이후 변경 없음. 3회차 리뷰(ac246b5)까지에서 검토함"
+      }
+    ]
+  },
+  "findings": []
+}

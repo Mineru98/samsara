@@ -84,5 +84,5 @@ test('closes the new tab when the create response has no pane id', () => {
 test('missing arguments print usage and exit 2', () => {
   const r = run([], ['0.3.13']);
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /usage: watch-tab\.sh/);
+  assert.match(r.stderr, /사용법: watch-tab\.sh/);
 });

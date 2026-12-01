@@ -11,7 +11,7 @@ node <skill>/scripts/attribution-cleanup.mjs                    # 현재 저장�
 node <skill>/scripts/attribution-cleanup.mjs --repo owner/name  # 다른 저장소
 ```
 
-`--repo` 값이 없거나 `--` 로 시작하면 아무것도 조회하지 않고 사용법 오류(exit 1)로 끝난다.
+`--repo` 값이 없거나 `--` 로 시작하면 아무것도 조회하지 않고 사용법 오류(exit 2)로 끝난다.
 
 아무것도 바꾸지 않는다. 찾은 글마다 종류(`issue` / `pr` / `comment` / `review` / `review-comment` / `release`), 번호, 주소, 지울 줄을 출력하고 마지막에 `FOUND=<글 수>` 를 남긴다. 종류 칸은 가장 긴 `review-comment` 폭에 맞춘다.
 PR 리뷰는 GraphQL 로 PR 100개씩 한 번에 받고, 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다.

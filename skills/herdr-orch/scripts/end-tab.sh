@@ -3,6 +3,9 @@
 # usage: end-tab.sh <agent-name>
 # Moves the cursor down until the cursor line contains 종료 (its number differs per screen), then closes the tab.
 set -uo pipefail
+usage() { printf '%s\n' "사용법: end-tab.sh <agent-name>" "  마지막 '다음 행동' 질문에 종료를 고르고 그 agent 의 tab 을 닫는다." >&2; exit 2; }
+[ $# -eq 1 ] || usage
+case $1 in -*) usage;; esac
 A=$1
 j() { python3 -c "import sys,json;d=json.load(sys.stdin)['result']['agent'];print(d[\"$1\"])"; }
 P=$(herdr agent get "$A" | j pane_id); T=$(herdr agent get "$A" | j tab_id)

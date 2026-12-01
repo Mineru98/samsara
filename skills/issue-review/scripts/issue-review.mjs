@@ -5,7 +5,7 @@ import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 
-const USAGE = `Usage:
+const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
   node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--base <branch>]
   node issue-review.mjs skip   --issue <n> --reason <사유> [--base <branch>]
@@ -137,14 +137,22 @@ function cmdRecord(opts) {
   if (!opts.input) fail('--input <findings.json> 이 필요하다');
   if (!opts.target) fail('--target <리뷰한 커밋> 이 필요하다. target 의 REVIEW_TARGET 을 넘긴다');
   const current = reviewTarget();
-  if (git(['rev-parse', '--verify', '--quiet', `${opts.target}^{commit}`], { allowFail: true }) !== current) {
-    fail(`리뷰한 커밋(${opts.target}) 뒤에 코드가 바뀌었다(현재 ${current}). 다시 리뷰한다`, 4);
+  const reviewed = git(['rev-parse', '--verify', '--quiet', `${opts.target}^{commit}`], { allowFail: true });
+  if (!reviewed) fail(`--target 의 커밋을 이 저장소에서 찾지 못했다: ${opts.target}. target 의 REVIEW_TARGET 값을 그대로 넘긴다`);
+  if (reviewed !== current) fail(`리뷰한 커밋(${opts.target}) 뒤에 코드가 바뀌었다(현재 ${current}). 다시 리뷰한다`, 4);
+  let text;
+  try {
+    text = readFileSync(opts.input, 'utf8');
+  } catch (error) {
+    fail(error.code === 'ENOENT'
+      ? `--input 파일이 없다: ${opts.input}`
+      : `--input 파일을 읽지 못했다(${error.code ?? error.message}): ${opts.input}`);
   }
   let input;
   try {
-    input = JSON.parse(readFileSync(opts.input, 'utf8'));
-  } catch (error) {
-    fail(`findings JSON 을 읽지 못했다: ${error.message}`);
+    input = JSON.parse(text);
+  } catch {
+    fail(`--input 파일이 JSON 이 아니다: ${opts.input}. 서브에이전트가 낸 findings JSON 을 그대로 저장했는지 확인한다`);
   }
   const coverage = input?.coverage ?? {};
   const skippedFiles = coverage.skipped_files ?? [];
@@ -229,8 +237,9 @@ function cmdCheck(opts) {
 
 const [command, ...rest] = process.argv.slice(2);
 const commands = { target: cmdTarget, record: cmdRecord, skip: cmdSkip, check: cmdCheck };
-if (!commands[command]) {
-  console.error(USAGE);
-  process.exit(command ? 2 : 0);
+if ([command, ...rest].includes('--help') || [command, ...rest].includes('-h')) {
+  console.log(USAGE);
+  process.exit(0);
 }
+if (!Object.hasOwn(commands, command ?? '')) fail(`${command ? `알 수 없는 명령: ${command}` : '명령이 필요하다'}\n\n${USAGE}`);
 reportSettingsError(() => commands[command](parseArgs(rest)));

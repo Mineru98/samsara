@@ -55,7 +55,7 @@ import {
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, mainCheckout, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
-  readIssueSettings, getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
+  readIssueSettings, getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS, STATUS_ORDER,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -85,8 +85,10 @@ import { redact } from './issue-redact.mjs';
 
 export { affectedPaths };
 
-function usage(exitCode = 1) {
-  console.error(`Usage:
+function usage(exitCode = 2, reason = '') {
+  const write = exitCode === 0 ? console.log : console.error;
+  if (reason) console.error(`✗ ${reason}\n`);
+  write(`사용법:
   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
   node issue-start.mjs worktree <issue-number> [options]
   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
@@ -100,6 +102,9 @@ function usage(exitCode = 1) {
   node issue-start.mjs operations|worktrees|locks|queue [--json]
   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
   node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <${STATUS_ORDER.map((s) => s.slice(7)).join('|')}> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
   node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
 
 fetch:
@@ -1237,7 +1242,8 @@ function main() {
     process.exitCode = runAgentLaunchCli(argv.slice(1), findRepoRoot());
     return;
   }
-  if (!argv.length || argv.includes('-h') || argv.includes('--help')) usage(argv.length ? 0 : 1);
+  if (argv.includes('-h') || argv.includes('--help')) usage(0);
+  if (!argv.length) usage(2, '명령이 필요하다');
 
   const mode = argv[0];
   if (OBSERVE_COMMANDS.includes(mode)) {
@@ -1248,10 +1254,7 @@ function main() {
     });
     return;
   }
-  if (!MODES.has(mode)) {
-    console.error(`✗ 알 수 없는 모드: ${mode}`);
-    usage();
-  }
+  if (!MODES.has(mode)) usage(2, `알 수 없는 명령: ${mode}`);
 
   if (mode === 'status') {
     const number = parseIssueNumber(argv[1]);
@@ -1299,19 +1302,14 @@ function main() {
     else if (arg === '--revoke-hook') opts.revokeHook = argv[++i] ?? '';
     else if (arg === '--revoke-cache') opts.revokeCache = argv[++i] ?? '';
     else if (arg === '--timeout') opts.timeout = argv[++i] ?? '';
-    else if (arg.startsWith('-')) {
-      console.error(`✗ 알 수 없는 옵션: ${arg}`);
-      usage();
-    } else number = parseIssueNumber(arg);
+    else if (arg.startsWith('-')) usage(2, `알 수 없는 옵션: ${arg}`);
+    else number = parseIssueNumber(arg);
   }
 
   if (opts.layout && !WORKTREE_LAYOUTS.includes(opts.layout)) {
     fail(`알 수 없는 배치: ${opts.layout} (가능: ${WORKTREE_LAYOUTS.join(', ')})`);
   }
-  if (NEEDS_NUMBER.has(mode) && !number) {
-    console.error('✗ 이슈 번호가 필요하다 (예: 59, #59, 이슈 URL)');
-    usage();
-  }
+  if (NEEDS_NUMBER.has(mode) && !number) usage(2, '이슈 번호가 필요하다 (예: 59, #59, 이슈 URL)');
 
   const root = repoRoot();
   switch (mode) {

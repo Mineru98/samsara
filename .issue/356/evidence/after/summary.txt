@@ -1,0 +1,79 @@
+PASS  ① issue-create --help → stdout·exit 0
+PASS  ① issue-create -h → stdout·exit 0
+PASS  ① issue-create (인자 없음) → 원인·usage·exit≠0
+PASS  ① issue-create bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① issue-start --help → stdout·exit 0
+PASS  ① issue-start -h → stdout·exit 0
+PASS  ① issue-start (인자 없음) → 원인·usage·exit≠0
+PASS  ① issue-start bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① issue-end --help → stdout·exit 0
+PASS  ① issue-end -h → stdout·exit 0
+PASS  ① issue-end (인자 없음) → 원인·usage·exit≠0
+PASS  ① issue-end bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① issue-merge --help → stdout·exit 0
+PASS  ① issue-merge -h → stdout·exit 0
+PASS  ① issue-merge (인자 없음) → 원인·usage·exit≠0
+PASS  ① issue-merge bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① issue-review --help → stdout·exit 0
+PASS  ① issue-review -h → stdout·exit 0
+PASS  ① issue-review (인자 없음) → 원인·usage·exit≠0
+PASS  ① issue-review bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① issue-version --help → stdout·exit 0
+PASS  ① issue-version -h → stdout·exit 0
+PASS  ① issue-version (인자 없음) → 원인·usage·exit≠0
+PASS  ① issue-version bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① gh-env --help → stdout·exit 0
+PASS  ① gh-env -h → stdout·exit 0
+PASS  ① gh-env (인자 없음) → 원인·usage·exit≠0
+PASS  ① gh-env bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① convention --help → stdout·exit 0
+PASS  ① convention -h → stdout·exit 0
+PASS  ① convention bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① attribution-cleanup --help → stdout·exit 0
+PASS  ① attribution-cleanup -h → stdout·exit 0
+PASS  ① attribution-cleanup bogus-cmd → 원인·usage·인자 없음과 같은 exit
+PASS  ① 모르는 명령 exit 가 모든 CLI 에서 같다
+PASS  ② issue-start usage 에 phase
+PASS  ② issue-end usage 에 phase
+PASS  ② issue-merge usage 에 phase
+PASS  ② issue-start usage 에 overview
+PASS  ② overview abc → 번호 오류
+PASS  ② issue-start phase (요청 없음) → 한국어 ✗ 오류·exit 2
+PASS  ② issue-end phase (요청 없음) → 한국어 ✗ 오류·exit 2
+PASS  ② issue-merge phase (요청 없음) → 한국어 ✗ 오류·exit 2
+PASS  ③ herdr-orch end-tab.sh (none) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch end-tab.sh (--help) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch handle.sh (none) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch handle.sh (--help) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch merge-launch.sh (none) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch merge-launch.sh (--help) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch start-finish.sh (none) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch start-finish.sh (--help) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch start-tab.sh (none) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch start-tab.sh (--help) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch watch.sh (none) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch watch.sh (--help) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch watch-tab.sh (none) → 한국어 사용법·exit 2·herdr 0회
+PASS  ③ herdr-orch watch-tab.sh (--help) → 한국어 사용법·exit 2·herdr 0회
+PASS  ④ issue-create status 7 (상태 없음) → undefined 누출 없음
+PASS  ④ issue-start status 7 (상태 없음) → undefined 누출 없음
+PASS  ④ issue-end status 7 (상태 없음) → undefined 누출 없음
+PASS  ④ issue-merge status 7 (상태 없음) → undefined 누출 없음
+PASS  ④ issue-merge candidates (--base 없음) → ERROR: 접두어 없음
+PASS  ④ 소스에 ERROR: 접두어 출력 0건
+PASS  ④ 오류 접두어·문체 규칙이 한 곳(19-error-code-map.md)에 문서화
+PASS  ⑤ gh-env plan --os darwin → 거부·허용값 안내
+PASS  ⑤ gh_env.py plan --os darwin → 거부·허용값 안내
+PASS  ⑤ gh-env plan --os plan9 → 거부·허용값 안내
+PASS  ⑤ gh_env.py plan --os plan9 → 거부·허용값 안내
+PASS  ⑤ gh-env usage 에 --os 허용값
+PASS  ⑤ gh-env config set terminals '' → 거부, 저장 안 됨
+PASS  ⑤ gh-env config set 비배열 키 → 어디서 바꾸는지 안내
+PASS  ⑤ gh-env.ps1 폴백 os/family/arch 가 node 와 같다
+PASS  ⑤ gh-env.ps1 폴백 권한 0700/0600
+PASS  ⑤ issue-review record 없는 sha → 커밋을 찾지 못함으로 안내
+PASS  ⑤ issue-review record 없는 입력 파일 → 원인대로 안내
+PASS  ⑤ issue-review record 깨진 JSON → 원인대로 안내
+
+PASS=76 FAIL=0
+HEAD=5b35a0593fa8cd1fb9e243886ef7e47d7fa89009

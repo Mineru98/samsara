@@ -1652,7 +1652,7 @@ test('#355 없는 --batch-file 은 스택 없이 한 줄로 끝난다', () => {
   try {
     const r = w.cli('approve', '--operation', 'pr-merge', '--batch-file', path.join(w.tmp, 'missing.txt'));
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /^ERROR: --batch-file 을 읽지 못했습니다\(ENOENT\): /);
+    assert.match(r.stderr, /^✗ --batch-file 을 읽지 못했습니다\(ENOENT\): /);
     assert.doesNotMatch(r.stderr, /\n\s+at /);
   } finally {
     w.done();

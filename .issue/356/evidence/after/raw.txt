@@ -1,0 +1,1175 @@
+$ node skills/issue-create/scripts/issue-create.mjs --help
+  out| 사용법:
+  out|   node issue-create.mjs mode
+  out|   node issue-create.mjs gate
+  out|   node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
+  out|   node issue-create.mjs labels [--repo <owner/name>]
+  out|   node issue-create.mjs create --title <제목> --body-file <파일> [options]
+  out|   node issue-create.mjs unlabeled [--state open|all] [--limit <n>] [--repo <o/n>]
+  out|   node issue-create.mjs label <issue-number> --label <name> [--label <name>...]
+  out|   node issue-create.mjs ensure-label <name> [--color <hex>] [--desc <설명>]
+  out|   node issue-create.mjs status <issue-number> <open|plan|in-process|review|close>
+  out|   node issue-create.mjs version-label [--bump patch|minor|major]
+  out| 
+  out| gate:
+  out|   커밋 수·원격·이슈 이력·빌드 설정·소스 규모를 확인해
+  out|   READY / ASK / SKIP 중 하나를 출력한다.
+  out| 
+  out| create options:
+  out|   --title <t>          이슈 제목 (필수)
+  out|   --body-file <f>      이슈 본문 마크다운 파일 (필수)
+  out|   --label <name>       라벨 (필수, 여러 번 지정 가능, 저장소에 있는 것만. version:X.Y.Z 는 없으면 만든다)
+  out|   --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
+  out|   --no-status          생성 후 status:open 자동 부착을 생략한다
+  out|   --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
+  out|   --no-version         대상 버전 라벨(version:X.Y.Z) 자동 부착을 생략한다
+  out|                        --label version:X.Y.Z 를 직접 넘기면 --bump·--no-version 보다 그 값이 우선한다
+  out|                        --repo 로 다른 저장소에 등록할 때는 자동으로 붙이지 않는다
+  out|   --assignee <login>   담당자 (@me 가능)
+  out|   --request-file <f>   원본 요청 기록. 생략 시 --body-file 을 복사
+  out|   --duplicate-review-file <f>  candidate/targets JSON으로 생성 전 중복을 검토
+  out|   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
+  out|   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
+  out|   --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용)
+  out| 
+  out| request.md 는 .issue/<번호>/ 에 남고, .issue 는 .gitignore 에 자동 등록된다.
+  out|   --dry-run            트래커를 호출하지 않고 실행 계획만 출력
+  out|   -h, --help           이 도움말
+  out| 
+  out| 이슈 백엔드는 ~/.issue/settings.json 의 provider.type 이 정한다 (github 기본 | jira).
+  out| 암묵적인 이슈 등록 여부는 issue.createMode 가 정한다 (issue-first 기본 | direct).
+  out| 
+  exit=0
+
+$ node skills/issue-create/scripts/issue-create.mjs -h
+  out| 사용법:
+  out|   node issue-create.mjs mode
+  out|   node issue-create.mjs gate
+  out|   node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
+  out|   node issue-create.mjs labels [--repo <owner/name>]
+  out|   node issue-create.mjs create --title <제목> --body-file <파일> [options]
+  out|   node issue-create.mjs unlabeled [--state open|all] [--limit <n>] [--repo <o/n>]
+  out|   node issue-create.mjs label <issue-number> --label <name> [--label <name>...]
+  out|   node issue-create.mjs ensure-label <name> [--color <hex>] [--desc <설명>]
+  out|   node issue-create.mjs status <issue-number> <open|plan|in-process|review|close>
+  out|   node issue-create.mjs version-label [--bump patch|minor|major]
+  out| 
+  out| gate:
+  out|   커밋 수·원격·이슈 이력·빌드 설정·소스 규모를 확인해
+  out|   READY / ASK / SKIP 중 하나를 출력한다.
+  out| 
+  out| create options:
+  out|   --title <t>          이슈 제목 (필수)
+  out|   --body-file <f>      이슈 본문 마크다운 파일 (필수)
+  out|   --label <name>       라벨 (필수, 여러 번 지정 가능, 저장소에 있는 것만. version:X.Y.Z 는 없으면 만든다)
+  out|   --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
+  out|   --no-status          생성 후 status:open 자동 부착을 생략한다
+  out|   --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
+  out|   --no-version         대상 버전 라벨(version:X.Y.Z) 자동 부착을 생략한다
+  out|                        --label version:X.Y.Z 를 직접 넘기면 --bump·--no-version 보다 그 값이 우선한다
+  out|                        --repo 로 다른 저장소에 등록할 때는 자동으로 붙이지 않는다
+  out|   --assignee <login>   담당자 (@me 가능)
+  out|   --request-file <f>   원본 요청 기록. 생략 시 --body-file 을 복사
+  out|   --duplicate-review-file <f>  candidate/targets JSON으로 생성 전 중복을 검토
+  out|   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
+  out|   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
+  out|   --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용)
+  out| 
+  out| request.md 는 .issue/<번호>/ 에 남고, .issue 는 .gitignore 에 자동 등록된다.
+  out|   --dry-run            트래커를 호출하지 않고 실행 계획만 출력
+  out|   -h, --help           이 도움말
+  out| 
+  out| 이슈 백엔드는 ~/.issue/settings.json 의 provider.type 이 정한다 (github 기본 | jira).
+  out| 암묵적인 이슈 등록 여부는 issue.createMode 가 정한다 (issue-first 기본 | direct).
+  out| 
+  exit=0
+
+$ node skills/issue-create/scripts/issue-create.mjs bogus-cmd
+  err| ✗ 알 수 없는 명령: bogus-cmd
+  err| 
+  err| 사용법:
+  err|   node issue-create.mjs mode
+  err|   node issue-create.mjs gate
+  err|   node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
+  err|   node issue-create.mjs labels [--repo <owner/name>]
+  err|   node issue-create.mjs create --title <제목> --body-file <파일> [options]
+  err|   node issue-create.mjs unlabeled [--state open|all] [--limit <n>] [--repo <o/n>]
+  err|   node issue-create.mjs label <issue-number> --label <name> [--label <name>...]
+  err|   node issue-create.mjs ensure-label <name> [--color <hex>] [--desc <설명>]
+  err|   node issue-create.mjs status <issue-number> <open|plan|in-process|review|close>
+  err|   node issue-create.mjs version-label [--bump patch|minor|major]
+  err| 
+  err| gate:
+  err|   커밋 수·원격·이슈 이력·빌드 설정·소스 규모를 확인해
+  err|   READY / ASK / SKIP 중 하나를 출력한다.
+  err| 
+  err| create options:
+  err|   --title <t>          이슈 제목 (필수)
+  err|   --body-file <f>      이슈 본문 마크다운 파일 (필수)
+  err|   --label <name>       라벨 (필수, 여러 번 지정 가능, 저장소에 있는 것만. version:X.Y.Z 는 없으면 만든다)
+  err|   --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
+  err|   --no-status          생성 후 status:open 자동 부착을 생략한다
+  err|   --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
+  err|   --no-version         대상 버전 라벨(version:X.Y.Z) 자동 부착을 생략한다
+  err|                        --label version:X.Y.Z 를 직접 넘기면 --bump·--no-version 보다 그 값이 우선한다
+  err|                        --repo 로 다른 저장소에 등록할 때는 자동으로 붙이지 않는다
+  err|   --assignee <login>   담당자 (@me 가능)
+  err|   --request-file <f>   원본 요청 기록. 생략 시 --body-file 을 복사
+  err|   --duplicate-review-file <f>  candidate/targets JSON으로 생성 전 중복을 검토
+  err|   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
+  err|   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
+  err|   --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용)
+  err| 
+  err| request.md 는 .issue/<번호>/ 에 남고, .issue 는 .gitignore 에 자동 등록된다.
+  err|   --dry-run            트래커를 호출하지 않고 실행 계획만 출력
+  err|   -h, --help           이 도움말
+  err| 
+  err| 이슈 백엔드는 ~/.issue/settings.json 의 provider.type 이 정한다 (github 기본 | jira).
+  err| 암묵적인 이슈 등록 여부는 issue.createMode 가 정한다 (issue-first 기본 | direct).
+  err| 
+  exit=2
+
+$ node skills/issue-create/scripts/issue-create.mjs
+  err| ✗ 명령이 필요하다
+  err| 
+  err| 사용법:
+  err|   node issue-create.mjs mode
+  err|   node issue-create.mjs gate
+  err|   node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
+  err|   node issue-create.mjs labels [--repo <owner/name>]
+  err|   node issue-create.mjs create --title <제목> --body-file <파일> [options]
+  err|   node issue-create.mjs unlabeled [--state open|all] [--limit <n>] [--repo <o/n>]
+  err|   node issue-create.mjs label <issue-number> --label <name> [--label <name>...]
+  err|   node issue-create.mjs ensure-label <name> [--color <hex>] [--desc <설명>]
+  err|   node issue-create.mjs status <issue-number> <open|plan|in-process|review|close>
+  err|   node issue-create.mjs version-label [--bump patch|minor|major]
+  err| 
+  err| gate:
+  err|   커밋 수·원격·이슈 이력·빌드 설정·소스 규모를 확인해
+  err|   READY / ASK / SKIP 중 하나를 출력한다.
+  err| 
+  err| create options:
+  err|   --title <t>          이슈 제목 (필수)
+  err|   --body-file <f>      이슈 본문 마크다운 파일 (필수)
+  err|   --label <name>       라벨 (필수, 여러 번 지정 가능, 저장소에 있는 것만. version:X.Y.Z 는 없으면 만든다)
+  err|   --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
+  err|   --no-status          생성 후 status:open 자동 부착을 생략한다
+  err|   --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
+  err|   --no-version         대상 버전 라벨(version:X.Y.Z) 자동 부착을 생략한다
+  err|                        --label version:X.Y.Z 를 직접 넘기면 --bump·--no-version 보다 그 값이 우선한다
+  err|                        --repo 로 다른 저장소에 등록할 때는 자동으로 붙이지 않는다
+  err|   --assignee <login>   담당자 (@me 가능)
+  err|   --request-file <f>   원본 요청 기록. 생략 시 --body-file 을 복사
+  err|   --duplicate-review-file <f>  candidate/targets JSON으로 생성 전 중복을 검토
+  err|   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
+  err|   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
+  err|   --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용)
+  err| 
+  err| request.md 는 .issue/<번호>/ 에 남고, .issue 는 .gitignore 에 자동 등록된다.
+  err|   --dry-run            트래커를 호출하지 않고 실행 계획만 출력
+  err|   -h, --help           이 도움말
+  err| 
+  err| 이슈 백엔드는 ~/.issue/settings.json 의 provider.type 이 정한다 (github 기본 | jira).
+  err| 암묵적인 이슈 등록 여부는 issue.createMode 가 정한다 (issue-first 기본 | direct).
+  err| 
+  exit=2
+
+$ node skills/issue-start/scripts/issue-start.mjs --help
+  out| 사용법:
+  out|   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  out|   node issue-start.mjs worktree <issue-number> [options]
+  out|   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  out|   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  out|   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  out|   node issue-start.mjs migrate [--dry-run]
+  out|   node issue-start.mjs branch-push
+  out|   node issue-start.mjs sync-base [--base <branch>]
+  out|   node issue-start.mjs base [--set <branch>] [--default <branch>]
+  out|   node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  out|   node issue-start.mjs operations|worktrees|locks|queue [--json]
+  out|   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  out|   node issue-start.mjs doctor [--offline] [--json]
+  out|   node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  out|   node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  out|   node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  out|   node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
+  out| 
+  out| fetch:
+  out|   이슈 본문·코멘트·라벨을 .issue/<번호>/issue.json / issue.md 로 저장하고
+  out|   본문에 포함된 이미지를 .issue/<번호>/images/ 로 내려받는다.
+  out| 
+  out| worktree options:
+  out|   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
+  out|   --prefix <p>     브랜치 prefix (fix|feat|docs|chore|refactor). 생략 시 라벨로 추론
+  out|   --branch <name>  브랜치 이름 전체를 직접 지정 (--slug/--prefix 무시)
+  out|   --base <branch>  분기 기준 브랜치 (기본: 저장소 설정 기록 → origin/HEAD 판별)
+  out|   --layout <l>     이번 실행에 한해 배치 강제 (sibling|children)
+  out|   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
+  out|   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
+  out|   --allow-pending-predecessors  선행 이슈가 끝나지 않아도 병행 착수한다 (fetch 도 같다)
+  out|   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
+  out|   --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
+  out|   --dry-run        실행 계획과 재조정 분류만 출력
+  out| 
+  out| environment options (워크트리 안에서 실행):
+  out|   (없음)                  승인된 cache 복사와 hook 을 실행하고 끝날 때까지 기다린다. 실패하면 ENVIRONMENT_HOLD · exit 9
+  out|   --check                 before 증거를 수집해도 되는지 확인한다. 막히면 BEFORE_GATE=<코드> · exit 9
+  out|   --approve-hook <h>      .config/wt.toml 의 지원 hook(pre-start) 을 지금 명령 그대로 SAMSARA 승인 기록에 올린다
+  out|   --timeout <초>          --approve-hook 과 함께. hook 시간 제한 (기본 600)
+  out|   --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules). 없는 경로·추적 파일은 거부
+  out|   --revoke-hook <h>       hook 승인을 철회한다 (주 체크아웃에서도 된다)
+  out|   --revoke-cache <경로>   cache 승인을 철회한다 (주 체크아웃에서도 된다)
+  out|   --teardown              이 이슈의 환경 준비가 만든 cache 복사본과 포트 기록만 되돌린다
+  out| 
+  out| base options:
+  out|   --set <branch>      이 저장소의 기준 브랜치를 저장소 설정에 고정
+  out|                       (주 체크아웃의 .issue/settings.json, bare 저장소는 <git-common-dir>/samsara/settings.json)
+  out|   --default <branch>  저장소에서 판별이 안 될 때 쓸 사용자 기본값을 고정
+  out| 
+  out| evidence options:
+  out|   --push           evidence-mirror 에서 push 까지 수행
+  out|   --mirrorRef <r>  evidence-urls 에서 쓸 미러 ref
+  out|   --repo <o/n>     대상 저장소 (기본: 현재 디렉터리의 origin)
+  out|   -h, --help       이 도움말
+  out| 
+  exit=0
+
+$ node skills/issue-start/scripts/issue-start.mjs -h
+  out| 사용법:
+  out|   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  out|   node issue-start.mjs worktree <issue-number> [options]
+  out|   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  out|   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  out|   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  out|   node issue-start.mjs migrate [--dry-run]
+  out|   node issue-start.mjs branch-push
+  out|   node issue-start.mjs sync-base [--base <branch>]
+  out|   node issue-start.mjs base [--set <branch>] [--default <branch>]
+  out|   node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  out|   node issue-start.mjs operations|worktrees|locks|queue [--json]
+  out|   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  out|   node issue-start.mjs doctor [--offline] [--json]
+  out|   node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  out|   node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  out|   node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  out|   node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
+  out| 
+  out| fetch:
+  out|   이슈 본문·코멘트·라벨을 .issue/<번호>/issue.json / issue.md 로 저장하고
+  out|   본문에 포함된 이미지를 .issue/<번호>/images/ 로 내려받는다.
+  out| 
+  out| worktree options:
+  out|   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
+  out|   --prefix <p>     브랜치 prefix (fix|feat|docs|chore|refactor). 생략 시 라벨로 추론
+  out|   --branch <name>  브랜치 이름 전체를 직접 지정 (--slug/--prefix 무시)
+  out|   --base <branch>  분기 기준 브랜치 (기본: 저장소 설정 기록 → origin/HEAD 판별)
+  out|   --layout <l>     이번 실행에 한해 배치 강제 (sibling|children)
+  out|   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
+  out|   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
+  out|   --allow-pending-predecessors  선행 이슈가 끝나지 않아도 병행 착수한다 (fetch 도 같다)
+  out|   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
+  out|   --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
+  out|   --dry-run        실행 계획과 재조정 분류만 출력
+  out| 
+  out| environment options (워크트리 안에서 실행):
+  out|   (없음)                  승인된 cache 복사와 hook 을 실행하고 끝날 때까지 기다린다. 실패하면 ENVIRONMENT_HOLD · exit 9
+  out|   --check                 before 증거를 수집해도 되는지 확인한다. 막히면 BEFORE_GATE=<코드> · exit 9
+  out|   --approve-hook <h>      .config/wt.toml 의 지원 hook(pre-start) 을 지금 명령 그대로 SAMSARA 승인 기록에 올린다
+  out|   --timeout <초>          --approve-hook 과 함께. hook 시간 제한 (기본 600)
+  out|   --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules). 없는 경로·추적 파일은 거부
+  out|   --revoke-hook <h>       hook 승인을 철회한다 (주 체크아웃에서도 된다)
+  out|   --revoke-cache <경로>   cache 승인을 철회한다 (주 체크아웃에서도 된다)
+  out|   --teardown              이 이슈의 환경 준비가 만든 cache 복사본과 포트 기록만 되돌린다
+  out| 
+  out| base options:
+  out|   --set <branch>      이 저장소의 기준 브랜치를 저장소 설정에 고정
+  out|                       (주 체크아웃의 .issue/settings.json, bare 저장소는 <git-common-dir>/samsara/settings.json)
+  out|   --default <branch>  저장소에서 판별이 안 될 때 쓸 사용자 기본값을 고정
+  out| 
+  out| evidence options:
+  out|   --push           evidence-mirror 에서 push 까지 수행
+  out|   --mirrorRef <r>  evidence-urls 에서 쓸 미러 ref
+  out|   --repo <o/n>     대상 저장소 (기본: 현재 디렉터리의 origin)
+  out|   -h, --help       이 도움말
+  out| 
+  exit=0
+
+$ node skills/issue-start/scripts/issue-start.mjs bogus-cmd
+  err| ✗ 알 수 없는 명령: bogus-cmd
+  err| 
+  err| 사용법:
+  err|   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  err|   node issue-start.mjs worktree <issue-number> [options]
+  err|   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  err|   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  err|   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  err|   node issue-start.mjs migrate [--dry-run]
+  err|   node issue-start.mjs branch-push
+  err|   node issue-start.mjs sync-base [--base <branch>]
+  err|   node issue-start.mjs base [--set <branch>] [--default <branch>]
+  err|   node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  err|   node issue-start.mjs operations|worktrees|locks|queue [--json]
+  err|   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  err|   node issue-start.mjs doctor [--offline] [--json]
+  err|   node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  err|   node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  err|   node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  err|   node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
+  err| 
+  err| fetch:
+  err|   이슈 본문·코멘트·라벨을 .issue/<번호>/issue.json / issue.md 로 저장하고
+  err|   본문에 포함된 이미지를 .issue/<번호>/images/ 로 내려받는다.
+  err| 
+  err| worktree options:
+  err|   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
+  err|   --prefix <p>     브랜치 prefix (fix|feat|docs|chore|refactor). 생략 시 라벨로 추론
+  err|   --branch <name>  브랜치 이름 전체를 직접 지정 (--slug/--prefix 무시)
+  err|   --base <branch>  분기 기준 브랜치 (기본: 저장소 설정 기록 → origin/HEAD 판별)
+  err|   --layout <l>     이번 실행에 한해 배치 강제 (sibling|children)
+  err|   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
+  err|   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
+  err|   --allow-pending-predecessors  선행 이슈가 끝나지 않아도 병행 착수한다 (fetch 도 같다)
+  err|   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
+  err|   --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
+  err|   --dry-run        실행 계획과 재조정 분류만 출력
+  err| 
+  err| environment options (워크트리 안에서 실행):
+  err|   (없음)                  승인된 cache 복사와 hook 을 실행하고 끝날 때까지 기다린다. 실패하면 ENVIRONMENT_HOLD · exit 9
+  err|   --check                 before 증거를 수집해도 되는지 확인한다. 막히면 BEFORE_GATE=<코드> · exit 9
+  err|   --approve-hook <h>      .config/wt.toml 의 지원 hook(pre-start) 을 지금 명령 그대로 SAMSARA 승인 기록에 올린다
+  err|   --timeout <초>          --approve-hook 과 함께. hook 시간 제한 (기본 600)
+  err|   --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules). 없는 경로·추적 파일은 거부
+  err|   --revoke-hook <h>       hook 승인을 철회한다 (주 체크아웃에서도 된다)
+  err|   --revoke-cache <경로>   cache 승인을 철회한다 (주 체크아웃에서도 된다)
+  err|   --teardown              이 이슈의 환경 준비가 만든 cache 복사본과 포트 기록만 되돌린다
+  err| 
+  err| base options:
+  err|   --set <branch>      이 저장소의 기준 브랜치를 저장소 설정에 고정
+  err|                       (주 체크아웃의 .issue/settings.json, bare 저장소는 <git-common-dir>/samsara/settings.json)
+  err|   --default <branch>  저장소에서 판별이 안 될 때 쓸 사용자 기본값을 고정
+  err| 
+  err| evidence options:
+  err|   --push           evidence-mirror 에서 push 까지 수행
+  err|   --mirrorRef <r>  evidence-urls 에서 쓸 미러 ref
+  err|   --repo <o/n>     대상 저장소 (기본: 현재 디렉터리의 origin)
+  err|   -h, --help       이 도움말
+  err| 
+  exit=2
+
+$ node skills/issue-start/scripts/issue-start.mjs
+  err| ✗ 명령이 필요하다
+  err| 
+  err| 사용법:
+  err|   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  err|   node issue-start.mjs worktree <issue-number> [options]
+  err|   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  err|   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  err|   node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  err|   node issue-start.mjs migrate [--dry-run]
+  err|   node issue-start.mjs branch-push
+  err|   node issue-start.mjs sync-base [--base <branch>]
+  err|   node issue-start.mjs base [--set <branch>] [--default <branch>]
+  err|   node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  err|   node issue-start.mjs operations|worktrees|locks|queue [--json]
+  err|   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  err|   node issue-start.mjs doctor [--offline] [--json]
+  err|   node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  err|   node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  err|   node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  err|   node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
+  err| 
+  err| fetch:
+  err|   이슈 본문·코멘트·라벨을 .issue/<번호>/issue.json / issue.md 로 저장하고
+  err|   본문에 포함된 이미지를 .issue/<번호>/images/ 로 내려받는다.
+  err| 
+  err| worktree options:
+  err|   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
+  err|   --prefix <p>     브랜치 prefix (fix|feat|docs|chore|refactor). 생략 시 라벨로 추론
+  err|   --branch <name>  브랜치 이름 전체를 직접 지정 (--slug/--prefix 무시)
+  err|   --base <branch>  분기 기준 브랜치 (기본: 저장소 설정 기록 → origin/HEAD 판별)
+  err|   --layout <l>     이번 실행에 한해 배치 강제 (sibling|children)
+  err|   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
+  err|   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
+  err|   --allow-pending-predecessors  선행 이슈가 끝나지 않아도 병행 착수한다 (fetch 도 같다)
+  err|   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
+  err|   --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
+  err|   --dry-run        실행 계획과 재조정 분류만 출력
+  err| 
+  err| environment options (워크트리 안에서 실행):
+  err|   (없음)                  승인된 cache 복사와 hook 을 실행하고 끝날 때까지 기다린다. 실패하면 ENVIRONMENT_HOLD · exit 9
+  err|   --check                 before 증거를 수집해도 되는지 확인한다. 막히면 BEFORE_GATE=<코드> · exit 9
+  err|   --approve-hook <h>      .config/wt.toml 의 지원 hook(pre-start) 을 지금 명령 그대로 SAMSARA 승인 기록에 올린다
+  err|   --timeout <초>          --approve-hook 과 함께. hook 시간 제한 (기본 600)
+  err|   --approve-cache <경로>  원본 체크아웃에서 복사해 올 무시 대상 cache 경로를 승인한다 (예: node_modules). 없는 경로·추적 파일은 거부
+  err|   --revoke-hook <h>       hook 승인을 철회한다 (주 체크아웃에서도 된다)
+  err|   --revoke-cache <경로>   cache 승인을 철회한다 (주 체크아웃에서도 된다)
+  err|   --teardown              이 이슈의 환경 준비가 만든 cache 복사본과 포트 기록만 되돌린다
+  err| 
+  err| base options:
+  err|   --set <branch>      이 저장소의 기준 브랜치를 저장소 설정에 고정
+  err|                       (주 체크아웃의 .issue/settings.json, bare 저장소는 <git-common-dir>/samsara/settings.json)
+  err|   --default <branch>  저장소에서 판별이 안 될 때 쓸 사용자 기본값을 고정
+  err| 
+  err| evidence options:
+  err|   --push           evidence-mirror 에서 push 까지 수행
+  err|   --mirrorRef <r>  evidence-urls 에서 쓸 미러 ref
+  err|   --repo <o/n>     대상 저장소 (기본: 현재 디렉터리의 origin)
+  err|   -h, --help       이 도움말
+  err| 
+  exit=2
+
+$ node skills/issue-end/scripts/issue-end.mjs --help
+  out| 사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+  out|        node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+  out| 
+  out|   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  out|   --base <branch>    기준 브랜치 고정
+  out|   --push             mirror 에서 push 까지 수행
+  out|   --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  out|   --ref <ref>        pure-tree 기준 ref
+  out|   --remove           pure-tree 정리
+  out|   --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+  exit=0
+
+$ node skills/issue-end/scripts/issue-end.mjs -h
+  out| 사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+  out|        node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+  out| 
+  out|   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  out|   --base <branch>    기준 브랜치 고정
+  out|   --push             mirror 에서 push 까지 수행
+  out|   --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  out|   --ref <ref>        pure-tree 기준 ref
+  out|   --remove           pure-tree 정리
+  out|   --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+  exit=0
+
+$ node skills/issue-end/scripts/issue-end.mjs bogus-cmd
+  err| ✗ 알 수 없는 명령: bogus-cmd
+  err| 
+  err| 사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+  err|        node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+  err| 
+  err|   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  err|   --base <branch>    기준 브랜치 고정
+  err|   --push             mirror 에서 push 까지 수행
+  err|   --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  err|   --ref <ref>        pure-tree 기준 ref
+  err|   --remove           pure-tree 정리
+  err|   --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+  exit=2
+
+$ node skills/issue-end/scripts/issue-end.mjs
+  err| ✗ 명령이 필요하다
+  err| 
+  err| 사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+  err|        node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+  err| 
+  err|   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  err|   --base <branch>    기준 브랜치 고정
+  err|   --push             mirror 에서 push 까지 수행
+  err|   --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  err|   --ref <ref>        pure-tree 기준 ref
+  err|   --remove           pure-tree 정리
+  err|   --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+  exit=2
+
+$ node skills/issue-merge/scripts/issue-merge.mjs --help
+  out| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  out| 
+  out|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  out|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  out|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  out|   preflight --branch <b> [--onto <commit>]
+  out|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  out|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  out|   resolver runner [--set codex|claude]
+  out|   resolver ladder [--runner codex|claude]
+  out|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  out|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  out|   approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  out|   approve --operation conflict-push --worktree <path> --critic proceed
+  out|   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  out|   close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  out|   unblocked --issue <n>
+  out|   deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+  out|                                --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
+  out|   candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
+  out|   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+  out|   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
+  out|   schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
+  out|   schedule release --base <b> (--pr <n> | --owned <N>...)               merge 없이 끝난 merge tab 의 항목을 되돌림
+  out|   status <n> <open|plan|in-process|review|close>
+  out|   cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
+  out|           [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
+  out|           [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
+  out|   phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
+  out| 
+  out|   --base <branch>   기준 브랜치 고정
+  exit=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs -h
+  out| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  out| 
+  out|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  out|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  out|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  out|   preflight --branch <b> [--onto <commit>]
+  out|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  out|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  out|   resolver runner [--set codex|claude]
+  out|   resolver ladder [--runner codex|claude]
+  out|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  out|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  out|   approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  out|   approve --operation conflict-push --worktree <path> --critic proceed
+  out|   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  out|   close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  out|   unblocked --issue <n>
+  out|   deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+  out|                                --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
+  out|   candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
+  out|   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+  out|   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
+  out|   schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
+  out|   schedule release --base <b> (--pr <n> | --owned <N>...)               merge 없이 끝난 merge tab 의 항목을 되돌림
+  out|   status <n> <open|plan|in-process|review|close>
+  out|   cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
+  out|           [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
+  out|           [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
+  out|   phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
+  out| 
+  out|   --base <branch>   기준 브랜치 고정
+  exit=0
+
+$ node skills/issue-merge/scripts/issue-merge.mjs bogus-cmd
+  err| ✗ 알 수 없는 명령: bogus-cmd
+  err| 
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err| 
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  err|   approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  err|   approve --operation conflict-push --worktree <path> --critic proceed
+  err|   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  err|   close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  err|   unblocked --issue <n>
+  err|   deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+  err|                                --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
+  err|   candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
+  err|   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+  err|   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
+  err|   schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
+  err|   schedule release --base <b> (--pr <n> | --owned <N>...)               merge 없이 끝난 merge tab 의 항목을 되돌림
+  err|   status <n> <open|plan|in-process|review|close>
+  err|   cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
+  err|           [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
+  err|           [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
+  err|   phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
+  err| 
+  err|   --base <branch>   기준 브랜치 고정
+  exit=2
+
+$ node skills/issue-merge/scripts/issue-merge.mjs
+  err| ✗ 명령이 필요하다
+  err| 
+  err| 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+  err| 
+  err|   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  err|   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  err|   plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  err|   preflight --branch <b> [--onto <commit>]
+  err|   resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  err|   ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  err|   resolver runner [--set codex|claude]
+  err|   resolver ladder [--runner codex|claude]
+  err|   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  err|   approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  err|   approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  err|   approve --operation conflict-push --worktree <path> --critic proceed
+  err|   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  err|   close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  err|   unblocked --issue <n>
+  err|   deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+  err|                                --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
+  err|   candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
+  err|   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+  err|   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
+  err|   schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
+  err|   schedule release --base <b> (--pr <n> | --owned <N>...)               merge 없이 끝난 merge tab 의 항목을 되돌림
+  err|   status <n> <open|plan|in-process|review|close>
+  err|   cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
+  err|           [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
+  err|           [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
+  err|   phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
+  err| 
+  err|   --base <branch>   기준 브랜치 고정
+  exit=2
+
+$ node skills/issue-review/scripts/issue-review.mjs --help
+  out| 사용법:
+  out|   node issue-review.mjs target [--base <branch>]
+  out|   node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--base <branch>]
+  out|   node issue-review.mjs skip   --issue <n> --reason <사유> [--base <branch>]
+  out|   node issue-review.mjs check  --issue <n> [--base <branch>]
+  out| 
+  out| target  리뷰 대상 커밋·기준 브랜치·ocr 설치 여부를 출력한다.
+  out| record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.json 으로 확정한다.
+  out|         --target 은 리뷰한 커밋(target 의 REVIEW_TARGET)이다. 그 뒤에 코드가 바뀌었으면 exit 4
+  out| skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
+  out| check   review.json 이 현재 코드에 대한 것인지 확인한다.
+  out|         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
+  out|         REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · stale · missing · unknown 이다.
+  out|         CHANGES= 는 리뷰한 커밋 뒤에 붙은 변경 유형(code, evidence, base, conflict-resolution),
+  out|         INVALIDATES= 는 그 변경으로 다시 검증할 상태다. 증거·base 변경만 있으면 리뷰는 유효하다
+  out|         exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
+  out|         rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니고, unknown 은 리뷰한 커밋을 찾지 못했다.
+  out|         두 경우 REVALIDATE= 를 함께 낸다
+  out| 
+  out| exit 2 는 인자·입력 오류다.
+  exit=0
+
+$ node skills/issue-review/scripts/issue-review.mjs -h
+  out| 사용법:
+  out|   node issue-review.mjs target [--base <branch>]
+  out|   node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--base <branch>]
+  out|   node issue-review.mjs skip   --issue <n> --reason <사유> [--base <branch>]
+  out|   node issue-review.mjs check  --issue <n> [--base <branch>]
+  out| 
+  out| target  리뷰 대상 커밋·기준 브랜치·ocr 설치 여부를 출력한다.
+  out| record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.json 으로 확정한다.
+  out|         --target 은 리뷰한 커밋(target 의 REVIEW_TARGET)이다. 그 뒤에 코드가 바뀌었으면 exit 4
+  out| skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
+  out| check   review.json 이 현재 코드에 대한 것인지 확인한다.
+  out|         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
+  out|         REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · stale · missing · unknown 이다.
+  out|         CHANGES= 는 리뷰한 커밋 뒤에 붙은 변경 유형(code, evidence, base, conflict-resolution),
+  out|         INVALIDATES= 는 그 변경으로 다시 검증할 상태다. 증거·base 변경만 있으면 리뷰는 유효하다
+  out|         exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
+  out|         rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니고, unknown 은 리뷰한 커밋을 찾지 못했다.
+  out|         두 경우 REVALIDATE= 를 함께 낸다
+  out| 
+  out| exit 2 는 인자·입력 오류다.
+  exit=0
+
+$ node skills/issue-review/scripts/issue-review.mjs bogus-cmd
+  err| ✗ 알 수 없는 명령: bogus-cmd
+  err| 
+  err| 사용법:
+  err|   node issue-review.mjs target [--base <branch>]
+  err|   node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--base <branch>]
+  err|   node issue-review.mjs skip   --issue <n> --reason <사유> [--base <branch>]
+  err|   node issue-review.mjs check  --issue <n> [--base <branch>]
+  err| 
+  err| target  리뷰 대상 커밋·기준 브랜치·ocr 설치 여부를 출력한다.
+  err| record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.json 으로 확정한다.
+  err|         --target 은 리뷰한 커밋(target 의 REVIEW_TARGET)이다. 그 뒤에 코드가 바뀌었으면 exit 4
+  err| skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
+  err| check   review.json 이 현재 코드에 대한 것인지 확인한다.
+  err|         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
+  err|         REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · stale · missing · unknown 이다.
+  err|         CHANGES= 는 리뷰한 커밋 뒤에 붙은 변경 유형(code, evidence, base, conflict-resolution),
+  err|         INVALIDATES= 는 그 변경으로 다시 검증할 상태다. 증거·base 변경만 있으면 리뷰는 유효하다
+  err|         exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
+  err|         rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니고, unknown 은 리뷰한 커밋을 찾지 못했다.
+  err|         두 경우 REVALIDATE= 를 함께 낸다
+  err| 
+  err| exit 2 는 인자·입력 오류다.
+  exit=2
+
+$ node skills/issue-review/scripts/issue-review.mjs
+  err| ✗ 명령이 필요하다
+  err| 
+  err| 사용법:
+  err|   node issue-review.mjs target [--base <branch>]
+  err|   node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--base <branch>]
+  err|   node issue-review.mjs skip   --issue <n> --reason <사유> [--base <branch>]
+  err|   node issue-review.mjs check  --issue <n> [--base <branch>]
+  err| 
+  err| target  리뷰 대상 커밋·기준 브랜치·ocr 설치 여부를 출력한다.
+  err| record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.json 으로 확정한다.
+  err|         --target 은 리뷰한 커밋(target 의 REVIEW_TARGET)이다. 그 뒤에 코드가 바뀌었으면 exit 4
+  err| skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
+  err| check   review.json 이 현재 코드에 대한 것인지 확인한다.
+  err|         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
+  err|         REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · stale · missing · unknown 이다.
+  err|         CHANGES= 는 리뷰한 커밋 뒤에 붙은 변경 유형(code, evidence, base, conflict-resolution),
+  err|         INVALIDATES= 는 그 변경으로 다시 검증할 상태다. 증거·base 변경만 있으면 리뷰는 유효하다
+  err|         exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
+  err|         rewritten 은 rebase·amend 등으로 리뷰한 커밋이 조상이 아니고, unknown 은 리뷰한 커밋을 찾지 못했다.
+  err|         두 경우 REVALIDATE= 를 함께 낸다
+  err| 
+  err| exit 2 는 인자·입력 오류다.
+  exit=2
+
+$ node skills/issue-version/scripts/issue-version.mjs --help
+  out| 사용법: issue-version.mjs <command> [options]
+  out| 
+  out|   current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  out|   plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  out|   set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+  out|                                    파일끼리 값이 어긋났을 때 통일하는 용도
+  out|   bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+  out|       --dry-run                    갱신 없이 대상과 전후 값만 출력
+  out|       --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+  out|       --force                      태그·파일 버전이 어긋나도 진행
+  out|   notes [opts]                     릴리즈 노트를 만든다
+  out|       --from <ref>                 시작 지점 (기본: 최신 태그)
+  out|       --to <ref>                   끝 지점 (기본: HEAD)
+  out|       --version <vX.Y.Z>           노트 제목에 쓸 버전
+  out|       --out <file>                 파일로 저장
+  out|   pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  out|   release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+  out|       --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+  out|       --dry-run                    실제로 태그·릴리즈를 만들지 않는다
+  out| 
+  exit=0
+
+$ node skills/issue-version/scripts/issue-version.mjs -h
+  out| 사용법: issue-version.mjs <command> [options]
+  out| 
+  out|   current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  out|   plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  out|   set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+  out|                                    파일끼리 값이 어긋났을 때 통일하는 용도
+  out|   bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+  out|       --dry-run                    갱신 없이 대상과 전후 값만 출력
+  out|       --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+  out|       --force                      태그·파일 버전이 어긋나도 진행
+  out|   notes [opts]                     릴리즈 노트를 만든다
+  out|       --from <ref>                 시작 지점 (기본: 최신 태그)
+  out|       --to <ref>                   끝 지점 (기본: HEAD)
+  out|       --version <vX.Y.Z>           노트 제목에 쓸 버전
+  out|       --out <file>                 파일로 저장
+  out|   pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  out|   release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+  out|       --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+  out|       --dry-run                    실제로 태그·릴리즈를 만들지 않는다
+  out| 
+  exit=0
+
+$ node skills/issue-version/scripts/issue-version.mjs bogus-cmd
+  err| ✗ 알 수 없는 명령: bogus-cmd
+  err| 
+  err| 사용법: issue-version.mjs <command> [options]
+  err| 
+  err|   current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  err|   plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  err|   set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+  err|                                    파일끼리 값이 어긋났을 때 통일하는 용도
+  err|   bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+  err|       --dry-run                    갱신 없이 대상과 전후 값만 출력
+  err|       --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+  err|       --force                      태그·파일 버전이 어긋나도 진행
+  err|   notes [opts]                     릴리즈 노트를 만든다
+  err|       --from <ref>                 시작 지점 (기본: 최신 태그)
+  err|       --to <ref>                   끝 지점 (기본: HEAD)
+  err|       --version <vX.Y.Z>           노트 제목에 쓸 버전
+  err|       --out <file>                 파일로 저장
+  err|   pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  err|   release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+  err|       --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+  err|       --dry-run                    실제로 태그·릴리즈를 만들지 않는다
+  err| 
+  exit=2
+
+$ node skills/issue-version/scripts/issue-version.mjs
+  err| ✗ 명령이 필요하다
+  err| 
+  err| 사용법: issue-version.mjs <command> [options]
+  err| 
+  err|   current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  err|   plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  err|   set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+  err|                                    파일끼리 값이 어긋났을 때 통일하는 용도
+  err|   bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+  err|       --dry-run                    갱신 없이 대상과 전후 값만 출력
+  err|       --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+  err|       --force                      태그·파일 버전이 어긋나도 진행
+  err|   notes [opts]                     릴리즈 노트를 만든다
+  err|       --from <ref>                 시작 지점 (기본: 최신 태그)
+  err|       --to <ref>                   끝 지점 (기본: HEAD)
+  err|       --version <vX.Y.Z>           노트 제목에 쓸 버전
+  err|       --out <file>                 파일로 저장
+  err|   pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  err|   release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+  err|       --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+  err|       --dry-run                    실제로 태그·릴리즈를 만들지 않는다
+  err| 
+  exit=2
+
+$ node skills/gh-setup/scripts/gh-env.mjs --help
+  out| 사용법:
+  out|   node gh-env.mjs detect [--os <o>] [--distro <d>]
+  out|   node gh-env.mjs status
+  out|   node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  out|   node gh-env.mjs install [--dry-run]
+  out|   node gh-env.mjs login
+  out|   node gh-env.mjs config get [key]
+  out|   node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+  out| 
+  out|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  out|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  out| 
+  exit=0
+
+$ node skills/gh-setup/scripts/gh-env.mjs -h
+  out| 사용법:
+  out|   node gh-env.mjs detect [--os <o>] [--distro <d>]
+  out|   node gh-env.mjs status
+  out|   node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  out|   node gh-env.mjs install [--dry-run]
+  out|   node gh-env.mjs login
+  out|   node gh-env.mjs config get [key]
+  out|   node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+  out| 
+  out|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  out|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  out| 
+  exit=0
+
+$ node skills/gh-setup/scripts/gh-env.mjs bogus-cmd
+  err| ✗ 알 수 없는 명령: bogus-cmd
+  err| 
+  err| 사용법:
+  err|   node gh-env.mjs detect [--os <o>] [--distro <d>]
+  err|   node gh-env.mjs status
+  err|   node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  err|   node gh-env.mjs install [--dry-run]
+  err|   node gh-env.mjs login
+  err|   node gh-env.mjs config get [key]
+  err|   node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+  err| 
+  err|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  err|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  err| 
+  exit=2
+
+$ node skills/gh-setup/scripts/gh-env.mjs
+  err| ✗ 명령이 필요하다
+  err| 
+  err| 사용법:
+  err|   node gh-env.mjs detect [--os <o>] [--distro <d>]
+  err|   node gh-env.mjs status
+  err|   node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  err|   node gh-env.mjs install [--dry-run]
+  err|   node gh-env.mjs login
+  err|   node gh-env.mjs config get [key]
+  err|   node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+  err| 
+  err|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  err|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  err| 
+  exit=2
+
+$ node skills/github-issue-pr-convention/scripts/convention.mjs --help
+  out| 사용법: node convention.mjs [scan] --flavor claude|codex|both [--cwd <저장소 경로>]
+  out| 
+  out|   scan  저장소의 이슈·PR·브랜치 관례를 조사해 CLAUDE.local.md·AGENTS.local.md 에 적는다 (기본 명령)
+  exit=0
+
+$ node skills/github-issue-pr-convention/scripts/convention.mjs -h
+  out| 사용법: node convention.mjs [scan] --flavor claude|codex|both [--cwd <저장소 경로>]
+  out| 
+  out|   scan  저장소의 이슈·PR·브랜치 관례를 조사해 CLAUDE.local.md·AGENTS.local.md 에 적는다 (기본 명령)
+  exit=0
+
+$ node skills/github-issue-pr-convention/scripts/convention.mjs bogus-cmd
+  err| ✗ 알 수 없는 명령: bogus-cmd
+  err| 
+  err| 사용법: node convention.mjs [scan] --flavor claude|codex|both [--cwd <저장소 경로>]
+  err| 
+  err|   scan  저장소의 이슈·PR·브랜치 관례를 조사해 CLAUDE.local.md·AGENTS.local.md 에 적는다 (기본 명령)
+  exit=2
+
+$ node skills/issue-create/scripts/attribution-cleanup.mjs --help
+  out| 사용법: node attribution-cleanup.mjs [--apply] [--repo owner/name]
+  out| 
+  out|   (옵션 없음)  attribution 줄을 찾아 보여 주기만 한다 (dry-run)
+  out|   --apply      사용자 승인 뒤 해당 줄만 지워 다시 올린다
+  out|   --repo       다른 저장소 (기본: 현재 디렉터리의 origin)
+  exit=0
+
+$ node skills/issue-create/scripts/attribution-cleanup.mjs -h
+  out| 사용법: node attribution-cleanup.mjs [--apply] [--repo owner/name]
+  out| 
+  out|   (옵션 없음)  attribution 줄을 찾아 보여 주기만 한다 (dry-run)
+  out|   --apply      사용자 승인 뒤 해당 줄만 지워 다시 올린다
+  out|   --repo       다른 저장소 (기본: 현재 디렉터리의 origin)
+  exit=0
+
+$ node skills/issue-create/scripts/attribution-cleanup.mjs bogus-cmd
+  err| ✗ 알 수 없는 인자: bogus-cmd
+  err| 
+  err| 사용법: node attribution-cleanup.mjs [--apply] [--repo owner/name]
+  err| 
+  err|   (옵션 없음)  attribution 줄을 찾아 보여 주기만 한다 (dry-run)
+  err|   --apply      사용자 승인 뒤 해당 줄만 지워 다시 올린다
+  err|   --repo       다른 저장소 (기본: 현재 디렉터리의 origin)
+  exit=2
+
+$ node skills/issue-start/scripts/issue-start.mjs overview abc
+  err| ✗ INVALID_REQUEST: 이슈 번호가 아니다: abc (overview <이슈 번호>...)
+  exit=2
+
+$ node skills/issue-start/scripts/issue-start.mjs phase
+  err| ✗ PHASE_USAGE: phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다
+  exit=2
+
+$ node skills/issue-end/scripts/issue-end.mjs phase
+  err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request <JSON 파일의 절대 경로> 가 필요하다
+  exit=2
+
+$ node skills/issue-merge/scripts/issue-merge.mjs phase
+  err| ✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: --request <JSON 파일의 절대 경로> 가 필요하다
+  exit=2
+
+$ bash skills/herdr-orch/scripts/end-tab.sh
+  err| 사용법: end-tab.sh <agent-name>
+  err|   마지막 '다음 행동' 질문에 종료를 고르고 그 agent 의 tab 을 닫는다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/end-tab.sh --help
+  err| 사용법: end-tab.sh <agent-name>
+  err|   마지막 '다음 행동' 질문에 종료를 고르고 그 agent 의 tab 을 닫는다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/handle.sh
+  err| 사용법: handle.sh <agent-name>...
+  err|   agent 마다 검증된 일상 화면에 자동으로 답하고, 나머지는 NEEDS <agent> 로 출력한다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/handle.sh --help
+  err| 사용법: handle.sh <agent-name>...
+  err|   agent 마다 검증된 일상 화면에 자동으로 답하고, 나머지는 NEEDS <agent> 로 출력한다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/merge-launch.sh
+  err| 사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>
+  err|   merge tab 의 실행 명령을 rung 과 Codex 사용량으로 고른다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/merge-launch.sh --help
+  err| 사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>
+  err|   merge tab 의 실행 명령을 rung 과 Codex 사용량으로 고른다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/start-finish.sh
+  err| 사용법: start-finish.sh <agent-name> <main-checkout>
+  err|   issue-start 의 마지막 질문 화면에 답하고 Submit 한다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/start-finish.sh --help
+  err| 사용법: start-finish.sh <agent-name> <main-checkout>
+  err|   issue-start 의 마지막 질문 화면에 답하고 Submit 한다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/start-tab.sh
+  err| 사용법: [ORCH=codex] [LAUNCH="<cmd>"] start-tab.sh <agent-name> <tab-label> <prompt>
+  err|   작업 하나에 herdr tab 을 열고 cc(또는 cx)를 띄워 첫 프롬프트를 보낸다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/start-tab.sh --help
+  err| 사용법: [ORCH=codex] [LAUNCH="<cmd>"] start-tab.sh <agent-name> <tab-label> <prompt>
+  err|   작업 하나에 herdr tab 을 열고 cc(또는 cx)를 띄워 첫 프롬프트를 보낸다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/watch.sh
+  err| 사용법: watch.sh [--interval 15] <agent-name>...
+  err|   agent 가 blocked·idle·done 이 되거나 사라질 때까지 INTERVAL 초마다 확인한다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/watch.sh --help
+  err| 사용법: watch.sh [--interval 15] <agent-name>...
+  err|   agent 가 blocked·idle·done 이 되거나 사라질 때까지 INTERVAL 초마다 확인한다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/watch-tab.sh
+  err| 사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]
+  err|   버전 배치의 /issue-watch watchdog tab 을 workspace 당 하나 연다.
+  exit=2
+
+$ bash skills/herdr-orch/scripts/watch-tab.sh --help
+  err| 사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]
+  err|   버전 배치의 /issue-watch watchdog tab 을 workspace 당 하나 연다.
+  exit=2
+
+$ node skills/issue-create/scripts/issue-create.mjs status 7
+  err| ✗ 상태 전환 실패: 상태가 필요하다 (가능: open|plan|in-process|review|close)
+  exit=2
+
+$ node skills/issue-start/scripts/issue-start.mjs status 7
+  err| ✗ 상태 전환 실패: 상태가 필요하다 (가능: open|plan|in-process|review|close)
+  exit=2
+
+$ node skills/issue-end/scripts/issue-end.mjs status 7
+  err| ✗ 상태 전환 실패: 상태가 필요하다 (가능: open|plan|in-process|review|close)
+  exit=2
+
+$ node skills/issue-merge/scripts/issue-merge.mjs status 7
+  err| ✗ 상태 전환 실패: 상태가 필요하다 (가능: open|plan|in-process|review|close)
+  exit=2
+
+$ node skills/issue-merge/scripts/issue-merge.mjs candidates
+  err| ✗ USAGE: --base <branch> 가 필요합니다.
+  exit=2
+
+$ node skills/gh-setup/scripts/gh-env.mjs plan --os darwin
+  err| ✗ --os 는 macos|linux|wsl|windows 중 하나다: darwin
+  err| 
+  err| 사용법:
+  err|   node gh-env.mjs detect [--os <o>] [--distro <d>]
+  err|   node gh-env.mjs status
+  err|   node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  err|   node gh-env.mjs install [--dry-run]
+  err|   node gh-env.mjs login
+  err|   node gh-env.mjs config get [key]
+  err|   node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+  err| 
+  err|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  err|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  err| 
+  exit=2
+
+$ python3 skills/gh-setup/scripts/gh_env.py plan --os darwin
+  err| ✗ --os 는 macos|linux|wsl|windows 중 하나다: darwin
+  err| 
+  err| 사용법:
+  err|   python3 gh_env.py detect [--os <o>] [--distro <d>]
+  err|   python3 gh_env.py status
+  err|   python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  err|   python3 gh_env.py install [--dry-run]
+  err|   python3 gh_env.py login
+  err|   python3 gh_env.py config get [key]
+  err|   python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+  err| 
+  err|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  err|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  exit=2
+
+$ node skills/gh-setup/scripts/gh-env.mjs plan --os plan9
+  err| ✗ --os 는 macos|linux|wsl|windows 중 하나다: plan9
+  err| 
+  err| 사용법:
+  err|   node gh-env.mjs detect [--os <o>] [--distro <d>]
+  err|   node gh-env.mjs status
+  err|   node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  err|   node gh-env.mjs install [--dry-run]
+  err|   node gh-env.mjs login
+  err|   node gh-env.mjs config get [key]
+  err|   node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+  err| 
+  err|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  err|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  err| 
+  exit=2
+
+$ python3 skills/gh-setup/scripts/gh_env.py plan --os plan9
+  err| ✗ --os 는 macos|linux|wsl|windows 중 하나다: plan9
+  err| 
+  err| 사용법:
+  err|   python3 gh_env.py detect [--os <o>] [--distro <d>]
+  err|   python3 gh_env.py status
+  err|   python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  err|   python3 gh_env.py install [--dry-run]
+  err|   python3 gh_env.py login
+  err|   python3 gh_env.py config get [key]
+  err|   python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>
+  err| 
+  err|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  err|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  exit=2
+
+$ node skills/gh-setup/scripts/gh-env.mjs config set terminals 
+  out|   OS        : linux (ubuntu) / arm64
+  out|   터미널     : bash, herdr, mainthread
+  out|   다운로더   : curl, wget
+  out|   패키지관리 : apt-get
+  out| 
+  out| RUNTIME=node
+  out| OS=linux
+  out| FAMILY=debian
+  out| TERMINAL=bash
+  out| DOWNLOADER=curl
+  out| GH_INSTALLED=0
+  out| GH_AUTHENTICATED=0
+  out| GH_ATTACH_INSTALLED=0
+  out| SETTINGS_PATH=~/.cache/samsara-356/run.2585651/home/.issue/settings.json
+  err| ✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+  err| 
+  err| 사용법:
+  err|   node gh-env.mjs detect [--os <o>] [--distro <d>]
+  err|   node gh-env.mjs status
+  err|   node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  err|   node gh-env.mjs install [--dry-run]
+  err|   node gh-env.mjs login
+  err|   node gh-env.mjs config get [key]
+  err|   node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+  err| 
+  err|   --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  err|   --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+  err| 
+  exit=2
+
+$ node skills/gh-setup/scripts/gh-env.mjs config set merge.noCi maybe
+  err| ✗ config set 은 gh-setup 이 쓰는 배열 설정(terminals, downloaders, packageManagers)만 바꾼다: merge.noCi
+  err|   issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.
+  exit=2
+
+$ [node] gh-env detect (HOME=빈 폴더)
+  |   OS        : linux (ubuntu) / arm64
+  |   터미널     : mainthread
+  |   다운로더   : curl, wget
+  |   패키지관리 : apt-get
+  | 
+  | RUNTIME=node
+  | OS=linux
+  | FAMILY=debian
+  | TERMINAL=mainthread
+  | DOWNLOADER=curl
+  | GH_INSTALLED=0
+  | GH_AUTHENTICATED=0
+  | GH_ATTACH_INSTALLED=0
+  | SETTINGS_PATH=~/.cache/samsara-356/run.2585651/ps-node/.issue/settings.json
+  dir=700 file=600
+
+$ [ps1] gh-env detect (HOME=빈 폴더)
+  |   OS        : linux (ubuntu) / arm64
+  |   터미널     : pwsh
+  |   다운로더   : invoke-webrequest
+  |   패키지관리 : (없음)
+  | 
+  | ! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: ~/.cache/samsara-356/run.2585651/ps-ps1/.issue/settings.json
+  | 
+  | RUNTIME=ps1
+  | OS=linux
+  | FAMILY=debian
+  | TERMINAL=pwsh
+  | DOWNLOADER=invoke-webrequest
+  | GH_INSTALLED=0
+  | GH_AUTHENTICATED=0
+  | GH_ATTACH_INSTALLED=0
+  | GH_ATTACH_SESSION_TOKEN_SET=0
+  | SETTINGS_PATH=~/.cache/samsara-356/run.2585651/ps-ps1/.issue/settings.json
+  dir=700 file=600
+
+$ issue-review record --issue 7 --target deadbeef --input ~/.cache/samsara-356/run.2585651/rev/bad.json
+  err| ✗ --target 의 커밋을 이 저장소에서 찾지 못했다: deadbeef. target 의 REVIEW_TARGET 값을 그대로 넘긴다
+  exit=2
+
+$ issue-review record --issue 7 --target a265ae56998f0e29463d48b04e35013359029f21 --input ~/.cache/samsara-356/run.2585651/rev/nope.json
+  err| ✗ --input 파일이 없다: ~/.cache/samsara-356/run.2585651/rev/nope.json
+  exit=2
+
+$ issue-review record --issue 7 --target a265ae56998f0e29463d48b04e35013359029f21 --input ~/.cache/samsara-356/run.2585651/rev/bad.json
+  err| ✗ --input 파일이 JSON 이 아니다: ~/.cache/samsara-356/run.2585651/rev/bad.json. 서브에이전트가 낸 findings JSON 을 그대로 저장했는지 확인한다
+  exit=2
+

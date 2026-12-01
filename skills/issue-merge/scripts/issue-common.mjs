@@ -118,7 +118,7 @@ export function git(args, opts = {}) {
 }
 
 export function fail(msg) {
-  console.error(`ERROR: ${redact(msg)}`);
+  console.error(`✗ ${redact(msg)}`);
   process.exit(1);
 }
 

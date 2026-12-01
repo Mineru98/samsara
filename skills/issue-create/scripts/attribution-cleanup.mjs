@@ -116,15 +116,25 @@ function collectTargets(repo) {
 
 const KIND_WIDTH = 'review-comment'.length;
 
+const USAGE = `사용법: node attribution-cleanup.mjs [--apply] [--repo owner/name]
+
+  (옵션 없음)  attribution 줄을 찾아 보여 주기만 한다 (dry-run)
+  --apply      사용자 승인 뒤 해당 줄만 지워 다시 올린다
+  --repo       다른 저장소 (기본: 현재 디렉터리의 origin)`;
+
 function main() {
   const argv = process.argv.slice(2);
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(USAGE);
+    return;
+  }
   const apply = argv.includes('--apply');
   const repoIndex = argv.indexOf('--repo');
   const repo = repoIndex >= 0 ? argv[repoIndex + 1] : '{owner}/{repo}';
   const unknown = argv.filter((arg, index) => arg !== '--apply' && (repoIndex < 0 || (index !== repoIndex && index !== repoIndex + 1)));
   if (unknown.length || !repo || repo.startsWith('--')) {
-    console.error('Usage: node attribution-cleanup.mjs [--apply] [--repo owner/name]');
-    process.exit(1);
+    console.error(`✗ ${unknown.length ? `알 수 없는 인자: ${unknown.join(' ')}` : '--repo 에 owner/name 이 필요하다'}\n\n${USAGE}`);
+    process.exit(2);
   }
 
   const targets = collectTargets(repo);

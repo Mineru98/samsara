@@ -79,8 +79,10 @@ export function resolveCreateMode({ root, settings } = {}) {
   return { mode: SETTINGS_SCHEMA.issue.createMode.fallback, source, valid: false, reason: error.message };
 }
 
-function usage(exitCode = 1) {
-  console.error(`Usage:
+function usage(exitCode = 2, reason = '') {
+  const write = exitCode === 0 ? console.log : console.error;
+  if (reason) console.error(`✗ ${reason}\n`);
+  write(`사용법:
   node issue-create.mjs mode
   node issue-create.mjs gate
   node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
@@ -648,12 +650,12 @@ function cmdCreate(root, opts, tracker) {
 
 function main() {
   const argv = process.argv.slice(2);
-  if (!argv.length || argv.includes('-h') || argv.includes('--help')) usage(argv.length ? 0 : 1);
+  if (argv.includes('-h') || argv.includes('--help')) usage(0);
+  if (!argv.length) usage(2, '명령이 필요하다');
 
   const mode = argv[0];
   if (!['mode', 'gate', 'search', 'labels', 'create', 'unlabeled', 'label', 'ensure-label', 'status', 'version-label'].includes(mode)) {
-    console.error(`✗ 알 수 없는 모드: ${mode}`);
-    usage();
+    usage(2, `알 수 없는 명령: ${mode}`);
   }
 
   const opts = { dryRun: false, labels: [], removeLabels: [] };
@@ -679,10 +681,8 @@ function main() {
     else if (arg === '--color') opts.color = argv[++i];
     else if (arg === '--desc') opts.desc = argv[++i];
     else if (arg === '--repo') opts.repo = argv[++i];
-    else if (arg.startsWith('-')) {
-      console.error(`✗ 알 수 없는 옵션: ${arg}`);
-      usage();
-    } else positionals.push(arg);
+    else if (arg.startsWith('-')) usage(2, `알 수 없는 옵션: ${arg}`);
+    else positionals.push(arg);
   }
 
   const positional = positionals[0] ?? null;

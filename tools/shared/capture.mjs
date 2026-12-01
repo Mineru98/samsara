@@ -57,22 +57,27 @@ function parseArgs(argv) {
       out.boxes.push({ rect: { x, y, width: w, height: h } });
     } else if (a === '--box-label') {
       if (!out.boxes.length) {
-        console.error('ERROR: --box-label 은 --box 또는 --box-rect 뒤에 와야 합니다.');
+        console.error('✗ --box-label 은 --box 또는 --box-rect 뒤에 와야 합니다.');
         process.exit(1);
       }
       out.boxes[out.boxes.length - 1].label = argv[++i];
     } else if (a.startsWith('--')) {
       out[a.slice(2)] = argv[i + 1];
       i += 1;
-    }
+    } else out.unexpected ??= a;
   }
   return out;
 }
 
+const USAGE = '사용법: node capture.mjs --url <url> --out <file.webp> [--width 1440] [--height 900] [--full] [--wait <selector>] [--delay 300] [--quality 82] [--storage <state.json>] [--box <selector> [--box-label <text>]]... [--box-rect x,y,w,h] [--box-color <css>] [--box-pad <px>]';
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
 const args = parseArgs(process.argv.slice(2));
-if (!args.url || !args.out) {
-  console.error('Usage: node capture.mjs --url <url> --out <file.webp> [--width 1440] [--height 900] [--full] [--wait <selector>] [--delay 300] [--quality 82] [--storage <state.json>] [--box <selector> [--box-label <text>]]... [--box-rect x,y,w,h] [--box-color <css>] [--box-pad <px>]');
-  process.exit(1);
+if (args.unexpected || !args.url || !args.out) {
+  console.error(`✗ ${args.unexpected ? `알 수 없는 인자: ${args.unexpected}` : '--url 과 --out 이 필요하다'}\n\n${USAGE}`);
+  process.exit(2);
 }
 
 const outPath = path.resolve(args.out);
@@ -87,7 +92,7 @@ if (beforeTarget) {
     gate = { ok: false, code: 'SETUP_UNKNOWN', detail: error.message };
   }
   if (!gate.ok) {
-    console.error(`ERROR: before 증거를 아직 찍을 수 없습니다(${gate.code}): ${redact(gate.detail)}`);
+    console.error(`✗ before 증거를 아직 찍을 수 없습니다(${gate.code}): ${redact(gate.detail)}`);
     console.log(`BEFORE_BLOCKED=${gate.code}`);
     process.exit(9);
   }
@@ -128,7 +133,7 @@ async function loadPlaywright() {
 
 const playwright = await loadPlaywright();
 if (!playwright) {
-  console.error('ERROR: playwright 를 찾지 못했습니다. 프로젝트 루트에서 `npm i -D playwright && npx playwright install chromium` 후 다시 실행하세요.');
+  console.error('✗ playwright 를 찾지 못했습니다. 프로젝트 루트에서 `npm i -D playwright && npx playwright install chromium` 후 다시 실행하세요.');
   process.exit(1);
 }
 const { chromium } = playwright;

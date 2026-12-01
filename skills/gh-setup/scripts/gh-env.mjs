@@ -45,15 +45,22 @@ const TERMINAL_PROGRAMS = {
   WezTerm: 'wezterm',
 };
 
-function usage(exitCode = 1) {
-  console.error(`Usage:
+const OS_NAMES = ['macos', 'linux', 'wsl', 'windows'];
+
+function usage(exitCode = 2, reason = '') {
+  const write = exitCode === 0 ? console.log : console.error;
+  if (reason) console.error(`✗ ${reason}\n`);
+  write(`사용법:
   node gh-env.mjs detect [--os <o>] [--distro <d>]
   node gh-env.mjs status
   node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
   node gh-env.mjs install [--dry-run]
   node gh-env.mjs login
   node gh-env.mjs config get [key]
-  node gh-env.mjs config set <key> <value>
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <${OS_NAMES.join('|')}>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
 `);
   process.exit(exitCode);
 }
@@ -515,14 +522,15 @@ function cmdConfig(action, key, value) {
     emit(settings);
     return;
   }
-  if (action !== 'set' || !key || value === undefined) usage();
-
-  if (LIST_KEYS.has(key)) {
-    settings[key] = value.split(',').map((v) => v.trim()).filter(Boolean);
-  } else {
-    console.error(`✗ 배열 설정만 바꿀 수 있다: ${[...LIST_KEYS].join(', ')}`);
-    process.exit(1);
+  if (action !== 'set' || !key || value === undefined) usage(2, 'config get [key] 또는 config set <key> <value> 로 쓴다');
+  if (!LIST_KEYS.has(key)) {
+    console.error(`✗ config set 은 gh-setup 이 쓰는 배열 설정(${[...LIST_KEYS].join(', ')})만 바꾼다: ${key}`);
+    console.error('  issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.');
+    process.exit(2);
   }
+  const items = value.split(',').map((v) => v.trim()).filter(Boolean);
+  if (!items.length) usage(2, `${key} 에 값이 하나 이상 필요하다 (쉼표로 구분)`);
+  settings[key] = items;
   writeSettings(settings);
   console.log(`✓ ${key} = ${settings[key].join(', ')}`);
   console.log('');
@@ -551,7 +559,8 @@ function emit(settings, extra = {}) {
 
 function main() {
   const argv = process.argv.slice(2);
-  if (!argv.length || argv.includes('-h') || argv.includes('--help')) usage(argv.length ? 0 : 1);
+  if (argv.includes('-h') || argv.includes('--help')) usage(0);
+  if (!argv.length) usage(2, '명령이 필요하다');
 
   const mode = argv[0];
   const opts = { dryRun: false };
@@ -562,11 +571,13 @@ function main() {
     else if (arg === '--os') opts.os = argv[++i];
     else if (arg === '--distro') opts.distro = argv[++i];
     else if (arg === '--downloader') opts.downloader = argv[++i];
-    else if (arg.startsWith('--')) {
-      console.error(`✗ 알 수 없는 옵션: ${arg}`);
-      usage();
-    } else positional.push(arg);
+    else if (arg.startsWith('--')) usage(2, `알 수 없는 옵션: ${arg}`);
+    else positional.push(arg);
   }
+  for (const key of ['os', 'distro', 'downloader']) {
+    if (key in opts && (opts[key] === undefined || opts[key].startsWith('-'))) usage(2, `--${key} 에 값이 필요하다`);
+  }
+  if (opts.os !== undefined && !OS_NAMES.includes(opts.os)) usage(2, `--os 는 ${OS_NAMES.join('|')} 중 하나다: ${opts.os}`);
 
   reportSettingsError(() => {
     if (mode === 'detect') cmdDetect(opts);
@@ -575,10 +586,7 @@ function main() {
     else if (mode === 'install') cmdInstall(opts);
     else if (mode === 'login') cmdLogin();
     else if (mode === 'config') cmdConfig(positional[0], positional[1], positional[2]);
-    else {
-      console.error(`✗ 알 수 없는 모드: ${mode}`);
-      usage();
-    }
+    else usage(2, `알 수 없는 명령: ${mode}`);
   });
 }
 

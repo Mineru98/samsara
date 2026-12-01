@@ -37,8 +37,53 @@ elseif (Test-Cmd 'python3') {
 }
 
 # ------------------------------------------------------------------ 폴백
+# OS·family·arch 는 gh-env.mjs 의 detectOs·normalizeFamily·process.arch 와 같은 값을 낸다.
+# $IsWindows 같은 자동 변수는 PowerShell 6+ 에만 있어서 5.1 에서는 $null 이고 windows 로 판정한다.
 $OsName = 'windows'
-$Arch = if ($env:PROCESSOR_ARCHITECTURE -match 'ARM') { 'arm64' } else { 'x64' }
+$Distro = $null
+$Family = 'windows'
+$OnUnix = ($IsLinux -or $IsMacOS)
+if ($IsMacOS) { $OsName = 'macos'; $Family = 'macos' }
+elseif ($IsLinux) {
+  $OsName = if ($env:WSL_DISTRO_NAME -or ((Get-Content -ErrorAction SilentlyContinue /proc/version) -match 'microsoft')) { 'wsl' } else { 'linux' }
+  $release = @(Get-Content -ErrorAction SilentlyContinue /etc/os-release)
+  $id = ($release | Where-Object { $_ -match '^ID=' } | Select-Object -First 1) -replace '^ID=', '' -replace '"', ''
+  $like = ($release | Where-Object { $_ -match '^ID_LIKE=' } | Select-Object -First 1) -replace '^ID_LIKE=', '' -replace '"', ''
+  $Distro = if ($id) { "$id".Trim() } else { $null }
+  $all = "$id $like".ToLower()
+  $Family = if ($all -match '\b(debian|ubuntu|linuxmint|pop|elementary|raspbian)\b') { 'debian' }
+  elseif ($all -match '\b(fedora|rhel|centos|rocky|almalinux)\b') { 'fedora' }
+  elseif ($all -match '\b(arch|manjaro|endeavouros)\b') { 'arch' }
+  elseif ($all -match '\balpine\b') { 'alpine' }
+  elseif ($all -match '\b(opensuse|suse|sles)\b') { 'opensuse' }
+  else { 'unknown' }
+}
+try {
+  $Arch = switch ([string][System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
+    'X64' { 'x64' } 'Arm64' { 'arm64' } 'X86' { 'ia32' } 'Arm' { 'arm' } default { "$_".ToLower() }
+  }
+}
+catch {
+  $Arch = if ($env:PROCESSOR_ARCHITECTURE -match 'ARM') { 'arm64' } else { 'x64' }
+}
+
+# Unix 에서는 gh-env.mjs 와 같이 새 설정 폴더 0700, 새로 쓰거나 옮겨 온 설정 파일 0600 으로 만든다.
+# Windows 는 gh-env.mjs 처럼 권한을 따로 바꾸지 않고 상속 ACL(사용자 프로필 폴더)을 그대로 쓴다.
+# SetUnixFileMode 는 PowerShell 7.3(.NET 7) 부터 있어서 그 전 버전은 chmod 로 맞춘다.
+function Set-OwnerOnly([string]$path, [string]$octal) {
+  if (-not $OnUnix) { return }
+  if ([System.IO.File].GetMethods() | Where-Object { $_.Name -eq 'SetUnixFileMode' }) {
+    $mode = if ($octal -eq '700') { 'UserRead, UserWrite, UserExecute' } else { 'UserRead, UserWrite' }
+    [System.IO.File]::SetUnixFileMode($path, [System.IO.UnixFileMode]$mode)
+  }
+  else { & chmod $octal $path }
+}
+
+function New-SettingsDir {
+  if (Test-Path $SettingsDir) { return }
+  New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
+  Set-OwnerOnly $SettingsDir '700'
+}
 
 $Terminal = if ($env:WT_SESSION) { 'windows-terminal' }
 elseif ($env:TERM_PROGRAM) { $env:TERM_PROGRAM.ToLower() }
@@ -81,10 +126,11 @@ function Move-IfAbsent([string]$tmpPath) {
 
 function Move-LegacySettings {
   if ((-not (Test-Path $SettingsPath)) -and (Test-Path $LegacySettingsPath)) {
-    New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
+    New-SettingsDir
     $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
     try {
       Copy-Item -Path $LegacySettingsPath -Destination $tmpPath -ErrorAction Stop
+      Set-OwnerOnly $tmpPath '600'
       $moved = Move-IfAbsent $tmpPath
     }
     catch {
@@ -108,10 +154,10 @@ function Write-Settings {
     Write-Output "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SettingsPath"
     return
   }
-  New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
+  New-SettingsDir
   $settings = [ordered]@{
     version         = 1
-    platform        = [ordered]@{ os = $OsName; distro = $null; family = 'windows'; arch = $Arch }
+    platform        = [ordered]@{ os = $OsName; distro = $Distro; family = $Family; arch = $Arch }
     runtime         = 'ps1'
     terminals       = @($Terminal)
     downloaders     = @($Downloader)
@@ -128,6 +174,7 @@ function Write-Settings {
   $tmpPath = Join-Path $SettingsDir ".settings.json.$PID.tmp"
   try {
     $settings | ConvertTo-Json -Depth 5 | Set-Content -Path $tmpPath -Encoding UTF8 -ErrorAction Stop
+    Set-OwnerOnly $tmpPath '600'
     $moved = Move-IfAbsent $tmpPath
   }
   catch {
@@ -146,9 +193,13 @@ function Write-Settings {
 }
 
 function Write-Plan {
-  Write-Output "  대상: windows / $Arch / 다운로더 $Downloader"
+  Write-Output "  대상: $Family / $Arch / 다운로더 $Downloader"
   Write-Output ''
-  if ($Managers -contains 'winget') {
+  if ($OsName -ne 'windows') {
+    Write-Output '  1. [guide] node 나 python3 를 설치한 뒤 gh-env 를 다시 실행하면 이 OS 의 설치 계획을 낸다'
+    Write-Output '     → 지금 설치하려면 https://github.com/cli/cli#installation 을 따른다'
+  }
+  elseif ($Managers -contains 'winget') {
     Write-Output '  1. [auto] winget install --id GitHub.cli --source winget'
   }
   elseif ($Managers -contains 'scoop') {
@@ -178,7 +229,7 @@ function Write-Login {
 
 switch ($Mode) {
   'detect' {
-    Write-Output "  OS        : windows / $Arch"
+    Write-Output "  OS        : $OsName$(if ($Distro) { " ($Distro)" }) / $Arch"
     Write-Output "  터미널     : $Terminal"
     Write-Output "  다운로더   : $Downloader"
     Write-Output "  패키지관리 : $(if ($Managers) { $Managers -join ', ' } else { '(없음)' })"
@@ -211,14 +262,14 @@ switch ($Mode) {
     Write-Output ''
   }
   default {
-    Write-Error "✗ 알 수 없는 모드: $Mode (detect|status|plan|install|login|config)"
-    exit 1
+    [Console]::Error.WriteLine("✗ 알 수 없는 명령: $Mode (detect|status|plan|install|login|config)")
+    exit 2
   }
 }
 
 Write-Output 'RUNTIME=ps1'
 Write-Output "OS=$OsName"
-Write-Output 'FAMILY=windows'
+Write-Output "FAMILY=$Family"
 Write-Output "TERMINAL=$Terminal"
 Write-Output "DOWNLOADER=$Downloader"
 Write-Output "GH_INSTALLED=$GhInstalled"

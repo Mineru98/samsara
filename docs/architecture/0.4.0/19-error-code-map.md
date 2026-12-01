@@ -150,6 +150,27 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | issue-merge | 2 | unblocked·candidates·schedule 조회 실패와 scheduler·Journal·lock 오류 |
 | issue-merge | 3 | guard held (`held: true`, `holdCode`) |
 | phase 공통 | 0·1·2·3 | 완료 · 내부 오류 · 잘못된 요청 · held (`schemas/issue-phase/phase-protocol-v1.json`) |
-| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 · 시작 안 됨 · 이미 붙은 agent, 조회 실패, 같은 이름을 띄우는 중, agent lock 오류 |
+| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 또는 사용법 오류(stderr 첫 줄 `사용법:`) · 시작 안 됨 · 이미 붙은 agent, 조회 실패, 같은 이름을 띄우는 중, agent lock 오류 |
+| herdr-orch `start-finish.sh` | 0·1·2 | 제출함 · 멈춤 · 다른 세션 stash 대기 또는 사용법 오류(stderr 첫 줄 `사용법:`) |
 | issue-start `agent-launch` | 감싼 명령의 exit · 75 · 76 · 2 | 실행함 · 실행하지 않음(busy, launched-since) · lock·Journal 오류 · 잘못된 요청 |
 | issue-watch `watchdog.sh` | 0 · 2 | 완료 또는 `--rounds` 소진 · 인자·경로 오류와 issue-start·issue-merge 스킬 없음 |
+
+## CLI 출력 규칙
+
+스킬 스크립트(Node CLI, `gh_env.py`, herdr-orch `*.sh`)의 사용법·오류 출력은 아래 규칙 하나를 따른다(#356). node·python 이 없을 때만 도는 `gh-env.sh`·`gh-env.ps1` 폴백은 감지·안내만 하므로 오류 접두어와 모르는 명령 exit 2 만 따른다. 새 명령과 고치는 문구는 이 규칙으로 쓴다.
+
+| 경우 | 스트림 | 형식 | exit |
+| --- | --- | --- | --- |
+| `--help`·`-h` | stdout | 사용법 전문 | 0 |
+| 인자 없음(명령이 필요한 CLI) | stderr | `✗ 명령이 필요하다` 한 줄, 빈 줄, 사용법 | 2 |
+| 모르는 명령·옵션, 값이 빠진 필수 인자 | stderr | `✗ 알 수 없는 명령: <값>` 처럼 원인 한 줄, 빈 줄, 사용법 | 2 |
+| 실행 중 오류 | stderr | `✗ <원인>` 또는 코드가 있으면 `✗ <CODE>: <원인>` | 명령별 계약(위 표) |
+| 경고 | stderr | `! <내용>` | 바뀌지 않는다 |
+| 완료 | stdout | `✓ <내용>` | 0 |
+| 기계가 읽는 값 | stdout | `KEY=VALUE` 줄 또는 JSON. 접두어를 붙이지 않는다 | 명령별 계약 |
+
+- 사용법 머리말은 `사용법:` 이다. `Usage:` 와 `ERROR:` 접두어는 쓰지 않는다.
+- 원인 문장에는 받은 값을 그대로 보여 준다. 값이 없으면 `undefined` 가 아니라 무엇이 필요한지와 가능한 값을 쓴다(예: `상태가 필요하다 (가능: open|plan|in-process|review|close)`).
+- Node 의 원문 오류(`ENOENT`, JSON 파싱 오류, 스택)를 그대로 내지 않는다. 어느 입력이 왜 안 되는지 한 줄로 바꿔 쓴다.
+- 문장은 해라체로 끝낸다(`…이 필요하다`, `…하지 않았다`). 한 메시지 안에서 해라체와 합니다체를 섞지 않는다. 이전부터 합니다체로 쓰던 issue-merge 안내 문구는 그 문구를 고칠 때 해라체로 맞춘다.
+- phase API(`phase --request`)도 같은 접두어를 쓴다: `✗ <CODE>: <원인>`. `CODE` 는 기계가 읽는 값이라 영어 그대로 두고 원인은 한국어로 쓴다.
