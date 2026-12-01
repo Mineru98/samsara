@@ -977,6 +977,24 @@ test('T32 지난 회차의 통합 실패 기록은 revert 뒤 새 PR 을 merge �
   }
 });
 
+test('T32 이미 merge 된 PR 에 merge 를 다시 돌려도 이번 회차의 통합 실패 기록이 유지된다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    const again = w.merge();
+    assert.equal(again.code, 0, again.stderr);
+    assert.equal(again.json.reconciled, true);
+    const close = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(close.code, HELD, close.stdout + close.stderr);
+    assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+    assert.deepEqual(mutations(close.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
 test('T32 merge 기록이 없는 PR 의 통합 실패는 회차에 묶을 수 없어 기록하지 않고 멈춘다', () => {
   const w = world();
   try {
