@@ -743,10 +743,16 @@ test('overview 는 손상된 review.json·scheduler 이력에서도 멈추지 �
   f.writeSchedule('main', {
     42: { prNumber: 42, issueId: 12, status: 'waiting', reasons: [], history: [null, { status: 'waiting', at: '2026-12-01T00:00:00Z', reason: 'CI 대기' }, 3] },
     43: { prNumber: 43, issueId: 11, status: 'waiting', reasons: [], history: 'broken' },
+    44: { prNumber: 44, issueId: 12, status: 'blocked', reasons: [], history: {} },
+    45: null,
   });
   const out = f.json(['overview', '12']);
   assert.deepEqual(out.issues.find((i) => i.number === 12).review, { status: 'reviewed', blocking: null, reviewedSha: null });
   assert.deepEqual(out.flow.merge.holdReasons, [{ reason: 'CI 대기', count: 1 }]);
+  assert.equal(out.flow.merge.waitingNow, 3, '이력이 없어도 항목 상태로 대기를 센다');
+  assert.deepEqual(out.issues.find((i) => i.number === 12).scheduler.map((e) => e.prNumber), [42, 44]);
+  assert.ok(f.json(['doctor', '--offline']).findings.some((x) => x.code === 'SCHEDULER_CORRUPT'), '손상된 항목은 숨기지 않는다');
+  for (const command of ['queue', 'doctor']) assert.equal(f.start([command, '--offline'].slice(0, command === 'doctor' ? 2 : 1)).code, 0);
   const human = f.start(['overview', '12']);
   assert.equal(human.code, 0, human.err);
 });

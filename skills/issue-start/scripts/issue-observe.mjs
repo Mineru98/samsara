@@ -157,14 +157,17 @@ function collectQueue(ctx) {
       unreadable.push({ file: name, error: 'SCHEDULER_UNSUPPORTED_SCHEMA' });
       continue;
     }
-    for (const e of Object.values(store.entries)) {
-      const history = Array.isArray(e?.history) ? e.history.filter((h) => typeof h?.at === 'string' && typeof h.status === 'string') : [];
-      ctx.schedulerHistory.push({ baseBranch: store.baseBranch ?? null, issueId: e?.issueId ?? null, history });
+    const valid = Object.values(store.entries).filter((e) => e && typeof e === 'object' && !Array.isArray(e));
+    if (valid.length !== Object.keys(store.entries).length) unreadable.push({ file: name, error: 'SCHEDULER_CORRUPT' });
+    const histories = new Map(valid.map((e) => [e, Array.isArray(e.history)
+      ? e.history.filter((h) => typeof h?.at === 'string' && typeof h.status === 'string') : []]));
+    for (const e of valid) {
+      ctx.schedulerHistory.push({ baseBranch: store.baseBranch ?? null, issueId: e.issueId ?? null, status: e.status, history: histories.get(e) });
     }
     queues.push({
       baseBranch: store.baseBranch ?? null,
       file: name,
-      entries: Object.values(store.entries).sort((a, b) => a.prNumber - b.prNumber).map((e) => ({
+      entries: valid.sort((a, b) => a.prNumber - b.prNumber).map((e) => ({
         prNumber: e.prNumber,
         issueId: e.issueId ?? null,
         branch: e.branch ?? null,
@@ -175,7 +178,7 @@ function collectQueue(ctx) {
         holdReason: redact(e.holdReason ?? null),
         retryCount: e.retryCount ?? 0,
         lastError: redact(e.lastError ?? null),
-        updatedAt: e.history?.at(-1)?.at ?? null,
+        updatedAt: histories.get(e).at(-1)?.at ?? null,
       })),
     });
   }
@@ -537,7 +540,7 @@ function flowStats(ctx, numbers) {
     const first = e.history[0];
     const dispatched = e.history.find((h) => !SCHEDULER_QUEUED.includes(h.status));
     if (first && dispatched) waits.push(span(first.at, dispatched.at));
-    if (SCHEDULER_QUEUED.includes(e.history.at(-1)?.status)) waitingNow += 1;
+    if (SCHEDULER_QUEUED.includes(e.status)) waitingNow += 1;
     const reasons = new Set(e.history.filter((h) => h.status === 'waiting' && h.reason)
       .flatMap((h) => String(h.reason).split(' / ')).map((r) => redact(r.trim())).filter(Boolean));
     for (const reason of reasons) holds.set(reason, (holds.get(reason) ?? 0) + 1);
