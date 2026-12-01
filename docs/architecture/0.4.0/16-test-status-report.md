@@ -26,7 +26,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T04 | 동일 Issue Worktree 중복 생성 방지 | 1C | 같은 이슈 8개 동시 요청이 모두 exit 0, 브랜치·워크트리·경로·생성 기록이 하나 | 같음 | passed | 통합 테스트 `T04 …` | - |
 | T05 (native) | 서로 다른 10개 Issue 의 병렬 Worktree 생성 | 1C | 10개 병렬 생성 → 병렬 커밋 → merge → 정리 10개와 새 생성 10개 동시. 모두 성공, 남은 Journal·lock 없음 | 파일 5회 실행 × 5라운드 = 25라운드 모두 통과 | passed | `.issue/263/evidence/after/parallel-runs.txt` | 다른 Git 공용 디렉터리 변경 지점(evidence-mirror 등)과 겹치는 경우는 #320 |
-| T05 (worktrunk) | 같은 시나리오를 `git.provider=worktrunk` 로 | 1C | 같음 | 실행하지 않음 | not-run | `# SKIP not-run: Worktrunk(wt) 없음` | `wt` 가 있는 환경에서 `SAMSARA_TEST_WT=<wt>` 로 다시 돌려야 한다 |
+| T05 (worktrunk) | 같은 시나리오를 `git.provider=worktrunk` 로 | 1C | 같음 | 실제 `wt` v0.83.0(`SAMSARA_TEST_WT`)으로 10개 병렬 생성·정리 통과. #218 벤치마크에서도 병렬 10개 × 10라운드, 2회 모두 실패 0 | passed (#218 에서 다시 실행) | `.issue/218/evidence/after/regression.txt`, [18](18-worktree-benchmark.md) | 실행 환경은 aarch64 musl 빌드 하나다. 다른 플랫폼 빌드는 실행하지 않았다 |
 | T06 | Worktree 생성 도중 Process 종료 및 복구 | 1B·1C | 다른 이슈는 끝나고, 종료된 이슈는 재실행이 수렴하거나 recovery-required(exit 7) 로 멈춘 뒤 `--recover` 로 수렴 | 브랜치 생성 뒤·add 뒤·메타데이터 전 종료는 exit 7 → `--recover` 로 수렴, 다른 이슈 7개는 exit 0 | passed | 통합 테스트 `T06·T07 …` | - |
 | T07 | Provider 부분 실행 실패 후 중복 생성 방지 | 1C | 부분 실행 뒤 재실행이 브랜치·워크트리를 하나만 남긴다 | 이슈 10개 모두 브랜치 하나, 워크트리 하나, 경로 하나 | passed | 통합 테스트 `T06·T07 …` | - |
 | T08 | Dirty Worktree 무단 삭제 차단 | 1C | 미커밋 변경이 있는 정리 대상은 `CLEANUP_APPROVAL_REQUIRED`(exit 3), 내용 그대로 | 같음 | passed | 통합 테스트 `T08·T33 …` | - |

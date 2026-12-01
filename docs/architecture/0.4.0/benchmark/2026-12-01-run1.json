@@ -1,0 +1,490 @@
+{
+  "schema": 1,
+  "conditions": {
+    "measuredAt": "2026-12-01T01:20:08.194Z",
+    "repository": "격리된 임시 합성 저장소(추적 파일 2000개 × 4KB, 50개 디렉터리) + 임시 bare origin. 사용자 저장소에서 돌리지 않는다",
+    "workloadCommitSha": "626513f3936dcc0372032515c04e1c2214554411",
+    "workloadIdentical": true,
+    "samsaraCommitSha": "791e468822715f1a23317c44b24bdeb44151542e",
+    "hardware": "Cortex-X925 + Cortex-A725, 논리 CPU 20, RAM 121.7 GiB",
+    "operatingSystem": "Ubuntu 24.04.5 LTS, Linux 7.0.0-1019-nvidia arm64",
+    "filesystem": "ext4",
+    "reflink": "unsupported",
+    "gitVersion": "git version 2.43.0",
+    "nodeVersion": "v24.22.1",
+    "worktrunk": {
+      "version": "0.83.0",
+      "path": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/9a2202cb-0ee6-43c3-b854-82c2e4e1edbf/scratchpad/wt-bin/v0.83.0/worktrunk-aarch64-unknown-linux-musl/wt"
+    },
+    "cacheCondition": {
+      "worktreeOperations": "warm. OS page cache 는 비우지 않는다(root 권한 없음). provider 마다 생성·정리 1회를 버리고 시작한다",
+      "environmentCold": "의존성 cache 없음. 승인된 pre-start hook 이 .bench-deps 를 새로 만든다(설치 대역)",
+      "environmentWarm": "원본 체크아웃의 .bench-deps 를 승인된 cache 로 복사하고 hook 은 건너뛴다"
+    },
+    "concurrentAgentCount": 10,
+    "workload": {
+      "trackedFiles": 2000,
+      "fileKb": 4,
+      "depsFiles": 400,
+      "depsKb": 32,
+      "ghFake": "이슈 CLOSED, PR MERGED"
+    },
+    "sampleCount": 10,
+    "minSamplesForVerdict": 10,
+    "loadAverage": {
+      "start": [
+        4.76,
+        3.86,
+        5.22
+      ],
+      "end": [
+        4.53,
+        4.18,
+        5.15
+      ]
+    },
+    "resourceMeasurement": "GNU time: 프로세스 트리의 user+sys CPU 초, 최대 RSS"
+  },
+  "metrics": {
+    "create": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 239.6186385000001,
+        "p95Ms": 262.9045640000004,
+        "minMs": 218.7724360000011,
+        "maxMs": 262.9045640000004,
+        "cpuMedianS": 0.21000000000000002,
+        "maxRssMedianKb": 63772,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 291.35783949999995,
+        "p95Ms": 337.91840500000035,
+        "minMs": 250.83495100000073,
+        "maxMs": 337.91840500000035,
+        "cpuMedianS": 0.28,
+        "maxRssMedianKb": 63672,
+        "failures": []
+      }
+    },
+    "discover-1": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 2.272695999999087,
+        "p95Ms": 3.000468999998702,
+        "minMs": 1.9459549999992305,
+        "maxMs": 3.000468999998702,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 53.10131999999976,
+        "p95Ms": 66.33704399999988,
+        "minMs": 43.673987999999554,
+        "maxMs": 66.33704399999988,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      }
+    },
+    "remove": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 522.5005725000001,
+        "p95Ms": 612.6532960000004,
+        "minMs": 269.4924460000002,
+        "maxMs": 612.6532960000004,
+        "cpuMedianS": 0.515,
+        "maxRssMedianKb": 64392,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 651.4529274999995,
+        "p95Ms": 697.6080390000025,
+        "minMs": 374.5587059999998,
+        "maxMs": 697.6080390000025,
+        "cpuMedianS": 0.705,
+        "maxRssMedianKb": 64968,
+        "failures": []
+      }
+    },
+    "raw-add": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 67.1815430000006,
+        "p95Ms": 79.37838999999803,
+        "minMs": 51.7835840000007,
+        "maxMs": 79.37838999999803,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 88.98143099999834,
+        "p95Ms": 95.9565849999999,
+        "minMs": 68.72951399999874,
+        "maxMs": 95.9565849999999,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      }
+    },
+    "parallel-create": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 1232.6129044999998,
+        "p95Ms": 1334.2794099999992,
+        "minMs": 1095.4041629999992,
+        "maxMs": 1334.2794099999992,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 1504.0052449999966,
+        "p95Ms": 1546.2701760000054,
+        "minMs": 1428.1201890000011,
+        "maxMs": 1546.2701760000054,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      }
+    },
+    "parallel-create-process": {
+      "native": {
+        "status": "measured",
+        "attempts": 100,
+        "n": 100,
+        "failureRate": 0,
+        "medianMs": 742.5464279999978,
+        "p95Ms": 1228.3821889999963,
+        "minMs": 220.3179900000032,
+        "maxMs": 1325.1261290000002,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 100,
+        "n": 100,
+        "failureRate": 0,
+        "medianMs": 841.289888000003,
+        "p95Ms": 1491.5914970000013,
+        "minMs": 258.0330150000009,
+        "maxMs": 1535.1005890000088,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      }
+    },
+    "discover-11": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 2.901714000006905,
+        "p95Ms": 3.590318999995361,
+        "minMs": 1.7937910000000556,
+        "maxMs": 3.590318999995361,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 71.92765350000082,
+        "p95Ms": 97.34022900000127,
+        "minMs": 63.51660200000333,
+        "maxMs": 97.34022900000127,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      }
+    },
+    "parallel-remove": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 1106.8545675000023,
+        "p95Ms": 1192.3709190000009,
+        "minMs": 937.0358819999965,
+        "maxMs": 1192.3709190000009,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 1822.8126245000003,
+        "p95Ms": 1949.612807000005,
+        "minMs": 1723.7162890000036,
+        "maxMs": 1949.612807000005,
+        "cpuMedianS": null,
+        "maxRssMedianKb": null,
+        "failures": []
+      }
+    },
+    "env-setup-cold": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 175.60808999999426,
+        "p95Ms": 219.36561500000244,
+        "minMs": 155.54555099998834,
+        "maxMs": 219.36561500000244,
+        "cpuMedianS": 0.185,
+        "maxRssMedianKb": 64180,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 179.54108350000024,
+        "p95Ms": 211.37394000000495,
+        "minMs": 144.05456800000684,
+        "maxMs": 211.37394000000495,
+        "cpuMedianS": 0.19,
+        "maxRssMedianKb": 64332,
+        "failures": []
+      }
+    },
+    "env-setup-warm": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 149.84173700000247,
+        "p95Ms": 177.75429699999222,
+        "minMs": 128.8410159999912,
+        "maxMs": 177.75429699999222,
+        "cpuMedianS": 0.16,
+        "maxRssMedianKb": 65768,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 164.63460150000174,
+        "p95Ms": 187.10407000000123,
+        "minMs": 142.7332230000029,
+        "maxMs": 187.10407000000123,
+        "cpuMedianS": 0.16999999999999998,
+        "maxRssMedianKb": 65412,
+        "failures": []
+      }
+    },
+    "preflight-clean": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 76.55455399999482,
+        "p95Ms": 82.77832599999965,
+        "minMs": 57.48724899999797,
+        "maxMs": 82.77832599999965,
+        "cpuMedianS": 0.07,
+        "maxRssMedianKb": 55630,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 62.726379499996256,
+        "p95Ms": 88.26086899999063,
+        "minMs": 55.9830149999907,
+        "maxMs": 88.26086899999063,
+        "cpuMedianS": 0.06,
+        "maxRssMedianKb": 55664,
+        "failures": []
+      }
+    },
+    "preflight-conflict": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 66.12204650000058,
+        "p95Ms": 79.13349500000186,
+        "minMs": 55.13764000000083,
+        "maxMs": 79.13349500000186,
+        "cpuMedianS": 0.065,
+        "maxRssMedianKb": 55664,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 60.80785049999395,
+        "p95Ms": 92.12429500000144,
+        "minMs": 56.34524599999713,
+        "maxMs": 92.12429500000144,
+        "cpuMedianS": 0.05,
+        "maxRssMedianKb": 55574,
+        "failures": []
+      }
+    },
+    "recovery": {
+      "native": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 255.06669749999128,
+        "p95Ms": 291.3536230000027,
+        "minMs": 229.0797590000002,
+        "maxMs": 291.3536230000027,
+        "cpuMedianS": 0.235,
+        "maxRssMedianKb": 64276,
+        "failures": []
+      },
+      "worktrunk": {
+        "status": "measured",
+        "attempts": 10,
+        "n": 10,
+        "failureRate": 0,
+        "medianMs": 263.00548450000497,
+        "p95Ms": 303.46142400000826,
+        "minMs": 234.20763799999258,
+        "maxMs": 303.46142400000826,
+        "cpuMedianS": 0.25,
+        "maxRssMedianKb": 64118,
+        "failures": []
+      }
+    }
+  },
+  "verdicts": {
+    "create": {
+      "verdict": "native-faster",
+      "ratio": 1.2159231073337389
+    },
+    "discover-1": {
+      "verdict": "native-faster",
+      "ratio": 23.364902301064944
+    },
+    "remove": {
+      "verdict": "native-faster",
+      "ratio": 1.246798495134662
+    },
+    "raw-add": {
+      "verdict": "native-faster",
+      "ratio": 1.3244922195371063
+    },
+    "parallel-create": {
+      "verdict": "native-faster",
+      "ratio": 1.2201764556489738
+    },
+    "parallel-create-process": {
+      "verdict": "no-clear-difference",
+      "ratio": 1.1329795098011102
+    },
+    "discover-11": {
+      "verdict": "native-faster",
+      "ratio": 24.787988581862187
+    },
+    "parallel-remove": {
+      "verdict": "native-faster",
+      "ratio": 1.6468402245627418
+    },
+    "env-setup-cold": {
+      "verdict": "no-clear-difference",
+      "ratio": 1.0223964254722326
+    },
+    "env-setup-warm": {
+      "verdict": "no-clear-difference",
+      "ratio": 1.0987232582601403
+    },
+    "preflight-clean": {
+      "verdict": "no-clear-difference",
+      "ratio": 0.8193683618090244
+    },
+    "preflight-conflict": {
+      "verdict": "no-clear-difference",
+      "ratio": 0.9196304972199161
+    },
+    "recovery": {
+      "verdict": "no-clear-difference",
+      "ratio": 1.031124357189021
+    }
+  },
+  "disk": {
+    "native": {
+      "worktreeApparent": 8422099,
+      "worktreeAllocated": 8445952,
+      "gitAdminAllocated": 208896
+    },
+    "worktrunk": {
+      "worktreeApparent": 8422102,
+      "worktreeAllocated": 8445952,
+      "gitAdminAllocated": 208896
+    }
+  },
+  "cacheStorage": {
+    "native": {
+      "apparent": 14757888,
+      "allocated": 14757888
+    },
+    "worktrunk": {
+      "apparent": 14757888,
+      "allocated": 14757888
+    }
+  }
+}
