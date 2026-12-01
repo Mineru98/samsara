@@ -226,6 +226,12 @@ function deriveMerge(ctx, entry) {
 /** merge 된 PR 의 이슈 close 를 확인한다. close 가 끊겼으면 이어서 할 명령을 resume 에 남긴다. */
 function deriveVerify(ctx, entry) {
   const op = closeOperation(ctx, entry);
+  // 통합 검증 실패 기록은 이슈가 자동으로 닫혀 있어도 완료로 보지 않는다.
+  if (op?.status === 'recovery-required' && op.errorCode === 'INTEGRATION_FAILED') {
+    entry.operationId = op.operationId;
+    move(entry, 'recovery-required', op.errorCode);
+    return;
+  }
   if (ctx.issueStates.get(entry.issueId) === 'CLOSED' || op?.status === 'completed') {
     move(entry, 'completed', op?.status === 'completed' ? 'issue-close completed' : '이슈 CLOSED');
     return;

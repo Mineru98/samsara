@@ -309,6 +309,8 @@ merge 결과는 base-tree 에서 돌린다. merge 전과 브랜치 단독은 bas
    node <skill>/scripts/issue-merge.mjs close --issue 21 --integration failed
    ```
 
+   출력의 `issueState` 가 `CLOSED` 면 merge 와 함께 자동으로 닫힌 것이다. 5절 `이미 자동으로 닫혀 있다면` 대로 다시 연다. 실패 기록은 그대로 두므로 scheduler 는 이 이슈를 완료로 보지 않는다. `--comment-file` 은 함께 받지 않는다.
+
 2. 원인을 조사해 그 이슈에 코멘트로 남긴다. 어떤 조합에서 깨졌는지 명시한다.
 3. 되돌릴지 후속 수정할지 묻는다.
 

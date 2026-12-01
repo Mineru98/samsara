@@ -745,6 +745,10 @@ test('T32 merge 뒤 통합 검증 실패를 기록하면 verifying 에서 recove
     assert.deepEqual([e.status, e.statusReason, r.resume], ['recovery-required', 'INTEGRATION_FAILED', []], '이슈를 닫으라고 하지 않는다');
   }
   assert.equal(w.state.issues[0].state, 'OPEN');
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  r = w.schedule(['--owned', '1']).json;
+  assert.equal(w.entry(r, 101).status, 'recovery-required', '자동으로 닫힌 이슈도 실패 기록이 있으면 완료가 아니다');
 
   journalOp(w, close, ['prepared', 'running', 'completed']);
   w.state.issues[0].state = 'CLOSED';

@@ -979,6 +979,7 @@ function cmdClose(args) {
   if (!issue) fail(`이슈 번호가 아닙니다: ${args.issue}`);
   const integration = args.integration;
   if (integration !== undefined && !['passed', 'failed'].includes(integration)) fail('--integration 은 passed 또는 failed 입니다.');
+  if (integration === 'failed' && commentFile) fail('--integration failed 는 이슈를 건드리지 않습니다. 실패 코멘트는 따로 남기세요.');
   const approval = findApproval(root, 'issue-close', (t) => t.issue === issue || 'other-issue');
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
@@ -1003,7 +1004,7 @@ function cmdClose(args) {
       return {
         status: 'recovery-required',
         update: { errorCode: 'INTEGRATION_FAILED', recoveryAction: `통합 검증을 다시 통과시킨 뒤 close --issue ${issue} --integration passed` },
-        result: { integrationFailed: true },
+        result: { integrationFailed: true, issueState: tracker.issueView(args.issue)?.state ?? null },
       };
     }
     if (!args['no-status']) {
@@ -1023,7 +1024,8 @@ function cmdClose(args) {
   if (outcome.result?.error) fail(outcome.result.error);
   if (outcome.result?.integrationFailed) {
     console.log(JSON.stringify({
-      closed: false, issue, integrationFailed: true, recoveryRequired: true, approvalId: approval.record.approvalId,
+      closed: false, issue, integrationFailed: true, recoveryRequired: true, issueState: outcome.result.issueState,
+      approvalId: approval.record.approvalId,
     }, null, 2));
     return;
   }

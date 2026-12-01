@@ -212,9 +212,18 @@ test('T32 merge 뒤 통합 검증이 실패하면 close 가 이슈를 닫지 않
     assert.equal(w.approveMerge().code, 0);
     assert.equal(w.merge().code, 0);
 
+    const comment = path.join(w.tmp, 'fail.md');
+    writeFileSync(comment, '통합 실패\n');
+    const withComment = w.cli('close', '--issue', '7', '--integration', 'failed', '--comment-file', comment);
+    assert.notEqual(withComment.code, 0, '코멘트를 조용히 버리지 않고 거부한다');
+    assert.deepEqual(mutations(withComment.calls), []);
+
+    w.setState({ issueState: 'CLOSED' });
     const failed = w.cli('close', '--issue', '7', '--integration', 'failed');
     assert.equal(failed.code, 0, failed.stderr);
     assert.deepEqual([failed.json.closed, failed.json.integrationFailed, failed.json.recoveryRequired], [false, true, true]);
+    assert.equal(failed.json.issueState, 'CLOSED', '자동으로 닫힌 이슈는 다시 열어야 한다는 것을 알 수 있다');
+    w.setState({ issueState: 'OPEN' });
     assert.deepEqual(mutations(failed.calls), [], '라벨·코멘트·close 를 건드리지 않는다');
     const op = journal(w).filter((o) => o.operationType === 'issue-close').at(-1);
     assert.deepEqual([op.status, op.errorCode], ['recovery-required', 'INTEGRATION_FAILED']);

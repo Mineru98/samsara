@@ -86,5 +86,5 @@ test('T32 복구 뒤 통합 검증을 다시 통과해야 verified-issue-close �
   const proposed = close({ integrationPassed: passed.data.integrationPassed });
   assert.equal(proposed.data.holdCode, 'EFFECT_PROPOSED');
   assert.ok(proposesClose(proposed));
-  assert.deepEqual(proposed.proposedEffect.request, { argv: ['close', '--issue', '7'] });
+  assert.deepEqual(proposed.proposedEffect.request, { argv: ['close', '--issue', '7', '--integration', 'passed'] });
 });
