@@ -1,0 +1,10 @@
+1 code LOCK_ORDER_VIOLATION
+1 elapsedMs<1000 true
+2 code LOCK_ORDER_VIOLATION
+3 before ["issue-23.lock","issue-23.lock.deadwaiter.tmp","issue-23.lock.reclaim-dead-owner-23"]
+3 inside ["issue-23.lock"]
+3 after []
+4 inspect [{"kind":"lock","id":"24","state":"dead","reclaimable":true}]
+5 code LOCK_OWNER_UNKNOWN
+6 code LOCK_OWNER_UNKNOWN
+final []
