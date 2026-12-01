@@ -127,6 +127,10 @@ test('단계별로 한 자리만 올리고 아래 자리는 0 으로 내린다',
   assert.equal(formatVersion(bumpVersion(base, 'patch')), '0.3.3');
   assert.equal(formatVersion(bumpVersion(base, 'minor')), '0.4.0');
   assert.equal(formatVersion(bumpVersion(base, 'major')), '1.0.0');
+  const max = parseSemver(`${Number.MAX_SAFE_INTEGER}.${Number.MAX_SAFE_INTEGER}.${Number.MAX_SAFE_INTEGER}`);
+  for (const level of ['major', 'minor', 'patch']) {
+    assert.throws(() => bumpVersion(max, level), /안전 정수/);
+  }
 });
 
 test('태그는 문자열 순서가 아니라 숫자 순서로 고른다', () => {
@@ -165,6 +169,11 @@ test('이슈 번호를 단 PR 제목이 squash 돼도 한 줄에 같은 번호�
   assert.match(body, /^- \*\*readme\*\*: 0\.4\.0 사용자 문서 \(#220, #343\)$/m);
   assert.match(body, /^- \*\*x\*\*: 이슈 #41 후속 정리 \(#50\)$/m);
   assert.doesNotMatch(body, /\(#\d+\) \(#/);
+});
+
+test('설명 속 번호가 아닌 C#41 같은 문자열 때문에 본문 참조가 빠지지 않는다', () => {
+  const entry = groupCommits([{ hash: 'a', subject: 'fix(x): C#41 바인딩 정리', body: 'Closes #41' }])[0].entries[0];
+  assert.deepEqual(entry.references, ['#41']);
 });
 
 test('증거 미러 커밋은 노트에 싣지 않고 뺀 건수를 밝힌다', () => {
@@ -828,6 +837,24 @@ test('태그가 없고 파일 버전이 semver 가 아니면 첫 릴리즈로 �
   assert.match(plan.stderr, /set <버전>/);
   const bump = run(root, ['bump', 'patch']);
   assert.equal(bump.status, 3, bump.stdout);
+  VERSION_SOURCES.forEach((source, index) => {
+    assert.equal(readFileSync(path.join(root, source.file), 'utf8'), before[index], `${source.file} 가 바뀌었다`);
+  });
+});
+
+test('올린 버전이 안전 정수를 넘으면 plan·bump 가 파일을 쓰지 않고 멈춘다', (t) => {
+  const root = seedRepo({ withTags: false });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const edge = `0.0.${Number.MAX_SAFE_INTEGER}`;
+  for (const source of VERSION_SOURCES) writeSourceVersion(root, source, edge);
+  const before = VERSION_SOURCES.map((source) => readFileSync(path.join(root, source.file), 'utf8'));
+  const plan = run(root, ['plan', 'patch']);
+  assert.equal(plan.status, 3, plan.stdout);
+  assert.match(plan.stderr, /안전 정수/);
+  assert.equal(field(plan.stdout, 'NEXT_VERSION'), null);
+  const bump = run(root, ['bump', 'patch']);
+  assert.equal(bump.status, 3, bump.stdout);
+  assert.doesNotMatch(bump.stderr, /at .*issue-version\.mjs/);
   VERSION_SOURCES.forEach((source, index) => {
     assert.equal(readFileSync(path.join(root, source.file), 'utf8'), before[index], `${source.file} 가 바뀌었다`);
   });

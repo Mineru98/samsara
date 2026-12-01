@@ -65,9 +65,13 @@ export function compareSemver(a, b) {
 
 export function bumpVersion(version, level) {
   if (!LEVELS.includes(level)) throw new Error(`알 수 없는 단계: ${level}`);
-  if (level === 'major') return { major: version.major + 1, minor: 0, patch: 0 };
-  if (level === 'minor') return { major: version.major, minor: version.minor + 1, patch: 0 };
-  return { major: version.major, minor: version.minor, patch: version.patch + 1 };
+  const next = level === 'major' ? { major: version.major + 1, minor: 0, patch: 0 }
+    : level === 'minor' ? { major: version.major, minor: version.minor + 1, patch: 0 }
+      : { major: version.major, minor: version.minor, patch: version.patch + 1 };
+  if (![next.major, next.minor, next.patch].every(Number.isSafeInteger)) {
+    throw new RangeError(`v${formatVersion(version)} 을 ${level} 로 올리면 안전 정수를 넘는다.`);
+  }
+  return next;
 }
 
 export function pickLatestTag(tags) {
@@ -335,7 +339,7 @@ export function groupCommits(commits) {
       scope: parsed.scope,
       description: parsed.description,
       references: extractReferences(`${commit.subject}\n${commit.body ?? ''}`)
-        .filter((reference) => !new RegExp(`${reference}(?!\\d)`).test(parsed.description)),
+        .filter((reference) => !new RegExp(`(?<![\\w#])${reference}(?!\\d)`).test(parsed.description)),
       shortHash: (commit.hash ?? '').slice(0, 7),
     };
     if (!groups.has(label)) groups.set(label, []);
@@ -502,7 +506,14 @@ function computeNext(context, level) {
   }
   // 태그가 있으면 base 는 정해지지만, 파일끼리 다르다는 사실이 사라지지는 않는다.
   // 여기서 false 로 덮으면 태그 있는 저장소에서 게이트가 발화하지 않는다.
-  return { first: false, inconsistent, current: baseVersion, next: bumpVersion(baseVersion, level) };
+  let next;
+  try {
+    next = bumpVersion(baseVersion, level);
+  } catch (error) {
+    if (error instanceof RangeError) fail(error.message, 3);
+    throw error;
+  }
+  return { first: false, inconsistent, current: baseVersion, next };
 }
 
 function failUnparseable(context) {
