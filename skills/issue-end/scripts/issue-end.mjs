@@ -304,7 +304,7 @@ function cmdStatus(args) {
   const root = repoRoot();
   const number = args._[0] ?? args.issue;
   const result = setTrackerStatus(createTracker(root, { repo: args.repo }), number, args._[1], { dryRun: args.dryRun });
-  if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+  if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}\n\n${USAGE}`); process.exit(2); }
   if (!result.ok) console.log('STATUS_FAILED=1');
 }
 

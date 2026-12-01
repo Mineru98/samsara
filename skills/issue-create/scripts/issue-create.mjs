@@ -722,7 +722,7 @@ function main() {
   else if (mode === 'ensure-label') cmdEnsureLabel(positional, opts, tracker);
   else if (mode === 'status') {
     const result = setTrackerStatus(tracker, positional, positionals[1], { dryRun: opts.dryRun });
-    if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+    if (!result.status) usage(2, `상태 전환 실패: ${result.err}`);
     if (!result.ok) console.log('STATUS_FAILED=1');
   }
   else cmdCreate(root, opts, tracker);

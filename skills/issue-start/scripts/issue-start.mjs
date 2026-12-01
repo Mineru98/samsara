@@ -1261,7 +1261,7 @@ function main() {
     const repoIndex = argv.indexOf('--repo');
     const repo = repoIndex === -1 ? undefined : argv[repoIndex + 1];
     const result = setTrackerStatus(createTracker(repoRoot(), { repo }), argv[1], status);
-    if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+    if (!result.status) usage(2, `상태 전환 실패: ${result.err}`);
     if (!result.ok) console.log('STATUS_FAILED=1');
     return;
   }

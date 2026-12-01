@@ -46,6 +46,13 @@ import { redact } from './issue-redact.mjs';
  * --box 는 여러 번 올 수 있고 --box-label 은 바로 앞 --box 에 붙는다.
  * 그래서 일반 옵션과 달리 순서를 지켜 배열로 모은다.
  */
+const VALUE_OPTIONS = ['url', 'out', 'width', 'height', 'wait', 'delay', 'quality', 'storage', 'box-color', 'box-pad'];
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
+
 function parseArgs(argv) {
   const out = { boxes: [] };
   for (let i = 0; i < argv.length; i += 1) {
@@ -56,15 +63,14 @@ function parseArgs(argv) {
       const [x, y, w, h] = String(argv[++i]).split(',').map(Number);
       out.boxes.push({ rect: { x, y, width: w, height: h } });
     } else if (a === '--box-label') {
-      if (!out.boxes.length) {
-        console.error('✗ --box-label 은 --box 또는 --box-rect 뒤에 와야 한다.');
-        process.exit(1);
-      }
+      if (!out.boxes.length) usageError('--box-label 은 --box 또는 --box-rect 뒤에 와야 한다');
       out.boxes[out.boxes.length - 1].label = argv[++i];
-    } else if (a.startsWith('--')) {
+    } else if (VALUE_OPTIONS.includes(a.slice(2)) && a.startsWith('--')) {
+      if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) usageError(`${a} 에 값이 필요하다`);
       out[a.slice(2)] = argv[i + 1];
       i += 1;
-    } else out.unexpected ??= a;
+    } else if (a.startsWith('--')) usageError(`알 수 없는 옵션: ${a}`);
+    else out.unexpected ??= a;
   }
   return out;
 }

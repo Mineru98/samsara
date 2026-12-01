@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /*
  * 이슈 #356. docs/architecture/0.4.0/19-error-code-map.md 의 "CLI 출력 규칙"을 진입점마다 실행해 확인한다.
@@ -84,13 +84,13 @@ test('상태 인자가 없거나 틀리면 undefined 대신 가능한 값을 알
   for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {
     const missing = run('node', [`skills/${skill}/scripts/${skill}.mjs`, 'status', '7']);
     assert.equal(missing.status, 2, skill);
-    assert.match(missing.stderr, /상태가 필요하다 \(가능: open\|plan\|in-process\|review\|close\)/, skill);
+    assert.match(missing.stderr, /^✗ 상태 전환 실패: 상태가 필요하다 \(가능: open\|plan\|in-process\|review\|close\)\n\n사용법:/, skill);
     assert.doesNotMatch(missing.stderr + missing.stdout, /undefined/, skill);
   }
   for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {
     const bad = run('node', [`skills/${skill}/scripts/${skill}.mjs`, 'status', 'abc', 'open']);
     assert.equal(bad.status, 2, skill);
-    assert.match(bad.stderr, /이슈 번호가 아니다: abc/, skill);
+    assert.match(bad.stderr, /^✗ 상태 전환 실패: 이슈 번호가 아니다: abc\n\n사용법:/, skill);
   }
   const wrong = run('node', ['skills/issue-merge/scripts/issue-merge.mjs', 'status', '7', 'bogus']);
   assert.match(wrong.stderr, /모르는 상태: bogus \(가능: /);
@@ -165,10 +165,25 @@ test('issue-review record 는 없는 커밋·없는 입력·깨진 JSON 을 원�
 
 const MAINTENANCE_SCRIPTS = ['platform-table', 'verify-distribution', 'build-shared-modules', 'build-phase-capability-bundle', 'benchmark-worktree', 'probe-worktrunk'];
 
+/** child_process 호출을 SPAWN_LOG 에 한 줄씩 남기는 --import 훅. 짧게 떴다 사라지는 자식도 놓치지 않는다. */
+const SPAWN_HOOK = `import cp from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+for (const name of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) {
+  const original = cp[name];
+  cp[name] = function (...args) {
+    appendFileSync(process.env.SPAWN_LOG, \`\${name} \${args[0]}\\n\`);
+    return original.apply(this, args);
+  };
+}
+syncBuiltinESMExports();
+`;
+
 /** 자기 프로세스 그룹에서 돌리고 끝나면 그룹째 정리한다. 잘못 고쳐 무거운 작업이 시작돼도 손자 프로세스가 남지 않는다. */
-function runGroup(args, { cwd = repo, env } = {}) {
+function runGroup(args, { cwd = repo, env, hook } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, hook ? ['--import', pathToFileURL(hook).href, ...args] : args,
+      { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
@@ -185,22 +200,31 @@ function runGroup(args, { cwd = repo, env } = {}) {
 test('scripts/ 유지보수 CLI 는 --help·-h 를 무작업 stdout·exit 0 으로, 모르는 옵션을 원인·사용법·exit 2 로 낸다', async (t) => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-scripts-'));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
-  const env = { ...process.env, HOME: tmp, TMPDIR: tmp };
+  const hookDir = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-hook-'));
+  t.after(() => rmSync(hookDir, { recursive: true, force: true }));
+  const hook = path.join(hookDir, 'spawn-log.mjs');
+  const spawnLog = path.join(hookDir, 'spawn.log');
+  writeFileSync(hook, SPAWN_HOOK);
+  const env = { ...process.env, HOME: tmp, TMPDIR: tmp, SPAWN_LOG: spawnLog };
   const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: repo, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
   const mtimes = () => tracked.map((f) => { try { return statSync(path.join(repo, f)).mtimeMs; } catch { return -1; } }).join(',');
   const before = mtimes();
   for (const name of MAINTENANCE_SCRIPTS) {
     const script = `scripts/${name}.mjs`;
     for (const flag of ['--help', '-h']) {
-      const r = await runGroup([script, flag], { env });
+      writeFileSync(spawnLog, '');
+      const r = await runGroup([script, flag], { env, hook });
       assert.equal(r.status, 0, `${script} ${flag}: ${r.signal ?? ''} ${r.stderr}`);
       assert.match(r.stdout, /^사용법: node scripts\//, `${script} ${flag}`);
       assert.equal(r.stderr, '', `${script} ${flag}`);
+      assert.equal(readFileSync(spawnLog, 'utf8'), '', `${script} ${flag} 는 자식 프로세스를 띄우지 않는다`);
     }
-    const bogus = await runGroup([script, '--bogus-opt'], { env });
+    writeFileSync(spawnLog, '');
+    const bogus = await runGroup([script, '--bogus-opt'], { env, hook });
     assert.equal(bogus.status, 2, `${script} --bogus-opt: ${bogus.signal ?? ''} ${bogus.stderr}`);
     assert.match(bogus.stderr, /^✗ 알 수 없는 옵션: --bogus-opt\n\n사용법:/, script);
     assert.equal(bogus.stdout, '', script);
+    assert.equal(readFileSync(spawnLog, 'utf8'), '', `${script} --bogus-opt 는 자식 프로세스를 띄우지 않는다`);
   }
   assert.equal(mtimes(), before, '추적 파일을 다시 쓰지 않는다');
   assert.deepEqual(readdirSync(tmp), [], 'TMPDIR 에 남긴 것이 없다');
@@ -243,5 +267,19 @@ test('phase 요청 오류는 코드는 영어 그대로, 원인은 받은 값을
     assert.match(r.stderr, /^✗ [A-Z_]+: /, `${skill} ${i}`);
     assert.match(r.stderr, reason, `${skill} ${i}`);
     assert.doesNotMatch(r.stderr, /\b(Unsupported|Unknown|must|exactly)\b/, `${skill} ${i}`);
+  }
+});
+
+test('capture 는 모르는 옵션·값 없는 옵션·앞선 --box 없는 --box-label 을 사용법과 exit 2 로 알린다', (t) => {
+  const { run } = sandbox(t);
+  for (const [args, reason] of [
+    [['--url', 'http://x', '--out', 'a.webp', '--bogus', 'y'], /알 수 없는 옵션: --bogus/],
+    [['--url', 'http://x', '--out'], /--out 에 값이 필요하다/],
+    [['--box-label', 'x', '--url', 'http://x', '--out', 'a.webp'], /--box-label 은 --box 또는 --box-rect 뒤에 와야 한다/],
+  ]) {
+    const r = run('node', ['tools/shared/capture.mjs', ...args]);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.match(r.stderr, new RegExp(`^✗ ${reason.source}\\n\\n사용법:`), args.join(' '));
+    assert.equal(r.stdout, '', args.join(' '));
   }
 });

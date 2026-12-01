@@ -72,7 +72,9 @@ function usage(message) {
 
 const sh = (cmd, args, options = {}) => spawnSync(cmd, args, { encoding: 'utf8', ...options });
 const firstLine = (text) => (text ?? '').trim().split('\n')[0] ?? '';
-const REAL_GIT = sh('sh', ['-c', 'command -v git']).stdout.trim();
+// 둘 다 main 에서 인자를 확인한 뒤 정한다. 모듈을 읽거나 --help 만 볼 때 프로세스를 띄우지 않는다.
+let REAL_GIT;
+let GNU_TIME;
 
 /** wt 를 찾는다. 버전을 실제로 읽을 수 있어야 쓴다. */
 function findWorktrunk(explicit) {
@@ -84,8 +86,6 @@ function findWorktrunk(explicit) {
   return null;
 }
 
-/** GNU time 이면 프로세스 트리의 CPU 와 최대 RSS 를 잰다. 없으면 자원 사용량은 null 이다. */
-const GNU_TIME = sh('/usr/bin/time', ['-f', '%M', 'true']).status === 0 ? '/usr/bin/time' : null;
 
 /* ----------------------------------------------------------------- fixture */
 
@@ -99,7 +99,7 @@ exit 0
 `;
 
 /** git worktree add 가 끝난 직후 issue-start 프로세스 그룹 전체(issue-start·wt·git)를 SIGKILL 한다. */
-const FAULT_GIT = `#!/bin/sh
+const faultGit = () => `#!/bin/sh
 case " $* " in
   *" worktree add "*) ${REAL_GIT} "$@"; s=$?; [ $s = 0 ] && kill -9 0; exit $s;;
 esac
@@ -130,7 +130,7 @@ function makeFixture(base, provider, opts, wt) {
   for (const d of [path.join(home, '.issue'), bin, faultBin]) mkdirSync(d, { recursive: true });
   writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"},"git":{"worktrunk":{"hooksEnabled":true}}}\n');
   writeFileSync(path.join(bin, 'gh'), GH);
-  writeFileSync(path.join(faultBin, 'git'), FAULT_GIT);
+  writeFileSync(path.join(faultBin, 'git'), faultGit());
   chmodSync(path.join(bin, 'gh'), 0o755);
   chmodSync(path.join(faultBin, 'git'), 0o755);
 
@@ -633,6 +633,9 @@ export function renderReport(result) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  REAL_GIT = sh('sh', ['-c', 'command -v git']).stdout.trim();
+  /** GNU time 이면 프로세스 트리의 CPU 와 최대 RSS 를 잰다. 없으면 자원 사용량은 null 이다. */
+  GNU_TIME = sh('/usr/bin/time', ['-f', '%M', 'true']).status === 0 ? '/usr/bin/time' : null;
   const wt = findWorktrunk(opts.wt);
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'samsara-bench-')));
   process.on('exit', () => {

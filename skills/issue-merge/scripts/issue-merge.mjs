@@ -1723,7 +1723,7 @@ reportSettingsError(() => {
       break;
     case 'status': {
       const result = setTrackerStatus(createTracker(repoRoot(), { repo: args.repo }), args._[0] ?? args.issue, args._[1], { dryRun: args.dryRun });
-      if (!result.status) { console.error(`✗ 상태 전환 실패: ${result.err}`); process.exit(2); }
+      if (!result.status) usageError(`상태 전환 실패: ${result.err}`);
       if (!result.ok) console.log('STATUS_FAILED=1');
       break;
     }
