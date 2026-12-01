@@ -1,4 +1,4 @@
-commit=dd550bc dirty=0
+commit=5d7b1ae dirty=0
 attrib                     pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
 attrib                     tty40  rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
 attrib                     tty20  rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
@@ -24,4 +24,7 @@ s11-emptyobj               pipe   rc=1   stack=0  writes=0  ✗ gh api graphql �
 s11-emptyobj-apply         pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {}
 noreviews                  pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {"number":2,"more":false}
 noreviews-apply            pipe   rc=1   stack=0  writes=0  ✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: {"number":2,"more":false}
+badid                      pipe   rc=0   stack=0  writes=0  (dry-run) 아무것도 바꾸지 않았다. 승인받은 뒤 --apply 로 다시 실행한다.
+badid-apply                pipe   rc=0   stack=0  writes=0  APPLIED=0
+BAD_PATH_WRITES=0
 TOTAL_STACK=0

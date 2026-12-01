@@ -29,4 +29,9 @@ done
 # reviews 필드가 없거나 null 인 PR 항목
 run noreviews noreviews - pipe --repo o/r
 run noreviews-apply noreviews - pipe --repo o/r --apply
+# id 가 없거나 null 인 리뷰 (잘못된 경로 쓰기 여부)
+run badid badid - pipe --repo o/r
+run badid-apply badid - pipe --repo o/r --apply
+grep -E -- ' -X .*/(undefined|null)( |$)' "$H/gh.log" | sed 's/^/badpath: /' | tee -a "$OUT/summary.txt"
+echo "BAD_PATH_WRITES=$(grep -cE -- ' -X .*/(undefined|null)( |$)' "$H/gh.log")" | tee -a "$OUT/summary.txt"
 echo "TOTAL_STACK=$(cat "$OUT"/*.out "$OUT"/*.err 2>/dev/null | grep -cE '^ +at |node:internal|TypeError')" | tee -a "$OUT/summary.txt"
