@@ -92,6 +92,20 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `INVALID_REPOSITORY`, `INTERNAL_ERROR` | `INVALID_REPOSITORY` | 조회 실패 | 1 | false | false |
 | `ALREADY_RUNNING`, `AGENT_LOOKUP_FAILED` | `OWNERSHIP_MISMATCH`, `REMOTE_STATE_UNKNOWN` | herdr-orch `start-tab.sh` | 4 | false / true | false |
 
+### agent 띄우기 (#257)
+
+| 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
+| --- | --- | --- | --- | --- | --- |
+| `AGENT_LAUNCH=skipped reason=busy` | `LOCK_TIMEOUT` | `issue-start agent-launch` (같은 이름을 다른 실행이 띄우는 중) | 75 | true | false |
+| `AGENT_LAUNCH=skipped reason=launched-since` | - | 같음 (`--observed-at` 뒤에 같은 이름의 launch 기록) | 75 | true | false |
+| `AGENT_LAUNCH=error code=<LockError·JournalError 코드>` | 그 코드 | 같음 (lock·Journal 오류, herdr 이름 규칙 위반) | 76 | false | false |
+| `AGENT_LAUNCH=error code=INVALID_REQUEST` | `INVALID_REQUEST` | 같음 (이름·`--` 뒤 명령 누락, 알 수 없는 옵션) | 2 | false | false |
+| `LAUNCH_IN_PROGRESS` | `LOCK_TIMEOUT` | herdr-orch `start-tab.sh` (agent-launch 75) | 4 | true | false |
+| `LAUNCH_LOCK_FAILED` | 그 lock·Journal 코드 | herdr-orch `start-tab.sh` (agent-launch 76) | 4 | false | false |
+| `교체 보류 — …` | - | `watchdog.sh` 로그 (agent-launch 75·76) | 감시 계속 | true | false |
+| `교체 보류 — … 다시 조회하지 못했다` | `REMOTE_STATE_UNKNOWN` | `watchdog.sh` 교체 모드 (lock 안 `herdr agent get` 이 `agent_not_found` 가 아닌 이유로 실패) | 4, 감시 계속 | true | false |
+| `교체 취소 — …` | `OWNERSHIP_MISMATCH` | `watchdog.sh` 교체 모드 (lock 안 재확인에서 살아 있는 오케스트레이터, 이름 붙이기 실패) | 4, 감시 계속 | true | false |
+
 ## 기존 exit code 요약
 
 | 스킬 | exit | 뜻 |
@@ -105,4 +119,6 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | issue-merge | 2 | unblocked·candidates·schedule 조회 실패와 scheduler·Journal·lock 오류 |
 | issue-merge | 3 | guard held (`held: true`, `holdCode`) |
 | phase 공통 | 0·1·2·3 | 완료 · 내부 오류 · 잘못된 요청 · held (`schemas/issue-phase/phase-protocol-v1.json`) |
-| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 · 시작 안 됨 · 이미 붙은 agent 또는 조회 실패 |
+| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 · 시작 안 됨 · 이미 붙은 agent, 조회 실패, 같은 이름을 띄우는 중, agent lock 오류 |
+| issue-start `agent-launch` | 감싼 명령의 exit · 75 · 76 · 2 | 실행함 · 실행하지 않음(busy, launched-since) · lock·Journal 오류 · 잘못된 요청 |
+| issue-watch `watchdog.sh` | 0 · 2 | 완료 또는 `--rounds` 소진 · 인자·경로 오류와 issue-start·issue-merge 스킬 없음 |

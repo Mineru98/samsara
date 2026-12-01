@@ -74,8 +74,10 @@ herdr agent prompt issue-<N> "/issue-start #<N>" --wait --until working --timeou
 | `NOT_STARTED:<status>` | 3 | 프롬프트를 보냈지만 Enter 재전송(1회) 뒤에도 `working` 이 되지 않았다. 화면을 읽어 원인을 가린다 |
 | `ALREADY_RUNNING:<agent>@<pane>,…` | 4 | 같은 이슈에 같은 역할의 agent 가 이미 붙어 있다. tab 을 만들지 않았다. 그 agent 를 감시·대리하고 새로 띄우지 않는다. 오케스트레이터가 일부러 다시 여는 경우(exit 2·3 뒤 재기동)면 그 tab 을 먼저 닫고 다시 실행한다 |
 | `AGENT_LOOKUP_FAILED` | 4 | herdr agent 목록을 조회하지 못했다. tab 을 만들지 않았다. `herdr status` 를 확인한 뒤 다시 연다 |
+| `LAUNCH_IN_PROGRESS` | 4 | 같은 agent 이름을 다른 실행(issue-create 의 herdr 착수 등)이 지금 띄우는 중이다. tab 을 만들지 않았다. 다음 감시 주기에 `agents --issue <N>` 로 붙은 agent 를 확인하고, 없을 때만 다시 연다 |
+| `LAUNCH_LOCK_FAILED` | 4 | agent lock 을 잡거나 launch 기록을 남기지 못했다. tab 을 만들지 않았다. `issue-start.mjs doctor` 로 남은 lock 을 확인한다 |
 
-- tab 을 만들기 전에 `issue-start.mjs agents --for <agent 이름> --json` 으로 겹치는 agent 를 찾는다(issue-start `references/observe.md`). 같은 이름이거나, 같은 이슈에 같은 역할(착수끼리, merge 끼리)로 붙은 agent 다. 그 이슈 워크트리 안에서 도는 이름 없는 agent 도 착수와 겹친다. 착수 tab 이 남아 있어도 merge tab 은 열린다.
+- tab 을 만들기 전에 `issue-start.mjs agents --for <agent 이름> --json` 으로 겹치는 agent 를 찾는다(issue-start `references/observe.md`). 이 확인부터 agent 이름 붙이기까지는 `issue-start.mjs agent-launch <agent 이름>` 이 쥔 그 이름의 lock 안에서 한다(#257). issue-create 의 herdr 착수와 이 오케스트레이터가 같은 이슈를 동시에 열어도 하나만 뜬다. 같은 이름이거나, 같은 이슈에 같은 역할(착수끼리, merge 끼리)로 붙은 agent 다. 그 이슈 워크트리 안에서 도는 이름 없는 agent 도 착수와 겹친다. 착수 tab 이 남아 있어도 merge tab 은 열린다.
 - 배치 상태는 `issue-start.mjs doctor`(중단된 작업·남은 lock·라벨 state 불일치)와 `operations`·`locks`·`queue`·`agents` 로 본다. 읽기 전용이고 승인 근거가 아니다.
 - 입력창에 프롬프트 글자만 남고 `working` 이 아니면(기동 중 Enter 누락) 스크립트가 `enter` 를 한 번 더 보내고 다시 확인한다. 그래서 `NOT_STARTED` 는 재전송까지 실패한 경우다.
 - `working` 판정 대기는 기본 15초다. 실측에서 착수는 2~10초 안에 끝났고, 15초를 넘기면 화면이 프롬프트를 삼킨 경우였다. 느린 모델·기기에서는 `START_TIMEOUT_MS=<ms>` 로 늘린다(예: `START_TIMEOUT_MS=30000 scripts/start-tab.sh …`). Enter 재전송 뒤 대기에도 같은 값을 쓴다.

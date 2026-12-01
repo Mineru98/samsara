@@ -17,6 +17,7 @@
  *   sync-base            증거 미러 뒤 주 체크아웃의 기본 브랜치를 최신화
  *   environment <n>      승인된 환경 준비(cache·hook) 실행 · 승인 · before 차단 확인 · 정리
  *   operations|worktrees|locks|queue|agents|doctor|overview   읽기 전용 상태 조회 (issue-observe.mjs, references/observe.md)
+ *   agent-launch <name> -- <cmd...>   herdr agent 를 띄우는 명령을 그 이름의 lock 아래에서 실행 (issue-agent-launch.mjs)
  *
  * 사용:
  *   node issue-start.mjs fetch 59
@@ -79,6 +80,7 @@ import {
 } from './issue-recovery.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
 import { COMMANDS as OBSERVE_COMMANDS, runObserveCli } from './issue-observe.mjs';
+import { runAgentLaunchCli } from './issue-agent-launch.mjs';
 import { redact } from './issue-redact.mjs';
 
 export { affectedPaths };
@@ -98,6 +100,7 @@ function usage(exitCode = 1) {
   node issue-start.mjs operations|worktrees|locks|queue [--json]
   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
   node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
 
 fetch:
   이슈 본문·코멘트·라벨을 .issue/<번호>/issue.json / issue.md 로 저장하고
@@ -1035,6 +1038,10 @@ function main() {
   const argv = process.argv.slice(2);
   if (argv[0] === 'phase') {
     process.exitCode = runIssueStartPhase(argv.slice(1), process.argv[1]);
+    return;
+  }
+  if (argv[0] === 'agent-launch') {
+    process.exitCode = runAgentLaunchCli(argv.slice(1), findRepoRoot());
     return;
   }
   if (!argv.length || argv.includes('-h') || argv.includes('--help')) usage(argv.length ? 0 : 1);

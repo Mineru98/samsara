@@ -135,3 +135,32 @@ node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error
   assert.deepEqual([deps('8').status, pr.notIssue, pr.missing, pr.ready], [2, [272], [], []]);
   assert.equal(deps('3', 'abc').status, 1);
 });
+
+test('deps --facts 는 이미 조회한 issueLookup 결과로 트래커 경로와 같은 판정을 낸다. 파일에 없는 번호는 조회 실패다(#257)', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const dir = mkdtempSync(path.join(tmpdir(), 'issue-deps-facts-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  const issues = { 10: open(11, 12), 11: closed(), 12: { state: 'OPEN', labels: [{ name: 'status:close' }], body: '' }, 20: open(10), 30: open(31) };
+  const tracker = fakeTracker(issues, { pulls: [31] });
+  const facts = Object.fromEntries([10, 11, 12, 20, 30, 31].map((n) => [n, tracker.issueLookup(n)]));
+  writeFileSync(path.join(dir, 'facts.json'), JSON.stringify(facts));
+  const script = new URL('./issue-merge.mjs', import.meta.url).pathname;
+  const deps = (...args) => spawnSync('node', [script, 'deps', '--facts', path.join(dir, 'facts.json'), ...args], {
+    cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HOME: dir },
+  });
+
+  const roots = [10, 20, 30];
+  const r = deps(...roots.map(String));
+  assert.equal(r.status, 2, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { roots, ...analyzeDependencies(dependencyGraph(fakeTracker(issues, { pulls: [31] }), roots), roots) });
+  assert.deepEqual(JSON.parse(r.stdout).ready, [10], 'status:close 선행은 끝난 것으로 본다');
+
+  const gap = deps('40');
+  assert.equal(gap.status, 2);
+  assert.deepEqual(JSON.parse(gap.stdout).unknown, [40]);
+  assert.equal(spawnSync('node', [script, 'deps', '--facts', path.join(dir, 'none.json'), '10'], { cwd: dir, encoding: 'utf8' }).status, 1);
+});

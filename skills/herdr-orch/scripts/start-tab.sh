@@ -11,6 +11,10 @@
 #   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working
 #   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
+#   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
+#   exit 4  LAUNCH_LOCK_FAILED   could not take the agent lock or write the launch record; nothing created
+#   The check and the tab creation run under issue-start agent-launch <agent-name> (one lock per agent name, #257),
+#   so herdr-orch and issue-create launching the same issue at once start it only once.
 #   The script never answers these screens itself; see SKILL.md step 1.
 #   If the prompt text is left in the input box (Enter was dropped), it sends enter once and checks again.
 #   START_TIMEOUT_MS: how long to wait for working after the prompt (default 15000).
@@ -18,6 +22,15 @@ set -euo pipefail
 NAME=$1 LABEL=$2 PROMPT=$3
 j() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
 OBSERVE="$(cd "$(dirname "$0")/../../issue-start/scripts" && pwd)/issue-start.mjs"
+if [ -z "${SAMSARA_AGENT_LAUNCH:-}" ]; then
+  rc=0
+  SAMSARA_AGENT_LAUNCH=1 node "$OBSERVE" agent-launch "$NAME" -- bash "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" "$@" || rc=$?
+  case "$rc" in
+    75) echo "$NAME - - LAUNCH_IN_PROGRESS"; exit 4;;
+    76) echo "$NAME - - LAUNCH_LOCK_FAILED"; exit 4;;
+  esac
+  exit "$rc"
+fi
 A=$(node "$OBSERVE" agents --for "$NAME" --json 2>/dev/null) && D=$(echo "$A" | j '"AGENT_LOOKUP_FAILED" if not d["available"] else ",".join((a["name"] or "-")+"@"+str(a["paneId"]) for a in d["agents"])') || D=AGENT_LOOKUP_FAILED
 case "$D" in
   "") ;;

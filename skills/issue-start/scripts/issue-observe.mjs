@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { launchKey, OPERATION_TYPE as AGENT_LAUNCH } from './issue-agent-launch.mjs';
 import { analyzeDependencies, dependencyGraph, git, inferIssue, run } from './issue-common.mjs';
 import { listOperations, TRANSITIONS } from './issue-journal.mjs';
 import { inspectLocks, readWorktreeList, repoIdentity, worktreeId } from './issue-lock.mjs';
@@ -195,6 +196,7 @@ function collectOperations(ctx) {
   const held = collectLocks(ctx).filter((l) => l.kind === 'lock' && LIVE_OWNER.includes(l.ownerState));
   const heldIssues = new Set(held.filter((l) => l.scope === 'issue').map((l) => String(l.id)));
   const heldWorktrees = new Set(held.filter((l) => l.scope === 'worktree').map((l) => l.id));
+  const heldLaunches = new Set(held.filter((l) => l.scope === 'agent').map((l) => launchKey(l.id)));
   const operations = [];
   const unreadable = [];
   for (const item of listOperations(ctx.root)) {
@@ -204,9 +206,11 @@ function collectOperations(ctx) {
     }
     const op = item.record;
     if (TRANSITIONS[op.status].length === 0) continue;
-    // 실행 경계는 이슈 lock 이나(이슈를 모르면) 워크트리 lock 을 쥔다. 다른 명령이 같은 lock 을 쥐어도 active 로 보인다.
+    // 실행 경계는 이슈 lock 이나(이슈를 모르면) 워크트리 lock 을 쥔다. agent 띄우기는 그 이름의 agent lock 이다.
+    // 다른 명령이 같은 lock 을 쥐어도 active 로 보인다.
     const active = (op.issueId !== null && heldIssues.has(String(op.issueId)))
-      || (op.worktreePath !== null && heldWorktrees.has(worktreeId(op.worktreePath)));
+      || (op.worktreePath !== null && heldWorktrees.has(worktreeId(op.worktreePath)))
+      || (op.operationType === AGENT_LAUNCH && heldLaunches.has(op.idempotencyKey));
     const recovery = !active && op.operationType === 'worktree-create'
       ? reconcileWorktreeCreate(ctx.root, op, { pendingMetadata: (target) => ctx.pendingMetadata(op, target) })
       : null;
@@ -249,6 +253,10 @@ const RECOVERY = {
   'worktree-cleanup': (op) => {
     const cmd = `node ${sh(MERGE)} cleanup --worktree ${sh(op.worktreePath)}${op.branch ? ` --branch ${sh(op.branch)}` : ''}`;
     return `워크트리가 남아 있으면 ${cmd} --dry-run 으로 확인한다. 이미 제거됐다면 남은 브랜치 정리를 확인하고 승인 뒤 ${cmd} --recover 를 실행한다`;
+  },
+  [AGENT_LAUNCH]: (op) => {
+    const name = op.idempotencyKey.slice(AGENT_LAUNCH.length + 1);
+    return `herdr agent list 로 ${sh(name)} 이 떠 있는지 확인한다. 떠 있으면 띄우기는 끝난 것이고, 없으면 그 tab 을 닫고 띄운 명령(start-tab.sh, watchdog)을 다시 실행한다`;
   },
   'conflict-push': (op) => `git -C ${sh(op.worktreePath)} status -sb 와 git ls-remote origin ${sh(op.branch)} 로 해소 커밋이 원격에 올라갔는지 확인한다`,
 };

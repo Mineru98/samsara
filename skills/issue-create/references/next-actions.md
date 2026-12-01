@@ -106,7 +106,13 @@ working (exit 0)                       착수 완료. 아래 watch 연동으로 
 TRUST_PROMPT · UPDATE_PROMPT ·         tab 화면이 첫 프롬프트를 막았다. 그 화면에 답하지 않는다.
 HOOKS_REVIEW (exit 2)                  출력 줄을 그대로 보고하고 AskUserQuestion 으로 묻는다
 NOT_STARTED:<상태> (exit 3)            프롬프트는 갔지만 working 이 되지 않았다. 위와 같이 묻는다
+ALREADY_RUNNING:<agent>@<pane> ·       이 이슈에 이미 agent 가 붙어 있거나(herdr-orch 가 먼저 열었다) 지금 띄우는 중이다.
+LAUNCH_IN_PROGRESS (exit 4)            tab 을 만들지 않았다. 새로 띄우지 않고 그 agent 를 마무리 보고에 적는다. 아래 watch 연동은 그대로 한다
+AGENT_LOOKUP_FAILED ·                  herdr agent 목록이나 agent lock 을 확인하지 못해 띄우지 않았다(중복을 막으려고 멈춘 것이다).
+LAUNCH_LOCK_FAILED (exit 4)            실패와 같이 묻는다
 ```
+
+중복 확인과 tab 생성은 `start-tab.sh` 가 이슈 agent 이름(`issue-<번호>`)의 lock 안에서 한다(#257). herdr-orch 가 같은 이슈를 동시에 열어도 tab 은 하나만 생긴다.
 
 실패했을 때의 질문.
 

@@ -6,8 +6,11 @@
  * GitHub 웹 UI·Actions 는 이 lock 을 모른다. 원격 경쟁은 조건부 원격 연산이 막는다(ADR-007).
  *
  * 위치(ADR-006)
- *   repository · shared-settings · issue · worktree · git-admin   <git-common-dir>/samsara/locks/
- *   global-user-settings                                           <home>/.issue/locks/
+ *   repository · shared-settings · issue · worktree · agent · git-admin   <git-common-dir>/samsara/locks/
+ *   global-user-settings                                                   <home>/.issue/locks/
+ *
+ * agent 는 herdr agent 이름 하나다. 같은 이름을 띄우는 확인-생성 구간을 묶는다(#257, issue-agent-launch.mjs).
+ * herdr 이름은 서버 전체에서 하나지만 이 lock 은 저장소 안의 실행 주체끼리만 막는다.
  *
  * git-admin 은 가장 안쪽 lock 이다. Git 공용 디렉터리(.git/config, 워크트리 등록, fetch 가 훑는 ref)를 바꾸는
  * git 명령 구간만 잡는다. Git 은 이 구간이 겹치면 config lock 충돌이나 만드는 중인 워크트리 HEAD 로 실패한다(#263).
@@ -45,7 +48,8 @@ const SCOPES = {
   'shared-settings': { rank: 2, file: () => 'shared-settings.lock' },
   issue: { rank: 3, normalize: issueId, file: (id) => `issue-${id}.lock` },
   worktree: { rank: 4, normalize: worktreeId, file: (id) => `worktree-${createHash('sha256').update(id).digest('hex').slice(0, 16)}.lock` },
-  'git-admin': { rank: 5, file: () => 'git-admin.lock', timeoutMs: GIT_ADMIN_TIMEOUT_MS },
+  agent: { rank: 5, normalize: agentName, file: (id) => `agent-${id}.lock` },
+  'git-admin': { rank: 6, file: () => 'git-admin.lock', timeoutMs: GIT_ADMIN_TIMEOUT_MS },
 };
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -208,6 +212,12 @@ export function inspectLocks({ cwd, home } = {}) {
 }
 
 /* ------------------------------------------------------------------ 키 */
+
+/** herdr 의 agent 이름 규칙 `[a-z][a-z0-9_-]{0,31}`. 파일 이름에 그대로 쓴다. */
+function agentName(value) {
+  if (typeof value !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(value)) throw new TypeError(`agent lock id 는 herdr agent 이름이어야 한다: ${value}`);
+  return value;
+}
 
 function issueId(value) {
   const n = Number(value);

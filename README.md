@@ -321,7 +321,7 @@ session_start hook (…) failed, ignored: exit code 1: [samsara] CLI 점검: gh 
 ### 여러 인을 동시에 발동하는 술식
 
 * `herdr-orch` — herdr 안에서 이슈마다 tab 을 열어 `issue-start` 를 병렬로 진행하고, 끝난 PR 을 모아 `issue-merge` 로 통합합니다. 오케스트레이터 pane 은 직접 코드를 고치지 않고 감시와 질문 대리, 종료, 통합 판단만 맡습니다.
-* `issue-watch` — `herdr-orch` 버전 배치와 나란히 별도 tab 에서 돌며 GitHub 실제 상태를 주기적으로 확인합니다. 진척이 없으면 오케스트레이터를 깨우거나 교체 세션을 띄우고, 상태와 로그를 한국어로 남깁니다.
+* `issue-watch` — `herdr-orch` 버전 배치와 나란히 별도 tab 에서 돌며 GitHub 실제 상태를 주기적으로 확인합니다. 진척이 없으면 오케스트레이터를 깨우거나 교체 세션을 띄우고, 상태와 로그를 한국어로 남깁니다. 선행 이슈 판정은 `issue-merge deps`, merge 대기열은 `issue-start queue` 결과를 그대로 쓰고 따로 판정하거나 저장하지 않습니다. 교체 세션은 `issue-start agent-launch` 가 오케스트레이터 이름의 lock 아래에서 한 번만 띄우므로 watchdog 이 둘 떠도 하나만 생깁니다. 그래서 `issue-start`·`issue-merge` 와 함께 설치돼 있어야 합니다(관계는 `docs/architecture/0.4.0/21-watch-integration.md`).
 
 ---
 

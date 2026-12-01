@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -90,4 +90,64 @@ test('이슈 워크트리 안에서 도는 이름 없는 agent 와 겹치면 그
   assert.equal(r.stdout.trim(), 'issue-901 - - ALREADY_RUNNING:-@w9:p7');
   assert.equal(r.stderr, '');
   assert.equal(r.tabCreates, 0);
+});
+
+/*
+ * #257. herdr-orch tab 시작과 issue-create 의 herdr 착수는 같은 start-tab.sh 를 지난다. 확인과 tab 생성은 agent 이름의 lock 안에서 한다.
+ * 이 stub 은 tab 생성에 시간이 걸리고, pane 에서 띄운 agent 가 rename 뒤에 목록에 보인다. 상태 쓰기는 mkdir 로 직렬화한다.
+ */
+const LIVE_STUB = `#!/usr/bin/env bash
+F=$STUB_FIX
+echo "herdr $*" >> "$F/calls.log"
+locked() { until mkdir "$F/lk" 2>/dev/null; do sleep 0.01; done; "$@"; rmdir "$F/lk"; }
+agents() { printf '{"result":{"agents":[%s]}}\\n' "$(paste -sd, "$F/agents" 2>/dev/null)"; }
+name_pane() { echo "{\\"name\\":\\"$2\\",\\"pane_id\\":\\"$1\\",\\"tab_id\\":\\"t\\",\\"agent_status\\":\\"idle\\",\\"cwd\\":\\"/elsewhere\\"}" >> "$F/agents"; }
+case "$1 $2" in
+  "agent list") locked agents;;
+  "tab create") sleep 1; echo "{\\"result\\":{\\"tab\\":{\\"tab_id\\":\\"t$$\\"},\\"root_pane\\":{\\"pane_id\\":\\"p$$\\"}}}";;
+  "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
+  "agent rename") locked name_pane "$3" "$4";;
+  *) :;;
+esac
+`;
+
+function liveRepo(t) {
+  const root = mkdtempSync(path.join(tmpdir(), 'start-tab-live-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, 'bin'));
+  writeFileSync(path.join(root, 'bin', 'herdr'), LIVE_STUB, { mode: 0o755 });
+  spawnSync('git', ['init', '-q', path.join(root, 'repo')]);
+  const env = { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, STUB_FIX: root, HERDR_WORKSPACE_ID: 'w9', START_TIMEOUT_MS: '100' };
+  delete env.SAMSARA_LOCK_OWNERS;
+  const startTab = (argv, extraEnv = {}) => new Promise((resolve) => {
+    const child = spawn('bash', [SCRIPT, ...argv], { cwd: path.join(root, 'repo'), env: { ...env, ...extraEnv } });
+    let stdout = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.on('exit', (status) => resolve({ status, stdout: stdout.trim() }));
+  });
+  const tabCreates = () => readFileSync(path.join(root, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('herdr tab create')).length;
+  return { startTab, tabCreates };
+}
+
+test('herdr-orch 와 issue-create 가 같은 이슈를 동시에 착수해도 tab 은 하나만 생기고 다른 쪽은 LAUNCH_IN_PROGRESS 로 멈춘다', async (t) => {
+  const { startTab, tabCreates } = liveRepo(t);
+  const [orch, create] = await Promise.all([
+    startTab(['issue-901', '#901 start: 제목', '/issue-start #901']),
+    startTab(['issue-901', '#901 start: 제목', '$issue-start #901'], { ORCH: 'codex' }),
+  ]);
+  assert.equal(tabCreates(), 1);
+  const results = [orch, create].map((r) => `${r.status} ${r.stdout.split(' ').at(-1)}`).sort();
+  assert.deepEqual(results, ['0 working', '4 LAUNCH_IN_PROGRESS']);
+});
+
+test('issue-create 의 herdr 착수 명령(next-actions.md)도 이미 붙은 agent 가 있으면 tab 을 만들지 않는다', async (t) => {
+  const doc = readFileSync(fileURLToPath(new URL('../../issue-create/references/next-actions.md', import.meta.url)), 'utf8');
+  assert.match(doc, /^S=<skill>\/\.\.\/herdr-orch\/scripts\/start-tab\.sh$/m, 'issue-create 는 start-tab.sh 로 착수한다');
+  assert.match(doc, /^"\$S" issue-<번호> "#<번호> start: <짧은 제목>" "\/issue-start #<번호>"$/m);
+  const { startTab, tabCreates } = liveRepo(t);
+  assert.equal((await startTab(['issue-901', '#901 start: 제목', '/issue-start #901'])).status, 0);
+  const again = await startTab(['issue-901', '#901 start: 제목', '$issue-start #901'], { ORCH: 'codex' });
+  assert.equal(again.status, 4);
+  assert.match(again.stdout, /^issue-901 - - ALREADY_RUNNING:issue-901@p\d+$/);
+  assert.equal(tabCreates(), 1);
 });
