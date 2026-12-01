@@ -79,8 +79,10 @@ scope.entries[]      path, change, classification, reason, evidence, confidence,
                                      | evidence | configuration | sensitive | unknown
                      rename 이면 from(원래 경로)과 fromClassification 이 붙고, 원래 경로가 승인 대상이면 그 항목도 승인 대상
 secrets.status       clean-within-scanner-scope | suspected-secret | confirmed-policy-violation
-                     | scanner-unavailable | unknown
-secrets.scanner      name, ran, scope (무엇을 검사했는지)
+                     | scanner-unavailable | unknown | no-changes
+                     notScanned 가 하나라도 있으면 unknown, 검사할 변경이 없으면(staged 가 빔) no-changes
+secrets.targets      검사 대상 파일 수(삭제 제외)
+secrets.scanner      name, ran, scope (무엇을 검사했는지), notScanned (검사하지 못한 파일)
 secrets.findings[]   path, line, rule, result (값은 담지 않는다)
 requiresApproval     승인이 필요한 경로가 있거나 secrets.status 가 clean 이 아니면 true
 ```
