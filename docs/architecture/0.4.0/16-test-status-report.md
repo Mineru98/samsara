@@ -10,7 +10,7 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 기준 커밋 | `main` `888cb27` 에 #219 코드 변경 `3046b88` 을 더한 작업 트리. 변경 전 `888cb27` 그대로도 같은 러너로 돌렸다 |
+| 기준 커밋 | #219 의 마지막 코드 커밋 `0950bc6`(`main` `888cb27` 위). 변경 전 `888cb27` 그대로도 같은 러너로 돌렸다 |
 | OS | Ubuntu 24.04.5 LTS, Linux 7.0.0-1019-nvidia aarch64 |
 | Node.js / Git | v24.22.1 / 2.43.0 |
 | Worktrunk | 실제 `wt` v0.83.0(aarch64 musl 릴리즈 빌드)을 `SAMSARA_TEST_WT` 로 지정. 실제 `wt` 가 필요한 테스트도 모두 실행했다 |
@@ -111,7 +111,7 @@ T66 은 passed 로 셌지만 checkpoint ref 부분은 not-applicable 이다(행�
 | 실행 | tests | pass | fail | skipped | 검사 스크립트 | 원본 |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
 | 변경 전 `888cb27` | 873 | 872 | 0 | 1 | check-shared 0, bundle 0, verify-distribution 0 (pass 11 · not-run 2) | `.issue/219/evidence/before/regression.txt` |
-| 변경 후 (`3046b88` 코드) | 872 | 871 | 0 | 1 | check-shared 0, bundle 0, verify-distribution 0 (pass 11 · not-run 2) | `.issue/219/evidence/after/regression.txt` |
+| 변경 후 `0950bc6` | 872 | 871 | 0 | 1 | check-shared 0, bundle 0, verify-distribution 0 (pass 11 · not-run 2) | `.issue/219/evidence/after/regression.txt` |
 
 변경 후 1건이 줄어든 것은 #219 가 지운 checkpoint ref 테스트다([22](22-complexity-review.md)). 그 밖의 T 번호별 실행 결과는 변경 전후가 같다(`before/t-status.txt`, `after/t-status.txt`). skip 1건은 두 번 모두 `pwsh` 가 없는 `gh-env.ps1` 폴백 테스트다.
 

@@ -1,6 +1,6 @@
 # 22. 0.4.0 복잡도 점검
 
-0.4.0 구현이 모두 들어온 main `888cb27` 을 설계 5.6(Minimal Abstraction), 22.3(설정 원칙), 29.4(Maintainability) 기준으로 점검한 결과다(이슈 #219). 쓰이지 않는 구조는 이 이슈에서 지웠다. 동작을 바꾸지 않는 정리 중 이 배치에서 하지 않은 것과 필요한 테스트가 없는 시나리오는 이슈로 넘겼다. ADR 갱신은 [11](11-adr.md), T01~T70 상태는 [16](16-test-status-report.md) 에 있다.
+0.4.0 구현이 모두 들어온 main `888cb27` 을 설계 5.6(Minimal Abstraction), 22.3(설정 원칙), 29.4(Maintainability) 기준으로 점검한 결과다(이슈 #219). 쓰이지 않는 구조는 이 이슈에서 지우고, 같은 일을 하는 공통 코드 중복도 이 이슈에서 하나로 모았다. 동작을 바꾸는 항목과 필요한 테스트가 없는 시나리오만 이슈로 넘겼다. ADR 갱신은 [11](11-adr.md), T01~T70 상태는 [16](16-test-status-report.md) 에 있다.
 
 ## 점검 방법
 
@@ -31,7 +31,7 @@
 | native Provider 의 `git worktree add`·`remove` 감싸기 | 기본 Provider 가 native 이고(ADR-001), Worktrunk 와 같은 계약으로 postcondition 을 확인하려면 필요하다 | 유지 |
 | `pushTracked`(`issue-history.mjs`)가 push 와 추적 ref 갱신을 직접 한다 | 네트워크 push 는 git-admin lock 밖에서, 추적 ref 갱신은 lock 안에서 해야 해서 나눴다(#320, R-29). `git push` 가 둘을 한 번에 해서 생긴 경합을 고친 구조다 | 유지 |
 | 저장소 식별자 계산(git 공용 디렉터리의 sha256 앞 16자)이 `issue-journal.mjs`, `issue-merge-guard.mjs`, `issue-merge-scheduler.mjs` 에 따로 있었다 | 같은 식 세 벌 | `issue-lock.mjs` `repositoryId` 하나로 모음 |
-| 임시 파일 → rename 쓰기 다섯 벌 | fsync·권한·실패 정리가 서로 다르다. 하나로 모으면 일부 기록의 쓰기 방식이 바뀐다 | 다음 배치 #340 |
+| 임시 파일 → rename 쓰기 다섯 벌(`issue-settings.mjs`, `issue-journal.mjs`, `worktree-environment.mjs`, `issue-merge-scheduler.mjs`, `issue-merge-guard.mjs`) | 보장이 고르지 않았다. 환경 준비 기록과 승인 목록은 fsync 도 실패 정리도 없었고, scheduler 는 rename 실패 때 임시 파일을 남겼으며, 디렉터리 fsync 는 Journal 만 했다 | 이 이슈에서 반영. `issue-lock.mjs` `writeFileAtomic`(임시 파일 0600·O_EXCL, fsync, rename, 디렉터리 fsync, 실패 시 임시 파일 정리) 하나로 모았다. 최종 권한은 0600 이고 설정 파일만 기존 권한을 이어받는다(새 설정 파일은 0600). 다섯 호출자가 이미 `issue-lock.mjs` 를 import 하고 있어 새 공통 모듈은 만들지 않았다 |
 
 ### Worktrunk 가 이미 제공하는 기능의 중복
 
@@ -61,6 +61,15 @@ resolver·critic·리뷰는 에이전트에 남아 있고 스크립트는 사실
 | `issue-observe.mjs` 가 scheduler 파일을 직접 읽는다 | 다른 스킬 모듈을 import 할 수 없어 읽기만 따로 한다. 읽지 못한 파일을 오류로 끝내지 않고 목록에 남기는 점이 `loadStore` 와 다르다 | 유지 |
 | 저장소 설정 `git.baseBranch` 와 사용자 설정 `git.defaultBaseBranch` | 앞은 이 저장소에서 판별한 기록, 뒤는 판별이 안 될 때 쓰는 사용자 습관이다. 순서는 `detectBase` 하나가 정한다(ADR-019) | 유지 |
 
+### 공통 코드 중복 (29.4)
+
+위 표의 쓰기 다섯 벌 외에 같은 일을 하는 코드 두 묶음을 이 이슈에서 하나로 모았다. 셋 모두 다음 배치 이슈(#340)로 넘겼다가 동작을 바꾸지 않는 정리라 이 이슈 범위로 되돌렸다.
+
+| 대상 | 판정 | 조치 |
+| --- | --- | --- |
+| 요청 키 검증(`isRecord`·`exactKeys` 류)이 `issue-phase-contract.mjs`, `issue-start-phase.mjs`, `issue-merge-phase.mjs`, `issue-end.mjs`, `issue-merge-guard.mjs` 에 다섯 벌 | 비교 로직과 메시지 형식은 같고 던지는 오류 종류(`PhaseContractError`, `RequestError`, `TypeError`, `Error`, 불리언)만 다르다 | 이 이슈에서 반영. `issue-phase-contract.mjs` 가 `isRecord`·`hasExactKeys`·`exactKeys` 를 export 하고, 호출자는 오류를 만드는 `report` 만 넘긴다. 메시지와 오류 종류는 그대로다 |
+| 민감값 가림 두 벌. `worktree-environment.mjs` `redactSecrets` 가 hook 환경의 값을 가린 뒤 `issue-redact.mjs` `redact` 가 다시 가렸다 | 환경변수 이름 규칙과 토큰 패턴이 조금씩 달랐다 | 이 이슈에서 반영. `redact(value, env)` 하나로 합쳤다. 이름 규칙과 패턴은 두 벌의 합집합이라 어느 호출자도 전보다 덜 가리지 않는다. 환경변수 값은 `process.env` 와 넘긴 `env` 에서 모아 긴 값부터 가린다 |
+
 ## 22.3 설정 중복
 
 설계가 예로 든 세 쌍은 모두 없다.
@@ -86,7 +95,7 @@ resolver·critic·리뷰는 에이전트에 남아 있고 스크립트는 사실
 | 지표 | 기준선 `58c9350` | 점검 전 `888cb27` | 점검 후 | 해석 |
 | --- | ---: | ---: | ---: | --- |
 | 손으로 쓴 파일 | 55 | 56 | 56 | 기능은 늘었지만 사본을 원본 하나로 모아 파일 수는 거의 그대로다 |
-| 손으로 쓴 줄 | 17,642 | 22,197 | 22,165 | +26%. Provider·Journal·lock·복구·scheduler·승인·환경 준비가 들어왔다 |
+| 손으로 쓴 줄 | 17,642 | 22,197 | 22,128 | +26%. Provider·Journal·lock·복구·scheduler·승인·환경 준비가 들어왔다 |
 | 공통 모듈 원본 / 생성 사본 | 0 / 3(부분 블록 비교) | 17 / 64 | 17 / 64 | 사본은 손으로 고치지 않고 빌드로만 만든다. 원본 하나를 고치면 사본이 최대 7개 바뀐다 |
 | 외부 런타임 의존성 | 1 (`ajv`) | 0 | 0 | ontology 검증기가 `ajv` 없이 동작한다(ADR-018). R-12 해소 |
 | 설정 스키마 키(끝 값) | 스키마 없음 | 30 | 30 | 모든 키가 스키마에 형식·허용값·기본값을 갖는다(ADR-019) |
@@ -103,5 +112,4 @@ resolver·critic·리뷰는 에이전트에 남아 있고 스크립트는 사실
 | 이슈 | 내용 | 성격 |
 | --- | --- | --- |
 | #339 | T32(통합 검증 실패 뒤 복구), T56(PR 생성 중복 방지)은 처리가 있지만 실행하는 자동 테스트가 없다 | 0.4.0 명세(26.2) 미충족, `version:0.4.0` |
-| #340 | 원자적 JSON 쓰기 다섯 벌, 요청 검증 헬퍼, 민감값 가림 중복 정리 | 다음 배치 독립 개선 |
-| #341 | 전체 회귀 러너와 `verify-distribution` 을 릴리즈 흐름에 묶기(R-17) | 다음 배치 독립 개선 |
+| #341 | 전체 회귀 러너와 `verify-distribution` 을 릴리즈 흐름에 묶기(R-17) | 릴리즈 흐름의 동작 변경, 다음 배치 |
