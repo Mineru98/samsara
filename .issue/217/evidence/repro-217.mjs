@@ -62,6 +62,14 @@ const holder = spawn(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: repo, env, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((resolve) => holder.stdout.once('data', resolve));
 
+// 2b. 같은 lock 을 기다리는 대기자 — pending 기록(*.lock.<token>.tmp)을 남긴다. 끝에서 그 PID 로만 끈다
+const waiter = spawn(process.execPath, ['--input-type=module', '-e', `
+  import { withLocks } from ${JSON.stringify(LOCK)};
+  withLocks([{ scope: 'issue', id: 901 }], () => {}, { cwd: ${JSON.stringify(repo)}, operation: 'repro waiter', timeoutMs: 600000 });
+`], { cwd: repo, env, stdio: 'ignore' });
+const waitDir = path.join(g('rev-parse', '--path-format=absolute', '--git-common-dir').stdout.trim(), 'samsara', 'locks');
+for (let i = 0; i < 200 && !fs.readdirSync(waitDir).some((n) => n.endsWith('.tmp')); i += 1) await new Promise((r) => setTimeout(r, 25));
+
 // 3. 소유자가 끝난 lock (issue 902) — 끝난 자식의 PID 를 기록한다
 const gone = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });
 const lockDir = path.join(g('rev-parse', '--path-format=absolute', '--git-common-dir').stdout.trim(), 'samsara', 'locks');
@@ -79,7 +87,7 @@ fs.writeFileSync(path.join(schedDir, `${createHash('sha256').update('main').dige
       retryCount: 1, lastError: 'MERGE_NOT_OBSERVED', history: [{ status: 'recovery-required', at: '2026-12-01T00:00:00.000Z' }] },
   },
 }));
-log(`# setup: live lock issue-901 (pid ${holder.pid}), dead-owner lock issue-902 (pid ${gone.stdout}), scheduler PR #41 recovery-required`);
+log(`# setup: live lock issue-901 (pid ${holder.pid}), waiter on issue-901 (pid ${waiter.pid}), dead-owner lock issue-902 (pid ${gone.stdout}), scheduler PR #41 recovery-required`);
 
 // herdr: 실제 세션 대신 issue-901 agent 하나가 working 인 stub
 const hb = path.join(dir, 'herdr-bin');
@@ -136,6 +144,8 @@ for (const issue of [901, 903]) {
   log(`# herdr tab create 호출 ${tabCreates() - createdBefore}회`);
 }
 
+waiter.kill('SIGTERM');
+await new Promise((resolve) => waiter.once('exit', resolve));
 holder.kill('SIGTERM');
 await new Promise((resolve) => holder.once('exit', resolve));
 fs.rmSync(dir, { recursive: true, force: true });

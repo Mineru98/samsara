@@ -1,5 +1,5 @@
 # setup: worktree 129 killed after branch → signal=SIGKILL status=null
-# setup: live lock issue-901 (pid 1874893), dead-owner lock issue-902 (pid 1874901), scheduler PR #41 recovery-required
+# setup: live lock issue-901 (pid 3306348), waiter on issue-901 (pid 3306390), dead-owner lock issue-902 (pid 3306414), scheduler PR #41 recovery-required
 
 $ issue-start.mjs operations   → exit 1
 ✗ 알 수 없는 모드: operations
