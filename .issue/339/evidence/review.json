@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 339,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a31c2c806b1d44ee6d0e6111320c648eb3bfe25d",
+  "reviewedSha": "dad74975ebae41ab2d042e2fffee10fdfe65b26a",
+  "coverage": {
+    "total_files": 17,
+    "reviewed_files": 17,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 163,
+      "end_line": 168,
+      "category": "documentation",
+      "severity": "low",
+      "content": "closeAfterMerge 주석(165~166행)은 'merge 작업이 없으면(GitHub 에서 직접 merge) … 실제 이슈 상태만 믿는다' 고 하지만, 같은 파일 integrationFailure 의 fallback(183~185행)은 merge 기록이 없을 때 이 이슈의 마지막 close 기록이 INTEGRATION_FAILED 면 그 실패를 유효로 보고 막습니다. scheduler deriveVerify(248행)와 close 명령은 이 함수를 쓰므로, 직접 merge 한 새 회차 PR 이 지난 실패에 막혀 --integration passed 를 요구합니다. 동작은 verify-and-close.md 314행에 맞게 서술돼 있으나 주석만 이를 반영하지 않습니다. 주석에 '단, 지난 통합 실패 기록이 마지막 close 기록이면 integrationFailure 가 막는다' 를 덧붙이면 됩니다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 170,
+      "end_line": 187,
+      "category": "bug",
+      "severity": "low",
+      "content": "(round 8 prune 지적의 남은 절반입니다.) 31fdb4a 는 그 PR 의 pr-merge 기록이 모두 지워진 경우만 막습니다. 기준이 뒤로 밀리는 부분 정리는 그대로 남습니다. 순서는 이렇습니다. 첫 merge 기록 t1(completed) 뒤에 통합 실패 t2(recovery-required, 정리 대상 아님)가 남습니다. 이미 merge 된 PR 에 merge 를 다시 돌려 t3(pr-merge, terminal)이 생깁니다. prune 은 오래된 terminal 부터 지우므로 t1 만 지워지는 시점이 있습니다(30일 또는 200개 초과). 그때 anchored=true 이고 기준이 t3 이 되어 t2 가 구간 밖으로 빠집니다. integrationFailure 는 null 을 돌려주고, 옵션 없는 close 는 이슈를 닫으며 scheduler 는 이슈 CLOSED 로 completed 를 판정합니다. 이 결과는 round-5 medium 과 같습니다. 발생 조건이 좁아 low 로 둡니다. 기준보다 앞선 시각의 INTEGRATION_FAILED 기록이 이 이슈의 마지막 close 기록이면 막거나, 실패 기록에 PR 번호를 남겨 기준 없이 판정하면 두 경우를 함께 닫을 수 있습니다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 170,
+      "end_line": 174,
+      "category": "bug",
+      "severity": "low",
+      "content": "(round 8 에서 넘어온 지적. 31fdb4a 에서도 유효합니다. anchored 경로는 closeAfterMerge 를 그대로 씁니다.) 기준은 그 PR 의 가장 이른 pr-merge 기록이고 상태는 보지 않습니다. 같은 이슈에 PR 이 둘 이상이면 이 기준이 다른 PR 의 close 기록까지 이번 회차에 넣습니다. 순서는 이렇습니다. PR #5 merge 가 failed 로 남습니다. 같은 이슈 7 의 PR #6 이 merge 되고 issue-close:7 이 completed 로 남습니다. 이슈가 다시 열립니다. 그 뒤 PR #5 가 merge 됩니다. 이때 closeAfterMerge(ops, 5, '7') 는 #6 의 completed close 를 돌려줍니다. 그래서 deriveVerify 는 이슈가 OPEN 인데도 'issue-close completed' 로 #5 를 completed 처리합니다. 옵션 없는 close 는 OPEN 이면 다시 닫으므로 이슈 자체에는 영향이 없습니다. close 기록에 PR 번호를 남겨 같은 PR 의 것만 보면 고칠 수 있습니다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.test.mjs",
+      "start_line": 760,
+      "end_line": 780,
+      "category": "test",
+      "severity": "low",
+      "content": "이 테스트는 새 reconcileGone 조기 반환(issue-merge-scheduler.mjs 339행)을 검증하지 못합니다. 31fdb4a 스크래치 사본에서 그 줄을 지우고 이 테스트를 돌려도 통과합니다. 조기 반환이 없어도 흐름은 같기 때문입니다. deriveMerge 가 false 를 내고, readPr 이 MERGED 를 받아 verifying 으로 갔다가, deriveVerify 가 다시 recovery-required 로 돌려놓습니다. 그래서 두 번째 반복도 같은 결과를 냅니다. 이 줄이 막는 것은 반복마다 생기는 PR 조회와 history 의 verifying→recovery-required 왕복, 그리고 PR 조회 실패 시 PR_STATE_UNAVAILABLE 오류입니다. 이 줄을 지키려면 두 번째 실행에서 history 길이가 늘지 않는지, 또는 PR 조회 실패 상태(prState 미설정 등)에서 errors 가 비는지를 단언하는 편이 맞습니다. 첫 실행(verifying→recovery-required)은 31fdb4a 이전 코드에서 completed 가 되므로 fallback 자체는 제대로 검증합니다."
+    }
+  ]
+}

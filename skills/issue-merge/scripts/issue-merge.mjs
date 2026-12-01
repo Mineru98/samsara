@@ -10,7 +10,7 @@
  *   resolve --worktree <p> 작업 브랜치 쪽에서 충돌을 해소할 판을 깐다
  *   approve --operation <k> 사용자가 승인한 merge·cleanup 대상을 승인 레코드로 기록 (issue-merge-guard.mjs)
  *   merge --pr <n>         PR merge 래퍼. 실패 사유를 구조화해 출력
- *   close --issue <n> [--comment-file <f>]  이슈를 닫는다
+ *   close --issue <n> [--comment-file <f>] [--integration passed|failed]  이슈를 닫는다. failed 는 닫지 않고 복구 대기로 기록
  *   unblocked --issue <n>  닫은 이슈를 선행으로 둔 열린 이슈와 착수 가능 여부
  *   deps <n> [<n>...]      선행 이슈 의존 그래프: 순환·missing·조회 실패·막힘·위상 정렬. --facts 는 이미 조회한 결과로 같은 판정
  *   candidates --base <b>  herdr-orch merge 후보 MERGE / HOLD / EXCLUDE 판정 (issue-merge-candidates.mjs)
@@ -51,7 +51,7 @@ import {
   REWRITE_REVALIDATE, classifyCommits, historyRelation, pushTracked, revalidateFor,
 } from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
-import { cmdSchedule, SchedulerError } from './issue-merge-scheduler.mjs';
+import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
 import { JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
@@ -72,7 +72,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   approve --operation worktree-cleanup --worktree <path> [--branch <name>]
   approve --operation conflict-push --worktree <path> --critic proceed
   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
-  close --issue <n> [--comment-file <f>]                                  merge 승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
   unblocked --issue <n>
   deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
                                --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
@@ -961,6 +961,11 @@ function closedHere(root, issue) {
     && record.issueId === String(issue) && record.status === 'completed');
 }
 
+/** 승인한 PR 의 이번 회차 통합 검증 실패 기록. scheduler 와 같은 함수로 판정한다. */
+function integrationFailureHere(root, pr, issue) {
+  return integrationFailure(listOperations(root).filter((x) => x.record).map((x) => x.record), pr, String(issue));
+}
+
 function cmdClose(args) {
   if (!args.issue) fail('--issue <번호> 가 필요합니다.');
   const commentFile = args['comment-file'];
@@ -970,6 +975,9 @@ function cmdClose(args) {
   const root = repoRoot();
   const issue = parseIssueNumber(args.issue);
   if (!issue) fail(`이슈 번호가 아닙니다: ${args.issue}`);
+  const integration = args.integration;
+  if (integration !== undefined && !['passed', 'failed'].includes(integration)) fail('--integration 은 passed 또는 failed 입니다.');
+  if (integration === 'failed' && commentFile) fail('--integration failed 는 이슈를 건드리지 않습니다. 실패 코멘트는 따로 남기세요.');
   const approval = findApproval(root, 'issue-close', (t) => t.issue === issue || 'other-issue');
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
@@ -984,10 +992,27 @@ function cmdClose(args) {
       return { holdCode: 'MERGE_NOT_OBSERVED', facts: { pr: approval.target.pr, prState: live.state, mergeCommit: live.mergeCommit?.oid ?? null } };
     }
     if (live.headRefOid !== approval.target.expectedHeadSha) return { holdCode: 'STALE_HEAD', facts: { pr: approval.target.pr } };
+    if (integration === 'failed') {
+      // 이번 merge 의 Journal 기록이 없으면 실패 기록을 이번 회차에 묶을 수 없어 어느 쪽도 그 기록을 보지 못한다.
+      if (!listOperations(root).some((x) => x.record?.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`))) {
+        return { holdCode: 'MERGE_RECORD_MISSING', facts: { pr: approval.target.pr } };
+      }
+      return null;
+    }
+    const failedBefore = Boolean(integrationFailureHere(root, approval.target.pr, issue));
+    if (!integration && failedBefore) return { holdCode: 'INTEGRATION_NOT_VERIFIED', facts: { pr: approval.target.pr } };
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
-    if (closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
+    // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
+    if (!failedBefore && closedHere(root, issue) && tracker.issueView(args.issue)?.state === 'CLOSED') return { alreadyClosed: true };
     return null;
   }, () => {
+    if (integration === 'failed') {
+      return {
+        status: 'recovery-required',
+        update: { errorCode: 'INTEGRATION_FAILED', recoveryAction: `통합 검증을 다시 통과시킨 뒤 close --issue ${issue} --integration passed` },
+        result: { integrationFailed: true, issueState: tracker.issueView(args.issue)?.state ?? null },
+      };
+    }
     if (!args['no-status']) {
       const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
       if (!status.ok) return { status: 'failed', update: { errorCode: 'STATUS_FAILED', errorSummary: status.err }, result: { error: `status:close 전환 실패: ${status.err}` } };
@@ -996,13 +1021,23 @@ function cmdClose(args) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
     }
-    const r = tracker.issueClose(args.issue);
-    if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
+    // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
+    if (tracker.issueView(args.issue)?.state !== 'CLOSED') {
+      const r = tracker.issueClose(args.issue);
+      if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
+    }
     const state = tracker.issueView(args.issue)?.state ?? null;
     return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state } };
   });
   if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
   if (outcome.result?.error) fail(outcome.result.error);
+  if (outcome.result?.integrationFailed) {
+    console.log(JSON.stringify({
+      closed: false, issue, integrationFailed: true, recoveryRequired: true, issueState: outcome.result.issueState,
+      approvalId: approval.record.approvalId,
+    }, null, 2));
+    return;
+  }
   console.log(JSON.stringify({
     closed: true,
     provider: tracker.provider,
@@ -1400,7 +1435,7 @@ const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status',
 const ALLOWED_OPTIONS = {
   approve: ['operation', 'batch-file', 'worktree', 'branch', 'critic'],
   merge: ['pr', 'head', 'method'],
-  close: ['issue', 'comment-file', 'no-status'],
+  close: ['issue', 'comment-file', 'no-status', 'integration'],
   cleanup: ['worktree', 'branch', 'head', 'force', 'dry-run', 'recover'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],

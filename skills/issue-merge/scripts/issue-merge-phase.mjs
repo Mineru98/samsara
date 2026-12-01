@@ -580,7 +580,7 @@ const phaseCloseCleanup = (request) => {
       });
     }
     return hold(request, 'EFFECT_PROPOSED', { issue }, approvalEffect({
-      effectRequest: { argv: ['close', '--issue', String(issue)] },
+      effectRequest: { argv: ['close', '--issue', String(issue), '--integration', 'passed'] },
       immutableState: { integrationPassed: true, issue },
       request,
       type: 'verified-issue-close',

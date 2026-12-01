@@ -194,6 +194,7 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs overview <번호>
 * 워크트리 생성이 끊겼으면 `worktree <번호>` 가 분류를 한 줄씩 보여 줍니다. 아무것도 만들어지지 않았거나 이미 다 끝난 기록이면 기록만 닫고 이어서 진행합니다. 일부만 만들어졌거나 확인이 필요하면 exit 7 로 멈춥니다. 남은 단계만 이어서 하려면 `--recover`, 직접 확인한 기록을 닫으려면 `--dismiss <operationId>` 를 붙입니다. 사용자 변경이 있거나 다른 작업이 경로를 차지했으면 `--recover` 로도 진행하지 않습니다([중단된 생성의 재조정](skills/issue-start/references/worktree.md#중단된-생성의-재조정)).
 * 워크트리 정리가 끊겼으면 `issue-merge.mjs cleanup ... --dry-run` 으로 확인한 뒤 `--recover` 로 남은 브랜치 정리만 이어서 합니다.
 * merge·close 가 끊겼으면 `issue-merge.mjs schedule --base <base>` 가 Journal 과 원격 PR 상태로 다시 계산합니다. 원격 상태가 정본입니다.
+* merge 뒤 통합 테스트가 실패하면 `issue-merge.mjs close --issue <번호> --integration failed` 로 실패를 기록합니다. scheduler 는 `recovery-required` 를 표시합니다. 복구 후 통합 테스트를 다시 통과하면 `issue-merge.mjs close --issue <번호> --integration passed` 로 이슈를 닫습니다. [통합 검증과 이슈 close 절차](skills/issue-merge/references/verify-and-close.md) 에 실패 기록과 승인 조건이 있습니다.
 
 복구는 `git reset --hard`, `git clean`, 브랜치 강제 삭제를 하지 않습니다. 소유자를 확인할 수 없는 lock(`unknown`, 다른 호스트나 Linux 밖에서 자식 프로세스를 확인할 수 없는 경우)은 자동으로 회수하지 않으므로 사람이 확인한 뒤 지웁니다. Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [19. 오류 코드 대응표](docs/architecture/0.4.0/19-error-code-map.md) 에 있습니다. 설정 오류(`SETTINGS_*`)와 merge·push 의 보류 코드(`MERGE_QUEUED`, `REMOTE_HISTORY_REWRITE` 등)는 각 스킬 문서에 있습니다.
 
@@ -208,7 +209,7 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 | 대상 | 스크립트가 막는 것 | 막지 못하는 것 |
 | --- | --- | --- |
 | PR merge | `issue-merge merge` 에서 승인 레코드, head·base·본문·checks 재검증, `--match-head-commit`, merge 뒤 merge commit 확인. base 에 merge queue 가 켜져 있으면 queue 에 넣는 데서 멈추고 `MERGE_QUEUED` 로 보류 | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 만 원자적으로 고정) |
-| 이슈 close | `issue-merge close` 에서 merge 승인과 PR `MERGED`·merge commit 확인 | `gh issue close`·웹 UI, SAMSARA 를 거치지 않은 merge 의 자동 close |
+| 이슈 close | `issue-merge close` 에서 merge 승인과 PR `MERGED`·merge commit 확인. 이번 merge 의 통합 실패가 기록돼 있으면 `--integration passed` 없이 이슈를 닫을 수 없음 | 통합 테스트 실행과 통과 여부 확인, `gh issue close`·웹 UI, SAMSARA 를 거치지 않은 merge 의 자동 close |
 | 워크트리 정리 | `issue-merge cleanup` 에서 등록된 워크트리인지, 승인 때와 같은 상태인지 확인. 미커밋 변경은 승인과 `--force` 가 있어야 버림 | `git worktree remove`·`git push --delete` 직접 실행 |
 | 브랜치 push | `branch-push` 는 원격 head 가 로컬 HEAD 의 조상일 때만 force 없이 push. 아니면 exit 3 으로 멈춤(`REMOTE_HISTORY_REWRITE`, `REMOTE_AHEAD`, `REMOTE_HISTORY_UNVERIFIED`) | 사용자가 직접 실행하는 `git push --force` |
 | ontology guard | 검증기를 못 쓰면 막음. 스킬 폴더만 설치하면 `ISSUE_ONTOLOGY_ROOT` 없이는 막음 | guard 가 받는 사실은 호출 스크립트가 만든다. 사실 수집이 틀리면 guard 도 틀린다 |

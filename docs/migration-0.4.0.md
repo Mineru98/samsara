@@ -52,7 +52,7 @@ Grok Build 는 `--trust` 로 설치한 플러그인의 hook 만 실행합니다.
 
 **로컬 상태 폴더.** 작업 기록(Journal), lock, merge scheduler, 승인 레코드, 환경 준비 승인을 `<git-common-dir>/samsara/` 아래 파일로 둡니다. 일반 저장소면 `.git/samsara/` 입니다. 저장소 트리 밖이라 커밋과 push 에 실리지 않습니다. 사용자 설정을 보호하는 lock 만 `~/.issue/locks/` 에 있습니다.
 
-**실행 직전 승인 검증.** `issue-merge` 의 merge, close, 충돌 해소 push 는 `issue-merge approve` 가 만든 승인 레코드와 실행 직전 재검증을 거칩니다. 워크트리 정리는 dry-run 이 `auto` 로 판정한 깨끗한 워크트리면 승인 레코드 없이 진행하고, 그 밖에는 승인 레코드가 있어야 합니다. 스킬 흐름 안에서 사용자가 승인하면 스킬이 `approve` 를 부릅니다. 스크립트를 직접 부를 때는 필요한 승인 레코드가 없으면 멈춥니다. 같은 승인 레코드로 merge 를 다시 부르면 PR 이 이미 merge 됐을 때는 merge 를 다시 부르지 않고 `reconciled: true` 로 끝나고, PR 이 merge 없이 닫혔으면 `PR_NOT_OPEN` 으로 멈춥니다. 이 저장소가 이미 닫은 이슈의 close 는 `alreadyClosed` 로 끝납니다.
+**실행 직전 승인 검증.** `issue-merge` 의 merge, 이슈 닫기, 충돌 해소 push 는 `issue-merge approve` 가 만든 승인 레코드와 실행 직전 재검증을 거칩니다. 워크트리 정리는 dry-run 이 `auto` 로 판정한 깨끗한 워크트리면 승인 레코드 없이 진행하고, 그 밖에는 승인 레코드가 있어야 합니다. 스킬 흐름 안에서 사용자가 승인하면 스킬이 `approve` 를 부릅니다. 스크립트를 직접 부를 때는 필요한 승인 레코드가 없으면 멈춥니다. 같은 승인 레코드로 merge 를 다시 부르면 PR 이 이미 merge 됐을 때는 merge 를 다시 부르지 않고 `reconciled: true` 로 끝나고, PR 이 merge 없이 닫혔으면 `PR_NOT_OPEN` 으로 멈춥니다. 이 저장소가 이미 닫았고 다시 확인할 통합 실패가 없는 이슈의 close 는 `alreadyClosed` 로 끝납니다.
 
 **원격 브랜치 이력 보호.** `branch-push` 는 원격 브랜치가 로컬 HEAD 의 조상일 때만 force 없이 push 합니다. 아니면 push 하지 않고 exit 3 으로 멈춥니다. 원격 이력이 다시 쓰였으면 `REMOTE_HISTORY_REWRITE`, 원격이 앞서 있으면 `REMOTE_AHEAD`, 관계를 판정하지 못하면 `REMOTE_HISTORY_UNVERIFIED` 입니다. 스크립트가 force push 를 하지 않습니다.
 
@@ -93,6 +93,10 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs doctor --offline
 `doctor` 는 위 조회를 한 번에 돌리고 문제를 모아 보여 줍니다. `--offline` 을 빼면 트래커의 열린 이슈를 한 번 조회해 라벨 불일치도 찾습니다. 명령별 출력과 판정은 [상태 조회와 doctor](../skills/issue-start/references/observe.md) 에 있습니다.
 
 워크트리 생성이 중간에 끊겼으면 같은 `worktree` 명령을 다시 실행합니다. 스크립트가 끝나지 않은 기록을 실제 Git 상태와 대조해 분류합니다. 남은 단계만 이어서 하려면 `--recover`, 직접 확인한 기록을 닫으려면 `--dismiss <operationId>` 를 붙입니다. 사용자 변경이 있거나 다른 작업이 경로를 차지했으면 `--recover` 를 붙여도 진행하지 않습니다. 워크트리 정리가 끊겼으면 `issue-merge.mjs cleanup ... --dry-run` 으로 확인한 뒤 `--recover` 로 남은 브랜치 정리만 이어서 합니다. 자세한 분류는 [중단된 생성의 재조정](../skills/issue-start/references/worktree.md#중단된-생성의-재조정) 에 있습니다.
+
+merge 뒤 통합 테스트가 실패하면 `issue-merge.mjs close --issue <번호> --integration failed` 를 실행합니다. 이 명령은 이슈를 닫지 않고 이번 merge 의 실패를 Journal 에 `recovery-required` 로 기록합니다. 해당 merge 기록이 없어 `MERGE_RECORD_MISSING` 이 나오면 이슈 코멘트에 실패 내용을 남깁니다.
+
+실패가 기록돼 있으면 옵션 없는 `close` 는 `INTEGRATION_NOT_VERIFIED` 로 멈춥니다. 복구한 뒤 통합 테스트를 직접 다시 실행합니다. 통과한 뒤 `issue-merge.mjs close --issue <번호> --integration passed` 로 이슈를 닫습니다. [통합 검증과 이슈 close 절차](../skills/issue-merge/references/verify-and-close.md) 에 승인 조건이 있습니다.
 
 복구는 `git reset --hard`, `git clean`, 브랜치 강제 삭제를 하지 않습니다. 소유자를 확인할 수 없는 lock(`unknown`)은 자동으로 회수하지 않으므로, 사람이 소유 프로세스를 확인한 뒤 lock 파일을 지웁니다.
 

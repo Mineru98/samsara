@@ -35,6 +35,7 @@ switch (argv.slice(0, 2).join(' ')) {
     if (checks === 'zero') { process.stderr.write("no checks reported on the 'feat/7-x' branch\\n"); process.exit(1); }
     out(checks); break;
   case 'pr merge':
+    if (s.mergeFails) { process.stderr.write('HTTP 502: Server Error\\n'); process.exit(1); }
     pr.state = 'MERGED'; pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
   case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: [] }); break;
   case 'issue close': s.issueState = 'CLOSED'; save(); break;
@@ -123,7 +124,7 @@ function world() {
   const merge = (h = head()) => cli('merge', '--pr', '42', '--head', h, '--method', 'squash');
   const commonDir = path.join(repo, '.git');
   return {
-    tmp, repo, wt, origin, commonDir, git, cli, batch, approveMerge, merge, head, setState, setPr,
+    tmp, repo, wt, origin, commonDir, env, git, cli, batch, approveMerge, merge, head, setState, setPr,
     done: () => rmSync(tmp, { recursive: true, force: true }),
   };
 }
@@ -201,6 +202,73 @@ test('승인한 PR·head 는 lock·Journal 을 거쳐 merge 되고 postcondition
     assert.equal(c.json.closed, true);
     assert.equal(c.json.closeObserved, true);
     assert.deepEqual(mutations(c.calls), ['issue close 7']);
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 merge 뒤 통합 검증이 실패하면 close 가 이슈를 닫지 않고 recovery-required 로 남기며, 재검증 통과 뒤에만 닫는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+
+    const comment = path.join(w.tmp, 'fail.md');
+    writeFileSync(comment, '통합 실패\n');
+    const withComment = w.cli('close', '--issue', '7', '--integration', 'failed', '--comment-file', comment);
+    assert.notEqual(withComment.code, 0, '코멘트를 조용히 버리지 않고 거부한다');
+    assert.deepEqual(mutations(withComment.calls), []);
+
+    w.setState({ issueState: 'CLOSED' });
+    const failed = w.cli('close', '--issue', '7', '--integration', 'failed');
+    assert.equal(failed.code, 0, failed.stderr);
+    assert.deepEqual([failed.json.closed, failed.json.integrationFailed, failed.json.recoveryRequired], [false, true, true]);
+    assert.equal(failed.json.issueState, 'CLOSED', '자동으로 닫힌 이슈는 다시 열어야 한다는 것을 알 수 있다');
+    w.setState({ issueState: 'OPEN' });
+    assert.deepEqual(mutations(failed.calls), [], '라벨·코멘트·close 를 건드리지 않는다');
+    const op = journal(w).filter((o) => o.operationType === 'issue-close').at(-1);
+    assert.deepEqual([op.status, op.errorCode], ['recovery-required', 'INTEGRATION_FAILED']);
+    assert.match(op.recoveryAction, /close --issue 7 --integration passed/);
+
+    for (let i = 0; i < 2; i += 1) {
+      const again = w.cli('close', '--issue', '7', '--no-status');
+      assert.equal(again.code, HELD, again.stderr);
+      assert.equal(again.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+      assert.deepEqual(mutations(again.calls), [], '재실행해도 실패 기록에서 멈춘다');
+    }
+
+    const bad = w.cli('close', '--issue', '7', '--integration', 'maybe');
+    assert.notEqual(bad.code, 0);
+    assert.deepEqual(mutations(bad.calls), []);
+
+    const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.equal(passed.code, 0, passed.stderr);
+    assert.deepEqual([passed.json.closed, passed.json.closeObserved], [true, true]);
+    assert.deepEqual(mutations(passed.calls), ['issue close 7']);
+    assert.equal(journal(w).filter((o) => o.operationType === 'issue-close').map((o) => o.status).sort().join(','), 'completed,recovery-required');
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 이미 닫은 이슈에 실패를 기록한 뒤 passed 로 다시 닫으면 실패 기록이 끝난다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--no-status').json.closed, true);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.issueState, 'CLOSED');
+    assert.equal(w.cli('close', '--issue', '7', '--no-status').json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+
+    const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.equal(passed.code, 0, passed.stderr);
+    assert.equal(passed.json.alreadyClosed, undefined, '지름길로 끝나지 않는다');
+    assert.equal(journal(w).filter((o) => o.operationType === 'issue-close').sort((a, b) => a.operationId.localeCompare(b.operationId)).at(-1).status, 'completed');
+
+    const plain = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(plain.code, 0, plain.stderr);
+    assert.equal(plain.json.alreadyClosed, true);
+    assert.deepEqual(mutations(plain.calls), []);
   } finally {
     w.done();
   }
@@ -889,6 +957,161 @@ function secondPr(w, { issue = 8, number = 43 } = {}) {
   const mergePr = (n, head = headOf(n)) => w.cli('merge', '--pr', String(n), '--head', head, '--method', 'squash');
   return { wt, branch, setPr, headOf, line, mergePr };
 }
+
+test('T32 지난 회차의 통합 실패 기록은 revert 뒤 새 PR 을 merge 한 다음 회차의 close 를 막지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    assert.equal(w.cli('close', '--issue', '7', '--no-status').json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+
+    const b = secondPr(w, { issue: 7, number: 43 });
+    assert.equal(w.batch([b.line(43), 'MERGE-BATCH integration=1/1']).code, 0);
+    assert.equal(b.mergePr(43).code, 0);
+    const next = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(next.code, 0, next.stdout + next.stderr);
+    assert.deepEqual([next.json.closed, next.json.closeObserved], [true, true]);
+    assert.deepEqual(mutations(next.calls), ['issue close 7']);
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 이미 merge 된 PR 에 merge 를 다시 돌려도 이번 회차의 통합 실패 기록이 유지된다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    const again = w.merge();
+    assert.equal(again.code, 0, again.stderr);
+    assert.equal(again.json.reconciled, true);
+    const close = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(close.code, HELD, close.stdout + close.stderr);
+    assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+    assert.deepEqual(mutations(close.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 첫 merge 가 실패한 뒤 GitHub 에서 merge 된 PR 도 merge 재실행이 통합 실패 기록을 가리지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    w.setState({ mergeFails: true });
+    assert.notEqual(w.merge().code, 0);
+    assert.equal(journal(w).find((o) => o.operationType === 'pr-merge').status, 'failed');
+    w.setState({ mergeFails: false });
+    w.setPr({ state: 'MERGED', mergeCommit: { oid: 'f'.repeat(40) } });
+
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    const again = w.merge();
+    assert.equal(again.code, 0, again.stderr);
+    assert.equal(again.json.reconciled, true);
+    const close = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(close.code, HELD, close.stdout + close.stderr);
+    assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+    assert.deepEqual(mutations(close.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+/** HOME 설정을 Jira 로 바꾸고 Jira REST 를 흉내 내는 가짜 curl 을 둔다. 요청은 jira.log 에 남는다. */
+function useJira(w, status) {
+  const bin = path.join(w.tmp, 'jira-bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(path.join(bin, 'curl'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const argv = process.argv.slice(2);
+const url = argv.at(-1).replace(/^https?:\\/\\/[^/]+\\/rest\\/api\\/3/, '');
+const method = argv[argv.indexOf('-X') + 1];
+fs.appendFileSync(${JSON.stringify(path.join(w.tmp, 'jira.log'))}, method + ' ' + url + '\\n');
+const routes = [
+  ['/issue/ACME-7/transitions', 200, { transitions: [{ id: '31', name: 'Reopen', to: { name: 'To Do' } }] }],
+  ['/issue/ACME-7', 200, { key: 'ACME-7', fields: { summary: 's', status: { name: ${JSON.stringify(status)} }, labels: [] } }],
+];
+const [, code, body] = routes.find(([p]) => url.startsWith(p)) ?? [null, 500, { errorMessages: ['no route ' + url] }];
+process.stdout.write(JSON.stringify(body) + '\\n' + code);
+`);
+  chmodSync(path.join(bin, 'curl'), 0o755);
+  mkdirSync(path.join(w.tmp, '.issue'), { recursive: true });
+  writeFileSync(path.join(w.tmp, '.issue', 'settings.json'), JSON.stringify({
+    provider: { type: 'jira', jira: { baseUrl: 'https://acme.example', projectKey: 'ACME', email: 'a@b.c' } },
+  }));
+  return {
+    cli: (...args) => {
+      const r = spawnSync('node', [SCRIPT, ...args], {
+        cwd: w.repo, encoding: 'utf8',
+        env: { ...w.env, PATH: `${bin}${path.delimiter}${w.env.PATH}`, JIRA_API_TOKEN: 'stub' },
+      });
+      let json = null;
+      try { json = JSON.parse(r.stdout); } catch { json = null; }
+      return { code: r.status, json, stdout: r.stdout, stderr: r.stderr };
+    },
+    requests: () => (existsSync(path.join(w.tmp, 'jira.log')) ? readFileSync(path.join(w.tmp, 'jira.log'), 'utf8').split('\n').filter(Boolean) : []),
+  };
+}
+
+test('T32 Jira 에서 이미 Done 인 이슈도 실패 기록 뒤 --integration passed 로 복구가 끝난다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const jira = useJira(w, 'Done');
+    const failed = jira.cli('close', '--issue', '7', '--integration', 'failed');
+    assert.equal(failed.code, 0, failed.stdout + failed.stderr);
+    assert.equal(failed.json.issueState, 'CLOSED');
+
+    const passed = jira.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.equal(passed.code, 0, passed.stdout + passed.stderr);
+    assert.deepEqual([passed.json.closed, passed.json.closeObserved], [true, true]);
+    assert.ok(!jira.requests().some((r) => r.startsWith('POST ')), '이미 완료된 이슈에 전이를 실행하지 않는다');
+    const last = journal(w).filter((o) => o.operationType === 'issue-close').sort((a, b) => a.operationId.localeCompare(b.operationId)).at(-1);
+    assert.equal(last.status, 'completed');
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 Journal 정리로 merge 기록만 지워져도 남은 통합 실패 기록은 유효로 보고 close 를 막는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    const dir = path.join(w.commonDir, 'samsara', 'journal');
+    for (const op of journal(w).filter((o) => o.operationType === 'pr-merge')) rmSync(path.join(dir, `${op.operationId}.json`));
+    assert.deepEqual(journal(w).filter((o) => o.operationType === 'pr-merge'), []);
+
+    const close = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(close.code, HELD, close.stdout + close.stderr);
+    assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+    assert.deepEqual(mutations(close.calls), []);
+    const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.equal(passed.code, 0, passed.stderr);
+    assert.deepEqual(mutations(passed.calls), ['issue close 7']);
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 merge 기록이 없는 PR 의 통합 실패는 회차에 묶을 수 없어 기록하지 않고 멈춘다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    w.setPr({ state: 'MERGED', mergeCommit: { oid: 'f'.repeat(40) } });
+    const r = w.cli('close', '--issue', '7', '--integration', 'failed');
+    assert.equal(r.code, HELD, r.stderr);
+    assert.equal(r.json.holdCode, 'MERGE_RECORD_MISSING');
+    assert.deepEqual(journal(w).filter((o) => o.operationType === 'issue-close'), []);
+    assert.deepEqual(mutations(r.calls), []);
+  } finally {
+    w.done();
+  }
+});
 
 test('#259 일괄 승인 뒤 한 PR 의 head 가 바뀌면 그 PR 의 승인만 무효이고 나머지는 merge 된다', () => {
   const w = world();
