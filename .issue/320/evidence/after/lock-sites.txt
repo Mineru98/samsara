@@ -1,46 +1,49 @@
-# after — 96edc08. Git 공용 디렉터리를 바꾸는 명령과 그 명령을 감싸는 git-admin 구간 (grep)
+# after — 8b2179e. Git 공용 디렉터리를 바꾸는 명령과 그 명령을 감싸는 git-admin 구간 (grep)
 # git-admin 구간을 여는 곳
-skills/issue-start/scripts/issue-start.mjs:814:      withLocks([{ scope: 'git-admin' }], () => git(['fetch', remote, branch], { cwd: root }), { cwd: root, operation: 'issue-start base' });
 tools/shared/worktree-provider.mjs:239:    return withLocks([{ scope: 'git-admin' }], () => {
 tools/shared/worktree-provider.mjs:402:    return withLocks([{ scope: 'git-admin' }], () => {
 skills/issue-end/scripts/issue-end.mjs:75:  return withLocks([{ scope: 'git-admin' }], fn, { cwd: root, operation });
 skills/issue-end/scripts/issue-end.mjs:81:  gitAdmin(root, 'issue-end context', () => {
 skills/issue-end/scripts/issue-end.mjs:316:    gitAdmin(root, 'issue-end pure-tree', () => git(['worktree', 'remove', '--force', target], { cwd: root }));
 skills/issue-end/scripts/issue-end.mjs:328:  const { ref, mb, add } = gitAdmin(root, 'issue-end pure-tree', () => {
-tools/shared/issue-history.mjs:189:    withLocks([{ scope: 'git-admin' }], () => updateTracking(cwd, remote, updates), { cwd, operation: 'push tracking refs' });
-tools/shared/issue-history.mjs:217:      withLocks([{ scope: 'git-admin' }], () => git(cwd, ['fetch', '--quiet', remote, `refs/heads/${branch}`]), { cwd, operation: 'branch-push fetch' });
-tools/shared/issue-history.mjs:250:    withLocks([{ scope: 'git-admin' }], () => {
+tools/shared/issue-history.mjs:221:    trackingError = withLocks([{ scope: 'git-admin' }], () => {
+tools/shared/issue-history.mjs:282:      withLocks([{ scope: 'git-admin' }], () => git(cwd, ['fetch', '--quiet', remote, `refs/heads/${branch}`]), { cwd, operation: 'branch-push fetch' });
+tools/shared/issue-history.mjs:316:    const failed = withLocks([{ scope: 'git-admin' }], () => [
 tools/shared/issue-common.mjs:1101:  const gitAdmin = (fn) => withLocks([{ scope: 'git-admin' }], fn, { cwd: root, operation: 'evidence-mirror' });
 tools/shared/issue-common.mjs:1103:  const add = gitAdmin(() => {
 tools/shared/issue-common.mjs:1112:    gitAdmin(() => {
-tools/shared/issue-common.mjs:1154:          const { f, co } = gitAdmin(() => {
-tools/shared/issue-common.mjs:1274:  return withLocks([{ scope: 'git-admin' }], () => {
+tools/shared/issue-common.mjs:1155:          const { f, co } = gitAdmin(() => {
+tools/shared/issue-common.mjs:1276:  return withLocks([{ scope: 'git-admin' }], () => {
 skills/issue-merge/scripts/issue-merge.mjs:92:  return withLocks([{ scope: 'git-admin' }], fn, { cwd: root, operation });
 skills/issue-merge/scripts/issue-merge.mjs:229:    gitAdmin(root, 'issue-merge base-tree', () => git(['worktree', 'remove', '--force', target], { cwd: root }));
 skills/issue-merge/scripts/issue-merge.mjs:237:  const r = gitAdmin(root, 'issue-merge base-tree', () => {
 skills/issue-merge/scripts/issue-merge.mjs:308:  gitAdmin(root, 'issue-merge preflight', () => git(['fetch', 'origin', base, '--prune'], { cwd: root }));
 skills/issue-merge/scripts/issue-merge.mjs:374:  const outcome = gitAdmin(root, 'issue-merge preflight', () => {
 skills/issue-merge/scripts/issue-merge.mjs:587:  gitAdmin(wt, 'issue-merge resolve', () => git(['fetch', 'origin', base, '--prune'], { cwd: wt }));
-skills/issue-merge/scripts/issue-merge.mjs:729:    gitAdmin(root, 'issue-merge merge', () => git(['fetch', '--quiet', 'origin', `refs/heads/${branch}`], { cwd: root }));
-skills/issue-merge/scripts/issue-merge.mjs:1199:    const local = gitAdmin(root, 'issue-merge cleanup', () => {
+skills/issue-merge/scripts/issue-merge.mjs:730:    gitAdmin(root, 'issue-merge merge', () => git(['fetch', '--quiet', 'origin', `refs/heads/${branch}`], { cwd: root }));
+skills/issue-merge/scripts/issue-merge.mjs:1200:    const local = gitAdmin(root, 'issue-merge cleanup', () => {
+skills/issue-start/scripts/issue-start.mjs:814:      withLocks([{ scope: 'git-admin' }], () => git(['fetch', remote, branch], { cwd: root }), { cwd: root, operation: 'issue-start base' });
 skills/issue-merge/scripts/issue-merge-guard.mjs:277:    withLocks([{ scope: 'git-admin' }], () => git(['fetch', '--quiet', 'origin', pr.baseRefName, pr.headRefName], { cwd: root }), { cwd: root, operation: 'issue-merge guard' });
 skills/issue-merge/scripts/issue-merge-guard.mjs:308:    withLocks([{ scope: 'git-admin' }], () => git(['fetch', '--quiet', 'origin', live.headRefName], { cwd: root }), { cwd: root, operation: 'issue-merge guard' });
 
-# 네트워크 push (모두 push URL 로, lock 밖)
-tools/shared/issue-history.mjs:183:  const pushed = git(cwd, ['push', url.out, ...args]);
-tools/shared/issue-history.mjs:170:  return pushTracked(cwd, remote, [`--force-with-lease=${ref}:${expectedSha ?? ''}`, `HEAD:${ref}`], { [ref]: git(cwd, ['rev-parse', 'HEAD']).out });
-tools/shared/issue-history.mjs:246:  const p = pushTracked(cwd, remote, [`${ref}:${ref}`], { [ref]: localSha });
-skills/issue-merge/scripts/issue-merge.mjs:640:    const p = pushTracked(wt, 'origin', [`HEAD:refs/heads/${branch}`], { [`refs/heads/${branch}`]: head });
-skills/issue-merge/scripts/issue-merge.mjs:1221:      const push = pushTracked(root, 'origin', [`--force-with-lease=refs/heads/${branch}:${remote.remoteHead}`, '--delete', branch], { [`refs/heads/${branch}`]: null });
-tools/shared/issue-common.mjs:1146:      const p = pushTracked(tmp, 'origin', [`HEAD:${base}`], { [`refs/heads/${base}`]: git(['rev-parse', 'HEAD'], { cwd: tmp }).out });
+# 네트워크 push (pushTracked: 모든 pushurl, pre-push 훅 '<remote> <url>', lock 밖)
+tools/shared/issue-common.mjs:1146:      const p = pushTracked(tmp, 'origin', { ref: `refs/heads/${base}`, src: 'HEAD' });
+tools/shared/issue-history.mjs:172:  return pushTracked(cwd, remote, { ref: `refs/heads/${branch}`, src: 'HEAD', lease: expectedSha });
+tools/shared/issue-history.mjs:208:    return hook.code !== 0 ? hook : git(cwd, [...proxy, 'push', ...options, url, src ? `${src}:${ref}` : `:${ref}`]);
+tools/shared/issue-history.mjs:311:  const p = pushTracked(cwd, remote, { ref, src: ref });
+skills/issue-merge/scripts/issue-merge.mjs:640:    const p = pushTracked(wt, 'origin', { ref: `refs/heads/${branch}`, src: 'HEAD' });
+skills/issue-merge/scripts/issue-merge.mjs:1223:      const push = pushTracked(root, 'origin', { ref: `refs/heads/${branch}`, src: null, lease: remote.remoteHead });
+
+# 추적 ref 비교 갱신 (lock 안)
+222:      const r = git(cwd, sha ? ['update-ref', tracking, sha, before ?? ZERO_OID] : ['update-ref', '-d', tracking, before]);
 
 # lock 밖 워크트리 목록 읽기 (readWorktreeList)
-skills/issue-merge/scripts/issue-merge-candidates.mjs:44:  const r = readWorktreeList(cwd);
-tools/shared/issue-recovery.mjs:73:  const listed = readWorktreeList(root, ['-z']);
-tools/shared/issue-recovery.mjs:157:  const listed = readWorktreeList(root, ['-z']);
 tools/shared/issue-common.mjs:343:  const out = readWorktreeList(root).out;
 tools/shared/issue-common.mjs:353:  return readWorktreeList(root).out
-tools/shared/issue-settings.mjs:45:  const r = readWorktreeList(cwd);
-skills/issue-merge/scripts/issue-merge-phase.mjs:234:    const listed = readWorktreeList(repositoryRoot, ['-z'], { timeout: 3000 });
+skills/issue-merge/scripts/issue-merge-candidates.mjs:44:  const r = readWorktreeList(cwd);
 tools/shared/worktree-provider.mjs:89:  const r = readWorktreeList(repositoryRoot, ['-z']);
 tools/shared/worktree-provider.mjs:468:  const listed = readWorktreeList(repositoryRoot, ['-z']);
+tools/shared/issue-recovery.mjs:73:  const listed = readWorktreeList(root, ['-z']);
+tools/shared/issue-recovery.mjs:157:  const listed = readWorktreeList(root, ['-z']);
+tools/shared/issue-settings.mjs:45:  const r = readWorktreeList(cwd);
+skills/issue-merge/scripts/issue-merge-phase.mjs:234:    const listed = readWorktreeList(repositoryRoot, ['-z'], { timeout: 3000 });
