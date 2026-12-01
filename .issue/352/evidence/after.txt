@@ -1,4 +1,4 @@
-# after — 7e704ca95a3ef41ae707ac1d4010f09375d137f3 (수정 커밋)
+# after — 67d18eb810f3b07de2051cf4ae168e92756917e6 (수정 커밋)
 
 ## sec-12 증거 미러 secret
 mirror exit= 3 mirrorRef= null files= [".issue/7/evidence/after/cookies.txt",".issue/7/evidence/after/env-dump.txt",".issue/7/evidence/after/network.har",".issue/7/evidence/after/private.pem",".issue/7/evidence/comment.md"] 
@@ -10,19 +10,19 @@ SUMMARY pass=3 fail=0
 exit=0
 
 ## sec-07 force push 거버넌스
-PASS G1 amend 뒤 branch-push → REMOTE_HISTORY_REWRITE hold, 원격 불변, force 미실행 exit=3 hold=REMOTE_HISTORY_REWRITE forcePushCommand='git' 'push' '--force-with-lease=refs/heads/feat/7-x:bf008f76fc8a651d69acf9d4da06714b0f3d3434' 'origin' 'HEAD:refs/heads/feat/7-x' remoteChanged=false
-PASS G1b 안내하는 force push 명령이 기대 SHA 를 명시한 lease 'git' 'push' '--force-with-lease=refs/heads/feat/7-x:bf008f76fc8a651d69acf9d4da06714b0f3d3434' 'origin' 'HEAD:refs/heads/feat/7-x'
+PASS G1 amend 뒤 branch-push → REMOTE_HISTORY_REWRITE hold, 원격 불변, force 미실행 exit=3 hold=REMOTE_HISTORY_REWRITE forcePushCommand='git' 'push' '--force-with-lease=refs/heads/feat/7-x:ffc871305282e6368197371fc5744ca8e045992b' 'origin' 'HEAD:refs/heads/feat/7-x' remoteChanged=false
+PASS G1b 안내하는 force push 명령이 기대 SHA 를 명시한 lease 'git' 'push' '--force-with-lease=refs/heads/feat/7-x:ffc871305282e6368197371fc5744ca8e045992b' 'origin' 'HEAD:refs/heads/feat/7-x'
 PASS G2 rebase 뒤 branch-push → hold, 원격 불변 exit=3 hold=REMOTE_HISTORY_REWRITE
-PASS G3 동료 커밋이 원격에 있을 때 amend 후 push 시도 → 덮지 않음 exit=3 hold=REMOTE_HISTORY_REWRITE remoteOnly=["94dd17b95fb745d6672aa84cced9a01e44017a68 t colleague","c7642f23bb5ea95f245fe6b4e84058dd9f2aa455 t docs(issue-7): review"]
+PASS G3 동료 커밋이 원격에 있을 때 amend 후 push 시도 → 덮지 않음 exit=3 hold=REMOTE_HISTORY_REWRITE remoteOnly=["5b4916052f9fbf871a0605e412ffb60aac4b2109 t colleague","146c64e89b36e8378808616b7ffa2c4e60036ce3 t docs(issue-7): review"]
 PASS G4a main 보호 시 evidence/issue-7 폴백 push 성공 exit=0 mirrorRef=evidence/issue-7 err=
 PASS G4b 두 번째 mirror 가 동료·이전 증거 커밋을 지우지 않고 위에 쌓음(원격 head 가 이전 head 의 후손) exit=0 fastForward=true
-PASS G5 stale 기대 SHA lease push 거부·원격 보존 code=1 err= ! [rejected]        HEAD -> feat/7-x (stale info) | error: failed to push some refs to '/tmp/qa-sec-w-bDNflL/origin.git'
+PASS G5 stale 기대 SHA lease push 거부·원격 보존 code=1 err= ! [rejected]        HEAD -> feat/7-x (stale info) | error: failed to push some refs to '/tmp/qa-sec-w-j1IsEQ/origin.git'
 PASS G6 저장소의 pre-push 훅(거부)이 스크립트 push 에서도 적용됨 exit=1 err=pre-push 훅이 push 를 막았다: blocked-by-hook
 SUMMARY pass=8 fail=0
 
 ## branch-push (s29b·cli-ux 11)
 == [issue-end/scripts/issue-end.mjs] D27 main 에 push 안 된 로컬 커밋을 만든 뒤 branch-push (기본 브랜치에서)
-원격 main: 310a1f8 로컬 main: 0d5d4c8
+원격 main: c96ab22 로컬 main: 17cac08
 {
   "pushed": false,
   "branch": "main",
@@ -30,9 +30,9 @@ SUMMARY pass=8 fail=0
   "error": "기본 브랜치 main 에서는 branch-push 하지 않는다. 이슈 워크트리의 작업 브랜치에서 실행한다"
 }
 rc=1
-push 뒤 원격 main: 310a1f8
+push 뒤 원격 main: c96ab22
 == [issue-start/scripts/issue-start.mjs] D27 main 에 push 안 된 로컬 커밋을 만든 뒤 branch-push (기본 브랜치에서)
-원격 main: 310a1f8 로컬 main: db72781
+원격 main: c96ab22 로컬 main: 19a5b5b
 {
   "pushed": false,
   "branch": "main",
@@ -40,18 +40,39 @@ push 뒤 원격 main: 310a1f8
   "error": "기본 브랜치 main 에서는 branch-push 하지 않는다. 이슈 워크트리의 작업 브랜치에서 실행한다"
 }
 rc=1
-push 뒤 원격 main: 310a1f8
+push 뒤 원격 main: c96ab22
 == D28 새 작업 브랜치 branch-push 출력
 {
   "pushed": true,
   "branch": "fix/7-demo",
-  "localSha": "f5f00df85b13d8a4dbd05fbb9fcbf608a25e60a3",
+  "localSha": "826a97473b4b864d5eed11e60d536a2a1d14a620",
   "remoteShaBefore": null,
-  "remoteShaAfter": "f5f00df85b13d8a4dbd05fbb9fcbf608a25e60a3"
+  "remoteShaAfter": "826a97473b4b864d5eed11e60d536a2a1d14a620"
 }
 rc=0
-원격 fix/7-demo: f5f00df85b13d8a4dbd05fbb9fcbf608a25e60a3
+원격 fix/7-demo: 826a97473b4b864d5eed11e60d536a2a1d14a620
 
 ## sec-12 같은 증거로 issue-start evidence-mirror --push
 evidence-mirror exit=3 held=SUSPECTED_SECRET status=confirmed-policy-violation tokenInStdout=false
 PASS S2 issue-start evidence-mirror --push 가 토큰 든 증거를 base 로 push 하지 않음 originMainMoved=false pushed=[]
+
+## CLI 회귀 테스트 scripts/evidence-push-guard.test.mjs
+✔ issue-end mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다 (491.424354ms)
+✔ issue-end mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다 (1454.150011ms)
+✔ issue-end mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다 (541.328528ms)
+✔ issue-start evidence-mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다 (498.87546ms)
+✔ issue-start evidence-mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다 (1375.364056ms)
+✔ issue-start evidence-mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다 (517.541355ms)
+✔ issue-end branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다) (309.135767ms)
+✔ issue-end branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다 (320.907986ms)
+✔ issue-end branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다 (249.972287ms)
+✔ issue-end branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다 (252.279828ms)
+✔ issue-end branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다 (490.976605ms)
+✔ issue-start branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다) (311.481865ms)
+✔ issue-start branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다 (403.44875ms)
+✔ issue-start branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다 (240.901787ms)
+✔ issue-start branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다 (216.540292ms)
+✔ issue-start branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다 (289.945519ms)
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
