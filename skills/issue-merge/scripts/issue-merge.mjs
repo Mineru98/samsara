@@ -492,29 +492,46 @@ function unmergedEntries(wt) {
   return [...stages].map(([p, s]) => ({ path: p, kind: unmergedKind(p, s) }));
 }
 
-/** git diff --check 와 같은 충돌 마커 규칙. zdiff3 의 공통 조상 구간(|||||||)도 포함한다. */
-const MARKER_LINE = /^(?:<{7}|\|{7}|>{7})(?:[ \r]|$)|^={7}\r?$/;
-
-/**
- * 충돌 마커가 남은 파일. hunks 는 헌크 시작(<<<<<<<) 줄, markers 는 마커 4종 전부의 줄 번호다.
- * 1MB 초과 파일은 내용을 읽지 않는다.
- */
+/** 충돌 마커가 남은 파일과 각 마커의 줄 번호. 1MB 초과 파일은 내용을 읽지 않는다. */
 function scanMarkers(wt, entries) {
   return entries.map((e) => {
     const full = path.join(wt, e.path);
-    if (!existsSync(full)) return { ...e, hunks: [], markers: [], unreadable: '파일이 없음' };
-    if (statSync(full).size > MAX_SCAN) return { ...e, hunks: [], markers: [], unreadable: '1MB 초과 — 직접 열어 확인' };
+    if (!existsSync(full)) return { ...e, hunks: [], unreadable: '파일이 없음' };
+    if (statSync(full).size > MAX_SCAN) return { ...e, hunks: [], unreadable: '1MB 초과 — 직접 열어 확인' };
     const lines = readFileSync(full, 'utf8').split('\n');
     const hunks = lines.reduce((acc, l, i) => (l.startsWith('<<<<<<<') ? [...acc, i + 1] : acc), []);
-    const markers = lines.reduce((acc, l, i) => (MARKER_LINE.test(l) ? [...acc, i + 1] : acc), []);
-    return { ...e, hunks, markers };
+    return { ...e, hunks };
   });
+}
+
+/** git diff --check 와 같은 충돌 마커 규칙. zdiff3 의 공통 조상 구간(|||||||)도 포함한다. */
+const MARKER_LINE = /^(?:<{7}|\|{7}|>{7})(?:[ \r]|$)|^={7}\r?$/;
+
+/** 작업 트리 파일에서 rev 에 없던(새로 생긴) 줄. 작업 트리 쪽 줄 번호 → 내용. */
+function addedLines(wt, rev, file) {
+  const added = new Map();
+  let next = 0;
+  for (const line of git(['diff', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', rev, '--', file], { cwd: wt }).out.split('\n')) {
+    const hunk = /^@@ -\S+ \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (hunk) next = Number(hunk[1]);
+    else if (next && line.startsWith('+')) added.set(next++, line.slice(1));
+  }
+  return added;
+}
+
+/**
+ * 해소 결과에 남은 충돌 마커의 줄 번호. 양쪽 어디에도 없던 줄 가운데 마커 모양인 것만 센다.
+ * 문서 예시처럼 한쪽에서 온 마커 모양 줄은 그쪽 기준으로 새 줄이 아니므로 세지 않는다.
+ * diff 만 읽으므로 파일 크기와 무관하다.
+ */
+function leftoverMarkers(wt, file) {
+  const theirs = addedLines(wt, 'MERGE_HEAD', file);
+  return [...addedLines(wt, 'HEAD', file)].filter(([n, text]) => theirs.has(n) && MARKER_LINE.test(text)).map(([n]) => n);
 }
 
 /**
  * 진행 중인 merge 에서 양쪽이 모두 바꾼 경로 중 git add 로 unmerged 에서 빠진 것.
  * add 한 뒤에도 해소 결과에 마커가 남았는지 다시 보게 한다. 해소하며 지운 경로는 검사할 내용이 없다.
- * 1MB 초과 파일은 git 이 충돌로 남긴 경로만 사람이 직접 본다(unmerged 쪽 검사). 여기서는 막지 않는다.
  */
 function stagedBothChanged(wt, unmerged) {
   if (git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code !== 0) return [];
@@ -522,19 +539,8 @@ function stagedBothChanged(wt, unmerged) {
   const theirs = changed('HEAD...MERGE_HEAD');
   const skip = new Set(unmerged.map((e) => e.path));
   return [...changed('MERGE_HEAD...HEAD')]
-    .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile()
-      && statSync(path.join(wt, p)).size <= MAX_SCAN)
+    .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
     .map((p) => ({ path: p, kind: 'content' }));
-}
-
-/**
- * 양쪽 원본이 가진 마커 모양 줄 수(문서 예시 등). 공통 조상에 있던 줄은 한 번만 센다.
- * 해소 결과가 이보다 많아야 남은 마커다.
- */
-function originalMarkers(wt, file) {
-  const count = (rev) => (rev ? git(['show', `${rev}:${file}`], { cwd: wt }).out.split('\n').filter((l) => MARKER_LINE.test(l)).length : 0);
-  const base = git(['merge-base', 'HEAD', 'MERGE_HEAD'], { cwd: wt }).out;
-  return count('HEAD') + count('MERGE_HEAD') - count(base);
 }
 
 /** 들어오는 쪽에서 이 파일을 건드린 커밋. resolver 가 반대편 의도를 요약이 아니라 커밋으로 읽게 한다. */
@@ -580,8 +586,13 @@ function cmdResolve(args) {
 
   if (args.continue) {
     const entries = unmergedEntries(wt);
-    const left = scanMarkers(wt, [...entries, ...stagedBothChanged(wt, entries)])
-      .filter((f) => DECISION_KINDS.has(f.kind) || f.unreadable || f.markers.length > originalMarkers(wt, f.path));
+    const left = [...entries, ...stagedBothChanged(wt, entries)]
+      .map((e) => {
+        if (DECISION_KINDS.has(e.kind)) return e;
+        if (!existsSync(path.join(wt, e.path))) return { ...e, unreadable: '파일이 없음' };
+        return { ...e, markers: leftoverMarkers(wt, e.path) };
+      })
+      .filter((f) => DECISION_KINDS.has(f.kind) || f.unreadable || f.markers.length);
     if (left.length) {
       console.log(JSON.stringify({
         committed: false, worktree: wt, branch,
@@ -1052,7 +1063,10 @@ function cmdClose(args) {
     if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
     // 직전 close 가 끝나지 못했으면(도중에 죽음, scheduler 가 INTERRUPTED 로 닫음, 코멘트 뒤 close 실패)
     // 그 실행이 코멘트를 이미 달았을 수 있다. 통합 검증 실패 기록은 코멘트를 달지 않는다.
-    const last = listOperations(root).filter((x) => x.record?.idempotencyKey === `issue-close:${issue}`).at(-1)?.record;
+    // 이슈를 다시 열고 새 PR 을 merge 한 회차라면 지난 회차의 기록은 보지 않는다.
+    const ops = listOperations(root).map((x) => x.record).filter(Boolean);
+    const anchor = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`));
+    const last = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && (!anchor || op.startedAt >= anchor.startedAt)).at(-1);
     interrupted = Boolean(last) && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED';
     return null;
   }, () => {

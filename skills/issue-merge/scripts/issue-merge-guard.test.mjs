@@ -1064,6 +1064,29 @@ function secondPr(w, { issue = 8, number = 43 } = {}) {
   return { wt, branch, setPr, headOf, line, mergePr };
 }
 
+test('지난 회차의 끝나지 않은 close 기록은 다음 회차 close 의 코멘트를 막지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    w.setState({ closeFails: true });
+    assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, 1);
+    w.setState({ closeFails: false });
+
+    const b = secondPr(w, { issue: 7, number: 43 });
+    assert.equal(w.batch([b.line(43), 'MERGE-BATCH integration=1/1']).code, 0);
+    assert.equal(b.mergePr(43).code, 0);
+    const next = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(next.code, 0, next.stdout + next.stderr);
+    assert.equal(next.json.commented, true);
+    assert.equal(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments.length, 2, '회차마다 코멘트 하나');
+  } finally {
+    w.done();
+  }
+});
+
 test('T32 지난 회차의 통합 실패 기록은 revert 뒤 새 PR 을 merge 한 다음 회차의 close 를 막지 않는다', () => {
   const w = world();
   try {

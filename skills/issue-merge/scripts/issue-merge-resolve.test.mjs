@@ -171,8 +171,8 @@ test('--continue 는 git add 한 파일에 공통 조상·구분·끝 마커가 
   }
 });
 
-/** guide.md 를 base·branch·main 내용으로 만들고 a.txt 만 충돌시킨 뒤 a.txt 를 해소해 둔다. */
-function docWorld(base, branch, main) {
+/** guide.md 를 base·branch·main 내용으로 만들고 a.txt 를 충돌시킨 뒤 a.txt 를 해소해 둔다. */
+function docWorld(base, branch, main, conflicts = ['a.txt']) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-doc-markers-'));
   const origin = path.join(tmp, 'origin.git');
   const root = path.join(tmp, 'repo');
@@ -194,7 +194,7 @@ function docWorld(base, branch, main) {
   commitAll(root, 'main');
   sh(root, 'git', 'push', '-q', 'origin', 'main');
   const started = resolve(root, '--worktree', wt);
-  assert.deepEqual(started.json.conflicts.map((c) => c.path), ['a.txt'], 'guide.md 는 충돌 없이 합쳐진다');
+  assert.deepEqual(started.json.conflicts.map((c) => c.path), conflicts);
   write(wt, 'a.txt', 'both\n');
   sh(wt, 'git', 'add', 'a.txt');
   return { root, wt, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
@@ -220,6 +220,34 @@ test('--continue 는 양쪽이 서로 다른 곳에 새로 넣은 마커 모양 
     const { code, json } = resolve(root, '--worktree', wt, '--continue');
     assert.equal(code, 0, JSON.stringify(json));
     assert.equal(json.committed, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 양쪽이 똑같이 넣은 예시가 있어도 git add 한 파일의 남은 충돌 마커를 거부한다', () => {
+  const { root, wt, cleanup } = docWorld('top\nbottom\n', `top\n${EXAMPLE}b1\n`, `top\n${EXAMPLE}b2\n`, ['a.txt', 'guide.md']);
+  try {
+    write(wt, 'guide.md', `top\n${EXAMPLE}b1\n=======\nb2\n>>>>>>> origin/main\n`);
+    sh(wt, 'git', 'add', 'guide.md');
+
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1, JSON.stringify(json));
+    assert.deepEqual(json.remaining.map((f) => [f.path, f.markers]), [['guide.md', [9, 11]]]);
+  } finally {
+    cleanup();
+  }
+});
+
+test('--continue 는 git add 한 1MB 초과 충돌 파일에 남은 마커도 거부한다', () => {
+  const body = 'x'.repeat(80).concat('\n').repeat(14000);
+  const { root, wt, cleanup } = docWorld(`${body}end\n`, `${body}branch\n`, `${body}main\n`, ['a.txt', 'guide.md']);
+  try {
+    write(wt, 'guide.md', `${body}branch\n=======\nmain\n`);
+    sh(wt, 'git', 'add', 'guide.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1, JSON.stringify(json));
+    assert.deepEqual(json.remaining.map((f) => [f.path, f.markers]), [['guide.md', [14002]]]);
   } finally {
     cleanup();
   }
