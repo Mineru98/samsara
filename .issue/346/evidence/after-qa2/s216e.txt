@@ -1,0 +1,6 @@
+comments=1 issueCloses=1
+pr-merge completed
+issue-close completed
+issue-close completed
+PASS  재실행 후 코멘트 1회(중복 없음) :: 1
+PASS  재실행 후 이슈 close 호출 1회 :: 1

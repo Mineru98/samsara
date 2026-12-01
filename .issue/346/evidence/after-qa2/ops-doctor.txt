@@ -1,0 +1,27 @@
+$ issue-start operations
+끝나지 않은 작업이 없다.
+exit=0
+$ issue-start doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $SCRATCH/qa/sbox/sb/cc/repo/.git
+[ok] settings: 설정 파일 정상
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[ok] agents: herdr agent 0개
+[skipped] tracker: --offline
+
+발견된 문제가 없다.
+
+결과: 조치가 필요한 문제 없음
+exit=0
+$ issue-merge schedule --base main
+ "entries": [],
+ "action": "none",
+exit=0
+$ journal
+pr-merge completed 
+issue-close completed 
+issue-close completed 
