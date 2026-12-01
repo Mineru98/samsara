@@ -1,0 +1,4 @@
+proc on /proc type proc (rw,nosuid,nodev,noexec,relatime)
+--- 다른 프로세스가 ps 로 본 curl 인자 (같은 호스트의 어느 사용자나 가능):
+mineru   /bin/sh /home/mineru/.cache/w353/sec15/bin/curl -sS --max-time 30 -X GET -w  %{http_code} -H Authorization: Basic bWVAZXhhbXBs…(전체 값이 노출됨) -H Accept: application/json https://example.invalid/rest/api/3/myself
+--- curl-argv.log 에 기록된 토큰 평문 포함 여부: 1
