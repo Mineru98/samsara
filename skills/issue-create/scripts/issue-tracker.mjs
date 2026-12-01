@@ -288,12 +288,14 @@ function githubTracker(root, cfg) {
       if (r.code !== 0) {
         return /Could not resolve to an issue/i.test(r.err) ? { missing: true } : { error: r.err || `gh exit ${r.code}` };
       }
+      let issue;
       try {
-        const issue = JSON.parse(r.out);
-        return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
+        issue = JSON.parse(r.out);
       } catch {
         return { error: 'gh 출력이 JSON 이 아님' };
       }
+      if (!Number.isInteger(issue?.number) || typeof issue.state !== 'string') return { error: 'gh 응답에 이슈 번호·상태가 없음' };
+      return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
     },
 
     issueList({ state = 'open', limit = 50, search, fields } = {}) {

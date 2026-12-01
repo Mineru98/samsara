@@ -75,6 +75,27 @@ test('candidates 는 응답 없는 gh 와 목록이 아닌 응답에서 스택 �
   assert.match(cli(MERGE, ['candidates', '--base', 'main'], 'hang').err, /TIMEOUT: gh pr list/);
 });
 
+test('deps 는 응답 없는 gh 와 이슈가 아닌 JSON 을 ready 로 보지 않고 unknown 으로 멈춘다', (t) => {
+  const cli = world(t);
+  for (const mode of ['hang', 'null', 'emptyobj']) {
+    const r = cli(MERGE, ['deps', '5'], mode);
+    assert.equal(r.code, 2, `${mode}: ${r.err}`);
+    const graph = JSON.parse(r.out);
+    assert.deepEqual([graph.ready, graph.unknown], [[], [5]], mode);
+    assert.doesNotMatch(r.err, STACK, mode);
+    assert.ok(r.ms < 10_000, `${mode}: ${r.ms}ms`);
+  }
+});
+
+test('fetch 는 응답 없는 gh 에서 시간 초과를 원인으로 밝히고 끝난다', (t) => {
+  const cli = world(t);
+  const r = cli(path.join(ROOT, 'skills/issue-start/scripts/issue-start.mjs'), ['fetch', '7'], 'hang');
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /TIMEOUT: gh auth status/);
+  assert.doesNotMatch(r.err, STACK);
+  assert.ok(r.ms < 10_000, `${r.ms}ms`);
+});
+
 test('Jira·Confluence·미디어 curl 은 인증 값을 argv 가 아니라 stdin 설정으로 넘긴다', (t) => {
   const tmp = mkdtempSync(path.join(tmpdir(), 'samsara-curl-'));
   const saved = { PATH: process.env.PATH, CONFLUENCE_API_TOKEN: process.env.CONFLUENCE_API_TOKEN };
