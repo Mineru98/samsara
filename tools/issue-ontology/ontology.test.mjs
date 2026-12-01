@@ -11,6 +11,7 @@ import {
   validateActionDocument,
 } from './validate.mjs';
 import { readyFact } from '../../skills/issue-start/scripts/issue-start.mjs';
+import { gateAction } from '../../skills/issue-start/scripts/issue-ontology.mjs';
 import { predecessorNumbers } from '../../skills/issue-start/scripts/issue-common.mjs';
 import { resolveSkillScript } from '../../skills/issue-create/scripts/issue-common.mjs';
 import { canonicalJsonBytes, PHASE_API_VERSION } from '../../skills/issue-end/scripts/issue-phase-contract.mjs';
@@ -175,6 +176,7 @@ test('end guard rejects a lone before capture for its evidence, not tracker auth
   assert.equal(lone.status, 2);
   assert.match(lone.stderr, /\/observed\/evidenceComplete/);
   assert.doesNotMatch(lone.stderr, /trackerAuth/);
+  assert.match(lone.stderr, /증거가 아직 완성되지 않았습니다\.\n {2}다음 행동: /);
 });
 
 test('issue-end.pr phase runs the end guard before the PR handler', () => {
@@ -269,6 +271,17 @@ test('start and merge guards fail closed when the validator cannot be used', () 
 test('sibling skills resolve from the plugin root without hidden install directories', () => {
   const script = resolveSkillScript('', 'issue-end', 'issue-end.mjs', { root });
   assert.equal(script, path.join(root, 'skills/issue-end/scripts/issue-end.mjs'));
+});
+
+test('a failed guard names the unmet fact and the next action in Korean, keeping the schema detail', () => {
+  const start = { gitRepo: true, trackerAuth: true, issueExists: true, trackerStateOpen: true, readyChecked: true, ready: false };
+  const blocked = gateAction('start', start);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /^선행 이슈가 아직 끝나지 않았습니다\.\n {2}다음 행동: .*--allow-pending-predecessors/);
+  assert.match(blocked.error, /검증 원문: start schema validation failed: \/observed\/ready/);
+
+  const missing = gateAction('create', { gitRepo: true });
+  assert.match(missing.error, /^트래커 인증이 없습니다\./);
 });
 
 test('start ready is unchecked when the body has no predecessors', () => {

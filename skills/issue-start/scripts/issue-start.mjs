@@ -55,7 +55,7 @@ import {
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, mainCheckout, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
   setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
-  getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
+  readIssueSettings, getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS,
 } from './issue-common.mjs';
 import {
   createTracker, evidenceUrls, gitHost, setTrackerStatus,
@@ -87,7 +87,7 @@ export { affectedPaths };
 
 function usage(exitCode = 1) {
   console.error(`Usage:
-  node issue-start.mjs fetch <issue-number> [--repo <owner/name>]
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
   node issue-start.mjs worktree <issue-number> [options]
   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
@@ -114,6 +114,7 @@ worktree options:
   --layout <l>     이번 실행에 한해 배치 강제 (${WORKTREE_LAYOUTS.join('|')})
   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
+  --allow-pending-predecessors  선행 이슈가 끝나지 않아도 병행 착수한다 (fetch 도 같다)
   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
   --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
   --dry-run        실행 계획과 재조정 분류만 출력
@@ -177,7 +178,7 @@ export function readyFact(issue, tracker) {
   return { readyChecked: true, ready: true };
 }
 
-function cmdFetch(number, root, tracker, providedAuth) {
+function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessors = false } = {}) {
   const auth = providedAuth || tracker.auth();
   if (!auth.ok) {
     console.error('✗ ' + tracker.provider + ' 인증 실패: ' + auth.detail);
@@ -192,7 +193,7 @@ function cmdFetch(number, root, tracker, providedAuth) {
       trackerAuth: auth.ok,
       issueExists: true,
       trackerStateOpen: String(issue.state ?? '').toUpperCase() === 'OPEN',
-      ...readyFact(issue, tracker),
+      ...(allowPendingPredecessors ? { readyChecked: false } : readyFact(issue, tracker)),
     });
     if (!guard.ok) {
       console.error('✗ start 온톨로지 guard 실패: ' + guard.error);
@@ -328,14 +329,43 @@ function checkBasePaths(root, remote, base, number) {
  */
 export function planWorktree(number, root, opts) {
   const persist = !opts.dryRun;
+  const slug = slugify(opts.slug ?? '');
+  if (opts.slug && !slug) console.error(`! slug "${opts.slug}" 에 영문·숫자가 없어 issue-${number} 로 대신한다. 영문 kebab-case slug 를 --slug 로 넘기면 바뀐다.`);
+  const branch = opts.branch
+    || `${opts.prefix || prefixFromLabels(labelsOf(root, number))}/${number}-${slug || `issue-${number}`}`;
+  checkBranchName(root, number, branch);
   const remote = detectRemote(root);
   const base = detectBase(root, remote, opts.base, { persist });
-  const labels = labelsOf(root, number);
-  const slug = slugify(opts.slug || `issue-${number}`);
-  const branch = opts.branch || `${opts.prefix || prefixFromLabels(labels)}/${number}-${slug}`;
   const layout = getWorktreeLayout({ root, override: opts.layout, persist });
   const worktreePath = opts.path ? path.resolve(opts.path) : resolveWorktreePath(root, number, opts.slug, layout);
   return { remote, base, branch, layout, worktreePath };
+}
+
+/** dry-run 과 실제 실행이 같은 판정을 내도록, git 에 넘기기 전에 브랜치 이름과 이슈 번호를 확인한다. */
+function checkBranchName(root, number, branch) {
+  const owner = inferIssue(branch);
+  if (owner && Number(owner) !== number) {
+    fail(`브랜치 ${branch} 는 이슈 #${owner} 의 브랜치다. 이슈 #${number} 의 워크트리로 쓰지 않는다.\n`
+      + `  --branch 를 <prefix>/${number}-<slug> 로 고친다.`);
+  }
+  if (git(['check-ref-format', '--branch', branch], { cwd: root }).code !== 0) {
+    fail(`올바른 브랜치 이름이 아니다: ${branch}\n  공백·..·.lock·- 로 시작하는 이름은 git 이 받지 않는다.`);
+  }
+}
+
+/**
+ * 선행 이슈가 끝나지 않았으면 워크트리를 만들지 않는다(fetch 의 start guard 와 같은 판정).
+ * fetch 가 남긴 issue.json 이 있으면 그 본문을, 없으면 트래커의 본문을 본다. 선행이 없으면 트래커를 부르지 않는다.
+ */
+function checkPredecessors(root, number, opts) {
+  if (opts.allowPendingPredecessors) return;
+  const local = issueJson(root, number);
+  const tracker = createTracker(root, { repo: opts.repo, settings: readIssueSettings({ persist: !opts.dryRun }) });
+  const fact = readyFact(typeof local.body === 'string' ? local : tracker.issueView(number), tracker);
+  if (!fact.readyChecked || fact.ready) return;
+  console.error('✗ 선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다.\n'
+    + '  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.');
+  process.exit(2);
 }
 
 /**
@@ -356,6 +386,7 @@ function repositoryRelative(root, target) {
 
 function cmdWorktree(number, root, opts) {
   const persist = !opts.dryRun;
+  checkPredecessors(root, number, opts);
   const { remote, base, branch, layout, worktreePath: wtPath } = planWorktree(number, root, opts);
 
   if (opts.path) {
@@ -414,11 +445,23 @@ function cmdWorktree(number, root, opts) {
     if (unignored) notIgnored(unignored);
   }
 
-  const reusesBranch = plan.creationMode === 'existing-worktree' || plan.creationMode === 'local-branch';
+  const origin = {
+    'existing-worktree': '기존 재사용',
+    'local-branch': '기존 재사용',
+    'remote-branch': `원격 브랜치 재사용, ${remote}/${branch} 추적`,
+    'new-branch': `신규, ${remote}/${base} 기준`,
+  }[plan.creationMode];
   console.log([
-    `  브랜치 : ${branch}${reusesBranch ? ' (기존 재사용)' : ` (신규, ${remote}/${base} 기준)`}`,
+    `  브랜치 : ${branch} (${origin})`,
     `  워크트리: ${wtPath}${plan.existingPath ? ` (이미 ${plan.existingPath} 에 연결됨)` : ''}`,
   ].join('\n'));
+
+  // 실제 실행은 새 브랜치를 만들기 전에 기준을 받아온다. dry-run 은 받아오지 않고 원격에 기준이 있는지만 묻는다.
+  if (opts.dryRun && plan.creationMode === 'new-branch') {
+    const probe = git(['ls-remote', '--exit-code', '--heads', remote, `refs/heads/${base}`], { cwd: root, timeout: 30_000 });
+    if (probe.code === 2) fail(`기준 브랜치 ${remote}/${base} 가 원격에 없다. 실제 실행도 받아오기에서 멈춘다.\n  이번만: --base <branch> / 기준 고정: base --set <branch>`);
+    if (probe.code !== 0) console.error(`! (dry-run) 원격 미확인: ${remote} 에 닿지 못했다. 실제 실행은 받아오기가 실패하면 만들지 않고 멈춘다.`);
+  }
 
   const pathTaken = () => {
     console.error(`✗ 경로가 이미 존재한다: ${wtPath} — --path 로 다른 경로를 지정하라.`);
@@ -1087,6 +1130,7 @@ function main() {
     else if (arg === '--set') opts.set = argv[++i];
     else if (arg === '--default') opts.setDefault = argv[++i];
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
+    else if (arg === '--allow-pending-predecessors') opts.allowPendingPredecessors = true;
     else if (arg === '--recover') opts.recover = true;
     else if (arg === '--dismiss') {
       const id = argv[++i];
@@ -1128,7 +1172,7 @@ function main() {
         if (auth.hint) console.error(`  ${auth.hint}`);
         process.exit(4);
       }
-      cmdFetch(number, root, tracker, auth);
+      cmdFetch(number, root, tracker, auth, opts);
       if (!opts.noStatus && !opts.dryRun) setTrackerStatus(tracker, number, 'plan', { quiet: true });
       break;
     }

@@ -1072,7 +1072,8 @@ export function resolveWorktreePath(root, number, slug, layout = getWorktreeLayo
   // 사용자가 기대한 위치와 다른 곳에 워크트리가 생기는 것이 더 나쁘다.
   if (!WORKTREE_LAYOUTS.includes(layout)) return null;
   if (layout === 'children') {
-    const name = slug ? `${number}-${slugify(slug)}` : String(number);
+    const slugText = slug ? slugify(slug) : '';
+    const name = slugText ? `${number}-${slugText}` : String(number);
     return path.join(root, WORKSPACE_DIR, 'worktrees', name);
   }
   return path.join(path.dirname(root), `${path.basename(root)}-issue-${number}`);

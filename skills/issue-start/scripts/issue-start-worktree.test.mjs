@@ -144,6 +144,89 @@ test('T11 원격 브랜치만 있으면 추적 브랜치를 만들어 체크아�
   const wt = keys(r.out).WORKTREE_PATH;
   assert.equal(f.gitIn(wt, 'rev-parse', 'HEAD'), remoteSha);
   assert.equal(f.gitIn(wt, 'rev-parse', '--abbrev-ref', `${BRANCH}@{upstream}`), `origin/${BRANCH}`);
+  assert.match(r.out, /브랜치 : fix\/7-demo \(원격 브랜치 재사용, origin\/fix\/7-demo 추적\)/);
+});
+
+test('#350 다른 이슈 번호가 든 --branch 는 그 이슈의 워크트리를 돌려주지 않고 dry-run 과 실제 실행 모두 거부한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 0);
+  const before = f.worktreeCount();
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '8', '--branch', BRANCH, '--no-status', ...extra);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.err, /이슈 #7 의 브랜치다/);
+    assert.doesNotMatch(r.out, /WORKTREE_PATH=/);
+  }
+  assert.equal(f.worktreeCount(), before);
+});
+
+for (const name of ['bad branch', 'a..b', 'a.lock', '-x']) {
+  test(`#350 git 이 받지 않는 브랜치 이름 "${name}" 은 dry-run 과 실제 실행이 같은 이유로 거부한다`, (t) => {
+    const f = fixture(t);
+    const runs = [['--dry-run'], []].map((extra) => f.run('worktree', '7', '--branch', name, '--no-status', ...extra));
+    for (const r of runs) {
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.err, /올바른 브랜치 이름이 아니다/);
+      assert.doesNotMatch(r.err, /unknown switch|usage:/);
+    }
+    assert.equal(f.worktreeCount(), 1);
+  });
+}
+
+test('#350 원격에 없는 기준 브랜치는 dry-run 도 실제 실행처럼 exit 1 이다', (t) => {
+  const f = fixture(t);
+  const dry = f.run('worktree', '7', '--base', 'nope', '--no-status', '--dry-run');
+  const real = f.run('worktree', '7', '--base', 'nope', '--no-status');
+  assert.equal(dry.code, 1, dry.out);
+  assert.match(dry.err, /기준 브랜치 origin\/nope 가 원격에 없다/);
+  assert.equal(real.code, 1, real.out);
+  assert.equal(f.worktreeCount(), 1);
+});
+
+test('#350 원격에 닿지 않으면 dry-run 은 새 브랜치 계획에 원격 미확인을 알린다', (t) => {
+  const f = fixture(t);
+  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  const dry = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(dry.code, 0, dry.err);
+  assert.match(dry.err, /원격 미확인/);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 1);
+});
+
+test('#350 영문·숫자가 없는 slug 는 issue-<n> 으로 대신해 브랜치와 children 경로가 - 로 끝나지 않는다', (t) => {
+  const f = fixture(t, { layout: 'children' });
+  const r = f.run('worktree', '7', '--slug', '한글', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /issue-7 로 대신한다/);
+  assert.equal(keys(r.out).BRANCH, 'fix/7-issue-7');
+  assert.equal(keys(r.out).WORKTREE_DISPLAY, '.issue/worktrees/7');
+});
+
+test('#350 선행 이슈가 끝나지 않았으면 worktree 직접 호출도 만들지 않고, 병행 착수 옵션이면 만든다', (t) => {
+  const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-fake-gh-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(path.join(bin, 'gh'), [
+    '#!/bin/sh',
+    'case "$1 $2" in',
+    '  "issue view") printf \'{"number":%s,"title":"t","state":"OPEN","body":"","labels":[],"url":"https://github.com/o/r/issues/%s"}\\n\' "$3" "$3"; exit 0;;',
+    'esac',
+    'exit 1',
+  ].join('\n'), { mode: 0o755 });
+  const f = fixture(t, { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+  writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({
+    number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
+  }));
+
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.err, /선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다/);
+    assert.match(r.err, /다음 행동: .*--allow-pending-predecessors/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+
+  const parallel = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors');
+  assert.equal(parallel.code, 0, parallel.err);
+  assert.equal(f.worktreeCount(), 2);
 });
 
 test('T12 .issue/<n>/ 를 복사하되 evidence·pure-tree 는 빼고 기존 파일은 덮어쓰지 않는다', (t) => {

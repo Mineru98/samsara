@@ -612,7 +612,7 @@ function seedBundle(f) {
   issue(129);
   writeFileSync(path.join(issues, '22.missing'), '');
 
-  assert.equal(f.start(['worktree', '12', '--slug', 'bundle', '--no-status']).code, 0);
+  assert.equal(f.start(['worktree', '12', '--slug', 'bundle', '--no-status', '--allow-pending-predecessors']).code, 0);
   const wt = f.g('worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9))
     .find((p) => p.endsWith('-12'));
   const evidence = path.join(wt, '.issue', '12', 'evidence');
