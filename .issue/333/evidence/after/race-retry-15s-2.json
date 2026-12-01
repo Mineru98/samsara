@@ -1,0 +1,12 @@
+{
+  "mode": "retry",
+  "lockModule": "file:///home/mineru/Documents/Github/samsara-issue-333/tools/shared/issue-lock.mjs",
+  "git": "git version 2.43.0",
+  "seconds": 15,
+  "writers": 6,
+  "readers": 6,
+  "addRemoveCycles": 2798,
+  "reads": 14117,
+  "failed": 0,
+  "failures": {}
+}

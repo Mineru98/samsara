@@ -1,0 +1,5 @@
+✔ 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: failed to read /r/.git/worktrees/w1/commondir: Success (114.339453ms)
+✔ 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: failed to read '/r/.git/worktrees/w1/locked': No such file or directory (123.255229ms)
+✖ 워크트리 목록은 다른 프로세스가 만들거나 지우는 중인 등록 항목에서 난 실패를 다시 읽는다(R-30): fatal: Invalid path '/r/.git/worktrees/w1': No such file or directory (8.677195ms)
+ℹ pass 2
+ℹ fail 1
