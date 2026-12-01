@@ -1,0 +1,23 @@
+TMPDIR 이 속한 저장소: <scratch>/d62/outer
+ℹ tests 895
+ℹ pass 874
+ℹ fail 10
+ℹ skipped 11
+✖ 설정이 없으면 check 0개는 ask 로 한 번 묻게 한다 (461.103726ms)
+✖ CI 있음으로 기록한 저장소에서 check 0개는 보류한다 (716.24549ms)
+✖ CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다 (834.91964ms)
+✖ ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다 (766.454659ms)
+✖ detect·capabilities·healthCheck 는 구조화된 결과를 돌려준다 (244.201015ms)
+✖ 실패 뒤 실제 상태를 조회하지 못하면 failed 가 아니라 interrupted 로 남는다 (1890.435998ms)
+✖ 저장소 판정이 실패하면 git 이 알린 이유를 오류에 남긴다(#218, 진단 가능성) (4.64985ms)
+✖ 각 명령의 --json 출력이 references/observe.md 의 구조와 같다 (2502.366158ms)
+✖ linked worktree and subdirectory share the identity, a bare repo has its own (188.414416ms)
+✖ 저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다 (7742.451684ms)
+✖ repository identity (406.492297ms)
+      1 scripts/verify-distribution.test.mjs
+      4 skills/issue-merge/scripts/issue-merge-ci.test.mjs
+      1 skills/issue-start/scripts/issue-observe.test.mjs
+      1 skills/issue-start/scripts/issue-start-base.test.mjs
+      1 skills/issue-start/scripts/worktree-provider.test.mjs
+      2 tools/shared/issue-lock.test.mjs
+exit=1 leaked=0

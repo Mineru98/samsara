@@ -42,7 +42,7 @@
  * 요구사항: git, curl, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import {
-  mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, cpSync,
+  mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, renameSync, readdirSync, copyFileSync,
   realpathSync, lstatSync, readlinkSync, symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -427,7 +427,14 @@ function cmdWorktree(number, root, opts) {
     process.exit(1);
   };
 
-  const reconcileOpts = { pendingMetadata: (target) => carryIssueDir(root, target, number, { dryRun: true }) };
+  const reconcileOpts = {
+    pendingMetadata: (target) => carryIssueDir(root, target, number, { dryRun: true }),
+    differingMetadata: (target) => {
+      const differing = [];
+      carryIssueDir(root, target, number, { dryRun: true, differing });
+      return differing;
+    },
+  };
   if (opts.dryRun) {
     reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: false, branch, wtPath, dismiss: opts.dismiss });
     if (plan.pathExists) pathTaken();
@@ -478,7 +485,9 @@ function chooseProvider(root) {
  * 승인된 부분 실행은 이번 요청과 브랜치·경로가 같을 때만 이어서 실행할 기록으로 돌려준다.
  * 이미 끝났거나 실행되지 않은 기록은 Journal 에서 닫는다. dismiss 에 든 보류 기록은 재조정하지 않고 cancelled 로 닫는다.
  */
-function reconcileWorktree(root, number, { approved, settle, pendingMetadata, branch, wtPath, dismiss = [] }) {
+function reconcileWorktree(root, number, {
+  approved, settle, pendingMetadata, differingMetadata, branch, wtPath, dismiss = [],
+}) {
   const found = pendingOperations(root, { operationType: 'worktree-create', issueId: number });
   const { unreadable } = found;
   const unknownIds = dismiss.filter((id) => !found.pending.some((record) => record.operationId === id));
@@ -515,6 +524,16 @@ function reconcileWorktree(root, number, { approved, settle, pendingMetadata, br
     }
     console.log(`RECOVERY=${record.operationId} ${result.classification} retryable=${result.retryable} action=${result.action}`);
     for (const reason of result.reasons) console.error(`  · ${reason}`);
+    if (result.action === 'copy-issue-metadata') {
+      for (const { file, change } of differingMetadata(record.worktreePath)) {
+        console.error({
+          remove: `  · --recover 가 지울 임시 파일: ${file}`,
+          replace: `  · --recover 가 원본으로 바꿀 자리(원본과 다르다): ${file}`,
+          block: `  · 파일과 폴더가 엇갈려 --recover 로 바꿀 수 없다. 직접 치운다: ${file}`,
+          unreadable: `  · 읽을 수 없어 --recover 가 보류할 폴더. 권한을 고친다: ${file}`,
+        }[change]);
+      }
+    }
     if (result.hold || (result.requiresApproval && !approved)) {
       held.push(result);
       settleQuietly(record, result);
@@ -586,7 +605,21 @@ function createWorktree(root, number, opts, {
   // .issue/<번호>/ 는 gitignore 대상이라 워크트리로 따라오지 않는다.
   // 복사하지 않으면 워크트리 안에서 plan.md 도 이슈 본문도 읽을 수 없다. 재사용할 때는 빠진 파일만 채운다.
   // 복사까지 끝나야 생성이 끝난 것이다. 그 전에 끊기면 기록이 running 으로 남아 재조정이 남은 복사를 찾는다.
-  const copied = carryIssueDir(root, finalPath, number);
+  let copied;
+  try {
+    copied = carryIssueDir(root, finalPath, number, { replace: resumed.length > 0 });
+  } catch (error) {
+    if (error.code !== 'METADATA_COPY_FAILED') throw error;
+    const failure = { errorCode: error.code, errorSummary: error.message };
+    if (operation) journalSafely(() => transition(operation, 'recovery-required', failure), operation);
+    for (const { record: old } of resumed) {
+      if (['running', 'interrupted'].includes(old.status)) journalSafely(() => transition(old, 'recovery-required', failure), old);
+    }
+    console.error(`✗ ${error.message}`);
+    console.error('  워크트리는 그대로 두었다. 위 경로의 원인을 고치거나 치운 뒤 --recover 를 붙여 다시 실행한다.');
+    console.log('RECOVERY_HOLD=1');
+    process.exit(7);
+  }
   if (operation) journalSafely(() => finishWorktreeOperation(root, operation, result), operation);
   for (const { record: old, result: recovery } of resumed) {
     journalSafely(() => transition(old, 'completed', {
@@ -634,18 +667,24 @@ function finishWorktreeOperation(root, operation, result) {
 
 /**
  * 원본 체크아웃의 `.issue/<번호>/` 를 워크트리로 옮겨 담고 옮긴 파일 수를 돌려준다.
- * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 파일은 덮어쓰지 않는다.
+ * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 것은 건드리지 않는다.
+ * replace(승인된 복구)면 원본과 같지 않은 자리(내용이 다른 파일, 다른 종류, 다른 링크)도 원본으로 바꾸고,
+ * 이전 실행이 남긴 임시 파일을 지운다. dryRun 은 그만큼을 남은 일로 세고, differing 배열을 주면
+ * { file: 워크트리 기준 경로, change: 'replace' | 'remove' | 'block' | 'unreadable' } 로 담는다. block 은 파일과 폴더가 엇갈려
+ * 바꾸지 못하는 자리, unreadable 은 읽지 못한 폴더다.
+ * 파일과 링크는 같은 폴더의 임시 이름(.<이름>.samsara-copy)에 만든 뒤 rename 한다. 끊겨도 대상 이름에 잘린 것이 남지 않는다.
+ * 원본이나 워크트리 쪽 어디서든 읽기·쓰기에 실패하면 METADATA_COPY_FAILED 오류로 원인 경로와 함께 던진다.
+ * dryRun 은 던지지 않고, 읽을 수 없는 폴더를 남은 일 하나로 센다. 실제 복사가 그 경로와 함께 보류한다.
  *
  * evidence/ 는 제외한다. 증거는 워크트리 브랜치에서 새로 만들어 커밋해야 하고,
  * 원본에 남아 있던 이전 회차 증거를 끌고 오면 before/after 가 뒤섞인다.
  */
-function carryIssueDir(root, wtPath, number, { dryRun = false } = {}) {
+function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, differing = null } = {}) {
   const src = issueDir(root, number);
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
   if (!existsSync(src) || isWithin(src, wtPath) || isWithin(wtPath, src)) return 0;
 
-  // 심볼릭 링크는 양쪽 모두 따라 들어가지 않는다. 원본의 링크는 링크 그대로 옮기고, 워크트리 쪽에 같은 이름이
-  // 무엇이든(깨진 링크 포함) 있으면 건드리지 않는다. 이름이 같은데 한쪽만 폴더여도 건너뛴다.
+  // 심볼릭 링크는 양쪽 모두 따라 들어가지 않는다. 원본의 링크는 링크 그대로 옮긴다.
   const present = (p) => {
     try {
       return lstatSync(p);
@@ -653,27 +692,103 @@ function carryIssueDir(root, wtPath, number, { dryRun = false } = {}) {
       return null;
     }
   };
-  const realDirOrAbsent = (p) => !present(p) || present(p).isDirectory();
-  if (![path.join(wtPath, WORKSPACE_DIR), dest].every(realDirOrAbsent)) return 0;
-  if (!dryRun) mkdirSync(dest, { recursive: true });
+  const reconciling = dryRun || replace;
+  const note = (target, change) => differing?.push({ file: isWithin(target, wtPath) ? path.relative(wtPath, target) : target, change });
+  const attempt = (fn, reasonPaths) => {
+    try {
+      return fn();
+    } catch (error) {
+      throw Object.assign(
+        new Error(`이슈 메타데이터를 옮기지 못했다(${error.code ?? error.message}): ${reasonPaths.join(' → ')}`),
+        { code: 'METADATA_COPY_FAILED' },
+      );
+    }
+  };
+  const TEMP = /^\..+\.samsara-copy$/;
+  const place = (source, target, write) => attempt(() => {
+    const temp = path.join(path.dirname(target), `.${path.basename(target)}.samsara-copy`);
+    try {
+      rmSync(temp, { force: true });
+      write(temp);
+      renameSync(temp, target);
+    } catch (error) {
+      rmSync(temp, { force: true });
+      throw error;
+    }
+  }, [source, target]);
+  // 원본과 같은 자리인가. 양쪽이 일반 파일일 때만 내용을 읽는다(FIFO 를 읽으면 멈춘다).
+  const matches = (entry, source, target, existing) => {
+    try {
+      if (entry.isSymbolicLink()) return existing.isSymbolicLink() && readlinkSync(source) === readlinkSync(target);
+      return entry.isFile() && existing.isFile() && lstatSync(source).size === existing.size
+        && readFileSync(source).equals(readFileSync(target));
+    } catch {
+      return false;
+    }
+  };
+  const list = (dir, names) => {
+    try {
+      return readdirSync(dir, names ? undefined : { withFileTypes: true });
+    } catch (error) {
+      if (!dryRun) attempt(() => { throw error; }, [dir]);
+      note(dir, 'unreadable');
+      return null;
+    }
+  };
 
-  const fill = (from, to, skip = []) => readdirSync(from, { withFileTypes: true })
-    .filter((entry) => !skip.includes(entry.name))
-    .reduce((count, entry) => {
-      const source = path.join(from, entry.name);
-      const target = path.join(to, entry.name);
-      const existing = present(target);
-      if (entry.isDirectory()) {
-        if (existing && !existing.isDirectory()) return count;
-        if (!existing && !dryRun) mkdirSync(target);
-        return count + fill(source, target);
-      }
-      if (existing) return count;
-      if (dryRun) return count + 1;
-      if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
-      else cpSync(source, target);
-      return count + 1;
-    }, 0);
+  // 워크트리 쪽 .issue 나 .issue/<n> 자리에 폴더가 아닌 것이 있으면 평소에는 건드리지 않는다.
+  // 복구·재조정에서는 메타데이터를 옮기지 못한 것이므로 완료로 보지 않고 그 경로와 함께 보류한다.
+  const notDir = [path.join(wtPath, WORKSPACE_DIR), dest].find((p) => present(p) && !present(p).isDirectory());
+  if (notDir) {
+    if (!reconciling) return 0;
+    note(notDir, 'block');
+    if (dryRun) return 1;
+    attempt(() => { throw new Error('폴더 자리에 다른 것이 있다'); }, [notDir]);
+  }
+  if (!dryRun) attempt(() => mkdirSync(dest, { recursive: true }), [dest]);
+  const fill = (from, to, skip = []) => {
+    const entries = list(from);
+    const targetNames = reconciling && present(to)?.isDirectory() ? list(to, true) : [];
+    if (!entries || !targetNames) return 1;
+    const sourceNames = new Set(entries.map((entry) => entry.name));
+    const leftovers = targetNames.filter((name) => TEMP.test(name) && !sourceNames.has(name)).map((name) => path.join(to, name));
+    for (const leftover of leftovers) {
+      note(leftover, 'remove');
+      if (!dryRun) attempt(() => rmSync(leftover, { force: true }), [leftover]);
+    }
+    return entries
+      .filter((entry) => !skip.includes(entry.name))
+      .reduce((count, entry) => {
+        const source = path.join(from, entry.name);
+        const target = path.join(to, entry.name);
+        const existing = present(target);
+        if (entry.isDirectory()) {
+          if (!existing || existing.isDirectory()) {
+            if (!existing && !dryRun) attempt(() => mkdirSync(target), [target]);
+            return count + fill(source, target);
+          }
+          if (!reconciling) return count;
+          note(target, 'block');
+          if (dryRun) return count + 1;
+          return attempt(() => { throw new Error('폴더 자리에 다른 것이 있다'); }, [target]);
+        }
+        if (existing) {
+          if (!reconciling || matches(entry, source, target, existing)) return count;
+          note(target, existing.isDirectory() ? 'block' : 'replace');
+        }
+        if (dryRun) return count + 1;
+        if (existing?.isDirectory()) attempt(() => { throw new Error('파일 자리에 폴더가 있다'); }, [target]);
+        if (entry.isSymbolicLink()) {
+          const link = attempt(() => readlinkSync(source), [source]);
+          place(source, target, (temp) => symlinkSync(link, temp));
+        } else if (entry.isFile()) {
+          place(source, target, (temp) => copyFileSync(source, temp));
+        } else {
+          attempt(() => { throw new Error('일반 파일이 아니다'); }, [source]);
+        }
+        return count + 1;
+      }, dryRun ? leftovers.length : 0);
+  };
   return fill(src, dest, ['evidence', 'pure-tree']);
 }
 

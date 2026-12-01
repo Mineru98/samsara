@@ -66,14 +66,15 @@ export function pendingOperations(cwd, { operationType, issueId }) {
 
 /**
  * 12.8 Worktree Creation. 브랜치, 워크트리 등록, 경로, HEAD, 사용자 변경, 이슈 메타데이터를 본다.
- * pendingMetadata(worktreePath) 는 워크트리로 아직 옮기지 않은 이슈 메타데이터 파일 수다.
+ * pendingMetadata(worktreePath) 는 워크트리로 아직 옮기지 않았거나 원본과 크기·내용이 다른 이슈 메타데이터 파일 수다.
  * git 조회가 하나라도 실패하면 모르는 것으로 보고 던진다.
  */
 export function observeWorktreeCreate(root, record, { pendingMetadata = () => 0 } = {}) {
   const ref = git(['rev-parse', '--verify', '--quiet', `refs/heads/${record.branch}^{commit}`], { cwd: root });
   const listed = readWorktreeList(root, ['-z']);
   if (ref.code > 1 || listed.code !== 0) {
-    throw new Error(`실제 상태를 조회하지 못했다: ${redact(ref.err || listed.err || (ref.code > 1 ? ref.out : listed.out))}`);
+    const failed = ref.code > 1 ? ref : listed;
+    throw new Error(`실제 상태를 조회하지 못했다: ${redact(failed.err || failed.out || `git 이 exit ${failed.code} 로 끝났다`)}`);
   }
 
   const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
@@ -105,8 +106,10 @@ export function observeWorktreeCreate(root, record, { pendingMetadata = () => 0 
 export function worktreeDirty(worktree, { required = false } = {}) {
   const status = git(['--no-optional-locks', 'status', '--porcelain=v2', '-z'], { cwd: worktree });
   if (status.code !== 0) {
-    if (required) throw new Error(`워크트리 상태를 조회하지 못했다: ${redact(status.err || status.out)}`);
-    return null;
+    if (!required) return null;
+    const reason = status.err || status.out
+      || (fs.existsSync(worktree) ? `git status 가 exit ${status.code} 로 끝났다` : `워크트리로 등록된 경로 ${worktree} 가 없다`);
+    throw new Error(`워크트리 상태를 조회하지 못했다: ${redact(reason)}`);
   }
   return status.out.split('\0').some((item) => item !== '' && !/^\? \.issue(\/|$)/.test(item));
 }
@@ -130,7 +133,7 @@ export function classifyWorktreeCreate(record, o) {
     }
     if (o.dirty) return verdict('externally-modified', 'inspect', '워크트리에 커밋하지 않은 변경이 있다', o);
     if (o.pendingMetadata > 0) {
-      return verdict('partially-executed', 'copy-issue-metadata', `워크트리는 있고 이슈 메타데이터 ${o.pendingMetadata}개가 아직 옮겨지지 않았다`, o);
+      return verdict('partially-executed', 'copy-issue-metadata', `워크트리는 있고 이슈 메타데이터 ${o.pendingMetadata}개가 아직 옮겨지지 않았거나 원본과 다르다`, o);
     }
     return verdict('already-completed', 'none', '브랜치, 워크트리, HEAD, 이슈 메타데이터가 모두 기록과 맞다', o);
   }

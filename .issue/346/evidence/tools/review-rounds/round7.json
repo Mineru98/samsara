@@ -1,0 +1,29 @@
+{
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {"path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — build-phase-capability-bundle.mjs --check 통과"},
+      {"path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — build-phase-capability-bundle.mjs --check 통과"},
+      {"path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json", "reason": "생성 파일(빌드 산출물) — build-phase-capability-bundle.mjs --check 통과"}
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 545,
+      "end_line": 550,
+      "category": "bug",
+      "severity": "medium",
+      "content": "개수 규칙(결과 마커 수 > HEAD + MERGE_HEAD - merge-base)이 한쪽에서 지운 마커 모양 줄을 다른 쪽이 고쳐 충돌한 경우를 막는다. base 에 예시(<<<<<<< / ======= / >>>>>>>)가 있고 작업 브랜치가 그 예시를 지우고 main 이 예시 안의 한 줄을 고치면 guide.md 가 충돌하고, 고친 쪽 예시를 남기는 정당한 해소에서 HEAD 0 + MERGE_HEAD 3 - base 3 = 0 < 3 이라 remaining:[{guide.md, markers:[3,5,7]}] 로 거부된다(재현: docWorld(`top\\n${EXAMPLE}bottom\\n`, `top\\nbottom\\n`, main 은 EXAMPLE 의 ours→ours2), --continue code 1). 위치 규칙으로는 그 줄들이 MERGE_HEAD 에 있어 통과하는데 개수 규칙이 뒤집는다. 예시를 지우는 것 외에는 --continue 로 빠져나갈 길이 없다. 이 저장소 자체도 agents/yamato-merge-resolver.md·.toml 에 줄머리 마커 예시를 두고 있어 현실적이다. 마크다운·RST 의 7자 제목 밑줄(=======)을 한쪽이 지우고 다른 쪽이 제목을 고친 충돌도 같은 경로로 막힌다. 개수 상한을 HEAD+MERGE_HEAD-base 대신 max(HEAD, MERGE_HEAD) 이상으로 보거나(한쪽 삭제를 상한에서 빼지 않음), 개수 규칙은 위치 규칙이 diff 실패/정렬 모호일 때만 쓰는 식으로 좁힐 필요가 있다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 556,
+      "end_line": 572,
+      "category": "bug",
+      "severity": "low",
+      "content": "stagedConflicts 가 MERGE_MSG 의 '# Conflicts:' / '#\\t' 를 리터럴 '#' 로 찾는다. core.commentChar 를 다른 문자(';' 등)나 auto 로 둔 사용자는 git 이 '; Conflicts:' 로 기록하므로 목록이 비고, git add 한 충돌 파일의 남은 마커가 다시 검사되지 않아 커밋될 수 있다(false negative). git config core.commentChar 를 읽어 접두를 맞추면 된다. 드문 설정이라 low."
+    }
+  ]
+}

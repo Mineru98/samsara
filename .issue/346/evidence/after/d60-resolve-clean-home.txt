@@ -1,0 +1,4 @@
+exit=1
+--stdout:
+--stderr:
+ERROR: git 사용자 정보(user.name·user.email)가 없어 merge 커밋을 만들 수 없습니다. git config user.name·user.email 을 설정한 뒤 다시 실행하세요: Committer identity unknown

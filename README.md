@@ -122,6 +122,14 @@ grok plugin install Mineru98/samsara --trust
 
 </details>
 
+### 설치본에 함께 들어가는 개발 산출물
+
+플러그인은 저장소 루트 전체를 설치합니다. Claude Code 마켓플레이스는 `"source": "./"`, Codex 마켓플레이스는 `"path": "."` 로 루트를 가리킵니다. 그래서 개발용 증거 폴더 `.issue/` 와 README 그림 `assets/` 도 설치본에 들어갑니다. 스킬은 이 두 폴더를 읽지 않으므로 동작에는 영향이 없습니다.
+
+Claude Code 공식 문서([Plugin marketplaces](https://code.claude.com/docs/en/plugins/marketplace-reference.md), [Plugin loading](https://code.claude.com/docs/en/plugins/loading.md))에는 루트 플러그인에서 일부 폴더를 빼는 방법이 없습니다. 무시 파일, `plugin.json`·`marketplace.json` 의 제외 필드, `.gitignore`·`export-ignore` 반영이 모두 문서에 없습니다. 문서에 있는 방법은 플러그인 경로를 하위 폴더로 지정하는 것(상대 경로 또는 `git-subdir`)뿐이고, 이 저장소는 루트가 곧 플러그인이라 그렇게 하려면 저장소 구조를 바꿔야 합니다. Codex·Grok 의 제외 지원은 확인하지 못했습니다.
+
+0.4.0 QA(대상 `3887eae`)에서 GitHub 원본으로 설치한 Claude Code 설치본은 30MB 였습니다. 그중 `assets/` 가 15MB, `.issue/` 가 11MB(파일 968개)입니다. `.issue/` 의 증거 파일 일부에는 작성자 홈 경로 같은 로컬 경로가 들어 있고, 토큰·키 형태의 문자열은 없었습니다.
+
 ### 세션 시작 CLI 점검
 
 플러그인은 세션을 시작할 때 `hooks/check-cli.sh` 를 한 번 실행해 아래 CLI 의 설치 여부와 버전을 점검합니다. 결과(이름, 경로, 버전, 점검 시각, 상태)는 `~/.issue/settings.json` 의 `cli` 키에 기록되고, 다른 설정 키는 그대로 남습니다.

@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { affectedPaths } from './issue-start.mjs';
 import { journalDir, listOperations } from './issue-journal.mjs';
 
+// TMPDIR 이 다른 git 저장소 안에 있어도 테스트가 만든 임시 폴더에서 그 저장소를 찾지 않게 한다.
+process.env.GIT_CEILING_DIRECTORIES = tmpdir();
+
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const STALE = 'dev/0.4.0-alpha';
 

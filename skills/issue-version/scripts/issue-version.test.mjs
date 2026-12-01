@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -26,6 +26,13 @@ import {
 } from './issue-version.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-version.mjs', import.meta.url));
+const scratch = mkdtempSync(path.join(tmpdir(), 'issue-version-test-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+// 기계의 전역·시스템 git 설정(서명, hook)과 상속된 git 환경 변수가 결과를 바꾸지 않게 한다.
+for (const key of Object.keys(process.env)) {
+  if (/^GIT_(CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)|DIR|WORK_TREE)$/.test(key)) delete process.env[key];
+}
+Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
 
 function run(cwd, args, env) {
   return spawnSync(process.execPath, [SCRIPT, ...args], {
@@ -42,7 +49,7 @@ function field(stdout, key) {
 
 // gh 를 흉내 내는 임시 실행 파일. auth 는 통과하고 지정한 하위 명령만 실패시킨다.
 function fakeGh(failCommand) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'fake-gh-'));
+  const dir = mkdtempSync(path.join(scratch, 'fake-gh-'));
   writeFileSync(path.join(dir, 'gh'), [
     '#!/bin/sh',
     `if [ "$1" = "${failCommand.split(' ')[0]}" ] && [ "$2" = "${failCommand.split(' ')[1]}" ]; then`,
@@ -70,7 +77,7 @@ function seedLock(version) {
 }
 
 function seedRepo({ withTags, withOrigin }) {
-  const root = mkdtempSync(path.join(tmpdir(), 'issue-version-'));
+  const root = mkdtempSync(path.join(scratch, 'issue-version-'));
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'test@example.com');
@@ -104,7 +111,7 @@ function seedRepo({ withTags, withOrigin }) {
     git('commit', '-q', '-m', 'fix(graph): 캐시 갱신 실패 수정');
   }
   if (withOrigin) {
-    const origin = mkdtempSync(path.join(tmpdir(), 'issue-version-origin-'));
+    const origin = mkdtempSync(path.join(scratch, 'issue-version-origin-'));
     spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin], { encoding: 'utf8' });
     git('remote', 'add', 'origin', origin);
     git('push', '-q', 'origin', 'main');

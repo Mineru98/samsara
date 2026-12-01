@@ -1,0 +1,136 @@
+## D29 다른 이슈의 브랜치를 --branch 로 준다
+$ issue-start worktree 12 --slug fix-x --no-status
+  브랜치 : fix/12-fix-x (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-12
+
+✓ 워크트리 준비 완료
+exit=0
+$ issue-start worktree 13 --branch fix/12-fix-x --no-status
+  브랜치 : fix/12-fix-x (기존 재사용)
+  워크트리: <S>/proj-issue-13 (이미 <S>/proj-issue-12 에 연결됨)
+
+✓ 이미 워크트리가 있다: <S>/proj-issue-12
+exit=0
+
+## D30 dry-run 과 실제 실행의 판정
+$ issue-start worktree 32 --branch bad branch --no-status --dry-run
+  브랜치 : bad branch (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-32
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 32 --branch bad branch --no-status
+  브랜치 : bad branch (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-32
+ERROR: git worktree add -b bad branch <S>/proj-issue-32 origin/main 실패: Preparing worktree (new branch 'bad branch')
+fatal: 'bad branch' is not a valid branch name
+exit=1
+$ issue-start worktree 32 --branch a..b --no-status --dry-run
+  브랜치 : a..b (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-32
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 32 --branch a..b --no-status
+  브랜치 : a..b (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-32
+ERROR: git worktree add -b a..b <S>/proj-issue-32 origin/main 실패: Preparing worktree (new branch 'a..b')
+fatal: 'a..b' is not a valid branch name
+exit=1
+$ issue-start worktree 32 --branch a.lock --no-status --dry-run
+  브랜치 : a.lock (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-32
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 32 --branch a.lock --no-status
+  브랜치 : a.lock (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-32
+ERROR: git worktree add -b a.lock <S>/proj-issue-32 origin/main 실패: Preparing worktree (new branch 'a.lock')
+fatal: 'a.lock' is not a valid branch name
+exit=1
+$ issue-start worktree 32 --branch -x --no-status --dry-run
+  브랜치 : -x (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-32
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 32 --branch -x --no-status
+  브랜치 : -x (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-32
+ERROR: git worktree add -b -x <S>/proj-issue-32 origin/main 실패: Preparing worktree (new branch '-x')
+error: unknown switch `x'
+exit=1
+$ issue-start worktree 36 --base nope --no-status --dry-run
+  브랜치 : fix/36-issue-36 (신규, origin/nope 기준)
+  워크트리: <S>/proj-issue-36
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 36 --base nope --no-status
+  브랜치 : fix/36-issue-36 (신규, origin/nope 기준)
+  워크트리: <S>/proj-issue-36
+ERROR: git fetch origin nope --prune 실패: fatal: couldn't find remote ref nope
+exit=1
+$ issue-start worktree 37 --no-status --dry-run
+  브랜치 : fix/37-issue-37 (신규, origin/nope 기준)
+  워크트리: <S>/proj-issue-37
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 37 --no-status
+  브랜치 : fix/37-issue-37 (신규, origin/nope 기준)
+  워크트리: <S>/proj-issue-37
+ERROR: git fetch origin nope --prune 실패: fatal: couldn't find remote ref nope
+exit=1
+$ issue-start worktree 38 --slug offline --no-status --dry-run
+  브랜치 : fix/38-offline (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-38
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 38 --slug offline --no-status
+  브랜치 : fix/38-offline (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-38
+ERROR: git fetch origin main --prune 실패: fatal: '<S>/nonexistent.git' does not appear to be a git repository
+fatal: Could not read from remote repository.
+exit=1
+
+## D31 영문 없는 slug
+$ issue-start worktree 43 --slug 한글 --no-status --dry-run
+  브랜치 : fix/43- (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-43
+
+(dry-run) 아무것도 생성하지 않았다.
+exit=0
+$ issue-start worktree 43 --slug 한글 --no-status --dry-run --layout children
+(dry-run) 실제 실행에서 .gitignore 에 .issue 블록을 추가한다.
+  브랜치 : fix/43- (신규, origin/main 기준)
+  워크트리: <S>/proj/.issue/worktrees/43-
+
+exit=0
+
+## D32 원격 브랜치 재사용 표시
+$ issue-start worktree 907 --slug rb --no-status
+  브랜치 : fix/907-rb (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-907
+
+✓ 워크트리 준비 완료
+exit=0
+
+## D33·D34 선행 미완료(#6 → #5 열림)
+$ issue-start fetch 6 --no-status
+! 선행 이슈 #5 이 아직 끝나지 않았습니다.
+✗ start 온톨로지 guard 실패: start schema validation failed: /observed/ready must be equal to constant
+exit=2
+$ issue-start worktree 6 --slug dep --no-status
+  브랜치 : fix/6-dep (신규, origin/main 기준)
+  워크트리: <S>/proj-issue-6
+
+✓ 워크트리 준비 완료
+exit=0
+
+## D34 issue-end ontology-guard (증거 없는 워크트리)
+$ issue-end ontology-guard
+✗ end 온톨로지 guard 실패: end schema validation failed: /observed/evidenceComplete must be equal to constant
+exit=2

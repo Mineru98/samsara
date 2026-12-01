@@ -107,9 +107,11 @@ function cmdInventory(args) {
   const ghAuth = gitHost.auth().ok;
   const noCi = readNoCi(root);
 
-  const seen = listWorktrees(root)
-    // base 워크트리(주 체크아웃)와 이 스크립트가 만든 보조 트리는 통합 대상이 아니다.
-    .filter((w) => w.branch !== base && !w.path.includes(`${WORKSPACE_DIR}/merge/`))
+  const worktrees = listWorktrees(root);
+  const helperDirs = worktrees.map((w) => path.join(w.path, WORKSPACE_DIR, 'merge'));
+  const seen = worktrees
+    // base 워크트리(주 체크아웃)와 이 스크립트가 어느 체크아웃의 .issue/merge 아래 만든 보조 트리는 통합 대상이 아니다.
+    .filter((w) => w.branch !== base && !helperDirs.some((dir) => isWithin(dir, w.path)))
     .map((w) => {
       const item = { path: w.path, branch: w.branch, detached: w.detached, ahead: null, changedFiles: [] };
 
@@ -257,11 +259,13 @@ function cmdBaseTree(args) {
 
 /* --------------------------------------------------------------- plan-dir */
 
-function cmdPlanDir(numbers) {
+function cmdPlanDir(raws) {
   const root = repoRoot();
-  if (!numbers.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
-  setTerminalTitle(`merge ${numbers.map((number) => `#${Number(number)}`).join(' ')}`);
-  const name = numbers.map(Number).sort((a, b) => a - b).join('-');
+  if (!raws.length) fail('이슈 번호가 하나 이상 필요합니다 (예: plan-dir 16 21 53 64)');
+  const numbers = raws.map(parseIssueNumber);
+  if (numbers.includes(null)) fail(`plan-dir <번호> [<번호>...] 가 필요합니다. 받은 값: ${raws.join(' ')}`);
+  setTerminalTitle(`merge ${numbers.map((number) => `#${number}`).join(' ')}`);
+  const name = [...numbers].sort((a, b) => a - b).join('-');
   const dir = path.join(root, WORKSPACE_DIR, 'merge', name);
   mkdirSync(dir, { recursive: true });
   console.log(JSON.stringify({
@@ -269,7 +273,7 @@ function cmdPlanDir(numbers) {
     rel: path.relative(root, dir).split(path.sep).join('/'),
     planFile: path.join(dir, 'plan.md'),
     reviewFile: path.join(dir, 'review.md'),
-    issues: numbers.map(Number),
+    issues: numbers,
     note: '.issue/merge/** 는 무시되는 경로입니다. 계획 문서는 커밋되지 않습니다.',
   }, null, 2));
 }
@@ -827,6 +831,7 @@ const AUTO_CLOSED_HINT = '통합 검증 전에 이슈가 닫혔습니다. verify
 
 function cmdMerge(args) {
   if (!args.pr) fail('--pr <번호> 가 필요합니다.');
+  const prNumber = args.pr.match(/^#?([1-9]\d{0,9})$/)?.[1] ?? fail(`PR 번호가 아닙니다: ${args.pr}`);
   // 검사·승인한 head 로만 merge 한다. 그 사이 push 된 커밋이 승인 없이 들어가지 않게 한다.
   if (!args.head || typeof args.head !== 'string') fail('--head <검사한 head sha> 가 필요합니다.');
   const root = repoRoot();
@@ -836,7 +841,7 @@ function cmdMerge(args) {
   }
 
   // 증거 URL 이 브랜치에 의존할 수 있으므로 --delete-branch 를 붙이지 않는다.
-  const pr = prDetails(root, args.pr);
+  const pr = prDetails(root, prNumber);
   const issue = inferIssue(pr.headRefName);
   if (!issue) fail('PR head branch에서 연결 이슈 번호를 추론할 수 없어 merge하지 않습니다.');
   const observed = {
@@ -853,7 +858,7 @@ function cmdMerge(args) {
 
   const heads = { expectedHead: args.head, currentHead: pr.headRefOid ?? null };
   if (pr.headRefOid && pr.headRefOid !== args.head) {
-    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
+    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 검사한 head 와 다릅니다.', {
       ...heads, holdCode: 'STALE_HEAD', ...headHistory(root, pr.headRefName, args.head, pr.headRefOid, pr.baseRefOid),
     });
   }
@@ -863,7 +868,7 @@ function cmdMerge(args) {
     fail('PR 제목, 본문 또는 커밋 메시지에 attribution 줄이 있습니다. 해당 줄을 정리한 뒤 merge를 다시 검증하세요.');
   }
 
-  const number = Number(args.pr);
+  const number = Number(prNumber);
   let governance;
 
   const approval = findApproval(root, 'pr-merge', (t) => {
@@ -906,7 +911,7 @@ function cmdMerge(args) {
     plan.verifiedBase = current.baseRefOid;
     return null;
   }, (op) => {
-    const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(args.pr, method, { matchHead: args.head });
+    const r = plan.reconcile ? { ok: true, out: '', err: '' } : gitHost.prMerge(prNumber, method, { matchHead: args.head });
     const seen = observeMerge(root, number, r.ok && !plan.reconcile ? 2 : 0);
     // gh 는 터미널이 아니면 queue 안내를 찍지 않고, queue 저장소에서는 실패 전에도 queue 경고를 찍는다.
     // 그래서 gh 가 성공했을 때만 보고, PR 을 직접 조회한 값이 있으면 그것을 따른다.
@@ -928,7 +933,7 @@ function cmdMerge(args) {
   });
 
   if (outcome.headChanged) {
-    reportMergeFailure(args.pr, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
+    reportMergeFailure(prNumber, method, 'Head branch was modified: PR head 가 승인한 head 와 다릅니다.', {
       ...heads, currentHead: outcome.headChanged, holdCode: 'STALE_HEAD',
       ...headHistory(root, pr.headRefName, args.head, outcome.headChanged, pr.baseRefOid),
     });
@@ -944,7 +949,7 @@ function cmdMerge(args) {
     return;
   }
   if (queued) hold('MERGE_QUEUED', { merged: false, ...common, mergeObserved: false, prState: seen.pr?.state ?? null, governance });
-  if (!r.ok && ['open', 'closed'].includes(seen.kind)) reportMergeFailure(args.pr, method, r.err || r.out, heads);
+  if (!r.ok && ['open', 'closed'].includes(seen.kind)) reportMergeFailure(prNumber, method, r.err || r.out, heads);
   console.log(JSON.stringify({
     merged: false, ...common, mergeObserved: false, recoveryRequired: true, cause: 'not-observed',
     prState: seen.pr?.state ?? null, mergeCommit: seen.pr?.mergeCommit?.oid ?? null, reason: redact(r.err || r.out || null),
@@ -1053,8 +1058,10 @@ function cmdClose(args) {
 /* -------------------------------------------------------------- unblocked */
 
 function cmdUnblocked(args) {
-  const number = args.issue ?? args._[0];
-  if (!number) fail('--issue <번호> 가 필요합니다.');
+  const raw = args.issue ?? args._[0];
+  if (!raw) fail('--issue <번호> 가 필요합니다.');
+  const number = parseIssueNumber(raw);
+  if (!number) fail(`이슈 번호가 아닙니다: ${raw}`);
   const result = unblockedSuccessors(createTracker(repoRoot()), number);
   console.log(JSON.stringify(result, null, 2));
   if (!result.ok) process.exit(2);
@@ -1445,6 +1452,11 @@ if (ALLOWED_OPTIONS[sub]) {
   const unknown = Object.keys(args).filter((k) => k !== '_' && k !== 'dryRun' && !ALLOWED_OPTIONS[sub].includes(k));
   if (unknown.length) {
     console.error(`✗ ${sub} 가 받지 않는 옵션입니다: ${unknown.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
+    process.exit(1);
+  }
+  const empty = Object.keys(args).filter((k) => args[k] === undefined);
+  if (empty.length) {
+    console.error(`✗ ${sub} 옵션에 값이 없습니다: ${empty.map((k) => `--${k}`).join(', ')}\n\n${USAGE}`);
     process.exit(1);
   }
 }

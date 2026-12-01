@@ -1,0 +1,5 @@
+ℹ tests 4
+ℹ pass 0
+ℹ fail 4
+forced commit failure
+exit=1 leaked=0

@@ -1,0 +1,9 @@
+ℹ tests 921
+ℹ pass 910
+ℹ fail 0
+ℹ skipped 11
+EXIT=0
+$ sh scripts/check-shared.sh
+shared modules: 17 sources, 64 copies match
+$ node scripts/build-phase-capability-bundle.mjs --check
+capability bundle: 3 copies match

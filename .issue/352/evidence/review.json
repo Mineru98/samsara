@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 352,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b65690327d299076c4006cef15e547bb419e6073",
+  "reviewedSha": "67d18eb810f3b07de2051cf4ae168e92756917e6",
+  "coverage": {
+    "total_files": 21,
+    "reviewed_files": 21,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-history.mjs",
+      "start_line": 285,
+      "end_line": 307,
+      "category": "bug",
+      "severity": "medium",
+      "content": "완료 기준 (4)는 remoteShaBefore 가 모든 결과에 있어야 한다고 정했다. 그런데 detached HEAD 결과(287), BASE_BRANCH_UNKNOWN 결과(293), BASE_BRANCH 결과(301), runBranchPushCli 의 예외 결과(363)에는 이 필드가 없다. 이 경로들은 remoteBranchHead 를 부르기 전에 return 하기 때문이다. BASE_BRANCH 는 remoteBranchHead(cwd, branch, remote) 로 값을 채울 수 있다. 판별하지 못한 경로는 remoteShaBefore: null 을 명시하면 된다. CLI 테스트도 거부·실패 결과의 remoteShaBefore 는 검사하지 않아서 이 누락을 잡지 못한다(scripts/evidence-push-guard.test.mjs 는 성공 경로 187행만 확인한다)."
+    },
+    {
+      "path": "tools/shared/commit-check.mjs",
+      "start_line": 480,
+      "end_line": 488,
+      "category": "security",
+      "severity": "low",
+      "content": "gitleaks 경로는 바이너리를 notScanned 로만 넘기고 내용은 보지 않는다. 그래서 시그니처가 맞는 이미지는 패턴 검사를 전혀 받지 않고 push 된다. 내장 scanner 는 바이너리를 --text 로 다시 diff 해서 NUL 이 있어도 추가된 줄의 패턴 검출(forced.findings)을 findings 에 넣는다(commit-check.mjs 448-456). 따라서 PNG 시그니처 뒤에 토큰을 붙인 파일은 builtin 에서는 SUSPECTED_SECRET 로 잡히고, .gitleaks.toml 이 있는 저장소에서는 통과한다. scanner 에 따라 같은 파일의 판정이 달라지는 셈이다. 완료 기준상 이미지는 검사 없이 허용되므로 결함은 아니다. 다만 numstat 으로 고른 바이너리에도 내장 패턴의 --text 재검사를 돌리면 이 차이가 사라진다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 1168,
+      "end_line": 1168,
+      "category": "bug",
+      "severity": "low",
+      "content": "secretCheck 가 예외를 던지면 catch 로 가서 fail() 로 exit 1 이 된다. 예외를 던지는 곳은 scanMirror 에서 scanSecrets 바깥에 있는 listChanges(commit-check.mjs 481)와 gitleaks 경로의 numstat readGit(483)이다. push 는 일어나지 않으므로 fail-open 은 아니다. 하지만 완료 기준 (1)의 'scanner 실패는 exit 3 SUSPECTED_SECRET' 과 종료 코드·holdCode 가 다르다. secretCheck 호출을 try 로 감싸 held(SUSPECTED_SECRET)로 돌리는 편이 계약에 맞다."
+    }
+  ]
+}

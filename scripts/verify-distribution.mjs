@@ -248,6 +248,7 @@ function isolatedEnv(ctx, name) {
   const home = mkdtempSync(path.join(ctx.work, `${name}-`));
   const env = { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share') };
   for (const key of Object.keys(env)) if (/^(GH_|GITHUB_|GIT_|ISSUE_|SAMSARA_|CLAUDE_|CODEX_|GROK_)/.test(key)) delete env[key];
+  env.GIT_CEILING_DIRECTORIES = ctx.work;
   return env;
 }
 

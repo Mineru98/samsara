@@ -202,10 +202,14 @@ RECOVERY=<operationId> <분류> retryable=<true|false> action=<다음 단계>
 | --- | --- | --- |
 | `already-completed` | 브랜치·워크트리·HEAD·이슈 메타데이터가 다 맞다 | 기록만 닫고 그대로 진행 |
 | `not-executed` | 아무것도 만들어지지 않았다 | 기록만 닫고 처음부터 진행 |
-| `partially-executed` | 브랜치만 있거나(`attach-worktree`), 메타데이터가 덜 옮겨졌다(`copy-issue-metadata`) | exit 7. `--recover` 가 있어야 남은 단계만 이어서 한다 |
+| `partially-executed` | 브랜치만 있거나(`attach-worktree`), 메타데이터가 덜 옮겨졌거나 원본과 크기·내용이 다르다(`copy-issue-metadata`) | exit 7. `--recover` 가 있어야 남은 단계만 이어서 하고, 다른 파일은 원본으로 다시 옮긴다 |
 | `externally-modified` | 브랜치나 워크트리 HEAD 가 움직였거나 워크트리에 사용자 변경이 있다 | exit 7. `--recover` 로도 진행하지 않는다 |
 | `conflicting-state` | 브랜치가 다른 경로에 붙었거나 경로를 다른 것이 차지했다 | exit 7. `--recover` 로도 진행하지 않는다 |
 | `unknown-state` | 실제 상태를 조회하지 못했다 | exit 7. `retryable=false`. 기록도 바꾸지 않는다 |
+
+메타데이터 파일과 링크는 임시 이름(`.<이름>.samsara-copy`)에 만든 뒤 rename 하므로 복사 도중 끊겨도 잘린 파일이 제 이름으로 남지 않는다. 재조정은 원본과 같지 않은 자리(내용이 다른 파일, FIFO·폴더처럼 종류가 다른 것, 다른 링크)와 남은 임시 파일을 남은 일로 센다. 완료 기록이 있는 워크트리를 재사용할 때는 둘 다 건드리지 않는다.
+`copy-issue-metadata` 보류는 `--recover` 가 할 일을 `· --recover 가 원본으로 바꿀 자리(원본과 다르다): <경로>`, `· --recover 가 지울 임시 파일: <경로>` 로 한 줄씩 보인다. dry-run 도 같다. 파일과 폴더가 엇갈린 자리(워크트리 쪽 `.issue`·`.issue/<n>` 자리 포함)는 `· 파일과 폴더가 엇갈려 --recover 로 바꿀 수 없다. 직접 치운다: <경로>`, 읽지 못한 폴더는 `· 읽을 수 없어 --recover 가 보류할 폴더. 권한을 고친다: <경로>` 로 따로 보이고, `--recover` 는 그 경로를 원인으로 보류한다. 승인 질문의 <이유> 에 이 목록을 그대로 옮겨, 사용자가 무엇이 덮이는지 알고 고르게 한다.
+원본이나 워크트리 쪽에서 메타데이터를 읽거나 쓰지 못하면(EACCES, FIFO 같은 일반 파일이 아닌 것, 공간 부족 등) `✗ 이슈 메타데이터를 옮기지 못했다(<사유>): <원인 경로>` 를 낸다. 파일 복사 실패는 `<원본> → <대상>` 을 함께 적는다. 기록은 `recovery-required`(`METADATA_COPY_FAILED`)로 두고 exit 7 로 멈춘다. 원인을 고치거나 치운 뒤 `--recover` 로 잇는다.
 
 exit 7 이면 `RECOVERY_HOLD=1` 이 함께 나온다. 이때 AskUserQuestion 으로 묻는다.
 
