@@ -524,9 +524,11 @@ function reconcileWorktree(root, number, {
     for (const reason of result.reasons) console.error(`  · ${reason}`);
     if (result.action === 'copy-issue-metadata') {
       for (const { file, change } of differingMetadata(record.worktreePath)) {
-        console.error(change === 'remove'
-          ? `  · --recover 가 지울 임시 파일: ${file}`
-          : `  · --recover 가 원본으로 바꿀 자리(원본과 다르다): ${file}`);
+        console.error({
+          remove: `  · --recover 가 지울 임시 파일: ${file}`,
+          replace: `  · --recover 가 원본으로 바꿀 자리(원본과 다르다): ${file}`,
+          block: `  · 파일과 폴더가 엇갈려 --recover 로 바꿀 수 없다. 직접 치운다: ${file}`,
+        }[change]);
       }
     }
     if (result.hold || (result.requiresApproval && !approved)) {
@@ -665,7 +667,7 @@ function finishWorktreeOperation(root, operation, result) {
  * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 것은 건드리지 않는다.
  * replace(승인된 복구)면 원본과 같지 않은 자리(내용이 다른 파일, 다른 종류, 다른 링크)도 원본으로 바꾸고,
  * 이전 실행이 남긴 임시 파일을 지운다. dryRun 은 그만큼을 남은 일로 세고, differing 배열을 주면
- * { file: 워크트리 기준 경로, change: 'replace' | 'remove' } 로 담는다.
+ * { file: 워크트리 기준 경로, change: 'replace' | 'remove' | 'block' } 로 담는다. block 은 파일과 폴더가 엇갈려 바꾸지 못하는 자리다.
  * 파일과 링크는 같은 폴더의 임시 이름(.<이름>.samsara-copy)에 만든 뒤 rename 한다. 끊겨도 대상 이름에 잘린 것이 남지 않는다.
  * 원본이나 워크트리 쪽 어디서든 읽기·쓰기에 실패하면 METADATA_COPY_FAILED 오류로 원인 경로와 함께 던진다.
  * dryRun 은 던지지 않고, 읽을 수 없는 폴더를 남은 일 하나로 센다. 실제 복사가 그 경로와 함께 보류한다.
@@ -755,15 +757,16 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, 
             return count + fill(source, target);
           }
           if (!reconciling) return count;
-          note(target, 'replace');
+          note(target, 'block');
           if (dryRun) return count + 1;
           return attempt(() => { throw new Error('폴더 자리에 다른 것이 있다'); }, [target]);
         }
         if (existing) {
           if (!reconciling || matches(entry, source, target, existing)) return count;
-          note(target, 'replace');
+          note(target, existing.isDirectory() ? 'block' : 'replace');
         }
         if (dryRun) return count + 1;
+        if (existing?.isDirectory()) attempt(() => { throw new Error('파일 자리에 폴더가 있다'); }, [target]);
         if (entry.isSymbolicLink()) {
           const link = attempt(() => readlinkSync(source), [source]);
           place(source, target, (temp) => symlinkSync(link, temp));

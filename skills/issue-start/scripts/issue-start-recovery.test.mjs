@@ -279,7 +279,7 @@ test('복사 도중 남은 임시 파일은 재조정이 남은 일로 세고 --
 for (const [kind, prepare, outcome, skip] of [
   ['FIFO', (file) => assert.equal(spawnSync('mkfifo', [file]).status, 0), 'replaced', noFifo],
   ['읽을 수 없는 파일', (file) => { writeFileSync(file, 'x'); chmodSync(file, 0o000); }, 'replaced', noPermissionBits],
-  ['폴더', (file) => mkdirSync(file), 'held', false],
+  ['폴더', (file) => mkdirSync(file), 'blocked', false],
 ]) {
   test(`워크트리 쪽 메타데이터 자리에 ${kind}가 있으면 완료로 보지 않고, 덮어쓸 파일로 보인 뒤 --recover 가 원본으로 바꾸거나 경로와 함께 보류한다`, { skip }, (t) => {
     const f = fixture(t);
@@ -291,7 +291,9 @@ for (const [kind, prepare, outcome, skip] of [
     const again = f.run();
     assert.equal(again.code, 7, again.err);
     assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
-    assert.match(again.err, /--recover 가 원본으로 바꿀 자리\(원본과 다르다\): \.issue\/129\/issue\.json$/m);
+    assert.match(again.err, outcome === 'replaced'
+      ? /--recover 가 원본으로 바꿀 자리\(원본과 다르다\): \.issue\/129\/issue\.json$/m
+      : /파일과 폴더가 엇갈려 --recover 로 바꿀 수 없다\. 직접 치운다: \.issue\/129\/issue\.json$/m);
 
     const recovered = f.run(['--recover']);
     if (outcome === 'replaced') {
@@ -300,7 +302,7 @@ for (const [kind, prepare, outcome, skip] of [
       assertCompletedOnce(f);
     } else {
       assert.equal(recovered.code, 7, recovered.err);
-      assert.ok(recovered.err.includes(`이슈 메타데이터를 옮기지 못했다(`) && recovered.err.includes(path.join(dir, 'issue.json')), recovered.err);
+      assert.ok(recovered.err.includes(`이슈 메타데이터를 옮기지 못했다(파일 자리에 폴더가 있다): ${path.join(dir, 'issue.json')}`), recovered.err);
       assert.doesNotMatch(recovered.err, /\n\s+at /);
       assert.deepEqual(readdirSync(dir), ['issue.json']);
     }
@@ -348,19 +350,23 @@ for (const [kind, where, prepare, reason] of [
     const f = fixture(t);
     f.run([], { name: 'after-add' });
     const { blocked, cause } = prepare(f);
+    const restore = () => chmodSync(blocked, 0o700);
+    try {
+      const r = f.run(['--recover']);
+      assert.equal(r.code, 7, r.err);
+      assert.ok(r.err.includes(`이슈 메타데이터를 옮기지 못했다(${reason}): ${cause}`), r.err);
+      assert.doesNotMatch(r.err, /\n\s+at /);
+      assert.match(r.out, /^RECOVERY_HOLD=1$/m);
+      assert.deepEqual(f.records().map((record) => [record.status, record.errorCode]), [['recovery-required', 'METADATA_COPY_FAILED']]);
 
-    const r = f.run(['--recover']);
-    assert.equal(r.code, 7, r.err);
-    assert.ok(r.err.includes(`이슈 메타데이터를 옮기지 못했다(${reason}): ${cause}`), r.err);
-    assert.doesNotMatch(r.err, /\n\s+at /);
-    assert.match(r.out, /^RECOVERY_HOLD=1$/m);
-    assert.deepEqual(f.records().map((record) => [record.status, record.errorCode]), [['recovery-required', 'METADATA_COPY_FAILED']]);
-
-    chmodSync(blocked, 0o700);
-    assert.ok(!readdirSync(blocked, { recursive: true }).some((name) => name.endsWith('.samsara-copy')));
-    const recovered = f.run(['--recover']);
-    assert.equal(recovered.code, 0, recovered.err);
-    assertCompletedOnce(f);
+      restore();
+      assert.ok(!readdirSync(blocked, { recursive: true }).some((name) => name.endsWith('.samsara-copy')));
+      const recovered = f.run(['--recover']);
+      assert.equal(recovered.code, 0, recovered.err);
+      assertCompletedOnce(f);
+    } finally {
+      restore();
+    }
   });
 }
 
