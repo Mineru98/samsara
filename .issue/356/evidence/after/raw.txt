@@ -1102,7 +1102,7 @@ $ node skills/gh-setup/scripts/gh-env.mjs config set terminals
   out| GH_INSTALLED=0
   out| GH_AUTHENTICATED=0
   out| GH_ATTACH_INSTALLED=0
-  out| SETTINGS_PATH=~/.cache/samsara-356/run.2068465/home/.issue/settings.json
+  out| SETTINGS_PATH=~/.cache/samsara-356/run.2585651/home/.issue/settings.json
   err| ✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
   err| 
   err| 사용법:
@@ -1138,7 +1138,7 @@ $ [node] gh-env detect (HOME=빈 폴더)
   | GH_INSTALLED=0
   | GH_AUTHENTICATED=0
   | GH_ATTACH_INSTALLED=0
-  | SETTINGS_PATH=~/.cache/samsara-356/run.2068465/ps-node/.issue/settings.json
+  | SETTINGS_PATH=~/.cache/samsara-356/run.2585651/ps-node/.issue/settings.json
   dir=700 file=600
 
 $ [ps1] gh-env detect (HOME=빈 폴더)
@@ -1147,7 +1147,7 @@ $ [ps1] gh-env detect (HOME=빈 폴더)
   |   다운로더   : invoke-webrequest
   |   패키지관리 : (없음)
   | 
-  | ! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: ~/.cache/samsara-356/run.2068465/ps-ps1/.issue/settings.json
+  | ! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: ~/.cache/samsara-356/run.2585651/ps-ps1/.issue/settings.json
   | 
   | RUNTIME=ps1
   | OS=linux
@@ -1158,18 +1158,18 @@ $ [ps1] gh-env detect (HOME=빈 폴더)
   | GH_AUTHENTICATED=0
   | GH_ATTACH_INSTALLED=0
   | GH_ATTACH_SESSION_TOKEN_SET=0
-  | SETTINGS_PATH=~/.cache/samsara-356/run.2068465/ps-ps1/.issue/settings.json
+  | SETTINGS_PATH=~/.cache/samsara-356/run.2585651/ps-ps1/.issue/settings.json
   dir=700 file=600
 
-$ issue-review record --issue 7 --target deadbeef --input ~/.cache/samsara-356/run.2068465/rev/bad.json
+$ issue-review record --issue 7 --target deadbeef --input ~/.cache/samsara-356/run.2585651/rev/bad.json
   err| ✗ --target 의 커밋을 이 저장소에서 찾지 못했다: deadbeef. target 의 REVIEW_TARGET 값을 그대로 넘긴다
   exit=2
 
-$ issue-review record --issue 7 --target 3823bde2b12b527944705a01f556d710cd713f4a --input ~/.cache/samsara-356/run.2068465/rev/nope.json
-  err| ✗ --input 파일이 없다: ~/.cache/samsara-356/run.2068465/rev/nope.json
+$ issue-review record --issue 7 --target a265ae56998f0e29463d48b04e35013359029f21 --input ~/.cache/samsara-356/run.2585651/rev/nope.json
+  err| ✗ --input 파일이 없다: ~/.cache/samsara-356/run.2585651/rev/nope.json
   exit=2
 
-$ issue-review record --issue 7 --target 3823bde2b12b527944705a01f556d710cd713f4a --input ~/.cache/samsara-356/run.2068465/rev/bad.json
-  err| ✗ --input 파일이 JSON 이 아니다: ~/.cache/samsara-356/run.2068465/rev/bad.json. 서브에이전트가 낸 findings JSON 을 그대로 저장했는지 확인한다
+$ issue-review record --issue 7 --target a265ae56998f0e29463d48b04e35013359029f21 --input ~/.cache/samsara-356/run.2585651/rev/bad.json
+  err| ✗ --input 파일이 JSON 이 아니다: ~/.cache/samsara-356/run.2585651/rev/bad.json. 서브에이전트가 낸 findings JSON 을 그대로 저장했는지 확인한다
   exit=2
 

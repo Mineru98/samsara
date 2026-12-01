@@ -76,4 +76,4 @@ PASS  ⑤ issue-review record 없는 입력 파일 → 원인대로 안내
 PASS  ⑤ issue-review record 깨진 JSON → 원인대로 안내
 
 PASS=76 FAIL=0
-HEAD=f1a63e6c6d743a026da30bb4c83b752b6187f47a
+HEAD=5b35a0593fa8cd1fb9e243886ef7e47d7fa89009
