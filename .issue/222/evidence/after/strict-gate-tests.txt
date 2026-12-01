@@ -1,0 +1,41 @@
+# HEAD f162b85 (2026-12-01T09:03:59+09:00)
+# node --test --test-reporter=tap tools/issue-ontology/ontology.test.mjs skills/issue-merge/scripts/issue-deps.test.mjs skills/issue-merge/scripts/issue-unblocked.test.mjs
+ok 1 - 서로를 선행으로 적은 이슈 묶음은 순환으로 보고되고 순서를 내지 않는다(T29)
+ok 2 - 자기 자신을 선행으로 적어도 순환이다
+ok 3 - 없는 번호를 선행으로 적으면 missing 이고 후행을 막는다
+ok 4 - PR 번호를 선행으로 적으면 missing 과 구분된 notIssue 로 보고되고, 완료로 보지 않아 후행을 막는다(\#281)
+ok 5 - 조회에 실패한 이슈는 완료로 보지 않고 unknown 으로 남겨 후행을 막는다
+ok 6 - 선행이 모두 닫혔거나 status:close 면 ready 다
+ok 7 - 위상 정렬은 모든 선행을 후행보다 앞에 두고, 동률은 번호 순이다
+ok 8 - 같은 이슈는 한 번만 조회한다
+ok 9 - 끝난 이슈의 선행은 따라가지 않아 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않는다
+ok 10 - deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 아니면 order 를 낸다
+ok 11 - 닫은 이슈만 선행으로 둔 열린 이슈는 ready 로 나온다
+ok 12 - 다른 선행이 남아 있으면 후보지만 ready 가 아니다
+ok 13 - 선행 섹션 밖에서만 번호를 언급한 이슈는 후보가 아니다
+ok 14 - status:close 라벨도 끝난 것으로 보고, 조회 실패한 선행은 ready 를 막는다
+ok 15 - merge 없이 닫힌 PR 번호를 선행으로 둔 이슈는 ready 가 아니다(\#281)
+ok 16 - isIssueDone 은 PR url 이면 MERGED·CLOSED 모두 끝난 것으로 보지 않고, 이슈 url 은 상태대로 본다(\#281)
+ok 17 - 검색이 실패하면 ok:false 로 알린다
+ok 18 - unblocked 명령은 번호 없이 부르면 실패한다
+ok 19 - start requires an open tracker issue and a ready result when checked
+ok 20 - create has only git and tracker preconditions
+ok 21 - end and merge require complete before and after evidence
+ok 22 - missing island blocks the human end guard
+not ok 23 - context, end guard and merge guard agree on evidence completeness
+ok 24 - end guard rejects a lone before capture for its evidence, not tracker auth
+ok 25 - issue-end.pr phase runs the end guard before the PR handler
+ok 26 - start and merge guards validate inside a plugin cache copy without ajv
+ok 27 - start and merge guards fail closed when the validator cannot be used
+ok 28 - sibling skills resolve from the plugin root without hidden install directories
+ok 29 - start ready is unchecked when the body has no predecessors
+ok 30 - start ready follows predecessor issues read from the tracker
+ok 31 - start ready does not treat a predecessor PR number as done, merged or closed without merge (\#281)
+# tests 31
+# pass 30
+# fail 1
+# skipped 0
+# todo 0
+# exit 1
+# git grep -l dependencyMode f162b85 -- skills tools scripts (코드·설정 스키마의 키 존재 여부)
+(없음)
