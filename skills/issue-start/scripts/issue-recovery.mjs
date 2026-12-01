@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { git } from './issue-common.mjs';
 import { listOperations, transition } from './issue-journal.mjs';
+import { redact } from './issue-redact.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
 
 export const CLASSIFICATIONS = Object.freeze([
@@ -70,7 +71,9 @@ export function pendingOperations(cwd, { operationType, issueId }) {
 export function observeWorktreeCreate(root, record, { pendingMetadata = () => 0 } = {}) {
   const ref = git(['rev-parse', '--verify', '--quiet', `refs/heads/${record.branch}^{commit}`], { cwd: root });
   const listed = git(['worktree', 'list', '--porcelain', '-z'], { cwd: root });
-  if (ref.code > 1 || listed.code !== 0) throw new Error(`실제 상태를 조회하지 못했다: ${ref.err || listed.err}`);
+  if (ref.code > 1 || listed.code !== 0) {
+    throw new Error(`실제 상태를 조회하지 못했다: ${redact(ref.err || listed.err || (ref.code > 1 ? ref.out : listed.out))}`);
+  }
 
   const real = (p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
   const target = real(record.worktreePath);
@@ -78,13 +81,7 @@ export function observeWorktreeCreate(root, record, { pendingMetadata = () => 0 
   const entry = entries.find((e) => real(e.path) === target) ?? null;
   const elsewhere = entries.find((e) => e.branch === record.branch && real(e.path) !== target)?.path ?? null;
 
-  let dirty = null;
-  if (entry) {
-    const status = git(['--no-optional-locks', 'status', '--porcelain=v2', '-z'], { cwd: entry.path });
-    if (status.code !== 0) throw new Error(`워크트리 상태를 조회하지 못했다: ${status.err}`);
-    // 옮겨 온 .issue/ 는 기준 브랜치가 무시 블록을 커밋하지 않았으면 untracked 로 보인다. 사용자 변경이 아니다.
-    dirty = status.out.split('\0').some((item) => item !== '' && !/^\? \.issue(\/|$)/.test(item));
-  }
+  const dirty = entry ? worktreeDirty(entry.path, { required: true }) : null;
   return {
     branchExists: ref.code === 0,
     branchHead: ref.code === 0 ? ref.out : null,
@@ -97,6 +94,20 @@ export function observeWorktreeCreate(root, record, { pendingMetadata = () => 0 
     pendingMetadata: entry ? pendingMetadata(entry.path) : null,
     observedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * 워크트리에 사용자 변경이 있는지. index 를 갱신하지 않는다(--no-optional-locks).
+ * 조회하지 못하면 null, 생성 재조정(required)은 오류를 던진다.
+ * 옮겨 온 .issue/ 는 기준 브랜치가 무시 블록을 커밋하지 않았으면 untracked 로 보인다. 사용자 변경이 아니다.
+ */
+export function worktreeDirty(worktree, { required = false } = {}) {
+  const status = git(['--no-optional-locks', 'status', '--porcelain=v2', '-z'], { cwd: worktree });
+  if (status.code !== 0) {
+    if (required) throw new Error(`워크트리 상태를 조회하지 못했다: ${redact(status.err || status.out)}`);
+    return null;
+  }
+  return status.out.split('\0').some((item) => item !== '' && !/^\? \.issue(\/|$)/.test(item));
 }
 
 /** 관측을 분류한다. 순수 함수다. */
@@ -141,7 +152,7 @@ export function reconcileWorktreeCreate(root, record, opts) {
   try {
     observed = observeWorktreeCreate(root, record, opts);
   } catch (error) {
-    return verdict('unknown-state', 'inspect', error.message);
+    return verdict('unknown-state', 'inspect', redact(error.message));
   }
   return classifyWorktreeCreate(record, observed);
 }

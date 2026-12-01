@@ -9,12 +9,21 @@
 #   exit 2  HOOKS_REVIEW   codex "hooks need review" screen is up
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
 #   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working
+#   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
+#   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
 #   The script never answers these screens itself; see SKILL.md step 1.
 #   If the prompt text is left in the input box (Enter was dropped), it sends enter once and checks again.
 #   START_TIMEOUT_MS: how long to wait for working after the prompt (default 15000).
 set -euo pipefail
 NAME=$1 LABEL=$2 PROMPT=$3
 j() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
+OBSERVE="$(cd "$(dirname "$0")/../../issue-start/scripts" && pwd)/issue-start.mjs"
+A=$(node "$OBSERVE" agents --for "$NAME" --json 2>/dev/null) && D=$(echo "$A" | j '"AGENT_LOOKUP_FAILED" if not d["available"] else ",".join((a["name"] or "-")+"@"+str(a["paneId"]) for a in d["agents"])') || D=AGENT_LOOKUP_FAILED
+case "$D" in
+  "") ;;
+  AGENT_LOOKUP_FAILED) echo "$NAME - - AGENT_LOOKUP_FAILED"; exit 4;;
+  *) echo "$NAME - - ALREADY_RUNNING:$D"; exit 4;;
+esac
 R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "$LABEL" --no-focus)
 T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]'); P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]')
 herdr pane rename "$P" "$LABEL" >/dev/null
