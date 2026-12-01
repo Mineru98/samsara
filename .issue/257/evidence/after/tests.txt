@@ -1,4 +1,4 @@
-# 8f23aca · node v24.22.1 · 파일 53개 · 2026-12-01 03:43:47 UTC
+# d33845e · node v24.22.1 · 파일 53개 · 2026-12-01 03:50:49 UTC
 # tests 845
 # suites 18
 # pass 834
@@ -6,5 +6,5 @@
 # cancelled 0
 # skipped 11
 # todo 0
-# duration_ms 63506.155038
+# duration_ms 36383.538423
 exit=0
