@@ -243,7 +243,7 @@ export async function runHookCommand(command, { cwd, env, timeoutMs, logFile, gr
     for (const name of signals) process.removeListener(name, onSignal);
     killGroup(child.pid, 'SIGKILL');
     const reraise = () => process.kill(process.pid, signal);
-    if (childExited) reraise();
+    if (childExited) return reraise();
     child.once('exit', reraise);
     setTimeout(reraise, SIGNAL_REAP_MS);
   };

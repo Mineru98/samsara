@@ -458,7 +458,8 @@ function reclaim(file, owner, temp) {
 }
 
 /**
- * 대기자는 `.tmp` 를 만들자마자 기록을 쓴다. 읽을 수 없는 `.tmp` 가 이보다 오래됐으면 기록을 쓰기 전에 죽은 것이다(#373).
+ * 대기자는 `.tmp` 를 만들자마자 기록을 쓴다. JSON 으로 읽을 수 없는 `.tmp` 가 이보다 오래됐으면 기록을 쓰기 전에 죽은 것이다(#373).
+ * 형식만 다른 기록(다른 버전의 대기자)은 살아 있을 수 있으므로 지우지 않는다.
  */
 const UNREADABLE_TEMP_MS = 60_000;
 
@@ -475,7 +476,7 @@ function removeLeftovers(file, temp) {
     const owner = readRecord(leftover);
     if (owner === MISSING) continue;
     if (owner.corrupt) {
-      if (name.endsWith('.tmp') && heldLongerThan(leftover, UNREADABLE_TEMP_MS)) removeIfExists(leftover);
+      if (owner.unparsable && name.endsWith('.tmp') && heldLongerThan(leftover, UNREADABLE_TEMP_MS)) removeIfExists(leftover);
       continue;
     }
     const state = judgeOwner(owner);
@@ -558,7 +559,7 @@ function readRecord(file) {
       && typeof record.host === 'string' && typeof record.token === 'string';
     return valid ? record : { corrupt: true };
   } catch {
-    return { corrupt: true };
+    return { corrupt: true, unparsable: true };
   }
 }
 

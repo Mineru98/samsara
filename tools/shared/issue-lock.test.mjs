@@ -509,6 +509,9 @@ describe('leftover files after a crash', { skip: LINUX_ONLY }, () => {
     fs.utimesSync(emptyStaleTemp, old, old);
     const emptyFreshTemp = `${file}.still-writing.tmp`;
     fs.writeFileSync(emptyFreshTemp, '');
+    const otherVersionTemp = `${file}.other-version-waiter.tmp`;
+    fs.writeFileSync(otherVersionTemp, JSON.stringify({ ...record, version: 99, token: 'other-version' }));
+    fs.utimesSync(otherVersionTemp, old, old);
 
     const result = attempt([key], { cwd: main, timeoutMs: 0 });
 
@@ -517,6 +520,7 @@ describe('leftover files after a crash', { skip: LINUX_ONLY }, () => {
     assert.equal(fs.existsSync(deadClaim), false);
     assert.equal(fs.existsSync(emptyStaleTemp), false, 'an old empty temp record of a waiter killed before writing is removed');
     assert.equal(fs.existsSync(emptyFreshTemp), true, 'an empty temp record that may still be written is kept');
+    assert.equal(fs.existsSync(otherVersionTemp), true, 'an old temp record in another format may belong to a live waiter and is kept');
     assert.equal(fs.existsSync(liveTemp), true, 'a live waiter keeps its temp record');
     assert.equal(fs.existsSync(otherLockTemp), true, 'another lock is not touched');
   });
