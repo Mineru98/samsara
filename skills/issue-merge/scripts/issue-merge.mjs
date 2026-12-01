@@ -504,8 +504,8 @@ function scanMarkers(wt, entries) {
   });
 }
 
-/** git diff --check 와 같은 충돌 마커 규칙. zdiff3 의 공통 조상 구간(|||||||)도 포함한다. */
-const MARKER_LINE = /^(?:<{7}|\|{7}|>{7})(?:[ \r]|$)|^={7}\r?$/;
+/** git diff --check 와 같은 충돌 마커 규칙. zdiff3 의 공통 조상 구간(|||||||)과 conflict-marker-size 로 늘린 마커도 포함한다. */
+const MARKER_LINE = /^(?:<{7,}|\|{7,}|>{7,})(?:[ \r]|$)|^={7,}\r?$/;
 
 /**
  * 작업 트리 파일에서 rev 에 없던(새로 생긴) 줄. 작업 트리 쪽 줄 번호 → 내용. diff 가 실패하면 null.
@@ -544,15 +544,16 @@ function leftoverMarkers(wt, file) {
 }
 
 /**
- * 진행 중인 merge 에서 양쪽이 모두 바꾼 경로 중 git add 로 unmerged 에서 빠진 것.
- * add 한 뒤에도 해소 결과에 마커가 남았는지 다시 보게 한다. 해소하며 지운 경로는 검사할 내용이 없다.
+ * 진행 중인 merge 에서 git add 로 unmerged 에서 빠졌지만 해소 결과가 HEAD 와도 MERGE_HEAD 와도 다른 경로.
+ * add 한 뒤에도 해소 결과에 마커가 남았는지 다시 보게 한다. 한쪽과 같은 결과에는 새 마커가 있을 수 없다.
+ * 이름 변경 충돌도 해소 결과의 경로로 잡히게 rename 탐지를 끈다. 해소하며 지운 경로는 검사할 내용이 없다.
  */
 function stagedBothChanged(wt, unmerged) {
   if (git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code !== 0) return [];
-  const changed = (range) => new Set(git(['diff', '--name-only', '-z', range], { cwd: wt }).out.split('\0').filter(Boolean));
-  const theirs = changed('HEAD...MERGE_HEAD');
+  const changed = (rev) => new Set(git(['diff', '--no-renames', '--name-only', '-z', rev], { cwd: wt }).out.split('\0').filter(Boolean));
+  const theirs = changed('MERGE_HEAD');
   const skip = new Set(unmerged.map((e) => e.path));
-  return [...changed('MERGE_HEAD...HEAD')]
+  return [...changed('HEAD')]
     .filter((p) => theirs.has(p) && !skip.has(p) && existsSync(path.join(wt, p)) && statSync(path.join(wt, p)).isFile())
     .map((p) => ({ path: p, kind: 'content' }));
 }

@@ -268,6 +268,12 @@ test('--continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한
       resolved: 'TOP\nl2\nl3\nB\n=======\nM\nbottom\n',
     },
     {
+      name: 'conflict-marker-size 로 늘린 마커',
+      docs: ['top\nmid\nbottom\n', 'top\nB\nbottom\n', 'top\nM\nbottom\n'],
+      prepare: () => {},
+      resolved: `top\nB\n${'='.repeat(32)}\nM\nbottom\n`,
+    },
+    {
       name: '같은 모양 줄 옆의 구분선',
       docs: ['p\nx\n=======\n', 'p\nx1\n=======\n', 'p\nx2\n=======\n'],
       prepare: () => {},
@@ -286,6 +292,37 @@ test('--continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한
     } finally {
       cleanup();
     }
+  }
+});
+
+test('--continue 는 이름 변경 충돌을 git add 한 파일의 남은 마커도 거부한다', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-rename-markers-'));
+  try {
+    const origin = path.join(tmp, 'origin.git');
+    const root = path.join(tmp, 'repo');
+    const wt = path.join(tmp, 'repo-issue-5');
+    sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
+    sh(tmp, 'git', 'clone', '-q', origin, root);
+    sh(root, 'git', 'checkout', '-q', '-b', 'main');
+    write(root, 'old.md', 'one\ntwo\nthree\nfour\nfive\n');
+    commitAll(root, 'base');
+    sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
+    sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
+    sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/5-x', wt);
+    sh(wt, 'git', 'mv', 'old.md', 'new.md');
+    write(wt, 'new.md', 'one\ntwo\nTHREE-branch\nfour\nfive\n');
+    commitAll(wt, 'rename and edit');
+    write(root, 'old.md', 'one\ntwo\nTHREE-main\nfour\nfive\n');
+    commitAll(root, 'edit');
+    sh(root, 'git', 'push', '-q', 'origin', 'main');
+
+    assert.deepEqual(resolve(root, '--worktree', wt).json.conflicts.map((c) => c.path), ['new.md']);
+    sh(wt, 'git', 'add', 'new.md');
+    const { code, json } = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(code, 1, JSON.stringify(json));
+    assert.deepEqual(json.remaining.map((f) => f.path), ['new.md']);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });
 
