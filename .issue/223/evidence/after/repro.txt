@@ -1,0 +1,124 @@
+커밋 c0f26e0
+$ node skills/issue-start/scripts/issue-start.mjs overview 223
+의존 그래프 (기준 #223)
+  #217✓ done
+  #221✓ done
+  #223● 착수 가능  선행 #217✓ #221✓
+
+#217 작업·lock·복구 상태 조회 명령과 doctor  done · status:close
+  review    reviewed  blocking 0  e8ad966
+  증거      before 2 · after 3 · 코멘트 있음 (주 체크아웃)
+  PR        #329 MERGED  CI none
+#221 이슈 의존 그래프 계산과 순환 감지  done · status:close
+  review    reviewed  blocking 0  a7280d6
+  증거      before 4 · after 7 · 코멘트 있음 (주 체크아웃)
+  PR        #283 MERGED  CI none
+#223 의존 관계를 포함한 통합 status 조회  open · status:in-process
+  워크트리  feat/223-unified-status  clean  /home/mineru/Documents/Github/samsara-issue-223
+  agent     issue-223  working  start
+  review    reviewed  blocking 0  c0f26e0
+  증거      before 2 · after 2 · 코멘트 없음 (워크트리)
+
+흐름 통계 (Journal·scheduler 이력)
+  conflict-push  1건 (완료 1 · 미완 0)  소요 중앙 3초 · 최대 3초  착수 대기 중앙 0초 · 최대 0초
+  issue-close  1건 (완료 1 · 미완 0)  소요 중앙 7초 · 최대 7초  착수 대기 중앙 0초 · 최대 0초
+  pr-merge  1건 (완료 1 · 미완 0)  소요 중앙 6초 · 최대 6초  착수 대기 중앙 0초 · 최대 0초
+  worktree-cleanup  1건 (완료 1 · 미완 0)  소요 중앙 5초 · 최대 5초  착수 대기 중앙 0초 · 최대 0초
+  worktree-create  2건 (완료 2 · 미완 0)  소요 중앙 1초 · 최대 1초  착수 대기 중앙 1초 · 최대 1초
+  merge 대기  항목 0개 · 지금 대기 0개  -
+
+원격 조회: 트래커 확인 · PR 확인 · herdr 확인
+이 결과는 실행 승인의 근거가 아니다. 실행 명령은 실제 상태를 다시 보고 판정한다.
+exit=0
+
+$ node skills/issue-start/scripts/issue-start.mjs overview 223 --mermaid --offline
+의존 그래프 (기준 #223)
+```mermaid
+flowchart LR
+  i223["#223 unknown"]:::unknown
+  classDef done fill:#d3f9d8,stroke:#2b8a3e
+  classDef open fill:#fff3bf,stroke:#e67700
+  classDef unknown fill:#f1f3f5,stroke:#868e96,stroke-dasharray:3
+  classDef missing fill:#ffe3e3,stroke:#c92a2a
+  classDef notissue fill:#ffe3e3,stroke:#c92a2a
+```
+
+#223 (제목 모름)  unknown
+  워크트리  feat/223-unified-status  clean  /home/mineru/Documents/Github/samsara-issue-223
+  agent     issue-223  working  start
+
+$ node skills/issue-start/scripts/issue-start.mjs overview 223 --json  (sources·dependencies·#223 항목만 발췌)
+{
+ "sources": {
+  "tracker": "ok",
+  "pulls": "ok",
+  "agents": "ok"
+ },
+ "dependencies": {
+  "edges": [
+   {
+    "from": 217,
+    "to": 223
+   },
+   {
+    "from": 221,
+    "to": 223
+   }
+  ],
+  "cycles": [],
+  "missing": [],
+  "notIssue": [],
+  "unknown": [],
+  "ready": [
+   223
+  ],
+  "order": [
+   217,
+   221,
+   223
+  ]
+ },
+ "issue223": {
+  "number": 223,
+  "title": "의존 관계를 포함한 통합 status 조회",
+  "root": true,
+  "tracker": "open",
+  "statusLabel": "status:in-process",
+  "predecessors": [
+   217,
+   221
+  ],
+  "waitingOn": [],
+  "worktrees": [
+   {
+    "path": "/home/mineru/Documents/Github/samsara-issue-223",
+    "branch": "feat/223-unified-status",
+    "dirty": false
+   }
+  ],
+  "agents": [
+   {
+    "name": "issue-223",
+    "status": "working",
+    "role": "start"
+   }
+  ],
+  "operations": [],
+  "review": {
+   "status": "reviewed",
+   "blocking": 0,
+   "reviewedSha": "c0f26e015804d621931e838430800ec60409be44"
+  },
+  "evidence": {
+   "location": "worktree",
+   "before": 2,
+   "after": 2,
+   "comment": false
+  },
+  "pr": null,
+  "scheduler": []
+ }
+}
+
+조회 전후 비교 대상: <git-common-dir>/samsara 아래 파일 130개(경로·mtime·크기), index mtime·크기, ref 60개
+결과: 변경 없음
