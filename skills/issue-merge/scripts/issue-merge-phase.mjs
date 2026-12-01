@@ -10,6 +10,7 @@ import {
   PHASE_API_VERSION,
   PHASE_CONTRACT_ID,
   canonicalJsonBytes,
+  exactKeys as contractExactKeys,
   parseCanonicalJson,
   phaseApprovalId,
   validatePhaseEnvelope,
@@ -60,16 +61,9 @@ const INTEGER_DATA_KEYS = new Set([
 ]);
 const ARRAY_DATA_KEYS = new Set(['closedIssues', 'order', 'verifiedIssues', 'worktrees']);
 
-const exactKeys = (value, keys, label) => {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw new TypeError(`${label} must be an object`);
-  }
-  const actual = Object.keys(value).sort();
-  const wanted = [...keys].sort();
-  if (actual.length !== wanted.length || actual.some((key, index) => key !== wanted[index])) {
-    throw new TypeError(`${label} must contain exactly: ${wanted.join(', ')}`);
-  }
-};
+const exactKeys = (value, keys, label) => contractExactKeys(value, keys, label, {
+  report: (_, message) => { throw new TypeError(message); },
+});
 
 const parseRequest = (requestPath) => {
   if (typeof requestPath !== 'string' || !path.isAbsolute(requestPath)) {

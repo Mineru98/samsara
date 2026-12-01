@@ -13,13 +13,13 @@
  * 믿지 않고 매번 Journal 과 실제 PR·이슈 상태에서 다시 구한다. 원격 상태가 정본이다(ADR-014).
  * 로컬 scheduler 는 같은 저장소 안의 중복 dispatch 만 막는다. 원격 merge 의 전역 원자성은 보장하지 않는다.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { analyzeDependencies, dependencyGraph } from './issue-common.mjs';
 import { listOperations } from './issue-journal.mjs';
-import { LockError, repoIdentity, repositoryId, withLocks } from './issue-lock.mjs';
+import { LockError, repoIdentity, repositoryId, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { classifyCandidates, mergeAction, parseCandidateArgs } from './issue-merge-candidates.mjs';
 import { findApproval, readPr } from './issue-merge-guard.mjs';
 import { createTracker } from './issue-tracker.mjs';
@@ -100,15 +100,7 @@ function loadStore(root, base) {
 
 function saveStore(file, store) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const temp = path.join(path.dirname(file), `.${randomUUID()}.tmp`);
-  const fd = fs.openSync(temp, 'wx', 0o600);
-  try {
-    fs.writeSync(fd, `${JSON.stringify(store, null, 1)}\n`);
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-  fs.renameSync(temp, file);
+  writeFileAtomic(file, `${JSON.stringify(store, null, 1)}\n`);
 }
 
 function withStore(root, base, fn) {

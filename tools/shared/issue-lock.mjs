@@ -93,6 +93,50 @@ export function repoIdentity(cwd = process.cwd()) {
   return fs.realpathSync(out);
 }
 
+/**
+ * file 옆에 `.이름.<pid>.<난수>.tmp` 를 0600·O_EXCL 로 만들어 data 를 쓰고 fsync 한다. 최종 권한은 mode 다.
+ * 실패하면 임시 파일을 지운다. 이름 규칙은 설정의 죽은 임시 파일 정리와 Journal 의 오래된 임시 파일 정리가 알아본다.
+ */
+export function writeTempFile(file, data, { mode = 0o600 } = {}) {
+  const temp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`);
+  const fd = fs.openSync(temp, 'wx', 0o600);
+  try {
+    fs.writeSync(fd, data);
+    if (mode !== 0o600) fs.fchmodSync(fd, mode);
+    fs.fsyncSync(fd);
+  } catch (error) {
+    fs.closeSync(fd);
+    fs.rmSync(temp, { force: true });
+    throw error;
+  }
+  fs.closeSync(fd);
+  return temp;
+}
+
+/** 기록 파일을 통째로 바꾼다. 임시 파일 → rename → 디렉터리 fsync. 디렉터리는 호출자가 만든다. */
+export function writeFileAtomic(file, data, opts) {
+  const temp = writeTempFile(file, data, opts);
+  try {
+    fs.renameSync(temp, file);
+  } catch (error) {
+    fs.rmSync(temp, { force: true });
+    throw error;
+  }
+  syncDir(path.dirname(file));
+}
+
+function syncDir(dir) {
+  let fd;
+  try {
+    fd = fs.openSync(dir, 'r');
+    fs.fsyncSync(fd);
+  } catch {
+    // 디렉터리 fsync 를 지원하지 않는 플랫폼(Windows)에서는 rename 의 원자성까지만 보장한다.
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 /** 기록마다 남기는 저장소 식별자. repoIdentity 가 돌려준 git 공용 디렉터리의 해시 앞 16자다. */
 export function repositoryId(gitCommonDir) {
   return createHash('sha256').update(gitCommonDir).digest('hex').slice(0, 16);

@@ -273,17 +273,26 @@ export function parseCanonicalJson(input) {
   return value;
 }
 
-const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+/** JSON 으로 읽은 일반 객체인가. 배열과 클래스 인스턴스는 아니다. */
+export const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
   && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
-const exactKeys = (value, expected, label) => {
-  if (!isRecord(value)) fail('INVALID_ENVELOPE', `${label} must be an object`);
+/** keys 를 빠짐없이, 그 밖의 키 없이 가진 일반 객체인가. */
+export function hasExactKeys(value, keys) {
+  if (!isRecord(value)) return false;
   const actual = Object.keys(value).sort();
-  const wanted = [...expected].sort();
-  if (actual.length !== wanted.length || actual.some((name, index) => name !== wanted[index])) {
-    fail('UNKNOWN_PROPERTY', `${label} must contain exactly: ${wanted.join(', ')}`);
-  }
-};
+  const wanted = [...keys].sort();
+  return actual.length === wanted.length && actual.every((name, index) => name === wanted[index]);
+}
+
+/**
+ * hasExactKeys 가 아니면 report(code, message) 를 부른다. report 는 반드시 던진다.
+ * 요청 검증마다 던지는 오류 종류가 달라 report 와 객체가 아닐 때의 코드를 받는다. 메시지 형식은 같다.
+ */
+export function exactKeys(value, keys, label, { report = fail, notObjectCode = 'INVALID_ENVELOPE' } = {}) {
+  if (!isRecord(value)) report(notObjectCode, `${label} must be an object`);
+  if (!hasExactKeys(value, keys)) report('UNKNOWN_PROPERTY', `${label} must contain exactly: ${[...keys].sort().join(', ')}`);
+}
 
 const nonEmptyString = (value, label) => {
   if (typeof value !== 'string' || value.length === 0) fail('INVALID_ENVELOPE', `${label} must be a non-empty string`);

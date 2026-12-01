@@ -9,6 +9,8 @@ import {
   PHASE_API_VERSION,
   canonicalJsonBytes,
   canonicalJsonSha256,
+  exactKeys as contractExactKeys,
+  isRecord,
   parseCanonicalJson,
   phaseApprovalId,
   validatePhaseEnvelope,
@@ -43,18 +45,7 @@ const reject = (code, message) => {
   throw new RequestError(code, message);
 };
 
-const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
-  && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
-
-const exactKeys = (value, names, label) => {
-  if (!isRecord(value)) reject('INVALID_REQUEST', `${label} must be an object`);
-  const actual = Object.keys(value).sort();
-  const expected = [...names].sort();
-  if (actual.length !== expected.length
-    || actual.some((name, index) => name !== expected[index])) {
-    reject('UNKNOWN_PROPERTY', `${label} must contain exactly: ${expected.join(', ')}`);
-  }
-};
+const exactKeys = (value, names, label) => contractExactKeys(value, names, label, { report: reject, notObjectCode: 'INVALID_REQUEST' });
 
 const string = (value, label, nullable = false) => {
   if (nullable && value === null) return;
