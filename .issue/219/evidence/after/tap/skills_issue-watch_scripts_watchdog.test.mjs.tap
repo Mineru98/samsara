@@ -2,49 +2,49 @@ TAP version 13
 # Subtest: 필수 인자가 빠지면 한국어 사용법을 내고 exit 2
 ok 1 - 필수 인자가 빠지면 한국어 사용법을 내고 exit 2
   ---
-  duration_ms: 101.883633
+  duration_ms: 86.423725
   type: 'test'
   ...
 # Subtest: 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다
 ok 2 - 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다
   ---
-  duration_ms: 569.828829
+  duration_ms: 455.392563
   type: 'test'
   ...
 # Subtest: 실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다
 ok 3 - 실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다
   ---
-  duration_ms: 3718.392153
+  duration_ms: 3697.918464
   type: 'test'
   ...
 # Subtest: issues.txt 파싱: 쉼표·여러 줄·\# 접두·--issues 중복은 합치고 잘못된 줄은 버린다
 ok 4 - issues.txt 파싱: 쉼표·여러 줄·\# 접두·--issues 중복은 합치고 잘못된 줄은 버린다
   ---
-  duration_ms: 478.700026
+  duration_ms: 412.604284
   type: 'test'
   ...
 # Subtest: 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다
 ok 5 - 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다
   ---
-  duration_ms: 3644.19918
+  duration_ms: 3622.754432
   type: 'test'
   ...
 # Subtest: 완료는 오류 없는 조회 2회 연속에서만 선언한다
 ok 6 - 완료는 오류 없는 조회 2회 연속에서만 선언한다
   ---
-  duration_ms: 6424.436342
+  duration_ms: 6469.819247
   type: 'test'
   ...
 # Subtest: 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다
 ok 7 - 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다
   ---
-  duration_ms: 1467.685119
+  duration_ms: 1440.191677
   type: 'test'
   ...
 # Subtest: 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다
 ok 8 - 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다
   ---
-  duration_ms: 6294.06233
+  duration_ms: 6067.049058
   type: 'test'
   ...
 1..8
@@ -55,4 +55,4 @@ ok 8 - 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 22752.352119
+# duration_ms 22301.394467

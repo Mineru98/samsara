@@ -2,25 +2,25 @@ TAP version 13
 # Subtest: Jira 404 인 없는 키는 missing 이다
 ok 1 - Jira 404 인 없는 키는 missing 이다
   ---
-  duration_ms: 52.307605
+  duration_ms: 53.989538
   type: 'test'
   ...
 # Subtest: issue security level 이 보이는 프로젝트의 Jira 404 는 조회 실패다
 ok 2 - issue security level 이 보이는 프로젝트의 Jira 404 는 조회 실패다
   ---
-  duration_ms: 46.823665
+  duration_ms: 36.080114
   type: 'test'
   ...
 # Subtest: 프로젝트 권한을 확인하지 못한 Jira 404 는 조회 실패다
 ok 3 - 프로젝트 권한을 확인하지 못한 Jira 404 는 조회 실패다
   ---
-  duration_ms: 32.35987
+  duration_ms: 53.646337
   type: 'test'
   ...
 # Subtest: Jira 에서 읽힌 이슈는 issue 로 돌려준다
 ok 4 - Jira 에서 읽힌 이슈는 issue 로 돌려준다
   ---
-  duration_ms: 18.182769
+  duration_ms: 25.945111
   type: 'test'
   ...
 1..4
@@ -31,4 +31,4 @@ ok 4 - Jira 에서 읽힌 이슈는 issue 로 돌려준다
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 190.836942
+# duration_ms 236.329336

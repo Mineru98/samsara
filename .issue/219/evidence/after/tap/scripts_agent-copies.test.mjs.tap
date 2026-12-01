@@ -2,55 +2,55 @@ TAP version 13
 # Subtest: shikamaru-merge-analyst 의 Claude·Codex 사본이 같은 지시를 쓴다
 ok 1 - shikamaru-merge-analyst 의 Claude·Codex 사본이 같은 지시를 쓴다
   ---
-  duration_ms: 1.245068
+  duration_ms: 1.136767
   type: 'test'
   ...
 # Subtest: yamato-merge-resolver 의 Claude·Codex 사본이 같은 지시를 쓴다
 ok 2 - yamato-merge-resolver 의 Claude·Codex 사본이 같은 지시를 쓴다
   ---
-  duration_ms: 0.20554
+  duration_ms: 0.170944
   type: 'test'
   ...
 # Subtest: itachi-merge-critic 의 Claude·Codex 사본이 같은 지시를 쓴다
 ok 3 - itachi-merge-critic 의 Claude·Codex 사본이 같은 지시를 쓴다
   ---
-  duration_ms: 0.099698
+  duration_ms: 0.09856
   type: 'test'
   ...
 # Subtest: neji-verifier 의 Claude·Codex 사본이 같은 지시를 쓴다
 ok 4 - neji-verifier 의 Claude·Codex 사본이 같은 지시를 쓴다
   ---
-  duration_ms: 0.097555
+  duration_ms: 0.100895
   type: 'test'
   ...
 # Subtest: shikamaru 출력이 설계 18.5 conflict report 필드를 싣는다
 ok 5 - shikamaru 출력이 설계 18.5 conflict report 필드를 싣는다
   ---
-  duration_ms: 0.546716
+  duration_ms: 0.502528
   type: 'test'
   ...
 # Subtest: merge 에이전트의 추정 위험은 preflight 보고와 같은 항목 모양을 쓴다
 ok 6 - merge 에이전트의 추정 위험은 preflight 보고와 같은 항목 모양을 쓴다
   ---
-  duration_ms: 0.320471
+  duration_ms: 0.293728
   type: 'test'
   ...
 # Subtest: neji 충돌 검증(md)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다
 ok 7 - neji 충돌 검증(md)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다
   ---
-  duration_ms: 0.340808
+  duration_ms: 0.33776
   type: 'test'
   ...
 # Subtest: neji 충돌 검증(toml)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다
 ok 8 - neji 충돌 검증(toml)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다
   ---
-  duration_ms: 0.163955
+  duration_ms: 0.15984
   type: 'test'
   ...
 # Subtest: 검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다
 ok 9 - 검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다
   ---
-  duration_ms: 0.266502
+  duration_ms: 0.707391
   type: 'test'
   ...
 1..9
@@ -61,4 +61,4 @@ ok 9 - 검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 37.001238
+# duration_ms 49.572703

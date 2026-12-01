@@ -2,121 +2,121 @@ TAP version 13
 # Subtest: record 뒤 check 는 통과하고 blocking 개수를 알린다
 ok 1 - record 뒤 check 는 통과하고 blocking 개수를 알린다
   ---
-  duration_ms: 117.736623
+  duration_ms: 123.262698
   type: 'test'
   ...
 # Subtest: 증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다
 ok 2 - 증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다
   ---
-  duration_ms: 141.768574
+  duration_ms: 132.006691
   type: 'test'
   ...
 # Subtest: 하위 디렉터리에서 실행해도 그 밖의 코드 커밋을 잡는다
 ok 3 - 하위 디렉터리에서 실행해도 그 밖의 코드 커밋을 잡는다
   ---
-  duration_ms: 179.340556
+  duration_ms: 181.75363
   type: 'test'
   ...
 # Subtest: target 뒤에 커밋이 끼면 record 가 exit 4 로 거부한다
 ok 4 - target 뒤에 커밋이 끼면 record 가 exit 4 로 거부한다
   ---
-  duration_ms: 84.973809
+  duration_ms: 79.250575
   type: 'test'
   ...
 # Subtest: 커밋되지 않은 코드 변경이 있으면 check 가 exit 4 다
 ok 5 - 커밋되지 않은 코드 변경이 있으면 check 가 exit 4 다
   ---
-  duration_ms: 138.515518
+  duration_ms: 133.021415
   type: 'test'
   ...
 # Subtest: 형식이 맞지 않는 review.json 은 check 가 exit 3 이다
 ok 6 - 형식이 맞지 않는 review.json 은 check 가 exit 3 이다
   ---
-  duration_ms: 112.184751
+  duration_ms: 111.000537
   type: 'test'
   ...
 # Subtest: 리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다
 ok 7 - 리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다
   ---
-  duration_ms: 139.592321
+  duration_ms: 159.93858
   type: 'test'
   ...
 # Subtest: 리뷰 뒤 amend·rebase 는 history rewrite 로 알리고 재검증 대상을 낸다
 ok 8 - 리뷰 뒤 amend·rebase 는 history rewrite 로 알리고 재검증 대상을 낸다
   ---
-  duration_ms: 207.890693
+  duration_ms: 215.290607
   type: 'test'
   ...
 # Subtest: 리뷰 결과가 없으면 check 가 exit 3 이다
 ok 9 - 리뷰 결과가 없으면 check 가 exit 3 이다
   ---
-  duration_ms: 61.388922
+  duration_ms: 60.638236
   type: 'test'
   ...
 # Subtest: ocr 이 없으면 target 이 OCR=0 을 내고 skip 기록은 check 를 통과한다
 ok 10 - ocr 이 없으면 target 이 OCR=0 을 내고 skip 기록은 check 를 통과한다
   ---
-  duration_ms: 160.582405
+  duration_ms: 171.454899
   type: 'test'
   ...
 # Subtest: 커버리지 합이 맞지 않는 입력은 record 가 거부한다
 ok 11 - 커버리지 합이 맞지 않는 입력은 record 가 거부한다
   ---
-  duration_ms: 55.749688
+  duration_ms: 54.469961
   type: 'test'
   ...
 # Subtest: T18 리뷰 뒤 코드 커밋은 stale 이고 무효화된 검증을 알린다
 ok 12 - T18 리뷰 뒤 코드 커밋은 stale 이고 무효화된 검증을 알린다
   ---
-  duration_ms: 122.799299
+  duration_ms: 148.760645
   type: 'test'
   ...
 # Subtest: T44 T45 증거 전용 커밋 뒤 리뷰는 유효하고 HEAD 와 리뷰 대상이 다른 것이 정상으로 보고된다
 ok 13 - T44 T45 증거 전용 커밋 뒤 리뷰는 유효하고 HEAD 와 리뷰 대상이 다른 것이 정상으로 보고된다
   ---
-  duration_ms: 142.203029
+  duration_ms: 120.06162
   type: 'test'
   ...
 # Subtest: T68 skip 기록은 통과시키되 skipped-with-reason 으로 구분한다
 ok 14 - T68 skip 기록은 통과시키되 skipped-with-reason 으로 구분한다
   ---
-  duration_ms: 116.7214
+  duration_ms: 111.319116
   type: 'test'
   ...
 # Subtest: critical·high 지적이 남은 리뷰는 failed 로 구분하되 기존처럼 막지 않는다
 ok 15 - critical·high 지적이 남은 리뷰는 failed 로 구분하되 기존처럼 막지 않는다
   ---
-  duration_ms: 109.79931
+  duration_ms: 105.714556
   type: 'test'
   ...
 # Subtest: 없는 review.json 은 missing, 읽을 수 없는 review.json 은 unknown 이다
 ok 16 - 없는 review.json 은 missing, 읽을 수 없는 review.json 은 unknown 이다
   ---
-  duration_ms: 128.558676
+  duration_ms: 135.469841
   type: 'test'
   ...
 # Subtest: 기존 버전이 쓴 review.json 을 그대로 읽는다
 ok 17 - 기존 버전이 쓴 review.json 을 그대로 읽는다
   ---
-  duration_ms: 68.570424
+  duration_ms: 78.663823
   type: 'test'
   ...
 # Subtest: base 를 충돌 없이 합친 merge 커밋은 리뷰를 무효화하지 않고, 손으로 해소한 merge 커밋은 무효화한다
 ok 18 - base 를 충돌 없이 합친 merge 커밋은 리뷰를 무효화하지 않고, 손으로 해소한 merge 커밋은 무효화한다
   ---
-  duration_ms: 292.487738
+  duration_ms: 266.944037
   type: 'test'
   ...
 # Subtest: 저장소 설정 파일이 손상돼도 check 는 exit 0·3·4 계약을 지킨다
 ok 19 - 저장소 설정 파일이 손상돼도 check 는 exit 0·3·4 계약을 지킨다
   ---
-  duration_ms: 123.255178
+  duration_ms: 106.841087
   type: 'test'
   ...
 # Subtest: base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merge 커밋은 base 변경이다
 ok 20 - base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merge 커밋은 base 변경이다
   ---
-  duration_ms: 217.613124
+  duration_ms: 173.879552
   type: 'test'
   ...
 1..20
@@ -127,4 +127,4 @@ ok 20 - base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merg
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2770.890043
+# duration_ms 2705.289613
