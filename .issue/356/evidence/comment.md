@@ -1,62 +1,67 @@
 ## 작업 요약
 
-QA cycle 3 의 W04(G05·G06·G07·G09·G12·G13)와 #384 리뷰 low 3건을 고쳤다. 스킬 CLI 를 잘못 부른 사용자·오케스트레이터는 이제 모르는 옵션, 잘못된 값, 빠진 값에 대해 받은 값을 담은 원인 한 줄, 빈 줄, `사용법:` 블록을 exit 2 로 받는다. 오타 옵션(`pure-tree --remvoe`)은 더 이상 조용히 반대 동작을 성공으로 끝내지 않는다.
-상태 전환 실패는 exit 0 과 `STATUS_FAILED=1` 을 그대로 두고 stderr 에 gh 가 낸 원인 한 줄과 다음 행동을 더한다.
-기준은 #382·#355·#384 가 들어간 main `061aab8` 이다. 그 위에서 먼저 재현(before)하고 같은 절차로 해소를 확인(after)했다.
+QA cycle 4 의 1차분 X01·X02·X05 와 H36 을 고쳤다. 상태 전환이 실패해도 사용자 화면과 기록에 gh 가 오류에 실어 보낸 토큰이 더 이상 나오지 않는다. 인자 오류가 받은 값을 되돌려 보여 줄 때도 토큰 모양 값은 `[REDACTED]` 로 나온다.
+gh-env 는 설정이 링크 루프면 감지값을 설정값처럼 보여 주지 않고 python 과 같은 `SETTINGS_SYMLINK_LOOP` 한 줄로 멈추며, 허용값 밖 `--downloader`·`--distro` 는 exit 2 로 거부한다.
+herdr-orch 는 잘못된 `--interval`·버전을 herdr 를 부르기 전에 거부하고, `agent read` 가 실패하면 키를 보내지 않고 원인 한 줄로 멈춘다.
+기준은 이전 PR 이 모두 들어간 main `1a5c945` 다. 그 위에서 먼저 재현(before)하고 같은 절차로 해소를 확인(after)했다. X03 은 #355 X04 merge 뒤 새 브랜치로 한다.
 
 ## 변경 전후
 
-재현 절차는 QA 증거(`scenario-06-unknown-option.sh`, `typo-option.sh`, `exit-matrix2.sh`, `batchD.sh`, `e31` failbin, `error-sweep.sh`, `s38`)와 #384 리뷰 low 재현을 하나로 묶은 [`qa4/repro.sh`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa4/repro.sh) 다. HOME 은 `mktemp -d` 임시 폴더이고, 가짜 gh 는 호출을 기록하고 `GraphQL: Could not resolve to an Issue …` 로 실패한다. 전은 main `061aab8`(파일 수정 전 워크트리), 후는 `e1ea8f4` 다.
+재현 절차는 QA 증거(`sec-31` A·B, `sec-32` R1, `ghenv-loop-config-get`, `c4a.sh` A, `s46`·`s46b`, cli-ux `26`·`46`·`47`)를 하나로 묶은 [`qa5/repro.sh`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa5/repro.sh) 다. HOME 은 `mktemp -d` 임시 폴더다. 가짜 gh 는 `HTTP 401: Bad credentials (Authorization: token <GH_TOKEN>) GITHUB_TOKEN=<GH_TOKEN>` 으로 실패하고, 가짜 herdr 는 호출을 기록한다. 전은 main `1a5c945`(파일 수정 전 워크트리), 후는 `767d492` 다.
 
 | 완료 기준 | 검사 수 | 전 (통과/실패) | 후 (통과/실패) |
 | --- | ---: | ---: | ---: |
-| ① G05 모르는 옵션(scenario-06 38개 + issue-end exit 1 명령 4개 + typo 3개) | 45 | 7 / 38 | **45 / 0** |
-| ② G06 `ci --set bogus` exit 2·사용법 | 1 | 0 / 1 | **1 / 0** |
-| ③ G07 `resolver run --prompt-file <없음>` stdout 0B·stderr 한 줄 | 1 | 0 / 1 | **1 / 0** |
-| ④ G12 원인에 받은 값(`worktree abc`·`fetch abc`·`candidates abc`·`candidates --base`) | 4 | 0 / 4 | **4 / 0** |
-| ⑤ G13 `✗ 원인`·빈 줄·`사용법:`, `USAGE:` 없음, agent-launch `사용법:` | 5 | 0 / 5 | **5 / 0** |
-| ⑥ G09 상태 전환 실패의 gh 원인·다음 행동(4개 CLI) | 4 | 0 / 4 | **4 / 0** |
-| #384 low: commentFile 읽기 권한 오류, start-tab 빈 tab, gh-env login 테스트 | 3 | 0 / 3 | **3 / 0** |
-| 합계 | 63 | 7 / 56 | **63 / 0** |
+| X01 ①② 이슈 편집 실패 원인(4개 CLI): `STATUS_FAILED=1`·exit 0, 토큰 0건, `[REDACTED]`, `HTTP 401: Bad credentials` 유지 | 4 | 0 / 4 | **4 / 0** |
+| X01 ③ `lookupFailure`(라벨 읽기 실패, 4개 CLI) | 4 | 0 / 4 | **4 / 0** |
+| H36 받은 값 에코(10개 CLI 21개 명령): exit 2 유지, 토큰 0건 | 21 | 0 / 21 | **21 / 0** |
+| X02 ① 링크 루프(폴더·파일) × `config get terminals`·`plan`·`install --dry-run`: node·python 같은 한 줄, exit 1 | 6 | 0 / 6 | **6 / 0** |
+| X02 ② 빈 HOME 의 읽기 명령은 설정 파일을 만들지 않음(node·python) | 6 | 6 / 0 | **6 / 0** |
+| X02 ③ `--downloader bogus`·`--distro bogus` exit 2·받은 값·빈 줄·사용법(node·python), 허용값 대조 | 12 | 4 / 8 | **12 / 0** |
+| X05 ① `watch.sh --interval abc\|15x\|-1\|0` exit 2·herdr 0회·`sleep:` 0줄, `--interval 1` 대조 | 5 | 1 / 4 | **5 / 0** |
+| X05 ② `watch-tab.sh vX`·`watchdog.sh --version abc` exit 2·pane run 0회, 정상 버전 대조 | 3 | 1 / 2 | **3 / 0** |
+| X05 ③ `end-tab.sh` read 실패: send-keys·wait-output 0회, `✗` 한 줄, exit 1, 정상 종료 대조 | 2 | 1 / 1 | **2 / 0** |
+| 합계 | 63 | 13 / 50 | **63 / 0** |
 
 대표 사례는 다음과 같다.
 
 | 명령 | 전 | 후 |
 | --- | --- | --- |
-| `issue-end pure-tree --issue 9 --remvoe` | exit 0, 워크트리 그대로 | `✗ pure-tree 가 받지 않는 옵션이다: --remvoe (받는 옵션: --issue --ref --remove --base)`, exit 2 |
-| `issue-end context --bogus-opt` | exit 0 | `✗ context 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --base)`, exit 2 |
-| `issue-merge ci --set bogus` | `✗ 알 수 없는 값: bogus …`, exit 1 | `✗ --set 은 none 또는 present 다: bogus` + 사용법, exit 2 |
-| `issue-merge resolver run --prompt-file <없음>` | stdout `{"error":"ENOENT: …"}`, stderr 0B | stderr `✗ --prompt-file 을 읽지 못했다 (파일이 없다): <경로>`, stdout 0B |
-| `issue-start worktree abc` | `✗ 이슈 번호가 필요하다 …` | `✗ 이슈 번호가 아니다: abc (예: 59, #59, 이슈 URL)` |
-| `issue-merge candidates` | `✗ USAGE: --base <branch> 가 필요하다.` | `✗ --base <branch> 가 필요하다.`, 빈 줄, `사용법:` |
-| `issue-start status 999 open` (gh 실패) | stdout `STATUS_FAILED=1`, stderr 0B | 같은 stdout, stderr `✗ 상태 전환 실패: … GraphQL: Could not resolve to an Issue …` + 다음 행동 |
-| phase comment, commentFile 000 | `✗ EACCES: EACCES: permission denied …` | `✗ COMMENT_FILE_UNREADABLE: input.commentFile 을 읽지 못했다 (읽을 권한이 없다): <경로>` |
-| `start-tab.sh`, pane_id 없는 응답 | tab create 1회, close 0회 | tab create 1회, close 1회, `✗` 원인, exit 1 |
+| `issue-merge status 7 review` (gh edit 실패) | `✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token ghp_…) GITHUB_TOKEN=ghp_…` | `✗ 상태 전환 실패: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]` |
+| `issue-start status 7 review` (gh view 실패) | `… 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token ghp_…) …` | `… 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (Authorization: token [REDACTED]) GITHUB_TOKEN=[REDACTED]` |
+| `issue-merge ci --set ghp_…` | `✗ --set 은 none 또는 present 다: ghp_…` | `✗ --set 은 none 또는 present 다: [REDACTED]` |
+| `gh-env.mjs plan` (`~/.issue` 링크 루프) | exit 0, `대상: debian / arm64 / 다운로더 curl` | `✗ SETTINGS_SYMLINK_LOOP: <HOME>/.issue/settings.json — 심볼릭 링크가 순환하거나 …`, exit 1 (python 과 같다) |
+| `gh-env.mjs plan --downloader bogus` | exit 0, `다운로더 bogus` 로 계획 | `✗ --downloader 가 모르는 다운로더다: bogus (가능: curl\|wget)`, 빈 줄, 사용법, exit 2 |
+| `watch.sh --interval abc x` | `sleep: invalid time interval`, 3초에 herdr 139회 | `✗ --interval 은 1 이상의 정수(초)다: abc`, 빈 줄, 사용법, exit 2, herdr 0회 |
+| `watch-tab.sh vX orch` | `STARTED t9 p9`, pane run 1회 | `✗ 버전은 X.Y.Z 형식이다: vX`, exit 2, herdr 0회 |
+| `end-tab.sh a1` (agent read 실패) | send-keys 6회, `SKIP: 종료 선택지를 찾지 못함 ()` | `✗ herdr agent read 가 실패했다: a1 (error: pane p1 read failed: …)`, exit 1, 키 0회 |
 
-원본은 [before/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa4/before/summary.txt)·[before/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa4/before/raw.txt), [after/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa4/after/summary.txt)·[after/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa4/after/raw.txt) 이다. CLI 출력 변경이라 화면 캡처 대신 이 텍스트 증거를 남겼다.
+원본은 [before/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa5/before/summary.txt)·[before/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa5/before/raw.txt), [after/summary.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa5/after/summary.txt)·[after/raw.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa5/after/raw.txt) 이다. 증거 파일의 토큰은 `<TOKEN>` 으로 바꿔 적었다. CLI 출력 변경이라 화면 캡처 대신 이 텍스트 증거를 남겼다.
 
 ## 변경 파일
 
-- `tools/shared/issue-common.mjs` 에 `unknownOptionReason`(받지 않는 옵션 원인 한 줄)과 `readFailureReason`(파일 읽기 오류를 한국어 사유로)을 더했다. 스킬 사본과 phase capability bundle 은 빌드로 다시 만들었다.
-- `tools/shared/issue-tracker.mjs` 의 `setTrackerStatus` 는 이슈 조회가 실패하면 `issueLookup` 으로 다시 물어 트래커 원인을 보존한다. 새 `reportStatusFailure` 가 `STATUS_FAILED=1` 과 stderr 원인·다음 행동을 함께 낸다. 4개 CLI(issue-create·start·end·merge)의 `status` 가 이 함수를 쓴다.
-- `issue-end.mjs`·`issue-start.mjs`·`issue-merge.mjs`(status 추가)·`issue-version.mjs`·`gh-env.mjs`·`gh_env.py`·`issue-observe.mjs` 는 명령별 받는 옵션 표로 오타·다른 명령의 옵션을 exit 2 로 막는다. gh-env 의 node·python 은 같은 입력에 같은 원인을 낸다.
-- `issue-merge-candidates.mjs`·`issue-merge-scheduler.mjs` 는 하위 명령별 받는 옵션, 위치 인자, 빠진 값을 받은 값과 함께 알리고, `USAGE` 오류를 `✗ <원인>`·빈 줄·사용법으로 낸다. `schedule hold|mark` 는 `--pr` 누락을 알린다.
-- `issue-merge-ci.mjs` 는 `--set` 의 잘못된 값을 exit 2 와 사용법으로, `issue-merge-resolver.mjs` 는 `--prompt-file` 읽기 실패를 stderr 한 줄로 낸다.
-- `issue-start.mjs` 는 이슈 번호 오류에 받은 값을 보인다. `issue-agent-launch.mjs` 사용법 머리말은 `사용법:` 이다. `issue-start-phase.mjs` 는 commentFile 읽기 실패를 `COMMENT_FILE_UNREADABLE` 한국어 한 줄로 낸다.
-- `skills/herdr-orch/scripts/start-tab.sh` 는 tab 과 pane 을 따로 읽고, pane 을 못 읽으면 만든 tab 을 닫은 뒤 닫기 결과를 원인에 적는다.
-- 테스트: `scripts/cli-usage.test.mjs` 에 3개 테스트를 더했고, `attribution.test.mjs` 에 commentFile 권한 오류, `gh-env.test.mjs` 에 login 설정 저장(gh 없음·설치됨 2경우)을 더했다. `issue-merge-scheduler.test.mjs` 의 `USAGE:` 기대값을 새 형식으로 바꿨다.
+- `tools/shared/issue-tracker.mjs` 의 `setTrackerStatus` 가 실패 원인 `err` 를 `redact` 해서 돌려준다. 이슈 편집 실패, `lookupFailure`, 받은 번호 오류가 한 곳에서 가려지고 `reportStatusFailure`·merge close 의 Journal 요약·create 경고가 모두 가린 값을 쓴다. 스킬 사본은 빌드로 다시 만들었다.
+- 받은 값을 되돌려 보여 주는 인자 오류 출력에 `redact` 를 걸었다. `issue-start`(usage·agent-launch), `issue-end`, `issue-merge`(usageError·guard·resolver·ci), `issue-create`(usage·attribution-cleanup), `issue-version`, `issue-review`, `gh-env.mjs`, `convention.mjs`, `tools/shared/capture.mjs`·`commit-check.mjs` 다. `AGENT_LAUNCH=` 첫 줄, KEY=VALUE, resolver JSON 모양은 그대로다.
+- `scripts/build-shared-modules.mjs` 가 `issue-redact.mjs` 를 gh-setup·github-issue-pr-convention·issue-version 에도 복사한다(사본 71→74개, `check-shared`·`build-shared-modules` 테스트 기대값 갱신).
+- `gh-env.mjs readSettings` 는 `existsSync` 대신 먼저 읽는다. 링크 루프는 `readSettingsFile` 이 `SETTINGS_SYMLINK_LOOP` 로 멈춘다. 없거나 빈 설정, 구 경로 이관 동작은 그대로다.
+- `gh-env.mjs`·`gh_env.py` 에 `--distro`(ubuntu\|debian\|fedora\|arch\|alpine\|opensuse)·`--downloader`(curl\|wget) 허용값 검증을 더했다. `gh_env.py` 는 issue-redact 와 같은 규칙의 `redact`(re.ASCII)로 받은 값·gh-attach 설치 실패 원인을 가리고, `config set` 의 토큰 모양 값을 node 와 같은 `SETTINGS_SECRET` 한 줄로 거부한다.
+- `watch.sh` 는 `--interval` 을 1~6자리 1 이상의 정수로 검사한다. `watch-tab.sh`·`watchdog.sh` 는 X.Y.Z 가 아닌 버전을 받은 값과 함께 exit 2 로 거부한다. `end-tab.sh` 는 `agent read` 실패를 검사하고 stderr 를 임시 파일로 받아 화면 문자열과 섞지 않는다.
+- phase capability bundle 을 다시 만들었다(`issue-agent-launch.mjs` 가 폐쇄 안에 있다).
+- 테스트: `scripts/cli-usage.test.mjs` 2개(X01 토큰, H36 22개 명령), `gh-env.test.mjs` 링크 루프 1개와 node·python 별 허용값·가림·SETTINGS_SECRET 6개, `herdr-lookup.test.mjs` 7개(end-tab, watch.sh 5값, watch-tab·watchdog). 새 테스트를 main `1a5c945` 에 얹으면 11개가 모두 실패한다. herdr 테스트 실행에 15초 제한을 두어 회귀가 무한 대기로 끝나지 않는다.
 - `README.md` 플랫폼 검사 행을 `node scripts/platform-table.mjs` 로 다시 측정했다.
 
 ## 검증
 
-- `node --test $(git ls-files '*.test.mjs')` (TMPDIR 은 `~/.cache` 아래) 결과 1086개 중 1074개 통과, 실패 0개, skip 12개다. [qa4/regression.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa4/regression.txt)
-- `sh scripts/check-shared.sh` 는 71개 사본 일치, `node scripts/build-phase-capability-bundle.mjs --check` 는 3개 사본 일치, `node scripts/platform-table.mjs --check` 통과다.
-- 코드 리뷰(issue-review)를 3회 했다. 1회차 low 6, 2회차 low 2(1회차 수정이 만든 값 자리 오타 옵션 구멍 포함)를 모두 고쳤고, 최종 `e1ea8f4` 기준 3회차는 critical 0·high 0·medium 0·low 2 다. [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/review.json)
-- 완료 기준 "수정 뒤 독립 QA(fe-qa) cycle 4 재검증"은 오케스트레이터 몫이라 체크하지 않았다.
+- `node --test $(git ls-files '*.test.mjs')` (TMPDIR 은 저장소 밖 임시 폴더) 결과 1102개 중 1090개 통과, 실패 0개, skip 12개다(Worktrunk 없음 10, pwsh 없음 2). [qa5/regression.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa5/regression.txt)
+- `sh scripts/check-shared.sh` 는 74개 사본 일치, `node scripts/build-phase-capability-bundle.mjs --check` 는 3개 사본 일치, `node scripts/platform-table.mjs --check` 통과다.
+- X05 ④: QA `qa-func-merge-evidence/C/c-herdr.sh` 를 main 과 브랜치에서 돌린 결과는 시각과 경로 길이로 잘린 한 줄만 다르다(regression.txt). `handle.test.mjs`·`herdr-lookup.test.mjs` 는 전체 회귀에 포함돼 통과한다.
+- 코드 리뷰(issue-review)를 4회 했다. 1회차 medium 1·low 4, 2회차 medium 1·low 4, 3회차 medium 1·low 2 를 받아 medium 은 모두 고쳤고 low 는 5건을 고쳤다. 최종 `767d492` 기준 4회차는 critical 0·high 0·medium 0·low 2 다. [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/review.json)
+- 완료 기준 "수정 뒤 독립 QA(fe-qa) cycle 5 재검증"은 오케스트레이터 몫이라 체크하지 않았다.
 
 ## 남은 이슈
 
-- (리뷰 low) `schedule hold --reason --clear` 처럼 `--reason` 값이 이 명령의 옵션 이름과 같으면 사유로 받아 보류로 남긴다. `--reason` 은 `--no-ff 금지` 같은 자유 문장을 받으려고 `--` 로 시작하는 값을 허용한다.
-- (리뷰 low) 표에 없는 읽기 오류 코드(예: ELOOP)는 `--prompt-file 을 읽지 못했다 (읽지 못했다 (ELOOP))` 처럼 문장이 겹친다. ENOENT·EISDIR·EACCES·EPERM 은 한 번만 나온다.
-- `issue-start agent-launch` 의 첫 줄은 기계가 읽는 `AGENT_LAUNCH=error code=…` 계약이라 그대로 두고, 빈 줄과 `사용법:` 블록을 뒤에 붙였다.
-- `issue-observe` 명령(operations 등)은 원래 형식(`✗ INVALID_REQUEST: <원인>`)을 유지하고 원인 문장만 `… 가 받지 않는 옵션이다: … (받는 옵션: …)` 로 맞췄다. 사용법 블록은 붙지 않는다.
+- (리뷰 low) `end-tab.sh` 는 `agent read` 가 stderr 없이 실패하면 원인 자리가 `()` 로 비어 나온다. 2회차 리뷰 뒤 넣은 대체 문구가 빈 입력에서 적용되지 않는다. exit 1 과 키 0회는 지켜진다.
+- (리뷰 low) `gh_env.py config set` 의 토큰 검사는 설정을 읽기 전에 돈다. 그래서 설정이 링크 루프일 때 node 는 `SETTINGS_SYMLINK_LOOP`, python 은 `SETTINGS_SECRET` 를 낸다. 같은 토큰이 이미 같은 자리에 저장돼 있으면 node 는 통과, python 은 거부한다.
+- (리뷰 low, 이전 회차) `--distro` 는 사용법에 적힌 6개 id 만 받는다. 감지 표가 아는 rhel·rocky·linuxmint 같은 id 와 `Ubuntu` 같은 대소문자 변형도 exit 2 다.
+- (리뷰 low, 이전 회차) `gh_env.py` 의 가림 규칙은 `issue-redact.mjs` 를 손으로 옮긴 사본이다. 둘이 같은지 검사하는 장치는 없다.
+- (리뷰 low, 이전 회차) gh-env 사용법은 `install [--dry-run]` 만 적고 install 이 받는 `--os`·`--distro`·`--downloader` 를 적지 않는다. `watchdog.sh` 의 기존 인자 오류는 `✗`·빈 줄 형식이 아니라 새 `--version` 오류와 형식이 섞인다.
+- sh·ps1 폴백의 받은 값 가림은 이번 범위 밖이다. `gh-env.sh plan --downloader bogus` 는 exit 2 를 이미 낸다(규칙 160행 범위).

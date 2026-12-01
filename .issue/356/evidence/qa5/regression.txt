@@ -1,0 +1,58 @@
+# 전체 회귀 (HEAD 767d492, TMPDIR=<scratch>/tmp/full-*, 저장소 밖)
+ℹ tests 1102
+ℹ pass 1090
+ℹ fail 0
+ℹ skipped 12
+
+# 새 테스트를 main 1a5c945 에 얹었을 때 (모두 실패해야 한다)
+== skills/herdr-orch/scripts/herdr-lookup.test.mjs
+✖ end-tab.sh 는 agent read 가 실패하면 키를 보내지 않고 원인을 ✗ 한 줄로 알린다 (71.302107ms)
+ℹ fail 6
+ℹ pass 3
+✖ watch.sh --interval 0 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다 (15012.575699ms)
+✖ watch.sh --interval 15x 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다 (15006.761554ms)
+✖ watch.sh --interval -1 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다 (15006.597564ms)
+✖ watch.sh --interval abc 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다 (15008.292621ms)
+✖ watch-tab.sh 와 watchdog.sh 는 X.Y.Z 가 아닌 버전을 받은 값과 함께 거부하고 감시를 열지 않는다 (66.689767ms)
+== skills/gh-setup/scripts/gh-env.test.mjs
+✖ #356 node: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다 (85.706395ms)
+✖ #356 링크 루프 설정에서 읽기 명령은 감지값 대신 node·python 모두 SETTINGS_SYMLINK_LOOP 한 줄과 exit 1 로 멈춘다 (160.913508ms)
+✖ #356 python: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다 (78.801242ms)
+ℹ fail 3
+ℹ pass 28
+== scripts/cli-usage.test.mjs
+✖ 받은 값을 되돌려 보여 주는 인자 오류는 토큰 모양 값을 가린다 (74.369776ms)
+✖ 상태 전환 실패 원인은 gh 오류에 섞인 토큰을 가린다 (이슈 편집 실패·라벨 읽기 실패) (54.458004ms)
+ℹ fail 2
+ℹ pass 15
+
+# qa-func-merge-evidence/C/c-herdr.sh main 1a5c945 대비 브랜치 차이 (시각·경로 길이로 잘린 줄만 다르다)
+32c32
+< herdr pane run p1 bash <R>/skills/issue-watch/scripts/watchdog.sh --repo $S/tmp-C/cherdr.X/repo --version 0.4.0 --orch orch-040 --workspace w1 --is
+---
+> herdr pane run p1 bash <R>/skills/issue-watch/scripts/watchdog.sh --repo $S/tmp-C/cherdr.X/repo --version 0.4.0 --orch orch-040 --workspace w1 --issues 1\,2\,3; exit
+43,44c43,44
+< 07:04:36 issue-1 working
+< 07:04:36 issue-2 blocked
+---
+> 07:04:43 issue-1 working
+> 07:04:43 issue-2 blocked
+48c48
+< 07:04:36 issue-404 gone
+---
+> 07:04:43 issue-404 gone
+56,59c56,59
+< 07:04:36 issue-3 idle
+< 07:04:36 issue-3 waiting-on-background
+< 07:04:37 issue-3 idle
+< 07:04:37 issue-3 waiting-on-background
+---
+> 07:04:43 issue-3 idle
+> 07:04:43 issue-3 waiting-on-background
+> 07:04:44 issue-3 idle
+> 07:04:44 issue-3 waiting-on-background
+
+# 검사
+shared modules: 19 sources, 74 copies match
+capability bundle: 3 copies match
+platform-table --check 통과

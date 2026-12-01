@@ -4,29 +4,86 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "061aab878df52a350d25c037b4e9c69d747fe302",
-  "reviewedSha": "e1ea8f466703ce55fced94b259dc2434883fd04c",
+  "mergeBase": "1a5c9451f8f30d83ff7404a5d7127149d7ed954c",
+  "reviewedSha": "767d492b8c8244de5732129615eb6a6a1238e32d",
   "coverage": {
-    "total_files": 32,
-    "reviewed_files": 32,
-    "skipped_files": []
+    "total_files": 41,
+    "reviewed_files": 27,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-redact.mjs",
+        "reason": "생성 사본 (원본 tools/shared/issue-redact.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/github-issue-pr-convention/scripts/issue-redact.mjs",
+        "reason": "생성 사본 (원본 tools/shared/issue-redact.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-redact.mjs",
+        "reason": "생성 사본 (원본 tools/shared/issue-redact.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "생성 사본 (원본 tools/shared/issue-tracker.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "생성 사본 (원본 tools/shared/issue-tracker.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "생성 사본 (원본 tools/shared/issue-tracker.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "생성 사본 (원본 tools/shared/issue-tracker.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-end/scripts/capture.mjs",
+        "reason": "생성 사본 (원본 tools/shared/capture.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-start/scripts/capture.mjs",
+        "reason": "생성 사본 (원본 tools/shared/capture.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-end/scripts/commit-check.mjs",
+        "reason": "생성 사본 (원본 tools/shared/commit-check.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-start/scripts/commit-check.mjs",
+        "reason": "생성 사본 (원본 tools/shared/commit-check.mjs 에서 검토, check-shared.sh 일치 확인)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본 (원본 tools/shared/... 에서 검토, build-phase-capability-bundle.mjs --check 일치 확인)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본 (원본 tools/shared/... 에서 검토, build-phase-capability-bundle.mjs --check 일치 확인)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본 (원본 tools/shared/... 에서 검토, build-phase-capability-bundle.mjs --check 일치 확인)"
+      }
+    ]
   },
   "findings": [
     {
-      "path": "skills/issue-merge/scripts/issue-merge-candidates.mjs",
-      "start_line": 205,
-      "end_line": 225,
+      "path": "skills/herdr-orch/scripts/end-tab.sh",
+      "start_line": 20,
+      "end_line": 20,
       "category": "bug",
       "severity": "low",
-      "content": "2회차 수정(5948502)은 `--reason` 만 `--` 로 시작하는 값을 받게 했다. 그런데 그 값이 이 명령이 받는 옵션 이름 자체여도 값으로 먹는다. 그래서 `--reason` 값을 빠뜨리고 `--clear` 를 이어 쓰면 보류 해제가 아니라 사유가 `--clear` 인 보류로 바뀐다. 결과는 의도와 반대 동작이고 exit 0 이다. 재현: 임시 HOME·임시 git 저장소에서 scheduler 저장 파일에 PR 12 항목(status waiting, holdReason old)을 만든다. 그다음 `node skills/issue-merge/scripts/issue-merge.mjs schedule hold --base main --pr 12 --reason --clear` 를 실행하면 rc=0 이다. stdout 은 `\"status\": \"waiting\", \"holdReason\": \"--clear\"` 이고, 저장 파일도 waiting/\"--clear\" 다. 파싱만 봐도 `parseCandidateArgs(['--base','main','--pr','12','--reason','--clear'], 'schedule hold', [...])` 가 `{reason:'--clear'}` 를 돌려주고 clear 는 없다. `--reason --base`·`--reason --pr` 도 같은 방식으로 옵션을 사유로 삼킨다. 1회차 지적의 `--no-ff 금지` 같은 자유 문장은 그대로 받으면서도 이 경우를 막을 수 있다. 값이 accepted 안의 옵션 이름(`--clear`, `--base`, `--pr`, `--reason`)과 정확히 같으면 값 누락(`--reason 에 값이 필요하다`)으로 처리하면 된다."
+      "content": "빈 괄호 수정이 성립하지 않는다. `herdr agent read` 가 stderr 를 전혀 내지 않고 실패하면 `tr '\\n' ' ' <\"$ERR\"` 출력이 0바이트이고, sed 는 입력 줄이 없으면 아무 줄도 처리하지 않아 `s/^$/원인 출력 없음/` 가 적용되지 않는다. 실제로 stderr 없이 exit 1 하는 herdr 스텁으로 실행하면 `✗ herdr agent read 가 실패했다: a1 ()` 가 나온다. 원인 문자열을 변수로 받은 뒤 `${cause:-원인 출력 없음}` 처럼 셸에서 기본값을 채우고, herdr-lookup.test.mjs 에 stderr 가 빈 실패 케이스를 추가해야 한다."
     },
     {
-      "path": "tools/shared/issue-common.mjs",
-      "start_line": 245,
-      "end_line": 251,
-      "category": "style",
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 907,
+      "end_line": 910,
+      "category": "bug",
       "severity": "low",
-      "content": "readFailureReason 은 표에 없는 오류 코드에 `읽지 못했다 (<CODE>)` 를 돌려준다. 그런데 두 호출부(issue-merge-resolver.mjs 의 `--prompt-file`, issue-start-phase.mjs 의 commentFile)가 모두 `… 을 읽지 못했다 (${reason}): <경로>` 로 감싼다. 그래서 같은 말이 두 번 겹친 문장이 나온다. 재현: `ln -s $L/loop $L/loop` 로 순환 링크를 만든다. 그다음 `node skills/issue-merge/scripts/issue-merge.mjs resolver run --worktree . --step 1 --prompt-file $L/loop --out $L/o --runner codex --dry-run` 을 실행하면 stderr 가 `✗ --prompt-file 을 읽지 못했다 (읽지 못했다 (ELOOP)): …` 이고 exit 2 다. ENOENT·EISDIR·EACCES·EPERM 은 표에 있어 문제가 없다. 기본값을 사유만 담은 `알 수 없는 읽기 오류 (<CODE>)` 같은 말로 바꾸면 된다. 사본(skills/*/scripts/issue-common.mjs 4개)도 같다."
+      "content": "python 의 SETTINGS_SECRET 검사가 node 와 순서·범위가 다르다. (1) node cmdConfig 는 loadOrDetect() 로 먼저 읽어서 ~/.issue/settings.json 이 링크 루프면 `✗ SETTINGS_SYMLINK_LOOP: …` 로 멈추는데, python 은 설정을 읽기 전에 토큰 검사를 해 같은 입력(`config set terminals bash,ghp_…`)에 `✗ SETTINGS_SECRET: …` 를 낸다(격리 HOME 에서 재현). (2) node assertWritable 은 경로·값이 같은 기존 오류는 새 오류로 보지 않아, 파일에 이미 terminals=[bash,ghp_…] 가 있으면 같은 값 재설정이 exit 0 으로 통과하지만 python 은 exit 1 로 거부한다. X02/H36 의 'node 와 같은 줄·exit' 목표에 맞추려면 load_or_detect() 뒤에 검사하고, 기존 settings 의 같은 위치 값과 같으면 통과시키는 등 node 규칙을 그대로 옮기는 편이 맞다."
     }
   ]
 }
