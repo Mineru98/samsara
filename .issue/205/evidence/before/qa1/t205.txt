@@ -1,0 +1,186 @@
+######## D13-a 결정적: worktree add 뒤 중단 + 대상 issue.json 이 잘린(0바이트) 상태
+$S/../bin/t205.sh: line 29: 3066557 Killed                  QA_KILL_AFTER="worktree add" QA_KILL_ONCE=$D/killed PATH=$B/bin:$PATH node "$IS" worktree 129 --slug herdr-tab --no-status > /dev/null 2>&1
+중단 실행 exit=137 (137=SIGKILL)
+journal running
+--- 재실행(--recover 없음)
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/d13a/repo-issue-129 (이미 $S/t205/d13a/repo-issue-129 에 연결됨)
+RECOVERY=20261201T074442751Z-45acf528 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+issue.json 크기 워크트리=0 원본=64
+journal recovery-required/PARTIALLY_EXECUTED
+--- --recover
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/d13a/repo-issue-129 (이미 $S/t205/d13a/repo-issue-129 에 연결됨)
+RECOVERY=20261201T074442751Z-45acf528 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았다
+
+✓ 이미 워크트리가 있다: $S/t205/d13a/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=$S/t205/d13a/repo-issue-129
+WORKTREE_DISPLAY=$S/t205/d13a/repo-issue-129
+BRANCH=fix/129-herdr-tab
+exit=0
+issue.json 크기 워크트리=0 원본=64
+diff -r 원본 대 워크트리: 3줄
+journal completed/RECOVERED
+######## D13-b 결정적: 크기는 같고 내용만 다른 파일
+$S/../bin/t205.sh: line 29: 3067024 Killed                  QA_KILL_AFTER="worktree add" QA_KILL_ONCE=$D/killed PATH=$B/bin:$PATH node "$IS" worktree 129 --slug herdr-tab --no-status > /dev/null 2>&1
+중단 실행 exit=137 (137=SIGKILL)
+--- 재실행(--recover 없음)
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/d13b/repo-issue-129 (이미 $S/t205/d13b/repo-issue-129 에 연결됨)
+RECOVERY=20261201T074443329Z-8d688eed partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/d13b/repo-issue-129 (이미 $S/t205/d13b/repo-issue-129 에 연결됨)
+RECOVERY=20261201T074443329Z-8d688eed partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았다
+
+✓ 이미 워크트리가 있다: $S/t205/d13b/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=$S/t205/d13b/repo-issue-129
+WORKTREE_DISPLAY=$S/t205/d13b/repo-issue-129
+BRANCH=fix/129-herdr-tab
+exit=0
+diff -r 원본 대 워크트리: 5줄
+journal completed/RECOVERED
+######## D13-c 실측: 64MB 파일 복사 도중 SIGKILL
+중단 실행 exit=137 (137=SIGKILL)
+kill 시점 워크트리 big.bin 크기=4325376 원본=67108864
+big.bin
+--- 재실행(--recover 없음)
+RECOVERY=20261201T074443896Z-e9d36b20 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 2개가 아직 옮겨지지 않았다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+RECOVERY=20261201T074443896Z-e9d36b20 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 2개가 아직 옮겨지지 않았다
+✓ 이미 워크트리가 있다: $S/t205/d13c/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (2개 파일)
+exit=0
+diff -r 원본 대 워크트리: 1줄
+big.bin
+issue.json
+plan.md
+journal completed/RECOVERED
+######## D15-a 읽을 수 없는(EACCES) 메타데이터 파일
+  브랜치 : fix/129-herdr-tab (신규, origin/main 기준)
+  워크트리: $S/t205/d15a/repo-issue-129
+node:fs:3210
+  binding.copyFile(
+          ^
+
+Error: EACCES: permission denied, copyfile '$S/t205/d15a/repo/.issue/129/unreadable.txt' -> '$S/t205/d15a/repo-issue-129/.issue/129/unreadable.txt'
+    at copyFileSync (node:fs:3210:11)
+    at copyFile (node:internal/fs/cp/cp-sync:101:3)
+    at onFile (node:internal/fs/cp/cp-sync:83:25)
+    at getStats (node:internal/fs/cp/cp-sync:72:12)
+    at cpSyncFn (node:internal/fs/cp/cp-sync:58:10)
+    at cpSync (node:fs:3252:3)
+    at file://$S/repo/skills/issue-start/scripts/issue-start.mjs:672:12
+journal interrupted/PROCESS_EXITED
+2
+--- 권한 복구 뒤 재실행
+RECOVERY=20261201T074444364Z-d52e2d57 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+RECOVERY=20261201T074444364Z-d52e2d57 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았다
+✓ 이미 워크트리가 있다: $S/t205/d15a/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (1개 파일)
+exit=0
+diff -r 원본 대 워크트리: 0줄
+journal completed/RECOVERED
+######## D15-b FIFO 메타데이터
+  브랜치 : fix/129-herdr-tab (신규, origin/main 기준)
+  워크트리: $S/t205/d15b/repo-issue-129
+node:internal/fs/cp/cp-sync:56
+  fsBinding.cpSyncCheckPaths(src, dest, opts.dereference, opts.recursive);
+            ^
+
+Error: Cannot copy a FIFO pipe: $S/t205/d15b/repo-issue-129/.issue/129/pipe
+    at cpSyncFn (node:internal/fs/cp/cp-sync:56:13)
+    at cpSync (node:fs:3252:3)
+    at file://$S/repo/skills/issue-start/scripts/issue-start.mjs:672:12
+    at Array.reduce (<anonymous>)
+    at fill (file://$S/repo/skills/issue-start/scripts/issue-start.mjs:660:6)
+    at carryIssueDir (file://$S/repo/skills/issue-start/scripts/issue-start.mjs:675:10)
+    at createWorktree (file://$S/repo/skills/issue-start/scripts/issue-start.mjs:587:18)
+journal interrupted/PROCESS_EXITED
+--- FIFO 제거 뒤 재실행
+RECOVERY=20261201T074444797Z-26b9db59 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+RECOVERY=20261201T074444797Z-26b9db59 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았다
+✓ 이미 워크트리가 있다: $S/t205/d15b/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (1개 파일)
+exit=0
+diff -r 원본 대 워크트리: 0줄
+journal completed/RECOVERED
+######## D14 T59: worktree add 뒤 중단, 워크트리 디렉터리 삭제(등록만 남음)
+$S/../bin/t205.sh: line 29: 3069233 Killed                  QA_KILL_AFTER="worktree add" QA_KILL_ONCE=$D/killed PATH=$B/bin:$PATH node "$IS" worktree 129 --slug herdr-tab --no-status > /dev/null 2>&1
+중단 실행 exit=137 (137=SIGKILL)
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/t59/repo-issue-129 (이미 $S/t205/t59/repo-issue-129 에 연결됨)
+RECOVERY=20261201T074445228Z-ddf7fd08 unknown-state retryable=false action=inspect
+  · 워크트리 상태를 조회하지 못했다: 
+✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+RECOVERY_HOLD=1
+exit=7
+journal running
+######## 4.6 T06: worktree add 뒤 중단 → operations → 재실행 → --recover → 재요청
+$S/../bin/t205.sh: line 29: 3069552 Killed                  QA_KILL_AFTER="worktree add" QA_KILL_ONCE=$D/killed PATH=$B/bin:$PATH node "$IS" worktree 129 --slug herdr-tab --no-status > /dev/null 2>&1
+중단 실행 exit=137 (137=SIGKILL)
+중단됨  worktree-create #129  running  20261201T074445548Z-c9b5f2e9
+  재조정 partially-executed (action=copy-issue-metadata, retryable=true)
+    · 워크트리는 있고 이슈 메타데이터 2개가 아직 옮겨지지 않았다
+--- 재실행
+RECOVERY=20261201T074445548Z-c9b5f2e9 partially-executed retryable=true action=copy-issue-metadata
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+RECOVERY=20261201T074445548Z-c9b5f2e9 partially-executed retryable=true action=copy-issue-metadata
+✓ 이미 워크트리가 있다: $S/t205/t06/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (2개 파일)
+exit=0
+diff -r 원본 대 워크트리: 0줄
+--- 재요청
+✓ 이미 워크트리가 있다: $S/t205/t06/repo-issue-129
+exit=0
+journal completed/RECOVERED
+worktrees=2 branches=2
+######## 4.6 T33·T57: 중단 뒤 다른 주체가 워크트리를 다른 브랜치로 전환·커밋
+$S/../bin/t205.sh: line 29: 3070451 Killed                  QA_KILL_AFTER="worktree add" QA_KILL_ONCE=$D/killed PATH=$B/bin:$PATH node "$IS" worktree 129 --slug herdr-tab --no-status > /dev/null 2>&1
+중단 실행 exit=137 (137=SIGKILL)
+RECOVERY=20261201T074446234Z-122c3b96 conflicting-state retryable=false action=inspect
+  · 경로에 다른 브랜치(other)의 워크트리가 있다
+RECOVERY_HOLD=1
+exit=7
+사용자 파일: user 브랜치: other
+######## 4.6 T08: 같은 브랜치에서 사용자 미커밋 변경
+$S/../bin/t205.sh: line 29: 3070905 Killed                  QA_KILL_AFTER="worktree add" QA_KILL_ONCE=$D/killed PATH=$B/bin:$PATH node "$IS" worktree 129 --slug herdr-tab --no-status > /dev/null 2>&1
+중단 실행 exit=137 (137=SIGKILL)
+RECOVERY=20261201T074446518Z-2daa2099 externally-modified retryable=false action=inspect
+  · 워크트리에 커밋하지 않은 변경이 있다
+RECOVERY_HOLD=1
+exit=7
+ M a.txt
+?? precious.txt
+precious

@@ -1,0 +1,164 @@
+######## D13-a 결정적: worktree add 뒤 중단 + 대상 issue.json 이 잘린(0바이트) 상태
+중단 실행 exit=137 (137=SIGKILL)
+journal running
+--- 재실행(--recover 없음)
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/d13a/repo-issue-129 (이미 $S/t205/d13a/repo-issue-129 에 연결됨)
+RECOVERY=20261201T075520621Z-ed6ce340 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 2개가 아직 옮겨지지 않았거나 원본과 다르다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+issue.json 크기 워크트리=0 원본=64
+journal recovery-required/PARTIALLY_EXECUTED
+--- --recover
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/d13a/repo-issue-129 (이미 $S/t205/d13a/repo-issue-129 에 연결됨)
+RECOVERY=20261201T075520621Z-ed6ce340 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 2개가 아직 옮겨지지 않았거나 원본과 다르다
+
+✓ 이미 워크트리가 있다: $S/t205/d13a/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (2개 파일)
+WORKTREE_PATH=$S/t205/d13a/repo-issue-129
+WORKTREE_DISPLAY=$S/t205/d13a/repo-issue-129
+BRANCH=fix/129-herdr-tab
+exit=0
+issue.json 크기 워크트리=64 원본=64
+diff -r 원본 대 워크트리: 0줄
+journal completed/RECOVERED
+######## D13-b 결정적: 크기는 같고 내용만 다른 파일
+중단 실행 exit=137 (137=SIGKILL)
+--- 재실행(--recover 없음)
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/d13b/repo-issue-129 (이미 $S/t205/d13b/repo-issue-129 에 연결됨)
+RECOVERY=20261201T075521074Z-c3e521ad partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 2개가 아직 옮겨지지 않았거나 원본과 다르다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/d13b/repo-issue-129 (이미 $S/t205/d13b/repo-issue-129 에 연결됨)
+RECOVERY=20261201T075521074Z-c3e521ad partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 2개가 아직 옮겨지지 않았거나 원본과 다르다
+
+✓ 이미 워크트리가 있다: $S/t205/d13b/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (2개 파일)
+WORKTREE_PATH=$S/t205/d13b/repo-issue-129
+WORKTREE_DISPLAY=$S/t205/d13b/repo-issue-129
+BRANCH=fix/129-herdr-tab
+exit=0
+diff -r 원본 대 워크트리: 0줄
+journal completed/RECOVERED
+######## D13-c 실측: 64MB 파일 복사 도중 SIGKILL
+중단 실행 exit=137 (137=SIGKILL)
+kill 시점 워크트리 big.bin 크기=없음 원본=67108864
+.big.bin.samsara-copy
+--- 재실행(--recover 없음)
+RECOVERY=20261201T075521564Z-2374f43f partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 3개가 아직 옮겨지지 않았거나 원본과 다르다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+RECOVERY=20261201T075521564Z-2374f43f partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 3개가 아직 옮겨지지 않았거나 원본과 다르다
+✓ 이미 워크트리가 있다: $S/t205/d13c/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (3개 파일)
+exit=0
+diff -r 원본 대 워크트리: 0줄
+big.bin
+issue.json
+plan.md
+journal completed/RECOVERED
+######## D15-a 읽을 수 없는(EACCES) 메타데이터 파일
+  브랜치 : fix/129-herdr-tab (신규, origin/main 기준)
+  워크트리: $S/t205/d15a/repo-issue-129
+✗ 이슈 메타데이터를 옮기지 못했다(EACCES): $S/t205/d15a/repo/.issue/129/unreadable.txt
+  워크트리는 그대로 두었다. 이 파일을 읽을 수 있게 고치거나 치운 뒤 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+journal recovery-required/METADATA_COPY_FAILED
+2
+--- 권한 복구 뒤 재실행
+RECOVERY=20261201T075522011Z-c3825510 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았거나 원본과 다르다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+RECOVERY=20261201T075522011Z-c3825510 partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았거나 원본과 다르다
+✓ 이미 워크트리가 있다: $S/t205/d15a/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (1개 파일)
+exit=0
+diff -r 원본 대 워크트리: 0줄
+journal completed/RECOVERED
+######## D15-b FIFO 메타데이터
+  브랜치 : fix/129-herdr-tab (신규, origin/main 기준)
+  워크트리: $S/t205/d15b/repo-issue-129
+✗ 이슈 메타데이터를 옮기지 못했다(일반 파일이 아니다): $S/t205/d15b/repo/.issue/129/pipe
+  워크트리는 그대로 두었다. 이 파일을 읽을 수 있게 고치거나 치운 뒤 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+journal recovery-required/METADATA_COPY_FAILED
+--- FIFO 제거 뒤 재실행
+RECOVERY=20261201T075522421Z-82d8fc0a partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았거나 원본과 다르다
+✗ 중단된 워크트리 생성이 있다. 남은 단계를 이어서 실행하려면 --recover 를 붙여 다시 실행한다.
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+RECOVERY=20261201T075522421Z-82d8fc0a partially-executed retryable=true action=copy-issue-metadata
+  · 워크트리는 있고 이슈 메타데이터 1개가 아직 옮겨지지 않았거나 원본과 다르다
+✓ 이미 워크트리가 있다: $S/t205/d15b/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (1개 파일)
+exit=0
+diff -r 원본 대 워크트리: 0줄
+journal completed/RECOVERED
+######## D14 T59: worktree add 뒤 중단, 워크트리 디렉터리 삭제(등록만 남음)
+중단 실행 exit=137 (137=SIGKILL)
+  브랜치 : fix/129-herdr-tab (기존 재사용)
+  워크트리: $S/t205/t59/repo-issue-129 (이미 $S/t205/t59/repo-issue-129 에 연결됨)
+RECOVERY=20261201T075522844Z-d5f93174 unknown-state retryable=false action=inspect
+  · 워크트리 상태를 조회하지 못했다: 워크트리로 등록된 경로 $S/t205/t59/repo-issue-129 가 없다
+✗ 다른 주체가 바꿨거나 확정할 수 없는 상태라 이어서 실행하지 않았다. 직접 확인한 뒤 정리한다.
+RECOVERY_HOLD=1
+exit=7
+journal running
+######## 4.6 T06: worktree add 뒤 중단 → operations → 재실행 → --recover → 재요청
+중단 실행 exit=137 (137=SIGKILL)
+중단됨  worktree-create #129  running  20261201T075523144Z-648c08a6
+  재조정 partially-executed (action=copy-issue-metadata, retryable=true)
+    · 워크트리는 있고 이슈 메타데이터 2개가 아직 옮겨지지 않았거나 원본과 다르다
+--- 재실행
+RECOVERY=20261201T075523144Z-648c08a6 partially-executed retryable=true action=copy-issue-metadata
+RECOVERY_HOLD=1
+exit=7
+--- --recover
+RECOVERY=20261201T075523144Z-648c08a6 partially-executed retryable=true action=copy-issue-metadata
+✓ 이미 워크트리가 있다: $S/t205/t06/repo-issue-129
+  .issue/129/ 를 워크트리로 복사했다 (2개 파일)
+exit=0
+diff -r 원본 대 워크트리: 0줄
+--- 재요청
+✓ 이미 워크트리가 있다: $S/t205/t06/repo-issue-129
+exit=0
+journal completed/RECOVERED
+worktrees=2 branches=2
+######## 4.6 T33·T57: 중단 뒤 다른 주체가 워크트리를 다른 브랜치로 전환·커밋
+중단 실행 exit=137 (137=SIGKILL)
+RECOVERY=20261201T075524106Z-5d0a4005 conflicting-state retryable=false action=inspect
+  · 경로에 다른 브랜치(other)의 워크트리가 있다
+RECOVERY_HOLD=1
+exit=7
+사용자 파일: user 브랜치: other
+######## 4.6 T08: 같은 브랜치에서 사용자 미커밋 변경
+중단 실행 exit=137 (137=SIGKILL)
+RECOVERY=20261201T075524620Z-7b98efd9 externally-modified retryable=false action=inspect
+  · 워크트리에 커밋하지 않은 변경이 있다
+RECOVERY_HOLD=1
+exit=7
+ M a.txt
+?? precious.txt
+precious
