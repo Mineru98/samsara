@@ -109,7 +109,7 @@ function cmdInventory(args) {
 
   const seen = listWorktrees(root)
     // base 워크트리(주 체크아웃)와 이 스크립트가 만든 보조 트리는 통합 대상이 아니다.
-    .filter((w) => w.branch !== base && !w.path.includes(`${WORKSPACE_DIR}/merge/`))
+    .filter((w) => w.branch !== base && !w.path.startsWith(path.join(root, WORKSPACE_DIR, 'merge') + path.sep))
     .map((w) => {
       const item = { path: w.path, branch: w.branch, detached: w.detached, ahead: null, changedFiles: [] };
 
