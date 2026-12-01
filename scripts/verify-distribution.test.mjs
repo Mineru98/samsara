@@ -5,6 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { pluginCacheCopy, verifyDistribution } from './verify-distribution.mjs';
 
+// TMPDIR 이 다른 git 저장소 안에 있어도 테스트가 만든 임시 폴더에서 그 저장소를 찾지 않게 한다.
+process.env.GIT_CEILING_DIRECTORIES = tmpdir();
+
 const byId = (report) => Object.fromEntries(report.results.map((r) => [r.id, r]));
 const NOT_RUN = ['marketplace-install', 'other-platforms', 'security-tests'];
 
