@@ -367,9 +367,12 @@ test('agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 �
     { name: 'helper', pane_id: 'p1', agent_status: 'idle', cwd: f.repo, foreground_cwd: path.join(wt, 'sub') },
     { name: 'merge-129-130', pane_id: 'p2', agent_status: 'working', cwd: f.repo },
     { name: 'issue-131', pane_id: 'p3', agent_status: 'blocked', cwd: f.repo },
+    { name: 'issue-129', pane_id: 'p9', agent_status: 'working', cwd: '/other-repo', foreground_cwd: '/other-repo' },
   ] } }));
 
-  const all = Object.fromEntries(f.json(['agents']).agents.map((a) => [a.name, a]));
+  const listed = f.json(['agents']).agents;
+  assert.equal(listed.some((a) => a.paneId === 'p9'), false, '다른 저장소의 issue-129 는 이 저장소의 agent 가 아니다');
+  const all = Object.fromEntries(listed.map((a) => [a.name, a]));
   assert.deepEqual([all.helper.role, all.helper.issueIds, all.helper.worktreePath], ['other', [129], wt]);
   assert.deepEqual([all['merge-129-130'].role, all['merge-129-130'].issueIds], ['merge', [129, 130]]);
   assert.deepEqual(all['orch-0400'].issueIds, []);
@@ -383,7 +386,37 @@ test('agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 �
   assert.deepEqual(conflicts('merge-130-140'), ['merge-129-130']);
   assert.deepEqual(conflicts('merge-131'), []);
 
+  writeFileSync(path.join(f.dir, 'agents.json'), JSON.stringify({ result: { agents: [
+    { name: 'issue-129', pane_id: 'p1', agent_status: 'working', cwd: f.repo },
+    { name: null, pane_id: 'p2', agent_status: 'idle', cwd: wt },
+  ] } }));
+  const dup = f.json(['doctor', '--offline']).findings.find((x) => x.code === 'OWNERSHIP_MISMATCH');
+  assert.deepEqual(dup.observedState, { issueId: 129, agents: ['issue-129', 'p2'] });
+
   writeFileSync(path.join(f.dir, 'herdr-down'), '');
   const down = f.json(['agents', '--for', 'issue-129']);
   assert.deepEqual([down.available, down.agents], [false, []]);
+});
+
+test('이슈를 모르는 작업은 워크트리 lock 을 쥔 프로세스가 살아 있으면 진행 중이다', async (t) => {
+  const f = fixture(t);
+  const wt = path.join(f.dir, 'some-worktree');
+  mkdirSync(path.join(f.common, 'samsara', 'journal'), { recursive: true });
+  const journal = await import(fileURLToPath(new URL('./issue-journal.mjs', import.meta.url)));
+  let op = journal.beginOperation({ cwd: f.repo, operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${wt}`, issueId: null, worktreePath: wt });
+  op = journal.transition(op, 'prepared');
+  journal.transition(op, 'running');
+  assert.equal(f.json(['operations']).operations[0].active, false);
+
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { withLocks } from ${JSON.stringify(LOCK_MODULE)};
+    withLocks([{ scope: 'worktree', id: ${JSON.stringify(wt)} }], () => {
+      process.stdout.write('held\\n');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000);
+    }, { cwd: ${JSON.stringify(f.repo)}, operation: 'test holder' });
+  `], { cwd: f.repo, env: f.env, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGKILL'); });
+  await new Promise((resolve) => child.stdout.once('data', resolve));
+  const [running] = f.json(['operations']).operations;
+  assert.deepEqual([running.active, running.suggestedAction], [true, null]);
 });

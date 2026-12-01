@@ -31,7 +31,7 @@ node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
 
 ## 판정
 
-`operations` 의 `active` 는 그 이슈 lock 을 살아 있는 프로세스가 쥐고 있다는 뜻이다. 작업이 실제로 도는 중이라 복구 안내를 내지 않는다.
+`operations` 의 `active` 는 그 이슈 lock(이슈를 모르는 작업은 그 워크트리 lock)을 살아 있는 프로세스가 쥐고 있다는 뜻이다. 작업이 실제로 도는 중이라 복구 안내를 내지 않는다. 다른 명령이 같은 lock 을 쥐고 있는 동안에도 `active` 로 보이므로, 끝난 뒤 다시 조회한다.
 `active: false` 인 끝나지 않은 작업은 중단된 것이다. 워크트리 생성은 `issue-recovery` 처리기로 브랜치·워크트리·HEAD·사용자 변경·이슈 메타데이터를 관측해 `recovery.classification` 을 채운다.
 
 `locks` 의 `ownerState`
@@ -46,7 +46,8 @@ node <skill>/scripts/issue-start.mjs doctor     [--offline] [--json]
 
 `kind` 는 `lock`(`*.lock`), `claim`(`*.lock.reclaim-<token>`, 회수 중), `pending`(`*.lock.<token>.tmp`, 대기자의 소유자 기록)이다.
 
-`agents` 의 `role` 은 agent 이름에서 정한다. `issue-<N>` 은 `start`, `merge-<N>-<M>…` 은 `merge`, 나머지는 `other` 다.
+`agents` 는 작업 폴더가 이 저장소의 주 체크아웃이나 워크트리 안에 있는 agent 만 보여 준다. 이슈 번호는 저장소마다 따로라서 다른 저장소의 `issue-<N>` 은 이 저장소의 이슈에 붙은 것이 아니다.
+`role` 은 agent 이름에서 정한다. `issue-<N>` 은 `start`, `merge-<N>-<M>…` 은 `merge`, 나머지는 `other` 다.
 `issueIds` 는 이름의 번호와, agent 의 작업 폴더가 들어 있는 워크트리의 이슈 번호를 합친 것이다.
 `--for <agent-name>` 은 그 이름으로 새 agent 를 띄우면 겹치는 agent 만 남긴다. 같은 이름이거나, 같은 이슈에 같은 역할(`merge` 끼리, 그 밖끼리)로 붙은 agent 다.
 herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 겹치는 agent 가 있으면 아무것도 만들지 않고 exit 4 로 멈춘다.
@@ -254,7 +255,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `WORKTREE_MISSING` | warn | 등록됐지만 폴더가 없는 워크트리 |
 | `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA` | error | 읽지 못한 scheduler 파일 |
 | `SCHEDULER_FAILED` | warn | 재시도 상한을 넘은 scheduler 항목 |
-| `OWNERSHIP_MISMATCH` | error | 한 이슈에 착수 agent 가 둘 이상 |
+| `OWNERSHIP_MISMATCH` | error | 한 이슈에 merge 가 아닌 agent(착수 tab, 그 워크트리 안에서 도는 agent)가 둘 이상. `start-tab.sh` 가 막는 조합과 같다 |
 | `LABEL_STATE_MISMATCH` | error | 열린 이슈에 `status:close` 라벨(R-16) |
 | `REMOTE_STATE_UNKNOWN` | warn | 트래커 조회 실패로 라벨·state 를 확인하지 못함 |
 

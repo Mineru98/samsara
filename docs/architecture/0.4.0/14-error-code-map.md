@@ -83,7 +83,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
 | --- | --- | --- | --- | --- | --- |
 | `RECOVERY_REQUIRED` | `RECOVERY_REQUIRED` | doctor finding (중단된 작업, scheduler 복구 대기) | 0 (`ok: false`) | 분류를 따름 | true |
-| `OWNERSHIP_MISMATCH` | `OWNERSHIP_MISMATCH` | doctor finding (한 이슈에 착수 agent 둘 이상) | 0 | false | false |
+| `OWNERSHIP_MISMATCH` | `OWNERSHIP_MISMATCH` | doctor finding (한 이슈에 merge 가 아닌 agent 둘 이상) | 0 | false | false |
 | `LABEL_STATE_MISMATCH` | - | doctor finding (R-16) | 0 | false | true |
 | `REMOTE_STATE_UNKNOWN` | `REMOTE_STATE_UNKNOWN` | doctor finding (트래커 조회 실패) | 0 | true | false |
 | `WORKTREE_MISSING`, `SCHEDULER_FAILED`, `OPERATION_RUNNING` | - | doctor finding | 0 | - | false |

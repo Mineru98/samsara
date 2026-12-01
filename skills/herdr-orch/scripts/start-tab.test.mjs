@@ -18,16 +18,20 @@ case "$1 $2" in
 esac
 `;
 
-function run(t, agents, name, { listFails = false } = {}) {
+function run(t, agents, name, { listFails = false, worktree = null } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'start-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
   const repo = path.join(root, 'repo');
   mkdirSync(bin);
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB, { mode: 0o755 });
-  writeFileSync(path.join(root, 'agents.json'), JSON.stringify({ result: { agents } }));
+  writeFileSync(path.join(root, 'agents.json'), JSON.stringify({ result: { agents } }).replaceAll(REPO, repo));
   if (listFails) writeFileSync(path.join(root, 'list-fails'), '');
   spawnSync('git', ['init', '-q', repo]);
+  if (worktree) {
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
+    spawnSync('git', ['worktree', 'add', '-q', '-b', `fix/${worktree}-x`, path.join(root, `repo-issue-${worktree}`)], { cwd: repo });
+  }
   const r = spawnSync('bash', [SCRIPT, name, `${name} label`, '/issue-start'], {
     cwd: repo,
     encoding: 'utf8',
@@ -37,7 +41,8 @@ function run(t, agents, name, { listFails = false } = {}) {
   return { ...r, calls, tabCreates: calls.split('\n').filter((line) => line.startsWith('herdr tab create')).length };
 }
 
-const agent = (name, extra = {}) => ({ name, pane_id: `w9:p-${name}`, tab_id: 'w9:t1', agent_status: 'working', cwd: '/', ...extra });
+const REPO = '<repo>';
+const agent = (name, extra = {}) => ({ name, pane_id: `w9:p-${name}`, tab_id: 'w9:t1', agent_status: 'working', cwd: REPO, ...extra });
 
 test('이미 같은 이슈에 착수 agent 가 붙어 있으면 tab 을 만들지 않고 exit 4', (t) => {
   const r = run(t, [agent('orch-0400'), agent('issue-901', { agent_status: 'blocked' })], 'issue-901');
@@ -65,5 +70,19 @@ test('agent 목록을 조회하지 못하면 띄우지 않고 exit 4', (t) => {
   const r = run(t, [], 'issue-901', { listFails: true });
   assert.equal(r.status, 4);
   assert.equal(r.stdout.trim(), 'issue-901 - - AGENT_LOOKUP_FAILED');
+  assert.equal(r.tabCreates, 0);
+});
+
+test('다른 저장소에서 도는 같은 이름의 agent 는 겹치지 않는다', (t) => {
+  const r = run(t, [agent('issue-901', { cwd: '/elsewhere', foreground_cwd: '/elsewhere' })], 'issue-901');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.tabCreates, 1);
+});
+
+test('이슈 워크트리 안에서 도는 이름 없는 agent 와 겹치면 그 pane 을 알리고 멈춘다', (t) => {
+  const r = run(t, [agent(null, { pane_id: 'w9:p7', cwd: `${REPO}/../repo-issue-901` })], 'issue-901', { worktree: 901 });
+  assert.equal(r.status, 4, r.stderr);
+  assert.equal(r.stdout.trim(), 'issue-901 - - ALREADY_RUNNING:-@w9:p7');
+  assert.equal(r.stderr, '');
   assert.equal(r.tabCreates, 0);
 });

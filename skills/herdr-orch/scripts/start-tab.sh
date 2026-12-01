@@ -18,7 +18,7 @@ set -euo pipefail
 NAME=$1 LABEL=$2 PROMPT=$3
 j() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
 OBSERVE="$(cd "$(dirname "$0")/../../issue-start/scripts" && pwd)/issue-start.mjs"
-A=$(node "$OBSERVE" agents --for "$NAME" --json 2>/dev/null) && D=$(echo "$A" | j '"AGENT_LOOKUP_FAILED" if not d["available"] else ",".join(a["name"]+"@"+str(a["paneId"]) for a in d["agents"])') || D=AGENT_LOOKUP_FAILED
+A=$(node "$OBSERVE" agents --for "$NAME" --json 2>/dev/null) && D=$(echo "$A" | j '"AGENT_LOOKUP_FAILED" if not d["available"] else ",".join((a["name"] or "-")+"@"+str(a["paneId"]) for a in d["agents"])') || D=AGENT_LOOKUP_FAILED
 case "$D" in
   "") ;;
   AGENT_LOOKUP_FAILED) echo "$NAME - - AGENT_LOOKUP_FAILED"; exit 4;;

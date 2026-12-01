@@ -82,15 +82,18 @@ function collectAgents(ctx) {
     ctx.agents = { available: false, error: r.code === 0 ? 'herdr agent list 출력이 JSON 이 아니다' : (r.err || r.out || 'herdr 를 실행하지 못했다'), agents: [] };
     return ctx.agents;
   }
-  const worktrees = collectWorktrees(ctx).filter((wt) => wt.issueId !== null && !wt.main);
   const real = (p) => { try { return fs.realpathSync(p); } catch { return p ? path.resolve(p) : null; } };
   const inside = (dir, wt) => dir && (dir === real(wt.path) || dir.startsWith(`${real(wt.path)}${path.sep}`));
+  const all = collectWorktrees(ctx);
+  const worktrees = all.filter((wt) => wt.issueId !== null && !wt.main);
+  const dirsOf = (a) => [real(a.cwd), real(a.foreground_cwd)].filter(Boolean);
   ctx.agents = {
     available: true,
     error: null,
-    agents: list.map((a) => {
+    // 이슈 번호는 저장소마다 따로다. 다른 저장소에서 도는 같은 이름의 agent 는 이 저장소의 이슈에 붙은 것이 아니다.
+    agents: list.filter((a) => dirsOf(a).some((dir) => all.some((wt) => inside(dir, wt)))).map((a) => {
       const { role, issueIds } = roleOf(a.name);
-      const dirs = [real(a.cwd), real(a.foreground_cwd)];
+      const dirs = dirsOf(a);
       const here = worktrees.find((wt) => dirs.some((dir) => inside(dir, wt)));
       const ids = [...new Set([...issueIds, ...(here ? [here.issueId] : [])])];
       const worktree = here ?? worktrees.find((wt) => ids.includes(wt.issueId)) ?? null;
@@ -175,8 +178,10 @@ function collectQueue(ctx) {
  */
 function collectOperations(ctx) {
   if (ctx.operations) return ctx.operations;
-  const heldIssues = new Set(collectLocks(ctx)
-    .filter((l) => l.kind === 'lock' && l.scope === 'issue' && LIVE_OWNER.includes(l.ownerState)).map((l) => String(l.id)));
+  const held = collectLocks(ctx).filter((l) => l.kind === 'lock' && LIVE_OWNER.includes(l.ownerState));
+  const heldIssues = new Set(held.filter((l) => l.scope === 'issue').map((l) => String(l.id)));
+  const heldWorktrees = new Set(held.filter((l) => l.scope === 'worktree').map((l) => l.id));
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
   const operations = [];
   const unreadable = [];
   for (const item of listOperations(ctx.root)) {
@@ -186,7 +191,9 @@ function collectOperations(ctx) {
     }
     const op = item.record;
     if (TRANSITIONS[op.status].length === 0) continue;
-    const active = op.issueId !== null && heldIssues.has(String(op.issueId));
+    // 실행 경계는 이슈 lock 이나(이슈를 모르면) 워크트리 lock 을 쥔다. 다른 명령이 같은 lock 을 쥐어도 active 로 보인다.
+    const active = (op.issueId !== null && heldIssues.has(String(op.issueId)))
+      || (op.worktreePath !== null && heldWorktrees.has(real(op.worktreePath)));
     const recovery = !active && op.operationType === 'worktree-create'
       ? reconcileWorktreeCreate(ctx.root, op, { pendingMetadata: (target) => ctx.pendingMetadata(op, target) })
       : null;
@@ -356,8 +363,8 @@ function doctor(ctx, opts) {
   if (!agents.available) check('agents', 'skipped', agents.error);
   else {
     const starts = new Map();
-    for (const a of agents.agents.filter((x) => x.role === 'start')) {
-      for (const id of a.issueIds) starts.set(id, [...(starts.get(id) ?? []), a.name]);
+    for (const a of agents.agents.filter((x) => x.role !== 'merge')) {
+      for (const id of a.issueIds) starts.set(id, [...(starts.get(id) ?? []), a.name ?? a.paneId]);
     }
     for (const [id, names] of starts) {
       if (names.length < 2) continue;
