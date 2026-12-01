@@ -311,6 +311,8 @@ merge 결과는 base-tree 에서 돌린다. merge 전과 브랜치 단독은 bas
 
    출력의 `issueState` 가 `CLOSED` 면 merge 와 함께 자동으로 닫힌 것이다. 5절 `이미 자동으로 닫혀 있다면` 대로 다시 연다. 실패 기록은 그대로 두므로 scheduler 는 이 이슈를 완료로 보지 않는다. `--comment-file` 은 함께 받지 않는다.
 
+   복구해 통합 검증을 다시 통과시킨 뒤 `close --issue 21 --integration passed` 로 닫으면, 이 close 가 앞의 실패 기록도 함께 끝낸다. 실패 기록은 지우지 않고 상태만 `completed` 로 바꾼다. `errorCode` 는 `INTEGRATION_FAILED` 로 남아 실패 이력이 되고, `recoveryAction` 에는 해소한 close 의 operationId 가 적힌다. 그래서 `doctor` 와 `operations` 는 이 기록을 조치가 필요한 작업으로 세지 않는다. 이미 닫힌 이슈에 `--integration passed` 를 다시 실행해도 남은 실패 기록을 같은 방식으로 끝낸다.
+
    실패 기록은 그 PR 의 이번 merge(Journal 의 `pr-merge`) 뒤에 남은 것만 유효하다. close 와 scheduler 가 같은 구간을 본다. 그래서 revert 뒤 새 PR 을 `issue-merge merge` 로 merge 한 다음 회차의 close 는 지난 실패 기록에 막히지 않는다. 그 PR 의 merge 기록을 찾지 못하면(Journal 정리로 지워졌거나 GitHub 에서 직접 merge 했다) 회차를 가를 수 없으므로, 이 이슈의 마지막 close 기록이 실패일 때 막는 쪽으로 본다. 이때 통합 검증을 통과했으면 `--integration passed` 로 닫는다. `issue-merge merge` 를 거치지 않고 merge 한 PR 은 묶을 merge 기록이 없어 `MERGE_RECORD_MISSING`(exit 3)으로 멈춘다. 이때는 이슈를 닫지 말고 실패를 이슈 코멘트로 남긴다.
 
 2. 원인을 조사해 그 이슈에 코멘트로 남긴다. 어떤 조합에서 깨졌는지 명시한다.
