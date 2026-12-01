@@ -1,0 +1,99 @@
+######## nonwritable-locks
+[gh-env detect] rc=1 out=0B err=351B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-nonwrit
+[gh-env status] rc=1 out=0B err=351B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-nonwrit
+[gh-env config get] rc=0 out=347B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=351B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-nonwrit
+[issue-start doctor --offline] rc=0 out=973B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=28B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=0 out=1296B err=0B 스택줄=0 Node원문=0 | 
+######## nonwritable-issue
+[gh-env detect] rc=1 out=0B err=345B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-nonwrit
+[gh-env status] rc=1 out=0B err=345B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-nonwrit
+[gh-env config get] rc=0 out=347B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=345B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-nonwrit
+[issue-start doctor --offline] rc=0 out=967B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=92B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=0 out=1296B err=0B 스택줄=0 Node원문=0 | 
+######## issue-is-file
+[gh-env detect] rc=1 out=0B err=314B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-issue-i
+[gh-env status] rc=1 out=0B err=314B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-issue-i
+[gh-env config get] rc=0 out=343B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=314B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-issue-i
+[issue-start doctor --offline] rc=0 out=936B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=1 out=0B err=314B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-issue-i
+[issue-start locks] rc=1 out=0B err=314B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings ($W/h19/work/tmp.TvrEKqWyPw/home-issue-i
+[issue-start queue] rc=0 out=92B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=0 out=1296B err=0B 스택줄=0 Node원문=0 | 
+######## settings-is-dir
+[gh-env detect] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-is-dir/.issue/set
+[gh-env status] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-is-dir/.issue/set
+[gh-env config get] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-is-dir/.issue/set
+[gh-env config set] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-is-dir/.issue/set
+[issue-start doctor --offline] rc=0 out=1123B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=92B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-is-dir/.issue/set
+[issue-start worktree 5 --dry-run] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-is-dir/.issue/set
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=1 out=0B err=328B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-is-dir/.issue/set
+######## settings-unreadable
+[gh-env detect] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-unreadable/.issue
+[gh-env status] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-unreadable/.issue
+[gh-env config get] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-unreadable/.issue
+[gh-env config set] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-unreadable/.issue
+[issue-start doctor --offline] rc=0 out=1119B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=92B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-unreadable/.issue
+[issue-start worktree 5 --dry-run] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-unreadable/.issue
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=0 out=426B err=0B 스택줄=0 Node원문=0 | 
+[issue-end context] rc=1 out=0B err=320B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: $W/h19/work/tmp.TvrEKqWyPw/home-settings-unreadable/.issue
+R=$W/h19/work/tmp.TvrEKqWyPw

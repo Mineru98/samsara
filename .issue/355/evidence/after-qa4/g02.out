@@ -1,0 +1,29 @@
+HEAD de780c98be482f6d1ffd22e3eeb1b404cae2357b
+##### G02 링크 루프
+--- $ node $R/skills/issue-start/scripts/issue-start.mjs operations
+rc=1
+[stdout]
+[stderr]
+✗ LOCK_UNSAFE_PATH: global-user-settings ($T/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+--- $ node $R/skills/issue-start/scripts/issue-start.mjs doctor --offline
+rc=0
+[stdout]
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $T/repo/.git
+[error] settings: 설정 파일 문제 1개
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+[stderr]
+--- $ node $R/skills/issue-start/scripts/issue-start.mjs locks
+rc=1
+[stdout]
+[stderr]
+✗ LOCK_UNSAFE_PATH: global-user-settings ($T/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+--- $ node $R/skills/gh-setup/scripts/gh-env.mjs status
+rc=1
+[stdout]
+[stderr]
+✗ SETTINGS_SYMLINK_LOOP: $T/home/.issue — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
