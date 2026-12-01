@@ -220,6 +220,7 @@ flowchart TD
 # 상태 조회
 
 진행 중·중단된 작업, 남은 lock, scheduler, agent 대응은 `node <skill>/scripts/issue-start.mjs operations|worktrees|locks|queue|agents|doctor [--json]` 로 본다.
+이슈 묶음 하나를 의존 그래프와 함께 한 번에 보려면 `overview <n>... [--mermaid] [--offline] [--json]` 을 쓴다.
 읽기 전용이고 승인 근거가 아니다. 명령·JSON 구조·복구 안내는 `references/observe.md`.
 `worktree` 가 exit 7(`RECOVERY_HOLD`)로 멈추면 `operations` 로 기록과 분류를 먼저 본다.
 
