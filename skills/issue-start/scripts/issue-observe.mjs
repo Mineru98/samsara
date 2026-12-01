@@ -815,6 +815,9 @@ export function runObserveCli(command, argv, ctx) {
     else if (arg === '--offline' && command === 'overview') opts.offline = true;
     else if (arg === '--mermaid' && command === 'overview') opts.mermaid = true;
     else if (command === 'overview' && /^#?\d+$/.test(arg)) opts.issues = [...new Set([...(opts.issues ?? []), Number(arg.replace('#', ''))])];
+    else if (command === 'overview' && !arg.startsWith('-')) {
+      return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `이슈 번호가 아니다: ${arg} (overview <이슈 번호>...)`), 2);
+    }
     else return exitWith(opts, command, new ObserveError('INVALID_REQUEST', `알 수 없는 옵션: ${arg}`), 2);
   }
   if (command === 'overview' && !opts.issues?.length) {

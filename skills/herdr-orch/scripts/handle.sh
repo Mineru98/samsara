@@ -5,6 +5,9 @@
 #   - issue-merge 6 일괄 승인, cursor on "1. 전부 승인"   → enter, only when every MERGE-BATCH line passes batch_mismatch
 # Anything else blocked/done/idle is printed as NEEDS <agent> with the screen tail.
 # usage: handle.sh <agent>...
+usage() { printf '%s\n' "사용법: handle.sh <agent-name>..." "  agent 마다 검증된 일상 화면에 자동으로 답하고, 나머지는 NEEDS <agent> 로 출력한다." >&2; exit 2; }
+[ $# -ge 1 ] || usage
+for a in "$@"; do case $a in -*) usage;; esac; done
 H=$(cd "$(dirname "$0")" && pwd)
 
 # Same checks as SKILL.md "issue-merge 6단계 일괄 승인". Prints the first mismatch, nothing when all pass.

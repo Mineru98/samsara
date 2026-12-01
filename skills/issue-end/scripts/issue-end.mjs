@@ -62,7 +62,8 @@ import { runBranchPushCli } from './issue-history.mjs';
 import { withLocks } from './issue-lock.mjs';
 import { reportSettingsError } from './issue-settings.mjs';
 
-const USAGE = `Usage: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+const USAGE = `사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
 
   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
   --base <branch>    기준 브랜치 고정
@@ -442,7 +443,7 @@ function requireNullableRecord(value, label, keys) {
 }
 
 function parsePhaseRequest(file) {
-  if (!path.isAbsolute(file ?? '')) throw new Error('--request must be an absolute JSON path');
+  if (!path.isAbsolute(file ?? '')) throw new Error('--request <JSON 파일의 절대 경로> 가 필요하다');
   const request = parseCanonicalJson(readFileSync(file));
   requireExactKeys(
     request,
@@ -794,7 +795,7 @@ function cmdPhase(args) {
     process.stdout.write(canonicalJsonBytes(envelope));
     if (envelope.handback.disposition === 'held') process.exitCode = 3;
   } catch (error) {
-    console.error(`PHASE_REQUEST_INVALID: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 2;
   }
 }
@@ -802,6 +803,16 @@ function cmdPhase(args) {
 // ---------------------------------------------------------------- entry
 
 const [, , sub, ...rest] = process.argv;
+const COMMANDS = ['context', 'init', 'commit', 'mirror', 'urls', 'report-check', 'pr-body-check', 'ontology-guard',
+  'commit-check', 'branch-push', 'sync-base', 'status', 'pure-tree', 'phase'];
+if ([sub, ...rest].includes('--help') || [sub, ...rest].includes('-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+if (!COMMANDS.includes(sub)) {
+  console.error(`✗ ${sub ? `알 수 없는 명령: ${sub}` : '명령이 필요하다'}\n\n${USAGE}`);
+  process.exit(2);
+}
 const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
 
 reportSettingsError(() => {
@@ -820,8 +831,5 @@ reportSettingsError(() => {
     case 'status': cmdStatus(args); break;
     case 'pure-tree': cmdPureTree(args); break;
     case 'phase': cmdPhase(args); break;
-    default:
-      console.error(USAGE);
-      process.exit(1);
   }
 });

@@ -406,8 +406,10 @@ function fail(message, code = 2) {
   process.exit(code);
 }
 
-function usage() {
-  console.log(`사용법: issue-version.mjs <command> [options]
+function usage(exitCode = 2, reason = '') {
+  const write = exitCode === 0 ? console.log : console.error;
+  if (reason) console.error(`✗ ${reason}\n`);
+  write(`사용법: issue-version.mjs <command> [options]
 
   current                          현재 버전 상태를 진단한다 (태그 · ${VERSION_SOURCES.length}개 파일)
   plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
@@ -427,6 +429,7 @@ function usage() {
       --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
       --dry-run                    실제로 태그·릴리즈를 만들지 않는다
 `);
+  process.exit(exitCode);
 }
 
 function resolveCurrent(root) {
@@ -952,7 +955,7 @@ function parseArgs(argv) {
     else if (arg === '--out') options.out = argv[++index];
     else if (arg === '--notes-file') options.notesFile = argv[++index];
     else if (arg === '--help' || arg === '-h') options.help = true;
-    else if (arg.startsWith('--')) fail(`알 수 없는 옵션: ${arg}`);
+    else if (arg.startsWith('--')) options.unknown ??= arg;
     else options.positional.push(arg);
   }
   return options;
@@ -961,7 +964,10 @@ function parseArgs(argv) {
 function main(argv) {
   const options = parseArgs(argv);
   const [command, ...rest] = options.positional;
-  if (!command || options.help) { usage(); process.exit(command ? 0 : 2); }
+  if (options.help) usage(0);
+  if (options.unknown) usage(2, `알 수 없는 옵션: ${options.unknown}`);
+  if (!command) usage(2, '명령이 필요하다');
+  if (!['current', 'plan', 'bump', 'set', 'notes', 'pr', 'release'].includes(command)) usage(2, `알 수 없는 명령: ${command}`);
   const root = repoRoot();
   if (command === 'current') return cmdCurrent(root);
   if (command === 'plan') return cmdPlan(root, rest[0]);
@@ -969,9 +975,7 @@ function main(argv) {
   if (command === 'set') return cmdSet(root, rest[0], options);
   if (command === 'notes') return cmdNotes(root, options);
   if (command === 'pr') return cmdPr(root, rest[0], options);
-  if (command === 'release') return cmdRelease(root, rest[0], options);
-  usage();
-  process.exit(2);
+  return cmdRelease(root, rest[0], options);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {

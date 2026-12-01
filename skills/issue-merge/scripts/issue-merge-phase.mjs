@@ -67,7 +67,7 @@ const exactKeys = (value, keys, label) => contractExactKeys(value, keys, label, 
 
 const parseRequest = (requestPath) => {
   if (typeof requestPath !== 'string' || !path.isAbsolute(requestPath)) {
-    throw new TypeError('--request must be an absolute JSON path');
+    throw new TypeError('--request <JSON 파일의 절대 경로> 가 필요하다');
   }
   const request = parseCanonicalJson(readFileSync(requestPath));
   exactKeys(request, REQUEST_KEYS, 'request');
@@ -660,7 +660,7 @@ export const cmdPhase = (args) => {
     if (result.handback.disposition === 'held') process.exitCode = 3;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`ERROR: invalid phase request: ${message}\n`);
+    process.stderr.write(`✗ PHASE_REQUEST_INVALID: phase 요청을 처리하지 못했다: ${message}\n`);
     process.exitCode = 2;
   }
 };

@@ -4,6 +4,10 @@
 # Refuses when another session's issue-sync stash is in the main checkout (old skills pop the top stash).
 # usage: start-finish.sh <agent-name> <main-checkout>
 set -uo pipefail
+usage() { printf '%s\n' "사용법: start-finish.sh <agent-name> <main-checkout>" "  issue-start 의 마지막 질문 화면에 답하고 Submit 한다." >&2; exit 2; }
+[ $# -eq 2 ] || usage
+case $1 in -*) usage;; esac
+[ -d "$2" ] || usage
 A=$1; M=$2
 P=$(herdr agent get "$A" | python3 -c "import sys,json;print(json.load(sys.stdin)['result']['agent']['pane_id'])")
 [ "$(git -C "$M" stash list | grep -c issue-sync)" = 0 ] || { echo "WAIT: 메인 폴더에 다른 세션의 issue-sync stash 가 있음"; exit 2; }

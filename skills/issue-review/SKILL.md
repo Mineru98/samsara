@@ -148,7 +148,7 @@ node <issue-review>/scripts/issue-review.mjs record --issue {issue_number} \
 `--target` 에는 1절에서 받은 `REVIEW_TARGET` 을 그대로 넘긴다. 리뷰하는 사이에 코드 커밋이 끼었으면 exit 4 로 거부하므로 1절부터 다시 한다.
 
 `.issue/{issue_number}/evidence/review.json` 이 생긴다. 증거 폴더에 있으므로 증거 커밋·미러에 함께 실린다.
-출력의 `BLOCKING=` 이 critical + high 개수다. exit 2 면 입력 형식이나 커버리지 합이 틀린 것이니 서브에이전트에 고쳐 쓰게 한다.
+출력의 `BLOCKING=` 이 critical + high 개수다. exit 2 면 오류 줄을 본다. `--target 의 커밋을 … 찾지 못했다` 면 1절의 `REVIEW_TARGET` 을 다시 받아 넘기고, `--input 파일이 …` 면 경로를 확인한다. 그 밖은 입력 형식이나 커버리지 합이 틀린 것이니 서브에이전트에 고쳐 쓰게 한다.
 
 ## 6. 호출자에게 돌려주기
 

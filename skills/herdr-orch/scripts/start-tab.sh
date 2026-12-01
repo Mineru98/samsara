@@ -19,6 +19,9 @@
 #   If the prompt text is left in the input box (Enter was dropped), it sends enter once and checks again.
 #   START_TIMEOUT_MS: how long to wait for working after the prompt (default 15000).
 set -euo pipefail
+usage() { printf '%s\n' "사용법: [ORCH=codex] [LAUNCH=\"<cmd>\"] start-tab.sh <agent-name> <tab-label> <prompt>" "  작업 하나에 herdr tab 을 열고 cc(또는 cx)를 띄워 첫 프롬프트를 보낸다." >&2; exit 2; }
+[ $# -eq 3 ] || usage
+case $1 in -*) usage;; esac
 NAME=$1 LABEL=$2 PROMPT=$3
 j() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
 OBSERVE="$(cd "$(dirname "$0")/../../issue-start/scripts" && pwd)/issue-start.mjs"

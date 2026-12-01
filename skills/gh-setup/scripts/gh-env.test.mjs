@@ -10,8 +10,10 @@ const DIR = import.meta.dirname;
 const COMMON_URL = pathToFileURL(path.join(DIR, '..', '..', 'issue-start', 'scripts', 'issue-common.mjs')).href;
 const ISSUE_KEYS = { worktree: { layout: 'sibling' }, provider: { type: 'github' }, merge: { autoProceed: false }, issue: { createMode: 'direct' } };
 const PYTHON = ['python3', 'python'].find((cmd) => spawnSync(cmd, ['--version']).status === 0);
-const PWSH = spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0
-  ? spawnSync('sh', ['-c', 'command -v pwsh'], { encoding: 'utf8' }).stdout.trim() : null;
+/** PATH 에 pwsh 가 없는 기계는 SAMSARA_TEST_PWSH 로 실행 파일 경로를 줄 수 있다. */
+const PWSH = process.env.SAMSARA_TEST_PWSH
+  || (spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0
+    ? spawnSync('sh', ['-c', 'command -v pwsh'], { encoding: 'utf8' }).stdout.trim() : null);
 const ROOT = process.getuid?.() === 0;
 
 function sandbox(t) {
@@ -443,4 +445,58 @@ print("released")
 `], { cwd: DIR, env: s.env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'released');
+});
+
+test('#356 gh-env.ps1 폴백은 node 와 같은 os·family 판정 표를 쓰고, 설정을 만들거나 옮길 때 0700/0600 을 건다', () => {
+  const ps1 = fs.readFileSync(path.join(DIR, 'gh-env.ps1'), 'utf8');
+  const mjs = fs.readFileSync(path.join(DIR, 'gh-env.mjs'), 'utf8');
+  const families = [...mjs.matchAll(/\/\\b\(?([a-z|]+)\)?\\b\/\.test\(all\)\) return '([a-z]+)'/g)].map((m) => [m[1], m[2]]);
+  assert.equal(families.length, 5, 'normalizeFamily 의 판정 줄을 찾지 못했다');
+  for (const [pattern, family] of families) {
+    assert.ok(ps1.includes(`'\\b${pattern.includes('|') ? `(${pattern})` : pattern}\\b') { '${family}' }`), `ps1 에 ${family} 판정(${pattern})이 없다`);
+  }
+  assert.match(ps1, /if \(\$IsMacOS\) \{ \$OsName = 'macos'/);
+  assert.match(ps1, /elseif \(\$IsLinux\)/);
+  assert.match(ps1, /'wsl' \} else \{ 'linux' \}/);
+  assert.doesNotMatch(ps1, /family = 'windows'/, 'family 를 windows 로 고정하지 않는다');
+
+  const body = ps1.replace(/^\s*#.*$/gm, '');
+  assert.equal((body.match(/New-Item -ItemType Directory/g) ?? []).length, 1, '설정 폴더는 New-SettingsDir 한 곳에서만 만든다');
+  assert.match(body, /New-Item -ItemType Directory -Force -Path \$SettingsDir \| Out-Null\s+Set-OwnerOnly \$SettingsDir '700'/);
+  assert.match(body, /Copy-Item -Path \$LegacySettingsPath -Destination \$tmpPath -ErrorAction Stop\s+Set-OwnerOnly \$tmpPath '600'\s+\$moved = Move-IfAbsent \$tmpPath/,
+    '구 경로에서 옮겨 온 설정도 옮기기 전에 0600');
+  assert.match(body, /Set-Content -Path \$tmpPath[^\n]*\n\s+Set-OwnerOnly \$tmpPath '600'\s+\$moved = Move-IfAbsent \$tmpPath/, '새로 쓰는 설정은 옮기기 전에 0600');
+  assert.equal((body.match(/Move-IfAbsent \$tmpPath/g) ?? []).length, 2, '설정 파일을 만드는 경로는 두 곳뿐이다');
+});
+
+test('#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 0700/0600 으로 둔다', {
+  skip: (!PWSH && 'pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다)') || (process.platform === 'win32' && 'POSIX 권한 비교'),
+}, (t) => {
+  const mode = (file) => (fs.statSync(file).mode & 0o777).toString(8);
+  const nodeSide = sandbox(t);
+  fs.rmSync(path.dirname(nodeSide.file), { recursive: true });
+  const n = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), 'detect'], { env: nodeSide.env, encoding: 'utf8' });
+  assert.equal(n.status, 0, n.stderr);
+
+  for (const legacy of [false, true]) {
+    const s = sandbox(t);
+    fs.rmSync(path.dirname(s.file), { recursive: true });
+    if (legacy) {
+      fs.mkdirSync(path.join(s.home, '.issue-plugin'));
+      fs.writeFileSync(path.join(s.home, '.issue-plugin', 'settings.json'), `${JSON.stringify({ ...json(nodeSide.file), ...ISSUE_KEYS })}\n`, { mode: 0o644 });
+    }
+    // pwsh 가 node·python 과 같은 폴더에 있으면 ps1 이 그쪽으로 넘어가므로 pwsh 링크만 든 PATH 를 준다.
+    const bin = path.join(s.dir, 'pwsh-only');
+    fs.mkdirSync(bin);
+    fs.symlinkSync(PWSH, path.join(bin, 'pwsh'));
+    const r = spawnSync(path.join(bin, 'pwsh'), ['-NoProfile', '-File', path.join(DIR, 'gh-env.ps1'), 'detect'], {
+      env: { HOME: s.home, PATH: bin, DOTNET_CLI_TELEMETRY_OPTOUT: '1' }, encoding: 'utf8', timeout: 60_000,
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^RUNTIME=ps1$/m, '폴백을 탔다');
+    assert.equal(mode(path.dirname(s.file)), '700', `legacy=${legacy}`);
+    assert.equal(mode(s.file), '600', `legacy=${legacy}`);
+    if (legacy) assert.deepEqual(issueKeysOf(json(s.file)), ISSUE_KEYS);
+    else assert.deepEqual(json(s.file).platform, json(nodeSide.file).platform);
+  }
 });

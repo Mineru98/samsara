@@ -763,7 +763,11 @@ export function setTrackerStatus(tracker, raw, status, { dryRun = false, quiet =
   const parsed = parseIssueNumber(raw);
   if (!parsed) return { ok: false, changed: false, status: null, previous: null, err: `이슈 번호가 아닙니다: ${raw ?? '(없음)'}` };
   const target = resolveStatus(status);
-  if (!target) return { ok: false, changed: false, status: null, previous: null, err: `모르는 상태: ${status}` };
+  if (!target) {
+    const allowed = Object.keys(STATUS_LABELS).map((label) => label.slice('status:'.length)).join('|');
+    const err = status ? `모르는 상태: ${status} (가능: ${allowed})` : `상태가 필요하다 (가능: ${allowed})`;
+    return { ok: false, changed: false, status: null, previous: null, err };
+  }
   const number = JIRA_KEY.test(String(raw).trim()) ? String(raw).trim() : parsed;
   const issue = tracker.issueView(number);
   if (!issue) return { ok: false, changed: false, status: target, previous: null, err: '이슈 라벨을 읽지 못했습니다.' };

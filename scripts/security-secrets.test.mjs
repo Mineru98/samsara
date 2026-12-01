@@ -151,7 +151,7 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
     const failed2 = cli('node', ['--input-type=module', '-e',
       `const { fail } = await import(${JSON.stringify(pathToFileURL(common).href)}); fail('push 실패: ' + process.env.GH_TOKEN + ' ${UNLISTED_TOKEN}');`]);
     assert.equal(failed2.status, 1);
-    assert.match(failed2.stderr, /^ERROR: push 실패: \[REDACTED\] \[REDACTED\]$/m, '공통 fail() 도 같은 규칙으로 가린다');
+    assert.match(failed2.stderr, /^✗ push 실패: \[REDACTED\] \[REDACTED\]$/m, '공통 fail() 도 같은 규칙으로 가린다');
 
     for (const args of [[MERGE, 'inventory'], [START, 'base'], [START, 'worktree', '7', '--slug', 'x', '--layout', 'sibling', '--dry-run']]) {
       const r = cli('node', args);
@@ -162,7 +162,7 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
     for (const subcommand of ['candidates', 'schedule']) {
       const r = cli('node', [MERGE, subcommand, '--base', 'main']);
       assert.equal(r.status, 2, subcommand);
-      assert.match(r.stderr, /^ERROR: GH_QUERY_FAILED: gh pr list: HTTP 401: Bad credentials .*\[REDACTED\]/m);
+      assert.match(r.stderr, /^✗ GH_QUERY_FAILED: gh pr list: HTTP 401: Bad credentials .*\[REDACTED\]/m);
     }
 
     const commonDir = path.join(repo, '.git', 'samsara');

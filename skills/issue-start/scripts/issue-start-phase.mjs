@@ -469,7 +469,7 @@ const executeTransition = (request, scriptPath) => {
 export function runIssueStartPhase(argv, scriptPath) {
   try {
     if (argv.length !== 2 || argv[0] !== '--request') {
-      reject('PHASE_USAGE', 'phase requires exactly --request <absolute-json>');
+      reject('PHASE_USAGE', 'phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다');
     }
     const requestPath = argv[1];
     if (!path.isAbsolute(requestPath)) reject('REQUEST_PATH_ABSOLUTE', 'request path must be absolute');
@@ -480,7 +480,7 @@ export function runIssueStartPhase(argv, scriptPath) {
   } catch (error) {
     const code = typeof error?.code === 'string' ? error.code : 'INTERNAL_ERROR';
     const message = error instanceof Error ? error.message : 'Unknown phase error';
-    process.stderr.write(`${code}: ${message}\n`);
+    process.stderr.write(`✗ ${code}: ${message}\n`);
     return error instanceof RequestError || code !== 'INTERNAL_ERROR' ? 2 : 1;
   }
 }
