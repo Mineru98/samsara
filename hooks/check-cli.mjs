@@ -195,7 +195,7 @@ function recordResults(records) {
   }
 }
 
-const UNWRITABLE_REASONS = ['permission', 'not-directory', 'dangling'];
+const UNWRITABLE_REASONS = ['permission', 'read-only', 'not-directory', 'dangling'];
 
 const LOCK_RESULTS = {
   LOCK_TIMEOUT: 'locked',

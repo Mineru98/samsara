@@ -231,8 +231,7 @@ function ensureDir(gitCommonDir) {
     try {
       fs.mkdirSync(part, { mode: 0o700 });
     } catch (error) {
-      if (isPermission(error)) throw new JournalError('JOURNAL_PERMISSION_DENIED', `쓸 권한이 없다: ${path.dirname(part)}`);
-      if (error.code !== 'EEXIST') throw error;
+      if (error.code !== 'EEXIST') throw writeDenied(error, path.dirname(part), '쓸 권한이 없다');
     }
   }
   assertSafeDirs(dir);
@@ -247,11 +246,7 @@ function assertWritableDirs(dir) {
     try {
       fs.accessSync(part, mode);
     } catch (error) {
-      if (error.code === 'EROFS') {
-        throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽기 전용 파일 시스템이다: ${part}`, '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다');
-      }
-      if (isPermission(error)) throw new JournalError('JOURNAL_PERMISSION_DENIED', `읽고 쓸 권한이 없다: ${part}`);
-      throw error;
+      throw writeDenied(error, part, '읽고 쓸 권한이 없다');
     }
   }
 }
@@ -265,10 +260,17 @@ export function checkJournalWritable(cwd) {
   try {
     fs.accessSync(samsara, fs.constants.W_OK | fs.constants.X_OK);
   } catch (error) {
-    if (error.code === 'EROFS' || isPermission(error)) throw new JournalError('JOURNAL_PERMISSION_DENIED', `쓸 권한이 없다: ${samsara}`);
-    throw error;
+    throw writeDenied(error, samsara, '쓸 권한이 없다');
   }
   return undefined;
+}
+
+/** 쓰기 확인 실패를 JOURNAL_PERMISSION_DENIED 로 바꾼다. 읽기 전용 파일 시스템은 권한이 아니라 마운트를 안내한다. 그 밖의 오류는 그대로 돌려준다. */
+function writeDenied(error, dir, reason) {
+  if (error.code === 'EROFS') {
+    return new JournalError('JOURNAL_PERMISSION_DENIED', `읽기 전용 파일 시스템이다: ${dir}`, '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다');
+  }
+  return isPermission(error) ? new JournalError('JOURNAL_PERMISSION_DENIED', `${reason}: ${dir}`) : error;
 }
 
 function canEnter(dir) {

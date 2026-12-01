@@ -434,6 +434,11 @@ fs.accessSync = (file, mode) => {
   assert.doesNotMatch(doctor.out + doctor.err, /EROFS/);
   assert.match(doctor.out, /^✗ LOCK_UNSAFE_PATH  .*\(읽기 전용 파일 시스템이라 lock 을 만들 수 없다\)/m);
   assert.match(doctor.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 쓰거나 읽을 수 없다: 읽기 전용 파일 시스템이다: /m);
+
+  rmSync(path.join(f.common, 'samsara', 'journal'), { recursive: true });
+  const fresh = f.start(['doctor', '--offline'], { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` });
+  assert.equal(fresh.code, 0, fresh.err);
+  assert.match(fresh.out, /^✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 쓰거나 읽을 수 없다: 읽기 전용 파일 시스템이다: .*samsara\n {4}조치: 쓸 수 있게 다시 마운트/m, 'journal 이 아직 없어도 마운트를 안내한다');
 });
 
 test('~/.issue 만 링크 루프여도 doctor 는 저장소 lock 을 계속 읽어 진행 중인 작업을 RECOVERY_REQUIRED 로 보고하지 않는다',
