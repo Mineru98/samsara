@@ -1,0 +1,1165 @@
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs operations --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ INVALID_REQUEST: operations 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs worktrees --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ INVALID_REQUEST: worktrees 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs locks --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ INVALID_REQUEST: locks 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs queue --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ INVALID_REQUEST: queue 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs agents --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ INVALID_REQUEST: agents 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json --issue --for)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs doctor --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ INVALID_REQUEST: doctor 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json --offline)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs overview 1 --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ INVALID_REQUEST: overview 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --json --offline --mermaid)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs status 1 open --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ status 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --repo)
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  node issue-start.mjs agent-launch <name> [--observ
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs base --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ base 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set --default)
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  node issue-start.mjs agent-launch <name> [-
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs sync-base --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ sync-base 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  node issue-start.mjs agent-launch <name> [--obs
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs migrate --dry-run --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ migrate 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --dry-run)
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  node issue-start.mjs agent-launch <name> [--ob
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs context --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ context 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --base)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs sync-base --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ sync-base 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs status 1 open --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ status 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --repo --dry-run)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs init --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ init 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs pure-tree --ref HEAD --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ pure-tree 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --ref --remove --base)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs ontology-guard --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ ontology-guard 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs commit-check --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ commit-check 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --base --scanner)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs branch-push --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ branch-push 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs urls --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ urls 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --mirrorRef --base)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs mirror --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ mirror 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --push --base)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs report-check --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ report-check 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs pr-body-check --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ pr-body-check 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs inventory --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ inventory 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패�
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs base-tree --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ base-tree 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base --remove)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs schedule --base main --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ schedule 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base --live --owned --merging --claim)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs candidates --base main --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ candidates 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base --live --owned --merging)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs unblocked --issue 1 --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ unblocked 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패�
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs deps 1 --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ deps 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --facts)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 ex
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs status 1 open --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ status 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue --repo --dry-run)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs ci --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ ci 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs resolver runner --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ resolver 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set --runner --worktree --step --prompt-file --out --dry-run)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs resolver ladder --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ resolver 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set --runner --worktree --step --prompt-file --out --dry-run)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-version/scripts/issue-version.mjs current --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ current 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: 없음)
+
+사용법: issue-version.mjs <command> [options]
+
+  current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+                                   파일끼리 값이 어긋났을 때 통일하는 용도
+  bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+      --dry-run                    갱신 없이 대상과 전후 값만 출력
+      --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+      --force                      태그·파일 버전이 어긋나도 진행
+  notes [opts]                     릴리즈 노트를 만든다
+      --from <ref>                 시작 지점 (기본: 최신 태그)
+      --to <ref>                   끝 지점 (기본: HEAD)
+      --version <vX.Y.Z>           노트 제목에 쓸 버전
+      --out <file>                 파일로 저장
+  pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+      --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+      --dry-run                    실제로 태그·릴�
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-version/scripts/issue-version.mjs plan patch --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ plan 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: 없음)
+
+사용법: issue-version.mjs <command> [options]
+
+  current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+                                   파일끼리 값이 어긋났을 때 통일하는 용도
+  bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+      --dry-run                    갱신 없이 대상과 전후 값만 출력
+      --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+      --force                      태그·파일 버전이 어긋나도 진행
+  notes [opts]                     릴리즈 노트를 만든다
+      --from <ref>                 시작 지점 (기본: 최신 태그)
+      --to <ref>                   끝 지점 (기본: HEAD)
+      --version <vX.Y.Z>           노트 제목에 쓸 버전
+      --out <file>                 파일로 저장
+  pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+      --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+      --dry-run                    실제로 태그·릴리�
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-version/scripts/issue-version.mjs notes --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ notes 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --from --to --version --out)
+
+사용법: issue-version.mjs <command> [options]
+
+  current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+                                   파일끼리 값이 어긋났을 때 통일하는 용도
+  bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+      --dry-run                    갱신 없이 대상과 전후 값만 출력
+      --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+      --force                      태그·파일 버전이 어긋나도 진행
+  notes [opts]                     릴리즈 노트를 만든다
+      --from <ref>                 시작 지점 (기본: 최신 태그)
+      --to <ref>                   끝 지점 (기본: HEAD)
+      --version <vX.Y.Z>           노트 제목에 쓸 버전
+      --out <file>                 파일로 저장
+  pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+      --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+      --dry-run                    실
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-version/scripts/issue-version.mjs set 1.2.3 --dry-run --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ set 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --dry-run)
+
+사용법: issue-version.mjs <command> [options]
+
+  current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+                                   파일끼리 값이 어긋났을 때 통일하는 용도
+  bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+      --dry-run                    갱신 없이 대상과 전후 값만 출력
+      --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+      --force                      태그·파일 버전이 어긋나도 진행
+  notes [opts]                     릴리즈 노트를 만든다
+      --from <ref>                 시작 지점 (기본: 최신 태그)
+      --to <ref>                   끝 지점 (기본: HEAD)
+      --version <vX.Y.Z>           노트 제목에 쓸 버전
+      --out <file>                 파일로 저장
+  pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+      --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+      --dry-run                    실제로 태그·릴�
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-version/scripts/issue-version.mjs bump patch --dry-run --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ bump 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --dry-run --branch --force)
+
+사용법: issue-version.mjs <command> [options]
+
+  current                          현재 버전 상태를 진단한다 (태그 · 7개 파일)
+  plan <major|minor|patch>         다음 버전을 계산만 한다 (파일을 건드리지 않는다)
+  set <X.Y.Z> [--dry-run]          7개 파일을 지정한 버전으로 맞춘다 (올리지 않는다)
+                                   파일끼리 값이 어긋났을 때 통일하는 용도
+  bump <major|minor|patch> [opts]  버전 소스 파일을 새 버전으로 갱신한다
+      --dry-run                    갱신 없이 대상과 전후 값만 출력
+      --branch                     release/vX.Y.Z 브랜치를 만들고 그 위에서 갱신
+      --force                      태그·파일 버전이 어긋나도 진행
+  notes [opts]                     릴리즈 노트를 만든다
+      --from <ref>                 시작 지점 (기본: 최신 태그)
+      --to <ref>                   끝 지점 (기본: HEAD)
+      --version <vX.Y.Z>           노트 제목에 쓸 버전
+      --out <file>                 파일로 저장
+  pr <vX.Y.Z> [--dry-run]          bump 결과를 커밋·push 하고 PR 을 만든다
+  release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
+      --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
+      --dry-run                    실�
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/gh-setup/scripts/gh-env.mjs detect --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ detect 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --os --distro)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/gh-setup/scripts/gh-env.mjs config get terminals --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ config 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: 없음)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/gh-setup/scripts/gh-env.mjs plan --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ plan 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --os --distro --downloader)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/gh-setup/scripts/gh-env.mjs status --bogus-opt
+rc=2
+--- stdout
+
+--- stderr
+✗ status 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: 없음)
+
+사용법:
+  node gh-env.mjs detect [--os <o>] [--distro <d>]
+  node gh-env.mjs status
+  node gh-env.mjs plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]
+  node gh-env.mjs install [--dry-run]
+  node gh-env.mjs login
+  node gh-env.mjs config get [key]
+  node gh-env.mjs config set <terminals|downloaders|packageManagers> <값,값...>
+
+  --os <macos|linux|wsl|windows>  감지 결과 대신 강제
+  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)
+
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs pure-tree --issue 9 --remvoe
+rc=2
+--- stdout
+
+--- stderr
+✗ pure-tree 가 받지 않는 옵션이다: --remvoe (받는 옵션: --issue --ref --remove --base)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs init --issue 8 --bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ init 가 받지 않는 옵션이다: --bogus (받는 옵션: --issue)
+
+사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
+
+  --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
+  --base <branch>    기준 브랜치 고정
+  --push             mirror 에서 push 까지 수행
+  --mirrorRef <ref>  urls 에서 쓸 미러 ref
+  --ref <ref>        pure-tree 기준 ref
+  --remove           pure-tree 정리
+  --scanner <s>      commit-check 의 secret scanner (auto|builtin|gitleaks)
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs candidates --base main --bsae x
+rc=2
+--- stdout
+
+--- stderr
+✗ candidates 가 받지 않는 옵션이다: --bsae (받는 옵션: --base --live --owned --merging)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·mis
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs ci --set bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --set 은 none 또는 present 다: bogus
+
+사용법: node issue-merge.mjs ci [--set none|present]
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs resolver run --worktree /tmp/tmp.9Xd8VyJdeU/proj --step 1 --prompt-file /tmp/tmp.9Xd8VyJdeU/none --out /tmp/tmp.9Xd8VyJdeU/o2 --runner codex --dry-run
+rc=2
+--- stdout
+
+--- stderr
+✗ --prompt-file 을 읽지 못했다 (파일이 없다): /tmp/tmp.9Xd8VyJdeU/none
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs worktree abc
+rc=2
+--- stdout
+
+--- stderr
+✗ 이슈 번호가 아니다: abc (예: 59, #59, 이슈 URL)
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs fetch abc
+rc=2
+--- stdout
+
+--- stderr
+✗ 이슈 번호가 아니다: abc (예: 59, #59, 이슈 URL)
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs worktree <issue-number> [options]
+  node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
+  node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
+  node issue-start.mjs evidence-init|evidence-commit|evidence-mirror|evidence-urls|report-check <issue-number> [options]
+  node issue-start.mjs migrate [--dry-run]
+  node issue-start.mjs branch-push
+  node issue-start.mjs sync-base [--base <branch>]
+  node issue-start.mjs base [--set <branch>] [--default <branch>]
+  node issue-start.mjs environment <issue-number> [--check|--teardown|--approve-hook <종류[:이름]> [--timeout <초>]|--approve-cache <경로>|--revoke-hook <종류[:이름]>|--revoke-cache <경로>]
+  node issue-start.mjs operations|worktrees|locks|queue [--json]
+  node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
+  node issue-start.mjs doctor [--offline] [--json]
+  node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs status <issue-number> <open|plan|in-process|review|close> [--repo <owner/name>]
+  node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
+  node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs candidates abc
+rc=2
+--- stdout
+
+--- stderr
+✗ candidates 는 위치 인자를 받지 않는다: abc
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+               
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs candidates --base
+rc=2
+--- stdout
+
+--- stderr
+✗ --base 에 값이 필요하다
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+                               --facts
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs candidates
+rc=2
+--- stdout
+
+--- stderr
+✗ --base <branch> 가 필요하다.
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+                               --fa
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs schedule hold --base main --pr 1
+rc=2
+--- stdout
+
+--- stderr
+✗ --reason <사유> 또는 --clear 가 필요하다.
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
+                  
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 1 --status bogus
+rc=2
+--- stdout
+
+--- stderr
+✗ --status 는 preflight | resolving | reviewing | awaiting-approval 중 하나여야 한다: bogus
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·miss
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs schedule release --base main
+rc=2
+--- stdout
+
+--- stderr
+✗ --pr <n> 또는 --owned <N>... 가 필요하다. 다른 오케스트레이터가 넘긴 항목은 되돌리지 않는다.
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+  inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
+  base-tree [--remove]         base 전용 임시 워크트리 생성/정리
+  plan-dir <n> [<n>...]        .issue/merge/<번호들>/ 생성
+  preflight --branch <b> [--onto <commit>]
+  resolve --worktree <path> [--continue [--push] | --abort]          --push 는 승인 레코드 필요
+  ci [--set none|present]       이 저장소의 CI 유무 설정 (check 0개 판정)
+  resolver runner [--set codex|claude]
+  resolver ladder [--runner codex|claude]
+  resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation worktree-cleanup --worktree <path> [--branch <name>]
+  approve --operation conflict-push --worktree <path> --critic proceed
+  merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
+  close --issue <n> [--comment-file <f>] [--integration passed|failed]   merge 승인 레코드 필요. failed 는 닫지 않고 recovery-required 로 기록
+  unblocked --issue <n>
+  deps <n> [<n>...] [--facts <file>]   의존
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs agent-launch
+rc=2
+--- stdout
+
+--- stderr
+AGENT_LAUNCH=error code=INVALID_REQUEST agent 이름과 -- 뒤의 명령이 필요하다
+
+사용법: node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs status 999 open
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: #999 이슈를 찾지 못했다: GraphQL: Could not resolve to an Issue with the number of 999. (repository.issue)
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-merge/scripts/issue-merge.mjs status 999 open
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: #999 이슈를 찾지 못했다: GraphQL: Could not resolve to an Issue with the number of 999. (repository.issue)
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-end/scripts/issue-end.mjs status 999 open
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: #999 이슈를 찾지 못했다: GraphQL: Could not resolve to an Issue with the number of 999. (repository.issue)
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-create/scripts/issue-create.mjs status 999 open
+rc=0
+--- stdout
+STATUS_FAILED=1
+
+--- stderr
+✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: #999 이슈를 찾지 못했다: GraphQL: Could not resolve to an Issue with the number of 999. (repository.issue)
+  흐름은 막지 않았다. 이슈 번호와 트래커 로그인(github 는 gh auth status, jira 는 ~/.issue/settings.json 의 provider.jira 와 토큰)을 확인한 뒤 status 명령을 다시 실행한다.
+
+### node /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/issue-start/scripts/issue-start.mjs phase --request /tmp/tmp.9Xd8VyJdeU/ph/request.json
+rc=2
+--- stdout
+
+--- stderr
+✗ COMMENT_FILE_UNREADABLE: input.commentFile 을 읽지 못했다 (읽을 권한이 없다): /tmp/tmp.9Xd8VyJdeU/ph/issue-59/comment.md
+
+### bash /home/mineru/Documents/Github/samsara-issue-356-qa4/skills/herdr-orch/scripts/start-tab.sh qa-1 label hello
+rc=1
+--- stdout
+
+--- stderr
+✗ herdr tab create 응답에서 pane 을 읽지 못했다 (만든 tab 을 닫았다): label
+

@@ -1,0 +1,77 @@
+## ① G05 모르는 옵션 (scenario-06 목록 + G05 의 issue-end exit 1 명령)
+FAIL  start operations  exit=2 | ✗ INVALID_REQUEST: 알 수 없는 옵션: --bogus-opt
+FAIL  start worktrees  exit=2 | ✗ INVALID_REQUEST: 알 수 없는 옵션: --bogus-opt
+FAIL  start locks  exit=2 | ✗ INVALID_REQUEST: 알 수 없는 옵션: --bogus-opt
+FAIL  start queue  exit=2 | ✗ INVALID_REQUEST: 알 수 없는 옵션: --bogus-opt
+FAIL  start agents  exit=2 | ✗ INVALID_REQUEST: 알 수 없는 옵션: --bogus-opt
+FAIL  start doctor  exit=2 | ✗ INVALID_REQUEST: 알 수 없는 옵션: --bogus-opt
+FAIL  start overview 1  exit=2 | ✗ INVALID_REQUEST: 알 수 없는 옵션: --bogus-opt
+FAIL  start status 1 open  exit=0 | 
+FAIL  start base  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  start sync-base  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  start migrate --dry-run  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  end context  exit=0 | 
+FAIL  end sync-base  exit=0 | 
+FAIL  end status 1 open  exit=0 | 
+FAIL  end init  exit=0 | 
+FAIL  end pure-tree --ref HEAD  exit=0 | 
+FAIL  end ontology-guard  exit=2 | ✗ end 온톨로지 guard 실패: 연결된 이슈를 찾지 못했다.
+FAIL  end commit-check  exit=0 | 
+FAIL  end branch-push  exit=1 | 
+FAIL  end urls  exit=1 | ✗ 증거 파일이 없다: .issue/no-issue-main/evidence
+FAIL  end mirror  exit=1 | ✗ 증거 파일이 없다: .issue/no-issue-main/evidence
+FAIL  end report-check  exit=1 | ✗ 리포트가 없다: .issue/no-issue-main/evidence/comment.md
+FAIL  end pr-body-check  exit=1 | ✗ PR 본문이 없다: .issue/no-issue-main/evidence/pr-body.md
+PASS  merge inventory  exit=2 | ✗ inventory 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base)
+PASS  merge base-tree  exit=2 | ✗ base-tree 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --base --remove)
+FAIL  merge schedule --base main  exit=2 | ✗ GH_QUERY_FAILED: gh pr list: GraphQL: Could not resolve to an Issue with the number of 999. (repository.is
+FAIL  merge candidates --base main  exit=2 | ✗ GH_QUERY_FAILED: gh pr list: GraphQL: Could not resolve to an Issue with the number of 999. (repository.is
+PASS  merge unblocked --issue 1  exit=2 | ✗ unblocked 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --issue)
+PASS  merge deps 1  exit=2 | ✗ deps 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --facts)
+FAIL  merge status 1 open  exit=0 | 
+PASS  merge ci  exit=2 | ✗ ci 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set)
+PASS  merge resolver runner  exit=2 | ✗ resolver 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set --runner --worktree --step --pr
+PASS  merge resolver ladder  exit=2 | ✗ resolver 가 받지 않는 옵션이다: --bogus-opt (받는 옵션: --set --runner --worktree --step --pr
+FAIL  version current  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  version plan patch  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  version notes  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  version set 1.2.3 --dry-run  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  version bump patch --dry-run  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  gh-env detect  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  gh-env config get terminals  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  gh-env plan  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+FAIL  gh-env status  exit=2 | ✗ 알 수 없는 옵션: --bogus-opt
+## ① typo-option
+FAIL  end pure-tree --issue 9 --remvoe  exit=0 워크트리 3→3줄 | 
+FAIL  end init --issue 8 --bogus  exit=0 .issue/8 생김 | 
+FAIL  merge candidates --base main --bsae x  exit=2 | ✗ GH_QUERY_FAILED: gh pr list: GraphQL: Could not resolve to an Issue with the number of 999. (rep
+## ② G06 ci --set bogus
+FAIL  merge ci --set bogus  exit=1 | ✗ 알 수 없는 값: bogus (가능: none, present)
+## ③ G07 resolver --prompt-file 없는 파일
+FAIL  merge resolver run --prompt-file <없음>  exit=2 stdout=84B stderr=0줄 | {
+  "error": "ENOENT: no such file or directory, open '/tmp/tmp.8BsxIVYoo8/none'"
+}
+## ④ G12 받은 값
+FAIL  start worktree abc  exit=2 | ✗ 이슈 번호가 필요하다 (예: 59, #59, 이슈 URL)
+FAIL  start fetch abc  exit=2 | ✗ 이슈 번호가 필요하다 (예: 59, #59, 이슈 URL)
+FAIL  merge candidates abc  exit=2 | ✗ USAGE: --base <branch> 가 필요하다.
+FAIL  merge candidates --base (값 없음)  exit=2 | ✗ USAGE: --base <branch> 가 필요하다.
+## ⑤ G13 사용법 형식
+FAIL  merge candidates (인자 없음)  exit=2 | ✗ USAGE: --base <branch> 가 필요하다. ⏎  ⏎ 
+FAIL  merge schedule hold --base main --pr 1  exit=2 | ✗ USAGE: --reason <사유> 또는 --clear 가 필요하다. ⏎  ⏎ 
+FAIL  merge schedule mark --base main --pr 1 --status bogus  exit=2 | ✗ USAGE: --status 는 preflight | resolving | reviewing | awaiting-approval 중 하나여야 한다. ⏎  ⏎ 
+FAIL  merge schedule release --base main  exit=2 | ✗ USAGE: --pr <n> 또는 --owned <N>... 가 필요하다. 다른 오케스트레이터가 넘긴 항목은 되돌리�
+FAIL  start agent-launch (이름 없음)  exit=2 | AGENT_LAUNCH=error code=INVALID_REQUEST agent 이름과 -- 뒤의 명령이 필요하다|usage: issue-start.mjs agent-launch <name> [--obser
+## ⑥ G09 상태 전환 실패 원인 (gh 가 GraphQL 오류로 실패)
+FAIL  start status 999 open  exit=0 stdout=[STATUS_FAILED=1] stderr=[]
+FAIL  merge status 999 open  exit=0 stdout=[STATUS_FAILED=1] stderr=[]
+FAIL  end status 999 open  exit=0 stdout=[STATUS_FAILED=1] stderr=[]
+FAIL  create status 999 open  exit=0 stdout=[STATUS_FAILED=1] stderr=[]
+## L1 #384 리뷰: commentFile 읽기 권한 오류
+FAIL  start phase comment (commentFile 000)  exit=2 | ✗ EACCES: EACCES: permission denied, open '/tmp/tmp.8BsxIVYoo8/ph/issue-59/comment.md'
+## L2 #384 리뷰: start-tab.sh pane 조회 실패 시 빈 tab
+FAIL  start-tab.sh (pane_id 없는 응답)  exit=1 tab create 1회 close 0회 | ✗ herdr tab create 응답에서 tab·pane 을 읽지 못했다: label
+## L3 #384 리뷰: gh-env login 이 설정을 저장하는지 테스트
+FAIL  gh-env.test.mjs 가 login 의 설정 저장을 검사  0 줄에 login
+합계 PASS=7 FAIL=56
+검사 대상: 061aab8 0개 파일 변경 중
