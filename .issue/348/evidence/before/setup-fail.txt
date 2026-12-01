@@ -1,0 +1,8 @@
+ℹ tests 4
+ℹ pass 0
+ℹ fail 4
+forced commit failure
+exit=1 leaked=3
+issue-merge-resolve-LCrVhI
+issue-merge-resolve-2K3EbH
+issue-merge-resolve-LwutUi

@@ -1,0 +1,67 @@
+
+## worktree 972 (autoSetup=true)
+EXIT=0
+ENVIRONMENT=completed
+
+## approve tracked file README.md
+APPROVED_CACHE=README.md
+EXIT=0
+
+## approve nonexistent path does-not-exist
+APPROVED_CACHE=does-not-exist
+EXIT=0
+
+## approve ignored cache node_modules (control)
+APPROVED_CACHE=node_modules
+EXIT=0
+
+## approvals file
+      "path": "README.md",
+      "path": "does-not-exist",
+      "path": "node_modules",
+
+## teardown + rerun environment 972
+CACHE=README.md denied (tracked-or-not-ignored)
+CACHE=does-not-exist missing
+CACHE=node_modules copied files=1 bytes=2
+✗ 환경 준비가 실패했습니다(CACHE_DENIED). before 증거 수집과 구현을 시작하지 않습니다.
+ENVIRONMENT_HOLD=CACHE_DENIED
+EXIT=9
+
+## second issue worktree 973 in same repo
+EXIT=9
+CACHE=README.md denied (tracked-or-not-ignored)
+CACHE=does-not-exist missing
+CACHE=node_modules copied files=1 bytes=2
+✗ 환경 준비가 실패했습니다(CACHE_DENIED). before 증거 수집과 구현을 시작하지 않습니다.
+ENVIRONMENT_HOLD=CACHE_DENIED
+
+## simulate a stale bad approval (hand-written) and revoke it
+EXIT=1
+✗ 알 수 없는 옵션: --revoke-cache
+Usage:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>]
+
+## revoke hook pre-start (none approved)
+EXIT=1
+✗ 알 수 없는 옵션: --revoke-hook
+Usage:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>]
+
+## approvals file after revoke
+      "path": "README.md",
+      "path": "does-not-exist",
+      "path": "node_modules",
+      "path": "README.md",
+
+## rerun environment 972 after revoke
+CACHE=README.md denied (tracked-or-not-ignored)
+CACHE=does-not-exist missing
+CACHE=node_modules copied files=1 bytes=2
+CACHE=README.md denied (tracked-or-not-ignored)
+✗ 환경 준비가 실패했습니다(CACHE_DENIED). before 증거 수집과 구현을 시작하지 않습니다.
+ENVIRONMENT_HOLD=CACHE_DENIED
+EXIT=9
+
+## worktree.md mentions revoke
+0

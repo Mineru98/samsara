@@ -54,6 +54,17 @@ echo "--- 재실행(--recover 없음)"; st | grep -E "RECOVERY|HOLD|✓|✗|·|e
 echo "--- --recover"; st --recover | grep -E "RECOVERY|HOLD|✓|✗|·|개 파일|exit="
 cmpdir; ls -A "$DST"; jr; rm -f "${SRC:?}/big.bin" "${DST:?}/big.bin"
 
+echo "######## D13-d 중단 뒤 남은 임시 파일(원본에서는 사라진 파일의 .samsara-copy)"
+fx d13d; killed_after_add
+mkdir -p "$DST"; cp "$SRC/issue.json" "$SRC/plan.md" "$DST/"; echo partial > "$DST/.gone.txt.samsara-copy"
+echo "--- 재실행(--recover 없음)"; st | grep -E "RECOVERY|HOLD|✓|✗|·|exit="
+echo "--- --recover"; st --recover | grep -E "RECOVERY|HOLD|✓|✗|·|exit="; echo "워크트리 쪽 목록: $(ls -A "$DST" | tr '\n' ' ')"; cmpdir; jr
+
+echo "######## D15-c 워크트리 쪽 .issue/129 에 쓸 수 없음"
+fx d15c; killed_after_add; mkdir -p "$DST"; chmod 500 "$DST"
+st --recover | grep -E "RECOVERY|HOLD|✓|✗|·|exit=|at "; chmod 700 "$DST"; echo "남은 임시 파일: $(ls -A "$DST" | grep -c samsara-copy)"
+echo "--- 권한 복구 뒤 --recover"; st --recover | grep -E "RECOVERY|HOLD|✓|✗|exit="; cmpdir; jr
+
 echo "######## D15-a 읽을 수 없는(EACCES) 메타데이터 파일"
 fx d15a; echo secret > "$SRC/unreadable.txt"; chmod 000 "$SRC/unreadable.txt"
 st | head -14; jr; git -C "$D/repo" worktree list | wc -l
