@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { currentBranch, fail, git, inferIssue, run } from './issue-common.mjs';
+import { currentBranch, fail, git, inferIssue, resolveSetting, run } from './issue-common.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { repoIdentity, withLocks } from './issue-lock.mjs';
 import { revalidateFor, reviewState } from './issue-history.mjs';
@@ -28,7 +28,7 @@ import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
 import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, phaseApprovalId } from './issue-phase-contract.mjs';
 import { gitHost } from './issue-tracker.mjs';
-import { nativeGitProvider } from './worktree-provider.mjs';
+import { nativeGitProvider, providerFor, selectProvider } from './worktree-provider.mjs';
 
 const SCHEMA_VERSION = 1;
 const POLICY_VERSION = 1;
@@ -71,6 +71,8 @@ const HINT = {
   CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치·HEAD·미커밋 변경·잠금 상태가 바뀌었습니다. 다시 dry-run 하고 승인받으세요.',
   CLEANUP_TARGET_INVALID: '이 경로는 지울 수 있는 워크트리가 아닙니다. blockers 를 보고하고 경로를 확인하세요. 승인으로 넘길 수 없습니다.',
   CLEANUP_FORCE_REQUIRED: '승인한 워크트리에 미커밋 변경이나 잠금이 있습니다. 승인한 그대로 버리려면 --force 를 붙여 다시 실행하세요.',
+  CLEANUP_FORCE_UNSUPPORTED: 'Worktrunk Provider 는 미커밋 변경·잠금이 있는 워크트리를 강제로 지우지 않습니다. 변경을 커밋하거나 git.provider 를 native 로 두고 다시 승인받으세요.',
+  CLEANUP_PROVIDER_HOLD: 'git.provider 로 고른 Provider 를 쓸 수 없어 아무것도 지우지 않았습니다. reason 을 보고하세요. Worktrunk 를 설치·갱신하거나 git.provider 를 auto·native 로 둡니다.',
   STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했습니다. preflight 를 다시 돌리세요.',
   PREFLIGHT_NOT_CLEAN: '최신 base 와 합치면 충돌합니다. preflight·resolve 로 해소하고 그 PR 승인을 다시 받으세요.',
   STALE_CHECKS: '승인할 때 있던 check 가 하나 이상 사라졌습니다. 필수 check 정책을 확인하고 다시 승인받으세요.',
@@ -512,8 +514,8 @@ function layoutIssue(mainCheckout, worktreePath) {
  * `invalid` 는 어떤 승인으로도 지울 수 없는 사유다. `stateDigest` 는 미커밋 변경의 내용(작업 트리 tree id)과 잠금 상태를 묶는다.
  * 워크트리의 gitignore 대상(.issue/ 사본 포함)은 기존 cleanup 처럼 함께 지운다. 증거는 커밋돼 있어야 깨끗한 상태다.
  */
-export function cleanupPlan(root, worktree, branch, { expectedHeadSha } = {}) {
-  const plan = nativeGitProvider.planRemove({
+export function cleanupPlan(root, worktree, branch, { expectedHeadSha, provider = nativeGitProvider } = {}) {
+  const plan = provider.planRemove({
     repositoryRoot: root, worktreePath: worktree, expectedBranch: branch ?? undefined, expectedHeadSha, discardIssueData: true,
   });
   const mainCheckout = nativeGitProvider.list({ repositoryRoot: root })[0]?.path ?? root;
@@ -524,11 +526,22 @@ export function cleanupPlan(root, worktree, branch, { expectedHeadSha } = {}) {
   return { plan, invalid, invalidReasons: invalid.map((code) => TARGET_BLOCKERS[code]), stateDigest };
 }
 
+/**
+ * cleanup 이 워크트리를 지울 Provider. issue-start 와 같은 git.provider 설정으로 실행 전에 고른다(설계 14.8).
+ * Provider 는 워크트리 제거만 한다. 브랜치 삭제(로컬 `git branch -d`, 원격 lease 삭제)는 어느 Provider 든 cleanup 이 따로 한다.
+ */
+export function cleanupProvider(root) {
+  const selection = selectProvider({ mode: resolveSetting('git.provider', { root }).value, operation: 'remove' });
+  return { selection, provider: selection.status === 'selected' ? providerFor(selection) : null };
+}
+
 function cleanupTarget(root, args) {
   const wt = path.resolve(args.worktree);
   if (!fs.existsSync(wt)) return { refused: 'PATH_ROOT_INVALID' };
+  const { selection, provider } = cleanupProvider(root);
+  if (!provider) return { refused: 'CLEANUP_PROVIDER_HOLD', reason: selection.reason };
   const branch = args.branch ?? currentBranch(wt);
-  const { plan, invalid, invalidReasons, stateDigest } = cleanupPlan(root, wt, branch);
+  const { plan, invalid, invalidReasons, stateDigest } = cleanupPlan(root, wt, branch, { provider });
   if (invalid.length) return { refused: 'CLEANUP_TARGET_INVALID', blockers: invalidReasons };
   if (!branch || plan.branch !== branch || !plan.headSha || !stateDigest) return { refused: 'CLEANUP_APPROVAL_MISMATCH' };
   return { target: { worktree: fs.realpathSync(wt), branch, expectedHeadSha: plan.headSha, expectedStateDigest: stateDigest } };

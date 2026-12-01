@@ -184,6 +184,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: worktrunk 모드에서 Worktrunk 를 쓸 수 없을 때 어떻게 할지.
 - **Considered Alternatives**: ① 실패로 멈춤 ② 실행 전 capability 판정이 실패하면 native 로 되돌아가기 ③ 실행 중 실패해도 native 로 재시도.
 - **Decision**: ②. 실행이 시작된 뒤의 실패는 되돌아가지 않고 재조정한다(③ 금지).
+- **#256**: cleanup 도 같은 선택을 실행 전에 한다(`operation: 'remove'`). `worktrunk` 판정 실패는 issue-merge 의 held 규약대로 `CLEANUP_PROVIDER_HOLD` · exit 3 이다.
 - **#210 확정**: ②의 대체는 `git.provider=auto` 에서만 한다. `worktrunk` 는 사용자가 명시한 선택이므로 판정이 실패하면 HOLD(exit 8)한다. 대체를 허용하는 별도 설정 키는 두지 않는다(설계 22.3). 대체 사실은 stderr 와 Journal `providerSelection` 에 남는다.
 - **Rationale**: ③은 같은 워크트리를 두 Provider 가 만들게 되어 부분 상태가 생긴다(설계 14.9).
 - **Trade-offs**: 사용자가 worktrunk 를 명시했는데 native 로 돌 수 있다. 출력에 사실을 남긴다.
@@ -224,6 +225,12 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Problem**: 0.4.0 scheduler·conflict 기능을 새로 만들지 기존에 얹을지.
 - **Considered Alternatives**: ① 새 merge 엔진 ② 기존 issue-merge 하위 명령과 에이전트를 재사용하고 상태만 영속화 ③ Worktrunk `wt merge`.
 - **Decision**: ②.
+- **Decision (cleanup 브랜치 삭제 경계, #256)**: 0.3.15 계약(#237·#238·#244)을 0.4.0 cleanup 의 기준선으로 둔다. 단계는 셋이고 순서가 고정이다.
+  1. 제거 전 검증(#208). 등록된 linked 워크트리, 경로 소유 이슈, 기대 브랜치, HEAD, 미커밋 변경, 잠금을 dry-run 과 실제 제거 경로가 같은 `cleanupPlan`·`cleanupFacts` 로 본다. 승인 레코드가 있으면 승인 때의 브랜치·HEAD·상태 다이제스트와, 없으면 dry-run 과 같은 `auto` 판정과 비교한다. `--head <sha>` 를 주면 두 경로 모두 그 HEAD 일 때만 지운다. phase 의 자동 정리(`cleanupAuto`)는 dry-run 이 판정한 `headSha` 를 이 인자로 넘긴다. 하나라도 어긋나면 held(exit 3)이고 워크트리·로컬 브랜치·원격 브랜치를 모두 그대로 둔다.
+  2. 워크트리 제거. `git.provider` 로 고른 Provider 의 `remove` 를 `preserveBranch: true` 로 부른다. Provider(#210)의 "브랜치 보존" 은 이 단계의 규칙이다. Worktrunk 에도 `--no-delete-branch` 를 주고, 제거 뒤 브랜치가 없으면 성공으로 보지 않는다.
+  3. 브랜치 삭제. 워크트리 제거가 검증된 뒤에만 cleanup 의 정책 단계로 한다. Provider 와 무관하게 같은 코드다. `evidence/issue-*` 가 아닌 로컬 작업 브랜치는 `git branch -d`(merge 되지 않은 커밋이 있으면 남는다). 원격 작업 브랜치는 `remoteBranchFacts` 의 blocker(PR 미merge, 증거 URL 이 브랜치나 그 브랜치에만 있는 커밋을 참조, 원격 HEAD ≠ merge 된 head, 조회 실패)가 없을 때만 `--force-with-lease=refs/heads/<b>:<ls-remote 로 읽은 SHA>` 로 지운다. #212 의 force push 규칙과 같은 명시 SHA lease 라서 읽은 뒤 원격이 움직이면 git 이 거부하고 `remoteBranchReason` 에 `원격 삭제 실패: …` 로 남는다. 증거 URL 이 참조하는 원격 브랜치와 `evidence/issue-*` 는 지우지 않고 `evidencePreserved` 로 제거 뒤 다시 확인한다.
+  출력 필드(`worktreeRemoved`, `branchDeleted`, `remoteBranchDeleted`, `remoteBranchReason`, `evidencePreserved`)와 exit code 는 두 Provider 에서 같다. 다른 값은 `provider` 하나다. `merge.autoProceed` 와 7단계 질문(보존 / 보관하고 정리)은 1단계의 `auto`·승인 판정만 바꾸고 2·3단계 규칙은 바꾸지 않는다.
+  0.3.15 테스트 13건 중 6건은 dry-run 이 "물어야 함" 으로 판정한 워크트리를 기록 없이 직접 지운다. 그 호출은 ADR-008(#206)로 held 다. 그 6건은 단언을 바꾸지 않고 사용자 승인에 해당하는 `approve` 단계만 앞에 둔다. #256 증거가 원본 파일을 그대로 돌리며 승인만 주입해 13건 통과와 단언 동일성을 확인한다.
 - **Rationale**: 기존 기능이 이미 테스트로 검증되어 있다. ③은 로컬 merge 라서 PR 거버넌스와 맞지 않는다.
 - **Trade-offs**: `merge-candidates.py`(Python)와 issue-merge(Node)의 판정 규칙을 합치는 작업이 필요하다.
 - **Risks**: R-03, R-04.
