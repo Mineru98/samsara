@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "a31c2c806b1d44ee6d0e6111320c648eb3bfe25d",
-  "reviewedSha": "235bdc7167f54eedf7abc269656429b4654b375f",
+  "reviewedSha": "29fc20600b93b6e1beed053e67359425f3bebdaa",
   "coverage": {
     "total_files": 17,
     "reviewed_files": 17,
@@ -13,12 +13,36 @@
   },
   "findings": [
     {
-      "path": "skills/issue-merge/scripts/issue-merge.mjs",
-      "start_line": 1000,
-      "end_line": 1022,
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 170,
+      "end_line": 174,
       "category": "bug",
       "severity": "low",
-      "content": "실패 기록 뒤의 `--integration passed` 는 이제 alreadyClosed 단락을 건너뛰고, 이미 닫힌 이슈에도 status 라벨 전환과 `tracker.issueClose` 를 다시 부릅니다. GitHub 의 `gh issue close` 는 이미 닫힌 이슈에도 exit 0 을 돌려주므로 문제가 없습니다. 반면 Jira 트래커의 issueClose 는 완료 상태로 가는 전이를 찾는데, 이미 Done 인 이슈에는 그 전이가 없는 경우가 많습니다. 그러면 `CLOSE_FAILED` recovery-required 기록이 남고 CLI 는 '이슈 close 실패' 로 exit 1 을 냅니다. 이슈는 실제로 닫혀 있고, 마지막 기록이 CLOSE_FAILED 로 바뀌어 scheduler 는 결국 completed 로 보므로 상태가 망가지지는 않습니다. 다만 운영자에게는 복구가 실패한 것처럼 보입니다. failedBefore 경로에서 close 전에 issueView 로 상태를 확인해, 이미 CLOSED 면 close 호출을 건너뛰고 completed 를 기록하는 편이 트래커와 관계없이 안전합니다."
+      "content": "b79d502 에서 기준이 그 PR 의 가장 이른 pr-merge 기록(상태 무관)으로 바뀌었습니다. 같은 이슈에 PR 이 둘 이상이면 이 기준이 다른 PR 의 close 기록까지 이번 회차에 넣을 수 있습니다. 순서는 이렇습니다. PR #5 merge 가 failed 로 남습니다. 그 사이 같은 이슈 7 의 다른 PR #6 이 merge 되고 issue-close:7 이 completed 로 남습니다. 이슈가 다시 열립니다. 그 뒤 PR #5 가 도구로 merge 됩니다(completed). 713c6c4 는 completed 기록을 기준으로 삼아 #6 의 close 를 빼냈습니다. b79d502 는 앞선 failed 시도를 기준으로 삼아 그 close 를 이번 회차로 봅니다. 위 순서의 레코드 4개를 closeAfterMerge(ops, 5, '7') 에 넣어 #6 의 completed close 가 반환되는 것을 확인했습니다. 그 결과 scheduler deriveVerify 는 이슈가 OPEN 인데도 'issue-close completed' 로 #5 를 completed 처리합니다. 옵션 없는 close 명령은 이슈가 OPEN 이면 다시 닫으므로 영향이 없습니다. 기존 merge 기록 없는 경로나 completed 가 없던 fallback 에도 원래 있던 문제여서 범위는 좁습니다. 'PR 은 한 번만 merge 된다' 는 전제는 '이 PR 의 첫 시도 뒤에는 이 이슈의 다른 회차가 없다' 를 보장하지 않습니다. close 기록에 PR 번호를 남겨 같은 PR 의 것만 보거나, 기준 뒤에 다른 PR 의 completed pr-merge 가 끼어 있으면 그 뒤로 기준을 옮기는 방법이 있습니다. round-5 medium 은 고쳐졌습니다. 713c6c4 스크래치 사본에 새 테스트를 돌리면 실패하고 b79d502 에서는 통과합니다. guard 45개와 scheduler 30개 테스트도 모두 통과하고, 번들 --check 도 일치합니다. 다른 순서도 확인했습니다. failed 시도, recovery-required, reconcile, settleEarlierMerges, merge queue 는 모두 기준 뒤에 새 기록을 더할 뿐입니다. operationId 가 시작 시각 접두라 listOperations 순서상 가장 이른 기록은 바뀌지 않습니다. 따라서 prune 을 빼면 기준이 INTEGRATION_FAILED 뒤로 밀리지 않습니다. scheduler 의 두 기존 테스트('지난 회차의 close 기록…', 'merge 기록 없이 원격에서 merge 된 PR…')는 PR 번호가 다르거나 merge 기록이 없는 경우라 영향이 없습니다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+      "start_line": 170,
+      "end_line": 174,
+      "category": "bug",
+      "severity": "low",
+      "content": "(round 4 에서 넘어온 지적. b79d502 에서도 유효하고, 경로가 하나 늘었습니다.) `closeAfterMerge` 는 그 PR 의 가장 이른 pr-merge 기록이 Journal 에 남아 있다는 전제에 기댑니다. 그런데 issue-journal 의 prune(beginOperation 마다 실행)은 terminal 상태(completed·failed 등)만 지웁니다. 기준은 30일 경과 또는 최근 200개 밖이고, 오래된 순으로 지웁니다. INTEGRATION_FAILED 로 남은 recovery-required close 기록은 남습니다. 문제는 두 갈래입니다. (1) 그 PR 의 pr-merge 기록이 모두 지워지면 함수가 null 을 돌려줍니다. 그러면 옵션 없는 close 는 실패 기록을 무시하고 이슈를 닫고, scheduler 도 completed 로 판정합니다. (2) b79d502 의 기준은 가장 이른 기록입니다. 첫 failed 시도만 지워지고 실패 기록 뒤의 재실행 completed 기록이 남으면, 기준이 INTEGRATION_FAILED 뒤로 밀립니다. 이것은 round-5 medium 과 같은 결과입니다. merge 기록이 없거나 기준이 실패 기록 뒤에 있는데, 그 이슈에 해소되지 않은 INTEGRATION_FAILED close 기록이 있으면 보수적으로 멈추는 편이 안전합니다. 아니면 실패 기록에 PR 번호를 함께 남겨 기준 없이 판정하는 방법도 있습니다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1003,
+      "end_line": 1025,
+      "category": "bug",
+      "severity": "low",
+      "content": "(round 3 부터 넘어온 지적. b79d502 에서도 유효합니다. 파일은 713c6c4 와 같습니다.) 실패 기록 뒤의 `--integration passed` 는 alreadyClosed 단락을 건너뛰므로, 이미 닫힌 이슈에도 status 라벨 전환과 `tracker.issueClose` 를 다시 부릅니다. GitHub 은 exit 0 이라 문제가 없습니다. 반면 Jira 처럼 이미 Done 인 이슈에 완료 전이가 없는 트래커에서는 CLOSE_FAILED recovery-required 가 남고 exit 1 로 끝나, 복구가 실패한 것처럼 보입니다. failedBefore 경로에서는 issueView 로 CLOSED 인지 먼저 확인하고, 닫혀 있으면 close 호출을 건너뛴 채 completed 를 기록하는 편이 안전합니다."
+    },
+    {
+      "path": "docs/architecture/0.4.0/16-test-status-report.md",
+      "start_line": 34,
+      "end_line": 34,
+      "category": "documentation",
+      "severity": "low",
+      "content": "34행은 `T32·T56 은 26.2 필수 시나리오인데 자동 테스트가 없어 #339 로 넘겼다` 고 적습니다. 이 커밋은 집계 줄에서 T32·T56 을 not-run 에서 빼고 두 행을 passed 로 바꿨으므로, 이 문장은 지금 상태와 맞지 않습니다. 행 설명이 '#339 에서 실행' 으로 바뀐 것처럼 '#339 에서 테스트를 추가해 passed 로 바꿨다' 로 고치거나 지우는 편이 안전합니다."
     }
   ]
 }

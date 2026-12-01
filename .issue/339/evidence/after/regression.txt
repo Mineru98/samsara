@@ -1,4 +1,4 @@
-# commit d2af64638fd065ea1bf96cd06a090ab0773e0255 2026-12-01T05:47:34Z node v24.22.1 git 2.43.0 wt=missing pwsh=missing
+# commit b79d502ee74dc8b3271fb9bf96357866bb541520 2026-12-01T06:05:56Z node v24.22.1 git 2.43.0 wt=missing pwsh=missing
 hooks/check-cli.test.mjs tests=39 pass=39 fail=0 skipped=0 exit=0
 scripts/agent-copies.test.mjs tests=9 pass=9 fail=0 skipped=0 exit=0
 scripts/attribution.test.mjs tests=11 pass=11 fail=0 skipped=0 exit=0
@@ -24,7 +24,7 @@ skills/issue-merge/scripts/issue-deps.test.mjs tests=11 pass=11 fail=0 skipped=0
 skills/issue-merge/scripts/issue-merge-args.test.mjs tests=4 pass=4 fail=0 skipped=0 exit=0
 skills/issue-merge/scripts/issue-merge-ci.test.mjs tests=6 pass=6 fail=0 skipped=0 exit=0
 skills/issue-merge/scripts/issue-merge-cleanup.test.mjs tests=29 pass=29 fail=0 skipped=0 exit=0
-skills/issue-merge/scripts/issue-merge-guard.test.mjs tests=41 pass=41 fail=0 skipped=0 exit=0
+skills/issue-merge/scripts/issue-merge-guard.test.mjs tests=45 pass=45 fail=0 skipped=0 exit=0
 skills/issue-merge/scripts/issue-merge-head.test.mjs tests=8 pass=8 fail=0 skipped=0 exit=0
 skills/issue-merge/scripts/issue-merge-integration.test.mjs tests=4 pass=4 fail=0 skipped=0 exit=0
 skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs tests=11 pass=11 fail=0 skipped=0 exit=0
@@ -66,7 +66,7 @@ tools/shared/issue-recovery.test.mjs tests=7 pass=7 fail=0 skipped=0 exit=0
 tools/shared/issue-redact.test.mjs tests=4 pass=4 fail=0 skipped=0 exit=0
 tools/shared/issue-settings.test.mjs tests=44 pass=44 fail=0 skipped=0 exit=0
 tools/shared/worktree-environment.test.mjs tests=29 pass=29 fail=0 skipped=0 exit=0
-TOTAL tests=888 pass=877 fail=0 skipped=11
+TOTAL tests=892 pass=881 fail=0 skipped=11
 shared modules: 17 sources, 64 copies match
 check-shared exit=0
 closure: 92/92 match
@@ -94,7 +94,7 @@ pass    guard-standalone    [T36] 스킬 단독 설치에서 guard 는 막히고
 pass    hook                [T63] SessionStart hook 이 설치본에서 돌고 버전·읽기 조회만 실행한다
         hook 1개, 격리 HOME 에 cli 7종 기록, 점검 대상 CLI 6종 호출 6회 모두 --version 또는 git rev-parse
 pass    security-tests      [T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70] 보안 테스트 묶음이 설치본에서 통과한다
-        pass 244 / fail 0 / skipped 7 (9개 파일)
+        pass 248 / fail 0 / skipped 7 (9개 파일)
 not-run marketplace-install [T40] Claude Code·Codex·Grok 마켓플레이스 실제 설치
         실제 plugin install 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 커밋된 HEAD 트리(git archive) 사본으로 대신 검사했다
 not-run other-platforms     [T40] macOS·Windows 에서 같은 검사
