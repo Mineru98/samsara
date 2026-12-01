@@ -16,7 +16,7 @@ QA cycle 1 의 `sec-01`·`sec-02`·`sec-16` 스크립트와 explore I3·D06 재�
 | D08 | explore I3 (커밋 뒤 빈 staged) | `clean-within-scanner-scope`, `requiresApproval=false` | **`no-changes`, `targets=0`, `requiresApproval=true`** |
 | 유지 | `sec-16` W1~W5, `sec-02` P5~P8, `sec-01` 양성 대조 | - | 변화 없음 |
 
-원본 출력은 [before-qa.txt](https://github.com/Mineru98/samsara/blob/fix/345-issue-345/.issue/345/evidence/before-qa.txt), [after-qa.txt](https://github.com/Mineru98/samsara/blob/fix/345-issue-345/.issue/345/evidence/after-qa.txt) 이고, 실행 스크립트는 같은 폴더의 `run-qa.sh` 입니다.
+원본 출력은 [before-qa.txt](https://github.com/Mineru98/samsara/blob/main/.issue/345/evidence/before-qa.txt), [after-qa.txt](https://github.com/Mineru98/samsara/blob/main/.issue/345/evidence/after-qa.txt) 이고, 실행 스크립트는 같은 폴더의 `run-qa.sh` 입니다.
 
 ## 변경 파일
 
