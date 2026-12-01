@@ -63,8 +63,14 @@ function listReviews(repo) {
   return jsonLines([
     'api', 'graphql', '--paginate', ...field('owner', owner), ...field('repo', name), '-f', `query=${REVIEWS_QUERY}`,
     '--jq', '.data.repository.pullRequests.nodes[] | {number, more: .reviews.pageInfo.hasNextPage, reviews: [.reviews.nodes[] | {id: .databaseId, url, body}]}',
-  ]).flatMap((pr) => (pr.more ? listJson(`repos/${repo}/pulls/${pr.number}/reviews?per_page=100`, REVIEW_FIELDS) : pr.reviews)
-    .map((review) => ({ number: pr.number, ...review })));
+  ]).flatMap((pr) => {
+    if (!Number.isInteger(pr.number) || (pr.more !== true && !Array.isArray(pr.reviews))) {
+      console.error(`✗ gh api graphql 응답의 PR 항목에 number·reviews 가 없습니다: ${JSON.stringify(pr).slice(0, 80)}`);
+      process.exit(1);
+    }
+    return (pr.more ? listJson(`repos/${repo}/pulls/${pr.number}/reviews?per_page=100`, REVIEW_FIELDS) : pr.reviews)
+      .map((review) => ({ number: pr.number, ...review }));
+  });
 }
 
 function collectTargets(repo) {
