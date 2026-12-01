@@ -102,7 +102,7 @@ test('끝난 이슈의 선행은 따라가지 않아 지난 기록의 순환·�
 
 test('deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 아니면 order 를 낸다', async (t) => {
   const { spawnSync } = await import('node:child_process');
-  const { chmodSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const path = await import('node:path');
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-deps-'));
@@ -114,6 +114,7 @@ test('deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 
   };
   writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(Object.fromEntries(Object.entries(issues).map(([n, i]) => [n, { number: Number(n), labels: [], url: `https://github.com/o/r/issues/${n}`, ...i }]))));
   writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+echo "$*" >> "${dir}/gh.log"
 n=$3
 [ "$n" = 500 ] && { echo "HTTP 502" >&2; exit 1; }
 node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error("GraphQL: Could not resolve to an issue or pull request with the number of "+process.argv[2]+".");process.exit(1)} console.log(JSON.stringify(i))' "${dir}/issues.json" "$n"
@@ -133,7 +134,14 @@ node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error
   assert.deepEqual([deps('7').status, JSON.parse(deps('7').stdout).unknown], [2, [500]]);
   const pr = JSON.parse(deps('8').stdout);
   assert.deepEqual([deps('8').status, pr.notIssue, pr.missing, pr.ready], [2, [272], [], []]);
-  assert.equal(deps('3', 'abc').status, 1);
+  assert.ok(existsSync(path.join(dir, 'gh.log')), '가짜 gh 가 호출을 기록한다');
+  rmSync(path.join(dir, 'gh.log'));
+  for (const args of [['3', 'abc'], ['0'], ['3', '#0'], []]) {
+    const r = deps(...args);
+    assert.deepEqual([r.status, r.stdout], [2, ''], args.join(' '));
+    assert.match(r.stderr, /^✗ deps .*받은 값: [^\n]*\n\n사용법:/, args.join(' '));
+  }
+  assert.equal(existsSync(path.join(dir, 'gh.log')), false, '번호가 아닌 인자는 gh 를 부르기 전에 거부한다');
 });
 
 test('deps --facts 는 이미 조회한 issueLookup 결과로 트래커 경로와 같은 판정을 낸다. 파일에 없는 번호는 조회 실패다(#257)', async (t) => {

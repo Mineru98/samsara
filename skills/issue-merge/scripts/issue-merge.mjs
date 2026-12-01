@@ -1277,7 +1277,10 @@ function cmdUnblocked(args) {
 
 function cmdDeps(args) {
   const roots = args._.map(parseIssueNumber);
-  if (!roots.length || roots.includes(null)) fail(`deps <번호> [<번호>...] 가 필요합니다. 받은 값: ${args._.join(' ') || '(없음)'}`);
+  if (!roots.length || roots.some((n) => !n)) {
+    console.error(`✗ deps <번호> [<번호>...] 가 필요하다. 받은 값: ${args._.join(' ') || '(없음)'}\n\n${USAGE}`);
+    process.exit(2);
+  }
   const graph = dependencyGraph(args.facts ? factsLookup(args.facts) : createTracker(repoRoot()), roots);
   const result = analyzeDependencies(graph, roots);
   console.log(JSON.stringify({ roots, ...result }, null, 2));
