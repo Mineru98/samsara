@@ -37,6 +37,7 @@ switch (argv.slice(0, 2).join(' ')) {
     out(checks); break;
   case 'pr merge':
     if (s.mergeFails) { process.stderr.write('HTTP 502: Server Error\\n'); process.exit(1); }
+    if (s.mergeHangs) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000); process.exit(0); }
     pr.state = 'MERGED'; pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
   case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: (s.comments || []).map((body) => ({ body })) }); break;
   case 'issue edit': if (s.crashOn === 'issue edit') process.kill(process.ppid, 'SIGKILL'); break;
@@ -1342,6 +1343,25 @@ test('T32 첫 merge 가 실패한 뒤 GitHub 에서 merge 된 PR 도 merge 재�
     assert.equal(close.code, HELD, close.stdout + close.stderr);
     assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
     assert.deepEqual(mutations(close.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('#353 gh pr merge 가 시간 초과되면 결과 불확실로 알리고 다시 보내지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    w.setState({ mergeHangs: true });
+    w.env.SAMSARA_GH_TIMEOUT_MS = '500';
+    const r = w.merge();
+    assert.equal(r.code, 1, r.stderr);
+    assert.equal(r.json.cause, 'uncertain');
+    assert.match(r.json.reason, /^TIMEOUT_UNCERTAIN: gh pr merge/);
+    assert.match(r.json.hint, /자동으로 다시 시도하지 않았습니다/);
+    assert.equal(r.calls.filter((c) => c.startsWith('pr merge')).length, 1);
+    const op = journal(w).find((o) => o.operationType === 'pr-merge');
+    assert.deepEqual([op.status, op.errorCode], ['failed', 'MERGE_UNCERTAIN']);
   } finally {
     w.done();
   }

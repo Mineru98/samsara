@@ -11,7 +11,7 @@
  * 읽기만 하고 아무것도 바꾸지 않는다.
  */
 import process from 'node:process';
-import { git, inferIssue, run } from './issue-common.mjs';
+import { git, inferIssue, issueWorkFiles, run } from './issue-common.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { readWorktreeList } from './issue-lock.mjs';
 
@@ -29,14 +29,23 @@ export class CandidatesError extends Error {
   }
 }
 
-function ghJson(args, cwd) {
+const named = (list, key) => Array.isArray(list) && list.every((entry) => typeof entry?.[key] === 'string');
+
+/** gh 목록 조회. 항목마다 valid 를 통과해야 한다. 모양이 다르면 판정하지 않고 멈춘다. */
+function ghList(args, cwd, valid) {
   const r = run('gh', args, { cwd });
-  if (r.code !== 0) throw new CandidatesError('GH_QUERY_FAILED', `gh ${args.slice(0, 2).join(' ')}: ${r.err || `exit ${r.code}`}`);
+  const what = `gh ${args.slice(0, 2).join(' ')}`;
+  if (r.code !== 0) throw new CandidatesError('GH_QUERY_FAILED', `${what}: ${r.err || `exit ${r.code}`}`);
+  let list;
   try {
-    return JSON.parse(r.out);
+    list = JSON.parse(r.out);
   } catch {
-    throw new CandidatesError('GH_QUERY_FAILED', `gh ${args.slice(0, 2).join(' ')}: 출력이 JSON 이 아님`);
+    throw new CandidatesError('GH_QUERY_FAILED', `${what}: 출력이 JSON 이 아님`);
   }
+  if (!Array.isArray(list) || !list.every((item) => item && typeof item === 'object' && valid(item))) {
+    throw new CandidatesError('GH_QUERY_FAILED', `${what}: 응답이 예상한 목록 모양이 아님`);
+  }
+  return list;
 }
 
 /** 워크트리 브랜치 → 경로. 조회에 실패하면 null 이다. 빈 맵과 섞지 않는다. */
@@ -58,11 +67,10 @@ function worktreeReasons(wt, headRefOid) {
   const head = git(['rev-parse', 'HEAD'], { cwd: wt });
   if (head.code !== 0) hold.push('워크트리 HEAD 를 조회하지 못함');
   else if (head.out !== headRefOid) hold.push('워크트리 HEAD 와 PR head 가 다름(미push 커밋)');
-  const status = git(['status', '--porcelain'], { cwd: wt });
+  const status = git(['status', '--porcelain', '-uall'], { cwd: wt });
   if (status.code !== 0) return { hold: [...hold, '워크트리 상태를 조회하지 못함'], notes };
   const dirty = status.out.split('\n').filter(Boolean);
-  // issue-end 는 .issue/<N>/ 아래에 pr-body.md 같은 작업 파일을 untracked 로 남긴다. 코드 변경이 아니다.
-  const scratch = dirty.filter((line) => line.startsWith('?? .issue/')).map((line) => line.slice(3));
+  const scratch = issueWorkFiles(dirty);
   if (dirty.length > scratch.length) hold.push('워크트리에 저장 안 된 변경');
   else if (scratch.length) notes.push(`작업 파일만 남음: ${scratch.join(', ')}`);
   return { hold, notes };
@@ -91,11 +99,11 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
   let prs;
   // GitHub 는 push·base 이동 뒤 mergeable 을 늦게 다시 계산한다. UNKNOWN 이면 다시 묻는다.
   for (let attempt = 0; attempt < UNKNOWN_RETRIES; attempt += 1) {
-    prs = ghJson(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_FIELDS], root);
+    prs = ghList(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_FIELDS], root, (pr) => named(pr.files, 'path'));
     if (!prs.some((p) => p.mergeable === 'UNKNOWN')) break;
     sleep(UNKNOWN_WAIT_MS);
   }
-  const issues = new Map(ghJson(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root)
+  const issues = new Map(ghList(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root, (issue) => named(issue.labels, 'name'))
     .map((i) => [i.number, i]));
   const worktrees = worktreesByBranch(root);
   let noCiValue;

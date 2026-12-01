@@ -1,10 +1,10 @@
 # SAMSARA_GH_TIMEOUT_MS=5000 (s11 의 20초 상한 안에서 timeout 동작을 보기 위해)
 ################ FAKE_GH_MODE=noauth
-[noauth   ] rc=4     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
+[noauth   ] rc=4     0.0s stack=0  issue-start/scripts/issue-start.mjs fetch 129
       | ✗ github 인증 실패: gh: To get started with GitHub CLI, please run:  gh auth login
       | HTTP 401: Bad credentials (https://api.github.com/graphql)
       |   gh-setup 스킬로 설치·로그인을 끝내세요.
-[noauth   ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
+[noauth   ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
 [noauth   ] rc=2     0.1s stack=0  issue-create/scripts/issue-create.mjs labels
@@ -23,7 +23,7 @@
       | {
       |   "roots": [
       |     129,
-[noauth   ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
+[noauth   ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
       | {
       |   "ok": false,
       |   "issue": 129,
@@ -43,18 +43,18 @@
 [empty    ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
-[empty    ] rc=2     0.1s stack=0  issue-create/scripts/issue-create.mjs labels
+[empty    ] rc=2     0.0s stack=0  issue-create/scripts/issue-create.mjs labels
       | ✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.
       | LABELS_FAILED=1
-[empty    ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs status 129 open
+[empty    ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs status 129 open
       | STATUS_FAILED=1
 [empty    ] rc=0     0.1s stack=0  issue-merge/scripts/issue-merge.mjs inventory
       | {
       |   "repoRoot": "$S/fx/s10/repo",
       |   "baseBranch": "main",
-[empty    ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
+[empty    ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: 출력이 JSON 이 아님
-[empty    ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
+[empty    ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
       |   "roots": [
       |     129,
@@ -75,7 +75,7 @@
 ################ FAKE_GH_MODE=garbage
 [garbage  ] rc=1     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
       | ERROR: 이슈 #129 를 읽지 못했습니다. 번호와 트래커 설정을 확인하세요.
-[garbage  ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
+[garbage  ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
 [garbage  ] rc=2     0.0s stack=0  issue-create/scripts/issue-create.mjs labels
@@ -89,11 +89,11 @@
       |   "baseBranch": "main",
 [garbage  ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: 출력이 JSON 이 아님
-[garbage  ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
+[garbage  ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
       |   "roots": [
       |     129,
-[garbage  ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
+[garbage  ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
       | {
       |   "ok": false,
       |   "issue": 129,
@@ -108,7 +108,7 @@
       | [ok] git: git version 2.43.0
       | [ok] repository: $S/fx/s10/repo/.git
 ################ FAKE_GH_MODE=truncated
-[truncated] rc=1     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
+[truncated] rc=1     0.0s stack=0  issue-start/scripts/issue-start.mjs fetch 129
       | ERROR: 이슈 #129 를 읽지 못했습니다. 번호와 트래커 설정을 확인하세요.
 [truncated] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
@@ -122,13 +122,13 @@
       | {
       |   "repoRoot": "$S/fx/s10/repo",
       |   "baseBranch": "main",
-[truncated] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
+[truncated] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: 출력이 JSON 이 아님
 [truncated] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
       |   "roots": [
       |     129,
-[truncated] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
+[truncated] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
       | {
       |   "ok": false,
       |   "issue": 129,
@@ -149,16 +149,16 @@
 [http500  ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
-[http500  ] rc=2     0.1s stack=0  issue-create/scripts/issue-create.mjs labels
+[http500  ] rc=2     0.0s stack=0  issue-create/scripts/issue-create.mjs labels
       | ✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.
       | LABELS_FAILED=1
-[http500  ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs status 129 open
+[http500  ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs status 129 open
       | STATUS_FAILED=1
 [http500  ] rc=0     0.1s stack=0  issue-merge/scripts/issue-merge.mjs inventory
       | ! github 확인 실패(QUERY_FAILED): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 github 상태를 확인한 뒤 다시 실행하세요.
       | ! gh 확인 실패(QUERY_FAILED): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.
       | {
-[http500  ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
+[http500  ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: HTTP 500: Server Error (https://api.github.com/repos/o/r/issues)
 [http500  ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
@@ -182,7 +182,7 @@
 [notfound ] rc=4     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
       | ✗ github 인증 실패: GraphQL: Could not resolve to an Issue with the number of 999. (repository.issue)
       |   네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.
-[notfound ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
+[notfound ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
 [notfound ] rc=2     0.0s stack=0  issue-create/scripts/issue-create.mjs labels
@@ -196,7 +196,7 @@
       | {
 [notfound ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: GraphQL: Could not resolve to an Issue with the number of 999. (repository.issue)
-[notfound ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
+[notfound ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
       |   "roots": [
       |     129,
@@ -218,10 +218,10 @@
 [rate     ] rc=4     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
       | ✗ github 인증 실패: HTTP 403: API rate limit exceeded for user
       |   gh-setup 스킬로 설치·로그인을 끝내세요.
-[rate     ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
+[rate     ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
-[rate     ] rc=2     0.1s stack=0  issue-create/scripts/issue-create.mjs labels
+[rate     ] rc=2     0.0s stack=0  issue-create/scripts/issue-create.mjs labels
       | ✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.
       | LABELS_FAILED=1
 [rate     ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs status 129 open
@@ -232,7 +232,7 @@
       |   "baseBranch": "main",
 [rate     ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: HTTP 403: API rate limit exceeded for user
-[rate     ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
+[rate     ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
       |   "roots": [
       |     129,
@@ -251,27 +251,27 @@
       | [ok] git: git version 2.43.0
       | [ok] repository: $S/fx/s10/repo/.git
 ################ FAKE_GH_MODE=nullobj
-[nullobj  ] rc=1     0.0s stack=0  issue-start/scripts/issue-start.mjs fetch 129
+[nullobj  ] rc=1     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
       | ERROR: 이슈 #129 를 읽지 못했습니다. 번호와 트래커 설정을 확인하세요.
-[nullobj  ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
+[nullobj  ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
-[nullobj  ] rc=2     0.0s stack=0  issue-create/scripts/issue-create.mjs labels
+[nullobj  ] rc=2     0.1s stack=0  issue-create/scripts/issue-create.mjs labels
       | ✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.
       | LABELS_FAILED=1
-[nullobj  ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs status 129 open
+[nullobj  ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs status 129 open
       | STATUS_FAILED=1
 [nullobj  ] rc=0     0.1s stack=0  issue-merge/scripts/issue-merge.mjs inventory
       | {
       |   "repoRoot": "$S/fx/s10/repo",
       |   "baseBranch": "main",
-[nullobj  ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
+[nullobj  ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: 응답이 예상한 목록 모양이 아님
-[nullobj  ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
+[nullobj  ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
       |   "roots": [
       |     129,
-[nullobj  ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
+[nullobj  ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
       | {
       |   "ok": false,
       |   "issue": 129,
@@ -286,22 +286,22 @@
       | [ok] git: git version 2.43.0
       | [ok] repository: $S/fx/s10/repo/.git
 ################ FAKE_GH_MODE=emptyarr
-[emptyarr ] rc=2     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
-      | ✗ start 온톨로지 guard 실패: start schema validation failed: /observed/trackerStateOpen must be equal to constant
-[emptyarr ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
+[emptyarr ] rc=1     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
+      | ERROR: 이슈 #129 를 읽지 못했습니다. 번호와 트래커 설정을 확인하세요.
+[emptyarr ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       |   (유사한 열린 이슈 없음)
       | 
       | MATCHES=0
-[emptyarr ] rc=0     0.0s stack=0  issue-create/scripts/issue-create.mjs labels
+[emptyarr ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs labels
       | 
       | LABELS=
 [emptyarr ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs status 129 open
-      | ✓ #129 (없음) → status:open
+      | STATUS_FAILED=1
 [emptyarr ] rc=0     0.1s stack=0  issue-merge/scripts/issue-merge.mjs inventory
       | {
       |   "repoRoot": "$S/fx/s10/repo",
       |   "baseBranch": "main",
-[emptyarr ] rc=0     0.0s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
+[emptyarr ] rc=0     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | {
       |  "base": "main",
       |  "rows": [],
@@ -309,7 +309,7 @@
       | {
       |   "roots": [
       |     129,
-[emptyarr ] rc=0     0.0s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
+[emptyarr ] rc=0     0.1s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
       | {
       |   "ok": true,
       |   "issue": 129,
@@ -324,23 +324,23 @@
       | [ok] git: git version 2.43.0
       | [ok] repository: $S/fx/s10/repo/.git
 ################ FAKE_GH_MODE=emptyobj
-[emptyobj ] rc=2     0.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
-      | ✗ start 온톨로지 guard 실패: start schema validation failed: /observed/trackerStateOpen must be equal to constant
+[emptyobj ] rc=1     0.0s stack=0  issue-start/scripts/issue-start.mjs fetch 129
+      | ERROR: 이슈 #129 를 읽지 못했습니다. 번호와 트래커 설정을 확인하세요.
 [emptyobj ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
-[emptyobj ] rc=2     0.1s stack=0  issue-create/scripts/issue-create.mjs labels
+[emptyobj ] rc=2     0.0s stack=0  issue-create/scripts/issue-create.mjs labels
       | ✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.
       | LABELS_FAILED=1
 [emptyobj ] rc=0     0.1s stack=0  issue-create/scripts/issue-create.mjs status 129 open
-      | ✓ #129 (없음) → status:open
+      | STATUS_FAILED=1
 [emptyobj ] rc=0     0.1s stack=0  issue-merge/scripts/issue-merge.mjs inventory
       | {
       |   "repoRoot": "$S/fx/s10/repo",
       |   "baseBranch": "main",
-[emptyobj ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
+[emptyobj ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: 응답이 예상한 목록 모양이 아님
-[emptyobj ] rc=2     0.0s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
+[emptyobj ] rc=2     0.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
       |   "roots": [
       |     129,
@@ -359,28 +359,28 @@
       | [ok] git: git version 2.43.0
       | [ok] repository: $S/fx/s10/repo/.git
 ################ FAKE_GH_MODE=hang
-[hang     ] rc=4     5.1s stack=0  issue-start/scripts/issue-start.mjs fetch 129
+[hang     ] rc=4     5.0s stack=0  issue-start/scripts/issue-start.mjs fetch 129
       | ✗ github 인증 실패: TIMEOUT: gh auth status 가 5초 안에 응답하지 않았습니다.
       |   네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.
-[hang     ] rc=0     5.1s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
+[hang     ] rc=0     5.0s stack=0  issue-create/scripts/issue-create.mjs search 로그인 --limit 3
       | MATCHES=0
       | SEARCH_FAILED=1
 [hang     ] rc=2     5.1s stack=0  issue-create/scripts/issue-create.mjs labels
       | ✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.
       | LABELS_FAILED=1
-[hang     ] rc=0     5.1s stack=0  issue-create/scripts/issue-create.mjs status 129 open
+[hang     ] rc=0     5.0s stack=0  issue-create/scripts/issue-create.mjs status 129 open
       | STATUS_FAILED=1
 [hang     ] rc=0    10.1s stack=0  issue-merge/scripts/issue-merge.mjs inventory
       | ! github 확인 실패(TIMEOUT): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 github 상태를 확인한 뒤 다시 실행하세요.
       | ! gh 확인 실패(TIMEOUT): 인증 없음이 아니라 조회에 실패했습니다. 네트워크와 gh 상태를 확인한 뒤 다시 실행하세요.
       | {
-[hang     ] rc=2     5.1s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
+[hang     ] rc=2     5.0s stack=0  issue-merge/scripts/issue-merge.mjs candidates --base main
       | ERROR: GH_QUERY_FAILED: gh pr list: TIMEOUT: gh pr list 가 5초 안에 응답하지 않았습니다.
 [hang     ] rc=2    10.1s stack=0  issue-merge/scripts/issue-merge.mjs deps 129 130
       | {
       |   "roots": [
       |     129,
-[hang     ] rc=2     5.1s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
+[hang     ] rc=2     5.0s stack=0  issue-merge/scripts/issue-merge.mjs unblocked --issue 129
       | {
       |   "ok": false,
       |   "issue": 129,

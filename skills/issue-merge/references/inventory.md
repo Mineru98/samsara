@@ -20,7 +20,11 @@ worktrees       후보 목록
 excludedCount   자동으로 제외된 수
 excluded        제외 목록 — { path, branch, reason }
 noCi            이 저장소의 CI 유무 설정 — true(CI 없음) / false(CI 있음) / null(미정, 기본값)
+trackerAuth     트래커 확인 성공 여부. ghAuth 는 gh 확인 성공 여부
+trackerError    trackerAuth 가 false 인 이유 — TIMEOUT / QUERY_FAILED / AUTH_FAILED / NOT_INSTALLED(gh 없음) / CONFIG_MISSING, 성공이면 null. ghError 도 같다
 ```
+
+`trackerError`·`ghError` 가 `TIMEOUT`·`QUERY_FAILED` 면 로그인 문제가 아니다. 로그인을 다시 권하지 말고 네트워크·gh 상태를 확인한 뒤 다시 실행한다.
 
 후보 하나하나는 이렇게 생겼다.
 
@@ -30,7 +34,9 @@ display         보고에 쓸 경로 — children 이면 상대, sibling 이면 
 branch          브랜치 이름
 issue           브랜치에서 추론한 이슈 번호 (null 이면 연결 불명)
 issueState      OPEN / CLOSED
-pr              { number, state, isDraft, mergeable } 또는 null
+issueError      이슈 조회 실패 사유 — NOT_FOUND / NOT_ISSUE / TIMEOUT / QUERY_FAILED, 성공·미조회면 null
+pr              { number, state, isDraft, mergeable } 또는 null(PR 없음·조회 실패)
+prError         PR 조회 실패 사유 — TIMEOUT / QUERY_FAILED. null 이면 pr:null 은 PR 이 없다는 뜻
 checks          pass / fail / pending / none(check 0개) / null(조회 실패)
 ciGate          CI 판정 — pass / no-checks / ask / hold. PR 이 없거나 gh 미로그인이면 null. 아래 `CI 판정` 참고
 evidence        { dir, before, after, report }

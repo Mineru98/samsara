@@ -222,8 +222,9 @@ function cmdSearch(query, opts, tracker) {
 function cmdLabels(tracker) {
   const list = tracker.labelList();
   if (list === null) {
-    console.log('LABELS=');
-    return;
+    console.error('✗ 라벨 목록을 읽지 못했습니다. 트래커 인증·네트워크를 확인하세요.');
+    console.log('LABELS_FAILED=1');
+    process.exit(2);
   }
   for (const l of list) console.log(`  ${l.name}${l.description ? `  — ${l.description}` : ''}`);
   console.log('');
@@ -605,6 +606,12 @@ function cmdCreate(root, opts, tracker) {
     labels: [...labels, ...attachedVersions],
     assignee: opts.assignee,
   });
+  if (res.uncertain) {
+    console.error(`✗ 이슈 생성 결과가 불확실합니다: ${res.err}`);
+    console.error(`  다시 실행하기 전에 같은 제목의 열린 이슈가 이미 생겼는지 먼저 확인하세요: issue-create.mjs search ${JSON.stringify(opts.title)}`);
+    console.log('CREATE_UNCERTAIN=1');
+    process.exit(1);
+  }
   if (!res.ok) {
     console.error(`✗ 이슈 생성 실패: ${res.err}`);
     process.exit(1);
