@@ -441,12 +441,14 @@ function doctor(ctx, opts) {
   if (opts.offline) check('tracker', 'skipped', '--offline');
   else {
     let issues;
+    let settingsError = null;
     try {
       issues = createTracker(ctx.root).issueList({ state: 'open', limit: TRACKER_LIMIT, fields: 'number,title,labels' });
     } catch (error) {
       if (error?.name !== 'SettingsError') throw error;
+      settingsError = error;
     }
-    if (issues === undefined) check('tracker', 'skipped', '설정 파일 문제로 트래커를 정하지 못했다(위 settings 참고)');
+    if (settingsError) check('tracker', 'skipped', `설정 파일 문제로 트래커를 정하지 못했다: ${redact(settingsError.message)}`);
     else if (!issues) {
       check('tracker', 'unknown', '열린 이슈를 조회하지 못했다');
       findings.push(finding('warn', 'REMOTE_STATE_UNKNOWN', '라벨·state 불일치를 확인하지 못했다(열린 이슈 조회 실패)', {

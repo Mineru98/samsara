@@ -438,8 +438,8 @@ export function guarded(root, { locks, journal, timeoutMs, prepare }, revalidate
       return { result };
     }, { cwd: root, operation: `issue-merge ${journal.operationType}`, timeoutMs });
   } catch (error) {
-    // 실행 전에 lock·Journal 을 쓸 수 없으면 아무것도 바꾸지 않았으므로 다른 guard 처럼 멈춘다.
-    if (executing || !['JournalError', 'LockError'].includes(error?.name)) throw error;
+    // 실행 전에 lock·Journal 을 쓸 수 없으면 아무것도 바꾸지 않았으므로 다른 guard 처럼 멈춘다. 프로그래밍 오류는 그대로 던진다.
+    if (executing || !['JournalError', 'LockError'].includes(error?.name) || !Object.hasOwn(HINT, error.code)) throw error;
     return { holdCode: error.code, facts: { detail: error.message } };
   }
 }

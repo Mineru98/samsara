@@ -791,7 +791,7 @@ function continuePush(root, wt, branch) {
     if (p.code !== 0 && remote !== head) return { status: 'failed', update: { errorCode: 'PUSH_FAILED', errorSummary: p.err || p.out }, result: { pushed: false, reason: p.err || p.out } };
     return { status: 'recovery-required', update: { errorCode: 'PUSH_NOT_OBSERVED', observedState: { remote, head } }, result: { pushed: p.code === 0, reason: p.err || p.out || null } };
   });
-  if (outcome.holdCode) hold(outcome.holdCode, { committed: false, pushed: false, worktree: wt, branch, approvalId: approval.record.approvalId });
+  if (outcome.holdCode) hold(outcome.holdCode, { committed: false, pushed: false, worktree: wt, branch, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
   if (outcome.result.error) fail(outcome.result.error);
   console.log(JSON.stringify({
     committed: true, worktree: wt, branch, pushed: outcome.result.pushed, autoProceed: autoProceed(),

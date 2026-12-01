@@ -808,14 +808,17 @@ test('#355 저장소 설정의 접속 키 무시 경고는 한 프로세스에�
 
 test('#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 값을 쓰거나 덮지 않는다', (t) => {
   const s = sandbox(t);
-  put(s.project, { git: { baseBranch: 123 } });
-  const r = nodeIn({ ...s.env, GIT_DIR: undefined }, `
-    process.chdir(${JSON.stringify(s.repo)});
-    const { detectBase } = await import(${JSON.stringify(COMMON_URL)});
-    console.log(JSON.stringify(detectBase(${JSON.stringify(s.repo)})));
-  `);
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(typeof JSON.parse(r.stdout.trim()), 'string');
-  assert.match(r.stderr, /! SETTINGS_INVALID: .*git\.baseBranch: string 이어야 한다\. 받은 값: 123/);
-  assert.equal(json(s.project).git.baseBranch, 123, '잘못 쓴 값을 판별 결과로 덮지 않는다');
+  spawnSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: s.repo, env: s.env });
+  for (const bad of [{ git: { baseBranch: 123 } }, { git: 'main' }]) {
+    put(s.project, bad);
+    const r = nodeIn({ ...s.env, GIT_DIR: undefined }, `
+      process.chdir(${JSON.stringify(s.repo)});
+      const { detectBase } = await import(${JSON.stringify(COMMON_URL)});
+      console.log(JSON.stringify(detectBase(${JSON.stringify(s.repo)})));
+    `);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout.trim()), 'main', '원격 ref 로 판별한다');
+    assert.match(r.stderr, /! SETTINGS_INVALID: .*git(\.baseBranch)?: (string|객체) 이어야 한다\. 받은 값: (123|"main")/);
+    assert.deepEqual(json(s.project), bad, '잘못 쓴 값을 판별 결과로 덮지 않는다');
+  }
 });
