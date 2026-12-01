@@ -108,14 +108,10 @@ function cmdInventory(args) {
   const noCi = readNoCi(root);
 
   const worktrees = listWorktrees(root);
-  const helperRoot = path.join(worktrees[0]?.path ?? root, WORKSPACE_DIR, 'merge');
-  const isHelper = (p) => {
-    const rel = path.relative(helperRoot, p);
-    return !path.isAbsolute(rel) && rel.split(/[\\/]/)[0] !== '..';
-  };
+  const helperDirs = worktrees.map((w) => path.join(w.path, WORKSPACE_DIR, 'merge'));
   const seen = worktrees
-    // base 워크트리(주 체크아웃)와 이 스크립트가 주 체크아웃의 .issue/merge 아래 만든 보조 트리는 통합 대상이 아니다.
-    .filter((w) => w.branch !== base && !isHelper(w.path))
+    // base 워크트리(주 체크아웃)와 이 스크립트가 어느 체크아웃의 .issue/merge 아래 만든 보조 트리는 통합 대상이 아니다.
+    .filter((w) => w.branch !== base && !helperDirs.some((dir) => isWithin(dir, w.path)))
     .map((w) => {
       const item = { path: w.path, branch: w.branch, detached: w.detached, ahead: null, changedFiles: [] };
 

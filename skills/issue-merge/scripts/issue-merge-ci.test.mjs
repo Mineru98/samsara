@@ -140,12 +140,13 @@ test('ci --set 은 모르는 값을 기록하지 않는다', () => {
   } finally { ctx.cleanup(); }
 });
 
-test('inventory 는 주 체크아웃의 .issue/merge 보조 트리만 빼고, 저장소 밖 경로에 .issue/merge 가 들어 있어도 후보로 남긴다', () => {
+test('inventory 는 체크아웃마다의 .issue/merge 보조 트리만 빼고, 저장소 밖 경로에 .issue/merge 가 들어 있어도 후보로 남긴다', () => {
   const ctx = setup();
   try {
     const outside = path.join(ctx.tmp, 'other', '.issue', 'merge', '8', 'wt');
     const helper = path.join(ctx.root, '.issue', 'merge', 'base');
-    for (const [branch, dir] of [['feat/8-y', outside], ['feat/9-z', helper]]) {
+    const linkedHelper = path.join(ctx.tmp, 'wt', '.issue', 'merge', '10');
+    for (const [branch, dir] of [['feat/8-y', outside], ['feat/9-z', helper], ['feat/10-w', linkedHelper]]) {
       sh(ctx.root, 'worktree', 'add', '-q', '-b', branch, dir);
       sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', branch);
     }
@@ -153,6 +154,7 @@ test('inventory 는 주 체크아웃의 .issue/merge 보조 트리만 빼고, �
     const listed = [...inv.worktrees, ...inv.excluded].map((w) => w.branch);
     assert.ok(listed.includes('feat/8-y'), JSON.stringify(inv));
     assert.ok(!listed.includes('feat/9-z'), JSON.stringify(inv));
+    assert.ok(!listed.includes('feat/10-w'), JSON.stringify(inv));
   } finally {
     ctx.cleanup();
   }
