@@ -195,7 +195,7 @@ function recordResults(records) {
   }
 }
 
-const UNWRITABLE_REASONS = ['unwritable', 'not-directory'];
+const UNWRITABLE_REASONS = ['permission', 'not-directory', 'dangling'];
 
 const LOCK_RESULTS = {
   LOCK_TIMEOUT: 'locked',
@@ -207,8 +207,13 @@ const LOCK_RESULTS = {
 function leftoverTemp() {
   const dir = path.dirname(SETTINGS_PATH);
   const prefix = `.${path.basename(SETTINGS_PATH)}.${process.pid}.`;
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
-  const name = readdirSync(dir).find((entry) => entry.startsWith(prefix) && entry.endsWith('.tmp'));
+  let names;
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return null;
+  }
+  const name = names.find((entry) => entry.startsWith(prefix) && entry.endsWith('.tmp'));
   return name ? path.join(dir, name) : null;
 }
 

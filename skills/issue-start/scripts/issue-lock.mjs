@@ -71,8 +71,7 @@ const UNSAFE_REASONS = {
   dangling: ['대상이 없는 symlink 다', '링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다'],
   owner: ['lock 폴더가 다른 사용자 소유다', '현재 사용자 소유의 디렉터리로 바꾸거나 지운 뒤 다시 실행한다'],
   'not-directory': ['디렉터리가 아닌 파일이다', '그 파일을 옮기거나 지운 뒤 다시 실행한다'],
-  unwritable: ['쓰기 권한이 없어 lock 을 만들 수 없다', '쓰기 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
-  unreadable: ['읽기 권한이 없어 lock 을 읽을 수 없다', '권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
+  permission: ['권한이 없어 lock 을 만들거나 읽을 수 없다', '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
   'symlink-file': ['lock 파일이 symlink 다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다'],
 };
 
@@ -234,7 +233,7 @@ export function withLocks(keys, fn, opts = {}) {
  * kind: lock(`*.lock`) | claim(`*.lock.reclaim-<token>`, 회수 중) | pending(`*.lock.<token>.tmp`, 대기자의 소유자 기록)
  * reclaimable 은 다음 획득이 회수하는 상태(dead·reused-pid)다. unknown 은 자동으로 회수되지 않는다.
  * onUnsafe(error, scope) 를 주면 안전하지 않은 lock 폴더(그 범위 전체)나 symlink 인 lock 파일(그 파일만)을 넘기고 건너뛰어 나머지를 계속 읽는다.
- * checkWritable 이면 lock 을 만들 폴더(없으면 만들어질 자리의 상위 폴더)에 쓸 수 없는 것도 onUnsafe 로 넘긴다.
+ * checkWritable 이면 lock 을 잡고 쓸 폴더(없으면 만들어질 자리의 상위 폴더)에 권한이 없는 것도 onUnsafe 로 넘긴다.
  */
 export function inspectLocks({ cwd, home, onUnsafe, checkWritable = false } = {}) {
   const found = [];
@@ -255,7 +254,7 @@ export function inspectLocks({ cwd, home, onUnsafe, checkWritable = false } = {}
     }
     if (checkWritable && onUnsafe) {
       try {
-        assertWritable(key, dir);
+        for (const usable of usableDirectories(key)) assertUsable(key, usable);
       } catch (error) {
         if (error.code !== 'LOCK_UNSAFE_PATH') throw error;
         onUnsafe(error, scope);
@@ -441,12 +440,18 @@ function ensureLockDir(key) {
     }
     checkLockDirectory(part, key);
   }
-  assertWritable(key, guarded.at(-1));
+  for (const dir of usableDirectories(key)) assertUsable(key, dir);
 }
 
 function lockDirectories(key) {
   const dir = path.dirname(key.path);
   return SCOPES[key.scope].home ? [dir] : [path.dirname(dir), dir];
+}
+
+/** lock 을 쥔 동안 읽고 쓸 폴더. 사용자 범위 lock 은 설정 폴더(`~/.issue`)에 쓰려고 잡는다. */
+function usableDirectories(key) {
+  const dir = path.dirname(key.path);
+  return SCOPES[key.scope].home ? [path.dirname(dir), dir] : [dir];
 }
 
 function checkLockDirectory(dir, key) {
@@ -461,11 +466,11 @@ function checkLockDirectory(dir, key) {
   if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) throw unsafeLockPath(key, dir, 'owner');
 }
 
-/** dir 이 아직 없으면 만들어질 자리의 가장 가까운 상위 폴더를 본다. */
-function assertWritable(key, dir) {
+/** dir 이 아직 없으면 만들어질 자리의 가장 가까운 상위 폴더를 본다. lock 정리는 폴더를 읽으므로 읽기 권한도 본다. */
+function assertUsable(key, dir) {
   const target = existingAncestor(dir);
   try {
-    fs.accessSync(target, fs.constants.W_OK | fs.constants.X_OK);
+    fs.accessSync(target, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
   } catch (error) {
     // lstat 로 찾은 자리를 access 가 못 찾으면 대상이 없는 symlink 다.
     throw error.code === 'ENOENT' ? unsafeLockPath(key, target, 'dangling') : lockPathError(key, target, error);
@@ -476,7 +481,7 @@ function readLockDirectory(key, dir) {
   try {
     return fs.readdirSync(dir).sort();
   } catch (error) {
-    if (error.code === 'EACCES' || error.code === 'EPERM') throw unsafeLockPath(key, dir, 'unreadable');
+    if (error.code === 'EACCES' || error.code === 'EPERM') throw unsafeLockPath(key, dir, 'permission');
     throw lockPathError(key, dir, error);
   }
 }
@@ -489,7 +494,7 @@ function lockPathError(key, dir, error) {
       const at = existingAncestor(dir);
       return unsafeLockPath(key, at, brokenLink(at) ?? 'not-directory');
     }
-    case 'EACCES': case 'EPERM': return unsafeLockPath(key, existingAncestor(dir), 'unwritable');
+    case 'EACCES': case 'EPERM': return unsafeLockPath(key, existingAncestor(dir), 'permission');
     default: return error;
   }
 }

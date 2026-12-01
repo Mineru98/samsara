@@ -339,7 +339,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `LOCK_WAITING` | info | lock 을 기다리는 프로세스의 대기 기록(`pending`) |
 | `LOCK_STALE` | warn | 회수 가능한 lock. 다음 획득이 회수한다 |
 | `LOCK_OWNER_UNKNOWN` | error | 소유자를 확인할 수 없는 lock. 사람이 확인 뒤 지운다 |
-| `LOCK_UNSAFE_PATH` | error | lock 폴더나 그 상위 폴더가 symlink·링크 루프·대상 없는 symlink·다른 사용자 소유·디렉터리가 아닌 파일이거나 읽을 수 없어 그 범위(`~/.issue/locks/` 또는 저장소 `samsara/locks/`)의 lock 을 읽지 못함, lock 파일 자체가 symlink 라 그 파일을 읽지 않음, 또는 lock 을 만들 폴더에 쓸 수 없음(doctor 만 보고, 조회 명령은 그대로 읽는다). 메시지 괄호 안에 사유가, `suggestedAction` 에 조치가 있다. 그 경로만 빼고 나머지 lock 과 진단은 계속한다. 저장소 범위를 못 읽으면 진행 중인 작업도 `RECOVERY_REQUIRED` 로 보일 수 있다. `operations`·`locks` 는 같은 상태에서 exit 1 이다 |
+| `LOCK_UNSAFE_PATH` | error | lock 폴더나 그 상위 폴더가 symlink·링크 루프·대상 없는 symlink·다른 사용자 소유·디렉터리가 아닌 파일이거나 읽을 수 없어 그 범위(`~/.issue/locks/` 또는 저장소 `samsara/locks/`)의 lock 을 읽지 못함, lock 파일 자체가 symlink 라 그 파일을 읽지 않음, 또는 lock 을 잡고 쓸 폴더(사용자 범위는 `~/.issue` 와 `locks/`)에 읽기·쓰기 권한이 없음(doctor 만 보고, 조회 명령은 읽을 수 있으면 그대로 읽는다). 메시지 괄호 안에 사유가, `suggestedAction` 에 조치가 있다. 그 경로만 빼고 나머지 lock 과 진단은 계속한다. 저장소 범위를 못 읽으면 진행 중인 작업도 `RECOVERY_REQUIRED` 로 보일 수 있다. `operations`·`locks` 는 같은 상태에서 exit 1 이다 |
 | `WORKTREE_MISSING` | warn | 등록됐지만 폴더가 없는 워크트리 |
 | `SCHEDULER_CORRUPT`, `SCHEDULER_UNSUPPORTED_SCHEMA` | error | 읽지 못한 scheduler 파일. `SCHEDULER_UNSUPPORTED_SCHEMA` 는 `schemaVersion` 이 다른 파일, `SCHEDULER_CORRUPT` 는 JSON 이 아니거나 `entries` 가 객체가 아니거나 `baseBranch`·`repositoryId` 가 파일 위치와 다른 파일, 또는 객체가 아니거나 허용되지 않는 `status`·`prNumber`(항목 키와 같아야 한다)·`issueId`·`retryCount`·`history`·`settledOperations`·`observedAt`(비었거나 지나간 ISO 시각) 모양이 맞지 않는 항목이 섞인 파일(나머지 항목은 그대로 보여 준다). `issue-merge schedule` 도 같은 규칙(`issue-scheduler-store.mjs`)으로 같은 코드를 내고 멈춘다 |
 | `SCHEDULER_FAILED` | warn | 재시도 상한을 넘은 scheduler 항목 |

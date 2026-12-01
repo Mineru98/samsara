@@ -549,12 +549,16 @@ test('#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config se
   assert.doesNotMatch(r.stderr, /\n\s+at /);
 });
 
-test('#355 ~/.issue 가 파일이거나 lock 폴더에 쓸 수 없으면 gh-env.mjs detect·status·config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다',
+test('#355 ~/.issue 가 파일·대상 없는 symlink 거나 ~/.issue·lock 폴더 권한이 없으면 gh-env.mjs detect·status·config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다',
   { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용' }, (t) => {
     for (const [name, prepare, why] of [
       ['issue-is-file', (dot) => { fs.rmSync(dot, { recursive: true, force: true }); fs.writeFileSync(dot, 'hi'); }, '디렉터리가 아닌 파일이다'],
-      ['nonwritable-issue', (dot) => { fs.mkdirSync(dot, { recursive: true }); fs.chmodSync(dot, 0o500); }, '쓰기 권한이 없어'],
-      ['nonwritable-locks', (dot) => { fs.mkdirSync(path.join(dot, 'locks'), { recursive: true }); fs.chmodSync(path.join(dot, 'locks'), 0o500); }, '쓰기 권한이 없어'],
+      ['nonwritable-issue', (dot) => { fs.mkdirSync(dot, { recursive: true }); fs.chmodSync(dot, 0o500); }, '권한이 없어'],
+      ['nonwritable-issue-with-locks', (dot) => { fs.mkdirSync(path.join(dot, 'locks'), { recursive: true }); fs.chmodSync(dot, 0o500); }, '권한이 없어'],
+      ['unreadable-issue-with-locks', (dot) => { fs.mkdirSync(path.join(dot, 'locks'), { recursive: true }); fs.chmodSync(dot, 0o300); }, '권한이 없어'],
+      ['nonwritable-locks', (dot) => { fs.mkdirSync(path.join(dot, 'locks'), { recursive: true }); fs.chmodSync(path.join(dot, 'locks'), 0o500); }, '권한이 없어'],
+      ['unreadable-locks', (dot) => { fs.mkdirSync(path.join(dot, 'locks'), { recursive: true }); fs.chmodSync(path.join(dot, 'locks'), 0o300); }, '권한이 없어'],
+      ['dangling-issue', (dot) => { fs.rmSync(dot, { recursive: true, force: true }); fs.symlinkSync(`${dot}-missing`, dot); }, '대상이 없는 symlink 다'],
     ]) {
       const s = sandbox(t);
       const dot = path.join(s.home, '.issue');
@@ -568,7 +572,7 @@ test('#355 ~/.issue 가 파일이거나 lock 폴더에 쓸 수 없으면 gh-env.
           assert.doesNotMatch(r.stderr, /ENOTDIR|EEXIST|EACCES/);
         }
       } finally {
-        if (fs.statSync(dot).isDirectory()) fs.chmodSync(dot, 0o700);
+        if (fs.lstatSync(dot).isDirectory()) fs.chmodSync(dot, 0o700);
         if (fs.existsSync(path.join(dot, 'locks'))) fs.chmodSync(path.join(dot, 'locks'), 0o700);
       }
     }

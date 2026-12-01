@@ -391,6 +391,7 @@ function linkTarget(file) {
       link = fs.readlinkSync(target);
     } catch (error) {
       if (error.code === 'EINVAL' || error.code === 'ENOENT' || error.code === 'ENOTDIR') return target;
+      if (error.code === 'EACCES' || error.code === 'EPERM') throw new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`);
       throw error;
     }
     target = path.resolve(dir, link);

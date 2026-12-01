@@ -315,8 +315,8 @@ test('~/.issue 나 ~/.issue/locks 에 쓸 수 없으면 doctor 만 [error] 로 �
         const doctor = f.json(['doctor', '--offline']);
         assert.equal(doctor.checks.find((c) => c.name === 'locks').status, 'error', target);
         const [unsafe] = doctor.findings.filter((x) => x.code === 'LOCK_UNSAFE_PATH');
-        assert.ok(unsafe.message.includes(`${target} (쓰기 권한이 없어 lock 을 만들 수 없다)`), unsafe.message);
-        assert.equal(unsafe.suggestedAction, '쓰기 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다');
+        assert.ok(unsafe.message.includes(`${target} (권한이 없어 lock 을 만들거나 읽을 수 없다)`), unsafe.message);
+        assert.equal(unsafe.suggestedAction, '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다');
         assert.equal(f.start(['locks']).code, 0, target);
       } finally {
         chmodSync(target, 0o700);
@@ -343,7 +343,7 @@ test('~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 �
     try {
       const r = f.start(['locks']);
       assert.equal(r.code, 1);
-      assert.equal(r.err, `✗ LOCK_UNSAFE_PATH: global-user-settings (${locks}): 읽기 권한이 없어 lock 을 읽을 수 없다 — 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다\n`);
+      assert.equal(r.err, `✗ LOCK_UNSAFE_PATH: global-user-settings (${locks}): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다\n`);
       doctor = f.start(['doctor', '--offline']);
       assert.equal(doctor.code, 0, doctor.err);
       assert.match(doctor.out, /^\[error\] locks: /m);

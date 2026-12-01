@@ -875,7 +875,7 @@ describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink �
       t.after(() => fs.chmodSync(locks, 0o700));
       const unsafe = [];
       inspectLocks({ cwd: repoWithWorktree('unreadable-home-repo').main, home, onUnsafe: (error) => unsafe.push(error) });
-      assert.deepEqual(unsafe.map((e) => [e.path, e.reason]), [[locks, 'unreadable']]);
+      assert.deepEqual(unsafe.map((e) => [e.path, e.reason]), [[locks, 'permission']]);
     });
 
   test('an unwritable lock folder or ~/.issue is refused as LOCK_UNSAFE_PATH, and only checkWritable inspection reports it',
@@ -889,14 +889,14 @@ describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink �
         fs.chmodSync(target, 0o500);
         t.after(() => fs.chmodSync(target, 0o700));
         assert.throws(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { home }),
-          { code: 'LOCK_UNSAFE_PATH', path: target, reason: 'unwritable', suggestedAction: '쓰기 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다' }, name);
+          { code: 'LOCK_UNSAFE_PATH', path: target, reason: 'permission', suggestedAction: '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다' }, name);
         const cwd = repoWithWorktree(`unwritable-${name}-repo`).main;
         const plain = [];
         inspectLocks({ cwd, home, onUnsafe: (error) => plain.push(error) });
         assert.deepEqual(plain, [], name);
         const checked = [];
         inspectLocks({ cwd, home, checkWritable: true, onUnsafe: (error) => checked.push(error) });
-        assert.deepEqual(checked.map((e) => [e.path, e.reason]), [[target, 'unwritable']], name);
+        assert.deepEqual(checked.map((e) => [e.path, e.reason]), [[target, 'permission']], name);
       }
     });
 
