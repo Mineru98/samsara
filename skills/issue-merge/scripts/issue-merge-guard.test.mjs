@@ -250,6 +250,29 @@ test('T32 merge 뒤 통합 검증이 실패하면 close 가 이슈를 닫지 않
   }
 });
 
+test('T32 이미 닫은 이슈에 실패를 기록한 뒤 passed 로 다시 닫으면 실패 기록이 끝난다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--no-status').json.closed, true);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.issueState, 'CLOSED');
+    assert.equal(w.cli('close', '--issue', '7', '--no-status').json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+
+    const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.equal(passed.code, 0, passed.stderr);
+    assert.equal(passed.json.alreadyClosed, undefined, '지름길로 끝나지 않는다');
+    assert.equal(journal(w).filter((o) => o.operationType === 'issue-close').sort((a, b) => a.operationId.localeCompare(b.operationId)).at(-1).status, 'completed');
+
+    const plain = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(plain.code, 0, plain.stderr);
+    assert.equal(plain.json.alreadyClosed, true);
+    assert.deepEqual(mutations(plain.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
 test('T43 다른 PR·다른 head 의 승인으로는 merge 하지 않는다', () => {
   const w = world();
   try {
