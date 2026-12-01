@@ -914,6 +914,7 @@ test('#259 일괄 승인 뒤 한 PR 의 head 가 바뀌면 그 PR 의 승인만 
     const fresh = b.mergePr(42);
     assert.equal(fresh.code, HELD, fresh.stdout + fresh.stderr);
     assert.equal(fresh.json.holdCode, 'MERGE_APPROVAL_REQUIRED', '바뀐 head 는 같은 레코드로 merge 하지 않는다');
+    assert.deepEqual(fresh.json.rejected.map((x) => [x.approvalId, x.reason]), [[a.json.approvalId, 'other-head, other-pr']], '같은 레코드의 PR 42 대상은 head 가, PR 43 대상은 PR 이 다르다');
     assert.deepEqual(mutations(fresh.calls), []);
 
     const other = b.mergePr(43);
@@ -949,6 +950,7 @@ test('#259 merge.noCi=true 에서 check 0개 PR 은 merge 되고 checks 조회 �
 
     const failed = b.mergePr(43);
     assert.equal(failed.code, HELD);
+    assert.equal(failed.json.holdCode, 'MERGE_APPROVAL_REQUIRED', '조회 실패 PR 은 승인 레코드에 오르지 않는다');
     assert.deepEqual(mutations(failed.calls), []);
 
     w.setState({ checksByPr: { 42: 'zero', 43: 'zero' } });
@@ -1018,7 +1020,7 @@ test('#259 Journal·승인 레코드·실행 출력에 attribution 줄과 승인
     assert.ok(ops.length >= 2);
     for (const text of [a.stdout, m.stdout, c.stdout, ...records.map((r) => JSON.stringify(r, null, 2)), ...ops.map((o) => JSON.stringify(o, null, 2))]) {
       assert.deepEqual(findAttribution(text), [], text);
-      assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.[\w.]+/, '메일 주소를 남기지 않는다');
+      assert.doesNotMatch(text, /[\w.+-]+@[\w-]+/, '메일 주소(fixture 신원 t@t 포함)를 남기지 않는다');
     }
     const identity = /^(approvedBy|author|user|userName|email|host|hostname)$/;
     const keys = (value) => (value && typeof value === 'object'
