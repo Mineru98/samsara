@@ -31,7 +31,7 @@
 
 passed 68 · not-run 1(T40) · not-applicable 1(T30) · failed 0 · blocked 0 · not-implemented 0.
 
-T66 은 passed 로 셌지만 checkpoint ref 부분은 not-applicable 이다(행의 Remaining Risk). T32·T56 은 26.2 필수 시나리오인데 자동 테스트가 없어 #339(`version:0.4.0`)로 넘겼다.
+T66 은 passed 로 셌지만 checkpoint ref 부분은 not-applicable 이다(행의 Remaining Risk). T32·T56 은 26.2 필수 시나리오로, #219 실행 때는 자동 테스트가 없어 not-run 이었고 #339 에서 자동 테스트를 더해 passed 다(각 행의 Command·Evidence).
 
 | Test ID | Requirement | Phase | Command | Actual Result | Status | Evidence | Failure Reason / Remaining Risk |
 | --- | --- | --- | --- | --- | --- | --- | --- |

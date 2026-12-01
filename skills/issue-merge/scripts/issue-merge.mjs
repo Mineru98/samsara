@@ -51,7 +51,7 @@ import {
   REWRITE_REVALIDATE, classifyCommits, historyRelation, pushTracked, revalidateFor,
 } from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
-import { closeAfterMerge, cmdSchedule, integrationFailed, SchedulerError } from './issue-merge-scheduler.mjs';
+import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
 import { JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
@@ -961,9 +961,9 @@ function closedHere(root, issue) {
     && record.issueId === String(issue) && record.status === 'completed');
 }
 
-/** 승인한 PR 의 이번 merge 뒤 close 기록. scheduler 와 같은 구간으로 통합 검증 실패를 판정한다. */
-function closeAfterThisMerge(root, pr, issue) {
-  return closeAfterMerge(listOperations(root).filter((x) => x.record).map((x) => x.record), pr, String(issue));
+/** 승인한 PR 의 이번 회차 통합 검증 실패 기록. scheduler 와 같은 함수로 판정한다. */
+function integrationFailureHere(root, pr, issue) {
+  return integrationFailure(listOperations(root).filter((x) => x.record).map((x) => x.record), pr, String(issue));
 }
 
 function cmdClose(args) {
@@ -992,7 +992,6 @@ function cmdClose(args) {
       return { holdCode: 'MERGE_NOT_OBSERVED', facts: { pr: approval.target.pr, prState: live.state, mergeCommit: live.mergeCommit?.oid ?? null } };
     }
     if (live.headRefOid !== approval.target.expectedHeadSha) return { holdCode: 'STALE_HEAD', facts: { pr: approval.target.pr } };
-    const thisRound = closeAfterThisMerge(root, approval.target.pr, issue);
     if (integration === 'failed') {
       // 이번 merge 의 Journal 기록이 없으면 실패 기록을 이번 회차에 묶을 수 없어 어느 쪽도 그 기록을 보지 못한다.
       if (!listOperations(root).some((x) => x.record?.idempotencyKey?.startsWith(`pr-merge:${approval.target.pr}:`))) {
@@ -1000,7 +999,7 @@ function cmdClose(args) {
       }
       return null;
     }
-    const failedBefore = integrationFailed(thisRound);
+    const failedBefore = Boolean(integrationFailureHere(root, approval.target.pr, issue));
     if (!integration && failedBefore) return { holdCode: 'INTEGRATION_NOT_VERIFIED', facts: { pr: approval.target.pr } };
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
@@ -1022,8 +1021,11 @@ function cmdClose(args) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
     }
-    const r = tracker.issueClose(args.issue);
-    if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
+    // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
+    if (tracker.issueView(args.issue)?.state !== 'CLOSED') {
+      const r = tracker.issueClose(args.issue);
+      if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
+    }
     const state = tracker.issueView(args.issue)?.state ?? null;
     return { status: state === 'CLOSED' ? 'completed' : 'recovery-required', update: { observedState: { state } }, result: { state } };
   });

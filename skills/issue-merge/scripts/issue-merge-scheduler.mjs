@@ -163,17 +163,28 @@ const latest = (ops, key) => ops.filter((op) => op.idempotencyKey === key).at(-1
  * 이 PR 의 merge 뒤에 시작한 issue-close 작업. 키가 이슈 번호뿐이라 이슈를 다시 열고 새 PR 을 merge 하면
  * 지난 회차의 close 가 남아 있다. 이 PR 의 merge 작업(head 무관)보다 늦게 시작한 것만 본다.
  * merge 작업이 없으면(GitHub 에서 직접 merge) 어느 close 가 이번 것인지 모르므로 실제 이슈 상태만 믿는다.
- * close 명령도 같은 함수로 통합 검증 실패를 판정한다.
+ * close 명령도 이 구간으로 통합 검증 실패를 판정한다(integrationFailure).
  * 기준은 그 PR 의 가장 이른 merge 작업이다(상태 무관). PR 은 한 번만 merge 되므로 그 뒤 기록은 모두 이번 회차다.
  * 이미 merge 된 PR 에 merge 를 다시 돌려 생긴 기록이 기준을 뒤로 밀면 그 사이에 남긴 통합 검증 실패가 구간 밖으로 빠진다.
  */
-export function closeAfterMerge(ops, pr, issue) {
+function closeAfterMerge(ops, pr, issue) {
   const merge = ops.find((op) => op.idempotencyKey?.startsWith(`pr-merge:${pr}:`));
   if (!merge) return null;
   return ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && op.startedAt >= merge.startedAt).at(-1) ?? null;
 }
 
-export const integrationFailed = (op) => op?.status === 'recovery-required' && op.errorCode === 'INTEGRATION_FAILED';
+const integrationFailed = (op) => op?.status === 'recovery-required' && op.errorCode === 'INTEGRATION_FAILED';
+
+/**
+ * 이번 회차에 남은 통합 검증 실패 기록. 없으면 null.
+ * 기준 merge 기록을 찾지 못하면(Journal 정리 등) 회차를 가를 수 없으므로 막는 쪽으로 판정한다.
+ * 이 이슈의 마지막 close 기록이 실패면 그 실패를 유효로 본다.
+ */
+export function integrationFailure(ops, pr, issue) {
+  const anchored = ops.some((op) => op.idempotencyKey?.startsWith(`pr-merge:${pr}:`));
+  const op = anchored ? closeAfterMerge(ops, pr, issue) : ops.filter((o) => o.idempotencyKey === `issue-close:${issue}`).at(-1);
+  return integrationFailed(op) ? op : null;
+}
 
 const closeOperation = (ctx, entry) => closeAfterMerge(ctx.ops, entry.prNumber, entry.issueId);
 
@@ -234,9 +245,10 @@ function deriveMerge(ctx, entry) {
 function deriveVerify(ctx, entry) {
   const op = closeOperation(ctx, entry);
   // 통합 검증 실패 기록은 이슈가 자동으로 닫혀 있어도 완료로 보지 않는다.
-  if (integrationFailed(op)) {
-    entry.operationId = op.operationId;
-    move(entry, 'recovery-required', op.errorCode);
+  const failure = integrationFailure(ctx.ops, entry.prNumber, entry.issueId);
+  if (failure) {
+    entry.operationId = failure.operationId;
+    move(entry, 'recovery-required', failure.errorCode);
     return;
   }
   if (ctx.issueStates.get(entry.issueId) === 'CLOSED' || op?.status === 'completed') {
@@ -324,6 +336,7 @@ function reconcileGone(ctx, entry) {
   if (['completed', 'cancelled'].includes(entry.status)) return;
   const close = closeOperation(ctx, entry);
   if (entry.status === 'recovery-required' && ['recovery-required', 'compensating'].includes(close?.status)) return;
+  if (entry.status === 'recovery-required' && integrationFailure(ctx.ops, entry.prNumber, entry.issueId)) return;
   if (deriveMerge(ctx, entry) && entry.status !== 'verifying') return;
   if (entry.status !== 'verifying') {
     const live = readPr(ctx.root, entry.prNumber);

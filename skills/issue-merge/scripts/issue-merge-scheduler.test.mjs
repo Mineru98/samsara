@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -755,4 +755,26 @@ test('T32 merge 뒤 통합 검증 실패를 기록하면 verifying 에서 recove
   w.save();
   r = w.schedule(['--owned', '1']).json;
   assert.equal(w.entry(r, 101).status, 'completed');
+});
+
+test('T32 Journal 정리로 merge 기록만 지워져도 scheduler 는 남은 통합 실패 기록으로 recovery-required 를 유지한다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'completed']);
+  w.state.prState[101] = 'MERGED';
+  w.save();
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' }, ['prepared', 'running', 'recovery-required'], 'INTEGRATION_FAILED');
+  const dir = path.join(w.repo, '.git', 'samsara', 'journal');
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+    if (JSON.parse(readFileSync(path.join(dir, f), 'utf8')).operationType === 'pr-merge') rmSync(path.join(dir, f));
+  }
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  for (let i = 0; i < 2; i += 1) {
+    const r = w.schedule(['--owned', '1']).json;
+    const e = w.entry(r, 101);
+    assert.deepEqual([e.status, e.statusReason, r.resume], ['recovery-required', 'INTEGRATION_FAILED', []], '기준을 잃어도 완료로 기울지 않는다');
+  }
 });

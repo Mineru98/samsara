@@ -124,7 +124,7 @@ function world() {
   const merge = (h = head()) => cli('merge', '--pr', '42', '--head', h, '--method', 'squash');
   const commonDir = path.join(repo, '.git');
   return {
-    tmp, repo, wt, origin, commonDir, git, cli, batch, approveMerge, merge, head, setState, setPr,
+    tmp, repo, wt, origin, commonDir, env, git, cli, batch, approveMerge, merge, head, setState, setPr,
     done: () => rmSync(tmp, { recursive: true, force: true }),
   };
 }
@@ -1014,6 +1014,85 @@ test('T32 첫 merge 가 실패한 뒤 GitHub 에서 merge 된 PR 도 merge 재�
     assert.equal(close.code, HELD, close.stdout + close.stderr);
     assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
     assert.deepEqual(mutations(close.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+/** HOME 설정을 Jira 로 바꾸고 Jira REST 를 흉내 내는 가짜 curl 을 둔다. 요청은 jira.log 에 남는다. */
+function useJira(w, status) {
+  const bin = path.join(w.tmp, 'jira-bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(path.join(bin, 'curl'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const argv = process.argv.slice(2);
+const url = argv.at(-1).replace(/^https?:\\/\\/[^/]+\\/rest\\/api\\/3/, '');
+const method = argv[argv.indexOf('-X') + 1];
+fs.appendFileSync(${JSON.stringify(path.join(w.tmp, 'jira.log'))}, method + ' ' + url + '\\n');
+const routes = [
+  ['/issue/ACME-7/transitions', 200, { transitions: [{ id: '31', name: 'Reopen', to: { name: 'To Do' } }] }],
+  ['/issue/ACME-7', 200, { key: 'ACME-7', fields: { summary: 's', status: { name: ${JSON.stringify(status)} }, labels: [] } }],
+];
+const [, code, body] = routes.find(([p]) => url.startsWith(p)) ?? [null, 500, { errorMessages: ['no route ' + url] }];
+process.stdout.write(JSON.stringify(body) + '\\n' + code);
+`);
+  chmodSync(path.join(bin, 'curl'), 0o755);
+  mkdirSync(path.join(w.tmp, '.issue'), { recursive: true });
+  writeFileSync(path.join(w.tmp, '.issue', 'settings.json'), JSON.stringify({
+    provider: { type: 'jira', jira: { baseUrl: 'https://acme.example', projectKey: 'ACME', email: 'a@b.c' } },
+  }));
+  return {
+    cli: (...args) => {
+      const r = spawnSync('node', [SCRIPT, ...args], {
+        cwd: w.repo, encoding: 'utf8',
+        env: { ...w.env, PATH: `${bin}${path.delimiter}${w.env.PATH}`, JIRA_API_TOKEN: 'stub' },
+      });
+      let json = null;
+      try { json = JSON.parse(r.stdout); } catch { json = null; }
+      return { code: r.status, json, stdout: r.stdout, stderr: r.stderr };
+    },
+    requests: () => (existsSync(path.join(w.tmp, 'jira.log')) ? readFileSync(path.join(w.tmp, 'jira.log'), 'utf8').split('\n').filter(Boolean) : []),
+  };
+}
+
+test('T32 Jira 에서 이미 Done 인 이슈도 실패 기록 뒤 --integration passed 로 복구가 끝난다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const jira = useJira(w, 'Done');
+    const failed = jira.cli('close', '--issue', '7', '--integration', 'failed');
+    assert.equal(failed.code, 0, failed.stdout + failed.stderr);
+    assert.equal(failed.json.issueState, 'CLOSED');
+
+    const passed = jira.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.equal(passed.code, 0, passed.stdout + passed.stderr);
+    assert.deepEqual([passed.json.closed, passed.json.closeObserved], [true, true]);
+    assert.ok(!jira.requests().some((r) => r.startsWith('POST ')), '이미 완료된 이슈에 전이를 실행하지 않는다');
+    const last = journal(w).filter((o) => o.operationType === 'issue-close').sort((a, b) => a.operationId.localeCompare(b.operationId)).at(-1);
+    assert.equal(last.status, 'completed');
+  } finally {
+    w.done();
+  }
+});
+
+test('T32 Journal 정리로 merge 기록만 지워져도 남은 통합 실패 기록은 유효로 보고 close 를 막는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    const dir = path.join(w.commonDir, 'samsara', 'journal');
+    for (const op of journal(w).filter((o) => o.operationType === 'pr-merge')) rmSync(path.join(dir, `${op.operationId}.json`));
+    assert.deepEqual(journal(w).filter((o) => o.operationType === 'pr-merge'), []);
+
+    const close = w.cli('close', '--issue', '7', '--no-status');
+    assert.equal(close.code, HELD, close.stdout + close.stderr);
+    assert.equal(close.json.holdCode, 'INTEGRATION_NOT_VERIFIED');
+    assert.deepEqual(mutations(close.calls), []);
+    const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.equal(passed.code, 0, passed.stderr);
+    assert.deepEqual(mutations(passed.calls), ['issue close 7']);
   } finally {
     w.done();
   }

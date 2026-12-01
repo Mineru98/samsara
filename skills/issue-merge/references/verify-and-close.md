@@ -311,7 +311,7 @@ merge 결과는 base-tree 에서 돌린다. merge 전과 브랜치 단독은 bas
 
    출력의 `issueState` 가 `CLOSED` 면 merge 와 함께 자동으로 닫힌 것이다. 5절 `이미 자동으로 닫혀 있다면` 대로 다시 연다. 실패 기록은 그대로 두므로 scheduler 는 이 이슈를 완료로 보지 않는다. `--comment-file` 은 함께 받지 않는다.
 
-   실패 기록은 그 PR 의 이번 merge(Journal 의 `pr-merge`) 뒤에 남은 것만 유효하다. close 와 scheduler 가 같은 구간을 본다. 그래서 revert 뒤 새 PR 을 merge 한 다음 회차의 close 는 지난 실패 기록에 막히지 않는다. `issue-merge merge` 를 거치지 않고 merge 한 PR 은 묶을 merge 기록이 없어 `MERGE_RECORD_MISSING`(exit 3)으로 멈춘다. 이때는 이슈를 닫지 말고 실패를 이슈 코멘트로 남긴다.
+   실패 기록은 그 PR 의 이번 merge(Journal 의 `pr-merge`) 뒤에 남은 것만 유효하다. close 와 scheduler 가 같은 구간을 본다. 그래서 revert 뒤 새 PR 을 merge 한 다음 회차의 close 는 지난 실패 기록에 막히지 않는다. Journal 정리로 그 merge 기록이 지워져 회차를 가를 수 없으면, 이 이슈의 마지막 close 기록이 실패일 때 막는 쪽으로 본다. `issue-merge merge` 를 거치지 않고 merge 한 PR 은 묶을 merge 기록이 없어 `MERGE_RECORD_MISSING`(exit 3)으로 멈춘다. 이때는 이슈를 닫지 말고 실패를 이슈 코멘트로 남긴다.
 
 2. 원인을 조사해 그 이슈에 코멘트로 남긴다. 어떤 조합에서 깨졌는지 명시한다.
 3. 되돌릴지 후속 수정할지 묻는다.
@@ -345,7 +345,7 @@ node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merg
 
 `close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 merge commit 과 함께 `MERGED` 로 조회될 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
 이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
-통합 검증 통과 여부는 스크립트가 직접 돌려 보지 않는다. 4절에서 실패를 기록한 이슈는 그 뒤 옵션 없는 `close` 가 `INTEGRATION_NOT_VERIFIED` 로 멈춘다. 복구한 뒤 통합 검증을 다시 통과했으면 `--integration passed` 를 붙여 닫는다. 실패를 기록하지 않은 이슈에서 통과한 것만 닫는 순서는 이 문서가 지킨다.
+통합 검증 통과 여부는 스크립트가 직접 돌려 보지 않는다. 4절에서 실패를 기록한 이슈는 그 뒤 옵션 없는 `close` 가 `INTEGRATION_NOT_VERIFIED` 로 멈춘다. 복구한 뒤 통합 검증을 다시 통과했으면 `--integration passed` 를 붙여 닫는다. 이슈가 이미 완료 상태면 트래커에 close 를 다시 부르지 않고 완료로 기록한다(Jira 처럼 완료 상태에서 닫는 전이가 없는 트래커). 실패를 기록하지 않은 이슈에서 통과한 것만 닫는 순서는 이 문서가 지킨다.
 
 `close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.
 닫힌 뒤에 붙이면 실패 여지가 늘어나므로 순서를 바꾸지 않는다. 라벨 전환을 건너뛰려면 `--no-status`.
