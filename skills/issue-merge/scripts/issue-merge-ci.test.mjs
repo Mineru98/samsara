@@ -6,6 +6,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+// TMPDIR 이 다른 git 저장소 안에 있어도 테스트가 만든 임시 폴더에서 그 저장소를 찾지 않게 한다.
+process.env.GIT_CEILING_DIRECTORIES = tmpdir();
+
 /*
  * 이슈 #186. CI 없는 저장소는 PR check 가 0개다. `merge.noCi` 설정이 켜져 있으면 check 0개를
  * "검사 없음" 으로 통과시키고, 실패한 check 와 조회 실패는 설정과 무관하게 막는다.
