@@ -1,0 +1,93 @@
+#### A. 존재하지 않는 기준 브랜치로 실제 생성
+$ node repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --layout sibling
+✗ 이슈 #51 를 트래커에서 읽지 못해 선행을 확인하지 못했다. 워크트리를 만들지 않았다.
+  다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다. 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.
+  → exit=2
+1
+끝나지 않은 작업이 없다.
+#### B. base --set 입력 경계
+--- set ['']
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set 
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: 
+  → exit=1
+--- set [\ ]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set  
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다:  
+  → exit=1
+--- set [a\ b]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set a b
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: a b
+  → exit=1
+--- set [../x]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set ../x
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: ../x
+  → exit=1
+--- set [-x]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set -x
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: -x
+  → exit=1
+--- set [refs/heads/main]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set refs/heads/main
+ERROR: 원격에 origin/refs/heads/main 가 없습니다.
+  → exit=1
+--- set [$'main\nfoo']
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set main
+foo
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: main
+foo
+  → exit=1
+--- set [ma\;in]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set ma;in
+ERROR: 원격에 origin/ma;in 가 없습니다.
+  → exit=1
+--- set [xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ERROR: 원격에 origin/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  → exit=1
+{"git":{"baseBranch":"main"}}
+#### C. 설정 파일 형태
+$ node repo/skills/issue-start/scripts/issue-start.mjs base
+✗ SETTINGS_UNREADABLE: $S/fx/s07/repo/.issue/settings.json — 읽지 못했다(EISDIR). 파일이 디렉터리거나 권한이 없는지 확인한 뒤 다시 실행한다.
+  → exit=1
+$ node repo/skills/issue-start/scripts/issue-start.mjs base
+✗ SETTINGS_UNREADABLE: $S/fx/s07/repo/.issue/settings.json — 읽지 못했다(EACCES). 파일이 디렉터리거나 권한이 없는지 확인한 뒤 다시 실행한다.
+  → exit=1
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set develop
+ERROR: 원격에 origin/develop 가 없습니다.
+  → exit=1
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set develop
+ERROR: 원격에 origin/develop 가 없습니다.
+  → exit=1
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:03 settings2.json -> /etc/hostname
+lrwxrwxrwx 1 mineru mineru    9 Dec  1 19:03 settings.json -> real.json
+{"git":{"baseBranch":"main"}}
+#### D. 동시 base --set 20 회 (서로 다른 값) 뒤 파일이 유효한 JSON 인가
+valid JSON: {"git":{"baseBranch":"main"}}
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:03 settings2.json -> /etc/hostname
+-rw-r--r-- 1 mineru mineru   30 Dec  1 19:03 settings.json
+#### E. 쓰기 중 kill: 임시파일 잔존과 본 파일 무결성(40회 무작위 시점 SIGKILL)
+손상 횟수=0
+.git/samsara/locks:
+drwx------ 2 mineru mineru 4096 Dec  1 19:03 .
+drwx------ 3 mineru mineru 4096 Dec  1 19:03 ..
+
+.issue:
+drwxrwxr-x 3 mineru mineru 4096 Dec  1 19:03 .
+drwxrwxr-x 4 mineru mineru 4096 Dec  1 19:03 ..
+drwxrwxr-x 2 mineru mineru 4096 Dec  1 19:03 129
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 19:03 settings2.json -> /etc/hostname
+-rw-r--r-- 1 mineru mineru   30 Dec  1 19:03 settings.json
+남은 lock 으로 다음 실행:
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set final
+ERROR: 원격에 origin/final 가 없습니다.
+  → exit=1
+$ node repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s07/repo/.git
+[ok] settings: 설정 파일 정상
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개, 읽지 못한 파일 0개
+  → exit=0

@@ -1,0 +1,212 @@
+########## 사용자 설정 내용: \{\"worktree\":\{\"layout\":
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 
+  → exit=1
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 
+  → exit=1
+########## 사용자 설정 내용: ''
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 
+  → exit=1
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 
+  → exit=1
+########## 사용자 설정 내용: \[\]
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  → exit=1
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  → exit=1
+########## 사용자 설정 내용: null
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  → exit=1
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  → exit=1
+########## 사용자 설정 내용: \"str\"
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  → exit=1
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  → exit=1
+########## 사용자 설정 내용: \{\"worktree\":\"sibling\"\}
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ 워크트리 배치 방식이 결정되지 않았습니다.
+WORKTREE_LAYOUT_UNSET=1
+WORKTREE_LAYOUT_CHOICES=sibling,children
+  → exit=2
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+MODE=issue-first
+MODE_SOURCE=default
+  → exit=0
+########## 사용자 설정 내용: \{\"worktree\":\{\"layout\":\"diagonal\"\}\}
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+! SETTINGS_INVALID: $S/fx/s06/home/.issue/settings.json — worktree.layout: "diagonal" 는 허용되지 않는다 (가능: sibling, children) — 배치를 다시 정해야 
+✗ 워크트리 배치 방식이 결정되지 않았습니다.
+WORKTREE_LAYOUT_UNSET=1
+WORKTREE_LAYOUT_CHOICES=sibling,children
+  → exit=2
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+MODE=issue-first
+MODE_SOURCE=default
+  → exit=0
+########## 사용자 설정 내용: \{\"git\":\{\"baseBranch\":123\}\}
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ 워크트리 배치 방식이 결정되지 않았습니다.
+WORKTREE_LAYOUT_UNSET=1
+WORKTREE_LAYOUT_CHOICES=sibling,children
+  → exit=2
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+MODE=issue-first
+MODE_SOURCE=default
+  → exit=0
+########## 사용자 설정 내용: \{\"__proto__\":\{\"x\":1\}\}
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ 워크트리 배치 방식이 결정되지 않았습니다.
+WORKTREE_LAYOUT_UNSET=1
+WORKTREE_LAYOUT_CHOICES=sibling,children
+  → exit=2
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+MODE=issue-first
+MODE_SOURCE=default
+  → exit=0
+########## 사용자 설정 내용: $'\377\376'
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 이 아니다(Unexpected token '�', "��" is not valid JSON). 원본은 그대로 두었다. 고치거
+  → exit=1
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s06/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0
+$ node $S/repo/skills/issue-create/scripts/issue-create.mjs mode
+✗ SETTINGS_CORRUPT: $S/fx/s06/home/.issue/settings.json — JSON 이 아니다(Unexpected token '�', "��" is not valid JSON). 원본은 그대로 두었다. 고치거
+  → exit=1
+########## 저장소 설정 손상
+--- 저장소 설정: {"git":
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs base
+✗ SETTINGS_CORRUPT: $S/fx/s06/repo/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 
+  → exit=1
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ SETTINGS_CORRUPT: $S/fx/s06/repo/.issue/settings.json — JSON 이 아니다(Unexpected end of JSON input). 원본은 그대로 두었다. 고치거나 지운 뒤 다시 
+  → exit=1
+--- 저장소 설정: []
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs base
+✗ SETTINGS_CORRUPT: $S/fx/s06/repo/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  → exit=1
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+✗ SETTINGS_CORRUPT: $S/fx/s06/repo/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  → exit=1
+--- 저장소 설정: {"git":{"baseBranch":"nonexistent-branch"}}
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs base
+BASE=nonexistent-branch
+SOURCE=project
+  → exit=0
+$ node $S/repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --dry-run
+  브랜치 : fix/51-e (신규, origin/nonexistent-branch 기준)
+  워크트리: $S/fx/s06/repo-issue-51
+
+(dry-run) 아무것도 생성하지 않았다.
+WORKTREE_PATH=$S/fx/s06/repo-issue-51
+WORKTREE_DISPLAY=$S/fx/s06/repo-issue-51
+BRANCH=fix/51-e
+  → exit=0

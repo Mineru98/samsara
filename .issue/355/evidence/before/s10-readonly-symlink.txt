@@ -1,0 +1,30 @@
+before=4cbe128ee2310072  lock files: issue-41.lock issue-41.lock.reclaim-t41 issue-41.lock.zz.tmp 
+operations exit=0 snap=4cbe128ee2310072
+worktrees exit=0 snap=4cbe128ee2310072
+locks exit=0 snap=4cbe128ee2310072
+queue exit=0 snap=4cbe128ee2310072
+doctor exit=0 snap=4cbe128ee2310072
+doctor --offline exit=0 snap=4cbe128ee2310072
+agents exit=0 snap=4cbe128ee2310072
+operations --json exit=0 snap=4cbe128ee2310072
+locks --json exit=0 snap=4cbe128ee2310072
+doctor --json exit=0 snap=4cbe128ee2310072
+after=4cbe128ee2310072  lock files: issue-41.lock issue-41.lock.reclaim-t41 issue-41.lock.zz.tmp   journal: 20261201T094251348Z-98ed1a00.json OLD.json 
+#### 보존기간 지난 journal 은 worktree 새 작업 시작 시 prune (정상)
+20261201T094251348Z-98ed1a00.json
+20261201T094252592Z-87974d20.json
+OLD.json
+#### Journal 디렉터리가 존재하는 다른 곳으로의 symlink / dangling symlink
+끝나지 않은 작업이 없다.
+(존재하는 디렉터리로 symlink) exit=0
+{
+  "schema": "samsara-observe/v1",
+  "command": "operations",
+  "operations": [],
+  "unreadable": []
+}
+json exit=0
+끝나지 않은 작업이 없다.
+(dangling symlink) exit=0
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+doctor exit=0

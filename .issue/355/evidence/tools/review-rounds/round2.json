@@ -1,0 +1,98 @@
+{
+  "coverage": {
+    "total_files": 32,
+    "reviewed_files": 16,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-common.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(capability bundle: 3 copies match) 확인"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-common.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(capability bundle: 3 copies match) 확인"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-common.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-journal.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-journal.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물, node scripts/build-phase-capability-bundle.mjs --check 일치(capability bundle: 3 copies match) 확인"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-common.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-journal.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-journal.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared 사본, check-shared 동일 확인 (원본 tools/shared/issue-settings.mjs 에서 검토)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 234,
+      "end_line": 234,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(1차 6번, 여전히 사실) parseSettingsFile 이 EISDIR·EACCES 를 SettingsError(SETTINGS_UNREADABLE) 로 감싸므로 settingsForCheck 가 돌려주는 readError.code 는 항상 SETTINGS_UNREADABLE 이고, 277행 안내 \"설정을 읽지 못해(${readError.code})\" 에는 이전에 보이던 EISDIR·EACCES 원인이 나오지 않는다(원인은 error.message 안에만 있음). hook 을 멈추지 않는 분기는 유지됐다. readError.message 를 쓰거나 원인 errno 를 보존하면 진단이 이전 수준으로 돌아온다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-observe.mjs",
+      "start_line": 766,
+      "end_line": 766,
+      "category": "bug",
+      "severity": "low",
+      "content": "overview 의 \"✗ 읽지 못한 scheduler 파일 … — 이 파일의 항목은 위에 없다\" 문구는 파일 전체를 못 읽은 경우에만 맞다. collectQueue(167~169행)는 허용값 밖 status 항목만 빼고 같은 파일의 나머지 유효 항목을 queues 에 넣어 SCHEDULER_CORRUPT 를 함께 남기므로, 부분 손상 파일의 유효 항목은 위 이슈 블록에 실제로 나오는데 문구는 '없다'고 말한다. '이 파일의 일부(또는 전체) 항목은 위에 없다'처럼 고치거나 unreadable 에 손상 항목 수를 담아 구분하는 편이 정확하다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+      "start_line": 1607,
+      "end_line": 1629,
+      "category": "test",
+      "severity": "low",
+      "content": "c296b8a 가 고친 두 동작에 회귀 테스트가 없다. (a) resolve --push(continuePush, issue-merge.mjs 794행)의 hold JSON 에 detail 이 실린다는 것 — 새 테스트는 merge 경로만 본다. (b) guarded 가 HINT 에 없는 JournalError·LockError 코드(LOCK_HELD_IN_PROCESS·JOURNAL_INVALID_TRANSITION 등)를 hold 로 바꾸지 않고 다시 던진다는 것(issue-merge-guard.mjs 442행의 Object.hasOwn(HINT, error.code) 조건). 코드 자체는 확인했으나 조건을 지워도 지금 테스트는 모두 통과한다."
+    }
+  ]
+}

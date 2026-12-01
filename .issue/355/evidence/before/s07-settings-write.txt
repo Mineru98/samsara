@@ -1,0 +1,108 @@
+#### A. 존재하지 않는 기준 브랜치로 실제 생성
+$ node repo/skills/issue-start/scripts/issue-start.mjs worktree 51 --slug e --layout sibling
+  브랜치 : fix/51-e (신규, origin/nonexistent-branch 기준)
+  워크트리: $S/fx/s07/repo-issue-51
+ERROR: git fetch origin nonexistent-branch --prune 실패: fatal: couldn't find remote ref nonexistent-branch
+  → exit=1
+1
+끝나지 않은 작업이 없다.
+#### B. base --set 입력 경계
+--- set ['']
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set 
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: 
+  → exit=1
+--- set [\ ]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set  
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다:  
+  → exit=1
+--- set [a\ b]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set a b
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: a b
+  → exit=1
+--- set [../x]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set ../x
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: ../x
+  → exit=1
+--- set [-x]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set -x
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: -x
+  → exit=1
+--- set [refs/heads/main]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set refs/heads/main
+ERROR: 원격에 origin/refs/heads/main 가 없습니다.
+  → exit=1
+--- set [$'main\nfoo']
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set main
+foo
+ERROR: --set 에 올바른 브랜치 이름이 필요합니다: main
+foo
+  → exit=1
+--- set [ma\;in]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set ma;in
+ERROR: 원격에 origin/ma;in 가 없습니다.
+  → exit=1
+--- set [xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ERROR: 원격에 origin/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  → exit=1
+{"git":{"baseBranch":"main"}}
+#### C. 설정 파일 형태
+$ node repo/skills/issue-start/scripts/issue-start.mjs base
+node:fs:483
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: EISDIR: illegal operation on a directory, read
+    at Object.readFileSync (node:fs:483:20)
+    at parseSettingsFile (file://$S/repo/skills/issue-start/scripts/issue-settings.mjs:313:15)
+    at readSettingsFile (file://$S/repo/skills/issue-start/scripts/issue-settings.mjs:68:20)
+  → exit=1
+$ node repo/skills/issue-start/scripts/issue-start.mjs base
+node:fs:483
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: EACCES: permission denied, open '$S/fx/s07/repo/.issue/settings.json'
+    at Object.readFileSync (node:fs:483:20)
+    at parseSettingsFile (file://$S/repo/skills/issue-start/scripts/issue-settings.mjs:313:15)
+    at readSettingsFile (file://$S/repo/skills/issue-start/scripts/issue-settings.mjs:68:20)
+  → exit=1
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set develop
+ERROR: 원격에 origin/develop 가 없습니다.
+  → exit=1
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set develop
+ERROR: 원격에 origin/develop 가 없습니다.
+  → exit=1
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 18:42 settings2.json -> /etc/hostname
+lrwxrwxrwx 1 mineru mineru    9 Dec  1 18:42 settings.json -> real.json
+{"git":{"baseBranch":"main"}}
+#### D. 동시 base --set 20 회 (서로 다른 값) 뒤 파일이 유효한 JSON 인가
+valid JSON: {"git":{"baseBranch":"main"}}
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 18:42 settings2.json -> /etc/hostname
+-rw-r--r-- 1 mineru mineru   30 Dec  1 18:42 settings.json
+#### E. 쓰기 중 kill: 임시파일 잔존과 본 파일 무결성(40회 무작위 시점 SIGKILL)
+손상 횟수=0
+.git/samsara/locks:
+drwx------ 2 mineru mineru 4096 Dec  1 18:42 .
+drwx------ 4 mineru mineru 4096 Dec  1 18:42 ..
+
+.issue:
+drwxrwxr-x 3 mineru mineru 4096 Dec  1 18:42 .
+drwxrwxr-x 4 mineru mineru 4096 Dec  1 18:42 ..
+drwxrwxr-x 2 mineru mineru 4096 Dec  1 18:42 129
+lrwxrwxrwx 1 mineru mineru   13 Dec  1 18:42 settings2.json -> /etc/hostname
+-rw-r--r-- 1 mineru mineru   30 Dec  1 18:42 settings.json
+남은 lock 으로 다음 실행:
+$ node repo/skills/issue-start/scripts/issue-start.mjs base --set final
+ERROR: 원격에 origin/final 가 없습니다.
+  → exit=1
+$ node repo/skills/issue-start/scripts/issue-start.mjs doctor --offline
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: $S/fx/s07/repo/.git
+[ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+[ok] locks: lock 파일 0개
+[ok] worktrees: 워크트리 1개
+[ok] queue: scheduler 0개
+[ok] agents: herdr agent 0개
+  → exit=0

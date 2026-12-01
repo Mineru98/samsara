@@ -1,0 +1,168 @@
+저장 파일 키: schemaVersion,repositoryId,baseBranch,entries
+#### 동시 claim 4개: 같은 PR 을 둘 이상이 가져가면 결함
+claim1 claimed= []
+claim2 claimed= []
+claim3 claimed= []
+claim4 claimed= [1]
+######## 변형=trunc
+$ node issue-start/scripts/issue-start.mjs queue
+   scheduler 기록이 없다.
+   ✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_CORRUPT)
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 0개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_CORRUPT  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+       조치: issue-merge schedule 은 이 파일이 있는 base 에서 멈춘다. 파일을 확인하고 고치거나 지운다
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ERROR: SCHEDULER_CORRUPT: JSON 이 아니다: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ERROR: SCHEDULER_CORRUPT: JSON 이 아니다: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+   저장 파일 상태: { "schemaVersion": 1, "repositoryId": "e112c1923
+######## 변형=empty
+$ node issue-start/scripts/issue-start.mjs queue
+   scheduler 기록이 없다.
+   ✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_CORRUPT)
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 0개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_CORRUPT  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+       조치: issue-merge schedule 은 이 파일이 있는 base 에서 멈춘다. 파일을 확인하고 고치거나 지운다
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ERROR: SCHEDULER_CORRUPT: JSON 이 아니다: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ERROR: SCHEDULER_CORRUPT: JSON 이 아니다: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+   저장 파일 상태: 
+######## 변형=array
+$ node issue-start/scripts/issue-start.mjs queue
+   scheduler 기록이 없다.
+   ✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_UNSUPPORTED_SCHEMA)
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 0개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_UNSUPPORTED_SCHEMA  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+       조치: issue-merge schedule 은 이 파일이 있는 base 에서 멈춘다. 파일을 확인하고 고치거나 지운다
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ERROR: SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion undefined: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ERROR: SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion undefined: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+   저장 파일 상태: []
+######## 변형=wrongschema
+$ node issue-start/scripts/issue-start.mjs queue
+   scheduler 기록이 없다.
+   ✗ 읽지 못한 scheduler 파일 0d6e4079e36703eb.json (SCHEDULER_UNSUPPORTED_SCHEMA)
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [error] queue: scheduler 0개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   ✗ SCHEDULER_UNSUPPORTED_SCHEMA  scheduler 파일을 읽지 못했다: 0d6e4079e36703eb.json
+       조치: issue-merge schedule 은 이 파일이 있는 base 에서 멈춘다. 파일을 확인하고 고치거나 지운다
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   ERROR: SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion 99: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   ERROR: SCHEDULER_UNSUPPORTED_SCHEMA: schemaVersion 99: $S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json
+   → exit=2
+   저장 파일 상태: {"schemaVersion":99,"repositoryId":"e112c1923a7459
+######## 변형=badstatus
+$ node issue-start/scripts/issue-start.mjs queue
+   base main (저장된 상태. 실행 상태는 issue-merge schedule 이 다시 계산한다)
+     PR #11 #1  bogus  MERGE
+     PR #12 #2  waiting  HOLD
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs queue --json
+   {
+     "schema": "samsara-observe/v1",
+   → exit=0
+$ node issue-start/scripts/issue-start.mjs doctor --offline
+   [ok] node: node 24.22.1
+   [ok] git: git version 2.43.0
+   [ok] repository: $S/fx/s20/repo/.git
+   [ok] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+   [ok] locks: lock 파일 0개
+   [ok] worktrees: 워크트리 4개
+   [ok] queue: scheduler 1개
+   [ok] agents: herdr agent 0개
+   [skipped] tracker: --offline
+   
+   발견된 문제가 없다.
+   
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule --base main --owned 1 2 3
+   {
+    "base": "main",
+    "store": "$S/fx/s20/repo/.git/samsara/scheduler/0d6e4079e36703eb.json",
+   → exit=0
+$ node issue-merge/scripts/issue-merge.mjs schedule mark --base main --pr 11 --status resolving
+   file://$S/repo/skills/issue-merge/scripts/issue-merge-scheduler.mjs:119
+     if (!TRANSITIONS[entry.status].includes(status)) {
+                                    ^
+   → exit=1
+   저장 파일 상태: { "schemaVersion": 1, "repositoryId": "e112c1923
+#### 정상 복구 확인
+$ node issue-start/scripts/issue-start.mjs queue
+   base main (저장된 상태. 실행 상태는 issue-merge schedule 이 다시 계산한다)
+     PR #11 #1  ready  MERGE
+     PR #12 #2  waiting  HOLD
+     PR #13 #3  waiting  HOLD
+   → exit=0
