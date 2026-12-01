@@ -425,7 +425,14 @@ function cmdWorktree(number, root, opts) {
     process.exit(1);
   };
 
-  const reconcileOpts = { pendingMetadata: (target) => carryIssueDir(root, target, number, { dryRun: true }) };
+  const reconcileOpts = {
+    pendingMetadata: (target) => carryIssueDir(root, target, number, { dryRun: true }),
+    differingMetadata: (target) => {
+      const differing = [];
+      carryIssueDir(root, target, number, { dryRun: true, differing });
+      return differing;
+    },
+  };
   if (opts.dryRun) {
     reconcileWorktree(root, number, { ...reconcileOpts, approved: opts.recover, settle: false, branch, wtPath, dismiss: opts.dismiss });
     if (plan.pathExists) pathTaken();
@@ -476,7 +483,9 @@ function chooseProvider(root) {
  * 승인된 부분 실행은 이번 요청과 브랜치·경로가 같을 때만 이어서 실행할 기록으로 돌려준다.
  * 이미 끝났거나 실행되지 않은 기록은 Journal 에서 닫는다. dismiss 에 든 보류 기록은 재조정하지 않고 cancelled 로 닫는다.
  */
-function reconcileWorktree(root, number, { approved, settle, pendingMetadata, branch, wtPath, dismiss = [] }) {
+function reconcileWorktree(root, number, {
+  approved, settle, pendingMetadata, differingMetadata, branch, wtPath, dismiss = [],
+}) {
   const found = pendingOperations(root, { operationType: 'worktree-create', issueId: number });
   const { unreadable } = found;
   const unknownIds = dismiss.filter((id) => !found.pending.some((record) => record.operationId === id));
@@ -513,6 +522,9 @@ function reconcileWorktree(root, number, { approved, settle, pendingMetadata, br
     }
     console.log(`RECOVERY=${record.operationId} ${result.classification} retryable=${result.retryable} action=${result.action}`);
     for (const reason of result.reasons) console.error(`  · ${reason}`);
+    if (result.action === 'copy-issue-metadata') {
+      for (const file of differingMetadata(record.worktreePath)) console.error(`  · --recover 가 원본으로 덮어쓸 파일(내용이 다름): ${file}`);
+    }
     if (result.hold || (result.requiresApproval && !approved)) {
       held.push(result);
       settleQuietly(record, result);
@@ -595,7 +607,7 @@ function createWorktree(root, number, opts, {
       }), operation);
     }
     console.error(`✗ ${error.message}`);
-    console.error('  워크트리는 그대로 두었다. 이 파일을 읽을 수 있게 고치거나 치운 뒤 --recover 를 붙여 다시 실행한다.');
+    console.error('  워크트리는 그대로 두었다. 위 경로의 원인을 고치거나 치운 뒤 --recover 를 붙여 다시 실행한다.');
     console.log('RECOVERY_HOLD=1');
     process.exit(7);
   }
@@ -647,14 +659,16 @@ function finishWorktreeOperation(root, operation, result) {
 /**
  * 원본 체크아웃의 `.issue/<번호>/` 를 워크트리로 옮겨 담고 옮긴 파일 수를 돌려준다.
  * 하위 폴더까지 파일 단위로 빠진 것만 채운다. 워크트리에 이미 있는 파일은 덮어쓰지 않는다.
- * replace(승인된 복구)면 원본과 크기·내용이 다른 파일도 다시 옮긴다. dryRun 은 그 파일도 옮길 개수에 센다.
- * 파일은 같은 폴더의 임시 이름에 쓴 뒤 rename 한다. 복사 도중 끊겨도 대상 이름에 잘린 파일이 남지 않는다.
- * 읽을 수 없거나 일반 파일이 아닌 원본은 METADATA_COPY_FAILED 오류로 그 경로와 함께 던진다.
+ * replace(승인된 복구)면 원본과 크기·내용이 다른 파일도 다시 옮긴다. dryRun 은 그 파일도 옮길 개수에 세고,
+ * differing 배열을 주면 그 파일의 워크트리 기준 경로를 담는다.
+ * 파일은 같은 폴더의 임시 이름(.<이름>.samsara-copy)에 쓴 뒤 rename 한다. 끊겨도 대상 이름에 잘린 파일이 남지 않는다.
+ * 남은 임시 파일은 dryRun 이 남은 일로 세고 실제 복사가 지운다.
+ * 원본이나 워크트리 쪽 어디서든 읽기·쓰기에 실패하면 METADATA_COPY_FAILED 오류로 원인 경로와 함께 던진다.
  *
  * evidence/ 는 제외한다. 증거는 워크트리 브랜치에서 새로 만들어 커밋해야 하고,
  * 원본에 남아 있던 이전 회차 증거를 끌고 오면 before/after 가 뒤섞인다.
  */
-function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false } = {}) {
+function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false, differing = null } = {}) {
   const src = issueDir(root, number);
   const dest = path.join(wtPath, WORKSPACE_DIR, String(number));
   if (!existsSync(src) || isWithin(src, wtPath) || isWithin(wtPath, src)) return 0;
@@ -670,8 +684,17 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false }
   };
   const realDirOrAbsent = (p) => !present(p) || present(p).isDirectory();
   if (![path.join(wtPath, WORKSPACE_DIR), dest].every(realDirOrAbsent)) return 0;
-  if (!dryRun) mkdirSync(dest, { recursive: true });
 
+  const attempt = (fn, reasonPaths) => {
+    try {
+      return fn();
+    } catch (error) {
+      throw Object.assign(
+        new Error(`이슈 메타데이터를 옮기지 못했다(${error.code ?? error.message}): ${reasonPaths.join(' → ')}`),
+        { code: 'METADATA_COPY_FAILED' },
+      );
+    }
+  };
   const sameContent = (source, target) => {
     try {
       return readFileSync(source).equals(readFileSync(target));
@@ -679,29 +702,33 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false }
       return false;
     }
   };
-  const copyFailure = (source, reason) => Object.assign(
-    new Error(`이슈 메타데이터를 옮기지 못했다(${reason}): ${source}`),
-    { code: 'METADATA_COPY_FAILED' },
-  );
-  const copyFile = (source, target) => {
-    const temp = path.join(path.dirname(target), `.${path.basename(target)}.samsara-copy`);
+  const TEMP = /^\..+\.samsara-copy$/;
+  const tempOf = (target) => path.join(path.dirname(target), `.${path.basename(target)}.samsara-copy`);
+  const copyFile = (source, target) => attempt(() => {
     try {
-      copyFileSync(source, temp);
-      renameSync(temp, target);
+      copyFileSync(source, tempOf(target));
+      renameSync(tempOf(target), target);
     } catch (error) {
-      throw copyFailure(source, error.code ?? error.message);
+      rmSync(tempOf(target), { force: true });
+      throw error;
     }
-  };
+  }, [source, target]);
 
-  // 읽을 수 없는 폴더는 dryRun 에서 옮기지 못한 것으로 센다. 실제 복사가 그 경로와 함께 보류한다.
+  if (!dryRun) attempt(() => mkdirSync(dest, { recursive: true }), [dest]);
+  // 읽을 수 없는 원본 폴더는 dryRun 에서 옮기지 못한 것으로 센다. 실제 복사가 그 경로와 함께 보류한다.
   const fill = (from, to, skip = []) => {
     let entries;
     try {
       entries = readdirSync(from, { withFileTypes: true });
     } catch (error) {
       if (dryRun) return 1;
-      throw copyFailure(from, error.code ?? error.message);
+      return attempt(() => { throw error; }, [from]);
     }
+    const names = new Set(entries.map((entry) => entry.name));
+    const leftovers = present(to)?.isDirectory()
+      ? attempt(() => readdirSync(to), [to]).filter((name) => TEMP.test(name) && !names.has(name))
+      : [];
+    if (!dryRun) for (const name of leftovers) attempt(() => rmSync(path.join(to, name), { force: true }), [path.join(to, name)]);
     return entries
       .filter((entry) => !skip.includes(entry.name))
       .reduce((count, entry) => {
@@ -710,24 +737,25 @@ function carryIssueDir(root, wtPath, number, { dryRun = false, replace = false }
         const existing = present(target);
         if (entry.isDirectory()) {
           if (existing && !existing.isDirectory()) return count;
-          if (!existing && !dryRun) mkdirSync(target);
+          if (!existing && !dryRun) attempt(() => mkdirSync(target), [target]);
           return count + fill(source, target);
         }
         if (entry.isSymbolicLink()) {
           if (existing) return count;
-          if (!dryRun) symlinkSync(readlinkSync(source), target);
+          if (!dryRun) attempt(() => symlinkSync(readlinkSync(source), target), [source, target]);
           return count + 1;
         }
         if (existing) {
           const stale = existing.isFile() && entry.isFile() && (dryRun || replace)
             && (existing.size !== lstatSync(source).size || !sameContent(source, target));
           if (!stale) return count;
+          differing?.push(path.relative(wtPath, target));
         }
         if (dryRun) return count + 1;
-        if (!entry.isFile()) throw copyFailure(source, '일반 파일이 아니다');
+        if (!entry.isFile()) return attempt(() => { throw new Error('일반 파일이 아니다'); }, [source]);
         copyFile(source, target);
         return count + 1;
-      }, 0);
+      }, dryRun ? leftovers.length : 0);
   };
   return fill(src, dest, ['evidence', 'pure-tree']);
 }
@@ -1030,6 +1058,9 @@ function updateSettingsOnce(file, expected, apply) {
   if (result.hold) {
     console.log(`RECOVERY=settings ${result.classification} retryable=${result.retryable} action=${result.action}`);
     for (const reason of result.reasons) console.error(`  · ${reason}`);
+    if (result.action === 'copy-issue-metadata') {
+      for (const file of differingMetadata(record.worktreePath)) console.error(`  · --recover 가 원본으로 덮어쓸 파일(내용이 다름): ${file}`);
+    }
     console.error('✗ 설정 파일을 덮어쓰지 않았다. 파일을 고치거나 지운 뒤 다시 실행한다.');
     console.log('RECOVERY_HOLD=1');
     process.exit(7);

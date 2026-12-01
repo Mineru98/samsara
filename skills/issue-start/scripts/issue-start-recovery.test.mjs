@@ -227,6 +227,12 @@ test('복사 도중 끊겨 대상에 잘렸거나 내용이 다른 메타데이�
   assert.equal(again.code, 7, again.err);
   assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
   assert.match(again.err, /메타데이터 2개가 아직 옮겨지지 않았거나 원본과 다르다/);
+  const overwrite = /--recover 가 원본으로 덮어쓸 파일\(내용이 다름\): (.+)$/gm;
+  assert.deepEqual([...again.err.matchAll(overwrite)].map((m) => m[1]).sort(), ['.issue/129/issue.json', '.issue/129/plan.md']);
+  const planned = f.run(['--dry-run']);
+  assert.equal(planned.code, 0, planned.err);
+  assert.deepEqual([...planned.err.matchAll(overwrite)].map((m) => m[1]).sort(), ['.issue/129/issue.json', '.issue/129/plan.md']);
+  assert.equal(readFileSync(path.join(f.wt, '.issue/129/plan.md'), 'utf8'), '# PLAN\n');
 
   const recovered = f.run(['--recover']);
   assert.equal(recovered.code, 0, recovered.err);
@@ -246,13 +252,66 @@ test('완료된 워크트리를 재사용할 때는 원본과 달라진 메타�
   assert.equal(readFileSync(path.join(f.wt, '.issue/129/issue.json'), 'utf8'), 'worktree edit');
 });
 
-const asRoot = process.getuid?.() === 0;
-for (const [kind, prepare, reason, skip] of [
-  ['읽을 수 없는 파일', (file) => { writeFileSync(file, 'secret'); chmodSync(file, 0o000); }, 'EACCES', asRoot],
-  ['읽을 수 없는 폴더', (file) => { mkdirSync(file); chmodSync(file, 0o000); }, 'EACCES', asRoot],
-  ['FIFO 파일', (file) => assert.equal(spawnSync('mkfifo', [file]).status, 0), '일반 파일이 아니다', false],
+// 권한 비트로 읽기·쓰기를 막는 시험은 root 와 Windows 에서 성립하지 않고, Windows 에는 mkfifo 가 없다.
+const noPermissionBits = process.platform === 'win32' ? 'Windows 는 POSIX 권한 비트로 막지 않는다'
+  : process.getuid?.() === 0 ? 'root 는 권한 검사를 받지 않는다' : false;
+const noFifo = process.platform === 'win32' && 'Windows 에는 mkfifo 가 없다';
+
+test('복사 도중 남은 임시 파일은 재조정이 남은 일로 세고 --recover 가 지운다', (t) => {
+  const f = fixture(t);
+  f.run([], { name: 'after-add' });
+  mkdirSync(path.join(f.wt, '.issue/129'), { recursive: true });
+  writeFileSync(path.join(f.wt, '.issue/129/issue.json'), readFileSync(path.join(f.repo, '.issue/129/issue.json')));
+  writeFileSync(path.join(f.wt, '.issue/129/.gone.txt.samsara-copy'), 'partial');
+
+  const again = f.run();
+  assert.equal(again.code, 7, again.err);
+  assert.deepEqual(recoveryLine(again.out), ['partially-executed', 'true', 'copy-issue-metadata']);
+  const recovered = f.run(['--recover']);
+  assert.equal(recovered.code, 0, recovered.err);
+  assert.deepEqual(readdirSync(path.join(f.wt, '.issue/129')), ['issue.json']);
+  assertCompletedOnce(f);
+});
+
+for (const [kind, where, prepare, reason] of [
+  ['읽을 수 없는 메타데이터 폴더', 'worktree .issue 폴더', (f) => {
+    const dir = path.join(f.wt, '.issue');
+    mkdirSync(dir);
+    chmodSync(dir, 0o500);
+    return { blocked: dir, cause: path.join(dir, '129') };
+  }, 'EACCES'],
+  ['쓸 수 없는 메타데이터 폴더', 'worktree .issue/129 폴더', (f) => {
+    const dir = path.join(f.wt, '.issue/129');
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o500);
+    return { blocked: dir, cause: `${path.join(f.repo, '.issue/129/issue.json')} → ${path.join(dir, 'issue.json')}` };
+  }, 'EACCES'],
 ]) {
-  test(`메타데이터에 ${kind}이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다`, { skip: skip && 'root 는 권한 검사를 받지 않는다' }, (t) => {
+  test(`워크트리 쪽 ${kind}(${where})로 복사가 막히면 스택 없이 원인 경로와 함께 보류하고, 임시 파일을 남기지 않는다`, { skip: noPermissionBits }, (t) => {
+    const f = fixture(t);
+    f.run([], { name: 'after-add' });
+    const { blocked, cause } = prepare(f);
+
+    const r = f.run(['--recover']);
+    assert.equal(r.code, 7, r.err);
+    assert.ok(r.err.includes(`이슈 메타데이터를 옮기지 못했다(${reason}): ${cause}`), r.err);
+    assert.doesNotMatch(r.err, /\n\s+at /);
+    assert.match(r.out, /^RECOVERY_HOLD=1$/m);
+
+    chmodSync(blocked, 0o700);
+    assert.ok(!readdirSync(blocked, { recursive: true }).some((name) => name.endsWith('.samsara-copy')));
+    const recovered = f.run(['--recover']);
+    assert.equal(recovered.code, 0, recovered.err);
+    assertCompletedOnce(f);
+  });
+}
+
+for (const [kind, prepare, reason, skip] of [
+  ['읽을 수 없는 파일', (file) => { writeFileSync(file, 'secret'); chmodSync(file, 0o000); }, 'EACCES', noPermissionBits],
+  ['읽을 수 없는 폴더', (file) => { mkdirSync(file); chmodSync(file, 0o000); }, 'EACCES', noPermissionBits],
+  ['FIFO 파일', (file) => assert.equal(spawnSync('mkfifo', [file]).status, 0), '일반 파일이 아니다', noFifo],
+]) {
+  test(`메타데이터에 ${kind}이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다`, { skip }, (t) => {
     const f = fixture(t);
     const file = path.join(f.repo, '.issue/129/blocker');
     prepare(file);

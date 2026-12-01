@@ -42,7 +42,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | `JOURNAL_UNSAFE_PATH` | `INVALID_PATH` | 같음 | 던짐(1). 조회는 1 | false | false |
 | `PROCESS_EXITED` | `PARTIAL_EXECUTION` | Journal 종료 훅이 남기는 `errorCode` | - (기록만) | - | `interrupted` |
 | `RECONCILED`, `RECOVERED`, `NOT_EXECUTED`, `DISMISSED` | - | 재조정이 남기는 `errorCode` | - (기록만) | - | - |
-| `METADATA_COPY_FAILED` | `PARTIAL_EXECUTION` | `issue-start worktree` 가 `.issue/<n>/` 의 읽을 수 없거나 일반 파일이 아닌 항목을 옮기지 못함. 원인 경로를 출력 | 7 (`RECOVERY_HOLD=1`) | true | `recovery-required` |
+| `METADATA_COPY_FAILED` | `PARTIAL_EXECUTION` | `issue-start worktree` 가 `.issue/<n>/` 메타데이터를 원본에서 읽거나 워크트리에 쓰지 못함(EACCES, 일반 파일 아님, 공간 부족 등). 원인 경로를 출력 | 7 (`RECOVERY_HOLD=1`) | true | `recovery-required` |
 
 ### lock (#202)
 

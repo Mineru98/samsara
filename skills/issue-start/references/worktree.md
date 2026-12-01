@@ -207,8 +207,9 @@ RECOVERY=<operationId> <분류> retryable=<true|false> action=<다음 단계>
 | `conflicting-state` | 브랜치가 다른 경로에 붙었거나 경로를 다른 것이 차지했다 | exit 7. `--recover` 로도 진행하지 않는다 |
 | `unknown-state` | 실제 상태를 조회하지 못했다 | exit 7. `retryable=false`. 기록도 바꾸지 않는다 |
 
-메타데이터 파일은 임시 이름에 쓴 뒤 rename 하므로 복사 도중 끊겨도 잘린 파일이 제 이름으로 남지 않는다.
-`.issue/<n>/` 에 읽을 수 없거나 일반 파일이 아닌 것(FIFO 등)이 있으면 `✗ 이슈 메타데이터를 옮기지 못했다(<사유>): <경로>` 를 내고 기록을 `recovery-required`(`METADATA_COPY_FAILED`)로 둔 채 exit 7 로 멈춘다. 그 파일을 고치거나 치운 뒤 `--recover` 로 잇는다.
+메타데이터 파일은 임시 이름(`.<이름>.samsara-copy`)에 쓴 뒤 rename 하므로 복사 도중 끊겨도 잘린 파일이 제 이름으로 남지 않는다. 남은 임시 파일은 재조정이 남은 일로 세고 `--recover` 가 지운다.
+`copy-issue-metadata` 보류는 `--recover` 가 원본으로 덮어쓸 워크트리 파일을 `· --recover 가 원본으로 덮어쓸 파일(내용이 다름): <경로>` 로 한 줄씩 보인다. dry-run 도 같다. 승인 질문의 <이유> 에 이 목록을 그대로 옮겨, 사용자가 무엇이 덮이는지 알고 고르게 한다.
+원본이나 워크트리 쪽에서 메타데이터를 읽거나 쓰지 못하면(EACCES, FIFO 같은 일반 파일이 아닌 것, 공간 부족 등) `✗ 이슈 메타데이터를 옮기지 못했다(<사유>): <원인 경로>` 를 낸다. 파일 복사 실패는 `<원본> → <대상>` 을 함께 적는다. 기록은 `recovery-required`(`METADATA_COPY_FAILED`)로 두고 exit 7 로 멈춘다. 원인을 고치거나 치운 뒤 `--recover` 로 잇는다.
 
 exit 7 이면 `RECOVERY_HOLD=1` 이 함께 나온다. 이때 AskUserQuestion 으로 묻는다.
 
