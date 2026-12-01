@@ -183,6 +183,16 @@ test('#350 원격에 없는 기준 브랜치는 dry-run 도 실제 실행처럼 
   assert.equal(f.worktreeCount(), 1);
 });
 
+test('#350 원격 브랜치를 재사용해도 원격에 없는 기준이면 dry-run 이 실제 실행처럼 exit 1 이다', (t) => {
+  const f = fixture(t);
+  f.g('push', 'origin', `main:${BRANCH}`);
+  f.g('fetch', 'origin');
+  const dry = f.run('worktree', '7', '--slug', 'demo', '--base', 'nope', '--no-status', '--dry-run');
+  assert.match(dry.out, /원격 브랜치 재사용/);
+  assert.equal(dry.code, 1, dry.out);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--base', 'nope', '--no-status').code, 1);
+});
+
 test('#350 원격에 닿지 않으면 dry-run 은 새 브랜치 계획에 원격 미확인을 알린다', (t) => {
   const f = fixture(t);
   f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));

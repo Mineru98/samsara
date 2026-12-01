@@ -456,8 +456,8 @@ function cmdWorktree(number, root, opts) {
     `  워크트리: ${wtPath}${plan.existingPath ? ` (이미 ${plan.existingPath} 에 연결됨)` : ''}`,
   ].join('\n'));
 
-  // 실제 실행은 새 브랜치를 만들기 전에 기준을 받아온다. dry-run 은 받아오지 않고 원격에 기준이 있는지만 묻는다.
-  if (opts.dryRun && plan.creationMode === 'new-branch') {
+  // 실제 실행은 로컬 브랜치가 아니면 만들기 전에 기준을 받아온다. dry-run 은 받아오지 않고 원격에 기준이 있는지만 묻는다.
+  if (opts.dryRun && ['new-branch', 'remote-branch'].includes(plan.creationMode)) {
     const probe = git(['ls-remote', '--exit-code', '--heads', remote, `refs/heads/${base}`], { cwd: root, timeout: 30_000 });
     if (probe.code === 2) fail(`기준 브랜치 ${remote}/${base} 가 원격에 없다. 실제 실행도 받아오기에서 멈춘다.\n  이번만: --base <branch> / 기준 고정: base --set <branch>`);
     if (probe.code !== 0) console.error(`! (dry-run) 원격 미확인: ${remote} 에 닿지 못했다. 실제 실행은 받아오기가 실패하면 만들지 않고 멈춘다.`);
