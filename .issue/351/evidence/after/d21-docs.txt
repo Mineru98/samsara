@@ -1,0 +1,11 @@
+## D21: BEFORE_GATE 코드가 문서에 있는가 (skills/*/SKILL.md, skills/*/references, docs, README)
+SETUP_NOT_RUN docs=2
+SETUP_RUNNING docs=3
+SETUP_INTERRUPTED docs=3
+SETUP_TORN_DOWN docs=2
+ISSUE_STATE_UNAVAILABLE docs=1
+## 문서 위치
+skills/issue-start/references/worktree.md:307:| `SETUP_NOT_RUN` | `autoSetup` 이 켜져 있는데 이 이슈의 환경 
+skills/issue-start/references/worktree.md:310:| `SETUP_TORN_DOWN` | `--teardown` 으로 정리한 환경이다 | `enviro
+docs/architecture/0.4.0/19-error-code-map.md:75:| `SETUP_NOT_RUN`, `SETUP_TORN_DOWN` | - | `environment --check` 의 `BE
+docs/architecture/0.4.0/19-error-code-map.md:96:| `ISSUE_STATE_UNAVAILABLE` | `REMOTE_STATE_UNKNOWN` | `issue-merge sche

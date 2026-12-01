@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 351,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "dfb4dfc0960813e7e7cce480626ae8776fc4375a",
+  "reviewedSha": "e1170f60f08540fd796bfbb01519529ded42ac2b",
+  "coverage": {
+    "total_files": 21,
+    "reviewed_files": 21,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 131,
+      "end_line": 144,
+      "category": "bug",
+      "severity": "low",
+      "content": "approve 를 처음 두 프로세스가 동시에 실행하면 경합이 생긴다. signingKey 는 writeFileSync(..., { flag: 'wx' }) 로 파일을 연 뒤에야 내용을 쓰고, cmdApprove→recordApproval 은 lock 을 잡지 않는다. 그래서 EEXIST 를 받은 쪽이 아직 빈 approval.key 를 읽을 수 있다. 이번 변경 전에는 빈 키로 서명했고(D22), 지금은 APPROVAL_STORE_INVALID 로 멈추므로 fail-closed 다. 다만 HINT 가 '깨진 approval.key 를 지우라'고 안내해서, 그대로 따르면 다른 프로세스가 방금 기록한 레코드가 무효가 된다. 키를 임시 파일에 쓴 뒤 link/rename 으로 원자적으로 만들거나 키 생성을 lock 안에서 하는 편이 낫다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 117,
+      "end_line": 128,
+      "category": "security",
+      "severity": "low",
+      "content": "approvalStoreProblem 은 symlink·종류·소유자(uid)·키 형식만 본다. 권한 비트는 보지 않는다. approval.key 가 0644 처럼 다른 사용자가 읽을 수 있거나 approvals/ 가 group/other 쓰기 가능하면, 다른 OS 사용자가 키를 읽고 서명이 맞는 레코드를 approvals/ 에 넣을 수 있다. 문서의 신뢰 경계(같은 OS 사용자)를 실제로 지키려면 키는 (mode & 0o077)==0, 디렉터리는 group/other 쓰기 금지를 확인해야 한다. 키는 기본 0600 으로 만들어지므로 사용자가 직접 바꾼 경우에만 해당한다."
+    },
+    {
+      "path": "tools/shared/worktree-environment.mjs",
+      "start_line": 179,
+      "end_line": 187,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "revokeHook·revokeCache 는 지정한 항목이 없어도 removed=0, exit 0 으로 끝난다(issue-start.mjs 758·762행). 멱등을 노린 동작이지만, 이름 있는 hook(pre-start:<이름>)을 'pre-start' 로 적는 등 라벨을 틀리면 사용자는 철회됐다고 오해하고, 승인은 그대로 남는다. 보안 철회 명령이므로 removed=0 일 때 남아 있는 승인 라벨·경로를 stderr 로 보여 주거나 경고하는 편이 안전하다."
+    },
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 283,
+      "end_line": 288,
+      "category": "other",
+      "severity": "low",
+      "content": "userOnly 키는 저장소 설정의 true 를 아무 표시 없이 건너뛰고 { source: 'default', value: false } 를 돌려준다. 기존에 저장소 .issue/settings.json 으로만 autoSetup·hooksEnabled 를 켠 사용자는 업그레이드 뒤 기능이 조용히 꺼지고, 실행 출력에는 원인이 나오지 않는다(마이그레이션 문서에 한 줄만 있음). bare 저장소의 <git-common-dir>/samsara/settings.json 은 커밋으로 들어오는 파일이 아닌데도 source 'repo' 로 묶여 함께 막힌다. 건너뛴 값을 결과에 담거나(예: ignored: [{source:'repo', file}]) 경고로 알리는 것을 권한다."
+    }
+  ]
+}
