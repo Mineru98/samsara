@@ -139,8 +139,8 @@ test('--repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 
   const run = setup(t);
   for (const args of [['--repo'], ['--repo', '--apply'], ['--apply', '--repo', '--x'], ['--repo', '']]) {
     const r = run(...args);
-    assert.equal(r.code, 1, args.join(' '));
-    assert.match(r.stderr, /^Usage: node attribution-cleanup\.mjs/, args.join(' '));
+    assert.equal(r.code, 2, args.join(' '));
+    assert.match(r.stderr, /^✗ --repo 에 owner\/name 이 필요하다\n\n사용법: node attribution-cleanup\.mjs/, args.join(' '));
     assert.deepEqual(r.calls, [], args.join(' '));
   }
 });

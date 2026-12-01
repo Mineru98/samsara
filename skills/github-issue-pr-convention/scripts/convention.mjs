@@ -9,9 +9,18 @@ const START = '<!-- contribution-convention:START -->';
 const END = '<!-- contribution-convention:END -->';
 const TITLE_PREFIX = /^(feat|fix|docs|chore|refactor|test|perf|build|ci)(?:\([^)]*\))?:/i;
 
+const USAGE = `사용법: node convention.mjs [scan] --flavor claude|codex|both [--cwd <저장소 경로>]
+
+  scan  저장소의 이슈·PR·브랜치 관례를 조사해 CLAUDE.local.md·AGENTS.local.md 에 적는다 (기본 명령)`;
+
 function fail(message) {
   console.error(`✗ ${message}`);
   process.exit(1);
+}
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${USAGE}`);
+  process.exit(2);
 }
 
 function run(command, args, cwd, { json = false } = {}) {
@@ -30,6 +39,10 @@ function run(command, args, cwd, { json = false } = {}) {
 }
 
 function parseArgs(argv) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(USAGE);
+    process.exit(0);
+  }
   const args = [...argv];
   const command = args[0] && !args[0].startsWith('-') ? args.shift() : 'scan';
   let flavor = null;
@@ -38,12 +51,10 @@ function parseArgs(argv) {
     const arg = args.shift();
     if (arg === '--flavor') flavor = args.shift();
     else if (arg === '--cwd') cwd = path.resolve(args.shift() || '');
-    else fail(`알 수 없는 인자: ${arg}`);
+    else usageError(`알 수 없는 인자: ${arg}`);
   }
-  if (command !== 'scan') fail(`지원하지 않는 명령: ${command}`);
-  if (!['claude', 'codex', 'both'].includes(flavor)) {
-    fail('--flavor claude|codex|both 중 하나가 필요합니다');
-  }
+  if (command !== 'scan') usageError(`알 수 없는 명령: ${command}`);
+  if (!['claude', 'codex', 'both'].includes(flavor)) usageError('--flavor claude|codex|both 중 하나가 필요하다');
   return { cwd, flavor };
 }
 

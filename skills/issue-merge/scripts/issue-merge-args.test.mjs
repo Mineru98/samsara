@@ -78,7 +78,7 @@ test('도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다',
     ]) {
       const r = t.runCli(...args);
       assert.equal(r.code, 0, args.join(' '));
-      assert.match(r.stdout, /^Usage: node issue-merge\.mjs/, args.join(' '));
+      assert.match(r.stdout, /^사용법: node issue-merge\.mjs/, args.join(' '));
       assert.deepEqual(r.calls, [], args.join(' '));
     }
   } finally {

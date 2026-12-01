@@ -54,16 +54,24 @@ TERMINAL_PROGRAMS = {
 RUNTIME_PROCESS_RE = re.compile(r"^(node|deno|bun|python3?|ruby|perl|sh|claude|codex)$")
 
 
-def usage(exit_code=1):
-    sys.stderr.write(
-        "Usage:\n"
+OS_NAMES = ("macos", "linux", "wsl", "windows")
+
+
+def usage(exit_code=2, reason=""):
+    if reason:
+        sys.stderr.write("✗ %s\n\n" % reason)
+    (sys.stdout if exit_code == 0 else sys.stderr).write(
+        "사용법:\n"
         "  python3 gh_env.py detect [--os <o>] [--distro <d>]\n"
         "  python3 gh_env.py status\n"
         "  python3 gh_env.py plan [--os <o>] [--distro <d>] [--downloader <curl|wget>]\n"
         "  python3 gh_env.py install [--dry-run]\n"
         "  python3 gh_env.py login\n"
         "  python3 gh_env.py config get [key]\n"
-        "  python3 gh_env.py config set <key> <value>\n"
+        "  python3 gh_env.py config set <terminals|downloaders|packageManagers> <값,값...>\n"
+        "\n"
+        "  --os <%s>  감지 결과 대신 강제\n"
+        "  --distro <id>                 배포판 강제 (ubuntu|debian|fedora|arch|alpine|opensuse)\n" % "|".join(OS_NAMES)
     )
     sys.exit(exit_code)
 
@@ -855,12 +863,15 @@ def cmd_config(action, key, value):
         return
 
     if action != "set" or not key or value is None:
-        usage()
+        usage(2, "config get [key] 또는 config set <key> <value> 로 쓴다")
     if key not in LIST_KEYS:
-        sys.stderr.write("✗ 배열 설정만 바꿀 수 있다: %s\n" % ", ".join(LIST_KEYS))
-        sys.exit(1)
-
-    settings[key] = [v.strip() for v in value.split(",") if v.strip()]
+        sys.stderr.write("✗ config set 은 gh-setup 이 쓰는 배열 설정(%s)만 바꾼다: %s\n" % (", ".join(LIST_KEYS), key))
+        sys.stderr.write("  issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.\n")
+        sys.exit(2)
+    items = [v.strip() for v in value.split(",") if v.strip()]
+    if not items:
+        usage(2, "%s 에 값이 하나 이상 필요하다 (쉼표로 구분)" % key)
+    settings[key] = items
     write_settings(settings)
     print("✓ %s = %s" % (key, ", ".join(settings[key])))
     print("")
@@ -893,8 +904,10 @@ def emit(settings, extra=None):
 
 def main():
     argv = sys.argv[1:]
-    if not argv or "-h" in argv or "--help" in argv:
-        usage(0 if argv else 1)
+    if "-h" in argv or "--help" in argv:
+        usage(0)
+    if not argv:
+        usage(2, "명령이 필요하다")
 
     mode = argv[0]
     opts = {"dry_run": False}
@@ -914,11 +927,12 @@ def main():
             i += 1
             opts["downloader"] = argv[i]
         elif arg.startswith("--"):
-            sys.stderr.write("✗ 알 수 없는 옵션: %s\n" % arg)
-            usage()
+            usage(2, "알 수 없는 옵션: %s" % arg)
         else:
             positional.append(arg)
         i += 1
+    if "os" in opts and opts["os"] not in OS_NAMES:
+        usage(2, "--os 는 %s 중 하나다: %s" % ("|".join(OS_NAMES), opts["os"]))
 
     if mode == "detect":
         cmd_detect(opts)
@@ -937,8 +951,7 @@ def main():
             positional[2] if len(positional) > 2 else None,
         )
     else:
-        sys.stderr.write("✗ 알 수 없는 모드: %s\n" % mode)
-        usage()
+        usage(2, "알 수 없는 명령: %s" % mode)
 
 
 if __name__ == "__main__":

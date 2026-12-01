@@ -57,7 +57,7 @@ import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 import { pendingOperations, reconcileWorktreeCleanup, settleOperation } from './issue-recovery.mjs';
 
-const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup> [options]
+const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
@@ -85,6 +85,7 @@ const USAGE = `Usage: node issue-merge.mjs <inventory|base-tree|plan-dir|preflig
   cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
           [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
           [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
+  phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
 
   --base <branch>   기준 브랜치 고정`;
 
@@ -1620,9 +1621,15 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
 const [, , sub, ...rest] = process.argv;
 
 // 도움말 요청은 어떤 서브커맨드보다 먼저 처리한다. parseArgs 를 거치면 값 옵션으로 먹혀 사라진다.
-if (rest.includes('--help') || rest.includes('-h')) {
+if ([sub, ...rest].includes('--help') || [sub, ...rest].includes('-h')) {
   console.log(USAGE);
   process.exit(0);
+}
+const COMMANDS = ['phase', 'inventory', 'base-tree', 'plan-dir', 'preflight', 'resolve', 'resolver', 'ci', 'approve', 'merge',
+  'close', 'unblocked', 'deps', 'candidates', 'schedule', 'status', 'cleanup'];
+if (!COMMANDS.includes(sub)) {
+  console.error(`✗ ${sub ? `알 수 없는 명령: ${sub}` : '명령이 필요하다'}\n\n${USAGE}`);
+  process.exit(2);
 }
 
 const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover']);
@@ -1671,7 +1678,7 @@ reportSettingsError(() => {
         (sub === 'candidates' ? cmdCandidates : cmdSchedule)(repoRoot(), rest);
       } catch (error) {
         if (![CandidatesError, SchedulerError, JournalError, LockError].some((type) => error instanceof type)) throw error;
-        console.error(`ERROR: ${redact(error.message)}`);
+        console.error(`✗ ${redact(error.message)}`);
         process.exit(2);
       }
       break;
@@ -1682,8 +1689,5 @@ reportSettingsError(() => {
       break;
     }
     case 'cleanup': cmdCleanup(args); break;
-    default:
-      console.error(USAGE);
-      process.exit(1);
   }
 });

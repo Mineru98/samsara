@@ -435,7 +435,7 @@ test('git 사용자 정보가 없으면 resolve 는 merge 를 시작하지 않�
     for (const k of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) delete env[k];
     const r = spawnSync('node', [SCRIPT, 'resolve', '--worktree', wt], { cwd: root, encoding: 'utf8', env });
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /^ERROR: git 사용자 정보\(user\.name·user\.email\)가 없어/);
+    assert.match(r.stderr, /^✗ git 사용자 정보\(user\.name·user\.email\)가 없어/);
     assert.ok(!existsSync(path.join(sh(wt, 'git', 'rev-parse', '--absolute-git-dir'), 'MERGE_HEAD')), 'merge 를 시작하지 않았다');
   } finally {
     cleanup();

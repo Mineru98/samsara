@@ -3,7 +3,7 @@
 # usage: watch.sh [--interval 15] <agent-name>...
 set -u
 INTERVAL=15
-usage() { echo "usage: watch.sh [--interval 15] <agent-name>..." >&2; exit 2; }
+usage() { printf '%s\n' "사용법: watch.sh [--interval 15] <agent-name>..." "  agent 가 blocked·idle·done 이 되거나 사라질 때까지 INTERVAL 초마다 확인한다." >&2; exit 2; }
 case "${1:-}" in --interval) [ $# -ge 2 ] || usage; INTERVAL=$2; shift 2;; esac
 [ $# -ge 1 ] || usage
 for a in "$@"; do case "$a" in -*) usage;; esac; done
