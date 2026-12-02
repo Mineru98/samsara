@@ -1,10 +1,10 @@
-R=/home/mineru/Documents/Github/samsara-issue-355-qa6 HEAD=a1a0b40
-[NEW py] detect -> exit=1 Traceback줄=0 마지막줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.mbgR7J6Xam/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되�
-[NEW py] status -> exit=1 Traceback줄=0 마지막줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.mbgR7J6Xam/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되�
-[NEW py] config set terminals bash -> exit=1 Traceback줄=0 마지막줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.mbgR7J6Xam/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되�
-[NEW py] config get terminals -> exit=0 Traceback줄=0 마지막줄=SETTINGS_PATH=/tmp/tmp.mbgR7J6Xam/home/.issue/settings.json
-[NEW py] plan -> exit=0 Traceback줄=0 마지막줄=SETTINGS_PATH=/tmp/tmp.mbgR7J6Xam/home/.issue/settings.json
-[NEW py] login -> exit=1 Traceback줄=0 마지막줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.mbgR7J6Xam/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되�
-[NEW node] detect -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.mbgR7J6Xam/home/.issue): 권한이 없어 lock 을 만들거나 읽
-[NEW node] status -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.mbgR7J6Xam/home/.issue): 권한이 없어 lock 을 만들거나 읽
-[NEW node] config set terminals bash -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.mbgR7J6Xam/home/.issue): 권한이 없어 lock 을 만들거나 읽
+R=/home/mineru/Documents/Github/samsara-issue-355-qa6 HEAD=ac80db2
+[NEW py] detect -> exit=1 Traceback줄=0 마지막줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.zJNqrtUK65/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되�
+[NEW py] status -> exit=1 Traceback줄=0 마지막줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.zJNqrtUK65/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되�
+[NEW py] config set terminals bash -> exit=1 Traceback줄=0 마지막줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.zJNqrtUK65/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되�
+[NEW py] config get terminals -> exit=0 Traceback줄=0 마지막줄=SETTINGS_PATH=/tmp/tmp.zJNqrtUK65/home/.issue/settings.json
+[NEW py] plan -> exit=0 Traceback줄=0 마지막줄=SETTINGS_PATH=/tmp/tmp.zJNqrtUK65/home/.issue/settings.json
+[NEW py] login -> exit=1 Traceback줄=0 마지막줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.zJNqrtUK65/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되�
+[NEW node] detect -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.zJNqrtUK65/home/.issue): 권한이 없어 lock 을 만들거나 읽
+[NEW node] status -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.zJNqrtUK65/home/.issue): 권한이 없어 lock 을 만들거나 읽
+[NEW node] config set terminals bash -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.zJNqrtUK65/home/.issue): 권한이 없어 lock 을 만들거나 읽

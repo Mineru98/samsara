@@ -1,19 +1,19 @@
-R=/home/mineru/Documents/Github/samsara-issue-355-qa6 HEAD=a1a0b40
+R=/home/mineru/Documents/Github/samsara-issue-355-qa6 HEAD=ac80db2
 ### A
-A-loopdir start operations                     exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 sy
-A-loopdir start locks                          exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 sy
+A-loopdir start operations                     exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 sy
+A-loopdir start locks                          exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 sy
 A-loopdir start doctor --offline               exit=0   stack=0 raw=0 | 
 A-loopdir start doctor --offline --json        exit=0   stack=0 raw=0 | 
-A-loopdir start overview 1 --offline           exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 sy
+A-loopdir start overview 1 --offline           exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 sy
 A-loopdir merge schedule --base main           exit=2   stack=0 raw=0 | ✗ GH_QUERY_FAILED: gh pr list: exit 1
-A-loopdir ghenv config get terminals           exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
-A-loopdir ghenv plan                           exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
-A-loopdir ghenv install --dry-run              exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
-A-loopdir ghenv detect                         exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
-A-loopdir ghenv status                         exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
-A-loopdir ghenv.py config get terminals        exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
-A-loopdir ghenv.py plan                        exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
-A-loopdir ghenv.py detect                      exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
+A-loopdir ghenv config get terminals           exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
+A-loopdir ghenv plan                           exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
+A-loopdir ghenv install --dry-run              exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
+A-loopdir ghenv detect                         exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
+A-loopdir ghenv status                         exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
+A-loopdir ghenv.py config get terminals        exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
+A-loopdir ghenv.py plan                        exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
+A-loopdir ghenv.py detect                      exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크
 ### B
 B-settingsloop start operations                exit=0   stack=0 raw=0 | 
 B-settingsloop start locks                     exit=0   stack=0 raw=0 | 
@@ -21,29 +21,29 @@ B-settingsloop start doctor --offline          exit=0   stack=0 raw=0 |
 B-settingsloop start doctor --offline --json   exit=0   stack=0 raw=0 | 
 B-settingsloop start overview 1 --offline      exit=0   stack=0 raw=0 | 
 B-settingsloop merge schedule --base main      exit=2   stack=0 raw=0 | ✗ GH_QUERY_FAILED: gh pr list: exit 1
-B-settingsloop ghenv config get terminals      exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
-B-settingsloop ghenv plan                      exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
-B-settingsloop ghenv install --dry-run         exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
-B-settingsloop ghenv detect                    exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
-B-settingsloop ghenv status                    exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
-B-settingsloop ghenv.py config get terminals   exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
-B-settingsloop ghenv.py plan                   exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
-B-settingsloop ghenv.py detect                 exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.AAuLcQhhVI/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
+B-settingsloop ghenv config get terminals      exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
+B-settingsloop ghenv plan                      exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
+B-settingsloop ghenv install --dry-run         exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
+B-settingsloop ghenv detect                    exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
+B-settingsloop ghenv status                    exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
+B-settingsloop ghenv.py config get terminals   exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
+B-settingsloop ghenv.py plan                   exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
+B-settingsloop ghenv.py detect                 exit=1   stack=0 raw=0 | ✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.w8LvqhgRN9/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. �
 ### C
-C-file start operations                        exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
-C-file start locks                             exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
+C-file start operations                        exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
+C-file start locks                             exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
 C-file start doctor --offline                  exit=0   stack=0 raw=0 | 
 C-file start doctor --offline --json           exit=0   stack=0 raw=0 | 
-C-file start overview 1 --offline              exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
+C-file start overview 1 --offline              exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
 C-file merge schedule --base main              exit=2   stack=0 raw=0 | ✗ GH_QUERY_FAILED: gh pr list: exit 1
 C-file ghenv config get terminals              exit=0   stack=0 raw=0 | 
 C-file ghenv plan                              exit=0   stack=0 raw=1 | 
 C-file ghenv install --dry-run                 exit=0   stack=0 raw=1 | 
-C-file ghenv detect                            exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
-C-file ghenv status                            exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
+C-file ghenv detect                            exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
+C-file ghenv status                            exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
 C-file ghenv.py config get terminals           exit=0   stack=0 raw=0 | 
 C-file ghenv.py plan                           exit=0   stack=0 raw=1 | 
-C-file ghenv.py detect                         exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
+C-file ghenv.py detect                         exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 �
 ### D
 D-ro start operations                          exit=0   stack=0 raw=0 | 
 D-ro start locks                               exit=0   stack=0 raw=0 | 
@@ -54,11 +54,11 @@ D-ro merge schedule --base main                exit=2   stack=0 raw=0 | ✗ GH_Q
 D-ro ghenv config get terminals                exit=0   stack=0 raw=0 | 
 D-ro ghenv plan                                exit=0   stack=0 raw=1 | 
 D-ro ghenv install --dry-run                   exit=0   stack=0 raw=1 | 
-D-ro ghenv detect                              exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-ro/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 �
-D-ro ghenv status                              exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-ro/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 �
+D-ro ghenv detect                              exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-ro/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 �
+D-ro ghenv status                              exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-ro/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 �
 D-ro ghenv.py config get terminals             exit=0   stack=0 raw=0 | 
 D-ro ghenv.py plan                             exit=0   stack=0 raw=1 | 
-D-ro ghenv.py detect                           exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-ro/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 �
+D-ro ghenv.py detect                           exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-ro/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 �
 ### E
 E-locksro start operations                     exit=0   stack=0 raw=0 | 
 E-locksro start locks                          exit=0   stack=0 raw=0 | 
@@ -69,28 +69,28 @@ E-locksro merge schedule --base main           exit=2   stack=0 raw=0 | ✗ GH_Q
 E-locksro ghenv config get terminals           exit=0   stack=0 raw=0 | 
 E-locksro ghenv plan                           exit=0   stack=0 raw=1 | 
 E-locksro ghenv install --dry-run              exit=0   stack=0 raw=1 | 
-E-locksro ghenv detect                         exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-ro/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 �
-E-locksro ghenv status                         exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-ro/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 �
+E-locksro ghenv detect                         exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-ro/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 �
+E-locksro ghenv status                         exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-ro/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 �
 E-locksro ghenv.py config get terminals        exit=0   stack=0 raw=0 | 
 E-locksro ghenv.py plan                        exit=0   stack=0 raw=1 | 
-E-locksro ghenv.py detect                      exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-ro/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 �
+E-locksro ghenv.py detect                      exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-ro/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 �
 ### F
-F-locksloop start operations                   exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
-F-locksloop start locks                        exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
+F-locksloop start operations                   exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
+F-locksloop start locks                        exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
 F-locksloop start doctor --offline             exit=0   stack=0 raw=0 | 
 F-locksloop start doctor --offline --json      exit=0   stack=0 raw=0 | 
-F-locksloop start overview 1 --offline         exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
+F-locksloop start overview 1 --offline         exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
 F-locksloop merge schedule --base main         exit=2   stack=0 raw=0 | ✗ GH_QUERY_FAILED: gh pr list: exit 1
 F-locksloop ghenv config get terminals         exit=0   stack=0 raw=0 | 
 F-locksloop ghenv plan                         exit=0   stack=0 raw=1 | 
 F-locksloop ghenv install --dry-run            exit=0   stack=0 raw=1 | 
-F-locksloop ghenv detect                       exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
-F-locksloop ghenv status                       exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
+F-locksloop ghenv detect                       exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
+F-locksloop ghenv status                       exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
 F-locksloop ghenv.py config get terminals      exit=0   stack=0 raw=0 | 
 F-locksloop ghenv.py plan                      exit=0   stack=0 raw=1 | 
-F-locksloop ghenv.py detect                    exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.AAuLcQhhVI/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
+F-locksloop ghenv.py detect                    exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.w8LvqhgRN9/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 
 ### G
 G start doctor --offline                       exit=0   stack=0 raw=0 | 
 G start doctor --offline --json                exit=0   stack=0 raw=0 | 
-G start operations                             exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: repository (/tmp/tmp.AAuLcQhhVI/t61/.git/samsara): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 �
-G start locks                                  exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: repository (/tmp/tmp.AAuLcQhhVI/t61/.git/samsara): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 �
+G start operations                             exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: repository (/tmp/tmp.w8LvqhgRN9/t61/.git/samsara): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 �
+G start locks                                  exit=1   stack=0 raw=0 | ✗ LOCK_UNSAFE_PATH: repository (/tmp/tmp.w8LvqhgRN9/t61/.git/samsara): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 �
