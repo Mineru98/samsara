@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "eb2aca224c1cf89e95d125728d2cd9a9a4186d32",
+  "reviewedSha": "c5d040688d4f57290717e826e28b81b0f9b16f0b",
+  "coverage": {
+    "total_files": 24,
+    "reviewed_files": 24,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 88,
+      "end_line": 88,
+      "category": "bug",
+      "severity": "medium",
+      "content": "LOCK_NOT_OWNER 는 withLocks 에서 fn 이 이미 성공적으로 끝난 뒤 releaseAll → throwFirst(release) 단계에서만 던져진다(issue-lock.mjs 238행, release 637행). 즉 이 오류가 보일 때 작업(설정 쓰기, issue-merge 의 Journal 전이 등)은 이미 반영된 상태다(hooks/check-cli.mjs 도 이를 'written-lock-lost: 기록은 했지만…' 으로 해석한다). 그런데 새 조치 문장은 '…확인한 뒤 다시 실행한다' 로 재실행을 권해, 멱등하지 않은 명령에서 같은 작업을 한 번 더 하게 만들 수 있다. 작업은 이미 끝났다는 사실과 재실행 전 결과 확인을 함께 안내하는 문장이 맞다."
+    },
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 480,
+      "end_line": 480,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "schemaVersion 손상 문장에 조치('고치거나 지운 뒤 다시 실행한다')를 detail 에 넣으면서 suggestedAction 은 비워 두었다. issue-observe.mjs unreadableFinding(357-360행)은 detail 을 message 에, suggestedAction 이 없으면 '${file} 를 고치거나 지운 뒤 다시 실행한다' 를 조치로 붙인다. 실제로 schemaVersion:-1 설정으로 `issue-start doctor` 를 돌리면 '✗ SETTINGS_CORRUPT … 고치거나 지운 뒤 다시 실행한다.' 다음 줄에 '조치: … 를 고치거나 지운 뒤 다시 실행한다. 이 파일을 읽는 명령은 모두 멈춘다' 가 나와 같은 조치가 두 번 보인다. JSON 아님·객체 아님(469·472행)은 이전부터 같았지만 이번 변경으로 schemaVersion 경우도 중복에 들어왔다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 58,
+      "end_line": 58,
+      "category": "other",
+      "severity": "low",
+      "content": "JOURNAL_INVALID_TRANSITION 기본 조치 'issue-start operations 로 그 작업의 현재 상태를 확인한 뒤 다시 실행한다' 는 123행 `알 수 없는 상태 ${status}` 경우(호출 코드가 정의되지 않은 상태 이름을 넘긴 플러그인 결함)에도 붙는다. 이때는 operations 를 확인하고 재실행해도 같은 오류가 반복되므로, lock 쪽 LOCK_HELD_IN_PROCESS 처럼 '플러그인 결함이니 이슈로 보고한다' 계열 조치가 맞다. (issue-start operations 하위 명령 자체는 issue-start.mjs 19·102행에 존재함을 확인했다.)"
+    },
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 55,
+      "end_line": 55,
+      "category": "documentation",
+      "severity": "low",
+      "content": "주석이 세 오류의 메시지를 '코드: 경로와 사유 — 조치' 한 줄로 설명하지만, LOCK_UNSAFE_PATH 는 '코드: scope (path): 사유 — 조치'(issue-lock.mjs 94행), SETTINGS_UNWRITABLE 은 '코드: 경로 — 쓰지 못했다(…). 조치'(431행), SETTINGS_CORRUPT·SYMLINK_LOOP·SCHEMA_NEWER 는 조치가 ' — ' 없이 detail 문장 안에 있다. 문자열을 ' — ' 로 나눠 조치를 뽑는 호출자가 생기면 틀린 전제가 되므로 '조치로 끝나는 한 줄' 정도로 고치는 편이 정확하다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh-env.test.mjs",
+      "start_line": 294,
+      "end_line": 313,
+      "category": "test",
+      "severity": "low",
+      "content": "node·python 같은 문장 검증이 LOCK_OWNER_UNKNOWN(그리고 SETTINGS_SECRET·SETTINGS_CORRUPT)에만 있고, 이번에 문구를 새로 맞춘 LOCK_TIMEOUT(gh_env.py 420-421행 ↔ issue-lock.mjs 84행) 과 손상 lock 기록(owner=None/corrupt → '기록을 읽을 수 없는 소유자') 경로의 동등성은 테스트가 없다. 수동 대조로는 두 구현의 문구와 _owner_label/ownerLabel 결과가 일치하지만, 수용 기준이 'node·python 동일' 이므로 살아 있는 소유자 lock 으로 LOCK_TIMEOUT 을 내는 공용 케이스를 추가하면 회귀를 막을 수 있다."
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "eb2aca224c1cf89e95d125728d2cd9a9a4186d32",
+  "reviewedSha": "8c3cc0902ea6f4cbe1cf8cf3ba1e8fafacf0f6ed",
+  "coverage": {
+    "total_files": 25,
+    "reviewed_files": 25,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 353,
+      "end_line": 383,
+      "category": "bug",
+      "severity": "medium",
+      "content": "SETTINGS_INVALID 에 새로 붙인 조치('설정 파일에서 그 값을 고치거나 지운 뒤 다시 실행한다')가 error.message 에 들어가면서, 이 오류를 던지지 않고 경고로 바꿔 기본값으로 계속 진행하는 resolveSettingOrInvalid 호출부의 문장이 앞뒤가 안 맞게 됐다. 실측(HOME 격리, createMode·layout 에 'bad'): issue-create mode 는 '! SETTINGS_INVALID: ... — 설정 파일에서 그 값을 고치거나 지운 뒤 다시 실행한다 — issue-first 로 동작한다.' 를 찍고 exit 0 으로 계속 진행한다. getWorktreeLayout(tools/shared/issue-common.mjs:1101)은 '... — 설정 파일에서 그 값을 고치거나 지운 뒤 다시 실행한다 — 배치를 다시 정해야 한다. 이 파일의 값을 고치거나 지운다.' 로 조치가 두 번 붙는다. 멈추지 않은 명령이 '다시 실행한다' 고 안내한다. 경고 경로는 error.detail 을 쓰도록 하거나, 조치를 suggestedAction 으로만 두고 reportSettingsError 에서 붙이는 쪽이 맞다. 기존 테스트(issue-create.test.mjs:54)는 정규식이 느슨해 이 모순을 잡지 못한다."
+    },
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 58,
+      "end_line": 59,
+      "category": "bug",
+      "severity": "medium",
+      "content": "JOURNAL_INVALID_TRANSITION 의 조치 'issue-start operations 로 그 작업의 현재 상태를 확인한 뒤 다시 실행한다' 는 흔한 발생 상황과 맞지 않는다. 이 코드는 이미 끝난 상태(completed·failed·cancelled·compensated)에서 다시 전이하거나 checkpoint 할 때(128·150행) 난다. 그런데 issue-observe.mjs collectOperations(224행 `if (TRANSITIONS[op.status].length === 0) continue;`)는 끝난 기록을 목록에서 뺀다. 그래서 operations 로는 그 작업을 볼 수 없다. JOURNAL_NOT_FOUND 도 기록 파일이 없을 때 나므로 operations 로 '남은 기록' 을 확인해도 그 작업은 나오지 않는다. 확인할 수 있는 수단(예: 기록 파일 경로 직접 확인)으로 바꾸거나, operations 가 보여 주는 범위에 맞춰 문장을 고쳐야 한다. 명령 형태도 SKILL.md 에는 `node <skill>/scripts/issue-start.mjs operations` 로 적혀 있다. 이 문장은 issue-merge 사본에서 던진 오류에도 똑같이 붙는다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 83,
+      "end_line": 99,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "JournalError 는 이제 모든 코드에서 suggestedAction 을 채우는데, LockError 는 LOCK_UNSAFE_PATH 만 suggestedAction 을 설정한다(99행). 새 ACTIONS(LOCK_TIMEOUT·LOCK_OWNER_UNKNOWN·LOCK_NOT_OWNER 등)는 message 에만 들어간다. 그래서 issue-observe.mjs exitWith(964행 `error.suggestedAction ?? null`)처럼 구조화 필드를 읽는 JSON 출력에서는 조치가 null 로 나온다. 한 줄 오류와 doctor·JSON 이 같은 조치를 보여 주려면 LockError 도 suggestedAction 에 ACTIONS 결과를 넣는 편이 일관된다."
+    },
+    {
+      "path": "tools/shared/issue-lock.mjs",
+      "start_line": 88,
+      "end_line": 88,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "LOCK_NOT_OWNER 메시지가 길어지면서 issue-common.mjs detectBase(330-331행)의 경고가 같은 사실을 두 번 말한다: '기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다: LOCK_NOT_OWNER: ... — 놓으려던 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다. ... 반영되지 않았을 때만 다시 실행한다.' 이 호출부는 기록이 끝났다고 이미 판정했고 명령은 계속 진행된다. 그런데도 '다시 실행' 조치가 붙는다. 같은 문제가 issue-start.mjs:579 settleQuietly 경고('! journal 기록 실패 ...: ${error.message}')에도 있다. 여기서는 JOURNAL_* 조치가 '다시 실행한다' 로 붙는데 명령은 멈추지 않는다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh-env.test.mjs",
+      "start_line": 461,
+      "end_line": 475,
+      "category": "test",
+      "severity": "medium",
+      "content": "인수 기준인 'node·python 같은 문장' 을 바뀐 문장 대부분에서 테스트로 확인하지 않는다. LOCK_OWNER_UNKNOWN(305행)·SETTINGS_SECRET·SETTINGS_CORRUPT schemaVersion 만 문장 전체를 비교한다. gh_env.py 의 LOCK_TIMEOUT 문장(gh_env.py:420, _owner_label 사용)과 issue-lock.mjs ACTIONS.LOCK_TIMEOUT 이 같은지는 어느 테스트도 보지 않는다(461-475행은 node 쪽 code·ownerState 만 본다). node 쪽의 새 문장(LOCK_TIMEOUT·LOCK_NOT_OWNER·LOCK_ORDER_VIOLATION·LOCK_HELD_IN_PROCESS, JOURNAL_* 기본 조치, SETTINGS_INVALID 조치, SETTINGS_UNREADABLE 기본 조치)도 저장소 테스트로 확정하지 않는다. 확인은 추적되지 않는 .issue/355/evidence/qa8/tools/catalog.mjs 에만 있다. 회귀를 막으려면 reportSettingsError 출력과 LOCK_TIMEOUT 의 node·python 동등 비교를 테스트에 넣어야 한다."
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "eb2aca224c1cf89e95d125728d2cd9a9a4186d32",
+  "reviewedSha": "de304481570bc6322e8a8aced44f71816b144479",
+  "coverage": {
+    "total_files": 31,
+    "reviewed_files": 31,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 353,
+      "end_line": 383,
+      "category": "bug",
+      "severity": "medium",
+      "content": "SETTINGS_INVALID 에 FIX_SETTING('설정 파일에서 그 값을 고치거나 지운 뒤 다시 실행한다')을 suggestedAction 으로 붙여 error.message 에 '다시 실행한다' 가 들어갔다. resolveSettingOrInvalid 만 새 SettingsError 로 조치를 떼어 냈고, resolveSetting 을 직접 부르고 경고한 뒤 계속하는 reader 는 그대로 재실행 조치를 출력한다. skills/issue-merge/scripts/issue-merge.mjs:1318-1321 autoProceed 는 commit·push 뒤에도 불리며 멈추지 않는데, 실측 출력은 '! SETTINGS_INVALID: /r/.issue/settings.json — merge.autoProceed: boolean 이어야 한다 — 설정 파일에서 그 값을 고치거나 지운 뒤 다시 실행한다 — merge.autoProceed 를 false 로 보고 매번 묻는다.' 이다. tools/shared/issue-docs.mjs:206-209 publishDocumentation(docs.type 오류를 warning 으로 돌리고 커밋을 계속함)도 같다. '경고 뒤 계속하는 reader 는 재실행을 안내하지 않는다' 는 수용 기준에 어긋난다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 329,
+      "end_line": 333,
+      "category": "bug",
+      "severity": "low",
+      "content": "detectBase 는 LOCK_NOT_OWNER 일 때 '기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다: ${error.message}' 를 출력한다. issue-lock.mjs:88 가 LOCK_NOT_OWNER 메시지에 같은 사유와 '결과를 확인하고, 반영되지 않았을 때만 다시 실행한다' 를 붙여서, 실측 출력은 '…지워지거나 바뀌었다: LOCK_NOT_OWNER: shared-settings (…) — 놓으려던 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다. …반영되지 않았을 때만 다시 실행한다.' 처럼 같은 사유를 두 번 말하고, 이미 '기록했지만' 이라고 단정한 뒤 반영 여부 확인과 재실행을 안내한다. detectBase 는 판별한 브랜치를 돌려주고 계속하는 경로라 재실행 조치가 맞지 않는다. 같은 블록의 else 분기('다음 실행에서 다시 판별한다: ${error.message}')도 LOCK_TIMEOUT 등에서 이제 '다시 실행한다' 가 붙는다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 415,
+      "end_line": 421,
+      "category": "bug",
+      "severity": "low",
+      "content": "python 은 LOCK_OWNER_UNKNOWN 을 brief 일 때만 내고, brief 가 아닌 대기에서 소유자 상태가 unknown 인 채 기한을 넘기면 LOCK_TIMEOUT('다른 프로세스(…)가 이 lock 을 쥐고 있어 기다리다 멈췄다. 그 작업이 끝난 뒤 다시 실행한다.')을 낸다. node(tools/shared/issue-lock.mjs:421-422)는 state === 'unknown' 이면 brief 와 무관하게 LOCK_OWNER_UNKNOWN 과 lock 파일 삭제 조치를 낸다. 같은 상태에서 코드와 조치가 다르다. 현재 실제 호출(gh_env.py:325)은 brief=True 뿐이라 잠재 결함이지만, settings_lock() 의 기본값이 brief=False 이고 이번 변경이 node·python 문장 일치를 내세우므로 맞춰 두거나 brief=False 경로를 없애는 편이 맞다."
+    },
+    {
+      "path": "tools/shared/issue-settings.test.mjs",
+      "start_line": 860,
+      "end_line": 891,
+      "category": "test",
+      "severity": "low",
+      "content": "새 M05 테스트는 JournalError·LockError 를 생성자로 직접 만들어 기본 조치 맵만 확인하고, 이름('모두 조치로 끝나고')과 달리 SETTINGS_UNWRITABLE·SETTINGS_SYMLINK_LOOP·SETTINGS_SCHEMA_NEWER·SETTINGS_POLICY_OVERRIDE·SETTINGS_UNREADABLE·LOCK_UNSAFE_PATH·JOURNAL_UNSAFE_PATH·JOURNAL_PERMISSION_DENIED 와 transition() 의 '알 수 없는 상태' 경로(issue-journal.mjs:123, 별도 action)는 다루지 않는다. 재실행 조치가 없어야 하는 쪽도 resolveSettingOrInvalid 만 보고 resolveSetting 을 직접 잡아 경고하는 reader(issue-merge.mjs autoProceed, issue-docs.mjs publishDocumentation)는 보지 않아 첫 번째 지적이 테스트에 걸리지 않았다. reportSettingsError 를 거친 실제 stderr 한 줄을 확인하는 방식이 관찰 가능한 동작에 더 가깝다."
+    }
+  ]
+}

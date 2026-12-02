@@ -1,0 +1,101 @@
+✖ gh_env.py 와 gh-env.mjs 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 같은 한 줄로 경로와 조치를 알리고 파일들을 보존한다 (51.974288ms)
+✖ LOCK_TIMEOUT 은 node·python 이 같은 한 줄로 쥔 프로세스와 조치를 알린다 (729.343843ms)
+✖ #355 손상 JSON·객체 아님·잘못된 schemaVersion 설정에서 읽기 명령은 node·python 모두 SETTINGS_CORRUPT 한 줄과 exit 1 로 멈추고 파일을 바꾸지 않는다 (2125.252523ms)
+✖ #355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나고, 경고 뒤 계속하는 reader 의 오류에는 재실행 조치가 없다 (4.544685ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2949.548196
+
+✖ failing tests:
+
+test at skills/gh-setup/scripts/gh-env.test.mjs:294:1
+✖ gh_env.py 와 gh-env.mjs 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 같은 한 줄로 경로와 조치를 알리고 파일들을 보존한다 (51.974288ms)
+  AssertionError [ERR_ASSERTION]: /tmp/m05-old.DwuBTX/repo/skills/gh-setup/scripts/gh_env.py
+  + actual - expected
+  
+  + '✗ LOCK_OWNER_UNKNOWN: /tmp/m05-old.DwuBTX/gh-env-ZoieqK/home/.issue/locks/global-user-settings.lock — 소유자(pid 1)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 /tmp/m05-old.DwuBTX/gh-env-ZoieqK/home/.issue/locks/global-user-settings.lock 를 지우고 다시 실행한다.'
+  - '✗ LOCK_OWNER_UNKNOWN: global-user-settings (/tmp/m05-old.DwuBTX/gh-env-ZoieqK/home/.issue/locks/global-user-settings.lock) — 소유자(pid 1 @ another-machine.invalid)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 /tmp/m05-old.DwuBTX/gh-env-ZoieqK/home/.issue/locks/global-user-settings.lock 를 지우고 다시 실행한다.'
+  
+      at TestContext.<anonymous> (file:///tmp/m05-old.DwuBTX/repo/skills/gh-setup/scripts/gh-env.test.mjs:309:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '✗ LOCK_OWNER_UNKNOWN: /tmp/m05-old.DwuBTX/gh-env-ZoieqK/home/.issue/locks/global-user-settings.lock — 소유자(pid 1)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 /tmp/m05-old.DwuBTX/gh-env-ZoieqK/home/.issue/locks/global-user-settings.lock 를 지우고 다시 실행한다.',
+    expected: '✗ LOCK_OWNER_UNKNOWN: global-user-settings (/tmp/m05-old.DwuBTX/gh-env-ZoieqK/home/.issue/locks/global-user-settings.lock) — 소유자(pid 1 @ another-machine.invalid)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 /tmp/m05-old.DwuBTX/gh-env-ZoieqK/home/.issue/locks/global-user-settings.lock 를 지우고 다시 실행한다.',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/gh-setup/scripts/gh-env.test.mjs:477:1
+✖ LOCK_TIMEOUT 은 node·python 이 같은 한 줄로 쥔 프로세스와 조치를 알린다 (729.343843ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      1,
+  +   '✗ LOCK_TIMEOUT: global-user-settings (/tmp/m05-old.DwuBTX/gh-env-1boDV0/home/.issue/locks/global-user-settings.lock)\n'
+  -   '✗ LOCK_TIMEOUT: global-user-settings (/tmp/m05-old.DwuBTX/gh-env-1boDV0/home/.issue/locks/global-user-settings.lock) — 다른 프로세스(pid 1604282 @ spark-dbf4)가 이 lock 을 쥐고 있어 기다리다 멈췄다. 그 작업이 끝난 뒤 다시 실행한다.\n'
+    ]
+  
+      at TestContext.<anonymous> (file:///tmp/m05-old.DwuBTX/repo/skills/gh-setup/scripts/gh-env.test.mjs:496:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at node:internal/test_runner/test:1305:31
+      at node:internal/process/task_queues:151:7
+      at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+      at AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 1, '✗ LOCK_TIMEOUT: global-user-settings (/tmp/m05-old.DwuBTX/gh-env-1boDV0/home/.issue/locks/global-user-settings.lock)\n' ],
+    expected: [ 1, '✗ LOCK_TIMEOUT: global-user-settings (/tmp/m05-old.DwuBTX/gh-env-1boDV0/home/.issue/locks/global-user-settings.lock) — 다른 프로세스(pid 1604282 @ spark-dbf4)가 이 lock 을 쥐고 있어 기다리다 멈췄다. 그 작업이 끝난 뒤 다시 실행한다.\n' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at skills/gh-setup/scripts/gh-env.test.mjs:731:1
+✖ #355 손상 JSON·객체 아님·잘못된 schemaVersion 설정에서 읽기 명령은 node·python 모두 SETTINGS_CORRUPT 한 줄과 exit 1 로 멈추고 파일을 바꾸지 않는다 (2125.252523ms)
+  AssertionError [ERR_ASSERTION]: user schemaVersion -1 / plan node
+  + actual - expected
+  
+    [
+      1,
+      '',
+  +   '✗ SETTINGS_CORRUPT: /tmp/m05-old.DwuBTX/gh-env-XRDMUL/home/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다\n'
+  -   '✗ SETTINGS_CORRUPT: /tmp/m05-old.DwuBTX/gh-env-XRDMUL/home/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.\n'
+    ]
+  
+      at TestContext.<anonymous> (file:///tmp/m05-old.DwuBTX/repo/skills/gh-setup/scripts/gh-env.test.mjs:759:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1, '', '✗ SETTINGS_CORRUPT: /tmp/m05-old.DwuBTX/gh-env-XRDMUL/home/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다\n' ],
+    expected: [ 1, '', '✗ SETTINGS_CORRUPT: /tmp/m05-old.DwuBTX/gh-env-XRDMUL/home/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.\n' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tools/shared/issue-settings.test.mjs:860:1
+✖ #355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나고, 경고 뒤 계속하는 reader 의 오류에는 재실행 조치가 없다 (4.544685ms)
+  AssertionError [ERR_ASSERTION]: SETTINGS_CORRUPT: /tmp/m05-old.DwuBTX/m05-Vp07Kx/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+      at TestContext.<anonymous> (file:///tmp/m05-old.DwuBTX/repo/tools/shared/issue-settings.test.mjs:887:38)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SETTINGS_CORRUPT: /tmp/m05-old.DwuBTX/m05-Vp07Kx/settings.json — schemaVersion 이 0 이상의 정수가 아니다',
+    expected: /(실행한다|보고한다)\.?$/,
+    operator: 'match',
+    diff: 'simple'
+  }
