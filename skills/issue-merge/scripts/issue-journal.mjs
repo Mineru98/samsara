@@ -120,7 +120,7 @@ export function beginOperation({ cwd, ...fields }) {
 export function transition(operation, status, update = {}) {
   const unknown = Object.keys(update).filter((key) => !UPDATE_FIELDS.includes(key));
   if (unknown.length > 0) throw new TypeError(`journal 에 기록하지 않는 필드: ${unknown.join(', ')}`);
-  if (!TRANSITIONS[status]) throw new JournalError('JOURNAL_INVALID_TRANSITION', `알 수 없는 상태 ${status}`);
+  if (!TRANSITIONS[status]) throw new JournalError('JOURNAL_INVALID_TRANSITION', `알 수 없는 상태 ${status}`, '플러그인 결함이니 이 한 줄과 함께 이슈로 보고한다');
 
   const dir = ensureDir(operation.gitCommonDir);
   const current = readFile(path.join(dir, `${operation.operationId}.json`));

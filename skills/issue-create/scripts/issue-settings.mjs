@@ -52,7 +52,7 @@ export function repoSettingsLocation(cwd = process.cwd()) {
   return { file: path.join(main, '.issue', 'settings.json'), checkout: main };
 }
 
-/** 메시지가 `코드: 경로와 사유 — 조치` 한 줄인 오류. 스킬마다 모듈 사본이 따로라 instanceof 대신 이름으로 본다. */
+/** 메시지가 코드·경로·사유와 조치를 담은 한 줄인 오류. 스킬마다 모듈 사본이 따로라 instanceof 대신 이름으로 본다. */
 const KNOWN_ERRORS = ['SettingsError', 'JournalError', 'LockError'];
 
 /**

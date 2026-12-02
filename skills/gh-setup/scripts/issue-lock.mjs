@@ -85,7 +85,7 @@ const ACTIONS = {
   LOCK_OWNER_UNKNOWN: (d) => `소유자(${ownerLabel(d)})를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 ${d.claim ?? d.path} 를 지우고 다시 실행한다.`,
   LOCK_HELD_IN_PROCESS: () => '같은 프로세스가 이미 쥔 lock 을 다시 잡으려 했다. 플러그인 결함이니 이 한 줄과 함께 이슈로 보고한다.',
   LOCK_ORDER_VIOLATION: (d) => `${d.heldScope}${d.heldId ? ` ${d.heldId}` : ''} lock 을 쥔 채 앞 순서의 lock 을 잡으려 했다. 플러그인 결함이니 이 한 줄과 함께 이슈로 보고한다.`,
-  LOCK_NOT_OWNER: () => '놓으려던 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다. 그 lock 을 건드린 작업이 없는지 확인한 뒤 다시 실행한다.',
+  LOCK_NOT_OWNER: () => '놓으려던 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다. lock 을 쥔 동안 한 작업은 이미 반영됐을 수 있으니 결과를 확인하고, 반영되지 않았을 때만 다시 실행한다.',
 };
 
 export class LockError extends Error {
