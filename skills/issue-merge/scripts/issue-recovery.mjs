@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { git } from './issue-common.mjs';
 import { readWorktreeList } from './issue-lock.mjs';
+import { settingsReadError } from './issue-settings.mjs';
 import { listOperations, transition } from './issue-journal.mjs';
 import { redact } from './issue-redact.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
@@ -221,7 +222,11 @@ export function reconcileSettingsUpdate(file, expected) {
     current = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
   } catch (error) {
     if (error.code === 'ENOENT') current = {};
-    else return verdict('unknown-state', 'inspect', `설정 파일을 읽지 못했다(${error.code ?? error.message}): ${file}`);
+    else if (!error.code) return verdict('unknown-state', 'inspect', `설정 파일을 읽지 못했다(${error.message}): ${file}`);
+    else {
+      const unreadable = settingsReadError(file, error);
+      return { ...verdict('unknown-state', 'inspect', unreadable.message), suggestedAction: unreadable.suggestedAction ?? null };
+    }
   }
   if (current === null || typeof current !== 'object' || Array.isArray(current)) {
     return verdict('unknown-state', 'inspect', `설정 파일이 JSON 객체가 아니다: ${file}`);

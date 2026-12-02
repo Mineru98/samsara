@@ -772,9 +772,41 @@ test('#355 설정 파일이 디렉터리·권한 없음이면 SETTINGS_UNREADABL
     reportSettingsError(() => readSettingsFile(${JSON.stringify(s.user)}));
   `);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /^✗ SETTINGS_UNREADABLE: .*settings\.json — 읽지 못했다: 파일이 아니라 디렉터리다\. — 파일을 고치거나 지운 뒤 다시 실행한다$/m);
+  assert.match(r.stderr, /^✗ SETTINGS_UNREADABLE: .*settings\.json — 읽지 못했다: 파일이 아니라 디렉터리다\. — 그 디렉터리를 옮기거나 지운 뒤 다시 실행한다$/m);
   assert.doesNotMatch(r.stderr, /\n\s+at /, '스택을 내지 않는다');
 });
+
+test('#355 설정 폴더에 검색(x) 권한이 없으면 파일이 아니라 그 폴더의 권한 복원을 안내한다', {
+  skip: (process.platform === 'win32' && 'POSIX 권한 필요') || (process.getuid?.() === 0 && 'root 는 권한 오류를 재현할 수 없다'),
+}, (t) => {
+  const s = sandbox(t);
+  put(s.user, { worktree: { layout: 'sibling' } });
+  const dir = path.dirname(s.user);
+  fs.chmodSync(dir, 0o600);
+  try {
+    assertFolderGuidance(s, dir);
+  } finally {
+    fs.chmodSync(dir, 0o700);
+  }
+});
+
+function assertFolderGuidance(s, dir) {
+  const expected = `SETTINGS_UNREADABLE: ${dir} — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: ${s.user} — 폴더 권한을 되돌린 뒤(chmod u+rwx ${dir}) 다시 실행한다`;
+  assert.throws(() => readSettingsFile(s.user), (e) => e instanceof SettingsError && e.message === expected);
+  const r = nodeIn(s.env, `
+    const { reportSettingsError, readSettingsFile } = await import(${JSON.stringify(SETTINGS_URL)});
+    reportSettingsError(() => readSettingsFile(${JSON.stringify(s.user)}));
+  `);
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr, `✗ ${expected}\n`);
+  const recovery = nodeIn(s.env, `
+    const { reconcileSettingsUpdate } = await import(${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, 'issue-recovery.mjs')).href)});
+    const v = reconcileSettingsUpdate(${JSON.stringify(s.user)}, { worktree: { layout: 'sibling' } });
+    console.log(JSON.stringify([v.classification, v.reasons, v.suggestedAction]));
+  `);
+  assert.equal(recovery.status, 0, recovery.stderr);
+  assert.deepEqual(JSON.parse(recovery.stdout), ['unknown-state', [expected], `폴더 권한을 되돌린 뒤(chmod u+rwx ${dir}) 다시 실행한다`]);
+}
 
 test('#355 CLI 진입점은 Journal·lock 경로 오류를 스택 없이 코드와 조치 한 줄로 끝낸다', (t) => {
   const s = sandbox(t);

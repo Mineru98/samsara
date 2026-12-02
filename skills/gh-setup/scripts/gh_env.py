@@ -52,8 +52,8 @@ LOCK_UNSAFE_REASONS = {
 # issue-settings.mjs readFailureReason·WRITE_FAILURES 와 같은 문구.
 READ_FAILURES = {errno.ENOENT: "파일이 없다", errno.EISDIR: "파일이 아니라 디렉터리다", errno.EACCES: "읽기 권한이 없다", errno.EPERM: "읽기 권한이 없다"}
 WRITE_FAILURES = {
-    errno.EACCES: ("쓰기 권한이 없다", "폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다"),
-    errno.EPERM: ("쓰기 권한이 없다", "폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다"),
+    errno.EACCES: ("쓰기 권한이 없다", "폴더 권한을 되돌린 뒤(chmod u+rwx %s) 다시 실행한다"),
+    errno.EPERM: ("쓰기 권한이 없다", "폴더 권한을 되돌린 뒤(chmod u+rwx %s) 다시 실행한다"),
     errno.EROFS: ("읽기 전용 파일 시스템이다", "쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다"),
     errno.ENOTDIR: ("경로 중간이 디렉터리가 아닌 파일이다", "그 파일을 옮기거나 지운 뒤 다시 실행한다"),
     errno.EEXIST: ("경로 중간이 디렉터리가 아닌 파일이다", "그 파일을 옮기거나 지운 뒤 다시 실행한다"),
@@ -165,10 +165,32 @@ def _check_settings_path(path):
 
 
 def _settings_unreadable(path, error):
+    """issue-settings.mjs settingsReadError 와 같은 판정. 권한 오류는 상위 폴더의 검색(x) 권한부터 본다."""
     if error.errno == errno.ELOOP:
         _symlink_loop(path)
+    if error.errno in (errno.EACCES, errno.EPERM):
+        folder = _unsearchable_folder(path)
+        if folder:
+            sys.exit("✗ SETTINGS_UNREADABLE: %s — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: %s — 폴더 권한을 되돌린 뒤(chmod u+rwx %s) 다시 실행한다"
+                     % (folder, path, folder))
+        sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 파일 권한을 되돌린 뒤(chmod u+rw %s) 다시 실행한다"
+                 % (path, READ_FAILURES[error.errno], path))
+    if error.errno == errno.EISDIR:
+        sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 그 디렉터리를 옮기거나 지운 뒤 다시 실행한다" % (path, READ_FAILURES[error.errno]))
+    if error.errno == errno.ENOTDIR:
+        sys.exit("✗ SETTINGS_UNREADABLE: %s — 디렉터리가 아닌 파일이라 설정 파일을 읽지 못했다: %s — 그 파일을 옮기거나 지운 뒤 다시 실행한다"
+                 % (_existing_ancestor(Path(path).parent), path))
     sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 파일을 고치거나 지운 뒤 다시 실행한다"
              % (path, READ_FAILURES.get(error.errno, "파일을 열 수 없다")))
+
+
+def _unsearchable_folder(path):
+    """루트부터 내려가며 검색(x) 권한이 없는 첫 폴더. 모두 들어갈 수 있으면 None."""
+    folders = list(reversed(Path(os.path.abspath(path)).parents))
+    for folder in folders:
+        if not os.access(folder, os.X_OK):
+            return folder if os.path.lexists(folder) else None
+    return None
 
 
 def _symlink_loop(path):
@@ -186,7 +208,8 @@ def _settings_unwritable(path, error):
     failure = DANGLING_WRITE if broken == "dangling" else WRITE_FAILURES.get(error.errno)
     if not failure:
         raise error
-    sys.exit("✗ SETTINGS_UNWRITABLE: %s — 쓰지 못했다(%s). %s" % (at, failure[0], failure[1]))
+    action = failure[1] % at if "%s" in failure[1] else failure[1]
+    sys.exit("✗ SETTINGS_UNWRITABLE: %s — 쓰지 못했다(%s). %s" % (at, failure[0], action))
 
 
 def _existing_ancestor(path):
@@ -227,7 +250,10 @@ def migrate_settings():
     """구 경로의 설정을 새 경로로 복사한다. 원본은 지우지 않는다.
     임시 파일을 link 해서, 확인 뒤 다른 프로세스가 만든 새 경로 파일을 덮지 않는다."""
     _check_settings_path(SETTINGS_PATH)
-    if SETTINGS_PATH.exists() or not LEGACY_SETTINGS_PATH.exists():
+    if SETTINGS_PATH.exists():
+        return False
+    _check_settings_path(LEGACY_SETTINGS_PATH)
+    if not LEGACY_SETTINGS_PATH.exists():
         return False
     _parse_settings(LEGACY_SETTINGS_PATH)
     tmp = SETTINGS_DIR / (".%s.%d.%s.tmp" % (SETTINGS_PATH.name, os.getpid(), os.urandom(4).hex()))
