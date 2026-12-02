@@ -701,3 +701,48 @@ test('#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정�
     }
   }
 });
+
+test('#355 손상 JSON·객체 아님·잘못된 schemaVersion 설정에서 읽기 명령은 node·python 모두 SETTINGS_CORRUPT 한 줄과 exit 1 로 멈추고 파일을 바꾸지 않는다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  const NOT_JSON = 'JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.';
+  const NOT_OBJECT = 'JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.';
+  const BAD_VERSION = 'schemaVersion 이 0 이상의 정수가 아니다';
+  const cases = [
+    ['JSON 아님', '{bad', NOT_JSON],
+    ['잘린 JSON', '{"schemaVersion":1,"termin', NOT_JSON],
+    ['빈 파일', '', NOT_JSON],
+    ['NaN', '{"schemaVersion":NaN}', NOT_JSON],
+    ['배열', '[]', NOT_OBJECT],
+    ['문자열', '"x"', NOT_OBJECT],
+    ['schemaVersion -1', '{"schemaVersion":-1}', BAD_VERSION],
+    ['schemaVersion "1"', '{"schemaVersion":"1"}', BAD_VERSION],
+    ['schemaVersion true', '{"schemaVersion":true}', BAD_VERSION],
+  ];
+  for (const where of ['user', 'legacy']) {
+    for (const [name, body, detail] of cases) {
+      if (where === 'legacy' && detail === BAD_VERSION) continue;
+      for (const args of [['plan'], ['config', 'get'], ['config', 'get', 'terminals'], ['install', '--dry-run']]) {
+        const s = sandbox(t);
+        const file = where === 'user' ? s.file : path.join(s.home, '.issue-plugin', 'settings.json');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, body);
+        const label = `${where} ${name} / ${args.join(' ')}`;
+        const node = spawnSync(process.execPath, [path.join(DIR, 'gh-env.mjs'), ...args], { env: s.env, encoding: 'utf8' });
+        const py = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), ...args], { env: s.env, encoding: 'utf8' });
+        assert.deepEqual([node.status, node.stdout, node.stderr], [1, '', `✗ SETTINGS_CORRUPT: ${file} — ${detail}\n`], `${label} node`);
+        assert.deepEqual([py.status, py.stdout, py.stderr], [node.status, node.stdout, node.stderr], `${label} python`);
+        assert.equal(fs.readFileSync(file, 'utf8'), body, label);
+        assert.deepEqual(fs.readdirSync(path.join(s.home, '.issue')).filter((entry) => entry !== 'locks'), where === 'user' ? ['settings.json'] : [], label);
+      }
+    }
+  }
+});
+
+test('#355 schemaVersion 이 이 플러그인보다 새 설정은 node·python 모두 읽기 명령에서 exit 0 으로 읽는다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env.mjs')]], ['python', [PYTHON, path.join(DIR, 'gh_env.py')]]]) {
+    const s = sandbox(t);
+    fs.writeFileSync(s.file, JSON.stringify({ schemaVersion: 99, terminals: ['bash'] }));
+    const r = spawnSync(cmd[0], [...cmd.slice(1), 'config', 'get', 'terminals'], { env: s.env, encoding: 'utf8' });
+    assert.equal(r.status, 0, `${runtime}: ${r.stderr}`);
+    assert.match(r.stdout, /bash/, runtime);
+  }
+});
