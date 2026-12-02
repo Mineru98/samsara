@@ -16,6 +16,7 @@ import {
   validatePhaseEnvelope,
 } from './issue-phase-contract.mjs';
 import { readFailureReason } from './issue-common.mjs';
+import { redact } from './issue-redact.mjs';
 import { findAttribution } from './issue-media.mjs';
 
 export const ISSUE_START_PHASE_CONTRACT_ID = 'issue-start-phase-api-v1';
@@ -478,7 +479,8 @@ const executeTransition = (request, scriptPath) => {
 export function runIssueStartPhase(argv, scriptPath) {
   try {
     if (argv.length !== 2 || argv[0] !== '--request') {
-      reject('PHASE_USAGE', 'phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다');
+      const given = argv.length ? ` (받은 인자: ${redact(argv.join(' '))})` : '';
+      reject('PHASE_USAGE', `phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다${given}`);
     }
     const requestPath = argv[1];
     if (!path.isAbsolute(requestPath)) reject('REQUEST_PATH_ABSOLUTE', `--request 는 절대 경로여야 한다: ${requestPath}`);
@@ -489,7 +491,8 @@ export function runIssueStartPhase(argv, scriptPath) {
   } catch (error) {
     const code = typeof error?.code === 'string' ? error.code : 'INTERNAL_ERROR';
     const message = error instanceof Error ? error.message : '알 수 없는 phase 오류';
-    process.stderr.write(`✗ ${code}: ${message}\n`);
+    const usage = code === 'PHASE_USAGE' ? '\n사용법: node issue-start.mjs phase --request <JSON 파일의 절대 경로>\n' : '';
+    process.stderr.write(`✗ ${code}: ${message}\n${usage}`);
     return error instanceof RequestError || code !== 'INTERNAL_ERROR' ? 2 : 1;
   }
 }

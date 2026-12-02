@@ -66,11 +66,11 @@ import {
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { gateAction } from './issue-ontology.mjs';
-import { affectedPaths, runCommitCheckCli, scanMirror } from './commit-check.mjs';
+import { affectedPaths, runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
 import {
   approveCache, approveHook, beforeEvidenceGate, environmentSettings, hookLabel, readApprovals, readEnvironment, readProjectHooks,
-  revokeCache, revokeHook, setupEnvironment, teardownEnvironment,
+  MAX_HOOK_TIMEOUT_MS, revokeCache, revokeHook, setupEnvironment, teardownEnvironment,
 } from './worktree-environment.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, withLocks } from './issue-lock.mjs';
@@ -911,11 +911,15 @@ async function cmdEnvironment(number, root, opts) {
   ].filter(([, value]) => value !== undefined).map(([flag]) => flag);
   if (actions.length > 1) usage(2, `environment 옵션이 충돌한다: ${actions.join(', ')} — 한 번에 하나만 쓴다.`);
   if (opts.timeout !== undefined && opts.approveHook === undefined) usage(2, 'environment 옵션이 충돌한다: --timeout 은 --approve-hook 과 함께만 쓴다.');
+  const maxTimeout = MAX_HOOK_TIMEOUT_MS / 1000;
+  if (opts.timeout && !opts.timeout.startsWith('-') && !(/^\d{1,6}$/.test(opts.timeout) && Number(opts.timeout) > 0 && Number(opts.timeout) <= maxTimeout)) {
+    usage(2, `--timeout 은 1~${maxTimeout} 사이 정수(초)다: ${opts.timeout}`);
+  }
   for (const [flag, value] of [
     ['--approve-hook', opts.approveHook], ['--approve-cache', opts.approveCache], ['--revoke-hook', opts.revokeHook],
     ['--revoke-cache', opts.revokeCache], ['--timeout', opts.timeout],
   ]) {
-    if (value !== undefined && (value === '' || value.startsWith('-'))) usage(2, `environment 옵션 ${flag} 에 값이 없다.`);
+    if (value !== undefined && (value === '' || value.startsWith('-'))) usage(2, `${flag} 에 값이 필요하다`);
   }
   // hook 은 이슈 브랜치의 wt.toml 을 그 워크트리에서 실행·승인한다. 주 체크아웃에서는 다른 브랜치의 명령을 승인하게 된다.
   if ((opts.approveHook || actions.length === 0) && !isLinkedWorktree(root)) {
@@ -1251,6 +1255,13 @@ const MODE_OPTIONS = {
   status: ['repo'],
 };
 
+/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
+function optionValue(argv, index, option) {
+  const value = argv[index];
+  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
+  return value;
+}
+
 function main() {
   const argv = process.argv.slice(2);
   if (argv[0] === 'phase') {
@@ -1297,37 +1308,37 @@ function main() {
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--no-status') opts.noStatus = true;
     else if (arg === '--push') opts.push = true;
-    else if (arg === '--slug') opts.slug = argv[++i];
-    else if (arg === '--prefix') opts.prefix = argv[++i];
-    else if (arg === '--branch') opts.branch = argv[++i];
-    else if (arg === '--base') opts.base = argv[++i];
-    else if (arg === '--path') opts.path = argv[++i];
-    else if (arg === '--layout') opts.layout = argv[++i];
-    else if (arg === '--set') opts.set = argv[++i];
-    else if (arg === '--default') opts.setDefault = argv[++i];
+    else if (arg === '--slug') opts.slug = optionValue(argv, ++i, arg);
+    else if (arg === '--prefix') opts.prefix = optionValue(argv, ++i, arg);
+    else if (arg === '--branch') opts.branch = optionValue(argv, ++i, arg);
+    else if (arg === '--base') opts.base = optionValue(argv, ++i, arg);
+    else if (arg === '--path') opts.path = optionValue(argv, ++i, arg);
+    else if (arg === '--layout') opts.layout = optionValue(argv, ++i, arg);
+    else if (arg === '--set') opts.set = optionValue(argv, ++i, arg);
+    else if (arg === '--default') opts.setDefault = optionValue(argv, ++i, arg);
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
     else if (arg === '--allow-pending-predecessors') opts.allowPendingPredecessors = true;
     else if (arg === '--recover') opts.recover = true;
     else if (arg === '--dismiss') {
-      const id = argv[++i];
-      if (!id || id.startsWith('-')) fail('--dismiss 에 operationId 가 필요하다');
+      const id = optionValue(argv, ++i, arg);
+      if (id.startsWith('-')) usage(2, `--dismiss 는 operationId 를 받는다: ${id}`);
       opts.dismiss = [...(opts.dismiss ?? []), id];
     }
-    else if (arg === '--repo') opts.repo = argv[++i];
+    else if (arg === '--repo') opts.repo = optionValue(argv, ++i, arg);
     else if (arg === '--issue') {
-      rawNumber = argv[++i];
+      rawNumber = optionValue(argv, ++i, arg);
       number = parseIssueNumber(rawNumber);
     }
-    else if (arg === '--mirrorRef') opts.mirrorRef = argv[++i];
-    else if (arg === '--message') opts.message = argv[++i] ?? '';
-    else if (arg === '--scanner') opts.scanner = argv[++i];
+    else if (arg === '--mirrorRef') opts.mirrorRef = optionValue(argv, ++i, arg);
+    else if (arg === '--message') opts.message = optionValue(argv, ++i, arg);
+    else if (arg === '--scanner') opts.scanner = optionValue(argv, ++i, arg);
     else if (arg === '--check') opts.check = true;
     else if (arg === '--teardown') opts.teardown = true;
-    else if (arg === '--approve-hook') opts.approveHook = argv[++i] ?? '';
-    else if (arg === '--approve-cache') opts.approveCache = argv[++i] ?? '';
-    else if (arg === '--revoke-hook') opts.revokeHook = argv[++i] ?? '';
-    else if (arg === '--revoke-cache') opts.revokeCache = argv[++i] ?? '';
-    else if (arg === '--timeout') opts.timeout = argv[++i] ?? '';
+    else if (arg === '--approve-hook') opts.approveHook = optionValue(argv, ++i, arg);
+    else if (arg === '--approve-cache') opts.approveCache = optionValue(argv, ++i, arg);
+    else if (arg === '--revoke-hook') opts.revokeHook = optionValue(argv, ++i, arg);
+    else if (arg === '--revoke-cache') opts.revokeCache = optionValue(argv, ++i, arg);
+    else if (arg === '--timeout') opts.timeout = optionValue(argv, ++i, arg);
     else if (arg.startsWith('--')) continue;
     else if (arg.startsWith('-')) usage(2, `알 수 없는 옵션: ${arg}`);
     else {
@@ -1338,8 +1349,9 @@ function main() {
   const unknownOption = unknownOptionReason(mode, given, MODE_OPTIONS[mode]);
   if (unknownOption) usage(2, unknownOption);
 
+  if (opts.scanner !== undefined && !SCANNERS.includes(opts.scanner)) usage(2, `알 수 없는 scanner: ${opts.scanner} (가능: ${SCANNERS.join(', ')})`);
   if (opts.layout && !WORKTREE_LAYOUTS.includes(opts.layout)) {
-    fail(`알 수 없는 배치: ${opts.layout} (가능: ${WORKTREE_LAYOUTS.join(', ')})`);
+    usage(2, `알 수 없는 배치: ${opts.layout} (가능: ${WORKTREE_LAYOUTS.join(', ')})`);
   }
   if (NEEDS_NUMBER.has(mode) && !number) {
     usage(2, rawNumber === undefined ? '이슈 번호가 필요하다 (예: 59, #59, 이슈 URL)' : `이슈 번호가 아니다: ${rawNumber} (예: 59, #59, 이슈 URL)`);

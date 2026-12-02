@@ -89,7 +89,7 @@ function usage(exitCode = 2, reason = '') {
   node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
   node issue-create.mjs labels [--repo <owner/name>]
   node issue-create.mjs create --title <제목> --body-file <파일> [options]
-  node issue-create.mjs unlabeled [--state open|all] [--limit <n>] [--repo <o/n>]
+  node issue-create.mjs unlabeled [--state open|closed|all] [--limit <n>] [--repo <o/n>]
   node issue-create.mjs label <issue-number> --label <name> [--label <name>...]
   node issue-create.mjs ensure-label <name> [--color <hex>] [--desc <설명>]
   node issue-create.mjs status <issue-number> <${STATUS_ORDER.map((s) => s.slice(7)).join('|')}>
@@ -649,6 +649,15 @@ function cmdCreate(root, opts, tracker) {
 
 /* ------------------------------------------------------------------- main */
 
+const ISSUE_STATES = ['open', 'closed', 'all'];
+
+/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
+function optionValue(argv, index, option) {
+  const value = argv[index];
+  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
+  return value;
+}
+
 function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('-h') || argv.includes('--help')) usage(0);
@@ -667,30 +676,32 @@ function main() {
     else if (arg === '--no-label') opts.noLabel = true;
     else if (arg === '--no-status') opts.noStatus = true;
     else if (arg === '--no-version') opts.noVersion = true;
-    else if (arg === '--bump') opts.bump = argv[++i] ?? '';
-    else if (arg === '--title') opts.title = argv[++i];
-    else if (arg === '--body-file') opts.bodyFile = argv[++i];
-    else if (arg === '--request-file') opts.requestFile = argv[++i];
-    else if (arg === '--duplicate-review-file') opts.duplicateReviewFile = argv[++i];
-    else if (arg === '--duplicate-decision-id') opts.duplicateDecisionId = argv[++i];
+    else if (arg === '--bump') opts.bump = optionValue(argv, ++i, arg);
+    else if (arg === '--title') opts.title = optionValue(argv, ++i, arg);
+    else if (arg === '--body-file') opts.bodyFile = optionValue(argv, ++i, arg);
+    else if (arg === '--request-file') opts.requestFile = optionValue(argv, ++i, arg);
+    else if (arg === '--duplicate-review-file') opts.duplicateReviewFile = optionValue(argv, ++i, arg);
+    else if (arg === '--duplicate-decision-id') opts.duplicateDecisionId = optionValue(argv, ++i, arg);
     else if (arg === '--skip-duplicate-review') opts.skipDuplicateReview = true;
-    else if (arg === '--label') opts.labels.push(argv[++i]);
-    else if (arg === '--remove-label') opts.removeLabels.push(argv[++i]);
-    else if (arg === '--assignee') opts.assignee = argv[++i];
-    else if (arg === '--limit') opts.limit = argv[++i];
-    else if (arg === '--state') opts.state = argv[++i];
-    else if (arg === '--color') opts.color = argv[++i];
-    else if (arg === '--desc') opts.desc = argv[++i];
-    else if (arg === '--repo') opts.repo = argv[++i];
+    else if (arg === '--label') opts.labels.push(optionValue(argv, ++i, arg));
+    else if (arg === '--remove-label') opts.removeLabels.push(optionValue(argv, ++i, arg));
+    else if (arg === '--assignee') opts.assignee = optionValue(argv, ++i, arg);
+    else if (arg === '--limit') opts.limit = optionValue(argv, ++i, arg);
+    else if (arg === '--state') opts.state = optionValue(argv, ++i, arg);
+    else if (arg === '--color') opts.color = optionValue(argv, ++i, arg);
+    else if (arg === '--desc') opts.desc = optionValue(argv, ++i, arg);
+    else if (arg === '--repo') opts.repo = optionValue(argv, ++i, arg);
     else if (arg.startsWith('-')) usage(2, `알 수 없는 옵션: ${arg}`);
     else positionals.push(arg);
   }
 
   const positional = positionals[0] ?? null;
-  if (opts.bump !== undefined && !BUMP_LEVELS.includes(opts.bump)) {
-    console.error(`✗ --bump 은 ${BUMP_LEVELS.join(' | ')} 중 하나여야 한다: ${redact(opts.bump)}`);
-    process.exit(2);
+  if (opts.bump !== undefined && !BUMP_LEVELS.includes(opts.bump)) usage(2, `--bump 은 ${BUMP_LEVELS.join(' | ')} 중 하나여야 한다: ${opts.bump}`);
+  if (opts.limit !== undefined && !(/^\d+$/.test(opts.limit) && Number(opts.limit) > 0 && Number.isSafeInteger(Number(opts.limit)))) {
+    usage(2, `--limit 는 1 이상의 정수다: ${opts.limit}`);
   }
+  if (opts.state !== undefined && !ISSUE_STATES.includes(opts.state)) usage(2, `--state 는 ${ISSUE_STATES.join('|')} 중 하나다: ${opts.state}`);
+  if (opts.color !== undefined && !/^#?[0-9a-fA-F]{6}$/.test(opts.color)) usage(2, `--color 는 6자리 16진 색이다(예: d73a4a): ${opts.color}`);
 
   if (mode === 'mode') {
     cmdMode();

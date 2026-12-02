@@ -48,14 +48,20 @@ function parseArgs(argv) {
   const command = args[0] && !args[0].startsWith('-') ? args.shift() : 'scan';
   let flavor = null;
   let cwd = process.cwd();
+  const value = (option) => {
+    const next = args.shift();
+    if (next === undefined || next.startsWith('--')) usageError(`${option} 에 값이 필요하다`);
+    return next;
+  };
   while (args.length) {
     const arg = args.shift();
-    if (arg === '--flavor') flavor = args.shift();
-    else if (arg === '--cwd') cwd = path.resolve(args.shift() || '');
+    if (arg === '--flavor') flavor = value(arg);
+    else if (arg === '--cwd') cwd = path.resolve(value(arg));
     else usageError(`알 수 없는 인자: ${arg}`);
   }
   if (command !== 'scan') usageError(`알 수 없는 명령: ${command}`);
-  if (!['claude', 'codex', 'both'].includes(flavor)) usageError('--flavor claude|codex|both 중 하나가 필요하다');
+  if (flavor === null) usageError('--flavor claude|codex|both 중 하나가 필요하다');
+  if (!['claude', 'codex', 'both'].includes(flavor)) usageError(`--flavor 는 claude|codex|both 중 하나다: ${flavor}`);
   return { cwd, flavor };
 }
 

@@ -886,14 +886,17 @@ test('#211 environment 는 서로 배타인 옵션을 함께 받으면 충돌하
     [['--approve-hook', 'pre-start', '--check'], /--approve-hook, --check/],
     [['--timeout', '30'], /--timeout 은 --approve-hook 과 함께만/],
     [['--check', '--timeout', '30'], /--timeout 은 --approve-hook 과 함께만/],
-    [['--approve-hook'], /--approve-hook 에 값이 없다/],
-    [['--approve-cache', ''], /--approve-cache 에 값이 없다/],
-    [['--approve-hook', '--check'], /--approve-hook, --check|--approve-hook 에 값이 없다/],
-    [['--approve-hook', 'pre-start', '--timeout'], /--timeout 에 값이 없다/],
+    [['--approve-hook'], /--approve-hook 에 값이 필요하다/],
+    [['--approve-cache', ''], /--approve-cache 에 값이 필요하다/],
+    [['--approve-hook', '--check'], /--approve-hook 에 값이 필요하다/],
+    [['--approve-hook', 'pre-start', '--timeout'], /--timeout 에 값이 필요하다/],
+    [['--revoke-hook', '--approve-hook', 'pre-start'], /--revoke-hook 에 값이 필요하다/],
+    [['--approve-cache', '-x'], /--approve-cache 에 값이 필요하다/],
+    [['--approve-hook', 'pre-start', '--timeout', '86401'], /--timeout 은 1~86400 사이 정수\(초\)다: 86401/],
   ]) {
     const c = runIn(f, wt, 'environment', '7', ...args);
     assert.equal(c.code, 2, `${args.join(' ')}: ${c.out}${c.err}`);
-    assert.match(c.err, /^✗ environment 옵션(이 충돌한다| --[a-z-]+ 에 값이 없다).*\n\n사용법:/);
+    assert.match(c.err, /^✗ (environment 옵션이 충돌한다|--[a-z-]+ 에 값이 필요하다|--timeout 은 ).*\n\n사용법:/);
     assert.match(c.err, flags);
     assert.doesNotMatch(c.out, /BEFORE_GATE|ENVIRONMENT=|APPROVED_/);
   }

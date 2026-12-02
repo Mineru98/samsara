@@ -39,7 +39,7 @@ function sandbox(t) {
     chmodSync(bin, 0o755);
   }
   const env = { ...process.env, HOME: dir, PATH: `${dir}${path.delimiter}${process.env.PATH}` };
-  const run = (cmd, args) => spawnSync(cmd, args, { cwd: repo, env, encoding: 'utf8', input: '' });
+  const run = (cmd, args, cwd = repo) => spawnSync(cmd, args, { cwd, env, encoding: 'utf8', input: '' });
   return { run, calls: () => readFileSync(log, 'utf8') };
 }
 
@@ -159,6 +159,187 @@ test('잘못된 값·읽지 못한 파일·빠진 값은 받은 값을 담은 �
   assert.equal(launch.status, 2);
   assert.match(launch.stderr, /^AGENT_LAUNCH=error code=INVALID_REQUEST .*\n\n사용법: node issue-start\.mjs agent-launch /);
   assert.doesNotMatch(launch.stderr, /usage:/);
+});
+
+test('값 옵션 뒤에 값이 없으면 다음 옵션을 값으로 삼키지 않고 원인·사용법·exit 2 로 멈추며 브랜치·gh 를 건드리지 않는다', (t) => {
+  const { run, calls } = sandbox(t);
+  const work = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-work-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const gitIn = (...args) => spawnSync('git', ['-C', work, ...args], { encoding: 'utf8' });
+  gitIn('init', '-q', '-b', 'main');
+  gitIn('-c', 'user.name=qa', '-c', 'user.email=qa@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'init');
+  const node = (script, args) => run('node', [path.join(repo, script), ...args], work);
+  const branches = () => gitIn('branch', '--list').stdout;
+  const before = branches();
+  const start = 'skills/issue-start/scripts/issue-start.mjs';
+  const A = '--allow-pending-predecessors';
+  for (const [args, cause] of [
+    [['worktree', '62', '--slug', '--dry-run', A], '--slug 에 값이 필요하다'],
+    [['worktree', '62', '--slug', A, '--dry-run'], '--slug 에 값이 필요하다'],
+    [['worktree', '62', '--dry-run', '--slug'], '--slug 에 값이 필요하다'],
+    [['worktree', '62', '--base', '--dry-run', A], '--base 에 값이 필요하다'],
+    [['worktree', '62', '--path', '--dry-run', A], '--path 에 값이 필요하다'],
+    [['worktree', '62', '--branch', '--dry-run', A], '--branch 에 값이 필요하다'],
+    [['worktree', '62', '--prefix', '--dry-run', A], '--prefix 에 값이 필요하다'],
+    [['worktree', '62', '--slug', 'ok', '--dismiss', '--dry-run', A], '--dismiss 에 값이 필요하다'],
+    [['worktree', '62', '--slug', 'ok', '--dismiss', '-x', '--dry-run', A], '--dismiss 는 operationId 를 받는다: -x'],
+    [['worktree', '62', '--layout', 'bogus', '--dry-run', A], '알 수 없는 배치: bogus (가능: sibling, children)'],
+    [['base', '--set'], '--set 에 값이 필요하다'],
+    [['fetch', '62', '--repo', '--dry-run'], '--repo 에 값이 필요하다'],
+  ]) {
+    const r = node(start, args);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(r.stdout, '', args.join(' '));
+    assert.match(r.stderr, new RegExp(`^✗ ${cause.replace(/[()]/g, '\\$&')}\n\n사용법:`), args.join(' '));
+  }
+  const end = node('skills/issue-end/scripts/issue-end.mjs', ['mirror', '--issue', '62', '--base', '--push']);
+  assert.equal(end.status, 2);
+  assert.match(end.stderr, /^✗ mirror 옵션에 값이 필요하다: --base\n\n사용법:/);
+  const cleanup = node('skills/issue-merge/scripts/issue-merge.mjs', ['cleanup', '--worktree', path.join(work, 'nope'), '--branch', '--dry-run']);
+  assert.equal(cleanup.status, 2);
+  assert.match(cleanup.stderr, /^✗ cleanup 옵션에 값이 필요하다: --branch\n\n사용법:/);
+  assert.equal(branches(), before, '브랜치가 그대로다');
+  assert.equal(gitIn('worktree', 'list').stdout.trim().split('\n').length, 1, '워크트리가 그대로다');
+  assert.equal(calls(), '', 'gh 를 부르지 않는다');
+});
+
+test('번호·실행 계열·대기 시간 값이 틀리면 외부 호출 전에 받은 값을 담은 원인과 exit 2 로 알린다', (t) => {
+  const { run, calls } = sandbox(t);
+  const merge = 'skills/issue-merge/scripts/issue-merge.mjs';
+  for (const [args, cause] of [
+    [['candidates', '--base', 'main', '--live', '0'], '이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)'],
+    [['candidates', '--base', 'main', '--owned', '99999999999999999999'], '이슈 번호가 아니다: 99999999999999999999 (--live·--owned 는 1 이상의 숫자만 받는다)'],
+    [['schedule', '--base', 'main', '--live', '99999999999999999999'], '이슈 번호가 아니다: 99999999999999999999 (--live·--owned 는 1 이상의 숫자만 받는다)'],
+    [['schedule', '--base', 'main', '--owned', '0'], '이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)'],
+    [['schedule', 'release', '--base', 'main', '--owned', '0'], '이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)'],
+    [['schedule', 'hold', '--base', 'main', '--pr', 'abc', '--reason', 'x'], 'PR 번호가 아니다: abc (--pr 는 1 이상의 숫자만 받는다)'],
+    [['schedule', 'release', '--base', 'main', '--pr', '0'], 'PR 번호가 아니다: 0 (--pr 는 1 이상의 숫자만 받는다)'],
+    [['resolver', 'ladder', '--runner', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude)'],
+    [['resolver', 'runner', '--set', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude)'],
+  ]) {
+    const r = run('node', [merge, ...args]);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(r.stdout, '', args.join(' '));
+    assert.ok(r.stderr.startsWith(`✗ ${cause}\n\n사용법:`), `${args.join(' ')}: ${r.stderr.split('\n')[0]}`);
+  }
+  for (const [args, cause] of [
+    [['--wait-ms', 'abc'], '--wait-ms 는 0 이상의 정수(밀리초)다: abc'],
+    [['--wait-ms', '-5'], '--wait-ms 는 0 이상의 정수(밀리초)다: -5'],
+    [['--wait-ms'], '--wait-ms 에 값이 필요하다 (0 이상의 정수, 밀리초)'],
+    [['--observed-at', 'abc'], '--observed-at 는 0 이상의 정수(epoch 밀리초)다: abc'],
+  ]) {
+    const r = run('node', ['skills/issue-start/scripts/issue-start.mjs', 'agent-launch', 'qa-x', ...args, '--', 'true']);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(r.stderr.split('\n')[0], `AGENT_LAUNCH=error code=INVALID_REQUEST ${cause}`, args.join(' '));
+  }
+  assert.equal(calls(), '', 'gh 를 부르지 않는다');
+});
+
+test('issue-version set·bump·issue-review record·phase 의 인자 오류는 받은 값과 사용법 블록을 낸다', (t) => {
+  const { run } = sandbox(t);
+  const version = 'skills/issue-version/scripts/issue-version.mjs';
+  for (const [script, args, cause] of [
+    [version, ['set', '01.2.3'], '버전은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): 01.2.3'],
+    [version, ['set'], '버전이 필요하다 (X.Y.Z 또는 vX.Y.Z)'],
+    [version, ['bump', 'bogus'], '단계는 major | minor | patch 중 하나여야 한다: bogus'],
+    [version, ['bump'], '단계가 필요하다 (가능: major | minor | patch)'],
+    ['skills/issue-review/scripts/issue-review.mjs', ['record'], '--input <findings.json> 이 필요하다'],
+    ['skills/issue-review/scripts/issue-review.mjs', ['skip', '--issue', 'abc', '--reason', '--no-verify 를 쓴 사유'], '--issue 는 1 이상의 이슈 번호여야 한다: abc'],
+    ['skills/issue-start/scripts/issue-start.mjs', ['phase'], 'PHASE_USAGE: phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다'],
+  ]) {
+    const r = run('node', [script, ...args]);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.ok(r.stderr.startsWith(`✗ ${cause}\n\n사용법`), `${args.join(' ')}: ${r.stderr.split('\n')[0]}`);
+  }
+});
+
+test('observe 명령의 잘못된 요청은 gh 를 부르지 않고 원인·사용법 블록·exit 2 로, --json 은 JSON 계약대로 낸다', (t) => {
+  const { run, calls } = sandbox(t);
+  const start = 'skills/issue-start/scripts/issue-start.mjs';
+  for (const [args, cause] of [
+    [['overview', '0'], 'INVALID_REQUEST: 이슈 번호가 아니다: 0 (overview <이슈 번호>...)'],
+    [['overview', '99999999999999999999'], 'INVALID_REQUEST: 이슈 번호가 아니다: 99999999999999999999 (overview <이슈 번호>...)'],
+    [['overview', 'abc'], 'INVALID_REQUEST: 이슈 번호가 아니다: abc (overview <이슈 번호>...)'],
+    [['overview', '5', '--bogus'], 'INVALID_REQUEST: overview 가 받지 않는 옵션이다: --bogus (받는 옵션: --json --offline --mermaid)'],
+    [['agents', '--issue', '0'], 'INVALID_REQUEST: --issue 의 값이 올바르지 않다: 0'],
+    [['agents', '--for', '--issue', '5'], 'INVALID_REQUEST: --for 의 값이 올바르지 않다: --issue'],
+    ...['doctor', 'operations', 'locks', 'worktrees', 'queue'].map((command) => [[command, '--bogus'], `INVALID_REQUEST: ${command} 가 받지 않는 옵션이다: --bogus`]),
+  ]) {
+    const r = run('node', [start, ...args]);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(r.stdout, '', args.join(' '));
+    assert.ok(r.stderr.startsWith(`✗ ${cause}`), `${args.join(' ')}: ${r.stderr.split('\n')[0]}`);
+    assert.match(r.stderr, /\n\n사용법:\n {2}node issue-start\.mjs operations/, args.join(' '));
+  }
+  for (const args of [['overview', '0', '--json'], ['agents', '--for', '--json']]) {
+    const json = run('node', [start, ...args]);
+    assert.equal(json.status, 2, args.join(' '));
+    assert.equal(json.stderr, '', args.join(' '));
+    assert.equal(JSON.parse(json.stdout).error.code, 'INVALID_REQUEST', args.join(' '));
+  }
+  assert.match(JSON.parse(run('node', [start, 'agents', '--for', '--json']).stdout).error.message, /^--for 의 값이 올바르지 않다: --json$/);
+  assert.equal(calls(), '', 'gh 를 부르지 않는다');
+});
+
+test('모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼키지 않고, 허용 밖 값은 받은 값과 함께 사용법·exit 2 로 거부한다', (t) => {
+  const { run, calls } = sandbox(t);
+  const work = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-values-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  spawnSync('git', ['-C', work, 'init', '-q', '-b', 'main']);
+  const create = 'skills/issue-create/scripts/issue-create.mjs';
+  const version = 'skills/issue-version/scripts/issue-version.mjs';
+  const conv = 'skills/github-issue-pr-convention/scripts/convention.mjs';
+  const watchdog = 'skills/issue-watch/scripts/watchdog.sh';
+  const wd = ['--repo', work, '--version', '1.2.3', '--orch', 'o', '--workspace', 'w1'];
+  const body = ['create', '--title', 't', '--body-file', 'b.md'];
+  for (const [script, args, cause] of [
+    [create, ['create', '--title', '--dry-run'], '--title 에 값이 필요하다'],
+    [create, [...body, '--label', '--dry-run'], '--label 에 값이 필요하다'],
+    [create, [...body, '--assignee', '--dry-run'], '--assignee 에 값이 필요하다'],
+    [create, ['label', '5', '--remove-label', '--dry-run'], '--remove-label 에 값이 필요하다'],
+    [create, ['search', 'q', '--limit', '--repo', 'o/n'], '--limit 에 값이 필요하다'],
+    [create, ['ensure-label', 'x', '--color', '--desc', 'd'], '--color 에 값이 필요하다'],
+    [create, ['search', 'q', '--limit', '0'], '--limit 는 1 이상의 정수다: 0'],
+    [create, ['unlabeled', '--state', 'bogus'], '--state 는 open|closed|all 중 하나다: bogus'],
+    [create, ['ensure-label', 'x', '--color', 'zzz'], '--color 는 6자리 16진 색이다(예: d73a4a): zzz'],
+    [create, [...body, '--bump', 'bogus', '--dry-run'], '--bump 은 patch | minor | major 중 하나여야 한다: bogus'],
+    ['skills/issue-start/scripts/issue-start.mjs', ['guard', '--message', '--issue', '1'], '--message 에 값이 필요하다'],
+    ['skills/issue-start/scripts/issue-start.mjs', ['environment', '1', '--approve-hook', 'h', '--timeout', 'abc'], '--timeout 은 1~86400 사이 정수(초)다: abc'],
+    ['skills/issue-start/scripts/issue-start.mjs', ['commit-check', '--scanner', 'bogus'], '알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)'],
+    ['skills/issue-end/scripts/issue-end.mjs', ['commit-check', '--issue', '1', '--scanner', 'bogus'], '알 수 없는 scanner: bogus (가능: auto, builtin, gitleaks)'],
+    [version, ['notes', '--from', '--to', 'HEAD'], '--from 에 값이 필요하다'],
+    [version, ['notes', '--version', '--out', 'n.md'], '--version 에 값이 필요하다'],
+    [version, ['notes', '--out'], '--out 에 값이 필요하다'],
+    [version, ['notes', '--version', 'bogus'], '--version 은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): bogus'],
+    ['skills/issue-review/scripts/issue-review.mjs', ['skip', '--issue', '0', '--reason', 'x'], '--issue 는 1 이상의 이슈 번호여야 한다: 0'],
+    ['skills/issue-merge/scripts/issue-merge.mjs', ['resolver', 'run', '--runner', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude)'],
+    [conv, ['scan', '--flavor', '--cwd', '.'], '--flavor 에 값이 필요하다'],
+    [conv, ['scan', '--cwd', '--flavor', 'claude'], '--cwd 에 값이 필요하다'],
+    [conv, ['scan', '--flavor', 'bogus'], '--flavor 는 claude|codex|both 중 하나다: bogus'],
+    [watchdog, ['--repo', '--version', '1.2.3', '--orch', 'o', '--workspace', 'w1'], '--repo 에 값이 필요하다'],
+    [watchdog, [...wd, '--interval', '--rounds', '1'], '--interval 에 값이 필요하다'],
+    [watchdog, [...wd, '--interval', 'abc'], '--interval 는 0 이상의 정수다: abc'],
+    [watchdog, [...wd, '--issues', 'x1'], '--issues 에 이슈 번호가 아닌 값이 있다: x1'],
+  ]) {
+    const r = run(script.endsWith('.sh') ? 'bash' : 'node', [path.join(repo, script), ...args], work);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.equal(r.stderr.split('\n')[0], `✗ ${cause}`, args.join(' '));
+    assert.match(r.stderr, /^사용법/m, args.join(' '));
+  }
+  assert.equal(calls(), '', 'gh·herdr 를 부르지 않는다');
+
+  const token = FAKE_TOKEN;
+  const masked = run('bash', [path.join(repo, watchdog), ...wd, '--interval', token], work);
+  assert.equal(masked.stderr.split('\n')[0], '✗ --interval 는 0 이상의 정수다: [REDACTED]');
+
+  for (const [args, passed] of [
+    [['unlabeled', '--state', 'closed', '--limit', '3'], 'issue list --state closed --limit 3'],
+    [['search', 'q', '--limit', '5'], '--limit 5'],
+    [['ensure-label', 'x', '--color', '#d73a4a', '--desc', 'd'], '#d73a4a'],
+  ]) {
+    run('node', [path.join(repo, create), ...args], work);
+    assert.ok(calls().includes(passed), `${args.join(' ')} 는 값을 그대로 gh 에 넘긴다: ${calls()}`);
+  }
 });
 
 test('상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr 에 gh 가 낸 원인과 다음 행동을 낸다', (t) => {

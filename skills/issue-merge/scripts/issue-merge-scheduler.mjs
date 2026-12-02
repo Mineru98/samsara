@@ -552,6 +552,9 @@ export function cmdSchedule(root, argv) {
   const args = parseCandidateArgs(sub === 'sync' ? argv : argv.slice(1), sub === 'sync' ? 'schedule' : `schedule ${sub}`, SCHEDULE_OPTIONS[sub]);
   if (!args.base) throw new SchedulerError('USAGE', '--base <branch> 가 필요하다.');
   if ((sub === 'hold' || sub === 'mark') && !args.pr) throw new SchedulerError('USAGE', '--pr <n> 가 필요하다.');
+  if (args.pr !== undefined && !(/^\d+$/.test(args.pr) && Number(args.pr) > 0 && Number.isSafeInteger(Number(args.pr)))) {
+    throw new SchedulerError('USAGE', `PR 번호가 아니다: ${args.pr} (--pr 는 1 이상의 숫자만 받는다)`);
+  }
   let result;
   if (sub === 'hold') result = holdEntry(root, args);
   else if (sub === 'mark') result = markEntry(root, args);

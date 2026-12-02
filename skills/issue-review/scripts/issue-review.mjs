@@ -34,6 +34,10 @@ function fail(message, code = 2) {
   process.exit(code);
 }
 
+function usageError(message) {
+  fail(`${message}\n\n${USAGE}`);
+}
+
 function git(args, { allowFail = false } = {}) {
   try {
     return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -47,9 +51,9 @@ function parseArgs(argv) {
   const opts = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (!['--issue', '--input', '--reason', '--base', '--target'].includes(arg)) fail(`알 수 없는 인자: ${arg}\n\n${USAGE}`);
+    if (!['--issue', '--input', '--reason', '--base', '--target'].includes(arg)) usageError(`알 수 없는 인자: ${arg}`);
     const value = argv[i + 1];
-    if (value === undefined) fail(`${arg} 에 값이 필요하다`);
+    if (value === undefined || (value.startsWith('--') && arg !== '--reason')) usageError(`${arg} 에 값이 필요하다`);
     opts[arg.slice(2)] = value;
     i += 1;
   }
@@ -95,8 +99,13 @@ function hasOcr() {
   }
 }
 
+function requireIssue(issue) {
+  if (issue === undefined) usageError('--issue <번호> 가 필요하다');
+  if (!/^\d+$/.test(issue) || Number(issue) < 1) usageError(`--issue 는 1 이상의 이슈 번호여야 한다: ${issue}`);
+}
+
 function reviewFile(issue) {
-  if (!/^\d+$/.test(String(issue ?? ''))) fail('--issue <번호> 가 필요하다');
+  requireIssue(issue);
   return path.join(git(['rev-parse', '--show-toplevel']), '.issue', String(Number(issue)), 'evidence', 'review.json');
 }
 
@@ -135,8 +144,8 @@ function cmdTarget(opts) {
 }
 
 function cmdRecord(opts) {
-  if (!opts.input) fail('--input <findings.json> 이 필요하다');
-  if (!opts.target) fail('--target <리뷰한 커밋> 이 필요하다. target 의 REVIEW_TARGET 을 넘긴다');
+  if (!opts.input) usageError('--input <findings.json> 이 필요하다');
+  if (!opts.target) usageError('--target <리뷰한 커밋> 이 필요하다. target 의 REVIEW_TARGET 을 넘긴다');
   const current = reviewTarget();
   const reviewed = git(['rev-parse', '--verify', '--quiet', `${opts.target}^{commit}`], { allowFail: true });
   if (!reviewed) fail(`--target 의 커밋을 이 저장소에서 찾지 못했다: ${opts.target}. target 의 REVIEW_TARGET 값을 그대로 넘긴다`);
@@ -181,7 +190,7 @@ function cmdRecord(opts) {
 }
 
 function cmdSkip(opts) {
-  if (!opts.reason?.trim()) fail('--reason <사유> 가 필요하다');
+  if (!opts.reason?.trim()) usageError('--reason <사유> 가 필요하다');
   const review = { status: 'skipped', skipReason: opts.reason.trim().replace(/\s+/g, ' '), ...scope(opts.base), findings: [] };
   printSummary(review, write(opts.issue, review));
 }
@@ -242,5 +251,10 @@ if ([command, ...rest].includes('--help') || [command, ...rest].includes('-h')) 
   console.log(USAGE);
   process.exit(0);
 }
-if (!Object.hasOwn(commands, command ?? '')) fail(`${command ? `알 수 없는 명령: ${command}` : '명령이 필요하다'}\n\n${USAGE}`);
-reportSettingsError(() => commands[command](parseArgs(rest)));
+if (!Object.hasOwn(commands, command ?? '')) usageError(command ? `알 수 없는 명령: ${command}` : '명령이 필요하다');
+reportSettingsError(() => {
+  const opts = parseArgs(rest);
+  // 기준 브랜치 판별·입력 검증보다 먼저 번호를 본다. 그래야 잘못된 번호가 다른 원인에 가려지지 않는다.
+  if (opts.issue !== undefined) requireIssue(opts.issue);
+  commands[command](opts);
+});

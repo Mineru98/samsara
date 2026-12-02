@@ -221,14 +221,16 @@ export function setTerminalTitle(title, { env = process.env, stream = process.st
   }
 }
 
+/** 값 옵션의 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 삼키지 않고 값을 undefined 로 남긴다. 호출부가 값이 빠졌다고 알린다. */
 export function parseArgs(argv, flags = ['push', 'json', 'dry-run', 'force']) {
   const out = { _: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a.startsWith('--') && flags.includes(a.slice(2))) out[a.slice(2)] = true;
     else if (a.startsWith('--')) {
-      out[a.slice(2)] = argv[i + 1];
-      i += 1;
+      const value = argv[i + 1];
+      out[a.slice(2)] = value === undefined || value.startsWith('--') ? undefined : value;
+      if (out[a.slice(2)] !== undefined) i += 1;
     } else out._.push(a);
   }
   if (out['dry-run']) out.dryRun = true;

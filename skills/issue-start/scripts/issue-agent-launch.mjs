@@ -72,11 +72,15 @@ export function runAgentLaunchCli(argv, root) {
   const [name, ...options] = split < 0 ? argv : argv.slice(0, split);
   const command = split < 0 ? [] : argv.slice(split + 1);
   const opts = {};
+  const numeric = { '--observed-at': ['observedAt', 'epoch 밀리초'], '--wait-ms': ['waitMs', '밀리초'] };
   for (let i = 0; i < options.length; i += 1) {
+    const option = options[i];
     const value = options[i + 1];
-    if (options[i] === '--observed-at' && /^\d+$/.test(value ?? '')) opts.observedAt = Number(value);
-    else if (options[i] === '--wait-ms' && /^\d+$/.test(value ?? '')) opts.waitMs = Number(value);
-    else return usageError(`알 수 없는 옵션: ${options[i]}`);
+    if (!numeric[option]) return usageError(`알 수 없는 옵션: ${option}`);
+    const [key, unit] = numeric[option];
+    if (value === undefined) return usageError(`${option} 에 값이 필요하다 (0 이상의 정수, ${unit})`);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) return usageError(`${option} 는 0 이상의 정수(${unit})다: ${value}`);
+    opts[key] = Number(value);
     i += 1;
   }
   if (!name || name.startsWith('-') || command.length === 0) return usageError('agent 이름과 -- 뒤의 명령이 필요하다');
