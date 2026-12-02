@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 341,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "7ac9b3e8f9c66b5c64bbb974826c6b3651b3da76",
+  "reviewedSha": "72aaf1077d190ac1635e758c3778a4521274fb63",
+  "coverage": {
+    "total_files": 1,
+    "reviewed_files": 1,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "scripts/release-check.sh",
+      "start_line": 10,
+      "end_line": 11,
+      "category": "bug",
+      "severity": "medium",
+      "content": "10행에서 저장소 루트로 cd 한 뒤 11행에서 인자로 받은 tap 디렉터리를 사용하므로, 하위 디렉터리에서 상대 경로를 넘기면 호출 위치가 아니라 저장소 루트 기준으로 생성된다. 실험: fake 저장소의 sub/ 에서 `dash ../scripts/release-check.sh taps` 실행 시 sub/taps 가 아니라 <root>/taps 에 TAP 파일이 생성됨. cd 전에 절대 경로로 바꾸거나(예: case $1 in /*) ;; *) out_dir=$PWD/$1) cd 이전에 out_dir 을 확정해야 한다."
+    },
+    {
+      "path": "scripts/release-check.sh",
+      "start_line": 10,
+      "end_line": 14,
+      "category": "bug",
+      "severity": "low",
+      "content": "git 저장소 밖에서 실행하면 `git rev-parse --show-toplevel` 이 실패해도 `cd \"\"` 가 dash/bash 모두 성공(exit 0)으로 처리되어 `|| exit 1` 이 동작하지 않고 현재 디렉터리에서 계속 진행한다(실험으로 확인). 이어서 git ls-files 가 빈 목록을 내 회귀가 0건으로 통과 처리된다. 최종적으로는 하위 검사 스크립트를 못 찾아 fail 로 끝나지만, 루트 경로를 변수로 받아 비어 있으면 종료하고, 회귀 테스트 파일이 0개면 실패로 처리하는 가드가 필요하다."
+    },
+    {
+      "path": "scripts/release-check.sh",
+      "start_line": 14,
+      "end_line": 14,
+      "category": "test",
+      "severity": "low",
+      "content": "`git ls-files '*.test.mjs'` 는 추적(또는 stage)된 파일만 나열하므로 작업 트리에 새로 만들고 아직 git add 하지 않은 테스트 파일은 회귀에서 조용히 빠진다. 릴리즈 시점(커밋된 상태 기준)에는 문제가 작지만, 로컬 검증 용도로 쓸 때 누락을 알 수 없다. `--others --exclude-standard` 를 함께 쓰거나 누락 사실을 출력하는 것을 고려."
+    },
+    {
+      "path": "scripts/release-check.sh",
+      "start_line": 11,
+      "end_line": 11,
+      "category": "bug",
+      "severity": "low",
+      "content": "`trap ... EXIT` 만 걸려 있어 dash 에서 Ctrl-C(SIGINT)로 중단하면 EXIT trap 이 실행되지 않아 mktemp 임시 디렉터리가 남는다(setsid dash 에서 kill -INT 로 재현, 디렉터리 잔존 확인). `trap 'rm -rf \"$out_dir\"' EXIT; trap 'exit 130' INT TERM HUP` 처럼 신호를 exit 로 변환해야 한다."
+    },
+    {
+      "path": "scripts/release-check.sh",
+      "start_line": 17,
+      "end_line": 24,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "TAP 요약의 `# todo` 줄을 집계하지 않아 todo 테스트가 있으면 TOTAL 의 tests 가 pass+fail+skipped 합과 맞지 않는다(실험: tests=5, pass=1 fail=2 skipped=1). 수치 불일치가 누락처럼 보일 수 있으므로 todo 도 집계해 출력하는 것이 좋다."
+    }
+  ]
+}

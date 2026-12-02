@@ -1,0 +1,11 @@
+$ node --test $(git ls-files "scripts/*.test.mjs" "skills/**/*.test.mjs" "tools/**/*.test.mjs" "hooks/**/*.test.mjs")
+(전체 로그에는 가림 테스트의 가짜 토큰 문자열이 있어 요약 줄만 남긴다)
+ℹ tests 1176
+ℹ suites 18
+ℹ pass 1164
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 12
+ℹ todo 0
+ℹ duration_ms 89658.24046
+exit=0

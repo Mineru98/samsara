@@ -1,0 +1,20 @@
+$ node skills/issue-start/scripts/issue-start.mjs phase --help
+exit=0
+stdout: 사용법: node issue-start.mjs phase --request <JSON 파일의 절대 경로>
+stderr: 
+
+$ node skills/issue-start/scripts/issue-start.mjs phase -h
+exit=0
+stdout: 사용법: node issue-start.mjs phase --request <JSON 파일의 절대 경로>
+stderr: 
+
+$ node skills/issue-start/scripts/issue-start.mjs agent-launch --help
+exit=0
+stdout: 사용법: node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
+stderr: 
+
+$ node skills/issue-start/scripts/issue-start.mjs agent-launch -h
+exit=0
+stdout: 사용법: node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
+stderr: 
+
