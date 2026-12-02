@@ -53,8 +53,12 @@ const RETENTION = { maxAgeMs: 30 * 24 * 60 * 60 * 1000, maxTerminal: 200, tempAg
 const open = new Map();
 let exitHookInstalled = false;
 
-/** 폴더 경로·권한 오류의 조치. 한 줄 오류와 doctor 진단이 같은 문구를 쓴다. 기록 파일 하나의 오류는 action 을 따로 넘긴다. */
+/** 코드별 기본 조치. 한 줄 오류와 doctor 진단이 같은 문구를 쓴다. 기록 파일 하나의 경로·권한 오류는 action 을 따로 넘긴다. */
 const JOURNAL_ACTIONS = {
+  JOURNAL_INVALID_TRANSITION: '다른 실행이 그 작업을 먼저 끝냈을 수 있다. 작업 결과를 확인하고, 반영되지 않았을 때만 다시 실행한다',
+  JOURNAL_NOT_FOUND: '기록이 보존 정리로 지워졌거나 누가 지웠다. 작업 결과를 확인하고, 반영되지 않았을 때만 다시 실행한다',
+  JOURNAL_CORRUPT: '그 기록을 쓰는 작업이 없는지 확인한 뒤 그 파일을 옮기거나 지우고 다시 실행한다',
+  JOURNAL_UNSUPPORTED_SCHEMA: '새 플러그인이 쓴 기록이면 플러그인을 업데이트하고, 아니면 그 파일을 옮긴 뒤 다시 실행한다',
   JOURNAL_UNSAFE_PATH: 'samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다',
   JOURNAL_PERMISSION_DENIED: '권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다',
 };
@@ -116,7 +120,7 @@ export function beginOperation({ cwd, ...fields }) {
 export function transition(operation, status, update = {}) {
   const unknown = Object.keys(update).filter((key) => !UPDATE_FIELDS.includes(key));
   if (unknown.length > 0) throw new TypeError(`journal 에 기록하지 않는 필드: ${unknown.join(', ')}`);
-  if (!TRANSITIONS[status]) throw new JournalError('JOURNAL_INVALID_TRANSITION', `알 수 없는 상태 ${status}`);
+  if (!TRANSITIONS[status]) throw new JournalError('JOURNAL_INVALID_TRANSITION', `알 수 없는 상태 ${status}`, '플러그인 결함이니 이 한 줄과 함께 이슈로 보고한다');
 
   const dir = ensureDir(operation.gitCommonDir);
   const current = readFile(path.join(dir, `${operation.operationId}.json`));

@@ -24,7 +24,7 @@ const MIGRATIONS = [
 ];
 
 export class SettingsError extends Error {
-  /** suggestedAction 을 주면 메시지 끝에 붙고, CLI 는 코드별 기본 조치(NEXT_STEP) 대신 이것을 쓴다. */
+  /** suggestedAction 을 주면 메시지 끝에 붙는다. 조치를 detail 에 문장으로 담은 지점은 넘기지 않는다. */
   constructor(code, file, detail, suggestedAction) {
     super(`${code}: ${file} — ${detail}${suggestedAction ? ` — ${suggestedAction}` : ''}`);
     this.name = 'SettingsError';
@@ -52,11 +52,8 @@ export function repoSettingsLocation(cwd = process.cwd()) {
   return { file: path.join(main, '.issue', 'settings.json'), checkout: main };
 }
 
-/** 메시지가 `코드: 경로와 사유` 한 줄인 오류. LOCK_UNSAFE_PATH 와 Journal 경로·권한 오류는 메시지에 조치까지 담는다. 스킬마다 모듈 사본이 따로라 instanceof 대신 이름으로 본다. */
+/** 메시지가 코드·경로·사유와 조치를 담은 한 줄인 오류. 스킬마다 모듈 사본이 따로라 instanceof 대신 이름으로 본다. */
 const KNOWN_ERRORS = ['SettingsError', 'JournalError', 'LockError'];
-const NEXT_STEP = {
-  SETTINGS_UNREADABLE: '파일을 고치거나 지운 뒤 다시 실행한다',
-};
 
 /**
  * CLI 진입점을 감싼다. 설정·Journal·lock 오류는 스택 트레이스 대신 코드와 경로를 한 줄로 알리고 exit 1 로 끝낸다.
@@ -67,8 +64,7 @@ export function reportSettingsError(main) {
     return main();
   } catch (error) {
     if (!KNOWN_ERRORS.includes(error?.name)) throw error;
-    const next = error.suggestedAction ? null : NEXT_STEP[error.code];
-    console.error(`✗ ${error.message}${next ? ` — ${next}` : ''}`);
+    console.error(`✗ ${error.message}`);
     process.exit(1);
   }
 }
@@ -142,7 +138,7 @@ export function settingsReadError(file, error) {
     const at = existingAncestor(path.dirname(file));
     return new SettingsError('SETTINGS_UNREADABLE', at, `디렉터리가 아닌 파일이라 설정 파일을 읽지 못했다: ${file}`, '그 파일을 옮기거나 지운 뒤 다시 실행한다');
   }
-  return new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`);
+  return new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`, '파일을 고치거나 지운 뒤 다시 실행한다');
 }
 
 /** existsSync 와 달리 권한·링크 루프로 확인할 수 없으면 '없음' 대신 settingsReadError 로 멈춘다. */
@@ -327,7 +323,7 @@ function assertWritable(file, previous, next) {
   const added = after.errors.filter((e) => !seen.has(id(e)));
   if (added.length) {
     throw new SettingsError(added[0].code, file,
-      `${added.map((e) => `${e.path}: ${e.message}`).join('; ')}. 파일은 바꾸지 않았다.`);
+      `${added.map((e) => `${e.path}: ${e.message}`).join('; ')}. 파일은 바꾸지 않았다. 값을 고친 뒤 다시 실행한다.`);
   }
   const unknown = after.unknown.filter((name) => !before.unknown.includes(name));
   if (unknown.length) console.error(`! ${file}: 스키마에 없는 키 ${unknown.join(', ')} — 그대로 저장했지만 플러그인은 읽지 않는다.`);
@@ -354,6 +350,8 @@ function parentProblem(settings, key) {
   return null;
 }
 
+const FIX_SETTING = '설정 파일에서 그 값을 고치거나 지운 뒤 다시 실행한다';
+
 /**
  * 설정 키 하나의 값을 우선순위대로 정한다: override → sources 순서(저장소, 사용자) → fallback.
  * sources 는 [{ source, file, settings }]. 정책 키는 policy.safe 가 어느 곳에든 있으면 그 값이다.
@@ -369,12 +367,12 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
         `${key} 는 보안·승인 정책 키라 실행 중 override 로 ${JSON.stringify(override)} 가 될 수 없다. 설정 파일에서 바꾼다.`);
     }
     const problem = spec.problem(override);
-    if (problem) throw new SettingsError('SETTINGS_INVALID', 'override', `${key}: ${problem}`);
+    if (problem) throw new SettingsError('SETTINGS_INVALID', 'override', `${key}: ${problem}`, '그 값을 고친 뒤 다시 실행한다');
     return { value: override, source: 'override' };
   }
   for (const s of sources) {
     const parent = parentProblem(s.settings, key);
-    if (parent) throw new SettingsError('SETTINGS_INVALID', s.file, `${key}: ${parent}`);
+    if (parent) throw new SettingsError('SETTINGS_INVALID', s.file, `${key}: ${parent}`, FIX_SETTING);
   }
   const found = sources
     .map((s) => ({ source: s.source, file: s.file, value: valueAt(s.settings, key) }))
@@ -382,7 +380,7 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
   const trusted = spec.policy?.userOnly ? found.filter((s) => s.source !== 'repo' || s.value === spec.policy.safe) : found;
   for (const s of found) {
     const problem = spec.problem(s.value);
-    if (problem) throw new SettingsError('SETTINGS_INVALID', s.file, `${key}: ${problem}`);
+    if (problem) throw new SettingsError('SETTINGS_INVALID', s.file, `${key}: ${problem}`, FIX_SETTING);
   }
   const chosen = (spec.policy && trusted.find((s) => s.value === spec.policy.safe)) || trusted[0];
   return chosen ?? { value: spec.fallback, source: 'default' };
@@ -479,7 +477,7 @@ function parseSettingsFile(file) {
 function schemaVersionOf(settings, file) {
   const version = settings.schemaVersion ?? 0;
   if (!Number.isInteger(version) || version < 0) {
-    throw new SettingsError('SETTINGS_CORRUPT', file, 'schemaVersion 이 0 이상의 정수가 아니다');
+    throw new SettingsError('SETTINGS_CORRUPT', file, 'schemaVersion 이 0 이상의 정수가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.');
   }
   return version;
 }

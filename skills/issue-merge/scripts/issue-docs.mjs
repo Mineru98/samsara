@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { evidenceDir, issueDir, readIssueSettings, resolveSetting, warnRepoOnlyKeys } from './issue-common.mjs';
+import { continueError, evidenceDir, issueDir, readIssueSettings, resolveSetting, warnRepoOnlyKeys } from './issue-common.mjs';
 import { curlConfig } from './issue-media.mjs';
 import { SettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
@@ -206,7 +206,7 @@ export function publishDocumentation({ root, key, reportFile, settings } = {}) {
   } catch (error) {
     // 조용히 건너뛰거나 멈추지 않고 다른 게시 실패처럼 경고로 돌린다.
     if (!(error instanceof SettingsError) && !error?.syscall) throw error;
-    return { ok: false, warning: error.message };
+    return { ok: false, warning: continueError(error).message };
   }
   if (cfg.type === 'none') return { ok: true, skipped: true, url: null };
   if (!existsSync(reportFile)) return { ok: false, warning: `리포트 파일이 없다: ${reportFile}` };

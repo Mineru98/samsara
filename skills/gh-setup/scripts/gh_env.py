@@ -168,7 +168,7 @@ def _schema_version(settings, path):
     if isinstance(version, float) and version.is_integer():
         version = int(version)
     if isinstance(version, bool) or not isinstance(version, int) or version < 0:
-        sys.exit("✗ SETTINGS_CORRUPT: %s — schemaVersion 이 0 이상의 정수가 아니다" % path)
+        sys.exit("✗ SETTINGS_CORRUPT: %s — schemaVersion 이 0 이상의 정수가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % path)
     return version
 
 
@@ -413,17 +413,22 @@ def _acquire_lock(*, brief):
                 if isinstance(outcome, Path):
                     state, stuck = "unknown", outcome
             timed_out = time.monotonic() >= deadline
-            if brief and state == "unknown" and (timed_out or _lock_is_old()):
-                who = "회수 claim 을 잡은 프로세스" if stuck else "pid %s" % (owner or {}).get("pid", "알 수 없음")
-                sys.exit("✗ LOCK_OWNER_UNKNOWN: %s — 소유자(%s)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 %s 를 지우고 다시 실행한다."
+            if state == "unknown" and ((brief and _lock_is_old()) or timed_out):
+                who = "회수 claim 을 잡은 프로세스" if stuck else _owner_label(owner)
+                sys.exit("✗ LOCK_OWNER_UNKNOWN: global-user-settings (%s) — 소유자(%s)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 %s 를 지우고 다시 실행한다."
                          % (LOCK_PATH, who, stuck or LOCK_PATH))
             if timed_out:
-                sys.exit("✗ LOCK_TIMEOUT: %s — 다른 프로세스가 설정을 쓰는 중이다. 잠시 뒤 다시 실행한다. 쥔 프로세스(pid %s)가 없으면 이 파일을 지운다."
-                         % (LOCK_PATH, (owner or {}).get("pid", "알 수 없음")))
+                sys.exit("✗ LOCK_TIMEOUT: global-user-settings (%s) — 다른 프로세스(%s)가 이 lock 을 쥐고 있어 기다리다 멈췄다. 그 작업이 끝난 뒤 다시 실행한다."
+                         % (LOCK_PATH, _owner_label(owner)))
             time.sleep(0.05)
     finally:
         if temp.exists():
             temp.unlink()
+
+
+def _owner_label(owner):
+    """issue-lock.mjs ownerLabel 과 같은 문구."""
+    return "pid %s @ %s" % (owner["pid"], owner.get("host")) if owner else "기록을 읽을 수 없는 소유자"
 
 
 def _lock_unsafe(path, reason):
@@ -1088,7 +1093,7 @@ def cmd_config(action, key, value):
         usage(2, "%s 에 값이 하나 이상 필요하다 (쉼표로 구분)" % key)
     secrets = ["%s.%d: GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다" % (key, i) for i, item in enumerate(items) if _SECRET_VALUE.match(item)]
     if secrets:
-        sys.exit("✗ SETTINGS_SECRET: %s — %s. 파일은 바꾸지 않았다." % (SETTINGS_PATH, "; ".join(secrets)))
+        sys.exit("✗ SETTINGS_SECRET: %s — %s. 파일은 바꾸지 않았다. 값을 고친 뒤 다시 실행한다." % (SETTINGS_PATH, "; ".join(secrets)))
     settings = load_or_detect()
     settings[key] = items
     write_settings(settings)

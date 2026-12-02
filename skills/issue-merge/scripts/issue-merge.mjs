@@ -33,7 +33,7 @@ import { mkdirSync, existsSync, rmSync, readFileSync, realpathSync, statSync } f
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, resolveSetting,
+  git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, resolveSetting, continueError,
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
   dependencyGraph, analyzeDependencies, parseIssueNumber, issueWorkFiles, unknownOptionReason,
 } from './issue-common.mjs';
@@ -1318,7 +1318,7 @@ function autoProceed() {
     return resolveSetting('merge.autoProceed', { root: repoRoot() }).value;
   } catch (error) {
     if (!(error instanceof SettingsError) && !error?.syscall) throw error;
-    console.error(`! ${error.message} — merge.autoProceed 를 false 로 보고 매번 묻는다.`);
+    console.error(`! ${continueError(error).message} — merge.autoProceed 를 false 로 보고 매번 묻는다.`);
     return false;
   }
 }
