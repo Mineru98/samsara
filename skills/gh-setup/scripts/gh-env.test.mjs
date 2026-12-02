@@ -291,7 +291,7 @@ gh_env.write_settings({"runtime": "python"})
   assert.equal(fs.existsSync(lock), false);
 });
 
-test('gh_env.py 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 경로를 알리고 파일들을 보존한다', { skip: !PYTHON && 'python 없음' }, (t) => {
+test('gh_env.py 와 gh-env.mjs 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 같은 한 줄로 경로와 조치를 알리고 파일들을 보존한다', { skip: !PYTHON && 'python 없음' }, (t) => {
   const s = sandbox(t);
   const settings = JSON.stringify(ISSUE_KEYS);
   fs.writeFileSync(s.file, settings);
@@ -302,11 +302,14 @@ test('gh_env.py 는 오래된 설정 lock 의 소유자를 확인할 수 없으�
   const old = new Date(Date.now() - 60_000);
   fs.utimesSync(lock, old, old);
 
-  const r = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), 'detect'], { env: s.env, encoding: 'utf8', timeout: 5000 });
-  assert.equal(r.status, 1, r.stderr || String(r.error));
-  assert.ok(r.stderr.includes(`LOCK_OWNER_UNKNOWN: ${lock}`), r.stderr);
-  assert.equal(fs.readFileSync(lock, 'utf8'), unknown);
-  assert.equal(fs.readFileSync(s.file, 'utf8'), settings);
+  const expected = `✗ LOCK_OWNER_UNKNOWN: global-user-settings (${lock}) — 소유자(pid 1 @ another-machine.invalid)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 ${lock} 를 지우고 다시 실행한다.`;
+  for (const command of [[PYTHON, path.join(DIR, 'gh_env.py')], [process.execPath, path.join(DIR, 'gh-env.mjs')]]) {
+    const r = spawnSync(command[0], [command[1], 'config', 'set', 'terminals', 'bash'], { env: s.env, encoding: 'utf8', timeout: 5000 });
+    assert.equal(r.status, 1, r.stderr || String(r.error));
+    assert.equal(r.stderr.split('\n').find((line) => line.startsWith('✗')), expected, command[1]);
+    assert.equal(fs.readFileSync(lock, 'utf8'), unknown);
+    assert.equal(fs.readFileSync(s.file, 'utf8'), settings);
+  }
 });
 
 test('gh_env.py 는 이 플러그인보다 새 schemaVersion 설정을 덮지 않는다', { skip: !PYTHON && 'python 없음' }, (t) => {
@@ -638,7 +641,7 @@ for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env
     const r = spawnSync(cmd[0], [...cmd.slice(1), 'config', 'set', 'terminals', `bash,${token}`], { env: s.env, encoding: 'utf8' });
     assert.equal(r.status, 1);
     assert.equal(r.stdout, '');
-    assert.equal(r.stderr, `✗ SETTINGS_SECRET: ${s.file} — terminals.1: GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다. 파일은 바꾸지 않았다.\n`);
+    assert.equal(r.stderr, `✗ SETTINGS_SECRET: ${s.file} — terminals.1: GitHub 토큰으로 보이는 값은 설정 파일에 쓰지 않는다. 파일은 바꾸지 않았다. 값을 고친 뒤 다시 실행한다.\n`);
     assert.equal(fs.existsSync(s.file), false);
   });
 }
@@ -705,7 +708,7 @@ test('#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정�
 test('#355 손상 JSON·객체 아님·잘못된 schemaVersion 설정에서 읽기 명령은 node·python 모두 SETTINGS_CORRUPT 한 줄과 exit 1 로 멈추고 파일을 바꾸지 않는다', { skip: !PYTHON && 'python 없음' }, (t) => {
   const NOT_JSON = 'JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.';
   const NOT_OBJECT = 'JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.';
-  const BAD_VERSION = 'schemaVersion 이 0 이상의 정수가 아니다';
+  const BAD_VERSION = 'schemaVersion 이 0 이상의 정수가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.';
   const cases = [
     ['JSON 아님', '{bad', NOT_JSON],
     ['잘린 JSON', '{"schemaVersion":1,"termin', NOT_JSON],

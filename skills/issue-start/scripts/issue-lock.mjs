@@ -79,10 +79,19 @@ const UNSAFE_REASONS = {
   'directory-file': ['lock 파일 자리에 디렉터리가 있다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다'],
 };
 
+/** LOCK_UNSAFE_PATH 밖의 코드별 사유와 조치. gh_env.py 의 같은 코드도 같은 문구를 쓴다. */
+const ACTIONS = {
+  LOCK_TIMEOUT: (d) => `다른 프로세스(${ownerLabel(d)})가 이 lock 을 쥐고 있어 기다리다 멈췄다. 그 작업이 끝난 뒤 다시 실행한다.`,
+  LOCK_OWNER_UNKNOWN: (d) => `소유자(${ownerLabel(d)})를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 ${d.claim ?? d.path} 를 지우고 다시 실행한다.`,
+  LOCK_HELD_IN_PROCESS: () => '같은 프로세스가 이미 쥔 lock 을 다시 잡으려 했다. 플러그인 결함이니 이 한 줄과 함께 이슈로 보고한다.',
+  LOCK_ORDER_VIOLATION: (d) => `${d.heldScope}${d.heldId ? ` ${d.heldId}` : ''} lock 을 쥔 채 앞 순서의 lock 을 잡으려 했다. 플러그인 결함이니 이 한 줄과 함께 이슈로 보고한다.`,
+  LOCK_NOT_OWNER: () => '놓으려던 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다. 그 lock 을 건드린 작업이 없는지 확인한 뒤 다시 실행한다.',
+};
+
 export class LockError extends Error {
   constructor(code, detail) {
     const unsafe = code === 'LOCK_UNSAFE_PATH' ? UNSAFE_REASONS[detail.reason] : null;
-    const tail = unsafe ? `: ${unsafe[0]} — ${unsafe[1]}` : code === 'LOCK_OWNER_UNKNOWN' ? unknownOwnerHint(detail) : '';
+    const tail = unsafe ? `: ${unsafe[0]} — ${unsafe[1]}` : ACTIONS[code] ? ` — ${ACTIONS[code](detail)}` : '';
     super(`${code}: ${detail.scope}${detail.id ? ` ${detail.id}` : ''} (${detail.path})${tail}`);
     this.name = 'LockError';
     this.code = code;
@@ -91,9 +100,8 @@ export class LockError extends Error {
   }
 }
 
-function unknownOwnerHint({ owner, path: file, claim }) {
-  const who = claim ? '회수 claim 을 잡은 프로세스' : owner ? `pid ${owner.pid} @ ${owner.host}` : '기록을 읽을 수 없는 소유자';
-  return ` — 소유자(${who})를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 ${claim ?? file} 를 지우고 다시 실행한다.`;
+function ownerLabel({ owner, claim }) {
+  return claim ? '회수 claim 을 잡은 프로세스' : owner ? `pid ${owner.pid} @ ${owner.host}` : '기록을 읽을 수 없는 소유자';
 }
 
 /** git 실행이 실패한 이유. 저장소가 아닌 경우와 git 이 시그널로 죽거나 실행되지 못한 경우를 오류에서 구분할 수 있게 한다. */
