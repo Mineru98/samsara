@@ -1,0 +1,19 @@
+# head f5db958
+## 1. ~/.issue/locks 0600 (목록은 읽히고 검색 x 없음) + 정상 lock 파일 → issue-start locks
+✗ LOCK_UNSAFE_PATH: global-user-settings (<tmp>/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
+[error] locks: lock 파일 0개, 읽지 못한 lock 경로 1개(LOCK_UNSAFE_PATH)
+✗ LOCK_UNSAFE_PATH  검사하지 못한 lock 폴더: <tmp>/home/.issue/locks (권한이 없어 lock 을 만들거나 읽을 수 없다)
+exit=0
+## 2. journal/ 없음 + git0555 → doctor --offline 와 실제 기록(beginOperation)
+[error] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+✗ JOURNAL_PERMISSION_DENIED  Journal 폴더를 쓰거나 읽을 수 없다: 쓸 권한이 없다: <tmp>/git0555/.git
+    조치: 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다. 그때까지 Journal 을 쓰는 명령은 멈춘다
+exit=0
+beginOperation JOURNAL_PERMISSION_DENIED: JOURNAL_PERMISSION_DENIED: 쓸 권한이 없다: <tmp>/git0555/.git — 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+## 2. journal/ 없음 + samsara-file → doctor --offline 와 실제 기록(beginOperation)
+[error] journal: 끝나지 않은 작업 0개, 읽지 못한 파일 0개
+✗ JOURNAL_UNSAFE_PATH  Journal 폴더를 쓰거나 읽을 수 없다: 디렉터리가 아니거나 symlink 다: <tmp>/samsara-file/.git/samsara
+    조치: samsara·journal 폴더를 실제 디렉터리로 되돌리거나 지운 뒤 다시 실행한다. 그때까지 Journal 을 쓰는 명령은 멈춘다
+exit=0
+beginOperation ENOTDIR: ENOTDIR: not a directory, mkdir '<tmp>/samsara-file/.git/samsara/journal'

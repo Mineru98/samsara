@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "f09380651772f03273d717480ec5069674ff5698",
+  "reviewedSha": "5ee4ab2dfa4c086a31607b8944650b988a5bfea5",
+  "coverage": {
+    "total_files": 16,
+    "reviewed_files": 16,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 272,
+      "end_line": 280,
+      "category": "bug",
+      "severity": "low",
+      "content": "새 lexists 는 ENOENT·ENOTDIR 만 '없음'으로 보고 ELOOP 는 writeDenied 에 넘기는데, writeDenied 는 권한 오류가 아니면 원래 Error 를 그대로 돌려준다. 그래서 `.git/samsara` 가 자기 자신을 가리키는 링크 루프면 checkJournalWritable 이 JournalError 가 아닌 ELOOP Error 를 던진다. scratchpad 에서 재현했다. 직전 커밋 acfea3e 는 같은 경우를 JOURNAL_UNSAFE_PATH 로 보고했으므로, 이 함수만 놓고 보면 퇴행이다. doctor(issue-observe.mjs 381행)는 JournalError 가 아니면 다시 던지지만, 그 전에 collectOperations→listOperations 의 isSymlink 가 ELOOP 를 symlink 로 보고 assertSafeDirs 에서 JOURNAL_UNSAFE_PATH 를 내므로, 실제 doctor 출력은 [error] 로 정상이다. 따라서 지금 사용자에게 드러나는 결함은 없다. 다만 호출 순서에 기대고 있으니, isSymlink 처럼 ELOOP 를 '있음(링크)'으로 다루면(return true) assertSafeDir 가 JOURNAL_UNSAFE_PATH 를 내 함수 단독으로도 일관된다."
+    }
+  ]
+}

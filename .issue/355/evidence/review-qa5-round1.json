@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "f09380651772f03273d717480ec5069674ff5698",
+  "reviewedSha": "acfea3e2b93dc22ddc553578cad619eebc1172e4",
+  "coverage": {
+    "total_files": 16,
+    "reviewed_files": 16,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-journal.mjs",
+      "start_line": 255,
+      "end_line": 258,
+      "category": "bug",
+      "severity": "medium",
+      "content": "checkJournalWritable 이 아직 journal/ 의 symlink 경우에서 ensureDir 와 다르게 판정한다. fs.existsSync(dir) 는 symlink 를 따라가므로 (1) samsara/journal 이 대상 없는 symlink 면 '없음' 분기로 빠져 samsara/ 만 검사하고 통과하고, (2) journal 이 다른 디렉터리를 가리키는 symlink 면 '있음' 분기에서 assertWritableDirs(권한)만 보고 assertSafeDirs(symlink·소유자)는 보지 않아 통과한다. 두 경우 모두 beginOperation 은 ensureDir 의 mkdir EEXIST 뒤 assertSafeDirs 에서 JOURNAL_UNSAFE_PATH 로 실패한다. /tmp 실험 결과: dangling-journal-link doctor=ok begin=JOURNAL_UNSAFE_PATH, journal-link-to-dir doctor=ok begin=JOURNAL_UNSAFE_PATH. (2)는 이번 변경 전부터 있던 동작이지만, 이번 수정이 겨냥한 '기록 명령은 멈추는데 doctor 는 ok' 와 같은 종류다. existsSync 대신 lstatSync 로 존재 여부를 판정하고, 있음 분기에서도 assertSafeDirs(dir) 를 먼저 호출하면 ensureDir 와 판정이 맞는다. 덧붙여 journal 이 일반 파일이면 doctor 는 JOURNAL_PERMISSION_DENIED 를, begin 은 JOURNAL_UNSAFE_PATH 를 내서 안내 조치가 다르다. 이것도 같은 방법으로 고쳐진다."
+    }
+  ]
+}

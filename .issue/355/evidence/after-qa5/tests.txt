@@ -1,0 +1,5 @@
+# 전체 회귀 (5ee4ab2 코드, TMPDIR·HOME 저장소 밖 임시 폴더)
+ℹ tests 1117
+ℹ pass 1105
+ℹ fail 0
+ℹ skipped 12

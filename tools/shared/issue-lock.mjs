@@ -479,9 +479,12 @@ function assertUsable(key, dir) {
   }
 }
 
+/** 읽은 이름으로 lock 파일을 열려면 폴더 검색(x) 권한도 있어야 한다. 없으면 파일 조치가 아니라 폴더 조치를 낸다. */
 function readLockDirectory(key, dir) {
   try {
-    return fs.readdirSync(dir).sort();
+    const names = fs.readdirSync(dir).sort();
+    fs.accessSync(dir, fs.constants.X_OK);
+    return names;
   } catch (error) {
     if (error.code === 'EACCES' || error.code === 'EPERM') throw unsafeLockPath(key, dir, 'permission');
     throw lockPathError(key, dir, error);

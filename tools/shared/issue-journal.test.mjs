@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  JournalError, OPERATION_STATUSES, TRANSITIONS, beginOperation, journalDir, listOperations, readOperation, transition,
+  JournalError, OPERATION_STATUSES, TRANSITIONS, beginOperation, checkJournalWritable, journalDir, listOperations, readOperation, transition,
 } from './issue-journal.mjs';
 
 const MODULE_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-journal.mjs')).href;
@@ -364,6 +364,24 @@ test('#355 Journal·samsara 폴더에 쓸 수 없으면 기록 명령은 원문 
       fs.chmodSync(target, 0o700);
     }
     assert.equal(transition(op, 'prepared').status, 'prepared', '권한을 되돌리면 이어서 기록한다');
+  });
+
+test('#355 doctor 의 Journal 쓰기 검사는 기록 명령이 실제로 쓸 수 있을 때만 통과한다',
+  { skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용' }, (t) => {
+    const fresh = repo();
+    checkJournalWritable(fresh);
+    assert.ok(begin(fresh).operationId, '만들 수 있는 저장소는 통과하고 실제로 기록된다');
+    for (const [name, prepare, code] of [
+      ['.git 0555', (gitDir) => { fs.chmodSync(gitDir, 0o555); t.after(() => fs.chmodSync(gitDir, 0o755)); }, 'JOURNAL_PERMISSION_DENIED'],
+      ['samsara 가 일반 파일', (gitDir) => { fs.writeFileSync(path.join(gitDir, 'samsara'), ''); fs.chmodSync(path.join(gitDir, 'samsara'), 0o755); }, 'JOURNAL_UNSAFE_PATH'],
+      ['journal 이 대상 없는 symlink', (gitDir) => { fs.mkdirSync(path.join(gitDir, 'samsara')); fs.symlinkSync(path.join(root, 'nowhere-qa5'), path.join(gitDir, 'samsara', 'journal')); }, 'JOURNAL_UNSAFE_PATH'],
+      ['journal 이 다른 폴더로 가는 symlink', (gitDir) => { fs.mkdirSync(path.join(gitDir, 'samsara')); fs.symlinkSync(fs.mkdtempSync(path.join(root, 'elsewhere-')), path.join(gitDir, 'samsara', 'journal')); }, 'JOURNAL_UNSAFE_PATH'],
+    ]) {
+      const main = repo();
+      prepare(path.join(main, '.git'));
+      assert.throws(() => begin(main), undefined, `${name}: 기록 명령은 실패한다`);
+      assert.throws(() => checkJournalWritable(main), (error) => error instanceof JournalError && error.code === code, `${name}: doctor 도 알린다`);
+    }
   });
 
 test('#355 기록 파일 하나가 symlink 거나 읽기 불가면 그 파일에 맞는 조치를 안내한다',

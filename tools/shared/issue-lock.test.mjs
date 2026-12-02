@@ -878,6 +878,23 @@ describe('unsafe lock paths', { skip: process.platform === 'win32' && 'symlink �
       assert.deepEqual(unsafe.map((e) => [e.path, e.reason]), [[locks, 'permission']]);
     });
 
+  test('a lock folder that lists but cannot be searched points at the folder, not at the lock files inside',
+    { skip: process.getuid?.() === 0 && 'root 는 권한 검사를 건너뛴다' }, (t) => {
+      const home = scratch('unsearchable-home');
+      const locks = path.join(home, '.issue', 'locks');
+      fs.mkdirSync(locks, { recursive: true });
+      fs.writeFileSync(path.join(locks, 'global-user-settings.lock'), '{}');
+      fs.chmodSync(locks, 0o600);
+      t.after(() => fs.chmodSync(locks, 0o700));
+      const cwd = repoWithWorktree('unsearchable-home-repo').main;
+      for (const checkWritable of [false, true]) {
+        const unsafe = [];
+        inspectLocks({ cwd, home, checkWritable, onUnsafe: (error) => unsafe.push(error) });
+        assert.deepEqual(unsafe.map((e) => [e.path, e.reason, e.suggestedAction]),
+          [[locks, 'permission', '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다']], `checkWritable=${checkWritable}`);
+      }
+    });
+
   test('an unwritable lock folder or ~/.issue is refused as LOCK_UNSAFE_PATH, and only checkWritable inspection reports it',
     { skip: process.getuid?.() === 0 && 'root 는 권한 검사를 건너뛴다' }, (t) => {
       for (const [name, prepare] of [['locks', (dot) => fs.mkdirSync(path.join(dot, 'locks'))], ['dot', () => {}]]) {
