@@ -924,17 +924,18 @@ def build_plan(family, arch, downloader, managers):
 
 
 def plan_context(settings, opts):
-    os_name = opts.get("os") or settings.get("platform", {}).get("os") or detect_os()
+    platform_settings = settings.get("platform") or {}
+    os_name = opts.get("os") or platform_settings.get("os") or detect_os()
     if os_name in ("macos", "windows"):
         family = os_name
     elif opts.get("distro"):
         family = normalize_family({"id": opts["distro"], "like": ""})
     else:
-        family = settings.get("platform", {}).get("family") or normalize_family(detect_distro())
+        family = platform_settings.get("family") or normalize_family(detect_distro())
     downloaders = settings.get("downloaders") or ["curl"]
     return {
         "family": family,
-        "arch": settings.get("platform", {}).get("arch") or detect_arch(),
+        "arch": platform_settings.get("arch") or detect_arch(),
         "downloader": opts.get("downloader") or downloaders[0],
         "managers": settings.get("packageManagers") or [],
     }

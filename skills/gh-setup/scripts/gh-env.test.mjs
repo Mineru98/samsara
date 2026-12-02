@@ -552,7 +552,7 @@ test('#356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 07
   const mode = (file) => (fs.statSync(file).mode & 0o777).toString(8);
   const impls = { node: [process.execPath, path.join(DIR, 'gh-env.mjs')], sh: ['sh', path.join(DIR, 'gh-env.sh')] };
   if (PYTHON) impls.python = [PYTHON, '-I', path.join(DIR, 'gh_env.py')];
-  for (const umask of ['000', '002', '022']) {
+  for (const umask of ['000', '002', '022', '077']) {
     for (const [name, argv] of Object.entries(impls)) {
       for (const legacy of [false, true]) {
         const s = sandbox(t);
@@ -573,13 +573,15 @@ test('#356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 07
   }
 });
 
-test('#356 platform 이 없는 설정에서 gh_env.py plan 은 node 와 같이 감지한 arch 로 계획한다', { skip: !PYTHON && 'python 없음' }, (t) => {
+test('#356 platform 이 없거나 null 인 설정에서 gh_env.py plan 은 node 와 같이 감지한 arch 로 계획한다', { skip: !PYTHON && 'python 없음' }, (t) => {
   const s = sandbox(t);
-  fs.writeFileSync(s.file, JSON.stringify({ schemaVersion: 1, terminals: ['bash'] }));
   const target = (argv) => spawnSync(argv[0], [...argv.slice(1), 'plan', '--os', 'macos'], { env: s.env, encoding: 'utf8' }).stdout.match(/대상: .*/)?.[0];
-  const node = target([process.execPath, path.join(DIR, 'gh-env.mjs')]);
-  assert.match(node, /^대상: macos \/ (arm64|x64) \//);
-  assert.equal(target([PYTHON, '-I', path.join(DIR, 'gh_env.py')]), node);
+  for (const settings of [{ schemaVersion: 1, terminals: ['bash'] }, { schemaVersion: 1, platform: null }]) {
+    fs.writeFileSync(s.file, JSON.stringify(settings));
+    const node = target([process.execPath, path.join(DIR, 'gh-env.mjs')]);
+    assert.match(node, /^대상: macos \/ (arm64|x64) \//);
+    assert.equal(target([PYTHON, '-I', path.join(DIR, 'gh_env.py')]), node, JSON.stringify(settings));
+  }
 });
 
 test('#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
