@@ -203,6 +203,41 @@ test('값 옵션 뒤에 값이 없으면 다음 옵션을 값으로 삼키지 �
   assert.equal(calls(), '', 'gh 를 부르지 않는다');
 });
 
+test('빈 문자열 값은 값이 빠진 것으로 보고 기본값으로 진행하지 않으며, 잘못된 브랜치 이름은 받은 값과 exit 2 로 거부한다', (t) => {
+  const { run, calls } = sandbox(t);
+  const work = mkdtempSync(path.join(os.tmpdir(), 'cli-usage-empty-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const gitIn = (...args) => spawnSync('git', ['-C', work, ...args], { encoding: 'utf8' });
+  gitIn('init', '-q', '-b', 'main');
+  gitIn('-c', 'user.name=qa', '-c', 'user.email=qa@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'init');
+  const state = () => `${gitIn('branch', '--list').stdout}|${gitIn('worktree', 'list').stdout}`;
+  const before = state();
+  const start = 'skills/issue-start/scripts/issue-start.mjs';
+  const end = 'skills/issue-end/scripts/issue-end.mjs';
+  const merge = 'skills/issue-merge/scripts/issue-merge.mjs';
+  for (const [script, args, cause] of [
+    [end, ['context', '--base', ''], 'context 옵션에 값이 필요하다: --base'],
+    [end, ['commit-check', '--base', ''], 'commit-check 옵션에 값이 필요하다: --base'],
+    [end, ['pure-tree', '--issue', '9', '--ref', ''], 'pure-tree 옵션에 값이 필요하다: --ref'],
+    [merge, ['inventory', '--base', ''], 'inventory 옵션에 값이 필요하다: --base'],
+    [merge, ['candidates', '--base', ''], '--base 에 값이 필요하다'],
+    [start, ['worktree', '20', '--slug', '', '--dry-run', '--allow-pending-predecessors'], '--slug 에 값이 필요하다'],
+    ['skills/issue-version/scripts/issue-version.mjs', ['notes', '--from', ''], '--from 에 값이 필요하다'],
+    [start, ['base', '--set', ''], '--set 에 값이 필요하다'],
+    [start, ['base', '--default', ''], '--default 에 값이 필요하다'],
+    [start, ['base', '--set', 'a b'], '--set 에 올바른 브랜치 이름이 필요하다: a b'],
+    [start, ['base', '--set', 'x..y'], '--set 에 올바른 브랜치 이름이 필요하다: x..y'],
+  ]) {
+    const r = run('node', [path.join(repo, script), ...args], work);
+    const label = args.map((a) => (a === '' ? "''" : a)).join(' ');
+    assert.equal(r.status, 2, `${label}: ${r.stderr}`);
+    assert.equal(r.stdout, '', label);
+    assert.match(r.stderr, new RegExp(`^✗ ${cause.replace(/[().]/g, '\\$&')}\n\n사용법`), label);
+  }
+  assert.equal(state(), before, '브랜치·워크트리가 그대로다');
+  assert.equal(calls(), '', 'gh 를 부르지 않는다');
+});
+
 test('번호·실행 계열·대기 시간 값이 틀리면 외부 호출 전에 받은 값을 담은 원인과 exit 2 로 알린다', (t) => {
   const { run, calls } = sandbox(t);
   const merge = 'skills/issue-merge/scripts/issue-merge.mjs';
@@ -318,7 +353,7 @@ test('모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼�
     [conv, ['scan', '--flavor', 'bogus'], '--flavor 는 claude|codex|both 중 하나다: bogus'],
     [watchdog, ['--repo', '--version', '1.2.3', '--orch', 'o', '--workspace', 'w1'], '--repo 에 값이 필요하다'],
     [watchdog, [...wd, '--interval', '--rounds', '1'], '--interval 에 값이 필요하다'],
-    [watchdog, [...wd, '--interval', 'abc'], '--interval 는 0 이상의 정수다: abc'],
+    [watchdog, [...wd, '--interval', 'abc'], '--interval 는 1 이상의 정수다: abc'],
     [watchdog, [...wd, '--issues', 'x1'], '--issues 에 이슈 번호가 아닌 값이 있다: x1'],
   ]) {
     const r = run(script.endsWith('.sh') ? 'bash' : 'node', [path.join(repo, script), ...args], work);
@@ -330,7 +365,7 @@ test('모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼�
 
   const token = FAKE_TOKEN;
   const masked = run('bash', [path.join(repo, watchdog), ...wd, '--interval', token], work);
-  assert.equal(masked.stderr.split('\n')[0], '✗ --interval 는 0 이상의 정수다: [REDACTED]');
+  assert.equal(masked.stderr.split('\n')[0], '✗ --interval 는 1 이상의 정수다: [REDACTED]');
 
   for (const [args, passed] of [
     [['unlabeled', '--state', 'closed', '--limit', '3'], 'issue list --state closed --limit 3'],

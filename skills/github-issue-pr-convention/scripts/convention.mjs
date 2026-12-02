@@ -27,7 +27,7 @@ function usageError(reason) {
 function run(command, args, cwd, { json = false } = {}) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8' });
   if (result.error || result.status !== 0) {
-    const detail = String(result.stderr || result.error?.message || '').trim();
+    const detail = redact(String(result.stderr || result.error?.message || '').trim());
     throw new Error(`${command} ${args.join(' ')} 실패${detail ? ` — ${detail}` : ''}`);
   }
   const output = String(result.stdout || '').trim();
@@ -50,7 +50,7 @@ function parseArgs(argv) {
   let cwd = process.cwd();
   const value = (option) => {
     const next = args.shift();
-    if (next === undefined || next.startsWith('--')) usageError(`${option} 에 값이 필요하다`);
+    if (next === undefined || next === '' || next.startsWith('--')) usageError(`${option} 에 값이 필요하다`);
     return next;
   };
   while (args.length) {

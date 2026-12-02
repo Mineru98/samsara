@@ -78,7 +78,7 @@ export function runAgentLaunchCli(argv, root) {
     const value = options[i + 1];
     if (!numeric[option]) return usageError(`알 수 없는 옵션: ${option}`);
     const [key, unit] = numeric[option];
-    if (value === undefined) return usageError(`${option} 에 값이 필요하다 (0 이상의 정수, ${unit})`);
+    if (value === undefined || value === '') return usageError(`${option} 에 값이 필요하다 (0 이상의 정수, ${unit})`);
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) return usageError(`${option} 는 0 이상의 정수(${unit})다: ${value}`);
     opts[key] = Number(value);
     i += 1;

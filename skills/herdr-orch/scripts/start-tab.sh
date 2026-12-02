@@ -8,6 +8,7 @@
 #   exit 2  TRUST_PROMPT   folder trust screen is up; the prompt was not (or may not have been) taken
 #   exit 2  HOOKS_REVIEW   codex "hooks need review" screen is up
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
+#   exit 2  (no stdout) ✗ <cause> and usage on stderr  bad arguments; herdr is not called
 #   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working (<status> is unknown when the lookup fails)
 #   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
@@ -20,9 +21,15 @@
 #   If the prompt text is left in the input box (Enter was dropped), it sends enter once and checks again.
 #   START_TIMEOUT_MS: how long to wait for working after the prompt (default 15000).
 set -euo pipefail
-usage() { printf '%s\n' "사용법: [ORCH=codex] [LAUNCH=\"<cmd>\"] start-tab.sh <agent-name> <tab-label> <prompt>" "  작업 하나에 herdr tab 을 열고 cc(또는 cx)를 띄워 첫 프롬프트를 보낸다." >&2; exit 2; }
-[ $# -eq 3 ] || usage
-case $1 in -*) usage;; esac
+usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: [ORCH=codex] [LAUNCH=\"<cmd>\"] start-tab.sh <agent-name> <tab-label> <prompt>" "  작업 하나에 herdr tab 을 열고 cc(또는 cx)를 띄워 첫 프롬프트를 보낸다." >&2; exit 2; }
+. "$(dirname "$0")/issue-redact.sh"
+[ $# -ge 1 ] || usage
+case $1 in -h|--help) usage;; esac
+[ $# -eq 3 ] || usage "인자 3개(<agent-name> <tab-label> <prompt>)가 필요한데 $#개를 받았다: $(shown "$*")"
+case $1 in -*) usage "agent 이름은 - 로 시작할 수 없다: $(shown "$1")";; esac
+[ -n "$1" ] || usage "agent 이름에 값이 필요하다"
+[ -n "$2" ] || usage "tab 이름에 값이 필요하다"
+[ -n "$3" ] || usage "첫 프롬프트에 값이 필요하다"
 NAME=$1 LABEL=$2 PROMPT=$3
 j() { python3 -c "import sys,json
 try: d=json.load(sys.stdin);print($1)

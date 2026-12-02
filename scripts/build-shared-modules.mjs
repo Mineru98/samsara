@@ -36,6 +36,7 @@ export const SHARED_MODULES = [
   { file: 'issue-recovery.mjs', skills: ['issue-merge', 'issue-start'] },
   { file: 'issue-history.mjs', skills: [...ISSUE_SKILLS, 'issue-review'] },
   { file: 'prototype-serve.sh', skills: ISSUE_SKILLS },
+  { file: 'issue-redact.sh', skills: ['herdr-orch', 'issue-watch'] },
 ];
 
 export function sharedCopies() {

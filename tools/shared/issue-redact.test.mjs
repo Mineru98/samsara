@@ -28,3 +28,8 @@ test('알려진 토큰 형식과 URL 자격 증명은 환경변수와 무관하�
 test('객체와 배열 안의 문자열도 같은 규칙으로 가린다', () => {
   assert.deepEqual(redact({ a: ['tok-1234567890'], b: 1, c: null }, env), { a: ['[REDACTED]'], b: 1, c: null });
 });
+
+test('이름이 민감한 NAME=값 은 환경에 없어도 값만 가리고, 민감하지 않은 이름과 짧은 값은 남긴다', () => {
+  const text = 'GITHUB_TOKEN=supersecretvalue123 token=abcd1234efgh5678 access_token=zzzzzzzzzz GIT_AUTHOR_NAME=AliceExample mode=abcdefghij auth=short';
+  assert.equal(redact(text, {}), 'GITHUB_TOKEN=[REDACTED] token=[REDACTED] access_token=[REDACTED] GIT_AUTHOR_NAME=AliceExample mode=abcdefghij auth=short');
+});

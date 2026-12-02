@@ -7,10 +7,24 @@
 # The tab runs "watchdog.sh ...; exit", so the tab disappears when the watchdog ends (DONE or error).
 set -euo pipefail
 usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]" "  버전 배치의 /issue-watch watchdog tab 을 workspace 당 하나 연다." >&2; exit 2; }
-[ $# -ge 2 ] && [ $# -le 3 ] || usage
-case $1 in -*) usage;; esac
-VER=$1 ORCH=$2 ISSUES=${3:-}
-[[ $VER =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage "버전은 X.Y.Z 형식이다: $VER"
+. "$(dirname "$0")/issue-redact.sh"
+[ $# -ge 1 ] || usage
+case $1 in -h|--help) usage;; -*) usage "알 수 없는 옵션: $(shown "$1")";; esac
+[ $# -ge 2 ] || usage "오케스트레이터 agent 이름이 필요하다. 받은 인자: $(shown "$1")"
+[ $# -le 3 ] || usage "인자는 3개까지다. 받은 인자 $#개: $(shown "$*")"
+VER=$1 ORCH=$2 ISSUES=${3-}
+[[ $VER =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage "버전은 X.Y.Z 형식이다: $(shown "$VER")"
+case $ORCH in ''|-*) usage "오케스트레이터 agent 이름은 비었거나 - 로 시작할 수 없다: $(shown "$ORCH")";; esac
+# 항목 규칙은 watchdog.sh 의 --issues 검사와 같고, 번호가 하나도 없는 목록(빈 값·",")도 거부한다. 여기서 거르지 않으면 tab 을 연 뒤 watchdog 이 거부해 tab 이 바로 닫힌다.
+if [ $# -eq 3 ]; then
+  n_ok=0
+  for n in ${ISSUES//,/ }; do
+    n=${n#\#}
+    [[ $n =~ ^[0-9]{1,9}$ ]] && [ "$n" -ge 1 ] || { n_ok=0; break; }
+    n_ok=1
+  done
+  [ "$n_ok" = 1 ] || usage "이슈 목록은 쉼표로 나눈 1 이상의 이슈 번호다(예: 850,852): $([ -n "$ISSUES" ] && shown "$ISSUES" || printf "''")"
+fi
 WS=${HERDR_WORKSPACE_ID:?herdr 밖에서는 실행할 수 없다}
 LABEL="watchdog $VER"
 j() { python3 -c "import sys,json

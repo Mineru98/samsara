@@ -5,9 +5,10 @@
 #   - issue-merge 6 일괄 승인, cursor on "1. 전부 승인"   → enter, only when every MERGE-BATCH line passes batch_mismatch
 # Anything else blocked/done/idle is printed as NEEDS <agent> with the screen tail.
 # usage: handle.sh <agent>...
-usage() { printf '%s\n' "사용법: handle.sh <agent-name>..." "  agent 마다 검증된 일상 화면에 자동으로 답하고, 나머지는 NEEDS <agent> 로 출력한다." >&2; exit 2; }
+usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: handle.sh <agent-name>..." "  agent 마다 검증된 일상 화면에 자동으로 답하고, 나머지는 NEEDS <agent> 로 출력한다." >&2; exit 2; }
+. "$(dirname "$0")/issue-redact.sh"
 [ $# -ge 1 ] || usage
-for a in "$@"; do case $a in -*) usage;; esac; done
+for a in "$@"; do case $a in -h|--help) usage;; -*) usage "알 수 없는 옵션: $(shown "$a")";; '') usage "agent 이름에 값이 필요하다";; esac; done
 H=$(cd "$(dirname "$0")" && pwd)
 
 # Same checks as SKILL.md "issue-merge 6단계 일괄 승인". Prints the first mismatch, nothing when all pass.
@@ -73,19 +74,20 @@ batch_mismatch() {
 }
 
 for a in "$@"; do
+  s=$(shown "$a")
   st=$(herdr agent get "$a" 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["agent"]["agent_status"])' 2>/dev/null || echo gone)
-  case "$st" in blocked|done|idle) ;; *) echo "OK $a $st"; continue;; esac
+  case "$st" in blocked|done|idle) ;; *) echo "OK $s $st"; continue;; esac
   scr=$(herdr agent read "$a" --source visible 2>/dev/null); cur=$(echo "$scr" | grep "❯" | tail -1)
   if echo "$scr" | grep -q "issue-end 10단계" && echo "$cur" | grep -q "1. 만든다"; then
-    herdr agent send-keys "$a" enter >/dev/null; echo "AUTO $a PR 생성 → 만든다"
+    herdr agent send-keys "$a" enter >/dev/null; echo "AUTO $s PR 생성 → 만든다"
   elif echo "$scr" | grep -q "issue-end 11단계" && echo "$scr" | grep -q "종료"; then
-    echo "AUTO $a $("$H/end-tab.sh" "$a")"
+    echo "AUTO $s $("$H/end-tab.sh" "$a")"
   elif echo "$scr" | grep -q "issue-merge 6단계" && echo "$cur" | grep -q "1\. 전부 승인"; then
     bad=$(batch_mismatch "$a" "$scr")
     if [ -z "$bad" ]; then
-      herdr agent send-keys "$a" enter >/dev/null; echo "AUTO $a issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)"
-    else echo "NEEDS $a 일괄 승인 기준 불일치: $bad"; fi
+      herdr agent send-keys "$a" enter >/dev/null; echo "AUTO $s issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)"
+    else echo "NEEDS $s 일괄 승인 기준 불일치: $bad"; fi
   else
-    echo "NEEDS $a $st"; echo "$scr" | grep -v "^\s*$" | tail -22
+    echo "NEEDS $s $st"; echo "$scr" | grep -v "^\s*$" | tail -22
   fi
 done

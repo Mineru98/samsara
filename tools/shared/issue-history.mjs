@@ -59,7 +59,7 @@ const HINT = {
 
 function git(cwd, args) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
-  return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
+  return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: redact((r.stderr || '').trim()) };
 }
 
 /**
@@ -160,7 +160,7 @@ export function remoteBranchHead(cwd, branch, remote = 'origin') {
   const ref = `refs/heads/${branch}`;
   const r = git(cwd, ['ls-remote', '--exit-code', remote, ref]);
   if (r.code === 2) return null;
-  if (r.code !== 0) throw new Error(`원격 ${remote} 의 ${ref} 를 조회하지 못했다: ${r.err || r.out}`);
+  if (r.code !== 0) throw new Error(`원격 ${remote} 의 ${ref} 를 조회하지 못했다: ${redact(r.err || r.out)}`);
   const line = r.out.split('\n').find((l) => l.endsWith(`\t${ref}`));
   return line ? line.split('\t')[0] : null;
 }
@@ -263,7 +263,7 @@ function prePushHook(cwd, remote, url, { ref, src, sha, lease }) {
     fs.writeFileSync(path.join(dir, 'stdin'), input);
     const r = git(cwd, ['hook', 'run', '--ignore-missing', `--to-stdin=${path.join(dir, 'stdin')}`, 'pre-push', '--', remote, url]);
     if (r.code === 0 && (r.out || r.err)) process.stderr.write(`${redact([r.out, r.err].filter(Boolean).join('\n'))}\n`);
-    return r.code === 0 ? r : { ...r, err: `pre-push 훅이 push 를 막았다: ${r.err || r.out}` };
+    return r.code === 0 ? r : { ...r, err: `pre-push 훅이 push 를 막았다: ${redact(r.err || r.out)}` };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

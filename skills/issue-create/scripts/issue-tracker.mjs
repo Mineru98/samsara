@@ -104,7 +104,7 @@ export const gitHost = {
 
   auth() {
     const r = run('gh', ['auth', 'status']);
-    return { ok: r.code === 0, error: ghAuthError(r), detail: r.code === 0 ? (r.err || r.out) : r.err || null };
+    return { ok: r.code === 0, error: ghAuthError(r), detail: r.code === 0 ? redact(r.err || r.out) : r.err || null };
   },
 
   /** owner/name + private 여부. gh 실패 시 origin URL 파싱으로 낮춰 잡는다. */
@@ -173,7 +173,7 @@ export const gitHost = {
   mergeGovernance(branch, opts = {}) {
     const api = (args) => {
       const r = run('gh', ['api', ...args], opts);
-      if (r.code !== 0) return { ok: false, err: r.err || r.out };
+      if (r.code !== 0) return { ok: false, err: redact(r.err || r.out) };
       try {
         return { ok: true, body: JSON.parse(r.out) };
       } catch {
@@ -244,7 +244,7 @@ export const gitHost = {
   uploadAttachment(filePath, repo, opts = {}) {
     if (!this.hasAttachExtension(opts)) return { ok: false, reason: 'gh-attach 확장이 설치되어 있지 않음' };
     const r = run('gh', ['attach', 'upload', filePath, '-R', repo, '--json', 'href,name'], opts);
-    if (r.code !== 0) return { ok: false, reason: (r.err || r.out || 'gh attach 실패').split('\n')[0] };
+    if (r.code !== 0) return { ok: false, reason: redact(r.err || r.out || 'gh attach 실패').split('\n')[0] };
     try {
       const [item] = JSON.parse(r.out);
       if (!item?.href) return { ok: false, reason: 'gh attach 응답에 href 없음' };
@@ -275,7 +275,7 @@ function githubTracker(root, cfg) {
       return {
         ok: r.code === 0,
         error,
-        detail: r.code === 0 ? '로그인 상태' : (r.err || r.out || 'gh 인증 실패'),
+        detail: r.code === 0 ? '로그인 상태' : redact(r.err || r.out || 'gh 인증 실패'),
         hint: GH_AUTH_HINT[error] ?? null,
       };
     },
@@ -307,7 +307,7 @@ function githubTracker(root, cfg) {
       for (const l of labels) args.push('--label', l);
       if (assignee) args.push('--assignee', assignee);
       const r = run('gh', args, { ...opts, stdio: ['ignore', 'pipe', 'inherit'] });
-      if (r.code !== 0) return { ok: false, uncertain: Boolean(r.uncertain), err: r.err || r.out };
+      if (r.code !== 0) return { ok: false, uncertain: Boolean(r.uncertain), err: redact(r.err || r.out) };
       const url = (r.out.split('\n').find((l) => l.includes('/issues/')) ?? r.out).trim();
       const number = Number(url.match(/\/issues\/(\d+)/)?.[1]);
       return number ? { ok: true, number, url } : { ok: false, err: `이슈 번호 파싱 실패:\n${r.out}` };
@@ -417,7 +417,7 @@ export function curlJson({ method = 'GET', url, auth, body, timeout = 30 }) {
 
   const res = spawnSync('curl', args, { encoding: 'utf8', input: config.length ? curlConfig(config) : undefined });
   if (res.status !== 0) {
-    return { ok: false, status: 0, exit: res.status, err: (res.stderr || '').trim() || `curl exit ${res.status}` };
+    return { ok: false, status: 0, exit: res.status, err: redact((res.stderr || '').trim()) || `curl exit ${res.status}` };
   }
   const out = (res.stdout || '').trim();
   const nl = out.lastIndexOf('\n');

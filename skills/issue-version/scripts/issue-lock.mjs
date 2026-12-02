@@ -34,6 +34,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { threadId } from 'node:worker_threads';
+import { redact } from './issue-redact.mjs';
 
 /**
  * git-admin 을 기다리는 기한. 안에서 git-admin 을 잡는 바깥 lock(issue·worktree)을 기다리는 쪽도 이 값을 넘긴다.
@@ -98,7 +99,7 @@ function unknownOwnerHint({ owner, path: file, claim }) {
 /** git 실행이 실패한 이유. 저장소가 아닌 경우와 git 이 시그널로 죽거나 실행되지 못한 경우를 오류에서 구분할 수 있게 한다. */
 export function gitFailure(r) {
   const why = r.error?.code ?? (r.signal ? `signal ${r.signal}` : `exit ${r.status}`);
-  const detail = (r.stderr || '').trim().split('\n')[0];
+  const detail = redact((r.stderr || '').trim().split('\n')[0]);
   return detail ? `${why}: ${detail}` : why;
 }
 
@@ -173,7 +174,7 @@ export function readWorktreeList(cwd, extra = [], { timeout } = {}) {
       cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: timeout && Math.max(1, deadline - Date.now()),
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     });
-    const result = { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
+    const result = { code: r.status ?? 1, out: (r.stdout || '').trim(), err: redact((r.stderr || '').trim()) };
     if (result.code === 0 || Date.now() + 50 >= deadline || !/(failed to read|Invalid path) .*worktrees\//.test(result.err)) {
       return { ...result, diagnostic: gitFailure(r) };
     }

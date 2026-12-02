@@ -217,7 +217,10 @@ export function parseCandidateArgs(argv, command, accepted) {
     else if (a.startsWith('--')) {
       const value = argv[i + 1];
       list = null;
-      if (value === undefined || (value.startsWith('--') && a !== '--reason')) missing ??= a;
+      if (value === '') {
+        missing ??= a;
+        i += 1;
+      } else if (value === undefined || (value.startsWith('--') && a !== '--reason')) missing ??= a;
       else {
         out[a.slice(2)] = value;
         i += 1;

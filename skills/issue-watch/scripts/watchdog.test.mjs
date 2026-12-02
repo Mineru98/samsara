@@ -326,3 +326,50 @@ test('정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스�
     for (const ctx of [idle, working, blocked, missing, herdrDown, spawnFail]) rmSync(ctx.root, { recursive: true, force: true });
   }
 });
+
+for (const [name, body] of [['{}', '{}'], ['null', 'null'], ['agents 가 객체', '{"result":{"agents":{}}}'], ['상태 없는 오케스트레이터', '{"result":{"agents":[{"name":"orch-1","workspace_id":"w9"}]}}']]) {
+  test(`herdr agent list 가 예상 밖 JSON(${name})이면 Traceback 없이 herdr 조회 오류로 센다`, () => {
+    const ctx = setup({ ...OPEN_BATCH, 'agents.json': body });
+    try {
+      const r = run(ctx, base(ctx, ['--rounds', '1']));
+      assert.equal(r.status, 0, r.stderr);
+      assert.doesNotMatch(r.stderr, /Traceback|Error/);
+      const s = read(path.join(ctx.state, 'status.txt'));
+      assert.match(s, /^조회 오류: herdr 에이전트 목록/m);
+      assert.match(s, /^ {2}orch-1 — 알 수 없음 \(herdr 조회 실패\)$/m);
+    } finally {
+      rmSync(ctx.root, { recursive: true, force: true });
+    }
+  });
+}
+
+test('정수 옵션 오류는 그 옵션의 실제 하한을 말한다', () => {
+  const ctx = setup({});
+  try {
+    for (const [flag, min] of [['--interval', 1], ['--spawn-after', 1], ['--timeout', 1], ['--stall', 0], ['--wake-cooldown', 0], ['--rounds', 0]]) {
+      for (const value of ['abc', '-1', ...(min === 1 ? ['0'] : [])]) {
+        const r = run(ctx, [...base(ctx), flag, value]);
+        assert.equal(r.status, 2, `${flag} ${value}`);
+        assert.deepEqual(r.stderr.split('\n').slice(0, 3), [`✗ ${flag} 는 ${min} 이상의 정수다: ${value}`, '', '사용법: watchdog.sh --repo <저장소 경로> --version <X.Y.Z> --orch <오케스트레이터 에이전트 이름> [옵션]']);
+      }
+    }
+    assert.equal(run(ctx, [...base(ctx), '--stall', '0', '--rounds', '1']).status, 0, '대조군: 하한 0 옵션은 0 을 받는다');
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+test('값 옵션에 빈 문자열을 주면 값이 빠진 것으로 보고 원인·사용법과 exit 2 로 멈춘다', () => {
+  const ctx = setup({});
+  try {
+    for (const flag of ['--repo', '--version', '--orch', '--workspace', '--issues', '--interval', '--base', '--state-dir', '--plan', '--spawn-prompt', '--spawn-cmd', '--rounds']) {
+      const r = run(ctx, [...base(ctx), flag, '']);
+      assert.equal(r.status, 2, `${flag} '': ${r.stderr}`);
+      assert.deepEqual(r.stderr.split('\n').slice(0, 3), [`✗ ${flag} 에 값이 필요하다`, '', '사용법: watchdog.sh --repo <저장소 경로> --version <X.Y.Z> --orch <오케스트레이터 에이전트 이름> [옵션]']);
+      assert.equal(r.stdout, '');
+    }
+    assert.equal(read(path.join(ctx.fix, 'calls.log')), '');
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
