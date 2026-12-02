@@ -1,4 +1,4 @@
-R=/home/mineru/Documents/Github/samsara-issue-355-qa6 HEAD=a1a0b40
+R=/home/mineru/Documents/Github/samsara-issue-355-qa6 HEAD=ac80db2
 ######## 사용법 오류: stdout 0, exit 2, 설정 파일 안 만듦
 NEW   node exit=2  stdout=0    B stderr=564 B settings.json=no  config set
         err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다

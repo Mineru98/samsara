@@ -41,11 +41,15 @@ prepare() {
     lockfile-dir)      mkdir -p "$H/.issue/locks/global-user-settings.lock" ;;
     legacy-issue-dangling) legacy; ln -s "$H/nowhere" "$H/.issue" ;;
     legacy-issue-loop) legacy; ln -s "$H/.issue-b" "$H/.issue"; ln -s "$H/.issue" "$H/.issue-b" ;;
+    issue-600)         mkdir -p "$H/.issue"; echo '{}' > "$H/.issue/settings.json"; chmod 600 "$H/.issue" ;;
+    legacy-plugin-600) legacy; chmod 600 "$H/.issue-plugin" ;;
+    issue-link-600)    mkdir -p "$H/real/p/d"; echo '{}' > "$H/real/p/d/settings.json"; ln -s "$H/real/p/d" "$H/.issue"; chmod 600 "$H/real/p" ;;
+    settings-link-600) mkdir -p "$H/.issue" "$H/real/p"; echo '{}' > "$H/real/p/s.json"; ln -s "$H/real/p/s.json" "$H/.issue/settings.json"; chmod 600 "$H/real/p" ;;
     lockfile-symlink)  mkdir -p "$H/.issue/locks"; echo '{}' > "$H/elsewhere"; ln -s "$H/elsewhere" "$H/.issue/locks/global-user-settings.lock" ;;
   esac
 }
 
-STATES="${STATES:-issue-file issue-500-locks issue-500-nolocks locks-500 issue-loop settings-loop legacy-issue-500 issue-000 settings-000 settings-dir locks-file locks-loop legacy-issue-file legacy-home-500 legacy-000 lockfile-000 lockfile-symlink lockfile-dir legacy-issue-dangling legacy-issue-loop}"
+STATES="${STATES:-issue-file issue-500-locks issue-500-nolocks locks-500 issue-loop settings-loop legacy-issue-500 issue-000 settings-000 settings-dir locks-file locks-loop legacy-issue-file legacy-home-500 legacy-000 lockfile-000 lockfile-symlink lockfile-dir legacy-issue-dangling legacy-issue-loop issue-600 legacy-plugin-600 issue-link-600 settings-link-600}"
 CMDS=("detect" "status" "login" "config set terminals bash" "config get terminals" "plan" "install")
 printf 'impl\tstate\tcmd\texit\tTraceback\tPermissionError|OSError\tstderr첫줄\n'
 for st in $STATES; do
