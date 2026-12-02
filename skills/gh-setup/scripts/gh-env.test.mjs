@@ -474,6 +474,29 @@ with gh_env.settings_lock():
   assert.equal(fs.existsSync(path.join(s.home, '.issue', 'locks', 'global-user-settings.lock')), false);
 });
 
+test('LOCK_TIMEOUT 은 node·python 이 같은 한 줄로 쥔 프로세스와 조치를 알린다', { skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && '소유자 판정 불가') }, (t) => {
+  const s = sandbox(t);
+  const lock = path.join(s.home, '.issue', 'locks', 'global-user-settings.lock');
+  const probe = `const { withLocks } = await import(${JSON.stringify(pathToFileURL(path.join(DIR, 'issue-lock.mjs')).href)});
+const { reportSettingsError } = await import(${JSON.stringify(SETTINGS_URL)});
+reportSettingsError(() => withLocks([{ scope: 'global-user-settings' }], () => {}, { timeoutMs: 300, brief: true }));`;
+  const waiter = 'import sys\nsys.argv = ["gh_env.py"]\nimport gh_env\ngh_env.LOCK_TIMEOUT_S = 0.3\nwith gh_env.settings_lock(brief=True):\n    pass';
+  const r = spawnSync(PYTHON, ['-c', `
+import json, os, socket, subprocess, sys
+sys.argv = ["gh_env.py"]
+import gh_env
+with gh_env.settings_lock():
+    node = subprocess.run([${JSON.stringify(process.execPath)}, "--input-type=module", "-e", ${JSON.stringify(probe)}], capture_output=True, text=True)
+    py = subprocess.run([sys.executable, "-c", ${JSON.stringify(waiter)}], capture_output=True, text=True)
+print(json.dumps({"pid": os.getpid(), "host": socket.gethostname(), "node": [node.returncode, node.stderr], "py": [py.returncode, py.stderr]}))
+`], { cwd: DIR, env: s.env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  const expected = `✗ LOCK_TIMEOUT: global-user-settings (${lock}) — 다른 프로세스(pid ${out.pid} @ ${out.host})가 이 lock 을 쥐고 있어 기다리다 멈췄다. 그 작업이 끝난 뒤 다시 실행한다.\n`;
+  assert.deepEqual(out.node, [1, expected]);
+  assert.deepEqual(out.py, [1, expected]);
+});
+
 test('gh_env.py 는 쥔 동안 lock 파일이 지워져도 놓을 때 예외 없이 끝난다', { skip: !PYTHON && 'python 없음' }, (t) => {
   const s = sandbox(t);
   const r = spawnSync(PYTHON, ['-c', `

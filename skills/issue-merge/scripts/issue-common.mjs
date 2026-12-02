@@ -1048,12 +1048,15 @@ export function resolveSetting(key, { root, override, settings, persist = false 
 /**
  * resolveSetting 과 같지만 허용되지 않는 값이면 던지지 않고 { value: null, source: 'invalid', error } 를 돌려준다.
  * 잘못된 값을 미설정처럼 다루고 기본값이나 질문으로 넘어가는 reader 가 쓴다. 손상·읽기 오류는 그대로 던진다.
+ * 그 reader 는 멈추지 않고 자기 조치를 붙여 경고하므로, 돌려주는 error 에는 '다시 실행한다' 조치가 없다.
  */
 export function resolveSettingOrInvalid(key, opts) {
   try {
     return resolveSetting(key, opts);
   } catch (error) {
-    if (error instanceof SettingsError && error.code === 'SETTINGS_INVALID') return { value: null, source: 'invalid', error };
+    if (error instanceof SettingsError && error.code === 'SETTINGS_INVALID') {
+      return { value: null, source: 'invalid', error: new SettingsError(error.code, error.file, error.detail) };
+    }
     throw error;
   }
 }

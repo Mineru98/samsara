@@ -856,3 +856,37 @@ test('#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 
     assert.deepEqual(json(s.project), bad, '잘못 쓴 값을 판별 결과로 덮지 않는다');
   }
 });
+
+test('#355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나고, 경고 뒤 계속하는 reader 의 오류에는 재실행 조치가 없다', async (t) => {
+  const { JournalError } = await import('./issue-journal.mjs');
+  const { LockError } = await import('./issue-lock.mjs');
+  const { resolveSettingValue } = await import('./issue-settings.mjs');
+  const { resolveSettingOrInvalid } = await import(COMMON_URL);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'm05-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'settings.json');
+  const thrown = (fn) => {
+    try {
+      fn();
+    } catch (error) {
+      return error;
+    }
+    throw new Error('오류가 나지 않았다');
+  };
+  const key = { scope: 'global-user-settings', path: path.join(dir, 'global-user-settings.lock') };
+  const errors = [
+    thrown(() => { fs.writeFileSync(file, '{"schemaVersion":-1}'); readSettingsFile(file); }),
+    thrown(() => { fs.writeFileSync(file, '{"schemaVersion":1}'); updateSettingsFile(file, { terminals: [`gh${'p'}_${'a'.repeat(24)}`] }, []); }),
+    thrown(() => resolveSettingValue('worktree.layout', { override: 'bogus' })),
+    thrown(() => resolveSettingValue('worktree.layout', { sources: [{ source: 'user', file, settings: { worktree: 'x' } }] })),
+    thrown(() => resolveSettingValue('worktree.layout', { sources: [{ source: 'user', file, settings: { worktree: { layout: 'bogus' } } }] })),
+    ...['JOURNAL_INVALID_TRANSITION', 'JOURNAL_NOT_FOUND', 'JOURNAL_CORRUPT', 'JOURNAL_UNSUPPORTED_SCHEMA'].map((code) => new JournalError(code, 'x')),
+    ...['LOCK_TIMEOUT', 'LOCK_OWNER_UNKNOWN', 'LOCK_HELD_IN_PROCESS', 'LOCK_NOT_OWNER'].map((code) => new LockError(code, { ...key, owner: { pid: 1, host: 'h' } })),
+    new LockError('LOCK_ORDER_VIOLATION', { ...key, heldScope: 'issue', heldId: '1' }),
+  ];
+  for (const error of errors) assert.match(error.message, /(실행한다|보고한다)\.?$/, error.message);
+
+  const invalid = resolveSettingOrInvalid('worktree.layout', { settings: { worktree: { layout: 'bogus' } } });
+  assert.equal(invalid.error.code, 'SETTINGS_INVALID');
+  assert.doesNotMatch(invalid.error.message, /다시 실행한다/, invalid.error.message);
+});
