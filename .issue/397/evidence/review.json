@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "366bcc001a9f9e82910d3e30e90888667f90aa9c",
-  "reviewedSha": "9dff8204e3381b2787c2f9801af5e206967d39d3",
+  "mergeBase": "d29318d2294576dd3c01f61cb2058ab89696c80c",
+  "reviewedSha": "cb605b1777583d9526a8e9be8da2aa46a1cfe2ca",
   "coverage": {
     "total_files": 2,
     "reviewed_files": 2,
@@ -18,7 +18,7 @@
       "end_line": 620,
       "category": "test",
       "severity": "low",
-      "content": "완료 기준은 platform 이 문자열·숫자·true·배열·null·빈 객체일 때 plan·detect·status 의 exit 가 node·python 에서 같아야 한다고 하지만, 루프는 plan 과 status 만 실행하고 detect 는 부르지 않습니다. 지금 python detect_settings 는 platform 을 새 dict 로 덮어써 리뷰 중 수동 실행(6가지 값 모두 node=0, python=0, Traceback 0)에서는 문제가 없었습니다. 그래도 detect 경로가 회귀하면 이 테스트로는 잡히지 않습니다. 루프 안에서 설정 파일을 다시 쓴 뒤 node·python detect 의 exit 를 비교하고 python stderr 에 Traceback 이 없는지 확인하는 단언을 추가하길 권합니다."
+      "content": "상시 회귀 테스트는 plan과 status만 실행하여 detect 경로의 회귀를 감지하지 못합니다. 별도 병합 전 재현에서는 일곱 platform 값에 대해 Node.js·Python·sh의 detect를 포함한 63회 실행이 모두 통과했습니다."
     }
   ]
 }

@@ -599,12 +599,13 @@ test('#356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 07
   }
 });
 
-test('#356 platform 이 없거나 null 인 설정에서 gh_env.py plan 은 node 와 같이 감지한 arch 로 계획한다', { skip: !PYTHON && 'python 없음' }, (t) => {
+test('#356·#397 platform 이 없거나 객체가 아닌 설정에서 gh_env.py plan·status 는 node 와 같이 감지한 arch 로 계획한다', { skip: !PYTHON && 'python 없음' }, (t) => {
   const s = sandbox(t);
   const run = (argv, ...args) => spawnSync(argv[0], [...argv.slice(1), ...args], { env: s.env, encoding: 'utf8' });
   const nodeCli = [process.execPath, path.join(DIR, 'gh-env.mjs')];
   const pyCli = [PYTHON, '-I', path.join(DIR, 'gh_env.py')];
-  for (const settings of [{ schemaVersion: 1, terminals: ['bash'] }, { schemaVersion: 1, platform: null }]) {
+  const platforms = [null, 'x', 5, true, ['x'], [], {}].map((platform) => ({ schemaVersion: 1, platform }));
+  for (const settings of [{ schemaVersion: 1, terminals: ['bash'] }, ...platforms]) {
     const label = JSON.stringify(settings);
     fs.writeFileSync(s.file, label);
     const node = run(nodeCli, 'plan', '--os', 'macos');
