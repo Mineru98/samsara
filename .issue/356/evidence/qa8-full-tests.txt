@@ -1,0 +1,9 @@
+명령: TMPDIR=<scratchpad>/tmp node --test $(git ls-files '*.test.mjs')  (2차 리뷰 수정 반영본, 커밋 전)
+ℹ tests 1212
+ℹ suites 18
+ℹ pass 1202
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 10
+ℹ todo 0
+ℹ duration_ms 151508.674491

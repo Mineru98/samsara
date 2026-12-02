@@ -4,250 +4,94 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "31f317f90596b3437f05087be9e97b7e84287339",
-  "reviewedSha": "5903451de31a6fd8839c90ff031850cddf21fd39",
+  "mergeBase": "eb2aca224c1cf89e95d125728d2cd9a9a4186d32",
+  "reviewedSha": "88f6f292d54cdc714ce18f3d3a166b32871c3851",
   "coverage": {
-    "total_files": 88,
-    "reviewed_files": 37,
+    "total_files": 15,
+    "reviewed_files": 5,
     "skipped_files": [
       {
-        "path": "skills/gh-setup/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. c774392 기준 sh scripts/check-shared.sh 통과(20 sources, 76 copies match)"
       },
       {
-        "path": "skills/gh-setup/scripts/issue-redact.mjs",
-        "reason": "tools/shared/issue-redact.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. c774392 기준 sh scripts/check-shared.sh 통과(20 sources, 76 copies match)"
       },
       {
-        "path": "skills/github-issue-pr-convention/scripts/issue-redact.mjs",
-        "reason": "tools/shared/issue-redact.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. c774392 기준 sh scripts/check-shared.sh 통과(20 sources, 76 copies match)"
       },
       {
-        "path": "skills/herdr-orch/scripts/issue-redact.sh",
-        "reason": "tools/shared/issue-redact.sh 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. c774392 기준 sh scripts/check-shared.sh 통과(20 sources, 76 copies match)"
       },
       {
-        "path": "skills/issue-create/scripts/issue-common.mjs",
-        "reason": "tools/shared/issue-common.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. c774392 기준 sh scripts/check-shared.sh 통과(20 sources, 76 copies match)"
       },
       {
-        "path": "skills/issue-create/scripts/issue-docs.mjs",
-        "reason": "tools/shared/issue-docs.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. c774392 기준 sh scripts/check-shared.sh 통과(20 sources, 76 copies match)"
       },
       {
-        "path": "skills/issue-create/scripts/issue-exec.mjs",
-        "reason": "tools/shared/issue-exec.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-history.mjs",
-        "reason": "tools/shared/issue-history.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-media.mjs",
-        "reason": "tools/shared/issue-media.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-redact.mjs",
-        "reason": "tools/shared/issue-redact.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-tracker.mjs",
-        "reason": "tools/shared/issue-tracker.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "scripts/build-phase-capability-bundle.mjs 생성물이다. --check 결과 closure 104/104 일치, capability bundle 3 copies match 를 확인했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/capture.mjs",
-        "reason": "tools/shared/capture.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-common.mjs",
-        "reason": "tools/shared/issue-common.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-docs.mjs",
-        "reason": "tools/shared/issue-docs.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-exec.mjs",
-        "reason": "tools/shared/issue-exec.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-history.mjs",
-        "reason": "tools/shared/issue-history.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-media.mjs",
-        "reason": "tools/shared/issue-media.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-redact.mjs",
-        "reason": "tools/shared/issue-redact.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-tracker.mjs",
-        "reason": "tools/shared/issue-tracker.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "scripts/build-phase-capability-bundle.mjs 생성물이다. --check 결과 closure 104/104 일치, capability bundle 3 copies match 를 확인했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-common.mjs",
-        "reason": "tools/shared/issue-common.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-docs.mjs",
-        "reason": "tools/shared/issue-docs.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-exec.mjs",
-        "reason": "tools/shared/issue-exec.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-history.mjs",
-        "reason": "tools/shared/issue-history.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-media.mjs",
-        "reason": "tools/shared/issue-media.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-redact.mjs",
-        "reason": "tools/shared/issue-redact.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
-        "reason": "tools/shared/issue-tracker.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-merge/scripts/worktree-provider.mjs",
-        "reason": "tools/shared/worktree-provider.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-history.mjs",
-        "reason": "tools/shared/issue-history.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-redact.mjs",
-        "reason": "tools/shared/issue-redact.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "tools/shared/issue-settings.mjs 의 생성 사본. c774392 기준 sh scripts/check-shared.sh 통과(20 sources, 76 copies match)"
       },
       {
         "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "scripts/build-phase-capability-bundle.mjs 생성물이다. --check 결과 closure 104/104 일치, capability bundle 3 copies match 를 확인했다."
+        "reason": "생성 해시 번들. c774392 기준 node scripts/build-phase-capability-bundle.mjs --check 통과(closure 104/104, 3 copies match)"
       },
       {
-        "path": "skills/issue-start/scripts/capture.mjs",
-        "reason": "tools/shared/capture.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 해시 번들. c774392 기준 node scripts/build-phase-capability-bundle.mjs --check 통과(closure 104/104, 3 copies match)"
       },
       {
-        "path": "skills/issue-start/scripts/issue-common.mjs",
-        "reason": "tools/shared/issue-common.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-docs.mjs",
-        "reason": "tools/shared/issue-docs.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-exec.mjs",
-        "reason": "tools/shared/issue-exec.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-history.mjs",
-        "reason": "tools/shared/issue-history.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-media.mjs",
-        "reason": "tools/shared/issue-media.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-redact.mjs",
-        "reason": "tools/shared/issue-redact.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-tracker.mjs",
-        "reason": "tools/shared/issue-tracker.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-start/scripts/worktree-provider.mjs",
-        "reason": "tools/shared/worktree-provider.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-exec.mjs",
-        "reason": "tools/shared/issue-exec.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-lock.mjs",
-        "reason": "tools/shared/issue-lock.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-media.mjs",
-        "reason": "tools/shared/issue-media.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-redact.mjs",
-        "reason": "tools/shared/issue-redact.mjs 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
-      },
-      {
-        "path": "skills/issue-watch/scripts/issue-redact.sh",
-        "reason": "tools/shared/issue-redact.sh 의 바이트 동일 사본이다(sh scripts/check-shared.sh: 20 sources, 76 copies match). 원본을 리뷰했다."
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 해시 번들. c774392 기준 node scripts/build-phase-capability-bundle.mjs --check 통과(closure 104/104, 3 copies match)"
       }
     ]
   },
   "findings": [
     {
-      "path": "tools/shared/issue-redact.sh",
-      "start_line": 23,
-      "end_line": 25,
-      "category": "bug",
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 537,
+      "end_line": 537,
+      "category": "other",
       "severity": "low",
-      "content": "1회차 medium(여러 줄 PEM)은 고쳐졌다. BEGIN·본문·END 를 통째로 가리고 뒤 문장도 남긴다(args.test.mjs 새 사례 통과, 직접 실행으로도 확인). 다만 bash 의 ${out//pat/rep} 는 가장 긴 매치를 바꾸고 `*` 가 줄을 넘어 무엇이든 받아서 redact() 의 비탐욕 [\\s\\S]*? 와 범위가 다르다. 실측: 키 두 개 사이에 'middle text' 가 있으면 shown 은 첫 BEGIN 부터 마지막 END 까지 하나의 [REDACTED] 로 바꾸는데, redact() 는 'a\\n[REDACTED]\\nmiddle text\\n[REDACTED]\\nz' 로 가운데 문장을 남긴다. 또 '-----BEGIN CERTIFICATE----- … PRIVATE KEY-----' 처럼 PRIVATE KEY 가 아닌 BEGIN 이 앞에 있으면 25행 ${out%%-----BEGIN*} 이 인증서와 그 뒤 진단 문장까지 지운다(redact() 는 인증서를 남긴다). 비밀은 새지 않는다. 그러나 머리말의 '가리는 범위는 issue-redact.mjs 와 같다'(J06)와 어긋나고 원인 문장이 사라질 수 있다. 바깥 패턴을 `-----BEGIN [A-Z ]*PRIVATE KEY-----` 에 맞추고, 앞에서부터 하나씩 가장 가까운 END 까지 자르는 반복문으로 바꾼다. 키 두 개·인증서가 섞인 사례를 테스트에 더한다."
+      "content": "2차 지적이 그대로 남아 있다. prepareTarget 은 사용자 설정(~/.issue)뿐 아니라 writeProjectSettings → updateSettingsFile 경로의 저장소 설정(`<main>/.issue/settings.json`, bare 면 `<bare>/samsara/settings.json`)에도 쓰이므로, 저장소에 .issue 폴더가 아직 없을 때 만들어지는 저장소 쪽 .issue 도 0700 이 된다(2차 실측, umask 022: eb2aca2 는 755, 변경 후 700). M03 범위는 새 `~/.issue` 0700 이고 저장소 .issue 는 이후 `.issue/<번호>/evidence` 같은 산출물 폴더가 되므로 공용 체크아웃에서 동작이 바뀐다(추론). 의도한 변경이 아니라면 mode 를 사용자 설정 경로에서만 넘겨야 한다. 이번 변경이 만든 줄이다."
     },
     {
-      "path": "tools/shared/issue-redact.mjs",
-      "start_line": 31,
-      "end_line": 50,
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 1108,
+      "end_line": 1109,
+      "category": "bug",
+      "severity": "low",
+      "content": "c774392 로 platform 이 null 인 경우는 해소됐지만, platform 객체 안의 값이 null 인 설정({\"schemaVersion\":1,\"platform\":{\"os\":null,\"family\":null}})에서는 `.get(\"os\", \"unknown\")` 이 None 을 그대로 돌려 python `status` 가 `OS=None`, `FAMILY=None` 을 찍고 node(gh-env.mjs 558·559행 `settings.platform?.os ?? 'unknown'`)는 `OS=unknown`, `FAMILY=unknown` 을 찍는다(실측). 스택은 없고 exit 0 이다. 기본값 처리 방식은 변경 전부터 있던 것이고, c774392 가 이 두 줄을 platform_settings 로 바꿔 쓰면서 그대로 옮겼다. `platform_settings.get(\"os\") or \"unknown\"` 이면 node 의 ?? 와 같아진다(빈 문자열은 차이가 남음)."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 631,
+      "end_line": 632,
+      "category": "bug",
+      "severity": "low",
+      "content": "이전 지적이 그대로 남아 있다. detect_arch 는 arm64/aarch64 가 아니면 전부 \"x64\" 로 접지만 node 의 plan 폴백은 `process.arch` 원값을 쓴다. ppc64·s390x·riscv64·ia32 호스트에서는 platform 이 없거나 null 인 설정의 `대상:` 줄이 node 와 python 에서 달라, M04 의 'node 와 같이' 가 arm64/x64 호스트에서만 성립한다. 접는 식 자체는 변경 전부터 detect_settings 에 있었고, 이번 변경이 함수로 뽑아 plan 폴백에도 쓰게 했다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh-env.test.mjs",
+      "start_line": 589,
+      "end_line": 589,
+      "category": "test",
+      "severity": "low",
+      "content": "이전 지적이 그대로 남아 있다. node 결과에 `/(arm64|x64)/` 를 단언하므로 arm64/x64 가 아닌 호스트에서는 이 테스트가 실패한다(node 는 process.arch 원값). 그 호스트에서는 skip 하거나 기대값을 process.arch 기준으로 만들어야 한다. 이번 변경이 추가한 테스트다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 266,
+      "end_line": 294,
       "category": "security",
       "severity": "low",
-      "content": "1회차에 남긴 지적이고 아직 유효하다. ASSIGNMENT 는 첫 `이름=` 만 보고 값 [^\\s'\"]{8,} 가 뒤를 탐욕적으로 삼킨다. 그래서 앞 이름이 민감하지 않으면 뒤에 이어 붙은 민감한 NAME=값 이 남는다. 따옴표로 감싼 값도 매치되지 않는다. 재실측: redact('--build-arg=NPM_TOKEN=abcdefghijkl API_KEY=\"abcdefghijklmnop\"', {}) 와 셸 shown()(issue-redact.sh:32~38) 모두 입력을 그대로 돌려준다. 이제 run() 이 모든 gh·git err 에 이 규칙을 쓰므로(J05) 값 안의 `=` 뒤를 다시 검사하고, 값 앞의 따옴표를 선택적으로 허용하는 편이 '이름이 민감한 NAME=값' 범위 설명에 맞다."
-    },
-    {
-      "path": "skills/issue-watch/scripts/watchdog.sh",
-      "start_line": 240,
-      "end_line": 298,
-      "category": "bug",
-      "severity": "low",
-      "content": "1회차에 남긴 지적이고 아직 유효하다. check_agents(162~176)는 try/except 와 sys.exit(1) 로 감쌌다. 하지만 같은 파일의 다른 인라인 Python 은 d[\"unknown\"]·d[\"ready\"]·d[\"queues\"] 등을 try 없이 읽고 stderr 도 버리지 않는다. 해당 블록은 240~243(for 명령 치환 안이라 실패를 조회 오류로 세지도 않는다), 250~258, 291~298 이다. 입력이 자기 Node CLI 출력이라 가능성은 낮다. 그래도 deps·queue 출력 모양이 바뀌면 watchdog tab 에 Traceback 이 찍힌다. J07 범위(check_agents) 밖이라 남긴 것은 타당하다. 'Traceback 없음' 을 파일 전체로 맞추려면 같은 패턴으로 감싼다."
-    },
-    {
-      "path": "skills/herdr-orch/scripts/start-finish.sh",
-      "start_line": 14,
-      "end_line": 14,
-      "category": "style",
-      "severity": "low",
-      "content": "빈 값을 받은 값으로 되돌려 보일 때 아무것도 찍히지 않는다. 실측: `start-finish.sh a ''` → '✗ 메인 체크아웃 폴더가 없다: '(콜론 뒤 빈칸), exit 2. watch-tab.sh:17 의 `watch-tab.sh 0.4.0 ''` 도 '…- 로 시작할 수 없다: ' 로 끝난다. 같은 파일 watch-tab.sh:26 은 빈 이슈 목록을 \"''\" 로 보여 준다. 그래서 같은 변경 안에서 빈 값 표기가 갈리고, J04 의 '받은 값' 이 빈 값일 때 무엇을 받았는지 읽기 어렵다. args.test.mjs 의 빈 값 사례는 기대값이 '' 라 includes 검사가 늘 참이 되어 이 차이를 잡지 못한다. 빈 값이면 '' 로 보이게 하거나(예: shown 결과가 비면 \"''\"), 빈 값 분기를 [ -n \"$2\" ] 로 먼저 '값이 필요하다' 문구로 나눈다."
+      "content": "이전 지적이 그대로 남아 있다. _write_atomic 은 임시 파일을 `open(tmp, \"x\")`(0666 & ~umask)로 만들고 내용을 쓴 뒤에야 chmod 0600 한다. migrate_settings 도 293행 shutil.copyfile 뒤 294행 chmod 이다. umask 000 이고 ~/.issue 가 이미 0755 같은 기존 폴더면 그 사이 다른 사용자가 임시 파일을 읽을 수 있다. 새 폴더(0700)에서는 영향이 없다. sh 폴백은 `umask 077` 서브셸로 처음부터 0600 이라 창이 없으므로 python 도 `os.open(..., O_WRONLY|O_CREAT|O_EXCL, 0o600)` 으로 맞추는 편이 일관된다. chmod 줄은 이번 변경이 넣었고 open 방식은 변경 전부터다."
     }
   ]
 }
