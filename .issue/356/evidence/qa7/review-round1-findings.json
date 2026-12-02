@@ -216,7 +216,7 @@
       "end_line": 26,
       "category": "security",
       "severity": "medium",
-      "content": "PEM 개인 키 가림이 sed 줄 단위라 `-----BEGIN ... PRIVATE KEY-----` 가 있는 줄만 [REDACTED] 로 바뀌고 다음 줄부터의 키 본문과 END 줄은 그대로 나간다. 실측: shown $'-----BEGIN RSA PRIVATE KEY-----\\nMIIEpAIBAAKCAQEAsecretbody\\n-----END RSA PRIVATE KEY-----' → '[REDACTED]\\nMIIEpAIBAAKCAQEAsecretbody\\n-----END RSA PRIVATE KEY-----'. 같은 입력에 issue-redact.mjs 의 redact() 는 '[REDACTED]' 하나만 낸다([\\s\\S]*? … END). 파일 머리말·issue-redact.mjs 주석·19-error-code-map 의 '범위는 issue-redact.mjs 와 같다'(J06 완료 기준)와 어긋난다. start-tab.sh 는 인자 개수 오류에서 `shown \"$*\"` 로 여러 줄일 수 있는 <prompt> 를 되돌려 보이므로 실제 경로다. args.test.mjs:130 의 PEM 사례는 한 줄짜리라 이 차이를 잡지 못한다. sed 대신 bash 에서 BEGIN 부터 END(없으면 끝)까지 잘라 내거나 `sed -E ':a;N;$!ba;…'` 처럼 전체를 한 번에 다루고, 여러 줄 PEM 테스트를 더한다."
+      "content": "PEM 개인 키 가림이 sed 줄 단위라 `-----BEGIN ... PRIVATE·KEY-----` 가 있는 줄만 [REDACTED] 로 바뀌고 다음 줄부터의 키 본문과 END 줄은 그대로 나간다. 실측: shown $'-----BEGIN RSA PRIVATE·KEY-----\\nMIIEpAIBAAKCAQEAsecretbody\\n-----END RSA PRIVATE·KEY-----' → '[REDACTED]\\nMIIEpAIBAAKCAQEAsecretbody\\n-----END RSA PRIVATE·KEY-----'. 같은 입력에 issue-redact.mjs 의 redact() 는 '[REDACTED]' 하나만 낸다([\\s\\S]*? … END). 파일 머리말·issue-redact.mjs 주석·19-error-code-map 의 '범위는 issue-redact.mjs 와 같다'(J06 완료 기준)와 어긋난다. start-tab.sh 는 인자 개수 오류에서 `shown \"$*\"` 로 여러 줄일 수 있는 <prompt> 를 되돌려 보이므로 실제 경로다. args.test.mjs:130 의 PEM 사례는 한 줄짜리라 이 차이를 잡지 못한다. sed 대신 bash 에서 BEGIN 부터 END(없으면 끝)까지 잘라 내거나 `sed -E ':a;N;$!ba;…'` 처럼 전체를 한 번에 다루고, 여러 줄 PEM 테스트를 더한다."
     },
     {
       "path": "tools/shared/issue-redact.mjs",

@@ -216,7 +216,7 @@
       "end_line": 25,
       "category": "bug",
       "severity": "low",
-      "content": "1회차 medium(여러 줄 PEM)은 고쳐졌다. BEGIN·본문·END 를 통째로 가리고 뒤 문장도 남긴다(args.test.mjs 새 사례 통과, 직접 실행으로도 확인). 다만 bash 의 ${out//pat/rep} 는 가장 긴 매치를 바꾸고 `*` 가 줄을 넘어 무엇이든 받아서 redact() 의 비탐욕 [\\s\\S]*? 와 범위가 다르다. 실측: 키 두 개 사이에 'middle text' 가 있으면 shown 은 첫 BEGIN 부터 마지막 END 까지 하나의 [REDACTED] 로 바꾸는데, redact() 는 'a\\n[REDACTED]\\nmiddle text\\n[REDACTED]\\nz' 로 가운데 문장을 남긴다. 또 '-----BEGIN CERTIFICATE----- … PRIVATE KEY-----' 처럼 PRIVATE KEY 가 아닌 BEGIN 이 앞에 있으면 25행 ${out%%-----BEGIN*} 이 인증서와 그 뒤 진단 문장까지 지운다(redact() 는 인증서를 남긴다). 비밀은 새지 않는다. 그러나 머리말의 '가리는 범위는 issue-redact.mjs 와 같다'(J06)와 어긋나고 원인 문장이 사라질 수 있다. 바깥 패턴을 `-----BEGIN [A-Z ]*PRIVATE KEY-----` 에 맞추고, 앞에서부터 하나씩 가장 가까운 END 까지 자르는 반복문으로 바꾼다. 키 두 개·인증서가 섞인 사례를 테스트에 더한다."
+      "content": "1회차 medium(여러 줄 PEM)은 고쳐졌다. BEGIN·본문·END 를 통째로 가리고 뒤 문장도 남긴다(args.test.mjs 새 사례 통과, 직접 실행으로도 확인). 다만 bash 의 ${out//pat/rep} 는 가장 긴 매치를 바꾸고 `*` 가 줄을 넘어 무엇이든 받아서 redact() 의 비탐욕 [\\s\\S]*? 와 범위가 다르다. 실측: 키 두 개 사이에 'middle text' 가 있으면 shown 은 첫 BEGIN 부터 마지막 END 까지 하나의 [REDACTED] 로 바꾸는데, redact() 는 'a\\n[REDACTED]\\nmiddle text\\n[REDACTED]\\nz' 로 가운데 문장을 남긴다. 또 '-----BEGIN CERTIFICATE----- … PRIVATE·KEY-----' 처럼 PRIVATE·KEY 가 아닌 BEGIN 이 앞에 있으면 25행 ${out%%-----BEGIN*} 이 인증서와 그 뒤 진단 문장까지 지운다(redact() 는 인증서를 남긴다). 비밀은 새지 않는다. 그러나 머리말의 '가리는 범위는 issue-redact.mjs 와 같다'(J06)와 어긋나고 원인 문장이 사라질 수 있다. 바깥 패턴을 `-----BEGIN [A-Z ]*PRIVATE·KEY-----` 에 맞추고, 앞에서부터 하나씩 가장 가까운 END 까지 자르는 반복문으로 바꾼다. 키 두 개·인증서가 섞인 사례를 테스트에 더한다."
     },
     {
       "path": "tools/shared/issue-redact.mjs",

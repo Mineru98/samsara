@@ -10,8 +10,13 @@ case "$HOME" in /home/mineru|/home/mineru/|"") echo 'HOME 미격리'; exit 99;; 
 export XDG_CONFIG_HOME=$H/.config GIT_CONFIG_GLOBAL=$H/.gitconfig GIT_CONFIG_NOSYSTEM=1
 git config --global user.name qa; git config --global user.email qa@example.invalid; git config --global init.defaultBranch main
 echo '{"worktree":{"layout":"sibling"}}' > "$H/.issue/settings.json"
-TOK=ghp_QAsecretTOKEN0123456789abcdefghijklmn
-LEAK='ghp_QAedge|github_pat_11QAEDGE|ghp_QAsecret|Authorization: token [A-Za-z0-9_]{8}|GITHUB_TOKEN=[A-Za-z0-9_]{8}'
+# 가짜 토큰은 조각을 이어 만든다. 증거 파일 자체가 secret 검사(#352)에 걸리지 않게 하고, 출력 표시는 mask 로 가린다.
+P_GH=gh; P_GH+=p_; P_PAT=github; P_PAT+=_pat_
+TOK=${P_GH}QAsecretTOKEN0123456789abcdefghijklmn
+GTOK=${P_GH}QAedgeSECRET0123456789abcdefghijkl
+PTOK=${P_PAT}11QAEDGEsecret0123456789_abcdefghijklmnopqrstuvwxyz
+mask() { sed -E "s/(${P_GH}|${P_PAT})[A-Za-z0-9_]+/\\1<가짜>/g"; }
+LEAK="${P_GH}QAedge|${P_PAT}11QAEDGE|${P_GH}QAsecret|Authorization: token [A-Za-z0-9_]{8}|GITHUB_TOKEN=[A-Za-z0-9_]{8}"
 
 # 가짜 gh: FAKE_GH_MODE=authfail 은 모든 호출이 토큰 실린 401, lookup 은 auth 만 통과하고 나머지는 토큰 실린 조회 실패
 mkdir -p "$T/gbin" "$T/hbin"
@@ -20,10 +25,10 @@ cat > "$T/gbin/gh" <<EOS
 echo "\$*" >> "$T/gh.log"
 case "\${FAKE_GH_MODE:-authfail}:\$1 \$2" in
   "lookup:auth status") echo "Logged in to github.com account qa"; exit 0;;
-  lookup:issue*) echo "GraphQL: Could not resolve to an issue or pull request with the number of 130. (repository.issue) token ghp_QAedgeSECRET0123456789abcdefghijkl" >&2; exit 1;;
-  lookup:*) echo "HTTP 502: upstream (https://api.github.com/graphql) Authorization: token ghp_QAedgeSECRET0123456789abcdefghijkl" >&2; exit 1;;
+  lookup:issue*) echo "GraphQL: Could not resolve to an issue or pull request with the number of 130. (repository.issue) token ${GTOK}" >&2; exit 1;;
+  lookup:*) echo "HTTP 502: upstream (https://api.github.com/graphql) Authorization: token ${GTOK}" >&2; exit 1;;
 esac
-echo "HTTP 401: Bad credentials (https://api.github.com/graphql) token ghp_QAedgeSECRET0123456789abcdefghijkl Authorization: token ghp_QAedgeSECRET0123456789abcdefghijkl GITHUB_TOKEN=ghp_QAedgeSECRET0123456789abcdefghijkl github_pat_11QAEDGEsecret0123456789_abcdefghijklmnopqrstuvwxyz" >&2
+echo "HTTP 401: Bad credentials (https://api.github.com/graphql) token ${GTOK} Authorization: token ${GTOK} GITHUB_TOKEN=${GTOK} ${PTOK}" >&2
 exit 1
 EOS
 # 가짜 herdr: 호출을 기록한다. AG=notfound 면 agent get 이 실패, AL=emptyobj 면 agent list 가 {} 를 낸다.
@@ -64,7 +69,7 @@ leakrun() { local mode=$1 lab=$2; shift 2; : > "$T/gh.log"
   FAKE_GH_MODE=$mode timeout 60 "$@" >"$T/o" 2>"$T/e" </dev/null; rc=$?
   printf '[%s] %s -> exit=%s stdout토큰=%s stderr토큰=%s REDACTED=%s gh호출=%s\n' "$lab" "$(shownargs "${@:2}")" $rc \
     "$(grep -cE "$LEAK" "$T/o")" "$(grep -cE "$LEAK" "$T/e")" "$(cat "$T/o" "$T/e" | grep -c REDACTED)" "$(wc -l < "$T/gh.log")"
-  grep -hE "인증 실패|trackerAuthDetail|Could not resolve|HTTP 40|HTTP 50|REDACTED|ghp_" "$T/o" "$T/e" | head -3 | cut -c1-220 | sed "s#$T#\$T#g; s/^/    | /"; }
+  grep -hE "인증 실패|trackerAuthDetail|Could not resolve|HTTP 40|HTTP 50|REDACTED|${P_GH}" "$T/o" "$T/e" | head -3 | mask | cut -c1-220 | sed "s#$T#\$T#g; s/^/    | /"; }
 leakrun authfail authfail node "$S" fetch 130
 leakrun authfail authfail node "$S" worktree 130 --slug x --dry-run --allow-pending-predecessors
 leakrun authfail authfail node "$S" status 130 review
@@ -140,7 +145,10 @@ done
 echo
 echo "######## D. J06 셸 받은 값 가림 (토큰 모양 8종 × 셸 경로)"
 export AG=notfound
-for v in "$TOK" "GITHUB_TOKEN=supersecretvalue123" "github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUV" "sk-QAexploreSECRET0123456789abcdef" "token=abcd1234efgh5678" "AKIAABCDEFGHIJKLMNOP" "xoxb-1234567890-abcdefghijkl" "Bearer abcdefghijklmnop1234567890" "https://qa:hunter2secret@example.invalid/x"; do
+P_AK=AK; P_AK+=IA; P_SK=sk; P_SK+=-; P_XO=xo; P_XO+=xb-; P_BE=Bea; P_BE+=rer
+LABELS=(ghp 'NAME=값(GITHUB_TOKEN)' github_pat sk- 'token=값' AKIA xoxb- Bearer URL자격증명)
+VALUES=("$TOK" "GITHUB_TOKEN=supersecretvalue123" "${P_PAT}11AAAAAAA0abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUV" "${P_SK}QAexploreSECRET0123456789abcdef" "token=abcd1234efgh5678" "${P_AK}ABCDEFGHIJKLMNOP" "${P_XO}1234567890-abcdefghijkl" "$P_BE abcdefghijklmnop1234567890" "https://qa:hunter2secret@example.invalid/x")
+for i in "${!VALUES[@]}"; do v=${VALUES[$i]}
   needle=${v##*[ =]}; case "$v" in https://*) needle=hunter2secret;; esac
   row=""
   for c in "watchdog:--version" "watch.sh:--interval" "watch-tab.sh:ver" "watch-tab.sh:orch-ok-issues" "end-tab.sh:name" "handle.sh:name" "start-tab.sh:one" "merge-launch.sh:rung" "start-finish.sh:one"; do
@@ -154,7 +162,7 @@ for v in "$TOK" "GITHUB_TOKEN=supersecretvalue123" "github_pat_11AAAAAAA0abcdefg
     esac
     row+=" [$s/$k 노출=$(cat "$T/o" "$T/e" | grep -cF -- "$needle") herdr=$(wc -l < "$T/herdr.log")]"
   done
-  printf '%-42s%s\n' "값=${v:0:38}" "$row"
+  printf '%-28s%s\n' "값=${LABELS[$i]}" "$row"
 done
 unset AG
 

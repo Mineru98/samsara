@@ -1,4 +1,0 @@
-#!/bin/bash
-echo "$(date +%T.%N) $*" >> "${FAKE_GH_LOG:-/dev/null}"
-echo "HTTP 401: Bad credentials (https://api.github.com/graphql) token ghp_QAedgeSECRET0123456789abcdefghijkl Authorization: token ghp_QAedgeSECRET0123456789abcdefghijkl GITHUB_TOKEN=ghp_QAedgeSECRET0123456789abcdefghijkl github_pat_11QAEDGEsecret0123456789_abcdefghijklmnopqrstuvwxyz" >&2
-exit 1

@@ -2,12 +2,12 @@ REPO_SHA=31f317f90596b3437f05087be9e97b7e84287339
 
 ######## A. J05 외부 CLI 오류 가림 (가짜 gh 가 토큰을 실어 실패)
 [authfail] skills/issue-start/scripts/issue-start.mjs fetch 130 -> exit=4 stdout토큰=0 stderr토큰=1 REDACTED=0 gh호출=2
-    | ✗ github 인증 실패: HTTP 401: Bad credentials (https://api.github.com/graphql) token ghp_QAedgeSECRET0123456789abcdefghijkl Authorization: token ghp_QAedgeSECRET0123456789abcdefghijkl GITHUB_TOKEN=ghp_QAedgeSECRET0
+    | ✗ github 인증 실패: HTTP 401: Bad credentials (https://api.github.com/graphql) token ghp_<가짜> Authorization: token ghp_<가짜> GITHUB_TOKEN=ghp_<가짜> github_pat_<가짜>
 [authfail] skills/issue-start/scripts/issue-start.mjs worktree 130 --slug x --dry-run --allow-pending-predecessors -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=0 gh호출=0
 [authfail] skills/issue-start/scripts/issue-start.mjs status 130 review -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=2
     | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]
 [authfail] skills/issue-end/scripts/issue-end.mjs context --issue 130 -> exit=0 stdout토큰=1 stderr토큰=0 REDACTED=0 gh호출=5
-    |   "trackerAuthDetail": "HTTP 401: Bad credentials (https://api.github.com/graphql) token ghp_QAedgeSECRET0123456789abcdefghijkl Authorization: token ghp_QAedgeSECRET0123456789abcdefghijkl GITHUB_TOKEN=ghp_QAedgeSECRET012
+    |   "trackerAuthDetail": "HTTP 401: Bad credentials (https://api.github.com/graphql) token ghp_<가짜> Authorization: token ghp_<가짜> GITHUB_TOKEN=ghp_<가짜> github_pat_<가짜>",
 [authfail] skills/issue-end/scripts/issue-end.mjs status 130 review -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=2
     | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]
 [authfail] skills/issue-merge/scripts/issue-merge.mjs candidates --base main -> exit=2 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=1
@@ -29,7 +29,7 @@ Journal·.issue 기록 안 토큰: 0개 파일
     o| {
 [J02] skills/issue-end/scripts/issue-end.mjs commit-check --base '' -> exit=0 첫줄✗=0 둘째줄빈=0 사용법=0 gh호출=0 부작용=0
     o| {
-[J02] skills/issue-end/scripts/issue-end.mjs pure-tree --issue 9 --ref '' -> exit=0 첫줄✗=0 둘째줄빈=0 사용법=0 gh호출=0 부작용=branches=1 worktrees=1 settings=2283777937 -> branches=1 worktrees=2 settings=2283777937
+[J02] skills/issue-end/scripts/issue-end.mjs pure-tree --issue 9 --ref '' -> exit=0 첫줄✗=0 둘째줄빈=0 사용법=0 gh호출=0 부작용=branches=1 worktrees=1 settings=3687178350 -> branches=1 worktrees=2 settings=3687178350
     o| {
 [J02] skills/issue-merge/scripts/issue-merge.mjs inventory --base '' -> exit=0 첫줄✗=0 둘째줄빈=0 사용법=0 gh호출=4 부작용=0
     o| {
@@ -134,15 +134,15 @@ Journal·.issue 기록 안 토큰: 0개 파일
     e| 사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]
 
 ######## D. J06 셸 받은 값 가림 (토큰 모양 8종 × 셸 경로)
-값=ghp_QAsecretTOKEN0123456789abcdefghijk [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
-값=GITHUB_TOKEN=supersecretvalue123       [watchdog/--version 노출=1 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
-값=github_pat_11AAAAAAA0abcdefghijklmnopq [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
-값=sk-QAexploreSECRET0123456789abcdef     [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
-값=token=abcd1234efgh5678                 [watchdog/--version 노출=1 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
-값=AKIAABCDEFGHIJKLMNOP                   [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
-값=xoxb-1234567890-abcdefghijkl           [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
-값=Bearer abcdefghijklmnop1234567890      [watchdog/--version 노출=1 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
-값=https://qa:hunter2secret@example.inval [watchdog/--version 노출=1 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=ghp                      [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=NAME=값(GITHUB_TOKEN)   [watchdog/--version 노출=1 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=github_pat               [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=sk-                      [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=token=값                [watchdog/--version 노출=1 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=AKIA                     [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=xoxb-                    [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=Bearer                   [watchdog/--version 노출=1 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=URL자격증명          [watchdog/--version 노출=1 herdr=0] [watch.sh/--interval 노출=1 herdr=0] [watch-tab.sh/ver 노출=1 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=4] [end-tab.sh/name 노출=1 herdr=1] [handle.sh/name 노출=1 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
 
 ######## E. J07 watchdog 예상 밖 herdr JSON · J13 --interval 하한 문구
 [J07] agent list={} -> exit=0 Traceback=1 KeyError=1 stderr줄=5
@@ -160,5 +160,5 @@ Journal·.issue 기록 안 토큰: 0개 파일
     e| ✗ --stall 는 0 이상의 정수다: abc
 [J02-watchdog] skills/issue-watch/scripts/watchdog.sh --repo $T/work --version 0.4.0 --orch o --workspace w9 --issues '' -> exit=124 herdr=2 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=0
     e| Terminated
-    o| === 2026-12-02 10:42:53 · version:0.4.0 배치 감시
+    o| === 2026-12-02 11:24:12 · version:0.4.0 배치 감시
 rc=0
