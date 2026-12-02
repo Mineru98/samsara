@@ -34,6 +34,7 @@ description: 현재 버전을 판정해 한 단계 올리고 GitHub 태그와 �
     <rule>막을 때는 무엇을 하면 되는지 함께 알린다. 파일끼리 어긋났거나 값이 비었으면 `set <버전>` 으로 하나에 맞춘 뒤 올린다. `set` 이 고칠 수 없는 것은 파일이 아예 없거나 JSON 이 깨진 경우뿐이고, 그때는 무엇이 막는지와 무엇을 해야 하는지 파일 이름과 함께 적는다. 사용자가 7개 파일을 손으로 뒤지게 두지 않는다.</rule>
     <rule>`set` 은 파일만 바꾼다. 커밋도 브랜치 생성도 하지 않으므로 기본 브랜치에서 부르면 그 자리가 dirty 해진다. 릴리즈 흐름 안에서 쓸 때는 `bump --branch` 가 만든 브랜치 위에서 부른다.</rule>
     <rule>태그와 파일 버전이 어긋났을 때는 `DRIFT_DIRECTION` 으로 갈린다. `tag-ahead` 와 `files-inconsistent` 는 사고이므로 사용자에게 알리고 판단을 받는다. `files-ahead` 는 bump PR 이 merge 된 정상 상태이므로 묻지 않고 2단계로 간다.</rule>
+    <rule>저장소에 `scripts/release-check.sh` 가 있으면 bump 전에 돌리고, 실패하면 bump PR 을 만들지 않는다.</rule>
     <rule>1단계는 PR 생성에서 멈춘다. PR 을 스스로 merge 하거나 그대로 태그로 넘어가지 않는다.</rule>
     <rule>기본 브랜치에 직접 커밋하지 않는다. bump 는 항상 `release/vX.Y.Z` 브랜치에서 한다.</rule>
     <rule>2단계 진입 판정은 `current` 의 `DRIFT_DIRECTION=files-ahead` 하나로 한다. 2단계에서 발행할 버전은 `FILE_VERSIONS` 에 이미 들어 있는 값이며, 호출 인자로 다시 계산하지 않는다.</rule>
@@ -212,6 +213,15 @@ DRIFT_DIRECTION=files-ahead   →  bump PR 이 이미 merge 됐다.  4단계(태
 인자가 파일 버전과 맞지 않으면 그 사실을 한 줄 알리고 파일 버전으로 진행한다.
 
 ## 3단계 — bump PR (1단계)
+
+저장소 루트에 `scripts/release-check.sh` 가 있으면 먼저 돌린다. 저장소가 정한 릴리즈 전 검사다.
+
+```bash
+sh scripts/release-check.sh
+```
+
+마지막 줄이 `RELEASE_CHECK=pass` 가 아니면(exit ≠ 0) 여기서 멈추고 bump PR 을 만들지 않는다.
+실패 항목(`RELEASE_CHECK=fail <항목>`)과 `skip:` 줄을 그대로 보고한다. 파일이 없으면 이 검사를 건너뛴다.
 
 ```bash
 node <skill>/scripts/issue-version.mjs plan <level>
