@@ -1102,10 +1102,11 @@ def cmd_config(action, key, value):
 
 def emit(settings, extra=None):
     gh = settings.get("gh") or {}
+    platform_settings = settings.get("platform") or {}
     out = {
         "RUNTIME": RUNTIME,
-        "OS": settings.get("platform", {}).get("os", "unknown"),
-        "FAMILY": settings.get("platform", {}).get("family", "unknown"),
+        "OS": platform_settings.get("os", "unknown"),
+        "FAMILY": platform_settings.get("family", "unknown"),
         "TERMINAL": (settings.get("terminals") or [""])[0],
         "DOWNLOADER": (settings.get("downloaders") or [""])[0],
         "GH_INSTALLED": 1 if gh.get("installed") else 0,
