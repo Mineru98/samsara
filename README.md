@@ -251,7 +251,7 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 | --- | --- | --- |
 | Linux aarch64 · Claude Code 2.1.333 | 확인 | 격리 `HOME` 에서 로컬 마켓플레이스 등록, `claude plugin install`, 0.3.15 → 0.4.0 `claude plugin update`, `uninstall`·`marketplace remove` 뒤 v0.3.15 사본으로 재설치. 설치본의 `hooks.json` 명령을 `CLAUDE_PLUGIN_ROOT` 로 직접 실행했고 스킬 스크립트를 실행. 아래 Codex 와 함께 확인 항목 58개 통과 |
 | Linux aarch64 · Codex CLI 0.172.0 | 확인 | 같은 격리 환경에서 로컬 마켓플레이스 등록, `codex plugin add` 로 0.3.15 설치와 0.4.0 갱신, `codex plugin remove`·`marketplace remove` 뒤 v0.3.15 사본으로 재설치 |
-| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `8f3a229`(main `6a3ae09` 에 이 브랜치를 얹은 커밋), 코드 트리 `2c6a60d9664f`. 전체 `*.test.mjs` 64개 파일 1209건 중 1197 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `0ca6974`(main `eb2aca2` 에 이 브랜치를 얹은 커밋), 코드 트리 `95b5d774ffd4`. 전체 `*.test.mjs` 64개 파일 1210건 중 1198 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
 | 실제 세션 안의 hook 실행 · Codex hook 신뢰(`/hooks`) | 미확인 | 로그인된 대화형 세션이 필요해 자동 실험에 넣지 못함. hook 명령은 위처럼 직접 실행함 |
 | GitHub 원본 마켓플레이스(`Mineru98/samsara`) | 미확인 | 0.4.0 이 아직 릴리즈 전이라 로컬 사본으로 대신함 |
 | Linux aarch64 · Grok Build 1.0.97 | 확인 | 빈 `HOME` 에서 위 설치 명령으로 GitHub 원본 설치, `plugin list`·`details`. 로컬 git 사본으로 0.3.14 설치 뒤 `grok plugin update samsara` 로 0.3.15 갱신. `marketplace add` 가 저장소 루트 플러그인을 받지 않는 것도 확인 |

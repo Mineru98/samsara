@@ -230,14 +230,14 @@ export async function runHookCommand(command, { cwd, env, timeoutMs, logFile, gr
   const started = Date.now();
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const chunks = [];
-  const child = spawn('sh', ['-c', command], { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  child.stdout.on('data', (d) => chunks.push(d));
-  child.stderr.on('data', (d) => chunks.push(d));
   // 이 프로세스가 신호로 끝나면 hook 그룹이 고아로 남는다. 그룹을 먼저 정리하고 같은 신호로 다시 끝낸다.
   // sh 는 이 프로세스가 거둬야 사라진다. 먼저 끝나면 sh 는 입양한 프로세스가 거둘 때까지 좀비로 남으므로(#373),
   // sh 의 exit 를 받은 뒤에 다시 끝낸다. 그 사이 setup 흐름은 exit 를 기다리고 있어 environment.json 을 쓰지 않는다.
   // environment.json 은 running 으로 남고, pid 가 죽었으므로 gate 는 SETUP_INTERRUPTED 로 막는다.
+  // 처리기는 spawn 전에 단다. spawn 이 돌아오면 sh 는 이미 돌고 있어, 뒤에 달면 그 사이 온 신호가 기본 동작으로
+  // 이 프로세스만 끝내고 hook 그룹을 남긴다(#373 M02). 처리기는 이 동기 구간이 끝난 뒤에만 돌므로 그때 child 는 정해져 있다.
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  let child;
   let childExited = false;
   const onSignal = (signal) => {
     for (const name of signals) process.removeListener(name, onSignal);
@@ -248,6 +248,14 @@ export async function runHookCommand(command, { cwd, env, timeoutMs, logFile, gr
     setTimeout(reraise, SIGNAL_REAP_MS);
   };
   for (const name of signals) process.on(name, onSignal);
+  try {
+    child = spawn('sh', ['-c', command], { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    for (const name of signals) process.removeListener(name, onSignal);
+    throw error;
+  }
+  child.stdout.on('data', (d) => chunks.push(d));
+  child.stderr.on('data', (d) => chunks.push(d));
   child.once('exit', () => { childExited = true; });
   const exited = new Promise((resolve) => {
     child.on('error', (error) => resolve({ code: null, error }));
