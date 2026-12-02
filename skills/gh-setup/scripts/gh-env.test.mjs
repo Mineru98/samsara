@@ -711,6 +711,8 @@ test('#355 손상 JSON·객체 아님·잘못된 schemaVersion 설정에서 읽�
     ['잘린 JSON', '{"schemaVersion":1,"termin', NOT_JSON],
     ['빈 파일', '', NOT_JSON],
     ['NaN', '{"schemaVersion":NaN}', NOT_JSON],
+    ['Infinity', '{"schemaVersion":Infinity}', NOT_JSON],
+    ['UTF-8 아닌 바이트', Buffer.from([0xff, ...Buffer.from('{"schemaVersion":1}')]), NOT_JSON],
     ['배열', '[]', NOT_OBJECT],
     ['문자열', '"x"', NOT_OBJECT],
     ['schemaVersion -1', '{"schemaVersion":-1}', BAD_VERSION],
@@ -730,19 +732,27 @@ test('#355 손상 JSON·객체 아님·잘못된 schemaVersion 설정에서 읽�
         const py = spawnSync(PYTHON, [path.join(DIR, 'gh_env.py'), ...args], { env: s.env, encoding: 'utf8' });
         assert.deepEqual([node.status, node.stdout, node.stderr], [1, '', `✗ SETTINGS_CORRUPT: ${file} — ${detail}\n`], `${label} node`);
         assert.deepEqual([py.status, py.stdout, py.stderr], [node.status, node.stdout, node.stderr], `${label} python`);
-        assert.equal(fs.readFileSync(file, 'utf8'), body, label);
+        assert.deepEqual(fs.readFileSync(file), Buffer.from(body), label);
         assert.deepEqual(fs.readdirSync(path.join(s.home, '.issue')).filter((entry) => entry !== 'locks'), where === 'user' ? ['settings.json'] : [], label);
       }
     }
   }
 });
 
-test('#355 schemaVersion 이 이 플러그인보다 새 설정은 node·python 모두 읽기 명령에서 exit 0 으로 읽는다', { skip: !PYTHON && 'python 없음' }, (t) => {
-  for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env.mjs')]], ['python', [PYTHON, path.join(DIR, 'gh_env.py')]]]) {
-    const s = sandbox(t);
-    fs.writeFileSync(s.file, JSON.stringify({ schemaVersion: 99, terminals: ['bash'] }));
-    const r = spawnSync(cmd[0], [...cmd.slice(1), 'config', 'get', 'terminals'], { env: s.env, encoding: 'utf8' });
-    assert.equal(r.status, 0, `${runtime}: ${r.stderr}`);
-    assert.match(r.stdout, /bash/, runtime);
+test('#355 schemaVersion 이 새 형식·1.0·null 이거나 문자열 값에만 UTF-8 아닌 바이트가 있는 설정은 node·python 모두 읽기 명령에서 exit 0 으로 읽는다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  const bodies = [
+    ['새 형식', '{"schemaVersion":99,"terminals":["bash"]}'],
+    ['1.0', '{"schemaVersion":1.0,"terminals":["bash"]}'],
+    ['null', '{"schemaVersion":null,"terminals":["bash"]}'],
+    ['문자열 안 UTF-8 아닌 바이트', Buffer.concat([Buffer.from('{"schemaVersion":1,"terminals":["bash"],"x":"'), Buffer.from([0xff]), Buffer.from('"}')])],
+  ];
+  for (const [name, body] of bodies) {
+    for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env.mjs')]], ['python', [PYTHON, path.join(DIR, 'gh_env.py')]]]) {
+      const s = sandbox(t);
+      fs.writeFileSync(s.file, body);
+      const r = spawnSync(cmd[0], [...cmd.slice(1), 'config', 'get', 'terminals'], { env: s.env, encoding: 'utf8' });
+      assert.equal(r.status, 0, `${name} / ${runtime}: ${r.stderr}`);
+      assert.match(r.stdout, /bash/, `${name} / ${runtime}`);
+    }
   }
 });

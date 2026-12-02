@@ -143,7 +143,7 @@ def has(cmd):
 def _parse_settings(path):
     """JSON 이 깨졌으면 멈춘다. 빈 설정으로 보고 다시 쓰면 issue-* 설정이 사라진다."""
     try:
-        text = path.read_text(encoding="utf-8-sig")
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError as error:
         _settings_unreadable(path, error)
     try:
