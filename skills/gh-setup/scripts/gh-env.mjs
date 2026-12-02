@@ -387,6 +387,8 @@ export function buildPlan({ family, arch, downloader, managers }) {
   }
 }
 
+const listSetting = (settings, key) => (Array.isArray(settings[key]) ? settings[key] : []);
+
 export function planContext(settings, opts) {
   const osName = opts.os ?? settings.platform?.os ?? detectOs();
   const family =
@@ -398,8 +400,8 @@ export function planContext(settings, opts) {
   return {
     family,
     arch: settings.platform?.arch ?? process.arch,
-    downloader: opts.downloader ?? settings.downloaders?.[0] ?? 'curl',
-    managers: settings.packageManagers ?? [],
+    downloader: opts.downloader ?? listSetting(settings, 'downloaders')[0] ?? 'curl',
+    managers: listSetting(settings, 'packageManagers'),
   };
 }
 
@@ -557,8 +559,8 @@ function emit(settings, extra = {}) {
     RUNTIME,
     OS: settings.platform?.os ?? 'unknown',
     FAMILY: settings.platform?.family ?? 'unknown',
-    TERMINAL: settings.terminals?.[0] ?? '',
-    DOWNLOADER: settings.downloaders?.[0] ?? '',
+    TERMINAL: listSetting(settings, 'terminals')[0] ?? '',
+    DOWNLOADER: listSetting(settings, 'downloaders')[0] ?? '',
     GH_INSTALLED: settings.gh?.installed ? 1 : 0,
     GH_AUTHENTICATED: settings.gh?.authenticated ? 1 : 0,
     GH_ATTACH_INSTALLED: settings.gh?.attachExtension ? 1 : 0,
