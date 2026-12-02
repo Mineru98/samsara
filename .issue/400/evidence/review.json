@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 400,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "7ac9b3e8f9c66b5c64bbb974826c6b3651b3da76",
+  "reviewedSha": "4edaf91f07c9f7a0f9c272149290445c4861ff35",
+  "coverage": {
+    "total_files": 6,
+    "reviewed_files": 6,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "scripts/cli-usage.test.mjs",
+      "start_line": 77,
+      "end_line": 84,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트는 `phase --help`·`agent-launch -h` 처럼 플래그만 단독으로 준 경우만 확인한다. 이번 구현에서 지켜야 할 경계 두 가지는 고정하지 않는다. (1) agent-launch 에서 `--` 뒤 자식 명령의 `--help` 는 가로채지 않고 자식에게 넘긴다(구현은 head 만 검사하며, 수동 실행 `agent-launch x --wait-ms 1 -- node --help` 로 자식에게 전달되는 것을 확인함). (2) phase 에서 `--request <경로> --help` 는 request 를 처리하지 않고 사용법만 낸다. 나중에 `argv.includes` 를 전체 argv 검사로 바꾸는 회귀가 생겨도 이 테스트는 통과한다. `agent-launch x -- node -e \"process.exit(process.argv.includes('--help')?7:0)\" -- --help` 가 exit 7 로 끝나는지 같은 단언을 추가하는 것을 권한다(node 는 `--` 없이 붙인 `--help` 를 자기 옵션으로 처리하므로 `--` 가 필요하다)."
+    }
+  ]
+}

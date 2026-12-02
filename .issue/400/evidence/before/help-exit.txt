@@ -1,0 +1,40 @@
+$ node skills/issue-start/scripts/issue-start.mjs phase --help
+exit=2
+stdout: 
+stderr: ✗ PHASE_USAGE: phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다 (받은 인자: --help)
+
+$ node skills/issue-start/scripts/issue-start.mjs phase -h
+exit=2
+stdout: 
+stderr: ✗ PHASE_USAGE: phase 에는 --request <JSON 파일의 절대 경로> 하나만 준다 (받은 인자: -h)
+
+$ node skills/issue-start/scripts/issue-start.mjs agent-launch --help
+exit=2
+stdout: 
+stderr: AGENT_LAUNCH=error code=INVALID_REQUEST agent 이름과 -- 뒤의 명령이 필요하다
+
+$ node skills/issue-start/scripts/issue-start.mjs agent-launch -h
+exit=2
+stdout: 
+stderr: AGENT_LAUNCH=error code=INVALID_REQUEST agent 이름과 -- 뒤의 명령이 필요하다
+
+$ node skills/issue-end/scripts/issue-end.mjs phase --help
+exit=0
+stdout: 사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+stderr: 
+
+$ node skills/issue-end/scripts/issue-end.mjs phase -h
+exit=0
+stdout: 사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+stderr: 
+
+$ node skills/issue-merge/scripts/issue-merge.mjs phase --help
+exit=0
+stdout: 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+stderr: 
+
+$ node skills/issue-merge/scripts/issue-merge.mjs phase -h
+exit=0
+stdout: 사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+stderr: 
+
