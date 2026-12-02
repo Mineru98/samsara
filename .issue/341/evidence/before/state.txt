@@ -1,0 +1,3 @@
+# before 7ac9b3e
+ls: cannot access 'scripts/release-check.sh': No such file or directory
+release-check 언급 없음

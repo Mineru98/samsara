@@ -928,13 +928,13 @@ def build_plan(family, arch, downloader, managers):
     return binary_fallback()
 
 
-def platform_of(settings):
-    value = settings.get("platform")
-    return value if isinstance(value, dict) else {}
+def setting_of(settings, key, kind):
+    value = settings.get(key)
+    return value if isinstance(value, kind) else kind()
 
 
 def plan_context(settings, opts):
-    platform_settings = platform_of(settings)
+    platform_settings = setting_of(settings, "platform", dict)
     os_name = opts.get("os") or platform_settings.get("os") or detect_os()
     if os_name in ("macos", "windows"):
         family = os_name
@@ -942,12 +942,12 @@ def plan_context(settings, opts):
         family = normalize_family({"id": opts["distro"], "like": ""})
     else:
         family = platform_settings.get("family") or normalize_family(detect_distro())
-    downloaders = settings.get("downloaders") or ["curl"]
+    downloaders = setting_of(settings, "downloaders", list) or ["curl"]
     return {
         "family": family,
         "arch": platform_settings.get("arch") or detect_arch(),
         "downloader": opts.get("downloader") or downloaders[0],
-        "managers": settings.get("packageManagers") or [],
+        "managers": setting_of(settings, "packageManagers", list),
     }
 
 
@@ -1034,7 +1034,7 @@ def cmd_install(opts):
 
 def cmd_login():
     settings = load_or_detect()
-    attach_extension = (settings.get("gh") or {}).get("attachExtension", False)
+    attach_extension = setting_of(settings, "gh", dict).get("attachExtension", False)
     settings["gh"] = gh_state()
     settings["gh"]["attachExtension"] = attach_extension
     write_settings(settings)
@@ -1111,14 +1111,14 @@ def cmd_config(action, key, value):
 
 
 def emit(settings, extra=None):
-    gh = settings.get("gh") or {}
-    platform_settings = platform_of(settings)
+    gh = setting_of(settings, "gh", dict)
+    platform_settings = setting_of(settings, "platform", dict)
     out = {
         "RUNTIME": RUNTIME,
         "OS": platform_settings.get("os", "unknown"),
         "FAMILY": platform_settings.get("family", "unknown"),
-        "TERMINAL": (settings.get("terminals") or [""])[0],
-        "DOWNLOADER": (settings.get("downloaders") or [""])[0],
+        "TERMINAL": (setting_of(settings, "terminals", list) or [""])[0],
+        "DOWNLOADER": (setting_of(settings, "downloaders", list) or [""])[0],
         "GH_INSTALLED": 1 if gh.get("installed") else 0,
         "GH_AUTHENTICATED": 1 if gh.get("authenticated") else 0,
         "GH_ATTACH_INSTALLED": 1 if gh.get("attachExtension") else 0,

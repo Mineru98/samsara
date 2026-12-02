@@ -621,6 +621,32 @@ test('#356·#397 platform 이 없거나 객체가 아닌 설정에서 gh_env.py 
   }
 });
 
+test('#398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아니면 node·python 이 기본값으로 읽어 plan·detect·status 결과가 같다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  const s = sandbox(t);
+  const nodeCli = [process.execPath, path.join(DIR, 'gh-env.mjs')];
+  const pyCli = [PYTHON, '-I', path.join(DIR, 'gh_env.py')];
+  const run = (argv, settings, args) => {
+    fs.writeFileSync(s.file, settings);
+    return spawnSync(argv[0], [...argv.slice(1), ...args], { env: s.env, encoding: 'utf8' });
+  };
+  const target = (r) => r.stdout.match(/대상: .*/)?.[0];
+  for (const key of ['gh', 'downloaders', 'terminals', 'packageManagers']) {
+    for (const value of ['x', 5, true, ['x'], [], null, {}]) {
+      const settings = JSON.stringify({ schemaVersion: 1, [key]: value });
+      for (const args of [['plan'], ['plan', '--os', 'macos'], ['detect'], ['status']]) {
+        const label = `${settings} ${args.join(' ')}`;
+        const node = run(nodeCli, settings, args);
+        const py = run(pyCli, settings, args);
+        assert.equal(node.status, 0, `${label} node: ${node.stderr}`);
+        assert.equal(py.status, 0, `${label} python: ${py.stderr}`);
+        assert.doesNotMatch(py.stderr, /Traceback/, label);
+        assert.equal(target(py), target(node), label);
+        if (args[0] === 'plan' && key === 'downloaders' && !Array.isArray(value)) assert.match(target(node), /다운로더 curl$/, label);
+      }
+    }
+  }
+});
+
 test('#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
   const s = sandbox(t);
   const locks = path.join(s.home, '.issue', 'locks');

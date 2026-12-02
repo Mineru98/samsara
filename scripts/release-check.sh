@@ -1,0 +1,46 @@
+#!/bin/sh
+# 릴리즈 전 검사 (#341). 전체 회귀와 네 검사를 모두 돌리고, 하나라도 실패하면 exit 1.
+#   sh scripts/release-check.sh [<tap 디렉터리>]
+# tap 디렉터리를 주면 테스트 파일별 TAP 원문을 남긴다. 주지 않으면 임시 폴더에 쓰고 지운다.
+usage='사용법: sh scripts/release-check.sh [<tap 디렉터리>]'
+case ${1:-} in
+  -h|--help) echo "$usage"; exit 0 ;;
+  -*) printf '✗ 알 수 없는 옵션: %s\n\n%s\n' "$1" "$usage" >&2; exit 2 ;;
+esac
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if [ -n "${1:-}" ]; then out_dir=$1; mkdir -p "$out_dir"; else out_dir=$(mktemp -d); trap 'rm -rf "$out_dir"' EXIT; fi
+echo "# commit $(git rev-parse HEAD) $(date -u +%FT%TZ) $(uname -s) $(uname -m) node $(node --version) git $(git --version | cut -d' ' -f3) wt=${SAMSARA_TEST_WT:-$(command -v wt || echo missing)} pwsh=${SAMSARA_TEST_PWSH:-$(command -v pwsh || echo missing)}"
+total=0; pass=0; fail=0; skip=0; failed=
+for f in $(git ls-files '*.test.mjs' | sort); do
+  tap="$out_dir/$(echo "$f" | tr / _).tap"
+  node --test --test-reporter=tap "$f" >"$tap" 2>&1; ec=$?
+  t=$(sed -n 's/^# tests //p' "$tap" | tail -1); p=$(sed -n 's/^# pass //p' "$tap" | tail -1)
+  x=$(sed -n 's/^# fail //p' "$tap" | tail -1); s=$(sed -n 's/^# skipped //p' "$tap" | tail -1)
+  echo "$f tests=$t pass=$p fail=$x skipped=$s exit=$ec"
+  [ "$ec" != 0 ] && { failed="$failed $f"; grep -E "^ *not ok" "$tap" | head -5 | sed 's/^/    /'; }
+  grep -E "# SKIP" "$tap" | sed 's/^ */    skip: /'
+  total=$((total+${t:-0})); pass=$((pass+${p:-0})); fail=$((fail+${x:-0})); skip=$((skip+${s:-0}))
+done
+echo "TOTAL tests=$total pass=$pass fail=$fail skipped=$skip"
+[ -n "$failed" ] && echo "regression failed:$failed"
+
+check() {
+  name=$1; shift
+  "$@"; ec=$?
+  echo "$name exit=$ec"
+  [ "$ec" = 0 ] || failed="$failed $name"
+}
+check check-shared sh scripts/check-shared.sh
+check capability-bundle node scripts/build-phase-capability-bundle.mjs --check
+check platform-table node scripts/platform-table.mjs --check
+check verify-distribution node scripts/verify-distribution.mjs
+
+case $(uname -s) in
+  Linux) echo "skip: macOS·Windows 실행(T40) 이 기계는 Linux 다. 해당 OS 에서 이 스크립트를 따로 돌린다" ;;
+  Darwin) echo "skip: Linux·Windows 실행(T40) 이 기계는 macOS 다. 해당 OS 에서 이 스크립트를 따로 돌린다" ;;
+  *) echo "skip: Linux·macOS 실행(T40) 이 기계는 $(uname -s) 다. 해당 OS 에서 이 스크립트를 따로 돌린다" ;;
+esac
+command -v pwsh >/dev/null 2>&1 || [ -n "${SAMSARA_TEST_PWSH:-}" ] || echo "skip: pwsh 없음. PowerShell 경로 테스트는 위 skip 으로 집계됐다"
+
+if [ -n "$failed" ]; then echo "RELEASE_CHECK=fail$failed"; exit 1; fi
+echo "RELEASE_CHECK=pass"
