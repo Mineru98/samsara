@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "20afb15cf68c957c6fe2286f706c1220237595d4",
+  "reviewedSha": "8cf1eb2857557a477d395e9e9fcbfb60c70c00c8",
+  "coverage": {
+    "total_files": 37,
+    "reviewed_files": 36,
+    "skipped_files": [
+      {
+        "path": "README.md",
+        "reason": "preview5.json 이 unsupported_ext 로 제외한 생성물(platform-table). 별도로 node scripts/platform-table.mjs --check 가 통과하는 것과 갱신된 저장소 검사 행(기준 커밋 9ea3315, 1212건 중 1200 통과·skip 12)을 직접 확인해 검증했으므로 목록상 제외로 처리한다."
+      }
+    ]
+  },
+  "findings": []
+}

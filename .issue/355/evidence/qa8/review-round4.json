@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "eb2aca224c1cf89e95d125728d2cd9a9a4186d32",
+  "reviewedSha": "f4eb59fbf4e8c94f06cc07d7aaed764530e3df77",
+  "coverage": {
+    "total_files": 37,
+    "reviewed_files": 37,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-docs.mjs",
+      "start_line": 206,
+      "end_line": 209,
+      "category": "style",
+      "severity": "low",
+      "content": "publishDocumentation 은 SETTINGS_INVALID 를 continueError 로 조치를 떼어 warning 으로 돌리는데, 그 warning 에는 다른 안내 문장도 없다. 호출부(skills/issue-end/scripts/issue-end.mjs:260, skills/issue-start/scripts/issue-start.mjs:1089)가 '! Confluence 게시 건너뜀: SETTINGS_INVALID: <파일> — docs.type: \"confluense\" 는 허용되지 않는다 (가능: none, confluence)' 만 출력한다. 같은 경고-뒤-계속 caller 인 autoProceed(issue-merge.mjs:1321 'merge.autoProceed 를 false 로 보고 매번 묻는다')·getWorktreeLayout(issue-common.mjs:1110 '배치를 다시 정해야 한다. 이 파일의 값을 고치거나 지운다')·configuredRunner(issue-merge-resolver.mjs:77 '설정이 없는 것으로 보고 설치 상태로 정한다')는 모두 자기 조치 문장을 붙이므로, docs 도 'none 으로 보고 건너뛴다' 정도의 한 문장이 있으면 일관된다. 수용 기준(재실행 조치 금지) 자체는 지켰다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 331,
+      "end_line": 333,
+      "category": "documentation",
+      "severity": "low",
+      "content": "detectBase 의 LOCK_NOT_OWNER 분기는 이번에 다듬어졌지만 같은 catch 의 else 분기는 그대로다: '다음 실행에서 다시 판별한다: ${error.message}' 는 요약 뒤에 조치를 이미 끝에 담은 error.message 를 그대로 이어 붙인다. recordBaseBranch 는 writeProjectSettings(recordBaseBranch 정의 issue-common.mjs:351)에서 SETTINGS_UNWRITABLE('…폴더 권한을 되돌린 뒤 다시 실행한다')·LOCK_TIMEOUT('…그 작업이 끝난 뒤 다시 실행한다') 등을 던질 수 있어, 실제 출력은 '…다음 실행에서 다시 판별한다: SETTINGS_UNWRITABLE: … — … 다시 실행한다' 처럼 안내가 두 번 이어진다. 변경 전부터 있던 문장이고 동작에는 문제 없으나, M05 가 맞춘 LOCK 분기와 문장 스타일이 어긋난다."
+    },
+    {
+      "path": "tools/shared/issue-settings.test.mjs",
+      "start_line": 917,
+      "end_line": 923,
+      "category": "test",
+      "severity": "low",
+      "content": "새 M05 테스트는 reportSettingsError 의 실제 한 줄과 continueError 자체는 관찰 가능하게 단언하지만, 수용 기준이 이름으로 지정한 caller 두 개의 출력은 보지 않는다. autoProceed(skills/issue-merge/scripts/issue-merge.mjs:1318-1321)와 publishDocumentation(tools/shared/issue-docs.mjs:206-209)의 경고에 '다시 실행한다' 가 없다는 것을 단언하는 테스트는 없고, 기존 docs.type 테스트(issue-settings.test.mjs:629-640)는 warning 을 /SETTINGS_INVALID.*docs\\.type: \"confluense\"/ 로만 본다. continueError 적용을 지우는 회귀(예: caller 가 continueError 호출을 다시 error.message 로 바꿈)를 어느 테스트도 잡지 못한다. publishDocumentation({ reportFile: '/nonexistent' }) + 잘못된 docs.type 조합으로 warning 이 /다시 실행한다/ 를 포함하지 않는다고 단얬하면 닫힌다."
+    }
+  ]
+}

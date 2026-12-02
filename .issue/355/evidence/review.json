@@ -4,21 +4,17 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "6a3ae0940bdb587639a4ab3e2060bc7a88396992",
-  "reviewedSha": "71e0bf38f1d605eed0f7499f01f08edbbba38b56",
+  "mergeBase": "20afb15cf68c957c6fe2286f706c1220237595d4",
+  "reviewedSha": "8cf1eb2857557a477d395e9e9fcbfb60c70c00c8",
   "coverage": {
-    "total_files": 2,
-    "reviewed_files": 2,
-    "skipped_files": []
+    "total_files": 37,
+    "reviewed_files": 36,
+    "skipped_files": [
+      {
+        "path": "README.md",
+        "reason": "preview5.json 이 unsupported_ext 로 제외한 생성물(platform-table). 별도로 node scripts/platform-table.mjs --check 가 통과하는 것과 갱신된 저장소 검사 행(기준 커밋 9ea3315, 1212건 중 1200 통과·skip 12)을 직접 확인해 검증했으므로 목록상 제외로 처리한다."
+      }
+    ]
   },
-  "findings": [
-    {
-      "path": "skills/gh-setup/scripts/gh-env.test.mjs",
-      "start_line": 724,
-      "end_line": 724,
-      "category": "test",
-      "severity": "low",
-      "content": "옛 위치(~/.issue-plugin)의 schemaVersion 이 잘못된 경우(-1, \"1\", true)를 continue 로 건너뛰어, 이관 줄(! 설정을 ... 옮겼다) 뒤 새 경로 기준 SETTINGS_CORRUPT 한 줄로 끝나는 node·python 대조가 테스트에 없다. 임시 HOME 에서 legacy {\"schemaVersion\":-1} 로 config get terminals·plan 을 돌리면 두 구현 모두 exit 1 과 같은 두 줄을 내어 현재 동작은 맞지만, python 쪽이 회귀해도 이 테스트는 잡지 못한다."
-    }
-  ]
+  "findings": []
 }
