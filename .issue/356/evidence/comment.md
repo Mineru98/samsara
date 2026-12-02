@@ -8,7 +8,7 @@ QA cycle 5 의 Y02·Y03 을 한 브랜치에서 고쳤다. 대상은 J05·J02·J
 - **J07·J13.** `watchdog.sh` 의 에이전트 조회 Python 은 예상 밖 JSON 을 받아도 Traceback 을 내지 않는다. 정수 옵션 오류 문구는 실제 하한(1 또는 0)을 말한다. 값 옵션의 빈 값은 값 누락으로 처리한다. 예전에는 `--state-dir ''` 이 무한 루프에 빠졌다.
 - **규칙 문서.** `docs/architecture/0.4.0/19-error-code-map.md` CLI 출력 규칙에 두 문장을 더했다. "빈 문자열 값은 값이 빠진 것으로 본다", "외부 CLI 오류 문장은 출력·기록 전에 가린다" 이다. 가림 적용 범위(셸 포함)도 적었다. exit 표의 `start-tab.sh`·`start-finish.sh` 행과 herdr 예외 범위("인자 없음·`--help`")를 새 형식에 맞췄다. 빈 값을 정당하게 받는 옵션은 없었다.
 
-재현 SHA 는 최신 main `31f317f`(before)와 이 브랜치 `5903451`(after)이다. HOME·gh·herdr 는 모두 임시 폴더와 가짜다. 하네스는 실제 herdr 가 PATH 에 잡히면 exit 97 로 멈춘다.
+재현 SHA 는 최신 main `31f317f`(before)와 이 브랜치 `5903451`(after, 증거 커밋은 코드가 같은 `f0b3ec7` 위에서 돌렸다)이다. HOME·gh·herdr 는 모두 임시 폴더와 가짜다. 하네스는 실제 herdr 가 PATH 에 잡히면 exit 97 로 멈춘다.
 
 ## 변경 전후
 
