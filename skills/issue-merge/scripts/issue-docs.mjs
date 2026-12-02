@@ -14,6 +14,7 @@ import process from 'node:process';
 import { evidenceDir, issueDir, readIssueSettings, resolveSetting, warnRepoOnlyKeys } from './issue-common.mjs';
 import { curlConfig } from './issue-media.mjs';
 import { SettingsError } from './issue-settings.mjs';
+import { redact } from './issue-redact.mjs';
 
 /**
  * docs.type 은 resolveSetting 순서(저장소 → 사용자 → 기본값 none)로 읽는다. 허용되지 않는 값은 SettingsError.
@@ -64,7 +65,7 @@ function requestJson({ method = 'GET', url, auth, body }) {
   args.push('-w', '\n%{http_code}', url);
   const res = spawnSync('curl', args, { encoding: 'utf8', input: curlConfig(config) });
   if (res.status !== 0) {
-    return { ok: false, status: 0, warning: (res.stderr || '').trim() || `curl exit ${res.status}` };
+    return { ok: false, status: 0, warning: redact((res.stderr || '').trim()) || `curl exit ${res.status}` };
   }
   const out = (res.stdout || '').trim();
   const index = out.lastIndexOf('\n');
@@ -90,7 +91,7 @@ function uploadAttachment({ pageId, file, filename, auth }) {
     '-w', '\n%{http_code}', url,
   ];
   const res = spawnSync('curl', args, { encoding: 'utf8', input: curlConfig([['user', `${auth.email}:${auth.token}`]]) });
-  if (res.status !== 0) return { ok: false, warning: (res.stderr || '').trim() || `curl exit ${res.status}` };
+  if (res.status !== 0) return { ok: false, warning: redact((res.stderr || '').trim()) || `curl exit ${res.status}` };
   const out = (res.stdout || '').trim();
   const index = out.lastIndexOf('\n');
   const status = Number(index === -1 ? out : out.slice(index + 1));

@@ -89,7 +89,8 @@ export function pickLatestTag(tags) {
 // ── git ─────────────────────────────────────────────────────────────────────
 
 function git(args, cwd) {
-  return spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  return { ...result, stderr: redact(result.stderr ?? '') };
 }
 
 function gitOut(args, cwd) {
@@ -148,7 +149,7 @@ export function remoteState(root, base, tag) {
       source: null,
       tagExists: false,
       tagChecked: false,
-      reason: `ls-remote 실패: ${listed.stderr.trim() || '사유 미상'}`,
+      reason: `ls-remote 실패: ${redact(listed.stderr.trim()) || '사유 미상'}`,
     };
   }
   if (tracking) {
@@ -959,10 +960,10 @@ const COMMAND_OPTIONS = {
   notes: ['from', 'to', 'version', 'out'], pr: ['dry-run'], release: ['notes-file', 'dry-run'],
 };
 
-/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
+/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 빈 문자열이거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
 function optionValue(argv, index, option) {
   const value = argv[index];
-  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
+  if (value === undefined || value === '' || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
   return value;
 }
 

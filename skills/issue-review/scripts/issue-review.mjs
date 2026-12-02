@@ -53,7 +53,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (!['--issue', '--input', '--reason', '--base', '--target'].includes(arg)) usageError(`알 수 없는 인자: ${arg}`);
     const value = argv[i + 1];
-    if (value === undefined || (value.startsWith('--') && arg !== '--reason')) usageError(`${arg} 에 값이 필요하다`);
+    if (value === undefined || value === '' || (value.startsWith('--') && arg !== '--reason')) usageError(`${arg} 에 값이 필요하다`);
     opts[arg.slice(2)] = value;
     i += 1;
   }

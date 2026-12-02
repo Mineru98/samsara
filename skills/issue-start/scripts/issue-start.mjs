@@ -1129,7 +1129,7 @@ function cmdBase(root, opts) {
   const branchArg = (flag, value) => {
     const name = String(value ?? '').replace(new RegExp(`^${remote}/`), '');
     if (!name || git(['check-ref-format', '--branch', name], { cwd: root }).code !== 0 || name.startsWith('-')) {
-      fail(`${flag} 에 올바른 브랜치 이름이 필요하다: ${value ?? '(없음)'}`);
+      usage(2, `${flag} 에 올바른 브랜치 이름이 필요하다: ${value ?? '(없음)'}`);
     }
     return name;
   };
@@ -1255,10 +1255,10 @@ const MODE_OPTIONS = {
   status: ['repo'],
 };
 
-/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
+/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 빈 문자열이거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
 function optionValue(argv, index, option) {
   const value = argv[index];
-  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
+  if (value === undefined || value === '' || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
   return value;
 }
 
@@ -1291,7 +1291,7 @@ function main() {
     if (unknown) usage(2, unknown);
     const status = argv[2];
     const repoIndex = argv.indexOf('--repo');
-    const repo = repoIndex === -1 ? undefined : argv[repoIndex + 1];
+    const repo = repoIndex === -1 ? undefined : optionValue(argv, repoIndex + 1, '--repo');
     const result = setTrackerStatus(createTracker(repoRoot(), { repo }), argv[1], status);
     if (!result.status) usage(2, `상태 전환 실패: ${result.err}`);
     if (!result.ok) reportStatusFailure(result);

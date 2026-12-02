@@ -23,6 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { git, issueWorkFiles, run, WORKSPACE_DIR } from './issue-common.mjs';
 import { readWorktreeList, withLocks } from './issue-lock.mjs';
+import { redact } from './issue-redact.mjs';
 
 export const PROVIDER_NATIVE = 'native';
 export const PROVIDER_WORKTRUNK = 'worktrunk';
@@ -276,7 +277,7 @@ function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath
     'new-branch': ['worktree', 'add', '-b', branch, wt, `${remote}/${baseRef}`],
   }[creationMode];
   const r = git(args, { cwd: root });
-  return r.code === 0 ? null : { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${r.err || r.out}` };
+  return r.code === 0 ? null : { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
 }
 
 /** target 이 root 와 같거나 그 아래인지. 문자열 prefix 가 아니라 경로 구간으로 비교한다. */
@@ -732,7 +733,7 @@ function spawnWorktrunk({ command, env, timeout }, args, cwd) {
     const label = `${command} ${args.join(' ')}`;
     if (r.error?.code === 'ETIMEDOUT') return { errorCode: 'PROVIDER_TIMEOUT', detail: `${label} 이 ${timeout}ms 안에 끝나지 않았다` };
     if (r.error) return { errorCode: 'PROVIDER_EXEC_FAILED', detail: `${label} 실행 실패: ${r.error.message}` };
-    if (r.status !== 0) return { errorCode: 'PROVIDER_COMMAND_FAILED', detail: `${label} exit ${r.status ?? r.signal}: ${(r.stderr || '').trim()}` };
+    if (r.status !== 0) return { errorCode: 'PROVIDER_COMMAND_FAILED', detail: `${label} exit ${r.status ?? r.signal}: ${redact((r.stderr || '').trim())}` };
     return { errorCode: null, out: r.stdout };
   } finally {
     rmSync(isolation.dir, { recursive: true, force: true });

@@ -137,7 +137,7 @@ export function latestCodexModel(catalog, family) {
 
 function codexCatalog() {
   const r = run('codex', ['debug', 'models'], { timeout: 60_000 });
-  if (r.code !== 0) throw new Error(`codex debug models 실패: ${r.err || r.out}`);
+  if (r.code !== 0) throw new Error(`codex debug models 실패: ${redact(r.err || r.out)}`);
   try {
     return JSON.parse(r.out);
   } catch {

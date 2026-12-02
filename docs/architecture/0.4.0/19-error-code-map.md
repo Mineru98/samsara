@@ -150,8 +150,8 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | issue-merge | 2 | unblocked·candidates·schedule 조회 실패와 scheduler·Journal·lock 오류 |
 | issue-merge | 3 | guard held (`held: true`, `holdCode`) |
 | phase 공통 | 0·1·2·3 | 완료 · 내부 오류 · 잘못된 요청 · held (`schemas/issue-phase/phase-protocol-v1.json`) |
-| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 또는 사용법 오류(stderr 첫 줄 `사용법:`) · 시작 안 됨 · 이미 붙은 agent, 조회 실패, 같은 이름을 띄우는 중, agent lock 오류 |
-| herdr-orch `start-finish.sh` | 0·1·2 | 제출함 · 멈춤 · 다른 세션 stash 대기 또는 사용법 오류(stderr 첫 줄 `사용법:`) |
+| herdr-orch `start-tab.sh` | 0·2·3·4 | working · 화면 대기 또는 인자 오류(stderr 에 `✗ <원인과 받은 값>`, 빈 줄, `사용법:`. 인자 없음·`--help`·`-h` 는 `사용법:` 부터) · 시작 안 됨 · 이미 붙은 agent, 조회 실패, 같은 이름을 띄우는 중, agent lock 오류 |
+| herdr-orch `start-finish.sh` | 0·1·2 | 제출함 · 멈춤 · 다른 세션 stash 대기 또는 인자 오류(stderr 에 `✗ <원인과 받은 값>`, 빈 줄, `사용법:`. 인자 없음·`--help`·`-h` 는 `사용법:` 부터) |
 | issue-start `agent-launch` | 감싼 명령의 exit · 75 · 76 · 2 | 실행함 · 실행하지 않음(busy, launched-since) · lock·Journal 오류 · 잘못된 요청 |
 | issue-watch `watchdog.sh` | 0 · 2 | 완료 또는 `--rounds` 소진 · 인자·경로 오류와 issue-start·issue-merge 스킬 없음 |
 
@@ -169,9 +169,12 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | 완료 | stdout | `✓ <내용>` | 0 |
 | 기계가 읽는 값 | stdout | `KEY=VALUE` 줄 또는 JSON. 접두어를 붙이지 않는다 | 명령별 계약 |
 
-- 예외: herdr-orch `*.sh` 7개(`end-tab`·`handle`·`merge-launch`·`start-finish`·`start-tab`·`watch`·`watch-tab`)와 issue-watch `watchdog.sh` 의 `--help`·`-h` 는 인자 없음과 같이 stderr 에 사용법을 내고 exit 2 다. #356 완료 기준 3 이 이 동작을 정했다. 사용법 머리말 `사용법:` 과 herdr 호출 0회는 그대로 따른다.
+- 예외: herdr-orch `*.sh` 7개(`end-tab`·`handle`·`merge-launch`·`start-finish`·`start-tab`·`watch`·`watch-tab`)의 인자 없음과 `--help`·`-h`, issue-watch `watchdog.sh` 의 `--help`·`-h` 는 원인 줄 없이 stderr 에 사용법만 내고 exit 2 다. #356 완료 기준 3 이 이 동작을 정했다. 예외는 이 두 경우뿐이다. 그 밖의 인자 오류(모르는 옵션, 값이 빠지거나 잘못된 인자, 개수가 맞지 않는 위치 인자)는 위 표대로 `✗ <원인과 받은 값>`, 빈 줄, 사용법, exit 2 다(#356 QA cycle 5). 사용법 머리말 `사용법:` 과 herdr 호출 0회는 두 경우 모두 따른다.
 - 사용법 머리말은 `사용법:` 이다. `Usage:` 와 `ERROR:` 접두어는 쓰지 않는다.
 - 원인 문장에는 받은 값을 그대로 보여 준다. 값이 없으면 `undefined` 가 아니라 무엇이 필요한지와 가능한 값을 쓴다(예: `상태가 필요하다 (가능: open|plan|in-process|review|close)`).
+- 빈 문자열 값은 값이 빠진 것으로 본다. `--base ''` 는 기본값으로 진행하지 않고 `--base` 의 값이 빠진 인자 오류(exit 2)다. 셸 스크립트의 값 옵션과 위치 인자도 같다. 빈 값을 정당하게 받는 옵션은 없다(#356 QA cycle 5, `.issue/356/evidence/qa7/value-empty-sweep.sh`).
+- 외부 CLI 오류 문장은 출력·기록 전에 가린다. gh·git·curl 의 stderr 는 실행기(`tools/shared/issue-exec.mjs` 의 `run()`, 스킬별 실행 함수)가 가린 뒤 돌려주므로 stdout·stderr·JSON·Journal 어디에 옮겨도 가린 값이다(#356 QA cycle 5).
+- 가림 적용 범위: 외부 CLI 오류 문장과 원인 문장에 되돌려 보이는 받은 값은 같은 범위를 가린다. 이름이 민감한 환경변수(`TOKEN`·`SECRET`·`PASSWORD`·`API_KEY`·`CREDENTIAL`·`PRIVATE_KEY`·`AUTH` 등)의 값, 이름이 민감한 `NAME=값` 의 값, 알려진 토큰 형식(gh·GitHub·Slack·AWS·OpenAI·Anthropic·Google API 키, JWT, PEM 개인 키), `Bearer <값>`·`token <값>`, URL 의 `user:password@` 다. Node CLI 는 `tools/shared/issue-redact.mjs` 의 `redact()`, herdr-orch `*.sh` 와 issue-watch `watchdog.sh` 는 `tools/shared/issue-redact.sh` 의 `shown()` 을 쓴다. 가린 자리는 `[REDACTED]` 다.
 - 예외: 설정 파일(`~/.issue/settings.json`, 저장소 `.issue/settings.json`) 검증 메시지는 받은 값을 보이지 않는다. 잘못된 타입의 값 안에 credential 이 섞일 수 있어 키 경로와 기대 타입만 쓴다(`worktree: 객체여야 한다`). 허용값 목록이 있는 문자열 필드는 오타를 찾도록 값을 보인다(`"jria" 는 허용되지 않는다`)(#355).
 - Node 의 원문 오류(`ENOENT`, JSON 파싱 오류, 스택)를 그대로 내지 않는다. 어느 입력이 왜 안 되는지 한 줄로 바꿔 쓴다.
 - 문장은 해라체로 끝낸다(`…이 필요하다`, `…하지 않았다`). 한 메시지 안에서 해라체와 합니다체를 섞지 않는다.

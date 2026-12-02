@@ -4,11 +4,14 @@
 # prints: LADDER=cx|cc  RUNG=<n>  LAUNCH=<shell command>  PROMPT=<first prompt>   (or EXHAUSTED=1)
 #   ORCH=codex: Codex-only ladder, no cc fallback; LOW_USAGE=1 when usage is under 20% or unknown -> ask the user first
 set -euo pipefail
-usage() { printf '%s\n' "사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>" "  merge tab 의 실행 명령을 rung 과 Codex 사용량으로 고른다." >&2; exit 2; }
-[ $# -ge 2 ] || usage
-for a in "$@"; do case $a in ''|*[!0-9]*) usage;; esac; done
-[ "$1" -ge 1 ] || usage
-RUNG=$1; shift
+usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>" "  merge tab 의 실행 명령을 rung 과 Codex 사용량으로 고른다." >&2; exit 2; }
+. "$(dirname "$0")/issue-redact.sh"
+[ $# -ge 1 ] || usage
+case $1 in -h|--help) usage;; esac
+[ $# -ge 2 ] || usage "rung 과 이슈 번호가 함께 필요하다: $(shown "$1")"
+[[ $1 =~ ^[0-9]{1,9}$ ]] && [ "$1" -ge 1 ] || usage "rung 은 1 이상의 정수다: $(shown "$1")"
+RUNG=$((10#$1)); shift
+for a in "$@"; do [[ $a =~ ^[0-9]{1,9}$ ]] && [ "$a" -ge 1 ] || usage "이슈 번호는 1 이상의 정수다: $(shown "$a")"; done
 ISSUES=$(printf '#%s ' "$@"); ISSUES=${ISSUES% }
 HERE=$(cd "$(dirname "$0")" && pwd)
 REM=$(python3 "$HERE/codex-usage.py" | sed -n 's/^REMAINING=\([0-9a-z]*\).*/\1/p')

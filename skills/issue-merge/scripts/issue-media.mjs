@@ -11,6 +11,7 @@ import {
   existsSync, readFileSync, renameSync, rmSync,
 } from 'node:fs';
 import path from 'node:path';
+import { redact } from './issue-redact.mjs';
 
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|gif|webp|svg)(?:[?#].*)?$/i;
 const URL_RE = /https?:\/\/[^\s<>"')\]]+/g;
@@ -206,7 +207,7 @@ function curlToFile(url, file, auth, { accept } = {}) {
   const input = trusted ? curlConfig([['header', `Authorization: ${auth.scheme} ${auth.token}`]]) : undefined;
   const res = spawnSync('curl', args, { encoding: 'utf8', input });
   if (res.status !== 0) {
-    return { ok: false, status: 0, contentType: '', reason: (res.stderr || '').trim() || `curl exit ${res.status}` };
+    return { ok: false, status: 0, contentType: '', reason: redact((res.stderr || '').trim()) || `curl exit ${res.status}` };
   }
   const [statusText, contentTypeText = ''] = String(res.stdout ?? '').trim().split('\n');
   const status = Number(statusText);
@@ -226,7 +227,7 @@ function curlJson(url, auth) {
   args.push(url);
   const input = trusted ? curlConfig([['header', `Authorization: ${auth.scheme} ${auth.token}`]]) : undefined;
   const res = spawnSync('curl', args, { encoding: 'utf8', input });
-  if (res.status !== 0) return { ok: false, reason: (res.stderr || '').trim() || `curl exit ${res.status}` };
+  if (res.status !== 0) return { ok: false, reason: redact((res.stderr || '').trim()) || `curl exit ${res.status}` };
   const output = String(res.stdout ?? '');
   const split = output.lastIndexOf('\n');
   const status = Number(output.slice(split + 1));

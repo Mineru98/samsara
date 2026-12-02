@@ -129,7 +129,7 @@ request.md 는 ${WORKSPACE_DIR}/<번호>/ 에 남고, ${WORKSPACE_DIR} 는 .giti
 function run(cmd, args, opts = {}) {
   const res = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
   if (res.error) throw res.error;
-  return res;
+  return { ...res, stderr: redact(res.stderr ?? '') };
 }
 
 /* ------------------------------------------------------------------- mode */
@@ -651,10 +651,10 @@ function cmdCreate(root, opts, tracker) {
 
 const ISSUE_STATES = ['open', 'closed', 'all'];
 
-/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
+/** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 빈 문자열이거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
 function optionValue(argv, index, option) {
   const value = argv[index];
-  if (value === undefined || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
+  if (value === undefined || value === '' || value.startsWith('--')) usage(2, `${option} 에 값이 필요하다`);
   return value;
 }
 

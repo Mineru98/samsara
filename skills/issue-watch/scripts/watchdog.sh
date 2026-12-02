@@ -41,10 +41,7 @@ EOF
 }
 
 # ── 인자 ─────────────────────────────────────────────────────────────
-# 받은 값을 오류에 되돌려 보일 때 토큰 모양 값을 가린다. issue-redact.mjs 의 키·토큰 패턴만 옮겼고 Bearer·URL 자격 증명·환경변수 값은 보지 않는다(정수·버전·이슈 번호 자리라 충분하다).
-shown() {
-  printf '%s' "$1" | sed -E 's/(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|(AKIA|ASIA)[0-9A-Z]{16}|sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/[REDACTED]/g'
-}
+. "$(dirname "$0")/issue-redact.sh"
 REPO="" VERSION="" ORCH="" WORKSPACE="${HERDR_WORKSPACE_ID:-}" ISSUES_RAW=""
 INTERVAL=30 STALL_SEC=300 WAKE_COOLDOWN=300 SPAWN_AFTER=3 T=25 ROUNDS=0
 BASE=main STATE_DIR="" PLAN="" SPAWN_PROMPT="" SPAWN_CMD="cc --mode=dev --model=opus"
@@ -52,7 +49,7 @@ BASE=main STATE_DIR="" PLAN="" SPAWN_PROMPT="" SPAWN_CMD="cc --mode=dev --model=
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo|--version|--orch|--workspace|--issues|--interval|--stall|--wake-cooldown|--spawn-after|--timeout|--base|--state-dir|--plan|--spawn-prompt|--spawn-cmd|--rounds)
-      { [ $# -ge 2 ] && [[ "$2" != --* ]]; } || { printf '✗ %s 에 값이 필요하다\n\n' "$1" >&2; usage; }
+      { [ $# -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]]; } || { printf '✗ %s 에 값이 필요하다\n\n' "$1" >&2; usage; }
       case "$1" in
         --repo) REPO=$2;; --version) VERSION=$2;; --orch) ORCH=$2;; --workspace) WORKSPACE=$2;;
         --issues) ISSUES_RAW=$2;; --interval) INTERVAL=$2;; --stall) STALL_SEC=$2;;
@@ -73,11 +70,9 @@ missing=()
 [ -n "$WORKSPACE" ] || missing+=("--workspace(또는 HERDR_WORKSPACE_ID)")
 if [ ${#missing[@]} -gt 0 ]; then printf '✗ 필수 인자가 빠졌다: %s\n\n' "${missing[*]}" >&2; usage; fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf '✗ --version 은 X.Y.Z 형식이다: %s\n\n' "$(shown "$VERSION")" >&2; usage; }
-for pair in "--interval=$INTERVAL" "--stall=$STALL_SEC" "--wake-cooldown=$WAKE_COOLDOWN" "--spawn-after=$SPAWN_AFTER" "--timeout=$T" "--rounds=$ROUNDS"; do
-  [[ "${pair#*=}" =~ ^[0-9]{1,9}$ ]] || { printf '✗ %s 는 0 이상의 정수다: %s\n\n' "${pair%%=*}" "$(shown "${pair#*=}")" >&2; usage; }
-done
-for pair in "--interval=$INTERVAL" "--spawn-after=$SPAWN_AFTER" "--timeout=$T"; do
-  [ "${pair#*=}" -ge 1 ] || { printf '✗ %s 는 1 이상이어야 한다: %s\n\n' "${pair%%=*}" "${pair#*=}" >&2; usage; }
+for spec in "--interval=1=$INTERVAL" "--stall=0=$STALL_SEC" "--wake-cooldown=0=$WAKE_COOLDOWN" "--spawn-after=1=$SPAWN_AFTER" "--timeout=1=$T" "--rounds=0=$ROUNDS"; do
+  opt=${spec%%=*} min=${spec#*=} min=${min%%=*} v=${spec#*=*=}
+  [[ "$v" =~ ^[0-9]{1,9}$ ]] && [ "$v" -ge "$min" ] || { printf '✗ %s 는 %s 이상의 정수다: %s\n\n' "$opt" "$min" "$(shown "$v")" >&2; usage; }
 done
 INITIAL=()
 for n in ${ISSUES_RAW//,/ }; do
@@ -161,23 +156,24 @@ ci_ko() {
 # ── 1) herdr 에이전트 상태 ───────────────────────────────────────────
 # 오케스트레이터는 herdr 전체에서 이름으로 찾는다. 이름은 살아 있는 agent 사이에서 하나라 다른 workspace 에 있어도 같은 세션이다.
 check_agents() {
-  local raw
+  local raw out
   herdr_ok=1 orch_status="" orch_pane="" orch_ws=""
-  if ! raw=$(q herdr agent list) || ! agents=$(WS="$WORKSPACE" python3 -c '
+  # 첫 줄은 오케스트레이터(없으면 빈 줄), 나머지는 이 workspace 의 에이전트다. 모양이 다른 응답은 조회 오류다.
+  if ! raw=$(q herdr agent list) || ! out=$(WS="$WORKSPACE" O="$ORCH" python3 -c '
 import os, sys, json
-try: d = json.load(sys.stdin)
+try:
+  agents = json.load(sys.stdin)["result"]["agents"]
+  if not isinstance(agents, list): sys.exit(1)
+  orch = next((a for a in agents if a.get("name") == os.environ["O"]), None)
+  lines = [" ".join(str(x) for x in (orch["agent_status"], orch["pane_id"], orch.get("workspace_id") or "-")) if orch else ""]
+  lines += [str(a.get("name") or a["pane_id"]) + ":" + str(a["agent_status"]) for a in agents if a.get("workspace_id") == os.environ["WS"]]
 except Exception: sys.exit(1)
-for a in d["result"]["agents"]:
-  if a.get("workspace_id") == os.environ["WS"]: print((a.get("name") or a["pane_id"]) + ":" + a["agent_status"])
+print("\n".join(lines))
 ' <<<"$raw"); then
     herdr_ok=0; err+=("herdr 에이전트 목록"); agents=""
     return
   fi
-  read -r orch_status orch_pane orch_ws < <(O="$ORCH" python3 -c '
-import os, sys, json
-for a in json.load(sys.stdin)["result"]["agents"]:
-  if a.get("name") == os.environ["O"]: print(a["agent_status"], a["pane_id"], a.get("workspace_id") or "-"); break
-' <<<"$raw")
+  { read -r orch_status orch_pane orch_ws; agents=$(cat); } <<<"$out"
 }
 
 # ── 2) 배치 이슈 — 버전 라벨 + 추적 목록(--issues · issues.txt, 라벨이 바뀌어도 빠지지 않게) ─────

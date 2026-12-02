@@ -6,8 +6,9 @@
  * URL 을 섞어 낼 수 있어서, 그 문자열을 기록하거나 출력하기 전에 이 함수를 거친다.
  *
  *   가리는 것   이름이 민감한 환경변수(TOKEN·SECRET·PASSWORD·API_KEY·CREDENTIAL·PRIVATE_KEY·AUTH 등)의 값,
- *              gh·GitHub·Slack·AWS·OpenAI·Anthropic·Google API 키, JWT, PEM 개인 키, `Bearer <값>`·`token <값>`,
- *              URL 의 `user:password@`
+ *              이름이 민감한 `NAME=값` 의 값(환경에 없는 이름도), gh·GitHub·Slack·AWS·OpenAI·Anthropic·Google API 키,
+ *              JWT, PEM 개인 키, `Bearer <값>`·`token <값>`, URL 의 `user:password@`
+ * herdr-orch·issue-watch 셸은 같은 범위를 issue-redact.sh 의 shown() 으로 가린다.
  * 환경변수 값은 process.env 와 넘긴 env(hook 에 준 환경처럼 더 넓을 수 있다)에서 모두 모아 긴 값부터 가린다.
  */
 import process from 'node:process';
@@ -27,6 +28,8 @@ const TOKEN_PATTERNS = [
   /(?<=\/\/)[^/\s:@]+:[^/\s@]+(?=@)/g,
 ];
 
+const ASSIGNMENT = /\b([A-Za-z_][A-Za-z0-9_]*)=[^\s'"]{8,}/g;
+
 function secretValues(env) {
   const values = new Set();
   for (const source of env === process.env ? [env] : [process.env, env]) {
@@ -44,6 +47,7 @@ export function redact(value, env = process.env) {
       let out = inner;
       for (const secret of secrets) out = out.split(secret).join('[REDACTED]');
       for (const pattern of TOKEN_PATTERNS) out = out.replace(pattern, '[REDACTED]');
+      out = out.replace(ASSIGNMENT, (whole, name) => (SENSITIVE_ENV.test(name) ? `${name}=[REDACTED]` : whole));
       return out;
     }
     if (Array.isArray(inner)) return inner.map(walk);

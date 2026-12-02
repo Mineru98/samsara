@@ -71,7 +71,7 @@ function usage(exitCode = 2, reason = '') {
 function run(cmd, args, opts = {}) {
   const res = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
   if (res.error) return { status: 127, stdout: '', stderr: String(res.error.message) };
-  return { status: res.status ?? 1, stdout: res.stdout ?? '', stderr: res.stderr ?? '' };
+  return { status: res.status ?? 1, stdout: res.stdout ?? '', stderr: redact(res.stderr ?? '') };
 }
 
 function has(cmd) {
@@ -603,7 +603,7 @@ function main() {
     }
   }
   for (const key of ['os', 'distro', 'downloader']) {
-    if (key in opts && (opts[key] === undefined || opts[key].startsWith('-'))) usage(2, `--${key} 에 값이 필요하다`);
+    if (key in opts && (opts[key] === undefined || opts[key] === '' || opts[key].startsWith('-'))) usage(2, `--${key} 에 값이 필요하다`);
   }
   if (opts.os !== undefined && !OS_NAMES.includes(opts.os)) usage(2, `--os 는 ${OS_NAMES.join('|')} 중 하나다: ${opts.os}`);
   if (opts.distro !== undefined && !DISTROS.includes(opts.distro)) usage(2, `--distro 가 모르는 배포판이다: ${opts.distro} (가능: ${DISTROS.join('|')})`);

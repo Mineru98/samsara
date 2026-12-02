@@ -1,9 +1,11 @@
 /**
  * 외부 명령 실행기. gh 호출에 시간 상한을 걸고, 시간 초과된 gh 쓰기는 결과 불확실로 돌려준다.
  * issue-common 을 싣지 않는 스킬(issue-version)도 같은 규칙을 쓰도록 따로 둔다.
+ * gh·git 오류 문장은 토큰을 실을 수 있어서 err 는 여기서 가린 뒤 돌려준다. 호출부가 출력·기록·JSON 어디에 써도 같다.
  */
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
+import { redact } from './issue-redact.mjs';
 
 /** 응답 없는 gh 가 명령 전체를 붙잡지 않게 하는 상한. SAMSARA_GH_TIMEOUT_MS 로 바꾼다. */
 export const GH_TIMEOUT_MS = Number(process.env.SAMSARA_GH_TIMEOUT_MS) > 0 ? Number(process.env.SAMSARA_GH_TIMEOUT_MS) : 60_000;
@@ -43,5 +45,5 @@ export function run(cmd, args, opts = {}) {
     }
     return { code: 124, out: '', timedOut: true, uncertain: false, err: `TIMEOUT: ${what}` };
   }
-  return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim(), missing: r.error?.code === 'ENOENT' };
+  return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: redact((r.stderr || '').trim()), missing: r.error?.code === 'ENOENT' };
 }

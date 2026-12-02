@@ -4,14 +4,18 @@
 # Refuses when another session's issue-sync stash is in the main checkout (old skills pop the top stash).
 # usage: start-finish.sh <agent-name> <main-checkout>
 set -uo pipefail
-usage() { printf '%s\n' "사용법: start-finish.sh <agent-name> <main-checkout>" "  issue-start 의 마지막 질문 화면에 답하고 Submit 한다." >&2; exit 2; }
-[ $# -eq 2 ] || usage
-case $1 in -*) usage;; esac
-[ -d "$2" ] || usage
+usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: start-finish.sh <agent-name> <main-checkout>" "  issue-start 의 마지막 질문 화면에 답하고 Submit 한다." >&2; exit 2; }
+. "$(dirname "$0")/issue-redact.sh"
+[ $# -ge 1 ] || usage
+case $1 in -h|--help) usage;; esac
+[ $# -eq 2 ] || usage "인자 2개(<agent-name> <main-checkout>)가 필요한데 $#개를 받았다: $(shown "$*")"
+case $1 in -*) usage "agent 이름은 - 로 시작할 수 없다: $(shown "$1")";; esac
+[ -n "$1" ] || usage "agent 이름에 값이 필요하다"
+[ -d "$2" ] || usage "메인 체크아웃 폴더가 없다: $(shown "$2")"
 A=$1; M=$2
 P=$(herdr agent get "$A" 2>/dev/null | python3 -c 'import sys,json
 try: print(json.load(sys.stdin)["result"]["agent"]["pane_id"])
-except Exception: sys.exit(1)') || { echo "✗ herdr 에서 agent 를 찾지 못했다: $A" >&2; exit 1; }
+except Exception: sys.exit(1)') || { echo "✗ herdr 에서 agent 를 찾지 못했다: $(shown "$A")" >&2; exit 1; }
 [ "$(git -C "$M" stash list | grep -c issue-sync)" = 0 ] || { echo "WAIT: 메인 폴더에 다른 세션의 issue-sync stash 가 있음"; exit 2; }
 for _ in 1 2 3 4 5 6 7 8; do
   scr=$(herdr agent read "$A" --source visible); c=$(echo "$scr" | grep "❯" | tail -1)

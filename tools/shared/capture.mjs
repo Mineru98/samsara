@@ -56,7 +56,7 @@ function usageError(reason) {
 function parseArgs(argv) {
   const out = { boxes: [] };
   const valueOf = (i) => {
-    if (argv[i + 1] === undefined || /^--?[A-Za-z]/.test(argv[i + 1])) usageError(`${argv[i]} 에 값이 필요하다`);
+    if (!argv[i + 1] || /^--?[A-Za-z]/.test(argv[i + 1])) usageError(`${argv[i]} 에 값이 필요하다`);
     return argv[i + 1];
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -70,7 +70,7 @@ function parseArgs(argv) {
       if (!out.boxes.length) usageError('--box-label 은 --box 또는 --box-rect 뒤에 와야 한다');
       out.boxes[out.boxes.length - 1].label = valueOf(i++);
     } else if (VALUE_OPTIONS.includes(a.slice(2)) && a.startsWith('--')) {
-      if (argv[i + 1] === undefined || /^--?[A-Za-z]/.test(argv[i + 1])) usageError(`${a} 에 값이 필요하다`);
+      if (!argv[i + 1] || /^--?[A-Za-z]/.test(argv[i + 1])) usageError(`${a} 에 값이 필요하다`);
       out[a.slice(2)] = argv[i + 1];
       i += 1;
     } else if (a.startsWith('--')) usageError(`알 수 없는 옵션: ${a}`);
