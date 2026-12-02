@@ -87,6 +87,7 @@ powershell -ExecutionPolicy Bypass -File <skill>/scripts/gh-env.ps1 <서브커�
 
 출력의 `RUNTIME=` 으로 어느 구현이 돌았는지 알 수 있다 (`node` / `python` / `sh` / `ps1`).
 폴백(`sh` / `ps1`)은 감지와 안내까지만 한다. `install` 자동 실행과 `config set` 은 지원하지 않는다.
+폴백의 `install` 은 설치 명령 목록만 출력하고, `config` 는 설정 파일 경로를 알려 주고 끝난다. 모르는 서브커맨드는 네 구현 모두 `✗` 한 줄과 함께 exit 2 다.
 
 # 서브커맨드
 
