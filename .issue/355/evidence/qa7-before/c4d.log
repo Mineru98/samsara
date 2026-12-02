@@ -1,0 +1,347 @@
+######## 사용법 오류: stdout 0, exit 2, 설정 파일 안 만듦
+NEW   node exit=2  stdout=0    B stderr=564 B settings.json=no  config set
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   node exit=2  stdout=0    B stderr=571 B settings.json=no  config set terminals ,
+        err| ✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+        err| 
+NEW   node exit=2  stdout=0    B stderr=564 B settings.json=no  config set terminals
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   node exit=2  stdout=0    B stderr=303 B settings.json=no  config set bogus x
+        err| ✗ config set 은 gh-setup 이 쓰는 배열 설정(terminals, downloaders, packageManagers)만 바꾼다: bogus
+        err|   issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.
+NEW   node exit=2  stdout=0    B stderr=564 B settings.json=no  config bogus
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   node exit=2  stdout=0    B stderr=533 B settings.json=no  bogus
+        err| ✗ 알 수 없는 명령: bogus
+        err| 
+NEW   node exit=2  stdout=0    B stderr=582 B settings.json=no  detect --bogus
+        err| ✗ detect 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro)
+        err| 
+NEW   node exit=2  stdout=0    B stderr=575 B settings.json=no  status --bogus
+        err| ✗ status 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   node exit=2  stdout=0    B stderr=593 B settings.json=no  plan --bogus
+        err| ✗ plan 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro --downloader)
+        err| 
+NEW   node exit=2  stdout=0    B stderr=606 B settings.json=no  install --bogus
+        err| ✗ install 가 받지 않는 옵션이다: --bogus (받는 옵션: --dry-run --os --distro --downloader)
+        err| 
+NEW   node exit=2  stdout=0    B stderr=574 B settings.json=no  login --bogus
+        err| ✗ login 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   node exit=2  stdout=0    B stderr=575 B settings.json=no  config get --bogus
+        err| ✗ config 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   node exit=2  stdout=0    B stderr=533 B settings.json=no  install --os
+        err| ✗ --os 에 값이 필요하다
+        err| 
+NEW   node exit=2  stdout=0    B stderr=541 B settings.json=no  plan --downloader
+        err| ✗ --downloader 에 값이 필요하다
+        err| 
+OLD   node exit=2  stdout=0    B stderr=564 B settings.json=no  config set
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   node exit=2  stdout=0    B stderr=571 B settings.json=no  config set terminals ,
+        err| ✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+        err| 
+OLD   node exit=2  stdout=0    B stderr=564 B settings.json=no  config set terminals
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   node exit=2  stdout=0    B stderr=303 B settings.json=no  config set bogus x
+        err| ✗ config set 은 gh-setup 이 쓰는 배열 설정(terminals, downloaders, packageManagers)만 바꾼다: bogus
+        err|   issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.
+OLD   node exit=2  stdout=0    B stderr=564 B settings.json=no  config bogus
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   node exit=2  stdout=0    B stderr=533 B settings.json=no  bogus
+        err| ✗ 알 수 없는 명령: bogus
+        err| 
+OLD   node exit=2  stdout=0    B stderr=582 B settings.json=no  detect --bogus
+        err| ✗ detect 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro)
+        err| 
+OLD   node exit=2  stdout=0    B stderr=575 B settings.json=no  status --bogus
+        err| ✗ status 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   node exit=2  stdout=0    B stderr=593 B settings.json=no  plan --bogus
+        err| ✗ plan 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro --downloader)
+        err| 
+OLD   node exit=2  stdout=0    B stderr=606 B settings.json=no  install --bogus
+        err| ✗ install 가 받지 않는 옵션이다: --bogus (받는 옵션: --dry-run --os --distro --downloader)
+        err| 
+OLD   node exit=2  stdout=0    B stderr=574 B settings.json=no  login --bogus
+        err| ✗ login 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   node exit=2  stdout=0    B stderr=575 B settings.json=no  config get --bogus
+        err| ✗ config 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   node exit=2  stdout=0    B stderr=533 B settings.json=no  install --os
+        err| ✗ --os 에 값이 필요하다
+        err| 
+OLD   node exit=2  stdout=0    B stderr=541 B settings.json=no  plan --downloader
+        err| ✗ --downloader 에 값이 필요하다
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=577 B settings.json=no  config set
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=584 B settings.json=no  config set terminals ,
+        err| ✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=577 B settings.json=no  config set terminals
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=303 B settings.json=no  config set bogus x
+        err| ✗ config set 은 gh-setup 이 쓰는 배열 설정(terminals, downloaders, packageManagers)만 바꾼다: bogus
+        err|   issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.
+NEW   py   exit=2  stdout=0    B stderr=577 B settings.json=no  config bogus
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=546 B settings.json=no  bogus
+        err| ✗ 알 수 없는 명령: bogus
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=595 B settings.json=no  detect --bogus
+        err| ✗ detect 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro)
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=588 B settings.json=no  status --bogus
+        err| ✗ status 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=606 B settings.json=no  plan --bogus
+        err| ✗ plan 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro --downloader)
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=619 B settings.json=no  install --bogus
+        err| ✗ install 가 받지 않는 옵션이다: --bogus (받는 옵션: --dry-run --os --distro --downloader)
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=587 B settings.json=no  login --bogus
+        err| ✗ login 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=588 B settings.json=no  config get --bogus
+        err| ✗ config 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=546 B settings.json=no  install --os
+        err| ✗ --os 에 값이 필요하다
+        err| 
+NEW   py   exit=2  stdout=0    B stderr=554 B settings.json=no  plan --downloader
+        err| ✗ --downloader 에 값이 필요하다
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=577 B settings.json=no  config set
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=584 B settings.json=no  config set terminals ,
+        err| ✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=577 B settings.json=no  config set terminals
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=303 B settings.json=no  config set bogus x
+        err| ✗ config set 은 gh-setup 이 쓰는 배열 설정(terminals, downloaders, packageManagers)만 바꾼다: bogus
+        err|   issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.
+OLD   py   exit=2  stdout=0    B stderr=577 B settings.json=no  config bogus
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=546 B settings.json=no  bogus
+        err| ✗ 알 수 없는 명령: bogus
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=595 B settings.json=no  detect --bogus
+        err| ✗ detect 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro)
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=588 B settings.json=no  status --bogus
+        err| ✗ status 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=606 B settings.json=no  plan --bogus
+        err| ✗ plan 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro --downloader)
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=619 B settings.json=no  install --bogus
+        err| ✗ install 가 받지 않는 옵션이다: --bogus (받는 옵션: --dry-run --os --distro --downloader)
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=587 B settings.json=no  login --bogus
+        err| ✗ login 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=588 B settings.json=no  config get --bogus
+        err| ✗ config 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=546 B settings.json=no  install --os
+        err| ✗ --os 에 값이 필요하다
+        err| 
+OLD   py   exit=2  stdout=0    B stderr=554 B settings.json=no  plan --downloader
+        err| ✗ --downloader 에 값이 필요하다
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=564 B settings.json=no  config set
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=571 B settings.json=no  config set terminals ,
+        err| ✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=564 B settings.json=no  config set terminals
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=303 B settings.json=no  config set bogus x
+        err| ✗ config set 은 gh-setup 이 쓰는 배열 설정(terminals, downloaders, packageManagers)만 바꾼다: bogus
+        err|   issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.
+NEW   sh   exit=2  stdout=0    B stderr=564 B settings.json=no  config bogus
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=533 B settings.json=no  bogus
+        err| ✗ 알 수 없는 명령: bogus
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=582 B settings.json=no  detect --bogus
+        err| ✗ detect 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro)
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=575 B settings.json=no  status --bogus
+        err| ✗ status 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=593 B settings.json=no  plan --bogus
+        err| ✗ plan 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro --downloader)
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=606 B settings.json=no  install --bogus
+        err| ✗ install 가 받지 않는 옵션이다: --bogus (받는 옵션: --dry-run --os --distro --downloader)
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=574 B settings.json=no  login --bogus
+        err| ✗ login 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=575 B settings.json=no  config get --bogus
+        err| ✗ config 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=533 B settings.json=no  install --os
+        err| ✗ --os 에 값이 필요하다
+        err| 
+NEW   sh   exit=2  stdout=0    B stderr=541 B settings.json=no  plan --downloader
+        err| ✗ --downloader 에 값이 필요하다
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=564 B settings.json=no  config set
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=571 B settings.json=no  config set terminals ,
+        err| ✗ terminals 에 값이 하나 이상 필요하다 (쉼표로 구분)
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=564 B settings.json=no  config set terminals
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=303 B settings.json=no  config set bogus x
+        err| ✗ config set 은 gh-setup 이 쓰는 배열 설정(terminals, downloaders, packageManagers)만 바꾼다: bogus
+        err|   issue-* 설정은 그 값을 쓰는 명령으로 바꾼다(예: merge.noCi 는 issue-merge ci --set none|present). 그런 명령이 없으면 ~/.issue/settings.json 을 직접 고친다.
+OLD   sh   exit=2  stdout=0    B stderr=564 B settings.json=no  config bogus
+        err| ✗ config get [key] 또는 config set <key> <value> 로 쓴다
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=533 B settings.json=no  bogus
+        err| ✗ 알 수 없는 명령: bogus
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=582 B settings.json=no  detect --bogus
+        err| ✗ detect 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro)
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=575 B settings.json=no  status --bogus
+        err| ✗ status 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=593 B settings.json=no  plan --bogus
+        err| ✗ plan 가 받지 않는 옵션이다: --bogus (받는 옵션: --os --distro --downloader)
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=606 B settings.json=no  install --bogus
+        err| ✗ install 가 받지 않는 옵션이다: --bogus (받는 옵션: --dry-run --os --distro --downloader)
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=574 B settings.json=no  login --bogus
+        err| ✗ login 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=575 B settings.json=no  config get --bogus
+        err| ✗ config 가 받지 않는 옵션이다: --bogus (받는 옵션: 없음)
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=533 B settings.json=no  install --os
+        err| ✗ --os 에 값이 필요하다
+        err| 
+OLD   sh   exit=2  stdout=0    B stderr=541 B settings.json=no  plan --downloader
+        err| ✗ --downloader 에 값이 필요하다
+        err| 
+######## 읽기 명령은 설정 파일을 만들지 않는다 / 쓰는 명령은 만든다
+NEW   node exit=0  stdout=946  B stderr=0   B settings.json=no  plan
+NEW   node exit=0  stdout=718  B stderr=0   B settings.json=no  config get
+NEW   node exit=0  stdout=284  B stderr=0   B settings.json=no  config get nokey
+NEW   node exit=0  stdout=301  B stderr=0   B settings.json=no  config get terminals
+NEW   node exit=0  stdout=868  B stderr=0   B settings.json=no  install --dry-run
+NEW   node exit=0  stdout=397  B stderr=0   B settings.json=no  install --os windows --dry-run
+NEW   node exit=0  stdout=392  B stderr=0   B settings.json=YES detect
+NEW   node exit=0  stdout=457  B stderr=0   B settings.json=YES status
+NEW   node exit=0  stdout=305  B stderr=0   B settings.json=YES login
+NEW   node exit=0  stdout=397  B stderr=0   B settings.json=YES install --os windows
+NEW   node exit=0  stdout=298  B stderr=0   B settings.json=YES config set terminals bash
+NEW   node exit=0  stdout=306  B stderr=0   B settings.json=YES config set downloaders curl,wget
+NEW   node exit=0  stdout=304  B stderr=0   B settings.json=no  install --dry-run
+NEW   node exit=0  stdout=304  B stderr=0   B settings.json=YES install
+NEW   node exit=0  stdout=302  B stderr=0   B settings.json=YES login
+OLD   node exit=0  stdout=946  B stderr=0   B settings.json=no  plan
+OLD   node exit=0  stdout=718  B stderr=0   B settings.json=no  config get
+OLD   node exit=0  stdout=284  B stderr=0   B settings.json=no  config get nokey
+OLD   node exit=0  stdout=301  B stderr=0   B settings.json=no  config get terminals
+OLD   node exit=0  stdout=868  B stderr=0   B settings.json=no  install --dry-run
+OLD   node exit=0  stdout=397  B stderr=0   B settings.json=no  install --os windows --dry-run
+OLD   node exit=0  stdout=392  B stderr=0   B settings.json=YES detect
+OLD   node exit=0  stdout=457  B stderr=0   B settings.json=YES status
+OLD   node exit=0  stdout=305  B stderr=0   B settings.json=YES login
+OLD   node exit=0  stdout=397  B stderr=0   B settings.json=YES install --os windows
+OLD   node exit=0  stdout=298  B stderr=0   B settings.json=YES config set terminals bash
+OLD   node exit=0  stdout=306  B stderr=0   B settings.json=YES config set downloaders curl,wget
+OLD   node exit=0  stdout=304  B stderr=0   B settings.json=no  install --dry-run
+OLD   node exit=0  stdout=304  B stderr=0   B settings.json=YES install
+OLD   node exit=0  stdout=302  B stderr=0   B settings.json=YES login
+NEW   py   exit=0  stdout=948  B stderr=0   B settings.json=no  plan
+NEW   py   exit=0  stdout=704  B stderr=0   B settings.json=no  config get
+NEW   py   exit=0  stdout=286  B stderr=0   B settings.json=no  config get nokey
+NEW   py   exit=0  stdout=292  B stderr=0   B settings.json=no  config get terminals
+NEW   py   exit=0  stdout=870  B stderr=0   B settings.json=no  install --dry-run
+NEW   py   exit=0  stdout=399  B stderr=0   B settings.json=no  install --os windows --dry-run
+NEW   py   exit=0  stdout=382  B stderr=0   B settings.json=YES detect
+NEW   py   exit=0  stdout=459  B stderr=0   B settings.json=YES status
+NEW   py   exit=0  stdout=307  B stderr=0   B settings.json=YES login
+NEW   py   exit=0  stdout=399  B stderr=0   B settings.json=YES install --os windows
+NEW   py   exit=0  stdout=300  B stderr=0   B settings.json=YES config set terminals bash
+NEW   py   exit=0  stdout=308  B stderr=0   B settings.json=YES config set downloaders curl,wget
+NEW   py   exit=0  stdout=306  B stderr=0   B settings.json=no  install --dry-run
+NEW   py   exit=0  stdout=306  B stderr=0   B settings.json=YES install
+NEW   py   exit=0  stdout=304  B stderr=0   B settings.json=YES login
+OLD   py   exit=0  stdout=948  B stderr=0   B settings.json=no  plan
+OLD   py   exit=0  stdout=704  B stderr=0   B settings.json=no  config get
+OLD   py   exit=0  stdout=286  B stderr=0   B settings.json=no  config get nokey
+OLD   py   exit=0  stdout=292  B stderr=0   B settings.json=no  config get terminals
+OLD   py   exit=0  stdout=870  B stderr=0   B settings.json=no  install --dry-run
+OLD   py   exit=0  stdout=399  B stderr=0   B settings.json=no  install --os windows --dry-run
+OLD   py   exit=0  stdout=382  B stderr=0   B settings.json=YES detect
+OLD   py   exit=0  stdout=459  B stderr=0   B settings.json=YES status
+OLD   py   exit=0  stdout=307  B stderr=0   B settings.json=YES login
+OLD   py   exit=0  stdout=399  B stderr=0   B settings.json=YES install --os windows
+OLD   py   exit=0  stdout=300  B stderr=0   B settings.json=YES config set terminals bash
+OLD   py   exit=0  stdout=308  B stderr=0   B settings.json=YES config set downloaders curl,wget
+OLD   py   exit=0  stdout=306  B stderr=0   B settings.json=no  install --dry-run
+OLD   py   exit=0  stdout=306  B stderr=0   B settings.json=YES install
+OLD   py   exit=0  stdout=304  B stderr=0   B settings.json=YES login
+######## sh 폴백(감지·안내만)
+NEW   sh   exit=0  stdout=392  B stderr=0   B settings.json=YES detect
+NEW   sh   exit=0  stdout=457  B stderr=0   B settings.json=YES status
+NEW   sh   exit=0  stdout=946  B stderr=0   B settings.json=no  plan
+NEW   sh   exit=0  stdout=718  B stderr=0   B settings.json=no  config get
+OLD   sh   exit=0  stdout=392  B stderr=0   B settings.json=YES detect
+OLD   sh   exit=0  stdout=457  B stderr=0   B settings.json=YES status
+OLD   sh   exit=0  stdout=946  B stderr=0   B settings.json=no  plan
+OLD   sh   exit=0  stdout=718  B stderr=0   B settings.json=no  config get
+######## SKILL.md 의 서브커맨드 표가 쓰는 명령을 적는지
+# 서브커맨드
+
+```text
+detect              감지 후 ~/.issue/settings.json 생성·갱신
+status              gh 설치·인증·gh-attach 확장 확인 후 settings.gh 갱신
+plan                OS별 설치 명령 목록 ([auto] / [user] / [guide] 표시)
+install [--dry-run] [auto] 표시된 명령만 실행. gh 확인 뒤 gh-attach 확장도 자동 설치(멱등)
+login               환경에 맞는 로그인 방법 안내
+config get [key]    설정 읽기
+config set <k> <v>  terminals / downloaders 순서 변경 (쉼표 구분)
+```
+24:    <always>references/settings.md — settings.json 스키마와 선호도 편집</always>
+47:    B --> C[settings.json 생성 또는 갱신]
+94:detect              감지 후 ~/.issue/settings.json 생성·갱신
+160:설정       ~/.issue/settings.json
+######## 3구현 exit 일치 (NEW)
+config set -> node=2 py=2 sh=2
+config set terminals , -> node=2 py=2 sh=2
+config get nokey -> node=0 py=0 sh=0
+plan -> node=0 py=0 sh=0
+install --dry-run -> node=0 py=0 sh=0
+detect --bogus -> node=2 py=2 sh=2
+bogus -> node=2 py=2 sh=2

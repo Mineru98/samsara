@@ -1,0 +1,22 @@
+111:        sys.stderr.write("✗ %s\n\n" % redact(reason))
+152:        sys.exit("✗ 설정 파일이 JSON 이 아니다(%s): %s — 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % (error, path))
+154:        sys.exit("✗ 설정 파일이 JSON 객체가 아니다: %s — 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % path)
+174:            sys.exit("✗ SETTINGS_UNREADABLE: %s — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: %s — 폴더 권한을 되돌린 뒤(chmod u+rwx %s) 다시 실행한다"
+176:        sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 파일 권한을 되돌린 뒤(chmod u+rw %s) 다시 실행한다"
+179:        sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 그 디렉터리를 옮기거나 지운 뒤 다시 실행한다" % (path, READ_FAILURES[error.errno]))
+181:        sys.exit("✗ SETTINGS_UNREADABLE: %s — 디렉터리가 아닌 파일이라 설정 파일을 읽지 못했다: %s — 그 파일을 옮기거나 지운 뒤 다시 실행한다"
+183:    sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 파일을 고치거나 지운 뒤 다시 실행한다"
+212:    sys.exit("✗ SETTINGS_SYMLINK_LOOP: %s — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다." % path)
+227:    sys.exit("✗ SETTINGS_UNWRITABLE: %s — 쓰지 못했다(%s). %s" % (at, failure[0], action))
+311:            sys.exit("✗ SETTINGS_CORRUPT: %s — schemaVersion 이 0 이상의 정수가 아니다: %r" % (SETTINGS_PATH, version))
+313:            sys.exit("✗ SETTINGS_SCHEMA_NEWER: %s — schemaVersion %d 은 이 플러그인(%d)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다."
+401:                sys.exit("✗ LOCK_OWNER_UNKNOWN: %s — 소유자(%s)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 %s 를 지우고 다시 실행한다."
+404:                sys.exit("✗ LOCK_TIMEOUT: %s — 다른 프로세스가 설정을 쓰는 중이다. 잠시 뒤 다시 실행한다. 쥔 프로세스(pid %s)가 없으면 이 파일을 지운다."
+414:    sys.exit("✗ LOCK_UNSAFE_PATH: global-user-settings (%s): %s — %s" % (path, why, action))
+466:            sys.exit("✗ LOCK_UNSAFE_PATH: symlink (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["symlink-file"]))
+468:            sys.exit("✗ LOCK_UNSAFE_PATH: file (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["file-permission"]))
+470:            sys.exit("✗ LOCK_UNSAFE_PATH: file (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["directory-file"]))
+783:        sys.stderr.write("✗ gh-attach 확장 설치 실패: %s\n" % redact(reason))
+978:            sys.stderr.write("✗ 실패: %s\n" % s["run"])
+1061:        sys.stderr.write("✗ config set 은 gh-setup 이 쓰는 배열 설정(%s)만 바꾼다: %s\n" % (", ".join(LIST_KEYS), redact(key)))
+1069:        sys.exit("✗ SETTINGS_SECRET: %s — %s. 파일은 바꾸지 않았다." % (SETTINGS_PATH, "; ".join(secrets)))

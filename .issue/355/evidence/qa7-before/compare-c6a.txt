@@ -1,0 +1,120 @@
+same issuefile | detect                               py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issuefile | status                               py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issuefile | login                                py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issuefile | config set terminals bash            py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issuefile | config get terminals                 py=0 - node=0 - sh=0 -
+same issuefile | plan                                 py=0 - node=0 - sh=0 -
+same issuefile | install --dry-run                    py=0 - node=0 - sh=0 -
+same issue500-locks | detect                          py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issue500-locks | status                          py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issue500-locks | login                           py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issue500-locks | config set terminals bash       py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issue500-locks | config get terminals            py=0 - node=0 - sh=0 -
+same issue500-locks | plan                            py=0 - node=0 - sh=0 -
+same issue500-locks | install --dry-run               py=0 - node=0 - sh=0 -
+same issue500-nolocks | detect                        py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issue500-nolocks | status                        py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issue500-nolocks | login                         py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issue500-nolocks | config set terminals bash     py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same issue500-nolocks | config get terminals          py=0 - node=0 - sh=0 -
+same issue500-nolocks | plan                          py=0 - node=0 - sh=0 -
+same issue500-nolocks | install --dry-run             py=0 - node=0 - sh=0 -
+same locks500 | detect                                py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locks500 | status                                py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locks500 | login                                 py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locks500 | config set terminals bash             py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locks500 | config get terminals                  py=0 - node=0 - sh=0 -
+same locks500 | plan                                  py=0 - node=0 - sh=0 -
+same locks500 | install --dry-run                     py=0 - node=0 - sh=0 -
+same locksfile | detect                               py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locksfile | status                               py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locksfile | login                                py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locksfile | config set terminals bash            py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locksfile | config get terminals                 py=0 - node=0 - sh=0 -
+same locksfile | plan                                 py=0 - node=0 - sh=0 -
+same locksfile | install --dry-run                    py=0 - node=0 - sh=0 -
+same locksloop | detect                               py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locksloop | status                               py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locksloop | login                                py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locksloop | config set terminals bash            py=1 ✗ LOCK_UNSAFE_PATH: node=1 ✗ LOCK_UNSAFE_PATH: sh=1 ✗ LOCK_UNSAFE_PATH:
+same locksloop | config get terminals                 py=0 - node=0 - sh=0 -
+same locksloop | plan                                 py=0 - node=0 - sh=0 -
+same locksloop | install --dry-run                    py=0 - node=0 - sh=0 -
+same issueloop | detect                               py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same issueloop | status                               py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same issueloop | login                                py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same issueloop | config set terminals bash            py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same issueloop | config get terminals                 py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same issueloop | plan                                 py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same issueloop | install --dry-run                    py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same settingsloop | detect                            py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same settingsloop | status                            py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same settingsloop | login                             py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same settingsloop | config set terminals bash         py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same settingsloop | config get terminals              py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same settingsloop | plan                              py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same settingsloop | install --dry-run                 py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same settingsdir | detect                             py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settingsdir | status                             py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settingsdir | login                              py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settingsdir | config set terminals bash          py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settingsdir | config get terminals               py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settingsdir | plan                               py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settingsdir | install --dry-run                  py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settings000 | detect                             py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settings000 | status                             py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settings000 | login                              py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settings000 | config set terminals bash          py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settings000 | config get terminals               py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settings000 | plan                               py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same settings000 | install --dry-run                  py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same issue000 | detect                                py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same issue000 | status                                py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same issue000 | login                                 py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same issue000 | config set terminals bash             py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same issue000 | config get terminals                  py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same issue000 | plan                                  py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same issue000 | install --dry-run                     py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same legacy-issue500 | detect                         py=1 ✗ SETTINGS_UNWRITABLE: node=1 ✗ SETTINGS_UNWRITABLE: sh=1 ✗ SETTINGS_UNWRITABLE:
+same legacy-issue500 | status                         py=1 ✗ SETTINGS_UNWRITABLE: node=1 ✗ SETTINGS_UNWRITABLE: sh=1 ✗ SETTINGS_UNWRITABLE:
+same legacy-issue500 | login                          py=1 ✗ SETTINGS_UNWRITABLE: node=1 ✗ SETTINGS_UNWRITABLE: sh=1 ✗ SETTINGS_UNWRITABLE:
+same legacy-issue500 | config set terminals bash      py=1 ✗ SETTINGS_UNWRITABLE: node=1 ✗ SETTINGS_UNWRITABLE: sh=1 ✗ SETTINGS_UNWRITABLE:
+same legacy-issue500 | config get terminals           py=1 ✗ SETTINGS_UNWRITABLE: node=1 ✗ SETTINGS_UNWRITABLE: sh=1 ✗ SETTINGS_UNWRITABLE:
+same legacy-issue500 | plan                           py=1 ✗ SETTINGS_UNWRITABLE: node=1 ✗ SETTINGS_UNWRITABLE: sh=1 ✗ SETTINGS_UNWRITABLE:
+same legacy-issue500 | install --dry-run              py=1 ✗ SETTINGS_UNWRITABLE: node=1 ✗ SETTINGS_UNWRITABLE: sh=1 ✗ SETTINGS_UNWRITABLE:
+same legacy-loop | detect                             py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same legacy-loop | status                             py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same legacy-loop | login                              py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same legacy-loop | config set terminals bash          py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same legacy-loop | config get terminals               py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same legacy-loop | plan                               py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+same legacy-loop | install --dry-run                  py=1 ✗ SETTINGS_SYMLINK_LOOP: node=1 ✗ SETTINGS_SYMLINK_LOOP: sh=1 ✗ SETTINGS_SYMLINK_LOOP:
+DIFF legacy-corrupt | detect                          py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF legacy-corrupt | status                          py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF legacy-corrupt | login                           py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF legacy-corrupt | config set terminals bash       py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF legacy-corrupt | config get terminals            py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF legacy-corrupt | plan                            py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF legacy-corrupt | install --dry-run               py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+same legacy-unreadable | detect                       py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same legacy-unreadable | status                       py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same legacy-unreadable | login                        py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same legacy-unreadable | config set terminals bash    py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same legacy-unreadable | config get terminals         py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same legacy-unreadable | plan                         py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+same legacy-unreadable | install --dry-run            py=1 ✗ SETTINGS_UNREADABLE: node=1 ✗ SETTINGS_UNREADABLE: sh=1 ✗ SETTINGS_UNREADABLE:
+DIFF settingsbad | detect                             py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF settingsbad | status                             py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF settingsbad | login                              py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF settingsbad | config set terminals bash          py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF settingsbad | config get terminals               py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF settingsbad | plan                               py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+DIFF settingsbad | install --dry-run                  py=1 ✗ node=1 ✗ SETTINGS_CORRUPT: sh=1 ✗ SETTINGS_CORRUPT:
+same healthy | detect                                 py=0 - node=0 - sh=0 -
+same healthy | status                                 py=0 - node=0 - sh=0 -
+same healthy | login                                  py=0 - node=0 - sh=0 -
+same healthy | config set terminals bash              py=0 - node=0 - sh=0 -
+same healthy | config get terminals                   py=0 - node=0 - sh=0 -
+same healthy | plan                                   py=0 - node=0 - sh=0 -
+same healthy | install --dry-run                      py=0 - node=0 - sh=0 -
+GROUPS=119 CODE_DIFF_GROUPS=14 CORRUPT_PY_ROWS=14 CORRUPT_PY_OK=0
