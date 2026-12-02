@@ -262,13 +262,12 @@ def _write_atomic(path, text):
     path = Path(os.path.realpath(path))
     tmp = path.with_name(".%s.%d.%s.tmp" % (path.name, os.getpid(), os.urandom(4).hex()))
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with open(tmp, "x", encoding="utf-8") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        if path.exists():
-            os.chmod(tmp, path.stat().st_mode & 0o777)
+        os.chmod(tmp, path.stat().st_mode & 0o777 if path.exists() else 0o600)
         os.replace(tmp, path)
     except BaseException as error:
         if os.path.lexists(tmp):
@@ -290,8 +289,9 @@ def migrate_settings():
     _parse_settings(LEGACY_SETTINGS_PATH)
     tmp = SETTINGS_DIR / (".%s.%d.%s.tmp" % (SETTINGS_PATH.name, os.getpid(), os.urandom(4).hex()))
     try:
-        SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+        SETTINGS_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
         shutil.copyfile(LEGACY_SETTINGS_PATH, tmp)
+        os.chmod(tmp, 0o600)
         os.link(tmp, SETTINGS_PATH)
     except FileExistsError as error:
         if error.filename2 is None:
@@ -371,7 +371,8 @@ def _acquire_lock(*, brief):
         record["brief"] = True
     temp = Path("%s.%s.tmp" % (LOCK_PATH, record["token"]))
     try:
-        LOCK_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        SETTINGS_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+        LOCK_PATH.parent.mkdir(exist_ok=True, mode=0o700)
     except OSError as error:
         _lock_path_error(LOCK_PATH.parent, error)
     # issue-lock.mjs assertUsable 처럼 lock 을 쥔 동안 쓸 설정 폴더까지 먼저 본다. 그래야 설정을 쓰다 EACCES 로 끝나지 않는다.
@@ -627,6 +628,10 @@ def merge_preference(existing, detected):
 # -------------------------------------------------------------------- detect
 
 
+def detect_arch():
+    return "arm64" if platform.machine() in ("arm64", "aarch64") else "x64"
+
+
 def detect_os():
     if sys.platform == "win32":
         return "windows"
@@ -731,7 +736,7 @@ def detect_settings(opts):
             "os": os_name,
             "distro": (distro or {}).get("id"),
             "family": normalize_family(distro) if os_name in ("linux", "wsl") else os_name,
-            "arch": "arm64" if platform.machine() in ("arm64", "aarch64") else "x64",
+            "arch": detect_arch(),
         },
         "runtime": RUNTIME,
         "terminals": merge_preference(prev.get("terminals"), detect_terminals(os_name)),
@@ -919,17 +924,18 @@ def build_plan(family, arch, downloader, managers):
 
 
 def plan_context(settings, opts):
-    os_name = opts.get("os") or settings.get("platform", {}).get("os") or detect_os()
+    platform_settings = settings.get("platform") or {}
+    os_name = opts.get("os") or platform_settings.get("os") or detect_os()
     if os_name in ("macos", "windows"):
         family = os_name
     elif opts.get("distro"):
         family = normalize_family({"id": opts["distro"], "like": ""})
     else:
-        family = settings.get("platform", {}).get("family") or normalize_family(detect_distro())
+        family = platform_settings.get("family") or normalize_family(detect_distro())
     downloaders = settings.get("downloaders") or ["curl"]
     return {
         "family": family,
-        "arch": settings.get("platform", {}).get("arch", "x64"),
+        "arch": platform_settings.get("arch") or detect_arch(),
         "downloader": opts.get("downloader") or downloaders[0],
         "managers": settings.get("packageManagers") or [],
     }
@@ -1096,10 +1102,11 @@ def cmd_config(action, key, value):
 
 def emit(settings, extra=None):
     gh = settings.get("gh") or {}
+    platform_settings = settings.get("platform") or {}
     out = {
         "RUNTIME": RUNTIME,
-        "OS": settings.get("platform", {}).get("os", "unknown"),
-        "FAMILY": settings.get("platform", {}).get("family", "unknown"),
+        "OS": platform_settings.get("os", "unknown"),
+        "FAMILY": platform_settings.get("family", "unknown"),
         "TERMINAL": (settings.get("terminals") or [""])[0],
         "DOWNLOADER": (settings.get("downloaders") or [""])[0],
         "GH_INSTALLED": 1 if gh.get("installed") else 0,

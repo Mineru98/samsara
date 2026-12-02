@@ -31,7 +31,7 @@ const issueKeysOf = (settings) => ({ worktree: settings.worktree, provider: sett
 function fallbackPath(dir) {
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  for (const tool of ['sh', 'uname', 'grep', 'cat', 'mkdir', 'cp', 'mv', 'ln', 'rm', 'date', 'sed', 'tr', 'head', 'dirname']) {
+  for (const tool of ['sh', 'uname', 'grep', 'cat', 'mkdir', 'cp', 'mv', 'ln', 'rm', 'date', 'sed', 'tr', 'head', 'dirname', 'chmod']) {
     const found = spawnSync('sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim();
     if (found) fs.symlinkSync(found, path.join(bin, tool));
   }
@@ -536,6 +536,61 @@ test('#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고,
     assert.equal(mode(s.file), '600', `legacy=${legacy}`);
     if (legacy) assert.deepEqual(issueKeysOf(json(s.file)), ISSUE_KEYS);
     else assert.deepEqual(json(s.file).platform, json(nodeSide.file).platform);
+  }
+});
+
+test('#356 gh-env.sh 폴백은 모르는 명령을 ✗ 한 줄과 exit 2 로 거부한다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
+  const s = sandbox(t);
+  const bin = fallbackPath(s.dir);
+  const r = spawnSync(path.join(bin, 'sh'), [path.join(DIR, 'gh-env.sh'), 'bogus'], { env: { HOME: s.home, PATH: bin }, encoding: 'utf8' });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /^✗ 알 수 없는 명령: bogus /);
+  assert.equal(r.stdout, '');
+});
+
+test('#356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 0700, 새로 쓰거나 옛 위치에서 옮긴 설정을 0600 으로 둔다', { skip: process.platform === 'win32' && 'POSIX 권한 비교' }, (t) => {
+  const mode = (file) => (fs.statSync(file).mode & 0o777).toString(8);
+  const impls = { node: [process.execPath, path.join(DIR, 'gh-env.mjs')], sh: ['sh', path.join(DIR, 'gh-env.sh')] };
+  if (PYTHON) impls.python = [PYTHON, '-I', path.join(DIR, 'gh_env.py')];
+  for (const umask of ['000', '002', '022', '077']) {
+    for (const [name, argv] of Object.entries(impls)) {
+      for (const legacy of [false, true]) {
+        const s = sandbox(t);
+        fs.rmSync(path.dirname(s.file), { recursive: true });
+        if (legacy) {
+          fs.mkdirSync(path.join(s.home, '.issue-plugin'));
+          fs.writeFileSync(path.join(s.home, '.issue-plugin', 'settings.json'), JSON.stringify(ISSUE_KEYS), { mode: 0o644 });
+        }
+        const env = name === 'sh' ? { HOME: s.home, PATH: fallbackPath(s.dir) } : s.env;
+        const r = spawnSync('/bin/sh', ['-c', `umask ${umask} && exec "$@"`, 'sh', ...argv, 'detect'], { env, encoding: 'utf8' });
+        const label = `${name} umask=${umask} legacy=${legacy}`;
+        assert.equal(r.status, 0, `${label}: ${r.stderr}`);
+        assert.equal(mode(path.dirname(s.file)), '700', label);
+        assert.equal(mode(s.file), '600', label);
+        if (legacy) assert.deepEqual(issueKeysOf(json(s.file)), ISSUE_KEYS, label);
+      }
+    }
+  }
+});
+
+test('#356 platform 이 없거나 null 인 설정에서 gh_env.py plan 은 node 와 같이 감지한 arch 로 계획한다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  const s = sandbox(t);
+  const run = (argv, ...args) => spawnSync(argv[0], [...argv.slice(1), ...args], { env: s.env, encoding: 'utf8' });
+  const nodeCli = [process.execPath, path.join(DIR, 'gh-env.mjs')];
+  const pyCli = [PYTHON, '-I', path.join(DIR, 'gh_env.py')];
+  for (const settings of [{ schemaVersion: 1, terminals: ['bash'] }, { schemaVersion: 1, platform: null }]) {
+    const label = JSON.stringify(settings);
+    fs.writeFileSync(s.file, label);
+    const node = run(nodeCli, 'plan', '--os', 'macos');
+    const py = run(pyCli, 'plan', '--os', 'macos');
+    assert.equal(node.status, 0, `${label} node: ${node.stderr}`);
+    assert.equal(py.status, 0, `${label} python: ${py.stderr}`);
+    assert.doesNotMatch(py.stderr, /Traceback/, label);
+    assert.match(node.stdout, /^ {2}대상: macos \/ (arm64|x64) \//m);
+    assert.equal(py.stdout.match(/대상: .*/)?.[0], node.stdout.match(/대상: .*/)?.[0], label);
+    const status = run(pyCli, 'status');
+    assert.equal(status.status, run(nodeCli, 'status').status, `${label} status: ${status.stderr}`);
+    assert.doesNotMatch(status.stderr, /Traceback/, label);
   }
 });
 
