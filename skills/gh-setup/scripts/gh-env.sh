@@ -119,9 +119,9 @@ link_if_absent() {
 
 migrate_settings() {
   if [ ! -f "$SETTINGS_PATH" ] && [ -f "$LEGACY_SETTINGS_PATH" ]; then
-    mkdir -p "$SETTINGS_DIR"
+    mkdir -p -m 700 "$SETTINGS_DIR"
     TMP_PATH="$SETTINGS_DIR/.settings.json.$$.tmp"
-    cp "$LEGACY_SETTINGS_PATH" "$TMP_PATH" || { rm -f "$TMP_PATH"; return 0; }
+    (umask 077 && cp "$LEGACY_SETTINGS_PATH" "$TMP_PATH" && chmod 600 "$TMP_PATH") || { rm -f "$TMP_PATH"; return 0; }
     link_if_absent "$TMP_PATH"
     case $? in
       0) echo "! 설정을 $LEGACY_SETTINGS_PATH 에서 $SETTINGS_PATH 로 옮겼다. 구 파일은 그대로 둔다." >&2 ;;
@@ -138,11 +138,11 @@ write_settings() {
     echo "! node/python 이 없어 기존 설정에 병합할 수 없다. 파일은 그대로 두었다: $SETTINGS_PATH"
     return 0
   fi
-  mkdir -p "$SETTINGS_DIR"
+  mkdir -p -m 700 "$SETTINGS_DIR"
   # 다운로더가 하나도 없으면 빈 배열로 둔다. "none" 을 선호값으로 남기지 않는다.
   if [ "$DOWNLOADER" = none ]; then DL_JSON='[]'; else DL_JSON="[\"$DOWNLOADER\"]"; fi
   TMP_PATH="$SETTINGS_DIR/.settings.json.$$.tmp"
-  cat > "$TMP_PATH" <<EOF
+  (umask 077 && cat > "$TMP_PATH") <<EOF
 {
   "version": 1,
   "platform": { "os": "$OS", "distro": null, "family": "$FAMILY", "arch": "$ARCH" },
@@ -250,8 +250,8 @@ case "$MODE" in
     echo ""
     ;;
   *)
-    echo "✗ 알 수 없는 모드: $MODE (detect|status|plan|install|login|config)" >&2
-    exit 1
+    echo "✗ 알 수 없는 명령: $MODE (detect|status|plan|install|login|config)" >&2
+    exit 2
     ;;
 esac
 
