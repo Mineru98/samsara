@@ -1,0 +1,229 @@
+######## notjson
+  [detect]
+    node: rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [status]
+    node: rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [plan]
+    node: rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config get]
+    node: rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config set terminals bash]
+    node: rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [login]
+    node: rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=290B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-notjson/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+######## array
+  [detect]
+    node: rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [status]
+    node: rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [plan]
+    node: rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config get]
+    node: rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config set terminals bash]
+    node: rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [login]
+    node: rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=294B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-array/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+######## string
+  [detect]
+    node: rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [status]
+    node: rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [plan]
+    node: rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config get]
+    node: rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config set terminals bash]
+    node: rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [login]
+    node: rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=295B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-string/.issue/settings.json — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+######## empty
+  [detect]
+    node: rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [status]
+    node: rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [plan]
+    node: rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config get]
+    node: rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config set terminals bash]
+    node: rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [login]
+    node: rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=288B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-empty/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+######## bom
+  [detect]
+    node: rc=0 out=438B err=0B Traceback=0 | 
+    py  : rc=0 out=440B err=0B Traceback=0 | 
+  [status]
+    node: rc=0 out=580B err=0B Traceback=0 | 
+    py  : rc=0 out=582B err=0B Traceback=0 | 
+  [plan]
+    node: rc=0 out=990B err=0B Traceback=0 | 
+    py  : rc=0 out=992B err=0B Traceback=0 | 
+  [config get]
+    node: rc=0 out=814B err=0B Traceback=0 | 
+    py  : rc=0 out=816B err=0B Traceback=0 | 
+  [config set terminals bash]
+    node: rc=0 out=322B err=0B Traceback=0 | 
+    py  : rc=0 out=324B err=0B Traceback=0 | 
+  [login]
+    node: rc=0 out=726B err=0B Traceback=0 | 
+    py  : rc=0 out=647B err=0B Traceback=0 | 
+######## schema-neg
+  [detect]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [status]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [plan]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [config get]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [config set terminals bash]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [login]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-neg/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+######## schema-str
+  [detect]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [status]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [plan]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [config get]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [config set terminals bash]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [login]
+    node: rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=247B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-str/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+######## schema-newer
+  [detect]
+    node: rc=1 out=0B err=322B Traceback=0 | ✗ SETTINGS_SCHEMA_NEWER: <HOME>/h-schema-newer/.issue/settings.json — schemaVersion 99 은 이 플러그인(1)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.
+    py  : rc=1 out=0B err=322B Traceback=0 | ✗ SETTINGS_SCHEMA_NEWER: <HOME>/h-schema-newer/.issue/settings.json — schemaVersion 99 은 이 플러그인(1)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.
+  [status]
+    node: rc=1 out=0B err=322B Traceback=0 | ✗ SETTINGS_SCHEMA_NEWER: <HOME>/h-schema-newer/.issue/settings.json — schemaVersion 99 은 이 플러그인(1)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.
+    py  : rc=1 out=0B err=322B Traceback=0 | ✗ SETTINGS_SCHEMA_NEWER: <HOME>/h-schema-newer/.issue/settings.json — schemaVersion 99 은 이 플러그인(1)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.
+  [plan]
+    node: rc=0 out=996B err=0B Traceback=0 | 
+    py  : rc=0 out=996B err=0B Traceback=0 | 
+  [config get]
+    node: rc=0 out=331B err=0B Traceback=0 | 
+    py  : rc=0 out=333B err=0B Traceback=0 | 
+  [config set terminals bash]
+    node: rc=1 out=0B err=322B Traceback=0 | ✗ SETTINGS_SCHEMA_NEWER: <HOME>/h-schema-newer/.issue/settings.json — schemaVersion 99 은 이 플러그인(1)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.
+    py  : rc=1 out=0B err=322B Traceback=0 | ✗ SETTINGS_SCHEMA_NEWER: <HOME>/h-schema-newer/.issue/settings.json — schemaVersion 99 은 이 플러그인(1)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.
+  [login]
+    node: rc=1 out=0B err=322B Traceback=0 | ✗ SETTINGS_SCHEMA_NEWER: <HOME>/h-schema-newer/.issue/settings.json — schemaVersion 99 은 이 플러그인(1)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.
+    py  : rc=1 out=0B err=322B Traceback=0 | ✗ SETTINGS_SCHEMA_NEWER: <HOME>/h-schema-newer/.issue/settings.json — schemaVersion 99 은 이 플러그인(1)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다.
+######## schema-bool
+  [detect]
+    node: rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [status]
+    node: rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [plan]
+    node: rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [config get]
+    node: rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [config set terminals bash]
+    node: rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+  [login]
+    node: rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+    py  : rc=1 out=0B err=248B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-schema-bool/.issue/settings.json — schemaVersion 이 0 이상의 정수가 아니다
+######## terminals-type
+  [detect]
+    node: rc=0 out=449B err=0B Traceback=0 | 
+    py  : rc=0 out=451B err=0B Traceback=0 | 
+  [status]
+    node: rc=0 out=591B err=0B Traceback=0 | 
+    py  : rc=0 out=593B err=0B Traceback=0 | 
+  [plan]
+    node: rc=0 out=1001B err=0B Traceback=0 | 
+    py  : rc=0 out=1003B err=0B Traceback=0 | 
+  [config get]
+    node: rc=0 out=825B err=0B Traceback=0 | 
+    py  : rc=0 out=827B err=0B Traceback=0 | 
+  [config set terminals bash]
+    node: rc=0 out=333B err=0B Traceback=0 | 
+    py  : rc=0 out=335B err=0B Traceback=0 | 
+  [login]
+    node: rc=0 out=737B err=0B Traceback=0 | 
+    py  : rc=0 out=658B err=0B Traceback=0 | 
+######## truncated
+  [detect]
+    node: rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [status]
+    node: rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [plan]
+    node: rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config get]
+    node: rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config set terminals bash]
+    node: rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [login]
+    node: rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=292B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-truncated/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+######## nul
+  [detect]
+    node: rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [status]
+    node: rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [plan]
+    node: rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config get]
+    node: rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [config set terminals bash]
+    node: rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+  [login]
+    node: rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+    py  : rc=1 out=0B err=286B Traceback=0 | ✗ SETTINGS_CORRUPT: <HOME>/h-nul/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+R=/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e1072d5/scratchpad/qa7/explore-h/work/tmp.BUhBHhDAl7

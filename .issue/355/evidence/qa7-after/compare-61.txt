@@ -1,0 +1,73 @@
+same notjson         [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same notjson         [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same notjson         [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same notjson         [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same notjson         [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same notjson         [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same array           [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same array           [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same array           [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same array           [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same array           [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same array           [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same string          [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same string          [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same string          [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same string          [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same string          [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same string          [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same empty           [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same empty           [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same empty           [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same empty           [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same empty           [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same empty           [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same bom             [detect]                     node rc=0 - | py rc=0 -
+same bom             [status]                     node rc=0 - | py rc=0 -
+same bom             [plan]                       node rc=0 - | py rc=0 -
+same bom             [config get]                 node rc=0 - | py rc=0 -
+same bom             [config set terminals bash]  node rc=0 - | py rc=0 -
+same bom             [login]                      node rc=0 - | py rc=0 -
+same schema-neg      [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-neg      [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-neg      [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-neg      [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-neg      [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-neg      [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-str      [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-str      [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-str      [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-str      [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-str      [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-str      [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-newer    [detect]                     node rc=1 ✗ SETTINGS_SCHEMA_NEWER: | py rc=1 ✗ SETTINGS_SCHEMA_NEWER:
+same schema-newer    [status]                     node rc=1 ✗ SETTINGS_SCHEMA_NEWER: | py rc=1 ✗ SETTINGS_SCHEMA_NEWER:
+same schema-newer    [plan]                       node rc=0 - | py rc=0 -
+same schema-newer    [config get]                 node rc=0 - | py rc=0 -
+same schema-newer    [config set terminals bash]  node rc=1 ✗ SETTINGS_SCHEMA_NEWER: | py rc=1 ✗ SETTINGS_SCHEMA_NEWER:
+same schema-newer    [login]                      node rc=1 ✗ SETTINGS_SCHEMA_NEWER: | py rc=1 ✗ SETTINGS_SCHEMA_NEWER:
+same schema-bool     [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-bool     [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-bool     [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-bool     [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-bool     [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same schema-bool     [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same terminals-type  [detect]                     node rc=0 - | py rc=0 -
+same terminals-type  [status]                     node rc=0 - | py rc=0 -
+same terminals-type  [plan]                       node rc=0 - | py rc=0 -
+same terminals-type  [config get]                 node rc=0 - | py rc=0 -
+same terminals-type  [config set terminals bash]  node rc=0 - | py rc=0 -
+same terminals-type  [login]                      node rc=0 - | py rc=0 -
+same truncated       [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same truncated       [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same truncated       [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same truncated       [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same truncated       [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same truncated       [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same nul             [detect]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same nul             [status]                     node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same nul             [plan]                       node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same nul             [config get]                 node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same nul             [config set terminals bash]  node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+same nul             [login]                      node rc=1 ✗ SETTINGS_CORRUPT: | py rc=1 ✗ SETTINGS_CORRUPT:
+ROWS=72 MISMATCH_ROWS=0

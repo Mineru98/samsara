@@ -4,113 +4,21 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "31f317f90596b3437f05087be9e97b7e84287339",
-  "reviewedSha": "ac80db2472c726af9193425d609f1965f41b0dc9",
+  "mergeBase": "6a3ae0940bdb587639a4ab3e2060bc7a88396992",
+  "reviewedSha": "71e0bf38f1d605eed0f7499f01f08edbbba38b56",
   "coverage": {
-    "total_files": 33,
-    "reviewed_files": 8,
-    "skipped_files": [
-      {
-        "path": "skills/gh-setup/scripts/gh-env.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/gh-setup/scripts/issue-lock.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/gh-setup/scripts/issue-settings.mjs",
-        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-common.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-lock.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-settings.mjs",
-        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-common.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-lock.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-settings.mjs",
-        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-common.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-lock.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-recovery.mjs",
-        "reason": "build copy identical to tools/shared/issue-recovery.mjs (check-shared.sh)"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-settings.mjs",
-        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-lock.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-settings.mjs",
-        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-common.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-lock.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-observe.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-recovery.mjs",
-        "reason": "build copy identical to tools/shared/issue-recovery.mjs (check-shared.sh)"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-settings.mjs",
-        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-start.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-lock.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-settings.mjs",
-        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
-      },
-      {
-        "path": "tools/shared/issue-common.mjs",
-        "reason": "unchanged since previous review round"
-      },
-      {
-        "path": "tools/shared/issue-lock.mjs",
-        "reason": "unchanged since previous review round"
-      }
-    ]
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
   },
-  "findings": []
+  "findings": [
+    {
+      "path": "skills/gh-setup/scripts/gh-env.test.mjs",
+      "start_line": 724,
+      "end_line": 724,
+      "category": "test",
+      "severity": "low",
+      "content": "옛 위치(~/.issue-plugin)의 schemaVersion 이 잘못된 경우(-1, \"1\", true)를 continue 로 건너뛰어, 이관 줄(! 설정을 ... 옮겼다) 뒤 새 경로 기준 SETTINGS_CORRUPT 한 줄로 끝나는 node·python 대조가 테스트에 없다. 임시 HOME 에서 legacy {\"schemaVersion\":-1} 로 config get terminals·plan 을 돌리면 두 구현 모두 exit 1 과 같은 두 줄을 내어 현재 동작은 맞지만, python 쪽이 회귀해도 이 테스트는 잡지 못한다."
+    }
+  ]
 }

@@ -1,0 +1,715 @@
+NEW ok    issuefile         py   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         py   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         py   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         py   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         py   exit=0   leak=0  config get terminals         
+NEW ok    issuefile         py   exit=0   leak=0  plan                         
+NEW ok    issuefile         py   exit=0   leak=0  install --dry-run            
+NEW ok    issuefile         node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         node exit=0   leak=0  config get terminals         
+NEW ok    issuefile         node exit=0   leak=0  plan                         
+NEW ok    issuefile         node exit=0   leak=0  install --dry-run            
+NEW ok    issuefile         sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issuefile         sh   exit=0   leak=0  config get terminals         
+NEW ok    issuefile         sh   exit=0   leak=0  plan                         
+NEW ok    issuefile         sh   exit=0   leak=0  install --dry-run            
+NEW ok    issue500-locks    py   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    py   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    py   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    py   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    py   exit=0   leak=0  config get terminals         
+NEW ok    issue500-locks    py   exit=0   leak=0  plan                         
+NEW ok    issue500-locks    py   exit=0   leak=0  install --dry-run            
+NEW ok    issue500-locks    node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    node exit=0   leak=0  config get terminals         
+NEW ok    issue500-locks    node exit=0   leak=0  plan                         
+NEW ok    issue500-locks    node exit=0   leak=0  install --dry-run            
+NEW ok    issue500-locks    sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-locks    sh   exit=0   leak=0  config get terminals         
+NEW ok    issue500-locks    sh   exit=0   leak=0  plan                         
+NEW ok    issue500-locks    sh   exit=0   leak=0  install --dry-run            
+NEW ok    issue500-nolocks  py   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  py   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  py   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  py   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  py   exit=0   leak=0  config get terminals         
+NEW ok    issue500-nolocks  py   exit=0   leak=0  plan                         
+NEW ok    issue500-nolocks  py   exit=0   leak=0  install --dry-run            
+NEW ok    issue500-nolocks  node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  node exit=0   leak=0  config get terminals         
+NEW ok    issue500-nolocks  node exit=0   leak=0  plan                         
+NEW ok    issue500-nolocks  node exit=0   leak=0  install --dry-run            
+NEW ok    issue500-nolocks  sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    issue500-nolocks  sh   exit=0   leak=0  config get terminals         
+NEW ok    issue500-nolocks  sh   exit=0   leak=0  plan                         
+NEW ok    issue500-nolocks  sh   exit=0   leak=0  install --dry-run            
+NEW ok    locks500          py   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          py   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          py   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          py   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          py   exit=0   leak=0  config get terminals         
+NEW ok    locks500          py   exit=0   leak=0  plan                         
+NEW ok    locks500          py   exit=0   leak=0  install --dry-run            
+NEW ok    locks500          node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          node exit=0   leak=0  config get terminals         
+NEW ok    locks500          node exit=0   leak=0  plan                         
+NEW ok    locks500          node exit=0   leak=0  install --dry-run            
+NEW ok    locks500          sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locks500          sh   exit=0   leak=0  config get terminals         
+NEW ok    locks500          sh   exit=0   leak=0  plan                         
+NEW ok    locks500          sh   exit=0   leak=0  install --dry-run            
+NEW ok    locksfile         py   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         py   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         py   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         py   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         py   exit=0   leak=0  config get terminals         
+NEW ok    locksfile         py   exit=0   leak=0  plan                         
+NEW ok    locksfile         py   exit=0   leak=0  install --dry-run            
+NEW ok    locksfile         node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         node exit=0   leak=0  config get terminals         
+NEW ok    locksfile         node exit=0   leak=0  plan                         
+NEW ok    locksfile         node exit=0   leak=0  install --dry-run            
+NEW ok    locksfile         sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksfile         sh   exit=0   leak=0  config get terminals         
+NEW ok    locksfile         sh   exit=0   leak=0  plan                         
+NEW ok    locksfile         sh   exit=0   leak=0  install --dry-run            
+NEW ok    locksloop         py   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         py   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         py   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         py   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         py   exit=0   leak=0  config get terminals         
+NEW ok    locksloop         py   exit=0   leak=0  plan                         
+NEW ok    locksloop         py   exit=0   leak=0  install --dry-run            
+NEW ok    locksloop         node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         node exit=0   leak=0  config get terminals         
+NEW ok    locksloop         node exit=0   leak=0  plan                         
+NEW ok    locksloop         node exit=0   leak=0  install --dry-run            
+NEW ok    locksloop         sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+NEW ok    locksloop         sh   exit=0   leak=0  config get terminals         
+NEW ok    locksloop         sh   exit=0   leak=0  plan                         
+NEW ok    locksloop         sh   exit=0   leak=0  install --dry-run            
+NEW ok    issueloop         py   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         py   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         py   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         py   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         py   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         node exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         node exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         node exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         node exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         node exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         node exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         sh   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         sh   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         sh   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         sh   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    issueloop         sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      py   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      py   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      py   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      py   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      py   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      node exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      node exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      node exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      node exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      node exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      node exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      sh   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      sh   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      sh   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      sh   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsloop      sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    settingsdir       py   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       py   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       py   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       py   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       py   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       node exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       node exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       node exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       node exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       sh   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       sh   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsdir       sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       py   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       py   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       py   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       py   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       py   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       node exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       node exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       node exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       node exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       sh   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       sh   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settings000       sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          py   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          py   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          py   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          py   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          py   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          node exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          node exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          node exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          node exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          sh   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          sh   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    issue000          sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   py   exit=1   leak=0  detect                       ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   py   exit=1   leak=0  status                       ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   py   exit=1   leak=0  login                        ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   py   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   py   exit=1   leak=0  plan                         ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   node exit=1   leak=0  detect                       ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   node exit=1   leak=0  status                       ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   node exit=1   leak=0  login                        ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   node exit=1   leak=0  plan                         ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   sh   exit=1   leak=0  status                       ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   sh   exit=1   leak=0  login                        ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-issue500   sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNWRITABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-loop       py   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       py   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       py   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       py   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       py   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       node exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       node exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       node exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       node exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       node exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       node exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       sh   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       sh   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       sh   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       sh   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-loop       sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+NEW ok    legacy-corrupt    py   exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    py   exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    py   exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    py   exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    py   exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    node exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    node exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    node exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    node exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    node exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    node exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    sh   exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    sh   exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    sh   exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    sh   exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-corrupt    sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    legacy-unreadable py   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable py   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable py   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable py   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable py   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable node exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable node exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable node exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable node exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable sh   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable sh   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    legacy-unreadable sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+NEW ok    settingsbad       py   exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       py   exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       py   exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       py   exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       py   exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       node exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       node exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       node exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       node exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       node exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       node exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       sh   exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       sh   exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       sh   exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       sh   exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    settingsbad       sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+NEW ok    healthy           py   exit=0   leak=0  detect                       
+NEW ok    healthy           py   exit=0   leak=0  status                       
+NEW ok    healthy           py   exit=0   leak=0  login                        
+NEW ok    healthy           py   exit=0   leak=0  config set terminals bash    
+NEW ok    healthy           py   exit=0   leak=0  config get terminals         
+NEW ok    healthy           py   exit=0   leak=0  plan                         
+NEW ok    healthy           py   exit=0   leak=0  install --dry-run            
+NEW ok    healthy           node exit=0   leak=0  detect                       
+NEW ok    healthy           node exit=0   leak=0  status                       
+NEW ok    healthy           node exit=0   leak=0  login                        
+NEW ok    healthy           node exit=0   leak=0  config set terminals bash    
+NEW ok    healthy           node exit=0   leak=0  config get terminals         
+NEW ok    healthy           node exit=0   leak=0  plan                         
+NEW ok    healthy           node exit=0   leak=0  install --dry-run            
+NEW ok    healthy           sh   exit=0   leak=0  detect                       
+NEW ok    healthy           sh   exit=0   leak=0  status                       
+NEW ok    healthy           sh   exit=0   leak=0  login                        
+NEW ok    healthy           sh   exit=0   leak=0  config set terminals bash    
+NEW ok    healthy           sh   exit=0   leak=0  config get terminals         
+NEW ok    healthy           sh   exit=0   leak=0  plan                         
+NEW ok    healthy           sh   exit=0   leak=0  install --dry-run            
+OLD ok    issuefile         py   exit=1   leak=0  detect                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issuefile         py   exit=1   leak=0  status                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issuefile         py   exit=1   leak=0  login                        ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issuefile         py   exit=1   leak=0  config set terminals bash    ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issuefile         py   exit=0   leak=0  config get terminals         
+OLD ok    issuefile         py   exit=0   leak=0  plan                         
+OLD ok    issuefile         py   exit=0   leak=0  install --dry-run            
+OLD ok    issuefile         node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issuefile         node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issuefile         node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issuefile         node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issuefile         node exit=0   leak=0  config get terminals         
+OLD ok    issuefile         node exit=0   leak=0  plan                         
+OLD ok    issuefile         node exit=0   leak=0  install --dry-run            
+OLD ok    issuefile         sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issuefile         sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issuefile         sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issuefile         sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issuefile         sh   exit=0   leak=0  config get terminals         
+OLD ok    issuefile         sh   exit=0   leak=0  plan                         
+OLD ok    issuefile         sh   exit=0   leak=0  install --dry-run            
+OLD LEAK  issue500-locks    py   exit=1   leak=2  detect                       
+OLD LEAK  issue500-locks    py   exit=1   leak=2  status                       
+OLD LEAK  issue500-locks    py   exit=1   leak=2  login                        
+OLD LEAK  issue500-locks    py   exit=1   leak=2  config set terminals bash    
+OLD ok    issue500-locks    py   exit=0   leak=0  config get terminals         
+OLD ok    issue500-locks    py   exit=0   leak=0  plan                         
+OLD ok    issue500-locks    py   exit=0   leak=0  install --dry-run            
+OLD ok    issue500-locks    node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-locks    node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-locks    node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-locks    node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-locks    node exit=0   leak=0  config get terminals         
+OLD ok    issue500-locks    node exit=0   leak=0  plan                         
+OLD ok    issue500-locks    node exit=0   leak=0  install --dry-run            
+OLD ok    issue500-locks    sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-locks    sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-locks    sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-locks    sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-locks    sh   exit=0   leak=0  config get terminals         
+OLD ok    issue500-locks    sh   exit=0   leak=0  plan                         
+OLD ok    issue500-locks    sh   exit=0   leak=0  install --dry-run            
+OLD ok    issue500-nolocks  py   exit=1   leak=0  detect                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issue500-nolocks  py   exit=1   leak=0  status                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issue500-nolocks  py   exit=1   leak=0  login                        ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issue500-nolocks  py   exit=1   leak=0  config set terminals bash    ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issue500-nolocks  py   exit=0   leak=0  config get terminals         
+OLD ok    issue500-nolocks  py   exit=0   leak=0  plan                         
+OLD ok    issue500-nolocks  py   exit=0   leak=0  install --dry-run            
+OLD ok    issue500-nolocks  node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-nolocks  node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-nolocks  node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-nolocks  node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-nolocks  node exit=0   leak=0  config get terminals         
+OLD ok    issue500-nolocks  node exit=0   leak=0  plan                         
+OLD ok    issue500-nolocks  node exit=0   leak=0  install --dry-run            
+OLD ok    issue500-nolocks  sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-nolocks  sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-nolocks  sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-nolocks  sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    issue500-nolocks  sh   exit=0   leak=0  config get terminals         
+OLD ok    issue500-nolocks  sh   exit=0   leak=0  plan                         
+OLD ok    issue500-nolocks  sh   exit=0   leak=0  install --dry-run            
+OLD ok    locks500          py   exit=1   leak=0  detect                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locks500          py   exit=1   leak=0  status                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locks500          py   exit=1   leak=0  login                        ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locks500          py   exit=1   leak=0  config set terminals bash    ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locks500          py   exit=0   leak=0  config get terminals         
+OLD ok    locks500          py   exit=0   leak=0  plan                         
+OLD ok    locks500          py   exit=0   leak=0  install --dry-run            
+OLD ok    locks500          node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locks500          node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locks500          node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locks500          node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locks500          node exit=0   leak=0  config get terminals         
+OLD ok    locks500          node exit=0   leak=0  plan                         
+OLD ok    locks500          node exit=0   leak=0  install --dry-run            
+OLD ok    locks500          sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locks500          sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locks500          sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locks500          sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locks500          sh   exit=0   leak=0  config get terminals         
+OLD ok    locks500          sh   exit=0   leak=0  plan                         
+OLD ok    locks500          sh   exit=0   leak=0  install --dry-run            
+OLD ok    locksfile         py   exit=1   leak=0  detect                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locksfile         py   exit=1   leak=0  status                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locksfile         py   exit=1   leak=0  login                        ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locksfile         py   exit=1   leak=0  config set terminals bash    ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locksfile         py   exit=0   leak=0  config get terminals         
+OLD ok    locksfile         py   exit=0   leak=0  plan                         
+OLD ok    locksfile         py   exit=0   leak=0  install --dry-run            
+OLD ok    locksfile         node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksfile         node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksfile         node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksfile         node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksfile         node exit=0   leak=0  config get terminals         
+OLD ok    locksfile         node exit=0   leak=0  plan                         
+OLD ok    locksfile         node exit=0   leak=0  install --dry-run            
+OLD ok    locksfile         sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksfile         sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksfile         sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksfile         sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksfile         sh   exit=0   leak=0  config get terminals         
+OLD ok    locksfile         sh   exit=0   leak=0  plan                         
+OLD ok    locksfile         sh   exit=0   leak=0  install --dry-run            
+OLD ok    locksloop         py   exit=1   leak=0  detect                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locksloop         py   exit=1   leak=0  status                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locksloop         py   exit=1   leak=0  login                        ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locksloop         py   exit=1   leak=0  config set terminals bash    ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    locksloop         py   exit=0   leak=0  config get terminals         
+OLD ok    locksloop         py   exit=0   leak=0  plan                         
+OLD ok    locksloop         py   exit=0   leak=0  install --dry-run            
+OLD ok    locksloop         node exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksloop         node exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksloop         node exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksloop         node exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksloop         node exit=0   leak=0  config get terminals         
+OLD ok    locksloop         node exit=0   leak=0  plan                         
+OLD ok    locksloop         node exit=0   leak=0  install --dry-run            
+OLD ok    locksloop         sh   exit=1   leak=0  detect                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksloop         sh   exit=1   leak=0  status                       ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksloop         sh   exit=1   leak=0  login                        ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksloop         sh   exit=1   leak=0  config set terminals bash    ✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3a
+OLD ok    locksloop         sh   exit=0   leak=0  config get terminals         
+OLD ok    locksloop         sh   exit=0   leak=0  plan                         
+OLD ok    locksloop         sh   exit=0   leak=0  install --dry-run            
+OLD ok    issueloop         py   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         py   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         py   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         py   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         py   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         node exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         node exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         node exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         node exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         node exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         node exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         sh   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         sh   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         sh   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         sh   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    issueloop         sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      py   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      py   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      py   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      py   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      py   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      py   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      py   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      node exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      node exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      node exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      node exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      node exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      node exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      sh   exit=1   leak=0  detect                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      sh   exit=1   leak=0  status                       ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      sh   exit=1   leak=0  login                        ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      sh   exit=1   leak=0  plan                         ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD ok    settingsloop      sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_SYMLINK_LOOP: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-3814
+OLD LEAK  settingsdir       py   exit=1   leak=2  detect                       
+OLD LEAK  settingsdir       py   exit=1   leak=2  status                       
+OLD LEAK  settingsdir       py   exit=1   leak=2  login                        
+OLD LEAK  settingsdir       py   exit=1   leak=2  config set terminals bash    
+OLD LEAK  settingsdir       py   exit=1   leak=2  config get terminals         
+OLD LEAK  settingsdir       py   exit=1   leak=2  plan                         
+OLD LEAK  settingsdir       py   exit=1   leak=2  install --dry-run            
+OLD ok    settingsdir       node exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       node exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       node exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       node exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       sh   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       sh   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsdir       sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD LEAK  settings000       py   exit=1   leak=2  detect                       
+OLD LEAK  settings000       py   exit=1   leak=2  status                       
+OLD LEAK  settings000       py   exit=1   leak=2  login                        
+OLD LEAK  settings000       py   exit=1   leak=2  config set terminals bash    
+OLD LEAK  settings000       py   exit=1   leak=2  config get terminals         
+OLD LEAK  settings000       py   exit=1   leak=2  plan                         
+OLD LEAK  settings000       py   exit=1   leak=2  install --dry-run            
+OLD ok    settings000       node exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       node exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       node exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       node exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       sh   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       sh   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settings000       sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          py   exit=1   leak=0  detect                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issue000          py   exit=1   leak=0  status                       ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issue000          py   exit=1   leak=0  login                        ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issue000          py   exit=1   leak=0  config set terminals bash    ✗ LOCK_DIR_UNAVAILABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142
+OLD ok    issue000          py   exit=0   leak=0  config get terminals         
+OLD ok    issue000          py   exit=0   leak=0  plan                         
+OLD ok    issue000          py   exit=0   leak=0  install --dry-run            
+OLD ok    issue000          node exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          node exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          node exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          node exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          sh   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          sh   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    issue000          sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD LEAK  legacy-issue500   py   exit=1   leak=2  detect                       
+OLD LEAK  legacy-issue500   py   exit=1   leak=2  status                       
+OLD LEAK  legacy-issue500   py   exit=1   leak=2  login                        
+OLD LEAK  legacy-issue500   py   exit=1   leak=2  config set terminals bash    
+OLD LEAK  legacy-issue500   py   exit=1   leak=2  config get terminals         
+OLD LEAK  legacy-issue500   py   exit=1   leak=2  plan                         
+OLD LEAK  legacy-issue500   py   exit=1   leak=2  install --dry-run            
+OLD LEAK  legacy-issue500   node exit=1   leak=13 detect                       
+OLD LEAK  legacy-issue500   node exit=1   leak=13 status                       
+OLD LEAK  legacy-issue500   node exit=1   leak=13 login                        
+OLD LEAK  legacy-issue500   node exit=1   leak=13 config set terminals bash    
+OLD LEAK  legacy-issue500   node exit=1   leak=13 config get terminals         
+OLD LEAK  legacy-issue500   node exit=1   leak=13 plan                         
+OLD LEAK  legacy-issue500   node exit=1   leak=13 install --dry-run            
+OLD LEAK  legacy-issue500   sh   exit=1   leak=13 detect                       
+OLD LEAK  legacy-issue500   sh   exit=1   leak=13 status                       
+OLD LEAK  legacy-issue500   sh   exit=1   leak=13 login                        
+OLD LEAK  legacy-issue500   sh   exit=1   leak=13 config set terminals bash    
+OLD LEAK  legacy-issue500   sh   exit=1   leak=13 config get terminals         
+OLD LEAK  legacy-issue500   sh   exit=1   leak=13 plan                         
+OLD LEAK  legacy-issue500   sh   exit=1   leak=13 install --dry-run            
+OLD ok    legacy-loop       py   exit=0   leak=0  detect                       
+OLD ok    legacy-loop       py   exit=0   leak=0  status                       
+OLD ok    legacy-loop       py   exit=0   leak=0  login                        
+OLD ok    legacy-loop       py   exit=0   leak=0  config set terminals bash    
+OLD ok    legacy-loop       py   exit=0   leak=0  config get terminals         
+OLD ok    legacy-loop       py   exit=0   leak=0  plan                         
+OLD ok    legacy-loop       py   exit=0   leak=0  install --dry-run            
+OLD ok    legacy-loop       node exit=0   leak=0  detect                       
+OLD ok    legacy-loop       node exit=0   leak=0  status                       
+OLD ok    legacy-loop       node exit=0   leak=0  login                        
+OLD ok    legacy-loop       node exit=0   leak=0  config set terminals bash    
+OLD ok    legacy-loop       node exit=0   leak=0  config get terminals         
+OLD ok    legacy-loop       node exit=0   leak=0  plan                         
+OLD ok    legacy-loop       node exit=0   leak=0  install --dry-run            
+OLD ok    legacy-loop       sh   exit=0   leak=0  detect                       
+OLD ok    legacy-loop       sh   exit=0   leak=0  status                       
+OLD ok    legacy-loop       sh   exit=0   leak=0  login                        
+OLD ok    legacy-loop       sh   exit=0   leak=0  config set terminals bash    
+OLD ok    legacy-loop       sh   exit=0   leak=0  config get terminals         
+OLD ok    legacy-loop       sh   exit=0   leak=0  plan                         
+OLD ok    legacy-loop       sh   exit=0   leak=0  install --dry-run            
+OLD ok    legacy-corrupt    py   exit=1   leak=0  detect                       ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    legacy-corrupt    py   exit=1   leak=0  status                       ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    legacy-corrupt    py   exit=1   leak=0  login                        ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    legacy-corrupt    py   exit=1   leak=0  config set terminals bash    ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    legacy-corrupt    py   exit=1   leak=0  config get terminals         ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    legacy-corrupt    py   exit=1   leak=0  plan                         ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    legacy-corrupt    py   exit=1   leak=0  install --dry-run            ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    legacy-corrupt    node exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    node exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    node exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    node exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    node exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    node exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    sh   exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    sh   exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    sh   exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    sh   exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    legacy-corrupt    sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD LEAK  legacy-unreadable py   exit=1   leak=2  detect                       
+OLD LEAK  legacy-unreadable py   exit=1   leak=2  status                       
+OLD LEAK  legacy-unreadable py   exit=1   leak=2  login                        
+OLD LEAK  legacy-unreadable py   exit=1   leak=2  config set terminals bash    
+OLD LEAK  legacy-unreadable py   exit=1   leak=2  config get terminals         
+OLD LEAK  legacy-unreadable py   exit=1   leak=2  plan                         
+OLD LEAK  legacy-unreadable py   exit=1   leak=2  install --dry-run            
+OLD ok    legacy-unreadable node exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable node exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable node exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable node exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable node exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable node exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable sh   exit=1   leak=0  detect                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable sh   exit=1   leak=0  status                       ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable sh   exit=1   leak=0  login                        ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable sh   exit=1   leak=0  plan                         ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    legacy-unreadable sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_UNREADABLE: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e
+OLD ok    settingsbad       py   exit=1   leak=0  detect                       ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    settingsbad       py   exit=1   leak=0  status                       ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    settingsbad       py   exit=1   leak=0  login                        ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    settingsbad       py   exit=1   leak=0  config set terminals bash    ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    settingsbad       py   exit=1   leak=0  config get terminals         ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    settingsbad       py   exit=1   leak=0  plan                         ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    settingsbad       py   exit=1   leak=0  install --dry-run            ✗ 설정 파일이 JSON 이 아니다(Expecting property name enclosed in double quotes: line 1 column 2 (ch
+OLD ok    settingsbad       node exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       node exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       node exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       node exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       node exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       node exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       node exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       sh   exit=1   leak=0  detect                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       sh   exit=1   leak=0  status                       ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       sh   exit=1   leak=0  login                        ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       sh   exit=1   leak=0  config set terminals bash    ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       sh   exit=1   leak=0  config get terminals         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       sh   exit=1   leak=0  plan                         ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    settingsbad       sh   exit=1   leak=0  install --dry-run            ✗ SETTINGS_CORRUPT: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/b6e2ab1c-3aa7-4844-8a90-38142e107
+OLD ok    healthy           py   exit=0   leak=0  detect                       
+OLD ok    healthy           py   exit=0   leak=0  status                       
+OLD ok    healthy           py   exit=0   leak=0  login                        
+OLD ok    healthy           py   exit=0   leak=0  config set terminals bash    
+OLD ok    healthy           py   exit=0   leak=0  config get terminals         
+OLD ok    healthy           py   exit=0   leak=0  plan                         
+OLD ok    healthy           py   exit=0   leak=0  install --dry-run            
+OLD ok    healthy           node exit=0   leak=0  detect                       
+OLD ok    healthy           node exit=0   leak=0  status                       
+OLD ok    healthy           node exit=0   leak=0  login                        
+OLD ok    healthy           node exit=0   leak=0  config set terminals bash    
+OLD ok    healthy           node exit=0   leak=0  config get terminals         
+OLD ok    healthy           node exit=0   leak=0  plan                         
+OLD ok    healthy           node exit=0   leak=0  install --dry-run            
+OLD ok    healthy           sh   exit=0   leak=0  detect                       
+OLD ok    healthy           sh   exit=0   leak=0  status                       
+OLD ok    healthy           sh   exit=0   leak=0  login                        
+OLD ok    healthy           sh   exit=0   leak=0  config set terminals bash    
+OLD ok    healthy           sh   exit=0   leak=0  config get terminals         
+OLD ok    healthy           sh   exit=0   leak=0  plan                         
+OLD ok    healthy           sh   exit=0   leak=0  install --dry-run            
+ROWS=714 NEW_LEAK_ROWS=0
