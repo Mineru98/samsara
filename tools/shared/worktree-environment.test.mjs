@@ -493,6 +493,33 @@ await m.setupEnvironment({ worktree: ${JSON.stringify(f.worktree)}, issue: 7, so
   assert.equal(env.beforeEvidenceGate({ worktree: f.worktree, issue: 7 }).code, 'SETUP_INTERRUPTED');
 });
 
+test('T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다', async (t) => {
+  const pidFile = path.join(sandbox, `sig-early-${process.pid}.pid`);
+  const f = fixture(t, { hooks: 'pre-start = "sleep 30"\n' });
+  approve(f);
+  const moduleUrl = new URL('./worktree-environment.mjs', import.meta.url).href;
+  // spawn 이 돌아온 그 자리에서 SIGTERM 을 자기에게 보낸다. 부하로 setup 프로세스가 spawn 직후에 밀리는 경우를 결정적으로 만든다.
+  const script = `import cp from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const original = cp.spawn;
+cp.spawn = (...args) => {
+  const child = original(...args);
+  if (args[0] === 'sh') { writeFileSync(${JSON.stringify(pidFile)}, String(child.pid)); process.kill(process.pid, 'SIGTERM'); }
+  return child;
+};
+syncBuiltinESMExports();
+const m = await import(${JSON.stringify(moduleUrl)});
+await m.setupEnvironment({ worktree: ${JSON.stringify(f.worktree)}, issue: 7, source: ${JSON.stringify(f.main)}, settings: { hooksEnabled: true, autoSetup: true } });`;
+  const { spawnSync: run } = await import('node:child_process');
+  const result = run(process.execPath, ['--input-type=module', '-e', script], { env: process.env, stdio: 'ignore', timeout: 20_000 });
+  assert.equal(result.signal, 'SIGTERM');
+  const hookPid = Number.parseInt(readFileSync(pidFile, 'utf8'), 10);
+  assert.ok(hookPid > 1, 'hook pid 를 남겼다');
+  assert.equal(alive(hookPid), false, 'hook 프로세스가 남지 않았다');
+  assert.equal(env.beforeEvidenceGate({ worktree: f.worktree, issue: 7 }).code, 'SETUP_INTERRUPTED');
+});
+
 test('살아 있는 다른 프로세스가 준비 중이면 겹쳐 실행하지 않는다', async (t) => {
   const f = fixture(t);
   writeFileSync(env.environmentPath(f.worktree, 7), JSON.stringify({ version: 1, status: 'running', pid: process.ppid }));
