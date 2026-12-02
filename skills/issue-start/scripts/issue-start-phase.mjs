@@ -476,7 +476,13 @@ const executeTransition = (request, scriptPath) => {
   return { exitCode: 0, envelope: completed(request) };
 };
 
+const PHASE_USAGE = '사용법: node issue-start.mjs phase --request <JSON 파일의 절대 경로>';
+
 export function runIssueStartPhase(argv, scriptPath) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    process.stdout.write(`${PHASE_USAGE}\n`);
+    return 0;
+  }
   try {
     if (argv.length !== 2 || argv[0] !== '--request') {
       const given = argv.length ? ` (받은 인자: ${redact(argv.join(' '))})` : '';
@@ -491,7 +497,7 @@ export function runIssueStartPhase(argv, scriptPath) {
   } catch (error) {
     const code = typeof error?.code === 'string' ? error.code : 'INTERNAL_ERROR';
     const message = error instanceof Error ? error.message : '알 수 없는 phase 오류';
-    const usage = code === 'PHASE_USAGE' ? '\n사용법: node issue-start.mjs phase --request <JSON 파일의 절대 경로>\n' : '';
+    const usage = code === 'PHASE_USAGE' ? `\n${PHASE_USAGE}\n` : '';
     process.stderr.write(`✗ ${code}: ${message}\n${usage}`);
     return error instanceof RequestError || code !== 'INTERNAL_ERROR' ? 2 : 1;
   }

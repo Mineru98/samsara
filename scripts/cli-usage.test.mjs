@@ -74,6 +74,14 @@ test('usage 에 overview·phase 가 있고 overview 의 숫자 아닌 인자는 
     assert.equal(phase.status, 2, skill);
     assert.match(phase.stderr, /^✗ PHASE_(USAGE|REQUEST_INVALID): .*--request <JSON 파일의 절대 경로>/, skill);
   }
+  for (const sub of ['phase', 'agent-launch']) {
+    for (const flag of ['--help', '-h']) {
+      const help = run('node', ['skills/issue-start/scripts/issue-start.mjs', sub, flag]);
+      assert.equal(help.status, 0, `${sub} ${flag}: ${help.stderr}`);
+      assert.match(help.stdout, new RegExp(`^사용법: node issue-start\\.mjs ${sub} `), `${sub} ${flag}`);
+      assert.equal(help.stderr, '', `${sub} ${flag}`);
+    }
+  }
   const r = run('node', ['skills/issue-start/scripts/issue-start.mjs', 'overview', 'abc']);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /이슈 번호가 아니다: abc/);

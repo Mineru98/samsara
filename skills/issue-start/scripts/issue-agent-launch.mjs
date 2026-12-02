@@ -69,8 +69,13 @@ const USAGE = '사용법: node issue-start.mjs agent-launch <name> [--observed-a
 
 export function runAgentLaunchCli(argv, root) {
   const split = argv.indexOf('--');
-  const [name, ...options] = split < 0 ? argv : argv.slice(0, split);
+  const head = split < 0 ? argv : argv.slice(0, split);
+  const [name, ...options] = head;
   const command = split < 0 ? [] : argv.slice(split + 1);
+  if (head.includes('--help') || head.includes('-h')) {
+    console.log(USAGE);
+    return 0;
+  }
   const opts = {};
   const numeric = { '--observed-at': ['observedAt', 'epoch 밀리초'], '--wait-ms': ['waitMs', '밀리초'] };
   for (let i = 0; i < options.length; i += 1) {
