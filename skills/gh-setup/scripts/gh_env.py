@@ -147,12 +147,29 @@ def _parse_settings(path):
     except OSError as error:
         _settings_unreadable(path, error)
     try:
-        value = json.loads(text)
-    except ValueError as error:
-        sys.exit("✗ 설정 파일이 JSON 이 아니다(%s): %s — 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % (error, path))
+        value = json.loads(text, parse_constant=_reject_constant)
+    except ValueError:
+        sys.exit("✗ SETTINGS_CORRUPT: %s — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % path)
     if not isinstance(value, dict):
-        sys.exit("✗ 설정 파일이 JSON 객체가 아니다: %s — 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % path)
+        sys.exit("✗ SETTINGS_CORRUPT: %s — JSON 객체가 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % path)
     return value
+
+
+def _reject_constant(name):
+    """NaN·Infinity 는 JSON 이 아니다. node JSON.parse 와 같게 거부한다."""
+    raise ValueError(name)
+
+
+def _schema_version(settings, path):
+    """issue-settings.mjs schemaVersionOf 와 같은 판정. 없거나 null 이면 0 이다."""
+    version = settings.get("schemaVersion")
+    if version is None:
+        return 0
+    if isinstance(version, float) and version.is_integer():
+        version = int(version)
+    if isinstance(version, bool) or not isinstance(version, int) or version < 0:
+        sys.exit("✗ SETTINGS_CORRUPT: %s — schemaVersion 이 0 이상의 정수가 아니다" % path)
+    return version
 
 
 def _check_settings_path(path):
@@ -293,10 +310,11 @@ def migrate_settings():
 
 def read_settings():
     migrate_settings()
-    if SETTINGS_PATH.exists():
-        return _parse_settings(SETTINGS_PATH)
-    if LEGACY_SETTINGS_PATH.exists():
-        return _parse_settings(LEGACY_SETTINGS_PATH)
+    for path in (SETTINGS_PATH, LEGACY_SETTINGS_PATH):
+        if path.exists():
+            settings = _parse_settings(path)
+            _schema_version(settings, path)
+            return settings
     return None
 
 
@@ -306,9 +324,7 @@ def write_settings(settings):
     _check_settings_path(SETTINGS_PATH)
     with settings_lock(brief=True):
         current = _parse_settings(SETTINGS_PATH) if SETTINGS_PATH.exists() else {}
-        version = current.get("schemaVersion", 0)
-        if isinstance(version, bool) or not isinstance(version, int) or version < 0:
-            sys.exit("✗ SETTINGS_CORRUPT: %s — schemaVersion 이 0 이상의 정수가 아니다: %r" % (SETTINGS_PATH, version))
+        version = _schema_version(current, SETTINGS_PATH)
         if version > SETTINGS_SCHEMA_VERSION:
             sys.exit("✗ SETTINGS_SCHEMA_NEWER: %s — schemaVersion %d 은 이 플러그인(%d)보다 새 형식이라 쓰지 않는다. 플러그인을 업데이트한다."
                      % (SETTINGS_PATH, version, SETTINGS_SCHEMA_VERSION))
