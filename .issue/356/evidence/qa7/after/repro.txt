@@ -1,0 +1,161 @@
+REPO_SHA=5903451de31a6fd8839c90ff031850cddf21fd39
+
+######## A. J05 외부 CLI 오류 가림 (가짜 gh 가 토큰을 실어 실패)
+[authfail] skills/issue-start/scripts/issue-start.mjs fetch 130 -> exit=4 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=2
+    | ✗ github 인증 실패: HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]
+[authfail] skills/issue-start/scripts/issue-start.mjs worktree 130 --slug x --dry-run --allow-pending-predecessors -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=0 gh호출=0
+[authfail] skills/issue-start/scripts/issue-start.mjs status 130 review -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=2
+    | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]
+[authfail] skills/issue-end/scripts/issue-end.mjs context --issue 130 -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=5
+    |   "trackerAuthDetail": "HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]",
+[authfail] skills/issue-end/scripts/issue-end.mjs status 130 review -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=2
+    | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]
+[authfail] skills/issue-merge/scripts/issue-merge.mjs candidates --base main -> exit=2 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=1
+    | ✗ GH_QUERY_FAILED: gh pr list: HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]
+[authfail] skills/issue-merge/scripts/issue-merge.mjs status 130 review -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=2
+    | ✗ 상태 전환 실패: 이슈 라벨을 읽지 못했다: HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]
+[authfail] skills/issue-create/scripts/issue-create.mjs labels -> exit=2 stdout토큰=0 stderr토큰=0 REDACTED=0 gh호출=1
+[authfail] skills/issue-create/scripts/issue-create.mjs search q -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=0 gh호출=1
+[lookup] skills/issue-start/scripts/issue-start.mjs fetch 130 -> exit=1 stdout토큰=0 stderr토큰=0 REDACTED=0 gh호출=2
+[lookup] skills/issue-end/scripts/issue-end.mjs context --issue 130 -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=0 gh호출=5
+    |   "trackerAuthDetail": null,
+[lookup] skills/issue-merge/scripts/issue-merge.mjs inventory --base main -> exit=0 stdout토큰=0 stderr토큰=0 REDACTED=0 gh호출=2
+[lookup] skills/issue-merge/scripts/issue-merge.mjs candidates --base main -> exit=2 stdout토큰=0 stderr토큰=0 REDACTED=1 gh호출=1
+    | ✗ GH_QUERY_FAILED: gh pr list: HTTP 502: upstream (https://api.github.com/graphql) Authorization: token [REDACTED]
+Journal·.issue 기록 안 토큰: 0개 파일
+
+######## B. J02 빈 문자열 값·잘못된 브랜치 이름 (exit 2, ✗ 원인, 빈 줄, 사용법, 부작용 0)
+[J02] skills/issue-end/scripts/issue-end.mjs context --base '' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ context 옵션에 값이 필요하다: --base
+[J02] skills/issue-end/scripts/issue-end.mjs commit-check --base '' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ commit-check 옵션에 값이 필요하다: --base
+[J02] skills/issue-end/scripts/issue-end.mjs pure-tree --issue 9 --ref '' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ pure-tree 옵션에 값이 필요하다: --ref
+[J02] skills/issue-merge/scripts/issue-merge.mjs inventory --base '' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ inventory 옵션에 값이 필요하다: --base
+[J02-대조] skills/issue-merge/scripts/issue-merge.mjs candidates --base '' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ --base 에 값이 필요하다
+[J02] skills/issue-start/scripts/issue-start.mjs worktree 20 --slug '' --dry-run --allow-pending-predecessors -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ --slug 에 값이 필요하다
+[J02] skills/issue-version/scripts/issue-version.mjs notes --from '' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ --from 에 값이 필요하다
+[J02] skills/issue-start/scripts/issue-start.mjs base --set '' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ --set 에 값이 필요하다
+[J02] skills/issue-start/scripts/issue-start.mjs base --set 'a b' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ --set 에 올바른 브랜치 이름이 필요하다: a b
+[J02] skills/issue-start/scripts/issue-start.mjs base --set x..y -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ --set 에 올바른 브랜치 이름이 필요하다: x..y
+[J02] skills/issue-start/scripts/issue-start.mjs base --default '' -> exit=2 첫줄✗=1 둘째줄빈=1 사용법=1 gh호출=0 부작용=0
+    e| ✗ --default 에 값이 필요하다
+[J02-대조] skills/issue-start/scripts/issue-start.mjs base --set main -> exit=0 첫줄✗=0 둘째줄빈=0 사용법=0 gh호출=0 부작용=0
+    o| BASE=main
+
+######## C. J03·J04 herdr-orch 인자 오류 (가짜 herdr, exit 2, ✗ 원인과 받은 값, 빈 줄, 사용법, herdr 0회)
+[J03] skills/herdr-orch/scripts/watch-tab.sh 0.4.0 orch abc -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 이슈 목록은 쉼표로 나눈 1 이상의 이슈 번호다(예: 850,852): abc
+[J03] skills/herdr-orch/scripts/watch-tab.sh 0.4.0 orch 0 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 이슈 목록은 쉼표로 나눈 1 이상의 이슈 번호다(예: 850,852): 0
+[J03] skills/herdr-orch/scripts/watch-tab.sh 0.4.0 orch 850,abc -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 이슈 목록은 쉼표로 나눈 1 이상의 이슈 번호다(예: 850,852): 850,abc
+[J03] skills/herdr-orch/scripts/watch-tab.sh 0.4.0 orch -1 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 이슈 목록은 쉼표로 나눈 1 이상의 이슈 번호다(예: 850,852): -1
+[J03] skills/herdr-orch/scripts/watch-tab.sh 0.4.0 orch '' -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 이슈 목록은 쉼표로 나눈 1 이상의 이슈 번호다(예: 850,852): ''
+[J03-대조] skills/herdr-orch/scripts/watch-tab.sh 0.4.0 orch 850,852 -> exit=0 herdr=4 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=0
+    o| STARTED w9:tNEW w9:pNEW
+[J04] skills/herdr-orch/scripts/merge-launch.sh abc 1 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ rung 은 1 이상의 정수다: abc
+[J04] skills/herdr-orch/scripts/merge-launch.sh 0 1 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ rung 은 1 이상의 정수다: 0
+[J04] skills/herdr-orch/scripts/merge-launch.sh 1 abc -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 이슈 번호는 1 이상의 정수다: abc
+[J04] skills/herdr-orch/scripts/start-tab.sh abc -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 인자 3개(<agent-name> <tab-label> <prompt>)가 필요한데 1개를 받았다: abc
+[J04] skills/herdr-orch/scripts/start-tab.sh 0 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 인자 3개(<agent-name> <tab-label> <prompt>)가 필요한데 1개를 받았다: 0
+[J04] skills/herdr-orch/scripts/start-finish.sh abc -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 인자 2개(<agent-name> <main-checkout>)가 필요한데 1개를 받았다: abc
+[J04] skills/herdr-orch/scripts/start-finish.sh a /없는경로 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 메인 체크아웃 폴더가 없다: /없는경로
+[J04] skills/herdr-orch/scripts/watch.sh --interval -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ --interval 에 값이 필요하다
+[J04] skills/herdr-orch/scripts/watch.sh --bogus a1 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 알 수 없는 옵션: --bogus
+[J04] skills/herdr-orch/scripts/end-tab.sh -x -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 알 수 없는 옵션: -x
+[J04] skills/herdr-orch/scripts/end-tab.sh --bogus -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 알 수 없는 옵션: --bogus
+[J04] skills/herdr-orch/scripts/handle.sh -x -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 알 수 없는 옵션: -x
+[J04] skills/herdr-orch/scripts/watch-tab.sh 0.4.0 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ 오케스트레이터 agent 이름이 필요하다. 받은 인자: 0.4.0
+---- 인자 없음·--help·-h 는 사용법만 (첫 줄 사용법:, exit 2, herdr 0)
+[기준3] skills/herdr-orch/scripts/merge-launch.sh -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>
+[기준3] skills/herdr-orch/scripts/merge-launch.sh --help -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>
+[기준3] skills/herdr-orch/scripts/merge-launch.sh -h -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>
+[기준3] skills/herdr-orch/scripts/start-tab.sh -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: [ORCH=codex] [LAUNCH="<cmd>"] start-tab.sh <agent-name> <tab-label> <prompt>
+[기준3] skills/herdr-orch/scripts/start-tab.sh --help -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: [ORCH=codex] [LAUNCH="<cmd>"] start-tab.sh <agent-name> <tab-label> <prompt>
+[기준3] skills/herdr-orch/scripts/start-tab.sh -h -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: [ORCH=codex] [LAUNCH="<cmd>"] start-tab.sh <agent-name> <tab-label> <prompt>
+[기준3] skills/herdr-orch/scripts/start-finish.sh -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: start-finish.sh <agent-name> <main-checkout>
+[기준3] skills/herdr-orch/scripts/start-finish.sh --help -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: start-finish.sh <agent-name> <main-checkout>
+[기준3] skills/herdr-orch/scripts/start-finish.sh -h -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: start-finish.sh <agent-name> <main-checkout>
+[기준3] skills/herdr-orch/scripts/end-tab.sh -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: end-tab.sh <agent-name>
+[기준3] skills/herdr-orch/scripts/end-tab.sh --help -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: end-tab.sh <agent-name>
+[기준3] skills/herdr-orch/scripts/end-tab.sh -h -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: end-tab.sh <agent-name>
+[기준3] skills/herdr-orch/scripts/handle.sh -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: handle.sh <agent-name>...
+[기준3] skills/herdr-orch/scripts/handle.sh --help -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: handle.sh <agent-name>...
+[기준3] skills/herdr-orch/scripts/handle.sh -h -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: handle.sh <agent-name>...
+[기준3] skills/herdr-orch/scripts/watch.sh -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: watch.sh [--interval 15] <agent-name>...
+[기준3] skills/herdr-orch/scripts/watch.sh --help -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: watch.sh [--interval 15] <agent-name>...
+[기준3] skills/herdr-orch/scripts/watch.sh -h -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: watch.sh [--interval 15] <agent-name>...
+[기준3] skills/herdr-orch/scripts/watch-tab.sh -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]
+[기준3] skills/herdr-orch/scripts/watch-tab.sh --help -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]
+[기준3] skills/herdr-orch/scripts/watch-tab.sh -h -> exit=2 herdr=0 첫줄✗=0 둘째줄빈=0 셋째줄사용법=0 사용법줄=1
+    e| 사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]
+
+######## D. J06 셸 받은 값 가림 (토큰 모양 8종 × 셸 경로)
+값=ghp_QAsecretTOKEN0123456789abcdefghijk [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=GITHUB_TOKEN=supersecretvalue123       [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=github_pat_11AAAAAAA0abcdefghijklmnopq [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=sk-QAexploreSECRET0123456789abcdef     [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=token=abcd1234efgh5678                 [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=AKIAABCDEFGHIJKLMNOP                   [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=xoxb-1234567890-abcdefghijkl           [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=Bearer abcdefghijklmnop1234567890      [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+값=https://qa:hunter2secret@example.inval [watchdog/--version 노출=0 herdr=0] [watch.sh/--interval 노출=0 herdr=0] [watch-tab.sh/ver 노출=0 herdr=0] [watch-tab.sh/orch-ok-issues 노출=0 herdr=0] [end-tab.sh/name 노출=0 herdr=1] [handle.sh/name 노출=0 herdr=1] [start-tab.sh/one 노출=0 herdr=0] [merge-launch.sh/rung 노출=0 herdr=0] [start-finish.sh/one 노출=0 herdr=0]
+
+######## E. J07 watchdog 예상 밖 herdr JSON · J13 --interval 하한 문구
+[J07] agent list={} -> exit=0 Traceback=0 KeyError=0 stderr줄=0
+    status| 조회 오류: herdr 에이전트 목록, version:0.4.0 이슈 목록, 열린 PR, 최근 merge — 이번 회차는 진척·완료로 세지 않음
+    status|   o — 알 수 없음 (herdr 조회 실패)
+[J13] skills/issue-watch/scripts/watchdog.sh --repo $T/work --version 0.4.0 --orch o --workspace w9 --interval abc -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ --interval 는 1 이상의 정수다: abc
+[J13] skills/issue-watch/scripts/watchdog.sh --repo $T/work --version 0.4.0 --orch o --workspace w9 --interval 0 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ --interval 는 1 이상의 정수다: 0
+[J13] skills/issue-watch/scripts/watchdog.sh --repo $T/work --version 0.4.0 --orch o --workspace w9 --interval -1 -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ --interval 는 1 이상의 정수다: -1
+[J13-대조] skills/issue-watch/scripts/watchdog.sh --repo $T/work --version 0.4.0 --orch o --workspace w9 --stall abc -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ --stall 는 0 이상의 정수다: abc
+[J02-watchdog] skills/issue-watch/scripts/watchdog.sh --repo $T/work --version 0.4.0 --orch o --workspace w9 --issues '' -> exit=2 herdr=0 첫줄✗=1 둘째줄빈=1 셋째줄사용법=1 사용법줄=1
+    e| ✗ --issues 에 값이 필요하다
+rc=0

@@ -1,91 +1,83 @@
 ## 작업 요약
 
-QA cycle 4 의 3차분 X03(H03·H04·H05·H06·H14, 그리고 H15)을 고쳤다. 스킬 CLI 의 값 옵션은 이제 값이 빠지면 다음 옵션을 값으로 삼키지 않는다. `✗ --<옵션> 에 값이 필요하다`, 빈 줄, 사용법을 내고 exit 2 로 멈춘다. 그래서 `worktree 62 --slug --dry-run` 이 실제로 브랜치·워크트리를 만들고 GitHub 라벨을 쓰던 일이 없어졌다.
-잘못된 번호(0·거대수), 실행 계열(`--runner bogus`), 대기 시간(`--wait-ms abc`), 버전·단계 값은 외부 호출 전에 받은 값과 함께 거부한다. 사용법 블록이 없던 observe 명령·`phase`·`issue-review record`·`issue-version set|bump` 에도 사용법을 붙였다.
-기준은 main `9a1aefe`(#387 포함)다. 그 위에서 먼저 재현(before)했다. #388(X04) merge 뒤 main `f093806` 을 반영하고 `issue-observe.mjs` 를 고친 다음, 같은 절차로 해소를 확인(after)했다.
-오케스트레이터 지시로 범위를 넓혔다. 기준 목록 밖의 모든 스킬 CLI 값 옵션을 전수 조사해 같은 규칙으로 고쳤다. issue-create, issue-start environment·guard, issue-version notes·release, convention, watchdog 이 대상이다. 전수 탐침 63건이 22/63 에서 63/63 통과로 바뀌었다. 특히 issue-create 는 `label 5 --remove-label --dry-run`, `ensure-label x --color --desc d`, `search q --limit abc` 가 exit 0 으로 gh 를 실제로 부르던 것이 이제 gh 호출 없이 exit 2 다.
+QA cycle 5 의 Y02·Y03 을 한 브랜치에서 고쳤다. 대상은 J05·J02·J03·J04·J06·J07·J13 이다. 오케스트레이터와 사용자가 CLI 를 잘못 부르거나 gh 인증이 깨졌을 때 두 가지가 달라진다. 토큰이 섞인 gh·git 오류 문장이 그대로 나가지 않는다. 빈 값이나 잘못된 인자로는 기본값 진행이나 거짓 성공이 생기지 않고 원인과 받은 값이 보인다.
+
+- **J05.** gh·git·curl 의 stderr 를 실행기(`tools/shared/issue-exec.mjs` 의 `run()`, 그리고 스킬별 실행 함수)에서 가린 뒤 돌려준다. 그래서 `auth().detail`·`issueLookup().detail`·실행 결과 `err` 가 stdout·stderr·JSON·Journal 어디로 옮겨져도 가린 값이다. 호출부마다 `redact` 를 붙이는 대신 출처 한 곳을 막았다. `issue-redact.mjs` 는 이름이 민감한 `NAME=값`(예: `GITHUB_TOKEN=…`, `token=…`)도 가린다.
+- **J02.** 공용 `parseArgs` 와 CLI 별 값 읽기 함수 9곳이 빈 문자열을 값 누락으로 본다. `issue-start base --set 'a b'`·`'x..y'` 는 받은 값과 함께 exit 2 로 끝난다. `--default`·`--set` 을 둘 다 검사한 뒤에만 설정을 쓴다.
+- **J03·J04·J06.** herdr-orch 스크립트 7개의 인자 오류가 이제 `✗ <원인과 받은 값>`, 빈 줄, 사용법 순서로 나오고 exit 2, herdr 호출 0회다. 인자가 없거나 `--help`·`-h` 를 주면 지금처럼 사용법만 낸다. `watch-tab.sh` 는 이슈 목록을 검사한다. 받은 값은 새 공유 모듈 `tools/shared/issue-redact.sh` 의 `shown()` 을 거친다. 가리는 범위는 `issue-redact.mjs` 와 같다.
+- **J07·J13.** `watchdog.sh` 의 에이전트 조회 Python 은 예상 밖 JSON 을 받아도 Traceback 을 내지 않는다. 정수 옵션 오류 문구는 실제 하한(1 또는 0)을 말한다. 값 옵션의 빈 값은 값 누락으로 처리한다. 예전에는 `--state-dir ''` 이 무한 루프에 빠졌다.
+- **규칙 문서.** `docs/architecture/0.4.0/19-error-code-map.md` CLI 출력 규칙에 두 문장을 더했다. "빈 문자열 값은 값이 빠진 것으로 본다", "외부 CLI 오류 문장은 출력·기록 전에 가린다" 이다. 가림 적용 범위(셸 포함)도 적었다. exit 표의 `start-tab.sh`·`start-finish.sh` 행과 herdr 예외 범위("인자 없음·`--help`")를 새 형식에 맞췄다. 빈 값을 정당하게 받는 옵션은 없었다.
+
+재현 SHA 는 최신 main `31f317f`(before)와 이 브랜치 `5903451`(after)이다. HOME·gh·herdr 는 모두 임시 폴더와 가짜다. 하네스는 실제 herdr 가 PATH 에 잡히면 exit 97 로 멈춘다.
 
 ## 변경 전후
 
-재현 절차는 QA 증거(`qa-func-git-evidence` `c4j`·`c4g`, `qa-cli-ux-evidence` `scenario-33`·`34`·`45`, `qa-explore-evidence` `06-usage-block-check`)를 한 파일로 묶은 [`tools-qa6/repro.sh`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/tools-qa6/repro.sh) 다. HOME 은 `mktemp -d` 임시 폴더이고, 저장소는 임시 bare 원격과 그 clone 이다. 가짜 gh 는 호출을 기록하고 exit 1 로 실패한다. 행마다 exit, 사용법 블록 유무, 실행 전후의 브랜치 수·워크트리 수·gh 호출 수를 남긴다. 전은 main `9a1aefe`(파일 수정 전 워크트리), 후는 `676f57c` 다.
+하네스는 [`qa7/repro.sh`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa7/repro.sh)(A~E절)이다. 전수 탐침은 [`value-options-probe.mjs`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa7/value-options-probe.mjs)(qa6 탐침에 빈 값 행을 더함)와 [`value-empty-sweep.sh`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa7/value-empty-sweep.sh)(edge s53 의 CLI × 하위 명령 × 값 옵션에 `''` 변형)다. 출력 원문은 `qa7/before/`·`qa7/after/` 에 있다.
 
-| 완료 기준 | 검사 수 | 전 (통과/실패) | 후 (통과/실패) |
-| --- | ---: | ---: | ---: |
-| ① `worktree 62 --slug\|--base\|--path\|--branch\|--prefix --dry-run`, `--dismiss`(값 없음), `--layout bogus`, `base --set`(값 없음), `fetch --repo --dry-run`: exit 2·`✗ --<opt> 에 값이 필요하다`·빈 줄·사용법, 브랜치·워크트리·gh 0 | 11 | 0 / 11 | **11 / 0** |
-| ① 같은 계열의 공유 `parseArgs`(issue-merge `cleanup --branch --dry-run`, issue-end `mirror --base --push`) | 2 | 0 / 2 | **2 / 0** |
-| ② `overview 0`·거대수, `candidates\|schedule --live\|--owned 0`·거대수, `schedule release --owned 0`: exit 2, 거부 전 gh 0 | 11 | 0 / 11 | **11 / 0** |
-| ③ `agent-launch --wait-ms abc\|-5\|(없음)`, `--observed-at abc`: exit 2, 첫 줄 `AGENT_LAUNCH=error code=INVALID_REQUEST`, 원인에 받은 값 | 4 | 0 / 4 | **4 / 0** |
-| ④ `resolver ladder\|run --runner bogus`, `resolver runner --set bogus`: stdout 0바이트, `✗ … bogus (가능: codex, claude)`, exit 2 | 3 | 0 / 3 | **3 / 0** |
-| ⑤ observe 7행·`phase`·`issue-version set 01.2.3\|set\|bump bogus\|bump`·`issue-review record`: 사용법 블록, `set 01.2.3` 원인에 받은 값 | 13 | 0 / 13 | **13 / 0** |
-| H15 `schedule hold\|mark\|release --pr abc\|0`: `PR 번호가 아니다` 원인 | 6 | 0 / 6 | **6 / 0** |
-| 합계 | 50 | 0 / 50 | **50 / 0** |
-
-대조 행 두 개는 전후가 같다. `worktree 62 --slug ok --dry-run` 은 exit 0 이고 브랜치를 만들지 않는다. runner 가 정해지지 않은 `resolver ladder` 는 needsChoice JSON 을 stdout 에 그대로 낸다. 숫자로 보면 전체 52행에서 exit 0 으로 받아들인 행이 4→0, 사용법 블록 없는 행이 46→0, 브랜치·워크트리·gh 부작용이 있던 행이 14→0 이다.
+| 완료 기준 | 검사 | before (31f317f) | after (5903451) |
+| --- | --- | --- | --- |
+| Y02① J05 토큰 노출 | `fetch` stderr, `context` stdout `trackerAuthDetail` 등 13경로, Journal·.issue | fetch 노출 1줄, context 노출 1줄 | **노출 0, `[REDACTED]`, 원인 `HTTP 401: Bad credentials` 유지, exit 4·0 그대로** |
+| Y02② 호출부 전수 | 완료 기준의 grep 214줄 → 원본 74곳 판정([`redact-callsites.md`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/qa7/after/redact-callsites.md)) | - | **미판정 0** |
+| Y02② 단위 테스트 | 가짜 gh 의 `auth status`·`issue view`(missing)·`pr list` 토큰 3경우 + `NAME=값` | 31f317f 에서 4건 실패 | **통과** |
+| Y02③ J02 빈 값 6건 | context·commit-check·pure-tree·inventory·worktree --slug·notes --from | exit 0 (pure-tree 는 워크트리 생성) | **exit 2, `✗ …값이 필요하다`, 빈 줄, 사용법, 부작용 0** |
+| Y02④ base 잘못된 값 | `--set 'a b'`·`'x..y'`·`''`, `--default ''` | exit 1 | **exit 2, 받은 값과 사용법** |
+| Y02⑤ 빈 값 전수 | 탐침 120행 | 32 FAIL | **120 PASS** |
+| Y02⑤ 빈 값 전수 | 스윕 3041호출 (6 CLI) | exit 0 51건, 워크트리 1→3 | **exit 0 0건, 위험 신호 0, 부작용 0** |
+| Y03① J03 | `watch-tab.sh 0.4.0 orch abc`·`0`·`850,abc`·`-1`·`''` | exit 0, `STARTED`, herdr 4회 | **exit 2, `✗ 이슈 목록은 …: <값>`, herdr 0** |
+| Y03② J04 전수 | merge-launch 3·start-tab 2·start-finish 2·watch 2·end-tab 2·handle 1·watch-tab 1 | ✗ 줄 0 | **13행 모두 ✗·빈 줄·`사용법:`·exit 2·herdr 0** |
+| Y03② 기준 3 유지 | 7개 스크립트 × 인자 없음·`--help`·`-h` | 사용법만 | **21행 그대로 사용법만, exit 2, herdr 0** |
+| Y03④ J06 가림 | 토큰 모양 9종 × 셸 경로 9개 = 81칸 | watch.sh·watch-tab·end-tab·handle 에서 노출 | **노출 0** |
+| Y03⑤ J07 | `herdr agent list` 가 `{}` | Traceback 1, KeyError | **Traceback 0, "조회 오류" 회차 처리 유지** |
+| Y03⑤ J13 | `--interval abc`·`-1` | "0 이상의 정수다" | **"1 이상의 정수다"** |
+| 계약 유지 | 회귀 QA `30-contract-diff.sh` 명령 60개의 stdout·stderr·exit 181파일 | - | **31f317f 와 181/181 동일** |
 
 대표 사례는 다음과 같다.
 
-| 명령 | 전 | 후 |
-| --- | --- | --- |
-| `issue-start worktree 62 --slug --dry-run --allow-pending-predecessors` | exit 0, 브랜치 `fix/62-dry-run`·워크트리 생성, gh 2회(라벨 쓰기) | `✗ --slug 에 값이 필요하다`, 빈 줄, 사용법, exit 2, 브랜치·워크트리·gh 0 |
-| `issue-start base --set` | `✗ --set 에 올바른 브랜치 이름이 필요하다: (없음)`, exit 1 | `✗ --set 에 값이 필요하다`, 빈 줄, 사용법, exit 2 |
-| `issue-start overview 0` | exit 0, `의존 그래프 (기준 #0)`, gh `issue view 0` 호출 | `✗ INVALID_REQUEST: 이슈 번호가 아니다: 0 (overview <이슈 번호>...)`, 빈 줄, 사용법, exit 2, gh 0 |
-| `issue-merge candidates --base main --live 0` | gh `pr list` 를 부른 뒤 그 실패로 exit 2 | `✗ 이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)`, 사용법, exit 2, gh 0 |
-| `issue-merge schedule release --base main --owned 0` | exit 0, `{"released": []}` | 같은 원인, 사용법, exit 2 |
-| `issue-start agent-launch qa-x --wait-ms abc -- true` | `AGENT_LAUNCH=error code=INVALID_REQUEST 알 수 없는 옵션: --wait-ms` | `AGENT_LAUNCH=error code=INVALID_REQUEST --wait-ms 는 0 이상의 정수(밀리초)다: abc` |
-| `issue-merge resolver ladder --runner bogus` | stdout `{"error": "알 수 없는 실행 계열: bogus"}`, stderr 0바이트, exit 1 | stdout 0바이트, `✗ 알 수 없는 실행 계열: bogus (가능: codex, claude)`, 빈 줄, 사용법, exit 2 |
-| `issue-version set 01.2.3` | `✗ 버전은 … (각 자리는 선행 0 없는 안전 정수).` 한 줄 | 같은 원인 뒤에 `: 01.2.3`, 빈 줄, 사용법 |
-| `issue-merge schedule hold --base main --pr abc --reason x` | `✗ SCHEDULER_ENTRY_NOT_FOUND: PR #abc 는 이 base 의 scheduler 에 없다` | `✗ PR 번호가 아니다: abc (--pr 는 1 이상의 숫자만 받는다)`, 빈 줄, 사용법 |
+```text
+# before  issue-start fetch 130 (가짜 gh 가 토큰 실린 401)
+✗ github 인증 실패: HTTP 401: Bad credentials (https://api.github.com/graphql) token ghp_QAedgeSECRET… Authorization: token ghp_QAedgeSECRET…
+# after
+✗ github 인증 실패: HTTP 401: Bad credentials (https://api.github.com/graphql) token [REDACTED] Authorization: token [REDACTED] GITHUB_TOKEN=[REDACTED] [REDACTED]
 
-### 값 옵션 전수 탐침(확장분)
+# before  watch-tab.sh 0.4.0 orch abc → exit 0
+STARTED w9:tNEW w9:pNEW
+# after → exit 2, herdr 0회
+✗ 이슈 목록은 쉼표로 나눈 1 이상의 이슈 번호다(예: 850,852): abc
 
-[`tools-qa6/value-options-probe.mjs`](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/tools-qa6/value-options-probe.mjs) 는 스킬 CLI 11개의 값 옵션 63건을 실행한다. 경우는 두 가지다. 하나는 값이 빠진 경우(뒤에 다른 옵션이 오거나 끝남)이고, 다른 하나는 허용 밖 값이다. 행마다 exit 2, 첫 줄 `✗` 원인(옵션 이름 또는 받은 값), 사용법, gh·herdr 호출 0 을 본다. 임시 HOME·임시 저장소·가짜 gh 에서 돈다. 전은 전수 수정 직전 `d852f08`, 후는 `7a78139` 다.
-
-| CLI | 전 (통과/전체) | 후 (통과/전체) |
-| --- | ---: | ---: |
-| issue-create | 1 / 19 | **19 / 19** |
-| issue-start(environment·guard·commit-check·evidence-urls) | 7 / 13 | **13 / 13** |
-| issue-version(notes·release) | 0 / 6 | **6 / 6** |
-| watchdog.sh | 1 / 6 | **6 / 6** |
-| convention.mjs | 0 / 3 | **3 / 3** |
-| issue-merge | 5 / 6 | **6 / 6** |
-| issue-end | 4 / 5 | **5 / 5** |
-| issue-review | 1 / 2 | **2 / 2** |
-| gh-env.mjs·gh_env.py·attribution-cleanup(이미 규칙대로, 대조) | 3 / 3 | **3 / 3** |
-| 합계 | 22 / 63 | **63 / 63** |
-
-전에 exit 0 으로 받아들인 13건은 다음과 같다. issue-create `label --remove-label --dry-run`·`search --limit --repo`·`search --repo`·`unlabeled --state --limit`·`ensure-label --color --desc`·`ensure-label --desc`·`search --limit abc|0`·`unlabeled --state bogus`·`ensure-label --color zzz` 은 gh 를 실제로 불렀다. issue-version `notes --version --out`·`notes --out`·`notes --version bogus` 는 gh 호출 없이 exit 0 이었다. 원본은 [before-qa6/value-options.out](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/before-qa6/value-options.out)·[after-qa6/value-options.out](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/after-qa6/value-options.out) 이다. 기존 X03 재현 52행도 최종 코드에서 그대로 전부 통과한다.
-
-원본은 [before-qa6/x03-repro.out](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/before-qa6/x03-repro.out)·[after-qa6/x03-repro.out](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/after-qa6/x03-repro.out) 이다. CLI 출력 변경이라 화면 캡처 대신 이 텍스트 증거를 남겼다.
+사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]
+```
 
 ## 변경 파일
 
-- `skills/issue-start/scripts/issue-start.mjs` 는 값 옵션(`--slug --prefix --branch --base --path --layout --set --default --repo --issue --mirrorRef --scanner --dismiss`)을 `optionValue` 한 곳에서 읽는다. 값이 없거나 다음 토큰이 `--…` 면 사용법으로 멈춘다. `--layout bogus` 는 exit 1 에서 사용법·exit 2 로 바꿨다. `--dismiss -x` 처럼 `-` 로 시작하는 값은 예전처럼 막는다.
-- `tools/shared/issue-common.mjs` 의 `parseArgs` 는 다음 토큰이 `--…` 면 값을 삼키지 않고 undefined 로 둔다. issue-merge 는 기존 "옵션에 값이 필요하다" 검사가 이를 받는다. issue-end 에도 같은 검사를 더했다. 스킬 사본은 빌드로 다시 만들었다.
-- `issue-merge-candidates.mjs` 의 `--live`·`--owned` 는 1 이상의 안전 정수만 받는다. `issue-merge-scheduler.mjs` 는 `--pr` 를 같은 기준으로 먼저 검사한다(H15).
-- `issue-merge-resolver.mjs` 의 모르는 실행 계열(`--runner`, `runner --set`)은 JSON·exit 1 대신 원인·사용법·exit 2 로 낸다. runner 미설정 needsChoice JSON 은 그대로다.
-- `issue-agent-launch.mjs` 는 `--wait-ms`·`--observed-at` 의 값 없음과 잘못된 값을 "알 수 없는 옵션" 과 구분해 받은 값과 함께 알린다. `AGENT_LAUNCH=` 첫 줄은 그대로다.
-- `issue-observe.mjs` 는 `overview`·`agents --issue` 의 0·거대수 번호를 gh 호출 전에 거부하고, `agents --for` 가 다음 `--…` 를 이름으로 삼키지 않게 했다. 사람용 출력의 exit 2 에는 observe 명령 사용법을 붙인다. `--json` 은 기존 JSON 계약 그대로다.
-- `issue-start-phase.mjs` 의 `PHASE_USAGE` 는 받은 인자(가림 처리)와 사용법을 함께 낸다. `issue-version.mjs` 의 `plan`·`bump`·`set`·`pr`·`release` 위치 인자 오류, `issue-review.mjs` 의 명령·옵션 오류와 `--issue` 값 오류에 받은 값과 사용법을 붙였다. `issue-review --reason` 은 `--` 로 시작하는 문장도 받는다.
-- 전수 확장: `issue-create.mjs` 는 값 옵션 14개를 `optionValue` 로 읽고 `--limit`(1 이상 정수)·`--state`(open|closed|all)·`--color`(6자리 16진)·`--bump` 를 사용법과 함께 검사한다. `issue-start.mjs` 는 `--message` 와 environment 의 `--approve-hook`·`--approve-cache`·`--revoke-hook`·`--revoke-cache`·`--timeout`(1~86400 초) 을 같은 방식으로 읽고, `--scanner` 를 사용법과 함께 먼저 검사한다(issue-end 도 같다). `issue-version.mjs` 는 `--from`·`--to`·`--version`·`--out`·`--notes-file` 을 읽고 `--version` 형식을 검사한다. `convention.mjs` 의 `--flavor`·`--cwd`, `watchdog.sh` 의 값 옵션 16개도 같은 규칙이다. watchdog 은 오류에 `✗` 와 옵션 이름을 붙이고 받은 값의 토큰 모양을 가린다. `issue-review` 는 `--issue` 를 기준 브랜치 판별보다 먼저 보고, `resolver run` 은 `--runner` 를 필수 옵션 검사보다 먼저 본다.
-- phase capability bundle 을 다시 만들었다.
-- 테스트: `scripts/cli-usage.test.mjs` 에 5개를 더했다. 값 누락 14행과 브랜치·워크트리·gh 불변, 번호·실행 계열·대기 시간 13행, 사용법 블록 7행, observe 11행과 `--json` 계약, 전수 27행과 watchdog 가림·issue-create 정상 경로 3건이다. `issue-start-worktree.test.mjs` 의 environment 기대값은 새 문구로 바꾸고 3행을 더했다.
-- `README.md` 플랫폼 검사 행을 `node scripts/platform-table.mjs` 로 다시 측정했다.
+| 파일 | 내용 |
+| --- | --- |
+| `tools/shared/issue-exec.mjs`, `issue-tracker.mjs`, `issue-history.mjs`, `issue-lock.mjs`, `worktree-provider.mjs`, `issue-media.mjs`, `issue-docs.mjs` | 외부 명령 stderr 와 `r.err \|\| r.out` 메시지를 출처에서 가린다 |
+| `tools/shared/issue-redact.mjs` | 이름이 민감한 `NAME=값` 가림 |
+| `tools/shared/issue-redact.sh` (새) | 셸용 `shown()`. herdr-orch·issue-watch 에 빌드 사본 |
+| `tools/shared/issue-common.mjs`, `capture.mjs` | `parseArgs`·값 읽기가 `''` 를 값 누락으로 본다 |
+| `skills/issue-{start,create,version,review}`, `gh-setup/gh-env.mjs`, `github-issue-pr-convention`, `issue-merge-candidates·resolver`, `issue-agent-launch` | CLI 별 값 읽기의 빈 값 처리, 스킬 실행 함수의 stderr 가림, `base` 검증 순서 |
+| `skills/herdr-orch/scripts/*.sh` 7개, `skills/issue-watch/scripts/watchdog.sh` | J03·J04·J06·J07·J13 |
+| `docs/architecture/0.4.0/19-error-code-map.md` | 두 문장, 가림 적용 범위, exit 표 두 행, 예외 범위 |
+| 테스트 | `tools/shared/issue-tracker-redact.test.mjs`(새), `skills/herdr-orch/scripts/args.test.mjs`(새), `issue-redact.test.mjs`, `cli-usage.test.mjs`, `watchdog.test.mjs`, `issue-start-base.test.mjs` 등 |
+| `README.md` | `node scripts/platform-table.mjs` 재생성 |
+
+공유 사본과 capability bundle 은 `node scripts/build-shared-modules.mjs`·`build-phase-capability-bundle.mjs` 로 다시 만들었다.
 
 ## 검증
 
-- 전체 `node --test $(git ls-files '*.test.mjs')`(TMPDIR 저장소 밖): 1120건 중 1108 통과, 실패 0, skip 12. `node scripts/platform-table.mjs` 가 최종 코드 `7a78139` 에서 다시 돌려 같은 결과다([after-qa6/tests.txt](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/after-qa6/tests.txt)).
-- `sh scripts/check-shared.sh`, `node scripts/build-phase-capability-bundle.mjs --check`, `node scripts/platform-table.mjs --check` 통과
-- 코드 리뷰(issue-review, 구현과 분리된 서브에이전트) 5회와 최종 델타 확인을 거쳤다.
-  - 1~3회차에서 나온 low 중 이번 변경이 만든 회귀 3건을 고쳤다. `--reason` 의 `--` 문장 거부, `--dismiss -x` 통과, `agents --for --json` 삼킴이다.
-  - 전수 확장 뒤 4회차에서 medium 2건이 나와 고쳤다. 하나는 environment 값 옵션 5개가 다음 옵션을 삼켜 `이슈 번호가 아니다` 로 원인을 잘못 짚던 것이고, 다른 하나는 watchdog 이 받은 값의 토큰을 가리지 않던 것이다. 같은 회차의 low 2건(`--timeout` 상한, 정상 경로 테스트)도 고쳤다.
-  - 5회차는 네 건 모두 해소를 실행으로 확인했다. 남은 것은 주석 문구 low 1건이었고, 그것도 고쳤다.
-  - 최종 `f30d564` 기준 critical 0, high 0, medium 0, low 2 다([review.json](https://github.com/Mineru98/samsara/blob/main/.issue/356/evidence/review.json)).
-- `c4c.sh` 110건, `scenario-06-unknown-option.sh`, `cli-rules.sh` 112건 회귀와 fe-qa 재검증은 QA 환경 절차라 이 리포트에서 체크하지 않는다.
+- `node --test $(git ls-files '*.test.mjs')`(TMPDIR 은 저장소 밖): 1205건 중 통과 1193, 실패 0, skip 12(Worktrunk·pwsh 없음).
+- `sh scripts/check-shared.sh` 는 20 sources, 76 copies match 다. `build-phase-capability-bundle.mjs --check` 는 3 copies match, `platform-table.mjs --check` 는 ✓ 다(`verify-distribution` pass 11, fail 0).
+- 새 단위 테스트는 수정 전 코드에서 실패한다. J05 4건은 31f317f 의 `tools/shared` 에서 4건 모두 실패했다. herdr-orch args 는 옛 스크립트에서 83건 중 50건이 실패했다.
+- 코드 리뷰(issue-review, 별도 서브에이전트, 2회)
+  - 1회차는 medium 1건, low 5건이었다. medium 은 여러 줄 PEM 키를 첫 줄만 가리는 문제였다. 이것과 low 3건(end-tab 의 herdr stderr, base 쓰기 전 검증, watch-tab 주석)을 고쳤다.
+  - 2회차(`5903451`)는 critical·high·medium 0건, low 4건이다.
 
 ## 남은 이슈
 
-- watchdog `shown()` 주석이 옮기지 않은 패턴으로 PEM 개인 키를 빠뜨렸다(최종 델타 low, 주석만이고 동작 영향 없음).
+리뷰 low 4건이다. 모두 완료 기준 밖이거나 더 많이 가리는 쪽이라 이번에는 고치지 않았다.
 
-- 0·안전 정수 판정과 실행 계열 문구가 candidates·scheduler, resolver 두 곳에 중복돼 있다(1회차 low, 동작에는 영향 없음).
-- issue-start `--prefix` 는 사용법에 적힌 값(fix|feat|docs|chore|refactor) 밖도 받는다. 브랜치 이름 관례라 막지 않았다.
-- gh-env(node·python)·attribution-cleanup 은 값 자리의 `--…` 를 한 번 읽은 뒤 `값이 필요하다`·exit 2 로 막는다. 결과는 규칙대로라 고치지 않았다.
+- `issue-redact.sh` 의 여러 줄 PEM 가림이 가장 긴 범위를 잡는다. 키 두 개 사이의 문장이나 앞선 인증서 블록까지 가릴 수 있다. 비밀이 새지는 않는다.
+- `NAME=값` 가림은 두 모양을 놓친다. 하나는 `--build-arg=NPM_TOKEN=…` 처럼 이어 붙은 할당이고, 다른 하나는 `API_KEY="…"` 처럼 따옴표로 감싼 값이다. 둘 다 Node 와 셸에서 같다. 이번 cycle 의 J14 개선 제안과 같은 계열이다.
+- `watchdog.sh` 에는 `check_agents` 밖에도 인라인 Python 이 세 곳 있다(deps·queue 읽기). 이 세 곳은 예상 밖 JSON 에서 Traceback 을 낼 수 있다. J07 범위는 에이전트 조회였다.
+- `start-finish.sh`·`watch-tab.sh` 의 빈 agent 이름은 원인 줄 콜론 뒤가 비어 보인다. 빈 이슈 목록은 `''` 로 보인다.
+- 완료 기준 "수정 뒤 독립 QA(fe-qa) cycle 6 재검증" 은 오케스트레이터 몫이라 체크하지 않았다.

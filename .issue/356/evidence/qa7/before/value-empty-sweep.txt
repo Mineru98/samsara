@@ -1,0 +1,54 @@
+REPO_SHA=31f317f90596b3437f05087be9e97b7e84287339
+RC0 issue-start commit-check --issue '' | {~  "issue": null,~  "mode": "report-only",~  "source": "staged",~  "scope": {~    "basis": {~      
+RC0 issue-start sync-base --base '' | {~  "ok": true,~  "base": "main",~  "path": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/
+RC0 issue-end context --base '' | {~  "repoRoot": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/780cd5de-0197-4c1b-949f-2216
+RC0 issue-end commit-check --base '' | {~  "issue": null,~  "mode": "report-only",~  "source": "range",~  "base": "origin/main",~  "scope":
+RC0 issue-end pure-tree --base '' | {~  "path": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/780cd5de-0197-4c1b-949f-22168c78
+RC0 issue-end pure-tree --ref '' | {~  "path": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/780cd5de-0197-4c1b-949f-22168c78
+RC0 issue-end sync-base --base '' | {~  "ok": true,~  "base": "main",~  "path": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/
+RC0 issue-merge inventory --base '' | {~  "repoRoot": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/780cd5de-0197-4c1b-949f-2216
+RC0 issue-merge base-tree --base '' | {~  "path": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara/780cd5de-0197-4c1b-949f-22168c78
+RC0 issue-version notes --out '' | ## HEAD~~최초 릴리즈. 커밋 1건.~~### 📌 기타~~- init~~NOTES_FROM=~NOTES_TO=HEAD~NOTES_CO
+RC0 issue-version notes --from '' | ## HEAD~~최초 릴리즈. 커밋 1건.~~### 📌 기타~~- init~~NOTES_FROM=~NOTES_TO=HEAD~NOTES_CO
+RC0 issue-create mode --repo '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --title '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --body-file '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --label '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --request-file '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --duplicate-review-file '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --duplicate-decision-id '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --assignee '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --remove-label '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create mode --desc '' | MODE=issue-first~MODE_SOURCE=default~
+RC0 issue-create gate --repo '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --title '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --body-file '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --label '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --request-file '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --duplicate-review-file '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --duplicate-decision-id '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --assignee '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --remove-label '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create gate --desc '' |   · commits>=20          1개~  ✓ remote+gh            tmp.esQRDj8TJM/remote~  · issue/pr-histor
+RC0 issue-create unlabeled --repo '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --title '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --body-file '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --label '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --request-file '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --duplicate-review-file '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --duplicate-decision-id '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --assignee '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --remove-label '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create unlabeled --desc '' | UNLABELED=0~LIST_FAILED=1~
+RC0 issue-create version-label --repo '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --title '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --body-file '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --label '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --request-file '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --duplicate-review-file '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --duplicate-decision-id '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --assignee '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --remove-label '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+RC0 issue-create version-label --desc '' |   (버전 태그·버전 파일 없음 — 버전 라벨을 붙이지 않는다)~~VERSIONED=0~
+총 3041 호출, 빈 값 exit 0 = 51 건, 위험 신호 0 건, 브랜치/워크트리 1/1 -> 1/3
+rc=0

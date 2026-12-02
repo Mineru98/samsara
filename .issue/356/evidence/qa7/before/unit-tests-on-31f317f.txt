@@ -1,0 +1,11 @@
+✖ 이름이 민감한 NAME=값 은 환경에 없어도 값만 가리고, 민감하지 않은 이름과 짧은 값은 남긴다 (2.159898ms)
+✖ gh auth status 실패 문장은 원인을 남기고 토큰만 가린 채 auth().detail 에 담긴다 (8.490839ms)
+✖ 없는 이슈 조회 문장은 missing 으로 가르고 토큰만 가린 채 issueLookup().detail 에 담긴다 (2.309561ms)
+✖ gh pr list 실패의 실행 결과 err 는 민감한 NAME=값 을 가린다 (1.778602ms)
+ℹ pass 4
+ℹ fail 4
+✖ failing tests:
+✖ 이름이 민감한 NAME=값 은 환경에 없어도 값만 가리고, 민감하지 않은 이름과 짧은 값은 남긴다 (2.159898ms)
+✖ gh auth status 실패 문장은 원인을 남기고 토큰만 가린 채 auth().detail 에 담긴다 (8.490839ms)
+✖ 없는 이슈 조회 문장은 missing 으로 가르고 토큰만 가린 채 issueLookup().detail 에 담긴다 (2.309561ms)
+✖ gh pr list 실패의 실행 결과 err 는 민감한 NAME=값 을 가린다 (1.778602ms)
