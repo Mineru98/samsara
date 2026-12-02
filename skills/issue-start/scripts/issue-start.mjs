@@ -1133,12 +1133,14 @@ function cmdBase(root, opts) {
     }
     return name;
   };
-  if ('setDefault' in opts) {
-    const branch = branchArg('--default', opts.setDefault);
+  const defaultBranch = 'setDefault' in opts ? branchArg('--default', opts.setDefault) : null;
+  const setBranch = 'set' in opts ? branchArg('--set', opts.set) : null;
+  if (defaultBranch !== null) {
+    const branch = defaultBranch;
     updateSettingsOnce(SETTINGS_PATH, { git: { defaultBaseBranch: branch } }, () => setDefaultBaseBranch(branch));
   }
-  if ('set' in opts) {
-    const branch = branchArg('--set', opts.set);
+  if (setBranch !== null) {
+    const branch = setBranch;
     if (!remoteBranchExists(root, remote, branch)) {
       withLocks([{ scope: 'git-admin' }], () => git(['fetch', remote, branch], { cwd: root }), { cwd: root, operation: 'issue-start base' });
     }

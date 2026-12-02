@@ -184,6 +184,16 @@ test('base --set 으로 기준을 고치면 바로 워크트리가 만들어진�
   assert.equal(JSON.parse(readFileSync(f.settings, 'utf8')).git.baseBranch, 'main');
 });
 
+test('base 는 --default 와 --set 을 모두 검사한 뒤에만 설정을 쓴다', (t) => {
+  const f = fixture(t);
+  const userSettings = path.join(f.dir, 'home', '.issue', 'settings.json');
+  const before = readFileSync(userSettings, 'utf8');
+  const r = f.run('base', '--default', 'main', '--set', 'a b');
+  assert.equal(r.code, 2);
+  assert.match(r.err, /^✗ --set 에 올바른 브랜치 이름이 필요하다: a b\n\n사용법:/);
+  assert.equal(readFileSync(userSettings, 'utf8'), before, '사용자 설정이 그대로다');
+});
+
 test('base 는 기록이 없으면 원격에서 판별해 SOURCE=detected 로 남긴다', (t) => {
   const f = fixture(t);
   const r = f.run('base');

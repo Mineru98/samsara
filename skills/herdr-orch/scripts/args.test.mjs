@@ -12,6 +12,7 @@ const HERDR_STUB = `#!/usr/bin/env bash
 echo "herdr $*" >> "$STUB_FIX/calls.log"
 case "$1 $2" in
   "agent get") [ -e "$STUB_FIX/agent.json" ] || { echo '{"error":{"code":"agent_not_found"}}'; exit 1; }; cat "$STUB_FIX/agent.json";;
+  "agent read") [ -z "\${READ_FAIL:-}" ] || { echo "$READ_FAIL" >&2; exit 1; };;
   "tab list") echo '{"result":{"tabs":[]}}';;
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   *) :;;
@@ -152,6 +153,21 @@ for (const [value, expected, secret] of SECRETS) {
     }
   });
 }
+
+test('여러 줄 PEM 개인 키는 BEGIN 부터 END 까지 통째로 가리고 뒤의 문장은 남긴다', (t) => {
+  const pem = 'key:\n-----BEGIN RSA PRIVATE KEY-----\nMIIEbodySECRETline\n-----END RSA PRIVATE KEY-----\ntail-ok';
+  const r = run(t, 'start-tab.sh', ['agent-1', pem]);
+  assert.equal(r.status, 2);
+  assert.ok(!r.stderr.includes('MIIEbodySECRETline') && !r.stderr.includes('-----END'), r.stderr);
+  assert.match(r.stderr, /key:\n\[REDACTED\]\ntail-ok/);
+});
+
+test('end-tab.sh 는 herdr agent read 가 낸 오류 문장의 토큰도 가린다', (t) => {
+  const agent = { name: 'issue-1', pane_id: 'w9:p1', tab_id: 'w9:t1', agent_status: 'idle' };
+  const r = run(t, 'end-tab.sh', ['issue-1'], { agent, env: { READ_FAIL: 'HTTP 401 token ghp_QAsecretTOKEN0123456789abcdefghijklmn' } });
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr, '✗ herdr agent read 가 실패했다: issue-1 (HTTP 401 token [REDACTED])\n');
+});
 
 test('이름이 민감한 환경변수의 값은 어디에 섞여도 가리고, 작성자 이름 같은 값은 그대로 둔다', (t) => {
   const env = { QA_API_KEY: 'plainlookingvalue42', GIT_AUTHOR_NAME: 'JohnathanQA' };

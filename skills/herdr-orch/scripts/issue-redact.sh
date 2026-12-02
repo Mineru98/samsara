@@ -20,10 +20,12 @@ shown() (
       v=${!n-}
       [ "${#v}" -ge 8 ] && redact_sensitive_name "$n" && printf '%s %s\n' "${#v}" "$n"
     done | sort -rn)
+  # PEM 개인 키는 여러 줄이라 줄 단위 sed 대신 bash 패턴으로 BEGIN 부터 END(없으면 끝)까지 가린다.
+  out=${out//-----BEGIN*PRIVATE KEY-----*-----END*PRIVATE KEY-----/[REDACTED]}
+  case $out in *-----BEGIN*PRIVATE\ KEY-----*) out="${out%%-----BEGIN*}[REDACTED]";; esac
   w='[^A-Za-z0-9_]'
   out=$(printf '%s' "$out" | sed -E \
     -e "s/(^|$w)(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|(AKIA|ASIA)[0-9A-Z]{16}|sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/\1[REDACTED]/g" \
-    -e 's/-----BEGIN [A-Z ]*PRIVATE KEY-----.*/[REDACTED]/' \
     -e "s#(^|$w)([Bb][Ee][Aa][Rr][Ee][Rr]|[Tt][Oo][Kk][Ee][Nn])[[:space:]]+[A-Za-z0-9._~+/-]{16,}=*#\1[REDACTED]#g" \
     -e 's#//[^/[:space:]:@]+:[^/[:space:]@]+@#//[REDACTED]@#g')
   rest=$out out=""

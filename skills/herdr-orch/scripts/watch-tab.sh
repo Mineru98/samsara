@@ -15,7 +15,7 @@ case $1 in -h|--help) usage;; -*) usage "알 수 없는 옵션: $(shown "$1")";;
 VER=$1 ORCH=$2 ISSUES=${3-}
 [[ $VER =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage "버전은 X.Y.Z 형식이다: $(shown "$VER")"
 case $ORCH in ''|-*) usage "오케스트레이터 agent 이름은 비었거나 - 로 시작할 수 없다: $(shown "$ORCH")";; esac
-# watchdog.sh 의 --issues 검사와 같은 규칙이다. 여기서 거르지 않으면 tab 을 연 뒤 watchdog 이 거부해 tab 이 바로 닫힌다.
+# 항목 규칙은 watchdog.sh 의 --issues 검사와 같고, 번호가 하나도 없는 목록(빈 값·",")도 거부한다. 여기서 거르지 않으면 tab 을 연 뒤 watchdog 이 거부해 tab 이 바로 닫힌다.
 if [ $# -eq 3 ]; then
   n_ok=0
   for n in ${ISSUES//,/ }; do
