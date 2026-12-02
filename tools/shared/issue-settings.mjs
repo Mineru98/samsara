@@ -532,7 +532,7 @@ function realDir(dir) {
 
 /** 쓰기 전 준비. 디렉터리를 만들고 죽은 임시 파일을 지운 뒤, 기존 파일 권한(없으면 0600)을 돌려준다. */
 function prepareTarget(file) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   removeDeadTemps(file);
   return fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o600;
 }
