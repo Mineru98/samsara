@@ -928,8 +928,13 @@ def build_plan(family, arch, downloader, managers):
     return binary_fallback()
 
 
+def platform_of(settings):
+    value = settings.get("platform")
+    return value if isinstance(value, dict) else {}
+
+
 def plan_context(settings, opts):
-    platform_settings = settings.get("platform") or {}
+    platform_settings = platform_of(settings)
     os_name = opts.get("os") or platform_settings.get("os") or detect_os()
     if os_name in ("macos", "windows"):
         family = os_name
@@ -1107,7 +1112,7 @@ def cmd_config(action, key, value):
 
 def emit(settings, extra=None):
     gh = settings.get("gh") or {}
-    platform_settings = settings.get("platform") or {}
+    platform_settings = platform_of(settings)
     out = {
         "RUNTIME": RUNTIME,
         "OS": platform_settings.get("os", "unknown"),
