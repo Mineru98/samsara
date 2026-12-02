@@ -328,7 +328,7 @@ export function detectBase(root, remote = 'origin', explicit, { persist = true }
         recordBaseBranch(root, detected);
       } catch (error) {
         console.error(error.code === 'LOCK_NOT_OWNER'
-          ? `! 기준 브랜치 ${detected} 를 ${projectSettingsPath(root)} 에 기록했지만, 기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다: ${error.message}`
+          ? `! 기준 브랜치 ${detected} 를 ${projectSettingsPath(root)} 에 기록했지만, 기록하는 동안 설정 lock 이 다른 프로세스에 의해 지워지거나 바뀌었다(${error.code}: ${error.path}). 다음 실행에서 다시 판별한다.`
           : `! 기준 브랜치 ${detected} 를 판별했지만 기록하지 못했다. 다음 실행에서 다시 판별한다: ${error.message}`);
       }
     }
@@ -1048,14 +1048,20 @@ export function resolveSetting(key, { root, override, settings, persist = false 
 /**
  * resolveSetting 과 같지만 허용되지 않는 값이면 던지지 않고 { value: null, source: 'invalid', error } 를 돌려준다.
  * 잘못된 값을 미설정처럼 다루고 기본값이나 질문으로 넘어가는 reader 가 쓴다. 손상·읽기 오류는 그대로 던진다.
- * 그 reader 는 멈추지 않고 자기 조치를 붙여 경고하므로, 돌려주는 error 에는 '다시 실행한다' 조치가 없다.
  */
+/** 경고 뒤 계속하는 caller 용. SETTINGS_INVALID 의 '다시 실행한다' 조치는 그 경로에서 맞지 않아 떼고, 나머지 오류는 그대로 둔다. */
+export function continueError(error) {
+  return error instanceof SettingsError && error.code === 'SETTINGS_INVALID'
+    ? new SettingsError(error.code, error.file, error.detail)
+    : error;
+}
+
 export function resolveSettingOrInvalid(key, opts) {
   try {
     return resolveSetting(key, opts);
   } catch (error) {
     if (error instanceof SettingsError && error.code === 'SETTINGS_INVALID') {
-      return { value: null, source: 'invalid', error: new SettingsError(error.code, error.file, error.detail) };
+      return { value: null, source: 'invalid', error: continueError(error) };
     }
     throw error;
   }

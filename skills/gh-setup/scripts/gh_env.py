@@ -412,7 +412,7 @@ def _acquire_lock(*, brief):
                 if isinstance(outcome, Path):
                     state, stuck = "unknown", outcome
             timed_out = time.monotonic() >= deadline
-            if brief and state == "unknown" and (timed_out or _lock_is_old()):
+            if state == "unknown" and ((brief and _lock_is_old()) or timed_out):
                 who = "회수 claim 을 잡은 프로세스" if stuck else _owner_label(owner)
                 sys.exit("✗ LOCK_OWNER_UNKNOWN: global-user-settings (%s) — 소유자(%s)를 확인할 수 없어 회수하지 않았다. 그 프로세스가 끝났다면 %s 를 지우고 다시 실행한다."
                          % (LOCK_PATH, who, stuck or LOCK_PATH))

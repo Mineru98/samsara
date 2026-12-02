@@ -873,20 +873,51 @@ test('#355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나�
     }
     throw new Error('오류가 나지 않았다');
   };
+  const { reportSettingsError } = await import('./issue-settings.mjs');
+  const { continueError } = await import(COMMON_URL);
   const key = { scope: 'global-user-settings', path: path.join(dir, 'global-user-settings.lock') };
   const errors = [
     thrown(() => { fs.writeFileSync(file, '{"schemaVersion":-1}'); readSettingsFile(file); }),
+    thrown(() => { fs.writeFileSync(file, '{"schemaVersion":99}'); updateSettingsFile(file, { terminals: ['bash'] }, []); }),
     thrown(() => { fs.writeFileSync(file, '{"schemaVersion":1}'); updateSettingsFile(file, { terminals: [`gh${'p'}_${'a'.repeat(24)}`] }, []); }),
     thrown(() => resolveSettingValue('worktree.layout', { override: 'bogus' })),
     thrown(() => resolveSettingValue('worktree.layout', { sources: [{ source: 'user', file, settings: { worktree: 'x' } }] })),
     thrown(() => resolveSettingValue('worktree.layout', { sources: [{ source: 'user', file, settings: { worktree: { layout: 'bogus' } } }] })),
+    thrown(() => resolveSettingValue('git.worktrunk.hooksEnabled', { override: true })),
+    thrown(() => { const a = path.join(dir, 'loop-a'); const b = path.join(dir, 'loop-b'); fs.symlinkSync(b, a); fs.symlinkSync(a, b); readSettingsFile(a); }),
+    thrown(() => { fs.chmodSync(dir, 0o500); try { copySettingsIfAbsent(file, path.join(dir, 'migrated.json')); } finally { fs.chmodSync(dir, 0o700); } }),
     ...['JOURNAL_INVALID_TRANSITION', 'JOURNAL_NOT_FOUND', 'JOURNAL_CORRUPT', 'JOURNAL_UNSUPPORTED_SCHEMA'].map((code) => new JournalError(code, 'x')),
     ...['LOCK_TIMEOUT', 'LOCK_OWNER_UNKNOWN', 'LOCK_HELD_IN_PROCESS', 'LOCK_NOT_OWNER'].map((code) => new LockError(code, { ...key, owner: { pid: 1, host: 'h' } })),
     new LockError('LOCK_ORDER_VIOLATION', { ...key, heldScope: 'issue', heldId: '1' }),
+    new LockError('LOCK_UNSAFE_PATH', { ...key, reason: 'symlink' }),
   ];
-  for (const error of errors) assert.match(error.message, /(실행한다|보고한다)\.?$/, error.message);
+  const codes = new Set();
+  // 메시지뿐 아니라 reportSettingsError 가 내는 실제 한 줄로 본다.
+  const lines = errors.map((error) => {
+    codes.add(error.code);
+    const written = [];
+    const { error: log } = console;
+    const exit = process.exit;
+    console.error = (line) => written.push(line);
+    process.exit = () => { throw new Error('exit'); };
+    try {
+      reportSettingsError(() => { throw error; });
+    } catch (e) { if (written.length === 0) throw e; } finally {
+      console.error = log;
+      process.exit = exit;
+    }
+    assert.equal(written.length, 1, error.code);
+    return written[0];
+  });
+  for (const line of lines) {
+    assert.match(line, /^✗ [A-Z_]+:/, line);
+    assert.match(line, /(실행한다|지운다|업데이트한다|바꾼다|고친다|보고한다)\.?$/, line);
+  }
+  for (const code of ['SETTINGS_UNWRITABLE', 'SETTINGS_SYMLINK_LOOP', 'SETTINGS_SCHEMA_NEWER', 'SETTINGS_POLICY_OVERRIDE']) assert.ok(codes.has(code), code);
 
   const invalid = resolveSettingOrInvalid('worktree.layout', { settings: { worktree: { layout: 'bogus' } } });
   assert.equal(invalid.error.code, 'SETTINGS_INVALID');
   assert.doesNotMatch(invalid.error.message, /다시 실행한다/, invalid.error.message);
+  assert.equal(continueError(invalid.error).message, invalid.error.message);
+  assert.match(continueError(new JournalError('JOURNAL_CORRUPT', 'x')).message, /다시 실행한다/);
 });
