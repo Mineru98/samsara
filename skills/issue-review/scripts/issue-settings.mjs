@@ -354,9 +354,24 @@ const WRITE_FAILURES = {
 
 function writeFailure(file, error) {
   if (error.code === 'ELOOP') return symlinkLoop(file);
-  const failure = WRITE_FAILURES[error.code];
+  const at = existingAncestor(path.dirname(file));
+  const broken = brokenLink(at);
+  if (broken === 'loop') return symlinkLoop(at);
+  const failure = broken === 'dangling' ? DANGLING : WRITE_FAILURES[error.code];
   if (!failure) return error;
-  return new SettingsError('SETTINGS_UNWRITABLE', existingAncestor(path.dirname(file)), `쓰지 못했다(${failure[0]}). ${failure[1]}`);
+  return new SettingsError('SETTINGS_UNWRITABLE', at, `쓰지 못했다(${failure[0]}). ${failure[1]}`);
+}
+
+const DANGLING = ['대상이 없는 symlink 다', '링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다'];
+
+/** symlink 를 따라가지 못하면 그 사유(loop·dangling), 따라가지면 null. */
+function brokenLink(file) {
+  try {
+    fs.statSync(file);
+    return null;
+  } catch (error) {
+    return error.code === 'ELOOP' ? 'loop' : error.code === 'ENOENT' ? 'dangling' : null;
+  }
 }
 
 function existingAncestor(dir) {

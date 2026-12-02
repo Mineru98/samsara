@@ -656,6 +656,16 @@ test('#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정�
     }, (s) => `✗ SETTINGS_UNWRITABLE: ${path.join(s.home, '.issue')} — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다`],
     ['settings.json 000', (s) => { fs.writeFileSync(s.file, '{}'); fs.chmodSync(s.file, 0o000); },
       (s) => `✗ SETTINGS_UNREADABLE: ${s.file} — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다`],
+    ['~/.issue 가 일반 파일', (s) => { fs.rmSync(path.join(s.home, '.issue'), { recursive: true }); fs.writeFileSync(path.join(s.home, '.issue'), ''); },
+      (s) => `✗ LOCK_UNSAFE_PATH: global-user-settings (${path.join(s.home, '.issue')}): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다`],
+    ['옛 위치에만 설정, ~/.issue 가 대상 없는 symlink', (s) => {
+      fs.rmSync(path.join(s.home, '.issue'), { recursive: true });
+      fs.symlinkSync(path.join(s.dir, 'nowhere'), path.join(s.home, '.issue'));
+      fs.mkdirSync(path.join(s.home, '.issue-plugin'));
+      fs.writeFileSync(path.join(s.home, '.issue-plugin', 'settings.json'), JSON.stringify({ terminals: ['bash'] }));
+    }, (s) => `✗ SETTINGS_UNWRITABLE: ${path.join(s.home, '.issue')} — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다`],
+    ['lock 파일 자리에 디렉터리', (s) => { fs.mkdirSync(path.join(s.home, '.issue', 'locks', 'global-user-settings.lock'), { recursive: true }); },
+      (s) => `✗ LOCK_UNSAFE_PATH: file (${path.join(s.home, '.issue', 'locks', 'global-user-settings.lock')}): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다`],
   ];
   for (const [name, arrange, expected] of cases) {
     for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env.mjs')]], ['python', [PYTHON, path.join(DIR, 'gh_env.py')]]]) {
@@ -663,12 +673,13 @@ test('#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정�
         const s = sandbox(t);
         arrange(s);
         const r = spawnSync(cmd[0], [...cmd.slice(1), ...args], { env: s.env, encoding: 'utf8' });
-        fs.chmodSync(path.join(s.home, '.issue'), 0o700);
+        if (fs.statSync(path.join(s.home, '.issue'), { throwIfNoEntry: false })?.isDirectory()) fs.chmodSync(path.join(s.home, '.issue'), 0o700);
         const label = `${name} / ${runtime} ${args.join(' ')}`;
         assert.equal(r.status, 1, `${label}: ${r.stderr}`);
         assert.doesNotMatch(r.stderr, /Traceback|PermissionError|OSError|^\s+at /m, label);
         assert.equal(r.stderr.trim(), expected(s), label);
-        assert.equal(fs.existsSync(path.join(s.home, '.issue', '.settings.json')), false, label);
+        const left = fs.statSync(path.join(s.home, '.issue'), { throwIfNoEntry: false })?.isDirectory() ? fs.readdirSync(path.join(s.home, '.issue')) : [];
+        assert.deepEqual(left.filter((entry) => entry.endsWith('.tmp') || entry === 'settings.json'), name.startsWith('settings.json') ? ['settings.json'] : [], label);
       }
     }
   }

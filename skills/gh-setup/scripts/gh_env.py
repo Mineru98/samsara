@@ -47,6 +47,7 @@ LOCK_UNSAFE_REASONS = {
     "read-only": ("읽기 전용 파일 시스템이라 lock 을 만들 수 없다", "쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다"),
     "symlink-file": ("lock 파일이 symlink 다", "그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다"),
     "file-permission": ("lock 파일을 읽을 권한이 없다", "그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다"),
+    "directory-file": ("lock 파일 자리에 디렉터리가 있다", "그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다"),
 }
 # issue-settings.mjs readFailureReason·WRITE_FAILURES 와 같은 문구.
 READ_FAILURES = {errno.ENOENT: "파일이 없다", errno.EISDIR: "파일이 아니라 디렉터리다", errno.EACCES: "읽기 권한이 없다", errno.EPERM: "읽기 권한이 없다"}
@@ -58,6 +59,7 @@ WRITE_FAILURES = {
     errno.EEXIST: ("경로 중간이 디렉터리가 아닌 파일이다", "그 파일을 옮기거나 지운 뒤 다시 실행한다"),
     errno.EISDIR: ("파일 자리에 디렉터리가 있다", "그 디렉터리를 옮기거나 지운 뒤 다시 실행한다"),
 }
+DANGLING_WRITE = ("대상이 없는 symlink 다", "링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다")
 
 TERMINAL_PROGRAMS = {
     "iTerm.app": "iterm",
@@ -164,19 +166,27 @@ def _check_settings_path(path):
 
 def _settings_unreadable(path, error):
     if error.errno == errno.ELOOP:
-        sys.exit("✗ SETTINGS_SYMLINK_LOOP: %s — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다." % path)
+        _symlink_loop(path)
     sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 파일을 고치거나 지운 뒤 다시 실행한다"
              % (path, READ_FAILURES.get(error.errno, "파일을 열 수 없다")))
+
+
+def _symlink_loop(path):
+    sys.exit("✗ SETTINGS_SYMLINK_LOOP: %s — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다." % path)
 
 
 def _settings_unwritable(path, error):
     """path 를 쓰다 난 경로 오류를 한 줄로 알린다. 경로 문제가 아닌 오류는 그대로 던진다."""
     if error.errno == errno.ELOOP:
         _settings_unreadable(path, error)
-    if error.errno not in WRITE_FAILURES:
+    at = _existing_ancestor(Path(path).parent)
+    broken = _broken_link(at)
+    if broken == "loop":
+        _symlink_loop(at)
+    failure = DANGLING_WRITE if broken == "dangling" else WRITE_FAILURES.get(error.errno)
+    if not failure:
         raise error
-    why, action = WRITE_FAILURES[error.errno]
-    sys.exit("✗ SETTINGS_UNWRITABLE: %s — 쓰지 못했다(%s). %s" % (_existing_ancestor(Path(path).parent), why, action))
+    sys.exit("✗ SETTINGS_UNWRITABLE: %s — 쓰지 못했다(%s). %s" % (at, failure[0], failure[1]))
 
 
 def _existing_ancestor(path):
@@ -415,6 +425,8 @@ def _read_lock(path):
             sys.exit("✗ LOCK_UNSAFE_PATH: symlink (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["symlink-file"]))
         if error.errno in (errno.EACCES, errno.EPERM):
             sys.exit("✗ LOCK_UNSAFE_PATH: file (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["file-permission"]))
+        if error.errno == errno.EISDIR:
+            sys.exit("✗ LOCK_UNSAFE_PATH: file (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["directory-file"]))
         raise
     try:
         record = json.loads(text)

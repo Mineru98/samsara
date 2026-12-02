@@ -50,7 +50,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | --- | --- | --- | --- | --- | --- |
 | `LOCK_TIMEOUT` | `LOCK_TIMEOUT` | `withLocks` | 한 줄 오류(1). issue-merge `schedule` 은 2, `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | true | false |
 | `LOCK_OWNER_UNKNOWN` | `LOCK_OWNER_UNKNOWN` | 같음, doctor finding | 한 줄 오류(1). issue-merge `schedule` 은 2, `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
-| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회. 사유는 symlink·링크 루프·대상 없는 symlink·다른 사용자 소유·디렉터리 아님·쓰기 불가·읽기 불가이고, 메시지가 사유와 조치를 담는다(`✗ LOCK_UNSAFE_PATH: <범위> (<경로>): <사유> — <조치>`). 권한(사용자 범위는 `~/.issue` 와 `locks/` 의 rwx)은 lock 을 잡을 때와 doctor 만 본다 | 한 줄 오류(1). 링크 루프도 같다. 조회는 1, doctor 는 `[error]` 진단(0), issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
+| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회. 사유는 symlink·링크 루프·대상 없는 symlink·다른 사용자 소유·디렉터리 아님·lock 파일 자리의 디렉터리·쓰기 불가·읽기 불가이고, 메시지가 사유와 조치를 담는다(`✗ LOCK_UNSAFE_PATH: <범위> (<경로>): <사유> — <조치>`). 권한(사용자 범위는 `~/.issue` 와 `locks/` 의 rwx)은 lock 을 잡을 때와 doctor 만 본다 | 한 줄 오류(1). 링크 루프도 같다. 조회는 1, doctor 는 `[error]` 진단(0), issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
 | `LOCK_HELD_IN_PROCESS`, `LOCK_ORDER_VIOLATION`, `LOCK_NOT_OWNER` | - | 같음 (프로그래밍 오류) | 한 줄 오류(1) | false | false |
 | `LOCK_STALE`, `LOCK_HELD`, `LOCK_WAITING` | - | doctor finding | 0 | true / - / - | false |
 
