@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 398,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "7ac9b3e8f9c66b5c64bbb974826c6b3651b3da76",
+  "reviewedSha": "13a4df115f1a34bec7dcb5be81bc0cbb10ede4bf",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 766,
+      "end_line": 768,
+      "category": "bug",
+      "severity": "medium",
+      "content": "키 값이 배열이지만 원소가 문자열이 아니면 detect 가 여전히 Traceback 으로 죽는다. merge_preference 는 기존 리스트를 그대로 살리므로 downloaders=[5] 또는 terminals=[null] 일 때 \", \".join(settings[...]) 에서 TypeError (sequence item 0: expected str instance, int/NoneType found) 가 난다. 같은 입력에서 node detect 는 exit 0 으로 끝난다 (실행 확인). 원소 타입까지 문자열로 거르거나 join 전에 str 로 바꿔야 #398 의 'python Traceback 없음, node 와 같은 종료 코드' 요구를 채운다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 945,
+      "end_line": 949,
+      "category": "bug",
+      "severity": "low",
+      "content": "downloaders=[null] 일 때 node 는 listSetting(...)[0] ?? 'curl' 로 curl 을 고르지만 python 은 [None] 이 참으로 평가돼 downloaders[0]=None 을 쓰므로 plan 의 '대상:' 줄이 node '다운로더 curl', python '다운로더 None' 으로 갈린다 (실행 확인). emit 의 TERMINAL/DOWNLOADER (1120-1121행) 도 python 은 'None', node 는 '' 를 출력한다. 첫 원소가 None 인 경우의 기본값 처리를 node 의 ?? 의미와 맞춰야 한다."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh-env.test.mjs",
+      "start_line": 624,
+      "end_line": 648,
+      "category": "test",
+      "severity": "low",
+      "content": "#398 테스트는 배열 값으로 ['x'] 와 [] 만 넣어서 원소 타입이 문자열이 아닌 배열 ([5], [null]) 을 다루지 않는다. 그래서 위 python detect Traceback 과 plan 대상 줄 불일치가 테스트를 통과한다. [5], [null] 같은 값을 value 목록에 추가하면 드러난다."
+    }
+  ]
+}
