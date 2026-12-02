@@ -3,9 +3,9 @@
   "issue": 220,
   "mode": "delegate",
   "status": "skipped",
-  "skipReason": "리뷰 대상 파일 0개 (ocr: .md 는 unsupported_ext). 대신 읽기 전용 서브에이전트 3회 검토: 1차 medium 2건 수정(de86625), 2차 low 2건 수정(1834569), 3차 문제 없음. README 커밋은 platform-table.mjs 가 다시 쓴 표 한 행",
+  "skipReason": "리뷰 대상 파일 0개(.md 4개만 변경, ocr unsupported_ext). 대신 읽기 전용 에이전트가 문서 주장을 코드와 대조했고 지적 6건을 8ce4f67 에서 반영",
   "base": "main",
-  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
-  "reviewedSha": "a0700e6164fdaef133a05ff6ad039e66e90abb14",
+  "mergeBase": "caa474cba7501527b0e0f1963159ab098af3fe82",
+  "reviewedSha": "4debc87ed93bd632e32c2b7513e72eed6a42bc7a",
   "findings": []
 }

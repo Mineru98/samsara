@@ -1,0 +1,13 @@
+$ node scripts/platform-table.mjs
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `8ce4f67`(main `caa474c` 에 이 브랜치를 얹은 커밋), 코드 트리 `cf43236c7d8a`. 전체 `*.test.mjs` 64개 파일 1215건 중 1203 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+exit=0
+$ node scripts/platform-table.mjs --check
+✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `8ce4f67`(main `caa474c` 에 이 브랜치를 얹은 커밋), 코드 트리 `cf43236c7d8a`. 전체 `*.test.mjs` 64개 파일 1215건 중 1203 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+exit=0
+$ sh scripts/check-shared.sh
+shared modules: 20 sources, 76 copies match
+exit=0
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 104/104 match
+capability bundle: 3 copies match
+exit=0

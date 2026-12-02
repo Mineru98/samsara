@@ -1,0 +1,12 @@
+$ grep 문서에 cycle 3~8 동작 언급
+-- 0700
+skills/gh-setup/references/settings.md:63:- 파일이 없어 새로 만들 때는 `~/.issue` 폴더를 0700, 파일을 0600 으로 만든다. macOS·Linux 에�
+docs/migration-0.4.0.md:53:**설정 저장 방식.** 플러그인의 node 스크립트가 설정을 쓸 때는 모두 한 저장 함수를 거칩니다. 바꾼 
+-- SETTINGS_CORRUPT
+skills/gh-setup/references/settings.md:62:- JSON 이 깨졌거나 JSON 객체가 아니거나 `schemaVersion` 이 0 이상의 정수가 아니면 node·python �
+docs/migration-0.4.0.md:53:**설정 저장 방식.** 플러그인의 node 스크립트가 설정을 쓸 때는 모두 한 저장 함수를 거칩니다. 바꾼 
+-- 알 수 없는 명령|모르는 명령|모르는 서브커맨드
+skills/gh-setup/SKILL.md:90:폴백의 `install` 은 설치 명령 목록만 출력하고, `config` 는 설정 파일 경로를 알려 주고 끝난다. 모르�
+docs/migration-0.4.0.md:55:**명령줄 사용법 오류.** 스킬의 node 스크립트와 `gh_env.py` 는 `--help`·`-h` 에 사용법만 stdout 에 내고 exit
+-- CLI 출력 규칙|사용법 오류|\[REDACTED\]
+docs/migration-0.4.0.md:55:**명령줄 사용법 오류.** 스킬의 node 스크립트와 `gh_env.py` 는 `--help`·`-h` 에 사용법만 stdout 에 내고 exit

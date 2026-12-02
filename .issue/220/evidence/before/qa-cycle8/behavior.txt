@@ -1,0 +1,41 @@
+HEAD caa474c
+== Node CLI 사용법 규칙
+PASS worktree --help exit (0)
+PASS worktree --help stdout 사용법 (1)
+PASS worktree --help 워크트리 없음 (0)
+PASS 모르는 옵션 exit (2)
+  ✗ worktree 가 받지 않는 옵션이다: --bogus (받는 옵션: --issue --slug --prefix --branch --base --layout --path --allow-missing-paths --allow-pending-predecessors --recover --dismiss --no-status --repo --dry-run)
+PASS 값 옵션이 다음 옵션을 값으로 받지 않음 exit (2)
+  ✗ --repo 에 값이 필요하다
+PASS 빈 값 exit (2)
+  ✗ --repo 에 값이 필요하다
+PASS 받은 값 토큰 exit (2)
+PASS 받은 값 토큰 가림 (1)
+PASS 토큰 원문 없음 (0)
+  ✗ 상태 전환 실패: 모르는 상태: [REDACTED] (가능: open|plan|in-process|review|close)
+== gh-setup 새 설정 권한
+PASS node 폴더 (700)
+PASS node 파일 (600)
+PASS python 폴더 (700)
+PASS python 파일 (600)
+PASS sh 폴백 RUNTIME (1)
+PASS sh 폴백 폴더 (700)
+PASS sh 폴백 파일 (600)
+PASS sh 폴백 모르는 명령 exit (2)
+  ✗ 알 수 없는 명령: bogus-cmd (detect|status|plan|install|login|config)
+PASS sh 폴백 config exit (0)
+  폴백에서는 설정 편집을 지원하지 않는다. 파일을 직접 고쳐라: <tmp>/home/.issue/settings.json
+== 깨진 설정
+PASS node 깨진 JSON exit≠0 (y)
+PASS node SETTINGS_CORRUPT (1)
+PASS python 깨진 JSON exit≠0 (y)
+PASS python SETTINGS_CORRUPT (1)
+PASS 깨진 원본 유지 ({ broken)
+  ✗ SETTINGS_CORRUPT: <tmp>/home/.issue/settings.json — JSON 이 아니다. 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다.
+PASS python 객체 아닌 platform plan exit (0)
+== BLOCKED
+BLOCKED pwsh 없음
+BLOCKED wt 없음
+BLOCKED grok 없음
+uname: Linux aarch64
+exit=0
