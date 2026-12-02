@@ -1,0 +1,301 @@
+impl	state	cmd	exit	Traceback	PermissionError|OSError	stderr첫줄
+py	issue-file	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	issue-file	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	issue-file	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	issue-file	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	issue-file	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	issue-file	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	issue-file	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	issue-file	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	issue-file	config get terminals	0	0	0	
+node	issue-file	config get terminals	0	0	0	
+py	issue-file	plan	0	0	0	
+node	issue-file	plan	0	0	0	
+py	issue-file	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	issue-file	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node-issue-start	issue-file	base --default main	7	0	0	  · 설정 파일을 읽지 못했다(ENOTDIR): /tmp/tmp.fA1XXRapTr/home/.issue/settings.json
+py	issue-500-locks	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-locks	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-locks	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-locks	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-locks	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-locks	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-locks	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-locks	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-locks	config get terminals	0	0	0	
+node	issue-500-locks	config get terminals	0	0	0	
+py	issue-500-locks	plan	0	0	0	
+node	issue-500-locks	plan	0	0	0	
+py	issue-500-locks	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-locks	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node-issue-start	issue-500-locks	base --default main	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-nolocks	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-nolocks	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-nolocks	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-nolocks	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-nolocks	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-nolocks	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-nolocks	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-nolocks	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-500-nolocks	config get terminals	0	0	0	
+node	issue-500-nolocks	config get terminals	0	0	0	
+py	issue-500-nolocks	plan	0	0	0	
+node	issue-500-nolocks	plan	0	0	0	
+py	issue-500-nolocks	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	issue-500-nolocks	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node-issue-start	issue-500-nolocks	base --default main	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	locks-500	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	locks-500	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	locks-500	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	locks-500	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	locks-500	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	locks-500	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	locks-500	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	locks-500	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	locks-500	config get terminals	0	0	0	
+node	locks-500	config get terminals	0	0	0	
+py	locks-500	plan	0	0	0	
+node	locks-500	plan	0	0	0	
+py	locks-500	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	locks-500	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node-issue-start	locks-500	base --default main	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-loop	detect	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	issue-loop	detect	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	issue-loop	status	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	issue-loop	status	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	issue-loop	login	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	issue-loop	login	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	issue-loop	config set terminals bash	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	issue-loop	config set terminals bash	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	issue-loop	config get terminals	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	issue-loop	config get terminals	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	issue-loop	plan	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	issue-loop	plan	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	issue-loop	install	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	issue-loop	install	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node-issue-start	issue-loop	base --default main	7	0	0	  · 설정 파일을 읽지 못했다(ELOOP): /tmp/tmp.fA1XXRapTr/home/.issue/settings.json
+py	settings-loop	detect	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	settings-loop	detect	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	settings-loop	status	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	settings-loop	status	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	settings-loop	login	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	settings-loop	login	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	settings-loop	config set terminals bash	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	settings-loop	config set terminals bash	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	settings-loop	config get terminals	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	settings-loop	config get terminals	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	settings-loop	plan	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	settings-loop	plan	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	settings-loop	install	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	settings-loop	install	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node-issue-start	settings-loop	base --default main	7	0	0	  · 설정 파일을 읽지 못했다(ELOOP): /tmp/tmp.fA1XXRapTr/home/.issue/settings.json
+py	legacy-issue-500	detect	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-issue-500	detect	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-issue-500	status	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-issue-500	status	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-issue-500	login	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-issue-500	login	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-issue-500	config set terminals bash	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-issue-500	config set terminals bash	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-issue-500	config get terminals	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-issue-500	config get terminals	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-issue-500	plan	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-issue-500	plan	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-issue-500	install	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-issue-500	install	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node-issue-start	legacy-issue-500	base --default main	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	issue-000	detect	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	issue-000	detect	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	issue-000	status	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	issue-000	status	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	issue-000	login	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	issue-000	login	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	issue-000	config set terminals bash	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	issue-000	config set terminals bash	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	issue-000	config get terminals	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	issue-000	config get terminals	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	issue-000	plan	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	issue-000	plan	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	issue-000	install	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	issue-000	install	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node-issue-start	issue-000	base --default main	7	0	0	  · 설정 파일을 읽지 못했다(EACCES): /tmp/tmp.fA1XXRapTr/home/.issue/settings.json
+py	settings-000	detect	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-000	detect	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-000	status	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-000	status	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-000	login	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-000	login	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-000	config set terminals bash	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-000	config set terminals bash	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-000	config get terminals	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-000	config get terminals	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-000	plan	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-000	plan	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-000	install	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-000	install	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node-issue-start	settings-000	base --default main	7	0	0	  · 설정 파일을 읽지 못했다(EACCES): /tmp/tmp.fA1XXRapTr/home/.issue/settings.json
+py	settings-dir	detect	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-dir	detect	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-dir	status	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-dir	status	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-dir	login	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-dir	login	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-dir	config set terminals bash	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-dir	config set terminals bash	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-dir	config get terminals	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-dir	config get terminals	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-dir	plan	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-dir	plan	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	settings-dir	install	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	settings-dir	install	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node-issue-start	settings-dir	base --default main	7	0	0	  · 설정 파일을 읽지 못했다(EISDIR): /tmp/tmp.fA1XXRapTr/home/.issue/settings.json
+py	locks-file	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	locks-file	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	locks-file	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	locks-file	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	locks-file	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	locks-file	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	locks-file	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	locks-file	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	locks-file	config get terminals	0	0	0	
+node	locks-file	config get terminals	0	0	0	
+py	locks-file	plan	0	0	0	
+node	locks-file	plan	0	0	0	
+py	locks-file	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	locks-file	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node-issue-start	locks-file	base --default main	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	locks-loop	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+node	locks-loop	detect	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+py	locks-loop	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+node	locks-loop	status	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+py	locks-loop	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+node	locks-loop	login	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+py	locks-loop	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+node	locks-loop	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+py	locks-loop	config get terminals	0	0	0	
+node	locks-loop	config get terminals	0	0	0	
+py	locks-loop	plan	0	0	0	
+node	locks-loop	plan	0	0	0	
+py	locks-loop	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+node	locks-loop	install	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+node-issue-start	locks-loop	base --default main	1	0	0	✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.fA1XXRapTr/home/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+py	legacy-issue-file	detect	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	legacy-issue-file	detect	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	legacy-issue-file	status	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	legacy-issue-file	status	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	legacy-issue-file	login	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	legacy-issue-file	login	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	legacy-issue-file	config set terminals bash	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	legacy-issue-file	config set terminals bash	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	legacy-issue-file	config get terminals	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	legacy-issue-file	config get terminals	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	legacy-issue-file	plan	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	legacy-issue-file	plan	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+py	legacy-issue-file	install	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node	legacy-issue-file	install	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다). 그 파일을 옮기거나 지운 뒤 다시 실행한다
+node-issue-start	legacy-issue-file	base --default main	7	0	0	  · 설정 파일을 읽지 못했다(ENOTDIR): /tmp/tmp.fA1XXRapTr/home/.issue/settings.json
+py	legacy-home-500	detect	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-home-500	detect	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-home-500	status	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-home-500	status	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-home-500	login	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-home-500	login	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-home-500	config set terminals bash	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-home-500	config set terminals bash	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-home-500	config get terminals	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-home-500	config get terminals	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-home-500	plan	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-home-500	plan	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-home-500	install	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node	legacy-home-500	install	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+node-issue-start	legacy-home-500	base --default main	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+py	legacy-000	detect	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	legacy-000	detect	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	legacy-000	status	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	legacy-000	status	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	legacy-000	login	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	legacy-000	login	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	legacy-000	config set terminals bash	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	legacy-000	config set terminals bash	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	legacy-000	config get terminals	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	legacy-000	config get terminals	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	legacy-000	plan	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	legacy-000	plan	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	legacy-000	install	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node	legacy-000	install	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+node-issue-start	legacy-000	base --default main	1	0	0	✗ SETTINGS_UNREADABLE: /tmp/tmp.fA1XXRapTr/home/.issue-plugin/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다시 실행한다
+py	lockfile-000	detect	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+node	lockfile-000	detect	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+py	lockfile-000	status	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+node	lockfile-000	status	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+py	lockfile-000	login	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+node	lockfile-000	login	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+py	lockfile-000	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+node	lockfile-000	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+py	lockfile-000	config get terminals	0	0	0	
+node	lockfile-000	config get terminals	0	0	0	
+py	lockfile-000	plan	0	0	0	
+node	lockfile-000	plan	0	0	0	
+py	lockfile-000	install	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+node	lockfile-000	install	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+node-issue-start	lockfile-000	base --default main	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일을 읽을 권한이 없다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다
+py	lockfile-symlink	detect	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+node	lockfile-symlink	detect	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+py	lockfile-symlink	status	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+node	lockfile-symlink	status	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+py	lockfile-symlink	login	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+node	lockfile-symlink	login	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+py	lockfile-symlink	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+node	lockfile-symlink	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+py	lockfile-symlink	config get terminals	0	0	0	
+node	lockfile-symlink	config get terminals	0	0	0	
+py	lockfile-symlink	plan	0	0	0	
+node	lockfile-symlink	plan	0	0	0	
+py	lockfile-symlink	install	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+node	lockfile-symlink	install	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+node-issue-start	lockfile-symlink	base --default main	1	0	0	✗ LOCK_UNSAFE_PATH: symlink (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일이 symlink 다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다
+py	lockfile-dir	detect	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+node	lockfile-dir	detect	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+py	lockfile-dir	status	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+node	lockfile-dir	status	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+py	lockfile-dir	login	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+node	lockfile-dir	login	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+py	lockfile-dir	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+node	lockfile-dir	config set terminals bash	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+py	lockfile-dir	config get terminals	0	0	0	
+node	lockfile-dir	config get terminals	0	0	0	
+py	lockfile-dir	plan	0	0	0	
+node	lockfile-dir	plan	0	0	0	
+py	lockfile-dir	install	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+node	lockfile-dir	install	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+node-issue-start	lockfile-dir	base --default main	1	0	0	✗ LOCK_UNSAFE_PATH: file (/tmp/tmp.fA1XXRapTr/home/.issue/locks/global-user-settings.lock): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다
+py	legacy-issue-dangling	detect	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+node	legacy-issue-dangling	detect	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+py	legacy-issue-dangling	status	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+node	legacy-issue-dangling	status	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+py	legacy-issue-dangling	login	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+node	legacy-issue-dangling	login	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+py	legacy-issue-dangling	config set terminals bash	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+node	legacy-issue-dangling	config set terminals bash	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+py	legacy-issue-dangling	config get terminals	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+node	legacy-issue-dangling	config get terminals	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+py	legacy-issue-dangling	plan	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+node	legacy-issue-dangling	plan	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+py	legacy-issue-dangling	install	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+node	legacy-issue-dangling	install	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+node-issue-start	legacy-issue-dangling	base --default main	1	0	0	✗ SETTINGS_UNWRITABLE: /tmp/tmp.fA1XXRapTr/home/.issue — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다
+py	legacy-issue-loop	detect	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	legacy-issue-loop	detect	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	legacy-issue-loop	status	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	legacy-issue-loop	status	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	legacy-issue-loop	login	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	legacy-issue-loop	login	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	legacy-issue-loop	config set terminals bash	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	legacy-issue-loop	config set terminals bash	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	legacy-issue-loop	config get terminals	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	legacy-issue-loop	config get terminals	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	legacy-issue-loop	plan	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	legacy-issue-loop	plan	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+py	legacy-issue-loop	install	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node	legacy-issue-loop	install	1	0	0	✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.fA1XXRapTr/home/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+node-issue-start	legacy-issue-loop	base --default main	7	0	0	  · 설정 파일을 읽지 못했다(ELOOP): /tmp/tmp.fA1XXRapTr/home/.issue/settings.json
