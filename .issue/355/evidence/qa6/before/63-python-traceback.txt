@@ -1,0 +1,74 @@
+--- python3 gh_env.py detect --os linux
+Traceback (most recent call last):
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 1017, in <module>
+    main()
+    ~~~~^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 997, in main
+    cmd_detect(opts)
+    ~~~~~~~~~~^^^^^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 573, in cmd_detect
+    write_settings(settings)
+    ~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 208, in write_settings
+    _write_atomic(SETTINGS_PATH, json.dumps(current, indent=2, ensure_ascii=False) + "\n")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 148, in _write_atomic
+    with open(tmp, "x", encoding="utf-8") as handle:
+         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '/tmp/tmp.RUlI0qdgGp/h63/.issue/.settings.json.3331445.5289adb9.tmp'
+exit=1
+--- node gh-env.mjs detect --os linux
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.RUlI0qdgGp/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
+--- python3 gh_env.py status
+Traceback (most recent call last):
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 1017, in <module>
+    main()
+    ~~~~^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 999, in main
+    cmd_status()
+    ~~~~~~~~~~^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 644, in cmd_status
+    write_settings(settings)
+    ~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 208, in write_settings
+    _write_atomic(SETTINGS_PATH, json.dumps(current, indent=2, ensure_ascii=False) + "\n")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 148, in _write_atomic
+    with open(tmp, "x", encoding="utf-8") as handle:
+         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '/tmp/tmp.RUlI0qdgGp/h63/.issue/.settings.json.3331489.53f427d4.tmp'
+exit=1
+--- node gh-env.mjs status
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.RUlI0qdgGp/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
+--- python3 gh_env.py config set terminals bash
+Traceback (most recent call last):
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 1017, in <module>
+    main()
+    ~~~~^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 1007, in main
+    cmd_config(
+    ~~~~~~~~~~^
+        positional[0] if positional else None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        positional[1] if len(positional) > 1 else None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        positional[2] if len(positional) > 2 else None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 912, in cmd_config
+    write_settings(settings)
+    ~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 208, in write_settings
+    _write_atomic(SETTINGS_PATH, json.dumps(current, indent=2, ensure_ascii=False) + "\n")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 148, in _write_atomic
+    with open(tmp, "x", encoding="utf-8") as handle:
+         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '/tmp/tmp.RUlI0qdgGp/h63/.issue/.settings.json.3331519.cea1905a.tmp'
+exit=1
+--- node gh-env.mjs config set terminals bash
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.RUlI0qdgGp/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1

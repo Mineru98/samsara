@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "31f317f90596b3437f05087be9e97b7e84287339",
+  "reviewedSha": "7859463d2859a7974dbd246df20c8479957b2b53",
+  "coverage": {
+    "total_files": 13,
+    "reviewed_files": 5,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "build-generated copy of tools/shared/issue-settings.mjs; sh scripts/check-shared.sh reports 74 copies match and sha256 equals source"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "build-generated copy of tools/shared/issue-settings.mjs; verified identical via check-shared.sh"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "build-generated copy of tools/shared/issue-settings.mjs; verified identical via check-shared.sh"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "build-generated copy of tools/shared/issue-settings.mjs; verified identical via check-shared.sh"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "build-generated copy of tools/shared/issue-settings.mjs; verified identical via check-shared.sh"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "build-generated copy of tools/shared/issue-settings.mjs; verified identical via check-shared.sh"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "build-generated copy of tools/shared/issue-settings.mjs; verified identical via check-shared.sh"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "hash-only change identical to issue-end bundle (reviewed); build-phase-capability-bundle --check: 3 copies match"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 329,
+      "end_line": 359,
+      "category": "bug",
+      "severity": "medium",
+      "content": "copySettingsIfAbsent still throws a raw Node stack when ~/.issue is a dangling symlink and a legacy ~/.issue-plugin/settings.json exists: prepareTarget's mkdirSync fails with ENOENT, which is not in WRITE_FAILURES, so writeFailure returns the raw error. Repro: H=$(mktemp -d); mkdir $H/.issue-plugin; echo '{}' > $H/.issue-plugin/settings.json; ln -s $H/nowhere $H/.issue; HOME=$H node skills/gh-setup/scripts/gh-env.mjs detect prints 'Error: ENOENT: no such file or directory, mkdir .../.issue' with a stack. Python prints a one-line SETTINGS_UNWRITABLE for the same state, so node and python also disagree here. Fix: map ENOENT (a dangling component) to a SETTINGS_UNWRITABLE or dangling reason."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 174,
+      "end_line": 179,
+      "category": "bug",
+      "severity": "low",
+      "content": "_settings_unwritable/_existing_ancestor reports a dangling ~/.issue symlink during migration as '경로 중간이 디렉터리가 아닌 파일이다' (EEXIST from Path.mkdir(exist_ok=True)). The lock path uses _broken_link to say 'dangling' for the same state, so the settings path should check it the same way. Verified: dangling ~/.issue plus legacy settings prints '✗ SETTINGS_UNWRITABLE: <home>/.issue — 쓰지 못했다(경로 중간이 디렉터리가 아닌 파일이다)', which sends the user to delete a file that does not exist."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 405,
+      "end_line": 419,
+      "category": "bug",
+      "severity": "medium",
+      "content": "_read_lock still lets a traceback escape when ~/.issue/locks/global-user-settings.lock is a directory. os.open(O_RDONLY) on a directory succeeds on Linux, then handle.read() raises IsADirectoryError (EISDIR), and the generic 'raise' re-raises it. Repro: mkdir -p $H/.issue/locks/global-user-settings.lock; HOME=$H python3 gh_env.py config set terminals bash prints 'Traceback ... IsADirectoryError: [Errno 21]'. This breaks the 'no Traceback/OSError from any open( call site' requirement. Node readRecord has the same gap (raw readFileUtf8 EISDIR stack). Fix: map EISDIR to LOCK_UNSAFE_PATH (e.g. not-directory/file reason) in both runtimes."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 159,
+      "end_line": 163,
+      "category": "other",
+      "severity": "low",
+      "content": "_check_settings_path maps EACCES from os.stat(settings.json) to SETTINGS_UNREADABLE with '읽기 권한이 없다 — 파일을 고치거나 지운 뒤 다시 실행한다'. When ~/.issue lacks the search (x) bit (e.g. chmod 600 ~/.issue), the file is fine and the folder is the problem, so the advice points at the wrong object. Node produces the identical line, so this is parity-consistent but misleading; consider a folder-level action when the parent directory is not searchable."
+    },
+    {
+      "path": "skills/gh-setup/scripts/gh-env.test.mjs",
+      "start_line": 646,
+      "end_line": 675,
+      "category": "test",
+      "severity": "low",
+      "content": "The new #355 test covers only three states (~/.issue 500, legacy migration into 500, settings.json 000). The issue also names ~/.issue as a regular file, a symlink loop, a dangling link, and an unreadable/dir settings.json; none of these node/python parity cases is asserted, and that is where the uncovered node ENOENT stack and the python dangling-reason mismatch sit. Also, assert.equal(fs.existsSync(path.join(s.home,'.issue','.settings.json')), false) is vacuous: temp files are named '.settings.json.<pid>.<hex>.tmp', so this exact path is never created. It should list the directory for '*.tmp' leftovers instead."
+    }
+  ]
+}

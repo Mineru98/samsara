@@ -1177,7 +1177,7 @@ function updateSettingsOnce(file, expected, apply) {
   if (result.hold) {
     console.log(`RECOVERY=settings ${result.classification} retryable=${result.retryable} action=${result.action}`);
     for (const reason of result.reasons) console.error(`  · ${reason}`);
-    console.error('✗ 설정 파일을 덮어쓰지 않았다. 파일을 고치거나 지운 뒤 다시 실행한다.');
+    console.error(`✗ 설정 파일을 덮어쓰지 않았다. ${result.suggestedAction ?? '파일을 고치거나 지운 뒤 다시 실행한다'}.`);
     console.log('RECOVERY_HOLD=1');
     process.exit(7);
   }

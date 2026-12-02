@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "31f317f90596b3437f05087be9e97b7e84287339",
+  "reviewedSha": "54ae3301f29fb8ae6efb2ff1035add9d8142f5ed",
+  "coverage": {
+    "total_files": 33,
+    "reviewed_files": 13,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "build copy identical to tools/shared/issue-common.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "build copy identical to tools/shared/issue-common.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "build copy identical to tools/shared/issue-common.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-recovery.mjs",
+        "reason": "build copy identical to tools/shared/issue-recovery.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "build copy identical to tools/shared/issue-common.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-recovery.mjs",
+        "reason": "build copy identical to tools/shared/issue-recovery.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 160,
+      "end_line": 174,
+      "category": "bug",
+      "severity": "medium",
+      "content": "unsearchableFolder walks only the lexical ancestors of the settings path (path.resolve, no symlink resolution), and gh_env.py _unsearchable_folder (lines 187-193) mirrors it. When the folder that lacks x sits inside a symlink target, the reason and action do not match, which breaks the orchestrator rule. Reproduced in temp HOMEs, with node and python printing the same line: (E) ~/.issue -> $H/real/p/d with $H/real/p at 0600. The output is 'SETTINGS_UNREADABLE: $H/.issue — 폴더에 들어갈 권한(x)이 없어 ... (chmod u+rwx $H/.issue)', but `chmod u+rwx $H/.issue` follows the link and fails with 'Permission denied'. The folder to fix is $H/real/p. (F) ~/.issue/settings.json -> $H/real/p/s.json with p at 0600. Every lexical ancestor is searchable, so the code falls back to the file-level case: '읽지 못했다: 읽기 권한이 없다. — 파일 권한을 되돌린 뒤(chmod u+rw $H/.issue/settings.json)'. That chmod also fails with Permission denied, and the file's own mode is fine. Fix: walk the ancestors of the realpath target as well. Resolve symlink components one at a time with lstat/readlink, or check realpath parents after the lexical walk finds nothing, so the action names the real unsearchable folder. Make the same change in gh_env.py and add a symlinked-HOME case to the gh-env.test.mjs parity table."
+    },
+    {
+      "path": "tools/shared/issue-recovery.mjs",
+      "start_line": 225,
+      "end_line": 229,
+      "category": "style",
+      "severity": "low",
+      "content": "reconcileSettingsUpdate puts unreadable.message into reasons. SettingsError.message now ends with ' — <suggestedAction>', and the verdict also returns suggestedAction separately. issue-start updateSettingsOnce (skills/issue-start/scripts/issue-start.mjs:1176-1178) prints each reason ('  · SETTINGS_UNREADABLE: <dir> — ... — 폴더 권한을 되돌린 뒤(chmod u+rwx <dir>) 다시 실행한다') and then '✗ 설정 파일을 덮어쓰지 않았다. 폴더 권한을 되돌린 뒤(chmod u+rwx <dir>) 다시 실행한다.', so the exit-7 output shows the same action twice. The issue-settings.test.mjs assertFolderGuidance test pins reasons to the full message, including the action. Use `${unreadable.code}: ${unreadable.file} — ${unreadable.detail}` for the reason so the action is printed once. Automation lines (RECOVERY=, RECOVERY_HOLD=) are not affected."
+    }
+  ]
+}

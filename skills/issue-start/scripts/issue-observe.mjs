@@ -28,7 +28,7 @@ import { inspectLocks, readWorktreeList, repoIdentity, repositoryId, worktreeId 
 import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { redact } from './issue-redact.mjs';
 import { entryProblem, storeProblem } from './issue-scheduler-store.mjs';
-import { checkSettings, readSettingsFile } from './issue-settings.mjs';
+import { checkSettings, readSettingsFile, settingsFileExists } from './issue-settings.mjs';
 import { createTracker, resolveProviderConfig } from './issue-tracker.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
 
@@ -319,9 +319,10 @@ function lockLabel(lock) {
  * legacy 사용자 설정은 옮기지 않고 그 자리에서 읽는다. 옮기는 일은 다음 issue-* 실행이 한다.
  */
 function settingsFindings(ctx) {
-  const legacy = !fs.existsSync(SETTINGS_PATH) && fs.existsSync(LEGACY_SETTINGS_PATH);
+  const probe = fs.existsSync(SETTINGS_PATH) ? false : legacyProbe();
+  const legacy = probe === true;
   const user = legacy ? LEGACY_SETTINGS_PATH : SETTINGS_PATH;
-  const findings = legacy ? [finding('warn', 'SETTINGS_MIGRATION_PENDING', `이전 필요: legacy 설정 ${LEGACY_SETTINGS_PATH} 를 아직 ${SETTINGS_PATH} 로 옮기지 않았다`, {
+  const findings = probe instanceof Error ? [unreadableFinding(probe, LEGACY_SETTINGS_PATH)] : legacy ? [finding('warn', 'SETTINGS_MIGRATION_PENDING', `이전 필요: legacy 설정 ${LEGACY_SETTINGS_PATH} 를 아직 ${SETTINGS_PATH} 로 옮기지 않았다`, {
     observedState: { file: LEGACY_SETTINGS_PATH }, expectedState: { file: SETTINGS_PATH },
     suggestedAction: '트래커를 쓰는 issue-* 명령(예: issue-start fetch, issue-merge inventory)이 한 번 옮긴다. doctor 는 설정 파일을 쓰지 않는다',
   })] : [];
@@ -331,9 +332,7 @@ function settingsFindings(ctx) {
       settings = readSettingsFile(file);
     } catch (error) {
       if (error?.name !== 'SettingsError') throw error;
-      findings.push(finding('error', error.code, redact(`${error.file} — ${error.detail}`), {
-        observedState: { file }, suggestedAction: `${file} 를 고치거나 지운 뒤 다시 실행한다. 이 파일을 읽는 명령은 모두 멈춘다`,
-      }));
+      findings.push(unreadableFinding(error, file));
       continue;
     }
     for (const e of checkSettings(settings).errors) {
@@ -343,6 +342,22 @@ function settingsFindings(ctx) {
     }
   }
   return findings;
+}
+
+/** legacy 사용자 설정이 있으면 true, 없으면 false, 권한·링크 루프로 확인할 수 없으면 그 SettingsError. */
+function legacyProbe() {
+  try {
+    return settingsFileExists(LEGACY_SETTINGS_PATH);
+  } catch (error) {
+    if (error?.name !== 'SettingsError') throw error;
+    return error;
+  }
+}
+
+function unreadableFinding(error, file) {
+  return finding('error', error.code, redact(`${error.file} — ${error.detail}`), {
+    observedState: { file }, suggestedAction: `${error.suggestedAction ?? `${file} 를 고치거나 지운 뒤 다시 실행한다`}. 이 파일을 읽는 명령은 모두 멈춘다`,
+  });
 }
 
 function doctor(ctx, opts) {

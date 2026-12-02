@@ -1,0 +1,10 @@
+R=/home/mineru/Documents/Github/samsara-issue-355-qa6 HEAD=31f317f
+[NEW py] detect -> exit=1 Traceback줄=1 마지막줄=PermissionError: [Errno 13] Permission denied: '/tmp/tmp.HfFKSaM7vk/home/.issue/.settings.json.3331078.184853b7.tmp'
+[NEW py] status -> exit=1 Traceback줄=1 마지막줄=PermissionError: [Errno 13] Permission denied: '/tmp/tmp.HfFKSaM7vk/home/.issue/.settings.json.3331107.6802bc80.tmp'
+[NEW py] config set terminals bash -> exit=1 Traceback줄=1 마지막줄=PermissionError: [Errno 13] Permission denied: '/tmp/tmp.HfFKSaM7vk/home/.issue/.settings.json.3331194.fe19fa7a.tmp'
+[NEW py] config get terminals -> exit=0 Traceback줄=0 마지막줄=SETTINGS_PATH=/tmp/tmp.HfFKSaM7vk/home/.issue/settings.json
+[NEW py] plan -> exit=0 Traceback줄=0 마지막줄=SETTINGS_PATH=/tmp/tmp.HfFKSaM7vk/home/.issue/settings.json
+[NEW py] login -> exit=1 Traceback줄=1 마지막줄=PermissionError: [Errno 13] Permission denied: '/tmp/tmp.HfFKSaM7vk/home/.issue/.settings.json.3331292.847c400f.tmp'
+[NEW node] detect -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.HfFKSaM7vk/home/.issue): 권한이 없어 lock 을 만들거나 읽
+[NEW node] status -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.HfFKSaM7vk/home/.issue): 권한이 없어 lock 을 만들거나 읽
+[NEW node] config set terminals bash -> exit=1 스택줄=0 첫줄=✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.HfFKSaM7vk/home/.issue): 권한이 없어 lock 을 만들거나 읽

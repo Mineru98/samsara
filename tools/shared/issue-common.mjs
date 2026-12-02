@@ -19,7 +19,7 @@ import os from 'node:os';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
-  SETTINGS_SCHEMA, SettingsError, copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, updateSettingsFile,
+  SETTINGS_SCHEMA, SettingsError, copySettingsIfAbsent, readSettingsFile, repoSettingsLocation, resolveSettingValue, settingsFileExists, updateSettingsFile,
 } from './issue-settings.mjs';
 import { leasePush, pushTracked, remoteBranchHead } from './issue-history.mjs';
 import { readWorktreeList, withLocks } from './issue-lock.mjs';
@@ -958,7 +958,7 @@ export const LEGACY_SETTINGS_PATH = path.join(os.homedir(), '.issue-plugin', 'se
  * JSON 이 깨진 파일은 SettingsError 로 멈춘다. {} 로 읽으면 승인 설정이 기본값으로 풀린다.
  */
 export function readIssueSettings({ persist = true } = {}) {
-  if (!persist && !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH)) {
+  if (!persist && !existsSync(SETTINGS_PATH) && settingsFileExists(LEGACY_SETTINGS_PATH)) {
     return readSettingsFile(LEGACY_SETTINGS_PATH);
   }
   if (persist) adoptLegacySettings();
@@ -975,7 +975,7 @@ export function writeIssueSettings(patch) {
 }
 
 function adoptLegacySettings() {
-  if (existsSync(SETTINGS_PATH) || !existsSync(LEGACY_SETTINGS_PATH)) return;
+  if (existsSync(SETTINGS_PATH) || !settingsFileExists(LEGACY_SETTINGS_PATH)) return;
   if (copySettingsIfAbsent(LEGACY_SETTINGS_PATH, SETTINGS_PATH)) {
     console.error(`! 기존 설정을 ${SETTINGS_PATH} 로 한 번 옮겼다.`);
   }

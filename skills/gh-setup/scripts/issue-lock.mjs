@@ -76,6 +76,7 @@ const UNSAFE_REASONS = {
   'read-only': ['읽기 전용 파일 시스템이라 lock 을 만들 수 없다', '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다'],
   'symlink-file': ['lock 파일이 symlink 다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다'],
   'file-permission': ['lock 파일을 읽을 권한이 없다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다'],
+  'directory-file': ['lock 파일 자리에 디렉터리가 있다', '그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다'],
 };
 
 export class LockError extends Error {
@@ -672,6 +673,7 @@ function readRecord(file) {
     if (error.code === 'ENOENT') return MISSING;
     if (error.code === 'ELOOP') throw new LockError('LOCK_UNSAFE_PATH', { scope: 'symlink', path: file, reason: 'symlink-file' });
     if (error.code === 'EACCES' || error.code === 'EPERM') throw new LockError('LOCK_UNSAFE_PATH', { scope: 'file', path: file, reason: 'file-permission' });
+    if (error.code === 'EISDIR') throw new LockError('LOCK_UNSAFE_PATH', { scope: 'file', path: file, reason: 'directory-file' });
     throw error;
   }
   try {
