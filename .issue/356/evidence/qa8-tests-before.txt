@@ -1,0 +1,78 @@
+✖ #356 gh-env.sh 폴백은 모르는 명령을 ✗ 한 줄과 exit 2 로 거부한다 (102.966554ms)
+✖ #356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 0700, 새로 쓰거나 옛 위치에서 옮긴 설정을 0600 으로 둔다 (421.230441ms)
+✖ #356 platform 이 없는 설정에서 gh_env.py plan 은 node 와 같이 감지한 arch 로 계획한다 (99.372228ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 713.080871
+
+✖ failing tests:
+
+test at base-eb2aca2/skills/gh-setup/scripts/gh-env.test.mjs:542:1
+✖ #356 gh-env.sh 폴백은 모르는 명령을 ✗ 한 줄과 exit 2 로 거부한다 (102.966554ms)
+  AssertionError [ERR_ASSERTION]: ✗ 알 수 없는 모드: bogus (detect|status|plan|install|login|config)
+  
+  
+  1 !== 2
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/a4fe83e6-ee3d-4191-8ebe-c0dc3bc9a6e7/scratchpad/base-eb2aca2/skills/gh-setup/scripts/gh-env.test.mjs:546:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at base-eb2aca2/skills/gh-setup/scripts/gh-env.test.mjs:551:1
+✖ #356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 0700, 새로 쓰거나 옛 위치에서 옮긴 설정을 0600 으로 둔다 (421.230441ms)
+  AssertionError [ERR_ASSERTION]: node umask=000 legacy=true
+  
+  '777' !== '700'
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/a4fe83e6-ee3d-4191-8ebe-c0dc3bc9a6e7/scratchpad/base-eb2aca2/skills/gh-setup/scripts/gh-env.test.mjs:568:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '777',
+    expected: '700',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at base-eb2aca2/skills/gh-setup/scripts/gh-env.test.mjs:576:1
+✖ #356 platform 이 없는 설정에서 gh_env.py plan 은 node 와 같이 감지한 arch 로 계획한다 (99.372228ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '대상: macos / x64 / 다운로더 curl'
+  - '대상: macos / arm64 / 다운로더 curl'
+                 ^
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/-home-mineru-Documents-Github-samsara/a4fe83e6-ee3d-4191-8ebe-c0dc3bc9a6e7/scratchpad/base-eb2aca2/skills/gh-setup/scripts/gh-env.test.mjs:582:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '대상: macos / x64 / 다운로더 curl',
+    expected: '대상: macos / arm64 / 다운로더 curl',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

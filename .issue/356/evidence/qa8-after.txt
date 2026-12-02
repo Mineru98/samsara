@@ -1,0 +1,161 @@
+측정 커밋: c77439255f464bc9ad01092e0d1a5dbf8ae04e54  uname -m=aarch64  pwsh=7.7.0
+
+######## A. node·python 없는 PATH 의 gh-env.sh 폴백 (M01)
+--- sh폴백 [detect] exit=0
+  OS        : linux / arm64 (debian)
+  터미널     : bash
+  다운로더   : none
+
+! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: <H>/home/.issue/settings.json
+
+RUNTIME=sh
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+SETTINGS_PATH=<H>/home/.issue/settings.json
+[stderr]
+--- sh폴백 [status] exit=0
+  gh        : 없음
+  로그인     : 안 됨
+  gh-attach  : 없음 (private 저장소 이미지 자동 업로드용)
+  세션 토큰  : GH_ATTACH_SESSION_TOKEN 설정됨 (헤드리스 업로드용)
+
+! node/python 이 없어 폴백으로 기록했다. 배열 순서 편집은 파일을 직접 고쳐라: <H>/home/.issue/settings.json
+
+RUNTIME=sh
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+SETTINGS_PATH=<H>/home/.issue/settings.json
+[stderr]
+--- sh폴백 [plan] exit=0
+  대상: debian / arm64 / 다운로더 none
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+RUNTIME=sh
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+SETTINGS_PATH=<H>/home/.issue/settings.json
+[stderr]
+--- sh폴백 [login] exit=0
+1) https://github.com/settings/tokens 에서 repo 스코프 PAT 발급
+2) ! gh auth login --hostname github.com --git-protocol https --with-token < token.txt
+
+RUNTIME=sh
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+SETTINGS_PATH=<H>/home/.issue/settings.json
+[stderr]
+--- sh폴백 [config get terminals] exit=0
+폴백에서는 설정 편집을 지원하지 않는다. 파일을 직접 고쳐라: <H>/home/.issue/settings.json
+
+RUNTIME=sh
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+SETTINGS_PATH=<H>/home/.issue/settings.json
+[stderr]
+--- sh폴백 [bogus] exit=2
+
+[stderr]
+✗ 알 수 없는 명령: bogus (detect|status|plan|install|login|config)
+--- sh폴백 [install] exit=0
+폴백에서는 자동 설치를 하지 않는다. 아래 명령을 직접 실행하라.
+
+  대상: debian / arm64 / 다운로더 none
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+  2. [user] curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  3. [user] sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  4. [user] echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  5. [user] sudo apt update && sudo apt install gh -y
+
+RUNTIME=sh
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+SETTINGS_PATH=<H>/home/.issue/settings.json
+[stderr]
+sh폴백 bogus rc=2 stderr첫줄=[✗ 알 수 없는 명령: bogus (detect|status|plan|install|login|config)]
+ps1 bogus rc=2 stderr첫줄=[✗ 알 수 없는 명령: bogus (detect|status|plan|install|login|config)]
+--- 전수: grep -n 'exit [0-9]' gh-env.sh
+254:    exit 2
+
+######## B. 설정 권한 umask × 구현 × (새 설정 | 옛 위치 이관) (M03). 기대 700 600
+umask=0000 node   new        → 700 600 OK
+umask=0000 node   migrate600 → 700 600 OK
+umask=0000 node   migrate644 → 700 600 OK
+umask=0000 python new        → 700 600 OK
+umask=0000 python migrate600 → 700 600 OK
+umask=0000 python migrate644 → 700 600 OK
+umask=0000 sh     new        → 700 600 OK
+umask=0000 sh     migrate600 → 700 600 OK
+umask=0000 sh     migrate644 → 700 600 OK
+umask=0000 ps1    new        → 700 600 OK
+umask=0000 ps1    migrate600 → 700 600 OK
+umask=0000 ps1    migrate644 → 700 600 OK
+umask=0002 node   new        → 700 600 OK
+umask=0002 node   migrate600 → 700 600 OK
+umask=0002 node   migrate644 → 700 600 OK
+umask=0002 python new        → 700 600 OK
+umask=0002 python migrate600 → 700 600 OK
+umask=0002 python migrate644 → 700 600 OK
+umask=0002 sh     new        → 700 600 OK
+umask=0002 sh     migrate600 → 700 600 OK
+umask=0002 sh     migrate644 → 700 600 OK
+umask=0002 ps1    new        → 700 600 OK
+umask=0002 ps1    migrate600 → 700 600 OK
+umask=0002 ps1    migrate644 → 700 600 OK
+umask=0022 node   new        → 700 600 OK
+umask=0022 node   migrate600 → 700 600 OK
+umask=0022 node   migrate644 → 700 600 OK
+umask=0022 python new        → 700 600 OK
+umask=0022 python migrate600 → 700 600 OK
+umask=0022 python migrate644 → 700 600 OK
+umask=0022 sh     new        → 700 600 OK
+umask=0022 sh     migrate600 → 700 600 OK
+umask=0022 sh     migrate644 → 700 600 OK
+umask=0022 ps1    new        → 700 600 OK
+umask=0022 ps1    migrate600 → 700 600 OK
+umask=0022 ps1    migrate644 → 700 600 OK
+umask=0077 node   new        → 700 600 OK
+umask=0077 node   migrate600 → 700 600 OK
+umask=0077 node   migrate644 → 700 600 OK
+umask=0077 python new        → 700 600 OK
+umask=0077 python migrate600 → 700 600 OK
+umask=0077 python migrate644 → 700 600 OK
+umask=0077 sh     new        → 700 600 OK
+umask=0077 sh     migrate600 → 700 600 OK
+umask=0077 sh     migrate644 → 700 600 OK
+umask=0077 ps1    new        → 700 600 OK
+umask=0077 ps1    migrate600 → 700 600 OK
+umask=0077 ps1    migrate644 → 700 600 OK
+권한 불일치=0
+
+######## C. plan arch 4상태 × 3구현 (M04)
+## settings=NONE
+  node:   대상: debian / arm64 / 다운로더 curl
+  python:   대상: debian / arm64 / 다운로더 curl
+  shroute:   대상: debian / arm64 / 다운로더 curl
+## settings={"schemaVersion":1}
+  node:   대상: debian / arm64 / 다운로더 curl
+  python:   대상: debian / arm64 / 다운로더 curl
+  shroute:   대상: debian / arm64 / 다운로더 curl
+## settings={"schemaVersion":1,"terminals":["bash"]}
+  node:   대상: debian / arm64 / 다운로더 curl
+  python:   대상: debian / arm64 / 다운로더 curl
+  shroute:   대상: debian / arm64 / 다운로더 curl
+## settings={"schemaVersion":1,"platform":{"os":"debian","arch":"arm64"}}
+  node:   대상: debian / arm64 / 다운로더 curl
+  python:   대상: debian / arm64 / 다운로더 curl
+  shroute:   대상: debian / arm64 / 다운로더 curl
+== macos node: gh_${GH_VER}_macOS_arm64.zip 대상: macos / arm64 
+== macos python: gh_${GH_VER}_macOS_arm64.zip 대상: macos / arm64 
+== macos shroute: gh_${GH_VER}_macOS_arm64.zip 대상: macos / arm64 
