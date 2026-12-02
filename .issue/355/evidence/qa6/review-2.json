@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "issue": 355,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "31f317f90596b3437f05087be9e97b7e84287339",
+  "reviewedSha": "a1a0b40fbf5bab1ed29188f962f96951b3c8edb8",
+  "coverage": {
+    "total_files": 21,
+    "reviewed_files": 7,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "build copy identical to tools/shared/issue-lock.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "build copy identical to tools/shared/issue-settings.mjs (check-shared.sh: 74 copies match; cmp identical)"
+      }
+    ]
+  },
+  "findings": []
+}

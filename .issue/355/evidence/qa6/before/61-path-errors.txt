@@ -1,0 +1,524 @@
+### HOME A: ~/.issue 가 자기 자신을 가리키는 링크 루프
+## A-loopdir start operations exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## A-loopdir start locks exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## A-loopdir start doctor --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.5NOGmWBmM6/t61/.git
+--stderr(앞 4줄)--
+
+## A-loopdir start doctor --offline --json exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+{
+  "schema": "samsara-observe/v1",
+  "command": "doctor",
+--stderr(앞 4줄)--
+
+## A-loopdir start overview 1 --offline exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## A-loopdir merge schedule --base main exit=2 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+
+## A-loopdir ghenv config get terminals exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## A-loopdir ghenv plan exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## A-loopdir ghenv install --dry-run exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## A-loopdir ghenv detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## A-loopdir ghenv status exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## A-loopdir ghenv.py config get terminals exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## A-loopdir ghenv.py plan exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## A-loopdir ghenv.py detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-loop-dir/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### HOME B: settings.json 링크 루프
+## B-settingsloop start operations exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+끝나지 않은 작업이 없다.
+--stderr(앞 4줄)--
+
+## B-settingsloop start locks exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+남은 lock 이 없다.
+--stderr(앞 4줄)--
+
+## B-settingsloop start doctor --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.5NOGmWBmM6/t61/.git
+--stderr(앞 4줄)--
+
+## B-settingsloop start doctor --offline --json exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+{
+  "schema": "samsara-observe/v1",
+  "command": "doctor",
+--stderr(앞 4줄)--
+
+## B-settingsloop start overview 1 --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+의존 그래프 (기준 #1)
+  #1? unknown
+
+--stderr(앞 4줄)--
+
+## B-settingsloop merge schedule --base main exit=2 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+
+## B-settingsloop ghenv config get terminals exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## B-settingsloop ghenv plan exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## B-settingsloop ghenv install --dry-run exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## B-settingsloop ghenv detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## B-settingsloop ghenv status exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## B-settingsloop ghenv.py config get terminals exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## B-settingsloop ghenv.py plan exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+## B-settingsloop ghenv.py detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ SETTINGS_SYMLINK_LOOP: /tmp/tmp.5NOGmWBmM6/h61-settings-loop/.issue/settings.json — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다.
+
+### HOME C: ~/.issue 가 일반 파일
+## C-file start operations exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+
+## C-file start locks exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+
+## C-file start doctor --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.5NOGmWBmM6/t61/.git
+--stderr(앞 4줄)--
+
+## C-file start doctor --offline --json exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+{
+  "schema": "samsara-observe/v1",
+  "command": "doctor",
+--stderr(앞 4줄)--
+
+## C-file start overview 1 --offline exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+
+## C-file merge schedule --base main exit=2 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+
+## C-file ghenv config get terminals exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+bash,herdr,mainthread
+
+RUNTIME=node
+--stderr(앞 4줄)--
+
+## C-file ghenv plan exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+--stderr(앞 4줄)--
+
+## C-file ghenv install --dry-run exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+자동으로 실행할 수 있는 명령이 없다. 아래를 직접 실행하라.
+  ! sudo mkdir -p -m 755 /etc/apt/keyrings
+  ! curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+--stderr(앞 4줄)--
+
+## C-file ghenv detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+
+## C-file ghenv status exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다
+
+## C-file ghenv.py config get terminals exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+bash,herdr
+
+RUNTIME=python
+--stderr(앞 4줄)--
+
+## C-file ghenv.py plan exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+--stderr(앞 4줄)--
+
+## C-file ghenv.py detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_DIR_UNAVAILABLE: /tmp/tmp.5NOGmWBmM6/h61-file/.issue/locks — 설정 lock 폴더를 만들거나 열 수 없다(Not a directory). 이 경로가 폴더인지, 링크라면 순환하지 않는지 확인하고 다시 실행한다.
+
+### HOME D: ~/.issue 쓰기 불가(500)
+## D-ro start operations exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+끝나지 않은 작업이 없다.
+--stderr(앞 4줄)--
+
+## D-ro start locks exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+남은 lock 이 없다.
+--stderr(앞 4줄)--
+
+## D-ro start doctor --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.5NOGmWBmM6/t61/.git
+--stderr(앞 4줄)--
+
+## D-ro start doctor --offline --json exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+{
+  "schema": "samsara-observe/v1",
+  "command": "doctor",
+--stderr(앞 4줄)--
+
+## D-ro start overview 1 --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+의존 그래프 (기준 #1)
+  #1? unknown
+
+--stderr(앞 4줄)--
+
+## D-ro merge schedule --base main exit=2 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+
+## D-ro ghenv config get terminals exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+bash,herdr,mainthread
+
+RUNTIME=node
+--stderr(앞 4줄)--
+
+## D-ro ghenv plan exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+--stderr(앞 4줄)--
+
+## D-ro ghenv install --dry-run exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+자동으로 실행할 수 있는 명령이 없다. 아래를 직접 실행하라.
+  ! sudo mkdir -p -m 755 /etc/apt/keyrings
+  ! curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+--stderr(앞 4줄)--
+
+## D-ro ghenv detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-ro/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+
+## D-ro ghenv status exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-ro/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+
+## D-ro ghenv.py config get terminals exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+bash,herdr
+
+RUNTIME=python
+--stderr(앞 4줄)--
+
+## D-ro ghenv.py plan exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+--stderr(앞 4줄)--
+
+## D-ro ghenv.py detect exit=1 스택줄=1 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+Traceback (most recent call last):
+  File "/home/mineru/Documents/Github/samsara-issue-355-qa6/skills/gh-setup/scripts/gh_env.py", line 1017, in <module>
+    main()
+    ~~~~^^
+
+### HOME E: ~/.issue/locks 쓰기 불가(500)
+## E-locksro start operations exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+끝나지 않은 작업이 없다.
+--stderr(앞 4줄)--
+
+## E-locksro start locks exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+남은 lock 이 없다.
+--stderr(앞 4줄)--
+
+## E-locksro start doctor --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.5NOGmWBmM6/t61/.git
+--stderr(앞 4줄)--
+
+## E-locksro start doctor --offline --json exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+{
+  "schema": "samsara-observe/v1",
+  "command": "doctor",
+--stderr(앞 4줄)--
+
+## E-locksro start overview 1 --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+의존 그래프 (기준 #1)
+  #1? unknown
+
+--stderr(앞 4줄)--
+
+## E-locksro merge schedule --base main exit=2 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+
+## E-locksro ghenv config get terminals exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+bash,herdr,mainthread
+
+RUNTIME=node
+--stderr(앞 4줄)--
+
+## E-locksro ghenv plan exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+--stderr(앞 4줄)--
+
+## E-locksro ghenv install --dry-run exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+자동으로 실행할 수 있는 명령이 없다. 아래를 직접 실행하라.
+  ! sudo mkdir -p -m 755 /etc/apt/keyrings
+  ! curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+--stderr(앞 4줄)--
+
+## E-locksro ghenv detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-locks-ro/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+
+## E-locksro ghenv status exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-locks-ro/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+
+## E-locksro ghenv.py config get terminals exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+bash,herdr
+
+RUNTIME=python
+--stderr(앞 4줄)--
+
+## E-locksro ghenv.py plan exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+--stderr(앞 4줄)--
+
+## E-locksro ghenv.py detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_DIR_UNAVAILABLE: /tmp/tmp.5NOGmWBmM6/h61-locks-ro/.issue/locks — 설정 lock 폴더를 만들거나 열 수 없다(Permission denied). 이 경로가 폴더인지, 링크라면 순환하지 않는지 확인하고 다시 실행한다.
+
+### HOME F: ~/.issue/locks 링크 루프
+## F-locksloop start operations exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## F-locksloop start locks exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## F-locksloop start doctor --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.5NOGmWBmM6/t61/.git
+--stderr(앞 4줄)--
+
+## F-locksloop start doctor --offline --json exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+{
+  "schema": "samsara-observe/v1",
+  "command": "doctor",
+--stderr(앞 4줄)--
+
+## F-locksloop start overview 1 --offline exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## F-locksloop merge schedule --base main exit=2 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+
+## F-locksloop ghenv config get terminals exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+bash,herdr,mainthread
+
+RUNTIME=node
+--stderr(앞 4줄)--
+
+## F-locksloop ghenv plan exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+--stderr(앞 4줄)--
+
+## F-locksloop ghenv install --dry-run exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+자동으로 실행할 수 있는 명령이 없다. 아래를 직접 실행하라.
+  ! sudo mkdir -p -m 755 /etc/apt/keyrings
+  ! curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+--stderr(앞 4줄)--
+
+## F-locksloop ghenv detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## F-locksloop ghenv status exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.5NOGmWBmM6/h61-locks-loop/.issue/locks): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## F-locksloop ghenv.py config get terminals exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+bash,herdr
+
+RUNTIME=python
+--stderr(앞 4줄)--
+
+## F-locksloop ghenv.py plan exit=0 스택줄=0 원문코드줄=1
+--stdout(앞 3줄)--
+  대상: debian / arm64 / 다운로더 curl
+
+  1. [user] sudo mkdir -p -m 755 /etc/apt/keyrings
+--stderr(앞 4줄)--
+
+## F-locksloop ghenv.py detect exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_DIR_UNAVAILABLE: /tmp/tmp.5NOGmWBmM6/h61-locks-loop/.issue/locks — 설정 lock 폴더를 만들거나 열 수 없다(File exists). 이 경로가 폴더인지, 링크라면 순환하지 않는지 확인하고 다시 실행한다.
+
+### 저장소 .git/samsara 링크 루프 (HOME 정상)
+## G start doctor --offline exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+[ok] node: node 24.22.1
+[ok] git: git version 2.43.0
+[ok] repository: /tmp/tmp.5NOGmWBmM6/t61/.git
+--stderr(앞 4줄)--
+
+## G start doctor --offline --json exit=0 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+{
+  "schema": "samsara-observe/v1",
+  "command": "doctor",
+--stderr(앞 4줄)--
+
+## G start operations exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: repository (/tmp/tmp.5NOGmWBmM6/t61/.git/samsara): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+
+## G start locks exit=1 스택줄=0 원문코드줄=0
+--stdout(앞 3줄)--
+--stderr(앞 4줄)--
+✗ LOCK_UNSAFE_PATH: repository (/tmp/tmp.5NOGmWBmM6/t61/.git/samsara): lock 경로가 링크 루프다 — 루프를 만드는 symlink 를 지운 뒤 다시 실행한다
+

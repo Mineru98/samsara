@@ -1,0 +1,105 @@
+R=/home/mineru/Documents/Github/samsara-issue-355-qa6 HEAD=a1a0b40
+######## nonwritable-locks
+[gh-env detect] rc=1 out=0B err=247B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-nonwritable-locks/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 
+[gh-env status] rc=1 out=0B err=247B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-nonwritable-locks/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 
+[gh-env config get] rc=0 out=243B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=247B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-nonwritable-locks/.issue/locks): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 
+[issue-start doctor --offline] rc=0 out=785B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=28B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=2 out=0B err=40B 스택줄=0 Node원문=0 | 
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+[issue-end context] rc=0 out=1104B err=0B 스택줄=0 Node원문=0 | 
+######## nonwritable-issue
+[gh-env detect] rc=1 out=0B err=241B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-nonwritable-issue/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌
+[gh-env status] rc=1 out=0B err=241B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-nonwritable-issue/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌
+[gh-env config get] rc=0 out=243B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=241B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-nonwritable-issue/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌
+[issue-start doctor --offline] rc=0 out=779B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=28B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=2 out=0B err=40B 스택줄=0 Node원문=0 | 
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+[issue-end context] rc=0 out=1104B err=0B 스택줄=0 Node원문=0 | 
+######## issue-is-file
+[gh-env detect] rc=1 out=0B err=210B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-issue-is-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실
+[gh-env status] rc=1 out=0B err=210B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-issue-is-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실
+[gh-env config get] rc=0 out=239B err=0B 스택줄=0 Node원문=0 | 
+[gh-env config set] rc=1 out=0B err=210B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-issue-is-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실
+[issue-start doctor --offline] rc=0 out=748B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=1 out=0B err=210B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-issue-is-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실
+[issue-start locks] rc=1 out=0B err=210B 스택줄=0 Node원문=0 | 
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-issue-is-file/.issue): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실
+[issue-start queue] rc=0 out=28B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=0 out=47B err=0B 스택줄=0 Node원문=0 | 
+[issue-start worktree 5 --dry-run] rc=2 out=65B err=58B 스택줄=0 Node원문=0 | 
+✗ 워크트리 배치 방식이 결정되지 않았다.
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=2 out=0B err=40B 스택줄=0 Node원문=0 | 
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+[issue-end context] rc=0 out=1104B err=0B 스택줄=0 Node원문=0 | 
+######## settings-is-dir
+[gh-env detect] rc=1 out=0B err=224B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-is-dir/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 
+[gh-env status] rc=1 out=0B err=224B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-is-dir/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 
+[gh-env config get] rc=1 out=0B err=224B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-is-dir/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 
+[gh-env config set] rc=1 out=0B err=224B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-is-dir/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 
+[issue-start doctor --offline] rc=0 out=831B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=28B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=1 out=0B err=224B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-is-dir/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 
+[issue-start worktree 5 --dry-run] rc=1 out=0B err=224B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-is-dir/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=2 out=0B err=40B 스택줄=0 Node원문=0 | 
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+[issue-end context] rc=1 out=0B err=224B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-is-dir/.issue/settings.json — 읽지 못했다: 파일이 아니라 디렉터리다. — 파일을 고치거나 지운 
+######## settings-unreadable
+[gh-env detect] rc=1 out=0B err=216B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-unreadable/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다�
+[gh-env status] rc=1 out=0B err=216B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-unreadable/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다�
+[gh-env config get] rc=1 out=0B err=216B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-unreadable/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다�
+[gh-env config set] rc=1 out=0B err=216B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-unreadable/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다�
+[issue-start doctor --offline] rc=0 out=827B err=0B 스택줄=0 Node원문=0 | 
+[issue-start operations] rc=0 out=35B err=0B 스택줄=0 Node원문=0 | 
+[issue-start locks] rc=0 out=24B err=0B 스택줄=0 Node원문=0 | 
+[issue-start queue] rc=0 out=28B err=0B 스택줄=0 Node원문=0 | 
+[issue-start base] rc=1 out=0B err=216B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-unreadable/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다�
+[issue-start worktree 5 --dry-run] rc=1 out=0B err=216B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-unreadable/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다�
+[issue-merge ci] rc=0 out=19B err=0B 스택줄=0 Node원문=0 | 
+[issue-merge schedule] rc=2 out=0B err=40B 스택줄=0 Node원문=0 | 
+✗ GH_QUERY_FAILED: gh pr list: exit 1
+[issue-end context] rc=1 out=0B err=216B 스택줄=0 Node원문=0 | 
+✗ SETTINGS_UNREADABLE: /tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1/home-settings-unreadable/.issue/settings.json — 읽지 못했다: 읽기 권한이 없다. — 파일을 고치거나 지운 뒤 다�
+R=/tmp/tmp.gIIIJFSTDV/work/tmp.8DkeaatEA1

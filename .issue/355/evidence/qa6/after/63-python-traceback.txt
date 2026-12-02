@@ -1,0 +1,18 @@
+--- python3 gh_env.py detect --os linux
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.cnpyN1hNK2/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
+--- node gh-env.mjs detect --os linux
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.cnpyN1hNK2/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
+--- python3 gh_env.py status
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.cnpyN1hNK2/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
+--- node gh-env.mjs status
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.cnpyN1hNK2/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
+--- python3 gh_env.py config set terminals bash
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.cnpyN1hNK2/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
+--- node gh-env.mjs config set terminals bash
+✗ LOCK_UNSAFE_PATH: global-user-settings (/tmp/tmp.cnpyN1hNK2/h63/.issue): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다
+exit=1
