@@ -1,0 +1,17 @@
+# 수정 전 worktree-environment.mjs(eb2aca2) + 새 결정적 테스트, 3회
+✖ T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다 (104.536077ms)
+ℹ pass 0
+ℹ fail 1
+✖ T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다 (104.536077ms)
+✖ T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다 (118.023074ms)
+ℹ pass 0
+ℹ fail 1
+✖ T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다 (118.023074ms)
+✖ T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다 (108.916056ms)
+ℹ pass 0
+ℹ fail 1
+✖ T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다 (108.916056ms)
+# 남은 hook 프로세스(ps, PPid 1)
+3301960       1 Ss   sh -c sleep 30
+3302170       1 Ss   sh -c sleep 30
+3302424       1 Ss   sh -c sleep 30
