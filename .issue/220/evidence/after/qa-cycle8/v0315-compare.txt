@@ -1,0 +1,5 @@
+$ sh .issue/220/evidence/after/qa-cycle8/v0315-compare.sh
+v0.3.15 fetch 1 --repo --offline -> exit 4 : ✗ github 인증 실패: gh 인증 실패
+v0.3.15 fetch 1 --repo '' -> exit 4 : ✗ github 인증 실패: gh 인증 실패
+HEAD fetch 1 --repo --offline -> exit 2 : ✗ --repo 에 값이 필요하다
+HEAD fetch 1 --repo '' -> exit 2 : ✗ --repo 에 값이 필요하다

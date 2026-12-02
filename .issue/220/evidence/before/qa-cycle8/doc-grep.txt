@@ -1,0 +1,5 @@
+$ grep 문서에 cycle 3~8 동작 언급
+-- 0700
+-- SETTINGS_CORRUPT
+-- 알 수 없는 명령|모르는 명령|모르는 서브커맨드
+-- CLI 출력 규칙|사용법 오류|\[REDACTED\]
