@@ -50,7 +50,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | --- | --- | --- | --- | --- | --- |
 | `LOCK_TIMEOUT` | `LOCK_TIMEOUT` | `withLocks` | 한 줄 오류(1). issue-merge `schedule` 은 2, `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | true | false |
 | `LOCK_OWNER_UNKNOWN` | `LOCK_OWNER_UNKNOWN` | 같음, doctor finding | 한 줄 오류(1). issue-merge `schedule` 은 2, `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
-| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회. 사유는 symlink·링크 루프·대상 없는 symlink·다른 사용자 소유·디렉터리 아님·쓰기 불가·읽기 불가이고, 메시지가 사유와 조치를 담는다(`✗ LOCK_UNSAFE_PATH: <범위> (<경로>): <사유> — <조치>`). 권한(사용자 범위는 `~/.issue` 와 `locks/` 의 rwx)은 lock 을 잡을 때와 doctor 만 본다 | 한 줄 오류(1). 링크 루프도 같다. 조회는 1, doctor 는 `[error]` 진단(0), issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
+| `LOCK_UNSAFE_PATH` | `INVALID_PATH` | `withLocks`, lock 조회. 사유는 symlink·링크 루프·대상 없는 symlink·다른 사용자 소유·디렉터리 아님·lock 파일 자리의 디렉터리·쓰기 불가·읽기 불가이고, 메시지가 사유와 조치를 담는다(`✗ LOCK_UNSAFE_PATH: <범위> (<경로>): <사유> — <조치>`). 권한(사용자 범위는 `~/.issue` 와 `locks/` 의 rwx)은 lock 을 잡을 때와 doctor 만 본다 | 한 줄 오류(1). 링크 루프도 같다. 조회는 1, doctor 는 `[error]` 진단(0), issue-merge `merge`·`close`·`cleanup`·`resolve --push` 는 hold 3 | false | false |
 | `LOCK_HELD_IN_PROCESS`, `LOCK_ORDER_VIOLATION`, `LOCK_NOT_OWNER` | - | 같음 (프로그래밍 오류) | 한 줄 오류(1) | false | false |
 | `LOCK_STALE`, `LOCK_HELD`, `LOCK_WAITING` | - | doctor finding | 0 | true / - / - | false |
 
@@ -61,7 +61,8 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | 내부 코드 | 25장 코드 | 어디서 | exit | retryable | recoveryRequired |
 | --- | --- | --- | --- | --- | --- |
 | `SETTINGS_CORRUPT` | - | 사용자·저장소 `settings.json` 이 JSON·객체가 아니거나 schemaVersion 이 잘못됨. doctor finding | 한 줄 오류(1). doctor 는 0 (`ok: false`) | false | false |
-| `SETTINGS_UNREADABLE` | - | 설정 파일이 디렉터리거나 권한이 없음(EISDIR·EACCES 등). doctor finding | 한 줄 오류(1). doctor 는 0 | false | false |
+| `SETTINGS_UNREADABLE` | - | 설정 파일이 디렉터리거나 권한이 없음(EISDIR·EACCES 등). 조치는 사유를 따른다: 상위 폴더에 검색(x) 권한이 없으면 그 폴더를 가리키고 `chmod u+rwx <폴더>`, 파일 권한이면 `chmod u+rw <파일>`, 디렉터리면 그 디렉터리를 옮기거나 지운다. 옛 위치(`~/.issue-plugin`) 확인도 같다. doctor finding | 한 줄 오류(1). doctor 는 0 | false | false |
+| `SETTINGS_UNWRITABLE` | - | 옛 위치(`~/.issue-plugin`) 설정을 `~/.issue` 로 옮기거나 `gh_env.py` 가 설정을 쓰다가 경로 권한·읽기 전용·파일 충돌·대상 없는 링크(EACCES·EROFS·ENOTDIR 등)로 실패. 경로는 막힌 가장 가까운 폴더이고 권한이면 `chmod u+rwx <폴더>` 를 안내한다 | 한 줄 오류(1) | false | false |
 | `SETTINGS_SYMLINK_LOOP` | `INVALID_PATH` | 설정 파일·폴더 링크 순환. doctor finding | 한 줄 오류(1). doctor 는 0 | false | false |
 | `SETTINGS_INVALID` | - | 허용되지 않는 값, 상위 키가 객체가 아님. 미설정처럼 다루는 reader(`worktree.layout`, `issue.createMode`, 저장소 `git.baseBranch`)는 `! SETTINGS_INVALID` 경고 뒤 계속한다. doctor finding | 경고만(0) 또는 한 줄 오류(1). doctor 는 0 | false | false |
 | `SETTINGS_SECRET` | - | 설정 파일의 credential. doctor finding | 쓰기는 한 줄 오류(1). doctor 는 0 | false | false |

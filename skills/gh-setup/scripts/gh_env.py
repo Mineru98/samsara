@@ -38,6 +38,28 @@ LOCK_PATH = SETTINGS_DIR / "locks" / "global-user-settings.lock"
 LOCK_RECORD_VERSION = 2
 LOCK_TIMEOUT_S = 10
 LOCK_OWNERS_ENV = "SAMSARA_LOCK_OWNERS"
+# issue-lock.mjs UNSAFE_REASONS 와 같은 문구. 같은 상태에서 node 와 같은 코드·사유·조치를 낸다.
+LOCK_UNSAFE_REASONS = {
+    "loop": ("lock 경로가 링크 루프다", "루프를 만드는 symlink 를 지운 뒤 다시 실행한다"),
+    "dangling": ("대상이 없는 symlink 다", "링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다"),
+    "not-directory": ("디렉터리가 아닌 파일이다", "그 파일을 옮기거나 지운 뒤 다시 실행한다"),
+    "permission": ("권한이 없어 lock 을 만들거나 읽을 수 없다", "폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다"),
+    "read-only": ("읽기 전용 파일 시스템이라 lock 을 만들 수 없다", "쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다"),
+    "symlink-file": ("lock 파일이 symlink 다", "그 lock 을 쥔 작업이 없는지 확인한 뒤 지운다"),
+    "file-permission": ("lock 파일을 읽을 권한이 없다", "그 lock 을 쥔 작업이 없는지 확인한 뒤 권한을 되돌리거나(chmod u+rw) 지운다"),
+    "directory-file": ("lock 파일 자리에 디렉터리가 있다", "그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다"),
+}
+# issue-settings.mjs readFailureReason·WRITE_FAILURES 와 같은 문구.
+READ_FAILURES = {errno.ENOENT: "파일이 없다", errno.EISDIR: "파일이 아니라 디렉터리다", errno.EACCES: "읽기 권한이 없다", errno.EPERM: "읽기 권한이 없다"}
+WRITE_FAILURES = {
+    errno.EACCES: ("쓰기 권한이 없다", "폴더 권한을 되돌린 뒤(chmod u+rwx %s) 다시 실행한다"),
+    errno.EPERM: ("쓰기 권한이 없다", "폴더 권한을 되돌린 뒤(chmod u+rwx %s) 다시 실행한다"),
+    errno.EROFS: ("읽기 전용 파일 시스템이다", "쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다"),
+    errno.ENOTDIR: ("경로 중간이 디렉터리가 아닌 파일이다", "그 파일을 옮기거나 지운 뒤 다시 실행한다"),
+    errno.EEXIST: ("경로 중간이 디렉터리가 아닌 파일이다", "그 파일을 옮기거나 지운 뒤 다시 실행한다"),
+    errno.EISDIR: ("파일 자리에 디렉터리가 있다", "그 디렉터리를 옮기거나 지운 뒤 다시 실행한다"),
+}
+DANGLING_WRITE = ("대상이 없는 symlink 다", "링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다")
 
 TERMINAL_PROGRAMS = {
     "iTerm.app": "iterm",
@@ -121,7 +143,11 @@ def has(cmd):
 def _parse_settings(path):
     """JSON 이 깨졌으면 멈춘다. 빈 설정으로 보고 다시 쓰면 issue-* 설정이 사라진다."""
     try:
-        value = json.loads(path.read_text(encoding="utf-8-sig"))
+        text = path.read_text(encoding="utf-8-sig")
+    except OSError as error:
+        _settings_unreadable(path, error)
+    try:
+        value = json.loads(text)
     except ValueError as error:
         sys.exit("✗ 설정 파일이 JSON 이 아니다(%s): %s — 원본은 그대로 두었다. 고치거나 지운 뒤 다시 실행한다." % (error, path))
     if not isinstance(value, dict):
@@ -129,22 +155,97 @@ def _parse_settings(path):
     return value
 
 
-def _check_symlink_loop(path):
-    """링크 루프면 exists() 가 False 라서 빈 설정으로 링크를 덮는다. lock 폴더도 그 안에 있어 lock 보다 먼저 본다."""
+def _check_settings_path(path):
+    """링크 루프·권한 없음이면 exists() 가 False 라서 빈 설정으로 링크를 덮는다. lock 폴더도 그 안에 있어 lock 보다 먼저 본다."""
     try:
         os.stat(path)
     except OSError as error:
-        if error.errno == errno.ELOOP:
-            sys.exit("✗ SETTINGS_SYMLINK_LOOP: %s — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다." % path)
+        if error.errno in (errno.ELOOP, errno.EACCES, errno.EPERM):
+            _settings_unreadable(path, error)
+
+
+def _settings_unreadable(path, error):
+    """issue-settings.mjs settingsReadError 와 같은 판정. 권한 오류는 상위 폴더의 검색(x) 권한부터 본다."""
+    if error.errno == errno.ELOOP:
+        _symlink_loop(path)
+    if error.errno in (errno.EACCES, errno.EPERM):
+        folder = _unsearchable_folder(path)
+        if folder:
+            sys.exit("✗ SETTINGS_UNREADABLE: %s — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: %s — 폴더 권한을 되돌린 뒤(chmod u+rwx %s) 다시 실행한다"
+                     % (folder, path, folder))
+        sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 파일 권한을 되돌린 뒤(chmod u+rw %s) 다시 실행한다"
+                 % (path, READ_FAILURES[error.errno], path))
+    if error.errno == errno.EISDIR:
+        sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 그 디렉터리를 옮기거나 지운 뒤 다시 실행한다" % (path, READ_FAILURES[error.errno]))
+    if error.errno == errno.ENOTDIR:
+        sys.exit("✗ SETTINGS_UNREADABLE: %s — 디렉터리가 아닌 파일이라 설정 파일을 읽지 못했다: %s — 그 파일을 옮기거나 지운 뒤 다시 실행한다"
+                 % (_existing_ancestor(Path(path).parent), path))
+    sys.exit("✗ SETTINGS_UNREADABLE: %s — 읽지 못했다: %s. — 파일을 고치거나 지운 뒤 다시 실행한다"
+             % (path, READ_FAILURES.get(error.errno, "파일을 열 수 없다")))
+
+
+def _unsearchable_folder(path):
+    """issue-settings.mjs unsearchableFolder 와 같다. 커널이 경로를 푸는 순서대로 내려가며 symlink 는 대상으로 이어 간다."""
+    target = Path(os.path.abspath(path))
+    current = Path(target.anchor)
+    queue = list(target.parts[1:])
+    hops = 0
+    while queue:
+        if not os.access(current, os.X_OK):
+            return current if os.path.lexists(current) else None
+        nxt = current / queue.pop(0)
+        try:
+            link = os.readlink(nxt)
+        except OSError:
+            current = nxt
+            continue
+        hops += 1
+        if hops > 40:
+            return None
+        resolved = Path(os.path.abspath(os.path.join(current, link)))
+        current = Path(resolved.anchor)
+        queue[:0] = list(resolved.parts[1:])
+    return None
+
+
+def _symlink_loop(path):
+    sys.exit("✗ SETTINGS_SYMLINK_LOOP: %s — 심볼릭 링크가 순환하거나 40단계를 넘는다. 링크를 고친 뒤 다시 실행한다." % path)
+
+
+def _settings_unwritable(path, error):
+    """path 를 쓰다 난 경로 오류를 한 줄로 알린다. 경로 문제가 아닌 오류는 그대로 던진다."""
+    if error.errno == errno.ELOOP:
+        _settings_unreadable(path, error)
+    at = _existing_ancestor(Path(path).parent)
+    broken = _broken_link(at)
+    if broken == "loop":
+        _symlink_loop(at)
+    failure = DANGLING_WRITE if broken == "dangling" else WRITE_FAILURES.get(error.errno)
+    if not failure:
+        raise error
+    action = failure[1] % at if "%s" in failure[1] else failure[1]
+    sys.exit("✗ SETTINGS_UNWRITABLE: %s — 쓰지 못했다(%s). %s" % (at, failure[0], action))
+
+
+def _existing_ancestor(path):
+    current = Path(path)
+    while True:
+        try:
+            os.lstat(current)
+            return current
+        except OSError:
+            if current.parent == current:
+                return current
+            current = current.parent
 
 
 def _write_atomic(path, text):
     """옆에 임시 파일로 쓰고 rename 한다. 도중에 죽어도 path 는 이전 내용 또는 새 내용이다.
     심볼릭 링크면 링크를 남기고 대상 파일을 바꾼다."""
     path = Path(os.path.realpath(path))
-    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(".%s.%d.%s.tmp" % (path.name, os.getpid(), os.urandom(4).hex()))
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
         with open(tmp, "x", encoding="utf-8") as handle:
             handle.write(text)
             handle.flush()
@@ -152,28 +253,37 @@ def _write_atomic(path, text):
         if path.exists():
             os.chmod(tmp, path.stat().st_mode & 0o777)
         os.replace(tmp, path)
-    except BaseException:
-        if tmp.exists():
+    except BaseException as error:
+        if os.path.lexists(tmp):
             tmp.unlink()
+        if isinstance(error, OSError):
+            _settings_unwritable(path, error)
         raise
 
 
 def migrate_settings():
     """구 경로의 설정을 새 경로로 복사한다. 원본은 지우지 않는다.
     임시 파일을 link 해서, 확인 뒤 다른 프로세스가 만든 새 경로 파일을 덮지 않는다."""
-    _check_symlink_loop(SETTINGS_PATH)
-    if SETTINGS_PATH.exists() or not LEGACY_SETTINGS_PATH.exists():
+    _check_settings_path(SETTINGS_PATH)
+    if SETTINGS_PATH.exists():
+        return False
+    _check_settings_path(LEGACY_SETTINGS_PATH)
+    if not LEGACY_SETTINGS_PATH.exists():
         return False
     _parse_settings(LEGACY_SETTINGS_PATH)
-    SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
     tmp = SETTINGS_DIR / (".%s.%d.%s.tmp" % (SETTINGS_PATH.name, os.getpid(), os.urandom(4).hex()))
     try:
+        SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(LEGACY_SETTINGS_PATH, tmp)
         os.link(tmp, SETTINGS_PATH)
-    except FileExistsError:
+    except FileExistsError as error:
+        if error.filename2 is None:
+            _settings_unwritable(SETTINGS_PATH, error)
         return False
+    except OSError as error:
+        _settings_unwritable(SETTINGS_PATH, error)
     finally:
-        if tmp.exists():
+        if os.path.lexists(tmp):
             tmp.unlink()
     sys.stderr.write(
         "! 설정을 %s 에서 %s 로 옮겼다. 구 파일은 그대로 둔다.\n" % (LEGACY_SETTINGS_PATH, SETTINGS_PATH)
@@ -193,7 +303,7 @@ def read_settings():
 def write_settings(settings):
     """lock 안에서 현재 파일을 다시 읽고 이 스크립트의 키만 얹어 쓴다. settings 를 저장한 전체 값으로 바꾼다."""
     patch = {key: settings[key] for key in OWNED_KEYS if key in settings}
-    _check_symlink_loop(SETTINGS_PATH)
+    _check_settings_path(SETTINGS_PATH)
     with settings_lock(brief=True):
         current = _parse_settings(SETTINGS_PATH) if SETTINGS_PATH.exists() else {}
         version = current.get("schemaVersion", 0)
@@ -246,10 +356,16 @@ def _acquire_lock(*, brief):
     temp = Path("%s.%s.tmp" % (LOCK_PATH, record["token"]))
     try:
         LOCK_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    except OSError as error:
+        _lock_path_error(LOCK_PATH.parent, error)
+    # issue-lock.mjs assertUsable 처럼 lock 을 쥔 동안 쓸 설정 폴더까지 먼저 본다. 그래야 설정을 쓰다 EACCES 로 끝나지 않는다.
+    for directory in (SETTINGS_DIR, LOCK_PATH.parent):
+        if not os.access(directory, os.R_OK | os.W_OK | os.X_OK):
+            _lock_unsafe(directory, "read-only" if _read_only(directory) else "permission")
+    try:
         fd = os.open(str(temp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except OSError as error:
-        sys.exit("✗ LOCK_DIR_UNAVAILABLE: %s — 설정 lock 폴더를 만들거나 열 수 없다(%s). 이 경로가 폴더인지, 링크라면 순환하지 않는지 확인하고 다시 실행한다."
-                 % (LOCK_PATH.parent, error.strerror or error))
+        _lock_path_error(LOCK_PATH.parent, error)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(json.dumps(record))
     deadline = time.monotonic() + LOCK_TIMEOUT_S
@@ -293,6 +409,40 @@ def _acquire_lock(*, brief):
             temp.unlink()
 
 
+def _lock_unsafe(path, reason):
+    why, action = LOCK_UNSAFE_REASONS[reason]
+    sys.exit("✗ LOCK_UNSAFE_PATH: global-user-settings (%s): %s — %s" % (path, why, action))
+
+
+def _lock_path_error(path, error):
+    """issue-lock.mjs lockPathError 와 같은 대응. 경로 문제가 아닌 오류는 그대로 던진다."""
+    if error.errno == errno.ELOOP:
+        _lock_unsafe(path, "loop")
+    if error.errno in (errno.ENOTDIR, errno.EEXIST):
+        at = _existing_ancestor(path)
+        _lock_unsafe(at, _broken_link(at) or "not-directory")
+    if error.errno in (errno.EACCES, errno.EPERM):
+        _lock_unsafe(_existing_ancestor(path), "permission")
+    if error.errno == errno.EROFS:
+        _lock_unsafe(_existing_ancestor(path), "read-only")
+    raise error
+
+
+def _broken_link(path):
+    try:
+        os.stat(path)
+        return None
+    except OSError as error:
+        return {errno.ELOOP: "loop", errno.ENOENT: "dangling"}.get(error.errno)
+
+
+def _read_only(path):
+    try:
+        return bool(os.statvfs(path).f_flag & os.ST_RDONLY)
+    except (OSError, AttributeError):
+        return False
+
+
 def _lock_is_old():
     try:
         return time.time() - LOCK_PATH.stat().st_mtime > LOCK_TIMEOUT_S
@@ -304,11 +454,21 @@ _MISSING = object()
 
 
 def _read_lock(path):
-    """없으면 _MISSING, 형식이 틀리면 None."""
+    """없으면 _MISSING, 형식이 틀리면 None. issue-lock.mjs readRecord 처럼 symlink 는 따라가지 않는다."""
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        fd = os.open(str(path), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, encoding="utf-8") as handle:
+            text = handle.read()
     except FileNotFoundError:
         return _MISSING
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            sys.exit("✗ LOCK_UNSAFE_PATH: symlink (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["symlink-file"]))
+        if error.errno in (errno.EACCES, errno.EPERM):
+            sys.exit("✗ LOCK_UNSAFE_PATH: file (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["file-permission"]))
+        if error.errno == errno.EISDIR:
+            sys.exit("✗ LOCK_UNSAFE_PATH: file (%s): %s — %s" % ((path,) + LOCK_UNSAFE_REASONS["directory-file"]))
+        raise
     try:
         record = json.loads(text)
     except ValueError:

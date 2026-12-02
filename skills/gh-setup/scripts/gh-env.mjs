@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { copySettingsIfAbsent, readSettingsFile, reportSettingsError, updateSettingsFile } from './issue-settings.mjs';
+import { copySettingsIfAbsent, readSettingsFile, reportSettingsError, settingsFileExists, updateSettingsFile } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
 
 const RUNTIME = 'node';
@@ -87,7 +87,7 @@ const OWNED_KEYS = ['version', 'platform', 'runtime', 'terminals', 'downloaders'
 
 /** 구 경로의 설정을 새 경로로 복사한다. 원본은 지우지 않는다. */
 function migrateSettings() {
-  if (existsSync(SETTINGS_PATH) || !existsSync(LEGACY_SETTINGS_PATH)) return false;
+  if (existsSync(SETTINGS_PATH) || !settingsFileExists(LEGACY_SETTINGS_PATH)) return false;
   if (!copySettingsIfAbsent(LEGACY_SETTINGS_PATH, SETTINGS_PATH)) return false;
   console.error(`! 설정을 ${LEGACY_SETTINGS_PATH} 에서 ${SETTINGS_PATH} 로 옮겼다. 구 파일은 그대로 둔다.`);
   return true;

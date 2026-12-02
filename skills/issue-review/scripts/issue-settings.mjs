@@ -24,12 +24,14 @@ const MIGRATIONS = [
 ];
 
 export class SettingsError extends Error {
-  constructor(code, file, detail) {
-    super(`${code}: ${file} — ${detail}`);
+  /** suggestedAction 을 주면 메시지 끝에 붙고, CLI 는 코드별 기본 조치(NEXT_STEP) 대신 이것을 쓴다. */
+  constructor(code, file, detail, suggestedAction) {
+    super(`${code}: ${file} — ${detail}${suggestedAction ? ` — ${suggestedAction}` : ''}`);
     this.name = 'SettingsError';
     this.code = code;
     this.file = file;
     this.detail = detail;
+    if (suggestedAction) this.suggestedAction = suggestedAction;
   }
 }
 
@@ -65,7 +67,8 @@ export function reportSettingsError(main) {
     return main();
   } catch (error) {
     if (!KNOWN_ERRORS.includes(error?.name)) throw error;
-    console.error(`✗ ${error.message}${NEXT_STEP[error.code] ? ` — ${NEXT_STEP[error.code]}` : ''}`);
+    const next = error.suggestedAction ? null : NEXT_STEP[error.code];
+    console.error(`✗ ${error.message}${next ? ` — ${next}` : ''}`);
     process.exit(1);
   }
 }
@@ -115,6 +118,73 @@ export function updateSettingsFile(file, patch, locks, lockOpts = {}) {
     writeSettingsFile(file, `${JSON.stringify(next, null, 2)}\n`);
     return next;
   }, { operation: `settings ${path.basename(path.dirname(file))}/${path.basename(file)}`, ...lockOpts, brief: true });
+}
+
+/**
+ * 설정 파일을 읽지 못한 fs 오류를 사유와 조치가 맞는 SettingsError 로 바꾼다.
+ * 권한 오류는 상위 폴더의 검색(x) 권한부터 본다. 폴더에 들어갈 수 없으면 파일이 아니라 그 폴더를 고쳐야 한다.
+ */
+export function settingsReadError(file, error) {
+  if (error.code === 'ELOOP') return symlinkLoop(file);
+  if (error.code === 'EACCES' || error.code === 'EPERM') {
+    const dir = unsearchableFolder(file);
+    if (dir) {
+      return new SettingsError('SETTINGS_UNREADABLE', dir, `폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: ${file}`,
+        `폴더 권한을 되돌린 뒤(chmod u+rwx ${dir}) 다시 실행한다`);
+    }
+    return new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`,
+      `파일 권한을 되돌린 뒤(chmod u+rw ${file}) 다시 실행한다`);
+  }
+  if (error.code === 'EISDIR') {
+    return new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`, '그 디렉터리를 옮기거나 지운 뒤 다시 실행한다');
+  }
+  if (error.code === 'ENOTDIR') {
+    const at = existingAncestor(path.dirname(file));
+    return new SettingsError('SETTINGS_UNREADABLE', at, `디렉터리가 아닌 파일이라 설정 파일을 읽지 못했다: ${file}`, '그 파일을 옮기거나 지운 뒤 다시 실행한다');
+  }
+  return new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`);
+}
+
+/** existsSync 와 달리 권한·링크 루프로 확인할 수 없으면 '없음' 대신 settingsReadError 로 멈춘다. */
+export function settingsFileExists(file) {
+  try {
+    fs.statSync(file);
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    throw settingsReadError(file, error);
+  }
+}
+
+/**
+ * 커널이 경로를 푸는 순서대로 루트부터 내려가며 검색(x) 권한이 없는 첫 폴더를 찾는다. 모두 들어갈 수 있으면 null.
+ * symlink 는 그 대상으로 이어 간다. 링크 경로에 chmod 하면 대상 쪽 막힌 폴더는 그대로라서다.
+ */
+function unsearchableFolder(file) {
+  const parts = (p) => path.relative(path.parse(p).root, p).split(path.sep).filter(Boolean);
+  const target = path.resolve(file);
+  let current = path.parse(target).root;
+  const queue = parts(target);
+  for (let hops = 0; queue.length > 0;) {
+    try {
+      fs.accessSync(current, fs.constants.X_OK);
+    } catch (error) {
+      return error.code === 'EACCES' || error.code === 'EPERM' ? current : null;
+    }
+    const next = path.join(current, queue.shift());
+    let link;
+    try {
+      link = fs.readlinkSync(next);
+    } catch {
+      current = next;
+      continue;
+    }
+    if (++hops > 40) return null;
+    const resolved = path.resolve(current, link);
+    current = path.parse(resolved).root;
+    queue.unshift(...parts(resolved));
+  }
+  return null;
 }
 
 /** 파일을 읽지 못한 이유를 사람이 읽는 말로. Node 오류 코드를 그대로 내보내지 않는다. */
@@ -324,15 +394,65 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
  */
 export function copySettingsIfAbsent(from, to) {
   parseSettingsFile(from);
-  const tmp = writeTempFile(to, fs.readFileSync(from), { mode: prepareTarget(to) });
+  const data = fs.readFileSync(from);
+  let tmp;
+  try {
+    tmp = writeTempFile(to, data, { mode: prepareTarget(to) });
+  } catch (error) {
+    throw writeFailure(to, error);
+  }
   try {
     fs.linkSync(tmp, to);
     return true;
   } catch (error) {
     if (error.code === 'EEXIST') return false;
-    throw error;
+    throw writeFailure(to, error);
   } finally {
     fs.rmSync(tmp, { force: true });
+  }
+}
+
+/** gh_env.py WRITE_FAILURES 와 같은 문구. 경로 문제가 아닌 오류는 그대로 돌려준다. */
+const WRITE_FAILURES = {
+  EACCES: ['쓰기 권한이 없다', (at) => `폴더 권한을 되돌린 뒤(chmod u+rwx ${at}) 다시 실행한다`],
+  EPERM: ['쓰기 권한이 없다', (at) => `폴더 권한을 되돌린 뒤(chmod u+rwx ${at}) 다시 실행한다`],
+  EROFS: ['읽기 전용 파일 시스템이다', '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다'],
+  ENOTDIR: ['경로 중간이 디렉터리가 아닌 파일이다', '그 파일을 옮기거나 지운 뒤 다시 실행한다'],
+  EEXIST: ['경로 중간이 디렉터리가 아닌 파일이다', '그 파일을 옮기거나 지운 뒤 다시 실행한다'],
+  EISDIR: ['파일 자리에 디렉터리가 있다', '그 디렉터리를 옮기거나 지운 뒤 다시 실행한다'],
+};
+
+function writeFailure(file, error) {
+  if (error.code === 'ELOOP') return symlinkLoop(file);
+  const at = existingAncestor(path.dirname(file));
+  const broken = brokenLink(at);
+  if (broken === 'loop') return symlinkLoop(at);
+  const failure = broken === 'dangling' ? DANGLING : WRITE_FAILURES[error.code];
+  if (!failure) return error;
+  const action = typeof failure[1] === 'function' ? failure[1](at) : failure[1];
+  return new SettingsError('SETTINGS_UNWRITABLE', at, `쓰지 못했다(${failure[0]}). ${action}`);
+}
+
+const DANGLING = ['대상이 없는 symlink 다', '링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다'];
+
+/** symlink 를 따라가지 못하면 그 사유(loop·dangling), 따라가지면 null. */
+function brokenLink(file) {
+  try {
+    fs.statSync(file);
+    return null;
+  } catch (error) {
+    return error.code === 'ELOOP' ? 'loop' : error.code === 'ENOENT' ? 'dangling' : null;
+  }
+}
+
+function existingAncestor(dir) {
+  for (let current = dir; ; current = path.dirname(current)) {
+    try {
+      fs.lstatSync(current);
+      return current;
+    } catch {
+      if (path.dirname(current) === current) return current;
+    }
   }
 }
 
@@ -342,8 +462,7 @@ function parseSettingsFile(file) {
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return {};
-    if (error.code === 'ELOOP') throw symlinkLoop(file);
-    throw new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`);
+    throw settingsReadError(file, error);
   }
   let value;
   try {
@@ -390,7 +509,7 @@ function linkTarget(file) {
       link = fs.readlinkSync(target);
     } catch (error) {
       if (error.code === 'EINVAL' || error.code === 'ENOENT' || error.code === 'ENOTDIR') return target;
-      if (error.code === 'EACCES' || error.code === 'EPERM') throw new SettingsError('SETTINGS_UNREADABLE', file, `읽지 못했다: ${readFailureReason(error)}.`);
+      if (error.code === 'EACCES' || error.code === 'EPERM') throw settingsReadError(file, error);
       throw error;
     }
     target = path.resolve(dir, link);

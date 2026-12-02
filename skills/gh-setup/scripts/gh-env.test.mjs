@@ -403,7 +403,7 @@ test('#312 gh_env.py 는 설정 lock 폴더가 링크 루프면 스택 트레이
   assert.notEqual(r.status, 0);
   assert.doesNotMatch(r.stderr, /Traceback/);
   assert.equal(r.stderr.trim().split('\n').length, 1, r.stderr);
-  assert.ok(r.stderr.includes(`✗ LOCK_DIR_UNAVAILABLE: ${locks} — `), r.stderr);
+  assert.ok(r.stderr.startsWith(`✗ LOCK_UNSAFE_PATH: global-user-settings (${locks}): lock 경로가 링크 루프다 — `), r.stderr);
   assert.equal(fs.readFileSync(s.file, 'utf8'), before);
 });
 
@@ -642,3 +642,62 @@ for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env
     assert.equal(fs.existsSync(s.file), false);
   });
 }
+
+test('#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정에서 node·python 이 스택 없이 같은 코드 한 줄과 exit 1 로 끝난다', {
+  skip: (!PYTHON && 'python 없음') || (process.platform === 'win32' && 'POSIX 권한 필요') || (ROOT && 'root 는 권한 오류를 재현할 수 없다'),
+}, (t) => {
+  const cases = [
+    ['~/.issue 500, locks 있음', (s) => { fs.mkdirSync(path.join(s.home, '.issue', 'locks')); fs.chmodSync(path.join(s.home, '.issue'), 0o500); },
+      (s) => `✗ LOCK_UNSAFE_PATH: global-user-settings (${path.join(s.home, '.issue')}): 권한이 없어 lock 을 만들거나 읽을 수 없다 — 폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다`],
+    ['옛 위치에만 설정, ~/.issue 500', (s) => {
+      fs.mkdirSync(path.join(s.home, '.issue-plugin'));
+      fs.writeFileSync(path.join(s.home, '.issue-plugin', 'settings.json'), JSON.stringify({ terminals: ['bash'] }));
+      fs.chmodSync(path.join(s.home, '.issue'), 0o500);
+    }, (s) => `✗ SETTINGS_UNWRITABLE: ${path.join(s.home, '.issue')} — 쓰지 못했다(쓰기 권한이 없다). 폴더 권한을 되돌린 뒤(chmod u+rwx ${path.join(s.home, '.issue')}) 다시 실행한다`],
+    ['settings.json 000', (s) => { fs.writeFileSync(s.file, '{}'); fs.chmodSync(s.file, 0o000); return 'settings.json'; },
+      (s) => `✗ SETTINGS_UNREADABLE: ${s.file} — 읽지 못했다: 읽기 권한이 없다. — 파일 권한을 되돌린 뒤(chmod u+rw ${s.file}) 다시 실행한다`],
+    ['~/.issue 에 검색(x) 권한 없음', (s) => { fs.writeFileSync(s.file, '{}'); fs.chmodSync(path.join(s.home, '.issue'), 0o600); return 'settings.json'; },
+      (s) => `✗ SETTINGS_UNREADABLE: ${path.join(s.home, '.issue')} — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: ${s.file} — 폴더 권한을 되돌린 뒤(chmod u+rwx ${path.join(s.home, '.issue')}) 다시 실행한다`],
+    ['~/.issue 가 가리키는 실제 폴더의 상위에 검색(x) 권한 없음', (s) => {
+      fs.rmSync(path.join(s.home, '.issue'), { recursive: true });
+      fs.mkdirSync(path.join(s.dir, 'real', 'p', 'd'), { recursive: true });
+      fs.writeFileSync(path.join(s.dir, 'real', 'p', 'd', 'settings.json'), '{}');
+      fs.symlinkSync(path.join(s.dir, 'real', 'p', 'd'), path.join(s.home, '.issue'));
+      fs.chmodSync(path.join(s.dir, 'real', 'p'), 0o600);
+      return 'settings.json';
+    }, (s) => `✗ SETTINGS_UNREADABLE: ${path.join(s.dir, 'real', 'p')} — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: ${s.file} — 폴더 권한을 되돌린 뒤(chmod u+rwx ${path.join(s.dir, 'real', 'p')}) 다시 실행한다`],
+    ['~/.issue 가 일반 파일', (s) => { fs.rmSync(path.join(s.home, '.issue'), { recursive: true }); fs.writeFileSync(path.join(s.home, '.issue'), ''); },
+      (s) => `✗ LOCK_UNSAFE_PATH: global-user-settings (${path.join(s.home, '.issue')}): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다`],
+    ['옛 위치에만 설정, ~/.issue 가 대상 없는 symlink', (s) => {
+      fs.rmSync(path.join(s.home, '.issue'), { recursive: true });
+      fs.symlinkSync(path.join(s.dir, 'nowhere'), path.join(s.home, '.issue'));
+      fs.mkdirSync(path.join(s.home, '.issue-plugin'));
+      fs.writeFileSync(path.join(s.home, '.issue-plugin', 'settings.json'), JSON.stringify({ terminals: ['bash'] }));
+    }, (s) => `✗ SETTINGS_UNWRITABLE: ${path.join(s.home, '.issue')} — 쓰지 못했다(대상이 없는 symlink 다). 링크 대상 폴더를 만들거나 symlink 를 지운 뒤 다시 실행한다`],
+    ['옛 위치 폴더에 검색(x) 권한 없음', (s) => {
+      fs.mkdirSync(path.join(s.home, '.issue-plugin'));
+      fs.writeFileSync(path.join(s.home, '.issue-plugin', 'settings.json'), JSON.stringify({ terminals: ['bash'] }));
+      fs.chmodSync(path.join(s.home, '.issue-plugin'), 0o600);
+    }, (s) => `✗ SETTINGS_UNREADABLE: ${path.join(s.home, '.issue-plugin')} — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: ${path.join(s.home, '.issue-plugin', 'settings.json')} — 폴더 권한을 되돌린 뒤(chmod u+rwx ${path.join(s.home, '.issue-plugin')}) 다시 실행한다`],
+    ['lock 파일 자리에 디렉터리', (s) => { fs.mkdirSync(path.join(s.home, '.issue', 'locks', 'global-user-settings.lock'), { recursive: true }); },
+      (s) => `✗ LOCK_UNSAFE_PATH: file (${path.join(s.home, '.issue', 'locks', 'global-user-settings.lock')}): lock 파일 자리에 디렉터리가 있다 — 그 lock 을 쥔 작업이 없는지 확인한 뒤 그 디렉터리를 지운다`],
+  ];
+  for (const [name, arrange, expected] of cases) {
+    for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env.mjs')]], ['python', [PYTHON, path.join(DIR, 'gh_env.py')]]]) {
+      for (const args of [['detect'], ['config', 'set', 'terminals', 'bash']]) {
+        const s = sandbox(t);
+        const kept = arrange(s);
+        const r = spawnSync(cmd[0], [...cmd.slice(1), ...args], { env: s.env, encoding: 'utf8' });
+        for (const dir of ['../real/p', '.issue', '.issue-plugin']) {
+          if (fs.statSync(path.join(s.home, dir), { throwIfNoEntry: false })?.isDirectory()) fs.chmodSync(path.join(s.home, dir), 0o700);
+        }
+        const label = `${name} / ${runtime} ${args.join(' ')}`;
+        assert.equal(r.status, 1, `${label}: ${r.stderr}`);
+        assert.doesNotMatch(r.stderr, /Traceback|PermissionError|OSError|^\s+at /m, label);
+        assert.equal(r.stderr.trim(), expected(s), label);
+        const left = fs.statSync(path.join(s.home, '.issue'), { throwIfNoEntry: false })?.isDirectory() ? fs.readdirSync(path.join(s.home, '.issue')) : [];
+        assert.deepEqual(left.filter((entry) => entry.endsWith('.tmp') || entry === 'settings.json'), kept ? [kept] : [], label);
+      }
+    }
+  }
+});
