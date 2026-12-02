@@ -324,15 +324,49 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
  */
 export function copySettingsIfAbsent(from, to) {
   parseSettingsFile(from);
-  const tmp = writeTempFile(to, fs.readFileSync(from), { mode: prepareTarget(to) });
+  const data = fs.readFileSync(from);
+  let tmp;
+  try {
+    tmp = writeTempFile(to, data, { mode: prepareTarget(to) });
+  } catch (error) {
+    throw writeFailure(to, error);
+  }
   try {
     fs.linkSync(tmp, to);
     return true;
   } catch (error) {
     if (error.code === 'EEXIST') return false;
-    throw error;
+    throw writeFailure(to, error);
   } finally {
     fs.rmSync(tmp, { force: true });
+  }
+}
+
+/** gh_env.py WRITE_FAILURES 와 같은 문구. 경로 문제가 아닌 오류는 그대로 돌려준다. */
+const WRITE_FAILURES = {
+  EACCES: ['쓰기 권한이 없다', '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
+  EPERM: ['쓰기 권한이 없다', '폴더 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다'],
+  EROFS: ['읽기 전용 파일 시스템이다', '쓸 수 있게 다시 마운트하거나 쓸 수 있는 위치에서 다시 실행한다'],
+  ENOTDIR: ['경로 중간이 디렉터리가 아닌 파일이다', '그 파일을 옮기거나 지운 뒤 다시 실행한다'],
+  EEXIST: ['경로 중간이 디렉터리가 아닌 파일이다', '그 파일을 옮기거나 지운 뒤 다시 실행한다'],
+  EISDIR: ['파일 자리에 디렉터리가 있다', '그 디렉터리를 옮기거나 지운 뒤 다시 실행한다'],
+};
+
+function writeFailure(file, error) {
+  if (error.code === 'ELOOP') return symlinkLoop(file);
+  const failure = WRITE_FAILURES[error.code];
+  if (!failure) return error;
+  return new SettingsError('SETTINGS_UNWRITABLE', existingAncestor(path.dirname(file)), `쓰지 못했다(${failure[0]}). ${failure[1]}`);
+}
+
+function existingAncestor(dir) {
+  for (let current = dir; ; current = path.dirname(current)) {
+    try {
+      fs.lstatSync(current);
+      return current;
+    } catch {
+      if (path.dirname(current) === current) return current;
+    }
   }
 }
 

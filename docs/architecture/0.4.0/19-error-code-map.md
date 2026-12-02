@@ -62,6 +62,7 @@ exit 열은 그 코드가 스킬 경계에서 어떤 exit 로 나가는지다. "
 | --- | --- | --- | --- | --- | --- |
 | `SETTINGS_CORRUPT` | - | 사용자·저장소 `settings.json` 이 JSON·객체가 아니거나 schemaVersion 이 잘못됨. doctor finding | 한 줄 오류(1). doctor 는 0 (`ok: false`) | false | false |
 | `SETTINGS_UNREADABLE` | - | 설정 파일이 디렉터리거나 권한이 없음(EISDIR·EACCES 등). doctor finding | 한 줄 오류(1). doctor 는 0 | false | false |
+| `SETTINGS_UNWRITABLE` | - | 옛 위치(`~/.issue-plugin`) 설정을 `~/.issue` 로 옮기거나 `gh_env.py` 가 설정을 쓰다가 경로 권한·읽기 전용·파일 충돌(EACCES·EROFS·ENOTDIR 등)로 실패. 경로는 막힌 가장 가까운 폴더다 | 한 줄 오류(1) | false | false |
 | `SETTINGS_SYMLINK_LOOP` | `INVALID_PATH` | 설정 파일·폴더 링크 순환. doctor finding | 한 줄 오류(1). doctor 는 0 | false | false |
 | `SETTINGS_INVALID` | - | 허용되지 않는 값, 상위 키가 객체가 아님. 미설정처럼 다루는 reader(`worktree.layout`, `issue.createMode`, 저장소 `git.baseBranch`)는 `! SETTINGS_INVALID` 경고 뒤 계속한다. doctor finding | 경고만(0) 또는 한 줄 오류(1). doctor 는 0 | false | false |
 | `SETTINGS_SECRET` | - | 설정 파일의 credential. doctor finding | 쓰기는 한 줄 오류(1). doctor 는 0 | false | false |
