@@ -1,0 +1,20 @@
+== run 1 pass (표본)
+6482881346207102 3249035 registered child=3249130
+6482881364036979 3249035 onSignal SIGTERM childExited=false child=3249130
+6482881364503553 3249035 child exit null SIGKILL
+6482881367741975 3249035 reraise exit-event
+== run 2 pass (표본)
+6482881758073831 3249189 registered child=3249279
+6482881770313983 3249189 onSignal SIGTERM childExited=false child=3249279
+6482881772407048 3249189 child exit null SIGKILL
+6482881772501175 3249189 reraise exit-event
+== run 3 pass (표본)
+6482882213177842 3249402 registered child=3249467
+6482882241218533 3249402 onSignal SIGTERM childExited=false child=3249467
+6482882242326850 3249402 child exit null SIGKILL
+6482882242689025 3249402 reraise exit-event
+== run 73 FAIL
+6482918606586621 TEST alive hook=3269534 runner=3269516 Name:	sh | State:	S (sleeping) | Tgid:	3269534 | PPid:	1
+== run 84 FAIL
+6482923707343884 TEST alive hook=3270832 runner=3270806 Name:	sh | State:	S (sleeping) | Tgid:	3270832 | PPid:	1
+TOTAL n=120 fail=2 load=37.01

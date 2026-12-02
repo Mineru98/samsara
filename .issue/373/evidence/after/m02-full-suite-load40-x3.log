@@ -1,0 +1,8 @@
+# 2026-12-02T15:43:22+09:00 repo=/home/mineru/Documents/Github/samsara-issue-373-t48 sha=eb2aca2 dirty_tracked=7 burners=30 files=64
+run=1 load-start=40.68 exit=0 elapsed=348s load-end=45.44 residue=0
+ℹ tests 1210 ℹ pass 1198 ℹ fail 0 ℹ cancelled 0 ℹ skipped 12 
+run=2 load-start=45.44 exit=0 elapsed=359s load-end=46.39 residue=0
+ℹ tests 1210 ℹ pass 1198 ℹ fail 0 ℹ cancelled 0 ℹ skipped 12 
+run=3 load-start=46.39 exit=0 elapsed=359s load-end=56.35 residue=0
+ℹ tests 1210 ℹ pass 1198 ℹ fail 0 ℹ cancelled 0 ℹ skipped 12 
+TOTAL runs=3 failed_runs=0

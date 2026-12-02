@@ -1,0 +1,7 @@
+# 2026-12-02T15:41:05+09:00 repo=/home/mineru/Documents/Github/samsara-issue-373-t48 sha=eb2aca2 dirty=2 burners=24 rounds=5 n=30
+round=1 n=30 fail=0 load=30.64
+round=2 n=30 fail=0 load=40.31
+round=3 n=30 fail=0 load=49.20
+round=4 n=30 fail=0 load=48.37
+round=5 n=30 fail=0 load=47.23
+TOTAL n=150 fail=0 residue=0

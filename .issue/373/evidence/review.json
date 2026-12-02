@@ -4,70 +4,45 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "68bd9734e8feb1392330537edbe1353f2d164a13",
-  "reviewedSha": "281a9ed721aba26a0c531295fab7e930a6f0c580",
+  "mergeBase": "eb2aca224c1cf89e95d125728d2cd9a9a4186d32",
+  "reviewedSha": "f3b1cd56074e112835c962f86711ba3cd6bff6e1",
   "coverage": {
-    "total_files": 16,
-    "reviewed_files": 4,
-    "skipped_files": [
-      {
-        "path": "skills/gh-setup/scripts/issue-lock.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-create/scripts/issue-lock.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-end/scripts/issue-lock.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-end/scripts/worktree-environment.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-merge/scripts/issue-lock.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-review/scripts/issue-lock.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-start/scripts/issue-lock.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-start/scripts/worktree-environment.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-version/scripts/issue-lock.mjs",
-        "reason": "생성 사본 (tools/shared 원본과 일치: sh scripts/check-shared.sh -> 19 sources, 71 copies match)"
-      },
-      {
-        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 사본 (node scripts/build-phase-capability-bundle.mjs --check -> closure 99/99, 3 copies match)"
-      },
-      {
-        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 사본 (node scripts/build-phase-capability-bundle.mjs --check -> closure 99/99, 3 copies match)"
-      },
-      {
-        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성 사본 (node scripts/build-phase-capability-bundle.mjs --check -> closure 99/99, 3 copies match)"
-      }
-    ]
+    "total_files": 7,
+    "reviewed_files": 7,
+    "skipped_files": []
   },
   "findings": [
+    {
+      "path": "tools/shared/worktree-environment.mjs",
+      "start_line": 242,
+      "end_line": 262,
+      "category": "bug",
+      "severity": "low",
+      "content": "비동기 spawn 실패('error' 이벤트, 예: cwd 없음) 경로에서 신호가 오면 child.pid 가 undefined 라 killGroup 은 아무것도 하지 않고, Node 는 spawn 실패 시 'exit' 를 내지 않으므로 child.once('exit', reraise) 는 끝내 불리지 않는다. 결과적으로 SIGNAL_REAP_MS(1초) 타이머가 끝날 때까지 프로세스가 살아 있고, 그 사이 runHookCommand 는 spawn-error 로 돌아가 이후 setup 흐름(기록 쓰기 등)이 진행될 수 있다. 정리할 hook 그룹이 없으므로 고아 문제는 없고 수정 전 코드와 같은 동작이라 회귀는 아니다. onSignal 에서 child.pid 가 없거나 'error' 를 이미 받은 경우 즉시 reraise 하면 1초 지연과 신호 후 진행이 없어진다. (Node 의 onexit 가 exitCode<0 이면 'error' 만 낸다는 점은 Node 소스 기준 추론)"
+    },
+    {
+      "path": "tools/shared/worktree-environment.mjs",
+      "start_line": 250,
+      "end_line": 256,
+      "category": "bug",
+      "severity": "low",
+      "content": "[추론] spawn 이 동기 예외를 던지는 동안 이미 도착한 신호는 libuv 가 기록만 해 두고, catch 에서 마지막 listener 를 제거하면 Node 가 signal handle 을 멈춰 그 신호가 전달되지 않고 사라진다(기본 동작도 복원 후에는 이미 지난 신호라 적용되지 않음). 그 결과 SIGTERM 을 받고도 setup 프로세스가 예외만 던지고 계속 살 수 있다. spawn 동기 예외는 인자 검증 오류 등 드물고 창이 매우 짧아 실영향은 작다. 처리기 정리 자체(listener 누수 방지)는 올바르다."
+    },
     {
       "path": "tools/shared/worktree-environment.mjs",
       "start_line": 242,
       "end_line": 249,
       "category": "bug",
       "severity": "low",
-      "content": "onSignal 은 child 'exit' 리스너와 1초 setTimeout 양쪽에 같은 reraise 를 걸고, 어느 쪽이 먼저 실행돼도 다른 쪽을 취소하지 않는다(clearTimeout/once 가드 없음). 호스트 프로세스가 같은 신호에 자기 리스너를 달아 두어 첫 process.kill 로 종료되지 않으면, sh 가 거둬진 직후 한 번, 1초 뒤 타이머로 또 한 번 신호가 재발생해 호스트 핸들러가 두 번 실행되고, 그 타이머가 이벤트 루프를 최대 1초 붙잡는다. 이슈 목표의 '한 번만 다시 끝낸다' 를 코드가 보장하지 않으므로 `let raised=false; const reraise=()=>{ if (raised) return; raised=true; clearTimeout(t); process.kill(process.pid, signal); }` 처럼 한 번만 실행되게 하고 타이머를 unref 하는 편이 맞다. 리스너가 없는 일반 경로에서는 첫 kill 로 프로세스가 끝나 실제 문제가 되지 않는다."
+      "content": "남은 경합 경로: onSignal 은 SIGKILL 뒤 'exit' 와 1초 타이머 중 먼저 오는 쪽으로 다시 끝낸다. libuv 는 한 루프 회차에서 timers 단계를 poll(SIGCHLD 처리) 단계보다 먼저 돌리므로, CPU 부하로 이벤트 루프가 1초 이상 밀리면 타이머가 먼저 실행되어 sh 를 거두기 전에 끝나고 sh 가 좀비로 남는다. 원래 T48 의 alive(hookPid)=false 단언(좀비도 남지 않는다는 계약)이 이 경우 다시 실패할 수 있다. 이번 수정이 닫은 창(spawn 반환 후 process.on 전)보다 훨씬 드물지만 같은 증상의 잔여 원인이다. 타이머 만료 시에도 child.exitCode/signalCode 를 확인하거나 상한을 늘리는 방안을 검토할 수 있다."
+    },
+    {
+      "path": "tools/shared/worktree-environment.test.mjs",
+      "start_line": 496,
+      "end_line": 521,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트는 실패 시 hook 그룹을 정리하지 않는다. 수정 전 코드로 돌리면 'sh -c sleep 30' 이 PPid 1 고아로 30초 남는 것을 리뷰 중 직접 확인했다(증거 로그 m02-deterministic-old-code.log 에도 3개 남음). 회귀가 생기면 테스트 러너 밖에 프로세스가 누적되므로 t.after 에서 hookPid 그룹(process.kill(-hookPid,'SIGKILL'))을 정리하는 편이 안전하다. 그 외에는 결정적이다: worktree-environment.mjs 가 spawn 을 named import 하고 동적 import 전에 syncBuiltinESMExports 로 바인딩을 갱신하므로 래퍼가 적용되며, 모듈 안 spawn 호출은 252행 하나뿐이고 자기 자신에게 보낸 SIGTERM 은 kill() 반환 전에 전달된다. 수정 전 코드(eb2aca2)에서 실패, 수정 후 통과를 리뷰 중 각각 재현했다."
     }
   ]
 }

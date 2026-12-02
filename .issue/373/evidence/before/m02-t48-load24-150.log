@@ -1,0 +1,10 @@
+# 2026-12-02T15:37:12+09:00 repo=/home/mineru/Documents/Github/samsara-issue-373-t48 sha=eb2aca2 dirty=0 burners=24 rounds=5 n=30
+  round1#13   AssertionError [ERR_ASSERTION]: hook 프로세스가 남지 않았다
+round=1 n=30 fail=1 load=20.76
+round=2 n=30 fail=0 load=27.55
+  round3#18   AssertionError [ERR_ASSERTION]: hook 프로세스가 남지 않았다
+round=3 n=30 fail=1 load=31.51
+  round4#28   AssertionError [ERR_ASSERTION]: hook 프로세스가 남지 않았다
+round=4 n=30 fail=1 load=34.59
+round=5 n=30 fail=0 load=36.24
+TOTAL n=150 fail=3 residue=0
