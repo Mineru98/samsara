@@ -156,19 +156,33 @@ export function settingsFileExists(file) {
   }
 }
 
-/** 루트부터 내려가며 검색(x) 권한이 없는 첫 폴더. 모두 들어갈 수 있으면 null. */
+/**
+ * 커널이 경로를 푸는 순서대로 루트부터 내려가며 검색(x) 권한이 없는 첫 폴더를 찾는다. 모두 들어갈 수 있으면 null.
+ * symlink 는 그 대상으로 이어 간다. 링크 경로에 chmod 하면 대상 쪽 막힌 폴더는 그대로라서다.
+ */
 function unsearchableFolder(file) {
-  const dirs = [];
-  for (let dir = path.dirname(path.resolve(file)); ; dir = path.dirname(dir)) {
-    dirs.unshift(dir);
-    if (path.dirname(dir) === dir) break;
-  }
-  for (const dir of dirs) {
+  const parts = (p) => path.relative(path.parse(p).root, p).split(path.sep).filter(Boolean);
+  const target = path.resolve(file);
+  let current = path.parse(target).root;
+  const queue = parts(target);
+  for (let hops = 0; queue.length > 0;) {
     try {
-      fs.accessSync(dir, fs.constants.X_OK);
+      fs.accessSync(current, fs.constants.X_OK);
     } catch (error) {
-      return error.code === 'EACCES' || error.code === 'EPERM' ? dir : null;
+      return error.code === 'EACCES' || error.code === 'EPERM' ? current : null;
     }
+    const next = path.join(current, queue.shift());
+    let link;
+    try {
+      link = fs.readlinkSync(next);
+    } catch {
+      current = next;
+      continue;
+    }
+    if (++hops > 40) return null;
+    const resolved = path.resolve(current, link);
+    current = path.parse(resolved).root;
+    queue.unshift(...parts(resolved));
   }
   return null;
 }

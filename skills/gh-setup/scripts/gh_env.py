@@ -185,11 +185,26 @@ def _settings_unreadable(path, error):
 
 
 def _unsearchable_folder(path):
-    """루트부터 내려가며 검색(x) 권한이 없는 첫 폴더. 모두 들어갈 수 있으면 None."""
-    folders = list(reversed(Path(os.path.abspath(path)).parents))
-    for folder in folders:
-        if not os.access(folder, os.X_OK):
-            return folder if os.path.lexists(folder) else None
+    """issue-settings.mjs unsearchableFolder 와 같다. 커널이 경로를 푸는 순서대로 내려가며 symlink 는 대상으로 이어 간다."""
+    target = Path(os.path.abspath(path))
+    current = Path(target.anchor)
+    queue = list(target.parts[1:])
+    hops = 0
+    while queue:
+        if not os.access(current, os.X_OK):
+            return current if os.path.lexists(current) else None
+        nxt = current / queue.pop(0)
+        try:
+            link = os.readlink(nxt)
+        except OSError:
+            current = nxt
+            continue
+        hops += 1
+        if hops > 40:
+            return None
+        resolved = Path(os.path.abspath(os.path.join(current, link)))
+        current = Path(resolved.anchor)
+        queue[:0] = list(resolved.parts[1:])
     return None
 
 

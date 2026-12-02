@@ -225,7 +225,8 @@ export function reconcileSettingsUpdate(file, expected) {
     else if (!error.code) return verdict('unknown-state', 'inspect', `설정 파일을 읽지 못했다(${error.message}): ${file}`);
     else {
       const unreadable = settingsReadError(file, error);
-      return { ...verdict('unknown-state', 'inspect', unreadable.message), suggestedAction: unreadable.suggestedAction ?? null };
+      const reason = unreadable.suggestedAction ? `${unreadable.code}: ${unreadable.file} — ${unreadable.detail}` : unreadable.message;
+      return { ...verdict('unknown-state', 'inspect', reason), suggestedAction: unreadable.suggestedAction ?? null };
     }
   }
   if (current === null || typeof current !== 'object' || Array.isArray(current)) {

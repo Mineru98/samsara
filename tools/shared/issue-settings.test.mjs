@@ -805,7 +805,7 @@ function assertFolderGuidance(s, dir) {
     console.log(JSON.stringify([v.classification, v.reasons, v.suggestedAction]));
   `);
   assert.equal(recovery.status, 0, recovery.stderr);
-  assert.deepEqual(JSON.parse(recovery.stdout), ['unknown-state', [expected], `폴더 권한을 되돌린 뒤(chmod u+rwx ${dir}) 다시 실행한다`]);
+  assert.deepEqual(JSON.parse(recovery.stdout), ['unknown-state', [expected.replace(/ — 폴더 권한을 되돌린 뒤.*$/, '')], `폴더 권한을 되돌린 뒤(chmod u+rwx ${dir}) 다시 실행한다`]);
 }
 
 test('#355 CLI 진입점은 Journal·lock 경로 오류를 스택 없이 코드와 조치 한 줄로 끝낸다', (t) => {

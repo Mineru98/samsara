@@ -658,6 +658,14 @@ test('#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정�
       (s) => `✗ SETTINGS_UNREADABLE: ${s.file} — 읽지 못했다: 읽기 권한이 없다. — 파일 권한을 되돌린 뒤(chmod u+rw ${s.file}) 다시 실행한다`],
     ['~/.issue 에 검색(x) 권한 없음', (s) => { fs.writeFileSync(s.file, '{}'); fs.chmodSync(path.join(s.home, '.issue'), 0o600); return 'settings.json'; },
       (s) => `✗ SETTINGS_UNREADABLE: ${path.join(s.home, '.issue')} — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: ${s.file} — 폴더 권한을 되돌린 뒤(chmod u+rwx ${path.join(s.home, '.issue')}) 다시 실행한다`],
+    ['~/.issue 가 가리키는 실제 폴더의 상위에 검색(x) 권한 없음', (s) => {
+      fs.rmSync(path.join(s.home, '.issue'), { recursive: true });
+      fs.mkdirSync(path.join(s.dir, 'real', 'p', 'd'), { recursive: true });
+      fs.writeFileSync(path.join(s.dir, 'real', 'p', 'd', 'settings.json'), '{}');
+      fs.symlinkSync(path.join(s.dir, 'real', 'p', 'd'), path.join(s.home, '.issue'));
+      fs.chmodSync(path.join(s.dir, 'real', 'p'), 0o600);
+      return 'settings.json';
+    }, (s) => `✗ SETTINGS_UNREADABLE: ${path.join(s.dir, 'real', 'p')} — 폴더에 들어갈 권한(x)이 없어 설정 파일을 읽지 못했다: ${s.file} — 폴더 권한을 되돌린 뒤(chmod u+rwx ${path.join(s.dir, 'real', 'p')}) 다시 실행한다`],
     ['~/.issue 가 일반 파일', (s) => { fs.rmSync(path.join(s.home, '.issue'), { recursive: true }); fs.writeFileSync(path.join(s.home, '.issue'), ''); },
       (s) => `✗ LOCK_UNSAFE_PATH: global-user-settings (${path.join(s.home, '.issue')}): 디렉터리가 아닌 파일이다 — 그 파일을 옮기거나 지운 뒤 다시 실행한다`],
     ['옛 위치에만 설정, ~/.issue 가 대상 없는 symlink', (s) => {
@@ -680,7 +688,7 @@ test('#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정�
         const s = sandbox(t);
         const kept = arrange(s);
         const r = spawnSync(cmd[0], [...cmd.slice(1), ...args], { env: s.env, encoding: 'utf8' });
-        for (const dir of ['.issue', '.issue-plugin']) {
+        for (const dir of ['../real/p', '.issue', '.issue-plugin']) {
           if (fs.statSync(path.join(s.home, dir), { throwIfNoEntry: false })?.isDirectory()) fs.chmodSync(path.join(s.home, dir), 0o700);
         }
         const label = `${name} / ${runtime} ${args.join(' ')}`;
