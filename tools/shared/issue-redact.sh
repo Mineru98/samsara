@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # !!! SHARED MODULE — edit tools/shared/issue-redact.sh only !!!
 # issue-redact.sh — 셸 스크립트가 받은 값을 되돌려 보일 때 토큰 모양 값을 가린다 (#356).
 # 가리는 범위는 issue-redact.mjs 의 redact() 와 같다. herdr-orch·issue-watch 셸이 source 한다.
