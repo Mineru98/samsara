@@ -7,21 +7,38 @@ case ${1:-} in
   -h|--help) echo "$usage"; exit 0 ;;
   -*) printf '✗ 알 수 없는 옵션: %s\n\n%s\n' "$1" "$usage" >&2; exit 2 ;;
 esac
-cd "$(git rev-parse --show-toplevel)" || exit 1
-if [ -n "${1:-}" ]; then out_dir=$1; mkdir -p "$out_dir"; else out_dir=$(mktemp -d); trap 'rm -rf "$out_dir"' EXIT; fi
+root=$(git rev-parse --show-toplevel) || exit 1
+if [ -n "${1:-}" ]; then
+  mkdir -p "$1" || exit 1
+  out_dir=$(CDPATH= cd -P "$1" && printf '%s/' "$PWD") || exit 1
+  out_dir=${out_dir%/}
+fi
+cd "$root" || exit 1
+if [ -z "${1:-}" ]; then
+  out_dir=$(mktemp -d) || exit 1
+  trap 'rm -rf "$out_dir"' 0
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+fi
+untracked=$(git ls-files --others --exclude-standard -- '*.test.mjs') || exit 1
+if [ -n "$untracked" ]; then
+  printf '✗ 추적하지 않은 테스트 파일:\n%s\n' "$untracked" >&2
+  exit 1
+fi
 echo "# commit $(git rev-parse HEAD) $(date -u +%FT%TZ) $(uname -s) $(uname -m) node $(node --version) git $(git --version | cut -d' ' -f3) wt=${SAMSARA_TEST_WT:-$(command -v wt || echo missing)} pwsh=${SAMSARA_TEST_PWSH:-$(command -v pwsh || echo missing)}"
-total=0; pass=0; fail=0; skip=0; failed=
+total=0; pass=0; fail=0; skip=0; todo=0; failed=
 for f in $(git ls-files '*.test.mjs' | sort); do
   tap="$out_dir/$(echo "$f" | tr / _).tap"
   node --test --test-reporter=tap "$f" >"$tap" 2>&1; ec=$?
   t=$(sed -n 's/^# tests //p' "$tap" | tail -1); p=$(sed -n 's/^# pass //p' "$tap" | tail -1)
   x=$(sed -n 's/^# fail //p' "$tap" | tail -1); s=$(sed -n 's/^# skipped //p' "$tap" | tail -1)
-  echo "$f tests=$t pass=$p fail=$x skipped=$s exit=$ec"
+  d=$(sed -n 's/^# todo //p' "$tap" | tail -1)
+  echo "$f tests=$t pass=$p fail=$x skipped=$s todo=$d exit=$ec"
   [ "$ec" != 0 ] && { failed="$failed $f"; grep -E "^ *not ok" "$tap" | head -5 | sed 's/^/    /'; }
   grep -E "# SKIP" "$tap" | sed 's/^ */    skip: /'
-  total=$((total+${t:-0})); pass=$((pass+${p:-0})); fail=$((fail+${x:-0})); skip=$((skip+${s:-0}))
+  total=$((total+${t:-0})); pass=$((pass+${p:-0})); fail=$((fail+${x:-0})); skip=$((skip+${s:-0})); todo=$((todo+${d:-0}))
 done
-echo "TOTAL tests=$total pass=$pass fail=$fail skipped=$skip"
+echo "TOTAL tests=$total pass=$pass fail=$fail skipped=$skip todo=$todo"
 [ -n "$failed" ] && echo "regression failed:$failed"
 
 check() {
