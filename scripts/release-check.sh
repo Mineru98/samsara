@@ -10,14 +10,15 @@ esac
 root=$(git rev-parse --show-toplevel) || exit 1
 if [ -n "${1:-}" ]; then
   mkdir -p "$1" || exit 1
-  out_dir=$(CDPATH= cd "$1" && pwd) || exit 1
-else
+  out_dir=$(CDPATH= cd -P "$1" && pwd -P) || exit 1
+fi
+cd "$root" || exit 1
+if [ -z "${1:-}" ]; then
   out_dir=$(mktemp -d) || exit 1
   trap 'rm -rf "$out_dir"' 0
   trap 'exit 130' INT
   trap 'exit 143' TERM
 fi
-cd "$root" || exit 1
 untracked=$(git ls-files --others --exclude-standard -- '*.test.mjs') || exit 1
 if [ -n "$untracked" ]; then
   printf '✗ 추적하지 않은 테스트 파일:\n%s\n' "$untracked" >&2

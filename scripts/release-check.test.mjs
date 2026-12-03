@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -34,6 +34,28 @@ test('relative TAP output is resolved from the invocation directory and TODO is 
   assert.ok(existsSync(join(subdir, 'tap-output/sample.test.mjs.tap')));
   assert.deepEqual(readdirSync(join(cdpath, 'tap-output')), []);
   assert.match(result.stdout, /TOTAL tests=1 pass=0 fail=0 skipped=0 todo=1/);
+});
+
+test('relative TAP output follows symlinks before resolving ..', { skip: process.platform === 'win32' && 'POSIX symlinks only' }, t => {
+  const dir = fixture(t);
+  const target = join(dir, 'nested', 'actual');
+  mkdirSync(target, { recursive: true });
+  symlinkSync(target, join(dir, 'link'), 'dir');
+  const result = run(dir, ['link/../tap-output']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(existsSync(join(dir, 'nested', 'tap-output', 'sample.test.mjs.tap')));
+});
+
+test('relative TMPDIR is resolved and cleaned up when invoked from a subdirectory', t => {
+  const dir = fixture(t);
+  const subdir = join(dir, 'subdir');
+  const tempDir = join(dir, 'tmp');
+  mkdirSync(subdir);
+  mkdirSync(tempDir);
+  const result = run(dir, [], subdir, { TMPDIR: 'tmp' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readdirSync(subdir), []);
+  assert.deepEqual(readdirSync(tempDir), []);
 });
 
 test('fails outside a git repository', t => {
