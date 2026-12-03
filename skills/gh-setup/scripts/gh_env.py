@@ -626,6 +626,27 @@ def js_string(value):
         return ""
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        try:
+            number = float(value)
+        except OverflowError:
+            return "-Infinity" if value < 0 else "Infinity"
+        if number == 0:
+            return "0"
+        text = repr(number)
+        if text in ("inf", "-inf"):
+            return text.replace("inf", "Infinity")
+        sign = "-" if text.startswith("-") else ""
+        mantissa, _, exponent = text.lstrip("-").partition("e")
+        digits = mantissa.replace(".", "").rstrip("0")
+        point = mantissa.find(".") if "." in mantissa else len(mantissa)
+        point += int(exponent or 0)
+        if 0 < point <= 21:
+            return sign + digits[:point].ljust(point, "0") + ("." + digits[point:] if point < len(digits) else "")
+        if -6 < point <= 0:
+            return sign + "0." + "0" * -point + digits
+        exp = point - 1
+        return sign + digits[0] + ("." + digits[1:] if len(digits) > 1 else "") + "e" + ("+" if exp >= 0 else "") + str(exp)
     if isinstance(value, dict):
         return "[object Object]"
     if isinstance(value, list):
