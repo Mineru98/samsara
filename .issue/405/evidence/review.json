@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 405,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "47f8ca940cc3c3c44bb0810d4ca1a307bc4b96f0",
+  "reviewedSha": "ba3a9246ad2f3ff6babab2411a8757c28375de7b",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/gh-setup/scripts/gh_env.py",
+      "start_line": 633,
+      "end_line": 633,
+      "category": "correctness",
+      "severity": "medium",
+      "content": "JSON 숫자가 정수 형태의 실수일 때 Python과 Node 출력이 다릅니다. 예를 들어 downloaders에 [1.0]을 설정하고 plan --os macos를 실행하면 Node는 대상 줄과 DOWNLOADER에 1을 출력하지만 Python은 1.0을 출력합니다. Python의 str(value)는 JavaScript의 숫자 문자열 변환과 같지 않으므로 숫자 원소의 CLI 동등성이 유지되지 않습니다."
+    }
+  ]
+}

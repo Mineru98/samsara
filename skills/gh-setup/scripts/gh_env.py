@@ -621,6 +621,18 @@ def _children_alive(token):
     return False
 
 
+def js_string(value):
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, dict):
+        return "[object Object]"
+    if isinstance(value, list):
+        return ",".join(js_string(item) for item in value)
+    return str(value)
+
+
 def merge_preference(existing, detected):
     """기존 순서를 보존하고, 감지값 중 없는 것만 뒤에 덧붙인다."""
     base = list(existing) if isinstance(existing, list) and existing else list(detected)
@@ -763,9 +775,9 @@ def cmd_detect(opts):
         " (%s)" % distro["id"] if distro else "",
         settings["platform"]["arch"],
     ))
-    print("  터미널     : %s" % (", ".join(settings["terminals"]) or "(감지 실패)"))
-    print("  다운로더   : %s" % (", ".join(settings["downloaders"]) or "(없음)"))
-    print("  패키지관리 : %s" % (", ".join(settings["packageManagers"]) or "(없음)"))
+    print("  터미널     : %s" % (", ".join(map(js_string, settings["terminals"])) or "(감지 실패)"))
+    print("  다운로더   : %s" % (", ".join(map(js_string, settings["downloaders"])) or "(없음)"))
+    print("  패키지관리 : %s" % (", ".join(map(js_string, settings["packageManagers"])) or "(없음)"))
     print("")
     emit(settings)
 
@@ -946,7 +958,7 @@ def plan_context(settings, opts):
     return {
         "family": family,
         "arch": platform_settings.get("arch") or detect_arch(),
-        "downloader": opts.get("downloader") or downloaders[0],
+        "downloader": opts.get("downloader") or (downloaders[0] if downloaders[0] is not None else "curl"),
         "managers": setting_of(settings, "packageManagers", list),
     }
 
@@ -956,7 +968,7 @@ def cmd_plan(opts):
     ctx = plan_context(settings, opts)
     steps = build_plan(ctx["family"], ctx["arch"], ctx["downloader"], ctx["managers"])
 
-    print("  대상: %s / %s / 다운로더 %s" % (ctx["family"], ctx["arch"], ctx["downloader"]))
+    print("  대상: %s / %s / 다운로더 %s" % (ctx["family"], ctx["arch"], js_string(ctx["downloader"])))
     print("")
     for i, s in enumerate(steps, 1):
         kind = "auto" if s["auto"] else ("user" if s["sudo"] else "guide")
@@ -1126,7 +1138,7 @@ def emit(settings, extra=None):
     }
     out.update(extra or {})
     for key, value in out.items():
-        print("%s=%s" % (key, value))
+        print("%s=%s" % (key, js_string(value)))
 
 
 # ---------------------------------------------------------------------- main
