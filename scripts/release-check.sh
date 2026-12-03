@@ -17,9 +17,17 @@ cd "$root" || exit 1
 if [ -z "${1:-}" ]; then
   out_dir=$(mktemp -d) || exit 1
   trap 'rm -rf "$out_dir"' 0
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
 fi
+child=
+stop() {
+  if [ -n "$child" ]; then
+    kill -TERM "$child" 2>/dev/null
+    wait "$child" 2>/dev/null
+  fi
+  exit "$1"
+}
+trap 'stop 130' INT
+trap 'stop 143' TERM
 untracked=$(git ls-files --others --exclude-standard -- '*.test.mjs') || exit 1
 if [ -n "$untracked" ]; then
   printf '✗ 추적하지 않은 테스트 파일:\n%s\n' "$untracked" >&2
@@ -29,7 +37,10 @@ echo "# commit $(git rev-parse HEAD) $(date -u +%FT%TZ) $(uname -s) $(uname -m) 
 total=0; pass=0; fail=0; skip=0; todo=0; failed=
 for f in $(git ls-files '*.test.mjs' | sort); do
   tap="$out_dir/$(echo "$f" | tr / _).tap"
-  node --test --test-reporter=tap "$f" >"$tap" 2>&1; ec=$?
+  node scripts/release-check-run-test.mjs "$f" >"$tap" 2>&1 &
+  child=$!
+  wait "$child"; ec=$?
+  child=
   t=$(sed -n 's/^# tests //p' "$tap" | tail -1); p=$(sed -n 's/^# pass //p' "$tap" | tail -1)
   x=$(sed -n 's/^# fail //p' "$tap" | tail -1); s=$(sed -n 's/^# skipped //p' "$tap" | tail -1)
   d=$(sed -n 's/^# todo //p' "$tap" | tail -1)

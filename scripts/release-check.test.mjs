@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -12,6 +12,7 @@ function fixture(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'scripts'));
   copyFileSync(runner, join(dir, 'scripts/release-check.sh'));
+  copyFileSync(resolve('scripts/release-check-run-test.mjs'), join(dir, 'scripts/release-check-run-test.mjs'));
   writeFileSync(join(dir, 'sample.test.mjs'), "import { test } from 'node:test'; test.todo('later');\n");
   writeFileSync(join(dir, 'scripts/check-shared.sh'), 'exit 0\n');
   for (const name of ['build-phase-capability-bundle', 'platform-table', 'verify-distribution']) writeFileSync(join(dir, `scripts/${name}.mjs`), '');
@@ -88,6 +89,31 @@ test('interrupt removes the temporary TAP directory', async t => {
   assert.equal(result.code, 130);
   assert.deepEqual(readdirSync(tmp), []);
 });
+
+for (const [signal, expected] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  test(`direct ${signal} stops the running test and removes temporary TAP output`, { timeout: 10000, skip: process.platform === 'win32' }, async t => {
+    const dir = fixture(t);
+    const tmp = join(dir, 'tmp'); mkdirSync(tmp);
+    const ready = join(dir, 'ready');
+    writeFileSync(join(dir, 'sample.test.mjs'), `import { writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(ready)}, String(process.pid));
+setInterval(() => {}, 1000);
+`);
+    const env = { ...process.env, TMPDIR: tmp }; delete env.NODE_TEST_CONTEXT;
+    const child = spawn('sh', [join(dir, 'scripts/release-check.sh')], { cwd: dir, detached: true, env, stdio: 'ignore' });
+    t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} });
+    const ended = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
+    for (let i = 0; i < 200 && !existsSync(ready); i++) await new Promise(resolve => setTimeout(resolve, 20));
+    assert.ok(existsSync(ready), 'test process did not start');
+    const testPid = Number(readFileSync(ready, 'utf8'));
+    process.kill(child.pid, signal);
+    const result = await Promise.race([ended, new Promise(resolve => setTimeout(() => resolve(null), 1500))]);
+    assert.ok(result, 'script did not exit promptly');
+    assert.equal(result.code, expected);
+    assert.deepEqual(readdirSync(tmp), []);
+    assert.throws(() => process.kill(testPid, 0), { code: 'ESRCH' });
+  });
+}
 
 test('reports untracked test files instead of silently omitting them', t => {
   const dir = fixture(t);
