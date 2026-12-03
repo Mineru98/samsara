@@ -1,0 +1,41 @@
+✖ #398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아니면 node·python 이 기본값으로 읽어 plan·detect·status 결과가 같다 (18447.255776ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18503.343368
+
+✖ failing tests:
+
+test at skills/gh-setup/scripts/gh-env.test.mjs:624:1
+✖ #398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아니면 node·python 이 기본값으로 읽어 plan·detect·status 결과가 같다 (18447.255776ms)
+  AssertionError [ERR_ASSERTION]: {"schemaVersion":1,"downloaders":[5]} detect python: Traceback (most recent call last):
+    File "/home/mineru/Documents/Github/samsara-issue-405/skills/gh-setup/scripts/gh_env.py", line 1210, in <module>
+      main()
+      ~~~~^^
+    File "/home/mineru/Documents/Github/samsara-issue-405/skills/gh-setup/scripts/gh_env.py", line 1190, in main
+      cmd_detect(opts)
+      ~~~~~~~~~~^^^^^^
+    File "/home/mineru/Documents/Github/samsara-issue-405/skills/gh-setup/scripts/gh_env.py", line 767, in cmd_detect
+      print("  다운로더   : %s" % (", ".join(settings["downloaders"]) or "(없음)"))
+                                   ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  TypeError: sequence item 0: expected str instance, int found
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-405/skills/gh-setup/scripts/gh-env.test.mjs:641:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

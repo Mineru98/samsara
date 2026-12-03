@@ -1,0 +1,15 @@
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+Traceback (most recent call last):
+  File "/home/mineru/Documents/Github/samsara-issue-405/skills/gh-setup/scripts/gh_env.py", line 1210, in <module>
+    main()
+    ~~~~^^
+  File "/home/mineru/Documents/Github/samsara-issue-405/skills/gh-setup/scripts/gh_env.py", line 1190, in main
+    cmd_detect(opts)
+    ~~~~~~~~~~^^^^^^
+  File "/home/mineru/Documents/Github/samsara-issue-405/skills/gh-setup/scripts/gh_env.py", line 767, in cmd_detect
+    print("  다운로더   : %s" % (", ".join(settings["downloaders"]) or "(없음)"))
+                                 ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: sequence item 0: expected str instance, int found
+
+exit=1
