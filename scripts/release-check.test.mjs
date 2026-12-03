@@ -18,8 +18,8 @@ function fixture(t) {
   assert.equal(spawnSync('git', ['add', '.'], { cwd: dir }).status, 0);
   return dir;
 }
-function run(dir, args = [], cwd = dir) {
-  const env = { ...process.env };
+function run(dir, args = [], cwd = dir, overrides = {}) {
+  const env = { ...process.env, ...overrides };
   delete env.NODE_TEST_CONTEXT;
   return spawnSync('sh', [join(dir, 'scripts/release-check.sh'), ...args], { cwd, encoding: 'utf8', env });
 }
@@ -27,9 +27,12 @@ function run(dir, args = [], cwd = dir) {
 test('relative TAP output is resolved from the invocation directory and TODO is counted', t => {
   const dir = fixture(t);
   const subdir = join(dir, 'subdir'); mkdirSync(subdir);
-  const result = run(dir, ['tap-output'], subdir);
+  const cdpath = join(dir, 'cdpath');
+  mkdirSync(join(cdpath, 'tap-output'), { recursive: true });
+  const result = run(dir, ['tap-output'], subdir, { CDPATH: cdpath });
   assert.equal(result.status, 0, result.stderr);
   assert.ok(existsSync(join(subdir, 'tap-output/sample.test.mjs.tap')));
+  assert.deepEqual(readdirSync(join(cdpath, 'tap-output')), []);
   assert.match(result.stdout, /TOTAL tests=1 pass=0 fail=0 skipped=0 todo=1/);
 });
 

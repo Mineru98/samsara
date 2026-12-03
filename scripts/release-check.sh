@@ -10,7 +10,7 @@ esac
 root=$(git rev-parse --show-toplevel) || exit 1
 if [ -n "${1:-}" ]; then
   mkdir -p "$1" || exit 1
-  out_dir=$(cd "$1" && pwd) || exit 1
+  out_dir=$(CDPATH= cd "$1" && pwd) || exit 1
 else
   out_dir=$(mktemp -d) || exit 1
   trap 'rm -rf "$out_dir"' 0
