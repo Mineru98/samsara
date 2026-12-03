@@ -1,0 +1,1 @@
+✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `8ead9e8`(main `47f8ca9` 에 이 브랜치를 얹은 커밋), 코드 트리 `89e4ae209f68`. 전체 `*.test.mjs` 65개 파일 1220건 중 1208 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
