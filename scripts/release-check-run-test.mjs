@@ -7,7 +7,7 @@ const child = spawn(process.execPath, ['--test', '--test-reporter=tap', process.
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
-    try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM'); } catch (error) {
+    try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGKILL'); } catch (error) {
       if (error.code !== 'ESRCH') throw error;
     }
   });

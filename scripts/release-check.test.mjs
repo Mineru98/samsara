@@ -96,12 +96,16 @@ for (const [signal, expected] of [['SIGINT', 130], ['SIGTERM', 143]]) {
     const tmp = join(dir, 'tmp'); mkdirSync(tmp);
     const ready = join(dir, 'ready');
     writeFileSync(join(dir, 'sample.test.mjs'), `import { writeFileSync } from 'node:fs';
+process.on('SIGTERM', () => {});
 writeFileSync(${JSON.stringify(ready)}, String(process.pid));
 setInterval(() => {}, 1000);
 `);
     const env = { ...process.env, TMPDIR: tmp }; delete env.NODE_TEST_CONTEXT;
     const child = spawn('sh', [join(dir, 'scripts/release-check.sh')], { cwd: dir, detached: true, env, stdio: 'ignore' });
-    t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} });
+    t.after(() => {
+      if (existsSync(ready)) { try { process.kill(Number(readFileSync(ready, 'utf8')), 'SIGKILL'); } catch {} }
+      try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+    });
     const ended = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
     for (let i = 0; i < 200 && !existsSync(ready); i++) await new Promise(resolve => setTimeout(resolve, 20));
     assert.ok(existsSync(ready), 'test process did not start');
