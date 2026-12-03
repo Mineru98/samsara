@@ -631,7 +631,7 @@ test('#398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아�
   };
   const target = (r) => r.stdout.match(/대상: .*/)?.[0];
   for (const key of ['gh', 'downloaders', 'terminals', 'packageManagers']) {
-    for (const value of ['x', 5, true, ['x'], [], null, {}]) {
+    for (const value of ['x', 5, true, ['x'], [], null, {}, [5], [null], [true], [{}]]) {
       const settings = JSON.stringify({ schemaVersion: 1, [key]: value });
       for (const args of [['plan'], ['plan', '--os', 'macos'], ['detect'], ['status']]) {
         const label = `${settings} ${args.join(' ')}`;
@@ -641,6 +641,10 @@ test('#398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아�
         assert.equal(py.status, 0, `${label} python: ${py.stderr}`);
         assert.doesNotMatch(py.stderr, /Traceback/, label);
         assert.equal(target(py), target(node), label);
+        for (const name of ['TERMINAL', 'DOWNLOADER']) {
+          const line = (r) => r.stdout.match(new RegExp(`^${name}=.*$`, 'm'))?.[0];
+          assert.equal(line(py), line(node), `${label} ${name}`);
+        }
         if (args[0] === 'plan' && key === 'downloaders' && !Array.isArray(value)) assert.match(target(node), /다운로더 curl$/, label);
       }
     }
