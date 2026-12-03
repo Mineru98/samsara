@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 410,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "문서 변경만 있어 ocr 리뷰 대상 파일 0개",
+  "base": "main",
+  "mergeBase": "1c7d00fa1a3222061b3649df410d9bb8043727fa",
+  "reviewedSha": "3a1b6c8be6d2ec558030a710659f416402e74cc1",
+  "findings": []
+}

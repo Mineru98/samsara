@@ -1,0 +1,1 @@
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `1c7d00f`, 코드 트리 `f44b0985dd72`. 전체 `*.test.mjs` 65개 파일 1224건 중 1214 통과, 실패 0, skip 10. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건 |
