@@ -1,0 +1,16 @@
+  OS        : linux (ubuntu) / arm64
+  터미널     : bash, herdr
+  다운로더   : 5, curl, wget
+  패키지관리 : apt-get
+
+RUNTIME=python
+OS=linux
+FAMILY=debian
+TERMINAL=bash
+DOWNLOADER=5
+GH_INSTALLED=0
+GH_AUTHENTICATED=0
+GH_ATTACH_INSTALLED=0
+SETTINGS_PATH=/tmp/tmp258_iyaz/.issue/settings.json
+
+exit=0
