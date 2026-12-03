@@ -651,6 +651,27 @@ test('#398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아�
   }
 });
 
+test('#413 숫자 목록 원소는 plan·detect·status에서 Node와 Python 출력이 같다', { skip: !PYTHON && 'python 없음' }, (t) => {
+  const s = sandbox(t);
+  const nodeCli = [process.execPath, path.join(DIR, 'gh-env.mjs')];
+  const pyCli = [PYTHON, '-I', path.join(DIR, 'gh_env.py')];
+  const values = ['1.0', '-0.0', '1e-7', '1e-6', '1e20', '1e21', '1.25e-8', '9007199254740993'];
+  for (const value of values) {
+    for (const args of [['plan', '--os', 'macos'], ['detect'], ['status']]) {
+      const run = (argv) => {
+        fs.writeFileSync(s.file, `{"schemaVersion":1,"downloaders":[${value}]}`);
+        return spawnSync(argv[0], [...argv.slice(1), ...args], { env: s.env, encoding: 'utf8' });
+      };
+      const node = run(nodeCli);
+      const py = run(pyCli);
+      const lines = (result) => result.stdout.split('\n').filter((line) => /대상:|다운로더   :|^DOWNLOADER=/.test(line));
+      assert.equal(node.status, 0, node.stderr);
+      assert.equal(py.status, 0, py.stderr);
+      assert.deepEqual(lines(py), lines(node), `${value} ${args.join(' ')}`);
+    }
+  }
+});
+
 test('#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
   const s = sandbox(t);
   const locks = path.join(s.home, '.issue', 'locks');
