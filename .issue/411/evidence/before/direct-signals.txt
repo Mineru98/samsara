@@ -1,0 +1,40 @@
+✖ direct SIGINT stops the running test and removes temporary TAP output (1598.200347ms)
+✖ direct SIGTERM stops the running test and removes temporary TAP output (1594.682581ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3236.535149
+
+✖ failing tests:
+
+test at scripts/release-check.test.mjs:93:3
+✖ direct SIGINT stops the running test and removes temporary TAP output (1598.200347ms)
+  AssertionError [ERR_ASSERTION]: script did not exit promptly
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-411/scripts/release-check.test.mjs:110:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts/release-check.test.mjs:93:3
+✖ direct SIGTERM stops the running test and removes temporary TAP output (1594.682581ms)
+  AssertionError [ERR_ASSERTION]: script did not exit promptly
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-411/scripts/release-check.test.mjs:110:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
