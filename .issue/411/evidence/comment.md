@@ -16,7 +16,7 @@
 
 - Linux aarch64에서 dash, Bash, BusyBox sh로 관련 테스트 각각 8개 통과.
 - 독립 코드 리뷰: critical, high, medium, low 모두 0건.
-- 전체 릴리즈 검사: 진행 중.
+- `sh scripts/release-check.sh`: 회귀 테스트 1,226개 중 실패 0개, 건너뜀 12개. 공유 모듈, capability bundle, 배포 검사는 통과했으나 플랫폼 표에 기록된 코드 트리 값이 현재 코드와 달라 플랫폼 표 검사는 실패했습니다. 전체 종료 코드는 1입니다.
 
 ## 남은 이슈
 
