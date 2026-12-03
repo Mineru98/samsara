@@ -2,12 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
 const runner = resolve('scripts/release-check.sh');
+const tempRoot = resolve(tmpdir());
 function fixture(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'release-check-test-'));
+  const dir = mkdtempSync(join(tempRoot, 'release-check-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'scripts'));
   copyFileSync(runner, join(dir, 'scripts/release-check.sh'));
@@ -19,7 +20,7 @@ function fixture(t) {
   return dir;
 }
 function run(dir, args = [], cwd = dir, overrides = {}) {
-  const env = { ...process.env, ...overrides };
+  const env = { ...process.env, TMPDIR: tempRoot, ...overrides };
   delete env.NODE_TEST_CONTEXT;
   return spawnSync('sh', [join(dir, 'scripts/release-check.sh'), ...args], { cwd, encoding: 'utf8', env });
 }
@@ -36,14 +37,15 @@ test('relative TAP output is resolved from the invocation directory and TODO is 
   assert.match(result.stdout, /TOTAL tests=1 pass=0 fail=0 skipped=0 todo=1/);
 });
 
-test('relative TAP output follows symlinks before resolving ..', { skip: process.platform === 'win32' && 'POSIX symlinks only' }, t => {
+test('relative TAP output follows symlinks and preserves directory names', { skip: process.platform === 'win32' && 'POSIX symlinks only' }, t => {
   const dir = fixture(t);
   const target = join(dir, 'nested', 'actual');
   mkdirSync(target, { recursive: true });
   symlinkSync(target, join(dir, 'link'), 'dir');
-  const result = run(dir, ['link/../tap-output']);
+  const output = 'tap-output\n';
+  const result = run(dir, [`link/../${output}`]);
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(existsSync(join(dir, 'nested', 'tap-output', 'sample.test.mjs.tap')));
+  assert.ok(existsSync(join(dir, 'nested', output, 'sample.test.mjs.tap')));
 });
 
 test('relative TMPDIR is resolved and cleaned up when invoked from a subdirectory', t => {
@@ -60,9 +62,9 @@ test('relative TMPDIR is resolved and cleaned up when invoked from a subdirector
 
 test('fails outside a git repository', t => {
   const dir = fixture(t);
-  const outside = mkdtempSync(join(tmpdir(), 'release-outside-'));
+  const outside = mkdtempSync(join(tempRoot, 'release-outside-'));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
-  const result = run(dir, [], outside);
+  const result = run(dir, [], outside, { GIT_CEILING_DIRECTORIES: dirname(outside) });
   assert.notEqual(result.status, 0);
   assert.doesNotMatch(result.stdout, /RELEASE_CHECK=pass/);
   assert.doesNotMatch(result.stdout, /TOTAL tests=/);
