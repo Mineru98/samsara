@@ -87,6 +87,16 @@ test('usage 에 overview·phase 가 있고 overview 의 숫자 아닌 인자는 
   assert.match(r.stderr, /이슈 번호가 아니다: abc/);
 });
 
+test('issue-start phase --request 와 --help 를 함께 주면 요청을 처리하지 않고 사용법을 낸다', (t) => {
+  const { run, calls } = sandbox(t);
+  const missing = path.join(os.tmpdir(), `cli-usage-missing-${process.pid}`, 'request.json');
+  const r = run('node', ['skills/issue-start/scripts/issue-start.mjs', 'phase', '--request', missing, '--help']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^사용법: node issue-start\.mjs phase /);
+  assert.equal(r.stderr, '');
+  assert.equal(calls(), '');
+});
+
 test('상태 인자가 없거나 틀리면 undefined 대신 가능한 값을 알린다', (t) => {
   const { run } = sandbox(t);
   for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {

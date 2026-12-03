@@ -26,6 +26,14 @@ const launch = (cwd, args) => spawnSync('node', [START, 'agent-launch', ...args]
 const observe = (cwd, command) => JSON.parse(spawnSync('node', [START, command, '--json'], { cwd, env: env(), encoding: 'utf8' }).stdout);
 const launches = (cwd) => observe(cwd, 'operations').operations.filter((op) => op.operationType === 'agent-launch');
 
+test('-- 뒤의 --help 는 자식 명령에 전달한다', (t) => {
+  const dir = repo(t);
+  const r = launch(dir, ['issue-903', '--', 'node', '-e', 'console.log(JSON.stringify(process.argv.slice(1)))', '--', '--help']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), '["--help"]');
+  assert.equal(r.stderr, '');
+});
+
 test('감싼 명령은 그 이름의 agent lock 을 쥔 채 돌고, 그동안 작업은 진행 중으로 보인다. exit 는 그대로 돌려준다', (t) => {
   const dir = repo(t);
   const r = launch(dir, ['issue-901', '--', 'bash', '-c', 'node "$0" locks --json > locks.json; node "$0" operations --json > ops.json; exit 7', START]);
