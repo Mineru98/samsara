@@ -48,7 +48,7 @@ export function bodyErrors(text, root, labels) {
       if (!sections.has(name)) errors.push('누락된 섹션: ## ' + name);
       else if (!sections.get(name).join('').trim()) errors.push('빈 섹션: ## ' + name);
     }
-    if (sections.has('완료 기준') && !sections.get('완료 기준').some(line => /^\s*[-*+]\s+\[[ xX]\]\s+\S/.test(line))) {
+    if (sections.has('완료 기준') && !sections.get('완료 기준').some(line => /^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+\S/.test(line))) {
       errors.push('## 완료 기준에 내용이 있는 체크박스가 필요하다.');
     }
   } else if (!prose.trim()) {

@@ -213,6 +213,7 @@ test('create validates the draft before dry-run and respects templates and expli
     assert.ok(result.err.includes(message));
   }
   assert.equal(run(draft + '\n`<name>`\n~~~js\n<placeholder>\n~~~').code, 0);
+  assert.equal(run(draft.replace('- [ ]', '1. [ ]')).code, 0);
   assert.equal(run('x', '--skip-body-validation', '   ').code, 2);
   assert.match(run('x', '--skip-body-validation', '가져온 이슈').out, /가져온 이슈/);
   mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
@@ -234,6 +235,9 @@ test('PreToolUse denies direct issue creation only in managed issue-first reposi
   const decision = JSON.parse(run('gh issue create --title test')).hookSpecificOutput;
   assert.equal(decision.permissionDecision, 'deny');
   assert.match(decision.permissionDecisionReason, /issue-create\.mjs create/);
+  mkdirSync(path.join(repo, 'sub dir'));
+  assert.equal(JSON.parse(run('cd "sub dir" && gh issue create')).hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(run('cd .. && gh issue create'), '');
   const grok = { cwd: repo, toolName: 'run_terminal_command', toolInput: { command: 'gh issue create' } };
   assert.equal(JSON.parse(run('', JSON.stringify(grok))).hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(run('gh issue view 42'), '');
