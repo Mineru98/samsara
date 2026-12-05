@@ -28,3 +28,5 @@ macOS(arm64)와 Windows(x86_64)에서 `sh scripts/release-check.sh` 를 실제�
 - Windows 는 테스트 하네스가 `#!/bin/sh` 가짜 CLI 를 `sh` 로 띄우는 구조라 검증 전에 멈춥니다.
 
 증거는 `main` 의 [`.issue/417/evidence/`](https://github.com/Mineru98/samsara/tree/main/.issue/417/evidence) 에 있습니다(`macos-release-check.log`, `windows-release-check.log`, `macos-verify-distribution.log`, `linux-platform-table.md`).
+
+- 남은 macOS 17개 파일·Windows 실행 불가 항목은 #428 로 분리했습니다.

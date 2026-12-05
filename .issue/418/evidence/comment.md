@@ -33,3 +33,5 @@ macOS 26.5 arm64(Mac mini, node v26.12.1, git 2.50.1)에서 `node --test scripts
 
 - Linux aarch64 에서 변경된 코드(커밋 `18f0703`, 코드 트리 `2ad7ecd89b80`)로 다시 측정해 Linux 행을 `확인` 으로 갱신했습니다: 66개 파일 1,247건 중 1,235 통과, 실패 0, skip 12. `node scripts/platform-table.mjs --check` 가 통과합니다.
 - macOS·Windows 는 행이 `확인` 이어야 통과하는 표 검사 조건을 채우지 못해 표에 넣지 않고, `docs/platforms.md` 의 별도 표에 실행 결과와 원인을 남겼습니다.
+
+- macOS 잔여 실패와 Windows 실행 불가는 #428 로 분리했습니다.
