@@ -49,7 +49,11 @@ test('relative TAP output follows symlinks and preserves directory names', { ski
   assert.ok(existsSync(join(dir, 'nested', output, 'sample.test.mjs.tap')));
 });
 
-test('relative TMPDIR is resolved and cleaned up when invoked from a subdirectory', t => {
+test('relative TMPDIR is resolved and cleaned up when invoked from a subdirectory', {
+  // Git for Windows 의 MSYS 셸은 상대 TMPDIR 을 프로세스가 뜰 때의 디렉터리 기준 절대 경로로 바꾼다.
+  // 그래서 스크립트가 저장소 루트로 옮긴 뒤 mktemp 를 불러도 하위 디렉터리 경로로 해석된다.
+  skip: process.platform === 'win32' && 'MSYS 셸이 상대 TMPDIR 을 미리 절대 경로로 바꾼다',
+}, t => {
   const dir = fixture(t);
   const subdir = join(dir, 'subdir');
   const tempDir = join(dir, 'tmp');
@@ -71,13 +75,17 @@ test('fails outside a git repository', t => {
   assert.doesNotMatch(result.stdout, /TOTAL tests=/);
 });
 
-test('interrupt removes the temporary TAP directory', async t => {
+test('interrupt removes the temporary TAP directory', {
+  // 프로세스 그룹에 신호를 보내는 경로라 Windows 에는 대응하는 수단이 없다.
+  // 스크립트 PID 에 직접 보내는 경로는 아래 SIGINT·SIGTERM 테스트가 맡는다(win32 에서는 둘 다 skip).
+  skip: process.platform === 'win32' && 'win32 에는 프로세스 그룹 신호가 없다',
+}, async t => {
   const dir = fixture(t);
   const tmp = join(dir, 'tmp'); mkdirSync(tmp);
   const bin = join(dir, 'bin'); mkdirSync(bin);
   writeFileSync(join(bin, 'node'), '#!/bin/sh\nif [ "$1" = --version ]; then echo test; else exec sleep 30; fi\n', { mode: 0o755 });
   const child = spawn('sh', [join(dir, 'scripts/release-check.sh')], {
-    cwd: dir, detached: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp },
+    cwd: dir, detached: true, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TMPDIR: tmp },
   });
   await new Promise((resolve, reject) => {
     child.stdout.once('data', resolve);
