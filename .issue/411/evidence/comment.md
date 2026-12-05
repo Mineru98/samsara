@@ -22,4 +22,4 @@
 
 - 실제 macOS·Windows, PowerShell, Worktrunk 환경 검증은 #418에 기록했습니다.
 
-증거는 main 변경 없이 `evidence/issue-411` 브랜치에 보관합니다. 화면 변경이 없어 이미지 캡처는 생략했습니다.
+증거는 `main` 의 [`.issue/411/evidence/`](https://github.com/Mineru98/samsara/tree/main/.issue/411/evidence) 에 있습니다. 화면 변경이 없어 이미지 캡처는 생략했습니다.
