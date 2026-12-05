@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -147,7 +147,9 @@ test('guard --message 는 attribution 줄이 든 커밋 메시지를 막는다',
 });
 
 test('issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다', (t) => {
-  const workspace = mkdtempSync(path.join(os.tmpdir(), 'attribution-phase-'));
+  // macOS 의 /var/folders 는 /private/var 로 가는 심볼릭 링크다. 그대로 쓰면 단계 검사가 정상 동작인데도
+  // PATH_SYMLINK 로 막히므로 실제 경로로 풀어 쓴다.
+  const workspace = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'attribution-phase-')));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   const baseCheckout = path.join(workspace, 'base');
   const issueWorktree = path.join(workspace, 'issue-59');
