@@ -1,0 +1,37 @@
+{
+  "claude": {
+    "args": [
+      "--model",
+      "haiku",
+      "--effort",
+      "high"
+    ],
+    "result": "OK",
+    "is_error": false,
+    "models": [
+      "claude-haiku-5-5"
+    ]
+  },
+  "codex": {
+    "neji-verifier": {
+      "installed": false,
+      "model": "gpt-6.1-terra",
+      "reasoning_effort": "high"
+    },
+    "shikamaru-merge-analyst": {
+      "installed": false,
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "medium"
+    },
+    "itachi-merge-critic": {
+      "installed": false,
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high"
+    },
+    "yamato-merge-resolver": {
+      "installed": false,
+      "model": "gpt-6.2-sol",
+      "reasoning_effort": "high"
+    }
+  }
+}
