@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 import { dependencyCheck, detectCurrentVersion, ensureVersionLabel, natureLabels, parseSemver, versionLabelFor } from './issue-create.mjs';
 
+const draft = ['## 배경', '기존 문제', '## 요구사항', '수정한다', '## 현재 동작 / 기대 동작', '오류 / 성공',
+  '## 재현 조건', 'CLI 실행', '## 완료 기준', '- [ ] 테스트 통과', '## 선행 이슈', '없음', '## 후행 이슈', '없음'].join('\n');
 const SCRIPT = fileURLToPath(new URL('./issue-create.mjs', import.meta.url));
 
 function sh(cwd, cmd, args) {
@@ -106,7 +108,7 @@ test('version-label 은 패치를 기본으로, 마이너를 후보로 출력한
 });
 
 test('create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다', (t) => {
-  const repo = fixture(t, { files: { 'body.md': 'b\n' }, tags: ['v0.3.8'] });
+  const repo = fixture(t, { files: { 'body.md': draft }, tags: ['v0.3.8'] });
   const base = [SCRIPT, 'create', '--dry-run', '--title', 't', '--body-file', 'body.md', '--skip-duplicate-review'];
 
   const patch = sh(repo, 'node', [...base, '--label', 'bug']);
@@ -147,7 +149,7 @@ test('ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨
 });
 
 test('create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다', (t) => {
-  const repo = fixture(t, { files: { 'body.md': 'b\n' }, tags: ['v0.3.8'] });
+  const repo = fixture(t, { files: { 'body.md': draft }, tags: ['v0.3.8'] });
   const base = [SCRIPT, 'create', '--dry-run', '--title', 't', '--body-file', 'body.md', '--skip-duplicate-review', '--label', 'bug'];
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:foo']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:2.0.0', '--label', 'version:3.0.0']).code, 2);
@@ -188,4 +190,57 @@ test('dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호�
   const r = dependencyCheck(tracker, section([7]));
   assert.deepEqual([r.cycles, r.missing], [[[5, 6]], [808]]);
   assert.deepEqual([r.newCycles, r.writtenMissing], [[], []]);
+});
+
+test('create validates the draft before dry-run and respects templates and explicit reasons', t => {
+  const repo = fixture(t);
+  function run(body, ...extra) {
+    writeFileSync(path.join(repo, 'body.md'), body);
+    return sh(repo, 'node', [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug',
+      '--skip-duplicate-review', '--dry-run', ...extra]);
+  }
+  const missing = run('x');
+  assert.equal(missing.code, 2);
+  for (const heading of draft.split('\n').filter(line => line.startsWith('## '))) assert.ok(missing.err.includes(heading));
+  for (const [body, message] of [
+    [draft.replace('기존 문제', ''), '빈 섹션'],
+    [draft.replace('- [ ] 테스트 통과', '테스트 통과'), '체크박스'],
+    [draft.replace('## 재현 조건', '## 환경'), '누락된 섹션: ## 재현 조건'],
+    [draft + '\n<placeholder>', '자리표시자'],
+  ]) {
+    const result = run(body);
+    assert.equal(result.code, 2);
+    assert.ok(result.err.includes(message));
+  }
+  assert.equal(run(draft + '\n`<name>`\n~~~js\n<placeholder>\n~~~').code, 0);
+  assert.equal(run('x', '--skip-body-validation', '   ').code, 2);
+  assert.match(run('x', '--skip-body-validation', '가져온 이슈').out, /가져온 이슈/);
+  mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
+  writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
+  assert.equal(run('### Description\nBroken.').code, 0);
+});
+
+test('PreToolUse denies direct issue creation only in managed issue-first repositories', t => {
+  const repo = fixture(t);
+  const hook = fileURLToPath(new URL('../../../hooks/issue-create.mjs', import.meta.url));
+  const settings = path.join(repo, '.issue');
+  function run(command, input = JSON.stringify({ cwd: repo, tool_name: 'Bash', tool_input: { command } })) {
+    const r = spawnSync(process.execPath, [hook], { cwd: repo, input, encoding: 'utf8', env: { ...process.env, HOME: repo } });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  }
+  assert.equal(run('gh issue create'), '');
+  mkdirSync(settings);
+  const decision = JSON.parse(run('gh issue create --title test')).hookSpecificOutput;
+  assert.equal(decision.permissionDecision, 'deny');
+  assert.match(decision.permissionDecisionReason, /issue-create\.mjs create/);
+  const grok = { cwd: repo, toolName: 'run_terminal_command', toolInput: { command: 'gh issue create' } };
+  assert.equal(JSON.parse(run('', JSON.stringify(grok))).hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(run('gh issue view 42'), '');
+  assert.equal(run('echo "text; gh issue create"'), '');
+  assert.equal(run('', '{'), '');
+  writeFileSync(path.join(settings, 'settings.json'), '{"issue":{"createMode":"direct"}}');
+  assert.equal(run('gh issue create'), '');
+  writeFileSync(path.join(settings, 'settings.json'), '{');
+  assert.equal(run('gh issue create'), '');
 });

@@ -178,7 +178,7 @@ test('쓰기 gh 가 시간 초과되면 결과 불확실로 알리고 다시 보
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
   const body = path.join(tmp, 'body.md');
   writeFileSync(body, '본문\n');
-  const r = cli(CREATE, ['create', '--title', '중복 확인용 제목', '--body-file', body, '--no-label', '--no-status', '--no-version', '--skip-duplicate-review'], 'hang-create');
+  const r = cli(CREATE, ['create', '--title', '중복 확인용 제목', '--body-file', body, '--skip-body-validation', '쓰기 시간 초과 검증', '--no-label', '--no-status', '--no-version', '--skip-duplicate-review'], 'hang-create');
   assert.equal(r.code, 1, r.err);
   assert.match(r.out, /^CREATE_UNCERTAIN=1$/m);
   assert.equal(cli.calls().filter((call) => call === 'issue create').length, 1);
