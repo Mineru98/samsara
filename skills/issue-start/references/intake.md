@@ -91,7 +91,7 @@ codex   https://raw.githubusercontent.com/Mineru98/samsara/refs/heads/main/skill
 설치도 조회도 안 되면 아래만 수행하고 넘어간다.
 
 ```bash
-gh issue create --title "<한 줄 제목>" --body-file <초안 파일>
+gh issue create --title "[<세그먼트>] <한 줄 제목>" --body-file <초안 파일>
 ```
 
 **Claude Code attribution 줄을 넣지 않는다.** 인라인으로 등록하는 초안에 아래 형태의 줄이 들어가면 안 된다.
@@ -105,6 +105,7 @@ https://claude.ai/code/session_<id>
 Co-Authored-By: Claude <...@anthropic.com>
 ```
 
+제목은 `[FE]` / `[BE]` / `[Agent]` / `[MCP]` / `[Plugin]` / `[Infra]` / `[Docs]` 중 하나로 시작하고, 프론트엔드와 백엔드 작업은 이슈를 나눈다.
 초안에는 배경 / 요구사항 / 현재와 기대 / 완료 기준 / 영향 범위를 담는다. 등록 전에 AskUserQuestion 으로 승인을 받는다.
 
 ```text

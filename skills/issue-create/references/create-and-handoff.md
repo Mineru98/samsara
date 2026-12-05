@@ -6,7 +6,7 @@
 
 ```bash
 node <skill>/scripts/issue-create.mjs create \
-  --title "탭 활성 상태가 새로고침 후 초기화됨" \
+  --title "[FE] 탭 활성 상태가 새로고침 후 초기화됨" \
   --body-file /tmp/issue-draft.md \
   --duplicate-review-file /tmp/duplicate-review.json \
   --label bug
@@ -54,17 +54,25 @@ Co-Authored-By: Claude <...@anthropic.com>
 
 `create` 는 이슈 하나만 만든다. **항목마다 따로 호출한다.**
 
+선후 관계가 있으면(`[BE]` → `[FE]`) 선행부터 등록한다.
+
+1. 선행 이슈를 등록해 번호와 URL 을 받는다.
+2. 후행 초안의 `선행 이슈` 에 그 링크를 채운 뒤 등록한다.
+3. `gh issue edit <선행 번호> --body-file <파일>` 로 선행 본문의 `후행 이슈` 에 후행 링크를 넣는다. Jira 는 본문 수정 수단이 없으므로 이 단계를 건너뛰고, 직접 넣어야 할 링크를 마무리 보고에 남긴다.
+
+초안 승인 때는 아직 없는 번호 자리에 상대 이슈의 제목만 적어 보여 준다. 선행 등록이 실패하면 후행은 등록하지 않고 `실패` 에 함께 보고한다.
+
 ```bash
 node <skill>/scripts/issue-create.mjs create \
-  --title "대시보드 기간 필터 추가" --body-file /tmp/draft-1.md \
+  --title "[FE] 대시보드 기간 필터 추가" --body-file /tmp/draft-1.md \
   --request-file /tmp/request-1.md --duplicate-review-file /tmp/duplicate-review-1.json --label enhancement
 
 node <skill>/scripts/issue-create.mjs create \
-  --title "주문 목록 빈 렌더링 수정" --body-file /tmp/draft-2.md \
+  --title "[FE] 주문 목록 빈 렌더링 수정" --body-file /tmp/draft-2.md \
   --request-file /tmp/request-2.md --duplicate-review-file /tmp/duplicate-review-2.json --label bug
 
 node <skill>/scripts/issue-create.mjs create \
-  --title "레거시 export 스크립트 제거" --body-file /tmp/draft-3.md \
+  --title "[BE] 레거시 export 스크립트 제거" --body-file /tmp/draft-3.md \
   --request-file /tmp/request-3.md --duplicate-review-file /tmp/duplicate-review-3.json --label chore
 ```
 
@@ -106,7 +114,7 @@ node <skill>/scripts/issue-create.mjs create \
 ## 인라인 방식 (스크립트가 없을 때)
 
 ```bash
-gh issue create --title "<제목>" --body-file /tmp/issue-draft.md --label bug
+gh issue create --title "[<세그먼트>] <제목>" --body-file /tmp/issue-draft.md --label bug
 # 출력 URL 끝의 숫자가 이슈 번호
 
 mkdir -p .issue/<번호>
