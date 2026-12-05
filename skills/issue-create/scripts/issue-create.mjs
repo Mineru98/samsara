@@ -36,6 +36,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { bodyErrors } from './issue-body.mjs';
 import { redact } from './issue-redact.mjs';
 import {
   git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
@@ -111,6 +112,7 @@ create options:
                        --repo 로 다른 저장소에 등록할 때는 자동으로 붙이지 않는다
   --assignee <login>   담당자 (@me 가능)
   --request-file <f>   원본 요청 기록. 생략 시 --body-file 을 복사
+  --skip-body-validation <사유>  본문 규격 검사를 생략하고 요청 기록에 사유를 남김
   --duplicate-review-file <f>  candidate/targets JSON으로 생성 전 중복을 검토
   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
@@ -541,6 +543,15 @@ function cmdCreate(root, opts, tracker) {
 
   // 지시문만 두면 런타임 지시를 따라 푸터가 다시 붙는다. 등록 직전에 걷어낸다.
   const sanitized = stripAttribution(readFileSync(bodyPath, 'utf8'));
+  if (opts.skipBodyValidation) {
+    console.log(`본문 규격 검사 생략: ${opts.skipBodyValidation}`);
+  } else {
+    const errors = bodyErrors(sanitized.text, root, opts.labels);
+    if (errors.length) {
+      for (const error of errors) console.error('✗ ' + error);
+      process.exit(2);
+    }
+  }
   if (sanitized.removed.length) {
     const verb = opts.dryRun ? '제거 예정' : '제거';
     console.log(`  본문에서 Claude Code attribution 푸터·세션 링크 ${sanitized.removed.length}줄 ${verb}:`);
@@ -628,7 +639,7 @@ function cmdCreate(root, opts, tracker) {
   const request = existsSync(requestSrc) ? readFileSync(requestSrc, 'utf8') : '';
   writeFileSync(
     path.join(dir, 'request.md'),
-    `# ${display} 착수 요청 기록\n\n- 이슈: ${url}\n- 트래커: ${tracker.provider}\n- 생성: issue-create\n- 중복 검토: ${opts.duplicateReviewFile ?? '명시적 예외'}\n- 중복 결정: ${opts.duplicateDecisionId ?? '없음'}\n\n---\n\n${request.trim()}\n`,
+    `# ${display} 착수 요청 기록\n\n- 이슈: ${url}\n- 트래커: ${tracker.provider}\n- 생성: issue-create\n${opts.skipBodyValidation ? `- 본문 규격 검사 생략: ${opts.skipBodyValidation}\n` : ''}- 중복 검토: ${opts.duplicateReviewFile ?? '명시적 예외'}\n- 중복 결정: ${opts.duplicateDecisionId ?? '없음'}\n\n---\n\n${request.trim()}\n`,
   );
 
   // 경고만 하지 않고 직접 등록한다. 사용자가 손댈 일을 남기지 않는다.
@@ -678,6 +689,10 @@ function main() {
     else if (arg === '--no-version') opts.noVersion = true;
     else if (arg === '--bump') opts.bump = optionValue(argv, ++i, arg);
     else if (arg === '--title') opts.title = optionValue(argv, ++i, arg);
+    else if (arg === '--skip-body-validation') {
+      opts.skipBodyValidation = optionValue(argv, ++i, arg).trim();
+      if (!opts.skipBodyValidation) usage(2, arg + ' 에 사유가 필요하다');
+    }
     else if (arg === '--body-file') opts.bodyFile = optionValue(argv, ++i, arg);
     else if (arg === '--request-file') opts.requestFile = optionValue(argv, ++i, arg);
     else if (arg === '--duplicate-review-file') opts.duplicateReviewFile = optionValue(argv, ++i, arg);

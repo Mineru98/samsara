@@ -117,7 +117,7 @@ test('create --dry-run 은 제거 예정 줄을 출력하고 본문 파일은 �
   const dir = gitRepo(t, 'main');
   writeFileSync(path.join(dir, 'body.md'), BODY);
   const r = run(dir, 'node', [script('create', 'issue-create.mjs'), 'create', '--dry-run', '--title', 't',
-    '--body-file', 'body.md', '--skip-duplicate-review', '--label', 'bug', '--no-version']);
+    '--body-file', 'body.md', '--skip-body-validation', '푸터 제거 전용 본문', '--skip-duplicate-review', '--label', 'bug', '--no-version']);
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^ATTRIBUTION_REMOVED=5$/m);
   for (const footer of FOOTERS) assert.ok(r.out.includes(`행: ${footer}`), footer);
