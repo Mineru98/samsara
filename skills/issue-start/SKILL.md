@@ -41,7 +41,7 @@ description: GitHub 이슈 번호로 착수해 워크트리에서 구현·커밋
   </routing>
 
   <subagents>
-    <agent name="neji-verifier" claude-model="opus" codex-model="gpt-5.6-luna">
+    <agent name="neji-verifier" claude-model="haiku high" codex-model="gpt-6.1-terra high">
       전제 확인 · 작업 성격 판정 · 증거 완결성 점검
     </agent>
   </subagents>
@@ -155,18 +155,14 @@ skills/issue-start              # 플러그인 루트 (Claude Code / Codex)
 판정성 작업은 값싼 모델에 맡긴다. 계열별 모델은 에이전트 정의 파일이 소유한다.
 
 ```text
-claude  agents/claude/neji-verifier.md   (model: opus)
+claude  agents/claude/neji-verifier.md   (model: haiku, effort: high)
 agy     agents/neji-verifier.md   (model 없음: 세션 모델 상속)
-codex   agents/neji-verifier.toml (model = "gpt-5.6-luna")
+codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 ```
 
-정의가 없으면 아래로 설치한다.
+Claude에서 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 기본 서브에이전트로 진행하고 보고한다.
 
-```bash
-sh <migrate-skill-agent>/scripts/migrate-skill-agent.sh --agent neji-verifier --target home --link --clone
-```
-
-설치를 거부하거나 실패하면 기본 서브에이전트로 진행하되 **"모델 고정 실패 — 판정 비용이 높다"** 를 한 줄 보고한다. 모델명을 Task 인자로 넘기려 시도하지 않는다. 양쪽 런타임 모두 지원하지 않는다.
+Codex에서 역할이 등록되어 있지 않으면 기본 서브에이전트에 해당 TOML의 `developer_instructions`와 작업을 전달한다. `spawn_agent`에 `fork_turns: "none"`, TOML의 `model`, 그리고 `model_reasoning_effort`를 `reasoning_effort` 인자로 지정한다.
 
 # 문제 보고 형식
 

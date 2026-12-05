@@ -1120,7 +1120,7 @@ export function setWorktreeLayout(layout) {
 
 export function getSubagentModel(flavor) {
   const configured = readIssueSettings().issue?.subagentModel ?? {};
-  const defaults = { claude: 'haiku', codex: 'gpt-5.6-luna' };
+  const defaults = { claude: 'haiku', codex: 'gpt-6.1-terra' };
   return configured[flavor] ?? defaults[flavor] ?? null;
 }
 

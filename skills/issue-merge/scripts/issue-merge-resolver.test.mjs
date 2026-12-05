@@ -88,12 +88,11 @@ function settings(e) {
   return JSON.parse(readFileSync(path.join(e.home, '.issue', 'settings.json'), 'utf8'));
 }
 
-test('둘 다 설치돼 있고 설정이 없으면 codex 를 권장하며 묻게 한다', () => {
+test('둘 다 설치돼 있고 설정이 없으면 codex 를 고른다', () => {
   const r = resolver(env(), 'runner');
   assert.equal(r.code, 0);
-  assert.equal(r.json.runner, null);
-  assert.equal(r.json.needsChoice, true);
-  assert.equal(r.json.recommended, 'codex');
+  assert.equal(r.json.runner, 'codex');
+  assert.equal(r.json.source, 'default');
 });
 
 test('--set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다', () => {
@@ -135,13 +134,13 @@ test('저장소 설정의 실행 계열이 사용자 설정보다 먼저다', ()
   assert.deepEqual([JSON.parse(r.stdout).runner, JSON.parse(r.stdout).source], ['codex', 'settings'], r.stderr);
 });
 
-test('허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 다시 묻는다', () => {
+test('허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 codex 를 고른다', () => {
   const e = env();
   mkdirSync(path.join(e.home, '.issue'));
   writeFileSync(path.join(e.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'gpt' } }));
   const r = resolver(e, 'runner');
   assert.equal(r.code, 0);
-  assert.deepEqual([r.json.runner, r.json.needsChoice, r.json.configured], [null, true, null]);
+  assert.deepEqual([r.json.runner, r.json.source, r.json.configured], ['codex', 'default', null]);
   assert.match(r.stderr, /SETTINGS_INVALID.*merge\.resolverRunner.*설정이 없는 것으로 보고/);
 });
 
@@ -156,7 +155,7 @@ test('codex 사다리는 계열별 최신 버전으로 해석된다', () => {
   const r = resolver(env(), 'ladder', '--runner', 'codex');
   assert.equal(r.code, 0);
   assert.deepEqual(r.json.steps.map((s) => [s.model, s.effort]), [
-    ['gpt-6.2-sol', 'medium'], ['gpt-6.2-sol', 'high'], ['gpt-6.2-astra', 'low'], ['gpt-6.2-astra', 'medium'],
+    ['gpt-6.2-sol', 'high'], ['gpt-6.2-astra', 'low'], ['gpt-6.2-astra', 'medium'], ['gpt-6.2-astra', 'high'],
   ]);
 });
 
@@ -170,13 +169,13 @@ test('더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 �
     ],
   };
   const r = resolver(env({ catalog }), 'ladder', '--runner', 'codex');
-  assert.deepEqual(r.json.steps.map((s) => s.model), ['gpt-6.3-sol', 'gpt-6.3-sol', 'gpt-6.10-astra', 'gpt-6.10-astra']);
+  assert.deepEqual(r.json.steps.map((s) => s.model), ['gpt-6.3-sol', 'gpt-6.10-astra', 'gpt-6.10-astra', 'gpt-6.10-astra']);
 });
 
-test('claude 사다리는 별칭 그대로 opus high → fable low·medium·high', () => {
+test('claude 사다리는 별칭 그대로 opus high → fable high', () => {
   const r = resolver(env(), 'ladder', '--runner', 'claude');
   assert.deepEqual(r.json.steps.map((s) => [s.model, s.effort]), [
-    ['opus', 'high'], ['fable', 'low'], ['fable', 'medium'], ['fable', 'high'],
+    ['opus', 'high'], ['fable', 'high'],
   ]);
 });
 
@@ -195,7 +194,7 @@ test('run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 �
   assert.equal(r.code, 0, r.stderr);
   const [call] = readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(call.name, 'codex');
-  assert.deepEqual(call.args.slice(0, 7), ['exec', '-C', wt, '-m', 'gpt-6.2-astra', '-c', 'model_reasoning_effort="low"']);
+  assert.deepEqual(call.args.slice(0, 7), ['exec', '-C', wt, '-m', 'gpt-6.2-astra', '-c', 'model_reasoning_effort="medium"']);
   assert.match(call.input, /yamato-merge-resolver/);
   assert.match(call.input, /충돌 목록/);
   assert.equal(readFileSync(out, 'utf8'), '{"verdict":"resolved"}');
@@ -210,7 +209,7 @@ test('run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에
   assert.equal(r.code, 0, r.stderr);
   const [call] = readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(call.name, 'claude');
-  assert.deepEqual(call.args.slice(0, 5), ['-p', '--model', 'fable', '--effort', 'low']);
+  assert.deepEqual(call.args.slice(0, 5), ['-p', '--model', 'fable', '--effort', 'high']);
   assert.equal(call.input, '충돌 목록');
   assert.match(readFileSync(out, 'utf8'), /resolved/);
 });
@@ -218,11 +217,11 @@ test('run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에
 test('사다리 밖 단계는 거부한다', () => {
   const e = env();
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
-  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'claude', '--step', '5', '--worktree', e.tmp,
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'claude', '--step', '3', '--worktree', e.tmp,
     '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')], { cwd: e.tmp, encoding: 'utf8', env: { PATH: e.bin, HOME: e.home } });
   assert.equal(r.status, 2);
   assert.equal(r.stdout, '');
-  assert.match(r.stderr, /^✗ claude 사다리는 1~4 단계다: 5\n\n사용법: node issue-merge\.mjs resolver/);
+  assert.match(r.stderr, /^✗ claude 사다리는 1~2 단계다: 3\n\n사용법: node issue-merge\.mjs resolver/);
 });
 
 test('--dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다', () => {

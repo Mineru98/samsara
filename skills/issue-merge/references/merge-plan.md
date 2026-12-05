@@ -242,18 +242,6 @@ node <skill>/scripts/issue-merge.mjs resolve --worktree /Users/me/work/repo-issu
 충돌이 있는 워크트리마다 `yamato-merge-resolver` 를 띄운다. 여러 개면 병렬.
 먼저 `resolver runner` 로 실행 계열을 정한다(`SKILL.md` 의 `resolver 실행 계열과 사다리`). 정해지면 사다리 1단계로 돌린다.
 
-`needsChoice: true` 면 `references/ask.md` 3절 형식으로 한 번만 묻고, 답을 `resolver runner --set <codex|claude>` 로 저장한다.
-
-```text
-질문 — issue-merge 5단계(충돌 해소 → 비판 서브에이전트로 모호성 검토)
-충돌 해소 서브에이전트를 어느 CLI 로 돌릴까요? 한 번 정하면 이후 계속 이 방식을 씁니다.
-
-1. codex (권장)   sol medium 부터 astra medium 까지 4단계로 올립니다
-2. claude         opus high 부터 fable high 까지 4단계로 올립니다
-
-번호로 답해 주세요.
-```
-
 ```bash
 node <skill>/scripts/issue-merge.mjs resolver run --worktree <경로> --step 1 \
   --prompt-file <plan-dir>/resolve-<번호>-step1.md --out <plan-dir>/resolve-<번호>-step1.json
@@ -380,8 +368,8 @@ push 한 뒤 같은 `--onto` 로 `preflight` 를 다시 돌려 `clean: true` 를
 
 | 실행 계열 | 상한 | 다 쓴 뒤 |
 | --- | --- | --- |
-| codex | 사다리 4단계 (sol medium → sol high → astra low → astra medium) | 그 PR 을 보류하고 단계별 실패 사유를 계획에 적은 뒤 사용자에게 묻는다 |
-| claude | 사다리 4단계 (opus high → fable low → fable medium → fable high) | 위와 같다 |
+| codex | 사다리 4단계 (sol high → astra low → astra medium → astra high) | 그 PR 을 보류하고 단계별 실패 사유를 계획에 적은 뒤 사용자에게 묻는다 |
+| claude | 사다리 2단계 (opus high → fable high) | 위와 같다 |
 
 abort 후 다시 깔고 위 네 항목을 넘기는 재시도 절차는 실행 계열과 무관하게 같다. 다음 단계는 `resolver run --step <n+1>` 로 부른다.
 한 PR 을 해소하는 동안 실행 계열을 바꾸지 않는다. 처음 정한 계열의 사다리로 끝까지 간다.
