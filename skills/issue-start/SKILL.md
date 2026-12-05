@@ -160,9 +160,9 @@ agy     agents/neji-verifier.md   (model 없음: 세션 모델 상속)
 codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 ```
 
-Claude에서 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 기본 서브에이전트로 진행하고 보고한다.
+Claude에 역할 정의가 없으면 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치하고, 실패하면 기본 서브에이전트로 진행해 보고한다.
 
-Codex에서 역할이 등록되어 있지 않으면 기본 서브에이전트에 해당 TOML의 `developer_instructions`와 작업을 전달한다. `spawn_agent`에 `fork_turns: "none"`, TOML의 `model`, 그리고 `model_reasoning_effort`를 `reasoning_effort` 인자로 지정한다.
+Codex에 역할이 미등록이면 기본 서브에이전트에 TOML `developer_instructions`와 작업을 넘기고, `spawn_agent`에 `fork_turns: "none"`, TOML `model`, `reasoning_effort`(=`model_reasoning_effort`)를 준다.
 
 # 문제 보고 형식
 
