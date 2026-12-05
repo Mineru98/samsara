@@ -9,7 +9,7 @@
  *   node scripts/build-shared-modules.mjs --check                 # compare only, exit 1 on drift
  *   node scripts/build-shared-modules.mjs --check --root <plugin-root>
  */
-import { copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -124,7 +124,28 @@ function main(argv) {
   console.log(`shared modules written: ${SHARED_MODULES.length} sources, ${written} copies`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/**
+ * 이 파일이 직접 실행된 진입점인지 본다.
+ *
+ * macOS 의 /var·/tmp 는 /private/var·/private/tmp 로 가는 심볼릭 링크다. Node ESM 로더는 모듈
+ * URL 을 realpath 로 정규화하는 반면 process.argv[1] 은 준 경로 그대로라, 한쪽만 풀어 비교하면
+ * 임시 폴더(/var/folders/...)에서 부른 검사가 본문을 건너뛰고 exit 0 으로 조용히 끝난다.
+ * 그래서 양쪽 모두 realpath 로 풀어 비교한다.
+ */
+function isEntryPoint() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  const here = fileURLToPath(import.meta.url);
+  const resolved = path.resolve(entry);
+  if (here === resolved) return true;
+  try {
+    return realpathSync(here) === realpathSync(resolved);
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
   try {
     main(process.argv.slice(2));
   } catch (error) {
