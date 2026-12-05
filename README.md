@@ -199,6 +199,8 @@ codex plugin add samsara@samsara
 
 Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치한 뒤 세션에서 `/hooks` 로 검토하고 신뢰합니다.
 
+Antigravity CLI(agy)는 확인 대상 플랫폼이 아닙니다. 설치 방법과 주의할 점은 [설치 상세](docs/installation.md#antigravity-cliagy)에 있습니다.
+
 ### 5단계. 기능별 도구 (쓰는 것만)
 
 | 쓰려는 기능 | 필요한 것 |

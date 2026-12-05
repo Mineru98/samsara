@@ -75,14 +75,14 @@ herdr agent prompt issue-<N> '$issue-start #<N>' --wait --until working --timeou
 # 입력창에 프롬프트 글자만 남아 있으면 Enter 가 빠진 것이다: agent send-keys enter → agent wait --until working (1회)
 ```
 
-- 출력 상태와 exit 는 SKILL.md 1단계 표와 같다: `working`(0), `TRUST_PROMPT`(2), `HOOKS_REVIEW`(2), `UPDATE_PROMPT`(2), `NOT_STARTED:<status>`(3), `ALREADY_RUNNING:<agent>@<pane>`(4, 같은 이슈에 같은 역할의 agent 가 이미 있어 tab 을 만들지 않음), `AGENT_LOOKUP_FAILED`(4), `LAUNCH_IN_PROGRESS`(4, 같은 이름을 다른 실행이 띄우는 중), `LAUNCH_LOCK_FAILED`(4, agent lock·기록 오류). 확인과 생성은 `issue-start.mjs agent-launch` 가 쥔 agent 이름 lock 안에서 한다(#257).
+- 출력 상태와 exit 는 `references/tab-launch.md` 의 1단계 표와 같다: `working`(0), `TRUST_PROMPT`(2), `HOOKS_REVIEW`(2), `UPDATE_PROMPT`(2), `NOT_STARTED:<status>`(3), `ALREADY_RUNNING:<agent>@<pane>`(4, 같은 이슈에 같은 역할의 agent 가 이미 있어 tab 을 만들지 않음), `AGENT_LOOKUP_FAILED`(4), `LAUNCH_IN_PROGRESS`(4, 같은 이름을 다른 실행이 띄우는 중), `LAUNCH_LOCK_FAILED`(4, agent lock·기록 오류). 확인과 생성은 `issue-start.mjs agent-launch` 가 쥔 agent 이름 lock 안에서 한다(#257).
 - 입력창에 프롬프트 글자만 남고 `working` 이 아니면 스크립트가 `enter` 를 한 번 더 보내고 다시 확인한다. `NOT_STARTED` 는 재전송까지 실패한 경우다.
-- `working` 판정 대기는 기본 15초이고 `START_TIMEOUT_MS=<ms>` 로 바꾼다. 근거는 SKILL.md 1단계.
+- `working` 판정 대기는 기본 15초이고 `START_TIMEOUT_MS=<ms>` 로 바꾼다. 근거는 `references/tab-launch.md`.
 - `UPDATE_PROMPT` 면 codex "Update available" 화면이 떠 있는 것이다. 업데이트는 스크립트도 오케스트레이터도 스스로 고르지 않는다.
   3 질문 대리처럼 `[#<N> tab 질문 대리] codex <현재> → <새 버전> 업데이트 화면입니다. 어떻게 할까요?` 를 일반 메시지로 묻고(선택지 `건너뛰기 (권장)` / `이 버전은 건너뛰기` / `업데이트`) 턴을 끝낸다.
   건너뛰기면 화면을 읽어 커서(`›`)를 해당 선택지로 옮겨 `enter` 한 뒤 첫 프롬프트를 다시 보낸다. 업데이트면 tab 을 닫고 사용자가 업데이트한 뒤 다시 연다. [미검증: 실제 codex 화면으로 감지, fake 화면으로만 확인]
 - `HOOKS_REVIEW` 면 "hooks need review" 화면이 떠 있는 것이다. 6 통합의 "cx tab 동작" 항목대로 처리한 뒤 첫 프롬프트를 다시 보낸다. [미검증: cx 화면 문구로 감지 실측 전]
-- `TRUST_PROMPT` 면 SKILL.md 1단계 "폴더 신뢰 화면 처리" 순서를 따른다. codex 신뢰 화면은 선택지 문구가 다르므로 화면을 읽어 고른다. [미검증: cx]
+- `TRUST_PROMPT` 면 SKILL.md 1단계 "폴더 신뢰 화면 처리"(키 조작은 `references/tab-launch.md`) 순서를 따른다. codex 신뢰 화면은 선택지 문구가 다르므로 화면을 읽어 고른다. [미검증: cx]
   신뢰 여부를 물을 때는 `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?`(merge tab 은 `[#<N> #<M> tab 질문 대리]`)를 일반 메시지로 적고 턴을 끝낸다.
 
 - tab 이름 형식: 착수 `#<N> start[<모델>]: <제목>`, 통합 `#<N> #<M> merge[<단계 모델>]: <요지>`.

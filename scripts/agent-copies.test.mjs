@@ -40,6 +40,30 @@ for (const name of [...MERGE_AGENTS, 'neji-verifier']) {
   });
 }
 
+/*
+ * Antigravity(agy)는 플러그인 루트 `agents/*.md` 만 읽고(하위 폴더 X, 매니페스트로 경로를 못 바꾼다)
+ * frontmatter `model` 은 inherit·pro·flash·flash_lite 만 받는다. 그 밖의 값이면 에이전트를 통째로 건너뛴다.
+ * Claude Code 는 `.claude-plugin/plugin.json` 의 agents 가 가리키는 `agents/claude/*.md` 를 읽는다.
+ * 두 사본은 `model:` 줄 하나만 다르다.
+ */
+const AGY_TIERS = new Set(['inherit', 'pro', 'flash', 'flash_lite']);
+const frontmatter = (text) => text.match(/^---\n([\s\S]*?)\n---\n/)[1];
+
+for (const name of [...MERGE_AGENTS, 'neji-verifier']) {
+  test(`${name} 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다`, () => {
+    const claude = readFileSync(path.join(AGENTS, 'claude', `${name}.md`), 'utf8');
+    const agy = readFileSync(path.join(AGENTS, `${name}.md`), 'utf8');
+    assert.equal(agy, claude.replace(/^model: .*\n/m, ''));
+    const model = frontmatter(agy).match(/^model:\s*(.*)$/m)?.[1].trim().toLowerCase();
+    assert.ok(model === undefined || AGY_TIERS.has(model), `agy 가 받지 않는 model: ${model}`);
+  });
+}
+
+test('Claude 매니페스트는 agents/claude 사본만 가리킨다', () => {
+  const manifest = JSON.parse(readFileSync(path.join(AGENTS, '..', '.claude-plugin', 'plugin.json'), 'utf8'));
+  assert.deepEqual(manifest.agents, [...MERGE_AGENTS, 'neji-verifier'].sort().map((n) => `./agents/claude/${n}.md`));
+});
+
 test('shikamaru 출력이 설계 18.5 conflict report 필드를 싣는다', () => {
   const report = outputJson(copies('shikamaru-merge-analyst').toml.body).conflictReport;
   for (const field of [

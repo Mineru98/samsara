@@ -10,6 +10,7 @@ import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync 
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { text as readText } from 'node:stream/consumers';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
 import { SETTINGS_PATH, findRepoRoot, readIssueSettings, resolveSetting } from '../skills/issue-start/scripts/issue-common.mjs';
 import { LockError } from '../skills/issue-start/scripts/issue-lock.mjs';
@@ -17,6 +18,8 @@ import { SETTINGS_SCHEMA, SettingsError, updateSettingsFile } from '../skills/is
 import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
+// Antigravity 플러그인 hook 만 PLUGIN_ROOT 와 ANTIGRAVITY_CONVERSATION_ID 를 CLAUDE_PLUGIN_ROOT 없이 준다. 에이전트가 직접 실행한 셸에는 PLUGIN_ROOT 가 없다.
+const ANTIGRAVITY = Boolean(process.env.PLUGIN_ROOT && process.env.ANTIGRAVITY_CONVERSATION_ID && !process.env.CLAUDE_PLUGIN_ROOT);
 
 const GIT_INSTALL = {
   macos: 'brew install git',
@@ -244,19 +247,37 @@ function settingsForCheck() {
 }
 
 /** 세션을 연 저장소의 설정까지 본다. 읽지 못하거나 허용되지 않는 값이면 기본값으로 점검을 계속한다. */
-function gitProvider() {
+function gitProvider(cwd) {
   try {
-    return resolveSetting('git.provider', { root: findRepoRoot() ?? undefined }).value;
+    return resolveSetting('git.provider', { root: findRepoRoot(cwd) ?? undefined }).value;
   } catch (error) {
     if (!(error instanceof SettingsError) && !error?.syscall) throw error;
     return SETTINGS_SCHEMA.git.provider.fallback;
   }
 }
 
-function main() {
+/** Antigravity 는 hook 입력을 stdin JSON 으로 준다. 읽지 못하면 최상위 세션으로 본다. */
+async function antigravityInput() {
+  // 터미널에서 직접 실행하면 stdin 이 끝나지 않는다.
+  if (process.stdin.isTTY) return {};
+  try {
+    // `import process from 'node:process'` 가 stdin 파이프를 non-blocking 으로 열어, readFileSync(0) 은 입력이 늦거나 크면 EAGAIN 으로 실패한다.
+    return JSON.parse(await readText(process.stdin)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function main(input) {
+  // Antigravity 는 subagent 대화에서도 SessionStart 를 부른다. 안내는 최상위 대화에 한 번만 낸다.
+  // 두 ID 중 하나라도 없으면 최상위로 본다. check-cli.sh 의 subagent_input 과 같은 조건이다.
+  const { conversationId, rootConversationId } = input;
+  if ([conversationId, rootConversationId].every((id) => typeof id === 'string' && id) && conversationId !== rootConversationId) return;
+
   const checkedAt = new Date().toISOString();
   const { settings, readError } = settingsForCheck();
-  const provider = gitProvider();
+  // Antigravity hook 의 작업 폴더는 플러그인 폴더다. 세션 저장소는 입력의 cwd 다.
+  const provider = gitProvider(input.cwd);
 
   const env = { os: settings.platform?.os ?? detectOs() };
 
@@ -287,9 +308,12 @@ function main() {
   // Claude Code·Codex 는 SessionStart 의 평문 stdout 을 모델에게만 넘긴다. systemMessage 라야 사용자 화면에 보인다.
   if (process.env.CLAUDE_PLUGIN_ROOT) {
     console.log(JSON.stringify({ systemMessage: text, hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
+  } else if (ANTIGRAVITY) {
+    // 평문이나 Claude 형식 JSON 은 Antigravity 가 해석하지 못해 안내가 버려진다.
+    console.log(JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] }));
   } else {
     console.log(text);
   }
 }
 
-main();
+main(ANTIGRAVITY ? await antigravityInput() : {});

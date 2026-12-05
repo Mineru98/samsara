@@ -126,3 +126,14 @@ test('reports untracked test files instead of silently omitting them', t => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /untracked\.test\.mjs/);
 });
+
+test('fails when the tracked tree contains a symlink', { skip: process.platform === 'win32' && 'POSIX symlinks only' }, t => {
+  const dir = fixture(t);
+  mkdirSync(join(dir, 'evidence'));
+  symlinkSync('/usr/bin/env', join(dir, 'evidence', 'shim'));
+  assert.equal(spawnSync('git', ['add', 'evidence/shim'], { cwd: dir }).status, 0);
+  const result = run(dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /추적 트리의 symlink:\nevidence\/shim/);
+  assert.doesNotMatch(result.stdout, /TOTAL tests=/);
+});

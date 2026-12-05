@@ -1,0 +1,68 @@
+# herdr-orch merge 실행 세부
+
+`SKILL.md` 5~6 절에서 옮긴 원문(명령·상태값·사다리)이다. merge 자동 승인·보정 커밋 push·되돌릴 수 없는 단계의 조건은 SKILL.md 본문에 있다.
+
+tab 을 하나 닫을 때마다 실행한다. PR·이슈·워크트리는 읽기만 한다. 판정과 진행 상태는 저장소·base 별 scheduler(`<git-common-dir>/samsara/scheduler/`)에 남으므로 오케스트레이터가 바뀌거나 중단돼도 다음 실행이 이어 받는다(#215).
+
+
+## schedule 의 작업 폴더
+
+`schedule`(하위 명령 `release`·`hold`·`mark` 포함)과 `candidates` 는 cwd 의 git 저장소를 판정한다. 그래서 작업 저장소에서 스크립트를 절대 경로로 부른다. 스킬 폴더에서 `../issue-merge/…` 로 부르면 작업 저장소가 아닌 곳을 본다. 설치 폴더가 git 저장소면 그 저장소를 판정하고(예: PR 이 없으면 오류 없이 `rows: []`·`action: none`), 아니면 git 저장소가 아니라는 오류로 끝난다. 어느 쪽도 "후보 없음" 으로 읽지 않는다.
+
+0.3.x 의 `python3 scripts/merge-candidates.py` 는 없어졌다. 같은 옵션(`--base`·`--live`·`--owned`·`--merging`)으로 위 `schedule` 을 쓰고, 상태를 남기지 않고 판정만 보려면 같은 자리에서 `node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs candidates` 를 쓴다.
+
+
+## 판정 세부
+
+- PR 직후나 base 가 움직인 직후에는 `mergeable=UNKNOWN` 이 나온다. GitHub 가 다시 계산하는 중이니 몇 초 뒤 `gh pr view <PR> --json mergeable` 로 확인하고 재판정한다(실측: #83).
+- `overlap` 은 MERGE 후보끼리 같은 파일을 고친 목록이다. 막지는 않지만 표에 함께 적는다(issue-merge 가 순서·충돌을 처리).
+- `mergeable=UNKNOWN` 은 스크립트가 5초 간격으로 최대 30초 다시 조회한다.
+- 이전 merge 회차에서 보류한 PR(예: 결함 확인으로 보류된 #89 PR #93)은 `schedule hold --base <b> --pr <PR> --reason <사유>` 로 남긴다. 새 commit 이 올라오기 전까지 MERGE 판정이어도 `waiting` 으로 남고 묶이지 않는다(실측: #65 #69 #97 회차에서 #89 제외). 풀 때는 `--clear`.
+
+- 대기 중 PR 에 새 commit 이 오면 처음부터 다시 판정하고 보류·재시도 횟수를 지운다. 이전 head 의 승인 레코드는 `approvalReference` 에 잡히지 않는다.
+- `resume` 은 merge 는 됐는데 이슈 close 가 끊긴 항목과 이어서 할 명령이다. merge tab 을 다시 열어 이어 처리한다. `errors` 가 있으면 exit 2 다(그 PR 상태를 조회하지 못해 그대로 뒀다).
+
+## merge 실행 사다리
+
+merge tab 은 아래 사다리의 1단계부터 띄운다. 어느 사다리를 쓸지는 Codex 남은 사용량으로 정한다.
+
+```bash
+python3 scripts/codex-usage.py            # REMAINING=<n> (최근 codex 세션의 rate_limits 기록. 지난 resets_at 은 초기화로 본다)
+scripts/merge-launch.sh <단계> <N> <M>...  # LADDER · LAUNCH · PROMPT 출력, 단계가 끝나면 EXHAUSTED=1
+LAUNCH="<LAUNCH>" scripts/start-tab.sh merge-<N>-<M> "#<N> #<M> merge[<단계 모델>]: …" "<PROMPT>"
+```
+
+merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린다. `working`(0) 이 아니면 감시기를 띄우지 않고 아래대로 처리한 뒤 첫 프롬프트(`PROMPT`)를 다시 보낸다.
+
+| 출력 상태 | exit | 처리 |
+| --- | --- | --- |
+| `TRUST_PROMPT` | 2 | 1 "폴더 신뢰 화면 처리". 질문 제목은 `[#<N> #<M> tab 질문 대리]` |
+| `HOOKS_REVIEW` | 2 | 아래 "cx tab 동작" 의 hooks 항목 |
+| `UPDATE_PROMPT` | 2 | 1 "codex 업데이트 화면 처리" (실측: astra low·medium tab 에서 첫 프롬프트를 두 번 삼켰다) |
+
+
+| 남은 사용량 | 사다리 (앞에서부터) | 첫 프롬프트 |
+| --- | --- | --- |
+| 20% 이상 | `cx` 6.1 terra high → 6.1 sol medium → 6.1 sol high → 6 astra low → 6 astra medium | `$issue-merge #N #M …` (codex 는 `$` 로 스킬을 부른다) |
+| 20% 미만 · 알 수 없음 | `cc --mode=dev --model=opus --effort=high` → `cc --mode=dev --model=fable` | `/issue-merge #N #M …` |
+
+- `cx` 실행 형식: `cx --model gpt-6.1-terra -c model_reasoning_effort=high` (`--tmux` 를 붙이지 않는다 — 붙이면 herdr pane 이 아니라 tmux 세션으로 빠진다). herdr 는 `codex` agent 로 인식한다.
+- 기록값은 마지막 codex 세션 시점 값이다. cx tab 을 띄운 뒤 화면 하단 `weekly <n>% left` 가 실시간 값이니, 다음 단계로 올라갈 때는 그 값을 우선한다(실측: 기록 74% / 화면 72%).
+
+- 단계를 올릴 때마다 사용량을 다시 확인한다. cx 사다리 도중 20% 아래로 내려가면 cc 사다리 1단계로 넘어간다.
+- codex(cx) tab 의 차이 [검증: #64~#71 cx 회차]
+
+  - 질문은 AskUserQuestion 화면이 아니라 일반 텍스트로 묻고, 입력을 기다리는 동안 상태가 `blocked` 가 아니라 `done`/`idle` 이다. 감시기는 `done` 에서도 멈추므로 화면을 읽어 질문인지 완료인지 가린다. 답은 `agent prompt <agent> "<답>"` 으로 보낸다.
+  - `agent prompt` 직후 잠깐 `done` 으로 읽힌다. 감시기를 다시 띄우기 전에 `agent wait <agent> --until working --timeout 15000` 으로 작업 시작을 확인한다.
+
+  - 사다리 단계를 올릴 때 이전 단계가 남긴 `.issue/merge/<묶음>/` 계획·의미 충돌 목록·사용자 결정(예: S3)을 첫 프롬프트에 요약해 넘긴다.
+
+- tab 이름에 단계 모델을 넣는다. 예: `#64 #66 merge[6.1 sol medium]: …`.
+
+## merge tab 진행 — 이름·첫 프롬프트·release·mark
+
+- MERGE 판정 이슈만 묶어 새 tab 을 연다. 이름 `#<N> #<M> merge: <각 이슈 요지>`, agent 이름 `merge-<N>-<M>`.
+- 첫 프롬프트는 사다리의 `PROMPT`(cc 는 `/issue-merge #<N> #<M>`, cx 는 `$issue-merge #<N> #<M>`, 번호는 의존 순서)다. `scripts/watch.sh --interval 15 merge-<N>-<M>` 으로 감시하고, 그동안 판정을 다시 돌릴 때는 `schedule` 에 `--merging` 을 붙인다.
+
+- merge tab 이 끝나면(전부·일부 merge, 중단, 사다리 교체 모두) 먼저 `schedule` 을 다시 돌려 merge 된 항목을 반영하고, 작업 저장소에서 `node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs schedule release --base <b> --owned <맡은 이슈들>` 로 아직 넘긴 상태(`analyzing`~`awaiting-approval`, 넘긴 뒤의 `merging`)인 이 오케스트레이터의 항목만 되돌린 뒤 다시 판정한다. 출력의 `busy` 는 merge 프로세스가 아직 도는 항목이니 잠시 뒤 다시 release 한다. 3회를 넘기면 `failed` 로 멈추니 사용자에게 알린다.
+- issue-merge 3단계 질문에 답하면 `schedule mark --base <b> --pr <PR> --status preflight`, 6단계 일괄 승인 질문에 답하기 전에는 `--status awaiting-approval` 로 남긴다. merge 실행 뒤 상태는 Journal 에서 계산되므로 따로 남기지 않는다.

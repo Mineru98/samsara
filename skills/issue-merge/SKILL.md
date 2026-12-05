@@ -163,9 +163,10 @@ skills/issue-merge              # 플러그인 루트 (Claude Code / Codex)
 # 서브에이전트
 
 ```text
-claude  agents/shikamaru-merge-analyst.md   (model: opus)
+claude  agents/claude/shikamaru-merge-analyst.md   (model: opus)
         agents/yamato-merge-resolver.md     (지침 원본. 모델은 아래 사다리가 정한다)
-        agents/itachi-merge-critic.md       (model: opus)
+        agents/claude/itachi-merge-critic.md       (model: opus)
+agy     agents/<이름>.md 는 위 사본에서 model 줄만 뺀 것 (세션 모델 상속)
 codex   agents/shikamaru-merge-analyst.toml (model = "gpt-6.1-terra", effort = "medium")
         agents/yamato-merge-resolver.toml   (model = "gpt-6.1-sol", effort = "medium". 사다리 1단계를 적은 기본값. 실행 모델은 아래 사다리가 정한다)
         agents/itachi-merge-critic.toml     (model = "gpt-6.1-sol", effort = "high")

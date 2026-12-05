@@ -22,6 +22,26 @@ codex plugin add samsara@samsara
 
 `--ref` 로 브랜치나 태그를 고를 수 있습니다. Codex 의 플러그인 마켓플레이스는 CLI 버전에 따라 옵션이 달라질 수 있습니다. 명령이 동작하지 않으면 `codex plugin --help` 로 확인합니다.
 
+## Antigravity CLI(agy)
+
+agy 는 [플랫폼 확인 결과](platforms.md)의 대상이 아닙니다. agy 가 이 Claude Code 플러그인을 변환해 설치합니다.
+
+```bash
+agy plugin install https://github.com/Mineru98/samsara
+```
+
+agy 에는 `update` 명령이 없습니다. 새 버전은 같은 명령으로 다시 설치하면 기존 설치를 바꿉니다. 설치 메시지만 보지 말고 `agy plugin list` 의 `Components` 로 확인합니다.
+
+로컬 개발본은 작업 폴더를 그대로 넘기지 않고 커밋된 트리만 푼 폴더를 넘깁니다.
+
+```bash
+dir=$(mktemp -d) && git archive HEAD | tar -x -C "$dir" && agy plugin install "$dir"
+```
+
+작업 폴더를 그대로 넘기면 `.git` 과 git 이 무시하는 로컬 파일(`.issue/` 작업물 등)까지 복사합니다. 그 안에 폴더 밖을 가리키거나, 대상이 없거나, 순환하거나, 상위 폴더를 가리키는 symlink 가 있거나 FIFO 같은 특수 파일이 있으면 설치가 실패합니다. 성공해도 설치본이 수백 MB 가 될 수 있습니다.
+
+`node scripts/verify-distribution.mjs --plugin <폴더>` 의 `tree-entries` 는 넘길 폴더에 symlink·FIFO·소켓·장치 파일이 하나라도 있으면 실패합니다. 읽을 권한이 없는 파일이나 읽고 들어갈 권한이 없는 폴더가 있어도 실패합니다. symlink 검사는 agy 보다 엄격해서, agy 가 설치하는 폴더 안의 정상 symlink 도 거부합니다. 저장소 추적 트리에는 symlink 가 없으므로(`scripts/release-check.sh` 가 막습니다) `git archive` 사본은 통과합니다.
+
 ## 세션 시작 CLI 점검
 
 플러그인은 세션을 시작할 때 `hooks/check-cli.sh` 를 한 번 실행해 CLI 의 설치 여부와 버전을 점검합니다.
@@ -59,5 +79,10 @@ node -e "console.table(require(require('os').homedir() + '/.issue/settings.json'
 
 * **Claude Code** 는 설치만 하면 실행합니다.
 * **Codex** 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치하거나 업데이트한 뒤 세션에서 `/hooks` 로 검토하고 신뢰합니다.
+* **agy** 는 변환 설치한 플러그인의 hook 을 실행합니다(아래 문단).
 
 Claude Code 와 Codex 에서는 안내를 `systemMessage` 로 내서 사용자 화면에 보이게 하고, 같은 내용을 모델 컨텍스트(`additionalContext`)에도 넣습니다. 평문 출력은 모델에게만 전달되기 때문입니다. 스크립트를 터미널에서 직접 실행하면 평문으로 출력합니다.
+
+agy(`agy plugin install` 로 변환 설치)에서도 같은 스크립트가 연결됩니다. agy 의 `SessionStart` 에는 matcher 가 없어 변환할 때 `startup` 이 빠지고, subagent 대화에서도 실행되므로 스크립트가 subagent 대화를 건너뜁니다. 안내는 agy 가 읽는 `injectSteps` JSON 으로 모델 컨텍스트에 넣습니다. agy 사용자 화면에 안내가 직접 보이지는 않는 경우가 있으며, 대화형 화면(TUI)의 표시는 확인하지 않았습니다.
+
+subagent 판정은 hook 입력의 최상위 `conversationId` 와 `rootConversationId` 가 서로 다른 비어 있지 않은 문자열일 때입니다. node 가 없거나 18 미만이라 `sh` 가 입력을 읽을 때는 JSON 을 해석하지 않고 따옴표 단위로만 나눕니다. 그래서 두 키와 값이 `\u0031` 같은 유니코드 이스케이프 없이 그대로 적혀 있는 입력(agy 가 실제로 보내는 형식)만 지원합니다. 키나 값에 이스케이프가 있으면 `sh` 경로는 판정하지 않고 최상위 대화로 보아 안내를 냅니다. 안내를 한 번 더 내는 쪽이 안내를 놓치는 쪽보다 낫기 때문입니다.

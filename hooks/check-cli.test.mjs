@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -100,8 +100,15 @@ test('wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다', (
   assert.equal(read().cli.wt.status, 'missing');
 });
 
-/** 세션을 연 저장소에서 hook 을 돌린다. 가짜 git 은 --version 만 흉내 내고 나머지는 실제 git 에 넘긴다. */
-function hookInRepo(t, { user, repo }) {
+// Antigravity 플러그인 hook 이 받는 환경이다.
+const AGY = { PLUGIN_ROOT: '/plugins/samsara', ANTIGRAVITY_CONVERSATION_ID: 'c1' };
+const TOP = { conversationId: 'c1', rootConversationId: 'c1' };
+
+/**
+ * 세션을 연 저장소에서 hook 을 돌린다. 가짜 git 은 --version 만 흉내 내고 나머지는 실제 git 에 넘긴다.
+ * antigravity 이면 Antigravity 처럼 저장소 밖에서 실행하고 저장소는 stdin 의 cwd 로 알려 준다.
+ */
+function hookInRepo(t, { user, repo, antigravity = false }) {
   const realGit = spawnSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const git = `#!/bin/sh\nif [ "$1" = --version ]; then echo "git version 2.43.0"; else exec ${realGit} "$@"; fi\n`;
   const { home, bin, root, read } = fixture(t, { tools: { ...HEALTHY, git }, settings: user });
@@ -110,7 +117,8 @@ function hookInRepo(t, { user, repo }) {
   mkdirSync(path.join(dir, '.issue'));
   if (repo === null) mkdirSync(path.join(dir, '.issue', 'settings.json'));
   else writeFileSync(path.join(dir, '.issue', 'settings.json'), JSON.stringify(repo));
-  const res = spawnSync('/bin/sh', [hook], { cwd: dir, encoding: 'utf8', env: { HOME: home, PATH: bin }, timeout: 30_000 });
+  const session = antigravity ? { cwd: home, input: JSON.stringify({ ...TOP, cwd: dir }) } : { cwd: dir };
+  const res = spawnSync('/bin/sh', [hook], { ...session, encoding: 'utf8', env: { HOME: home, PATH: bin, ...(antigravity ? AGY : {}) }, timeout: 30_000 });
   return { res, read };
 }
 
@@ -511,3 +519,112 @@ test('설정 lock 을 확인할 수 없는 소유자가 쥐고 있으면 lock �
   assert.ok(res.stdout.includes(`설정 lock 을 잡은 프로세스를 확인할 수 없어 점검 결과를 기록하지 않았습니다. 그 프로세스가 끝났다면 ${lock} 를 지우세요.`), res.stdout);
   assert.doesNotMatch(res.stdout, UNWRITABLE);
 });
+
+const missingHerdr = { git: HEALTHY.git, gh: HEALTHY.gh, ocr: HEALTHY.ocr };
+
+function runAgy(fx, input) {
+  const stdin = typeof input === 'string' ? input : JSON.stringify(input);
+  return spawnSync('/bin/sh', [hook], { cwd: fx.home, encoding: 'utf8', input: stdin, env: { HOME: fx.home, PATH: fx.bin, ...AGY }, timeout: 30_000 });
+}
+
+const injected = (stdout) => JSON.parse(stdout).injectSteps[0].systemMessage.systemMessage;
+
+test('Antigravity hook: 안내를 injectSteps JSON 으로 낸다', (t) => {
+  const res = runAgy(fixture(t, { tools: missingHerdr }), TOP);
+  assert.equal(res.status, 0);
+  assert.match(injected(res.stdout), /herdr: 설치되어 있지 않습니다/);
+});
+
+test('Antigravity hook: subagent 대화에서는 점검도 출력도 하지 않는다', (t) => {
+  const fx = fixture(t, { tools: missingHerdr });
+  const res = runAgy(fx, { conversationId: 'c2', rootConversationId: 'c1' });
+  assert.equal(res.status, 0);
+  assert.equal(res.stdout, '');
+  assert.equal(fx.read().cli, undefined);
+});
+
+test('Antigravity hook: 모든 CLI 가 정상이면 아무것도 출력하지 않는다', (t) => {
+  assert.equal(runAgy(fixture(t), TOP).stdout, '');
+});
+
+test('Antigravity hook: stdin 이 늦게 도착해도 subagent 를 거른다', async (t) => {
+  const fx = fixture(t, { tools: missingHerdr });
+  const child = spawn('/bin/sh', [hook], { cwd: fx.home, env: { HOME: fx.home, PATH: fx.bin, ...AGY }, stdio: ['pipe', 'pipe', 'ignore'], timeout: 30_000 });
+  let stdout = '';
+  child.stdout.on('data', (chunk) => { stdout += chunk; });
+  setTimeout(() => child.stdin.end(JSON.stringify({ conversationId: 'c2', rootConversationId: 'c1' })), 500);
+  await new Promise((resolve) => child.on('close', resolve));
+  assert.equal(stdout, '');
+});
+
+test('Antigravity hook: git.provider 는 hook 작업 폴더가 아니라 입력 cwd 의 저장소 설정을 따른다', (t) => {
+  const worktrunk = hookInRepo(t, { user: { git: { provider: 'native' } }, repo: { git: { provider: 'worktrunk' } }, antigravity: true });
+  assert.match(injected(worktrunk.res.stdout), /cargo install worktrunk/);
+  const native = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: { git: { provider: 'native' } }, antigravity: true });
+  assert.equal(native.res.stdout, '');
+});
+
+// node 가 있으면 check-cli.mjs 가, 없거나 18 미만이면 check-cli.sh 가 같은 입력으로 subagent 를 판정한다.
+const SUBAGENT_INPUTS = [
+  ['subagent', true, '{"conversationId":"c2","cwd":"/w","rootConversationId":"c1"}'],
+  ['최상위', false, '{"conversationId":"c1","cwd":"/w","rootConversationId":"c1"}'],
+  ['키 순서 반대', true, '{"rootConversationId":"c1","workspacePaths":["/w"],"conversationId":"c2"}'],
+  ['여러 줄·탭·CRLF·콜론 앞뒤 공백', true, '{\r\n\t"conversationId" :\r\n\t"c2" ,\r\n\t"rootConversationId"\r\n:\t"c1"\r\n}\r\n'],
+  ['사용자 입력 속의 키 모양 글', false, JSON.stringify({ conversationId: 'c1', lastUserInput: '{"conversationId":"zz","rootConversationId":"yy"} \\', rootConversationId: 'c1' })],
+  ['사용자 입력 속의 따옴표·역슬래시·괄호', true, JSON.stringify({ conversationId: 'c2', lastUserInput: 'a "b" \\"c\\" C:\\ }]{[ :', rootConversationId: 'c1' })],
+  ['홀수 개의 따옴표가 든 사용자 입력', true, JSON.stringify({ conversationId: 'c2', lastUserInput: '12" {', rootConversationId: 'c1' })],
+  ['역슬래시로 끝나는 값', true, JSON.stringify({ conversationId: 'c2', lastUserInput: 'C:\\', rootConversationId: 'c1' })],
+  ['중첩 객체의 같은 키', false, JSON.stringify({ conversationId: 'c1', meta: { conversationId: 'zz', list: [{ rootConversationId: 'yy' }] }, rootConversationId: 'c1' })],
+  ['rootConversationId 없음', false, '{"conversationId":"c2"}'],
+  ['conversationId 없음', false, '{"rootConversationId":"c1"}'],
+  ['빈 값', false, '{"conversationId":"","rootConversationId":"c1"}'],
+  ['null 값', false, '{"conversationId":"c2","rootConversationId":null}'],
+  ['끊긴 입력', false, '{"conversationId":"c2","rootConversationId":"c1"'],
+  ['빈 stdin', false, ''],
+  ['JSON 아님', false, 'not json'],
+];
+
+/**
+ * 지원 범위 밖 입력: 두 키 이름이나 두 값에 JSON 유니코드 이스케이프가 있는 경우. agy 가 이렇게 보내는 사례는 확인하지 못했다.
+ * node 경로는 JSON.parse 로 풀어 정확히 판정한다. sh 경로는 이스케이프를 풀지 않으므로 판정하지 않고 최상위로 보아 안내를 낸다.
+ * [이름, node 경로에서 subagent 인가, sh 경로에서 subagent 인가, 입력]
+ */
+const ESCAPED_INPUTS = [
+  ['값 이스케이프: 같은 ID(c\\u0031 = c1)', false, false, '{"conversationId":"c\\u0031","rootConversationId":"c1"}'],
+  ['값 이스케이프: 다른 ID(c\\u0032 ≠ c1)', true, false, '{"conversationId":"c\\u0032","rootConversationId":"c1"}'],
+  ['키 이스케이프(conversation\\u0049d)', true, false, '{"conversation\\u0049d":"c2","rootConversationId":"c1"}'],
+];
+
+for (const [runtime, options, sh] of [
+  ['node 있음', { tools: missingHerdr }, false],
+  ['node 없음', { node: false }, true],
+  ['node 18 미만', { node: false, tools: { ...HEALTHY, node: '#!/bin/sh\nprintf 16\n' } }, true],
+]) {
+  test(`Antigravity hook(${runtime}): 유니코드 이스케이프 입력은 ${sh ? '판정하지 않고 최상위로 보아 안내한다' : 'JSON 을 풀어 판정한다'}`, (t) => {
+    const fx = fixture(t, options);
+    for (const [name, nodeSubagent, shSubagent, input] of ESCAPED_INPUTS) {
+      const res = runAgy(fx, input);
+      assert.equal(res.status, 0, name);
+      assert.equal(res.stderr, '', name);
+      if (sh ? shSubagent : nodeSubagent) assert.equal(res.stdout, '', name);
+      else assert.match(injected(res.stdout), /설치되어 있지 않습니다|최소 18 이상/, name);
+    }
+  });
+}
+
+for (const [runtime, options] of [
+  ['node 있음', { tools: missingHerdr }],
+  ['node 없음', { node: false }],
+  ['node 18 미만', { node: false, tools: { ...HEALTHY, node: '#!/bin/sh\nprintf 16\n' } }],
+]) {
+  test(`Antigravity hook(${runtime}): 입력 형태가 달라도 subagent 대화만 거른다`, (t) => {
+    const fx = fixture(t, options);
+    for (const [name, subagent, input] of SUBAGENT_INPUTS) {
+      const res = runAgy(fx, input);
+      assert.equal(res.status, 0, name);
+      assert.equal(res.stderr, '', name);
+      if (subagent) assert.equal(res.stdout, '', name);
+      else assert.match(injected(res.stdout), /설치되어 있지 않습니다|최소 18 이상/, name);
+    }
+  });
+}

@@ -160,7 +160,8 @@ skills/issue-create              # 플러그인 루트 (Claude Code / Codex)
 전제 확인 · 중복 검사 · 성격 판정은 판정성 작업이라 값싼 모델에 맡긴다.
 
 ```text
-claude  agents/neji-verifier.md   (model: opus)
+claude  agents/claude/neji-verifier.md   (model: opus)
+agy     agents/neji-verifier.md   (model 없음: 세션 모델 상속)
 codex   agents/neji-verifier.toml (model = "gpt-5.6-luna")
 ```
 

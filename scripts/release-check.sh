@@ -33,6 +33,12 @@ if [ -n "$untracked" ]; then
   printf '✗ 추적하지 않은 테스트 파일:\n%s\n' "$untracked" >&2
   exit 1
 fi
+# 플러그인은 저장소 트리를 그대로 설치한다. agy 의 폴더 설치는 루트 밖을 가리키는 symlink 가 하나라도 있으면 거부하므로 추적 트리에 symlink 를 두지 않는다.
+links=$(git ls-files -s | awk -F '\t' '$1 ~ /^120000 / { print $2 }') || exit 1
+if [ -n "$links" ]; then
+  printf '✗ 추적 트리의 symlink:\n%s\n' "$links" >&2
+  exit 1
+fi
 echo "# commit $(git rev-parse HEAD) $(date -u +%FT%TZ) $(uname -s) $(uname -m) node $(node --version) git $(git --version | cut -d' ' -f3) wt=${SAMSARA_TEST_WT:-$(command -v wt || echo missing)} pwsh=${SAMSARA_TEST_PWSH:-$(command -v pwsh || echo missing)}"
 total=0; pass=0; fail=0; skip=0; todo=0; failed=
 for f in $(git ls-files '*.test.mjs' | sort); do

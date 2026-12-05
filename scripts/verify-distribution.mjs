@@ -12,7 +12,7 @@
  * fail 이 하나라도 있으면 exit 1. 검사는 임시 폴더와 격리한 HOME 에서만 쓴다. 검사 대상 폴더는 바꾸지 않는다.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -117,6 +117,60 @@ function manifestPaths(ctx) {
     if (!existsSync(path.join(ctx.plugin, 'skills', skill, 'SKILL.md'))) problems.push(`skills/${skill}/SKILL.md 없음`);
   }
   return problems.length ? fail(problems.join('; ')) : pass(`매니페스트 ${manifests.length + 1}개, 스킬 ${skillNames(ctx.plugin).length}개, hook 명령 ${hookCommands(ctx.plugin).length}개`);
+}
+
+/**
+ * 배포물에는 일반 파일과 폴더만 둔다. symlink 는 대상과 상관없이, FIFO·소켓·장치 파일은 모두 실패로 본다.
+ * agy 의 폴더 설치(1.5.24)는 루트 밖·끊김·순환·상위 폴더로 돌아오는 symlink(형제 폴더끼리의 상호 순환 포함)와 특수 파일을 만나면
+ * 설치 전체를 거부한다. 그 해석 규칙을 하나씩 흉내 내면 빠뜨리는 경우가 생기므로, 이 검사는 symlink 를 모두 거부한다.
+ * 그래서 agy 보다 엄격하다. 루트 안의 정상 링크(agy 는 설치한다)도 실패다. 추적 트리에는 symlink 가 없고(release-check 가 mode 120000 을 막는다)
+ * 마켓플레이스 설치본에도 없으므로, 실패는 작업 폴더의 로컬 파일이 섞였다는 뜻이다.
+ * 검사 대상 루트 자체가 symlink 인 것은 허용한다(Claude Code 캐시의 옛 버전 폴더가 symlink 다).
+ * 파일을 열지 않고 종류와 권한만 본다. FIFO 를 열면 작성자가 없을 때 검사가 멈추기 때문이다.
+ * 일반 파일에 읽기 권한이 없거나 폴더에 읽기·탐색 권한이 없으면 실패다. agy 1.5.24 도 이런 폴더는 설치를 거부한다.
+ */
+export function treeEntries(ctx) {
+  let root;
+  try {
+    root = realpathSync.native(path.resolve(ctx.plugin));
+  } catch (error) {
+    return fail(`설치본 루트를 해석하지 못했다: ${error.code ?? error.message}`);
+  }
+  const problems = [];
+  let count = 0;
+  const walk = (dir, relativeDir) => {
+    let entries;
+    try {
+      accessSync(dir, constants.R_OK | constants.X_OK);
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch (error) {
+      problems.push(`${relativeDir}: 폴더 접근 실패 (${error.code ?? error.message})`);
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      const rel = path.posix.join(relativeDir, entry.name);
+      count += 1;
+      if (entry.isSymbolicLink()) {
+        problems.push(`${rel}: symlink -> ${readlinkSync(full)}`);
+      } else if (entry.isDirectory()) {
+        walk(full, rel);
+      } else if (entry.isFile()) {
+        try {
+          accessSync(full, constants.R_OK);
+        } catch (error) {
+          problems.push(`${rel}: 파일 읽기 실패 (${error.code ?? error.message})`);
+        }
+      } else {
+        const st = lstatSync(full);
+        const kind = st.isFIFO() ? 'FIFO' : st.isSocket() ? '소켓' : st.isCharacterDevice() || st.isBlockDevice() ? '장치 파일' : '특수 파일';
+        problems.push(`${rel}: ${kind}`);
+      }
+    }
+  };
+  walk(root, '.');
+  if (!problems.length) return pass(`항목 ${count}개, 모두 접근 가능한 일반 파일·폴더`);
+  return fail(`${problems.join('; ')} — 배포물에는 접근 가능한 일반 파일·폴더만 둔다. 이 검사는 agy 보다 엄격해 루트 안의 정상 symlink 도 거부한다. 작업 폴더를 그대로 넘겼다면 git archive 사본을 쓴다`);
 }
 
 function hookCommands(plugin) {
@@ -390,12 +444,20 @@ export const CHECKS = [
   { id: 'cache-copy-policy', t: ['T49'], title: 'cache 복사 과정에서 .issue 와 secret 제외', run: cachePolicy },
 ];
 
+/** 다른 검사보다 먼저 돈다. 실패하면 복사·파일 읽기·모듈 로드를 하지 않고 나머지를 not-run 으로 남긴다. */
+export const TREE_CHECK = { id: 'tree-entries', t: [], title: '설치본에는 접근 가능한 일반 파일·폴더만 있다 (agy 폴더 설치보다 엄격)', run: treeEntries };
+
 export async function verifyDistribution({ plugin: given, skipTests = false } = {}) {
   const work = mkdtempSync(path.join(tmpdir(), 'samsara-verify-'));
   try {
     const plugin = given ? path.resolve(given) : pluginCacheCopy(work);
+    const tree = { id: TREE_CHECK.id, t: TREE_CHECK.t, title: TREE_CHECK.title, ...treeEntries({ plugin }) };
+    if (tree.status !== 'pass') {
+      const skipped = CHECKS.map((check) => ({ id: check.id, t: check.t, title: check.title, ...notRun('tree-entries 실패: 복사·파일 읽기가 멈추거나 실패할 수 있어 돌리지 않았다') }));
+      return { plugin: given ? plugin : `HEAD 사본 (${REPO})`, platform: process.platform, node: process.version, results: [tree, ...skipped] };
+    }
     const ctx = { work, plugin, skipTests, standalone: standaloneCopies(plugin, work) };
-    const results = [];
+    const results = [tree];
     for (const check of CHECKS) {
       let outcome;
       try {

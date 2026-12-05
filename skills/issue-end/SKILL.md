@@ -204,7 +204,8 @@ skills/issue-end              # 플러그인 루트 (Claude Code / Codex)
 # 서브에이전트
 
 ```text
-claude  agents/neji-verifier.md   (model: opus)
+claude  agents/claude/neji-verifier.md   (model: opus)
+agy     agents/neji-verifier.md   (model 없음: 세션 모델 상속)
 codex   agents/neji-verifier.toml (model = "gpt-5.6-luna")
 ```
 

@@ -2,7 +2,7 @@
 /**
  * Rebuilds skills/issue-{start,end,merge}/contracts/issue-phase-capability-bundle-v1.json.
  *
- * Closure paths are relative to the plugin root (`skills/<name>/...`), which is the layout
+ * Closure covers SKILL.md and references/*.md of each phase skill. Paths are relative to the plugin root (`skills/<name>/...`), which is the layout
  * both Claude Code and Codex install. Phases and fixed fields are carried over from the
  * existing bundle; only the closure, mirrors and digests are recomputed.
  *
@@ -40,6 +40,8 @@ export function closurePaths(root) {
     const base = posix('skills', skill);
     paths.push(
       posix(base, 'SKILL.md'),
+      // SKILL.md 가 "먼저 읽는다" 로 지정하는 reference 도 같은 raw-byte 폐쇄로 묶는다(분할 뒤 절차 변조·누락 탐지).
+      ...listFiles(root, posix(base, 'references'), (name) => name.endsWith('.md')),
       posix(base, 'contracts', `${skill}-phase-api-v1.json`),
       ...listFiles(root, posix(base, 'schemas', 'issue-phase'), () => true),
       ...listFiles(root, posix(base, 'scripts'), (name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs')),

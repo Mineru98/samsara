@@ -19,9 +19,9 @@
   ],
   "skills": "./skills/",
   "agents": [
-    "./agents/itachi-merge-critic.md",
-    "./agents/neji-verifier.md",
-    "./agents/shikamaru-merge-analyst.md",
-    "./agents/yamato-merge-resolver.md"
+    "./agents/claude/itachi-merge-critic.md",
+    "./agents/claude/neji-verifier.md",
+    "./agents/claude/shikamaru-merge-analyst.md",
+    "./agents/claude/yamato-merge-resolver.md"
   ]
 }
