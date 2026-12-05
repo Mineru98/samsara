@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 423,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "7b24f117fc26cf898ecedf329cd6d8a1d730c3da",
+  "reviewedSha": "6d12cc8cf805288b080fff494f62de76a93a9238",
+  "coverage": {
+    "total_files": 7,
+    "reviewed_files": 7,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-body.mjs",
+      "start_line": 51,
+      "end_line": 52,
+      "category": "bug",
+      "severity": "medium",
+      "content": "완료 기준 제목과 빈 줄 뒤에 공백 네 칸으로 들여쓴 `- [ ] example`만 넣어도 검사가 통과한다. GitHub Markdown은 해당 줄을 들여쓰기 코드 블록으로 렌더링하므로 실제 체크박스가 없는 이슈가 등록된다. bodyErrors의 반환값이 빈 배열임을 확인했다."
+    }
+  ]
+}

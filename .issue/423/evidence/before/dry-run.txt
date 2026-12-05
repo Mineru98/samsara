@@ -1,0 +1,5 @@
+(dry-run) gh issue create --title sample --body-file /home/mineru/Documents/Github/samsara-issue-423/.issue/423/x.md --label bug --label version:0.4.4
+
+아무것도 생성하지 않았다.
+VERSION_LABEL=version:0.4.4
+exit=0
