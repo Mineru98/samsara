@@ -68,7 +68,7 @@ export function detectRunners(env = process.env) {
   return Object.fromEntries(RUNNERS.map((r) => [r, Boolean(findCommand(r, env))]));
 }
 
-/** 허용되지 않는 값은 경고하고 미설정으로 본다. 설치 상태와 질문으로 다시 정한다. */
+/** 허용되지 않는 값은 경고하고 미설정으로 본다. 설치 상태로 실행 계열을 정한다. */
 function configuredRunner() {
   const { value, error } = resolveSettingOrInvalid('merge.resolverRunner', { root: findRepoRoot() });
   if (error) console.error(`! ${error.message} — 설정이 없는 것으로 보고 설치 상태로 정한다.`);
