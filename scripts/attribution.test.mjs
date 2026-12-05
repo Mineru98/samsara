@@ -202,7 +202,7 @@ test('issue-start comment phase는 푸터가 없는 코멘트만 게시 효과�
  */
 test('#259 0.4.0 설계 문서와 사용자 문서에 attribution 줄이 없다', () => {
   const { findAttribution } = copies[0].media;
-  const files = spawnSync('git', ['ls-files', 'docs/architecture/0.4.0', 'README.md', 'skills/*/SKILL.md', 'skills/*/references/*.md'], {
+  const files = spawnSync('git', ['ls-files', 'docs/architecture/0.4.0', 'README.md', 'docs/configuration.md', 'docs/installation.md', 'docs/lore.md', 'docs/operations.md', 'docs/platforms.md', 'docs/security.md', 'skills/*/SKILL.md', 'skills/*/references/*.md'], {
     cwd: repo, encoding: 'utf8',
   }).stdout.split('\n').filter((file) => file.endsWith('.md'));
   assert.ok(files.some((file) => file.startsWith('docs/architecture/0.4.0/')), '0.4.0 문서를 찾지 못했다');

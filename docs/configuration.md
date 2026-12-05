@@ -1,0 +1,99 @@
+# 설정 상세
+
+자주 쓰는 키는 [README 의 설정](../README.md#설정)에 있습니다. 전체 스키마와 결정 근거는 [ADR-019](architecture/0.4.0/adr/ADR-019-configuration-schema-precedence.md) 에 있습니다.
+
+## 설정 파일
+
+설정은 사용자 파일 하나와 저장소 파일 하나에 둡니다. 두 파일은 같은 키 구조를 씁니다. 플러그인은 바꾼 키만 병합해 원자적으로 저장합니다.
+
+| 파일 | 범위 | 주로 담는 키 |
+| --- | --- | --- |
+| `~/.issue/settings.json` | 이 컴퓨터의 사용자 설정 | `worktree.layout`, `git.defaultBaseBranch`, `git.provider`, `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.*`, `docs.*`, gh-setup 의 `platform`·`gh` 등, `cli` |
+| `<주 체크아웃>/.issue/settings.json` | 일반 저장소의 공유 설정(git 무시 대상) | `git.baseBranch`, `merge.noCi`, 저장소에서만 바꿀 키 |
+| `<git-common-dir>/samsara/settings.json` | bare 저장소의 공유 설정 | 위 저장소 설정과 같은 키 |
+
+0.3.x 에서 쓰던 사용자 설정과 일반 저장소 설정은 그대로 읽힙니다. 새 경로가 없고 예전 사용자 설정 `~/.issue-plugin/settings.json` 만 있으면 새 경로로 한 번 복사하고 그 사실을 알립니다. 예전 파일은 지우지 않습니다. bare 저장소의 기존 워크트리별 `.issue/settings.json` 은 자동으로 이관하지 않습니다.
+
+설정을 쓸 때마다 `schemaVersion` 과 `updatedAt` 을 다시 적습니다.
+
+## 값을 정하는 순서
+
+키 하나는 다음 순서로 정해집니다.
+
+1. 실행할 때 넘긴 명시적 값
+2. 저장소 설정
+3. 사용자 설정
+4. 안전한 기본값
+
+`worktree.layout`(`--layout`), `git.provider`(세션 시작 CLI 점검 포함), `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.type`, `docs.type` 을 이 규칙으로 읽습니다. `provider.jira` 와 `docs.confluence` 같은 접속 설정은 사용자 설정에서 읽습니다. 기준 브랜치는 따로 정한 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 씁니다.
+
+`git.worktrunk.autoSetup` 과 `git.worktrunk.hooksEnabled` 의 `true` 는 사용자 설정에서만 받습니다. 저장소 설정은 끄는 값만 반영합니다.
+
+## 승인 정책 키
+
+`merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없습니다. 저장소 설정과 사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 저장소 설정에서만 읽습니다.
+
+`merge.autoProceed` 가 켜져 있어도 merge 와 이슈 close 는 승인 기록과 실행 직전 재검증을 거칩니다. 충돌 해소 push 는 비평 에이전트의 통과 판정을 기록한 뒤, 한쪽 경로를 고를 결정과 warnings 가 없고 fast-forward 일 때 묻지 않고 실행합니다. 워크트리 정리는 자동 판정을 통과하면 승인 기록 없이 지웁니다. 조건은 [통합 검증과 이슈 close 절차](../skills/issue-merge/references/verify-and-close.md)에 있습니다.
+
+## 값 검사
+
+허용되지 않는 값(`"git": { "provider": "foo" }`, 문자열 `"false"` 같은 잘못된 형식)을 쓰려 하면 `SETTINGS_INVALID` 로 멈추고 파일은 그대로 둡니다. 파일에 이미 잘못된 값이 있으면 그 키를 읽을 때 처리합니다.
+
+| 키 | 잘못된 값을 만났을 때 |
+| --- | --- |
+| `provider.type` | 다른 트래커에 쓰지 않도록 멈춥니다 |
+| `docs.type` | 게시 경고를 냅니다 |
+| `issue.createMode` | 경고한 뒤 `issue-first` 로 동작합니다 |
+| `worktree.layout` | 배치를 다시 묻습니다 |
+| `merge.resolverRunner` | 경고한 뒤 설치 상태로 정합니다 |
+| `git.provider` | 세션 시작 점검은 `native` 로 봅니다 |
+| `merge.autoProceed` | `false` 로 봅니다 |
+
+플러그인이 모르는 키는 지우지 않고 남기며, 새로 생길 때 경고 한 줄을 냅니다.
+
+토큰·비밀번호처럼 보이는 키(`token`, `password`, `secret`, `apiKey` 등)와 GitHub 토큰 형태의 값은 `SETTINGS_SECRET` 으로 거부합니다. 토큰은 환경변수에 두고 그 이름을 `tokenEnv` 에 적습니다.
+
+설정을 쓰는 node 경로(`issue-merge ci --set`, 배치·기준 브랜치 기록, 세션 시작 점검, gh-setup 의 node 경로)는 같은 저장 함수를 거칩니다. gh-setup 의 python 경로도 lock 안에서 자기 키만 얹어 원자적으로 씁니다. 이 경로는 키별 스키마 검사(`SETTINGS_INVALID`)를 하지 않지만 GitHub 토큰 형태의 값은 `SETTINGS_SECRET` 으로 거부합니다. sh·ps1 폴백은 파일이 없을 때만 만듭니다.
+
+## 외부 연동
+
+### Jira
+
+이슈의 생성·조회·코멘트·라벨·종료를 Jira 로 돌립니다. PR 은 계속 GitHub 에 올라가므로 `gh` 로그인은 그대로 필요합니다. `~/.issue/settings.json` 에 적습니다.
+
+```json
+{
+  "provider": {
+    "type": "jira",
+    "jira": {
+      "baseUrl": "https://acme.atlassian.net",
+      "projectKey": "ACME",
+      "email": "me@acme.com",
+      "tokenEnv": "JIRA_API_TOKEN"
+    }
+  }
+}
+```
+
+토큰은 `tokenEnv` 가 가리키는 환경변수에 둡니다. 선택 키와 번호 표기 규칙은 [이슈 워크플로 설정](../skills/issue-create/references/provider-settings.md)에 있습니다.
+
+### Confluence
+
+`docs.type` 을 `confluence` 로 두면 Confluence Cloud 에 증거 리포트를 페이지로 올리고 webp 증거를 첨부합니다. 게시에 실패하면 경고를 남기고 흐름은 이어집니다.
+
+```json
+{
+  "docs": {
+    "type": "confluence",
+    "confluence": {
+      "baseUrl": "https://acme.atlassian.net/wiki",
+      "spaceKey": "ENG",
+      "parentPageId": "123456",
+      "email": "me@acme.com",
+      "tokenEnv": "CONFLUENCE_API_TOKEN"
+    }
+  }
+}
+```
+
+`baseUrl`, `spaceKey`, `parentPageId`, `email` 은 필수입니다. `tokenEnv` 를 생략하면 `CONFLUENCE_API_TOKEN` 을 읽습니다. 위 값은 예시입니다.

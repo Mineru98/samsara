@@ -1,0 +1,50 @@
+# 강제 범위와 신뢰 경계
+
+SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립니다. 같은 OS 사용자 권한과 GitHub 자격 증명을 가진 사람이나 에이전트가 `git`·`gh` 를 직접 실행하면 막지 못합니다. 강한 보장이 필요하면 GitHub 쪽 보호를 함께 켭니다.
+
+## 강제하는 범위
+
+| 대상 | 스크립트가 막는 것 | 막지 못하는 것 |
+| --- | --- | --- |
+| PR merge | `issue-merge merge` 에서 승인 기록, head·base·본문·checks 재검증, `--match-head-commit`, merge 뒤 merge commit 확인. base 에 merge queue 가 켜져 있으면 queue 에 넣는 데서 멈추고 `MERGE_QUEUED` 로 보류 | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 만 원자적으로 고정) |
+| 이슈 close | `issue-merge close` 에서 merge 승인과 PR `MERGED`·merge commit 확인. 이번 merge 의 통합 실패가 기록돼 있으면 `--integration passed` 없이 이슈를 닫을 수 없음 | 통합 테스트 실행과 통과 여부 확인, `gh issue close`·웹 UI, SAMSARA 를 거치지 않은 merge 의 자동 close |
+| 워크트리 정리 | `issue-merge cleanup` 이 실행 직전에 대상 워크트리와 상태를 다시 판정. 자동 판정을 통과하지 못하면 승인 기록이 있어야 지움. 미커밋 변경은 승인과 `--force` 가 있어야 버림. Worktrunk 워크트리는 dirty·locked 면 지우지 않음 | 자동 판정을 통과한 워크트리는 승인 기록 없이 지움. `git worktree remove`·`git push --delete` 직접 실행 |
+| 브랜치 push | `branch-push` 는 원격 head 가 로컬 HEAD 의 조상일 때만 force 없이 push. 아니면 exit 3 으로 멈춤(`REMOTE_HISTORY_REWRITE`, `REMOTE_AHEAD`, `REMOTE_HISTORY_UNVERIFIED`) | 사용자가 직접 실행하는 `git push --force` |
+| ontology guard | 검증기를 못 쓰면 막음. 스킬 폴더만 설치하면 `ISSUE_ONTOLOGY_ROOT` 없이는 막음 | guard 가 받는 사실은 호출 스크립트가 만듦. 사실 수집이 틀리면 guard 도 틀림 |
+| secret 검사 | 커밋할 변경의 추가된 줄에서 내장 패턴 8종을, 변경 파일에서 민감한 파일명(`.env`, `.npmrc`, 키 파일 등. `.env.example` 류는 제외)을 찾음. `.gitattributes`·textconv 로 가릴 수 없음. 검사하지 못한 파일이 있거나 검사할 변경이 없으면 통과로 표시하지 않음 | 패턴 밖 형식, 압축·암호화된 binary, 작업 브랜치 push(`branch-push`)와 Confluence 게시. 아래 [secret 검사의 한계](#secret-검사의-한계) 참고 |
+| 승인 주체 | 승인 기록이 `approve` 로 만들어진 뒤 바뀌지 않았는지(MAC), 대상·만료·저장소가 맞는지 | 실제로 사람이 승인했는지. 서명 키는 같은 OS 사용자면 읽을 수 있음 |
+
+## 로컬 lock 과 원격
+
+lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로 막습니다. 다른 clone, 다른 기계, 사용자 터미널, GitHub 웹 UI·Actions 는 이 lock 을 모릅니다. 원격 경쟁은 조건부 원격 연산(`--match-head-commit`, `--force-with-lease`)과 서버 규칙이 막고, 결과가 어긋나면 원격 상태를 정본으로 봅니다.
+
+## 서버 측 보호 권장 설정
+
+기본 브랜치에 아래를 켜 두면 SAMSARA 를 거치지 않은 실행도 서버가 막습니다. `issue-merge merge` 는 base 의 merge queue, branch protection, ruleset, required up-to-date 를 조회해 `governance` 로 보고합니다. 설정을 대신 바꾸지는 않습니다.
+
+* branch protection 또는 ruleset 에서 force push 와 브랜치 삭제 금지
+* required status checks 와 required review
+* 필요하면 merge queue. 켜면 SAMSARA 의 merge 는 queue 에 넣는 데서 멈추고, 같은 명령을 다시 실행하면 원격이 `MERGED` 인지 확인합니다
+* 에이전트용 토큰은 필요한 저장소·권한만 가진 것으로 분리
+
+기본 브랜치에 push 를 막으면 `issue-start` 의 증거 push 는 `evidence/issue-<번호>` 브랜치로 넘어갑니다.
+
+근거는 [ADR-007·ADR-008 의 강제 범위와 한계](architecture/0.4.0/11-adr.md#강제-범위와-한계) 와 [14. 강제 범위](architecture/0.4.0/14-security-packaging-validation.md#강제-범위) 에 있습니다.
+
+## hook 과 환경 준비의 신뢰 경계
+
+**SessionStart hook.** `hooks/check-cli.sh` 가 실행하는 외부 명령은 조회뿐입니다. 점검 대상 CLI 의 `--version`, 저장소 설정 위치를 찾는 `git rev-parse`·`git worktree list`, 설치 안내가 필요할 때 패키지 관리자를 찾는 `command -v` 입니다. 설치 명령은 출력만 하고 실행하지 않습니다. `~/.issue/settings.json` 에 `cli` 키를 쓰며, 쓸 때마다 `schemaVersion`·`updatedAt` 을 다시 적습니다.
+
+**환경 준비 hook.** 워크트리의 `.config/wt.toml` 은 저장소에 커밋된 코드라 누구나 바꿀 수 있습니다. 그래서 `pre-start` hook 은 사용자가 명령을 보고 승인한 것만, 승인한 명령 그대로일 때만 실행합니다. 승인은 `<git-common-dir>/samsara/environment-approvals.json` 에 명령 sha256 으로 남습니다. 승인한 명령은 사용자 권한으로 실행되므로, 무엇을 하는지 읽고 승인합니다.
+
+**저장소의 Git hook.** 워크트리 생성·커밋이 부르는 저장소 자체의 Git hook(`post-checkout` 등), filter, credential helper 는 사용자의 저장소 설정이라 끄지 않습니다. 커밋 전 검사(`commit-check`)는 저장소가 지정한 diff 프로그램을 실행하지 않습니다.
+
+## secret 검사의 한계
+
+* 내장 패턴은 알려진 형식 8종입니다. 저장소에 `.gitleaks.toml` 이 있거나 `--scanner gitleaks` 를 주면 내장 패턴 대신 gitleaks 를 씁니다. gitleaks 를 실행할 수 없으면 내장 패턴으로 대신하지 않고 `scanner-unavailable` 로 보고합니다.
+* 내장 검사는 검사 대상 diff 가 아주 크면 실패합니다. 70MB 텍스트 파일을 함께 stage 하면 검사 전체가 `unknown` 이 되고, 다른 파일에 든 토큰도 검출 목록에 나오지 않습니다. `unknown` 은 깨끗하다는 뜻이 아닙니다.
+* `commit-check` 는 보고용이라 커밋을 막지 않습니다. `requiresApproval` 이 켜지면 스킬이 커밋 전에 사용자에게 묻습니다. 증거 미러 push 는 secret 의심이 있거나 검사를 끝내지 못하면 보류합니다. 그 앞에 실행되는 작업 브랜치 push(`branch-push`)와 Confluence 게시에는 이 검사가 걸리지 않습니다.
+* 검사 결과가 깨끗해도 비밀값이 없다는 보장이 아닙니다.
+* Journal 과 실패 출력의 가림은 알려진 토큰 형식, 이름이 민감한 환경변수의 값(8자 이상), 이름이 민감한 `NAME=값` 의 값(8자 이상), URL 의 `user:password@` 에 적용됩니다.
+
+전체 내용은 [15. Environment Setup Trust Boundary](architecture/0.4.0/15-environment-trust-boundary.md) 와 [14. 신뢰 경계](architecture/0.4.0/14-security-packaging-validation.md#신뢰-경계) 에 있습니다.

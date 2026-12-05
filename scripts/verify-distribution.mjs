@@ -99,7 +99,7 @@ async function manifestVersions(ctx) {
 
 function manifestPaths(ctx) {
   const problems = [];
-  const manifests = ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.grok-plugin/plugin.json'];
+  const manifests = ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json'];
   for (const rel of manifests) {
     const manifest = readJson(path.join(ctx.plugin, rel));
     if (manifest.name !== 'samsara') problems.push(`${rel}: name=${manifest.name}`);
@@ -247,7 +247,7 @@ function guardStandalone(ctx) {
 function isolatedEnv(ctx, name) {
   const home = mkdtempSync(path.join(ctx.work, `${name}-`));
   const env = { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share') };
-  for (const key of Object.keys(env)) if (/^(GH_|GITHUB_|GIT_|ISSUE_|SAMSARA_|CLAUDE_|CODEX_|GROK_)/.test(key)) delete env[key];
+  for (const key of Object.keys(env)) if (/^(GH_|GITHUB_|GIT_|ISSUE_|SAMSARA_|CLAUDE_|CODEX_)/.test(key)) delete env[key];
   env.GIT_CEILING_DIRECTORIES = ctx.work;
   return env;
 }
@@ -380,7 +380,7 @@ export const CHECKS = [
   { id: 'hook', t: ['T63'], title: 'SessionStart hook 이 설치본에서 돌고 버전·읽기 조회만 실행한다', run: hook },
   { id: 'security-tests', t: [...new Set(SECURITY_TESTS.flatMap((s) => s.t))].sort(), title: '보안 테스트 묶음이 설치본에서 통과한다', run: securityTests },
   {
-    id: 'marketplace-install', t: ['T40'], title: 'Claude Code·Codex·Grok 마켓플레이스 실제 설치',
+    id: 'marketplace-install', t: ['T40'], title: 'Claude Code·Codex 마켓플레이스 실제 설치',
     run: () => notRun('실제 plugin install 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 커밋된 HEAD 트리(git archive) 사본으로 대신 검사했다'),
   },
   {

@@ -10,7 +10,6 @@ import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync 
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 import { buildPlan, detectOs, detectPackageManagers, planContext } from '../skills/gh-setup/scripts/gh-env.mjs';
 import { SETTINGS_PATH, findRepoRoot, readIssueSettings, resolveSetting } from '../skills/issue-start/scripts/issue-common.mjs';
 import { LockError } from '../skills/issue-start/scripts/issue-lock.mjs';
@@ -18,7 +17,6 @@ import { SETTINGS_SCHEMA, SettingsError, updateSettingsFile } from '../skills/is
 import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
-const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-cli.sh');
 
 const GIT_INSTALL = {
   macos: 'brew install git',
@@ -287,32 +285,10 @@ function main() {
   const text = lines.join('\n');
 
   // Claude Code·Codex 는 SessionStart 의 평문 stdout 을 모델에게만 넘긴다. systemMessage 라야 사용자 화면에 보인다.
-  if (process.env.CLAUDE_PLUGIN_ROOT && !process.env.GROK_HOOK_EVENT) {
+  if (process.env.CLAUDE_PLUGIN_ROOT) {
     console.log(JSON.stringify({ systemMessage: text, hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
   } else {
     console.log(text);
-  }
-
-  if (process.env.GROK_HOOK_EVENT) {
-    const problems = failing.map((tool) => {
-      const { status, version } = records[tool.name];
-      return status === 'outdated' ? `${tool.name} ${version} < ${tool.min}` : `${tool.name} 미설치`;
-    });
-    const why = {
-      corrupt: 'settings.json 이 깨져 기록 못 함',
-      newer: 'settings.json 이 새 schemaVersion 이라 기록 못 함',
-      locked: '설정 lock 을 다른 프로세스가 쥐고 있어 기록 못 함',
-      'unknown-lock-owner': `남은 설정 lock ${recorded.error?.claim ?? recorded.error?.path} 때문에 기록 못 함`,
-      'lock-error': `설정 lock 오류(${recorded.error?.code})로 기록 못 함`,
-      'written-lock-lost': '기록 중 설정 lock 이 바뀜',
-      unwritable: 'settings.json 에 쓸 수 없어 기록 못 함',
-      stranded: 'settings.json 에 쓸 수 없어 기록 못 함',
-    }[recorded.result];
-    if (why) problems.push(why);
-    console.error(
-      `[samsara] CLI 점검: ${problems.join(', ')}. 설치 안내는 sh "${ENTRY}" 를 직접 실행해 확인하세요 (기록: ${SETTINGS_PATH} 의 cli 키)`,
-    );
-    process.exitCode = 1;
   }
 }
 

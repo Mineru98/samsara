@@ -85,7 +85,7 @@ function seedRepo({ withTags, withOrigin }) {
   git('config', 'commit.gpgsign', 'false');
 
   writeFileSync(path.join(root, 'VERSION'), '0.3.2\n');
-  for (const dir of ['.claude-plugin', '.codex-plugin', '.grok-plugin']) {
+  for (const dir of ['.claude-plugin', '.codex-plugin']) {
     mkdirSync(path.join(root, dir), { recursive: true });
     writeFileSync(path.join(root, dir, 'plugin.json'),
       JSON.stringify({ name: 'x', version: '0.3.2', description: '0.3.2 는 본문에도 나온다' }, null, 2) + '\n');
@@ -399,9 +399,9 @@ test('원격에만 태그가 있으면 날 git 오류 대신 이유를 알려 �
 test('한 파일이라도 렌더에 실패하면 아무 파일도 바꾸지 않는다', (t) => {
   const root = seedRepo({ withTags: true });
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  // 목록 6번째 파일만 특수 포맷 + 경로 밖 중첩 "version" 으로 만들어 폴백 개수 대조를 터뜨린다
+  // 목록 5번째 파일만 특수 포맷 + 경로 밖 중첩 "version" 으로 만들어 폴백 개수 대조를 터뜨린다
   writeFileSync(
-    path.join(root, '.grok-plugin', 'plugin.json'),
+    path.join(root, 'tools', 'issue-ontology', 'package.json'),
     '{\n\t"version": "0.3.2",\n\t"nested": { "version": "0.3.2" }\n}\n',
   );
   const before = VERSION_SOURCES.map((source) => readFileSync(path.join(root, source.file), 'utf8'));
@@ -411,7 +411,7 @@ test('한 파일이라도 렌더에 실패하면 아무 파일도 바꾸지 않�
   assert.match(failed.stderr, /치환 개수가 다르다/);
   assert.match(failed.stderr, /어떤 파일도 바꾸지 않았다/);
 
-  // 앞선 5개가 이미 바뀐 "반쯤 bump" 상태가 남으면 안 된다
+  // 앞선 4개가 이미 바뀐 "반쯤 bump" 상태가 남으면 안 된다
   VERSION_SOURCES.forEach((source, index) => {
     assert.equal(readFileSync(path.join(root, source.file), 'utf8'), before[index], `${source.file} 가 바뀌었다`);
   });
@@ -422,7 +422,7 @@ test('pr 도 버전 소스가 온전하지 않으면 거부한다', (t) => {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bumped = run(root, ['bump', 'patch', '--branch']);
   assert.equal(bumped.status, 0, bumped.stderr);
-  writeFileSync(path.join(root, '.grok-plugin', 'plugin.json'), '{ broken json');
+  writeFileSync(path.join(root, '.codex-plugin', 'plugin.json'), '{ broken json');
 
   const blocked = run(root, ['pr', 'v0.3.3', '--dry-run']);
   assert.equal(blocked.status, 3);
@@ -487,7 +487,7 @@ test('버전 소스 파일이 사라지면 drift 가 0 이어도 release 를 막
   t.after(() => rmSync(root, { recursive: true, force: true }));
   run(root, ['bump', 'patch']);
   spawnSync('git', ['commit', '-qam', 'chore(release): bump'], { cwd: root, encoding: 'utf8' });
-  unlinkSync(path.join(root, '.grok-plugin', 'plugin.json'));
+  unlinkSync(path.join(root, '.codex-plugin', 'plugin.json'));
   spawnSync('git', ['commit', '-qam', 'chore: drop manifest'], { cwd: root, encoding: 'utf8' });
 
   const current = run(root, ['current']);
@@ -765,12 +765,12 @@ test('set 은 값이 빈 파일도 채운다 — 고칠 수 있는 상태를 거
 test('set 이 고칠 수 없는 것은 이유를 대고 막는다', (t) => {
   const root = seedRepo({ withTags: true });
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeFileSync(path.join(root, '.grok-plugin', 'plugin.json'), '{ broken');
+  writeFileSync(path.join(root, '.codex-plugin', 'plugin.json'), '{ broken');
   const blocked = run(root, ['set', '0.3.2']);
   assert.equal(blocked.status, 3);
   assert.match(blocked.stderr, /JSON 파싱 실패/);
   assert.match(blocked.stderr, /set 으로는 고칠 수 없다/);
-  assert.match(blocked.stderr, /\.grok-plugin\/plugin\.json/, '어느 파일인지 알려야 한다');
+  assert.match(blocked.stderr, /\.codex-plugin\/plugin\.json/, '어느 파일인지 알려야 한다');
 });
 
 test('set 은 올리지 않는다 — 지정한 값을 그대로 쓴다', (t) => {

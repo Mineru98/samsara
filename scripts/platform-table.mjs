@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * platform-table.mjs — README `플랫폼별 설치·실행 확인 결과` 표의 저장소 검사 행을 실측으로 다시 쓴다 (#220).
+ * platform-table.mjs — docs/platforms.md `저장소 검사` 표의 행을 실측으로 다시 쓴다 (#220).
  *
  *   node scripts/platform-table.mjs           HEAD 에서 전체 `*.test.mjs` 와 verify-distribution 을 돌려 행을 다시 쓴다
  *   node scripts/platform-table.mjs --check   테스트를 돌리지 않고 행의 파일 수·코드 트리가 HEAD 와 같은지만 본다
  *
  * 테스트는 저장소 밖 임시 TMPDIR 에서 돌리고 끝나면 지운다.
- * 코드 트리는 README.md·.issue/ 를 뺀 HEAD 트리의 해시다. squash merge 로 측정한 커밋이 사라져도 트리가 같으면 --check 가 통과한다.
+ * 코드 트리는 README.md·docs/platforms.md·.issue/ 를 뺀 HEAD 트리의 해시다. squash merge 로 측정한 커밋이 사라져도 트리가 같으면 --check 가 통과한다.
  * 테스트·배포 검사에 실패가 있거나 --check 가 어긋나면 exit 1.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -18,7 +18,9 @@ import path from 'node:path';
 const ROWS = /^\| [^|\n]+ · 저장소 검사 \|.*$/gm;
 const LABEL = `${os.type()} ${os.machine()}`;
 const rowOf = (label) => new RegExp(`^\\| ${label} · 저장소 검사 \\|.*$`, 'm');
-const OUTSIDE_DOCS = ['--', '.', ':(exclude)README.md', ':(exclude).issue'];
+const TABLE = 'docs/platforms.md';
+const DOC_FILES = ['README.md', TABLE];
+const OUTSIDE_DOCS = ['--', '.', ...DOC_FILES.map((f) => `:(exclude)${f}`), ':(exclude).issue'];
 
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const testFiles = (root) => git(root, 'ls-files', '*.test.mjs').split('\n').filter(Boolean);
@@ -26,7 +28,7 @@ const testFiles = (root) => git(root, 'ls-files', '*.test.mjs').split('\n').filt
 function codeTree(root) {
   const entries = git(root, 'ls-tree', '-r', 'HEAD').split('\n').filter((l) => {
     const file = l.slice(l.indexOf('\t') + 1);
-    return file !== 'README.md' && !file.startsWith('.issue/');
+    return !DOC_FILES.includes(file) && !file.startsWith('.issue/');
   });
   return createHash('sha256').update(entries.join('\n')).digest('hex').slice(0, 12);
 }
@@ -81,9 +83,9 @@ function renderRow(m) {
     + `${reasons ? ` skip 사유는 ${reasons}` : ''} |`;
 }
 
-function check(root, readme) {
-  const rows = readme.match(ROWS);
-  if (!rows) return ['README 에 저장소 검사 행이 없다'];
+function check(root, doc) {
+  const rows = doc.match(ROWS);
+  if (!rows) return [`${TABLE} 에 저장소 검사 행이 없다`];
   return rows.flatMap((row) => checkRow(root, row).map((p) => `${row.split(' | ')[0].slice(2)}: ${p}`));
 }
 
@@ -93,16 +95,16 @@ function checkRow(root, row) {
   const problems = [];
   if (!/ · 저장소 검사 \| 확인 \|/.test(row)) problems.push('측정 결과가 확인이 아니다');
   const head = testFiles(root).length;
-  if (files !== head) problems.push(`테스트 파일 수가 다르다: README ${files}, HEAD ${head}`);
+  if (files !== head) problems.push(`테스트 파일 수가 다르다: ${TABLE} ${files}, HEAD ${head}`);
   const current = codeTree(root);
   if (!tree) problems.push('코드 트리가 없다');
-  else if (tree !== current) problems.push(`코드 트리가 다르다: README ${tree}, HEAD ${current}. 다시 측정한다`);
+  else if (tree !== current) problems.push(`코드 트리가 다르다: ${TABLE} ${tree}, HEAD ${current}. 다시 측정한다`);
   return problems;
 }
 
 const USAGE = `사용법: node scripts/platform-table.mjs [--check]
 
-  (옵션 없음)  HEAD 에서 전체 *.test.mjs 와 verify-distribution 을 돌려 README 저장소 검사 행을 다시 쓴다
+  (옵션 없음)  HEAD 에서 전체 *.test.mjs 와 verify-distribution 을 돌려 docs/platforms.md 의 저장소 검사 행을 다시 쓴다
   --check      테스트를 돌리지 않고 행의 파일 수·코드 트리가 HEAD 와 같은지만 본다
   -h, --help   이 사용법을 보인다`;
 
@@ -123,21 +125,21 @@ if (top.status !== 0) {
   process.exit(1);
 }
 const root = top.stdout.trim();
-const readmePath = path.join(root, 'README.md');
-if (!existsSync(readmePath)) {
-  console.error(`✗ README.md 가 없다: ${readmePath}`);
+const tablePath = path.join(root, TABLE);
+if (!existsSync(tablePath)) {
+  console.error(`✗ ${TABLE} 가 없다: ${tablePath}`);
   process.exit(1);
 }
-const readme = readFileSync(readmePath, 'utf8');
+const doc = readFileSync(tablePath, 'utf8');
 
 if (args.includes('--check')) {
-  const problems = check(root, readme);
-  console.log(problems.length ? problems.map((p) => `✗ ${p}`).join('\n') : readme.match(ROWS).map((r) => `✓ ${r}`).join('\n'));
+  const problems = check(root, doc);
+  console.log(problems.length ? problems.map((p) => `✗ ${p}`).join('\n') : doc.match(ROWS).map((r) => `✓ ${r}`).join('\n'));
   process.exit(problems.length ? 1 : 0);
 }
 
-if (!rowOf(LABEL).test(readme)) {
-  console.error(`✗ README 에 "${LABEL} · 저장소 검사" 행이 없다. 표에 그 행을 먼저 더한다`);
+if (!rowOf(LABEL).test(doc)) {
+  console.error(`✗ ${TABLE} 에 "${LABEL} · 저장소 검사" 행이 없다. 표에 그 행을 먼저 더한다`);
   process.exit(1);
 }
 const dirty = git(root, 'status', '--porcelain', ...OUTSIDE_DOCS);
@@ -147,6 +149,6 @@ if (dirty) {
 }
 const m = measure(root);
 const row = renderRow(m);
-writeFileSync(readmePath, readme.replace(rowOf(LABEL), row));
+writeFileSync(tablePath, doc.replace(rowOf(LABEL), row));
 console.log(row);
 process.exit(row.includes('| 확인 |') ? 0 : 1);

@@ -1,6 +1,6 @@
 # 버전 소스 파일
 
-이 저장소에서 버전이 박혀 있는 파일은 아래 7개다. 릴리즈는 이 값들이 **전부 같을 때만** 성립한다.
+이 저장소에서 버전이 박혀 있는 파일은 아래 6개다. 릴리즈는 이 값들이 **전부 같을 때만** 성립한다.
 
 | 파일 | 위치 | 형식 |
 | --- | --- | --- |
@@ -8,7 +8,6 @@
 | `.claude-plugin/plugin.json` | `version` | JSON |
 | `.claude-plugin/marketplace.json` | `plugins[].version` | JSON |
 | `.codex-plugin/plugin.json` | `version` | JSON |
-| `.grok-plugin/plugin.json` | `version` | JSON |
 | `tools/issue-ontology/package.json` | `version` | JSON |
 | `tools/issue-ontology/package-lock.json` | `version`, `packages[""].version` (의존성 항목은 제외) | JSON |
 

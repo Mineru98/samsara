@@ -17,7 +17,6 @@ export const VERSION_SOURCES = [
   { file: '.claude-plugin/plugin.json', kind: 'json', path: ['version'] },
   { file: '.claude-plugin/marketplace.json', kind: 'json', path: ['plugins', '*', 'version'] },
   { file: '.codex-plugin/plugin.json', kind: 'json', path: ['version'] },
-  { file: '.grok-plugin/plugin.json', kind: 'json', path: ['version'] },
   { file: 'tools/issue-ontology/package.json', kind: 'json', path: ['version'] },
   // 의존성 항목(node_modules/*)의 version 은 건드리지 않는다. 루트 패키지 자리 두 곳만.
   { file: 'tools/issue-ontology/package-lock.json', kind: 'json', paths: [['version'], ['packages', '', 'version']] },

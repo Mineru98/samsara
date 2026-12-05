@@ -482,45 +482,6 @@ test('설정 파일 JSON 이 깨져 있으면 덮어쓰지 않는다', (t) => {
   assert.equal(readFileSync(settingsPath, 'utf8'), broken);
 });
 
-const GROK = { GROK_HOOK_EVENT: 'session_start' };
-
-test('Grok: 모든 CLI 가 정상이면 stderr 없이 exit 0 으로 끝나 scrollback 에 아무것도 남지 않는다', (t) => {
-  const { runHook } = fixture(t);
-  const res = runHook(GROK);
-  assert.equal(res.status, 0);
-  assert.equal(res.stderr, '');
-});
-
-test('Grok: 필수 CLI 가 없거나 낮으면 첫 stderr 줄에 요약과 수동 실행 명령을 내고 exit 1 로 끝난다', (t) => {
-  const { gh: _gh, ...rest } = HEALTHY;
-  const { runHook, read, settingsPath } = fixture(t, { tools: { ...rest, git: 'git version 2.30.0' }, attach: false });
-  const res = runHook(GROK);
-  assert.equal(res.status, 1);
-  const [first] = res.stderr.split('\n');
-  assert.match(first, /git 2\.30\.0 < 2\.41\.0/);
-  assert.match(first, /gh 미설치/);
-  assert.ok(first.includes(`sh "${hook}"`), first);
-  assert.ok(first.includes(settingsPath), first);
-  assert.equal(read().cli.gh.status, 'missing');
-});
-
-test('Grok: 설정에 쓸 수 없으면 node 오류 대신 요약 줄에 기록 실패를 함께 알린다', (t) => {
-  const { gh: _gh, ...rest } = HEALTHY;
-  const { runHook, root } = fixture(t, { tools: rest, attach: false });
-  const res = runHook({ ...GROK, ...CLAUDE, ...lockTmp(root, ['renameSync', 'rmSync']) });
-  assert.equal(res.status, 1);
-  const [first] = res.stderr.split('\n');
-  assert.match(first, /^\[samsara\] CLI 점검: gh 미설치, settings\.json 에 쓸 수 없어 기록 못 함\./);
-  assert.doesNotMatch(res.stdout, /^\{/);
-});
-
-test('Grok: node 가 없으면 sh 진입점이 첫 stderr 줄로 알리고 exit 1 로 끝난다', (t) => {
-  const { runHook } = fixture(t, { node: false });
-  const res = runHook(GROK);
-  assert.equal(res.status, 1);
-  assert.match(res.stderr.split('\n')[0], /node 18 이상 필요/);
-});
-
 test('cli 키는 통째로 바꿔 점검 대상에서 빠진 도구의 기록을 남기지 않는다', (t) => {
   const { runHook, read } = fixture(t, { settings: { cli: { retired: { name: 'retired', status: 'ok' } } } });
   assert.equal(runHook().status, 0);
@@ -545,9 +506,8 @@ test('설정 lock 을 확인할 수 없는 소유자가 쥐고 있으면 lock �
   writeFileSync(lock, '{}');
   const old = new Date(Date.now() - 3_600_000);
   utimesSync(lock, old, old);
-  const res = runHook(GROK);
-  assert.equal(res.status, 1);
+  const res = runHook();
+  assert.equal(res.status, 0);
   assert.ok(res.stdout.includes(`설정 lock 을 잡은 프로세스를 확인할 수 없어 점검 결과를 기록하지 않았습니다. 그 프로세스가 끝났다면 ${lock} 를 지우세요.`), res.stdout);
-  assert.ok(res.stderr.includes(`남은 설정 lock ${lock} 때문에 기록 못 함`), res.stderr);
   assert.doesNotMatch(res.stdout, UNWRITABLE);
 });

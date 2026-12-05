@@ -24,14 +24,6 @@ codex plugin add samsara@samsara
 
 Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 업데이트한 뒤 세션에서 `/hooks` 로 `hooks/check-cli.sh` 를 검토하고 신뢰합니다.
 
-Grok Build 는 저장소에서 바로 설치한 플러그인을 갱신합니다. Grok 1.0.97 에서 0.3.14 로 설치한 사본이 이 명령으로 0.3.15 가 되는 것을 확인했습니다.
-
-```bash
-grok plugin update samsara
-```
-
-Grok Build 는 `--trust` 로 설치한 플러그인의 hook 만 실행합니다.
-
 ## 그대로인 것
 
 아래는 0.3.15 와 같습니다. 격리 환경에서 0.3.15 로 만든 설정과 sibling 워크트리를 0.4.0 으로 이어서 써 확인한 항목은 마지막 절에 있습니다. 예전 경로 읽기, children 배치, 증거 미러·코멘트는 이번 실험에서 실행하지 않았고 코드로만 확인했습니다.
@@ -185,4 +177,4 @@ codex plugin add samsara@samsara
 - 결과: 확인 항목 58개가 모두 통과했습니다.
 - 원본: 이슈 #220 증거의 `after/migration/run.sh`, `after/migration/fake-gh.sh`, 실행 로그 `after/migration/run.log`.
 
-Grok Build 1.0.97 에서는 빈 `HOME` 에 README 의 설치 명령과 위 업데이트 명령을 실행해 확인했습니다. 0.3.x → 0.4.0 업데이트 흐름과 실제 세션 안의 hook 실행은 확인하지 못했습니다. macOS·Windows 는 실행 환경이 없어 확인하지 못했습니다.
+macOS·Windows 는 실행 환경이 없어 확인하지 못했습니다.
