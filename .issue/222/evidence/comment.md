@@ -2,7 +2,7 @@
 
 완료 기준 1의 필요성 검토를 했고, 결론은 **보류**입니다(2026-12-01 orch-0400 배치에서 사용자 승인). 코드와 설정 스키마는 바꾸지 않았습니다. `git.dependencyMode` 도 추가하지 않았습니다. strict 선행 차단이 유일한 동작으로 남습니다.
 
-근거는 [docs/architecture/0.4.0/17-stacked-preview-necessity.md](https://github.com/Mineru98/samsara/blob/docs/222-stacked-preview-necessity/docs/architecture/0.4.0/17-stacked-preview-necessity.md) 에 있습니다. 문서에는 측정 방법, 원자료 경로, 간선별 대기, 비용 추정, 재검토 조건을 남겼습니다.
+근거는 [docs/architecture/0.4.0/17-stacked-preview-necessity.md](https://github.com/Mineru98/samsara/blob/a3006143560b14597bdd2b58a2d2d98a51cb0059/docs/architecture/0.4.0/17-stacked-preview-necessity.md) 에 있습니다. 문서에는 측정 방법, 원자료 경로, 간선별 대기, 비용 추정, 재검토 조건을 남겼습니다.
 
 ## 필요성 측정 (main `b5ceba1`, 0.4.0 배치)
 

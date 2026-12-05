@@ -32,7 +32,7 @@
 | T14 hook 실패 시 `HOOK_FAILED`, 구현 단계로 안 넘어감 | 단위: exit 3, 시간 초과(그룹째 정리), 로그 secret 가림. 통합: 재실행해도 매번 exit 9. guard `environmentReady=false` 로 무확인 커밋 차단 |
 | T48 background hook 이 끝나기 전 before 차단 | 단위: hook 이 백그라운드 프로세스를 남기면 그 그룹만 정리하고 실패, 준비 중 `capture.mjs` 가 `BEFORE_BLOCKED=SETUP_RUNNING`, setup 프로세스가 SIGTERM 으로 끝나면 hook 그룹 정리 뒤 `SETUP_INTERRUPTED` |
 | T49 cache 결과에 `.issue/`·secret 없음 | 단위·통합: allowlist 만 복사, 금지 이름(`.issue`·`.env*`·`.npmrc`·키·인증 파일)은 어느 깊이에서든 빠짐, 원본 밖 링크·워크트리 밖 대상·추적 파일·기존 경로는 건드리지 않음 |
-| T63 Native Git hook·외부 실행 신뢰 경계 문서화·검증 | [15-environment-trust-boundary.md](https://github.com/Mineru98/samsara/blob/feat/211-environment-setup-cache-policy/docs/architecture/0.4.0/15-environment-trust-boundary.md) 7절. 통합: `core.hooksPath` 의 `post-checkout` 과 smudge filter 가 native 생성 중 돌고 SAMSARA 는 끄지 않음(`core.hooksPath` 값 유지), 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED`. submodule 은 git 2.43.0 `worktree add` 가 `submodule.recurse=true` 여도 채우지 않음을 실측 |
+| T63 Native Git hook·외부 실행 신뢰 경계 문서화·검증 | [15-environment-trust-boundary.md](https://github.com/Mineru98/samsara/blob/9d3aa84a4a5cc3d443eb07e8ae9341dec503a843/docs/architecture/0.4.0/15-environment-trust-boundary.md) 7절. 통합: `core.hooksPath` 의 `post-checkout` 과 smudge filter 가 native 생성 중 돌고 SAMSARA 는 끄지 않음(`core.hooksPath` 값 유지), 추적 파일을 바꾸면 `SOURCE_TREE_CHANGED`. submodule 은 git 2.43.0 `worktree add` 가 `submodule.recurse=true` 여도 채우지 않음을 실측 |
 | 기능을 끈 상태(기본값)에서 기존 흐름 불변 | 통합 `#211 기본값(꺼짐)`: `wt.toml` hook 이 있어도 실행 안 함, `worktree` 키 3개, guard `checks` 키 3개, `BEFORE_GATE=ok`. 기존 T10·T01·T67 출력 비교 테스트 유지 |
 | 기준선 Risk 매핑 R-24 | `--yes` 를 붙이지 않고 SAMSARA 승인(명령 sha256)만 인정. 09 R-24 완화 갱신 |
 

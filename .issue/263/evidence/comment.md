@@ -14,7 +14,7 @@
 | 같은 이슈 동시 요청에서 워크트리·브랜치 하나 | 충족 | 같은 이슈 8개 동시 요청 모두 exit 0. 브랜치·워크트리·경로·생성 기록 각 1개 |
 | 단계별 강제 종료 후 수렴 또는 recovery-required, 데이터 손실 없음 | 충족 | 생성의 브랜치 뒤·add 뒤·메타데이터 전 단계, Journal 1~4번째 쓰기 직전, cleanup 의 제거 전·제거 뒤·브랜치 삭제 전 단계에서 SIGKILL. 재실행은 수렴하거나 recovery-required 로 멈추고 `--recover` 로 수렴. 브랜치 커밋은 남음 |
 | 다른 워크트리의 미커밋 변경 보존 | 충족 | 다른 에이전트 워크트리, 메인 체크아웃, 정리 대상의 수정·미추적 파일과 `git status` 가 그대로 |
-| #219 T01~T70 상태 보고서 반영(not-run 구분) | 충족 | [`docs/architecture/0.4.0/16-test-status-report.md`](https://github.com/Mineru98/samsara/blob/chore/263-parallel-recovery-integration-test/docs/architecture/0.4.0/16-test-status-report.md) 에 T04·T05·T06·T07·T08·T33·T54(통합) 행을 26.4 형식으로 추가. T05 worktrunk 는 not-run |
+| #219 T01~T70 상태 보고서 반영(not-run 구분) | 충족 | [`docs/architecture/0.4.0/16-test-status-report.md`](https://github.com/Mineru98/samsara/blob/ca60b1c6d2788ebd8f7a72bb0758e6bce87f3d0f/docs/architecture/0.4.0/16-test-status-report.md) 에 T04·T05·T06·T07·T08·T33·T54(통합) 행을 26.4 형식으로 추가. T05 worktrunk 는 not-run |
 
 `wt` 는 이 기계에 설치돼 있지 않습니다. 그래서 worktrunk 변형(`T05 [worktrunk(real)]`)은 실행하지 않았고 not-run 으로 기록했습니다. 통과로 세지 않았습니다. `SAMSARA_TEST_WT=<wt 경로>` 로 다시 돌릴 수 있습니다.
 
