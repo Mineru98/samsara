@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: relative TAP output is resolved from the invocation directory and TODO is counted
+ok 1 - relative TAP output is resolved from the invocation directory and TODO is counted
+  ---
+  duration_ms: 381.217
+  type: 'test'
+  ...
+# Subtest: relative TAP output follows symlinks and preserves directory names
+ok 2 - relative TAP output follows symlinks and preserves directory names
+  ---
+  duration_ms: 386.012583
+  type: 'test'
+  ...
+# Subtest: relative TMPDIR is resolved and cleaned up when invoked from a subdirectory
+ok 3 - relative TMPDIR is resolved and cleaned up when invoked from a subdirectory
+  ---
+  duration_ms: 385.140875
+  type: 'test'
+  ...
+# Subtest: fails outside a git repository
+ok 4 - fails outside a git repository
+  ---
+  duration_ms: 37.193125
+  type: 'test'
+  ...
+# Subtest: interrupt removes the temporary TAP directory
+ok 5 - interrupt removes the temporary TAP directory
+  ---
+  duration_ms: 476.106792
+  type: 'test'
+  ...
+# Subtest: direct SIGINT stops the running test and removes temporary TAP output
+ok 6 - direct SIGINT stops the running test and removes temporary TAP output
+  ---
+  duration_ms: 257.020458
+  type: 'test'
+  ...
+# Subtest: direct SIGTERM stops the running test and removes temporary TAP output
+ok 7 - direct SIGTERM stops the running test and removes temporary TAP output
+  ---
+  duration_ms: 251.210333
+  type: 'test'
+  ...
+# Subtest: reports untracked test files instead of silently omitting them
+ok 8 - reports untracked test files instead of silently omitting them
+  ---
+  duration_ms: 49.344375
+  type: 'test'
+  ...
+# Subtest: fails when the tracked tree contains a symlink
+ok 9 - fails when the tracked tree contains a symlink
+  ---
+  duration_ms: 66.068875
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3731.798792
