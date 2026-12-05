@@ -123,3 +123,19 @@ test('검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다', () =>
     assert.match(copies(name).toml.body, /neji 충돌 검증 표/, `${name} 가 판정을 다시 풀어 쓰지 않고 neji 표를 따른다`);
   }
 });
+
+for (const [role, claudeModel, codexModel, effort] of [
+  ['neji-verifier', 'haiku', 'gpt-6.1-terra', 'high'],
+  ['shikamaru-merge-analyst', 'sonnet', 'gpt-6.2-sol', 'medium'],
+  ['itachi-merge-critic', 'opus', 'gpt-6.2-sol', 'high'],
+  ['yamato-merge-resolver', 'opus', 'gpt-6.2-sol', 'high'],
+]) {
+  test(`${role} uses its assigned model and effort`, () => {
+    const claude = frontmatter(readFileSync(path.join(AGENTS, 'claude', `${role}.md`), 'utf8'));
+    const codex = readFileSync(path.join(AGENTS, `${role}.toml`), 'utf8');
+    assert.ok(claude.split('\n').includes(`model: ${claudeModel}`));
+    assert.ok(claude.split('\n').includes('effort: high'));
+    assert.ok(codex.split('\n').includes(`model = "${codexModel}"`));
+    assert.ok(codex.split('\n').includes(`model_reasoning_effort = "${effort}"`));
+  });
+}

@@ -1,7 +1,7 @@
 /**
  * issue-merge-resolver.mjs — 충돌 해소 서브에이전트(yamato-merge-resolver)를 어느 CLI 로, 어떤 모델로 돌릴지.
  *
- *   resolver runner [--set codex|claude]   실행 계열을 정한다 (설정 → 설치 상태 → 사용자 질문)
+ *   resolver runner [--set codex|claude]   실행 계열을 정한다 (설정 → 설치 상태)
  *   resolver ladder [--runner <r>]         사다리 단계별 모델을 실행 시점 최신 버전으로 해석한다
  *   resolver run --worktree <p> --step <n> --prompt-file <f> --out <f> [--runner <r>] [--dry-run]
  *                                          해당 단계 모델로 resolver 를 한 번 돌린다
@@ -25,15 +25,13 @@ export const DEFAULT_RUNNER = 'codex';
 /** 단계 순서가 곧 재시도 순서다. 계열만 적고 버전은 실행 시점에 정한다. */
 export const LADDERS = {
   codex: [
-    { family: 'sol', effort: 'medium' },
     { family: 'sol', effort: 'high' },
     { family: 'astra', effort: 'low' },
     { family: 'astra', effort: 'medium' },
+    { family: 'astra', effort: 'high' },
   ],
   claude: [
     { family: 'opus', effort: 'high' },
-    { family: 'fable', effort: 'low' },
-    { family: 'fable', effort: 'medium' },
     { family: 'fable', effort: 'high' },
   ],
 };
@@ -70,7 +68,7 @@ export function detectRunners(env = process.env) {
   return Object.fromEntries(RUNNERS.map((r) => [r, Boolean(findCommand(r, env))]));
 }
 
-/** 허용되지 않는 값은 경고하고 미설정으로 본다. 설치 상태와 질문으로 다시 정한다. */
+/** 허용되지 않는 값은 경고하고 미설정으로 본다. 설치 상태로 실행 계열을 정한다. */
 function configuredRunner() {
   const { value, error } = resolveSettingOrInvalid('merge.resolverRunner', { root: findRepoRoot() });
   if (error) console.error(`! ${error.message} — 설정이 없는 것으로 보고 설치 상태로 정한다.`);
@@ -78,8 +76,7 @@ function configuredRunner() {
 }
 
 /**
- * 설정 → 설치 상태 순으로 정한다. 둘 다 설치돼 있고 설정이 없을 때만 needsChoice 를 돌려
- * 호출부가 한 번 묻고 `--set` 으로 저장하게 한다.
+ * 설정 → 설치 상태 순으로 정한다. 둘 다 설치돼 있고 설정이 없으면 codex 를 쓴다.
  */
 export function chooseRunner(env = process.env) {
   const installed = detectRunners(env);
@@ -102,7 +99,7 @@ export function chooseRunner(env = process.env) {
   if (available.length === 1) {
     return { runner: available[0], source: 'only-installed', installed, configured };
   }
-  return { runner: null, needsChoice: true, choices: RUNNERS, recommended: DEFAULT_RUNNER, installed, configured };
+  return { runner: DEFAULT_RUNNER, source: 'default', installed, configured };
 }
 
 export function setRunner(runner) {
@@ -238,7 +235,7 @@ export function cmdResolver(args) {
       if (args.set && !RUNNERS.includes(args.set)) usageError(`알 수 없는 실행 계열: ${args.set} (가능: ${RUNNERS.join(', ')})`);
       if (args.set) setRunner(args.set);
       const choice = chooseRunner();
-      print(choice, choice.runner || choice.needsChoice ? 0 : 2);
+      print(choice, choice.runner ? 0 : 2);
     }
     if (action === 'ladder') {
       const runner = runnerOrExit(args.runner);
