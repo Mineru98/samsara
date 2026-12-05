@@ -1,6 +1,6 @@
 ## 작업 요약
 
-macOS(arm64)와 Windows(x86_64)에서 `sh scripts/release-check.sh` 를 실제로 돌려 결과와 원인을 [docs/platforms.md](../../../docs/platforms.md) 에 남겼습니다. 돌리는 과정에서 macOS 에서 조용히 통과하던 검사 결함과 Linux 회귀를 찾아 고쳤습니다.
+macOS(arm64)와 Windows(x86_64)에서 `sh scripts/release-check.sh` 를 실제로 돌려 결과와 원인을 [docs/platforms.md](https://github.com/Mineru98/samsara/blob/main/docs/platforms.md) 에 남겼습니다. 돌리는 과정에서 macOS 에서 조용히 통과하던 검사 결함과 Linux 회귀를 찾아 고쳤습니다.
 
 ## 실행 환경
 
