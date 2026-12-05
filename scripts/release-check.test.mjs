@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
 const runner = resolve('scripts/release-check.sh');
@@ -85,7 +85,7 @@ test('interrupt removes the temporary TAP directory', {
   const bin = join(dir, 'bin'); mkdirSync(bin);
   writeFileSync(join(bin, 'node'), '#!/bin/sh\nif [ "$1" = --version ]; then echo test; else exec sleep 30; fi\n', { mode: 0o755 });
   const child = spawn('sh', [join(dir, 'scripts/release-check.sh')], {
-    cwd: dir, detached: true, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TMPDIR: tmp },
+    cwd: dir, detached: true, env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, TMPDIR: tmp },
   });
   await new Promise((resolve, reject) => {
     child.stdout.once('data', resolve);
