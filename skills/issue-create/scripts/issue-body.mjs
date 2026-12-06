@@ -11,6 +11,24 @@ function hasTemplate(root) {
   }
 }
 
+function stripInlineCode(lines) {
+  const blocks = [];
+  let paragraph = [];
+  function flush() {
+    blocks.push(paragraph.join('\n').replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, 'CODE'));
+    paragraph = [];
+  }
+  for (const line of lines) {
+    const heading = /^ {0,3}#{1,6}(?:[ \t]|$)/.test(line);
+    const boundary = !line.trim() || heading || /^ {0,3}(?:>|(?:[-*+]|\d+[.)])[ \t]+|(?:[-*_][ \t]*){3,}$)/.test(line);
+    if (boundary) flush();
+    paragraph.push(line);
+    if (!line.trim() || heading) flush();
+  }
+  flush();
+  return blocks.join('\n');
+}
+
 export function bodyErrors(text, root, labels) {
   const errors = [];
   const sections = new Map();
@@ -20,15 +38,19 @@ export function bodyErrors(text, root, labels) {
   for (const line of text.split(/\r?\n/)) {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
-      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
+      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) {
+        fence = undefined;
+        visible.push('');
+      }
       else if (line.trim()) visible.push('CODE');
     } else if (marker) {
       fence = marker[1];
+      visible.push('');
     } else {
       visible.push(line);
     }
   }
-  const prose = visible.join('\n').replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, 'CODE')
+  const prose = stripInlineCode(visible)
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '');
   for (const line of prose.split('\n')) {
     const heading = /^ {0,3}##[ \t]+(.+?)\s*$/.exec(line);
@@ -48,7 +70,7 @@ export function bodyErrors(text, root, labels) {
       if (!sections.has(name)) errors.push('누락된 섹션: ## ' + name);
       else if (!sections.get(name).join('').trim()) errors.push('빈 섹션: ## ' + name);
     }
-    if (sections.has('완료 기준') && !sections.get('완료 기준').some(line => /^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+\S/.test(line))) {
+    if (sections.has('완료 기준') && !sections.get('완료 기준').some(line => /^ {0,3}(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+\S/.test(line))) {
       errors.push('## 완료 기준에 내용이 있는 체크박스가 필요하다.');
     }
   } else if (!prose.trim()) {
@@ -57,7 +79,7 @@ export function bodyErrors(text, root, labels) {
   const tokens = new Set(prose.match(/<[^<>\n]+>/g));
   for (const token of tokens) {
     if (/^<https?:\/\//i.test(token)) continue;
-    if (/^<\/?(?:br|img|a|div|details|summary|sub|sup)\b[^<>]*>$/i.test(token)) continue;
+    if (/^<\/?(?:br|img|a|div|details|summary|sub|sup)(?:\s[^<>]*|\/?)>$/i.test(token)) continue;
     errors.push('자리표시자가 남아 있다: ' + token);
   }
   return errors;

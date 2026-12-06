@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { dependencyCheck, detectCurrentVersion, ensureVersionLabel, natureLabels, parseSemver, versionLabelFor } from './issue-create.mjs';
+import { bodyErrors } from './issue-body.mjs';
 
 const draft = ['## 배경', '기존 문제', '## 요구사항', '수정한다', '## 현재 동작 / 기대 동작', '오류 / 성공',
   '## 재현 조건', 'CLI 실행', '## 완료 기준', '- [ ] 테스트 통과', '## 선행 이슈', '없음', '## 후행 이슈', '없음'].join('\n');
@@ -219,6 +220,86 @@ test('create validates the draft before dry-run and respects templates and expli
   mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
   writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
   assert.equal(run('### Description\nBroken.').code, 0);
+});
+
+test('create normalizes comma-separated labels for both validation and registration', t => {
+  const repo = fixture(t, { files: { 'body.md': draft.replace('## 재현 조건\nCLI 실행\n', '') } });
+  const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md',
+    '--skip-duplicate-review', '--label', 'bug,help wanted'];
+  const invalid = sh(repo, 'node', args);
+  assert.equal(invalid.code, 2, invalid.out);
+  assert.match(invalid.err, /누락된 섹션: ## 재현 조건/);
+  writeFileSync(path.join(repo, 'body.md'), draft);
+  const valid = sh(repo, 'node', [...args, '--label', ' bug ']);
+  assert.equal(valid.code, 0, valid.err);
+  assert.match(valid.out, /--label bug --label "help wanted"\n/);
+});
+
+test('body validation rejects checkboxes in indented code blocks', t => {
+  const repo = fixture(t);
+  for (const indent of ['    ', '\t']) {
+    const errors = bodyErrors(draft.replace('- [ ] 테스트 통과', `${indent}- [ ] Example`), repo, ['bug']);
+    assert.ok(errors.some(error => error.includes('체크박스')), JSON.stringify(indent));
+  }
+  assert.deepEqual(bodyErrors(draft.replace('- [ ]', '   - [ ]'), repo, ['bug']), []);
+});
+
+test('body validation does not pair inline backticks across Markdown blocks', t => {
+  const repo = fixture(t);
+  for (const suffix of [
+    '\n\nUnclosed `code\n\n<replace-this>\n\nClosing ` here',
+    '\n\nUnclosed `code\n## <replace-this>\nClosing ` here',
+    '\n\nUnclosed `code\n\n~~~\nexample\n~~~\n<replace-this> `',
+    '\n\n- Unclosed `code\n- <replace-this>\n- Closing ` here',
+  ]) {
+    assert.ok(bodyErrors(draft + suffix, repo, ['bug']).some(error => error.includes('<replace-this>')), suffix);
+  }
+  assert.deepEqual(bodyErrors(draft + '\n\n`wrapped\n<example>`', repo, ['bug']), []);
+});
+
+test('body validation only exempts complete HTML tag names from placeholders', t => {
+  const repo = fixture(t);
+  for (const token of ['<a-placeholder>', '<details-placeholder>']) {
+    assert.ok(bodyErrors(draft + '\n' + token, repo, ['bug']).some(error => error.includes(token)), token);
+  }
+  assert.deepEqual(bodyErrors(draft + '\n<a href="https://example.com">link</a><br/><details open><summary>More</summary></details>', repo, ['bug']), []);
+});
+
+test('create registers the validated body even when authentication changes the source file', async t => {
+  const repo = fixture(t);
+  const bin = path.join(repo, 'bin');
+  mkdirSync(bin);
+  const body = path.join(repo, 'body.md');
+  const capture = path.join(repo, 'created.json');
+  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'auth') fs.writeFileSync(process.env.TEST_BODY, 'x');
+else if (args[0] === 'issue' && args[1] === 'create') {
+  const bodyFile = args[args.indexOf('--body-file') + 1];
+  fs.writeFileSync(process.env.TEST_CAPTURE, JSON.stringify({ bodyFile, text: fs.readFileSync(bodyFile, 'utf8'), args }));
+  if (process.env.TEST_CREATE_FAIL === '1') process.exit(1);
+  console.log('https://github.com/o/r/issues/123');
+} else process.exit(99);
+`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  for (const fail of [false, true]) {
+    await t.test(fail ? 'failed registration' : 'successful registration', () => {
+      writeFileSync(body, draft + '\n');
+      const r = spawnSync(process.execPath, [SCRIPT, 'create', '--title', 'test', '--body-file', body,
+        '--label', 'bug,help wanted', '--skip-duplicate-review', '--no-version', '--no-status'], {
+        cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: repo, USERPROFILE: repo,
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_BODY: body, TEST_CAPTURE: capture,
+          TEST_CREATE_FAIL: fail ? '1' : '0' },
+      });
+      assert.equal(r.status, fail ? 1 : 0, r.stderr);
+      assert.equal(readFileSync(body, 'utf8'), 'x', 'authentication must mutate the source to reproduce the race');
+      const created = JSON.parse(readFileSync(capture, 'utf8'));
+      assert.equal(created.text, draft + '\n');
+      assert.deepEqual(created.args.slice(-4), ['--label', 'bug', '--label', 'help wanted']);
+      assert.equal(existsSync(created.bodyFile), false, 'registration snapshot must be cleaned up');
+    });
+  }
 });
 
 test('PreToolUse denies direct issue creation only in managed issue-first repositories', t => {

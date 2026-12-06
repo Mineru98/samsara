@@ -32,7 +32,8 @@
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -503,6 +504,7 @@ export function dependencyCheck(tracker, body) {
 }
 
 function cmdCreate(root, opts, tracker) {
+  opts.labels = [...new Set(opts.labels.flatMap(label => label.split(',').map(name => name.trim()).filter(Boolean)))];
   if (!opts.title || !opts.bodyFile) {
     console.error('✗ --title 과 --body-file 이 모두 필요하다.');
     usage();
@@ -614,12 +616,20 @@ function cmdCreate(root, opts, tracker) {
     return false;
   });
 
-  const res = tracker.issueCreate({
-    title: opts.title,
-    bodyFile: bodyPath,
-    labels: [...labels, ...attachedVersions],
-    assignee: opts.assignee,
-  });
+  const snapshotDir = mkdtempSync(path.join(tmpdir(), 'issue-create-body-'));
+  let res;
+  try {
+    const snapshotPath = path.join(snapshotDir, 'body.md');
+    writeFileSync(snapshotPath, sanitized.text, { mode: 0o600 });
+    res = tracker.issueCreate({
+      title: opts.title,
+      bodyFile: snapshotPath,
+      labels: [...labels, ...attachedVersions],
+      assignee: opts.assignee,
+    });
+  } finally {
+    rmSync(snapshotDir, { recursive: true, force: true });
+  }
   if (res.uncertain) {
     console.error(`✗ 이슈 생성 결과가 불확실하다: ${res.err}`);
     console.error(`  다시 실행하기 전에 같은 제목의 열린 이슈가 이미 생겼는지 먼저 확인한다: issue-create.mjs search ${JSON.stringify(opts.title)}`);
