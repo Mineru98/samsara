@@ -215,7 +215,7 @@ function runnerOrExit(explicit) {
   const choice = chooseRunner();
   if (choice.warning) console.error(`! ${choice.warning}`);
   if (choice.runner) return choice.runner;
-  print({ ...choice, error: choice.error ?? '실행 계열이 정해지지 않았다. resolver runner --set <codex|claude> 로 정한다.' }, 2);
+  print(choice, 2);
   return null;
 }
 

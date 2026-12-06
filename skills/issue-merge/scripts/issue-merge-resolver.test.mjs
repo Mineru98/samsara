@@ -7,7 +7,7 @@ import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 /*
- * 이슈 #183. resolver 실행 계열을 설정 → 설치 상태 → 질문 순으로 정하고,
+ * 이슈 #183. resolver 실행 계열은 설정을 우선하고 둘 다 설치됐으면 codex 를 선택하며,
  * 사다리 모델을 실행 시점 최신 버전으로 해석하는지 가짜 codex/claude 로 확인한다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
