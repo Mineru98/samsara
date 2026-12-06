@@ -11,6 +11,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|run_terminal_command)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/issue-create.mjs\" || true",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

@@ -32,13 +32,15 @@
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { bodyErrors } from './issue-body.mjs';
 import { redact } from './issue-redact.mjs';
 import {
-  git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
+  git, repoRoot, findRepoRoot, repoSlugFromRemote, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
   predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies,
 } from './issue-common.mjs';
@@ -111,10 +113,11 @@ create options:
                        --repo 로 다른 저장소에 등록할 때는 자동으로 붙이지 않는다
   --assignee <login>   담당자 (@me 가능)
   --request-file <f>   원본 요청 기록. 생략 시 --body-file 을 복사
+  --skip-body-validation <사유>  본문 규격 검사를 생략하고 요청 기록에 사유를 남김
   --duplicate-review-file <f>  candidate/targets JSON으로 생성 전 중복을 검토
   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
-  --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용)
+  --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용); create 로 다른 저장소에 등록할 때는 --skip-body-validation "사유" 필수
 
 request.md 는 ${WORKSPACE_DIR}/<번호>/ 에 남고, ${WORKSPACE_DIR} 는 .gitignore 에 자동 등록된다.
   --dry-run            트래커를 호출하지 않고 실행 계획만 출력
@@ -501,6 +504,7 @@ export function dependencyCheck(tracker, body) {
 }
 
 function cmdCreate(root, opts, tracker) {
+  opts.labels = [...new Set(opts.labels.flatMap(label => label.split(',').map(name => name.trim()).filter(Boolean)))];
   if (!opts.title || !opts.bodyFile) {
     console.error('✗ --title 과 --body-file 이 모두 필요하다.');
     usage();
@@ -541,6 +545,20 @@ function cmdCreate(root, opts, tracker) {
 
   // 지시문만 두면 런타임 지시를 따라 푸터가 다시 붙는다. 등록 직전에 걷어낸다.
   const sanitized = stripAttribution(readFileSync(bodyPath, 'utf8'));
+  if (opts.skipBodyValidation) {
+    console.log(`본문 규격 검사 생략: ${opts.skipBodyValidation}`);
+  } else {
+    if (opts.repo && opts.repo.toLowerCase() !== repoSlugFromRemote(root)?.nameWithOwner.toLowerCase()) {
+      console.error(`✗ --repo ${redact(opts.repo)} 대상의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.`);
+      console.error('  대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.');
+      process.exit(2);
+    }
+    const errors = bodyErrors(sanitized.text, root, opts.labels);
+    if (errors.length) {
+      for (const error of errors) console.error('✗ ' + error);
+      process.exit(2);
+    }
+  }
   if (sanitized.removed.length) {
     const verb = opts.dryRun ? '제거 예정' : '제거';
     console.log(`  본문에서 Claude Code attribution 푸터·세션 링크 ${sanitized.removed.length}줄 ${verb}:`);
@@ -603,12 +621,20 @@ function cmdCreate(root, opts, tracker) {
     return false;
   });
 
-  const res = tracker.issueCreate({
-    title: opts.title,
-    bodyFile: bodyPath,
-    labels: [...labels, ...attachedVersions],
-    assignee: opts.assignee,
-  });
+  const snapshotDir = mkdtempSync(path.join(tmpdir(), 'issue-create-body-'));
+  let res;
+  try {
+    const snapshotPath = path.join(snapshotDir, 'body.md');
+    writeFileSync(snapshotPath, sanitized.text, { mode: 0o600 });
+    res = tracker.issueCreate({
+      title: opts.title,
+      bodyFile: snapshotPath,
+      labels: [...labels, ...attachedVersions],
+      assignee: opts.assignee,
+    });
+  } finally {
+    rmSync(snapshotDir, { recursive: true, force: true });
+  }
   if (res.uncertain) {
     console.error(`✗ 이슈 생성 결과가 불확실하다: ${res.err}`);
     console.error(`  다시 실행하기 전에 같은 제목의 열린 이슈가 이미 생겼는지 먼저 확인한다: issue-create.mjs search ${JSON.stringify(opts.title)}`);
@@ -628,7 +654,7 @@ function cmdCreate(root, opts, tracker) {
   const request = existsSync(requestSrc) ? readFileSync(requestSrc, 'utf8') : '';
   writeFileSync(
     path.join(dir, 'request.md'),
-    `# ${display} 착수 요청 기록\n\n- 이슈: ${url}\n- 트래커: ${tracker.provider}\n- 생성: issue-create\n- 중복 검토: ${opts.duplicateReviewFile ?? '명시적 예외'}\n- 중복 결정: ${opts.duplicateDecisionId ?? '없음'}\n\n---\n\n${request.trim()}\n`,
+    `# ${display} 착수 요청 기록\n\n- 이슈: ${url}\n- 트래커: ${tracker.provider}\n- 생성: issue-create\n${opts.skipBodyValidation ? `- 본문 규격 검사 생략: ${opts.skipBodyValidation}\n` : ''}- 중복 검토: ${opts.duplicateReviewFile ?? '명시적 예외'}\n- 중복 결정: ${opts.duplicateDecisionId ?? '없음'}\n\n---\n\n${request.trim()}\n`,
   );
 
   // 경고만 하지 않고 직접 등록한다. 사용자가 손댈 일을 남기지 않는다.
@@ -678,6 +704,10 @@ function main() {
     else if (arg === '--no-version') opts.noVersion = true;
     else if (arg === '--bump') opts.bump = optionValue(argv, ++i, arg);
     else if (arg === '--title') opts.title = optionValue(argv, ++i, arg);
+    else if (arg === '--skip-body-validation') {
+      opts.skipBodyValidation = optionValue(argv, ++i, arg).trim();
+      if (!opts.skipBodyValidation) usage(2, arg + ' 에 사유가 필요하다');
+    }
     else if (arg === '--body-file') opts.bodyFile = optionValue(argv, ++i, arg);
     else if (arg === '--request-file') opts.requestFile = optionValue(argv, ++i, arg);
     else if (arg === '--duplicate-review-file') opts.duplicateReviewFile = optionValue(argv, ++i, arg);

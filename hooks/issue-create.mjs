@@ -1,0 +1,89 @@
+import { readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { findRepoRoot } from '../skills/issue-create/scripts/issue-common.mjs';
+import { resolveCreateMode } from '../skills/issue-create/scripts/issue-create.mjs';
+
+// Recognize simple commands and literal cd paths without executing shell input.
+function* creationDirectories(command, cwd) {
+  command = command.replace(/\\\n/g, '');
+  const words = [];
+  const heredocs = [];
+  let heredoc;
+  const tokens = /<<<|<<-?|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
+  let match;
+  while ((match = tokens.exec(command))) {
+    const token = match[0];
+    if (token.startsWith('#')) {
+      const newline = command.indexOf('\n', tokens.lastIndex);
+      tokens.lastIndex = newline < 0 ? command.length : newline;
+      continue;
+    }
+    if (heredoc) {
+      heredocs.push({ delimiter: token.replace(/(['"])(.*?)\1|\\(.)/gs, (_, quote, text, escaped) => text ?? escaped), stripTabs: heredoc === '<<-' });
+      heredoc = undefined;
+      continue;
+    }
+    if (token === '<<' || token === '<<-') {
+      heredoc = token;
+      continue;
+    }
+    if (!/^[;&|\n]+$/.test(token)) {
+      words.push(token);
+      continue;
+    }
+    if (isCreate(words)) yield cwd;
+    if (words[0] === 'cd') {
+      const target = words[1] === '--' ? words[2] : words[1];
+      if (!target || /[$`~\\]/.test(target)) return;
+      cwd = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
+    }
+    words.length = 0;
+    if (token === '\n') {
+      for (const { delimiter, stripTabs } of heredocs) {
+        while (tokens.lastIndex < command.length) {
+          const start = tokens.lastIndex;
+          const end = command.indexOf('\n', start);
+          const line = command.slice(start, end < 0 ? command.length : end);
+          tokens.lastIndex = end < 0 ? command.length : end + 1;
+          if ((stripTabs ? line.replace(/^\t+/, '') : line) === delimiter) break;
+        }
+      }
+      heredocs.length = 0;
+    }
+  }
+  if (isCreate(words)) yield cwd;
+}
+
+function isCreate(words) {
+  const offset = words[0] === 'command' ? 1 : 0;
+  return words[offset] === 'gh' && words[offset + 1] === 'issue' && words[offset + 2] === 'create';
+}
+
+function check(input) {
+  const tool = input.tool_name ?? input.toolName;
+  if (!['Bash', 'run_terminal_command'].includes(tool) || typeof input.cwd !== 'string') return;
+  const command = (input.tool_input ?? input.toolInput)?.command;
+  if (typeof command !== 'string') return;
+  let deny = false;
+  for (const cwd of creationDirectories(command, input.cwd)) {
+    const root = findRepoRoot(cwd);
+    if (!root || !statSync(path.join(root, '.issue'), { throwIfNoEntry: false })?.isDirectory()) continue;
+    const { mode, valid } = resolveCreateMode({ root });
+    if (valid && mode !== 'direct') {
+      deny = true;
+      break;
+    }
+  }
+  if (!deny) return;
+  console.log(JSON.stringify({ hookSpecificOutput: {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'deny',
+    permissionDecisionReason: '이슈 본문을 검사하려면 issue-create.mjs create --title <제목> --body-file <파일>을 사용하세요.',
+  } }));
+}
+
+try {
+  check(JSON.parse(readFileSync(0, 'utf8')));
+} catch {
+  // A missing workspace or unreadable input/settings should allow the tool call.
+}

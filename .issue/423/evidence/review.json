@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "7b24f117fc26cf898ecedf329cd6d8a1d730c3da",
-  "reviewedSha": "6d12cc8cf805288b080fff494f62de76a93a9238",
+  "reviewedSha": "7c0659656efaf51e5921054f0c523860eb8380d3",
   "coverage": {
     "total_files": 7,
     "reviewed_files": 7,
@@ -13,12 +13,68 @@
   },
   "findings": [
     {
+      "path": "hooks/issue-create.mjs",
+      "start_line": 8,
+      "end_line": 18,
+      "category": "bug",
+      "severity": "high",
+      "content": "기존 지적 재현. 정규식이 셸의 인용 상태를 알기 전에 줄 연속을 제거하고 토큰을 만든다. `#don't` 다음 줄에 `gh issue create --title 'Title'`이 있으면 토큰이 주석과 다음 줄을 함께 소비한다. 인용한 heredoc에서 종료 구분자 바로 앞 본문 줄이 역슬래시로 끝나면 두 줄을 합쳐 구분자를 놓친다. Bash에서 gh를 출력 함수로 대체했을 때 두 경우 모두 관리 저장소에서 함수가 실행됐고 훅은 차단하지 않았다. 주석과 heredoc 인용 상태에 맞춰 줄 연속과 본문 경계를 처리하고 두 입력을 회귀 검증해야 한다."
+    },
+    {
+      "path": "hooks/issue-create.mjs",
+      "start_line": 34,
+      "end_line": 38,
+      "category": "bug",
+      "severity": "high",
+      "content": "훅은 cd의 실행 여부와 성공 여부를 확인하지 않고 대상 경로를 이후 명령에 적용한다. 관리 저장소에서 `cd ./missing; gh issue create`와 `true || cd ../direct; gh issue create`를 Bash로 실행하면 두 경우 모두 기존 관리 저장소에 남지만 훅은 허용한다. 반대로 direct 저장소에서 `true || cd ../managed; gh issue create`를 실행하면 Bash는 direct 저장소에 남는데 훅이 차단한다. gh를 현재 경로를 출력하는 함수로 대체해 양쪽 결과를 확인했다. 셸의 분기와 cd 성공 여부를 반영해 실행 가능한 명령의 경로를 추적하고, 관리 저장소와 direct 저장소 양쪽에 대해 회귀 검증해야 한다."
+    },
+    {
       "path": "skills/issue-create/scripts/issue-body.mjs",
-      "start_line": 51,
-      "end_line": 52,
+      "start_line": 73,
+      "end_line": 74,
       "category": "bug",
       "severity": "medium",
-      "content": "완료 기준 제목과 빈 줄 뒤에 공백 네 칸으로 들여쓴 `- [ ] example`만 넣어도 검사가 통과한다. GitHub Markdown은 해당 줄을 들여쓰기 코드 블록으로 렌더링하므로 실제 체크박스가 없는 이슈가 등록된다. bodyErrors의 반환값이 빈 배열임을 확인했다."
+      "content": "기존 지적 재현. 완료 기준에 `- 부모`와 그 아래 공백 네 칸으로 들여쓴 `- [ ] 작동`을 쓰면 유효한 중첩 체크박스인데도 누락으로 처리된다. Markdown 파서는 이 입력을 중첩 목록으로 읽고 bodyErrors는 체크박스 누락을 반환했다. 3칸 들여쓰기를 상한으로 쓰는 판정에 목록 부모 문맥을 반영해 중첩 작업 항목과 독립된 들여쓰기 코드 블록을 구분해야 한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-body.mjs",
+      "start_line": 18,
+      "end_line": 26,
+      "category": "bug",
+      "severity": "medium",
+      "content": "기존 지적 재현. 닫히지 않은 백틱이 든 Setext 제목, `===` 밑줄, 자리표시자와 백틱이 든 다음 문단을 연달아 쓰면 Markdown 파서는 제목과 문단을 분리하지만 검증 정규식은 두 백틱을 하나의 코드 구간으로 짝지어 자리표시자를 놓친다. 이스케이프된 백틱 사이의 자리표시자도 bodyErrors가 통과시켰다. Markdown 블록 경계와 이스케이프 상태를 반영해 실제 인라인 코드 범위만 검사에서 제외해야 한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-body.mjs",
+      "start_line": 38,
+      "end_line": 50,
+      "category": "bug",
+      "severity": "medium",
+      "content": "코드 펜스를 원본 줄의 시작점에서만 찾으므로 각 줄을 `>`로 인용한 코드 펜스 안의 `<example>`을 남은 자리표시자로 보고 정상 본문을 거부한다. `> ~~~`, `> <example>`, `> ~~~` 입력을 Markdown 파서가 인용 속 코드 블록으로 처리하고 bodyErrors는 자리표시자 오류를 반환하는 것을 확인했다. 인용과 목록 컨테이너를 추적하는 기존 issue-media 모듈의 펜스 판정 또는 동등한 Markdown 파싱을 사용해 코드 범위를 식별해야 한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 551,
+      "end_line": 556,
+      "category": "bug",
+      "severity": "medium",
+      "content": "템플릿 검사의 대상 비교는 명시된 `--repo`만 본다. 하지만 실제 트래커는 사용자 설정의 `provider.github.repo` 또는 gh의 `GH_REPO`로도 다른 저장소를 선택한다. `local/proj` 체크아웃에 템플릿을 두고 `provider.github.repo=other/proj`를 설정하니 본문 `x`가 exit 0으로 통과하고 가짜 gh가 받은 인자에는 `--repo other/proj`가 있었다. `GH_REPO=other/proj`를 지정한 dry-run에서도 exit 0을 확인했다. 등록과 검증이 같은 대상 식별자를 사용하게 하고, 로컬 origin과의 일치를 확인할 수 없는 대상에는 기존 명시적 생략 사유 정책을 적용해야 한다. GH_REPO 동작 근거는 GitHub CLI 공식 환경 변수 문서(https://cli.github.com/manual/gh_help_environment)다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 550,
+      "end_line": 559,
+      "category": "bug",
+      "severity": "medium",
+      "content": "Jira의 실제 create 경로는 이 검사에 도달하기 전에 750~756행에서 인증한다. 본문 `x`로 확인하면 토큰이 없는 Jira 설정에서 dry-run은 누락된 일곱 섹션을 출력하고 exit 2로 끝나는 반면 실제 실행은 인증 진단만 출력하고 exit 4로 끝난다. create에 한해 기존 Jira 인증을 로컬 본문 검사 뒤와 원격 의존 조회 앞에 두고, 본문 오류의 출력과 종료 코드를 dry-run과 실제 실행에서 동일하게 확인해야 한다."
+    },
+    {
+      "path": "hooks/issue-create.mjs",
+      "start_line": 85,
+      "end_line": 89,
+      "category": "maintainability",
+      "severity": "medium",
+      "content": "훅은 입력 파싱과 검사 중 발생하는 모든 예외를 빈 catch로 삼킨다. 실패한 훅이 명령을 허용해야 하는 요구사항은 충족하지만, 오류가 생긴 경우와 검사에서 허용한 경우 모두 종료 코드 0과 빈 출력이어서 훅의 장애를 식별할 수 없다. 잘못된 JSON을 넣어 두 출력이 모두 비는 것을 확인했다. 명령은 허용하되 원시 입력 또는 설정 값 없이 실패 원인을 호스트의 비차단 진단으로 남기고, hooks/hooks.json의 `|| true`로 프로세스 실패까지 정상 종료로 바꾸는 경로를 제거해야 한다."
     }
   ]
 }

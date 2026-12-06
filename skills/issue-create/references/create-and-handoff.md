@@ -1,5 +1,8 @@
 # 등록과 인계
 
+`create`와 `create --dry-run`은 본문 규격 오류를 모두 출력하고 종료 코드 2를 반환한다. 저장소 템플릿이 있으면 해당 양식을 사용한다. 의도적으로 본문 검사를 생략할 때는 `--skip-body-validation "사유"`를 넘긴다. 실제 등록 시 사유가 요청 기록에 남는다.
+
+
 ## 스크립트 방식 (권장)
 
 초안을 임시 파일로 저장한 뒤 등록한다.
@@ -13,7 +16,7 @@ node <skill>/scripts/issue-create.mjs create \
 
 # 중복 검토 파일은 필수다(SKILL.md 3단계). 검토 자체가 불가능한 예외만 --skip-duplicate-review
 # 확인만: --dry-run
-# 다른 저장소: --repo <owner>/<name>
+# 다른 저장소: --repo <owner>/<name> --skip-body-validation "사유" (대상 템플릿은 원격 조회 없이 확인할 수 없으므로 필수, --dry-run도 동일)
 # 원본 요청을 따로 남길 때: --request-file /tmp/user-request.md
 # 대상 버전을 마이너로: --bump minor   (메이저는 사용자가 명시했을 때만 --bump major)
 # 버전 라벨 없이: --no-version
@@ -112,6 +115,20 @@ node <skill>/scripts/issue-create.mjs create \
 `issue-start` 는 게시 뒤 실제 렌더링까지 확인해야 한다.
 
 ## 인라인 방식 (스크립트가 없을 때)
+
+`.issue` 디렉터리가 있는 관리 저장소의 `issue-first` 모드에서는 훅이 직접 `gh issue create`를 차단한다.
+스크립트가 현재 경로에 없으면 아래 설치 경로에서 `scripts/issue-create.mjs`를 찾아 위 스크립트 방식으로 실행한다.
+
+```text
+${CLAUDE_PLUGIN_ROOT}/skills/issue-create   # Claude Code 플러그인
+<플러그인 루트>/skills/issue-create          # Claude Code / Codex 플러그인
+~/.claude/skills/issue-create              # Claude Code 홈 설치
+~/.codex/skills/issue-create               # Codex 홈 설치
+```
+
+관리 저장소에서 스크립트를 찾지 못하면 설치를 복구한 뒤 등록한다.
+아래 인라인 절차는 유효한 `direct` 모드 또는 `.issue` 디렉터리가 없는 저장소에서만 사용한다.
+이 경우에도 등록 전에 본문 규격·템플릿과 중복 후보를 직접 확인한다.
 
 ```bash
 gh issue create --title "[<세그먼트>] <제목>" --body-file /tmp/issue-draft.md --label bug

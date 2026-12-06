@@ -1,8 +1,7 @@
-ℹ tests 1249
-ℹ suites 18
-ℹ pass 1237
-ℹ fail 0
-ℹ cancelled 0
-ℹ skipped 12
-ℹ todo 0
-ℹ duration_ms 140266.030988
+검증 대상 병합 head: ee97e56bf860e50b7962ab39e7b8157d94361541
+TOTAL tests=1279 pass=1267 fail=0 skipped=12 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=1 (표 재측정 필요)
+verify-distribution exit=0 (pass 12, fail 0, not-run 2)
+RELEASE_CHECK=fail platform-table

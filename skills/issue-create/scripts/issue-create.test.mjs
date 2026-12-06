@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { dependencyCheck, detectCurrentVersion, ensureVersionLabel, natureLabels, parseSemver, versionLabelFor } from './issue-create.mjs';
+import { bodyErrors } from './issue-body.mjs';
 
+const draft = ['## 배경', '기존 문제', '## 요구사항', '수정한다', '## 현재 동작 / 기대 동작', '오류 / 성공',
+  '## 재현 조건', 'CLI 실행', '## 완료 기준', '- [ ] 테스트 통과', '## 선행 이슈', '없음', '## 후행 이슈', '없음'].join('\n');
 const SCRIPT = fileURLToPath(new URL('./issue-create.mjs', import.meta.url));
 
 function sh(cwd, cmd, args) {
@@ -106,7 +109,7 @@ test('version-label 은 패치를 기본으로, 마이너를 후보로 출력한
 });
 
 test('create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다', (t) => {
-  const repo = fixture(t, { files: { 'body.md': 'b\n' }, tags: ['v0.3.8'] });
+  const repo = fixture(t, { files: { 'body.md': draft }, tags: ['v0.3.8'] });
   const base = [SCRIPT, 'create', '--dry-run', '--title', 't', '--body-file', 'body.md', '--skip-duplicate-review'];
 
   const patch = sh(repo, 'node', [...base, '--label', 'bug']);
@@ -147,12 +150,12 @@ test('ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨
 });
 
 test('create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다', (t) => {
-  const repo = fixture(t, { files: { 'body.md': 'b\n' }, tags: ['v0.3.8'] });
+  const repo = fixture(t, { files: { 'body.md': draft }, tags: ['v0.3.8'] });
   const base = [SCRIPT, 'create', '--dry-run', '--title', 't', '--body-file', 'body.md', '--skip-duplicate-review', '--label', 'bug'];
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:foo']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:2.0.0', '--label', 'version:3.0.0']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--bump']).code, 2);
-  assert.match(sh(repo, 'node', [...base, '--repo', 'other/proj']).out, /^VERSION_LABEL=$/m);
+  assert.match(sh(repo, 'node', [...base, '--repo', 'other/proj', '--skip-body-validation', '대상 저장소 양식 확인 완료']).out, /^VERSION_LABEL=$/m);
 });
 
 test('dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다', () => {
@@ -188,4 +191,241 @@ test('dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호�
   const r = dependencyCheck(tracker, section([7]));
   assert.deepEqual([r.cycles, r.missing], [[[5, 6]], [808]]);
   assert.deepEqual([r.newCycles, r.writtenMissing], [[], []]);
+});
+
+test('create validates the draft before dry-run and respects templates and explicit reasons', t => {
+  const repo = fixture(t);
+  function run(body, ...extra) {
+    writeFileSync(path.join(repo, 'body.md'), body);
+    return sh(repo, 'node', [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug',
+      '--skip-duplicate-review', '--dry-run', ...extra]);
+  }
+  const missing = run('x');
+  assert.equal(missing.code, 2);
+  for (const heading of draft.split('\n').filter(line => line.startsWith('## '))) assert.ok(missing.err.includes(heading));
+  for (const [body, message] of [
+    [draft.replace('기존 문제', ''), '빈 섹션'],
+    [draft.replace('- [ ] 테스트 통과', '테스트 통과'), '체크박스'],
+    [draft.replace('## 재현 조건', '## 환경'), '누락된 섹션: ## 재현 조건'],
+    [draft + '\n<placeholder>', '자리표시자'],
+  ]) {
+    const result = run(body);
+    assert.equal(result.code, 2);
+    assert.ok(result.err.includes(message));
+  }
+  assert.equal(run(draft + '\n`<name>`\n~~~js\n<placeholder>\n~~~').code, 0);
+  assert.equal(run(draft.replace('- [ ]', '1. [ ]')).code, 0);
+  assert.equal(run('x', '--skip-body-validation', '   ').code, 2);
+  assert.match(run('x', '--skip-body-validation', '가져온 이슈').out, /가져온 이슈/);
+  mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
+  writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
+  assert.equal(run('### Description\nBroken.').code, 0);
+});
+
+test('create requires an explicit body validation reason for another --repo without remote lookups', async t => {
+  const repo = fixture(t, { files: { 'body.md': 'x' } });
+  assert.equal(sh(repo, 'git', ['remote', 'add', 'origin', 'https://github.com/local/proj.git']).code, 0);
+  mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
+  writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
+  const bin = path.join(repo, 'bin');
+  mkdirSync(bin);
+  const log = path.join(repo, 'gh.jsonl');
+  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\\n');
+if (args.join(' ') === 'auth status') process.exit(0);
+if (args[0] === 'issue' && args[1] === 'create') console.log('https://github.com/o/r/issues/123');
+else process.exit(99);
+`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  const reason = '대상 저장소 양식을 직접 확인함';
+  for (const dryRun of [false, true]) {
+    for (const [name, target, skip, code] of [
+      ['different repository', 'other/proj', false, 2],
+      ['same repository', 'local/proj', false, 0],
+      ['same repository with different case', 'LOCAL/PROJ', false, 0],
+      ['default repository', undefined, false, 0],
+      ['different repository with a reason', 'other/proj', true, 0],
+    ]) {
+      await t.test(`${name}${dryRun ? ' --dry-run' : ''}`, () => {
+        writeFileSync(log, '');
+        const args = [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug',
+          '--skip-duplicate-review', '--no-version', '--no-status'];
+        if (target) args.push('--repo', target);
+        if (skip) args.push('--skip-body-validation', reason);
+        if (dryRun) args.push('--dry-run');
+        const r = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env: {
+          ...process.env, HOME: repo, USERPROFILE: repo,
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_GH_LOG: log,
+        } });
+        assert.equal(r.status, code, r.stderr || r.stdout);
+        const calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+        if (code === 2) {
+          assert.match(r.stderr, /other\/proj.*템플릿/);
+          assert.match(r.stderr, /확인할 수 없/);
+          assert.match(r.stderr, /--skip-body-validation "사유"/);
+          assert.doesNotMatch(r.stdout, /아무것도 생성하지 않았다/);
+        }
+        if (dryRun || code === 2) assert.deepEqual(calls, []);
+        else {
+          assert.deepEqual(calls.map(args => args.slice(0, 2)), [['auth', 'status'], ['issue', 'create']]);
+          if (target) assert.equal(calls[1][calls[1].indexOf('--repo') + 1], target);
+        }
+        if (skip) {
+          assert.ok(r.stdout.includes(`본문 규격 검사 생략: ${reason}`));
+          if (!dryRun) assert.ok(readFileSync(path.join(repo, '.issue/123/request.md'), 'utf8').includes(`본문 규격 검사 생략: ${reason}`));
+        }
+      });
+    }
+  }
+  assert.equal(sh(repo, 'git', ['remote', 'set-url', 'origin', 'git@github.com:local/proj.git']).code, 0);
+  assert.equal(sh(repo, 'node', [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md',
+    '--label', 'bug', '--skip-duplicate-review', '--repo', 'local/proj']).code, 0);
+});
+
+test('create normalizes comma-separated labels for both validation and registration', t => {
+  const repo = fixture(t, { files: { 'body.md': draft.replace('## 재현 조건\nCLI 실행\n', '') } });
+  const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md',
+    '--skip-duplicate-review', '--label', 'bug,help wanted'];
+  const invalid = sh(repo, 'node', args);
+  assert.equal(invalid.code, 2, invalid.out);
+  assert.match(invalid.err, /누락된 섹션: ## 재현 조건/);
+  writeFileSync(path.join(repo, 'body.md'), draft);
+  const valid = sh(repo, 'node', [...args, '--label', ' bug ']);
+  assert.equal(valid.code, 0, valid.err);
+  assert.match(valid.out, /--label bug --label "help wanted"\n/);
+});
+
+test('body validation rejects checkboxes in indented code blocks', t => {
+  const repo = fixture(t);
+  for (const indent of ['    ', '\t']) {
+    const errors = bodyErrors(draft.replace('- [ ] 테스트 통과', `${indent}- [ ] Example`), repo, ['bug']);
+    assert.ok(errors.some(error => error.includes('체크박스')), JSON.stringify(indent));
+  }
+  assert.deepEqual(bodyErrors(draft.replace('- [ ]', '   - [ ]'), repo, ['bug']), []);
+});
+
+test('body validation does not pair inline backticks across Markdown blocks', t => {
+  const repo = fixture(t);
+  for (const suffix of [
+    '\n\nUnclosed `code\n\n<replace-this>\n\nClosing ` here',
+    '\n\nUnclosed `code\n## <replace-this>\nClosing ` here',
+    '\n\nUnclosed `code\n\n~~~\nexample\n~~~\n<replace-this> `',
+    '\n\n- Unclosed `code\n- <replace-this>\n- Closing ` here',
+  ]) {
+    assert.ok(bodyErrors(draft + suffix, repo, ['bug']).some(error => error.includes('<replace-this>')), suffix);
+  }
+  assert.deepEqual(bodyErrors(draft + '\n\n`wrapped\n<example>`', repo, ['bug']), []);
+});
+
+test('body validation only exempts complete HTML tag names from placeholders', t => {
+  const repo = fixture(t);
+  for (const token of ['<a-placeholder>', '<details-placeholder>']) {
+    assert.ok(bodyErrors(draft + '\n' + token, repo, ['bug']).some(error => error.includes(token)), token);
+  }
+  assert.deepEqual(bodyErrors(draft + '\n<a href="https://example.com">link</a><br/><details open><summary>More</summary></details>', repo, ['bug']), []);
+});
+
+test('create registers the validated body even when authentication changes the source file', async t => {
+  const repo = fixture(t);
+  const bin = path.join(repo, 'bin');
+  mkdirSync(bin);
+  const body = path.join(repo, 'body.md');
+  const capture = path.join(repo, 'created.json');
+  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'auth') fs.writeFileSync(process.env.TEST_BODY, 'x');
+else if (args[0] === 'issue' && args[1] === 'create') {
+  const bodyFile = args[args.indexOf('--body-file') + 1];
+  fs.writeFileSync(process.env.TEST_CAPTURE, JSON.stringify({ bodyFile, text: fs.readFileSync(bodyFile, 'utf8'), args }));
+  if (process.env.TEST_CREATE_FAIL === '1') process.exit(1);
+  console.log('https://github.com/o/r/issues/123');
+} else process.exit(99);
+`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  for (const fail of [false, true]) {
+    await t.test(fail ? 'failed registration' : 'successful registration', () => {
+      writeFileSync(body, draft + '\n');
+      const r = spawnSync(process.execPath, [SCRIPT, 'create', '--title', 'test', '--body-file', body,
+        '--label', 'bug,help wanted', '--skip-duplicate-review', '--no-version', '--no-status'], {
+        cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: repo, USERPROFILE: repo,
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_BODY: body, TEST_CAPTURE: capture,
+          TEST_CREATE_FAIL: fail ? '1' : '0' },
+      });
+      assert.equal(r.status, fail ? 1 : 0, r.stderr);
+      assert.equal(readFileSync(body, 'utf8'), 'x', 'authentication must mutate the source to reproduce the race');
+      const created = JSON.parse(readFileSync(capture, 'utf8'));
+      assert.equal(created.text, draft + '\n');
+      assert.deepEqual(created.args.slice(-4), ['--label', 'bug', '--label', 'help wanted']);
+      assert.equal(existsSync(created.bodyFile), false, 'registration snapshot must be cleaned up');
+    });
+  }
+});
+
+test('inline registration instructions state hook restrictions and installed script alternatives', () => {
+  const guide = readFileSync(new URL('../references/create-and-handoff.md', import.meta.url), 'utf8');
+  const inline = guide.split('## 인라인 방식')[1].split('## 인계')[0];
+  assert.match(inline, /issue-first.*차단/);
+  assert.match(inline, /direct.*또는.*\.issue.*없는/);
+  for (const location of ['${CLAUDE_PLUGIN_ROOT}/skills/issue-create', '~/.claude/skills/issue-create', '~/.codex/skills/issue-create']) {
+    assert.ok(inline.includes(location), location);
+  }
+  assert.match(inline, /스크립트.*복구.*등록/);
+});
+
+test('PreToolUse denies direct issue creation only in managed issue-first repositories', t => {
+  const repo = fixture(t);
+  const hook = fileURLToPath(new URL('../../../hooks/issue-create.mjs', import.meta.url));
+  const settings = path.join(repo, '.issue');
+  function run(command, input = JSON.stringify({ cwd: repo, tool_name: 'Bash', tool_input: { command } })) {
+    const r = spawnSync(process.execPath, [hook], { cwd: repo, input, encoding: 'utf8', env: { ...process.env, HOME: repo } });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  }
+  assert.equal(run('gh issue create'), '');
+  mkdirSync(settings);
+  const decision = JSON.parse(run('gh issue create --title test')).hookSpecificOutput;
+  assert.equal(decision.permissionDecision, 'deny');
+  assert.match(decision.permissionDecisionReason, /issue-create\.mjs create/);
+  mkdirSync(path.join(repo, 'sub dir'));
+  assert.equal(JSON.parse(run('cd "sub dir" && gh issue create')).hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(run('cd .. && gh issue create'), '');
+  const grok = { cwd: repo, toolName: 'run_terminal_command', toolInput: { command: 'gh issue create' } };
+  assert.equal(JSON.parse(run('', JSON.stringify(grok))).hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(run('gh issue view 42'), '');
+  assert.equal(run('echo "text; gh issue create"'), '');
+  assert.equal(run('', '{'), '');
+  writeFileSync(path.join(settings, 'settings.json'), '{"issue":{"createMode":"direct"}}');
+  assert.equal(run('gh issue create'), '');
+  writeFileSync(path.join(settings, 'settings.json'), '{');
+  assert.equal(run('gh issue create'), '');
+});
+
+test('PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies', async t => {
+  const repo = fixture(t);
+  mkdirSync(path.join(repo, '.issue'));
+  const hook = fileURLToPath(new URL('../../../hooks/issue-create.mjs', import.meta.url));
+  for (const [command, deny] of [
+    ['# Publish issue\ngh issue create', true],
+    ["gh issue create --title title --body-file - <<'BODY'\n본문 줄\nBODY", true],
+    ['echo ok # ; gh issue create', false],
+    ["cat <<'BODY'\ngh issue create\nBODY", false],
+    ["cat <<'BODY'\ngh issue create\nBODY\ngh issue create", true],
+    ['cat <<-BODY\n\tgh issue create\n\tBODY\ngh issue create', true],
+    ["cat <<'ONE' <<\"TWO\"\ngh issue create\nONE\ngh issue create\nTWO", false],
+    ['echo "# ; gh issue create"', false],
+    ['echo ok#value; gh issue create', true],
+    ['echo ok # comment\ngh issue create', true],
+  ]) {
+    await t.test(JSON.stringify(command), () => {
+      const r = spawnSync(process.execPath, [hook], {
+        cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: repo },
+        input: JSON.stringify({ cwd: repo, tool_name: 'Bash', tool_input: { command } }),
+      });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stdout.includes('"permissionDecision":"deny"'), deny, r.stdout);
+    });
+  }
 });
