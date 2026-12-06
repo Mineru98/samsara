@@ -35,7 +35,7 @@ description: 이미 굴러가는 저장소에서 코드를 바꾸는 요청이�
   </routing>
 
   <subagents>
-    <agent name="neji-verifier" claude-model="opus" codex-model="gpt-5.6-luna">
+    <agent name="neji-verifier" claude-model="haiku high" codex-model="gpt-6.1-terra high">
       전제 확인 · 유사 이슈 중복 검사 · 작업 성격 판정.
       분해된 항목이 여러 개면 항목마다 하나씩 병렬로 띄운다.
     </agent>
@@ -160,13 +160,14 @@ skills/issue-create              # 플러그인 루트 (Claude Code / Codex)
 전제 확인 · 중복 검사 · 성격 판정은 판정성 작업이라 값싼 모델에 맡긴다.
 
 ```text
-claude  agents/claude/neji-verifier.md   (model: opus)
+claude  agents/claude/neji-verifier.md   (model: haiku, effort: high)
 agy     agents/neji-verifier.md   (model 없음: 세션 모델 상속)
-codex   agents/neji-verifier.toml (model = "gpt-5.6-luna")
+codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 ```
 
-없으면 `migrate-skill-agent.sh --agent neji-verifier --target home --link --clone` 으로 설치한다.
-실패하면 기본 서브에이전트로 진행하고 "모델 고정 실패"를 한 줄 보고한다.
+Claude에서 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 기본 서브에이전트로 진행하고 보고한다.
+
+Codex에서 역할이 등록되어 있지 않으면 `<skill>/agents/roles/neji-verifier.toml`의 `developer_instructions`와 작업을 기본 서브에이전트에 전달한다. `spawn_agent`에 `fork_turns: "none"`, TOML의 `model`, 그리고 `model_reasoning_effort`를 `reasoning_effort` 인자로 지정한다.
 
 # 실행 순서
 

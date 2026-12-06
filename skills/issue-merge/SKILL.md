@@ -31,14 +31,14 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
   </routing>
 
   <subagents>
-    <agent name="shikamaru-merge-analyst" claude-model="opus" codex-model="gpt-6.1-terra medium">
+    <agent name="shikamaru-merge-analyst" claude-model="sonnet high" codex-model="gpt-6.2-sol medium">
       워크트리 하나씩 분석. 워크트리 개수만큼 병렬로 스폰
     </agent>
-    <agent name="yamato-merge-resolver" claude-model="사다리: opus high → fable low → medium → high" codex-model="사다리: sol medium → high → astra low → medium (계열별 최신 버전)">
+    <agent name="yamato-merge-resolver" claude-model="사다리: opus high → fable high" codex-model="사다리: sol high → astra low → medium → high (계열별 최신 버전)">
       충돌 헌크를 양쪽 의도를 보존하는 방향으로 해소. 충돌이 있는 워크트리마다 `resolver run` 으로 띄운다.
       실행 계열은 호스트가 아니라 `resolver runner` 가 정한다
     </agent>
-    <agent name="itachi-merge-critic" claude-model="opus" codex-model="gpt-6.1-sol high">
+    <agent name="itachi-merge-critic" claude-model="opus high" codex-model="gpt-6.2-sol high">
       계획의 모호성·검증되지 않은 전제·되돌릴 수 없는 순서를 지적. 해소 결과도 검토
     </agent>
   </subagents>
@@ -51,8 +51,8 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>충돌 해소는 작업 브랜치의 워크트리에서 한다. base 브랜치나 base 워크트리에서 해소하지 않는다.</rule>
     <rule>해소 결과는 push 전에 비판 서브에이전트가 diff 를 본다. 해소한 쪽이 스스로 승인하지 않는다는 원칙은 이 critic 의 PASS(`proceed`, blocking·warnings 0건)로 지킨다. PASS 이고 한쪽 경로 결정이 없고 fast-forward push 면 묻지 않고 push 한 뒤 diff 요약을 보고한다. critic 지적, 경로 결정, force 필요, `~/.issue/settings.json` 의 `merge.autoProceed: false` 중 하나라도 있으면 diff 를 보여주고 승인받은 뒤에만 push 한다.</rule>
     <rule>해소 서브에이전트가 `escalate` 한 파일은 자동으로 합치지 않는다. 그 PR 을 보류한다.</rule>
-    <rule>같은 PR 의 해소 시도는 실행 계열의 resolver 사다리 4단계까지다(1단계가 첫 시도). 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
-    <rule>resolver 의 실행 계열은 `resolver runner` 로만 정한다. `needsChoice` 일 때만 `references/ask.md` 의 질문 블록으로 한 번 묻고 `--set` 으로 저장한다. 모델 이름을 문서에서 옮겨 적지 않고 `resolver ladder` 가 해석한 값을 쓴다.</rule>
+    <rule>같은 PR 의 해소 시도는 실행 계열의 resolver 사다리의 마지막 단계까지다(1단계가 첫 시도). 그 뒤에는 보류로 넘긴다. 어느 쪽이든 재시도마다 abort 후 다시 깔고 이전 출력·해소 diff·실패 사유를 넘긴다. 한쪽 경로의 사람 결정을 기다리는 것은 실패가 아니다.</rule>
+    <rule>resolver 의 실행 계열은 `resolver runner` 로만 정한다. 모델 이름을 문서에서 옮겨 적지 않고 `resolver ladder` 가 해석한 값을 쓴다.</rule>
     <rule>이슈 close 는 통합 테스트 뒤에 한다. 순서를 바꾸지 않는다.</rule>
     <rule>merge 전에 PR 제목·본문·커밋 메시지의 `Closes/Fixes/Resolves #N`(`Closes: #N`, `owner/repo#N`, 이슈 URL 형식 포함)과 Development 수동 연결을 제거한다. 두면 merge 순간 자동 close 되어 위 순서가 깨진다. `merge` 는 남아 있으면 `AUTO_CLOSE_TRIGGER_REMAINS` 로 멈춘다. 제거 실패 시 merge 하지 않는다.</rule>
     <rule>CI 가 실패한 PR 은 merge 하지 않는다. check 0개는 inventory 의 `ciGate` 를 따른다(`references/inventory.md`).</rule>
@@ -163,13 +163,13 @@ skills/issue-merge              # 플러그인 루트 (Claude Code / Codex)
 # 서브에이전트
 
 ```text
-claude  agents/claude/shikamaru-merge-analyst.md   (model: opus)
+claude  agents/claude/shikamaru-merge-analyst.md   (model: sonnet, effort: high)
         agents/yamato-merge-resolver.md     (지침 원본. 모델은 아래 사다리가 정한다)
-        agents/claude/itachi-merge-critic.md       (model: opus)
+        agents/claude/itachi-merge-critic.md       (model: opus, effort: high)
 agy     agents/<이름>.md 는 위 사본에서 model 줄만 뺀 것 (세션 모델 상속)
-codex   agents/shikamaru-merge-analyst.toml (model = "gpt-6.1-terra", effort = "medium")
-        agents/yamato-merge-resolver.toml   (model = "gpt-6.1-sol", effort = "medium". 사다리 1단계를 적은 기본값. 실행 모델은 아래 사다리가 정한다)
-        agents/itachi-merge-critic.toml     (model = "gpt-6.1-sol", effort = "high")
+codex   agents/shikamaru-merge-analyst.toml (model = "gpt-6.2-sol", effort = "medium")
+        agents/yamato-merge-resolver.toml   (model = "gpt-6.2-sol", effort = "high". 사다리 1단계를 적은 기본값. 실행 모델은 아래 사다리가 정한다)
+        agents/itachi-merge-critic.toml     (model = "gpt-6.2-sol", effort = "high")
 ```
 
 analyst 는 판정만 하므로 중간 설정으로 충분하다. critic 은 해소 결과에서 버려진 변경을 찾아야 해서 effort 를 높인다.
@@ -192,10 +192,10 @@ node <skill>/scripts/issue-merge.mjs resolver runner
 | 설정값이 `codex`·`claude` 가 아님 | 경고하고 설정이 없는 것으로 본다 |
 | 설정값 명령이 설치돼 있지 않음 | 설치된 다른 계열로 진행하고 `warning` 을 보고 (`source: fallback`) |
 | 설정이 없고 `codex`·`claude` 중 하나만 설치됨 | 묻지 않고 그 계열 (`source: only-installed`) |
-| 설정이 없고 둘 다 설치됨 | `needsChoice: true`. `references/ask.md` 3절 형식으로 한 번 묻는다. 권장은 codex |
+| 설정이 없고 둘 다 설치됨 | codex (`source: default`) |
 | 둘 다 없음 | exit 2. 해소하지 않고 그 PR 을 보류한다 |
 
-답을 받으면 `resolver runner --set codex|claude` 로 저장한다. 이후로는 묻지 않는다.
+사용자가 실행 계열을 지정하면 `resolver runner --set codex|claude` 로 저장한다. 이후로는 묻지 않는다.
 설치 여부는 PATH 의 `codex`·`claude` 명령으로 본다. 셸 별칭(`cx`·`cc`)은 보지 않는다.
 
 ### 사다리
@@ -204,10 +204,10 @@ node <skill>/scripts/issue-merge.mjs resolver runner
 
 | 단계 | codex | claude |
 | --- | --- | --- |
-| 1 | sol · `medium` | opus · `high` |
-| 2 | sol · `high` | fable · `low` |
-| 3 | astra · `low` | fable · `medium` |
-| 4 | astra · `medium` | fable · `high` |
+| 1 | sol · `high` | opus · `high` |
+| 2 | astra · `low` | fable · `high` |
+| 3 | astra · `medium` | 없음 |
+| 4 | astra · `high` | 없음 |
 
 ```bash
 node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 model · effort
@@ -219,17 +219,9 @@ node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 mode
 
 단계를 올리는 조건과 넘길 맥락은 `references/merge-plan.md` 5절.
 
-없으면 설치한다.
+Claude에서 analyst 또는 critic 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 해당 역할은 기본 서브에이전트로 진행하고 보고한다.
 
-```bash
-sh <migrate-skill-agent>/scripts/migrate-skill-agent.sh --agent shikamaru-merge-analyst --target home --link --clone
-sh <migrate-skill-agent>/scripts/migrate-skill-agent.sh --agent yamato-merge-resolver  --target home --link --clone
-sh <migrate-skill-agent>/scripts/migrate-skill-agent.sh --agent itachi-merge-critic    --target home --link --clone
-```
-
-설치가 안 되면 기본 서브에이전트로 진행하되 "모델 고정 실패"를 한 줄 보고한다.
-**비판 단계 자체는 건너뛰지 않는다.** 모델이 무엇이든 계획을 한 번은 깨뜨려 봐야 한다.
-resolver 를 고정하지 못했으면 그 사실을 해소 diff 를 보여줄 때 함께 알린다 — 사용자가 더 꼼꼼히 볼 근거가 된다.
+Codex에서 analyst, critic 또는 neji 역할이 미등록이면 `<skill>/agents/roles/<역할>.toml`의 `developer_instructions`와 작업을 기본 서브에이전트에 전달한다. `spawn_agent`에 `fork_turns: "none"`, TOML의 `model`, 그리고 `model_reasoning_effort`를 `reasoning_effort` 인자로 지정한다. Yamato resolver는 역할 등록 여부와 호스트에 관계없이 항상 위의 `resolver run`으로 실행한다.
 
 # 실행 순서
 

@@ -4,12 +4,21 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "7b24f117fc26cf898ecedf329cd6d8a1d730c3da",
-  "reviewedSha": "848407ceaf876e5889e0b1600645a2f10e555d0f",
+  "mergeBase": "13c7a86cc6a23d462b0f1eb87949939ad7af608e",
+  "reviewedSha": "5905d9861946dbcd57859b01306a80632bcc4896",
   "coverage": {
-    "total_files": 15,
-    "reviewed_files": 15,
+    "total_files": 25,
+    "reviewed_files": 25,
     "skipped_files": []
   },
-  "findings": []
+  "findings": [
+    {
+      "path": "skills/issue-merge/agents/roles/yamato-merge-resolver.toml",
+      "start_line": 27,
+      "end_line": 33,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "새 역할 사본의 코드 블록 예시가 충돌 마커를 열 첫 칸에 그대로 내보내므로 이 브랜치의 git diff --check가 네 줄을 leftover conflict marker로 보고하며 exit 2로 끝난다. TOML 파싱과 원본 대조에서는 정상 예시임을 확인했다. Yamato 지침을 담는 원본들에서 예시의 마커 줄을 들여쓰고 역할 사본을 다시 생성해, 예시를 유지하면서 diff 검사도 통과시킨다."
+    }
+  ]
 }

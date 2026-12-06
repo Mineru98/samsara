@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { agentCopies, buildAgents, checkAgents } from './build-skill-agents.mjs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +14,60 @@ import { fileURLToPath } from 'node:url';
 const AGENTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'agents');
 const MERGE_AGENTS = ['shikamaru-merge-analyst', 'yamato-merge-resolver', 'itachi-merge-critic'];
 const CLASSIFICATIONS = ['confirmed', 'potential', 'unknown', 'none-detected'];
+
+test('스킬 역할 사본의 누락과 드리프트를 검사하고 원본에서 복구한다', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'skill-agents-'));
+  try {
+    mkdirSync(path.join(root, 'agents'));
+    mkdirSync(path.join(root, 'skills'));
+    for (const { source, copy } of agentCopies()) {
+      cpSync(path.join(AGENTS, path.basename(source)), path.join(root, source));
+      mkdirSync(path.dirname(path.join(root, copy)), { recursive: true });
+    }
+    assert.equal(checkAgents(root).ok, false);
+    buildAgents(root);
+    assert.equal(checkAgents(root).ok, true);
+    const copy = agentCopies()[0].copy;
+    writeFileSync(path.join(root, copy), 'drift');
+    assert.ok(checkAgents(root).problems.includes(`agent drift: ${copy}`));
+    buildAgents(root);
+    assert.equal(checkAgents(root).ok, true);
+    writeFileSync(path.join(root, 'skills/issue-start/agents/roles/extra.toml'), 'extra');
+    assert.ok(checkAgents(root).problems.some((p) => p.startsWith('unlisted copy:')));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('빈 홈의 단독 스킬 설치에서 역할 지침과 모델을 찾는다', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'standalone-agents-'));
+  try {
+    const home = path.join(root, 'home');
+    const skills = path.join(root, 'installed');
+    mkdirSync(home);
+    mkdirSync(skills);
+    for (const skill of ['issue-create', 'issue-start', 'issue-end', 'issue-merge']) {
+      cpSync(path.join(AGENTS, '..', 'skills', skill), path.join(skills, skill), { recursive: true });
+    }
+    const script = `const fs=require('node:fs'),path=require('node:path');
+      const roles=${JSON.stringify(agentCopies())};
+      for (const {copy} of roles) {
+        const file=path.join(process.argv[1],copy.replace(/^skills\\//,''));
+        const text=fs.readFileSync(file,'utf8');
+        const model=text.match(/^model = "([^"]+)"$/m)?.[1];
+        const effort=text.match(/^model_reasoning_effort = "([^"]+)"$/m)?.[1];
+        if (!text.match(/^developer_instructions = """\\n[\\s\\S]+?"""/m)) throw Error(file);
+        console.log(path.relative(process.argv[1],file)+' '+model+' '+effort);
+      }`;
+    const r = spawnSync(process.execPath, ['-e', script, skills], { env: { HOME: home }, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    for (const { copy } of agentCopies()) {
+      const rel = copy.replace(/^skills\//, '');
+      const neji = rel.endsWith('neji-verifier.toml');
+      const medium = rel.endsWith('shikamaru-merge-analyst.toml');
+      assert.ok(r.stdout.includes(`${rel} ${neji ? 'gpt-6.1-terra' : 'gpt-6.2-sol'} ${medium ? 'medium' : 'high'}`));
+    }
+    console.log(r.stdout.trim());
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
 
 function copies(name) {
   const md = readFileSync(path.join(AGENTS, `${name}.md`), 'utf8');
@@ -123,3 +180,19 @@ test('검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다', () =>
     assert.match(copies(name).toml.body, /neji 충돌 검증 표/, `${name} 가 판정을 다시 풀어 쓰지 않고 neji 표를 따른다`);
   }
 });
+
+for (const [role, claudeModel, codexModel, effort] of [
+  ['neji-verifier', 'haiku', 'gpt-6.1-terra', 'high'],
+  ['shikamaru-merge-analyst', 'sonnet', 'gpt-6.2-sol', 'medium'],
+  ['itachi-merge-critic', 'opus', 'gpt-6.2-sol', 'high'],
+  ['yamato-merge-resolver', 'opus', 'gpt-6.2-sol', 'high'],
+]) {
+  test(`${role} uses its assigned model and effort`, () => {
+    const claude = frontmatter(readFileSync(path.join(AGENTS, 'claude', `${role}.md`), 'utf8'));
+    const codex = readFileSync(path.join(AGENTS, `${role}.toml`), 'utf8');
+    assert.ok(claude.split('\n').includes(`model: ${claudeModel}`));
+    assert.ok(claude.split('\n').includes('effort: high'));
+    assert.ok(codex.split('\n').includes(`model = "${codexModel}"`));
+    assert.ok(codex.split('\n').includes(`model_reasoning_effort = "${effort}"`));
+  });
+}

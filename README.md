@@ -397,7 +397,7 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 | `issue.createMode` | `issue-first` | `direct` 면 에이전트가 알아서 이슈를 만들지 않습니다 |
 | `merge.autoProceed` | `true` | `false` 면 `issue-merge` 가 해소 push 와 정리를 매번 묻습니다 |
 | `merge.noCi` | 없음 | CI 가 없는 저장소에서 `true` 로 두면 check 가 0개인 PR 도 merge 합니다. 정하지 않으면 그런 PR 을 만났을 때 한 번 묻습니다. 저장소 설정에서만 읽습니다 |
-| `merge.resolverRunner` | 하나만 설치돼 있으면 그것, 둘 다면 처음 한 번 질문 | 충돌 해소에 쓸 CLI. `codex` 또는 `claude` |
+| `merge.resolverRunner` | 하나만 설치돼 있으면 그것, 둘 다면 `codex` | 충돌 해소에 쓸 CLI. `codex` 또는 `claude` |
 | `worktree.layout` | 처음 한 번 질문 | `sibling` 또는 `children` |
 | `git.baseBranch` | 원격에서 판별 | 작업 브랜치를 떼어 낼 기준 브랜치 |
 | `git.provider` | `native` | `native`, `auto`, `worktrunk` |
