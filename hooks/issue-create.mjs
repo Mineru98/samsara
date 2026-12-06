@@ -5,12 +5,28 @@ import { resolveCreateMode } from '../skills/issue-create/scripts/issue-create.m
 
 // Recognize simple commands and literal cd paths without executing shell input.
 function* creationDirectories(command, cwd) {
+  command = command.replace(/\\\n/g, '');
   const words = [];
-  const tokens = command.replace(/\\\n/g, '').matchAll(/(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|'"\\])+|&&|\|\||[;&|\n]/gs);
-  for (const match of tokens) {
+  const heredocs = [];
+  let heredoc;
+  const tokens = /<<<|<<-?|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
+  let match;
+  while ((match = tokens.exec(command))) {
     const token = match[0];
-    if (words.length === 0 && token.startsWith('#')) return;
-    if (token.startsWith('<<')) return; // A here-document can contain command-looking text.
+    if (token.startsWith('#')) {
+      const newline = command.indexOf('\n', tokens.lastIndex);
+      tokens.lastIndex = newline < 0 ? command.length : newline;
+      continue;
+    }
+    if (heredoc) {
+      heredocs.push({ delimiter: token.replace(/(['"])(.*?)\1|\\(.)/gs, (_, quote, text, escaped) => text ?? escaped), stripTabs: heredoc === '<<-' });
+      heredoc = undefined;
+      continue;
+    }
+    if (token === '<<' || token === '<<-') {
+      heredoc = token;
+      continue;
+    }
     if (!/^[;&|\n]+$/.test(token)) {
       words.push(token);
       continue;
@@ -22,6 +38,18 @@ function* creationDirectories(command, cwd) {
       cwd = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
     }
     words.length = 0;
+    if (token === '\n') {
+      for (const { delimiter, stripTabs } of heredocs) {
+        while (tokens.lastIndex < command.length) {
+          const start = tokens.lastIndex;
+          const end = command.indexOf('\n', start);
+          const line = command.slice(start, end < 0 ? command.length : end);
+          tokens.lastIndex = end < 0 ? command.length : end + 1;
+          if ((stripTabs ? line.replace(/^\t+/, '') : line) === delimiter) break;
+        }
+      }
+      heredocs.length = 0;
+    }
   }
   if (isCreate(words)) yield cwd;
 }

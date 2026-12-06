@@ -248,3 +248,30 @@ test('PreToolUse denies direct issue creation only in managed issue-first reposi
   writeFileSync(path.join(settings, 'settings.json'), '{');
   assert.equal(run('gh issue create'), '');
 });
+
+test('PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies', async t => {
+  const repo = fixture(t);
+  mkdirSync(path.join(repo, '.issue'));
+  const hook = fileURLToPath(new URL('../../../hooks/issue-create.mjs', import.meta.url));
+  for (const [command, deny] of [
+    ['# Publish issue\ngh issue create', true],
+    ["gh issue create --title title --body-file - <<'BODY'\n본문 줄\nBODY", true],
+    ['echo ok # ; gh issue create', false],
+    ["cat <<'BODY'\ngh issue create\nBODY", false],
+    ["cat <<'BODY'\ngh issue create\nBODY\ngh issue create", true],
+    ['cat <<-BODY\n\tgh issue create\n\tBODY\ngh issue create', true],
+    ["cat <<'ONE' <<\"TWO\"\ngh issue create\nONE\ngh issue create\nTWO", false],
+    ['echo "# ; gh issue create"', false],
+    ['echo ok#value; gh issue create', true],
+    ['echo ok # comment\ngh issue create', true],
+  ]) {
+    await t.test(JSON.stringify(command), () => {
+      const r = spawnSync(process.execPath, [hook], {
+        cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: repo },
+        input: JSON.stringify({ cwd: repo, tool_name: 'Bash', tool_input: { command } }),
+      });
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stdout.includes('"permissionDecision":"deny"'), deny, r.stdout);
+    });
+  }
+});
