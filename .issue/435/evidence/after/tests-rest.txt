@@ -1,0 +1,5 @@
+# node --test <나머지 16개 파일>
+ℹ tests 381
+ℹ pass 379
+ℹ fail 0
+ℹ skipped 2

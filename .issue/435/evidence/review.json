@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "issue": 435,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "a700820d20255170463d1169b34950351b559de8",
+  "reviewedSha": "e2f3df80415175ea40ed5f69fbe5642d15c92c75",
+  "coverage": {
+    "total_files": 24,
+    "reviewed_files": 24,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-start-worktree.test.mjs",
+      "start_line": 16,
+      "end_line": 17,
+      "category": "test",
+      "severity": "medium",
+      "content": "PATH_WITHOUT_WT 는 wt·git-wt 가 들어 있는 PATH 디렉터리를 통째로 뺀다. 이번 변경으로 이 값이 파일 내 모든 fixture 와 fakeGh 의 기본 PATH 가 되었다. Worktrunk 가 /usr/bin, /usr/local/bin, /opt/homebrew/bin 같은 공용 디렉터리에 설치된 장비에서는 git·gh 등도 함께 빠져 wt 와 무관한 native 테스트까지 실패할 수 있다. 이 장비에서는 wt 가 ~/.local/bin 에 있어(node·gh 도 같은 곳) 그 디렉터리가 빠졌는데도 통과했지만, git 이 같은 디렉터리에 있으면 깨진다. 디렉터리를 빼지 말고 git.provider=native 를 명시하거나, wt 를 가리는 shim 디렉터리를 PATH 앞에 두는 방식이 안전하다."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 841,
+      "end_line": 841,
+      "category": "bug",
+      "severity": "low",
+      "content": "미설정(implicit) auto 에서 조용히 native 로 가는 조건이 `!found.available` 이다. detectWorktrunk 는 wt 를 찾지 못했을 때뿐 아니라 wt 가 있는데 `--version` 이 실패·시간 초과했거나 출력이 Worktrunk 형식이 아닐 때도 available=false 를 돌려준다. 그래서 Worktrunk 가 설치됐지만 버전을 확인하지 못해 쓸 수 없는 경우도 사유 한 줄 없이 native 가 되어, '있는데 못 쓰면 사유를 남긴다'는 이슈 요구와 어긋난다. Worktrunk 가 아닌 다른 `wt` 를 조용히 넘기려는 의도라면 그 경우만 구분하는 편이 낫다(예: 실행 파일 미발견일 때만 조용히 넘기기)."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 633,
+      "end_line": 640,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "Journal 의 providerSelection 에 selection.implicit 이 남지 않는다. 미설정(기본 auto)과 명시 auto 가 둘 다 mode:'auto' 로 기록된다. 미설정인데 wt 가 없어 조용히 고른 native 도 mode:'auto', fellBack:false, errorCode:null 로 남아서, 사후 복구·감사에서 명시 auto 의 결과와 구분할 수 없다. implicit(또는 설정 source)를 함께 기록하는 편이 좋다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+      "start_line": 579,
+      "end_line": 583,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "cleanupProvider 는 implicit 판정을 issue-start 와 같은 기준으로 넘기지만, 대체(fellBack) 사실과 사유를 호출부(issue-merge.mjs cmdCleanup·cleanupTarget)가 출력하지 않는다. 그래서 미설정인데 버전 미달 wt 가 있는 장비에서 cleanup 이 native 로 대체된 이유가 보이지 않는다. 명시 auto 에도 원래 있던 동작이지만, 이번 변경으로 설정을 안 건드린 사용자도 이 경로를 타게 되었다. 결과 JSON 에 fellBack·errorCode·reason 을 넣거나 stderr 에 한 줄 남기는 편이 이슈의 '같은 기준'에 맞다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+      "start_line": 853,
+      "end_line": 867,
+      "category": "test",
+      "severity": "low",
+      "content": "#435 cleanup 테스트는 미설정 상태에서 wt 0.83.0(worktrunk)과 0.80.0(native 대체)만 확인한다. setupRemote 는 provider!=='native' 이면 항상 가짜 wt 를 PATH 에 두므로, 미설정이고 wt 가 아예 없을 때 cleanup 이 조용히 native 로 지우는 경우는 검증하지 않는다."
+    },
+    {
+      "path": "hooks/check-cli.mjs",
+      "start_line": 308,
+      "end_line": 308,
+      "category": "documentation",
+      "severity": "low",
+      "content": "설정을 읽지 못했을 때(readError) gitProvider 는 {value:'auto', source:'default'} 를 돌려주므로 '미설정'으로 점검한다. 그래서 wt 가 없어도 설치 안내가 나오지 않는다. 그런데 안내 문구는 'git.provider 를 auto 로 보고 점검했습니다'라서, 명시 auto 와 같다고 읽힌다(명시 auto 라면 설치 안내가 나온다). '미설정(기본 auto)으로 보고' 처럼 실제 판정을 적는 편이 정확하다."
+    }
+  ]
+}

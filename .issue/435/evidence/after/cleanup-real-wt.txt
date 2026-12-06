@@ -1,0 +1,7 @@
+$ SAMSARA_TEST_WT=$(command -v wt) node --test --test-name-pattern "#435|native·worktrunk|Worktrunk Provider" skills/issue-merge/scripts/issue-merge-cleanup.test.mjs
+✔ native·worktrunk Provider 는 issue-start 워크트리(.issue 사본 포함)에서 같은 cleanup 결과와 exit code 를 낸다 (4844.863608ms)
+✔ #435 git.provider 미설정이면 쓸 수 있는 wt 로 native 가 만든 워크트리를 지우고, 버전 미달 wt 는 native 로 대체한다 (795.343536ms)
+✔ Worktrunk Provider 는 승인한 미커밋 변경을 --force 로 지우지 않고, 쓸 수 없으면 아무것도 지우지 않는다 (591.231847ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
