@@ -28,7 +28,8 @@ function fixture(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   mkdirSync(path.join(home, '.issue'), { recursive: true });
-  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"}}\n');
+  // native Provider 의 흐름을 본다. 미설정은 장비에 wt 가 있으면 Worktrunk 를 고르므로 명시한다(#435).
+  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"},"git":{"provider":"native"}}\n');
   const env = {
     ...process.env, HOME: home,
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',

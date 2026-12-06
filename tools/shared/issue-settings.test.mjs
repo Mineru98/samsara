@@ -586,7 +586,7 @@ function resolveIn(s, key, opts = {}) {
 test('우선순위: 명시적 override → 저장소 설정 → 사용자 설정 → 기본값', (t) => {
   const s = sandbox(t);
   const pick = (opts) => { const v = resolveIn(s, 'git.provider', opts); return `${v.source}:${v.value}`; };
-  assert.equal(pick(), 'default:native');
+  assert.equal(pick(), 'default:auto');
   put(s.user, { git: { provider: 'auto' } });
   assert.equal(pick(), 'user:auto');
   put(s.project, { git: { provider: 'worktrunk' } });

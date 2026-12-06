@@ -75,7 +75,7 @@ const HINT = {
   CLEANUP_APPROVAL_MISMATCH: '승인한 뒤 워크트리의 브랜치·HEAD·미커밋 변경·잠금 상태가 바뀌었다. 다시 dry-run 하고 승인받는다.',
   CLEANUP_TARGET_INVALID: '이 경로는 지울 수 있는 워크트리가 아니다. blockers 를 보고하고 경로를 확인한다. 승인으로 넘길 수 없다.',
   CLEANUP_FORCE_REQUIRED: '승인한 워크트리에 미커밋 변경이나 잠금이 있다. 승인한 그대로 버리려면 --force 를 붙여 다시 실행한다.',
-  CLEANUP_FORCE_UNSUPPORTED: 'Worktrunk Provider 는 미커밋 변경·잠금이 있는 워크트리를 강제로 지우지 않는다. 변경을 커밋하거나 git.provider 를 native 로 두고 다시 승인받는다.',
+  CLEANUP_FORCE_UNSUPPORTED: 'Worktrunk Provider 는 미커밋 변경·잠금이 있는 워크트리를 강제로 지우지 않는다. 변경을 커밋하거나 git.provider 를 native 로 적고 다시 승인받는다. git.provider 가 없으면 Worktrunk 가 설치된 장비에서는 Worktrunk 가 지운다.',
   CLEANUP_PROVIDER_HOLD: 'git.provider 로 고른 Provider 를 쓸 수 없어 아무것도 지우지 않았다. reason 을 보고한다. Worktrunk 를 설치·갱신하거나 git.provider 를 auto·native 로 둔다.',
   STALE_BASE: 'base 가 바뀌었고 새 base 로 preflight 를 다시 계산하지 못했다. preflight 를 다시 돌린다.',
   PREFLIGHT_NOT_CLEAN: '최신 base 와 합치면 충돌한다. preflight·resolve 로 해소하고 그 PR 승인을 다시 받는다.',
@@ -577,7 +577,8 @@ export function cleanupPlan(root, worktree, branch, { expectedHeadSha, provider 
  * Provider 는 워크트리 제거만 한다. 브랜치 삭제(로컬 `git branch -d`, 원격 lease 삭제)는 어느 Provider 든 cleanup 이 따로 한다.
  */
 export function cleanupProvider(root) {
-  const selection = selectProvider({ mode: resolveSetting('git.provider', { root }).value, operation: 'remove' });
+  const { value: mode, source } = resolveSetting('git.provider', { root });
+  const selection = selectProvider({ mode, implicit: source === 'default', operation: 'remove' });
   return { selection, provider: selection.status === 'selected' ? providerFor(selection) : null };
 }
 

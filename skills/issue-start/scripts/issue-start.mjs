@@ -31,8 +31,9 @@
  *   - 이미 존재하는 브랜치/워크트리는 재사용(멱등)
  *   - 이 이슈의 끝나지 않은 워크트리 생성 기록이 있으면 실제 상태로 재조정한다. 이어서 실행하려면
  *     --recover 승인이 필요하고, 남이 바꾼 상태나 확정할 수 없는 상태면 RECOVERY_HOLD=1 · exit 7 로 멈춘다.
- *   - 워크트리를 만드는 도구는 설정 git.provider(native 기본 | worktrunk | auto)가 실행 전에 정한다.
+ *   - 워크트리를 만드는 도구는 설정 git.provider(native | worktrunk | auto, 미설정이면 auto)가 실행 전에 정한다.
  *     worktrunk 인데 쓸 수 없으면 PROVIDER_HOLD=<사유> · exit 8 로 멈춘다. native 가 아니면 PROVIDER=<선택> 을 출력한다.
+ *     미설정인데 Worktrunk 가 아예 없으면 native 와 같이 아무것도 출력하지 않는다.
  *   - git.worktrunk.autoSetup 이 켜져 있으면 워크트리·메타데이터 준비 뒤 승인된 환경 준비를 끝까지 기다린다.
  *     실패하면 ENVIRONMENT_HOLD=<코드> · exit 9 로 멈추고, before 증거와 무확인 커밋이 막힌다. 기본은 꺼져 있다.
  *
@@ -525,14 +526,14 @@ function cmdWorktree(number, root, opts) {
 }
 
 /**
- * git.provider 로 실행 전에 Provider 를 고른다(dry-run 포함). native(기본)면 아무것도 출력하지 않는다.
+ * git.provider 로 실행 전에 Provider 를 고른다(dry-run 포함). native 거나, 미설정인데 Worktrunk 가 없으면 아무것도 출력하지 않는다.
  * worktrunk 인데 필요한 기능을 쓸 수 없으면 아무것도 만들지 않고 PROVIDER_HOLD · exit 8 로 멈춘다.
- * native 대체는 auto 일 때만, 실행 전에만 일어나고 그 사실을 알린다.
+ * native 대체는 auto(미설정 포함)일 때만, 실행 전에만 일어나고 그 사실을 알린다.
  */
 function chooseProvider(root) {
-  const mode = resolveSetting('git.provider', { root }).value;
-  const selection = selectProvider({ mode });
-  if (mode === 'native') return selection;
+  const { value: mode, source } = resolveSetting('git.provider', { root });
+  const selection = selectProvider({ mode, implicit: source === 'default' });
+  if (selection.provider === 'native' && !selection.fellBack) return selection;
   if (selection.status === 'held') {
     console.error(`✗ git.provider=${mode} 인데 Worktrunk 를 쓸 수 없다(${selection.errorCode}): ${selection.reason}`);
     console.error('  워크트리를 만들지 않았다. Worktrunk 를 설치·갱신하거나, 실행 전 native 대체를 허용하려면 git.provider 를 auto 로 둔다.');
@@ -540,7 +541,8 @@ function chooseProvider(root) {
     process.exit(8);
   }
   if (selection.fellBack) {
-    console.error(`! git.provider=auto: Worktrunk 를 쓸 수 없어 native 로 실행한다(${selection.errorCode}): ${selection.reason}`);
+    const label = selection.implicit ? 'git.provider 미설정(기본 auto)' : 'git.provider=auto';
+    console.error(`! ${label}: Worktrunk 를 쓸 수 없어 native 로 실행한다(${selection.errorCode}): ${selection.reason}`);
   }
   console.log(`PROVIDER=${selection.provider}`);
   return selection;

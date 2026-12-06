@@ -37,7 +37,8 @@ function fixture(t, { agents = [], openIssues = null } = {}) {
   const bin = path.join(dir, 'bin');
   mkdirSync(path.join(home, '.issue'), { recursive: true });
   mkdirSync(bin);
-  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"}}\n');
+  // native Provider 의 흐름을 본다. 미설정은 장비에 wt 가 있으면 Worktrunk 를 고르므로 명시한다(#435).
+  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"},"git":{"provider":"native"}}\n');
   writeFileSync(path.join(bin, 'git'), GIT_WRAPPER);
   writeFileSync(path.join(dir, 'agents.json'), JSON.stringify({ result: { agents } }));
   writeFileSync(path.join(bin, 'herdr'), `#!/bin/sh

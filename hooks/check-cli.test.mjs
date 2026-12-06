@@ -101,6 +101,16 @@ test('wt 가 없고 provider 가 native 이면 가이드 없이 미설치로만 
   assert.equal(read().cli.wt.status, 'missing');
 });
 
+test('#435 git.provider 미설정이면 wt 가 없어도 안내하지 않고, 설치된 wt 가 최소 버전보다 낮을 때만 안내한다', (t) => {
+  const missing = fixture(t, { settings: {} });
+  assert.equal(missing.runHook().stdout, '');
+  assert.equal(missing.read().cli.wt.status, 'missing');
+
+  const outdated = fixture(t, { tools: { ...HEALTHY, wt: 'wt v0.80.0' }, settings: {} });
+  assert.match(outdated.runHook().stdout, /✗ wt 0\.80\.0: 최소 0\.81\.0 이상이 필요합니다/);
+  assert.equal(outdated.read().cli.wt.status, 'outdated');
+});
+
 test('wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다', (t) => {
   const { runHook, read } = fixture(t, { settings: { git: { provider: 'worktrunk' } } });
   const res = runHook();
@@ -138,14 +148,14 @@ test('wt 가 없으면 사용자 설정보다 저장소 설정의 git.provider �
   assert.equal(native.res.stdout, '');
 });
 
-test('허용되지 않는 git.provider 는 기본값 native 로 보고 점검을 계속한다', (t) => {
+test('허용되지 않는 git.provider 는 미설정 기본값(auto)으로 보고 wt 가 없어도 안내 없이 점검을 계속한다', (t) => {
   const { res, read } = hookInRepo(t, { user: {}, repo: { git: { provider: 'wortkrunk' } } });
   assert.equal(res.status, 0, res.stderr);
   assert.equal(res.stdout, '');
   assert.equal(read().cli.wt.status, 'missing');
 });
 
-test('세션 저장소의 설정 파일을 읽을 수 없어도 기본값 native 로 점검을 계속한다', (t) => {
+test('세션 저장소의 설정 파일을 읽을 수 없어도 미설정 기본값으로 점검을 계속한다', (t) => {
   const { res } = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: {} });
   assert.match(res.stdout, /cargo install worktrunk/, '정상 저장소 설정이면 사용자 값을 쓴다');
   const broken = hookInRepo(t, { user: { git: { provider: 'worktrunk' } }, repo: null });
@@ -154,7 +164,7 @@ test('세션 저장소의 설정 파일을 읽을 수 없어도 기본값 native
   assert.equal(broken.read().cli.wt.status, 'missing');
 });
 
-test('사용자 설정 파일을 읽을 수 없어도 hook 은 멈추지 않고 git.provider 를 native 로 본다', (t) => {
+test('사용자 설정 파일을 읽을 수 없어도 hook 은 멈추지 않고 git.provider 를 미설정 기본값으로 본다', (t) => {
   const { runHook, settingsPath } = fixture(t, { settings: { git: { provider: 'worktrunk' } } });
   rmSync(settingsPath);
   mkdirSync(settingsPath);

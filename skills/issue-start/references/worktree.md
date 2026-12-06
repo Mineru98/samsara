@@ -246,11 +246,12 @@ partially-executed 일 때
 
 | 값 | 동작 | 출력 |
 | --- | --- | --- |
-| 없음 · `native` (기본) | `git worktree` 로 만든다. 지금까지와 같다 | 기존 세 키만 |
+| 없음 (기본) | `auto` 와 같다. 다만 `wt` 가 아예 없으면 경고 없이 `git worktree` 로 만든다 | `wt` 없음이면 기존 세 키만, 아니면 `auto` 와 같다 |
+| `native` | `wt` 가 있어도 찾지 않고 `git worktree` 로 만든다 | 기존 세 키만 |
 | `worktrunk` | Worktrunk(`wt`, v0.81.0~v0.83.0 검증)로 만든다. 필요한 기능을 확인하지 못하면 아무것도 만들지 않는다 | `PROVIDER=worktrunk` 또는 `PROVIDER_HOLD=<사유>` · exit 8 |
 | `auto` | 확인되면 Worktrunk, 아니면 실행 전에 native 로 대체하고 사유를 stderr 와 Journal 에 남긴다 | `PROVIDER=worktrunk` 또는 `PROVIDER=native` |
 
-native 대체를 허용하는 설정은 `auto` 하나다. 실행이 시작된 뒤의 실패(Worktrunk 오류, 시간 초과, JSON 해석 실패, 결과 불일치)는
+native 대체를 허용하는 설정은 `auto` 하나다(미설정은 `auto` 로 본다). 실행이 시작된 뒤의 실패(Worktrunk 오류, 시간 초과, JSON 해석 실패, 결과 불일치)는
 어느 모드에서도 native 로 다시 만들지 않는다. 다시 실행하면 위 `중단된 생성의 재조정` 이 실제 상태를 분류한다(exit 7).
 
 선택은 계획보다 먼저 한다. 그래서 `worktrunk` 에서 `wt` 가 사라지면 `wt` 를 부르지 않는 기존 워크트리 재사용도 exit 8 로 멈춘다.

@@ -35,7 +35,7 @@ const GIT_INSTALL = {
  * tier
  *   required  항상 필요하다
  *   feature   그 기능을 쓸 때만 필요하다
- *   optional  git.provider 가 worktrunk·auto 일 때만 필요하다. 아니면 기록만 한다
+ *   optional  git.provider 를 worktrunk·auto 로 적었을 때만 필요하다. 미설정(기본 auto)이면 설치됐는데 버전이 낮을 때만 안내하고, 없으면 기록만 한다
  */
 const TOOLS = [
   {
@@ -73,7 +73,7 @@ const TOOLS = [
     name: 'wt',
     tier: 'optional',
     min: WORKTRUNK_MIN_VERSION,
-    purpose: 'git.provider 가 worktrunk·auto',
+    purpose: 'git.provider 가 worktrunk·auto(미설정 포함)',
     // Windows 의 wt 는 Windows Terminal 이고, winget 은 Worktrunk 를 git-wt 로 설치한다.
     probe: ({ os: osName }) => probeCommand(osName === 'windows' ? 'git-wt' : 'wt'),
     guide: ({ family, managers }) => {
@@ -159,9 +159,13 @@ function check(tool, checkedAt, env) {
   return { name: tool.name, path: file, version, checkedAt, status, tier: tool.tier };
 }
 
-function needsGuide(tool, record, records, provider) {
+function needsGuide(tool, record, records, { value: provider, source }) {
   if ((record.status !== 'missing' && record.status !== 'outdated') || !tool.guide) return false;
-  if (tool.tier === 'optional') return provider === 'worktrunk' || provider === 'auto';
+  if (tool.tier === 'optional') {
+    if (provider !== 'worktrunk' && provider !== 'auto') return false;
+    // 미설정이면 wt 가 없는 장비가 매 세션 안내를 받지 않는다. 설치했는데 못 쓰는 경우만 알린다(#435).
+    return source !== 'default' || record.status === 'outdated';
+  }
   if (tool.name === 'gh-attach') return records.gh.status !== 'missing';
   return true;
 }
@@ -249,10 +253,10 @@ function settingsForCheck() {
 /** 세션을 연 저장소의 설정까지 본다. 읽지 못하거나 허용되지 않는 값이면 기본값으로 점검을 계속한다. */
 function gitProvider(cwd) {
   try {
-    return resolveSetting('git.provider', { root: findRepoRoot(cwd) ?? undefined }).value;
+    return resolveSetting('git.provider', { root: findRepoRoot(cwd) ?? undefined });
   } catch (error) {
     if (!(error instanceof SettingsError) && !error?.syscall) throw error;
-    return SETTINGS_SCHEMA.git.provider.fallback;
+    return { value: SETTINGS_SCHEMA.git.provider.fallback, source: 'default' };
   }
 }
 
@@ -301,7 +305,7 @@ function main(input) {
       lines.push('');
     }
   }
-  if (readError) lines.push(`! ${SETTINGS_PATH} 설정을 읽지 못해(${readError.code}) git.provider 를 ${provider} 로 보고 점검했습니다.`);
+  if (readError) lines.push(`! ${SETTINGS_PATH} 설정을 읽지 못해(${readError.code}) git.provider 를 ${provider.value} 로 보고 점검했습니다.`);
   lines.push(recordNote(recorded));
   const text = lines.join('\n');
 
