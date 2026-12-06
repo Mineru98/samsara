@@ -1,0 +1,11 @@
+root: <worktree>
+wt: /home/mineru/.local/bin/wt (wt v0.83.0)
+
+| 조건 | exit | provider 출력 | 경고(stderr) |
+| --- | ---: | --- | --- |
+| 미설정 + wt 0.83.0 | 0 | `(PROVIDER 출력 없음)` | (경고 없음) |
+| 미설정 + wt 없음 | 0 | `(PROVIDER 출력 없음)` | (경고 없음) |
+| 미설정 + wt 0.80.0(버전 미달) | 0 | `(PROVIDER 출력 없음)` | (경고 없음) |
+| native 명시 + wt 0.83.0 | 0 | `(PROVIDER 출력 없음)` | (경고 없음) |
+| auto 명시 + wt 없음 | 0 | `PROVIDER=native` | ! git.provider=auto: Worktrunk 를 쓸 수 없어 native 로 실행한다(PROVIDER_UNAVAILABLE): wt 를 실행하지 못했다 |
+| worktrunk 명시 + wt 0.80.0 | 8 | `PROVIDER_HOLD=PROVIDER_VERSION_UNSUPPORTED` | ✗ git.provider=worktrunk 인데 Worktrunk 를 쓸 수 없다(PROVIDER_VERSION_UNSUPPORTED): Worktrunk 0.80.0 은 최소 지원 버전 0.81.0 보다 낮다 /   워크트리를 만들지 않았다. Worktrunk 를 설치·갱신하거나, 실행 전 native 대체를 허용하려면 git.provider 를 auto 로 둔다. |

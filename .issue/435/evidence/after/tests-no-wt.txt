@@ -1,0 +1,6 @@
+# node --test <관련 50개 파일> (no-wt)
+ℹ tests 908
+ℹ pass 898
+ℹ fail 0
+ℹ skipped 10
+exit=0

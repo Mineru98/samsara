@@ -1,0 +1,20 @@
+$ (git.provider 미설정, wt 0.83.0) issue-start.mjs worktree 7 --slug demo --no-status
+PROVIDER=worktrunk
+  브랜치 : fix/7-demo (신규, origin/main 기준)
+  워크트리: <tmp>/repo-issue-7
+
+✓ 워크트리 준비 완료
+  .issue/7/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<tmp>/repo-issue-7
+WORKTREE_DISPLAY=<tmp>/repo-issue-7
+BRANCH=fix/7-demo
+exit=0
+$ git worktree list
+<tmp>/repo          9193278 [main]
+<tmp>/repo-issue-7  9193278 [fix/7-demo]
+$ wt list
+  Branch      Status       @±        ^↕        ^…±     Remote⇅  Path             Commit    Age  Message
+@ main          ? ^       +1                                    .                9193278   now  init
++ fix/7-demo    ?⚐–       +1                                    ../repo-issue-7  9193278   now  init
+
+○ Showing 2 worktrees, 2 with changes

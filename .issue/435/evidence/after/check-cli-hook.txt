@@ -1,0 +1,8 @@
+| 조건 | stdout 줄 수 | wt 안내 | 기록된 cli.wt.status |
+| --- | ---: | --- | --- |
+| 미설정 + wt 없음 | 10 | (없음) | missing |
+| 미설정 + wt 0.83.0 | 10 | (없음) | ok |
+| 미설정 + wt 0.80.0 | 12 | ✗ wt 0.80.0: 최소 0.81.0 이상이 필요합니다  | outdated |
+| native + wt 없음 | 10 | (없음) | missing |
+| auto 명시 + wt 없음 | 12 | ✗ wt: 설치되어 있지 않습니다  | missing |
+| worktrunk + wt 없음 | 12 | ✗ wt: 설치되어 있지 않습니다  | missing |
