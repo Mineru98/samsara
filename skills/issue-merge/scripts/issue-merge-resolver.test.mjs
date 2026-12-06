@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /*
  * 이슈 #183. resolver 실행 계열은 설정을 우선하고 둘 다 설치됐으면 codex 를 선택하며,
@@ -87,6 +87,32 @@ function resolverWithGit(e, ...args) {
 function settings(e) {
   return JSON.parse(readFileSync(path.join(e.home, '.issue', 'settings.json'), 'utf8'));
 }
+
+test('단독 설치 사본을 마지막 후보로 읽고 기존 홈 후보를 우선한다', () => {
+  const e = env();
+  const skill = path.join(e.tmp, 'installed', 'issue-merge');
+  cpSync(path.resolve(path.dirname(SCRIPT), '..'), skill, { recursive: true });
+  const module = path.join(skill, 'scripts', 'issue-merge-resolver.mjs');
+  const code = `import { resolverInstructions } from ${JSON.stringify(pathToFileURL(module).href)}; console.log(resolverInstructions());`;
+  const read = () => spawnSync(process.execPath, ['--input-type=module', '-e', code], {
+    cwd: e.tmp, env: { HOME: e.home }, encoding: 'utf8',
+  });
+  const standalone = read();
+  assert.equal(standalone.status, 0, standalone.stderr);
+  const toml = readFileSync(path.join(skill, 'agents/roles/yamato-merge-resolver.toml'), 'utf8');
+  assert.equal(standalone.stdout.trim(), toml.match(/developer_instructions\s*=\s*"""\n?([\s\S]*?)"""/)[1].trim());
+  const codex = path.join(e.home, '.codex', 'agents');
+  const claude = path.join(e.home, '.claude', 'agents');
+  mkdirSync(codex, { recursive: true });
+  writeFileSync(path.join(codex, 'yamato-merge-resolver.toml'), 'developer_instructions = """home codex"""');
+  assert.equal(read().stdout.trim(), 'home codex');
+  mkdirSync(claude, { recursive: true });
+  writeFileSync(path.join(claude, 'yamato-merge-resolver.md'), 'home claude');
+  assert.equal(read().stdout.trim(), 'home claude');
+  mkdirSync(path.join(e.tmp, 'agents'));
+  writeFileSync(path.join(e.tmp, 'agents', 'yamato-merge-resolver.md'), 'plugin root');
+  assert.equal(read().stdout.trim(), 'plugin root');
+});
 
 test('둘 다 설치돼 있고 설정이 없으면 codex 를 고른다', () => {
   const r = resolver(env(), 'runner');

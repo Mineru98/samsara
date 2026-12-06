@@ -156,12 +156,13 @@ export function resolveLadder(runner) {
 
 /* ---------------------------------------------------------------- 실행 */
 
-/** resolver 지침. 플러그인 루트의 agents/ → 홈 설치(claude .md, codex .toml) 순. 모델 설정은 빼고 본문만. */
+/** resolver 지침. 플러그인 → 홈 claude → 홈 codex → 스킬 사본 순. 모델 설정은 빼고 본문만. */
 export function resolverInstructions() {
   const candidates = [
     path.resolve(SCRIPT_DIR, '..', '..', '..', 'agents', `${RESOLVER_AGENT}.md`),
     path.join(os.homedir(), '.claude', 'agents', `${RESOLVER_AGENT}.md`),
     path.join(os.homedir(), '.codex', 'agents', `${RESOLVER_AGENT}.toml`),
+    path.resolve(SCRIPT_DIR, '..', 'agents', 'roles', `${RESOLVER_AGENT}.toml`),
   ];
   const file = candidates.find((f) => existsSync(f));
   if (!file) throw new Error(`${RESOLVER_AGENT} 지침을 찾지 못했다: ${candidates.join(', ')}`);

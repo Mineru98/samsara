@@ -17,7 +17,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 function fixture(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'check-shared-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const rel of ['scripts/check-shared.sh', 'scripts/build-shared-modules.mjs', 'tools/shared', 'skills']) {
+  for (const rel of ['scripts/check-shared.sh', 'scripts/build-shared-modules.mjs', 'scripts/build-skill-agents.mjs', 'agents', 'tools/shared', 'skills']) {
     cpSync(path.join(repo, rel), path.join(root, rel), { recursive: true });
   }
   return root;

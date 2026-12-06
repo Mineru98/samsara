@@ -162,7 +162,7 @@ codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 
 Claude에 역할 정의가 없으면 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치하고, 실패하면 기본 서브에이전트로 진행해 보고한다.
 
-Codex에 역할이 미등록이면 기본 서브에이전트에 TOML `developer_instructions`와 작업을 넘기고, `spawn_agent`에 `fork_turns: "none"`, TOML `model`, `reasoning_effort`(=`model_reasoning_effort`)를 준다.
+Codex 미등록: 기본 에이전트에 `<skill>/agents/roles/neji-verifier.toml`의 `developer_instructions`와 작업 전달. `spawn_agent`에 `fork_turns: "none"`, TOML `model`, `reasoning_effort`(=`model_reasoning_effort`) 지정.
 
 # 문제 보고 형식
 

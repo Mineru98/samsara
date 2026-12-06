@@ -221,7 +221,7 @@ node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 mode
 
 Claude에서 analyst 또는 critic 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 해당 역할은 기본 서브에이전트로 진행하고 보고한다.
 
-Codex에서 analyst 또는 critic 역할이 등록되어 있지 않으면 기본 서브에이전트에 해당 TOML의 `developer_instructions`와 작업을 전달한다. `spawn_agent`에 `fork_turns: "none"`, TOML의 `model`, 그리고 `model_reasoning_effort`를 `reasoning_effort` 인자로 지정한다. Yamato resolver는 역할 등록 여부와 호스트에 관계없이 항상 위의 `resolver run`으로 실행한다.
+Codex에서 analyst, critic 또는 neji 역할이 미등록이면 `<skill>/agents/roles/<역할>.toml`의 `developer_instructions`와 작업을 기본 서브에이전트에 전달한다. `spawn_agent`에 `fork_turns: "none"`, TOML의 `model`, 그리고 `model_reasoning_effort`를 `reasoning_effort` 인자로 지정한다. Yamato resolver는 역할 등록 여부와 호스트에 관계없이 항상 위의 `resolver run`으로 실행한다.
 
 # 실행 순서
 
