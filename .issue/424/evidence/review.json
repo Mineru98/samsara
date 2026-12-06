@@ -4,12 +4,37 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "7b24f117fc26cf898ecedf329cd6d8a1d730c3da",
-  "reviewedSha": "848407ceaf876e5889e0b1600645a2f10e555d0f",
+  "mergeBase": "13c7a86cc6a23d462b0f1eb87949939ad7af608e",
+  "reviewedSha": "7568abb5cd7457d542aecc7f0fabad82943f4db7",
   "coverage": {
     "total_files": 15,
     "reviewed_files": 15,
     "skipped_files": []
   },
-  "findings": []
+  "findings": [
+    {
+      "path": "README.md",
+      "start_line": 398,
+      "end_line": 398,
+      "category": "documentation",
+      "severity": "medium",
+      "content": "설정 표의 `merge.resolverRunner` 기본값이 여전히 \"하나만 설치돼 있으면 그것, 둘 다면 처음 한 번 질문\" 이다. 이번 변경으로 skills/issue-merge/scripts/issue-merge-resolver.mjs 의 chooseRunner 는 둘 다 설치돼 있고 설정이 없으면 질문 없이 DEFAULT_RUNNER(codex)를 `source: default` 로 돌려준다. 이 설명을 믿는 사용자는 질문이 올 것으로 알고 설정을 두지 않았다가 codex 로 충돌 해소가 실행된다. README 는 diff 에 없지만 이 변경 때문에 틀린 설명이 됐다. \"설치돼 있으면 codex, 없으면 claude\" 로 고친다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolver.mjs",
+      "start_line": 218,
+      "end_line": 218,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "`choice.error ?? '실행 계열이 정해지지 않았다. resolver runner --set <codex|claude> 로 정한다.'` 의 대체 문구는 이제 도달할 수 없다. needsChoice 분기가 없어진 뒤 chooseRunner 가 runner: null 을 돌려주는 경로는 둘 다 미설치인 경우뿐이고, 그 경로는 항상 error 를 채운다. 남은 문구는 `--set` 으로 정해야 하는 상태가 아직 있는 것처럼 읽히므로 `print(choice, 2)` 형태로 지운다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolver.test.mjs",
+      "start_line": 10,
+      "end_line": 11,
+      "category": "documentation",
+      "severity": "low",
+      "content": "파일 머리 주석이 \"resolver 실행 계열을 설정 → 설치 상태 → 질문 순으로 정하고\" 라고 적혀 있다. 이번 diff 에서 질문 단계를 없애고 같은 파일의 테스트를 'codex 를 고른다'(source: default)로 바꿨으므로 주석이 검증 대상과 다르다. \"설정 → 설치 상태 순으로 정하고\" 로 고친다."
+    }
+  ]
 }
