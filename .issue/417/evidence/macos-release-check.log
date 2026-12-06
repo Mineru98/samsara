@@ -1,0 +1,87 @@
+# commit b468b9a849e1d80a5cef7b06a3d6020f8251fdde 2026-12-05T11:06:47Z Darwin arm64 node v26.12.1 git 2.50.1 wt=missing pwsh=missing
+hooks/check-cli.test.mjs tests=46 pass=46 fail=0 skipped=0 todo=0 exit=0
+scripts/agent-copies.test.mjs tests=14 pass=14 fail=0 skipped=0 todo=0 exit=0
+scripts/attribution.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
+scripts/benchmark-worktree.test.mjs tests=3 pass=2 fail=1 skipped=0 todo=0 exit=1
+    not ok 1 - wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run 이며 29.5 조건과 median·p95·실패율을 남긴다
+scripts/build-phase-capability-bundle.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/build-shared-modules.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+scripts/check-shared.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+scripts/cli-usage.test.mjs tests=24 pass=24 fail=0 skipped=0 todo=0 exit=0
+scripts/evidence-push-guard.test.mjs tests=18 pass=18 fail=0 skipped=0 todo=0 exit=0
+scripts/external-calls.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+scripts/issue-number-inference.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
+scripts/parallel-worktree-recovery.test.mjs tests=20 pass=17 fail=2 skipped=1 todo=0 exit=1
+    not ok 8 - T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다
+    not ok 9 - cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다
+    skip: ok 6 - T05 [worktrunk(real)] 서로 다른 10개 이슈를 병렬로 만들고 정리한다 # SKIP not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+scripts/platform-table.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/release-check.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/security-secrets.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
+scripts/skill-size.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+scripts/verify-distribution.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+skills/gh-setup/scripts/gh-env.test.mjs tests=47 pass=37 fail=4 skipped=6 todo=0 exit=1
+    not ok 31 - \#356 gh-env.sh 폴백은 모르는 명령을 ✗ 한 줄과 exit 2 로 거부한다
+    not ok 39 - \#356 node: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다
+    not ok 42 - \#356 python: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다
+    not ok 45 - \#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정에서 node·python 이 스택 없이 같은 코드 한 줄과 exit 1 로 끝난다
+    skip: ok 10 - gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 쓴다 # SKIP 소유자 판정은 Linux 만
+    skip: ok 11 - gh_env.py 는 회수 도중 죽은 프로세스가 남긴 claim 도 회수하고 바로 쓴다 # SKIP 소유자 판정은 Linux 만
+    skip: ok 12 - gh_env.py 는 lock 을 잡은 뒤 죽은 회수자의 claim 과 죽은 대기자의 .tmp 를 치운다 # SKIP 소유자 판정은 Linux 만
+    skip: ok 13 - gh_env.py 는 확인할 수 없는 회수자의 claim 이 막으면 그 claim 경로를 알리고 지우지 않는다 # SKIP 소유자 판정은 Linux 만
+    skip: ok 25 - gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다 # SKIP pwsh 없음
+    skip: ok 30 - \#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 0700/0600 으로 둔다 # SKIP pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다)
+skills/herdr-orch/scripts/args.test.mjs tests=71 pass=71 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/handle.test.mjs tests=47 pass=47 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/herdr-lookup.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/start-tab.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/watch-tab.test.mjs tests=6 pass=5 fail=1 skipped=0 todo=0 exit=1
+    not ok 1 - starts one watchdog tab with the batch arguments and exits the shell after it
+skills/issue-create/scripts/attribution-cleanup.test.mjs tests=7 pass=7 fail=0 skipped=0 todo=0 exit=0
+skills/issue-create/scripts/issue-create.test.mjs tests=15 pass=15 fail=0 skipped=0 todo=0 exit=0
+skills/issue-create/scripts/issue-tracker-jira.test.mjs tests=4 pass=4 fail=0 skipped=0 todo=0 exit=0
+skills/issue-end/scripts/issue-end-args.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+skills/issue-end/scripts/issue-end-phase.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-deps.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-args.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-ci.test.mjs tests=7 pass=7 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-cleanup.test.mjs tests=34 pass=34 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-guard.test.mjs tests=72 pass=64 fail=8 skipped=0 todo=0 exit=1
+    not ok 35 - close 가 코멘트를 단 뒤 죽으면 재실행은 같은 코멘트를 다시 달지 않고 닫기를 마친다
+    not ok 36 - 원격이 코멘트를 돌려주지 않아도 코멘트 뒤 죽은 close 의 재실행은 코멘트를 다시 달지 않고 끊긴 기록을 닫는다
+    not ok 37 - 원격이 코멘트를 돌려주지 않아도 close 가 연달아 끊긴 뒤의 재실행은 코멘트를 다시 달지 않는다
+    not ok 38 - 끊긴 close 기록이 완료 기록과 함께 남아 있으면 close 재실행이 그 기록을 닫는다
+    not ok 39 - close 가 코멘트를 달기 전에 죽으면 재실행이 코멘트를 단다
+skills/issue-merge/scripts/issue-merge-head.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-integration.test.mjs tests=4 pass=4 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-preflight.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-remote.test.mjs tests=16 pass=15 fail=1 skipped=0 todo=0 exit=1
+    not ok 3 - T55 merge API 성공 직후 프로세스가 죽어도 재실행은 merge 를 다시 부르지 않고 완료를 확인한다
+skills/issue-merge/scripts/issue-merge-resolve.test.mjs tests=17 pass=17 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-resolver.test.mjs tests=22 pass=22 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-scheduler.test.mjs tests=38 pass=31 fail=7 skipped=0 todo=0 exit=1
+    not ok 6 - merging 중 죽은 merge 는 실제 PR 상태를 보고 이어간다: 열려 있으면 재시도(T26)
+    not ok 7 - merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying 으로 이어 close 를 남긴다(T26, T55)
+    not ok 8 - 죽은 merge·close 를 이어 completed 가 되면 그 실행들의 Journal 기록도 끝난 상태로 닫힌다(T26)
+    not ok 9 - 완료된 항목이어도 이슈 lock 을 쥔 close 실행의 기록은 그 실행이 끝날 때까지 건드리지 않는다
+    not ok 19 - merging 중 새 commit 이 오면 끊긴 merge 를 정리한 뒤 새 head 로 다시 판정한다
+skills/issue-merge/scripts/issue-unblocked.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/issue-review/scripts/issue-review.test.mjs tests=20 pass=20 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/commit-check.test.mjs tests=30 pass=30 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-agent-launch.test.mjs tests=6 pass=5 fail=1 skipped=0 todo=0 exit=1
+    not ok 5 - 띄우는 중 프로세스가 죽으면 기록이 중단된 작업으로 남고 복구 안내를 낸다. lock 은 다음 실행이 회수한다
+skills/issue-start/scripts/issue-observe.test.mjs tests=33 pass=25 fail=8 skipped=0 todo=0 exit=1
+    not ok 1 - 중단된 워크트리 생성을 operations·doctor 가 복구 명령과 함께 보여 주고, 안내대로 하면 끝난다
+    not ok 2 - 살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 없는 lock 을 구분한다
+    not ok 12 - agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다
+    not ok 14 - 각 명령의 --json 출력이 references/observe.md 의 구조와 같다
+    not ok 15 - 조회 전후로 저장소·index·Journal·lock·scheduler 가 그대로다
+skills/issue-start/scripts/issue-start-base.test.mjs tests=16 pass=15 fail=1 skipped=0 todo=0 exit=1
+    not ok 15 - 워크트리를 만든 뒤 journal 기록이 실패해도 경고만 내고 .issue 복사와 출력은 이어진다
+skills/issue-start/scripts/issue-start-dryrun.test.mjs tests=14 pass=11 fail=3 skipped=0 todo=0 exit=1
+    not ok 1 - dry-run 은 기본 브랜치가 기록되지 않은 저장소에서 파일·ref·홈 설정을 바꾸지 않는다
+    not ok 2 - dry-run 은 children 배치이고 .gitignore 에 .issue 블록이 없는 저장소에서 파일·ref·홈 설정을 바꾸지 않는다
+    not ok 3 - dry-run 은 legacy 설정만 있는 홈 디렉터리에서 파일·ref·홈 설정을 바꾸지 않는다
+skills/issue-start/scripts/issue-start-evidence-urls.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0

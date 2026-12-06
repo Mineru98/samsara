@@ -250,12 +250,10 @@ export function cmdResolver(args) {
         if (!args[key]) usageError(`resolver run 에 --${key} 가 필요하다`);
       }
       const runner = runnerOrExit(args.runner);
-      const steps = resolveLadder(runner);
-      const step = steps[Number(args.step) - 1];
-      if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
       const worktree = path.resolve(args.worktree);
       const out = path.resolve(args.out);
-      const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
+      // 프롬프트 파일을 먼저 읽는다. 사다리 해석은 codex catalog 를 조회하는 외부 호출이라,
+      // 읽지 못할 파일을 위해 부를 이유가 없다(cli-usage 의 exit 2 계약).
       let prompt;
       try {
         prompt = readFileSync(args['prompt-file'], 'utf8');
@@ -263,6 +261,10 @@ export function cmdResolver(args) {
         console.error(`✗ --prompt-file 을 읽지 못했다 (${readFailureReason(error)}): ${redact(args['prompt-file'])}`);
         process.exit(2);
       }
+      const steps = resolveLadder(runner);
+      const step = steps[Number(args.step) - 1];
+      if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
+      const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
       const instructions = resolverInstructions();
       const command = buildCommand(runner, step, {
         worktree, out, prompt, instructions,

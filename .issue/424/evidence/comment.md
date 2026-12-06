@@ -1,0 +1,21 @@
+## 작업 요약
+
+네 역할의 모델과 추론 강도를 조정했습니다. 충돌 해소 도구는 저장된 설정을 우선하며, 설정이 없으면 Codex를 먼저 선택하고 Codex가 없으면 Claude를 사용합니다.
+
+| 충돌 해소 | 변경 전 | 변경 후 |
+| --- | --- | --- |
+| 두 CLI 설치, 설정 없음 | 사용자 선택 | Codex 자동 선택 |
+| Codex 재시도 | sol medium → sol high → astra low → astra medium | sol high → astra low → astra medium → astra high |
+| Claude 재시도 | opus high → fable low → fable medium → fable high | opus high → fable high |
+
+## 검증
+
+- Claude CLI에서 haiku/high 요청에 응답한 모델은 `claude-haiku-5-5`였습니다.
+- 네 역할의 정의가 홈에 없는 Codex에서 각 역할을 실행했습니다. 실행 기록에서 neji는 terra/high, shikamaru는 sol/medium, itachi와 yamato는 sol/high를 확인했습니다.
+- 전체 테스트 1,251건 중 1,239건 통과, 실패 0건입니다. Worktrunk 또는 PowerShell이 필요한 12건은 건너뛰었습니다.
+- 공유 모듈 사본 76개와 단계 계약 사본 3개가 일치했습니다. 최종 코드 리뷰 대상 15개 파일에 남은 지적은 0건입니다.
+- CLI 출력과 모델 실행 기록은 저장소의 `.issue/424/evidence/`에 있습니다.
+
+## 남은 이슈
+
+없음.

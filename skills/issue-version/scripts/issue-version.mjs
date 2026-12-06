@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -1010,6 +1010,24 @@ function main(argv) {
   return cmdRelease(root, rest[0], options);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+/**
+ * 이 파일이 직접 실행된 진입점인지 본다. macOS 의 /var·/tmp 는 심볼릭 링크라 모듈 URL 은
+ * realpath 로, process.argv[1] 은 준 경로 그대로 정규화된다. 양쪽 모두 realpath 로 풀어야
+ * 임시 폴더에서 부른 명령이 조용히 아무 일도 하지 않고 exit 0 으로 끝나지 않는다.
+ */
+function isEntryPoint() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  const here = fileURLToPath(import.meta.url);
+  const resolved = path.resolve(entry);
+  if (here === resolved) return true;
+  try {
+    return realpathSync(here) === realpathSync(resolved);
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
   reportSettingsError(() => main(process.argv.slice(2)));
 }

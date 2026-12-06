@@ -8,7 +8,33 @@
 
 | 플랫폼 | 결과 | 확인한 내용 |
 | --- | --- | --- |
-| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `04782e2`(main `a13c1ec` 에 이 브랜치를 얹은 커밋), 코드 트리 `57d81f3c7414`. 전체 `*.test.mjs` 65개 파일 1224건 중 1212 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 11, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `18f0703`, 코드 트리 `2ad7ecd89b80`. 전체 `*.test.mjs` 66개 파일 1247건 중 1235 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+
+### macOS·Windows 실행 결과 (2026-12-05)
+
+`node scripts/platform-table.mjs` 는 행이 `확인` 일 때만 표 검사를 통과시킵니다. 두 환경은 그 조건을 채우지 못해 위 표에 행을 넣지 않고, 실제로 돌린 결과와 원인을 여기에 남깁니다.
+
+| 환경 | 결과 | 확인한 내용 |
+| --- | --- | --- |
+| macOS 26.5 arm64(Mac mini, node v26.12.1, git 2.50.1, Worktrunk·PowerShell 없음) · `sh scripts/release-check.sh` | 일부 | 커밋 `18f0703`. 66개 파일 가운데 65개를 측정했습니다. `skills/issue-start/scripts/issue-start-recovery.test.mjs` 는 첫 테스트가 30분 넘게 끝나지 않아 중단했습니다. 측정한 1,204건 중 1,112 통과, 실패 76, skip 16, 실패한 파일 17개. `node scripts/verify-distribution.mjs` 는 pass 11, fail 1(security-tests), not-run 2(T40) |
+| Windows 10 19045 x86_64(Git for Windows 2.45.2 의 `sh`, node v24.22.1, PowerShell 7.6.4) · `sh scripts/release-check.sh` | 실패 | 커밋 `18f0703`. 전체 `*.test.mjs` 66개 파일 1,226건 중 657 통과, 실패 495, skip 74. 18개 파일만 통과하고 48개 파일과 `verify-distribution` 이 실패했습니다 |
+
+macOS 에서 확인해 고친 것:
+
+- 진입점 판정이 심볼릭 링크 경로에서 어긋나 `build-shared-modules`·`build-phase-capability-bundle`·`verify-distribution`·`issue-version` 이 본문을 건너뛰고 exit 0 으로 끝났습니다(`9858dbf`). macOS 의 `/var`·`/tmp` 는 `/private` 로 가는 링크라 임시 폴더에서 부른 검사가 조용히 통과했습니다.
+- `check-cli` hook 의 node 설치 안내는 OS 별로 다른데 테스트가 Linux 문구만 봤고, `attribution` 테스트는 임시 폴더 경로에 심볼릭 링크가 있어 단계 검사가 `PATH_SYMLINK` 로 막혔습니다(`c772138`).
+
+macOS 에 남은 원인:
+
+- lock 소유자 판정(`tools/shared/issue-lock.mjs`)은 남은 자식 프로세스를 Linux `/proc` 로만 확인합니다(ADR-007). 소유자가 끝난 뒤 남은 자식 유무를 알 수 없어 `unknown` 으로 보류하므로, 프로세스를 강제로 끝낸 뒤 재실행·회수를 기대하는 테스트가 `LOCK_OWNER_UNKNOWN` 으로 멈춥니다: `issue-merge-guard` 8건, `issue-merge-scheduler` 7건, `issue-merge-remote` 1건, `parallel-worktree-recovery` 2건, `issue-agent-launch` 1건, `issue-observe` 23건, `benchmark-worktree` 1건, `issue-start-recovery` 는 응답 없이 멈춤.
+- 테스트 기대값이 macOS 임시 폴더의 원래 경로(`/var/folders/...`)를 그대로 쓰는데 실제 경로는 `/private/var/...` 입니다(`gh-env`, `watch-tab`, `issue-settings`, `worktree-environment`, `issue-start-base`, `issue-start-dryrun`).
+- 좁힌 `PATH` 에서 `basename` 같은 기본 명령을 찾지 못하거나, 가짜 `gh`·`herdr` 대역이 macOS 에서 다르게 동작해 `watchdog`·`watchdog-integration`(24건), `issue-start-worktree` 7건, `herdr-orch` 의 `start-tab`·`herdr-lookup`·`watch-tab` 이 실패합니다.
+
+Windows 에 남은 원인:
+
+- 테스트 하네스는 가짜 `gh`·`git`·`herdr` 를 `#!/bin/sh` 스크립트로 만들고 `sh` 로 띄웁니다. Windows 에는 POSIX 셸이 없어(Git for Windows 의 `sh` 는 MSYS 경로 규칙을 따릅니다) 66개 파일 중 48개가 검증 전에 실패합니다.
+- `PATH` 의 `wt` 가 Worktrunk 가 아니라 Windows Terminal 별칭(`.../WindowsApps/wt`)으로 잡혀, `wt` 유무로 나뉘는 skip 사유가 Linux 와 다르게 집계됩니다.
+
 
 ## 설치 확인 (v0.4.3, 2026-12-05)
 
@@ -50,7 +76,7 @@
 | --- | --- |
 | 실제 세션 안의 hook 실행, Codex 의 hook 신뢰(`/hooks`) | 로그인한 대화형 세션이 필요합니다 |
 | 로그인한 상태의 스킬 실행, `gh auth login`, `gh-attach` 실제 업로드 | 자격 증명이 필요합니다 |
-| macOS · Windows | 실행 환경이 없습니다. lock 의 자식 프로세스 확인은 Linux 에서만 하고, 그 밖에서는 소유자가 끝난 lock 을 `unknown` 으로 보류하도록 설계했습니다 |
+| macOS · Windows | 저장소 검사를 돌리지 못했습니다. macOS 는 66개 파일 중 65개만 측정했고 17개 파일이 실패했으며(원인은 위 표), Windows 는 POSIX 셸이 없어 실행되지 않습니다. lock 의 자식 프로세스 확인은 Linux 에서만 하고, 그 밖에서는 소유자가 끝난 lock 을 `unknown` 으로 보류하도록 설계했습니다 |
 | x86_64 | 위 확인은 모두 aarch64 입니다 |
 | Worktrunk·Tailscale·gitleaks 설치 | 실행하지 않았습니다 |
 | `cc`·`cx` 임시 함수로 herdr tab 착수 | 실행하지 않았습니다. 인자 전달만 bash·zsh 에서 확인했습니다 |

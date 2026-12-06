@@ -13,6 +13,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const hook = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-cli.sh');
 
+/*
+ * hook 은 node 가 없을 때 OS 별 설치 안내를 낸다(check-cli.sh 의 guide). macOS 는 brew,
+ * Windows(MINGW·MSYS·CYGWIN)는 winget, 그 밖에는 nodejs.org 다. Linux 문구만 보면
+ * macOS·Windows 실행이 실제로 맞게 동작해도 실패한다.
+ */
+const NODE_GUIDE = process.platform === 'darwin' ? /brew install node/
+  : process.platform === 'win32' ? /winget install --id OpenJS\.NodeJS\.LTS/
+    : /nodejs\.org/;
+
 const HEALTHY = {
   git: 'git version 2.43.0',
   gh: 'gh version 2.102.0 (2026-10-01)',
@@ -195,7 +204,7 @@ test('node 가 없으면 sh 진입점이 node 가이드를 내고 정상 종료�
   const res = runHook();
   assert.equal(res.status, 0);
   assert.match(res.stdout, /✗ node: 설치되어 있지 않습니다 \(필수\)/);
-  assert.match(res.stdout, /nodejs\.org/);
+  assert.match(res.stdout, NODE_GUIDE);
   assert.equal(read().cli, undefined);
 });
 
@@ -477,7 +486,7 @@ test('Claude Code·Codex hook: node 가 없으면 sh 진입점도 systemMessage 
   assert.equal(res.status, 0);
   const message = hookJson(res.stdout);
   assert.match(message, /✗ node: 설치되어 있지 않습니다 \(필수\)/);
-  assert.match(message, /nodejs\.org/);
+  assert.match(message, NODE_GUIDE);
   assert.equal(message, runHook().stdout.replace(/\n$/, ''));
 });
 
