@@ -173,9 +173,12 @@ function setupRemote({
     commit(racer, 'pushed by someone else');
   }
   const wtLog = path.join(tmp, 'wt.log');
-  if (provider !== 'native') {
+  // provider 'default' 는 git.provider 를 적지 않는다(#435). native 는 장비의 wt 와 무관하도록 명시한다.
+  if (provider !== 'default') {
     mkdirSync(path.join(tmp, '.issue'), { recursive: true });
     writeFileSync(path.join(tmp, '.issue', 'settings.json'), JSON.stringify({ git: { provider } }));
+  }
+  if (provider !== 'native') {
     writeFileSync(path.join(bin, 'wt'), process.env.SAMSARA_TEST_WT && !wtVersion.endsWith('0.80.0')
       ? `#!/bin/sh\necho "$@" >> '${wtLog}'\nexec '${process.env.SAMSARA_TEST_WT}' "$@"\n`
       : fakeWt(wtLog, wtVersion), { mode: 0o755 });
@@ -844,6 +847,22 @@ test('native·worktrunk Provider 는 issue-start 워크트리(.issue 사본 포�
       }
     }
     assert.deepEqual(results.worktrunk, results.native, label);
+  }
+});
+
+test('#435 git.provider 미설정이면 쓸 수 있는 wt 로 native 가 만든 워크트리를 지우고, 버전 미달 wt 는 native 로 대체한다', () => {
+  for (const [wtVersion, expected] of [['wt v0.83.0', 'worktrunk'], ['wt v0.80.0', 'native']]) {
+    const t = setupRemote({ provider: 'default', wtVersion });
+    try {
+      const r = t.cli(['cleanup', '--worktree', t.wt]);
+      assert.equal(r.code, 0, r.stderr);
+      assert.equal(r.json.worktreeRemoved, true, JSON.stringify(r.json));
+      assert.equal(r.json.provider, expected, wtVersion);
+      assert.equal(t.wtCalls().some((c) => c.includes('remove feat/185-x')), expected === 'worktrunk', `${wtVersion}: wt remove 호출`);
+      assert.equal(existsSync(t.wt), false);
+    } finally {
+      t.cleanup();
+    }
   }
 });
 

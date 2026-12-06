@@ -33,7 +33,7 @@ Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다
 - 기준 브랜치를 정하는 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`).
 - 브랜치 이름, 워크트리 경로(sibling·children), `.issue/<번호>/` 복사, 증거 커밋·미러·코멘트 순서.
 - 0.3.15 가 만든 워크트리. 0.4.0 의 `guard`, `commit-check`, `evidence-commit`, `issue-end context` 가 그 워크트리를 그대로 다룹니다.
-- 워크트리를 만드는 도구. 기본값 `git.provider: native` 는 지금까지처럼 `git worktree` 를 씁니다.
+- 워크트리를 만드는 도구. `wt` 가 없는 장비는 지금까지처럼 `git worktree` 를 씁니다. 0.4.4 부터 `git.provider` 를 적지 않으면 `auto` 로 동작해 `wt` 가 설치된 장비에서는 Worktrunk 를 씁니다. 그대로 `git worktree` 만 쓰려면 `git.provider` 를 `native` 로 적습니다.
 - `merge.autoProceed` 계약. 켜져 있으면 깨끗한 워크트리 정리와 일괄 승인 흐름을 그대로 탑니다.
 
 ## 바뀌는 것
@@ -76,7 +76,7 @@ node skills/issue-merge/scripts/issue-merge.mjs schedule --base <b> --live <N>..
 
 | 키 | 값 | 없을 때 | 뜻 |
 | --- | --- | --- | --- |
-| `git.provider` | `native`, `worktrunk`, `auto` | `native` | 워크트리를 만들고 지우는 도구 |
+| `git.provider` | `native`, `worktrunk`, `auto` | `auto`(0.4.3 까지 `native`) | 워크트리를 만들고 지우는 도구. 미설정이면 `wt` 가 없을 때 안내 없이 `git worktree` |
 | `git.worktrunk.autoSetup` | `true`, `false` | `false` | 워크트리를 만든 직후 승인된 환경 준비를 끝까지 기다린다 |
 | `git.worktrunk.hooksEnabled` | `true`, `false` | `false` | 워크트리의 `.config/wt.toml` 중 `pre-start` hook 을 SAMSARA 가 실행한다 |
 
@@ -112,17 +112,17 @@ merge 뒤 통합 테스트가 실패하면 `issue-merge.mjs close --issue <번�
 
 ## Worktrunk 를 쓰려면
 
-Worktrunk 연동은 선택 사항입니다. 쓰지 않으면 아무것도 하지 않습니다. 이 절의 순서는 이번 마이그레이션 실험에서 실행하지 않았습니다. 이 기계에 `wt` 가 없었습니다. 실제 `wt` v0.83.0 으로 Provider 계약을 돌린 결과는 [16. T01~T70 보고서](architecture/0.4.0/16-test-status-report.md) 에 있습니다.
+Worktrunk 연동은 선택 사항입니다. `wt` 를 설치하지 않으면 아무것도 바뀌지 않습니다. 0.4.4 부터는 `git.provider` 를 적지 않아도 `wt` 를 설치하면 Worktrunk 를 씁니다(아래 2번은 명시하고 싶을 때만). 이 절의 순서는 이번 마이그레이션 실험에서 실행하지 않았습니다. 이 기계에 `wt` 가 없었습니다. 실제 `wt` v0.83.0 으로 Provider 계약을 돌린 결과는 [16. T01~T70 보고서](architecture/0.4.0/16-test-status-report.md) 에 있습니다.
 
 1. Worktrunk(`wt`) v0.81.0 이상을 설치합니다. 검증한 버전은 v0.81.0~v0.83.0 입니다. Windows 에서 winget 으로 설치하면 실행 파일 이름이 `git-wt` 입니다.
-2. `~/.issue/settings.json` 이나 저장소 `.issue/settings.json` 에 `git.provider` 를 적습니다.
+2. 필요하면 `~/.issue/settings.json` 이나 저장소 `.issue/settings.json` 에 `git.provider` 를 적습니다. 적지 않으면 `auto` 와 같습니다.
 
    ```json
    { "git": { "provider": "auto" } }
    ```
 
-   `auto` 는 Worktrunk 를 쓸 수 없을 때 실행 전에 `native` 로 대체하고 사유를 남깁니다. `worktrunk` 는 대체하지 않고 exit 8(`PROVIDER_HOLD=<사유>`)로 멈춥니다.
-3. 새 세션을 열면 세션 시작 점검이 `wt` 를 확인합니다. `git.provider` 가 `worktrunk` 나 `auto` 일 때만 `wt` 설치 안내를 냅니다.
+   `auto` 는 Worktrunk 를 쓸 수 없을 때 실행 전에 `native` 로 대체하고 사유를 남깁니다. 미설정과의 차이는 `wt` 가 아예 없을 때뿐입니다. 명시한 `auto` 는 그때도 사유를 남기고, 미설정은 조용히 `native` 로 갑니다. `worktrunk` 는 대체하지 않고 exit 8(`PROVIDER_HOLD=<사유>`)로 멈춥니다.
+3. 새 세션을 열면 세션 시작 점검이 `wt` 를 확인합니다. `git.provider` 를 `worktrunk` 나 `auto` 로 적었으면 `wt` 가 없거나 낮을 때 안내합니다. 적지 않았으면 `wt` 가 없을 때는 안내하지 않고, 설치된 `wt` 가 v0.81.0 보다 낮을 때만 업데이트를 안내합니다.
 
 SAMSARA 는 `wt switch`·`wt remove` 를 매번 `--no-hooks` 로 부릅니다. Worktrunk 의 hook 승인(`approvals.toml`, `--yes`)은 보지 않습니다. 워크트리 생성 직후 의존성 cache 복사나 `pre-start` hook 을 돌리려면 `git.worktrunk.autoSetup`·`git.worktrunk.hooksEnabled` 를 켜고, 워크트리 안에서 명령을 보고 승인합니다.
 
@@ -137,7 +137,7 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs environment <번�
 
 명령이 한 글자라도 바뀌면 승인이 무효가 됩니다. 절차와 오류 코드는 [환경 준비](../skills/issue-start/references/worktree.md#환경-준비), 실행 경계는 [15. Environment Setup Trust Boundary](architecture/0.4.0/15-environment-trust-boundary.md) 에 있습니다.
 
-Worktrunk 를 끄려면 `git.provider` 를 지우거나 `native` 로 둡니다. Worktrunk 로 만든 워크트리도 Git 에 등록된 일반 워크트리라 `native` 로 이어서 씁니다.
+Worktrunk 를 끄려면 `git.provider` 를 `native` 로 적습니다. 0.4.4 부터는 지우면 `auto` 로 돌아가 `wt` 가 있는 장비에서 다시 Worktrunk 를 씁니다. Worktrunk 로 만든 워크트리도 Git 에 등록된 일반 워크트리라 `native` 로 이어서 씁니다.
 
 ## 되돌리는 방법
 

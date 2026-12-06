@@ -38,7 +38,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 
 ## Worktrunk 선택 사용
 
-워크트리는 기본으로 `git worktree` 가 만듭니다(`git.provider: native`). [Worktrunk](https://github.com/max-sixty/worktrunk)(`wt`)를 쓰려면 사용자 설정이나 저장소 설정에 `git.provider` 를 `auto` 나 `worktrunk` 로 적습니다. `auto` 는 Worktrunk 를 쓸 수 없을 때 실행 전에 native 로 대체합니다. `worktrunk` 는 대체하지 않고 exit 8 로 멈춥니다.
+`git.provider` 를 적지 않으면 `auto` 로 동작합니다. [Worktrunk](https://github.com/max-sixty/worktrunk)(`wt`)를 쓸 수 있으면 `wt` 가, 아니면 `git worktree` 가 워크트리를 만들고 지웁니다. `wt` 가 아예 없는 장비는 아무 안내 없이 `git worktree` 를 쓰고, `wt` 가 있는데 쓸 수 없으면(버전 미달 등) 실행 전에 `git worktree` 로 대체하고 사유를 한 줄 남깁니다. `wt` 가 설치돼 있어도 `git worktree` 만 쓰려면 사용자 설정이나 저장소 설정에 `"git": { "provider": "native" }` 를 적습니다. `worktrunk` 로 적으면 대체하지 않고 exit 8 로 멈춥니다.
 
 SAMSARA 는 0.81.0 부터 0.83.0 까지의 `wt` 에서 동작을 실측했습니다. 이보다 새 버전은 지원 항목을 `unknown` 으로 판정합니다. 그러면 `worktrunk` 모드는 보류하고 `auto` 모드는 native 로 대체합니다. Worktrunk 로 만든 워크트리 중 dirty 이거나 잠긴 것은 승인과 `--force` 가 있어도 지우지 않습니다.
 

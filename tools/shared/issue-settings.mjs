@@ -234,7 +234,7 @@ export const SETTINGS_SCHEMA = {
   gh: open,
   cli: open,
   git: {
-    provider: oneOf(['native', 'worktrunk', 'auto'], { fallback: 'native' }),
+    provider: oneOf(['native', 'worktrunk', 'auto'], { fallback: 'auto' }),
     worktrunk: {
       hooksEnabled: new Field('boolean', { fallback: false, policy: { safe: false, userOnly: true } }),
       autoSetup: new Field('boolean', { fallback: false, policy: { safe: false, userOnly: true } }),

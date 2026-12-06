@@ -284,7 +284,7 @@ cx() { local a args=(); for a in "$@"; do case $a in --mode=*) ;; *) args+=("$a"
 
 | 도구 | 설치 | 쓰임 |
 | --- | --- | --- |
-| [Worktrunk](https://github.com/max-sixty/worktrunk) | `brew install worktrunk && wt config shell install`, `cargo install worktrunk && wt config shell install`, `winget install max-sixty.worktrunk` 중 하나 | `git.provider` 를 `auto`·`worktrunk` 로 둘 때. 0.81.0~0.83.0 에서 동작을 실측했습니다 |
+| [Worktrunk](https://github.com/max-sixty/worktrunk) | `brew install worktrunk && wt config shell install`, `cargo install worktrunk && wt config shell install`, `winget install max-sixty.worktrunk` 중 하나 | 설치하면 `git.provider` 미설정·`auto`·`worktrunk` 에서 씁니다(`native` 면 쓰지 않음). 0.81.0~0.83.0 에서 동작을 실측했습니다 |
 | Tailscale | `curl -fsSL https://tailscale.com/install.sh \| sh` | 시안 링크를 다른 장비에서 열 때. 없으면 localhost 로 엽니다 |
 | gitleaks | `brew install gitleaks` 또는 릴리즈 바이너리 | 저장소에 `.gitleaks.toml` 이 있으면 필요합니다. 없으면 secret 검사를 끝내지 못해 커밋할 때 묻고, 증거 미러 push 를 보류합니다 |
 
@@ -400,7 +400,7 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 | `merge.resolverRunner` | 하나만 설치돼 있으면 그것, 둘 다면 `codex` | 충돌 해소에 쓸 CLI. `codex` 또는 `claude` |
 | `worktree.layout` | 처음 한 번 질문 | `sibling` 또는 `children` |
 | `git.baseBranch` | 원격에서 판별 | 작업 브랜치를 떼어 낼 기준 브랜치 |
-| `git.provider` | `native` | `native`, `auto`, `worktrunk` |
+| `git.provider` | 미설정(`auto` 로 동작) | `native`, `auto`, `worktrunk`. 미설정이면 `wt` 를 쓸 수 있을 때 Worktrunk, 없으면 안내 없이 `git worktree`. `wt` 가 있어도 `git worktree` 만 쓰려면 `native` |
 | `provider.type` | `github` | 이슈 트래커. `github` 또는 `jira` |
 | `docs.type` | `none` | `confluence` 면 증거 리포트를 Confluence 에도 게시합니다 |
 

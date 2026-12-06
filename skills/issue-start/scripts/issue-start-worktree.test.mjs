@@ -12,6 +12,9 @@ import { IGNORE_BLOCK, IGNORE_MARKER } from './issue-common.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const BRANCH = 'fix/7-demo';
+// git.provider 미설정은 wt 가 있으면 Worktrunk 를 쓴다(#435). 장비의 wt 와 무관하게 native 흐름을 보도록 기본 PATH 에서 뺀다.
+const PATH_WITHOUT_WT = (process.env.PATH ?? '').split(path.delimiter)
+  .filter((dir) => dir && !['wt', 'git-wt'].some((name) => existsSync(path.join(dir, name)))).join(path.delimiter);
 
 function sh(cwd, cmd, args, env) {
   const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8' });
@@ -35,7 +38,7 @@ function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {})
   const settings = { ...(layout ? { worktree: { layout } } : {}), ...(git ? { git } : {}) };
   writeFileSync(path.join(home, '.issue', 'settings.json'), `${JSON.stringify(settings)}\n`);
   const env = {
-    ...process.env, HOME: home, ...extraEnv,
+    ...process.env, HOME: home, PATH: PATH_WITHOUT_WT, ...extraEnv,
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   };
   const repo = path.join(dir, 'repo');
@@ -232,7 +235,7 @@ function fakeGh(t, issues) {
     `[ "$1 $2" = "issue view" ] && [ -e "${bin}/$3.json" ] && exec cat "${bin}/$3.json"`,
     'exit 1',
   ].join('\n'), { mode: 0o755 });
-  return { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  return { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}` };
 }
 
 test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 병행 착수 옵션이면 만든다', (t) => {
@@ -324,7 +327,7 @@ test('#350 선행 이슈가 끝나지 않았으면 worktree 직접 호출도 만
     'esac',
     'exit 1',
   ].join('\n'), { mode: 0o755 });
-  const f = fixture(t, { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+  const f = fixture(t, { env: { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}` } });
   writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({
     number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
   }));
@@ -685,8 +688,6 @@ test('#294 원본의 빈 하위 폴더도 워크트리로 옮긴다', (t) => {
 
 /* ------------------------------------------------------------------ git.provider (#210) */
 
-const PATH_WITHOUT_WT = (process.env.PATH ?? '').split(path.delimiter)
-  .filter((dir) => dir && !existsSync(path.join(dir, 'wt'))).join(path.delimiter);
 const REAL_WT = [process.env.SAMSARA_TEST_WT, 'wt'].filter(Boolean)
   .find((cmd) => /^wt v\d/m.test(spawnSync(cmd, ['--version'], { encoding: 'utf8' }).stdout ?? '')) ?? null;
 const NEEDS_WT = REAL_WT ? false : 'not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다';
@@ -718,10 +719,10 @@ const journalRecords = (f) => {
   return existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.json')).map((n) => JSON.parse(readFileSync(path.join(dir, n), 'utf8'))) : [];
 };
 
-test('T01·T67 git.provider 가 native 면 미설정과 같은 출력이고 wt 를 부르지 않는다', (t) => {
+test('T01·T67 git.provider 가 native 면 wt 가 있어도 wt 없는 장비의 미설정과 같은 출력이고 wt 를 부르지 않는다', (t) => {
   const shim = wtShim(t, 'record');
-  const outputs = [null, { provider: 'native' }].map((gitSettings) => {
-    const f = fixture(t, { git: gitSettings, env: { PATH: shim.PATH } });
+  const outputs = [[null, PATH_WITHOUT_WT], [{ provider: 'native' }, shim.PATH]].map(([gitSettings, PATH]) => {
+    const f = fixture(t, { git: gitSettings, env: { PATH } });
     const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
     assert.equal(r.code, 0, r.err);
     return { out: r.out.replaceAll(f.dir, '<dir>'), err: r.err.replaceAll(f.dir, '<dir>'), keys: Object.keys(keys(r.out)) };
@@ -729,6 +730,26 @@ test('T01·T67 git.provider 가 native 면 미설정과 같은 출력이고 wt �
   assert.deepEqual(outputs[1], outputs[0]);
   assert.deepEqual(outputs[0].keys, ['WORKTREE_PATH', 'WORKTREE_DISPLAY', 'BRANCH']);
   assert.deepEqual(shim.calls(), []);
+});
+
+test('#435 git.provider 미설정이면 쓸 수 있는 wt 를 고르고, 버전 미달 wt 는 한 줄 사유와 함께 native 로 대체한다', (t) => {
+  const shim = wtShim(t, 'record');
+  const ready = fixture(t, { env: { PATH: shim.PATH } }).run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(ready.code, 0, ready.err);
+  assert.equal(keys(ready.out).PROVIDER, 'worktrunk');
+  assert.doesNotMatch(ready.err, /Worktrunk 를 쓸 수 없어/);
+
+  const old = mkdtempSync(path.join(tmpdir(), 'wt-old-'));
+  t.after(() => rmSync(old, { recursive: true, force: true }));
+  writeFileSync(path.join(old, 'wt'), '#!/bin/sh\necho "wt v0.80.0"\n', { mode: 0o755 });
+  const f = fixture(t, { env: { PATH: `${old}${path.delimiter}${PATH_WITHOUT_WT}` } });
+  const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(keys(r.out).PROVIDER, 'native');
+  const warnings = r.err.split('\n').filter((line) => /Worktrunk/.test(line));
+  assert.deepEqual(warnings.length, 1, r.err);
+  assert.match(warnings[0], /git\.provider 미설정\(기본 auto\): Worktrunk 를 쓸 수 없어 native 로 실행한다\(PROVIDER_VERSION_UNSUPPORTED\)/);
+  assert.equal(f.worktreeCount(), 2);
 });
 
 test('git.provider=worktrunk 인데 wt 가 없으면 아무것도 만들지 않고 PROVIDER_HOLD · exit 8 로 멈춘다', (t) => {
