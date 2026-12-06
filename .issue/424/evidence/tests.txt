@@ -1,9 +1,9 @@
-검증 대상 코드 커밋: 7568abb5cd7457d542aecc7f0fabad82943f4db7
+검증 대상 코드 커밋: 5905d9861946dbcd57859b01306a80632bcc4896
 명령: sh scripts/release-check.sh
 
-# commit 7568abb5cd7457d542aecc7f0fabad82943f4db7 2026-12-05T23:05:25Z Linux aarch64 node v24.22.1 git 2.43.0 wt=missing pwsh=missing
+# commit 5905d9861946dbcd57859b01306a80632bcc4896 2026-12-06T08:24:55Z Linux aarch64 node v24.22.1 git 2.43.0 wt=missing pwsh=missing
 hooks/check-cli.test.mjs tests=46 pass=46 fail=0 skipped=0 todo=0 exit=0
-scripts/agent-copies.test.mjs tests=18 pass=18 fail=0 skipped=0 todo=0 exit=0
+scripts/agent-copies.test.mjs tests=20 pass=20 fail=0 skipped=0 todo=0 exit=0
 scripts/attribution.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
 scripts/benchmark-worktree.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
 scripts/build-phase-capability-bundle.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
@@ -44,8 +44,8 @@ skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs tests=11 pass=11 fail
 skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
 skills/issue-merge/scripts/issue-merge-preflight.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
 skills/issue-merge/scripts/issue-merge-remote.test.mjs tests=16 pass=16 fail=0 skipped=0 todo=0 exit=0
-skills/issue-merge/scripts/issue-merge-resolver.test.mjs tests=22 pass=22 fail=0 skipped=0 todo=0 exit=0
 skills/issue-merge/scripts/issue-merge-resolve.test.mjs tests=17 pass=17 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-resolver.test.mjs tests=23 pass=23 fail=0 skipped=0 todo=0 exit=0
 skills/issue-merge/scripts/issue-merge-scheduler.test.mjs tests=38 pass=38 fail=0 skipped=0 todo=0 exit=0
 skills/issue-merge/scripts/issue-unblocked.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
 skills/issue-review/scripts/issue-review.test.mjs tests=20 pass=20 fail=0 skipped=0 todo=0 exit=0
@@ -56,10 +56,10 @@ skills/issue-start/scripts/issue-start-base.test.mjs tests=16 pass=16 fail=0 ski
 skills/issue-start/scripts/issue-start-dryrun.test.mjs tests=14 pass=14 fail=0 skipped=0 todo=0 exit=0
 skills/issue-start/scripts/issue-start-evidence-urls.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
 skills/issue-start/scripts/issue-start-recovery.test.mjs tests=31 pass=31 fail=0 skipped=0 todo=0 exit=0
-skills/issue-start/scripts/issue-start.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
 skills/issue-start/scripts/issue-start-worktree.test.mjs tests=57 pass=55 fail=0 skipped=2 todo=0 exit=0
     skip: ok 46 - T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만들고 같은 키를 출력한다 # SKIP not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
     skip: ok 57 - \#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Worktrunk 프로젝트 hook 을 돌리지 않는다(ADR-011) # SKIP not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+skills/issue-start/scripts/issue-start.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
 skills/issue-start/scripts/worktree-provider.test.mjs tests=48 pass=41 fail=0 skipped=7 todo=0 exit=0
     skip: ok 36 - T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다 # SKIP not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
     skip: ok 37 - [worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5) # SKIP not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
@@ -80,19 +80,20 @@ tools/shared/issue-redact.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
 tools/shared/issue-settings.test.mjs tests=52 pass=52 fail=0 skipped=0 todo=0 exit=0
 tools/shared/issue-tracker-redact.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
 tools/shared/worktree-environment.test.mjs tests=32 pass=32 fail=0 skipped=0 todo=0 exit=0
-TOTAL tests=1251 pass=1239 fail=0 skipped=12 todo=0
+TOTAL tests=1254 pass=1242 fail=0 skipped=12 todo=0
 shared modules: 20 sources, 76 copies match
+skill agents: 7 copies match
 check-shared exit=0
 closure: 127/127 match
 capability bundle: 3 copies match
 capability-bundle exit=0
-✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 2ad7ecd89b80, HEAD e0173f1e3912. 다시 측정한다
+✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 2ad7ecd89b80, HEAD 7509714f953f. 다시 측정한다
 platform-table exit=1
 대상: HEAD 사본 (/home/mineru/Documents/Github/samsara-issue-424)
 환경: linux · node v24.22.1
 
 pass    tree-entries        설치본에는 접근 가능한 일반 파일·폴더만 있다 (agy 폴더 설치보다 엄격)
-        항목 2734개, 모두 접근 가능한 일반 파일·폴더
+        항목 2746개, 모두 접근 가능한 일반 파일·폴더
 pass    manifest-version    매니페스트·버전 소스의 버전이 모두 같다
         6개 버전 소스 모두 0.4.3
 pass    manifest-paths      매니페스트가 가리키는 skills·agents·hook 파일이 설치본에 있다
@@ -125,4 +126,3 @@ verify-distribution exit=0
 skip: macOS·Windows 실행(T40) 이 기계는 Linux 다. 해당 OS 에서 이 스크립트를 따로 돌린다
 skip: pwsh 없음. PowerShell 경로 테스트는 위 skip 으로 집계됐다
 RELEASE_CHECK=fail platform-table
-fix424 exit=1
