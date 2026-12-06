@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { bodyErrors } from './issue-body.mjs';
 import { redact } from './issue-redact.mjs';
 import {
-  git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
+  git, repoRoot, findRepoRoot, repoSlugFromRemote, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
   predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies,
 } from './issue-common.mjs';
@@ -117,7 +117,7 @@ create options:
   --duplicate-review-file <f>  candidate/targets JSON으로 생성 전 중복을 검토
   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
-  --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용)
+  --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용); create 로 다른 저장소에 등록할 때는 --skip-body-validation "사유" 필수
 
 request.md 는 ${WORKSPACE_DIR}/<번호>/ 에 남고, ${WORKSPACE_DIR} 는 .gitignore 에 자동 등록된다.
   --dry-run            트래커를 호출하지 않고 실행 계획만 출력
@@ -548,6 +548,11 @@ function cmdCreate(root, opts, tracker) {
   if (opts.skipBodyValidation) {
     console.log(`본문 규격 검사 생략: ${opts.skipBodyValidation}`);
   } else {
+    if (opts.repo && opts.repo.toLowerCase() !== repoSlugFromRemote(root)?.nameWithOwner.toLowerCase()) {
+      console.error(`✗ --repo ${redact(opts.repo)} 대상의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.`);
+      console.error('  대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.');
+      process.exit(2);
+    }
     const errors = bodyErrors(sanitized.text, root, opts.labels);
     if (errors.length) {
       for (const error of errors) console.error('✗ ' + error);

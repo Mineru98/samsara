@@ -155,7 +155,7 @@ test('create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo �
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:foo']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:2.0.0', '--label', 'version:3.0.0']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--bump']).code, 2);
-  assert.match(sh(repo, 'node', [...base, '--repo', 'other/proj']).out, /^VERSION_LABEL=$/m);
+  assert.match(sh(repo, 'node', [...base, '--repo', 'other/proj', '--skip-body-validation', '대상 저장소 양식 확인 완료']).out, /^VERSION_LABEL=$/m);
 });
 
 test('dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다', () => {
@@ -220,6 +220,68 @@ test('create validates the draft before dry-run and respects templates and expli
   mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
   writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
   assert.equal(run('### Description\nBroken.').code, 0);
+});
+
+test('create requires an explicit body validation reason for another --repo without remote lookups', async t => {
+  const repo = fixture(t, { files: { 'body.md': 'x' } });
+  assert.equal(sh(repo, 'git', ['remote', 'add', 'origin', 'https://github.com/local/proj.git']).code, 0);
+  mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
+  writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
+  const bin = path.join(repo, 'bin');
+  mkdirSync(bin);
+  const log = path.join(repo, 'gh.jsonl');
+  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\\n');
+if (args.join(' ') === 'auth status') process.exit(0);
+if (args[0] === 'issue' && args[1] === 'create') console.log('https://github.com/o/r/issues/123');
+else process.exit(99);
+`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  const reason = '대상 저장소 양식을 직접 확인함';
+  for (const dryRun of [false, true]) {
+    for (const [name, target, skip, code] of [
+      ['different repository', 'other/proj', false, 2],
+      ['same repository', 'local/proj', false, 0],
+      ['same repository with different case', 'LOCAL/PROJ', false, 0],
+      ['default repository', undefined, false, 0],
+      ['different repository with a reason', 'other/proj', true, 0],
+    ]) {
+      await t.test(`${name}${dryRun ? ' --dry-run' : ''}`, () => {
+        writeFileSync(log, '');
+        const args = [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug',
+          '--skip-duplicate-review', '--no-version', '--no-status'];
+        if (target) args.push('--repo', target);
+        if (skip) args.push('--skip-body-validation', reason);
+        if (dryRun) args.push('--dry-run');
+        const r = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env: {
+          ...process.env, HOME: repo, USERPROFILE: repo,
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_GH_LOG: log,
+        } });
+        assert.equal(r.status, code, r.stderr || r.stdout);
+        const calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+        if (code === 2) {
+          assert.match(r.stderr, /other\/proj.*템플릿/);
+          assert.match(r.stderr, /확인할 수 없/);
+          assert.match(r.stderr, /--skip-body-validation "사유"/);
+          assert.doesNotMatch(r.stdout, /아무것도 생성하지 않았다/);
+        }
+        if (dryRun || code === 2) assert.deepEqual(calls, []);
+        else {
+          assert.deepEqual(calls.map(args => args.slice(0, 2)), [['auth', 'status'], ['issue', 'create']]);
+          if (target) assert.equal(calls[1][calls[1].indexOf('--repo') + 1], target);
+        }
+        if (skip) {
+          assert.ok(r.stdout.includes(`본문 규격 검사 생략: ${reason}`));
+          if (!dryRun) assert.ok(readFileSync(path.join(repo, '.issue/123/request.md'), 'utf8').includes(`본문 규격 검사 생략: ${reason}`));
+        }
+      });
+    }
+  }
+  assert.equal(sh(repo, 'git', ['remote', 'set-url', 'origin', 'git@github.com:local/proj.git']).code, 0);
+  assert.equal(sh(repo, 'node', [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md',
+    '--label', 'bug', '--skip-duplicate-review', '--repo', 'local/proj']).code, 0);
 });
 
 test('create normalizes comma-separated labels for both validation and registration', t => {

@@ -16,7 +16,7 @@ node <skill>/scripts/issue-create.mjs create \
 
 # 중복 검토 파일은 필수다(SKILL.md 3단계). 검토 자체가 불가능한 예외만 --skip-duplicate-review
 # 확인만: --dry-run
-# 다른 저장소: --repo <owner>/<name>
+# 다른 저장소: --repo <owner>/<name> --skip-body-validation "사유" (대상 템플릿은 원격 조회 없이 확인할 수 없으므로 필수, --dry-run도 동일)
 # 원본 요청을 따로 남길 때: --request-file /tmp/user-request.md
 # 대상 버전을 마이너로: --bump minor   (메이저는 사용자가 명시했을 때만 --bump major)
 # 버전 라벨 없이: --no-version
