@@ -302,6 +302,17 @@ else if (args[0] === 'issue' && args[1] === 'create') {
   }
 });
 
+test('inline registration instructions state hook restrictions and installed script alternatives', () => {
+  const guide = readFileSync(new URL('../references/create-and-handoff.md', import.meta.url), 'utf8');
+  const inline = guide.split('## 인라인 방식')[1].split('## 인계')[0];
+  assert.match(inline, /issue-first.*차단/);
+  assert.match(inline, /direct.*또는.*\.issue.*없는/);
+  for (const location of ['${CLAUDE_PLUGIN_ROOT}/skills/issue-create', '~/.claude/skills/issue-create', '~/.codex/skills/issue-create']) {
+    assert.ok(inline.includes(location), location);
+  }
+  assert.match(inline, /스크립트.*복구.*등록/);
+});
+
 test('PreToolUse denies direct issue creation only in managed issue-first repositories', t => {
   const repo = fixture(t);
   const hook = fileURLToPath(new URL('../../../hooks/issue-create.mjs', import.meta.url));

@@ -116,6 +116,20 @@ node <skill>/scripts/issue-create.mjs create \
 
 ## 인라인 방식 (스크립트가 없을 때)
 
+`.issue` 디렉터리가 있는 관리 저장소의 `issue-first` 모드에서는 훅이 직접 `gh issue create`를 차단한다.
+스크립트가 현재 경로에 없으면 아래 설치 경로에서 `scripts/issue-create.mjs`를 찾아 위 스크립트 방식으로 실행한다.
+
+```text
+${CLAUDE_PLUGIN_ROOT}/skills/issue-create   # Claude Code 플러그인
+<플러그인 루트>/skills/issue-create          # Claude Code / Codex 플러그인
+~/.claude/skills/issue-create              # Claude Code 홈 설치
+~/.codex/skills/issue-create               # Codex 홈 설치
+```
+
+관리 저장소에서 스크립트를 찾지 못하면 설치를 복구한 뒤 등록한다.
+아래 인라인 절차는 유효한 `direct` 모드 또는 `.issue` 디렉터리가 없는 저장소에서만 사용한다.
+이 경우에도 등록 전에 본문 규격·템플릿과 중복 후보를 직접 확인한다.
+
 ```bash
 gh issue create --title "[<세그먼트>] <제목>" --body-file /tmp/issue-draft.md --label bug
 # 출력 URL 끝의 숫자가 이슈 번호
