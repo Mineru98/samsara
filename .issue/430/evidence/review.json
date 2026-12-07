@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 430,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "사용자가 하위 세션을 금지하여 독립 리뷰를 실행하지 않음",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "bd1d620f8d84e0e804f0bd2cbe4ca212da74825d",
+  "findings": []
+}
