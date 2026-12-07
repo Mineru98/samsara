@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -75,6 +75,24 @@ test('wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run �
 
   assert.match(r.stdout, /\| Worktrunk Version \| not-run/);
   assert.match(r.stdout, /\| 성공\/시도 \| 실패율 \| median \| p95 \|/);
+});
+
+test('파일시스템 조회 실패와 stat 의 / 출력은 결과에 unknown 으로 남는다', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bench-fs-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [name, body] of [['findmnt', 'exit 1'], ['stat', 'printf "/\\n"']]) {
+    const file = path.join(dir, name);
+    writeFileSync(file, `#!/bin/sh\n${body}\n`);
+    chmodSync(file, 0o755);
+  }
+  const out = path.join(dir, 'result.json');
+  const env = { ...process.env, PATH: `${dir}${path.delimiter}${PATH_WITHOUT_WT}` };
+  delete env.SAMSARA_TEST_WT;
+  const r = spawnSync(process.execPath, [SCRIPT, '--samples', '1', '--width', '1', '--files', '1', '--file-kb', '1', '--deps-files', '1', '--deps-kb', '1', '--out', out], {
+    env, encoding: 'utf8', timeout: 240_000,
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(readFileSync(out, 'utf8')).conditions.filesystem, 'unknown');
 });
 
 test('판정은 시도가 모자라면 내지 않고, 실패율을 먼저 보고, p95 가 상대 median 보다 작을 때만 빠르다고 본다', () => {
