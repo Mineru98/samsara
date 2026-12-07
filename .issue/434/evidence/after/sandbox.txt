@@ -1,0 +1,14 @@
+codex sandbox -- true
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+bwrap --unshare-net true
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+apparmor_restrict_unprivileged_userns=1
+resolver run
+{
+  "errorCode": "SANDBOX_UNAVAILABLE",
+  "error": "Codex 샌드박스 사전 점검 실패: bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted"
+}
+exit=2
+격리 성공 환경: 이 장비에서 미검증
