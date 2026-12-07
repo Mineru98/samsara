@@ -1,0 +1,22 @@
+{
+  "result": {
+    "provider": "native",
+    "branch": "fix/454-test",
+    "path": "/tmp/issue454-before-8412Pu/wt",
+    "requestedBaseRef": "origin/main",
+    "expectedBaseSha": "2f49e49bb43f764dfb531650be5c63ec8c06cf62",
+    "headSha": null,
+    "creationMode": "new-branch",
+    "created": false,
+    "reused": false,
+    "verified": false,
+    "status": "failed",
+    "errorCode": "ADD_FAILED",
+    "detail": "git worktree add -b fix/454-test /tmp/issue454-before-8412Pu/wt 2f49e49bb43f764dfb531650be5c63ec8c06cf62 실패: Preparing worktree (new branch 'fix/454-test')\nfatal: no upstream configured for branch 'fix/454-test'",
+    "recoveryRequired": true,
+    "warnings": []
+  },
+  "hookOutput": "",
+  "upstreamExit": 128,
+  "upstreamStderr": "fatal: no upstream configured for branch 'fix/454-test'"
+}

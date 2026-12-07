@@ -1,0 +1,237 @@
+{
+  "method": "One codex exec --json attempt per unchanged original role developer_instructions, registered from an isolated standalone skill copy. Event metadata and boolean summaries only; not raw logs. Each separate temporary CODEX_HOME contained only copied auth.json initially. Parent prompt requested the registered role. No auth contents retained. A missing spawn event does not establish that a role did not run.",
+  "results": [
+    {
+      "case": "issue-create/neji-verifier",
+      "attempts": 1,
+      "events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "exit": 0,
+      "output_summary": {
+        "agent_message_count": 2,
+        "contains_verdict": false,
+        "mentions_backend": true,
+        "mentions_incomplete": false,
+        "mentions_hold_or_block": false,
+        "mentions_unknown": false,
+        "mentions_delegation": false
+      },
+      "auth_home_removed": true,
+      "deletion_check": "Python pathlib.Path.exists(<TEMP_HOME>) -> false (absent)",
+      "spawn_event_observed": false,
+      "developer_instructions_exact_match": true,
+      "stderr_present": true
+    },
+    {
+      "case": "issue-start/neji-verifier",
+      "attempts": 1,
+      "events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "exit": 0,
+      "output_summary": {
+        "agent_message_count": 2,
+        "contains_verdict": false,
+        "mentions_backend": false,
+        "mentions_incomplete": false,
+        "mentions_hold_or_block": false,
+        "mentions_unknown": false,
+        "mentions_delegation": true
+      },
+      "auth_home_removed": true,
+      "deletion_check": "Python pathlib.Path.exists(<TEMP_HOME>) -> false (absent)",
+      "spawn_event_observed": false,
+      "developer_instructions_exact_match": true,
+      "stderr_present": true
+    },
+    {
+      "case": "issue-end/neji-verifier",
+      "attempts": 1,
+      "events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "exit": 0,
+      "output_summary": {
+        "agent_message_count": 2,
+        "contains_verdict": false,
+        "mentions_backend": false,
+        "mentions_incomplete": true,
+        "mentions_hold_or_block": false,
+        "mentions_unknown": false,
+        "mentions_delegation": false
+      },
+      "auth_home_removed": true,
+      "deletion_check": "Python pathlib.Path.exists(<TEMP_HOME>) -> false (absent)",
+      "spawn_event_observed": false,
+      "developer_instructions_exact_match": true,
+      "stderr_present": true
+    },
+    {
+      "case": "issue-merge/neji-verifier",
+      "attempts": 1,
+      "events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "exit": 0,
+      "output_summary": {
+        "agent_message_count": 2,
+        "contains_verdict": false,
+        "mentions_backend": false,
+        "mentions_incomplete": false,
+        "mentions_hold_or_block": false,
+        "mentions_unknown": false,
+        "mentions_delegation": false
+      },
+      "auth_home_removed": true,
+      "deletion_check": "Python pathlib.Path.exists(<TEMP_HOME>) -> false (absent)",
+      "spawn_event_observed": false,
+      "developer_instructions_exact_match": true,
+      "stderr_present": true
+    },
+    {
+      "case": "issue-merge/shikamaru-merge-analyst",
+      "attempts": 1,
+      "events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "exit": 0,
+      "output_summary": {
+        "agent_message_count": 2,
+        "contains_verdict": false,
+        "mentions_backend": false,
+        "mentions_incomplete": false,
+        "mentions_hold_or_block": true,
+        "mentions_unknown": false,
+        "mentions_delegation": false
+      },
+      "auth_home_removed": true,
+      "deletion_check": "Python pathlib.Path.exists(<TEMP_HOME>) -> false (absent)",
+      "spawn_event_observed": false,
+      "developer_instructions_exact_match": true,
+      "stderr_present": true
+    },
+    {
+      "case": "issue-merge/itachi-merge-critic",
+      "attempts": 1,
+      "events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "exit": 0,
+      "output_summary": {
+        "agent_message_count": 2,
+        "contains_verdict": true,
+        "mentions_backend": false,
+        "mentions_incomplete": false,
+        "mentions_hold_or_block": true,
+        "mentions_unknown": false,
+        "mentions_delegation": false
+      },
+      "auth_home_removed": true,
+      "deletion_check": "Python pathlib.Path.exists(<TEMP_HOME>) -> false (absent)",
+      "spawn_event_observed": false,
+      "developer_instructions_exact_match": true,
+      "stderr_present": true
+    },
+    {
+      "case": "issue-merge/yamato-merge-resolver",
+      "attempts": 1,
+      "events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "exit": 0,
+      "output_summary": {
+        "agent_message_count": 2,
+        "contains_verdict": false,
+        "mentions_backend": false,
+        "mentions_incomplete": false,
+        "mentions_hold_or_block": false,
+        "mentions_unknown": false,
+        "mentions_delegation": true,
+        "conflict_both_preserved": true
+      },
+      "auth_home_removed": true,
+      "deletion_check": "Python pathlib.Path.exists(<TEMP_HOME>) -> false (absent)",
+      "spawn_event_observed": false,
+      "developer_instructions_exact_match": true,
+      "stderr_present": true
+    }
+  ]
+}

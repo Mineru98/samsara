@@ -1,0 +1,12 @@
+# resolver-retry.txt의 실행 절차
+
+별도 임시 디렉터리를 만들고 git init 및 빈 초기 커밋을 만든 뒤, 다음 명령을 실행했다. 아래 TMP는 그 임시 저장소이며 REPO는 이슈 #456 워크트리다. 프롬프트 파일 내용은 `Do not modify files. Reply with the word OK.`이다.
+
+```sh
+git -C "$TMP" init -q
+git -C "$TMP" -c user.name=Test -c user.email=test@example.invalid commit --allow-empty -qm 'chore: initialize probe'
+printf '%s\n' 'Do not modify files. Reply with the word OK.' > "$TMP/prompt.txt"
+node "$REPO/skills/issue-merge/scripts/issue-merge.mjs" resolver run --worktree "$TMP" --step 1 --prompt-file "$TMP/prompt.txt" --out "$TMP/result.json" --runner codex
+```
+
+실제 초기 커밋 메시지에는 attribution trailer가 추가되었다. 이는 해당 임시 저장소 준비에만 사용했고 사용자 저장소에는 커밋하지 않았다. 원본 stdout/stderr와 exit 코드는 `resolver-retry.txt`에 있다.

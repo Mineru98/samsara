@@ -1,0 +1,20 @@
+```json
+{
+  "resolved": [
+    {
+      "path": "conflict.txt",
+      "how": "Removed merge conflict markers and wrote both lines in order: alpha then beta.",
+      "why": "Preserved both ours (alpha) and theirs (beta) additions."
+    }
+  ],
+  "regenerate": [],
+  "escalate": [],
+  "checks": [],
+  "semanticRisks": [],
+  "notes": [
+    "No checks were run because terminal commands were disallowed for this task."
+  ],
+  "verdict": "resolved"
+}
+```
+

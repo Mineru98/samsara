@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "code": 0,
+  "runner": "agy",
+  "step": 1,
+  "family": "gemini-4-neon-high",
+  "model": "gemini-4-neon-high",
+  "effort": "high",
+  "worktree": "/tmp/samsara-425-real-ancestor-gJbLqC",
+  "out": "<worktree>/.issue/425/evidence/after/ancestor-output.json",
+  "command": [
+    "agy",
+    "--model",
+    "gemini-4-neon-high",
+    "--mode",
+    "accept-edits",
+    "--output-format",
+    "stream-json",
+    "--settings",
+    "{\"permissions\":{\"allow\":[\"command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)*$)\"],\"deny\":[\"command(git commit)\",\"command(git push)\",\"command(git merge)\",\"command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)* (--output|--ext-diff|--textconv)(=[A-Za-z0-9_./:@{}=+,~-]+)?( [A-Za-z0-9_./:@{}=+,~-]+)*$)\"]}}",
+    "-p",
+    "<지침 및 작업>"
+  ]
+}

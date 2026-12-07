@@ -1,0 +1,5 @@
+Authentication probe for issue-create/neji-verifier, isolated empty HOME/CODEX_HOME.
+Command: env -i PATH=<inherited executable search path> HOME=<isolated-home> CODEX_HOME=<isolated-home>/.codex LANG=C.UTF-8 TERM=dumb timeout 60 codex exec --ephemeral -s workspace-write -m gpt-6.1-terra <synthetic-task>
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-rolecheck.ASknqlWX/issue-create-neji-verifier/home/.codex"))
+Reading additional input from stdin...
+model_command_exit=124

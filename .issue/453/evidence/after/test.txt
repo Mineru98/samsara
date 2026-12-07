@@ -1,0 +1,105 @@
+✔ mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 먼저 본다 (153.964638ms)
+✔ mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다 (65.225042ms)
+✔ parseSemver 는 v 접두와 세 자리 숫자만 받는다 (1.177733ms)
+✔ versionLabelFor 는 기본이 패치 올림이다 (0.354363ms)
+✔ natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다 (0.468255ms)
+✔ detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다 (61.843464ms)
+✔ 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다 (74.40674ms)
+✔ version-label 은 패치를 기본으로, 마이너를 후보로 출력한다 (166.411317ms)
+✔ create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다 (776.699293ms)
+✔ detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다 (90.245846ms)
+✔ ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다 (0.208023ms)
+✔ create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다 (431.920286ms)
+✔ dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다 (1.131107ms)
+✔ dependencyCheck 는 선행·후행에 적은 PR 번호를 없는 번호와 구분해 등록 전에 알린다(#281) (0.098803ms)
+✔ dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다 (0.11058ms)
+✔ create validates the draft before dry-run and respects templates and explicit reasons (1368.122851ms)
+▶ create requires an explicit body validation reason for another --repo without remote lookups
+  ✔ different repository (92.174561ms)
+  ✔ same repository (119.022911ms)
+  ✔ same repository with different case (117.66378ms)
+  ✔ default repository (109.488225ms)
+  ✔ different repository with a reason (155.279304ms)
+  ✔ different repository --dry-run (94.496792ms)
+  ✔ same repository --dry-run (79.159188ms)
+  ✔ same repository with different case --dry-run (82.139858ms)
+  ✔ default repository --dry-run (67.368624ms)
+  ✔ different repository with a reason --dry-run (92.9846ms)
+✔ create requires an explicit body validation reason for another --repo without remote lookups (1179.896474ms)
+✔ create validates the configured GitHub target and GH_REPO before registration (2265.59409ms)
+✔ GitHub target lookup reports missing, timed out, and failed gh separately (5203.9887ms)
+✔ GitHub dry-run validates locally without authenticated credentials (1770.730515ms)
+✔ Jira create reports body validation errors before authentication in both modes (261.37348ms)
+✔ create normalizes comma-separated labels for both validation and registration (306.422394ms)
+✔ body validation rejects checkboxes in indented code blocks (14.470853ms)
+✔ body validation does not pair inline backticks across Markdown blocks (15.18534ms)
+✔ body validation follows Markdown containers and inline code boundaries (13.438773ms)
+✔ body validation only exempts complete HTML tag names from placeholders (15.358561ms)
+▶ create registers the validated body even when authentication changes the source file
+  ✔ successful registration (124.756319ms)
+  ✔ failed registration (132.568403ms)
+✔ create registers the validated body even when authentication changes the source file (275.555629ms)
+✔ inline registration instructions state hook restrictions and installed script alternatives (0.271ms)
+✔ PreToolUse denies direct issue creation only in managed issue-first repositories (489.151366ms)
+▶ PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies
+  ✔ "# Publish issue\ngh issue create" (61.131513ms)
+  ✔ "gh issue create --title title --body-file - <<'BODY'\n본문 줄\nBODY" (43.795914ms)
+  ✔ "echo ok # ; gh issue create" (49.248133ms)
+  ✔ "cat <<'BODY'\ngh issue create\nBODY" (46.405004ms)
+  ✔ "cat <<'BODY'\ngh issue create\nBODY\ngh issue create" (65.357532ms)
+  ✔ "cat <<-BODY\n\tgh issue create\n\tBODY\ngh issue create" (56.695084ms)
+  ✔ "cat <<'ONE' <<\"TWO\"\ngh issue create\nONE\ngh issue create\nTWO" (29.713553ms)
+  ✔ "echo \"# ; gh issue create\"" (49.268772ms)
+  ✔ "echo ok#value; gh issue create" (57.017974ms)
+  ✔ "echo ok # comment\ngh issue create" (59.568278ms)
+  ✔ "gh\\\n issue create" (37.512037ms)
+✔ PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies (575.01502ms)
+▶ PreToolUse follows comments, quoted heredocs and known cd outcomes
+  ✔ #don't
+gh issue create --title 'Title' in managed (41.213832ms)
+  ✔ cat <<'END'
+text\
+END
+gh issue create in managed (36.880017ms)
+  ✔ cd ./missing; gh issue create in managed (40.14903ms)
+  ✔ cd ./missing/../../direct; gh issue create in managed (50.662335ms)
+  ✔ true || cd ../direct; gh issue create in managed (67.692788ms)
+  ✔ true || cd ../managed; gh issue create in direct (39.830093ms)
+  ✔ false && cd ../direct; gh issue create in managed (39.567445ms)
+  ✔ true ||
+ cd ../managed; gh issue create in direct (33.604346ms)
+  ✔ cd ../managed extra; gh issue create in direct (53.529993ms)
+  ✔ cd ../managed > ./redirect.txt; gh issue create in direct (63.689062ms)
+  ✔ cd ../managed 2>./redirect.txt; gh issue create in direct (39.660904ms)
+  ✔ cd ../managed 2>&1; gh issue create in direct (61.875198ms)
+  ✔ cd ../managed <<<text; gh issue create in direct (43.759608ms)
+  ✔ cd ../direct <<<text; gh issue create in managed (55.490071ms)
+  ✔ cd ../managed 2 > ./redirect.txt; gh issue create in direct (33.335073ms)
+  ✔ cd ../direct < ./missing/../../direct/.git/HEAD; gh issue create in managed (38.936384ms)
+  ✔ cd ../direct > ./redirect.txt; gh issue create in managed (32.438661ms)
+  ✔ cd ../direct > ./missing-review-430/file; gh issue create in managed (39.861757ms)
+  ✔ cat <<-END > ./redirect.txt
+E\
+	ND
+gh issue create
+END in managed (50.031531ms)
+  ✔ true > ./missing-review-430/file || cd ../managed; gh issue create in direct (40.829883ms)
+  ✔ cat <<END
+text\
+END
+gh issue create
+END in managed (55.357201ms)
+  ✔ cat <<END
+\
+END
+gh issue create in managed (41.412957ms)
+  ✔ false || cd ../managed; gh issue create in direct (60.482177ms)
+✔ PreToolUse follows comments, quoted heredocs and known cd outcomes (1170.456876ms)
+ℹ tests 77
+ℹ suites 0
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16838.786254

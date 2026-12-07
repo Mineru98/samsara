@@ -1,0 +1,13 @@
+--- OS ---
+Ubuntu 24.04.5 LTS 24.04
+--- user namespace only ---
+bwrap: setting up uid map: Permission denied
+exit=1
+--- network namespace ---
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+--- codex sandbox ---
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+--- apparmor profile ---
+unconfined 

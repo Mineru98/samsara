@@ -509,10 +509,10 @@ function githubRemote(root, name) {
   let pathname;
   try {
     const url = new URL(remote);
-    if (!['https:', 'http:', 'ssh:', 'git:'].includes(url.protocol)) return null;
+    if (!['https:', 'http:', 'ssh:', 'git:', 'git+ssh:'].includes(url.protocol)) return null;
     host = url.hostname;
     pathname = url.pathname;
-    if (url.protocol === 'ssh:' && host.toLowerCase() === 'ssh.github.com') host = 'github.com';
+    if (['ssh:', 'git+ssh:'].includes(url.protocol) && host.toLowerCase() === 'ssh.github.com') host = 'github.com';
   } catch {
     const scp = remote.match(/^(?:[^@/]+@)?([^/:]+):(.+)$/);
     if (!scp) return null;
@@ -525,21 +525,25 @@ function githubRemote(root, name) {
 }
 
 function qualifyGithubTarget(root, target) {
-  if (target && target.split('/').length !== 2) return target;
+  if (target && target.split('/').length !== 2) {
+    return { target: target.replace(/^www\.github\.com\//i, 'github.com/') };
+  }
   const args = ['browse', '--settings'];
   if (target) args.push('--repo', target);
   const browser = `${JSON.stringify(process.execPath.replace(/\\/g, '/'))} -p process.argv[1]`;
   const result = spawnSync('gh', args, {
     cwd: root, encoding: 'utf8', timeout: 5000, env: { ...process.env, GH_BROWSER: browser, BROWSER: browser, GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GH_FORCE_TTY: '', GH_TOKEN: 'local-probe', GITHUB_TOKEN: 'local-probe', GH_ENTERPRISE_TOKEN: 'local-probe', GITHUB_ENTERPRISE_TOKEN: 'local-probe' },
   });
-  if (result.status !== 0) return null;
+  if (result.error?.code === 'ENOENT') return { error: 'gh가 설치되어 있지 않거나 PATH에서 찾을 수 없다' };
+  if (result.error?.code === 'ETIMEDOUT') return { error: 'gh 조회 시간이 초과되었다' };
+  if (result.status !== 0 || result.error) return { error: `gh 조회가 비정상 종료되었다 (종료 코드: ${result.status ?? '없음'}${result.signal ? `, 신호: ${result.signal}` : ''})` };
   try {
     const url = new URL(result.stdout.trim());
     const match = url.pathname.match(/^\/([^/]+\/[^/]+)\/settings$/);
-    if (url.protocol !== 'https:' || !match || (target && match[1].toLowerCase() !== target.toLowerCase())) return null;
-    return `${url.host}/${match[1]}`;
+    if (url.protocol !== 'https:' || !match || (target && match[1].toLowerCase() !== target.toLowerCase())) return { error: 'gh 조회 결과가 올바르지 않다' };
+    return { target: `${url.host}/${match[1]}`.replace(/^www\.github\.com\//i, 'github.com/') };
   } catch {
-    return null;
+    return { error: 'gh 조회 결과가 올바르지 않다' };
   }
 }
 
@@ -808,11 +812,10 @@ function main() {
     }
     const origin = githubRemote(root, 'origin');
     const explicit = opts.repo || configuredRepo || process.env.GH_REPO;
-    let target = explicit;
-    if (!target && origin) target = qualifyGithubTarget(root);
-    opts.targetRepo = target && qualifyGithubTarget(root, target);
-    if (target && !opts.targetRepo) {
-      console.error('✗ 대상 저장소의 호스트를 확인할 수 없다. --repo HOST/OWNER/REPO 형식으로 지정하라.');
+    const result = explicit || origin ? qualifyGithubTarget(root, explicit) : {};
+    opts.targetRepo = result.target;
+    if (result.error) {
+      console.error(`✗ 대상 저장소의 호스트를 확인할 수 없다: ${result.error}. --repo HOST/OWNER/REPO 형식으로 지정하라.`);
       process.exit(2);
     }
     opts.sameOrigin = matchesOrigin(opts.targetRepo, origin);

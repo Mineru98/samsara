@@ -1,0 +1,1 @@
+Use file tools to replace conflict.txt with the two lines alpha then beta. Do not run terminal commands. Return a concise result.

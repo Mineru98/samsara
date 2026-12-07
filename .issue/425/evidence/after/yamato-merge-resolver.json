@@ -1,0 +1,1 @@
+{"conversation_id":"[REDACTED]","status":"SUCCESS","response":"ROLE_TEST_OK\n","duration_seconds":8.080912859,"num_turns":1,"usage":{"input_tokens":14759,"output_tokens":153,"thinking_tokens":147,"cache_read_tokens":0,"total_tokens":14912}}

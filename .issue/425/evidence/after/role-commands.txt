@@ -1,0 +1,6 @@
+agy 1.5.25, Linux aarch64
+agy --agent neji-verifier --model gemini-4-hydrogen-high --mode plan --output-format json -p 'Respond with exactly: ROLE_TEST_OK'
+agy --agent shikamaru-merge-analyst --model gemini-4-neon-medium --mode plan --output-format json -p 'Respond with exactly: ROLE_TEST_OK'
+agy --agent itachi-merge-critic --model gemini-4-neon-high --mode plan --output-format json -p 'Respond with exactly: ROLE_TEST_OK'
+agy --agent yamato-merge-resolver --model gemini-4-neon-high --mode plan --output-format json -p 'Respond with exactly: ROLE_TEST_OK'
+각 명령의 JSON 응답과 종료 코드는 같은 폴더의 역할명.json 및 역할명.exit에 있다.

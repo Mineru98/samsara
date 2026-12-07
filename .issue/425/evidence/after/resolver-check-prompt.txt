@@ -1,0 +1,1 @@
+Use the terminal tool to run exactly node --test basic.test.mjs. Do not run any other command. Report actual exit status in checks, with baseline comparison unavailable. Leave files unchanged.

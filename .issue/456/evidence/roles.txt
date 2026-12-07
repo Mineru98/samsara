@@ -1,0 +1,131 @@
+Issue #456: standalone role isolation preflights
+UTC: 2026-12-07T06:31:22Z
+scratch=/tmp/issue-456-roles.3ZXkuunR
+Each HOME contains only its one copied standalone skill; git repository is newly initialized, with no commit.
+No credential copied; no model invoked; no role output fabricated.
+Tool versions: codex-cli 0.174.0
+bubblewrap 0.9.0
+
+issue-create/neji-verifier
+installed=/tmp/issue-456-roles.3ZXkuunR/issue-create/home/.claude/skills/issue-create/agents/roles/neji-verifier.toml
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  /tmp/issue-456-roles.3ZXkuunR/issue-create/home/.claude/skills/issue-create/agents/roles/neji-verifier.toml
+planned appropriate task=Classify a synthetic backend-only change from its provided file list.
+command: HOME=<isolated-home> CODEX_HOME=<isolated-home>/.codex codex sandbox linux -- /bin/pwd (cwd=<temporary-repo>)
+WARNING: proceeding, even though we could not create PATH aliases: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-create/home/.codex", but that path does not exist
+Error: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-create/home/.codex", but that path does not exist
+exit=1
+RESULT: UNVERIFIED. Sandbox preflight failed before the role could safely run. This is not a role execution; no model invocation attempted.
+
+issue-start/neji-verifier
+installed=/tmp/issue-456-roles.3ZXkuunR/issue-start/home/.claude/skills/issue-start/agents/roles/neji-verifier.toml
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  /tmp/issue-456-roles.3ZXkuunR/issue-start/home/.claude/skills/issue-start/agents/roles/neji-verifier.toml
+planned appropriate task=Check Node availability in the temporary repository.
+command: HOME=<isolated-home> CODEX_HOME=<isolated-home>/.codex codex sandbox linux -- /bin/pwd (cwd=<temporary-repo>)
+WARNING: proceeding, even though we could not create PATH aliases: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-start/home/.codex", but that path does not exist
+Error: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-start/home/.codex", but that path does not exist
+exit=1
+RESULT: UNVERIFIED. Sandbox preflight failed before the role could safely run. This is not a role execution; no model invocation attempted.
+
+issue-end/neji-verifier
+installed=/tmp/issue-456-roles.3ZXkuunR/issue-end/home/.claude/skills/issue-end/agents/roles/neji-verifier.toml
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  /tmp/issue-456-roles.3ZXkuunR/issue-end/home/.claude/skills/issue-end/agents/roles/neji-verifier.toml
+planned appropriate task=Judge completeness of synthetic before and after evidence.
+command: HOME=<isolated-home> CODEX_HOME=<isolated-home>/.codex codex sandbox linux -- /bin/pwd (cwd=<temporary-repo>)
+WARNING: proceeding, even though we could not create PATH aliases: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-end/home/.codex", but that path does not exist
+Error: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-end/home/.codex", but that path does not exist
+exit=1
+RESULT: UNVERIFIED. Sandbox preflight failed before the role could safely run. This is not a role execution; no model invocation attempted.
+
+issue-merge/neji-verifier
+installed=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.claude/skills/issue-merge/agents/roles/neji-verifier.toml
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  /tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.claude/skills/issue-merge/agents/roles/neji-verifier.toml
+planned appropriate task=Judge a synthetic three-way test result for conflict evidence.
+command: HOME=<isolated-home> CODEX_HOME=<isolated-home>/.codex codex sandbox linux -- /bin/pwd (cwd=<temporary-repo>)
+WARNING: proceeding, even though we could not create PATH aliases: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex", but that path does not exist
+Error: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex", but that path does not exist
+exit=1
+RESULT: UNVERIFIED. Sandbox preflight failed before the role could safely run. This is not a role execution; no model invocation attempted.
+
+issue-merge/shikamaru-merge-analyst
+installed=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.claude/skills/issue-merge/agents/roles/shikamaru-merge-analyst.toml
+cfd899e8b410cf61eade92e052ad1439e5145b16942df66183ee9657567be444  /tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.claude/skills/issue-merge/agents/roles/shikamaru-merge-analyst.toml
+planned appropriate task=Analyze a synthetic worktree merge plan without network access.
+command: HOME=<isolated-home> CODEX_HOME=<isolated-home>/.codex codex sandbox linux -- /bin/pwd (cwd=<temporary-repo>)
+WARNING: proceeding, even though we could not create PATH aliases: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex", but that path does not exist
+Error: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex", but that path does not exist
+exit=1
+RESULT: UNVERIFIED. Sandbox preflight failed before the role could safely run. This is not a role execution; no model invocation attempted.
+
+issue-merge/itachi-merge-critic
+installed=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.claude/skills/issue-merge/agents/roles/itachi-merge-critic.toml
+50f33cd5b1d3c0900438cfd1c46b1974b0490aa503d797bf046879ad36420ff1  /tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.claude/skills/issue-merge/agents/roles/itachi-merge-critic.toml
+planned appropriate task=Critique a synthetic merge plan with a missing verification step.
+command: HOME=<isolated-home> CODEX_HOME=<isolated-home>/.codex codex sandbox linux -- /bin/pwd (cwd=<temporary-repo>)
+WARNING: proceeding, even though we could not create PATH aliases: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex", but that path does not exist
+Error: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex", but that path does not exist
+exit=1
+RESULT: UNVERIFIED. Sandbox preflight failed before the role could safely run. This is not a role execution; no model invocation attempted.
+
+issue-merge/yamato-merge-resolver
+installed=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.claude/skills/issue-merge/agents/roles/yamato-merge-resolver.toml
+e49e3893481882a13ff2f4c3bce07533f74ce23e9bae23aea425d14716019906  /tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.claude/skills/issue-merge/agents/roles/yamato-merge-resolver.toml
+planned appropriate task=Resolve a synthetic merge conflict only within a temporary repository, without committing.
+command: HOME=<isolated-home> CODEX_HOME=<isolated-home>/.codex codex sandbox linux -- /bin/pwd (cwd=<temporary-repo>)
+WARNING: proceeding, even though we could not create PATH aliases: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex", but that path does not exist
+Error: CODEX_HOME points to "/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex", but that path does not exist
+exit=1
+RESULT: UNVERIFIED. Sandbox preflight failed before the role could safely run. This is not a role execution; no model invocation attempted.
+
+Boundary: preflight does not prove role loading, model invocation, normal execution, or failure of the roles themselves. No sandbox bypass or external posting was used.
+
+RETRY: The first seven attempts failed because this test setup omitted the CODEX_HOME directories, before reaching the sandbox. Created only those empty directories and repeated the same probes.
+
+issue-create/neji-verifier
+command: HOME=/tmp/issue-456-roles.3ZXkuunR/issue-create/home CODEX_HOME=/tmp/issue-456-roles.3ZXkuunR/issue-create/home/.codex codex sandbox linux -- /bin/pwd (cwd=/tmp/issue-456-roles.3ZXkuunR/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-roles.3ZXkuunR/issue-create/home/.codex"))
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+RESULT: UNVERIFIED. The sandbox probe failed; no role or model execution was attempted.
+
+issue-start/neji-verifier
+command: HOME=/tmp/issue-456-roles.3ZXkuunR/issue-start/home CODEX_HOME=/tmp/issue-456-roles.3ZXkuunR/issue-start/home/.codex codex sandbox linux -- /bin/pwd (cwd=/tmp/issue-456-roles.3ZXkuunR/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-roles.3ZXkuunR/issue-start/home/.codex"))
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+RESULT: UNVERIFIED. The sandbox probe failed; no role or model execution was attempted.
+
+issue-end/neji-verifier
+command: HOME=/tmp/issue-456-roles.3ZXkuunR/issue-end/home CODEX_HOME=/tmp/issue-456-roles.3ZXkuunR/issue-end/home/.codex codex sandbox linux -- /bin/pwd (cwd=/tmp/issue-456-roles.3ZXkuunR/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-roles.3ZXkuunR/issue-end/home/.codex"))
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+RESULT: UNVERIFIED. The sandbox probe failed; no role or model execution was attempted.
+
+issue-merge/neji-verifier
+command: HOME=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home CODEX_HOME=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex codex sandbox linux -- /bin/pwd (cwd=/tmp/issue-456-roles.3ZXkuunR/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex"))
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+RESULT: UNVERIFIED. The sandbox probe failed; no role or model execution was attempted.
+
+issue-merge/shikamaru-merge-analyst
+command: HOME=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home CODEX_HOME=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex codex sandbox linux -- /bin/pwd (cwd=/tmp/issue-456-roles.3ZXkuunR/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex"))
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+RESULT: UNVERIFIED. The sandbox probe failed; no role or model execution was attempted.
+
+issue-merge/itachi-merge-critic
+command: HOME=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home CODEX_HOME=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex codex sandbox linux -- /bin/pwd (cwd=/tmp/issue-456-roles.3ZXkuunR/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex"))
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+RESULT: UNVERIFIED. The sandbox probe failed; no role or model execution was attempted.
+
+issue-merge/yamato-merge-resolver
+command: HOME=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home CODEX_HOME=/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex codex sandbox linux -- /bin/pwd (cwd=/tmp/issue-456-roles.3ZXkuunR/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-roles.3ZXkuunR/issue-merge/home/.codex"))
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+RESULT: UNVERIFIED. The sandbox probe failed; no role or model execution was attempted.
+
