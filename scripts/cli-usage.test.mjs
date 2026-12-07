@@ -267,8 +267,8 @@ test('번호·실행 계열·대기 시간 값이 틀리면 외부 호출 전에
     [['schedule', 'release', '--base', 'main', '--owned', '0'], '이슈 번호가 아니다: 0 (--live·--owned 는 1 이상의 숫자만 받는다)'],
     [['schedule', 'hold', '--base', 'main', '--pr', 'abc', '--reason', 'x'], 'PR 번호가 아니다: abc (--pr 는 1 이상의 숫자만 받는다)'],
     [['schedule', 'release', '--base', 'main', '--pr', '0'], 'PR 번호가 아니다: 0 (--pr 는 1 이상의 숫자만 받는다)'],
-    [['resolver', 'ladder', '--runner', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude)'],
-    [['resolver', 'runner', '--set', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude)'],
+    [['resolver', 'ladder', '--runner', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude, agy)'],
+    [['resolver', 'runner', '--set', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude, agy)'],
   ]) {
     const r = run('node', [merge, ...args]);
     assert.equal(r.status, 2, args.join(' '));
@@ -365,7 +365,7 @@ test('모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼�
     [version, ['notes', '--out'], '--out 에 값이 필요하다'],
     [version, ['notes', '--version', 'bogus'], '--version 은 X.Y.Z 또는 vX.Y.Z 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): bogus'],
     ['skills/issue-review/scripts/issue-review.mjs', ['skip', '--issue', '0', '--reason', 'x'], '--issue 는 1 이상의 이슈 번호여야 한다: 0'],
-    ['skills/issue-merge/scripts/issue-merge.mjs', ['resolver', 'run', '--runner', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude)'],
+    ['skills/issue-merge/scripts/issue-merge.mjs', ['resolver', 'run', '--runner', 'bogus'], '알 수 없는 실행 계열: bogus (가능: codex, claude, agy)'],
     [conv, ['scan', '--flavor', '--cwd', '.'], '--flavor 에 값이 필요하다'],
     [conv, ['scan', '--cwd', '--flavor', 'claude'], '--cwd 에 값이 필요하다'],
     [conv, ['scan', '--flavor', 'bogus'], '--flavor 는 claude|codex|both 중 하나다: bogus'],

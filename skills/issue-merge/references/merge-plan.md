@@ -247,7 +247,9 @@ node <skill>/scripts/issue-merge.mjs resolver run --worktree <경로> --step 1 \
   --prompt-file <plan-dir>/resolve-<번호>-step1.md --out <plan-dir>/resolve-<번호>-step1.json
 ```
 
-agy에서 검사가 필요하면 위 명령에 `--checks-file <plan-dir>/checks.json`을 추가한다. `--checks-file`은 agy에서만 쓴다. 호출자가 제공한 단일 검사 명령 문자열의 JSON 배열이며, 각 명령은 정확히 일치할 때만 허용된다. 셸 연산자와 복합 명령은 허용하지 않는다. 검사할 명령이 없으면 옵션을 생략한다.
+agy에서 검사가 필요하면 위 명령에 `--checks-file <plan-dir>/checks.json`을 추가한다. `--checks-file`은 agy에서만 쓴다. 호출자가 제공한 검사 객체의 JSON 배열이다. 각 객체는 `command`, `baseExit`, `branchExit`를 담는다. 예를 들어 `[{"command":"node --test test.mjs","baseExit":0,"branchExit":0}]`다. 기준선을 모르면 해당 값은 null이다. agy에는 검사 실행 권한을 주지 않으며 편집 이후 호출자가 셸 없이 직접 검사를 실행하고 기준선과 비교한다. 셸 연산자와 복합 명령은 허용하지 않는다. 검사할 명령이 없으면 옵션을 생략한다.
+
+agy에 넘기기 전에 호출자는 인덱스에서 공통 조상 내용을 읽어 프롬프트에 제공한다. 이미 편집한 충돌 파일은 덮어쓰지 않는다.
 
 `run`은 해당 모델로 `codex exec`, `claude -p` 또는 `agy -p`를 워크트리에서 부른다.
 resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 해소 실패로 센다.

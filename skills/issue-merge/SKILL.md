@@ -199,7 +199,7 @@ node <skill>/scripts/issue-merge.mjs resolver runner
 | agy 세션에서 codex와 claude가 없고 agy가 있음 | agy의 gemini-4-neon-high로 한 번 실행한다 |
 | 사용 가능한 실행 계열이 없음 | exit 2. 해소하지 않고 그 PR 을 보류한다 |
 
-agy 세션에서는 설정값보다 codex → claude → agy 순서를 우선한다. agy resolver는 기본 에이전트에 yamato 지침을 전달한다. 가져온 yamato 정의에 터미널·편집 도구가 없는 환경에서도 충돌을 해소하기 위해서다. 사용자가 실행 계열을 지정하면 `resolver runner --set codex|claude|agy` 로 저장한다. 이후로는 묻지 않는다.
+agy 세션에서는 설정값보다 codex → claude → agy 순서를 우선한다. agy resolver는 기본 에이전트에 yamato 지침과 충돌 파일의 공통 조상을 전달한다. 검사는 agy가 끝난 뒤 호출자가 실행한다. 가져온 yamato 정의에 터미널·편집 도구가 없는 환경에서도 충돌을 해소하기 위해서다. 사용자가 실행 계열을 지정하면 `resolver runner --set codex|claude|agy` 로 저장한다. 이후로는 묻지 않는다.
 설치 여부는 PATH 의 `codex`·`claude`·`agy` 명령으로 본다. 셸 별칭(`cx`·`cc`)은 보지 않는다.
 
 ### 사다리
