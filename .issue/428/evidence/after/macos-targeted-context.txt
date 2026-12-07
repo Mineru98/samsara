@@ -1,0 +1,17 @@
+Targeted macOS evidence context
+
+MacBook Pro: Darwin arm64, Node.js v24.15.0. The issue428-* logs in macos-book-targeted were collected during iterative development from a private temporary clone based on 1bd97e76 with uncommitted test-specific patches. They do not represent the final reviewed commit. The watchdog baseline and parallel-after2 logs contain observed failures; later watchdog, benchmark, recovery, merge and scheduler logs show the stated intermediate fixes.
+
+Mac mini: Darwin arm64. The logs in macos-mini-targeted were collected during iterative development from a private temporary clone based on 1bd97e76 with uncommitted test-specific patches. They do not represent the final reviewed commit. platform-tests.log has 161 pass, 0 fail, 6 skipped; worktree-after2.log has 59 pass, 0 fail. observe-after2.log and provider-after.log contain failures that led to subsequent fixes; pending-after.log shows the focused pending-lock test after correction.
+
+Only the separately collected full release log can establish the result for the commit named in its header.
+
+macos-mini-intermediate-release.log is the complete Mac mini release check at f25e634e, before the later worktree fixture and timeout fixes. It recorded 10 test failures in two files and failed platform-table and verify-distribution. It is retained as intermediate evidence, not as the final result.
+
+macos-book-intermediate-release.log records the 1ef74cea run. It had one timeout test failure and three failures in the distribution security tests; its worktree was modified after the timeout test ran, so it is not evidence for one unchanged tree. macos-book-security-retry.log is a separate nine-file retry with an isolated HOME; its 306 tests passed. The original distribution failure was not reproduced by this retry.
+
+macos-book-security-installed-retry.log is a second nine-file retry using a git-archive copy of commit 1ef74cea, a newly initialized temporary repository, an isolated HOME, and GIT_CEILING_DIRECTORIES above that repository. It passed 306 tests. The retry used env -i and therefore did not reproduce every inherited environment variable of verify-distribution; it does not establish the cause of the three earlier failures.
+
+macos-book-distribution-current.log is the direct verify-distribution run from a fresh MacBook Pro clone at commit 720d4b3854a4bebaa274a972cd30ac3c7aaa11f2. It reported 12 pass, 0 fail, and 2 not-run. Its separate nine-file security test result is recorded in the log.
+
+macos-mini-release-current.log is the complete, single-run release check on the independently reviewed commit 720d4b3854a4bebaa274a972cd30ac3c7aaa11f2. The 66 test files completed with 1,282 pass, 0 fail, and 8 skipped. Distribution verification passed. The command exited 1 only because the Linux platform table still names an older measured code tree. /usr/bin/time reported 1,490.54 seconds for this one run; this is not a before/after performance comparison.

@@ -1,0 +1,9 @@
+linux-release-current.txt is the complete release check for the reviewed commit 720d4b38. It ran 1,302 tests: 1,300 passed, 2 skipped, 0 failed. Distribution verification passed. The release command exited 1 because the platform table still refers to an older measured code tree.
+
+Linux evidence context
+
+linux-release-reviewed.txt was run after commit 1ef74cea and its independent review. Source files were not edited during that run. The test suite had no failures; platform-table remained stale and caused the release command to exit 1. The full output records the exact counts and distribution-check result.
+
+linux-release-final.txt was started at f25e634e but source changes were committed during the run. It is retained only as an intermediate diagnostic and is not evidence for a single commit.
+
+linux-tests.txt records targeted tests during implementation before the later changes. Its results do not establish the behavior of the final commit.

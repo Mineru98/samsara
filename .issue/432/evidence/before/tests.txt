@@ -1,0 +1,58 @@
+✔ mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 먼저 본다 (137.780599ms)
+✔ mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다 (70.301134ms)
+✔ parseSemver 는 v 접두와 세 자리 숫자만 받는다 (0.595877ms)
+✔ versionLabelFor 는 기본이 패치 올림이다 (0.132369ms)
+✔ natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다 (0.137217ms)
+✔ detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다 (60.512546ms)
+✔ 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다 (54.003389ms)
+✔ version-label 은 패치를 기본으로, 마이너를 후보로 출력한다 (160.475644ms)
+✔ create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다 (321.208057ms)
+✔ detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다 (66.94234ms)
+✔ ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다 (0.264738ms)
+✔ create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다 (220.084198ms)
+✔ dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다 (2.549364ms)
+✔ dependencyCheck 는 선행·후행에 적은 PR 번호를 없는 번호와 구분해 등록 전에 알린다(#281) (0.302946ms)
+✔ dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다 (0.310466ms)
+✔ create validates the draft before dry-run and respects templates and explicit reasons (464.725423ms)
+▶ create requires an explicit body validation reason for another --repo without remote lookups
+  ✔ different repository (61.708619ms)
+  ✔ same repository (90.441919ms)
+  ✔ same repository with different case (113.485158ms)
+  ✔ default repository (86.84229ms)
+  ✔ different repository with a reason (93.590168ms)
+  ✔ different repository --dry-run (59.408344ms)
+  ✔ same repository --dry-run (46.485522ms)
+  ✔ same repository with different case --dry-run (66.188462ms)
+  ✔ default repository --dry-run (44.257568ms)
+  ✔ different repository with a reason --dry-run (42.137823ms)
+✔ create requires an explicit body validation reason for another --repo without remote lookups (773.509669ms)
+✔ create normalizes comma-separated labels for both validation and registration (121.373413ms)
+✔ body validation rejects checkboxes in indented code blocks (16.834966ms)
+✔ body validation does not pair inline backticks across Markdown blocks (13.907678ms)
+✔ body validation only exempts complete HTML tag names from placeholders (12.024736ms)
+▶ create registers the validated body even when authentication changes the source file
+  ✔ successful registration (108.331021ms)
+  ✔ failed registration (101.805818ms)
+✔ create registers the validated body even when authentication changes the source file (229.164558ms)
+✔ inline registration instructions state hook restrictions and installed script alternatives (0.403651ms)
+✔ PreToolUse denies direct issue creation only in managed issue-first repositories (402.023132ms)
+▶ PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies
+  ✔ "# Publish issue\ngh issue create" (58.193487ms)
+  ✔ "gh issue create --title title --body-file - <<'BODY'\n본문 줄\nBODY" (41.831373ms)
+  ✔ "echo ok # ; gh issue create" (28.566083ms)
+  ✔ "cat <<'BODY'\ngh issue create\nBODY" (32.946934ms)
+  ✔ "cat <<'BODY'\ngh issue create\nBODY\ngh issue create" (41.824013ms)
+  ✔ "cat <<-BODY\n\tgh issue create\n\tBODY\ngh issue create" (58.39552ms)
+  ✔ "cat <<'ONE' <<\"TWO\"\ngh issue create\nONE\ngh issue create\nTWO" (29.535194ms)
+  ✔ "echo \"# ; gh issue create\"" (27.601804ms)
+  ✔ "echo ok#value; gh issue create" (37.976686ms)
+  ✔ "echo ok # comment\ngh issue create" (63.487049ms)
+✔ PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies (434.880914ms)
+ℹ tests 47
+ℹ suites 0
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3633.913417
