@@ -1,0 +1,7 @@
+comment bash: GH_CWD=<tmp>/managed hook: deny
+heredoc bash: text\
+GH_CWD=<tmp>/managed hook: deny
+failed cd bash: GH_CWD=<tmp>/managed hook: deny
+skipped cd managed bash: GH_CWD=<tmp>/managed hook: deny
+skipped cd direct bash: GH_CWD=<tmp>/direct hook: allow
+invalid JSON: exit 0 stdout '' stderr 'issue-create hook: inspection failed (invalid JSON)\n'

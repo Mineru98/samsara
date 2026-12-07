@@ -17,7 +17,7 @@ const PWSH = process.env.SAMSARA_TEST_PWSH
 const ROOT = process.getuid?.() === 0;
 
 function sandbox(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-env-'));
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'gh-env-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   fs.mkdirSync(path.join(home, '.issue'), { recursive: true });
@@ -151,12 +151,13 @@ test('gh_env.py 는 BOM 붙은 설정(ps1 폴백)을 읽고 심볼릭 링크 설
 test('R-07 gh-env.sh 폴백은 기존 설정을 덮지 않고, 없을 때만 만든다', { skip: process.platform === 'win32' && 'POSIX 전용' }, (t) => {
   const s = sandbox(t);
   const bin = fallbackPath(s.dir);
-  const env = { HOME: s.home, PATH: bin };
+  const env = { HOME: s.home, PATH: bin, SHELL: '/bin/zsh' };
   const original = JSON.stringify(ISSUE_KEYS);
   fs.writeFileSync(s.file, original);
   const kept = spawnSync(path.join(bin, 'sh'), [path.join(DIR, 'gh-env.sh'), 'detect'], { env, encoding: 'utf8' });
   assert.equal(kept.status, 0, kept.stderr);
   assert.match(kept.stdout, /^RUNTIME=sh$/m);
+  assert.match(kept.stdout, /^TERMINAL=zsh$/m);
   assert.equal(fs.readFileSync(s.file, 'utf8'), original);
 
   fs.rmSync(s.file);
@@ -748,9 +749,13 @@ for (const [runtime, cmd] of [['node', [process.execPath, path.join(DIR, 'gh-env
       assert.deepEqual(r.stderr.split('\n').slice(0, 3), [cause, '', '사용법:'], args.join(' '));
     }
     assert.equal(fs.existsSync(s.file), false);
+    fs.writeFileSync(s.file, JSON.stringify({ platform: { os: 'macos', family: 'macos' } }));
     const ok = gh('plan', '--distro', 'fedora', '--downloader', 'wget');
     assert.equal(ok.status, 0, ok.stderr);
     assert.match(ok.stdout, /대상: fedora \/ .* \/ 다운로더 wget/);
+    const explicitOs = gh('plan', '--os', 'macos', '--distro', 'fedora');
+    assert.equal(explicitOs.status, 0, explicitOs.stderr);
+    assert.match(explicitOs.stdout, /대상: macos \/ /);
   });
 
   test(`#356 ${runtime}: 받은 값을 되돌려 보여 줄 때 토큰 모양 값은 한글 바로 뒤에 있어도 가린다`, { skip: !cmd && 'python 없음' }, (t) => {

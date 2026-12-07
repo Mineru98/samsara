@@ -217,7 +217,7 @@ node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 mode
   카탈로그를 못 읽거나 계열이 없으면 추측 모델로 돌지 않고 exit 2 로 멈춘다. 그 PR 을 보류하고 사유를 보고한다.
 - claude 는 `opus`·`fable` 별칭을 그대로 넘긴다. CLI 가 별칭을 최신 버전으로 해석한다.
 
-단계를 올리는 조건과 넘길 맥락은 `references/merge-plan.md` 5절.
+Linux에서는 Codex 모델 호출 전 샌드박스를 점검한다. `SANDBOX_UNAVAILABLE`이면 모델 단계를 올리지 않고 환경 오류를 보고한다. 조치와 단계별 재시도 조건은 `references/merge-plan.md` 5절.
 
 Claude에서 analyst 또는 critic 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 해당 역할은 기본 서브에이전트로 진행하고 보고한다.
 

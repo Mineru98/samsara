@@ -270,14 +270,34 @@ function createWith(provider, add) {
   };
 }
 
-function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath: wt, creationMode }) {
+function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath: wt, creationMode, expectedBaseSha }) {
   const args = {
     'local-branch': ['worktree', 'add', wt, branch],
     'remote-branch': ['worktree', 'add', '--track', '-b', branch, wt, `${remote}/${branch}`],
-    'new-branch': ['worktree', 'add', '-b', branch, wt, `${remote}/${baseRef}`],
+    'new-branch': ['worktree', 'add', '-b', branch, wt, expectedBaseSha],
   }[creationMode];
   const r = git(args, { cwd: root });
-  return r.code === 0 ? null : { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
+  if (r.code !== 0) return { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
+  if (creationMode === 'new-branch') {
+    const config = git(['config', '--get', 'branch.autoSetupMerge'], { cwd: root });
+    if (config.code !== 0 && config.code !== 1) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 조회 실패: ${redact(config.err || config.out)}` };
+    const setting = config.code === 0 ? config.out.toLowerCase() : 'true';
+    let track;
+    if (setting === 'always') track = true;
+    else if (setting === 'inherit') track = false;
+    else if (setting === 'simple') track = branch === baseRef;
+    else if (config.code === 1) track = true;
+    else {
+      const parsed = git(['config', '--type=bool', '--get', 'branch.autoSetupMerge'], { cwd: root });
+      if (parsed.code !== 0) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 조회 실패: ${redact(parsed.err || parsed.out)}` };
+      track = parsed.out === 'true';
+    }
+    if (track) {
+      const upstream = git(['branch', '--set-upstream-to', `${remote}/${baseRef}`, branch], { cwd: root });
+      if (upstream.code !== 0) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 실패: ${redact(upstream.err || upstream.out)}` };
+    }
+  }
+  return null;
 }
 
 /** target 이 root 와 같거나 그 아래인지. 문자열 prefix 가 아니라 경로 구간으로 비교한다. */

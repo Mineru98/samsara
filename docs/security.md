@@ -35,6 +35,8 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 
 **SessionStart hook.** `hooks/check-cli.sh` 가 실행하는 외부 명령은 조회뿐입니다. 점검 대상 CLI 의 `--version`, 저장소 설정 위치를 찾는 `git rev-parse`·`git worktree list`, 설치 안내가 필요할 때 패키지 관리자를 찾는 `command -v` 입니다. 설치 명령은 출력만 하고 실행하지 않습니다. `~/.issue/settings.json` 에 `cli` 키를 쓰며, 쓸 때마다 `schemaVersion`·`updatedAt` 을 다시 적습니다.
 
+**이슈 생성 hook.** `hooks/issue-create.mjs`는 단순 명령과 리터럴 `cd` 경로를 검사해 실수를 줄입니다. 전체 셸 문법을 해석하거나 명령을 실행하지 않으므로 변수, 치환, 복잡한 제어 흐름과 실행 결과를 완전히 판정하지 못합니다. 보안 경계로 사용하지 마세요. 입력 검사에서 예외가 발생하면 명령을 허용하고 입력이나 설정 값을 제외한 진단을 표준 오류에 남깁니다.
+
 **환경 준비 hook.** 워크트리의 `.config/wt.toml` 은 저장소에 커밋된 코드라 누구나 바꿀 수 있습니다. 그래서 `pre-start` hook 은 사용자가 명령을 보고 승인한 것만, 승인한 명령 그대로일 때만 실행합니다. 승인은 `<git-common-dir>/samsara/environment-approvals.json` 에 명령 sha256 으로 남습니다. 승인한 명령은 사용자 권한으로 실행되므로, 무엇을 하는지 읽고 승인합니다.
 
 **저장소의 Git hook.** 워크트리 생성·커밋이 부르는 저장소 자체의 Git hook(`post-checkout` 등), filter, credential helper 는 사용자의 저장소 설정이라 끄지 않습니다. 커밋 전 검사(`commit-check`)는 저장소가 지정한 diff 프로그램을 실행하지 않습니다.

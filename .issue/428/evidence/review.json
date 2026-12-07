@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 428,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "fcee5d9248b32acdd9abd1341fb247ab62d18409",
+  "reviewedSha": "ad6a3bc2d9d77b1271b445d50836ad4e633f11c4",
+  "coverage": {
+    "total_files": 29,
+    "reviewed_files": 29,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 273,
+      "end_line": 281,
+      "category": "bug",
+      "severity": "medium",
+      "content": "신규 native 워크트리의 upstream이 post-checkout 훅 뒤에 설정됩니다. 격리 저장소에서 훅이 git rev-parse --abbrev-ref @{upstream}을 실행하면 기존 origin/main 기준 생성은 성공하고 변경된 provider는 ADD_FAILED와 recoveryRequired=true를 반환합니다. 훅이 실패하면 280행에서 즉시 반환하므로 이미 만들어진 브랜치에 upstream도 남지 않습니다. 고정 SHA에서 브랜치를 생성하고 필요한 추적 설정을 마친 뒤 워크트리를 체크아웃하면 훅이 기존과 같은 설정을 읽을 수 있습니다."
+    },
+    {
+      "path": "scripts/benchmark-worktree.mjs",
+      "start_line": 522,
+      "end_line": 523,
+      "category": "bug",
+      "severity": "low",
+      "content": "findmnt가 없는 macOS에서 BSD stat -f %T는 파일 종류 표시 문자를 반환합니다. 벤치마크 경로가 디렉터리이면 conditions.filesystem에 APFS 같은 파일시스템 종류 대신 /가 기록됩니다. 파일시스템 종류를 조회할 수 없으면 unknown을 유지해야 합니다."
+    }
+  ]
+}

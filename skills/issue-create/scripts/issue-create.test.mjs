@@ -468,6 +468,25 @@ test('body validation does not pair inline backticks across Markdown blocks', t 
   assert.deepEqual(bodyErrors(draft + '\n\n`wrapped\n<example>`', repo, ['bug']), []);
 });
 
+test('body validation follows Markdown containers and inline code boundaries', t => {
+  const repo = fixture(t);
+  const errors = body => bodyErrors(body, repo, ['bug']);
+  assert.deepEqual(errors(draft.replace('- [ ] 테스트 통과', '- 부모\n    - [ ] 테스트 통과')), []);
+  for (const item of ['- 부모\n    -\t[ ] 테스트 통과', '-\t부모\n    - [ ] 테스트 통과', '- 부모\n    1.\t[ ] 테스트 통과']) {
+    assert.deepEqual(errors(draft.replace('- [ ] 테스트 통과', item)), [], item);
+  }
+  assert.ok(errors(draft.replace('- [ ] 테스트 통과', '\t- [ ] 테스트 통과')).some(error => error.includes('체크박스')));
+  assert.deepEqual(errors(draft + '\n\n-\t부모\n    ~~~\n    <example>\n    ~~~'), []);
+  for (const suffix of [
+    '\n\nUnclosed `\n===\n<replace-this> `',
+    '\n\n\\`<replace-this>\\`',
+    '\n\n> ~~~\n> code\n> ~~~\n<replace-this>',
+  ]) assert.ok(errors(draft + suffix).some(error => error.includes('<replace-this>')), suffix);
+  for (const suffix of ['\n\n> ~~~\n> <example>\n> ~~~', '\n\n- item\n  ~~~\n  <example>\n  ~~~']) {
+    assert.deepEqual(errors(draft + suffix), [], suffix);
+  }
+});
+
 test('body validation only exempts complete HTML tag names from placeholders', t => {
   const repo = fixture(t);
   for (const token of ['<a-placeholder>', '<details-placeholder>']) {
@@ -569,6 +588,7 @@ test('PreToolUse handles shell comments and heredoc headers without inspecting h
     ['echo "# ; gh issue create"', false],
     ['echo ok#value; gh issue create', true],
     ['echo ok # comment\ngh issue create', true],
+    ['gh\\\n issue create', true],
   ]) {
     await t.test(JSON.stringify(command), () => {
       const r = spawnSync(process.execPath, [hook], {
@@ -579,4 +599,65 @@ test('PreToolUse handles shell comments and heredoc headers without inspecting h
       assert.equal(r.stdout.includes('"permissionDecision":"deny"'), deny, r.stdout);
     });
   }
+});
+
+test('PreToolUse follows comments, quoted heredocs and known cd outcomes', async t => {
+  const parent = fixture(t);
+  const managed = path.join(parent, 'managed');
+  const direct = path.join(parent, 'direct');
+  for (const dir of [managed, direct]) {
+    mkdirSync(dir);
+    spawnSync('git', ['init', '-q', dir]);
+  }
+  mkdirSync(path.join(managed, '.issue'));
+  const hook = fileURLToPath(new URL('../../../hooks/issue-create.mjs', import.meta.url));
+  const cases = [
+    [managed, "#don't\ngh issue create --title 'Title'", true],
+    [managed, "cat <<'END'\ntext\\\nEND\ngh issue create", true],
+    [managed, 'cd ./missing; gh issue create', true],
+    [managed, 'cd ./missing/../../direct; gh issue create', true],
+    [managed, 'true || cd ../direct; gh issue create', true],
+    [direct, 'true || cd ../managed; gh issue create', false],
+    [managed, 'false && cd ../direct; gh issue create', true],
+    [direct, 'true ||\n cd ../managed; gh issue create', false],
+    [direct, 'cd ../managed extra; gh issue create', false],
+    [direct, 'cd ../managed > ./redirect.txt; gh issue create', true],
+    [direct, 'cd ../managed 2>./redirect.txt; gh issue create', true],
+    [direct, 'cd ../managed 2>&1; gh issue create', true],
+    [direct, 'cd ../managed <<<text; gh issue create', true],
+    [managed, 'cd ../direct <<<text; gh issue create', false],
+    [direct, 'cd ../managed 2 > ./redirect.txt; gh issue create', false],
+    [managed, 'cd ../direct < ./missing/../../direct/.git/HEAD; gh issue create', true],
+    [managed, 'cd ../direct > ./redirect.txt; gh issue create', false],
+    [managed, 'cd ../direct > ./missing-review-430/file; gh issue create', true],
+    [managed, 'cat <<-END > ./redirect.txt\nE\\\n\tND\ngh issue create\nEND', false],
+    [direct, 'true > ./missing-review-430/file || cd ../managed; gh issue create', true],
+    [managed, 'cat <<END\ntext\\\nEND\ngh issue create\nEND', false],
+    [managed, 'cat <<END\n\\\nEND\ngh issue create', true],
+    [direct, 'false || cd ../managed; gh issue create', true],
+  ];
+  for (const [cwd, command, deny] of cases) {
+    await t.test(command + ' in ' + path.basename(cwd), () => {
+      const result = spawnSync(process.execPath, [hook], {
+        cwd, encoding: 'utf8', env: { ...process.env, HOME: parent },
+        input: JSON.stringify({ cwd, tool_name: 'Bash', tool_input: { command } }),
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.includes('"permissionDecision":"deny"'), deny);
+    });
+  }
+  const bad = spawnSync(process.execPath, [hook], { input: '{ secret value', encoding: 'utf8' });
+  assert.equal(bad.status, 0);
+  assert.equal(bad.stdout, '');
+  assert.match(bad.stderr, /invalid JSON/);
+  assert.doesNotMatch(bad.stderr, /secret value/);
+  writeFileSync(path.join(managed, '.issue', 'settings.json'), '{ secret value');
+  const badSettings = spawnSync(process.execPath, [hook], {
+    input: JSON.stringify({ cwd: managed, tool_name: 'Bash', tool_input: { command: 'gh issue create' } }),
+    encoding: 'utf8', env: { ...process.env, HOME: parent },
+  });
+  assert.equal(badSettings.status, 0);
+  assert.equal(badSettings.stdout, '');
+  assert.match(badSettings.stderr, /invalid settings/);
+  assert.doesNotMatch(badSettings.stderr, /secret value/);
 });

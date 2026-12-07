@@ -968,7 +968,7 @@ def setting_of(settings, key, kind):
 
 def plan_context(settings, opts):
     platform_settings = setting_of(settings, "platform", dict)
-    os_name = opts.get("os") or platform_settings.get("os") or detect_os()
+    os_name = opts.get("os") or ("linux" if opts.get("distro") else platform_settings.get("os") or detect_os())
     if os_name in ("macos", "windows"):
         family = os_name
     elif opts.get("distro"):

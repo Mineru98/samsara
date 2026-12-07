@@ -24,7 +24,7 @@ function sh(cwd, cmd, args, env) {
 
 /** 원격에 main(skills/herdr-orch 있음)·dev/0.4.0-alpha(없음)가 있는 저장소. */
 function fixture(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-base-'));
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'issue-start-base-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   mkdirSync(path.join(home, '.issue'), { recursive: true });

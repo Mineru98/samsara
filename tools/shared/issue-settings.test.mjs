@@ -13,7 +13,7 @@ const SETTINGS_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-setting
 const COMMON_URL = pathToFileURL(path.join(import.meta.dirname, 'issue-common.mjs')).href;
 
 function sandbox(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'issue-settings-'));
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'issue-settings-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   const repo = path.join(dir, 'repo');
@@ -862,7 +862,7 @@ test('#355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나�
   const { LockError } = await import('./issue-lock.mjs');
   const { resolveSettingValue } = await import('./issue-settings.mjs');
   const { resolveSettingOrInvalid } = await import(COMMON_URL);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'm05-'));
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'm05-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'settings.json');
   const thrown = (fn) => {

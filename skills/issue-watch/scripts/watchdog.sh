@@ -97,6 +97,10 @@ trap 'rm -f "$FACTS.tsv" "$FACTS.json" "$FACTS.gherr"' EXIT
 STATE=$D/status.txt
 TRACK=$D/issues.txt
 
+if ! command -v timeout >/dev/null 2>&1; then
+  timeout() { python3 "$(dirname "$SELF")/watchdog-timeout.py" "$@"; }
+fi
+
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
 q() { timeout "$T" "$@" 2>/dev/null; }
 
@@ -183,7 +187,7 @@ check_issues() {
   lab=$(q gh issue list --label "$LABEL" --state all --limit 200 --json number,state,labels \
     --jq '.[]|"\(.number):\(.state)", (select(any(.labels[]; .name == "status:close"))|"\(.number):closing")') \
     || err+=("$LABEL 이슈 목록")
-  tracked=$( { printf '%s\n' "${INITIAL[@]}"; [ -f "$TRACK" ] && tr -s ', #\t' '\n' <"$TRACK"; } | grep -E '^[0-9]+$' | sort -un)
+  tracked=$( { printf '%s\n' ${INITIAL[@]+"${INITIAL[@]}"}; [ -f "$TRACK" ] && tr -s ', #\t' '\n' <"$TRACK"; } | grep -E '^[0-9]+$' | sort -un)
   init_states=()
   for n in $tracked; do
     s=$(timeout "$T" gh issue view "$n" --json state,labels --jq '.state + (if any(.labels[]; .name == "status:close") then ":closing" else "" end)' 2>"$FACTS.gherr") \
@@ -192,7 +196,7 @@ check_issues() {
     init_states+=("$n:$s")
   done
   closing=$(grep -E '^[0-9]+:closing$' <<<"$lab" | cut -d: -f1 | sort -un | tr '\n' ' ')
-  open_issues=$( { printf '%s\n' "${init_states[@]}"; echo "$lab"; } | grep -E ':(OPEN|ERR)$' | cut -d: -f1 | sort -un | tr '\n' ' ')
+  open_issues=$( { printf '%s\n' ${init_states[@]+"${init_states[@]}"}; echo "$lab"; } | grep -E ':(OPEN|ERR)$' | cut -d: -f1 | sort -un | tr '\n' ' ')
   open_issues=${open_issues% }
 }
 
@@ -306,7 +310,7 @@ indent() { local l; while IFS= read -r l; do printf '%s%s\n' "$1" "$l"; done <<<
 
 write_status() {
   local line name st num head oid draft mg ms checks init_line="" item sha s c ci_line=""
-  for item in "${init_states[@]}"; do init_line+="${init_line:+ · }#${item%%:*} $(issue_state_ko "${item##*:}")"; done
+  for item in ${init_states[@]+"${init_states[@]}"}; do init_line+="${init_line:+ · }#${item%%:*} $(issue_state_ko "${item##*:}")"; done
   while read -r sha s c; do [ -n "$sha" ] && ci_line+="${ci_line:+ · }$sha $(ci_ko "$s" "$c")"; done <<<"$ci"
   {
     echo "=== $(date '+%F %T') · $LABEL 배치 감시"

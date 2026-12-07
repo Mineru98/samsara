@@ -1,25 +1,27 @@
-import { readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { findRepoRoot } from '../skills/issue-create/scripts/issue-common.mjs';
 import { resolveCreateMode } from '../skills/issue-create/scripts/issue-create.mjs';
 
 // Recognize simple commands and literal cd paths without executing shell input.
 function* creationDirectories(command, cwd) {
-  command = command.replace(/\\\n/g, '');
   const words = [];
   const heredocs = [];
   let heredoc;
-  const tokens = /<<<|<<-?|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
+  let operator;
+  let status;
+  const tokens = /#[^\n]*|\\\n|<<<|<<-?|(?:\d*)>&(?:\d+|-)|\d+(?:>>|[<>])|>>|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
   let match;
   while ((match = tokens.exec(command))) {
-    const token = match[0];
+    const token = match[0].replace(/'[^']*'|\\\n/gs, part => part === "\\\n" ? '' : part);
+    if (!token) continue;
     if (token.startsWith('#')) {
       const newline = command.indexOf('\n', tokens.lastIndex);
       tokens.lastIndex = newline < 0 ? command.length : newline;
       continue;
     }
     if (heredoc) {
-      heredocs.push({ delimiter: token.replace(/(['"])(.*?)\1|\\(.)/gs, (_, quote, text, escaped) => text ?? escaped), stripTabs: heredoc === '<<-' });
+      heredocs.push({ delimiter: token.replace(/(['"])(.*?)\1|\\(.)/gs, (_, quote, text, escaped) => text ?? escaped), stripTabs: heredoc === '<<-', quoted: /['"\\]/.test(token) });
       heredoc = undefined;
       continue;
     }
@@ -31,27 +33,91 @@ function* creationDirectories(command, cwd) {
       words.push(token);
       continue;
     }
-    if (isCreate(words)) yield cwd;
-    if (words[0] === 'cd') {
-      const target = words[1] === '--' ? words[2] : words[1];
-      if (!target || /[$`~\\]/.test(target)) return;
-      cwd = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
+    const execute = operator === '&&' ? status !== false : operator === '||' ? status !== true : true;
+    if (execute && isCreate(words)) yield cwd;
+    if (execute && words.length) {
+      const { args, redirectOk } = commandArguments(words, cwd);
+      if (redirectOk === false) {
+        status = false;
+      } else if (args[0] === 'cd') {
+        const target = args[1] === '--' ? args[2] : args[1];
+        if (!target || /[$`~\\]/.test(target)) return;
+        const literal = target.replace(/^(['"])(.*)\1$/, '$2');
+        const actual = path.isAbsolute(literal) ? literal : `${cwd}/${literal}`;
+        const next = path.resolve(cwd, literal);
+        try {
+          if (args.length > (args[1] === '--' ? 3 : 2)) throw new Error('too many arguments');
+          if (!statSync(actual).isDirectory()) throw new Error('not a directory');
+          accessSync(actual, constants.X_OK);
+          cwd = next;
+          status = true;
+        } catch {
+          status = false;
+        }
+      } else {
+        status = redirectOk === true && args.length === 1 && args[0] === 'true' ? true : args.length === 1 && args[0] === 'false' ? false : undefined;
+      }
     }
+    if (words.length || token !== '\n' || !['&&', '||'].includes(operator)) operator = token;
     words.length = 0;
     if (token === '\n') {
-      for (const { delimiter, stripTabs } of heredocs) {
+      for (const { delimiter, stripTabs, quoted } of heredocs) {
+        let logicalLine = '';
         while (tokens.lastIndex < command.length) {
           const start = tokens.lastIndex;
           const end = command.indexOf('\n', start);
           const line = command.slice(start, end < 0 ? command.length : end);
           tokens.lastIndex = end < 0 ? command.length : end + 1;
-          if ((stripTabs ? line.replace(/^\t+/, '') : line) === delimiter) break;
+          const part = line;
+          const trailing = part.match(/\\+$/)?.[0].length ?? 0;
+          if (!quoted && trailing % 2 === 1 && end >= 0) {
+            logicalLine += part.slice(0, -1);
+            continue;
+          }
+          logicalLine += part;
+          if ((stripTabs ? logicalLine.replace(/^\t+/, '') : logicalLine) === delimiter) break;
+          logicalLine = '';
         }
       }
       heredocs.length = 0;
     }
   }
-  if (isCreate(words)) yield cwd;
+  if ((operator !== '&&' || status !== false) && (operator !== '||' || status !== true) && isCreate(words)) yield cwd;
+}
+
+function commandArguments(words, cwd) {
+  const args = [];
+  let redirectOk = true;
+  for (let i = 0; i < words.length; i++) {
+    if (words[i] === '<<<') {
+      i++;
+      continue;
+    }
+    if (/^\d*>&(?:\d+|-)$/.test(words[i])) continue;
+    const op = words[i].replace(/^\d+(?=[<>])/, '');
+    if (!['>', '>>', '<'].includes(op)) {
+      args.push(words[i]);
+      continue;
+    }
+    const target = words[++i];
+    if (!target || /[$`~\\]/.test(target)) {
+      redirectOk = undefined;
+      continue;
+    }
+    const literal = target.replace(/^(['"])(.*)\1$/, '$2');
+    const file = path.isAbsolute(literal) ? literal : `${cwd}/${literal}`;
+    try {
+      const info = statSync(file, { throwIfNoEntry: false });
+      if (op === '<') accessSync(file, constants.R_OK);
+      else if (info) {
+        if (info.isDirectory()) throw new Error('directory');
+        accessSync(file, constants.W_OK);
+      } else accessSync(path.dirname(file), constants.W_OK | constants.X_OK);
+    } catch {
+      return { args, redirectOk: false };
+    }
+  }
+  return { args, redirectOk };
 }
 
 function isCreate(words) {
@@ -68,8 +134,19 @@ function check(input) {
   for (const cwd of creationDirectories(command, input.cwd)) {
     const root = findRepoRoot(cwd);
     if (!root || !statSync(path.join(root, '.issue'), { throwIfNoEntry: false })?.isDirectory()) continue;
-    const { mode, valid } = resolveCreateMode({ root });
-    if (valid && mode !== 'direct') {
+    let settings;
+    try {
+      settings = resolveCreateMode({ root });
+    } catch {
+      console.error('issue-create hook: inspection failed (invalid settings)');
+      return;
+    }
+    const { mode, valid } = settings;
+    if (!valid) {
+      console.error('issue-create hook: inspection failed (invalid settings)');
+      return;
+    }
+    if (mode !== 'direct') {
       deny = true;
       break;
     }
@@ -84,6 +161,6 @@ function check(input) {
 
 try {
   check(JSON.parse(readFileSync(0, 'utf8')));
-} catch {
-  // A missing workspace or unreadable input/settings should allow the tool call.
+} catch (error) {
+  console.error(`issue-create hook: inspection failed (${error instanceof SyntaxError ? 'invalid JSON' : 'inspection error'})`);
 }

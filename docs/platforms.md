@@ -4,11 +4,13 @@
 
 ## 저장소 검사
 
-저장소 검사 행은 `node scripts/platform-table.mjs` 가 행에 적힌 기준 커밋에서 잰 값으로 다시 씁니다. `--check` 는 README.md·docs/platforms.md·`.issue/` 를 뺀 코드 트리와 테스트 파일 수가 그 측정과 같은지 확인합니다.
+Windows 네이티브 환경의 저장소 검사는 지원하지 않습니다. POSIX 셸과 프로세스 동작에 의존하는 테스트를 Linux 또는 macOS에서 실행해야 합니다. Windows에서의 제품 설치와 실행 지원 여부는 이 검사 방침과 별도로 판단합니다.
+
+저장소 검사 행은 `node scripts/platform-table.mjs` 가 행에 적힌 기준 커밋에서 잰 값으로 다시 씁니다. `--check` 는 README.md·docs/platforms.md·`.issue/` 를 뺀 코드 트리와 테스트 파일 수가 그 측정과 같은지 확인합니다. 릴리즈 검사 전에 코드 트리가 바뀌었다면 변경을 커밋한 뒤 이 명령으로 다시 측정합니다.
 
 | 플랫폼 | 결과 | 확인한 내용 |
 | --- | --- | --- |
-| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `18f0703`, 코드 트리 `2ad7ecd89b80`. 전체 `*.test.mjs` 66개 파일 1247건 중 1235 통과, 실패 0, skip 12. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 Worktrunk(wt) 없음 10건, pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `9916b46`(main `0417144` 에 이 브랜치를 얹은 커밋), 코드 트리 `5a7058177d70`. 전체 `*.test.mjs` 66개 파일 1293건 중 1291 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
 
 ### macOS·Windows 실행 결과 (2026-12-05)
 

@@ -62,7 +62,7 @@ detect_family() {
 
 detect_terminal() {
   if [ -n "${SHELL:-}" ]; then
-    basename "$SHELL"
+    printf '%s\n' "${SHELL##*/}"
   elif [ -n "${BASH_VERSION:-}" ]; then
     echo bash
   elif [ -n "${ZSH_VERSION:-}" ]; then

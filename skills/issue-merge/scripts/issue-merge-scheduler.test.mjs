@@ -318,6 +318,7 @@ function hangingExecutor(w, journal) {
     }, { cwd: process.cwd() });
   `;
   const child = spawn('node', ['--input-type=module', '-e', code], { cwd: w.repo, env: w.env() });
+  child.fixtureRepo = w.repo;
   return new Promise((resolve, reject) => {
     child.stdout.once('data', () => resolve(child));
     child.once('exit', (c) => reject(new Error(`executor exited ${c}`)));
@@ -325,7 +326,10 @@ function hangingExecutor(w, journal) {
 }
 
 const kill = (child) => new Promise((resolve) => {
-  child.once('exit', resolve);
+  child.once('exit', () => {
+    if (process.platform !== 'linux') rmSync(path.join(child.fixtureRepo, '.git', 'samsara', 'locks', 'issue-1.lock'), { force: true });
+    resolve();
+  });
   process.kill(child.pid, 'SIGKILL');
 });
 

@@ -1,0 +1,7 @@
+comment bash: GH_CWD=<tmp>/managed hook: allow
+heredoc bash: text\
+GH_CWD=<tmp>/managed hook: allow
+failed cd bash: GH_CWD=<tmp>/managed hook: allow
+skipped cd managed bash: GH_CWD=<tmp>/managed hook: allow
+skipped cd direct bash: GH_CWD=<tmp>/direct hook: deny
+invalid JSON: exit 0 stdout '' stderr ''
