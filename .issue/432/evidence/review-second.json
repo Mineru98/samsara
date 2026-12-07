@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 432,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "359c5e2dafd2cea0f4cc842a26e47dd4ce2ba7da",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 512,
+      "end_line": 523,
+      "category": "bug",
+      "severity": "high",
+      "content": "호스트를 찾으려고 `gh browse`를 실행하면 본문을 로컬에서 검사하는 dry-run도 gh 인증에 의존한다. 독립적인 HOME과 GH_CONFIG_DIR에서 토큰을 모두 비운 뒤 gh 2.102.0의 browse는 로그인 안내와 exit 4를 냈고, origin이 https://github.com/local/proj.git인 체크아웃의 create --dry-run은 이 진단을 버리고 저장소 불일치로 exit 2가 됐다. 이 환경에서 기존 버전 라벨·본문 검사·쉼표 라벨 dry-run 테스트 3개가 모두 실패했다. 인증과 독립적인 로컬 대상 해석으로 고치고, 인증 정보가 없는 환경에서 정상 본문과 잘못된 본문을 각각 검증한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 792,
+      "end_line": 808,
+      "category": "bug",
+      "severity": "medium",
+      "content": "로컬 GitHub CLI 기본 저장소가 origin과 동일하게 설정된 경우에도 검사를 막는다. origin만 있는 임시 저장소에 remote.origin.gh-resolved=base를 설정하고 네트워크를 차단한 뒤, 실제 gh repo set-default --view가 local/proj를 반환하는데 create --dry-run은 저장소를 확인할 수 없다며 exit 2를 냈다. 기본 저장소 값의 존재만으로 판정을 포기하지 말고 그 값을 해석해 origin과 비교한 뒤, 같은 식별자를 트래커에 전달한다. 기본값이 origin일 때와 다른 저장소일 때를 함께 테스트한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 506,
+      "end_line": 509,
+      "category": "bug",
+      "severity": "medium",
+      "content": "origin의 URL을 정규식으로 읽으면서 GitHub CLI가 해석하는 SSH 전송 호스트와 포트를 놓친다. origin이 ssh://git@ssh.github.com:443/local/proj.git일 때 네트워크를 차단한 실제 gh browse --settings는 https://github.com/local/proj/settings를 출력했지만, create --dry-run --repo github.com/local/proj는 같은 저장소를 확인할 수 없다며 exit 2를 냈다. SSH URL의 포트를 경로에서 분리하고 GitHub의 SSH 전송 호스트를 리포지터리 호스트로 정규화한 뒤 비교한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 591,
+      "end_line": 605,
+      "category": "bug",
+      "severity": "low",
+      "content": "Jira 인증에 실패한 호출도 사용자의 초안 파일을 바꾼다. 임시 저장소에서 토큰을 비우고 유효한 본문에 attribution 푸터를 넣어 실제 create를 실행하니 exit 4 전에 푸터가 디스크에서 삭제됐다. 인증 순서를 옮기기 전에는 인증 실패에서 초안이 보존됐다. 메모리에서 정리한 본문을 검증하고 인증한 다음 파일을 갱신한다."
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 432,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "aa1be688bbe80c8160447dc37a925c54acc46f69",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 798,
+      "end_line": 804,
+      "category": "bug",
+      "severity": "medium",
+      "content": "원격이 여러 개면 명시적으로 지정된 GitHub CLI 기본 저장소도 확인하지 않는다. origin=github.com/local/proj, backup=github.com/local/backup, remote.origin.gh-resolved=base로 구성한 독립 저장소에서 실제 gh 2.102.0의 repo set-default --view와 browse --settings는 네트워크 없이 origin을 반환했다. 기준 커밋의 dry-run은 exit 0이었으나 aa1be688의 CLI는 미확인 저장소라며 exit 2였다. 다중 원격에서도 명시된 기본 저장소를 로컬로 해석한 뒤 origin과 비교하고 같은 대상을 트래커에 고정한다. origin 및 다른 원격이 각각 기본값인 동작을 검증한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 506,
+      "end_line": 510,
+      "category": "bug",
+      "severity": "medium",
+      "content": "origin URL 정규식이 명시된 전송 포트, 끝 슬래시와 www.github.com 호스트 별칭을 gh와 다르게 다룬다. 실제 gh 2.102.0에서 ssh://git@github.com:22/local/proj.git, https://github.com:443/local/proj.git, https://www.github.com/local/proj.git, https://github.com/local/proj/ 모두 github.com/local/proj로 해석됐지만 aa1be688의 dry-run --repo github.com/local/proj는 각 경우 exit 2였다. SCP 구문과 URL 구문을 각각 파싱하고 GitHub CLI와 동일한 호스트 및 경로 정규화를 적용한다. 포트·호스트 별칭·끝 슬래시를 포함한 같은 저장소 표기를 검증한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 518,
+      "end_line": 528,
+      "category": "bug",
+      "severity": "medium",
+      "content": "대상 조회의 프로세스 시작 실패, 시간 초과, gh 오류, 예상하지 않은 stdout을 모두 null로 바꿔 실제 원인이 사라진다. 임시 저장소와 git만 있는 PATH에서 aa1be688의 정상 origin dry-run이 템플릿을 확인할 수 없다며 exit 2였다. --repo local/proj를 넘기면 호스트를 명시하라는 진단으로 바뀌지만 원인은 gh 미설치였다. 프로세스 실패와 대상 미지정을 구분해 시작 오류 및 gh stderr를 가려서 전달하고, 정상적으로 조회했지만 origin이 다른 경우에만 본문 검사 생략 진단을 낸다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.test.mjs",
+      "start_line": 16,
+      "end_line": 19,
+      "category": "test",
+      "severity": "medium",
+      "content": "기존 CLI 테스트의 sh 헬퍼가 실제 사용자 환경을 상속해 픽스처의 대상 저장소를 고정하지 못한다. aa1be688의 테스트에서 GH_REPO=other/proj를 지정하자 버전 라벨 dry-run과 초안 검사 두 테스트가 모두 실패했고 원인은 유효한 환경 변수에서 외부 저장소를 선택한 것이었다. 사용자 설정 경로, gh 설정 경로와 대상 관련 GH 환경 변수를 테스트에서 격리하고 해당 변수를 검증하는 케이스에서만 값을 전달한다."
+    }
+  ]
+}
