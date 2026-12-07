@@ -280,8 +280,18 @@ function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath
   if (r.code !== 0) return { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
   if (creationMode === 'new-branch') {
     const config = git(['config', '--get', 'branch.autoSetupMerge'], { cwd: root });
+    if (config.code !== 0 && config.code !== 1) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 조회 실패: ${redact(config.err || config.out)}` };
     const setting = config.code === 0 ? config.out.toLowerCase() : 'true';
-    const track = !['false', 'no', 'off', '0', 'inherit'].includes(setting) && (setting !== 'simple' || branch === baseRef);
+    let track;
+    if (setting === 'always') track = true;
+    else if (setting === 'inherit') track = false;
+    else if (setting === 'simple') track = branch === baseRef;
+    else if (config.code === 1) track = true;
+    else {
+      const parsed = git(['config', '--type=bool', '--get', 'branch.autoSetupMerge'], { cwd: root });
+      if (parsed.code !== 0) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 조회 실패: ${redact(parsed.err || parsed.out)}` };
+      track = parsed.out === 'true';
+    }
     if (track) {
       const upstream = git(['branch', '--set-upstream-to', `${remote}/${baseRef}`, branch], { cwd: root });
       if (upstream.code !== 0) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 실패: ${redact(upstream.err || upstream.out)}` };

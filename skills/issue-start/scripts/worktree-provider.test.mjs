@@ -92,7 +92,7 @@ test('planWorktree 와 dry-run 계획의 경로·브랜치·생성 모드가 실
   assert.equal(result.requestedBaseRef, 'origin/main');
 });
 
-for (const setting of ['true', 'false', 'always', 'simple', 'inherit']) {
+for (const setting of ['true', 'false', 'yes', '', '00', 'always', 'simple', 'inherit']) {
   test(`native 는 branch.autoSetupMerge=${setting} 일 때 Git 기본 upstream 동작을 따른다`, (t) => {
     const f = fixture(t);
     f.g('config', 'branch.autoSetupMerge', setting);
