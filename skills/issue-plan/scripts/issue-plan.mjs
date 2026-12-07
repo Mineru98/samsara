@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { analyzeDependencies, readIssueSettings, typeLabels } from './issue-common.mjs';
+import { analyzeDependencies, predecessorNumbers, readIssueSettings, typeLabels } from './issue-common.mjs';
+import { markdownLines } from './issue-media.mjs';
 
 const USAGE = `사용법: node issue-plan.mjs lint <plan.json>
 
@@ -100,17 +101,28 @@ try {
         }
         const bodyPredecessors = new Set();
         let inSection = false;
-        let fence = null;
-        for (const line of body.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, '')).split(/\r?\n/)) {
-          const marker = line.match(/^ {0,3}(`{3,}|~{3,})/);
-          if (marker) {
-            if (!fence) fence = marker[1];
-            else if (marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null;
+        const lines = [...markdownLines(body.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, '')))];
+        for (let i = 0; i < lines.length; i++) {
+          const { line, text, containerText, list, indented, code } = lines[i];
+          if (code || indented || line.replace(/\r$/, '') !== containerText || /^ {0,3}>/.test(line)) continue;
+          const atx = !list && /^ {0,3}(#{1,6})(?:[ \t]+|$)(.*)$/.exec(text);
+          const next = lines[i + 1];
+          const setext = !atx && !list && text.trim() && next && !next.code && !next.indented
+            && next.line.replace(/\r$/, '') === next.containerText
+            && /^ {0,3}(?:=+|-+)[ \t]*$/.test(next.text);
+          if (atx || setext) {
+            const level = atx ? atx[1].length : (next.text.trim()[0] === '=' ? 1 : 2);
+            const title = atx ? atx[2].replace(/[ \t]+#+[ \t]*$/, '').trim() : text.trim();
+            if (level <= 2) {
+              inSection = level === 2 && title === '선행 이슈';
+              if (title === '선행 이슈' && !/^##\s+선행 이슈\s*$/.test(line)) {
+                error(`${label}: 선행 이슈 제목은 ## 선행 이슈 형식이어야 한다`);
+                badBodyGraph = true;
+              }
+            }
+            if (setext) i++;
             continue;
           }
-          if (fence) continue;
-          if (/^##\s+선행 이슈\s*$/.test(line)) { inSection = true; continue; }
-          if (/^#{1,2}\s/.test(line)) { inSection = false; continue; }
           if (inSection) {
             const content = line.trim().replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, '');
             if (content && content !== '없음' && !tokenPattern.test(content)) {
@@ -119,6 +131,16 @@ try {
             }
             for (const token of line.match(/\{\{[A-Z][A-Z0-9_-]*\}\}/g) ?? []) bodyPredecessors.add(token);
           }
+        }
+        const numberedBody = body.replace(/\{\{([A-Z][A-Z0-9_-]*)\}\}/g, (token, key) => {
+          const index = issues.findIndex((item) => item?.key === key);
+          return index < 0 ? token : `#${index + 1}`;
+        });
+        const downstream = new Set(predecessorNumbers(numberedBody));
+        const expected = new Set([...bodyPredecessors].map((token) => issues.findIndex((item) => `{{${item?.key}}}` === token) + 1));
+        if ([...downstream].some((n) => !expected.has(n)) || [...expected].some((n) => !downstream.has(n))) {
+          error(`${label}: 하위 단계가 본문 선행 이슈를 다르게 읽는다`);
+          badBodyGraph = true;
         }
         if (Array.isArray(issue.predecessors)) {
           const declared = new Set(issue.predecessors);

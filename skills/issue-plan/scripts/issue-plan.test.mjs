@@ -63,6 +63,57 @@ test('본문 선행과 predecessors의 양방향 불일치를 거부하고 잘�
   assert.deepEqual(values(r.stdout, 'WAVE'), []);
 });
 
+test('Markdown 선행 제목 변형은 하위 파서가 읽지 못하므로 안전하게 거부한다', async (t) => {
+  const headings = [
+    ['닫는 #', '## 선행 이슈 ##'],
+    ['앞 공백 1', ' ## 선행 이슈'],
+    ['앞 공백 2', '  ## 선행 이슈'],
+    ['앞 공백 3', '   ## 선행 이슈'],
+    ['앞뒤 공백과 닫는 #', '  ##  선행 이슈  ##  '],
+    ['setext 2단계', '선행 이슈\n---'],
+    ['setext 1단계', '선행 이슈\n==='],
+  ];
+  for (const [name, heading] of headings) await t.test(name, (t) => {
+    const f = fixture(t);
+    writeFileSync(path.join(f.dir, 'P02.md'), `${heading}\n- {{P01}}\n`);
+    const r = f.lint();
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(values(r.stdout, 'RESULT')[0], 'invalid');
+    assert.deepEqual(values(r.stdout, 'WAVE'), []);
+    f.plan.issues[1].predecessors = [];
+    f.save();
+    const missing = f.lint();
+    assert.equal(missing.status, 2, missing.stdout + missing.stderr);
+    assert.equal(values(missing.stdout, 'RESULT')[0], 'invalid');
+    assert.deepEqual(values(missing.stdout, 'WAVE'), []);
+  });
+});
+
+test('목록 표기와 가짜 제목 경계에서 하위 단계 선행을 보존한다', async (t) => {
+  const cases = [
+    ['정규 목록', '## 선행 이슈\n- {{P01}}\n', true],
+    ['제목 뒤 공백', '## 선행 이슈  \n- {{P01}}\n', true],
+    ['별표 목록', '## 선행 이슈\n* {{P01}}\n', true],
+    ['더하기 목록', '## 선행 이슈\n+ {{P01}}\n', false],
+    ['번호 목록', '## 선행 이슈\n1. {{P01}}\n', false],
+    ['기호 없는 토큰', '## 선행 이슈\n{{P01}}\n', false],
+    ['펜스 안 가짜 제목', '```md\n## 선행 이슈\n```\n## 선행 이슈\n- {{P01}}\n', false],
+    ['인용 안 가짜 제목', '> ## 선행 이슈\n> - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', true],
+    ['목록 안 가짜 제목', '- ## 선행 이슈\n  - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', true],
+    ['4칸 들여쓴 가짜 제목', '    ## 선행 이슈\n    - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', true],
+    ['다음 setext 섹션', '## 선행 이슈\n- {{P01}}\n\n설명\n---\n다른 내용\n', true],
+    ['다음 setext 섹션의 목록 참조', '## 선행 이슈\n- {{P01}}\n\n설명\n---\n- {{P02}}\n', false],
+  ];
+  for (const [name, body, valid] of cases) await t.test(name, (t) => {
+    const f = fixture(t);
+    writeFileSync(path.join(f.dir, 'P02.md'), body);
+    const r = f.lint();
+    assert.equal(r.status, valid ? 0 : 2, r.stdout + r.stderr);
+    assert.equal(values(r.stdout, 'RESULT')[0], valid ? 'valid' : 'invalid');
+    assert.deepEqual(values(r.stdout, 'WAVE'), valid ? [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }] : []);
+  });
+});
+
 test('선행 섹션의 토큰 없는 참조를 거부한다', (t) => {
   const plan = base();
   plan.issues = [issue('P01', 'two'), issue('P02', 'one')];
@@ -125,7 +176,7 @@ test('문자열이 아닌 key는 거부하고 wave를 출력하지 않는다', (
 
 test('정상 Markdown과 HTML은 자리표시자가 아니며 선행 섹션 밖의 토큰은 선행이 아니다', (t) => {
   const f = fixture(t);
-  writeFileSync(path.join(f.dir, 'P02.md'), '```md\n## 선행 이슈\n- {{P02}}\n```\n## 선행 이슈\n- {{P01}}\n<!-- {{P02}} <작성> -->\n~~~\n{{P02}}\n~~~\n## 후행 이슈\n- {{P02}}\n<table><tr><td>내용</td></tr></table>\n<p><code>예시</code></p>\n<custom-element title="a > b">내용</custom-element>\n<https://example.com>\n<user@example.com>\n');
+  writeFileSync(path.join(f.dir, 'P02.md'), '```md\n### 선행 이슈\n- {{P02}}\n```\n## 선행 이슈\n- {{P01}}\n<!-- {{P02}} <작성> -->\n~~~\n{{P02}}\n~~~\n## 후행 이슈\n- {{P02}}\n<table><tr><td>내용</td></tr></table>\n<p><code>예시</code></p>\n<custom-element title="a > b">내용</custom-element>\n<https://example.com>\n<user@example.com>\n');
   const r = f.lint();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.deepEqual(values(r.stdout, 'WAVE'), [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }]);
