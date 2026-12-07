@@ -36,6 +36,7 @@ function fakeCli(bin, name, catalog) {
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args[0] === 'debug' && args[1] === 'models') { console.log(${JSON.stringify(JSON.stringify(catalog ?? CATALOG))}); process.exit(0); }
+if (args[0] === 'sandbox') process.exit(0);
 let input = ''; try { input = fs.readFileSync(0, 'utf8'); } catch {}
 fs.appendFileSync(${JSON.stringify(path.join(bin, 'calls.jsonl'))}, JSON.stringify({ name: ${JSON.stringify(name)}, args, input }) + '\\n');
 const o = args.indexOf('-o'); if (o >= 0) fs.writeFileSync(args[o + 1], '{"verdict":"resolved"}');
@@ -302,6 +303,18 @@ test('워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다'
   assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
 });
 
+test('Codex 격리 실행이 불가능하면 모델을 실행하지 않고 원인을 보고한다', () => {
+  const e = env();
+  const wt = gitRepo(e);
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }\nif (args[0] === 'sandbox') { console.error('bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted'); process.exit(1); }\nfs.writeFileSync(${JSON.stringify(path.join(e.tmp, 'model-called'))}, 'yes');\n`);
+  const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 2);
+  assert.equal(r.json.errorCode, 'SANDBOX_UNAVAILABLE');
+  assert.match(r.json.error, /bwrap.*Operation not permitted/);
+  assert.equal(existsSync(path.join(e.tmp, 'model-called')), false);
+});
+
 test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
   const e = env();
   writeFileSync(path.join(e.bin, 'claude'), `#!${process.execPath}\nconsole.error('boom'); process.exit(7);\n`);
@@ -336,6 +349,7 @@ function codexDoing(e, script) {
 const { execSync } = require('node:child_process');
 const args = process.argv.slice(2);
 if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
+if (args[0] === 'sandbox') process.exit(0);
 execSync(${JSON.stringify(script)}, { cwd: args[args.indexOf('-C') + 1], stdio: 'ignore' });
 `);
 }

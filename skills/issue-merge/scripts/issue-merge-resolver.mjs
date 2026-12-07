@@ -280,6 +280,13 @@ export function cmdResolver(args) {
       });
       const before = state();
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
+      if (runner === 'codex' && process.platform === 'linux') {
+        const check = run('codex', ['sandbox', '-c', 'sandbox_mode="workspace-write"', '--', 'true'], { cwd: worktree, timeout: 30_000 });
+        if (check.code !== 0) print({
+          errorCode: 'SANDBOX_UNAVAILABLE',
+          error: `Codex 샌드박스 사전 점검 실패: ${redact((check.err || check.out || '원인을 확인할 수 없다').slice(-2000))}`,
+        }, 2);
+      }
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
       const after = state();
