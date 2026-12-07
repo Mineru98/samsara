@@ -303,11 +303,11 @@ test('워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다'
   assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
 });
 
-test('Codex 격리 실행이 불가능하면 모델을 실행하지 않고 원인을 보고한다', () => {
+test('Codex 격리 실행이 불가능하면 모델을 실행하지 않고 원인을 보고한다', { skip: process.platform !== 'linux' }, () => {
   const e = env();
   const wt = gitRepo(e);
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
-  writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }\nif (args[0] === 'sandbox') { console.error('bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted'); process.exit(1); }\nfs.writeFileSync(${JSON.stringify(path.join(e.tmp, 'model-called'))}, 'yes');\n`);
+  writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }\nif (args[0] === 'sandbox' && args[1] === 'linux') { console.error('bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted'); process.exit(1); }\nfs.writeFileSync(${JSON.stringify(path.join(e.tmp, 'model-called'))}, 'yes');\n`);
   const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
   assert.equal(r.code, 2);
   assert.equal(r.json.errorCode, 'SANDBOX_UNAVAILABLE');
