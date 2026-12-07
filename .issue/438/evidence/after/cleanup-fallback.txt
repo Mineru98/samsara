@@ -1,0 +1,5 @@
+$ node --test --test-name-pattern "#438" skills/issue-merge/scripts/issue-merge-cleanup.test.mjs
+✔ #438 git.provider 미설정에서 --version 이 실패하는 wt 면 native 로 지우고 대체 사유를 dry-run 과 결과에 남긴다 (448.753183ms)
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0

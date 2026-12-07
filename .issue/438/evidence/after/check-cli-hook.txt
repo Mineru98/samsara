@@ -1,0 +1,5 @@
+| 조건 | wt 안내 | 기록된 cli.wt.status |
+| --- | --- | --- |
+| 미설정 + wt 없음 | (없음) | missing |
+| 미설정 + 깨진 wt | (없음) | unknown |
+| auto 명시 + 깨진 wt | (없음) | unknown |
