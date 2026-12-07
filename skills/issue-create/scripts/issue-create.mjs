@@ -504,10 +504,24 @@ export function dependencyCheck(tracker, body) {
 }
 
 function githubRemote(root, name) {
-  const remote = git(['remote', 'get-url', name], { cwd: root }).out.trim()
-    .replace(/^ssh:\/\/git@ssh\.github\.com:443\//i, 'ssh://git@github.com/');
-  const match = remote.match(/^(?:[a-z][a-z0-9+.-]*:\/\/(?:[^@/]+@)?|[^@/]+@)([^/:]+)[:/]([^/]+)\/([^/]+?)(?:\.git)?$/i);
-  return match ? { host: match[1], slug: `${match[2]}/${match[3]}` } : null;
+  const remote = git(['remote', 'get-url', name], { cwd: root }).out.trim();
+  let host;
+  let pathname;
+  try {
+    const url = new URL(remote);
+    if (!['https:', 'http:', 'ssh:', 'git:'].includes(url.protocol)) return null;
+    host = url.hostname;
+    pathname = url.pathname;
+    if (url.protocol === 'ssh:' && host.toLowerCase() === 'ssh.github.com') host = 'github.com';
+  } catch {
+    const scp = remote.match(/^(?:[^@/]+@)?([^/:]+):(.+)$/);
+    if (!scp) return null;
+    [, host, pathname] = scp;
+    if (host.toLowerCase() === 'ssh.github.com') host = 'github.com';
+  }
+  if (host.toLowerCase() === 'www.github.com') host = 'github.com';
+  const match = pathname.replace(/\/+$/, '').match(/^\/?([^/]+)\/([^/]+?)(?:\.git)?$/);
+  return match ? { host, slug: `${match[1]}/${match[2]}` } : null;
 }
 
 function qualifyGithubTarget(root, target) {
@@ -795,13 +809,7 @@ function main() {
     const origin = githubRemote(root, 'origin');
     const explicit = opts.repo || configuredRepo || process.env.GH_REPO;
     let target = explicit;
-    if (!target && origin) {
-      const remoteList = git(['remote'], { cwd: root });
-      const remotes = remoteList.out.trim().split('\n').filter(Boolean);
-      if (remoteList.code === 0 && remotes.length === 1 && remotes[0] === 'origin') {
-        target = qualifyGithubTarget(root);
-      }
-    }
+    if (!target && origin) target = qualifyGithubTarget(root);
     opts.targetRepo = target && qualifyGithubTarget(root, target);
     if (target && !opts.targetRepo) {
       console.error('✗ 대상 저장소의 호스트를 확인할 수 없다. --repo HOST/OWNER/REPO 형식으로 지정하라.');
