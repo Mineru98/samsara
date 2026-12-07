@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { analyzeDependencies, predecessorNumbers, readIssueSettings, typeLabels } from './issue-common.mjs';
+import { analyzeDependencies, predecessorNumbers, successorNumbers, readIssueSettings, typeLabels } from './issue-common.mjs';
 import { markdownLines } from './issue-media.mjs';
 
 const USAGE = `사용법: node issue-plan.mjs lint <plan.json>
@@ -136,6 +136,68 @@ try {
           const index = issues.findIndex((item) => item?.key === key);
           return index < 0 ? token : `#${index + 1}`;
         });
+        const actual = { 선행: new Set(), 후행: new Set() };
+        const rawLines = body.split(/\r?\n/);
+        let direction = null;
+        let tokenIndex = 0;
+        for (let i = 0; i < lines.length; i++) {
+          const entry = lines[i];
+          const raw = rawLines[i] ?? '';
+          const topLevel = !entry.code && !entry.indented && entry.line.replace(/\r$/, '') === entry.containerText;
+          const heading = topLevel && !entry.list && /^ {0,3}(#{1,2})(?:[ \t]+|$)/.test(entry.text);
+          const next = lines[i + 1];
+          const setext = topLevel && !entry.list && entry.text.trim() && next && !next.code && !next.indented
+            && /^ {0,3}(?:=+|-+)[ \t]*$/.test(next.text);
+          if (heading || setext) {
+            const match = !setext && /^##\s+(선행|후행) 이슈\s*$/.exec(entry.line);
+            direction = match ? match[1] : null;
+          }
+          const tokens = raw.match(/\{\{[A-Z][A-Z0-9_-]*\}\}/g) ?? [];
+          const item = topLevel && direction && /^\s*[-*]\s+(\{\{[A-Z][A-Z0-9_-]*\}\})\s*$/.exec(entry.line);
+          if (tokens.length) {
+            if (!item || tokens.length !== 1 || raw.trim() !== entry.line.trim()) {
+              error(`${label}: 파싱할 수 없는 선후 관계 참조 ${tokens.join(', ')}`);
+              badBodyGraph = true;
+            } else {
+              const index = issues.findIndex((issue) => `{{${issue?.key}}}` === item[1]);
+              if (index >= 0) {
+                actual[direction].add(index + 1);
+                let position = 0;
+                const marker = issues.length + 1;
+                const probe = body.replace(/\{\{([A-Z][A-Z0-9_-]*)\}\}/g, (token, key) => {
+                  if (position++ === tokenIndex) return `#${marker}`;
+                  const n = issues.findIndex((issue) => issue?.key === key);
+                  return n < 0 ? token : `#${n + 1}`;
+                });
+                const parsed = direction === '선행' ? predecessorNumbers(probe) : successorNumbers(probe);
+                const opposite = direction === '선행' ? successorNumbers(probe) : predecessorNumbers(probe);
+                if (!parsed.includes(marker) || opposite.includes(marker)) {
+                  error(`${label}: 하위 단계가 관계 참조 ${item[1]}의 방향 또는 위치를 다르게 읽는다`);
+                  badBodyGraph = true;
+                }
+              }
+            }
+          }
+          tokenIndex += tokens.length;
+          const relationText = /선행|후행|의존|완료\s*후|다음에|이전에|predecessor|successor|depends?\s+on/i.test(raw);
+          const withoutTokens = raw.replace(/\{\{[^{}]*\}\}/g, '');
+          const keyText = withoutTokens.replace(/https?:\/\/[^\s<>()]+/gi, (url) => relationText || /\/issues\//i.test(url) ? url : '');
+          const knownKey = issues.some((issue) => typeof issue?.key === 'string'
+            && keyPattern.test(issue.key) && new RegExp(`(^|[^A-Z0-9_-])${issue.key}($|[^A-Z0-9_-])`).test(keyText));
+          const bareKey = /\b(?:P\d+|[A-Z][A-Z0-9_]*-\d+)\b/.test(keyText);
+          const invalidSuccessorItem = direction === '후행' && topLevel && /^\s*(?:[-*+]|\d+[.)])\s+/.test(raw) && !item;
+          if (knownKey || ((direction || relationText) && (bareKey || invalidSuccessorItem || /https?:\/\/[^\s]+\/issues\/\d+\b/i.test(raw)))) {
+            error(`${label}: 선후 관계는 {{KEY}} 토큰으로 써야 한다`);
+            badBodyGraph = true;
+          }
+        }
+        for (const [direction, parsed] of [['선행', predecessorNumbers(numberedBody)], ['후행', successorNumbers(numberedBody)]]) {
+          const expected = actual[direction];
+          if (parsed.some((n) => !expected.has(n)) || [...expected].some((n) => !parsed.includes(n))) {
+            error(`${label}: 하위 단계가 본문 ${direction} 이슈를 다르게 읽는다`);
+            badBodyGraph = true;
+          }
+        }
         const downstream = new Set(predecessorNumbers(numberedBody));
         const expected = new Set([...bodyPredecessors].map((token) => issues.findIndex((item) => `{{${item?.key}}}` === token) + 1));
         if ([...downstream].some((n) => !expected.has(n)) || [...expected].some((n) => !downstream.has(n))) {

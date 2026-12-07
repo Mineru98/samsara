@@ -98,9 +98,9 @@ test('목록 표기와 가짜 제목 경계에서 하위 단계 선행을 보존
     ['번호 목록', '## 선행 이슈\n1. {{P01}}\n', false],
     ['기호 없는 토큰', '## 선행 이슈\n{{P01}}\n', false],
     ['펜스 안 가짜 제목', '```md\n## 선행 이슈\n```\n## 선행 이슈\n- {{P01}}\n', false],
-    ['인용 안 가짜 제목', '> ## 선행 이슈\n> - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', true],
-    ['목록 안 가짜 제목', '- ## 선행 이슈\n  - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', true],
-    ['4칸 들여쓴 가짜 제목', '    ## 선행 이슈\n    - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', true],
+    ['인용 안 가짜 제목', '> ## 선행 이슈\n> - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', false],
+    ['목록 안 가짜 제목', '- ## 선행 이슈\n  - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', false],
+    ['4칸 들여쓴 가짜 제목', '    ## 선행 이슈\n    - {{P02}}\n\n## 선행 이슈\n- {{P01}}\n', false],
     ['다음 setext 섹션', '## 선행 이슈\n- {{P01}}\n\n설명\n---\n다른 내용\n', true],
     ['다음 setext 섹션의 목록 참조', '## 선행 이슈\n- {{P01}}\n\n설명\n---\n- {{P02}}\n', false],
   ];
@@ -112,6 +112,99 @@ test('목록 표기와 가짜 제목 경계에서 하위 단계 선행을 보존
     assert.equal(values(r.stdout, 'RESULT')[0], valid ? 'valid' : 'invalid');
     assert.deepEqual(values(r.stdout, 'WAVE'), valid ? [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }] : []);
   });
+});
+
+test('본문의 모든 관계 참조는 실제 파싱된 방향으로 빠짐없이 해석된다', async (t) => {
+  const cases = [
+    ['닫는 제목과 탭', '## 선행 이슈 ##\t\n- {{P01}}\n'],
+    ['setext와 탭', '선행 이슈\n---\t\n- {{P01}}\n'],
+    ['인용', '> ## 선행 이슈\n> - {{P01}}\n'],
+    ['목록 제목', '- ## 선행 이슈\n  - {{P01}}\n'],
+    ['코드 펜스', '```md\n## 선행 이슈\n- {{P01}}\n```\n'],
+    ['주석', '<!-- ## 선행 이슈\n- {{P01}} -->\n'],
+    ['일반 본문', '관련 작업 {{P01}}\n'],
+    ['잘못된 목록', '## 선행 이슈\n+ {{P01}}\n'],
+    ['후행 잘못된 목록', '## 후행 이슈\n1. {{P01}}\n'],
+    ['후행 제목 변형', '## 후행 이슈 ##\n- {{P01}}\n'],
+    ['본문에서 선행 키', '선행 이슈: P01\n'],
+    ['존재하지 않는 선행 키', '선행 이슈: P99\n'],
+    ['본문에서 순서 표현', 'P01 완료 후 진행한다.\n'],
+    ['후행 섹션의 알 수 없는 키', '## 후행 이슈\n- P99\n'],
+    ['다른 형식의 이슈 키', '후행 이슈: TEAM-12\n'],
+    ['후행 섹션의 숫자 참조', '## 후행 이슈\n- 123\n'],
+    ['후행 섹션의 임의 참조', '## 후행 이슈\n- UNKNOWN\n'],
+    ['일반 문장의 순서 참조', 'P01 다음에 진행한다.\n'],
+    ['본문에서 후행 URL', '후행 이슈: https://github.com/example/repo/issues/123\n'],
+    ['파싱되지 않은 중복 참조', '## 후행 이슈\n- {{P01}}\n## 설명\n{{P01}}\n'],
+    ['두 번째 선행 섹션의 동일 참조', '## 선행 이슈\n- {{P01}}\n## 설명\n본문\n## 선행 이슈\n- {{P01}}\n'],
+    ['두 번째 후행 섹션의 동일 참조', '## 후행 이슈\n- {{P01}}\n## 설명\n본문\n## 후행 이슈\n- {{P01}}\n'],
+    ['다른 방향으로 읽히는 참조', '## 선행 이슈\n없음\n## 후행 이슈 ##\n- {{P01}}\n'],
+  ];
+  for (const [name, body] of cases) await t.test(name, (t) => {
+    const plan = base();
+    plan.issues[1].predecessors = name === '두 번째 선행 섹션의 동일 참조' ? ['{{P01}}'] : [];
+    const f = fixture(t, plan);
+    writeFileSync(path.join(f.dir, 'P02.md'), body);
+    const r = f.lint();
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(values(r.stdout, 'RESULT')[0], 'invalid');
+    assert.deepEqual(values(r.stdout, 'WAVE'), []);
+  });
+});
+
+test('비토큰 계획 key는 자연어 표현과 위치에 관계없이 안전하게 거부한다', async (t) => {
+  const cases = [
+    ['이후 시작', 'P01 작업 이후 시작한다.'],
+    ['완료 전 차단', 'P01이 끝나기 전에는 착수하지 않는다.'],
+    ['후속 작업', 'P01의 후속 작업이다.'],
+    ['영어 순서', 'Start after P01 is complete.'],
+    ['관계가 모호한 key', 'P01 모델을 설명한다.'],
+    ['주석 안 key', '<!-- P01 작업 이후 시작 -->'],
+    ['펜스 안 key', '```\nP01 작업 이후 시작\n```'],
+    ['URL 밖 key', 'https://example.com/docs P01부터 진행'],
+    ['관계 문구가 붙은 URL의 key', '선행 이슈: https://example.com/P01'],
+    ['이슈 URL의 key', 'https://example.com/issues/P01'],
+  ];
+  for (const [name, body] of cases) await t.test(name, (t) => {
+    const plan = base();
+    plan.issues[1].predecessors = [];
+    const f = fixture(t, plan);
+    writeFileSync(path.join(f.dir, 'P02.md'), `${body}\n`);
+    const r = f.lint();
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(values(r.stdout, 'RESULT')[0], 'invalid');
+    assert.deepEqual(values(r.stdout, 'WAVE'), []);
+  });
+});
+
+test('비토큰 검사는 P번호가 아닌 계획 key에도 적용된다', (t) => {
+  const plan = base();
+  plan.issues[0] = issue('CORE', 'one');
+  plan.issues[1].predecessors = [];
+  const f = fixture(t, plan);
+  writeFileSync(path.join(f.dir, 'P02.md'), 'CORE 작업을 마치면 시작한다.\n');
+  const r = f.lint();
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(values(r.stdout, 'RESULT')[0], 'invalid');
+  assert.deepEqual(values(r.stdout, 'WAVE'), []);
+});
+
+test('비토큰 예외인 일반 문구와 URL은 정상 계획을 유지한다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n## 설명\n작업 이후 시작한다. 이 모델은 첫 번째 버전이다.\nhttps://example.com/P01\n');
+  const r = f.lint();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(values(r.stdout, 'WAVE'), [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }]);
+});
+
+test('정확한 선행과 후행 및 참조가 아닌 일반 문구는 허용한다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.dir, 'P01.md'), '## 후행 이슈\n- {{P02}}\n## 설명\n선행 작업을 먼저 완료한다. 후행 처리는 별도로 진행한다.\n');
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n## 설명\n후행 작업이 필요하다. https://example.com/123\n');
+  const r = f.lint();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(values(r.stdout, 'RESULT')[0], 'valid');
+  assert.deepEqual(values(r.stdout, 'WAVE'), [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }]);
 });
 
 test('선행 섹션의 토큰 없는 참조를 거부한다', (t) => {
@@ -174,9 +267,9 @@ test('문자열이 아닌 key는 거부하고 wave를 출력하지 않는다', (
   assert.deepEqual(values(r.stdout, 'WAVE'), []);
 });
 
-test('정상 Markdown과 HTML은 자리표시자가 아니며 선행 섹션 밖의 토큰은 선행이 아니다', (t) => {
+test('정상 Markdown과 HTML은 자리표시자가 아니다', (t) => {
   const f = fixture(t);
-  writeFileSync(path.join(f.dir, 'P02.md'), '```md\n### 선행 이슈\n- {{P02}}\n```\n## 선행 이슈\n- {{P01}}\n<!-- {{P02}} <작성> -->\n~~~\n{{P02}}\n~~~\n## 후행 이슈\n- {{P02}}\n<table><tr><td>내용</td></tr></table>\n<p><code>예시</code></p>\n<custom-element title="a > b">내용</custom-element>\n<https://example.com>\n<user@example.com>\n');
+  writeFileSync(path.join(f.dir, 'P02.md'), '```md\n일반 코드\n```\n## 선행 이슈\n- {{P01}}\n<!-- 일반 주석 -->\n## 후행 이슈\n- {{P02}}\n<table><tr><td>내용</td></tr></table>\n<p><code>예시</code></p>\n<custom-element title="a > b">내용</custom-element>\n<https://example.com>\n<user@example.com>\n');
   const r = f.lint();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.deepEqual(values(r.stdout, 'WAVE'), [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }]);
