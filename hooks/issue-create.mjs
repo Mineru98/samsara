@@ -1,18 +1,20 @@
-import { readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { findRepoRoot } from '../skills/issue-create/scripts/issue-common.mjs';
 import { resolveCreateMode } from '../skills/issue-create/scripts/issue-create.mjs';
 
 // Recognize simple commands and literal cd paths without executing shell input.
 function* creationDirectories(command, cwd) {
-  command = command.replace(/\\\n/g, '');
   const words = [];
   const heredocs = [];
   let heredoc;
-  const tokens = /<<<|<<-?|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
+  let operator;
+  let status;
+  const tokens = /#[^\n]*|\\\n|<<<|<<-?|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
   let match;
   while ((match = tokens.exec(command))) {
-    const token = match[0];
+    const token = match[0].replace(/'[^']*'|\\\n/gs, part => part === "\\\n" ? '' : part);
+    if (!token) continue;
     if (token.startsWith('#')) {
       const newline = command.indexOf('\n', tokens.lastIndex);
       tokens.lastIndex = newline < 0 ? command.length : newline;
@@ -31,12 +33,26 @@ function* creationDirectories(command, cwd) {
       words.push(token);
       continue;
     }
-    if (isCreate(words)) yield cwd;
-    if (words[0] === 'cd') {
-      const target = words[1] === '--' ? words[2] : words[1];
-      if (!target || /[$`~\\]/.test(target)) return;
-      cwd = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
+    const execute = operator === '&&' ? status !== false : operator === '||' ? status !== true : true;
+    if (execute && isCreate(words)) yield cwd;
+    if (execute && words.length) {
+      if (words[0] === 'cd') {
+        const target = words[1] === '--' ? words[2] : words[1];
+        if (!target || /[$`~\\]/.test(target)) return;
+        const next = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
+        try {
+          if (!statSync(next).isDirectory()) throw new Error('not a directory');
+          accessSync(next, constants.X_OK);
+          cwd = next;
+          status = true;
+        } catch {
+          status = false;
+        }
+      } else {
+        status = words[0] === 'true' ? true : words[0] === 'false' ? false : undefined;
+      }
     }
+    operator = token;
     words.length = 0;
     if (token === '\n') {
       for (const { delimiter, stripTabs } of heredocs) {
@@ -51,7 +67,7 @@ function* creationDirectories(command, cwd) {
       heredocs.length = 0;
     }
   }
-  if (isCreate(words)) yield cwd;
+  if ((operator !== '&&' || status !== false) && (operator !== '||' || status !== true) && isCreate(words)) yield cwd;
 }
 
 function isCreate(words) {
@@ -84,6 +100,6 @@ function check(input) {
 
 try {
   check(JSON.parse(readFileSync(0, 'utf8')));
-} catch {
-  // A missing workspace or unreadable input/settings should allow the tool call.
+} catch (error) {
+  console.error(`issue-create hook: inspection failed (${error instanceof SyntaxError ? 'invalid JSON' : 'inspection error'})`);
 }

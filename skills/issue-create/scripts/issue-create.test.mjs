@@ -418,6 +418,7 @@ test('PreToolUse handles shell comments and heredoc headers without inspecting h
     ['echo "# ; gh issue create"', false],
     ['echo ok#value; gh issue create', true],
     ['echo ok # comment\ngh issue create', true],
+    ['gh\\\n issue create', true],
   ]) {
     await t.test(JSON.stringify(command), () => {
       const r = spawnSync(process.execPath, [hook], {
@@ -428,4 +429,40 @@ test('PreToolUse handles shell comments and heredoc headers without inspecting h
       assert.equal(r.stdout.includes('"permissionDecision":"deny"'), deny, r.stdout);
     });
   }
+});
+
+test('PreToolUse follows comments, quoted heredocs and known cd outcomes', async t => {
+  const parent = fixture(t);
+  const managed = path.join(parent, 'managed');
+  const direct = path.join(parent, 'direct');
+  for (const dir of [managed, direct]) {
+    mkdirSync(dir);
+    spawnSync('git', ['init', '-q', dir]);
+  }
+  mkdirSync(path.join(managed, '.issue'));
+  const hook = fileURLToPath(new URL('../../../hooks/issue-create.mjs', import.meta.url));
+  const cases = [
+    [managed, "#don't\ngh issue create --title 'Title'", true],
+    [managed, "cat <<'END'\ntext\\\nEND\ngh issue create", true],
+    [managed, 'cd ./missing; gh issue create', true],
+    [managed, 'true || cd ../direct; gh issue create', true],
+    [direct, 'true || cd ../managed; gh issue create', false],
+    [managed, 'false && cd ../direct; gh issue create', true],
+    [direct, 'false || cd ../managed; gh issue create', true],
+  ];
+  for (const [cwd, command, deny] of cases) {
+    await t.test(command + ' in ' + path.basename(cwd), () => {
+      const result = spawnSync(process.execPath, [hook], {
+        cwd, encoding: 'utf8', env: { ...process.env, HOME: parent },
+        input: JSON.stringify({ cwd, tool_name: 'Bash', tool_input: { command } }),
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.includes('"permissionDecision":"deny"'), deny);
+    });
+  }
+  const bad = spawnSync(process.execPath, [hook], { input: '{ secret value', encoding: 'utf8' });
+  assert.equal(bad.status, 0);
+  assert.equal(bad.stdout, '');
+  assert.match(bad.stderr, /invalid JSON/);
+  assert.doesNotMatch(bad.stderr, /secret value/);
 });
