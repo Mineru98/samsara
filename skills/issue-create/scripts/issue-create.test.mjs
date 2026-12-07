@@ -319,6 +319,25 @@ test('body validation does not pair inline backticks across Markdown blocks', t 
   assert.deepEqual(bodyErrors(draft + '\n\n`wrapped\n<example>`', repo, ['bug']), []);
 });
 
+test('body validation follows Markdown containers and inline code boundaries', t => {
+  const repo = fixture(t);
+  const errors = body => bodyErrors(body, repo, ['bug']);
+  assert.deepEqual(errors(draft.replace('- [ ] 테스트 통과', '- 부모\n    - [ ] 테스트 통과')), []);
+  for (const item of ['- 부모\n    -\t[ ] 테스트 통과', '-\t부모\n    - [ ] 테스트 통과', '- 부모\n    1.\t[ ] 테스트 통과']) {
+    assert.deepEqual(errors(draft.replace('- [ ] 테스트 통과', item)), [], item);
+  }
+  assert.ok(errors(draft.replace('- [ ] 테스트 통과', '\t- [ ] 테스트 통과')).some(error => error.includes('체크박스')));
+  assert.deepEqual(errors(draft + '\n\n-\t부모\n    ~~~\n    <example>\n    ~~~'), []);
+  for (const suffix of [
+    '\n\nUnclosed `\n===\n<replace-this> `',
+    '\n\n\\`<replace-this>\\`',
+    '\n\n> ~~~\n> code\n> ~~~\n<replace-this>',
+  ]) assert.ok(errors(draft + suffix).some(error => error.includes('<replace-this>')), suffix);
+  for (const suffix of ['\n\n> ~~~\n> <example>\n> ~~~', '\n\n- item\n  ~~~\n  <example>\n  ~~~']) {
+    assert.deepEqual(errors(draft + suffix), [], suffix);
+  }
+});
+
 test('body validation only exempts complete HTML tag names from placeholders', t => {
   const repo = fixture(t);
   for (const token of ['<a-placeholder>', '<details-placeholder>']) {
