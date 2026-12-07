@@ -1,0 +1,67 @@
+✔ -- 뒤의 --help 는 자식 명령에 전달한다 (185.073666ms)
+✔ 감싼 명령은 그 이름의 agent lock 을 쥔 채 돌고, 그동안 작업은 진행 중으로 보인다. exit 는 그대로 돌려준다 (420.237834ms)
+✔ 같은 이름을 다른 실행이 띄우는 중이면 명령을 실행하지 않고 exit 75 (1788.049125ms)
+✔ --observed-at 뒤에 같은 이름으로 띄운 기록이 있으면 실행하지 않고, 그보다 늦은 관측이면 실행한다 (473.224ms)
+✔ 띄우는 중 프로세스가 죽으면 기록이 중단된 작업으로 남고 복구 안내를 낸다. lock 은 다음 실행이 회수한다 (604.722417ms)
+✔ herdr 이름 규칙에 맞지 않는 이름은 lock 을 잡지 않고 exit 76, 명령이 없으면 exit 2 (204.075333ms)
+✔ 중단된 워크트리 생성을 operations·doctor 가 복구 명령과 함께 보여 주고, 안내대로 하면 끝난다 (4512.890208ms)
+✔ 살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 없는 lock 을 구분한다 (1190.469209ms)
+✔ lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock 디렉터리나 파일을 거부한다 (778.920959ms)
+✔ ~/.issue 가 링크 루프면 operations·locks 는 LOCK_UNSAFE_PATH 한 줄로 끝나고 doctor 는 [error] 진단과 조치를 낸다 (1039.490375ms)
+✔ 저장소 .git/samsara 가 링크 루프면 doctor 는 ELOOP 대신 journal·locks 를 [error] 진단과 조치로 내고 exit 0 이다 (1023.327541ms)
+✔ ~/.issue 가 파일이면 operations·locks 는 사유와 조치가 있는 LOCK_UNSAFE_PATH 한 줄이고 doctor 는 [error] 로 진단한다 (1043.473917ms)
+✔ ~/.issue 나 ~/.issue/locks 에 쓸 수 없으면 doctor 만 [error] 로 진단하고 조회 명령은 그대로 읽는다 (1184.007375ms)
+✔ ~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 수 없어도 Node 원문 없이 doctor 는 [error] 진단과 exit 0 이다 (2193.264ms)
+✔ 읽기 전용 파일 시스템(EROFS)이어도 doctor 는 원문 대신 lock·Journal 을 [error] 진단으로 낸다 (1042.371541ms)
+✔ ~/.issue 만 링크 루프여도 doctor 는 저장소 lock 을 계속 읽어 진행 중인 작업을 RECOVERY_REQUIRED 로 보고하지 않는다 (1400.923875ms)
+✔ 저장소 lock 파일이나 lock 폴더가 symlink 여도 doctor 는 그 경로만 LOCK_UNSAFE_PATH 진단으로 남기고 나머지를 진단한다 (1140.154208ms)
+✔ agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다 (2588.100209ms)
+✔ 진행 중인 작업은 active 로 보이고 복구 안내를 내지 않는다 (1394.223334ms)
+✔ 각 명령의 --json 출력이 references/observe.md 의 구조와 같다 (2778.621333ms)
+✔ 조회 전후로 저장소·index·Journal·lock·scheduler 가 그대로다 (4832.283583ms)
+✔ doctor 는 열린 이슈의 status:close 라벨을 잡고, 트래커 조회 실패는 확인 못 함으로 낸다 (1609.563083ms)
+✔ scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 queue·doctor 가 보여 준다 (970.170625ms)
+✔ 중단된 정리에서 워크트리가 사라져도 브랜치를 포함한 복구 명령을 안내한다 (520.777833ms)
+✔ agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 이슈·같은 역할만 겹친다고 본다 (2224.590709ms)
+✔ 이슈를 모르는 작업은 워크트리 lock 을 쥔 프로세스가 살아 있으면 진행 중이다 (613.94975ms)
+✖ lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock 이 아니라 대기로 보인다 (627.784458ms)
+✔ overview 는 선행 관계가 있는 묶음의 의존 그래프와 이슈별 상태를 함께 낸다 (2830.651ms)
+✔ overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다 (2479.259125ms)
+✔ overview 는 손상된 review.json·scheduler 이력에서도 멈추지 않는다 (2499.881375ms)
+✔ overview 의 --json 출력이 references/observe.md 의 구조와 같다 (2250.067125ms)
+✔ #355 손상·무효 설정은 doctor 가 settings [error] 와 조치로 알린다 (1770.831375ms)
+✔ #355 타입이 틀린 설정에 든 credential 값은 doctor 텍스트·JSON 출력에 남지 않는다 (1752.410791ms)
+✔ #355 손상 scheduler 파일만 있으면 queue 가 "기록이 없다"를 함께 내지 않고 doctor 요약이 손상 수를 센다 (926.098625ms)
+✔ #355 허용값 밖 status 항목은 손상으로 보고하고 나머지 항목과 overview 는 그대로 보여 준다 (1225.455125ms)
+✔ #355 Journal 디렉터리가 dangling symlink 면 operations 는 exit 1 이고 doctor 는 [error] 진단으로 내며 코드를 한 번만 적는다 (935.110333ms)
+✔ #355 읽을 권한이 없는 Journal 파일은 읽지 못한 파일로 세고 나머지 기록을 보인다 (1101.374833ms)
+✔ #355 doctor(비오프라인 포함)는 사용자 설정을 쓰지 않는다: 내용·mtime 이 그대로다 (1790.184917ms)
+✔ #355 legacy 설정만 있으면 doctor 는 옮기지 않고 "이전 필요" 로 보고한다 (1467.034375ms)
+ℹ tests 39
+ℹ suites 0
+ℹ pass 38
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 55783.985292
+
+✖ failing tests:
+
+test at skills/issue-start/scripts/issue-observe.test.mjs:820:1
+✖ lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock 이 아니라 대기로 보인다 (627.784458ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^회수 가능 /. Input:
+  
+  '대기 중  issue 906 (issue-906.lock.dead-waiter.tmp)  pending  pid 96088 @ mineruui-Macmini.local  1분 전  test'
+  
+      at TestContext.<anonymous> (file:///private/var/folders/2n/z27zrgrj2m7bb_s3wykhzj0r0000gn/T/issue428.BZwbeq/repo/skills/issue-start/scripts/issue-observe.test.mjs:841:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '대기 중  issue 906 (issue-906.lock.dead-waiter.tmp)  pending  pid 96088 @ mineruui-Macmini.local  1분 전  test',
+    expected: /^회수 가능 /,
+    operator: 'match',
+    diff: 'simple'
+  }

@@ -28,7 +28,7 @@ process.env.GIT_CEILING_DIRECTORIES = tmpdir();
 const BRANCH = 'fix/7-demo';
 
 function fixture(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'worktree-provider-'));
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'worktree-provider-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = path.join(dir, 'repo');
   const origin = path.join(dir, 'origin.git');
@@ -90,6 +90,45 @@ test('planWorktree 와 dry-run 계획의 경로·브랜치·생성 모드가 실
   assert.equal(result.verified, true);
   assert.equal(result.headSha, f.g('rev-parse', 'origin/main'));
   assert.equal(result.requestedBaseRef, 'origin/main');
+});
+
+for (const setting of ['true', 'false', 'yes', '', '00', 'always', 'simple', 'inherit']) {
+  test(`native 는 branch.autoSetupMerge=${setting} 일 때 Git 기본 upstream 동작을 따른다`, (t) => {
+    const f = fixture(t);
+    f.g('config', 'branch.autoSetupMerge', setting);
+    f.g('branch', 'probe-branch', 'origin/main');
+    const upstream = (branch) => ['remote', 'merge'].map((key) => spawnSync('git', ['config', '--get', `branch.${branch}.${key}`], { cwd: f.repo, encoding: 'utf8' }).stdout.trim());
+    const expected = upstream('probe-branch');
+    const result = provider.create(f.plan());
+    assert.equal(result.status, 'ok', result.detail);
+    assert.deepEqual(upstream(BRANCH), expected);
+  });
+}
+
+test('native 신규 생성은 체크아웃 훅에서 일반 Git 생성과 같은 upstream 을 제공한다', (t) => {
+  const f = fixture(t);
+  const observed = path.join(f.dir, 'hook-upstreams');
+  const hook = path.join(f.repo, '.git', 'hooks', 'post-checkout');
+  writeFileSync(hook, `#!/bin/sh\ngit rev-parse --abbrev-ref '@{upstream}' >> '${observed}'\n`);
+  chmodSync(hook, 0o755);
+  f.g('worktree', 'add', '-b', 'control', path.join(f.dir, 'control'), 'origin/main');
+  const result = provider.create(f.plan());
+  assert.equal(result.status, 'ok', result.detail);
+  assert.equal(result.creationMode, 'new-branch');
+  assert.deepEqual(readFileSync(observed, 'utf8').trim().split('\n'), ['origin/main', 'origin/main']);
+  assert.equal(f.gitIn(result.path, 'rev-parse', '--abbrev-ref', '@{upstream}'), 'origin/main');
+});
+
+test('체크아웃 훅 자체가 실패하면 native 는 복구가 필요한 실패를 반환한다', (t) => {
+  const f = fixture(t);
+  const observed = path.join(f.dir, 'hook-ran');
+  const hook = path.join(f.repo, '.git', 'hooks', 'post-checkout');
+  writeFileSync(hook, `#!/bin/sh\ngit rev-parse --abbrev-ref '@{upstream}' > '${observed}' || exit 1\nexit 12\n`);
+  chmodSync(hook, 0o755);
+  const result = provider.create(f.plan());
+  assert.deepEqual([result.status, result.errorCode, result.recoveryRequired], ['failed', 'ADD_FAILED', true]);
+  assert.equal(readFileSync(observed, 'utf8').trim(), 'origin/main');
+  assert.ok(provider.list({ repositoryRoot: f.repo }).some((entry) => entry.branch === BRANCH));
 });
 
 test('기존 워크트리·로컬 브랜치·원격 브랜치·신규 생성을 결과에서 구분한다', (t) => {
@@ -727,12 +766,8 @@ for (const [kind, setup] of WORKTRUNK_KINDS) {
       repositoryRoot: f.repo, remote: 'origin', branch: BRANCH, baseRef: 'main', worktreePath: f.wtPath,
     }), { beforeCreate: () => f.g('update-ref', 'refs/remotes/origin/main', moved) });
     assert.equal(result.expectedBaseSha, expected);
-    if (p.id === 'worktrunk') {
-      assert.deepEqual([result.status, result.headSha], ['ok', expected], 'Worktrunk 는 기대 SHA 로 만든다');
-    } else {
-      assert.deepEqual([result.status, result.errorCode, result.recoveryRequired], ['failed', 'POSTCONDITION_FAILED', true],
-        'native 는 움직인 ref 로 만들었으므로 성공으로 처리하지 않는다');
-    }
+    assert.deepEqual([result.status, result.headSha], ['ok', expected], '확인한 SHA 를 기준으로 만든다');
+    if (p.id === 'native') assert.equal(f.gitIn(result.path, 'rev-parse', '--abbrev-ref', `${BRANCH}@{upstream}`), 'origin/main');
   });
 }
 

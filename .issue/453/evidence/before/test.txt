@@ -1,0 +1,287 @@
+✔ mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 먼저 본다 (173.204003ms)
+✔ mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다 (55.897281ms)
+✔ parseSemver 는 v 접두와 세 자리 숫자만 받는다 (1.197446ms)
+✔ versionLabelFor 는 기본이 패치 올림이다 (0.311185ms)
+✔ natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다 (0.403714ms)
+✔ detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다 (68.953673ms)
+✔ 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다 (55.427743ms)
+✔ version-label 은 패치를 기본으로, 마이너를 후보로 출력한다 (177.1082ms)
+✖ create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다 (165.901707ms)
+✔ detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다 (83.778842ms)
+✔ ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다 (0.22941ms)
+✔ create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다 (493.119992ms)
+✔ dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다 (2.785999ms)
+✔ dependencyCheck 는 선행·후행에 적은 PR 번호를 없는 번호와 구분해 등록 전에 알린다(#281) (0.260145ms)
+✔ dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다 (0.282945ms)
+✖ create validates the draft before dry-run and respects templates and explicit reasons (176.226788ms)
+▶ create requires an explicit body validation reason for another --repo without remote lookups
+  ✔ different repository (77.811978ms)
+  ✔ same repository (123.750709ms)
+  ✔ same repository with different case (144.256373ms)
+  ✖ default repository (90.09646ms)
+  ✔ different repository with a reason (113.74523ms)
+  ✔ different repository --dry-run (72.557821ms)
+  ✔ same repository --dry-run (98.421754ms)
+  ✔ same repository with different case --dry-run (76.688643ms)
+  ✖ default repository --dry-run (87.069564ms)
+  ✔ different repository with a reason --dry-run (89.151431ms)
+✖ create requires an explicit body validation reason for another --repo without remote lookups (1142.623895ms)
+✔ create validates the configured GitHub target and GH_REPO before registration (2312.330238ms)
+✔ GitHub dry-run validates locally without authenticated credentials (1771.400365ms)
+✔ Jira create reports body validation errors before authentication in both modes (238.190645ms)
+✖ create normalizes comma-separated labels for both validation and registration (156.215941ms)
+✔ body validation rejects checkboxes in indented code blocks (23.831571ms)
+✔ body validation does not pair inline backticks across Markdown blocks (19.471674ms)
+✔ body validation follows Markdown containers and inline code boundaries (19.291993ms)
+✔ body validation only exempts complete HTML tag names from placeholders (17.858338ms)
+▶ create registers the validated body even when authentication changes the source file
+  ✖ successful registration (77.120918ms)
+  ✖ failed registration (111.015711ms)
+✖ create registers the validated body even when authentication changes the source file (205.555107ms)
+✔ inline registration instructions state hook restrictions and installed script alternatives (0.370914ms)
+✔ PreToolUse denies direct issue creation only in managed issue-first repositories (471.091116ms)
+▶ PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies
+  ✔ "# Publish issue\ngh issue create" (38.13136ms)
+  ✔ "gh issue create --title title --body-file - <<'BODY'\n본문 줄\nBODY" (45.952939ms)
+  ✔ "echo ok # ; gh issue create" (49.616335ms)
+  ✔ "cat <<'BODY'\ngh issue create\nBODY" (36.264294ms)
+  ✔ "cat <<'BODY'\ngh issue create\nBODY\ngh issue create" (50.669589ms)
+  ✔ "cat <<-BODY\n\tgh issue create\n\tBODY\ngh issue create" (69.395834ms)
+  ✔ "cat <<'ONE' <<\"TWO\"\ngh issue create\nONE\ngh issue create\nTWO" (33.656248ms)
+  ✔ "echo \"# ; gh issue create\"" (36.316102ms)
+  ✔ "echo ok#value; gh issue create" (102.07411ms)
+  ✔ "echo ok # comment\ngh issue create" (77.381558ms)
+  ✔ "gh\\\n issue create" (62.505141ms)
+✔ PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies (620.98763ms)
+▶ PreToolUse follows comments, quoted heredocs and known cd outcomes
+  ✔ #don't
+gh issue create --title 'Title' in managed (47.217217ms)
+  ✔ cat <<'END'
+text\
+END
+gh issue create in managed (62.316484ms)
+  ✔ cd ./missing; gh issue create in managed (67.268079ms)
+  ✔ cd ./missing/../../direct; gh issue create in managed (41.831765ms)
+  ✔ true || cd ../direct; gh issue create in managed (57.203672ms)
+  ✔ true || cd ../managed; gh issue create in direct (36.430951ms)
+  ✔ false && cd ../direct; gh issue create in managed (63.328138ms)
+  ✔ true ||
+ cd ../managed; gh issue create in direct (37.747294ms)
+  ✔ cd ../managed extra; gh issue create in direct (48.007366ms)
+  ✔ cd ../managed > ./redirect.txt; gh issue create in direct (61.371679ms)
+  ✔ cd ../managed 2>./redirect.txt; gh issue create in direct (38.516642ms)
+  ✔ cd ../managed 2>&1; gh issue create in direct (40.94168ms)
+  ✔ cd ../managed <<<text; gh issue create in direct (64.831586ms)
+  ✔ cd ../direct <<<text; gh issue create in managed (38.462514ms)
+  ✔ cd ../managed 2 > ./redirect.txt; gh issue create in direct (45.220855ms)
+  ✔ cd ../direct < ./missing/../../direct/.git/HEAD; gh issue create in managed (47.64442ms)
+  ✔ cd ../direct > ./redirect.txt; gh issue create in managed (52.662336ms)
+  ✔ cd ../direct > ./missing-review-430/file; gh issue create in managed (66.011017ms)
+  ✔ cat <<-END > ./redirect.txt
+E\
+	ND
+gh issue create
+END in managed (50.936822ms)
+  ✔ true > ./missing-review-430/file || cd ../managed; gh issue create in direct (56.835366ms)
+  ✔ cat <<END
+text\
+END
+gh issue create
+END in managed (46.648511ms)
+  ✔ cat <<END
+\
+END
+gh issue create in managed (58.090029ms)
+  ✔ false || cd ../managed; gh issue create in direct (43.258524ms)
+✔ PreToolUse follows comments, quoted heredocs and known cd outcomes (1298.050495ms)
+ℹ tests 76
+ℹ suites 0
+ℹ pass 67
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9811.636891
+
+✖ failing tests:
+
+test at skills/issue-create/scripts/issue-create.test.mjs:112:1
+✖ create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다 (165.901707ms)
+  AssertionError [ERR_ASSERTION]: ✗ enterprise.example/other/proj 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.
+    대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:117:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:197:1
+✖ create validates the draft before dry-run and respects templates and explicit reasons (176.226788ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(missing.err.includes(heading))
+  
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:206:90)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:253:15
+✖ default repository (90.09646ms)
+  AssertionError [ERR_ASSERTION]: ✗ github.com/other/proj 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.
+    대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:264:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:253:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:253:15
+✖ default repository --dry-run (87.069564ms)
+  AssertionError [ERR_ASSERTION]: ✗ github.com/other/proj 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.
+    대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:264:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:253:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:226:1
+✖ create requires an explicit body validation reason for another --repo without remote lookups (1142.623895ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:285:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:436:1
+✖ create normalizes comma-separated labels for both validation and registration (156.215941ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /누락된 섹션: ## 재현 조건/. Input:
+  
+  '✗ enterprise.example/other/proj 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.\n' +
+    '  대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.\n'
+  
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:442:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '✗ enterprise.example/other/proj 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.\n  대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.\n',
+    expected: /누락된 섹션: ## 재현 조건/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:518:13
+✖ successful registration (77.120918ms)
+  AssertionError [ERR_ASSERTION]: ✗ github.com/other/proj 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.
+    대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:526:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:518:13)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:518:13
+✖ failed registration (111.015711ms)
+  AssertionError [ERR_ASSERTION]: ✗ github.com/other/proj 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.
+    대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.
+  
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:526:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file://<worktree>/skills/issue-create/scripts/issue-create.test.mjs:518:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,7 @@
+codex sandbox -- true
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+bwrap --unshare-net true
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+exit=1
+apparmor_restrict_unprivileged_userns=1

@@ -332,6 +332,17 @@ export function cmdResolver(args) {
       });
       const before = state();
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
+      if (runner === 'codex' && process.platform === 'linux') {
+        const help = run('codex', ['sandbox', '--help'], { cwd: worktree, timeout: 30_000 });
+        const legacy = /^\s*linux\s/m.test(help.out);
+        const check = help.code === 0
+          ? run('codex', ['sandbox', ...(legacy ? ['linux'] : []), '-c', 'sandbox_mode="workspace-write"', '--', 'true'], { cwd: worktree, timeout: 30_000 })
+          : help;
+        if (check.code !== 0) print({
+          errorCode: 'SANDBOX_UNAVAILABLE',
+          error: `Codex 샌드박스 사전 점검 실패: ${redact((check.err || check.out || '원인을 확인할 수 없다').slice(-2000))}`,
+        }, 2);
+      }
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       let agyError = null;
       if (runner === 'agy' && r.code === 0) {

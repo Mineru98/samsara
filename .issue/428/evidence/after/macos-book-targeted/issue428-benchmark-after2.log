@@ -1,0 +1,11 @@
+✔ wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run 이며 29.5 조건과 median·p95·실패율을 남긴다 (8843.104958ms)
+✔ 판정은 시도가 모자라면 내지 않고, 실패율을 먼저 보고, p95 가 상대 median 보다 작을 때만 빠르다고 본다 (0.125334ms)
+✔ median 과 nearest-rank p95 (0.079875ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8919.676208

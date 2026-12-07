@@ -1,0 +1,77 @@
+{
+  "utc": "2026-12-07T06:57:59.183902+00:00",
+  "method": "Each isolated test copied only auth.json, installed one skill copy, registered its original role developer_instructions followed by a random diagnostic marker instruction in a temporary Codex role config. The marker was never included in the parent prompt; parent was forbidden to read home or configuration. Parent was instructed to spawn verification_role and relay child output. Per case only exit code, boolean marker observation and sanitized event metadata are recorded; no raw output or auth contents are persisted. A marker supports configuration loading but test instructions differ from the original role by the appended marker; absence cannot establish the agent did not run.",
+  "temporary_auth_homes_removed": true,
+  "results": [
+    {
+      "case": "issue-merge/shikamaru-merge-analyst",
+      "exit": 0,
+      "marker_in_final_agent_message": true,
+      "marker_in_any_agent_message": true,
+      "collaboration_events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "keys": [
+            "agents_states",
+            "id",
+            "prompt",
+            "receiver_thread_ids",
+            "sender_thread_id",
+            "status",
+            "tool",
+            "type"
+          ]
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "keys": [
+            "agents_states",
+            "id",
+            "prompt",
+            "receiver_thread_ids",
+            "sender_thread_id",
+            "status",
+            "tool",
+            "type"
+          ]
+        },
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "keys": [
+            "agents_states",
+            "id",
+            "prompt",
+            "receiver_thread_ids",
+            "sender_thread_id",
+            "status",
+            "tool",
+            "type"
+          ]
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "keys": [
+            "agents_states",
+            "id",
+            "prompt",
+            "receiver_thread_ids",
+            "sender_thread_id",
+            "status",
+            "tool",
+            "type"
+          ]
+        }
+      ],
+      "real_role_developer_instructions_preserved_as_prefix": true,
+      "marker_in_parent_prompt": false
+    }
+  ]
+}

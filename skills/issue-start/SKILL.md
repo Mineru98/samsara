@@ -139,7 +139,7 @@ description: GitHub 이슈 번호로 착수해 워크트리에서 구현·커밋
 
 # 스크립트 경로
 
-아래 중 **존재하는 첫 번째 경로**를 `<skill>` 로 쓴다. 하나도 없으면 각 레퍼런스의 인라인 절차를 그대로 수행한다.
+처음 존재하는 경로를 `<skill>`로 쓴다. 없으면 각 참조 문서의 인라인 절차를 따른다.
 
 ```text
 skills/issue-start              # 플러그인 루트 (Claude Code / Codex)
@@ -147,11 +147,11 @@ skills/issue-start              # 플러그인 루트 (Claude Code / Codex)
 ~/.codex/skills/issue-start     # 홈 설치
 ```
 
-실행 계열은 `<skill>` 경로의 `.gemini/`(agy), `.claude/`(claude), `.codex/`(codex)를 먼저 확인한다. 경로로 알 수 없고 `ANTIGRAVITY_AGENT`가 설정돼 있으면 agy다. 그 밖에는 호스트를 확인한다.
+`<skill>` 경로의 `.gemini/`(agy), `.claude/`(claude), `.codex/`(codex)로 계열을 판별한다. 경로가 불명확하면 `ANTIGRAVITY_AGENT`로 agy를 판별한 뒤 호스트를 확인한다.
 
 # 서브에이전트
 
-판정성 작업은 값싼 모델에 맡긴다. 계열별 모델은 에이전트 정의 파일이 소유한다.
+아래 계열별 모델에 판정을 맡긴다.
 
 ```text
 claude  agents/claude/neji-verifier.md   (model: haiku, effort: high)
@@ -161,7 +161,7 @@ codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 
 Claude에 역할 정의가 없으면 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치하고, 실패하면 기본 서브에이전트로 진행해 보고한다.
 
-agy에서는 역할 지침 원본의 본문과 이번 작업을 기본 에이전트의 프롬프트로 전달하고, 위 표의 모델을 `agy --model <모델> --mode accept-edits --settings <권한 JSON> -p <프롬프트>`로 명시한다. 가져온 역할 정의에 명령 도구가 없을 수 있으므로 `--agent`만으로 역할을 실행하지 않는다. 비대화 실행에 필요한 단일 명령만 `permissions.allow`에 지정한다. Git 조회는 명령마다 따로 실행하고 `&&`, 파이프 등으로 결합하지 않는다. `--output-format stream-json`의 도구 `ERROR`, 최종 `denied_actions`, 빈 응답이나 `SUCCESS`가 아닌 상태는 실패로 판정하고 사유를 보고한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이나 도구 권한이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
+agy 역할을 호출할 때는 `<skill>/../issue-merge/references/merge-plan.md`의 실행 절차를 따른다.
 
 Codex 미등록: 기본 에이전트에 `<skill>/agents/roles/neji-verifier.toml`의 `developer_instructions`와 작업 전달. `spawn_agent`에 `fork_turns: "none"`, TOML `model`, `reasoning_effort`(=`model_reasoning_effort`) 지정.
 

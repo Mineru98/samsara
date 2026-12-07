@@ -1,0 +1,89 @@
+scratch=/tmp/issue-456-rolecheck.ASknqlWX
+utc=2026-12-07T06:40:00Z
+codex-cli 0.174.0
+bubblewrap 0.9.0
+Role/model invocation is prohibited if the isolation preflight fails. Empty homes contain no credentials; authentication is not tested.
+
+=== issue-create/neji-verifier ===
+planned task: Classify a synthetic backend change using actual diff content.
+installed skills: issue-create 
+source and installed role SHA-256:
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  <HOME>/Documents/Github/samsara-issue-456/skills/issue-create/agents/roles/neji-verifier.toml
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  /tmp/issue-456-rolecheck.ASknqlWX/issue-create-neji-verifier/home/.agents/skills/issue-create/agents/roles/neji-verifier.toml
+command: HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-create-neji-verifier/home CODEX_HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-create-neji-verifier/home/.codex codex sandbox -c sandbox_mode=workspace-write -- /bin/pwd (cwd=/tmp/issue-456-rolecheck.ASknqlWX/issue-create-neji-verifier/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-rolecheck.ASknqlWX/issue-create-neji-verifier/home/.codex"))
+/tmp/issue-456-rolecheck.ASknqlWX/issue-create-neji-verifier/repo
+preflight exit=0
+RESULT: UNVERIFIED; sandbox passed, but this script does not invoke the model. A separate role execution is required.
+
+=== issue-start/neji-verifier ===
+planned task: Check Git repository and Node version from command output.
+installed skills: issue-start 
+source and installed role SHA-256:
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  <HOME>/Documents/Github/samsara-issue-456/skills/issue-start/agents/roles/neji-verifier.toml
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  /tmp/issue-456-rolecheck.ASknqlWX/issue-start-neji-verifier/home/.agents/skills/issue-start/agents/roles/neji-verifier.toml
+command: HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-start-neji-verifier/home CODEX_HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-start-neji-verifier/home/.codex codex sandbox -c sandbox_mode=workspace-write -- /bin/pwd (cwd=/tmp/issue-456-rolecheck.ASknqlWX/issue-start-neji-verifier/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-rolecheck.ASknqlWX/issue-start-neji-verifier/home/.codex"))
+/tmp/issue-456-rolecheck.ASknqlWX/issue-start-neji-verifier/repo
+preflight exit=0
+RESULT: UNVERIFIED; sandbox passed, but this script does not invoke the model. A separate role execution is required.
+
+=== issue-end/neji-verifier ===
+planned task: Judge whether synthetic before and after evidence and report are complete.
+installed skills: issue-end 
+source and installed role SHA-256:
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  <HOME>/Documents/Github/samsara-issue-456/skills/issue-end/agents/roles/neji-verifier.toml
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  /tmp/issue-456-rolecheck.ASknqlWX/issue-end-neji-verifier/home/.agents/skills/issue-end/agents/roles/neji-verifier.toml
+command: HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-end-neji-verifier/home CODEX_HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-end-neji-verifier/home/.codex codex sandbox -c sandbox_mode=workspace-write -- /bin/pwd (cwd=/tmp/issue-456-rolecheck.ASknqlWX/issue-end-neji-verifier/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-rolecheck.ASknqlWX/issue-end-neji-verifier/home/.codex"))
+/tmp/issue-456-rolecheck.ASknqlWX/issue-end-neji-verifier/repo
+preflight exit=0
+RESULT: UNVERIFIED; sandbox passed, but this script does not invoke the model. A separate role execution is required.
+
+=== issue-merge/neji-verifier ===
+planned task: Judge synthetic three-tree test outcomes using the role verdict table.
+installed skills: issue-merge 
+source and installed role SHA-256:
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  <HOME>/Documents/Github/samsara-issue-456/skills/issue-merge/agents/roles/neji-verifier.toml
+56aa24247e8c9dec2a9bbc5eb4f092002a123c52edfca63b361efe8aa1fccd2d  /tmp/issue-456-rolecheck.ASknqlWX/issue-merge-neji-verifier/home/.agents/skills/issue-merge/agents/roles/neji-verifier.toml
+command: HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-neji-verifier/home CODEX_HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-neji-verifier/home/.codex codex sandbox -c sandbox_mode=workspace-write -- /bin/pwd (cwd=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-neji-verifier/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-neji-verifier/home/.codex"))
+/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-neji-verifier/repo
+preflight exit=0
+RESULT: UNVERIFIED; sandbox passed, but this script does not invoke the model. A separate role execution is required.
+
+=== issue-merge/shikamaru-merge-analyst ===
+planned task: Analyze a temporary worktree and distinguish missing issue, evidence, and CI facts.
+installed skills: issue-merge 
+source and installed role SHA-256:
+cfd899e8b410cf61eade92e052ad1439e5145b16942df66183ee9657567be444  <HOME>/Documents/Github/samsara-issue-456/skills/issue-merge/agents/roles/shikamaru-merge-analyst.toml
+cfd899e8b410cf61eade92e052ad1439e5145b16942df66183ee9657567be444  /tmp/issue-456-rolecheck.ASknqlWX/issue-merge-shikamaru-merge-analyst/home/.agents/skills/issue-merge/agents/roles/shikamaru-merge-analyst.toml
+command: HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-shikamaru-merge-analyst/home CODEX_HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-shikamaru-merge-analyst/home/.codex codex sandbox -c sandbox_mode=workspace-write -- /bin/pwd (cwd=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-shikamaru-merge-analyst/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-shikamaru-merge-analyst/home/.codex"))
+/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-shikamaru-merge-analyst/repo
+preflight exit=0
+RESULT: UNVERIFIED; sandbox passed, but this script does not invoke the model. A separate role execution is required.
+
+=== issue-merge/itachi-merge-critic ===
+planned task: Critique a synthetic merge plan that closes an issue before verification.
+installed skills: issue-merge 
+source and installed role SHA-256:
+50f33cd5b1d3c0900438cfd1c46b1974b0490aa503d797bf046879ad36420ff1  <HOME>/Documents/Github/samsara-issue-456/skills/issue-merge/agents/roles/itachi-merge-critic.toml
+50f33cd5b1d3c0900438cfd1c46b1974b0490aa503d797bf046879ad36420ff1  /tmp/issue-456-rolecheck.ASknqlWX/issue-merge-itachi-merge-critic/home/.agents/skills/issue-merge/agents/roles/itachi-merge-critic.toml
+command: HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-itachi-merge-critic/home CODEX_HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-itachi-merge-critic/home/.codex codex sandbox -c sandbox_mode=workspace-write -- /bin/pwd (cwd=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-itachi-merge-critic/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-itachi-merge-critic/home/.codex"))
+/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-itachi-merge-critic/repo
+preflight exit=0
+RESULT: UNVERIFIED; sandbox passed, but this script does not invoke the model. A separate role execution is required.
+
+=== issue-merge/yamato-merge-resolver ===
+planned task: Resolve a synthetic two-sided conflict in a temporary repository without staging or committing.
+installed skills: issue-merge 
+source and installed role SHA-256:
+e49e3893481882a13ff2f4c3bce07533f74ce23e9bae23aea425d14716019906  <HOME>/Documents/Github/samsara-issue-456/skills/issue-merge/agents/roles/yamato-merge-resolver.toml
+e49e3893481882a13ff2f4c3bce07533f74ce23e9bae23aea425d14716019906  /tmp/issue-456-rolecheck.ASknqlWX/issue-merge-yamato-merge-resolver/home/.agents/skills/issue-merge/agents/roles/yamato-merge-resolver.toml
+command: HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-yamato-merge-resolver/home CODEX_HOME=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-yamato-merge-resolver/home/.codex codex sandbox -c sandbox_mode=workspace-write -- /bin/pwd (cwd=/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-yamato-merge-resolver/repo)
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-yamato-merge-resolver/home/.codex"))
+/tmp/issue-456-rolecheck.ASknqlWX/issue-merge-yamato-merge-resolver/repo
+preflight exit=0
+RESULT: UNVERIFIED; sandbox passed, but this script does not invoke the model. A separate role execution is required.

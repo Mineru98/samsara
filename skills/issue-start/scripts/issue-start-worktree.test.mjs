@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -52,7 +52,7 @@ function keys(out) {
 
 /** 원격·origin/HEAD·가짜 HOME 을 가진 격리 저장소. 이슈 #7 은 bug 라벨이라 브랜치 prefix 가 fix 다. */
 function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-worktree-'));
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'issue-start-worktree-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   mkdirSync(path.join(home, '.issue'), { recursive: true });
@@ -278,11 +278,13 @@ test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 �
   const env = fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } });
   const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const bin = env.PATH.split(path.delimiter)[0];
-  // worktree add -b 가 브랜치만 만든 순간 부모(issue-start)를 SIGKILL 해 끝나지 않은 생성 기록을 남긴다.
+  // 브랜치 생성 직후 부모(issue-start)를 SIGKILL 해 끝나지 않은 생성 기록을 남긴다.
   writeFileSync(path.join(bin, 'git'), [
     '#!/bin/sh',
-    'if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = worktree ] && [ "$2" = add ] && [ "$3" = -b ]; then',
-    `  "${realGit}" branch "$4" "$6" >/dev/null 2>&1; kill -9 $PPID; exit 137`,
+    'if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = branch ] && [ "$2" = --no-track ]; then',
+    `  "${realGit}" "$@" || exit $?`,
+    '  kill -9 $PPID',
+    '  exit 137',
     'fi',
     `exec "${realGit}" "$@"`,
   ].join('\n'), { mode: 0o755 });
@@ -302,6 +304,9 @@ test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 �
     cwd: g.repo, env: { ...g.env, KILL_AFTER_BRANCH: '1' }, encoding: 'utf8',
   });
   assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+  if (process.platform !== 'linux') {
+    for (const name of ['issue-7.lock', 'git-admin.lock']) rmSync(path.join(g.repo, '.git', 'samsara', 'locks', name), { force: true });
+  }
   const recover = g.run('worktree', '7', '--slug', 'demo', '--no-status', '--recover');
   assert.equal(recover.code, 0, recover.err);
   assert.doesNotMatch(recover.err, /선행/);

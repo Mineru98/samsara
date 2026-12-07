@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -19,10 +19,10 @@ const WRAPPER = `#!/bin/sh
 REAL=${REAL_GIT}
 case "$SAMSARA_FAULT" in
 after-branch)
-  if [ "$1" = worktree ] && [ "$2" = add ]; then
-    shift 2; [ "$1" = --track ] && shift
-    if [ "$1" = -b ]; then "$REAL" branch "$2" "$4" >/dev/null 2>&1; kill -9 $PPID; exit 137; fi
-    exec "$REAL" worktree add "$@"
+  if [ "$1" = branch ] && [ "$2" = --no-track ]; then
+    "$REAL" "$@" || exit $?
+    kill -9 $PPID
+    exit 137
   fi;;
 after-add)
   if [ "$1" = worktree ] && [ "$2" = add ]; then "$REAL" "$@"; kill -\${SAMSARA_FAULT_SIGNAL:-9} $PPID; exit 137; fi;;
@@ -41,7 +41,7 @@ function sh(cwd, cmd, args, env) {
 }
 
 function fixture(t, { ignoreCommitted = true } = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-recovery-'));
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'issue-start-recovery-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   const bin = path.join(dir, 'bin');
@@ -74,9 +74,16 @@ function fixture(t, { ignoreCommitted = true } = {}) {
   writeFileSync(path.join(repo, '.issue/settings.json'), JSON.stringify({ git: { baseBranch: 'main' } }));
 
   const wt = path.join(dir, 'repo-issue-129');
-  const run = (args = [], fault = {}) => sh(repo, process.execPath,
-    [SCRIPT, 'worktree', '129', '--slug', 'herdr-tab', '--no-status', ...args],
-    { ...env, ...(fault.name ? { SAMSARA_FAULT: fault.name, SAMSARA_FAULT_SIGNAL: fault.signal ?? '9' } : {}) });
+  const run = (args = [], fault = {}) => {
+    const result = sh(repo, process.execPath,
+      [SCRIPT, 'worktree', '129', '--slug', 'herdr-tab', '--no-status', ...args],
+      { ...env, ...(fault.name ? { SAMSARA_FAULT: fault.name, SAMSARA_FAULT_SIGNAL: fault.signal ?? '9' } : {}) });
+    if (process.platform !== 'linux' && result.signal && fault.name) {
+      // Isolated fixture: simulate the operator clearing unverifiable locks after the injected crash.
+      for (const name of ['issue-129.lock', 'git-admin.lock']) rmSync(path.join(repo, '.git', 'samsara', 'locks', name), { force: true });
+    }
+    return result;
+  };
   const records = () => listOperations(repo).map((item) => item.record);
   const attachedWorktrees = () => g('worktree', 'list', '--porcelain').split('\n').filter((l) => l === `branch refs/heads/${BRANCH}`).length;
   const branches = () => g('for-each-ref', '--format=%(refname)', 'refs/heads/fix/').split('\n').filter(Boolean);

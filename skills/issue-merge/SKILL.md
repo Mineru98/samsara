@@ -173,7 +173,7 @@ codex   agents/shikamaru-merge-analyst.toml (model = "gpt-6.2-sol", effort = "me
         agents/itachi-merge-critic.toml     (model = "gpt-6.2-sol", effort = "high")
 ```
 
-agy에서는 역할 지침 원본의 본문과 이번 작업을 기본 에이전트의 프롬프트로 전달하고, 위 표의 모델을 `agy --model <모델> --mode accept-edits --settings <권한 JSON> -p <프롬프트>`로 명시한다. 가져온 역할 정의에 명령 도구가 없을 수 있으므로 `--agent`만으로 역할을 실행하지 않는다. 비대화 실행에 필요한 단일 명령만 `permissions.allow`에 지정한다. Git 조회는 명령마다 따로 실행하고 `&&`, 파이프 등으로 결합하지 않는다. `--output-format stream-json`의 도구 `ERROR`, 최종 `denied_actions`, 빈 응답이나 `SUCCESS`가 아닌 상태는 실패로 판정하고 사유를 보고한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이나 도구 권한이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
+agy 역할을 호출할 때는 `references/merge-plan.md`의 실행 절차를 따른다.
 
 analyst 는 판정만 하므로 중간 설정으로 충분하다. critic 은 해소 결과에서 버려진 변경을 찾아야 해서 effort 를 높인다.
 **resolver 는 코드를 고친다.** 잘못 합치면 아무도 모르는 회귀가 남는다.
@@ -222,7 +222,7 @@ node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 mode
 - claude 는 `opus`·`fable` 별칭을 그대로 넘긴다. CLI 가 별칭을 최신 버전으로 해석한다.
 - agy 는 `gemini-4-neon-high`를 한 번 실행한다. 도구 실행이 거부되거나 모델이 없으면 실패를 보고한다.
 
-단계를 올리는 조건과 넘길 맥락은 `references/merge-plan.md` 5절.
+Linux에서는 Codex 모델 호출 전 샌드박스를 점검한다. `SANDBOX_UNAVAILABLE`이면 모델 단계를 올리지 않고 환경 오류를 보고한다. 조치와 단계별 재시도 조건은 `references/merge-plan.md` 5절.
 
 Claude에서 analyst 또는 critic 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 해당 역할은 기본 서브에이전트로 진행하고 보고한다.
 

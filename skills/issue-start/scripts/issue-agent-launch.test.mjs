@@ -85,6 +85,11 @@ test('띄우는 중 프로세스가 죽으면 기록이 중단된 작업으로 �
   assert.equal(op.status, 'running');
   assert.equal(op.active, false);
   assert.match(op.suggestedAction, /herdr agent list 로 issue-902 이 떠 있는지 확인한다/);
+  if (process.platform !== 'linux') {
+    const held = launch(dir, ['issue-902', '--wait-ms', '1', '--', 'bash', '-c', 'echo AGAIN']);
+    assert.match(held.stderr, /LOCK_OWNER_UNKNOWN/);
+    rmSync(path.join(dir, '.git', 'samsara', 'locks', 'agent-issue-902.lock'));
+  }
   assert.equal(launch(dir, ['issue-902', '--', 'bash', '-c', 'echo AGAIN']).stdout.trim(), 'AGAIN');
 });
 

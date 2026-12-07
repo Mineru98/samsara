@@ -519,7 +519,9 @@ export function verdict(native, worktrunk) {
 
 function conditions(base, opts, wt, fixtures, loadAverage) {
   const osRelease = existsSync('/etc/os-release') ? readFileSync('/etc/os-release', 'utf8').match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1] : null;
-  const fsType = sh('findmnt', ['-n', '-o', 'FSTYPE', '--target', base]).stdout.trim() || sh('stat', ['-f', '-c', '%T', base]).stdout.trim() || 'unknown';
+  const filesystem = (r) => r.status === 0 && /^[\w.+-]+$/.test((r.stdout ?? '').trim()) ? r.stdout.trim() : null;
+  const fsType = filesystem(sh('findmnt', ['-n', '-o', 'FSTYPE', '--target', base]))
+    || filesystem(sh('stat', process.platform === 'darwin' ? ['-f', '%T', base] : ['-f', '-c', '%T', base])) || 'unknown';
   const samsaraSha = sh('git', ['rev-parse', 'HEAD'], { cwd: ROOT }).stdout.trim() || 'unknown';
   const dirty = sh('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: ROOT }).stdout.trim() !== '';
   const cpus = os.cpus();
@@ -690,8 +692,12 @@ async function main() {
   const branches = new Map();
   for (const f of fixtures) branches.set(f, await preparePreflight(f));
   await interleaved(fixtures, opts.samples, (f) => preflight(f, rec, branches.get(f)));
-  log(`중단 복구 ${opts.samples}회`);
-  await interleaved(fixtures, opts.samples, (f) => recovery(f, rec));
+  if (process.platform === 'linux') {
+    log(`중단 복구 ${opts.samples}회`);
+    await interleaved(fixtures, opts.samples, (f) => recovery(f, rec));
+  } else {
+    log('중단 복구 not-run: 비 Linux 일반 lock 은 자동 회수하지 않음');
+  }
 
   const metrics = {};
   const verdicts = {};
@@ -700,6 +706,10 @@ async function main() {
       ? summarize(byProvider[p])
       : { status: 'not-run', reason: 'wt 없음' }]));
     verdicts[metric] = verdict(metrics[metric].native, metrics[metric].worktrunk);
+  }
+  if (process.platform !== 'linux') {
+    metrics.recovery = Object.fromEntries(PROVIDERS.map((p) => [p, { status: 'not-run', reason: '비 Linux 일반 lock 자동 회수 미지원 (ADR-007)' }]));
+    verdicts.recovery = verdict(metrics.recovery.native, metrics.recovery.worktrunk);
   }
   const result = {
     schema: 1,

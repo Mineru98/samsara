@@ -390,7 +390,7 @@ export function buildPlan({ family, arch, downloader, managers }) {
 const listSetting = (settings, key) => (Array.isArray(settings[key]) ? settings[key] : []);
 
 export function planContext(settings, opts) {
-  const osName = opts.os ?? settings.platform?.os ?? detectOs();
+  const osName = opts.os ?? (opts.distro ? 'linux' : settings.platform?.os ?? detectOs());
   const family =
     osName === 'macos' || osName === 'windows'
       ? osName

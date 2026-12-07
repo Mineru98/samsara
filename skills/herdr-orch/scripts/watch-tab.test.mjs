@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT = fileURLToPath(new URL('./watch-tab.sh', import.meta.url));
 const WATCHDOG = fileURLToPath(new URL('../../issue-watch/scripts/watchdog.sh', import.meta.url));
-const scratch = mkdtempSync(path.join(tmpdir(), 'watch-tab-test-'));
+const scratch = mkdtempSync(path.join(realpathSync(tmpdir()), 'watch-tab-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const HERDR_STUB = `#!/usr/bin/env bash

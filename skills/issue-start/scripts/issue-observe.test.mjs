@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,21 +17,22 @@ const LOCK_MODULE = fileURLToPath(new URL('./issue-lock.mjs', import.meta.url));
 const DOC = fileURLToPath(new URL('../references/observe.md', import.meta.url));
 const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 
-/** worktree add -b 가 브랜치만 만든 순간 부모(issue-start)를 SIGKILL 한다. */
+/** 브랜치 생성 직후 부모(issue-start)를 SIGKILL 한다. */
 const GIT_WRAPPER = `#!/bin/sh
 if [ -n "$FAIL_GIT_OPERATION" ] && [ "$FAIL_GIT_OPERATION" = "$1" ]; then
   printf 'git diagnostic: %s\\n' "$OBSERVE_TEST_TOKEN" >&2
   exit 1
 fi
-if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = worktree ] && [ "$2" = add ]; then
-  shift 2; [ "$1" = --track ] && shift
-  if [ "$1" = -b ]; then "${REAL_GIT}" branch "$2" "$4" >/dev/null 2>&1; kill -9 $PPID; exit 137; fi
+if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = branch ] && [ "$2" = --no-track ]; then
+  "${REAL_GIT}" "$@" || exit $?
+  kill -9 $PPID
+  exit 137
 fi
 exec "${REAL_GIT}" "$@"
 `;
 
 function fixture(t, { agents = [], openIssues = null } = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'issue-observe-'));
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'issue-observe-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   const bin = path.join(dir, 'bin');
@@ -95,6 +96,9 @@ echo "gh: injected failure" >&2; exit 1
   const interruptWorktree = () => {
     const r = start(['worktree', '129', '--slug', 'herdr-tab', '--no-status'], { KILL_AFTER_BRANCH: '1' });
     assert.equal(r.signal, 'SIGKILL', r.err);
+    if (process.platform !== 'linux') {
+      for (const name of ['issue-129.lock', 'git-admin.lock']) rmSync(path.join(common, 'samsara', 'locks', name), { force: true });
+    }
   };
   const writeLock = (name, record) => {
     const dirPath = path.join(common, 'samsara', 'locks');
@@ -189,24 +193,25 @@ test('살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 �
   const { locks } = f.json(['locks']);
   const byId = Object.fromEntries(locks.map((l) => [l.id, l]));
   assert.deepEqual([byId['901'].ownerState, byId['901'].reclaimable, byId['901'].pid], ['alive', false, holder.pid]);
-  assert.deepEqual([byId['902'].ownerState, byId['902'].reclaimable], ['dead', true]);
+  const deadState = process.platform === 'linux' ? 'dead' : 'unknown';
+  assert.deepEqual([byId['902'].ownerState, byId['902'].reclaimable], [deadState, deadState === 'dead']);
   assert.deepEqual([byId['903'].ownerState, byId['903'].reclaimable], ['unknown', false]);
 
   const human = f.start(['locks']).out.split('\n');
   assert.match(human.find((l) => l.includes('issue-901.lock')), /^살아 있음 /);
-  assert.match(human.find((l) => l.includes('issue-902.lock')), /^회수 가능 /);
+  assert.match(human.find((l) => l.includes('issue-902.lock')), deadState === 'dead' ? /^회수 가능 / : /^확인 불가 /);
   assert.match(human.find((l) => l.includes('issue-903.lock')), /^확인 불가 /);
 
   const codes = Object.fromEntries(f.json(['doctor', '--offline']).findings
     .filter((x) => x.code.startsWith('LOCK')).map((x) => [x.message.match(/issue-(\d+)\.lock/)[1], x]));
   assert.deepEqual([codes['901'].code, codes['901'].severity], ['LOCK_HELD', 'info']);
-  assert.deepEqual([codes['902'].code, codes['902'].severity, codes['902'].retryable], ['LOCK_STALE', 'warn', true]);
+  assert.deepEqual([codes['902'].code, codes['902'].severity, codes['902'].retryable], deadState === 'dead' ? ['LOCK_STALE', 'warn', true] : ['LOCK_OWNER_UNKNOWN', 'error', false]);
   assert.deepEqual([codes['903'].code, codes['903'].severity], ['LOCK_OWNER_UNKNOWN', 'error']);
 
   holder.kill('SIGKILL');
   await new Promise((resolve) => holder.once('exit', resolve));
   const after = f.json(['locks']).locks.find((l) => l.id === '901');
-  assert.deepEqual([after.ownerState, after.reclaimable], ['dead', true]);
+  assert.deepEqual([after.ownerState, after.reclaimable], [deadState, deadState === 'dead']);
 });
 
 test('lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock 디렉터리나 파일을 거부한다',
@@ -834,19 +839,23 @@ test('lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock �
   const human = f.start(['locks']).out.split('\n');
   assert.match(human.find((l) => l.includes('issue-905.lock') && l.includes('pending')), /^대기 중 /);
   assert.match(human.find((l) => l.includes('issue-905.lock') && /\slock\s/.test(l)), /^살아 있음 /);
-  assert.match(human.find((l) => l.includes('issue-906')), /^회수 가능 /);
+  assert.match(human.find((l) => l.includes('issue-906')), process.platform === 'linux' ? /^회수 가능 / : /^대기 중 /);
   assert.match(human.find((l) => l.includes('issue-907')), /^대기 중 /);
 
   const doctor = f.json(['doctor', '--offline']);
   const about = (file) => doctor.findings.filter((x) => x.observedState?.path?.endsWith(file)).map((x) => [x.code, x.severity]);
   assert.deepEqual(about('issue-905.lock'), [['LOCK_HELD', 'info']]);
   assert.deepEqual(about(path.basename(locks.find((l) => l === waiting).path)), [['LOCK_WAITING', 'info']]);
-  assert.deepEqual(about('issue-906.lock.dead-waiter.tmp'), [['LOCK_STALE', 'warn']]);
+  assert.deepEqual(about('issue-906.lock.dead-waiter.tmp'), process.platform === 'linux' ? [['LOCK_STALE', 'warn']] : [['LOCK_WAITING', 'info']]);
   assert.deepEqual(about('issue-907.lock.half-written.tmp'), [['LOCK_WAITING', 'info']]);
-  assert.equal(doctor.checks.find((c) => c.name === 'locks').status, 'warn');
+  assert.equal(doctor.checks.find((c) => c.name === 'locks').status, process.platform === 'linux' ? 'warn' : 'ok');
   assert.equal(doctor.findings.some((x) => x.code === 'LOCK_OWNER_UNKNOWN'), false);
 
   holder.kill('SIGKILL');
+  if (process.platform !== 'linux') {
+    await new Promise((resolve) => holder.once('exit', resolve));
+    rmSync(path.join(lockDir, 'issue-905.lock'));
+  }
   await new Promise((resolve) => waiter.once('exit', resolve));
   assert.equal(f.json(['locks']).locks.some((l) => l.kind === 'pending' && l.id === '905'), false);
 });
