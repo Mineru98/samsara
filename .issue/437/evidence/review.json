@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 437,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "6cd4c0ac764a2dec05f55fdc557cf5cf950e96f8",
+  "reviewedSha": "3094cf64d83e78ac15feddabb9b84d61ee84a37e",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-start-worktree.test.mjs",
+      "start_line": 15,
+      "end_line": 36,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "pathWithoutWt() 가 benchmark-worktree.test.mjs:12-32, parallel-worktree-recovery.test.mjs:28-48 과 글자 하나 다르지 않게 3벌 복사돼 있다. 지금은 세 벌이 일치하지만(hidden 목록 wt·git-wt, 정리 방식 동일) 다음 수정 때 한 곳만 고치면 #437 처럼 테스트마다 기준이 어긋난다. 공용 테스트 헬퍼 모듈 하나로 빼서 세 파일이 import 하게 하는 편이 낫다."
+    },
+    {
+      "path": "scripts/benchmark-worktree.test.mjs",
+      "start_line": 16,
+      "end_line": 32,
+      "category": "bug",
+      "severity": "low",
+      "content": "정리를 process.on('exit') 에만 걸었다. node --test 의 timeout, Ctrl-C(SIGINT), SIGTERM 으로 테스트 프로세스가 끝나면 exit 이벤트가 오지 않아 tmpdir 에 path-without-wt-* 폴더(심볼릭 링크 수천 개)가 남는다. 같은 함수가 있는 parallel-worktree-recovery.test.mjs, issue-start-worktree.test.mjs 도 같다. 또 모듈 로드 시점에 만들어지므로 테스트가 전부 skip 되어도 폴더가 생긴다. 영향은 임시 폴더 누적 정도라 낮다."
+    },
+    {
+      "path": "scripts/benchmark-worktree.test.mjs",
+      "start_line": 20,
+      "end_line": 26,
+      "category": "bug",
+      "severity": "low",
+      "content": "PATH 항목이 상대 경로(예: '.', 'node_modules/.bin')이고 그 안에 wt 가 있으면 symlinkSync(path.join(dir, name), ...) 의 대상도 상대 경로가 된다. 심볼릭 링크의 상대 대상은 링크가 놓인 shadow 폴더 기준으로 풀리므로 모든 링크가 깨져 그 폴더의 다른 실행 파일을 못 찾는다. path.resolve(dir, name) 로 절대 경로를 쓰면 막힌다. 세 파일 공통. readdirSync 가 권한 문제로 실패하면 모듈 로드 단계에서 테스트 파일 전체가 죽는 점도 같은 자리의 위험이다."
+    },
+    {
+      "path": "scripts/benchmark-worktree.test.mjs",
+      "start_line": 34,
+      "end_line": 34,
+      "category": "other",
+      "severity": "low",
+      "content": "이 테스트가 실행하는 scripts/benchmark-worktree.mjs:122-123 에도 wt 가 든 PATH 폴더를 통째로 빼는 같은 PATH_WITHOUT_WT 가 남아 있다(native provider 의 PATH 에 쓰임, :140). 테스트는 이미 wt 를 숨긴 shadow PATH 를 넘기므로 통과하지만, wt 가 /usr/bin·/opt/homebrew/bin 에 있는 장비에서 벤치마크를 직접 돌리면 native 쪽 하위 프로세스가 git·gh 를 PATH 에서 잃는 #437 과 같은 문제가 그대로 남는다. 이번 변경 범위 밖이지만 같은 기준으로 맞출지 후속 확인이 필요하다."
+    }
+  ]
+}
