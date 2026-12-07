@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+import { readFileSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import { analyzeDependencies, readIssueSettings, typeLabels } from './issue-common.mjs';
+
+const USAGE = `사용법: node issue-plan.mjs lint <plan.json>
+
+  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+  -h, --help 사용법을 보인다`;
+
+function usageError(reason) {
+  console.error(`✗ ${reason}\n\n${USAGE}`);
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+if (args.includes('--help') || args.includes('-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+if (!args.length) usageError('명령이 필요하다');
+if (args[0] !== 'lint') usageError(`알 수 없는 명령: ${args[0]}`);
+if (args.length !== 2 || args[1].startsWith('-')) usageError('lint 에 계획 JSON 경로가 필요하다');
+
+const output = (name, value) => console.log(`${name}=${JSON.stringify(value)}`);
+const errors = [];
+const error = (message) => errors.push(message);
+const filled = (value) => typeof value === 'string' && value.trim().length > 0;
+const keyPattern = /^[A-Z][A-Z0-9_-]*$/;
+const tokenPattern = /^\{\{([A-Z][A-Z0-9_-]*)\}\}$/;
+
+try {
+  if (readIssueSettings({ persist: false }).provider?.type === 'jira') {
+    output('ERROR', 'issue-plan 은 GitHub 전용이며 Jira는 지원하지 않는다');
+    process.exit(2);
+  }
+  const file = path.resolve(args[1]);
+  const plan = JSON.parse(readFileSync(file, 'utf8'));
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) throw new Error('계획은 JSON 객체여야 한다');
+  if (!/^version:\d+\.\d+\.\d+$/.test(plan.version ?? '')) error('version 은 version:X.Y.Z 형식이어야 한다');
+  if (!Array.isArray(plan.milestones)) error('milestones 는 배열이어야 한다');
+  if (!Array.isArray(plan.issues) || plan.issues.length === 0) error('issues 는 하나 이상의 항목을 담은 배열이어야 한다');
+  if (plan.sources !== undefined && (!Array.isArray(plan.sources) || plan.sources.some((s) => !filled(s)))) error('sources 는 문서 경로 문자열 배열이어야 한다');
+  if (plan.trackingIssue !== undefined && typeof plan.trackingIssue !== 'boolean') error('trackingIssue 는 boolean 이어야 한다');
+  const milestones = new Map();
+  const orders = new Set();
+  for (const [index, m] of (Array.isArray(plan.milestones) ? plan.milestones : []).entries()) {
+    if (!m || typeof m !== 'object' || !filled(m.name)) { error(`milestones[${index}]: 이름 누락`); continue; }
+    if (milestones.has(m.name)) error(`마일스톤 이름 중복: ${m.name}`);
+    if (!filled(m.description)) error(`마일스톤 설명 누락: ${m.name}`);
+    if (!Number.isInteger(m.order) || m.order < 1) error(`마일스톤 순서는 양의 정수여야 한다: ${m.name}`);
+    else if (orders.has(m.order)) error(`마일스톤 순서 중복: ${m.order}`);
+    else orders.add(m.order);
+    if (!milestones.has(m.name)) milestones.set(m.name, m);
+  }
+  const issues = Array.isArray(plan.issues) ? plan.issues : [];
+  const keys = new Map();
+  const titles = new Set();
+  const used = new Set();
+  const validIssues = [];
+  const bodyDir = realpathSync(path.dirname(file));
+  for (const [index, issue] of issues.entries()) {
+    if (!issue || typeof issue !== 'object' || Array.isArray(issue)) { error(`issues[${index}]: 객체가 필요하다`); continue; }
+    const label = filled(issue.key) ? issue.key : `issues[${index}]`;
+    if (!keyPattern.test(issue.key ?? '')) error(`${label}: key 형식 오류`);
+    else if (keys.has(issue.key)) error(`key 중복: ${issue.key}`);
+    else { keys.set(issue.key, validIssues.length + 1); validIssues.push(issue); }
+    if (!filled(issue.title)) error(`${label}: 제목 누락`);
+    else {
+      if (titles.has(issue.title.trim())) error(`제목 중복: ${issue.title.trim()}`);
+      titles.add(issue.title.trim());
+      if (!/^\[[^\]\n]+\]\s*\S/.test(issue.title)) error(`${label}: 제목에 세그먼트 태그가 필요하다`);
+      if (/#\d+\b/.test(issue.title)) error(`${label}: #숫자 이슈 참조는 사용할 수 없다`);
+    }
+    if (!filled(issue.type) || !typeLabels([issue.type]).length || /^version:/i.test(issue.type)) error(`${label}: 성격 라벨 누락 또는 유효하지 않음`);
+    if (!filled(issue.milestone)) error(`${label}: 마일스톤 누락`);
+    else if (!milestones.has(issue.milestone)) error(`${label}: 정의되지 않은 마일스톤 ${issue.milestone}`);
+    else used.add(issue.milestone);
+    if (!Array.isArray(issue.predecessors)) error(`${label}: predecessors 는 배열이어야 한다`);
+    if (!filled(issue.body)) error(`${label}: 본문 경로 누락`);
+    else {
+      try {
+        const bodyPath = realpathSync(path.resolve(bodyDir, issue.body));
+        const relative = path.relative(bodyDir, bodyPath);
+        if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error('본문은 계획 폴더 안에 있어야 한다');
+        const body = readFileSync(bodyPath, 'utf8');
+        if (!body.trim()) error(`${label}: 본문이 비어 있다`);
+        if (/#\d+\b/.test(body)) error(`${label}: #숫자 이슈 참조는 사용할 수 없다`);
+        for (const token of new Set(body.match(/\{\{[^{}\n]+\}\}|<[^<>\n]+>|\b(?:TODO|TBD|FIXME)\b/g) ?? [])) {
+          const match = token.match(tokenPattern);
+          if (match) {
+            if (!issues.some((i) => i?.key === match[1])) error(`${label}: 본문에 없는 key ${token}`);
+          } else if (!/^<https?:\/\//i.test(token) && !/^<\/?(?:br|img|a|div|details|summary|sub|sup)(?:\s[^<>]*|\/?)>$/i.test(token)) error(`${label}: 자리표시자 ${token}`);
+        }
+      } catch (e) { error(`${label}: 본문을 읽을 수 없다 (${e.message})`); }
+    }
+  }
+  for (const name of milestones.keys()) if (!used.has(name)) error(`빈 마일스톤: ${name}`);
+  const graph = new Map();
+  let badGraph = validIssues.length !== issues.length;
+  for (const issue of issues) {
+    if (!issue || typeof issue !== 'object' || Array.isArray(issue)) continue;
+    const number = keys.get(issue.key);
+    const predecessors = [];
+    for (const token of Array.isArray(issue.predecessors) ? issue.predecessors : []) {
+      const match = typeof token === 'string' && token.match(tokenPattern);
+      if (!match) { error(`${issue.key}: 선행은 {{KEY}} 토큰이어야 한다: ${String(token)}`); badGraph = true; continue; }
+      if (!keys.has(match[1])) { error(`${issue.key}: 없는 선행 key ${token}`); badGraph = true; continue; }
+      const predecessor = keys.get(match[1]);
+      if (predecessors.includes(predecessor)) { error(`${issue.key}: 중복 선행 ${token}`); badGraph = true; continue; }
+      predecessors.push(predecessor);
+      const before = milestones.get(validIssues[predecessor - 1].milestone);
+      const after = milestones.get(issue.milestone);
+      if (before && after && before.order > after.order) error(`마일스톤 순서 위반: ${match[1]} (${before.name}) → ${issue.key} (${after.name})`);
+    }
+    if (!Array.isArray(issue.predecessors)) badGraph = true;
+    if (number && validIssues[number - 1] === issue) graph.set(number, { status: 'open', predecessors });
+  }
+  const analysis = analyzeDependencies(graph);
+  for (const cycle of analysis.cycles) error(`순환: ${cycle.map((n) => validIssues[n - 1].key).join(', ')}`);
+  const assignments = new Map(validIssues.map((issue, i) => [i + 1, milestones.get(issue.milestone)]));
+  for (let pass = 0; pass < validIssues.length; pass += 1) {
+    for (const [n, node] of graph) {
+      for (const p of node.predecessors) {
+        const before = assignments.get(p);
+        const target = assignments.get(n);
+        if (before && target && before.order > target.order) assignments.set(n, before);
+      }
+    }
+  }
+  for (const [n, target] of assignments) {
+    const issue = validIssues[n - 1];
+    if (target && target.name !== issue.milestone) output('SUGGESTION', { key: issue.key, from: issue.milestone, to: target.name });
+  }
+  if (analysis.order && !badGraph) {
+    const waves = new Map();
+    for (const n of analysis.order) {
+      const wave = 1 + Math.max(0, ...graph.get(n).predecessors.map((p) => waves.get(p)));
+      waves.set(n, wave);
+      output('WAVE', { key: validIssues[n - 1].key, wave });
+    }
+  }
+  for (const message of errors) output('ERROR', message);
+  output('RESULT', errors.length ? 'invalid' : 'valid');
+  process.exitCode = errors.length ? 2 : 0;
+} catch (e) {
+  output('ERROR', e.message);
+  output('RESULT', 'invalid');
+  process.exitCode = 2;
+}

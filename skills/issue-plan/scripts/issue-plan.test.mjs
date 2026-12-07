@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { listEvidence, issueWorkFiles } from './issue-common.mjs';
+
+const script = fileURLToPath(new URL('./issue-plan.mjs', import.meta.url));
+const issue = (key, milestone, predecessors = []) => ({ key, title: `[Plugin] ${key}`, type: 'enhancement', milestone, predecessors, body: `${key}.md` });
+const base = () => ({ version: 'version:0.4.5', milestones: [{ name: 'one', description: 'first', order: 1 }, { name: 'two', description: 'second', order: 2 }], issues: [issue('P01', 'one'), issue('P02', 'two', ['{{P01}}'])] });
+function fixture(t, plan = base()) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'issue-plan-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, '.issue', 'plan', 'draft');
+  mkdirSync(dir, { recursive: true });
+  for (const i of plan.issues) if (i?.body) writeFileSync(path.join(dir, i.body), '## 선행 이슈\n{{P01}}\n');
+  const file = path.join(dir, 'plan.json');
+  const save = () => writeFileSync(file, JSON.stringify(plan));
+  save();
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HOME: root } });
+  return { root, dir, file, plan, save, run, lint: () => run('lint', file) };
+}
+const values = (out, key) => out.split('\n').filter((line) => line.startsWith(`${key}=`)).map((line) => JSON.parse(line.slice(key.length + 1)));
+
+test('정상 다이아몬드 계획은 1 기반 최장 선행 wave를 계산하며 파일을 수정하지 않는다', (t) => {
+  const plan = base();
+  plan.issues = [issue('P01', 'one'), issue('P02', 'one', ['{{P01}}']), issue('P03', 'two', ['{{P01}}']), issue('P04', 'two', ['{{P02}}', '{{P03}}'])];
+  const f = fixture(t, plan);
+  const before = readFileSync(f.file, 'utf8');
+  const r = f.lint();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(values(r.stdout, 'WAVE'), [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }, { key: 'P03', wave: 2 }, { key: 'P04', wave: 3 }]);
+  assert.equal(readFileSync(f.file, 'utf8'), before);
+  assert.equal(f.lint().stdout, r.stdout);
+});
+
+test('모든 위반과 마일스톤 재배정안을 함께 보고한다', (t) => {
+  const plan = base();
+  plan.issues = [issue('P01', 'two'), issue('P02', 'one', ['{{P01}}', '{{MISSING}}'])];
+  plan.milestones.push({ name: 'unused', description: 'unused', order: 3 });
+  plan.issues[1].title = plan.issues[0].title;
+  plan.issues[1].type = '';
+  const f = fixture(t, plan);
+  writeFileSync(path.join(f.dir, 'P02.md'), '본문 <작성> {{P01}} {{미작성}} #123');
+  const r = f.lint();
+  assert.equal(r.status, 2);
+  for (const text of ['제목 중복', '성격 라벨', '없는 선행 key', '빈 마일스톤', '자리표시자', '#숫자', '마일스톤 순서 위반']) assert.match(r.stdout, new RegExp(text));
+  assert.deepEqual(values(r.stdout, 'SUGGESTION'), [{ key: 'P02', from: 'one', to: 'two' }]);
+  assert.deepEqual(values(r.stdout, 'WAVE'), []);
+});
+
+test('순환과 자기 순환을 검출하고 wave는 내지 않는다', (t) => {
+  const plan = base();
+  plan.issues[0].predecessors = ['{{P02}}'];
+  plan.issues.push(issue('P03', 'two', ['{{P03}}']));
+  const r = fixture(t, plan).lint();
+  assert.equal(r.status, 2);
+  assert.deepEqual(values(r.stdout, 'ERROR').filter((x) => x.startsWith('순환:')), ['순환: P01, P02', '순환: P03']);
+  assert.deepEqual(values(r.stdout, 'WAVE'), []);
+  assert.deepEqual(values(r.stdout, 'SUGGESTION'), [{ key: 'P01', from: 'one', to: 'two' }]);
+});
+
+test('재배정안은 연쇄 선행까지 전파한다', (t) => {
+  const plan = base();
+  plan.issues = [issue('P01', 'two'), issue('P02', 'one', ['{{P01}}']), issue('P03', 'one', ['{{P02}}'])];
+  const r = fixture(t, plan).lint();
+  assert.equal(r.status, 2);
+  assert.deepEqual(values(r.stdout, 'SUGGESTION'), [{ key: 'P02', from: 'one', to: 'two' }, { key: 'P03', from: 'one', to: 'two' }]);
+});
+
+test('중복 key, 누락 및 잘못된 필드와 숫자 참조를 검증한다', (t) => {
+  const plan = base();
+  plan.issues[1] = { ...issue('P01', 'absent', ['P01', '#123']), title: '태그 없음 #123', type: 'status:open', body: 'missing.md' };
+  const r = fixture(t, plan).lint();
+  assert.equal(r.status, 2);
+  for (const text of ['key 중복', '세그먼트', '#숫자', '성격 라벨', '정의되지 않은 마일스톤', '토큰이어야']) assert.match(r.stdout, new RegExp(text));
+});
+
+test('본문 경계 탈출과 누락, 잘못된 JSON 및 설정을 실패 처리한다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.root, 'outside.md'), '외부');
+  symlinkSync(path.join(f.root, 'outside.md'), path.join(f.dir, 'link.md'));
+  f.plan.issues[0].body = 'link.md';
+  f.plan.issues[1].body = 'missing.md';
+  f.save();
+  const r = f.lint();
+  assert.equal(r.status, 2);
+  assert.equal(values(r.stdout, 'ERROR').filter((s) => s.includes('본문을 읽을 수 없다')).length, 2);
+  writeFileSync(f.file, '{');
+  assert.equal(f.lint().status, 2);
+  mkdirSync(path.join(f.root, '.issue'), { recursive: true });
+  writeFileSync(path.join(f.root, '.issue', 'settings.json'), '{');
+  assert.equal(f.lint().status, 2);
+});
+
+test('Jira 설정은 읽기 전용으로 거부하고 도움말과 인자 오류를 처리한다', (t) => {
+  const f = fixture(t);
+  const settings = path.join(f.root, '.issue', 'settings.json');
+  writeFileSync(settings, JSON.stringify({ provider: { type: 'jira' } }));
+  const r = f.lint();
+  assert.equal(r.status, 2);
+  assert.match(r.stdout, /GitHub 전용.*Jira/);
+  assert.equal(f.run('--help').status, 0);
+  assert.equal(f.run().status, 2);
+  assert.equal(f.run('lint').status, 2);
+  assert.equal(f.run('bogus').status, 2);
+  assert.deepEqual(JSON.parse(readFileSync(settings, 'utf8')), { provider: { type: 'jira' } });
+});
+
+test('계획 폴더는 기존 이슈 증거 및 작업 파일 탐색에 섞이지 않는다', (t) => {
+  const f = fixture(t);
+  const evidence = path.join(f.root, '.issue', '17', 'evidence');
+  mkdirSync(evidence, { recursive: true });
+  writeFileSync(path.join(evidence, 'comment.md'), '증거');
+  const before = listEvidence(f.root, 17);
+  mkdirSync(path.join(f.root, '.issue', 'plan', 'evidence'), { recursive: true });
+  writeFileSync(path.join(f.root, '.issue', 'plan', 'evidence', 'unrelated.md'), '계획');
+  assert.deepEqual(listEvidence(f.root, 17), before);
+  assert.deepEqual(before, ['.issue/17/evidence/comment.md']);
+  assert.deepEqual(issueWorkFiles(['?? .issue/17/evidence/pr-body.md', '?? .issue/plan/draft/plan.json']), ['.issue/17/evidence/pr-body.md']);
+});

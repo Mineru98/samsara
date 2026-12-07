@@ -16,6 +16,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** 인자 없음이 정상 실행(scan·dry-run)인 CLI 는 none 을 false 로 둔다. */
 const NODE_CLIS = [
   ['skills/issue-create/scripts/issue-create.mjs', true],
+  ['skills/issue-plan/scripts/issue-plan.mjs', true],
   ['skills/issue-start/scripts/issue-start.mjs', true],
   ['skills/issue-end/scripts/issue-end.mjs', true],
   ['skills/issue-merge/scripts/issue-merge.mjs', true],
