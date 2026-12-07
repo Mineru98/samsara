@@ -1,4 +1,4 @@
-comment bash: GH_CWD=<tmp>/managed hook: deny
+comment bash: GH_CWD=<tmp>/managed hook: allow
 heredoc bash: text\
 GH_CWD=<tmp>/managed hook: allow
 failed cd bash: GH_CWD=<tmp>/managed hook: allow
