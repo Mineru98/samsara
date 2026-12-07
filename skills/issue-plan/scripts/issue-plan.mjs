@@ -63,7 +63,7 @@ try {
   for (const [index, issue] of issues.entries()) {
     if (!issue || typeof issue !== 'object' || Array.isArray(issue)) { error(`issues[${index}]: 객체가 필요하다`); continue; }
     const label = filled(issue.key) ? issue.key : `issues[${index}]`;
-    if (!keyPattern.test(issue.key ?? '')) error(`${label}: key 형식 오류`);
+    if (typeof issue.key !== 'string' || !keyPattern.test(issue.key)) error(`${label}: key 형식 오류`);
     else if (keys.has(issue.key)) error(`key 중복: ${issue.key}`);
     else { keys.set(issue.key, validIssues.length + 1); validIssues.push(issue); }
     if (!filled(issue.title)) error(`${label}: 제목 누락`);
@@ -86,12 +86,15 @@ try {
         if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error('본문은 계획 폴더 안에 있어야 한다');
         const body = readFileSync(bodyPath, 'utf8');
         if (!body.trim()) error(`${label}: 본문이 비어 있다`);
-        if (/#\d+\b/.test(body)) error(`${label}: #숫자 이슈 참조는 사용할 수 없다`);
-        for (const token of new Set(body.match(/<!--[\s\S]*?-->|\{\{[^{}\n]+\}\}|<(?:"[^"\n]*"|'[^'\n]*'|[^<>\n])+>|\b(?:TODO|TBD|FIXME)\b/g) ?? [])) {
+        const referenceText = body.replace(/<!--[\s\S]*?-->|https?:\/\/[^\s<>()]+|(?<=\]\()#[^\s)]+|<\/?[a-z][a-z0-9-]*(?:\s+(?:"[^"]*"|'[^']*'|[^'">])*)?\s*\/?>/gi, '');
+        if (/#\d+\b/.test(referenceText)) error(`${label}: #숫자 이슈 참조는 사용할 수 없다`);
+        for (const token of new Set(body.match(/<!--[\s\S]*?-->|https?:\/\/[^\s<>()]+|\{\{[^{}\n]+\}\}|<(?:"[^"\n]*"|'[^'\n]*'|[^<>\n])+>|\b(?:TODO|TBD|FIXME)\b/g) ?? [])) {
           const match = token.match(tokenPattern);
           if (match) {
             if (!issues.some((i) => i?.key === match[1])) error(`${label}: 본문에 없는 key ${token}`);
-          } else if (!/^<!--[\s\S]*-->$/.test(token)
+          } else if (/^<issue\s+title>$/i.test(token)) error(`${label}: 자리표시자 ${token}`);
+          else if (!/^<!--[\s\S]*-->$/.test(token)
+            && !/^https?:\/\//.test(token)
             && !/^<(?:[a-z][a-z0-9+.-]{1,31}:[^\s<>]*|[^\s<>@]+@[^\s<>@]+)>$/i.test(token)
             && !/^<\/?[a-z][a-z0-9-]*(?:\s+[a-z_:][a-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>$/i.test(token)) error(`${label}: 자리표시자 ${token}`);
         }
@@ -108,7 +111,14 @@ try {
           if (fence) continue;
           if (/^##\s+선행 이슈\s*$/.test(line)) { inSection = true; continue; }
           if (/^#{1,2}\s/.test(line)) { inSection = false; continue; }
-          if (inSection) for (const token of line.match(/\{\{[A-Z][A-Z0-9_-]*\}\}/g) ?? []) bodyPredecessors.add(token);
+          if (inSection) {
+            const content = line.trim().replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, '');
+            if (content && content !== '없음' && !tokenPattern.test(content)) {
+              error(`${label}: 선행 이슈는 {{KEY}} 토큰이어야 한다: ${content}`);
+              badBodyGraph = true;
+            }
+            for (const token of line.match(/\{\{[A-Z][A-Z0-9_-]*\}\}/g) ?? []) bodyPredecessors.add(token);
+          }
         }
         if (Array.isArray(issue.predecessors)) {
           const declared = new Set(issue.predecessors);

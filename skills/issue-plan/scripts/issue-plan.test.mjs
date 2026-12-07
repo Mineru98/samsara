@@ -63,6 +63,66 @@ test('본문 선행과 predecessors의 양방향 불일치를 거부하고 잘�
   assert.deepEqual(values(r.stdout, 'WAVE'), []);
 });
 
+test('선행 섹션의 토큰 없는 참조를 거부한다', (t) => {
+  const plan = base();
+  plan.issues = [issue('P01', 'two'), issue('P02', 'one')];
+  const f = fixture(t, plan);
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- P01\n');
+  const r = f.lint();
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(values(r.stdout, 'RESULT')[0], 'invalid');
+  assert.match(r.stdout, /선행.*토큰/);
+  assert.deepEqual(values(r.stdout, 'WAVE'), []);
+});
+
+test('영문 이슈 제목 자리표시자는 거부하고 HTML은 허용한다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n## 설명\n<issue title>\n');
+  const r = f.lint();
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(values(r.stdout, 'RESULT')[0], 'invalid');
+  assert.match(r.stdout, /자리표시자 <issue title>/);
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n## 설명\n<details open><summary>설명</summary></details>\n');
+  const html = f.lint();
+  assert.equal(html.status, 0, html.stdout + html.stderr);
+  assert.equal(values(html.stdout, 'RESULT')[0], 'valid');
+});
+
+test('일반 URL의 TODO는 허용하고 본문의 TODO는 거부한다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n## 설명\nhttps://example.com/TODO [링크](https://example.com/FIXME)\n');
+  const r = f.lint();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(values(r.stdout, 'RESULT')[0], 'valid');
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n## 설명\nhttps://example.com/TODO\nTODO\n');
+  const unfinished = f.lint();
+  assert.equal(unfinished.status, 2, unfinished.stdout + unfinished.stderr);
+  assert.match(unfinished.stdout, /자리표시자 TODO/);
+});
+
+test('HTML 속성과 URL fragment의 숫자는 이슈 참조가 아니다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n## 설명\n<div style="color: #123">설명</div> https://example.com/#123 [링크](https://example.com/#456) [문서](#789)\n');
+  const r = f.lint();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(values(r.stdout, 'RESULT')[0], 'valid');
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n## 설명\n이슈 #123\n');
+  const reference = f.lint();
+  assert.equal(reference.status, 2, reference.stdout + reference.stderr);
+  assert.match(reference.stdout, /#숫자 이슈 참조/);
+});
+
+test('문자열이 아닌 key는 거부하고 wave를 출력하지 않는다', (t) => {
+  const plan = base();
+  plan.milestones = [plan.milestones[0]];
+  plan.issues = [issue(['P01'], 'one')];
+  const r = fixture(t, plan).lint();
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(values(r.stdout, 'RESULT')[0], 'invalid');
+  assert.match(r.stdout, /key 형식 오류/);
+  assert.deepEqual(values(r.stdout, 'WAVE'), []);
+});
+
 test('정상 Markdown과 HTML은 자리표시자가 아니며 선행 섹션 밖의 토큰은 선행이 아니다', (t) => {
   const f = fixture(t);
   writeFileSync(path.join(f.dir, 'P02.md'), '```md\n## 선행 이슈\n- {{P02}}\n```\n## 선행 이슈\n- {{P01}}\n<!-- {{P02}} <작성> -->\n~~~\n{{P02}}\n~~~\n## 후행 이슈\n- {{P02}}\n<table><tr><td>내용</td></tr></table>\n<p><code>예시</code></p>\n<custom-element title="a > b">내용</custom-element>\n<https://example.com>\n<user@example.com>\n');

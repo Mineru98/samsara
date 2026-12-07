@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkShared, sharedCopies } from './build-shared-modules.mjs';
+import { checkShared, SHARED_MODULES, sharedCopies } from './build-shared-modules.mjs';
 
 /*
  * 이슈 #56, #196. check-shared.sh 는 tools/shared/ 원본과 각 스킬 사본을 파일 전체로 비교한다.
@@ -30,7 +30,8 @@ function check(root) {
 test('현재 사본은 공통 모듈 검사를 통과한다', (t) => {
   const r = check(fixture(t));
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /shared modules: 20 sources, 76 copies match/);
+  const copies = SHARED_MODULES.reduce((count, { skills }) => count + skills.length, 0);
+  assert.match(r.stdout, new RegExp(`shared modules: ${SHARED_MODULES.length} sources, ${copies} copies match`));
 });
 
 test('어느 사본이든 처음·가운데·끝 한 바이트만 달라도 drift 로 잡는다', (t) => {
