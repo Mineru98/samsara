@@ -504,21 +504,25 @@ export function dependencyCheck(tracker, body) {
 }
 
 function githubRemote(root, name) {
-  const remote = git(['remote', 'get-url', name], { cwd: root }).out.trim();
+  const remote = git(['remote', 'get-url', name], { cwd: root }).out.trim()
+    .replace(/^ssh:\/\/git@ssh\.github\.com:443\//i, 'ssh://git@github.com/');
   const match = remote.match(/^(?:[a-z][a-z0-9+.-]*:\/\/(?:[^@/]+@)?|[^@/]+@)([^/:]+)[:/]([^/]+)\/([^/]+?)(?:\.git)?$/i);
   return match ? { host: match[1], slug: `${match[2]}/${match[3]}` } : null;
 }
 
 function qualifyGithubTarget(root, target) {
-  if (target.split('/').length !== 2) return target;
-  const result = spawnSync('gh', ['browse', '--settings', '--repo', target], {
-    cwd: root, encoding: 'utf8', timeout: 5000, env: { ...process.env, GH_BROWSER: 'echo', BROWSER: 'echo', GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GH_FORCE_TTY: '' },
+  if (target && target.split('/').length !== 2) return target;
+  const args = ['browse', '--settings'];
+  if (target) args.push('--repo', target);
+  const result = spawnSync('gh', args, {
+    cwd: root, encoding: 'utf8', timeout: 5000, env: { ...process.env, GH_BROWSER: 'echo', BROWSER: 'echo', GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GH_FORCE_TTY: '', GH_TOKEN: 'local-probe', GITHUB_TOKEN: 'local-probe', GH_ENTERPRISE_TOKEN: 'local-probe', GITHUB_ENTERPRISE_TOKEN: 'local-probe' },
   });
   if (result.status !== 0) return null;
   try {
     const url = new URL(result.stdout.trim());
-    if (url.protocol !== 'https:' || url.pathname.toLowerCase() !== `/${target}/settings`.toLowerCase()) return null;
-    return `${url.host}/${target}`;
+    const match = url.pathname.match(/^\/([^/]+\/[^/]+)\/settings$/);
+    if (url.protocol !== 'https:' || !match || (target && match[1].toLowerCase() !== target.toLowerCase())) return null;
+    return `${url.host}/${match[1]}`;
   } catch {
     return null;
   }
@@ -593,7 +597,6 @@ function cmdCreate(root, opts, tracker) {
     console.log(`  본문에서 Claude Code attribution 푸터·세션 링크 ${sanitized.removed.length}줄 ${verb}:`);
     for (const item of sanitized.removed) console.log(`    ${item.line}행: ${item.text}`);
     console.log(`ATTRIBUTION_REMOVED=${sanitized.removed.length}`);
-    if (!opts.dryRun) writeFileSync(bodyPath, sanitized.text);
   }
 
   if (tracker.provider === 'jira' && !opts.dryRun) {
@@ -604,6 +607,8 @@ function cmdCreate(root, opts, tracker) {
       process.exit(4);
     }
   }
+
+  if (sanitized.removed.length && !opts.dryRun) writeFileSync(bodyPath, sanitized.text);
 
   const deps = dependencyCheck(tracker, sanitized.text);
   if (deps) {
@@ -790,12 +795,10 @@ function main() {
     const explicit = opts.repo || configuredRepo || process.env.GH_REPO;
     let target = explicit;
     if (!target && origin) {
-      const defaults = git(['config', '--get-regexp', '^remote\\..*\\.gh-resolved$'], { cwd: root });
       const remoteList = git(['remote'], { cwd: root });
       const remotes = remoteList.out.trim().split('\n').filter(Boolean);
-      if ((defaults.code === 0 || defaults.code === 1) && !defaults.out.trim() && remoteList.code === 0 && remotes.length === 1 && remotes[0] === 'origin') {
-        const inferred = qualifyGithubTarget(root, origin.slug);
-        if (matchesOrigin(inferred, origin)) target = inferred;
+      if (remoteList.code === 0 && remotes.length === 1 && remotes[0] === 'origin') {
+        target = qualifyGithubTarget(root);
       }
     }
     opts.targetRepo = target && qualifyGithubTarget(root, target);

@@ -234,7 +234,7 @@ test('create requires an explicit body validation reason for another --repo with
   writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
-if (args[0] === 'browse') { console.log('https://github.com/' + args[args.indexOf('--repo') + 1] + '/settings'); process.exit(0); }
+if (args[0] === 'browse') { console.log('https://github.com/' + (args.includes('--repo') ? args[args.indexOf('--repo') + 1] : 'local/proj') + '/settings'); process.exit(0); }
 fs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\\n');
 if (args.join(' ') === 'auth status') process.exit(0);
 if (args[0] === 'issue' && args[1] === 'create') console.log('https://github.com/o/r/issues/123');
@@ -297,7 +297,7 @@ test('create validates the configured GitHub target and GH_REPO before registrat
   const bin = path.join(home, 'bin');
   mkdirSync(bin);
   const log = path.join(home, 'gh.log');
-  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args[0] === 'browse') { const host = process.env.GH_HOST || (fs.existsSync(process.env.GH_CONFIG_DIR + '/hosts.yml') ? 'enterprise.example' : 'github.com'); console.log('https://' + host + '/' + args[args.indexOf('--repo') + 1] + '/settings'); process.exit(0); }\nfs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\\n');\nif (args[0] === 'auth') process.exit(0);\nif (args[0] === 'issue') console.log('https://github.com/local/proj/issues/123');\n`);
+  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args[0] === 'browse') { if (!args.includes('--repo') && process.env.GH_HOST && process.env.GH_HOST !== 'github.com') process.exit(1); const cp = require('node:child_process'); const configured = cp.spawnSync('git', ['config', '--get', 'remote.origin.gh-resolved'], { encoding: 'utf8' }).stdout.trim(); const repo = args.includes('--repo') ? args[args.indexOf('--repo') + 1] : (configured && configured !== 'base' ? configured : 'local/proj'); const host = args.includes('--repo') ? (process.env.GH_HOST || (fs.existsSync(process.env.GH_CONFIG_DIR + '/hosts.yml') ? 'enterprise.example' : 'github.com')) : 'github.com'; console.log('https://' + host + '/' + repo + '/settings'); process.exit(0); }\nfs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\\n');\nif (args[0] === 'auth') process.exit(0);\nif (args[0] === 'issue') console.log('https://github.com/local/proj/issues/123');\n`);
   chmodSync(path.join(bin, 'gh'), 0o755);
   const run = (settings, env, extra = [], dryRun = true) => {
     writeFileSync(path.join(home, '.issue/settings.json'), JSON.stringify(settings));
@@ -317,6 +317,12 @@ test('create validates the configured GitHub target and GH_REPO before registrat
   assert.equal(run({}, { GH_REPO: 'other/proj' }, ['--skip-body-validation', '확인 완료']).status, 0);
   assert.equal(run({ provider: { github: { repo: '' } } }, { GH_REPO: 'other/proj' }, [], false).status, 2);
   assert.equal(readFileSync(log, 'utf8'), '');
+  sh(repo, 'git', ['config', 'remote.origin.gh-resolved', 'base']);
+  assert.equal(run({}, {}).status, 0);
+  sh(repo, 'git', ['config', '--unset', 'remote.origin.gh-resolved']);
+  sh(repo, 'git', ['remote', 'set-url', 'origin', 'ssh://git@ssh.github.com:443/local/proj.git']);
+  assert.equal(run({}, { GH_REPO: 'github.com/local/proj' }).status, 0);
+  sh(repo, 'git', ['remote', 'set-url', 'origin', 'https://github.com/local/proj.git']);
   sh(repo, 'git', ['tag', 'v1.2.3']);
   assert.match(run({}, { GH_REPO: 'github.com/local/proj' }).stdout, /VERSION_LABEL=version:1\.2\.4/);
   assert.match(run({ provider: { github: { repo: 'local/proj' } } }, {}).stdout, /VERSION_LABEL=version:1\.2\.4/);
@@ -355,6 +361,30 @@ test('create validates the configured GitHub target and GH_REPO before registrat
   assert.equal(run({}, { GH_REPO: 'local/proj' }).status, 2);
 });
 
+test('GitHub dry-run validates locally without authenticated credentials', t => {
+  const gh = spawnSync('gh', ['--version'], { encoding: 'utf8' });
+  if (gh.status !== 0) return t.skip('gh unavailable');
+  const repo = fixture(t, { files: { 'body.md': draft } });
+  const home = mkdtempSync(path.join(tmpdir(), 'issue-create-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = { ...process.env, HOME: home, USERPROFILE: home, GH_CONFIG_DIR: home, GH_HOST: '', GH_REPO: '',
+    GH_TOKEN: '', GITHUB_TOKEN: '', GH_ENTERPRISE_TOKEN: '', GITHUB_ENTERPRISE_TOKEN: '',
+    HTTPS_PROXY: 'http://127.0.0.1:1', ALL_PROXY: 'http://127.0.0.1:1' };
+  const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
+  assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env }).status, 0);
+  sh(repo, 'git', ['config', 'remote.origin.gh-resolved', 'base']);
+  assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env }).status, 0);
+  sh(repo, 'git', ['config', 'remote.origin.gh-resolved', 'local/proj']);
+  assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env }).status, 0);
+  sh(repo, 'git', ['config', '--unset', 'remote.origin.gh-resolved']);
+  sh(repo, 'git', ['remote', 'set-url', 'origin', 'ssh://git@ssh.github.com:443/local/proj.git']);
+  assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env }).status, 0);
+  writeFileSync(path.join(repo, 'body.md'), 'x');
+  const invalid = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env });
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stderr, /누락된 섹션/);
+});
+
 test('Jira create reports body validation errors before authentication in both modes', t => {
   const repo = fixture(t, { files: { 'body.md': 'x' } });
   const home = mkdtempSync(path.join(tmpdir(), 'issue-create-home-'));
@@ -375,6 +405,10 @@ test('Jira create reports body validation errors before authentication in both m
   const missingAuth = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env });
   assert.equal(missingAuth.status, 4);
   assert.match(missingAuth.stderr, /인증 실패/);
+  const original = draft + '\nGenerated by Claude Code\n';
+  writeFileSync(path.join(repo, 'body.md'), original);
+  assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env }).status, 4);
+  assert.equal(readFileSync(path.join(repo, 'body.md'), 'utf8'), original);
 });
 
 test('create normalizes comma-separated labels for both validation and registration', t => {
@@ -429,7 +463,7 @@ test('create registers the validated body even when authentication changes the s
   writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
-if (args[0] === 'browse') console.log('https://github.com/' + args[args.indexOf('--repo') + 1] + '/settings');
+if (args[0] === 'browse') console.log('https://github.com/' + (args.includes('--repo') ? args[args.indexOf('--repo') + 1] : 'local/proj') + '/settings');
 else if (args[0] === 'auth') fs.writeFileSync(process.env.TEST_BODY, 'x');
 else if (args[0] === 'issue' && args[1] === 'create') {
   const bodyFile = args[args.indexOf('--body-file') + 1];
