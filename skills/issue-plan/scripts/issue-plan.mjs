@@ -58,6 +58,7 @@ try {
   const titles = new Set();
   const used = new Set();
   const validIssues = [];
+  let badBodyGraph = false;
   const bodyDir = realpathSync(path.dirname(file));
   for (const [index, issue] of issues.entries()) {
     if (!issue || typeof issue !== 'object' || Array.isArray(issue)) { error(`issues[${index}]: 객체가 필요하다`); continue; }
@@ -77,7 +78,7 @@ try {
     else if (!milestones.has(issue.milestone)) error(`${label}: 정의되지 않은 마일스톤 ${issue.milestone}`);
     else used.add(issue.milestone);
     if (!Array.isArray(issue.predecessors)) error(`${label}: predecessors 는 배열이어야 한다`);
-    if (!filled(issue.body)) error(`${label}: 본문 경로 누락`);
+    if (!filled(issue.body)) { error(`${label}: 본문 경로 누락`); badBodyGraph = true; }
     else {
       try {
         const bodyPath = realpathSync(path.resolve(bodyDir, issue.body));
@@ -86,18 +87,42 @@ try {
         const body = readFileSync(bodyPath, 'utf8');
         if (!body.trim()) error(`${label}: 본문이 비어 있다`);
         if (/#\d+\b/.test(body)) error(`${label}: #숫자 이슈 참조는 사용할 수 없다`);
-        for (const token of new Set(body.match(/\{\{[^{}\n]+\}\}|<[^<>\n]+>|\b(?:TODO|TBD|FIXME)\b/g) ?? [])) {
+        for (const token of new Set(body.match(/<!--[\s\S]*?-->|\{\{[^{}\n]+\}\}|<(?:"[^"\n]*"|'[^'\n]*'|[^<>\n])+>|\b(?:TODO|TBD|FIXME)\b/g) ?? [])) {
           const match = token.match(tokenPattern);
           if (match) {
             if (!issues.some((i) => i?.key === match[1])) error(`${label}: 본문에 없는 key ${token}`);
-          } else if (!/^<https?:\/\//i.test(token) && !/^<\/?(?:br|img|a|div|details|summary|sub|sup)(?:\s[^<>]*|\/?)>$/i.test(token)) error(`${label}: 자리표시자 ${token}`);
+          } else if (!/^<!--[\s\S]*-->$/.test(token)
+            && !/^<(?:[a-z][a-z0-9+.-]{1,31}:[^\s<>]*|[^\s<>@]+@[^\s<>@]+)>$/i.test(token)
+            && !/^<\/?[a-z][a-z0-9-]*(?:\s+[a-z_:][a-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>$/i.test(token)) error(`${label}: 자리표시자 ${token}`);
         }
-      } catch (e) { error(`${label}: 본문을 읽을 수 없다 (${e.message})`); }
+        const bodyPredecessors = new Set();
+        let inSection = false;
+        let fence = null;
+        for (const line of body.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, '')).split(/\r?\n/)) {
+          const marker = line.match(/^ {0,3}(`{3,}|~{3,})/);
+          if (marker) {
+            if (!fence) fence = marker[1];
+            else if (marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null;
+            continue;
+          }
+          if (fence) continue;
+          if (/^##\s+선행 이슈\s*$/.test(line)) { inSection = true; continue; }
+          if (/^#{1,2}\s/.test(line)) { inSection = false; continue; }
+          if (inSection) for (const token of line.match(/\{\{[A-Z][A-Z0-9_-]*\}\}/g) ?? []) bodyPredecessors.add(token);
+        }
+        if (Array.isArray(issue.predecessors)) {
+          const declared = new Set(issue.predecessors);
+          if ([...bodyPredecessors].some((token) => !declared.has(token)) || [...declared].some((token) => !bodyPredecessors.has(token))) {
+            error(`${label}: 본문 선행 이슈와 predecessors 불일치`);
+            badBodyGraph = true;
+          }
+        }
+      } catch (e) { error(`${label}: 본문을 읽을 수 없다 (${e.message})`); badBodyGraph = true; }
     }
   }
   for (const name of milestones.keys()) if (!used.has(name)) error(`빈 마일스톤: ${name}`);
   const graph = new Map();
-  let badGraph = validIssues.length !== issues.length;
+  let badGraph = badBodyGraph || validIssues.length !== issues.length;
   for (const issue of issues) {
     if (!issue || typeof issue !== 'object' || Array.isArray(issue)) continue;
     const number = keys.get(issue.key);

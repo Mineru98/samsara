@@ -15,7 +15,7 @@ function fixture(t, plan = base()) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = path.join(root, '.issue', 'plan', 'draft');
   mkdirSync(dir, { recursive: true });
-  for (const i of plan.issues) if (i?.body) writeFileSync(path.join(dir, i.body), '## 선행 이슈\n{{P01}}\n');
+  for (const i of plan.issues) if (i?.body) writeFileSync(path.join(dir, i.body), `## 선행 이슈\n${(i.predecessors ?? []).map((p) => `- ${p}`).join('\n')}\n`);
   const file = path.join(dir, 'plan.json');
   const save = () => writeFileSync(file, JSON.stringify(plan));
   save();
@@ -34,6 +34,41 @@ test('정상 다이아몬드 계획은 1 기반 최장 선행 wave를 계산하�
   assert.deepEqual(values(r.stdout, 'WAVE'), [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }, { key: 'P03', wave: 2 }, { key: 'P04', wave: 3 }]);
   assert.equal(readFileSync(f.file, 'utf8'), before);
   assert.equal(f.lint().stdout, r.stdout);
+});
+
+test('본문 선행과 predecessors의 양방향 불일치를 거부하고 잘못된 wave를 내지 않는다', (t) => {
+  const plan = base();
+  plan.issues = [issue('P01', 'two'), issue('P02', 'one')];
+  const f = fixture(t, plan);
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n- {{P01}}\n');
+  let r = f.lint();
+  assert.equal(r.status, 2, r.stdout);
+  assert.match(r.stdout, /선행.*불일치/);
+  assert.deepEqual(values(r.stdout, 'WAVE'), []);
+
+  plan.issues[1].predecessors = ['{{P01}}'];
+  f.save();
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n없음\n## 후행 이슈\n- {{P01}}\n');
+  r = f.lint();
+  assert.equal(r.status, 2, r.stdout);
+  assert.match(r.stdout, /선행.*불일치/);
+  assert.deepEqual(values(r.stdout, 'WAVE'), []);
+
+  plan.issues[1].predecessors = [];
+  f.save();
+  writeFileSync(path.join(f.dir, 'P02.md'), '## 선행 이슈\n없음\n## 설명\n본문\n## 선행 이슈\n- {{P01}}\n');
+  r = f.lint();
+  assert.equal(r.status, 2, r.stdout);
+  assert.match(r.stdout, /선행.*불일치/);
+  assert.deepEqual(values(r.stdout, 'WAVE'), []);
+});
+
+test('정상 Markdown과 HTML은 자리표시자가 아니며 선행 섹션 밖의 토큰은 선행이 아니다', (t) => {
+  const f = fixture(t);
+  writeFileSync(path.join(f.dir, 'P02.md'), '```md\n## 선행 이슈\n- {{P02}}\n```\n## 선행 이슈\n- {{P01}}\n<!-- {{P02}} <작성> -->\n~~~\n{{P02}}\n~~~\n## 후행 이슈\n- {{P02}}\n<table><tr><td>내용</td></tr></table>\n<p><code>예시</code></p>\n<custom-element title="a > b">내용</custom-element>\n<https://example.com>\n<user@example.com>\n');
+  const r = f.lint();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(values(r.stdout, 'WAVE'), [{ key: 'P01', wave: 1 }, { key: 'P02', wave: 2 }]);
 });
 
 test('모든 위반과 마일스톤 재배정안을 함께 보고한다', (t) => {
