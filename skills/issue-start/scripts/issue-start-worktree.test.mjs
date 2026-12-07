@@ -12,9 +12,30 @@ import { IGNORE_BLOCK, IGNORE_MARKER } from './issue-common.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const BRANCH = 'fix/7-demo';
+/**
+ * wt·git-wt 만 숨긴 PATH. 이 둘이 든 폴더는 빼고, 그 자리에 나머지 항목을 심볼릭 링크로 둔 임시 폴더를 넣는다.
+ * wt 가 git·gh 와 같은 폴더(/usr/bin, /opt/homebrew/bin)에 있어도 git·gh 는 그대로 찾는다(#437).
+ */
+function pathWithoutWt() {
+  const hidden = ['wt', 'git-wt'];
+  let shadowRoot = null;
+  const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map((dir) => {
+    if (!hidden.some((name) => existsSync(path.join(dir, name)))) return dir;
+    if (!shadowRoot) {
+      shadowRoot = mkdtempSync(path.join(tmpdir(), 'path-without-wt-'));
+      process.on('exit', () => rmSync(shadowRoot, { recursive: true, force: true }));
+    }
+    const shadow = mkdtempSync(path.join(shadowRoot, 'dir-'));
+    for (const name of readdirSync(dir)) {
+      if (!hidden.includes(name)) symlinkSync(path.join(dir, name), path.join(shadow, name));
+    }
+    return shadow;
+  });
+  return dirs.join(path.delimiter);
+}
+
 // git.provider 미설정은 wt 가 있으면 Worktrunk 를 쓴다(#435). 장비의 wt 와 무관하게 native 흐름을 보도록 기본 PATH 에서 뺀다.
-const PATH_WITHOUT_WT = (process.env.PATH ?? '').split(path.delimiter)
-  .filter((dir) => dir && !['wt', 'git-wt'].some((name) => existsSync(path.join(dir, name)))).join(path.delimiter);
+const PATH_WITHOUT_WT = pathWithoutWt();
 
 function sh(cwd, cmd, args, env) {
   const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8' });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -9,8 +9,29 @@ import { fileURLToPath } from 'node:url';
 import { MIN_SAMPLES, median, p95, verdict } from './benchmark-worktree.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'benchmark-worktree.mjs');
-const PATH_WITHOUT_WT = (process.env.PATH ?? '').split(path.delimiter)
-  .filter((dir) => dir && !existsSync(path.join(dir, 'wt'))).join(path.delimiter);
+/**
+ * wt·git-wt 만 숨긴 PATH. 이 둘이 든 폴더는 빼고, 그 자리에 나머지 항목을 심볼릭 링크로 둔 임시 폴더를 넣는다.
+ * wt 가 git·gh 와 같은 폴더(/usr/bin, /opt/homebrew/bin)에 있어도 git·gh 는 그대로 찾는다(#437).
+ */
+function pathWithoutWt() {
+  const hidden = ['wt', 'git-wt'];
+  let shadowRoot = null;
+  const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map((dir) => {
+    if (!hidden.some((name) => existsSync(path.join(dir, name)))) return dir;
+    if (!shadowRoot) {
+      shadowRoot = mkdtempSync(path.join(tmpdir(), 'path-without-wt-'));
+      process.on('exit', () => rmSync(shadowRoot, { recursive: true, force: true }));
+    }
+    const shadow = mkdtempSync(path.join(shadowRoot, 'dir-'));
+    for (const name of readdirSync(dir)) {
+      if (!hidden.includes(name)) symlinkSync(path.join(dir, name), path.join(shadow, name));
+    }
+    return shadow;
+  });
+  return dirs.join(path.delimiter);
+}
+
+const PATH_WITHOUT_WT = pathWithoutWt();
 
 test('wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run 이며 29.5 조건과 median·p95·실패율을 남긴다', (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'bench-test-'));
