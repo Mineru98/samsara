@@ -1687,7 +1687,7 @@ const ALLOWED_OPTIONS = {
   close: ['issue', 'comment-file', 'no-status', 'integration'],
   cleanup: ['worktree', 'branch', 'head', 'force', 'dry-run', 'recover'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
-  resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'dry-run'],
+  resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'checks-file', 'dry-run'],
   ci: ['set'],
   status: ['issue', 'repo', 'dry-run'],
 };

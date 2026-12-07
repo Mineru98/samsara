@@ -247,16 +247,19 @@ node <skill>/scripts/issue-merge.mjs resolver run --worktree <경로> --step 1 \
   --prompt-file <plan-dir>/resolve-<번호>-step1.md --out <plan-dir>/resolve-<번호>-step1.json
 ```
 
-`run` 은 그 단계의 모델·effort 를 실행 시점 최신 버전으로 해석해 `codex exec` 또는 `claude -p` 를 워크트리에서 부른다.
-resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이면 해소 실패로 센다. 경우는 셋이다.
+agy에서 검사가 필요하면 위 명령에 `--checks-file <plan-dir>/checks.json`을 추가한다. `--checks-file`은 agy에서만 쓴다. 호출자가 제공한 단일 검사 명령 문자열의 JSON 배열이며, 각 명령은 정확히 일치할 때만 허용된다. 셸 연산자와 복합 명령은 허용하지 않는다. 검사할 명령이 없으면 옵션을 생략한다.
+
+`run`은 해당 모델로 `codex exec`, `claude -p` 또는 `agy -p`를 워크트리에서 부른다.
+resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 해소 실패로 센다.
 
 | 출력 | 뜻 | 되돌리기 |
 | --- | --- | --- |
 | `code` ≠ 0 | CLI 자체가 실패했다 | `resolve --abort` |
+| `code: 0`과 `error` | agy 도구가 거부되었거나 응답이 비었다 | `resolve --abort`. agy는 단일 단계이므로 PR을 보류하고 사유를 보고한다 |
 | `headChanged: true` | resolver 가 커밋해 HEAD 를 옮겼다 | merge 가 이미 끝나 `--abort` 가 듣지 않는다. `error` 에 적힌 `git reset --hard <headBefore>` 로 되돌린다 |
 | `mergeLost: true` | resolver 가 merge 상태를 지웠다 (`merge --abort`, `reset --merge` 등) | 위와 같다 |
 
-되돌린 뒤에는 `resolve` 로 다시 깔고 다음 단계로 올린다. exit 2 는 실행 전 문제(HEAD 를 못 읽음, 모델 해석 실패)라 CLI 를 부르지 않았다.
+남은 사다리 단계가 있으면 되돌린 뒤 `resolve`로 다시 깔고 다음 단계로 올린다. agy는 한 단계이므로 재시도하지 않고 보류한다. exit 2 는 실행 전 문제(HEAD 를 못 읽음, 모델 해석 실패)라 CLI 를 부르지 않았다.
 
 프롬프트 파일에 넣을 것:
 

@@ -183,7 +183,7 @@ export function resolverInstructions() {
 }
 
 /** 실행할 명령. stdin 으로 넘길 본문도 함께 돌려준다. */
-export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions, gitDir }) {
+export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions, gitDir, checks = [] }) {
   if (runner === 'codex') {
     // 링크된 워크트리의 index·merge 상태는 주 저장소 .git 아래에 있어 샌드박스 쓰기 범위에 따로 넣는다.
     const extra = gitDir ? ['--add-dir', gitDir] : [];
@@ -196,8 +196,9 @@ export function buildCommand(runner, { model, effort }, { worktree, prompt, out,
     };
   }
   if (runner === 'agy') {
-    const settings = JSON.stringify({ permissions: { allow: ['command(git status)', 'command(git diff)', 'command(git ls-files)', 'command(git show)', 'command(node --test)', 'command(npm test)', 'command(npm run test)', 'command(npm run lint)', 'command(npm run typecheck)'], deny: ['command(git commit)', 'command(git push)', 'command(git merge)'] } });
-    return { cmd: 'agy', args: ['--model', model, '--mode', 'accept-edits', '--output-format', 'stream-json', '--settings', settings, '-p', `${instructions}\n\n파일 조회와 수정에는 파일 도구를 사용한다. 터미널에서는 허용된 명령만 사용한다.\n\n# 이번 작업\n\n${prompt}`], cwd: worktree, stdoutTo: out };
+    const gitRule = 'command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)*$)';
+    const settings = JSON.stringify({ permissions: { allow: [gitRule, ...checks.map((check) => `command(regex:^${check.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$)`)], deny: ['command(git commit)', 'command(git push)', 'command(git merge)', 'command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)* (--output|--ext-diff|--textconv)(=[A-Za-z0-9_./:@{}=+,~-]+)?( [A-Za-z0-9_./:@{}=+,~-]+)*$)'] } });
+    return { cmd: 'agy', args: ['--model', model, '--mode', 'accept-edits', '--output-format', 'stream-json', '--settings', settings, '-p', `${instructions}\n\n파일 조회와 수정에는 파일 도구를 사용한다. 터미널에서는 허용된 명령만 한 번에 하나씩 실행한다. 셸 연산자로 명령을 결합하지 않는다.\n\n# 이번 작업\n\n${prompt}`], cwd: worktree, stdoutTo: out };
   }
   return {
     cmd: 'claude',
@@ -233,7 +234,7 @@ function runnerOrExit(explicit) {
 
 const RESOLVER_USAGE = `사용법: node issue-merge.mjs resolver runner [--set codex|claude|agy]
        node issue-merge.mjs resolver ladder [--runner codex|claude|agy]
-       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude|agy] [--dry-run]`;
+       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude|agy] [--checks-file <json>] [--dry-run]`;
 
 function usageError(reason) {
   console.error(`✗ ${redact(reason)}\n\n${RESOLVER_USAGE}`);
@@ -270,13 +271,25 @@ export function cmdResolver(args) {
         console.error(`✗ --prompt-file 을 읽지 못했다 (${readFailureReason(error)}): ${redact(args['prompt-file'])}`);
         process.exit(2);
       }
+      let checks = [];
+      if (args['checks-file']) {
+        if (runner !== 'agy') usageError('--checks-file 은 agy에서만 사용한다');
+        try {
+          checks = JSON.parse(readFileSync(args['checks-file'], 'utf8'));
+        } catch {
+          usageError('--checks-file 은 읽을 수 있는 JSON 배열이어야 한다');
+        }
+        if (!Array.isArray(checks) || checks.some((check) => typeof check !== 'string' || !/^[A-Za-z0-9_./:@=+,~-]+(?: [A-Za-z0-9_./:@=+,~-]+)*$/.test(check) || /^(git|sh|bash|zsh|env|sudo)( |$)/.test(check))) {
+          usageError('--checks-file 에는 셸 연산자가 없는 단일 검사 명령 문자열만 넣는다');
+        }
+      }
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
       if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
       const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
       const instructions = resolverInstructions();
       const command = buildCommand(runner, step, {
-        worktree, out, prompt, instructions,
+        worktree, out, prompt, instructions, checks,
         gitDir: gitDir.code === 0 ? gitDir.out : null,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
@@ -299,6 +312,7 @@ export function cmdResolver(args) {
           const result = events.findLast((event) => event.event === 'result')?.result;
           const failedTool = events.find((event) => event.event === 'step_update' && event.step_update?.step_type === 'tool' && event.step_update?.state === 'ERROR');
           if (failedTool) agyError = redact(failedTool.step_update.tool_info?.error?.message ?? 'agy 도구 실행 실패');
+          else if (result?.denied_actions?.length) agyError = 'agy 도구 실행이 거부됐다.';
           else if (result?.status !== 'SUCCESS' || !result.response) agyError = redact(result?.error ?? 'agy 결과가 없거나 완료되지 않았다.');
           r.out = result?.response ?? '';
         } catch {

@@ -471,3 +471,39 @@ test('agy 도구가 거부된 뒤 응답을 반환해도 실패로 판정한다'
   assert.equal(r.json.ok, false);
   assert.match(r.json.error, /permission denied/);
 });
+
+test('agy는 호출자가 지정한 검사만 정확히 일치하는 규칙으로 허용한다', () => {
+  const e = env({ agy: true });
+  const prompt = path.join(e.tmp, 'p.md');
+  const checks = path.join(e.tmp, 'checks.json');
+  writeFileSync(prompt, 'x');
+  writeFileSync(checks, JSON.stringify(['node --test basic.test.mjs']));
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--checks-file', checks, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 0, r.stderr);
+  const call = JSON.parse(readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim());
+  const { allow, deny } = JSON.parse(call.args[call.args.indexOf('--settings') + 1]).permissions;
+  assert.ok(allow.includes('command(regex:^node --test basic\\.test\\.mjs$)'));
+  assert.equal(allow.includes('command(node --test)'), false);
+  assert.ok(deny.includes('command(git push)'));
+});
+
+test('검사 목록에서 복합 명령은 CLI를 호출하기 전에 거부한다', () => {
+  const e = env({ agy: true });
+  const prompt = path.join(e.tmp, 'p.md');
+  const checks = path.join(e.tmp, 'checks.json');
+  writeFileSync(prompt, 'x');
+  writeFileSync(checks, JSON.stringify(['node --test x.mjs && git push']));
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'agy', '--step', '1', '--worktree', e.tmp, '--prompt-file', prompt, '--checks-file', checks, '--out', path.join(e.tmp, 'o')], { cwd: e.tmp, encoding: 'utf8', env: { PATH: e.bin, HOME: e.home } });
+  assert.equal(r.status, 2);
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+});
+
+test('agy 최종 결과의 denied_actions는 응답이 있어도 실패다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'done',denied_actions:[{action:'command'}]}}));\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+});
