@@ -13,6 +13,10 @@ const draft = ['## 배경', '기존 문제', '## 요구사항', '수정한다', 
   '## 재현 조건', 'CLI 실행', '## 완료 기준', '- [ ] 테스트 통과', '## 선행 이슈', '없음', '## 후행 이슈', '없음'].join('\n');
 const SCRIPT = fileURLToPath(new URL('./issue-create.mjs', import.meta.url));
 
+// 테스트에서 명시한 대상만 자식 프로세스에 전달한다.
+delete process.env.GH_REPO;
+delete process.env.GH_HOST;
+
 function sh(cwd, cmd, args) {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
   return { code: r.status, out: r.stdout, err: r.stderr };
@@ -322,7 +326,11 @@ test('create validates the configured GitHub target and GH_REPO before registrat
   sh(repo, 'git', ['config', '--unset', 'remote.origin.gh-resolved']);
   sh(repo, 'git', ['remote', 'set-url', 'origin', 'ssh://git@ssh.github.com:443/local/proj.git']);
   assert.equal(run({}, { GH_REPO: 'github.com/local/proj' }).status, 0);
+  sh(repo, 'git', ['remote', 'set-url', 'origin', 'git+ssh://git@github.com/local/proj.git']);
+  assert.equal(run({}, {}, ['--repo', 'github.com/local/proj']).status, 0);
   sh(repo, 'git', ['remote', 'set-url', 'origin', 'https://github.com/local/proj.git']);
+  assert.equal(run({}, {}, ['--repo', 'www.github.com/local/proj']).status, 0);
+  assert.equal(run({}, {}, ['--repo', 'www.github.com/other/proj']).status, 2);
   sh(repo, 'git', ['tag', 'v1.2.3']);
   assert.match(run({}, { GH_REPO: 'github.com/local/proj' }).stdout, /VERSION_LABEL=version:1\.2\.4/);
   assert.match(run({ provider: { github: { repo: 'local/proj' } } }, {}).stdout, /VERSION_LABEL=version:1\.2\.4/);
@@ -359,6 +367,29 @@ test('create validates the configured GitHub target and GH_REPO before registrat
   sh(repo, 'git', ['config', '--unset', 'remote.origin.gh-resolved']);
   sh(repo, 'git', ['remote', 'remove', 'origin']);
   assert.equal(run({}, { GH_REPO: 'local/proj' }).status, 2);
+});
+
+test('GitHub target lookup reports missing, timed out, and failed gh separately', t => {
+  if (process.platform === 'win32') return t.skip('POSIX executable fixture');
+  const repo = fixture(t, { files: { 'body.md': draft } });
+  const bin = mkdtempSync(path.join(tmpdir(), 'issue-create-bin-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const git = spawnSync('which', ['git'], { encoding: 'utf8' });
+  assert.equal(git.status, 0);
+  symlinkSync(git.stdout.trim(), path.join(bin, 'git'));
+  const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
+  const run = () => spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: bin, USERPROFILE: bin, PATH: bin } });
+  const missing = run();
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /gh가 설치되어 있지 않/);
+  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}\nsetTimeout(() => {}, 10000);\n`, { mode: 0o755 });
+  const timeout = run();
+  assert.equal(timeout.status, 2);
+  assert.match(timeout.stderr, /gh 조회 시간이 초과/);
+  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}\nprocess.exit(37);\n`);
+  const failed = run();
+  assert.equal(failed.status, 2);
+  assert.match(failed.stderr, /gh 조회가 비정상 종료.*37/);
 });
 
 test('GitHub dry-run validates locally without authenticated credentials', t => {
@@ -453,6 +484,36 @@ test('body validation rejects checkboxes in indented code blocks', t => {
     assert.ok(errors.some(error => error.includes('체크박스')), JSON.stringify(indent));
   }
   assert.deepEqual(bodyErrors(draft.replace('- [ ]', '   - [ ]'), repo, ['bug']), []);
+});
+
+test('body validation recognizes same-line nested list checkboxes without accepting empty or quoted examples', t => {
+  const repo = fixture(t);
+  const errors = item => bodyErrors(draft.replace('- [ ] 테스트 통과', item), repo, ['bug']);
+  for (const prefix of ['-\t- ', '- - ', '1.\t- ', '- 1. + ']) {
+    assert.deepEqual(errors(`${prefix}[ ] nested`), [], prefix);
+    for (const suffix of ['[ ]', '[ ]   ']) {
+      assert.ok(errors(prefix + suffix).some(error => error.includes('체크박스')), prefix + suffix);
+    }
+    for (const item of [`> ${prefix}[ ] nested`, `- > ${prefix}[ ] nested`, `\`\`\`\n${prefix}[ ] nested\n\`\`\``]) {
+      assert.ok(errors(item).some(error => error.includes('체크박스')), item);
+    }
+  }
+});
+
+test('body validation ignores checkboxes in continued and nested blockquotes', t => {
+  const repo = fixture(t);
+  const errors = item => bodyErrors(draft.replace('- [ ] 테스트 통과', item), repo, ['bug']);
+  for (const item of [
+    '> 예시\n> - - [ ] nested',
+    '> 예시\n> - [ ] quoted',
+    '> 예시\n> > 설명\n> > - - [x] nested',
+    '- 부모\n  > 예시\n  > - - [ ] nested',
+    '> 예시\n> - 부모\n>   - [ ] nested',
+  ]) {
+    assert.ok(errors(item).some(error => error.includes('체크박스')), item);
+    assert.deepEqual(errors(`${item}\n\n- [ ] 실제 기준`), [], item);
+  }
+  assert.deepEqual(errors('> 예시\n> - - [ ] nested\n\n- - [ ] 실제 기준'), []);
 });
 
 test('body validation does not pair inline backticks across Markdown blocks', t => {

@@ -1,0 +1,3 @@
+scripts/benchmark-worktree.test.mjs
+scripts/parallel-worktree-recovery.test.mjs
+skills/issue-start/scripts/issue-start-worktree.test.mjs

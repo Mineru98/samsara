@@ -1,0 +1,6 @@
+closure: 127/127 match
+capability bundle: 3 copies match
+shared modules: 20 sources, 76 copies match
+skill agents: 7 copies match
+
+[exited with code 0]

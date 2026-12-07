@@ -1,0 +1,21 @@
+```json
+{
+  "resolved": [],
+  "regenerate": [],
+  "escalate": [],
+  "checks": [
+    {
+      "command": "node --test basic.test.mjs",
+      "ok": true,
+      "summary": "exit code 0 (tests 1, pass 1, fail 0); 비교 불가 — 검사 기준선 없음"
+    }
+  ],
+  "semanticRisks": [],
+  "notes": [
+    "비교 불가 — 검사 기준선 없음",
+    "요청에 따라 다른 명령은 실행하지 않았고 파일도 변경하지 않았음"
+  ],
+  "verdict": "resolved"
+}
+```
+

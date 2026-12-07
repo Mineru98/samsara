@@ -1,0 +1,3 @@
+{"exit":0,"inputBytes":140498,"traceBytes":1206109,"fullInputObserved":true,"offset":0,"status":"SUCCESS","response":"ALPHASTART BETAMIDDLE OMEGAEND\n","stderr":""}
+
+[exited with code 0]

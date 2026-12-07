@@ -1,0 +1,28 @@
+{
+  "ok": true,
+  "code": 0,
+  "runner": "codex",
+  "step": 1,
+  "family": "sol",
+  "model": "gpt-6.2-sol",
+  "effort": "high",
+  "worktree": "/tmp/issue456-resolver-1njbUh/repo",
+  "out": "/tmp/issue456-resolver-1njbUh/current-result.txt",
+  "command": [
+    "codex",
+    "exec",
+    "-C",
+    "/tmp/issue456-resolver-1njbUh/repo",
+    "-m",
+    "gpt-6.2-sol",
+    "-c",
+    "model_reasoning_effort=\"high\"",
+    "-s",
+    "workspace-write",
+    "--add-dir",
+    "/tmp/issue456-resolver-1njbUh/repo/.git",
+    "-o",
+    "/tmp/issue456-resolver-1njbUh/current-result.txt",
+    "-"
+  ]
+}

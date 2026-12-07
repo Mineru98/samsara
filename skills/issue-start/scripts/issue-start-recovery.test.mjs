@@ -19,10 +19,10 @@ const WRAPPER = `#!/bin/sh
 REAL=${REAL_GIT}
 case "$SAMSARA_FAULT" in
 after-branch)
-  if [ "$1" = worktree ] && [ "$2" = add ]; then
-    shift 2; [ "$1" = --track ] && shift
-    if [ "$1" = -b ]; then "$REAL" branch "$2" "$4" >/dev/null 2>&1; kill -9 $PPID; exit 137; fi
-    exec "$REAL" worktree add "$@"
+  if [ "$1" = branch ] && [ "$2" = --no-track ]; then
+    "$REAL" "$@" || exit $?
+    kill -9 $PPID
+    exit 137
   fi;;
 after-add)
   if [ "$1" = worktree ] && [ "$2" = add ]; then "$REAL" "$@"; kill -\${SAMSARA_FAULT_SIGNAL:-9} $PPID; exit 137; fi;;

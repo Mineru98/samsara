@@ -1,0 +1,8 @@
+Mon Dec  7 06:29:23 AM UTC 2026
+0d1f492421413d8c77e92459a5f19dedd112c3e5
+Linux <HOSTNAME> 7.0.0-1019-nvidia #19~24.04.2-Ubuntu SMP PREEMPT_DYNAMIC Sun Sep  6 18:35:11 UTC 2 aarch64 aarch64 aarch64 GNU/Linux
+bubblewrap 0.9.0
+codex-cli 0.174.0
+kernel.apparmor_restrict_unprivileged_userns = 1
+bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+bwrap_exit=1

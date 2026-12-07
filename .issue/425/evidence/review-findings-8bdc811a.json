@@ -1,0 +1,25 @@
+{
+  "coverage": {
+    "total_files": 16,
+    "reviewed_files": 16,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolver.mjs",
+      "start_line": 297,
+      "end_line": 300,
+      "category": "bug",
+      "severity": "medium",
+      "content": "공통 조상 텍스트가 1 MiB를 넘는 충돌 파일은 agy가 시작되기 전에 항상 실패한다. git cat-file의 maxBuffer가 1 MiB로 고정되어 ENOBUFS가 발생하면 status가 null이 되고, 정상적인 텍스트임에도 '공통 조상을 읽을 수 없다' 예외를 낸다. agy만 설치된 환경에서는 단 한 번인 해소 시도 자체가 불가능하다. node -e 'const r=require(\"node:child_process\").spawnSync(\"node\",[\"-e\",\"process.stdout.write(String.fromCharCode(120).repeat(1048577))\"],{encoding:\"utf8\",maxBuffer:1024*1024}); console.log(r.status,r.error.code)'로 null ENOBUFS를 확인할 수 있다. 기존 대용량 테스트는 135,000바이트여서 경계를 넘지 않는다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolver.test.mjs",
+      "start_line": 516,
+      "end_line": 522,
+      "category": "bug",
+      "severity": "medium",
+      "content": "공백 응답 테스트의 가짜 agy 스크립트는 SUCCESS 이벤트를 생성하지 않는다. 바깥 템플릿 리터럴의 \\n이 실제 줄바꿈으로 변환되어 생성된 스크립트의 response 문자열 리터럴 안에 들어가므로 SyntaxError로 종료되고, 테스트는 그 비정상 종료가 만든 exit 3만 확인하며 통과한다. 따라서 정상 종료한 agy의 공백 응답을 실패 처리하는 회귀를 검증하지 못한다. 생성된 스크립트의 줄바꿈을 이스케이프하고 이벤트가 실제로 실행되었는지와 반환된 오류를 함께 확인해야 한다."
+    }
+  ]
+}

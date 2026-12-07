@@ -391,14 +391,19 @@ export function* markdownLines(markdown) {
     }
     fence = null;
     containers = containers.slice(0, depth);
-    const containerText = text;
+    let quoted = containers.includes(null);
+    let containerText = quoted ? expanded : text;
     let list = false;
     for (;;) {
       const quote = text.match(QUOTE_PREFIX_RE);
       const item = quote ? null : text.match(LIST_PREFIX_RE);
       const prefix = quote ?? item;
       if (!prefix) break;
-      if (item) list = true;
+      if (quote) quoted = true;
+      if (item) {
+        list = true;
+        if (!quoted) containerText = text;
+      }
       containers.push(quote ? null : ' '.repeat(prefix[0].length));
       text = text.slice(prefix[0].length);
     }
