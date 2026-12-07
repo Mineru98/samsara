@@ -371,7 +371,17 @@ export function* markdownLines(markdown) {
   let containers = [];
   let fence = null;
   for (const [index, line] of String(markdown ?? '').split('\n').entries()) {
-    let { depth, text } = continuedContainers(line.replace(/\r$/, ''), containers);
+    let column = 0;
+    const expanded = line.replace(/\r$/, '').replace(/[^\t]+|\t/g, part => {
+      if (part !== '\t') {
+        column += part.length;
+        return part;
+      }
+      const width = 4 - column % 4;
+      column += width;
+      return ' '.repeat(width);
+    });
+    let { depth, text } = continuedContainers(expanded, containers);
     if (fence && depth === containers.length) {
       const match = text.match(FENCE_RE);
       const closing = match && match[1][0] === fence[0] && match[1].length >= fence.length && !match[2].trim();
