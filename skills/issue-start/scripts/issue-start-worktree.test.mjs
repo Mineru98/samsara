@@ -773,6 +773,26 @@ test('#435 git.provider 미설정이면 쓸 수 있는 wt 를 고르고, 버전 
   assert.equal(f.worktreeCount(), 2);
 });
 
+test('#438 git.provider 미설정에서 --version 이 실패하는 wt 는 사유 한 줄과 함께 native, Worktrunk 아닌 wt 는 출력 없이 native', (t) => {
+  const run = (script) => {
+    const bin = mkdtempSync(path.join(tmpdir(), 'wt-438-'));
+    t.after(() => rmSync(bin, { recursive: true, force: true }));
+    writeFileSync(path.join(bin, 'wt'), script, { mode: 0o755 });
+    return fixture(t, { env: { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}` } }).run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  };
+  const broken = run('#!/bin/sh\necho "error: broken install" >&2\nexit 1\n');
+  assert.equal(broken.code, 0, broken.err);
+  assert.equal(keys(broken.out).PROVIDER, 'native');
+  const warnings = broken.err.split('\n').filter((line) => /Worktrunk/.test(line));
+  assert.equal(warnings.length, 1, broken.err);
+  assert.match(warnings[0], /git\.provider 미설정\(기본 auto\): Worktrunk 를 쓸 수 없어 native 로 실행한다\(PROVIDER_UNAVAILABLE\)/);
+
+  const foreign = run('#!/bin/sh\necho "Windows Terminal 1.21"\n');
+  assert.equal(foreign.code, 0, foreign.err);
+  assert.equal(keys(foreign.out).PROVIDER, undefined);
+  assert.doesNotMatch(foreign.err, /Worktrunk/);
+});
+
 test('git.provider=worktrunk 인데 wt 가 없으면 아무것도 만들지 않고 PROVIDER_HOLD · exit 8 로 멈춘다', (t) => {
   const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: PATH_WITHOUT_WT } });
   for (const args of [['--dry-run'], []]) {

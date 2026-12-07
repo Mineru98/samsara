@@ -866,6 +866,24 @@ test('#435 git.provider 미설정이면 쓸 수 있는 wt 로 native 가 만든 
   }
 });
 
+test('#438 git.provider 미설정에서 --version 이 실패하는 wt 면 native 로 지우고 대체 사유를 dry-run 과 결과에 남긴다', () => {
+  const t = setupRemote({ provider: 'default' });
+  try {
+    writeFileSync(path.join(t.tmp, 'bin', 'wt'), '#!/bin/sh\necho "error: broken install" >&2\nexit 1\n', { mode: 0o755 });
+    const dry = t.cli(['cleanup', '--worktree', t.wt, '--dry-run']);
+    assert.equal(dry.code, 0, dry.stderr);
+    assert.equal(dry.json.provider, 'native');
+    assert.equal(dry.json.providerFallback?.errorCode, 'PROVIDER_UNAVAILABLE', JSON.stringify(dry.json));
+    const r = t.cli(['cleanup', '--worktree', t.wt]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.json.worktreeRemoved, true, JSON.stringify(r.json));
+    assert.equal(r.json.provider, 'native');
+    assert.equal(r.json.providerFallback?.errorCode, 'PROVIDER_UNAVAILABLE');
+  } finally {
+    t.cleanup();
+  }
+});
+
 test('Worktrunk Provider 는 승인한 미커밋 변경을 --force 로 지우지 않고, 쓸 수 없으면 아무것도 지우지 않는다', () => {
   const forced = setupRemote({ provider: 'worktrunk' });
   try {

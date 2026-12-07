@@ -1437,9 +1437,11 @@ function cmdCleanup(args) {
       worktreeRemoved: false, worktree: wt, branch: args.branch ?? null, providerMode: selection.mode, errorCode: selection.errorCode, reason: redact(selection.reason),
     });
   }
+  // auto(미설정 포함)가 실행 전에 native 로 대체했으면 그 사유를 결과에 남긴다(#438). 대체가 없으면 키를 넣지 않는다.
+  const fallback = selection.fellBack ? { providerFallback: { errorCode: selection.errorCode, reason: redact(selection.reason) } } : {};
   if (args.dryRun) {
     if (!existsSync(wt)) fail(`워크트리를 찾을 수 없다: ${wt}`);
-    console.log(JSON.stringify(cleanupFacts(root, wt, args.branch ?? currentBranch(wt), { provider, expectedHeadSha: args.head }), null, 2));
+    console.log(JSON.stringify({ ...cleanupFacts(root, wt, args.branch ?? currentBranch(wt), { provider, expectedHeadSha: args.head }), ...fallback }, null, 2));
     return;
   }
 
@@ -1528,7 +1530,7 @@ function cmdCleanup(args) {
   }
   const { reason, remoteBranchReason } = outcome.result;
   console.log(JSON.stringify({
-    ...outcome.result, reason: redact(reason), remoteBranchReason: redact(remoteBranchReason), approvalId: approval.record?.approvalId ?? null,
+    ...outcome.result, reason: redact(reason), remoteBranchReason: redact(remoteBranchReason), approvalId: approval.record?.approvalId ?? null, ...fallback,
   }, null, 2));
 }
 

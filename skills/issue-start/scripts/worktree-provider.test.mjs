@@ -493,6 +493,26 @@ test('auto 모드는 실행 전 판정이 실패하면 native 로 대체하고 �
   assert.deepEqual([chosen.provider, chosen.fellBack], ['worktrunk', false]);
 });
 
+test('#438 미설정(implicit auto)은 wt 가 없거나 Worktrunk 가 아니면 조용히 native, --version 이 실패하면 사유를 남기고 대체한다', (t) => {
+  const broken = mkdtempSync(path.join(tmpdir(), 'broken-wt-'));
+  t.after(() => rmSync(broken, { recursive: true, force: true }));
+  writeFileSync(path.join(broken, 'wt'), '#!/bin/sh\necho "error: broken install" >&2\nexit 1\n');
+  chmodSync(path.join(broken, 'wt'), 0o755);
+  const cases = [
+    ['wt 없음', fakeWt(t, null).env, false, { fellBack: false, errorCode: null }],
+    ['Worktrunk 아닌 wt', fakeWt(t, 'Windows Terminal 1.21').env, false, { fellBack: false, errorCode: null }],
+    ['깨진 wt', { PATH: broken }, true, { fellBack: true, errorCode: 'PROVIDER_UNAVAILABLE' }],
+  ];
+  for (const [label, env, installed, expected] of cases) {
+    assert.equal(worktrunk.detect({ command: 'wt', env }).installed, installed, label);
+    const s = selectProvider({ mode: 'auto', implicit: true, command: 'wt', env });
+    assert.deepEqual({ provider: s.provider, fellBack: s.fellBack, errorCode: s.errorCode }, { provider: 'native', ...expected }, label);
+    // 명시한 auto 는 지금처럼 셋 다 사유를 남긴다.
+    assert.equal(selectProvider({ mode: 'auto', command: 'wt', env }).fellBack, true, `${label}: 명시 auto`);
+  }
+  assert.equal(worktrunk.detect({ command: 'wt', env: fakeWt(t, 'wt v0.80.0').env }).installed, true, '버전 미달도 설치된 것');
+});
+
 /* ------------------------------------------------------------------ Worktrunk 실행 */
 
 /**
