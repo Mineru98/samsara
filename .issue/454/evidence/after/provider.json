@@ -1,0 +1,22 @@
+{
+  "result": {
+    "provider": "native",
+    "branch": "fix/454-test",
+    "path": "/tmp/issue454-before-L33307/wt",
+    "requestedBaseRef": "origin/main",
+    "expectedBaseSha": "abdd054d2ceaa453233c7d49bf1e8fbc80a857f4",
+    "headSha": "abdd054d2ceaa453233c7d49bf1e8fbc80a857f4",
+    "creationMode": "new-branch",
+    "created": true,
+    "reused": false,
+    "verified": true,
+    "status": "ok",
+    "errorCode": null,
+    "detail": null,
+    "recoveryRequired": false,
+    "warnings": []
+  },
+  "hookOutput": "origin/main\n",
+  "upstreamExit": 0,
+  "upstreamStderr": ""
+}
