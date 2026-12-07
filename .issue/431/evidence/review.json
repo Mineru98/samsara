@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
-  "reviewedSha": "f00170a86a70462f04089995ee2f411c8480519c",
+  "reviewedSha": "5194f7b31a2af11ae4682b9e4b68d1f76321f0ec",
   "coverage": {
     "total_files": 11,
     "reviewed_files": 11,
@@ -14,11 +14,11 @@
   "findings": [
     {
       "path": "skills/issue-create/scripts/issue-body.mjs",
-      "start_line": 55,
-      "end_line": 57,
+      "start_line": 56,
+      "end_line": 56,
       "category": "bug",
       "severity": "medium",
-      "content": "중첩 목록의 체크박스에서 목록 기호 뒤에 탭을 사용하면 유효한 Markdown인데도 완료 기준이 없다고 판정한다. 예를 들어 `- 부모\\n    -\\t[ ] 테스트 통과`는 bodyErrors에서 체크박스 누락 오류를 반환한다. markdownLines의 LIST_PREFIX_RE가 기호 뒤 공백만 허용하므로 이 줄을 정규화하지 못한다."
+      "content": "한 줄에 중첩된 정상 목록 `-\t- [ ] nested`를 완료 기준에 넣으면 `containerText`가 바깥쪽 `-`로 시작해 정규식이 내부 체크박스를 인식하지 못한다. 실제 bodyErrors 호출에서 체크박스가 필요하다는 오류를 반환하므로, 목록 표식 뒤 탭을 포함한 중첩 체크박스 지원이 이 형태에서는 동작하지 않는다."
     }
   ]
 }
