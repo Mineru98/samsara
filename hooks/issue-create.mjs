@@ -89,6 +89,10 @@ function commandArguments(words, cwd) {
   const args = [];
   let redirectOk = true;
   for (let i = 0; i < words.length; i++) {
+    if (words[i] === '<<<') {
+      i++;
+      continue;
+    }
     if (/^\d*>&(?:\d+|-)$/.test(words[i])) continue;
     const op = words[i].replace(/^\d+(?=[<>])/, '');
     if (!['>', '>>', '<'].includes(op)) {

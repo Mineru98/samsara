@@ -454,6 +454,8 @@ test('PreToolUse follows comments, quoted heredocs and known cd outcomes', async
     [direct, 'cd ../managed > ./redirect.txt; gh issue create', true],
     [direct, 'cd ../managed 2>./redirect.txt; gh issue create', true],
     [direct, 'cd ../managed 2>&1; gh issue create', true],
+    [direct, 'cd ../managed <<<text; gh issue create', true],
+    [managed, 'cd ../direct <<<text; gh issue create', false],
     [direct, 'cd ../managed 2 > ./redirect.txt; gh issue create', false],
     [managed, 'cd ../direct < ./missing/../../direct/.git/HEAD; gh issue create', true],
     [managed, 'cd ../direct > ./redirect.txt; gh issue create', false],
