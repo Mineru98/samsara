@@ -134,6 +134,9 @@ function world({ title = 'feat: work', body = '작업 요약', commitMessage = '
   const cli = (...args) => {
     rmSync(log, { force: true });
     const r = spawnSync('node', [SCRIPT, ...args], { cwd: repo, env, encoding: 'utf8' });
+    if (process.platform !== 'linux' && r.signal === 'SIGKILL') {
+      rmSync(path.join(repo, '.git', 'samsara', 'locks', 'issue-7.lock'), { force: true });
+    }
     let json = null;
     try { json = JSON.parse(r.stdout); } catch { json = null; }
     const calls = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];

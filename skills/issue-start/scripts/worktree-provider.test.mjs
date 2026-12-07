@@ -727,12 +727,8 @@ for (const [kind, setup] of WORKTRUNK_KINDS) {
       repositoryRoot: f.repo, remote: 'origin', branch: BRANCH, baseRef: 'main', worktreePath: f.wtPath,
     }), { beforeCreate: () => f.g('update-ref', 'refs/remotes/origin/main', moved) });
     assert.equal(result.expectedBaseSha, expected);
-    if (p.id === 'worktrunk') {
-      assert.deepEqual([result.status, result.headSha], ['ok', expected], 'Worktrunk 는 기대 SHA 로 만든다');
-    } else {
-      assert.deepEqual([result.status, result.errorCode, result.recoveryRequired], ['failed', 'POSTCONDITION_FAILED', true],
-        'native 는 움직인 ref 로 만들었으므로 성공으로 처리하지 않는다');
-    }
+    assert.deepEqual([result.status, result.headSha], ['ok', expected], '확인한 SHA 를 기준으로 만든다');
+    if (p.id === 'native') assert.equal(f.gitIn(result.path, 'rev-parse', '--abbrev-ref', `${BRANCH}@{upstream}`), 'origin/main');
   });
 }
 

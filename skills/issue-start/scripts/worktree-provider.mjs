@@ -270,14 +270,19 @@ function createWith(provider, add) {
   };
 }
 
-function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath: wt, creationMode }) {
+function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath: wt, creationMode, expectedBaseSha }) {
   const args = {
     'local-branch': ['worktree', 'add', wt, branch],
     'remote-branch': ['worktree', 'add', '--track', '-b', branch, wt, `${remote}/${branch}`],
-    'new-branch': ['worktree', 'add', '-b', branch, wt, `${remote}/${baseRef}`],
+    'new-branch': ['worktree', 'add', '-b', branch, wt, expectedBaseSha],
   }[creationMode];
   const r = git(args, { cwd: root });
-  return r.code === 0 ? null : { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
+  if (r.code !== 0) return { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
+  if (creationMode === 'new-branch') {
+    const upstream = git(['branch', '--set-upstream-to', `${remote}/${baseRef}`, branch], { cwd: root });
+    if (upstream.code !== 0) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 실패: ${redact(upstream.err || upstream.out)}` };
+  }
+  return null;
 }
 
 /** target 이 root 와 같거나 그 아래인지. 문자열 prefix 가 아니라 경로 구간으로 비교한다. */

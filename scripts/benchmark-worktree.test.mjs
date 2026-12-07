@@ -59,6 +59,12 @@ test('wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run �
   for (const metric of expected) {
     const { native, worktrunk } = result.metrics[metric];
     assert.equal(worktrunk.status, 'not-run', metric);
+    if (metric === 'recovery' && process.platform !== 'linux') {
+      assert.equal(native.status, 'not-run');
+      assert.match(native.reason, /ADR-007/);
+      assert.equal(result.verdicts[metric].verdict, 'not-run');
+      continue;
+    }
     assert.equal(native.failureRate, 0, `${metric}: ${native.failures.join(' | ')}`);
     assert.ok(native.medianMs > 0 && native.p95Ms >= native.medianMs, metric);
     assert.equal(result.verdicts[metric].verdict, 'not-run', metric);
