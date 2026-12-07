@@ -1,0 +1,10 @@
+$ SAMSARA_TEST_WT=~/.local/bin/wt node --test <관련 50개 파일>
+ℹ tests 908
+ℹ pass 908
+ℹ fail 0
+ℹ skipped 0
+$ PATH=<wt 없는 PATH> node --test <관련 50개 파일>
+ℹ tests 908
+ℹ pass 898
+ℹ fail 0
+ℹ skipped 10

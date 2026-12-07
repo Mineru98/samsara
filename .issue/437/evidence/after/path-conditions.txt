@@ -1,0 +1,17 @@
+wt: ~/.local/bin/wt (wt v0.83.0)
+A PATH 첫 항목에 wt·git·gh·node 가 함께 있음: 4/4
+
+| 파일 | 조건 | tests | pass | fail | skip |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `issue-start-worktree.test.mjs` | A | 58 | 58 | 0 | 0 |
+| `issue-start-worktree.test.mjs` | B | 58 | 58 | 0 | 0 |
+| `issue-start-worktree.test.mjs` | C | 58 | 56 | 0 | 2 |
+| `issue-merge-cleanup.test.mjs` | A | 35 | 35 | 0 | 0 |
+| `issue-merge-cleanup.test.mjs` | B | 35 | 35 | 0 | 0 |
+| `issue-merge-cleanup.test.mjs` | C | 35 | 35 | 0 | 0 |
+| `parallel-worktree-recovery.test.mjs` | A | 20 | 20 | 0 | 0 |
+| `parallel-worktree-recovery.test.mjs` | B | 20 | 20 | 0 | 0 |
+| `parallel-worktree-recovery.test.mjs` | C | 20 | 19 | 0 | 1 |
+| `benchmark-worktree.test.mjs` | A | 3 | 3 | 0 | 0 |
+| `benchmark-worktree.test.mjs` | B | 3 | 3 | 0 | 0 |
+| `benchmark-worktree.test.mjs` | C | 3 | 3 | 0 | 0 |
