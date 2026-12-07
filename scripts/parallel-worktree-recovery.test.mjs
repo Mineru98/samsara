@@ -305,7 +305,7 @@ test('T04 같은 이슈를 8번 동시에 요청해도 워크트리와 브랜치
   assertSettled(f);
 });
 
-test('T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다', async (t) => {
+test('T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다', { skip: process.platform !== 'linux' && 'ADR-007: 자식 생존을 확인할 수 없어 일반 lock 을 자동 회수하지 않는다' }, async (t) => {
   const issues = range(301, WIDTH);
   const faults = {
     301: 'after-branch', 302: 'after-add', 303: 'before-metadata', 304: 'journal-1', 305: 'journal-2', 306: 'journal-3', 307: 'journal-4',
@@ -343,7 +343,7 @@ test('T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나�
   assertSettled(f);
 });
 
-test('cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다', async (t) => {
+test('cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다', { skip: process.platform !== 'linux' && 'ADR-007: 자식 생존을 확인할 수 없어 일반 lock 을 자동 회수하지 않는다' }, async (t) => {
   const issues = range(401, 4);
   const faults = { 401: 'before-remove', 402: 'after-remove', 403: 'before-branch-delete', 404: 'after-branch-delete' };
   const f = fixture(t, { issues });

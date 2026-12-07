@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const sandbox = mkdtempSync(path.join(os.tmpdir(), 'worktree-environment-'));
+const sandbox = mkdtempSync(path.join(realpathSync(os.tmpdir()), 'worktree-environment-'));
 process.env.HOME = path.join(sandbox, 'home');
 mkdirSync(path.join(process.env.HOME, '.issue'), { recursive: true });
 process.on('exit', () => rmSync(sandbox, { recursive: true, force: true }));
