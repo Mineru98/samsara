@@ -198,18 +198,19 @@ skills/issue-end              # 플러그인 루트 (Claude Code / Codex)
 ~/.codex/skills/issue-end     # 홈 설치
 ```
 
-플러그인으로 실행할 때는 호스트가 실행 계열을 결정한다. 홈 설치에서는 `<skill>` 이
-`.claude/` 밑이면 **claude**, `.codex/` 밑이면 **codex** 다.
+실행 계열은 `<skill>` 경로의 `.gemini/`(agy), `.claude/`(claude), `.codex/`(codex)를 먼저 확인한다. 경로로 알 수 없고 `ANTIGRAVITY_AGENT`가 설정돼 있으면 agy다. 그 밖에는 호스트를 확인한다.
 
 # 서브에이전트
 
 ```text
 claude  agents/claude/neji-verifier.md   (model: haiku, effort: high)
-agy     agents/neji-verifier.md   (model 없음: 세션 모델 상속)
+agy     neji-verifier: gemini-4-hydrogen-high
 codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 ```
 
 Claude에서 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 기본 서브에이전트로 진행하고 보고한다.
+
+agy 역할을 호출할 때는 `<skill>/../issue-merge/references/merge-plan.md`의 실행 절차를 따른다.
 
 Codex에서 역할이 등록되어 있지 않으면 `<skill>/agents/roles/neji-verifier.toml`의 `developer_instructions`와 작업을 기본 서브에이전트에 전달한다. `spawn_agent`에 `fork_turns: "none"`, TOML의 `model`, 그리고 `model_reasoning_effort`를 `reasoning_effort` 인자로 지정한다.
 

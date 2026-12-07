@@ -921,3 +921,13 @@ test('#355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나�
   assert.equal(continueError(invalid.error).message, invalid.error.message);
   assert.match(continueError(new JournalError('JOURNAL_CORRUPT', 'x')).message, /다시 실행한다/);
 });
+
+
+test('하네스는 설치 경로를 먼저 판별하고 모르면 agy 환경 변수를 확인한다', async () => {
+  const { detectHarness } = await import('./issue-settings.mjs');
+  assert.equal(detectHarness('/home/u/.gemini/config/plugins/x/skills/issue-start', {}), 'agy');
+  assert.equal(detectHarness('/home/u/.codex/skills/issue-start', { ANTIGRAVITY_AGENT: '1' }), 'codex');
+  assert.equal(detectHarness('/home/u/.claude/skills/issue-start', { ANTIGRAVITY_AGENT: '1' }), 'claude');
+  assert.equal(detectHarness('/project/skills/issue-start', { ANTIGRAVITY_AGENT: '1' }), 'agy');
+  assert.equal(detectHarness('/project/skills/issue-start', {}), null);
+});

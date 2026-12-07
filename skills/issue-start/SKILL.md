@@ -139,7 +139,7 @@ description: GitHub 이슈 번호로 착수해 워크트리에서 구현·커밋
 
 # 스크립트 경로
 
-아래 중 **존재하는 첫 번째 경로**를 `<skill>` 로 쓴다. 하나도 없으면 각 레퍼런스의 인라인 절차를 그대로 수행한다.
+처음 존재하는 경로를 `<skill>`로 쓴다. 없으면 각 참조 문서의 인라인 절차를 따른다.
 
 ```text
 skills/issue-start              # 플러그인 루트 (Claude Code / Codex)
@@ -147,20 +147,21 @@ skills/issue-start              # 플러그인 루트 (Claude Code / Codex)
 ~/.codex/skills/issue-start     # 홈 설치
 ```
 
-플러그인으로 실행할 때는 호스트가 실행 계열을 결정한다. 홈 설치에서는 `<skill>` 이
-`.claude/` 밑이면 **claude**, `.codex/` 밑이면 **codex** 다.
+`<skill>` 경로의 `.gemini/`(agy), `.claude/`(claude), `.codex/`(codex)로 계열을 판별한다. 경로가 불명확하면 `ANTIGRAVITY_AGENT`로 agy를 판별한 뒤 호스트를 확인한다.
 
 # 서브에이전트
 
-판정성 작업은 값싼 모델에 맡긴다. 계열별 모델은 에이전트 정의 파일이 소유한다.
+아래 계열별 모델에 판정을 맡긴다.
 
 ```text
 claude  agents/claude/neji-verifier.md   (model: haiku, effort: high)
-agy     agents/neji-verifier.md   (model 없음: 세션 모델 상속)
+agy     neji-verifier: gemini-4-hydrogen-high
 codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 ```
 
 Claude에 역할 정의가 없으면 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치하고, 실패하면 기본 서브에이전트로 진행해 보고한다.
+
+agy 역할을 호출할 때는 `<skill>/../issue-merge/references/merge-plan.md`의 실행 절차를 따른다.
 
 Codex 미등록: 기본 에이전트에 `<skill>/agents/roles/neji-verifier.toml`의 `developer_instructions`와 작업 전달. `spawn_agent`에 `fork_turns: "none"`, TOML `model`, `reasoning_effort`(=`model_reasoning_effort`) 지정.
 
