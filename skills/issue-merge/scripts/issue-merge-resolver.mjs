@@ -199,7 +199,7 @@ export function buildCommand(runner, { model, effort }, { worktree, prompt, out,
   if (runner === 'agy') {
     const gitRule = 'command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)*$)';
     const settings = JSON.stringify({ permissions: { allow: [gitRule], deny: ['command(git commit)', 'command(git push)', 'command(git merge)', 'command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)* (--output|--ext-diff|--textconv)(=[A-Za-z0-9_./:@{}=+,~-]+)?( [A-Za-z0-9_./:@{}=+,~-]+)*$)'] } });
-    return { cmd: 'agy', args: ['--model', model, '--mode', 'accept-edits', '--output-format', 'stream-json', '--settings', settings, '-p', `${instructions}\n\n파일 조회와 수정에는 파일 도구를 사용한다. 터미널에서는 허용된 Git 조회만 하나씩 실행한다. 검사 명령은 호출자가 실행하므로 직접 실행하지 않는다. 공통 조상 내용이 아래에 제공된 충돌은 해당 자료를 사용하고 파일을 재생성하지 않는다.\n\n# 이번 작업\n\n${prompt}`], cwd: worktree, stdoutTo: out };
+    return { cmd: 'agy', args: ['--model', model, '--mode', 'accept-edits', '--output-format', 'stream-json', '--settings', settings], input: `${instructions}\n\n파일 조회와 수정에는 파일 도구를 사용한다. 터미널에서는 허용된 Git 조회만 하나씩 실행한다. 검사 명령은 호출자가 실행하므로 직접 실행하지 않는다. 공통 조상 내용이 아래에 제공된 충돌은 해당 자료를 사용하고 파일을 재생성하지 않는다.\n\n# 이번 작업\n\n${prompt}`, cwd: worktree, stdoutTo: out };
   }
   return {
     cmd: 'claude',
@@ -307,7 +307,7 @@ export function cmdResolver(args) {
         gitDir: gitDir.code === 0 ? gitDir.out : null,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
-      const shown = command.args.map((a) => (a === instructions || (runner === 'agy' && a === command.args.at(-1)) ? '<지침 및 작업>' : a));
+      const shown = command.args.map((a) => (a === instructions ? '<지침 및 작업>' : a));
       const summary = { runner, ...step, worktree, out, command: [command.cmd, ...shown] };
       if (args.dryRun) print({ dryRun: true, ...summary });
       // resolver 는 커밋하지 않고 merge 상태도 지우지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니
@@ -356,6 +356,9 @@ export function cmdResolver(args) {
             const [exe, ...argv] = check.split(' ');
             const actual = spawnSync(exe, argv, { cwd: worktree, encoding: 'utf8', timeout: 600_000 });
             const code = actual.status ?? null;
+            const stdout = redact(actual.stdout || '');
+            const stderr = redact(actual.stderr || '');
+            const error = actual.error ? redact(actual.error.message) : null;
             let classification = 'none-detected';
             let reason = '통과';
             if (code !== 0) {
@@ -365,13 +368,26 @@ export function cmdResolver(args) {
               else if (branchExit == null) { classification = 'unknown'; reason = '비교 불가 — 브랜치 단독 결과 없음'; }
               else if (branchExit !== 0) { classification = 'unknown'; reason = 'branch-regression — 브랜치 단독에서도 실패'; }
               else { classification = 'confirmed'; reason = 'merge 로 생긴 실패'; }
-              result.semanticRisks.push({ level: 'verification', path: null, conflictType: 'behavior', classification, confidence: null, source: 'check', supportingEvidence: [`${reason}: ${check} (exit ${code})`], requiredTests: [check] });
+              result.semanticRisks.push({ level: 'verification', path: null, conflictType: 'behavior', classification, confidence: null, source: 'check', supportingEvidence: [`${reason}: ${check} (exit ${code})`, ...[stdout, stderr, error].filter(Boolean)], requiredTests: [check] });
               if (classification === 'confirmed' || reason.startsWith('비교 불가')) {
-                result.resolved = [];
-                result.verdict = 'partial';
+                const output = `${stdout}\n${stderr}`;
+                const mentioned = result.resolved.filter(({ path: file }) => {
+                  if (typeof file !== 'string' || !file) return false;
+                  const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                  return new RegExp(`(?:^|[\\s"'(:])(?:\\./)?${escaped}(?=$|[\\s"'):])`, 'm').test(output);
+                });
+                const scoped = code !== null && !error && mentioned.length > 0;
+                const affected = scoped ? mentioned : result.resolved;
+                result.escalate ??= [];
+                for (const item of affected) {
+                  result.escalate.push({ path: item.path, reason: `${reason}: ${check}${scoped ? '' : ' (검사 범위 불명)'}`, options: [] });
+                }
+                const affectedSet = new Set(affected);
+                result.resolved = result.resolved.filter((item) => !affectedSet.has(item));
+                result.verdict = result.resolved.length || result.regenerate?.length ? 'partial' : 'escalate';
               }
             }
-            return { command: check, ok: code === 0, summary: `${reason} (exit ${code})`, code, classification };
+            return { command: check, ok: code === 0, summary: `${reason} (exit ${code})`, code, classification, stdout, stderr, error };
           });
           result.checks = checkResults;
           r.out = JSON.stringify(result, null, 2);
