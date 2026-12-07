@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 438,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "c9eb6c65f550e8ade7d9218ac50e2fc5ba29ca8e",
+  "reviewedSha": "a151e87d170bd4c3c152250940de7fd757bdc18d",
+  "coverage": {
+    "total_files": 11,
+    "reviewed_files": 11,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1440,
+      "end_line": 1441,
+      "category": "other",
+      "severity": "low",
+      "content": "providerFallback 은 selection.fellBack 만 보고 붙여서, 미설정(implicit)뿐 아니라 명시 git.provider=auto 가 native 로 대체된 cleanup 의 dry-run·실행 결과 JSON 에도 새 키가 생긴다. 이슈 범위의 '명시 native/auto/worktrunk 의 동작과 출력은 바꾸지 않는다' 와 어긋날 수 있다. 키를 더하는 변경이라 기존 테스트(deepEqual 은 json.blockers·askReasons 처럼 하위 필드에만 쓰임)는 깨지지 않는다. 명시 auto 에도 사유를 남기는 쪽이 의도라면 이슈·완료 기준에 그 사실을 적고 명시 auto 케이스 테스트를 하나 두는 편이 좋다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1524,
+      "end_line": 1530,
+      "category": "bug",
+      "severity": "low",
+      "content": "대체 사유(...fallback)는 dry-run 과 마지막 성공·실패 결과에만 들어가고, 같은 cmdCleanup 의 held 경로 hold(stopped.holdCode, {...}) 출력(CLEANUP_APPROVAL_REQUIRED·CLEANUP_TARGET_INVALID·CLEANUP_RECOVERY_REQUIRED 등)에는 빠진다. 깨진 wt 로 native 대체가 일어난 뒤 승인 필요로 멈추면 그 결과만 보는 호출자는 대체 사실을 알 수 없다. '대체 사유를 결과에 남긴다' 를 일관되게 지키려면 held 출력에도 fallback 을 펼치거나, held 에서는 뺀다는 의도를 주석으로 남긴다."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 577,
+      "end_line": 577,
+      "category": "bug",
+      "severity": "low",
+      "content": "installed 를 '!r.missing && (r.code !== 0 || version)' 로 정해 ENOENT 만 '없음' 으로 본다. 그래서 (a) PATH 에 실행 권한 없는 wt 파일이 있어 spawnSync 가 EACCES 를 내는 경우(run() 은 status null → code 1, missing false), (b) Worktrunk 가 아닌 다른 wt 도구가 --version 을 모르는 옵션으로 거부해 0 이 아닌 exit 를 내는 경우도 '설치됐지만 깨진 Worktrunk' 로 보고 미설정 세션마다 경고를 낸다(직접 재현: chmod 644 wt → fellBack=true, PROVIDER_UNAVAILABLE). (b)는 'Worktrunk 아닌 wt 는 출력 없음' 요구와 경계가 겹친다. 이슈 정의(0 아닌 exit = 깨진 wt)와는 일치하므로 낮음으로 두되, stderr/out 에 Worktrunk 흔적이 있는지 보거나 EACCES 를 별도로 다루는 것을 검토할 만하다. 시간 초과(code 124, missing 없음)는 의도대로 installed=true 다."
+    },
+    {
+      "path": "tools/shared/worktree-provider.mjs",
+      "start_line": 588,
+      "end_line": 591,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "이번 변경으로 미설정 사용자에게 처음 노출되는 사유 문구가 code !== 0 이면 모두 '<command> 를 실행하지 못했다' 다. 실제로는 실행은 됐고 exit 1 이거나 5초 시간 초과(124)인 경우라 사용자가 원인을 구분할 수 없다. exit code·시간 초과 여부·stderr 첫 줄(r.err, 이미 redact 됨)을 detail 에 넣으면 '사유 한 줄' 이 실제로 쓸모 있어진다. 변경된 줄은 아니지만 #438 의 출력 품질에 직접 영향을 준다."
+    }
+  ]
+}

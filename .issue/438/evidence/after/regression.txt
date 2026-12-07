@@ -1,0 +1,15 @@
+$ SAMSARA_TEST_WT=$(command -v wt) node --test <관련 50개 파일>
+ℹ tests 912
+ℹ pass 912
+ℹ fail 0
+ℹ skipped 0
+$ PATH=<wt 없는 PATH> node --test <관련 50개 파일>
+ℹ tests 912
+ℹ pass 902
+ℹ fail 0
+ℹ skipped 10
+$ node --test <나머지 16개>
+ℹ tests 381
+ℹ pass 379
+ℹ fail 0
+ℹ skipped 2
