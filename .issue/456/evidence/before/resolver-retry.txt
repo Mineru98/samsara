@@ -1,0 +1,6 @@
+{
+  "errorCode": "SANDBOX_UNAVAILABLE",
+  "error": "Codex 샌드박스 사전 점검 실패: bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted"
+}
+
+exit=2

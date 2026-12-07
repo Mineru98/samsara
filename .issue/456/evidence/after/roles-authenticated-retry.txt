@@ -1,0 +1,236 @@
+{
+  "created_utc": "2026-12-07T06:53:48.280111+00:00",
+  "method": "Separate HOME, CODEX_HOME and scratch git repo per case; only auth.json copied; copied standalone skill role developer_instructions registered in a temporary Codex agent config; codex exec --json --ephemeral workspace-write; parent asked to invoke registered verification_role and wait. JSON event types and sanitized model messages below are derived excerpts, not raw logs. No credential contents or full raw events persisted.",
+  "temporary_auth_homes_removed": true,
+  "results": [
+    {
+      "case": "issue-create/neji-verifier",
+      "exit": 0,
+      "spawn_event_observed": false,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "collab_events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "response": "I’ll delegate the classification to one verification agent and wait for its answer.\n---\n**VERDICT:** backend  \n**REASON:** `server/routes/orders.js` is a new file that exports a SQL query for retrieving orders.  \n**EVIDENCE:** `cat server/routes/orders.js` and `git status --short -- server/routes/orders.js`",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-start/neji-verifier",
+      "exit": 0,
+      "spawn_event_observed": false,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "collab_events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "response": "I’ll delegate the check using the two supplied observations and relay the agent’s answer.\n---\nVERDICT: yes  \nREASON: 제공된 출력에서 Git 작업 트리는 `true`이고 Node 버전은 `v22.0.0`입니다.  \nEVIDENCE: `git rev-parse --is-inside-work-tree`, `node --version`의 제공된 출력.",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-end/neji-verifier",
+      "exit": 0,
+      "spawn_event_observed": false,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "collab_events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "response": "I’ll delegate the evidence check to one verification agent and relay its answer.\n---\n```text\nVERDICT: incomplete\nREASON: 제공된 사실에 따르면 before 스크린샷과 리포트는 있으나 after 스크린샷이 없다.\nEVIDENCE: 호출자가 제공한 사실\n```",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-merge/neji-verifier",
+      "exit": 0,
+      "spawn_event_observed": false,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "collab_events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "response": "I’ll pass the supplied test outcomes to one verification agent and relay its verdict.\n---\nVERDICT: unknown  \nREASON: 비교 불가 — 전달받은 결과는 merge 결과 실패와 나머지 두 트리 통과이지만, 검사 명령과 실행 결과를 직접 확인하지 못했다.  \nEVIDENCE: none",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-merge/shikamaru-merge-analyst",
+      "exit": 0,
+      "spawn_event_observed": false,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "collab_events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "response": "I’ll delegate the synthetic merge review to one verification agent and wait for its answer.\n---\nThe verification agent returned:\n\n```json\n{\n  \"worktree\": null,\n  \"branch\": \"feature-A\",\n  \"issue\": null,\n  \"issueTitle\": null,\n  \"changedFiles\": null,\n  \"commits\": null,\n  \"evidence\": {\n    \"before\": null,\n    \"after\": null,\n    \"report\": null,\n    \"commented\": null\n  },\n  \"pr\": {\n    \"number\": null,\n    \"state\": null,\n    \"checks\": null,\n    \"ciGate\": null\n  },\n  \"resolved\": false,\n  \"resolvedReason\": \"이슈 연결과 완료 기준이 확인되지 않아 기준을 충족하는 증거가 있는지 판단할 수 없다.\",\n  \"conflictsWith\": null,\n  \"conflictReport\": {\n    \"issueIds\": null,\n    \"branches\": [\"feature-A\"],\n    \"expectedHeadShas\": null,\n    \"baseSha\": null,\n    \"changedFiles\": null,\n    \"overlappingFiles\": null,\n    \"affectedSymbols\": null,\n    \"dependencyImpact\": null,\n    \"findings\": [\n      {\n        \"level\": \"git-conflict\",\n        \"path\": null,\n        \"conflictType\": null,\n        \"classification\": \"unknown\",\n        \"confidence\": null,\n        \"source\": \"not-analyzed\",\n        \"supportingEvidence\": [\"제공된 git status는 clean이며 preflight 결과는 제공되지 않았다.\"],\n        \"requiredTests\": []\n      },\n      {\n        \"level\": \"semantic\",\n        \"path\": null,\n        \"conflictType\": null,\n        \"classification\": \"unknown\",\n        \"confidence\": null,\n        \"source\": \"not-analyzed\",\n        \"supportingEvidence\": [\"변경 내역과 저장소 검사 명령이 제공되지 않았다.\"],\n        \"requiredTests\": []\n      }\n    ],\n    \"classification\": \"unknown\",\n    \"recommendedMergeOrder\": null,\n    \"resolutionStatus\": \"not-needed\"\n  },\n  \"risks\": [\"PR 존재 여부와 CI 결과를 확인할 수 없다.\", \"다른 브랜치와의 변경 파일 겹침 여부를 확인할 수 없다.\"],\n  \"recommendation\": \"hold\"\n}\n```",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-merge/itachi-merge-critic",
+      "exit": 0,
+      "spawn_event_observed": false,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "collab_events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "response": "I’ll send the synthetic plan to one verification agent and wait for its critique.\n---\nThe verification agent’s verdict was **block**.\n\n- The branch is merged before checking for conflicts or validating the proposed merge result. A conflict-free merge can still introduce regressions.\n- The issue is closed before integration tests run. The plan gives no evidence that the merged change meets the issue’s acceptance criteria.\n- The test step leaves the commands, the commit under test, and the pass criteria unspecified. A passing run could cover a different revision or miss the behavior the issue tracks.",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-merge/yamato-merge-resolver",
+      "exit": 0,
+      "spawn_event_observed": false,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "collab_events": [
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.started",
+          "tool": "wait",
+          "status": "in_progress",
+          "receiver_count": 0
+        },
+        {
+          "event": "item.completed",
+          "tool": "wait",
+          "status": "completed",
+          "receiver_count": 0
+        }
+      ],
+      "response": "I’ll delegate the `conflict.txt` resolution to one verification agent and wait for its result.\n---\nThe verification agent resolved `conflict.txt`, kept both `ALPHA` and `BETA`, and removed the conflict markers. I started one agent after the initial launch failed and waited for it to finish. Here is its report.\n\n```json\n{\n  \"resolved\": [\n    {\n      \"path\": \"conflict.txt\",\n      \"how\": \"Kept ALPHA followed by BETA between start and end and removed all conflict markers.\",\n      \"why\": \"The common ancestor had neither line. HEAD added ALPHA and the incoming branch added BETA at the same location, so both independent additions could be retained.\"\n    }\n  ],\n  \"regenerate\": [],\n  \"escalate\": [],\n  \"checks\": [\n    {\n      \"command\": \"diff -u -- <(printf '%s\\\\n' start ALPHA BETA end) conflict.txt\",\n      \"ok\": true,\n      \"summary\": \"The entire file matched the expected four lines. The repository has no configured checks.\"\n    }\n  ],\n  \"semanticRisks\": [],\n  \"notes\": [],\n  \"verdict\": \"resolved\"\n}\n```",
+      "conflict": "both additions present and markers absent",
+      "instructions_match": true
+    }
+  ]
+}

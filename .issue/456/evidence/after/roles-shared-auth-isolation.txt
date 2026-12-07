@@ -1,0 +1,8 @@
+Probe read-only filesystem sandbox before using shared CODEX_HOME.
+Command: bwrap --ro-bind / / -- /bin/true
+exit=0
+Probe nested workspace-write sandbox with read-only root, shared CODEX_HOME, and writable temporary case directory.
+Command: bwrap --ro-bind / / --bind <case> <case> --proc /proc --dev /dev -- env -i PATH=<path> HOME=<case>/home CODEX_HOME=<shared CODEX_HOME> TMPDIR=<case>/tmp codex sandbox -c 'sandbox_mode="workspace-write"' -- /bin/pwd
+WARNING: proceeding, even though we could not create PATH aliases: Read-only file system (os error 30)
+bwrap: Can't mkdir /tmp/.git: Read-only file system
+exit=1

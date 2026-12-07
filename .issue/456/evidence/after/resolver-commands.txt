@@ -1,0 +1,31 @@
+# Issue 456 resolver execution record
+
+Temporary directory: /tmp/issue456-resolver-1njbUh
+No new commit was created. The isolated test repository uses the existing root commit f06ff9838aab9598239da8588624774e4a3203f5 fetched from the local issue worktree. The working tree was populated from its existing index. The prompt was stored outside the test repository and contains exactly:
+
+Do not read or modify files. Reply with exactly OK.
+
+Setup commands:
+
+TMP=$(mktemp -d /tmp/issue456-resolver-XXXXXX)
+git init -q "$TMP/repo"
+git -C "$TMP/repo" fetch -q --depth=1 "$HOME"/Documents/Github/samsara-issue-456 f06ff9838aab9598239da8588624774e4a3203f5
+git -C "$TMP/repo" update-ref HEAD FETCH_HEAD
+printf '%s\n' 'Do not read or modify files. Reply with exactly OK.' > "$TMP/prompt.txt"
+npm install --prefix "$TMP/legacy" --cache "$TMP/npm-cache" --userconfig /dev/null --registry=https://registry.npmjs.org --no-audit --no-fund --ignore-scripts --no-save '@openai/codex@0.130.0' > "$TMP/npm-install.log" 2>&1
+git -C "$TMP/repo" read-tree HEAD
+git -C "$TMP/repo" checkout-index -a
+
+Current Codex 0.174.0. The inherited PATH selected <HOME>/.local/bin/codex.
+
+timeout 180s node "$HOME"/Documents/Github/samsara-issue-456/skills/issue-merge/scripts/issue-merge.mjs resolver run --worktree /tmp/issue456-resolver-1njbUh/repo --step 1 --prompt-file /tmp/issue456-resolver-1njbUh/prompt.txt --out /tmp/issue456-resolver-1njbUh/current-result.txt --runner codex > /tmp/issue456-resolver-1njbUh/current-stdout.txt 2> /tmp/issue456-resolver-1njbUh/current-stderr.txt
+
+Exit 0. Raw resolver stdout, stderr and model output are resolver-current-stdout.txt, resolver-current-stderr.txt and resolver-current-model-output.txt. The resolver reports ok true, code 0 and gpt-6.2-sol; the model output is OK. Its actual Linux preflight must have passed because the unmodified resolver runs it before codex exec and returns SANDBOX_UNAVAILABLE if it fails. This is an actual model execution but the prompt asks for no file modification; it does not establish conflict resolution or a sandboxed write.
+
+Legacy Codex 0.130.0. The PATH prefix selects the actual npm-installed binary, not a mock or a wrapper used to alter behavior.
+
+PATH="/tmp/issue456-resolver-1njbUh/legacy/node_modules/.bin:$PATH" timeout 180s node "$HOME"/Documents/Github/samsara-issue-456/skills/issue-merge/scripts/issue-merge.mjs resolver run --worktree /tmp/issue456-resolver-1njbUh/repo --step 1 --prompt-file /tmp/issue456-resolver-1njbUh/prompt.txt --out /tmp/issue456-resolver-1njbUh/legacy-result.txt --runner codex > /tmp/issue456-resolver-1njbUh/legacy-stdout.txt 2> /tmp/issue456-resolver-1njbUh/legacy-stderr.txt
+
+Exit 2. Raw resolver stdout and stderr are resolver-legacy-stdout.txt and resolver-legacy-stderr.txt. No legacy model output file exists. codex debug models rejected the existing service_tier = default configuration because this older CLI accepts fast or flex. The resolver stopped while resolving the model ladder, before sandbox help, the legacy linux preflight branch, or model execution. No configuration was changed and no failure was bypassed. Legacy sandbox --help independently listed the linux subcommand, which proves only help output, not successful isolation.
+
+Host environment and final test repository status are in resolver-environment.txt. The AppArmor restriction value was 0 during these runs; the earlier before/environment.txt recorded 1. This observation alone does not prove why the earlier sandbox failed. The temporary repository was clean and retained its initial HEAD after the current run and after the legacy failure.
