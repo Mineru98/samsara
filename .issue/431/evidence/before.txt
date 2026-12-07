@@ -1,0 +1,4 @@
+nested ["## 완료 기준에 내용이 있는 체크박스가 필요하다."]
+setext []
+escaped []
+quote-fence ["자리표시자가 남아 있다: <example>"]

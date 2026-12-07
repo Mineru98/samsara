@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 431,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "f00170a86a70462f04089995ee2f411c8480519c",
+  "coverage": {
+    "total_files": 11,
+    "reviewed_files": 11,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-body.mjs",
+      "start_line": 55,
+      "end_line": 57,
+      "category": "bug",
+      "severity": "medium",
+      "content": "중첩 목록의 체크박스에서 목록 기호 뒤에 탭을 사용하면 유효한 Markdown인데도 완료 기준이 없다고 판정한다. 예를 들어 `- 부모\\n    -\\t[ ] 테스트 통과`는 bodyErrors에서 체크박스 누락 오류를 반환한다. markdownLines의 LIST_PREFIX_RE가 기호 뒤 공백만 허용하므로 이 줄을 정규화하지 못한다."
+    }
+  ]
+}
