@@ -465,4 +465,13 @@ test('PreToolUse follows comments, quoted heredocs and known cd outcomes', async
   assert.equal(bad.stdout, '');
   assert.match(bad.stderr, /invalid JSON/);
   assert.doesNotMatch(bad.stderr, /secret value/);
+  writeFileSync(path.join(managed, '.issue', 'settings.json'), '{ secret value');
+  const badSettings = spawnSync(process.execPath, [hook], {
+    input: JSON.stringify({ cwd: managed, tool_name: 'Bash', tool_input: { command: 'gh issue create' } }),
+    encoding: 'utf8', env: { ...process.env, HOME: parent },
+  });
+  assert.equal(badSettings.status, 0);
+  assert.equal(badSettings.stdout, '');
+  assert.match(badSettings.stderr, /invalid settings/);
+  assert.doesNotMatch(badSettings.stderr, /secret value/);
 });

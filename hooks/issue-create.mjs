@@ -84,8 +84,19 @@ function check(input) {
   for (const cwd of creationDirectories(command, input.cwd)) {
     const root = findRepoRoot(cwd);
     if (!root || !statSync(path.join(root, '.issue'), { throwIfNoEntry: false })?.isDirectory()) continue;
-    const { mode, valid } = resolveCreateMode({ root });
-    if (valid && mode !== 'direct') {
+    let settings;
+    try {
+      settings = resolveCreateMode({ root });
+    } catch {
+      console.error('issue-create hook: inspection failed (invalid settings)');
+      return;
+    }
+    const { mode, valid } = settings;
+    if (!valid) {
+      console.error('issue-create hook: inspection failed (invalid settings)');
+      return;
+    }
+    if (mode !== 'direct') {
       deny = true;
       break;
     }
