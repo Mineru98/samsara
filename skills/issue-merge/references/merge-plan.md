@@ -370,8 +370,9 @@ push 한 뒤 같은 `--onto` 로 `preflight` 를 다시 돌려 `clean: true` 를
 | --- | --- | --- |
 | codex | 사다리 4단계 (sol high → astra low → astra medium → astra high) | 그 PR 을 보류하고 단계별 실패 사유를 계획에 적은 뒤 사용자에게 묻는다 |
 | claude | 사다리 2단계 (opus high → fable high) | 위와 같다 |
+| agy | 사다리 1단계 (gemini-4-neon-high) | 실패 사유를 계획에 적고 그 PR을 보류한다 |
 
-abort 후 다시 깔고 위 네 항목을 넘기는 재시도 절차는 실행 계열과 무관하게 같다. 다음 단계는 `resolver run --step <n+1>` 로 부른다.
+남은 단계가 있는 경우 abort 후 다시 깔고 위 네 항목을 넘기는 재시도 절차는 실행 계열과 무관하게 같다. agy의 단일 단계가 실패하면 다시 실행하지 않는다. 다음 단계는 `resolver run --step <n+1>` 로 부른다.
 한 PR 을 해소하는 동안 실행 계열을 바꾸지 않는다. 처음 정한 계열의 사다리로 끝까지 간다.
 
 단계를 건너뛰지 않는다. 각 단계의 모델·effort·실패 사유는 `plan.md` 의 충돌 현황에 한 줄씩 남긴다.

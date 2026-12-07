@@ -161,7 +161,7 @@ codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 
 Claude에 역할 정의가 없으면 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치하고, 실패하면 기본 서브에이전트로 진행해 보고한다.
 
-agy에서는 역할 호출 시 `agy --agent <역할> --model <위 모델> --mode accept-edits -p "<작업>"`으로 명시한다. 비대화 실행에서 필요한 명령은 `--settings`의 `permissions.allow`에 구체적으로 지정한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
+agy에서는 역할 지침 원본의 본문과 이번 작업을 기본 에이전트의 프롬프트로 전달하고, 위 표의 모델을 `agy --model <모델> --mode accept-edits --settings <권한 JSON> -p <프롬프트>`로 명시한다. 가져온 역할 정의에 명령 도구가 없을 수 있으므로 `--agent`만으로 역할을 실행하지 않는다. 비대화 실행에 필요한 명령만 `permissions.allow`에 지정한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이나 도구 권한이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
 
 Codex 미등록: 기본 에이전트에 `<skill>/agents/roles/neji-verifier.toml`의 `developer_instructions`와 작업 전달. `spawn_agent`에 `fork_turns: "none"`, TOML `model`, `reasoning_effort`(=`model_reasoning_effort`) 지정.
 

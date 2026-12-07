@@ -173,7 +173,7 @@ codex   agents/shikamaru-merge-analyst.toml (model = "gpt-6.2-sol", effort = "me
         agents/itachi-merge-critic.toml     (model = "gpt-6.2-sol", effort = "high")
 ```
 
-agy에서는 판정·분석·비판 역할 호출 시 `agy --agent <역할> --model <위 모델> --mode accept-edits -p "<작업>"`으로 명시한다. 비대화 실행에서 필요한 명령은 `--settings`의 `permissions.allow`에 구체적으로 지정한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
+agy에서는 역할 지침 원본의 본문과 이번 작업을 기본 에이전트의 프롬프트로 전달하고, 위 표의 모델을 `agy --model <모델> --mode accept-edits --settings <권한 JSON> -p <프롬프트>`로 명시한다. 가져온 역할 정의에 명령 도구가 없을 수 있으므로 `--agent`만으로 역할을 실행하지 않는다. 비대화 실행에 필요한 명령만 `permissions.allow`에 지정한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이나 도구 권한이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
 
 analyst 는 판정만 하므로 중간 설정으로 충분하다. critic 은 해소 결과에서 버려진 변경을 찾아야 해서 effort 를 높인다.
 **resolver 는 코드를 고친다.** 잘못 합치면 아무도 모르는 회귀가 남는다.
@@ -192,7 +192,7 @@ node <skill>/scripts/issue-merge.mjs resolver runner
 | 상황 | 결과 |
 | --- | --- |
 | 저장소 설정 또는 `~/.issue/settings.json` 의 `merge.resolverRunner` 가 있고 그 명령이 설치됨 (저장소 설정이 먼저) | 그 계열 (`source: settings`) |
-| 설정값이 `codex`·`claude` 가 아님 | 경고하고 설정이 없는 것으로 본다 |
+| 설정값이 `codex`·`claude`·`agy` 가 아님 | 경고하고 설정이 없는 것으로 본다 |
 | 설정값 명령이 설치돼 있지 않음 | 설치된 다른 계열로 진행하고 `warning` 을 보고 (`source: fallback`) |
 | 설정이 없고 `codex`·`claude` 중 하나만 설치됨 | 묻지 않고 그 계열 (`source: only-installed`) |
 | 설정이 없고 둘 다 설치됨 | codex (`source: default`) |
@@ -200,18 +200,18 @@ node <skill>/scripts/issue-merge.mjs resolver runner
 | 사용 가능한 실행 계열이 없음 | exit 2. 해소하지 않고 그 PR 을 보류한다 |
 
 agy 세션에서는 설정값보다 codex → claude → agy 순서를 우선한다. agy resolver는 기본 에이전트에 yamato 지침을 전달한다. 가져온 yamato 정의에 터미널·편집 도구가 없는 환경에서도 충돌을 해소하기 위해서다. 사용자가 실행 계열을 지정하면 `resolver runner --set codex|claude|agy` 로 저장한다. 이후로는 묻지 않는다.
-설치 여부는 PATH 의 `codex`·`claude` 명령으로 본다. 셸 별칭(`cx`·`cc`)은 보지 않는다.
+설치 여부는 PATH 의 `codex`·`claude`·`agy` 명령으로 본다. 셸 별칭(`cx`·`cc`)은 보지 않는다.
 
 ### 사다리
 
 모델은 버전 없는 계열로 정의한다. 실행 시점에 최신 버전으로 해석되므로 새 버전이 나오면 따로 고치지 않아도 올라간다.
 
-| 단계 | codex | claude |
-| --- | --- | --- |
-| 1 | sol · `high` | opus · `high` |
-| 2 | astra · `low` | fable · `high` |
-| 3 | astra · `medium` | 없음 |
-| 4 | astra · `high` | 없음 |
+| 단계 | codex | claude | agy |
+| --- | --- | --- | --- |
+| 1 | sol · `high` | opus · `high` | `gemini-4-neon-high` |
+| 2 | astra · `low` | fable · `high` | 없음 |
+| 3 | astra · `medium` | 없음 | 없음 |
+| 4 | astra · `high` | 없음 | 없음 |
 
 ```bash
 node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 model · effort
@@ -220,6 +220,7 @@ node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 mode
 - codex 는 `codex debug models` 카탈로그에서 `gpt-<버전>-<계열>` 중 숨김이 아닌 최고 버전을 고른다. 지금은 sol → `gpt-6.2-sol`, astra → `gpt-6.2-astra`.
   카탈로그를 못 읽거나 계열이 없으면 추측 모델로 돌지 않고 exit 2 로 멈춘다. 그 PR 을 보류하고 사유를 보고한다.
 - claude 는 `opus`·`fable` 별칭을 그대로 넘긴다. CLI 가 별칭을 최신 버전으로 해석한다.
+- agy 는 `gemini-4-neon-high`를 한 번 실행한다. 도구 실행이 거부되거나 모델이 없으면 실패를 보고한다.
 
 단계를 올리는 조건과 넘길 맥락은 `references/merge-plan.md` 5절.
 

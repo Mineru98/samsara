@@ -39,7 +39,8 @@ if (args[0] === 'debug' && args[1] === 'models') { console.log(${JSON.stringify(
 let input = ''; try { input = fs.readFileSync(0, 'utf8'); } catch {}
 fs.appendFileSync(${JSON.stringify(path.join(bin, 'calls.jsonl'))}, JSON.stringify({ name: ${JSON.stringify(name)}, args, input }) + '\\n');
 const o = args.indexOf('-o'); if (o >= 0) fs.writeFileSync(args[o + 1], '{"verdict":"resolved"}');
-console.log('{"verdict":"resolved"}');
+if (${JSON.stringify(name)} === 'agy') console.log(JSON.stringify({event:'result', result:{status:'SUCCESS', response:'{\"verdict\":\"resolved\"}'}}));
+else console.log('{"verdict":"resolved"}');
 `);
   chmodSync(file, 0o755);
 }
@@ -457,4 +458,16 @@ test('agy가 권한 거부로 응답 없이 성공 종료해도 실패로 판정
   assert.equal(r.code, 3);
   assert.equal(r.json.ok, false);
   assert.match(r.json.stderr, /auto-denied/);
+});
+
+
+test('agy 도구가 거부된 뒤 응답을 반환해도 실패로 판정한다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'step_update',step_update:{step_type:'tool',state:'ERROR',tool_info:{error:{message:'permission denied'}}}}));\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'done'}}));\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+  assert.match(r.json.error, /permission denied/);
 });

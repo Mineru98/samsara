@@ -196,8 +196,8 @@ export function buildCommand(runner, { model, effort }, { worktree, prompt, out,
     };
   }
   if (runner === 'agy') {
-    const settings = JSON.stringify({ permissions: { allow: ['command(git status)', 'command(git diff)', 'command(git add)', 'command(git ls-files)', 'command(git show)'], deny: ['command(git commit)', 'command(git push)', 'command(git merge)'] } });
-    return { cmd: 'agy', args: ['--model', model, '--mode', 'accept-edits', '--settings', settings, '-p', `${instructions}\n\n파일 조회와 수정에는 파일 도구를 사용한다. 터미널 명령은 허용된 git 명령만 사용한다.\n\n# 이번 작업\n\n${prompt}`], cwd: worktree, stdoutTo: out };
+    const settings = JSON.stringify({ permissions: { allow: ['command(git status)', 'command(git diff)', 'command(git ls-files)', 'command(git show)', 'command(node --test)', 'command(npm test)', 'command(npm run test)', 'command(npm run lint)', 'command(npm run typecheck)'], deny: ['command(git commit)', 'command(git push)', 'command(git merge)'] } });
+    return { cmd: 'agy', args: ['--model', model, '--mode', 'accept-edits', '--output-format', 'stream-json', '--settings', settings, '-p', `${instructions}\n\n파일 조회와 수정에는 파일 도구를 사용한다. 터미널에서는 허용된 명령만 사용한다.\n\n# 이번 작업\n\n${prompt}`], cwd: worktree, stdoutTo: out };
   }
   return {
     cmd: 'claude',
@@ -292,11 +292,25 @@ export function cmdResolver(args) {
       const before = state();
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
+      let agyError = null;
+      if (runner === 'agy' && r.code === 0) {
+        try {
+          const events = r.out.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+          const result = events.findLast((event) => event.event === 'result')?.result;
+          const failedTool = events.find((event) => event.event === 'step_update' && event.step_update?.step_type === 'tool' && event.step_update?.state === 'ERROR');
+          if (failedTool) agyError = redact(failedTool.step_update.tool_info?.error?.message ?? 'agy 도구 실행 실패');
+          else if (result?.status !== 'SUCCESS' || !result.response) agyError = redact(result?.error ?? 'agy 결과가 없거나 완료되지 않았다.');
+          r.out = result?.response ?? '';
+        } catch {
+          agyError = 'agy 스트림 출력을 해석하지 못했다.';
+          r.out = '';
+        }
+      }
       if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
       const after = state();
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
-      const agyIncomplete = runner === 'agy' && (!r.out || /auto-denied|permission check failed/i.test(r.err));
+      const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
       const ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete;
       print({
         ok, code: r.code, ...summary,
@@ -306,7 +320,7 @@ export function cmdResolver(args) {
         error: headChanged || mergeLost
           ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
             + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
-          : agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined,
+          : agyIncomplete ? (agyError || 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.') : undefined,
         stderr: r.code === 0 && !agyIncomplete ? undefined : r.err.slice(-2000),
       }, ok ? 0 : 3);
     }
