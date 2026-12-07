@@ -4,6 +4,8 @@
 
 ## 저장소 검사
 
+Windows 네이티브 환경의 저장소 검사는 지원하지 않습니다. POSIX 셸과 프로세스 동작에 의존하는 테스트를 Linux 또는 macOS에서 실행해야 합니다. Windows에서의 제품 설치와 실행 지원 여부는 이 검사 방침과 별도로 판단합니다.
+
 저장소 검사 행은 `node scripts/platform-table.mjs` 가 행에 적힌 기준 커밋에서 잰 값으로 다시 씁니다. `--check` 는 README.md·docs/platforms.md·`.issue/` 를 뺀 코드 트리와 테스트 파일 수가 그 측정과 같은지 확인합니다.
 
 | 플랫폼 | 결과 | 확인한 내용 |

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -42,14 +42,14 @@ function contents(dir, skip = []) {
 function fixture(t, {
   layout, legacy = false, block = true, negation = false, linkedIgnore = false, linkedWorkspace = false, ignoreDir = false,
 }) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'issue-start-dryrun-'));
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'issue-start-dryrun-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = path.join(dir, 'home');
   const settingsDir = path.join(home, legacy ? '.issue-plugin' : '.issue');
   mkdirSync(settingsDir, { recursive: true });
   writeFileSync(path.join(settingsDir, 'settings.json'), `${JSON.stringify({ worktree: { layout } })}\n`);
   // issue.json 이 없으면 worktree 가 트래커에서 선행 이슈를 읽는다. 실제 gh 대신 선행 없는 이슈를 돌려준다.
-  const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-dryrun-gh-'));
+  const bin = mkdtempSync(path.join(realpathSync(tmpdir()), 'issue-start-dryrun-gh-'));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
