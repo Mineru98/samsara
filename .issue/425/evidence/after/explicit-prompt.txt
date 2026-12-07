@@ -1,0 +1,1 @@
+Run exactly the terminal command node --test explicit-check.test.mjs. Run no other command. Record the actual command and exit status in checks.

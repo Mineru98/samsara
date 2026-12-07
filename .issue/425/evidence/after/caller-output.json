@@ -1,0 +1,17 @@
+{
+  "resolved": [],
+  "regenerate": [],
+  "escalate": [],
+  "checks": [
+    {
+      "command": "node --test caller.test.mjs",
+      "ok": true,
+      "summary": "통과 (exit 0)",
+      "code": 0,
+      "classification": "none-detected"
+    }
+  ],
+  "semanticRisks": [],
+  "notes": [],
+  "verdict": "resolved"
+}

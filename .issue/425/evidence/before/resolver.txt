@@ -1,0 +1,5 @@
+✗ 알 수 없는 실행 계열: agy (가능: codex, claude)
+
+사용법: node issue-merge.mjs resolver runner [--set codex|claude]
+       node issue-merge.mjs resolver ladder [--runner codex|claude]
+       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]

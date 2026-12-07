@@ -1,0 +1,6 @@
+실행 환경: agy 1.5.25, Linux aarch64, 격리된 합성 저장소.
+모델: gemini-4-neon-medium. 역할 지침: agents/shikamaru-merge-analyst.md.
+실행 모드: accept-edits. 출력: stream-json.
+설정: {"permissions":{"allow":["command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)*$)"],"deny":["command(git commit)","command(git push)","command(git merge)"]}}
+호출자가 제공한 합성 자료: issue 100, PR 200 OPEN, checks pass, ciGate pass, before 1, after 1, report true, commented true. preflight는 제공하지 않았다.
+단일 조회: git diff --stat HEAD~1...HEAD. 결과 JSON은 shikamaru-supplied-facts.jsonl의 result에 있다.

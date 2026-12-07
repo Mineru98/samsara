@@ -1,0 +1,1 @@
+No conflict files are present. Return the required resolver JSON with resolved and semanticRisks arrays and verdict resolved. Do not execute terminal commands.

@@ -1,0 +1,11 @@
+hooks/check-cli.test.mjs
+skills/issue-end/contracts/issue-phase-capability-bundle-v1.json
+skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json
+skills/issue-merge/scripts/issue-merge-cleanup.test.mjs
+skills/issue-merge/scripts/issue-merge.mjs
+skills/issue-merge/scripts/worktree-provider.mjs
+skills/issue-start/contracts/issue-phase-capability-bundle-v1.json
+skills/issue-start/scripts/issue-start-worktree.test.mjs
+skills/issue-start/scripts/worktree-provider.mjs
+skills/issue-start/scripts/worktree-provider.test.mjs
+tools/shared/worktree-provider.mjs
