@@ -10,7 +10,7 @@ function* creationDirectories(command, cwd) {
   let heredoc;
   let operator;
   let status;
-  const tokens = /#[^\n]*|\\\n|<<<|<<-?|>>|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
+  const tokens = /#[^\n]*|\\\n|<<<|<<-?|(?:\d*)>&(?:\d+|-)|\d+(?:>>|[<>])|>>|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
   let match;
   while ((match = tokens.exec(command))) {
     const token = match[0].replace(/'[^']*'|\\\n/gs, part => part === "\\\n" ? '' : part);
@@ -89,17 +89,19 @@ function commandArguments(words, cwd) {
   const args = [];
   let redirectOk = true;
   for (let i = 0; i < words.length; i++) {
-    if (!['>', '>>', '<'].includes(words[i])) {
+    if (/^\d*>&(?:\d+|-)$/.test(words[i])) continue;
+    const op = words[i].replace(/^\d+(?=[<>])/, '');
+    if (!['>', '>>', '<'].includes(op)) {
       args.push(words[i]);
       continue;
     }
-    const op = words[i];
     const target = words[++i];
     if (!target || /[$`~\\]/.test(target)) {
       redirectOk = undefined;
       continue;
     }
-    const file = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
+    const literal = target.replace(/^(['"])(.*)\1$/, '$2');
+    const file = path.isAbsolute(literal) ? literal : `${cwd}/${literal}`;
     try {
       const info = statSync(file, { throwIfNoEntry: false });
       if (op === '<') accessSync(file, constants.R_OK);
