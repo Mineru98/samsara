@@ -279,8 +279,13 @@ function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath
   const r = git(args, { cwd: root });
   if (r.code !== 0) return { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
   if (creationMode === 'new-branch') {
-    const upstream = git(['branch', '--set-upstream-to', `${remote}/${baseRef}`, branch], { cwd: root });
-    if (upstream.code !== 0) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 실패: ${redact(upstream.err || upstream.out)}` };
+    const config = git(['config', '--get', 'branch.autoSetupMerge'], { cwd: root });
+    const setting = config.code === 0 ? config.out.toLowerCase() : 'true';
+    const track = !['false', 'no', 'off', '0', 'inherit'].includes(setting) && (setting !== 'simple' || branch === baseRef);
+    if (track) {
+      const upstream = git(['branch', '--set-upstream-to', `${remote}/${baseRef}`, branch], { cwd: root });
+      if (upstream.code !== 0) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 실패: ${redact(upstream.err || upstream.out)}` };
+    }
   }
   return null;
 }

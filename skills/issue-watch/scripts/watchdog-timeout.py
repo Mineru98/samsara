@@ -3,6 +3,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 
 try:
     child = subprocess.Popen(sys.argv[2:], start_new_session=True)
@@ -26,11 +27,9 @@ try:
     code = child.wait(timeout=int(sys.argv[1]))
 except subprocess.TimeoutExpired:
     stop(signal.SIGTERM, None)
-    try:
-        child.wait(timeout=1)
-    except subprocess.TimeoutExpired:
-        stop(signal.SIGKILL, None)
-        child.wait()
+    time.sleep(1)
+    stop(signal.SIGKILL, None)
+    child.wait()
     sys.exit(124)
 
 sys.exit(128 - code if code < 0 else code)

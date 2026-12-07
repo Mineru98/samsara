@@ -14,6 +14,10 @@ test('portable timeout preserves command status and terminates timed out command
   assert.equal(ok.status, 7);
   const expired = spawnSync('python3', [TIMEOUT, '1', process.execPath, '-e', 'setTimeout(() => {}, 30000)'], { timeout: 5000 });
   assert.equal(expired.status, 124);
+  const descendant = `const { spawn } = require('node:child_process'); spawn(process.execPath, ['-e', 'process.on(\"SIGTERM\", () => {}); setTimeout(() => process.exit(), 4500)'], { stdio: 'inherit' }); setInterval(() => {}, 1000);`;
+  const tree = spawnSync('python3', [TIMEOUT, '1', process.execPath, '-e', descendant], { timeout: 3500 });
+  assert.ifError(tree.error);
+  assert.equal(tree.status, 124);
 });
 
 // herdr·gh stub: 데이터는 $STUB_FIX/<파일>, 회차별 덮어쓰기는 $STUB_FIX/r<회차>/<파일>.

@@ -28,7 +28,7 @@ process.env.GIT_CEILING_DIRECTORIES = tmpdir();
 const BRANCH = 'fix/7-demo';
 
 function fixture(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'worktree-provider-'));
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'worktree-provider-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = path.join(dir, 'repo');
   const origin = path.join(dir, 'origin.git');
@@ -91,6 +91,19 @@ test('planWorktree 와 dry-run 계획의 경로·브랜치·생성 모드가 실
   assert.equal(result.headSha, f.g('rev-parse', 'origin/main'));
   assert.equal(result.requestedBaseRef, 'origin/main');
 });
+
+for (const setting of ['true', 'false', 'always', 'simple', 'inherit']) {
+  test(`native 는 branch.autoSetupMerge=${setting} 일 때 Git 기본 upstream 동작을 따른다`, (t) => {
+    const f = fixture(t);
+    f.g('config', 'branch.autoSetupMerge', setting);
+    f.g('branch', 'probe-branch', 'origin/main');
+    const upstream = (branch) => ['remote', 'merge'].map((key) => spawnSync('git', ['config', '--get', `branch.${branch}.${key}`], { cwd: f.repo, encoding: 'utf8' }).stdout.trim());
+    const expected = upstream('probe-branch');
+    const result = provider.create(f.plan());
+    assert.equal(result.status, 'ok', result.detail);
+    assert.deepEqual(upstream(BRANCH), expected);
+  });
+}
 
 test('기존 워크트리·로컬 브랜치·원격 브랜치·신규 생성을 결과에서 구분한다', (t) => {
   const f = fixture(t);
