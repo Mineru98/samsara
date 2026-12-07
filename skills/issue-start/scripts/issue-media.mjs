@@ -367,35 +367,45 @@ function continuedContainers(line, containers) {
   return { depth, text };
 }
 
-export function findAttribution(markdown) {
-  const found = [];
+export function* markdownLines(markdown) {
   let containers = [];
   let fence = null;
   for (const [index, line] of String(markdown ?? '').split('\n').entries()) {
     let { depth, text } = continuedContainers(line.replace(/\r$/, ''), containers);
     if (fence && depth === containers.length) {
       const match = text.match(FENCE_RE);
-      if (match && match[1][0] === fence[0] && match[1].length >= fence.length && !match[2].trim()) {
-        fence = null;
-      }
+      const closing = match && match[1][0] === fence[0] && match[1].length >= fence.length && !match[2].trim();
+      if (closing) fence = null;
+      yield { index, line, code: true, fenceMarker: Boolean(closing) };
       continue;
     }
     fence = null;
     containers = containers.slice(0, depth);
+    const containerText = text;
+    let list = false;
     for (;;) {
       const quote = text.match(QUOTE_PREFIX_RE);
-      const list = quote ? null : text.match(LIST_PREFIX_RE);
-      const prefix = quote ?? list;
+      const item = quote ? null : text.match(LIST_PREFIX_RE);
+      const prefix = quote ?? item;
       if (!prefix) break;
+      if (item) list = true;
       containers.push(quote ? null : ' '.repeat(prefix[0].length));
       text = text.slice(prefix[0].length);
     }
     const match = text.match(FENCE_RE);
     if (match && (match[1][0] === '~' || !match[2].includes('`'))) {
       fence = match[1];
+      yield { index, line, code: true, fenceMarker: true };
       continue;
     }
-    if (!INDENTED_CODE_RE.test(text) && ATTRIBUTION_LINE_RES.some((re) => re.test(text.trim()))) {
+    yield { index, line, text, containerText, list, indented: INDENTED_CODE_RE.test(text), code: false };
+  }
+}
+
+export function findAttribution(markdown) {
+  const found = [];
+  for (const { index, line, text, indented, code } of markdownLines(markdown)) {
+    if (!code && !indented && ATTRIBUTION_LINE_RES.some((re) => re.test(text.trim()))) {
       found.push({ line: index + 1, text: line.trim() });
     }
   }
