@@ -44,7 +44,7 @@ console.log('{"verdict":"resolved"}');
   chmodSync(file, 0o755);
 }
 
-function env({ codex = true, claude = true, catalog } = {}) {
+function env({ codex = true, claude = true, agy = false, catalog } = {}) {
   const tmp = mkdtempSync(path.join(scratch, 'issue-merge-resolver-'));
   const bin = path.join(tmp, 'bin');
   const home = path.join(tmp, 'home');
@@ -52,6 +52,7 @@ function env({ codex = true, claude = true, catalog } = {}) {
   mkdirSync(home);
   if (codex) fakeCli(bin, 'codex', catalog);
   if (claude) fakeCli(bin, 'claude');
+  if (agy) fakeCli(bin, 'agy');
   return { tmp, bin, home };
 }
 
@@ -289,8 +290,8 @@ test('요약은 지침만 가리고 200자 넘는 경로는 그대로 보여준�
   assert.equal(codex[codex.indexOf('-C') + 1], wt);
   assert.ok(!codex.includes('<지침>'), JSON.stringify(codex));
   const claude = run('claude');
-  assert.deepEqual(claude.slice(-2), ['--append-system-prompt', '<지침>']);
-  assert.equal(claude.filter((a) => a === '<지침>').length, 1);
+  assert.deepEqual(claude.slice(-2), ['--append-system-prompt', '<지침 및 작업>']);
+  assert.equal(claude.filter((a) => a === '<지침 및 작업>').length, 1);
 });
 
 test('워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다', () => {
@@ -376,4 +377,84 @@ test('마커만 걷어낸 정상 해소는 가드에 걸리지 않는다', () =>
   const r = runIn(e, repo);
   assert.equal(r.code, 0, JSON.stringify(r.json));
   assert.equal(r.json.ok, true);
+});
+
+
+test('agy 호스트에서 codex, claude, agy 순으로 선택한다', () => {
+  for (const [options, expected] of [[{ agy: true }, 'codex'], [{ codex: false, agy: true }, 'claude'], [{ codex: false, claude: false, agy: true }, 'agy']]) {
+    const e = env(options);
+    const result = spawnSync(process.execPath, [SCRIPT, 'resolver', 'runner'], {
+      cwd: e.tmp, encoding: 'utf8', env: { PATH: e.bin, HOME: e.home, ANTIGRAVITY_AGENT: '1' },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).runner, expected);
+  }
+});
+
+test('agy 사다리는 지정된 모델 한 단계다', () => {
+  const r = resolver(env({ agy: true }), 'ladder', '--runner', 'agy');
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.json.steps.map((s) => s.model), ['gemini-4-neon-high']);
+});
+
+test('agy 충돌 해소는 제한 권한으로 모델을 지정한다', () => {
+  const e = env({ agy: true });
+  const wt = gitRepo(e);
+  const prompt = path.join(e.tmp, 'prompt.md');
+  writeFileSync(prompt, '충돌 해결');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--out', path.join(e.tmp, 'out'));
+  assert.equal(r.code, 0, r.stderr);
+  const call = JSON.parse(readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim());
+  assert.equal(call.name, 'agy');
+  assert.match(call.args.at(-1), /yamato-merge-resolver/);
+  assert.equal(call.args[call.args.indexOf('--model') + 1], 'gemini-4-neon-high');
+  assert.equal(call.args[call.args.indexOf('--mode') + 1], 'accept-edits');
+  assert.equal(call.args.includes('--dangerously-skip-permissions'), false);
+  assert.ok(JSON.parse(call.args[call.args.indexOf('--settings') + 1]).permissions.deny.includes('command(git push)'));
+});
+
+
+test('agy 모델을 사용할 수 없으면 다른 모델로 바꾸지 않고 오류를 보고한다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.error('invalid model selection'); process.exit(1);\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+  assert.match(r.json.stderr, /invalid model selection/);
+});
+
+
+test('agy가 충돌 해소 중 커밋하면 실패로 판정한다', () => {
+  const e = env({ agy: true });
+  const { repo } = conflicted(e);
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nrequire('node:child_process').execSync('echo resolved > a.txt && git add a.txt && git -c user.name=t -c user.email=t@t commit -qm sneaky', {stdio:'ignore'});\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.headChanged, true);
+});
+
+
+test('설정된 agy를 포함해 실행 가능한 CLI가 없으면 실패한다', () => {
+  const e = env({ codex: false, claude: false });
+  mkdirSync(path.join(e.home, '.issue'));
+  writeFileSync(path.join(e.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'agy' } }));
+  const r = resolver(e, 'runner');
+  assert.equal(r.code, 2);
+  assert.equal(r.json.runner, null);
+});
+
+
+test('agy가 권한 거부로 응답 없이 성공 종료해도 실패로 판정한다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.error('headless mode auto-denied'); process.exit(0);\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+  assert.match(r.json.stderr, /auto-denied/);
 });

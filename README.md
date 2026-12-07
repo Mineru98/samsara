@@ -201,7 +201,11 @@ Bash 실행 전 훅은 `.issue/` 폴더가 있는 저장소에서 `gh issue crea
 
 Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치한 뒤 세션에서 `/hooks` 로 검토하고 신뢰합니다.
 
-Antigravity CLI(agy)는 확인 대상 플랫폼이 아닙니다. 설치 방법과 주의할 점은 [설치 상세](docs/installation.md#antigravity-cliagy)에 있습니다.
+Antigravity CLI(agy)는 아래 환경에서 역할별 모델 지정과 비대화 권한 규칙을 확인했습니다. 설치 방법과 주의할 점은 [설치 상세](docs/installation.md#antigravity-cliagy)에 있습니다.
+
+| 환경 | 결과 | 확인한 내용 |
+| --- | --- | --- |
+| Linux aarch64 · agy 1.5.25 | 일부 확인 | 네 역할에 지정 모델을 전달해 응답을 확인했습니다. 기본 에이전트에 yamato 지침을 전달한 충돌 해소와 제한된 명령 권한을 검증했습니다. |
 
 ### 5단계. 기능별 도구 (쓰는 것만)
 
@@ -397,7 +401,7 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 | `issue.createMode` | `issue-first` | `direct` 면 에이전트가 알아서 이슈를 만들지 않습니다 |
 | `merge.autoProceed` | `true` | `false` 면 `issue-merge` 가 해소 push 와 정리를 매번 묻습니다 |
 | `merge.noCi` | 없음 | CI 가 없는 저장소에서 `true` 로 두면 check 가 0개인 PR 도 merge 합니다. 정하지 않으면 그런 PR 을 만났을 때 한 번 묻습니다. 저장소 설정에서만 읽습니다 |
-| `merge.resolverRunner` | 하나만 설치돼 있으면 그것, 둘 다면 `codex` | 충돌 해소에 쓸 CLI. `codex` 또는 `claude` |
+| `merge.resolverRunner` | 하나만 설치돼 있으면 그것, 둘 다면 `codex` | 충돌 해소에 쓸 CLI. `codex`, `claude` 또는 `agy` |
 | `worktree.layout` | 처음 한 번 질문 | `sibling` 또는 `children` |
 | `git.baseBranch` | 원격에서 판별 | 작업 브랜치를 떼어 낼 기준 브랜치 |
 | `git.provider` | 미설정(`auto` 로 동작) | `native`, `auto`, `worktrunk`. 미설정이면 `wt` 를 쓸 수 있을 때 Worktrunk, 없으면 안내 없이 `git worktree`. `wt` 가 있어도 `git worktree` 만 쓰려면 `native` |

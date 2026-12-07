@@ -147,8 +147,7 @@ skills/issue-start              # 플러그인 루트 (Claude Code / Codex)
 ~/.codex/skills/issue-start     # 홈 설치
 ```
 
-플러그인으로 실행할 때는 호스트가 실행 계열을 결정한다. 홈 설치에서는 `<skill>` 이
-`.claude/` 밑이면 **claude**, `.codex/` 밑이면 **codex** 다.
+실행 계열은 `<skill>` 경로의 `.gemini/`(agy), `.claude/`(claude), `.codex/`(codex)를 먼저 확인한다. 경로로 알 수 없고 `ANTIGRAVITY_AGENT`가 설정돼 있으면 agy다. 그 밖에는 호스트를 확인한다.
 
 # 서브에이전트
 
@@ -156,11 +155,13 @@ skills/issue-start              # 플러그인 루트 (Claude Code / Codex)
 
 ```text
 claude  agents/claude/neji-verifier.md   (model: haiku, effort: high)
-agy     agents/neji-verifier.md   (model 없음: 세션 모델 상속)
+agy     neji-verifier: gemini-4-hydrogen-high
 codex   agents/neji-verifier.toml (model = "gpt-6.1-terra", effort = "high")
 ```
 
 Claude에 역할 정의가 없으면 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치하고, 실패하면 기본 서브에이전트로 진행해 보고한다.
+
+agy에서는 역할 호출 시 `agy --agent <역할> --model <위 모델> --mode accept-edits -p "<작업>"`으로 명시한다. 비대화 실행에서 필요한 명령은 `--settings`의 `permissions.allow`에 구체적으로 지정한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
 
 Codex 미등록: 기본 에이전트에 `<skill>/agents/roles/neji-verifier.toml`의 `developer_instructions`와 작업 전달. `spawn_agent`에 `fork_turns: "none"`, TOML `model`, `reasoning_effort`(=`model_reasoning_effort`) 지정.
 

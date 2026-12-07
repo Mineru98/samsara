@@ -1,7 +1,7 @@
 /**
  * issue-merge-resolver.mjs — 충돌 해소 서브에이전트(yamato-merge-resolver)를 어느 CLI 로, 어떤 모델로 돌릴지.
  *
- *   resolver runner [--set codex|claude]   실행 계열을 정한다 (설정 → 설치 상태)
+ *   resolver runner [--set codex|claude|agy]   실행 계열을 정한다
  *   resolver ladder [--runner <r>]         사다리 단계별 모델을 실행 시점 최신 버전으로 해석한다
  *   resolver run --worktree <p> --step <n> --prompt-file <f> --out <f> [--runner <r>] [--dry-run]
  *                                          해당 단계 모델로 resolver 를 한 번 돌린다
@@ -17,7 +17,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { findRepoRoot, git, readFailureReason, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
 import { redact } from './issue-redact.mjs';
-import { SETTINGS_SCHEMA } from './issue-settings.mjs';
+import { detectHarness, SETTINGS_SCHEMA } from './issue-settings.mjs';
 
 export const RUNNERS = SETTINGS_SCHEMA.merge.resolverRunner.values;
 export const DEFAULT_RUNNER = 'codex';
@@ -30,6 +30,7 @@ export const LADDERS = {
     { family: 'astra', effort: 'medium' },
     { family: 'astra', effort: 'high' },
   ],
+  agy: [{ family: 'gemini-4-neon-high', effort: 'high' }],
   claude: [
     { family: 'opus', effort: 'high' },
     { family: 'fable', effort: 'high' },
@@ -83,7 +84,13 @@ export function chooseRunner(env = process.env) {
   const available = RUNNERS.filter((r) => installed[r]);
   const configured = configuredRunner();
 
-  if (!available.length) {
+  if (detectHarness(SCRIPT_DIR, env) === 'agy') {
+    const runner = RUNNERS.find((name) => installed[name]);
+    return runner ? { runner, source: 'agy-priority', installed, configured }
+      : { runner: null, installed, configured, error: 'codex, claude, agy 가 설치돼 있지 않다.' };
+  }
+  const normal = available.filter((name) => name !== 'agy');
+  if (!available.length || (!normal.length && configured !== 'agy')) {
     return { runner: null, installed, configured, error: 'codex 와 claude 가 모두 설치돼 있지 않다.' };
   }
   if (configured && installed[configured]) {
@@ -96,8 +103,8 @@ export function chooseRunner(env = process.env) {
       warning: `설정된 ${configured} 가 설치돼 있지 않아 ${runner} 로 진행한다.`,
     };
   }
-  if (available.length === 1) {
-    return { runner: available[0], source: 'only-installed', installed, configured };
+  if (normal.length === 1) {
+    return { runner: normal[0], source: 'only-installed', installed, configured };
   }
   return { runner: DEFAULT_RUNNER, source: 'default', installed, configured };
 }
@@ -188,6 +195,10 @@ export function buildCommand(runner, { model, effort }, { worktree, prompt, out,
       cwd: worktree,
     };
   }
+  if (runner === 'agy') {
+    const settings = JSON.stringify({ permissions: { allow: ['command(git status)', 'command(git diff)', 'command(git add)', 'command(git ls-files)', 'command(git show)'], deny: ['command(git commit)', 'command(git push)', 'command(git merge)'] } });
+    return { cmd: 'agy', args: ['--model', model, '--mode', 'accept-edits', '--settings', settings, '-p', `${instructions}\n\n파일 조회와 수정에는 파일 도구를 사용한다. 터미널 명령은 허용된 git 명령만 사용한다.\n\n# 이번 작업\n\n${prompt}`], cwd: worktree, stdoutTo: out };
+  }
   return {
     cmd: 'claude',
     args: ['-p', '--model', model, '--effort', effort, '--permission-mode', 'acceptEdits',
@@ -220,9 +231,9 @@ function runnerOrExit(explicit) {
   return null;
 }
 
-const RESOLVER_USAGE = `사용법: node issue-merge.mjs resolver runner [--set codex|claude]
-       node issue-merge.mjs resolver ladder [--runner codex|claude]
-       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]`;
+const RESOLVER_USAGE = `사용법: node issue-merge.mjs resolver runner [--set codex|claude|agy]
+       node issue-merge.mjs resolver ladder [--runner codex|claude|agy]
+       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude|agy] [--dry-run]`;
 
 function usageError(reason) {
   console.error(`✗ ${redact(reason)}\n\n${RESOLVER_USAGE}`);
@@ -269,7 +280,7 @@ export function cmdResolver(args) {
         gitDir: gitDir.code === 0 ? gitDir.out : null,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
-      const shown = command.args.map((a) => (a === instructions ? '<지침>' : a));
+      const shown = command.args.map((a) => (a === instructions || (runner === 'agy' && a === command.args.at(-1)) ? '<지침 및 작업>' : a));
       const summary = { runner, ...step, worktree, out, command: [command.cmd, ...shown] };
       if (args.dryRun) print({ dryRun: true, ...summary });
       // resolver 는 커밋하지 않고 merge 상태도 지우지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니
@@ -285,7 +296,8 @@ export function cmdResolver(args) {
       const after = state();
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
-      const ok = r.code === 0 && !headChanged && !mergeLost;
+      const agyIncomplete = runner === 'agy' && (!r.out || /auto-denied|permission check failed/i.test(r.err));
+      const ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete;
       print({
         ok, code: r.code, ...summary,
         headChanged: headChanged || undefined,
@@ -294,8 +306,8 @@ export function cmdResolver(args) {
         error: headChanged || mergeLost
           ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
             + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
-          : undefined,
-        stderr: r.code === 0 ? undefined : r.err.slice(-2000),
+          : agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined,
+        stderr: r.code === 0 && !agyIncomplete ? undefined : r.err.slice(-2000),
       }, ok ? 0 : 3);
     }
     usageError(action ? `알 수 없는 resolver 명령: ${action}` : 'resolver 명령이 필요하다 (runner|ladder|run)');

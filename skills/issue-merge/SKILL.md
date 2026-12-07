@@ -157,8 +157,7 @@ skills/issue-merge              # 플러그인 루트 (Claude Code / Codex)
 ~/.codex/skills/issue-merge     # 홈 설치
 ```
 
-플러그인으로 실행할 때는 호스트가 실행 계열을 결정한다. 홈 설치에서는 `<skill>` 이
-`.claude/` 밑이면 **claude**, `.codex/` 밑이면 **codex** 다.
+실행 계열은 `<skill>` 경로의 `.gemini/`(agy), `.claude/`(claude), `.codex/`(codex)를 먼저 확인한다. 경로로 알 수 없고 `ANTIGRAVITY_AGENT`가 설정돼 있으면 agy다. 그 밖에는 호스트를 확인한다.
 
 # 서브에이전트
 
@@ -166,18 +165,22 @@ skills/issue-merge              # 플러그인 루트 (Claude Code / Codex)
 claude  agents/claude/shikamaru-merge-analyst.md   (model: sonnet, effort: high)
         agents/yamato-merge-resolver.md     (지침 원본. 모델은 아래 사다리가 정한다)
         agents/claude/itachi-merge-critic.md       (model: opus, effort: high)
-agy     agents/<이름>.md 는 위 사본에서 model 줄만 뺀 것 (세션 모델 상속)
+agy     shikamaru-merge-analyst: gemini-4-neon-medium
+        itachi-merge-critic: gemini-4-neon-high
+        yamato-merge-resolver: gemini-4-neon-high
 codex   agents/shikamaru-merge-analyst.toml (model = "gpt-6.2-sol", effort = "medium")
         agents/yamato-merge-resolver.toml   (model = "gpt-6.2-sol", effort = "high". 사다리 1단계를 적은 기본값. 실행 모델은 아래 사다리가 정한다)
         agents/itachi-merge-critic.toml     (model = "gpt-6.2-sol", effort = "high")
 ```
+
+agy에서는 판정·분석·비판 역할 호출 시 `agy --agent <역할> --model <위 모델> --mode accept-edits -p "<작업>"`으로 명시한다. 비대화 실행에서 필요한 명령은 `--settings`의 `permissions.allow`에 구체적으로 지정한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
 
 analyst 는 판정만 하므로 중간 설정으로 충분하다. critic 은 해소 결과에서 버려진 변경을 찾아야 해서 effort 를 높인다.
 **resolver 는 코드를 고친다.** 잘못 합치면 아무도 모르는 회귀가 남는다.
 
 ## resolver 실행 계열과 사다리
 
-resolver 는 호스트의 서브에이전트로 스폰하지 않는다. `resolver run` 이 실행 계열의 CLI(`codex exec` 또는 `claude -p`)로
+resolver 는 호스트의 서브에이전트로 스폰하지 않는다. `resolver run` 이 실행 계열의 CLI(`codex exec`, `claude -p` 또는 `agy -p`)로
 `agents/yamato-merge-resolver.md` 의 지침을 붙여 워크트리에서 한 번 돌린다. 그래서 Claude 호스트에서도 codex 로 돌 수 있다.
 
 ### 실행 계열 정하기
@@ -193,9 +196,10 @@ node <skill>/scripts/issue-merge.mjs resolver runner
 | 설정값 명령이 설치돼 있지 않음 | 설치된 다른 계열로 진행하고 `warning` 을 보고 (`source: fallback`) |
 | 설정이 없고 `codex`·`claude` 중 하나만 설치됨 | 묻지 않고 그 계열 (`source: only-installed`) |
 | 설정이 없고 둘 다 설치됨 | codex (`source: default`) |
-| 둘 다 없음 | exit 2. 해소하지 않고 그 PR 을 보류한다 |
+| agy 세션에서 codex와 claude가 없고 agy가 있음 | agy의 gemini-4-neon-high로 한 번 실행한다 |
+| 사용 가능한 실행 계열이 없음 | exit 2. 해소하지 않고 그 PR 을 보류한다 |
 
-사용자가 실행 계열을 지정하면 `resolver runner --set codex|claude` 로 저장한다. 이후로는 묻지 않는다.
+agy 세션에서는 설정값보다 codex → claude → agy 순서를 우선한다. agy resolver는 기본 에이전트에 yamato 지침을 전달한다. 가져온 yamato 정의에 터미널·편집 도구가 없는 환경에서도 충돌을 해소하기 위해서다. 사용자가 실행 계열을 지정하면 `resolver runner --set codex|claude|agy` 로 저장한다. 이후로는 묻지 않는다.
 설치 여부는 PATH 의 `codex`·`claude` 명령으로 본다. 셸 별칭(`cx`·`cc`)은 보지 않는다.
 
 ### 사다리
