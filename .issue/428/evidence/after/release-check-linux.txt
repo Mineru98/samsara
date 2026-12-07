@@ -1,0 +1,29 @@
+# commit 0417144684d562b17653af85b63ee31b032bd7e5 2026-12-07T01:46:36Z Linux aarch64 node v24.22.1 git 2.43.0 wt=/home/mineru/.local/bin/wt pwsh=missing
+hooks/check-cli.test.mjs tests=48 pass=48 fail=0 skipped=0 todo=0 exit=0
+scripts/agent-copies.test.mjs tests=20 pass=20 fail=0 skipped=0 todo=0 exit=0
+scripts/attribution.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
+scripts/benchmark-worktree.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+scripts/build-phase-capability-bundle.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/build-shared-modules.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+scripts/check-shared.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+scripts/cli-usage.test.mjs tests=24 pass=24 fail=0 skipped=0 todo=0 exit=0
+scripts/evidence-push-guard.test.mjs tests=18 pass=18 fail=0 skipped=0 todo=0 exit=0
+scripts/external-calls.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+scripts/issue-number-inference.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
+scripts/parallel-worktree-recovery.test.mjs tests=20 pass=20 fail=0 skipped=0 todo=0 exit=0
+scripts/platform-table.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/release-check.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/security-secrets.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
+scripts/skill-size.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+scripts/verify-distribution.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+skills/gh-setup/scripts/gh-env.test.mjs tests=47 pass=45 fail=0 skipped=2 todo=0 exit=0
+    skip: ok 25 - gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다 # SKIP pwsh 없음
+    skip: ok 30 - \#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 0700/0600 으로 둔다 # SKIP pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다)
+skills/herdr-orch/scripts/args.test.mjs tests=71 pass=71 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/handle.test.mjs tests=47 pass=47 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/herdr-lookup.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/start-tab.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/watch-tab.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+skills/issue-create/scripts/attribution-cleanup.test.mjs tests=7 pass=7 fail=0 skipped=0 todo=0 exit=0
+skills/issue-create/scripts/issue-create.test.mjs tests=47 pass=47 fail=0 skipped=0 todo=0 exit=0
+skills/issue-create/scripts/issue-tracker-jira.test.mjs tests=4 pass=4 fail=0 skipped=0 todo=0 exit=0
