@@ -1,0 +1,9 @@
+[bench] wt: v0.83.0 /home/mineru/.local/share/uv/tools/worktrunk/bin/wt
+[bench] warm-up
+[bench] 생성·조회·제거 1회
+[bench] provider 명령 단독 1회
+[bench] 병렬 1개 생성·정리 1라운드
+[bench] 환경 setup cold 1회
+[bench] 환경 setup warm 1회
+[bench] merge preflight 1회
+[bench] 중단 복구 1회
