@@ -1,0 +1,24 @@
+#456 일곱 단독 설치 역할 실행 결과
+
+이 문서는 사용자 인증 복사 승인 전의 실험 기록이다. 이후 실험은 roles-authenticated-*와 상위 comment.md를 참조한다.
+
+판정: 일곱 역할 모두 정상 수행 미확인. 모델이 생성한 역할 응답은 없다.
+
+독립 설치 범위: 각 경우에 별도 임시 HOME과 별도 git 저장소를 만들고 해당 스킬 전체만 HOME/.agents/skills 아래 복사했다. issue-merge 스킬에는 여러 역할 파일이 함께 포함되지만 각 역할 실험의 HOME은 서로 독립이다. 각 대상 역할 파일의 원본/복사본 SHA-256은 roles-preflight-workspace.txt에서 일치한다. 이것은 파일 복사의 증거이지 호스트가 스킬을 발견하거나 역할을 로딩해 실행했다는 증거는 아니다.
+
+격리 사전 점검: Codex 0.174.0에서 `codex sandbox -c 'sandbox_mode="workspace-write"' -- /bin/pwd` 가 일곱 경우 모두 exit 0이고 임시 저장소 경로를 출력했다. 별도 악의적 접근 차단 검사까지 검증한 것은 아니다. roles-preflight-current.txt는 기본 설정에서의 별도 시도다. 이전 roles-preflight.txt의 `codex sandbox linux`는 현재 CLI에서 `linux`를 실행 파일로 해석하여 실패한 잘못된 명령이다. 이 명령 오류를 격리 실패나 역할 실패로 보지 않는다.
+
+실제 역할 실행 시도: 첫 번째 issue-create/neji-verifier에서 인증정보가 없는 독립 HOME과 환경을 사용해 workspace-write로 codex exec를 호출했다. 첫 호출은 stdin 대기 중 timeout(exit 124)이었으며, stdin을 닫고 다시 호출한 결과 HTTP 401 Missing bearer or basic authentication, exit 1이었다. 클라이언트 호출은 있었으나 모델 응답과 역할 지침 로딩은 없었다. 인증 실패 후 인증을 복사하거나 다른 경로로 우회하지 않았고 나머지 여섯 모델 호출은 시도하지 않았다. 인증 실패 출력은 roles-auth-retry.txt에 있으며 세션·요청·CDN 상관 식별자만 가렸다.
+
+역할별 상태
+- issue-create/neji-verifier: 독립 복사 및 격리 사전 점검 완료, 실제 호출 인증 실패, 역할 동작 미확인.
+- issue-start/neji-verifier: 독립 복사 및 격리 사전 점검 완료, 인증 실패 이후 호출하지 않음, 역할 동작 미확인.
+- issue-end/neji-verifier: 독립 복사 및 격리 사전 점검 완료, 인증 실패 이후 호출하지 않음, 역할 동작 미확인.
+- issue-merge/neji-verifier: 독립 복사 및 격리 사전 점검 완료, 인증 실패 이후 호출하지 않음, 역할 동작 미확인.
+- issue-merge/shikamaru-merge-analyst: 독립 복사 및 격리 사전 점검 완료, 인증 실패 이후 호출하지 않음, 역할 동작 미확인.
+- issue-merge/itachi-merge-critic: 독립 복사 및 격리 사전 점검 완료, 인증 실패 이후 호출하지 않음, 역할 동작 미확인.
+- issue-merge/yamato-merge-resolver: 독립 복사 및 격리 사전 점검 완료, 인증 실패 이후 호출하지 않음, 역할 동작 미확인.
+
+공유 인증을 복사·연결하지 않고 읽기 전용으로 쓰는 추가 방법을 사전 점검했다. 바깥 bwrap의 읽기 전용 루트는 성공했지만, 임시 케이스 디렉터리만 쓰기 가능하게 둔 중첩 Codex workspace-write 사전 점검이 `Can't mkdir /tmp/.git: Read-only file system`, exit 1로 실패했다. 실패 후 다른 격리 방식으로 우회하지 않았고 공유 인증 모델 실행도 하지 않았다. 출력은 roles-shared-auth-isolation.txt에 있다. 이 실패는 해당 중첩 구성에 대한 결과이며 모든 가능한 격리 구성이 불가능하다는 증거는 아니다.
+
+roles-check.sh는 격리 전제 및 복사만 재현한다. 인증과 역할 실행을 증명하는 스크립트가 아니다. 원본 코드 수정, 커밋, 외부 게시 또는 인증 우회는 하지 않았다.
