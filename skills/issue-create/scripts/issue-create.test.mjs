@@ -486,6 +486,36 @@ test('body validation rejects checkboxes in indented code blocks', t => {
   assert.deepEqual(bodyErrors(draft.replace('- [ ]', '   - [ ]'), repo, ['bug']), []);
 });
 
+test('body validation recognizes same-line nested list checkboxes without accepting empty or quoted examples', t => {
+  const repo = fixture(t);
+  const errors = item => bodyErrors(draft.replace('- [ ] 테스트 통과', item), repo, ['bug']);
+  for (const prefix of ['-\t- ', '- - ', '1.\t- ', '- 1. + ']) {
+    assert.deepEqual(errors(`${prefix}[ ] nested`), [], prefix);
+    for (const suffix of ['[ ]', '[ ]   ']) {
+      assert.ok(errors(prefix + suffix).some(error => error.includes('체크박스')), prefix + suffix);
+    }
+    for (const item of [`> ${prefix}[ ] nested`, `- > ${prefix}[ ] nested`, `\`\`\`\n${prefix}[ ] nested\n\`\`\``]) {
+      assert.ok(errors(item).some(error => error.includes('체크박스')), item);
+    }
+  }
+});
+
+test('body validation ignores checkboxes in continued and nested blockquotes', t => {
+  const repo = fixture(t);
+  const errors = item => bodyErrors(draft.replace('- [ ] 테스트 통과', item), repo, ['bug']);
+  for (const item of [
+    '> 예시\n> - - [ ] nested',
+    '> 예시\n> - [ ] quoted',
+    '> 예시\n> > 설명\n> > - - [x] nested',
+    '- 부모\n  > 예시\n  > - - [ ] nested',
+    '> 예시\n> - 부모\n>   - [ ] nested',
+  ]) {
+    assert.ok(errors(item).some(error => error.includes('체크박스')), item);
+    assert.deepEqual(errors(`${item}\n\n- [ ] 실제 기준`), [], item);
+  }
+  assert.deepEqual(errors('> 예시\n> - - [ ] nested\n\n- - [ ] 실제 기준'), []);
+});
+
 test('body validation does not pair inline backticks across Markdown blocks', t => {
   const repo = fixture(t);
   for (const suffix of [
