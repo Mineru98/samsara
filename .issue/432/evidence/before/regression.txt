@@ -1,0 +1,56 @@
+✖ create validates the configured GitHub target and GH_REPO before registration (129.518934ms)
+✖ Jira create reports body validation errors before authentication in both modes (140.036073ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 317.817854
+
+✖ failing tests:
+
+test at skills/issue-create/scripts/issue-create.test.mjs:287:1
+✖ create validates the configured GitHub target and GH_REPO before registration (129.518934ms)
+  AssertionError [ERR_ASSERTION]: ! /tmp/issue-create-PEPjXQ/.issue/settings.json 의 provider.github 는 읽지 않는다. 접속 설정은 사용자 설정(/tmp/issue-create-PEPjXQ/.issue/settings.json)에 둔다.
+  
+  
+  0 !== 2
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-432/skills/issue-create/scripts/issue-create.test.mjs:301:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:309:1
+✖ Jira create reports body validation errors before authentication in both modes (140.036073ms)
+  AssertionError [ERR_ASSERTION]: ! /tmp/issue-create-GbzZMh/.issue/settings.json 의 provider.jira 는 읽지 않는다. 접속 설정은 사용자 설정(/tmp/issue-create-GbzZMh/.issue/settings.json)에 둔다.
+  ✗ jira 인증 실패: Jira 설정이 비어 있다: 환경변수 TEST_JIRA_TOKEN_MISSING (provider.jira.tokenEnv 로 이름을 바꿀 수 있다)
+    ~/.issue/settings.json 의 provider.jira 를 채우고 토큰을 환경변수로 내보낸다.
+  
+  
+  4 !== 2
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-432/skills/issue-create/scripts/issue-create.test.mjs:320:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

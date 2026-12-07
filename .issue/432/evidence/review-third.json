@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 432,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "78e44eac70d0cdec7d5a5a49efe48a3b202b7563",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 513,
+      "end_line": 520,
+      "category": "bug",
+      "severity": "high",
+      "content": "기본 저장소 또는 OWNER/REPO 대상을 쓰는 GitHub 등록 및 dry-run이 외부 echo 실행 파일에 의존한다. 독립 HOME에서 PATH에 git과 gh만 둔 실제 gh 2.102.0 재현에서 정상 origin의 dry-run이 기준 커밋에서는 exit 0이고 78e44eac에서는 exit 2였다. gh browse의 실제 오류는 exec: echo executable file not found in $PATH였고 echo를 PATH에 추가하면 exit 0으로 돌아왔다. GitHub CLI는 셸 없이 실행 파일을 직접 찾으므로 echo가 셸 내장 명령인 기본 Windows 환경에서 같은 경로가 실패한다. 대상 해석에서 외부 echo 의존을 없애고, 해석 오류를 저장소 불일치로 바꾸지 말며, 실행 가능한 echo 없이 같은 origin이 검사를 통과하는 회귀를 확인한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 794,
+      "end_line": 805,
+      "category": "bug",
+      "severity": "medium",
+      "content": "원격이 두 개 이상이면 명시적으로 지정된 GitHub CLI 기본 저장소도 조회하지 않는다. origin=github.com/local/proj, backup=github.com/local/backup, remote.origin.gh-resolved=base에서 네트워크를 막은 실제 gh 2.102.0의 repo set-default --view와 browse --settings는 모두 local/proj로 해석했다. 78e44eac의 dry-run은 미확인 저장소라며 exit 2로 끝났고 --repo local/proj를 추가하면 통과했다. 복수 원격에서도 명시적인 기본 저장소를 로컬에서 해석해 origin과 비교하고 동일 대상을 트래커에 고정한다. 기본값이 origin인 경우와 다른 원격인 경우를 함께 검증한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 506,
+      "end_line": 510,
+      "category": "bug",
+      "severity": "medium",
+      "content": "origin을 식별하는 정규식은 ssh.github.com:443 특례 외의 SSH 포트를 저장소 경로 일부로 해석한다. origin=ssh://git@github.com:22/local/proj.git에서 실제 gh 2.102.0의 browse --settings는 https://github.com/local/proj/settings를 반환했지만, 78e44eac의 create --dry-run --repo github.com/local/proj는 같은 저장소를 확인할 수 없다며 exit 2로 끝났다. SSH URL의 전송 포트를 호스트명과 분리하고 현재의 ssh.github.com 특례는 표준 호스트 정규화로 유지한다."
+    }
+  ]
+}
