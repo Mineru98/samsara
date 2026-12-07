@@ -111,6 +111,12 @@ test('#435 git.provider 미설정이면 wt 가 없어도 안내하지 않고, �
   assert.equal(outdated.read().cli.wt.status, 'outdated');
 });
 
+test('#438 git.provider 미설정에서 --version 이 실패하는 wt 는 unknown 으로 기록만 하고 안내하지 않는다', (t) => {
+  const broken = fixture(t, { tools: { ...HEALTHY, wt: '#!/bin/sh\necho "error: broken install" >&2\nexit 1\n' }, settings: {} });
+  assert.doesNotMatch(broken.runHook().stdout, /✗ wt/);
+  assert.equal(broken.read().cli.wt.status, 'unknown');
+});
+
 test('wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다', (t) => {
   const { runHook, read } = fixture(t, { settings: { git: { provider: 'worktrunk' } } });
   const res = runHook();

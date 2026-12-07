@@ -564,6 +564,8 @@ function compareVersions(a, b) {
 /**
  * 설치된 Worktrunk 를 찾고 버전을 판정한다. `<command> --version` 만 실행하므로 설정·저장소를 건드리지 않는다.
  * Windows 의 `wt` 는 Windows Terminal 이라 기본 명령이 `git-wt` 다.
+ * installed 는 Worktrunk 로 볼 실행 파일이 있는지다. 실행 파일이 없거나 `--version` 이 Worktrunk 가 아닌 출력으로
+ * 성공하면 false, `--version` 이 실패하면(0 이 아닌 exit, 시간 초과) 설치는 됐지만 쓸 수 없는 것으로 보고 true 다(#438).
  */
 function detectWorktrunk({ command = WORKTRUNK_DEFAULT_COMMAND, env = process.env } = {}) {
   const r = run(command, ['--version'], { env, timeout: 5000 });
@@ -572,6 +574,7 @@ function detectWorktrunk({ command = WORKTRUNK_DEFAULT_COMMAND, env = process.en
     provider: PROVIDER_WORKTRUNK,
     command,
     available: false,
+    installed: !r.missing && (r.code !== 0 || Boolean(version)),
     version,
     verified: false,
     status: 'failed',
@@ -827,8 +830,8 @@ export const worktrunkDetection = Object.freeze({
  *   worktrunk   작업에 필요한 항목이 모두 supported 일 때만 Worktrunk. 아니면 held
  *   auto        같은 판정에서 맞으면 Worktrunk, 아니면 native 로 대체하고 그 사유를 남긴다
  * native 대체를 허용하는 명시적 정책은 auto 하나다. 같은 기능을 두 설정으로 나눠 제어하지 않는다(설계 22.3).
- * implicit 은 git.provider 가 어느 설정에도 없어 기본값 auto 를 쓰는 경우다. Worktrunk 가 아예 없으면
- * 대체가 아니라 조용한 native 선택으로 본다(#435). 설치됐지만 쓸 수 없으면 auto 와 같이 대체하고 사유를 남긴다.
+ * implicit 은 git.provider 가 어느 설정에도 없어 기본값 auto 를 쓰는 경우다. Worktrunk 가 아예 없으면(installed 가 false)
+ * 대체가 아니라 조용한 native 선택으로 본다(#435). 설치됐지만 쓸 수 없으면 auto 와 같이 대체하고 사유를 남긴다(#438).
  * 실행이 시작된 뒤의 실패는 이 함수로 다시 고르지 않는다.
  */
 export function selectProvider({ mode = PROVIDER_NATIVE, operation = 'create', command = WORKTRUNK_DEFAULT_COMMAND, env = process.env, implicit = false } = {}) {
@@ -838,7 +841,7 @@ export function selectProvider({ mode = PROVIDER_NATIVE, operation = 'create', c
   if (mode === PROVIDER_NATIVE) return selection({});
 
   const found = detectWorktrunk({ command, env });
-  if (implicit && mode === 'auto' && !found.available) return selection({});
+  if (implicit && mode === 'auto' && !found.installed) return selection({});
   const { items } = worktrunkCapabilities(found);
   const missing = WORKTRUNK_REQUIREMENTS[operation].filter((id) => items[id] !== 'supported');
   let errorCode = found.errorCode ?? (missing.length ? 'PROVIDER_CAPABILITY_MISSING' : null);
