@@ -284,6 +284,55 @@ else process.exit(99);
     '--label', 'bug', '--skip-duplicate-review', '--repo', 'local/proj']).code, 0);
 });
 
+test('create validates the configured GitHub target and GH_REPO before registration', t => {
+  const repo = fixture(t, { files: { 'body.md': 'x' } });
+  sh(repo, 'git', ['remote', 'add', 'origin', 'https://github.com/local/proj.git']);
+  mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
+  writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
+  const home = mkdtempSync(path.join(tmpdir(), 'issue-create-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(path.join(home, '.issue'), { recursive: true });
+  const run = (settings, env, extra = [], dryRun = true) => {
+    writeFileSync(path.join(home, '.issue/settings.json'), JSON.stringify(settings));
+    return spawnSync(process.execPath, [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md',
+      '--label', 'bug', '--skip-duplicate-review', ...(dryRun ? ['--dry-run'] : []), ...extra], { cwd: repo, encoding: 'utf8',
+      env: { ...process.env, HOME: home, USERPROFILE: home, GH_REPO: '', ...env } });
+  };
+  const configured = { provider: { github: { repo: 'other/proj' } } };
+  for (const result of [run(configured, {}), run({}, { GH_REPO: 'other/proj' }),
+    run(configured, {}, [], false), run({}, { GH_REPO: 'other/proj' }, [], false)]) {
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /--skip-body-validation/);
+  }
+  assert.equal(run(configured, { GH_REPO: 'other/proj' }, ['--repo', 'local/proj']).status, 0);
+  assert.equal(run({ provider: { github: { repo: 'local/proj' } } }, { GH_REPO: 'other/proj' }).status, 0);
+  assert.equal(run({}, { GH_REPO: 'other/proj' }, ['--skip-body-validation', '확인 완료']).status, 0);
+  sh(repo, 'git', ['remote', 'remove', 'origin']);
+  assert.equal(run({}, { GH_REPO: 'local/proj' }).status, 2);
+});
+
+test('Jira create reports body validation errors before authentication in both modes', t => {
+  const repo = fixture(t, { files: { 'body.md': 'x' } });
+  const home = mkdtempSync(path.join(tmpdir(), 'issue-create-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(path.join(home, '.issue'), { recursive: true });
+  writeFileSync(path.join(home, '.issue/settings.json'), JSON.stringify({ provider: { type: 'jira', jira: {
+    baseUrl: 'https://example.invalid', projectKey: 'TEST', email: 'test@example.invalid', tokenEnv: 'TEST_JIRA_TOKEN_MISSING',
+  } } }));
+  const args = [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
+  const env = { ...process.env, HOME: home, USERPROFILE: home, TEST_JIRA_TOKEN_MISSING: '' };
+  const dry = spawnSync(process.execPath, [...args, '--dry-run'], { cwd: repo, encoding: 'utf8', env });
+  const actual = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env });
+  assert.equal(dry.status, 2);
+  assert.equal(actual.status, dry.status, actual.stderr);
+  assert.equal(actual.stderr, dry.stderr);
+  assert.equal(actual.stdout, dry.stdout);
+  writeFileSync(path.join(repo, 'body.md'), draft.replace('## 선행 이슈\n없음', '## 선행 이슈\n#999'));
+  const missingAuth = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env });
+  assert.equal(missingAuth.status, 4);
+  assert.match(missingAuth.stderr, /인증 실패/);
+});
+
 test('create normalizes comma-separated labels for both validation and registration', t => {
   const repo = fixture(t, { files: { 'body.md': draft.replace('## 재현 조건\nCLI 실행\n', '') } });
   const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md',
@@ -368,7 +417,8 @@ test('inline registration instructions state hook restrictions and installed scr
   const guide = readFileSync(new URL('../references/create-and-handoff.md', import.meta.url), 'utf8');
   const inline = guide.split('## 인라인 방식')[1].split('## 인계')[0];
   assert.match(inline, /issue-first.*차단/);
-  assert.match(inline, /direct.*또는.*\.issue.*없는/);
+  assert.doesNotMatch(inline, /^gh issue create /m);
+  assert.match(inline, /등록을 중단/);
   for (const location of ['${CLAUDE_PLUGIN_ROOT}/skills/issue-create', '~/.claude/skills/issue-create', '~/.codex/skills/issue-create']) {
     assert.ok(inline.includes(location), location);
   }

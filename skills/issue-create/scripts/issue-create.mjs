@@ -44,7 +44,7 @@ import {
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
   predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies,
 } from './issue-common.mjs';
-import { createTracker, gitHost, reportStatusFailure, setTrackerStatus } from './issue-tracker.mjs';
+import { createTracker, gitHost, reportStatusFailure, resolveProviderConfig, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { stripAttribution } from './issue-media.mjs';
 import { SETTINGS_SCHEMA, reportSettingsError } from './issue-settings.mjs';
@@ -548,8 +548,8 @@ function cmdCreate(root, opts, tracker) {
   if (opts.skipBodyValidation) {
     console.log(`본문 규격 검사 생략: ${opts.skipBodyValidation}`);
   } else {
-    if (opts.repo && opts.repo.toLowerCase() !== repoSlugFromRemote(root)?.nameWithOwner.toLowerCase()) {
-      console.error(`✗ --repo ${redact(opts.repo)} 대상의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.`);
+    if (opts.targetRepo && opts.targetRepo.toLowerCase() !== repoSlugFromRemote(root)?.nameWithOwner.toLowerCase()) {
+      console.error(`✗ ${redact(opts.targetRepo)} 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.`);
       console.error('  대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.');
       process.exit(2);
     }
@@ -565,6 +565,15 @@ function cmdCreate(root, opts, tracker) {
     for (const item of sanitized.removed) console.log(`    ${item.line}행: ${item.text}`);
     console.log(`ATTRIBUTION_REMOVED=${sanitized.removed.length}`);
     if (!opts.dryRun) writeFileSync(bodyPath, sanitized.text);
+  }
+
+  if (tracker.provider === 'jira' && !opts.dryRun) {
+    const auth = tracker.auth();
+    if (!auth.ok) {
+      console.error(`✗ ${tracker.provider} 인증 실패: ${auth.detail}`);
+      if (auth.hint) console.error(`  ${auth.hint}`);
+      process.exit(4);
+    }
   }
 
   const deps = dependencyCheck(tracker, sanitized.text);
@@ -588,8 +597,7 @@ function cmdCreate(root, opts, tracker) {
     console.error(`✗ 버전 라벨은 version:X.Y.Z 형식으로 하나만 넘길 수 있다: ${redact(explicitVersions.join(', '))}`);
     process.exit(2);
   }
-  // --repo 로 다른 저장소에 등록할 때는 이 체크아웃의 버전이 그 저장소의 버전이 아니다.
-  const current = opts.noVersion || opts.repo || explicitVersions.length ? null : detectCurrentVersion(root);
+  const current = opts.noVersion || opts.targetRepo || explicitVersions.length ? null : detectCurrentVersion(root);
   const versionLabels = explicitVersions.length
     ? explicitVersions
     : current ? [versionLabelFor(current.version, opts.bump ?? 'patch')] : [];
@@ -743,11 +751,11 @@ function main() {
     cmdVersionLabel(root, opts);
     return;
   }
-  const tracker = createTracker(root, { repo: opts.repo });
+  const provider = resolveProviderConfig(undefined, { root });
+  opts.targetRepo = provider.type === 'github' ? (opts.repo ?? provider.github.repo ?? (process.env.GH_REPO || undefined)) : undefined;
+  const tracker = createTracker(root, { repo: opts.targetRepo });
 
-  // 이슈를 실제로 건드리는 모드는 인증이 안 되어 있으면 먼저 멈춘다.
-  // gate 는 인증 실패도 신호의 하나라 통과시킨다.
-  if (mode !== 'gate' && tracker.provider === 'jira' && !opts.dryRun && !(mode === 'create' && !natureLabels(opts.labels).length && !opts.noLabel)) {
+  if (mode !== 'gate' && mode !== 'create' && tracker.provider === 'jira' && !opts.dryRun) {
     const auth = tracker.auth();
     if (!auth.ok) {
       console.error(`✗ ${tracker.provider} 인증 실패: ${auth.detail}`);

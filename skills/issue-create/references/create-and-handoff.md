@@ -126,18 +126,7 @@ ${CLAUDE_PLUGIN_ROOT}/skills/issue-create   # Claude Code 플러그인
 ~/.codex/skills/issue-create               # Codex 홈 설치
 ```
 
-관리 저장소에서 스크립트를 찾지 못하면 설치를 복구한 뒤 등록한다.
-아래 인라인 절차는 유효한 `direct` 모드 또는 `.issue` 디렉터리가 없는 저장소에서만 사용한다.
-이 경우에도 등록 전에 본문 규격·템플릿과 중복 후보를 직접 확인한다.
-
-```bash
-gh issue create --title "[<세그먼트>] <제목>" --body-file /tmp/issue-draft.md --label bug
-# 출력 URL 끝의 숫자가 이슈 번호
-
-mkdir -p .issue/<번호>
-cp /tmp/issue-draft.md .issue/<번호>/request.md
-# 위 .gitignore 블록도 직접 추가한다
-```
+스크립트를 찾지 못하면 등록을 중단하고 플러그인 또는 홈 스킬 설치를 복구한다. 초안은 보존한다. 설치가 복구되면 위 스크립트 방식으로 등록한다.
 
 ## 인계
 
