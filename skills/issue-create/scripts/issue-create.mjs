@@ -514,8 +514,9 @@ function qualifyGithubTarget(root, target) {
   if (target && target.split('/').length !== 2) return target;
   const args = ['browse', '--settings'];
   if (target) args.push('--repo', target);
+  const browser = `${JSON.stringify(process.execPath.replace(/\\/g, '/'))} -p process.argv[1]`;
   const result = spawnSync('gh', args, {
-    cwd: root, encoding: 'utf8', timeout: 5000, env: { ...process.env, GH_BROWSER: 'echo', BROWSER: 'echo', GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GH_FORCE_TTY: '', GH_TOKEN: 'local-probe', GITHUB_TOKEN: 'local-probe', GH_ENTERPRISE_TOKEN: 'local-probe', GITHUB_ENTERPRISE_TOKEN: 'local-probe' },
+    cwd: root, encoding: 'utf8', timeout: 5000, env: { ...process.env, GH_BROWSER: browser, BROWSER: browser, GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GH_FORCE_TTY: '', GH_TOKEN: 'local-probe', GITHUB_TOKEN: 'local-probe', GH_ENTERPRISE_TOKEN: 'local-probe', GITHUB_ENTERPRISE_TOKEN: 'local-probe' },
   });
   if (result.status !== 0) return null;
   try {

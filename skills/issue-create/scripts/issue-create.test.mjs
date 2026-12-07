@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -372,6 +372,16 @@ test('GitHub dry-run validates locally without authenticated credentials', t => 
     HTTPS_PROXY: 'http://127.0.0.1:1', ALL_PROXY: 'http://127.0.0.1:1' };
   const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
   assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env }).status, 0);
+  if (process.platform !== 'win32') {
+    const bin = path.join(home, 'bin');
+    mkdirSync(bin);
+    for (const name of ['gh', 'git']) {
+      const resolved = spawnSync('which', [name], { encoding: 'utf8' });
+      assert.equal(resolved.status, 0);
+      symlinkSync(resolved.stdout.trim(), path.join(bin, name));
+    }
+    assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env: { ...env, PATH: bin } }).status, 0);
+  }
   sh(repo, 'git', ['config', 'remote.origin.gh-resolved', 'base']);
   assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env }).status, 0);
   sh(repo, 'git', ['config', 'remote.origin.gh-resolved', 'local/proj']);
