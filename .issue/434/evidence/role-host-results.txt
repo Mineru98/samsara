@@ -1,0 +1,12 @@
+Codex 호스트 및 역할 실행 검증
+환경: Linux aarch64, Codex CLI 0.174.0. 별도 임시 HOME/CODEX_HOME을 사용하고 인증 파일만 연결했다. 홈 역할 파일과 루트 agents 디렉터리는 없었다.
+첫 시도는 각 스킬 사본과 일곱 역할 파일을 임시 디렉터리에 복사해 실행했다. 셸 사용을 금지한 탓에 역할 파일을 읽지 못했고 ephemeral 세션에서 서브에이전트 시작 오류가 발생했다. 일곱 역할 모두 실제 실행은 확인하지 못했다.
+두 번째 시도는 스킬 배포물의 TOML에서 developer_instructions를 읽어 Codex 호스트에 직접 전달하고, 별도 기본 서브에이전트에 전달하도록 요청했다. 각 실행의 호스트 출력을 확인했다.
+issue-create/neji-verifier: 호스트가 backend 판정 응답을 보고했으나 실행 로그에 생성 호출이 명시되지 않아 독립 실행 여부는 미확인.
+issue-start/neji-verifier: 호스트가 backend 판정 응답을 보고했으나 실행 로그에 생성 호출이 명시되지 않아 독립 실행 여부는 미확인.
+issue-end/neji-verifier: 호스트가 backend 판정 응답을 보고했으나 실행 로그에 생성 호출이 명시되지 않아 독립 실행 여부는 미확인.
+issue-merge/neji-verifier: 호스트가 backend 판정 응답을 보고했으나 실행 로그에 생성 호출이 명시되지 않아 독립 실행 여부는 미확인.
+issue-merge/shikamaru-merge-analyst: 호스트가 backend 응답을 보고했다. merge 분석 과제가 아니므로 역할의 정상 수행은 미확인.
+issue-merge/itachi-merge-critic: 호스트가 backend 응답을 보고했다. 코드 비평 과제가 아니므로 역할의 정상 수행은 미확인.
+issue-merge/yamato-merge-resolver: 실제 resolver 실행은 Codex 샌드박스 사전 점검이 bwrap 오류로 중단되어 미실행.
+실행 환경의 AppArmor 설정은 1이다. bwrap과 codex sandbox에서 같은 RTM_NEWADDR 오류가 재현되지만 해당 설정이 단독 원인인지는 검증하지 못했다.

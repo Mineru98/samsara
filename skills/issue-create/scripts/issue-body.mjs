@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { markdownLines } from './issue-media.mjs';
 
 function hasTemplate(root) {
   try {
@@ -15,15 +16,31 @@ function stripInlineCode(lines) {
   const blocks = [];
   let paragraph = [];
   function flush() {
-    blocks.push(paragraph.join('\n').replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, 'CODE'));
+    const text = paragraph.join('\n');
+    const ticks = [...text.matchAll(/`+/g)];
+    let result = '';
+    let start = 0;
+    for (let i = 0; i < ticks.length; i++) {
+      let slashes = 0;
+      for (let j = ticks[i].index - 1; j >= 0 && text[j] === '\\'; j--) slashes++;
+      if (slashes % 2) continue;
+      const end = ticks.findIndex((tick, j) => j > i && tick[0].length === ticks[i][0].length);
+      if (end < 0) continue;
+      result += text.slice(start, ticks[i].index) + 'CODE';
+      start = ticks[end].index + ticks[end][0].length;
+      i = end;
+    }
+    blocks.push(result + text.slice(start));
     paragraph = [];
   }
   for (const line of lines) {
+    const setext = /^ {0,3}(?:=+|-+)[ \t]*$/.test(line);
+    if (setext) flush();
     const heading = /^ {0,3}#{1,6}(?:[ \t]|$)/.test(line);
     const boundary = !line.trim() || heading || /^ {0,3}(?:>|(?:[-*+]|\d+[.)])[ \t]+|(?:[-*_][ \t]*){3,}$)/.test(line);
     if (boundary) flush();
     paragraph.push(line);
-    if (!line.trim() || heading) flush();
+    if (!line.trim() || heading || setext) flush();
   }
   flush();
   return blocks.join('\n');
@@ -33,22 +50,10 @@ export function bodyErrors(text, root, labels) {
   const errors = [];
   const sections = new Map();
   let section;
-  let fence;
   const visible = [];
-  for (const line of text.split(/\r?\n/)) {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-    if (fence) {
-      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) {
-        fence = undefined;
-        visible.push('');
-      }
-      else if (line.trim()) visible.push('CODE');
-    } else if (marker) {
-      fence = marker[1];
-      visible.push('');
-    } else {
-      visible.push(line);
-    }
+  for (const { line, containerText, list, code, fenceMarker } of markdownLines(text)) {
+    if (code) visible.push(!fenceMarker && line.trim() ? 'CODE' : '');
+    else visible.push(list && /^ {0,3}(?:[-*+]|\d+[.)])\s+\[[ xX]\]/.test(containerText) ? containerText : line);
   }
   const prose = stripInlineCode(visible)
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '');

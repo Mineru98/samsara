@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "issue": 432,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "50afcecc13a807bc9de4e5b360022676e3dc043e",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 2,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "이전 리뷰 뒤 변경되지 않았다."
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "이전 리뷰 뒤 변경되지 않았다."
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "이전 리뷰 뒤 변경되지 않았다."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 522,
+      "end_line": 524,
+      "category": "bug",
+      "severity": "medium",
+      "content": "origin에서 www.github.com을 github.com으로 바꾸지만 명시한 대상의 호스트에는 같은 정규화를 적용하지 않는다. origin=https://www.github.com/local/proj.git, --repo www.github.com/local/proj에서 실제 gh 2.102.0의 로컬 browse 조회는 양쪽 모두 github.com/local/proj였다. 유효한 본문으로 실행한 dry-run은 부모 커밋에서 exit 0, 50afcecc에서 exit 2였다. 원격과 명시적 대상에 같은 호스트 정규화를 적용하고 별칭을 --repo 또는 GH_REPO에 명시한 사례를 검증한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 510,
+      "end_line": 520,
+      "category": "bug",
+      "severity": "medium",
+      "content": "URL 프로토콜 허용 목록에서 Git이 지원하는 git+ssh를 제외해 기존 origin 식별을 막는다. origin=git+ssh://git@github.com/local/proj.git에서 실제 gh 2.102.0의 로컬 browse 조회는 github.com/local/proj였고, --repo github.com/local/proj dry-run은 부모 커밋에서 exit 0, 50afcecc에서 exit 2였다. 또한 github.com:/local/proj.git처럼 사용자명 없는 SCP 원격이 URL 스킴으로 파싱되면 SCP 분기를 타지 않는 기존 지원 공백이 확인됐다. URL과 SCP 형식을 먼저 구별하고 기존 SSH 전송 별칭을 허용하며 두 형태를 검증한다."
+    }
+  ]
+}

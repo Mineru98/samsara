@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 432,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "51adb06f9da3ddc19dfc2b072862f5a806cadc3a",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 754,
+      "end_line": 756,
+      "category": "bug",
+      "severity": "high",
+      "content": "등록 대상을 확정하지 않고 검사를 통과할 수 있다. origin이 local/proj이고 GitHub CLI 기본 저장소가 other/proj인 임시 체크아웃에서 실제 gh의 repo set-default --view 출력은 other/proj였다. 이 상태에서 본문 x를 로컬 템플릿으로 통과시키고 등록 호출에는 --repo를 전달하지 않아 other/proj로 등록할 수 있다. 사용자 설정 provider.github.repo가 빈 문자열이고 GH_REPO=other/proj일 때도 ??가 빈 문자열을 선택하고 검사와 트래커가 그 값을 미설정으로 취급한다. 가짜 gh로 두 등록 호출 모두에 --repo가 빠지고 exit 0이 나오는 것을 확인했다. 입력 우선순위와 기본 저장소를 한 번 해석해 검사와 트래커에 같은 대상을 넘기고, 로컬 origin 일치 여부를 확인할 수 없으면 명시적 생략 사유를 요구한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 551,
+      "end_line": 554,
+      "category": "bug",
+      "severity": "medium",
+      "content": "GH_REPO는 GitHub CLI가 허용하는 [HOST/]OWNER/REPO 형식이지만 원시 입력을 호스트가 없는 origin 슬러그와 비교한다. origin이 https://github.com/local/proj.git일 때 GH_REPO=github.com/local/proj는 동일 저장소인데 exit 2로 거부된다. 로컬 CLI에서 재현했다. 대상과 origin을 호스트·소유자·저장소 식별자로 정규화하고 동일 호스트와 다른 호스트를 회귀 테스트에 포함한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 600,
+      "end_line": 600,
+      "category": "bug",
+      "severity": "medium",
+      "content": "대상 문자열이 있다는 이유만으로 자동 버전 라벨을 제거한다. origin과 GH_REPO가 모두 local/proj인 버전 1.2.3 체크아웃에서 기존 기본값 VERSION_LABEL=version:1.2.4가 빈 값으로 바뀌었다. 사용자 설정으로 같은 origin을 가리켜도 같은 분기를 탄다. 자동 라벨을 생략할지 결정할 때 설정의 존재 여부 대신 이미 해석한 대상이 로컬 origin과 같은지를 사용하고, 같은 origin을 가리키는 사용자 설정과 GH_REPO에서 버전 라벨이 유지되는지 확인한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.test.mjs",
+      "start_line": 295,
+      "end_line": 305,
+      "category": "test",
+      "severity": "medium",
+      "content": "실제 모드 회귀 테스트가 호스트의 PATH와 GitHub 인증 환경을 상속한다. 검사가 다시 깨지면 기대한 exit 2를 확인하기 전에 설치된 gh가 인증과 이슈 등록을 시도할 수 있고, HOME을 바꿔도 GH_TOKEN 또는 GH_CONFIG_DIR이 남을 수 있다. 기존 테스트의 가짜 gh 기록 방식을 써서 불일치에서 호출이 0건인지 확인하고, 허용되는 실제 모드에서는 트래커가 받은 --repo를 검증한다."
+    },
+    {
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 551,
+      "end_line": 551,
+      "category": "bug",
+      "severity": "low",
+      "content": "사용자 설정 스키마가 provider.github 하위 필드를 개방해 두므로 숫자나 객체인 repo 값도 읽힌다. repo가 숫자 5인 설정에서 toLowerCase 호출의 TypeError와 Node 스택을 재현했다. 대상을 해석할 때 설정 값의 타입과 형식을 검사하고 provider.github.repo를 고치라는 기존 설정 오류 진단으로 종료한다."
+    }
+  ]
+}

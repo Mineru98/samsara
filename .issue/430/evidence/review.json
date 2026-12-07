@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 430,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "58c0a8aa4285360fadcd34ea5e5223c9ef5c69cc",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/issue-create.mjs",
+      "start_line": 36,
+      "end_line": 58,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "조건부 명령 실행과 종료 상태를 계산하는 두 중첩 삼항 연산은 OCR의 중첩 삼항 금지 규칙에 어긋납니다. 조건을 불리언 식으로 표현하고 모르는 종료 상태를 별도 분기로 두면 현재 판정을 유지하면서 세 상태를 읽기 쉬워집니다."
+    }
+  ]
+}

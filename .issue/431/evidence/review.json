@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 431,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "5194f7b31a2af11ae4682b9e4b68d1f76321f0ec",
+  "coverage": {
+    "total_files": 11,
+    "reviewed_files": 11,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-create/scripts/issue-body.mjs",
+      "start_line": 56,
+      "end_line": 56,
+      "category": "bug",
+      "severity": "medium",
+      "content": "한 줄에 중첩된 정상 목록 `-\t- [ ] nested`를 완료 기준에 넣으면 `containerText`가 바깥쪽 `-`로 시작해 정규식이 내부 체크박스를 인식하지 못한다. 실제 bodyErrors 호출에서 체크박스가 필요하다는 오류를 반환하므로, 목록 표식 뒤 탭을 포함한 중첩 체크박스 지원이 이 형태에서는 동작하지 않는다."
+    }
+  ]
+}
