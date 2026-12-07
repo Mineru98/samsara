@@ -1,0 +1,58 @@
+✔ T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 1/5) (5763.2635ms)
+✔ T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 2/5) (5769.333208ms)
+✔ T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 3/5) (5638.566542ms)
+✔ T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 4/5) (5471.55375ms)
+✔ T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 5/5) (5646.627333ms)
+✔ T05 [worktrunk(real)] 서로 다른 10개 이슈를 병렬로 만들고 정리한다 (9663.532042ms)
+✔ T04 같은 이슈를 8번 동시에 요청해도 워크트리와 브랜치는 하나다 (1134.514541ms)
+﹣ T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다 (0.04425ms) # ADR-007: 자식 생존을 확인할 수 없어 일반 lock 을 자동 회수하지 않는다
+﹣ cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다 (0.025792ms) # ADR-007: 자식 생존을 확인할 수 없어 일반 lock 을 자동 회수하지 않는다
+✔ T08·T33 병렬 생성·정리는 다른 에이전트 워크트리, 메인 체크아웃, 정리 대상의 미커밋 변경을 건드리지 않는다 (2552.932708ms)
+✔ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 1/5) (5894.839375ms)
+✔ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 2/5) (6276.926708ms)
+✖ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 3/5) (6139.246417ms)
+✔ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 4/5) (6043.909292ms)
+✔ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 5/5) (6281.179584ms)
+✔ #320 네트워크 push 는 git-admin lock 밖에서 하고, 원격 추적 ref 와 upstream 은 맞춘다 (2728.054459ms)
+✔ #320 sync-base 는 받아오기에 실패하면 낡은 origin/<base> 로 rebase 하지 않고 error 로 알린다 (428.989042ms)
+✔ #320 push 는 원격 이름 push 처럼 모든 pushurl 로 보내고, pre-push 훅에 원격 이름·URL 과 같은 입력을 넘긴다 (1598.355708ms)
+✔ #320 push 와 추적 ref 갱신 사이에 lock 밖 쓰기가 추적 ref 를 옮기면 덮지 않고 trackingError 로 알린다 (572.816959ms)
+✔ #320 다른 fetch 가 추적 ref 를 이미 push 한 값으로 맞췄으면 비교 갱신 실패를 알리지 않는다 (652.12125ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 17
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 78356.990667
+
+✖ failing tests:
+
+test at scripts/parallel-worktree-recovery.test.mjs:553:3
+✖ #320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 3/5) (6139.246417ms)
+  AssertionError [ERR_ASSERTION]: #721 exit 1 
+  ✗ git fetch origin main --prune 실패: error: cannot lock ref 'refs/remotes/origin/main': is at c803ab2c9394fa9630a331efb5ddd64350d64c6d but expected 260d09e7c87113d33e705b83c5986c2cfefa28d9
+  From /var/folders/p0/dm94jqk90rq5_5hy9rsnv7bw0000gn/T/parallel-worktree-Lyykdr/origin
+   * branch            main       -> FETCH_HEAD
+   ! 260d09e..c803ab2  main       -> origin/main  (unable to update local ref)
+  
+    브랜치 : fix/721-s721 (신규, origin/main 기준)
+    워크트리: /private/var/folders/p0/dm94jqk90rq5_5hy9rsnv7bw0000gn/T/parallel-worktree-Lyykdr/repo-issue-721
+  
+  
+  1 !== 0
+  
+      at assertCreated (file:///private/var/folders/p0/dm94jqk90rq5_5hy9rsnv7bw0000gn/T/issue428.LrC8Z1/repo/scripts/parallel-worktree-recovery.test.mjs:243:12)
+      at sharedDirRound (file:///private/var/folders/p0/dm94jqk90rq5_5hy9rsnv7bw0000gn/T/issue428.LrC8Z1/repo/scripts/parallel-worktree-recovery.test.mjs:513:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/var/folders/p0/dm94jqk90rq5_5hy9rsnv7bw0000gn/T/issue428.LrC8Z1/repo/scripts/parallel-worktree-recovery.test.mjs:554:5)
+      at async Test.run (node:internal/test_runner/test:1208:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:831:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

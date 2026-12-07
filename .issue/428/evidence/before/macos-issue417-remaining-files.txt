@@ -1,0 +1,17 @@
+recovery tests= pass= fail= skipped=
+skills_issue-start_scripts_issue-start-worktree.test.mjs tests=57 pass=48 fail=7 skipped=2
+skills_issue-start_scripts_issue-start.test.mjs tests=9 pass=9 fail=0 skipped=0
+skills_issue-start_scripts_worktree-provider.test.mjs tests=48 pass=39 fail=2 skipped=7
+skills_issue-version_scripts_issue-version.test.mjs tests=66 pass=66 fail=0 skipped=0
+skills_issue-watch_scripts_watchdog-integration.test.mjs tests=13 pass=1 fail=12 skipped=0
+skills_issue-watch_scripts_watchdog.test.mjs tests=14 pass=2 fail=12 skipped=0
+tools_issue-ontology_ontology.test.mjs tests=14 pass=14 fail=0 skipped=0
+tools_shared_issue-history.test.mjs tests=18 pass=18 fail=0 skipped=0
+tools_shared_issue-journal.test.mjs tests=21 pass=21 fail=0 skipped=0
+tools_shared_issue-lock.test.mjs tests=41 pass=41 fail=0 skipped=0
+tools_shared_issue-recovery.test.mjs tests=7 pass=7 fail=0 skipped=0
+tools_shared_issue-redact.test.mjs tests=5 pass=5 fail=0 skipped=0
+tools_shared_issue-settings.test.mjs tests=52 pass=47 fail=5 skipped=0
+tools_shared_issue-tracker-redact.test.mjs tests=3 pass=3 fail=0 skipped=0
+tools_shared_worktree-environment.test.mjs tests=32 pass=31 fail=1 skipped=0
+skills_issue-start_scripts_issue-start-recovery.test.mjs 응답 없음(30분 초과, 첫 테스트에서 진행 없음) — 중단
