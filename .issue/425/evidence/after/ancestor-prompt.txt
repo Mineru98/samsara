@@ -1,0 +1,1 @@
+Resolve value.txt by retaining both ours and theirs on separate lines. Use supplied common ancestor; use file tools and do not execute any command. Return the required JSON.

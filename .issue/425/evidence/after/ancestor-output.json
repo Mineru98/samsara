@@ -1,0 +1,20 @@
+```json
+{
+  "resolved": [
+    {
+      "path": "value.txt",
+      "how": "Removed merge conflict markers and retained both 'ours' and 'theirs' on separate lines.",
+      "why": "Relative to the supplied common ancestor ('base'), HEAD changed 'base' to 'ours' and incoming (a71534ead07a540a6bbef76c0ae84d6dd8120b7c) changed 'base' to 'theirs'; keeping both values on separate lines preserves both changes as requested."
+    }
+  ],
+  "regenerate": [],
+  "escalate": [],
+  "checks": [],
+  "semanticRisks": [],
+  "notes": [
+    "No shell commands or checks were executed per instructions; verification commands are delegated to the caller."
+  ],
+  "verdict": "resolved"
+}
+```
+
