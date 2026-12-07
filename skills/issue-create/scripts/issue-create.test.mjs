@@ -23,6 +23,7 @@ function fixture(t, { files = {}, tags = [] } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'issue-create-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   sh(dir, 'git', ['init', '-q']);
+  sh(dir, 'git', ['remote', 'add', 'origin', 'https://github.com/local/proj.git']);
   writeFileSync(path.join(dir, 'README.md'), 'x\n');
   for (const [file, content] of Object.entries(files)) writeFileSync(path.join(dir, file), content);
   sh(dir, 'git', ['add', '-A']);
@@ -224,7 +225,7 @@ test('create validates the draft before dry-run and respects templates and expli
 
 test('create requires an explicit body validation reason for another --repo without remote lookups', async t => {
   const repo = fixture(t, { files: { 'body.md': 'x' } });
-  assert.equal(sh(repo, 'git', ['remote', 'add', 'origin', 'https://github.com/local/proj.git']).code, 0);
+  assert.equal(sh(repo, 'git', ['remote', 'set-url', 'origin', 'https://github.com/local/proj.git']).code, 0);
   mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
   writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
   const bin = path.join(repo, 'bin');
@@ -233,6 +234,7 @@ test('create requires an explicit body validation reason for another --repo with
   writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
+if (args[0] === 'browse') { console.log('https://github.com/' + args[args.indexOf('--repo') + 1] + '/settings'); process.exit(0); }
 fs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\\n');
 if (args.join(' ') === 'auth status') process.exit(0);
 if (args[0] === 'issue' && args[1] === 'create') console.log('https://github.com/o/r/issues/123');
@@ -270,7 +272,7 @@ else process.exit(99);
         if (dryRun || code === 2) assert.deepEqual(calls, []);
         else {
           assert.deepEqual(calls.map(args => args.slice(0, 2)), [['auth', 'status'], ['issue', 'create']]);
-          if (target) assert.equal(calls[1][calls[1].indexOf('--repo') + 1], target);
+          if (target) assert.equal(calls[1][calls[1].indexOf('--repo') + 1], `github.com/${target}`);
         }
         if (skip) {
           assert.ok(r.stdout.includes(`본문 규격 검사 생략: ${reason}`));
@@ -286,17 +288,23 @@ else process.exit(99);
 
 test('create validates the configured GitHub target and GH_REPO before registration', t => {
   const repo = fixture(t, { files: { 'body.md': 'x' } });
-  sh(repo, 'git', ['remote', 'add', 'origin', 'https://github.com/local/proj.git']);
+  sh(repo, 'git', ['remote', 'set-url', 'origin', 'https://github.com/local/proj.git']);
   mkdirSync(path.join(repo, '.github/ISSUE_TEMPLATE'), { recursive: true });
   writeFileSync(path.join(repo, '.github/ISSUE_TEMPLATE/bug.yml'), 'name: Bug');
   const home = mkdtempSync(path.join(tmpdir(), 'issue-create-home-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(path.join(home, '.issue'), { recursive: true });
+  const bin = path.join(home, 'bin');
+  mkdirSync(bin);
+  const log = path.join(home, 'gh.log');
+  writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args[0] === 'browse') { const host = process.env.GH_HOST || (fs.existsSync(process.env.GH_CONFIG_DIR + '/hosts.yml') ? 'enterprise.example' : 'github.com'); console.log('https://' + host + '/' + args[args.indexOf('--repo') + 1] + '/settings'); process.exit(0); }\nfs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\\n');\nif (args[0] === 'auth') process.exit(0);\nif (args[0] === 'issue') console.log('https://github.com/local/proj/issues/123');\n`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
   const run = (settings, env, extra = [], dryRun = true) => {
     writeFileSync(path.join(home, '.issue/settings.json'), JSON.stringify(settings));
+    writeFileSync(log, '');
     return spawnSync(process.execPath, [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md',
       '--label', 'bug', '--skip-duplicate-review', ...(dryRun ? ['--dry-run'] : []), ...extra], { cwd: repo, encoding: 'utf8',
-      env: { ...process.env, HOME: home, USERPROFILE: home, GH_REPO: '', ...env } });
+      env: { ...process.env, HOME: home, USERPROFILE: home, GH_REPO: '', GH_HOST: '', GH_TOKEN: '', GITHUB_TOKEN: '', GH_CONFIG_DIR: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_GH_LOG: log, ...env } });
   };
   const configured = { provider: { github: { repo: 'other/proj' } } };
   for (const result of [run(configured, {}), run({}, { GH_REPO: 'other/proj' }),
@@ -307,6 +315,42 @@ test('create validates the configured GitHub target and GH_REPO before registrat
   assert.equal(run(configured, { GH_REPO: 'other/proj' }, ['--repo', 'local/proj']).status, 0);
   assert.equal(run({ provider: { github: { repo: 'local/proj' } } }, { GH_REPO: 'other/proj' }).status, 0);
   assert.equal(run({}, { GH_REPO: 'other/proj' }, ['--skip-body-validation', '확인 완료']).status, 0);
+  assert.equal(run({ provider: { github: { repo: '' } } }, { GH_REPO: 'other/proj' }, [], false).status, 2);
+  assert.equal(readFileSync(log, 'utf8'), '');
+  sh(repo, 'git', ['tag', 'v1.2.3']);
+  assert.match(run({}, { GH_REPO: 'github.com/local/proj' }).stdout, /VERSION_LABEL=version:1\.2\.4/);
+  assert.match(run({ provider: { github: { repo: 'local/proj' } } }, {}).stdout, /VERSION_LABEL=version:1\.2\.4/);
+  assert.equal(run({}, { GH_REPO: 'elsewhere.example/local/proj' }).status, 2);
+  assert.equal(run({}, { GH_HOST: 'enterprise.example' }, ['--no-version', '--no-status'], false).status, 2);
+  assert.equal(readFileSync(log, 'utf8'), '');
+  writeFileSync(path.join(home, 'hosts.yml'), 'enterprise.example:\n    user: test\n');
+  assert.equal(run({}, { GH_REPO: 'local/proj' }, ['--no-version', '--no-status'], false).status, 2);
+  assert.equal(readFileSync(log, 'utf8'), '');
+  const enterprise = run({}, { GH_REPO: 'local/proj' }, ['--no-version', '--no-status', '--skip-body-validation', '양식 확인'], false);
+  assert.equal(enterprise.status, 0, enterprise.stderr);
+  assert.match(readFileSync(log, 'utf8'), /enterprise.example\/local\/proj/);
+  rmSync(path.join(home, 'hosts.yml'));
+
+  assert.equal(run({ provider: { github: { repo: 5 } } }, {}).status, 2);
+  sh(repo, 'git', ['remote', 'add', 'upstream', 'https://github.com/other/proj.git']);
+  sh(repo, 'git', ['config', 'remote.upstream.gh-resolved', 'base']);
+  const actual = run({}, {}, ['--no-version', '--no-status'], false);
+  assert.equal(actual.status, 2, actual.stderr);
+  assert.equal(readFileSync(log, 'utf8'), '');
+  const allowed = run({}, {}, ['--no-version', '--no-status', '--skip-body-validation', '양식 확인'], false);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.doesNotMatch(readFileSync(log, 'utf8'), /\"--repo\"/);
+
+  sh(repo, 'git', ['config', '--unset', 'remote.upstream.gh-resolved']);
+  assert.equal(run({}, {}, ['--no-version', '--no-status'], false).status, 2);
+  assert.equal(readFileSync(log, 'utf8'), '');
+  sh(repo, 'git', ['config', 'remote.origin.gh-resolved', 'other/proj']);
+  assert.equal(run({}, {}, ['--no-version', '--no-status'], false).status, 2);
+  assert.equal(readFileSync(log, 'utf8'), '');
+  const resolved = run({}, {}, ['--no-version', '--no-status', '--skip-body-validation', '양식 확인'], false);
+  assert.equal(resolved.status, 0, resolved.stderr);
+  assert.doesNotMatch(readFileSync(log, 'utf8'), /\"--repo\"/);
+  sh(repo, 'git', ['config', '--unset', 'remote.origin.gh-resolved']);
   sh(repo, 'git', ['remote', 'remove', 'origin']);
   assert.equal(run({}, { GH_REPO: 'local/proj' }).status, 2);
 });
@@ -385,7 +429,8 @@ test('create registers the validated body even when authentication changes the s
   writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
-if (args[0] === 'auth') fs.writeFileSync(process.env.TEST_BODY, 'x');
+if (args[0] === 'browse') console.log('https://github.com/' + args[args.indexOf('--repo') + 1] + '/settings');
+else if (args[0] === 'auth') fs.writeFileSync(process.env.TEST_BODY, 'x');
 else if (args[0] === 'issue' && args[1] === 'create') {
   const bodyFile = args[args.indexOf('--body-file') + 1];
   fs.writeFileSync(process.env.TEST_CAPTURE, JSON.stringify({ bodyFile, text: fs.readFileSync(bodyFile, 'utf8'), args }));

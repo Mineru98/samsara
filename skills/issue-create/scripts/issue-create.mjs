@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { bodyErrors } from './issue-body.mjs';
 import { redact } from './issue-redact.mjs';
 import {
-  git, repoRoot, findRepoRoot, repoSlugFromRemote, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
+  git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
   predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies,
 } from './issue-common.mjs';
@@ -110,14 +110,14 @@ create options:
   --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
   --no-version         대상 버전 라벨(version:X.Y.Z) 자동 부착을 생략한다
                        --label version:X.Y.Z 를 직접 넘기면 --bump·--no-version 보다 그 값이 우선한다
-                       --repo 로 다른 저장소에 등록할 때는 자동으로 붙이지 않는다
+                       현재 origin과 다른 저장소에는 자동으로 붙이지 않는다
   --assignee <login>   담당자 (@me 가능)
   --request-file <f>   원본 요청 기록. 생략 시 --body-file 을 복사
   --skip-body-validation <사유>  본문 규격 검사를 생략하고 요청 기록에 사유를 남김
   --duplicate-review-file <f>  candidate/targets JSON으로 생성 전 중복을 검토
   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
-  --repo <o/n>         대상 저장소 (기본: 현재 디렉터리의 origin, github 트래커 전용); create 로 다른 저장소에 등록할 때는 --skip-body-validation "사유" 필수
+  --repo <[host/]o/n>  대상 저장소 (github 트래커 전용); origin과 일치함을 확인할 수 없으면 --skip-body-validation "사유" 필수
 
 request.md 는 ${WORKSPACE_DIR}/<번호>/ 에 남고, ${WORKSPACE_DIR} 는 .gitignore 에 자동 등록된다.
   --dry-run            트래커를 호출하지 않고 실행 계획만 출력
@@ -503,6 +503,35 @@ export function dependencyCheck(tracker, body) {
   };
 }
 
+function githubRemote(root, name) {
+  const remote = git(['remote', 'get-url', name], { cwd: root }).out.trim();
+  const match = remote.match(/^(?:[a-z][a-z0-9+.-]*:\/\/(?:[^@/]+@)?|[^@/]+@)([^/:]+)[:/]([^/]+)\/([^/]+?)(?:\.git)?$/i);
+  return match ? { host: match[1], slug: `${match[2]}/${match[3]}` } : null;
+}
+
+function qualifyGithubTarget(root, target) {
+  if (target.split('/').length !== 2) return target;
+  const result = spawnSync('gh', ['browse', '--settings', '--repo', target], {
+    cwd: root, encoding: 'utf8', timeout: 5000, env: { ...process.env, GH_BROWSER: 'echo', BROWSER: 'echo', GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GH_FORCE_TTY: '' },
+  });
+  if (result.status !== 0) return null;
+  try {
+    const url = new URL(result.stdout.trim());
+    if (url.protocol !== 'https:' || url.pathname.toLowerCase() !== `/${target}/settings`.toLowerCase()) return null;
+    return `${url.host}/${target}`;
+  } catch {
+    return null;
+  }
+}
+
+function matchesOrigin(target, origin) {
+  if (!target || !origin) return false;
+  const parts = target.split('/');
+  const host = parts.length === 3 ? parts.shift() : null;
+  return parts.length === 2 && host && host.toLowerCase() === origin.host.toLowerCase()
+    && parts.join('/').toLowerCase() === origin.slug.toLowerCase();
+}
+
 function cmdCreate(root, opts, tracker) {
   opts.labels = [...new Set(opts.labels.flatMap(label => label.split(',').map(name => name.trim()).filter(Boolean)))];
   if (!opts.title || !opts.bodyFile) {
@@ -548,8 +577,8 @@ function cmdCreate(root, opts, tracker) {
   if (opts.skipBodyValidation) {
     console.log(`본문 규격 검사 생략: ${opts.skipBodyValidation}`);
   } else {
-    if (opts.targetRepo && opts.targetRepo.toLowerCase() !== repoSlugFromRemote(root)?.nameWithOwner.toLowerCase()) {
-      console.error(`✗ ${redact(opts.targetRepo)} 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.`);
+    if (tracker.provider === 'github' && !opts.sameOrigin) {
+      console.error(`✗ ${redact(opts.targetRepo ?? '(미확인)')} 저장소의 이슈 템플릿을 확인할 수 없다. 현재 origin과 일치하지 않거나 origin을 식별할 수 없으며, 원격 조회는 하지 않는다.`);
       console.error('  대상 저장소 양식을 직접 확인한 뒤 --skip-body-validation "사유"를 지정하면 본문 검사를 생략하고 요청 기록에 사유를 남긴다.');
       process.exit(2);
     }
@@ -591,13 +620,12 @@ function cmdCreate(root, opts, tracker) {
     console.log(`DEPENDENCY_CHECK=${deps.unknown.length ? 'incomplete' : 'ok'}`);
   }
 
-  // 대상 버전 라벨. 직접 넘긴 version:* 이 있으면 그 값을, 없으면 현재 버전에서 계산한 값을 쓴다.
   const explicitVersions = opts.labels.filter(isVersionLabel);
   if (explicitVersions.length > 1 || explicitVersions.some((label) => !parseSemver(label.slice('version:'.length)))) {
     console.error(`✗ 버전 라벨은 version:X.Y.Z 형식으로 하나만 넘길 수 있다: ${redact(explicitVersions.join(', '))}`);
     process.exit(2);
   }
-  const current = opts.noVersion || opts.targetRepo || explicitVersions.length ? null : detectCurrentVersion(root);
+  const current = opts.noVersion || (tracker.provider === 'github' && !opts.sameOrigin) || explicitVersions.length ? null : detectCurrentVersion(root);
   const versionLabels = explicitVersions.length
     ? explicitVersions
     : current ? [versionLabelFor(current.version, opts.bump ?? 'patch')] : [];
@@ -752,8 +780,32 @@ function main() {
     return;
   }
   const provider = resolveProviderConfig(undefined, { root });
-  opts.targetRepo = provider.type === 'github' ? (opts.repo ?? provider.github.repo ?? (process.env.GH_REPO || undefined)) : undefined;
-  const tracker = createTracker(root, { repo: opts.targetRepo });
+  if (mode === 'create' && provider.type === 'github') {
+    const configuredRepo = provider.github.repo;
+    if (configuredRepo != null && typeof configuredRepo !== 'string') {
+      console.error('✗ provider.github.repo 설정은 저장소 문자열이어야 한다.');
+      process.exit(2);
+    }
+    const origin = githubRemote(root, 'origin');
+    const explicit = opts.repo || configuredRepo || process.env.GH_REPO;
+    let target = explicit;
+    if (!target && origin) {
+      const defaults = git(['config', '--get-regexp', '^remote\\..*\\.gh-resolved$'], { cwd: root });
+      const remoteList = git(['remote'], { cwd: root });
+      const remotes = remoteList.out.trim().split('\n').filter(Boolean);
+      if ((defaults.code === 0 || defaults.code === 1) && !defaults.out.trim() && remoteList.code === 0 && remotes.length === 1 && remotes[0] === 'origin') {
+        const inferred = qualifyGithubTarget(root, origin.slug);
+        if (matchesOrigin(inferred, origin)) target = inferred;
+      }
+    }
+    opts.targetRepo = target && qualifyGithubTarget(root, target);
+    if (target && !opts.targetRepo) {
+      console.error('✗ 대상 저장소의 호스트를 확인할 수 없다. --repo HOST/OWNER/REPO 형식으로 지정하라.');
+      process.exit(2);
+    }
+    opts.sameOrigin = matchesOrigin(opts.targetRepo, origin);
+  }
+  const tracker = createTracker(root, { repo: mode === 'create' ? opts.targetRepo : opts.repo });
 
   if (mode !== 'gate' && mode !== 'create' && tracker.provider === 'jira' && !opts.dryRun) {
     const auth = tracker.auth();
