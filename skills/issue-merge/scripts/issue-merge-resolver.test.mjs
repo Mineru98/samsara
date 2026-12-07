@@ -628,11 +628,12 @@ test('공통 조상 읽기 실패 시 agy를 실행하지 않는다', () => {
   assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
 });
 
-for (const [name, diagnostic, baseExit, expectedResolved, expectedEscalated, verdict] of [
-  ['경로가 나온 새 실패', 'src/a.js:42 failure', 0, ['src/b.js'], ['old.js', 'src/a.js'], 'partial'],
-  ['범위 불명 새 실패', 'general failure', 0, [], ['old.js', 'src/a.js', 'src/b.js'], 'escalate'],
-  ['기준선 없는 실패', 'general failure', null, [], ['old.js', 'src/a.js', 'src/b.js'], 'escalate'],
-  ['기존 실패', 'general failure', 1, ['src/a.js', 'src/b.js'], ['old.js'], 'partial'],
+for (const [name, diagnostic, baseExit, branchExit, classification, reason] of [
+  ['경로가 나온 새 실패', 'src/a.js:42 failure', 0, 0, 'confirmed', 'merge 로 생긴 실패'],
+  ['범위 불명 새 실패', 'general failure', 0, 0, 'confirmed', 'merge 로 생긴 실패'],
+  ['기준선 없는 실패', 'general failure', null, 0, 'unknown', '비교 불가'],
+  ['기존 실패', 'general failure', 1, 0, 'unknown', 'pre-existing'],
+  ['브랜치 실패', 'general failure', 0, 1, 'unknown', 'branch-regression'],
 ]) {
   test(`검사 결과를 파일별로 보존한다 — ${name}`, () => {
     const e = env({ agy: true });
@@ -644,19 +645,53 @@ for (const [name, diagnostic, baseExit, expectedResolved, expectedEscalated, ver
     const checks = path.join(e.tmp, 'checks.json');
     const out = path.join(e.tmp, 'out');
     writeFileSync(prompt, 'x');
-    writeFileSync(checks, JSON.stringify([{command: `${process.execPath} failure.js`, baseExit, branchExit: 0}]));
+    writeFileSync(checks, JSON.stringify([{command: `${process.execPath} failure.js`, baseExit, branchExit}]));
     const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--checks-file', checks, '--out', out);
     assert.equal(r.code, 0, JSON.stringify(r));
     const result = JSON.parse(readFileSync(out, 'utf8'));
-    assert.deepEqual(result.resolved.map((item) => item.path), expectedResolved);
-    assert.deepEqual(result.escalate.map((item) => item.path), expectedEscalated);
+    assert.deepEqual(result.resolved, []);
+    assert.deepEqual(result.escalate.map((item) => item.path), ['old.js', 'src/a.js', 'src/b.js']);
     assert.equal(result.escalate[0].reason, '기존 사유');
-    assert.equal(result.verdict, verdict);
+    for (const item of result.escalate.slice(1)) {
+      assert.ok(item.reason.includes(reason));
+      assert.ok(item.reason.includes('검사 범위 불명'));
+    }
+    assert.equal(result.verdict, 'escalate');
+    assert.equal(result.checks[0].classification, classification);
+    assert.equal(result.semanticRisks[0].classification, classification);
     assert.match(result.checks[0].stdout, /stdout diagnostic/);
     assert.match(result.checks[0].stderr, new RegExp(diagnostic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.ok(result.semanticRisks[0].supportingEvidence.some((item) => item.includes(diagnostic)));
   });
 }
+
+test('파일 성공 로그 뒤 다른 경로에서 전체 검사가 실패해도 범위 불명으로 보류한다', () => {
+  const e = env({ agy: true });
+  const wt = gitRepo(e);
+  const response = { verdict: 'partial', resolved: [{path:'src/a.js'}, {path:'src/b.js'}], regenerate: [{path:'generated.js', reason:'재생성'}], escalate: [{path:'old.js', reason:'기존 사유', options:[]}], semanticRisks: [] };
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:${JSON.stringify(JSON.stringify(response))}}}));\n`);
+  writeFileSync(path.join(wt, 'failure.js'), "console.log('PASS src/a.js TOKEN=example-secret-value'); console.error('FAIL config/global.js PASSWORD=example-secret-value'); process.exit(1);");
+  const prompt = path.join(e.tmp, 'p.md');
+  const checks = path.join(e.tmp, 'checks.json');
+  const out = path.join(e.tmp, 'out');
+  writeFileSync(prompt, 'x');
+  writeFileSync(checks, JSON.stringify([{command: `${process.execPath} failure.js`, baseExit: 0, branchExit: 0}]));
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--checks-file', checks, '--out', out);
+  assert.equal(r.code, 0, JSON.stringify(r));
+  const result = JSON.parse(readFileSync(out, 'utf8'));
+  assert.deepEqual(result.resolved, []);
+  assert.deepEqual(result.regenerate, response.regenerate);
+  assert.deepEqual(result.escalate[0], response.escalate[0]);
+  assert.deepEqual(result.escalate.slice(1).map(({path}) => path), ['src/a.js', 'src/b.js']);
+  for (const item of result.escalate.slice(1)) assert.match(item.reason, /merge 로 생긴 실패.*검사 범위 불명/);
+  assert.equal(result.verdict, 'partial');
+  assert.equal(result.checks[0].classification, 'confirmed');
+  assert.match(result.checks[0].stdout, /PASS src\/a\.js/);
+  assert.match(result.checks[0].stderr, /FAIL config\/global\.js/);
+  assert.match(result.checks[0].stdout, /TOKEN=\[REDACTED\]/);
+  assert.match(result.checks[0].stderr, /PASSWORD=\[REDACTED\]/);
+  assert.doesNotMatch(JSON.stringify(result), /example-secret-value/);
+});
 
 test('agy 결과의 구조가 잘못됐으면 검사를 실행하지 않고 실패한다', () => {
   const e = env({ agy: true });

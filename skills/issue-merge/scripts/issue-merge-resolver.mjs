@@ -383,23 +383,12 @@ export function cmdResolver(args) {
               else if (branchExit !== 0) { classification = 'unknown'; reason = 'branch-regression — 브랜치 단독에서도 실패'; }
               else { classification = 'confirmed'; reason = 'merge 로 생긴 실패'; }
               result.semanticRisks.push({ level: 'verification', path: null, conflictType: 'behavior', classification, confidence: null, source: 'check', supportingEvidence: [`${reason}: ${check} (exit ${code})`, ...[stdout, stderr, error].filter(Boolean)], requiredTests: [check] });
-              if (classification === 'confirmed' || reason.startsWith('비교 불가')) {
-                const output = `${stdout}\n${stderr}`;
-                const mentioned = result.resolved.filter(({ path: file }) => {
-                  if (typeof file !== 'string' || !file) return false;
-                  const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                  return new RegExp(`(?:^|[\\s"'(:])(?:\\./)?${escaped}(?=$|[\\s"'):])`, 'm').test(output);
-                });
-                const scoped = code !== null && !error && mentioned.length > 0;
-                const affected = scoped ? mentioned : result.resolved;
-                result.escalate ??= [];
-                for (const item of affected) {
-                  result.escalate.push({ path: item.path, reason: `${reason}: ${check}${scoped ? '' : ' (검사 범위 불명)'}`, options: [] });
-                }
-                const affectedSet = new Set(affected);
-                result.resolved = result.resolved.filter((item) => !affectedSet.has(item));
-                result.verdict = result.resolved.length || result.regenerate?.length ? 'partial' : 'escalate';
+              result.escalate ??= [];
+              for (const item of result.resolved) {
+                result.escalate.push({ path: item.path, reason: `${reason}: ${check} (검사 범위 불명)`, options: [] });
               }
+              result.resolved = [];
+              result.verdict = result.regenerate?.length ? 'partial' : 'escalate';
             }
             return { command: check, ok: code === 0, summary: `${reason} (exit ${code})`, code, classification, stdout, stderr, error };
           });

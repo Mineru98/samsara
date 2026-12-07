@@ -283,7 +283,7 @@ resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 
 | `partial` | 남은 것을 `escalate` 로 보고 아래 질문으로 간다 |
 | `escalate` | 해당 PR 을 보류한다. 억지로 합치지 않는다 |
 
-resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 항목은 해소 뒤 실패한 검사를 프롬프트의 검사 기준선과 대조한 결과다. `confirmed` 나 `비교 불가` 실패가 닿는 파일은 `resolved` 에 없으므로 `verdict` 가 `partial` 이 되어 아래 "다시 확인한다" 기준을 따른다. `pre-existing`·`branch-regression` 은 해소 실패로 세지 않고 `plan.md` 에 그대로 적는다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
+resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 항목은 해소 뒤 실패한 검사를 프롬프트의 검사 기준선과 대조한 결과다. `pre-existing`·`branch-regression` 을 포함한 실패 분류는 그대로 기록한다. 실패의 정확한 영향 범위를 입증할 계약이 없으므로 `resolved` 파일은 모두 범위 불명 사유와 함께 `escalate` 한다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
 충돌 보고의 `resolutionStatus` 는 `verdict` 로 채운다. `resolved` 면 `resolved`, `partial`·`escalate` 면 `escalated` 다.
 
 `escalate` 가 하나라도 있으면 `references/ask.md` 3절 형식으로 묻는다.
