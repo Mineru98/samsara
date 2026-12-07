@@ -1,0 +1,6 @@
+0417144684d562b17653af85b63ee31b032bd7e5
+✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 2ad7ecd89b80, HEAD a16ea412ba9b. 다시 측정한다
+skills/issue-merge/agents/roles/yamato-merge-resolver.toml:27: leftover conflict marker
+skills/issue-merge/agents/roles/yamato-merge-resolver.toml:29: leftover conflict marker
+skills/issue-merge/agents/roles/yamato-merge-resolver.toml:31: leftover conflict marker
+skills/issue-merge/agents/roles/yamato-merge-resolver.toml:33: leftover conflict marker
