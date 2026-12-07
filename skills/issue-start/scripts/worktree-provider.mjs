@@ -271,14 +271,9 @@ function createWith(provider, add) {
 }
 
 function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath: wt, creationMode, expectedBaseSha }) {
-  const args = {
-    'local-branch': ['worktree', 'add', wt, branch],
-    'remote-branch': ['worktree', 'add', '--track', '-b', branch, wt, `${remote}/${branch}`],
-    'new-branch': ['worktree', 'add', '-b', branch, wt, expectedBaseSha],
-  }[creationMode];
-  const r = git(args, { cwd: root });
-  if (r.code !== 0) return { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
   if (creationMode === 'new-branch') {
+    const created = git(['branch', '--no-track', branch, expectedBaseSha], { cwd: root });
+    if (created.code !== 0) return { errorCode: 'ADD_FAILED', detail: `브랜치 생성 실패: ${redact(created.err || created.out)}` };
     const config = git(['config', '--get', 'branch.autoSetupMerge'], { cwd: root });
     if (config.code !== 0 && config.code !== 1) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 조회 실패: ${redact(config.err || config.out)}` };
     const setting = config.code === 0 ? config.out.toLowerCase() : 'true';
@@ -297,6 +292,11 @@ function nativeAdd({ repositoryRoot: root, remote, branch, baseRef, worktreePath
       if (upstream.code !== 0) return { errorCode: 'ADD_FAILED', detail: `upstream 설정 실패: ${redact(upstream.err || upstream.out)}` };
     }
   }
+  const args = creationMode === 'remote-branch'
+    ? ['worktree', 'add', '--track', '-b', branch, wt, `${remote}/${branch}`]
+    : ['worktree', 'add', wt, branch];
+  const r = git(args, { cwd: root });
+  if (r.code !== 0) return { errorCode: 'ADD_FAILED', detail: `git ${args.join(' ')} 실패: ${redact(r.err || r.out)}` };
   return null;
 }
 

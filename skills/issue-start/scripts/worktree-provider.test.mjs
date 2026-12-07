@@ -105,6 +105,32 @@ for (const setting of ['true', 'false', 'yes', '', '00', 'always', 'simple', 'in
   });
 }
 
+test('native 신규 생성은 체크아웃 훅에서 일반 Git 생성과 같은 upstream 을 제공한다', (t) => {
+  const f = fixture(t);
+  const observed = path.join(f.dir, 'hook-upstreams');
+  const hook = path.join(f.repo, '.git', 'hooks', 'post-checkout');
+  writeFileSync(hook, `#!/bin/sh\ngit rev-parse --abbrev-ref '@{upstream}' >> '${observed}'\n`);
+  chmodSync(hook, 0o755);
+  f.g('worktree', 'add', '-b', 'control', path.join(f.dir, 'control'), 'origin/main');
+  const result = provider.create(f.plan());
+  assert.equal(result.status, 'ok', result.detail);
+  assert.equal(result.creationMode, 'new-branch');
+  assert.deepEqual(readFileSync(observed, 'utf8').trim().split('\n'), ['origin/main', 'origin/main']);
+  assert.equal(f.gitIn(result.path, 'rev-parse', '--abbrev-ref', '@{upstream}'), 'origin/main');
+});
+
+test('체크아웃 훅 자체가 실패하면 native 는 복구가 필요한 실패를 반환한다', (t) => {
+  const f = fixture(t);
+  const observed = path.join(f.dir, 'hook-ran');
+  const hook = path.join(f.repo, '.git', 'hooks', 'post-checkout');
+  writeFileSync(hook, `#!/bin/sh\ngit rev-parse --abbrev-ref '@{upstream}' > '${observed}' || exit 1\nexit 12\n`);
+  chmodSync(hook, 0o755);
+  const result = provider.create(f.plan());
+  assert.deepEqual([result.status, result.errorCode, result.recoveryRequired], ['failed', 'ADD_FAILED', true]);
+  assert.equal(readFileSync(observed, 'utf8').trim(), 'origin/main');
+  assert.ok(provider.list({ repositoryRoot: f.repo }).some((entry) => entry.branch === BRANCH));
+});
+
 test('기존 워크트리·로컬 브랜치·원격 브랜치·신규 생성을 결과에서 구분한다', (t) => {
   const f = fixture(t);
   assert.equal(f.plan().creationMode, 'new-branch');
