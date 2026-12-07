@@ -256,7 +256,7 @@ resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이�
 | `headChanged: true` | resolver 가 커밋해 HEAD 를 옮겼다 | merge 가 이미 끝나 `--abort` 가 듣지 않는다. `error` 에 적힌 `git reset --hard <headBefore>` 로 되돌린다 |
 | `mergeLost: true` | resolver 가 merge 상태를 지웠다 (`merge --abort`, `reset --merge` 등) | 위와 같다 |
 
-되돌린 뒤에는 `resolve` 로 다시 깔고 다음 단계로 올린다. exit 2 는 실행 전 문제(HEAD 를 못 읽음, 모델 해석 실패)라 CLI 를 부르지 않았다.
+되돌린 뒤에는 `resolve` 로 다시 깔고 다음 단계로 올린다. exit 2 는 실행 전 문제다. `errorCode: SANDBOX_UNAVAILABLE`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청하거나 설치된 Claude runner로 다시 시도한다. 격리를 끄는 우회는 하지 않는다.
 
 프롬프트 파일에 넣을 것:
 

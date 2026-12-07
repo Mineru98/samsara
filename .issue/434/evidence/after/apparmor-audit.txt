@@ -1,0 +1,20 @@
+# #434 Linux aarch64 호스트에서 bwrap 실패 재현
+
+기존 AppArmor 설정에서 `bwrap --unshare-net true`를 strace로 실행했다.
+호스트 보안 설정은 변경하지 않았다.
+
+strace -f -e trace=clone,clone3,unshare,setns,socket,sendto,recvfrom,recvmsg bwrap --unshare-net true
+
+- bwrap은 CLONE_NEWNS|CLONE_NEWUSER|CLONE_NEWNET으로 자식 PID 2751082를 생성했다.
+- 자식은 NETLINK_ROUTE에서 nlmsg_type=0x14(RTM_NEWADDR)를 보냈고, recvfrom으로 NLMSG_ERROR의 error=-EPERM을 받았다.
+- stderr: bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted
+- exit=1
+
+journalctl -k --no-pager --grep='audit\(1796612370\.[0-9]+:'
+
+audit(1796612370.175:4882) apparmor="AUDIT" operation="userns_create" profile="unconfined" pid=2751067 comm="bwrap" target="unprivileged_userns" execpath="/usr/bin/bwrap"
+audit(1796612370.179:4888) apparmor="DENIED" operation="capable" class="cap" profile="unprivileged_userns" pid=2751082 comm="bwrap" capability=12 capname="net_admin"
+
+같은 자식 PID의 기록에서 AppArmor가 비권한 사용자 네임스페이스의 CAP_NET_ADMIN을 거부했다. 이 호스트에서는 그 거부가 loopback 주소 설정 실패의 원인이다.
+
+Codex 0.174.0에서 `codex sandbox -c 'sandbox_mode="workspace-write"' -- true`도 같은 메시지와 exit=1을 반환했다. resolver의 사전 점검 출력은 after/sandbox.txt에 있다.
