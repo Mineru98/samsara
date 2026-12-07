@@ -2,7 +2,7 @@
 환경: linux · node v24.22.1
 
 pass    tree-entries        설치본에는 접근 가능한 일반 파일·폴더만 있다 (agy 폴더 설치보다 엄격)
-        항목 2796개, 모두 접근 가능한 일반 파일·폴더
+        항목 2812개, 모두 접근 가능한 일반 파일·폴더
 pass    manifest-version    매니페스트·버전 소스의 버전이 모두 같다
         6개 버전 소스 모두 0.4.3
 pass    manifest-paths      매니페스트가 가리키는 skills·agents·hook 파일이 설치본에 있다
