@@ -10,7 +10,7 @@ function* creationDirectories(command, cwd) {
   let heredoc;
   let operator;
   let status;
-  const tokens = /#[^\n]*|\\\n|<<<|<<-?|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
+  const tokens = /#[^\n]*|\\\n|<<<|<<-?|>>|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+|&&|\|\||[<>&;|\n]/gs;
   let match;
   while ((match = tokens.exec(command))) {
     const token = match[0].replace(/'[^']*'|\\\n/gs, part => part === "\\\n" ? '' : part);
@@ -36,21 +36,26 @@ function* creationDirectories(command, cwd) {
     const execute = operator === '&&' ? status !== false : operator === '||' ? status !== true : true;
     if (execute && isCreate(words)) yield cwd;
     if (execute && words.length) {
-      if (words[0] === 'cd') {
-        const target = words[1] === '--' ? words[2] : words[1];
+      const { args, redirectOk } = commandArguments(words, cwd);
+      if (redirectOk === false) {
+        status = false;
+      } else if (args[0] === 'cd') {
+        const target = args[1] === '--' ? args[2] : args[1];
         if (!target || /[$`~\\]/.test(target)) return;
-        const next = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
+        const literal = target.replace(/^(['"])(.*)\1$/, '$2');
+        const actual = path.isAbsolute(literal) ? literal : `${cwd}/${literal}`;
+        const next = path.resolve(cwd, literal);
         try {
-          if (words.length > (words[1] === '--' ? 3 : 2)) throw new Error('too many arguments');
-          if (!statSync(next).isDirectory()) throw new Error('not a directory');
-          accessSync(next, constants.X_OK);
+          if (args.length > (args[1] === '--' ? 3 : 2)) throw new Error('too many arguments');
+          if (!statSync(actual).isDirectory()) throw new Error('not a directory');
+          accessSync(actual, constants.X_OK);
           cwd = next;
           status = true;
         } catch {
           status = false;
         }
       } else {
-        status = words.length === 1 && words[0] === 'true' ? true : words.length === 1 && words[0] === 'false' ? false : undefined;
+        status = redirectOk === true && args.length === 1 && args[0] === 'true' ? true : args.length === 1 && args[0] === 'false' ? false : undefined;
       }
     }
     if (words.length || token !== '\n' || !['&&', '||'].includes(operator)) operator = token;
@@ -63,14 +68,14 @@ function* creationDirectories(command, cwd) {
           const end = command.indexOf('\n', start);
           const line = command.slice(start, end < 0 ? command.length : end);
           tokens.lastIndex = end < 0 ? command.length : end + 1;
-          const part = stripTabs ? line.replace(/^\t+/, '') : line;
+          const part = line;
           const trailing = part.match(/\\+$/)?.[0].length ?? 0;
           if (!quoted && trailing % 2 === 1 && end >= 0) {
             logicalLine += part.slice(0, -1);
             continue;
           }
           logicalLine += part;
-          if (logicalLine === delimiter) break;
+          if ((stripTabs ? logicalLine.replace(/^\t+/, '') : logicalLine) === delimiter) break;
           logicalLine = '';
         }
       }
@@ -78,6 +83,35 @@ function* creationDirectories(command, cwd) {
     }
   }
   if ((operator !== '&&' || status !== false) && (operator !== '||' || status !== true) && isCreate(words)) yield cwd;
+}
+
+function commandArguments(words, cwd) {
+  const args = [];
+  let redirectOk = true;
+  for (let i = 0; i < words.length; i++) {
+    if (!['>', '>>', '<'].includes(words[i])) {
+      args.push(words[i]);
+      continue;
+    }
+    const op = words[i];
+    const target = words[++i];
+    if (!target || /[$`~\\]/.test(target)) {
+      redirectOk = undefined;
+      continue;
+    }
+    const file = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
+    try {
+      const info = statSync(file, { throwIfNoEntry: false });
+      if (op === '<') accessSync(file, constants.R_OK);
+      else if (info) {
+        if (info.isDirectory()) throw new Error('directory');
+        accessSync(file, constants.W_OK);
+      } else accessSync(path.dirname(file), constants.W_OK | constants.X_OK);
+    } catch {
+      return { args, redirectOk: false };
+    }
+  }
+  return { args, redirectOk };
 }
 
 function isCreate(words) {
