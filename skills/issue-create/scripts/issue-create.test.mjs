@@ -448,6 +448,11 @@ test('PreToolUse follows comments, quoted heredocs and known cd outcomes', async
     [managed, 'true || cd ../direct; gh issue create', true],
     [direct, 'true || cd ../managed; gh issue create', false],
     [managed, 'false && cd ../direct; gh issue create', true],
+    [direct, 'true ||\n cd ../managed; gh issue create', false],
+    [direct, 'cd ../managed extra; gh issue create', false],
+    [direct, 'true > /missing/issue430 || cd ../managed; gh issue create', true],
+    [managed, 'cat <<END\ntext\\\nEND\ngh issue create\nEND', false],
+    [managed, 'cat <<END\n\\\nEND\ngh issue create', true],
     [direct, 'false || cd ../managed; gh issue create', true],
   ];
   for (const [cwd, command, deny] of cases) {

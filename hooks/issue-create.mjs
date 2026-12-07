@@ -21,7 +21,7 @@ function* creationDirectories(command, cwd) {
       continue;
     }
     if (heredoc) {
-      heredocs.push({ delimiter: token.replace(/(['"])(.*?)\1|\\(.)/gs, (_, quote, text, escaped) => text ?? escaped), stripTabs: heredoc === '<<-' });
+      heredocs.push({ delimiter: token.replace(/(['"])(.*?)\1|\\(.)/gs, (_, quote, text, escaped) => text ?? escaped), stripTabs: heredoc === '<<-', quoted: /['"\\]/.test(token) });
       heredoc = undefined;
       continue;
     }
@@ -41,6 +41,7 @@ function* creationDirectories(command, cwd) {
         if (!target || /[$`~\\]/.test(target)) return;
         const next = path.resolve(cwd, target.replace(/^(['"])(.*)\1$/, '$2'));
         try {
+          if (words.length > (words[1] === '--' ? 3 : 2)) throw new Error('too many arguments');
           if (!statSync(next).isDirectory()) throw new Error('not a directory');
           accessSync(next, constants.X_OK);
           cwd = next;
@@ -49,19 +50,28 @@ function* creationDirectories(command, cwd) {
           status = false;
         }
       } else {
-        status = words[0] === 'true' ? true : words[0] === 'false' ? false : undefined;
+        status = words.length === 1 && words[0] === 'true' ? true : words.length === 1 && words[0] === 'false' ? false : undefined;
       }
     }
-    operator = token;
+    if (words.length || token !== '\n' || !['&&', '||'].includes(operator)) operator = token;
     words.length = 0;
     if (token === '\n') {
-      for (const { delimiter, stripTabs } of heredocs) {
+      for (const { delimiter, stripTabs, quoted } of heredocs) {
+        let logicalLine = '';
         while (tokens.lastIndex < command.length) {
           const start = tokens.lastIndex;
           const end = command.indexOf('\n', start);
           const line = command.slice(start, end < 0 ? command.length : end);
           tokens.lastIndex = end < 0 ? command.length : end + 1;
-          if ((stripTabs ? line.replace(/^\t+/, '') : line) === delimiter) break;
+          const part = stripTabs ? line.replace(/^\t+/, '') : line;
+          const trailing = part.match(/\\+$/)?.[0].length ?? 0;
+          if (!quoted && trailing % 2 === 1 && end >= 0) {
+            logicalLine += part.slice(0, -1);
+            continue;
+          }
+          logicalLine += part;
+          if (logicalLine === delimiter) break;
+          logicalLine = '';
         }
       }
       heredocs.length = 0;
