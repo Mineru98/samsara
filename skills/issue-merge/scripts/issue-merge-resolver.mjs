@@ -293,12 +293,26 @@ export function cmdResolver(args) {
         const stages = git(['ls-files', '-u', '-z'], { cwd: worktree });
         if (stages.code !== 0) throw new Error('충돌 인덱스를 읽지 못했다.');
         const ancestors = [];
+        const maxAncestorBytes = 16 * 1024 * 1024;
+        let ancestorBytes = 0;
         for (const entry of stages.out.split('\0').filter(Boolean)) {
           const match = entry.match(/^\d+ ([0-9a-f]+) 1\t([\s\S]+)$/);
           if (!match) continue;
-          const blob = spawnSync('git', ['cat-file', 'blob', match[1]], { cwd: worktree, encoding: 'utf8', maxBuffer: 1024 * 1024 });
-          if (blob.status !== 0 || blob.stdout.includes('\0')) throw new Error(`공통 조상을 읽을 수 없다: ${match[2]}`);
-          ancestors.push({ path: match[2], content: blob.stdout });
+          const sizeResult = spawnSync('git', ['cat-file', '-s', match[1]], { cwd: worktree, encoding: 'utf8', maxBuffer: 1024 });
+          const sizeText = sizeResult.stdout?.trim();
+          if (sizeResult.error || sizeResult.status !== 0 || !/^\d+$/.test(sizeText ?? '')) throw new Error(`공통 조상을 읽을 수 없다: ${match[2]}`);
+          const size = Number(sizeText);
+          if (!Number.isSafeInteger(size) || size > maxAncestorBytes - ancestorBytes) throw new Error(`공통 조상 크기 합계가 16 MiB를 초과한다: ${match[2]}`);
+          const blob = spawnSync('git', ['cat-file', 'blob', match[1]], { cwd: worktree, maxBuffer: size + 65536 });
+          if (blob.error || blob.status !== 0 || blob.stdout.length !== size || blob.stdout.includes(0)) throw new Error(`공통 조상을 읽을 수 없다: ${match[2]}`);
+          let content;
+          try {
+            content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(blob.stdout);
+          } catch {
+            throw new Error(`공통 조상을 읽을 수 없다: ${match[2]}`);
+          }
+          ancestorBytes += size;
+          ancestors.push({ path: match[2], content });
         }
         if (ancestors.length) prompt += `\n\n# 충돌 파일 공통 조상 (JSON 데이터)\n${JSON.stringify(ancestors)}`;
       }

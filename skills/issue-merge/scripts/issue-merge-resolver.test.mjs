@@ -515,11 +515,15 @@ test('agy 최종 결과의 denied_actions는 응답이 있어도 실패다', () 
 
 test('agy 공백 응답은 실패다', () => {
   const e = env({ agy: true });
-  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'  \n '}}));\n`);
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(path.join(e.tmp, 'agy-ran'))}, 'yes');\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'  \\n '}}));\n`);
   const prompt = path.join(e.tmp, 'p.md');
   writeFileSync(prompt, 'x');
   const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(readFileSync(path.join(e.tmp, 'agy-ran'), 'utf8'), 'yes');
   assert.equal(r.code, 3);
+  assert.equal(r.json.code, 0);
+  assert.equal(r.json.ok, false);
+  assert.equal(r.json.error, 'agy 결과가 없거나 완료되지 않았다.');
 });
 
 test('기본 충돌의 공통 조상을 제공하면서 편집된 파일을 보존한다', () => {
@@ -566,7 +570,7 @@ test('호출자가 검사를 주지 않았으면 agy가 주장한 검사 결과�
 
 test('대용량 공통 조상은 AGY 표준입력에 빠짐없이 전달된다', () => {
   const e = env({ agy: true });
-  const base = `${'a'.repeat(135_000)}\n끝\n`;
+  const base = `${String.fromCharCode(0xfeff)}${'a'.repeat(2 * 1024 * 1024)}\n끝\n`;
   const { repo } = conflicted(e, base);
   const prompt = path.join(e.tmp, 'p.md');
   writeFileSync(prompt, '작업');
@@ -575,6 +579,53 @@ test('대용량 공통 조상은 AGY 표준입력에 빠짐없이 전달된다',
   const call = JSON.parse(readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim());
   const ancestors = JSON.parse(call.input.split('# 충돌 파일 공통 조상 (JSON 데이터)\n')[1]);
   assert.deepEqual(ancestors, [{ path: 'a.txt', content: base }]);
+});
+
+for (const [name, base, expectedError] of [
+  ['NUL 바이너리', Buffer.from([0x61, 0, 0x62]), /공통 조상을 읽을 수 없다/],
+  ['잘못된 UTF-8', Buffer.from([0x61, 0xff, 0x62]), /공통 조상을 읽을 수 없다/],
+  ['크기 초과', 'a'.repeat(16 * 1024 * 1024 + 1), /공통 조상 크기 합계가 16 MiB를 초과한다/],
+]) {
+  test(`agy 실행 전에 공통 조상을 거부한다 — ${name}`, () => {
+    const e = env({ agy: true });
+    const { repo } = conflicted(e, base);
+    const prompt = path.join(e.tmp, 'p.md');
+    writeFileSync(prompt, 'x');
+    const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+    assert.equal(r.code, 2, JSON.stringify(r));
+    assert.match(r.json.error, expectedError);
+    assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+  });
+}
+
+test('여러 공통 조상의 크기 합계도 제한한다', () => {
+  const e = env({ agy: true });
+  const { repo } = conflicted(e, 'a'.repeat(9 * 1024 * 1024));
+  const stages = spawnSync('git', ['ls-files', '-u'], { cwd: repo, encoding: 'utf8' });
+  const base = stages.stdout.match(/^\d+ ([0-9a-f]+) 1\t/m)?.[1];
+  assert.ok(base);
+  const add = spawnSync('git', ['update-index', '--index-info'], { cwd: repo, input: `100644 ${base} 1\tb.txt\n`, encoding: 'utf8' });
+  assert.equal(add.status, 0, add.stderr);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 2, JSON.stringify(r));
+  assert.match(r.json.error, /공통 조상 크기 합계가 16 MiB를 초과한다/);
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+});
+
+test('공통 조상 읽기 실패 시 agy를 실행하지 않는다', () => {
+  const e = env({ agy: true });
+  const { repo } = conflicted(e);
+  const git = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(path.join(e.bin, 'git'), `#!${process.execPath}\nconst {spawnSync} = require('node:child_process');\nconst args = process.argv.slice(2);\nif (args[0] === 'cat-file' && args[1] === 'blob') process.exit(1);\nconst r = spawnSync(${JSON.stringify(git)}, args, {stdio:'inherit'});\nprocess.exit(r.status ?? 1);\n`);
+  chmodSync(path.join(e.bin, 'git'), 0o755);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 2, JSON.stringify(r));
+  assert.match(r.json.error, /공통 조상을 읽을 수 없다/);
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
 });
 
 for (const [name, diagnostic, baseExit, expectedResolved, expectedEscalated, verdict] of [
