@@ -28,6 +28,7 @@ try:
 except subprocess.TimeoutExpired:
     stop(signal.SIGTERM, None)
     time.sleep(1)
+    child.poll()
     stop(signal.SIGKILL, None)
     child.wait()
     sys.exit(124)
