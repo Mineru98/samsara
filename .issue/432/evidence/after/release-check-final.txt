@@ -1,4 +1,4 @@
-# commit 78e44eac70d0cdec7d5a5a49efe48a3b202b7563 2026-12-07T02:49:22Z Linux aarch64 node v24.22.1 git 2.43.0 wt=/home/mineru/.local/bin/wt pwsh=missing
+# commit 319e6ea4e817148fe57584993cd9312a0364f634 2026-12-07T03:08:06Z Linux aarch64 node v24.22.1 git 2.43.0 wt=/home/mineru/.local/bin/wt pwsh=missing
 hooks/check-cli.test.mjs tests=48 pass=48 fail=0 skipped=0 todo=0 exit=0
 scripts/agent-copies.test.mjs tests=20 pass=20 fail=0 skipped=0 todo=0 exit=0
 scripts/attribution.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
@@ -74,13 +74,13 @@ check-shared exit=0
 closure: 127/127 match
 capability bundle: 3 copies match
 capability-bundle exit=0
-✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 2ad7ecd89b80, HEAD c28c2e6b7275. 다시 측정한다
+✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 2ad7ecd89b80, HEAD fe8336358bd5. 다시 측정한다
 platform-table exit=1
 대상: HEAD 사본 (/home/mineru/Documents/Github/samsara-issue-432)
 환경: linux · node v24.22.1
 
 pass    tree-entries        설치본에는 접근 가능한 일반 파일·폴더만 있다 (agy 폴더 설치보다 엄격)
-        항목 2796개, 모두 접근 가능한 일반 파일·폴더
+        항목 2812개, 모두 접근 가능한 일반 파일·폴더
 pass    manifest-version    매니페스트·버전 소스의 버전이 모두 같다
         6개 버전 소스 모두 0.4.3
 pass    manifest-paths      매니페스트가 가리키는 skills·agents·hook 파일이 설치본에 있다
