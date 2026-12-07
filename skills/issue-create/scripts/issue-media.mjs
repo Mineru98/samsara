@@ -391,9 +391,9 @@ export function* markdownLines(markdown) {
     }
     fence = null;
     containers = containers.slice(0, depth);
-    let containerText = text;
+    let quoted = containers.includes(null);
+    let containerText = quoted ? expanded : text;
     let list = false;
-    let quoted = false;
     for (;;) {
       const quote = text.match(QUOTE_PREFIX_RE);
       const item = quote ? null : text.match(LIST_PREFIX_RE);
