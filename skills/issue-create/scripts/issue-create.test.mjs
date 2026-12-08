@@ -734,7 +734,7 @@ const state = JSON.parse(fs.readFileSync(file, 'utf8'));
 const save = () => fs.writeFileSync(file, JSON.stringify(state));
 const value = (flag) => args[args.indexOf(flag) + 1];
 fs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\n');
-const url = (n) => 'https://github.com/local/proj/issues/' + n;
+const url = (n) => 'https://github.com/' + (state.repo ?? 'local/proj') + '/issues/' + n;
 const get = (n) => state.issues[n];
 if (args[0] === 'browse') { console.log('https://github.com/local/proj/settings'); process.exit(0); }
 if (args[0] === 'auth') process.exit(0);
@@ -963,6 +963,29 @@ test('link 는 지원하지 않는 --dry-run 을 받으면 편집 전에 멈춘�
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stderr, /--dry-run/);
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('create 는 저장소 이름의 대소문자를 무시하되 실제 다른 저장소 관계는 거부한다(#494)', async (t) => {
+  for (const [name, issues, args, accepted, error] of [
+    ['열린 선행', { 10: {} }, [withDeps([10], []), '--no-parent'], true],
+    ['열린 Parent', { 5: {} }, [draft, '--parent', '5'], true],
+    ['다른 저장소 선행', { 10: { blockedBy: [11] }, 11: { relationUrl: 'https://github.com/LOCAL/other/issues/11' } }, [withDeps([10], []), '--no-parent'], false, /다른 저장소 선행/],
+    ['다른 저장소 Parent', { 5: { parent: 6 }, 6: { relationUrl: 'https://github.com/LOCAL/other/issues/6' } }, [draft, '--parent', '5'], false, /다른 저장소 Parent/],
+  ]) {
+    await t.test(name, (tt) => {
+      for (const dry of [true, false]) {
+        const gh = relationsRepo(tt, issues, { repo: 'LOCAL/Proj' });
+        const r = gh.create(...args, ...(dry ? ['--dry-run'] : []));
+        assert.equal(r.status, accepted ? 0 : 2, r.stdout + r.stderr);
+        if (!accepted) assert.match(r.stderr, error);
+        assert.equal(created(gh.calls()), accepted && !dry ? 1 : 0);
+        if (accepted && !dry) {
+          if (name === '열린 선행') assert.deepEqual(gh.state().issues[123].blockedBy, [10]);
+          else assert.equal(gh.state().issues[123].parent, 5);
+        }
+      }
+    });
+  }
 });
 
 test('다른 저장소의 Parent 번호를 현재 저장소 이슈로 조회하지 않는다(#472)', (t) => {
