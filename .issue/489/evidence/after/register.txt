@@ -240,3 +240,11 @@
 ℹ skipped 0
 ℹ todo 0
 ℹ duration_ms 225219.440963
+
+--- 변경 후 CLI 재현 ---
+$ node skills/issue-plan/scripts/issue-plan.mjs resolve __missing_plan__.json P01 --discard
+✗ 계획 검사 실패
+ERROR="[WORKTREE]/__missing_plan__.json: ENOENT: no such file or directory, stat '[WORKTREE]/__missing_plan__.json'"
+RESULT="invalid"
+
+exit=2
