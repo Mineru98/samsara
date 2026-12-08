@@ -769,6 +769,7 @@ if (sub === 'issue edit') {
     const parent = get(it.parent);
     parent.subIssues = [...new Set([...(parent.subIssues ?? []), n])];
   }
+  if (state.partialEdit) { state.partialEdit = false; save(); console.error('HTTP 502'); process.exit(1); }
   for (const k of (args.includes('--add-blocked-by') ? value('--add-blocked-by').split(',') : []).map(Number)) add(it, k, 'blockedBy', 'blocking');
   for (const k of (args.includes('--add-blocking') ? value('--add-blocking').split(',') : []).map(Number)) add(it, k, 'blocking', 'blockedBy');
   save(); process.exit(0);
@@ -837,6 +838,9 @@ test('create 는 생성 뒤 Parent·Blocked by·Blocking 을 연결하고 되읽
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^ISSUE_NUMBER=123$/m);
   assert.match(r.stdout, /^RELATIONS=ok$/m);
+  assert.deepEqual(r.stdout.match(/^  관계 연결: .*$/gm), [
+    '  관계 연결: Parent #5', '  관계 연결: Blocked by #10', '  관계 연결: Blocking #11',
+  ]);
   const calls = gh.calls();
   const create = calls.find((args) => args[1] === 'create');
   assert.ok(!create.some((arg) => /^--(parent|blocked-by|blocking)$/.test(arg)), 'gh issue create 에 관계 플래그를 넘기지 않는다');
@@ -871,6 +875,29 @@ test('연결이 실패하면 create 는 한 번만 만들고 RELATIONS=incomplet
   assert.match(again.stdout, /^RELATIONS=ok$/m);
   assert.equal(gh.calls().filter((args) => args[1] === 'edit').length, 0, '이미 있는 관계는 다시 걸지 않는다');
   assert.equal(created(gh.calls()), 0);
+});
+
+test('관계 연결 실패 시 확인된 관계만 성공으로 출력한다(#490)', async (t) => {
+  for (const command of ['create', 'link']) {
+    for (const partial of [true, false]) {
+      await t.test(`${command} ${partial ? '부분 성공' : '전체 실패'}`, (tt) => {
+        const body = withDeps([10], [11]);
+        const gh = relationsRepo(tt, { 5: {}, 10: {}, 11: {}, ...(command === 'link' ? { 20: { body } } : {}) },
+          partial ? { partialEdit: true } : { failEdit: 1 });
+        const number = command === 'create' ? 123 : 20;
+        const r = command === 'create' ? gh.create(body, '--parent', '5') : gh.link('20', '--parent', '5');
+        assert.equal(r.status, 3, r.stdout + r.stderr);
+        assert.match(r.stdout, /^RELATIONS=incomplete$/m);
+        assert.doesNotMatch(r.stdout, /^RELATIONS=ok$/m);
+        assert.match(r.stderr, /관계 연결이 끝나지 않았다: .*Blocked by #10.*Blocking #11/);
+        if (!partial) assert.match(r.stderr, /관계 연결이 끝나지 않았다: Parent #5/);
+        assert.match(r.stderr, new RegExp(`link ${number} --parent 5`));
+        const issue = gh.state().issues[number];
+        assert.deepEqual([issue.parent, issue.blockedBy, issue.blocking], [partial ? 5 : null, [], []]);
+        assert.deepEqual(r.stdout.match(/^  관계 연결: .*$/gm) ?? [], partial ? ['  관계 연결: Parent #5'] : []);
+      });
+    }
+  }
 });
 
 test('교착·순환·닫힌 Parent·구버전 gh 는 등록 전에 멈춘다(#472)', async (t) => {
