@@ -27,7 +27,7 @@ export const UNBYPASSABLE = new Set(['PARENT_CLOSED', 'ISSUE_CLOSED']);
 const MAX_DEPTH = 16;
 
 const isClosed = (state) => String(state ?? '').toUpperCase() === 'CLOSED';
-const repoOf = (url) => String(url ?? '').replace(/\/(issues|pull)\/\d+\/?$/, '');
+const repoOf = (url) => String(url ?? '').replace(/\/(issues|pull)\/\d+\/?$/, '').toLowerCase();
 
 /** 같은 판정 안에서 같은 이슈를 두 번 묻지 않게 트래커 호출을 기억한다. 이미 감싼 것은 그대로 쓴다. */
 export function memoTracker(tracker) {
