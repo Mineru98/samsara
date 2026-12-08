@@ -91,6 +91,11 @@ function view(repo, n) {
   if (!value || value.number !== n || typeof value.body !== 'string' || !Array.isArray(value.labels)) throw new Error(`#${n}: 이슈 응답이 불완전하다`);
   return value;
 }
+function validStatus(issue) {
+  if (issue.state === 'CLOSED') return true;
+  const labels = issue.labels.map(label => typeof label === 'string' ? label : label?.name).filter(name => typeof name === 'string' && /^status:/i.test(name));
+  return issue.state === 'OPEN' && labels.length === 1 && ['status:open', 'status:plan', 'status:in-process', 'status:review', 'status:close'].includes(labels[0]);
+}
 function create(args) {
   return spawnSync(process.execPath, [createCli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 }
@@ -336,6 +341,7 @@ function verify(ctx, repo, data) {
       if (matches.filter(match => match.title === issue.title).length > 1) errors.push(`${issue.key}: 제목 중복`);
     } catch (error) { errors.push(`${issue.key}: 제목 중복 검사 실패: ${error.message}`); }
     const labels = r.labels.map(l => typeof l === 'string' ? l : l.name);
+    if (!validStatus(r)) errors.push(`${issue.key}: 상태 라벨 누락, 중복 또는 알 수 없는 값`);
     for (const label of [issue.type, ctx.plan.version]) if (!labels.includes(label)) errors.push(`${issue.key}: 라벨 누락 ${label}`);
     if (r.milestone?.title !== issue.milestone) errors.push(`${issue.key}: 마일스톤 불일치`);
     if (/\{\{[^}]+\}\}/.test(r.body)) errors.push(`${issue.key}: 자리표시자 잔존`);
@@ -360,6 +366,7 @@ function verify(ctx, repo, data) {
     if (!data.tracking?.number) errors.push('추적 이슈 미등록');
     else try {
       const tracking = view(repo, data.tracking.number);
+      if (!validStatus(tracking)) errors.push('추적 이슈 상태 라벨 누락, 중복 또는 알 수 없는 값');
       for (const label of ['documentation', ctx.plan.version]) {
         if (!tracking.labels.some(item => (typeof item === 'string' ? item : item.name) === label)) errors.push(`추적 이슈 라벨 누락 ${label}`);
       }
@@ -389,8 +396,15 @@ function resolve(ctx, repo, data, { key, adopt, discard }) {
     const remote = view(repo, adopt);
     const title = issue?.title ?? `[Docs] ${path.basename(ctx.dir)} 계획 추적`;
     if (remote.title !== title || typeof remote.url !== 'string' || remote.url.toLowerCase() !== `https://${repo}/issues/${adopt}`.toLowerCase()) throw new Error(`${key}: 원격 이슈의 제목 또는 저장소 URL이 다르다`);
-    if (key === 'tracking') data.tracking = { state: 'created', number: adopt, url: remote.url };
-    else data.entries[key] = { state: 'created', number: adopt, url: remote.url, initialBody: matchingInitialBody(ctx, entry.initialBody, remote.body), milestoneDone: false, bodyDone: false, relationsPending: true };
+    if (!validStatus(remote)) throw new Error(`${key}: 상태 라벨 누락, 중복 또는 알 수 없는 값. 원격 상태를 확인하고 수정한 뒤 다시 채택한다`);
+    if (key === 'tracking') {
+      if (remote.body !== matchingInitialBody(ctx, trackingBody(ctx, data), remote.body)) throw new Error(`${key}: 원격 본문이 최초 본문과 다르다. 확인 후 다시 채택한다`);
+      data.tracking = { state: 'created', number: adopt, url: remote.url };
+    } else {
+      const initialBody = matchingInitialBody(ctx, entry.initialBody, remote.body);
+      if (remote.body !== initialBody) throw new Error(`${key}: 원격 본문이 최초 본문과 다르다. 확인 후 다시 채택한다`);
+      data.entries[key] = { state: 'created', number: adopt, url: remote.url, initialBody, milestoneDone: false, bodyDone: false, relationsPending: true };
+    }
   }
   save(ctx, data);
   console.log(`RESOLVED=${key}`);
@@ -413,7 +427,7 @@ export async function execute(command, file, { dryRun = false, key, adopt, disca
       if (ctx.plan.trackingIssue && !data.tracking?.number) console.log(`DUPLICATES=${JSON.stringify({ key: 'tracking', candidates: search(repo, `[Docs] ${path.basename(ctx.dir)} 계획 추적`) })}`);
       console.log('REGISTER_PREFLIGHT=ok'); return;
     }
-    if ((command === 'register' || (command === 'resolve' && !discard && key !== 'tracking')) && existsSync(createCli)) {
+    if ((command === 'register' || (command === 'resolve' && !discard)) && existsSync(createCli)) {
       ({ stripAttribution: ctx.stripAttribution } = await import('../../issue-create/scripts/issue-media.mjs'));
     }
     withLocks([{ scope: 'repository' }], () => {
