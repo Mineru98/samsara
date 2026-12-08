@@ -1,0 +1,9 @@
+✔ 완료 후 미리보기와 달라진 누락 라벨은 승인 불일치 시 미완료로 남는다 (8535.118853ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8594.050374

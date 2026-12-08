@@ -5,11 +5,20 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
-  "reviewedSha": "84f691e3609675afd6408de3042830fa15bbd5ee",
+  "reviewedSha": "0210715d6d2e2d23a2e13a0c9ae358c2c90afdce",
   "coverage": {
-    "total_files": 2,
-    "reviewed_files": 2,
+    "total_files": 12,
+    "reviewed_files": 12,
     "skipped_files": []
   },
-  "findings": []
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 339,
+      "end_line": 342,
+      "category": "bug",
+      "severity": "high",
+      "content": "최초 등록에서 버전 라벨 생성이 일시적으로 실패하면 생성된 이슈를 labelSnapshot에 추가하지 않는다. 이후 복구 단계에서 라벨 생성이 성공해도 이 이슈들은 snapshot에 추가되지 않으므로, 이미 복구한 새 이슈의 라벨이 다음 복구 작업 전에 제거되어도 checkLabelPlan이 변경을 감지하지 못한다. 후속 원격 쓰기가 계속되고 해당 이슈의 versionLabelDone도 true로 남아 실제 라벨이 없는데 PLAN_COMPLETE=1을 출력한다. 격리된 gh 모의 환경에서 첫 라벨 생성 세 번을 실패시킨 뒤 두 번째 복구 중 첫 이슈의 라벨을 제거해 재현했다. 마지막 세 이슈는 라벨을 확인하거나 복구하기 전에 변경을 감지할 기회가 있지만 snapshot에 해당 이슈가 없어 감지하지 못한다."
+    }
+  ]
 }

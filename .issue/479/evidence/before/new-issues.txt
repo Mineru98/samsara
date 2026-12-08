@@ -1,0 +1,145 @@
+✖ 새 일반 이슈 라벨이 삭제되면 후속 쓰기와 무승인 복구를 중단한다 (4627.197822ms)
+✖ 새 추적 이슈 라벨이 삭제되면 무승인 복구를 중단한다 (5185.283549ms)
+✖ 생성 직후 라벨 조회 실패에도 일반 이슈를 재생성 없이 재개한다 (1807.360851ms)
+✖ 생성 직후 라벨 조회 실패에도 추적 이슈를 재생성 없이 재개한다 (5832.048913ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17512.809968
+
+✖ failing tests:
+
+test at ../samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:1071:1
+✖ 새 일반 이슈 라벨이 삭제되면 후속 쓰기와 무승인 복구를 중단한다 (4627.197822ms)
+  AssertionError [ERR_ASSERTION]: UNREGISTERED=[]
+  UNRESOLVED=[]
+  MILESTONE_PENDING=[]
+  TRACKING_PENDING=0
+  VERSION_LABEL_PENDING=[]
+  PLAN_COMPLETE=1
+  
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:1074:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at ../samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:1081:1
+✖ 새 추적 이슈 라벨이 삭제되면 무승인 복구를 중단한다 (5185.283549ms)
+  AssertionError [ERR_ASSERTION]: TRACKING_DRAFT_BEGIN
+  ## 배경
+  
+  계획의 진행 상황을 추적한다.
+  
+  ## 요구사항
+  
+  | Wave | 계획 키 | 이슈 |
+  | --- | --- | --- |
+  | 1 | P01 | {{P01}} [Plugin] 기초 |
+  | 2 | P02 | {{P02}} [Plugin] 확장 |
+  | 2 | P05 | {{P05}} [Plugin] 별도 검증 |
+  | 3 | P03 | {{P03}} [Plugin] 연결 |
+  | 4 | P04 | {{P04}} [Plugin] 마무리 |
+  
+  ## 현재 동작 / 기대 동작
+  
+  등록된 작업의 착수 순서를 관리한다.
+  
+  ## 완료 기준
+  
+  - [ ] 계획의 모든 작업을 확인한다.
+  
+  ## 남은 결정 항목
+  
+  없음
+  
+  ## 선행 이슈
+  
+  없음
+  
+  ## 후행 이슈
+  
+  없음
+  TRACKING_DRAFT_END
+  UNREGISTERED=[]
+  UNRESOLVED=[]
+  MILESTONE_PENDING=[]
+  TRACKING_PENDING=0
+  VERSION_LABEL_PENDING=[]
+  PLAN_COMPLETE=1
+  
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:1085:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at ../samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:1093:39
+✖ 생성 직후 라벨 조회 실패에도 일반 이슈를 재생성 없이 재개한다 (1807.360851ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'creating'
+  - 'created'
+          ^
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:1103:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'creating',
+    expected: 'created',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at ../samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:1093:39
+✖ 생성 직후 라벨 조회 실패에도 추적 이슈를 재생성 없이 재개한다 (5832.048913ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'creating'
+  - 'created'
+          ^
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:1103:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'creating',
+    expected: 'created',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

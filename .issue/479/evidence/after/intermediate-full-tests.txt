@@ -1,0 +1,11 @@
+중간 검증 결과. 최종 검증 결과가 아니다.
+
+코드 커밋: b717b64523de9904ad3b6ca7bddfc85fb1b8c4e7
+명령: git ls-files -z '*.test.mjs' | xargs -0 node --test
+
+ℹ tests 1603
+ℹ pass 1596
+ℹ fail 5
+ℹ skipped 2
+
+실패 원인: skills/issue-create/scripts/issue-tracker.mjs가 tools/shared/issue-tracker.mjs의 생성 사본과 달라 공통 모듈 및 phase capability bundle 일치 검사와 배포 검사가 실패했다.
