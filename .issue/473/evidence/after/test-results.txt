@@ -1,16 +1,17 @@
-대상 커밋: 59a0fde54bc5195f0274d5823f7c9ae1ef4d592a
+대상 통합 커밋: e8727029207b170bdc16a8b97ff9110efd5c4106
+통합 트리: b10649a632af42226b59019774dc9c5a8ec0be40
 
 전체 테스트: git ls-files -z '*.test.mjs' | xargs -0 node --test
-실행 결과: tests 1800, pass 1798, fail 0, skipped 2
+실행 결과: tests 1908, pass 1906, fail 0, skipped 2
 건너뛴 두 테스트: pwsh가 설치되지 않음
+검증 환경: 통합 인덱스와 트리 해시가 같은 독립 Git 저장소. bwrap으로 실제 저장소는 읽기 전용으로 두었다.
 
+hook 테스트: node --test hooks/start-gate.test.mjs hooks/start-gate-errors.test.mjs
+실행 결과: tests 294, pass 294, fail 0, skipped 0
 node scripts/skill-size.test.mjs: pass 3, fail 0
-node scripts/build-shared-modules.mjs --check: 22개 원본, 92개 사본 일치
-node scripts/build-phase-capability-bundle.mjs --check: closure 144/144, 3개 사본 일치
-node scripts/verify-distribution.mjs: pass 12, fail 0, not-run 2
-배포 미실행: 실제 마켓플레이스 설치, macOS·Windows 검사
-배포 검사는 --plugin 없이 커밋된 트리 사본으로 실행했다.
+node scripts/build-shared-modules.mjs --check: 원본 22개, 사본 92개 일치
+node scripts/build-phase-capability-bundle.mjs --check: closure 144/144, 사본 3개 일치
+배포 검사는 이번 통합 트리에서 실행하지 않았다. 실제 linked worktree를 verify-distribution --plugin에 넘기지 않았다.
 
-독립 리뷰: HIGH 2, MEDIUM 2. HIGH는 ANSI-C 인용을 이용한 새 셸 변형 우회다.
-사용자는 두 HIGH를 이번에 고치지 않고 한계 문서와 version:0.4.6 후속 이슈 초안으로 수용했다.
-리뷰 판정은 REVIEW_STATE=failed이며 severity를 낮추지 않았다.
+독립 리뷰: 실행 환경의 보안 제한으로 리뷰 에이전트가 중단돼 수행하지 못했다. 통과 판정이 아니다. PR의 Dots 리뷰가 남아 있다.
+실제 Claude Code와 Codex 호스트의 이번 변경은 검증하지 않았다.

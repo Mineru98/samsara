@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "issue": 477,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "fb35c789e37993b802f91855f5c772d1f30a86a0",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": []
+}

@@ -401,9 +401,9 @@ function securityTests(ctx) {
   if (ctx.skipTests) return notRun('--skip-tests');
   const missing = SECURITY_TESTS.filter((t) => !existsSync(path.join(ctx.plugin, t.file))).map((t) => t.file);
   if (missing.length) return fail(`설치본에 없는 테스트: ${missing.join(', ')}`);
-  // 설치본에는 .git 이 없고, 테스트 일부는 자기 파일을 git 으로 고른다. 대상을 건드리지 않도록 사본을 저장소로 만든다.
   const root = path.join(ctx.work, 'test-root');
   cpSync(ctx.plugin, root, { recursive: true });
+  rmSync(path.join(root, '.git'), { recursive: true, force: true });
   const env = isolatedEnv(ctx, 'test-home');
   const identity = { ...env, GIT_AUTHOR_NAME: 'verify', GIT_AUTHOR_EMAIL: 'verify@local', GIT_COMMITTER_NAME: 'verify', GIT_COMMITTER_EMAIL: 'verify@local' };
   for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '--no-verify', '-m', 'installed tree']]) {

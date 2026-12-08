@@ -1,0 +1,8 @@
+skills/issue-plan/SKILL.md:8:GitHub 전용 대량 계획·등록 및 Projects 설정 경로다. 계획은 초안이며 의존 관계의 정본은 등록된 이슈 본문이다(ADR-012). `issue-create` 형제 스킬이 없거나 Jira 공급자이면 등록하지 않는다.
+skills/issue-plan/SKILL.md:16:5. `node <이 스킬 경로>/scripts/issue-plan.mjs lint <plan.json>`을 실행한다. 모든 오류를 해소하고 다시 검사한다. 출력된 마일스톤 재배정안은 제안일 뿐이므로 사용자 승인 없이 계획에 적용하지 않는다. Wave는 계산 결과이며 계획에 저장하지 않는다.
+skills/issue-plan/SKILL.md:21:10. 이슈 본문·라벨·닫힘 상태가 바뀌면 `sync <plan.json> --dry-run`으로 변경을 확인하고 `sync <plan.json>`으로 반영한다. 등록 항목이 보관되어 있으면 중단하므로 웹에서 복원한 뒤 다시 실행한다. Status와 Wave는 파생값이고 Area 항목값은 수동 관리한다. 프로젝트 연결 기록은 계획 폴더의 `project.json`이다.
+skills/issue-plan/references/plan-format.md:3:`.issue/plan/<plan-id>/plan.json`과 같은 폴더의 직계 파일에 이슈 본문을 둔다. 등록 전 초안이며 등록 후 정본은 이슈 본문의 선행 섹션이다. JSON과 본문은 BOM 없는 UTF-8 일반 파일이다. 본문 symlink와 경로 별칭은 허용하지 않는다.
+README.md:371:# 검사: 순환, 없는 선행, 마일스톤 순서 등을 찾고 Wave 를 계산합니다
+README.md:391:* **진행 상태의 정본은 `status:*` 라벨입니다.** 프로젝트의 Status 는 `project`·`sync` 가 라벨과 선행 완료 여부에서 계산해 덮어씁니다.
+README.md:398:| `status:open` 이고 선행이 모두 끝남 | Ready |
+README.md:401:* **Wave 는 파생 캐시입니다.** 선행이 없으면 1, 있으면 선행 Wave 의 최댓값 + 1 입니다. `project`·`sync` 가 이슈 본문 `## 선행 이슈` 에서 다시 계산합니다. 의존 관계를 따로 저장하면 이슈와 어긋나므로 이슈에서 계산한다는 원칙([ADR-012](docs/architecture/0.4.0/11-adr.md#adr-012-single-source-of-truth-for-issue-dependency))을 따릅니다. ADR-012 는 [ADR-020](docs/architecture/0.4.0/adr/ADR-020-relationship-start-gate.md) 으로 대체됐고 착수 게이트는 Blocked by·Parent 도 봅니다. Status 의 Ready 와 Wave 는 본문 선행만 보므로, 착수 가능 여부는 `issue-start.mjs gate <번호>` 로 확인합니다.

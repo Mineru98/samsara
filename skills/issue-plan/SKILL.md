@@ -5,7 +5,7 @@ description: 설계 문서나 로드맵을 GitHub 이슈 계획으로 나누고 
 
 # Issue Plan
 
-GitHub 전용 대량 계획·등록 및 Projects 설정 경로다. 계획은 초안이며 의존 관계의 정본은 등록된 이슈 본문이다(ADR-012). `issue-create` 형제 스킬이 없거나 Jira 공급자이면 등록하지 않는다.
+GitHub 전용 대량 계획·등록 및 Projects 설정 경로다. 계획은 초안이다. 등록 후 `project`·`sync`는 이슈 본문 `## 선행 이슈`를 기준으로 계산한다. 착수 게이트는 [ADR-020](../../docs/architecture/0.4.0/adr/ADR-020-relationship-start-gate.md)에 따라 본문 선행과 GitHub Blocked by를 함께 보고 Parent·sub-issue도 확인한다. `issue-create` 형제 스킬이 없거나 Jira 공급자이면 등록하지 않는다.
 
 ## 절차
 
@@ -19,5 +19,7 @@ GitHub 전용 대량 계획·등록 및 Projects 설정 경로다. 계획은 초
 8. 등록 후 본문 수동 수정 안내가 나오면 출력된 이슈를 열고 다른 편집을 보존하면서 각 토큰을 안내된 링크로 치환한다. 미등록 대상은 등록 후 치환한다. 관계 연결이 보류된 이슈는 먼저 연결 재시도를 완료한다. 같은 `register` 명령을 다시 실행한다. 완료 여부는 `status <plan.json>`의 `PLAN_COMPLETE=1`로 판정하고 `verify <plan.json>`으로 실제 이슈의 제목·라벨·마일스톤·선후 관계와 문서 대응을 확인한다.
 9. Projects 설정을 원하면 사용자에게 이름과 실행을 승인받고 `project <plan.json> --name <이름> --dry-run`으로 계획을 확인한 다음 `project <plan.json> --name <이름>`을 실행한다. 저장된 gh 인증의 `project` scope가 없으면 사용자가 직접 `gh auth refresh -h github.com -s project`를 실행한다. `GH_TOKEN`이나 `GITHUB_TOKEN`은 이 명령으로 갱신되지 않는다. 환경 변수 토큰의 권한을 확인할 수 없거나 부족하면 발급처에서 Projects 권한을 확인하고 필요하면 새 토큰을 설정한다. 스킬은 토큰을 갱신하지 않는다. 출력된 각 보기의 `MANUAL_GROUP_BY`를 GitHub 웹에서 설정한다.
 10. 이슈 본문·라벨·닫힘 상태가 바뀌면 `sync <plan.json> --dry-run`으로 변경을 확인하고 `sync <plan.json>`으로 반영한다. 등록 항목이 보관되어 있으면 중단하므로 웹에서 복원한 뒤 다시 실행한다. Status와 Wave는 파생값이고 Area 항목값은 수동 관리한다. 프로젝트 연결 기록은 계획 폴더의 `project.json`이다.
+
+`project`·`sync`의 Ready와 Wave는 본문 선행만으로 계산하는 현행 동작을 유지한다. 따라서 본문 선행이 모두 끝난 `status:open` 이슈는 GitHub Blocked by가 열려 있어도 Ready가 될 수 있다. Ready는 착수 허가가 아니므로 `issue-start.mjs gate <번호>`로 착수 가능 여부를 확인한다.
 
 등록 기록은 계획 폴더의 `ledger.json`이다. 계획이나 대상 저장소가 바뀌면 재개하지 않는다. 생성 결과가 불확실하면 제목을 검색하고 자동 재생성하지 않는다. 후보의 실제 상태를 확인해 안전하게 조정한 뒤 재개한다. 로컬 잠금은 다른 컴퓨터나 GitHub 웹에서의 변경을 막지 못한다.
