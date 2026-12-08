@@ -31,6 +31,30 @@ function fixture(t, plan = base()) {
 const values = (out, key) => out.split('\n').filter((line) => line.startsWith(`${key}=`)).map((line) => JSON.parse(line.slice(key.length + 1)));
 const invalid = (r) => { assert.equal(r.status, 2, r.stdout + r.stderr); assert.deepEqual(values(r.stdout, 'RESULT'), ['invalid']); assert.deepEqual(values(r.stdout, 'WAVE'), []); };
 
+test('스킬의 초안 작성 전 준비 절차는 첫 계획을 Git에서 무시한다', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'issue-plan-ignore-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = (command, args) => spawnSync(command, args, { cwd: root, encoding: 'utf8', env: { ...process.env, HOME: root, GIT_CONFIG_NOSYSTEM: '1' } });
+  const git = (...args) => run('git', args);
+  assert.equal(git('init', '-q').status, 0);
+  const skill = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8');
+  const command = /```sh\n\s*(node --input-type=module [^\n]+)\n\s*```/.exec(skill)?.[1];
+  assert.ok(command, '초안 작성 전 실행 명령이 필요하다');
+  const prepare = () => run('sh', ['-c', command.replace('<이 스킬 경로>', fileURLToPath(new URL('..', import.meta.url)))]);
+  let result = prepare(); assert.equal(result.status, 0, result.stderr);
+  const ignore = readFileSync(path.join(root, '.gitignore'), 'utf8');
+  result = prepare(); assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(path.join(root, '.gitignore'), 'utf8'), ignore);
+  const dir = path.join(root, '.issue', 'plan', 'draft');
+  mkdirSync(dir, { recursive: true });
+  const drafts = ['.issue/plan/draft/plan.json', '.issue/plan/draft/P01.md'];
+  for (const file of drafts) writeFileSync(path.join(root, file), 'draft');
+  for (const file of drafts) assert.equal(git('check-ignore', '-q', '--', file).status, 0, file);
+  const status = git('status', '--short', '--untracked-files=all');
+  assert.equal(status.status, 0, status.stderr);
+  assert.equal(status.stdout, '?? .gitignore\n');
+});
+
 test('정상 다이아몬드와 길이가 다른 분기는 최장 선행 wave를 결정적으로 계산한다', (t) => {
   const plan = base();
   plan.issues = [issue('P01', 'one'), issue('P02', 'one', ['{{P01}}']), issue('P03', 'two', ['{{P01}}']), issue('P04', 'two', ['{{P02}}', '{{P03}}'])];
