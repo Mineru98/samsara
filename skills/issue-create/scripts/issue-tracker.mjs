@@ -377,6 +377,19 @@ function githubTracker(root, cfg) {
         : { error: 'gh 응답에 parent·subIssues·blockedBy·blocking 이 없음', code: 'QUERY_FAILED' };
     },
 
+    /**
+     * Parent·Blocked by·Blocking 을 이미 있는 이슈에 연결한다. 결과는 issueRelations 로 되읽어 확인한다.
+     * gh issue create 에 관계 플래그를 넘기면 연결 실패 때 URL 없이 끝나 중복 등록을 부르므로 생성과 나눠 부른다.
+     */
+    issueLink(number, { parent = null, blockedBy = [], blocking = [] } = {}) {
+      const args = repoArgs(['issue', 'edit', String(number)]);
+      if (parent) args.push('--parent', String(parent));
+      if (blockedBy.length) args.push('--add-blocked-by', blockedBy.join(','));
+      if (blocking.length) args.push('--add-blocking', blocking.join(','));
+      const r = run('gh', args, opts);
+      return { ok: r.code === 0, err: r.code === 0 ? null : redact(r.err || r.out || `gh exit ${r.code}`) };
+    },
+
     issueList({ state = 'open', limit = 50, search, fields } = {}) {
       const f = fields ?? 'number,title,labels,url,createdAt';
       const args = repoArgs(['issue', 'list', '--state', state, '--limit', String(limit), '--json', f]);

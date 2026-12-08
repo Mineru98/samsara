@@ -59,9 +59,12 @@ if (sub === 'issue list') {
   const search = args.includes('--search') ? value('--search').replace(/^"|"$/g, '') : '';
   return json(state.issues.filter((issue) => !search || issue.title.includes(search) || (state.similar && search.includes('확장') && issue.title === '[Plugin] 기초')));
 }
+const node = (n) => { const it = state.issues.find((item) => item.number === n); return { number: n, state: it?.state ?? 'OPEN', url: it?.url }; };
+const list = (numbers = []) => ({ nodes: numbers.map(node), totalCount: numbers.length });
 if (sub === 'issue view') {
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
+  if (value('--json').includes('blockedBy')) return json({ url: issue.url, parent: null, subIssues: list(), blockedBy: list(issue.blockedBy), blocking: list(issue.blocking) });
   return json(issue);
 }
 if (sub === 'issue create') {
@@ -81,10 +84,19 @@ if (sub === 'issue create') {
 if (sub === 'issue edit') {
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('unknown issue');
+  if (args.includes('--add-blocked-by') && state.failLinkTitle === issue.title) fail('relationship update failed');
   if (args.includes('--body-file')) issue.body = call.body;
   if (args.includes('--milestone')) issue.milestone = { title: value('--milestone') };
   for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
   for (const name of values('--remove-label')) issue.labels = issue.labels.filter((label) => label.name !== name);
+  const link = (from, to, key, back) => {
+    const other = state.issues.find((item) => item.number === to);
+    if (!other) fail('unknown issue #' + to);
+    from[key] = [...new Set([...(from[key] ?? []), to])];
+    other[back] = [...new Set([...(other[back] ?? []), from.number])];
+  };
+  for (const n of values('--add-blocked-by').flatMap((v) => v.split(',')).map(Number)) link(issue, n, 'blockedBy', 'blocking');
+  for (const n of values('--add-blocking').flatMap((v) => v.split(',')).map(Number)) link(issue, n, 'blocking', 'blockedBy');
   save(); return;
 }
 if (args[0] === 'api' && args[1] === 'graphql') {
@@ -627,6 +639,8 @@ test('다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완�
     assert.ok(calls[later].body.includes(`[#${a.number}](${a.url}) ${a.title}`), calls[later].body);
     assert.ok(a.body.includes(`[#${b.number}](${b.url}) ${b.title}`), a.body);
     assert.ok(b.body.includes(`[#${a.number}](${a.url}) ${a.title}`), b.body);
+    assert.ok(a.blocking.includes(b.number));
+    assert.ok(b.blockedBy.includes(a.number));
   }
   for (const issue of f.plan.issues) {
     const remote = issueFor(f, state, issue.key);
@@ -652,6 +666,39 @@ test('중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재
   const second = f.run('register'); assert.equal(second.status, 0, output(second));
   const final = f.state(); assert.equal(final.issues.length, 5);
   for (const key of ['P01', 'P02', 'P05']) assert.equal(createCalls(final).filter(({ args }) => args.includes(titleFor(f, key))).length, 1, key);
+  assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
+});
+
+test('관계 연결 실패 뒤 기존 이슈 번호로 재개하고 후행을 등록한다', (t) => {
+  const f = registrationFixture(t, { failLinkTitle: '[Plugin] 연결' });
+  const body = path.join(f.dir, 'P03.md');
+  writeFileSync(body, readFileSync(body, 'utf8').replace('작업이 필요하다.', '작업이 필요하다.\n\nGenerated with Claude Code'));
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  const partial = f.state();
+  const created = issueFor(f, partial, 'P03');
+  assert.ok(created);
+  assert.equal(issueFor(f, partial, 'P04'), undefined);
+  assert.ok(issueFor(f, partial, 'P05'));
+  const ledger = JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8'));
+  assert.equal(ledger.entries.P03.number, created.number);
+  assert.match(f.run('status').stdout, /PLAN_COMPLETE=0/);
+
+  const retry = f.run('register');
+  assert.notEqual(retry.status, 0, output(retry));
+  assert.equal(issueFor(f, f.state(), 'P04'), undefined);
+  const remote = f.state();
+  delete remote.failLinkTitle;
+  f.save(remote);
+  const recovered = f.run('register');
+  assert.equal(recovered.status, 0, output(recovered));
+
+  const final = f.state();
+  assert.equal(createCalls(final).filter(({ args }) => args.includes(created.title)).length, 1);
+  assert.equal(issueFor(f, final, 'P03').number, created.number);
+  assert.doesNotMatch(issueFor(f, final, 'P03').body, /Generated with Claude Code/);
+  assert.ok(issueFor(f, final, 'P03').blockedBy.includes(issueFor(f, final, 'P02').number));
+  assert.ok(issueFor(f, final, 'P04').blockedBy.includes(created.number));
   assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
 });
 
