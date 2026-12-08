@@ -1,0 +1,13 @@
+기준: c00c73c3116e42a587aa719983fb9998b0f99c5d
+명령: node skills/issue-plan/scripts/issue-plan.mjs project /nonexistent
+환경: fake gh, project scope 없음; 기준 커밋 파일을 별도 폴더에 복원해 재실행
+✗ 알 수 없는 명령: project
+
+사용법: node issue-plan.mjs <lint|register|status|verify> <plan.json>
+
+  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+  register   승인된 계획을 등록하고 중단된 작업을 재개한다 (--dry-run: 본문 사전 검사)
+  status     등록 및 치환 완료 여부를 출력한다
+  verify     등록된 이슈를 읽어 계획과 대조한다
+  -h, --help 사용법을 보인다
+종료 코드: 2

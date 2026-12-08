@@ -1,0 +1,13 @@
+PASS 1a 스킬 표에 issue-plan 행
+PASS 1b 개수 문구가 표 행 수와 같다 | 행 8
+PASS 1c 흐름 다이어그램에 issue-plan
+PASS 2a 문서의 issue-plan.mjs 호출을 실제 인자 파서가 받는다 | 호출 12건
+PASS 2b --help 의 여섯 명령이 문서에 있다 | help=lint,register,status,verify,project,sync 문서=lint,register,status,verify,project,sync
+PASS 2c issue-plan 절의 옵션이 모두 --help 에 있다 | 옵션 --dry-run,--name
+PASS 3a README 에 project scope 갱신 명령
+PASS 3b gh 에 -h 와 -s 옵션이 있다
+PASS 4a 추가한 줄에 다른 저장소 URL 없음
+PASS 4b 추가한 줄에 비공개 저장소 이름 없음 | 대조한 이름 380개, 새로 들어온 일치 0개, 변경 전 문서에도 있던 일반 단어 1개
+PASS 5a 상대 링크와 anchor 가 모두 있다 | 링크 51개
+PASS 5b 백틱·플러그인 저장소 경로가 모두 있다 | 경로 4개
+RESULT=pass

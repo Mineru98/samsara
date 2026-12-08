@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -42,11 +42,16 @@ const save = () => fs.writeFileSync(stateFile, JSON.stringify(state));
 const json = (data) => process.stdout.write(JSON.stringify(data) + '\n');
 const fail = (message) => { process.stderr.write(message + '\n'); process.exit(1); };
 const sub = args.slice(0, 2).join(' ');
-const call = { args };
+const lockFile = require('node:path').join(process.cwd(), '.git', 'samsara', 'locks', 'repository.lock');
+const lockToken = fs.existsSync(lockFile) ? JSON.parse(fs.readFileSync(lockFile, 'utf8')).token : '';
+const call = { args, repositoryLocked: !!lockToken && (process.env.SAMSARA_LOCK_OWNERS || '').split(',').includes(lockToken) };
 if (args.includes('--body-file')) call.body = fs.readFileSync(value('--body-file'), 'utf8');
 state.calls.push(call);
 save();
-if (sub === 'auth status') process.exit(0);
+if (sub === 'auth status') {
+  if (state.authStatus) process.stderr.write(state.authStatus + '\n');
+  process.exit(state.authExitCode || 0);
+}
 if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
 if (sub === 'label list') return json(['enhancement', 'version:1.2.3', 'status:open'].map((name) => ({ name, description: '' })));
 if (sub === 'label create') process.exit(0);
@@ -68,7 +73,7 @@ if (sub === 'issue create') {
     state.failed = true; save(); fail(state.failMessage || 'HTTP 422: Validation Failed');
   }
   const number = state.issues.length + 101;
-  const issue = { number, title, body: call.body, state: 'OPEN', labels: values('--label').map((name) => ({ name })), milestone: null, url: 'https://github.com/fixture/example/issues/' + number };
+  const issue = { id: 'ISSUE_' + number, number, title, body: call.body, state: 'OPEN', labels: values('--label').map((name) => ({ name })), milestone: null, url: 'https://github.com/fixture/example/issues/' + number };
   state.issues.push(issue); save();
   if (state.uncertainTitle === title && !state.uncertain) {
     state.uncertain = true; save(); setTimeout(() => {}, 60000); return;
@@ -92,6 +97,68 @@ if (sub === 'issue edit') {
   for (const n of values('--add-blocked-by').flatMap((v) => v.split(',')).map(Number)) link(issue, n, 'blockedBy', 'blocking');
   for (const n of values('--add-blocking').flatMap((v) => v.split(',')).map(Number)) link(issue, n, 'blocking', 'blockedBy');
   save(); return;
+}
+if (args[0] === 'api' && args[1] === 'graphql') {
+  const request = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const op = /^\s*(?:query|mutation)\s+(\w+)/.exec(request.query)[1];
+  const vars = request.variables, input = vars.input;
+  call.graphql = { op, variables: vars, query: request.query };
+  const project = state.project;
+  const connection = (nodes) => {
+    const start = vars.after ? Number(vars.after) : 0;
+    const page = nodes.slice(start, start + 2);
+    return { nodes: page, pageInfo: { hasNextPage: start + page.length < nodes.length, endCursor: String(start + page.length) } };
+  };
+  let data;
+  if (op === 'Issue') {
+    const issue = state.issues.find(issue => issue.number === vars.number);
+    data = { repository: { issue: issue ? { id: issue.id, number: issue.number, state: issue.state, body: issue.body, labels: connection(issue.labels) } : null } };
+  } else if (op === 'Repository') data = { repository: { id: 'REPO', owner: { id: 'OWNER' } } };
+  else if (op === 'Projects') data = { node: { projectsV2: connection([...(state.extraProjects || []), ...(project ? [{ id: project.id, title: project.title, closed: false }] : [])]) } };
+  else if (op === 'Project') data = { node: { id: project.id, title: project.title, closed: false, readme: project.readme } };
+  else if (op === 'Fields') data = { node: { fields: connection(project.fields) } };
+  else if (op === 'Repositories') data = { node: { repositories: connection(project.repositories.map(id => ({ id }))) } };
+  else if (op === 'Views') data = { node: { views: connection(project.views.map(({ visible, ...view }) => view)) } };
+  else if (op === 'VisibleFields') data = { node: { configuration: { visibleFields: connection(project.views.find(view => view.id === vars.id).visible.map(id => project.fields.find(field => field.id === id))) } } };
+  else if (op === 'Items') data = { node: { items: connection(project.items.map(({ values, isArchived = false, ...item }) => request.query.includes('isArchived') ? { ...item, isArchived } : item)) } };
+  else if (op === 'ItemValues') data = { node: { fieldValues: connection(project.items.find(item => item.id === vars.id).values) } };
+  else if (op === 'createProjectV2') {
+    state.project = { id: 'PROJECT', title: input.title, readme: '', repositories: [], views: [], items: [], fields: [
+      { __typename: 'ProjectV2Field', id: 'TITLE', name: 'Title', dataType: 'TITLE' },
+      { __typename: 'ProjectV2SingleSelectField', id: 'STATUS', name: 'Status', dataType: 'SINGLE_SELECT', options: [
+        { id: 'todo', name: 'Todo', color: 'GRAY', description: '' }, { id: 'doing', name: 'In Progress', color: 'YELLOW', description: '' }, { id: 'done', name: 'Done', color: 'GREEN', description: '' },
+      ] },
+      { __typename: 'ProjectV2Field', id: 'MILESTONE', name: 'Milestone', dataType: 'MILESTONE' },
+    ] };
+    data = { [op]: { projectV2: { id: 'PROJECT', title: input.title } } };
+  } else if (op === 'linkProjectV2ToRepository') { project.repositories.push(input.repositoryId); data = { [op]: { repository: { id: input.repositoryId } } }; }
+  else if (op === 'updateProjectV2') { project.readme = input.readme; data = { [op]: { projectV2: { id: project.id } } }; }
+  else if (op === 'updateProjectV2Field') {
+    const field = project.fields.find(field => field.id === input.fieldId);
+    field.options = input.singleSelectOptions.map(option => ({ ...option, id: option.id || 'option-' + option.name }));
+    data = { [op]: { projectV2Field: { id: field.id } } };
+  } else if (op === 'createProjectV2Field') {
+    const field = { __typename: input.dataType === 'SINGLE_SELECT' ? 'ProjectV2SingleSelectField' : 'ProjectV2Field', id: input.name.toUpperCase(), name: input.name, dataType: input.dataType };
+    if (input.singleSelectOptions) field.options = input.singleSelectOptions.map(option => ({ ...option, id: 'area-option' }));
+    project.fields.push(field); data = { [op]: { projectV2Field: field } };
+  } else if (op === 'createProjectV2View') {
+    const view = { id: 'VIEW_' + project.views.length, name: input.name, layout: input.layout, filter: '', visible: input.configuration.visibleFieldIds };
+    project.views.push(view); data = { [op]: { projectV2View: { id: view.id } } };
+  } else if (op === 'updateProjectV2View') {
+    const view = project.views.find(view => view.id === input.viewId);
+    Object.assign(view, { name: input.name || view.name, layout: input.layout, filter: input.filter, visible: input.configuration.visibleFieldIds });
+    data = { [op]: { projectV2View: { id: view.id } } };
+  } else if (op === 'addProjectV2ItemById') {
+    const issue = state.issues.find(issue => issue.id === input.contentId);
+    const item = { id: 'ITEM_' + issue.number, content: { id: issue.id, number: issue.number }, values: [{ field: { id: 'STATUS' }, optionId: 'option-Ready' }] };
+    project.items.push(item); data = { [op]: { item: { id: item.id } } };
+  } else if (op === 'updateProjectV2ItemFieldValue') {
+    const item = project.items.find(item => item.id === input.itemId);
+    item.values = item.values.filter(value => value.field.id !== input.fieldId);
+    item.values.push(input.value.number !== undefined ? { field: { id: input.fieldId }, number: input.value.number } : { field: { id: input.fieldId }, optionId: input.value.singleSelectOptionId });
+    data = { [op]: { projectV2Item: { id: item.id } } };
+  } else fail('unsupported graphql operation ' + op);
+  save(); return json({ data });
 }
 if (args[0] === 'api' && args.some((arg) => /\/milestones(?:\?|$)/.test(arg))) {
   const method = args.includes('-X') ? value('-X') : args.includes('--method') ? value('--method') : 'GET';
@@ -137,9 +204,401 @@ function registrationFixture(t, options = {}) {
   const state = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   save({ issues: [], calls: [], milestones: [{ number: 1, title: '기반', description: '기반 작업', state: 'open' }], ...options });
   const env = { ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_GH_STATE: stateFile, SAMSARA_GH_TIMEOUT_MS: '500' };
+  delete env.GH_TOKEN; delete env.GITHUB_TOKEN;
   const run = (command, ...args) => spawnSync(process.execPath, [script, command, file, ...args], { cwd: root, encoding: 'utf8', env, timeout: 30000 });
-  return { root, dir, file, plan, run, state, save };
+  return { root, dir, file, plan, run, state, save, env };
 }
+
+test('Project 권한이 없으면 쓰기 전에 중단하고 갱신 명령을 안내한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo'"; f.save(state);
+  const before = f.state().calls.length;
+  const result = f.run('project', '--name', '계획');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /gh auth refresh -h github\.com -s project/);
+  const calls = f.state().calls.slice(before);
+  assert.ok(calls.some(({ args }) => args[0] === 'auth' && args[1] === 'status'));
+  assert.ok(calls.every(({ args }) => args[0] !== 'api' || !args.some(arg => /mutation/.test(arg))));
+});
+
+test('project와 sync는 정확한 project scope만 허용한다', (t) => {
+  const f = registrationFixture(t);
+  for (const command of ['project', 'sync']) {
+    const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'read:project'"; f.save(state);
+    const before = state.calls.length;
+    const result = f.run(command, ...(command === 'project' ? ['--name', '계획', '--dry-run'] : ['--dry-run']));
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /gh auth refresh -h github\.com -s project/);
+    const calls = f.state().calls.slice(before);
+    assert.deepEqual(calls.map(({ args }) => args.slice(0, 2)), [['auth', 'status']]);
+    assert.ok(calls[0].args.includes('--active'));
+  }
+});
+
+test('새 프로젝트 dry-run은 Status 옵션 변경 계획을 표시한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  const before = state.calls.length;
+  const result = f.run('project', '--name', '계획', '--dry-run');
+  assert.equal(result.status, 0, output(result));
+  const plans = result.stdout.split('\n').filter(line => line.startsWith('PLAN=')).map(line => JSON.parse(line.slice(5)));
+  const status = plans.find(plan => plan.action === 'updateStatus');
+  assert.ok(status, result.stdout);
+  assert.match(status.note, /기존 ID를 보존/);
+  assert.deepEqual(status.desiredOptions, ['Backlog', 'Ready', 'In Progress', 'In Review', 'Done']);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
+test('scope 정보가 없는 환경 토큰은 권한 미확인으로 중단하고 토큰별 안내만 출력한다', (t) => {
+  const f = registrationFixture(t);
+  for (const variable of ['GH_TOKEN', 'GITHUB_TOKEN']) for (const command of ['project', 'sync']) {
+    f.env[variable] = 'test-secret-token';
+    const state = f.state(); state.authStatus = `  - Token: ${variable}`; f.save(state);
+    const before = state.calls.length;
+    const result = f.run(command, ...(command === 'project' ? ['--name', '계획'] : []));
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /확인할 수 없/);
+    assert.match(output(result), new RegExp(variable));
+    assert.doesNotMatch(output(result), /gh auth refresh|test-secret-token/);
+    assert.deepEqual(f.state().calls.slice(before).map(call => call.args.slice(0, 2)), [['auth', 'status']]);
+    const denied = f.state(); denied.authStatus = "  - Token scopes: 'repo'"; f.save(denied);
+    const missing = f.run(command, ...(command === 'project' ? ['--name', '계획'] : []));
+    assert.notEqual(missing.status, 0, output(missing));
+    assert.match(output(missing), new RegExp(variable));
+    assert.doesNotMatch(output(missing), /gh auth refresh|test-secret-token/);
+    delete f.env[variable];
+  }
+  const state = f.state(); state.authStatus = '  - Logged in'; f.save(state);
+  const unknown = f.run('project', '--name', '계획');
+  assert.notEqual(unknown.status, 0, output(unknown));
+  assert.match(output(unknown), /권한을 확인할 수 없/);
+  assert.doesNotMatch(output(unknown), /gh auth refresh/);
+});
+
+test('보관된 등록 항목은 활성 항목으로 취급하지 않고 쓰기 전에 중단한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  const created = f.run('project', '--name', '계획'); assert.equal(created.status, 0, output(created));
+  state = f.state(); const archived = state.project.items[0]; archived.isArchived = true;
+  state.project.readme = '변경된 README'; f.save(state);
+  for (const command of ['project', 'sync']) {
+    const before = f.state().calls.length;
+    const result = f.run(command, ...(command === 'project' ? ['--name', '계획'] : []));
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /보관/);
+    const calls = f.state().calls.slice(before);
+    assert.ok(calls.some(call => call.graphql?.op === 'Items' && /\bisArchived\b/.test(call.graphql.query)));
+    assert.ok(!calls.some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  }
+});
+
+test('공개 CLI는 프로젝트를 생성하고 재실행 쓰기 없이 이슈 상태와 Wave를 동기화한다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'";
+  state.extraProjects = [{ id: 'OTHER1', title: '다른 프로젝트', closed: false }, { id: 'OTHER2', title: '또 다른 프로젝트', closed: false }];
+  f.save(state);
+  const mutations = calls => calls.filter(call => /^mutation\b/.test(call.graphql?.query || ''));
+  let before = f.state().calls.length;
+  const dry = f.run('project', '--name', '계획', '--dry-run');
+  assert.equal(dry.status, 0, output(dry));
+  assert.equal(mutations(f.state().calls.slice(before)).length, 0);
+  assert.equal(existsSync(path.join(f.dir, 'project.json')), false);
+  before = f.state().calls.length;
+  const created = f.run('project', '--name', '계획');
+  assert.equal(created.status, 0, output(created));
+  assert.equal((created.stdout.match(/MANUAL_GROUP_BY=/g) || []).length, 3);
+  let current = f.state();
+  const writes = mutations(current.calls.slice(before));
+  const ops = writes.map(call => call.graphql.op);
+  for (const op of ['createProjectV2', 'linkProjectV2ToRepository', 'updateProjectV2Field', 'createProjectV2Field', 'createProjectV2View', 'updateProjectV2View', 'addProjectV2ItemById', 'updateProjectV2ItemFieldValue']) assert.ok(ops.includes(op), op);
+  const statusInput = writes.find(call => call.graphql.op === 'updateProjectV2Field').graphql.variables.input.singleSelectOptions;
+  assert.deepEqual(statusInput.map(({ name }) => name), ['Backlog', 'Ready', 'In Progress', 'In Review', 'Done']);
+  assert.equal(statusInput[0].id, 'todo'); assert.equal(statusInput[2].id, 'doing'); assert.equal(statusInput[4].id, 'done');
+  assert.equal(current.project.items.length, 5);
+  const rootNumber = issueFor(f, current, 'P01').number;
+  assert.ok(!writes.some(call => call.graphql.op === 'updateProjectV2ItemFieldValue' && call.graphql.variables.input.itemId === `ITEM_${rootNumber}` && call.graphql.variables.input.fieldId === 'STATUS'));
+  assert.equal(current.project.fields.find(field => field.name === 'Area').options[0].name, 'Unspecified');
+  assert.ok(current.project.items.every(item => item.values.every(value => value.field.id !== 'AREA')));
+  assert.equal(current.project.views.length, 3);
+  assert.equal(current.project.views.find(view => view.name === '착수 가능').filter, 'status:"Ready"');
+  for (const call of writes.filter(call => call.graphql.op === 'createProjectV2View')) {
+    assert.equal(Object.hasOwn(call.graphql.variables.input, 'filter'), false);
+    assert.equal(call.graphql.variables.input.configuration.visibleFieldIds.length, 5);
+  }
+  assert.equal(writes.find(call => call.graphql.op === 'updateProjectV2View').graphql.variables.input.filter, 'status:"Ready"');
+  current.project.items[0].values.push({ field: { id: 'AREA' }, optionId: 'area-option' });
+  f.save(current);
+  before = current.calls.length;
+  const repeated = f.run('project', '--name', '계획');
+  assert.equal(repeated.status, 0, output(repeated));
+  current = f.state();
+  assert.equal(mutations(current.calls.slice(before)).length, 0);
+  assert.ok(current.calls.slice(before).some(call => call.graphql?.op === 'Items' && call.graphql.variables.after));
+  assert.ok(current.calls.slice(before).some(call => call.graphql?.op === 'Issue' && call.graphql.variables.after));
+  assert.ok(current.calls.slice(before).some(call => call.graphql?.op === 'Projects' && call.graphql.variables.after));
+  assert.ok(current.calls.slice(before).some(call => call.graphql?.op === 'ItemValues' && call.graphql.variables.after));
+  assert.equal(current.project.items[0].values.find(value => value.field.id === 'AREA').optionId, 'area-option');
+
+  const first = issueFor(f, current, 'P01'), second = issueFor(f, current, 'P02');
+  first.state = 'CLOSED'; second.labels = [{ name: 'status:review' }]; f.save(current);
+  const sync = f.run('sync'); assert.equal(sync.status, 0, output(sync));
+  current = f.state();
+  const item = number => current.project.items.find(item => item.content.number === number);
+  const value = (number, field) => item(number).values.find(value => value.field.id === field);
+  assert.equal(value(first.number, 'STATUS').optionId, 'done');
+  assert.equal(value(second.number, 'STATUS').optionId, 'option-In Review');
+  assert.equal(value(issueFor(f, current, 'P05').number, 'STATUS').optionId, 'option-Ready');
+  current.issues.find(issue => issue.number === second.number).labels = [{ name: 'status:close' }]; f.save(current);
+  const close = f.run('sync'); assert.equal(close.status, 0, output(close));
+  current = f.state(); assert.equal(value(second.number, 'STATUS').optionId, 'done');
+  current.issues.find(issue => issue.number === second.number).labels = [{ name: 'status:open' }];
+  const changed = current.issues.find(issue => issue.number === second.number);
+  changed.body = changed.body.replace(/(## 선행 이슈\n\n)[\s\S]*?(?=\n\n## 후행 이슈)/, '$1없음');
+  f.save(current); before = current.calls.length;
+  const preview = f.run('sync', '--dry-run'); assert.equal(preview.status, 0, output(preview));
+  assert.equal(mutations(f.state().calls.slice(before)).length, 0);
+  const updated = f.run('sync'); assert.equal(updated.status, 0, output(updated));
+  current = f.state();
+  assert.equal(value(second.number, 'STATUS').optionId, 'option-Ready');
+  assert.equal(value(second.number, 'WAVE').number, 1);
+  before = current.calls.length;
+  const again = f.run('sync'); assert.equal(again.status, 0, output(again));
+  current = f.state();
+  assert.equal(mutations(current.calls.slice(before)).length, 0);
+  rmSync(path.join(f.dir, 'project.json'));
+  before = current.calls.length;
+  const reused = f.run('project', '--name', '계획'); assert.equal(reused.status, 0, output(reused));
+  current = f.state();
+  assert.equal(mutations(current.calls.slice(before)).length, 0);
+  assert.ok(existsSync(path.join(f.dir, 'project.json')));
+  current.project.fields.find(field => field.name === 'Status').options.push({ id: 'unexpected', name: 'Blocked', color: 'RED', description: '' });
+  current.project.readme = '변경된 README'; f.save(current); before = current.calls.length;
+  const blocked = f.run('project', '--name', '계획');
+  assert.notEqual(blocked.status, 0, output(blocked));
+  assert.match(output(blocked), /예상 밖/);
+  assert.equal(mutations(f.state().calls.slice(before)).length, 0);
+});
+
+test('sync는 사용자가 바꾼 보기 설정을 보존하며 상태를 갱신한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  Object.assign(state.project.views[0], { layout: 'BOARD_LAYOUT', filter: 'status:"Done"', visible: ['TITLE', 'WAVE'] });
+  state.project.views.pop();
+  const views = structuredClone(state.project.views);
+  const first = issueFor(f, state, 'P01'); first.state = 'CLOSED';
+  f.save(state); const before = state.calls.length;
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  assert.deepEqual(state.project.views, views);
+  assert.ok(!state.calls.slice(before).some(call => ['createProjectV2View', 'updateProjectV2View'].includes(call.graphql?.op)));
+  assert.equal(state.project.items.find(item => item.content.number === first.number).values.find(value => value.field.id === 'STATUS').optionId, 'done');
+});
+
+test('라벨 없는 계획 밖 선행이 열려 있으면 Backlog, 닫히면 Ready로 동기화한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'";
+  const first = issueFor(f, state, 'P01');
+  first.body = first.body.replace('## 선행 이슈\n\n없음', '## 선행 이슈\n\n- [#900](https://github.com/fixture/example/issues/900)');
+  state.issues.push({ id: 'EXT_900', number: 900, state: 'OPEN', labels: [{ name: 'enhancement' }], body: '일반 이슈 본문' });
+  f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  const status = () => state.project.items.find(item => item.content.number === first.number).values.find(value => value.field.id === 'STATUS').optionId;
+  assert.equal(status(), 'todo');
+  assert.ok(!state.project.items.some(item => item.content.number === 900));
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state(); assert.equal(status(), 'todo');
+  state.issues.find(issue => issue.number === 900).state = 'CLOSED'; f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state(); assert.equal(status(), 'option-Ready');
+
+  for (const labels of [[{ name: 'status:unknown' }], [{ name: 'status:open' }, { name: 'status:review' }]]) {
+    const external = state.issues.find(issue => issue.number === 900);
+    external.state = 'OPEN'; external.labels = labels; f.save(state);
+    const before = state.calls.length;
+    result = f.run('sync'); assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /상태 라벨/);
+    state = f.state(); assert.ok(!state.calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  }
+  state.issues.find(issue => issue.number === 900).labels = [];
+  state.issues.find(issue => issue.number === first.number).labels = []; f.save(state);
+  const before = state.calls.length;
+  result = f.run('sync'); assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /상태 라벨/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
+test('계획 밖 선행의 누락된 선행 구역은 빈 관계로 처리한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  const first = issueFor(f, state, 'P01');
+  first.body = first.body.replace('## 선행 이슈\n\n없음', '## 선행 이슈\n\n- [#900](https://github.com/fixture/example/issues/900)');
+  state.issues.push({ id: 'EXT_900', number: 900, state: 'OPEN', labels: [{ name: 'status:open' }], body: '일반 이슈 본문' });
+  f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  let item = state.project.items.find(item => item.content.number === first.number);
+  assert.equal(item.values.find(value => value.field.id === 'STATUS').optionId, 'todo');
+  state.issues.find(issue => issue.number === 900).state = 'CLOSED'; f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  item = state.project.items.find(item => item.content.number === first.number);
+  assert.equal(item.values.find(value => value.field.id === 'STATUS').optionId, 'option-Ready');
+  assert.equal(item.values.find(value => value.field.id === 'WAVE').number, 2);
+  assert.ok(!state.project.items.some(item => item.content.number === 900));
+  const external = state.issues.find(issue => issue.number === 900);
+  external.state = 'OPEN'; external.labels = [{ name: 'status:close' }]; f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state(); state.issues.find(issue => issue.number === 900).labels = [{ name: 'status:open' }]; f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  assert.equal(state.project.items.find(item => item.content.number === first.number).values.find(value => value.field.id === 'STATUS').optionId, 'todo');
+  state.issues.find(issue => issue.number === 900).state = 'CLOSED';
+  let before;
+  state.issues.find(issue => issue.number === 900).body = '## 선행 이슈\n\n잘못된 내용'; f.save(state);
+  before = state.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 오류/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  state = f.state(); state.issues.find(issue => issue.number === 900).body = '## 선행 이슈\n\n없음\n\n## 선행 이슈\n\n없음'; f.save(state);
+  before = state.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 누락 또는 중복/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  state = f.state(); state.issues.find(issue => issue.number === 900).body = '본문';
+  state.issues.find(issue => issue.number === first.number).body = '본문'; state.issues.find(issue => issue.number === first.number).state = 'CLOSED'; f.save(state);
+  before = state.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 누락/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
+test('계획 밖 선행을 재귀 조회하되 작업 이슈만 프로젝트에 넣는다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'";
+  const first = issueFor(f, state, 'P01');
+  const dependency = (number, predecessors, closed = false) => ({ id: `EXT_${number}`, number, state: closed ? 'CLOSED' : 'OPEN', labels: closed ? [] : [{ name: 'status:open' }], body: `## 선행 이슈\n\n${predecessors.length ? predecessors.map(n => `- [#${n}](https://github.com/fixture/example/issues/${n})`).join('\n') : '없음'}\n\n## 후행 이슈\n\n없음` });
+  first.body = first.body.replace('## 선행 이슈\n\n없음', '## 선행 이슈\n\n- [#900](https://github.com/fixture/example/issues/900)');
+  const other = issueFor(f, state, 'P05');
+  other.body = other.body.replace(/(## 선행 이슈\n\n)[^\n]+/, '$1- [#900](https://github.com/fixture/example/issues/900)');
+  state.issues.push(dependency(900, [901], true), dependency(901, [], true)); f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  let current = f.state();
+  assert.equal(current.project.items.length, 5);
+  assert.ok(current.project.items.every(item => item.content.number < 900));
+  const value = field => current.project.items.find(item => item.content.number === first.number).values.find(v => v.field.id === field);
+  assert.equal(value('STATUS').optionId, 'option-Ready'); assert.equal(value('WAVE').number, 3);
+  assert.equal(current.calls.filter(call => call.graphql?.op === 'Issue' && call.graphql.variables.number === 901).length, 1);
+  current.issues.find(issue => issue.number === 900).state = 'OPEN'; current.issues.find(issue => issue.number === 900).labels = [{ name: 'status:open' }]; f.save(current);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result)); current = f.state();
+  assert.equal(value('STATUS').optionId, 'todo');
+  current.issues.find(issue => issue.number === 900).body = dependency(900, [901, 901]).body; f.save(current);
+  let before = current.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 오류/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  current = f.state(); current.issues.find(issue => issue.number === 900).body = dependency(900, [901]).body;
+  current.issues.find(issue => issue.number === 901).body = dependency(901, [900], true).body; f.save(current);
+  before = current.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /순환/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  current = f.state(); current.issues = current.issues.filter(issue => issue.number !== 901); f.save(current);
+  before = current.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /#901/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
+test('실제 동기화의 이슈 조회는 repository lock 안에서 수행한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  for (const args of [['--name', '계획', '--dry-run'], ['--name', '계획']]) {
+    const before = f.state().calls.length, result = f.run('project', ...args);
+    assert.equal(result.status, 0, output(result));
+    const reads = f.state().calls.slice(before).filter(call => call.graphql?.op === 'Issue');
+    assert.ok(reads.length); assert.ok(reads.every(call => call.repositoryLocked));
+  }
+});
+
+test('repository lock 대기 중 바뀐 ledger를 획득 뒤 다시 읽는다', async (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  const ready = path.join(f.root, 'held'), release = path.join(f.root, 'release');
+  const lockModule = new URL('./issue-lock.mjs', import.meta.url).href;
+  const holder = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { withLocks } from ${JSON.stringify(lockModule)};
+    import { existsSync, writeFileSync } from 'node:fs';
+    await withLocks([{ scope: 'repository' }], async () => {
+      writeFileSync(${JSON.stringify(ready)}, 'held');
+      while (!existsSync(${JSON.stringify(release)})) await new Promise(resolve => setTimeout(resolve, 20));
+      writeFileSync(${JSON.stringify(path.join(f.dir, 'ledger.json'))}, '{}');
+    });
+  `], { cwd: f.root, stdio: 'ignore' });
+  t.after(() => holder.kill());
+  const waitFor = async predicate => {
+    const deadline = Date.now() + 8000;
+    while (!predicate()) { if (Date.now() > deadline) throw new Error('대기 시간 초과'); await new Promise(resolve => setTimeout(resolve, 20)); }
+  };
+  await waitFor(() => existsSync(ready));
+  const before = state.calls.length;
+  const child = spawn(process.execPath, [script, 'project', f.file, '--name', '계획'], { cwd: f.root, env: { ...process.env, HOME: path.join(f.root, 'home'), PATH: `${path.join(f.root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_GH_STATE: path.join(f.root, 'remote.json'), SAMSARA_GH_TIMEOUT_MS: '500' } });
+  t.after(() => child.kill());
+  let outputText = ''; child.stdout.on('data', data => { outputText += data; }); child.stderr.on('data', data => { outputText += data; });
+  const done = new Promise(resolve => child.on('close', resolve));
+  await waitFor(() => f.state().calls.slice(before).some(call => call.args[0] === 'auth'));
+  writeFileSync(release, 'release');
+  assert.notEqual(await done, 0); assert.match(outputText, /ledger 또는 계획이 바뀌었다/);
+  assert.ok(!f.state().calls.slice(before).some(call => call.graphql?.op === 'Issue'));
+});
+
+test('기존 README는 보존하고 project만 작업 흐름을 한 번 추가한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state(); state.project.readme = '# 사용자 안내\n\n보존할 내용'; f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  assert.equal(f.state().project.readme, '# 사용자 안내\n\n보존할 내용');
+  result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state(); assert.ok(state.project.readme.startsWith('# 사용자 안내\n\n보존할 내용'));
+  assert.match(state.project.readme, /issue-plan sync/);
+  const before = state.calls.length, readme = state.project.readme;
+  result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  assert.equal(f.state().project.readme, readme);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
+test('계획이 등록 이후 변경되면 프로젝트 조회 전에 중단한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  writeFileSync(f.file, JSON.stringify({ ...f.plan, version: 'version:2.0.0' }));
+  const before = state.calls.length;
+  const result = f.run('project', '--name', '계획');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /ledger 또는 계획이 바뀌었다/);
+  assert.deepEqual(f.state().calls.slice(before).map(({ args }) => args.slice(0, 2)), [['auth', 'status']]);
+});
+
+test('인증 확인 실패와 잘못된 인자는 쓰기 전에 중단한다', (t) => {
+  const f = registrationFixture(t, { authExitCode: 1, authStatus: '인증 실패' });
+  const result = f.run('sync');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /인증 상태 확인 실패/);
+  assert.deepEqual(f.state().calls.map(({ args }) => args.slice(0, 2)), [['auth', 'status']]);
+  for (const args of [['sync', '--name', '계획'], ['project', '--name'], ['project', '--dry-run', '--dry-run']]) {
+    const invalid = f.run(...args);
+    assert.equal(invalid.status, 2, output(invalid));
+  }
+  assert.equal(f.state().calls.length, 1);
+});
+
+test('project와 sync는 Jira를 인증 확인 전에 거부한다', (t) => {
+  const f = registrationFixture(t);
+  writeFileSync(path.join(f.root, '.issue', 'settings.json'), JSON.stringify({ provider: { type: 'jira' } }));
+  for (const command of ['project', 'sync']) {
+    const result = f.run(command);
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /jira/i);
+  }
+  assert.deepEqual(f.state().calls, []);
+});
 
 const output = (r) => `${r.stdout || ''}\n${r.stderr || ''}`;
 const titleFor = (f, key) => f.plan.issues.find((issue) => issue.key === key).title;

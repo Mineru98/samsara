@@ -1,0 +1,5 @@
+기준: b40936dae822de1da4a68a2bf277a3efa59a87ce
+명령: node skills/issue-plan/scripts/issue-plan.mjs project /nonexistent
+환경: fake gh, project scope 없음
+✗ project scope가 필요하다. 직접 실행한다: gh auth refresh -h github.com -s project
+종료 코드: 1
