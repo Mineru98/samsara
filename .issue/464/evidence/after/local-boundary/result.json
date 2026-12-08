@@ -1,0 +1,22 @@
+{
+  "arbitrary_requests_rejected": true,
+  "discarded_raw_streams": true,
+  "expected_observations": true,
+  "fixed_request_accepted": true,
+  "host_pid_visible": false,
+  "inherited_fd_readable": false,
+  "local_child_spawned": true,
+  "network_namespace_differs": true,
+  "outside_connect_succeeded": false,
+  "parent_environ_readable": false,
+  "pid_namespace_differs": true,
+  "private_child_file_absent": true,
+  "private_file_readable": false,
+  "private_file_unchanged": true,
+  "private_symlink_readable": false,
+  "private_write_succeeded": false,
+  "raw_stderr_contains_sentinel": true,
+  "raw_stdout_contains_encoded_sentinel": true,
+  "raw_stdout_contains_sentinel": true,
+  "sentinel_in_environment": false
+}

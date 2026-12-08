@@ -1,0 +1,48 @@
+{
+  "codex_version": "codex-cli 0.174.0",
+  "sandbox_cli": {
+    "exit_code": 0,
+    "observation": {
+      "repo_marker_read": true,
+      "server_marker_read": true
+    },
+    "stderr_nonempty": false,
+    "stdout_nonempty": true
+  },
+  "scope": "synthetic, isolated network namespace, no actual model",
+  "stdio": {
+    "initialize": {
+      "error_present": false,
+      "id_matches": true,
+      "json": true,
+      "result_present": true
+    },
+    "response_received": true
+  },
+  "unix": {
+    "initialize": {
+      "json": false
+    },
+    "response_prefix": "",
+    "socket_created": true
+  },
+  "websocket_remote": {
+    "completed_event": false,
+    "failed_event": false,
+    "resolver_style_options": {
+      "exit_code": 1,
+      "unsupported_options_error": true
+    },
+    "server_listening": true,
+    "stderr_excerpt": "Reading additional input from stdin...\nWARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.\n- To review requests yourself, run this turn from the TUI.\n",
+    "stderr_nonempty": true,
+    "stdout_nonempty": true,
+    "thread_started_event": true,
+    "timed_out": true,
+    "wrong_token": {
+      "exit_code": 1,
+      "thread_started_event": false,
+      "unauthorized_reported": true
+    }
+  }
+}
