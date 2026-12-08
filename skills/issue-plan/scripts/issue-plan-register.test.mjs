@@ -869,7 +869,7 @@ test('실행 검사 뒤 새로 빠진 기존 이슈 라벨은 승인 없이 복�
   const before = f.state().calls.length;
   const result = f.raw('register', '--approve-label-plan', token);
   assert.notEqual(result.status, 0, output(result));
-  assert.match(output(result), /복구 대상이 바뀌었다/);
+  assert.match(output(result), /라벨 계획이 승인된 미리보기와 다르다/);
   const calls = f.state().calls.slice(before);
   assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
   assert.ok(!calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--add-label')));
