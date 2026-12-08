@@ -4,7 +4,7 @@
 
 ## 변경 전후
 
-- 변경 전: 기준 커밋에서 `project` 명령은 지원되지 않았습니다. 원본 출력은 `before/project.txt`입니다.
+- 변경 전: 기준 커밋에서 `project` 명령은 지원되지 않았습니다. 최초 출력은 `before/project.txt`이며, 같은 fake gh 조건으로 기준 커밋을 복원해 재현한 결과와 종료 코드 2는 `before/reproduced.txt`입니다.
 - 변경 후: 같은 `project /nonexistent` 명령을 fake gh의 scope 없는 환경에서 실행하면 권한 안내와 종료 코드 1을 반환합니다. 원본은 `after/command.txt`이고, 사용법은 `after/project.txt`입니다.
 - 화면이나 성능 변경이 아니므로 이미지 캡처와 성능 측정은 하지 않았습니다.
 
