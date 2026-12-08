@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 444,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개 (ocr 이 Markdown 을 지원하지 않음). 별도 독립 문서 리뷰 수행: medium 1, low 4 지적 모두 반영",
+  "base": "main",
+  "mergeBase": "2b6b6a397f0fa916d9cb8f3016aaab3e06d57767",
+  "reviewedSha": "b8cc8b33aac374eb6c7a7eb72a69408688f7dde0",
+  "findings": []
+}
