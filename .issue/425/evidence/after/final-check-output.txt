@@ -1,0 +1,18 @@
+```json
+{
+  "resolved": [],
+  "regenerate": [],
+  "escalate": [],
+  "checks": [
+    {
+      "command": "node --test verify-current.test.mjs",
+      "ok": true,
+      "summary": "1/1 passed (allowed check, exit code 0)"
+    }
+  ],
+  "semanticRisks": [],
+  "notes": [],
+  "verdict": "resolved"
+}
+```
+

@@ -1,5 +1,9 @@
 # 충돌 사전 감지 · 계획 수립 · 해소 · 비판 검토
 
+## agy 역할 실행
+
+agy에서는 역할 지침 원본의 본문과 이번 작업을 기본 에이전트의 프롬프트로 전달하고, 호출한 스킬에 명시된 역할별 모델을 `agy --model <모델> --mode accept-edits --settings <권한 JSON> -p <프롬프트>`로 명시한다. 가져온 역할 정의에 명령 도구가 없을 수 있으므로 `--agent`만으로 역할을 실행하지 않는다. 비대화 실행에 필요한 단일 명령만 `permissions.allow`에 지정한다. Git 조회는 명령마다 따로 실행하고 `&&`, 파이프 등으로 결합하지 않는다. `--output-format stream-json`의 도구 `ERROR`, 최종 `denied_actions`, 빈 응답이나 `SUCCESS`가 아닌 상태는 실패로 판정하고 사유를 보고한다. 모든 권한을 허용하는 옵션은 쓰지 않는다. 모델 실행이나 도구 권한이 실패하면 다른 모델로 대체하지 않고 오류를 보고한다.
+
 ## 1. 계획 디렉터리
 
 ```bash
@@ -247,16 +251,21 @@ node <skill>/scripts/issue-merge.mjs resolver run --worktree <경로> --step 1 \
   --prompt-file <plan-dir>/resolve-<번호>-step1.md --out <plan-dir>/resolve-<번호>-step1.json
 ```
 
-`run` 은 그 단계의 모델·effort 를 실행 시점 최신 버전으로 해석해 `codex exec` 또는 `claude -p` 를 워크트리에서 부른다.
-resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이면 해소 실패로 센다. 경우는 셋이다.
+agy에서 검사가 필요하면 위 명령에 `--checks-file <plan-dir>/checks.json`을 추가한다. `--checks-file`은 agy에서만 쓴다. 호출자가 제공한 검사 객체의 JSON 배열이다. 각 객체는 `command`, `baseExit`, `branchExit`를 담는다. 예를 들어 `[{"command":"node --test test.mjs","baseExit":0,"branchExit":0}]`다. 기준선을 모르면 해당 값은 null이다. agy에는 검사 실행 권한을 주지 않으며 편집 이후 호출자가 셸 없이 직접 검사를 실행하고 기준선과 비교한다. 셸 연산자와 복합 명령은 허용하지 않는다. 검사할 명령이 없으면 옵션을 생략한다.
+
+agy에 넘기기 전에 호출자는 인덱스에서 공통 조상 내용을 읽어 프롬프트에 제공한다. 이미 편집한 충돌 파일은 덮어쓰지 않는다.
+
+`run`은 해당 모델로 `codex exec`, `claude -p` 또는 `agy -p`를 워크트리에서 부른다.
+resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 해소 실패로 센다.
 
 | 출력 | 뜻 | 되돌리기 |
 | --- | --- | --- |
 | `code` ≠ 0 | CLI 자체가 실패했다 | `resolve --abort` |
+| `code: 0`과 `error` | agy 도구가 거부되었거나 응답이 비었다 | `resolve --abort`. agy는 단일 단계이므로 PR을 보류하고 사유를 보고한다 |
 | `headChanged: true` | resolver 가 커밋해 HEAD 를 옮겼다 | merge 가 이미 끝나 `--abort` 가 듣지 않는다. `error` 에 적힌 `git reset --hard <headBefore>` 로 되돌린다 |
 | `mergeLost: true` | resolver 가 merge 상태를 지웠다 (`merge --abort`, `reset --merge` 등) | 위와 같다 |
 
-되돌린 뒤에는 `resolve` 로 다시 깔고 다음 단계로 올린다. exit 2 는 실행 전 문제다. `errorCode: SANDBOX_UNAVAILABLE`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청하거나 설치된 Claude runner로 다시 시도한다. 격리를 끄는 우회는 하지 않는다.
+남은 사다리 단계가 있으면 되돌린 뒤 `resolve`로 다시 깔고 다음 단계로 올린다. agy는 한 단계이므로 재시도하지 않고 보류한다. exit 2 는 실행 전 문제다. `errorCode: SANDBOX_UNAVAILABLE`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청하거나 설치된 Claude runner로 다시 시도한다. 격리를 끄는 우회는 하지 않는다.
 
 프롬프트 파일에 넣을 것:
 
@@ -278,7 +287,7 @@ resolver 의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3 이�
 | `partial` | 남은 것을 `escalate` 로 보고 아래 질문으로 간다 |
 | `escalate` | 해당 PR 을 보류한다. 억지로 합치지 않는다 |
 
-resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 항목은 해소 뒤 실패한 검사를 프롬프트의 검사 기준선과 대조한 결과다. `confirmed` 나 `비교 불가` 실패가 닿는 파일은 `resolved` 에 없으므로 `verdict` 가 `partial` 이 되어 아래 "다시 확인한다" 기준을 따른다. `pre-existing`·`branch-regression` 은 해소 실패로 세지 않고 `plan.md` 에 그대로 적는다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
+resolver 의 `semanticRisks` 는 `plan.md` 충돌 현황에 분류와 출처 그대로 옮긴다. `source: "check"` 항목은 해소 뒤 실패한 검사를 프롬프트의 검사 기준선과 대조한 결과다. `pre-existing`·`branch-regression` 을 포함한 실패 분류는 그대로 기록한다. 실패의 정확한 영향 범위를 입증할 계약이 없으므로 `resolved` 파일은 모두 범위 불명 사유와 함께 `escalate` 한다. 추정 항목은 `requiredTests` 를 통합 테스트 단계에 넣는다.
 충돌 보고의 `resolutionStatus` 는 `verdict` 로 채운다. `resolved` 면 `resolved`, `partial`·`escalate` 면 `escalated` 다.
 
 `escalate` 가 하나라도 있으면 `references/ask.md` 3절 형식으로 묻는다.
@@ -370,8 +379,9 @@ push 한 뒤 같은 `--onto` 로 `preflight` 를 다시 돌려 `clean: true` 를
 | --- | --- | --- |
 | codex | 사다리 4단계 (sol high → astra low → astra medium → astra high) | 그 PR 을 보류하고 단계별 실패 사유를 계획에 적은 뒤 사용자에게 묻는다 |
 | claude | 사다리 2단계 (opus high → fable high) | 위와 같다 |
+| agy | 사다리 1단계 (gemini-4-neon-high) | 실패 사유를 계획에 적고 그 PR을 보류한다 |
 
-abort 후 다시 깔고 위 네 항목을 넘기는 재시도 절차는 실행 계열과 무관하게 같다. 다음 단계는 `resolver run --step <n+1>` 로 부른다.
+남은 단계가 있는 경우 abort 후 다시 깔고 위 네 항목을 넘기는 재시도 절차는 실행 계열과 무관하게 같다. agy의 단일 단계가 실패하면 다시 실행하지 않는다. 다음 단계는 `resolver run --step <n+1>` 로 부른다.
 한 PR 을 해소하는 동안 실행 계열을 바꾸지 않는다. 처음 정한 계열의 사다리로 끝까지 간다.
 
 단계를 건너뛰지 않는다. 각 단계의 모델·effort·실패 사유는 `plan.md` 의 충돌 현황에 한 줄씩 남긴다.

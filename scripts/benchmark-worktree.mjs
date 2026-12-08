@@ -519,8 +519,9 @@ export function verdict(native, worktrunk) {
 
 function conditions(base, opts, wt, fixtures, loadAverage) {
   const osRelease = existsSync('/etc/os-release') ? readFileSync('/etc/os-release', 'utf8').match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1] : null;
-  const fsType = (sh('findmnt', ['-n', '-o', 'FSTYPE', '--target', base]).stdout ?? '').trim()
-    || (sh('stat', process.platform === 'darwin' ? ['-f', '%T', base] : ['-f', '-c', '%T', base]).stdout ?? '').trim() || 'unknown';
+  const filesystem = (r) => r.status === 0 && /^[\w.+-]+$/.test((r.stdout ?? '').trim()) ? r.stdout.trim() : null;
+  const fsType = filesystem(sh('findmnt', ['-n', '-o', 'FSTYPE', '--target', base]))
+    || filesystem(sh('stat', process.platform === 'darwin' ? ['-f', '%T', base] : ['-f', '-c', '%T', base])) || 'unknown';
   const samsaraSha = sh('git', ['rev-parse', 'HEAD'], { cwd: ROOT }).stdout.trim() || 'unknown';
   const dirty = sh('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: ROOT }).stdout.trim() !== '';
   const cpus = os.cpus();

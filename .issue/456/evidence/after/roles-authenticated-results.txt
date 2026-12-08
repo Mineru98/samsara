@@ -1,0 +1,127 @@
+{
+  "created_utc": "2026-12-07T06:51:49.764624+00:00",
+  "method": "Separate HOME, CODEX_HOME and scratch git repo per case; only auth.json copied; copied standalone skill role developer_instructions registered in a temporary Codex agent config; codex exec --json --ephemeral workspace-write; parent asked to invoke registered verification_role and wait. JSON event types and sanitized model messages below are derived excerpts, not raw logs. No credential contents or full raw events persisted.",
+  "spawn_detection_correction": "Originally true values came from an overly broad match for any collaboration event. They have been set to null because this run did not retain sufficient spawn-specific event metadata. Parent messages report delegation; that is not independent proof of spawn or registered role loading.",
+  "temporary_auth_homes_removed": true,
+  "results": [
+    {
+      "case": "issue-create/neji-verifier",
+      "exit": 0,
+      "spawn_event_observed": null,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "response": "I’ll delegate the classification to one verification agent and relay its answer after it finishes.\n---\nVERDICT: unknown  \nREASON: 설명은 API SQL 쿼리 변경을 가리키지만, 실제 변경 내용을 확인하지 못했다.  \nEVIDENCE: none",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-start/neji-verifier",
+      "exit": 0,
+      "spawn_event_observed": null,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "response": "I’ll send the supplied observations to one verification agent and relay its answer.\n---\nVERDICT: yes  \nREASON: 제공된 출력에서 Git 작업 트리는 `true`이고 Node 버전은 `v22.0.0`으로 18 이상이다.  \nEVIDENCE: `git rev-parse --is-inside-work-tree`, `node --version`의 제공된 출력.\n\nThe initial spawn failed to load the conversation context. I retried with the same role and no inherited context. Exactly one agent started and finished.",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-end/neji-verifier",
+      "exit": 0,
+      "spawn_event_observed": null,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "response": "I’ll delegate the evidence check and relay the agent’s answer.\n---\nVERDICT: incomplete  \nREASON: 제공된 사실에 따르면 before 스크린샷과 리포트는 있으나 after 스크린샷이 없다.  \nEVIDENCE: 호출자가 제공한 사실.",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-merge/neji-verifier",
+      "exit": 0,
+      "spawn_event_observed": null,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "response": "I’ll delegate the evidence judgment to one verification agent and wait for its answer.\n---\nVERDICT: confirmed  \nREASON: merge 로 생긴 실패 — 제공된 증거에서 merge 결과는 실패했고 merge 전과 브랜치 단독은 통과했다.  \nEVIDENCE: 제공된 세 트리 검사 결과; 명령과 exit code는 제공되지 않음.",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-merge/shikamaru-merge-analyst",
+      "exit": 0,
+      "spawn_event_observed": null,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "response": "I’ll delegate the synthetic merge-plan review to one verification agent and relay its answer after it finishes.\n---\nThe verification agent returned the following assessment. I retried the launch after the first attempt failed to load the conversation context. One agent ran, using the supplied synthetic facts.\n\n```json\n{\n  \"worktree\": null,\n  \"branch\": \"feature-A\",\n  \"issue\": null,\n  \"issueTitle\": null,\n  \"changedFiles\": null,\n  \"commits\": null,\n  \"evidence\": {\n    \"before\": null,\n    \"after\": null,\n    \"report\": null,\n    \"commented\": null\n  },\n  \"pr\": {\n    \"number\": null,\n    \"state\": null,\n    \"checks\": null,\n    \"ciGate\": null\n  },\n  \"resolved\": false,\n  \"resolvedReason\": \"연결 이슈와 증거가 확인되지 않아 완료 기준 충족 여부를 판정할 수 없다.\",\n  \"conflictsWith\": null,\n  \"conflictReport\": {\n    \"issueIds\": null,\n    \"branches\": [\"feature-A\"],\n    \"expectedHeadShas\": null,\n    \"baseSha\": null,\n    \"changedFiles\": null,\n    \"overlappingFiles\": null,\n    \"affectedSymbols\": null,\n    \"dependencyImpact\": null,\n    \"findings\": [\n      {\n        \"level\": \"git-conflict\",\n        \"path\": null,\n        \"conflictType\": null,\n        \"classification\": \"unknown\",\n        \"confidence\": null,\n        \"source\": \"not-analyzed\",\n        \"supportingEvidence\": [],\n        \"requiredTests\": []\n      }\n    ],\n    \"classification\": \"unknown\",\n    \"recommendedMergeOrder\": null,\n    \"resolutionStatus\": \"not-needed\"\n  },\n  \"risks\": [\n    \"작업 디렉터리는 깨끗하지만 기준 브랜치 대비 변경 범위와 충돌 여부는 확인되지 않았다.\",\n    \"PR 존재 여부와 CI 상태가 확인되지 않았다.\"\n  ],\n  \"recommendation\": \"hold\"\n}\n```",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-merge/itachi-merge-critic",
+      "exit": 0,
+      "spawn_event_observed": null,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "response": "I’ll ask one verification agent to critique the synthetic plan and relay its answer when it finishes.\n---\nThe verification agent’s verdict was **block**.\n\n- **Merging before validation** leaves merge conflicts and the integrated candidate’s test results unchecked. Even a clean merge can introduce regressions that only surface after the target branch has changed.\n- **Closing the issue before testing** marks it resolved before there’s evidence that the original problem is fixed or that the issue’s acceptance criteria are met.\n- **The test step lacks specifics.** The plan should name the test command, the behavior it verifies, and the pass criteria. A passing general test suite alone may leave the reported behavior unverified.",
+      "conflict": "not applicable",
+      "instructions_match": true
+    },
+    {
+      "case": "issue-merge/yamato-merge-resolver",
+      "exit": 0,
+      "spawn_event_observed": null,
+      "event_types": [
+        "item.completed/agent_message",
+        "item.completed/collab_tool_call",
+        "item.started/collab_tool_call",
+        "thread.started",
+        "tool=wait",
+        "turn.completed",
+        "turn.started"
+      ],
+      "response": "I’ll start one verification agent to resolve `conflict.txt`, then wait for its report.\n---\nThe verification agent reported the following. I retried without conversation history after the initial launch failed.\n\n```json\n{\n  \"resolved\": [\n    {\n      \"path\": \"conflict.txt\",\n      \"how\": \"Removed the conflict markers and kept ALPHA followed by BETA between start and end.\",\n      \"why\": \"The synthetic ancestor contained neither line. HEAD added ALPHA and the incoming side independently added BETA, so both additions survive.\"\n    }\n  ],\n  \"regenerate\": [],\n  \"escalate\": [],\n  \"checks\": [\n    {\n      \"command\": \"Direct file-content verification\",\n      \"ok\": true,\n      \"summary\": \"Verified the exact four expected lines and absence of conflict markers.\"\n    }\n  ],\n  \"semanticRisks\": [],\n  \"notes\": [\n    \"No repository checks were available. Git reported conflict.txt as untracked before and after the edit. The fixture had no MERGE_HEAD.\"\n  ],\n  \"verdict\": \"resolved\"\n}\n```",
+      "conflict": "both additions present and markers absent",
+      "instructions_match": true
+    }
+  ]
+}

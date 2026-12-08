@@ -1,0 +1,27 @@
+# Legacy Codex retry with an independent empty home
+
+Purpose: retry the real 0.130.0 resolver without changing user configuration or copying authentication. This is a separate run; it does not replace the earlier run or its failure.
+
+The test repository and installed legacy package are the same as in resolver-commands.txt. Created /tmp/issue456-resolver-1njbUh/legacy-empty-codex-home with mode 700 and verified it contained zero entries before running. No credentials were copied. env -i removes inherited environment variables, then supplies only HOME, LANG, PATH and CODEX_HOME.
+
+Actual resolver command:
+
+env -i HOME="$HOME" LANG=C.UTF-8 PATH="/tmp/issue456-resolver-1njbUh/legacy/node_modules/.bin:${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin" CODEX_HOME=/tmp/issue456-resolver-1njbUh/legacy-empty-codex-home timeout 180s node "$HOME"/Documents/Github/samsara-issue-456/skills/issue-merge/scripts/issue-merge.mjs resolver run --worktree /tmp/issue456-resolver-1njbUh/repo --step 1 --prompt-file /tmp/issue456-resolver-1njbUh/prompt.txt --out /tmp/issue456-resolver-1njbUh/legacy-cleanhome-result.txt --runner codex > /tmp/issue456-resolver-1njbUh/legacy-cleanhome-stdout.txt 2> /tmp/issue456-resolver-1njbUh/legacy-cleanhome-stderr.txt
+
+Exit 2. Raw stdout and stderr: resolver-legacy-cleanhome-stdout.txt and resolver-legacy-cleanhome-stderr.txt. The resolver reported that the catalog has no sol family model. There was no result file. The resolver stopped in resolveLadder before reaching its sandbox help, its legacy preflight branch, or model execution. The previous service_tier parse error did not recur.
+
+Independent diagnostic, not a resolver execution. From /tmp/issue456-resolver-1njbUh/repo, with T=/tmp/issue456-resolver-1njbUh:
+
+env -i HOME="$HOME" LANG=C.UTF-8 PATH="$T/legacy/node_modules/.bin:${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin" CODEX_HOME="$T/legacy-empty-codex-home" timeout 30s "$T/legacy/node_modules/.bin/codex" sandbox linux -c 'sandbox_mode="workspace-write"' -- true > "$T/legacy-cleanhome-sandbox-stdout.txt" 2> "$T/legacy-cleanhome-sandbox-stderr.txt"
+
+Exit 0. Raw stdout and stderr: resolver-legacy-cleanhome-sandbox-stdout.txt and resolver-legacy-cleanhome-sandbox-stderr.txt. This directly exercises the same legacy sandbox command form as the resolver preflight and shows that `true` returned 0 in that invocation. It does not show that the resolver itself reached this branch, that model execution succeeded, or that sandbox write restrictions were tested. The CLI warned it could not create helper binaries under /tmp; the command still exited 0.
+
+Authentication diagnostic, same environment and working directory:
+
+env -i HOME="$HOME" LANG=C.UTF-8 PATH="$T/legacy/node_modules/.bin:${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin" CODEX_HOME="$T/legacy-empty-codex-home" timeout 30s "$T/legacy/node_modules/.bin/codex" login status > "$T/legacy-cleanhome-login-stdout.txt" 2> "$T/legacy-cleanhome-login-stderr.txt"
+
+Exit 1, Not logged in. Raw stdout and stderr: resolver-legacy-cleanhome-login-stdout.txt and resolver-legacy-cleanhome-login-stderr.txt. No attempt to authenticate was made.
+
+A separate `codex debug models` in the same clean environment exited 0 and returned six model entries, none with the resolver's required sol or astra family slug. This independently explains the resolver's observed catalog rejection. The empty home is unauthenticated, but whether authentication would yield a compatible catalog was not tested and is not established.
+
+The temporary repository was clean after these checks. No user configuration, credentials or existing evidence was changed.

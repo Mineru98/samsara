@@ -16,6 +16,16 @@ import path from 'node:path';
 import process from 'node:process';
 import { readWorktreeList, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
 
+export function detectHarness(skillPath, env = process.env) {
+  const parts = skillPath.replaceAll('\\', '/').split('/');
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    if (parts[i] === '.gemini') return 'agy';
+    if (parts[i] === '.codex') return 'codex';
+    if (parts[i] === '.claude') return 'claude';
+  }
+  return env.ANTIGRAVITY_AGENT ? 'agy' : null;
+}
+
 export const SETTINGS_SCHEMA_VERSION = 1;
 
 /** MIGRATIONS[n] 은 schemaVersion n 을 n+1 로 바꾼다. 0 은 schemaVersion 이 없던 기존 형식이다. */
@@ -251,7 +261,7 @@ export const SETTINGS_SCHEMA = {
   merge: {
     autoProceed: new Field('boolean', { fallback: true, policy: { safe: false } }),
     noCi: new Field('boolean', { policy: { safe: false } }),
-    resolverRunner: oneOf(['codex', 'claude']),
+    resolverRunner: oneOf(['codex', 'claude', 'agy']),
     decidedAt: text,
   },
   issue: {

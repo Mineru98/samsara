@@ -1,0 +1,10 @@
+✔ #355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나고, 경고 뒤 계속하는 reader 의 오류에는 재실행 조치가 없다 (4.26787ms)
+✔ 하네스는 설치 경로를 먼저 판별하고 모르면 agy 환경 변수를 확인한다 (0.138015ms)
+ℹ tests 365
+ℹ suites 0
+ℹ pass 365
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 120694.793304

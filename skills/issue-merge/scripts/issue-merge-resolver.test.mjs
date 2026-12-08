@@ -40,12 +40,13 @@ if (args[0] === 'sandbox') process.exit(0);
 let input = ''; try { input = fs.readFileSync(0, 'utf8'); } catch {}
 fs.appendFileSync(${JSON.stringify(path.join(bin, 'calls.jsonl'))}, JSON.stringify({ name: ${JSON.stringify(name)}, args, input }) + '\\n');
 const o = args.indexOf('-o'); if (o >= 0) fs.writeFileSync(args[o + 1], '{"verdict":"resolved"}');
-console.log('{"verdict":"resolved"}');
+if (${JSON.stringify(name)} === 'agy') console.log(JSON.stringify({event:'result', result:{status:'SUCCESS', response:'{\"verdict\":\"resolved\",\"resolved\":[],\"semanticRisks\":[]}'}}));
+else console.log('{"verdict":"resolved"}');
 `);
   chmodSync(file, 0o755);
 }
 
-function env({ codex = true, claude = true, catalog } = {}) {
+function env({ codex = true, claude = true, agy = false, catalog } = {}) {
   const tmp = mkdtempSync(path.join(scratch, 'issue-merge-resolver-'));
   const bin = path.join(tmp, 'bin');
   const home = path.join(tmp, 'home');
@@ -53,6 +54,7 @@ function env({ codex = true, claude = true, catalog } = {}) {
   mkdirSync(home);
   if (codex) fakeCli(bin, 'codex', catalog);
   if (claude) fakeCli(bin, 'claude');
+  if (agy) fakeCli(bin, 'agy');
   return { tmp, bin, home };
 }
 
@@ -290,8 +292,8 @@ test('요약은 지침만 가리고 200자 넘는 경로는 그대로 보여준�
   assert.equal(codex[codex.indexOf('-C') + 1], wt);
   assert.ok(!codex.includes('<지침>'), JSON.stringify(codex));
   const claude = run('claude');
-  assert.deepEqual(claude.slice(-2), ['--append-system-prompt', '<지침>']);
-  assert.equal(claude.filter((a) => a === '<지침>').length, 1);
+  assert.deepEqual(claude.slice(-2), ['--append-system-prompt', '<지침 및 작업>']);
+  assert.equal(claude.filter((a) => a === '<지침 및 작업>').length, 1);
 });
 
 test('워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다', () => {
@@ -341,11 +343,11 @@ test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
 });
 
 /** main 과 feat 가 같은 줄을 고쳐 merge 가 충돌로 멈춘 저장소. */
-function conflicted(e) {
+function conflicted(e, base = 'base\n') {
   const repo = path.join(e.tmp, 'repo');
   const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8' });
   spawnSync('git', ['init', '-q', '-b', 'main', repo]);
-  writeFileSync(path.join(repo, 'a.txt'), 'base\n');
+  writeFileSync(path.join(repo, 'a.txt'), base);
   g('add', '-A'); g('commit', '-qm', 'base');
   g('checkout', '-qb', 'feat/1-x');
   writeFileSync(path.join(repo, 'a.txt'), 'feat\n');
@@ -405,4 +407,331 @@ test('마커만 걷어낸 정상 해소는 가드에 걸리지 않는다', () =>
   const r = runIn(e, repo);
   assert.equal(r.code, 0, JSON.stringify(r.json));
   assert.equal(r.json.ok, true);
+});
+
+
+test('agy 호스트에서 codex, claude, agy 순으로 선택한다', () => {
+  for (const [options, expected] of [[{ agy: true }, 'codex'], [{ codex: false, agy: true }, 'claude'], [{ codex: false, claude: false, agy: true }, 'agy']]) {
+    const e = env(options);
+    const result = spawnSync(process.execPath, [SCRIPT, 'resolver', 'runner'], {
+      cwd: e.tmp, encoding: 'utf8', env: { PATH: e.bin, HOME: e.home, ANTIGRAVITY_AGENT: '1' },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).runner, expected);
+  }
+});
+
+test('agy 사다리는 지정된 모델 한 단계다', () => {
+  const r = resolver(env({ agy: true }), 'ladder', '--runner', 'agy');
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.json.steps.map((s) => s.model), ['gemini-4-neon-high']);
+});
+
+test('agy 충돌 해소는 제한 권한으로 모델을 지정한다', () => {
+  const e = env({ agy: true });
+  const wt = gitRepo(e);
+  const prompt = path.join(e.tmp, 'prompt.md');
+  writeFileSync(prompt, '충돌 해결');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--out', path.join(e.tmp, 'out'));
+  assert.equal(r.code, 0, r.stderr);
+  const call = JSON.parse(readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim());
+  assert.equal(call.name, 'agy');
+  assert.match(call.input, /yamato-merge-resolver/);
+  assert.equal(call.args[call.args.indexOf('--model') + 1], 'gemini-4-neon-high');
+  assert.equal(call.args[call.args.indexOf('--mode') + 1], 'accept-edits');
+  assert.equal(call.args.includes('--dangerously-skip-permissions'), false);
+  assert.ok(JSON.parse(call.args[call.args.indexOf('--settings') + 1]).permissions.deny.includes('command(git push)'));
+});
+
+
+test('agy 모델을 사용할 수 없으면 다른 모델로 바꾸지 않고 오류를 보고한다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.error('invalid model selection'); process.exit(1);\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+  assert.match(r.json.stderr, /invalid model selection/);
+});
+
+
+test('agy가 충돌 해소 중 커밋하면 실패로 판정한다', () => {
+  const e = env({ agy: true });
+  const { repo } = conflicted(e);
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nrequire('node:child_process').execSync('echo resolved > a.txt && git add a.txt && git -c user.name=t -c user.email=t@t commit -qm sneaky', {stdio:'ignore'});\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.headChanged, true);
+});
+
+
+test('설정된 agy를 포함해 실행 가능한 CLI가 없으면 실패한다', () => {
+  const e = env({ codex: false, claude: false });
+  mkdirSync(path.join(e.home, '.issue'));
+  writeFileSync(path.join(e.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'agy' } }));
+  const r = resolver(e, 'runner');
+  assert.equal(r.code, 2);
+  assert.equal(r.json.runner, null);
+});
+
+
+test('agy가 권한 거부로 응답 없이 성공 종료해도 실패로 판정한다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.error('headless mode auto-denied'); process.exit(0);\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+  assert.match(r.json.stderr, /auto-denied/);
+});
+
+
+test('agy 도구가 거부된 뒤 응답을 반환해도 실패로 판정한다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'step_update',step_update:{step_type:'tool',state:'ERROR',tool_info:{error:{message:'permission denied'}}}}));\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'done'}}));\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+  assert.match(r.json.error, /permission denied/);
+});
+
+test('검사는 agy 권한에 넣지 않고 호출자가 실행해 결과를 합친다', () => {
+  const e = env({ agy: true });
+  const wt = gitRepo(e);
+  const prompt = path.join(e.tmp, 'p.md');
+  const checks = path.join(e.tmp, 'checks.json');
+  const out = path.join(e.tmp, 'result.json');
+  writeFileSync(prompt, 'x');
+  writeFileSync(path.join(wt, 'check.js'), "require('node:fs').writeFileSync('checked', 'ok')");
+  writeFileSync(checks, JSON.stringify([{command: `${process.execPath} check.js`, baseExit: 0, branchExit: 0}]));
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--checks-file', checks, '--out', out);
+  assert.equal(r.code, 0, JSON.stringify(r));
+  const call = JSON.parse(readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim());
+  const { allow, deny } = JSON.parse(call.args[call.args.indexOf('--settings') + 1]).permissions;
+  assert.equal(allow.some((rule) => rule.includes('check.js') || rule.includes('node')), false);
+  assert.ok(deny.includes('command(git push)'));
+  assert.equal(readFileSync(path.join(wt, 'checked'), 'utf8'), 'ok');
+  assert.equal(JSON.parse(readFileSync(out, 'utf8')).checks[0].ok, true);
+});
+
+test('검사 목록에서 복합 명령은 CLI를 호출하기 전에 거부한다', () => {
+  const e = env({ agy: true });
+  const prompt = path.join(e.tmp, 'p.md');
+  const checks = path.join(e.tmp, 'checks.json');
+  writeFileSync(prompt, 'x');
+  writeFileSync(checks, JSON.stringify([{command:'node --test x.mjs && git push',baseExit:0,branchExit:0}]));
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'agy', '--step', '1', '--worktree', e.tmp, '--prompt-file', prompt, '--checks-file', checks, '--out', path.join(e.tmp, 'o')], { cwd: e.tmp, encoding: 'utf8', env: { PATH: e.bin, HOME: e.home } });
+  assert.equal(r.status, 2);
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+});
+
+test('agy 최종 결과의 denied_actions는 응답이 있어도 실패다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'done',denied_actions:[{action:'command'}]}}));\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(r.json.ok, false);
+});
+
+
+test('agy 공백 응답은 실패다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(path.join(e.tmp, 'agy-ran'))}, 'yes');\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'  \\n '}}));\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(readFileSync(path.join(e.tmp, 'agy-ran'), 'utf8'), 'yes');
+  assert.equal(r.code, 3);
+  assert.equal(r.json.code, 0);
+  assert.equal(r.json.ok, false);
+  assert.equal(r.json.error, 'agy 결과가 없거나 완료되지 않았다.');
+});
+
+test('기본 충돌의 공통 조상을 제공하면서 편집된 파일을 보존한다', () => {
+  const e = env({ agy: true });
+  const { repo } = conflicted(e);
+  const before = readFileSync(path.join(repo, 'a.txt'), 'utf8') + 'manual change\n';
+  writeFileSync(path.join(repo, 'a.txt'), before);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 0, JSON.stringify(r));
+  const call = JSON.parse(readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim());
+  assert.match(call.input, /공통 조상/);
+  assert.match(call.input, /base\\n/);
+  assert.equal(readFileSync(path.join(repo, 'a.txt'), 'utf8'), before);
+});
+
+test('기준선 대비 새 검사 실패는 confirmed와 escalate로 남긴다', () => {
+  const e = env({ agy: true });
+  const wt = gitRepo(e);
+  const prompt = path.join(e.tmp, 'p.md');
+  const checks = path.join(e.tmp, 'checks.json');
+  const out = path.join(e.tmp, 'out');
+  writeFileSync(prompt, 'x');
+  writeFileSync(path.join(wt, 'failure.js'), 'process.exit(1)');
+  writeFileSync(checks, JSON.stringify([{command: `${process.execPath} failure.js`, baseExit: 0, branchExit: 0}]));
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--checks-file', checks, '--out', out);
+  assert.equal(r.code, 0, JSON.stringify(r));
+  const result = JSON.parse(readFileSync(out, 'utf8'));
+  assert.equal(result.verdict, 'escalate');
+  assert.equal(result.semanticRisks[0].classification, 'confirmed');
+});
+
+test('호출자가 검사를 주지 않았으면 agy가 주장한 검사 결과를 채택하지 않는다', () => {
+  const e = env({ agy: true });
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:JSON.stringify({verdict:'resolved',resolved:[],semanticRisks:[],checks:[{command:'unrun',ok:true}]})}}));\n`);
+  const prompt = path.join(e.tmp, 'p.md');
+  const out = path.join(e.tmp, 'out');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', prompt, '--out', out);
+  assert.equal(r.code, 0, JSON.stringify(r));
+  assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')).checks, []);
+});
+
+test('대용량 공통 조상은 AGY 표준입력에 빠짐없이 전달된다', () => {
+  const e = env({ agy: true });
+  const base = `${String.fromCharCode(0xfeff)}${'a'.repeat(2 * 1024 * 1024)}\n끝\n`;
+  const { repo } = conflicted(e, base);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, '작업');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 0, JSON.stringify(r));
+  const call = JSON.parse(readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim());
+  const ancestors = JSON.parse(call.input.split('# 충돌 파일 공통 조상 (JSON 데이터)\n')[1]);
+  assert.deepEqual(ancestors, [{ path: 'a.txt', content: base }]);
+});
+
+for (const [name, base, expectedError] of [
+  ['NUL 바이너리', Buffer.from([0x61, 0, 0x62]), /공통 조상을 읽을 수 없다/],
+  ['잘못된 UTF-8', Buffer.from([0x61, 0xff, 0x62]), /공통 조상을 읽을 수 없다/],
+  ['크기 초과', 'a'.repeat(16 * 1024 * 1024 + 1), /공통 조상 크기 합계가 16 MiB를 초과한다/],
+]) {
+  test(`agy 실행 전에 공통 조상을 거부한다 — ${name}`, () => {
+    const e = env({ agy: true });
+    const { repo } = conflicted(e, base);
+    const prompt = path.join(e.tmp, 'p.md');
+    writeFileSync(prompt, 'x');
+    const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+    assert.equal(r.code, 2, JSON.stringify(r));
+    assert.match(r.json.error, expectedError);
+    assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+  });
+}
+
+test('여러 공통 조상의 크기 합계도 제한한다', () => {
+  const e = env({ agy: true });
+  const { repo } = conflicted(e, 'a'.repeat(9 * 1024 * 1024));
+  const stages = spawnSync('git', ['ls-files', '-u'], { cwd: repo, encoding: 'utf8' });
+  const base = stages.stdout.match(/^\d+ ([0-9a-f]+) 1\t/m)?.[1];
+  assert.ok(base);
+  const add = spawnSync('git', ['update-index', '--index-info'], { cwd: repo, input: `100644 ${base} 1\tb.txt\n`, encoding: 'utf8' });
+  assert.equal(add.status, 0, add.stderr);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 2, JSON.stringify(r));
+  assert.match(r.json.error, /공통 조상 크기 합계가 16 MiB를 초과한다/);
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+});
+
+test('공통 조상 읽기 실패 시 agy를 실행하지 않는다', () => {
+  const e = env({ agy: true });
+  const { repo } = conflicted(e);
+  const git = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(path.join(e.bin, 'git'), `#!${process.execPath}\nconst {spawnSync} = require('node:child_process');\nconst args = process.argv.slice(2);\nif (args[0] === 'cat-file' && args[1] === 'blob') process.exit(1);\nconst r = spawnSync(${JSON.stringify(git)}, args, {stdio:'inherit'});\nprocess.exit(r.status ?? 1);\n`);
+  chmodSync(path.join(e.bin, 'git'), 0o755);
+  const prompt = path.join(e.tmp, 'p.md');
+  writeFileSync(prompt, 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', repo, '--prompt-file', prompt, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 2, JSON.stringify(r));
+  assert.match(r.json.error, /공통 조상을 읽을 수 없다/);
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+});
+
+for (const [name, diagnostic, baseExit, branchExit, classification, reason] of [
+  ['경로가 나온 새 실패', 'src/a.js:42 failure', 0, 0, 'confirmed', 'merge 로 생긴 실패'],
+  ['범위 불명 새 실패', 'general failure', 0, 0, 'confirmed', 'merge 로 생긴 실패'],
+  ['기준선 없는 실패', 'general failure', null, 0, 'unknown', '비교 불가'],
+  ['기존 실패', 'general failure', 1, 0, 'unknown', 'pre-existing'],
+  ['브랜치 실패', 'general failure', 0, 1, 'unknown', 'branch-regression'],
+]) {
+  test(`검사 결과를 파일별로 보존한다 — ${name}`, () => {
+    const e = env({ agy: true });
+    const wt = gitRepo(e);
+    const response = { verdict: 'partial', resolved: [{path:'src/a.js'}, {path:'src/b.js'}], regenerate: [], escalate: [{path:'old.js', reason:'기존 사유', options:[]}], semanticRisks: [] };
+    writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:${JSON.stringify(JSON.stringify(response))}}}));\n`);
+    writeFileSync(path.join(wt, 'failure.js'), `console.log('stdout diagnostic'); console.error(${JSON.stringify(diagnostic)}); process.exit(1);`);
+    const prompt = path.join(e.tmp, 'p.md');
+    const checks = path.join(e.tmp, 'checks.json');
+    const out = path.join(e.tmp, 'out');
+    writeFileSync(prompt, 'x');
+    writeFileSync(checks, JSON.stringify([{command: `${process.execPath} failure.js`, baseExit, branchExit}]));
+    const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--checks-file', checks, '--out', out);
+    assert.equal(r.code, 0, JSON.stringify(r));
+    const result = JSON.parse(readFileSync(out, 'utf8'));
+    assert.deepEqual(result.resolved, []);
+    assert.deepEqual(result.escalate.map((item) => item.path), ['old.js', 'src/a.js', 'src/b.js']);
+    assert.equal(result.escalate[0].reason, '기존 사유');
+    for (const item of result.escalate.slice(1)) {
+      assert.ok(item.reason.includes(reason));
+      assert.ok(item.reason.includes('검사 범위 불명'));
+    }
+    assert.equal(result.verdict, 'escalate');
+    assert.equal(result.checks[0].classification, classification);
+    assert.equal(result.semanticRisks[0].classification, classification);
+    assert.match(result.checks[0].stdout, /stdout diagnostic/);
+    assert.match(result.checks[0].stderr, new RegExp(diagnostic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.ok(result.semanticRisks[0].supportingEvidence.some((item) => item.includes(diagnostic)));
+  });
+}
+
+test('파일 성공 로그 뒤 다른 경로에서 전체 검사가 실패해도 범위 불명으로 보류한다', () => {
+  const e = env({ agy: true });
+  const wt = gitRepo(e);
+  const response = { verdict: 'partial', resolved: [{path:'src/a.js'}, {path:'src/b.js'}], regenerate: [{path:'generated.js', reason:'재생성'}], escalate: [{path:'old.js', reason:'기존 사유', options:[]}], semanticRisks: [] };
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:${JSON.stringify(JSON.stringify(response))}}}));\n`);
+  writeFileSync(path.join(wt, 'failure.js'), "console.log('PASS src/a.js TOKEN=example-secret-value'); console.error('FAIL config/global.js PASSWORD=example-secret-value'); process.exit(1);");
+  const prompt = path.join(e.tmp, 'p.md');
+  const checks = path.join(e.tmp, 'checks.json');
+  const out = path.join(e.tmp, 'out');
+  writeFileSync(prompt, 'x');
+  writeFileSync(checks, JSON.stringify([{command: `${process.execPath} failure.js`, baseExit: 0, branchExit: 0}]));
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--checks-file', checks, '--out', out);
+  assert.equal(r.code, 0, JSON.stringify(r));
+  const result = JSON.parse(readFileSync(out, 'utf8'));
+  assert.deepEqual(result.resolved, []);
+  assert.deepEqual(result.regenerate, response.regenerate);
+  assert.deepEqual(result.escalate[0], response.escalate[0]);
+  assert.deepEqual(result.escalate.slice(1).map(({path}) => path), ['src/a.js', 'src/b.js']);
+  for (const item of result.escalate.slice(1)) assert.match(item.reason, /merge 로 생긴 실패.*검사 범위 불명/);
+  assert.equal(result.verdict, 'partial');
+  assert.equal(result.checks[0].classification, 'confirmed');
+  assert.match(result.checks[0].stdout, /PASS src\/a\.js/);
+  assert.match(result.checks[0].stderr, /FAIL config\/global\.js/);
+  assert.match(result.checks[0].stdout, /TOKEN=\[REDACTED\]/);
+  assert.match(result.checks[0].stderr, /PASSWORD=\[REDACTED\]/);
+  assert.doesNotMatch(JSON.stringify(result), /example-secret-value/);
+});
+
+test('agy 결과의 구조가 잘못됐으면 검사를 실행하지 않고 실패한다', () => {
+  const e = env({ agy: true });
+  const wt = gitRepo(e);
+  writeFileSync(path.join(e.bin, 'agy'), `#!${process.execPath}\nconsole.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'{}'}}));\n`);
+  writeFileSync(path.join(wt, 'check.js'), "require('node:fs').writeFileSync('ran', 'yes')");
+  const prompt = path.join(e.tmp, 'p.md');
+  const checks = path.join(e.tmp, 'checks.json');
+  writeFileSync(prompt, 'x');
+  writeFileSync(checks, JSON.stringify([{command: `${process.execPath} check.js`, baseExit: 0, branchExit: 0}]));
+  const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--checks-file', checks, '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 3);
+  assert.equal(existsSync(path.join(wt, 'ran')), false);
 });

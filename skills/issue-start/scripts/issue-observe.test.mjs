@@ -17,15 +17,16 @@ const LOCK_MODULE = fileURLToPath(new URL('./issue-lock.mjs', import.meta.url));
 const DOC = fileURLToPath(new URL('../references/observe.md', import.meta.url));
 const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 
-/** worktree add -b 가 브랜치만 만든 순간 부모(issue-start)를 SIGKILL 한다. */
+/** 브랜치 생성 직후 부모(issue-start)를 SIGKILL 한다. */
 const GIT_WRAPPER = `#!/bin/sh
 if [ -n "$FAIL_GIT_OPERATION" ] && [ "$FAIL_GIT_OPERATION" = "$1" ]; then
   printf 'git diagnostic: %s\\n' "$OBSERVE_TEST_TOKEN" >&2
   exit 1
 fi
-if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = worktree ] && [ "$2" = add ]; then
-  shift 2; [ "$1" = --track ] && shift
-  if [ "$1" = -b ]; then "${REAL_GIT}" branch "$2" "$4" >/dev/null 2>&1; kill -9 $PPID; exit 137; fi
+if [ -n "$KILL_AFTER_BRANCH" ] && [ "$1" = branch ] && [ "$2" = --no-track ]; then
+  "${REAL_GIT}" "$@" || exit $?
+  kill -9 $PPID
+  exit 137
 fi
 exec "${REAL_GIT}" "$@"
 `;

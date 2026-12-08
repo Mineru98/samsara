@@ -1,0 +1,3 @@
+{
+  "error": "codex debug models 실패: Error: <HOME>/.codex/config.toml:3:16: unknown variant `default`, expected `fast` or `flex`\n\nCaused by:\n    unknown variant `default`, expected `fast` or `flex`\n    in `service_tier`"
+}

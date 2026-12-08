@@ -1,7 +1,7 @@
 /**
  * issue-merge-resolver.mjs — 충돌 해소 서브에이전트(yamato-merge-resolver)를 어느 CLI 로, 어떤 모델로 돌릴지.
  *
- *   resolver runner [--set codex|claude]   실행 계열을 정한다 (설정 → 설치 상태)
+ *   resolver runner [--set codex|claude|agy]   실행 계열을 정한다
  *   resolver ladder [--runner <r>]         사다리 단계별 모델을 실행 시점 최신 버전으로 해석한다
  *   resolver run --worktree <p> --step <n> --prompt-file <f> --out <f> [--runner <r>] [--dry-run]
  *                                          해당 단계 모델로 resolver 를 한 번 돌린다
@@ -11,13 +11,14 @@
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
 import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { findRepoRoot, git, readFailureReason, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
 import { redact } from './issue-redact.mjs';
-import { SETTINGS_SCHEMA } from './issue-settings.mjs';
+import { detectHarness, SETTINGS_SCHEMA } from './issue-settings.mjs';
 
 export const RUNNERS = SETTINGS_SCHEMA.merge.resolverRunner.values;
 export const DEFAULT_RUNNER = 'codex';
@@ -30,6 +31,7 @@ export const LADDERS = {
     { family: 'astra', effort: 'medium' },
     { family: 'astra', effort: 'high' },
   ],
+  agy: [{ family: 'gemini-4-neon-high', effort: 'high' }],
   claude: [
     { family: 'opus', effort: 'high' },
     { family: 'fable', effort: 'high' },
@@ -83,7 +85,13 @@ export function chooseRunner(env = process.env) {
   const available = RUNNERS.filter((r) => installed[r]);
   const configured = configuredRunner();
 
-  if (!available.length) {
+  if (detectHarness(SCRIPT_DIR, env) === 'agy') {
+    const runner = RUNNERS.find((name) => installed[name]);
+    return runner ? { runner, source: 'agy-priority', installed, configured }
+      : { runner: null, installed, configured, error: 'codex, claude, agy 가 설치돼 있지 않다.' };
+  }
+  const normal = available.filter((name) => name !== 'agy');
+  if (!available.length || (!normal.length && configured !== 'agy')) {
     return { runner: null, installed, configured, error: 'codex 와 claude 가 모두 설치돼 있지 않다.' };
   }
   if (configured && installed[configured]) {
@@ -96,8 +104,8 @@ export function chooseRunner(env = process.env) {
       warning: `설정된 ${configured} 가 설치돼 있지 않아 ${runner} 로 진행한다.`,
     };
   }
-  if (available.length === 1) {
-    return { runner: available[0], source: 'only-installed', installed, configured };
+  if (normal.length === 1) {
+    return { runner: normal[0], source: 'only-installed', installed, configured };
   }
   return { runner: DEFAULT_RUNNER, source: 'default', installed, configured };
 }
@@ -188,6 +196,11 @@ export function buildCommand(runner, { model, effort }, { worktree, prompt, out,
       cwd: worktree,
     };
   }
+  if (runner === 'agy') {
+    const gitRule = 'command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)*$)';
+    const settings = JSON.stringify({ permissions: { allow: [gitRule], deny: ['command(git commit)', 'command(git push)', 'command(git merge)', 'command(regex:^git (status|diff|log|show|merge-base|ls-files)( [A-Za-z0-9_./:@{}=+,~-]+)* (--output|--ext-diff|--textconv)(=[A-Za-z0-9_./:@{}=+,~-]+)?( [A-Za-z0-9_./:@{}=+,~-]+)*$)'] } });
+    return { cmd: 'agy', args: ['--model', model, '--mode', 'accept-edits', '--output-format', 'stream-json', '--settings', settings], input: `${instructions}\n\n파일 조회와 수정에는 파일 도구를 사용한다. 터미널에서는 허용된 Git 조회만 하나씩 실행한다. 검사 명령은 호출자가 실행하므로 직접 실행하지 않는다. 공통 조상 내용이 아래에 제공된 충돌은 해당 자료를 사용하고 파일을 재생성하지 않는다.\n\n# 이번 작업\n\n${prompt}`, cwd: worktree, stdoutTo: out };
+  }
   return {
     cmd: 'claude',
     args: ['-p', '--model', model, '--effort', effort, '--permission-mode', 'acceptEdits',
@@ -220,9 +233,9 @@ function runnerOrExit(explicit) {
   return null;
 }
 
-const RESOLVER_USAGE = `사용법: node issue-merge.mjs resolver runner [--set codex|claude]
-       node issue-merge.mjs resolver ladder [--runner codex|claude]
-       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]`;
+const RESOLVER_USAGE = `사용법: node issue-merge.mjs resolver runner [--set codex|claude|agy]
+       node issue-merge.mjs resolver ladder [--runner codex|claude|agy]
+       node issue-merge.mjs resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude|agy] [--checks-file <json>] [--dry-run]`;
 
 function usageError(reason) {
   console.error(`✗ ${redact(reason)}\n\n${RESOLVER_USAGE}`);
@@ -259,17 +272,56 @@ export function cmdResolver(args) {
         console.error(`✗ --prompt-file 을 읽지 못했다 (${readFailureReason(error)}): ${redact(args['prompt-file'])}`);
         process.exit(2);
       }
+      let checks = [];
+      if (args['checks-file']) {
+        if (runner !== 'agy') usageError('--checks-file 은 agy에서만 사용한다');
+        try {
+          checks = JSON.parse(readFileSync(args['checks-file'], 'utf8'));
+        } catch {
+          usageError('--checks-file 은 읽을 수 있는 JSON 배열이어야 한다');
+        }
+        if (!Array.isArray(checks) || checks.some((check) => !check || typeof check !== 'object' || Array.isArray(check) || typeof check.command !== 'string' || !/^[A-Za-z0-9_./:@=+,~-]+(?: [A-Za-z0-9_./:@=+,~-]+)*$/.test(check.command) || /^(git|sh|bash|zsh|env|sudo)( |$)/.test(check.command) || ![null, undefined, 0].includes(check.baseExit) && !Number.isInteger(check.baseExit) || ![null, undefined, 0].includes(check.branchExit) && !Number.isInteger(check.branchExit))) {
+          usageError('--checks-file 에는 command, baseExit, branchExit 를 가진 검사 객체만 넣는다');
+        }
+      }
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
       if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
       const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
       const instructions = resolverInstructions();
+      if (runner === 'agy' && !args.dryRun) {
+        const stages = git(['ls-files', '-u', '-z'], { cwd: worktree });
+        if (stages.code !== 0) throw new Error('충돌 인덱스를 읽지 못했다.');
+        const ancestors = [];
+        const maxAncestorBytes = 16 * 1024 * 1024;
+        let ancestorBytes = 0;
+        for (const entry of stages.out.split('\0').filter(Boolean)) {
+          const match = entry.match(/^\d+ ([0-9a-f]+) 1\t([\s\S]+)$/);
+          if (!match) continue;
+          const sizeResult = spawnSync('git', ['cat-file', '-s', match[1]], { cwd: worktree, encoding: 'utf8', maxBuffer: 1024 });
+          const sizeText = sizeResult.stdout?.trim();
+          if (sizeResult.error || sizeResult.status !== 0 || !/^\d+$/.test(sizeText ?? '')) throw new Error(`공통 조상을 읽을 수 없다: ${match[2]}`);
+          const size = Number(sizeText);
+          if (!Number.isSafeInteger(size) || size > maxAncestorBytes - ancestorBytes) throw new Error(`공통 조상 크기 합계가 16 MiB를 초과한다: ${match[2]}`);
+          const blob = spawnSync('git', ['cat-file', 'blob', match[1]], { cwd: worktree, maxBuffer: size + 65536 });
+          if (blob.error || blob.status !== 0 || blob.stdout.length !== size || blob.stdout.includes(0)) throw new Error(`공통 조상을 읽을 수 없다: ${match[2]}`);
+          let content;
+          try {
+            content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(blob.stdout);
+          } catch {
+            throw new Error(`공통 조상을 읽을 수 없다: ${match[2]}`);
+          }
+          ancestorBytes += size;
+          ancestors.push({ path: match[2], content });
+        }
+        if (ancestors.length) prompt += `\n\n# 충돌 파일 공통 조상 (JSON 데이터)\n${JSON.stringify(ancestors)}`;
+      }
       const command = buildCommand(runner, step, {
         worktree, out, prompt, instructions,
         gitDir: gitDir.code === 0 ? gitDir.out : null,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
-      const shown = command.args.map((a) => (a === instructions ? '<지침>' : a));
+      const shown = command.args.map((a) => (a === instructions ? '<지침 및 작업>' : a));
       const summary = { runner, ...step, worktree, out, command: [command.cmd, ...shown] };
       if (args.dryRun) print({ dryRun: true, ...summary });
       // resolver 는 커밋하지 않고 merge 상태도 지우지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니
@@ -292,11 +344,75 @@ export function cmdResolver(args) {
         }, 2);
       }
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
-      if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
+      let agyError = null;
+      if (runner === 'agy' && r.code === 0) {
+        try {
+          const events = r.out.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+          const result = events.findLast((event) => event.event === 'result')?.result;
+          const failedTool = events.find((event) => event.event === 'step_update' && event.step_update?.step_type === 'tool' && event.step_update?.state === 'ERROR');
+          if (failedTool) agyError = redact(failedTool.step_update.tool_info?.error?.message ?? 'agy 도구 실행 실패');
+          else if (result?.denied_actions?.length) agyError = 'agy 도구 실행이 거부됐다.';
+          else if (result?.status !== 'SUCCESS' || typeof result.response !== 'string' || !result.response.trim()) agyError = redact(result?.error ?? 'agy 결과가 없거나 완료되지 않았다.');
+          r.out = result?.response ?? '';
+        } catch {
+          agyError = 'agy 스트림 출력을 해석하지 못했다.';
+          r.out = '';
+        }
+      }
       const after = state();
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
-      const ok = r.code === 0 && !headChanged && !mergeLost;
+      const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
+      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete;
+      let checkResults = [];
+      if (runner === 'agy' && ok) {
+        let result;
+        try {
+          const json = r.out.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1] ?? r.out;
+          result = JSON.parse(json);
+          if (!result || !Array.isArray(result.resolved) || !Array.isArray(result.semanticRisks)) throw new Error('invalid');
+        } catch {
+          result = null;
+          ok = false;
+          agyError = 'agy 결과가 검사 결과를 합칠 수 있는 JSON 형식이 아니다.';
+        }
+        if (result) {
+          checkResults = checks.map(({ command: check, baseExit, branchExit }) => {
+            const [exe, ...argv] = check.split(' ');
+            const actual = spawnSync(exe, argv, { cwd: worktree, encoding: 'utf8', timeout: 600_000 });
+            const code = actual.status ?? null;
+            const stdout = redact(actual.stdout || '');
+            const stderr = redact(actual.stderr || '');
+            const error = actual.error ? redact(actual.error.message) : null;
+            let classification = 'none-detected';
+            let reason = '통과';
+            if (code !== 0) {
+              if (code === null) { classification = 'unknown'; reason = '비교 불가 — 검사를 돌리지 못함'; }
+              else if (baseExit == null) { classification = 'unknown'; reason = '비교 불가 — merge 전 결과 없음'; }
+              else if (baseExit !== 0) { classification = 'unknown'; reason = 'pre-existing — merge 전에서 이미 실패'; }
+              else if (branchExit == null) { classification = 'unknown'; reason = '비교 불가 — 브랜치 단독 결과 없음'; }
+              else if (branchExit !== 0) { classification = 'unknown'; reason = 'branch-regression — 브랜치 단독에서도 실패'; }
+              else { classification = 'confirmed'; reason = 'merge 로 생긴 실패'; }
+              result.semanticRisks.push({ level: 'verification', path: null, conflictType: 'behavior', classification, confidence: null, source: 'check', supportingEvidence: [`${reason}: ${check} (exit ${code})`, ...[stdout, stderr, error].filter(Boolean)], requiredTests: [check] });
+              result.escalate ??= [];
+              for (const item of result.resolved) {
+                result.escalate.push({ path: item.path, reason: `${reason}: ${check} (검사 범위 불명)`, options: [] });
+              }
+              result.resolved = [];
+              result.verdict = result.regenerate?.length ? 'partial' : 'escalate';
+            }
+            return { command: check, ok: code === 0, summary: `${reason} (exit ${code})`, code, classification, stdout, stderr, error };
+          });
+          result.checks = checkResults;
+          r.out = JSON.stringify(result, null, 2);
+          const checked = state();
+          if (checked.head.code !== 0 || checked.head.out !== before.head.out || (before.merging && !checked.merging)) {
+            ok = false;
+            agyError = '검사 중 HEAD 또는 merge 상태가 변경됐다.';
+          }
+        }
+      }
+      if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
       print({
         ok, code: r.code, ...summary,
         headChanged: headChanged || undefined,
@@ -305,8 +421,9 @@ export function cmdResolver(args) {
         error: headChanged || mergeLost
           ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
             + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
-          : undefined,
-        stderr: r.code === 0 ? undefined : r.err.slice(-2000),
+          : agyError || (agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined),
+        checks: checkResults.length ? checkResults : undefined,
+        stderr: r.code === 0 && !agyIncomplete ? undefined : r.err.slice(-2000),
       }, ok ? 0 : 3);
     }
     usageError(action ? `알 수 없는 resolver 명령: ${action}` : 'resolver 명령이 필요하다 (runner|ladder|run)');

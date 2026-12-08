@@ -1,0 +1,1 @@
+✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 2ad7ecd89b80, HEAD f679c756d647. 다시 측정한다

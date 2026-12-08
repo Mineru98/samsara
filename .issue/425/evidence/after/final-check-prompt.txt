@@ -1,0 +1,1 @@
+Run the single terminal command node --test verify-current.test.mjs. Do not run any other command. Return the result in checks.

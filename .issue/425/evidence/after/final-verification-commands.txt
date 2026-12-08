@@ -1,0 +1,36 @@
+구현 커밋: 8bdc811aa31b734915a7cc2a19dad33eb209234f
+리뷰 보완 커밋: 3c8e9cd3209365d666301f636f285b5d0d4b44d1
+HIGH 보완 커밋: 25ba21e38d01814f960c76d007c6a933f9433192
+환경: Linux aarch64, Node.js v24.22.1
+공개 증거의 로컬 홈 경로와 실제 대화 식별자는 가렸다. 가리기 전 원본은 로컬 .issue/425/private-evidence-originals/에 별도 보관하며 커밋·게시하지 않는다. `ancestor-output.json`은 원래 코드 펜스로 감싼 출력이라 순수 JSON이 아니다.
+
+unscoped-failure-distribution.txt:
+node scripts/verify-distribution.mjs
+결과: 커밋 25ba21e3의 HEAD 사본에서 pass 12, fail 0, not-run 2, exit 0.
+
+unscoped-failure-regression.txt:
+node --test skills/issue-merge/scripts/issue-merge*.test.mjs tools/shared/issue-settings.test.mjs scripts/cli-usage.test.mjs scripts/build-phase-capability-bundle.test.mjs
+결과: 367 pass, 0 fail, exit 0. HIGH 보완 변경의 커밋 전에 실행했다.
+
+review-fix-regression.txt:
+node --test skills/issue-merge/scripts/issue-merge*.test.mjs tools/shared/issue-settings.test.mjs scripts/cli-usage.test.mjs scripts/build-phase-capability-bundle.test.mjs
+결과: 365 pass, 0 fail, exit 0. 리뷰 보완 변경을 스테이징하기 전에 실행했다.
+
+review-fix-distribution.txt:
+node scripts/verify-distribution.mjs
+결과: 커밋 3c8e9cd3의 HEAD 사본에서 pass 12, fail 0, not-run 2, exit 0.
+
+final-resolver-regression.txt:
+node --test tools/shared/issue-settings.test.mjs skills/issue-merge/scripts/issue-merge-resolver.test.mjs scripts/cli-usage.test.mjs
+결과: 121 pass, 0 fail, exit 0.
+
+final-capability-shared.txt:
+node scripts/build-phase-capability-bundle.mjs --check && sh scripts/check-shared.sh
+결과: 종료 코드 0. 단계 계약 127/127 및 세 사본 일치.
+
+final-distribution.txt:
+node scripts/verify-distribution.mjs
+결과: 종료 코드 0. 이 검사는 커밋된 HEAD 사본을 대상으로 한다. 실제 marketplace 설치 및 다른 플랫폼은 별도 표시된 not-run이다.
+
+agy-large-stdin-summary.txt:
+실제 agy에 buildCommand가 생성한 합성 프롬프트를 stdin으로 전달하고 strace read(0) 바이트가 전체 입력과 일치하는지 검사했다. 입력 140,498바이트, AGY SUCCESS, 세 표식 응답, exit 0. 120초 print timeout과 150초 프로세스 제한을 사용했다. 원본 stream-json과 strace는 임시 파일로만 존재했고 보존하지 않았으므로 이 파일에는 검사 결과 요약만 있다. 실제 agy로 대용량 Git 충돌을 해소하는 종단 간 검증은 하지 않았다. 해당 Git 충돌의 대용량 조상 전달은 테스트 대역을 사용하는 자동 테스트로 확인했다.

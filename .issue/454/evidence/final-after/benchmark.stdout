@@ -1,0 +1,80 @@
+### 측정 조건 (설계 29.5)
+
+| 항목 | 값 |
+| --- | --- |
+| Repository | 격리된 임시 합성 저장소(추적 파일 1개 × 1KB, 50개 디렉터리) + 임시 bare origin. 사용자 저장소에서 돌리지 않는다 |
+| Commit SHA (작업량) | `d8e5b972d37fb104b836468509f1c2106160c2e2` (두 provider 동일: true) |
+| Commit SHA (samsara) | `83a8e24d5461f9684c1bf02d6d97af6eae352079` |
+| Hardware | Cortex-X925 + Cortex-A725, 논리 CPU 20, RAM 121.7 GiB |
+| Operating System | Ubuntu 24.04.5 LTS, Linux 7.0.0-1019-nvidia arm64 |
+| Filesystem | unknown, reflink unsupported |
+| Git Version | git version 2.43.0 |
+| Worktrunk Version | v0.83.0 (`/home/mineru/.local/share/uv/tools/worktrunk/bin/wt`) |
+| Node.js | v24.22.1 |
+| Cache Condition | 워크트리 작업: warm. OS page cache 는 비우지 않는다(root 권한 없음). provider 마다 생성·정리 1회를 버리고 시작한다. 환경 cold: 의존성 cache 없음. 승인된 pre-start hook 이 .bench-deps 를 새로 만든다(설치 대역). 환경 warm: 원본 체크아웃의 .bench-deps 를 승인된 cache 로 복사하고 hook 은 건너뛴다 |
+| Concurrent Agent Count | 1 (병렬 항목). 나머지는 1 |
+| Workload | 추적 파일 1개 × 1KB, 의존성 1개 × 1KB, gh 는 가짜(이슈 CLOSED, PR MERGED) |
+| Sample Count | 항목마다 1 (판정 최소 10) |
+| Resource Usage | GNU time: 프로세스 트리의 user+sys CPU 초, 최대 RSS |
+| Load Average (1·5·15분) | 시작 18.62 15.59 10.48, 끝 27.73 17.88 11.34 |
+| 측정 시각 | 2026-12-07T06:37:31.566Z |
+
+### 결과
+
+| 항목 | Provider | 성공/시도 | 실패율 | median | p95 | min | max | CPU median | max RSS median |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 워크트리 생성 (issue-start worktree) | native | 1/1 | 0.0% | 270 ms | 270 ms | 270 ms | 270 ms | 0.20 s | 65 MiB |
+| 워크트리 생성 (issue-start worktree) | worktrunk | 1/1 | 0.0% | 627 ms | 627 ms | 627 ms | 627 ms | 0.23 s | 64 MiB |
+| 워크트리 조회 (provider.list, 워크트리 2개) | native | 1/1 | 0.0% | 3.74 ms | 3.74 ms | 3.74 ms | 3.74 ms | - | - |
+| 워크트리 조회 (provider.list, 워크트리 2개) | worktrunk | 1/1 | 0.0% | 143 ms | 143 ms | 143 ms | 143 ms | - | - |
+| 워크트리 제거 (issue-merge cleanup) | native | 1/1 | 0.0% | 700 ms | 700 ms | 700 ms | 700 ms | 0.27 s | 63 MiB |
+| 워크트리 제거 (issue-merge cleanup) | worktrunk | 1/1 | 0.0% | 887 ms | 887 ms | 887 ms | 887 ms | 0.40 s | 64 MiB |
+| provider 명령만 (git worktree add / wt switch --create) | native | 1/1 | 0.0% | 18 ms | 18 ms | 18 ms | 18 ms | - | - |
+| provider 명령만 (git worktree add / wt switch --create) | worktrunk | 1/1 | 0.0% | 98 ms | 98 ms | 98 ms | 98 ms | - | - |
+| 병렬 생성 wall time (T05) | native | 1/1 | 0.0% | 413 ms | 413 ms | 413 ms | 413 ms | - | - |
+| 병렬 생성 wall time (T05) | worktrunk | 1/1 | 0.0% | 608 ms | 608 ms | 608 ms | 608 ms | - | - |
+| 병렬 생성 중 프로세스 하나 | native | 1/1 | 0.0% | 413 ms | 413 ms | 413 ms | 413 ms | - | - |
+| 병렬 생성 중 프로세스 하나 | worktrunk | 1/1 | 0.0% | 607 ms | 607 ms | 607 ms | 607 ms | - | - |
+| 워크트리 조회 (provider.list, 워크트리 2개) | native | 1/1 | 0.0% | 3.37 ms | 3.37 ms | 3.37 ms | 3.37 ms | - | - |
+| 워크트리 조회 (provider.list, 워크트리 2개) | worktrunk | 1/1 | 0.0% | 93 ms | 93 ms | 93 ms | 93 ms | - | - |
+| 병렬 정리 wall time | native | 1/1 | 0.0% | 917 ms | 917 ms | 917 ms | 917 ms | - | - |
+| 병렬 정리 wall time | worktrunk | 1/1 | 0.0% | 921 ms | 921 ms | 921 ms | 921 ms | - | - |
+| 환경 setup cold (hook 설치) | native | 1/1 | 0.0% | 412 ms | 412 ms | 412 ms | 412 ms | 0.15 s | 65 MiB |
+| 환경 setup cold (hook 설치) | worktrunk | 1/1 | 0.0% | 400 ms | 400 ms | 400 ms | 400 ms | 0.14 s | 65 MiB |
+| 환경 setup warm (cache 복사) | native | 1/1 | 0.0% | 295 ms | 295 ms | 295 ms | 295 ms | 0.13 s | 64 MiB |
+| 환경 setup warm (cache 복사) | worktrunk | 1/1 | 0.0% | 229 ms | 229 ms | 229 ms | 229 ms | 0.12 s | 65 MiB |
+| merge preflight (충돌 없음) | native | 1/1 | 0.0% | 175 ms | 175 ms | 175 ms | 175 ms | 0.09 s | 62 MiB |
+| merge preflight (충돌 없음) | worktrunk | 1/1 | 0.0% | 231 ms | 231 ms | 231 ms | 231 ms | 0.10 s | 62 MiB |
+| merge preflight (충돌 있음) | native | 1/1 | 0.0% | 208 ms | 208 ms | 208 ms | 208 ms | 0.09 s | 62 MiB |
+| merge preflight (충돌 있음) | worktrunk | 1/1 | 0.0% | 138 ms | 138 ms | 138 ms | 138 ms | 0.08 s | 62 MiB |
+| 중단 복구 (재실행 보류 + --recover) | native | 1/1 | 0.0% | 563 ms | 563 ms | 563 ms | 563 ms | 0.27 s | 68 MiB |
+| 중단 복구 (재실행 보류 + --recover) | worktrunk | 1/1 | 0.0% | 595 ms | 595 ms | 595 ms | 595 ms | 0.30 s | 68 MiB |
+
+### 판정
+
+규칙: 시도 10회 미만이면 insufficient-samples. 실패율이 다르면 실패가 적은 쪽. 성공 표본이 양쪽 10개 이상일 때만 시간을 비교하고, 한쪽 p95 < 다른 쪽 median 일 때만 빠르다고 본다. 비율은 worktrunk median ÷ native median.
+
+| 항목 | native median | worktrunk median | 판정 | 비율 |
+| --- | --- | --- | --- | --- |
+| 워크트리 생성 (issue-start worktree) | 270 ms | 627 ms | insufficient-samples | - |
+| 워크트리 조회 (provider.list, 워크트리 2개) | 3.74 ms | 143 ms | insufficient-samples | - |
+| 워크트리 제거 (issue-merge cleanup) | 700 ms | 887 ms | insufficient-samples | - |
+| provider 명령만 (git worktree add / wt switch --create) | 18 ms | 98 ms | insufficient-samples | - |
+| 병렬 생성 wall time (T05) | 413 ms | 608 ms | insufficient-samples | - |
+| 병렬 생성 중 프로세스 하나 | 413 ms | 607 ms | insufficient-samples | - |
+| 워크트리 조회 (provider.list, 워크트리 2개) | 3.37 ms | 93 ms | insufficient-samples | - |
+| 병렬 정리 wall time | 917 ms | 921 ms | insufficient-samples | - |
+| 환경 setup cold (hook 설치) | 412 ms | 400 ms | insufficient-samples | - |
+| 환경 setup warm (cache 복사) | 295 ms | 229 ms | insufficient-samples | - |
+| merge preflight (충돌 없음) | 175 ms | 231 ms | insufficient-samples | - |
+| merge preflight (충돌 있음) | 208 ms | 138 ms | insufficient-samples | - |
+| 중단 복구 (재실행 보류 + --recover) | 563 ms | 595 ms | insufficient-samples | - |
+
+### 디스크 사용량
+
+| Provider | 워크트리 하나 (파일 크기 합) | 워크트리 하나 (할당 블록) | .git/worktrees/<이름> | 환경 warm 의 .bench-deps 복사본 (할당 블록) |
+| --- | --- | --- | --- | --- |
+| native | 0.03 MiB | 0.05 MiB | 0.03 MiB | 0.01 MiB |
+| worktrunk | 0.03 MiB | 0.05 MiB | 0.03 MiB | 0.01 MiB |
+
+reflink unsupported. copy-on-write 가 없어 cache 를 복사하는 워크트리마다 0.01 MiB 가 그대로 늘어난다. 동시 1개면 0.01 MiB.

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 425,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0417144684d562b17653af85b63ee31b032bd7e5",
+  "reviewedSha": "3c8e9cd3209365d666301f636f285b5d0d4b44d1",
+  "coverage": {
+    "total_files": 16,
+    "reviewed_files": 16,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-resolver.mjs",
+      "start_line": 388,
+      "end_line": 394,
+      "category": "bug",
+      "severity": "high",
+      "content": "실패한 검사의 출력에 해소 파일 경로가 하나라도 등장하면 그 파일만 실패의 영향 범위로 단정한다. 예를 들어 전체 테스트가 src/a.js 테스트 성공 로그를 출력한 뒤 다른 경로에서 공통 설정 오류로 실패하면, a.js만 escalate되고 같은 검사에 걸린 나머지 해소 파일은 resolved로 남는다. 출력에 경로가 있다는 것만으로 실패 원인이나 다른 파일의 안전을 입증할 수 없으므로, 전체 검사 실패를 부분 해소의 근거로 잘못 사용해 회귀가 통합될 수 있다. 검사와 파일의 명시적 연결이나 구조화된 실패 진단으로 범위를 입증할 수 없는 경우 모든 해소 파일을 범위 불명으로 보류해야 한다."
+    }
+  ]
+}
