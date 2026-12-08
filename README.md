@@ -388,7 +388,7 @@ node "$CLI" sync "$PLAN"
 
 * **마일스톤은 선택 기능입니다.** `issue-plan` 을 쓰지 않으면 마일스톤 없이 `version:*` 라벨만으로 진행합니다. `issue-plan` 계획 안에서는 모든 항목에 마일스톤을 배정해야 합니다. `lint` 는 배정 누락, 빈 마일스톤, 선행이 더 뒤 마일스톤에 놓인 관계를 거부하고, 재배정안은 제안만 합니다.
 * **`version:*` 라벨과 마일스톤은 다릅니다.** 라벨은 어느 릴리즈에 넣는지, 마일스톤은 계획 안의 착수 단계를 뜻합니다. 계획 하나의 항목은 모두 같은 `version:X.Y.Z` 라벨을 받습니다.
-* **진행 상태의 정본은 `status:*` 라벨입니다.** 프로젝트의 Status 는 `project`·`sync` 가 라벨과 선행 완료 여부에서 계산해 덮어씁니다.
+* **진행 상태의 정본은 `status:*` 라벨입니다.** 프로젝트의 Status 는 `project`·`sync` 가 이슈의 닫힘 상태, 라벨과 본문 선행의 완료 여부에서 계산해 덮어씁니다. 본문 선행이 닫혔거나 `status:close` 이면 완료로 봅니다.
 
 | 이슈 상태 | 프로젝트 Status |
 | --- | --- |
@@ -398,7 +398,7 @@ node "$CLI" sync "$PLAN"
 | `status:open` 이고 선행이 모두 끝남 | Ready |
 | `status:open` 이고 끝나지 않은 선행이 있음 | Backlog |
 
-* **Wave 는 파생 캐시입니다.** 선행이 없으면 1, 있으면 선행 Wave 의 최댓값 + 1 입니다. `project`·`sync` 가 이슈 본문 `## 선행 이슈` 에서 다시 계산합니다. 의존 관계를 따로 저장하면 이슈와 어긋나므로 이슈에서 계산한다는 원칙([ADR-012](docs/architecture/0.4.0/11-adr.md#adr-012-single-source-of-truth-for-issue-dependency))을 따릅니다. ADR-012 는 [ADR-020](docs/architecture/0.4.0/adr/ADR-020-relationship-start-gate.md) 으로 대체됐고 착수 게이트는 Blocked by·Parent 도 봅니다. Status 의 Ready 와 Wave 는 본문 선행만 보므로, 착수 가능 여부는 `issue-start.mjs gate <번호>` 로 확인합니다.
+* **Wave 는 파생 캐시입니다.** 본문 선행이 없으면 1, 있으면 선행 Wave 의 최댓값 + 1 입니다. `project`·`sync` 는 Ready 와 Wave 를 이슈 본문 `## 선행 이슈`만으로 계산하는 현행 동작을 유지합니다. 따라서 GitHub Blocked by 가 열려 있어도 Ready 일 수 있습니다. [ADR-020](docs/architecture/0.4.0/adr/ADR-020-relationship-start-gate.md)의 착수 게이트는 본문 선행과 Blocked by 를 함께 보고 Parent·sub-issue 도 확인합니다. Ready 는 착수 허가가 아니므로 `issue-start.mjs gate <번호>` 로 확인합니다.
 * **실제 GitHub 에서는 미확인입니다.** `register`·`project`·`sync` 의 GitHub 쓰기는 가짜 `gh` 로 하는 자동 테스트만 거쳤습니다. 처음에는 `--dry-run` 출력을 확인합니다.
 
 중단된 등록의 재개와 Projects 운영 절차는 [issue-plan 운영](docs/operations.md#issue-plan-운영)에 있습니다.
