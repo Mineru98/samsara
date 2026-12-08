@@ -294,9 +294,7 @@ guard 가 실패하면(exit 3) 이유를 보고하고 AskUserQuestion 으로 확
 ## 8.5단계 — 코드 리뷰
 
 구현 커밋이 끝나면 내부 스킬 `issue-review` 를 부른다. 이슈 번호와 `plan.md` 1절(이슈 요약·완료 기준)을 넘긴다.
-리뷰는 구현을 한 이 세션이 하지 않는다. `claude`, `codex`, `agy` 모두 `issue-review` 의 공통 실행기로 예약을 획득한다. `fallback` 이면 반환 token 과 원래 요청을 보관하고 새 독립 서브에이전트를 사용한다. 서브에이전트는 실행기가 미리 `0600` 으로 생성한 `resultPath` 에 결과를 쓴다. 종료가 확인된 뒤 부모가 같은 요청과 token 으로 `finish-fallback <request.json> <token> --agent-exited` 를 실행한다. `failed` 는 리뷰 성공이나 건너뜀이 아니다. 사유를 해결한 뒤 `issue-review` 1절부터 새 대상 SHA 와 preview 로 다시 리뷰한다. `hold`, 시간 초과 등으로 실행 상태를 알 수 없으면 중복 실행이나 직접 해제 없이 보류 사유를 사용자에게 보고한다.
-
-두 경로는 같은 리뷰 입력과 결과 형식을 사용한다. 부모는 `completed` 의 token 을 보관하고 `record --run-id --preview --token` 과 `check` 를 실행해 결과를 판정한다. 기록 성공까지 예약을 유지한다. 종료가 확인된 `completed` 결과를 포기할 때만 `discard-completed <request.json> <token>` 으로 해제한다. `reviewed_paths` 와 사유가 있는 `skipped_files` 는 중복 없이 preview 대상 전체와 일치해야 한다. 이 목록은 리뷰어의 보고이며 실제 정독의 기계적 증명은 아니다. 탭 상태만으로 완료를 판정하지 않는다.
+리뷰 실행과 결과 검증은 이 세션이 아닌 `issue-review` 가 맡는다.
 
 ```text
 BLOCKING>0        critical / high 지적을 고치고 8단계 방식(guard → 커밋)으로 다시 커밋한 뒤 issue-review 를 한 번 더 부른다.
