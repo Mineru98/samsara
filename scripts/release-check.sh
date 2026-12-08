@@ -43,7 +43,7 @@ echo "# commit $(git rev-parse HEAD) $(date -u +%FT%TZ) $(uname -s) $(uname -m) 
 total=0; pass=0; fail=0; skip=0; todo=0; failed=
 for f in $(git ls-files '*.test.mjs' | sort); do
   tap="$out_dir/$(echo "$f" | tr / _).tap"
-  node scripts/release-check-run-test.mjs "$f" >"$tap" 2>&1 &
+  node scripts/release-check-runner.mjs "$f" >"$tap" 2>&1 &
   child=$!
   wait "$child"; ec=$?
   child=

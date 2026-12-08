@@ -20,6 +20,40 @@ test('저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌
   }
 });
 
+test('linked worktree 검사에서 원본 Git 상태와 파일을 보존하고 보안 테스트를 실행한다', { timeout: 600_000 }, async () => {
+  const work = mkdtempSync(path.join(tmpdir(), 'verify-linked-'));
+  try {
+    const repo = pluginCacheCopy(work);
+    const plugin = path.join(work, 'linked');
+    const env = { ...process.env, GIT_AUTHOR_NAME: 'verify', GIT_AUTHOR_EMAIL: 'verify@local', GIT_COMMITTER_NAME: 'verify', GIT_COMMITTER_EMAIL: 'verify@local' };
+    const git = (cwd, ...args) => {
+      const result = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+      assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
+      return result.stdout;
+    };
+    git(repo, 'init', '-q', '-b', 'main');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '--no-verify', '-m', 'fixture');
+    git(repo, 'worktree', 'add', '-q', '-b', 'linked', plugin);
+    const file = path.join(plugin, 'fixture-state.txt');
+    writeFileSync(file, 'staged\n');
+    git(plugin, 'add', 'fixture-state.txt');
+    writeFileSync(file, 'working\n');
+    const snapshot = () => ({
+      head: git(plugin, 'rev-parse', 'HEAD'),
+      staged: git(plugin, 'diff', '--cached', '--binary'),
+      unstaged: git(plugin, 'diff', '--binary'),
+      file: readFileSync(file, 'utf8'),
+    });
+    const before = snapshot();
+    const report = byId(await verifyDistribution({ plugin }));
+    assert.deepEqual(snapshot(), before);
+    assert.equal(report['security-tests'].status, 'pass', report['security-tests'].detail);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test('버전 불일치, 스킬 밖 import, 로드 중 예외, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다', async () => {
   const work = mkdtempSync(path.join(tmpdir(), 'verify-broken-'));
   try {
