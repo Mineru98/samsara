@@ -1,0 +1,10 @@
+명령: node --test --test-name-pattern='공개 CLI는 프로젝트를 생성' skills/issue-plan/scripts/issue-plan-register.test.mjs
+✔ 공개 CLI는 프로젝트를 생성하고 재실행 쓰기 없이 이슈 상태와 Wave를 동기화한다 (13632.051053ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13677.76026
