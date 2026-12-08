@@ -17,13 +17,13 @@
 
 ## 검증
 
-- `git ls-files -z '*.test.mjs' | xargs -0 node --test`: 1,541개 중 1,539개 통과, 실패 0개, 2개 건너뜀.
+- `git ls-files -z '*.test.mjs' | xargs -0 node --test`: 1,542개 중 1,540개 통과, 실패 0개, 2개 건너뜀.
 - `node --test scripts/skill-size.test.mjs`, `node scripts/build-shared-modules.mjs --check`, `node scripts/verify-distribution.mjs`: 통과.
-- 독립 리뷰: critical 0, high 0, medium 1, low 0. 자세한 결과는 `review.json`에 기록했습니다.
+- 독립 리뷰: critical 0, high 0, medium 0, low 0. 자세한 결과는 `review.json`에 기록했습니다.
 - 실제 GitHub 미검증. `project` scope가 없는 환경이므로 실제 GitHub Projects 호출·생성은 하지 않았습니다.
 - 검증 도중 지시서에서 금지한 linked worktree 대상 배포 검사로 임시 커밋이 생성됐다가 작업 브랜치를 원래 커밋으로 되돌렸습니다. 임시 커밋은 push하지 않았고 reflog에는 남아 있습니다.
 
 ## 남은 이슈
 
-- 계획 밖 선행 이슈가 열려 있고 `status:*` 라벨이 없으면 미완료로 처리하지 않고 동기화를 중단합니다. 독립 리뷰 medium 지적입니다.
 - `docs/platforms.md`의 기존 플랫폼 표 불일치는 이번 범위에서 수정하지 않았습니다.
+- LSP 진단은 JavaScript 언어 서버가 설치되지 않아 실행하지 못했습니다.
