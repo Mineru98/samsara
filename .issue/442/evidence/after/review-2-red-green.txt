@@ -1,0 +1,16 @@
+#442 second review regression evidence
+
+Command (run from the original working directory):
+node --test --test-name-pattern='새 프로젝트 dry-run은 Status|scope 정보가 없는 환경 토큰|보관된 등록 항목' /home/mineru/Documents/Github/samsara-issue-442/skills/issue-plan/scripts/issue-plan-register.test.mjs
+
+RED, before production fixes: 3 tests, 0 passed, 3 failed, exit 1.
+- New project dry-run: updateStatus plan was absent.
+- Environment token without scopes: output incorrectly suggested gh auth refresh instead of reporting unknown permissions.
+- Archived registered item: project succeeded and performed updateReadme instead of stopping before mutation.
+
+GREEN, after production fixes: 3 tests, 3 passed, 0 failed, exit 0.
+- New project dry-run: conditional updateStatus plan is present.
+- Environment token without scopes: safely stops with environment-token guidance.
+- Archived registered item: project and sync stop before mutation.
+
+All GitHub calls in these tests use the fake gh fixture; no actual GitHub Projects call or auth refresh was performed.

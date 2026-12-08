@@ -1,0 +1,29 @@
+## 작업 요약
+
+`issue-plan project`로 GitHub Projects v2 구성을 만들거나 재사용하고, `sync`로 이슈 라벨과 선행 관계에 따른 Status·Wave를 동기화합니다. 같은 상태에서는 기존 값을 다시 쓰지 않습니다. Area 값은 설정하지 않으며, 보기별 group by는 수동 설정을 안내합니다.
+
+## 변경 전후
+
+- 변경 전: 기준 커밋에서 `project` 명령은 지원되지 않았습니다. 원본 출력은 `before/project.txt`입니다.
+- 변경 후: `project`와 `sync` 명령이 도움말에 표시됩니다. 원본 출력은 `after/project.txt`입니다.
+- 화면이나 성능 변경이 아니므로 이미지 캡처와 성능 측정은 하지 않았습니다.
+
+## 변경 파일
+
+- `skills/issue-plan/scripts/issue-plan-project.mjs` — 권한 검사, 선행 관계 및 목표 상태 계산
+- `skills/issue-plan/scripts/issue-plan-project-graphql.mjs` — 프로젝트 조회와 변경 적용
+- `skills/issue-plan/scripts/issue-plan.mjs` 및 테스트 — CLI 연결과 fake gh 검증
+- `skills/issue-plan/SKILL.md` — 사용법과 수동 설정 안내
+
+## 검증
+
+- `git ls-files -z '*.test.mjs' | xargs -0 node --test`: 1,541개 중 1,539개 통과, 실패 0개, 2개 건너뜀.
+- `node --test scripts/skill-size.test.mjs`, `node scripts/build-shared-modules.mjs --check`, `node scripts/verify-distribution.mjs`: 통과.
+- 독립 리뷰: critical 0, high 0, medium 1, low 0. 자세한 결과는 `review.json`에 기록했습니다.
+- 실제 GitHub 미검증. `project` scope가 없는 환경이므로 실제 GitHub Projects 호출·생성은 하지 않았습니다.
+- 검증 도중 지시서에서 금지한 linked worktree 대상 배포 검사로 임시 커밋이 생성됐다가 작업 브랜치를 원래 커밋으로 되돌렸습니다. 임시 커밋은 push하지 않았고 reflog에는 남아 있습니다.
+
+## 남은 이슈
+
+- 계획 밖 선행 이슈가 열려 있고 `status:*` 라벨이 없으면 미완료로 처리하지 않고 동기화를 중단합니다. 독립 리뷰 medium 지적입니다.
+- `docs/platforms.md`의 기존 플랫폼 표 불일치는 이번 범위에서 수정하지 않았습니다.

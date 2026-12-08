@@ -1,0 +1,9 @@
+✗ 알 수 없는 명령: project
+
+사용법: node issue-plan.mjs <lint|register|status|verify> <plan.json>
+
+  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+  register   승인된 계획을 등록하고 중단된 작업을 재개한다 (--dry-run: 본문 사전 검사)
+  status     등록 및 치환 완료 여부를 출력한다
+  verify     등록된 이슈를 읽어 계획과 대조한다
+  -h, --help 사용법을 보인다

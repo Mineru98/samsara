@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 442,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "c00c73c3116e42a587aa719983fb9998b0f99c5d",
+  "reviewedSha": "9ffcda5d2dc35d373a8e9126f9f764527f94a3fc",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-project.mjs",
+      "start_line": 86,
+      "end_line": 86,
+      "category": "bug",
+      "severity": "medium",
+      "content": "계획 밖 선행 이슈가 열려 있고 status 라벨이 없으면 미완료로 판정하는 대신 project와 sync 전체가 중단된다."
+    }
+  ]
+}
