@@ -4,20 +4,32 @@ import path from 'node:path';
 import { TextDecoder } from 'node:util';
 import { analyzeDependencies, readIssueSettings } from './issue-common.mjs';
 
-const USAGE = `사용법: node issue-plan.mjs <lint|register|status|verify> <plan.json>
+const USAGE = `사용법: node issue-plan.mjs <lint|register|status|verify|project|sync> <plan.json>
 
   lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
   register   승인된 계획을 등록하고 중단된 작업을 재개한다 (--dry-run: 본문 사전 검사)
   status     등록 및 치환 완료 여부를 출력한다
   verify     등록된 이슈를 읽어 계획과 대조한다
+  project    GitHub 프로젝트를 설정한다 (--name <이름>, --dry-run)
+  sync       프로젝트 상태와 wave를 재동기화한다 (--dry-run)
   -h, --help 사용법을 보인다`;
 function usageError(reason) { console.error(`✗ ${reason}\n\n${USAGE}`); process.exit(2); }
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
 if (!args.length) usageError('명령이 필요하다');
-if (!['lint', 'register', 'status', 'verify'].includes(args[0])) usageError(`알 수 없는 명령: ${args[0]}`);
-const dryRun = args[0] === 'register' && args.length === 3 && args[2] === '--dry-run';
-if ((!dryRun && args.length !== 2) || !args[1] || args[1].startsWith('-')) usageError(`${args[0]} 에 계획 JSON 경로가 필요하다`);
+if (!['lint', 'register', 'status', 'verify', 'project', 'sync'].includes(args[0])) usageError(`알 수 없는 명령: ${args[0]}`);
+if (!args[1] || args[1].startsWith('-')) usageError(`${args[0]} 에 계획 JSON 경로가 필요하다`);
+let dryRun = false, name;
+for (let i = 2; i < args.length; i++) {
+  if (args[i] === '--dry-run' && ['register', 'project', 'sync'].includes(args[0]) && !dryRun) dryRun = true;
+  else if (args[i] === '--name' && args[0] === 'project' && name === undefined && args[i + 1] && !args[i + 1].startsWith('-')) name = args[++i];
+  else usageError(`알 수 없거나 중복된 인자: ${args[i]}`);
+}
+if (['project', 'sync'].includes(args[0])) {
+  const { execute } = await import('./issue-plan-project.mjs');
+  await execute(args[0], path.resolve(args[1]), { dryRun, name });
+  process.exit(process.exitCode ?? 0);
+}
 if (args[0] !== 'lint') {
   const { execute } = await import('./issue-plan-register.mjs');
   await execute(args[0], path.resolve(args[1]), { dryRun });
