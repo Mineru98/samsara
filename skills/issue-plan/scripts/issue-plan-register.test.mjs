@@ -168,7 +168,15 @@ if (args[0] === 'api' && args[1] === 'graphql') {
 }
 if (args[0] === 'api' && args.some((arg) => /\/milestones(?:\?|$)/.test(arg))) {
   const method = args.includes('-X') ? value('-X') : args.includes('--method') ? value('--method') : 'GET';
-  if (method.toUpperCase() === 'GET' && !args.some((arg) => arg === '-f' || arg === '-F' || arg === '--input')) return json(state.milestones);
+  if (method.toUpperCase() === 'GET' && !args.some((arg) => arg === '-f' || arg === '-F' || arg === '--input')) {
+    if (state.deleteVersionOnMilestones) {
+      state.versionExists = false;
+      for (const issue of state.issues) issue.labels = issue.labels.filter(label => label.name !== 'version:1.2.3');
+      delete state.deleteVersionOnMilestones;
+      save();
+    }
+    return json(state.milestones);
+  }
   const fields = [...values('-f'), ...values('-F')];
   let data = Object.fromEntries(fields.map((field) => { const i = field.indexOf('='); return [field.slice(0, i), field.slice(i + 1)]; }));
   if (args.includes('--input')) data = JSON.parse(fs.readFileSync(value('--input'), 'utf8'));
@@ -807,6 +815,46 @@ test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 �
   const approved = f.run('register', '--approve-version-label', f.plan.version);
   assert.equal(approved.status, 0, output(approved));
   assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+});
+
+test('첫 이슈 생성 실패 후 재개는 삭제된 버전 라벨의 승인을 요구한다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 기초' });
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  assert.equal(f.state().issues.length, 0);
+  const state = f.state(); state.versionExists = false; f.save(state);
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  assert.equal(JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)[1]).create, true);
+  const start = f.state().calls.length;
+  const denied = f.run('register');
+  const calls = f.state().calls.slice(start);
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.match(output(denied), /버전 라벨 생성 승인 필요/);
+  assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
+  assert.ok(!calls.some(({ args }) => args[0] === 'issue' && args[1] === 'create'));
+  const approved = f.run('register', '--approve-version-label', f.plan.version);
+  assert.equal(approved.status, 0, output(approved));
+});
+
+test('재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 무승인 생성하지 않는다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 확장' });
+  assert.notEqual(f.run('register').status, 0);
+  assert.ok(issueFor(f, f.state(), 'P01'));
+  assert.equal(issueFor(f, f.state(), 'P02'), undefined);
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  assert.equal(JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)[1]).create, false);
+  const state = f.state(); state.deleteVersionOnMilestones = true; f.save(state);
+  const start = state.calls.length;
+  const denied = f.run('register');
+  const calls = f.state().calls.slice(start);
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.match(output(denied), /버전 라벨 생성 승인 필요/);
+  assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
+  assert.equal(issueFor(f, f.state(), 'P02'), undefined);
+  const approved = f.run('register', '--approve-version-label', f.plan.version);
+  assert.equal(approved.status, 0, output(approved));
 });
 
 test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
