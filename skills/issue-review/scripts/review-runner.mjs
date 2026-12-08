@@ -112,7 +112,7 @@ async function relay(request, workspace, bwrap, host, timeoutMs) {
           if (!authenticated) {
             if (message.token !== token) return done(null);
             authenticated = true;
-            socket.write(`${JSON.stringify({ bwrap, host, args, cwd: workspace, input })}\n`);
+            socket.write(`${JSON.stringify({ bwrap, host, hostKind: request.host, args, cwd: workspace, input })}\n`);
           } else if (typeof message.stdout === 'string') {
             const data = Buffer.from(message.stdout, 'base64');
             size += data.length;
@@ -272,7 +272,8 @@ export function createReviewRunner({ herdr = 'herdr', timeoutMs = 10000, reviewT
       try {
         sandbox = await executable(bwrap);
         host = await executable(hostBinaries[request.host] || request.host);
-        await command(sandbox, ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--unshare-pid', '--die-with-parent', '--', 'true'], timeoutMs, false);
+        const runtime = request.host === 'codex' ? ['--perms', '0700', '--tmpfs', '/dev/shm'] : [];
+        await command(sandbox, ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--unshare-pid', '--die-with-parent', ...runtime, '--', 'true'], timeoutMs, false);
       } catch { return fallback('read_only_unavailable'); }
       try { channel = await relay(request, workspace, sandbox, host, reviewTimeoutMs); }
       catch { return fallback('relay_unavailable'); }
