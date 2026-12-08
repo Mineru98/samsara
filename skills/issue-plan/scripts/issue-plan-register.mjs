@@ -185,8 +185,8 @@ function relationBodyErrors(ctx, data, issue, body) {
   if (/\{\{/.test(body)) errors.push('자리표시자 잔존');
   const lines = body.split(/\r?\n/);
   for (const [heading, keys] of Object.entries(expectedRelations(ctx, issue))) {
-    const starts = lines.flatMap((line, index) => new RegExp(`^##\\s+${heading}\\s*$`).test(line) ? [index] : []);
-    if (starts.length !== 1 || starts[0] !== lines.findIndex(line => line.trim() === `## ${heading}`)) { errors.push(`${heading} 구역 누락 또는 중복`); continue; }
+    const starts = lines.flatMap((line, index) => new RegExp(`^\\s*##\\s+${heading}(?:\\s+#+)?\\s*$`).test(line) ? [index] : []);
+    if (starts.length !== 1 || lines[starts[0]].trimEnd() !== `## ${heading}`) { errors.push(`${heading} 구역 누락 또는 중복`); continue; }
     const section = [];
     for (const line of lines.slice(starts[0] + 1)) {
       if (/^#{1,2}\s/.test(line)) break;

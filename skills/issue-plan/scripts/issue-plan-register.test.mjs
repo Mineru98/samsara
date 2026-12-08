@@ -760,6 +760,36 @@ test('수동 재개는 의존성 파서와 같은 관계 제목을 인식한다'
   }
 });
 
+test('들여쓴 중복 관계 제목은 등록과 검증에서 거부한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const original = issueFor(f, f.state(), 'P02').body;
+  for (const heading of ['선행 이슈', '후행 이슈']) {
+    for (const duplicate of [`  ## ${heading}`, `  ##  ${heading}`, `##  ${heading}`, `## ${heading} ##`]) {
+      const state = f.state();
+      const changed = `${original}\n## 별도 구역\n\n${duplicate}\n\n- #999\n`;
+      issueFor(f, state, 'P02').body = changed;
+      f.save(state);
+      const verified = f.run('verify');
+      const registered = f.run('register');
+      t.diagnostic(`${duplicate}\nverify exit=${verified.status}\n${output(verified)}register exit=${registered.status}\n${output(registered)}`);
+      assert.notEqual(verified.status, 0, output(verified));
+      assert.match(verified.stdout, /VERIFY=failed/);
+      assert.match(verified.stdout, new RegExp(`${heading} 구역 누락 또는 중복`));
+      assert.notEqual(registered.status, 0, output(registered));
+      assert.match(registered.stdout, /PLAN_COMPLETE=0/);
+      assert.match(output(registered), new RegExp(`${heading} 구역 누락 또는 중복`));
+      assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P02.bodyDone, false);
+      assert.equal(issueFor(f, f.state(), 'P02').body, changed);
+    }
+  }
+  const state = f.state();
+  issueFor(f, state, 'P02').body = original;
+  f.save(state);
+  assert.equal(f.run('register').status, 0);
+  assert.equal(f.run('verify').status, 0);
+});
+
 test('수동 재개는 중첩 JSON을 보존하고 미해결 관계 토큰은 거부한다', (t) => {
   const f = registrationFixture(t);
   const first = f.run('register');
