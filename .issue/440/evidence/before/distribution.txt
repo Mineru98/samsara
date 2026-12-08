@@ -1,0 +1,36 @@
+shared modules: 20 sources, 76 copies match
+대상: HEAD 사본 ([로컬 경로 비식별 처리])
+환경: linux · node v24.22.1
+
+pass    tree-entries        설치본에는 접근 가능한 일반 파일·폴더만 있다 (agy 폴더 설치보다 엄격)
+        항목 2884개, 모두 접근 가능한 일반 파일·폴더
+pass    manifest-version    매니페스트·버전 소스의 버전이 모두 같다
+        6개 버전 소스 모두 0.4.4
+pass    manifest-paths      매니페스트가 가리키는 skills·agents·hook 파일이 설치본에 있다
+        매니페스트 3개, 스킬 10개, hook 명령 2개
+pass    shared-drift        [T34] 공통 모듈 사본이 tools/shared 단일 원본과 같다
+        사본 76개가 tools/shared 와 같다
+pass    capability-bundle   [T35] phase capability bundle 폐쇄가 설치본 파일과 맞다
+        capability bundle: 3 copies match
+pass    standalone-imports  [T36] 스킬 단독 설치에서 import 가 스킬 폴더 안에서 끝난다
+        모듈 89개, 선택 의존성: sharp (issue-end/scripts/capture.mjs), sharp (issue-start/scripts/capture.mjs)
+pass    standalone-load     [T36] 스킬 단독 설치에서 모든 스크립트가 로드된다
+        스크립트 104개 로드·구문 확인
+pass    guard-plugin        [T36] 플러그인 캐시에서 ontology guard 가 실제로 판정한다 (R-01)
+        무관한 cwd 에서 5개 사례 판정 (위반 3개 차단)
+pass    guard-standalone    [T36] 스킬 단독 설치에서 guard 는 막히고 ISSUE_ONTOLOGY_ROOT 로 동작한다 (ADR-018)
+        island 없으면 정상 사실도 막고(fail-closed), ISSUE_ONTOLOGY_ROOT 를 주면 사례대로 판정
+pass    hook                [T63] SessionStart hook 이 설치본에서 돌고 버전·읽기 조회만 실행한다
+        hook 2개, 격리 HOME 에 cli 7종 기록, 점검 대상 CLI 6종 호출 6회 모두 --version 또는 git rev-parse
+pass    security-tests      [T15 T16 T17 T19 T20 T21 T27 T28 T31 T36 T37 T42 T43 T50 T51 T52 T53 T54 T58 T62 T63 T69 T70] 보안 테스트 묶음이 설치본에서 통과한다
+        pass 318 / fail 0 / skipped 0 (9개 파일)
+not-run marketplace-install [T40] Claude Code·Codex 마켓플레이스 실제 설치
+        실제 plugin install 은 사용자의 설치 상태를 바꾸므로 돌리지 않는다. 커밋된 HEAD 트리(git archive) 사본으로 대신 검사했다
+not-run other-platforms     [T40] macOS·Windows 에서 같은 검사
+        linux 에서만 돌았다. 다른 플랫폼 CI 가 없다(R-17)
+pass    cache-copy-policy   [T49] cache 복사 과정에서 .issue 와 secret 제외
+        설치본 issue-start environment 로 승인 cache 복사(node_modules copied files=1 bytes=20). cache 안에 심은 .issue·secret 32개(금지 이름·패턴 29종)는 워크트리에 없고, 금지 경로 승인 6건은 금지 사유로 거부
+
+pass 12 · fail 0 · not-run 2
+
+[exited with code 0]
