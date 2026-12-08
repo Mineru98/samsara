@@ -54,9 +54,12 @@ if (sub === 'issue list') {
   const search = args.includes('--search') ? value('--search').replace(/^"|"$/g, '') : '';
   return json(state.issues.filter((issue) => !search || issue.title.includes(search) || (state.similar && search.includes('확장') && issue.title === '[Plugin] 기초')));
 }
+const node = (n) => { const it = state.issues.find((item) => item.number === n); return { number: n, state: it?.state ?? 'OPEN', url: it?.url }; };
+const list = (numbers = []) => ({ nodes: numbers.map(node), totalCount: numbers.length });
 if (sub === 'issue view') {
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
+  if (value('--json').includes('blockedBy')) return json({ url: issue.url, parent: null, subIssues: list(), blockedBy: list(issue.blockedBy), blocking: list(issue.blocking) });
   return json(issue);
 }
 if (sub === 'issue create') {
@@ -80,6 +83,14 @@ if (sub === 'issue edit') {
   if (args.includes('--milestone')) issue.milestone = { title: value('--milestone') };
   for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
   for (const name of values('--remove-label')) issue.labels = issue.labels.filter((label) => label.name !== name);
+  const link = (from, to, key, back) => {
+    const other = state.issues.find((item) => item.number === to);
+    if (!other) fail('unknown issue #' + to);
+    from[key] = [...new Set([...(from[key] ?? []), to])];
+    other[back] = [...new Set([...(other[back] ?? []), from.number])];
+  };
+  for (const n of values('--add-blocked-by').flatMap((v) => v.split(',')).map(Number)) link(issue, n, 'blockedBy', 'blocking');
+  for (const n of values('--add-blocking').flatMap((v) => v.split(',')).map(Number)) link(issue, n, 'blocking', 'blockedBy');
   save(); return;
 }
 if (args[0] === 'api' && args.some((arg) => /\/milestones(?:\?|$)/.test(arg))) {

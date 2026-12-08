@@ -12,8 +12,9 @@ node <skill>/scripts/issue-create.mjs create \
   --title "[FE] 탭 활성 상태가 새로고침 후 초기화됨" \
   --body-file /tmp/issue-draft.md \
   --duplicate-review-file /tmp/duplicate-review.json \
-  --label bug
+  --label bug --no-parent
 
+# Parent 선언은 필수다: --parent <번호> 또는 --no-parent (아래 `관계 등록`)
 # 중복 검토 파일은 필수다(SKILL.md 3단계). 검토 자체가 불가능한 예외만 --skip-duplicate-review
 # 확인만: --dry-run
 # 다른 저장소: --repo <owner>/<name> --skip-body-validation "사유" (대상 템플릿은 원격 조회 없이 확인할 수 없으므로 필수, --dry-run도 동일)
@@ -35,7 +36,45 @@ Co-Authored-By: Claude <...@anthropic.com>
 
 `create` 는 등록 직전에 본문 파일에서 줄 전체가 위 형태인 줄을 걷어내고 `ATTRIBUTION_REMOVED=<줄 수>` 를 출력한다. `--dry-run` 이면 파일을 고치지 않고 제거 예정 줄만 보여 준다. 코드 펜스 안의 예시는 건드리지 않는다. 스크립트가 걷어내더라도 초안에 처음부터 넣지 않는다.
 
-출력 마지막의 `ISSUE_NUMBER` / `ISSUE_URL` / `VERSION_LABEL` / `NEXT` 를 그대로 보고에 쓴다.
+출력 마지막의 `ISSUE_NUMBER` / `ISSUE_URL` / `VERSION_LABEL` / `RELATIONS` / `NEXT` 를 그대로 보고에 쓴다.
+
+## 관계 등록
+
+`create` 는 본문과 플래그가 선언한 관계를 GitHub Relationships 에 등록한다. 선언이 빠지면 등록하지 않는다.
+
+```text
+Parent       --parent <번호> 또는 --no-parent 가 없으면 exit 2. 둘을 함께 줘도 exit 2
+Blocked by   본문 `## 선행 이슈` 의 번호
+Blocking     본문 `## 후행 이슈` 의 번호
+섹션 없음     두 섹션이 다 없는 본문(저장소 템플릿)은 --no-dependencies 가 없으면 exit 2
+```
+
+등록 전에 검사하고, 하나라도 걸리면 exit 2 로 이슈를 만들지 않는다. `--dry-run` 도 같고, 연결할 관계를 미리 보여 준다.
+
+```text
+Parent       열린 이슈여야 한다(없는 번호·PR 번호·닫힌 이슈는 막는다)
+교착          선행에 Parent 나 그 조상이 있으면 막는다
+순환          본문 선후와 기존 Blocked by 를 함께 따라가 새 이슈가 낀 순환을 막는다
+gh 지원       gh 가 관계 필드를 모르거나(2.94.0 미만) 서버에 관계 필드가 없으면(GHES) 막는다
+```
+
+관계 플래그를 `gh issue create` 에 넘기지 않는다. 생성 → `gh issue edit` 로 연결 → 되읽어 확인 순서다.
+`gh` 는 생성 뒤 연결에 실패하면 URL 없이 에러로 끝나 같은 이슈를 다시 만들게 하기 때문이다.
+
+```text
+RELATIONS=ok           선언한 관계를 모두 되읽어 확인했다
+RELATIONS=none         걸 관계가 없다(--no-parent, 선후 없음)
+RELATIONS=incomplete   이슈는 만들었지만 관계가 덜 걸렸다. exit 3. ISSUE_NUMBER 도 함께 나온다
+RELATIONS=skipped      Jira 는 GitHub Relationships 가 없어 건너뛴다
+```
+
+`incomplete` 면 이슈를 다시 만들지 않는다. 출력이 알려 주는 `link` 로 채운다.
+
+```bash
+node <skill>/scripts/issue-create.mjs link <번호> [--parent <번호>]
+```
+
+`link` 는 이슈 본문의 선행·후행과 `--parent` 를 기준으로 빠진 관계만 건다. 여러 번 실행해도 결과가 같아 기존 이슈 보정에도 쓴다.
 
 버전 관리를 하는 저장소면 `create` 가 대상 버전 라벨(`version:X.Y.Z`, 기본 패치 +1)을 함께 붙인다.
 라벨이 없으면 노란색으로 만들어 붙이므로 `--label` 로 따로 넘기지 않는다. 사용자가 특정 버전을 지정했을 때만 `--label version:X.Y.Z` 로 넘긴다.
@@ -62,21 +101,22 @@ Co-Authored-By: Claude <...@anthropic.com>
 1. 선행 이슈를 등록해 번호와 URL 을 받는다.
 2. 후행 초안의 `선행 이슈` 에 그 링크를 채운 뒤 등록한다.
 3. `gh issue edit <선행 번호> --body-file <파일>` 로 선행 본문의 `후행 이슈` 에 후행 링크를 넣는다. Jira 는 본문 수정 수단이 없으므로 이 단계를 건너뛰고, 직접 넣어야 할 링크를 마무리 보고에 남긴다.
+   Relationships 는 2에서 후행의 Blocked by 로 이미 양쪽에 걸린다. 본문을 고친 뒤 `link <선행 번호>` 로 확인해도 결과가 같다.
 
 초안 승인 때는 아직 없는 번호 자리에 상대 이슈의 제목만 적어 보여 준다. 선행 등록이 실패하면 후행은 등록하지 않고 `실패` 에 함께 보고한다.
 
 ```bash
 node <skill>/scripts/issue-create.mjs create \
   --title "[FE] 대시보드 기간 필터 추가" --body-file /tmp/draft-1.md \
-  --request-file /tmp/request-1.md --duplicate-review-file /tmp/duplicate-review-1.json --label enhancement
+  --request-file /tmp/request-1.md --duplicate-review-file /tmp/duplicate-review-1.json --label enhancement --no-parent
 
 node <skill>/scripts/issue-create.mjs create \
   --title "[FE] 주문 목록 빈 렌더링 수정" --body-file /tmp/draft-2.md \
-  --request-file /tmp/request-2.md --duplicate-review-file /tmp/duplicate-review-2.json --label bug
+  --request-file /tmp/request-2.md --duplicate-review-file /tmp/duplicate-review-2.json --label bug --no-parent
 
 node <skill>/scripts/issue-create.mjs create \
   --title "[BE] 레거시 export 스크립트 제거" --body-file /tmp/draft-3.md \
-  --request-file /tmp/request-3.md --duplicate-review-file /tmp/duplicate-review-3.json --label chore
+  --request-file /tmp/request-3.md --duplicate-review-file /tmp/duplicate-review-3.json --label chore --no-parent
 ```
 
 규칙은 셋이다.
@@ -168,7 +208,7 @@ ${CLAUDE_PLUGIN_ROOT}/skills/issue-create   # Claude Code 플러그인
 
 예: API 이슈 #71 이 UI 이슈 #72 의 선행이면 #72 의 `## 선행 이슈` 에 #71 을, #71 의 `## 후행 이슈` 에 #72 를 적는다.
 
-`create` 는 등록 전에 본문의 선행·후행으로 의존 그래프를 계산한다. 후행으로 적은 이슈가 새 이슈의 선행 쪽에 이미 있으면(순환) 없는 번호를 적었으면, 또는 이슈가 아닌 PR 번호를 적었으면 등록하지 않고 exit 2 로 멈춘다. `--dry-run` 에서도 같다. 조회에 실패한 이슈가 있으면 `DEPENDENCY_CHECK=incomplete` 로 경고만 하고 등록한다. 이때 그 이슈를 끝난 것으로 보지 않는다.
+`create` 는 등록 전에 본문의 선행·후행(과 기존 Blocked by)으로 의존 그래프를 계산하고, 등록 뒤 같은 관계를 Relationships 에 연결한다(`관계 등록`). 후행으로 적은 이슈가 새 이슈의 선행 쪽에 이미 있으면(순환) 없는 번호를 적었으면, 또는 이슈가 아닌 PR 번호를 적었으면 등록하지 않고 exit 2 로 멈춘다. `--dry-run` 에서도 같다. 조회에 실패한 이슈가 있으면 `DEPENDENCY_CHECK=incomplete` 로 경고만 하고 등록한다. 이때 그 이슈를 끝난 것으로 보지 않는다.
 
 ## 실패 처리
 

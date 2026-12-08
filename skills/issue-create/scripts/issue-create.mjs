@@ -2,7 +2,7 @@
 /**
  * issue-create.mjs — 착수 전에 이슈를 만드는 보조 스크립트 (저장소·트래커 비종속).
  *
- * 열 가지 모드로 나뉜다.
+ * 열한 가지 모드로 나뉜다.
  *
  *   1) mode      : 암묵적인 issue-create 개입 여부를 사용자 설정에서 읽는다.
  *   2) gate      : "이슈를 만들 만큼 자리 잡은 프로젝트인가"를 신호로 판정한다.
@@ -14,17 +14,19 @@
  *   8) ensure-label : 표준 라벨이 없을 때 만든다 (사용자 승인 후에만 호출).
  *   9) status    : 진행 상태 라벨을 상호배타적으로 전환한다.
  *  10) version-label : 현재 버전에서 다음 대상 버전 라벨(version:X.Y.Z)을 계산한다.
+ *  11) link      : 본문 선행·후행과 Parent 를 GitHub Relationships 에 채운다(멱등).
  *
  * 사용:
  *   node issue-create.mjs mode
  *   node issue-create.mjs gate
  *   node issue-create.mjs search "탭 활성 상태"
  *   node issue-create.mjs labels
- *   node issue-create.mjs create --title "..." --body-file draft.md --label bug
+ *   node issue-create.mjs create --title "..." --body-file draft.md --label bug --no-parent
  *   node issue-create.mjs unlabeled --state open
  *   node issue-create.mjs label 59 --label bug
  *   node issue-create.mjs ensure-label enhancement
  *   node issue-create.mjs version-label
+ *   node issue-create.mjs link 59 --parent 40
  *
  * 이슈 백엔드는 ~/.issue/settings.json 의 provider 설정이 정한다 (github 기본 | jira).
  * 트래커 호출은 전부 issue-tracker.mjs 를 거친다. 이 파일은 gh 를 직접 부르지 않는다.
@@ -46,6 +48,7 @@ import {
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, resolveProviderConfig, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
+import { memoTracker } from './issue-relations.mjs';
 import { stripAttribution } from './issue-media.mjs';
 import { SETTINGS_SCHEMA, reportSettingsError } from './issue-settings.mjs';
 
@@ -90,12 +93,13 @@ function usage(exitCode = 2, reason = '') {
   node issue-create.mjs gate
   node issue-create.mjs search "<질의>" [--repo <owner/name>] [--limit <n>]
   node issue-create.mjs labels [--repo <owner/name>]
-  node issue-create.mjs create --title <제목> --body-file <파일> [options]
+  node issue-create.mjs create --title <제목> --body-file <파일> (--parent <번호> | --no-parent) [options]
   node issue-create.mjs unlabeled [--state open|closed|all] [--limit <n>] [--repo <o/n>]
   node issue-create.mjs label <issue-number> --label <name> [--label <name>...]
   node issue-create.mjs ensure-label <name> [--color <hex>] [--desc <설명>]
   node issue-create.mjs status <issue-number> <${STATUS_ORDER.map((s) => s.slice(7)).join('|')}>
   node issue-create.mjs version-label [--bump patch|minor|major]
+  node issue-create.mjs link <issue-number> [--parent <번호>]
 
 gate:
   커밋 수·원격·이슈 이력·빌드 설정·소스 규모를 확인해
@@ -104,6 +108,11 @@ gate:
 create options:
   --title <t>          이슈 제목 (필수)
   --body-file <f>      이슈 본문 마크다운 파일 (필수)
+  --parent <번호>      새 이슈를 이 이슈의 sub-issue 로 연결한다 (--no-parent 와 둘 중 하나 필수)
+  --no-parent          Parent 없이 만든다고 명시한다
+  --no-dependencies    본문에 \`## 선행 이슈\`·\`## 후행 이슈\` 가 없을 때(저장소 템플릿) 선후 관계가 없다고 명시한다
+                       본문 선행은 Blocked by, 후행은 Blocking 으로 생성 뒤 연결하고 되읽어 확인한다
+                       연결에 실패하면 RELATIONS=incomplete 와 exit 3 — link 로 다시 채운다
   --label <name>       라벨 (필수, 여러 번 지정 가능, 저장소에 있는 것만. version:X.Y.Z 는 없으면 만든다)
   --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
   --no-status          생성 후 status:open 자동 부착을 생략한다
@@ -118,6 +127,10 @@ create options:
   --duplicate-decision-id <id> 사람이 GitHub에 남긴 duplicate-of 결정 식별자
   --skip-duplicate-review       검토 불가 사유가 있는 명시적 예외
   --repo <[host/]o/n>  대상 저장소 (github 트래커 전용); origin과 일치함을 확인할 수 없으면 --skip-body-validation "사유" 필수
+
+link:
+  이슈 본문의 선행·후행을 Blocked by·Blocking 으로, --parent 를 Parent 로 채운다.
+  이미 있는 관계는 건드리지 않아 여러 번 실행해도 결과가 같다. Jira 는 건너뛴다.
 
 request.md 는 ${WORKSPACE_DIR}/<번호>/ 에 남고, ${WORKSPACE_DIR} 는 .gitignore 에 자동 등록된다.
   --dry-run            트래커를 호출하지 않고 실행 계획만 출력
@@ -481,26 +494,165 @@ function evaluateDuplicate(candidate, target) {
 
 /**
  * 등록 전에 본문의 선행·후행이 만들 의존을 검사한다. 번호가 아직 없는 새 이슈는 0 으로 둔다.
+ * 이미 있는 이슈에 관계를 채울 때(link)는 self 에 그 번호를 넘긴다.
  * 연결은 양쪽에 남기므로 `## 후행 이슈` 의 이슈는 새 이슈를 선행으로 갖게 된다. 그 간선까지 넣어 순환을 본다.
+ * 그래프는 본문 선행과 GitHub Blocked by 를 함께 따라가므로 Relationships 로만 건 의존이 만드는 순환도 잡힌다.
  * 막을 것은 새 이슈가 낀 순환(newCycles), 본문에 적은 없는 번호(writtenMissing), 이슈가 아닌 PR 번호(writtenNotIssue)다.
  * 나머지는 기존 이슈의 문제라 경고만 한다.
  * 선행·후행이 없으면 null.
  */
-export function dependencyCheck(tracker, body) {
+export function dependencyCheck(tracker, body, self = 0) {
   const predecessors = predecessorNumbers(body);
   const successors = successorNumbers(body);
   if (!predecessors.length && !successors.length) return null;
   const graph = dependencyGraph(tracker, [...predecessors, ...successors]);
-  graph.set(0, { status: 'open', predecessors });
-  for (const s of successors) graph.get(s).predecessors.push(0);
-  const result = analyzeDependencies(graph, [0]);
+  const known = graph.get(self)?.predecessors ?? [];
+  graph.set(self, { status: 'open', predecessors: [...new Set([...known, ...predecessors])] });
+  for (const s of successors) {
+    const node = graph.get(s);
+    if (!node.predecessors.includes(self)) node.predecessors.push(self);
+  }
+  const result = analyzeDependencies(graph, [self]);
   const written = [...predecessors, ...successors];
   return {
     ...result,
-    newCycles: result.cycles.filter((cycle) => cycle.includes(0)),
+    newCycles: result.cycles.filter((cycle) => cycle.includes(self)),
     writtenMissing: result.missing.filter((n) => written.includes(n)),
     writtenNotIssue: result.notIssue.filter((n) => written.includes(n)),
   };
+}
+
+/** Parent 사슬을 따라 올라가는 한도. GitHub sub-issue 중첩 한도(8단)보다 넉넉하다. */
+const MAX_PARENT_DEPTH = 16;
+
+const sectionPresent = (body, title) => new RegExp(`^##\\s+${title}\\s*$`, 'm').test(String(body ?? ''));
+
+/** 본문에 선후 관계 섹션(`## 선행 이슈`·`## 후행 이슈`)이 하나라도 있는가. 없으면 --no-dependencies 로 명시해야 한다. */
+export function hasDependencySections(body) {
+  return sectionPresent(body, '선행 이슈') || sectionPresent(body, '후행 이슈');
+}
+
+/** 본문과 --parent 가 선언한 관계. 선행 → Blocked by, 후행 → Blocking. */
+export function declaredRelations(body, parent = null) {
+  return { parent: parent ?? null, blockedBy: predecessorNumbers(body), blocking: successorNumbers(body) };
+}
+
+const hasRelations = (want) => Boolean(want.parent) || want.blockedBy.length > 0 || want.blocking.length > 0;
+
+/** 선언한 관계 중 관계 응답에 아직 없는 것. 다른 저장소의 같은 번호는 있는 것으로 치지 않는다. */
+export function missingRelations(relations, want) {
+  const home = String(relations?.url ?? '').replace(/\/issues\/\d+\/?$/, '');
+  const sameRepo = (node) => !node.url || !home || node.url.replace(/\/issues\/\d+\/?$/, '') === home;
+  const has = (list, n) => list.nodes.some((node) => node.number === n && sameRepo(node));
+  return {
+    parent: want.parent && !(relations.parent?.number === want.parent && sameRepo(relations.parent)) ? want.parent : null,
+    blockedBy: want.blockedBy.filter((n) => !has(relations.blockedBy, n)),
+    blocking: want.blocking.filter((n) => !has(relations.blocking, n)),
+  };
+}
+
+/** 사람이 읽을 관계 목록. */
+export function describeRelations(r) {
+  return [
+    ...(r.parent ? [`Parent #${r.parent}`] : []),
+    ...r.blockedBy.map((n) => `Blocked by #${n}`),
+    ...r.blocking.map((n) => `Blocking #${n}`),
+  ];
+}
+
+/**
+ * 관계를 걸기 전에 막을 것을 찾는다. 반환: 문제 문장 배열(비면 통과).
+ * gh 가 관계를 읽을 수 있는지, Parent 가 열린 이슈인지, 선행에 Parent·조상이 있지 않은지(교착)를 본다.
+ * 조상의 하위 이슈가 그 조상을 기다리면 조상은 하위 이슈가 끝나기 전에 끝날 수 없어 둘 다 멈춘다.
+ * self 는 관계를 걸 이슈 번호다(새 이슈면 null). 순환은 dependencyCheck 가 본다.
+ */
+export function relationPreflight(tracker, want, { self = null } = {}) {
+  const t = memoTracker(tracker);
+  const numbers = [...(want.parent ? [want.parent] : []), ...want.blockedBy, ...want.blocking];
+  if (!numbers.length) return [];
+  const p = want.parent;
+  if (p) {
+    if (p === self) return [`Parent #${p} 가 이슈 자신이다.`];
+    const found = t.issueLookup(p);
+    if (!found.issue) {
+      const why = found.missing ? '없는 이슈' : found.notIssue ? '이슈가 아닌 PR 번호' : `조회 실패: ${found.error}`;
+      return [`Parent #${p}: ${why}`];
+    }
+    if (String(found.issue.state).toUpperCase() === 'CLOSED') return [`Parent #${p} 가 닫혔다. 열린 이슈만 Parent 로 쓴다.`];
+  }
+  const probe = t.issueRelations(numbers[0]);
+  if (probe.code === 'GH_TOO_OLD') return [`gh 가 관계를 지원하지 않는다: ${probe.error}`];
+  if (probe.unsupported) return ['서버에 GitHub Relationships 필드가 없어 관계를 등록할 수 없다(GHES 는 sub-issue 3.17+, blocked-by 3.19+).'];
+  if (probe.error) return [`#${numbers[0]} 관계 조회 실패: ${probe.error}`];
+  if (!p) return [];
+
+  const chain = [p];
+  for (let current = p; ;) {
+    if (chain.length > MAX_PARENT_DEPTH) return [`Parent #${p} 의 조상 사슬이 끝나지 않는다(#${current} 에서 멈춤).`];
+    const rel = t.issueRelations(current);
+    if (rel.error) return [`Parent #${p} 의 조상 #${current} 관계 조회 실패: ${rel.error}`];
+    const up = rel.relations?.parent;
+    if (!up) break;
+    if (up.number === self || chain.includes(up.number)) return [`Parent 사슬이 순환한다: ${[...chain, up.number].map((n) => `#${n}`).join(' → ')}`];
+    chain.push(up.number);
+    current = up.number;
+  }
+  const deadlock = want.blockedBy.filter((n) => chain.includes(n));
+  return deadlock.length
+    ? [`교착: 선행 ${deadlock.map((n) => `#${n}`).join(' ')} 이 Parent 사슬(${chain.map((n) => `#${n}`).join(' → ')})에 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`]
+    : [];
+}
+
+/**
+ * 선언한 관계를 채우고 되읽어 확인한다. 이미 있는 관계는 다시 걸지 않는다(멱등).
+ * 반환: { ok, linked: 이번에 건 관계, missing: 되읽은 뒤에도 없는 관계, err }
+ */
+export function linkRelations(tracker, number, want) {
+  const before = tracker.issueRelations(number);
+  if (!before.relations) return { ok: false, linked: [], missing: describeRelations(want), err: before.error ?? '관계 조회 실패' };
+  const todo = missingRelations(before.relations, want);
+  if (!hasRelations(todo)) return { ok: true, linked: [], missing: [], err: null };
+  const r = tracker.issueLink(number, todo);
+  const after = tracker.issueRelations(number);
+  if (!after.relations) return { ok: false, linked: [], missing: describeRelations(todo), err: r.err ?? after.error ?? '관계 되읽기 실패' };
+  const left = missingRelations(after.relations, want);
+  const ok = !hasRelations(left);
+  return { ok, linked: describeRelations(todo), missing: describeRelations(left), err: ok ? null : r.err };
+}
+
+/** 관계 검사 결과를 출력하고, 막을 것이 있으면 exit 2. */
+function stopOnRelationProblems(deps, problems) {
+  if (deps) {
+    const name = (n) => (n === 0 ? '새 이슈' : `#${n}`);
+    const { newCycles: cycles, writtenMissing: missing, writtenNotIssue: notIssue } = deps;
+    for (const cycle of cycles) console.error(`✗ 선행·후행 의존이 순환한다: ${cycle.map(name).join(', ')}`);
+    if (missing.length) console.error(`✗ 없는 이슈를 선행·후행으로 적었다: ${missing.map(name).join(', ')}`);
+    if (notIssue.length) console.error(`✗ 이슈가 아닌 PR 번호를 선행·후행으로 적었다: ${notIssue.map(name).join(', ')}`);
+    if (cycles.length || missing.length || notIssue.length) process.exit(2);
+    for (const cycle of deps.cycles) console.warn(`  ! 기존 이슈끼리 순환한다(이번 등록과 무관): ${cycle.map(name).join(', ')}`);
+    if (deps.missing.length) console.warn(`  ! 기존 이슈가 없는 번호를 선행으로 적었다: ${deps.missing.map(name).join(', ')}`);
+    if (deps.notIssue.length) console.warn(`  ! 기존 이슈가 PR 번호를 선행으로 적었다: ${deps.notIssue.map(name).join(', ')}`);
+    if (deps.unknown.length) console.warn(`  ! ${deps.unknown.map(name).join(', ')} 조회 실패로 순환 검사를 끝내지 못했다. 완료로 보지 않는다.`);
+    console.log(`DEPENDENCY_CHECK=${deps.unknown.length ? 'incomplete' : 'ok'}`);
+  }
+  if (problems.length) {
+    for (const problem of problems) console.error(`✗ ${problem}`);
+    console.error('  관계를 걸 수 없는 상태라 등록하지 않았다.');
+    process.exit(2);
+  }
+}
+
+/** 관계 연결 결과를 출력한다. 반환: exit 코드(0 | 3). */
+function reportLink(number, result, parent = null) {
+  for (const item of result.linked) console.log(`  관계 연결: ${item}`);
+  if (result.ok) {
+    console.log('RELATIONS=ok');
+    return 0;
+  }
+  console.error(`✗ #${number} 관계 연결이 끝나지 않았다: ${result.missing.join(', ')}${result.err ? ` — ${result.err}` : ''}`);
+  console.error(`  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link ${number}${parent ? ` --parent ${parent}` : ''}`);
+  console.log('RELATIONS=incomplete');
+  return 3;
 }
 
 function githubRemote(root, name) {
@@ -560,6 +712,11 @@ function cmdCreate(root, opts, tracker) {
   if (!opts.title || !opts.bodyFile) {
     console.error('✗ --title 과 --body-file 이 모두 필요하다.');
     usage();
+  }
+  // Parent 를 정하지 않은 등록을 문서 규칙에만 맡기면 관계가 빠진 이슈가 조용히 생긴다. 여기서 막는다.
+  if (!opts.parent && !opts.noParent) {
+    console.error('✗ --parent <번호> 또는 --no-parent 중 하나가 필요하다. Parent 를 정하지 않은 이슈는 만들지 않는다.');
+    process.exit(2);
   }
   // "만든 이슈에는 라벨을 반드시 하나 이상 붙인다"는 규칙을 문서에만 두면
   // --label 을 빠뜨린 호출이 조용히 통과한다. 여기서 막는다.
@@ -629,20 +786,19 @@ function cmdCreate(root, opts, tracker) {
 
   if (sanitized.removed.length && !opts.dryRun) writeFileSync(bodyPath, sanitized.text);
 
-  const deps = dependencyCheck(tracker, sanitized.text);
-  if (deps) {
-    const name = (n) => (n === 0 ? '새 이슈' : `#${n}`);
-    const { newCycles: cycles, writtenMissing: missing, writtenNotIssue: notIssue } = deps;
-    for (const cycle of cycles) console.error(`✗ 선행·후행 의존이 순환한다: ${cycle.map(name).join(', ')}`);
-    if (missing.length) console.error(`✗ 없는 이슈를 선행·후행으로 적었다: ${missing.map(name).join(', ')}`);
-    if (notIssue.length) console.error(`✗ 이슈가 아닌 PR 번호를 선행·후행으로 적었다: ${notIssue.map(name).join(', ')}`);
-    if (cycles.length || missing.length || notIssue.length) process.exit(2);
-    for (const cycle of deps.cycles) console.warn(`  ! 기존 이슈끼리 순환한다(이번 등록과 무관): ${cycle.map(name).join(', ')}`);
-    if (deps.missing.length) console.warn(`  ! 기존 이슈가 없는 번호를 선행으로 적었다: ${deps.missing.map(name).join(', ')}`);
-    if (deps.notIssue.length) console.warn(`  ! 기존 이슈가 PR 번호를 선행으로 적었다: ${deps.notIssue.map(name).join(', ')}`);
-    if (deps.unknown.length) console.warn(`  ! ${deps.unknown.map(name).join(', ')} 조회 실패로 순환 검사를 끝내지 못했다. 완료로 보지 않는다.`);
-    console.log(`DEPENDENCY_CHECK=${deps.unknown.length ? 'incomplete' : 'ok'}`);
+  const hasSections = hasDependencySections(sanitized.text);
+  if (!hasSections && !opts.noDependencies) {
+    console.error('✗ 본문에 `## 선행 이슈`·`## 후행 이슈` 가 없다. 선후 관계가 없으면 --no-dependencies 를 명시한다.');
+    process.exit(2);
   }
+  const want = declaredRelations(sanitized.text, opts.parent);
+  if (opts.noDependencies && (want.blockedBy.length || want.blocking.length)) {
+    console.error('✗ --no-dependencies 를 줬는데 본문에 선행·후행 이슈 번호가 있다. 둘 중 하나만 남긴다.');
+    process.exit(2);
+  }
+  const deps = dependencyCheck(tracker, sanitized.text);
+  const linkable = tracker.provider === 'github';
+  stopOnRelationProblems(deps, linkable ? relationPreflight(tracker, want) : []);
 
   const explicitVersions = opts.labels.filter(isVersionLabel);
   if (explicitVersions.length > 1 || explicitVersions.some((label) => !parseSemver(label.slice('version:'.length)))) {
@@ -660,6 +816,7 @@ function cmdCreate(root, opts, tracker) {
     for (const label of [...labels, ...versionLabels]) args.push('--label', label);
     if (opts.assignee) args.push('--assignee', opts.assignee);
     console.log(`(dry-run) gh ${args.map((arg) => (/\s/.test(arg) ? JSON.stringify(arg) : arg)).join(' ')}`);
+    if (linkable) console.log(`(dry-run) 생성 뒤 연결할 관계: ${describeRelations(want).join(', ') || '없음'}`);
     console.log('\n아무것도 생성하지 않았다.');
     console.log(`VERSION_LABEL=${versionLabels.join(',')}`);
     return;
@@ -730,7 +887,39 @@ function cmdCreate(root, opts, tracker) {
   console.log(`ISSUE_NUMBER=${number}`);
   console.log(`ISSUE_URL=${url}`);
   console.log(`VERSION_LABEL=${attachedVersions.join(',')}`);
+  // 생성과 연결을 나눈다. 연결이 실패해도 이슈는 이미 있으므로 다시 만들지 않고 link 로 채운다.
+  let code = 0;
+  if (!linkable) console.log(`  ${tracker.provider} 트래커는 GitHub Relationships 가 없어 관계 등록을 건너뛴다.\nRELATIONS=skipped`);
+  else if (!hasRelations(want)) console.log('RELATIONS=none');
+  else code = reportLink(number, linkRelations(tracker, number, want), want.parent);
   console.log(`NEXT=/issue-start #${number}`);
+  if (code) process.exit(code);
+}
+
+/* ------------------------------------------------------------------- link */
+
+function cmdLink(raw, opts, tracker) {
+  const number = parseIssueNumber(raw);
+  if (!number) usage(2, `이슈 번호가 필요하다: ${raw ?? '(없음)'}`);
+  if (tracker.provider !== 'github') {
+    console.log(`  ${tracker.provider} 트래커는 GitHub Relationships 가 없어 관계 등록을 건너뛴다.`);
+    console.log('RELATIONS=skipped');
+    return;
+  }
+  const found = tracker.issueLookup(number);
+  if (!found.issue) {
+    console.error(`✗ #${number}: ${found.missing ? '없는 이슈' : found.notIssue ? '이슈가 아닌 PR 번호' : `조회 실패: ${found.error}`}`);
+    process.exit(found.error ? 1 : 2);
+  }
+  const want = declaredRelations(found.issue.body, opts.parent);
+  if (!hasRelations(want)) {
+    console.log(`  #${number} 본문에 선행·후행이 없고 --parent 도 없다. 걸 관계가 없다.`);
+    console.log('RELATIONS=none');
+    return;
+  }
+  stopOnRelationProblems(dependencyCheck(tracker, found.issue.body, number), relationPreflight(tracker, want, { self: number }));
+  const code = reportLink(number, linkRelations(tracker, number, want), want.parent);
+  if (code) process.exit(code);
 }
 
 /* ------------------------------------------------------------------- main */
@@ -750,7 +939,7 @@ function main() {
   if (!argv.length) usage(2, '명령이 필요하다');
 
   const mode = argv[0];
-  if (!['mode', 'gate', 'search', 'labels', 'create', 'unlabeled', 'label', 'ensure-label', 'status', 'version-label'].includes(mode)) {
+  if (!['mode', 'gate', 'search', 'labels', 'create', 'unlabeled', 'label', 'ensure-label', 'status', 'version-label', 'link'].includes(mode)) {
     usage(2, `알 수 없는 명령: ${mode}`);
   }
 
@@ -762,6 +951,13 @@ function main() {
     else if (arg === '--no-label') opts.noLabel = true;
     else if (arg === '--no-status') opts.noStatus = true;
     else if (arg === '--no-version') opts.noVersion = true;
+    else if (arg === '--no-parent') opts.noParent = true;
+    else if (arg === '--no-dependencies') opts.noDependencies = true;
+    else if (arg === '--parent') {
+      const value = optionValue(argv, ++i, arg);
+      opts.parent = parseIssueNumber(value);
+      if (!opts.parent) usage(2, `--parent 는 이슈 번호다: ${value}`);
+    }
     else if (arg === '--bump') opts.bump = optionValue(argv, ++i, arg);
     else if (arg === '--title') opts.title = optionValue(argv, ++i, arg);
     else if (arg === '--skip-body-validation') {
@@ -792,6 +988,7 @@ function main() {
   }
   if (opts.state !== undefined && !ISSUE_STATES.includes(opts.state)) usage(2, `--state 는 ${ISSUE_STATES.join('|')} 중 하나다: ${opts.state}`);
   if (opts.color !== undefined && !/^#?[0-9a-fA-F]{6}$/.test(opts.color)) usage(2, `--color 는 6자리 16진 색이다(예: d73a4a): ${opts.color}`);
+  if (opts.parent && opts.noParent) usage(2, '--parent 와 --no-parent 는 함께 쓸 수 없다');
 
   if (mode === 'mode') {
     cmdMode();
@@ -822,7 +1019,7 @@ function main() {
   }
   const tracker = createTracker(root, { repo: mode === 'create' ? opts.targetRepo : opts.repo });
 
-  if (mode !== 'gate' && mode !== 'create' && tracker.provider === 'jira' && !opts.dryRun) {
+  if (!['gate', 'create', 'link'].includes(mode) && tracker.provider === 'jira' && !opts.dryRun) {
     const auth = tracker.auth();
     if (!auth.ok) {
       console.error(`✗ ${tracker.provider} 인증 실패: ${auth.detail}`);
@@ -837,6 +1034,7 @@ function main() {
   else if (mode === 'unlabeled') cmdUnlabeled(opts, tracker);
   else if (mode === 'label') cmdLabel(parseIssueNumber(positional), opts, tracker);
   else if (mode === 'ensure-label') cmdEnsureLabel(positional, opts, tracker);
+  else if (mode === 'link') cmdLink(positional, opts, tracker);
   else if (mode === 'status') {
     const result = setTrackerStatus(tracker, positional, positionals[1], { dryRun: opts.dryRun });
     if (!result.status) usage(2, `상태 전환 실패: ${result.err}`);

@@ -124,7 +124,7 @@ function bodyFile(ctx, key, text) {
   return file;
 }
 function argsFor(repo, issue, plan, body, review) {
-  return ['create', '--repo', repo, '--title', issue.title, '--body-file', body, '--duplicate-review-file', review, '--label', issue.type, '--label', plan.version];
+  return ['create', '--repo', repo, '--title', issue.title, '--body-file', body, '--duplicate-review-file', review, '--label', issue.type, '--label', plan.version, '--no-parent'];
 }
 function render(ctx, issue, data) {
   return ctx.bodies[issue.key].replace(/\{\{(P\d\d)\}\}/g, (token, key) => {
