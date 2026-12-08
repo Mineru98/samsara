@@ -5,7 +5,7 @@
 ## 변경 전후
 
 - 변경 전: 기준 커밋에서 `project` 명령은 지원되지 않았습니다. 원본 출력은 `before/project.txt`입니다.
-- 변경 후: `project`와 `sync` 명령이 도움말에 표시됩니다. 원본 출력은 `after/project.txt`입니다.
+- 변경 후: 같은 `project /nonexistent` 명령을 fake gh의 scope 없는 환경에서 실행하면 권한 안내와 종료 코드 1을 반환합니다. 원본은 `after/command.txt`이고, 사용법은 `after/project.txt`입니다.
 - 화면이나 성능 변경이 아니므로 이미지 캡처와 성능 측정은 하지 않았습니다.
 
 ## 변경 파일
@@ -17,7 +17,7 @@
 
 ## 검증
 
-- `git ls-files -z '*.test.mjs' | xargs -0 node --test`: 1,542개 중 1,540개 통과, 실패 0개, 2개 건너뜀.
+- `git ls-files -z '*.test.mjs' | xargs -0 node --test`: 1,542개 중 1,540개 통과, 실패 0개, 2개 건너뜀. 결과 요약은 `after/test-summary.txt`입니다.
 - `node --test scripts/skill-size.test.mjs`, `node scripts/build-shared-modules.mjs --check`, `node scripts/verify-distribution.mjs`: 통과.
 - 독립 리뷰: critical 0, high 0, medium 0, low 0. 자세한 결과는 `review.json`에 기록했습니다.
 - 실제 GitHub 미검증. `project` scope가 없는 환경이므로 실제 GitHub Projects 호출·생성은 하지 않았습니다.

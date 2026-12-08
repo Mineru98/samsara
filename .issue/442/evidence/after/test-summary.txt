@@ -1,0 +1,9 @@
+전체 테스트 명령: git ls-files -z '*.test.mjs' | xargs -0 node --test
+ℹ tests 1542
+ℹ pass 1540
+ℹ fail 0
+ℹ skipped 2
+[exited with code 0]
+
+배포 검사: node scripts/verify-distribution.mjs
+[exited with code 0]
