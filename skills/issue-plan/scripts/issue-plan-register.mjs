@@ -46,6 +46,11 @@ function ledger(ctx, repo) {
   return value;
 }
 function save(ctx, value) { writeFileAtomic(ledgerPath(ctx), `${JSON.stringify(value, null, 2)}\n`); }
+function matchingInitialBody(ctx, initialBody, remoteBody) {
+  if (remoteBody === initialBody || !ctx.stripAttribution) return initialBody;
+  const cleaned = ctx.stripAttribution(initialBody).text;
+  return remoteBody === cleaned ? cleaned : initialBody;
+}
 function status(ctx, data) {
   const missing = ctx.plan.issues.filter(i => !data.entries[i.key]?.number).map(i => i.key);
   const unresolved = ctx.plan.issues.filter(i => !data.entries[i.key]?.bodyDone || data.entries[i.key].relationsPending).map(i => i.key);
@@ -205,7 +210,12 @@ function register(ctx, repo, data) {
       try {
         if (entry.relationsPending) {
           const remote = view(repo, entry.number);
-          if (remote.body !== entry.initialBody) throw new Error(`#${entry.number}: 원격 본문이 변경되어 관계를 자동 연결하지 않는다`);
+          const initialBody = matchingInitialBody(ctx, entry.initialBody, remote.body);
+          if (remote.body !== initialBody) throw new Error(`#${entry.number}: 원격 본문이 변경되어 관계를 자동 연결하지 않는다`);
+          if (entry.initialBody !== initialBody) {
+            entry.initialBody = initialBody;
+            save(ctx, data);
+          }
           const result = create(['link', String(entry.number), '--repo', repo]);
           if (result.status !== 0 || !/^RELATIONS=(?:ok|none)$/m.test(result.stdout)) {
             throw new Error(`#${entry.number} 관계 연결 실패: ${(result.stderr || result.stdout || '').trim()}`);
@@ -230,7 +240,7 @@ function register(ctx, repo, data) {
       const review = reviewFile(ctx, issue, targets);
       const body = render(ctx, issue, data);
       const file = bodyFile(ctx, key, body);
-      data.entries[key] = { state: 'creating', initialBody: body };
+      data.entries[key] = { state: 'creating', initialBody: ctx.stripAttribution(body).text };
       save(ctx, data);
       const result = create(argsFor(repo, issue, ctx.plan, file, review));
       const output = `${result.stdout || ''}\n${result.stderr || ''}`;
@@ -380,7 +390,7 @@ function resolve(ctx, repo, data, { key, adopt, discard }) {
     const title = issue?.title ?? `[Docs] ${path.basename(ctx.dir)} 계획 추적`;
     if (remote.title !== title || typeof remote.url !== 'string' || remote.url.toLowerCase() !== `https://${repo}/issues/${adopt}`.toLowerCase()) throw new Error(`${key}: 원격 이슈의 제목 또는 저장소 URL이 다르다`);
     if (key === 'tracking') data.tracking = { state: 'created', number: adopt, url: remote.url };
-    else data.entries[key] = { state: 'created', number: adopt, url: remote.url, initialBody: entry.initialBody, milestoneDone: false, bodyDone: false, relationsPending: true };
+    else data.entries[key] = { state: 'created', number: adopt, url: remote.url, initialBody: matchingInitialBody(ctx, entry.initialBody, remote.body), milestoneDone: false, bodyDone: false, relationsPending: true };
   }
   save(ctx, data);
   console.log(`RESOLVED=${key}`);
@@ -402,6 +412,9 @@ export async function execute(command, file, { dryRun = false, key, adopt, disca
       for (const issue of ctx.plan.issues) if (!data.entries[issue.key]?.number) console.log(`DUPLICATES=${JSON.stringify({ key: issue.key, candidates: search(repo, issue.title) })}`);
       if (ctx.plan.trackingIssue && !data.tracking?.number) console.log(`DUPLICATES=${JSON.stringify({ key: 'tracking', candidates: search(repo, `[Docs] ${path.basename(ctx.dir)} 계획 추적`) })}`);
       console.log('REGISTER_PREFLIGHT=ok'); return;
+    }
+    if ((command === 'register' || (command === 'resolve' && !discard && key !== 'tracking')) && existsSync(createCli)) {
+      ({ stripAttribution: ctx.stripAttribution } = await import('../../issue-create/scripts/issue-media.mjs'));
     }
     withLocks([{ scope: 'repository' }], () => {
       if (load(file).hash !== ctx.hash) throw new Error('잠금을 기다리는 동안 계획이 바뀌었다');
