@@ -205,7 +205,7 @@ function relationBodyErrors(ctx, data, issue, body) {
       const key = keys.find(k => {
         const entry = data.entries[k];
         const link = `[#${entry.number}](${entry.url})`;
-        if (item === link) return true;
+        if (item === link || item === `${link} ${ctx.plan.issues.find(issue => issue.key === k).title}`) return true;
         if (!item?.startsWith(`${link} `)) return false;
         return !/#\d|https?:\/\//.test(item.slice(link.length));
       });

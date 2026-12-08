@@ -730,6 +730,38 @@ test('수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 
   assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
 });
 
+test('URL이 포함된 제목의 수동 치환은 재개하되 추가 관계와 중복은 거부한다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.issues.find(issue => issue.key === 'P01').title = '[Plugin] https://example.com 기초';
+  f.plan.issues.find(issue => issue.key === 'P02').title = '[Plugin] https://example.com 지원';
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const lint = f.run('lint'); assert.equal(lint.status, 0, output(lint));
+  const first = f.run('register'); assert.notEqual(first.status, 0, output(first));
+  let state = f.state();
+  const b = issueFor(f, state, 'P02');
+  assert.ok(output(first).includes(`{{P02}} → [#${b.number}](${b.url}) ${b.title}`));
+  resolveBodies(f);
+  state = f.state();
+  const correct = issueFor(f, state, 'P01').body;
+  const link = `- [#${b.number}](${b.url}) ${b.title}`;
+  assert.ok(correct.includes(link));
+  for (const extra of [' #999', ' https://example.org/extra', ` [#${b.number}](${b.url})`]) {
+    state = f.state(); issueFor(f, state, 'P01').body = correct.replace(link, link + extra); f.save(state);
+    const invalid = f.run('register'); assert.notEqual(invalid.status, 0, output(invalid));
+    assert.match(output(invalid), /^ERROR=P01:.*링크 또는 관계 불일치/m);
+    assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  }
+  state = f.state(); issueFor(f, state, 'P01').body = correct.replace(link, `${link}\n${link}`); f.save(state);
+  const duplicate = f.run('register'); assert.notEqual(duplicate.status, 0, output(duplicate));
+  assert.match(output(duplicate), /^ERROR=P01:.*링크 또는 관계 불일치/m);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  state = f.state(); issueFor(f, state, 'P01').body = correct; f.save(state);
+  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+  assert.match(resumed.stdout, /PLAN_COMPLETE=1/);
+  assert.equal(createCalls(f.state()).length, 5);
+  const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+});
+
 test('중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재개한다', (t) => {
   const f = registrationFixture(t, { failTitle: '[Plugin] 연결' });
   const first = f.run('register'); assert.notEqual(first.status, 0, output(first));
