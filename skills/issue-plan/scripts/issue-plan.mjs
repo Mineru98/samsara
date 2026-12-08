@@ -25,6 +25,7 @@ const lineString = (v) => typeof v === 'string' && v.length > 0 && !/^ | $/.test
 const reserved = /선행 *이슈|후행 *이슈|(?<![A-Za-z0-9_])(?:[Pp][0-9]+|[A-Z][A-Z0-9_]*-[0-9]+)|#[0-9]+|(?<![A-Za-z0-9_])(?:[Tt][Oo][Dd][Oo]|[Tt][Bb][Dd]|[Ff][Ii][Xx][Mm][Ee])(?![A-Za-z0-9_])/;
 const identifier = /(?<![A-Za-z0-9_])(?:[Pp][0-9]+|[A-Z][A-Z0-9_]*-[0-9]+)/;
 const plain = (s) => !/[<>\[\]{}#*_~`\\&|]/.test(s);
+const invalidLineStart = (s) => /^(?:[-+] |[-+]$|[0-9]+[.)](?: |$))/.test(s) || /^(?:- *)+$|^(?:= *)+$/.test(s);
 
 function readText(file) {
   if (!statSync(file).isFile()) throw new Error('일반 파일이 아니다');
@@ -90,7 +91,7 @@ function htmlText(s) {
   return stack.length ? null : display;
 }
 function inline(s, allowHtml) {
-  if (!s || /^ | $/.test(s) || /^(?:[-+] |[-+]$|[0-9]+[.)](?: |$))/.test(s) || /^(?:- *)+$|^(?:= *)+$/.test(s)) return null;
+  if (!s || /^ | $/.test(s) || invalidLineStart(s)) return null;
   if (allowHtml && s.startsWith('<') && !/^<https?:\/\//.test(s)) return htmlText(s);
   let display = '';
   for (let i = 0; i < s.length;) {
@@ -218,7 +219,7 @@ try {
       if (titles.has(issue.title)) error(`${loc}.title: 제목 중복 ${issue.title}`); titles.add(issue.title);
       const m = /^((?:\[(?:FE|BE|Agent|MCP|Plugin|Infra|Docs)\])+){1} (.+)$/.exec(issue.title);
       if (!m || new Set(m[1].match(/\[[^\]]+\]/g)).size !== m[1].match(/\[[^\]]+\]/g).length) error(`${loc}.title: 세그먼트 태그 형식 오류`);
-      else if (!lineString(m[2]) || !plain(m[2]) || reserved.test(m[2])) error(`${loc}.title: 예약 참조 또는 자리표시자`);
+      else if (!lineString(m[2]) || !plain(m[2]) || invalidLineStart(m[2]) || reserved.test(m[2])) error(`${loc}.title: 예약 참조 또는 자리표시자`);
     }
     if (!lineString(issue.type) || /^(?:status|version):/i.test(issue.type)) error(`${loc}.type: 성격 라벨 형식 오류`);
     if (!lineString(issue.milestone) || !milestones.has(issue.milestone)) { error(`${loc}.milestone: 정의되지 않은 마일스톤 또는 배정 누락`); assignmentsValid = false; }

@@ -71,6 +71,23 @@ test('정규 독립·관계 계획과 허용 HTML, URL, anchor, 일반 서술은
   });
 });
 
+test('제목은 목록이나 구분선 형태로 시작할 수 없다', async (t) => {
+  for (const title of ['- nested', '+ nested', '1. nested', '1) nested', '- - -', '= = =']) await t.test(`거부: ${title}`, (t) => {
+    const f = fixture(t);
+    f.plan.issues[1].title = `[Plugin] ${title}`;
+    f.save();
+    invalid(f.lint(), /issues\[1\]\.title/, /형식|예약|자리표시자/);
+  });
+  for (const title of ['nested', '-named', '1.version']) await t.test(`허용: ${title}`, (t) => {
+    const f = fixture(t);
+    f.plan.issues[1].title = `[Plugin] ${title}`;
+    f.save();
+    const result = f.lint();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.deepEqual(values(result.stdout, 'RESULT'), ['valid']);
+  });
+});
+
 test('헤더와 목록 문법은 관계 유무와 무관하게 원인과 위치를 보고한다', async (t) => {
   const cases = [
     ['헤더 뒤 공백', (s) => s.replace('## 선행 이슈\n', '## 선행 이슈 \n')],
