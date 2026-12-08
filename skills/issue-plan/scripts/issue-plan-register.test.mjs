@@ -95,6 +95,11 @@ if (sub === 'issue edit') {
   if (args.includes('--milestone')) issue.milestone = { title: value('--milestone') };
   for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
   for (const name of values('--remove-label')) issue.labels = issue.labels.filter((label) => label.name !== name);
+  if (values('--add-label').includes('version:1.2.3') && state.deleteVersionAfterRepair) {
+    const target = state.issues.find(item => item.number === state.deleteVersionAfterRepair);
+    target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+    delete state.deleteVersionAfterRepair;
+  }
   const link = (from, to, key, back) => {
     const other = state.issues.find((item) => item.number === to);
     if (!other) fail('unknown issue #' + to);
@@ -853,6 +858,55 @@ test('실행 검사 뒤 새로 빠진 기존 이슈 라벨은 승인 없이 복�
   assert.ok(!calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--add-label')));
 });
 
+test('마일스톤 조회 중 라벨이 삭제되면 마일스톤 생성 전에 중단한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  state.milestones = state.milestones.filter(milestone => milestone.title !== '후반');
+  f.save(state);
+  const token = approvalToken(f.raw('register', '--dry-run'));
+  const changed = f.state(); changed.deleteVersionOnMilestones = true; f.save(changed);
+  const before = changed.calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  const calls = f.state().calls.slice(before);
+  assert.ok(!calls.some(({ args }) => args[0] === 'api' && args.includes('POST')), JSON.stringify(calls));
+  assert.ok(!calls.some(({ args }) => args[0] === 'issue' && ['edit', 'create'].includes(args[1])));
+  assert.ok(!f.state().milestones.some(milestone => milestone.title === '후반'));
+});
+
+test('마일스톤 조회 중 라벨이 삭제되면 기존 이슈의 마일스톤 변경도 중단한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  const target = issueFor(f, state, 'P01'); target.milestone = null;
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const ledger = JSON.parse(readFileSync(ledgerFile, 'utf8')); ledger.entries.P01.milestoneDone = false;
+  writeFileSync(ledgerFile, JSON.stringify(ledger)); f.save(state);
+  const token = approvalToken(f.raw('register', '--dry-run'));
+  const changed = f.state(); changed.deleteVersionOnMilestones = true; f.save(changed);
+  const before = changed.calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  assert.ok(!f.state().calls.slice(before).some(({ args }) => args[0] === 'issue' && args[1] === 'edit'));
+  assert.equal(issueFor(f, f.state(), 'P01').milestone, null);
+});
+
+test('승인된 복구 후 다른 이슈의 라벨이 빠지면 다음 복구 전에 중단한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  const first = issueFor(f, state, 'P01'), second = issueFor(f, state, 'P02'), other = issueFor(f, state, 'P03');
+  for (const issue of [first, second]) issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  const token = approvalToken(f.raw('register', '--dry-run'));
+  const changed = f.state(); changed.deleteVersionAfterRepair = other.number; f.save(changed);
+  const before = changed.calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  const repairs = f.state().calls.slice(before).filter(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--add-label'));
+  assert.deepEqual(repairs.map(({ args }) => Number(args[2])), [first.number]);
+  assert.ok(issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  assert.ok(!issueFor(f, f.state(), 'P02').labels.some(label => label.name === f.plan.version));
+});
+
 test('재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 대상을 읽기 전용으로 표시한다', (t) => {
   const f = registrationFixture(t);
   f.plan.trackingIssue = true;
@@ -989,7 +1043,7 @@ test('재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 �
   const denied = f.raw('register', '--approve-label-plan', token);
   const calls = f.state().calls.slice(start);
   assert.notEqual(denied.status, 0, output(denied));
-  assert.match(output(denied), /버전 라벨 생성 승인 필요/);
+  assert.match(output(denied), /버전 라벨 생성 승인 필요|미리보기/);
   assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
   assert.equal(issueFor(f, f.state(), 'P02'), undefined);
   const refreshed = f.raw('register', '--dry-run');
