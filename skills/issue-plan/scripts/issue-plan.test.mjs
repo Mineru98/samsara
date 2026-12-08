@@ -31,28 +31,85 @@ function fixture(t, plan = base()) {
 const values = (out, key) => out.split('\n').filter((line) => line.startsWith(`${key}=`)).map((line) => JSON.parse(line.slice(key.length + 1)));
 const invalid = (r) => { assert.equal(r.status, 2, r.stdout + r.stderr); assert.deepEqual(values(r.stdout, 'RESULT'), ['invalid']); assert.deepEqual(values(r.stdout, 'WAVE'), []); };
 
-test('스킬의 초안 작성 전 준비 절차는 첫 계획을 Git에서 무시한다', (t) => {
+function draftPreparation(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'issue-plan-ignore-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const run = (command, args) => spawnSync(command, args, { cwd: root, encoding: 'utf8', env: { ...process.env, HOME: root, GIT_CONFIG_NOSYSTEM: '1' } });
-  const git = (...args) => run('git', args);
+  const nested = path.join(root, 'nested');
+  mkdirSync(nested);
+  const run = (cwd, command, args) => spawnSync(command, args, { cwd, encoding: 'utf8', env: { ...process.env, HOME: root, GIT_CONFIG_NOSYSTEM: '1' } });
+  const git = (...args) => run(root, 'git', args);
   assert.equal(git('init', '-q').status, 0);
+  const ignore = '.issue-start/\n';
+  writeFileSync(path.join(root, '.gitignore'), ignore);
+  assert.equal(git('add', '.gitignore').status, 0);
   const skill = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8');
-  const command = /```sh\n\s*(node --input-type=module [^\n]+)\n\s*```/.exec(skill)?.[1];
+  const command = /```sh\n([\s\S]*?)\n\s*```/.exec(skill)?.[1];
   assert.ok(command, '초안 작성 전 실행 명령이 필요하다');
-  const prepare = () => run('sh', ['-c', command.replace('<이 스킬 경로>', '$1'), '--', fileURLToPath(new URL('..', import.meta.url))]);
-  let result = prepare(); assert.equal(result.status, 0, result.stderr);
-  const ignore = readFileSync(path.join(root, '.gitignore'), 'utf8');
-  result = prepare(); assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(path.join(root, '.gitignore'), 'utf8'), ignore);
-  const dir = path.join(root, '.issue', 'plan', 'draft');
+  const prepare = (after = '') => run(nested, 'sh', ['-c', `${command}\n${after}`]);
+  return { root, git, ignore, prepare };
+}
+
+test('초안 준비는 추적 중인 .gitignore를 바꾸지 않는다', (t) => {
+  const f = draftPreparation(t);
+  const result = f.prepare();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(path.join(f.root, '.gitignore'), 'utf8'), f.ignore);
+  assert.equal(f.git('diff', '--', '.gitignore').stdout, '');
+  const exclude = path.resolve(f.root, f.git('rev-parse', '--git-path', 'info/exclude').stdout.trim());
+  const before = readFileSync(exclude, 'utf8');
+  assert.equal(f.prepare().status, 0);
+  assert.equal(readFileSync(exclude, 'utf8'), before);
+});
+
+test('하위 디렉터리에서 시작해도 루트의 초안을 검사하고 저장한다', (t) => {
+  const f = draftPreparation(t);
+  const result = f.prepare('mkdir -p .issue/plan/example && printf draft > .issue/plan/example/plan.json && printf draft > .issue/plan/example/P01.md');
+  assert.equal(result.status, 0, result.stderr);
+  for (const file of ['.issue/plan/example/plan.json', '.issue/plan/example/P01.md']) {
+    assert.equal(readFileSync(path.join(f.root, file), 'utf8'), 'draft');
+    assert.equal(f.git('check-ignore', '-q', '--', file).status, 0, file);
+  }
+  assert.equal(f.git('status', '--short', '--untracked-files=all').stdout, 'A  .gitignore\n');
+});
+
+test('연결된 워크트리의 준비는 공통 Git 제외 파일에 적용된다', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'issue-plan-worktree-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = { ...process.env, HOME: root, GIT_CONFIG_NOSYSTEM: '1' };
+  const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', env });
+  assert.equal(git(root, 'init', '-q').status, 0);
+  writeFileSync(path.join(root, '.gitignore'), '.issue-start/\n');
+  assert.equal(git(root, 'add', '.gitignore').status, 0);
+  assert.equal(git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture').status, 0);
+  const linked = path.join(root, 'linked');
+  assert.equal(git(root, 'worktree', 'add', '-q', '--detach', linked).status, 0);
+  const nested = path.join(linked, 'nested');
+  mkdirSync(nested);
+  const exclude = (cwd) => path.resolve(cwd, git(cwd, 'rev-parse', '--git-path', 'info/exclude').stdout.trim());
+  assert.equal(exclude(linked), exclude(root));
+  const before = readFileSync(exclude(root), 'utf8');
+  const skill = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8');
+  const command = /```sh\n([\s\S]*?)\n\s*```/.exec(skill)?.[1];
+  assert.ok(command);
+  const result = spawnSync('sh', ['-c', command], { cwd: nested, encoding: 'utf8', env });
+  assert.equal(result.status, 0, result.stderr);
+  assert.notEqual(readFileSync(exclude(root), 'utf8'), before);
+  for (const cwd of [root, linked]) {
+    assert.equal(git(cwd, 'check-ignore', '-q', '--', '.issue/plan/example/plan.json').status, 0);
+    assert.equal(readFileSync(path.join(cwd, '.gitignore'), 'utf8'), '.issue-start/\n');
+  }
+});
+
+test('이미 추적 중인 초안이 있으면 작성 전에 중단한다', (t) => {
+  const f = draftPreparation(t);
+  const dir = path.join(f.root, '.issue', 'plan', 'example');
   mkdirSync(dir, { recursive: true });
-  const drafts = ['.issue/plan/draft/plan.json', '.issue/plan/draft/P01.md'];
-  for (const file of drafts) writeFileSync(path.join(root, file), 'draft');
-  for (const file of drafts) assert.equal(git('check-ignore', '-q', '--', file).status, 0, file);
-  const status = git('status', '--short', '--untracked-files=all');
-  assert.equal(status.status, 0, status.stderr);
-  assert.equal(status.stdout, '?? .gitignore\n');
+  writeFileSync(path.join(dir, 'plan.json'), 'tracked');
+  assert.equal(f.git('add', '.issue/plan/example/plan.json').status, 0);
+  const result = f.prepare('printf overwritten > .issue/plan/example/plan.json');
+  assert.notEqual(result.status, 0);
+  assert.equal(readFileSync(path.join(dir, 'plan.json'), 'utf8'), 'tracked');
+  assert.equal(readFileSync(path.join(f.root, '.gitignore'), 'utf8'), f.ignore);
 });
 
 test('정상 다이아몬드와 길이가 다른 분기는 최장 선행 wave를 결정적으로 계산한다', (t) => {
