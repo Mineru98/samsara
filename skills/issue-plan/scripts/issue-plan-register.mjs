@@ -427,7 +427,7 @@ export async function execute(command, file, { dryRun = false, key, adopt, disca
       if (ctx.plan.trackingIssue && !data.tracking?.number) console.log(`DUPLICATES=${JSON.stringify({ key: 'tracking', candidates: search(repo, `[Docs] ${path.basename(ctx.dir)} 계획 추적`) })}`);
       console.log('REGISTER_PREFLIGHT=ok'); return;
     }
-    if ((command === 'register' || (command === 'resolve' && !discard)) && existsSync(createCli)) {
+    if ((command === 'register' && existsSync(createCli)) || (command === 'resolve' && !discard && existsSync(path.join(here, 'issue-media.mjs')))) {
       ({ stripAttribution: ctx.stripAttribution } = await import('./issue-media.mjs'));
     }
     withLocks([{ scope: 'repository' }], () => {
