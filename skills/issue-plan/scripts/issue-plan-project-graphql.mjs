@@ -154,7 +154,11 @@ export function synchronize({ command, file, repo, name, dryRun, desired, reconc
     write('linkRepository', 'linkProjectV2ToRepository', 'LinkProjectV2ToRepositoryInput', { projectId: remote.id, repositoryId: repositoryInfo.id }, 'repository { id }');
   }
   if (isVirtual) console.log(`PLAN=${JSON.stringify({ action: 'linkRepository', projectId: remote.id, repositoryId: repositoryInfo.id })}`);
-  if (info.readme !== readme) write('updateReadme', 'updateProjectV2', 'UpdateProjectV2Input', { projectId: remote.id, readme }, 'projectV2 { id }');
+  if (command === 'project') {
+    if (info.readme != null && typeof info.readme !== 'string') throw new Error('프로젝트 README 형식 오류');
+    const existing = info.readme ?? '';
+    if (!existing.includes(readme)) write('updateReadme', 'updateProjectV2', 'UpdateProjectV2Input', { projectId: remote.id, readme: existing ? `${existing}\n\n${readme}` : readme }, 'projectV2 { id }');
+  }
   if (status && JSON.stringify(status.options) !== JSON.stringify(statusOptions)) {
     write('updateStatus', 'updateProjectV2Field', 'UpdateProjectV2FieldInput', { fieldId: status.id, singleSelectOptions: statusOptions }, 'projectV2Field { ... on ProjectV2SingleSelectField { id } }');
     if (!dryRun) { fields = projectFields(remote.id); status = uniqueByName(fields, 'Status'); }

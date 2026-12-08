@@ -14,13 +14,22 @@ export async function execute(command, file, { dryRun = false, name } = {}) {
     if (!scopes?.split(',').some(scope => scope.trim().replace(/^['"]|['"]$/g, '') === 'project')) {
       throw new Error('project scope가 필요하다. 직접 실행한다: gh auth refresh -h github.com -s project');
     }
-    const { repo, numbers } = registeredIssues(file);
     const { readIssues, synchronize } = await import('./issue-plan-project-graphql.mjs');
-    const issues = readIssues(repo, numbers);
-    const desired = desiredIssues(issues, repo).map(issue => ({ ...issue, id: issues.find(current => current.number === issue.number).id }));
-    const apply = () => synchronize({ command, file, repo, name, dryRun, desired, reconcileStatusOptions });
-    if (dryRun) apply();
-    else withLocks([{ scope: 'repository' }], apply, { operation: `issue-plan ${command}` });
+    const apply = () => {
+      const { repo, numbers } = registeredIssues(file);
+      const issues = [], seen = new Set(numbers), pending = [...numbers];
+      for (let i = 0; i < pending.length; i++) {
+        const issue = readIssues(repo, [pending[i]])[0];
+        issues.push(issue);
+        for (const number of predecessorNumbers(issue.body)) {
+          if (!seen.has(number)) { seen.add(number); pending.push(number); }
+        }
+      }
+      const registered = new Set(numbers);
+      const desired = desiredIssues(issues, repo).filter(issue => registered.has(issue.number)).map(issue => ({ ...issue, id: issues.find(current => current.number === issue.number).id }));
+      synchronize({ command, file, repo, name, dryRun, desired, reconcileStatusOptions });
+    };
+    withLocks([{ scope: 'repository' }], apply, { operation: `issue-plan ${command}` });
   } catch (error) {
     console.error(`✗ ${error.message}`);
     process.exitCode = 1;

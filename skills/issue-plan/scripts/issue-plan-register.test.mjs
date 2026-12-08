@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -42,7 +42,9 @@ const save = () => fs.writeFileSync(stateFile, JSON.stringify(state));
 const json = (data) => process.stdout.write(JSON.stringify(data) + '\n');
 const fail = (message) => { process.stderr.write(message + '\n'); process.exit(1); };
 const sub = args.slice(0, 2).join(' ');
-const call = { args };
+const lockFile = require('node:path').join(process.cwd(), '.git', 'samsara', 'locks', 'repository.lock');
+const lockToken = fs.existsSync(lockFile) ? JSON.parse(fs.readFileSync(lockFile, 'utf8')).token : '';
+const call = { args, repositoryLocked: !!lockToken && (process.env.SAMSARA_LOCK_OWNERS || '').split(',').includes(lockToken) };
 if (args.includes('--body-file')) call.body = fs.readFileSync(value('--body-file'), 'utf8');
 state.calls.push(call);
 save();
@@ -309,6 +311,95 @@ test('공개 CLI는 프로젝트를 생성하고 재실행 쓰기 없이 이슈 
   assert.notEqual(blocked.status, 0, output(blocked));
   assert.match(output(blocked), /예상 밖/);
   assert.equal(mutations(f.state().calls.slice(before)).length, 0);
+});
+
+test('계획 밖 선행을 재귀 조회하되 작업 이슈만 프로젝트에 넣는다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'";
+  const first = issueFor(f, state, 'P01');
+  const dependency = (number, predecessors, closed = false) => ({ id: `EXT_${number}`, number, state: closed ? 'CLOSED' : 'OPEN', labels: closed ? [] : [{ name: 'status:open' }], body: `## 선행 이슈\n\n${predecessors.length ? predecessors.map(n => `- [#${n}](https://github.com/fixture/example/issues/${n})`).join('\n') : '없음'}\n\n## 후행 이슈\n\n없음` });
+  first.body = first.body.replace('## 선행 이슈\n\n없음', '## 선행 이슈\n\n- [#900](https://github.com/fixture/example/issues/900)');
+  const other = issueFor(f, state, 'P05');
+  other.body = other.body.replace(/(## 선행 이슈\n\n)[^\n]+/, '$1- [#900](https://github.com/fixture/example/issues/900)');
+  state.issues.push(dependency(900, [901], true), dependency(901, [], true)); f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  let current = f.state();
+  assert.equal(current.project.items.length, 5);
+  assert.ok(current.project.items.every(item => item.content.number < 900));
+  const value = field => current.project.items.find(item => item.content.number === first.number).values.find(v => v.field.id === field);
+  assert.equal(value('STATUS').optionId, 'option-Ready'); assert.equal(value('WAVE').number, 3);
+  assert.equal(current.calls.filter(call => call.graphql?.op === 'Issue' && call.graphql.variables.number === 901).length, 1);
+  current.issues.find(issue => issue.number === 900).state = 'OPEN'; current.issues.find(issue => issue.number === 900).labels = [{ name: 'status:open' }]; f.save(current);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result)); current = f.state();
+  assert.equal(value('STATUS').optionId, 'todo');
+  current.issues.find(issue => issue.number === 900).body = dependency(900, [901, 901]).body; f.save(current);
+  let before = current.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 오류/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  current = f.state(); current.issues.find(issue => issue.number === 900).body = dependency(900, [901]).body;
+  current.issues.find(issue => issue.number === 901).body = dependency(901, [900], true).body; f.save(current);
+  before = current.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /순환/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  current = f.state(); current.issues = current.issues.filter(issue => issue.number !== 901); f.save(current);
+  before = current.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /#901/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
+test('실제 동기화의 이슈 조회는 repository lock 안에서 수행한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  for (const args of [['--name', '계획', '--dry-run'], ['--name', '계획']]) {
+    const before = f.state().calls.length, result = f.run('project', ...args);
+    assert.equal(result.status, 0, output(result));
+    const reads = f.state().calls.slice(before).filter(call => call.graphql?.op === 'Issue');
+    assert.ok(reads.length); assert.ok(reads.every(call => call.repositoryLocked));
+  }
+});
+
+test('repository lock 대기 중 바뀐 ledger를 획득 뒤 다시 읽는다', async (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  const ready = path.join(f.root, 'held'), release = path.join(f.root, 'release');
+  const lockModule = new URL('./issue-lock.mjs', import.meta.url).href;
+  const holder = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { withLocks } from ${JSON.stringify(lockModule)};
+    import { existsSync, writeFileSync } from 'node:fs';
+    await withLocks([{ scope: 'repository' }], async () => {
+      writeFileSync(${JSON.stringify(ready)}, 'held');
+      while (!existsSync(${JSON.stringify(release)})) await new Promise(resolve => setTimeout(resolve, 20));
+      writeFileSync(${JSON.stringify(path.join(f.dir, 'ledger.json'))}, '{}');
+    });
+  `], { cwd: f.root, stdio: 'ignore' });
+  t.after(() => holder.kill());
+  const waitFor = async predicate => {
+    const deadline = Date.now() + 8000;
+    while (!predicate()) { if (Date.now() > deadline) throw new Error('대기 시간 초과'); await new Promise(resolve => setTimeout(resolve, 20)); }
+  };
+  await waitFor(() => existsSync(ready));
+  const before = state.calls.length;
+  const child = spawn(process.execPath, [script, 'project', f.file, '--name', '계획'], { cwd: f.root, env: { ...process.env, HOME: path.join(f.root, 'home'), PATH: `${path.join(f.root, 'bin')}${path.delimiter}${process.env.PATH}`, FAKE_GH_STATE: path.join(f.root, 'remote.json'), SAMSARA_GH_TIMEOUT_MS: '500' } });
+  t.after(() => child.kill());
+  let outputText = ''; child.stdout.on('data', data => { outputText += data; }); child.stderr.on('data', data => { outputText += data; });
+  const done = new Promise(resolve => child.on('close', resolve));
+  await waitFor(() => f.state().calls.slice(before).some(call => call.args[0] === 'auth'));
+  writeFileSync(release, 'release');
+  assert.notEqual(await done, 0); assert.match(outputText, /ledger 또는 계획이 바뀌었다/);
+  assert.ok(!f.state().calls.slice(before).some(call => call.graphql?.op === 'Issue'));
+});
+
+test('기존 README는 보존하고 project만 작업 흐름을 한 번 추가한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state(); state.project.readme = '# 사용자 안내\n\n보존할 내용'; f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  assert.equal(f.state().project.readme, '# 사용자 안내\n\n보존할 내용');
+  result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state(); assert.ok(state.project.readme.startsWith('# 사용자 안내\n\n보존할 내용'));
+  assert.match(state.project.readme, /issue-plan sync/);
+  const before = state.calls.length, readme = state.project.readme;
+  result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  assert.equal(f.state().project.readme, readme);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
 });
 
 test('계획이 등록 이후 변경되면 프로젝트 조회 전에 중단한다', (t) => {
