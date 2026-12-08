@@ -53,8 +53,12 @@ if (sub === 'auth status') {
   process.exit(state.authExitCode || 0);
 }
 if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
-if (sub === 'label list') return json(['enhancement', 'version:1.2.3', 'status:open'].map((name) => ({ name, description: '' })));
-if (sub === 'label create') process.exit(0);
+if (sub === 'label list') return json(['enhancement', 'status:open', ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
+if (sub === 'label create') {
+  if (args[2] === 'version:1.2.3' && state.denyVersion) fail('HTTP 403: version label creation denied');
+  if (args[2] === 'version:1.2.3') { state.versionExists = true; save(); }
+  process.exit(0);
+}
 if (sub === 'issue list') {
   const search = args.includes('--search') ? value('--search').replace(/^"|"$/g, '') : '';
   return json(state.issues.filter((issue) => !search || issue.title.includes(search) || (state.similar && search.includes('확장') && issue.title === '[Plugin] 기초')));
@@ -85,6 +89,7 @@ if (sub === 'issue edit') {
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('unknown issue');
   if (args.includes('--add-blocked-by') && state.failLinkTitle === issue.title) fail('relationship update failed');
+  if (values('--add-label').includes('version:1.2.3') && state.versionExists === false) fail('version label does not exist');
   if (args.includes('--body-file')) issue.body = call.body;
   if (args.includes('--milestone')) issue.milestone = { title: value('--milestone') };
   for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
@@ -750,6 +755,127 @@ test('추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verif
   const verified = f.run('verify');
   assert.notEqual(verified.status, 0, output(verified));
   assert.match(output(verified), /추적 이슈/);
+});
+
+function fixtureWithMissingVersionLabels(t) {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  for (const issue of state.issues) issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  state.versionExists = false;
+  f.save(state);
+  return f;
+}
+
+test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
+  const f = registrationFixture(t, { denyVersion: true, versionExists: false });
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const result = f.run('register');
+  const state = f.state();
+  assert.ok(state.calls.some(({ args }) => args[0] === 'label' && args[1] === 'create' && args.includes(f.plan.version)));
+  assert.notEqual(result.status, 0, output(result));
+  const status = f.run('status');
+  assert.ok(status.status !== 0 || /PLAN_COMPLETE=0/.test(status.stdout), output(status));
+});
+
+test('버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 복구한다', (t) => {
+  const f = registrationFixture(t, { denyVersion: true, versionExists: false });
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  const before = f.state();
+  assert.ok(before.calls.some(({ args }) => args[0] === 'label' && args[1] === 'create' && args.includes(f.plan.version)));
+  const titles = [...f.plan.issues.map(issue => issue.title), '[Docs] fixture 계획 추적'];
+  assert.deepEqual(before.issues.map(issue => issue.title).sort(), titles.sort());
+  assert.deepEqual(before.issues.filter(issue => issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
+  const numbers = new Map(before.issues.map(issue => [issue.title, issue.number]));
+  before.denyVersion = false;
+  f.save(before);
+  const recovered = f.run('register');
+  assert.equal(recovered.status, 0, output(recovered));
+  const after = f.state();
+  assert.equal(after.issues.length, f.plan.issues.length + 1);
+  assert.deepEqual(after.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
+  for (const issue of after.issues) assert.equal(issue.number, numbers.get(issue.title));
+  for (const issue of after.issues) assert.equal(createCalls(after).filter(({ args }) => args.includes(issue.title)).length, 1);
+  const verified = f.run('verify');
+  assert.equal(verified.status, 0, output(verified));
+});
+
+test('누락 라벨 복구 권한이 없으면 재등록을 완료로 보고하지 않는다', (t) => {
+  const f = fixtureWithMissingVersionLabels(t);
+  const state = f.state(); state.denyVersion = true; f.save(state);
+  const verified = f.run('verify');
+  assert.notEqual(verified.status, 0, output(verified));
+  for (const issue of f.plan.issues) assert.ok(output(verified).includes(`${issue.key}: 라벨 누락 ${f.plan.version}`), output(verified));
+  assert.ok(output(verified).includes(`추적 이슈 라벨 누락 ${f.plan.version}`), output(verified));
+  const retry = f.run('register');
+  assert.notEqual(retry.status, 0, output(retry));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /PLAN_COMPLETE=0/);
+  const pending = /^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout);
+  assert.ok(pending, output(status));
+  assert.deepEqual(JSON.parse(pending[1]).sort(), [...f.plan.issues.map(issue => issue.key), 'tracking'].sort());
+});
+
+test('버전 라벨 확인 후 ledger 저장에 실패하면 완료로 표시하지 않는다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const firstKey = Object.keys(JSON.parse(readFileSync(ledgerFile, 'utf8')).entries)[0];
+  const marker = path.join(f.root, 'ledger-save-failed');
+  const preload = path.join(f.root, 'fail-ledger-save.cjs');
+  writeFileSync(preload, `
+    const fs = require('node:fs');
+    const rename = fs.renameSync;
+    fs.renameSync = function (from, to) {
+      if (to === ${JSON.stringify(ledgerFile)} && !fs.existsSync(${JSON.stringify(marker)})) {
+        const ledger = JSON.parse(fs.readFileSync(from, 'utf8'));
+        const confirmed = Object.values(ledger.entries).filter(entry => entry.versionLabelDone === true);
+        if (confirmed.length === 1) {
+          fs.writeFileSync(${JSON.stringify(marker)}, 'failed');
+          throw new Error('injected ledger save failure');
+        }
+      }
+      return rename.apply(this, arguments);
+    };
+  `);
+  f.env.NODE_OPTIONS = `--require=${preload}`;
+  const retry = f.run('register');
+  assert.ok(existsSync(marker), '버전 라벨 확인 후 저장 실패가 주입되지 않았다');
+  assert.notEqual(retry.status, 0, output(retry));
+  assert.match(output(retry), /injected ledger save failure/);
+  assert.match(retry.stdout, /^PLAN_COMPLETE=0$/m, output(retry));
+  assert.doesNotMatch(retry.stdout, /^PLAN_COMPLETE=1$/m, output(retry));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /PLAN_COMPLETE=0/);
+  const pending = /^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout);
+  assert.ok(pending, output(status));
+  assert.ok(JSON.parse(pending[1]).includes(firstKey), output(status));
+});
+
+test('재등록은 일반 이슈와 추적 이슈의 누락된 버전 라벨을 복구하고 중복 생성하지 않는다', (t) => {
+  const f = fixtureWithMissingVersionLabels(t);
+  const before = f.state();
+  const numbers = before.issues.map(issue => issue.number).sort((a, b) => a - b);
+  assert.equal(numbers.length, f.plan.issues.length + 1);
+  const recovered = f.run('register');
+  assert.equal(recovered.status, 0, output(recovered));
+  const after = f.state();
+  assert.deepEqual(after.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
+  assert.equal(f.run('verify').status, 0);
+  const repeated = f.run('register');
+  assert.equal(repeated.status, 0, output(repeated));
+  const final = f.state();
+  assert.deepEqual(final.issues.map(issue => issue.number).sort((a, b) => a - b), numbers);
+  assert.equal(createCalls(final).length, createCalls(before).length);
+  assert.deepEqual(final.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
+  assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
 });
 
 test('추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다', (t) => {

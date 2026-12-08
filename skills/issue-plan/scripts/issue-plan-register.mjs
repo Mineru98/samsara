@@ -40,6 +40,7 @@ function ledger(ctx, repo) {
       const expected = `https://${value.repo}/issues/${entry.number}`;
       if (!Number.isSafeInteger(entry.number) || entry.number < 1 || entry.url?.toLowerCase() !== expected.toLowerCase() || numbers.has(entry.number)) throw new Error(`ledger 이슈 번호 또는 URL 오류: ${key}`);
       if (key !== 'tracking' && (typeof entry.initialBody !== 'string' || typeof entry.bodyDone !== 'boolean' || typeof entry.milestoneDone !== 'boolean' || (entry.relationsPending !== undefined && typeof entry.relationsPending !== 'boolean'))) throw new Error(`ledger 후처리 상태 오류: ${key}`);
+      if (entry.versionLabelDone !== undefined && typeof entry.versionLabelDone !== 'boolean') throw new Error(`ledger 라벨 확인 상태 오류: ${key}`);
       numbers.add(entry.number);
     } else if (entry.number != null) throw new Error(`ledger 이슈 상태 오류: ${key}`);
   }
@@ -51,12 +52,15 @@ function status(ctx, data) {
   const unresolved = ctx.plan.issues.filter(i => !data.entries[i.key]?.bodyDone || data.entries[i.key].relationsPending).map(i => i.key);
   const pendingMilestone = ctx.plan.issues.filter(i => !data.entries[i.key]?.milestoneDone).map(i => i.key);
   const tracking = Boolean(ctx.plan.trackingIssue && !data.tracking?.number);
+  const pendingLabels = ctx.plan.issues.filter(i => data.entries[i.key]?.versionLabelDone !== true).map(i => i.key);
+  if (ctx.plan.trackingIssue && data.tracking?.versionLabelDone !== true) pendingLabels.push('tracking');
   console.log(`UNREGISTERED=${JSON.stringify(missing)}`);
   console.log(`UNRESOLVED=${JSON.stringify(unresolved)}`);
   console.log(`MILESTONE_PENDING=${JSON.stringify(pendingMilestone)}`);
   console.log(`TRACKING_PENDING=${tracking ? 1 : 0}`);
-  console.log(`PLAN_COMPLETE=${missing.length || unresolved.length || pendingMilestone.length || tracking ? 0 : 1}`);
-  return !(missing.length || unresolved.length || pendingMilestone.length || tracking);
+  console.log(`VERSION_LABEL_PENDING=${JSON.stringify(pendingLabels)}`);
+  console.log(`PLAN_COMPLETE=${missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length ? 0 : 1}`);
+  return !(missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length);
 }
 function repository() {
   const result = run('git', ['remote', 'get-url', 'origin']);
@@ -194,7 +198,34 @@ function trackingBody(ctx, data) {
   }).join('\n');
   return `## 배경\n\n계획의 진행 상황을 추적한다.\n\n## 요구사항\n\n| Wave | 계획 키 | 이슈 |\n| --- | --- | --- |\n${links}\n\n## 현재 동작 / 기대 동작\n\n등록된 작업의 착수 순서를 관리한다.\n\n## 완료 기준\n\n- [ ] 계획의 모든 작업을 확인한다.\n\n## 남은 결정 항목\n\n없음\n\n## 선행 이슈\n\n없음\n\n## 후행 이슈\n\n없음\n`;
 }
+function reconcileVersionLabel(ctx, repo, data, entry) {
+  const label = ctx.plan.version;
+  const hasLabel = remote => remote.labels.some(item => (typeof item === 'string' ? item : item?.name) === label);
+  if (!hasLabel(view(repo, entry.number))) {
+    const listLabels = () => {
+      const labels = json(['label', 'list', '--repo', repo, '--search', label, '--limit', '1000', '--json', 'name,description']);
+      if (!Array.isArray(labels) || labels.some(item => typeof item?.name !== 'string')) throw new Error('저장소 라벨 목록이 불완전하다');
+      return labels;
+    };
+    if (!listLabels().some(item => item.name === label)) {
+      try {
+        gh(['label', 'create', label, '--repo', repo, '--color', 'fbca04', '--description', `v${label.slice('version:'.length)} 릴리즈 대상 작업`]);
+      } catch (error) {
+        if (!/already exists/i.test(error.message) && !listLabels().some(item => item.name === label)) throw error;
+      }
+    }
+    gh(['issue', 'edit', String(entry.number), '--repo', repo, '--add-label', label]);
+    if (!hasLabel(view(repo, entry.number))) throw new Error(`#${entry.number}: 버전 라벨 추가를 확인하지 못했다: ${label}`);
+  }
+  entry.versionLabelDone = true;
+  try { save(ctx, data); }
+  catch (error) { entry.versionLabelDone = false; throw error; }
+}
 function register(ctx, repo, data) {
+  for (const entry of [...Object.values(data.entries), data.tracking]) {
+    if (entry?.state === 'created') entry.versionLabelDone = false;
+  }
+  save(ctx, data);
   preflight(ctx, repo, data);
   milestones(ctx, repo);
   const failures = [];
@@ -276,6 +307,11 @@ function register(ctx, repo, data) {
         data.tracking = { state: 'created', number, url }; save(ctx, data);
       } catch (e) { failures.push(`tracking: ${e.message}`); }
     }
+  }
+  for (const [key, entry] of [...Object.entries(data.entries), ...(ctx.plan.trackingIssue && data.tracking ? [['tracking', data.tracking]] : [])]) {
+    if (entry.state !== 'created') continue;
+    try { reconcileVersionLabel(ctx, repo, data, entry); }
+    catch (error) { failures.push(`${key}: 버전 라벨 확인 실패: ${error.message}`); }
   }
   for (const failure of failures) console.error(`ERROR=${failure}`);
   if (!status(ctx, data) || failures.length) process.exitCode = 1;
