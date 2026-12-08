@@ -1,0 +1,20 @@
+# #472 before — 9ce78baa / gh version 2.102.0 (2026-09-30)
+
+$ issue-create.mjs create --dry-run --title t --body-file body.md --label enhancement --skip-duplicate-review --skip-body-validation probe --no-version   # --parent/--no-parent 없음
+본문 규격 검사 생략: probe
+DEPENDENCY_CHECK=ok
+(dry-run) gh issue create --title t --body-file body.md --label enhancement
+
+아무것도 생성하지 않았다.
+VERSION_LABEL=
+exit=0
+
+$ gh issue view 472 --json parent,blockedBy,blocking   # 본문 선행 #471
+{"blockedBy":[471],"blocking":[],"parent":null}
+
+$ gh issue view 479 --json parent,blockedBy,blocking   # 본문 선행 #441 인데 Relationships 비어 있음
+{"blockedBy":[],"blocking":[],"parent":null}
+
+$ issue-create.mjs link 479   # 명령 없음
+exit=2
+✗ 알 수 없는 명령: link

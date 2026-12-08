@@ -1,0 +1,79 @@
+# #472 after — de4866ef / gh version 2.102.0 (2026-09-30)
+
+$ issue-create.mjs create --dry-run --title t --body-file body.md --label enhancement --skip-duplicate-review --skip-body-validation probe --no-version   # --parent/--no-parent 없음
+✗ --parent <번호> 또는 --no-parent 중 하나가 필요하다. Parent 를 정하지 않은 이슈는 만들지 않는다.
+exit=2   # [변경] before exit=0
+
+$ 같은 명령 + --no-parent   # 본문 선행 #471
+본문 규격 검사 생략: probe
+DEPENDENCY_CHECK=ok
+(dry-run) gh issue create --title t --body-file body.md --label enhancement
+(dry-run) 생성 뒤 연결할 관계: Blocked by #471
+
+아무것도 생성하지 않았다.
+VERSION_LABEL=
+exit=0
+
+$ gh issue view 479 --json parent,blockedBy,blocking   # link 전
+{"blockedBy":[441],"blocking":[],"parent":null}
+
+$ issue-create.mjs link 479   # [변경] before: 알 수 없는 명령
+DEPENDENCY_CHECK=ok
+RELATIONS=ok
+exit=0
+
+$ issue-create.mjs link 479   # 재실행 — 멱등
+DEPENDENCY_CHECK=ok
+RELATIONS=ok
+exit=0
+
+$ gh issue view 479 --json parent,blockedBy,blocking   # 되읽기
+{"blockedBy":[{"number":441,"state":"CLOSED"}],"blocking":[],"parent":null}
+
+## 실제 GitHub 등록 — 시험 이슈 #484·#485 (확인 뒤 닫음)
+
+$ issue-create.mjs create --title "[Test] #472 관계 실증 A" --no-parent ...   # 선행·후행 없음
+ISSUE_NUMBER=484
+ISSUE_URL=https://github.com/Mineru98/samsara/issues/484
+RELATIONS=none
+
+$ issue-create.mjs create --dry-run --title "[Test] #472 관계 실증 B" --parent 484 ...   # 선행 #484 = Parent → 교착
+DEPENDENCY_CHECK=ok
+✗ 교착: 선행 #484 이 Parent 사슬(#484)에 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.
+  관계를 걸 수 없는 상태라 등록하지 않았다.
+exit=2
+
+$ issue-create.mjs create --title "[Test] #472 관계 실증 B" --no-parent ...   # 선행 #484
+exit=0
+DEPENDENCY_CHECK=ok
+ISSUE_NUMBER=485
+ISSUE_URL=https://github.com/Mineru98/samsara/issues/485
+  관계 연결: Blocked by #484
+RELATIONS=ok
+
+$ issue-create.mjs link 484 --parent 485   # Parent 등록
+  관계 연결: Parent #485
+RELATIONS=ok
+exit=0
+
+$ issue-create.mjs link 484 --parent 485   # 재실행 — 멱등
+RELATIONS=ok
+exit=0
+
+$ gh issue view 484 --json parent,subIssues,blockedBy,blocking   # 되읽기
+{"blockedBy":[],"blocking":[485],"parent":485,"subIssues":[]}
+$ gh issue view 485 --json parent,subIssues,blockedBy,blocking   # 되읽기
+{"blockedBy":[484],"blocking":[],"parent":null,"subIssues":[484]}
+
+## 테스트 (#472 신규)
+
+$ node --test skills/issue-create/scripts/issue-create.test.mjs   # 그중 #472 테스트
+✔ create 는 Parent 선언이 없으면 exit 2 로 멈추고 이슈를 만들지 않는다(#472) (232.393697ms)
+✔ create 는 선후 섹션이 없는 본문에 --no-dependencies 를 요구하고, 번호가 있는 본문과 함께 쓰면 막는다(#472) (311.933807ms)
+✔ create 는 생성 뒤 Parent·Blocked by·Blocking 을 연결하고 되읽어 확인한다(#472) (654.543886ms)
+✔ 연결이 실패하면 create 는 한 번만 만들고 RELATIONS=incomplete·exit 3, link 재실행으로 채운다(#472) (884.417021ms)
+✔ 교착·순환·닫힌 Parent·구버전 gh 는 등록 전에 멈춘다(#472) (1948.693346ms)
+✔ link 는 Jira 에서 관계 등록을 건너뛰었다고 출력한다(#472) (93.524269ms)
+✔ link 는 그 이슈 자신의 Blocked by 를 거쳐 생기는 순환을 막는다(#472) (241.360556ms)
+
+전체: node --test scripts tools skills — 1504개 중 기존 호출 2건 수정 후 전부 통과, check-shared·capability-bundle·verify-distribution(pass 12/fail 0/not-run 2) 통과
