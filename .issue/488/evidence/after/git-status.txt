@@ -1,0 +1,6 @@
+After: git status --short --untracked-files=all
+?? .gitignore
+
+After: git check-ignore
+.issue/plan/draft/plan.json
+.issue/plan/draft/P01.md
