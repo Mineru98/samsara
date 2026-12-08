@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 487,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개: ocr가 Markdown 파일을 지원하지 않음",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "a42c6601db2642d760a90dd6817e55c0f3bc3cd0",
+  "findings": []
+}

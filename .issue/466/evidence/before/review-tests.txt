@@ -1,0 +1,28 @@
+✔ record 뒤 check 는 통과하고 blocking 개수를 알린다 (163.164119ms)
+✔ 증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다 (158.727444ms)
+✔ 하위 디렉터리에서 실행해도 그 밖의 코드 커밋을 잡는다 (237.473893ms)
+✔ target 뒤에 커밋이 끼면 record 가 exit 4 로 거부한다 (105.936062ms)
+✔ 커밋되지 않은 코드 변경이 있으면 check 가 exit 4 다 (136.409728ms)
+✔ 형식이 맞지 않는 review.json 은 check 가 exit 3 이다 (142.358709ms)
+✔ 리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다 (202.302413ms)
+✔ 리뷰 뒤 amend·rebase 는 history rewrite 로 알리고 재검증 대상을 낸다 (264.116265ms)
+✔ 리뷰 결과가 없으면 check 가 exit 3 이다 (109.903628ms)
+✔ ocr 이 없으면 target 이 OCR=0 을 내고 skip 기록은 check 를 통과한다 (224.623551ms)
+✔ 커버리지 합이 맞지 않는 입력은 record 가 거부한다 (68.197672ms)
+✔ T18 리뷰 뒤 코드 커밋은 stale 이고 무효화된 검증을 알린다 (214.812604ms)
+✔ T44 T45 증거 전용 커밋 뒤 리뷰는 유효하고 HEAD 와 리뷰 대상이 다른 것이 정상으로 보고된다 (167.769786ms)
+✔ T68 skip 기록은 통과시키되 skipped-with-reason 으로 구분한다 (175.635781ms)
+✔ critical·high 지적이 남은 리뷰는 failed 로 구분하되 기존처럼 막지 않는다 (152.487289ms)
+✔ 없는 review.json 은 missing, 읽을 수 없는 review.json 은 unknown 이다 (134.531337ms)
+✔ 기존 버전이 쓴 review.json 을 그대로 읽는다 (109.682105ms)
+✔ base 를 충돌 없이 합친 merge 커밋은 리뷰를 무효화하지 않고, 손으로 해소한 merge 커밋은 무효화한다 (395.212952ms)
+✔ 저장소 설정 파일이 손상돼도 check 는 exit 0·3·4 계약을 지킨다 (189.084401ms)
+✔ base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merge 커밋은 base 변경이다 (270.784724ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3689.002139

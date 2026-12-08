@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 464,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "제품 코드 변경 없음; 증거는 별도 독립 검토",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "findings": []
+}

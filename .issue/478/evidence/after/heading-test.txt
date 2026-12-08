@@ -1,0 +1,9 @@
+✔ 수동 재개는 의존성 파서와 같은 관계 제목을 인식한다 (7883.19466ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7933.175699

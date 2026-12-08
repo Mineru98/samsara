@@ -1,0 +1,43 @@
+TEMP_COPY=/tmp/issue-479-repro-0sY69D
+TEST=/tmp/issue-479-repro-0sY69D/skills/issue-plan/scripts/issue-plan-register.test.mjs
+FIRST_REGISTER_EXIT=0
+DENIED_LABEL_CREATE_CALLS=6
+FIRST_MISSING=["[Plugin] 기초","[Plugin] 확장","[Plugin] 별도 검증","[Plugin] 연결","[Plugin] 마무리","[Docs] fixture 계획 추적"]
+FIRST_STATUS=PLAN_COMPLETE=1
+FIRST_VERIFY_EXIT=1
+FIRST_VERIFY_DIAGNOSTICS=["ERROR=\"P04: 라벨 누락 version:1.2.3\"","ERROR=\"P02: 라벨 누락 version:1.2.3\"","ERROR=\"P05: 라벨 누락 version:1.2.3\"","ERROR=\"P01: 라벨 누락 version:1.2.3\"","ERROR=\"P03: 라벨 누락 version:1.2.3\"","ERROR=\"추적 이슈 라벨 누락 version:1.2.3\""]
+DENIED_RETRY_EXIT=0
+DENIED_RETRY_OUTPUT=["PLAN_COMPLETE=1"]
+RECOVERY_REGISTER_EXIT=0
+RECOVERY_MISSING=["[Plugin] 기초","[Plugin] 확장","[Plugin] 별도 검증","[Plugin] 연결","[Plugin] 마무리","[Docs] fixture 계획 추적"]
+RECOVERY_VERIFY_EXIT=1
+RECOVERY_VERIFY_DIAGNOSTICS=["ERROR=\"P04: 라벨 누락 version:1.2.3\"","ERROR=\"P02: 라벨 누락 version:1.2.3\"","ERROR=\"P05: 라벨 누락 version:1.2.3\"","ERROR=\"P01: 라벨 누락 version:1.2.3\"","ERROR=\"P03: 라벨 누락 version:1.2.3\"","ERROR=\"추적 이슈 라벨 누락 version:1.2.3\""]
+FINAL_REGISTER_EXIT=0
+CREATE_COUNTS=6,6,6
+✖ issue-479 version label recovery for regular and tracking issues (8733.270241ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8805.132207
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:860:1
+✖ issue-479 version label recovery for regular and tracking issues (8733.270241ms)
+  AssertionError [ERR_ASSERTION]: denied retry or status must disclose incomplete labels
+      at TestContext.<anonymous> (file:///tmp/issue-479-repro-0sY69D/skills/issue-plan/scripts/issue-plan-register.test.mjs:898:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
