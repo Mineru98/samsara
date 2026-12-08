@@ -53,7 +53,10 @@ if (sub === 'auth status') {
   process.exit(state.authExitCode || 0);
 }
 if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
-if (sub === 'label list') return json(['enhancement', 'status:open', ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
+if (sub === 'label list') {
+  if (state.failNextLabelList) { delete state.failNextLabelList; save(); fail('HTTP 503: label list unavailable'); }
+  return json(['enhancement', 'status:open', ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
+}
 if (sub === 'label create') {
   if (args[2] === 'version:1.2.3' && state.denyVersion) fail('HTTP 403: version label creation denied');
   if (args[2] === 'version:1.2.3') { state.versionExists = true; save(); }
@@ -66,6 +69,11 @@ if (sub === 'issue list') {
 const node = (n) => { const it = state.issues.find((item) => item.number === n); return { number: n, state: it?.state ?? 'OPEN', url: it?.url }; };
 const list = (numbers = []) => ({ nodes: numbers.map(node), totalCount: numbers.length });
 if (sub === 'issue view') {
+  if (state.removeTrackingOnView) {
+    const target = state.issues.find(issue => issue.number === state.removeTrackingOnView);
+    target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+    delete state.removeTrackingOnView; save();
+  }
   if (state.failViewNumber === Number(args[2])) fail('HTTP 503: issue lookup unavailable');
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
@@ -79,7 +87,10 @@ if (sub === 'issue create') {
   }
   const number = state.issues.length + 101;
   const issue = { id: 'ISSUE_' + number, number, title, body: call.body, state: 'OPEN', labels: values('--label').map((name) => ({ name })), milestone: null, url: 'https://github.com/fixture/example/issues/' + number };
-  state.issues.push(issue); save();
+  state.issues.push(issue);
+  if (state.failLabelListAfterTitle === title) { state.failNextLabelList = true; delete state.failLabelListAfterTitle; }
+  if (state.removeTrackingLabelAfterCreate && title.startsWith('[Docs] ')) state.removeTrackingOnView = number;
+  save();
   if (state.uncertainTitle === title && !state.uncertain) {
     state.uncertain = true; save(); setTimeout(() => {}, 60000); return;
   }
@@ -92,7 +103,13 @@ if (sub === 'issue edit') {
   if (args.includes('--add-blocked-by') && state.failLinkTitle === issue.title) fail('relationship update failed');
   if (values('--add-label').includes('version:1.2.3') && state.versionExists === false) fail('version label does not exist');
   if (args.includes('--body-file')) issue.body = call.body;
-  if (args.includes('--milestone')) issue.milestone = { title: value('--milestone') };
+  if (args.includes('--milestone')) {
+    issue.milestone = { title: value('--milestone') };
+    if (state.removeLabelAfterMilestone === issue.title) {
+      issue.labels = issue.labels.filter(label => label.name !== 'version:1.2.3');
+      delete state.removeLabelAfterMilestone;
+    }
+  }
   for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
   for (const name of values('--remove-label')) issue.labels = issue.labels.filter((label) => label.name !== name);
   if (values('--add-label').includes('version:1.2.3') && state.deleteVersionAfterRepair) {
@@ -1049,6 +1066,47 @@ test('재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 �
   const refreshed = f.raw('register', '--dry-run');
   const approved = f.raw('register', '--approve-label-plan', approvalToken(refreshed));
   assert.equal(approved.status, 0, output(approved));
+});
+
+test('새 일반 이슈 라벨이 삭제되면 후속 쓰기와 무승인 복구를 중단한다', (t) => {
+  const f = registrationFixture(t, { removeLabelAfterMilestone: '[Plugin] 기초' });
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  const state = f.state();
+  assert.equal(state.issues.length, 1);
+  assert.ok(!state.issues[0].labels.some(label => label.name === f.plan.version));
+  assert.ok(!state.calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.some((arg, i) => arg === '--add-label' && args[i + 1] === f.plan.version)));
+});
+
+test('새 추적 이슈 라벨이 삭제되면 무승인 복구를 중단한다', (t) => {
+  const f = registrationFixture(t, { removeTrackingLabelAfterCreate: true });
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  const state = f.state();
+  const tracking = state.issues.find(issue => issue.title.startsWith('[Docs] '));
+  assert.ok(tracking);
+  assert.ok(!tracking.labels.some(label => label.name === f.plan.version));
+  assert.ok(!state.calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.some((arg, i) => arg === '--add-label' && args[i + 1] === f.plan.version)));
+});
+
+for (const tracking of [false, true]) test(`생성 직후 라벨 조회 실패에도 ${tracking ? '추적' : '일반'} 이슈를 재생성 없이 재개한다`, (t) => {
+  const title = tracking ? '[Docs] fixture 계획 추적' : '[Plugin] 기초';
+  const f = registrationFixture(t, { versionExists: false, denyVersion: tracking, failLabelListAfterTitle: title });
+  f.plan.trackingIssue = tracking; writeFileSync(f.file, JSON.stringify(f.plan));
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  const remote = f.state().issues.find(issue => issue.title === title);
+  assert.ok(remote, output(first));
+  const ledger = JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8'));
+  const entry = tracking ? ledger.tracking : ledger.entries.P01;
+  assert.equal(entry.state, 'created');
+  assert.equal(entry.number, remote.number);
+  assert.equal(entry.url, remote.url);
+  const state = f.state(); state.denyVersion = false; f.save(state);
+  const retry = f.run('register');
+  assert.equal(retry.status, 0, output(retry));
+  assert.equal(f.state().issues.filter(issue => issue.title === title).length, 1);
 });
 
 test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
