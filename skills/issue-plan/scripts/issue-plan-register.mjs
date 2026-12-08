@@ -234,6 +234,7 @@ function propagateLabelPlanChange(error) {
   if (error instanceof LabelPlanChanged) throw error;
 }
 function reconcileVersionLabel(ctx, repo, data, entry) {
+  checkLabelPlan(ctx, repo);
   const label = ctx.plan.version;
   const hasLabel = remote => hasVersionLabel(remote, label);
   if (!hasLabel(view(repo, entry.number))) {
@@ -322,7 +323,6 @@ function register(ctx, repo, data) {
       data.entries[key] = { state: 'creating', initialBody: body };
       save(ctx, data);
       const result = create([...argsFor(repo, issue, ctx.plan, file, review), ...(!ctx.approvedCreate ? ['--require-existing-version-label'] : [])]);
-      if (ctx.expectedLabelPlan.create && listVersionLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
       const output = `${result.stdout || ''}\n${result.stderr || ''}`;
       const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(output)?.[1]);
       const url = /^ISSUE_URL=(\S+)$/m.exec(output)?.[1];
@@ -336,6 +336,11 @@ function register(ctx, repo, data) {
       entry = data.entries[key] = { state: 'created', number, url, initialBody: readFileSync(file, 'utf8'), milestoneDone: false, bodyDone: false };
       if (relationsPending) entry.relationsPending = true;
       save(ctx, data);
+      if (ctx.expectedLabelPlan.create && listVersionLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
+      if (!ctx.expectedLabelPlan.create) {
+        ctx.labelSnapshot.entries[key] = entry;
+        ctx.originalNumbers.add(entry.number);
+      }
       if (relationsPending) throw new Error(`#${number} 관계 연결 미완료. register를 다시 실행해 기존 이슈에 연결한다.`);
       applyMilestone(ctx, repo, data, issue);
     } catch (e) { propagateLabelPlanChange(e); failures.push(`${key}: ${e.message}`); }
@@ -356,7 +361,6 @@ function register(ctx, repo, data) {
         checkLabelPlan(ctx, repo);
         data.tracking = { state: 'creating' }; save(ctx, data);
         const r = create([...argsFor(repo, issue, ctx.plan, file, review), ...(!ctx.approvedCreate ? ['--require-existing-version-label'] : [])]);
-        if (ctx.expectedLabelPlan.create && listVersionLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
         const out = `${r.stdout || ''}\n${r.stderr || ''}`;
         const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(out)?.[1]);
         const url = /^ISSUE_URL=(\S+)$/m.exec(out)?.[1];
@@ -366,6 +370,11 @@ function register(ctx, repo, data) {
           throw new Error(state === 'failed' ? '추적 이슈 생성 실패' : '추적 이슈 생성 결과 불확실');
         }
         data.tracking = { state: 'created', number, url }; save(ctx, data);
+        if (ctx.expectedLabelPlan.create && listVersionLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
+        if (!ctx.expectedLabelPlan.create) {
+          ctx.labelSnapshot.tracking = data.tracking;
+          ctx.originalNumbers.add(number);
+        }
       } catch (e) { propagateLabelPlanChange(e); failures.push(`tracking: ${e.message}`); }
     }
   }
