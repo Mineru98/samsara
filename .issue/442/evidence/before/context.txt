@@ -1,0 +1,4 @@
+기준 커밋: c00c73c3116e42a587aa719983fb9998b0f99c5d
+명령: node skills/issue-plan/scripts/issue-plan.mjs project /nonexistent
+결과: project 명령 미지원. 출력은 project.txt 참조.
+종료 코드는 별도로 기록하지 않았다.
