@@ -26,12 +26,30 @@ function fixture(t) {
   const head = commit('a.js', '2\n', 'impl');
   const run = (args, { env = {}, cwd = dir } = {}) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
   const record = (list, target = head) => run(['record', '--issue', '7', '--target', target, '--input', findings(list), '--base', 'main']);
+  const preview = path.join(inputs, 'preview.json');
+  writeFileSync(preview, JSON.stringify({ merge_base: git('rev-parse', 'main'), to: head, reviewable_count: 1, reviewable_files: [{ path: 'a.js', status: 'modified', insertions: 1, deletions: 1 }] }));
   const findings = (list) => {
     const file = path.join(inputs, 'findings.json');
     writeFileSync(file, JSON.stringify({ coverage: { total_files: 1, reviewed_files: 1, skipped_files: [] }, findings: list }));
     return file;
   };
-  return { dir, inputs, git, commit, run, record, head };
+  const reserve = (file, target = head) => {
+    const body = readFileSync(file, 'utf8');
+    rmSync(file);
+    const request = { issue: 7, runId: 'run-1', targetSha: target, host: 'agy', workspaceId: 'test', workspacePath: dir,
+      resultPath: file, input: { targetSha: target, preview: JSON.parse(readFileSync(preview, 'utf8')) } };
+    const requestFile = path.join(inputs, 'request.json');
+    writeFileSync(requestFile, JSON.stringify(request));
+    const runner = fileURLToPath(new URL('./run-review.mjs', import.meta.url));
+    const call = (...args) => JSON.parse(execFileSync(process.execPath, [runner, ...args], { cwd: dir, encoding: 'utf8' }));
+    const start = call(requestFile);
+    assert.equal(start.state, 'fallback', JSON.stringify(start));
+    writeFileSync(file, body);
+    const finished = call('finish-fallback', requestFile, start.token, '--agent-exited');
+    assert.equal(finished.state, 'completed', JSON.stringify(finished));
+    return start.token;
+  };
+  return { dir, inputs, git, commit, run, record, head, preview, reserve };
 }
 
 test('record 뒤 check 는 통과하고 blocking 개수를 알린다', (t) => {
@@ -48,6 +66,229 @@ test('record 뒤 check 는 통과하고 blocking 개수를 알린다', (t) => {
   assert.equal(check.status, 0, check.stderr);
   assert.match(check.stdout, /STATUS=reviewed/);
   assert.match(check.stdout, /BLOCKING=1/);
+});
+
+test('실행별 결과를 검증해 기존 review.json 으로 확정하고 check 한다', (t) => {
+  const f = fixture(t);
+  const file = path.join(f.inputs, 'result.json');
+  writeFileSync(file, JSON.stringify({
+    runId: 'run-1', targetSha: f.head,
+    coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] },
+    findings: [{ path: 'a.js', content: '문제', severity: 'high' }],
+  }));
+  const token = f.reserve(file);
+  const result = f.run(['record', '--issue', '7', '--target', f.head, '--input', file, '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main']);
+  assert.equal(result.status, 0, result.stderr);
+  const saved = JSON.parse(readFileSync(path.join(f.dir, '.issue/7/evidence/review.json'), 'utf8'));
+  assert.equal(saved.schemaVersion, 1);
+  assert.equal(saved.reviewedSha, f.head);
+  assert.equal(saved.findings[0].content, '문제');
+  assert.equal(Object.hasOwn(saved, 'runId'), false);
+  const check = f.run(['check', '--issue', '7']);
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(check.stdout, /BLOCKING=1/);
+});
+
+test('다른 실행이나 대상, 없거나 손상된 결과는 기존 기록을 덮어쓰지 않는다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const before = readFileSync(saved, 'utf8');
+  const file = path.join(f.inputs, 'result.json');
+  const good = { runId: 'run-1', targetSha: f.head, coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] }, findings: [] };
+  const run = () => f.run(['record', '--issue', '7', '--target', f.head, '--input', file, '--run-id', 'run-1', '--preview', f.preview, '--base', 'main']);
+  const cases = [
+    undefined, '{broken', 'null',
+    JSON.stringify({ ...good, runId: 'other-run' }),
+    JSON.stringify({ ...good, targetSha: 'other-sha' }),
+    JSON.stringify({ ...good, findings: undefined }),
+    JSON.stringify({ ...good, coverage: { total_files: 1, reviewed_files: 1 } }),
+    JSON.stringify({ ...good, coverage: { total_files: 2, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] } }),
+    JSON.stringify({ ...good, findings: [{ path: 'a.js', severity: 'high' }] }),
+    JSON.stringify({ ...good, findings: [{ path: {}, content: '문제', severity: 'high' }] }),
+    JSON.stringify({ ...good, coverage: { total_files: 1, reviewed_files: 0, reviewed_paths: [], skipped_files: [{ path: 'a.js', reason: ' ' }] } }),
+  ];
+  for (const body of cases) {
+    if (body !== undefined) writeFileSync(file, body);
+    const result = run();
+    assert.equal(result.status, 2, `${body}: ${result.stderr}`);
+    assert.equal(readFileSync(saved, 'utf8'), before);
+  }
+  writeFileSync(file, JSON.stringify(good));
+  assert.equal(f.run(['record', '--issue', '7', '--target', f.head, '--input', file, '--run-id', ' ', '--preview', f.preview, '--base', 'main']).status, 2);
+});
+
+test('실행별 record 는 부모 preview 와 커버리지를 대조한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const before = readFileSync(saved, 'utf8');
+  const resultFile = path.join(f.inputs, 'result.json');
+  const input = { runId: 'run-1', targetSha: f.head, coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] }, findings: [] };
+  let token;
+  const run = (previewArgs = ['--preview', f.preview]) => f.run(['record', '--issue', '7', '--target', f.head, '--input', resultFile, '--run-id', 'run-1', ...previewArgs, ...(token ? ['--token', token] : []), '--base', 'main']);
+  const result = (coverage) => writeFileSync(resultFile, JSON.stringify({ ...input, coverage }));
+  const preview = (body) => writeFileSync(f.preview, typeof body === 'string' ? body : JSON.stringify({ merge_base: f.git('rev-parse', 'main'), to: f.head, ...body }));
+  result(input.coverage);
+  const reject = (args, message) => {
+    const out = run(args);
+    assert.equal(out.status, 2, out.stderr);
+    assert.match(out.stderr, message);
+    assert.equal(readFileSync(saved, 'utf8'), before);
+  };
+  reject([], /--preview/);
+  reject(['--preview', path.join(f.inputs, 'missing.json')], /--preview/);
+  for (const body of ['{broken', 'null', {}, { reviewable_count: 1, reviewable_files: [] },
+    { reviewable_count: -1, reviewable_files: [] }, { reviewable_count: 1, reviewable_files: [{ path: '' }] },
+    { reviewable_count: 2, reviewable_files: [{ path: 'a.js' }, { path: 'a.js' }] }]) {
+    preview(body);
+    reject(undefined, /--preview/);
+  }
+  preview({ schema_version: '1', reviewable_count: 1, reviewable_files: [{ path: 'a.js', status: 'modified', insertions: 1, deletions: 1 }] });
+  result({ total_files: 0, reviewed_files: 0, reviewed_paths: [], skipped_files: [] });
+  reject(undefined, /reviewable_count/);
+  result({ total_files: 1, reviewed_files: 0, reviewed_paths: [], skipped_files: [{ path: 'other.js', reason: '제외' }] });
+  reject(undefined, /skipped_files/);
+  preview({ reviewable_count: 2, reviewable_files: [{ path: 'a.js' }, { path: 'b.js' }] });
+  result({ total_files: 2, reviewed_files: 0, reviewed_paths: [], skipped_files: [{ path: 'a.js', reason: '제외' }, { path: 'a.js', reason: '제외' }] });
+  reject(undefined, /skipped_files/);
+  result({ total_files: 2, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [{ path: 'b.js', reason: '제외' }] });
+  token = f.reserve(resultFile);
+  assert.equal(run().status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).coverage, { total_files: 2, reviewed_files: 1, skipped_files: [{ path: 'b.js', reason: '제외' }] });
+  const reviewed = readFileSync(saved, 'utf8');
+  preview({ reviewable_count: 0, reviewable_files: [] });
+  result({ total_files: 0, reviewed_files: 0, reviewed_paths: [], skipped_files: [] });
+  const zero = run();
+  assert.equal(zero.status, 2, zero.stderr);
+  assert.match(zero.stderr, /skip/);
+  assert.equal(readFileSync(saved, 'utf8'), reviewed);
+
+  const emptyIssue = f.run(['record', '--issue', '8', '--target', f.head, '--input', resultFile, '--run-id', 'run-1', '--preview', f.preview, '--base', 'main']);
+  assert.equal(emptyIssue.status, 2, emptyIssue.stderr);
+  assert.equal(f.run(['check', '--issue', '8', '--base', 'main']).status, 3);
+
+  const legacy = f.run(['record', '--issue', '7', '--target', f.head, '--input', resultFile, '--base', 'main']);
+  assert.equal(legacy.status, 0, legacy.stderr);
+  assert.equal(JSON.parse(readFileSync(saved, 'utf8')).coverage.total_files, 0);
+  const skipped = f.run(['skip', '--issue', '7', '--reason', '리뷰 대상 파일 0개', '--base', 'main']);
+  assert.equal(skipped.status, 0, skipped.stderr);
+  const check = f.run(['check', '--issue', '7', '--base', 'main']);
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(check.stdout, /REVIEW_STATE=skipped-with-reason/);
+});
+
+test('실행별 경로는 preview 를 중복이나 누락 없이 분할해야 하며 실패 시 기존 기록을 보존한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const before = readFileSync(saved, 'utf8');
+  writeFileSync(f.preview, JSON.stringify({ merge_base: f.git('rev-parse', 'main'), to: f.head, reviewable_count: 2, reviewable_files: [{ path: 'a.js' }, { path: 'b.js' }] }));
+  const file = path.join(f.inputs, 'result.json');
+  const run = (coverage, reserve = false) => {
+    writeFileSync(file, JSON.stringify({ runId: 'run-1', targetSha: f.head, coverage, findings: [] }));
+    const token = reserve ? f.reserve(file) : null;
+    return f.run(['record', '--issue', '7', '--target', f.head, '--input', file, '--run-id', 'run-1', '--preview', f.preview, ...(token ? ['--token', token] : []), '--base', 'main']);
+  };
+  const cases = [
+    { total_files: 2, reviewed_files: 2, skipped_files: [] },
+    { total_files: 2, reviewed_files: 2, reviewed_paths: ['a.js'], skipped_files: [] },
+    { total_files: 2, reviewed_files: 2, reviewed_paths: ['a.js', 'a.js'], skipped_files: [] },
+    { total_files: 2, reviewed_files: 2, reviewed_paths: ['a.js', 'other.js'], skipped_files: [] },
+    { total_files: 2, reviewed_files: 2, reviewed_paths: ['a.js', ' '], skipped_files: [] },
+    { total_files: 2, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [{ path: 'a.js', reason: '제외' }] },
+    { total_files: 2, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [{ path: 'other.js', reason: '제외' }] },
+    { total_files: 2, reviewed_files: 0, reviewed_paths: [], skipped_files: [{ path: 'b.js', reason: '제외' }, { path: 'b.js', reason: '제외' }] },
+  ];
+  for (const coverage of cases) {
+    const out = run(coverage);
+    assert.equal(out.status, 2, `${JSON.stringify(coverage)}: ${out.stderr}`);
+    assert.equal(readFileSync(saved, 'utf8'), before);
+  }
+  const good = run({ total_files: 2, reviewed_files: 2, reviewed_paths: ['b.js', 'a.js'], skipped_files: [] }, true);
+  assert.equal(good.status, 0, good.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).coverage, { total_files: 2, reviewed_files: 2, skipped_files: [] });
+  assert.equal(f.run(['check', '--issue', '7', '--base', 'main']).status, 0);
+});
+
+test('부분 diff preview 의 merge_base 가 기록 범위와 다르면 기존 리뷰를 보존한다', (t) => {
+  const f = fixture(t);
+  const base = f.git('rev-parse', 'main');
+  const head = f.commit('b.js', '1\n', 'next');
+  assert.equal(f.record([], head).status, 0);
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const before = readFileSync(saved, 'utf8');
+  const file = path.join(f.inputs, 'result.json');
+  writeFileSync(file, JSON.stringify({ runId: 'run-1', targetSha: head, coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['b.js'], skipped_files: [] }, findings: [] }));
+  let token;
+  const run = () => f.run(['record', '--issue', '7', '--target', head, '--input', file, '--run-id', 'run-1', '--preview', f.preview, ...(token ? ['--token', token] : []), '--base', 'main']);
+  for (const merge_base of [f.head, undefined, null, base.slice(0, 8)]) {
+    writeFileSync(f.preview, JSON.stringify({ merge_base, to: head, reviewable_count: 1, reviewable_files: [{ path: 'b.js' }] }));
+    const out = run();
+    assert.equal(out.status, 2, out.stderr);
+    assert.match(out.stderr, /merge_base/);
+    assert.equal(readFileSync(saved, 'utf8'), before);
+  }
+  writeFileSync(f.preview, JSON.stringify({ merge_base: base, to: head, reviewable_count: 2, reviewable_files: [{ path: 'a.js' }, { path: 'b.js' }] }));
+  writeFileSync(file, JSON.stringify({ runId: 'run-1', targetSha: head, coverage: { total_files: 2, reviewed_files: 2, reviewed_paths: ['a.js', 'b.js'], skipped_files: [] }, findings: [] }));
+  token = f.reserve(file, head);
+  const correct = run();
+  assert.equal(correct.status, 0, correct.stderr);
+  assert.equal(JSON.parse(readFileSync(saved, 'utf8')).mergeBase, base);
+});
+
+test('실행별 record 는 다른 커밋 또는 잘못된 to 의 preview 로 기존 리뷰를 덮지 않는다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const before = readFileSync(saved, 'utf8');
+  const oldPreview = JSON.parse(readFileSync(f.preview, 'utf8'));
+  const head = f.commit('a.js', '3\n', 'next');
+  const file = path.join(f.inputs, 'result.json');
+  writeFileSync(file, JSON.stringify({ runId: 'run-1', targetSha: head, coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] }, findings: [] }));
+  let token;
+  const run = () => f.run(['record', '--issue', '7', '--target', head, '--input', file, '--run-id', 'run-1', '--preview', f.preview, ...(token ? ['--token', token] : []), '--base', 'main']);
+  for (const to of [f.head, undefined, head.slice(0, 8), null]) {
+    writeFileSync(f.preview, JSON.stringify({ ...oldPreview, to }));
+    const out = run();
+    assert.equal(out.status, 2, out.stderr);
+    assert.equal(readFileSync(saved, 'utf8'), before);
+  }
+  writeFileSync(f.preview, JSON.stringify({ ...oldPreview, to: head }));
+  token = f.reserve(file, head);
+  assert.equal(run().status, 0);
+  assert.equal(JSON.parse(readFileSync(saved, 'utf8')).reviewedSha, head);
+});
+
+test('skip 의 target 뒤 코드 커밋은 기존 리뷰를 덮지 않으며 증거 커밋은 허용한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([]).status, 0);
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const before = readFileSync(saved, 'utf8');
+  writeFileSync(f.preview, JSON.stringify({ to: f.head, reviewable_count: 0, reviewable_files: [] }));
+  const target = JSON.parse(readFileSync(f.preview, 'utf8')).to;
+  const skip = (sha) => f.run(['skip', '--issue', '7', '--reason', '리뷰 대상 파일 0개', '--target', sha, '--base', 'main']);
+  assert.equal(skip('not-a-commit').status, 2);
+  assert.equal(readFileSync(saved, 'utf8'), before);
+  f.commit('.issue/7/evidence/comment.md', 'report\n', 'evidence');
+  assert.equal(skip(target).status, 0);
+  assert.equal(JSON.parse(readFileSync(saved, 'utf8')).reviewedSha, target);
+  writeFileSync(saved, before);
+  f.commit('a.js', '3\n', 'late');
+  const out = skip(target);
+  assert.equal(out.status, 4, out.stderr);
+  assert.equal(readFileSync(saved, 'utf8'), before);
+  assert.equal(f.run(['check', '--issue', '7', '--base', 'main']).status, 4);
+});
+
+test('실행별 결과의 대상 이후 코드 커밋이 있으면 기록하지 않는다', (t) => {
+  const f = fixture(t);
+  const file = path.join(f.inputs, 'result.json');
+  writeFileSync(file, JSON.stringify({ runId: 'run-1', targetSha: f.head, coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] }, findings: [] }));
+  f.commit('a.js', '3\n', 'late');
+  const result = f.run(['record', '--issue', '7', '--target', f.head, '--input', file, '--run-id', 'run-1', '--preview', f.preview, '--base', 'main']);
+  assert.equal(result.status, 4);
+  assert.equal(f.run(['check', '--issue', '7']).status, 3);
 });
 
 test('증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다', (t) => {
