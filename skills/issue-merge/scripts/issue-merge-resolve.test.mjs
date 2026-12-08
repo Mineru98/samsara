@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -437,6 +437,184 @@ test('git 사용자 정보가 없으면 resolve 는 merge 를 시작하지 않�
     assert.equal(r.status, 1);
     assert.match(r.stderr, /^✗ git 사용자 정보\(user\.name·user\.email\)가 없어/);
     assert.ok(!existsSync(path.join(sh(wt, 'git', 'rev-parse', '--absolute-git-dir'), 'MERGE_HEAD')), 'merge 를 시작하지 않았다');
+  } finally {
+    cleanup();
+  }
+});
+
+function mergeEvidence(wt) {
+  return path.join(sh(wt, 'git', 'rev-parse', '--absolute-git-dir'), 'samsara', 'merge-conflicts.json');
+}
+
+function evidenceWorld() {
+  const tmp = mkdtempSync(path.join(scratch, 'issue-merge-evidence-'));
+  const origin = path.join(tmp, 'origin.git');
+  const root = path.join(tmp, 'repo');
+  const wt = path.join(tmp, 'repo-issue-7');
+  const conflicts = ['space name.txt', 'tab\tname.txt', 'line\nname.txt'];
+  sh(tmp, 'git', 'init', '-q', '--bare', '-b', 'main', origin);
+  sh(tmp, 'git', 'clone', '-q', origin, root);
+  sh(root, 'git', 'checkout', '-q', '-b', 'main');
+  for (const file of conflicts) write(root, file, 'base\n');
+  write(root, 'automatic.txt', 'base\n');
+  commitAll(root, 'base');
+  sh(root, 'git', 'push', '-q', '-u', 'origin', 'main');
+  sh(root, 'git', 'remote', 'set-head', 'origin', 'main');
+  sh(root, 'git', 'worktree', 'add', '-q', '-b', 'feat/7-x', wt);
+  for (const file of conflicts) write(wt, file, 'branch\n');
+  commitAll(wt, 'branch');
+  for (const file of conflicts) write(root, file, 'main\n');
+  write(root, 'automatic.txt', 'automatically merged\n');
+  commitAll(root, 'main');
+  sh(root, 'git', 'push', '-q', 'origin', 'main');
+  return { root, wt, conflicts, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+}
+
+function strings(value) {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(strings);
+  if (value && typeof value === 'object') return Object.values(value).flatMap(strings);
+  return [];
+}
+
+test('resolve 는 최초 충돌 경로와 병합 식별자를 워크트리별 증거에 보존한다', () => {
+  const { root, wt, conflicts, cleanup } = evidenceWorld();
+  try {
+    const started = resolve(root, '--worktree', wt);
+    assert.equal(started.code, 1, JSON.stringify(started.json));
+    assert.deepEqual(started.json.conflicts.map((c) => c.path).sort(), [...conflicts].sort());
+    const file = mergeEvidence(wt);
+    assert.ok(existsSync(file), '최초 충돌 증거가 있어야 한다');
+    const before = readFileSync(file, 'utf8');
+    const values = strings(JSON.parse(before));
+    for (const value of [...conflicts, wt, 'feat/7-x', sh(wt, 'git', 'rev-parse', 'HEAD'), sh(wt, 'git', 'rev-parse', 'MERGE_HEAD')]) {
+      assert.ok(values.includes(value), `증거에 ${JSON.stringify(value)}가 있어야 한다`);
+    }
+    assert.ok(!values.includes('automatic.txt'), '자동 병합 파일은 최초 충돌이 아니다');
+    assert.ok(!existsSync(path.join(sh(root, 'git', 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'samsara', 'merge-conflicts.json')));
+
+    write(wt, conflicts[0], 'resolved\n');
+    sh(wt, 'git', 'add', '--', conflicts[0]);
+    const resumed = resolve(root, '--worktree', wt);
+    assert.equal(resumed.json.alreadyInProgress, true);
+    assert.equal(readFileSync(file, 'utf8'), before, '재접속은 최초 증거를 덮어쓰지 않는다');
+  } finally {
+    cleanup();
+  }
+});
+
+test('rerere.autoupdate 가 켜져도 resolver 는 저장된 해소를 stage 하지 않는다', () => {
+  const { root, wt, conflicts, cleanup } = evidenceWorld();
+  try {
+    sh(wt, 'git', 'config', 'rerere.enabled', 'true');
+    sh(wt, 'git', 'config', 'rerere.autoupdate', 'true');
+    const first = spawnSync('git', ['merge', '--no-edit', 'origin/main'], { cwd: wt, encoding: 'utf8' });
+    assert.equal(first.status, 1);
+    for (const file of conflicts) write(wt, file, 'saved resolution\n');
+    sh(wt, 'git', 'add', '--', ...conflicts);
+    sh(wt, 'git', 'rerere');
+    sh(wt, 'git', 'merge', '--abort');
+
+    const started = spawnSync('node', [SCRIPT, 'resolve', '--worktree', wt], { cwd: root, encoding: 'utf8' });
+    assert.ok(existsSync(path.join(sh(wt, 'git', 'rev-parse', '--absolute-git-dir'), 'MERGE_HEAD')), 'rerere 해소 후에도 검토할 병합이 진행 중이어야 한다');
+    const index = sh(wt, 'git', 'ls-files', '--unmerged', '-z');
+    for (const file of conflicts) {
+      assert.ok(index.split('\0').some((entry) => entry.slice(entry.indexOf('\t') + 1) === file), `${JSON.stringify(file)}가 운영자의 stage 전에 미해소 상태여야 한다`);
+    }
+    for (const file of conflicts) assert.equal(readFileSync(path.join(wt, file), 'utf8'), 'saved resolution\n');
+    assert.equal(started.status, 1, started.stderr);
+    assert.deepEqual(JSON.parse(started.stdout).conflicts.map((c) => c.path).sort(), [...conflicts].sort());
+    assert.ok(existsSync(mergeEvidence(wt)), 'rerere 가 적용돼도 최초 충돌 증거를 기록한다');
+  } finally {
+    cleanup();
+  }
+});
+
+test('외부 병합에 재접속해도 이미 stage 된 경로의 최초 충돌 증거를 만들어 내지 않는다', () => {
+  const { root, wt, conflicts, cleanup } = evidenceWorld();
+  try {
+    const external = spawnSync('git', ['merge', '--no-edit', 'origin/main'], { cwd: wt, encoding: 'utf8' });
+    assert.equal(external.status, 1);
+    write(wt, conflicts[0], 'resolved\n');
+    sh(wt, 'git', 'add', '--', conflicts[0]);
+    assert.ok(!existsSync(mergeEvidence(wt)));
+    const resumed = resolve(root, '--worktree', wt);
+    assert.equal(resumed.json.alreadyInProgress, true);
+    assert.ok(!existsSync(mergeEvidence(wt)), '기존 병합의 과거 충돌을 추정해 기록하지 않는다');
+  } finally {
+    cleanup();
+  }
+});
+
+function seedEvidenceIfMissing(file) {
+  if (!existsSync(file)) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, '{"stale":true}\n');
+  }
+}
+
+test('새 관리 병합은 이전 증거를 사용하지 않는다', () => {
+  const { root, wt, cleanup } = evidenceWorld();
+  try {
+    const file = mergeEvidence(wt);
+    seedEvidenceIfMissing(file);
+    assert.equal(resolve(root, '--worktree', wt).code, 1);
+    assert.ok(existsSync(file), '새 병합의 최초 충돌 증거가 있어야 한다');
+    assert.notDeepEqual(JSON.parse(readFileSync(file, 'utf8')), { stale: true });
+  } finally {
+    cleanup();
+  }
+});
+
+test('resolve --abort 는 병합 증거를 정리한다', () => {
+  const { root, wt, cleanup } = evidenceWorld();
+  try {
+    assert.equal(resolve(root, '--worktree', wt).code, 1);
+    const file = mergeEvidence(wt);
+    seedEvidenceIfMissing(file);
+    const aborted = resolve(root, '--worktree', wt, '--abort');
+    assert.equal(aborted.code, 0, JSON.stringify(aborted.json));
+    assert.equal(aborted.json.aborted, true);
+    assert.ok(!existsSync(file), '중단된 병합의 증거를 정리한다');
+  } finally {
+    cleanup();
+  }
+});
+
+test('같은 부모의 새 병합에도 이전과 다른 인스턴스의 증거를 기록한다', () => {
+  const { root, wt, cleanup } = evidenceWorld();
+  try {
+    assert.equal(resolve(root, '--worktree', wt).code, 1);
+    const file = mergeEvidence(wt);
+    assert.ok(existsSync(file), '최초 병합의 증거가 있어야 한다');
+    const before = readFileSync(file, 'utf8');
+    const head = sh(wt, 'git', 'rev-parse', 'HEAD');
+    const incoming = sh(wt, 'git', 'rev-parse', 'MERGE_HEAD');
+    const aborted = resolve(root, '--worktree', wt, '--abort');
+    assert.equal(aborted.code, 0, JSON.stringify(aborted.json));
+    assert.equal(aborted.json.aborted, true);
+    assert.ok(!existsSync(file), '중단된 병합의 증거를 정리한다');
+    assert.equal(resolve(root, '--worktree', wt).code, 1);
+    assert.equal(sh(wt, 'git', 'rev-parse', 'HEAD'), head);
+    assert.equal(sh(wt, 'git', 'rev-parse', 'MERGE_HEAD'), incoming);
+    assert.notEqual(readFileSync(file, 'utf8'), before, '같은 부모라도 다른 병합 인스턴스로 식별한다');
+  } finally {
+    cleanup();
+  }
+});
+
+test('resolve --continue 성공은 최초 충돌 증거를 정리한다', () => {
+  const { root, wt, conflicts, cleanup } = evidenceWorld();
+  try {
+    assert.equal(resolve(root, '--worktree', wt).code, 1);
+    const file = mergeEvidence(wt);
+    seedEvidenceIfMissing(file);
+    for (const conflict of conflicts) write(wt, conflict, 'resolved\n');
+    sh(wt, 'git', 'add', '--', ...conflicts);
+    const done = resolve(root, '--worktree', wt, '--continue');
+    assert.equal(done.code, 0, JSON.stringify(done.json));
+    assert.equal(done.json.committed, true);
+    assert.ok(!existsSync(file), '완료된 병합의 증거를 정리한다');
   } finally {
     cleanup();
   }

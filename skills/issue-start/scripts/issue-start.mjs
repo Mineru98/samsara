@@ -68,6 +68,7 @@ import {
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { evaluateGate, reasonCodes, reportGate, writeGateRecord } from './issue-relations.mjs';
+import { validateGateRecord } from './issue-gate-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
@@ -175,7 +176,11 @@ export function downloadImage(url, dir, index, auth) {
  */
 function runGate(root, tracker, number, { allowPendingPredecessors = false, dryRun = false, command, issue } = {}) {
   const result = evaluateGate(tracker, number, { allowPendingPredecessors, issue });
-  if (!dryRun) writeGateRecord(root, result, { command });
+  if (!dryRun) {
+    const valid = validateGateRecord({ ...result, schemaVersion: 1, command }, number);
+    if (!writeGateRecord(root, result, { command })) fail('착수 게이트 기록 쓰기에 실패했다.');
+    if (!valid) fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');
+  }
   reportGate(result);
   return result;
 }
@@ -216,7 +221,11 @@ function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessor
       process.exit(2);
     }
   }
-  if (!issue) fail(`이슈 ${tracker.displayKey(number)} 를 읽지 못했다. 번호와 트래커 설정을 확인한다.`);
+  if (!issue) {
+    runGate(root, { provider: tracker.provider, issueLookup: () => ({ error: '이슈 조회 실패' }) }, number,
+      { dryRun, command: 'fetch' });
+    fail(`이슈 ${tracker.displayKey(number)} 를 읽지 못했다. 번호와 트래커 설정을 확인한다.`);
+  }
 
   const dir = issueDir(root, number);
   const imagesDir = path.join(dir, 'images');

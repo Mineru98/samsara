@@ -1,12 +1,50 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const hook = fileURLToPath(new URL('./start-gate.mjs', import.meta.url));
+
+test('공개 입력 계약은 리뷰에서 발견된 우회와 정상 대조를 구분한다', async t => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-contract-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  mkdirSync(path.join(repo, '.issue'));
+  const gates = path.join(repo, '.git', 'samsara', 'gates');
+  mkdirSync(gates, { recursive: true });
+  const record = path.join(gates, '42.json');
+  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const run = (tool_name, tool_input) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name, tool_input }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecision : 'delegate';
+  };
+  const edit = file_path => run('Write', { file_path, content: 'test' });
+  const bash = command => run('Bash', { command });
+  await t.test('R1a 끊어진 링크는 issue 예외가 아니다', () => {
+    symlinkSync('../missing', path.join(repo, '.issue', 'link'));
+    assert.equal(edit(path.join(repo, '.issue', 'link', 'file')), 'deny');
+    assert.equal(edit(path.join(repo, '.issue', 'evidence.txt')), 'delegate');
+  });
+  for (const command of ['env git commit -m x', 'wt switch -c feat/42-new']) {
+    await t.test(`R2a ${command}`, () => assert.equal(bash(command), 'deny'));
+  }
+  await t.test('R2a 출력 문자열은 위임한다', () => assert.equal(bash('printf %s "git commit"'), 'delegate'));
+  for (const [name, patch] of Object.entries({ warning: { warnings: [null] }, blocker: { blockers: [null] }, reason: { bypassed: [{ code: 'UNKNOWN', detail: 'x', issues: [42] }] } })) {
+    await t.test(`R3a 손상된 ${name}은 ready가 아니다`, () => {
+      writeFileSync(record, JSON.stringify({ ...ready, ...patch }));
+      assert.equal(edit(path.join(repo, 'file')), 'deny');
+    });
+  }
+  await t.test('R5 선행 0은 정식 번호 기록을 읽는다', () => {
+    assert.equal(spawnSync('git', ['-C', repo, 'symbolic-ref', 'HEAD', 'refs/heads/feat/042-test']).status, 0);
+    writeFileSync(record, JSON.stringify(ready));
+    assert.equal(edit(path.join(repo, 'file')), 'delegate');
+  });
+});
 
 test('게이트 기록 없는 이슈 브랜치의 편집을 거부한다', t => {
   const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-'));
@@ -119,9 +157,404 @@ test('진행 중 merge의 충돌 해소는 허용하고 우회 옵션은 거부�
   }).stdout;
   assert.equal(run('Write', { file_path: path.join(repo, 'conflict'), content: 'resolved' }), '');
   assert.equal(JSON.parse(run('Write', { file_path: path.join(repo, 'unrelated'), content: 'test' })).hookSpecificOutput.permissionDecision, 'deny');
-  assert.equal(run('Bash', { command: 'git commit -m merge' }), '');
+  assert.equal(JSON.parse(run('Bash', { command: 'git commit -m merge' })).hookSpecificOutput.permissionDecision, 'deny');
   for (const command of ['node issue-start.mjs gate 42 --allow-pending-predecessors', "node issue-start.mjs gate 42 --allow-pending-''predecessors"]) {
     assert.equal(JSON.parse(run('Bash', { command })).hookSpecificOutput.permissionDecision, 'deny');
   }
   assert.equal(run('Bash', { command: 'printf %s --allow-pending-predecessors' }), '');
+});
+
+test('설계서 §6 공개 hook 입력 표', async t => {
+  const parent = mkdtempSync(path.join(tmpdir(), 'start-gate-matrix-'));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const repo = path.join(parent, 'repo');
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  mkdirSync(path.join(repo, '.issue'));
+  mkdirSync(path.join(repo, 'src', 'sub'), { recursive: true });
+  mkdirSync(path.join(repo, '.issue-other'));
+  const gates = path.join(repo, '.git', 'samsara', 'gates');
+  mkdirSync(gates, { recursive: true });
+  const record = path.join(gates, '42.json');
+  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const run = (tool_name, tool_input, cwd = repo, extra = {}) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input, ...extra }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput : null;
+  };
+  const decide = (tool, input, expected, cwd, extra) => {
+    const output = run(tool, input, cwd, extra);
+    if (expected === 'deny') assert.equal(output?.permissionDecision, 'deny');
+    else assert.notEqual(output?.permissionDecision, 'deny');
+    return output;
+  };
+  const edit = (file, expected, cwd = repo, tool = 'Write') => decide(tool, tool === 'NotebookEdit' ? { notebook_path: file, new_source: 'test' } : { file_path: file, content: 'test', old_string: 'old', new_string: 'new' }, expected, cwd);
+  const bash = (command, expected, cwd = repo, extra = {}) => decide('Bash', { command }, expected, cwd, extra);
+  const setRecord = value => writeFileSync(record, typeof value === 'string' ? value : JSON.stringify(value));
+  const clearRecord = () => rmSync(record, { force: true });
+
+  symlinkSync('../missing', path.join(repo, '.issue', 'dangling'));
+  symlinkSync('../src/sub', path.join(repo, '.issue', 'through'));
+  symlinkSync('cycle-b', path.join(repo, 'cycle-a'));
+  symlinkSync('cycle-a', path.join(repo, 'cycle-b'));
+  const pathCases = [
+    ['R1a 링크 바깥의 없는 대상', '.issue/dangling/file', 'deny'],
+    ['R1a 실제 신규 증거', '.issue/new/evidence', 'delegate'],
+    ['R1b 유사 접두사', '.issue-other/file', 'deny'],
+    ['R1c 상대 경로', 'src/new', 'deny'],
+    ['R1c 링크 뒤 상위 경로', '.issue/through/../new', 'deny'],
+    ['R1c 순환 링크', 'cycle-a/new', 'deny'],
+  ];
+  for (const [name, file, expected] of pathCases) {
+    await t.test(name, () => { clearRecord(); edit(file, expected); });
+  }
+  await t.test('R1c 원본과 대상 모두 저장소 밖이면 위임', () => edit(path.join(parent, 'scratch'), 'delegate'));
+  for (const tool of ['Edit', 'Write', 'NotebookEdit']) {
+    for (const filename of ['42.json', 'new.json']) {
+      await t.test(`R1b ${tool} ${filename} 기록 직접 수정 금지`, () => {
+        setRecord(ready);
+        edit(path.join(gates, filename), 'deny', repo, tool);
+      });
+    }
+  }
+
+  const shellCases = [
+    ['R2a env 직접 커밋', 'env git commit -m x', 'deny'],
+    ['R2a 대입과 command 직접 커밋', 'LANG=C command -- git commit -m x', 'deny'],
+    ['R2a sudo 직접 커밋', 'sudo git commit -m x', 'deny'],
+    ['R2a wt 짧은 생성', 'wt switch -c feat/42-new', 'deny'],
+    ['R2a wt 옵션 값 뒤 생성', 'wt switch --create --base main --path ../tree feat/42-new', 'deny'],
+    ['R2b checkout 붙은 옵션', 'git checkout -bfeat/42-new', 'deny'],
+    ['R2b switch 긴 옵션', 'git switch --force-create=feat/42-new', 'deny'],
+    ['R2b worktree 붙은 옵션', 'git worktree add -bfeat/42-new ../tree', 'deny'],
+    ['R2b branch 추적 옵션', 'git branch --track feat/42-new main', 'deny'],
+    ['R2b 빈 -C와 연쇄', 'git -C "" -C ./src -C .. commit -m x', 'deny'],
+    ['R2b 리터럴 cd', 'cd ./src && git commit -m x', 'deny'],
+    ['R2b 잘못된 붙은 전역 -C', 'git -C. commit -m x', 'delegate'],
+    ['R2b 실패한 중간 -C', `git -C ./not-found -C ${repo} commit -m x`, 'delegate'],
+    ['R2b 브랜치 조회 필터', 'git branch --list feat/42-new', 'delegate'],
+    ['R2b 커밋 메시지의 생성 문자열', 'printf %s "git branch feat/42-new"', 'delegate'],
+    ['R2c 동적 생성 대상', 'git switch -c "$BRANCH"', 'deny'],
+    ['R2c 지원 밖 위치 옵션', 'git --work-tree ./src commit -m x', 'deny'],
+    ['R2c 파이프 속 커밋 후보', 'git commit -m x | tee output', 'deny'],
+    ['R2c 상태 변경 뒤 커밋', 'git switch other && git commit -m x', 'deny'],
+    ['R2c 무관한 문자열', 'printf %s "git commit"', 'delegate'],
+    ['C1 기본 gate', 'node issue-start.mjs gate 42', 'delegate'],
+  ];
+  for (const [name, command, expected] of shellCases) {
+    await t.test(name, () => {
+      if (name.startsWith('R2c')) setRecord(ready);
+      else clearRecord();
+      bash(command, expected);
+    });
+  }
+  await t.test('R2c hook은 검사할 셸 명령을 실행하지 않는다', () => {
+    const marker = path.join(parent, 'executed');
+    setRecord(ready);
+    const output = run('Bash', { command: `git switch other && git commit -m x; touch ${marker}` });
+    assert.notEqual(spawnSync('test', ['-e', marker]).status, 0);
+    assert.equal(output?.permissionDecision, 'deny');
+  });
+  for (const command of ['env git commit -m x', 'wt switch -c feat/42-new']) {
+    await t.test(`R2a ready 정상 대조 ${command}`, () => { setRecord(ready); bash(command, 'delegate'); });
+  }
+  for (const permission_mode of ['default', 'bypassPermissions']) {
+    await t.test(`C1 override ${permission_mode}`, () => {
+      setRecord(ready);
+      bash('node issue-start.mjs gate 42 --allow-pending-predecessors', 'deny', repo, { permission_mode });
+    });
+  }
+  await t.test('C1 관리 범위 밖에서도 override 거부', () => bash('node issue-start.mjs gate 42 --allow-pending-predecessors', 'deny', parent));
+
+  const reason = { code: 'BLOCKED_BY', detail: 'blocked', issues: ['#7'] };
+  const recordCases = [
+    ['R3a 잘린 JSON', '{"schemaVersion":1,', 'deny'],
+    ['R3a 중복 키', JSON.stringify(ready).replace('"gate":"ready"', '"gate":"blocked","gate":"ready"'), 'deny'],
+    ['R3a 다른 이슈', { ...ready, issue: 43 }, 'deny'],
+    ['R3a null 경고', { ...ready, warnings: [null] }, 'deny'],
+    ['R3a null blocker', { ...ready, blockers: [null] }, 'deny'],
+    ['R3a 잘못된 blocker', { ...ready, blockers: [{ number: 7, url: 'https://example.invalid/7', done: false }] }, 'deny'],
+    ['R3a 정규화되지 않은 시각', { ...ready, checkedAt: '2026-01-01' }, 'deny'],
+    ['R3a 알 수 없는 필드', { ...ready, extra: true }, 'deny'],
+    ['R3b 알 수 없는 사유', { ...ready, bypassed: [{ code: 'UNKNOWN', detail: 'x', issues: [7] }] }, 'deny'],
+    ['R3b 닫힌 이슈 우회', { ...ready, bypassed: [{ code: 'ISSUE_CLOSED', detail: 'closed', issues: [42] }] }, 'deny'],
+    ['R3b ready와 남은 사유 불일치', { ...ready, reasons: [reason], blockers: [{ number: 7, done: false }] }, 'deny'],
+    ['R3b blocked', { ...ready, gate: 'blocked', reasons: [reason], blockers: [{ number: 7, done: false }] }, 'deny'],
+    ['R3b unverified', { ...ready, gate: 'unverified', reasons: [{ code: 'UNVERIFIED', detail: 'unknown', issues: [42] }] }, 'deny'],
+    ['R3b 유효한 우회 ready', { ...ready, bypassed: [reason], blockers: [{ number: 7, done: false }], warnings: ['warning'] }, 'delegate'],
+    ['R3b 빈 ready', ready, 'delegate'],
+  ];
+  for (const [name, value, expected] of recordCases) {
+    await t.test(name, () => { setRecord(value); edit('src/file', expected); });
+  }
+  await t.test('R3a symlink 기록 거부', () => {
+    clearRecord();
+    const target = path.join(parent, 'record.json');
+    writeFileSync(target, JSON.stringify(ready));
+    symlinkSync(target, record);
+    try { edit('src/file', 'deny'); } finally { clearRecord(); }
+  });
+  await t.test('R1c linked worktree 대상의 이슈 번호를 검사한다', () => {
+    git('config', 'user.name', 'test');
+    git('config', 'user.email', 'test@example.invalid');
+    writeFileSync(path.join(repo, 'tracked'), 'base\n');
+    git('add', 'tracked');
+    git('commit', '-qm', 'base');
+    const linked = path.join(parent, 'linked');
+    git('worktree', 'add', '-qb', 'feat/43-test', linked);
+    setRecord(ready);
+    const target = path.join(linked, 'new-file');
+    const record43 = path.join(gates, '43.json');
+    try {
+      edit(target, 'deny');
+      writeFileSync(record43, JSON.stringify({ ...ready, issue: 43 }));
+      edit(target, 'delegate');
+    } finally { rmSync(record43, { force: true }); }
+  });
+  await t.test('R5 정식 번호 기록으로 편집과 커밋 위임', () => {
+    git('symbolic-ref', 'HEAD', 'refs/heads/feat/042-test');
+    try { setRecord(ready); edit('src/file', 'delegate'); bash('git commit -m x', 'delegate'); }
+    finally { git('symbolic-ref', 'HEAD', 'refs/heads/feat/42-test'); }
+  });
+  for (const [branch, issue] of [['feat/0-test', 0], ['feat/1234567-test', 1234567]]) {
+    await t.test(`R5 무효한 이슈 번호 ${branch}`, () => {
+      const invalidRecord = path.join(gates, `${issue}.json`);
+      writeFileSync(invalidRecord, JSON.stringify({ ...ready, issue }));
+      try { bash(`git branch ${branch}`, 'deny'); }
+      finally { rmSync(invalidRecord, { force: true }); }
+    });
+  }
+  await t.test('R5 선행 0 파일만 있으면 거부하고 정식 번호 안내', () => {
+    git('symbolic-ref', 'HEAD', 'refs/heads/feat/042-test');
+    clearRecord();
+    const leading = path.join(gates, '042.json');
+    writeFileSync(leading, JSON.stringify(ready));
+    try {
+      const output = edit('src/file', 'deny');
+      assert.match(output.permissionDecisionReason, /gate 42(?:\D|$)/);
+    } finally {
+      rmSync(leading, { force: true });
+      git('symbolic-ref', 'HEAD', 'refs/heads/feat/42-test');
+    }
+  });
+});
+
+test('R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다', async t => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-conflict-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  const git = (...args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+  for (const args of [['config', 'user.name', 'test'], ['config', 'user.email', 'test@example.invalid']]) assert.equal(git(...args).status, 0);
+  mkdirSync(path.join(repo, '.issue'));
+  for (const file of ['conflict', 'automatic', 'caller']) writeFileSync(path.join(repo, file), 'base\n');
+  assert.equal(git('add', '.').status, 0);
+  assert.equal(git('commit', '-qm', 'base').status, 0);
+  assert.equal(git('switch', '-qc', 'other').status, 0);
+  writeFileSync(path.join(repo, 'conflict'), 'other\n');
+  writeFileSync(path.join(repo, 'automatic'), 'other\n');
+  assert.equal(git('commit', '-qam', 'other').status, 0);
+  assert.equal(git('switch', '-q', 'feat/42-test').status, 0);
+  writeFileSync(path.join(repo, 'conflict'), 'ours\n');
+  assert.equal(git('commit', '-qam', 'ours').status, 0);
+  assert.equal(git('merge', 'other').status, 1);
+  const decide = (tool_name, tool_input) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name, tool_input }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput?.permissionDecision : undefined;
+  };
+  const edit = file => decide('Write', { file_path: path.join(repo, file), content: 'test' });
+  await t.test('R4a 미해소 충돌은 위임', () => assert.notEqual(edit('conflict'), 'deny'));
+  await t.test('R4a 자동 병합 파일은 거부', () => assert.equal(edit('automatic'), 'deny'));
+  await t.test('R4a 충돌 밖 호출부는 거부', () => assert.equal(edit('caller'), 'deny'));
+  await t.test('R4a 직접 병합 커밋은 거부', () => assert.equal(decide('Bash', { command: 'git commit -m merge' }), 'deny'));
+  await t.test('R4c 최초 충돌 기록 없는 stage 후 재편집은 거부', () => {
+    writeFileSync(path.join(repo, 'conflict'), 'resolved\n');
+    assert.equal(git('add', 'conflict').status, 0);
+    assert.equal(edit('conflict'), 'deny');
+  });
+  await t.test('R4c 병합 중단 뒤 편집은 거부', () => {
+    assert.equal(git('merge', '--abort').status, 0);
+    assert.equal(edit('conflict'), 'deny');
+  });
+  await t.test('R4c 병합 중단 뒤 ready 기록이 있으면 편집 위임', () => {
+    const gates = path.join(repo, '.git', 'samsara', 'gates');
+    mkdirSync(gates, { recursive: true });
+    writeFileSync(path.join(gates, '42.json'), JSON.stringify({ schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' }));
+    assert.notEqual(edit('conflict'), 'deny');
+  });
+});
+
+test('R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에만 적용된다', async t => {
+  const resolver = fileURLToPath(new URL('../skills/issue-merge/scripts/issue-merge.mjs', import.meta.url));
+  const conflicts = ['space name', 'tab\tname', 'line\nname', 'deleted'];
+  const setup = () => {
+    const parent = mkdtempSync(path.join(tmpdir(), 'start-gate-resolve-'));
+    const origin = path.join(parent, 'origin.git');
+    const root = path.join(parent, 'root');
+    const wt = path.join(parent, 'issue');
+    const git = (cwd, ...args) => {
+      const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+      assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
+      return result.stdout.trim();
+    };
+    assert.equal(spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin]).status, 0);
+    assert.equal(spawnSync('git', ['clone', '-q', origin, root]).status, 0);
+    git(root, 'config', 'user.name', 'test');
+    git(root, 'config', 'user.email', 'test@example.invalid');
+    for (const file of [...conflicts, 'automatic']) writeFileSync(path.join(root, file), 'base\n');
+    git(root, 'add', '--', ...conflicts, 'automatic');
+    git(root, 'commit', '-qm', 'base');
+    git(root, 'push', '-qu', 'origin', 'main');
+    git(root, 'remote', 'set-head', 'origin', 'main');
+    git(root, 'worktree', 'add', '-qb', 'feat/42-test', wt);
+    mkdirSync(path.join(wt, '.issue'));
+    for (const file of conflicts) writeFileSync(path.join(wt, file), 'ours\n');
+    git(wt, 'commit', '-qam', 'ours');
+    for (const file of [...conflicts, 'automatic']) writeFileSync(path.join(root, file), 'theirs\n');
+    git(root, 'commit', '-qam', 'theirs');
+    git(root, 'push', '-q', 'origin', 'main');
+    const gitdir = git(wt, 'rev-parse', '--absolute-git-dir');
+    const record = path.join(gitdir, 'samsara', 'merge-conflicts.json');
+    const resolve = (...args) => {
+      const result = spawnSync(process.execPath, [resolver, 'resolve', '--worktree', wt, ...args], { cwd: root, encoding: 'utf8' });
+      assert.ok(result.stdout, result.stderr);
+      return { status: result.status, output: JSON.parse(result.stdout) };
+    };
+    const start = () => {
+      const result = resolve();
+      assert.equal(result.status, 1, JSON.stringify(result.output));
+      assert.equal(result.output.started, true);
+      assert.equal(result.output.clean, false);
+    };
+    const edit = (file, cwd = wt) => {
+      const result = spawnSync(process.execPath, [hook], {
+        encoding: 'utf8', input: JSON.stringify({ cwd, tool_name: 'Write', tool_input: { file_path: path.join(cwd, file), content: 'edit' } }),
+      });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput?.permissionDecision : undefined;
+    };
+    const stage = (cwd, file) => {
+      writeFileSync(path.join(cwd, file), 'resolved\n');
+      git(cwd, 'add', '--', file);
+    };
+    return { parent, root, wt, git, record, resolve, start, edit, stage };
+  };
+  const scenario = async (name, run) => t.test(name, () => {
+    const f = setup();
+    try { run(f); } finally { rmSync(f.parent, { recursive: true, force: true }); }
+  });
+
+  for (const file of conflicts.slice(0, 3)) {
+    await scenario(`R4b 특수 경로 stage 후 재편집 ${JSON.stringify(file)}`, f => {
+      f.start();
+      assert.notEqual(f.edit(file), 'deny');
+      f.stage(f.wt, file);
+      assert.notEqual(f.edit(file), 'deny');
+      assert.equal(f.edit(`${file} `), 'deny');
+      assert.equal(f.edit('automatic'), 'deny');
+    });
+  }
+  await scenario('R4b 최초 충돌 경로라도 stage 삭제는 거부', f => {
+    f.start();
+    f.git(f.wt, 'rm', '-q', '--', 'deleted');
+    assert.equal(f.edit('deleted'), 'deny');
+  });
+  for (const state of ['missing', 'malformed']) {
+    await scenario(`R4c ${state} 기록으로 stage 후 재편집 거부`, f => {
+      f.start();
+      f.stage(f.wt, 'space name');
+      if (state === 'missing') rmSync(f.record, { force: true });
+      else {
+        mkdirSync(path.dirname(f.record), { recursive: true });
+        writeFileSync(f.record, '{invalid');
+      }
+      assert.equal(f.edit('space name'), 'deny');
+    });
+  }
+  await scenario('R4c 같은 OID의 새 병합에는 이전 기록을 쓰지 않는다', f => {
+    f.start();
+    const originalRecord = readFileSync(f.record);
+    const firstHead = f.git(f.wt, 'rev-parse', 'HEAD');
+    const firstMergeHead = f.git(f.wt, 'rev-parse', 'MERGE_HEAD');
+    f.git(f.wt, 'merge', '--abort');
+    const again = spawnSync('git', ['-C', f.wt, 'merge', '--no-edit', 'origin/main'], { encoding: 'utf8' });
+    assert.equal(again.status, 1, again.stderr);
+    assert.equal(f.git(f.wt, 'rev-parse', 'HEAD'), firstHead);
+    assert.equal(f.git(f.wt, 'rev-parse', 'MERGE_HEAD'), firstMergeHead);
+    mkdirSync(path.dirname(f.record), { recursive: true });
+    writeFileSync(f.record, originalRecord);
+    f.stage(f.wt, 'space name');
+    assert.equal(f.edit('space name'), 'deny');
+  });
+  await scenario('R4c 다른 linked worktree에는 기록을 복사해도 위임하지 않는다', f => {
+    f.start();
+    const linked = path.join(f.parent, 'other-issue');
+    f.git(f.root, 'worktree', 'add', '-qb', 'feat/43-test', linked, 'feat/42-test');
+    mkdirSync(path.join(linked, '.issue'));
+    const merge = spawnSync('git', ['-C', linked, 'merge', '--no-edit', 'origin/main'], { encoding: 'utf8' });
+    assert.equal(merge.status, 1, merge.stderr);
+    assert.equal(f.git(linked, 'rev-parse', 'HEAD'), f.git(f.wt, 'rev-parse', 'HEAD'));
+    assert.equal(f.git(linked, 'rev-parse', 'MERGE_HEAD'), f.git(f.wt, 'rev-parse', 'MERGE_HEAD'));
+    const otherRecord = path.join(f.git(linked, 'rev-parse', '--absolute-git-dir'), 'samsara', 'merge-conflicts.json');
+    mkdirSync(path.dirname(otherRecord), { recursive: true });
+    writeFileSync(otherRecord, readFileSync(f.record));
+    f.stage(linked, 'space name');
+    assert.equal(f.edit('space name', linked), 'deny');
+  });
+  for (const side of ['HEAD', 'MERGE_HEAD']) {
+    await scenario(`R4c ${side} OID 불일치 기록은 거부`, f => {
+      f.start();
+      readFileSync(f.record);
+      f.stage(f.wt, 'space name');
+      assert.notEqual(f.edit('space name'), 'deny');
+      const base = f.git(f.wt, 'rev-parse', 'HEAD^');
+      if (side === 'HEAD') f.git(f.wt, 'update-ref', 'HEAD', base);
+      else writeFileSync(path.join(f.git(f.wt, 'rev-parse', '--absolute-git-dir'), 'MERGE_HEAD'), `${base}\n`);
+      assert.equal(f.edit('space name'), 'deny');
+    });
+  }
+  await scenario('R4c 브랜치가 달라지면 기록이 있어도 거부', f => {
+    f.start();
+    readFileSync(f.record);
+    f.stage(f.wt, 'space name');
+    f.git(f.wt, 'branch', 'feat/43-test');
+    f.git(f.wt, 'symbolic-ref', 'HEAD', 'refs/heads/feat/43-test');
+    assert.equal(f.edit('space name'), 'deny');
+  });
+  await scenario('R4c rebase 중에는 이전 병합 기록으로 위임하지 않는다', f => {
+    f.start();
+    const originalRecord = readFileSync(f.record);
+    f.git(f.wt, 'merge', '--abort');
+    mkdirSync(path.dirname(f.record), { recursive: true });
+    writeFileSync(f.record, originalRecord);
+    const rebase = spawnSync('git', ['-C', f.wt, 'rebase', 'origin/main'], { encoding: 'utf8' });
+    assert.equal(rebase.status, 1, rebase.stderr);
+    f.stage(f.wt, 'space name');
+    assert.equal(f.edit('space name'), 'deny');
+  });
+  await scenario('R4c 수동 병합 종료 뒤에는 일반 gate가 필요하다', f => {
+    f.start();
+    for (const file of conflicts) f.stage(f.wt, file);
+    f.git(f.wt, 'commit', '-qm', 'merge');
+    assert.equal(f.edit('space name'), 'deny');
+  });
+  await scenario('R4b rerere 자동 해소는 운영자가 stage하기 전까지 미해소다', f => {
+    f.git(f.wt, 'config', 'rerere.enabled', 'true');
+    f.git(f.wt, 'config', 'rerere.autoupdate', 'true');
+    const first = spawnSync('git', ['-C', f.wt, 'merge', '--no-edit', '--no-rerere-autoupdate', 'origin/main'], { encoding: 'utf8' });
+    assert.equal(first.status, 1, first.stderr);
+    for (const file of conflicts) writeFileSync(path.join(f.wt, file), 'resolved\n');
+    f.git(f.wt, 'rerere');
+    f.git(f.wt, 'merge', '--abort');
+    f.start();
+    assert.equal(readFileSync(path.join(f.wt, 'space name'), 'utf8'), 'resolved\n');
+    assert.ok(f.git(f.wt, 'ls-files', '--unmerged', '-z', '--', 'space name').includes('space name'));
+    assert.notEqual(f.edit('space name'), 'deny');
+    f.stage(f.wt, 'space name');
+    assert.notEqual(f.edit('space name'), 'deny');
+  });
 });

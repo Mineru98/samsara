@@ -1,0 +1,358 @@
+import { realpathSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+
+const harmlessAssignments = new Set(['LANG', 'LC_ALL', 'TZ', 'TERM', 'NO_COLOR']);
+const issueRef = value => /^[^/]+\/\d+-[^/]+$/.test(value);
+const assignment = value => /^[a-zA-Z_][a-zA-Z0-9_]*=/.test(value);
+const name = value => path.basename(value);
+
+function substitutions(input) {
+  let output = '', quote = '', escaped = false;
+  const nested = [];
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (escaped) { output += c; escaped = false; continue; }
+    if (c === '\\' && quote !== "'") { output += c; escaped = true; continue; }
+    if (c === "'" && quote !== '"') { quote = quote ? '' : "'"; output += c; continue; }
+    if (c === '"' && quote !== "'") { quote = quote ? '' : '"'; output += c; continue; }
+    if (!quote && c === '#' && (i === 0 || /[\s;|&()]/.test(input[i - 1]))) {
+      while (i < input.length && input[i] !== '\n') output += input[i++];
+      if (i < input.length) output += '\n';
+      continue;
+    }
+    if (quote !== "'" && (c === '`' || ((c === '$' || (!quote && (c === '<' || c === '>'))) && input[i + 1] === '('))) {
+      const backtick = c === '`';
+      const start = i + (backtick ? 1 : 2);
+      let depth = 1, innerQuote = '', skip = false, end = start;
+      for (; end < input.length; end++) {
+        const d = input[end];
+        if (skip) { skip = false; continue; }
+        if (d === '\\' && innerQuote !== "'") { skip = true; continue; }
+        if (d === "'" && innerQuote !== '"') { innerQuote = innerQuote ? '' : "'"; continue; }
+        if (d === '"' && innerQuote !== "'") { innerQuote = innerQuote ? '' : '"'; continue; }
+        if (backtick && d === '`' && innerQuote !== "'") break;
+        if (!backtick && !innerQuote && d === '(') depth++;
+        if (!backtick && !innerQuote && d === ')' && --depth === 0) break;
+      }
+      nested.push(input.slice(start, end));
+      output += '$DYNAMIC';
+      i = Math.min(end, input.length - 1);
+      continue;
+    }
+    output += c;
+  }
+  return { output, nested };
+}
+
+function tokenize(input) {
+  const tokens = [];
+  let text = '', active = false, dynamic = false, quoted = false, quote = '', escaped = false;
+  const emit = () => {
+    if (active) tokens.push({ text, dynamic, quoted });
+    text = ''; active = false; dynamic = false; quoted = false;
+  };
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (escaped) { text += c; active = true; escaped = false; continue; }
+    if (quote === "'") {
+      if (c === "'") quote = '';
+      else text += c;
+      continue;
+    }
+    if (c === '\\') {
+      if (quote === '"' && !'$`"\\\n'.includes(input[i + 1])) { text += c; continue; }
+      escaped = true; active = true; continue;
+    }
+    if (quote === '"') {
+      if (c === '"') quote = '';
+      else { text += c; if (c === '$' || c === '`') dynamic = true; }
+      continue;
+    }
+    if (c === "'" || c === '"') { quote = c; quoted = true; active = true; continue; }
+    if (c === '$' || c === '`' || c === '*' || c === '?' || c === '[' || c === '~') dynamic = true;
+    if (c === '#' && !active) { while (i + 1 < input.length && input[i + 1] !== '\n') i++; continue; }
+    if (' \t\r'.includes(c)) { emit(); continue; }
+    if (';\n&|<>(){}'.includes(c)) {
+      emit();
+      let op = c;
+      if ((c === '&' || c === '|') && input[i + 1] === c) op += input[++i];
+      tokens.push({ op });
+      continue;
+    }
+    active = true; text += c;
+  }
+  if (quote || escaped) dynamic = true;
+  emit();
+  return tokens;
+}
+
+function heredocs(input) {
+  const lines = input.split('\n'), pending = [], nested = [];
+  const output = [];
+  for (const line of lines) {
+    if (pending.length) {
+      const document = pending[0];
+      if ((document.stripTabs ? line.replace(/^\t+/, '') : line) === document.end) pending.shift();
+      else if (!document.quoted) nested.push(...substitutions(line).nested);
+      output.push('');
+      continue;
+    }
+    output.push(line);
+    const tokens = tokenize(line);
+    for (let i = 0; i < tokens.length - 2; i++) {
+      if (tokens[i].op !== '<' || tokens[i + 1].op !== '<' || tokens[i + 2].op) continue;
+      let delimiter = tokens[i + 2];
+      let stripTabs = false;
+      if (delimiter.text.startsWith('-')) { stripTabs = true; delimiter = { ...delimiter, text: delimiter.text.slice(1) }; }
+      if (delimiter.text) pending.push({ end: delimiter.text, quoted: delimiter.quoted, stripTabs });
+      i += 2;
+    }
+  }
+  return { output: output.join('\n'), nested };
+}
+
+function directory(cwd, value) {
+  try {
+    let target = path.isAbsolute(value) ? path.parse(value).root : realpathSync(cwd);
+    for (const part of value.split(path.sep)) {
+      if (!part || part === '.') continue;
+      target = realpathSync(path.join(target, part));
+      if (!statSync(target).isDirectory()) return null;
+    }
+    return target;
+  } catch { return null; }
+}
+
+function localBranch(cwd, ref, deadline) {
+  if (!ref || ref.startsWith('-')) return false;
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return null;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  const result = spawnSync('git', ['show-ref', '--verify', '--quiet', `refs/heads/${ref}`], {
+    cwd, env, stdio: 'ignore', timeout: Math.max(1, Math.min(1500, remaining)),
+  });
+  return result.status === 0 ? true : result.status === 1 ? false : null;
+}
+
+function worktreeGuessRemote(cwd, deadline) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return null;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  const result = spawnSync('git', ['config', '--bool', '--get', 'worktree.guessRemote'], {
+    cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, Math.min(1500, remaining)),
+  });
+  if (result.status === 1) return false;
+  if (result.status !== 0) return null;
+  return result.stdout.trim() === 'true';
+}
+
+function branchAction(cwd, words, command, deadline) {
+  const tokens = [...words];
+  let options = true, unknown = false, createCount = 0, ref, refDynamic = false;
+  const positional = [];
+  const addRef = token => { createCount++; ref = token?.text; refDynamic = !token || token.dynamic; };
+  let detach = false, listing = false, deleting = false, rename = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i], value = token.text;
+    if (options && value === '--') { options = false; continue; }
+    if (options && value.startsWith('-') && value !== '-') {
+      if (command === 'branch' && ['--list', '-l', '--show-current'].includes(value)) { listing = true; continue; }
+      if (command === 'branch' && ['-d', '-D', '--delete'].includes(value)) { deleting = true; continue; }
+      if (command === 'branch' && ['-m', '-M', '--move', '-c', '-C', '--copy'].includes(value)) { rename = true; continue; }
+      if ((command === 'checkout' || command === 'worktree') && (value === '-b' || value === '-B')) { addRef(tokens[++i]); continue; }
+      if ((command === 'checkout' || command === 'worktree') && /^-[bB].+/.test(value)) { addRef({ text: value.slice(2), dynamic: token.dynamic }); continue; }
+      if (command === 'switch' && ['-c', '-C', '--create', '--force-create'].includes(value)) { addRef(tokens[++i]); continue; }
+      if (command === 'switch' && /^-[cC].+/.test(value)) { addRef({ text: value.slice(2), dynamic: token.dynamic }); continue; }
+      if (command === 'switch' && /^--(?:create|force-create)=/.test(value)) { addRef({ text: value.slice(value.indexOf('=') + 1), dynamic: token.dynamic }); continue; }
+      if (command === 'wt' && ['-c', '--create'].includes(value)) { createCount++; continue; }
+      if (command === 'wt' && ['--base', '-b', '--path', '--format'].includes(value)) { if (!tokens[++i]) unknown = true; continue; }
+      if (command === 'wt' && /^--(?:base|path|format)=/.test(value)) continue;
+      if (command === 'wt' && ['--no-cd', '--no-hooks'].includes(value)) continue;
+      if (['--detach', '-d'].includes(value) && command !== 'branch') { detach = true; continue; }
+      if (['--track', '--no-track'].includes(value) && ['branch', 'worktree'].includes(command)) continue;
+      if (['-f', '--force'].includes(value) && ['branch', 'worktree'].includes(command)) continue;
+      if (value === '--lock' && command === 'worktree') continue;
+      unknown = true;
+      continue;
+    }
+    positional.push(token);
+  }
+  if (listing || deleting || detach) return null;
+  if (command === 'branch' && !rename && positional.length === 0) return null;
+  if (command === 'branch') {
+    ref = (rename ? positional.at(-1) : positional[0])?.text;
+    refDynamic = (rename ? positional.at(-1) : positional[0])?.dynamic ?? true;
+    if (rename) unknown = true;
+    if (positional.length > 2) unknown = true;
+    createCount = 1;
+  }
+  if (command === 'wt' && createCount) {
+    ref = positional[0]?.text; refDynamic = positional[0]?.dynamic ?? true;
+    if (positional.length !== 1) unknown = true;
+  }
+  if (createCount) {
+    if (createCount !== 1 || !ref || refDynamic || unknown || (command === 'worktree' && positional.length !== 1 && positional.length !== 2) || (['switch', 'checkout'].includes(command) && positional.length > 1)) {
+      return ref && !refDynamic && !issueRef(ref) ? null : { kind: 'ambiguous', cwd, candidate: 'create' };
+    }
+    return { kind: 'create', cwd, ref };
+  }
+  if (unknown && positional.some(t => t.dynamic || issueRef(t.text))) return { kind: 'ambiguous', cwd, candidate: 'create' };
+  if (command === 'worktree') {
+    if (!positional.length) return null;
+    const item = positional[1] ?? positional[0];
+    const target = positional[1] ? item.text : path.basename(item.text.replace(/[\\/]+$/, ''));
+    if (item.dynamic) return { kind: 'ambiguous', cwd, candidate: 'create' };
+    if (!issueRef(target)) return null;
+    const exists = localBranch(cwd, target, deadline);
+    if (exists === true) return null;
+    if (!positional[1] && exists === false && worktreeGuessRemote(cwd, deadline) === false) return { kind: 'create', cwd, ref: target };
+    return { kind: 'ambiguous', cwd, candidate: 'create' };
+  }
+  if (command === 'checkout' || command === 'switch' || command === 'wt') {
+    if (!positional.length) return null;
+    const target = positional[0];
+    if (target.dynamic) return { kind: 'ambiguous', cwd, candidate: 'create' };
+    if (!issueRef(target.text)) return null;
+    if (localBranch(cwd, target.text, deadline) === true) return null;
+    if (command === 'checkout') {
+      try { if (statSync(path.resolve(cwd, target.text), { throwIfNoEntry: false })) return null; } catch {}
+    }
+    return { kind: 'ambiguous', cwd, candidate: 'create' };
+  }
+  return null;
+}
+
+function classify(words, cwd, deadline) {
+  if (!words.length) return { action: null, changes: false };
+  let i = 0, uncertain = false;
+  while (i < words.length) {
+    const word = words[i].text;
+    if (assignment(word)) { if (!harmlessAssignments.has(word.slice(0, word.indexOf('='))) || words[i].dynamic) uncertain = true; i++; continue; }
+    if (name(word) === 'sudo') {
+      uncertain = true; i++;
+      while (words[i]?.text.startsWith('-')) {
+        const option = words[i++].text;
+        if (['-u', '-g', '-h', '-p', '-C', '-D', '-R', '--user', '--group', '--host', '--chdir'].includes(option)) i++;
+        if (option === '--') break;
+      }
+      continue;
+    }
+    if (name(word) === 'env' || name(word) === 'command') {
+      const prefix = name(word); i++;
+      if (prefix === 'command' && ['-v', '-V'].includes(words[i]?.text)) return { action: null, changes: false };
+      if (prefix === 'env' && ['-S', '--split-string'].includes(words[i]?.text) && words[i + 1]) {
+        const nested = shellActions(words[i + 1].text, cwd, { deadline }).map(action => action.kind === 'commit' || action.kind === 'create' ? { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind } : action);
+        return { nested, changes: true };
+      }
+      if (words[i]?.text === '--') i++;
+      else if (words[i]?.text.startsWith('-')) {
+        uncertain = true;
+        while (words[i]?.text.startsWith('-')) {
+          const option = words[i++].text;
+          if (prefix === 'env' && ['-u', '--unset', '-C', '--chdir', '-S', '--split-string'].includes(option)) i++;
+          if (option === '--') break;
+        }
+      }
+      continue;
+    }
+    break;
+  }
+  const executable = name(words[i]?.text ?? '');
+  const args = words.slice(i + 1);
+  const isStart = executable === 'issue-start' || executable === 'issue-start.mjs';
+  const scriptIndex = executable === 'node' ? args.findIndex(w => name(w.text) === 'issue-start.mjs') : -1;
+  if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.text === '--allow-pending-predecessors' && !w.dynamic)) return { action: { kind: 'override' }, changes: true };
+  if (isStart || scriptIndex >= 0) return { action: null, changes: true };
+  if (executable === 'cd') return { cd: args, uncertain, action: null, changes: false };
+  if (executable === 'eval' && args.length) {
+    const nested = shellActions(args.map(arg => arg.text).join(' '), cwd, { deadline }).map(a => a.kind === 'commit' || a.kind === 'create' ? { kind: 'ambiguous', cwd, candidate: a.kind } : a);
+    return { nested, changes: true };
+  }
+  if ((executable === 'sh' || executable === 'bash' || executable === 'zsh') && args[0]?.text === '-c' && args[1]) {
+    const nested = shellActions(args[1].text, cwd, { deadline }).map(a => a.kind === 'commit' ? { kind: 'ambiguous', cwd, candidate: 'commit' } : a.kind === 'create' ? { kind: 'ambiguous', cwd, candidate: 'create' } : a);
+    return { nested, changes: true };
+  }
+  if (executable === 'wt' && args[0]?.text === 'switch') {
+    const action = branchAction(cwd, args.slice(1), 'wt', deadline);
+    return { action: uncertain && action?.kind === 'create' ? { kind: 'ambiguous', cwd, candidate: 'create' } : action, changes: true };
+  }
+  if (executable !== 'git') return { action: null, changes: false };
+  let j = 0, failed = false, dynamicDirectory = false;
+  while (j < args.length && args[j].text.startsWith('-')) {
+    const option = args[j++].text;
+    if (option === '-C') {
+      const value = args[j++];
+      if (!value) { failed = true; break; }
+      if (value.dynamic) { uncertain = true; dynamicDirectory = true; continue; }
+      if (dynamicDirectory && !path.isAbsolute(value.text)) continue;
+      const next = directory(cwd, value.text);
+      if (!next) { failed = true; break; }
+      cwd = next;
+    } else if (option.startsWith('-C')) { failed = true; break; }
+    else if (['--git-dir', '--work-tree', '-c', '--config-env'].includes(option)) { uncertain = true; if (!args[j++]) failed = true; }
+    else if (/^(--git-dir|--work-tree|--config-env)=/.test(option)) uncertain = true;
+    else { uncertain = true; }
+  }
+  if (failed) return { action: null, changes: false };
+  const sub = args[j++]?.text;
+  let action = null, changes = !['status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help'].includes(sub);
+  if (sub === 'commit' || (sub === 'merge' && args.slice(j).some(w => w.text === '--continue'))) action = { kind: 'commit', cwd };
+  else if (['switch', 'checkout', 'branch'].includes(sub)) {
+    action = branchAction(cwd, args.slice(j), sub, deadline);
+    changes = sub !== 'branch' || Boolean(action);
+  } else if (sub === 'worktree' && args[j]?.text === 'add') {
+    action = branchAction(cwd, args.slice(j + 1), 'worktree', deadline); changes = true;
+  }
+  if (uncertain && action && action.kind !== 'ambiguous') action = { kind: 'ambiguous', cwd, candidate: action.kind };
+  return { action, changes };
+}
+
+export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}) {
+  if (typeof command !== 'string' || typeof cwd !== 'string') return [];
+  const documents = heredocs(command);
+  const expanded = substitutions(documents.output);
+  expanded.nested.push(...documents.nested);
+  const tokens = tokenize(expanded.output);
+  const segments = [];
+  let words = [], preceding = null, redirection = false, redirectTarget = false;
+  for (const token of tokens) {
+    if (!token.op) {
+      if (redirectTarget) redirectTarget = false;
+      else words.push(token);
+      continue;
+    }
+    if (token.op === '<' || token.op === '>') { redirection = true; redirectTarget = true; continue; }
+    segments.push({ words, preceding, following: token.op, redirection });
+    words = []; preceding = token.op; redirection = false; redirectTarget = false;
+  }
+  segments.push({ words, preceding, following: null, redirection });
+  const actions = expanded.nested.flatMap(text => shellActions(text, cwd, { deadline }).map(action => {
+    if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
+    return action;
+  }));
+  let current = cwd, uncertain = false, stateChanged = false;
+  for (const segment of segments) {
+    const result = classify(segment.words, current, deadline);
+    if (result.cd) {
+      const args = result.cd[0]?.text === '--' ? result.cd.slice(1) : result.cd;
+      const target = args[0];
+      const allowed = args.length === 1 && !target.dynamic && (path.isAbsolute(target.text) || target.text.startsWith('./') || target.text.startsWith('../'));
+      const next = allowed ? directory(current, target.text) : null;
+      let logical = null;
+      try { if (allowed) logical = realpathSync(path.resolve(current, target.text)); } catch {}
+      if (!next || next !== logical || result.uncertain || segment.redirection || (segment.preceding && !['&&', ';', '\n'].includes(segment.preceding))) uncertain = true;
+      else if (segment.following === '&&') current = next;
+      else if (next !== current) uncertain = true;
+      continue;
+    }
+    const complex = segment.redirection || (segment.preceding && !['&&', ';', '\n'].includes(segment.preceding)) || (segment.following && !['&&', ';', '\n'].includes(segment.following));
+    const found = result.nested ?? (result.action ? [result.action] : []);
+    for (let action of found) {
+      if (action.kind !== 'override' && (complex || uncertain || stateChanged) && action.kind !== 'ambiguous') action = { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
+      actions.push(action);
+    }
+    if (result.changes) stateChanged = true;
+  }
+  return actions;
+}

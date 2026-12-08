@@ -1,157 +1,185 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shellCommands } from './issue-create.mjs';
+import { parseIssueRef, parseGateRecord } from '../skills/issue-start/scripts/issue-gate-contract.mjs';
+import { mergeEditAllowed } from '../skills/issue-merge/scripts/merge-conflict-evidence.mjs';
+import { shellActions } from './start-gate-shell.mjs';
+import { existingDirectory, inside, originalDirectory, resolveTarget } from './start-gate-path.mjs';
+
+const deadline = Date.now() + 4000;
+const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+env.LC_ALL = 'C';
+env.GIT_TERMINAL_PROMPT = '0';
+env.GIT_OPTIONAL_LOCKS = '0';
+const cache = new Map();
 
 function git(cwd, ...args) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const timeout = Math.min(600, deadline - Date.now());
+  if (timeout <= 0) throw new Error('git deadline expired');
+  const result = spawnSync('git', args, { cwd, env, encoding: 'utf8', timeout, maxBuffer: 4 * 1024 * 1024 });
+  if (result.error || result.status !== 0) {
+    if (!result.error && /not a git repository|must be run in a work tree/i.test(result.stderr || '')) return null;
+    throw new Error('git inspection failed');
+  }
+  return result.stdout;
 }
 
-function physicalPath(file, cwd) {
-  const root = path.isAbsolute(file) ? path.parse(file).root : '';
-  let current = root || realpathSync(cwd);
-  for (const part of file.slice(root.length).split(path.sep)) {
-    if (!part || part === '.') continue;
-    if (part === '..') { current = path.dirname(current); continue; }
-    current = path.join(current, part);
-    try { current = realpathSync(current); } catch (error) {
+function realDirectory(directory) {
+  try { return lstatSync(directory).isDirectory(); } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    throw error;
+  }
+}
+
+function context(location) {
+  const directory = realpathSync(existingDirectory(location));
+  if (cache.has(directory)) return cache.get(directory);
+  const top = git(directory, 'rev-parse', '--show-toplevel');
+  const line = value => {
+    if (value === null || !value.endsWith('\n')) throw new Error('invalid git output');
+    return value.slice(0, -1);
+  };
+  if (top === null) {
+    const metadata = git(directory, 'rev-parse', '--absolute-git-dir');
+    if (metadata === null) { cache.set(directory, null); return null; }
+    const gitdir = realpathSync(line(metadata));
+    const common = realpathSync(line(git(directory, 'rev-parse', '--path-format=absolute', '--git-common-dir')));
+    const result = { root: null, gitdir, common, managed: false };
+    cache.set(directory, result);
+    return result;
+  }
+  const root = realpathSync(line(top));
+  const gitdir = realpathSync(line(git(root, 'rev-parse', '--absolute-git-dir')));
+  const common = realpathSync(line(git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir')));
+  const list = git(root, 'worktree', 'list', '--porcelain', '-z');
+  const first = list.split('\0')[0];
+  if (!first?.startsWith('worktree ')) throw new Error('worktree inspection failed');
+  const main = realpathSync(first.slice(9));
+  const mainCommon = realpathSync(line(git(main, 'rev-parse', '--path-format=absolute', '--git-common-dir')));
+  if (common !== mainCommon) throw new Error('worktree mismatch');
+  const result = { root, gitdir, common, managed: realDirectory(path.join(root, '.issue')) || realDirectory(path.join(main, '.issue')) };
+  cache.set(directory, result);
+  return result;
+}
+
+function deny(message) {
+  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: message } }));
+  return true;
+}
+
+const uncertainMessage = '대상 또는 실행 위치를 확인할 수 없습니다. 명령을 분리하거나 issue-start를 사용하세요.';
+const protectedMessage = 'gate 및 병합 충돌 증거 기록은 편집 도구로 직접 수정할 수 없습니다.';
+
+function recordReady(repo, issue) {
+  let fd;
+  try {
+    const samsara = path.join(repo.common, 'samsara');
+    const gates = path.join(samsara, 'gates');
+    if (!realDirectory(samsara) || !realDirectory(gates)) return false;
+    const file = path.join(gates, `${issue}.json`);
+    if (!lstatSync(file).isFile()) return false;
+    fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
+    if (!fstatSync(fd).isFile()) return false;
+    return parseGateRecord(readFileSync(fd, 'utf8'), issue)?.gate === 'ready';
+  } catch { return false; }
+  finally { if (fd !== undefined) closeSync(fd); }
+}
+
+function checkGate(repo, ref) {
+  const parsed = parseIssueRef(ref);
+  if (parsed.kind === 'other') return false;
+  if (parsed.kind === 'invalid') return deny('유효한 이슈 번호의 브랜치명을 사용하세요.');
+  if (recordReady(repo, parsed.number)) return false;
+  const script = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
+  return deny(`착수 또는 병합 후 보정 편집 전 node ${JSON.stringify(script)} gate ${parsed.number} 를 실행하세요.`);
+}
+
+function currentRef(repo) {
+  const branch = git(repo.root, 'branch', '--show-current');
+  if (branch === null) throw new Error('branch inspection failed');
+  if (branch.trimEnd()) return branch.trimEnd();
+  for (const operation of ['rebase-merge', 'rebase-apply']) {
+    try {
+      const head = readFileSync(path.join(repo.gitdir, operation, 'head-name'), 'utf8').trimEnd();
+      if (head.startsWith('refs/heads/')) return head.slice('refs/heads/'.length);
+    } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
   }
-  return current;
+  return '';
 }
 
-function isGateFile(file) {
-  let current = path.dirname(file);
-  while (path.dirname(current) !== current) {
-    if (path.basename(current) === 'gates' && path.basename(path.dirname(current)) === 'samsara') {
-      const candidate = path.dirname(path.dirname(current));
-      try {
-        if (realpathSync(git(candidate, 'rev-parse', '--path-format=absolute', '--git-common-dir')) === candidate) return true;
-      } catch { return false; }
-    }
-    current = path.dirname(current);
+function mergeAllowed(repo, relative) {
+  try {
+    if (!lstatSync(path.join(repo.gitdir, 'MERGE_HEAD')).isFile()) return false;
+  } catch { return false; }
+  return mergeEditAllowed(repo.root, relative, { deadline });
+}
+
+function protectedTarget(file, repo) {
+  if (inside(file, path.join(repo.common, 'samsara', 'gates'))) return true;
+  if (inside(file, path.join(repo.gitdir, 'samsara', 'merge-conflicts.json'))) return true;
+  const worktrees = path.join(repo.common, 'worktrees');
+  if (inside(file, worktrees, true)) {
+    const segments = path.relative(worktrees, file).split(path.sep);
+    if (segments.length >= 3 && segments[1] === 'samsara' && segments[2] === 'merge-conflicts.json') return true;
   }
   return false;
 }
 
-function existingDirectory(directory) {
-  for (;;) {
-    const info = statSync(directory, { throwIfNoEntry: false });
-    if (info?.isDirectory()) return directory;
-    const parent = path.dirname(directory);
-    if (parent === directory) throw new Error('directory not found');
-    directory = parent;
+function editTarget(target, cwd) {
+  let resolved;
+  try { resolved = resolveTarget(target, cwd); } catch { return deny(uncertainMessage); }
+  let source, destination, cwdRepo;
+  try {
+    cwdRepo = context(cwd);
+    source = context(originalDirectory(resolved.original));
+    destination = context(path.dirname(resolved.resolved));
+  } catch { return deny(uncertainMessage); }
+  const repos = [cwdRepo, source, destination].filter(Boolean);
+  const paths = [resolved.original, resolved.resolved, ...resolved.visited];
+  if (repos.some(repo => paths.some(file => protectedTarget(file, repo)))) return deny(protectedMessage);
+  if (resolved.uncertain) {
+    if (repos.some(repo => repo.managed)) return deny(uncertainMessage);
+    return false;
   }
-}
-
-function inside(file, directory) {
-  const relative = path.relative(directory, file);
-  return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
-}
-
-function deny(message) {
-  console.log(JSON.stringify({ hookSpecificOutput: {
-    hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: message,
-  } }));
-  return true;
-}
-
-function shellAction(raw, cwd) {
-  const words = raw.map(word => word.replace(/'([^']*)'|"((?:\\.|[^"\\])*)"|\\(.)/gs, (_, single, double, escaped) => single ?? double?.replace(/\\([$`"\\])/g, '$1') ?? escaped));
-  if (words.includes('--allow-pending-predecessors')
-    && words.some(word => ['issue-start.mjs', 'issue-start'].includes(path.basename(word)))) return { directory: cwd, override: true };
-  if (words[0] === 'command') words.shift();
-  if (words[0] === 'wt' && words[1] === 'switch' && words.includes('--create')) {
-    return { directory: cwd, branch: words[words.indexOf('--create') + 1] };
-  }
-  if (words.shift() !== 'git') return;
-  while (words[0]?.startsWith('-')) {
-    const flag = words.shift();
-    if (flag === '-C' && words.length) cwd = physicalPath(words.shift(), cwd);
-    else if (flag.startsWith('-C') && flag.length > 2) cwd = physicalPath(flag.slice(2), cwd);
-    else if (['-c', '--git-dir', '--work-tree', '--namespace', '--config-env'].includes(flag)) words.shift();
-  }
-  const command = words.shift();
-  if (command === 'commit') return { directory: cwd, commit: true };
-  if (command === 'checkout' || command === 'switch' || (command === 'worktree' && words.shift() === 'add')) {
-    for (let i = 0; i < words.length; i++) {
-      const word = words[i];
-      if (['-b', '-B', '-c', '-C', '--create', '--force-create'].includes(word)) return { directory: cwd, branch: words[i + 1] };
-      const attached = word.match(/^(?:-[bBcC](.+)|--(?:create|force-create)=(.+))$/);
-      if (attached) return { directory: cwd, branch: attached[1] ?? attached[2] };
+  const targets = [...new Map([source, destination].filter(repo => repo && repo.managed).map(repo => [repo.root, repo])).values()];
+  for (const repo of targets) {
+    const issueDir = path.join(repo.root, '.issue');
+    const issueException = source?.root === repo.root && destination?.root === repo.root
+      && realDirectory(issueDir) && inside(resolved.original, issueDir, true) && inside(resolved.resolved, issueDir, true)
+      && !resolved.visited.some((file, index, all) => index > all.findIndex(p => inside(p, issueDir)) && !inside(file, issueDir));
+    if (issueException) continue;
+    let ref;
+    try { ref = currentRef(repo); } catch { return deny(uncertainMessage); }
+    if (source?.root === repo.root && destination?.root === repo.root && resolved.original === resolved.resolved && inside(resolved.resolved, repo.root, true)) {
+      if (mergeAllowed(repo, path.relative(repo.root, resolved.resolved))) continue;
     }
+    if (checkGate(repo, ref)) return true;
   }
-  if (command === 'branch' && !words.some(word => ['-d', '-D', '--delete', '-m', '-M', '--move'].includes(word))) {
-    const branch = words.find(word => /^[^/]+\/\d+-[^/]+$/.test(word));
-    if (branch) return { directory: cwd, branch };
-  }
+  return false;
 }
 
-function check(input, action) {
+function shellAction(action) {
+  if (action.kind === 'override') return deny('우회 확인을 보장할 수 없습니다. 사용자가 직접 터미널에서 실행하세요.');
+  let repo;
+  try { repo = context(action.cwd); } catch { return deny(uncertainMessage); }
+  if (!repo?.managed) return false;
+  if (action.kind === 'ambiguous') return deny(uncertainMessage);
+  try { return checkGate(repo, action.kind === 'create' ? action.ref : currentRef(repo)); }
+  catch { return deny(uncertainMessage); }
+}
+
+function check(input) {
   const tool = input.tool_name ?? input.toolName;
   const args = input.tool_input ?? input.toolInput ?? {};
   if (typeof input.cwd !== 'string') return;
-  if (['Bash', 'run_terminal_command'].includes(tool) && typeof args.command === 'string' && !action) {
-    for (const { cwd, words } of shellCommands(args.command, input.cwd)) {
-      const next = shellAction(words, cwd);
-      if (next && check(input, next)) return true;
-    }
-    return;
-  }
-  let directory;
-  let branch;
-  let override = false;
-  let commit = false;
   if (['Edit', 'Write', 'NotebookEdit'].includes(tool)) {
     const target = args.file_path ?? args.notebook_path;
-    if (typeof target !== 'string') return;
-    const file = physicalPath(target, input.cwd);
-    if (isGateFile(file)) return deny('gate 기록은 편집 도구로 직접 수정할 수 없습니다.');
-    directory = existingDirectory(path.dirname(file));
+    if (typeof target === 'string') editTarget(target, input.cwd);
   } else if (['Bash', 'run_terminal_command'].includes(tool) && typeof args.command === 'string') {
-    ({ directory, branch, override = false, commit = false } = action);
-  } else return;
-  let root;
-  try { root = git(directory, 'rev-parse', '--show-toplevel'); } catch { return; }
-  const common = git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir');
-  const main = git(root, 'worktree', 'list', '--porcelain').split('\n')[0]?.replace(/^worktree /, '');
-  if (![root, main].filter(Boolean).some(directory => statSync(path.join(directory, '.issue'), { throwIfNoEntry: false })?.isDirectory())) return;
-  if (override) {
-    return deny('우회 확인을 보장할 수 없습니다. 사용자가 직접 터미널에서 실행하세요.');
-  }
-  if (['Edit', 'Write', 'NotebookEdit'].includes(tool)
-    && inside(physicalPath(args.file_path ?? args.notebook_path, input.cwd), path.join(root, '.issue'))) return;
-  branch ??= git(root, 'branch', '--show-current');
-  const issue = branch.match(/^[^/]+\/(\d+)-[^/]+$/)?.[1];
-  if (!issue) return;
-  if (statSync(git(root, 'rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD'), { throwIfNoEntry: false })) {
-    if (commit) return;
-    if (['Edit', 'Write', 'NotebookEdit'].includes(tool)) {
-      const file = physicalPath(args.file_path ?? args.notebook_path, input.cwd);
-      const changed = git(root, 'diff', '--name-only', '-z', 'HEAD', 'MERGE_HEAD').split('\0');
-      if (changed.includes(path.relative(root, file))) return;
-    }
-  }
-  const record = path.join(common, 'samsara', 'gates', `${issue}.json`);
-  let ready = false;
-  try {
-    const value = JSON.parse(readFileSync(record, 'utf8'));
-    ready = value !== null && typeof value === 'object' && !Array.isArray(value)
-      && value.schemaVersion === 1 && ['gate', 'fetch', 'worktree'].includes(value.command)
-      && value.issue === Number(issue) && value.gate === 'ready'
-      && Array.isArray(value.reasons) && value.reasons.length === 0 && Array.isArray(value.bypassed)
-      && value.bypassed.every(reason => reason && typeof reason.code === 'string'
-        && !['ISSUE_CLOSED', 'PARENT_CLOSED'].includes(reason.code))
-      && Array.isArray(value.warnings) && Array.isArray(value.blockers)
-      && typeof value.checkedAt === 'string' && Number.isFinite(Date.parse(value.checkedAt));
-  } catch (error) {
-    if (!['ENOENT', 'EISDIR'].includes(error.code) && !(error instanceof SyntaxError)) throw error;
-  }
-  if (!ready) {
-    const script = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
-    return deny(`착수 또는 병합 후 보정 편집 전 node ${JSON.stringify(script)} gate ${issue} 를 실행하세요.`);
+    for (const action of shellActions(args.command, input.cwd, { deadline })) if (shellAction(action)) return;
   }
 }
 
