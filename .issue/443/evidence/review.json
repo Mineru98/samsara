@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 443,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "ocr 리뷰 대상 0개: Markdown 미지원, 별도 독립 문서 리뷰 수행",
+  "base": "main",
+  "mergeBase": "c00c73c3116e42a587aa719983fb9998b0f99c5d",
+  "reviewedSha": "7328eb8c7eb807730f0503cb90d7f6ef08736975",
+  "findings": []
+}
