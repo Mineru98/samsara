@@ -240,6 +240,7 @@ node <skill>/scripts/issue-merge.mjs resolve --worktree /Users/me/work/repo-issu
 - 저장 안 된 변경이 있으면 시작하지 않는다. 먼저 커밋하거나 치운다.
 - base 워크트리를 지정하면 거부된다.
 - 되돌리려면 `resolve --worktree <경로> --abort`.
+- 병합 커밋 뒤 리뷰 지적으로 보정 편집하기 전에 해당 워크트리에서 `issue-start.mjs gate <이슈번호>`를 실행한다.
 
 ### 해소 서브에이전트
 

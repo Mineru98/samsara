@@ -618,6 +618,7 @@ test('PreToolUse denies direct issue creation only in managed issue-first reposi
   assert.equal(run('gh issue create'), '');
   mkdirSync(settings);
   const decision = JSON.parse(run('gh issue create --title test')).hookSpecificOutput;
+  assert.equal(JSON.parse(run('gh issue new --title test')).hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(decision.permissionDecision, 'deny');
   assert.match(decision.permissionDecisionReason, /issue-create\.mjs create/);
   mkdirSync(path.join(repo, 'sub dir'));

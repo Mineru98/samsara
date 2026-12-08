@@ -9,7 +9,7 @@ SAMSARA 의 검사는 스킬과 그 스크립트를 거친 실행에만 걸립�
 | PR merge | `issue-merge merge` 에서 승인 기록, head·base·본문·checks 재검증, `--match-head-commit`, merge 뒤 merge commit 확인. base 에 merge queue 가 켜져 있으면 queue 에 넣는 데서 멈추고 `MERGE_QUEUED` 로 보류 | `gh pr merge`·웹 UI·API 직접 호출. base 를 원자적으로 고정하는 것(head 만 원자적으로 고정) |
 | 이슈 close | `issue-merge close` 에서 merge 승인과 PR `MERGED`·merge commit 확인. 이번 merge 의 통합 실패가 기록돼 있으면 `--integration passed` 없이 이슈를 닫을 수 없음 | 통합 테스트 실행과 통과 여부 확인, `gh issue close`·웹 UI, SAMSARA 를 거치지 않은 merge 의 자동 close |
 | 워크트리 정리 | `issue-merge cleanup` 이 실행 직전에 대상 워크트리와 상태를 다시 판정. 자동 판정을 통과하지 못하면 승인 기록이 있어야 지움. 미커밋 변경은 승인과 `--force` 가 있어야 버림. Worktrunk 워크트리는 dirty·locked 면 지우지 않음 | 자동 판정을 통과한 워크트리는 승인 기록 없이 지움. `git worktree remove`·`git push --delete` 직접 실행 |
-| 착수 | `issue-start` 의 `gate`·`fetch`·`worktree` 가 본문 선행 ∪ Blocked by, sub-issue, 조상 이슈를 실시간으로 판정해 ready 가 아니면 exit 2. 조회 실패·목록 잘림·gh 2.94.0 미만은 통과가 아니라 `UNVERIFIED`. `--allow-pending-predecessors` 로 넘긴 사유는 `<git-common-dir>/samsara/gates/<n>.json` 에 남고, 닫힌 이슈·조상은 넘길 수 없음(ADR-020) | `git worktree add`·`git switch` 직접 실행. 관계 필드가 없는 GHES 는 본문 선행만 봄(경고) |
+| 착수 | `issue-start` 의 `gate`·`fetch`·`worktree` 가 본문 선행 ∪ Blocked by, sub-issue, 조상 이슈를 실시간으로 판정해 ready 가 아니면 exit 2. PreToolUse hook은 일부 직접 Git 명령과 편집 도구에도 기록을 검사. `--allow-pending-predecessors` 로 넘긴 사유는 `<git-common-dir>/samsara/gates/<n>.json` 에 남고, 닫힌 이슈·조상은 넘길 수 없음(ADR-020) | hook이 없는 환경과 셸을 통한 파일 수정. 관계 필드가 없는 GHES 는 본문 선행만 봄(경고) |
 | 브랜치 push | `branch-push` 는 원격 head 가 로컬 HEAD 의 조상일 때만 force 없이 push. 아니면 exit 3 으로 멈춤(`REMOTE_HISTORY_REWRITE`, `REMOTE_AHEAD`, `REMOTE_HISTORY_UNVERIFIED`) | 사용자가 직접 실행하는 `git push --force` |
 | ontology guard | 검증기를 못 쓰면 막음. 스킬 폴더만 설치하면 `ISSUE_ONTOLOGY_ROOT` 없이는 막음 | guard 가 받는 사실은 호출 스크립트가 만듦. 사실 수집이 틀리면 guard 도 틀림 |
 | secret 검사 | 커밋할 변경의 추가된 줄에서 내장 패턴 8종을, 변경 파일에서 민감한 파일명(`.env`, `.npmrc`, 키 파일 등. `.env.example` 류는 제외)을 찾음. `.gitattributes`·textconv 로 가릴 수 없음. 검사하지 못한 파일이 있거나 검사할 변경이 없으면 통과로 표시하지 않음 | 패턴 밖 형식, 압축·암호화된 binary, 작업 브랜치 push(`branch-push`)와 Confluence 게시. 아래 [secret 검사의 한계](#secret-검사의-한계) 참고 |
@@ -37,6 +37,8 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 **SessionStart hook.** `hooks/check-cli.sh` 가 실행하는 외부 명령은 조회뿐입니다. 점검 대상 CLI 의 `--version`, 저장소 설정 위치를 찾는 `git rev-parse`·`git worktree list`, 설치 안내가 필요할 때 패키지 관리자를 찾는 `command -v` 입니다. 설치 명령은 출력만 하고 실행하지 않습니다. `~/.issue/settings.json` 에 `cli` 키를 쓰며, 쓸 때마다 `schemaVersion`·`updatedAt` 을 다시 적습니다.
 
 **이슈 생성 hook.** `hooks/issue-create.mjs`는 단순 명령과 리터럴 `cd` 경로를 검사해 실수를 줄입니다. 전체 셸 문법을 해석하거나 명령을 실행하지 않으므로 변수, 치환, 복잡한 제어 흐름과 실행 결과를 완전히 판정하지 못합니다. 보안 경계로 사용하지 마세요. 입력 검사에서 예외가 발생하면 명령을 허용하고 입력이나 설정 값을 제외한 진단을 표준 오류에 남깁니다.
+
+**착수 게이트 hook.** `PreToolUse`는 `.issue/`로 관리하는 저장소에서 이슈 브랜치 생성, 이슈 워크트리의 편집 도구와 커밋을 검사합니다. Git 공통 디렉터리에 기록된 게이트가 준비되지 않았거나 손상되면 거부하고 `issue-start.mjs gate`를 안내합니다. 진행 중인 병합의 충돌 해소는 허용하며, 병합 뒤 보정 편집은 게이트를 다시 확인합니다. `--allow-pending-predecessors`는 확인창을 보장할 수 없어 hook에서 거부하므로 사용자가 터미널에서 직접 실행합니다. 셸을 통한 파일 수정, 복잡한 셸 표현, hook을 끈 환경과 사용자가 직접 실행하는 명령은 막지 못합니다. 내부 오류는 진단 후 허용하므로 보안 경계가 아닙니다.
 
 **환경 준비 hook.** 워크트리의 `.config/wt.toml` 은 저장소에 커밋된 코드라 누구나 바꿀 수 있습니다. 그래서 `pre-start` hook 은 사용자가 명령을 보고 승인한 것만, 승인한 명령 그대로일 때만 실행합니다. 승인은 `<git-common-dir>/samsara/environment-approvals.json` 에 명령 sha256 으로 남습니다. 승인한 명령은 사용자 권한으로 실행되므로, 무엇을 하는지 읽고 승인합니다.
 
