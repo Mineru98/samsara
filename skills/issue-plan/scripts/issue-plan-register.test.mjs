@@ -389,6 +389,40 @@ test('sync는 사용자가 바꾼 보기 설정을 보존하며 상태를 갱신
   assert.equal(state.project.items.find(item => item.content.number === first.number).values.find(value => value.field.id === 'STATUS').optionId, 'done');
 });
 
+test('라벨 없는 계획 밖 선행이 열려 있으면 Backlog, 닫히면 Ready로 동기화한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'";
+  const first = issueFor(f, state, 'P01');
+  first.body = first.body.replace('## 선행 이슈\n\n없음', '## 선행 이슈\n\n- [#900](https://github.com/fixture/example/issues/900)');
+  state.issues.push({ id: 'EXT_900', number: 900, state: 'OPEN', labels: [{ name: 'enhancement' }], body: '일반 이슈 본문' });
+  f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  const status = () => state.project.items.find(item => item.content.number === first.number).values.find(value => value.field.id === 'STATUS').optionId;
+  assert.equal(status(), 'todo');
+  assert.ok(!state.project.items.some(item => item.content.number === 900));
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state(); assert.equal(status(), 'todo');
+  state.issues.find(issue => issue.number === 900).state = 'CLOSED'; f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state(); assert.equal(status(), 'option-Ready');
+
+  for (const labels of [[{ name: 'status:unknown' }], [{ name: 'status:open' }, { name: 'status:review' }]]) {
+    const external = state.issues.find(issue => issue.number === 900);
+    external.state = 'OPEN'; external.labels = labels; f.save(state);
+    const before = state.calls.length;
+    result = f.run('sync'); assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /상태 라벨/);
+    state = f.state(); assert.ok(!state.calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  }
+  state.issues.find(issue => issue.number === 900).labels = [];
+  state.issues.find(issue => issue.number === first.number).labels = []; f.save(state);
+  const before = state.calls.length;
+  result = f.run('sync'); assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /상태 라벨/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
 test('계획 밖 선행의 누락된 선행 구역은 빈 관계로 처리한다', (t) => {
   const f = registrationFixture(t); registerAll(f);
   let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);

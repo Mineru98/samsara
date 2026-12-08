@@ -83,7 +83,7 @@ export function desiredIssues(issues, repo, registered) {
     if (!Number.isSafeInteger(issue?.number) || issue.number < 1 || graph.has(issue.number)) throw new Error('이슈 번호 누락 또는 중복');
     if (!['OPEN', 'CLOSED'].includes(issue.state) || !Array.isArray(issue.labels) || typeof issue.body !== 'string') throw new Error(`#${issue.number}: 이슈 응답 누락`);
     const status = issue.labels.map(label => typeof label === 'string' ? label : label?.name).filter(name => typeof name === 'string' && /^status:/i.test(name));
-    if (issue.state !== 'CLOSED' && (status.length !== 1 || !['status:open', 'status:plan', 'status:in-process', 'status:review', 'status:close'].includes(status[0]))) throw new Error(`#${issue.number}: 상태 라벨 누락, 중복 또는 알 수 없는 값`);
+    if (issue.state !== 'CLOSED' && !(status.length === 0 && registered && !registered.has(issue.number)) && (status.length !== 1 || !['status:open', 'status:plan', 'status:in-process', 'status:review', 'status:close'].includes(status[0]))) throw new Error(`#${issue.number}: 상태 라벨 누락, 중복 또는 알 수 없는 값`);
     const sections = [...issue.body.matchAll(/^##\s+선행 이슈\s*$/gm)];
     const done = issue.state === 'CLOSED' || status[0] === 'status:close';
     if (sections.length !== 1 && !(sections.length === 0 && registered && !registered.has(issue.number))) throw new Error(`#${issue.number}: 선행 이슈 구역 누락 또는 중복`);
