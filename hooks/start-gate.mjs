@@ -68,7 +68,7 @@ function deny(message) {
   return true;
 }
 
-const uncertainMessage = '대상 또는 실행 위치를 확인할 수 없습니다. 명령을 분리하거나 issue-start를 사용하세요.';
+const uncertainMessage = '명령 또는 실행 위치를 확인할 수 없습니다. 리터럴 명령으로 분리하거나 사용자가 직접 터미널에서 실행하세요. 착수 판정은 issue-start.mjs gate를 사용하세요.';
 const protectedMessage = 'gate 및 병합 충돌 증거 기록은 편집 도구로 직접 수정할 수 없습니다.';
 
 function recordReady(repo, issue) {

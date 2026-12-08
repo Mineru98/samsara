@@ -46,6 +46,45 @@ test('공개 입력 계약은 리뷰에서 발견된 우회와 정상 대조를 
   });
 });
 
+test('셸 허용목록은 해석 불가 확장과 실행 경유를 ready와 무관하게 거부한다', async t => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-allowlist-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  mkdirSync(path.join(repo, '.issue'));
+  const gates = path.join(repo, '.git', 'samsara', 'gates');
+  mkdirSync(gates, { recursive: true });
+  const record = path.join(gates, '42.json');
+  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const decide = command => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name: 'Bash', tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecision : 'delegate';
+  };
+  const cases = [
+    ['glob와 변수 override', 'node issue-star[t].mjs gate 42 --allow-pending-$PRED'],
+    ['변수 인자', 'printf %s "$HOME"'],
+    ['glob 인자', 'printf %s *.mjs'],
+    ['ANSI-C 인용', "printf %s $'safe'"],
+    ['locale 인용', 'printf %s $"safe"'],
+    ['스크립트 경유', './script.sh'],
+    ['인터프리터 경유', 'python3 script.py'],
+    ['이름이 같은 다른 gate 스크립트', 'node issue-start.mjs gate 42'],
+    ['alias 호출', 'shortcut'],
+    ['git 설정 alias', 'git -c alias.shortcut=!true shortcut'],
+    ['git alias', 'git shortcut'],
+    ['대입', 'ALIAS=foo printf ok'],
+    ['하위 셸', '(printf ok)'],
+  ];
+  for (const state of ['missing', 'ready']) {
+    if (state === 'ready') writeFileSync(record, JSON.stringify(ready));
+    for (const [name, command] of cases) await t.test(`${state} ${name}`, () => assert.equal(decide(command), 'deny', command));
+  }
+  const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
+  for (const command of ['git status', 'printf %s "literal"', "printf %s '$(literal)'", `node '${issueStart}' gate 42`]) {
+    await t.test(`정적 명령 ${command}`, () => assert.equal(decide(command), 'delegate'));
+  }
+});
+
 test('게이트 기록 없는 이슈 브랜치의 편집을 거부한다', t => {
   const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
@@ -248,7 +287,7 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     ['프로세스 입력 치환', 'diff <(printf a) file', 'deny'],
     ['프로세스 출력 치환', 'printf a > >(cat)', 'deny'],
     ['단일 인용 리터럴 치환', "printf %s '$(printf x)'", 'delegate'],
-    ['래퍼 일반 명령', 'timeout 5 printf x', 'delegate'],
+    ['래퍼 일반 명령', 'timeout 5 printf x', 'deny'],
     ['ANSI-C 명령어', "$'git' commit -m x", 'deny'],
     ['ANSI-C 16진수 명령어', "$'\\x67it' commit -m x", 'deny'],
     ['ANSI-C 8진수 명령어', "$'\\547it' commit -m x", 'deny'],
@@ -259,8 +298,8 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     ['ANSI-C 제어 문자 출력도 거부', "printf %s $'\\cA'", 'deny'],
     ['locale 인용 확장 거부', 'printf %s $"$HOME"', 'deny'],
     ['locale 인용 명령 치환 거부', 'printf %s $"`printf x`"', 'deny'],
-    ['ANSI-C 이스케이프 없는 안전 출력', "printf %s $'safe'", 'delegate'],
-    ['locale 확장 없는 안전 출력', 'printf %s $"safe"', 'delegate'],
+    ['ANSI-C 이스케이프 없는 출력', "printf %s $'safe'", 'deny'],
+    ['locale 인용 출력', 'printf %s $"safe"', 'deny'],
     ['인접 인용 명령어', "g'i't commit -m x", 'deny'],
     ['큰따옴표 명령어', '"git" commit -m x', 'deny'],
     ['동적 명령어', '`printf git` commit -m x', 'deny'],
@@ -278,7 +317,7 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     ['R2b branch 추적 옵션', 'git branch --track feat/42-new main', 'deny'],
     ['R2b 빈 -C와 연쇄', 'git -C "" -C ./src -C .. commit -m x', 'deny'],
     ['R2b 리터럴 cd', 'cd ./src && git commit -m x', 'deny'],
-    ['R2b 잘못된 붙은 전역 -C', 'git -C. commit -m x', 'delegate'],
+    ['R2b 지원 밖 붙은 전역 -C', 'git -C. commit -m x', 'deny'],
     ['R2b 실패한 중간 -C', `git -C ./not-found -C ${repo} commit -m x`, 'delegate'],
     ['R2b 브랜치 조회 필터', 'git branch --list feat/42-new', 'delegate'],
     ['R2b 커밋 메시지의 생성 문자열', 'printf %s "git branch feat/42-new"', 'delegate'],
@@ -287,7 +326,7 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     ['R2c 파이프 속 커밋 후보', 'git commit -m x | tee output', 'deny'],
     ['R2c 상태 변경 뒤 커밋', 'git switch other && git commit -m x', 'deny'],
     ['R2c 무관한 문자열', 'printf %s "git commit"', 'delegate'],
-    ['C1 기본 gate', 'node issue-start.mjs gate 42', 'delegate'],
+    ['C1 기본 gate', `node '${fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url))}' gate 42`, 'delegate'],
   ];
   for (const [name, command, expected] of shellCases) {
     await t.test(name, () => {
@@ -488,8 +527,6 @@ test('R2 독립 리뷰의 불확실한 셸 후보는 ready로도 위임하지 �
   for (const [name, cwd, command] of [
     ['출력 문자열', repo, 'printf %s "if git commit -m test; then git branch feat/42-new; fi"'],
     ['조회 필터', repo, 'git branch --list feat/42-new'],
-    ['무관한 time 명령', repo, 'time printf hello'],
-    ['무관한 서브셸', repo, '(printf hello)'],
     ['관리 범위 밖 조회', parent, 'git status'],
     ['관리 범위 밖 커밋', parent, 'git commit -m test'],
   ]) {
@@ -568,7 +605,7 @@ test('독립 재리뷰 셸 줄 연속과 override 공개 입력', async t => {
     }
   }
   for (const state of ['missing', 'ready']) {
-    for (const command of ['printf %s hello', 'time printf hello', 'git status', `node '${issueStart}' gate 42`]) {
+    for (const command of ['printf %s hello', 'git status', `node '${issueStart}' gate 42`]) {
       await t.test(`무관한 명령 위임 ${state} ${command}`, () => {
         setState(state);
         assert.equal(run(command), undefined, command);

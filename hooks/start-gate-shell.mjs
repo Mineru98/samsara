@@ -1,6 +1,7 @@
 import { realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const harmlessAssignments = new Set(['LANG', 'LC_ALL', 'TZ', 'TERM', 'NO_COLOR']);
 const issueRef = value => /^[^/]+\/\d+-[^/]+$/.test(value);
@@ -8,6 +9,27 @@ const assignment = value => /^[a-zA-Z_][a-zA-Z0-9_]*=/.test(value);
 const name = value => path.basename(value);
 const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command', 'builtin']);
+const gitCommands = new Set(['add', 'branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
+const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
+
+function supportedSegment(words, cwd) {
+  if (!words.length) return true;
+  if (words.some(word => word.dynamic)) return false;
+  const [command, ...args] = words.map(word => word.text);
+  if (['printf', 'echo', 'print', 'cd'].includes(command)) return true;
+  if (command === 'node') {
+    return args.length === 3 && path.resolve(cwd, args[0]) === issueStart && args[1] === 'gate' && /^\d+$/.test(args[2]);
+  }
+  if (command === 'wt') return args[0] === 'switch';
+  if (command !== 'git') return false;
+  let i = 0;
+  while (i < args.length && args[i].startsWith('-')) {
+    if (args[i] === '-C' && args[i + 1] !== undefined) i += 2;
+    else if (args[i] === '--no-pager') i++;
+    else return false;
+  }
+  return gitCommands.has(args[i]);
+}
 
 function reinterpretedWords(words) {
   const names = words.map(word => name(word.text));
@@ -109,7 +131,7 @@ function tokenize(input) {
       continue;
     }
     if (!quote && c === '$' && (input[i + 1] === "'" || input[i + 1] === '"')) {
-      quote = input[++i] === "'" ? 'ansi' : '"'; quoted = true; active = true; continue;
+      quote = input[++i] === "'" ? 'ansi' : '"'; quoted = true; active = true; dynamic = true; continue;
     }
     if (quote === "'") {
       if (c === "'") quote = '';
@@ -425,7 +447,8 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
   const unsafe = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords)
-    || segments.some(segment => reinterpretedWords(segment.words));
+    || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
+    || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
   const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline }).map(action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
     return action;
