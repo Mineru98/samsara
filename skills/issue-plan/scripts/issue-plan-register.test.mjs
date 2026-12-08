@@ -730,6 +730,33 @@ test('수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 
   assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
 });
 
+test('수동 재개는 중첩 JSON을 보존하고 미해결 관계 토큰은 거부한다', (t) => {
+  const f = registrationFixture(t);
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  resolveBodies(f);
+
+  let state = f.state();
+  const remote = issueFor(f, state, 'P01');
+  const body = remote.body.replace('작업이 필요하다.', '작업이 필요하다.\n\nJSON 예시: {"outer":{"inner":1}}');
+  remote.body = `${body}\n{{P02}}\n`;
+  f.save(state);
+  const unresolved = f.run('register');
+  assert.notEqual(unresolved.status, 0, output(unresolved));
+  assert.match(output(unresolved), /자리표시자 잔존/);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  assert.equal(issueFor(f, f.state(), 'P01').body, `${body}\n{{P02}}\n`);
+
+  state = f.state(); issueFor(f, state, 'P01').body = body; f.save(state);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.match(resumed.stdout, /PLAN_COMPLETE=1/);
+  assert.equal(issueFor(f, f.state(), 'P01').body, body);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, true);
+  const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+});
+
 test('URL이 포함된 제목의 수동 치환은 재개하되 추가 관계와 중복은 거부한다', (t) => {
   const f = registrationFixture(t);
   f.plan.issues.find(issue => issue.key === 'P01').title = '[Plugin] https://example.com 기초';

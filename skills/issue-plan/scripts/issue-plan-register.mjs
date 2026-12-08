@@ -182,7 +182,7 @@ function expectedRelations(ctx, issue) {
 }
 function relationBodyErrors(ctx, data, issue, body) {
   const errors = [];
-  if (/\{\{|\}\}/.test(body)) errors.push('자리표시자 잔존');
+  if (/\{\{/.test(body)) errors.push('자리표시자 잔존');
   const lines = body.split(/\r?\n/);
   for (const [heading, keys] of Object.entries(expectedRelations(ctx, issue))) {
     const starts = lines.flatMap((line, index) => line.trim() === `## ${heading}` ? [index] : []);

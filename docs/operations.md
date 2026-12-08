@@ -47,7 +47,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 | 출력 | 남은 일 |
 | --- | --- |
 | `UNREGISTERED` | 이슈를 아직 만들지 못한 key |
-| `UNRESOLVED` | 본문의 key 토큰을 이슈 링크로 바꾸지 못한 key |
+| `UNRESOLVED` | 등록된 이슈 중 본문 또는 관계 연결 처리가 끝나지 않은 key |
 | `MILESTONE_PENDING` | 마일스톤을 배정하지 못한 key |
 | `TRACKING_PENDING` | `1` 이면 추적 이슈가 없음 |
 | `PLAN_COMPLETE` | `1` 이면 남은 일이 없음 |
