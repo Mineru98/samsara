@@ -17,10 +17,10 @@ const SOURCE_DIR = 'tools/shared';
 const ISSUE_SKILLS = ['issue-create', 'issue-end', 'issue-merge', 'issue-start'];
 
 export const SHARED_MODULES = [
-  { file: 'issue-common.mjs', skills: ISSUE_SKILLS },
-  { file: 'issue-exec.mjs', skills: [...ISSUE_SKILLS, 'issue-version'] },
-  { file: 'issue-lock.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'issue-review', 'issue-version'] },
-  { file: 'issue-settings.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'issue-review', 'issue-version'] },
+  { file: 'issue-common.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
+  { file: 'issue-exec.mjs', skills: [...ISSUE_SKILLS, 'issue-plan', 'issue-version'] },
+  { file: 'issue-lock.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'issue-plan', 'issue-review', 'issue-version'] },
+  { file: 'issue-settings.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'issue-plan', 'issue-review', 'issue-version'] },
   { file: 'issue-tracker.mjs', skills: ISSUE_SKILLS },
   { file: 'issue-docs.mjs', skills: ISSUE_SKILLS },
   { file: 'issue-media.mjs', skills: [...ISSUE_SKILLS, 'issue-version'] },
@@ -32,9 +32,9 @@ export const SHARED_MODULES = [
   { file: 'worktree-environment.mjs', skills: ['issue-end', 'issue-start'] },
   { file: 'issue-journal.mjs', skills: ['issue-merge', 'issue-start'] },
   { file: 'issue-scheduler-store.mjs', skills: ['issue-merge', 'issue-start'] },
-  { file: 'issue-redact.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'github-issue-pr-convention', 'issue-review', 'issue-version'] },
+  { file: 'issue-redact.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'github-issue-pr-convention', 'issue-plan', 'issue-review', 'issue-version'] },
   { file: 'issue-recovery.mjs', skills: ['issue-merge', 'issue-start'] },
-  { file: 'issue-history.mjs', skills: [...ISSUE_SKILLS, 'issue-review'] },
+  { file: 'issue-history.mjs', skills: [...ISSUE_SKILLS, 'issue-plan', 'issue-review'] },
   { file: 'prototype-serve.sh', skills: ISSUE_SKILLS },
   { file: 'issue-redact.sh', skills: ['herdr-orch', 'issue-watch'] },
 ];

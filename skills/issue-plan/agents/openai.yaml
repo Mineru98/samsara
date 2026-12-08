@@ -1,0 +1,4 @@
+interface:
+  display_name: "Issue Plan"
+  short_description: "Plan GitHub issue drafts and validate dependencies"
+  default_prompt: "Use $issue-plan to split the design into GitHub issue drafts, propose milestones, and validate dependencies before approval."
