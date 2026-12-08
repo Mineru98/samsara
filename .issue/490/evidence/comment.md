@@ -12,7 +12,7 @@
 | 미완료 목록 | `Blocked by #2` | `Blocked by #2` |
 | 완료 여부 | `false` | `false` |
 
-원본 출력은 `.issue/490/evidence/before/`와 `.issue/490/evidence/after/`에 있습니다. CLI 데이터 정합성 수정이므로 화면 캡처와 성능 측정은 해당하지 않습니다.
+원본 출력은 `.issue/490/evidence/before/`와 `.issue/490/evidence/after/`에 있습니다. 별도 CLI 재현은 `Parent #5`만 연결하고 `Blocked by #10`과 `Blocking #11`이 실패하는 가짜 트래커를 사용했습니다. `create`와 `link`를 변경 전후 각각 세 번 실행했으며, 모든 실행에서 `RELATIONS=incomplete`와 종료 코드 3을 확인했습니다. 실행 방법은 `.issue/490/evidence/reproduce-cli.cjs`에 있습니다. CLI 데이터 정합성 수정이므로 화면 캡처와 성능 측정은 해당하지 않습니다.
 
 ## 변경 파일
 
