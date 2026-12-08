@@ -1,0 +1,128 @@
+✔ 들여쓴 중복 관계 제목은 등록과 검증에서 거부한다 (10549.76765ms)
+ℹ   ## 선행 이슈
+verify exit=1
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ##  선행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ##  선행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ## 선행 이슈 ##
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ## 후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ##  후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ##  후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ## 후행 이슈 ##
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10594.685643
