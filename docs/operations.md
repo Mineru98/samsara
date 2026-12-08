@@ -56,7 +56,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 
 **등록을 시작한 뒤에는 `plan.json` 과 본문 초안을 고치지 않습니다.** `ledger.json` 에 두 내용의 해시가 있어 `register`·`status`·`verify`·`project`·`sync` 가 모두 멈춥니다.
 
-GitHub 이슈의 본문도 `PLAN_COMPLETE=1` 전에는 고치지 않습니다. 링크를 넣기 전의 본문이 바뀌면 `register` 가 덮지 않고 멈춰 등록이 끝나지 않습니다. 등록이 끝난 뒤의 본문·선행 관계 변경은 GitHub 이슈에서 하고 `sync` 로 반영합니다. 선행 관계를 바꾸면 `verify` 는 그때부터 계획과 다르다고 보고합니다.
+GitHub 이슈의 본문도 `PLAN_COMPLETE=1` 전에는 고치지 않습니다. 링크를 넣기 전의 본문이 바뀌면 `register` 가 덮지 않고 멈춰 등록이 끝나지 않습니다. 등록이 끝난 뒤의 본문·선행 관계 변경은 GitHub 이슈에서 하고, Projects 를 설정했다면 `sync` 로 반영합니다. 선행 관계를 바꾸면 `verify` 는 그때부터 계획과 다르다고 보고합니다.
 
 **`CREATE_UNCERTAIN` 인 경우.** 이슈가 만들어졌는지 알 수 없는 상태입니다. `register` 는 다시 만들지 않고 제목 검색 결과만 보여 주며, 이 상태를 푸는 명령은 없습니다. GitHub 에서 이슈가 있는지 확인한 뒤 `ledger.json` 을 복사해 두고 해당 항목을 고칩니다.
 
