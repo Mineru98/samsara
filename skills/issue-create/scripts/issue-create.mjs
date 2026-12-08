@@ -44,7 +44,7 @@ import { redact } from './issue-redact.mjs';
 import {
   git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
-  predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies,
+  predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies, isIssueDone,
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, resolveProviderConfig, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -635,6 +635,50 @@ function descendantDeadlock(tracker, root, ancestors) {
   return null;
 }
 
+function mixedRelationshipProblem(tracker, want, self) {
+  const issue = self ?? 0;
+  const edges = [
+    ...(want.parent ? [[want.parent, issue]] : []),
+    ...want.blockedBy.map(number => [issue, number]),
+    ...want.blocking.map(number => [number, issue]),
+  ];
+  if (!self && (!want.blockedBy.length || edges.length === want.blockedBy.length)) return null;
+
+  const proposed = new Map();
+  for (const [from, to] of edges) proposed.set(from, [...(proposed.get(from) ?? []), to]);
+  for (const [from, to] of edges) {
+    const pending = [to];
+    const visited = new Set();
+    while (pending.length) {
+      const number = pending.pop();
+      if (number === from) return `교착: Parent·선후 관계를 함께 확인한 결과 ${from ? `#${from}` : '새 이슈'} 에서 시작하는 의존이 순환한다.`;
+      if (visited.has(number)) continue;
+      visited.add(number);
+      pending.push(...(proposed.get(number) ?? []));
+      if (!number) continue;
+
+      const found = tracker.issueLookup(number);
+      if (found.missing || found.notIssue || isIssueDone(found.issue)) continue;
+      if (!found.issue) return `#${number} 이슈 조회 실패: ${found.error ?? '이슈 응답 없음'}`;
+      const { relations, error } = tracker.issueRelations(number);
+      if (!relations) return `#${number} 관계 조회 실패: ${error ?? '관계 응답 없음'}`;
+      const body = relationshipBody(found.issue.body);
+      const linkProblem = relationLinkProblems(tracker, body)[0];
+      if (linkProblem) return `#${number}: ${linkProblem}`;
+      pending.push(...predecessorNumbers(body));
+      for (const { nodes, totalCount } of [relations.subIssues, relations.blockedBy]) {
+        if (totalCount > nodes.length) return `#${number} 관계 목록이 잘려 교착을 확인할 수 없다.`;
+        for (const node of nodes) {
+          if (String(node.state).toUpperCase() === 'CLOSED') continue;
+          if (!sameIssueRepo(relations, node)) return `#${number} 의 다른 저장소 관계를 확인할 수 없다: ${node.url}`;
+          pending.push(node.number);
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * 관계를 걸기 전에 막을 것을 찾는다. 반환: 문제 문장 배열(비면 통과).
  * gh 가 관계를 읽을 수 있는지, Parent 가 열린 이슈인지, 선행에 Parent·조상이 있지 않은지(교착)를 본다.
@@ -685,7 +729,8 @@ export function relationPreflight(tracker, want, { self = null } = {}) {
       if (ancestors.includes(self)) return [`교착: 후행 #${successor} 의 Parent 사슬에 #${self} 이 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`];
     }
   }
-  return [];
+  const mixed = mixedRelationshipProblem(t, want, self);
+  return mixed ? [mixed] : [];
 }
 
 /**

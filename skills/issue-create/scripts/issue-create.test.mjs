@@ -998,3 +998,16 @@ test('Parent 조상을 간접 선행으로 기다리는 이슈를 등록하지 �
   assert.match(r.stderr, /교착: 선행 #5/);
   assert.equal(created(gh.calls()), 0);
 });
+
+test('Parent와 선후 관계가 섞인 교착을 연결 방향과 관계없이 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { body: withDeps([], [9]), subIssues: [10] },
+    9: { body: withDeps([5], []), blocking: [10] },
+    10: { parent: 5, blockedBy: [9] },
+  });
+  for (const r of [gh.link('5'), gh.link('9')]) {
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /교착/);
+  }
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
