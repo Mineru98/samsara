@@ -198,16 +198,29 @@ function trackingBody(ctx, data) {
   }).join('\n');
   return `## 배경\n\n계획의 진행 상황을 추적한다.\n\n## 요구사항\n\n| Wave | 계획 키 | 이슈 |\n| --- | --- | --- |\n${links}\n\n## 현재 동작 / 기대 동작\n\n등록된 작업의 착수 순서를 관리한다.\n\n## 완료 기준\n\n- [ ] 계획의 모든 작업을 확인한다.\n\n## 남은 결정 항목\n\n없음\n\n## 선행 이슈\n\n없음\n\n## 후행 이슈\n\n없음\n`;
 }
+function hasVersionLabel(remote, label) {
+  return remote.labels.some(item => (typeof item === 'string' ? item : item?.name) === label);
+}
+function listVersionLabels(repo, label) {
+  const labels = json(['label', 'list', '--repo', repo, '--search', label, '--limit', '1000', '--json', 'name,description']);
+  if (!Array.isArray(labels) || labels.some(item => typeof item?.name !== 'string')) throw new Error('저장소 라벨 목록이 불완전하다');
+  return labels;
+}
+function versionLabelPlan(ctx, repo, data) {
+  const label = ctx.plan.version;
+  const entries = [...ctx.plan.issues.map(issue => [issue.key, data.entries[issue.key]]), ...(ctx.plan.trackingIssue ? [['tracking', data.tracking]] : [])];
+  const repairs = entries.filter(([, entry]) => entry?.state === 'created' && !hasVersionLabel(view(repo, entry.number), label)).map(([key, entry]) => ({ key, number: entry.number }));
+  const needed = repairs.length > 0 || entries.some(([, entry]) => !entry?.number);
+  const create = needed && !listVersionLabels(repo, label).some(item => item.name === label);
+  return { label, create, repairs };
+}
 function reconcileVersionLabel(ctx, repo, data, entry) {
   const label = ctx.plan.version;
-  const hasLabel = remote => remote.labels.some(item => (typeof item === 'string' ? item : item?.name) === label);
+  const hasLabel = remote => hasVersionLabel(remote, label);
   if (!hasLabel(view(repo, entry.number))) {
-    const listLabels = () => {
-      const labels = json(['label', 'list', '--repo', repo, '--search', label, '--limit', '1000', '--json', 'name,description']);
-      if (!Array.isArray(labels) || labels.some(item => typeof item?.name !== 'string')) throw new Error('저장소 라벨 목록이 불완전하다');
-      return labels;
-    };
+    const listLabels = () => listVersionLabels(repo, label);
     if (!listLabels().some(item => item.name === label)) {
+      if (ctx.resuming && ctx.approvedVersionLabel !== label) throw new Error(`버전 라벨 생성 승인 필요: ${label}`);
       try {
         gh(['label', 'create', label, '--repo', repo, '--color', 'fbca04', '--description', `v${label.slice('version:'.length)} 릴리즈 대상 작업`]);
       } catch (error) {
@@ -222,10 +235,13 @@ function reconcileVersionLabel(ctx, repo, data, entry) {
   catch (error) { entry.versionLabelDone = false; throw error; }
 }
 function register(ctx, repo, data) {
+  ctx.resuming = [...Object.values(data.entries), data.tracking].some(entry => entry?.state === 'created');
   for (const entry of [...Object.values(data.entries), data.tracking]) {
     if (entry?.state === 'created') entry.versionLabelDone = false;
   }
   save(ctx, data);
+  const labelPlan = versionLabelPlan(ctx, repo, data);
+  if (ctx.resuming && labelPlan.create && ctx.approvedVersionLabel !== labelPlan.label) throw new Error(`버전 라벨 생성 승인 필요: ${labelPlan.label}. --dry-run으로 확인한다`);
   preflight(ctx, repo, data);
   milestones(ctx, repo);
   const failures = [];
@@ -401,11 +417,13 @@ function verify(ctx, repo, data) {
   if (errors.length) process.exitCode = 1;
 }
 
-export async function execute(command, file, { dryRun = false } = {}) {
+export async function execute(command, file, { dryRun = false, approvedVersionLabel } = {}) {
   let temp;
   try {
     if (resolveSetting('provider.type', { root: findRepoRoot() }).value === 'jira') throw new Error('issue-plan은 GitHub 전용이며 Jira는 지원하지 않는다');
     const ctx = load(file);
+    ctx.approvedVersionLabel = approvedVersionLabel;
+    if (approvedVersionLabel !== undefined && approvedVersionLabel !== ctx.plan.version) throw new Error('승인한 버전 라벨이 계획과 다르다');
     if (command === 'status') { status(ctx, ledger(ctx)); return; }
     const repo = repository();
     if (command === 'verify') { verify(ctx, repo, ledger(ctx, repo)); return; }
@@ -413,6 +431,7 @@ export async function execute(command, file, { dryRun = false } = {}) {
     ctx.temp = temp;
     if (dryRun) {
       const data = ledger(ctx, repo);
+      console.log(`VERSION_LABEL_PLAN=${JSON.stringify(versionLabelPlan(ctx, repo, data))}`);
       preflight(ctx, repo, data);
       for (const issue of ctx.plan.issues) if (!data.entries[issue.key]?.number) console.log(`DUPLICATES=${JSON.stringify({ key: issue.key, candidates: search(repo, issue.title) })}`);
       if (ctx.plan.trackingIssue && !data.tracking?.number) console.log(`DUPLICATES=${JSON.stringify({ key: 'tracking', candidates: search(repo, `[Docs] ${path.basename(ctx.dir)} 계획 추적`) })}`);

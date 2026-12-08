@@ -800,6 +800,10 @@ test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 �
   const denied = f.run('register');
   assert.notEqual(denied.status, 0, output(denied));
   assert.ok(f.state().calls.slice(start).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(start)));
+  const wrongStart = f.state().calls.length;
+  const wrong = f.run('register', '--approve-version-label', 'version:9.9.9');
+  assert.notEqual(wrong.status, 0, output(wrong));
+  assert.equal(f.state().calls.length, wrongStart);
   const approved = f.run('register', '--approve-version-label', f.plan.version);
   assert.equal(approved.status, 0, output(approved));
   assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
@@ -831,7 +835,7 @@ test('버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 �
   const numbers = new Map(before.issues.map(issue => [issue.title, issue.number]));
   before.denyVersion = false;
   f.save(before);
-  const recovered = f.run('register');
+  const recovered = f.run('register', '--approve-version-label', f.plan.version);
   assert.equal(recovered.status, 0, output(recovered));
   const after = f.state();
   assert.equal(after.issues.length, f.plan.issues.length + 1);
@@ -901,7 +905,7 @@ test('재등록은 일반 이슈와 추적 이슈의 누락된 버전 라벨을 
   const before = f.state();
   const numbers = before.issues.map(issue => issue.number).sort((a, b) => a - b);
   assert.equal(numbers.length, f.plan.issues.length + 1);
-  const recovered = f.run('register');
+  const recovered = f.run('register', '--approve-version-label', f.plan.version);
   assert.equal(recovered.status, 0, output(recovered));
   const after = f.state();
   assert.deepEqual(after.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
