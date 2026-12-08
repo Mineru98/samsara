@@ -760,6 +760,33 @@ test('관계 밖 중괄호가 있어도 편집을 보존하며 재개하고 빠�
   assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
 });
 
+test('들여쓴 일반 제목은 관계 구역의 경계다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const original = issueFor(f, f.state(), 'P04').body;
+  for (const spaces of [1, 2, 3]) for (const hashes of ['#', '##']) {
+    const state = f.state();
+    const edited = `${original}\n${' '.repeat(spaces)}${hashes} 추가 설명\n\n템플릿 예시 {{name}}\n`;
+    issueFor(f, state, 'P04').body = edited;
+    f.save(state);
+    const verified = f.run('verify');
+    const registered = f.run('register');
+    t.diagnostic(`indent=${spaces} heading=${hashes}\nverify exit=${verified.status}\n${output(verified)}register exit=${registered.status}\n${output(registered)}`);
+    assert.equal(verified.status, 0, output(verified));
+    assert.equal(registered.status, 0, output(registered));
+    assert.equal(issueFor(f, f.state(), 'P04').body, edited);
+  }
+  const state = f.state();
+  issueFor(f, state, 'P04').body = `${original}\n    ## 코드 예시\n\n템플릿 예시 {{name}}\n`;
+  f.save(state);
+  const verified = f.run('verify');
+  const registered = f.run('register');
+  assert.notEqual(verified.status, 0, output(verified));
+  assert.match(output(verified), /자리표시자 잔존/);
+  assert.notEqual(registered.status, 0, output(registered));
+  assert.match(output(registered), /자리표시자 잔존/);
+});
+
 test('수동 재개는 의존성 파서와 같은 관계 제목을 인식한다', (t) => {
   const f = registrationFixture(t);
   assert.notEqual(f.run('register').status, 0);
