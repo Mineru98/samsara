@@ -193,11 +193,11 @@ function branchAction(cwd, words, command, deadline) {
   }
   if (createCount) {
     if (createCount !== 1 || !ref || refDynamic || unknown || (command === 'worktree' && positional.length !== 1 && positional.length !== 2) || (['switch', 'checkout'].includes(command) && positional.length > 1)) {
-      return ref && !refDynamic && !issueRef(ref) ? null : { kind: 'ambiguous', cwd, candidate: 'create' };
+      return { kind: 'ambiguous', cwd, candidate: 'create' };
     }
     return { kind: 'create', cwd, ref };
   }
-  if (unknown && positional.some(t => t.dynamic || issueRef(t.text))) return { kind: 'ambiguous', cwd, candidate: 'create' };
+  if (unknown && (positional.length || command === 'worktree')) return { kind: 'ambiguous', cwd, candidate: 'create' };
   if (command === 'worktree') {
     if (!positional.length) return null;
     const item = positional[1] ?? positional[0];
@@ -264,7 +264,7 @@ function classify(words, cwd, deadline) {
   const scriptIndex = executable === 'node' ? args.findIndex(w => name(w.text) === 'issue-start.mjs') : -1;
   if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.text === '--allow-pending-predecessors' && !w.dynamic)) return { action: { kind: 'override' }, changes: true };
   if (isStart || scriptIndex >= 0) return { action: null, changes: true };
-  if (executable === 'cd') return { cd: args, uncertain, action: null, changes: false };
+  if (executable === 'cd' || executable === 'pushd' || executable === 'popd') return { cd: args, uncertain: true, action: null, changes: false };
   if (executable === 'eval' && args.length) {
     const nested = shellActions(args.map(arg => arg.text).join(' '), cwd, { deadline }).map(a => a.kind === 'commit' || a.kind === 'create' ? { kind: 'ambiguous', cwd, candidate: a.kind } : a);
     return { nested, changes: true };
@@ -282,6 +282,7 @@ function classify(words, cwd, deadline) {
   while (j < args.length && args[j].text.startsWith('-')) {
     const option = args[j++].text;
     if (option === '-C') {
+      uncertain = true;
       const value = args[j++];
       if (!value) { failed = true; break; }
       if (value.dynamic) { uncertain = true; dynamicDirectory = true; continue; }
@@ -294,7 +295,7 @@ function classify(words, cwd, deadline) {
     else if (/^(--git-dir|--work-tree|--config-env)=/.test(option)) uncertain = true;
     else { uncertain = true; }
   }
-  if (failed) return { action: null, changes: false };
+  if (failed) return { action: null, changes: false, unreachable: true };
   const sub = args[j++]?.text;
   let action = null, changes = !['status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help'].includes(sub);
   if (sub === 'commit' || (sub === 'merge' && args.slice(j).some(w => w.text === '--continue'))) action = { kind: 'commit', cwd };
@@ -306,6 +307,30 @@ function classify(words, cwd, deadline) {
   }
   if (uncertain && action && action.kind !== 'ambiguous') action = { kind: 'ambiguous', cwd, candidate: action.kind };
   return { action, changes };
+}
+
+function discoverCandidates(words, cwd, deadline) {
+  const commands = new Set(['commit', 'merge', 'branch', 'switch', 'checkout', 'worktree', 'status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help']);
+  if (['printf', 'echo', 'print'].includes(name(words[0]?.text ?? ''))) return [];
+  for (let i = 0; i < words.length; i++) {
+    const executable = name(words[i].text);
+    if (!['git', 'wt'].includes(executable)) continue;
+    const direct = classify(words.slice(i), cwd, deadline);
+    const found = direct.nested ?? (direct.action ? [direct.action] : []);
+    if (found.length) return found.map(action => action.kind === 'override' ? action : { ...action, kind: 'ambiguous', candidate: action.candidate ?? action.kind });
+    if (executable !== 'git' || direct.unreachable) continue;
+    const args = words.slice(i + 1);
+    const index = args.findIndex(word => commands.has(word.text));
+    if (index < 0) continue;
+    const sub = args[index].text;
+    const rest = args.slice(index + 1);
+    let candidate = null;
+    if (sub === 'commit' || (sub === 'merge' && rest.some(word => word.text === '--continue'))) candidate = 'commit';
+    else if (['branch', 'switch', 'checkout'].includes(sub)) candidate = branchAction(cwd, rest, sub, deadline)?.kind;
+    else if (sub === 'worktree' && rest[0]?.text === 'add') candidate = branchAction(cwd, rest.slice(1), 'worktree', deadline)?.kind;
+    if (candidate) return [{ kind: 'ambiguous', cwd, candidate }];
+  }
+  return [];
 }
 
 export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}) {
@@ -341,13 +366,14 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
       const next = allowed ? directory(current, target.text) : null;
       let logical = null;
       try { if (allowed) logical = realpathSync(path.resolve(current, target.text)); } catch {}
-      if (!next || next !== logical || result.uncertain || segment.redirection || (segment.preceding && !['&&', ';', '\n'].includes(segment.preceding))) uncertain = true;
-      else if (segment.following === '&&') current = next;
-      else if (next !== current) uncertain = true;
+      uncertain = true;
+      if (next && next === logical) current = next;
       continue;
     }
     const complex = segment.redirection || (segment.preceding && !['&&', ';', '\n'].includes(segment.preceding)) || (segment.following && !['&&', ';', '\n'].includes(segment.following));
-    const found = result.nested ?? (result.action ? [result.action] : []);
+    if (!result.action && !result.nested && !['printf', 'echo', 'print'].includes(name(segment.words[0]?.text ?? ''))
+      && segment.words.some(word => ['cd', 'pushd', 'popd'].includes(name(word.text)))) uncertain = true;
+    const found = result.nested ?? (result.action ? [result.action] : discoverCandidates(segment.words, current, deadline));
     for (let action of found) {
       if (action.kind !== 'override' && (complex || uncertain || stateChanged) && action.kind !== 'ambiguous') action = { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
       actions.push(action);

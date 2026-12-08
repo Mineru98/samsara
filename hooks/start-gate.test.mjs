@@ -343,6 +343,101 @@ test('설계서 §6 공개 hook 입력 표', async t => {
   });
 });
 
+test('R2 독립 리뷰의 불확실한 셸 후보는 ready로도 위임하지 않는다', async t => {
+  const parent = mkdtempSync(path.join(tmpdir(), 'start-gate-uncertain-'));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const repo = path.join(parent, 'repo');
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  mkdirSync(path.join(repo, '.issue'));
+  mkdirSync(path.join(repo, 'src'));
+  const gates = path.join(repo, '.git', 'samsara', 'gates');
+  mkdirSync(gates, { recursive: true });
+  const record = path.join(gates, '42.json');
+  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
+  const run = (cwd, command) => {
+    const result = spawnSync(process.execPath, [hook], {
+      encoding: 'utf8', input: JSON.stringify({ cwd, tool_name: 'Bash', tool_input: { command } }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput?.permissionDecision : undefined;
+  };
+  const uncertainCases = [
+    ['if 커밋', repo, 'if git commit -m test; then :; fi'],
+    ['time 커밋', repo, 'time git commit -m test'],
+    ['time 병합 계속', repo, 'time git merge --continue'],
+    ['pushd 커밋', parent, `pushd ${quote(repo)}; git commit -m test`],
+    ['관리 저장소에서 pushd 커밋', repo, 'pushd ./src && git commit -m test'],
+    ['서브셸 커밋', parent, `(cd ${quote(repo)} && git commit -m test)`],
+    ['외부에서 cd 성공 뒤 커밋', parent, `cd ${quote(repo)} && git commit -m test`],
+    ['관리 저장소에서 cd 성공 뒤 커밋', repo, 'cd ./src && git commit -m test'],
+    ['외부에서 git -C 커밋', parent, `git -C ${quote(repo)} commit -m test`],
+    ['관리 저장소에서 git -C 커밋', repo, 'git -C ./src commit -m test'],
+    ['외부에서 cd 세미콜론', parent, `cd ${quote(repo)}; git commit -m test`],
+    ['외부에서 cd 줄바꿈', parent, `cd ${quote(repo)}\ngit commit -m test`],
+    ['외부에서 env -C', parent, `env -C ${quote(repo)} git commit -m test`],
+    ['외부에서 git --git-dir', parent, `git --git-dir ${quote(path.join(repo, '.git'))} commit -m test`],
+    ['git --work-tree', repo, `git --work-tree ${quote(repo)} commit -m test`],
+    ['외부에서 git --git-dir 및 --work-tree', parent, `git --git-dir=${quote(path.join(repo, '.git'))} --work-tree=${quote(repo)} commit -m test`],
+    ['if worktree add', repo, 'if git worktree add -b feat/42-new ../new; then :; fi'],
+    ['time checkout -b', repo, 'time git checkout -b feat/42-new'],
+    ['서브셸 switch -c', repo, '(git switch -c feat/42-new)'],
+    ['if branch', repo, 'if git branch feat/42-new; then :; fi'],
+    ['time wt switch -c', repo, 'time wt switch -c feat/42-new'],
+    ['서브셸 wt switch --create', repo, '(wt switch --create feat/42-new)'],
+    ['외부에서 cd 뒤 branch 생성', parent, `cd ${quote(repo)}; git branch feat/42-new`],
+    ['외부에서 env -C 뒤 switch 생성', parent, `env -C ${quote(repo)} git switch -c feat/42-new`],
+    ['외부에서 git 위치 옵션 뒤 worktree 생성', parent, `git --git-dir=${quote(path.join(repo, '.git'))} --work-tree=${quote(repo)} worktree add -b feat/42-new ../new`],
+  ];
+  for (const [name, cwd, command] of uncertainCases) {
+    for (const state of ['missing', 'ready']) {
+      await t.test(`${name} (${state})`, () => {
+        if (state === 'ready') writeFileSync(record, JSON.stringify(ready));
+        else rmSync(record, { force: true });
+        assert.equal(run(cwd, command), 'deny', command);
+      });
+    }
+  }
+  const supportedCases = [
+    ['직접 커밋', repo, 'git commit -m test'],
+    ['직접 병합 계속', repo, 'git merge --continue'],
+    ['env와 command 커밋', repo, 'env LANG=C command -- git commit -m test'],
+    ['worktree add', repo, 'git worktree add -b feat/42-new ../new'],
+    ['checkout -b', repo, 'git checkout -b feat/42-new'],
+    ['switch -c', repo, 'git switch -c feat/42-new'],
+    ['branch', repo, 'git branch feat/42-new'],
+    ['wt switch -c', repo, 'wt switch -c feat/42-new'],
+    ['wt switch --create', repo, 'wt switch --create feat/42-new'],
+  ];
+  for (const [name, cwd, command] of supportedCases) {
+    for (const [state, expected] of [['missing', 'deny'], ['ready', undefined]]) {
+      await t.test(`지원 ${name} (${state})`, () => {
+        if (state === 'ready') writeFileSync(record, JSON.stringify(ready));
+        else rmSync(record, { force: true });
+        assert.equal(run(cwd, command), expected, command);
+      });
+    }
+  }
+  for (const [name, cwd, command] of [
+    ['출력 문자열', repo, 'printf %s "if git commit -m test; then git branch feat/42-new; fi"'],
+    ['조회 필터', repo, 'git branch --list feat/42-new'],
+    ['무관한 time 명령', repo, 'time printf hello'],
+    ['무관한 서브셸', repo, '(printf hello)'],
+    ['관리 범위 밖 조회', parent, 'git status'],
+    ['관리 범위 밖 커밋', parent, 'git commit -m test'],
+  ]) {
+    await t.test(`안전 대조 ${name}`, () => {
+      rmSync(record, { force: true });
+      assert.equal(run(cwd, command), undefined, command);
+    });
+  }
+  await t.test('hook은 후보 명령을 실행하지 않는다', () => {
+    const marker = path.join(parent, 'executed');
+    run(parent, `cd ${quote(repo)}; git commit -m test; touch ${quote(marker)}`);
+    assert.notEqual(spawnSync('test', ['-e', marker]).status, 0);
+  });
+});
+
 test('R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다', async t => {
   const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-conflict-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
