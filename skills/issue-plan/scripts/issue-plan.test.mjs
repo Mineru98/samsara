@@ -40,7 +40,7 @@ test('스킬의 초안 작성 전 준비 절차는 첫 계획을 Git에서 무�
   const skill = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8');
   const command = /```sh\n\s*(node --input-type=module [^\n]+)\n\s*```/.exec(skill)?.[1];
   assert.ok(command, '초안 작성 전 실행 명령이 필요하다');
-  const prepare = () => run('sh', ['-c', command.replace('<이 스킬 경로>', fileURLToPath(new URL('..', import.meta.url)))]);
+  const prepare = () => run('sh', ['-c', command.replace('<이 스킬 경로>', '$1'), '--', fileURLToPath(new URL('..', import.meta.url))]);
   let result = prepare(); assert.equal(result.status, 0, result.stderr);
   const ignore = readFileSync(path.join(root, '.gitignore'), 'utf8');
   result = prepare(); assert.equal(result.status, 0, result.stderr);
