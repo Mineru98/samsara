@@ -241,7 +241,11 @@ function reconcileVersionLabel(ctx, repo, data, entry) {
 function register(ctx, repo, data) {
   preflight(ctx, repo, data);
   const labelPlan = versionLabelPlan(ctx, repo, data);
-  if (ctx.approvedLabelPlan !== labelApproval(ctx, repo, labelPlan)) throw new Error('라벨 계획이 승인된 미리보기와 다르다. 새 --dry-run 미리보기를 승인한다');
+  if (ctx.approvedLabelPlan !== labelApproval(ctx, repo, labelPlan)) {
+    for (const { key } of labelPlan.repairs) (key === 'tracking' ? data.tracking : data.entries[key]).versionLabelDone = false;
+    if (labelPlan.repairs.length) save(ctx, data);
+    throw new Error('라벨 계획이 승인된 미리보기와 다르다. 새 --dry-run 미리보기를 승인한다');
+  }
   ctx.approvedCreate = labelPlan.create;
   ctx.approvedRepairs = new Set(labelPlan.repairs.map(item => item.number));
   ctx.originalNumbers = new Set([...Object.values(data.entries), data.tracking].filter(entry => entry?.state === 'created').map(entry => entry.number));
