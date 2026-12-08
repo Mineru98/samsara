@@ -1,0 +1,37 @@
+# after — 검증 명령 (commit 1189d104)
+
+$ node --test skills/*/scripts/*.test.mjs tools/shared/*.test.mjs tools/issue-ontology/*.test.mjs scripts/*.test.mjs hooks/*.test.mjs
+ℹ tests 1521
+ℹ pass 1519
+ℹ fail 0
+ℹ skipped 2
+
+$ node --test tools/shared/issue-relations.test.mjs   # 사유 5종 + ISSUE_CLOSED + ready, 교착 방지
+✔ #471 ready: 선행·관계가 없거나 모두 끝났으면 ready 이고 사유가 없다 (1.671293ms)
+✔ #471 BLOCKED_BY: 본문에는 없고 Blocked by 에만 있는 끝나지 않은 선행도 막는다 (0.17464ms)
+✔ #471 BLOCKED_BY: 본문 선행과 Blocked by 는 합집합이고, 다른 저장소 blocker 는 닫혀야 끝남이다 (0.227183ms)
+✔ #471 HAS_OPEN_SUB_ISSUES: 열린 sub-issue 가 남은 상위 이슈는 막고, 모두 닫히면 ready 다 (0.179264ms)
+✔ #471 PARENT_BLOCKED: 조상 이슈가 끝나지 않은 선행을 기다리면 하위 이슈도 막는다(조부모까지) (0.209168ms)
+✔ #471 PARENT_BLOCKED: 조상의 하위 이슈끼리 건 의존은 상속하지 않아 교착이 생기지 않는다 (0.155119ms)
+✔ #471 PARENT_CLOSED: 조상이 닫혔으면 막고, --allow-pending-predecessors 로도 넘길 수 없다 (0.112128ms)
+✔ #471 UNVERIFIED: 관계 조회 실패·gh 2.94.0 미만·목록 잘림·선행 조회 실패는 통과가 아니다 (0.200239ms)
+✔ #471 --allow-pending-predecessors 는 닫힘이 아닌 사유를 넘기고, 넘긴 사유를 결과에 남긴다 (0.104432ms)
+✔ #471 관계 필드가 없는 서버(GHES)는 본문 선행만 판정하고 경고하며, Jira 는 경고 없이 지금과 같다 (0.136544ms)
+✔ #471 의존 그래프(deps·scheduler·overview)는 Blocked by 를 간선으로 합치고 gate 와 같은 사유로 ready 에서 뺀다 (0.507023ms)
+✔ #471 unblocked 는 닫은 이슈의 blocking 목록도 후보로 보고 gate 로 ready 를 판정한다 (0.206591ms)
+✔ #471 gate 기록은 git common dir 의 samsara/gates/<n>.json 에 남는다(워크트리에서도 같은 곳) (25.306684ms)
+✔ #471 조상만 확인하지 못한 열린 이슈는 그래프에서 unknown 이 아니라 open 이고 UNVERIFIED 사유로 ready 에서 빠진다 (0.212351ms)
+ℹ pass 14
+ℹ fail 0
+
+$ node scripts/build-shared-modules.mjs --check
+shared modules: 21 sources, 87 copies match
+
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 138/138 match
+capability bundle: 3 copies match
+
+$ node scripts/verify-distribution.mjs   (커밋 75d03409 기준)
+not-run marketplace-install [T40] Claude Code·Codex 마켓플레이스 실제 설치
+not-run other-platforms     [T40] macOS·Windows 에서 같은 검사
+pass 12 · fail 0 · not-run 2
