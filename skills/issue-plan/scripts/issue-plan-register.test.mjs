@@ -222,6 +222,39 @@ test('issue-create가 없는 독립 설치에서도 status를 조회한다', (t)
   assert.match(result.stdout, /PLAN_COMPLETE=0/);
 });
 
+test('issue-create가 없는 독립 설치에서 이전 ledger의 정리된 본문만 채택한다', (t) => {
+  const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결' });
+  assert.notEqual(f.run('register').status, 0);
+  const state = f.state(), remote = issueFor(f, state, 'P03');
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const ledger = JSON.parse(readFileSync(ledgerFile, 'utf8'));
+  ledger.entries.P03.initialBody = remote.body.replace('작업이 필요하다.', '작업이 필요하다.\nGenerated with Claude Code');
+  writeFileSync(ledgerFile, JSON.stringify(ledger));
+  const originalLedger = readFileSync(ledgerFile);
+  const scripts = path.join(f.root, 'standalone', 'scripts');
+  cpSync(path.dirname(script), scripts, { recursive: true });
+  assert.ok(existsSync(path.join(scripts, 'issue-media.mjs')));
+  assert.ok(!existsSync(path.resolve(scripts, '../../issue-create/scripts/issue-create.mjs')));
+  const run = () => spawnSync(process.execPath, [path.join(scripts, 'issue-plan.mjs'), 'resolve', f.file, 'P03', '--adopt', String(remote.number)], { cwd: f.root, encoding: 'utf8', env: f.env });
+  const originalBody = remote.body;
+  remote.body += '\n사용자 편집\n'; f.save(state);
+  const rejected = run();
+  assert.notEqual(rejected.status, 0, output(rejected));
+  assert.match(output(rejected), /원격 본문/);
+  assert.deepEqual(readFileSync(ledgerFile), originalLedger);
+  remote.body = originalBody; f.save(state);
+  const before = f.state().calls.length;
+  const adopted = run();
+  assert.equal(adopted.status, 0, output(adopted));
+  const entry = JSON.parse(readFileSync(ledgerFile, 'utf8')).entries.P03;
+  assert.equal(entry.state, 'created');
+  assert.equal(entry.number, remote.number);
+  assert.equal(entry.initialBody, originalBody);
+  const after = f.state();
+  assert.equal(issueFor(f, after, 'P03').body, originalBody);
+  assert.ok(!after.calls.slice(before).some(({ args }) => args[0] === 'issue' && ['create', 'edit'].includes(args[1])));
+});
+
 test('Project 권한이 없으면 쓰기 전에 중단하고 갱신 명령을 안내한다', (t) => {
   const f = registrationFixture(t);
   registerAll(f);
