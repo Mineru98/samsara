@@ -539,14 +539,14 @@ export function declaredRelations(body, parent = null) {
 }
 
 const hasRelations = (want) => Boolean(want.parent) || want.blockedBy.length > 0 || want.blocking.length > 0;
+const issueRepo = (url) => String(url ?? '').replace(/\/issues\/\d+\/?$/, '').toLowerCase();
+const sameIssueRepo = (issue, node) => !node.url || !issue.url || issueRepo(node.url) === issueRepo(issue.url);
 
 /** 선언한 관계 중 관계 응답에 아직 없는 것. 다른 저장소의 같은 번호는 있는 것으로 치지 않는다. */
 export function missingRelations(relations, want) {
-  const home = String(relations?.url ?? '').replace(/\/issues\/\d+\/?$/, '');
-  const sameRepo = (node) => !node.url || !home || node.url.replace(/\/issues\/\d+\/?$/, '') === home;
-  const has = (list, n) => list.nodes.some((node) => node.number === n && sameRepo(node));
+  const has = (list, n) => list.nodes.some((node) => node.number === n && sameIssueRepo(relations, node));
   return {
-    parent: want.parent && !(relations.parent?.number === want.parent && sameRepo(relations.parent)) ? want.parent : null,
+    parent: want.parent && !(relations.parent?.number === want.parent && sameIssueRepo(relations, relations.parent)) ? want.parent : null,
     blockedBy: want.blockedBy.filter((n) => !has(relations.blockedBy, n)),
     blocking: want.blocking.filter((n) => !has(relations.blocking, n)),
   };
@@ -598,7 +598,15 @@ export function relationPreflight(tracker, want, { self = null } = {}) {
     chain.push(up.number);
     current = up.number;
   }
-  const deadlock = want.blockedBy.filter((n) => chain.includes(n));
+  const blockers = new Set(want.blockedBy);
+  if (self) {
+    const { relations, error } = t.issueRelations(self);
+    if (!relations) return [`#${self} 관계 조회 실패: ${error ?? '관계 응답 없음'}`];
+    const { nodes, totalCount } = relations.blockedBy;
+    if (totalCount > nodes.length) return [`#${self} Blocked by 목록이 잘려 교착을 확인할 수 없다.`];
+    for (const node of nodes) if (sameIssueRepo(relations, node)) blockers.add(node.number);
+  }
+  const deadlock = [...blockers].filter((n) => chain.includes(n));
   return deadlock.length
     ? [`교착: 선행 ${deadlock.map((n) => `#${n}`).join(' ')} 이 Parent 사슬(${chain.map((n) => `#${n}`).join(' → ')})에 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`]
     : [];

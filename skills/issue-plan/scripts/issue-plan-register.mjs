@@ -39,7 +39,7 @@ function ledger(ctx, repo) {
     if (entry.state === 'created') {
       const expected = `https://${value.repo}/issues/${entry.number}`;
       if (!Number.isSafeInteger(entry.number) || entry.number < 1 || entry.url?.toLowerCase() !== expected.toLowerCase() || numbers.has(entry.number)) throw new Error(`ledger 이슈 번호 또는 URL 오류: ${key}`);
-      if (key !== 'tracking' && (typeof entry.initialBody !== 'string' || typeof entry.bodyDone !== 'boolean' || typeof entry.milestoneDone !== 'boolean')) throw new Error(`ledger 후처리 상태 오류: ${key}`);
+      if (key !== 'tracking' && (typeof entry.initialBody !== 'string' || typeof entry.bodyDone !== 'boolean' || typeof entry.milestoneDone !== 'boolean' || (entry.relationsPending !== undefined && typeof entry.relationsPending !== 'boolean'))) throw new Error(`ledger 후처리 상태 오류: ${key}`);
       numbers.add(entry.number);
     } else if (entry.number != null) throw new Error(`ledger 이슈 상태 오류: ${key}`);
   }
@@ -48,7 +48,7 @@ function ledger(ctx, repo) {
 function save(ctx, value) { writeFileAtomic(ledgerPath(ctx), `${JSON.stringify(value, null, 2)}\n`); }
 function status(ctx, data) {
   const missing = ctx.plan.issues.filter(i => !data.entries[i.key]?.number).map(i => i.key);
-  const unresolved = ctx.plan.issues.filter(i => !data.entries[i.key]?.bodyDone).map(i => i.key);
+  const unresolved = ctx.plan.issues.filter(i => !data.entries[i.key]?.bodyDone || data.entries[i.key].relationsPending).map(i => i.key);
   const pendingMilestone = ctx.plan.issues.filter(i => !data.entries[i.key]?.milestoneDone).map(i => i.key);
   const tracking = Boolean(ctx.plan.trackingIssue && !data.tracking?.number);
   console.log(`UNREGISTERED=${JSON.stringify(missing)}`);
@@ -202,7 +202,19 @@ function register(ctx, repo, data) {
     const issue = ctx.plan.issues.find(item => item.key === key);
     let entry = data.entries[key];
     if (entry?.number) {
-      try { applyMilestone(ctx, repo, data, issue); } catch (e) { failures.push(`${key}: ${e.message}`); }
+      try {
+        if (entry.relationsPending) {
+          const remote = view(repo, entry.number);
+          if (remote.body !== entry.initialBody) throw new Error(`#${entry.number}: 원격 본문이 변경되어 관계를 자동 연결하지 않는다`);
+          const result = create(['link', String(entry.number), '--repo', repo]);
+          if (result.status !== 0 || !/^RELATIONS=ok$/m.test(result.stdout)) {
+            throw new Error(`#${entry.number} 관계 연결 실패: ${(result.stderr || result.stdout || '').trim()}`);
+          }
+          delete entry.relationsPending;
+          save(ctx, data);
+        }
+        applyMilestone(ctx, repo, data, issue);
+      } catch (e) { failures.push(`${key}: ${e.message}`); }
       continue;
     }
     if (entry?.state === 'uncertain' || entry?.state === 'creating') {
@@ -212,6 +224,7 @@ function register(ctx, repo, data) {
       continue;
     }
     if (issue.predecessors.some(token => !data.entries[keyOf(token)]?.number)) { failures.push(`${key}: 선행 이슈 미등록`); continue; }
+    if (issue.predecessors.some(token => data.entries[keyOf(token)].relationsPending)) { failures.push(`${key}: 선행 이슈 관계 연결 미완료`); continue; }
     try {
       const targets = search(repo, issue.title);
       const review = reviewFile(ctx, issue, targets);
@@ -223,21 +236,24 @@ function register(ctx, repo, data) {
       const output = `${result.stdout || ''}\n${result.stderr || ''}`;
       const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(output)?.[1]);
       const url = /^ISSUE_URL=(\S+)$/m.exec(output)?.[1];
-      if (result.status !== 0 || !number || !url) {
+      const relationsPending = result.status === 3 && /^RELATIONS=incomplete$/m.test(output);
+      if ((!relationsPending && result.status !== 0) || !Number.isSafeInteger(number) || number < 1 || url?.toLowerCase() !== `https://${repo}/issues/${number}`.toLowerCase()) {
         const state = creationState(result, output);
         data.entries[key].state = state;
         save(ctx, data);
         throw new Error(`${state === 'failed' ? '생성 실패' : 'CREATE_UNCERTAIN'}: ${output.trim()}`);
       }
       entry = data.entries[key] = { state: 'created', number, url, initialBody: body, milestoneDone: false, bodyDone: false };
+      if (relationsPending) entry.relationsPending = true;
       save(ctx, data);
+      if (relationsPending) throw new Error(`#${number} 관계 연결 미완료. register를 다시 실행해 기존 이슈에 연결한다.`);
       applyMilestone(ctx, repo, data, issue);
     } catch (e) { failures.push(`${key}: ${e.message}`); }
   }
-  for (const issue of ctx.plan.issues) if (data.entries[issue.key]?.number) {
+  for (const issue of ctx.plan.issues) if (data.entries[issue.key]?.number && !data.entries[issue.key].relationsPending) {
     try { applyBody(ctx, repo, data, issue); } catch (e) { failures.push(`${issue.key}: ${e.message}`); }
   }
-  if (ctx.plan.trackingIssue && ctx.plan.issues.every(i => data.entries[i.key]?.number) && !data.tracking?.number) {
+  if (ctx.plan.trackingIssue && ctx.plan.issues.every(i => data.entries[i.key]?.number && !data.entries[i.key].relationsPending) && !data.tracking?.number) {
     const issue = { key: 'tracking', title: `[Docs] ${path.basename(ctx.dir)} 계획 추적`, type: 'documentation' };
     if (data.tracking?.state === 'creating' || data.tracking?.state === 'uncertain') {
       try { const found = search(repo, issue.title); failures.push(`추적 이슈 생성 결과 불확실; 검색 결과 ${JSON.stringify(found)}`); }
@@ -292,7 +308,7 @@ function verify(ctx, repo, data) {
   for (const issue of ctx.plan.issues) {
     const e = data.entries[issue.key];
     if (!e?.number) { errors.push(`${issue.key}: 미등록`); continue; }
-    if (!e.bodyDone || !e.milestoneDone) errors.push(`${issue.key}: 본문 또는 마일스톤 후처리 미완료`);
+    if (!e.bodyDone || !e.milestoneDone || e.relationsPending) errors.push(`${issue.key}: 본문, 마일스톤 또는 관계 후처리 미완료`);
     try { remotes.set(issue.key, view(repo, e.number)); } catch (err) { errors.push(`${issue.key}: ${err.message}`); }
   }
   const graph = new Map(), byNumber = new Map();

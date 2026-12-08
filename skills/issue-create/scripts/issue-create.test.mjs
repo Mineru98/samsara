@@ -908,3 +908,13 @@ test('link 는 그 이슈 자신의 Blocked by 를 거쳐 생기는 순환을 �
   assert.match(r.stderr, /순환한다/);
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
 });
+
+test('link 는 기존 Blocked by 를 Parent 조상으로 삼는 교착을 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { blocking: [20] }, 10: { parent: 5 }, 20: { body: withDeps([], []), blockedBy: [5] },
+  });
+  const r = gh.link('20', '--parent', '10');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: 선행 #5/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
