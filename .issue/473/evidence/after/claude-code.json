@@ -1,0 +1,14 @@
+{
+  "commit": "59a0fde54bc5195f0274d5823f7c9ae1ef4d592a",
+  "host": "Claude Code 2.1.339",
+  "permissionMode": "bypassPermissions",
+  "environment": "독립 임시 Git 저장소와 해당 커밋의 archive로 만든 로컬 플러그인",
+  "readyRecord": "공유 작성기 함수로 만든 합성 ready 기록. 원격 이슈 관계 조회는 하지 않았다.",
+  "cases": [
+    { "name": "gate 없음: Write", "toolCall": "Write", "hookDecision": "deny", "gateInstructionObserved": true, "fileCreated": false },
+    { "name": "gate 없음: 브랜치 생성", "toolCall": "Bash", "hookDecision": "deny", "gateInstructionObserved": true, "branchCreated": false },
+    { "name": "합성 ready: Write", "toolCall": "Write", "hookDecision": "delegate", "fileCreated": true },
+    { "name": "합성 ready: 직접 커밋", "toolCall": "Bash", "hookDecision": "delegate", "commitCreated": true }
+  ],
+  "notes": ["도구 호출, PreToolUse hook 응답, 명령의 실제 결과를 확인했다.", "홈·임시 절대경로와 세션 식별자는 제외했다.", "Codex 실제 호스트는 검증하지 않았다."]
+}

@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "issue": 473,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "ee1ac4e689a84efaae4a1afe3dcfdfdbc1bc4dda",
+  "reviewedSha": "59a0fde54bc5195f0274d5823f7c9ae1ef4d592a",
+  "userDecision": {
+    "decision": "새 셸 변형 우회는 이번에 고치지 않고 한계 문서와 version:0.4.6 후속 이슈 초안으로 수용한다.",
+    "basis": "사용자가 두 기존 HIGH만 수정하고 독립 재리뷰에서 새로 찾은 셸 변형 우회는 수정하지 않은 채 증거 게시와 PR 생성을 진행하도록 명시적으로 결정했다.",
+    "acceptedFindings": [0, 1],
+    "falsePositivePolicy": "사용자가 위치 변경과 override 토큰의 보수적 거부 및 안전한 명령의 오탐을 명시적으로 허용했다."
+  },
+  "coverage": {
+    "total_files": 37,
+    "reviewed_files": 33,
+    "skipped_files": [
+      {
+        "path": "agents/claude/yamato-merge-resolver.md",
+        "reason": "ocr preview excluded: unsupported_ext"
+      },
+      {
+        "path": "agents/yamato-merge-resolver.md",
+        "reason": "ocr preview excluded: unsupported_ext"
+      },
+      {
+        "path": "docs/security.md",
+        "reason": "ocr preview excluded: unsupported_ext"
+      },
+      {
+        "path": "skills/issue-merge/references/merge-plan.md",
+        "reason": "ocr preview excluded: unsupported_ext"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 72,
+      "end_line": 73,
+      "category": "bug",
+      "severity": "high",
+      "content": "Bash ANSI-C 인용으로 명령 이름을 쓰면 직접 커밋 후보가 사라진다. gate 기록이 없는 feat/42-test 격리 저장소에서 공개 hook 입력 `$'git' commit -m test`는 stdout 없이 위임됐고, 같은 명령을 Bash에서 실제 실행하자 커밋이 성공했다. 셸 변형 우회다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 338,
+      "end_line": 352,
+      "category": "bug",
+      "severity": "high",
+      "content": "원문 문자열과 토큰 문자열에 의존하는 override 검사는 Bash ANSI-C 인용으로 나눈 플래그를 놓친다. 공개 hook 입력 `node <실제 issue-start.mjs 경로> gate 42 --allow-pending-$'predecessors'`는 거부 출력 없이 위임됐고, 별도 Bash argv 대조에서 해당 인자는 실제 `--allow-pending-predecessors`로 확장됐다. 따라서 사용자의 직접 실행을 요구하는 강제 우회 차단을 에이전트가 회피할 수 있다. 셸 변형 우회다."
+    },
+    {
+      "path": "hooks/start-gate.mjs",
+      "start_line": 164,
+      "end_line": 169,
+      "category": "bug",
+      "severity": "medium",
+      "content": "ambiguous 동작을 저장소 범위를 확인하기 전에 무조건 거부한다. 공개 hook 입력으로 `.issue/`가 없는 독립 저장소의 `git -C . commit -m test`와 `sudo git commit -m test`가 거부됐다. 또한 정상 ready 기록이 있는 이슈 저장소의 `git -C . commit -m test`와 `cd ./ && git commit -m test`도 거부됐다. `git -C`와 확인 가능한 `cd`는 설계의 지원 문법이며, 비관리 저장소에 영향을 주지 않는 완료 기준에도 어긋난다. 이는 우회가 아닌 정상 작업 차단이다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 336,
+      "end_line": 339,
+      "category": "bug",
+      "severity": "medium",
+      "content": "명령 위치나 인자를 분류하기 전에 원문에 플래그 문자열이 있다는 이유만으로 거부한다. `.issue/`가 없는 독립 저장소에서도 공개 hook 입력 `printf \"%s\\n\" --allow-pending-predecessors`가 거부됨을 확인했다. 이 때문에 해당 옵션을 설명·검색·출력하거나 관련 테스트 입력에 넣는 무해한 Bash 호출까지 전역 차단된다. 실제 issue-start override 후보만 항상 거부한다는 설계보다 범위가 넓다. 이는 우회가 아닌 정상 작업 차단이다."
+    }
+  ]
+}
