@@ -1,0 +1,10 @@
+정규 양방향 계획:
+WAVE={"key":"P01","wave":1}
+WAVE={"key":"P02","wave":2}
+RESULT="valid"
+EXIT=0
+
+JSON 선행만 누락:
+ERROR="P01.md:11, P02.md:7: P01 → P02: JSON predecessors 누락 불일치"
+RESULT="invalid"
+EXIT=2
