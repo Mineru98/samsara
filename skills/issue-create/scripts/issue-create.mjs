@@ -948,7 +948,6 @@ function cmdCreate(root, opts, tracker) {
     process.exit(2);
   }
 
-  // 없는 라벨을 넘기면 등록이 통째로 실패한다. 버전 라벨은 메타데이터라 못 만들면 빼고 등록한다.
   const attachedVersions = versionLabels.filter((label) => {
     if (opts.requireExistingVersionLabel) {
       if ((tracker.labelList(label) ?? []).some(item => item.name === label)) return true;
