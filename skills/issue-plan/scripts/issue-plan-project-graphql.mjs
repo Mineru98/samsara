@@ -186,7 +186,7 @@ export function synchronize({ command, file, repo, name, dryRun, desired, reconc
   const fieldNames = ['Title', 'Status', 'Milestone', 'Area', 'Wave'];
   const visible = fieldNames.map(fieldName => fieldName === 'Status' ? status.id : uniqueByName(fields, fieldName)?.id ?? (isVirtual ? `DRY_${fieldName}` : undefined));
   if (visible.some(id => !id)) throw new Error('보기의 필수 필드를 찾지 못했다');
-  for (const spec of views) {
+  for (const spec of command === 'project' ? views : []) {
     let view = uniqueByName(currentViews, spec.name);
     if (!view) {
       const result = write(`createView:${spec.name}`, 'createProjectV2View', 'CreateProjectV2ViewInput', { projectId: remote.id, name: spec.name, layout: spec.layout, configuration: { visibleFieldIds: visible } }, 'projectV2View { id }');

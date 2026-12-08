@@ -32,7 +32,7 @@ export async function execute(command, file, { dryRun = false, name } = {}) {
         }
       }
       const registered = new Set(numbers);
-      const desired = desiredIssues(issues, repo).filter(issue => registered.has(issue.number)).map(issue => ({ ...issue, id: issues.find(current => current.number === issue.number).id }));
+      const desired = desiredIssues(issues, repo, registered).filter(issue => registered.has(issue.number)).map(issue => ({ ...issue, id: issues.find(current => current.number === issue.number).id }));
       synchronize({ command, file, repo, name, dryRun, desired, reconcileStatusOptions });
     };
     withLocks([{ scope: 'repository' }], apply, { operation: `issue-plan ${command}` });
@@ -75,7 +75,7 @@ function registeredIssues(file) {
 const statusNames = ['Backlog', 'Ready', 'In Progress', 'In Review', 'Done'];
 const defaultColors = ['GRAY', 'BLUE', 'YELLOW', 'PURPLE', 'GREEN'];
 
-export function desiredIssues(issues, repo) {
+export function desiredIssues(issues, repo, registered) {
   if (typeof repo !== 'string' || !/^[^/]+\/[^/]+\/[^/]+$/.test(repo)) throw new Error('대상 저장소 누락');
   if (!Array.isArray(issues) || !issues.length) throw new Error('이슈 목록 누락');
   const graph = new Map(), labels = new Map();
@@ -85,8 +85,9 @@ export function desiredIssues(issues, repo) {
     const status = issue.labels.map(label => typeof label === 'string' ? label : label?.name).filter(name => typeof name === 'string' && /^status:/i.test(name));
     if (issue.state !== 'CLOSED' && (status.length !== 1 || !['status:open', 'status:plan', 'status:in-process', 'status:review', 'status:close'].includes(status[0]))) throw new Error(`#${issue.number}: 상태 라벨 누락, 중복 또는 알 수 없는 값`);
     const sections = [...issue.body.matchAll(/^##\s+선행 이슈\s*$/gm)];
-    if (sections.length !== 1) throw new Error(`#${issue.number}: 선행 이슈 구역 누락 또는 중복`);
-    const section = issue.body.slice(sections[0].index + sections[0][0].length).split(/^#{1,2}\s/m, 1)[0].trim();
+    const done = issue.state === 'CLOSED' || status[0] === 'status:close';
+    if (sections.length !== 1 && !(sections.length === 0 && registered && !registered.has(issue.number) && done)) throw new Error(`#${issue.number}: 선행 이슈 구역 누락 또는 중복`);
+    const section = sections.length ? issue.body.slice(sections[0].index + sections[0][0].length).split(/^#{1,2}\s/m, 1)[0].trim() : '없음';
     const lines = section.split(/\r?\n/).filter(line => line.trim());
     const predecessors = predecessorNumbers(issue.body);
     if (!(lines.length === 1 && lines[0].trim() === '없음') && (lines.length !== predecessors.length || lines.some(line => !/^\s*[-*]\s+(?:\[[ xX]\]\s+)?\[?#\d+\b/.test(line)))) throw new Error(`#${issue.number}: 선행 이슈 구역 오류`);
@@ -96,7 +97,6 @@ export function desiredIssues(issues, repo) {
       if (!match) throw new Error(`#${issue.number}: 선행 링크 형식 오류`);
       if (match[2] && match[2].toLowerCase() !== `https://${repo}/issues/${match[1]}`.toLowerCase()) throw new Error(`#${issue.number}: 다른 저장소 또는 잘못된 선행 링크`);
     }
-    const done = issue.state === 'CLOSED' || status[0] === 'status:close';
     labels.set(issue.number, status[0]);
     graph.set(issue.number, { status: done ? 'done' : 'open', predecessors });
   }

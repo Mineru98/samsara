@@ -372,6 +372,57 @@ test('공개 CLI는 프로젝트를 생성하고 재실행 쓰기 없이 이슈 
   assert.equal(mutations(f.state().calls.slice(before)).length, 0);
 });
 
+test('sync는 사용자가 바꾼 보기 설정을 보존하며 상태를 갱신한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  Object.assign(state.project.views[0], { layout: 'BOARD_LAYOUT', filter: 'status:"Done"', visible: ['TITLE', 'WAVE'] });
+  state.project.views.pop();
+  const views = structuredClone(state.project.views);
+  const first = issueFor(f, state, 'P01'); first.state = 'CLOSED';
+  f.save(state); const before = state.calls.length;
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  assert.deepEqual(state.project.views, views);
+  assert.ok(!state.calls.slice(before).some(call => ['createProjectV2View', 'updateProjectV2View'].includes(call.graphql?.op)));
+  assert.equal(state.project.items.find(item => item.content.number === first.number).values.find(value => value.field.id === 'STATUS').optionId, 'done');
+});
+
+test('계획 밖 완료 선행의 누락된 선행 구역은 빈 관계로 처리한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  let result = f.run('project', '--name', '계획'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  const first = issueFor(f, state, 'P01');
+  first.body = first.body.replace('## 선행 이슈\n\n없음', '## 선행 이슈\n\n- [#900](https://github.com/fixture/example/issues/900)');
+  state.issues.push({ id: 'EXT_900', number: 900, state: 'CLOSED', labels: [], body: '일반 이슈 본문' });
+  f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state();
+  const item = state.project.items.find(item => item.content.number === first.number);
+  assert.equal(item.values.find(value => value.field.id === 'STATUS').optionId, 'option-Ready');
+  assert.equal(item.values.find(value => value.field.id === 'WAVE').number, 2);
+  assert.ok(!state.project.items.some(item => item.content.number === 900));
+  const external = state.issues.find(issue => issue.number === 900);
+  external.state = 'OPEN'; external.labels = [{ name: 'status:close' }]; f.save(state);
+  result = f.run('sync'); assert.equal(result.status, 0, output(result));
+  state = f.state(); state.issues.find(issue => issue.number === 900).labels = [{ name: 'status:open' }]; f.save(state);
+  let before = state.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 누락/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  state = f.state(); state.issues.find(issue => issue.number === 900).state = 'CLOSED';
+  state.issues.find(issue => issue.number === 900).body = '## 선행 이슈\n\n잘못된 내용'; f.save(state);
+  before = state.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 오류/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  state = f.state(); state.issues.find(issue => issue.number === 900).body = '## 선행 이슈\n\n없음\n\n## 선행 이슈\n\n없음'; f.save(state);
+  before = state.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 누락 또는 중복/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+  state = f.state(); state.issues.find(issue => issue.number === 900).body = '본문';
+  state.issues.find(issue => issue.number === first.number).body = '본문'; state.issues.find(issue => issue.number === first.number).state = 'CLOSED'; f.save(state);
+  before = state.calls.length; result = f.run('sync'); assert.notEqual(result.status, 0); assert.match(output(result), /선행 이슈 구역 누락/);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
 test('계획 밖 선행을 재귀 조회하되 작업 이슈만 프로젝트에 넣는다', (t) => {
   const f = registrationFixture(t); registerAll(f);
   const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'";
