@@ -1,0 +1,16 @@
+대상 커밋: 59a0fde54bc5195f0274d5823f7c9ae1ef4d592a
+
+전체 테스트: git ls-files -z '*.test.mjs' | xargs -0 node --test
+실행 결과: tests 1800, pass 1798, fail 0, skipped 2
+건너뛴 두 테스트: pwsh가 설치되지 않음
+
+node scripts/skill-size.test.mjs: pass 3, fail 0
+node scripts/build-shared-modules.mjs --check: 22개 원본, 92개 사본 일치
+node scripts/build-phase-capability-bundle.mjs --check: closure 144/144, 3개 사본 일치
+node scripts/verify-distribution.mjs: pass 12, fail 0, not-run 2
+배포 미실행: 실제 마켓플레이스 설치, macOS·Windows 검사
+배포 검사는 --plugin 없이 커밋된 트리 사본으로 실행했다.
+
+독립 리뷰: HIGH 2, MEDIUM 2. HIGH는 ANSI-C 인용을 이용한 새 셸 변형 우회다.
+사용자는 두 HIGH를 이번에 고치지 않고 한계 문서와 version:0.4.6 후속 이슈 초안으로 수용했다.
+리뷰 판정은 REVIEW_STATE=failed이며 severity를 낮추지 않았다.
