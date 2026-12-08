@@ -62,7 +62,7 @@ if (sub === 'issue view') {
 if (sub === 'issue create') {
   const title = value('--title');
   if (state.failTitle === title && !state.failed) {
-    state.failed = true; save(); fail('simulated creation failure');
+    state.failed = true; save(); fail(state.failMessage || 'HTTP 422: Validation Failed');
   }
   const number = state.issues.length + 101;
   const issue = { number, title, body: call.body, state: 'OPEN', labels: values('--label').map((name) => ({ name })), milestone: null, url: 'https://github.com/fixture/example/issues/' + number };
@@ -70,6 +70,7 @@ if (sub === 'issue create') {
   if (state.uncertainTitle === title && !state.uncertain) {
     state.uncertain = true; save(); setTimeout(() => {}, 60000); return;
   }
+  if (state.malformedTitle === title) { process.stdout.write('invalid response\n'); return; }
   process.stdout.write(issue.url + '\n'); return;
 }
 if (sub === 'issue edit') {
@@ -232,6 +233,18 @@ test('추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verif
   assert.match(output(verified), /추적 이슈/);
 });
 
+test('추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Docs] fixture 계획 추적' });
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  const second = f.run('register');
+  assert.equal(second.status, 0, output(second));
+  assert.equal(f.state().issues.filter(issue => issue.title === '[Docs] fixture 계획 추적').length, 1);
+  assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
+});
+
 test('생성 응답이 불확실하면 제목 검색 없이 재생성하지 않는다', (t) => {
   const f = registrationFixture(t, { uncertainTitle: '[Plugin] 연결' });
   const first = f.run('register'); assert.notEqual(first.status, 0, output(first));
@@ -243,6 +256,24 @@ test('생성 응답이 불확실하면 제목 검색 없이 재생성하지 않�
   assert.equal(createCalls(after).filter(({ args }) => args.includes(titleFor(f, 'P03'))).length, 1);
   const newCalls = after.calls.slice(before.calls.length);
   assert.ok(newCalls.some(({ args }) => args[0] === 'issue' && args[1] === 'list' && args.includes('--search')), output(second));
+});
+
+test('생성 요청의 일반 네트워크 오류는 미생성으로 단정하지 않는다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 연결', failMessage: 'connection reset' });
+  assert.match(output(f.run('register')), /CREATE_UNCERTAIN/);
+  const count = createCalls(f.state()).filter(({ args }) => args.includes(titleFor(f, 'P03'))).length;
+  assert.notEqual(f.run('register').status, 0);
+  assert.equal(createCalls(f.state()).filter(({ args }) => args.includes(titleFor(f, 'P03'))).length, count);
+});
+
+test('생성 성공 뒤 번호를 읽지 못하면 재실행해도 중복 생성하지 않는다', (t) => {
+  const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결' });
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  assert.match(output(first), /CREATE_UNCERTAIN|불확실/);
+  const second = f.run('register');
+  assert.notEqual(second.status, 0, output(second));
+  assert.equal(f.state().issues.filter(issue => issue.title === titleFor(f, 'P03')).length, 1);
 });
 
 for (const [name, mutate, diagnostic] of [

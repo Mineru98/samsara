@@ -89,6 +89,9 @@ function view(repo, n) {
 function create(args) {
   return spawnSync(process.execPath, [createCli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 }
+function creationState(result, output) {
+  return !/CREATE_UNCERTAIN=1|이슈 번호 파싱 실패/.test(output) && (result.status === 2 || (/이슈 생성 실패:/.test(output) && /\bHTTP 422\b/.test(output))) ? 'failed' : 'uncertain';
+}
 function search(repo, title) {
   const r = create(['search', title, '--repo', repo, '--limit', '100']);
   if (r.status !== 0 || /^SEARCH_FAILED=1$/m.test(r.stdout)) throw new Error(`중복 검색 실패: ${title}`);
@@ -221,10 +224,10 @@ function register(ctx, repo, data) {
       const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(output)?.[1]);
       const url = /^ISSUE_URL=(\S+)$/m.exec(output)?.[1];
       if (result.status !== 0 || !number || !url) {
-        const definitive = !/CREATE_UNCERTAIN=1/.test(output) && (result.status === 2 || /이슈 생성 실패:/.test(output));
-        data.entries[key].state = definitive ? 'failed' : 'uncertain';
+        const state = creationState(result, output);
+        data.entries[key].state = state;
         save(ctx, data);
-        throw new Error(`${definitive ? '생성 실패' : 'CREATE_UNCERTAIN'}: ${output.trim()}`);
+        throw new Error(`${state === 'failed' ? '생성 실패' : 'CREATE_UNCERTAIN'}: ${output.trim()}`);
       }
       entry = data.entries[key] = { state: 'created', number, url, initialBody: body, milestoneDone: false, bodyDone: false };
       save(ctx, data);
@@ -249,7 +252,11 @@ function register(ctx, repo, data) {
         const out = `${r.stdout || ''}\n${r.stderr || ''}`;
         const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(out)?.[1]);
         const url = /^ISSUE_URL=(\S+)$/m.exec(out)?.[1];
-        if (r.status !== 0 || !number || !url) { data.tracking = { state: 'uncertain' }; save(ctx, data); throw new Error('추적 이슈 생성 결과 불확실'); }
+        if (r.status !== 0 || !number || !url) {
+          const state = creationState(r, out);
+          data.tracking = { state }; save(ctx, data);
+          throw new Error(state === 'failed' ? '추적 이슈 생성 실패' : '추적 이슈 생성 결과 불확실');
+        }
         data.tracking = { state: 'created', number, url }; save(ctx, data);
       } catch (e) { failures.push(`tracking: ${e.message}`); }
     }
