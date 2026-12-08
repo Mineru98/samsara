@@ -39,7 +39,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { bodyErrors } from './issue-body.mjs';
+import { bodyErrors, bodySections } from './issue-body.mjs';
 import { redact } from './issue-redact.mjs';
 import {
   git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
@@ -526,16 +526,23 @@ export function dependencyCheck(tracker, body, self = 0) {
 /** Parent 사슬을 따라 올라가는 한도. GitHub sub-issue 중첩 한도(8단)보다 넉넉하다. */
 const MAX_PARENT_DEPTH = 16;
 
-const sectionPresent = (body, title) => new RegExp(`^##\\s+${title}\\s*$`, 'm').test(String(body ?? ''));
+function relationshipBody(body) {
+  const { sections } = bodySections(String(body ?? ''));
+  return ['선행 이슈', '후행 이슈']
+    .filter(heading => sections.has(heading))
+    .map(heading => [`## ${heading}`, ...sections.get(heading)].join('\n'))
+    .join('\n');
+}
 
 /** 본문에 선후 관계 섹션(`## 선행 이슈`·`## 후행 이슈`)이 하나라도 있는가. 없으면 --no-dependencies 로 명시해야 한다. */
 export function hasDependencySections(body) {
-  return sectionPresent(body, '선행 이슈') || sectionPresent(body, '후행 이슈');
+  return Boolean(relationshipBody(body));
 }
 
 /** 본문과 --parent 가 선언한 관계. 선행 → Blocked by, 후행 → Blocking. */
 export function declaredRelations(body, parent = null) {
-  return { parent: parent ?? null, blockedBy: predecessorNumbers(body), blocking: successorNumbers(body) };
+  const visible = relationshipBody(body);
+  return { parent: parent ?? null, blockedBy: predecessorNumbers(visible), blocking: successorNumbers(visible) };
 }
 
 const hasRelations = (want) => Boolean(want.parent) || want.blockedBy.length > 0 || want.blocking.length > 0;
@@ -613,8 +620,9 @@ function descendantDeadlock(tracker, root, ancestors) {
       if (!found.issue) return `하위 #${number} 본문 조회 실패: ${found.error ?? '이슈 응답 없음'}`;
       const { nodes, totalCount } = relations.blockedBy;
       if (totalCount > nodes.length) return `하위 #${number} Blocked by 목록이 잘려 교착을 확인할 수 없다.`;
-      const blockers = [...predecessorNumbers(found.issue.body), ...nodes.filter(node => sameIssueRepo(relations, node)).map(node => node.number)];
-      const blocker = blockers.find(n => ancestors.includes(n));
+      const blockers = [...predecessorNumbers(relationshipBody(found.issue.body)), ...nodes.filter(node => sameIssueRepo(relations, node)).map(node => node.number)];
+      const dependencies = dependencyGraph(tracker, blockers);
+      const blocker = ancestors.find(n => dependencies.has(n));
       if (blocker) return `교착: 하위 #${number} 이 새 조상 #${blocker} 에 막혀 있다.`;
     }
     const { nodes, totalCount } = relations.subIssues;
@@ -662,7 +670,8 @@ export function relationPreflight(tracker, want, { self = null } = {}) {
       if (totalCount > nodes.length) return [`#${self} Blocked by 목록이 잘려 교착을 확인할 수 없다.`];
       for (const node of nodes) if (sameIssueRepo(relations, node)) blockers.add(node.number);
     }
-    const deadlock = [...blockers].filter((n) => ancestors.includes(n));
+    const dependencies = dependencyGraph(t, [...blockers]);
+    const deadlock = ancestors.filter(n => dependencies.has(n));
     if (deadlock.length) return [`교착: 선행 ${deadlock.map((n) => `#${n}`).join(' ')} 이 Parent 사슬(${ancestors.map((n) => `#${n}`).join(' → ')})에 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`];
     if (self && p) {
       const error = descendantDeadlock(t, self, ancestors);
@@ -864,20 +873,20 @@ function cmdCreate(root, opts, tracker) {
 
   if (sanitized.removed.length && !opts.dryRun) writeFileSync(bodyPath, sanitized.text);
 
-  const hasSections = hasDependencySections(sanitized.text);
-  if (!hasSections && !opts.noDependencies) {
+  const relationsBody = relationshipBody(sanitized.text);
+  if (!relationsBody && !opts.noDependencies) {
     console.error('✗ 본문에 `## 선행 이슈`·`## 후행 이슈` 가 없다. 선후 관계가 없으면 --no-dependencies 를 명시한다.');
     process.exit(2);
   }
-  const want = declaredRelations(sanitized.text, opts.parent);
+  const want = declaredRelations(relationsBody, opts.parent);
   if (opts.noDependencies && (want.blockedBy.length || want.blocking.length)) {
     console.error('✗ --no-dependencies 를 줬는데 본문에 선행·후행 이슈 번호가 있다. 둘 중 하나만 남긴다.');
     process.exit(2);
   }
   const linkable = tracker.provider === 'github';
   const read = memoTracker(tracker);
-  if (linkable) stopOnRelationProblems(null, relationLinkProblems(read, sanitized.text));
-  const deps = dependencyCheck(read, sanitized.text);
+  if (linkable) stopOnRelationProblems(null, relationLinkProblems(read, relationsBody));
+  const deps = dependencyCheck(read, relationsBody);
   stopOnRelationProblems(deps, linkable ? relationPreflight(read, want) : []);
 
   const explicitVersions = opts.labels.filter(isVersionLabel);
@@ -992,14 +1001,15 @@ function cmdLink(raw, opts, tracker) {
     console.error(`✗ #${number}: ${found.missing ? '없는 이슈' : found.notIssue ? '이슈가 아닌 PR 번호' : `조회 실패: ${found.error}`}`);
     process.exit(found.error ? 1 : 2);
   }
-  const want = declaredRelations(found.issue.body, opts.parent);
+  const relationsBody = relationshipBody(found.issue.body);
+  const want = declaredRelations(relationsBody, opts.parent);
   if (!hasRelations(want)) {
     console.log(`  #${number} 본문에 선행·후행이 없고 --parent 도 없다. 걸 관계가 없다.`);
     console.log('RELATIONS=none');
     return;
   }
-  stopOnRelationProblems(null, relationLinkProblems(read, found.issue.body));
-  stopOnRelationProblems(dependencyCheck(read, found.issue.body, number), relationPreflight(read, want, { self: number }));
+  stopOnRelationProblems(null, relationLinkProblems(read, relationsBody));
+  stopOnRelationProblems(dependencyCheck(read, relationsBody, number), relationPreflight(read, want, { self: number }));
   const code = reportLink(number, linkRelations(tracker, number, want), { parent: want.parent, url: found.issue.url });
   if (code) process.exit(code);
 }

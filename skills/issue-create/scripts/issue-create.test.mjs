@@ -978,3 +978,23 @@ test('다른 이슈를 가리키는 관계 링크나 명령 인자를 로컬 번
   assert.equal(created(gh.calls()), 0);
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
 });
+
+test('보이는 관계 섹션만 등록하고 들여쓴 제목도 읽는다(#472)', (t) => {
+  const body = withDeps([10], [])
+    .replace('## 선행 이슈', '  ## 선행 이슈')
+    .replace('## 요구사항', '## 요구사항\n\n```md\n## 선행 이슈\n- #5\n```');
+  const gh = relationsRepo(t, { 5: {}, 10: {} });
+  const r = gh.create(body, '--no-parent');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(gh.state().issues[123].blockedBy, [10]);
+});
+
+test('Parent 조상을 간접 선행으로 기다리는 이슈를 등록하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { blocking: [9] }, 9: { blockedBy: [5] },
+  });
+  const r = gh.create(withDeps([9], []), '--parent', '5');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: 선행 #5/);
+  assert.equal(created(gh.calls()), 0);
+});

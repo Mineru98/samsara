@@ -46,8 +46,7 @@ function stripInlineCode(lines) {
   return blocks.join('\n');
 }
 
-export function bodyErrors(text, root, labels) {
-  const errors = [];
+export function bodySections(text) {
   const sections = new Map();
   let section;
   const visible = [];
@@ -68,6 +67,12 @@ export function bodyErrors(text, root, labels) {
       sections.get(section).push(line);
     }
   }
+  return { sections, prose };
+}
+
+export function bodyErrors(text, root, labels) {
+  const errors = [];
+  const { sections, prose } = bodySections(text);
   if (!hasTemplate(root)) {
     const required = ['배경', '요구사항', '현재 동작 / 기대 동작', '완료 기준', '선행 이슈', '후행 이슈'];
     if (labels.includes('bug')) required.push('재현 조건');
