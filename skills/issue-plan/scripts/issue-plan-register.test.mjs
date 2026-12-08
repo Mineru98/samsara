@@ -773,6 +773,13 @@ test('추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verif
   assert.match(output(verified), /추적 이슈/);
 });
 
+function approvalToken(preview) {
+  assert.equal(preview.status, 0, output(preview));
+  const token = /^VERSION_LABEL_APPROVAL=([a-f0-9]{64})$/m.exec(preview.stdout)?.[1];
+  assert.ok(token, output(preview));
+  return token;
+}
+
 function fixtureWithMissingVersionLabels(t) {
   const f = registrationFixture(t);
   f.plan.trackingIssue = true;
@@ -787,13 +794,16 @@ function fixtureWithMissingVersionLabels(t) {
 test('미리보기 승인 값이 없으면 중단하고 그대로 승인하면 등록한다', (t) => {
   const f = registrationFixture(t);
   const preview = f.raw('register', '--dry-run');
-  assert.equal(preview.status, 0, output(preview));
-  const token = /^VERSION_LABEL_APPROVAL=([a-f0-9]{64})$/m.exec(preview.stdout)?.[1];
-  assert.ok(token, output(preview));
+  const token = approvalToken(preview);
   const before = f.state().calls.length;
   const denied = f.raw('register');
   assert.notEqual(denied.status, 0, output(denied));
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+  const legacyStart = f.state().calls.length;
+  const legacy = f.raw('register', '--approve-version-label', f.plan.version, '--approve-label-plan', token);
+  assert.notEqual(legacy.status, 0, output(legacy));
+  assert.match(output(legacy), /알 수 없거나 중복된 인자/);
+  assert.equal(f.state().calls.length, legacyStart);
   const approved = f.raw('register', '--approve-label-plan', token);
   assert.equal(approved.status, 0, output(approved));
   assert.equal(f.state().issues.length, f.plan.issues.length);
@@ -802,11 +812,10 @@ test('미리보기 승인 값이 없으면 중단하고 그대로 승인하면 �
 test('첫 등록 미리보기 뒤 저장소 라벨이 삭제되면 원격 쓰기 전에 중단한다', (t) => {
   const f = registrationFixture(t);
   const preview = f.run('register', '--dry-run');
-  assert.equal(preview.status, 0, output(preview));
-  const token = /^VERSION_LABEL_APPROVAL=(.*)$/m.exec(preview.stdout)?.[1];
+  const token = approvalToken(preview);
   const state = f.state(); state.versionExists = false; f.save(state);
   const before = state.calls.length;
-  const result = f.run('register', ...(token ? ['--approve-label-plan', token] : []));
+  const result = f.raw('register', '--approve-label-plan', token);
   assert.notEqual(result.status, 0, output(result));
   assert.match(output(result), /미리보기/);
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
@@ -816,14 +825,13 @@ test('재개 미리보기 뒤 복구 대상이 바뀌면 원격 쓰기 전에 �
   const f = registrationFixture(t);
   const state = registerAll(f);
   const preview = f.run('register', '--dry-run');
-  assert.equal(preview.status, 0, output(preview));
-  const token = /^VERSION_LABEL_APPROVAL=(.*)$/m.exec(preview.stdout)?.[1];
+  const token = approvalToken(preview);
   const current = f.state();
   const issue = issueFor(f, current, 'P01');
   issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
   f.save(current);
   const before = current.calls.length;
-  const result = f.run('register', ...(token ? ['--approve-label-plan', token] : []));
+  const result = f.raw('register', '--approve-label-plan', token);
   assert.notEqual(result.status, 0, output(result));
   assert.match(output(result), /미리보기/);
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
@@ -834,8 +842,9 @@ test('실행 검사 뒤 새로 빠진 기존 이슈 라벨은 승인 없이 복�
   const state = registerAll(f);
   state.deleteVersionOnMilestones = true;
   f.save(state);
-  const before = state.calls.length;
-  const result = f.run('register');
+  const token = approvalToken(f.raw('register', '--dry-run'));
+  const before = f.state().calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
   assert.notEqual(result.status, 0, output(result));
   assert.match(output(result), /복구 대상이 바뀌었다/);
   const calls = f.state().calls.slice(before);
@@ -857,7 +866,7 @@ test('재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 �
   const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
   assert.deepEqual(plan, { label: f.plan.version, create: false, repairs: [{ key: 'P01', number: targets[0].number }, { key: 'tracking', number: targets[1].number }] });
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
-  const result = f.run('register');
+  const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
   assert.equal(result.status, 0, output(result));
   for (const issue of targets) assert.ok(f.state().issues.find(item => item.number === issue.number).labels.some(label => label.name === f.plan.version));
 });
@@ -875,11 +884,13 @@ test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 �
   const denied = f.raw('register');
   assert.notEqual(denied.status, 0, output(denied));
   assert.ok(f.state().calls.slice(start).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(start)));
+  const token = approvalToken(preview);
   const wrongStart = f.state().calls.length;
-  const wrong = f.raw('register', '--approve-version-label', 'version:9.9.9');
+  const wrong = f.raw('register', '--approve-label-plan', '0'.repeat(64));
   assert.notEqual(wrong.status, 0, output(wrong));
-  assert.equal(f.state().calls.length, wrongStart);
-  const approved = f.run('register', '--approve-version-label', f.plan.version);
+  assert.match(output(wrong), /미리보기/);
+  assert.ok(f.state().calls.slice(wrongStart).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+  const approved = f.raw('register', '--approve-label-plan', token);
   assert.equal(approved.status, 0, output(approved));
   assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
 });
@@ -900,7 +911,7 @@ test('첫 이슈 생성 실패 후 재개는 삭제된 버전 라벨의 승인�
   assert.match(output(denied), /미리보기/);
   assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
   assert.ok(!calls.some(({ args }) => args[0] === 'issue' && args[1] === 'create'));
-  const approved = f.run('register', '--approve-version-label', f.plan.version);
+  const approved = f.raw('register', '--approve-label-plan', approvalToken(preview));
   assert.equal(approved.status, 0, output(approved));
 });
 
@@ -912,15 +923,17 @@ test('재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 �
   const preview = f.run('register', '--dry-run');
   assert.equal(preview.status, 0, output(preview));
   assert.equal(JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)[1]).create, false);
+  const token = approvalToken(preview);
   const state = f.state(); state.deleteVersionOnMilestones = true; f.save(state);
   const start = state.calls.length;
-  const denied = f.run('register');
+  const denied = f.raw('register', '--approve-label-plan', token);
   const calls = f.state().calls.slice(start);
   assert.notEqual(denied.status, 0, output(denied));
   assert.match(output(denied), /버전 라벨 생성 승인 필요/);
   assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
   assert.equal(issueFor(f, f.state(), 'P02'), undefined);
-  const approved = f.run('register', '--approve-version-label', f.plan.version);
+  const refreshed = f.raw('register', '--dry-run');
+  const approved = f.raw('register', '--approve-label-plan', approvalToken(refreshed));
   assert.equal(approved.status, 0, output(approved));
 });
 
@@ -950,7 +963,7 @@ test('버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 �
   const numbers = new Map(before.issues.map(issue => [issue.title, issue.number]));
   before.denyVersion = false;
   f.save(before);
-  const recovered = f.run('register', '--approve-version-label', f.plan.version);
+  const recovered = f.run('register');
   assert.equal(recovered.status, 0, output(recovered));
   const after = f.state();
   assert.equal(after.issues.length, f.plan.issues.length + 1);
@@ -1020,7 +1033,7 @@ test('재등록은 일반 이슈와 추적 이슈의 누락된 버전 라벨을 
   const before = f.state();
   const numbers = before.issues.map(issue => issue.number).sort((a, b) => a - b);
   assert.equal(numbers.length, f.plan.issues.length + 1);
-  const recovered = f.run('register', '--approve-version-label', f.plan.version);
+  const recovered = f.run('register');
   assert.equal(recovered.status, 0, output(recovered));
   const after = f.state();
   assert.deepEqual(after.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);

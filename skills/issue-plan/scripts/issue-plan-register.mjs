@@ -423,13 +423,12 @@ function verify(ctx, repo, data) {
   if (errors.length) process.exitCode = 1;
 }
 
-export async function execute(command, file, { dryRun = false, approvedVersionLabel, approvedLabelPlan } = {}) {
+export async function execute(command, file, { dryRun = false, approvedLabelPlan } = {}) {
   let temp;
   try {
     if (resolveSetting('provider.type', { root: findRepoRoot() }).value === 'jira') throw new Error('issue-plan은 GitHub 전용이며 Jira는 지원하지 않는다');
     const ctx = load(file);
     ctx.approvedLabelPlan = approvedLabelPlan;
-    if (approvedVersionLabel !== undefined && approvedVersionLabel !== ctx.plan.version) throw new Error('승인한 버전 라벨이 계획과 다르다');
     if (command === 'status') { status(ctx, ledger(ctx)); return; }
     const repo = repository();
     if (command === 'verify') { verify(ctx, repo, ledger(ctx, repo)); return; }

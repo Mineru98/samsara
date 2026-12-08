@@ -19,11 +19,10 @@ if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); proces
 if (!args.length) usageError('명령이 필요하다');
 if (!['lint', 'register', 'status', 'verify', 'project', 'sync'].includes(args[0])) usageError(`알 수 없는 명령: ${args[0]}`);
 if (!args[1] || args[1].startsWith('-')) usageError(`${args[0]} 에 계획 JSON 경로가 필요하다`);
-let dryRun = false, name, approvedVersionLabel, approvedLabelPlan;
+let dryRun = false, name, approvedLabelPlan;
 for (let i = 2; i < args.length; i++) {
   if (args[i] === '--dry-run' && ['register', 'project', 'sync'].includes(args[0]) && !dryRun) dryRun = true;
   else if (args[i] === '--name' && args[0] === 'project' && name === undefined && args[i + 1] && !args[i + 1].startsWith('-')) name = args[++i];
-  else if (args[i] === '--approve-version-label' && args[0] === 'register' && approvedVersionLabel === undefined && args[i + 1] && !args[i + 1].startsWith('-')) approvedVersionLabel = args[++i];
   else if (args[i] === '--approve-label-plan' && args[0] === 'register' && approvedLabelPlan === undefined && args[i + 1] && !args[i + 1].startsWith('-')) approvedLabelPlan = args[++i];
   else usageError(`알 수 없거나 중복된 인자: ${args[i]}`);
 }
@@ -34,7 +33,7 @@ if (['project', 'sync'].includes(args[0])) {
 }
 if (args[0] !== 'lint') {
   const { execute } = await import('./issue-plan-register.mjs');
-  await execute(args[0], path.resolve(args[1]), { dryRun, approvedVersionLabel, approvedLabelPlan });
+  await execute(args[0], path.resolve(args[1]), { dryRun, approvedLabelPlan });
   process.exit(process.exitCode ?? 0);
 }
 
