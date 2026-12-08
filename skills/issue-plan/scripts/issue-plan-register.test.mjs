@@ -714,6 +714,7 @@ test('수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 
   assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
   for (const body of [
     correct + '\n{{UNKNOWN}}\n',
+    correct.replace('## 선행 이슈\n', '## 선행 이슈\n\n{{UNKNOWN}}\n'),
     correct.replace(`- [#${b.number}](${b.url}) ${b.title}`, `- #${b.number}`),
     correct.replace(`- [#${b.number}](${b.url}) ${b.title}`, `- [#${b.number}](${b.url}) ${b.title}\n- [#${b.number}](${b.url}) ${b.title}`),
     correct.replace(`- [#${b.number}](${b.url}) ${b.title}`, `- [#${b.number}](${b.url}) ${b.title} #999`),
@@ -727,6 +728,35 @@ test('수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 
   const done = f.run('register'); assert.equal(done.status, 0, output(done));
   assert.ok(issueFor(f, f.state(), 'P01').body.includes('다른 사용자의 변경'));
   assert.equal(f.run('verify').status, 0);
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+});
+
+test('관계 밖 중괄호가 있어도 편집을 보존하며 재개하고 빠진 관계는 거부한다', (t) => {
+  const f = registrationFixture(t);
+  assert.notEqual(f.run('register').status, 0);
+  resolveBodies(f);
+  let state = f.state();
+  const remote = issueFor(f, state, 'P01');
+  const target = issueFor(f, state, 'P02');
+  const link = `- [#${target.number}](${target.url}) ${target.title}`;
+  const edited = remote.body.replace('작업이 필요하다.', '사용자 편집과 템플릿 예시 {{P01}} 및 {{ 그대로 보존한다.')
+    + '\n## 추가 설명\n\n예시 {{UNKNOWN}} 보존\n';
+  assert.ok(edited.includes(link));
+  remote.body = edited.replace(link, '');
+  f.save(state);
+  const missing = f.run('register');
+  assert.notEqual(missing.status, 0, output(missing));
+  assert.match(output(missing), /관계 누락/);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  assert.equal(issueFor(f, f.state(), 'P01').body, edited.replace(link, ''));
+
+  state = f.state(); issueFor(f, state, 'P01').body = edited; f.save(state);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.match(resumed.stdout, /PLAN_COMPLETE=1/);
+  assert.equal(issueFor(f, f.state(), 'P01').body, edited);
+  const verified = f.run('verify');
+  assert.equal(verified.status, 0, output(verified));
   assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
 });
 
