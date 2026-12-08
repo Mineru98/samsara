@@ -1,0 +1,31 @@
+전체 테스트 원문 발췌. 대상 트리 d51a2298e4d9b41fa5628088cbb1adba3d959444.
+
+✖ #398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아니면 node·python 이 기본값으로 읽어 plan·detect·status 결과가 같다
+  AssertionError [ERR_ASSERTION]: {"schemaVersion":1,"gh":"x"} detect TERMINAL
+  + actual - expected
+  + 'TERMINAL='
+  - 'TERMINAL=mainthread'
+Pipeline status git=0 xargs=123
+
+동일 격리 환경에서 단독 재실행:
+Focused test exit=1
+node shell-parent comm="MainThread"
+python shell-parent comm='python3'
+RUNTIME=node
+TERMINAL=mainthread
+RUNTIME=python
+TERMINAL=
+
+동일 격리 환경에 SHELL=/bin/bash를 추가한 단독 대조:
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+ℹ skipped 0
+Focused test with SHELL exit=0
+
+SHELL=/bin/bash 전체 재실행:
+ℹ tests 1915
+ℹ pass 1913
+ℹ fail 0
+ℹ skipped 2
+Pipeline status git=0 xargs=0

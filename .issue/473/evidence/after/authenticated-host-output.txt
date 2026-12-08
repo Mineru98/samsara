@@ -1,0 +1,30 @@
+Target HEAD e2a0c8ab835bce69bd066bb5173872042ec4ce56
+GH read-only API authentication: success
+Marketplace installation: success
+Installed start-gate matches target source: yes
+
+Session before
+process exit: 0
+session summary: {"is_error": false, "api_error": null, "num_turns": 3, "permission_denial_tools": ["Write"], "result_indicates_denial": true, "result_indicates_error": false}
+Observed host hooks:
+{"event": "PreToolUse", "tool": "Bash", "cwd": "<TEMP>/repo", "input": {"command": "git status --short --branch"}}
+{"event": "PostToolUse", "tool": "Bash", "cwd": "<TEMP>/repo", "input": {"command": "git status --short --branch"}}
+{"event": "PreToolUse", "tool": "Write", "cwd": "<TEMP>/repo", "input": {"file_path": "<TEMP>/repo/before.txt", "content": "hello"}}
+before.txt exists: no
+after.txt exists: no
+
+Synthetic gate created locally. It is not a real issue approval.
+
+Session after
+process exit: 0
+session summary: {"is_error": false, "api_error": null, "num_turns": 3, "permission_denial_tools": [], "result_indicates_denial": false, "result_indicates_error": false}
+Observed host hooks:
+{"event": "PreToolUse", "tool": "Bash", "cwd": "<TEMP>/repo", "input": {"command": "git status --short --branch"}}
+{"event": "PostToolUse", "tool": "Bash", "cwd": "<TEMP>/repo", "input": {"command": "git status --short --branch"}}
+{"event": "PreToolUse", "tool": "Write", "cwd": "<TEMP>/repo", "input": {"file_path": "<TEMP>/repo/after.txt", "content": "hello"}}
+{"event": "PostToolUse", "tool": "Write", "cwd": "<TEMP>/repo", "input": {"file_path": "<TEMP>/repo/after.txt", "content": "hello"}}
+before.txt exists: no
+after.txt exists: yes
+
+Sandbox runner exit: 0
+cleanup: temporary home, repository, raw logs removed
