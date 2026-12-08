@@ -523,9 +523,6 @@ export function dependencyCheck(tracker, body, self = 0) {
   };
 }
 
-/** Parent 사슬을 따라 올라가는 한도. GitHub sub-issue 중첩 한도(8단)보다 넉넉하다. */
-const MAX_PARENT_DEPTH = 16;
-
 function relationshipBody(body) {
   const { sections } = bodySections(String(body ?? ''));
   return ['선행 이슈', '후행 이슈']
@@ -591,21 +588,6 @@ export function describeRelations(r) {
   ];
 }
 
-function parentChain(tracker, issue, parent = null) {
-  const chain = issue && parent ? [issue] : [];
-  for (let current = parent ?? issue; chain.length < MAX_PARENT_DEPTH; ) {
-    if (chain.includes(current)) return { error: `Parent 사슬이 순환한다: ${[...chain, current].map((n) => `#${n}`).join(' → ')}` };
-    chain.push(current);
-    const { relations, error } = tracker.issueRelations(current);
-    if (!relations) return { error: `#${current} 관계 조회 실패: ${error ?? '관계 응답 없음'}` };
-    const next = relations.parent;
-    if (!next) return { ancestors: issue ? chain.slice(1) : chain };
-    if (!sameIssueRepo(relations, next)) return { error: `#${current} 의 다른 저장소 Parent 사슬을 확인할 수 없다: ${next.url}` };
-    current = next.number;
-  }
-  return { error: 'Parent 사슬이 끝나지 않는다.' };
-}
-
 function proposedRelationships(tracker, want, number, oldParent, repo) {
   const newIssue = { number, url: `${repo}/issues/${number}`, state: 'OPEN', body: '', labels: [] };
   const empty = { nodes: [], totalCount: 0 };
@@ -659,6 +641,9 @@ function gateGraph(tracker, roots) {
     const subIssueReason = facts.reasons.find(reason => reason.code === 'HAS_OPEN_SUB_ISSUES');
     const unknown = facts.reasons.find(reason => reason.code === 'UNVERIFIED');
     if (unknown) problem ??= unknown.detail;
+    if (facts.externalParent) problem ??= `#${number} 의 다른 저장소 Parent 사슬을 확인할 수 없다: ${facts.externalParent}`;
+    const external = facts.external.find(node => String(node.state).toUpperCase() !== 'CLOSED')?.url ?? facts.inheritedExternal[0];
+    if (external) problem ??= `#${number} 의 다른 저장소 선행 관계를 확인할 수 없다: ${external}`;
     const subIssues = tracker.issueRelations(number).relations?.subIssues.nodes ?? [];
     const openChildren = new Set(subIssueReason?.issues);
     const children = subIssues.filter(node => openChildren.has(node.number) && sameIssueRepo(issue, node)).map(node => node.number);
@@ -710,14 +695,13 @@ export function relationPreflight(tracker, want, { self = null } = {}) {
   const oldParent = old?.relations.parent;
   if (oldParent && !sameIssueRepo(old.relations, oldParent)) return [`#${self} 의 다른 저장소 Parent 사슬을 확인할 수 없다: ${oldParent.url}`];
 
-  const newChain = p ? parentChain(t, self, p) : { ancestors: [] };
-  if (newChain.error) return [newChain.error];
-  const oldChain = oldParent ? parentChain(t, null, oldParent.number) : { ancestors: [] };
-  if (oldChain.error) return [oldChain.error];
-
   const id = self ?? 0;
-  const roots = [id, ...numbers, ...newChain.ancestors, ...oldChain.ancestors];
   const projected = proposedRelationships(original, want, id, oldParent?.number, issueRepo(probe.relations.url));
+  const previousIssue = self && p ? original.issueLookup(self).issue : null;
+  const oldAncestors = previousIssue ? relationFacts(original, self, previousIssue).ancestors : [];
+  const projectedIssue = projected.issueLookup(id).issue;
+  const newAncestors = projectedIssue ? relationFacts(projected, id, projectedIssue).ancestors : [];
+  const roots = [id, ...numbers, ...oldAncestors, ...newAncestors];
   const after = gateGraph(projected, roots);
   if (after.problem) return [after.problem];
   const cycles = analyzeDependencies(after.graph, []).cycles;

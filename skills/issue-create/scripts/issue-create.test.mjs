@@ -1036,3 +1036,16 @@ test('실제 Parent 교체로 교착이 풀리면 link를 허용한다(#472)', (
   assert.deepEqual(gh.state().issues[5].subIssues, []);
   assert.deepEqual(gh.state().issues[7].subIssues, [10]);
 });
+
+test('외부 저장소를 거치는 관계 순환을 확인할 수 없으면 편집하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { body: withDeps([], [10]), blockedBy: [7] },
+    7: { relationUrl: 'https://github.com/local/other/issues/7' },
+    10: { body: withDeps([5], []), parent: 7 },
+  });
+  for (const r of [gh.link('5'), gh.link('10')]) {
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /다른 저장소/);
+  }
+  assert.ok(!gh.calls().some(args => args[0] === 'issue' && args[1] === 'edit'));
+});
