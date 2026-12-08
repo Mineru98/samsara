@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 441,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "f60530bad5966e7bc3ac5f1cd2344da46e3a83d3",
+  "reviewedSha": "c0d8e91f14b16735766997fa5d7355bb9a6ce59a",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 222,
+      "end_line": 234,
+      "category": "bug",
+      "severity": "medium",
+      "content": "계획의 version 라벨이 저장소에 없고 라벨 생성이 HTTP 403 등으로 실패하면 issue-create는 경고만 출력하고 해당 라벨 없이 이슈를 생성한 뒤 정상 종료한다. 이 코드는 ISSUE_NUMBER와 URL만 확인하고 성공으로 기록하므로 모든 항목의 등록과 후처리가 끝나면 register가 성공하고 status도 PLAN_COMPLETE=1을 출력한다. 실제 이슈에는 필수 version 라벨이 빠져 verify는 실패하며, register 재실행도 생성된 항목의 라벨을 보강하지 않아 자동 재개로 복구되지 않는다. 기존 fake gh의 label list에서 version 라벨을 제거하고 label create에 403을 반환하도록 하면 재현된다."
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+=== short-token exit=2 ===
+✗ 대상 저장소의 호스트를 확인할 수 없다: gh 조회가 비정상 종료되었다 (종료 코드: 99). --repo HOST/OWNER/REPO 형식으로 지정하라.
+
+=== full-token exit=2 ===
+✗ 대상 저장소의 호스트를 확인할 수 없다: gh 조회가 비정상 종료되었다 (종료 코드: 99). --repo HOST/OWNER/REPO 형식으로 지정하라.
+
+=== full-number exit=2 ===
+✗ 대상 저장소의 호스트를 확인할 수 없다: gh 조회가 비정상 종료되었다 (종료 코드: 99). --repo HOST/OWNER/REPO 형식으로 지정하라.
+
+=== full-table exit=2 ===
+✗ 대상 저장소의 호스트를 확인할 수 없다: gh 조회가 비정상 종료되었다 (종료 코드: 99). --repo HOST/OWNER/REPO 형식으로 지정하라.
+
+=== short-token exit=2 ===
+✗ 누락된 섹션: ## 배경
+✗ 누락된 섹션: ## 요구사항
+✗ 누락된 섹션: ## 현재 동작 / 기대 동작
+✗ 누락된 섹션: ## 완료 기준
+✗ 누락된 섹션: ## 재현 조건
+
+=== full-token exit=0 ===
+(dry-run) gh issue create --title sample --body-file /tmp/p441-NjGM7w/body.md --label bug --label version:1.2.3
+
+아무것도 생성하지 않았다.
+VERSION_LABEL=version:1.2.3
+
+=== full-number exit=0 ===
+DEPENDENCY_CHECK=incomplete
+(dry-run) gh issue create --title sample --body-file /tmp/p441-NjGM7w/body.md --label bug --label version:1.2.3
+
+아무것도 생성하지 않았다.
+VERSION_LABEL=version:1.2.3
+  ! #123 조회 실패로 순환 검사를 끝내지 못했다. 완료로 보지 않는다.
+
+=== full-table exit=2 ===
+✗ 자리표시자가 남아 있다: <table>
+✗ 자리표시자가 남아 있다: <tr>
+✗ 자리표시자가 남아 있다: <td>
+✗ 자리표시자가 남아 있다: </td>
+✗ 자리표시자가 남아 있다: </tr>
+✗ 자리표시자가 남아 있다: </table>
+

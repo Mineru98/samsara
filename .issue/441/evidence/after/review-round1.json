@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 441,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "f60530bad5966e7bc3ac5f1cd2344da46e3a83d3",
+  "reviewedSha": "49b812e2a3003c2a01818dd7dbcb9556fc6ac60c",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 247,
+      "end_line": 252,
+      "category": "bug",
+      "severity": "medium",
+      "content": "추적 이슈 생성에서 issue-create가 실제 생성 전에 명확히 거부한 경우까지 모두 uncertain으로 기록한다. 예를 들어 추적 이슈 중복 검토의 네 항목이 기존 이슈와 완전히 일치하면 issue-create는 gh issue create 호출 전 종료 코드 2로 구조화된 결정을 요구하지만, 여기서는 uncertain을 저장한다. 이후 검토 내용을 고쳐 다시 register를 실행해도 239~241행에서 검색만 하고 생성하지 않으므로 ledger를 수동 수정하기 전에는 재개할 수 없다. 일반 계획 이슈처럼 생성 전 확정 실패와 실제 생성 결과 불확실을 구분해야 한다."
+    }
+  ]
+}

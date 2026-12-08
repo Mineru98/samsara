@@ -1,0 +1,72 @@
+✖ 추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다 (3316.309345ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3373.61475
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:235:1
+✖ 추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다 (3316.309345ms)
+  AssertionError [ERR_ASSERTION]: TRACKING_DRAFT_BEGIN
+  ## 배경
+  
+  계획의 진행 상황을 추적한다.
+  
+  ## 요구사항
+  
+  | Wave | 계획 키 | 이슈 |
+  | --- | --- | --- |
+  | 1 | P01 | [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초 |
+  | 2 | P02 | [#102](https://github.com/fixture/example/issues/102) [Plugin] 확장 |
+  | 2 | P05 | [#103](https://github.com/fixture/example/issues/103) [Plugin] 별도 검증 |
+  | 3 | P03 | [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결 |
+  | 4 | P04 | [#105](https://github.com/fixture/example/issues/105) [Plugin] 마무리 |
+  
+  ## 현재 동작 / 기대 동작
+  
+  등록된 작업의 착수 순서를 관리한다.
+  
+  ## 완료 기준
+  
+  - [ ] 계획의 모든 작업을 확인한다.
+  
+  ## 남은 결정 항목
+  
+  없음
+  
+  ## 선행 이슈
+  
+  없음
+  
+  ## 후행 이슈
+  
+  없음
+  TRACKING_DRAFT_END
+  UNREGISTERED=[]
+  UNRESOLVED=[]
+  MILESTONE_PENDING=[]
+  TRACKING_PENDING=1
+  PLAN_COMPLETE=0
+  
+  ERROR=추적 이슈 생성 결과 불확실; 검색 결과 []
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file://[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:242:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

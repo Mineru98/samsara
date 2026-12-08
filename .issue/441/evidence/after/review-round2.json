@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 441,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "f60530bad5966e7bc3ac5f1cd2344da46e3a83d3",
+  "reviewedSha": "8e66531e153945a1760a7138a174930ac86df499",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 302,
+      "end_line": 312,
+      "category": "bug",
+      "severity": "medium",
+      "content": "관계 검증은 링크의 표시 텍스트에서 추출한 번호만 비교하므로 실제 링크 대상 저장소를 확인하지 않는다. 등록 후 P01의 후행 링크를 `[#102](https://github.com/wrong/repo/issues/102)`로 바꾸고 다른 관계는 유지해도 `verify`가 `VERIFY=ok`를 반환한다. 사용자는 잘못된 저장소의 이슈로 이동하지만 선후 관계가 정상이라고 보고된다."
+    },
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 320,
+      "end_line": 323,
+      "category": "bug",
+      "severity": "medium",
+      "content": "추적 이슈의 계획 대응을 본문 전체에서 각 키와 URL이 각각 존재하는지만 확인하므로 키별 URL 연결과 Wave를 검증하지 않는다. 등록된 추적 표에서 P01과 P02의 URL을 서로 바꿔도 `verify`가 `VERIFY=ok`를 반환한다. 추적 표가 잘못된 작업으로 안내하는데도 계획 대응이 정상이라고 보고된다."
+    }
+  ]
+}
