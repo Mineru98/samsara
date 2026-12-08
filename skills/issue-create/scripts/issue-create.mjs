@@ -48,7 +48,7 @@ import {
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, resolveProviderConfig, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
-import { memoTracker } from './issue-relations.mjs';
+import { memoTracker, relationFacts } from './issue-relations.mjs';
 import { stripAttribution } from './issue-media.mjs';
 import { SETTINGS_SCHEMA, reportSettingsError } from './issue-settings.mjs';
 
@@ -606,77 +606,70 @@ function parentChain(tracker, issue, parent = null) {
   return { error: 'Parent 사슬이 끝나지 않는다.' };
 }
 
-function descendantDeadlock(tracker, root, ancestors) {
-  const pending = [root];
-  const seen = new Set();
-  while (pending.length) {
-    const number = pending.pop();
-    if (seen.has(number)) return `하위 이슈 사슬이 #${number} 에서 순환한다.`;
-    seen.add(number);
-    const { relations, error } = tracker.issueRelations(number);
-    if (!relations) return `#${number} 관계 조회 실패: ${error ?? '관계 응답 없음'}`;
-    if (number !== root) {
-      const found = tracker.issueLookup(number);
-      if (!found.issue) return `하위 #${number} 본문 조회 실패: ${found.error ?? '이슈 응답 없음'}`;
-      const { nodes, totalCount } = relations.blockedBy;
-      if (totalCount > nodes.length) return `하위 #${number} Blocked by 목록이 잘려 교착을 확인할 수 없다.`;
-      const blockers = [...predecessorNumbers(relationshipBody(found.issue.body)), ...nodes.filter(node => sameIssueRepo(relations, node)).map(node => node.number)];
-      const dependencies = dependencyGraph(tracker, blockers);
-      const blocker = ancestors.find(n => dependencies.has(n));
-      if (blocker) return `교착: 하위 #${number} 이 새 조상 #${blocker} 에 막혀 있다.`;
+function proposedRelationships(tracker, want, number, oldParent, repo) {
+  const newIssue = { number, url: `${repo}/issues/${number}`, state: 'OPEN', body: '', labels: [] };
+  const empty = { nodes: [], totalCount: 0 };
+  const node = (id) => {
+    if (id === 0) return newIssue;
+    const found = tracker.issueLookup(id).issue;
+    return { number: id, state: found?.state ?? 'OPEN', url: found?.url ?? `${repo}/issues/${id}` };
+  };
+  const update = (list, additions, remove = null) => {
+    const nodes = list.nodes.filter(item => item.number !== remove || !sameIssueRepo(newIssue, item));
+    for (const id of additions) {
+      if (!nodes.some(item => item.number === id && sameIssueRepo(newIssue, item))) nodes.push(node(id));
     }
-    const { nodes, totalCount } = relations.subIssues;
-    if (totalCount > nodes.length) return `#${number} 하위 이슈 목록이 잘려 교착을 확인할 수 없다.`;
-    for (const node of nodes) {
-      if (!sameIssueRepo(relations, node)) return `#${number} 의 다른 저장소 하위 이슈를 확인할 수 없다: ${node.url}`;
-      pending.push(node.number);
-    }
-  }
-  return null;
+    return { nodes, totalCount: list.totalCount + nodes.length - list.nodes.length };
+  };
+  return memoTracker({
+    provider: tracker.provider,
+    issueLookup(id) {
+      return id === 0 ? { issue: newIssue } : tracker.issueLookup(id);
+    },
+    issueRelations(id) {
+      const result = id === 0
+        ? { relations: { url: newIssue.url, parent: null, subIssues: empty, blockedBy: empty, blocking: empty } }
+        : tracker.issueRelations(id);
+      if (!result.relations) return result;
+      const current = result.relations;
+      const parent = id === number && want.parent ? node(want.parent) : current.parent;
+      const subIssues = id === want.parent ? update(current.subIssues, [number])
+        : id === oldParent && want.parent ? update(current.subIssues, [], number) : current.subIssues;
+      const blockers = id === number ? want.blockedBy : want.blocking.includes(id) ? [number] : [];
+      return { relations: { ...current, parent, subIssues, blockedBy: update(current.blockedBy, blockers) } };
+    },
+  });
 }
 
-function mixedRelationshipProblem(tracker, want, self) {
-  const issue = self ?? 0;
-  const edges = [
-    ...(want.parent ? [[want.parent, issue]] : []),
-    ...want.blockedBy.map(number => [issue, number]),
-    ...want.blocking.map(number => [number, issue]),
-  ];
-  if (!self && (!want.blockedBy.length || edges.length === want.blockedBy.length)) return null;
-
-  const proposed = new Map();
-  for (const [from, to] of edges) proposed.set(from, [...(proposed.get(from) ?? []), to]);
-  for (const [from, to] of edges) {
-    const pending = [to];
-    const visited = new Set();
-    while (pending.length) {
-      const number = pending.pop();
-      if (number === from) return `교착: Parent·선후 관계를 함께 확인한 결과 ${from ? `#${from}` : '새 이슈'} 에서 시작하는 의존이 순환한다.`;
-      if (visited.has(number)) continue;
-      visited.add(number);
-      pending.push(...(proposed.get(number) ?? []));
-      if (!number) continue;
-
-      const found = tracker.issueLookup(number);
-      if (found.missing || found.notIssue || isIssueDone(found.issue)) continue;
-      if (!found.issue) return `#${number} 이슈 조회 실패: ${found.error ?? '이슈 응답 없음'}`;
-      const { relations, error } = tracker.issueRelations(number);
-      if (!relations) return `#${number} 관계 조회 실패: ${error ?? '관계 응답 없음'}`;
-      const body = relationshipBody(found.issue.body);
-      const linkProblem = relationLinkProblems(tracker, body)[0];
-      if (linkProblem) return `#${number}: ${linkProblem}`;
-      pending.push(...predecessorNumbers(body));
-      for (const { nodes, totalCount } of [relations.subIssues, relations.blockedBy]) {
-        if (totalCount > nodes.length) return `#${number} 관계 목록이 잘려 교착을 확인할 수 없다.`;
-        for (const node of nodes) {
-          if (String(node.state).toUpperCase() === 'CLOSED') continue;
-          if (!sameIssueRepo(relations, node)) return `#${number} 의 다른 저장소 관계를 확인할 수 없다: ${node.url}`;
-          pending.push(node.number);
-        }
-      }
+function gateGraph(tracker, roots) {
+  const graph = new Map();
+  const pending = [...roots];
+  let problem;
+  while (pending.length) {
+    const number = pending.pop();
+    if (graph.has(number)) continue;
+    const found = tracker.issueLookup(number);
+    const issue = found.issue;
+    if (!issue || isIssueDone(issue)) {
+      graph.set(number, { status: issue ? 'done' : 'missing', predecessors: [] });
+      if (!issue && !found.missing && !found.notIssue) problem ??= `#${number} 이슈 조회 실패: ${found.error ?? '이슈 응답 없음'}`;
+      continue;
     }
+    const facts = relationFacts(tracker, number, issue);
+    const subIssueReason = facts.reasons.find(reason => reason.code === 'HAS_OPEN_SUB_ISSUES');
+    const unknown = facts.reasons.find(reason => reason.code === 'UNVERIFIED');
+    if (unknown) problem ??= unknown.detail;
+    const subIssues = tracker.issueRelations(number).relations?.subIssues.nodes ?? [];
+    const openChildren = new Set(subIssueReason?.issues);
+    const children = subIssues.filter(node => openChildren.has(node.number) && sameIssueRepo(issue, node)).map(node => node.number);
+    if (subIssues.some(node => openChildren.has(node.number) && !sameIssueRepo(issue, node))) {
+      problem ??= `#${number} 의 다른 저장소 하위 이슈를 확인할 수 없다.`;
+    }
+    const predecessors = [...new Set([...facts.numbers, ...facts.inherited, ...children])];
+    graph.set(number, { status: 'open', predecessors });
+    pending.push(...predecessors);
   }
-  return null;
+  return { graph, problem };
 }
 
 /**
@@ -703,34 +696,39 @@ export function relationPreflight(tracker, want, { self = null } = {}) {
   if (probe.code === 'GH_TOO_OLD') return [`gh 가 관계를 지원하지 않는다: ${probe.error}`];
   if (probe.unsupported) return ['서버에 GitHub Relationships 필드가 없어 관계를 등록할 수 없다(GHES 는 sub-issue 3.17+, blocked-by 3.19+).'];
   if (probe.error) return [`#${numbers[0]} 관계 조회 실패: ${probe.error}`];
-  if (p || (self && want.blockedBy.length)) {
-    const { ancestors, error } = parentChain(t, self, p);
-    if (error) return [error];
-    const blockers = new Set(want.blockedBy);
-    if (self && p) {
-      const { relations, error } = t.issueRelations(self);
-      if (!relations) return [`#${self} 관계 조회 실패: ${error ?? '관계 응답 없음'}`];
-      const { nodes, totalCount } = relations.blockedBy;
-      if (totalCount > nodes.length) return [`#${self} Blocked by 목록이 잘려 교착을 확인할 수 없다.`];
-      for (const node of nodes) if (sameIssueRepo(relations, node)) blockers.add(node.number);
-    }
-    const dependencies = dependencyGraph(t, [...blockers]);
-    const deadlock = ancestors.filter(n => dependencies.has(n));
-    if (deadlock.length) return [`교착: 선행 ${deadlock.map((n) => `#${n}`).join(' ')} 이 Parent 사슬(${ancestors.map((n) => `#${n}`).join(' → ')})에 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`];
-    if (self && p) {
-      const error = descendantDeadlock(t, self, ancestors);
-      if (error) return [error];
-    }
-  }
-  if (self) {
-    for (const successor of want.blocking) {
-      const { ancestors, error } = parentChain(t, successor);
-      if (error) return [error];
-      if (ancestors.includes(self)) return [`교착: 후행 #${successor} 의 Parent 사슬에 #${self} 이 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`];
-    }
-  }
-  const mixed = mixedRelationshipProblem(t, want, self);
-  return mixed ? [mixed] : [];
+  if (!probe.relations) return [`#${numbers[0]} 관계 응답이 없다.`];
+  const original = memoTracker({
+    provider: t.provider,
+    issueLookup(number) {
+      const found = t.issueLookup(number);
+      return found.issue ? { issue: { ...found.issue, body: relationshipBody(found.issue.body) } } : found;
+    },
+    issueRelations: t.issueRelations,
+  });
+  const old = self && p ? t.issueRelations(self) : null;
+  if (old && !old.relations) return [`#${self} 관계 조회 실패: ${old.error ?? '관계 응답 없음'}`];
+  const oldParent = old?.relations.parent;
+  if (oldParent && !sameIssueRepo(old.relations, oldParent)) return [`#${self} 의 다른 저장소 Parent 사슬을 확인할 수 없다: ${oldParent.url}`];
+
+  const newChain = p ? parentChain(t, self, p) : { ancestors: [] };
+  if (newChain.error) return [newChain.error];
+  const oldChain = oldParent ? parentChain(t, null, oldParent.number) : { ancestors: [] };
+  if (oldChain.error) return [oldChain.error];
+
+  const id = self ?? 0;
+  const roots = [id, ...numbers, ...newChain.ancestors, ...oldChain.ancestors];
+  const projected = proposedRelationships(original, want, id, oldParent?.number, issueRepo(probe.relations.url));
+  const after = gateGraph(projected, roots);
+  if (after.problem) return [after.problem];
+  const cycles = analyzeDependencies(after.graph, []).cycles;
+  if (!cycles.length) return [];
+  const before = gateGraph(original, roots.filter(number => number !== 0));
+  const existing = analyzeDependencies(before.graph, []).cycles;
+  const blockingCycle = cycles.find(cycle => cycle.includes(id)
+    || !existing.some(previous => cycle.every(number => previous.includes(number))));
+  if (!blockingCycle) return [];
+  const members = blockingCycle.map(number => number ? `#${number}` : '새 이슈').join(', ');
+  return [`교착: 착수 게이트의 선행·상위·하위 관계가 순환한다(${members}).`];
 }
 
 /**

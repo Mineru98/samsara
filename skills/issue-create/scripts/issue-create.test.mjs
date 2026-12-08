@@ -760,7 +760,15 @@ if (sub === 'issue edit') {
   if (state.failEdit) { state.failEdit -= 1; save(); console.error('HTTP 502'); process.exit(1); }
   const n = Number(args[2]); const it = get(n);
   const add = (from, to, key, back) => { if (!from[key].includes(to)) from[key].push(to); if (!get(to)[back].includes(n)) get(to)[back].push(n); };
-  if (args.includes('--parent')) it.parent = Number(value('--parent'));
+  if (args.includes('--parent')) {
+    if (it.parent) {
+      const old = get(it.parent);
+      old.subIssues = (old.subIssues ?? []).filter((child) => child !== n);
+    }
+    it.parent = Number(value('--parent'));
+    const parent = get(it.parent);
+    parent.subIssues = [...new Set([...(parent.subIssues ?? []), n])];
+  }
   for (const k of (args.includes('--add-blocked-by') ? value('--add-blocked-by').split(',') : []).map(Number)) add(it, k, 'blockedBy', 'blocking');
   for (const k of (args.includes('--add-blocking') ? value('--add-blocking').split(',') : []).map(Number)) add(it, k, 'blocking', 'blockedBy');
   save(); process.exit(0);
@@ -868,7 +876,7 @@ test('연결이 실패하면 create 는 한 번만 만들고 RELATIONS=incomplet
 test('교착·순환·닫힌 Parent·구버전 gh 는 등록 전에 멈춘다(#472)', async (t) => {
   for (const [name, issues, args, pattern, extra = {}] of [
     ['선행이 Parent', { 5: {} }, [withDeps([5], []), '--parent', '5'], /교착/],
-    ['선행이 Parent 의 조상', { 5: { parent: 4 }, 4: {} }, [withDeps([4], []), '--parent', '5'], /교착: 선행 #4 .*#5 → #4/],
+    ['선행이 Parent 의 조상', { 5: { parent: 4 }, 4: { subIssues: [5] } }, [withDeps([4], []), '--parent', '5'], /교착: .*#4.*#5/],
     ['Relationships 로만 건 순환', { 10: { blockedBy: [11] }, 11: { blocking: [10] } }, [withDeps([10], [11]), '--no-parent'], /순환한다: 새 이슈, #10, #11/],
     ['닫힌 Parent', { 5: { state: 'CLOSED' } }, [draft, '--parent', '5'], /Parent #5 가 닫혔다/],
     ['없는 Parent', {}, [draft, '--parent', '5'], /Parent #5: 없는 이슈/],
@@ -911,31 +919,31 @@ test('link 는 그 이슈 자신의 Blocked by 를 거쳐 생기는 순환을 �
 
 test('link 는 기존 Blocked by 를 Parent 조상으로 삼는 교착을 막는다(#472)', (t) => {
   const gh = relationsRepo(t, {
-    5: { blocking: [20] }, 10: { parent: 5 }, 20: { body: withDeps([], []), blockedBy: [5] },
+    5: { subIssues: [10], blocking: [20] }, 10: { parent: 5 }, 20: { body: withDeps([], []), blockedBy: [5] },
   });
   const r = gh.link('20', '--parent', '10');
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(r.stderr, /교착: 선행 #5/);
+  assert.match(r.stderr, /교착: .*#5.*#20/);
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
 });
 
 test('link 는 기존 Parent 조상을 새 Blocked by 로 연결하는 교착을 막는다(#472)', (t) => {
   const gh = relationsRepo(t, {
-    5: {}, 10: { parent: 5 }, 20: { body: withDeps([5], []), parent: 10 },
+    5: { subIssues: [10] }, 10: { parent: 5, subIssues: [20] }, 20: { body: withDeps([5], []), parent: 10 },
   });
   const r = gh.link('20');
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(r.stderr, /교착: 선행 #5/);
+  assert.match(r.stderr, /교착: .*#5.*#20/);
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
 });
 
 test('link 는 기존 하위 이슈를 자신에게 막히는 Blocking 으로 연결하지 않는다(#472)', (t) => {
   const gh = relationsRepo(t, {
-    5: { body: withDeps([], [20]) }, 10: { parent: 5 }, 20: { parent: 10 },
+    5: { body: withDeps([], [20]), subIssues: [10] }, 10: { parent: 5, subIssues: [20] }, 20: { parent: 10 },
   });
   const r = gh.link('5');
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(r.stderr, /교착: 후행 #20/);
+  assert.match(r.stderr, /교착: .*#5.*#20/);
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
 });
 
@@ -945,7 +953,7 @@ test('link 는 기존 하위 트리에 교착을 만드는 Parent 변경을 막�
   });
   const r = gh.link('20', '--parent', '5');
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(r.stderr, /교착: 하위 #30/);
+  assert.match(r.stderr, /교착: .*#5.*#30/);
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
 });
 
@@ -995,7 +1003,7 @@ test('Parent 조상을 간접 선행으로 기다리는 이슈를 등록하지 �
   });
   const r = gh.create(withDeps([9], []), '--parent', '5');
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(r.stderr, /교착: 선행 #5/);
+  assert.match(r.stderr, /교착: .*#5.*#9/);
   assert.equal(created(gh.calls()), 0);
 });
 
@@ -1010,4 +1018,21 @@ test('Parent와 선후 관계가 섞인 교착을 연결 방향과 관계없이 
     assert.match(r.stderr, /교착/);
   }
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('Parent의 선행을 상속받아 후행과 교착하는 새 이슈는 등록하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, { 5: { blockedBy: [9] }, 9: { blocking: [5] } });
+  const r = gh.create(withDeps([], [9]), '--parent', '5');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착/);
+  assert.equal(created(gh.calls()), 0);
+});
+
+test('실제 Parent 교체로 교착이 풀리면 link를 허용한다(#472)', (t) => {
+  const gh = relationsRepo(t, { 5: { subIssues: [10] }, 7: {}, 10: { parent: 5, body: withDeps([5], []) } });
+  const r = gh.link('10', '--parent', '7');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(gh.state().issues[10].parent, 7);
+  assert.deepEqual(gh.state().issues[5].subIssues, []);
+  assert.deepEqual(gh.state().issues[7].subIssues, [10]);
 });
