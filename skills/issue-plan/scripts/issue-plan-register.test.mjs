@@ -66,6 +66,7 @@ if (sub === 'issue list') {
 const node = (n) => { const it = state.issues.find((item) => item.number === n); return { number: n, state: it?.state ?? 'OPEN', url: it?.url }; };
 const list = (numbers = []) => ({ nodes: numbers.map(node), totalCount: numbers.length });
 if (sub === 'issue view') {
+  if (state.failViewNumber === Number(args[2])) fail('HTTP 503: issue lookup unavailable');
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
   if (value('--json').includes('blockedBy')) return json({ url: issue.url, parent: null, subIssues: list(), blockedBy: list(issue.blockedBy), blocking: list(issue.blocking) });
@@ -898,6 +899,36 @@ test('완료 후 미리보기와 달라진 누락 라벨은 승인 불일치 시
   assert.equal(recovered.status, 0, output(recovered));
   assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
   for (const issue of targets) assert.ok(f.state().issues.find(item => item.number === issue.number).labels.some(label => label.name === f.plan.version));
+});
+
+test('완료 후 라벨 조회 실패는 미완료로 남고 복구 후 완료된다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  registerAll(f);
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const state = f.state();
+  const target = issueFor(f, state, 'P01');
+  target.labels = target.labels.filter(label => label.name !== f.plan.version);
+  state.failViewNumber = target.number;
+  f.save(state);
+  const start = state.calls.length;
+  const failed = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.notEqual(failed.status, 0, output(failed));
+  assert.match(output(failed), /HTTP 503/);
+  assert.ok(f.state().calls.slice(start).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+  const status = f.run('status');
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes('P01'));
+  const restored = f.state();
+  delete restored.failViewNumber;
+  f.save(restored);
+  const recovered = f.run('register');
+  assert.equal(recovered.status, 0, output(recovered));
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+  assert.ok(issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
 });
 
 test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 승인 전에 쓰지 않는다', (t) => {
