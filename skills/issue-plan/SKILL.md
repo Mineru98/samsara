@@ -12,13 +12,26 @@ GitHub 전용 대량 계획·등록 및 Projects 설정 경로다. 계획은 초
 1. `~/.issue/settings.json`의 `provider.type`이 `jira`면 GitHub 전용임을 설명하고 중단한다. 설정이 없으면 GitHub를 사용한다. 설계 문서와 요청을 읽고 대상 저장소와 버전을 확인한다.
 2. `../issue-create/references/split-requests.md`의 판정 순서로 독립적인 원자 후보를 추출한다. 이 스킬에는 5건 상한을 적용하지 않고 전체 분할안을 사용자에게 승인받는다. 원본에 없던 새 기능은 임의로 추가하지 않고 처리 방안을 확인한다.
 3. 문서에 구현 순서가 있으면 우선하여 마일스톤과 선후 관계를 제안한다. 외부 게시 패키지나 API의 특정 버전에 의존한다면 실제 제공 범위를 확인하고 없는 부분은 별도 구현 이슈로 분리한다.
-4. 초안을 쓰기 전에 대상 Git 저장소 안에서 다음 명령을 실행해 `.gitignore`에 기존 공용 블록을 적용한다. `<이 스킬 경로>`는 설치된 `issue-plan` 디렉터리의 절대 경로로 바꾼다.
+4. 초안을 쓰기 전에 대상 Git 저장소에서 다음 명령을 실행한다. `example`과 본문 파일명을 실제 경로로 바꾸고 작성할 모든 파일을 나열한다. 먼저 기존 ignore 규칙을 검사하고 필요한 경우에만 저장소 로컬 Git 제외 파일에 규칙을 추가한다. 이 파일은 연결된 워크트리에서 공유되지만 다른 복제본에는 적용되지 않는다. 추적되는 `.gitignore`는 변경하지 않는다.
 
    ```sh
-   node --input-type=module -e 'const { repoRoot, ensureIgnoreBlock } = await import(process.argv[1]); ensureIgnoreBlock(repoRoot());' "<이 스킬 경로>/scripts/issue-common.mjs"
+   root=$(git rev-parse --show-toplevel) || exit 1
+   cd "$root" || exit 1
+   set -- .issue/plan/example/plan.json .issue/plan/example/P01.md
+   needs_exclude=0
+   for draft do
+     git check-ignore -q -- "$draft" || needs_exclude=1
+   done
+   if [ "$needs_exclude" = 1 ]; then
+     exclude=$(git rev-parse --git-path info/exclude) || exit 1
+     grep -Fqx '/.issue/plan/' "$exclude" 2>/dev/null || printf '\n/.issue/plan/\n' >> "$exclude" || exit 1
+   fi
+   for draft do
+     git check-ignore -q -- "$draft" || { printf '무시되지 않는 초안: %s\n' "$draft" >&2; exit 1; }
+   done
    ```
 
-   `git check-ignore -- .issue/plan/example/plan.json .issue/plan/example/P01.md`를 실행한다. `example`과 본문 파일명은 실제 경로로 바꾸고, 작성할 모든 파일의 경로가 출력되는지 확인한다. 이미 추적 중이거나 다른 ignore 규칙 때문에 출력되지 않는 경로가 있으면 초안을 쓰지 않고 원인을 해결한다. 그다음 `references/plan-format.md`에 따라 `.issue/plan/<plan-id>/plan.json`과 본문 초안을 작성한다. 초안 전문과 새 라벨·마일스톤 생성 범위를 사용자에게 제시한다. 이슈 번호 대신 `{{KEY}}` 토큰만 사용한다.
+   이미 추적 중이거나 다른 ignore 규칙 때문에 무시되지 않는 경로가 있으면 초안을 쓰지 않고 원인을 해결한다. 이후에도 같은 저장소 루트를 기준으로 `references/plan-format.md`에 따라 `.issue/plan/<plan-id>/plan.json`과 본문 초안을 작성한다. 다른 셸이나 파일 도구에서는 위에서 확인한 저장소 루트의 절대 경로를 사용한다. 초안 전문과 새 라벨·마일스톤 생성 범위를 사용자에게 제시한다. 이슈 번호 대신 `{{KEY}}` 토큰만 사용한다.
 5. `node <이 스킬 경로>/scripts/issue-plan.mjs lint <plan.json>`을 실행한다. 모든 오류를 해소하고 다시 검사한다. 출력된 마일스톤 재배정안은 제안일 뿐이므로 사용자 승인 없이 계획에 적용하지 않는다. Wave는 계산 결과이며 계획에 저장하지 않는다.
 6. 분할안, 초안 전문, 등록 실행을 각각 승인받는다. 새 라벨·마일스톤 범위도 등록 전에 확인받는다. 초안 승인 전에 `node <이 스킬 경로>/scripts/issue-plan.mjs register <plan.json> --dry-run`으로 모든 본문의 `issue-create` 호환성을 확인한다. 호환되지 않는 본문은 변환하거나 검사를 건너뛰지 않고 등록 전에 고쳐 다시 승인받는다.
 7. 승인 후 `node <이 스킬 경로>/scripts/issue-plan.mjs register <plan.json>`을 실행한다. 선행부터 등록하며 실패한 항목의 후행은 보류하고 독립 항목은 계속한다. 중복 후보가 있으면 `references/plan-format.md`의 검토 파일을 작성하고 다시 승인받는다.
