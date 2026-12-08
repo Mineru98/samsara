@@ -1,27 +1,22 @@
 ## 작업 요약
 
-`issue-plan` 초안 준비와 검사를 저장소 루트에서 실행하고, 초안도 같은 루트에 작성합니다. 필요한 ignore 규칙은 추적되는 `.gitignore` 대신 Git 로컬 제외 파일에 추가합니다.
+`issue-plan` 초안 준비 시 추적 여부와 기존 ignore 규칙을 먼저 확인합니다. 제외가 필요한 경우 해당 계획의 내용에만 적용하는 규칙을 Git 로컬 제외 파일에 추가합니다.
 
 ## 변경 전후
 
-기존 준비 절차는 `.gitignore`의 레거시 줄을 제거할 수 있었고, 하위 디렉터리에서 실행한 검사는 루트와 다른 경로를 확인할 수 있었습니다. 수정 후 하위 디렉터리에서 실행한 준비 명령은 루트의 초안 두 파일을 무시했으며 `.gitignore`를 변경하지 않았습니다. 실제 출력은 `after/git-status.txt`에 있습니다. 기존 초안 노출 결과는 `before/git-status.txt`에 있습니다.
+앞선 수정은 하위 디렉터리에서 실행해도 저장소 루트에 초안을 작성하며 추적 `.gitignore`를 보존합니다. 초기 노출과 보호 결과는 `before/git-status.txt`, `after/git-status.txt`에 있습니다.
 
-로컬 제외 파일은 연결된 워크트리에서 공유되지만 다른 복제본에는 전파되지 않습니다. 이미 추적 중이거나 다른 규칙 때문에 무시되지 않는 초안은 작성 전에 중단합니다.
+기존 절차는 이미 추적된 초안이 있어도 공용 `info/exclude`에 `/.issue/plan/`을 먼저 추가했습니다. 회귀 테스트에서 제외 파일 변경과 다른 계획의 무시를 RED로 확인했습니다. 수정 후 추적된 초안과 Git 검사 오류는 제외 파일을 보존하며, 다른 계획은 새 규칙의 영향을 받지 않습니다.
 
-## 변경 파일
-
-- `skills/issue-plan/SKILL.md` — 저장소 루트 고정과 Git 로컬 제외 절차.
-- `skills/issue-plan/scripts/issue-plan.test.mjs` — 하위 디렉터리, 추적 `.gitignore`, 연결 워크트리와 이미 추적 중인 초안 회귀 테스트.
-- `skills/issue-plan/scripts/issue-plan-register.test.mjs` — lint와 dry-run의 읽기 전용 동작 검증.
+지정한 본문의 중복 검토 파일과 tracking 중복 검토 파일도 미리 확인합니다. 나열하지 않은 다른 파일과 `ledger.json`, `project.json`은 쓰기 전에 별도 확인이 필요합니다. 별도 Git 디렉터리 이름 끝의 공백도 보존합니다.
 
 ## 검증
 
-- 회귀 테스트 RED: 기존 절차에서 추적 `.gitignore` 변경과 잘못된 초안 위치를 확인했습니다. GREEN: 수정 후 해당 테스트가 통과했습니다.
-- 하위 디렉터리에서 실제 준비 명령과 초안 작성을 실행하고 `git check-ignore` 및 `git status`를 확인했습니다.
-- `node scripts/build-shared-modules.mjs --check`: 통과.
-- 독립 코드 리뷰: `c4dcb8060ec4f90e3dae153ae80db50da3aa6cdf` 기준 critical, high, medium, low 모두 0건. OCR 대상 테스트 파일 2개와 OCR이 제외한 `SKILL.md`를 검토했습니다.
-- `git ls-files -z '*.test.mjs' | xargs -0 node --test`: 1,598개 중 1,596개 통과, 2개 건너뜀, 실패 0개.
+- 회귀 테스트 RED→GREEN을 확인했습니다.
+- 전체 Node 테스트: 1,616개 통과, 2개 건너뜀, 실패 0개. 건너뜀은 PowerShell 미설치 때문입니다.
+- 공용 잠금 테스트, 공용 모듈 사본 및 단계 계약 번들 검사를 통과했습니다.
+- `samsara:issue-review`: 코드 커밋 `bb31bd2b5f9587fa74a1c1e952cdae08fb85dac4` 기준 차단 지적 없음. OCR 대상 16개 중 원본 5개를 검토했고 생성 사본과 계약 번들 11개는 생성 일치 검사 근거로 건너뛰었습니다. OCR이 제외한 `SKILL.md`도 별도로 검토했습니다.
 
 ## 남은 이슈
 
-전체 테스트에 기존 건너뜀 2개가 있습니다.
+잠금 획득 후 Git 오류가 발생하면 기존 `info/exclude`는 보존되지만 빈 `.git/samsara/locks` 관리 디렉터리가 남을 수 있습니다. 사용자가 이를 허용했습니다.
