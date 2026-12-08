@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 478,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "88e8727f2c2ef715ea610558578acaa9838c7f2c",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 188,
+      "end_line": 189,
+      "category": "bug",
+      "severity": "medium",
+      "content": "정상 관계 섹션 뒤의 별도 섹션에 `  ## 선행 이슈`와 `- #999`를 추가하면 GitHub Markdown에는 두 번째 선행 이슈 제목과 관계가 표시되지만, starts는 들여쓴 제목을 세지 않고 findIndex도 먼저 나온 정상 제목을 반환한다. 따라서 register가 PLAN_COMPLETE=1로 성공하고 verify도 VERIFY=ok를 반환해 중복 관계와 계획 밖 선행을 놓친다. 기존 정상 제목 뒤에 들여쓴 중복 제목을 추가하는 선택 테스트로 재현했다."
+    }
+  ]
+}
