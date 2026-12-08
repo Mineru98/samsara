@@ -36,6 +36,71 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs overview <번호>
 
 Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오류 코드 대응표](architecture/0.4.0/19-error-code-map.md) 에 있습니다. 설정 오류(`SETTINGS_*`)와 merge·push 의 보류 코드(`MERGE_QUEUED`, `REMOTE_HISTORY_REWRITE` 등)는 각 스킬 문서에 있습니다.
 
+## issue-plan 운영
+
+명령 순서와 `project` scope 는 [README 의 issue-plan](../README.md#큰-계획-나누기-issue-plan)에 있습니다. 아래의 `issue-plan.mjs` 는 `node <플러그인>/skills/issue-plan/scripts/issue-plan.mjs` 를 줄여 쓴 것입니다.
+
+### 중단된 등록 이어 가기
+
+`issue-plan.mjs status <plan.json>` 은 원격을 읽지 않고 계획 폴더의 `ledger.json` 으로 남은 일을 보여 줍니다. 미완료여도 exit 0 이므로 `PLAN_COMPLETE` 로 판정합니다.
+
+| 출력 | 남은 일 |
+| --- | --- |
+| `UNREGISTERED` | 이슈를 아직 만들지 못한 key |
+| `UNRESOLVED` | 본문의 key 토큰을 이슈 링크로 바꾸지 못한 key |
+| `MILESTONE_PENDING` | 마일스톤을 배정하지 못한 key |
+| `TRACKING_PENDING` | `1` 이면 추적 이슈가 없음 |
+| `PLAN_COMPLETE` | `1` 이면 남은 일이 없음 |
+
+`issue-plan.mjs register <plan.json>` 을 다시 실행하면 이미 만든 이슈는 다시 만들지 않습니다. 생성이 확실히 실패한 항목은 다시 시도하고, 선행이 아직 없는 항목은 보류합니다. 중복 후보 때문에 멈췄으면 [중복 검토 파일](../skills/issue-plan/references/plan-format.md#중복-검토)을 쓰고 승인받은 뒤 다시 실행합니다.
+
+**등록을 시작한 뒤에는 `plan.json` 과 본문 초안을 고치지 않습니다.** `ledger.json` 에 두 내용의 해시가 있어 `register`·`status`·`verify`·`project`·`sync` 가 모두 멈춥니다. 본문이나 선행 관계는 GitHub 이슈에서 고칩니다.
+
+**`CREATE_UNCERTAIN` 인 경우.** 이슈가 만들어졌는지 알 수 없는 상태입니다. `register` 는 다시 만들지 않고 제목 검색 결과만 보여 주며, 이 상태를 푸는 명령은 없습니다. GitHub 에서 이슈가 있는지 확인한 뒤 `ledger.json` 을 복사해 두고 해당 항목을 고칩니다.
+
+| 확인 결과 | `entries.<key>` 에 할 일 |
+| --- | --- |
+| 이슈가 있음 | `state` 를 `"created"` 로 바꾸고 `number`, `url`(`https://github.com/<owner>/<repo>/issues/<번호>`), `"milestoneDone": false`, `"bodyDone": false` 를 더합니다. `initialBody` 는 그대로 둡니다 |
+| 이슈가 없음 | 항목을 지웁니다 |
+
+추적 이슈는 `tracking` 을 `{"state": "created", "number": <번호>, "url": "<주소>"}` 로 바꾸거나 `null` 로 둡니다. 고친 뒤 `register`, `status`, `verify` 를 차례로 실행합니다.
+
+**`verify` 가 라벨 누락을 보고하는 경우.** 라벨 생성이 거부되면 이슈가 그 라벨 없이 만들어질 수 있습니다. `register` 를 다시 실행해도 보강하지 않으므로 GitHub 에서 라벨을 붙이고 `issue-plan.mjs verify <plan.json>` 을 다시 실행합니다.
+
+### 쓰기 전에 읽기
+
+| 값 | 쓰는 쪽 | 쓰기 전에 확인하는 것 |
+| --- | --- | --- |
+| 마일스톤 | `register` | 이슈에 다른 마일스톤이 있으면 덮지 않고 오류를 냅니다 |
+| 이슈 본문 | `register` | 처음 만든 본문에서 바뀌었으면 덮지 않고 오류를 냅니다 |
+| 프로젝트의 Status·Wave | `project`·`sync` | 계산값과 다를 때만 씁니다. 웹에서 손으로 바꾼 값은 덮습니다 |
+| 프로젝트의 Area | 사람, 에이전트 세션 | 스크립트는 필드만 만들고 항목 값을 쓰지 않습니다 |
+
+Area 처럼 손으로 채우는 필드는 **쓰기 직전에 현재 값을 읽습니다.** 값이 이미 있으면 덮지 말고 채운 쪽에 확인합니다. 같은 필드를 두 세션에 맡기지 않습니다.
+
+`register`·`project`·`sync` 는 같은 clone(워크트리 포함)에서 repository lock 으로 한 번에 하나씩 쓰며, 10초 안에 lock 을 얻지 못하면 실패합니다. 다른 clone, 다른 컴퓨터, GitHub 웹의 변경은 막지 못합니다. 읽은 직후에 다른 곳에서 고친 값은 덮일 수 있습니다.
+
+### 프로젝트 설정과 group by
+
+`project` 는 저장소 소유자에게 같은 이름의 열린 프로젝트가 있으면 새로 만들지 않고 그 프로젝트를 씁니다. Status 옵션을 Backlog·Ready·In Progress·In Review·Done 으로 맞추고, `Area`·`Wave` 필드와 보기 세 개를 만듭니다. Status 에 이 다섯 개와 Todo 가 아닌 옵션이 있으면 중단합니다. `sync` 는 보기와 프로젝트 README 를 고치지 않습니다. 추적 이슈는 프로젝트에 넣지 않습니다.
+
+두 명령은 열린 작업 이슈의 `status:*` 라벨이 하나가 아니거나, 등록한 항목이 보관돼 있으면 중단합니다. 라벨을 바로잡거나 웹에서 항목을 복원한 뒤 다시 실행합니다.
+
+그룹 기준은 스크립트가 설정하지 않습니다. `project` 가 보기마다 출력하는 `MANUAL_GROUP_BY` 대로 GitHub 웹에서 설정합니다.
+
+| 보기 | 형태 | 설정 |
+| --- | --- | --- |
+| 마일스톤 표 | 표 | Group by: `Milestone` |
+| 착수 보드 | 보드 | Column field: `Status` |
+| 착수 가능 | 표, Ready 만 표시 | Group by: `Wave` |
+
+1. 프로젝트에서 보기 탭을 엽니다.
+2. 검색창 옆의 **View** 를 누릅니다.
+3. 표는 **Group by**, 보드는 **Column field** 를 골라 위 필드를 선택합니다.
+4. **View** 의 **Save changes** 로 저장합니다. 저장하지 않으면 다른 사람에게 보이지 않습니다.
+
+메뉴 이름은 GitHub 문서([표](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/customizing-the-table-layout), [보드](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/customizing-the-board-layout), [저장](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/managing-your-views))를 옮긴 것입니다. 실제 화면에서는 **미확인** 이며, `Milestone`·`Wave` 로 묶이는지도 확인하지 못했습니다.
+
 ## Worktrunk 선택 사용
 
 `git.provider` 를 적지 않으면 `auto` 로 동작합니다. [Worktrunk](https://github.com/max-sixty/worktrunk)(`wt`)를 쓸 수 있으면 `wt` 가, 아니면 `git worktree` 가 워크트리를 만들고 지웁니다. `wt` 가 아예 없는 장비는 아무 안내 없이 `git worktree` 를 쓰고, `wt` 가 있는데 쓸 수 없으면(버전 미달 등) 실행 전에 `git worktree` 로 대체하고 사유를 한 줄 남깁니다. `wt` 가 설치돼 있어도 `git worktree` 만 쓰려면 사용자 설정이나 저장소 설정에 `"git": { "provider": "native" }` 를 적습니다. `worktrunk` 로 적으면 대체하지 않고 exit 8 로 멈춥니다.
