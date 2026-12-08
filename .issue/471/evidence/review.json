@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "issue": 471,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "f60530bad5966e7bc3ac5f1cd2344da46e3a83d3",
+  "reviewedSha": "1189d104073a59b447e37b97d34a35949f3870a5",
+  "coverage": {
+    "total_files": 42,
+    "reviewed_files": 25,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-relations.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-relations.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-relations.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-common.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-relations.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-relations.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "생성 사본, 원본과 동일 확인 (tools/shared 원본과 cmp 일치, build-shared-modules --check: 87 copies match, build-phase-capability-bundle --check: 3 copies match)"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1317,
+      "end_line": 1325,
+      "category": "bug",
+      "severity": "low",
+      "content": "1차 지적(facts 모양 검사)이 일부만 고쳐졌다. `rel.relations && !validRelations(...)` 는 relations 가 있을 때만 모양을 본다. facts 의 relations 가 {} 이거나 { relations: null } 이면 그대로 반환되고, relationProblems(tools/shared/issue-relations.mjs:68)가 rel.relations[k] 에서 TypeError 로 deps 전체가 죽는다(재현: relations:{} → 'Cannot read properties of undefined (reading subIssues)', {relations:null} → '...of null', exit 1). watchdog 이 만드는 facts 에서는 나오지 않는 모양이라 심각도는 낮다. error·unsupported·유효한 relations 중 어느 것도 아니면 { error } 로 답해야 한다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 215,
+      "end_line": 218,
+      "category": "bug",
+      "severity": "low",
+      "content": "GHES relnone 처리 주석은 'deps 가 경고로 다룬다'고 하지만 deps 경로에는 경고가 나오지 않는다. factsLookup 의 provider 가 'facts' 라 relationProblems(issue-relations.mjs:65)가 경고를 침묵시키고, dependencyGraph(issue-common.mjs:647-672)는 relationFacts 의 warnings 를 노드에 남기지 않아 deps·overview·watchdog 출력 어디에도 'GHES 라 본문만 판정' 경고가 없다(재현: relations={unsupported:true} 로 deps --facts → ready, 경고 없음). 요구 'GHES 는 본문만+경고' 가 gate 에서만 지켜진다. 또 이 GHES 분기를 검사하는 watchdog 테스트가 없다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 656,
+      "end_line": 656,
+      "category": "bug",
+      "severity": "low",
+      "content": "1차 medium(조상 조회 실패가 merge 를 막음)은 ancestor 표시로 고쳐졌다. 남은 부분: 자기 관계의 subIssues 목록 잘림도 relationProblems 에서 ancestor 표시 없는 UNVERIFIED 라 노드가 unknown 이 되고, scheduler(issue-merge-scheduler.mjs:314)가 '이슈 조회 결과 unknown' 으로 merge 를 막는다. merge 순서는 선행(blockedBy)만 보므로 subIssues 잘림은 merge 판정과 무관하다. 잘림 종류(blockedBy vs subIssues)를 구분해야 한다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 276,
+      "end_line": 290,
+      "category": "bug",
+      "severity": "low",
+      "content": "보충 횟수를 4→8 로 늘렸지만, 조상 한 단계마다 '조상 조회 → 조상 blocker 조회 → (자손 확인용) 중간 부모 조회' 로 1~3회가 들어 GitHub 의 중첩 한도(8단)까지는 여전히 닿지 못할 수 있다. 8회 뒤에도 need 가 남으면 원인 없이 '#n ← UNVERIFIED' 로만 보이고 조회 오류 목록에도 남지 않는다. gate(MAX_DEPTH 16)와 깊은 계층에서 어긋난다(안전 쪽 실패)."
+    },
+    {
+      "path": "tools/shared/issue-relations.mjs",
+      "start_line": 141,
+      "end_line": 144,
+      "category": "bug",
+      "severity": "low",
+      "content": "(1차 지적 유지, 코드 변경 없음) 조상의 교착 방지는 같은 저장소 번호에만 isDescendant 를 적용하고 다른 저장소 blocker(external)는 무조건 pending 으로 상속한다. GitHub 는 다른 저장소 이슈를 sub-issue 로 둘 수 있어, 조상이 자기의 다른 저장소 하위 이슈를 Blocked by 로 걸면 그 하위 이슈를 포함한 모든 하위 이슈가 PARENT_BLOCKED 로 교착한다."
+    },
+    {
+      "path": "tools/shared/issue-relations.mjs",
+      "start_line": 199,
+      "end_line": 204,
+      "category": "bug",
+      "severity": "low",
+      "content": "(1차 지적 유지, 코드 변경 없음) 조상 단계에서 directBlockers(p).problems.unverified 에는 조상의 subIssues 목록 잘림도 포함된다(68-69행). 조상 판정은 blockedBy·parent 만 쓰는데, 하위 이슈가 많은 상위 이슈(subIssues 잘림)의 모든 자손이 UNVERIFIED 로 막힌다. 조상 단계에서는 blockedBy 잘림만 UNVERIFIED 로 봐야 한다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog-integration.test.mjs",
+      "start_line": 224,
+      "end_line": 224,
+      "category": "test",
+      "severity": "low",
+      "content": "(1차 지적 유지) assert.deepEqual(deps.ready, [901, 921].filter((n) => deps.ready.includes(n))) 는 deps.ready 가 {901,921} 의 부분집합인지만 보고 빈 배열이어도 통과한다. #921 은 조상 blocker 라 그래프에 들어가지도 않는다. 기대값 [901] 을 직접 적어야 한다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-start-worktree.test.mjs",
+      "start_line": 44,
+      "end_line": 67,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(1차 지적 유지) 같은 gateGhPath 함수가 issue-start-worktree.test.mjs:44·issue-start-base.test.mjs:24·issue-start-recovery.test.mjs:21 에 복제되어 있고, 빈 관계 JSON 도 dryrun·observe·benchmark·parallel-worktree-recovery·security-secrets·scheduler 테스트에 반복된다. 관계 응답 모양이 바뀌면 여러 곳을 함께 고쳐야 한다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 609,
+      "end_line": 611,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(1차 지적 유지) unblockedSuccessors 는 같은 저장소 판정을 인라인 정규식(/\\/issues\\/\\d+$/ + startsWith)으로 다시 구현하고 issue-relations.mjs 의 repoOf 는 다른 정규식(issues|pull, 끝 슬래시 허용)을 쓴다. repoOf 를 내보내 함께 쓰는 편이 낫다."
+    }
+  ]
+}

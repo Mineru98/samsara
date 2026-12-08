@@ -1,0 +1,63 @@
+# after — 변경 후 코드 (commit 1189d104, 2026-12-08T06:56:16Z, gh 2.102.0)
+
+## 실제 관계: 임시 이슈 #475 는 본문 `## 선행 이슈` 가 "없음" 이고, GitHub Relationships 에서 #474(OPEN) 에 Blocked by 다
+$ gh issue view 475 --json blockedBy --jq ".blockedBy.nodes[] | \"#\(.number) \(.state)\""
+#474 OPEN
+
+## 1) blocked — #474 가 열려 있다
+$ node issue-start.mjs gate 475
+  ✗ BLOCKED_BY: 끝나지 않은 선행: #474
+GATE=blocked
+GATE_REASONS=BLOCKED_BY
+exit=2
+
+$ node issue-start.mjs fetch 475 --no-status --dry-run
+  ✗ BLOCKED_BY: 끝나지 않은 선행: #474
+GATE=blocked
+GATE_REASONS=BLOCKED_BY
+✗ start 온톨로지 guard 실패: 선행 이슈가 아직 끝나지 않았다.
+  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.
+  (검증 원문: start schema validation failed: /observed/ready must be equal to constant)
+exit=2
+
+$ node issue-start.mjs worktree 475 --slug evidence --dry-run
+PROVIDER=worktrunk
+  ✗ BLOCKED_BY: 끝나지 않은 선행: #474
+✗ 착수 게이트가 막혀 워크트리를 만들지 않았다. (GATE=blocked GATE_REASONS=BLOCKED_BY)
+  다음 행동: 선행·조상 이슈를 닫거나 status:close 로 옮기고, 조회 실패면 트래커 인증·네트워크·gh 버전(2.94.0 이상)을 확인한 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다(닫힌 이슈·조상은 넘길 수 없다).
+exit=2
+
+## 2) 선행 #474 를 닫는다
+$ gh issue close 474
+✓ Closed issue Mineru98/samsara#474 ([임시] #471 증거용 선행 이슈 B — 증거 수집 뒤 닫음)
+
+## 3) ready — 같은 명령
+$ node issue-start.mjs gate 475
+GATE=ready
+GATE_REASONS=
+exit=0
+
+$ node issue-start.mjs worktree 475 --slug evidence --dry-run
+PROVIDER=worktrunk
+  브랜치 : fix/475-evidence (신규, origin/main 기준)
+  워크트리: /home/mineru/Documents/Github/samsara-issue-471-issue-475
+(dry-run) 아무것도 생성하지 않았다.
+WORKTREE_PATH=/home/mineru/Documents/Github/samsara-issue-471-issue-475
+WORKTREE_DISPLAY=/home/mineru/Documents/Github/samsara-issue-471-issue-475
+BRANCH=fix/475-evidence
+exit=0
+
+## 4) gate 기록 — <git-common-dir>/samsara/gates/475.json (마지막 gate 실행)
+{
+  "command": "gate",
+  "issue": 475,
+  "gate": "ready",
+  "reasons": [],
+  "bypassed": [],
+  "blockers": [
+    {
+      "number": 474,
+      "done": true
+    }
+  ]
+}

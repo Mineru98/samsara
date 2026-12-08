@@ -1,0 +1,30 @@
+# before — 변경 전 코드 (commit f60530ba, 2026-12-08T06:01:00Z, gh 2.102.0)
+
+## 실제 관계: 임시 이슈 #475 는 본문 `## 선행 이슈` 가 "없음" 이고, GitHub Relationships 에서 #474(OPEN) 에 Blocked by 다
+$ gh issue view 475 --json blockedBy --jq ".blockedBy.nodes[] | \"#\(.number) \(.state)\""
+#474 OPEN
+
+$ node issue-start.mjs gate 475
+✗ 알 수 없는 명령: gate
+exit=2
+
+$ node issue-start.mjs fetch 475 --no-status --dry-run
+✓ 이슈 #475 수집 완료 — [임시] #471 증거용 후행 이슈 A — 증거 수집 뒤 닫음
+  라벨: (없음) / 상태: OPEN
+  본문: .issue/475/issue.md
+  이미지: 없음
+
+SUGGESTED_PREFIX=fix
+ISSUE_DIR=.issue/475
+IMAGE_FILES=
+exit=0
+
+$ node issue-start.mjs worktree 475 --slug evidence --dry-run
+PROVIDER=worktrunk
+  브랜치 : fix/475-evidence (신규, origin/main 기준)
+  워크트리: /home/mineru/Documents/Github/samsara-issue-471-issue-475
+(dry-run) 아무것도 생성하지 않았다.
+WORKTREE_PATH=/home/mineru/Documents/Github/samsara-issue-471-issue-475
+WORKTREE_DISPLAY=/home/mineru/Documents/Github/samsara-issue-471-issue-475
+BRANCH=fix/475-evidence
+exit=0
