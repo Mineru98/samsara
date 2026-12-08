@@ -347,6 +347,9 @@ test('모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼�
   const wd = ['--repo', work, '--version', '1.2.3', '--orch', 'o', '--workspace', 'w1'];
   const body = ['create', '--title', 't', '--body-file', 'b.md'];
   for (const [script, args, cause] of [
+    ['skills/issue-plan/scripts/issue-plan.mjs', ['resolve', 'plan.json', 'P01', '--adopt'], '--adopt 에 1 이상의 안전한 정수 번호가 필요하다'],
+    ['skills/issue-plan/scripts/issue-plan.mjs', ['resolve', 'plan.json', 'P01', '--adopt', '--discard'], '--adopt 에 1 이상의 안전한 정수 번호가 필요하다'],
+    ['skills/issue-plan/scripts/issue-plan.mjs', ['resolve', 'plan.json', 'P01', '--adopt', ''], '--adopt 에 1 이상의 안전한 정수 번호가 필요하다'],
     [create, ['create', '--title', '--dry-run'], '--title 에 값이 필요하다'],
     [create, [...body, '--label', '--dry-run'], '--label 에 값이 필요하다'],
     [create, [...body, '--assignee', '--dry-run'], '--assignee 에 값이 필요하다'],

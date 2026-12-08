@@ -777,6 +777,91 @@ test('생성 응답이 불확실하면 제목 검색 없이 재생성하지 않�
   assert.ok(newCalls.some(({ args }) => args[0] === 'issue' && args[1] === 'list' && args.includes('--search')), output(second));
 });
 
+test('불확실한 이슈를 채택하면 최초 본문과 관계를 보존하며 중복 생성 없이 재개한다', (t) => {
+  const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결' });
+  assert.notEqual(f.run('register').status, 0);
+  const remote = issueFor(f, f.state(), 'P03');
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const initialBody = JSON.parse(readFileSync(ledgerFile, 'utf8')).entries.P03.initialBody;
+  const before = f.state().calls.length;
+  const resolved = f.run('resolve', 'P03', '--adopt', String(remote.number));
+  assert.equal(resolved.status, 0, output(resolved));
+  const entry = JSON.parse(readFileSync(ledgerFile, 'utf8')).entries.P03;
+  assert.equal(entry.initialBody, initialBody);
+  assert.ok(f.state().calls.slice(before).filter(call => call.args[0] === 'issue' && call.args[1] === 'view').every(call => call.repositoryLocked));
+  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+  const state = f.state();
+  assert.equal(createCalls(state).filter(call => call.args.includes(remote.title)).length, 1);
+  assert.ok(issueFor(f, state, 'P03').blockedBy.includes(issueFor(f, state, 'P02').number));
+  assert.ok(issueFor(f, state, 'P04').blockedBy.includes(remote.number));
+  const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+});
+
+test('creating 상태의 관계 없는 이슈도 채택 후 재개한다', (t) => {
+  const f = registrationFixture(t, { malformedTitle: '[Plugin] 기초' });
+  assert.notEqual(f.run('register').status, 0);
+  const remote = issueFor(f, f.state(), 'P01');
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const ledger = JSON.parse(readFileSync(ledgerFile, 'utf8'));
+  ledger.entries.P01.state = 'creating'; writeFileSync(ledgerFile, JSON.stringify(ledger));
+  const resolved = f.run('resolve', 'P01', '--adopt', String(remote.number));
+  assert.equal(resolved.status, 0, output(resolved));
+  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+  assert.equal(createCalls(f.state()).filter(call => call.args.includes(remote.title)).length, 1);
+  assert.equal(f.run('verify').status, 0);
+});
+
+test('원격 미생성을 확인하고 폐기하면 재생성한다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 연결', failMessage: 'connection reset' });
+  assert.notEqual(f.run('register').status, 0);
+  assert.equal(issueFor(f, f.state(), 'P03'), undefined);
+  const discarded = f.run('resolve', 'P03', '--discard'); assert.equal(discarded.status, 0, output(discarded));
+  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+  assert.ok(issueFor(f, f.state(), 'P03'));
+  assert.equal(createCalls(f.state()).filter(call => call.args.includes(titleFor(f, 'P03'))).length, 2);
+});
+
+test('잘못된 채택과 CLI 인자는 ledger 바이트를 바꾸지 않는다', (t) => {
+  const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결' });
+  assert.notEqual(f.run('register').status, 0);
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const original = readFileSync(ledgerFile);
+  const state = f.state(), remote = issueFor(f, state, 'P03'), number = String(remote.number);
+  for (const [field, value] of [['title', '[Plugin] 다른 제목'], ['url', `https://github.com/other/repo/issues/${number}`], ['number', 999]]) {
+    const saved = remote[field]; remote[field] = value; f.save(state);
+    const result = f.run('resolve', 'P03', '--adopt', number);
+    assert.notEqual(result.status, 0, output(result)); assert.deepEqual(readFileSync(ledgerFile), original);
+    remote[field] = saved;
+  }
+  f.save(state);
+  const used = issueFor(f, state, 'P02').number;
+  for (const args of [
+    ['P03', '--adopt', String(used)], ['P03', '--adopt', '9999'], ['P99', '--discard'], ['P02', '--discard'],
+    ['P03', '--adopt'], ['P03', '--adopt', '--discard'], ['P03', '--discard', '--adopt', number],
+    ['P03', '--adopt', '0'], ['P03', '--adopt', '1.5'], ['P03', '--adopt', '9007199254740992'], ['P03'],
+  ]) {
+    const result = f.run('resolve', ...args);
+    assert.notEqual(result.status, 0, output(result)); assert.deepEqual(readFileSync(ledgerFile), original);
+  }
+  writeFileSync(f.file, JSON.stringify({ ...f.plan, version: 'version:2.0.0' }));
+  assert.notEqual(f.run('resolve', 'P03', '--discard').status, 0);
+  assert.deepEqual(readFileSync(ledgerFile), original);
+});
+
+test('불확실한 추적 이슈는 채택 또는 폐기 후 재개한다', (t) => {
+  for (const action of ['adopt', 'discard']) {
+    const f = registrationFixture(t, action === 'adopt' ? { malformedTitle: '[Docs] fixture 계획 추적' } : { failTitle: '[Docs] fixture 계획 추적', failMessage: 'connection reset' });
+    f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+    assert.notEqual(f.run('register').status, 0);
+    const tracking = f.state().issues.find(issue => issue.title === '[Docs] fixture 계획 추적');
+    const resolved = f.run('resolve', 'tracking', ...(action === 'adopt' ? ['--adopt', String(tracking.number)] : ['--discard']));
+    assert.equal(resolved.status, 0, output(resolved));
+    const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+    assert.equal(f.state().issues.filter(issue => issue.title === '[Docs] fixture 계획 추적').length, 1);
+    const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+  }
+});
+
 test('생성 요청의 일반 네트워크 오류는 미생성으로 단정하지 않는다', (t) => {
   const f = registrationFixture(t, { failTitle: '[Plugin] 연결', failMessage: 'connection reset' });
   assert.match(output(f.run('register')), /CREATE_UNCERTAIN/);

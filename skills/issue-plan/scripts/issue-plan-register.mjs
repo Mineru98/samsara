@@ -207,7 +207,7 @@ function register(ctx, repo, data) {
           const remote = view(repo, entry.number);
           if (remote.body !== entry.initialBody) throw new Error(`#${entry.number}: 원격 본문이 변경되어 관계를 자동 연결하지 않는다`);
           const result = create(['link', String(entry.number), '--repo', repo]);
-          if (result.status !== 0 || !/^RELATIONS=ok$/m.test(result.stdout)) {
+          if (result.status !== 0 || !/^RELATIONS=(?:ok|none)$/m.test(result.stdout)) {
             throw new Error(`#${entry.number} 관계 연결 실패: ${(result.stderr || result.stdout || '').trim()}`);
           }
           delete entry.relationsPending;
@@ -220,7 +220,7 @@ function register(ctx, repo, data) {
     if (entry?.state === 'uncertain' || entry?.state === 'creating') {
       let found;
       try { found = search(repo, issue.title); } catch (e) { failures.push(`${key}: ${e.message}`); continue; }
-      failures.push(`${key}: CREATE_UNCERTAIN — 검색 결과 ${JSON.stringify(found)}를 확인하고 수동으로 조정해야 한다`);
+      failures.push(`${key}: CREATE_UNCERTAIN — 검색 결과 ${JSON.stringify(found)}를 확인하고 resolve로 해소한다`);
       continue;
     }
     if (issue.predecessors.some(token => !data.entries[keyOf(token)]?.number)) { failures.push(`${key}: 선행 이슈 미등록`); continue; }
@@ -365,7 +365,28 @@ function verify(ctx, repo, data) {
   if (errors.length) process.exitCode = 1;
 }
 
-export async function execute(command, file, { dryRun = false } = {}) {
+function resolve(ctx, repo, data, { key, adopt, discard }) {
+  const issue = ctx.plan.issues.find(item => item.key === key);
+  if (!issue && !(key === 'tracking' && ctx.plan.trackingIssue)) throw new Error(`계획에 없는 key: ${key}`);
+  const entry = key === 'tracking' ? data.tracking : data.entries[key];
+  if (!entry || !['creating', 'uncertain'].includes(entry.state)) throw new Error(`${key}: 생성 결과가 불확실한 항목이 아니다`);
+  if (discard) {
+    if (key === 'tracking') data.tracking = null;
+    else delete data.entries[key];
+  } else {
+    if (key !== 'tracking' && typeof entry.initialBody !== 'string') throw new Error(`${key}: 최초 본문이 없다`);
+    if ([...Object.values(data.entries), data.tracking].some(other => other?.number === adopt)) throw new Error(`#${adopt}: 이미 다른 항목에서 사용 중이다`);
+    const remote = view(repo, adopt);
+    const title = issue?.title ?? `[Docs] ${path.basename(ctx.dir)} 계획 추적`;
+    if (remote.title !== title || typeof remote.url !== 'string' || remote.url.toLowerCase() !== `https://${repo}/issues/${adopt}`.toLowerCase()) throw new Error(`${key}: 원격 이슈의 제목 또는 저장소 URL이 다르다`);
+    if (key === 'tracking') data.tracking = { state: 'created', number: adopt, url: remote.url };
+    else data.entries[key] = { state: 'created', number: adopt, url: remote.url, initialBody: entry.initialBody, milestoneDone: false, bodyDone: false, relationsPending: true };
+  }
+  save(ctx, data);
+  console.log(`RESOLVED=${key}`);
+}
+
+export async function execute(command, file, { dryRun = false, key, adopt, discard = false } = {}) {
   let temp;
   try {
     if (resolveSetting('provider.type', { root: findRepoRoot() }).value === 'jira') throw new Error('issue-plan은 GitHub 전용이며 Jira는 지원하지 않는다');
@@ -384,8 +405,10 @@ export async function execute(command, file, { dryRun = false } = {}) {
     }
     withLocks([{ scope: 'repository' }], () => {
       if (load(file).hash !== ctx.hash) throw new Error('잠금을 기다리는 동안 계획이 바뀌었다');
-      register(ctx, repo, ledger(ctx, repo));
-    }, { cwd: process.cwd(), operation: 'issue-plan register' });
+      const data = ledger(ctx, repo);
+      if (command === 'resolve') resolve(ctx, repo, data, { key, adopt, discard });
+      else register(ctx, repo, data);
+    }, { cwd: process.cwd(), operation: `issue-plan ${command}` });
   } catch (error) {
     console.error(`✗ ${error.message}`);
     if (command === 'status') console.log('PLAN_COMPLETE=0');
