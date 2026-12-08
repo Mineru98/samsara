@@ -52,7 +52,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 | `TRACKING_PENDING` | `1` 이면 추적 이슈가 없음 |
 | `PLAN_COMPLETE` | `1` 이면 남은 일이 없음 |
 
-`issue-plan.mjs register <plan.json>` 을 다시 실행하면 이미 만든 이슈는 다시 만들지 않습니다. 생성이 확실히 실패한 항목은 다시 시도하고, 선행이 아직 없는 항목은 보류합니다. 중복 후보 때문에 멈췄으면 [중복 검토 파일](../skills/issue-plan/references/plan-format.md#중복-검토)을 쓰고 승인받은 뒤 다시 실행합니다.
+재개할 때는 `issue-plan.mjs register <plan.json> --dry-run` 의 `VERSION_LABEL_PLAN` 을 확인하고 실행을 승인합니다. 출력된 `VERSION_LABEL_APPROVAL` 값을 `issue-plan.mjs register <plan.json> --approve-label-plan <값>` 에 전달합니다. 상태가 바뀌었다면 다시 미리보고 승인합니다. 이미 만든 이슈는 다시 만들지 않습니다. 생성이 확실히 실패한 항목은 다시 시도하고, 선행이 아직 없는 항목은 보류합니다. 중복 후보 때문에 멈췄으면 [중복 검토 파일](../skills/issue-plan/references/plan-format.md#중복-검토)을 쓰고 승인받은 뒤 다시 실행합니다.
 
 **등록을 시작한 뒤에는 `plan.json` 과 본문 초안을 고치지 않습니다.** `ledger.json` 에 두 내용의 해시가 있어 `register`·`status`·`verify`·`project`·`sync` 가 모두 멈춥니다.
 
@@ -65,7 +65,7 @@ GitHub 이슈의 본문도 `PLAN_COMPLETE=1` 전에는 고치지 않습니다. �
 | 이슈가 있음 | `state` 를 `"created"` 로 바꾸고 `number`, `url`(`https://github.com/<owner>/<repo>/issues/<번호>`), `"milestoneDone": false`, `"bodyDone": false` 를 더합니다. `initialBody` 는 그대로 둡니다 |
 | 이슈가 없음 | 항목을 지웁니다 |
 
-추적 이슈는 `tracking` 을 `{"state": "created", "number": <번호>, "url": "<주소>"}` 로 바꾸거나 `null` 로 둡니다. 고친 뒤 `register`, `status`, `verify` 를 차례로 실행합니다.
+추적 이슈는 `tracking` 을 `{"state": "created", "number": <번호>, "url": "<주소>"}` 로 바꾸거나 `null` 로 둡니다. 고친 뒤 등록을 다시 미리보고 승인한 다음 `register`, `status`, `verify` 를 차례로 실행합니다.
 
 **`verify` 가 라벨 누락을 보고하는 경우.** `version:*` 라벨을 만들지 못하면 이슈가 그 라벨 없이 만들어집니다. `register` 를 다시 실행해도 보강하지 않으므로 GitHub 에서 라벨을 붙이고 `issue-plan.mjs verify <plan.json>` 을 다시 실행합니다.
 
