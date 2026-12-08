@@ -1,0 +1,352 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { analyzeDependencies, predecessorNumbers, successorNumbers, findRepoRoot, readIssueSettings, resolveSetting } from './issue-common.mjs';
+import { run } from './issue-exec.mjs';
+import { withLocks, writeFileAtomic } from './issue-lock.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const lintCli = path.join(here, 'issue-plan.mjs');
+const createCli = path.resolve(here, '../../issue-create/scripts/issue-create.mjs');
+const keyOf = token => token.slice(2, -2);
+const digest = value => createHash('sha256').update(value).digest('hex');
+
+function load(file) {
+  const checked = spawnSync(process.execPath, [lintCli, 'lint', file], { encoding: 'utf8' });
+  if (checked.status !== 0) throw new Error(`계획 검사 실패\n${checked.stdout || checked.stderr}`);
+  const planText = readFileSync(file, 'utf8');
+  const plan = JSON.parse(planText);
+  const bodies = Object.fromEntries(plan.issues.map(i => [i.key, readFileSync(path.join(path.dirname(file), i.body), 'utf8')]));
+  const hash = digest(JSON.stringify([planText, bodies]));
+  const waves = checked.stdout.split('\n').filter(line => line.startsWith('WAVE=')).map(line => JSON.parse(line.slice(5)));
+  return { file, dir: path.dirname(file), plan, bodies, hash, waves };
+}
+
+function ledgerPath(ctx) { return path.join(ctx.dir, 'ledger.json'); }
+function ledger(ctx, repo) {
+  const file = ledgerPath(ctx);
+  if (!existsSync(file)) return { version: 1, planHash: ctx.hash, repo, entries: {}, tracking: null };
+  const value = JSON.parse(readFileSync(file, 'utf8'));
+  if (value.version !== 1 || value.planHash !== ctx.hash || !value.entries || typeof value.entries !== 'object' || Array.isArray(value.entries) || typeof value.repo !== 'string') throw new Error('ledger 또는 계획이 바뀌어 재개할 수 없다');
+  if (repo && value.repo.toLowerCase() !== repo.toLowerCase()) throw new Error('ledger의 대상 저장소가 현재 저장소와 다르다');
+  const allowed = new Set(ctx.plan.issues.map(issue => issue.key));
+  const numbers = new Set();
+  for (const [key, entry] of [...Object.entries(value.entries), ...(value.tracking ? [['tracking', value.tracking]] : [])]) {
+    if ((key !== 'tracking' && !allowed.has(key)) || !entry || !['creating', 'failed', 'uncertain', 'created'].includes(entry.state)) throw new Error(`ledger 항목 오류: ${key}`);
+    if (entry.state === 'created') {
+      const expected = `https://${value.repo}/issues/${entry.number}`;
+      if (!Number.isSafeInteger(entry.number) || entry.number < 1 || entry.url?.toLowerCase() !== expected.toLowerCase() || numbers.has(entry.number)) throw new Error(`ledger 이슈 번호 또는 URL 오류: ${key}`);
+      if (key !== 'tracking' && (typeof entry.initialBody !== 'string' || typeof entry.bodyDone !== 'boolean' || typeof entry.milestoneDone !== 'boolean')) throw new Error(`ledger 후처리 상태 오류: ${key}`);
+      numbers.add(entry.number);
+    } else if (entry.number != null) throw new Error(`ledger 이슈 상태 오류: ${key}`);
+  }
+  return value;
+}
+function save(ctx, value) { writeFileAtomic(ledgerPath(ctx), `${JSON.stringify(value, null, 2)}\n`); }
+function status(ctx, data) {
+  const missing = ctx.plan.issues.filter(i => !data.entries[i.key]?.number).map(i => i.key);
+  const unresolved = ctx.plan.issues.filter(i => !data.entries[i.key]?.bodyDone).map(i => i.key);
+  const pendingMilestone = ctx.plan.issues.filter(i => !data.entries[i.key]?.milestoneDone).map(i => i.key);
+  const tracking = Boolean(ctx.plan.trackingIssue && !data.tracking?.number);
+  console.log(`UNREGISTERED=${JSON.stringify(missing)}`);
+  console.log(`UNRESOLVED=${JSON.stringify(unresolved)}`);
+  console.log(`MILESTONE_PENDING=${JSON.stringify(pendingMilestone)}`);
+  console.log(`TRACKING_PENDING=${tracking ? 1 : 0}`);
+  console.log(`PLAN_COMPLETE=${missing.length || unresolved.length || pendingMilestone.length || tracking ? 0 : 1}`);
+  return !(missing.length || unresolved.length || pendingMilestone.length || tracking);
+}
+function repository() {
+  const result = run('git', ['remote', 'get-url', 'origin']);
+  const url = result.out.replace(/\.git$/, '').replace(/\/$/, '');
+  const match = /^(?:https?:\/\/|ssh:\/\/(?:[^@/]+@)?|(?:[^@/]+@)?)([^/:]+)[:/]([^/]+)\/([^/]+)$/.exec(url);
+  if (result.code !== 0 || !match) throw new Error('origin의 GitHub 저장소를 확인할 수 없다');
+  const host = match[1].toLowerCase() === 'ssh.github.com' ? 'github.com' : match[1].toLowerCase();
+  const repo = `${host}/${match[2]}/${match[3]}`;
+  const configured = readIssueSettings({ persist: false }).provider?.github?.repo ?? process.env.GH_REPO;
+  if (configured != null) {
+    if (typeof configured !== 'string') throw new Error('대상 저장소 설정이 문자열이 아니다');
+    const target = configured.split('/').length === 2 ? `${host}/${configured}` : configured;
+    if (target.toLowerCase() !== repo.toLowerCase()) throw new Error('설정된 대상 저장소가 origin과 달라 등록하지 않는다');
+  }
+  return repo;
+}
+function gh(args) {
+  const result = run('gh', args);
+  if (result.code !== 0) throw new Error(result.err || `gh 종료 코드 ${result.code}`);
+  return result.out;
+}
+function json(args) {
+  try { return JSON.parse(gh(args)); } catch (e) { throw new Error(`GitHub 조회 실패: ${e.message}`); }
+}
+function view(repo, n) {
+  const value = json(['issue', 'view', String(n), '--repo', repo, '--json', 'number,title,state,body,labels,milestone,url']);
+  if (!value || value.number !== n || typeof value.body !== 'string' || !Array.isArray(value.labels)) throw new Error(`#${n}: 이슈 응답이 불완전하다`);
+  return value;
+}
+function create(args) {
+  return spawnSync(process.execPath, [createCli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+}
+function search(repo, title) {
+  const r = create(['search', title, '--repo', repo, '--limit', '100']);
+  if (r.status !== 0 || /^SEARCH_FAILED=1$/m.test(r.stdout)) throw new Error(`중복 검색 실패: ${title}`);
+  const line = /^MATCH_NUMBERS=(.*)$/m.exec(r.stdout);
+  if (!line) throw new Error(`중복 검색 결과를 읽지 못했다: ${title}`);
+  const numbers = line[1].trim().split(/\s+/).filter(Boolean).map(Number);
+  if (numbers.length >= 100 || numbers.some(number => !Number.isSafeInteger(number) || number < 1) || new Set(numbers).size !== numbers.length) throw new Error(`중복 검색 결과가 불완전하거나 잘못됐다: ${title}`);
+  return numbers;
+}
+function reviewFile(ctx, issue, targets) {
+  const file = path.join(ctx.temp, `${issue.key}-duplicate-review.json`);
+  let data = { candidate: { title: issue.title }, targets: [] };
+  if (targets.length) {
+    const approved = path.join(ctx.dir, `${issue.key}-duplicate-review.json`);
+    if (!existsSync(approved)) throw new Error(`중복 후보 ${targets.map(n => `#${n}`).join(', ')}의 검토가 필요하다: ${approved}`);
+    data = JSON.parse(readFileSync(approved, 'utf8'));
+    const fields = ['subject', 'outcome', 'scope', 'acceptance'];
+    const reviewed = Array.isArray(data.targets) ? data.targets : [];
+    const actual = reviewed.map(item => item.number).sort((a, b) => a - b);
+    const expected = [...targets].sort((a, b) => a - b);
+    const complete = item => fields.every(field => typeof item?.[field] === 'string' && item[field].trim() && item[field] !== 'unknown');
+    if (data.candidate?.title !== issue.title || JSON.stringify(actual) !== JSON.stringify(expected) || !complete(data.candidate) || reviewed.some(item => item.status !== 'open' || !complete(item))) throw new Error(`${issue.key}: 검색 결과와 중복 검토 파일이 맞지 않거나 검토가 불완전하다`);
+  }
+  writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+  return file;
+}
+function bodyFile(ctx, key, text) {
+  const file = path.join(ctx.temp, `${key}-registration.md`);
+  writeFileSync(file, text, { mode: 0o600 });
+  return file;
+}
+function argsFor(repo, issue, plan, body, review) {
+  return ['create', '--repo', repo, '--title', issue.title, '--body-file', body, '--duplicate-review-file', review, '--label', issue.type, '--label', plan.version];
+}
+function render(ctx, issue, data) {
+  return ctx.bodies[issue.key].replace(/\{\{(P\d\d)\}\}/g, (token, key) => {
+    const entry = data.entries[key];
+    const target = ctx.plan.issues.find(i => i.key === key);
+    return entry?.number && target ? `[#${entry.number}](${entry.url}) ${target.title}` : token;
+  });
+}
+function preflight(ctx, repo, data) {
+  if (!existsSync(createCli)) throw new Error('형제 스킬 issue-create가 없어 등록할 수 없다');
+  for (const issue of ctx.plan.issues) {
+    if (data.entries[issue.key]?.number) continue;
+    const file = bodyFile(ctx, issue.key, ctx.bodies[issue.key]);
+    const review = reviewFile(ctx, issue, []);
+    const result = create([...argsFor(repo, issue, ctx.plan, file, review), '--dry-run']);
+    if (result.status !== 0) throw new Error(`${issue.key}: 등록용 본문 검사 실패\n${result.stdout || ''}${result.stderr || ''}`);
+  }
+  if (ctx.plan.trackingIssue && !data.tracking?.number) {
+    const issue = { key: 'tracking', title: `[Docs] ${path.basename(ctx.dir)} 계획 추적`, type: 'documentation' };
+    const body = trackingBody(ctx, data);
+    const result = create([...argsFor(repo, issue, ctx.plan, bodyFile(ctx, issue.key, body), reviewFile(ctx, issue, [])), '--dry-run']);
+    if (result.status !== 0) throw new Error(`추적 이슈 본문 검사 실패\n${result.stdout || ''}${result.stderr || ''}`);
+    console.log(`TRACKING_DRAFT_BEGIN\n${body}TRACKING_DRAFT_END`);
+  }
+}
+function milestones(ctx, repo) {
+  const [, owner, name] = repo.split('/');
+  const api = `repos/${owner}/${name}/milestones`;
+  const pages = json(['api', `${api}?state=all&per_page=100`, '--paginate', '--slurp', '--hostname', repo.split('/')[0]]);
+  if (!Array.isArray(pages)) throw new Error('마일스톤 목록을 읽지 못했다');
+  const found = pages.flat();
+  for (const m of ctx.plan.milestones) {
+    const matches = found.filter(item => item.title === m.name);
+    if (matches.length > 1) throw new Error(`마일스톤 이름이 중복됐다: ${m.name}`);
+    if (!matches.length) {
+      const created = json(['api', api, '--hostname', repo.split('/')[0], '-X', 'POST', '-f', `title=${m.name}`, '-f', `description=${m.description}`]);
+      found.push(created);
+    }
+  }
+}
+function applyMilestone(ctx, repo, data, issue) {
+  const entry = data.entries[issue.key];
+  if (entry.milestoneDone) return;
+  const remote = view(repo, entry.number);
+  if (remote.milestone && remote.milestone.title !== issue.milestone) throw new Error(`${issue.key}: 원격 마일스톤이 변경되어 덮어쓰지 않는다`);
+  if (remote.milestone?.title !== issue.milestone) gh(['issue', 'edit', String(entry.number), '--repo', repo, '--milestone', issue.milestone]);
+  entry.milestoneDone = true;
+  save(ctx, data);
+}
+function applyBody(ctx, repo, data, issue) {
+  const entry = data.entries[issue.key];
+  const desired = render(ctx, issue, data);
+  if (/\{\{[^}]+\}\}/.test(desired)) return;
+  const remote = view(repo, entry.number);
+  if (remote.body !== desired) {
+    if (remote.body !== entry.initialBody) throw new Error(`${issue.key}: 원격 본문이 변경되어 자동으로 덮어쓰지 않는다`);
+    gh(['issue', 'edit', String(entry.number), '--repo', repo, '--body-file', bodyFile(ctx, issue.key, desired)]);
+  }
+  entry.bodyDone = true;
+  save(ctx, data);
+}
+function trackingBody(ctx, data) {
+  const links = ctx.waves.map(({ key, wave }) => {
+    const i = ctx.plan.issues.find(item => item.key === key), e = data.entries[key];
+    const link = e?.number ? `[#${e.number}](${e.url})` : `{{${key}}}`;
+    return `| ${wave} | ${key} | ${link} ${i.title} |`;
+  }).join('\n');
+  return `## 배경\n\n계획의 진행 상황을 추적한다.\n\n## 요구사항\n\n| Wave | 계획 키 | 이슈 |\n| --- | --- | --- |\n${links}\n\n## 현재 동작 / 기대 동작\n\n등록된 작업의 착수 순서를 관리한다.\n\n## 완료 기준\n\n- [ ] 계획의 모든 작업을 확인한다.\n\n## 남은 결정 항목\n\n없음\n\n## 선행 이슈\n\n없음\n\n## 후행 이슈\n\n없음\n`;
+}
+function register(ctx, repo, data) {
+  preflight(ctx, repo, data);
+  milestones(ctx, repo);
+  const failures = [];
+  for (const { key } of ctx.waves) {
+    const issue = ctx.plan.issues.find(item => item.key === key);
+    let entry = data.entries[key];
+    if (entry?.number) {
+      try { applyMilestone(ctx, repo, data, issue); } catch (e) { failures.push(`${key}: ${e.message}`); }
+      continue;
+    }
+    if (entry?.state === 'uncertain' || entry?.state === 'creating') {
+      let found;
+      try { found = search(repo, issue.title); } catch (e) { failures.push(`${key}: ${e.message}`); continue; }
+      failures.push(`${key}: CREATE_UNCERTAIN — 검색 결과 ${JSON.stringify(found)}를 확인하고 수동으로 조정해야 한다`);
+      continue;
+    }
+    if (issue.predecessors.some(token => !data.entries[keyOf(token)]?.number)) { failures.push(`${key}: 선행 이슈 미등록`); continue; }
+    try {
+      const targets = search(repo, issue.title);
+      const review = reviewFile(ctx, issue, targets);
+      const body = render(ctx, issue, data);
+      const file = bodyFile(ctx, key, body);
+      data.entries[key] = { state: 'creating', initialBody: body };
+      save(ctx, data);
+      const result = create(argsFor(repo, issue, ctx.plan, file, review));
+      const output = `${result.stdout || ''}\n${result.stderr || ''}`;
+      const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(output)?.[1]);
+      const url = /^ISSUE_URL=(\S+)$/m.exec(output)?.[1];
+      if (result.status !== 0 || !number || !url) {
+        const definitive = !/CREATE_UNCERTAIN=1/.test(output) && (result.status === 2 || /이슈 생성 실패:/.test(output));
+        data.entries[key].state = definitive ? 'failed' : 'uncertain';
+        save(ctx, data);
+        throw new Error(`${definitive ? '생성 실패' : 'CREATE_UNCERTAIN'}: ${output.trim()}`);
+      }
+      entry = data.entries[key] = { state: 'created', number, url, initialBody: body, milestoneDone: false, bodyDone: false };
+      save(ctx, data);
+      applyMilestone(ctx, repo, data, issue);
+    } catch (e) { failures.push(`${key}: ${e.message}`); }
+  }
+  for (const issue of ctx.plan.issues) if (data.entries[issue.key]?.number) {
+    try { applyBody(ctx, repo, data, issue); } catch (e) { failures.push(`${issue.key}: ${e.message}`); }
+  }
+  if (ctx.plan.trackingIssue && ctx.plan.issues.every(i => data.entries[i.key]?.number) && !data.tracking?.number) {
+    const issue = { key: 'tracking', title: `[Docs] ${path.basename(ctx.dir)} 계획 추적`, type: 'documentation' };
+    if (data.tracking?.state === 'creating' || data.tracking?.state === 'uncertain') {
+      try { const found = search(repo, issue.title); failures.push(`추적 이슈 생성 결과 불확실; 검색 결과 ${JSON.stringify(found)}`); }
+      catch (error) { failures.push(`추적 이슈 검색 실패: ${error.message}`); }
+    } else {
+      try {
+        const targets = search(repo, issue.title);
+        const file = bodyFile(ctx, issue.key, trackingBody(ctx, data));
+        const review = reviewFile(ctx, issue, targets);
+        data.tracking = { state: 'creating' }; save(ctx, data);
+        const r = create(argsFor(repo, issue, ctx.plan, file, review));
+        const out = `${r.stdout || ''}\n${r.stderr || ''}`;
+        const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(out)?.[1]);
+        const url = /^ISSUE_URL=(\S+)$/m.exec(out)?.[1];
+        if (r.status !== 0 || !number || !url) { data.tracking = { state: 'uncertain' }; save(ctx, data); throw new Error('추적 이슈 생성 결과 불확실'); }
+        data.tracking = { state: 'created', number, url }; save(ctx, data);
+      } catch (e) { failures.push(`tracking: ${e.message}`); }
+    }
+  }
+  for (const failure of failures) console.error(`ERROR=${failure}`);
+  if (!status(ctx, data) || failures.length) process.exitCode = 1;
+}
+function hasSource(body, source) {
+  for (let index = body.indexOf(source); index !== -1; index = body.indexOf(source, index + 1)) {
+    const before = body[index - 1] ?? '', after = body[index + source.length] ?? '';
+    const next = body[index + source.length + 1] ?? '';
+    if (!/[\p{L}\p{N}_.\/-]/u.test(before) && !/[\p{L}\p{N}_\/-]/u.test(after) && !(after === '.' && /[\p{L}\p{N}_]/u.test(next))) return true;
+  }
+  return false;
+}
+function verify(ctx, repo, data) {
+  const errors = [];
+  const remotes = new Map();
+  for (const issue of ctx.plan.issues) {
+    const e = data.entries[issue.key];
+    if (!e?.number) { errors.push(`${issue.key}: 미등록`); continue; }
+    if (!e.bodyDone || !e.milestoneDone) errors.push(`${issue.key}: 본문 또는 마일스톤 후처리 미완료`);
+    try { remotes.set(issue.key, view(repo, e.number)); } catch (err) { errors.push(`${issue.key}: ${err.message}`); }
+  }
+  const graph = new Map(), byNumber = new Map();
+  for (const [key, remote] of remotes) { byNumber.set(remote.number, key); graph.set(remote.number, { status: 'open', predecessors: predecessorNumbers(remote.body) }); }
+  const order = new Map(ctx.plan.milestones.map(m => [m.name, m.order]));
+  const titles = new Set();
+  for (const issue of ctx.plan.issues) {
+    const r = remotes.get(issue.key); if (!r) continue;
+    if (titles.has(r.title)) errors.push(`${issue.key}: 제목 중복`); titles.add(r.title);
+    if (r.title !== issue.title) errors.push(`${issue.key}: 제목 불일치`);
+    try {
+      const matches = json(['issue', 'list', '--repo', repo, '--state', 'all', '--limit', '1000', '--search', issue.title, '--json', 'number,title']);
+      if (!Array.isArray(matches)) throw new Error('목록 응답이 배열이 아니다');
+      if (matches.length >= 1000) throw new Error('검색 결과가 상한에 닿아 중복을 확정할 수 없다');
+      if (matches.filter(match => match.title === issue.title).length > 1) errors.push(`${issue.key}: 제목 중복`);
+    } catch (error) { errors.push(`${issue.key}: 제목 중복 검사 실패: ${error.message}`); }
+    const labels = r.labels.map(l => typeof l === 'string' ? l : l.name);
+    for (const label of [issue.type, ctx.plan.version]) if (!labels.includes(label)) errors.push(`${issue.key}: 라벨 누락 ${label}`);
+    if (r.milestone?.title !== issue.milestone) errors.push(`${issue.key}: 마일스톤 불일치`);
+    if (/\{\{[^}]+\}\}/.test(r.body)) errors.push(`${issue.key}: 자리표시자 잔존`);
+    const expected = issue.predecessors.map(token => data.entries[keyOf(token)]?.number).filter(Boolean).sort((a, b) => a - b);
+    const actual = predecessorNumbers(r.body).sort((a, b) => a - b);
+    if (JSON.stringify(expected) !== JSON.stringify(actual)) errors.push(`${issue.key}: 계획 선행 관계 불일치`);
+    for (const p of actual) {
+      const parent = remotes.get(byNumber.get(p));
+      if (!parent || !successorNumbers(parent.body).includes(r.number)) errors.push(`${issue.key}: 선후 관계 대칭 누락 #${p}`);
+      if (parent && order.get(parent.milestone?.title) > order.get(r.milestone?.title)) errors.push(`${issue.key}: 마일스톤 순서 위반`);
+    }
+    for (const n of successorNumbers(r.body)) {
+      const child = remotes.get(byNumber.get(n));
+      if (!child || !predecessorNumbers(child.body).includes(r.number)) errors.push(`${issue.key}: 선후 관계 대칭 누락 #${n}`);
+    }
+  }
+  if (analyzeDependencies(graph).cycles.length) errors.push('등록된 이슈의 선행 관계에 순환이 있다');
+  for (const source of ctx.plan.sources ?? []) if (![...remotes.values()].some(r => hasSource(r.body, source))) errors.push(`문서 대응 누락: ${source}`);
+  if (ctx.plan.trackingIssue) {
+    if (!data.tracking?.number) errors.push('추적 이슈 미등록');
+    else try {
+      const tracking = view(repo, data.tracking.number);
+      if (!tracking.labels.some(label => (typeof label === 'string' ? label : label.name) === 'documentation')) errors.push('추적 이슈 documentation 라벨 누락');
+      if (ctx.plan.issues.some(issue => !tracking.body.includes(issue.key) || !tracking.body.includes(data.entries[issue.key]?.url ?? '\u0000'))) errors.push('추적 이슈 계획 대응 누락');
+      if (!tracking.body.includes('남은 결정 항목') || /\{\{[^}]+\}\}/.test(tracking.body)) errors.push('추적 이슈 본문 미완료');
+    } catch (error) { errors.push(`추적 이슈 조회 실패: ${error.message}`); }
+  }
+  for (const error of errors) console.log(`ERROR=${JSON.stringify(error)}`);
+  console.log(`VERIFY=${errors.length ? 'failed' : 'ok'}`);
+  if (errors.length) process.exitCode = 1;
+}
+
+export async function execute(command, file, { dryRun = false } = {}) {
+  let temp;
+  try {
+    if (resolveSetting('provider.type', { root: findRepoRoot() }).value === 'jira') throw new Error('issue-plan은 GitHub 전용이며 Jira는 지원하지 않는다');
+    const ctx = load(file);
+    if (command === 'status') { status(ctx, ledger(ctx)); return; }
+    const repo = repository();
+    if (command === 'verify') { verify(ctx, repo, ledger(ctx, repo)); return; }
+    temp = mkdtempSync(path.join(os.tmpdir(), 'issue-plan-register-'));
+    ctx.temp = temp;
+    if (dryRun) {
+      const data = ledger(ctx, repo);
+      preflight(ctx, repo, data);
+      for (const issue of ctx.plan.issues) if (!data.entries[issue.key]?.number) console.log(`DUPLICATES=${JSON.stringify({ key: issue.key, candidates: search(repo, issue.title) })}`);
+      if (ctx.plan.trackingIssue && !data.tracking?.number) console.log(`DUPLICATES=${JSON.stringify({ key: 'tracking', candidates: search(repo, `[Docs] ${path.basename(ctx.dir)} 계획 추적`) })}`);
+      console.log('REGISTER_PREFLIGHT=ok'); return;
+    }
+    withLocks([{ scope: 'repository' }], () => {
+      if (load(file).hash !== ctx.hash) throw new Error('잠금을 기다리는 동안 계획이 바뀌었다');
+      register(ctx, repo, ledger(ctx, repo));
+    }, { cwd: process.cwd(), operation: 'issue-plan register' });
+  } catch (error) {
+    console.error(`✗ ${error.message}`);
+    if (command === 'status') console.log('PLAN_COMPLETE=0');
+    process.exitCode = 2;
+  } finally {
+    if (temp) rmSync(temp, { recursive: true, force: true });
+  }
+}

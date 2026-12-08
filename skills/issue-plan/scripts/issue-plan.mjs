@@ -4,16 +4,25 @@ import path from 'node:path';
 import { TextDecoder } from 'node:util';
 import { analyzeDependencies, readIssueSettings } from './issue-common.mjs';
 
-const USAGE = `사용법: node issue-plan.mjs lint <plan.json>
+const USAGE = `사용법: node issue-plan.mjs <lint|register|status|verify> <plan.json>
 
   lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+  register   승인된 계획을 등록하고 중단된 작업을 재개한다 (--dry-run: 본문 사전 검사)
+  status     등록 및 치환 완료 여부를 출력한다
+  verify     등록된 이슈를 읽어 계획과 대조한다
   -h, --help 사용법을 보인다`;
 function usageError(reason) { console.error(`✗ ${reason}\n\n${USAGE}`); process.exit(2); }
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
 if (!args.length) usageError('명령이 필요하다');
-if (args[0] !== 'lint') usageError(`알 수 없는 명령: ${args[0]}`);
-if (args.length !== 2 || args[1].startsWith('-')) usageError('lint 에 계획 JSON 경로가 필요하다');
+if (!['lint', 'register', 'status', 'verify'].includes(args[0])) usageError(`알 수 없는 명령: ${args[0]}`);
+const dryRun = args[0] === 'register' && args.length === 3 && args[2] === '--dry-run';
+if ((!dryRun && args.length !== 2) || !args[1] || args[1].startsWith('-')) usageError(`${args[0]} 에 계획 JSON 경로가 필요하다`);
+if (args[0] !== 'lint') {
+  const { execute } = await import('./issue-plan-register.mjs');
+  await execute(args[0], path.resolve(args[1]), { dryRun });
+  process.exit(process.exitCode ?? 0);
+}
 
 const output = (name, value) => console.log(`${name}=${JSON.stringify(value)}`);
 const errors = [];

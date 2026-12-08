@@ -78,3 +78,16 @@ HTML은 목록이 아닌 한 줄 전체에 균형 잡힌 요소 하나만 쓸 �
 ## 결과
 
 `lint`는 `KEY=JSON값` 형식으로 출력한다. JSON 선행, 본문 선행, 반대편 본문 후행이 같은 간선을 선언해야 한다. 오류가 있으면 `ERROR`와 `RESULT="invalid"`, exit 2를 내며 `WAVE`는 출력하지 않는다. 유효하면 위상 순서의 1 기반 `WAVE`와 `RESULT="valid"`, exit 0을 낸다. 확정된 비순환 그래프의 마일스톤 역전에는 자동 적용하지 않는 `SUGGESTION`을 출력한다. 순환이나 불확실한 관계가 있으면 제안을 유보한다.
+
+## 중복 검토
+
+`register <plan.json> --dry-run`은 본문 호환성과 항목별 검색 후보를 보여 주며 원격에 쓰지 않는다. 후보가 있으면 내용을 검토하고 승인받은 뒤 계획 폴더에 `<key>-duplicate-review.json`을 둔다. 추적 이슈의 파일명은 `tracking-duplicate-review.json`이다. `targets`에는 검색된 번호를 빠짐없이 한 번씩 적는다. 새 항목과 각 후보의 `subject`, `outcome`, `scope`, `acceptance`를 검토해 채운다. 알 수 없는 항목은 자동 등록하지 않는다. 네 항목이 모두 일치하면 `issue-create`가 중복 결정을 요구하며 자동 등록을 막는다.
+
+```json
+{
+  "candidate": {"title":"[Plugin] 새 작업","subject":"설정","outcome":"검증","scope":"계획","acceptance":"검증 성공"},
+  "targets": [{"number":123,"status":"open","subject":"설정","outcome":"저장","scope":"계획","acceptance":"저장 성공"}]
+}
+```
+
+등록이 중단되면 같은 계획과 저장소에서 `register`를 다시 실행한다. 생성 결과가 불확실하면 검색된 번호를 보고 실제 이슈를 확인할 때까지 재생성하지 않는다. 본문 편집 전 원격 값을 확인하지만 다른 컴퓨터에서 그 확인 직후 편집하는 경쟁은 로컬 잠금으로 막지 못한다.
