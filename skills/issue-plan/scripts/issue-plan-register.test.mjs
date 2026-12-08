@@ -1,0 +1,351 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('./issue-plan.mjs', import.meta.url));
+
+test('등록 전 status는 다섯 항목을 미완료로 보고한다', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'issue-plan-register-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bin = path.join(root, 'bin');
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 99\n');
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  const plan = { version: 'version:1.2.3', milestones: [{ name: '기반', description: '기반 작업', order: 1 }], issues: [] };
+  for (let n = 1; n <= 5; n++) {
+    const key = `P0${n}`;
+    const before = n === 1 ? '없음' : `- {{P0${n - 1}}}`;
+    const after = n === 5 ? '없음' : `- {{P0${n + 1}}}`;
+    plan.issues.push({ key, title: `[Plugin] 작업 ${n}`, type: 'enhancement', milestone: '기반', predecessors: n === 1 ? [] : [`{{P0${n - 1}}}`], body: `${key}.md` });
+    writeFileSync(path.join(root, `${key}.md`), `## 설명\n\n작업을 구현한다.\n\n## 선행 이슈\n\n${before}\n\n## 후행 이슈\n\n${after}\n`);
+  }
+  const file = path.join(root, 'plan.json');
+  writeFileSync(file, JSON.stringify(plan));
+  const result = spawnSync(process.execPath, [script, 'status', file], { cwd: root, encoding: 'utf8', env: { ...process.env, HOME: root, PATH: `${bin}:${process.env.PATH}` } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /PLAN_COMPLETE=0/);
+  for (const issue of plan.issues) assert.match(result.stdout, new RegExp(issue.key));
+});
+
+const fakeGh = String.raw`#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const stateFile = process.env.FAKE_GH_STATE;
+const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+const value = (flag) => args[args.indexOf(flag) + 1];
+const values = (flag) => args.flatMap((arg, i) => arg === flag ? [args[i + 1]] : []);
+const save = () => fs.writeFileSync(stateFile, JSON.stringify(state));
+const json = (data) => process.stdout.write(JSON.stringify(data) + '\n');
+const fail = (message) => { process.stderr.write(message + '\n'); process.exit(1); };
+const sub = args.slice(0, 2).join(' ');
+const call = { args };
+if (args.includes('--body-file')) call.body = fs.readFileSync(value('--body-file'), 'utf8');
+state.calls.push(call);
+save();
+if (sub === 'auth status') process.exit(0);
+if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
+if (sub === 'label list') return json(['enhancement', 'version:1.2.3', 'status:open'].map((name) => ({ name, description: '' })));
+if (sub === 'label create') process.exit(0);
+if (sub === 'issue list') {
+  const search = args.includes('--search') ? value('--search').replace(/^"|"$/g, '') : '';
+  return json(state.issues.filter((issue) => !search || issue.title.includes(search) || (state.similar && search.includes('확장') && issue.title === '[Plugin] 기초')));
+}
+if (sub === 'issue view') {
+  const issue = state.issues.find((item) => item.number === Number(args[2]));
+  if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
+  return json(issue);
+}
+if (sub === 'issue create') {
+  const title = value('--title');
+  if (state.failTitle === title && !state.failed) {
+    state.failed = true; save(); fail(state.failMessage || 'HTTP 422: Validation Failed');
+  }
+  const number = state.issues.length + 101;
+  const issue = { number, title, body: call.body, state: 'OPEN', labels: values('--label').map((name) => ({ name })), milestone: null, url: 'https://github.com/fixture/example/issues/' + number };
+  state.issues.push(issue); save();
+  if (state.uncertainTitle === title && !state.uncertain) {
+    state.uncertain = true; save(); setTimeout(() => {}, 60000); return;
+  }
+  if (state.malformedTitle === title) { process.stdout.write('invalid response\n'); return; }
+  process.stdout.write(issue.url + '\n'); return;
+}
+if (sub === 'issue edit') {
+  const issue = state.issues.find((item) => item.number === Number(args[2]));
+  if (!issue) fail('unknown issue');
+  if (args.includes('--body-file')) issue.body = call.body;
+  if (args.includes('--milestone')) issue.milestone = { title: value('--milestone') };
+  for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
+  for (const name of values('--remove-label')) issue.labels = issue.labels.filter((label) => label.name !== name);
+  save(); return;
+}
+if (args[0] === 'api' && args.some((arg) => /\/milestones(?:\?|$)/.test(arg))) {
+  const method = args.includes('-X') ? value('-X') : args.includes('--method') ? value('--method') : 'GET';
+  if (method.toUpperCase() === 'GET' && !args.some((arg) => arg === '-f' || arg === '-F' || arg === '--input')) return json(state.milestones);
+  const fields = [...values('-f'), ...values('-F')];
+  let data = Object.fromEntries(fields.map((field) => { const i = field.indexOf('='); return [field.slice(0, i), field.slice(i + 1)]; }));
+  if (args.includes('--input')) data = JSON.parse(fs.readFileSync(value('--input'), 'utf8'));
+  const milestone = { number: state.milestones.length + 1, title: data.title, description: data.description, state: 'open' };
+  state.milestones.push(milestone); save(); return json(milestone);
+}
+fail('unsupported fake gh command: ' + args.join(' '));
+`;
+
+function registrationFixture(t, options = {}) {
+  const root = mkdtempSync(path.join(tmpdir(), 'issue-plan-gh-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bin = path.join(root, 'bin'), home = path.join(root, 'home');
+  const dir = path.join(root, '.issue', 'plan', 'fixture');
+  mkdirSync(bin); mkdirSync(home); mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(bin, 'gh'), fakeGh); chmodSync(path.join(bin, 'gh'), 0o755);
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git('init', '-q', '-b', 'main'); git('remote', 'add', 'origin', 'https://github.com/fixture/example.git');
+  const definitions = [
+    ['P04', '마무리', '후반', ['P03']], ['P02', '확장', '기반', ['P01']],
+    ['P05', '별도 검증', '후반', ['P01']], ['P01', '기초', '기반', []], ['P03', '연결', '후반', ['P02']],
+  ];
+  const plan = {
+    version: 'version:1.2.3',
+    milestones: [{ name: '기반', description: '기반 작업', order: 1 }, { name: '후반', description: '후반 작업', order: 2 }],
+    issues: definitions.map(([key, title, milestone, pre]) => ({ key, title: `[Plugin] ${title}`, type: 'enhancement', milestone, predecessors: pre.map((p) => `{{${p}}}`), body: `${key}.md` })),
+  };
+  const body = (pre, post) => `## 배경\n\n작업이 필요하다.\n\n## 요구사항\n\n기능을 구현한다.\n\n## 현재 동작 / 기대 동작\n\n기능을 제공한다.\n\n## 완료 기준\n\n- [ ] 기능을 검증한다.\n\n## 선행 이슈\n\n${pre.length ? pre.map((p) => `- {{${p}}}`).join('\n') : '없음'}\n\n## 후행 이슈\n\n${post.length ? post.map((p) => `- {{${p}}}`).join('\n') : '없음'}\n`;
+  for (const [key, , , pre] of definitions) {
+    const post = definitions.filter(([, , , deps]) => deps.includes(key)).map(([k]) => k);
+    writeFileSync(path.join(dir, `${key}.md`), body(pre, post));
+  }
+  const file = path.join(dir, 'plan.json'); writeFileSync(file, JSON.stringify(plan));
+  const stateFile = path.join(root, 'remote.json');
+  const save = (state) => writeFileSync(stateFile, JSON.stringify(state));
+  const state = () => JSON.parse(readFileSync(stateFile, 'utf8'));
+  save({ issues: [], calls: [], milestones: [{ number: 1, title: '기반', description: '기반 작업', state: 'open' }], ...options });
+  const env = { ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_GH_STATE: stateFile, SAMSARA_GH_TIMEOUT_MS: '500' };
+  const run = (command, ...args) => spawnSync(process.execPath, [script, command, file, ...args], { cwd: root, encoding: 'utf8', env, timeout: 30000 });
+  return { root, dir, file, plan, run, state, save };
+}
+
+const output = (r) => `${r.stdout || ''}\n${r.stderr || ''}`;
+const titleFor = (f, key) => f.plan.issues.find((issue) => issue.key === key).title;
+const createCalls = (state) => state.calls.filter(({ args }) => args[0] === 'issue' && args[1] === 'create');
+const issueFor = (f, state, key) => state.issues.find((issue) => issue.title === titleFor(f, key));
+
+function registerAll(f) {
+  const lint = f.run('lint');
+  assert.equal(lint.status, 0, output(lint));
+  const result = f.run('register');
+  assert.equal(result.status, 0, output(result));
+  return f.state();
+}
+
+test('등록 승인 전 dry-run은 본문 호환성을 검사하고 원격이나 ledger를 바꾸지 않는다', (t) => {
+  const f = registrationFixture(t);
+  const result = f.run('register', '--dry-run');
+  assert.equal(result.status, 0, output(result));
+  assert.match(result.stdout, /REGISTER_PREFLIGHT=ok/);
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
+  assert.equal(createCalls(f.state()).length, 0);
+  assert.equal(f.state().milestones.length, 1);
+});
+
+test('다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완성한다', (t) => {
+  const f = registrationFixture(t);
+  const initial = f.run('status');
+  assert.equal(initial.status, 0, output(initial)); assert.match(initial.stdout, /PLAN_COMPLETE=0/);
+  const state = registerAll(f);
+  const calls = createCalls(state);
+  assert.equal(calls.length, 5);
+  for (const [from, to] of [['P01', 'P02'], ['P02', 'P03'], ['P03', 'P04'], ['P01', 'P05']]) {
+    const earlier = calls.findIndex(({ args }) => args.includes(titleFor(f, from)));
+    const later = calls.findIndex(({ args }) => args.includes(titleFor(f, to)));
+    assert.ok(earlier >= 0 && earlier < later, `${from} → ${to}`);
+    const a = issueFor(f, state, from), b = issueFor(f, state, to);
+    assert.ok(calls[later].body.includes(`[#${a.number}](${a.url}) ${a.title}`), calls[later].body);
+    assert.ok(a.body.includes(`[#${b.number}](${b.url}) ${b.title}`), a.body);
+    assert.ok(b.body.includes(`[#${a.number}](${a.url}) ${a.title}`), b.body);
+  }
+  for (const issue of f.plan.issues) {
+    const remote = issueFor(f, state, issue.key);
+    assert.ok(remote.labels.some(({ name }) => name === 'version:1.2.3'));
+    assert.equal(remote.milestone?.title, issue.milestone);
+    assert.doesNotMatch(remote.body, /\{\{[^}]+\}\}/);
+  }
+  assert.equal(state.milestones.filter(({ title }) => title === '기반').length, 1);
+  assert.equal(state.milestones.filter(({ title }) => title === '후반').length, 1);
+  const done = f.run('status'); assert.equal(done.status, 0, output(done)); assert.match(done.stdout, /PLAN_COMPLETE=1/);
+  const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+  const again = f.run('register'); assert.equal(again.status, 0, output(again)); assert.equal(createCalls(f.state()).length, 5);
+});
+
+test('중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재개한다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 연결' });
+  const first = f.run('register'); assert.notEqual(first.status, 0, output(first));
+  const partial = f.state();
+  assert.ok(issueFor(f, partial, 'P01')); assert.ok(issueFor(f, partial, 'P02')); assert.ok(issueFor(f, partial, 'P05'));
+  assert.equal(issueFor(f, partial, 'P03'), undefined); assert.equal(issueFor(f, partial, 'P04'), undefined);
+  assert.match(output(first), /P03/); assert.match(output(first), /P04/);
+  const status = f.run('status'); assert.equal(status.status, 0, output(status)); assert.match(status.stdout, /PLAN_COMPLETE=0/);
+  const second = f.run('register'); assert.equal(second.status, 0, output(second));
+  const final = f.state(); assert.equal(final.issues.length, 5);
+  for (const key of ['P01', 'P02', 'P05']) assert.equal(createCalls(final).filter(({ args }) => args.includes(titleFor(f, key))).length, 1, key);
+  assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
+});
+
+test('같은 계획에서 이미 만든 이슈도 검색 후보이면 검토 없이 생성하지 않는다', (t) => {
+  const f = registrationFixture(t, { similar: true });
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /중복 후보/);
+  const existing = issueFor(f, f.state(), 'P01');
+  assert.ok(existing);
+  assert.equal(issueFor(f, f.state(), 'P02'), undefined);
+  const candidate = { title: titleFor(f, 'P02'), subject: '대상', outcome: '확장', scope: '범위', acceptance: '완료' };
+  const target = { ...candidate, number: existing.number, status: 'open', outcome: '기초' };
+  writeFileSync(path.join(f.dir, 'P02-duplicate-review.json'), JSON.stringify({ candidate, targets: [target] }));
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.ok(issueFor(f, f.state(), 'P02'));
+});
+
+test('추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verify가 실패한다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  assert.match(preview.stdout, /TRACKING_DRAFT_BEGIN[\s\S]*P01[\s\S]*남은 결정 항목/);
+  const result = f.run('register');
+  assert.equal(result.status, 0, output(result));
+  const state = f.state();
+  const tracking = state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적');
+  assert.ok(tracking);
+  assert.match(tracking.body, /\| Wave \| 계획 키 \| 이슈 \|/);
+  for (const issue of f.plan.issues) assert.ok(tracking.body.includes(issue.key));
+  assert.match(tracking.body, /남은 결정 항목/);
+  const one = issueFor(f, state, 'P01'), two = issueFor(f, state, 'P02');
+  const original = tracking.body;
+  tracking.body = tracking.body.replace(one.url, 'SWAP_URL').replace(two.url, one.url).replace('SWAP_URL', two.url);
+  f.save(state);
+  const wrong = f.run('verify');
+  assert.notEqual(wrong.status, 0, output(wrong));
+  assert.match(output(wrong), /대응|불일치/);
+  tracking.body = original;
+  const labels = tracking.labels;
+  tracking.labels = labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  assert.match(output(f.run('verify')), /추적 이슈 라벨 누락/);
+  tracking.labels = labels;
+  f.save({ ...state, issues: state.issues.filter(issue => issue.number !== tracking.number) });
+  const verified = f.run('verify');
+  assert.notEqual(verified.status, 0, output(verified));
+  assert.match(output(verified), /추적 이슈/);
+});
+
+test('추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Docs] fixture 계획 추적' });
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  const second = f.run('register');
+  assert.equal(second.status, 0, output(second));
+  assert.equal(f.state().issues.filter(issue => issue.title === '[Docs] fixture 계획 추적').length, 1);
+  assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
+});
+
+test('생성 응답이 불확실하면 제목 검색 없이 재생성하지 않는다', (t) => {
+  const f = registrationFixture(t, { uncertainTitle: '[Plugin] 연결' });
+  const first = f.run('register'); assert.notEqual(first.status, 0, output(first));
+  assert.match(output(first), /CREATE_UNCERTAIN|불확실/);
+  const before = f.state(); assert.ok(issueFor(f, before, 'P03'));
+  const second = f.run('register');
+  const after = f.state();
+  assert.equal(after.issues.filter(({ title }) => title === titleFor(f, 'P03')).length, 1);
+  assert.equal(createCalls(after).filter(({ args }) => args.includes(titleFor(f, 'P03'))).length, 1);
+  const newCalls = after.calls.slice(before.calls.length);
+  assert.ok(newCalls.some(({ args }) => args[0] === 'issue' && args[1] === 'list' && args.includes('--search')), output(second));
+});
+
+test('생성 요청의 일반 네트워크 오류는 미생성으로 단정하지 않는다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 연결', failMessage: 'connection reset' });
+  assert.match(output(f.run('register')), /CREATE_UNCERTAIN/);
+  const count = createCalls(f.state()).filter(({ args }) => args.includes(titleFor(f, 'P03'))).length;
+  assert.notEqual(f.run('register').status, 0);
+  assert.equal(createCalls(f.state()).filter(({ args }) => args.includes(titleFor(f, 'P03'))).length, count);
+});
+
+test('생성 성공 뒤 번호를 읽지 못하면 재실행해도 중복 생성하지 않는다', (t) => {
+  const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결' });
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  assert.match(output(first), /CREATE_UNCERTAIN|불확실/);
+  const second = f.run('register');
+  assert.notEqual(second.status, 0, output(second));
+  assert.equal(f.state().issues.filter(issue => issue.title === titleFor(f, 'P03')).length, 1);
+});
+
+for (const [name, mutate, diagnostic] of [
+  ['잘못된 관계 링크', (f, s) => { const a = issueFor(f, s, 'P01'), b = issueFor(f, s, 'P02'); a.body = a.body.replace(b.url, 'https://github.com/wrong/repo/issues/' + b.number); }, /링크|불일치/i],
+  ['대칭 누락', (f, s) => { const a = issueFor(f, s, 'P01'), b = issueFor(f, s, 'P02'); a.body = a.body.replace(`- [#${b.number}](${b.url}) ${b.title}\n`, ''); }, /대칭|불일치|누락|asymmetr/i],
+  ['순환', (f, s) => { const a = issueFor(f, s, 'P01'), b = issueFor(f, s, 'P04'); a.body = a.body.replace('## 선행 이슈\n\n없음', `## 선행 이슈\n\n- [#${b.number}](${b.url}) ${b.title}`); b.body = b.body.replace('## 후행 이슈\n\n없음', `## 후행 이슈\n\n- [#${a.number}](${a.url}) ${a.title}`); }, /순환|cycle/i],
+  ['마일스톤 순서', (f, s) => { issueFor(f, s, 'P01').milestone = { title: '후반' }; issueFor(f, s, 'P02').milestone = { title: '기반' }; }, /마일스톤.*순서|milestone.*order/i],
+  ['자리표시자', (f, s) => { issueFor(f, s, 'P02').body += '\n{{P01}}\n'; }, /자리표시자|\{\{P01\}\}|placeholder/i],
+]) {
+  test(`verify는 원격 ${name} 오류를 읽기 전용으로 보고한다`, (t) => {
+    const f = registrationFixture(t); const state = registerAll(f);
+    mutate(f, state); f.save(state);
+    const count = state.calls.length; const result = f.run('verify');
+    assert.notEqual(result.status, 0, output(result)); assert.match(output(result), diagnostic);
+    const calls = f.state().calls.slice(count);
+    assert.ok(calls.length > 0, 'verify가 원격 상태를 읽어야 한다');
+    assert.ok(calls.every(({ args }) => !(['create', 'edit', 'delete'].includes(args[1]) || args.includes('-X') && !/^(GET)$/i.test(args[args.indexOf('-X') + 1]))), JSON.stringify(calls));
+  });
+}
+
+test('계획이 바뀌면 기존 ledger로 재개하지 않는다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 연결' });
+  assert.notEqual(f.run('register').status, 0);
+  const count = createCalls(f.state()).length;
+  f.plan.version = 'version:2.0.0';
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /ledger|계획/);
+  assert.equal(createCalls(f.state()).length, count);
+});
+
+test('sources 경로는 등록된 본문에 정확히 명시되어야 한다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.sources = ['docs/source.md'];
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const body = path.join(f.dir, 'P01.md');
+  writeFileSync(body, readFileSync(body, 'utf8').replace('작업이 필요하다.', 'docs/source.md.bak 문서를 참고한다.'));
+  registerAll(f);
+  const bad = f.run('verify');
+  assert.notEqual(bad.status, 0, output(bad));
+  assert.match(output(bad), /문서 대응 누락/);
+  const state = f.state();
+  issueFor(f, state, 'P01').body += '\n`docs/source.md`\n';
+  f.save(state);
+  assert.equal(f.run('verify').status, 0);
+});
+
+test('Jira 공급자는 등록 전에 이유를 밝히고 중단한다', (t) => {
+  const f = registrationFixture(t);
+  writeFileSync(path.join(f.root, '.issue', 'settings.json'), JSON.stringify({ provider: { type: 'jira' } }));
+  const result = f.run('register'); assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /jira/i); assert.equal(createCalls(f.state()).length, 0);
+});
+
+test('본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 등록을 중단한다', (t) => {
+  const f = registrationFixture(t);
+  writeFileSync(path.join(f.dir, 'P05.md'), '## 설명\n\n기능을 구현한다.\n\n## 선행 이슈\n\n- {{P01}}\n\n## 후행 이슈\n\n없음\n');
+  const lint = f.run('lint'); assert.equal(lint.status, 0, output(lint));
+  const result = f.run('register'); assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /본문|섹션|body/i); assert.equal(createCalls(f.state()).length, 0);
+});
