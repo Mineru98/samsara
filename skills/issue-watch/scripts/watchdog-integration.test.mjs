@@ -92,6 +92,11 @@ if (cmd === 'issue view') {
   if (!it) { process.stderr.write('GraphQL: Could not resolve to an issue or pull request with the number of ' + n + '.\\n'); process.exit(1); }
   if (it.fails) process.exit(1);
   const labels = it.labels ?? [];
+  if (field.includes('blockedBy')) {
+    if (it.relFails) process.exit(1);
+    const none = { nodes: [], totalCount: 0 };
+    say(JSON.stringify({ url: 'https://github.com/o/r/issues/' + n, parent: null, subIssues: none, blockedBy: none, blocking: none, ...it.rel }));
+  }
   if (field === 'body') { if (it.bodyFails) process.exit(1); say(it.body ?? ''); }
   if (field === 'state') say(it.state);
   if (field === 'state,labels') say(it.state + (closing(it) ? ':closing' : ''));
@@ -200,6 +205,31 @@ test('다른 workspace 에 같은 이름의 오케스트레이터가 살아 있�
 
 const section = (title, preds, tail = '') => `## 배경\n\n설명\n\n## ${title}\n\n${preds.map((n) => `- [ ] [#${n}](https://github.com/o/r/issues/${n}) 제목`).join('\n')}${tail}\n\n## 후행 이슈\n\n없음\n`;
 
+test('#471 본문에는 없고 Blocked by 에만 있는 의존과 조상의 선행을 watchdog 이 deps 와 같이 대기로 보고한다', async (t) => {
+  const blockedBy = (...ns) => ({ blockedBy: { nodes: ns.map((n) => ({ number: n, state: 'OPEN', url: `https://github.com/o/r/issues/${n}` })), totalCount: ns.length } });
+  const issues = {
+    900: { state: 'OPEN', body: section('선행 이슈', []), rel: blockedBy(901) },
+    901: { state: 'OPEN', body: '' },
+    // #910 은 배치 밖 상위 #920 의 하위 이슈다. #920 이 배치 밖 #921 을 Blocked by 로 기다린다.
+    910: { state: 'OPEN', body: '', rel: { parent: { number: 920, state: 'OPEN', url: 'https://github.com/o/r/issues/920' } } },
+    920: { state: 'OPEN', body: '', rel: blockedBy(921) },
+    921: { state: 'OPEN', body: '' },
+    930: { state: 'OPEN', body: '', relFails: true },
+  };
+  const label = [900, 901, 910, 930];
+  const ctx = setup(t, { agents: [agent('orch-1')], issues, label });
+  assert.equal(await watch(ctx, ['--rounds', '1']), 0);
+  const s = ctx.status();
+  const deps = JSON.parse(spawnSync('node', [MERGE, 'deps', ...label.map(String)], { cwd: ctx.repo, env: ctx.env, encoding: 'utf8' }).stdout);
+  assert.deepEqual(deps.ready, [901, 921].filter((n) => deps.ready.includes(n)));
+  assert.ok(!deps.ready.includes(900) && !deps.ready.includes(910) && !deps.ready.includes(930));
+  assert.match(s, /^ {2}착수 가능: #901$/m);
+  assert.match(s, /^ {4}#900 ← #901$/m, 'Blocked by 에만 있는 선행도 대기다');
+  assert.match(s, /^ {4}#910 ← PARENT_BLOCKED$/m, '조상이 막혀 있으면 하위 이슈도 대기다');
+  assert.match(s, /^ {2}판정 못 함: #930 \(본문·관계·선행 조회 실패\)$/m);
+  assert.match(s, /^조회 오류: 이슈 #930 관계 — /m);
+});
+
 test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은 판정이다(목록 밖 언급·status:close·없는 번호·PR 번호·본문 조회 실패)', async (t) => {
   const issues = {
     850: { state: 'OPEN', body: section('선행 이슈', [852, 853], '\n\n관련 논의는 #860 참고') },
@@ -226,7 +256,7 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
     assert.match(s, new RegExp(`^ {4}#${b.number} ← ${b.waitingOn.map((p) => `#${p}`).join(' ')}$`, 'm'));
   }
   assert.deepEqual(deps.blocked.map((b) => b.number), [851, 854, 855]);
-  assert.match(s, new RegExp(`^ {2}판정 못 함: ${fmt(deps.unknown)} \\(본문 조회 실패\\)$`, 'm'));
+  assert.match(s, new RegExp(`^ {2}판정 못 함: ${fmt(deps.unknown)} \\(본문·관계·선행 조회 실패\\)$`, 'm'));
   assert.match(s, /^조회 오류: 이슈 #870 본문 — /m);
   const judged = new Set([...deps.ready, ...deps.unknown, ...deps.blocked.map((b) => b.number)]);
   assert.deepEqual(label.filter((n) => !judged.has(n)), [853, 856], 'deps 는 status:close 이슈를 끝난 것으로 본다');

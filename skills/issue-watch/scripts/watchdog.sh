@@ -200,27 +200,53 @@ check_issues() {
   open_issues=${open_issues% }
 }
 
-# ── 3) 선행 이슈 게이트 — issue-merge deps 가 판정한다(ADR-012, #221) ─────────────
-# 미해결 이슈 본문과 그 선행 이슈의 상태·라벨을 gh 로 읽어 deps --facts 에 넘긴다. 본문 형식·끝난 이슈 규칙은 deps 의 것이다.
-# 선행 번호는 deps 가 본문에서 찾아 facts 에 없는 번호(unknown)로 돌려준다. 그 상태를 읽어 한 번 더 판정한다.
-# 본문이나 선행 상태를 읽지 못하면 조회 오류다. 그 이슈는 착수 가능으로 세지 않는다.
+# ── 3) 선행 이슈 게이트 — issue-merge deps 가 판정한다(ADR-012·ADR-020, #221·#471) ─────────────
+# 미해결 이슈 본문과 GitHub Relationships(Blocked by·Parent·sub-issue), 그 선행·조상 이슈의 상태·라벨을 gh 로 읽어
+# deps --facts 에 넘긴다. 본문 형식·끝난 이슈 규칙·관계 사유는 deps(= issue-start gate 와 같은 판정)의 것이다.
+# 관계는 이슈 조회와 따로 부른다(gh 2.94.0 미만에서 이슈 조회까지 깨지지 않게). 관계 조회 실패는 판정 못 함이다.
+# deps 가 facts 에 없어 판정하지 못한 번호(unknown·unverified)는 상태·본문·관계를 읽어 넣고 다시 판정한다(최대 4회).
+# 본문·관계·선행 상태를 읽지 못하면 조회 오류다. 그 이슈는 착수 가능으로 세지 않는다.
 facts_row() { printf '%s\t%s\t%s\n' "$@" >> "$FACTS.tsv"; }
+
+# 관계를 한 번 읽어 rel(성공)이나 relerr(실패) 줄로 남긴다. 실패해도 계속한다.
+fetch_relations() {
+  local n=$1 rel
+  if rel=$(timeout "$T" gh issue view "$n" --json url,parent,subIssues,blockedBy,blocking 2>"$FACTS.gherr"); then
+    facts_row rel "$n" "$(printf '%s' "$rel" | base64 | tr -d '\n')"
+  else
+    if grep -q 'Unknown JSON field' "$FACTS.gherr"; then err+=("이슈 #$n 관계(gh 2.94.0 이상 필요)"); else err+=("이슈 #$n 관계"); fi
+    facts_row relerr "$n" "관계 조회 실패"
+  fi
+}
 
 run_deps() {
   python3 -c '
 import base64, json, sys
 facts = {}
+rels = {}
+def load(b64):
+  try: return json.loads(base64.b64decode(b64).decode("utf-8", "replace"))
+  except ValueError: return None
 for line in open(sys.argv[1], encoding="utf-8"):
   kind, n, rest = line.rstrip("\n").split("\t", 2)
   if kind == "root": facts[n] = {"issue": {"number": int(n), "state": "OPEN", "labels": [], "body": base64.b64decode(rest).decode("utf-8", "replace")}}
-  elif kind == "state":
-    state, url, *labels = (rest + "\t").split("\t")
-    body = facts.get(n, {}).get("issue", {}).get("body")
-    if "/pull/" in url: facts[n] = {"notIssue": True}
-    else: facts[n] = {"issue": {"number": int(n), "state": state, "url": url, "labels": [{"name": l} for l in labels if l], "body": body}}
+  elif kind == "issue":
+    it = load(rest)
+    if not isinstance(it, dict) or not isinstance(it.get("state"), str): facts[n] = {"error": "상태 응답이 JSON 이 아님"}
+    elif "/pull/" in (it.get("url") or ""): facts[n] = {"notIssue": True}
+    else: facts[n] = {"issue": {"number": int(n), "state": it["state"], "url": it.get("url"), "labels": it.get("labels") or [], "body": it.get("body") or ""}}
   elif kind == "closing" and "issue" in facts.get(n, {}): facts[n]["issue"]["labels"].append({"name": "status:close"})
   elif kind == "missing": facts[n] = {"missing": True}
+  elif kind == "rel":
+    r = load(rest)
+    rels[n] = {"relations": r} if isinstance(r, dict) else {"error": "관계 응답이 JSON 이 아님"}
+  elif kind == "relerr": rels[n] = {"error": rest}
   else: facts[n] = {"error": rest}
+for n, r in rels.items():
+  if "issue" in facts.get(n, {}):
+    facts[n]["relations"] = r
+    url = (r.get("relations") or {}).get("url")
+    if url and not facts[n]["issue"].get("url"): facts[n]["issue"]["url"] = url
 json.dump(facts, open(sys.argv[2], "w", encoding="utf-8"))
 ' "$FACTS.tsv" "$FACTS.json" || return 1
   local rc
@@ -230,7 +256,7 @@ json.dump(facts, open(sys.argv[2], "w", encoding="utf-8"))
 }
 
 check_dependencies() {
-  local n p body st out lines fetched=""
+  local n p body it out lines pass fetched_all=" " need
   ready="" blocked="" unreadable="" finished=""
   [ -n "$open_issues" ] || return 0
   : > "$FACTS.tsv"
@@ -238,19 +264,28 @@ check_dependencies() {
     if body=$(q gh issue view "$n" --json body --jq .body); then facts_row root "$n" "$(printf '%s' "$body" | base64 | tr -d '\n')"
     else err+=("이슈 #$n 본문"); facts_row error "$n" "본문 조회 실패"; fi
     [[ " $closing " == *" $n "* ]] && facts_row closing "$n" ""
+    fetch_relations "$n"
+    fetched_all+="$n "
   done
   out=$(run_deps) || { err+=("선행 이슈 판정"); return; }
-  # 상태를 읽을 번호는 facts 에 없는 선행(unknown 중 미해결 목록 밖)이다. 미해결 이슈의 상태·라벨은 이미 받았다.
-  for p in $(ROOTS="$open_issues" python3 -c '
+  # facts 에 없어 판정하지 못한 번호(선행·조상)를 읽어 넣는다. 미해결 이슈는 이미 받았다.
+  for pass in 1 2 3 4; do
+    need=$(FETCHED="$fetched_all" python3 -c '
 import json, os, sys
-d = json.load(sys.stdin); roots = set(map(int, os.environ["ROOTS"].split()))
-print(" ".join(map(str, sorted(set(d["unknown"]) - roots))))' <<<"$out"); do
-    fetched=1
-    if st=$(timeout "$T" gh issue view "$p" --json state,labels,url --jq '[.state, .url] + [.labels[].name] | join("\t")' 2>"$FACTS.gherr"); then facts_row state "$p" "$st"
-    elif grep -q 'Could not resolve to an issue' "$FACTS.gherr"; then facts_row missing "$p" ""
-    else err+=("선행 이슈 #$p 상태"); facts_row error "$p" "상태 조회 실패"; fi
+d = json.load(sys.stdin); done = set(map(int, os.environ["FETCHED"].split()))
+want = set(d["unknown"]) | {k for u in d.get("unverified", []) for k in u["issues"]}
+print(" ".join(map(str, sorted(want - done))))' <<<"$out") || { err+=("선행 이슈 판정"); return; }
+    [ -n "$need" ] || break
+    for p in $need; do
+      fetched_all+="$p "
+      if it=$(timeout "$T" gh issue view "$p" --json state,url,labels,body 2>"$FACTS.gherr"); then
+        facts_row issue "$p" "$(printf '%s' "$it" | base64 | tr -d '\n')"
+        fetch_relations "$p"
+      elif grep -q 'Could not resolve to an issue' "$FACTS.gherr"; then facts_row missing "$p" ""
+      else err+=("선행 이슈 #$p 상태"); facts_row error "$p" "상태 조회 실패"; fi
+    done
+    out=$(run_deps) || { err+=("선행 이슈 판정"); return; }
   done
-  if [ -n "$fetched" ]; then out=$(run_deps) || { err+=("선행 이슈 판정"); return; }; fi
   lines=$(ROOTS="$open_issues" python3 -c '
 import json, os, sys
 d = json.load(sys.stdin); roots = set(map(int, os.environ["ROOTS"].split()))
@@ -259,7 +294,7 @@ print(" ".join("#%d" % n for n in d["unknown"] if n in roots))
 judged = set(d["ready"]) | set(d["unknown"]) | set(d["missing"]) | set(d["notIssue"]) | {b["number"] for b in d["blocked"]}
 print(" ".join("#%d" % n for n in sorted(roots - judged)))
 for b in d["blocked"]:
-  if b["number"] in roots: print("#%d ← %s" % (b["number"], " ".join("#%d" % p for p in b["waitingOn"])))
+  if b["number"] in roots: print("#%d ← %s" % (b["number"], " ".join(["#%d" % p for p in b["waitingOn"]] + b.get("external", []) + b.get("reasons", []))))
 ' <<<"$out") || { err+=("선행 이슈 판정"); return; }
   { read -r ready; read -r unreadable; read -r finished; blocked=$(cat); } <<<"$lines"
 }
@@ -340,7 +375,7 @@ write_status() {
     echo "[착수 가능 / 선행 대기]"
     echo "  착수 가능: ${ready:-없음}"
     if [ -n "$blocked" ]; then echo "  선행 대기:"; indent "    " "$blocked"; else echo "  선행 대기: 없음"; fi
-    [ -z "$unreadable" ] || echo "  판정 못 함: $unreadable (본문 조회 실패)"
+    [ -z "$unreadable" ] || echo "  판정 못 함: $unreadable (본문·관계·선행 조회 실패)"
     [ -z "$finished" ] || echo "  끝남(닫는 중): $finished (status:close, deps 판정)"
     echo
     echo "[열린 PR]"

@@ -16,6 +16,7 @@ import { SETTINGS_PATH, findRepoRoot, readIssueSettings, resolveSetting } from '
 import { LockError } from '../skills/issue-start/scripts/issue-lock.mjs';
 import { SETTINGS_SCHEMA, SettingsError, updateSettingsFile } from '../skills/issue-start/scripts/issue-settings.mjs';
 import { WORKTRUNK_MIN_VERSION } from '../skills/issue-start/scripts/worktree-provider.mjs';
+import { GH_RELATIONS_MIN_VERSION } from '../skills/issue-start/scripts/issue-tracker.mjs';
 
 const PROBE_TIMEOUT_MS = 3000;
 // Antigravity 플러그인 hook 만 PLUGIN_ROOT 와 ANTIGRAVITY_CONVERSATION_ID 를 CLAUDE_PLUGIN_ROOT 없이 준다. 에이전트가 직접 실행한 셸에는 PLUGIN_ROOT 가 없다.
@@ -45,7 +46,8 @@ const TOOLS = [
     guide: ({ family }) => [GIT_INSTALL[family] ?? 'https://git-scm.com/downloads 에서 설치합니다.'],
   },
   { name: 'node', tier: 'required', min: '18.0.0' },
-  { name: 'gh', tier: 'required', guide: (ctx) => buildPlan(ctx).map((step) => step.run) },
+  // 착수 게이트가 parent·subIssues·blockedBy 를 읽는다(#471). 낮으면 gate 가 UNVERIFIED 로 막는다.
+  { name: 'gh', tier: 'required', min: GH_RELATIONS_MIN_VERSION, guide: (ctx) => buildPlan(ctx).map((step) => step.run) },
   {
     name: 'gh-attach',
     tier: 'feature',

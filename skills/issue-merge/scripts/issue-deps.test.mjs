@@ -111,13 +111,19 @@ test('deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 
   const issues = {
     1: closed(), 2: open(1), 3: open(2), 4: open(5), 5: open(4), 6: open(404), 7: open(500), 8: open(272),
     272: { state: 'MERGED', body: 'PR', url: 'https://github.com/o/r/pull/272' },
+    // #471: 본문에는 없고 Blocked by 에만 있는 의존.
+    9: { ...open(), rel: { blockedBy: { nodes: [{ number: 10, state: 'OPEN', url: 'https://github.com/o/r/issues/10' }], totalCount: 1 } } },
+    10: open(),
   };
   writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(Object.fromEntries(Object.entries(issues).map(([n, i]) => [n, { number: Number(n), labels: [], url: `https://github.com/o/r/issues/${n}`, ...i }]))));
   writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
 echo "$*" >> "${dir}/gh.log"
 n=$3
 [ "$n" = 500 ] && { echo "HTTP 502" >&2; exit 1; }
-node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error("GraphQL: Could not resolve to an issue or pull request with the number of "+process.argv[2]+".");process.exit(1)} console.log(JSON.stringify(i))' "${dir}/issues.json" "$n"
+node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error("GraphQL: Could not resolve to an issue or pull request with the number of "+process.argv[2]+".");process.exit(1)}
+const none = { nodes: [], totalCount: 0 };
+if (process.argv[3].includes("blockedBy")) console.log(JSON.stringify({ url: i.url, parent: null, subIssues: none, blockedBy: none, blocking: none, ...i.rel }));
+else console.log(JSON.stringify(i))' "${dir}/issues.json" "$n" "$*"
 `);
   chmodSync(path.join(dir, 'gh'), 0o755);
   const script = new URL('./issue-merge.mjs', import.meta.url).pathname;
@@ -134,6 +140,10 @@ node -e 'const i=require(process.argv[1])[process.argv[2]]; if(!i){console.error
   assert.deepEqual([deps('7').status, JSON.parse(deps('7').stdout).unknown], [2, [500]]);
   const pr = JSON.parse(deps('8').stdout);
   assert.deepEqual([deps('8').status, pr.notIssue, pr.missing, pr.ready], [2, [272], [], []]);
+  const blockedBy = deps('9');
+  assert.equal(blockedBy.status, 0, blockedBy.stderr);
+  assert.deepEqual(JSON.parse(blockedBy.stdout).blocked, [{ number: 9, waitingOn: [10] }], 'Blocked by 에만 있는 선행도 대기다');
+  assert.deepEqual(JSON.parse(blockedBy.stdout).ready, [10]);
   assert.ok(existsSync(path.join(dir, 'gh.log')), '가짜 gh 가 호출을 기록한다');
   rmSync(path.join(dir, 'gh.log'));
   for (const args of [['3', 'abc'], ['0'], ['3', '#0'], []]) {

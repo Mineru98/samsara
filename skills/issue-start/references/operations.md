@@ -43,6 +43,25 @@ PR 은 트래커와 무관하게 GitHub 에 올라간다. Jira 를 쓰더라도 
 수집에 성공하면 스크립트가 진행 상태 라벨을 `status:plan` 으로 옮긴다(출력의 `STATUS=`).
 이슈를 잡았다는 신호이므로 별도 호출이 필요 없다. 막으려면 `--no-status`.
 
+## 2단계 — 착수 게이트
+
+`fetch`·`worktree`·`gate` 가 같은 판정(`issue-relations.mjs` `evaluateGate`, ADR-020)을 트래커 실시간 조회로 한다. `worktree` 는 `fetch` 가 저장한 `issue.json` 본문을 쓰지 않는다.
+
+```bash
+node <skill>/scripts/issue-start.mjs gate {issue_number}   # GATE=ready|blocked|unverified · GATE_REASONS=… · ready 가 아니면 exit 2
+```
+
+```text
+BLOCKED_BY           본문 `## 선행 이슈` ∪ Blocked by 중 끝나지 않은 것(닫힘 또는 status:close 가 끝남, 다른 저장소는 닫힘만)
+HAS_OPEN_SUB_ISSUES  열린 sub-issue 가 남은 상위 이슈
+PARENT_BLOCKED       조상 이슈가 BLOCKED_BY (그 조상의 하위 이슈끼리 건 의존은 상속하지 않는다)
+PARENT_CLOSED        조상 이슈가 닫혔다            — 넘길 수 없다
+ISSUE_CLOSED         이 이슈가 닫혔다              — 넘길 수 없다
+UNVERIFIED           조회 실패 · 목록 잘림 · gh 2.94.0 미만
+```
+
+막히면 사유를 보고하고 AskUserQuestion 으로 묻는다(선행을 먼저 끝내기 / 병행 착수 / 중단). 병행 착수를 고르면 `fetch`·`worktree` 에 `--allow-pending-predecessors` 를 붙인다. 넘긴 사유는 `<git-common-dir>/samsara/gates/<n>.json` 의 `bypassed` 에 남는다. 관계 필드가 없는 GHES 는 본문 선행만 판정하고 경고한다. Jira 는 본문 선행만 본다.
+
 ## 3단계 — 판정 신호
 
 ```text

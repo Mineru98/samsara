@@ -8,7 +8,7 @@ import { isIssueDone, unblockedSuccessors } from './issue-common.mjs';
 
 /*
  * 이슈 #138. 그래프 없이 close 로 새로 풀린 이슈를 트래커 조회만으로 찾는다.
- * 트래커는 issueList / issueView 만 흉내 낸다.
+ * 트래커는 issueList / issueView / issueLookup / issueRelations 를 흉내 낸다(관계는 비어 있다).
  */
 
 function fakeTracker(issues, { listFails = false } = {}) {
@@ -24,6 +24,17 @@ function fakeTracker(issues, { listFails = false } = {}) {
       calls.view.push(n);
       return issues[n] ?? null;
     },
+    // #471: ready 는 착수 게이트(evaluateGate)가 정한다. 게이트는 issueLookup·issueRelations 로 묻는다.
+    issueLookup(n) {
+      calls.view.push(n);
+      const it = issues[n];
+      if (!it) return { error: '조회 실패' };
+      return /\/pull\/\d+$/.test(it.url ?? '') ? { notIssue: true } : { issue: { url: `https://github.com/o/r/issues/${n}`, ...it } };
+    },
+    issueRelations: (n) => ({ relations: {
+      url: `https://github.com/o/r/issues/${n}`, parent: null,
+      subIssues: { nodes: [], totalCount: 0 }, blockedBy: { nodes: [], totalCount: 0 }, blocking: { nodes: [], totalCount: 0 },
+    } }),
   };
 }
 

@@ -10,7 +10,7 @@ import {
   assertAction,
   validateActionDocument,
 } from './validate.mjs';
-import { readyFact } from '../../skills/issue-start/scripts/issue-start.mjs';
+import { evaluateGate } from '../../skills/issue-start/scripts/issue-relations.mjs';
 import { gateAction } from '../../skills/issue-start/scripts/issue-ontology.mjs';
 import { predecessorNumbers } from '../../skills/issue-start/scripts/issue-common.mjs';
 import { resolveSkillScript } from '../../skills/issue-create/scripts/issue-common.mjs';
@@ -284,34 +284,47 @@ test('a failed guard names the unmet fact and the next action in Korean, keeping
   assert.match(missing.error, /^트래커 인증이 없다\./);
 });
 
-test('start ready is unchecked when the body has no predecessors', () => {
-  const tracker = { issueView: () => { throw new Error('조회하면 안 된다'); } };
-  assert.deepEqual(readyFact({ body: '## 선행 이슈\n\n없음\n' }, tracker), { readyChecked: false });
-  assert.deepEqual(readyFact({ body: '' }, tracker), { readyChecked: false });
+/**
+ * #471: start 의 ready 는 착수 게이트(evaluateGate)가 정한다. 이슈 #7 의 본문만 바꿔 가며 본문 선행 판정을 본다(관계는 비어 있다).
+ * issues[n] 이 없으면 조회 실패, url 이 /pull/ 이면 이슈가 아닌 PR 번호다.
+ */
+const gateTracker = (body, issues) => ({
+  issueLookup: (n) => {
+    if (n === 7) return { issue: { number: 7, state: 'OPEN', labels: [], body, url: 'https://github.com/o/r/issues/7' } };
+    const it = issues[n];
+    if (!it) return { error: '조회 실패' };
+    return /\/pull\//.test(it.url ?? '') ? { notIssue: true } : { issue: { number: n, ...it } };
+  },
+  issueRelations: (n) => ({ relations: {
+    url: `https://github.com/o/r/issues/${n}`, parent: null,
+    subIssues: { nodes: [], totalCount: 0 }, blockedBy: { nodes: [], totalCount: 0 }, blocking: { nodes: [], totalCount: 0 },
+  } }),
+});
+const gateOf = (body, issues) => evaluateGate(gateTracker(body, issues), 7).gate;
+
+test('start ready is ready without looking up predecessors when the body has none', () => {
+  const throwing = new Proxy({}, { get: () => { throw new Error('조회하면 안 된다'); } });
+  assert.equal(gateOf('## 선행 이슈\n\n없음\n', throwing), 'ready');
+  assert.equal(gateOf('', throwing), 'ready');
 });
 
-test('start ready follows predecessor issues read from the tracker', () => {
+test('start ready follows predecessor issues read from the tracker, and a failed lookup is unverified (#471)', () => {
   const body = '## 배경\n\n- #9 참고\n\n## 선행 이슈\n\n- [x] [#12](https://github.com/o/r/issues/12) 앞 작업\n- [ ] #15\n- #12\n- [ ] [#<번호>](<이슈 URL>) <제목>\n\n## 후행 이슈\n\n- #20\n';
   assert.deepEqual(predecessorNumbers(body), [12, 15]);
   const states = {
     12: { state: 'CLOSED', labels: [] },
     15: { state: 'OPEN', labels: [{ name: 'status:close' }] },
   };
-  const done = { issueView: (n) => states[n] ?? null };
-  assert.deepEqual(readyFact({ body }, done), { readyChecked: true, ready: true });
-
-  const open = { issueView: (n) => (n === 15 ? { state: 'OPEN', labels: [{ name: 'status:review' }] } : states[n]) };
-  assert.deepEqual(readyFact({ body }, open), { readyChecked: true, ready: false });
-
-  const broken = { issueView: (n) => (n === 15 ? null : states[n]) };
-  assert.deepEqual(readyFact({ body }, broken), { readyChecked: false });
+  assert.equal(gateOf(body, states), 'ready');
+  assert.equal(gateOf(body, { ...states, 15: { state: 'OPEN', labels: [{ name: 'status:review' }] } }), 'blocked');
+  // 예전에는 조회 실패를 readyChecked:false 로 통과시켰다. 이제는 통과가 아니다.
+  assert.equal(gateOf(body, { 12: states[12] }), 'unverified');
 });
 
 test('start ready does not treat a predecessor PR number as done, merged or closed without merge (#281)', () => {
   const body = '## 선행 이슈\n\n- [ ] #12\n- [ ] #58\n';
   const issue12 = { state: 'CLOSED', labels: [], url: 'https://github.com/o/r/issues/12' };
   for (const state of ['CLOSED', 'MERGED']) {
-    const tracker = { issueView: (n) => (n === 12 ? issue12 : { state, labels: [], url: 'https://github.com/o/r/pull/58' }) };
-    assert.deepEqual(readyFact({ body }, tracker), { readyChecked: true, ready: false }, state);
+    assert.equal(gateOf(body, { 12: issue12, 58: { state, labels: [], url: 'https://github.com/o/r/pull/58' } }), 'blocked', state);
   }
 });

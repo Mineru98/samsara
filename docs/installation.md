@@ -48,7 +48,7 @@ dir=$(mktemp -d) && git archive HEAD | tar -x -C "$dir" && agy plugin install "$
 
 | 구분 | CLI | 최소 버전 |
 | --- | --- | --- |
-| 필수 | `git`, `node`, `gh` | git 2.41, Node 18 |
+| 필수 | `git`, `node`, `gh` | git 2.41, Node 18, gh 2.94 |
 | 기능별 | `gh-attach`(private 저장소 증거 업로드), `herdr`(`herdr-orch`·`issue-watch`), `ocr`(`issue-review`) | - |
 | 선택 | `wt`(Worktrunk) | 0.81.0 |
 

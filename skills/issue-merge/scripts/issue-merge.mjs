@@ -1290,7 +1290,11 @@ function cmdDeps(args) {
   if (result.cycles.length || result.missing.length || result.notIssue.length || result.unknown.length) process.exit(2);
 }
 
-/** watchdog 처럼 이슈를 이미 조회한 호출자가 같은 판정을 받게, 그 결과를 트래커의 issueLookup 자리에 넣는다. */
+/**
+ * watchdog 처럼 이슈를 이미 조회한 호출자가 같은 판정을 받게, 그 결과를 트래커의 issueLookup·issueRelations 자리에 넣는다.
+ * facts[n] = { issue | missing | notIssue | error, relations?: { relations } | { error } }.
+ * relations 가 없는 번호는 관계 없이 본문 선행만 본다. 관계를 확인해야 하는 번호는 호출자가 반드시 넣는다.
+ */
 function factsLookup(file) {
   let text;
   try {
@@ -1304,7 +1308,15 @@ function factsLookup(file) {
   } catch {
     fail(`--facts 파일이 JSON 이 아니다: ${file}`);
   }
-  return { issueLookup: (n) => facts?.[n] ?? { error: '--facts 에 없는 번호' } };
+  const entry = (n) => facts?.[n];
+  return {
+    provider: 'facts',
+    issueLookup: (n) => {
+      const { relations, ...found } = entry(n) ?? { error: '--facts 에 없는 번호' };
+      return found;
+    },
+    issueRelations: (n) => entry(n)?.relations ?? { unsupported: true, provider: 'facts' },
+  };
 }
 
 /* ---------------------------------------------------------------- cleanup */

@@ -54,12 +54,18 @@ exit 1
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "gh $*" >> "${dir}/calls.log"
 [ "$1 $2" = "issue list" ] && [ -e "${dir}/open-issues.json" ] && exec cat "${dir}/open-issues.json"
+case "$*" in *blockedBy*) [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && { [ -e "${dir}/issues/$3.rel.json" ] && exec cat "${dir}/issues/$3.rel.json"; printf '{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n' "$3"; exit 0; };; esac
 [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && exec cat "${dir}/issues/$3.json"
 [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.missing" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3." >&2; exit 1; }
 [ "$1 $2" = "pr list" ] && [ -e "${dir}/pulls.json" ] && exec cat "${dir}/pulls.json"
 echo "gh: injected failure" >&2; exit 1
 `);
   if (openIssues) writeFileSync(path.join(dir, 'open-issues.json'), JSON.stringify(openIssues));
+  // #471: worktree 는 착수 게이트를 트래커에 실시간으로 묻는다. 픽스처 이슈 #129 는 선행 없는 열린 이슈다.
+  mkdirSync(path.join(dir, 'issues'), { recursive: true });
+  writeFileSync(path.join(dir, 'issues', '129.json'), JSON.stringify({
+    number: 129, title: 'herdr tab', state: 'OPEN', labels: [{ name: 'bug' }], body: 'x\n', url: 'https://github.com/o/r/issues/129',
+  }));
   for (const name of ['git', 'herdr', 'gh']) chmodSync(path.join(bin, name), 0o755);
   const env = {
     ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, SAMSARA_LOCK_OWNERS: '',

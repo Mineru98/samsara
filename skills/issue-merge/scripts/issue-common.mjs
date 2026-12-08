@@ -25,6 +25,7 @@ import { leasePush, pushTracked, remoteBranchHead } from './issue-history.mjs';
 import { readWorktreeList, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 import { GH_TIMEOUT_MS, isGhWrite, run } from './issue-exec.mjs';
+import { evaluateGate, memoTracker, relationFacts } from './issue-relations.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -590,48 +591,52 @@ export function isIssueDone(issue) {
 }
 
 /**
- * 닫은 이슈를 `## 선행 이슈` 에 적어 둔 열린 이슈를 찾고, 선행이 전부 끝났는지 트래커에서 확인한다.
- * 검색은 본문에 번호가 언급된 이슈를 넓게 잡고, 선행 섹션으로 다시 거른다.
- * 반환: { ok, issue, candidates: [{ number, title, url, predecessors: [{ number, done }], ready }], ready: [번호] }
+ * 닫은 이슈를 `## 선행 이슈` 에 적었거나 Blocked by 로 건 열린 이슈를 찾고, 착수 게이트(evaluateGate)로 ready 를 판정한다.
+ * 본문 검색은 번호가 언급된 이슈를 넓게 잡고 선행 섹션으로 다시 거른다. Blocked by 는 닫은 이슈의 blocking 목록이다.
+ * 반환: { ok, issue, candidates: [{ number, title, url, predecessors: [{ number | url, done }], reasons, ready }], ready: [번호] }
  */
 export function unblockedSuccessors(tracker, number, { limit = 100 } = {}) {
   const n = Number(number);
+  const t = memoTracker(tracker);
   const list = tracker.issueList({
     state: 'open', limit, search: `"#${n}" in:body`, fields: 'number,title,url,body,state,labels',
   });
   if (!list) return { ok: false, issue: n, candidates: [], ready: [], err: '열린 이슈 검색 실패' };
-  const seen = new Map();
-  const done = (k) => {
-    if (!seen.has(k)) seen.set(k, tracker.issueView(k));
-    const issue = seen.get(k);
-    return issue ? isIssueDone(issue) : null;
-  };
-  const candidates = [];
-  for (const item of list) {
-    const preds = predecessorNumbers(item.body);
-    if (!preds.includes(n)) continue;
-    const predecessors = preds.map((k) => ({ number: k, done: done(k) }));
-    candidates.push({
-      number: Number(item.number), title: item.title, url: item.url,
-      predecessors, ready: predecessors.every((p) => p.done === true),
-    });
+  const rel = t.issueRelations(n);
+  if (rel.error) return { ok: false, issue: n, candidates: [], ready: [], err: `#${n} 관계 조회 실패: ${rel.error}` };
+  const found = new Map();
+  for (const item of list) if (predecessorNumbers(item.body).includes(n)) found.set(Number(item.number), item);
+  const home = String(rel.relations?.url ?? '').replace(/\/issues\/\d+$/, '');
+  for (const node of rel.relations?.blocking.nodes ?? []) {
+    const sameRepo = !node.url || !home || node.url.startsWith(`${home}/`);
+    if (sameRepo && String(node.state).toUpperCase() === 'OPEN' && !found.has(node.number)) found.set(node.number, node);
   }
+  const candidates = [...found.values()].sort((a, b) => a.number - b.number).map((item) => {
+    const gate = evaluateGate(t, item.number);
+    return {
+      number: Number(item.number), title: item.title, url: item.url,
+      predecessors: gate.blockers, reasons: gate.reasons.map((r) => r.code), ready: gate.gate === 'ready',
+    };
+  });
   return { ok: true, issue: n, candidates, ready: candidates.filter((c) => c.ready).map((c) => c.number) };
 }
 
 /**
- * roots 에서 `## 선행 이슈` 를 따라 닿는 이슈를 트래커에서 읽어 의존 그래프를 만든다.
- * 정본은 이슈 본문이고 그래프는 매번 계산하는 값이다(ADR-012).
- * 노드: { status, predecessors }. status 는 done | open | missing(없는 번호) | not-issue(PR 번호) | unknown(조회 실패).
+ * roots 에서 선행(본문 `## 선행 이슈` ∪ GitHub Blocked by)을 따라 닿는 이슈를 트래커에서 읽어 의존 그래프를 만든다.
+ * 정본은 이슈 본문과 트래커의 관계이고 그래프는 매번 계산하는 값이다(ADR-020).
+ * 노드: { status, predecessors, external?, reasons? }. status 는 done | open | missing(없는 번호) | not-issue(PR 번호) | unknown(조회 실패).
+ * external 은 끝나지 않은 다른 저장소 blocker URL, reasons 는 착수 게이트의 관계 사유(HAS_OPEN_SUB_ISSUES·PARENT_*·UNVERIFIED)다.
+ * 열린 이슈의 관계를 확인하지 못하면(UNVERIFIED) 그 노드는 unknown 이다. 착수 가능으로 세지 않는다.
  * 끝난 이슈는 선행 없는 노드로 둔다. 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않게 한다.
  */
 export function dependencyGraph(tracker, roots) {
+  const t = memoTracker(tracker);
   const graph = new Map();
   const queue = roots.map(Number);
   while (queue.length) {
     const n = queue.shift();
     if (graph.has(n)) continue;
-    const found = tracker.issueLookup(n);
+    const found = t.issueLookup(n);
     if (!found.issue) {
       let status = 'unknown';
       if (found.missing) status = 'missing';
@@ -643,15 +648,22 @@ export function dependencyGraph(tracker, roots) {
       graph.set(n, { status: 'done', predecessors: [] });
       continue;
     }
-    const predecessors = predecessorNumbers(found.issue.body);
-    graph.set(n, { status: 'open', predecessors });
-    queue.push(...predecessors);
+    const facts = relationFacts(t, n, found.issue);
+    const unverified = facts.reasons.filter((r) => r.code === 'UNVERIFIED');
+    const held = facts.reasons.filter((r) => r.code !== 'UNVERIFIED');
+    const node = { status: unverified.length ? 'unknown' : 'open', predecessors: facts.numbers };
+    const external = facts.external.filter((e) => String(e.state).toUpperCase() !== 'CLOSED').map((e) => e.url);
+    if (external.length) node.external = external;
+    if (held.length || unverified.length) node.reasons = [...held, ...unverified].map((r) => ({ code: r.code, detail: r.detail, issues: r.issues }));
+    graph.set(n, node);
+    queue.push(...facts.numbers);
   }
   return graph;
 }
 
 /**
  * 의존 그래프를 판정한다. done 이 아닌 선행(open·missing·not-issue·unknown)은 모두 후행을 막는다.
+ * 끝나지 않은 다른 저장소 blocker(external)나 관계 사유(reasons)가 있는 열린 이슈도 ready 가 아니라 blocked 다.
  * order 는 선행이 항상 앞에 오는 위상 정렬이고(동률은 번호 순), 순환이 있으면 null 이다.
  */
 export function analyzeDependencies(graph, roots = [...graph.keys()]) {
@@ -663,7 +675,11 @@ export function analyzeDependencies(graph, roots = [...graph.keys()]) {
     const node = graph.get(n);
     if (node.status !== 'open') continue;
     const waitingOn = node.predecessors.filter((p) => graph.get(p)?.status !== 'done');
-    if (waitingOn.length) blocked.push({ number: n, waitingOn });
+    const extra = {
+      ...(node.external?.length ? { external: node.external } : {}),
+      ...(node.reasons?.length ? { reasons: node.reasons.map((r) => r.code) } : {}),
+    };
+    if (waitingOn.length || Object.keys(extra).length) blocked.push({ number: n, waitingOn, ...extra });
     else ready.push(n);
   }
   const cycles = dependencyCycles(graph);
@@ -673,6 +689,11 @@ export function analyzeDependencies(graph, roots = [...graph.keys()]) {
     missing: withStatus('missing'),
     notIssue: withStatus('not-issue'),
     unknown: withStatus('unknown'),
+    // 관계를 확인하지 못한 노드와, 확인하려면 더 읽어야 하는 이슈 번호(조상 등). watchdog 이 facts 를 보충할 때 쓴다.
+    unverified: numbers.filter((n) => graph.get(n).reasons?.some((r) => r.code === 'UNVERIFIED')).map((n) => ({
+      number: n,
+      issues: [...new Set(graph.get(n).reasons.filter((r) => r.code === 'UNVERIFIED').flatMap((r) => r.issues))].sort((a, b) => a - b),
+    })),
     cycles,
     blocked,
     ready,

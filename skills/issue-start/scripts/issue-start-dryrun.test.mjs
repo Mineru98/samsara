@@ -48,13 +48,16 @@ function fixture(t, {
   const settingsDir = path.join(home, legacy ? '.issue-plugin' : '.issue');
   mkdirSync(settingsDir, { recursive: true });
   writeFileSync(path.join(settingsDir, 'settings.json'), `${JSON.stringify({ worktree: { layout } })}\n`);
-  // issue.json 이 없으면 worktree 가 트래커에서 선행 이슈를 읽는다. 실제 gh 대신 선행 없는 이슈를 돌려준다.
+  // worktree 는 착수 게이트를 트래커에 실시간으로 묻는다(#471). 실제 gh 대신 열린 이슈와 빈 관계를 돌려준다.
   const bin = mkdtempSync(path.join(realpathSync(tmpdir()), 'issue-start-dryrun-gh-'));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
     '[ "$1 $2" = "issue view" ] || exit 1',
-    'printf \'{"number":%s,"title":"t","state":"OPEN","body":"","labels":[],"url":"https://github.com/o/r/issues/%s"}\\n\' "$3" "$3"',
+    'case "$*" in',
+    '  *blockedBy*) printf \'{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n\' "$3" ;;',
+    '  *) printf \'{"number":%s,"title":"t","state":"OPEN","body":"","labels":[],"url":"https://github.com/o/r/issues/%s"}\\n\' "$3" "$3" ;;',
+    'esac',
   ].join('\n'), { mode: 0o755 });
   const env = {
     ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`,

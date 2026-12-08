@@ -3,7 +3,8 @@
  * issue-start.mjs — GitHub 이슈 착수 자동화 (저장소 비종속).
  *
  * 서브커맨드
- *   fetch <n>            이슈 본문/코멘트/라벨/첨부 이미지를 .issue/<n>/ 로 수집
+ *   fetch <n>            이슈 본문/코멘트/라벨/첨부 이미지를 .issue/<n>/ 로 수집 (착수 게이트를 먼저 통과해야 한다)
+ *   gate <n>             착수 게이트 판정 (본문 선행 ∪ Blocked by · Parent · sub-issue). ready 가 아니면 exit 2
  *   worktree <n>         이슈 번호 + 영문 slug 로 브랜치와 워크트리 생성
  *   guard                무확인 커밋 전 안전장치 3종 검사
  *   commit-check [<n>]   staged 변경의 이슈 범위 대조와 secret 검사 (보고 전용)
@@ -55,7 +56,7 @@ import {
   slugify, prefixFromLabels, parseIssueNumber, inferIssue,
   issueDir, evidenceDir, evidenceRel, listEvidence, stageEvidence, ensureIgnoreBlock,
   mirrorEvidence, mainCheckout, resolveWorktreePath, getWorktreeLayout, syncBaseCheckout, worktreeDisplayPath,
-  setTerminalTitle, predecessorNumbers, isIssueDone, isPullRequestUrl, readProjectSettings, writeProjectSettings,
+  setTerminalTitle, readProjectSettings, writeProjectSettings,
   readIssueSettings, getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS, STATUS_ORDER,
 } from './issue-common.mjs';
 import {
@@ -66,6 +67,7 @@ import {
   collectImageReferences, downloadImageReference, findAttribution, validateEvidenceReport,
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
+import { evaluateGate, reasonCodes, reportGate, writeGateRecord } from './issue-relations.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
@@ -91,6 +93,7 @@ function usage(exitCode = 2, reason = '') {
   if (reason) console.error(`✗ ${redact(reason)}\n`);
   write(`사용법:
   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs gate <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
   node issue-start.mjs worktree <issue-number> [options]
   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
@@ -110,7 +113,12 @@ function usage(exitCode = 2, reason = '') {
 
 fetch:
   이슈 본문·코멘트·라벨을 .issue/<번호>/issue.json / issue.md 로 저장하고
-  본문에 포함된 이미지를 .issue/<번호>/images/ 로 내려받는다.
+  본문에 포함된 이미지를 .issue/<번호>/images/ 로 내려받는다. 착수 게이트가 ready 가 아니면 exit 2.
+
+gate:
+  본문 선행 ∪ Blocked by · Parent · sub-issue 로 착수 가능 여부를 실시간 판정한다.
+  GATE=ready|blocked|unverified, GATE_REASONS=BLOCKED_BY,HAS_OPEN_SUB_ISSUES,PARENT_BLOCKED,PARENT_CLOSED,ISSUE_CLOSED,UNVERIFIED
+  ready 가 아니면 exit 2. 결과는 <git-common-dir>/samsara/gates/<번호>.json 에 남는다 (fetch·worktree 도 같다).
 
 worktree options:
   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
@@ -120,7 +128,7 @@ worktree options:
   --layout <l>     이번 실행에 한해 배치 강제 (${WORKTREE_LAYOUTS.join('|')})
   --path <dir>     워크트리 경로 직접 지정 (설정을 우회하는 탈출구)
   --allow-missing-paths  영향 경로가 기준 브랜치에 없고 origin/HEAD 에만 있어도 그대로 만든다
-  --allow-pending-predecessors  선행 이슈가 끝나지 않아도 병행 착수한다 (fetch 도 같다)
+  --allow-pending-predecessors  착수 게이트 사유(닫힘 제외)를 넘겨 병행 착수한다. 넘긴 사유는 gate 기록에 남는다 (fetch·gate 도 같다)
   --recover        중단된 생성의 남은 단계(워크트리 붙이기, 이슈 메타데이터 복사)를 이어서 실행하도록 승인
   --dismiss <id>   직접 확인한 끝나지 않은 생성 기록을 Journal 에서 닫는다. Git 상태는 바꾸지 않는다
   --dry-run        실행 계획과 재조정 분류만 출력
@@ -162,31 +170,27 @@ export function downloadImage(url, dir, index, auth) {
 }
 
 /**
- * 착수 가능 여부를 트래커에서 직접 판정한다. 본문의 선행 이슈를 하나씩 조회해
- * 모두 닫혔거나 `status:close` 면 ready 다. 선행이 없거나 조회에 실패하면 판정을 생략한다.
+ * 착수 게이트를 실시간으로 판정하고 <git-common-dir>/samsara/gates/<n>.json 에 남긴다. dry-run 은 남기지 않는다.
+ * 사람이 읽을 사유는 stderr 로 낸다. 반환은 evaluateGate 결과다.
  */
-export function readyFact(issue, tracker) {
-  const preds = predecessorNumbers(issue?.body);
-  if (!preds.length) return { readyChecked: false };
-  for (const n of preds) {
-    const pred = tracker.issueView(n);
-    if (!pred) {
-      console.error(`! 선행 이슈 #${n} 조회 실패로 ready 판정을 생략한다.`);
-      return { readyChecked: false };
-    }
-    if (isPullRequestUrl(pred.url)) {
-      console.error(`! 선행 #${n} 은 이슈가 아닌 PR 번호다. merge·닫힘과 무관하게 끝난 선행으로 보지 않는다.`);
-      return { readyChecked: true, ready: false };
-    }
-    if (!isIssueDone(pred)) {
-      console.error(`! 선행 이슈 #${n} 이 아직 끝나지 않았다.`);
-      return { readyChecked: true, ready: false };
-    }
-  }
-  return { readyChecked: true, ready: true };
+function runGate(root, tracker, number, { allowPendingPredecessors = false, dryRun = false, command, issue } = {}) {
+  const result = evaluateGate(tracker, number, { allowPendingPredecessors, issue });
+  if (!dryRun) writeGateRecord(root, result, { command });
+  reportGate(result);
+  return result;
 }
 
-function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessors = false } = {}) {
+/** gate <n>: GATE=ready|blocked|unverified, GATE_REASONS=<코드,...>. ready 가 아니면 exit 2. */
+function cmdGate(number, root, opts) {
+  const tracker = createTracker(root, { repo: opts.repo });
+  const result = runGate(root, tracker, number, { ...opts, command: 'gate' });
+  console.log(`GATE=${result.gate}`);
+  console.log(`GATE_REASONS=${reasonCodes(result.reasons).join(',')}`);
+  if (result.bypassed.length) console.log(`GATE_BYPASSED=${reasonCodes(result.bypassed).join(',')}`);
+  if (result.gate !== 'ready') process.exit(2);
+}
+
+function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessors = false, dryRun = false } = {}) {
   const auth = providedAuth || tracker.auth();
   if (!auth.ok) {
     console.error('✗ ' + tracker.provider + ' 인증 실패: ' + auth.detail);
@@ -196,14 +200,18 @@ function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessor
 
   const issue = tracker.issueView(number);
   if (issue) {
+    // 본문 선행 ∪ Blocked by · Parent · sub-issue 를 실시간으로 판정한다. 조회에 실패하면 통과로 보지 않는다(UNVERIFIED).
+    const gate = runGate(root, tracker, number, { allowPendingPredecessors, dryRun, command: 'fetch', issue });
     const guard = gateAction('start', {
       gitRepo: git(['rev-parse', '--show-toplevel'], { cwd: root }).code === 0,
       trackerAuth: auth.ok,
       issueExists: true,
       trackerStateOpen: String(issue.state ?? '').toUpperCase() === 'OPEN',
-      ...(allowPendingPredecessors ? { readyChecked: false } : readyFact(issue, tracker)),
+      readyChecked: true,
+      ready: gate.gate === 'ready',
     });
     if (!guard.ok) {
+      if (gate.gate !== 'ready') console.error(`GATE=${gate.gate}\nGATE_REASONS=${reasonCodes(gate.reasons).join(',')}`);
       console.error('✗ start 온톨로지 guard 실패: ' + guard.error);
       process.exit(2);
     }
@@ -363,30 +371,20 @@ function checkBranchName(root, number, branch) {
 }
 
 /**
- * 선행 이슈가 끝나지 않았으면 워크트리를 만들지 않는다(fetch 의 start guard 와 같은 판정).
- * fetch 가 남긴 issue.json 이 있으면 그 본문을, 없으면 트래커의 본문을 본다. 선행이 없으면 트래커를 부르지 않는다.
- * 본문이나 선행 이슈를 조회하지 못하면 통과로 보지 않고 멈춘다.
+ * 착수 게이트가 ready 가 아니면 워크트리를 만들지 않는다(fetch 와 같은 판정).
+ * fetch 가 남긴 issue.json 은 쓰지 않고 트래커에서 실시간으로 읽는다. fetch 뒤에 건 Blocked by 도 여기서 잡는다.
+ * 본문·관계·선행을 조회하지 못하면 통과로 보지 않고 멈춘다(UNVERIFIED).
  */
 function checkPredecessors(root, number, opts) {
-  if (opts.allowPendingPredecessors) return;
-  const local = issueJson(root, number);
   const tracker = createTracker(root, { repo: opts.repo, settings: readIssueSettings({ persist: !opts.dryRun }) });
-  const issue = typeof local.body === 'string' ? local : tracker.issueView(number);
-  const stop = (reason) => {
-    console.error(`✗ ${reason} 워크트리를 만들지 않았다.\n`
-      + '  다음 행동: 트래커 인증·네트워크를 확인하거나 fetch 로 이슈를 먼저 수집한 뒤 다시 실행한다.'
-      + ' 선행을 직접 확인했고 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.');
-    process.exit(2);
-  };
-  if (!issue) stop(`이슈 ${tracker.displayKey(number)} 를 트래커에서 읽지 못해 선행을 확인하지 못했다.`);
-  const fact = readyFact(issue, tracker);
-  if (fact.ready) return;
-  if (!fact.readyChecked) {
-    if (predecessorNumbers(issue.body).length) stop('선행 이슈를 조회하지 못해 선행을 확인하지 못했다.');
-    return;
-  }
-  console.error('✗ 선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다.\n'
-    + '  다음 행동: 선행 이슈를 닫거나 status:close 로 옮긴 뒤 다시 실행한다. 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다.');
+  const gate = runGate(root, tracker, number, {
+    allowPendingPredecessors: opts.allowPendingPredecessors, dryRun: opts.dryRun, command: 'worktree',
+  });
+  if (gate.gate === 'ready') return;
+  const what = gate.gate === 'blocked' ? '착수 게이트가 막혀' : '착수 게이트를 확인하지 못해';
+  console.error(`✗ ${what} 워크트리를 만들지 않았다. (GATE=${gate.gate} GATE_REASONS=${reasonCodes(gate.reasons).join(',')})\n`
+    + '  다음 행동: 선행·조상 이슈를 닫거나 status:close 로 옮기고, 조회 실패면 트래커 인증·네트워크·gh 버전(2.94.0 이상)을 확인한 뒤 다시 실행한다.'
+    + ' 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다(닫힌 이슈·조상은 넘길 수 없다).');
   process.exit(2);
 }
 
@@ -1236,12 +1234,13 @@ function cmdMigrate(root, opts) {
 /* ------------------------------------------------------------------- main */
 
 const NEEDS_NUMBER = new Set([
-  'fetch', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check', 'environment',
+  'fetch', 'gate', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check', 'environment',
 ]);
 const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'branch-push', 'migrate', 'sync-base', 'status', 'base']);
 // 명령마다 받는 옵션. 한 옵션 루프를 공유하므로 다른 명령의 옵션이나 오타가 조용히 무시되지 않게 여기서 거른다.
 const MODE_OPTIONS = {
   fetch: ['issue', 'repo', 'allow-pending-predecessors', 'no-status', 'dry-run'],
+  gate: ['issue', 'repo', 'allow-pending-predecessors'],
   worktree: ['issue', 'slug', 'prefix', 'branch', 'base', 'layout', 'path', 'allow-missing-paths', 'allow-pending-predecessors',
     'recover', 'dismiss', 'no-status', 'repo', 'dry-run'],
   environment: ['issue', 'check', 'teardown', 'approve-hook', 'timeout', 'approve-cache', 'revoke-hook', 'revoke-cache'],
@@ -1376,6 +1375,7 @@ function main() {
       if (!opts.noStatus && !opts.dryRun) setTrackerStatus(tracker, number, 'plan', { quiet: true });
       break;
     }
+    case 'gate': cmdGate(number, root, opts); break;
     case 'worktree': {
       const worktree = cmdWorktree(number, root, opts);
       if (!opts.noStatus && !opts.dryRun) {

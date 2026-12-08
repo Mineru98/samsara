@@ -50,6 +50,14 @@ case "$1 $2" in
   "issue view")
     case "$*" in
       *"--json body"*) out "issue-body-$3" "issue-$3-body";;
+      *blockedBy*) failed "rel-$3" && exit 1
+         f=$(pick "issue-$3-rel"); if [ -e "$f" ]; then cat "$f"
+         else printf '{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\n' "$3"; fi;;
+      *"state,url,labels,body"*) failed "issue-$3" && exit 1
+         [ -e "$(pick "missing-issue-$3")" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2; exit 1; }
+         f=$(pick "issue-$3-state"); s=OPEN; [ -e "$f" ] && s=$(cat "$f")
+         b=$(pick "issue-$3-body"); [ -e "$b" ] || b=/dev/null
+         python3 -c 'import json,sys; print(json.dumps({"state": sys.argv[1], "url": "https://github.com/o/r/issues/" + sys.argv[2], "labels": [], "body": open(sys.argv[3]).read()}))' "$s" "$3" "$b";;
       *) failed "issue-$3" && exit 1
          [ -e "$(pick "missing-issue-$3")" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2; exit 1; }
          f=$(pick "issue-$3-state"); if [ -e "$f" ]; then cat "$f"; else echo OPEN; fi;;

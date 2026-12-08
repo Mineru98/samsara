@@ -91,7 +91,7 @@ cumulative      onto 가 origin/<base> 가 아니면 true. 누적 시뮬레이�
 후보끼리 `## 선행 이슈` 로 묶여 있으면 선행을 먼저 넣는다. 위 규칙보다 앞선다. 의존 순서는 그래프에서 얻는다.
 
 ```bash
-node <skill>/scripts/issue-merge.mjs deps <N> <M> ...   # order: 선행이 앞에 오는 위상 정렬
+node <skill>/scripts/issue-merge.mjs deps <N> <M> ...   # order: 선행(본문 ∪ Blocked by)이 앞에 오는 위상 정렬
 ```
 
 `order` 에서 후보만 남긴 순서가 의존 제약이다. exit 2 면 `cycles`(순환), `missing`(없는 번호), `notIssue`(이슈가 아닌 PR 번호), `unknown`(조회 실패) 중 무엇이 걸렸는지 계획의 `## 예외` 에 적고 사용자에게 묻는다. 조회 실패한 선행을 끝난 것으로 보지 않는다. 최종 순서는 여전히 이 계획과 6단계 일괄 승인이 정한다.
