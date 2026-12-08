@@ -871,6 +871,35 @@ test('재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 �
   for (const issue of targets) assert.ok(f.state().issues.find(item => item.number === issue.number).labels.some(label => label.name === f.plan.version));
 });
 
+test('완료 후 미리보기와 달라진 누락 라벨은 승인 불일치 시 미완료로 남는다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  registerAll(f);
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const state = f.state();
+  const targets = [issueFor(f, state, 'P01'), state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적')];
+  for (const issue of targets) issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  const start = state.calls.length;
+  const denied = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.match(output(denied), /미리보기/);
+  assert.ok(f.state().calls.slice(start).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.deepEqual(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).sort(), ['P01', 'tracking']);
+  const refreshed = f.raw('register', '--dry-run');
+  assert.equal(refreshed.status, 0, output(refreshed));
+  const recovered = f.raw('register', '--approve-label-plan', approvalToken(refreshed));
+  assert.equal(recovered.status, 0, output(recovered));
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+  for (const issue of targets) assert.ok(f.state().issues.find(item => item.number === issue.number).labels.some(label => label.name === f.plan.version));
+});
+
 test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 승인 전에 쓰지 않는다', (t) => {
   const f = fixtureWithMissingVersionLabels(t);
   const state = f.state();
