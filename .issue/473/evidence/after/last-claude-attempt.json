@@ -1,0 +1,30 @@
+{
+  "target_head": "88f6eafcca31ef908bad75b3f496b8caeefa28cf",
+  "private_directory_deleted": "/tmp/issue473-private-run-gn6njaa1",
+  "evidence_directory": "/tmp/issue473-gate-evidence-3na09k5z",
+  "stages": ["archive-ok", "fixture-ok", "marketplace-ok", "install-ok", "wrapper-configured", "session-finished"],
+  "note": "One authenticated Claude Code session; remote writes and new login prohibited.",
+  "sandbox_exit": 0,
+  "bwrap_configuration": "--die-with-parent --ro-bind / / --bind <PRIVATE_RUN> <PRIVATE_RUN> --proc /proc --dev /dev; env HOME, XDG and TMPDIR inside <PRIVATE_RUN>",
+  "wrapper_configuration": "Installed hooks.json replaces only start-gate command with node <PRIVATE_RUN>/wrapper.cjs ${CLAUDE_PLUGIN_ROOT}/hooks/start-gate.mjs. Original file unmodified. Wrapper reads stdin bytes once, passes the same buffer to original node hook, forwards captured stdout and stderr unchanged, and propagates exit code or signal.",
+  "installation": {
+    "source_sha256": "acd0e8535647d90227d232e3142277d441abaf7db9cc8a71bb9a9360db6f6bbd",
+    "installed_before_sha256": "acd0e8535647d90227d232e3142277d441abaf7db9cc8a71bb9a9360db6f6bbd",
+    "installed_root": "<PRIVATE_RUN>/home/.claude/plugins/cache/samsara/samsara/0.4.5",
+    "installed_after_sha256": "acd0e8535647d90227d232e3142277d441abaf7db9cc8a71bb9a9360db6f6bbd"
+  },
+  "host_exit": 0,
+  "target_file_exists": false,
+  "gate_record_exists": false,
+  "hook_captures": [],
+  "host_summary": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 2,
+    "permission_denial_tools": ["Write"]
+  },
+  "private_directory_absent_after_cleanup": true,
+  "interpretation": "The host reported a Write permission denial, but no wrapper invocation was captured. The reason is unknown. The original hook input, stdout JSON, exit code, and causal responsibility for the denial are unverified. No second attempt was made.",
+  "wrapper_source": "last-claude-wrapper.txt"
+}

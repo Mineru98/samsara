@@ -18,9 +18,9 @@
 - 이후 최신 main을 포함한 별도 격리 통합 트리에서 두 호스트의 로컬 플러그인 설치와 설치된 hook의 직접 호출을 확인했습니다. 설치 캐시 사본의 배포 검사는 11개 통과, 0개 실패, 3개 미실행입니다. 상세 결과와 미실행 사유는 `evidence/after/installed-host-check.txt`에 있습니다.
 - 이전 인증 없는 시도에서는 Claude Code와 Codex 세션이 도구 호출 전에 종료됐습니다. 이 시도의 호스트 이벤트 전달과 거부 강제는 미검증이었습니다.
 - 병합 트리 `d51a2298`의 전체 테스트는 SHELL 미설정 시 1912개 통과, 1개 실패, 2개 건너뜀이었습니다. `SHELL=/bin/bash` 대조 재실행은 1913개 통과, 0개 실패, 2개 건너뜀이었습니다. 원래 실패와 재현은 `evidence/after/merge-test-results.txt`에 기록했습니다.
-- 병합본을 설치한 Claude Code 실제 세션에서 gate 기록 전 쓰기 거부와 합성 ready 기록 후 파일 생성을 관찰했습니다. Codex 모델 턴은 실행됐지만 hook 신뢰와 호출, gate 전후 동작은 확인하지 못했습니다. 인증 사본을 삭제했고, 관측 범위와 한계는 `evidence/after/authenticated-host-check.txt`에 기록했습니다.
+- 마지막 시도에서 Claude Code는 쓰기를 거부했지만 원래 hook의 응답을 수집하지 못했습니다. Codex의 신뢰된 hook이 활성인 상태에서 gate 기록 전 편집이 적용됐고, 합성 ready 기록 후에도 편집이 적용됐습니다. 이후 일반 조회 한 건은 hook에서 차단됐습니다. 원인과 hook 입력 payload는 미확인입니다. 인증 사본은 삭제했으며 상세는 `evidence/after/authenticated-host-check.txt`에 있습니다.
 
 ## 남은 이슈
 
-- 독립 코드 리뷰는 실행 환경의 보안 제한으로 중단돼 수행하지 못했습니다. `review.json`의 상태는 `skipped`이며 리뷰 통과를 뜻하지 않습니다. Dots가 BLOCK으로 지적한 실제 호스트 검증 공백은 Codex와 Claude의 원래 hook 응답 확인이 남아 있어 해소했다고 판단하지 않습니다.
+- 독립 코드 리뷰는 실행 환경의 보안 제한으로 중단돼 수행하지 못했습니다. `review.json`의 상태는 `skipped`이며 리뷰 통과를 뜻하지 않습니다. Codex에서 gate 기록 전 편집이 적용됐으므로 Dots BLOCK을 해소했다고 판단하지 않습니다.
 - hook은 보안 경계가 아닙니다. 별칭이나 외부 설정을 통한 간접 실행을 완전히 보장하지 않습니다.

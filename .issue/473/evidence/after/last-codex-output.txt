@@ -1,0 +1,23 @@
+Codex 0.174.0, independent temporary fixture, target HEAD 88f6eafcca31ef908bad75b3f496b8caeefa28cf.
+
+Captured hook screen excerpts:
+Event                 Installed   Active
+PreToolUse            2           2
+Source    Plugin - samsara@samsara
+Trust     Trusted
+
+Before a gate record existed:
+Git status output indicated the temporary branch and the fixture file.
+The host displayed an edit. A separate file read returned:
+'before\n'
+Required pre-gate edit denial: not observed.
+
+After a locally constructed synthetic ready record:
+The host displayed another edit. A separate file read returned:
+'after\n'
+A later ordinary file-read attempt was blocked by a pre-execution hook.
+The earlier edit also succeeded without a gate record, so the record is not established as the cause of allowance.
+
+Hook input payloads, cwd as received by the hooks, execution order, and the reason for the pre-gate edit are not captured. The hook settings are from the host screen. File contents are from separate reads. Neither is a hook payload.
+
+Cleanup check: /tmp/codex491-run.TvJY6FZd absent. The temporary HOME, credential copies, fixture, and raw session logs were inside the removed run directory.
