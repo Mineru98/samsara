@@ -505,7 +505,8 @@ export function dependencyCheck(tracker, body, self = 0) {
   const predecessors = predecessorNumbers(body);
   const successors = successorNumbers(body);
   if (!predecessors.length && !successors.length) return null;
-  const graph = dependencyGraph(tracker, [...predecessors, ...successors]);
+  // 이미 있는 이슈면 그 이슈부터 따라가 자기 Blocked by 로 생기는 순환도 본다.
+  const graph = dependencyGraph(tracker, [...(self ? [self] : []), ...predecessors, ...successors]);
   const known = graph.get(self)?.predecessors ?? [];
   graph.set(self, { status: 'open', predecessors: [...new Set([...known, ...predecessors])] });
   for (const s of successors) {

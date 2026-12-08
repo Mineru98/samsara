@@ -897,3 +897,14 @@ test('link 는 Jira 에서 관계 등록을 건너뛰었다고 출력한다(#472
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^RELATIONS=skipped$/m);
 });
+
+test('link 는 그 이슈 자신의 Blocked by 를 거쳐 생기는 순환을 막는다(#472)', (t) => {
+  // #20 은 이미 #30 에 막혀 있고 #30 은 #11 에, #11 의 본문 선행이 #20 이면 #20 → #11(후행) 연결이 순환을 만든다.
+  const gh = relationsRepo(t, {
+    20: { body: withDeps([], [11]), blockedBy: [30] }, 30: { blocking: [20], blockedBy: [11] }, 11: { blocking: [30] },
+  });
+  const r = gh.link('20');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /순환한다/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
