@@ -750,7 +750,7 @@ if (sub === 'issue view') {
   const fields = value('--json');
   if (fields.includes('blockedBy')) {
     if (state.oldGh) { console.error('Unknown JSON field: "blockedBy"'); process.exit(1); }
-    const node = (k) => ({ number: k, state: get(k)?.state ?? 'OPEN', url: url(k) });
+    const node = (k) => ({ number: k, state: get(k)?.state ?? 'OPEN', url: get(k)?.relationUrl ?? url(k) });
     const list = (ks) => ({ nodes: ks.map(node), totalCount: ks.length });
     console.log(JSON.stringify({ url: url(n), parent: it.parent ? node(it.parent) : null, subIssues: list(it.subIssues ?? []), blockedBy: list(it.blockedBy), blocking: list(it.blocking) }));
   } else console.log(JSON.stringify({ number: n, title: 't' + n, state: it.state, body: it.body ?? '', labels: [], url: url(n) }));
@@ -847,7 +847,7 @@ test('연결이 실패하면 create 는 한 번만 만들고 RELATIONS=incomplet
   assert.equal(r.status, 3, r.stderr);
   assert.match(r.stdout, /^ISSUE_NUMBER=123$/m);
   assert.match(r.stdout, /^RELATIONS=incomplete$/m);
-  assert.match(r.stderr, /link 123 --parent 5/);
+  assert.match(r.stderr, /link 123 --parent 5 --repo github\.com\/local\/proj/);
   assert.equal(created(gh.calls()), 1);
   assert.ok(existsSync(path.join(gh.repo, '.issue/123/request.md')));
 
@@ -917,4 +917,53 @@ test('link 는 기존 Blocked by 를 Parent 조상으로 삼는 교착을 막는
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stderr, /교착: 선행 #5/);
   assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 기존 Parent 조상을 새 Blocked by 로 연결하는 교착을 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: {}, 10: { parent: 5 }, 20: { body: withDeps([5], []), parent: 10 },
+  });
+  const r = gh.link('20');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: 선행 #5/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 기존 하위 이슈를 자신에게 막히는 Blocking 으로 연결하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { body: withDeps([], [20]) }, 10: { parent: 5 }, 20: { parent: 10 },
+  });
+  const r = gh.link('5');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: 후행 #20/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 기존 하위 트리에 교착을 만드는 Parent 변경을 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { blocking: [30] }, 20: { subIssues: [30] }, 30: { parent: 20, blockedBy: [5] },
+  });
+  const r = gh.link('20', '--parent', '5');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: 하위 #30/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 지원하지 않는 --dry-run 을 받으면 편집 전에 멈춘다(#472)', (t) => {
+  const gh = relationsRepo(t, { 10: {}, 20: { body: withDeps([10], []) } });
+  const r = gh.link('20', '--dry-run');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /--dry-run/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('다른 저장소의 Parent 번호를 현재 저장소 이슈로 조회하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { relationUrl: 'https://github.com/local/other/issues/5' }, 10: { parent: 5 },
+  });
+  const r = gh.create(withDeps([], []), '--parent', '10');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /다른 저장소 Parent 사슬을 확인할 수 없다/);
+  assert.ok(!gh.calls().some(args => args[0] === 'issue' && args[1] === 'view' && args[2] === '5'));
+  assert.equal(created(gh.calls()), 0);
 });

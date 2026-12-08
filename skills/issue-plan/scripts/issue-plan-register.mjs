@@ -126,8 +126,8 @@ function bodyFile(ctx, key, text) {
 function argsFor(repo, issue, plan, body, review) {
   return ['create', '--repo', repo, '--title', issue.title, '--body-file', body, '--duplicate-review-file', review, '--label', issue.type, '--label', plan.version, '--no-parent'];
 }
-function render(ctx, issue, data) {
-  return ctx.bodies[issue.key].replace(/\{\{(P\d\d)\}\}/g, (token, key) => {
+function render(ctx, issue, data, body = ctx.bodies[issue.key]) {
+  return body.replace(/\{\{(P\d\d)\}\}/g, (token, key) => {
     const entry = data.entries[key];
     const target = ctx.plan.issues.find(i => i.key === key);
     return entry?.number && target ? `[#${entry.number}](${entry.url}) ${target.title}` : token;
@@ -176,7 +176,7 @@ function applyMilestone(ctx, repo, data, issue) {
 }
 function applyBody(ctx, repo, data, issue) {
   const entry = data.entries[issue.key];
-  const desired = render(ctx, issue, data);
+  const desired = render(ctx, issue, data, entry.initialBody);
   if (/\{\{[^}]+\}\}/.test(desired)) return;
   const remote = view(repo, entry.number);
   if (remote.body !== desired) {
@@ -243,7 +243,7 @@ function register(ctx, repo, data) {
         save(ctx, data);
         throw new Error(`${state === 'failed' ? '생성 실패' : 'CREATE_UNCERTAIN'}: ${output.trim()}`);
       }
-      entry = data.entries[key] = { state: 'created', number, url, initialBody: body, milestoneDone: false, bodyDone: false };
+      entry = data.entries[key] = { state: 'created', number, url, initialBody: readFileSync(file, 'utf8'), milestoneDone: false, bodyDone: false };
       if (relationsPending) entry.relationsPending = true;
       save(ctx, data);
       if (relationsPending) throw new Error(`#${number} 관계 연결 미완료. register를 다시 실행해 기존 이슈에 연결한다.`);

@@ -561,6 +561,49 @@ export function describeRelations(r) {
   ];
 }
 
+function parentChain(tracker, issue, parent = null) {
+  const chain = issue && parent ? [issue] : [];
+  for (let current = parent ?? issue; chain.length < MAX_PARENT_DEPTH; ) {
+    if (chain.includes(current)) return { error: `Parent 사슬이 순환한다: ${[...chain, current].map((n) => `#${n}`).join(' → ')}` };
+    chain.push(current);
+    const { relations, error } = tracker.issueRelations(current);
+    if (!relations) return { error: `#${current} 관계 조회 실패: ${error ?? '관계 응답 없음'}` };
+    const next = relations.parent;
+    if (!next) return { ancestors: issue ? chain.slice(1) : chain };
+    if (!sameIssueRepo(relations, next)) return { error: `#${current} 의 다른 저장소 Parent 사슬을 확인할 수 없다: ${next.url}` };
+    current = next.number;
+  }
+  return { error: 'Parent 사슬이 끝나지 않는다.' };
+}
+
+function descendantDeadlock(tracker, root, ancestors) {
+  const pending = [root];
+  const seen = new Set();
+  while (pending.length) {
+    const number = pending.pop();
+    if (seen.has(number)) return `하위 이슈 사슬이 #${number} 에서 순환한다.`;
+    seen.add(number);
+    const { relations, error } = tracker.issueRelations(number);
+    if (!relations) return `#${number} 관계 조회 실패: ${error ?? '관계 응답 없음'}`;
+    if (number !== root) {
+      const found = tracker.issueLookup(number);
+      if (!found.issue) return `하위 #${number} 본문 조회 실패: ${found.error ?? '이슈 응답 없음'}`;
+      const { nodes, totalCount } = relations.blockedBy;
+      if (totalCount > nodes.length) return `하위 #${number} Blocked by 목록이 잘려 교착을 확인할 수 없다.`;
+      const blockers = [...predecessorNumbers(found.issue.body), ...nodes.filter(node => sameIssueRepo(relations, node)).map(node => node.number)];
+      const blocker = blockers.find(n => ancestors.includes(n));
+      if (blocker) return `교착: 하위 #${number} 이 새 조상 #${blocker} 에 막혀 있다.`;
+    }
+    const { nodes, totalCount } = relations.subIssues;
+    if (totalCount > nodes.length) return `#${number} 하위 이슈 목록이 잘려 교착을 확인할 수 없다.`;
+    for (const node of nodes) {
+      if (!sameIssueRepo(relations, node)) return `#${number} 의 다른 저장소 하위 이슈를 확인할 수 없다: ${node.url}`;
+      pending.push(node.number);
+    }
+  }
+  return null;
+}
+
 /**
  * 관계를 걸기 전에 막을 것을 찾는다. 반환: 문제 문장 배열(비면 통과).
  * gh 가 관계를 읽을 수 있는지, Parent 가 열린 이슈인지, 선행에 Parent·조상이 있지 않은지(교착)를 본다.
@@ -585,31 +628,32 @@ export function relationPreflight(tracker, want, { self = null } = {}) {
   if (probe.code === 'GH_TOO_OLD') return [`gh 가 관계를 지원하지 않는다: ${probe.error}`];
   if (probe.unsupported) return ['서버에 GitHub Relationships 필드가 없어 관계를 등록할 수 없다(GHES 는 sub-issue 3.17+, blocked-by 3.19+).'];
   if (probe.error) return [`#${numbers[0]} 관계 조회 실패: ${probe.error}`];
-  if (!p) return [];
-
-  const chain = [p];
-  for (let current = p; ;) {
-    if (chain.length > MAX_PARENT_DEPTH) return [`Parent #${p} 의 조상 사슬이 끝나지 않는다(#${current} 에서 멈춤).`];
-    const rel = t.issueRelations(current);
-    if (rel.error) return [`Parent #${p} 의 조상 #${current} 관계 조회 실패: ${rel.error}`];
-    const up = rel.relations?.parent;
-    if (!up) break;
-    if (up.number === self || chain.includes(up.number)) return [`Parent 사슬이 순환한다: ${[...chain, up.number].map((n) => `#${n}`).join(' → ')}`];
-    chain.push(up.number);
-    current = up.number;
+  if (p || (self && want.blockedBy.length)) {
+    const { ancestors, error } = parentChain(t, self, p);
+    if (error) return [error];
+    const blockers = new Set(want.blockedBy);
+    if (self && p) {
+      const { relations, error } = t.issueRelations(self);
+      if (!relations) return [`#${self} 관계 조회 실패: ${error ?? '관계 응답 없음'}`];
+      const { nodes, totalCount } = relations.blockedBy;
+      if (totalCount > nodes.length) return [`#${self} Blocked by 목록이 잘려 교착을 확인할 수 없다.`];
+      for (const node of nodes) if (sameIssueRepo(relations, node)) blockers.add(node.number);
+    }
+    const deadlock = [...blockers].filter((n) => ancestors.includes(n));
+    if (deadlock.length) return [`교착: 선행 ${deadlock.map((n) => `#${n}`).join(' ')} 이 Parent 사슬(${ancestors.map((n) => `#${n}`).join(' → ')})에 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`];
+    if (self && p) {
+      const error = descendantDeadlock(t, self, ancestors);
+      if (error) return [error];
+    }
   }
-  const blockers = new Set(want.blockedBy);
   if (self) {
-    const { relations, error } = t.issueRelations(self);
-    if (!relations) return [`#${self} 관계 조회 실패: ${error ?? '관계 응답 없음'}`];
-    const { nodes, totalCount } = relations.blockedBy;
-    if (totalCount > nodes.length) return [`#${self} Blocked by 목록이 잘려 교착을 확인할 수 없다.`];
-    for (const node of nodes) if (sameIssueRepo(relations, node)) blockers.add(node.number);
+    for (const successor of want.blocking) {
+      const { ancestors, error } = parentChain(t, successor);
+      if (error) return [error];
+      if (ancestors.includes(self)) return [`교착: 후행 #${successor} 의 Parent 사슬에 #${self} 이 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`];
+    }
   }
-  const deadlock = [...blockers].filter((n) => chain.includes(n));
-  return deadlock.length
-    ? [`교착: 선행 ${deadlock.map((n) => `#${n}`).join(' ')} 이 Parent 사슬(${chain.map((n) => `#${n}`).join(' → ')})에 있다. 하위 이슈가 조상을 기다리면 둘 다 끝나지 않는다.`]
-    : [];
+  return [];
 }
 
 /**
@@ -652,14 +696,16 @@ function stopOnRelationProblems(deps, problems) {
 }
 
 /** 관계 연결 결과를 출력한다. 반환: exit 코드(0 | 3). */
-function reportLink(number, result, parent = null) {
+function reportLink(number, result, { parent, url }) {
   for (const item of result.linked) console.log(`  관계 연결: ${item}`);
   if (result.ok) {
     console.log('RELATIONS=ok');
     return 0;
   }
   console.error(`✗ #${number} 관계 연결이 끝나지 않았다: ${result.missing.join(', ')}${result.err ? ` — ${result.err}` : ''}`);
-  console.error(`  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link ${number}${parent ? ` --parent ${parent}` : ''}`);
+  const repo = /^https?:\/\/([a-z0-9.-]+\/[a-z0-9_.-]+\/[a-z0-9_.-]+)\/issues\/\d+\/?$/i.exec(url)?.[1];
+  const target = repo ? ` --repo ${repo}` : ' --repo HOST/OWNER/REPO';
+  console.error(`  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link ${number}${parent ? ` --parent ${parent}` : ''}${target}`);
   console.log('RELATIONS=incomplete');
   return 3;
 }
@@ -900,7 +946,7 @@ function cmdCreate(root, opts, tracker) {
   let code = 0;
   if (!linkable) console.log(`  ${tracker.provider} 트래커는 GitHub Relationships 가 없어 관계 등록을 건너뛴다.\nRELATIONS=skipped`);
   else if (!hasRelations(want)) console.log('RELATIONS=none');
-  else code = reportLink(number, linkRelations(tracker, number, want), want.parent);
+  else code = reportLink(number, linkRelations(tracker, number, want), { parent: want.parent, url });
   console.log(`NEXT=/issue-start #${number}`);
   if (code) process.exit(code);
 }
@@ -927,7 +973,7 @@ function cmdLink(raw, opts, tracker) {
     return;
   }
   stopOnRelationProblems(dependencyCheck(tracker, found.issue.body, number), relationPreflight(tracker, want, { self: number }));
-  const code = reportLink(number, linkRelations(tracker, number, want), want.parent);
+  const code = reportLink(number, linkRelations(tracker, number, want), { parent: want.parent, url: found.issue.url });
   if (code) process.exit(code);
 }
 
@@ -998,6 +1044,7 @@ function main() {
   if (opts.state !== undefined && !ISSUE_STATES.includes(opts.state)) usage(2, `--state 는 ${ISSUE_STATES.join('|')} 중 하나다: ${opts.state}`);
   if (opts.color !== undefined && !/^#?[0-9a-fA-F]{6}$/.test(opts.color)) usage(2, `--color 는 6자리 16진 색이다(예: d73a4a): ${opts.color}`);
   if (opts.parent && opts.noParent) usage(2, '--parent 와 --no-parent 는 함께 쓸 수 없다');
+  if (mode === 'link' && opts.dryRun) usage(2, 'link 는 --dry-run 을 지원하지 않는다');
 
   if (mode === 'mode') {
     cmdMode();

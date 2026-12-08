@@ -671,6 +671,8 @@ test('중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재
 
 test('관계 연결 실패 뒤 기존 이슈 번호로 재개하고 후행을 등록한다', (t) => {
   const f = registrationFixture(t, { failLinkTitle: '[Plugin] 연결' });
+  const body = path.join(f.dir, 'P03.md');
+  writeFileSync(body, readFileSync(body, 'utf8').replace('작업이 필요하다.', '작업이 필요하다.\n\nGenerated with Claude Code'));
   const first = f.run('register');
   assert.notEqual(first.status, 0, output(first));
   const partial = f.state();
@@ -694,6 +696,7 @@ test('관계 연결 실패 뒤 기존 이슈 번호로 재개하고 후행을 �
   const final = f.state();
   assert.equal(createCalls(final).filter(({ args }) => args.includes(created.title)).length, 1);
   assert.equal(issueFor(f, final, 'P03').number, created.number);
+  assert.doesNotMatch(issueFor(f, final, 'P03').body, /Generated with Claude Code/);
   assert.ok(issueFor(f, final, 'P03').blockedBy.includes(issueFor(f, final, 'P02').number));
   assert.ok(issueFor(f, final, 'P04').blockedBy.includes(created.number));
   assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
