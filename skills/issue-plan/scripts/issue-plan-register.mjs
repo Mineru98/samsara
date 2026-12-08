@@ -182,7 +182,6 @@ function expectedRelations(ctx, issue) {
 }
 function relationBodyErrors(ctx, data, issue, body) {
   const errors = [];
-  if (/\{\{/.test(body)) errors.push('자리표시자 잔존');
   const lines = body.split(/\r?\n/);
   for (const [heading, keys] of Object.entries(expectedRelations(ctx, issue))) {
     const starts = lines.flatMap((line, index) => new RegExp(`^\\s*##\\s+${heading}(?:\\s+#+)?\\s*$`).test(line) ? [index] : []);
@@ -190,6 +189,7 @@ function relationBodyErrors(ctx, data, issue, body) {
     const section = [];
     for (const line of lines.slice(starts[0] + 1)) {
       if (/^#{1,2}\s/.test(line)) break;
+      if (/\{\{/.test(line)) errors.push('자리표시자 잔존');
       const text = line.trim();
       if (/^[-*]\s/.test(text) || text === '없음' || /#\d|https?:\/\//.test(text)) section.push(text);
     }
