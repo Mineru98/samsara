@@ -768,6 +768,43 @@ function fixtureWithMissingVersionLabels(t) {
   return f;
 }
 
+test('재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 대상을 읽기 전용으로 표시한다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const targets = [issueFor(f, state, 'P01'), state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적')];
+  for (const issue of targets) issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  const before = state.calls.length;
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
+  assert.deepEqual(plan, { label: f.plan.version, create: false, repairs: [{ key: 'P01', number: targets[0].number }, { key: 'tracking', number: targets[1].number }] });
+  assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
+  const result = f.run('register');
+  assert.equal(result.status, 0, output(result));
+  for (const issue of targets) assert.ok(f.state().issues.find(item => item.number === issue.number).labels.some(label => label.name === f.plan.version));
+});
+
+test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 승인 전에 쓰지 않는다', (t) => {
+  const f = fixtureWithMissingVersionLabels(t);
+  const state = f.state();
+  const before = state.calls.length;
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
+  assert.deepEqual(plan, { label: f.plan.version, create: true, repairs: [...f.plan.issues.map(issue => ({ key: issue.key, number: issueFor(f, state, issue.key).number })), { key: 'tracking', number: state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적').number }] });
+  assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
+  const start = f.state().calls.length;
+  const denied = f.run('register');
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.ok(f.state().calls.slice(start).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(start)));
+  const approved = f.run('register', '--approve-version-label', f.plan.version);
+  assert.equal(approved.status, 0, output(approved));
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+});
+
 test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
   const f = registrationFixture(t, { denyVersion: true, versionExists: false });
   f.plan.trackingIssue = true;
