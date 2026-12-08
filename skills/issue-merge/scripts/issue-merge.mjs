@@ -37,7 +37,7 @@ import {
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
   dependencyGraph, analyzeDependencies, parseIssueNumber, issueWorkFiles, unknownOptionReason,
 } from './issue-common.mjs';
-import { createTracker, gitHost, reportStatusFailure, setTrackerStatus } from './issue-tracker.mjs';
+import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
@@ -1315,7 +1315,14 @@ function factsLookup(file) {
       const { relations, ...found } = entry(n) ?? { error: '--facts 에 없는 번호' };
       return found;
     },
-    issueRelations: (n) => entry(n)?.relations ?? { unsupported: true, provider: 'facts' },
+    // facts 에 없는 번호는 관계를 알 수 없다(error). 있는데 relations 가 없으면 관계 없이 본문만 본다.
+    issueRelations: (n) => {
+      if (!entry(n)) return { error: '--facts 에 없는 번호' };
+      const rel = entry(n).relations;
+      if (!rel) return { unsupported: true, provider: 'facts' };
+      if (rel.relations && !validRelations(rel.relations)) return { error: '--facts 의 relations 모양이 틀렸다' };
+      return rel;
+    },
   };
 }
 

@@ -626,7 +626,7 @@ export function unblockedSuccessors(tracker, number, { limit = 100 } = {}) {
  * 정본은 이슈 본문과 트래커의 관계이고 그래프는 매번 계산하는 값이다(ADR-020).
  * 노드: { status, predecessors, external?, reasons? }. status 는 done | open | missing(없는 번호) | not-issue(PR 번호) | unknown(조회 실패).
  * external 은 끝나지 않은 다른 저장소 blocker URL, reasons 는 착수 게이트의 관계 사유(HAS_OPEN_SUB_ISSUES·PARENT_*·UNVERIFIED)다.
- * 열린 이슈의 관계를 확인하지 못하면(UNVERIFIED) 그 노드는 unknown 이다. 착수 가능으로 세지 않는다.
+ * 열린 이슈 자신의 관계를 확인하지 못하면 그 노드는 unknown 이다. 조상만 확인하지 못하면 open 이되 UNVERIFIED 사유로 ready 가 아니다.
  * 끝난 이슈는 선행 없는 노드로 둔다. 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않게 한다.
  */
 export function dependencyGraph(tracker, roots) {
@@ -651,7 +651,9 @@ export function dependencyGraph(tracker, roots) {
     const facts = relationFacts(t, n, found.issue);
     const unverified = facts.reasons.filter((r) => r.code === 'UNVERIFIED');
     const held = facts.reasons.filter((r) => r.code !== 'UNVERIFIED');
-    const node = { status: unverified.length ? 'unknown' : 'open', predecessors: facts.numbers };
+    // 자기 관계(선행 목록)를 확인하지 못했을 때만 unknown 이다. 조상만 확인하지 못했으면 선행은 확실하므로
+    // open 으로 두고 UNVERIFIED 사유로 ready 에서 뺀다(scheduler 의 merge 순서는 선행만 본다).
+    const node = { status: unverified.some((r) => !r.ancestor) ? 'unknown' : 'open', predecessors: facts.numbers };
     const external = facts.external.filter((e) => String(e.state).toUpperCase() !== 'CLOSED').map((e) => e.url);
     if (external.length) node.external = external;
     if (held.length || unverified.length) node.reasons = [...held, ...unverified].map((r) => ({ code: r.code, detail: r.detail, issues: r.issues }));

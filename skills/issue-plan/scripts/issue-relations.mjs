@@ -100,18 +100,21 @@ function blockerState(t, k) {
   return { state: 'unverified', detail: found.error ?? '조회 실패' };
 }
 
-/** k 가 ancestor 의 하위(자손) 이슈인가. 부모 사슬을 따라 올라간다. 확인하지 못하면 null. */
+/**
+ * k 가 ancestor 의 하위(자손) 이슈인가. 부모 사슬을 따라 올라간다.
+ * 확인하지 못하면 { unknownAt: 관계를 읽지 못한 번호 } 다. 관계가 없는 트래커(unsupported)는 하위 관계도 없다.
+ */
 function isDescendant(t, k, ancestor) {
   let current = k;
   for (let depth = 0; depth < MAX_DEPTH; depth += 1) {
     const rel = t.issueRelations(current);
-    if (rel.error) return null;
+    if (rel.error) return { unknownAt: current };
     const parent = rel.relations?.parent;
     if (!parent) return false;
     if (parent.number === ancestor) return true;
     current = parent.number;
   }
-  return null;
+  return { unknownAt: current };
 }
 
 /** blocker 목록 중 끝나지 않은 것과 확인 못 한 것. exclude(k) 가 true 인 번호는 빼고 본다. */
@@ -124,9 +127,9 @@ function pendingBlockers(t, blockers, exclude = () => false) {
     const s = blockerState(t, k);
     if (s.state === 'pending') {
       const skip = exclude(k);
-      if (skip === null) {
-        unverified.push(`#${k} 가 하위 이슈인지 확인하지 못했다`);
-        unverifiedNumbers.push(k);
+      if (skip?.unknownAt !== undefined) {
+        unverified.push(`#${k} 가 하위 이슈인지 확인하지 못했다(#${skip.unknownAt} 관계 조회 실패)`);
+        unverifiedNumbers.push(skip.unknownAt);
       }
       else if (!skip) pending.push(`#${k}`);
     } else if (s.state === 'unverified') {
@@ -172,7 +175,7 @@ function ancestorReasons(t, n, issue, firstParent, warnings) {
   for (let depth = 0; parent; depth += 1) {
     const p = parent.number;
     if (depth >= MAX_DEPTH || seen.has(p)) {
-      reasons.push(reason('UNVERIFIED', `조상 사슬이 끝나지 않는다(#${p} 에서 멈춤).`, [p]));
+      reasons.push({ ...reason('UNVERIFIED', `조상 사슬이 끝나지 않는다(#${p} 에서 멈춤).`, [p]), ancestor: true });
       break;
     }
     seen.add(p);
@@ -186,7 +189,7 @@ function ancestorReasons(t, n, issue, firstParent, warnings) {
     }
     const found = t.issueLookup(p);
     if (!found.issue) {
-      reasons.push(reason('UNVERIFIED', `조상 이슈 #${p} 조회 실패: ${found.error ?? '없는 이슈'}`, [p]));
+      reasons.push({ ...reason('UNVERIFIED', `조상 이슈 #${p} 조회 실패: ${found.error ?? '없는 이슈'}`, [p]), ancestor: true });
       break;
     }
     if (isClosed(found.issue.state)) {
@@ -196,13 +199,13 @@ function ancestorReasons(t, n, issue, firstParent, warnings) {
     const blockers = directBlockers(t, p, found.issue);
     if (blockers.problems.warning) warnings.push(blockers.problems.warning);
     if (blockers.problems.unverified) {
-      reasons.push(blockers.problems.unverified);
+      reasons.push({ ...blockers.problems.unverified, ancestor: true });
       break;
     }
     // 조상의 하위 이슈끼리 건 의존은 상속하지 않는다. 상속하면 하위 이슈가 자기 자신이나 형제를 기다리는 교착이 생긴다.
     const { pending, unverified, unverifiedNumbers } = pendingBlockers(t, blockers, (k) => isDescendant(t, k, p));
     if (pending.length) reasons.push(reason('PARENT_BLOCKED', `조상 이슈 #${p} 가 ${pending.join(' ')} 를 기다린다.`, [p]));
-    if (unverified.length) reasons.push(reason('UNVERIFIED', `조상 이슈 #${p}: ${unverified.join(', ')}`, unverifiedNumbers));
+    if (unverified.length) reasons.push({ ...reason('UNVERIFIED', `조상 이슈 #${p}: ${unverified.join(', ')}`, unverifiedNumbers), ancestor: true });
     parent = blockers.relations?.parent ?? null;
   }
   return reasons;

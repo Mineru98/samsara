@@ -188,3 +188,54 @@ test('deps --facts 는 이미 조회한 issueLookup 결과로 트래커 경로�
   assert.equal(broken.status, 1);
   assert.equal(broken.stderr, `✗ --facts 파일이 JSON 이 아니다: ${path.join(dir, 'broken.json')}\n`);
 });
+
+test('#471 deps --facts 는 facts 에 없는 중간 부모를 모른다고 보고(unverified), 채우면 하위 이슈끼리 의존을 상속하지 않는다', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const dir = mkdtempSync(path.join(tmpdir(), 'issue-deps-facts-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const none = { nodes: [], totalCount: 0 };
+  const issue = (n, rel) => ({ issue: { number: n, state: 'OPEN', labels: [], body: '', url: url(n) }, relations: { relations: {
+    url: url(n), parent: null, subIssues: none, blockedBy: none, blocking: none, ...rel,
+  } } });
+  const parent = (n) => ({ parent: { number: n, state: 'OPEN', url: url(n) } });
+  // 상위 #10 이 자기 손자 #12 를 Blocked by 로 기다린다. #13 은 #10 의 다른 하위 이슈다. 중간 부모 #11 은 처음엔 facts 에 없다.
+  const facts = {
+    10: issue(10, { blockedBy: { nodes: [{ number: 12, state: 'OPEN', url: url(12) }], totalCount: 1 } }),
+    12: issue(12, parent(11)),
+    13: issue(13, parent(10)),
+  };
+  const script = new URL('./issue-merge.mjs', import.meta.url).pathname;
+  const deps = () => {
+    writeFileSync(path.join(dir, 'facts.json'), JSON.stringify(facts));
+    const r = spawnSync('node', [script, 'deps', '--facts', path.join(dir, 'facts.json'), '13'], { cwd: dir, encoding: 'utf8', env: { ...process.env, HOME: dir } });
+    return JSON.parse(r.stdout);
+  };
+  const first = deps();
+  assert.deepEqual(first.ready, []);
+  assert.deepEqual(first.unverified, [{ number: 13, issues: [11] }], '모르는 중간 부모를 채울 번호로 알린다');
+  assert.ok(!first.blocked.some((b) => b.reasons?.includes('PARENT_BLOCKED')), '모르는 것을 막힘으로 단정하지 않는다');
+  facts[11] = issue(11, parent(10));
+  assert.deepEqual(deps().ready, [13], '#12 는 #10 의 자손이라 #10 의 선행을 #13 이 물려받지 않는다');
+});
+
+test('#471 deps --facts 는 모양이 틀린 relations 를 예외 없이 판정 못 함으로 본다', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const dir = mkdtempSync(path.join(tmpdir(), 'issue-deps-facts-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  writeFileSync(path.join(dir, 'facts.json'), JSON.stringify({
+    5: { issue: { number: 5, state: 'OPEN', labels: [], body: '', url: 'https://github.com/o/r/issues/5' }, relations: { relations: { blockedBy: 1 } } },
+  }));
+  const script = new URL('./issue-merge.mjs', import.meta.url).pathname;
+  const r = spawnSync('node', [script, 'deps', '--facts', path.join(dir, 'facts.json'), '5'], { cwd: dir, encoding: 'utf8', env: { ...process.env, HOME: dir } });
+  assert.equal(r.status, 2, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).unknown, [5]);
+});

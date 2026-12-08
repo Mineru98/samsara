@@ -213,3 +213,13 @@ test('#471 gate 기록은 git common dir 의 samsara/gates/<n>.json 에 남는�
   assert.equal(saved.gate, 'ready');
   assert.deepEqual(reasonCodes(saved.bypassed), ['BLOCKED_BY']);
 });
+
+test('#471 조상만 확인하지 못한 열린 이슈는 그래프에서 unknown 이 아니라 open 이고 UNVERIFIED 사유로 ready 에서 빠진다', () => {
+  const graph = dependencyGraph(tracker({ 40: { parent: 41 }, 41: { lookupError: 'timeout' } }), [40]);
+  assert.equal(graph.get(40).status, 'open', 'merge 순서(scheduler)는 선행만 보므로 조상 조회 실패로 막지 않는다');
+  const deps = analyzeDependencies(graph, [40]);
+  assert.deepEqual(deps.unknown, []);
+  assert.deepEqual(deps.blocked, [{ number: 40, waitingOn: [], reasons: ['UNVERIFIED'] }]);
+  assert.deepEqual(deps.unverified, [{ number: 40, issues: [41] }]);
+  assert.equal(evaluateGate(tracker({ 40: { parent: 41 }, 41: { lookupError: 'timeout' } }), 40).gate, 'unverified');
+});

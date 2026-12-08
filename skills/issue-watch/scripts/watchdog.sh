@@ -204,7 +204,7 @@ check_issues() {
 # 미해결 이슈 본문과 GitHub Relationships(Blocked by·Parent·sub-issue), 그 선행·조상 이슈의 상태·라벨을 gh 로 읽어
 # deps --facts 에 넘긴다. 본문 형식·끝난 이슈 규칙·관계 사유는 deps(= issue-start gate 와 같은 판정)의 것이다.
 # 관계는 이슈 조회와 따로 부른다(gh 2.94.0 미만에서 이슈 조회까지 깨지지 않게). 관계 조회 실패는 판정 못 함이다.
-# deps 가 facts 에 없어 판정하지 못한 번호(unknown·unverified)는 상태·본문·관계를 읽어 넣고 다시 판정한다(최대 4회).
+# deps 가 facts 에 없어 판정하지 못한 번호(unknown·unverified)는 상태·본문·관계를 읽어 넣고 다시 판정한다(최대 8회).
 # 본문·관계·선행 상태를 읽지 못하면 조회 오류다. 그 이슈는 착수 가능으로 세지 않는다.
 facts_row() { printf '%s\t%s\t%s\n' "$@" >> "$FACTS.tsv"; }
 
@@ -213,6 +213,9 @@ fetch_relations() {
   local n=$1 rel
   if rel=$(timeout "$T" gh issue view "$n" --json url,parent,subIssues,blockedBy,blocking 2>"$FACTS.gherr"); then
     facts_row rel "$n" "$(printf '%s' "$rel" | base64 | tr -d '\n')"
+  elif grep -Eq "doesn't exist on type|Cannot query field" "$FACTS.gherr"; then
+    # 관계 필드가 없는 GHES 는 gate 처럼 본문 선행만 본다(deps 가 경고로 다룬다). 조회 오류가 아니다.
+    facts_row relnone "$n" ""
   else
     if grep -q 'Unknown JSON field' "$FACTS.gherr"; then err+=("이슈 #$n 관계(gh 2.94.0 이상 필요)"); else err+=("이슈 #$n 관계"); fi
     facts_row relerr "$n" "관계 조회 실패"
@@ -241,6 +244,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
     r = load(rest)
     rels[n] = {"relations": r} if isinstance(r, dict) else {"error": "관계 응답이 JSON 이 아님"}
   elif kind == "relerr": rels[n] = {"error": rest}
+  elif kind == "relnone": rels[n] = {"unsupported": True}
   else: facts[n] = {"error": rest}
 for n, r in rels.items():
   if "issue" in facts.get(n, {}):
@@ -269,7 +273,7 @@ check_dependencies() {
   done
   out=$(run_deps) || { err+=("선행 이슈 판정"); return; }
   # facts 에 없어 판정하지 못한 번호(선행·조상)를 읽어 넣는다. 미해결 이슈는 이미 받았다.
-  for pass in 1 2 3 4; do
+  for pass in 1 2 3 4 5 6 7 8; do
     need=$(FETCHED="$fetched_all" python3 -c '
 import json, os, sys
 d = json.load(sys.stdin); done = set(map(int, os.environ["FETCHED"].split()))

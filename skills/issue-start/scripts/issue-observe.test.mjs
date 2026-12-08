@@ -981,6 +981,27 @@ test('overview 는 선행 관계가 있는 묶음의 의존 그래프와 이슈�
   assert.ok(chart.out.includes(`\`\`\`mermaid\n${out.mermaid}\n\`\`\``));
 });
 
+test('#471 overview 는 본문에는 없고 Blocked by 에만 있는 선행도 간선으로 보고 ready 에서 뺀다(gate 와 같은 판정)', (t) => {
+  const f = fixture(t);
+  const issues = path.join(f.dir, 'issues');
+  mkdirSync(issues, { recursive: true });
+  for (const n of [30, 31]) {
+    writeFileSync(path.join(issues, `${n}.json`), JSON.stringify({
+      number: n, title: `issue ${n}`, state: 'OPEN', labels: [], body: '본문\n', url: `https://github.com/o/r/issues/${n}`,
+    }));
+  }
+  const none = { nodes: [], totalCount: 0 };
+  writeFileSync(path.join(issues, '30.rel.json'), JSON.stringify({
+    url: 'https://github.com/o/r/issues/30', parent: null, subIssues: none, blocking: none,
+    blockedBy: { nodes: [{ number: 31, state: 'OPEN', url: 'https://github.com/o/r/issues/31' }], totalCount: 1 },
+  }));
+  const out = f.json(['overview', '30']);
+  assert.deepEqual(out.issues.map((i) => i.number), [31, 30]);
+  assert.deepEqual(out.dependencies.ready, [31]);
+  assert.ok(out.dependencies.edges.some((e) => e.from === 31 && e.to === 30));
+  assert.deepEqual(out.issues.find((i) => i.number === 30).waitingOn, [31]);
+});
+
 test('overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다', (t) => {
   const f = fixture(t);
   seedBundle(f);

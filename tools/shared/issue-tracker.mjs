@@ -264,7 +264,7 @@ const relationNode = (node) => Number.isInteger(node?.number) && typeof node.sta
 const relationList = (list) => Array.isArray(list?.nodes) && list.nodes.every(relationNode) && Number.isInteger(list.totalCount);
 
 /** 관계 응답 모양. 목록은 { nodes, totalCount }, parent 는 null 이거나 노드다. */
-function validRelations(r) {
+export function validRelations(r) {
   return Boolean(r) && (r.parent === null || relationNode(r.parent))
     && ['subIssues', 'blockedBy', 'blocking'].every((key) => relationList(r[key]));
 }
