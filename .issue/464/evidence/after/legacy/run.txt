@@ -1,0 +1,18 @@
+Temporary files are removed on exit.
+npm installation uses the public registry and a separate empty cache.
+WARNING: proceeding, even though we could not update PATH: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("<TEMP_HOME>/.codex"))
+codex-cli 0.130.0
+invalid_config resolver_exit=2
+clean_catalog resolver_exit=2
+clean_catalog slugs=gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex, gpt-5.2, codex-auto-review
+fixture_offline resolver_exit=3
+invalid_config result=service_tier default rejected
+clean_catalog result=codex 카탈로그에 sol 계열 모델이 없다.
+fixture_offline result ok=False code=1 model=gpt-9-sol
+binary argv=["<TMP>/install/node_modules/@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/codex/codex", "debug", "models"] exited with 0
+binary argv=["<TMP>/install/node_modules/@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/codex/codex", "sandbox", "--help"] exited with 0
+binary argv=["<TMP>/install/node_modules/@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/codex/codex", "sandbox", "linux", "-c", "sandbox_mode=\"workspace-write\"", "--", "true"] exited with 0
+binary argv=["<TMP>/install/node_modules/@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/codex/codex", "exec", "-C", "<TMP>/repo", "-m", "gpt-9-sol", "-c", "model_reasoning_effort=\"high\"", "-s", "workspace-write", "--add-dir", "<TMP>/repo/.git", "-o", "<TMP>/fixture_offline.out", "-"] exited with 1
+network injection=connect calls forced ECONNREFUSED
+output file exists=false
+repo_status=clean
