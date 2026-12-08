@@ -541,6 +541,29 @@ export function declaredRelations(body, parent = null) {
 const hasRelations = (want) => Boolean(want.parent) || want.blockedBy.length > 0 || want.blocking.length > 0;
 const issueRepo = (url) => String(url ?? '').replace(/\/issues\/\d+\/?$/, '').toLowerCase();
 const sameIssueRepo = (issue, node) => !node.url || !issue.url || issueRepo(node.url) === issueRepo(issue.url);
+const localIssueNumber = (value) => /^#?\d+$/.test(String(value ?? '')) && Number.isSafeInteger(Number(String(value).replace(/^#/, '')))
+  ? Number(String(value).replace(/^#/, '')) : null;
+
+function relationLinkProblems(tracker, body) {
+  const lines = body.split(/\r?\n/);
+  const problems = [];
+  for (const heading of ['선행 이슈', '후행 이슈']) {
+    const start = lines.findIndex(line => new RegExp(`^##\\s+${heading}\\s*$`).test(line));
+    if (start === -1) continue;
+    for (const line of lines.slice(start + 1)) {
+      if (/^#{1,2}\s/.test(line)) break;
+      const link = /^\s*[-*]\s+(?:\[[ xX]\]\s+)?\[#(\d+)\]\(<?([^\s)>]+)/.exec(line);
+      if (!link) continue;
+      const [, number, url] = link;
+      const found = tracker.issueLookup(Number(number));
+      const normalize = value => String(value ?? '').replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
+      if (!found.issue?.url || normalize(url) !== normalize(found.issue.url)) {
+        problems.push(`${heading} #${number} 의 링크가 대상 저장소의 같은 이슈를 가리켜야 한다: ${url}`);
+      }
+    }
+  }
+  return problems;
+}
 
 /** 선언한 관계 중 관계 응답에 아직 없는 것. 다른 저장소의 같은 번호는 있는 것으로 치지 않는다. */
 export function missingRelations(relations, want) {
@@ -851,9 +874,11 @@ function cmdCreate(root, opts, tracker) {
     console.error('✗ --no-dependencies 를 줬는데 본문에 선행·후행 이슈 번호가 있다. 둘 중 하나만 남긴다.');
     process.exit(2);
   }
-  const deps = dependencyCheck(tracker, sanitized.text);
   const linkable = tracker.provider === 'github';
-  stopOnRelationProblems(deps, linkable ? relationPreflight(tracker, want) : []);
+  const read = memoTracker(tracker);
+  if (linkable) stopOnRelationProblems(null, relationLinkProblems(read, sanitized.text));
+  const deps = dependencyCheck(read, sanitized.text);
+  stopOnRelationProblems(deps, linkable ? relationPreflight(read, want) : []);
 
   const explicitVersions = opts.labels.filter(isVersionLabel);
   if (explicitVersions.length > 1 || explicitVersions.some((label) => !parseSemver(label.slice('version:'.length)))) {
@@ -954,14 +979,15 @@ function cmdCreate(root, opts, tracker) {
 /* ------------------------------------------------------------------- link */
 
 function cmdLink(raw, opts, tracker) {
-  const number = parseIssueNumber(raw);
+  const number = tracker.provider === 'github' ? localIssueNumber(raw) : parseIssueNumber(raw);
   if (!number) usage(2, `이슈 번호가 필요하다: ${raw ?? '(없음)'}`);
   if (tracker.provider !== 'github') {
     console.log(`  ${tracker.provider} 트래커는 GitHub Relationships 가 없어 관계 등록을 건너뛴다.`);
     console.log('RELATIONS=skipped');
     return;
   }
-  const found = tracker.issueLookup(number);
+  const read = memoTracker(tracker);
+  const found = read.issueLookup(number);
   if (!found.issue) {
     console.error(`✗ #${number}: ${found.missing ? '없는 이슈' : found.notIssue ? '이슈가 아닌 PR 번호' : `조회 실패: ${found.error}`}`);
     process.exit(found.error ? 1 : 2);
@@ -972,7 +998,8 @@ function cmdLink(raw, opts, tracker) {
     console.log('RELATIONS=none');
     return;
   }
-  stopOnRelationProblems(dependencyCheck(tracker, found.issue.body, number), relationPreflight(tracker, want, { self: number }));
+  stopOnRelationProblems(null, relationLinkProblems(read, found.issue.body));
+  stopOnRelationProblems(dependencyCheck(read, found.issue.body, number), relationPreflight(read, want, { self: number }));
   const code = reportLink(number, linkRelations(tracker, number, want), { parent: want.parent, url: found.issue.url });
   if (code) process.exit(code);
 }
@@ -1010,7 +1037,7 @@ function main() {
     else if (arg === '--no-dependencies') opts.noDependencies = true;
     else if (arg === '--parent') {
       const value = optionValue(argv, ++i, arg);
-      opts.parent = parseIssueNumber(value);
+      opts.parent = localIssueNumber(value);
       if (!opts.parent) usage(2, `--parent 는 이슈 번호다: ${value}`);
     }
     else if (arg === '--bump') opts.bump = optionValue(argv, ++i, arg);

@@ -967,3 +967,14 @@ test('다른 저장소의 Parent 번호를 현재 저장소 이슈로 조회하�
   assert.ok(!gh.calls().some(args => args[0] === 'issue' && args[1] === 'view' && args[2] === '5'));
   assert.equal(created(gh.calls()), 0);
 });
+
+test('다른 이슈를 가리키는 관계 링크나 명령 인자를 로컬 번호로 바꾸지 않는다(#472)', (t) => {
+  const body = withDeps([5], []).replace('#5', '[#5](https://github.com/local/other/issues/5)');
+  const gh = relationsRepo(t, { 5: {}, 20: { body } });
+  for (const r of [gh.create(body, '--no-parent'), gh.link('20'), gh.link('https://github.com/local/other/issues/20'),
+    gh.create(draft, '--parent', 'https://github.com/local/other/issues/5')]) {
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+  }
+  assert.equal(created(gh.calls()), 0);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
