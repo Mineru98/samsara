@@ -730,6 +730,36 @@ test('수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 
   assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
 });
 
+test('수동 재개는 의존성 파서와 같은 관계 제목을 인식한다', (t) => {
+  const f = registrationFixture(t);
+  assert.notEqual(f.run('register').status, 0);
+  resolveBodies(f);
+  let state = f.state();
+  const correct = issueFor(f, state, 'P02').body;
+
+  for (const heading of ['선행 이슈', '후행 이슈']) {
+    for (const replacement of [`  ## ${heading}`, `##  ${heading}`, `##\t${heading}`, `##  ${heading}\n\n없음\n\n## ${heading}`, `  ## ${heading}\n\n없음\n\n## ${heading}`]) {
+      state = f.state();
+      issueFor(f, state, 'P02').body = correct.replace(`## ${heading}`, replacement);
+      f.save(state);
+      const invalid = f.run('register');
+      assert.notEqual(invalid.status, 0, output(invalid));
+      assert.match(invalid.stdout, /PLAN_COMPLETE=0/);
+      assert.match(output(invalid), new RegExp(`${heading} 구역 누락 또는 중복`));
+      assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P02.bodyDone, false);
+    }
+  }
+
+  for (const body of [correct, correct.replace('## 선행 이슈', '## 선행 이슈 ').replace('## 후행 이슈', '## 후행 이슈\t')]) {
+    state = f.state(); issueFor(f, state, 'P02').body = body; f.save(state);
+    const resumed = f.run('register');
+    assert.equal(resumed.status, 0, output(resumed));
+    assert.match(resumed.stdout, /PLAN_COMPLETE=1/);
+    const verified = f.run('verify');
+    assert.equal(verified.status, 0, output(verified));
+  }
+});
+
 test('수동 재개는 중첩 JSON을 보존하고 미해결 관계 토큰은 거부한다', (t) => {
   const f = registrationFixture(t);
   const first = f.run('register');
