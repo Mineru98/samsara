@@ -1,0 +1,13 @@
+검증 대상: 구현 커밋 195261645654986aa1a093fe21ad3a2d1878a813
+
+명령: git ls-files -z '*.test.mjs' | xargs -0 node --test
+결과: tests 1594, pass 1592, fail 0, skipped 2
+
+명령: node scripts/build-shared-modules.mjs --check
+결과: shared modules: 21 sources, 87 copies match
+
+명령: node scripts/build-phase-capability-bundle.mjs --check
+결과: closure: 138/138 match; capability bundle: 3 copies match
+
+명령: node scripts/verify-distribution.mjs
+결과: 최종 HEAD 사본에서 pass 12, fail 0, not-run 2. 실제 마켓플레이스 설치와 macOS·Windows 검사는 실행하지 않았다.

@@ -115,7 +115,7 @@ test('version-label 은 패치를 기본으로, 마이너를 후보로 출력한
 
 test('create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다', (t) => {
   const repo = fixture(t, { files: { 'body.md': draft }, tags: ['v0.3.8'] });
-  const base = [SCRIPT, 'create', '--dry-run', '--title', 't', '--body-file', 'body.md', '--skip-duplicate-review'];
+  const base = [SCRIPT, 'create', '--no-parent', '--dry-run', '--title', 't', '--body-file', 'body.md', '--skip-duplicate-review'];
 
   const patch = sh(repo, 'node', [...base, '--label', 'bug']);
   assert.equal(patch.code, 0, patch.err);
@@ -156,7 +156,7 @@ test('ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨
 
 test('create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다', (t) => {
   const repo = fixture(t, { files: { 'body.md': draft }, tags: ['v0.3.8'] });
-  const base = [SCRIPT, 'create', '--dry-run', '--title', 't', '--body-file', 'body.md', '--skip-duplicate-review', '--label', 'bug'];
+  const base = [SCRIPT, 'create', '--no-parent', '--dry-run', '--title', 't', '--body-file', 'body.md', '--skip-duplicate-review', '--label', 'bug'];
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:foo']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:2.0.0', '--label', 'version:3.0.0']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--bump']).code, 2);
@@ -202,7 +202,7 @@ test('create validates the draft before dry-run and respects templates and expli
   const repo = fixture(t);
   function run(body, ...extra) {
     writeFileSync(path.join(repo, 'body.md'), body);
-    return sh(repo, 'node', [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug',
+    return sh(repo, 'node', [SCRIPT, 'create', '--no-parent', '--no-dependencies', '--title', 'test', '--body-file', 'body.md', '--label', 'bug',
       '--skip-duplicate-review', '--dry-run', ...extra]);
   }
   const missing = run('x');
@@ -256,7 +256,7 @@ else process.exit(99);
     ]) {
       await t.test(`${name}${dryRun ? ' --dry-run' : ''}`, () => {
         writeFileSync(log, '');
-        const args = [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug',
+        const args = [SCRIPT, 'create', '--no-parent', '--no-dependencies', '--title', 'test', '--body-file', 'body.md', '--label', 'bug',
           '--skip-duplicate-review', '--no-version', '--no-status'];
         if (target) args.push('--repo', target);
         if (skip) args.push('--skip-body-validation', reason);
@@ -286,7 +286,7 @@ else process.exit(99);
     }
   }
   assert.equal(sh(repo, 'git', ['remote', 'set-url', 'origin', 'git@github.com:local/proj.git']).code, 0);
-  assert.equal(sh(repo, 'node', [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md',
+  assert.equal(sh(repo, 'node', [SCRIPT, 'create', '--no-parent', '--no-dependencies', '--dry-run', '--title', 'test', '--body-file', 'body.md',
     '--label', 'bug', '--skip-duplicate-review', '--repo', 'local/proj']).code, 0);
 });
 
@@ -306,7 +306,7 @@ test('create validates the configured GitHub target and GH_REPO before registrat
   const run = (settings, env, extra = [], dryRun = true) => {
     writeFileSync(path.join(home, '.issue/settings.json'), JSON.stringify(settings));
     writeFileSync(log, '');
-    return spawnSync(process.execPath, [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md',
+    return spawnSync(process.execPath, [SCRIPT, 'create', '--no-parent', '--no-dependencies', '--title', 'test', '--body-file', 'body.md',
       '--label', 'bug', '--skip-duplicate-review', ...(dryRun ? ['--dry-run'] : []), ...extra], { cwd: repo, encoding: 'utf8',
       env: { ...process.env, HOME: home, USERPROFILE: home, GH_REPO: '', GH_HOST: '', GH_TOKEN: '', GITHUB_TOKEN: '', GH_CONFIG_DIR: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_GH_LOG: log, ...env } });
   };
@@ -377,7 +377,7 @@ test('GitHub target lookup reports missing, timed out, and failed gh separately'
   const git = spawnSync('which', ['git'], { encoding: 'utf8' });
   assert.equal(git.status, 0);
   symlinkSync(git.stdout.trim(), path.join(bin, 'git'));
-  const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
+  const args = [SCRIPT, 'create', '--no-parent', '--dry-run', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
   const run = () => spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: bin, USERPROFILE: bin, PATH: bin } });
   const missing = run();
   assert.equal(missing.status, 2);
@@ -401,7 +401,7 @@ test('GitHub dry-run validates locally without authenticated credentials', t => 
   const env = { ...process.env, HOME: home, USERPROFILE: home, GH_CONFIG_DIR: home, GH_HOST: '', GH_REPO: '',
     GH_TOKEN: '', GITHUB_TOKEN: '', GH_ENTERPRISE_TOKEN: '', GITHUB_ENTERPRISE_TOKEN: '',
     HTTPS_PROXY: 'http://127.0.0.1:1', ALL_PROXY: 'http://127.0.0.1:1' };
-  const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
+  const args = [SCRIPT, 'create', '--no-parent', '--dry-run', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
   assert.equal(spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env }).status, 0);
   if (process.platform !== 'win32') {
     const bin = path.join(home, 'bin');
@@ -446,7 +446,7 @@ test('Jira create reports body validation errors before authentication in both m
   writeFileSync(path.join(home, '.issue/settings.json'), JSON.stringify({ provider: { type: 'jira', jira: {
     baseUrl: 'https://example.invalid', projectKey: 'TEST', email: 'test@example.invalid', tokenEnv: 'TEST_JIRA_TOKEN_MISSING',
   } } }));
-  const args = [SCRIPT, 'create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
+  const args = [SCRIPT, 'create', '--no-parent', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review'];
   const env = { ...process.env, HOME: home, USERPROFILE: home, TEST_JIRA_TOKEN_MISSING: '' };
   const dry = spawnSync(process.execPath, [...args, '--dry-run'], { cwd: repo, encoding: 'utf8', env });
   const actual = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env });
@@ -466,7 +466,7 @@ test('Jira create reports body validation errors before authentication in both m
 
 test('create normalizes comma-separated labels for both validation and registration', t => {
   const repo = fixture(t, { files: { 'body.md': draft.replace('## 재현 조건\nCLI 실행\n', '') } });
-  const args = [SCRIPT, 'create', '--dry-run', '--title', 'test', '--body-file', 'body.md',
+  const args = [SCRIPT, 'create', '--no-parent', '--dry-run', '--title', 'test', '--body-file', 'body.md',
     '--skip-duplicate-review', '--label', 'bug,help wanted'];
   const invalid = sh(repo, 'node', args);
   assert.equal(invalid.code, 2, invalid.out);
@@ -578,7 +578,7 @@ else if (args[0] === 'issue' && args[1] === 'create') {
   for (const fail of [false, true]) {
     await t.test(fail ? 'failed registration' : 'successful registration', () => {
       writeFileSync(body, draft + '\n');
-      const r = spawnSync(process.execPath, [SCRIPT, 'create', '--title', 'test', '--body-file', body,
+      const r = spawnSync(process.execPath, [SCRIPT, 'create', '--no-parent', '--title', 'test', '--body-file', body,
         '--label', 'bug,help wanted', '--skip-duplicate-review', '--no-version', '--no-status'], {
         cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: repo, USERPROFILE: repo,
           PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_BODY: body, TEST_CAPTURE: capture,
@@ -722,4 +722,354 @@ test('PreToolUse follows comments, quoted heredocs and known cd outcomes', async
   assert.equal(badSettings.stdout, '');
   assert.match(badSettings.stderr, /invalid settings/);
   assert.doesNotMatch(badSettings.stderr, /secret value/);
+});
+
+/* ------------------------------------------------- GitHub Relationships (#472) */
+
+/** 관계를 기억하는 가짜 gh. 상태는 TEST_GH_STATE JSON, 호출은 TEST_GH_LOG 에 한 줄씩 남는다. */
+const relationsGh = String.raw`#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const file = process.env.TEST_GH_STATE;
+const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+const save = () => fs.writeFileSync(file, JSON.stringify(state));
+const value = (flag) => args[args.indexOf(flag) + 1];
+fs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\n');
+const url = (n) => 'https://github.com/' + (state.repo ?? 'local/proj') + '/issues/' + n;
+const get = (n) => state.issues[n];
+if (args[0] === 'browse') { console.log('https://github.com/local/proj/settings'); process.exit(0); }
+if (args[0] === 'auth') process.exit(0);
+const sub = args.slice(0, 2).join(' ');
+if (sub === 'issue create') {
+  const n = state.next++;
+  state.issues[n] = { state: 'OPEN', body: fs.readFileSync(value('--body-file'), 'utf8'), parent: null, blockedBy: [], blocking: [] };
+  save(); console.log(url(n)); process.exit(0);
+}
+if (sub === 'issue view') {
+  const n = Number(args[2]); const it = get(n);
+  if (!it) { console.error('GraphQL: Could not resolve to an issue or pull request'); process.exit(1); }
+  const fields = value('--json');
+  if (fields.includes('blockedBy')) {
+    if (state.oldGh) { console.error('Unknown JSON field: "blockedBy"'); process.exit(1); }
+    const node = (k) => ({ number: k, state: get(k)?.state ?? 'OPEN', url: get(k)?.relationUrl ?? url(k) });
+    const list = (ks) => ({ nodes: ks.map(node), totalCount: ks.length });
+    console.log(JSON.stringify({ url: url(n), parent: it.parent ? node(it.parent) : null, subIssues: list(it.subIssues ?? []), blockedBy: list(it.blockedBy), blocking: list(it.blocking) }));
+  } else console.log(JSON.stringify({ number: n, title: 't' + n, state: it.state, body: it.body ?? '', labels: [], url: url(n) }));
+  process.exit(0);
+}
+if (sub === 'issue edit') {
+  if (state.failEdit) { state.failEdit -= 1; save(); console.error('HTTP 502'); process.exit(1); }
+  const n = Number(args[2]); const it = get(n);
+  const add = (from, to, key, back) => { if (!from[key].includes(to)) from[key].push(to); if (!get(to)[back].includes(n)) get(to)[back].push(n); };
+  if (args.includes('--parent')) {
+    if (it.parent) {
+      const old = get(it.parent);
+      old.subIssues = (old.subIssues ?? []).filter((child) => child !== n);
+    }
+    it.parent = Number(value('--parent'));
+    const parent = get(it.parent);
+    parent.subIssues = [...new Set([...(parent.subIssues ?? []), n])];
+  }
+  for (const k of (args.includes('--add-blocked-by') ? value('--add-blocked-by').split(',') : []).map(Number)) add(it, k, 'blockedBy', 'blocking');
+  for (const k of (args.includes('--add-blocking') ? value('--add-blocking').split(',') : []).map(Number)) add(it, k, 'blocking', 'blockedBy');
+  save(); process.exit(0);
+}
+console.error('unsupported: ' + args.join(' ')); process.exit(99);
+`;
+
+function relationsRepo(t, issues, extra = {}) {
+  const repo = fixture(t);
+  const bin = path.join(repo, 'bin');
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'gh'), relationsGh);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  const stateFile = path.join(repo, 'gh-state.json');
+  const log = path.join(repo, 'gh.jsonl');
+  const blank = { state: 'OPEN', body: '', parent: null, blockedBy: [], blocking: [] };
+  writeFileSync(stateFile, JSON.stringify({ next: 123, ...extra, issues: Object.fromEntries(Object.entries(issues).map(([n, it]) => [n, { ...blank, ...it }])) }));
+  writeFileSync(log, '');
+  const env = { ...process.env, HOME: repo, USERPROFILE: repo, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_GH_STATE: stateFile, TEST_GH_LOG: log };
+  const exec = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8', env });
+  return {
+    repo,
+    state: () => JSON.parse(readFileSync(stateFile, 'utf8')),
+    patch: (fn) => { const s = JSON.parse(readFileSync(stateFile, 'utf8')); fn(s); writeFileSync(stateFile, JSON.stringify(s)); },
+    calls: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)),
+    clear: () => writeFileSync(log, ''),
+    create: (body, ...extra) => {
+      writeFileSync(path.join(repo, 'body.md'), body);
+      return exec(['create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--skip-duplicate-review', '--no-version', '--no-status', ...extra]);
+    },
+    link: (...args) => exec(['link', ...args]),
+  };
+}
+
+const withDeps = (pre, post) => draft
+  .replace('## 선행 이슈\n없음', `## 선행 이슈\n${pre.length ? pre.map((n) => `- [ ] #${n}`).join('\n') : '없음'}`)
+  .replace('## 후행 이슈\n없음', `## 후행 이슈\n${post.length ? post.map((n) => `- [ ] #${n}`).join('\n') : '없음'}`);
+const created = (calls) => calls.filter((args) => args[0] === 'issue' && args[1] === 'create').length;
+
+test('create 는 Parent 선언이 없으면 exit 2 로 멈추고 이슈를 만들지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {});
+  for (const dry of [[], ['--dry-run']]) {
+    const r = gh.create(draft, ...dry);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /--parent <번호> 또는 --no-parent/);
+  }
+  assert.equal(gh.create(draft, '--parent', '5', '--no-parent').status, 2);
+  assert.equal(created(gh.calls()), 0);
+});
+
+test('create 는 선후 섹션이 없는 본문에 --no-dependencies 를 요구하고, 번호가 있는 본문과 함께 쓰면 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, { 10: {} });
+  const bare = gh.create('템플릿 본문\n', '--no-parent', '--skip-body-validation', '템플릿');
+  assert.equal(bare.status, 2);
+  assert.match(bare.stderr, /--no-dependencies/);
+  assert.equal(gh.create(withDeps([10], []), '--no-parent', '--no-dependencies').status, 2);
+  assert.equal(created(gh.calls()), 0);
+  const ok = gh.create('템플릿 본문\n', '--no-parent', '--no-dependencies', '--skip-body-validation', '템플릿');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /^RELATIONS=none$/m);
+});
+
+test('create 는 생성 뒤 Parent·Blocked by·Blocking 을 연결하고 되읽어 확인한다(#472)', (t) => {
+  const gh = relationsRepo(t, { 5: {}, 10: {}, 11: {} });
+  const r = gh.create(withDeps([10], [11]), '--parent', '5');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^ISSUE_NUMBER=123$/m);
+  assert.match(r.stdout, /^RELATIONS=ok$/m);
+  const calls = gh.calls();
+  const create = calls.find((args) => args[1] === 'create');
+  assert.ok(!create.some((arg) => /^--(parent|blocked-by|blocking)$/.test(arg)), 'gh issue create 에 관계 플래그를 넘기지 않는다');
+  const edit = calls.find((args) => args[1] === 'edit');
+  assert.deepEqual(edit.slice(2).filter((arg, i, all) => arg !== '--repo' && all[i - 1] !== '--repo'), ['123', '--parent', '5', '--add-blocked-by', '10', '--add-blocking', '11']);
+  assert.ok(calls.indexOf(create) < calls.indexOf(edit));
+  const s = gh.state().issues;
+  assert.deepEqual([s[123].parent, s[123].blockedBy, s[123].blocking, s[10].blocking, s[11].blockedBy], [5, [10], [11], [123], [123]]);
+  const dry = gh.create(withDeps([10], [11]), '--parent', '5', '--dry-run');
+  assert.match(dry.stdout, /생성 뒤 연결할 관계: Parent #5, Blocked by #10, Blocking #11/);
+});
+
+test('연결이 실패하면 create 는 한 번만 만들고 RELATIONS=incomplete·exit 3, link 재실행으로 채운다(#472)', (t) => {
+  const gh = relationsRepo(t, { 5: {}, 10: {} }, { failEdit: 1 });
+  const r = gh.create(withDeps([10], []), '--parent', '5');
+  assert.equal(r.status, 3, r.stderr);
+  assert.match(r.stdout, /^ISSUE_NUMBER=123$/m);
+  assert.match(r.stdout, /^RELATIONS=incomplete$/m);
+  assert.match(r.stderr, /link 123 --parent 5 --repo github\.com\/local\/proj/);
+  assert.equal(created(gh.calls()), 1);
+  assert.ok(existsSync(path.join(gh.repo, '.issue/123/request.md')));
+
+  const fixed = gh.link('123', '--parent', '5');
+  assert.equal(fixed.status, 0, fixed.stderr);
+  assert.match(fixed.stdout, /^RELATIONS=ok$/m);
+  const s = gh.state().issues;
+  assert.deepEqual([s[123].parent, s[123].blockedBy], [5, [10]]);
+
+  gh.clear();
+  const again = gh.link('#123', '--parent', '5');
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stdout, /^RELATIONS=ok$/m);
+  assert.equal(gh.calls().filter((args) => args[1] === 'edit').length, 0, '이미 있는 관계는 다시 걸지 않는다');
+  assert.equal(created(gh.calls()), 0);
+});
+
+test('교착·순환·닫힌 Parent·구버전 gh 는 등록 전에 멈춘다(#472)', async (t) => {
+  for (const [name, issues, args, pattern, extra = {}] of [
+    ['선행이 Parent', { 5: {} }, [withDeps([5], []), '--parent', '5'], /교착/],
+    ['선행이 Parent 의 조상', { 5: { parent: 4 }, 4: { subIssues: [5] } }, [withDeps([4], []), '--parent', '5'], /교착: .*#4.*#5/],
+    ['Relationships 로만 건 순환', { 10: { blockedBy: [11] }, 11: { blocking: [10] } }, [withDeps([10], [11]), '--no-parent'], /순환한다: 새 이슈, #10, #11/],
+    ['닫힌 Parent', { 5: { state: 'CLOSED' } }, [draft, '--parent', '5'], /Parent #5 가 닫혔다/],
+    ['없는 Parent', {}, [draft, '--parent', '5'], /Parent #5: 없는 이슈/],
+    ['구버전 gh', { 5: {} }, [draft, '--parent', '5'], /gh 가 관계를 지원하지 않는다/, { oldGh: true }],
+  ]) {
+    await t.test(name, (tt) => {
+      const gh = relationsRepo(tt, issues, extra);
+      for (const dry of [['--dry-run'], []]) {
+        const r = gh.create(...args, ...dry);
+        assert.equal(r.status, 2, r.stdout + r.stderr);
+        assert.match(r.stderr, pattern);
+      }
+      assert.equal(created(gh.calls()), 0);
+      assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+    });
+  }
+});
+
+test('link 는 Jira 에서 관계 등록을 건너뛰었다고 출력한다(#472)', (t) => {
+  const repo = fixture(t);
+  mkdirSync(path.join(repo, '.issue'), { recursive: true });
+  writeFileSync(path.join(repo, '.issue/settings.json'), JSON.stringify({ provider: { type: 'jira', jira: {
+    baseUrl: 'https://example.invalid', projectKey: 'TEST', email: 'test@example.invalid', tokenEnv: 'TEST_JIRA_TOKEN_MISSING',
+  } } }));
+  const r = spawnSync(process.execPath, [SCRIPT, 'link', 'TEST-5'], { cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: repo, USERPROFILE: repo, TEST_JIRA_TOKEN_MISSING: '' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^RELATIONS=skipped$/m);
+});
+
+test('link 는 그 이슈 자신의 Blocked by 를 거쳐 생기는 순환을 막는다(#472)', (t) => {
+  // #20 은 이미 #30 에 막혀 있고 #30 은 #11 에, #11 의 본문 선행이 #20 이면 #20 → #11(후행) 연결이 순환을 만든다.
+  const gh = relationsRepo(t, {
+    20: { body: withDeps([], [11]), blockedBy: [30] }, 30: { blocking: [20], blockedBy: [11] }, 11: { blocking: [30] },
+  });
+  const r = gh.link('20');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /순환한다/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 기존 Blocked by 를 Parent 조상으로 삼는 교착을 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { subIssues: [10], blocking: [20] }, 10: { parent: 5 }, 20: { body: withDeps([], []), blockedBy: [5] },
+  });
+  const r = gh.link('20', '--parent', '10');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: .*#5.*#20/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 기존 Parent 조상을 새 Blocked by 로 연결하는 교착을 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { subIssues: [10] }, 10: { parent: 5, subIssues: [20] }, 20: { body: withDeps([5], []), parent: 10 },
+  });
+  const r = gh.link('20');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: .*#5.*#20/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 기존 하위 이슈를 자신에게 막히는 Blocking 으로 연결하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { body: withDeps([], [20]), subIssues: [10] }, 10: { parent: 5, subIssues: [20] }, 20: { parent: 10 },
+  });
+  const r = gh.link('5');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: .*#5.*#20/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 기존 하위 트리에 교착을 만드는 Parent 변경을 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { blocking: [30] }, 20: { subIssues: [30] }, 30: { parent: 20, blockedBy: [5] },
+  });
+  const r = gh.link('20', '--parent', '5');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: .*#5.*#30/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('link 는 지원하지 않는 --dry-run 을 받으면 편집 전에 멈춘다(#472)', (t) => {
+  const gh = relationsRepo(t, { 10: {}, 20: { body: withDeps([10], []) } });
+  const r = gh.link('20', '--dry-run');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /--dry-run/);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('create 는 저장소 이름의 대소문자를 무시하되 실제 다른 저장소 관계는 거부한다(#494)', async (t) => {
+  for (const [name, issues, args, accepted, error] of [
+    ['열린 선행', { 10: {} }, [withDeps([10], []), '--no-parent'], true],
+    ['열린 Parent', { 5: {} }, [draft, '--parent', '5'], true],
+    ['다른 저장소 선행', { 10: { blockedBy: [11] }, 11: { relationUrl: 'https://github.com/LOCAL/other/issues/11' } }, [withDeps([10], []), '--no-parent'], false, /다른 저장소 선행/],
+    ['다른 저장소 Parent', { 5: { parent: 6 }, 6: { relationUrl: 'https://github.com/LOCAL/other/issues/6' } }, [draft, '--parent', '5'], false, /다른 저장소 Parent/],
+  ]) {
+    await t.test(name, (tt) => {
+      for (const dry of [true, false]) {
+        const gh = relationsRepo(tt, issues, { repo: 'LOCAL/Proj' });
+        const r = gh.create(...args, ...(dry ? ['--dry-run'] : []));
+        assert.equal(r.status, accepted ? 0 : 2, r.stdout + r.stderr);
+        if (!accepted) assert.match(r.stderr, error);
+        assert.equal(created(gh.calls()), accepted && !dry ? 1 : 0);
+        if (accepted && !dry) {
+          if (name === '열린 선행') assert.deepEqual(gh.state().issues[123].blockedBy, [10]);
+          else assert.equal(gh.state().issues[123].parent, 5);
+        }
+      }
+    });
+  }
+});
+
+test('다른 저장소의 Parent 번호를 현재 저장소 이슈로 조회하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { relationUrl: 'https://github.com/local/other/issues/5' }, 10: { parent: 5 },
+  });
+  const r = gh.create(withDeps([], []), '--parent', '10');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /다른 저장소 Parent 사슬을 확인할 수 없다/);
+  assert.ok(!gh.calls().some(args => args[0] === 'issue' && args[1] === 'view' && args[2] === '5'));
+  assert.equal(created(gh.calls()), 0);
+});
+
+test('다른 이슈를 가리키는 관계 링크나 명령 인자를 로컬 번호로 바꾸지 않는다(#472)', (t) => {
+  const body = withDeps([5], []).replace('#5', '[#5](https://github.com/local/other/issues/5)');
+  const gh = relationsRepo(t, { 5: {}, 20: { body } });
+  for (const r of [gh.create(body, '--no-parent'), gh.link('20'), gh.link('https://github.com/local/other/issues/20'),
+    gh.create(draft, '--parent', 'https://github.com/local/other/issues/5')]) {
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+  }
+  assert.equal(created(gh.calls()), 0);
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('보이는 관계 섹션만 등록하고 들여쓴 제목도 읽는다(#472)', (t) => {
+  const body = withDeps([10], [])
+    .replace('## 선행 이슈', '  ## 선행 이슈')
+    .replace('## 요구사항', '## 요구사항\n\n```md\n## 선행 이슈\n- #5\n```');
+  const gh = relationsRepo(t, { 5: {}, 10: {} });
+  const r = gh.create(body, '--no-parent');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(gh.state().issues[123].blockedBy, [10]);
+});
+
+test('Parent 조상을 간접 선행으로 기다리는 이슈를 등록하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { blocking: [9] }, 9: { blockedBy: [5] },
+  });
+  const r = gh.create(withDeps([9], []), '--parent', '5');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착: .*#5.*#9/);
+  assert.equal(created(gh.calls()), 0);
+});
+
+test('Parent와 선후 관계가 섞인 교착을 연결 방향과 관계없이 막는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { body: withDeps([], [9]), subIssues: [10] },
+    9: { body: withDeps([5], []), blocking: [10] },
+    10: { parent: 5, blockedBy: [9] },
+  });
+  for (const r of [gh.link('5'), gh.link('9')]) {
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /교착/);
+  }
+  assert.equal(gh.calls().filter((a) => a[1] === 'edit').length, 0);
+});
+
+test('Parent의 선행을 상속받아 후행과 교착하는 새 이슈는 등록하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, { 5: { blockedBy: [9] }, 9: { blocking: [5] } });
+  const r = gh.create(withDeps([], [9]), '--parent', '5');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /교착/);
+  assert.equal(created(gh.calls()), 0);
+});
+
+test('실제 Parent 교체로 교착이 풀리면 link를 허용한다(#472)', (t) => {
+  const gh = relationsRepo(t, { 5: { subIssues: [10] }, 7: {}, 10: { parent: 5, body: withDeps([5], []) } });
+  const r = gh.link('10', '--parent', '7');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(gh.state().issues[10].parent, 7);
+  assert.deepEqual(gh.state().issues[5].subIssues, []);
+  assert.deepEqual(gh.state().issues[7].subIssues, [10]);
+});
+
+test('외부 저장소를 거치는 관계 순환을 확인할 수 없으면 편집하지 않는다(#472)', (t) => {
+  const gh = relationsRepo(t, {
+    5: { body: withDeps([], [10]), blockedBy: [7] },
+    7: { relationUrl: 'https://github.com/local/other/issues/7' },
+    10: { body: withDeps([5], []), parent: 7 },
+  });
+  for (const r of [gh.link('5'), gh.link('10')]) {
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /다른 저장소/);
+  }
+  assert.ok(!gh.calls().some(args => args[0] === 'issue' && args[1] === 'edit'));
 });

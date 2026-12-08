@@ -26,10 +26,12 @@ flowchart LR
     O["herdr-orch<br/>여러 이슈 병렬 진행"] -.-> S
     O -.-> M
     W["issue-watch<br/>배치 감시"] -.-> O
+    P["issue-plan<br/>큰 계획 일괄 등록(선택)"] -.-> C
 ```
 
 | 단계 | 하는 일 | 사람이 확인하는 지점 |
 | --- | --- | --- |
+| `issue-plan` (선택) | 설계 문서나 로드맵을 마일스톤·선후 관계가 있는 이슈 계획으로 나눠 검사하고 일괄 등록합니다 | 분할안, 초안 전문, 등록 실행을 각각 승인 |
 | `issue-create` | 비슷한 열린 이슈를 찾고, 초안을 써서 라벨과 함께 등록합니다 | 분할안과 초안 승인 |
 | `issue-start` | 워크트리를 만들어 분석·구현·커밋하고, 코드 리뷰를 거쳐 before·after 증거를 이슈에 남깁니다 | 끝난 결과 검토 |
 | `issue-end` | 증거와 리뷰가 현재 코드와 맞는지 확인하고 PR 을 만듭니다 | push 와 PR 생성을 각각 확인 |
@@ -172,6 +174,14 @@ gh auth setup-git    # git 이 HTTPS 인증에 gh 토큰을 쓰게 합니다
 rm token.txt
 ```
 
+[`issue-plan`](#큰-계획-나누기-issue-plan) 의 `project`·`sync` 명령으로 GitHub Projects 를 다루려면 `project` scope 가 더 필요합니다(`--dry-run` 포함). `lint`·`register`·`status`·`verify` 에는 필요 없습니다. 저장된 `gh` 인증에는 직접 더합니다.
+
+```bash
+gh auth refresh -h github.com -s project
+```
+
+스킬은 토큰을 갱신하거나 바꾸지 않습니다. `gh auth status` 의 `Token scopes` 에 `project` 가 없거나 scope 가 표시되지 않으면 `project`·`sync` 는 아무것도 쓰기 전에 멈춥니다. `read:project` 만으로는 부족합니다. `GH_TOKEN`·`GITHUB_TOKEN` 환경 변수의 토큰은 `gh auth refresh` 로 바뀌지 않으므로, `project` scope 가 있는 classic 토큰을 발급처에서 준비해 설정합니다.
+
 새 컴퓨터라면 커밋에 남길 이름과 이메일도 정합니다.
 
 ```bash
@@ -216,6 +226,7 @@ Antigravity CLI(agy)는 아래 환경에서 역할별 모델 지정과 비대화
 | UI 변경의 before·after 캡처 | Playwright, `cwebp` 또는 `ffmpeg` |
 | 여러 이슈 병렬 진행·감시(`herdr-orch`, `issue-watch`) | herdr, `python3`, `cc`·`cx` 셸 함수 |
 | UI 시안을 띄워 보기(`issue-create`) | `python3` |
+| GitHub Projects 설정·재동기화(`issue-plan` 의 `project`·`sync`) | `gh` 인증의 `project` scope([3단계](#3단계-github-로그인)) |
 
 <details>
 <summary>증거 이미지 업로드: gh-attach</summary>
@@ -326,10 +337,11 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 
 ## 스킬 사용법
 
-직접 부르는 스킬은 일곱 개입니다. 예시는 Claude Code 기준이고, Codex CLI 에서는 `/` 대신 `$` 를 씁니다.
+직접 부르는 스킬은 여덟 개입니다. 예시는 Claude Code 기준이고, Codex CLI 에서는 `/` 대신 `$` 를 씁니다.
 
 | 스킬 | 하는 일 | 부르는 예 |
 | --- | --- | --- |
+| `issue-plan` | 설계 문서·로드맵을 이슈 계획으로 나눠 검사하고 승인 뒤 일괄 등록합니다 (**GitHub 전용**) | `/issue-plan docs/design.md` |
 | `issue-create` | 중복을 확인하고 이슈를 등록합니다 | `/issue-create 검색 필터가 새로고침하면 풀려요` |
 | `issue-start` | 이슈를 분석해 워크트리에서 구현하고 증거를 남깁니다 | `/issue-start 12` |
 | `issue-end` | 증거를 다시 확인하고 PR 을 만듭니다. 번호를 생략하면 브랜치에서 추론합니다 | `/issue-end 12` |
@@ -346,6 +358,51 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 * `issue-version` 은 한 번 부르면 bump PR 까지만 만듭니다. 그 PR 을 사람이 merge 한 뒤 같은 명령을 다시 불러야 태그와 릴리즈가 나갑니다. 갱신하는 버전 파일 6개의 경로가 samsara 저장소에 맞춰 고정돼 있어, 다른 저장소에서는 bump 가 거부됩니다.
 * `herdr-orch` 는 herdr 안에서만 동작합니다. 오케스트레이터 pane 은 코드를 고치지 않고 감시, 질문 전달, 통합 판단을 맡습니다.
 
+### 큰 계획 나누기: issue-plan
+
+설계 문서 수십 개를 이슈 50여 건으로 나눈 비공개 저장소 사례처럼, 많은 이슈를 선후 관계와 함께 등록할 때 씁니다. 선택 단계라 쓰지 않아도 나머지 흐름은 같습니다. 한 요청이 5건을 넘으면 `issue-create` 가 `issue-plan` 을 선택지로 제안합니다. `provider.type` 이 `jira` 면 중단합니다.
+
+스킬이 `.issue/plan/<plan-id>/` 에 `plan.json` 과 이슈 본문 초안을 쓰고([계획 초안 형식](skills/issue-plan/references/plan-format.md)), 아래 명령을 계획 → 검사 → 승인 → 등록 → project → sync 순서로 실행합니다. 직접 실행할 때는 작업 저장소에서 부릅니다.
+
+```bash
+PLAN=".issue/plan/<plan-id>/plan.json"
+CLI="<플러그인 경로>/skills/issue-plan/scripts/issue-plan.mjs"
+
+# 검사: 순환, 없는 선행, 마일스톤 순서 등을 찾고 Wave 를 계산합니다
+node "$CLI" lint "$PLAN"
+# 승인 전 확인: 본문 검사와 중복 후보 검색. 원격에 쓰지 않습니다
+node "$CLI" register "$PLAN" --dry-run
+# 등록: 분할안, 초안 전문, 등록 실행을 승인한 뒤
+node "$CLI" register "$PLAN"
+node "$CLI" status "$PLAN"    # PLAN_COMPLETE=1 이면 완료
+node "$CLI" verify "$PLAN"    # 실제 이슈와 계획을 대조
+# Projects 설정(선택): 이름과 실행을 승인한 뒤
+node "$CLI" project "$PLAN" --name "<프로젝트 이름>" --dry-run
+node "$CLI" project "$PLAN" --name "<프로젝트 이름>"
+# 이슈의 선행·라벨·닫힘 상태가 바뀐 뒤
+node "$CLI" sync "$PLAN" --dry-run
+node "$CLI" sync "$PLAN"
+```
+
+알아 둘 점은 다음과 같습니다.
+
+* **마일스톤은 선택 기능입니다.** `issue-plan` 을 쓰지 않으면 마일스톤 없이 `version:*` 라벨만으로 진행합니다. `issue-plan` 계획 안에서는 모든 항목에 마일스톤을 배정해야 합니다. `lint` 는 배정 누락, 빈 마일스톤, 선행이 더 뒤 마일스톤에 놓인 관계를 거부하고, 재배정안은 제안만 합니다.
+* **`version:*` 라벨과 마일스톤은 다릅니다.** 라벨은 어느 릴리즈에 넣는지, 마일스톤은 계획 안의 착수 단계를 뜻합니다. 계획 하나의 항목은 모두 같은 `version:X.Y.Z` 라벨을 받습니다.
+* **진행 상태의 정본은 `status:*` 라벨입니다.** 프로젝트의 Status 는 `project`·`sync` 가 라벨과 선행 완료 여부에서 계산해 덮어씁니다.
+
+| 이슈 상태 | 프로젝트 Status |
+| --- | --- |
+| 닫힘 또는 `status:close` | Done |
+| `status:review` | In Review |
+| `status:plan`, `status:in-process` | In Progress |
+| `status:open` 이고 선행이 모두 끝남 | Ready |
+| `status:open` 이고 끝나지 않은 선행이 있음 | Backlog |
+
+* **Wave 는 파생 캐시입니다.** 선행이 없으면 1, 있으면 선행 Wave 의 최댓값 + 1 입니다. `project`·`sync` 가 이슈 본문 `## 선행 이슈` 에서 다시 계산합니다. 의존 관계를 따로 저장하면 이슈와 어긋나므로 이슈에서 계산한다는 원칙([ADR-012](docs/architecture/0.4.0/11-adr.md#adr-012-single-source-of-truth-for-issue-dependency))을 따릅니다. ADR-012 는 [ADR-020](docs/architecture/0.4.0/adr/ADR-020-relationship-start-gate.md) 으로 대체됐고 착수 게이트는 Blocked by·Parent 도 봅니다. Status 의 Ready 와 Wave 는 본문 선행만 보므로, 착수 가능 여부는 `issue-start.mjs gate <번호>` 로 확인합니다.
+* **실제 GitHub 에서는 미확인입니다.** `register`·`project`·`sync` 의 GitHub 쓰기는 가짜 `gh` 로 하는 자동 테스트만 거쳤습니다. 처음에는 `--dry-run` 출력을 확인합니다.
+
+중단된 등록의 재개와 Projects 운영 절차는 [issue-plan 운영](docs/operations.md#issue-plan-운영)에 있습니다.
+
 ### 필요할 때 알아서 불리는 스킬
 
 | 스킬 | 하는 일 |
@@ -357,6 +414,7 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 ### 남는 기록
 
 * **`.issue/<번호>/`**: 계획, 증거, 리뷰 결과가 쌓입니다. 증거 폴더 `evidence/` 는 커밋됩니다.
+* **`.issue/plan/<plan-id>/`**: `issue-plan` 의 계획, 본문 초안, 등록 기록 `ledger.json`, 프로젝트 연결 `project.json` 이 남습니다. `.gitignore` 의 `.issue` 블록이 커밋에서 빼므로 다른 컴퓨터에는 따라가지 않습니다. 블록은 `issue-create` 가 첫 이슈를 만들 때 넣습니다. 블록이 없는 저장소에서는 그 전에 초안을 커밋하지 않도록 확인합니다.
 * **워크트리**: `../<저장소>-issue-<번호>`(sibling) 또는 `<저장소>/.issue/worktrees/<번호>-<slug>`(children) 중 하나입니다. 처음 한 번 묻고 저장합니다.
 * **라벨**: 진행 상태는 `status:open` → `status:plan` → `status:in-process` → `status:review` → `status:close` 로 바뀝니다. 버전을 관리하는 저장소에는 `version:X.Y.Z` 도 붙습니다.
 
@@ -480,7 +538,7 @@ sh scripts/release-check.sh
 | --- | --- |
 | [설치 상세](docs/installation.md) | 세션 시작 점검, 호스트별 차이 |
 | [설정 상세](docs/configuration.md) | 우선순위, 값 검사, Jira·Confluence |
-| [상태 조회와 복구](docs/operations.md) | 조회 명령, 중단된 작업, Worktrunk |
+| [상태 조회와 복구](docs/operations.md) | 조회 명령, 중단된 작업, `issue-plan` 운영, Worktrunk |
 | [강제 범위와 신뢰 경계](docs/security.md) | 막는 것, 막지 못하는 것, hook |
 | [플랫폼 확인 결과](docs/platforms.md) | 실제로 설치·실행한 환경 |
 | [설화](docs/lore.md) | 세계관 |
