@@ -161,7 +161,8 @@ test('진행 중 merge의 충돌 해소는 허용하고 우회 옵션은 거부�
   for (const command of ['node issue-start.mjs gate 42 --allow-pending-predecessors', "node issue-start.mjs gate 42 --allow-pending-''predecessors"]) {
     assert.equal(JSON.parse(run('Bash', { command })).hookSpecificOutput.permissionDecision, 'deny');
   }
-  assert.equal(run('Bash', { command: 'printf %s --allow-pending-predecessors' }), '');
+  const printedOverride = run('Bash', { command: 'printf %s --allow-pending-predecessors' });
+  assert.equal(printedOverride ? JSON.parse(printedOverride).hookSpecificOutput.permissionDecision : undefined, 'deny');
 });
 
 test('설계서 §6 공개 hook 입력 표', async t => {
@@ -436,6 +437,78 @@ test('R2 독립 리뷰의 불확실한 셸 후보는 ready로도 위임하지 �
     run(parent, `cd ${quote(repo)}; git commit -m test; touch ${quote(marker)}`);
     assert.notEqual(spawnSync('test', ['-e', marker]).status, 0);
   });
+});
+
+test('독립 재리뷰 셸 줄 연속과 override 공개 입력', async t => {
+  const parent = mkdtempSync(path.join(tmpdir(), 'start-gate-rereview-'));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const repo = path.join(parent, 'repo');
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  mkdirSync(path.join(repo, '.issue'));
+  const gates = path.join(repo, '.git', 'samsara', 'gates');
+  mkdirSync(gates, { recursive: true });
+  const record = path.join(gates, '42.json');
+  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
+  const run = (command, cwd = repo, extra = {}) => {
+    const result = spawnSync(process.execPath, [hook], {
+      encoding: 'utf8', input: JSON.stringify({ cwd, tool_name: 'Bash', tool_input: { command }, ...extra }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput?.permissionDecision : undefined;
+  };
+  const setState = state => {
+    if (state === 'ready') writeFileSync(record, JSON.stringify(ready));
+    else rmSync(record, { force: true });
+  };
+  const continued = [
+    ['git 뒤 줄 연속', 'git\\\n commit -m test'],
+    ['git 단어 중간 줄 연속', 'gi\\\nt commit -m test'],
+    ['commit 단어 중간 줄 연속', 'git com\\\nmit -m test'],
+    ['branch 단어 중간 줄 연속', 'git bran\\\nch feat/42-new'],
+  ];
+  for (const [name, command] of continued) {
+    for (const [state, expected] of [['missing', 'deny'], ['ready', undefined]]) {
+      await t.test(`줄 연속 ${name} ${state}`, () => {
+        setState(state);
+        assert.equal(run(command), expected, JSON.stringify(command));
+      });
+    }
+  }
+  const override = '--allow-pending-predecessors';
+  const start = `node '${issueStart}' gate 42 ${override}`;
+  for (const [name, command] of [
+    ['직접 issue-start', start],
+    ['if 접두사', `if ${start}; then :; fi`],
+    ['time 접두사', `time ${start}`],
+    ['exec 접두사', `exec ${start}`],
+    ['다른 명령의 인자', `printf %s ${override}`],
+    ['인용된 출력 문자열', `printf %s '${override}'`],
+    ['다른 문장', `printf hello; printf %s ${override}`],
+  ]) {
+    for (const state of ['missing', 'ready']) {
+      await t.test(`override ${name} ${state}`, () => {
+        setState(state);
+        assert.equal(run(command), 'deny', command);
+      });
+    }
+  }
+  await t.test('override 관리 범위 밖에서도 거부', () => assert.equal(run(`time ${start}`, parent), 'deny'));
+  for (const permission_mode of ['default', 'acceptEdits', 'bypassPermissions']) {
+    for (const [name, extra] of [['cwd 있음', { permission_mode }], ['cwd 없음', { cwd: undefined, permission_mode }]]) {
+      await t.test(`override ${permission_mode} ${name}`, () => {
+        assert.equal(run(`printf %s ${override}`, repo, extra), 'deny');
+      });
+    }
+  }
+  for (const state of ['missing', 'ready']) {
+    for (const command of ['printf %s hello', 'time printf hello', 'git status', `node '${issueStart}' gate 42`]) {
+      await t.test(`무관한 명령 위임 ${state} ${command}`, () => {
+        setState(state);
+        assert.equal(run(command), undefined, command);
+      });
+    }
+  }
 });
 
 test('R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다', async t => {

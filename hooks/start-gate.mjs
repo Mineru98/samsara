@@ -174,12 +174,11 @@ function shellAction(action) {
 function check(input) {
   const tool = input.tool_name ?? input.toolName;
   const args = input.tool_input ?? input.toolInput ?? {};
-  if (typeof input.cwd !== 'string') return;
-  if (['Edit', 'Write', 'NotebookEdit'].includes(tool)) {
+  if (['Bash', 'run_terminal_command'].includes(tool) && typeof args.command === 'string') {
+    for (const action of shellActions(args.command, input.cwd, { deadline })) if (shellAction(action)) return;
+  } else if (typeof input.cwd === 'string' && ['Edit', 'Write', 'NotebookEdit'].includes(tool)) {
     const target = args.file_path ?? args.notebook_path;
     if (typeof target === 'string') editTarget(target, input.cwd);
-  } else if (['Bash', 'run_terminal_command'].includes(tool) && typeof args.command === 'string') {
-    for (const action of shellActions(args.command, input.cwd, { deadline })) if (shellAction(action)) return;
   }
 }
 

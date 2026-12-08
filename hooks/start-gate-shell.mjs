@@ -334,8 +334,24 @@ function discoverCandidates(words, cwd, deadline) {
 }
 
 export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}) {
-  if (typeof command !== 'string' || typeof cwd !== 'string') return [];
-  const documents = heredocs(command);
+  if (typeof command !== 'string') return [];
+  const override = '--allow-pending-predecessors';
+  if (command.includes(override)) return [{ kind: 'override' }];
+  let normalized = '', quote = '';
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i];
+    if (c === '\\' && quote !== "'") {
+      if (command[i + 1] === '\n') { i++; continue; }
+      normalized += c;
+      if (i + 1 < command.length && (quote !== '"' || '$`"\\'.includes(command[i + 1]))) normalized += command[++i];
+      continue;
+    }
+    if ((c === "'" && quote !== '"') || (c === '"' && quote !== "'")) quote = quote ? '' : c;
+    normalized += c;
+  }
+  if (normalized.includes(override) || tokenize(normalized).some(token => token.text?.includes(override))) return [{ kind: 'override' }];
+  if (typeof cwd !== 'string') return [];
+  const documents = heredocs(normalized);
   const expanded = substitutions(documents.output);
   expanded.nested.push(...documents.nested);
   const tokens = tokenize(expanded.output);
