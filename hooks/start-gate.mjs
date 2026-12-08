@@ -6,6 +6,7 @@ import { parseIssueRef, parseGateRecord } from '../skills/issue-start/scripts/is
 import { mergeEditAllowed } from '../skills/issue-merge/scripts/merge-conflict-evidence.mjs';
 import { shellActions } from './start-gate-shell.mjs';
 import { existingDirectory, inside, originalDirectory, resolveTarget } from './start-gate-path.mjs';
+import { patchTargets } from './start-gate-patch.mjs';
 
 const deadline = Date.now() + 4000;
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
@@ -181,6 +182,11 @@ function check(input) {
   const args = input.tool_input ?? input.toolInput ?? {};
   if (['Bash', 'run_terminal_command'].includes(tool) && typeof args.command === 'string') {
     for (const action of shellActions(args.command, input.cwd, { deadline })) if (shellAction(action)) return;
+  } else if (tool === 'apply_patch') {
+    if (typeof input.cwd !== 'string') { deny(uncertainMessage); return; }
+    const targets = patchTargets(args.command);
+    if (!targets) { shellAction({ kind: 'managed-ambiguous', cwd: input.cwd }); return; }
+    for (const target of targets) if (editTarget(target, input.cwd)) return;
   } else if (typeof input.cwd === 'string' && ['Edit', 'Write', 'NotebookEdit'].includes(tool)) {
     const target = args.file_path ?? args.notebook_path;
     if (typeof target === 'string') editTarget(target, input.cwd);

@@ -24,7 +24,7 @@
         ]
       },
       {
-        "matcher": "^(Bash|run_terminal_command|Edit|Write|NotebookEdit)$",
+        "matcher": "^(Bash|run_terminal_command|Edit|Write|NotebookEdit|apply_patch)$",
         "hooks": [
           {
             "type": "command",
