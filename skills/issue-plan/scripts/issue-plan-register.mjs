@@ -428,7 +428,7 @@ export async function execute(command, file, { dryRun = false, key, adopt, disca
       console.log('REGISTER_PREFLIGHT=ok'); return;
     }
     if ((command === 'register' || (command === 'resolve' && !discard)) && existsSync(createCli)) {
-      ({ stripAttribution: ctx.stripAttribution } = await import('../../issue-create/scripts/issue-media.mjs'));
+      ({ stripAttribution: ctx.stripAttribution } = await import('./issue-media.mjs'));
     }
     withLocks([{ scope: 'repository' }], () => {
       if (load(file).hash !== ctx.hash) throw new Error('잠금을 기다리는 동안 계획이 바뀌었다');

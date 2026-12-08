@@ -14,7 +14,7 @@ import { canonicalJsonBytes } from '../skills/issue-start/scripts/issue-phase-co
  */
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKILLS = ['create', 'end', 'merge', 'start'];
+const SKILLS = ['create', 'end', 'merge', 'start', 'plan'];
 const script = (skill, name) => path.join(repo, 'skills', `issue-${skill}`, 'scripts', name);
 const copies = await Promise.all(SKILLS.map(async (skill) => ({
   skill,
@@ -46,7 +46,7 @@ function gitRepo(t, branch) {
   return dir;
 }
 
-test('issue-media.mjs 사본 네 벌은 바이트가 같다', () => {
+test('issue-media.mjs 사본은 바이트가 같다', () => {
   const [reference, ...rest] = SKILLS.map((skill) => readFileSync(script(skill, 'issue-media.mjs')));
   rest.forEach((data, i) => assert.ok(reference.equals(data), `issue-${SKILLS[i + 1]} 사본이 다르다`));
 });

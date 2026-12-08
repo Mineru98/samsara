@@ -24,7 +24,7 @@ export const SHARED_MODULES = [
   { file: 'issue-settings.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'issue-plan', 'issue-review', 'issue-version'] },
   { file: 'issue-tracker.mjs', skills: ISSUE_SKILLS },
   { file: 'issue-docs.mjs', skills: ISSUE_SKILLS },
-  { file: 'issue-media.mjs', skills: [...ISSUE_SKILLS, 'issue-version'] },
+  { file: 'issue-media.mjs', skills: [...ISSUE_SKILLS, 'issue-plan', 'issue-version'] },
   { file: 'issue-ontology.mjs', skills: ISSUE_SKILLS },
   { file: 'issue-phase-contract.mjs', skills: ['issue-end', 'issue-merge', 'issue-start'] },
   { file: 'commit-check.mjs', skills: ['issue-end', 'issue-start'] },
