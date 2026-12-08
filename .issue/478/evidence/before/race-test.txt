@@ -1,0 +1,37 @@
+$ node --test --test-name-pattern="본문 조회 직후 다른 사용자가 편집한 내용은 등록 중 보존된다" skills/issue-plan/scripts/issue-plan-register.test.mjs
+✖ 본문 조회 직후 다른 사용자가 편집한 내용은 등록 중 보존된다 (3155.903256ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3216.885529
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:665:1
+✖ 본문 조회 직후 다른 사용자가 편집한 내용은 등록 중 보존된다 (3155.903256ms)
+  AssertionError [ERR_ASSERTION]: 원격 편집이 유실되었다. CLI 종료 상태: 0
+  UNREGISTERED=[]
+  UNRESOLVED=[]
+  MILESTONE_PENDING=[]
+  TRACKING_PENDING=0
+  PLAN_COMPLETE=1
+  
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-478/skills/issue-plan/scripts/issue-plan-register.test.mjs:671:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+exit status: 1
