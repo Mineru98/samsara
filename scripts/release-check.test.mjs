@@ -12,7 +12,7 @@ function fixture(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'scripts'));
   copyFileSync(runner, join(dir, 'scripts/release-check.sh'));
-  copyFileSync(resolve('scripts/release-check-run-test.mjs'), join(dir, 'scripts/release-check-run-test.mjs'));
+  copyFileSync(resolve('scripts/release-check-runner.mjs'), join(dir, 'scripts/release-check-runner.mjs'));
   writeFileSync(join(dir, 'sample.test.mjs'), "import { test } from 'node:test'; test.todo('later');\n");
   writeFileSync(join(dir, 'scripts/check-shared.sh'), 'exit 0\n');
   for (const name of ['build-phase-capability-bundle', 'platform-table', 'verify-distribution']) writeFileSync(join(dir, `scripts/${name}.mjs`), '');
@@ -25,6 +25,15 @@ function run(dir, args = [], cwd = dir, overrides = {}) {
   delete env.NODE_TEST_CONTEXT;
   return spawnSync('sh', [join(dir, 'scripts/release-check.sh'), ...args], { cwd, encoding: 'utf8', env });
 }
+
+test('default test discovery runs actual tests without executing the release helper', t => {
+  const dir = fixture(t);
+  writeFileSync(join(dir, 'sample.test.mjs'), "import { test } from 'node:test'; test('fixture actual test', () => {});\n");
+  const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, ['--test'], { cwd: dir, encoding: 'utf8', env });
+  assert.match(result.stdout, /fixture actual test/);
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+});
 
 test('relative TAP output is resolved from the invocation directory and TODO is counted', t => {
   const dir = fixture(t);

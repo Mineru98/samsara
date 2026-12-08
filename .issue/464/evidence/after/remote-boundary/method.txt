@@ -1,0 +1,35 @@
+#464 원격 연결 합성 오프라인 실험
+
+판정
+
+0.174.0에서 capability token을 쓰는 로컬 WebSocket app-server에 공식 exec --remote 클라이언트가 연결해 thread.started 이벤트를 수신했다. turn은 제한 시간 안에 완료되지 않았다. 모델 작업 성공이나 도구 실행 성공은 아니다. 서버 측 모델 도구의 인증 파일 읽기 차단은 확인하지 못했다. 원본 resolver는 remote 인자를 생성하지 않으며, 현재 resolver의 -C와 -s 형태를 remote 인자에 결합한 시도는 지원되지 않는 설정으로 거부됐다. 실제 resolver를 원격 연결에 그대로 사용할 수 있다고 판단할 수 없다.
+
+재료와 격리
+
+probe.py는 설치된 실제 Codex 0.174.0 및 app-server를 사용한다. 모델 대역 서버는 사용하지 않았다. 가상의 모델 provider 주소는 새 네트워크 네임스페이스의 127.0.0.1:9이며 그 포트에 서버를 띄우지 않았다. 인터넷에 연결된 네트워크 인터페이스는 없고 루프백만 활성화했다. 실제 모델 호출과 외부 네트워크 연결은 없었다. 합성 API 키와 WebSocket 토큰, 합성 파일 내용만 사용했다. 실제 인증은 읽거나 복사하지 않았다.
+
+bubblewrap은 /usr와 Codex 바이너리 디렉터리 및 probe.py만 읽기 전용으로 노출하고 /work와 /tmp는 tmpfs로 만든다. 실제 홈과 실제 프로젝트는 마운트하지 않는다. server와 client의 HOME, CODEX_HOME은 각각 다른 합성 디렉터리다. /usr 전체는 읽기 전용으로 노출되므로 이 구성이 범용 최소 파일시스템이나 보안 인증을 뜻하지는 않는다. 부팅한 서버와 클라이언트, subprocess는 종료한다. probe는 정상 종료시 관찰된 불리언과 정해진 오류 일부만 result.json에 기록한다.
+
+관찰
+
+1. stdio app-server는 합성 initialize JSON-RPC에 성공 결과를 반환했다. 이는 initialize만 확인한 것이다. 초기 방식은 요청 전송 직후 stdin을 닫아 재실행에서 결과가 달랐다. 수정된 probe는 응답을 기다린 뒤 서버를 종료한다. 수정 후 result.json과 repeat.json은 바이트 단위로 같았다.
+2. unix app-server는 소켓을 만들었다. 이 실험의 raw newline JSON 요청에는 응답이 없었다. 프로토콜 오용 가능성이 있으므로 Unix 연결 지원 자체가 없다고 결론내리지 않는다. 성공도 확인되지 않았다.
+3. WebSocket은 합성 capability token으로 thread.started를 반환했다. 다른 합성 토큰은 401 또는 unauthorized로 거부됐고 thread.started는 관찰되지 않았다. 이 관찰은 전체 인증 구현의 안전성이나 원격 신뢰성을 증명하지 않는다. 허용 토큰 시도는 제한 시간 종료로 중단됐고 completed나 failed 이벤트는 관찰되지 않았다.
+4. 위 연결 전 원본 resolver 형태의 -C 및 -s 인자를 --remote에 함께 전달한 별도 호출은 종료 코드 1과 서버에서 다른 agent 설정을 구성하라는 오류를 반환했다. 각 옵션을 독립적으로 시험하지 않았으므로 둘 중 어느 하나만으로 실패하는지는 확인하지 않았다.
+5. 별도 codex sandbox CLI에 workspace-write를 지정하고 직접 실행한 합성 Python 명령은 작업 파일과 서버 홈의 합성 인증 표식 파일을 모두 읽었다. workspace-write가 이 파일을 읽지 못하게 한다는 주장은 이 관찰과 다르다. 이 명령은 서버 측 모델 도구가 아니며 CLI와 app-server 도구의 동일한 권한 동작을 입증하지 않는다.
+6. 원본 issue-merge-resolver.mjs의 buildCommand는 codex exec에 -C, -m, -c, -s, 선택적 --add-dir, -o, stdin 인자를 구성하고 --remote는 구성하지 않는다. 원본 resolver와 이번 실제 app-server를 직접 연결한 실행은 하지 않았다. 기존 resolver-boundary 실험은 원본 resolver와 합성 Codex 대역을 사용한 별도 결과다.
+
+정보 경계와 한계
+
+stdout과 stderr는 각 스트림의 존재와 일부 고정 오류만 관찰했다. 임의 데이터, 인코딩, 분할 유출의 차단은 검증하지 않았다. 합성 파일은 sandbox CLI가 읽을 수 있었고, 출력 파일이나 서버 자손 파일의 유출 차단은 시험하지 않았다. server와 client 환경은 합성이지만 실제 모델 도구의 환경 상속은 시험하지 않았다. 열린 FD 상속 및 /proc 접근도 시험하지 않았다. 합성 인증 표식은 실제 Codex 인증 형식이 아니며 인증 처리 또는 실제 인증 파일 접근 격리를 검증하지 않는다. 시간, 종료 코드, 오류, 소켓, IPC와 모든 자손의 정리도 안전한 정보 경계로 검증하지 않았다.
+
+0.130.0 바이너리는 확인한 로컬 Codex 패키지 디렉터리에 없었다. 인터넷 다운로드는 하지 않았다. 따라서 0.130.0에서 --remote와 app-server 사용 가능 여부, 인자 호환성, 인증 및 sandbox 동작은 미검증이다. 0.174.0 결과를 0.130.0에 적용하지 않는다. 운영 사용은 서버 측 실제 도구 실행과 인증 분리를 합성 조건에서 따로 입증하기 전까지 보류한다.
+
+재현
+
+Linux에서 사용자 및 네트워크 네임스페이스, bubblewrap, ip, Python, 동일한 Codex 바이너리가 필요하다. 아래 명령은 결과를 stdout에만 출력한다. 바이너리 경로는 설치에 맞춰 조정한다.
+
+CODEX_BIN_DIR="$(dirname "$(command -v codex)")" PROBE="$PWD/.issue/464/evidence/after/remote-boundary/probe.py" \
+  unshare -Urn /usr/bin/bash -c '/usr/sbin/ip link set lo up && exec /usr/bin/bwrap --die-with-parent --unshare-pid --unshare-ipc --unshare-uts --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --ro-bind "$CODEX_BIN_DIR" /codex --ro-bind "$PROBE" /probe.py --tmpfs /work --tmpfs /tmp --proc /proc --dev /dev --chdir /work --clearenv /usr/bin/python3 -I /probe.py'
+
+위 명령의 경로 표현은 개인정보를 제거하기 위해 기록된 실행 이후 수정했으며, 수정된 명령 전체는 재실행하지 않았다. `CODEX_BIN_DIR`은 실제 Codex 실행 파일이 있는 디렉터리를 지정해야 한다.

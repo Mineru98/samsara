@@ -1,0 +1,18 @@
+Could not find 'undefined'
+✖ scripts/release-check-run-test.mjs (66.086941ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 73.916617
+
+✖ failing tests:
+
+test at scripts/release-check-run-test.mjs:1:1
+✖ scripts/release-check-run-test.mjs (66.086941ms)
+  'test failed'
+
+exit=1
