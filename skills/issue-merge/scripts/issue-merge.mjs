@@ -37,7 +37,7 @@ import {
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
   dependencyGraph, analyzeDependencies, parseIssueNumber, issueWorkFiles, unknownOptionReason,
 } from './issue-common.mjs';
-import { createTracker, gitHost, reportStatusFailure, setTrackerStatus } from './issue-tracker.mjs';
+import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
@@ -1290,7 +1290,11 @@ function cmdDeps(args) {
   if (result.cycles.length || result.missing.length || result.notIssue.length || result.unknown.length) process.exit(2);
 }
 
-/** watchdog 처럼 이슈를 이미 조회한 호출자가 같은 판정을 받게, 그 결과를 트래커의 issueLookup 자리에 넣는다. */
+/**
+ * watchdog 처럼 이슈를 이미 조회한 호출자가 같은 판정을 받게, 그 결과를 트래커의 issueLookup·issueRelations 자리에 넣는다.
+ * facts[n] = { issue | missing | notIssue | error, relations?: { relations } | { error } }.
+ * relations 가 없는 번호는 관계 없이 본문 선행만 본다. 관계를 확인해야 하는 번호는 호출자가 반드시 넣는다.
+ */
 function factsLookup(file) {
   let text;
   try {
@@ -1304,7 +1308,22 @@ function factsLookup(file) {
   } catch {
     fail(`--facts 파일이 JSON 이 아니다: ${file}`);
   }
-  return { issueLookup: (n) => facts?.[n] ?? { error: '--facts 에 없는 번호' } };
+  const entry = (n) => facts?.[n];
+  return {
+    provider: 'facts',
+    issueLookup: (n) => {
+      const { relations, ...found } = entry(n) ?? { error: '--facts 에 없는 번호' };
+      return found;
+    },
+    // facts 에 없는 번호는 관계를 알 수 없다(error). 있는데 relations 가 없으면 관계 없이 본문만 본다.
+    issueRelations: (n) => {
+      if (!entry(n)) return { error: '--facts 에 없는 번호' };
+      const rel = entry(n).relations;
+      if (!rel) return { unsupported: true, provider: 'facts' };
+      if (rel.relations && !validRelations(rel.relations)) return { error: '--facts 의 relations 모양이 틀렸다' };
+      return rel;
+    },
+  };
 }
 
 /* ---------------------------------------------------------------- cleanup */

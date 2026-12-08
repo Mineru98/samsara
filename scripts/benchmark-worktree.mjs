@@ -89,10 +89,15 @@ function findWorktrunk(explicit) {
 
 /* ----------------------------------------------------------------- fixture */
 
+// 착수 게이트(#471)는 이슈(열림)와 관계(blockedBy 를 물으면 빈 관계)를 실시간으로 읽고, merge cleanup 은 comments 까지 물어 닫힌 이슈를 받는다.
 const GH = `#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0;;
-  "issue view") echo "{\\"number\\":$3,\\"state\\":\\"CLOSED\\",\\"labels\\":[],\\"body\\":\\"\\",\\"comments\\":[]}";;
+  "issue view") case "$*" in
+    *blockedBy*) echo "{\\"url\\":\\"https://github.com/o/r/issues/$3\\",\\"parent\\":null,\\"subIssues\\":{\\"nodes\\":[],\\"totalCount\\":0},\\"blockedBy\\":{\\"nodes\\":[],\\"totalCount\\":0},\\"blocking\\":{\\"nodes\\":[],\\"totalCount\\":0}}";;
+    *comments*) echo "{\\"number\\":$3,\\"state\\":\\"CLOSED\\",\\"labels\\":[],\\"body\\":\\"\\",\\"comments\\":[]}";;
+    *) echo "{\\"number\\":$3,\\"title\\":\\"t\\",\\"state\\":\\"OPEN\\",\\"labels\\":[],\\"body\\":\\"\\",\\"url\\":\\"https://github.com/o/r/issues/$3\\"}";;
+  esac;;
   "pr list") echo '[{"number":9,"state":"MERGED"}]';;
 esac
 exit 0

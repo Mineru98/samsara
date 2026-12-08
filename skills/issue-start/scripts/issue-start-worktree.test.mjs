@@ -37,6 +37,30 @@ function pathWithoutWt() {
 // git.provider 미설정은 wt 가 있으면 Worktrunk 를 쓴다(#435). 장비의 wt 와 무관하게 native 흐름을 보도록 기본 PATH 에서 뺀다.
 const PATH_WITHOUT_WT = pathWithoutWt();
 
+/**
+ * #471: worktree 는 착수 게이트를 트래커에 실시간으로 묻는다. `issue view` 만 열린 이슈·빈 관계(관계 필드를 물으면)로 답하고
+ * 나머지 명령은 실제 gh 로 넘기는 가짜 gh 를 basePath 앞에 둔 PATH. 게이트와 무관한 테스트가 네트워크 없이 ready 를 받는다.
+ */
+function gateGhPath(basePath = process.env.PATH) {
+  const bin = mkdtempSync(path.join(tmpdir(), 'gate-gh-'));
+  process.on('exit', () => rmSync(bin, { recursive: true, force: true }));
+  const real = spawnSync('sh', ['-c', 'command -v gh'], { encoding: 'utf8', env: { ...process.env, PATH: basePath } }).stdout.trim();
+  writeFileSync(path.join(bin, 'gh'), [
+    '#!/bin/sh',
+    'if [ "$1 $2" = "issue view" ]; then',
+    '  case "$*" in',
+    '    *blockedBy*) printf \'{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n\' "$3" ;;',
+    '    *) printf \'{"number":%s,"title":"t","state":"OPEN","body":"","labels":[],"url":"https://github.com/o/r/issues/%s"}\\n\' "$3" "$3" ;;',
+    '  esac',
+    '  exit 0',
+    'fi',
+    real ? `exec "${real}" "$@"` : 'exit 1',
+  ].join('\n'), { mode: 0o755 });
+  return `${bin}${path.delimiter}${basePath}`;
+}
+const GATE_PATH = gateGhPath(PATH_WITHOUT_WT);
+const GATE_BIN = GATE_PATH.split(path.delimiter)[0];
+
 function sh(cwd, cmd, args, env) {
   const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8' });
   return { code: r.status, out: r.stdout, err: r.stderr };
@@ -59,7 +83,7 @@ function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {})
   const settings = { ...(layout ? { worktree: { layout } } : {}), ...(git ? { git } : {}) };
   writeFileSync(path.join(home, '.issue', 'settings.json'), `${JSON.stringify(settings)}\n`);
   const env = {
-    ...process.env, HOME: home, PATH: PATH_WITHOUT_WT, ...extraEnv,
+    ...process.env, HOME: home, PATH: GATE_PATH, ...extraEnv,
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   };
   const repo = path.join(dir, 'repo');
@@ -246,17 +270,31 @@ test('#350 기준 브랜치를 --branch 로 주면 주 체크아웃을 돌려주
   assert.equal(f.worktreeCount(), 1);
 });
 
-/** issue view 에 대해 이슈 번호별로 응답하는 가짜 gh. 표에 없는 번호는 조회 실패(exit 1)다. */
+const NO_RELATIONS = {
+  parent: null, subIssues: { nodes: [], totalCount: 0 }, blockedBy: { nodes: [], totalCount: 0 }, blocking: { nodes: [], totalCount: 0 },
+};
+
+/**
+ * issue view 에 대해 이슈 번호별로 응답하는 가짜 gh. 표에 없는 번호는 조회 실패(exit 1)다.
+ * 관계 필드(blockedBy 등)를 물으면 이슈의 relations(없으면 빈 관계)로 답한다. setRelations 로 나중에 바꿀 수 있다.
+ */
 function fakeGh(t, issues) {
   const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-fake-gh-'));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
-  for (const [number, issue] of Object.entries(issues)) writeFileSync(path.join(bin, `${number}.json`), JSON.stringify(issue));
+  const setRelations = (number, relations) => writeFileSync(path.join(bin, `${number}.rel.json`), JSON.stringify({
+    url: `https://github.com/o/r/issues/${number}`, ...NO_RELATIONS, ...relations,
+  }));
+  for (const [number, { relations, ...issue }] of Object.entries(issues)) {
+    writeFileSync(path.join(bin, `${number}.json`), JSON.stringify(issue));
+    setRelations(number, relations);
+  }
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
-    `[ "$1 $2" = "issue view" ] && [ -e "${bin}/$3.json" ] && exec cat "${bin}/$3.json"`,
+    '[ "$1 $2" = "auth status" ] && exit 0',
+    `if [ "$1 $2" = "issue view" ]; then case "$*" in *blockedBy*) f="${bin}/$3.rel.json";; *) f="${bin}/$3.json";; esac; [ -e "$f" ] && exec cat "$f"; fi`,
     'exit 1',
   ].join('\n'), { mode: 0o755 });
-  return { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}` };
+  return { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, setRelations };
 }
 
 test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 병행 착수 옵션이면 만든다', (t) => {
@@ -265,7 +303,7 @@ test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행�
   for (const extra of [['--dry-run'], []]) {
     const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
     assert.equal(r.code, 2, r.out);
-    assert.match(r.err, /트래커에서 읽지 못해 선행을 확인하지 못했다/);
+    assert.match(r.err, /착수 게이트를 확인하지 못해 워크트리를 만들지 않았다\. \(GATE=unverified GATE_REASONS=UNVERIFIED\)/);
     assert.match(r.err, /다음 행동: .*--allow-pending-predecessors/);
   }
   assert.equal(f.worktreeCount(), 1);
@@ -315,19 +353,19 @@ test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 �
 
 test('#350 끝나지 않은 기록이 없으면 --recover·--dismiss 를 붙여도 선행 확인을 건너뛰지 않는다', (t) => {
   const url = (n) => `https://github.com/o/r/issues/${n}`;
-  const f = fixture(t, { env: fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } }) });
-  writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({
-    number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
-  }));
+  const f = fixture(t, { env: fakeGh(t, {
+    5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) },
+    7: { number: 7, title: 't', state: 'OPEN', body: '## 선행 이슈\n\n- #5\n', labels: [], url: url(7) },
+  }) });
   for (const extra of [['--recover'], ['--recover', '--dry-run'], ['--dismiss', 'op-unknown']]) {
     const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
     assert.equal(r.code, 2, `${extra.join(' ')}: ${r.out}`);
-    assert.match(r.err, /선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다/);
+    assert.match(r.err, /착수 게이트가 막혀 워크트리를 만들지 않았다\. \(GATE=blocked GATE_REASONS=BLOCKED_BY\)/);
   }
   assert.equal(f.worktreeCount(), 1);
 });
 
-test('#350 issue.json 이 없어도 트래커 본문에 선행이 없으면 만들고, 선행 이슈를 조회하지 못하면 멈춘다', (t) => {
+test('#350 트래커 본문에 선행이 없으면 만들고, 선행 이슈를 조회하지 못하면 멈춘다', (t) => {
   const url = (n) => `https://github.com/o/r/issues/${n}`;
   const f = fixture(t, { env: fakeGh(t, {
     7: { number: 7, title: 't', state: 'OPEN', body: '## 선행 이슈\n\n- #5\n', labels: [], url: url(7) },
@@ -335,7 +373,8 @@ test('#350 issue.json 이 없어도 트래커 본문에 선행이 없으면 만�
   rmSync(path.join(f.repo, '.issue/7/issue.json'));
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 2, r.out);
-  assert.match(r.err, /선행 이슈를 조회하지 못해 선행을 확인하지 못했다/);
+  assert.match(r.err, /UNVERIFIED: 선행 확인 실패: #5 조회 실패/);
+  assert.match(r.err, /착수 게이트를 확인하지 못해 워크트리를 만들지 않았다/);
   assert.equal(f.worktreeCount(), 1);
 
   const g = fixture(t, { env: fakeGh(t, { 7: { number: 7, title: 't', state: 'OPEN', body: '본문\n', labels: [], url: url(7) } }) });
@@ -344,30 +383,85 @@ test('#350 issue.json 이 없어도 트래커 본문에 선행이 없으면 만�
 });
 
 test('#350 선행 이슈가 끝나지 않았으면 worktree 직접 호출도 만들지 않고, 병행 착수 옵션이면 만든다', (t) => {
-  const bin = mkdtempSync(path.join(tmpdir(), 'issue-start-fake-gh-'));
-  t.after(() => rmSync(bin, { recursive: true, force: true }));
-  writeFileSync(path.join(bin, 'gh'), [
-    '#!/bin/sh',
-    'case "$1 $2" in',
-    '  "issue view") printf \'{"number":%s,"title":"t","state":"OPEN","body":"","labels":[],"url":"https://github.com/o/r/issues/%s"}\\n\' "$3" "$3"; exit 0;;',
-    'esac',
-    'exit 1',
-  ].join('\n'), { mode: 0o755 });
-  const f = fixture(t, { env: { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}` } });
-  writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({
-    number: 7, labels: [{ name: 'bug' }], body: '## 선행 이슈\n\n- #5\n',
-  }));
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const f = fixture(t, { env: fakeGh(t, {
+    5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) },
+    7: { number: 7, title: 't', state: 'OPEN', body: '## 선행 이슈\n\n- #5\n', labels: [], url: url(7) },
+  }) });
 
   for (const extra of [['--dry-run'], []]) {
     const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
     assert.equal(r.code, 2, r.out);
-    assert.match(r.err, /선행 이슈가 아직 끝나지 않아 워크트리를 만들지 않았다/);
+    assert.match(r.err, /BLOCKED_BY: 끝나지 않은 선행: #5/);
+    assert.match(r.err, /착수 게이트가 막혀 워크트리를 만들지 않았다/);
     assert.match(r.err, /다음 행동: .*--allow-pending-predecessors/);
   }
   assert.equal(f.worktreeCount(), 1);
 
   const parallel = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors');
   assert.equal(parallel.code, 0, parallel.err);
+  assert.match(parallel.err, /--allow-pending-predecessors 로 넘김 — BLOCKED_BY/);
+  assert.equal(f.worktreeCount(), 2);
+  // 넘긴 사실은 git common dir 의 gate 기록에 남는다.
+  const record = JSON.parse(readFileSync(path.join(f.repo, '.git', 'samsara', 'gates', '7.json'), 'utf8'));
+  assert.equal(record.command, 'worktree');
+  assert.equal(record.gate, 'ready');
+  assert.deepEqual(record.bypassed.map((r) => r.code), ['BLOCKED_BY']);
+});
+
+test('#471 선행·관계 조회가 실패하면 fetch 는 통과하지 않고 exit 2 로 멈추며 이슈를 저장하지 않는다', (t) => {
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const gh = fakeGh(t, {
+    7: { number: 7, title: 't', state: 'OPEN', body: '## 선행 이슈\n\n- #5\n', labels: [], url: url(7) },
+    8: { number: 8, title: 't', state: 'OPEN', body: '', labels: [], url: url(8) },
+  });
+  const f = fixture(t, { env: gh });
+  rmSync(path.join(f.repo, '.issue/7/issue.json'));
+  const pred = f.run('fetch', '7', '--no-status');
+  assert.equal(pred.code, 2, pred.out);
+  assert.match(pred.err, /UNVERIFIED: 선행 확인 실패: #5 조회 실패/);
+  assert.match(pred.err, /GATE=unverified/);
+  assert.ok(!existsSync(path.join(f.repo, '.issue/7/issue.json')), '게이트를 통과하지 못하면 수집하지 않는다');
+
+  rmSync(path.join(gh.PATH.split(path.delimiter)[0], '8.rel.json'));
+  const rel = f.run('fetch', '8', '--no-status');
+  assert.equal(rel.code, 2, rel.out);
+  assert.match(rel.err, /UNVERIFIED: #8 관계 조회 실패/);
+
+  const bypass = f.run('fetch', '7', '--no-status', '--allow-pending-predecessors');
+  assert.equal(bypass.code, 0, bypass.err);
+  assert.match(bypass.err, /--allow-pending-predecessors 로 넘김 — UNVERIFIED/);
+});
+
+test('#471 fetch 뒤에 건 Blocked by 를 worktree 가 실시간 조회로 잡는다(저장된 issue.json 본문을 다시 쓰지 않는다)', (t) => {
+  const url = (n) => `https://github.com/o/r/issues/${n}`;
+  const gh = fakeGh(t, {
+    5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) },
+    7: { number: 7, title: 't', state: 'OPEN', body: '', labels: [{ name: 'bug' }], url: url(7) },
+  });
+  const f = fixture(t, { env: gh });
+  rmSync(path.join(f.repo, '.issue/7/issue.json'));
+  const fetched = f.run('fetch', '7', '--no-status');
+  assert.equal(fetched.code, 0, fetched.err);
+  assert.ok(existsSync(path.join(f.repo, '.issue/7/issue.json')), 'fetch 는 선행 없는 본문을 저장했다');
+
+  gh.setRelations(7, { blockedBy: { nodes: [{ number: 5, state: 'OPEN', url: url(5) }], totalCount: 1 } });
+  for (const extra of [['--dry-run'], []]) {
+    const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...extra);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.err, /GATE=blocked GATE_REASONS=BLOCKED_BY/);
+    assert.match(r.err, /끝나지 않은 선행: #5/);
+  }
+  assert.equal(f.worktreeCount(), 1);
+
+  const gate = f.run('gate', '7');
+  assert.equal(gate.code, 2);
+  assert.deepEqual(keys(gate.out), { GATE: 'blocked', GATE_REASONS: 'BLOCKED_BY' });
+
+  gh.setRelations(7, { blockedBy: { nodes: [{ number: 5, state: 'CLOSED', url: url(5) }], totalCount: 1 } });
+  writeFileSync(path.join(gh.PATH.split(path.delimiter)[0], '5.json'), JSON.stringify({ number: 5, title: 't', state: 'CLOSED', body: '', labels: [], url: url(5) }));
+  assert.deepEqual(keys(f.run('gate', '7').out), { GATE: 'ready', GATE_REASONS: '' });
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 0);
   assert.equal(f.worktreeCount(), 2);
 });
 
@@ -436,6 +530,7 @@ test('T01 Worktrunk(wt) 가 PATH 에 없어도 기존 흐름이 그대로 동작
   mkdirSync(bin);
   const gitPath = sh(f.dir, 'sh', ['-c', 'command -v git']).out.trim();
   symlinkSync(gitPath, path.join(bin, 'git'));
+  symlinkSync(path.join(GATE_PATH.split(path.delimiter)[0], 'gh'), path.join(bin, 'gh'));
   const env = { ...f.env, PATH: bin };
   assert.notEqual(spawnSync('sh', ['-c', 'command -v wt'], { env }).status, 0);
 
@@ -737,7 +832,7 @@ if (${JSON.stringify(mode)} === 'fail-after-create' && args.includes('switch')) 
 }
 process.exit(2);
 `, { mode: 0o755 });
-  return { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []) };
+  return { PATH: `${bin}${path.delimiter}${GATE_PATH}`, calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []) };
 }
 
 const journalRecords = (f) => {
@@ -747,7 +842,7 @@ const journalRecords = (f) => {
 
 test('T01·T67 git.provider 가 native 면 wt 가 있어도 wt 없는 장비의 미설정과 같은 출력이고 wt 를 부르지 않는다', (t) => {
   const shim = wtShim(t, 'record');
-  const outputs = [[null, PATH_WITHOUT_WT], [{ provider: 'native' }, shim.PATH]].map(([gitSettings, PATH]) => {
+  const outputs = [[null, GATE_PATH], [{ provider: 'native' }, shim.PATH]].map(([gitSettings, PATH]) => {
     const f = fixture(t, { git: gitSettings, env: { PATH } });
     const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
     assert.equal(r.code, 0, r.err);
@@ -768,7 +863,7 @@ test('#435 git.provider 미설정이면 쓸 수 있는 wt 를 고르고, 버전 
   const old = mkdtempSync(path.join(tmpdir(), 'wt-old-'));
   t.after(() => rmSync(old, { recursive: true, force: true }));
   writeFileSync(path.join(old, 'wt'), '#!/bin/sh\necho "wt v0.80.0"\n', { mode: 0o755 });
-  const f = fixture(t, { env: { PATH: `${old}${path.delimiter}${PATH_WITHOUT_WT}` } });
+  const f = fixture(t, { env: { PATH: `${old}${path.delimiter}${GATE_PATH}` } });
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
   assert.equal(keys(r.out).PROVIDER, 'native');
@@ -783,7 +878,7 @@ test('#438 git.provider 미설정에서 --version 이 실패하는 wt 는 사유
     const bin = mkdtempSync(path.join(tmpdir(), 'wt-438-'));
     t.after(() => rmSync(bin, { recursive: true, force: true }));
     writeFileSync(path.join(bin, 'wt'), script, { mode: 0o755 });
-    return fixture(t, { env: { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}` } }).run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+    return fixture(t, { env: { PATH: `${bin}${path.delimiter}${GATE_PATH}` } }).run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
   };
   const broken = run('#!/bin/sh\necho "error: broken install" >&2\nexit 1\n');
   assert.equal(broken.code, 0, broken.err);
@@ -799,7 +894,7 @@ test('#438 git.provider 미설정에서 --version 이 실패하는 wt 는 사유
 });
 
 test('git.provider=worktrunk 인데 wt 가 없으면 아무것도 만들지 않고 PROVIDER_HOLD · exit 8 로 멈춘다', (t) => {
-  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: PATH_WITHOUT_WT } });
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: GATE_PATH } });
   for (const args of [['--dry-run'], []]) {
     const r = f.run('worktree', '7', '--slug', 'demo', '--no-status', ...args);
     assert.equal(r.code, 8, r.err);
@@ -812,7 +907,7 @@ test('git.provider=worktrunk 인데 wt 가 없으면 아무것도 만들지 않�
 });
 
 test('git.provider=auto 는 실행 전에만 native 로 대체하고 그 사실을 출력과 Journal 에 남긴다', (t) => {
-  const f = fixture(t, { git: { provider: 'auto' }, env: { PATH: PATH_WITHOUT_WT } });
+  const f = fixture(t, { git: { provider: 'auto' }, env: { PATH: GATE_PATH } });
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
   assert.equal(keys(r.out).PROVIDER, 'native');
@@ -865,7 +960,7 @@ test('T02 [real] git.provider=worktrunk 면 같은 계획을 Worktrunk 로 만�
   const home = mkdtempSync(path.join(tmpdir(), 'wt-home-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const bin = path.dirname(path.resolve(REAL_WT === 'wt' ? spawnSync('sh', ['-c', 'command -v wt'], { encoding: 'utf8' }).stdout.trim() : REAL_WT));
-  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, XDG_CONFIG_HOME: home } });
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: [GATE_BIN, bin, PATH_WITHOUT_WT].join(path.delimiter), XDG_CONFIG_HOME: home } });
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
   const wt = path.join(f.dir, 'repo-issue-7');
@@ -1139,7 +1234,7 @@ test('#211 [real] git.provider=worktrunk 는 hooksEnabled 와 무관하게 Workt
   const home = mkdtempSync(path.join(tmpdir(), 'wt-home-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const bin = path.dirname(path.resolve(REAL_WT === 'wt' ? spawnSync('sh', ['-c', 'command -v wt'], { encoding: 'utf8' }).stdout.trim() : REAL_WT));
-  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, XDG_CONFIG_HOME: home } });
+  const f = fixture(t, { git: { provider: 'worktrunk' }, env: { PATH: [GATE_BIN, bin, PATH_WITHOUT_WT].join(path.delimiter), XDG_CONFIG_HOME: home } });
   const marker = path.join(f.dir, 'hook-ran');
   commitToOrigin(f, { '.config/wt.toml': `pre-start = "touch ${marker}"\n` });
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');

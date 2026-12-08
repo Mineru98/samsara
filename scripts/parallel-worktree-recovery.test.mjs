@@ -100,10 +100,17 @@ fs.renameSync = function renameSync(from, to) {
 };
 `;
 
+/**
+ * 착수 게이트(#471)는 이슈(열림)와 관계(blockedBy 를 물으면 빈 관계)를 실시간으로 읽고, merge cleanup 은 comments 까지 물어 닫힌 이슈를 받는다.
+ */
 const GH = `#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0;;
-  "issue view") echo "{\\"number\\":$3,\\"state\\":\\"CLOSED\\",\\"labels\\":[],\\"body\\":\\"\\",\\"comments\\":[]}";;
+  "issue view") case "$*" in
+    *blockedBy*) echo "{\\"url\\":\\"https://github.com/o/r/issues/$3\\",\\"parent\\":null,\\"subIssues\\":{\\"nodes\\":[],\\"totalCount\\":0},\\"blockedBy\\":{\\"nodes\\":[],\\"totalCount\\":0},\\"blocking\\":{\\"nodes\\":[],\\"totalCount\\":0}}";;
+    *comments*) echo "{\\"number\\":$3,\\"state\\":\\"CLOSED\\",\\"labels\\":[],\\"body\\":\\"\\",\\"comments\\":[]}";;
+    *) echo "{\\"number\\":$3,\\"title\\":\\"t\\",\\"state\\":\\"OPEN\\",\\"labels\\":[],\\"body\\":\\"\\",\\"url\\":\\"https://github.com/o/r/issues/$3\\"}";;
+  esac;;
   "pr list") n=$(echo "$4" | sed -n 's#^fix/\\([0-9]*\\)-.*#\\1#p'); echo "[{\\"number\\":\${n:-9},\\"state\\":\\"MERGED\\"}]";;
   "pr view") sha=$(git ls-remote origin "refs/heads/fix/$3-s$3" | cut -f1); echo "{\\"headRefOid\\":\\"$sha\\",\\"body\\":\\"\\",\\"comments\\":[]}";;
 esac

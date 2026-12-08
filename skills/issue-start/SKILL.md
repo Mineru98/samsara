@@ -216,8 +216,7 @@ node <skill>/scripts/issue-start.mjs fetch {issue_number}
 
 세부는 `references/issue-collection.md`.
 
-
-상태 라벨 설명: `references/operations.md`.
+상태 라벨·게이트: `references/operations.md`.
 
 
 ## 3단계 — 작업 성격 판정

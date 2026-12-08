@@ -683,13 +683,18 @@ function mermaid(nodes, edges) {
 function overview(ctx, opts) {
   const roots = opts.issues;
   const lookups = new Map();
-  const base = opts.offline ? { issueLookup: () => ({ error: '--offline' }) } : createTracker(ctx.root, { persist: false });
+  const base = opts.offline
+    ? { issueLookup: () => ({ error: '--offline' }), issueRelations: () => ({ error: '--offline' }) }
+    : createTracker(ctx.root, { persist: false });
   const tracker = {
+    provider: base.provider,
     issueLookup(n) {
       const found = base.issueLookup(n);
       lookups.set(Number(n), found.issue ?? null);
       return found;
     },
+    // 착수 게이트와 같은 판정이 되게 관계(Blocked by·Parent·sub-issue)도 넘긴다(#471).
+    issueRelations: (n) => base.issueRelations(n),
   };
   const graph = dependencyGraph(tracker, roots);
   const deps = analyzeDependencies(graph, roots);

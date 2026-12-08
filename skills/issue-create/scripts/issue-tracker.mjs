@@ -257,6 +257,18 @@ export const gitHost = {
 
 /* ------------------------------------------------------- GitHub 트래커 */
 
+/** parent·subIssues·blockedBy·blocking 을 이슈 조회와 따로 읽을 수 있는 최소 gh 버전. */
+export const GH_RELATIONS_MIN_VERSION = '2.94.0';
+
+const relationNode = (node) => Number.isInteger(node?.number) && typeof node.state === 'string';
+const relationList = (list) => Array.isArray(list?.nodes) && list.nodes.every(relationNode) && Number.isInteger(list.totalCount);
+
+/** 관계 응답 모양. 목록은 { nodes, totalCount }, parent 는 null 이거나 노드다. */
+export function validRelations(r) {
+  return Boolean(r) && (r.parent === null || relationNode(r.parent))
+    && ['subIssues', 'blockedBy', 'blocking'].every((key) => relationList(r[key]));
+}
+
 function githubTracker(root, cfg) {
   const repoArgs = (base) => (cfg.repo ? [...base, '--repo', cfg.repo] : base);
   const opts = { cwd: root };
@@ -338,6 +350,31 @@ function githubTracker(root, cfg) {
         return { error: 'gh 응답에 이슈 번호·상태·본문·라벨이 없음' };
       }
       return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
+    },
+
+    /**
+     * GitHub Relationships(parent·subIssues·blockedBy·blocking). issueView·issueLookup 과 섞지 않고 따로 부른다.
+     * 섞으면 이 필드를 모르는 gh(2.94.0 미만)에서 이슈 조회까지 실패해 모든 스킬이 깨진다.
+     * 반환: { relations } | { unsupported: true }(서버에 관계 필드가 없다 — GHES) | { error, code: 'GH_TOO_OLD' | 'QUERY_FAILED' }
+     */
+    issueRelations(number) {
+      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'url,parent,subIssues,blockedBy,blocking']), opts);
+      if (r.code !== 0) {
+        if (/Unknown JSON field/i.test(r.err)) {
+          return { error: `gh 가 관계 필드를 모른다(gh ${GH_RELATIONS_MIN_VERSION} 이상 필요): ${r.err}`, code: 'GH_TOO_OLD' };
+        }
+        if (/doesn't exist on type|Cannot query field/i.test(r.err)) return { unsupported: true, detail: r.err };
+        return { error: r.err || `gh exit ${r.code}`, code: 'QUERY_FAILED' };
+      }
+      let relations;
+      try {
+        relations = JSON.parse(r.out);
+      } catch {
+        return { error: 'gh 관계 출력이 JSON 이 아님', code: 'QUERY_FAILED' };
+      }
+      return validRelations(relations)
+        ? { relations }
+        : { error: 'gh 응답에 parent·subIssues·blockedBy·blocking 이 없음', code: 'QUERY_FAILED' };
     },
 
     issueList({ state = 'open', limit = 50, search, fields } = {}) {
@@ -665,6 +702,11 @@ function jiraTracker(cfg) {
       }
       if (levels.json?.levels?.length) return { error: `Jira 이슈 ${k} 조회 실패 (HTTP 404): issue security level 로 숨겨진 이슈일 수 있음` };
       return { missing: true };
+    },
+
+    /** Jira 는 GitHub Relationships 가 없다. 선행은 지금처럼 본문 `## 선행 이슈` 만 본다. */
+    issueRelations() {
+      return { unsupported: true, provider: 'jira' };
     },
 
     issueList({ state = 'open', limit = 50, search } = {}) {

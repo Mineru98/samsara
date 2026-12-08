@@ -295,15 +295,20 @@ function settleInterrupted(ctx, entry) {
 
 /* ------------------------------------------------------------------ sync */
 
-/** MERGE 후보의 선행 이슈. 같은 묶음의 MERGE 후보는 순서로 풀리므로 막지 않는다. */
+/** MERGE 후보의 선행 이슈(본문 ∪ Blocked by). 같은 묶음의 MERGE 후보는 순서로 풀리므로 막지 않는다. */
 function dependencies(root, issues) {
   if (!issues.length) return { order: [], blockedBy: new Map(), predecessors: new Map(), waitingOn: new Map(), unknown: [] };
   const graph = dependencyGraph(createTracker(root), issues);
   const analysis = analyzeDependencies(graph, issues);
   const blockedBy = new Map();
-  for (const { number, waitingOn } of analysis.blocked) {
+  // merge 순서는 선행(본문 ∪ Blocked by)만 본다. Parent·sub-issue 사유는 착수 게이트의 것이라 merge 를 막지 않는다.
+  for (const { number, waitingOn, external = [] } of analysis.blocked) {
     const outside = waitingOn.filter((p) => !issues.includes(p));
-    if (outside.length) blockedBy.set(number, `선행 이슈 미완료: ${outside.map((p) => `#${p}(${graph.get(p)?.status ?? 'unknown'})`).join(' ')}`);
+    const why = [
+      ...(outside.length ? [`선행 이슈 미완료: ${outside.map((p) => `#${p}(${graph.get(p)?.status ?? 'unknown'})`).join(' ')}`] : []),
+      ...(external.length ? [`다른 저장소 선행 미완료: ${external.join(' ')}`] : []),
+    ];
+    if (why.length) blockedBy.set(number, why.join(' / '));
   }
   for (const cycle of analysis.cycles) for (const n of cycle) blockedBy.set(n, `선행 이슈 순환: ${cycle.map((p) => `#${p}`).join(' ')}`);
   for (const n of issues) if (graph.get(n)?.status !== 'open') blockedBy.set(n, `이슈 조회 결과 ${graph.get(n)?.status ?? 'unknown'}`);

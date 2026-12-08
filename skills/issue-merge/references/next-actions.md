@@ -53,7 +53,7 @@ git worktree list
 후보의 선행 이슈가 전부 끝났는지(CLOSED 또는 `status:close`) 하나씩 조회한다.
 
 ```bash
-node <skill>/scripts/issue-merge.mjs unblocked --issue <닫은 번호>   # ready 에 착수 가능한 번호가 나온다
+node <skill>/scripts/issue-merge.mjs unblocked --issue <닫은 번호>   # 본문 선행·Blocked by 후보 중 착수 게이트가 ready 인 번호가 나온다
 ```
 
 `ready` 에 번호가 있으면 1번(다른 이슈 착수)의 권장 대상으로 그 번호를 제시한다.

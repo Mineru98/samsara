@@ -33,10 +33,10 @@ node <skill>/scripts/issue-start.mjs overview   <n> [<n>...] [--mermaid] [--offl
 
 ## overview
 
-`overview 223` 은 #223 에서 `## 선행 이슈` 를 따라 닿는 이슈를 모두 모아 한 화면에 보여 준다. 번호를 여럿 주면 그 묶음 전체다.
+`overview 223` 은 #223 에서 선행(`## 선행 이슈` ∪ GitHub Blocked by)을 따라 닿는 이슈를 모두 모아 한 화면에 보여 준다. 번호를 여럿 주면 그 묶음 전체다.
 이름이 `status` 가 아닌 것은 `issue-start.mjs status <n> <상태>` 가 이미 라벨을 바꾸는 쓰기 명령이기 때문이다. 조회 명령이 쓰기 명령과 이름을 나누면 인자 실수가 쓰기로 번지지 않는다.
 
-- 의존 그래프는 `issue-merge deps` 와 같은 `dependencyGraph`·`analyzeDependencies` 로 매번 계산한다(ADR-012). 사람용 출력은 위상 순서의 텍스트 그래프다. `--mermaid` 면 같은 그래프를 mermaid 로 낸다. JSON 에는 둘 다 실린다.
+- 의존 그래프는 `issue-merge deps` 와 같은 `dependencyGraph`·`analyzeDependencies` 로 매번 계산한다(ADR-020). 관계를 확인하지 못한 열린 이슈는 `unknown`, sub-issue·조상 사유가 있는 이슈는 착수 게이트처럼 ready 가 아니다. 사람용 출력은 위상 순서의 텍스트 그래프다. `--mermaid` 면 같은 그래프를 mermaid 로 낸다. JSON 에는 둘 다 실린다.
 - 끝난 이슈(닫힘 또는 `status:close`)는 선행을 따라가지 않는 잎이다. 지난 기록의 순환이 지금 판정을 막지 않게 하는 `deps` 의 규칙과 같다.
 - review·증거는 그 이슈 워크트리의 `.issue/<n>/evidence/` 를 먼저 보고, 없으면 증거가 미러된 주 체크아웃을 본다. `review.blocking` 은 `review.json` 의 critical·high 지적 수다.
 - PR 은 저장소의 PR 을 한 번(최대 200개) 읽어 head 브랜치 이름의 이슈 번호로 붙인다. 저장소는 트래커와 같은 `provider.github.repo` 설정을 따르고, 없으면 origin 이다. 열린 PR 이 있으면 그것을, 없으면 가장 최근 PR 을 쓴다. 200개가 다 찼는데 그 이슈의 PR 이 없으면 상한 밖에 있을 수 있어 `pr: null` 이 아니라 `unknown` 이다. CI 는 그 PR 의 check 결과를 `pass`·`fail`·`pending`·`none` 으로 묶는다.

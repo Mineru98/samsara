@@ -229,7 +229,7 @@ lock 은 같은 기계·같은 clone 안의 SAMSARA 프로세스끼리만 서로
 - **Risks**: 본문 형식이 깨지면 의존이 빠진다.
 - **Compatibility Impact**: watchdog 의 판정이 바뀔 수 있다. #257 에서 바뀌었다. watchdog 은 자기 파서를 지우고 `issue-merge deps --facts` 로 판정한다. 목록 줄이 아닌 `#N` 언급은 선행이 아니고, `status:close` 라벨 선행은 끝난 것으로 보며, 본문 조회 실패는 착수 가능이 아니라 `판정 못 함` 이다([21](21-watch-integration.md)).
 - **Validation Method**: 같은 이슈 집합에 두 파서를 돌려 결과가 같은지 비교한다. 순환이 있는 입력에서 #221 이 순환을 보고하는지 본다. #257 이후 파서는 하나이고, `watchdog-integration.test.mjs` 가 같은 이슈 집합에서 watchdog 판정과 트래커 경로 `deps` 를 비교한다.
-- **Status**: accepted.
+- **Status**: superseded by [ADR-020](adr/ADR-020-relationship-start-gate.md) (#471). 본문 `## 선행 이슈` 파서는 그대로 `predecessorNumbers` 하나지만, 선행은 본문 ∪ GitHub Blocked by 이고 Parent·sub-issue 도 착수 게이트 사유다.
 
 ## ADR-013 Existing Merge Governance Reuse
 

@@ -39,6 +39,11 @@ switch (cmd) {
   case 'issue view': {
     const i = s.issues.find((x) => x.number === n);
     if (!i) { process.stderr.write('Could not resolve to an issue'); process.exit(1); }
+    if (argv.join(' ').includes('blockedBy')) {
+      const none = { nodes: [], totalCount: 0 };
+      out({ url: 'https://github.com/o/r/issues/' + n, parent: null, subIssues: none, blockedBy: none, blocking: none, ...(s.relations?.[n] ?? {}) });
+      break;
+    }
     out({ number: n, state: i.state, body: s.bodies[n] ?? '', labels: i.labels, url: 'https://github.com/o/r/issues/' + n });
     break;
   }

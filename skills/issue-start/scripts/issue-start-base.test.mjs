@@ -17,6 +17,29 @@ process.env.GIT_CEILING_DIRECTORIES = tmpdir();
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
 const STALE = 'dev/0.4.0-alpha';
 
+/**
+ * #471: worktree 는 착수 게이트를 트래커에 실시간으로 묻는다. `issue view` 만 열린 이슈·빈 관계(관계 필드를 물으면)로 답하고
+ * 나머지 명령은 실제 gh 로 넘기는 가짜 gh 를 basePath 앞에 둔 PATH. 게이트와 무관한 테스트가 네트워크 없이 ready 를 받는다.
+ */
+function gateGhPath(basePath = process.env.PATH) {
+  const bin = mkdtempSync(path.join(tmpdir(), 'gate-gh-'));
+  process.on('exit', () => rmSync(bin, { recursive: true, force: true }));
+  const real = spawnSync('sh', ['-c', 'command -v gh'], { encoding: 'utf8', env: { ...process.env, PATH: basePath } }).stdout.trim();
+  writeFileSync(path.join(bin, 'gh'), [
+    '#!/bin/sh',
+    'if [ "$1 $2" = "issue view" ]; then',
+    '  case "$*" in',
+    '    *blockedBy*) printf \'{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n\' "$3" ;;',
+    '    *) printf \'{"number":%s,"title":"t","state":"OPEN","body":"","labels":[],"url":"https://github.com/o/r/issues/%s"}\\n\' "$3" "$3" ;;',
+    '  esac',
+    '  exit 0',
+    'fi',
+    real ? `exec "${real}" "$@"` : 'exit 1',
+  ].join('\n'), { mode: 0o755 });
+  return `${bin}${path.delimiter}${basePath}`;
+}
+const GATE_PATH = gateGhPath();
+
 function sh(cwd, cmd, args, env) {
   const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8' });
   return { code: r.status, out: r.stdout, err: r.stderr };
@@ -31,7 +54,7 @@ function fixture(t) {
   // native Provider 의 흐름을 본다. 미설정은 장비에 wt 가 있으면 Worktrunk 를 고르므로 명시한다(#435).
   writeFileSync(path.join(home, '.issue', 'settings.json'), '{"worktree":{"layout":"sibling"},"git":{"provider":"native"}}\n');
   const env = {
-    ...process.env, HOME: home,
+    ...process.env, HOME: home, PATH: GATE_PATH,
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   };
   const repo = path.join(dir, 'repo');

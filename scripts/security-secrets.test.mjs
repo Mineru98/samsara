@@ -46,7 +46,13 @@ switch (argv.slice(0, 2).join(' ')) {
   case 'pr merge':
     process.stderr.write('HTTP 401: Bad credentials (Authorization: token ' + process.env.GH_TOKEN + ') via https://x-access-token:' + process.env.GITHUB_TOKEN + '@github.com/acme/demo; cached ${UNLISTED_TOKEN}\\n');
     process.exit(1);
-  case 'issue view': out({ number: 7, title: 't', state: 'OPEN', labels: [], comments: [], body: '' }); break;
+  case 'issue view':
+    // 착수 게이트(#471)는 관계 필드를 따로 묻는다. 빈 관계로 답해 ready 를 받는다.
+    if (argv.join(' ').includes('blockedBy')) {
+      const none = { nodes: [], totalCount: 0 };
+      out({ url: 'https://github.com/acme/demo/issues/7', parent: null, subIssues: none, blockedBy: none, blocking: none });
+    } else out({ number: 7, title: 't', state: 'OPEN', labels: [], comments: [], body: '', url: 'https://github.com/acme/demo/issues/7' });
+    break;
   case 'issue list': out([]); break;
   case 'repo view': out({ nameWithOwner: 'acme/demo', visibility: 'PUBLIC', defaultBranchRef: { name: 'main' } }); break;
   default: process.stderr.write('unsupported in fake gh: ' + argv.join(' ') + ' token=' + process.env.GH_TOKEN + '\\n'); process.exit(1);

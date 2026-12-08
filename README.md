@@ -85,7 +85,7 @@ Linux 에서는 Claude Code 설치 스크립트와 Codex 의 npm 설치를 실�
 | --- | --- |
 | git | 2.41 이상 |
 | Node.js | 18 이상. 22 이상을 권장합니다(최신 Playwright 는 20 이상이 필요합니다) |
-| GitHub CLI `gh` | 2.106.1 에서 확인했습니다 |
+| GitHub CLI `gh` | 2.94.0 이상(착수 게이트가 Blocked by·Parent 를 읽습니다). 2.106.1 에서 확인했습니다 |
 
 <details>
 <summary>Ubuntu 22.04 · 24.04</summary>
@@ -342,7 +342,7 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 
 * `issue.createMode: direct` 설정과 저장소 성숙도 게이트는 에이전트가 알아서 `issue-create` 를 부를 때만 적용됩니다. `/issue-create` 를 직접 부르면 둘 다 건너뜁니다.
 * 성숙도 게이트는 커밋 수, GitHub 원격, 이슈·PR 이력, 빌드 설정, 소스 파일 수를 봅니다. 커밋이 2개 이하이거나 충족한 신호가 1개 이하면 이슈 없이 진행하고, 2~3개면 한 번 묻습니다.
-* 이슈의 `## 선행 이슈` 가 끝나지 않았으면 `issue-start` 는 워크트리를 만들지 않습니다. 병행하는 것이 맞으면 `--allow-pending-predecessors` 를 붙입니다.
+* `issue-start` 는 착수 게이트를 통과해야 이슈를 수집하고 워크트리를 만듭니다. 본문 `## 선행 이슈` 와 GitHub 의 Blocked by 중 끝나지 않은 것이 있거나, 열린 sub-issue 가 남은 상위 이슈이거나, 상위 이슈가 막혔거나 닫혔거나, 이것들을 조회하지 못하면 멈춥니다. `issue-start.mjs gate <번호>` 로 미리 확인할 수 있습니다. 병행하는 것이 맞으면 `--allow-pending-predecessors` 를 붙입니다(닫힌 이슈·상위 이슈는 넘길 수 없습니다).
 * `issue-version` 은 한 번 부르면 bump PR 까지만 만듭니다. 그 PR 을 사람이 merge 한 뒤 같은 명령을 다시 불러야 태그와 릴리즈가 나갑니다. 갱신하는 버전 파일 6개의 경로가 samsara 저장소에 맞춰 고정돼 있어, 다른 저장소에서는 bump 가 거부됩니다.
 * `herdr-orch` 는 herdr 안에서만 동작합니다. 오케스트레이터 pane 은 코드를 고치지 않고 감시, 질문 전달, 통합 판단을 맡습니다.
 
