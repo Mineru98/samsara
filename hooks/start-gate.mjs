@@ -166,6 +166,11 @@ function shellAction(action) {
   if (action.kind === 'ambiguous') return deny(uncertainMessage);
   let repo;
   try { repo = context(action.cwd); } catch { return deny(uncertainMessage); }
+  if (action.kind === 'managed-ambiguous') {
+    if (!repo) return false;
+    try { return repo.managed || (repo.root && parseIssueRef(currentRef(repo)).kind !== 'other') ? deny(uncertainMessage) : false; }
+    catch { return deny(uncertainMessage); }
+  }
   if (!repo?.managed) return false;
   try { return checkGate(repo, action.kind === 'create' ? action.ref : currentRef(repo)); }
   catch { return deny(uncertainMessage); }

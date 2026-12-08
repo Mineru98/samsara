@@ -13,6 +13,13 @@ function substitutions(input) {
   for (let i = 0; i < input.length; i++) {
     const c = input[i];
     if (escaped) { output += c; escaped = false; continue; }
+    if (quote === 'ansi') {
+      output += c;
+      if (c === '\\') escaped = true;
+      else if (c === "'") quote = '';
+      continue;
+    }
+    if (!quote && c === '$' && input[i + 1] === "'") { output += "$'"; i++; quote = 'ansi'; continue; }
     if (c === '\\' && quote !== "'") { output += c; escaped = true; continue; }
     if (c === "'" && quote !== '"') { quote = quote ? '' : "'"; output += c; continue; }
     if (c === '"' && quote !== "'") { quote = quote ? '' : '"'; output += c; continue; }
@@ -45,6 +52,19 @@ function substitutions(input) {
   return { output, nested };
 }
 
+function unsafeQuoted(input) {
+  for (let i = 0; i < input.length - 1; i++) {
+    if (input[i] !== '$' || !["'", '"'].includes(input[i + 1])) continue;
+    const quote = input[i + 1];
+    for (let j = i + 2; j < input.length && input[j] !== quote; j++) {
+      if (quote === "'" && input[j] === '\\') return true;
+      if (quote === '"' && (input[j] === '$' || input[j] === '`')) return true;
+      if (quote === '"' && input[j] === '\\' && input[j + 1] === '"') j++;
+    }
+  }
+  return false;
+}
+
 function tokenize(input) {
   const tokens = [];
   let text = '', active = false, dynamic = false, quoted = false, quote = '', escaped = false;
@@ -55,6 +75,15 @@ function tokenize(input) {
   for (let i = 0; i < input.length; i++) {
     const c = input[i];
     if (escaped) { text += c; active = true; escaped = false; continue; }
+    if (quote === 'ansi') {
+      if (c === "'") quote = '';
+      else if (c === '\\') { dynamic = true; if (i + 1 < input.length) i++; }
+      else text += c;
+      continue;
+    }
+    if (!quote && c === '$' && (input[i + 1] === "'" || input[i + 1] === '"')) {
+      quote = input[++i] === "'" ? 'ansi' : '"'; quoted = true; active = true; continue;
+    }
     if (quote === "'") {
       if (c === "'") quote = '';
       else text += c;
@@ -258,11 +287,13 @@ function classify(words, cwd, deadline) {
     }
     break;
   }
+  if (words[i]?.dynamic) return { action: { kind: 'managed-ambiguous', cwd }, changes: true };
   const executable = name(words[i]?.text ?? '');
   const args = words.slice(i + 1);
   const isStart = executable === 'issue-start' || executable === 'issue-start.mjs';
   const scriptIndex = executable === 'node' ? args.findIndex(w => name(w.text) === 'issue-start.mjs') : -1;
   if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.text === '--allow-pending-predecessors' && !w.dynamic)) return { action: { kind: 'override' }, changes: true };
+  if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.dynamic)) return { action: { kind: 'managed-ambiguous', cwd }, changes: true };
   if (isStart || scriptIndex >= 0) return { action: null, changes: true };
   if (executable === 'cd' || executable === 'pushd' || executable === 'popd') return { cd: args, uncertain: true, action: null, changes: false };
   if (executable === 'eval' && args.length) {
@@ -296,6 +327,7 @@ function classify(words, cwd, deadline) {
     else { uncertain = true; }
   }
   if (failed) return { action: null, changes: false, unreachable: true };
+  if (args[j]?.dynamic) return { action: { kind: 'managed-ambiguous', cwd }, changes: true };
   const sub = args[j++]?.text;
   let action = null, changes = !['status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help'].includes(sub);
   if (sub === 'commit' || (sub === 'merge' && args.slice(j).some(w => w.text === '--continue'))) action = { kind: 'commit', cwd };
@@ -340,6 +372,13 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
   let normalized = '', quote = '';
   for (let i = 0; i < command.length; i++) {
     const c = command[i];
+    if (quote === 'ansi') {
+      normalized += c;
+      if (c === '\\' && i + 1 < command.length) normalized += command[++i];
+      else if (c === "'") quote = '';
+      continue;
+    }
+    if (!quote && c === '$' && command[i + 1] === "'") { normalized += "$'"; i++; quote = 'ansi'; continue; }
     if (c === '\\' && quote !== "'") {
       if (command[i + 1] === '\n') { i++; continue; }
       normalized += c;
@@ -368,12 +407,15 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
     words = []; preceding = token.op; redirection = false; redirectTarget = false;
   }
   segments.push({ words, preceding, following: null, redirection });
+  const unsafe = unsafeQuoted(command);
   const actions = expanded.nested.flatMap(text => shellActions(text, cwd, { deadline }).map(action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
     return action;
   }));
   let current = cwd, uncertain = false, stateChanged = false;
+  const inspected = new Set();
   for (const segment of segments) {
+    if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
     const result = classify(segment.words, current, deadline);
     if (result.cd) {
       const args = result.cd[0]?.text === '--' ? result.cd.slice(1) : result.cd;

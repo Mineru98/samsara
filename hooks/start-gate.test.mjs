@@ -224,6 +224,24 @@ test('설계서 §6 공개 hook 입력 표', async t => {
   }
 
   const shellCases = [
+    ['ANSI-C 명령어', "$'git' commit -m x", 'deny'],
+    ['ANSI-C 16진수 명령어', "$'\\x67it' commit -m x", 'deny'],
+    ['ANSI-C 8진수 명령어', "$'\\547it' commit -m x", 'deny'],
+    ['ANSI-C 8진수 우회 옵션', "node issue-start.mjs gate 42 --allow-pending-$'\\560redecessors'", 'deny'],
+    ['ANSI-C 16진수 출력도 거부', "printf %s $'\\x41'", 'deny'],
+    ['ANSI-C 유니코드 출력도 거부', "printf %s $'\\u0041'", 'deny'],
+    ['ANSI-C NUL 출력도 거부', "printf %s $'\\0'", 'deny'],
+    ['ANSI-C 제어 문자 출력도 거부', "printf %s $'\\cA'", 'deny'],
+    ['locale 인용 확장 거부', 'printf %s $"$HOME"', 'deny'],
+    ['locale 인용 명령 치환 거부', 'printf %s $"`printf x`"', 'deny'],
+    ['ANSI-C 이스케이프 없는 안전 출력', "printf %s $'safe'", 'delegate'],
+    ['locale 확장 없는 안전 출력', 'printf %s $"safe"', 'delegate'],
+    ['인접 인용 명령어', "g'i't commit -m x", 'deny'],
+    ['큰따옴표 명령어', '"git" commit -m x', 'deny'],
+    ['동적 명령어', '`printf git` commit -m x', 'deny'],
+    ['동적 Git 하위 명령', 'git "${SUBCOMMAND}" -m x', 'deny'],
+    ['ANSI-C 우회 옵션', "node issue-start.mjs gate 42 --allow-pending-$'predecessors'", 'deny'],
+    ['정상 조회', 'git status', 'delegate'],
     ['R2a env 직접 커밋', 'env git commit -m x', 'deny'],
     ['R2a 대입과 command 직접 커밋', 'LANG=C command -- git commit -m x', 'deny'],
     ['R2a sudo 직접 커밋', 'sudo git commit -m x', 'deny'],
@@ -253,6 +271,21 @@ test('설계서 §6 공개 hook 입력 표', async t => {
       bash(command, expected);
     });
   }
+  await t.test('인용 이스케이프는 ready여도 거부한다', () => {
+    setRecord(ready);
+    bash("printf %s $'\\547'", 'deny');
+    bash('printf %s $"$HOME"', 'deny');
+  });
+  await t.test('비관리 일반 저장소의 인용 이스케이프는 위임한다', () => {
+    const other = path.join(parent, 'unmanaged');
+    assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', other]).status, 0);
+    bash("printf %s $'\\547'", 'delegate', other);
+  });
+  await t.test('.issue 없는 이슈 브랜치에서도 인용 이스케이프를 거부한다', () => {
+    const other = path.join(parent, 'issue-branch');
+    assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', other]).status, 0);
+    bash("printf %s $'\\547'", 'deny', other);
+  });
   await t.test('R2c hook은 검사할 셸 명령을 실행하지 않는다', () => {
     const marker = path.join(parent, 'executed');
     setRecord(ready);
