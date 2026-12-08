@@ -48,7 +48,7 @@ function ledger(ctx, repo) {
 function save(ctx, value) { writeFileAtomic(ledgerPath(ctx), `${JSON.stringify(value, null, 2)}\n`); }
 function status(ctx, data) {
   const missing = ctx.plan.issues.filter(i => !data.entries[i.key]?.number).map(i => i.key);
-  const unresolved = ctx.plan.issues.filter(i => !data.entries[i.key]?.bodyDone || data.entries[i.key].relationsPending).map(i => i.key);
+  const unresolved = ctx.plan.issues.filter(i => data.entries[i.key]?.number && (!data.entries[i.key].bodyDone || data.entries[i.key].relationsPending)).map(i => i.key);
   const pendingMilestone = ctx.plan.issues.filter(i => !data.entries[i.key]?.milestoneDone).map(i => i.key);
   const tracking = Boolean(ctx.plan.trackingIssue && !data.tracking?.number);
   console.log(`UNREGISTERED=${JSON.stringify(missing)}`);
@@ -174,14 +174,61 @@ function applyMilestone(ctx, repo, data, issue) {
   entry.milestoneDone = true;
   save(ctx, data);
 }
+function expectedRelations(ctx, issue) {
+  return {
+    '선행 이슈': issue.predecessors.map(keyOf),
+    '후행 이슈': ctx.plan.issues.filter(candidate => candidate.predecessors.includes(`{{${issue.key}}}`)).map(candidate => candidate.key),
+  };
+}
+function relationBodyErrors(ctx, data, issue, body) {
+  const errors = [];
+  if (/\{\{|\}\}/.test(body)) errors.push('자리표시자 잔존');
+  const lines = body.split(/\r?\n/);
+  for (const [heading, keys] of Object.entries(expectedRelations(ctx, issue))) {
+    const starts = lines.flatMap((line, index) => line.trim() === `## ${heading}` ? [index] : []);
+    if (starts.length !== 1) { errors.push(`${heading} 구역 누락 또는 중복`); continue; }
+    const section = [];
+    for (const line of lines.slice(starts[0] + 1)) {
+      if (/^#{1,2}\s/.test(line)) break;
+      const text = line.trim();
+      if (/^[-*]\s/.test(text) || text === '없음' || /#\d|https?:\/\//.test(text)) section.push(text);
+    }
+    const targets = keys.map(key => data.entries[key]);
+    if (targets.some(target => !target?.number)) { errors.push(`${heading} 대상 미등록`); continue; }
+    if (!keys.length) {
+      if (section.length !== 1 || section[0] !== '없음') errors.push(`${heading} 관계 불일치`);
+      continue;
+    }
+    const unmatched = new Set(keys);
+    for (const line of section) {
+      const item = line.match(/^[-*]\s+(?:\[[ xX]\]\s+)?(.*)$/)?.[1];
+      const key = keys.find(k => {
+        const entry = data.entries[k];
+        const link = `[#${entry.number}](${entry.url})`;
+        if (item === link) return true;
+        if (!item?.startsWith(`${link} `)) return false;
+        return !/#\d|https?:\/\//.test(item.slice(link.length));
+      });
+      if (!key || !unmatched.delete(key)) errors.push(`${heading} 링크 또는 관계 불일치`);
+    }
+    if (unmatched.size) errors.push(`${heading} 관계 누락`);
+  }
+  return errors;
+}
 function applyBody(ctx, repo, data, issue) {
   const entry = data.entries[issue.key];
-  const desired = render(ctx, issue, data, entry.initialBody);
-  if (/\{\{[^}]+\}\}/.test(desired)) return;
+  entry.bodyDone = false;
+  save(ctx, data);
   const remote = view(repo, entry.number);
-  if (remote.body !== desired) {
-    if (remote.body !== entry.initialBody) throw new Error(`${issue.key}: 원격 본문이 변경되어 자동으로 덮어쓰지 않는다`);
-    gh(['issue', 'edit', String(entry.number), '--repo', repo, '--body-file', bodyFile(ctx, issue.key, desired)]);
+  const errors = relationBodyErrors(ctx, data, issue, remote.body);
+  if (errors.length) {
+    const keys = [...new Set(Object.values(expectedRelations(ctx, issue)).flat())];
+    const replacements = keys.map(key => {
+      const target = data.entries[key];
+      const title = ctx.plan.issues.find(item => item.key === key).title;
+      return target?.number ? `{{${key}}} → [#${target.number}](${target.url}) ${title}` : `{{${key}}} → 미등록`;
+    });
+    throw new Error(`${entry.url}: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (${errors.join(', ')}). 치환: ${replacements.join('; ') || '없음'}`);
   }
   entry.bodyDone = true;
   save(ctx, data);
@@ -328,7 +375,7 @@ function verify(ctx, repo, data) {
     const labels = r.labels.map(l => typeof l === 'string' ? l : l.name);
     for (const label of [issue.type, ctx.plan.version]) if (!labels.includes(label)) errors.push(`${issue.key}: 라벨 누락 ${label}`);
     if (r.milestone?.title !== issue.milestone) errors.push(`${issue.key}: 마일스톤 불일치`);
-    if (/\{\{[^}]+\}\}/.test(r.body)) errors.push(`${issue.key}: 자리표시자 잔존`);
+    for (const problem of relationBodyErrors(ctx, data, issue, r.body)) errors.push(`${issue.key}: ${problem}`);
     const expected = issue.predecessors.map(token => data.entries[keyOf(token)]?.number).filter(Boolean).sort((a, b) => a - b);
     const actual = predecessorNumbers(r.body).sort((a, b) => a - b);
     if (JSON.stringify(expected) !== JSON.stringify(actual)) errors.push(`${issue.key}: 계획 선행 관계 불일치`);
