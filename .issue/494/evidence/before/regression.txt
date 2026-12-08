@@ -1,0 +1,67 @@
+▶ create 는 저장소 이름의 대소문자를 무시하되 실제 다른 저장소 관계는 거부한다(#494)
+  ✖ 열린 선행 (296.666937ms)
+  ✖ 열린 Parent (170.949428ms)
+  ✔ 다른 저장소 선행 (333.332722ms)
+  ✔ 다른 저장소 Parent (343.154043ms)
+✖ create 는 저장소 이름의 대소문자를 무시하되 실제 다른 저장소 관계는 거부한다(#494) (1145.403233ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1227.781764
+
+✖ failing tests:
+
+test at skills/issue-create/scripts/issue-create.test.mjs:975:13
+✖ 열린 선행 (296.666937ms)
+  AssertionError [ERR_ASSERTION]: DEPENDENCY_CHECK=ok
+  ✗ #0 의 다른 저장소 선행 관계를 확인할 수 없다: https://github.com/LOCAL/Proj/issues/10
+    관계를 걸 수 없는 상태라 등록하지 않았다.
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-494/skills/issue-create/scripts/issue-create.test.mjs:979:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-494/skills/issue-create/scripts/issue-create.test.mjs:975:13)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-create/scripts/issue-create.test.mjs:975:13
+✖ 열린 Parent (170.949428ms)
+  AssertionError [ERR_ASSERTION]: ✗ #0 의 다른 저장소 Parent 사슬을 확인할 수 없다: https://github.com/LOCAL/Proj/issues/5
+    관계를 걸 수 없는 상태라 등록하지 않았다.
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-494/skills/issue-create/scripts/issue-create.test.mjs:979:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-494/skills/issue-create/scripts/issue-create.test.mjs:975:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
