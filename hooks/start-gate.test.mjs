@@ -224,6 +224,31 @@ test('설계서 §6 공개 hook 입력 표', async t => {
   }
 
   const shellCases = [
+    ['로그인 하위 셸', "bash -lc 'git commit -m test'", 'deny'],
+    ['비인용 heredoc 치환', "cat <<EOF\n'$(git commit -m test)'\nEOF", 'deny'],
+    ['셸 스크립트 파일', 'dash script.sh', 'deny'],
+    ['셸 표준 입력', 'ksh', 'deny'],
+    ['대화형 셸 명령', 'zsh -ic true', 'deny'],
+    ['fish 스크립트', 'fish script.fish', 'deny'],
+    ['eval 재해석', "eval 'printf hello'", 'deny'],
+    ['source 스크립트', 'source ./script', 'deny'],
+    ['점 명령 스크립트', '. ./script', 'deny'],
+    ['exec 셸', 'exec bash -c true', 'deny'],
+    ['xargs git', 'xargs git status', 'deny'],
+    ['nohup 셸', 'nohup sh script.sh', 'deny'],
+    ['timeout git', 'timeout 5 git status', 'deny'],
+    ['builtin git', 'builtin git status', 'deny'],
+    ['env git 조회', 'env git status', 'deny'],
+    ['command git 조회', 'command git status', 'deny'],
+    ['here-string', 'grep x <<< text', 'deny'],
+    ['탭 제거 heredoc', 'cat <<-EOF\nhello\nEOF', 'deny'],
+    ['비인용 명령 치환', 'printf %s $(printf x)', 'deny'],
+    ['큰따옴표 명령 치환', 'printf %s "$(printf x)"', 'deny'],
+    ['백틱 치환', 'printf %s `printf x`', 'deny'],
+    ['프로세스 입력 치환', 'diff <(printf a) file', 'deny'],
+    ['프로세스 출력 치환', 'printf a > >(cat)', 'deny'],
+    ['단일 인용 리터럴 치환', "printf %s '$(printf x)'", 'delegate'],
+    ['래퍼 일반 명령', 'timeout 5 printf x', 'delegate'],
     ['ANSI-C 명령어', "$'git' commit -m x", 'deny'],
     ['ANSI-C 16진수 명령어', "$'\\x67it' commit -m x", 'deny'],
     ['ANSI-C 8진수 명령어', "$'\\547it' commit -m x", 'deny'],
@@ -271,6 +296,12 @@ test('설계서 §6 공개 hook 입력 표', async t => {
       bash(command, expected);
     });
   }
+  await t.test('재해석 범주는 ready여도 거부한다', () => {
+    setRecord(ready);
+    for (const command of ["bash -lc 'git commit -m test'", "cat <<EOF\n'$(git commit -m test)'\nEOF", 'printf x; . ./script', 'xargs -I{} git status', 'env git status', 'printf %s $(printf x)', 'cat <<< text']) {
+      bash(command, 'deny');
+    }
+  });
   await t.test('인용 이스케이프는 ready여도 거부한다', () => {
     setRecord(ready);
     bash("printf %s $'\\547'", 'deny');
@@ -280,6 +311,8 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     const other = path.join(parent, 'unmanaged');
     assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', other]).status, 0);
     bash("printf %s $'\\547'", 'delegate', other);
+    bash("bash -lc 'printf x'", 'delegate', other);
+    bash('cat <<< text', 'delegate', other);
   });
   await t.test('.issue 없는 이슈 브랜치에서도 인용 이스케이프를 거부한다', () => {
     const other = path.join(parent, 'issue-branch');
@@ -293,9 +326,8 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     assert.notEqual(spawnSync('test', ['-e', marker]).status, 0);
     assert.equal(output?.permissionDecision, 'deny');
   });
-  for (const command of ['env git commit -m x', 'wt switch -c feat/42-new']) {
-    await t.test(`R2a ready 정상 대조 ${command}`, () => { setRecord(ready); bash(command, 'delegate'); });
-  }
+  await t.test('래퍼를 통한 git은 ready여도 거부', () => { setRecord(ready); bash('env git commit -m x', 'deny'); });
+  await t.test('wt 생성은 ready면 위임', () => { setRecord(ready); bash('wt switch -c feat/42-new', 'delegate'); });
   for (const permission_mode of ['default', 'bypassPermissions']) {
     await t.test(`C1 override ${permission_mode}`, () => {
       setRecord(ready);
@@ -410,6 +442,8 @@ test('R2 독립 리뷰의 불확실한 셸 후보는 ready로도 위임하지 �
     ['외부에서 cd 세미콜론', parent, `cd ${quote(repo)}; git commit -m test`],
     ['외부에서 cd 줄바꿈', parent, `cd ${quote(repo)}\ngit commit -m test`],
     ['외부에서 env -C', parent, `env -C ${quote(repo)} git commit -m test`],
+    ['외부에서 env -C git 조회', parent, `env -C ${quote(repo)} git status`],
+    ['외부에서 래퍼 git -C 조회', parent, `env git -C ${quote(repo)} status`],
     ['외부에서 git --git-dir', parent, `git --git-dir ${quote(path.join(repo, '.git'))} commit -m test`],
     ['git --work-tree', repo, `git --work-tree ${quote(repo)} commit -m test`],
     ['외부에서 git --git-dir 및 --work-tree', parent, `git --git-dir=${quote(path.join(repo, '.git'))} --work-tree=${quote(repo)} commit -m test`],
@@ -435,7 +469,6 @@ test('R2 독립 리뷰의 불확실한 셸 후보는 ready로도 위임하지 �
   const supportedCases = [
     ['직접 커밋', repo, 'git commit -m test'],
     ['직접 병합 계속', repo, 'git merge --continue'],
-    ['env와 command 커밋', repo, 'env LANG=C command -- git commit -m test'],
     ['worktree add', repo, 'git worktree add -b feat/42-new ../new'],
     ['checkout -b', repo, 'git checkout -b feat/42-new'],
     ['switch -c', repo, 'git switch -c feat/42-new'],

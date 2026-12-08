@@ -6,6 +6,33 @@ const harmlessAssignments = new Set(['LANG', 'LC_ALL', 'TZ', 'TERM', 'NO_COLOR']
 const issueRef = value => /^[^/]+\/\d+-[^/]+$/.test(value);
 const assignment = value => /^[a-zA-Z_][a-zA-Z0-9_]*=/.test(value);
 const name = value => path.basename(value);
+const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
+const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command', 'builtin']);
+
+function reinterpretedWords(words) {
+  const names = words.map(word => name(word.text));
+  if (names.some((word, index) => shells.has(word) || ['eval', 'source'].includes(word)
+    || (word === '.' && (words.slice(0, index).every(item => assignment(item.text)) || wrappers.has(names[index - 1]))))) return true;
+  return names.some((word, index) => wrappers.has(word) && words.slice(index + 1).some(next => {
+    const target = name(next.text);
+    return next.dynamic || shells.has(target) || target === 'git' || (word === 'env' && ['-S', '--split-string'].includes(next.text));
+  }));
+}
+
+function reinterpretedSyntax(input) {
+  let quote = '', escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (escaped) { escaped = false; continue; }
+    if (c === '\\' && quote !== "'") { escaped = true; continue; }
+    if (c === "'" && quote !== '"') { quote = quote ? '' : "'"; continue; }
+    if (c === '"' && quote !== "'") { quote = quote ? '' : '"'; continue; }
+    if (quote === "'") continue;
+    if (c === '`' || (c === '$' && input[i + 1] === '(')) return true;
+    if (!quote && ((c === '<' && ['<', '('].includes(input[i + 1])) || (c === '>' && input[i + 1] === '('))) return true;
+  }
+  return false;
+}
 
 function substitutions(input) {
   let output = '', quote = '', escaped = false;
@@ -270,10 +297,6 @@ function classify(words, cwd, deadline) {
     if (name(word) === 'env' || name(word) === 'command') {
       const prefix = name(word); i++;
       if (prefix === 'command' && ['-v', '-V'].includes(words[i]?.text)) return { action: null, changes: false };
-      if (prefix === 'env' && ['-S', '--split-string'].includes(words[i]?.text) && words[i + 1]) {
-        const nested = shellActions(words[i + 1].text, cwd, { deadline }).map(action => action.kind === 'commit' || action.kind === 'create' ? { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind } : action);
-        return { nested, changes: true };
-      }
       if (words[i]?.text === '--') i++;
       else if (words[i]?.text.startsWith('-')) {
         uncertain = true;
@@ -296,14 +319,6 @@ function classify(words, cwd, deadline) {
   if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.dynamic)) return { action: { kind: 'managed-ambiguous', cwd }, changes: true };
   if (isStart || scriptIndex >= 0) return { action: null, changes: true };
   if (executable === 'cd' || executable === 'pushd' || executable === 'popd') return { cd: args, uncertain: true, action: null, changes: false };
-  if (executable === 'eval' && args.length) {
-    const nested = shellActions(args.map(arg => arg.text).join(' '), cwd, { deadline }).map(a => a.kind === 'commit' || a.kind === 'create' ? { kind: 'ambiguous', cwd, candidate: a.kind } : a);
-    return { nested, changes: true };
-  }
-  if ((executable === 'sh' || executable === 'bash' || executable === 'zsh') && args[0]?.text === '-c' && args[1]) {
-    const nested = shellActions(args[1].text, cwd, { deadline }).map(a => a.kind === 'commit' ? { kind: 'ambiguous', cwd, candidate: 'commit' } : a.kind === 'create' ? { kind: 'ambiguous', cwd, candidate: 'create' } : a);
-    return { nested, changes: true };
-  }
   if (executable === 'wt' && args[0]?.text === 'switch') {
     const action = branchAction(cwd, args.slice(1), 'wt', deadline);
     return { action: uncertain && action?.kind === 'create' ? { kind: 'ambiguous', cwd, candidate: 'create' } : action, changes: true };
@@ -407,11 +422,17 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
     words = []; preceding = token.op; redirection = false; redirectTarget = false;
   }
   segments.push({ words, preceding, following: null, redirection });
-  const unsafe = unsafeQuoted(command);
-  const actions = expanded.nested.flatMap(text => shellActions(text, cwd, { deadline }).map(action => {
+  const unsafeSyntax = reinterpretedSyntax(normalized);
+  const allWords = tokenize(normalized).filter(token => !token.op);
+  const unsafe = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords)
+    || segments.some(segment => reinterpretedWords(segment.words));
+  const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline }).map(action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
     return action;
   }));
+  if (unsafe && allWords.some(word => /^(?:-C|--(?:chdir|git-dir|work-tree)(?:=|$))/.test(word.text))) {
+    actions.push({ kind: 'ambiguous', cwd });
+  }
   let current = cwd, uncertain = false, stateChanged = false;
   const inspected = new Set();
   for (const segment of segments) {
