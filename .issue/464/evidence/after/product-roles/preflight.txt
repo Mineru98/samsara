@@ -1,0 +1,21 @@
+#464 product roles 사전 점검
+
+판정: INCONCLUSIVE. 실제 모델 실행과 독립 설치는 하지 않았다. 네 스킬의 실제 단계, 여섯 자식의 직접 호출, 자식 입력 전문, 과제 결과는 모두 미검증이다.
+
+이번 실행에서 확인한 사실
+- 로컬 Codex CLI는 0.174.0이고 운영체제는 Linux aarch64다. `codex exec --help`는 sandbox가 모델 생성 셸 명령의 실행 정책이라고 설명한다. `--ignore-user-config`는 인증에 CODEX_HOME을 계속 사용한다고 설명한다. 두 설명만으로 인증 파일에 대한 모델 도구의 읽기 차단은 입증되지 않는다.
+- 기존 remote-boundary/method.txt의 합성 실험은 workspace-write sandbox CLI가 합성 홈의 인증 표식 파일을 읽었다고 기록한다. 해당 실험은 실제 app-server 모델 도구의 권한을 입증하지 않는다.
+- 기존 standalone-product/method.txt는 인증 파일 제거 후 실행한 이전 외부 격리 실험에도 프로세스 메모리, 열린 파일 디스크립터, 변형된 인증값 및 이후 쓰이는 파일에 관한 한계가 있다고 기록한다. 이 구성은 제품 자체 sandbox만 사용하는 실행도 아니었다.
+- 따라서 실제 인증을 쓰는 제품 실행에서 모델에 비밀이 전달될 가능성을 배제할 근거를 확보하지 못했다. 사용자 제한에 따라 인증 사본을 만들지 않았고 모델 서비스에 요청하지 않았다. 임시 인증 파일과 HOME을 만들지 않았으므로 삭제 확인 대상도 없었다.
+- 작업 트리 HEAD의 네 스킬은 tracked 및 untracked 변경이 없었다. 로컬 origin/main 추적 참조와 비교하면 issue-create 스크립트와 테스트 두 파일에 차이가 있다. 역할 TOML의 차이는 없었다. 원격을 조회하지 않았으므로 현재 공개 원격 상태는 확인하지 않았다.
+- 일곱 역할 TOML이 추적된다. 그중 Yamato는 resolver 제품 경로이며, 요청한 여섯 자식 직접 호출과 구분한다. 이번 범위에서 Yamato나 구버전 resolver를 실행하지 않았다.
+
+재현 가능한 읽기 전용 점검
+- `codex --version`
+- `codex exec --help`
+- `git diff --quiet HEAD -- skills/issue-create skills/issue-start skills/issue-end skills/issue-merge`
+- `git status --short --untracked-files=all -- skills/issue-create skills/issue-start skills/issue-end skills/issue-merge`
+- `git diff --stat refs/remotes/origin/main -- skills/issue-create skills/issue-start skills/issue-end skills/issue-merge`
+- `git diff --name-status refs/remotes/origin/main -- 'skills/issue-*/agents/roles/*.toml'`
+
+여기서 git 명령은 해당 이슈 워크트리에서 실행한다. 기존 증거는 이전 실행의 보고이며 이번 실행의 새 모델 관찰로 취급하지 않는다.

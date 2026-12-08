@@ -1,0 +1,96 @@
+=== create run 1 ===
+--- stdout ---
+DEPENDENCY_CHECK=ok
+  .gitignore 에 .issue 블록을 추가했다.
+✓ 이슈 생성 완료 — #123 test
+  요청 기록: .issue/123/request.md
+
+ISSUE_NUMBER=123
+ISSUE_URL=https://github.com/local/proj/issues/123
+VERSION_LABEL=
+  관계 연결: Parent #5
+  관계 연결: Blocked by #10
+  관계 연결: Blocking #11
+RELATIONS=incomplete
+NEXT=/issue-start #123
+--- stderr ---
+✗ #123 관계 연결이 끝나지 않았다: Blocked by #10, Blocking #11 — HTTP 502
+  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link 123 --parent 5 --repo github.com/local/proj
+--- exit ---
+3
+=== create run 2 ===
+--- stdout ---
+DEPENDENCY_CHECK=ok
+  .gitignore 에 .issue 블록을 추가했다.
+✓ 이슈 생성 완료 — #123 test
+  요청 기록: .issue/123/request.md
+
+ISSUE_NUMBER=123
+ISSUE_URL=https://github.com/local/proj/issues/123
+VERSION_LABEL=
+  관계 연결: Parent #5
+  관계 연결: Blocked by #10
+  관계 연결: Blocking #11
+RELATIONS=incomplete
+NEXT=/issue-start #123
+--- stderr ---
+✗ #123 관계 연결이 끝나지 않았다: Blocked by #10, Blocking #11 — HTTP 502
+  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link 123 --parent 5 --repo github.com/local/proj
+--- exit ---
+3
+=== create run 3 ===
+--- stdout ---
+DEPENDENCY_CHECK=ok
+  .gitignore 에 .issue 블록을 추가했다.
+✓ 이슈 생성 완료 — #123 test
+  요청 기록: .issue/123/request.md
+
+ISSUE_NUMBER=123
+ISSUE_URL=https://github.com/local/proj/issues/123
+VERSION_LABEL=
+  관계 연결: Parent #5
+  관계 연결: Blocked by #10
+  관계 연결: Blocking #11
+RELATIONS=incomplete
+NEXT=/issue-start #123
+--- stderr ---
+✗ #123 관계 연결이 끝나지 않았다: Blocked by #10, Blocking #11 — HTTP 502
+  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link 123 --parent 5 --repo github.com/local/proj
+--- exit ---
+3
+=== link run 1 ===
+--- stdout ---
+DEPENDENCY_CHECK=ok
+  관계 연결: Parent #5
+  관계 연결: Blocked by #10
+  관계 연결: Blocking #11
+RELATIONS=incomplete
+--- stderr ---
+✗ #20 관계 연결이 끝나지 않았다: Blocked by #10, Blocking #11 — HTTP 502
+  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link 20 --parent 5 --repo github.com/local/proj
+--- exit ---
+3
+=== link run 2 ===
+--- stdout ---
+DEPENDENCY_CHECK=ok
+  관계 연결: Parent #5
+  관계 연결: Blocked by #10
+  관계 연결: Blocking #11
+RELATIONS=incomplete
+--- stderr ---
+✗ #20 관계 연결이 끝나지 않았다: Blocked by #10, Blocking #11 — HTTP 502
+  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link 20 --parent 5 --repo github.com/local/proj
+--- exit ---
+3
+=== link run 3 ===
+--- stdout ---
+DEPENDENCY_CHECK=ok
+  관계 연결: Parent #5
+  관계 연결: Blocked by #10
+  관계 연결: Blocking #11
+RELATIONS=incomplete
+--- stderr ---
+✗ #20 관계 연결이 끝나지 않았다: Blocked by #10, Blocking #11 — HTTP 502
+  이슈를 다시 만들지 말고 link 로 채운다: issue-create.mjs link 20 --parent 5 --repo github.com/local/proj
+--- exit ---
+3

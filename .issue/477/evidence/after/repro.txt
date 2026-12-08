@@ -1,0 +1,16 @@
+$ node --test
+ℹ tests 1595
+ℹ pass 1593
+ℹ fail 0
+ℹ skipped 2
+[exited with code 0]
+
+$ sh scripts/release-check.sh
+scripts/release-check.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+TOTAL tests=1595 pass=1593 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=0
+verify-distribution exit=0
+RELEASE_CHECK=pass
+exit=0
