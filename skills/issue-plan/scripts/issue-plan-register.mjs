@@ -188,7 +188,7 @@ function relationBodyErrors(ctx, data, issue, body) {
     if (starts.length !== 1 || lines[starts[0]].trimEnd() !== `## ${heading}`) { errors.push(`${heading} 구역 누락 또는 중복`); continue; }
     const section = [];
     for (const line of lines.slice(starts[0] + 1)) {
-      if (/^#{1,2}\s/.test(line)) break;
+      if (/^ {0,3}#{1,2}\s/.test(line)) break;
       if (/\{\{/.test(line)) errors.push('자리표시자 잔존');
       const text = line.trim();
       if (/^[-*]\s/.test(text) || text === '없음' || /#\d|https?:\/\//.test(text)) section.push(text);
