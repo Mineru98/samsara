@@ -1,0 +1,11 @@
+f60530bad5966e7bc3ac5f1cd2344da46e3a83d3
+사용법: node issue-plan.mjs lint <plan.json>
+
+  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+  -h, --help 사용법을 보인다
+✗ 알 수 없는 명령: status
+
+사용법: node issue-plan.mjs lint <plan.json>
+
+  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+  -h, --help 사용법을 보인다

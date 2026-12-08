@@ -1,0 +1,291 @@
+✖ 등록 전 status는 다섯 항목을 미완료로 보고한다 (40.125987ms)
+✖ 다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완성한다 (44.362123ms)
+✖ 중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재개한다 (52.406827ms)
+✖ 생성 응답이 불확실하면 제목 검색 없이 재생성하지 않는다 (35.070168ms)
+✖ verify는 원격 대칭 누락 오류를 읽기 전용으로 보고한다 (78.381633ms)
+✖ verify는 원격 순환 오류를 읽기 전용으로 보고한다 (60.62678ms)
+✖ verify는 원격 마일스톤 순서 오류를 읽기 전용으로 보고한다 (85.885761ms)
+✖ verify는 원격 자리표시자 오류를 읽기 전용으로 보고한다 (60.039051ms)
+✖ Jira 공급자는 등록 전에 이유를 밝히고 중단한다 (51.416281ms)
+✖ 본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 등록을 중단한다 (63.076593ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 0
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 631.540304
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:11:1
+✖ 등록 전 status는 다섯 항목을 미완료로 보고한다 (40.125987ms)
+  AssertionError [ERR_ASSERTION]: ✗ 알 수 없는 명령: status
+  
+  사용법: node issue-plan.mjs lint <plan.json>
+  
+    lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+    -h, --help 사용법을 보인다
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:29:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:147:1
+✖ 다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완성한다 (44.362123ms)
+  AssertionError [ERR_ASSERTION]: 
+  ✗ 알 수 없는 명령: status
+  
+  사용법: node issue-plan.mjs lint <plan.json>
+  
+    lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+    -h, --help 사용법을 보인다
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:150:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:176:1
+✖ 중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재개한다 (52.406827ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(issueFor(f, partial, 'P01'))
+  
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:180:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:190:1
+✖ 생성 응답이 불확실하면 제목 검색 없이 재생성하지 않는다 (35.070168ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /CREATE_UNCERTAIN|불확실/. Input:
+  
+  '\n' +
+    '✗ 알 수 없는 명령: register\n' +
+    '\n' +
+    '사용법: node issue-plan.mjs lint <plan.json>\n' +
+    '\n' +
+    '  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다\n' +
+    '  -h, --help 사용법을 보인다\n'
+  
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:193:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n✗ 알 수 없는 명령: register\n\n사용법: node issue-plan.mjs lint <plan.json>\n\n  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다\n  -h, --help 사용법을 보인다\n',
+    expected: /CREATE_UNCERTAIN|불확실/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:209:3
+✖ verify는 원격 대칭 누락 오류를 읽기 전용으로 보고한다 (78.381633ms)
+  AssertionError [ERR_ASSERTION]: 
+  ✗ 알 수 없는 명령: register
+  
+  사용법: node issue-plan.mjs lint <plan.json>
+  
+    lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+    -h, --help 사용법을 보인다
+  
+  
+  2 !== 0
+  
+      at registerAll (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:143:10)
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:210:53)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:209:3
+✖ verify는 원격 순환 오류를 읽기 전용으로 보고한다 (60.62678ms)
+  AssertionError [ERR_ASSERTION]: 
+  ✗ 알 수 없는 명령: register
+  
+  사용법: node issue-plan.mjs lint <plan.json>
+  
+    lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+    -h, --help 사용법을 보인다
+  
+  
+  2 !== 0
+  
+      at registerAll (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:143:10)
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:210:53)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:209:3
+✖ verify는 원격 마일스톤 순서 오류를 읽기 전용으로 보고한다 (85.885761ms)
+  AssertionError [ERR_ASSERTION]: 
+  ✗ 알 수 없는 명령: register
+  
+  사용법: node issue-plan.mjs lint <plan.json>
+  
+    lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+    -h, --help 사용법을 보인다
+  
+  
+  2 !== 0
+  
+      at registerAll (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:143:10)
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:210:53)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:209:3
+✖ verify는 원격 자리표시자 오류를 읽기 전용으로 보고한다 (60.039051ms)
+  AssertionError [ERR_ASSERTION]: 
+  ✗ 알 수 없는 명령: register
+  
+  사용법: node issue-plan.mjs lint <plan.json>
+  
+    lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
+    -h, --help 사용법을 보인다
+  
+  
+  2 !== 0
+  
+      at registerAll (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:143:10)
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:210:53)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:220:1
+✖ Jira 공급자는 등록 전에 이유를 밝히고 중단한다 (51.416281ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /jira/i. Input:
+  
+  '\n' +
+    '✗ 알 수 없는 명령: register\n' +
+    '\n' +
+    '사용법: node issue-plan.mjs lint <plan.json>\n' +
+    '\n' +
+    '  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다\n' +
+    '  -h, --help 사용법을 보인다\n'
+  
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:224:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n✗ 알 수 없는 명령: register\n\n사용법: node issue-plan.mjs lint <plan.json>\n\n  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다\n  -h, --help 사용법을 보인다\n',
+    expected: /jira/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:227:1
+✖ 본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 등록을 중단한다 (63.076593ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /본문|섹션|body/i. Input:
+  
+  '\n' +
+    '✗ 알 수 없는 명령: register\n' +
+    '\n' +
+    '사용법: node issue-plan.mjs lint <plan.json>\n' +
+    '\n' +
+    '  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다\n' +
+    '  -h, --help 사용법을 보인다\n'
+  
+      at TestContext.<anonymous> (file:///[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:232:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n✗ 알 수 없는 명령: register\n\n사용법: node issue-plan.mjs lint <plan.json>\n\n  lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다\n  -h, --help 사용법을 보인다\n',
+    expected: /본문|섹션|body/i,
+    operator: 'match',
+    diff: 'simple'
+  }

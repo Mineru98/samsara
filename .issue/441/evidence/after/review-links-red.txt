@@ -1,0 +1,47 @@
+✖ 추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verify가 실패한다 (4040.548531ms)
+✖ verify는 원격 잘못된 관계 링크 오류를 읽기 전용으로 보고한다 (2918.857171ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7012.065907
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:215:1
+✖ 추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verify가 실패한다 (4040.548531ms)
+  AssertionError [ERR_ASSERTION]: VERIFY=ok
+  
+  
+      at TestContext.<anonymous> (file://[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:235:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:294:3
+✖ verify는 원격 잘못된 관계 링크 오류를 읽기 전용으로 보고한다 (2918.857171ms)
+  AssertionError [ERR_ASSERTION]: VERIFY=ok
+  
+  
+      at TestContext.<anonymous> (file://[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:298:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }

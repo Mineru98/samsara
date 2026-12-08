@@ -1,0 +1,41 @@
+✖ 생성 성공 뒤 번호를 읽지 못하면 재실행해도 중복 생성하지 않는다 (1811.499624ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1865.707297
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:261:1
+✖ 생성 성공 뒤 번호를 읽지 못하면 재실행해도 중복 생성하지 않는다 (1811.499624ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /CREATE_UNCERTAIN|불확실/. Input:
+  
+  'UNREGISTERED=["P04","P03"]\n' +
+    'UNRESOLVED=["P04","P02","P03"]\n' +
+    'MILESTONE_PENDING=["P04","P03"]\n' +
+    'TRACKING_PENDING=0\n' +
+    'PLAN_COMPLETE=0\n' +
+    '\n' +
+    'ERROR=P03: 생성 실패: DUPLICATE_REVIEW_RESULTS=\n' +
+    'DEPENDENCY_CHECK=ok\n' +
+    '\n' +
+    '✗ 이슈 생성 실패: 이슈 번호 파싱 실패:\n' +
+    'invalid response\n' +
+    'ERROR=P04: 선행 이슈 미등록\n'
+  
+      at TestContext.<anonymous> (file://[worktree]/skills/issue-plan/scripts/issue-plan-register.test.mjs:265:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'UNREGISTERED=["P04","P03"]\nUNRESOLVED=["P04","P02","P03"]\nMILESTONE_PENDING=["P04","P03"]\nTRACKING_PENDING=0\nPLAN_COMPLETE=0\n\nERROR=P03: 생성 실패: DUPLICATE_REVIEW_RESULTS=\nDEPENDENCY_CHECK=ok\n\n✗ 이슈 생성 실패: 이슈 번호 파싱 실패:\ninvalid response\nERROR=P04: 선행 이슈 미등록\n',
+    expected: /CREATE_UNCERTAIN|불확실/,
+    operator: 'match',
+    diff: 'simple'
+  }

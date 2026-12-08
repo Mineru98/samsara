@@ -1,0 +1,10 @@
+✔ 추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verify가 실패한다 (4479.387002ms)
+✔ verify는 원격 잘못된 관계 링크 오류를 읽기 전용으로 보고한다 (2725.144536ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7238.513225
