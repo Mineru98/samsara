@@ -235,7 +235,7 @@ function reconcileVersionLabel(ctx, repo, data, entry) {
   catch (error) { entry.versionLabelDone = false; throw error; }
 }
 function register(ctx, repo, data) {
-  ctx.resuming = [...Object.values(data.entries), data.tracking].some(entry => entry?.state === 'created');
+  ctx.resuming = existsSync(ledgerPath(ctx));
   for (const entry of [...Object.values(data.entries), data.tracking]) {
     if (entry?.state === 'created') entry.versionLabelDone = false;
   }
@@ -279,7 +279,7 @@ function register(ctx, repo, data) {
       const file = bodyFile(ctx, key, body);
       data.entries[key] = { state: 'creating', initialBody: body };
       save(ctx, data);
-      const result = create(argsFor(repo, issue, ctx.plan, file, review));
+      const result = create([...argsFor(repo, issue, ctx.plan, file, review), ...(ctx.resuming && ctx.approvedVersionLabel !== ctx.plan.version ? ['--require-existing-version-label'] : [])]);
       const output = `${result.stdout || ''}\n${result.stderr || ''}`;
       const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(output)?.[1]);
       const url = /^ISSUE_URL=(\S+)$/m.exec(output)?.[1];
@@ -311,7 +311,7 @@ function register(ctx, repo, data) {
         const file = bodyFile(ctx, issue.key, trackingBody(ctx, data));
         const review = reviewFile(ctx, issue, targets);
         data.tracking = { state: 'creating' }; save(ctx, data);
-        const r = create(argsFor(repo, issue, ctx.plan, file, review));
+        const r = create([...argsFor(repo, issue, ctx.plan, file, review), ...(ctx.resuming && ctx.approvedVersionLabel !== ctx.plan.version ? ['--require-existing-version-label'] : [])]);
         const out = `${r.stdout || ''}\n${r.stderr || ''}`;
         const number = Number(/^ISSUE_NUMBER=(\d+)$/m.exec(out)?.[1]);
         const url = /^ISSUE_URL=(\S+)$/m.exec(out)?.[1];

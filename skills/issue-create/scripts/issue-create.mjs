@@ -117,6 +117,7 @@ create options:
   --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
   --no-status          생성 후 status:open 자동 부착을 생략한다
   --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
+  --require-existing-version-label  버전 라벨이 없거나 조회할 수 없으면 생성하지 않고 중단한다
   --no-version         대상 버전 라벨(version:X.Y.Z) 자동 부착을 생략한다
                        --label version:X.Y.Z 를 직접 넘기면 --bump·--no-version 보다 그 값이 우선한다
                        현재 origin과 다른 저장소에는 자동으로 붙이지 않는다
@@ -949,6 +950,11 @@ function cmdCreate(root, opts, tracker) {
 
   // 없는 라벨을 넘기면 등록이 통째로 실패한다. 버전 라벨은 메타데이터라 못 만들면 빼고 등록한다.
   const attachedVersions = versionLabels.filter((label) => {
+    if (opts.requireExistingVersionLabel) {
+      if ((tracker.labelList(label) ?? []).some(item => item.name === label)) return true;
+      console.error(`✗ 버전 라벨 생성 승인 필요 또는 라벨 조회 실패: ${label}`);
+      process.exit(2);
+    }
     if (ensureVersionLabel(tracker, label)) return true;
     console.warn(`  ! ${label} 라벨을 만들지 못해 버전 라벨 없이 등록한다.`);
     return false;
@@ -1070,6 +1076,7 @@ function main() {
     else if (arg === '--no-label') opts.noLabel = true;
     else if (arg === '--no-status') opts.noStatus = true;
     else if (arg === '--no-version') opts.noVersion = true;
+    else if (arg === '--require-existing-version-label') opts.requireExistingVersionLabel = true;
     else if (arg === '--no-parent') opts.noParent = true;
     else if (arg === '--no-dependencies') opts.noDependencies = true;
     else if (arg === '--parent') {
