@@ -86,7 +86,7 @@ export function desiredIssues(issues, repo, registered) {
     if (issue.state !== 'CLOSED' && (status.length !== 1 || !['status:open', 'status:plan', 'status:in-process', 'status:review', 'status:close'].includes(status[0]))) throw new Error(`#${issue.number}: 상태 라벨 누락, 중복 또는 알 수 없는 값`);
     const sections = [...issue.body.matchAll(/^##\s+선행 이슈\s*$/gm)];
     const done = issue.state === 'CLOSED' || status[0] === 'status:close';
-    if (sections.length !== 1 && !(sections.length === 0 && registered && !registered.has(issue.number) && done)) throw new Error(`#${issue.number}: 선행 이슈 구역 누락 또는 중복`);
+    if (sections.length !== 1 && !(sections.length === 0 && registered && !registered.has(issue.number))) throw new Error(`#${issue.number}: 선행 이슈 구역 누락 또는 중복`);
     const section = sections.length ? issue.body.slice(sections[0].index + sections[0][0].length).split(/^#{1,2}\s/m, 1)[0].trim() : '없음';
     const lines = section.split(/\r?\n/).filter(line => line.trim());
     const predecessors = predecessorNumbers(issue.body);
