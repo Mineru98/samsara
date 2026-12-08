@@ -240,7 +240,15 @@ function reconcileVersionLabel(ctx, repo, data, entry) {
 }
 function register(ctx, repo, data) {
   preflight(ctx, repo, data);
-  const labelPlan = versionLabelPlan(ctx, repo, data);
+  let labelPlan;
+  try { labelPlan = versionLabelPlan(ctx, repo, data); }
+  catch (error) {
+    for (const entry of [...Object.values(data.entries), data.tracking]) {
+      if (entry?.state === 'created') entry.versionLabelDone = false;
+    }
+    save(ctx, data);
+    throw error;
+  }
   if (ctx.approvedLabelPlan !== labelApproval(ctx, repo, labelPlan)) {
     for (const { key } of labelPlan.repairs) (key === 'tracking' ? data.tracking : data.entries[key]).versionLabelDone = false;
     if (labelPlan.repairs.length) save(ctx, data);
