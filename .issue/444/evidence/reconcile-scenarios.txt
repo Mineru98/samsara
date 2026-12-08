@@ -1,0 +1,88 @@
+# docs/operations.md 의 복구 절차를 fake gh 로 확인한 결과
+# issue-plan-register.test.mjs 사본 끝에 아래 시나리오를 붙여 실행: node --test --test-name-pattern='DOC' (저장소에는 넣지 않았다)
+
+ok 1 - DOC 불확실 항목: 이슈가 있으면 ledger를 created로 고치고 재개한다
+ok 2 - DOC 불확실 항목: 이슈가 없으면 ledger 항목을 지우고 재개한다
+ok 3 - DOC 추적 이슈 불확실: ledger의 tracking을 고치거나 지운다
+ok 4 - DOC 라벨 누락: register 재실행은 보강하지 않고 직접 붙이면 verify 통과
+ok 5 - DOC project 뒤 계획을 고치면 sync가 멈춘다 / 두 번째 sync는 쓰지 않는다
+# tests 5
+# pass 5
+# fail 0
+
+## 시나리오 코드
+const ledgerFile = f => path.join(f.dir, 'ledger.json');
+const readLedger = f => JSON.parse(readFileSync(ledgerFile(f), 'utf8'));
+
+test('DOC 불확실 항목: 이슈가 있으면 ledger를 created로 고치고 재개한다', (t) => {
+  const f = registrationFixture(t, { uncertainTitle: '[Plugin] 연결' });
+  assert.notEqual(f.run('register').status, 0);
+  const data = readLedger(f);
+  assert.equal(data.entries.P03.state, 'uncertain');
+  assert.equal(typeof data.entries.P03.initialBody, 'string');
+  const remote = issueFor(f, f.state(), 'P03');
+  data.entries.P03 = { ...data.entries.P03, state: 'created', number: remote.number, url: remote.url, milestoneDone: false, bodyDone: false };
+  writeFileSync(ledgerFile(f), JSON.stringify(data));
+  const second = f.run('register'); assert.equal(second.status, 0, output(second));
+  assert.match(second.stdout, /PLAN_COMPLETE=1/);
+  assert.equal(createCalls(f.state()).filter(({ args }) => args.includes(titleFor(f, 'P03'))).length, 1);
+  const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+});
+
+test('DOC 불확실 항목: 이슈가 없으면 ledger 항목을 지우고 재개한다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 연결', failMessage: 'connection reset' });
+  assert.notEqual(f.run('register').status, 0);
+  const data = readLedger(f);
+  assert.equal(data.entries.P03.state, 'uncertain');
+  assert.equal(issueFor(f, f.state(), 'P03'), undefined);
+  delete data.entries.P03;
+  writeFileSync(ledgerFile(f), JSON.stringify(data));
+  const second = f.run('register'); assert.equal(second.status, 0, output(second));
+  assert.match(second.stdout, /PLAN_COMPLETE=1/);
+  const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+});
+
+test('DOC 추적 이슈 불확실: ledger의 tracking을 고치거나 지운다', (t) => {
+  for (const mode of ['created', 'delete']) {
+    const f = registrationFixture(t);
+    f.plan.trackingIssue = true;
+    writeFileSync(f.file, JSON.stringify(f.plan));
+    const title = `[Docs] ${path.basename(f.dir)} 계획 추적`;
+    const s = f.state();
+    if (mode === 'created') s.uncertainTitle = title; else { s.failTitle = title; s.failMessage = 'connection reset'; }
+    f.save(s);
+    assert.notEqual(f.run('register').status, 0);
+    const data = readLedger(f);
+    assert.equal(data.tracking.state, 'uncertain');
+    if (mode === 'created') {
+      const remote = f.state().issues.find(i => i.title === title);
+      data.tracking = { state: 'created', number: remote.number, url: remote.url };
+    } else data.tracking = null;
+    writeFileSync(ledgerFile(f), JSON.stringify(data));
+    const second = f.run('register'); assert.equal(second.status, 0, output(second));
+    assert.match(second.stdout, /PLAN_COMPLETE=1/);
+    assert.equal(f.state().issues.filter(i => i.title === title).length, 1);
+    const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+  }
+});
+
+test('DOC 라벨 누락: register 재실행은 보강하지 않고 직접 붙이면 verify 통과', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  issueFor(f, state, 'P02').labels = issueFor(f, state, 'P02').labels.filter(l => l.name !== 'version:1.2.3');
+  f.save(state);
+  assert.equal(f.run('register').status, 0);
+  const failed = f.run('verify'); assert.notEqual(failed.status, 0); assert.match(failed.stdout, /라벨 누락/);
+  const fixed = f.state(); issueFor(f, fixed, 'P02').labels.push({ name: 'version:1.2.3' }); f.save(fixed);
+  assert.equal(f.run('verify').status, 0);
+});
+
+test('DOC project 뒤 계획을 고치면 sync가 멈춘다 / 두 번째 sync는 쓰지 않는다', (t) => {
+  const f = registrationFixture(t, { authStatus: "Token scopes: 'repo', 'project'" });
+  registerAll(f);
+  const dry = f.run('project', '--name', '데모', '--dry-run'); assert.equal(dry.status, 0, output(dry)); console.log(dry.stdout);
+  const real = f.run('project', '--name', '데모'); assert.equal(real.status, 0, output(real)); console.log(real.stdout.split('\n').filter(l => l.startsWith('MANUAL')).join('\n'));
+  const again = f.run('sync'); assert.equal(again.status, 0, output(again)); assert.doesNotMatch(again.stdout, /WRITE=/);
+  writeFileSync(path.join(f.dir, 'P01.md'), readFileSync(path.join(f.dir, 'P01.md'), 'utf8').replace('작업이 필요하다.', '작업이 더 필요하다.'));
+  const changed = f.run('sync'); assert.notEqual(changed.status, 0); console.log(changed.stderr);
+});
