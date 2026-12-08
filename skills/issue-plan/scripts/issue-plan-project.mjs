@@ -9,9 +9,15 @@ export async function execute(command, file, { dryRun = false, name } = {}) {
   try {
     if (resolveSetting('provider.type', { root: findRepoRoot() }).value === 'jira') throw new Error('issue-plan은 GitHub 전용이며 Jira는 지원하지 않는다');
     const auth = run('gh', ['auth', 'status', '--active', '-h', 'github.com']);
-    if (auth.code !== 0) throw new Error(`GitHub 인증 상태 확인 실패: ${auth.err || 'gh auth status 실패'}`);
-    const scopes = `${auth.out}\n${auth.err}`.match(/Token scopes:\s*([^\r\n]*)/i)?.[1];
-    if (!scopes?.split(',').some(scope => scope.trim().replace(/^['"]|['"]$/g, '') === 'project')) {
+    if (auth.code !== 0) throw new Error('GitHub 인증 상태 확인 실패: gh auth status를 직접 확인한다');
+    const scopes = `${auth.out}\n${auth.err}`.match(/Token scopes:[ \t]*([^\r\n]*)/i)?.[1];
+    const envToken = process.env.GH_TOKEN ? 'GH_TOKEN' : process.env.GITHUB_TOKEN ? 'GITHUB_TOKEN' : null;
+    if (scopes === undefined) {
+      if (envToken) throw new Error(`${envToken} 환경 변수 토큰의 project 권한을 확인할 수 없다. 토큰 발급처에서 Projects 권한을 확인하고 필요한 경우 새 토큰으로 환경 변수를 설정한다`);
+      throw new Error('활성 인증의 project 권한을 확인할 수 없다. gh auth status를 직접 확인하고 인증 방식에 맞는 Projects 권한을 설정한다');
+    }
+    if (!scopes.split(',').some(scope => scope.trim().replace(/^['"]|['"]$/g, '') === 'project')) {
+      if (envToken) throw new Error(`${envToken} 환경 변수 토큰에 project scope가 없다. 토큰 발급처에서 권한을 추가하거나 새 토큰으로 환경 변수를 설정한다`);
       throw new Error('project scope가 필요하다. 직접 실행한다: gh auth refresh -h github.com -s project');
     }
     const { readIssues, synchronize } = await import('./issue-plan-project-graphql.mjs');

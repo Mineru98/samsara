@@ -109,7 +109,7 @@ if (args[0] === 'api' && args[1] === 'graphql') {
   else if (op === 'Repositories') data = { node: { repositories: connection(project.repositories.map(id => ({ id }))) } };
   else if (op === 'Views') data = { node: { views: connection(project.views.map(({ visible, ...view }) => view)) } };
   else if (op === 'VisibleFields') data = { node: { configuration: { visibleFields: connection(project.views.find(view => view.id === vars.id).visible.map(id => project.fields.find(field => field.id === id))) } } };
-  else if (op === 'Items') data = { node: { items: connection(project.items.map(({ values, ...item }) => item)) } };
+  else if (op === 'Items') data = { node: { items: connection(project.items.map(({ values, isArchived = false, ...item }) => request.query.includes('isArchived') ? { ...item, isArchived } : item)) } };
   else if (op === 'ItemValues') data = { node: { fieldValues: connection(project.items.find(item => item.id === vars.id).values) } };
   else if (op === 'createProjectV2') {
     state.project = { id: 'PROJECT', title: input.title, readme: '', repositories: [], views: [], items: [], fields: [
@@ -193,13 +193,15 @@ function registrationFixture(t, options = {}) {
   const state = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   save({ issues: [], calls: [], milestones: [{ number: 1, title: '기반', description: '기반 작업', state: 'open' }], ...options });
   const env = { ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_GH_STATE: stateFile, SAMSARA_GH_TIMEOUT_MS: '500' };
+  delete env.GH_TOKEN; delete env.GITHUB_TOKEN;
   const run = (command, ...args) => spawnSync(process.execPath, [script, command, file, ...args], { cwd: root, encoding: 'utf8', env, timeout: 30000 });
-  return { root, dir, file, plan, run, state, save };
+  return { root, dir, file, plan, run, state, save, env };
 }
 
 test('Project 권한이 없으면 쓰기 전에 중단하고 갱신 명령을 안내한다', (t) => {
   const f = registrationFixture(t);
   registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo'"; f.save(state);
   const before = f.state().calls.length;
   const result = f.run('project', '--name', '계획');
   assert.notEqual(result.status, 0, output(result));
@@ -220,6 +222,63 @@ test('project와 sync는 정확한 project scope만 허용한다', (t) => {
     const calls = f.state().calls.slice(before);
     assert.deepEqual(calls.map(({ args }) => args.slice(0, 2)), [['auth', 'status']]);
     assert.ok(calls[0].args.includes('--active'));
+  }
+});
+
+test('새 프로젝트 dry-run은 Status 옵션 변경 계획을 표시한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  const state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  const before = state.calls.length;
+  const result = f.run('project', '--name', '계획', '--dry-run');
+  assert.equal(result.status, 0, output(result));
+  const plans = result.stdout.split('\n').filter(line => line.startsWith('PLAN=')).map(line => JSON.parse(line.slice(5)));
+  const status = plans.find(plan => plan.action === 'updateStatus');
+  assert.ok(status, result.stdout);
+  assert.match(status.note, /기존 ID를 보존/);
+  assert.deepEqual(status.desiredOptions, ['Backlog', 'Ready', 'In Progress', 'In Review', 'Done']);
+  assert.ok(!f.state().calls.slice(before).some(call => /^mutation\b/.test(call.graphql?.query || '')));
+});
+
+test('scope 정보가 없는 환경 토큰은 권한 미확인으로 중단하고 토큰별 안내만 출력한다', (t) => {
+  const f = registrationFixture(t);
+  for (const variable of ['GH_TOKEN', 'GITHUB_TOKEN']) for (const command of ['project', 'sync']) {
+    f.env[variable] = 'test-secret-token';
+    const state = f.state(); state.authStatus = `  - Token: ${variable}`; f.save(state);
+    const before = state.calls.length;
+    const result = f.run(command, ...(command === 'project' ? ['--name', '계획'] : []));
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /확인할 수 없/);
+    assert.match(output(result), new RegExp(variable));
+    assert.doesNotMatch(output(result), /gh auth refresh|test-secret-token/);
+    assert.deepEqual(f.state().calls.slice(before).map(call => call.args.slice(0, 2)), [['auth', 'status']]);
+    const denied = f.state(); denied.authStatus = "  - Token scopes: 'repo'"; f.save(denied);
+    const missing = f.run(command, ...(command === 'project' ? ['--name', '계획'] : []));
+    assert.notEqual(missing.status, 0, output(missing));
+    assert.match(output(missing), new RegExp(variable));
+    assert.doesNotMatch(output(missing), /gh auth refresh|test-secret-token/);
+    delete f.env[variable];
+  }
+  const state = f.state(); state.authStatus = '  - Logged in'; f.save(state);
+  const unknown = f.run('project', '--name', '계획');
+  assert.notEqual(unknown.status, 0, output(unknown));
+  assert.match(output(unknown), /권한을 확인할 수 없/);
+  assert.doesNotMatch(output(unknown), /gh auth refresh/);
+});
+
+test('보관된 등록 항목은 활성 항목으로 취급하지 않고 쓰기 전에 중단한다', (t) => {
+  const f = registrationFixture(t); registerAll(f);
+  let state = f.state(); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  const created = f.run('project', '--name', '계획'); assert.equal(created.status, 0, output(created));
+  state = f.state(); const archived = state.project.items[0]; archived.isArchived = true;
+  state.project.readme = '변경된 README'; f.save(state);
+  for (const command of ['project', 'sync']) {
+    const before = f.state().calls.length;
+    const result = f.run(command, ...(command === 'project' ? ['--name', '계획'] : []));
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /보관/);
+    const calls = f.state().calls.slice(before);
+    assert.ok(calls.some(call => call.graphql?.op === 'Items' && /\bisArchived\b/.test(call.graphql.query)));
+    assert.ok(!calls.some(call => /^mutation\b/.test(call.graphql?.query || '')));
   }
 });
 

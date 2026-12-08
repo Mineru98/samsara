@@ -95,8 +95,11 @@ function itemValues(id) {
   return pages(`query ItemValues($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2Item { fieldValues(first: 100, after: $after) { nodes { __typename ... on ProjectV2ItemFieldSingleSelectValue { optionId field { ... on ProjectV2SingleSelectField { id } } } ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2Field { id } } } } ${pageInfo} } } } }`, { id }, data => data.node?.fieldValues);
 }
 function projectItems(id) {
-  const result = pages(`query Items($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 { items(first: 100, after: $after, archivedStates: [ARCHIVED, NOT_ARCHIVED]) { nodes { id content { ... on Issue { id number } } } ${pageInfo} } } } }`, { id }, data => data.node?.items);
-  for (const item of result) item.values = itemValues(item.id);
+  const result = pages(`query Items($id: ID!, $after: String) { node(id: $id) { ... on ProjectV2 { items(first: 100, after: $after, archivedStates: [ARCHIVED, NOT_ARCHIVED]) { nodes { id isArchived content { ... on Issue { id number } } } ${pageInfo} } } } }`, { id }, data => data.node?.items);
+  for (const item of result) {
+    if (typeof item.isArchived !== 'boolean') throw new Error('프로젝트 항목 보관 상태를 읽지 못했다');
+    item.values = itemValues(item.id);
+  }
   return result;
 }
 
@@ -139,6 +142,9 @@ export function synchronize({ command, file, repo, name, dryRun, desired, reconc
   let linked = isVirtual ? [] : repositories(remote.id);
   let currentViews = isVirtual ? [] : projectViews(remote.id);
   let items = isVirtual ? [] : projectItems(remote.id);
+  for (const issue of desired) {
+    if (items.some(item => item.content?.id === issue.id && item.isArchived)) throw new Error(`#${issue.number}: 프로젝트 항목이 보관되어 있다. 웹에서 복원한 뒤 다시 실행한다`);
+  }
 
   let status = uniqueByName(fields, 'Status');
   if (status && (status.__typename !== 'ProjectV2SingleSelectField' || !Array.isArray(status.options) || status.options.some(option => typeof option.id !== 'string' || !option.id))) throw new Error('Status 필드 또는 옵션 ID 형식 오류');
@@ -159,6 +165,7 @@ export function synchronize({ command, file, repo, name, dryRun, desired, reconc
     const existing = info.readme ?? '';
     if (!existing.includes(readme)) write('updateReadme', 'updateProjectV2', 'UpdateProjectV2Input', { projectId: remote.id, readme: existing ? `${existing}\n\n${readme}` : readme }, 'projectV2 { id }');
   }
+  if (isVirtual) console.log(`PLAN=${JSON.stringify({ action: 'updateStatus', note: '생성 후 기본 Status 옵션을 조회하여 필요하면 변경하며 기존 ID를 보존한다', desiredOptions: statusOptions.map(option => option.name) })}`);
   if (status && JSON.stringify(status.options) !== JSON.stringify(statusOptions)) {
     write('updateStatus', 'updateProjectV2Field', 'UpdateProjectV2FieldInput', { fieldId: status.id, singleSelectOptions: statusOptions }, 'projectV2Field { ... on ProjectV2SingleSelectField { id } }');
     if (!dryRun) { fields = projectFields(remote.id); status = uniqueByName(fields, 'Status'); }
