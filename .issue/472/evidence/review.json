@@ -4,21 +4,21 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "9ce78baaf30c9d027efb8d3dab59dd942cb70d39",
-  "reviewedSha": "de4866ef02aaf51033a4df612c7e653e9b0f9811",
+  "mergeBase": "ff17a5ee15f0a91ac5cb8a6326503ab90257c8a3",
+  "reviewedSha": "84f79817311773ad5a63ecd237ce522a423a1555",
   "coverage": {
-    "total_files": 14,
-    "reviewed_files": 14,
+    "total_files": 21,
+    "reviewed_files": 21,
     "skipped_files": []
   },
   "findings": [
     {
-      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
-      "start_line": 126,
-      "end_line": 128,
+      "path": "skills/issue-create/scripts/issue-create.mjs",
+      "start_line": 732,
+      "end_line": 732,
       "category": "bug",
-      "severity": "medium",
-      "content": "argsFor 에 --no-parent 만 더했고 create 의 새 exit 3(이슈는 만들었고 ISSUE_NUMBER/ISSUE_URL 도 출력, RELATIONS=incomplete)을 처리하지 않는다. 222~231행은 status!==0 이면 출력의 ISSUE_NUMBER 를 버리고 creationState 로 'uncertain' 을 기록해 CREATE_UNCERTAIN 으로 실패 처리한다. 계획 본문의 선행(렌더된 #N)은 이제 생성 뒤 Blocked by 로 연결되므로 연결 실패 한 번에 이미 만들어진 이슈 번호가 ledger 에 남지 않고, 재실행 때 208~212행이 수동 조정을 요구하며 후행 작업도 '선행 이슈 미등록' 으로 막힌다. 이슈의 '연결 실패 시 번호를 남기고 link 로 보정' 흐름과 어긋난다. status 3 이고 번호·URL 이 있으면 created 로 기록하고 link 보정을 안내해야 한다."
+      "severity": "low",
+      "content": "관계가 부분 적용된 경우 시도한 관계가 연결 로그와 누락 목록에 함께 표시될 수 있다. 되읽기, RELATIONS=incomplete 및 종료 코드 판정은 누락 여부를 기준으로 유지된다."
     }
   ]
 }
