@@ -1,0 +1,169 @@
+✔ 등록 전 status는 다섯 항목을 미완료로 보고한다 (99.856358ms)
+✔ Project 권한이 없으면 쓰기 전에 중단하고 갱신 명령을 안내한다 (3356.210954ms)
+✔ project와 sync는 정확한 project scope만 허용한다 (156.692766ms)
+✔ 새 프로젝트 dry-run은 Status 옵션 변경 계획을 표시한다 (3519.514057ms)
+✔ scope 정보가 없는 환경 토큰은 권한 미확인으로 중단하고 토큰별 안내만 출력한다 (599.522081ms)
+✔ 보관된 등록 항목은 활성 항목으로 취급하지 않고 쓰기 전에 중단한다 (7005.186075ms)
+✔ 공개 CLI는 프로젝트를 생성하고 재실행 쓰기 없이 이슈 상태와 Wave를 동기화한다 (16799.28866ms)
+✔ sync는 사용자가 바꾼 보기 설정을 보존하며 상태를 갱신한다 (8457.134919ms)
+✔ 라벨 없는 계획 밖 선행이 열려 있으면 Backlog, 닫히면 Ready로 동기화한다 (11388.919048ms)
+✔ 계획 밖 선행의 누락된 선행 구역은 빈 관계로 처리한다 (13028.52147ms)
+✔ 계획 밖 선행을 재귀 조회하되 작업 이슈만 프로젝트에 넣는다 (8350.039451ms)
+✔ 실제 동기화의 이슈 조회는 repository lock 안에서 수행한다 (5772.682207ms)
+✔ repository lock 대기 중 바뀐 ledger를 획득 뒤 다시 읽는다 (3775.912756ms)
+✔ 기존 README는 보존하고 project만 작업 흐름을 한 번 추가한다 (8278.066843ms)
+✔ 계획이 등록 이후 변경되면 프로젝트 조회 전에 중단한다 (3537.198502ms)
+✔ 인증 확인 실패와 잘못된 인자는 쓰기 전에 중단한다 (177.051943ms)
+✔ project와 sync는 Jira를 인증 확인 전에 거부한다 (84.887116ms)
+✔ 등록 승인 전 dry-run은 본문 호환성을 검사하고 원격이나 ledger를 바꾸지 않는다 (942.907852ms)
+✔ 다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완성한다 (4251.429752ms)
+✔ 본문 조회 직후 다른 사용자가 편집한 내용은 등록 중 보존된다 (3004.415809ms)
+✔ 수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 완료로 표시하지 않는다 (5815.841425ms)
+✔ 수동 재개는 의존성 파서와 같은 관계 제목을 인식한다 (7842.135125ms)
+✔ 들여쓴 중복 관계 제목은 등록과 검증에서 거부한다 (9496.782751ms)
+ℹ   ## 선행 이슈
+verify exit=1
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ##  선행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ##  선행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ## 선행 이슈 ##
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ## 후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ##  후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ##  후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ## 후행 이슈 ##
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+✔ 수동 재개는 중첩 JSON을 보존하고 미해결 관계 토큰은 거부한다 (4180.309815ms)
+✔ URL이 포함된 제목의 수동 치환은 재개하되 추가 관계와 중복은 거부한다 (5092.602674ms)
+✔ 중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재개한다 (4414.384304ms)
+✔ 관계 연결 실패 뒤 기존 이슈 번호로 재개하고 후행을 등록한다 (4966.10596ms)
+✔ 같은 계획에서 이미 만든 이슈도 검색 후보이면 검토 없이 생성하지 않는다 (3961.966243ms)
+✔ 추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verify가 실패한다 (5906.50721ms)
+✔ 추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다 (4090.583467ms)
+✔ 생성 응답이 불확실하면 제목 검색 없이 재생성하지 않는다 (3337.916407ms)
+✔ 생성 요청의 일반 네트워크 오류는 미생성으로 단정하지 않는다 (2880.273603ms)
+✔ 생성 성공 뒤 번호를 읽지 못하면 재실행해도 중복 생성하지 않는다 (2764.00185ms)
+✔ verify는 원격 잘못된 관계 링크 오류를 읽기 전용으로 보고한다 (3675.945299ms)
+✔ verify는 원격 대칭 누락 오류를 읽기 전용으로 보고한다 (3642.810964ms)
+✔ verify는 원격 순환 오류를 읽기 전용으로 보고한다 (3833.498559ms)
+✔ verify는 원격 마일스톤 순서 오류를 읽기 전용으로 보고한다 (3693.101271ms)
+✔ verify는 원격 자리표시자 오류를 읽기 전용으로 보고한다 (3878.057357ms)
+✔ 계획이 바뀌면 기존 ledger로 재개하지 않는다 (2388.199009ms)
+✔ sources 경로는 등록된 본문에 정확히 명시되어야 한다 (4064.754038ms)
+✔ Jira 공급자는 등록 전에 이유를 밝히고 중단한다 (67.493765ms)
+✔ 본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 등록을 중단한다 (344.067636ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 192987.380717
