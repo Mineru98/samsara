@@ -272,6 +272,20 @@ function hasSource(body, source) {
   }
   return false;
 }
+function relationLinksMatch(body, heading, number, url) {
+  const lines = body.split(/\r?\n/);
+  const start = lines.findIndex(line => line.trim() === `## ${heading}`);
+  if (start < 0) return false;
+  const matches = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{1,2}\s/.test(line)) break;
+    const item = line.match(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?(.*)$/)?.[1];
+    if (!item || !new RegExp(`^\\[?#${number}\\b`).test(item)) continue;
+    matches.push(item);
+  }
+  const expected = `[#${number}](${url})`;
+  return matches.length > 0 && matches.every(item => item === expected || item.startsWith(`${expected} `));
+}
 function verify(ctx, repo, data) {
   const errors = [];
   const remotes = new Map();
@@ -305,11 +319,13 @@ function verify(ctx, repo, data) {
     for (const p of actual) {
       const parent = remotes.get(byNumber.get(p));
       if (!parent || !successorNumbers(parent.body).includes(r.number)) errors.push(`${issue.key}: 선후 관계 대칭 누락 #${p}`);
+      if (parent && !relationLinksMatch(r.body, '선행 이슈', p, parent.url)) errors.push(`${issue.key}: 선행 링크 불일치 #${p}`);
       if (parent && order.get(parent.milestone?.title) > order.get(r.milestone?.title)) errors.push(`${issue.key}: 마일스톤 순서 위반`);
     }
     for (const n of successorNumbers(r.body)) {
       const child = remotes.get(byNumber.get(n));
       if (!child || !predecessorNumbers(child.body).includes(r.number)) errors.push(`${issue.key}: 선후 관계 대칭 누락 #${n}`);
+      if (child && !relationLinksMatch(r.body, '후행 이슈', n, child.url)) errors.push(`${issue.key}: 후행 링크 불일치 #${n}`);
     }
   }
   if (analyzeDependencies(graph).cycles.length) errors.push('등록된 이슈의 선행 관계에 순환이 있다');
@@ -318,8 +334,13 @@ function verify(ctx, repo, data) {
     if (!data.tracking?.number) errors.push('추적 이슈 미등록');
     else try {
       const tracking = view(repo, data.tracking.number);
-      if (!tracking.labels.some(label => (typeof label === 'string' ? label : label.name) === 'documentation')) errors.push('추적 이슈 documentation 라벨 누락');
-      if (ctx.plan.issues.some(issue => !tracking.body.includes(issue.key) || !tracking.body.includes(data.entries[issue.key]?.url ?? '\u0000'))) errors.push('추적 이슈 계획 대응 누락');
+      for (const label of ['documentation', ctx.plan.version]) {
+        if (!tracking.labels.some(item => (typeof item === 'string' ? item : item.name) === label)) errors.push(`추적 이슈 라벨 누락 ${label}`);
+      }
+      if (tracking.title !== `[Docs] ${path.basename(ctx.dir)} 계획 추적`) errors.push('추적 이슈 제목 불일치');
+      const rows = new Set(tracking.body.split(/\r?\n/));
+      const expectedRows = trackingBody(ctx, data).split('\n').filter(line => /^\| \d+ \| P\d\d \|/.test(line));
+      if (expectedRows.some(row => !rows.has(row))) errors.push('추적 이슈 계획 대응 불일치');
       if (!tracking.body.includes('남은 결정 항목') || /\{\{[^}]+\}\}/.test(tracking.body)) errors.push('추적 이슈 본문 미완료');
     } catch (error) { errors.push(`추적 이슈 조회 실패: ${error.message}`); }
   }

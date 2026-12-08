@@ -227,6 +227,19 @@ test('추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verif
   assert.match(tracking.body, /\| Wave \| 계획 키 \| 이슈 \|/);
   for (const issue of f.plan.issues) assert.ok(tracking.body.includes(issue.key));
   assert.match(tracking.body, /남은 결정 항목/);
+  const one = issueFor(f, state, 'P01'), two = issueFor(f, state, 'P02');
+  const original = tracking.body;
+  tracking.body = tracking.body.replace(one.url, 'SWAP_URL').replace(two.url, one.url).replace('SWAP_URL', two.url);
+  f.save(state);
+  const wrong = f.run('verify');
+  assert.notEqual(wrong.status, 0, output(wrong));
+  assert.match(output(wrong), /대응|불일치/);
+  tracking.body = original;
+  const labels = tracking.labels;
+  tracking.labels = labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  assert.match(output(f.run('verify')), /추적 이슈 라벨 누락/);
+  tracking.labels = labels;
   f.save({ ...state, issues: state.issues.filter(issue => issue.number !== tracking.number) });
   const verified = f.run('verify');
   assert.notEqual(verified.status, 0, output(verified));
@@ -277,6 +290,7 @@ test('생성 성공 뒤 번호를 읽지 못하면 재실행해도 중복 생성
 });
 
 for (const [name, mutate, diagnostic] of [
+  ['잘못된 관계 링크', (f, s) => { const a = issueFor(f, s, 'P01'), b = issueFor(f, s, 'P02'); a.body = a.body.replace(b.url, 'https://github.com/wrong/repo/issues/' + b.number); }, /링크|불일치/i],
   ['대칭 누락', (f, s) => { const a = issueFor(f, s, 'P01'), b = issueFor(f, s, 'P02'); a.body = a.body.replace(`- [#${b.number}](${b.url}) ${b.title}\n`, ''); }, /대칭|불일치|누락|asymmetr/i],
   ['순환', (f, s) => { const a = issueFor(f, s, 'P01'), b = issueFor(f, s, 'P04'); a.body = a.body.replace('## 선행 이슈\n\n없음', `## 선행 이슈\n\n- [#${b.number}](${b.url}) ${b.title}`); b.body = b.body.replace('## 후행 이슈\n\n없음', `## 후행 이슈\n\n- [#${a.number}](${a.url}) ${a.title}`); }, /순환|cycle/i],
   ['마일스톤 순서', (f, s) => { issueFor(f, s, 'P01').milestone = { title: '후반' }; issueFor(f, s, 'P02').milestone = { title: '기반' }; }, /마일스톤.*순서|milestone.*order/i],
