@@ -6,6 +6,7 @@ import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
+import { validFindingLocation } from './review-runner.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
@@ -200,6 +201,9 @@ function cmdRecord(opts) {
       || input.coverage.skipped_files.some((f) => !nonempty(f?.path) || !nonempty(f?.reason))
       || input.findings.some((f) => !nonempty(f?.path) || !nonempty(f?.content))) {
       fail('실행별 결과의 path, reason, content 는 빈 값이 아닌 문자열이어야 한다');
+    }
+    if (input.findings.some((finding) => !validFindingLocation(finding))) {
+      fail('실행별 finding 의 start_line 과 end_line 은 순서에 맞는 양의 안전한 정수여야 하며 category 는 허용된 값이어야 한다');
     }
   }
   const coverage = input?.coverage ?? {};

@@ -6,16 +6,19 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { codexConfig } from './codex-config.mjs';
 
 function command(binary, args, timeout, json = true) {
   return new Promise((resolve, reject) => {
-    execFile(binary, args, { timeout, maxBuffer: 1024 * 1024 }, (error, stdout) => {
+    const child = execFile(binary, args, { timeout, maxBuffer: 1024 * 1024 }, (error, stdout) => {
       if (error) reject(error);
       else if (!json) resolve(stdout);
       else {
         try { resolve(JSON.parse(stdout)); } catch { reject(new Error('invalid_json')); }
       }
     });
+    child.stdin.on('error', () => {});
+    child.stdin.end();
   });
 }
 
@@ -37,6 +40,12 @@ async function executable(name) {
   throw new Error('executable_missing');
 }
 
+export function validFindingLocation(finding) {
+  return Number.isSafeInteger(finding?.start_line) && finding.start_line > 0 &&
+    Number.isSafeInteger(finding?.end_line) && finding.end_line >= finding.start_line &&
+    ['bug', 'security', 'performance', 'maintainability', 'test', 'style', 'documentation', 'other'].includes(finding?.category);
+}
+
 function validResult(result, preview) {
   const files = preview?.reviewable_files;
   const coverage = result?.coverage;
@@ -49,7 +58,7 @@ function validResult(result, preview) {
   const actual = [...reviewed, ...skipped.map((file) => file?.path)];
   return expected.length > 0 && expected.every(validPath) && new Set(expected).size === expected.length &&
     result.findings.every((finding) => validPath(finding?.path) && validPath(finding?.content) &&
-      ['critical', 'high', 'medium', 'low'].includes(finding?.severity)) &&
+      ['critical', 'high', 'medium', 'low'].includes(finding?.severity) && validFindingLocation(finding)) &&
     reviewed.every(validPath) && skipped.every((file) => validPath(file?.path) && validPath(file?.reason)) &&
     coverage.total_files === expected.length && coverage.reviewed_files === reviewed.length &&
     actual.length === expected.length && new Set(actual).size === actual.length && actual.every((file) => expected.includes(file));
@@ -68,14 +77,14 @@ async function targetMatches(request, workspace, timeoutMs) {
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const helper = fileURLToPath(new URL('./review-tab-helper.mjs', import.meta.url));
 
-async function relay(request, workspace, bwrap, host, timeoutMs) {
+async function relay(request, workspace, bwrap, host, timeoutMs, preparedConfig, codexHome) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'review-relay-'));
   const socketPath = path.join(dir, 'socket');
   const token = randomBytes(32).toString('hex');
   const args = request.host === 'claude'
     ? ['-p', '--restricted', '--tools', 'Read,Glob,Grep', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--permission-prompts', 'none', '--no-session-persistence', '--output-format', 'text']
-    : ['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '-s', 'read-only', '-c', 'approval_policy="never"', '-'];
-  const input = `Review the following request. Do not modify files. Return only a JSON object with coverage and findings, without Markdown. coverage must contain total_files, reviewed_files, reviewed_paths (an array of reviewed paths), and skipped_files (each skip has path and reason). The reviewed and skipped paths must partition the preview files exactly. findings must contain path, severity (critical, high, medium or low), and content.\n${JSON.stringify(request.input)}\n`;
+    : ['exec', '--ignore-rules', '--ephemeral', '-s', 'read-only', '-c', 'approval_policy="never"', '-'];
+  const input = `Review the following request. Do not modify files. Return only a JSON object with coverage and findings, without Markdown. coverage must contain total_files, reviewed_files, reviewed_paths (an array of reviewed paths), and skipped_files (each skip has path and reason). The reviewed and skipped paths must partition the preview files exactly. Each finding must contain path, start_line and end_line (positive safe integers with start_line <= end_line), category (bug, security, performance, maintainability, test, style, documentation or other), severity (critical, high, medium or low), and content.\n${JSON.stringify(request.input)}\n`;
   const server = net.createServer();
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(socketPath, resolve); });
   let stop;
@@ -112,7 +121,8 @@ async function relay(request, workspace, bwrap, host, timeoutMs) {
           if (!authenticated) {
             if (message.token !== token) return done(null);
             authenticated = true;
-            socket.write(`${JSON.stringify({ bwrap, host, hostKind: request.host, args, cwd: workspace, input })}\n`);
+            const environment = request.host === 'codex' ? { ...Object.fromEntries(['PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'TMPDIR'].filter((key) => process.env[key] !== undefined).map((key) => [key, process.env[key]])), ...preparedConfig.environment } : undefined;
+            socket.write(`${JSON.stringify({ bwrap, host, hostKind: request.host, args, cwd: workspace, input, preparedConfig: preparedConfig?.toml, protectedValues: preparedConfig?.protectedValues, bindAuth: preparedConfig?.bindAuth, authVersion: preparedConfig?.authVersion, secretNames: Object.keys(preparedConfig?.environment ?? {}), codexHome, environment })}\n`);
           } else if (typeof message.stdout === 'string') {
             const data = Buffer.from(message.stdout, 'base64');
             size += data.length;
@@ -272,10 +282,26 @@ export function createReviewRunner({ herdr = 'herdr', timeoutMs = 10000, reviewT
       try {
         sandbox = await executable(bwrap);
         host = await executable(hostBinaries[request.host] || request.host);
-        const runtime = request.host === 'codex' ? ['--perms', '0700', '--tmpfs', '/dev/shm'] : [];
+        const runtime = request.host === 'codex' ? ['--perms', '0700', '--tmpfs', '/dev/shm', '--perms', '0600', '--ro-bind-data', '0', '/dev/shm/probe'] : [];
         await command(sandbox, ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--unshare-pid', '--die-with-parent', ...runtime, '--', 'true'], timeoutMs, false);
       } catch { return fallback('read_only_unavailable'); }
-      try { channel = await relay(request, workspace, sandbox, host, reviewTimeoutMs); }
+      let preparedConfig;
+      let codexHome = path.resolve(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'));
+      try {
+        if (request.host === 'codex') {
+          preparedConfig = codexConfig(codexHome);
+          const home = await realpath(codexHome);
+          codexHome = home;
+          const auth = await lstat(path.join(home, 'auth.json')).catch((error) => { if (error.code === 'ENOENT') return null; throw error; });
+          if (auth && !auth.isFile()) throw new Error('Unsupported Codex authentication file');
+          if (!auth && (home === '/' || workspace === home || workspace.startsWith(`${home}/`) || '/dev/shm'.startsWith(`${home}/`))) throw new Error('Cannot isolate Codex home');
+          if (preparedConfig.bindAuth) {
+            if (['OPENAI_API_KEY', 'CODEX_API_KEY', 'OPENAI_BASE_URL', 'CODEX_OPENAI_BASE_URL'].some((key) => process.env[key] !== undefined)) throw new Error('Environment-based Codex authentication or endpoint');
+            preparedConfig.authVersion = auth && [auth.dev, auth.ino, auth.size, auth.mtimeMs, auth.ctimeMs];
+          }
+        }
+      } catch { return fallback('codex_config_unsupported'); }
+      try { channel = await relay(request, workspace, sandbox, host, reviewTimeoutMs, preparedConfig, codexHome); }
       catch { return fallback('relay_unavailable'); }
     }
     if (!await targetMatches(request, workspace, timeoutMs)) {

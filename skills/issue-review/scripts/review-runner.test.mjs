@@ -32,7 +32,7 @@ async function fixture(t, options = {}) {
     tab: { result: { tab: { tab_id: 'w1:t2' }, root_pane: { pane_id: 'w1:p2' } } },
     ...options,
   };
-  await writeFile(binary, `#!${process.execPath}\nconst fs = require('node:fs');\nconst c = ${JSON.stringify(config)};\nconst args = process.argv.slice(2);\nfs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args)+'\\n');\nconst k = args.slice(0, 2).join(' ');\nif (c.delay === k) setTimeout(output, 1000); else output();\nfunction output() {\n  if (c.fail === k) process.exit(1);\n  if (c.invalid === k) { process.stdout.write('not json'); return; }\n  if (k === 'pane run' && c.execute) { const child = require('node:child_process').spawn('/bin/sh', ['-c', args[3]], { detached:true, stdio:'ignore' }); child.unref(); return; }\n  const x = k === 'status --json' ? c.status : k === 'workspace list' ? {result:{workspaces:c.workspaces}} : k === 'tab create' ? c.tab : {result:{ok:true}};\n  process.stdout.write(JSON.stringify(x));\n}\n`, { mode: 0o755 });
+  await writeFile(binary, `#!${process.execPath}\nconst fs = require('node:fs');\nconst c = ${JSON.stringify(config)};\nconst args = process.argv.slice(2);\nfs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args)+'\\n');\nconst k = args.slice(0, 2).join(' ');\nif (c.delay === k) setTimeout(output, 1000); else output();\nfunction output() {\n  if (c.fail === k) process.exit(1);\n  if (c.invalid === k) { process.stdout.write('not json'); return; }\n  if (k === 'tab create' && c.replaceOnTab) { fs.writeFileSync(process.env.CODEX_HOME + '/auth.json', 'synthetic-account-b'); fs.writeFileSync(process.env.CODEX_HOME + '/config.toml', 'model = "new"\\n'); }\n  if (k === 'pane run' && c.execute) { const child = require('node:child_process').spawn('/bin/sh', ['-c', args[3]], { detached:true, stdio:'ignore', env:{...process.env,...c.paneEnv} }); child.unref(); return; }\n  const x = k === 'status --json' ? c.status : k === 'workspace list' ? {result:{workspaces:c.workspaces}} : k === 'tab create' ? c.tab : {result:{ok:true}};\n  process.stdout.write(JSON.stringify(x));\n}\n`, { mode: 0o755 });
   const request = { issue: 7, runId: 'run-1', targetSha, input: { targetSha, preview: { to: targetSha, reviewable_count: 1, reviewable_files: [{ path: 'source.js' }] }, files: ['source.js'] },
     resultPath: path.join(root, 'result.json'), workspacePath: workspace, workspaceId: 'w1', host: 'claude' };
   const calls = async () => { try { return (await readFile(log, 'utf8')).trim().split('\n').map(JSON.parse); } catch (error) { if (error.code === 'ENOENT') return []; throw error; } };
@@ -55,6 +55,229 @@ test('both host requests use one isolated tab without changing focus when a secu
     assert.deepEqual(await f.calls(), [ ['status', '--json'], ['workspace', 'list'],
       ['tab', 'create', '--workspace', 'w1', '--cwd', request.workspacePath, '--label', 'review-run-1', '--no-focus'],
       ['agent', 'start', 'review-run-1'] ]);
+  }
+});
+
+test('unparseable Codex configuration falls back before creating a tab', async (t) => {
+  const f = await fixture(t);
+  const old = process.env.CODEX_HOME;
+  t.after(() => { if (old === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = old; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex');
+  await mkdir(process.env.CODEX_HOME);
+  const configs = [
+    'model = [broken',
+    'model_provider = "local"\n[model_providers.local]\nexperimental_bearer_token = "synthetic-secret"\n',
+    'profile = "missing"\n',
+    'profile = "review"\n[profiles.review]\nmodel_unknown_option = true\n',
+    'model_provider = "local"\n[model_providers.local]\nenv_http_headers = { X-Test = "not a variable" }\n',
+    'model_provider = "local"\n[model_providers.local]\nwire_api = "unsupported"\n',
+  ];
+  for (const [index, config] of configs.entries()) {
+    await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), config);
+    const run = createReviewRunner({ herdr: f.binary, bwrap: '/bin/true', hostBinaries: { codex: process.execPath }, reviewTimeoutMs: 100 });
+    const request = { ...f.request, host: 'codex', runId: `run-${index}`, resultPath: path.join(f.root, `result-${index}`) };
+    const result = await run(request);
+    assert.equal(result.state, 'fallback');
+    assert.equal(result.reason, 'codex_config_unsupported');
+    assert.equal((await f.calls()).some((x) => x[0] === 'tab'), false);
+    assert.equal((await finishFallback(request, result.token)).state, 'failed');
+  }
+});
+
+test('custom path is used without entering arguments or results', async (t) => {
+  const f = await fixture(t, { execute: true });
+  const previous = process.env.CODEX_HOME;
+  t.after(() => { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex-home');
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model_provider = "local"\n[model_providers.local]\nbase_url = "https://example.invalid/v1/synthetic-path-secret"\n');
+  const mock = path.join(f.root, 'codex-mock');
+  await writeFile(mock, `#!${process.execPath}\nconst fs=require('node:fs');const c=fs.readFileSync(process.env.CODEX_HOME+'/config.toml','utf8');process.stdin.resume();process.stdin.on('end',()=>process.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',start_line:1,end_line:1,category:'bug',content:JSON.stringify({selected:c.includes('/v1/synthetic-path-secret'),args:process.argv.slice(2)})}]})));process.stderr.write(c);\n`, {mode:0o755});
+  const request = { ...f.request, host:'codex' };
+  const outcome = await createReviewRunner({herdr:f.binary,hostBinaries:{codex:mock},reviewTimeoutMs:5000})(request);
+  assert.equal(outcome.state, 'completed');
+  const result = await readFile(request.resultPath,'utf8');
+  const observed = JSON.parse(JSON.parse(result).findings[0].content);
+  assert.equal(observed.selected, true);
+  assert.doesNotMatch(JSON.stringify(observed.args) + result + JSON.stringify(await f.calls()), /synthetic-path-secret/);
+});
+
+test('a normal v1 file path in a finding is saved for a v1 provider endpoint', async (t) => {
+  const f = await fixture(t, { execute: true });
+  const previous = process.env.CODEX_HOME;
+  t.after(() => { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex-home');
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model_provider = "local"\n[model_providers.local]\nbase_url = "https://example.invalid/v1"\n');
+  const mock = path.join(f.root, 'codex-mock');
+  await writeFile(mock, `#!${process.execPath}\nprocess.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',start_line:1,end_line:1,category:'bug',content:'Inspect api/v1/users'}]}));\n`, { mode: 0o755 });
+  const request = { ...f.request, host: 'codex' };
+  const outcome = await createReviewRunner({ herdr: f.binary, hostBinaries: { codex: mock }, reviewTimeoutMs: 5000 })(request);
+  assert.equal(outcome.state, 'completed');
+  assert.equal(JSON.parse(await readFile(request.resultPath, 'utf8')).findings[0].content, 'Inspect api/v1/users');
+});
+
+test('provider path in a finding fails without saving a result', async (t) => {
+  const f = await fixture(t, { execute: true });
+  const previous = process.env.CODEX_HOME;
+  t.after(() => { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex-home');
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model_provider = "local"\n[model_providers.local]\nbase_url = "https://example.invalid/private/synthetic-path-secret"\n');
+  const mock = path.join(f.root, 'codex-mock');
+  await writeFile(mock, `#!${process.execPath}\nconst c=require('node:fs').readFileSync(process.env.CODEX_HOME+'/config.toml','utf8');const url=c.match(/https:[^"\\n]+/)[0];process.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',start_line:1,end_line:1,category:'bug',content:new URL(url).pathname}]}));process.stderr.write(url);\n`, { mode: 0o755 });
+  const request = { ...f.request, host: 'codex' };
+  const outcome = await createReviewRunner({ herdr: f.binary, hostBinaries: { codex: mock }, reviewTimeoutMs: 5000 })(request);
+  assert.equal(outcome.state, 'failed');
+  await assert.rejects(access(request.resultPath), { code: 'ENOENT' });
+  assert.doesNotMatch(JSON.stringify(outcome) + JSON.stringify(await f.calls()), /synthetic-path-secret/);
+});
+
+test('provider credentials come from the parent rather than the pane', async (t) => {
+  const f = await fixture(t, { execute: true, replaceOnTab: true, paneEnv: { SYNTHETIC_KEY: 'synthetic-stale-key', SYNTHETIC_HEADER: 'synthetic-stale-header' } });
+  const previous = { home: process.env.CODEX_HOME, key: process.env.SYNTHETIC_KEY, header: process.env.SYNTHETIC_HEADER };
+  t.after(() => { for (const [key, value] of Object.entries({ CODEX_HOME: previous.home, SYNTHETIC_KEY: previous.key, SYNTHETIC_HEADER: previous.header })) value === undefined ? delete process.env[key] : process.env[key] = value; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex');
+  process.env.SYNTHETIC_KEY = 'synthetic-parent-key';
+  process.env.SYNTHETIC_HEADER = 'synthetic-parent-header';
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), 'synthetic-unrelated-auth');
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model = "custom-model"\nmodel_provider = "local"\n[model_providers.local]\nbase_url = "http://127.0.0.1:9876/v1"\nenv_key = "SYNTHETIC_KEY"\nenv_http_headers = { X-Test = "SYNTHETIC_HEADER" }\nrequires_openai_auth = false\n');
+  const mock = path.join(f.root, 'codex-mock');
+  await writeFile(mock, `#!${process.execPath}\nconst fs=require('node:fs');process.stdin.resume();process.stdin.on('end',()=>process.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',start_line:1,end_line:1,category:'bug',content:JSON.stringify({key:process.env.SYNTHETIC_KEY==='synthetic-parent-key',header:process.env.SYNTHETIC_HEADER==='synthetic-parent-header',auth:fs.existsSync(process.env.CODEX_HOME+'/auth.json'),args:process.argv.slice(2)})}]})));\n`, { mode: 0o755 });
+  const request = { ...f.request, host: 'codex' };
+  const outcome = await createReviewRunner({ herdr: f.binary, hostBinaries: { codex: mock }, reviewTimeoutMs: 5000 })(request);
+  assert.equal(outcome.state, 'completed');
+  const result = await readFile(request.resultPath, 'utf8');
+  const observed = JSON.parse(JSON.parse(result).findings[0].content);
+  assert.equal(observed.key, true);
+  assert.equal(observed.header, true);
+  assert.equal(observed.auth, false);
+  assert.equal(await readFile(path.join(process.env.CODEX_HOME, 'auth.json'), 'utf8'), 'synthetic-account-b');
+  assert.equal(await readFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'utf8'), 'model = "new"\n');
+  assert.doesNotMatch(JSON.stringify(observed.args), /custom-model|127\.0\.0\.1/);
+  assert.doesNotMatch(JSON.stringify(await f.calls()) + result, /synthetic-(parent|stale|unrelated)/);
+});
+
+test('provider secrets in mock CLI output are not recorded or logged', async (t) => {
+  const f = await fixture(t, { execute: true });
+  const previous = { home: process.env.CODEX_HOME, key: process.env.SYNTHETIC_KEY };
+  t.after(() => { for (const [key, value] of Object.entries({ CODEX_HOME: previous.home, SYNTHETIC_KEY: previous.key })) value === undefined ? delete process.env[key] : process.env[key] = value; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex-home');
+  process.env.SYNTHETIC_KEY = 'synthetic-parent-secret';
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model_provider = "local"\n[model_providers.local]\nrequires_openai_auth = false\nenv_key = "SYNTHETIC_KEY"\n');
+  const mock = path.join(f.root, 'mock');
+  await writeFile(mock, `#!${process.execPath}\nprocess.stdout.write(process.env.SYNTHETIC_KEY.slice(0,8));setTimeout(()=>process.stdout.write(process.env.SYNTHETIC_KEY.slice(8)),10);process.stderr.write(process.env.SYNTHETIC_KEY);\n`, { mode: 0o755 });
+  const request = { ...f.request, host: 'codex' };
+  const outcome = await createReviewRunner({ herdr: f.binary, hostBinaries: { codex: mock }, reviewTimeoutMs: 5000 })(request);
+  assert.equal(outcome.state, 'failed');
+  await assert.rejects(access(request.resultPath), { code: 'ENOENT' });
+  assert.doesNotMatch(JSON.stringify(await f.calls()), /synthetic-parent-secret/);
+});
+
+test('JSON-escaped provider secrets never reach the result or launcher log', async (t) => {
+  const f = await fixture(t, { execute: true });
+  const previous = { home: process.env.CODEX_HOME, key: process.env.SYNTHETIC_KEY };
+  t.after(() => { for (const [key, value] of Object.entries({ CODEX_HOME: previous.home, SYNTHETIC_KEY: previous.key })) value === undefined ? delete process.env[key] : process.env[key] = value; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex-home');
+  process.env.SYNTHETIC_KEY = 'synthetic-"escaped"\nsecret';
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model_provider = "local"\n[model_providers.local]\nenv_key = "SYNTHETIC_KEY"\n');
+  const mock = path.join(f.root, 'mock');
+  await writeFile(mock, `#!${process.execPath}\nprocess.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',start_line:1,end_line:1,category:'bug',content:process.env.SYNTHETIC_KEY}]}));process.stderr.write(process.env.SYNTHETIC_KEY);\n`, { mode: 0o755 });
+  const request = { ...f.request, host: 'codex' };
+  const outcome = await createReviewRunner({ herdr: f.binary, hostBinaries: { codex: mock }, reviewTimeoutMs: 5000 })(request);
+  assert.equal(outcome.state, 'failed');
+  await assert.rejects(access(request.resultPath), { code: 'ENOENT' });
+  assert.doesNotMatch(JSON.stringify(await f.calls()), /synthetic-/);
+});
+
+test('custom endpoint with replaceable authentication falls back before tab creation', async (t) => {
+  const f = await fixture(t, { execute: true, replaceOnTab: true });
+  const previous = process.env.CODEX_HOME;
+  t.after(() => { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex');
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), 'synthetic-account-a');
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model_provider = "custom"\n[model_providers.custom]\nbase_url = "https://example.invalid/v1"\nrequires_openai_auth = true\n');
+  const outcome = await createReviewRunner({ herdr: f.binary, bwrap: '/bin/true', hostBinaries: { codex: process.execPath }, reviewTimeoutMs: 100 })({ ...f.request, host: 'codex' });
+  assert.equal(outcome.state, 'fallback');
+  assert.doesNotMatch(JSON.stringify(await f.calls()), /tab|synthetic-account-a/);
+  assert.equal(await readFile(path.join(process.env.CODEX_HOME, 'auth.json'), 'utf8'), 'synthetic-account-a');
+});
+
+test('a missing Codex home falls back before tab creation', async (t) => {
+  const f = await fixture(t);
+  const previous = process.env.CODEX_HOME;
+  t.after(() => { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous; });
+  process.env.CODEX_HOME = path.join(f.root, 'missing-home');
+  const result = await createReviewRunner({ herdr: f.binary, bwrap: '/bin/true', hostBinaries: { codex: process.execPath } })({ ...f.request, host: 'codex' });
+  assert.equal(result.state, 'fallback');
+  assert.equal((await f.calls()).some((call) => call[0] === 'tab'), false);
+});
+
+test('short provider secrets fall back before tab creation', async (t) => {
+  const f = await fixture(t);
+  const previous = { home: process.env.CODEX_HOME, header: process.env.SYNTHETIC_SHORT_466 };
+  t.after(() => { for (const [key, value] of Object.entries({ CODEX_HOME: previous.home, SYNTHETIC_SHORT_466: previous.header })) value === undefined ? delete process.env[key] : process.env[key] = value; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex');
+  await mkdir(process.env.CODEX_HOME);
+  for (const [index, entry] of ['env_http_headers = { X-Test = "SYNTHETIC_SHORT_466" }', 'env_key = "SYNTHETIC_SHORT_466"', 'base_url = "http://intra/api"'].entries()) {
+    process.env.SYNTHETIC_SHORT_466 = '1';
+    await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `model_provider = "local"\n[model_providers.local]\n${entry}\n`);
+    const request = { ...f.request, host: 'codex', runId: `short-${index}`, resultPath: path.join(f.root, `short-result-${index}`) };
+    const result = await createReviewRunner({ herdr: f.binary, bwrap: '/bin/true', hostBinaries: { codex: process.execPath }, reviewTimeoutMs: 100 })(request);
+    assert.equal(result.state, 'fallback');
+    assert.equal(result.reason, 'codex_config_unsupported');
+    assert.equal((await f.calls()).some((call) => call[0] === 'tab'), false);
+    assert.equal((await finishFallback(request, result.token)).state, 'failed');
+  }
+});
+
+test('a missing provider environment value falls back before tab creation', async (t) => {
+  const f = await fixture(t);
+  const previous = process.env.CODEX_HOME;
+  t.after(() => { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex');
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model_provider = "local"\n[model_providers.local]\nrequires_openai_auth = false\nenv_key = "SYNTHETIC_MISSING_466"\n');
+  const result = await createReviewRunner({ herdr: f.binary, bwrap: '/bin/true', hostBinaries: { codex: process.execPath } })({ ...f.request, host: 'codex' });
+  assert.equal(result.state, 'fallback');
+  assert.equal((await f.calls()).some((call) => call[0] === 'tab'), false);
+});
+
+test('replacement of default authentication after preflight is rejected', async (t) => {
+  const f = await fixture(t, { execute: true, replaceOnTab: true });
+  const previous = process.env.CODEX_HOME;
+  t.after(() => { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex');
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), 'synthetic-account-a');
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model = "old"\n');
+  const marker = path.join(f.root, 'started');
+  const mock = path.join(f.root, 'codex-mock');
+  await writeFile(mock, `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(marker)},'started');\n`, { mode: 0o755 });
+  const result = await createReviewRunner({ herdr: f.binary, hostBinaries: { codex: mock }, reviewTimeoutMs: 5000 })({ ...f.request, host: 'codex' });
+  assert.equal(result.state, 'failed');
+  await assert.rejects(access(marker), { code: 'ENOENT' });
+  assert.doesNotMatch(JSON.stringify(await f.calls()), /synthetic-account/);
+});
+
+test('missing Python or tomllib falls back before creating a tab', async (t) => {
+  for (const mode of ['missing', 'no-tomllib']) {
+    const f = await fixture(t);
+    const home = path.join(f.root, 'codex');
+    const bin = path.join(f.root, 'bin');
+    await mkdir(home);
+    await mkdir(bin);
+    await writeFile(path.join(home, 'config.toml'), 'model = "synthetic"\n');
+    await (await import('node:fs/promises')).symlink('/usr/bin/git', path.join(bin, 'git'));
+    if (mode === 'no-tomllib') await writeFile(path.join(bin, 'python3'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const script = `import {createReviewRunner} from ${JSON.stringify(moduleUrl)}; const [herdr, request] = process.argv.slice(1); console.log(JSON.stringify(await createReviewRunner({herdr,bwrap:'/bin/true',hostBinaries:{codex:process.execPath},reviewTimeoutMs:100})(JSON.parse(request))));`;
+    const { stdout } = await execFile(process.execPath, ['--input-type=module', '-e', script, f.binary, JSON.stringify({ ...f.request, host: 'codex' })], { env: { ...process.env, PATH: bin, CODEX_HOME: home } });
+    assert.equal(JSON.parse(stdout).state, 'fallback', mode);
+    assert.equal((await f.calls()).some((x) => x[0] === 'tab'), false, mode);
   }
 });
 
@@ -136,12 +359,16 @@ test('independent processes atomically reserve one workspace for fallback or sta
 });
 
 test('real sandbox blocks source writes and parent collects successful output for each host', { skip: process.platform !== 'linux' }, async (t) => {
+  const previousCodexHome = process.env.CODEX_HOME;
+  t.after(() => { if (previousCodexHome === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previousCodexHome; });
   for (const host of ['claude', 'codex']) {
     const f = await fixture(t, { execute: true });
+    process.env.CODEX_HOME = path.join(f.root, 'empty-codex-home');
+    await mkdir(process.env.CODEX_HOME);
     const source = path.join(f.request.workspacePath, 'source.js');
     await writeFile(source, 'original');
     const mock = path.join(f.root, host);
-    await writeFile(mock, `#!${process.execPath}\nconst fs = require('node:fs');\nlet input='';process.stdin.on('data', x=>input+=x);process.stdin.on('end',()=>{let blocked=false;try{fs.writeFileSync(${JSON.stringify(source)},'changed')}catch(e){blocked=['EROFS','EACCES','EPERM'].includes(e.code)};process.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',content:JSON.stringify({blocked,args:process.argv.slice(2),input})}]}))});\n`, { mode: 0o755 });
+    await writeFile(mock, `#!${process.execPath}\nconst fs = require('node:fs');\nlet input='';process.stdin.on('data', x=>input+=x);process.stdin.on('end',()=>{let blocked=false;try{fs.writeFileSync(${JSON.stringify(source)},'changed')}catch(e){blocked=['EROFS','EACCES','EPERM'].includes(e.code)};process.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',start_line:1,end_line:1,category:'bug',content:JSON.stringify({blocked,args:process.argv.slice(2),input})}]}))});\n`, { mode: 0o755 });
     const request = { ...f.request, host };
     const run = createReviewRunner({ herdr: f.binary, hostBinaries: { [host]: mock }, reviewTimeoutMs: 10000 });
     const outcome = await run(request);
@@ -154,11 +381,50 @@ test('real sandbox blocks source writes and parent collects successful output fo
     assert.equal(observed.blocked, true);
     assert.ok(observed.input.includes(JSON.stringify(request.input)));
     assert.ok(observed.input.includes('reviewed_paths'));
+    for (const field of ['start_line', 'end_line', 'category', 'security', 'documentation']) assert.ok(observed.input.includes(field));
     assert.deepEqual(observed.args, host === 'claude'
       ? ['-p', '--restricted', '--tools', 'Read,Glob,Grep', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--permission-prompts', 'none', '--no-session-persistence', '--output-format', 'text']
-      : ['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '-s', 'read-only', '-c', 'approval_policy="never"', '-']);
+      : ['exec', '--ignore-rules', '--ephemeral', '-s', 'read-only', '-c', 'approval_policy="never"', '-']);
     assert.equal((await run({ ...request, resultPath: path.join(f.root, 'second.json') })).reason, 'launch_conflict');
   }
+});
+
+test('runner passes the preflight profile selection to the isolated Codex process', { skip: process.platform !== 'linux' }, async (t) => {
+  const f = await fixture(t, { execute: true });
+  const previous = process.env.CODEX_HOME;
+  t.after(() => { if (previous === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = previous; });
+  process.env.CODEX_HOME = path.join(f.root, 'codex-home');
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model = "global"\nmodel_provider = "openai"\nmodel_reasoning_effort = "low"\nprofile = "review"\n[profiles.review]\nmodel = "selected"\nmodel_reasoning_effort = "high"\n');
+  const mock = path.join(f.root, 'codex-mock');
+  await writeFile(mock, `#!${process.execPath}\nprocess.stdin.resume();process.stdin.on('end',()=>process.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',start_line:1,end_line:1,category:'bug',content:require('node:fs').readFileSync(process.env.CODEX_HOME+'/config.toml','utf8')}]})));\n`, { mode: 0o755 });
+  const request = { ...f.request, host: 'codex' };
+  const result = await createReviewRunner({ herdr: f.binary, hostBinaries: { codex: mock }, reviewTimeoutMs: 5000 })(request);
+  assert.equal(result.state, 'completed');
+  const config = JSON.parse(await readFile(request.resultPath, 'utf8')).findings[0].content;
+  for (const value of ['model = "selected"', 'model_provider = "openai"', 'model_reasoning_effort = "high"']) assert.ok(config.includes(value), value);
+  assert.ok(!config.includes('model = "global"'));
+});
+
+test('Codex ignores different pane credentials and endpoint overrides', { skip: process.platform !== 'linux' }, async (t) => {
+  const f = await fixture(t, { execute: true, paneEnv: { OPENAI_API_KEY: 'synthetic-stale-key', OPENAI_BASE_URL: 'https://example.invalid' } });
+  const saved = Object.fromEntries(['CODEX_HOME', 'OPENAI_API_KEY', 'OPENAI_BASE_URL'].map((key) => [key, process.env[key]]));
+  t.after(() => { for (const [key, value] of Object.entries(saved)) value === undefined ? delete process.env[key] : process.env[key] = value; });
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_BASE_URL;
+  process.env.CODEX_HOME = path.join(f.root, 'codex-home');
+  await mkdir(process.env.CODEX_HOME);
+  await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), 'model = "selected"\n');
+  const mock = path.join(f.root, 'codex-mock');
+  await writeFile(mock, `#!${process.execPath}\nprocess.stdin.resume();process.stdin.on('end',()=>process.stdout.write(JSON.stringify({coverage:{total_files:1,reviewed_files:1,reviewed_paths:['source.js'],skipped_files:[]},findings:[{path:'source.js',severity:'low',start_line:1,end_line:1,category:'bug',content:JSON.stringify({key:process.env.OPENAI_API_KEY ?? null, endpoint:process.env.OPENAI_BASE_URL ?? null,args:process.argv.slice(2)})}]})));\n`, { mode: 0o755 });
+  const request = { ...f.request, host: 'codex' };
+  const result = await createReviewRunner({ herdr: f.binary, hostBinaries: { codex: mock }, reviewTimeoutMs: 5000 })(request);
+  assert.equal(result.state, 'completed');
+  const content = JSON.parse(JSON.parse(await readFile(request.resultPath, 'utf8')).findings[0].content);
+  assert.equal(content.key, null);
+  assert.equal(content.endpoint, null);
+  assert.ok(!content.args.includes('model="selected"'));
+  assert.doesNotMatch(JSON.stringify(await f.calls()) + await readFile(request.resultPath, 'utf8'), /synthetic-stale-key/);
 });
 
 test('source changed during a tab review cannot produce a completed result', { skip: process.platform !== 'linux' }, async (t) => {
@@ -335,19 +601,27 @@ test('fallback rejects source changes during review and accepts evidence-only co
   }
 });
 
-test('completed reviewers reject unrecordable findings and accept all record severities', { skip: process.platform !== 'linux' }, async (t) => {
-  for (const route of ['fallback', 'tab']) {
+for (const route of ['fallback', 'tab']) {
+  test(`${route} reviewers reject unrecordable findings and accept all record severities`, { skip: process.platform !== 'linux' }, async (t) => {
     const f = await fixture(t, { execute: true });
     await execFile('git', ['-C', f.request.workspacePath, 'branch', 'base', f.request.targetSha]);
     f.request.input.preview.merge_base = f.request.targetSha;
     const previewPath = path.join(f.root, 'preview.json');
     await writeFile(previewPath, JSON.stringify(f.request.input.preview));
     const record = fileURLToPath(new URL('./issue-review.mjs', import.meta.url));
+    const good = { path: 'source.js', severity: 'low', content: 'problem', start_line: 1, end_line: 2, category: 'bug' };
     const findings = [
-      [{ path: 'source.js', severity: 'urgent', content: 'problem' }],
-      [{ path: 'source.js', severity: 'low', content: '  ' }],
-      [{ path: {}, severity: 'low', content: 'problem' }],
-      ['critical', 'high', 'medium', 'low'].map((severity) => ({ path: 'source.js', severity, content: 'problem' })),
+      [{ ...good, severity: 'urgent' }],
+      [{ ...good, content: '  ' }],
+      [{ ...good, path: {} }],
+      ...[
+        { start_line: undefined }, { end_line: undefined }, { category: undefined },
+        { start_line: 0 }, { start_line: -1 }, { start_line: 1.5 }, { start_line: '1' },
+        { start_line: Number.MAX_SAFE_INTEGER + 1 }, { end_line: 0 }, { end_line: 1.5 },
+        { start_line: 3, end_line: 2 }, { category: '' }, { category: 'BUG' }, { category: 'unknown' },
+      ].map((change) => [{ ...good, ...change }]),
+      ['bug', 'security', 'performance', 'maintainability', 'test', 'style', 'documentation', 'other']
+        .map((category, index) => ({ ...good, category, severity: ['critical', 'high', 'medium', 'low'][index % 4] })),
     ];
     for (const [index, items] of findings.entries()) {
       const request = structuredClone(f.request);
@@ -380,8 +654,8 @@ test('completed reviewers reject unrecordable findings and accept all record sev
         await assert.rejects(execFile(process.execPath, args, { cwd: request.workspacePath }), { code: 2 });
       }
     }
-  }
-});
+  });
+}
 
 test('different target, preview, or uncommitted source cannot start a review', async (t) => {
   for (const change of ['target', 'preview', 'dirty']) {
@@ -411,7 +685,7 @@ test('ownership continues through record and stale owners cannot overwrite later
   assert.equal((await run({ ...request, runId: 'run-2', resultPath: path.join(f.root, 'next.json') })).reason, 'launch_conflict');
   const body = (r, content) => JSON.stringify({ runId: r.runId, targetSha: r.targetSha,
     coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] },
-    findings: [{ path: 'source.js', severity: 'low', content }] });
+    findings: [{ path: 'source.js', severity: 'low', content, start_line: 1, end_line: 1, category: 'bug' }] });
   await writeFile(request.resultPath, body(request, 'first'));
   assert.equal((await finishFallback(request, owner.token)).state, 'completed');
   const next = { ...request, runId: 'run-2', resultPath: path.join(f.root, 'next.json') };

@@ -74,7 +74,7 @@ test('실행별 결과를 검증해 기존 review.json 으로 확정하고 check
   writeFileSync(file, JSON.stringify({
     runId: 'run-1', targetSha: f.head,
     coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] },
-    findings: [{ path: 'a.js', content: '문제', severity: 'high' }],
+    findings: [{ path: 'a.js', content: '문제', severity: 'high', start_line: 1, end_line: 1, category: 'bug' }],
   }));
   const token = f.reserve(file);
   const result = f.run(['record', '--issue', '7', '--target', f.head, '--input', file, '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main']);
@@ -87,6 +87,36 @@ test('실행별 결과를 검증해 기존 review.json 으로 확정하고 check
   const check = f.run(['check', '--issue', '7']);
   assert.equal(check.status, 0, check.stderr);
   assert.match(check.stdout, /BLOCKING=1/);
+});
+
+test('실행별 record 는 유효하지 않은 finding 위치와 분류를 거부하고 기존 리뷰를 보존한다', (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([{ path: 'a.js', content: 'legacy', severity: 'low' }]).status, 0);
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const before = readFileSync(saved, 'utf8');
+  const file = path.join(f.inputs, 'result.json');
+  const good = { path: 'a.js', content: 'problem', severity: 'high', start_line: 1, end_line: 2, category: 'bug' };
+  const body = { runId: 'run-1', targetSha: f.head,
+    coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] }, findings: [good] };
+  writeFileSync(file, JSON.stringify(body));
+  const token = f.reserve(file);
+  const run = () => f.run(['record', '--issue', '7', '--target', f.head, '--input', file,
+    '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main']);
+  for (const change of [
+    { start_line: undefined }, { end_line: undefined }, { category: undefined },
+    { start_line: 0 }, { start_line: -1 }, { start_line: 1.5 }, { start_line: '1' },
+    { start_line: Number.MAX_SAFE_INTEGER + 1 }, { end_line: 0 }, { end_line: 1.5 },
+    { start_line: 3, end_line: 2 }, { category: '' }, { category: 'BUG' }, { category: 'unknown' },
+  ]) {
+    writeFileSync(file, JSON.stringify({ ...body, findings: [{ ...good, ...change }] }));
+    const out = run();
+    assert.equal(out.status, 2, `${JSON.stringify(change)}: ${out.stderr}`);
+    assert.equal(readFileSync(saved, 'utf8'), before);
+  }
+  writeFileSync(file, JSON.stringify(body));
+  assert.equal(run().status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).findings, [good]);
+  assert.equal(f.run(['check', '--issue', '7']).status, 0);
 });
 
 test('다른 실행이나 대상, 없거나 손상된 결과는 기존 기록을 덮어쓰지 않는다', (t) => {
