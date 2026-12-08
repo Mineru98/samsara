@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "issue": 440,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0d1f492421413d8c77e92459a5f19dedd112c3e5",
+  "reviewedSha": "a05540d64bd95f3c234dafcf9a8feabacd2c86a6",
+  "coverage": {
+    "total_files": 17,
+    "reviewed_files": 2,
+    "skipped_files": [
+      {
+        "path": "scripts/build-shared-modules.mjs",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      },
+      {
+        "path": "scripts/build-shared-modules.test.mjs",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      },
+      {
+        "path": "scripts/check-shared.test.mjs",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      },
+      {
+        "path": "scripts/cli-usage.test.mjs",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      },
+      {
+        "path": "skills/issue-plan/agents/openai.yaml",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-common.mjs",
+        "reason": "이전 독립 리뷰에서 생성 공유 사본과 원본의 동일성을 확인했고 두 커밋의 Git blob이 동일하다. 현재 원본과도 cmp가 일치한다."
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-exec.mjs",
+        "reason": "이전 독립 리뷰에서 생성 공유 사본과 원본의 동일성을 확인했고 두 커밋의 Git blob이 동일하다. 현재 원본과도 cmp가 일치한다."
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-history.mjs",
+        "reason": "이전 독립 리뷰에서 생성 공유 사본과 원본의 동일성을 확인했고 두 커밋의 Git blob이 동일하다. 현재 원본과도 cmp가 일치한다."
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-lock.mjs",
+        "reason": "이전 독립 리뷰에서 생성 공유 사본과 원본의 동일성을 확인했고 두 커밋의 Git blob이 동일하다. 현재 원본과도 cmp가 일치한다."
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-plan.test.mjs",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-redact.mjs",
+        "reason": "이전 독립 리뷰에서 생성 공유 사본과 원본의 동일성을 확인했고 두 커밋의 Git blob이 동일하다. 현재 원본과도 cmp가 일치한다."
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-settings.mjs",
+        "reason": "이전 독립 리뷰에서 생성 공유 사본과 원본의 동일성을 확인했고 두 커밋의 Git blob이 동일하다. 현재 원본과도 cmp가 일치한다."
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "이전 독립 리뷰에서 검토했으며 abbb0340과 a05540d6의 Git blob이 동일하다."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/references/plan-format.md",
+      "start_line": 60,
+      "end_line": 60,
+      "category": "documentation",
+      "severity": "low",
+      "content": "제목 형식 설명은 태그와 내용만 요구하고 내용 시작의 목록·구분선 금지를 명시하지 않는다. 예를 들어 문서의 형식을 따른 `[Plugin] - nested`는 새 제목 회귀 테스트에서 exit 2와 RESULT=invalid로 거부된다. 사용자는 형식 문서만 보고는 새 제약이나 수정 방법을 알 수 없으며 오류도 예약 참조 또는 자리표시자라고만 안내한다. 제목 내용에도 적용되는 G3 일반 텍스트 및 목록·구분선 제한을 문서화해야 한다."
+    }
+  ]
+}
