@@ -129,7 +129,7 @@ function protectedTarget(file, repo) {
   return false;
 }
 
-function editTarget(target, cwd) {
+function editTarget(target, cwd, switched = null) {
   let resolved;
   try { resolved = resolveTarget(target, cwd); } catch { return deny(uncertainMessage); }
   let source, destination, cwdRepo;
@@ -150,7 +150,7 @@ function editTarget(target, cwd) {
       && !resolved.visited.some((file, index, all) => index > all.findIndex(p => inside(p, issueDir)) && !inside(file, issueDir));
     if (issueException) continue;
     let ref;
-    try { ref = currentRef(repo); } catch { return deny(uncertainMessage); }
+    try { ref = switched?.get(repo.root) ?? currentRef(repo); } catch { return deny(uncertainMessage); }
     if (source?.root === repo.root && destination?.root === repo.root && resolved.original === resolved.resolved && inside(resolved.resolved, repo.root, true)) {
       if (mergeAllowed(repo, path.relative(repo.root, resolved.resolved))) continue;
     }
@@ -186,8 +186,8 @@ function check(input) {
   const args = input.tool_input ?? input.toolInput ?? {};
   if (['Bash', 'run_terminal_command'].includes(tool)) {
     if (typeof input.cwd !== 'string' || typeof args.command !== 'string') { deny(uncertainMessage); return; }
-    for (const action of shellActions(args.command, input.cwd, { deadline })) {
-      if (action.kind === 'target' ? editTarget(action.target, action.cwd) : shellAction(action)) return;
+    for (const action of shellActions(args.command, input.cwd, { deadline, worktree: cwd => context(cwd)?.root })) {
+      if (action.kind === 'target' ? editTarget(action.target, action.cwd, action.switched) : shellAction(action)) return;
     }
   } else if (tool === 'apply_patch') {
     if (typeof input.cwd !== 'string') { deny(uncertainMessage); return; }

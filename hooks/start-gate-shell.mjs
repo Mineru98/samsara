@@ -434,7 +434,7 @@ function discoverCandidates(words, cwd, deadline) {
   return [];
 }
 
-export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}) {
+export function shellActions(command, cwd, { deadline = Date.now() + 3500, worktree = () => null } = {}) {
   if (typeof command !== 'string') return [];
   const override = '--allow-pending-predecessors';
   if (command.includes(override)) return [{ kind: 'override' }];
@@ -464,26 +464,31 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
   expanded.nested.push(...documents.nested);
   const tokens = tokenize(expanded.output);
   const segments = [];
-  let words = [], targets = [], preceding = null, redirection = false, outputRedirect = false, redirectTarget = '';
+  let words = [], targets = [], preceding = null, redirection = false, outputRedirect = false, unresolvedOutput = false, redirectTarget = '';
   for (const token of tokens) {
     if (!token.op) {
       if (redirectTarget) {
-        if (redirectTarget === '>' && !token.dynamic) targets.push(token.text);
+        if (redirectTarget === '>') {
+          if (token.dynamic) unresolvedOutput = true;
+          else targets.push(token.text);
+        }
         redirectTarget = '';
       } else words.push(token);
       continue;
     }
     if (token.op === '<' || token.op === '>') { redirection = true; outputRedirect ||= token.op === '>'; redirectTarget = token.op; continue; }
-    segments.push({ words, targets, preceding, following: token.op, redirection, outputRedirect });
-    words = []; targets = []; preceding = token.op; redirection = false; outputRedirect = false; redirectTarget = '';
+    if (redirectTarget === '>') unresolvedOutput = true;
+    segments.push({ words, targets, preceding, following: token.op, redirection, outputRedirect, unresolvedOutput });
+    words = []; targets = []; preceding = token.op; redirection = false; outputRedirect = false; unresolvedOutput = false; redirectTarget = '';
   }
-  segments.push({ words, targets, preceding, following: null, redirection, outputRedirect });
+  if (redirectTarget === '>') unresolvedOutput = true;
+  segments.push({ words, targets, preceding, following: null, redirection, outputRedirect, unresolvedOutput });
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
   const unsafe = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords)
     || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
     || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
-  const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline }).map(action => {
+  const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline, worktree }).map(action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
     return action;
   }));
@@ -496,9 +501,11 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
   for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
     const result = classify(segment.words, current, deadline);
-    if ((result.changes || segment.outputRedirect) && switched.has(current)) actions.push({ kind: 'create', cwd: current, ref: switched.get(current) });
-    for (const target of segment.targets) actions.push({ kind: 'target', cwd: current, target });
-    if (result.switched) switched.set(result.switched.cwd, result.switched.ref);
+    const root = switched.size || result.switched ? worktree(current) : null;
+    const ref = switched.get(root);
+    if ((result.changes || segment.unresolvedOutput || (segment.outputRedirect && !segment.targets.length)) && ref) actions.push({ kind: 'create', cwd: current, ref });
+    for (const target of segment.targets) actions.push({ kind: 'target', cwd: current, target, switched: new Map(switched) });
+    if (result.switched && root) switched.set(root, result.switched.ref);
     if (result.changes && !result.action && !result.unreachable && name(segment.words[0]?.text ?? '') !== 'node') {
       actions.push({ kind: 'managed-ambiguous', cwd: current });
     }
