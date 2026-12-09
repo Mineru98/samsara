@@ -85,7 +85,11 @@ def out(o):
         print("HTTP/2.0 200 OK")
         print("X-Ratelimit-Remaining: " + text("remaining", "4500").strip())
         key = next((k for k in ("check_runs", "statuses") if isinstance(o, dict) and k in o), None)
-        if key and has("paginate") and len(o[key]) >= 2:
+        if key and len(o[key]) > 100:
+            page = int(params.get("page", "1"))
+            if page * 100 < len(o[key]): print('Link: <https://api.github.com/next>; rel="next"')
+            o = {**o, key: o[key][(page-1)*100:page*100]}
+        elif key and has("paginate") and len(o[key]) >= 2:
             half = len(o[key]) // 2
             if params.get("page", "1") == "1":
                 print('Link: <https://api.github.com/next>; rel="next"')
@@ -142,6 +146,7 @@ if m:
 m = re.fullmatch(r"commits/([0-9a-f]+)/(check-runs|status)", ep)
 if m:
     p = next(p for p in prs if sha(p[2]) == m.group(1))
+    failed(m.group(2) + "-" + params.get("page", "1"))
     runs, statuses = [], []
     for item in (p[6] if len(p) > 6 else "").split(","):
         if not item: continue
@@ -537,6 +542,70 @@ test('값 옵션에 빈 문자열을 주면 값이 빠진 것으로 보고 원�
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }
+});
+
+function pollPrs(ctx, round, step) {
+  const cache = path.join(ctx.root, 'observations.json');
+  if (round === 1) writeFileSync(cache, '{}');
+  writeFileSync(path.join(ctx.fix, 'round'), String(round));
+  const drive = `import runpy, subprocess, sys, time
+now = int(sys.argv.pop(1)); time.monotonic = lambda: now
+sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')`;
+  const r = spawnSync('python3', ['-c', drive, String(round * step), path.join(path.dirname(SCRIPT), 'watchdog-prs.py'), '5', cache], {
+    env: { ...process.env, STUB_FIX: ctx.fix, PATH: `${ctx.bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 15000,
+  });
+  assert.ifError(r.error);
+  const calls = read(path.join(ctx.fix, 'requests.log')).split('\n').filter(l => l.startsWith(`${round} `));
+  assert.ok(calls.length > 0 && calls.length <= 13, `최근 merge 1회 제외, ${round}회차 ${calls.length}회`);
+  return r;
+}
+
+for (const [n, step, checks, rounds] of [[17, 30, 1, 6], [11, 65, 1, 4], [1, 65, 1300, 3]]) {
+  test(`모의 시계: ${n} PR/${step}초, 체크 ${checks}건을 예산 안에서 끝까지 조회한다`, (t) => {
+    const prs = Array.from({ length: n }, (_, i) => `${901+i}\tfeat/${i}\t${(0xabc1234+i).toString(16)}\tfalse\tMERGEABLE\tCLEAN\tSUCCESS:${checks},ERROR:1`).join('\n');
+    const ctx = setup({ 'prs.txt': prs });
+    try {
+      for (let round = 1; round <= rounds; round++) {
+        const r = pollPrs(ctx, round, step);
+        const rows = r.stdout.trimEnd().split('\n');
+        assert.equal(rows.length, n);
+        if (r.status === 0) {
+          assert.notEqual(round, 1);
+          for (const row of rows) assert.ok(row.endsWith(`\tMERGEABLE\tCLEAN\tERROR:1,SUCCESS:${checks}`), row);
+          t.diagnostic(`${round}회차 전체 확인`);
+          return;
+        }
+        assert.match(r.stderr, /예산.*유예/);
+        assert.ok(rows.some(row => row.endsWith('\t?\t?\t?')));
+      }
+      assert.fail(`${rounds}회차까지 전체 확인 없음`);
+    } finally { rmSync(ctx.root, { recursive: true, force: true }); }
+  });
+}
+
+test('모의 시계: 보류 중인 PR 키가 바뀌거나 페이지 조회가 실패하면 이전 집계를 확정하지 않는다', () => {
+  const pr = '901\tfeat/0\tabc1234\tfalse\tMERGEABLE\tCLEAN\t';
+  const ctx = setup({ 'prs.txt': pr + 'SUCCESS:1300' });
+  try {
+    assert.match(pollPrs(ctx, 1, 130).stdout, /\t\?\t\?\t\?/);
+    writeFileSync(path.join(ctx.fix, 'updated-901'), '2026-12-02T00:00:00Z');
+    writeFileSync(path.join(ctx.fix, 'prs.txt'), pr + 'FAILURE:1');
+    const changed = pollPrs(ctx, 2, 130);
+    assert.equal(changed.status, 0, changed.stderr);
+    assert.match(changed.stdout, /\tMERGEABLE\tCLEAN\tFAILURE:1\n$/);
+    writeFileSync(path.join(ctx.fix, 'prs.txt'), pr + 'FAILURE:1300');
+    assert.match(pollPrs(ctx, 3, 130).stdout, /\t\?\t\?\t\?/);
+    writeFileSync(path.join(ctx.fix, 'fail-status-1'), '');
+    const failed = pollPrs(ctx, 4, 130);
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /조회 실패/);
+    assert.match(failed.stdout, /\t\?\t\?\t\?/);
+    rmSync(path.join(ctx.fix, 'fail-status-1'));
+    writeFileSync(path.join(ctx.fix, 'prs.txt'), pr + 'ERROR:1');
+    const recovered = pollPrs(ctx, 5, 130);
+    assert.equal(recovered.status, 0, recovered.stderr);
+    assert.match(recovered.stdout, /\tMERGEABLE\tCLEAN\tERROR:1\n$/);
+  } finally { rmSync(ctx.root, { recursive: true, force: true }); }
 });
 
 test('11 PR의 REST 호출 상한, 잔여량 유예, 실패 뒤 재조회와 완료를 회차별로 검증한다', (t) => {
