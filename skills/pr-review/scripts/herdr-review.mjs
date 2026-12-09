@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
@@ -21,13 +22,24 @@ export function routingEnvironment() {
 }
 
 // A new pane's shell rewrites variables such as _, PWD, OLDPWD and SHLVL, so only compare what decides where the CLI sends data, how it authenticates and which TLS peers it trusts.
-const routed = name => /^(?:ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CODE_SKIP_|CLAUDE_CODE_CLIENT_|AWS_|GOOGLE_|VERTEX_REGION_|OTEL_|SSL_CERT_)|^(?:CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_ENABLE_TELEMETRY|CLAUDE_CONFIG_DIR|CLOUD_ML_REGION|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED|(?:HTTPS?|ALL|NO)_PROXY)$/i.test(name);
+const routed = name => /^(?:ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CODE_SKIP_|CLAUDE_CODE_CLIENT_|AWS_|GOOGLE_|VERTEX_REGION_|OTEL_|SSL_CERT_)|^(?:HOME|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_ENABLE_TELEMETRY|CLAUDE_CONFIG_DIR|CLOUD_ML_REGION|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED|(?:HTTPS?|ALL|NO)_PROXY)$/i.test(name);
 
-export function routingFingerprint(key, env) {
-  return mac(key, JSON.stringify(Object.entries(env).filter(([name]) => routed(name)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
+export function cliPath(env, cwd) {
+  for (const part of (env.PATH ?? '/bin:/usr/bin').split(':')) {
+    const candidate = path.resolve(cwd, part || '.', 'claude');
+    try {
+      accessSync(candidate, constants.X_OK);
+      if (statSync(candidate).isFile()) return realpathSync(candidate);
+    } catch {}
+  }
+  return null;
 }
 
-export function routingDescription(env) {
+export function routingFingerprint(key, env, cwd, binary = cliPath(env, cwd)) {
+  return mac(key, JSON.stringify({ cli: binary, env: Object.entries(env).filter(([name]) => routed(name)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0) }));
+}
+
+export function routingDescription(env, cwd) {
   const endpoint = env.ANTHROPIC_BASE_URL;
   let endpointDescription = 'not set in environment';
   if (endpoint) {
@@ -38,7 +50,7 @@ export function routingDescription(env) {
       endpointDescription = `${url.protocol}//${url.host}`;
     } catch { endpointDescription = 'invalid or custom endpoint configured (redacted)'; }
   }
-  return { path: 'Claude CLI via herdr worker, or direct fallback if herdr is unavailable', endpoint: endpointDescription,
+  return { path: 'Claude CLI via herdr worker, or direct fallback if herdr is unavailable', cli: cliPath(env, cwd), home: env.HOME ?? null, configDirectory: env.CLAUDE_CONFIG_DIR || (env.HOME ? path.join(env.HOME, '.claude') : null), endpoint: endpointDescription,
     providerFlags: { bedrock: Object.hasOwn(env, 'CLAUDE_CODE_USE_BEDROCK'), vertex: Object.hasOwn(env, 'CLAUDE_CODE_USE_VERTEX'), foundry: Object.hasOwn(env, 'CLAUDE_CODE_USE_FOUNDRY') } };
 }
 
@@ -100,7 +112,10 @@ export function createHerdrReview({ transport = defaultTransport(), fallback, ti
   const active = new Set();
   return async function run(input, cwd, routing = { env: routingEnvironment(), key: randomBytes(32) }) {
     if (typeof input !== 'string' || typeof cwd !== 'string' || !path.isAbsolute(cwd)) throw new TypeError('invalid input');
-    const fingerprint = routingFingerprint(routing.key, routing.env);
+    const binary = routing.binary ?? cliPath(routing.env, cwd);
+    if (!binary || !routing.env.HOME) return { ...held(), reason: 'routing_environment_changed' };
+    const fingerprint = routingFingerprint(routing.key, routing.env, cwd, binary);
+    if (!matches(routingFingerprint(routing.key, routingEnvironment(), cwd), fingerprint)) return { ...held(), reason: 'routing_environment_changed' };
     if (active.has(cwd)) return held();
     active.add(cwd);
     let confirmed = false, dir, server, socket, timer;
@@ -108,8 +123,11 @@ export function createHerdrReview({ transport = defaultTransport(), fallback, ti
       if (!await transport.available()) {
         const direct = fallback ?? (await import('./pr-review.mjs')).runClaude;
         const env = routingEnvironment();
-        if (!matches(routingFingerprint(routing.key, env), fingerprint)) return { ...held(), reason: 'routing_environment_changed' };
-        const result = await direct(input, cwd, undefined, undefined, env);
+        if (!matches(routingFingerprint(routing.key, env, cwd), fingerprint)) {
+          confirmed = true;
+          return { ...held(), reason: 'routing_environment_changed' };
+        }
+        const result = await direct(input, cwd, undefined, binary, env);
         confirmed = result?.agentExited === true;
         return result;
       }
@@ -126,7 +144,7 @@ export function createHerdrReview({ transport = defaultTransport(), fallback, ti
         await transport.launch(command);
         const peer = channel(await connected);
         const challenge = nonce();
-        peer.send({challenge});
+        peer.send({challenge, cwd});
         const hello = await peer.receive();
         if (!/^[a-f0-9]{64}$/.test(hello?.nonce ?? '') || !matches(hello.proof, mac(key, `worker:${challenge}:${hello.nonce}:${hello.routing}`))) throw new Error('authentication');
         if (!matches(hello.routing, fingerprint)) return { ...held(), reason: 'routing_environment_changed' };
@@ -137,7 +155,7 @@ export function createHerdrReview({ transport = defaultTransport(), fallback, ti
       })();
       const deadline = new Promise(resolve => { timer = setTimeout(() => resolve(held()), timeoutMs); });
       const result = await Promise.race([work.catch(held), deadline]);
-      confirmed = result.agentExited === true;
+      confirmed = result.agentExited === true || result.reason === 'routing_environment_changed';
       return result;
     } catch { return held(); }
     finally {
@@ -155,15 +173,16 @@ async function worker(dir) {
   const peer = channel(socket);
   try {
     const hello = await peer.receive();
-    if (!/^[a-f0-9]{64}$/.test(hello?.challenge ?? '')) return;
+    if (!/^[a-f0-9]{64}$/.test(hello?.challenge ?? '') || !path.isAbsolute(hello?.cwd ?? '')) return;
     const workerNonce = nonce();
     const env = routingEnvironment();
-    const routing = routingFingerprint(key, env);
+    const binary = cliPath(env, hello.cwd);
+    const routing = routingFingerprint(key, env, hello.cwd, binary);
     peer.send({nonce:workerNonce, routing, proof:mac(key, `worker:${hello.challenge}:${workerNonce}:${routing}`)});
     const request = await peer.receive();
-    if (!matches(request?.proof, mac(key, `parent:${workerNonce}:${hello.challenge}`)) || typeof request.input !== 'string' || typeof request.cwd !== 'string' || !path.isAbsolute(request.cwd)) return;
+    if (!binary || !matches(request?.proof, mac(key, `parent:${workerNonce}:${hello.challenge}`)) || typeof request.input !== 'string' || request.cwd !== hello.cwd) return;
     const { runClaude } = await import('./pr-review.mjs');
-    const result = await runClaude(request.input, request.cwd, undefined, undefined, env);
+    const result = await runClaude(request.input, request.cwd, undefined, binary, env);
     await new Promise(resolve => socket.write(`${JSON.stringify(result)}\n`, resolve));
   } finally { socket.end(); }
 }
