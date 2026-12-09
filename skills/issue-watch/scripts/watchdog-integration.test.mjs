@@ -116,7 +116,8 @@ if (a[0] === 'api') {
     return {
       number: Number(n), state: it.state.toLowerCase(), html_url: url(n), body: it.body ?? '', labels: (it.labels ?? []).map((name) => ({ name })),
       ...(it.pull ? { pull_request: { url: 'https://api.github.com/repos/o/r/pulls/' + n } } : {}),
-      parent_issue_url: rel.parent ? 'https://api.github.com/repos/o/r/issues/' + rel.parent.number : null,
+      // 실제 REST 응답은 부모가 없으면 parent_issue_url 키를 생략한다
+      ...(rel.parent ? { parent_issue_url: 'https://api.github.com/repos/o/r/issues/' + rel.parent.number } : {}),
       sub_issues_summary: { total: rel.subIssues?.totalCount ?? 0, completed: 0, percent_completed: 0 },
       // relFails 는 Blocked by 조회가 실패하는 이슈라 요약이 그 조회를 가리켜야 한다
       issue_dependencies_summary: { blocked_by: 0, blocking: 0, total_blocked_by: it.relFails ? 1 : rel.blockedBy?.totalCount ?? 0, total_blocking: rel.blocking?.totalCount ?? 0 },

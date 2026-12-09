@@ -67,7 +67,17 @@ def pick(name):
 def has(name): return os.path.exists(pick(name))
 def text(name, default=""): return open(pick(name)).read() if has(name) else default
 def lines(name): return [l for l in text(name).splitlines() if l.strip()]
-def out(o): print(json.dumps(o)); sys.exit(0)
+def out(o):
+    # 실제 gh api --paginate 는 페이지마다 JSON 문서를 이어 붙여 출력한다. paginate 픽스처가 있으면 둘로 나눠 그렇게 낸다
+    if "--paginate" in args and has("paginate"):
+        key = next((k for k in ("check_runs", "statuses") if isinstance(o, dict) and k in o), None)
+        items = o[key] if key else o
+        if len(items) >= 2:
+            half = len(items) // 2
+            for part in (items[:half], items[half:]):
+                print(json.dumps({**o, key: part} if key else part))
+            sys.exit(0)
+    print(json.dumps(o)); sys.exit(0)
 def err(msg): sys.stderr.write(msg + "\\n"); sys.exit(1)
 def failed(key):
     if has("fail-" + key): err("gh: HTTP 502 (stub)")
@@ -76,7 +86,7 @@ def sha(s7): return (s7 + "0" * 40)[:40]
 def issue(n, state, closing=False, pr=False):
     o = {"number": int(n), "state": state.lower(), "html_url": "https://github.com/o/r/%s/%s" % ("pull" if pr else "issues", n),
          "body": text("issue-%s-body" % n), "labels": [{"name": "status:close"}] if closing else [],
-         "parent_issue_url": None, "sub_issues_summary": {"total": 0, "completed": 0, "percent_completed": 0},
+         "sub_issues_summary": {"total": 0, "completed": 0, "percent_completed": 0},
          "issue_dependencies_summary": {"blocked_by": 0, "blocking": 0, "total_blocked_by": 0, "total_blocking": 0}}
     if pr: o["pull_request"] = {"url": "https://api.github.com/repos/o/r/pulls/" + str(n)}
     return o
@@ -227,6 +237,20 @@ const DONE_BATCH = {
   'issue-850-state': 'CLOSED\n',
   'release.txt': 'v9.9.9 https://example.test/releases/v9.9.9\n',
 };
+
+test('--paginate 로 페이지가 이어 붙은 응답(JSON 문서 여러 개)도 한 목록으로 읽는다', () => {
+  const ctx = setup({ ...OPEN_BATCH, 'issues-label.txt': '850:OPEN\n852:CLOSED\n853:OPEN\n854:OPEN\n', paginate: '' });
+  try {
+    const r = run(ctx, base(ctx, ['--rounds', '1']));
+    assert.equal(r.status, 0, r.stderr);
+    const s = read(path.join(ctx.state, 'status.txt'));
+    assert.match(s, /^ {2}#850 #853 #854$/m, '두 페이지에 걸친 이슈를 모두 읽는다');
+    assert.match(s, /체크: 실패 1 · 진행 중 1 · 성공 2/, 'check-runs 가 두 페이지로 와도 합산한다');
+    assertRestOnly(ctx);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
 
 test('GraphQL 한도가 소진돼 gh issue·pr·run·release 가 모두 실패해도 REST 조회로 완료를 확정한다', () => {
   // 가짜 gh 는 api 가 아닌 하위 명령을 실패시킨다. 예전 조회 방식이면 모든 조회가 실패해 완료 확정에 닿지 못한다
