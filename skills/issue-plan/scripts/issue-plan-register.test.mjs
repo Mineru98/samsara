@@ -73,13 +73,23 @@ if (sub === 'issue view') {
     const target = state.issues.find(issue => issue.number === state.removeAfterLastCheck.target);
     if (state.removeAfterLastCheck.failView) state.failViewNumber = target.number;
     else target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+    const { marker, killParent } = state.removeAfterLastCheck;
     delete state.removeAfterLastCheck; save();
+    if (marker) fs.writeFileSync(marker, 'final check');
+    if (killParent) process.kill(process.ppid, 'SIGKILL');
   }
   if (state.removeAfterLastCheck && Number(args[2]) === state.removeAfterLastCheck.trigger) {
     const ledger = JSON.parse(fs.readFileSync(state.removeAfterLastCheck.ledger, 'utf8'));
     if (Object.values(ledger.entries).every(entry => entry.versionLabelDone === true) && ledger.tracking?.versionLabelDone !== true) {
       state.removeAfterLastCheck.views = (state.removeAfterLastCheck.views || 0) + 1;
-      if (state.removeAfterLastCheck.views === 2) state.removeAfterLastCheck.ready = true;
+      if (state.removeAfterLastCheck.views === 2) {
+        state.removeAfterLastCheck.ready = true;
+        if (state.removeAfterLastCheck.beforeFinalSave) {
+          const target = state.issues.find(issue => issue.number === state.removeAfterLastCheck.target);
+          target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+          fs.writeFileSync(state.removeAfterLastCheck.beforeFinalSave, 'before final save');
+        }
+      }
       save();
     }
   }
@@ -1172,6 +1182,80 @@ for (const mode of ['일반 누락', '추적 누락', '조회 실패']) test(`�
   assert.match(status.stdout, /^PLAN_COMPLETE=0$/m);
   assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes(mode === '추적 누락' ? 'tracking' : 'P01'));
   if (mode !== '조회 실패') assert.ok(!f.state().issues.find(issue => issue.number === target.number).labels.some(label => label.name === f.plan.version));
+});
+
+for (const mode of ['저장 실패', '프로세스 중단']) test(`최종 라벨 확인 중 ${mode}에도 이전 완료 상태가 남지 않는다`, (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const tracking = state.issues.find(issue => issue.title.startsWith('[Docs] '));
+  const target = issueFor(f, state, 'P01');
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const marker = path.join(f.root, 'final-check');
+  state.removeAfterLastCheck = { trigger: tracking.number, target: target.number, ledger: ledgerFile, marker, killParent: mode === '프로세스 중단' };
+  f.save(state);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  if (mode === '저장 실패') {
+    const preload = path.join(f.root, 'fail-final-save.cjs');
+    writeFileSync(preload, `
+      const fs = require('node:fs');
+      const rename = fs.renameSync;
+      fs.renameSync = function (from, to) {
+        if (to === ${JSON.stringify(ledgerFile)} && fs.existsSync(${JSON.stringify(marker)})) throw new Error('injected final ledger save failure');
+        return rename.apply(this, arguments);
+      };
+    `);
+    f.env.NODE_OPTIONS = `--require=${preload}`;
+  }
+  const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.ok(existsSync(marker), '최종 라벨 확인에 도달하지 않았다');
+  if (mode === '저장 실패') {
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /injected final ledger save failure/);
+  } else assert.equal(result.signal, 'SIGKILL', output(result));
+  assert.ok(!issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes('P01'));
+});
+
+test('최종 확인 전 무효화 저장 자체가 실패하면 이전 완료 상태가 남는다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const tracking = state.issues.find(issue => issue.title.startsWith('[Docs] '));
+  const target = issueFor(f, state, 'P01');
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const beforeFinalSave = path.join(f.root, 'before-final-save');
+  const finalCheck = path.join(f.root, 'final-check');
+  state.removeAfterLastCheck = { trigger: tracking.number, target: target.number, ledger: ledgerFile, beforeFinalSave, marker: finalCheck };
+  f.save(state);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const preload = path.join(f.root, 'fail-invalidation.cjs');
+  writeFileSync(preload, `
+    const fs = require('node:fs');
+    const rename = fs.renameSync;
+    fs.renameSync = function (from, to) {
+      if (to === ${JSON.stringify(ledgerFile)} && fs.existsSync(${JSON.stringify(beforeFinalSave)})) {
+        const ledger = JSON.parse(fs.readFileSync(from, 'utf8'));
+        if (Object.values(ledger.entries).every(entry => entry.versionLabelDone === false) && ledger.tracking?.versionLabelDone === false) throw new Error('injected invalidation failure');
+      }
+      return rename.apply(this, arguments);
+    };
+  `);
+  f.env.NODE_OPTIONS = `--require=${preload}`;
+  const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.ok(existsSync(beforeFinalSave));
+  assert.ok(!existsSync(finalCheck));
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /injected invalidation failure/);
+  assert.ok(!issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=1$/m, output(status));
 });
 
 test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
