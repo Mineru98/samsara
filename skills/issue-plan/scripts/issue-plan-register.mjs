@@ -26,6 +26,7 @@ function load(file) {
 }
 
 function ledgerPath(ctx) { return path.join(ctx.dir, 'ledger.json'); }
+function labelCheckPath(ctx) { return path.join(ctx.dir, '.label-check-pending'); }
 function ledger(ctx, repo) {
   const file = ledgerPath(ctx);
   if (!existsSync(file)) return { version: 1, planHash: ctx.hash, repo, entries: {}, tracking: null };
@@ -54,13 +55,15 @@ function status(ctx, data) {
   const tracking = Boolean(ctx.plan.trackingIssue && !data.tracking?.number);
   const pendingLabels = ctx.plan.issues.filter(i => data.entries[i.key]?.versionLabelDone !== true).map(i => i.key);
   if (ctx.plan.trackingIssue && data.tracking?.versionLabelDone !== true) pendingLabels.push('tracking');
+  const labelCheckPending = existsSync(labelCheckPath(ctx));
+  console.log(`LABEL_CHECK_PENDING=${labelCheckPending ? 1 : 0}`);
   console.log(`UNREGISTERED=${JSON.stringify(missing)}`);
   console.log(`UNRESOLVED=${JSON.stringify(unresolved)}`);
   console.log(`MILESTONE_PENDING=${JSON.stringify(pendingMilestone)}`);
   console.log(`TRACKING_PENDING=${tracking ? 1 : 0}`);
   console.log(`VERSION_LABEL_PENDING=${JSON.stringify(pendingLabels)}`);
-  console.log(`PLAN_COMPLETE=${missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length ? 0 : 1}`);
-  return !(missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length);
+  console.log(`PLAN_COMPLETE=${missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length || labelCheckPending ? 0 : 1}`);
+  return !(missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length || labelCheckPending);
 }
 function repository() {
   const result = run('git', ['remote', 'get-url', 'origin']);
@@ -260,6 +263,7 @@ function reconcileVersionLabel(ctx, repo, data, entry) {
   catch (error) { entry.versionLabelDone = false; throw error; }
 }
 function register(ctx, repo, data) {
+  writeFileSync(labelCheckPath(ctx), '', { flag: 'a', mode: 0o600 });
   preflight(ctx, repo, data);
   let labelPlan;
   try { labelPlan = versionLabelPlan(ctx, repo, data); }
@@ -393,6 +397,7 @@ function register(ctx, repo, data) {
     }
   }
   save(ctx, data);
+  if (!failures.length) rmSync(labelCheckPath(ctx));
   for (const failure of failures) console.error(`ERROR=${failure}`);
   if (!status(ctx, data) || failures.length) process.exitCode = 1;
 }

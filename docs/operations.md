@@ -42,7 +42,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 
 ### 중단된 등록 이어 가기
 
-`issue-plan.mjs status <plan.json>` 은 원격을 읽지 않고 계획 폴더의 `ledger.json` 으로 남은 일을 보여 줍니다. 미완료여도 exit 0 이므로 `PLAN_COMPLETE` 로 판정합니다.
+`issue-plan.mjs status <plan.json>` 은 원격을 읽지 않고 계획 폴더의 `ledger.json` 과 등록 중단 표식으로 남은 일을 보여 줍니다. 미완료여도 exit 0 이므로 `PLAN_COMPLETE` 로 판정합니다. 완료 후 원격이 변경됐는지는 `verify` 로 확인합니다.
 
 | 출력 | 남은 일 |
 | --- | --- |
@@ -50,6 +50,8 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 | `UNRESOLVED` | 본문의 key 토큰을 이슈 링크로 바꾸지 못한 key |
 | `MILESTONE_PENDING` | 마일스톤을 배정하지 못한 key |
 | `TRACKING_PENDING` | `1` 이면 추적 이슈가 없음 |
+| `VERSION_LABEL_PENDING` | 버전 라벨 확인이 미완료인 key |
+| `LABEL_CHECK_PENDING` | `1` 이면 등록이 진행 중이거나 중단되어 라벨 확인이 끝나지 않음 |
 | `PLAN_COMPLETE` | `1` 이면 남은 일이 없음 |
 
 재개할 때는 `issue-plan.mjs register <plan.json> --dry-run` 의 `VERSION_LABEL_PLAN` 을 확인하고 실행을 승인합니다. 출력된 `VERSION_LABEL_APPROVAL` 값을 `issue-plan.mjs register <plan.json> --approve-label-plan <값>` 에 전달합니다. 상태가 바뀌었다면 다시 미리보고 승인합니다. 이미 만든 이슈는 다시 만들지 않습니다. 생성이 확실히 실패한 항목은 다시 시도하고, 선행이 아직 없는 항목은 보류합니다. 중복 후보 때문에 멈췄으면 [중복 검토 파일](../skills/issue-plan/references/plan-format.md#중복-검토)을 쓰고 승인받은 뒤 다시 실행합니다.
