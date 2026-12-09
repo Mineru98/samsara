@@ -10,7 +10,7 @@ Windows 네이티브 환경의 저장소 검사는 지원하지 않습니다. PO
 
 | 플랫폼 | 결과 | 확인한 내용 |
 | --- | --- | --- |
-| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `81be5c5`(main `1b63b62` 에 이 브랜치를 얹은 커밋), 코드 트리 `035103f3526c`. 전체 `*.test.mjs` 75개 파일 1686건 중 1684 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `964a4f0`, 코드 트리 `747646a33ab8`. 전체 `*.test.mjs` 84개 파일 2260건 중 2258 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
 
 ### macOS·Windows 실행 결과 (2026-12-05)
 
@@ -45,7 +45,7 @@ Windows 에 남은 원인:
 | 환경 | 결과 | 확인한 내용 |
 | --- | --- | --- |
 | Linux aarch64 · Claude Code 2.1.336 | 확인 | 격리 `HOME` 에서 마켓플레이스 등록, `claude plugin install` 로 v0.4.3 설치(스킬 10, 에이전트 4, hook 1). `marketplace update`, `plugin update`, `uninstall`, `marketplace remove` 는 이미 최신인 상태에서 모두 exit 0 |
-| Linux aarch64 · Codex CLI 0.174.0 | 확인 | 격리 `HOME` 에서 `marketplace add`, `plugin add` 로 v0.4.3 설치. `marketplace upgrade`, `plugin add`, `plugin remove`, `marketplace remove` 모두 exit 0 |
+| Linux aarch64 · Codex CLI 0.174.0 | 확인 | 격리 `HOME` 에서 `marketplace add`, `plugin add` 로 v0.4.3 설치. `marketplace upgrade`, `plugin add`, `plugin remove`, `marketplace remove` 모두 exit 0. 0.4.6에서 Codex의 착수 게이트 강제는 보장하지 않음. [#516](https://github.com/Mineru98/samsara/issues/516) 참조 |
 | Ubuntu 22.04 · 24.04 컨테이너(aarch64, root) | 확인 | README 의 설치 블록을 그대로 추출해 실행했고 모두 exit 0. 필수 도구: git(22.04 는 PPA 로 2.56.1, 24.04 는 2.43.0), NodeSource Node.js 22.23.5, gh 2.106.1. AI CLI: Claude Code 2.1.337, Codex CLI 0.174.0. 두 호스트의 플러그인 설치(v0.4.3). 기능별: gh-attach 확장, ocr 1.14.9, herdr 0.9.5, Playwright 와 Chromium, `webp`. 설치 뒤 점검 스크립트는 아무것도 출력하지 않았고 `doctor --offline` 은 "조치가 필요한 문제 없음". Claude Code·Codex 의 업데이트·제거 명령도 exit 0 |
 | Debian 12 컨테이너(aarch64) | 일부 | 패키지 버전만 확인. apt 의 git 은 2.39.5, nodejs 는 18.20.4. backports 에도 새 git 이 없었음 |
 

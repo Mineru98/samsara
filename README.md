@@ -209,7 +209,7 @@ codex plugin add samsara@samsara
 
 Bash 실행 전 훅은 `.issue/` 폴더가 있는 저장소에서 `gh issue create` 직접 호출을 차단하고 `issue-create.mjs create`를 안내합니다. `issue.createMode=direct`이거나 훅 입력·설정을 읽을 수 없으면 명령을 허용합니다.
 
-Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치한 뒤 세션에서 `/hooks` 로 검토하고 신뢰합니다.
+Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치한 뒤 세션에서 `/hooks` 로 검토하고 신뢰합니다. 0.4.6에서는 신뢰하더라도 Codex의 착수 게이트 강제를 보장하지 않습니다. [#516](https://github.com/Mineru98/samsara/issues/516)과 [보안 안내](docs/security.md)를 참고하세요.
 
 Antigravity CLI(agy)는 아래 환경에서 역할별 모델 지정과 비대화 권한 규칙을 확인했습니다. 설치 방법과 주의할 점은 [설치 상세](docs/installation.md#antigravity-cliagy)에 있습니다.
 
@@ -331,7 +331,7 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 | Claude Code | `claude plugin marketplace update samsara` 후 `claude plugin update samsara@samsara` | `claude plugin uninstall samsara@samsara` 후 `claude plugin marketplace remove samsara` |
 | Codex CLI | `codex plugin marketplace upgrade samsara` 후 `codex plugin add samsara@samsara` | `codex plugin remove samsara@samsara` 후 `codex plugin marketplace remove samsara` |
 
-업데이트한 뒤에는 새 세션을 엽니다. Codex 는 `/hooks` 에서 hook 을 다시 검토합니다. 0.3.x 에서 올린다면 [마이그레이션 가이드](docs/migration-0.4.0.md)를 먼저 봅니다.
+업데이트한 뒤에는 새 세션을 엽니다. Codex 는 `/hooks` 에서 hook 을 다시 검토합니다. 0.4.6에서는 hook 을 신뢰하더라도 Codex의 착수 게이트 강제를 보장하지 않습니다. [#516](https://github.com/Mineru98/samsara/issues/516)을 참고하세요. 0.3.x 에서 올린다면 [마이그레이션 가이드](docs/migration-0.4.0.md)를 먼저 봅니다.
 
 ---
 
