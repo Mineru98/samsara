@@ -31,9 +31,9 @@ test('셸 조회와 불확정 Git 대상의 공개 hook 판정', async t => {
     return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecision : 'delegate';
   };
   for (const name of ['main', 'ready', 'missing']) {
-    await t.test(`${name} 리터럴 grep 조회`, () => {
+    await t.test(`${name} 리터럴 grep과 find 조회`, () => {
       state(name);
-      for (const command of ['grep -n needle README.md', 'grep -i needle README.md', 'grep -r needle src', 'grep -ir needle src', 'grep --ignore-case --recursive needle src']) {
+      for (const command of ['grep -n needle README.md', 'grep -i needle README.md', 'grep -r needle src', 'grep -ir needle src', 'grep --ignore-case --recursive needle src', 'grep -v needle README.md', 'grep -ivn needle README.md', 'grep -Ewc needle README.md', 'grep --invert-match --fixed-strings needle README.md', 'find .', 'find . -name README.md', "find . -iname '*.md'"]) {
         assert.equal(decide(command), 'delegate', command);
       }
     });
@@ -55,7 +55,7 @@ test('셸 조회와 불확정 Git 대상의 공개 hook 판정', async t => {
     });
     await t.test(`${name} 쓰기 가능한 find는 거부`, () => {
       state(name);
-      for (const command of ['find . -delete', 'find . -exec touch marker ;', 'grep -n needle README.md > output']) assert.equal(decide(command), 'deny', command);
+      for (const command of ['find . -delete', 'find . -name README.md -delete', 'find . -exec touch marker \\;', 'find . -exec touch marker +', 'find . -name README.md > output', 'grep -n needle README.md > output', 'grep -v needle README.md > output']) assert.equal(decide(command), 'deny', command);
     });
     await t.test(`${name} 명확한 브랜치 명령은 위임`, () => {
       state(name);
@@ -65,10 +65,10 @@ test('셸 조회와 불확정 Git 대상의 공개 hook 판정', async t => {
   const unmanaged = path.join(root, 'unmanaged');
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', unmanaged]).status, 0);
   for (const cwd of [root, unmanaged]) {
-    for (const command of ['python3 script.py', 'node script.mjs', 'find . -delete', 'git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard', 'git -C "$TARGET" clean -fd']) {
+    for (const command of ['python3 script.py', 'node script.mjs', 'find . -delete', 'find . -name README.md -delete', 'find . -exec touch marker \\;', 'find . -exec touch marker +', 'find . -name README.md > output', 'grep -v needle README.md > output', 'git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard', 'git -C "$TARGET" clean -fd']) {
       await t.test(`비관리 cwd의 불확정 쓰기 ${path.basename(cwd)} ${command}`, () => assert.equal(decide(command, cwd), 'deny'));
     }
-    for (const command of ['grep -i needle README.md', 'grep -r needle src', 'git status', 'git branch --list', 'git branch normal']) {
+    for (const command of ['grep -i needle README.md', 'grep -r needle src', 'grep -v needle README.md', 'grep --invert-match needle README.md', 'find .', 'find . -name README.md', "find . -iname '*.md'", 'git status', 'git branch --list', 'git branch normal']) {
       await t.test(`비관리 cwd의 명확한 명령 ${path.basename(cwd)} ${command}`, () => assert.equal(decide(command, cwd), 'delegate'));
     }
   }
