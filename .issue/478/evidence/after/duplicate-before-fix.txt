@@ -1,0 +1,41 @@
+✖ 들여쓴 중복 관계 제목은 등록과 검증에서 거부한다 (3864.66378ms)
+ℹ   ## 선행 이슈
+verify exit=0
+VERIFY=ok
+
+register exit=0
+UNREGISTERED=[]
+UNRESOLVED=[]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=1
+
+
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3925.296616
+
+✖ failing tests:
+
+test at ../samsara-issue-478/skills/issue-plan/scripts/issue-plan-register.test.mjs:763:1
+✖ 들여쓴 중복 관계 제목은 등록과 검증에서 거부한다 (3864.66378ms)
+  AssertionError [ERR_ASSERTION]: VERIFY=ok
+  
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-478/skills/issue-plan/scripts/issue-plan-register.test.mjs:776:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,93 @@
+## chore/464-original-role-codex-sandbox
+?? .issue/464/
+issue-create/agents/roles/neji-verifier.toml gpt-6.1-terra high
+issue-start/agents/roles/neji-verifier.toml gpt-6.1-terra high
+issue-end/agents/roles/neji-verifier.toml gpt-6.1-terra high
+issue-merge/agents/roles/neji-verifier.toml gpt-6.1-terra high
+issue-merge/agents/roles/shikamaru-merge-analyst.toml gpt-6.2-sol medium
+issue-merge/agents/roles/itachi-merge-critic.toml gpt-6.2-sol high
+issue-merge/agents/roles/yamato-merge-resolver.toml gpt-6.2-sol high
+✔ 스킬 역할 사본의 누락과 드리프트를 검사하고 원본에서 복구한다 (4.87716ms)
+✔ 빈 홈의 단독 스킬 설치에서 역할 지침과 모델을 찾는다 (24.807567ms)
+✔ shikamaru-merge-analyst 의 Claude·Codex 사본이 같은 지시를 쓴다 (0.398085ms)
+✔ yamato-merge-resolver 의 Claude·Codex 사본이 같은 지시를 쓴다 (0.139202ms)
+✔ itachi-merge-critic 의 Claude·Codex 사본이 같은 지시를 쓴다 (0.093121ms)
+✔ neji-verifier 의 Claude·Codex 사본이 같은 지시를 쓴다 (0.08917ms)
+✔ shikamaru-merge-analyst 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다 (0.256035ms)
+✔ yamato-merge-resolver 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다 (0.141266ms)
+✔ itachi-merge-critic 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다 (0.083377ms)
+✔ neji-verifier 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다 (0.116929ms)
+✔ Claude 매니페스트는 agents/claude 사본만 가리킨다 (0.482757ms)
+✔ shikamaru 출력이 설계 18.5 conflict report 필드를 싣는다 (0.225746ms)
+✔ merge 에이전트의 추정 위험은 preflight 보고와 같은 항목 모양을 쓴다 (0.282068ms)
+✔ neji 충돌 검증(md)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다 (0.345988ms)
+✔ neji 충돌 검증(toml)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다 (0.15349ms)
+✔ 검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다 (0.185026ms)
+✔ neji-verifier uses its assigned model and effort (0.088913ms)
+✔ shikamaru-merge-analyst uses its assigned model and effort (0.092289ms)
+✔ itachi-merge-critic uses its assigned model and effort (0.061665ms)
+✔ yamato-merge-resolver uses its assigned model and effort (0.098513ms)
+✔ 단독 설치 사본을 마지막 후보로 읽고 기존 홈 후보를 우선한다 (158.255864ms)
+✔ 둘 다 설치돼 있고 설정이 없으면 codex 를 고른다 (64.307993ms)
+✔ --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다 (112.780346ms)
+✔ 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다 (130.064802ms)
+✔ 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다 (63.305357ms)
+✔ 저장소 설정의 실행 계열이 사용자 설정보다 먼저다 (77.817925ms)
+✔ 허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 codex 를 고른다 (38.122889ms)
+✔ 둘 다 없으면 실패한다 (40.724311ms)
+✔ codex 사다리는 계열별 최신 버전으로 해석된다 (79.890957ms)
+✔ 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다 (72.967596ms)
+✔ claude 사다리는 별칭 그대로 opus high → fable high (35.572108ms)
+✔ 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다 (65.983516ms)
+✔ run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다 (148.999596ms)
+✔ run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다 (80.085582ms)
+✔ 사다리 밖 단계는 거부한다 (63.030937ms)
+✔ --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다 (64.31596ms)
+✔ 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다 (75.916927ms)
+✔ 요약은 지침만 가리고 200자 넘는 경로는 그대로 보여준다 (114.991906ms)
+✔ 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다 (61.20618ms)
+✔ Codex 격리 실행이 불가능하면 모델을 실행하지 않고 원인을 보고한다 (120.099661ms)
+✔ Codex modern 샌드박스에서 실제 명령을 점검한 뒤 모델을 실행한다 (176.521642ms)
+✔ Codex legacy 샌드박스에서 실제 명령을 점검한 뒤 모델을 실행한다 (142.536033ms)
+✔ CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다 (114.354011ms)
+✔ merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다 (180.383158ms)
+✔ resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다 (203.226366ms)
+✔ 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다 (146.04332ms)
+✔ agy 호스트에서 codex, claude, agy 순으로 선택한다 (128.673359ms)
+✔ agy 사다리는 지정된 모델 한 단계다 (52.611616ms)
+✔ agy 충돌 해소는 제한 권한으로 모델을 지정한다 (123.86988ms)
+✔ agy 모델을 사용할 수 없으면 다른 모델로 바꾸지 않고 오류를 보고한다 (72.330628ms)
+✔ agy가 충돌 해소 중 커밋하면 실패로 판정한다 (122.235541ms)
+✔ 설정된 agy를 포함해 실행 가능한 CLI가 없으면 실패한다 (60.470315ms)
+✔ agy가 권한 거부로 응답 없이 성공 종료해도 실패로 판정한다 (71.757229ms)
+✔ agy 도구가 거부된 뒤 응답을 반환해도 실패로 판정한다 (103.171352ms)
+✔ 검사는 agy 권한에 넣지 않고 호출자가 실행해 결과를 합친다 (126.800425ms)
+✔ 검사 목록에서 복합 명령은 CLI를 호출하기 전에 거부한다 (34.909363ms)
+✔ agy 최종 결과의 denied_actions는 응답이 있어도 실패다 (105.667429ms)
+✔ agy 공백 응답은 실패다 (101.231554ms)
+✔ 기본 충돌의 공통 조상을 제공하면서 편집된 파일을 보존한다 (151.109042ms)
+✔ 기준선 대비 새 검사 실패는 confirmed와 escalate로 남긴다 (124.311532ms)
+✔ 호출자가 검사를 주지 않았으면 agy가 주장한 검사 결과를 채택하지 않는다 (122.145043ms)
+✔ 대용량 공통 조상은 AGY 표준입력에 빠짐없이 전달된다 (184.971321ms)
+✔ agy 실행 전에 공통 조상을 거부한다 — NUL 바이너리 (114.76819ms)
+✔ agy 실행 전에 공통 조상을 거부한다 — 잘못된 UTF-8 (116.115725ms)
+✔ agy 실행 전에 공통 조상을 거부한다 — 크기 초과 (345.405557ms)
+✔ 여러 공통 조상의 크기 합계도 제한한다 (251.418104ms)
+✔ 공통 조상 읽기 실패 시 agy를 실행하지 않는다 (206.895749ms)
+✔ 검사 결과를 파일별로 보존한다 — 경로가 나온 새 실패 (130.638436ms)
+✔ 검사 결과를 파일별로 보존한다 — 범위 불명 새 실패 (115.708952ms)
+✔ 검사 결과를 파일별로 보존한다 — 기준선 없는 실패 (135.322955ms)
+✔ 검사 결과를 파일별로 보존한다 — 기존 실패 (115.629783ms)
+✔ 검사 결과를 파일별로 보존한다 — 브랜치 실패 (115.535462ms)
+✔ 파일 성공 로그 뒤 다른 경로에서 전체 검사가 실패해도 범위 불명으로 보류한다 (148.915991ms)
+✔ agy 결과의 구조가 잘못됐으면 검사를 실행하지 않고 실패한다 (103.986832ms)
+ℹ tests 74
+ℹ suites 0
+ℹ pass 74
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6348.748828
+
+[exited with code 0]

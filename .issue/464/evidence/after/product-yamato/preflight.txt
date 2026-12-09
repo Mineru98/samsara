@@ -1,0 +1,16 @@
+#464 Yamato 제품 경로 사전 확인
+
+판정: 실제 제품 흐름과 Yamato 호출·결과 연결은 미완료다. 안전 전제 미확인으로 모델 호출을 실행하지 않았다. 성공 또는 실패를 판정할 결과가 없다.
+
+정적 확인: skills/issue-merge/scripts/issue-merge.mjs는 resolver 명령을 cmdResolver에 연결한다. issue-merge-resolver.mjs의 Codex 경로는 모델 카탈로그 조회 후 codex exec에 -s workspace-write, 작업 디렉터리, Git 공통 디렉터리의 --add-dir, 출력 경로와 stdin을 전달하도록 구성한다. Linux에서는 실행 전 sandbox 사전 점검도 수행한다. 이 확인은 실제 호출이나 충돌 해결을 증명하지 않는다.
+
+설치된 codex-cli 0.174.0의 exec 도움말은 --sandbox를 모델이 생성한 셸 명령의 sandbox 정책이라고 설명하며 workspace-write를 허용값으로 표시한다. --add-dir은 작업 디렉터리 외의 쓰기 가능 디렉터리를 추가한다고 설명한다. 이 설명만으로 인증 파일에 대한 모델 도구의 읽기 차단을 보장할 수 없다. 기존 standalone-product/method.txt도 새 Codex 프로세스에서 인증과 모델 도구의 분리 경계를 입증하지 못했다고 기록한다.
+
+OpenAI 구성 문서는 별도 권한 프로필과 파일 시스템 deny 규칙을 설명하지만 default_permissions와 sandbox_mode를 결합하지 말라고 명시한다. 제품은 sandbox 옵션을 직접 지정하므로 이 경로에 인증 보호 프로필이 적용된다는 근거는 확인되지 않았다. 설정을 변경하거나 경계 우회 검증을 수행하지 않았다.
+
+인증 및 정리: 실제 인증을 읽거나 복사하지 않았다. 인증 사본을 담은 임시 HOME, 임시 테스트 저장소 및 모델 출력은 만들지 않았다. 따라서 삭제 대상 인증 사본이 없으며 별도 프로세스의 삭제 확인도 적용되지 않는다. 별도 삭제 확인을 수행했다고 주장하지 않는다.
+
+외부 이슈 등록, push, 실제 merge는 수행하지 않았다. 기존 증거와 사용자 원본은 변경하지 않았다. 이 파일만 새로 작성했다.
+
+참고: https://developers.openai.com/ja-JP/docs/config-file/config-reference
+참고: https://developers.openai.com/zh-Hans/docs/config-file/config-basic

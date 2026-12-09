@@ -1,0 +1,3 @@
+auth_copy_absent_after_harness=true
+temporary_directory_absent=true
+harness_exit=0
