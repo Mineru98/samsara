@@ -36,6 +36,7 @@ export const SHARED_MODULES = [
   { file: 'issue-redact.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'github-issue-pr-convention', 'issue-plan', 'issue-review', 'issue-version'] },
   { file: 'issue-recovery.mjs', skills: ['issue-merge', 'issue-start'] },
   { file: 'issue-history.mjs', skills: [...ISSUE_SKILLS, 'issue-plan', 'issue-review'] },
+  { file: 'review-runner.mjs', skills: ['issue-review', 'pr-review'] },
   { file: 'prototype-serve.sh', skills: ISSUE_SKILLS },
   { file: 'issue-redact.sh', skills: ['herdr-orch', 'issue-watch'] },
 ];
