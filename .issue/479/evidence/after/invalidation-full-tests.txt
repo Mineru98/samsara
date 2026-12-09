@@ -1,0 +1,14 @@
+완료 무효화 변경을 포함한 전체 테스트
+
+코드 커밋: d08b47036b56c02ea10cc965f7d5e9165adffc9d
+명령: git ls-files -z '*.test.mjs' | xargs -0 node --test
+종료 코드: 0
+
+ℹ tests 1655
+ℹ suites 18
+ℹ pass 1653
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 558893.766672
