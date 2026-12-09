@@ -1,0 +1,14 @@
+통합 트리 전체 테스트
+
+대상 커밋: cd8c76a8614d6ac2e1ad2bd37fa22af47e8c24c2
+명령: git ls-files -z '*.test.mjs' | xargs -0 node --test
+종료 코드: 0
+
+ℹ tests 1652
+ℹ suites 18
+ℹ pass 1650
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 727383.903079

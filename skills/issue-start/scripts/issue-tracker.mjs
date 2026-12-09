@@ -302,8 +302,10 @@ function githubTracker(root, cfg) {
       return r.code === 0 && r.out.trim() !== '[]';
     },
 
-    labelList() {
-      const j = ghJson(repoArgs(['label', 'list', '--limit', '100', '--json', 'name,description']), opts);
+    labelList(search) {
+      const args = ['label', 'list', '--limit', search ? '1000' : '100', '--json', 'name,description'];
+      if (search) args.push('--search', search);
+      const j = ghJson(repoArgs(args), opts);
       return Array.isArray(j) && j.every((label) => typeof label?.name === 'string') ? j : null;
     },
 

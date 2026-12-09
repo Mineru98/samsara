@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 479,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "c759791a038718724c9656d358baf13ae285b26f",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 12,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 242,
+      "end_line": 244,
+      "category": "bug",
+      "severity": "medium",
+      "content": "이미 완료된 계획에서 이슈의 버전 라벨이 빠진 뒤 재등록할 때, versionLabelPlan의 이슈 조회가 일시적 503 등으로 실패하면 252~255행의 versionLabelDone 초기화 전에 함수가 중단된다. 기존 ledger의 true 값이 그대로 남아 후속 status가 VERSION_LABEL_PENDING=[] 및 PLAN_COMPLETE=1을 출력하므로 실제 라벨 복구가 확인되지 않았는데도 완료로 판정된다. 격리 테스트에서 기존 등록 완료 후 P01의 라벨을 제거하고 issue view에 503을 주입했을 때 register 종료 코드 2와 PLAN_COMPLETE=1이 함께 재현됐다."
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+✖ 완료 후 미리보기와 달라진 누락 라벨은 승인 불일치 시 미완료로 남는다 (5351.205604ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5405.994603
+
+✖ failing tests:
+
+test at ../samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:874:1
+✖ 완료 후 미리보기와 달라진 누락 라벨은 승인 불일치 시 미완료로 남는다 (5351.205604ms)
+  AssertionError [ERR_ASSERTION]: UNREGISTERED=[]
+  UNRESOLVED=[]
+  MILESTONE_PENDING=[]
+  TRACKING_PENDING=0
+  VERSION_LABEL_PENDING=[]
+  PLAN_COMPLETE=1
+  
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:893:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'UNREGISTERED=[]\nUNRESOLVED=[]\nMILESTONE_PENDING=[]\nTRACKING_PENDING=0\nVERSION_LABEL_PENDING=[]\nPLAN_COMPLETE=1\n',
+    expected: /^PLAN_COMPLETE=0$/m,
+    operator: 'match',
+    diff: 'simple'
+  }

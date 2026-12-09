@@ -54,8 +54,15 @@ if (sub === 'auth status') {
   process.exit(state.authExitCode || 0);
 }
 if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
-if (sub === 'label list') return json(['enhancement', 'version:1.2.3', 'status:open'].map((name) => ({ name, description: '' })));
-if (sub === 'label create') process.exit(0);
+if (sub === 'label list') {
+  if (state.failNextLabelList) { delete state.failNextLabelList; save(); fail('HTTP 503: label list unavailable'); }
+  return json(['enhancement', 'status:open', ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
+}
+if (sub === 'label create') {
+  if (args[2] === 'version:1.2.3' && state.denyVersion) fail('HTTP 403: version label creation denied');
+  if (args[2] === 'version:1.2.3') { state.versionExists = true; save(); }
+  process.exit(0);
+}
 if (sub === 'issue list') {
   const search = args.includes('--search') ? value('--search').replace(/^"|"$/g, '') : '';
   return json(state.issues.filter((issue) => !search || issue.title.includes(search) || (state.similar && search.includes('확장') && issue.title === '[Plugin] 기초')));
@@ -63,6 +70,36 @@ if (sub === 'issue list') {
 const node = (n) => { const it = state.issues.find((item) => item.number === n); return { number: n, state: it?.state ?? 'OPEN', url: it?.url }; };
 const list = (numbers = []) => ({ nodes: numbers.map(node), totalCount: numbers.length });
 if (sub === 'issue view') {
+  if (state.removeAfterLastCheck?.ready) {
+    const target = state.issues.find(issue => issue.number === state.removeAfterLastCheck.target);
+    if (state.removeAfterLastCheck.failView) state.failViewNumber = target.number;
+    else target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+    const { marker, killParent } = state.removeAfterLastCheck;
+    delete state.removeAfterLastCheck; save();
+    if (marker) fs.writeFileSync(marker, 'final check');
+    if (killParent) process.kill(process.ppid, 'SIGKILL');
+  }
+  if (state.removeAfterLastCheck && Number(args[2]) === state.removeAfterLastCheck.trigger) {
+    const ledger = JSON.parse(fs.readFileSync(state.removeAfterLastCheck.ledger, 'utf8'));
+    if (Object.values(ledger.entries).every(entry => entry.versionLabelDone === true) && ledger.tracking?.versionLabelDone !== true) {
+      state.removeAfterLastCheck.views = (state.removeAfterLastCheck.views || 0) + 1;
+      if (state.removeAfterLastCheck.views === 2) {
+        state.removeAfterLastCheck.ready = true;
+        if (state.removeAfterLastCheck.beforeFinalSave) {
+          const target = state.issues.find(issue => issue.number === state.removeAfterLastCheck.target);
+          target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+          fs.writeFileSync(state.removeAfterLastCheck.beforeFinalSave, 'before final save');
+        }
+      }
+      save();
+    }
+  }
+  if (state.removeTrackingOnView) {
+    const target = state.issues.find(issue => issue.number === state.removeTrackingOnView);
+    target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+    delete state.removeTrackingOnView; save();
+  }
+  if (state.failViewNumber === Number(args[2])) fail('HTTP 503: issue lookup unavailable');
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
   if (value('--json').includes('blockedBy')) return json({ url: issue.url, parent: null, subIssues: list(), blockedBy: list(issue.blockedBy), blocking: list(issue.blocking) });
@@ -82,7 +119,10 @@ if (sub === 'issue create') {
   }
   const number = state.issues.length + 101;
   const issue = { id: 'ISSUE_' + number, number, title, body: call.body, state: 'OPEN', labels: values('--label').map((name) => ({ name })), milestone: null, url: 'https://github.com/fixture/example/issues/' + number };
-  state.issues.push(issue); save();
+  state.issues.push(issue);
+  if (state.failLabelListAfterTitle === title) { state.failNextLabelList = true; delete state.failLabelListAfterTitle; }
+  if (state.removeTrackingLabelAfterCreate && title.startsWith('[Docs] ')) state.removeTrackingOnView = number;
+  save();
   if (state.uncertainTitle === title && !state.uncertain) {
     state.uncertain = true; save(); setTimeout(() => {}, 60000); return;
   }
@@ -96,10 +136,22 @@ if (sub === 'issue edit') {
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('unknown issue');
   if (args.includes('--add-blocked-by') && state.failLinkTitle === issue.title) fail('relationship update failed');
+  if (values('--add-label').includes('version:1.2.3') && state.versionExists === false) fail('version label does not exist');
   if (args.includes('--body-file')) issue.body = call.body;
-  if (args.includes('--milestone')) issue.milestone = { title: value('--milestone') };
+  if (args.includes('--milestone')) {
+    issue.milestone = { title: value('--milestone') };
+    if (state.removeLabelAfterMilestone === issue.title) {
+      issue.labels = issue.labels.filter(label => label.name !== 'version:1.2.3');
+      delete state.removeLabelAfterMilestone;
+    }
+  }
   for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
   for (const name of values('--remove-label')) issue.labels = issue.labels.filter((label) => label.name !== name);
+  if (values('--add-label').includes('version:1.2.3') && state.deleteVersionAfterRepair) {
+    const target = state.issues.find(item => item.number === state.deleteVersionAfterRepair);
+    target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+    delete state.deleteVersionAfterRepair;
+  }
   const link = (from, to, key, back) => {
     const other = state.issues.find((item) => item.number === to);
     if (!other) fail('unknown issue #' + to);
@@ -174,7 +226,15 @@ if (args[0] === 'api' && args[1] === 'graphql') {
 }
 if (args[0] === 'api' && args.some((arg) => /\/milestones(?:\?|$)/.test(arg))) {
   const method = args.includes('-X') ? value('-X') : args.includes('--method') ? value('--method') : 'GET';
-  if (method.toUpperCase() === 'GET' && !args.some((arg) => arg === '-f' || arg === '-F' || arg === '--input')) return json(state.milestones);
+  if (method.toUpperCase() === 'GET' && !args.some((arg) => arg === '-f' || arg === '-F' || arg === '--input')) {
+    if (state.deleteVersionOnMilestones) {
+      state.versionExists = false;
+      for (const issue of state.issues) issue.labels = issue.labels.filter(label => label.name !== 'version:1.2.3');
+      delete state.deleteVersionOnMilestones;
+      save();
+    }
+    return json(state.milestones);
+  }
   const fields = [...values('-f'), ...values('-F')];
   let data = Object.fromEntries(fields.map((field) => { const i = field.indexOf('='); return [field.slice(0, i), field.slice(i + 1)]; }));
   if (args.includes('--input')) data = JSON.parse(fs.readFileSync(value('--input'), 'utf8'));
@@ -217,8 +277,16 @@ function registrationFixture(t, options = {}) {
   save({ issues: [], calls: [], milestones: [{ number: 1, title: '기반', description: '기반 작업', state: 'open' }], ...options });
   const env = { ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_GH_STATE: stateFile, SAMSARA_GH_TIMEOUT_MS: '500' };
   delete env.GH_TOKEN; delete env.GITHUB_TOKEN;
-  const run = (command, ...args) => spawnSync(process.execPath, [script, command, file, ...args], { cwd: root, encoding: 'utf8', env, timeout: 30000 });
-  return { root, dir, file, plan, run, state, save, env };
+  const raw = (command, ...args) => spawnSync(process.execPath, [script, command, file, ...args], { cwd: root, encoding: 'utf8', env, timeout: 30000 });
+  const run = (command, ...args) => {
+    if (command === 'register' && !args.includes('--dry-run') && !args.includes('--approve-label-plan')) {
+      const preview = raw('register', '--dry-run');
+      const token = /^VERSION_LABEL_APPROVAL=(.*)$/m.exec(preview.stdout)?.[1];
+      if (token) args.push('--approve-label-plan', token);
+    }
+    return raw(command, ...args);
+  };
+  return { root, dir, file, plan, run, raw, state, save, env };
 }
 
 test('issue-create가 없는 독립 설치에서도 status를 조회한다', (t) => {
@@ -1180,6 +1248,626 @@ test('추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verif
   assert.match(output(verified), /추적 이슈/);
 });
 
+function approvalToken(preview) {
+  assert.equal(preview.status, 0, output(preview));
+  const token = /^VERSION_LABEL_APPROVAL=([a-f0-9]{64})$/m.exec(preview.stdout)?.[1];
+  assert.ok(token, output(preview));
+  return token;
+}
+
+function fixtureWithMissingVersionLabels(t) {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  for (const issue of state.issues) issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  state.versionExists = false;
+  f.save(state);
+  return f;
+}
+
+test('미리보기 승인 값이 없으면 중단하고 그대로 승인하면 등록한다', (t) => {
+  const f = registrationFixture(t);
+  const preview = f.raw('register', '--dry-run');
+  const token = approvalToken(preview);
+  const before = f.state().calls.length;
+  const denied = f.raw('register');
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+  const legacyStart = f.state().calls.length;
+  const legacy = f.raw('register', '--approve-version-label', f.plan.version, '--approve-label-plan', token);
+  assert.notEqual(legacy.status, 0, output(legacy));
+  assert.match(output(legacy), /알 수 없거나 중복된 인자/);
+  assert.equal(f.state().calls.length, legacyStart);
+  const approved = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(approved.status, 0, output(approved));
+  assert.match(output(approved), /본문을 자동 갱신하지 않는다/);
+  assert.equal(f.state().issues.length, f.plan.issues.length);
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.match(output(resumed), /PLAN_COMPLETE=1/);
+});
+
+test('첫 등록 미리보기 뒤 저장소 라벨이 삭제되면 원격 쓰기 전에 중단한다', (t) => {
+  const f = registrationFixture(t);
+  const preview = f.run('register', '--dry-run');
+  const token = approvalToken(preview);
+  const state = f.state(); state.versionExists = false; f.save(state);
+  const before = state.calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /미리보기/);
+  assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+});
+
+test('재개 미리보기 뒤 복구 대상이 바뀌면 원격 쓰기 전에 중단한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  const preview = f.run('register', '--dry-run');
+  const token = approvalToken(preview);
+  const current = f.state();
+  const issue = issueFor(f, current, 'P01');
+  issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  f.save(current);
+  const before = current.calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /미리보기/);
+  assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+});
+
+test('실행 검사 뒤 새로 빠진 기존 이슈 라벨은 승인 없이 복구하지 않는다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  state.deleteVersionOnMilestones = true;
+  f.save(state);
+  const token = approvalToken(f.raw('register', '--dry-run'));
+  const before = f.state().calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /라벨 계획이 승인된 미리보기와 다르다/);
+  const calls = f.state().calls.slice(before);
+  assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
+  assert.ok(!calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--add-label')));
+});
+
+test('마일스톤 조회 중 라벨이 삭제되면 마일스톤 생성 전에 중단한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  state.milestones = state.milestones.filter(milestone => milestone.title !== '후반');
+  f.save(state);
+  const token = approvalToken(f.raw('register', '--dry-run'));
+  const changed = f.state(); changed.deleteVersionOnMilestones = true; f.save(changed);
+  const before = changed.calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  const calls = f.state().calls.slice(before);
+  assert.ok(!calls.some(({ args }) => args[0] === 'api' && args.includes('POST')), JSON.stringify(calls));
+  assert.ok(!calls.some(({ args }) => args[0] === 'issue' && ['edit', 'create'].includes(args[1])));
+  assert.ok(!f.state().milestones.some(milestone => milestone.title === '후반'));
+});
+
+test('마일스톤 조회 중 라벨이 삭제되면 기존 이슈의 마일스톤 변경도 중단한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  const target = issueFor(f, state, 'P01'); target.milestone = null;
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const ledger = JSON.parse(readFileSync(ledgerFile, 'utf8')); ledger.entries.P01.milestoneDone = false;
+  writeFileSync(ledgerFile, JSON.stringify(ledger)); f.save(state);
+  const token = approvalToken(f.raw('register', '--dry-run'));
+  const changed = f.state(); changed.deleteVersionOnMilestones = true; f.save(changed);
+  const before = changed.calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  assert.ok(!f.state().calls.slice(before).some(({ args }) => args[0] === 'issue' && args[1] === 'edit'));
+  assert.equal(issueFor(f, f.state(), 'P01').milestone, null);
+});
+
+test('승인된 복구 후 다른 이슈의 라벨이 빠지면 다음 복구 전에 중단한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  const first = issueFor(f, state, 'P01'), second = issueFor(f, state, 'P02'), other = issueFor(f, state, 'P03');
+  for (const issue of [first, second]) issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  const token = approvalToken(f.raw('register', '--dry-run'));
+  const changed = f.state(); changed.deleteVersionAfterRepair = other.number; f.save(changed);
+  const before = changed.calls.length;
+  const result = f.raw('register', '--approve-label-plan', token);
+  assert.notEqual(result.status, 0, output(result));
+  const repairs = f.state().calls.slice(before).filter(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--add-label'));
+  assert.deepEqual(repairs.map(({ args }) => Number(args[2])), [first.number]);
+  assert.ok(issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  assert.ok(!issueFor(f, f.state(), 'P02').labels.some(label => label.name === f.plan.version));
+});
+
+test('재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 대상을 읽기 전용으로 표시한다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const targets = [issueFor(f, state, 'P01'), state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적')];
+  for (const issue of targets) issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  const before = state.calls.length;
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
+  assert.deepEqual(plan, { label: f.plan.version, create: false, repairs: [{ key: 'P01', number: targets[0].number }, { key: 'tracking', number: targets[1].number }] });
+  assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
+  const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.equal(result.status, 0, output(result));
+  for (const issue of targets) assert.ok(f.state().issues.find(item => item.number === issue.number).labels.some(label => label.name === f.plan.version));
+});
+
+test('완료 후 미리보기와 달라진 누락 라벨은 승인 불일치 시 미완료로 남는다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  registerAll(f);
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const state = f.state();
+  const targets = [issueFor(f, state, 'P01'), state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적')];
+  for (const issue of targets) issue.labels = issue.labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  const start = state.calls.length;
+  const denied = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.match(output(denied), /미리보기/);
+  assert.ok(f.state().calls.slice(start).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.deepEqual(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).sort(), ['P01', 'tracking']);
+  const refreshed = f.raw('register', '--dry-run');
+  assert.equal(refreshed.status, 0, output(refreshed));
+  const recovered = f.raw('register', '--approve-label-plan', approvalToken(refreshed));
+  assert.equal(recovered.status, 0, output(recovered));
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+  for (const issue of targets) assert.ok(f.state().issues.find(item => item.number === issue.number).labels.some(label => label.name === f.plan.version));
+});
+
+test('완료 후 라벨 조회 실패는 미완료로 남고 복구 후 완료된다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  registerAll(f);
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const state = f.state();
+  const target = issueFor(f, state, 'P01');
+  target.labels = target.labels.filter(label => label.name !== f.plan.version);
+  state.failViewNumber = target.number;
+  f.save(state);
+  const start = state.calls.length;
+  const failed = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.notEqual(failed.status, 0, output(failed));
+  assert.match(output(failed), /HTTP 503/);
+  assert.ok(f.state().calls.slice(start).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+  const status = f.run('status');
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes('P01'));
+  const restored = f.state();
+  delete restored.failViewNumber;
+  f.save(restored);
+  const recovered = f.run('register');
+  assert.equal(recovered.status, 0, output(recovered));
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+  assert.ok(issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+});
+
+test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 승인 전에 쓰지 않는다', (t) => {
+  const f = fixtureWithMissingVersionLabels(t);
+  const state = f.state();
+  const before = state.calls.length;
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
+  assert.deepEqual(plan, { label: f.plan.version, create: true, repairs: [...f.plan.issues.map(issue => ({ key: issue.key, number: issueFor(f, state, issue.key).number })), { key: 'tracking', number: state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적').number }] });
+  assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
+  const start = f.state().calls.length;
+  const denied = f.raw('register');
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.ok(f.state().calls.slice(start).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(start)));
+  const token = approvalToken(preview);
+  const wrongStart = f.state().calls.length;
+  const wrong = f.raw('register', '--approve-label-plan', '0'.repeat(64));
+  assert.notEqual(wrong.status, 0, output(wrong));
+  assert.match(output(wrong), /미리보기/);
+  assert.ok(f.state().calls.slice(wrongStart).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
+  const approved = f.raw('register', '--approve-label-plan', token);
+  assert.equal(approved.status, 0, output(approved));
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+});
+
+test('첫 이슈 생성 실패 후 재개는 삭제된 버전 라벨의 승인을 요구한다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 기초' });
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  assert.equal(f.state().issues.length, 0);
+  const state = f.state(); state.versionExists = false; f.save(state);
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  assert.equal(JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)[1]).create, true);
+  const start = f.state().calls.length;
+  const denied = f.raw('register');
+  const calls = f.state().calls.slice(start);
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.match(output(denied), /미리보기/);
+  assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
+  assert.ok(!calls.some(({ args }) => args[0] === 'issue' && args[1] === 'create'));
+  const approved = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.notEqual(approved.status, 0, output(approved));
+  assert.match(output(approved), /본문을 자동 갱신하지 않는다/);
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+});
+
+test('재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 무승인 생성하지 않는다', (t) => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 확장' });
+  assert.notEqual(f.run('register').status, 0);
+  assert.ok(issueFor(f, f.state(), 'P01'));
+  assert.equal(issueFor(f, f.state(), 'P02'), undefined);
+  const preview = f.run('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  assert.equal(JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)[1]).create, false);
+  const token = approvalToken(preview);
+  const state = f.state(); state.deleteVersionOnMilestones = true; f.save(state);
+  const start = state.calls.length;
+  const denied = f.raw('register', '--approve-label-plan', token);
+  const calls = f.state().calls.slice(start);
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.match(output(denied), /버전 라벨 생성 승인 필요|미리보기/);
+  assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
+  assert.equal(issueFor(f, f.state(), 'P02'), undefined);
+  const refreshed = f.raw('register', '--dry-run');
+  const approved = f.raw('register', '--approve-label-plan', approvalToken(refreshed));
+  assert.notEqual(approved.status, 0, output(approved));
+  assert.match(output(approved), /본문을 자동 갱신하지 않는다/);
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+});
+
+test('새 일반 이슈 라벨이 삭제되면 후속 쓰기와 무승인 복구를 중단한다', (t) => {
+  const f = registrationFixture(t, { removeLabelAfterMilestone: '[Plugin] 기초' });
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  const state = f.state();
+  assert.equal(state.issues.length, 1);
+  assert.ok(!state.issues[0].labels.some(label => label.name === f.plan.version));
+  assert.ok(!state.calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.some((arg, i) => arg === '--add-label' && args[i + 1] === f.plan.version)));
+});
+
+test('새 추적 이슈 라벨이 삭제되면 무승인 복구를 중단한다', (t) => {
+  const f = registrationFixture(t, { removeTrackingLabelAfterCreate: true });
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  const state = f.state();
+  const tracking = state.issues.find(issue => issue.title.startsWith('[Docs] '));
+  assert.ok(tracking);
+  assert.ok(!tracking.labels.some(label => label.name === f.plan.version));
+  assert.ok(!state.calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.some((arg, i) => arg === '--add-label' && args[i + 1] === f.plan.version)));
+});
+
+for (const tracking of [false, true]) test(`생성 직후 라벨 조회 실패에도 ${tracking ? '추적' : '일반'} 이슈를 재생성 없이 재개한다`, (t) => {
+  const title = tracking ? '[Docs] fixture 계획 추적' : '[Plugin] 기초';
+  const f = registrationFixture(t, tracking ? { failTitle: title } : { versionExists: false, failLabelListAfterTitle: title });
+  f.plan.trackingIssue = tracking; writeFileSync(f.file, JSON.stringify(f.plan));
+  if (tracking) {
+    assert.notEqual(f.run('register').status, 0);
+    const state = f.state();
+    Object.assign(state, { versionExists: false, denyVersion: true, failLabelListAfterTitle: title });
+    f.save(state);
+  }
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  const remote = f.state().issues.find(issue => issue.title === title);
+  assert.ok(remote, output(first));
+  const ledger = JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8'));
+  const entry = tracking ? ledger.tracking : ledger.entries.P01;
+  assert.equal(entry.state, 'created');
+  assert.equal(entry.number, remote.number);
+  assert.equal(entry.url, remote.url);
+  const state = f.state(); state.denyVersion = false; f.save(state);
+  const retry = f.run('register');
+  assert.notEqual(retry.status, 0, output(retry));
+  assert.match(output(retry), /본문을 자동 갱신하지 않는다/);
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.equal(f.state().issues.filter(issue => issue.title === title).length, 1);
+});
+
+for (const tracking of [false, true]) test(`생성 직후 라벨 목록 조회 실패 후 ${tracking ? '추적' : '일반'} 이슈 라벨 누락을 감지한다`, (t) => {
+  const title = tracking ? '[Docs] fixture 계획 추적' : '[Plugin] 기초';
+  const f = registrationFixture(t, tracking ? { failTitle: title } : {
+    versionExists: false, denyVersion: true, failLabelListAfterTitle: title, removeLabelAfterMilestone: title,
+  });
+  f.plan.trackingIssue = tracking; writeFileSync(f.file, JSON.stringify(f.plan));
+  if (tracking) {
+    assert.notEqual(f.run('register').status, 0);
+    const state = f.state();
+    Object.assign(state, { versionExists: false, denyVersion: true, failLabelListAfterTitle: title, removeTrackingLabelAfterCreate: true });
+    f.save(state);
+  }
+  const start = f.state().calls.length;
+  const result = f.run('register');
+  const state = f.state();
+  assert.notEqual(result.status, 0, output(result));
+  assert.ok(!state.calls.slice(start).some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.some((arg, index) => arg === '--add-label' && args[index + 1] === f.plan.version)), output(result));
+  if (!tracking) assert.equal(state.issues.length, 1, output(result));
+  assert.match(output(result), /라벨 계획이 승인된 미리보기와 다르다/);
+});
+
+for (const mode of ['일반 누락', '추적 누락', '조회 실패']) test(`마지막 이슈 확인 후 ${mode}이면 완료로 표시하지 않는다`, (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const tracking = state.issues.find(issue => issue.title.startsWith('[Docs] '));
+  const target = mode === '추적 누락' ? tracking : issueFor(f, state, 'P01');
+  state.removeAfterLastCheck = { trigger: tracking.number, target: target.number, ledger: path.join(f.dir, 'ledger.json'), failView: mode === '조회 실패' };
+  f.save(state);
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  const status = f.run('status');
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m);
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes(mode === '추적 누락' ? 'tracking' : 'P01'));
+  if (mode !== '조회 실패') assert.ok(!f.state().issues.find(issue => issue.number === target.number).labels.some(label => label.name === f.plan.version));
+});
+
+for (const mode of ['저장 실패', '프로세스 중단']) test(`최종 라벨 확인 중 ${mode}에도 이전 완료 상태가 남지 않는다`, (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const tracking = state.issues.find(issue => issue.title.startsWith('[Docs] '));
+  const target = issueFor(f, state, 'P01');
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const marker = path.join(f.root, 'final-check');
+  state.removeAfterLastCheck = { trigger: tracking.number, target: target.number, ledger: ledgerFile, marker, killParent: mode === '프로세스 중단' };
+  f.save(state);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  if (mode === '저장 실패') {
+    const preload = path.join(f.root, 'fail-final-save.cjs');
+    writeFileSync(preload, `
+      const fs = require('node:fs');
+      const rename = fs.renameSync;
+      fs.renameSync = function (from, to) {
+        if (to === ${JSON.stringify(ledgerFile)} && fs.existsSync(${JSON.stringify(marker)})) throw new Error('injected final ledger save failure');
+        return rename.apply(this, arguments);
+      };
+    `);
+    f.env.NODE_OPTIONS = `--require=${preload}`;
+  }
+  const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.ok(existsSync(marker), '최종 라벨 확인에 도달하지 않았다');
+  if (mode === '저장 실패') {
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(output(result), /injected final ledger save failure/);
+  } else assert.equal(result.signal, 'SIGKILL', output(result));
+  assert.ok(!issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes('P01'));
+});
+
+test('최종 확인 전 무효화 저장이 실패해도 오래된 완료 상태를 보고하지 않는다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const tracking = state.issues.find(issue => issue.title.startsWith('[Docs] '));
+  const target = issueFor(f, state, 'P01');
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const beforeFinalSave = path.join(f.root, 'before-final-save');
+  const finalCheck = path.join(f.root, 'final-check');
+  state.removeAfterLastCheck = { trigger: tracking.number, target: target.number, ledger: ledgerFile, beforeFinalSave, marker: finalCheck };
+  f.save(state);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const preload = path.join(f.root, 'fail-invalidation.cjs');
+  writeFileSync(preload, `
+    const fs = require('node:fs');
+    const rename = fs.renameSync;
+    fs.renameSync = function (from, to) {
+      if (to === ${JSON.stringify(ledgerFile)} && fs.existsSync(${JSON.stringify(beforeFinalSave)})) {
+        const ledger = JSON.parse(fs.readFileSync(from, 'utf8'));
+        if (Object.values(ledger.entries).every(entry => entry.versionLabelDone === false) && ledger.tracking?.versionLabelDone === false) throw new Error('injected invalidation failure');
+      }
+      return rename.apply(this, arguments);
+    };
+  `);
+  f.env.NODE_OPTIONS = `--require=${preload}`;
+  const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.ok(existsSync(beforeFinalSave));
+  assert.ok(!existsSync(finalCheck));
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /injected invalidation failure/);
+  assert.ok(!issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  delete f.env.NODE_OPTIONS;
+  const recovered = f.run('register');
+  assert.equal(recovered.status, 0, output(recovered));
+  assert.ok(issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+});
+
+for (const target of ['P01', 'tracking']) test(`완료 ledger 이후 ${target} 원격 라벨이 제거되면 status는 미완료다`, (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const issue = target === 'tracking' ? state.issues.find(item => item.title.startsWith('[Docs] ')) : issueFor(f, state, target);
+  issue.labels = issue.labels.filter(label => label.name !== f.plan.version); f.save(state);
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes(target), output(status));
+  assert.match(output(status), /라벨 누락/);
+});
+
+test('등록은 별도 라벨 확인 표식을 만들지 않고 원격 라벨을 복구한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  const issue = issueFor(f, state, 'P01');
+  issue.labels = issue.labels.filter(label => label.name !== f.plan.version); f.save(state);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const preload = path.join(f.root, 'deny-label-marker.cjs');
+  writeFileSync(preload, `
+    const fs = require('node:fs');
+    const write = fs.writeFileSync;
+    fs.writeFileSync = function (file) {
+      if (String(file).endsWith('.label-check-pending')) throw new Error('marker creation denied');
+      return write.apply(this, arguments);
+    };
+  `);
+  f.env.NODE_OPTIONS = `--require=${preload}`;
+  const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.equal(result.status, 0, output(result));
+  assert.ok(issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+});
+
+test('완료 ledger 이후 원격 조회 실패는 status에서 미완료와 사유를 보고한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  state.failViewNumber = issueFor(f, state, 'P01').number; f.save(state);
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes('P01'), output(status));
+  assert.match(output(status), /조회 실패/);
+});
+
+test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
+  const f = registrationFixture(t, { denyVersion: true, versionExists: false });
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const result = f.run('register');
+  const state = f.state();
+  assert.ok(state.calls.some(({ args }) => args[0] === 'label' && args[1] === 'create' && args.includes(f.plan.version)));
+  assert.notEqual(result.status, 0, output(result));
+  const status = f.run('status');
+  assert.ok(status.status !== 0 || /PLAN_COMPLETE=0/.test(status.stdout), output(status));
+});
+
+test('버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 복구한다', (t) => {
+  const f = registrationFixture(t, { denyVersion: true, versionExists: false });
+  f.plan.trackingIssue = true;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  const before = f.state();
+  assert.ok(before.calls.some(({ args }) => args[0] === 'label' && args[1] === 'create' && args.includes(f.plan.version)));
+  assert.ok(before.issues.length > 0);
+  assert.deepEqual(before.issues.filter(issue => issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
+  const numbers = new Map(before.issues.map(issue => [issue.title, issue.number]));
+  before.denyVersion = false;
+  f.save(before);
+  const recovered = f.run('register');
+  assert.notEqual(recovered.status, 0, output(recovered));
+  assert.match(output(recovered), /본문을 자동 갱신하지 않는다/);
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  const after = f.state();
+  assert.equal(after.issues.length, f.plan.issues.length + 1);
+  assert.deepEqual(after.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
+  for (const issue of after.issues) if (numbers.has(issue.title)) assert.equal(issue.number, numbers.get(issue.title));
+  for (const issue of after.issues) assert.equal(createCalls(after).filter(({ args }) => args.includes(issue.title)).length, 1);
+  const verified = f.run('verify');
+  assert.equal(verified.status, 0, output(verified));
+});
+
+test('누락 라벨 복구 권한이 없으면 재등록을 완료로 보고하지 않는다', (t) => {
+  const f = fixtureWithMissingVersionLabels(t);
+  const state = f.state(); state.denyVersion = true; f.save(state);
+  const verified = f.run('verify');
+  assert.notEqual(verified.status, 0, output(verified));
+  for (const issue of f.plan.issues) assert.ok(output(verified).includes(`${issue.key}: 라벨 누락 ${f.plan.version}`), output(verified));
+  assert.ok(output(verified).includes(`추적 이슈 라벨 누락 ${f.plan.version}`), output(verified));
+  const retry = f.run('register');
+  assert.notEqual(retry.status, 0, output(retry));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /PLAN_COMPLETE=0/);
+  const pending = /^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout);
+  assert.ok(pending, output(status));
+  assert.deepEqual(JSON.parse(pending[1]).sort(), [...f.plan.issues.map(issue => issue.key), 'tracking'].sort());
+});
+
+test('버전 라벨 확인 후 ledger 저장에 실패하면 완료로 표시하지 않는다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const ledgerFile = path.join(f.dir, 'ledger.json');
+  const firstKey = Object.keys(JSON.parse(readFileSync(ledgerFile, 'utf8')).entries)[0];
+  const marker = path.join(f.root, 'ledger-save-failed');
+  const preload = path.join(f.root, 'fail-ledger-save.cjs');
+  writeFileSync(preload, `
+    const fs = require('node:fs');
+    const rename = fs.renameSync;
+    fs.renameSync = function (from, to) {
+      if (to === ${JSON.stringify(ledgerFile)} && !fs.existsSync(${JSON.stringify(marker)})) {
+        const ledger = JSON.parse(fs.readFileSync(from, 'utf8'));
+        const confirmed = Object.values(ledger.entries).filter(entry => entry.versionLabelDone === true);
+        if (confirmed.length === 1) {
+          fs.writeFileSync(${JSON.stringify(marker)}, 'failed');
+          throw new Error('injected ledger save failure');
+        }
+      }
+      return rename.apply(this, arguments);
+    };
+  `);
+  f.env.NODE_OPTIONS = `--require=${preload}`;
+  const retry = f.run('register');
+  assert.ok(existsSync(marker), '버전 라벨 확인 후 저장 실패가 주입되지 않았다');
+  assert.notEqual(retry.status, 0, output(retry));
+  assert.match(output(retry), /injected ledger save failure/);
+  assert.match(retry.stdout, /^PLAN_COMPLETE=0$/m, output(retry));
+  assert.doesNotMatch(retry.stdout, /^PLAN_COMPLETE=1$/m, output(retry));
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /PLAN_COMPLETE=0/);
+  const pending = /^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout);
+  assert.ok(pending, output(status));
+  assert.ok(JSON.parse(pending[1]).includes(firstKey), output(status));
+});
+
+test('재등록은 일반 이슈와 추적 이슈의 누락된 버전 라벨을 복구하고 중복 생성하지 않는다', (t) => {
+  const f = fixtureWithMissingVersionLabels(t);
+  const before = f.state();
+  const numbers = before.issues.map(issue => issue.number).sort((a, b) => a - b);
+  assert.equal(numbers.length, f.plan.issues.length + 1);
+  const recovered = f.run('register');
+  assert.equal(recovered.status, 0, output(recovered));
+  const after = f.state();
+  assert.deepEqual(after.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
+  assert.equal(f.run('verify').status, 0);
+  const repeated = f.run('register');
+  assert.equal(repeated.status, 0, output(repeated));
+  const final = f.state();
+  assert.deepEqual(final.issues.map(issue => issue.number).sort((a, b) => a - b), numbers);
+  assert.equal(createCalls(final).length, createCalls(before).length);
+  assert.deepEqual(final.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
+  assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
+});
+
 test('추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다', (t) => {
   const f = registrationFixture(t, { failTitle: '[Docs] fixture 계획 추적' });
   f.plan.trackingIssue = true;
@@ -1224,6 +1912,28 @@ test('불확실한 이슈를 채택하면 최초 본문과 관계를 보존하�
   assert.ok(issueFor(f, state, 'P03').blockedBy.includes(issueFor(f, state, 'P02').number));
   assert.ok(issueFor(f, state, 'P04').blockedBy.includes(remote.number));
   const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+});
+
+test('불확실한 이슈 채택 후 누락 버전 라벨은 미리보고 승인한 뒤 복구한다', (t) => {
+  const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결' });
+  assert.notEqual(f.run('register').status, 0);
+  const state = f.state(), remote = issueFor(f, state, 'P03');
+  remote.labels = remote.labels.filter(label => label.name !== f.plan.version);
+  f.save(state);
+  const adopted = f.raw('resolve', 'P03', '--adopt', String(remote.number));
+  assert.equal(adopted.status, 0, output(adopted));
+  const preview = f.raw('register', '--dry-run');
+  const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
+  assert.ok(plan.repairs.some(item => item.key === 'P03' && item.number === remote.number));
+  const denied = f.raw('register');
+  assert.notEqual(denied.status, 0, output(denied));
+  assert.ok(!issueFor(f, f.state(), 'P03').labels.some(label => label.name === f.plan.version));
+  const approved = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.ok(issueFor(f, f.state(), 'P03').labels.some(label => label.name === f.plan.version), output(approved));
+  const resumed = resumeAfterManualRelations(f);
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.match(f.raw('status').stdout, /PLAN_COMPLETE=1/);
+  assert.equal(createCalls(f.state()).filter(call => call.args.includes(remote.title)).length, 1);
 });
 
 test('attribution이 있는 불확실 생성은 채택 후 실제 전송 본문을 보존하며 재개한다', (t) => {
