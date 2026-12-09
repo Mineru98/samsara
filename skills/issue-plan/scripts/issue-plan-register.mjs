@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeDependencies, predecessorNumbers, successorNumbers, findRepoRoot, readIssueSettings, resolveSetting } from './issue-common.mjs';
+import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting } from './issue-common.mjs';
 import { run } from './issue-exec.mjs';
 import { withLocks, writeFileAtomic } from './issue-lock.mjs';
 
@@ -180,19 +180,6 @@ function expectedRelations(ctx, issue) {
     '후행 이슈': ctx.plan.issues.filter(candidate => candidate.predecessors.includes(`{{${issue.key}}}`)).map(candidate => candidate.key),
   };
 }
-function withoutFencedCode(body) {
-  let fence = null;
-  return body.split(/\r?\n/).map(line => {
-    if (fence) {
-      const close = line.match(/^ {0,3}(`+|~+)\s*$/);
-      if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
-      return '';
-    }
-    const open = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (open && (open[1][0] !== '`' || !open[2].includes('`'))) { fence = open[1]; return ''; }
-    return line;
-  }).join('\n');
-}
 function relationBodyErrors(ctx, data, issue, body) {
   const errors = [];
   const lines = body.split(/\r?\n/);
@@ -233,7 +220,7 @@ function applyBody(ctx, repo, data, issue) {
   entry.bodyDone = false;
   save(ctx, data);
   const remote = view(repo, entry.number);
-  const errors = relationBodyErrors(ctx, data, issue, withoutFencedCode(remote.body));
+  const errors = relationBodyErrors(ctx, data, issue, relationMarkdown(remote.body));
   if (errors.length) {
     const keys = [...new Set(Object.values(expectedRelations(ctx, issue)).flat())];
     const replacements = keys.map(key => {
@@ -354,7 +341,7 @@ function relationLinksMatch(body, heading, number, url) {
   if (start < 0) return false;
   const matches = [];
   for (const line of lines.slice(start + 1)) {
-    if (/^#{1,2}\s/.test(line)) break;
+    if (/^ {0,3}#{1,2}\s/.test(line)) break;
     const item = line.match(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?(.*)$/)?.[1];
     if (!item || !new RegExp(`^\\[?#${number}\\b`).test(item)) continue;
     matches.push(item);
@@ -369,7 +356,7 @@ function verify(ctx, repo, data) {
     const e = data.entries[issue.key];
     if (!e?.number) { errors.push(`${issue.key}: 미등록`); continue; }
     if (!e.bodyDone || !e.milestoneDone || e.relationsPending) errors.push(`${issue.key}: 본문, 마일스톤 또는 관계 후처리 미완료`);
-    try { const remote = view(repo, e.number); remote.relationBody = withoutFencedCode(remote.body); remotes.set(issue.key, remote); } catch (err) { errors.push(`${issue.key}: ${err.message}`); }
+    try { const remote = view(repo, e.number); remote.relationBody = relationMarkdown(remote.body); remotes.set(issue.key, remote); } catch (err) { errors.push(`${issue.key}: ${err.message}`); }
   }
   const graph = new Map(), byNumber = new Map();
   for (const [key, remote] of remotes) { byNumber.set(remote.number, key); graph.set(remote.number, { status: 'open', predecessors: predecessorNumbers(remote.relationBody) }); }

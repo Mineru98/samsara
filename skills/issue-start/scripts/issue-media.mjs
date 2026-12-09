@@ -367,20 +367,52 @@ function continuedContainers(line, containers) {
   return { depth, text };
 }
 
-export function* markdownLines(markdown) {
+function expandTabs(line) {
+  let column = 0;
+  return line.replace(/\r$/, '').replace(/[^\t]+|\t/g, part => {
+    if (part !== '\t') {
+      column += part.length;
+      return part;
+    }
+    const width = 4 - column % 4;
+    column += width;
+    return ' '.repeat(width);
+  });
+}
+
+export function* markdownLines(markdown, { hideComments = false } = {}) {
   let containers = [];
   let fence = null;
-  for (const [index, line] of String(markdown ?? '').split('\n').entries()) {
-    let column = 0;
-    const expanded = line.replace(/\r$/, '').replace(/[^\t]+|\t/g, part => {
-      if (part !== '\t') {
-        column += part.length;
-        return part;
+  let comment = false;
+  for (const [index, original] of String(markdown ?? '').split('\n').entries()) {
+    let line = original;
+    if (hideComments && fence && continuedContainers(expandTabs(line), containers).depth < containers.length) fence = null;
+    if (hideComments && !fence) {
+      const content = continuedContainers(expandTabs(line), containers).text;
+      const spans = [...line.matchAll(/(`+)(?!`)(.*?)\1(?!`)/g)];
+      let position = 0;
+      let visible = '';
+      while (position < line.length) {
+        if (!comment) {
+          if (INDENTED_CODE_RE.test(content)) break;
+          let start = line.indexOf('<!--', position);
+          while (start >= 0 && spans.some(span => span.index <= start && start < span.index + span[0].length)) {
+            start = line.indexOf('<!--', start + 4);
+          }
+          if (start < 0) break;
+          visible += line.slice(position, start);
+          position = start;
+          comment = true;
+        }
+        const end = line.indexOf('-->', position);
+        const next = end < 0 ? line.length : end + 3;
+        visible += ' '.repeat(next - position);
+        position = next;
+        if (end >= 0) comment = false;
       }
-      const width = 4 - column % 4;
-      column += width;
-      return ' '.repeat(width);
-    });
+      line = visible + line.slice(position);
+    }
+    const expanded = expandTabs(line);
     let { depth, text } = continuedContainers(expanded, containers);
     if (fence && depth === containers.length) {
       const match = text.match(FENCE_RE);
