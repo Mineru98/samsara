@@ -1,7 +1,7 @@
 #464 Codex 0.130.0 resolver branch
 
 Environment
-Linux aarch64. The script installs the real @openai/codex@0.130.0 package from the public npm registry into an isolated temporary directory. It uses a synthetic empty Git repository and an isolated Codex home. The original Codex authentication file is copied with mode 0600. The original file and product configuration are not modified. The script records allowlisted observations rather than raw Codex output.
+Linux aarch64. The experiment installed the real @openai/codex@0.130.0 package from the public npm registry into an isolated temporary directory. It used a synthetic empty Git repository and an isolated Codex home. The original Codex authentication file was copied with mode 0600. The original file and product configuration were not modified. The script recorded allowlisted observations rather than raw Codex output.
 
 Catalog and execution boundaries
 The first catalog is the unmodified output of the real Codex debug models command with the temporary authentication copy present and no custom model catalog configured. The result does not establish whether the catalog was fetched from a server, whether authentication succeeded, or which source Codex used. The resolver requires visible sol and astra model slugs matching its own regular expressions. A zero match count describes this run, not all accounts or future catalogs.
@@ -12,15 +12,8 @@ The codex wrapper blocks every exec invocation before it can run the binary and 
 
 The resolver command and binary execute locally with network available. The authentication copy is available to Codex during catalog and sandbox commands. It is removed by the harness in a finally block and independently checked by the parent shell. The parent shell then removes the complete temporary directory and independently checks its absence. The shell's EXIT trap repeats the directory cleanup on ordinary errors. SIGKILL or machine failure cannot be handled by either process.
 
-Reproduction
-Run from the issue worktree root with Python 3, Node.js, npm, Git, strace, and a working Codex auth.json. This command sends the authentication copy to the Codex CLI environment. The CLI may contact its configured service for the catalog. It does not run a model task.
-
-  T=$(mktemp -d /tmp/issue464-direct.XXXXXXXX)
-  trap 'rm -rf -- "$T"' EXIT HUP INT TERM
-  python3 -I .issue/464/evidence/after/legacy-direct/reproduce.py "$T"
-  test ! -e "$T/home/.codex/auth.json" && printf 'auth_copy_absent_after_harness=true\n'
-  rm -rf -- "$T"
-  test ! -e "$T" && printf 'temporary_directory_absent=true\n'
+Availability
+The execution script and reproduction instructions were removed because the experiment handled a real authentication file. The recorded results remain as historical observations, not a reproducible test.
 
 Unresolved
 The real catalog could not reach the legacy sandbox branch in this run because the resolver stopped at model ladder selection. A successful authenticated codex exec and resolver outcome remain unverified. The earlier offline run in after/legacy demonstrates an actual Codex exec that failed under forced network refusal. Its exit is independent of the wrapper exit in this run.
