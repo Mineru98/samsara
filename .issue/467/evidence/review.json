@@ -5,28 +5,11 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "ec650242f15978ab576e15bbed122a9f9274a274",
-  "reviewedSha": "b2d231bc75d506c7b344b0c504d2f6e460b3a92d",
+  "reviewedSha": "62d66d2b0a4ccfa40a80cfcf594170bad66750b6",
   "coverage": {
     "total_files": 16,
     "reviewed_files": 16,
     "skipped_files": []
   },
-  "findings": [
-    {
-      "path": "skills/pr-review/scripts/pr-review.mjs",
-      "start_line": 281,
-      "end_line": 285,
-      "category": "bug",
-      "severity": "medium",
-      "content": "크기 제한으로 fileContexts에서 unavailable 처리한 파일도 snapshot.diff에는 그대로 포함되어 모델에 전송됩니다. 예를 들어 1 MiB를 넘는 신규 텍스트 파일과 작은 소스 파일이 함께 변경되면 큰 파일을 skipped로 처리하면서도 그 전체 추가 내용을 프롬프트에 실어 전송하므로 컨텍스트 한도나 IPC 크기 한도를 초과하여 나머지 파일의 부분 리뷰까지 실패할 수 있습니다. unavailable 경로의 diff도 모델 입력에서 제외해야 합니다."
-    },
-    {
-      "path": "skills/pr-review/scripts/pr-review.mjs",
-      "start_line": 363,
-      "end_line": 369,
-      "category": "bug",
-      "severity": "medium",
-      "content": "연결 이슈의 완료 기준을 근거와 함께 명확히 unmet으로 평가해도 criteriaComplete를 false로 바꾸므로, 모든 파일과 기준을 빠짐없이 검토한 최신 리뷰가 incomplete로 표시됩니다. 이어서 전체 위험도도 unknown으로 덮이고 다음 행동이 needs-evidence-or-review로 바뀌어, 검토 누락과 확인된 미충족 요구사항을 구분하지 못합니다. 평가 누락/unknown과 unmet 판정을 분리해야 합니다."
-    }
-  ]
+  "findings": []
 }
