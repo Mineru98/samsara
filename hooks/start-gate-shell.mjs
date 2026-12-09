@@ -390,7 +390,7 @@ function classify(words, cwd, deadline) {
   if (args[j]?.dynamic) return { action: { kind: 'unresolved' }, changes: true };
   const sub = args[j++]?.text;
   if (sub && !gitCommands.has(sub) && sub !== 'add') return { action: { kind: dynamicDirectory ? 'unresolved' : 'unresolved-managed', cwd }, changes: true };
-  let action = null, changes = !['status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help'].includes(sub);
+  let action = null, switched = null, changes = !['status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help'].includes(sub);
   if (sub === 'commit' || (sub === 'merge' && args.slice(j).some(w => w.text === '--continue'))) action = { kind: 'commit', cwd };
   else if (['switch', 'checkout', 'branch'].includes(sub)) {
     action = branchAction(cwd, args.slice(j), sub, deadline);
@@ -400,13 +400,14 @@ function classify(words, cwd, deadline) {
       try { plainSwitch = !statSync(path.resolve(cwd, target.text), { throwIfNoEntry: false }); }
       catch { return { action: { kind: 'unresolved' }, changes: true }; }
     }
+    if (plainSwitch && !uncertain && localBranch(cwd, target.text, deadline) === true) switched = { cwd, ref: target.text };
     changes = Boolean(action) || (sub !== 'branch' && !plainSwitch);
   } else if (sub === 'worktree' && args[j]?.text === 'add') {
     action = branchAction(cwd, args.slice(j + 1), 'worktree', deadline); changes = true;
   }
   if (dynamicDirectory && (changes || ['branch', 'switch', 'checkout'].includes(sub))) action = { kind: 'unresolved' };
   else if (uncertain && action && action.kind !== 'ambiguous') action = { ...action, kind: 'ambiguous', cwd, candidate: action.kind };
-  return { action, changes };
+  return { action, changes, switched };
 }
 
 function discoverCandidates(words, cwd, deadline) {
@@ -463,18 +464,20 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
   expanded.nested.push(...documents.nested);
   const tokens = tokenize(expanded.output);
   const segments = [];
-  let words = [], preceding = null, redirection = false, redirectTarget = false;
+  let words = [], targets = [], preceding = null, redirection = false, outputRedirect = false, redirectTarget = '';
   for (const token of tokens) {
     if (!token.op) {
-      if (redirectTarget) redirectTarget = false;
-      else words.push(token);
+      if (redirectTarget) {
+        if (redirectTarget === '>' && !token.dynamic) targets.push(token.text);
+        redirectTarget = '';
+      } else words.push(token);
       continue;
     }
-    if (token.op === '<' || token.op === '>') { redirection = true; redirectTarget = true; continue; }
-    segments.push({ words, preceding, following: token.op, redirection });
-    words = []; preceding = token.op; redirection = false; redirectTarget = false;
+    if (token.op === '<' || token.op === '>') { redirection = true; outputRedirect ||= token.op === '>'; redirectTarget = token.op; continue; }
+    segments.push({ words, targets, preceding, following: token.op, redirection, outputRedirect });
+    words = []; targets = []; preceding = token.op; redirection = false; outputRedirect = false; redirectTarget = '';
   }
-  segments.push({ words, preceding, following: null, redirection });
+  segments.push({ words, targets, preceding, following: null, redirection, outputRedirect });
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
   const unsafe = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords)
@@ -489,10 +492,13 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
     actions.push({ kind: 'ambiguous', cwd });
   }
   let current = cwd, uncertain = false, stateChanged = false;
-  const inspected = new Set();
+  const inspected = new Set(), switched = new Map();
   for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
     const result = classify(segment.words, current, deadline);
+    if ((result.changes || segment.outputRedirect) && switched.has(current)) actions.push({ kind: 'create', cwd: current, ref: switched.get(current) });
+    for (const target of segment.targets) actions.push({ kind: 'target', cwd: current, target });
+    if (result.switched) switched.set(result.switched.cwd, result.switched.ref);
     if (result.changes && !result.action && !result.unreachable && name(segment.words[0]?.text ?? '') !== 'node') {
       actions.push({ kind: 'managed-ambiguous', cwd: current });
     }

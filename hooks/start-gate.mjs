@@ -186,7 +186,9 @@ function check(input) {
   const args = input.tool_input ?? input.toolInput ?? {};
   if (['Bash', 'run_terminal_command'].includes(tool)) {
     if (typeof input.cwd !== 'string' || typeof args.command !== 'string') { deny(uncertainMessage); return; }
-    for (const action of shellActions(args.command, input.cwd, { deadline })) if (shellAction(action)) return;
+    for (const action of shellActions(args.command, input.cwd, { deadline })) {
+      if (action.kind === 'target' ? editTarget(action.target, action.cwd) : shellAction(action)) return;
+    }
   } else if (tool === 'apply_patch') {
     if (typeof input.cwd !== 'string') { deny(uncertainMessage); return; }
     const targets = patchTargets(args.command);
