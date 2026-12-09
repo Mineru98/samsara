@@ -1,0 +1,5 @@
+대상 구현 커밋: f654b9d34c79e93ee5c27906c0de5b6b4f6cec7c
+명령: node --test hooks/start-gate.test.mjs
+결과: tests 299, pass 299, fail 0
+테스트는 구현 커밋 전에 실행했다. 이후 테스트와 구현 파일은 변경하지 않았다.
+독립 리뷰: 테스트 파일 reviewed, critical 0, high 0, medium 0, low 0. 문서는 OCR 검토 대상에서 제외되어 별도로 대조했다.
