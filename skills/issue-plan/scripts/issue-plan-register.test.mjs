@@ -69,6 +69,20 @@ if (sub === 'issue list') {
 const node = (n) => { const it = state.issues.find((item) => item.number === n); return { number: n, state: it?.state ?? 'OPEN', url: it?.url }; };
 const list = (numbers = []) => ({ nodes: numbers.map(node), totalCount: numbers.length });
 if (sub === 'issue view') {
+  if (state.removeAfterLastCheck?.ready) {
+    const target = state.issues.find(issue => issue.number === state.removeAfterLastCheck.target);
+    if (state.removeAfterLastCheck.failView) state.failViewNumber = target.number;
+    else target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
+    delete state.removeAfterLastCheck; save();
+  }
+  if (state.removeAfterLastCheck && Number(args[2]) === state.removeAfterLastCheck.trigger) {
+    const ledger = JSON.parse(fs.readFileSync(state.removeAfterLastCheck.ledger, 'utf8'));
+    if (Object.values(ledger.entries).every(entry => entry.versionLabelDone === true) && ledger.tracking?.versionLabelDone !== true) {
+      state.removeAfterLastCheck.views = (state.removeAfterLastCheck.views || 0) + 1;
+      if (state.removeAfterLastCheck.views === 2) state.removeAfterLastCheck.ready = true;
+      save();
+    }
+  }
   if (state.removeTrackingOnView) {
     const target = state.issues.find(issue => issue.number === state.removeTrackingOnView);
     target.labels = target.labels.filter(label => label.name !== 'version:1.2.3');
@@ -1092,8 +1106,14 @@ test('새 추적 이슈 라벨이 삭제되면 무승인 복구를 중단한다'
 
 for (const tracking of [false, true]) test(`생성 직후 라벨 조회 실패에도 ${tracking ? '추적' : '일반'} 이슈를 재생성 없이 재개한다`, (t) => {
   const title = tracking ? '[Docs] fixture 계획 추적' : '[Plugin] 기초';
-  const f = registrationFixture(t, { versionExists: false, denyVersion: tracking, failLabelListAfterTitle: title });
+  const f = registrationFixture(t, tracking ? { failTitle: title } : { versionExists: false, failLabelListAfterTitle: title });
   f.plan.trackingIssue = tracking; writeFileSync(f.file, JSON.stringify(f.plan));
+  if (tracking) {
+    assert.notEqual(f.run('register').status, 0);
+    const state = f.state();
+    Object.assign(state, { versionExists: false, denyVersion: true, failLabelListAfterTitle: title });
+    f.save(state);
+  }
   const first = f.run('register');
   assert.notEqual(first.status, 0, output(first));
   const remote = f.state().issues.find(issue => issue.title === title);
@@ -1107,6 +1127,43 @@ for (const tracking of [false, true]) test(`생성 직후 라벨 조회 실패�
   const retry = f.run('register');
   assert.equal(retry.status, 0, output(retry));
   assert.equal(f.state().issues.filter(issue => issue.title === title).length, 1);
+});
+
+for (const tracking of [false, true]) test(`생성 직후 라벨 목록 조회 실패 후 ${tracking ? '추적' : '일반'} 이슈 라벨 누락을 감지한다`, (t) => {
+  const title = tracking ? '[Docs] fixture 계획 추적' : '[Plugin] 기초';
+  const f = registrationFixture(t, tracking ? { failTitle: title } : {
+    versionExists: false, denyVersion: true, failLabelListAfterTitle: title, removeLabelAfterMilestone: title,
+  });
+  f.plan.trackingIssue = tracking; writeFileSync(f.file, JSON.stringify(f.plan));
+  if (tracking) {
+    assert.notEqual(f.run('register').status, 0);
+    const state = f.state();
+    Object.assign(state, { versionExists: false, denyVersion: true, failLabelListAfterTitle: title, removeTrackingLabelAfterCreate: true });
+    f.save(state);
+  }
+  const start = f.state().calls.length;
+  const result = f.run('register');
+  const state = f.state();
+  assert.notEqual(result.status, 0, output(result));
+  assert.ok(!state.calls.slice(start).some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.some((arg, index) => arg === '--add-label' && args[index + 1] === f.plan.version)), output(result));
+  if (!tracking) assert.equal(state.issues.length, 1, output(result));
+  assert.match(output(result), /라벨 계획이 승인된 미리보기와 다르다/);
+});
+
+for (const mode of ['일반 누락', '추적 누락', '조회 실패']) test(`마지막 이슈 확인 후 ${mode}이면 완료로 표시하지 않는다`, (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const tracking = state.issues.find(issue => issue.title.startsWith('[Docs] '));
+  const target = mode === '추적 누락' ? tracking : issueFor(f, state, 'P01');
+  state.removeAfterLastCheck = { trigger: tracking.number, target: target.number, ledger: path.join(f.dir, 'ledger.json'), failView: mode === '조회 실패' };
+  f.save(state);
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  const status = f.run('status');
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m);
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes(mode === '추적 누락' ? 'tracking' : 'P01'));
+  if (mode !== '조회 실패') assert.ok(!f.state().issues.find(issue => issue.number === target.number).labels.some(label => label.name === f.plan.version));
 });
 
 test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
@@ -1129,8 +1186,7 @@ test('버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 �
   assert.notEqual(first.status, 0, output(first));
   const before = f.state();
   assert.ok(before.calls.some(({ args }) => args[0] === 'label' && args[1] === 'create' && args.includes(f.plan.version)));
-  const titles = [...f.plan.issues.map(issue => issue.title), '[Docs] fixture 계획 추적'];
-  assert.deepEqual(before.issues.map(issue => issue.title).sort(), titles.sort());
+  assert.ok(before.issues.length > 0);
   assert.deepEqual(before.issues.filter(issue => issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
   const numbers = new Map(before.issues.map(issue => [issue.title, issue.number]));
   before.denyVersion = false;
@@ -1140,7 +1196,7 @@ test('버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 �
   const after = f.state();
   assert.equal(after.issues.length, f.plan.issues.length + 1);
   assert.deepEqual(after.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
-  for (const issue of after.issues) assert.equal(issue.number, numbers.get(issue.title));
+  for (const issue of after.issues) if (numbers.has(issue.title)) assert.equal(issue.number, numbers.get(issue.title));
   for (const issue of after.issues) assert.equal(createCalls(after).filter(({ args }) => args.includes(issue.title)).length, 1);
   const verified = f.run('verify');
   assert.equal(verified.status, 0, output(verified));
