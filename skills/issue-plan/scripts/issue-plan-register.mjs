@@ -379,12 +379,16 @@ function register(ctx, repo, data) {
     try { reconcileVersionLabel(ctx, repo, data, entry); }
     catch (error) { propagateLabelPlanChange(error); failures.push(`${key}: 버전 라벨 확인 실패: ${error.message}`); }
   }
-  for (const [key, entry] of [...Object.entries(data.entries), ...(ctx.plan.trackingIssue && data.tracking ? [['tracking', data.tracking]] : [])]) {
-    if (entry.state !== 'created') continue;
+  const finalLabels = [...Object.entries(data.entries), ...(ctx.plan.trackingIssue && data.tracking ? [['tracking', data.tracking]] : [])]
+    .filter(([, entry]) => entry.state === 'created')
+    .map(([key, entry]) => [key, entry, entry.versionLabelDone === true]);
+  for (const [, entry] of finalLabels) entry.versionLabelDone = false;
+  save(ctx, data);
+  for (const [key, entry, confirmed] of finalLabels) {
     try {
       if (!hasVersionLabel(view(repo, entry.number), ctx.plan.version)) throw new Error(`라벨 누락: ${ctx.plan.version}`);
+      entry.versionLabelDone = confirmed;
     } catch (error) {
-      entry.versionLabelDone = false;
       failures.push(`${key}: 버전 라벨 최종 확인 실패: ${error.message}`);
     }
   }
