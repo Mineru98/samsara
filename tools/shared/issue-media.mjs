@@ -384,20 +384,54 @@ export function* markdownLines(markdown, { hideComments = false } = {}) {
   let containers = [];
   let fence = null;
   let comment = false;
-  for (const [index, original] of String(markdown ?? '').split('\n').entries()) {
+  let inlineEnd = null;
+  const lines = String(markdown ?? '').split('\n');
+  for (const [index, original] of lines.entries()) {
     let line = original;
     if (hideComments && fence && continuedContainers(expandTabs(line), containers).depth < containers.length) fence = null;
     if (hideComments && !fence) {
       const content = continuedContainers(expandTabs(line), containers).text;
-      const spans = [...line.matchAll(/(`+)(?!`)(.*?)\1(?!`)/g)];
+      let candidate = content;
+      for (;;) {
+        const prefix = candidate.match(QUOTE_PREFIX_RE) ?? candidate.match(LIST_PREFIX_RE);
+        if (!prefix) break;
+        candidate = candidate.slice(prefix[0].length);
+      }
+      const openingFence = candidate.match(FENCE_RE);
+      const isFence = !comment && !inlineEnd && openingFence
+        && (openingFence[1][0] === '~' || !openingFence[2].includes('`'));
       let position = 0;
       let visible = '';
-      while (position < line.length) {
+      while (!isFence && position < line.length) {
         if (!comment) {
+          if (inlineEnd) {
+            if (index < inlineEnd.index) break;
+            visible += line.slice(position, inlineEnd.position);
+            position = inlineEnd.position;
+            inlineEnd = null;
+          }
           if (INDENTED_CODE_RE.test(content)) break;
-          let start = line.indexOf('<!--', position);
-          while (start >= 0 && spans.some(span => span.index <= start && start < span.index + span[0].length)) {
-            start = line.indexOf('<!--', start + 4);
+          const start = line.indexOf('<!--', position);
+          const tick = line.indexOf('`', position);
+          const following = [line.slice(position)];
+          if (tick >= 0 && (start < 0 || tick < start)) {
+            for (let next = index + 1; next < lines.length && lines[next].trim(); next++) {
+              if (/^ {0,3}(?:#{1,6}\s|`{3,}|~{3,})/.test(lines[next])) break;
+              following.push(lines[next]);
+            }
+          }
+          const span = tick >= 0 && (start < 0 || tick < start)
+            ? /(`+)(?!`)([\s\S]*?)\1(?!`)/.exec(following.join('\n')) : null;
+          if (span && span.index < line.length - position && (start < 0 || span.index < start - position)) {
+            const parts = following.join('\n').slice(0, span.index + span[0].length).split('\n');
+            if (parts.length > 1) {
+              inlineEnd = { index: index + parts.length - 1, position: parts.at(-1).length };
+              break;
+            }
+            const end = position + span.index + span[0].length;
+            visible += line.slice(position, end);
+            position = end;
+            continue;
           }
           if (start < 0) break;
           visible += line.slice(position, start);

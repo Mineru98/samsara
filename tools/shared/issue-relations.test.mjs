@@ -75,6 +75,31 @@ test('코드 안 주석 시작 예시는 뒤의 실제 선행을 숨기지 않�
   }
 });
 
+test('펜스 시작 줄의 주석 표시는 실제 선행을 숨기지 않는다', () => {
+  for (const example of ['```html <!-- example\nexample\n```', '> ~~~html <!-- example\n> example\n> ~~~']) {
+    const result = evaluateGate(tracker({ 7: { body: `${example}\n\n${pred(5)}` }, 5: {} }), 7);
+    assert.equal(result.gate, 'blocked', example);
+    assert.deepEqual(result.blockers, [{ number: 5, done: false }]);
+  }
+});
+
+test('여러 줄 인라인 코드의 주석 표시는 실제 선행을 숨기지 않는다', () => {
+  for (const example of ['예시 `first\n<!-- example\nlast`', '예시 ``first\n<!-- ` example\nlast``']) {
+    const result = evaluateGate(tracker({ 7: { body: `${example}\n\n${pred(5)}` }, 5: {} }), 7);
+    assert.equal(result.gate, 'blocked', example);
+    assert.deepEqual(result.blockers, [{ number: 5, done: false }]);
+  }
+});
+
+test('인라인 코드 뒤의 실제 주석은 선행 예시를 숨긴다', () => {
+  for (const example of ['예시 `first\n<!-- code\nlast` <!--', '예시 `first\n<!-- code\n    last`\n<!--']) {
+    const body = `${example}\n## 선행 이슈\n- #999\n-->\n\n${pred(5)}`;
+    const result = evaluateGate(tracker({ 7: { body }, 5: {}, 999: {} }), 7);
+    assert.equal(result.gate, 'blocked', example);
+    assert.deepEqual(result.blockers, [{ number: 5, done: false }]);
+  }
+});
+
 test('코드 예시가 아닌 실제 본문 선행만 착수를 차단한다', () => {
   const example = '```md\n## 선행 이슈\n- #999\n## 후행 이슈\n- #998\n```\n\n';
   const ready = evaluateGate(tracker({ 7: { body: example + pred(5) }, 5: { state: 'CLOSED' }, 999: {} }), 7);
