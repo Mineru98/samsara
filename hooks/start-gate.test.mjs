@@ -46,7 +46,7 @@ test('공개 입력 계약은 리뷰에서 발견된 우회와 정상 대조를 
   });
 });
 
-test('셸 허용목록은 해석 불가 확장과 실행 경유를 ready와 무관하게 거부한다', async t => {
+test('셸 해석이 불확실하면 미통과 이슈에서는 거부하고 ready에서는 위임한다', async t => {
   const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-allowlist-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
@@ -77,7 +77,7 @@ test('셸 허용목록은 해석 불가 확장과 실행 경유를 ready와 무�
   ];
   for (const state of ['missing', 'ready']) {
     if (state === 'ready') writeFileSync(record, JSON.stringify(ready));
-    for (const [name, command] of cases) await t.test(`${state} ${name}`, () => assert.equal(decide(command), 'deny', command));
+    for (const [name, command] of cases) await t.test(`${state} ${name}`, () => assert.equal(decide(command), state === 'ready' && name !== 'glob와 변수 override' ? 'delegate' : 'deny', command));
   }
   const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
   for (const command of ['git status', 'printf %s "literal"', "printf %s '$(literal)'", `node '${issueStart}' gate 42`]) {
@@ -321,10 +321,10 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     ['R2b 실패한 중간 -C', `git -C ./not-found -C ${repo} commit -m x`, 'delegate'],
     ['R2b 브랜치 조회 필터', 'git branch --list feat/42-new', 'delegate'],
     ['R2b 커밋 메시지의 생성 문자열', 'printf %s "git branch feat/42-new"', 'delegate'],
-    ['R2c 동적 생성 대상', 'git switch -c "$BRANCH"', 'deny'],
-    ['R2c 지원 밖 위치 옵션', 'git --work-tree ./src commit -m x', 'deny'],
-    ['R2c 파이프 속 커밋 후보', 'git commit -m x | tee output', 'deny'],
-    ['R2c 상태 변경 뒤 커밋', 'git switch other && git commit -m x', 'deny'],
+    ['R2c 동적 생성 대상', 'git switch -c "$BRANCH"', 'delegate'],
+    ['R2c 지원 밖 위치 옵션', 'git --work-tree ./src commit -m x', 'delegate'],
+    ['R2c 파이프 속 커밋 후보', 'git commit -m x | tee output', 'delegate'],
+    ['R2c 상태 변경 뒤 커밋', 'git switch other && git commit -m x', 'delegate'],
     ['R2c 무관한 문자열', 'printf %s "git commit"', 'delegate'],
     ['C1 기본 gate', `node '${fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url))}' gate 42`, 'delegate'],
   ];
@@ -335,16 +335,16 @@ test('설계서 §6 공개 hook 입력 표', async t => {
       bash(command, expected);
     });
   }
-  await t.test('재해석 범주는 ready여도 거부한다', () => {
+  await t.test('재해석 범주는 ready면 위임한다', () => {
     setRecord(ready);
     for (const command of ["bash -lc 'git commit -m test'", "cat <<EOF\n'$(git commit -m test)'\nEOF", 'printf x; . ./script', 'xargs -I{} git status', 'env git status', 'printf %s $(printf x)', 'cat <<< text']) {
-      bash(command, 'deny');
+      bash(command, 'delegate');
     }
   });
-  await t.test('인용 이스케이프는 ready여도 거부한다', () => {
+  await t.test('인용 이스케이프는 ready면 위임한다', () => {
     setRecord(ready);
-    bash("printf %s $'\\547'", 'deny');
-    bash('printf %s $"$HOME"', 'deny');
+    bash("printf %s $'\\547'", 'delegate');
+    bash('printf %s $"$HOME"', 'delegate');
   });
   await t.test('비관리 일반 저장소의 인용 이스케이프는 위임한다', () => {
     const other = path.join(parent, 'unmanaged');
@@ -363,9 +363,9 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     setRecord(ready);
     const output = run('Bash', { command: `git switch other && git commit -m x; touch ${marker}` });
     assert.notEqual(spawnSync('test', ['-e', marker]).status, 0);
-    assert.equal(output?.permissionDecision, 'deny');
+    assert.notEqual(output?.permissionDecision, 'deny');
   });
-  await t.test('래퍼를 통한 git은 ready여도 거부', () => { setRecord(ready); bash('env git commit -m x', 'deny'); });
+  await t.test('래퍼를 통한 git은 ready면 위임', () => { setRecord(ready); bash('env git commit -m x', 'delegate'); });
   await t.test('wt 생성은 ready면 위임', () => { setRecord(ready); bash('wt switch -c feat/42-new', 'delegate'); });
   for (const permission_mode of ['default', 'bypassPermissions']) {
     await t.test(`C1 override ${permission_mode}`, () => {
@@ -448,7 +448,7 @@ test('설계서 §6 공개 hook 입력 표', async t => {
   });
 });
 
-test('R2 독립 리뷰의 불확실한 셸 후보는 ready로도 위임하지 않는다', async t => {
+test('R2 불확실한 셸 후보는 확인된 ready 상태에 따라 판정한다', async t => {
   const parent = mkdtempSync(path.join(tmpdir(), 'start-gate-uncertain-'));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const repo = path.join(parent, 'repo');
@@ -496,12 +496,17 @@ test('R2 독립 리뷰의 불확실한 셸 후보는 ready로도 위임하지 �
     ['외부에서 env -C 뒤 switch 생성', parent, `env -C ${quote(repo)} git switch -c feat/42-new`],
     ['외부에서 git 위치 옵션 뒤 worktree 생성', parent, `git --git-dir=${quote(path.join(repo, '.git'))} --work-tree=${quote(repo)} worktree add -b feat/42-new ../new`],
   ];
+  const unresolvedLocations = new Set([
+    '외부에서 env -C', '외부에서 env -C git 조회', '외부에서 래퍼 git -C 조회',
+    '외부에서 git --git-dir', '외부에서 git --git-dir 및 --work-tree',
+    '외부에서 env -C 뒤 switch 생성', '외부에서 git 위치 옵션 뒤 worktree 생성',
+  ]);
   for (const [name, cwd, command] of uncertainCases) {
     for (const state of ['missing', 'ready']) {
       await t.test(`${name} (${state})`, () => {
         if (state === 'ready') writeFileSync(record, JSON.stringify(ready));
         else rmSync(record, { force: true });
-        assert.equal(run(cwd, command), 'deny', command);
+        assert.equal(run(cwd, command), state === 'ready' && !unresolvedLocations.has(name) ? undefined : 'deny', command);
       });
     }
   }

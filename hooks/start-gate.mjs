@@ -164,12 +164,21 @@ function editTarget(target, cwd) {
 
 function shellAction(action) {
   if (action.kind === 'override') return deny('우회 확인을 보장할 수 없습니다. 사용자가 직접 터미널에서 실행하세요.');
-  if (action.kind === 'ambiguous') return deny(uncertainMessage);
   let repo;
   try { repo = context(action.cwd); } catch { return deny(uncertainMessage); }
-  if (action.kind === 'managed-ambiguous') {
+  if (action.kind === 'patch-ambiguous') {
     if (!repo) return false;
     try { return repo.managed || (repo.root && parseIssueRef(currentRef(repo)).kind !== 'other') ? deny(uncertainMessage) : false; }
+    catch { return deny(uncertainMessage); }
+  }
+  if (action.kind === 'ambiguous' || action.kind === 'managed-ambiguous') {
+    if (!repo) return action.kind === 'ambiguous' ? deny(uncertainMessage) : false;
+    if (!repo.managed) {
+      if (action.kind === 'ambiguous') return deny(uncertainMessage);
+      try { return repo.root && parseIssueRef(currentRef(repo)).kind !== 'other' ? deny(uncertainMessage) : false; }
+      catch { return deny(uncertainMessage); }
+    }
+    try { return checkGate(repo, currentRef(repo)); }
     catch { return deny(uncertainMessage); }
   }
   if (!repo?.managed) return false;
@@ -185,7 +194,7 @@ function check(input) {
   } else if (tool === 'apply_patch') {
     if (typeof input.cwd !== 'string') { deny(uncertainMessage); return; }
     const targets = patchTargets(args.command);
-    if (!targets) { shellAction({ kind: 'managed-ambiguous', cwd: input.cwd }); return; }
+    if (!targets) { shellAction({ kind: 'patch-ambiguous', cwd: input.cwd }); return; }
     for (const target of targets) if (editTarget(target, input.cwd)) return;
   } else if (typeof input.cwd === 'string' && ['Edit', 'Write', 'NotebookEdit'].includes(tool)) {
     const target = args.file_path ?? args.notebook_path;

@@ -9,14 +9,18 @@ const assignment = value => /^[a-zA-Z_][a-zA-Z0-9_]*=/.test(value);
 const name = value => path.basename(value);
 const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command', 'builtin']);
-const gitCommands = new Set(['add', 'branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
+const gitCommands = new Set(['branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
 const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
 
 function supportedSegment(words, cwd) {
   if (!words.length) return true;
   if (words.some(word => word.dynamic)) return false;
   const [command, ...args] = words.map(word => word.text);
-  if (['printf', 'echo', 'print', 'cd'].includes(command)) return true;
+  if (command === 'pwd') return args.length === 0;
+  if (command === 'cat') return args.length > 0 && args.every(arg => !arg.startsWith('-'));
+  if (command === 'ls') return args.every(arg => !arg.startsWith('-') || ['-l', '-a', '-A', '-h', '--'].includes(arg));
+  if (command === 'printf') return args.length > 0 && !args[0].startsWith('-') && !args[0].replace(/%(?:s|%)/g, '').includes('%');
+  if (command === 'echo') return true;
   if (command === 'node') {
     return args.length === 3 && path.resolve(cwd, args[0]) === issueStart && args[1] === 'gate' && /^\d+$/.test(args[2]);
   }
@@ -28,6 +32,9 @@ function supportedSegment(words, cwd) {
     else if (args[i] === '--no-pager') i++;
     else return false;
   }
+  if (args[i] === 'status' && args.length === i + 2 && args[i + 1] === '--short') return true;
+  if (['describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'rev-parse', 'show', 'show-ref', 'status', 'version'].includes(args[i]) && args.length !== i + 1) return false;
+  if (args[i] === 'branch' && args.slice(i + 1).some(arg => arg.startsWith('-') && !['--list', '-l', '--show-current'].includes(arg))) return false;
   return gitCommands.has(args[i]);
 }
 
@@ -425,7 +432,7 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
     if ((c === "'" && quote !== '"') || (c === '"' && quote !== "'")) quote = quote ? '' : c;
     normalized += c;
   }
-  if (normalized.includes(override) || tokenize(normalized).some(token => token.text?.includes(override))) return [{ kind: 'override' }];
+  if (normalized.includes(override) || tokenize(normalized).some(token => token.text?.includes(override) || (token.dynamic && token.text?.includes('--allow-pending-')))) return [{ kind: 'override' }];
   if (typeof cwd !== 'string') return [];
   const documents = heredocs(normalized);
   const expanded = substitutions(documents.output);
@@ -461,6 +468,9 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
   for (const segment of segments) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
     const result = classify(segment.words, current, deadline);
+    if (result.changes && !result.action && !result.unreachable && name(segment.words[0]?.text ?? '') !== 'node') {
+      actions.push({ kind: 'managed-ambiguous', cwd: current });
+    }
     if (result.cd) {
       const args = result.cd[0]?.text === '--' ? result.cd.slice(1) : result.cd;
       const target = args[0];
