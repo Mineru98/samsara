@@ -670,6 +670,27 @@ function resolveBodies(f) {
   f.save(state);
 }
 
+function resumeAfterManualRelations(f) {
+  const before = f.state();
+  const pending = f.run('register');
+  assert.notEqual(pending.status, 0, output(pending));
+  assert.match(output(pending), /본문을 자동 갱신하지 않는다/);
+  const after = f.state();
+  for (const issue of before.issues) {
+    assert.equal(after.issues.find(remote => remote.number === issue.number).body, issue.body);
+  }
+  assert.ok(!after.calls.slice(before.calls.length).some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const replaced = f.state();
+  const result = f.run('register');
+  const resumed = f.state();
+  assert.ok(!resumed.calls.slice(replaced.calls.length).some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  for (const issue of replaced.issues) {
+    assert.equal(resumed.issues.find(remote => remote.number === issue.number).body, issue.body);
+  }
+  return result;
+}
+
 function registerAll(f) {
   const lint = f.run('lint');
   assert.equal(lint.status, 0, output(lint));
@@ -1197,7 +1218,7 @@ test('불확실한 이슈를 채택하면 최초 본문과 관계를 보존하�
   const entry = JSON.parse(readFileSync(ledgerFile, 'utf8')).entries.P03;
   assert.equal(entry.initialBody, initialBody);
   assert.ok(f.state().calls.slice(before).filter(call => call.args[0] === 'issue' && call.args[1] === 'view').every(call => call.repositoryLocked));
-  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+  const resumed = resumeAfterManualRelations(f); assert.equal(resumed.status, 0, output(resumed));
   const state = f.state();
   assert.equal(createCalls(state).filter(call => call.args.includes(remote.title)).length, 1);
   assert.ok(issueFor(f, state, 'P03').blockedBy.includes(issueFor(f, state, 'P02').number));
@@ -1217,7 +1238,7 @@ test('attribution이 있는 불확실 생성은 채택 후 실제 전송 본문�
   assert.doesNotMatch(created.body, /Generated with Claude Code/);
   const resolved = f.run('resolve', 'P03', '--adopt', String(created.number));
   assert.equal(resolved.status, 0, output(resolved));
-  const resumed = f.run('register');
+  const resumed = resumeAfterManualRelations(f);
   assert.equal(resumed.status, 0, output(resumed));
   const state = f.state();
   assert.equal(createCalls(state).filter(call => call.args.includes(created.title)).length, 1);
@@ -1239,7 +1260,7 @@ test('불확실한 본문 불일치는 ledger를 보존하며 원상 복구 후 
   assert.deepEqual(readFileSync(ledgerFile), originalLedger);
   const restored = f.state(); issueFor(f, restored, 'P03').body = originalBody; f.save(restored);
   assert.equal(f.run('resolve', 'P03', '--adopt', String(remote.number)).status, 0);
-  assert.equal(f.run('register').status, 0);
+  const registered = resumeAfterManualRelations(f); assert.equal(registered.status, 0, output(registered));
   assert.equal(f.run('verify').status, 0);
   assert.equal(createCalls(f.state()).filter(call => call.args.includes(remote.title)).length, 1);
 });
@@ -1256,7 +1277,7 @@ test('상태 라벨이 없으면 채택과 검증을 막고 복구 후 Projects�
   assert.deepEqual(readFileSync(ledgerFile), originalLedger);
   remote.labels.push({ name: 'status:open' }); state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
   assert.equal(f.run('resolve', 'P03', '--adopt', String(remote.number)).status, 0);
-  const registered = f.run('register'); assert.equal(registered.status, 0, output(registered));
+  const registered = resumeAfterManualRelations(f); assert.equal(registered.status, 0, output(registered));
   const broken = f.state(); issueFor(f, broken, 'P03').labels = issueFor(f, broken, 'P03').labels.filter(label => label.name !== 'status:open'); f.save(broken);
   const verifyMissing = f.run('verify'); assert.notEqual(verifyMissing.status, 0, output(verifyMissing)); assert.match(output(verifyMissing), /상태 라벨/);
   const repaired = f.state(); issueFor(f, repaired, 'P03').labels.push({ name: 'status:open' }); f.save(repaired);
@@ -1334,7 +1355,7 @@ for (const stage of ['채택 전', '채택 후']) {
     assert.equal(pending.relationsPending, true);
     assert.equal(issueFor(f, f.state(), 'P04'), undefined);
     const retryState = f.state(); delete retryState.failLinkTitle; f.save(retryState);
-    const resumed = f.run('register');
+    const resumed = resumeAfterManualRelations(f);
     assert.equal(resumed.status, 0, output(resumed));
     const final = f.state();
     assert.equal(createCalls(final).filter(call => call.args.includes(remote.title)).length, 1);
@@ -1384,7 +1405,7 @@ test('원격 본문이 이전 ledger 원본과 같으면 attribution을 보존�
   const resolved = f.run('resolve', 'P03', '--adopt', String(remote.number));
   assert.equal(resolved.status, 0, output(resolved));
   assert.equal(JSON.parse(readFileSync(ledgerFile, 'utf8')).entries.P03.initialBody, original);
-  const resumed = f.run('register');
+  const resumed = resumeAfterManualRelations(f);
   assert.equal(resumed.status, 0, output(resumed));
   assert.match(issueFor(f, f.state(), 'P03').body, /Generated with Claude Code/);
 });
@@ -1398,7 +1419,7 @@ test('creating 상태의 관계 없는 이슈도 채택 후 재개한다', (t) =
   ledger.entries.P01.state = 'creating'; writeFileSync(ledgerFile, JSON.stringify(ledger));
   const resolved = f.run('resolve', 'P01', '--adopt', String(remote.number));
   assert.equal(resolved.status, 0, output(resolved));
-  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+  const resumed = resumeAfterManualRelations(f); assert.equal(resumed.status, 0, output(resumed));
   assert.equal(createCalls(f.state()).filter(call => call.args.includes(remote.title)).length, 1);
   assert.equal(f.run('verify').status, 0);
 });
@@ -1408,7 +1429,7 @@ test('원격 미생성을 확인하고 폐기하면 재생성한다', (t) => {
   assert.notEqual(f.run('register').status, 0);
   assert.equal(issueFor(f, f.state(), 'P03'), undefined);
   const discarded = f.run('resolve', 'P03', '--discard'); assert.equal(discarded.status, 0, output(discarded));
-  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+  const resumed = resumeAfterManualRelations(f); assert.equal(resumed.status, 0, output(resumed));
   assert.ok(issueFor(f, f.state(), 'P03'));
   assert.equal(createCalls(f.state()).filter(call => call.args.includes(titleFor(f, 'P03'))).length, 2);
 });
@@ -1455,6 +1476,7 @@ test('불확실한 추적 이슈의 본문과 상태가 맞지 않으면 기록�
   assert.deepEqual(readFileSync(ledgerFile), originalLedger);
   remote.body = originalBody; f.save(state);
   result = f.run('resolve', 'tracking', '--adopt', String(remote.number)); assert.equal(result.status, 0, output(result));
+  result = resumeAfterManualRelations(f); assert.equal(result.status, 0, output(result));
   result = f.run('verify'); assert.equal(result.status, 0, output(result));
 });
 
@@ -1466,7 +1488,7 @@ test('불확실한 추적 이슈는 채택 또는 폐기 후 재개한다', (t) 
     const tracking = f.state().issues.find(issue => issue.title === '[Docs] fixture 계획 추적');
     const resolved = f.run('resolve', 'tracking', ...(action === 'adopt' ? ['--adopt', String(tracking.number)] : ['--discard']));
     assert.equal(resolved.status, 0, output(resolved));
-    const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+    const resumed = resumeAfterManualRelations(f); assert.equal(resumed.status, 0, output(resumed));
     assert.equal(f.state().issues.filter(issue => issue.title === '[Docs] fixture 계획 추적').length, 1);
     const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
   }
