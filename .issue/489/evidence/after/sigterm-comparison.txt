@@ -1,0 +1,41 @@
+# SIGTERM 종료 테스트 비교
+
+## 대상과 환경
+
+- PR 통합 커밋: c98d1eab159c1b98484e7b67e8798f24e8241f29
+- 통합 당시 main: 0d38e85c5792e8aac3567ce1d157838870545537
+- Linux aarch64, Node.js v24.22.1. 시작 시 load average 11.49, 사용 가능 CPU 20개.
+- 양쪽의 관련 파일은 각각 같은 Git blob이다.
+  - scripts/release-check.sh: d8454ad17065a8c9072638be59479523ee8b32ac
+  - scripts/release-check-runner.mjs: fabb08d8a83bc5a782623c92ab9ce83ecac923bb
+  - scripts/release-check.test.mjs: 1aeba6cfedd71fa58916dca92ec5e1b63ebc6c9f
+- 두 트리를 같은 호스트에서 순서를 번갈아 실행했다. 각 실행은 SIGINT·SIGTERM을 포함해 테스트 파일 전체 10건을 실행한다.
+- 테스트는 위 셸 스크립트와 runner를 임시 Git 저장소에 복사해 실행한다. 정적 분석에서 PR의 issue-plan 코드가 이 테스트 fixture에 직접 호출되는 경로는 확인되지 않았다. 전체 회귀의 간접 부하 차이는 배제할 수 없다.
+
+## 최초 전체 회귀 결과
+
+- 통합 트리 전체 회귀: 1,620건 중 1,617건 통과, 1건 실패, PowerShell 부재로 2건 건너뜀.
+- 실패: direct SIGTERM stops the running test and removes temporary TAP output
+- 셸 종료 코드 143과 임시 TAP 정리 확인은 통과했다. 자손 PID에 대한 process.kill(testPid, 0)이 ESRCH를 던지지 않아 Missing expected exception으로 실패했다.
+- 즉시 테스트 파일을 재실행했을 때 10건 모두 통과했다. 최초 실패 당시 PID의 실제 상태는 기록되지 않아 원인은 확정되지 않았다.
+
+## 테스트 파일 직접 실행
+
+- 명령: node --test --test-reporter=tap scripts/release-check.test.mjs
+- PR: 20회 중 20회 통과. 각 실행의 10건이 모두 통과했고 SIGTERM 테스트도 포함됐다.
+- main: 20회 중 20회 통과. 각 실행의 10건이 모두 통과했고 SIGTERM 테스트도 포함됐다.
+- 이 범위에서는 최초 실패가 어느 쪽에서도 재현되지 않았다.
+
+## 전체 회귀 runner를 통한 실행
+
+- 명령: node scripts/release-check-runner.mjs scripts/release-check.test.mjs
+- 최초 전체 회귀와 같은 runner 진입점이며, 순서를 번갈아 파일 전체를 실행했다. 전체 회귀의 다른 테스트 부하까지 재현한 것은 아니다.
+- PR: 20회 중 20회 통과. 각 실행의 10건이 모두 통과했고 SIGTERM 테스트도 포함됐다.
+- main: 20회 중 20회 통과. 각 실행의 10건이 모두 통과했고 SIGTERM 테스트도 포함됐다.
+
+## 판정과 한계
+
+- 두 방식에서 최초 실패는 재현되지 않았다. PR과 main의 관련 파일이 동일하고 fixture가 PR의 issue-plan 코드를 직접 호출하지 않으므로, 직접적인 PR 코드 회귀의 근거는 발견하지 못했다.
+- 최초 실패 당시 자손 PID의 상태와 부모 정보가 기록되지 않았다. 종료 처리 중인 프로세스, 좀비, PID 재사용이나 실제 잔존 중 어느 경우였는지 확정할 수 없다.
+- 단순 반복 통과와 파일 동일성만으로 기존 간헐 실패 또는 PR의 간접적인 부하·타이밍 영향 중 어느 쪽인지 단정할 수 없다. 코드 수정이나 후속 이슈 등록은 하지 않았다.
+- 반복 실행 결과 원문에는 각 실행의 커밋 SHA와 명령이 포함되지 않았다. 두 워크트리의 커밋과 호출 명령은 실행 전 별도로 확인했으나, 원문 로그만으로 실행 출처를 독립적으로 증명할 수 없다.

@@ -58,14 +58,12 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 
 `register` 가 본문의 관계 링크를 수동으로 정리하라고 안내하면 GitHub 이슈의 최신 본문에서 안내된 토큰을 링크로 바꾸고 `register` 를 다시 실행합니다. 다른 편집은 그대로 보존합니다. GitHub의 [조건부 요청 지침](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate)은 별도 명시가 없는 PATCH 조건부 요청을 지원하지 않으며, [이슈 갱신 API](https://docs.github.com/en/rest/issues/issues#update-an-issue)에는 그런 예외가 없습니다. 등록이 끝난 뒤의 본문·선행 관계 변경은 GitHub 이슈에서 하고, Projects 를 설정했다면 `sync` 로 반영합니다. 선행 관계를 바꾸면 `verify` 는 그때부터 계획과 다르다고 보고합니다.
 
-**`CREATE_UNCERTAIN` 인 경우.** 이슈가 만들어졌는지 알 수 없는 상태입니다. `register` 는 다시 만들지 않고 제목 검색 결과만 보여 주며, 이 상태를 푸는 명령은 없습니다. GitHub 에서 이슈가 있는지 확인한 뒤 `ledger.json` 을 복사해 두고 해당 항목을 고칩니다.
+**`CREATE_UNCERTAIN` 인 경우.** 생성 결과가 불확실하면 `register` 는 다시 만들지 않습니다. GitHub 에서 해당 이슈를 직접 확인한 뒤 아래 명령 중 하나를 실행합니다. 추적 이슈는 `<key>` 대신 `tracking` 을 씁니다.
 
-| 확인 결과 | `entries.<key>` 에 할 일 |
-| --- | --- |
-| 이슈가 있음 | `state` 를 `"created"` 로 바꾸고 `number`, `url`(`https://github.com/<owner>/<repo>/issues/<번호>`), `"milestoneDone": false`, `"bodyDone": false` 를 더합니다. `initialBody` 는 그대로 둡니다 |
-| 이슈가 없음 | 항목을 지웁니다 |
+- 이슈가 있으면 `issue-plan.mjs resolve <plan.json> <key> --adopt <번호>` 로 채택합니다. 저장소 URL과 제목이 계획과 같고 다른 항목에 사용하지 않은 번호여야 합니다. 이슈 본문은 최초 전송 본문 또는 attribution 정리 결과와 같아야 합니다. 열린 이슈에는 유효한 `status:` 라벨이 하나 있어야 합니다. 누락되었다면 이슈 상태를 확인하고 적절한 라벨을 직접 추가한 뒤 채택을 재시도합니다. 조건이 맞지 않으면 로컬 기록을 바꾸지 않습니다.
+- 이슈가 실제로 생성되지 않았음을 확인했다면 `issue-plan.mjs resolve <plan.json> <key> --discard` 로 로컬 기록을 폐기합니다. 원격 이슈는 삭제하지 않으며 다음 등록에서 다시 생성하므로 확인하지 않고 폐기하면 중복될 수 있습니다.
 
-추적 이슈는 `tracking` 을 `{"state": "created", "number": <번호>, "url": "<주소>"}` 로 바꾸거나 `null` 로 둡니다. 고친 뒤 `register`, `status`, `verify` 를 차례로 실행합니다.
+이후 `register`, `status`, `verify` 를 차례로 실행합니다. 채택한 일반 이슈는 최초 본문을 보존하며 관계 연결과 마일스톤·본문 처리를 다시 시도합니다. 원격 본문이 바뀌었다면 덮어쓰지 않고 중단합니다.
 
 **`verify` 가 라벨 누락을 보고하는 경우.** `version:*` 라벨을 만들지 못하면 이슈가 그 라벨 없이 만들어집니다. `register` 를 다시 실행해도 보강하지 않으므로 GitHub 에서 라벨을 붙이고 `issue-plan.mjs verify <plan.json>` 을 다시 실행합니다.
 
@@ -80,7 +78,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 
 Area 처럼 손으로 채우는 필드는 **쓰기 직전에 현재 값을 읽습니다.** 값이 이미 있으면 덮지 말고 채운 쪽에 확인합니다. 같은 필드를 두 세션에 맡기지 않습니다.
 
-`register`·`project`·`sync` 는 같은 clone(워크트리 포함)에서 repository lock 으로 한 번에 하나씩 쓰며, 10초 안에 lock 을 얻지 못하면 실패합니다. 다른 clone, 다른 컴퓨터, GitHub 웹의 변경은 막지 못합니다. 읽은 직후에 다른 곳에서 고친 값은 덮일 수 있습니다.
+`register`·`resolve`·`project`·`sync` 는 같은 clone(워크트리 포함)에서 repository lock 으로 한 번에 하나씩 쓰며, 10초 안에 lock 을 얻지 못하면 실패합니다. 다른 clone, 다른 컴퓨터, GitHub 웹의 변경은 막지 못합니다. 읽은 직후에 다른 곳에서 고친 값은 덮일 수 있습니다.
 
 ### 프로젝트 설정과 group by
 

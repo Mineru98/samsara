@@ -1,0 +1,48 @@
+# PR #505 review regression
+
+Test file: skills/issue-plan/scripts/issue-plan-register.test.mjs (two named tests selected)
+Environment: Node.js v24.22.1, Linux, fake gh. No live GitHub writes.
+The captured logs do not include the exact command or Git SHA; they only establish the two selected test outcomes.
+
+Before fix (excerpt):
+✖ 불확실한 본문 불일치는 ledger를 보존하며 원상 복구 후 채택을 재시도한다 (2224.382589ms)
+✖ 상태 라벨이 없으면 채택과 검증을 막고 복구 후 Projects까지 진행한다 (2371.19565ms)
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+AssertionError [ERR_ASSERTION]: RESOLVED=P03
+
+After fix (excerpt):
+✔ 불확실한 본문 불일치는 ledger를 보존하며 원상 복구 후 채택을 재시도한다 (4050.757859ms)
+✔ 상태 라벨이 없으면 채택과 검증을 막고 복구 후 Projects까지 진행한다 (7573.695604ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11665.82724
+
+Distribution check before standalone import fix (excerpt):
+not ok 1 - 저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다
+standalone-imports: issue-plan/scripts/issue-plan-register.mjs: 스킬 밖 import ../../issue-create/scripts/issue-media.mjs
+
+Distribution test after standalone import fix (code commit 630ccef8, excerpt):
+scripts/verify-distribution.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+The wider release check was stopped before completion for a subsequent review fix.
+
+Standalone adoption review finding, fake gh:
+Before fix: the selected test exited with code 2 and reported 원격 본문이 최초 본문과 다르다.
+After fix: node --test --test-name-pattern='issue-create가 없는 독립 설치' skills/issue-plan/scripts/issue-plan-register.test.mjs passed two selected tests.
+The exact test output and Git SHA were not captured in this file.
+
+Full release check at code commit 3dbcc0bc (Linux aarch64, Node.js v24.22.1):
+TOTAL tests=1613 pass=1611 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=1
+verify-distribution exit=0
+RELEASE_CHECK=fail platform-table
+
+Both skipped tests require pwsh, which was unavailable. The platform table check reported that the code tree in docs/platforms.md was 2d2b2d93e1a3 while HEAD was 61970dfacab2. REVIEW.md classifies an outdated platform table in a non-release PR as INFO. Actual marketplace installation and macOS/Windows checks were not run.
