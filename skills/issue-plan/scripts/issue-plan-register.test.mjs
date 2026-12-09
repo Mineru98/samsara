@@ -1434,7 +1434,13 @@ test('첫 이슈 생성 실패 후 재개는 삭제된 버전 라벨의 승인�
   assert.ok(!calls.some(({ args }) => args[0] === 'label' && args[1] === 'create'));
   assert.ok(!calls.some(({ args }) => args[0] === 'issue' && args[1] === 'create'));
   const approved = f.raw('register', '--approve-label-plan', approvalToken(preview));
-  assert.equal(approved.status, 0, output(approved));
+  assert.notEqual(approved.status, 0, output(approved));
+  assert.match(output(approved), /본문을 자동 갱신하지 않는다/);
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
 });
 
 test('재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 무승인 생성하지 않는다', (t) => {
@@ -1456,7 +1462,13 @@ test('재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 �
   assert.equal(issueFor(f, f.state(), 'P02'), undefined);
   const refreshed = f.raw('register', '--dry-run');
   const approved = f.raw('register', '--approve-label-plan', approvalToken(refreshed));
-  assert.equal(approved.status, 0, output(approved));
+  assert.notEqual(approved.status, 0, output(approved));
+  assert.match(output(approved), /본문을 자동 갱신하지 않는다/);
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
 });
 
 test('새 일반 이슈 라벨이 삭제되면 후속 쓰기와 무승인 복구를 중단한다', (t) => {
@@ -1502,7 +1514,13 @@ for (const tracking of [false, true]) test(`생성 직후 라벨 조회 실패�
   assert.equal(entry.url, remote.url);
   const state = f.state(); state.denyVersion = false; f.save(state);
   const retry = f.run('register');
-  assert.equal(retry.status, 0, output(retry));
+  assert.notEqual(retry.status, 0, output(retry));
+  assert.match(output(retry), /본문을 자동 갱신하지 않는다/);
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
   assert.equal(f.state().issues.filter(issue => issue.title === title).length, 1);
 });
 
@@ -1695,7 +1713,13 @@ test('버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 �
   before.denyVersion = false;
   f.save(before);
   const recovered = f.run('register');
-  assert.equal(recovered.status, 0, output(recovered));
+  assert.notEqual(recovered.status, 0, output(recovered));
+  assert.match(output(recovered), /본문을 자동 갱신하지 않는다/);
+  assert.ok(f.state().issues.every(issue => issue.labels.some(label => label.name === f.plan.version)));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
   const after = f.state();
   assert.equal(after.issues.length, f.plan.issues.length + 1);
   assert.deepEqual(after.issues.filter(issue => !issue.labels.some(label => label.name === f.plan.version)).map(issue => issue.title), []);
