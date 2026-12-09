@@ -595,7 +595,9 @@ handle_stall() {
   [ -n "$pending" ] && [ $((now - last_wake)) -ge "$WAKE_COOLDOWN" ] || return 0
 
   if [ -z "$orch_status" ] && [ "$herdr_ok" = 1 ]; then reason="오케스트레이터 없음"
-  elif [ "$idle_for" -ge "$STALL_SEC" ]; then reason="진척 없음 $(duration_ko "$idle_for")"
+  elif [ "$idle_for" -ge "$STALL_SEC" ] &&
+       { [ "$was_paused" = 0 ] || [ "$previous_idle" -gt 0 ] || [ "$STALL_SEC" -eq 0 ]; }; then
+    reason="진척 없음 $(duration_ko "$idle_for")"
   elif [[ "$orch_status" =~ ^(idle|done)$ ]] && grep -qE ':(blocked|idle|done)$' <<<"$(grep -v "^$ORCH:" <<<"$agents")"; then
     reason="하위 에이전트 확인 필요"
   fi
@@ -631,7 +633,7 @@ printf '{}\n' > "$FACTS.prs" || exit 1
 last_sig="" now=$(date +%s) idle_for=0 pr_paused=0 last_wake=0 failed_wakes=0 done_streak=0 round=0
 
 while :; do
-  previous_poll=$now was_paused=$pr_paused
+  previous_poll=$now was_paused=$pr_paused previous_idle=$idle_for
   now=$(date +%s); err=(); round=$((round + 1))
   check_agents
   check_issues
@@ -646,6 +648,8 @@ while :; do
     last_sig=$sig; idle_for=0; failed_wakes=0
   elif [ "$was_paused" = 0 ] && [ "$pr_paused" = 0 ]; then
     idle_for=$((idle_for + now - previous_poll))
+  elif [ ${#err[@]} -eq 0 ]; then
+    idle_for=$((idle_for + 10#$INTERVAL))
   fi
 
   write_status
