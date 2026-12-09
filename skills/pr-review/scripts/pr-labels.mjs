@@ -24,6 +24,31 @@ async function mutate({ target, action, label }) {
   await exec('gh', args, { timeout: 30000, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 });
 }
 
+async function postEvidence({ target, body }) {
+  await exec('gh', ['api', '--method', 'POST', `repos/${target.repo}/issues/${target.number}/comments`, '-f', `body=${body}`, '--hostname', target.host], { timeout: 30000, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 });
+}
+
+function validComment(c) {
+  return Number.isSafeInteger(c?.id) && c.id > 0 && Number.isSafeInteger(c?.user?.id) && c.user.id > 0 && typeof c?.body === 'string';
+}
+
+export function judgeLabelEvidence({ head, base, baseRef, labels, comments, commentsComplete, trustedAuthorId } = {}) {
+  const unknown = { status: 'undetermined' };
+  if (!sha.test(head ?? '') || !sha.test(base ?? '') || typeof baseRef !== 'string' || !baseRef.trim() || !Array.isArray(labels) || labels.some(x => typeof x !== 'string') || !Array.isArray(comments) || commentsComplete !== true || !Number.isSafeInteger(trustedAuthorId) || trustedAuthorId <= 0) return unknown;
+  if (comments.some(c => !validComment(c))) return unknown;
+  const candidates = comments.filter(c => c.user.id === trustedAuthorId && c.body.includes('<!-- samsara-pr-labels:'));
+  if (!candidates.length || new Set(candidates.map(c => c.id)).size !== candidates.length) return unknown;
+  candidates.sort((a, b) => b.id - a.id);
+  const match = /^<!-- samsara-pr-labels:v1 (\{[^\n]*\}) -->$/.exec(candidates[0].body);
+  if (!match) return unknown;
+  try {
+    const evidence = JSON.parse(match[1]);
+    if (Object.keys(evidence).sort().join(',') !== 'base,baseRef,head,labels' || evidence.head !== head || evidence.base !== base || evidence.baseRef !== baseRef || !Array.isArray(evidence.labels) || evidence.labels.some(x => !managed.has(x)) || canonical(evidence.labels) !== canonical(sorted(new Set(evidence.labels)))) return unknown;
+    if (canonical(evidence.labels) !== canonical(sorted(new Set(labels.filter(x => managed.has(x))))) || evidence.labels.filter(x => x.startsWith('review:')).length !== 1 || evidence.labels.filter(x => x.startsWith('risk:')).length > 1) return unknown;
+    return { status: 'determined', labels: evidence.labels };
+  } catch { return unknown; }
+}
+
 async function current(target, request) {
   const pr = await request({ path: `repos/${target.repo}/pulls/${target.number}` });
   if (pr?.number !== target.number || !['open', 'closed'].includes(pr.state) || pr.base?.repo?.full_name?.toLowerCase() !== target.repo.toLowerCase() || !sha.test(pr.base?.sha ?? '') || typeof pr.base?.ref !== 'string' || !pr.base.ref.trim() || !sha.test(pr.head?.sha ?? '') || typeof pr.title !== 'string' || (pr.body !== null && typeof pr.body !== 'string') || !Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0) throw new Error('Invalid PR response');
@@ -83,7 +108,7 @@ function validatePreview(preview, approval) {
   return { target, before, goal };
 }
 
-export async function applyLabels(preview, approval, { request = githubRequest, write = mutate, lockRoot = path.join(os.homedir(), '.cache', 'samsara', 'pr-labels') } = {}) {
+export async function applyLabels(preview, approval, { request = githubRequest, write = mutate, postComment = postEvidence, lockRoot = path.join(os.homedir(), '.cache', 'samsara', 'pr-labels') } = {}) {
   const { target, before, goal } = validatePreview(preview, approval);
   const originalRequest = request;
   request = args => originalRequest({ ...args, host: target.host });
@@ -121,12 +146,28 @@ export async function applyLabels(preview, approval, { request = githubRequest, 
         if (action === 'add') expected.add(label); else expected.delete(label);
         live = await current(target, request);
         if (await stale()) return { status: 'stale', applied };
+        if (sameLabels(live.labels, goal)) break;
         if (conflict()) return { status: 'conflict', applied };
       }
     }
     live = await current(target, request);
     if (await stale()) return { status: 'stale', applied };
     if (canonical(sorted(live.labels)) !== canonical(sorted(goal))) return { status: 'conflict', applied };
+    let evidenced = false;
+    if (applied.length === 0) {
+      const user = await request({ path: 'user' });
+      if (!Number.isSafeInteger(user?.id) || user.id <= 0) throw new Error('Invalid authenticated user');
+      const comments = await request({ path: `repos/${target.repo}/issues/${target.number}/comments?per_page=100&page=1` });
+      if (!Array.isArray(comments) || comments.length >= 100 || comments.some(c => !validComment(c))) throw new Error('Cannot safely inspect comments');
+      evidenced = judgeLabelEvidence({ head: preview.head, base: preview.base, baseRef: preview.snapshot.base.ref, labels: sorted(goal), comments, commentsComplete: true, trustedAuthorId: user?.id }).status === 'determined';
+    }
+    if (!evidenced) {
+      attempted = true;
+      await postComment({ target, body: `<!-- samsara-pr-labels:v1 ${canonical({ head: preview.head, base: preview.base, baseRef: preview.snapshot.base.ref, labels: sorted(goal) })} -->` });
+    }
+    live = await current(target, request);
+    if (await stale()) return { status: 'stale', applied };
+    if (!sameLabels(live.labels, goal)) return { status: 'conflict', applied };
     return { status: 'success', applied };
   } catch {
     return { status: attempted ? 'partial_failure' : 'failure', applied, uncertain: attempted };
