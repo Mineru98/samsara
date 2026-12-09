@@ -8,6 +8,22 @@ import { fileURLToPath } from 'node:url';
 
 const hook = fileURLToPath(new URL('./start-gate.mjs', import.meta.url));
 
+test('비관리 cwd에서도 불확실한 편집은 거부하고 명확한 편집은 위임한다', t => {
+  const cwd = mkdtempSync(path.join(tmpdir(), 'start-gate-unmanaged-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const run = file_path => {
+    const result = spawnSync(process.execPath, [hook], {
+      encoding: 'utf8', input: JSON.stringify({ cwd, tool_name: 'Write', tool_input: { file_path } }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const output = JSON.parse(run('missing/../file'));
+  assert.equal(output.hookSpecificOutput.hookEventName, 'PreToolUse');
+  assert.equal(output.hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(run('file'), '');
+});
+
 test('불확실한 쓰기는 차단하고 명확한 읽기와 브랜치 명령은 위임한다', async t => {
   const root = mkdtempSync(path.join(tmpdir(), 'start-gate-closed-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
