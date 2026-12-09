@@ -367,20 +367,96 @@ function continuedContainers(line, containers) {
   return { depth, text };
 }
 
-export function* markdownLines(markdown) {
+function expandTabs(line) {
+  let column = 0;
+  return line.replace(/\r$/, '').replace(/[^\t]+|\t/g, part => {
+    if (part !== '\t') {
+      column += part.length;
+      return part;
+    }
+    const width = 4 - column % 4;
+    column += width;
+    return ' '.repeat(width);
+  });
+}
+
+export function* markdownLines(markdown, { hideComments = false } = {}) {
   let containers = [];
   let fence = null;
-  for (const [index, line] of String(markdown ?? '').split('\n').entries()) {
-    let column = 0;
-    const expanded = line.replace(/\r$/, '').replace(/[^\t]+|\t/g, part => {
-      if (part !== '\t') {
-        column += part.length;
-        return part;
+  let comment = false;
+  let inlineEnd = null;
+  const lines = String(markdown ?? '').split('\n');
+  for (const [index, original] of lines.entries()) {
+    let line = original;
+    if (hideComments && fence && continuedContainers(expandTabs(line), containers).depth < containers.length) fence = null;
+    if (hideComments && !fence) {
+      const content = continuedContainers(expandTabs(line), containers).text;
+      let candidate = content;
+      for (;;) {
+        const prefix = candidate.match(QUOTE_PREFIX_RE) ?? candidate.match(LIST_PREFIX_RE);
+        if (!prefix) break;
+        candidate = candidate.slice(prefix[0].length);
       }
-      const width = 4 - column % 4;
-      column += width;
-      return ' '.repeat(width);
-    });
+      const openingFence = candidate.match(FENCE_RE);
+      const isFence = !comment && !inlineEnd && openingFence
+        && (openingFence[1][0] === '~' || !openingFence[2].includes('`'));
+      let position = 0;
+      let visible = '';
+      while (!isFence && position < line.length) {
+        if (!comment) {
+          if (inlineEnd) {
+            if (index < inlineEnd.index) break;
+            visible += line.slice(position, inlineEnd.position);
+            position = inlineEnd.position;
+            inlineEnd = null;
+          }
+          if (INDENTED_CODE_RE.test(content)) break;
+          const start = line.indexOf('<!--', position);
+          let tick = line.indexOf('`', position);
+          const following = [line.slice(position)];
+          if (tick >= 0 && (start < 0 || tick < start)) {
+            for (let next = index + 1; next < lines.length && lines[next].trim(); next++) {
+              if (/^ {0,3}(?:#{1,6}\s|`{3,}|~{3,})/.test(lines[next])) break;
+              following.push(lines[next]);
+            }
+          }
+          const text = following.join('\n');
+          let span = null;
+          while (tick >= 0 && (start < 0 || tick < start)) {
+            let slash = tick;
+            while (slash > 0 && line[slash - 1] === '\\') slash--;
+            if ((tick - slash) % 2 === 0) {
+              span = /^(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/.exec(text.slice(tick - position));
+              if (span) break;
+              tick += line.slice(tick).match(/^`+/)[0].length;
+            } else tick++;
+            tick = line.indexOf('`', tick);
+          }
+          if (span) {
+            const parts = text.slice(0, tick - position + span[0].length).split('\n');
+            if (parts.length > 1) {
+              inlineEnd = { index: index + parts.length - 1, position: parts.at(-1).length };
+              break;
+            }
+            const end = tick + span[0].length;
+            visible += line.slice(position, end);
+            position = end;
+            continue;
+          }
+          if (start < 0) break;
+          visible += line.slice(position, start);
+          position = start;
+          comment = true;
+        }
+        const end = line.indexOf('-->', position);
+        const next = end < 0 ? line.length : end + 3;
+        visible += ' '.repeat(next - position);
+        position = next;
+        if (end >= 0) comment = false;
+      }
+      line = visible + line.slice(position);
+    }
+    const expanded = expandTabs(line);
     let { depth, text } = continuedContainers(expanded, containers);
     if (fence && depth === containers.length) {
       const match = text.match(FENCE_RE);

@@ -1,0 +1,81 @@
+✔ 들여쓴 일반 제목은 관계 구역의 경계다 (8302.840368ms)
+ℹ indent=1 heading=#
+verify exit=0
+VERIFY=ok
+
+register exit=0
+UNREGISTERED=[]
+UNRESOLVED=[]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=1
+
+
+ℹ indent=1 heading=##
+verify exit=0
+VERIFY=ok
+
+register exit=0
+UNREGISTERED=[]
+UNRESOLVED=[]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=1
+
+
+ℹ indent=2 heading=#
+verify exit=0
+VERIFY=ok
+
+register exit=0
+UNREGISTERED=[]
+UNRESOLVED=[]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=1
+
+
+ℹ indent=2 heading=##
+verify exit=0
+VERIFY=ok
+
+register exit=0
+UNREGISTERED=[]
+UNRESOLVED=[]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=1
+
+
+ℹ indent=3 heading=#
+verify exit=0
+VERIFY=ok
+
+register exit=0
+UNREGISTERED=[]
+UNRESOLVED=[]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=1
+
+
+ℹ indent=3 heading=##
+verify exit=0
+VERIFY=ok
+
+register exit=0
+UNREGISTERED=[]
+UNRESOLVED=[]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=1
+
+
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8363.837368

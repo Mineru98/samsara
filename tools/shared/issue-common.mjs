@@ -26,6 +26,7 @@ import { readWorktreeList, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 import { GH_TIMEOUT_MS, isGhWrite, run } from './issue-exec.mjs';
 import { evaluateGate, memoTracker, relationFacts } from './issue-relations.mjs';
+import { markdownLines } from './issue-media.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -562,13 +563,17 @@ export function successorNumbers(body) {
   return sectionIssueNumbers(body, '후행 이슈');
 }
 
+export function relationMarkdown(body) {
+  return [...markdownLines(body, { hideComments: true })].map(({ line, code }) => code ? '' : line).join('\n');
+}
+
 function sectionIssueNumbers(body, title) {
-  const lines = String(body ?? '').split(/\r?\n/);
+  const lines = relationMarkdown(body).split(/\r?\n/);
   const at = lines.findIndex((line) => new RegExp(`^##\\s+${title}\\s*$`).test(line));
   if (at < 0) return [];
   const numbers = [];
   for (const line of lines.slice(at + 1)) {
-    if (/^#{1,2}\s/.test(line)) break;
+    if (/^ {0,3}#{1,2}\s/.test(line)) break;
     const m = line.match(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?\[?#(\d+)\b/);
     if (m && !numbers.includes(Number(m[1]))) numbers.push(Number(m[1]));
   }
