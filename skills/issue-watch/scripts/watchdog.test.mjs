@@ -43,30 +43,153 @@ print(json.dumps({"result":{"agent":a[0]}} if a else {"error":{"code":"agent_not
 esac
 `;
 
+// gh 는 REST(gh api)만 받는다. 다른 하위 명령(issue·pr·run·release 는 GraphQL)이 오면 unexpected.log 에 남기고 실패한다.
+// 픽스처 파일은 사람이 읽는 줄 형식이고, ghapi.py 가 이를 실제 REST 응답 모양(소문자 state·PR 섞인 이슈 목록·mergeable_state 등)으로 바꿔 돌려준다.
 const GH_STUB = `#!/usr/bin/env bash
-${STUB_COMMON}out() { failed "$1" && exit 1; f=$(pick "$2"); [ -e "$f" ] && cat "$f"; exit 0; }
-case "$1 $2" in
-  "issue list") out issue-list issues-label.txt;;
-  "issue view")
-    case "$*" in
-      *"--json body"*) out "issue-body-$3" "issue-$3-body";;
-      *blockedBy*) failed "rel-$3" && exit 1
-         f=$(pick "issue-$3-rel"); if [ -e "$f" ]; then cat "$f"
-         else printf '{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\n' "$3"; fi;;
-      *"state,url,labels,body"*) failed "issue-$3" && exit 1
-         [ -e "$(pick "missing-issue-$3")" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2; exit 1; }
-         f=$(pick "issue-$3-state"); s=OPEN; [ -e "$f" ] && s=$(cat "$f")
-         b=$(pick "issue-$3-body"); [ -e "$b" ] || b=/dev/null
-         python3 -c 'import json,sys; print(json.dumps({"state": sys.argv[1], "url": "https://github.com/o/r/issues/" + sys.argv[2], "labels": [], "body": open(sys.argv[3]).read()}))' "$s" "$3" "$b";;
-      *) failed "issue-$3" && exit 1
-         [ -e "$(pick "missing-issue-$3")" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2; exit 1; }
-         f=$(pick "issue-$3-state"); if [ -e "$f" ]; then cat "$f"; else echo OPEN; fi;;
-    esac;;
-  "pr list") case "$*" in *merged*) out pr-merged merged.txt;; *) out pr-open prs.txt;; esac;;
-  "run list") out run runs.txt;;
-  "release view") f=$(pick release.txt); [ -e "$f" ] || exit 1; cat "$f";;
-  *) :;;
-esac
+${STUB_COMMON}[ "$1" = api ] || { echo "$*" >> "$F/unexpected.log"; exit 1; }
+exec python3 "$F/ghapi.py" "$@"
+`;
+
+const GH_API_PY = `import json, os, re, sys
+F = os.environ["STUB_FIX"]
+args = sys.argv[1:]
+ep = next(a for a in args if a.startswith("repos/")).replace("repos/{owner}/{repo}/", "", 1)
+params = {}
+for i, a in enumerate(args):
+    if a in ("-f", "-F"):
+        k, _, v = args[i + 1].partition("=")
+        params[k] = v
+
+def pick(name):
+    r = open(F + "/round").read().strip() if os.path.exists(F + "/round") else "0"
+    p = F + "/r" + r + "/" + name
+    return p if os.path.exists(p) else F + "/" + name
+def has(name): return os.path.exists(pick(name))
+def text(name, default=""): return open(pick(name)).read() if has(name) else default
+def lines(name): return [l for l in text(name).splitlines() if l.strip()]
+def request():
+    with open(F + "/requests.log", "a") as log: print(text("round").strip(), ep, file=log)
+request()
+def out(o):
+    # 실제 gh api --paginate 는 페이지마다 JSON 문서를 이어 붙여 출력한다. paginate 픽스처가 있으면 둘로 나눠 그렇게 낸다
+    if "--paginate" in args and has("paginate"):
+        key = next((k for k in ("check_runs", "statuses") if isinstance(o, dict) and k in o), None)
+        items = o[key] if key else o
+        if len(items) >= 2:
+            request()  # gh 한 번이 두 번째 HTTP 페이지도 읽는다
+            half = len(items) // 2
+            for part in (items[:half], items[half:]):
+                print(json.dumps({**o, key: part} if key else part))
+            sys.exit(0)
+    if "--include" in args:
+        print("HTTP/2.0 200 OK")
+        print("X-Ratelimit-Remaining: " + text("remaining", "4500").strip())
+        key = next((k for k in ("check_runs", "statuses") if isinstance(o, dict) and k in o), None)
+        if ep == "pulls" and params.get("state") == "open":
+            page = int(params.get("page", "1"))
+            size = int(params["per_page"])
+            if page * size < len(o): print('Link: <https://api.github.com/next>; rel="next"')
+            o = o[(page-1)*size:page*size]
+        elif key and len(o[key]) > 100:
+            page = int(params.get("page", "1"))
+            if page * 100 < len(o[key]): print('Link: <https://api.github.com/next>; rel="next"')
+            o = {**o, key: o[key][(page-1)*100:page*100]}
+        elif key and has("paginate") and len(o[key]) >= 2:
+            half = len(o[key]) // 2
+            if params.get("page", "1") == "1":
+                print('Link: <https://api.github.com/next>; rel="next"')
+                o = {**o, key: o[key][:half]}
+            else: o = {**o, key: o[key][half:]}
+        print()
+    print(json.dumps(o)); sys.exit(0)
+def err(msg): sys.stderr.write(msg + "\\n"); sys.exit(1)
+def failed(key):
+    if has("fail-" + key): err("gh: HTTP %s (stub)" % (text("fail-" + key).strip() or "502"))
+def sha(s7): return (s7 + "0" * 40)[:40]
+
+def issue(n, state, closing=False, pr=False):
+    o = {"number": int(n), "state": state.lower(), "html_url": "https://github.com/o/r/%s/%s" % ("pull" if pr else "issues", n),
+         "body": text("issue-%s-body" % n), "labels": [{"name": "status:close"}] if closing else [],
+         "sub_issues_summary": {"total": 0, "completed": 0, "percent_completed": 0},
+         "issue_dependencies_summary": {"blocked_by": 0, "blocking": 0, "total_blocked_by": 0, "total_blocking": 0}}
+    if has("parent-" + n): o["parent_issue_url"] = "https://api.github.com/repos/o/r/issues/" + text("parent-" + n)
+    if pr: o["pull_request"] = {"url": "https://api.github.com/repos/o/r/pulls/" + str(n)}
+    return o
+
+if ep == "issues":
+    failed("issue-list")
+    items = {}
+    for l in lines("issues-label.txt"):
+        n, _, st = l.partition(":")
+        it = items.setdefault(n, {"state": "OPEN", "closing": False, "pr": False})
+        if st == "closing": it["closing"] = True
+        elif st == "PR": it["pr"] = True
+        else: it["state"] = st
+    out([issue(n, v["state"], v["closing"], v["pr"]) for n, v in items.items()])
+
+m = re.fullmatch(r"issues/(\\d+)", ep)
+if m:
+    n = m.group(1)
+    failed("issue-" + n)
+    if has("missing-issue-" + n): err("gh: Not Found (HTTP 404)")
+    st = text("issue-%s-state" % n, "OPEN").strip()
+    out(issue(n, st.split(":")[0], st.endswith(":closing")))
+
+m = re.fullmatch(r"issues/(\\d+)/parent", ep)
+if m:
+    n = m.group(1)
+    failed("parent-" + n)
+    p = text("parent-" + n)
+    out(issue(p, text("issue-%s-state" % p, "OPEN").strip()))
+
+prs = [l.split("\\t") for l in lines("prs.txt")]   # 번호 브랜치 oid7 초안 mergeable mergeStateStatus 체크집계
+def pr(p):
+    return {"number": int(p[0]), "state": "open", "head": {"ref": p[1], "sha": sha(p[2])}, "draft": p[3] == "true",
+            "updated_at": text("updated-" + p[0], "2026-12-01T00:00:00Z"), "base": {"ref": "main", "sha": sha("abcdef0")}}
+if ep == "pulls" and params.get("state") == "open":
+    failed("pr-open")
+    out([pr(p) for p in prs])
+
+m = re.fullmatch(r"pulls/(\\d+)", ep)
+if m:
+    p = next(p for p in prs if p[0] == m.group(1))
+    failed("pr-" + p[0])
+    out({**pr(p), "mergeable": {"MERGEABLE": True, "CONFLICTING": False}.get(p[4]), "mergeable_state": p[5].lower()})
+
+m = re.fullmatch(r"commits/([0-9a-f]+)/(check-runs|status)", ep)
+if m:
+    p = next(p for p in prs if sha(p[2]) == m.group(1))
+    failed(m.group(2) + "-" + params.get("page", "1"))
+    runs, statuses = [], []
+    for item in (p[6] if len(p) > 6 else "").split(","):
+        if not item: continue
+        k, _, c = item.partition(":")
+        for _ in range(int(c)):
+            if k in ("ERROR", "PENDING"): statuses.append({"state": k.lower()})
+            elif k in ("IN_PROGRESS", "QUEUED", "WAITING", "REQUESTED"): runs.append({"status": k.lower(), "conclusion": None})
+            else: runs.append({"status": "completed", "conclusion": k.lower()})
+    out({"total_count": len(runs), "check_runs": runs} if m.group(2) == "check-runs" else {"state": "pending", "statuses": statuses})
+
+if ep == "pulls" and params.get("state") == "closed":
+    failed("pr-merged")
+    merged = []
+    for l in lines("merged.txt"):   # "#899 (2026-11-30 10:00)"
+        d = re.fullmatch(r"#(\\d+) \\((\\S+) (\\S+)\\)", l.strip())
+        merged.append({"number": int(d.group(1)), "merged_at": "%sT%s:00Z" % (d.group(2), d.group(3))})
+    out(merged + [{"number": 1, "merged_at": None}])   # merge 하지 않고 닫은 PR 은 거른다
+
+if ep == "actions/runs":
+    failed("run")
+    out({"workflow_runs": [{"head_sha": sha(r[0]), "status": r[1], "conclusion": r[2] if len(r) > 2 else None} for r in (l.split() for l in lines("runs.txt"))]})
+
+if ep.startswith("releases/tags/"):
+    failed("release")
+    if not has("release.txt"): err("gh: Not Found (HTTP 404)")
+    tag, url = text("release.txt").split()
+    out({"tag_name": tag, "html_url": url})
+
+open(F + "/unexpected.log", "a").write("endpoint " + ep + "\\n")
+err("gh: unexpected endpoint " + ep)
 `;
 
 function git(cwd, ...args) {
@@ -93,6 +216,7 @@ function setup(files) {
   mkdirSync(fix);
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB);
   writeFileSync(path.join(bin, 'gh'), GH_STUB);
+  writeFileSync(path.join(fix, 'ghapi.py'), GH_API_PY);
   chmodSync(path.join(bin, 'herdr'), 0o755);
   chmodSync(path.join(bin, 'gh'), 0o755);
   git(root, 'init', '-q', '--bare', 'origin.git');
@@ -125,13 +249,21 @@ function within(promise, ms, what) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
+/** gh 는 REST(gh api)로만 불렸고, GraphQL 을 쓰는 issue·pr·run·release 하위 명령은 한 번도 불리지 않았다. */
+function assertRestOnly(ctx) {
+  const calls = read(path.join(ctx.fix, 'calls.log')).split('\n').filter((l) => l.startsWith('gh '));
+  assert.ok(calls.length > 0);
+  assert.deepEqual(calls.filter((l) => !l.startsWith('gh api -X GET repos/{owner}/{repo}/')), []);
+  assert.equal(read(path.join(ctx.fix, 'unexpected.log')), '');
+}
+
 const OPEN_BATCH = {
   'agents.json': agentsJson('working', [['issue-850', 'blocked']]),
-  'issues-label.txt': '850:OPEN\n852:CLOSED\n',
+  'issues-label.txt': '850:OPEN\n852:CLOSED\n950:PR\n',
   'issue-852-state': 'CLOSED\n',
   'issue-850-body': '## 배경\n\n#999 참고\n\n## 선행 이슈\n\n- #852\n- #853\n\n## 후행 이슈\n\n- #854\n',
   'prs.txt': '901\tfeat/850-x\tabc1234\tfalse\tMERGEABLE\tCLEAN\tFAILURE:1,IN_PROGRESS:1,SUCCESS:2\n',
-  'merged.txt': '#899 (2026-11-30 10:00)\n',
+  'merged.txt': '#899 (2026-11-30 10:00)\n#905 (2026-12-01 09:30)\n',
   'runs.txt': 'def5678 completed success\n',
   'fail-issue-858': '',
 };
@@ -142,6 +274,34 @@ const DONE_BATCH = {
   'issue-850-state': 'CLOSED\n',
   'release.txt': 'v9.9.9 https://example.test/releases/v9.9.9\n',
 };
+
+test('--paginate 로 페이지가 이어 붙은 응답(JSON 문서 여러 개)도 한 목록으로 읽는다', () => {
+  const ctx = setup({ ...OPEN_BATCH, 'issues-label.txt': '850:OPEN\n852:CLOSED\n853:OPEN\n854:OPEN\n', paginate: '' });
+  try {
+    const r = run(ctx, base(ctx, ['--rounds', '1']));
+    assert.equal(r.status, 0, r.stderr);
+    const s = read(path.join(ctx.state, 'status.txt'));
+    assert.match(s, /^ {2}#850 #853 #854$/m, '두 페이지에 걸친 이슈를 모두 읽는다');
+    assert.match(s, /체크: 실패 1 · 진행 중 1 · 성공 2/, 'check-runs 가 두 페이지로 와도 합산한다');
+    assertRestOnly(ctx);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+test('GraphQL 한도가 소진돼 gh issue·pr·run·release 가 모두 실패해도 REST 조회로 완료를 확정한다', () => {
+  // 가짜 gh 는 api 가 아닌 하위 명령을 실패시킨다. 예전 조회 방식이면 모든 조회가 실패해 완료 확정에 닿지 못한다
+  const ctx = setup(DONE_BATCH);
+  try {
+    const r = run(ctx, base(ctx, ['--issues', '850', '--rounds', '5']));
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(read(path.join(ctx.state, 'status.txt')), /^조회 오류: 없음$/m);
+    assert.match(read(path.join(ctx.state, 'DONE')), /^DONE .* v9\.9\.9 /);
+    assertRestOnly(ctx);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
 
 test('필수 인자가 빠지면 한국어 사용법을 내고 exit 2', () => {
   const ctx = setup({});
@@ -171,21 +331,25 @@ test('1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패
       '[착수 가능 / 선행 대기]', '[열린 PR]', '[최근 merge]', '[기준 브랜치]', '[워크트리]', '[릴리즈]']) {
       assert.ok(s.includes(h), `섹션 누락: ${h}\n${s}`);
     }
-    assert.match(s, /^진척 없음 0분 0초 · 상태 서명 [0-9a-f]{12}$/m);
-    assert.match(s, /^조회 오류: 이슈 #858 상태 — 이번 회차는 진척·완료로 세지 않음$/m);
+    assert.match(s, /^정체 판정 보류 · 상태 서명 [0-9a-f]{12}$/m);
+    assert.match(s, /^조회 오류: 이슈 #858 상태, 이슈 #858 본문, 이슈 #858 관계 — 이번 회차는 진척·완료로 세지 않음$/m);
     assert.match(s, /orch-1 — 작업 중\(working\)/);
     assert.match(s, /issue-850 — 질문 대기\(blocked\)/);
     assert.doesNotMatch(s, /other-ws/);
     assert.match(s, /#850 열림 · #852 닫힘 · #853 열림 · #858 조회 실패/);
     assert.match(s, /^ {2}#850 #853 #858$/m);
-    assert.match(s, /착수 가능: #853 #858/);
+    assert.doesNotMatch(s, /#950/, 'REST 이슈 목록에 섞인 PR 은 거른다');
+    assert.match(s, /착수 가능: #853$/m);
+    assert.match(s, /^ {2}판정 못 함: #858 \(본문·관계·선행 조회 실패\)$/m);
     assert.match(s, /^ {4}#850 ← #853$/m);
     assert.match(s, /PR #901 feat\/850-x \(abc1234\)/);
     assert.match(s, /merge: 충돌 없음 · 바로 merge 가능 \(MERGEABLE\/CLEAN\)/);
     assert.match(s, /체크: 실패 1 · 진행 중 1 · 성공 2/);
+    assert.match(s, /^ {2}#905 \(2026-12-01 09:30\) #899 \(2026-11-30 10:00\)$/m, 'merge 된 PR 만 번호 내림차순으로 보인다(merge 없이 닫힌 PR 은 거른다)');
     assert.match(s, /CI: def5678 완료\/성공/);
     assert.match(s, /v9\.9\.9 — 아직 없음/);
     assert.equal(existsSync(path.join(ctx.state, 'DONE')), false);
+    assertRestOnly(ctx);
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }
@@ -235,8 +399,8 @@ test('issues.txt 파싱: 쉼표·여러 줄·# 접두·--issues 중복은 합치
     const s = read(path.join(ctx.state, 'status.txt'));
     assert.match(s, /^ {2}#850 열림 · #860 열림 · #861 열림 · #862 열림 · #863 열림$/m);
     assert.match(s, /^조회 오류: 없음$/m);
-    const views = read(path.join(ctx.fix, 'calls.log')).match(/^gh issue view \d+ --json state/gm);
-    assert.equal(views.length, 5);
+    const views = read(path.join(ctx.fix, 'calls.log')).match(/^gh api -X GET repos\/\{owner\}\/\{repo\}\/issues\/\d+$/gm);
+    assert.equal(views.length, 5, '추적 이슈마다 한 번만 읽고, 선행 게이트가 같은 이슈를 다시 읽지 않는다');
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }
@@ -254,7 +418,7 @@ test('조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는�
     const s = read(path.join(bad.state, 'status.txt'));
     assert.match(s, /^조회 오류: 최근 merge/m);
     assert.match(s, /#860/);
-    assert.doesNotMatch(s, /^진척 없음 0분 0초/m);
+    assert.match(s, /^정체 판정 보류/m);
   } finally {
     rmSync(ok.root, { recursive: true, force: true });
     rmSync(bad.root, { recursive: true, force: true });
@@ -335,7 +499,7 @@ test('정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스�
     run(spawnFail, base(spawnFail, [...fast, '--rounds', '2']));
     const sfLog = read(path.join(spawnFail.state, 'watchdog.log'));
     assert.match(sfLog, /교체 스폰 실패/);
-    assert.match(sfLog, /작업 중 — 방해하지 않음 orch-1/);
+    assert.match(read(path.join(spawnFail.state, 'status.txt')), /^정체 판정 보류/m);
     assert.equal(read(path.join(spawnFail.fix, 'calls.log')).match(/tab create/g).length, 1);
 
     run(herdrDown, base(herdrDown, [...fast, '--rounds', '1']));
@@ -389,6 +553,200 @@ test('값 옵션에 빈 문자열을 주면 값이 빠진 것으로 보고 원�
       assert.equal(r.stdout, '');
     }
     assert.equal(read(path.join(ctx.fix, 'calls.log')), '');
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+function pollPrs(ctx, round, step) {
+  const cache = path.join(ctx.root, 'observations.json');
+  if (round === 1) writeFileSync(cache, '{}');
+  writeFileSync(path.join(ctx.fix, 'round'), String(round));
+  const drive = `import runpy, subprocess, sys, time
+now = int(sys.argv.pop(1)); time.monotonic = lambda: now
+sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')`;
+  const r = spawnSync('python3', ['-c', drive, String(round * step), path.join(path.dirname(SCRIPT), 'watchdog-prs.py'), '5', cache], {
+    env: { ...process.env, STUB_FIX: ctx.fix, PATH: `${ctx.bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 15000,
+  });
+  assert.ifError(r.error);
+  const calls = read(path.join(ctx.fix, 'requests.log')).split('\n').filter(l => l.startsWith(`${round} `));
+  assert.ok(calls.length > 0 && calls.length <= 13, `최근 merge 1회 제외, ${round}회차 ${calls.length}회`);
+  return r;
+}
+
+const openPrs = n => Array.from({ length: n }, (_, i) =>
+  `${901 + i}\tfeat/${i}\t${(0xabc1234 + i).toString(16)}\tfalse\tMERGEABLE\tCLEAN\tSUCCESS:1`).join('\n');
+
+for (const [reason, count, overrides, held] of [
+  ['회차 호출 예산', 13, { 'r1/agents.json': agentsJson('idle', [['issue-850', 'blocked']]), 'r2/agents.json': agentsJson(null) }, [1, 2, 3]],
+  ['REST 잔여량 부족', 1, { 'r2/remaining': '100', 'r3/remaining': '99', 'r3/agents.json': agentsJson(null) }, [2, 3]],
+]) {
+  test(`#524 ${reason} 유예에는 깨우거나 교체하지 않고 회복 뒤 실제 정체만 깨운다`, t => {
+    const ctx = setup({ ...DONE_BATCH, 'prs.txt': openPrs(count), ...overrides });
+    t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+    const r = run(ctx, base(ctx, ['--rounds', '5', '--stall', '1', '--wake-cooldown', '0']));
+    assert.equal(r.status, 0, r.stderr);
+    const status = r.stdout.split(/^=== /m).slice(1);
+    for (const n of held) assert.match(status[n - 1], new RegExp(`조회 오류: .*${reason}.*유예`));
+    assert.match(status[3], /^조회 오류: 없음$/m);
+    assert.match(status[4], /^조회 오류: 없음$/m);
+    const rounds = read(path.join(ctx.fix, 'calls.log')).split(/^herdr agent list\n/m).slice(1);
+    assert.deepEqual(rounds.map(s => [...s.matchAll(/^herdr (agent prompt|tab create) /gm)].map(m => m[1])),
+      [[], [], [], [], ['agent prompt']]);
+    assert.match(rounds[4], /^herdr agent prompt orch-1 \[watchdog\] 진척 없음/m);
+    assert.equal(existsSync(path.join(ctx.state, 'DONE')), false);
+  });
+}
+
+test('#524 성공 사이에 PR 조회 유예가 반복돼도 같은 상태를 재확인하면 정체로 깨운다', t => {
+  const ctx = setup({ ...DONE_BATCH, 'prs.txt': openPrs(1), 'r2/remaining': '100', 'r3/remaining': '100', 'r5/remaining': '100' });
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const r = run(ctx, base(ctx, ['--rounds', '6', '--stall', '2', '--wake-cooldown', '0']));
+  assert.equal(r.status, 0, r.stderr);
+  const status = r.stdout.split(/^=== /m).slice(1);
+  for (const n of [2, 3, 5]) assert.match(status[n - 1], /^정체 판정 보류/m);
+  const rounds = read(path.join(ctx.fix, 'calls.log')).split(/^herdr agent list\n/m).slice(1);
+  assert.deepEqual(rounds.flatMap((s, i) => /^herdr (agent prompt|tab create) /m.test(s) ? [i + 1] : []), [6]);
+  assert.match(rounds[5], /^herdr agent prompt orch-1 \[watchdog\] 진척 없음 0분 2초/m);
+});
+
+test('#524 PR이 정상일 때 이슈·관계 조회 실패는 정체에서 빼고 회복 뒤 같은 상태에서만 깨운다', t => {
+  const ctx = setup({ ...DONE_BATCH, 'issues-label.txt': '850:OPEN', 'parent-850': '851', 'prs.txt': openPrs(1),
+    'r2/fail-issue-list': '429', 'r2/agents.json': agentsJson(null), 'r3/fail-parent-850': '403', 'r5/fail-issue-851': '502' });
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const r = run(ctx, base(ctx, ['--rounds', '6', '--stall', '2', '--wake-cooldown', '0']));
+  assert.equal(r.status, 0, r.stderr);
+  const status = r.stdout.split(/^=== /m).slice(1);
+  for (const [i, error] of [[1, 'version:9.9.9 이슈 목록'], [2, '이슈 #850 관계'], [4, '선행 이슈 #851 상태']]) {
+    assert.ok(status[i].includes(`조회 오류: ${error} —`), status[i]);
+    assert.match(status[i], /^    체크: 성공 1$/m);
+  }
+  const rounds = read(path.join(ctx.fix, 'calls.log')).split(/^herdr agent list\n/m).slice(1);
+  assert.deepEqual(rounds.flatMap((s, i) => /^herdr (agent prompt|tab create) /m.test(s) ? [i + 1] : []), [6]);
+  for (const i of [1, 2, 4]) assert.match(status[i], /^정체 판정 보류/m);
+  assert.match(status[3], /^진척 없음 0분 1초/m);
+  assert.match(rounds[5], /^herdr agent prompt orch-1 \[watchdog\] 진척 없음 0분 2초/m);
+});
+
+test('#524 릴리즈 조회 실패에는 깨우지 않지만 아직 발행하지 않은 태그는 정체 판정을 막지 않는다', t => {
+  const ctx = setup({ 'agents.json': agentsJson('idle'), 'r1/fail-release': '429' });
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const r = run(ctx, base(ctx, ['--rounds', '2', '--stall', '0', '--wake-cooldown', '0']));
+  assert.equal(r.status, 0, r.stderr);
+  const [limited, missing] = r.stdout.split(/^=== /m).slice(1);
+  assert.match(limited, /^정체 판정 보류/m);
+  assert.match(limited, /^조회 오류: 릴리즈 v9\.9\.9 —/m);
+  assert.doesNotMatch(limited, /깨움 orch-1|교체 오케스트레이터 스폰/);
+  assert.match(missing, /^조회 오류: 없음$/m);
+  assert.match(missing, /깨움 orch-1/);
+});
+
+test('#524 열린 PR 1200개는 상세 조회를 시작하고 1201개는 지원 범위 초과로 보류한다', t => {
+  const ctx = setup({ ...DONE_BATCH, 'prs.txt': openPrs(1200) });
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const within = pollPrs(ctx, 1, 30);
+  assert.match(within.stderr, /회차 호출 예산 소진으로 유예/);
+  assert.equal(within.stdout.trimEnd().split('\n').length, 1200);
+  assert.match(read(path.join(ctx.fix, 'requests.log')), /^1 pulls\/\d+$/m);
+
+  writeFileSync(path.join(ctx.fix, 'prs.txt'), openPrs(1201));
+  writeFileSync(path.join(ctx.fix, 'round'), '0');
+  const r = run(ctx, base(ctx, ['--rounds', '2', '--stall', '0', '--wake-cooldown', '0']));
+  assert.equal(r.status, 0, r.stderr);
+  const status = r.stdout.split(/^=== /m).slice(1);
+  assert.equal(status.length, 2);
+  for (const s of status) {
+    assert.match(s, /^조회 오류: .*지원 범위 초과.*1200/m);
+    assert.match(s, /^\[열린 PR\]\n  확인 못 함$/m);
+  }
+  assert.doesNotMatch(read(path.join(ctx.fix, 'calls.log')), /^herdr (agent prompt|tab create) /m);
+  assert.equal(existsSync(path.join(ctx.state, 'DONE')), false);
+});
+
+for (const [n, step, checks, rounds] of [[17, 30, 1, 6], [11, 65, 1, 4], [1, 65, 1300, 3]]) {
+  test(`모의 시계: ${n} PR/${step}초, 체크 ${checks}건을 예산 안에서 끝까지 조회한다`, (t) => {
+    const prs = Array.from({ length: n }, (_, i) => `${901+i}\tfeat/${i}\t${(0xabc1234+i).toString(16)}\tfalse\tMERGEABLE\tCLEAN\tSUCCESS:${checks},ERROR:1`).join('\n');
+    const ctx = setup({ 'prs.txt': prs });
+    try {
+      for (let round = 1; round <= rounds; round++) {
+        const r = pollPrs(ctx, round, step);
+        const rows = r.stdout.trimEnd().split('\n');
+        assert.equal(rows.length, n);
+        if (r.status === 0) {
+          assert.notEqual(round, 1);
+          for (const row of rows) assert.ok(row.endsWith(`\tMERGEABLE\tCLEAN\tERROR:1,SUCCESS:${checks}`), row);
+          t.diagnostic(`${round}회차 전체 확인`);
+          return;
+        }
+        assert.match(r.stderr, /예산.*유예/);
+        assert.ok(rows.some(row => row.endsWith('\t?\t?\t?')));
+      }
+      assert.fail(`${rounds}회차까지 전체 확인 없음`);
+    } finally { rmSync(ctx.root, { recursive: true, force: true }); }
+  });
+}
+
+test('모의 시계: 보류 중인 PR 키가 바뀌거나 페이지 조회가 실패하면 이전 집계를 확정하지 않는다', () => {
+  const pr = '901\tfeat/0\tabc1234\tfalse\tMERGEABLE\tCLEAN\t';
+  const ctx = setup({ 'prs.txt': pr + 'SUCCESS:1300' });
+  try {
+    assert.match(pollPrs(ctx, 1, 130).stdout, /\t\?\t\?\t\?/);
+    writeFileSync(path.join(ctx.fix, 'updated-901'), '2026-12-02T00:00:00Z');
+    writeFileSync(path.join(ctx.fix, 'prs.txt'), pr + 'FAILURE:1');
+    const changed = pollPrs(ctx, 2, 130);
+    assert.equal(changed.status, 0, changed.stderr);
+    assert.match(changed.stdout, /\tMERGEABLE\tCLEAN\tFAILURE:1\n$/);
+    writeFileSync(path.join(ctx.fix, 'prs.txt'), pr + 'FAILURE:1300');
+    assert.match(pollPrs(ctx, 3, 130).stdout, /\t\?\t\?\t\?/);
+    writeFileSync(path.join(ctx.fix, 'fail-status-1'), '');
+    const failed = pollPrs(ctx, 4, 130);
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /조회 실패/);
+    assert.match(failed.stdout, /\t\?\t\?\t\?/);
+    rmSync(path.join(ctx.fix, 'fail-status-1'));
+    writeFileSync(path.join(ctx.fix, 'prs.txt'), pr + 'ERROR:1');
+    const recovered = pollPrs(ctx, 5, 130);
+    assert.equal(recovered.status, 0, recovered.stderr);
+    assert.match(recovered.stdout, /\tMERGEABLE\tCLEAN\tERROR:1\n$/);
+  } finally { rmSync(ctx.root, { recursive: true, force: true }); }
+});
+
+test('11 PR의 REST 호출 상한, 잔여량 유예, 실패 뒤 재조회와 완료를 회차별로 검증한다', (t) => {
+  const prs = Array.from({ length: 11 }, (_, i) =>
+    `${901 + i}\tfeat/${i}\t${(0xabc1234 + i).toString(16)}\tfalse\tMERGEABLE\tCLEAN\tSUCCESS:2`).join('\n');
+  // 짧은 SHA가 같은 새 커밋은 이전 성공 체크를 물려받으면 안 된다.
+  const changed = prs.replace('abc1234', 'abc1234f').replace('SUCCESS:2', 'FAILURE:2');
+  const ctx = setup({ ...DONE_BATCH, 'prs.txt': prs, paginate: '', 'r6/remaining': '2',
+    'r6/merged.txt': '#880 (2026-12-01 10:00)', 'r7/prs.txt': changed, 'r7/fail-pr-901': '',
+    'r8/prs.txt': changed, 'r9/prs.txt': '', 'r10/prs.txt': '', 'r10/remaining': '2',
+    'r11/fail-pr-open': '', 'r12/prs.txt': '', 'r13/prs.txt': '' });
+  try {
+    const r = run(ctx, base(ctx, ['--rounds', '13']));
+    assert.equal(r.status, 0, r.stderr);
+    const rounds = read(path.join(ctx.fix, 'calls.log')).split(/^herdr agent list\n/m).slice(1);
+    const requests = read(path.join(ctx.fix, 'requests.log')).trim().split('\n');
+    const perRound = rounds.map((_, i) => requests.filter(line => line.startsWith(`${i + 1} `)));
+    const counts = perRound.map(lines => lines.filter(line => / (pulls|commits)(\/|$)/.test(line)).length);
+    const totals = perRound.map(lines => lines.length);
+    t.diagnostic(`회차별 호출: PR [${counts.join(', ')}], 전체 [${totals.join(', ')}]`);
+    assert.ok(counts.every(n => n <= 14), `열린 PR·상세·체크·최근 merge 호출 상한 14회: ${counts}`);
+    assert.ok(totals.every(n => n <= 17), `이 배치의 이슈·기준 CI·릴리즈 조회까지 최대 17회: ${totals}`);
+    const status = r.stdout.split(/^=== /m).slice(1);
+    assert.match(status[0], /^조회 오류: .*유예.*진척·완료로 세지 않음/m);
+    assert.match(status[4], /^조회 오류: 없음$/m);
+    assert.equal((status[4].match(/체크: 성공 2/g) ?? []).length, 11);
+    assert.doesNotMatch(rounds[4], /\/pulls\/\d|\/commits\//, '변하지 않은 관측은 재사용한다');
+    assert.match(status[5], /^조회 오류: .*잔여량.*유예/m);
+    assert.doesNotMatch(rounds[5], /\/pulls\/\d|\/commits\//);
+    assert.doesNotMatch(status[5], /^진척 없음 0분 0초/m);
+    assert.match(status[6], /^조회 오류: .*실패/m);
+    assert.doesNotMatch(status[6].split('PR #901')[1].split('PR #902')[0], /성공 2|체크 없음/);
+    assert.match(status[6], /^정체 판정 보류/m);
+    assert.match(status[7], /PR #901[^\n]*\n[^\n]*\n\s*체크: 실패 2/);
+    assert.match(status[9], /^조회 오류: .*잔여량.*유예/m);
+    assert.match(status[10], /^조회 오류: .*실패/m);
+    assert.equal(status.length, 13, '빈 목록이어도 유예·실패 회차는 빼고 정상 2회 연속에서만 종료한다');
+    assert.match(read(path.join(ctx.state, 'DONE')), /^DONE /);
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }

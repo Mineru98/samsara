@@ -105,6 +105,53 @@ if (cmd === 'issue view') {
   say(JSON.stringify({ number: Number(n), state: it.state, body: it.body ?? '', labels: labels.map((name) => ({ name })), url: 'https://github.com/o/r/' + (it.pull ? 'pull/' : 'issues/') + n }));
 }
 if (cmd === 'release view') { if (!facts.release) process.exit(1); say(facts.release); }
+if (a[0] === 'api') {
+  // watchdog 은 REST 만 쓴다. facts 와 같은 사실을 REST 응답 모양(소문자 state·html_url·관계 요약)으로 돌려준다.
+  const ep = a.find((x) => x.startsWith('repos/')).replace('repos/{owner}/{repo}/', '');
+  const notFound = () => { process.stderr.write('gh: Not Found (HTTP 404)\\n'); process.exit(1); };
+  const url = (n) => 'https://github.com/o/r/' + (facts.issues[n]?.pull ? 'pull/' : 'issues/') + n;
+  const node = (x) => ({ number: x.number, state: x.state.toLowerCase(), html_url: 'https://github.com/o/r/issues/' + x.number });
+  const issue = (n) => {
+    const it = facts.issues[n], rel = it.rel ?? {};
+    return {
+      number: Number(n), state: it.state.toLowerCase(), html_url: url(n), body: it.body ?? '', labels: (it.labels ?? []).map((name) => ({ name })),
+      ...(it.pull ? { pull_request: { url: 'https://api.github.com/repos/o/r/pulls/' + n } } : {}),
+      // 실제 REST 응답은 부모가 없으면 parent_issue_url 키를 생략한다
+      ...(rel.parent ? { parent_issue_url: 'https://api.github.com/repos/o/r/issues/' + rel.parent.number } : {}),
+      ...(it.summaries ?? {
+        sub_issues_summary: { total: rel.subIssues?.totalCount ?? 0, completed: 0, percent_completed: 0 },
+        issue_dependencies_summary: { blocked_by: 0, blocking: 0, total_blocked_by: it.relFails ? 1 : rel.blockedBy?.totalCount ?? 0, total_blocking: rel.blocking?.totalCount ?? 0 },
+      }),
+    };
+  };
+  let m;
+  if (ep === 'issues') say(JSON.stringify(facts.label.filter((n) => facts.issues[n].listed !== false).map(issue)));
+  if ((m = /^issues\\/(\\d+)$/.exec(ep))) {
+    const it = facts.issues[m[1]];
+    if (!it) notFound();
+    if (it.fails || it.bodyFails) process.exit(1);
+    if (a.includes('--include') && a.includes('--silent')) {
+      say('HTTP/1.1 200 OK\\r\\n' + (process.env.FIX_GHES_VERSION ? 'X-GitHub-Enterprise-Version: ' + process.env.FIX_GHES_VERSION + '\\r\\n' : ''));
+    }
+    say(JSON.stringify(issue(m[1])));
+  }
+  if ((m = /^issues\\/(\\d+)\\/(parent|sub_issues|dependencies\\/blocked_by|dependencies\\/blocking)$/.exec(ep))) {
+    const it = facts.issues[m[1]], rel = it.rel ?? {};
+    if (it.relFails) process.exit(1);
+    if (m[2] === 'parent') { if (!rel.parent) notFound(); say(JSON.stringify(node(rel.parent))); }
+    const list = { sub_issues: rel.subIssues, 'dependencies/blocked_by': rel.blockedBy, 'dependencies/blocking': rel.blocking }[m[2]];
+    say(JSON.stringify((list?.nodes ?? []).map(node)));
+  }
+  if (ep.startsWith('releases/tags/')) {
+    if (!facts.release) notFound();
+    const [tag, html] = facts.release.split(' ');
+    say(JSON.stringify({ tag_name: tag, html_url: html }));
+  }
+  if (ep === 'pulls') say(a.includes('--include') ? 'HTTP/2.0 200 OK\\nX-RateLimit-Remaining: 4500\\n\\n[]' : '[]');
+  if (ep === 'actions/runs') say('{"workflow_runs":[]}');
+  process.stderr.write('unexpected endpoint ' + ep + '\\n');
+  process.exit(1);
+}
 process.exit(0);
 `;
 
@@ -230,6 +277,43 @@ test('#471 본문에는 없고 Blocked by 에만 있는 의존과 조상의 선�
   assert.match(s, /^조회 오류: 이슈 #930 관계 — /m);
 });
 
+test('#519 관계 요약이 불완전하거나 하위 조회가 실패하면 해당 이슈의 판정을 보류한다', async (t) => {
+  const issues = {
+    940: { state: 'OPEN', summaries: { issue_dependencies_summary: { total_blocked_by: 1, total_blocking: 0 } } },
+    941: { state: 'OPEN', summaries: { sub_issues_summary: { total: 0 } } },
+    942: { state: 'OPEN', rel: { parent: { number: 943, state: 'OPEN' } } },
+    943: { state: 'OPEN', relFails: true },
+    944: { state: 'OPEN', rel: { subIssues: { totalCount: 1, nodes: [] } } },
+    945: { state: 'OPEN', summaries: { sub_issues_summary: { total: 0 }, issue_dependencies_summary: {} } },
+    946: { state: 'OPEN' },
+    947: { state: 'OPEN', summaries: {} },
+  };
+  const ctx = setup(t, { agents: [agent('orch-1')], issues, label: [940, 941, 942, 944, 945, 946, 947] });
+  assert.equal(await watch(ctx, ['--rounds', '1'], { env: { FIX_GHES_VERSION: '' } }), 0);
+  const status = ctx.status();
+  assert.match(status, /^ {2}착수 가능: #946$/m);
+  assert.match(status, /^ {2}판정 못 함: #940 #941 #942 #944 #945 #947 \(본문·관계·선행 조회 실패\)$/m);
+  assert.match(status, /^조회 오류: .*이슈 #943 관계.*이번 회차는 진척·완료로 세지 않음$/m);
+});
+
+test('#519 관계 미지원 GHES에서만 요약 없는 이슈를 본문 선행으로 판정한다', async (t) => {
+  const issues = {
+    950: { state: 'OPEN', summaries: {}, body: section('선행 이슈', [951]) },
+    951: { state: 'OPEN', summaries: {} },
+    952: { state: 'OPEN', summaries: { sub_issues_summary: { total: 0 } } },
+  };
+  const ctx = setup(t, { agents: [agent('orch-1')], issues, label: [950, 951, 952] });
+  assert.equal(await watch(ctx, ['--rounds', '1'], { env: { FIX_GHES_VERSION: '3.16.8' } }), 0);
+  assert.match(ctx.status(), /^ {2}착수 가능: #951$/m);
+  assert.match(ctx.status(), /^ {4}#950 ← #951$/m);
+  assert.match(ctx.status(), /^ {2}판정 못 함: #952 \(본문·관계·선행 조회 실패\)$/m);
+  assert.match(ctx.status(), /^조회 오류: 이슈 #952 관계 — /m);
+
+  assert.equal(await watch(ctx, ['--rounds', '1'], { env: { FIX_GHES_VERSION: '3.17.0' } }), 0);
+  assert.match(ctx.status(), /^ {2}착수 가능: 없음$/m);
+  assert.match(ctx.status(), /^ {2}판정 못 함: #950 #951 #952 \(본문·관계·선행 조회 실패\)$/m);
+});
+
 test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은 판정이다(목록 밖 언급·status:close·없는 번호·PR 번호·본문 조회 실패)', async (t) => {
   const issues = {
     850: { state: 'OPEN', body: section('선행 이슈', [852, 853], '\n\n관련 논의는 #860 참고') },
@@ -241,11 +325,12 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
     856: { state: 'OPEN', labels: ['status:close'], body: section('선행 이슈', [860]) },
     880: { state: 'CLOSED', pull: true },
     860: { state: 'OPEN', body: '' },
-    870: { state: 'OPEN', bodyFails: true },
+    // #870 은 목록(REST 이슈 목록은 본문까지 준다)에 없는 추적 이슈라 따로 읽어야 하는데 읽지 못한다
+    870: { state: 'OPEN', bodyFails: true, listed: false },
   };
   const label = [850, 851, 853, 854, 855, 856, 860, 870];
   const ctx = setup(t, { agents: [agent('orch-1')], issues, label });
-  assert.equal(await watch(ctx, ['--rounds', '1']), 0);
+  assert.equal(await watch(ctx, ['--rounds', '1', '--issues', '870']), 0);
   const s = ctx.status();
   const deps = JSON.parse(spawnSync('node', [MERGE, 'deps', ...label.map(String)], { cwd: ctx.repo, env: ctx.env, encoding: 'utf8' }).stdout);
   const roots = new Set(label);
@@ -257,15 +342,15 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
   }
   assert.deepEqual(deps.blocked.map((b) => b.number), [851, 854, 855]);
   assert.match(s, new RegExp(`^ {2}판정 못 함: ${fmt(deps.unknown)} \\(본문·관계·선행 조회 실패\\)$`, 'm'));
-  assert.match(s, /^조회 오류: 이슈 #870 본문 — /m);
+  assert.match(s, /^조회 오류: 이슈 #870 상태, 이슈 #870 본문, 이슈 #870 관계 — /m);
   const judged = new Set([...deps.ready, ...deps.unknown, ...deps.blocked.map((b) => b.number)]);
   assert.deepEqual(label.filter((n) => !judged.has(n)), [853, 856], 'deps 는 status:close 이슈를 끝난 것으로 본다');
   assert.match(s, /^ {2}끝남\(닫는 중\): #853 #856 \(status:close, deps 판정\)$/m);
   assert.match(s, /^\[미해결 이슈\].*\n {2}#850 #851 #853 #854 #855 #856 #860 #870$/m, '닫히기 전에는 미해결로 남아 완료를 막는다');
-  const stateViews = readFileSync(path.join(ctx.dir, 'gh.calls'), 'utf8').split('\n')
-    .map((l) => /^issue view (\d+) --json state/.exec(l)?.[1]).filter(Boolean).map(Number);
-  assert.deepEqual(stateViews.filter((n) => label.includes(n)), [], '배치 이슈의 상태·라벨은 목록 조회 응답에서 받는다(이슈별 추가 조회 없음)');
-  assert.deepEqual([...new Set(stateViews)].sort((a, b) => a - b), [852, 880, 999], '상태를 따로 읽는 것은 배치 밖 선행뿐이다');
+  const fetched = readFileSync(path.join(ctx.dir, 'gh.calls'), 'utf8').split('\n')
+    .map((l) => /^api -X GET repos\/\{owner\}\/\{repo\}\/issues\/(\d+)$/.exec(l)?.[1]).filter(Boolean).map(Number);
+  assert.deepEqual(fetched.filter((n) => label.includes(n) && n !== 870), [], '배치 이슈의 상태·본문·라벨은 목록 조회 응답에서 받는다(이슈별 추가 조회 없음)');
+  assert.deepEqual([...fetched].sort((a, b) => a - b), [852, 870, 880, 999], '이슈를 따로 읽는 것은 목록에 없는 추적 이슈와 배치 밖 선행뿐이고, 같은 이슈를 두 번 읽지 않는다');
 });
 
 test('선행 이슈 상태를 읽지 못하면 조회 오류로 남기고 그 이슈를 착수 가능으로 세지 않는다', async (t) => {
