@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { predecessorNumbers, successorNumbers } from './issue-common.mjs';
 
 const script = fileURLToPath(new URL('./issue-plan.mjs', import.meta.url));
 
@@ -853,6 +854,69 @@ test('코드 펜스의 관계 제목과 예시는 보존하고 실제 중복만 
     assert.match(output(failed), /선행 이슈 구역 누락 또는 중복/);
     assert.equal(issueFor(f, f.state(), 'P02').body, duplicate);
   }
+});
+
+test('펜스 예시는 공용 선후행 파서와 등록 검증에서 무시한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state();
+  const remote = issueFor(f, state, 'P02');
+  const before = predecessorNumbers(remote.body);
+  const after = successorNumbers(remote.body);
+  remote.body = `\`\`\`md\n## 선행 이슈\n- #999\n## 후행 이슈\n- #998\n\`\`\`\n\n${remote.body}`;
+  const edited = remote.body;
+  f.save(state);
+  assert.deepEqual(predecessorNumbers(edited), before);
+  assert.deepEqual(successorNumbers(edited), after);
+  assert.equal(f.run('register').status, 0);
+  assert.equal(f.run('verify').status, 0);
+});
+
+test('주석 안 펜스는 실제 중복 제목을 숨기지 않는다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state();
+  const remote = issueFor(f, state, 'P02');
+  remote.body += '\n## 별도 구역\n\n<!--\n```\n-->\n\n## 선행 이슈\n\n없음\n';
+  f.save(state);
+  const verified = f.run('verify');
+  assert.notEqual(verified.status, 0, output(verified));
+  assert.match(output(verified), /선행 이슈 구역 누락 또는 중복/);
+  const registered = f.run('register');
+  assert.notEqual(registered.status, 0, output(registered));
+  assert.match(output(registered), /선행 이슈 구역 누락 또는 중복/);
+});
+
+test('목록 안 들여쓴 펜스의 관계 제목을 무시한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state();
+  const remote = issueFor(f, state, 'P02');
+  const before = predecessorNumbers(remote.body);
+  remote.body = `- 예시\n\n    \`\`\`md\n    ## 선행 이슈\n    - #999\n    \`\`\`\n\n${remote.body}`;
+  const edited = remote.body;
+  f.save(state);
+  assert.deepEqual(predecessorNumbers(edited), before);
+  const registered = f.run('register');
+  assert.equal(registered.status, 0, output(registered));
+  const verified = f.run('verify');
+  assert.equal(verified.status, 0, output(verified));
+});
+
+test('들여쓴 일반 제목 뒤 번호는 관계에 속하지 않는다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state();
+  const remote = issueFor(f, state, 'P04');
+  const before = successorNumbers(remote.body);
+  remote.body += '\n  ## 추가 설명\n\n- #999\n';
+  const edited = remote.body;
+  f.save(state);
+  assert.deepEqual(successorNumbers(edited), before);
+  const registered = f.run('register');
+  assert.equal(registered.status, 0, output(registered));
+  const verified = f.run('verify');
+  assert.equal(verified.status, 0, output(verified));
 });
 
 test('들여쓴 중복 관계 제목은 등록과 검증에서 거부한다', (t) => {
