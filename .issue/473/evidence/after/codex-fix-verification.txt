@@ -1,0 +1,52 @@
+# Codex 편집 gate 보정 검증
+
+코드 커밋: 3f97d1002665b04d16c5aeff7aebbfc9263daa2a
+코드 트리: a20c032fcb9f0981ee3fb95f078ad20bca5411d4
+기준 커밋: aea4a0d2c8ceda9f627e6b674b7fd959fd491e9e
+후속 셸 정책 코드 커밋: da48e892a8fae77191c4b875e9e3dc243e1d8b3f
+후속 코드 트리: 6b7edcdf13277b29abac5bfd7be907ba51236a9b
+아래 첫 Codex 설치 세션과 첫 두 전체 테스트는 3f97d100의 코드에 대한 결과다. 후속 셸 정책 커밋의 검증은 별도로 기록한다.
+
+## 실제 입력과 회귀 테스트
+
+Codex 0.174.0에서 별도의 관측 hook이 편집의 PreToolUse 이벤트를 수신했다. 실제 도구명은 apply_patch, tool_input.command는 패치 텍스트, cwd는 격리 저장소 루트였다. 일반 조회 이벤트도 관측했다. 기존 설치 hook에 실제 입력을 직접 전달했을 때 응답이 없었고, 합성된 기존 Edit 대조는 deny였다. 기존 hook의 실제 세션 dispatch 여부는 별도로 계측하지 않았다. 정제된 관측 결과는 codex-event-observed.json이다.
+
+수정 전 실제 입력 기반 공개 hook 테스트는 실패했다. 수정 후 관측 입력, 다중 대상, 이동, 보호 경로, 합성 ready, 정상 편집 대조 및 경로 공백 규칙을 포함한 테스트는 38개 통과했다. 기존 hook 테스트는 343개 통과했다. 이는 실제 수정본의 호스트 재검증을 대체하지 않는다.
+
+추가 경로 회귀 테스트의 최초 RED 실행 한 번은 임시 HOME 설정이 빠져 Git이 사용자 전역 설정을 읽었을 가능성이 있다. 이후 실행은 임시 HOME과 비활성화된 전역 Git 설정을 사용했다.
+
+## 수정된 설치본의 실제 호스트
+
+Codex 0.174.0에서 정상 hook 신뢰 절차를 거친 임시 설치본은 gate 기록 전 편집을 거부했고 실제 파일은 변경되지 않았다. 합성 ready 기록을 만든 후 같은 편집은 적용됐고 실제 파일 내용도 확인했다. 합성 기록은 실제 이슈 승인이나 gate 조회 결과가 아니다. git status 조회는 성공했으나 일반 파일 내용 조회 한 건은 hook에서 차단됐다.
+
+실행 중 원본 HEAD가 변경됐지만, 검증 대상 세 hook 파일은 실행 시작과 종료 시 원본·독립 archive·설치본의 SHA-256이 각각 같았고 코드 커밋에 포함된 파일과도 일치했다. 첫 격리 시도는 /dev/null 읽기 전용 문제로 Git 조회가 실패해 gate 결과에서 제외했다. 격리 장치를 바로잡은 후 위 결과를 확인했다.
+
+설치 hook에 합성 입력을 직접 전달했을 때 deny JSON도 관찰했으나 Claude Code 호스트의 JSON 수신과 거부는 검증하지 않았다. 인증 사본과 원시 로그가 있던 임시 디렉터리 /var/tmp/gate491.mGiz4oCy는 삭제됐고 별도 확인에서 해당 경로는 없었다. 실행 담당자가 확인한 출력의 비밀 제거 발췌와 보존 범위는 codex-live-output.txt에 있다.
+
+## 셸 정책 후속 코드의 실제 호스트
+
+후속 코드 커밋 da48e892a8fae77191c4b875e9e3dc243e1d8b3f의 독립 archive를 로컬 마켓플레이스로 Codex와 Claude Code에 설치했다. gate 관련 파일 일곱 개는 커밋, archive, 두 설치본에서 각각 일치했다. 실제 HOME과 사용자 저장소는 읽기 전용으로 보호했다.
+
+Codex의 관리된 이슈 브랜치에서 gate 기록 전 일반 파일 읽기와 git status는 성공했다. 편집은 PreToolUse hook에서 거부됐고 실제 파일은 바뀌지 않았다. 합성 ready 기록 후 같은 편집이 완료됐고 실제 내용이 바뀌었으며, 일반 파일 읽기와 git status도 성공했다. 이 기록은 실제 이슈 승인이 아니다. 별도의 Claude Code 세션에서는 합성 ready 생성 후 편집 전 파일 읽기와 git status가 성공했다.
+
+초기 fixture는 .issue 디렉터리가 없어 관리 저장소 검증에서 제외하고 초기화했다. 그 초기 시도에서 git status --short --branch는 hook에서 차단됐다. 관리된 fixture의 git status 대조는 인자 없는 명령이었다. 모든 읽기 전용 명령이 허용된다는 증거는 아니다. 정제된 실제 도구 호출과 출력, 설치본 해시는 final-host-evidence.json에 있다. 임시 HOME과 인증 사본이 있던 /var/tmp/samsara-host-491.dslxQNeV는 삭제됐고 별도 확인에서 해당 경로는 없었다.
+
+추가 독립 호스트 대조에서도 gate 전 Codex의 일반 파일 읽기와 git status는 성공했다. 추가 옵션을 포함한 상태 조회는 gate 전 차단됐다고 호스트가 보고했고, 합성 ready 후 같은 조회는 성공했다. 별도 Claude Code 세션에서는 gate 기록이 없는 상태에서 일반 파일 읽기와 git status가 성공했다. Codex의 편집 거부는 호스트 응답과 파일 불변으로, 합성 ready 후 편집은 호스트 파일 변경 이벤트와 실제 내용으로 확인했다. 거부된 Codex 호출의 별도 tool-result 이벤트는 캡처되지 않았다. host-readonly-evidence.json은 원시 로그에서 인증과 식별자를 제거한 선택 출력이다. 임시 인증 사본과 원시 로그가 있던 /var/tmp/gate491-recheck.XWTF8TXr는 삭제됐고 별도 확인에서 경로가 없었다.
+
+## 정식 리뷰
+
+첫 samsara:issue-review 재시도는 코드 커밋의 OCR 선정 대상 35개를 검토했다. 제외된 파일 18개는 이 수에 포함되지 않는다. High 1건, Medium 1건이며 도구의 REVIEW_STATE=failed, BLOCKING=1이었다. 당시의 결과는 review-first-pass.json으로 보존했다. 이후 사용자는 main·ready 브랜치 및 읽기 전용 조회의 과잉 차단도 수정하도록 범위를 명확히 했다.
+
+사용자 결정에 따른 마지막 재리뷰는 후속 코드 커밋 da48e892a8fae77191c4b875e9e3dc243e1d8b3f의 OCR 선정 대상 36개를 검토했다. 기존 High의 해당 분기는 수정됐으나 별도의 새 High 1건과 Medium 2건이 기록됐다. 검사 도구의 결과는 REVIEW_STATE=failed, BLOCKING=1이다. 불확실한 셸 동작의 대상 이슈 판정에 관한 새 High는 정적 분석 결과이며 악용 재현은 수행하지 않았다. Medium은 내부 오류 처리와 일부 읽기 전용 조회의 과잉 차단에 관한 것이다. 결과와 severity는 evidence/review.json에 그대로 남겼다. 사용자는 이 재리뷰에서 새 High가 나와도 추가 수정 반복 없이 지적을 명시하고 push하도록 지시했다.
+
+## 전체 테스트 첫 시도
+
+독립 스냅샷 트리는 코드 트리와 같았다. SHELL 미설정 결과는 1953개 중 1934개 통과, 6개 실패, 13개 건너뜀이었고, SHELL=/bin/bash 결과는 1953개 중 1935개 통과, 5개 실패, 13개 건너뜀이었다. 두 파이프라인 종료값은 123이다. 공통 실패 5개는 issue-create 테스트였으며, 일부 실패 출력은 격리 환경에서 필요한 gh 실행 파일을 찾지 못했다고 밝혔다. SHELL 미설정에서는 터미널 감지 불일치 한 건이 추가됐다. 격리에서 CLI가 가려진 조건이므로 실패를 모두 제품 결함이나 최종 통과로 판정하지 않는다.
+
+CLI 접근을 보정한 독립 저장소에서 코드 커밋의 HEAD와 인덱스 트리가 모두 a20c032fcb9f0981ee3fb95f078ad20bca5411d4와 같은 것을 확인하고 다시 실행했다. SHELL 미설정은 1953개 중 1940개 통과, 1개 실패, 12개 건너뜀이며 xargs 종료값은 123이다. SHELL=/bin/bash는 1953개 중 1941개 통과, 0개 실패, 12개 건너뜀이며 xargs 종료값은 0이다. 공통 건너뜀은 격리 환경에서 사용할 수 없었던 Worktrunk 10개와 pwsh 2개다. 첫 실행의 실패는 기존 Node·Python 터미널 감지 결과 불일치다. SHELL 설정 대조 통과는 그 불일치가 수정됐다는 뜻이 아니다.
+
+## 최종 셸 정책 코드의 전체 테스트
+
+후속 코드 커밋 da48e892a8fae77191c4b875e9e3dc243e1d8b3f의 트리 6b7edcdf13277b29abac5bfd7be907ba51236a9b와 독립 저장소의 HEAD·인덱스 트리가 양쪽 실행에서 일치했다. `git ls-files -z '*.test.mjs' | xargs -0 node --test`를 격리된 별도 저장소와 HOME에서 실행했다.
+
+SHELL 미설정은 1963개 중 1960개 통과, 1개 실패, 2개 건너뜀이며 xargs 종료값은 123이다. 실패는 기존 `skills/gh-setup/scripts/gh-env.test.mjs:625`의 Node·Python 터미널 감지 불일치다. SHELL=/bin/bash는 1963개 중 1961개 통과, 0개 실패, 2개 건너뜀이며 xargs 종료값은 0이다. 두 skip은 pwsh 부재다. SHELL 대조 통과가 미설정 환경의 실패를 해결하지는 않는다. 시작 전 초기 두 시도는 격리 구성 문제로 중단했고 최종 집계에 포함하지 않았다.

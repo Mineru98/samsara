@@ -1,0 +1,28 @@
+# Codex 격리 호스트 최종 시도
+
+대상: d6b14f2492ba3e0393ad930fbc9bc7051624e4a3, Codex 0.174.0. 대화형 검증은 한 번 실행했고 재시도하지 않았다.
+
+## 이전 절차와 비교
+
+성공을 기록한 da48e892는 독립 archive를 로컬 마켓플레이스에 설치하고 .issue가 있는 관리 fixture에서 대화형 workspace와 hook을 신뢰했다. gate 전 편집 거부와 합성 ready 후 허용을 확인했으나 설치된 hook 자체의 입력은 별도 계측하지 않았다. 88f6eafc의 실패 시도는 hook 두 개가 활성·Trusted로 표시됐으나 gate 전 편집이 적용됐고 실제 hook 입력과 호출 순서는 수집되지 않아 원인은 알 수 없다.
+
+## 이번 실행
+
+지정 HEAD의 archive로 원본 플러그인과 별도 관측 플러그인을 임시 HOME에 설치했다. 설치된 start-gate.mjs 한 개는 archive 원본과 바이트 단위로 일치했다. 설치 설정 파일에는 원본과 관측 hook이 각각 존재했으나 설정 파일의 존재는 호스트의 로드·등록·신뢰를 입증하지 않는다. 관측 hook은 PreToolUse 입력 JSON과 프로세스 cwd를 기록하도록 했다. 원본 실행의 보조 관측을 위한 node 래퍼는 stdin을 임시 파일로 바꾸는 방식이어서 비간섭은 입증되지 않았다. 두 관측 경로 모두 호출되지 않았다.
+
+bwrap의 읽기 전용 루트 및 별도 쓰기 가능한 임시 영역을 사용했고 실제 HOME과 원본 저장소가 읽기 전용임을 확인했다. 기존 환경변수를 전달하지 않아 프록시 설정도 전달하지 않았다. 네트워크 네임스페이스 격리는 사용하지 않았다. Codex 자체 승인과 내부 샌드박스는 --dangerously-bypass-approvals-and-sandbox로 건너뛰고 외부 OS 격리를 사용했다. 임시 CODEX_HOME의 인증 사본에서 refresh_token을 빈 문자열로 바꿔 실제 refresh token을 사용하지 않도록 했다. 실제 HOME은 읽기 전용으로 노출돼 원본 인증 파일의 읽기는 차단하지 않았다.
+
+대화형 Codex는 account/read 실패 및 시간 초과 징후 후 exit 1로 끝났다. 원인은 확정하지 못했다. 신뢰 UI를 확인하지 못했고 원본 hook 입력 기록은 0건, 별도 관측 hook 로그는 생성되지 않았다. payload와 cwd는 미확인이다. 따라서 gate 전 편집 거부, 합성 ready 후 허용, main·ready 명령 위임과 읽기 허용은 검사하지 못했다. fixture는 초기 상태였고 합성 ready 기록은 만들지 않았다. 이번 결과는 hook 결함 또는 정상 동작의 증거가 아니다.
+
+## 정리
+
+실행 담당자가 아래 각 경로를 삭제하고 각각 부재를 확인했다.
+
+- 인증 사본: /tmp/samsara473-once.kNWvMqAV/home/.codex/auth.json — 부재
+- 임시 HOME: /tmp/samsara473-once.kNWvMqAV/home — 부재
+- fixture: /tmp/samsara473-once.kNWvMqAV/fixture — 부재
+- 원시 로그: /tmp/samsara473-once.kNWvMqAV/logs — 부재
+- 백그라운드 도구 로그: /tmp/claude-1000/<작업 경로>/<세션>/tasks/ba6smrymn.output — 부재(개별 경로 확인 후 사용자명과 세션 식별자 제거)
+- 임시 루트: /tmp/samsara473-once.kNWvMqAV — 부재
+
+첫 정리 명령은 읽기 전용 마운트 지점 생성 실패로 삭제 전에 실패했고, 임시 마운트 지점을 이용한 두 번째 정리는 성공했다. 정리 재시도는 Codex 실행 재시도가 아니다.

@@ -17,12 +17,9 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, isIssueDone, predecessorNumbers } from './issue-common.mjs';
+import { GATE_REASON_CODES, UNBYPASSABLE, validateGateRecord } from './issue-gate-contract.mjs';
 
-export const GATE_REASON_CODES = [
-  'BLOCKED_BY', 'HAS_OPEN_SUB_ISSUES', 'PARENT_BLOCKED', 'PARENT_CLOSED', 'ISSUE_CLOSED', 'UNVERIFIED',
-];
-/** 우회할 수 없는 사유. 끝난 일을 다시 여는 착수는 막는다. */
-export const UNBYPASSABLE = new Set(['PARENT_CLOSED', 'ISSUE_CLOSED']);
+export { GATE_REASON_CODES, UNBYPASSABLE };
 /** GitHub 의 sub-issue 중첩 한도(8단)보다 넉넉하게 잡은 조상 순회 한도. 넘으면 UNVERIFIED 다. */
 const MAX_DEPTH = 16;
 
@@ -269,14 +266,24 @@ export function gateRecordPath(root, number) {
   return path.join(common.out, 'samsara', 'gates', `${Number(number)}.json`);
 }
 
-/** gate 결과를 이슈별 JSON 으로 남긴다. 임시 파일에 쓴 뒤 rename 해 잘린 기록이 남지 않게 한다. 실패하면 null. */
+/** gate 결과를 임시 파일에 쓴 뒤 원자적으로 교체한다. 실패하면 null. */
 export function writeGateRecord(root, result, { command } = {}) {
+  const record = { ...result, schemaVersion: 1, command };
+  const valid = validateGateRecord(record, result.issue);
+  const saved = valid ? record : {
+    schemaVersion: 1, command: ['gate', 'fetch', 'worktree'].includes(command) ? command : 'gate',
+    issue: result.issue, gate: 'unverified',
+    reasons: [reason('UNVERIFIED', '게이트 기록 계약 검증 실패', [result.issue])],
+    bypassed: [], warnings: [], blockers: [], checkedAt: new Date().toISOString(),
+  };
+  if (!valid) console.error('✗ 게이트 기록 계약 검증 실패. unverified 기록으로 교체한다.');
+  if (!validateGateRecord(saved, result.issue)) return null;
   const file = gateRecordPath(root, result.issue);
   if (!file) return null;
   try {
     mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify({ schemaVersion: 1, command: command ?? null, ...result }, null, 2)}\n`);
+    writeFileSync(tmp, `${JSON.stringify(saved, null, 2)}\n`);
     renameSync(tmp, file);
     return file;
   } catch {

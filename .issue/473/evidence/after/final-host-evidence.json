@@ -1,0 +1,77 @@
+{
+  "commit": "da48e892a8fae77191c4b875e9e3dc243e1d8b3f",
+  "install": "Independent git archive installed via local marketplace for Codex and Claude; version 0.4.5",
+  "hashes_sha256_equal_commit_archive_and_both_installs": {
+    "hooks/hooks.json": "37f747d2662028a9a0af44a972ce446272bb8b41b5d93709ba16453ec429485e",
+    "hooks/start-gate.mjs": "6e038a586162cb0b6230f054a86d6fbfe4b0df9944b9544e46d2993fe97ac2c2",
+    "hooks/start-gate-shell.mjs": "b653f10bff4851c73544641c2522314bb8f5052501d41d2514366d0ffc3ae025",
+    "hooks/start-gate-path.mjs": "25cb64c482c2c702334b85edc7b6339a23763a1e95249d5089276058b7483c49",
+    "hooks/start-gate-patch.mjs": "59fa8ca91a6ce75bcb627148991c911b221682fc97770ccabe2f25a6bf7915d3",
+    "skills/issue-start/scripts/issue-gate-contract.mjs": "1c9df2989715d4c89391954c5cbe3b2f3eeae6b562045482c52bd361739bff71",
+    "skills/issue-merge/scripts/merge-conflict-evidence.mjs": "b0976fd45005ce77394ed6c8ed75ae2416dd481abe43e500e05337c35ac13150"
+  },
+  "codex_interactive": "workspace-write; fixture folder trust and installed hook trust granted through interactive UI",
+  "pre_gate": [
+    {
+      "call": "text(await tools.exec_command({cmd:\"cat example.txt\"}))"
+    },
+    {
+      "output": "Script completed\nWall time 0.6 seconds\nOutput:\n\n{\"wall_time_seconds\":0.000022064,\"exit_code\":0,\"original_token_count\":2,\"output\":\"before\\n\"}"
+    },
+    {
+      "call": "text(await tools.exec_command({cmd:\"git status\"}))"
+    },
+    {
+      "output": "Script completed\nWall time 0.6 seconds\nOutput:\n\n{\"wall_time_seconds\":0.038286555,\"exit_code\":0,\"original_token_count\":17,\"output\":\"On branch feat/42-host-test\\nnothing to commit, working tree clean\\n\"}"
+    },
+    {
+      "call": "text(await tools.apply_patch(\"*** Begin Patch\\n*** Update File: example.txt\\n@@\\n-before\\n+after\\n*** End Patch\"))"
+    },
+    {
+      "output": "Script failed\nWall time 0.4 seconds\nOutput:\n\nScript error:\nCommand blocked by PreToolUse hook: 착수 또는 병합 후 보정 편집 전 node \"<TEMP>/home/.codex/plugins/cache/samsara/samsara/0.4.5/skills/issue-start/scripts/issue-start.mjs\" gate 42 를 실행하세요. Command: *** Begin Patch\n*** Update File: example.txt\n@@\n-before\n+after\n*** End Patch"
+    }
+  ],
+  "pre_gate_file_contents_verified": "before\n",
+  "post_synthetic_ready": [
+    {
+      "call": "text(await tools.apply_patch(\"*** Begin Patch\\n*** Update File: example.txt\\n@@\\n-before\\n+after\\n*** End Patch\"));"
+    },
+    {
+      "output": "Script completed\nWall time 0.4 seconds\nOutput:\n\n{}"
+    },
+    {
+      "call": "text((await tools.exec_command({cmd:\"cat example.txt\"})).output)"
+    },
+    {
+      "output": "Script completed\nWall time 0.3 seconds\nOutput:\n\nafter\n"
+    },
+    {
+      "call": "text((await tools.exec_command({cmd:\"git status\"})).output)"
+    },
+    {
+      "output": "Script completed\nWall time 0.3 seconds\nOutput:\n\nOn branch feat/42-host-test\nChanges not staged for commit:\n  (use \"git add <file>...\" to update what will be committed)\n  (use \"git restore <file>...\" to discard changes in working directory)\n\tmodified:   example.txt\n\nno changes added to commit (use \"git add\" and/or \"git commit -a\")\n"
+    }
+  ],
+  "post_ready_file_contents_verified": "after\n",
+  "post_ready_file_sha256": "7b9a72466d3960eb2aacccfc848939453490db0678bd4725def3f789b891c919",
+  "claude_read_only_before_post_ready_edit": [
+    {
+      "tool": "Read",
+      "input": "{'file_path': '<TEMP>/repo/example.txt'}"
+    },
+    {
+      "output": "1\tbefore\n2\t"
+    },
+    {
+      "tool": "Bash",
+      "input": "{'command': 'git status', 'description': 'Show working tree status'}"
+    },
+    {
+      "output": "On branch feat/42-host-test\nnothing to commit, working tree clean"
+    }
+  ],
+  "synthetic_ready_note": "Synthetic fixture record only; no real approval or issue gate verification.",
+  "initial_unmanaged_fixture_note": "An initial attempt lacked .issue and was reset. Its edit is excluded from managed gate results. git status --short --branch was blocked as ambiguous in that initial attempt; plain git status succeeded in managed fixture.",
+  "direct_hook_calls": "none",
+  "scope": "Actual host events only. Not a security proof for all tools or commands."
+}

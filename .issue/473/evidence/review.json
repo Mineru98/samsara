@@ -2,10 +2,39 @@
   "schemaVersion": 1,
   "issue": 473,
   "mode": "delegate",
-  "status": "skipped",
-  "skipReason": "독립 리뷰 에이전트 실행이 환경의 보안 제한으로 중단되어 리뷰를 수행하지 못함",
+  "status": "reviewed",
   "base": "main",
-  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
-  "reviewedSha": "e8727029207b170bdc16a8b97ff9110efd5c4106",
-  "findings": []
+  "mergeBase": "114c4061826ea4d1099c6b9ff4a5bee2b7554073",
+  "reviewedSha": "da48e892a8fae77191c4b875e9e3dc243e1d8b3f",
+  "coverage": {
+    "total_files": 36,
+    "reviewed_files": 36,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/start-gate.mjs",
+      "start_line": 174,
+      "end_line": 182,
+      "category": "security",
+      "severity": "high",
+      "content": "불확실한 셸 동작에 대해 현재 브랜치의 gate만 확인하고 생성 대상 이슈의 gate는 확인하지 않는다. 따라서 현재 브랜치가 main이거나 ready인 경우 다른 미통과 이슈 브랜치의 생성이 허용될 수 있어 이슈별 착수 게이트를 보장하지 못한다. 셸 분류기에서 생성 후보가 ambiguous로 바뀌는 경로와 이 분기를 정적으로 대조했다. 악용 입력이나 재현은 제공하지 않았다."
+    },
+    {
+      "path": "hooks/start-gate.mjs",
+      "start_line": 135,
+      "end_line": 140,
+      "category": "bug",
+      "severity": "medium",
+      "content": "Git 조회 실패 등의 내부 오류를 불확실한 입력과 동일하게 처리하여 진단 없이 거부한다. 셸 검사에도 같은 처리가 있다. 내부 오류를 진단한 후 허용하라는 이슈 완료 기준과 다르며 1차 리뷰의 Medium이 유지된다. 기존 오류 테스트도 브랜치 조회 실패에서 거부를 기대한다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 35,
+      "end_line": 36,
+      "category": "bug",
+      "severity": "medium",
+      "content": "일부 Git 조회 명령은 인자가 하나라도 있으면 불확실한 명령으로 분류한다. 예를 들어 미통과 이슈 브랜치에서 읽기 전용인 git log --oneline도 거부되어 명확한 읽기 전용 조회는 허용한다는 최신 정책과 다르다."
+    }
+  ]
 }

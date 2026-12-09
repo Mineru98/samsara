@@ -1,0 +1,155 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const hook = fileURLToPath(new URL('./start-gate.mjs', import.meta.url));
+
+test('리터럴 쓰기 대상과 전환한 브랜치의 gate를 공개 hook에서 판정한다', async t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'start-gate-target-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = path.join(root, 'main');
+  const worktree = path.join(root, 'issue worktree');
+  const git = (...args) => {
+    const result = spawnSync('git', args, { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git('init', '-q', '-b', 'main', repo);
+  mkdirSync(path.join(repo, '.issue'));
+  mkdirSync(path.join(repo, 'src'));
+  writeFileSync(path.join(repo, 'tracked'), 'fixture');
+  git('-C', repo, 'add', 'tracked');
+  git('-C', repo, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'fixture');
+  git('-C', repo, 'branch', 'feat/42-test');
+  git('-C', repo, 'worktree', 'add', '-qb', 'feat/43-test', worktree);
+  const gates = path.join(repo, '.git', 'samsara', 'gates');
+  mkdirSync(gates, { recursive: true });
+  const setReady = (issue, ready) => {
+    const record = path.join(gates, `${issue}.json`);
+    if (ready) writeFileSync(record, JSON.stringify({ schemaVersion: 1, command: 'gate', issue, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' }));
+    else rmSync(record, { force: true });
+  };
+  const decide = (command, tool_name = 'Bash') => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name, tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecision : 'delegate';
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    await t.test(`${tool} 리터럴 리다이렉션 대상`, () => {
+      for (const ready of [false, true]) {
+        setReady(43, ready);
+        for (const op of ['>', '>>']) {
+          const command = `printf text ${op} "${worktree}/marker"`;
+          assert.equal(decide(command, tool), ready ? 'delegate' : 'deny', command);
+        }
+      }
+    });
+    await t.test(`${tool} 리터럴 브랜치 전환 후 쓰기`, () => {
+      for (const ready of [false, true]) {
+        setReady(42, ready);
+        for (const command of ['git switch feat/42-test && touch marker', 'git checkout feat/42-test; touch marker', 'git switch feat/42-test && printf text > "$TARGET"']) {
+          assert.equal(decide(command, tool), ready ? 'delegate' : 'deny', command);
+        }
+      }
+      setReady(42, false);
+      assert.equal(decide('git switch feat/42-test && git status', tool), 'delegate');
+    });
+    await t.test(`${tool} 전환한 워크트리의 하위 디렉터리 쓰기`, () => {
+      for (const ready of [false, true]) {
+        setReady(42, ready);
+        for (const command of ['git switch feat/42-test && cd src && printf text > marker', 'git switch feat/42-test && cd src && touch marker']) {
+          assert.equal(decide(command, tool), ready ? 'delegate' : 'deny', command);
+        }
+      }
+    });
+    await t.test(`${tool} 전환 후 .issue 예외`, () => {
+      setReady(42, false);
+      for (const command of ['git switch feat/42-test && printf text > .issue/a', 'git switch feat/42-test && cd src && printf text > ../.issue/a']) {
+        assert.equal(decide(command, tool), 'delegate', command);
+      }
+      for (const command of ['git switch feat/42-test && printf text > .issue/a && printf text > marker', 'git switch feat/42-test && printf text > .issue/a > "$TARGET"', 'git switch feat/42-test && printf text > .issue/../src/marker']) {
+        assert.equal(decide(command, tool), 'deny', command);
+      }
+      assert.equal(decide('git switch feat/42-test && git switch main && printf text > marker', tool), 'delegate');
+    });
+    await t.test(`${tool} 다른 워크트리에서 전환된 워크트리 대상으로 쓰기`, () => {
+      setReady(42, false);
+      setReady(43, true);
+      const prefix = `git switch feat/42-test && cd "${worktree}" && printf text > `;
+      assert.equal(decide(`${prefix}"${repo}/src/marker"`, tool), 'deny');
+      assert.equal(decide(`${prefix}"${repo}/.issue/a"`, tool), 'delegate');
+    });
+    await t.test(`${tool} 정상 개발 명령`, () => {
+      for (const command of ['npm test', 'npm run build', 'printf text > output', 'printf text > "$TARGET"']) assert.equal(decide(command, tool), 'delegate', command);
+    });
+  }
+});
+
+test('셸 조회와 불확정 Git 대상의 공개 hook 판정', async t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'start-gate-review-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = path.join(root, 'repo');
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', repo]).status, 0);
+  mkdirSync(path.join(repo, '.issue'));
+  mkdirSync(path.join(repo, 'src'));
+  const gates = path.join(repo, '.git', 'samsara', 'gates');
+  mkdirSync(gates, { recursive: true });
+  const record = path.join(gates, '42.json');
+  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const state = name => {
+    const branch = name === 'main' ? 'main' : 'feat/42-test';
+    assert.equal(spawnSync('git', ['-C', repo, 'symbolic-ref', 'HEAD', `refs/heads/${branch}`]).status, 0);
+    if (name === 'ready') writeFileSync(record, JSON.stringify(ready));
+    else rmSync(record, { force: true });
+  };
+  const decide = (command, cwd = repo) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name: 'Bash', tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecision : 'delegate';
+  };
+  for (const name of ['main', 'ready', 'missing']) {
+    await t.test(`${name} 리터럴 grep과 find 조회`, () => {
+      state(name);
+      for (const command of ['grep -n needle README.md', 'grep -i needle README.md', 'grep -r needle src', 'grep -ir needle src', 'grep --ignore-case --recursive needle src', 'grep -v needle README.md', 'grep -ivn needle README.md', 'grep -Ewc needle README.md', 'grep --invert-match --fixed-strings needle README.md', 'find .', 'find . -name README.md', "find . -iname '*.md'"]) {
+        assert.equal(decide(command), 'delegate', command);
+      }
+    });
+    await t.test(`${name} 리터럴 cd 조회`, () => {
+      state(name);
+      assert.equal(decide('cd src && git status'), 'delegate');
+    });
+    await t.test(`${name} 동적 Git 대상 쓰기 거부`, () => {
+      state(name);
+      for (const command of [
+        'git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard',
+        'git -C "$TARGET" clean -fd',
+        'git --git-dir "$TARGET/.git" --work-tree "$TARGET" commit -m x',
+        'git --git-dir="$TARGET/.git" commit -m x',
+        'git --work-tree "$TARGET" branch feat/43-test',
+        'git --work-tree "$TARGET" branch -D old',
+        'git --work-tree "$TARGET" switch existing',
+      ]) assert.equal(decide(command), 'deny', command);
+    });
+    await t.test(`${name} 쓰기 가능한 find는 gate 상태에 따라 판정`, () => {
+      state(name);
+      for (const command of ['find . -delete', 'find . -name README.md -delete', 'find . -exec touch marker \\;', 'find . -exec touch marker +', 'find . -name README.md > output', 'grep -n needle README.md > output', 'grep -v needle README.md > output']) assert.equal(decide(command), name === 'missing' ? 'deny' : 'delegate', command);
+    });
+    await t.test(`${name} 명확한 브랜치 명령은 위임`, () => {
+      state(name);
+      for (const command of ['git branch --list', 'git branch normal', 'git switch main', 'git checkout main']) assert.equal(decide(command), 'delegate', command);
+    });
+  }
+  const unmanaged = path.join(root, 'unmanaged');
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', unmanaged]).status, 0);
+  for (const cwd of [root, unmanaged]) {
+    for (const command of ['python3 script.py', 'node script.mjs', 'find . -delete', 'find . -name README.md -delete', 'find . -exec touch marker \\;', 'find . -exec touch marker +', 'find . -name README.md > output', 'grep -v needle README.md > output', 'git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard', 'git -C "$TARGET" clean -fd']) {
+      await t.test(`비관리 cwd의 불확정 쓰기 ${path.basename(cwd)} ${command}`, () => assert.equal(decide(command, cwd), 'deny'));
+    }
+    for (const command of ['grep -i needle README.md', 'grep -r needle src', 'grep -v needle README.md', 'grep --invert-match needle README.md', 'find .', 'find . -name README.md', "find . -iname '*.md'", 'git status', 'git branch --list', 'git branch normal']) {
+      await t.test(`비관리 cwd의 명확한 명령 ${path.basename(cwd)} ${command}`, () => assert.equal(decide(command, cwd), 'delegate'));
+    }
+  }
+});

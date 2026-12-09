@@ -19,6 +19,7 @@ const ISSUE_SKILLS = ['issue-create', 'issue-end', 'issue-merge', 'issue-start']
 export const SHARED_MODULES = [
   { file: 'issue-common.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
   { file: 'issue-relations.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
+  { file: 'issue-gate-contract.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
   { file: 'issue-exec.mjs', skills: [...ISSUE_SKILLS, 'issue-plan', 'issue-version'] },
   { file: 'issue-lock.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'issue-plan', 'issue-review', 'issue-version'] },
   { file: 'issue-settings.mjs', skills: [...ISSUE_SKILLS, 'gh-setup', 'issue-plan', 'issue-review', 'issue-version'] },

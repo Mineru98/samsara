@@ -240,6 +240,8 @@ node <skill>/scripts/issue-merge.mjs resolve --worktree /Users/me/work/repo-issu
 - 저장 안 된 변경이 있으면 시작하지 않는다. 먼저 커밋하거나 치운다.
 - base 워크트리를 지정하면 거부된다.
 - 되돌리려면 `resolve --worktree <경로> --abort`.
+- 병합 중 편집 예외는 현재 미해소 경로와 이번 `resolve`가 기록한 최초 충돌 경로 중 stage 0인 경로에만 적용된다. 자동 병합 파일이나 충돌 목록 밖의 깨진 호출을 편집하기 전에는 해당 워크트리에서 `issue-start.mjs gate <이슈번호>`를 실행한다. gate가 준비되지 않으면 필요한 수정을 인계하고 통합을 보류한다.
+- 병합 커밋 뒤 리뷰 지적으로 보정 편집하기 전에도 같은 gate를 실행한다.
 
 ### 해소 서브에이전트
 

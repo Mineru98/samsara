@@ -1,0 +1,20 @@
+{
+  "target_head": "aea4a0d2c8ceda9f627e6b674b7fd959fd491e9e",
+  "host": "Codex 0.174.0",
+  "environment": "임시 HOME과 별도 Git 저장소. 실제 HOME과 사용자 저장소는 읽기 전용.",
+  "trust": "정상 대화형 hook 신뢰. 관측용 hook을 포함한 PreToolUse 세 개가 활성 상태였다.",
+  "observed_event": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "apply_patch",
+    "cwd": "<임시 저장소 루트>",
+    "tool_input_shape": { "command": "실제 편집 패치 텍스트" }
+  },
+  "control": "일반 조회도 성공했고 관측 hook이 해당 PreToolUse 이벤트를 받았다.",
+  "baseline": "관측된 편집 입력을 기존 설치 hook에 직접 전달했을 때 응답은 비어 있었다. 합성 기존 Edit 대조는 deny였다.",
+  "limitation": "기존 hook의 실제 편집 이벤트 호출 여부는 계측하지 않았다. 관측된 입력의 직접 전달 결과와 실제 호스트의 관측 hook 수신은 서로 다른 증거다.",
+  "source": "관측 입력의 무해한 fixture와 공개 hook 회귀 사례는 hooks/start-gate-codex.test.mjs에 기록했다.",
+  "credential_copy_cleanup": "/tmp/issue473-observe.57ud4Q2P 삭제 후 해당 경로 부재를 별도 확인했다.",
+  "remote_repository_write": false,
+  "test_isolation_note": "추가 경로 회귀 테스트의 최초 RED 실행 한 번은 임시 HOME 설정이 빠져 Git이 사용자 전역 설정을 읽었을 가능성이 있다. 사용자 설정을 읽지 않았다고 단정할 수 없다. 이후 실행은 임시 HOME과 비활성화된 전역 Git 설정을 사용했다.",
+  "review_limitation": "독립 검토에서 매우 많은 디렉터리의 다중 파일 편집은 ready 이후에도 hook 시간 제한에 도달해 보수적으로 거부될 수 있었다. 일반적인 단일 대상은 위임됐다."
+}
