@@ -173,6 +173,17 @@ describe('repository identity', () => {
     assert.throws(() => repoIdentity(scratch('identity/not-a-repo')));
   });
 
+  test('separate git directory with trailing whitespace keeps its identity and git-admin lock', () => {
+    const main = scratch('identity-separate/main');
+    const gitDir = path.join(root, 'identity-separate', 'git-dir ');
+    git(main, 'init', '-q', '--separate-git-dir', gitDir);
+    assert.equal(repoIdentity(main), gitDir);
+    const key = { scope: 'git-admin' };
+    const expected = path.join(gitDir, 'samsara', 'locks', 'git-admin.lock');
+    withLocks([key], () => assert.equal(fs.existsSync(expected), true), { cwd: main });
+    assert.equal(fs.existsSync(expected), false);
+  });
+
   test('repository locks live under <git-common-dir>/samsara/locks, user settings lock under home', () => {
     const { main, linked } = repoWithWorktree('location');
     const expected = path.join(main, '.git', 'samsara', 'locks', 'issue-202.lock');
