@@ -176,6 +176,9 @@ export async function applyLabels(preview, approval, { request = githubRequest, 
       evidenced = judgeLabelEvidence({ head: preview.head, base: preview.base, baseRef: preview.snapshot.base.ref, labels: sorted(goal), comments, commentsComplete: true, trustedAuthorId: user.id }).status === 'determined';
     }
     if (!evidenced) {
+      live = await current(target, request);
+      if (await stale()) return { status: 'stale', applied };
+      if (!sameLabels(live.labels, goal)) return { status: 'conflict', applied };
       attempted = true;
       await postComment({ target, body: `<!-- samsara-pr-labels:v1 ${canonical({ head: preview.head, base: preview.base, baseRef: preview.snapshot.base.ref, labels: sorted(goal) })} -->` });
     }
