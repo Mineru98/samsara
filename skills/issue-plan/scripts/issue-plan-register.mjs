@@ -336,11 +336,9 @@ function register(ctx, repo, data) {
       entry = data.entries[key] = { state: 'created', number, url, initialBody: readFileSync(file, 'utf8'), milestoneDone: false, bodyDone: false };
       if (relationsPending) entry.relationsPending = true;
       save(ctx, data);
+      ctx.labelSnapshot.entries[key] = entry;
+      ctx.originalNumbers.add(entry.number);
       if (ctx.expectedLabelPlan.create && listVersionLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
-      if (!ctx.expectedLabelPlan.create) {
-        ctx.labelSnapshot.entries[key] = entry;
-        ctx.originalNumbers.add(entry.number);
-      }
       if (relationsPending) throw new Error(`#${number} 관계 연결 미완료. register를 다시 실행해 기존 이슈에 연결한다.`);
       applyMilestone(ctx, repo, data, issue);
     } catch (e) { propagateLabelPlanChange(e); failures.push(`${key}: ${e.message}`); }
@@ -370,11 +368,9 @@ function register(ctx, repo, data) {
           throw new Error(state === 'failed' ? '추적 이슈 생성 실패' : '추적 이슈 생성 결과 불확실');
         }
         data.tracking = { state: 'created', number, url }; save(ctx, data);
+        ctx.labelSnapshot.tracking = data.tracking;
+        ctx.originalNumbers.add(number);
         if (ctx.expectedLabelPlan.create && listVersionLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
-        if (!ctx.expectedLabelPlan.create) {
-          ctx.labelSnapshot.tracking = data.tracking;
-          ctx.originalNumbers.add(number);
-        }
       } catch (e) { propagateLabelPlanChange(e); failures.push(`tracking: ${e.message}`); }
     }
   }
@@ -383,6 +379,16 @@ function register(ctx, repo, data) {
     try { reconcileVersionLabel(ctx, repo, data, entry); }
     catch (error) { propagateLabelPlanChange(error); failures.push(`${key}: 버전 라벨 확인 실패: ${error.message}`); }
   }
+  for (const [key, entry] of [...Object.entries(data.entries), ...(ctx.plan.trackingIssue && data.tracking ? [['tracking', data.tracking]] : [])]) {
+    if (entry.state !== 'created') continue;
+    try {
+      if (!hasVersionLabel(view(repo, entry.number), ctx.plan.version)) throw new Error(`라벨 누락: ${ctx.plan.version}`);
+    } catch (error) {
+      entry.versionLabelDone = false;
+      failures.push(`${key}: 버전 라벨 최종 확인 실패: ${error.message}`);
+    }
+  }
+  save(ctx, data);
   for (const failure of failures) console.error(`ERROR=${failure}`);
   if (!status(ctx, data) || failures.length) process.exitCode = 1;
 }
