@@ -19,6 +19,7 @@ test('리터럴 쓰기 대상과 전환한 브랜치의 gate를 공개 hook에�
   };
   git('init', '-q', '-b', 'main', repo);
   mkdirSync(path.join(repo, '.issue'));
+  mkdirSync(path.join(repo, 'src'));
   writeFileSync(path.join(repo, 'tracked'), 'fixture');
   git('-C', repo, 'add', 'tracked');
   git('-C', repo, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'fixture');
@@ -55,6 +56,31 @@ test('리터럴 쓰기 대상과 전환한 브랜치의 gate를 공개 hook에�
       }
       setReady(42, false);
       assert.equal(decide('git switch feat/42-test && git status', tool), 'delegate');
+    });
+    await t.test(`${tool} 전환한 워크트리의 하위 디렉터리 쓰기`, () => {
+      for (const ready of [false, true]) {
+        setReady(42, ready);
+        for (const command of ['git switch feat/42-test && cd src && printf text > marker', 'git switch feat/42-test && cd src && touch marker']) {
+          assert.equal(decide(command, tool), ready ? 'delegate' : 'deny', command);
+        }
+      }
+    });
+    await t.test(`${tool} 전환 후 .issue 예외`, () => {
+      setReady(42, false);
+      for (const command of ['git switch feat/42-test && printf text > .issue/a', 'git switch feat/42-test && cd src && printf text > ../.issue/a']) {
+        assert.equal(decide(command, tool), 'delegate', command);
+      }
+      for (const command of ['git switch feat/42-test && printf text > .issue/a && printf text > marker', 'git switch feat/42-test && printf text > .issue/a > "$TARGET"', 'git switch feat/42-test && printf text > .issue/../src/marker']) {
+        assert.equal(decide(command, tool), 'deny', command);
+      }
+      assert.equal(decide('git switch feat/42-test && git switch main && printf text > marker', tool), 'delegate');
+    });
+    await t.test(`${tool} 다른 워크트리에서 전환된 워크트리 대상으로 쓰기`, () => {
+      setReady(42, false);
+      setReady(43, true);
+      const prefix = `git switch feat/42-test && cd "${worktree}" && printf text > `;
+      assert.equal(decide(`${prefix}"${repo}/src/marker"`, tool), 'deny');
+      assert.equal(decide(`${prefix}"${repo}/.issue/a"`, tool), 'delegate');
     });
     await t.test(`${tool} 정상 개발 명령`, () => {
       for (const command of ['npm test', 'npm run build', 'printf text > output', 'printf text > "$TARGET"']) assert.equal(decide(command, tool), 'delegate', command);
