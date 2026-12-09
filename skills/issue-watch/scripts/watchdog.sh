@@ -481,7 +481,7 @@ write_status() {
         echo "    merge: $(merge_ko "$mg" "$ms") ($mg/$ms)"
         echo "    체크: $(checks_ko "$checks")"
       done <<<"$prs"
-      echo "  상세·체크는 최근 120초 이내의 조회 결과"
+      echo "  상세·체크는 여러 회차에 걸쳐 조회할 수 있으며, 전체 순회 시작 시 120초 지난 결과를 갱신"
     elif [ -n "$pr_error" ]; then echo "  확인 못 함"
     else echo "  없음"; fi
     echo

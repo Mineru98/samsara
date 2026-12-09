@@ -23,8 +23,7 @@ class Budget:
         self.hold = None
         self.timeout = timeout
 
-    def pages(self, endpoint, *params):
-        page = 1
+    def pages(self, endpoint, *params, page=1):
         while True:
             if self.hold:
                 raise Deferred(self.hold)
@@ -64,33 +63,45 @@ def items(value):
     return value
 
 
-def details(api, p):
-    pr = next(api.pages('pulls/%d' % p['number']))
-    if key(pr) != key(p) or pr['state'] != 'open':
-        raise ValueError('조회 중 PR 변경')
-    states = Counter()
+def details(api, p, entry):
+    if 'scan' not in entry:
+        pr = next(api.pages('pulls/%d' % p['number']))
+        if key(pr) != key(p) or pr['state'] != 'open':
+            raise ValueError('조회 중 PR 변경')
+        entry['scan'] = {'merge': [{True: 'MERGEABLE', False: 'CONFLICTING'}.get(pr['mergeable'], 'UNKNOWN'),
+                                   (pr['mergeable_state'] or 'unknown').upper()],
+                         'endpoint': 'check-runs', 'page': 1, 'states': {}}
+    scan = entry['scan']
+    states = scan['states'] = Counter(scan['states'])
     prefix = 'commits/%s/' % p['head']['sha']
-    for page in api.pages(prefix + 'check-runs', '-F', 'per_page=100'):
-        states.update((r.get('conclusion') or r['status']).upper() for r in items(page['check_runs']))
-    for page in api.pages(prefix + 'status', '-F', 'per_page=100'):
+    if scan['endpoint'] == 'check-runs':
+        for page in api.pages(prefix + 'check-runs', '-F', 'per_page=100', page=scan['page']):
+            states.update((r.get('conclusion') or r['status']).upper() for r in items(page['check_runs']))
+            scan['page'] += 1
+        scan.update(endpoint='status', page=1)
+    for page in api.pages(prefix + 'status', '-F', 'per_page=100', page=scan['page']):
         states.update(s['state'].upper() for s in items(page['statuses']))
-    return [{True: 'MERGEABLE', False: 'CONFLICTING'}.get(pr['mergeable'], 'UNKNOWN'),
-            (pr['mergeable_state'] or 'unknown').upper(), ','.join('%s:%d' % s for s in sorted(states.items()))]
+        scan['page'] += 1
+    entry['row'] = [*scan['merge'], ','.join('%s:%d' % s for s in sorted(states.items()))]
+    del entry['scan']
 
 
 def poll(api, cache_path):
     cache = json.loads(cache_path.read_text())
     prs = [p for page in api.pages('pulls', '-f', 'state=open', '-F', 'per_page=100') for p in items(page)]
     now = time.monotonic()
+    started = cache.get('started', now)
+    previous = cache.get('prs', {})
     current = {}
+    next_cache = {'prs': current}
     todo = []
     for p in prs:
         n = str(p['number'])
-        entry = cache.get(n, {})
-        if entry.get('key') == key(p) and now - entry['at'] < MAX_AGE:
-            current[n] = entry
-        else:
-            current[n] = {'at': entry.get('at', 0)}
+        entry = previous.get(n, {})
+        if entry.get('key') != key(p) or ('row' in entry and started - entry['at'] >= MAX_AGE):
+            entry = {'key': key(p), 'at': entry.get('at', 0)}
+        current[n] = entry
+        if 'row' not in entry:
             todo.append(p)
 
     errors = []
@@ -100,15 +111,19 @@ def poll(api, cache_path):
         if api.left and not api.hold:
             current[n]['at'] = now
         try:
-            row = details(api, p)
-            current[n].update(key=key(p), row=row)
+            details(api, p, current[n])
         except Deferred as e:
+            if api.hold:
+                current[n].pop('scan', None)
+            elif not errors:
+                next_cache['started'] = started
             errors.append(str(e))
             break
         except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+            current[n].pop('scan', None)
             errors.append('#%s 조회 실패' % n)
 
-    cache_path.write_text(json.dumps(current))
+    cache_path.write_text(json.dumps(next_cache))
     for p in prs:
         n = str(p['number'])
         row = current.get(n, {}).get('row', ['?', '?', '?'])
