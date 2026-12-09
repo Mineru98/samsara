@@ -1251,6 +1251,8 @@ test('approval displays routing without exposing endpoint credentials or environ
   const saved = {...process.env};
   await writeFile(path.join(f.root, 'actual-cli'), '#!/bin/sh\nexit 0\n', {mode:0o755});
   await symlink(path.join(f.root, 'actual-cli'), path.join(f.root, 'claude'));
+  await writeFile(path.join(f.root, 'actual-wrapper'), '#!/bin/sh\nexit 0\n', {mode:0o755});
+  await symlink(path.join(f.root, 'actual-wrapper'), path.join(f.root, 'bwrap'));
   process.env.PATH = `${f.root}:${saved.PATH}`;
   process.env.CLAUDE_CONFIG_DIR = path.join(f.root, 'custom-config');
   process.env.ANTHROPIC_BASE_URL = 'https://user:SYNTHETIC_PASSWORD@example.invalid/private?token=SYNTHETIC_TOKEN';
@@ -1263,6 +1265,7 @@ test('approval displays routing without exposing endpoint credentials or environ
     assert.equal(out.reason, 'transmission_not_approved');
     assert.ok(shown.routing);
     assert.equal(shown.routing.cli, path.join(f.root, 'actual-cli'));
+    assert.equal(shown.routing.wrapper, path.join(f.root, 'actual-wrapper'));
     assert.equal(shown.routing.home, process.env.HOME);
     assert.equal(shown.routing.configDirectory, path.join(f.root, 'custom-config'));
     assert.match(JSON.stringify(shown.routing), /herdr/i);

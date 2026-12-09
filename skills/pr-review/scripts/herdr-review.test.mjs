@@ -173,7 +173,7 @@ test('worker routing mismatch holds before any input and hides environment secre
 test('matching worker environment delivers input to the CLI', async t => {
   const dir = await fixture(t, '');
   const marker = path.join(dir, 'received');
-  await writeFile(path.join(dir, 'bwrap'), `#!${process.execPath}\nlet data=''; process.stdin.on('data', c => data += c); process.stdin.on('end', () => { require('fs').writeFileSync(process.env.SYNTHETIC_MARKER, data); console.log(${JSON.stringify(init)}); console.log(${JSON.stringify(result)}); });\n`, {mode:0o755});
+  await writeFile(path.join(dir, 'bwrap'), `#!${process.execPath}\nlet data=''; process.stdin.on('data', c => data += c); process.stdin.on('end', () => { require('fs').writeFileSync(process.env.SYNTHETIC_MARKER, JSON.stringify({input:data, argv:process.argv.slice(2)})); console.log(${JSON.stringify(init)}); console.log(${JSON.stringify(result)}); });\n`, {mode:0o755});
   const savedPath = process.env.PATH, savedMarker = process.env.SYNTHETIC_MARKER;
   process.env.PATH = `${dir}:${savedPath}`; process.env.SYNTHETIC_MARKER = marker;
   try {
@@ -184,7 +184,9 @@ test('matching worker environment delivers input to the CLI', async t => {
     }};
     const outcome = await createHerdrReview({transport, timeoutMs:5000})('SYNTHETIC_MATCHED_INPUT', dir);
     assert.equal(outcome.ok, true);
-    assert.equal(await readFile(marker, 'utf8'), 'SYNTHETIC_MATCHED_INPUT');
+    const received = JSON.parse(await readFile(marker, 'utf8'));
+    assert.equal(received.input, 'SYNTHETIC_MATCHED_INPUT');
+    assert.equal(received.argv[received.argv.indexOf('--') + 1], path.join(dir, 'claude'));
   } finally { process.env.PATH = savedPath; if (savedMarker === undefined) delete process.env.SYNTHETIC_MARKER; else process.env.SYNTHETIC_MARKER = savedMarker; }
 });
 
@@ -194,6 +196,9 @@ test('a new pane shell environment does not block worker input while routing and
   const other = await mkdtemp(path.join(os.tmpdir(), 'herdr-other-'));
   t.after(() => rm(other, {recursive:true, force:true}));
   await writeFile(path.join(other, 'claude'), '#!/bin/sh\nexit 0\n', {mode:0o755});
+  const otherWrapper = await mkdtemp(path.join(os.tmpdir(), 'herdr-wrapper-'));
+  t.after(() => rm(otherWrapper, {recursive:true, force:true}));
+  await writeFile(path.join(otherWrapper, 'bwrap'), `#!${process.execPath}\nlet data=''; process.stdin.on('data', c => data += c); process.stdin.on('end', () => { require('fs').writeFileSync(process.env.SYNTHETIC_MARKER, data); console.log(${JSON.stringify(init)}); console.log(${JSON.stringify(result)}); });\n`, {mode:0o755});
   await writeFile(path.join(dir, 'bwrap'), `#!${process.execPath}\nlet data=''; process.stdin.on('data', c => data += c); process.stdin.on('end', () => { require('fs').writeFileSync(process.env.SYNTHETIC_MARKER, JSON.stringify({input:data, pane:process.env.HERDR_PANE_ID, tab:process.env.HERDR_TAB_ID})); console.log(${JSON.stringify(init)}); console.log(${JSON.stringify(result)}); });\n`, {mode:0o755});
   const original = { PATH: process.env.PATH, SYNTHETIC_MARKER: process.env.SYNTHETIC_MARKER, HERDR_PANE_ID: process.env.HERDR_PANE_ID, HERDR_TAB_ID: process.env.HERDR_TAB_ID, SYNTHETIC_PARENT_ONLY: process.env.SYNTHETIC_PARENT_ONLY };
   process.env.PATH = `${dir}:${original.PATH}`; process.env.SYNTHETIC_MARKER = marker;
@@ -208,6 +213,7 @@ test('a new pane shell environment does not block worker input while routing and
     ['telemetry', {OTEL_EXPORTER_OTLP_ENDPOINT:'http://synthetic.invalid:1'}, false],
     ['TLS', {NODE_TLS_REJECT_UNAUTHORIZED:'0'}, false],
     ['different CLI realpath', {PATH:`${other}:${process.env.PATH}`}, false],
+    ['different wrapper realpath', {PATH:`${otherWrapper}:${process.env.PATH}`}, false],
     ['different HOME', {HOME:other}, false],
     ['different CLI config', {CLAUDE_CONFIG_DIR:other}, false],
     ['different shell variables and PATH with same CLI', {PATH:`${process.env.PATH}:${other}`, _: '/synthetic', OLDPWD:'/synthetic', PWD:'/synthetic', SHLVL:'9', PS1:'$ ', SYNTHETIC_PANE_ONLY:'1', SYNTHETIC_PARENT_ONLY:undefined}, true],
@@ -222,8 +228,8 @@ test('a new pane shell environment does not block worker input while routing and
       assert.equal(outcome.ok, true);
       assert.deepEqual(JSON.parse(await readFile(marker, 'utf8')), {input:'SYNTHETIC_INPUT', pane:'child-pane', tab:'child-tab'});
     } else {
-      assert.equal(outcome.reason, 'routing_environment_changed');
       await assert.rejects(readFile(marker), {code:'ENOENT'});
+      assert.equal(outcome.reason, 'routing_environment_changed');
     }
   });
 });
