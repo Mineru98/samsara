@@ -115,6 +115,7 @@ export function classifyCommits(cwd, fromSha, toSha, { baseRef = null } = {}) {
 /**
  * review.json(text, 없으면 null)이 head 의 코드에 대해 아직 유효한지 판정한다(설계 17.4).
  *   reviewed             리뷰가 유효하고 critical·high 지적이 없다
+ *   incomplete           불완전 기록 또는 검토한 파일이 없는 reviewed 기록
  *   failed               리뷰는 유효하지만 critical·high 지적이 남았다. 남긴 채 진행하는 정책은 호출자 몫이다
  *   skipped-with-reason  skip 기록이 유효하다. 통과한 리뷰와 같게 보고하지 않는다
  *   stale                리뷰 뒤 코드가 바뀌었거나(커밋·미커밋·충돌 해소) history 가 다시 쓰였다
@@ -131,9 +132,10 @@ export function reviewState(cwd, text, { head, baseRef = null, dirty = false, re
   } catch (error) {
     return { state: 'unknown', reason: 'unreadable', error: error.message };
   }
-  if (!['reviewed', 'skipped'].includes(review?.status) || typeof review.reviewedSha !== 'string') {
+  if (!['reviewed', 'skipped', 'incomplete'].includes(review?.status) || typeof review.reviewedSha !== 'string') {
     return { state: 'unknown', reason: 'malformed' };
   }
+  if (review.status === 'incomplete' || (review.status === 'reviewed' && review.coverage?.reviewed_files === 0)) return { state: 'incomplete', review };
   const history = historyRelation(cwd, review.reviewedSha, head);
   if (history === 'rewritten' || history === 'unknown') {
     return {

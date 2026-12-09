@@ -17,7 +17,7 @@ exit 0   최신. REVIEW_STATE 를 마무리 보고의 리뷰 행에 그대로 �
          reviewed               통과한 리뷰
          failed                 critical·high 가 남은 채 진행하기로 한 리뷰. 남은 지적을 보고한다
          skipped-with-reason    건너뛴 기록. SKIP_REASON 을 함께 옮긴다. 통과한 리뷰처럼 적지 않는다
-exit 3   리뷰 결과가 없다(missing)·review.json 을 읽지 못했다(unknown)  → issue-review 스킬 실행
+exit 3   리뷰 결과가 없다(missing)·review.json 을 읽지 못했다(unknown)·검토한 파일이 없다(incomplete)  → issue-review 스킬 실행. 통과로 기록하지 않는다
 exit 4   리뷰 뒤에 코드가 바뀌었다(stale)·리뷰한 커밋을 찾거나 그 뒤 커밋을 분류하지 못했다(unknown)  → issue-review 스킬 재실행
 ```
 

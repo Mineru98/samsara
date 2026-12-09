@@ -25,7 +25,7 @@ skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
         --target 을 넘기면 현재 대상과 다를 때 exit 4 로 기록을 거부한다.
 check   review.json 이 현재 코드에 대한 것인지 확인한다.
         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
-        REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · stale · missing · unknown 이다.
+        REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · incomplete · stale · missing · unknown 이다.
         CHANGES= 는 리뷰한 커밋 뒤에 붙은 변경 유형(code, evidence, base, conflict-resolution),
         INVALIDATES= 는 그 변경으로 다시 검증할 상태다. 증거·base 변경만 있으면 리뷰는 유효하다
         exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
@@ -244,6 +244,7 @@ function cmdRecord(opts) {
     }
     if (reviewedPaths.size + skippedPaths.size !== paths.size) fail('reviewed_paths 와 skipped_files 가 --preview 의 reviewable_files 를 모두 포함해야 한다');
   }
+  if (coverage.total_files === 0) fail('리뷰 대상 파일이 0개다. record 대신 skip 으로 사유를 기록한다');
   const findings = input.findings ?? [];
   if (!Array.isArray(findings)) fail('findings 는 배열이어야 한다');
   for (const finding of findings) {
@@ -251,7 +252,7 @@ function cmdRecord(opts) {
     if (!SEVERITIES.includes(finding.severity)) fail(`severity 는 ${SEVERITIES.join(' / ')} 중 하나여야 한다: ${finding.path}`);
   }
   const review = {
-    status: 'reviewed',
+    status: coverage.reviewed_files === 0 ? 'incomplete' : 'reviewed',
     ...scope(opts.base),
     coverage: { total_files: coverage.total_files, reviewed_files: coverage.reviewed_files, skipped_files: skippedFiles },
     findings,
@@ -316,6 +317,11 @@ function cmdCheck(opts) {
   const verdict = reviewState(process.cwd(), existsSync(file) ? readFileSync(file, 'utf8') : null, {
     head, baseRef, dirty: dirty.length > 0,
   });
+  if (verdict.state === 'incomplete') {
+    console.log('REVIEW_STATE=incomplete');
+    console.log('STATUS=incomplete');
+    fail('리뷰 대상 파일을 전부 건너뛰어 결과가 불완전하다', 3);
+  }
   console.log(`REVIEW_STATE=${verdict.state}`);
   if (verdict.state === 'missing') {
     console.log('STATUS=missing');

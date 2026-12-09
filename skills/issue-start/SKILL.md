@@ -294,7 +294,7 @@ guard 가 실패하면(exit 3) 이유를 보고하고 AskUserQuestion 으로 확
 ## 8.5단계 — 코드 리뷰
 
 구현 커밋이 끝나면 내부 스킬 `issue-review` 를 부른다. 이슈 번호와 `plan.md` 1절(이슈 요약·완료 기준)을 넘긴다.
-리뷰 실행과 결과 검증은 이 세션이 아닌 `issue-review` 가 맡는다.
+독립 서브에이전트가 리뷰한다. `check` 실패나 `incomplete` 면 `BLOCKING=0` 이어도 중단한다.
 
 ```text
 BLOCKING>0        critical / high 지적을 고치고 8단계 방식(guard → 커밋)으로 다시 커밋한 뒤 issue-review 를 한 번 더 부른다.
