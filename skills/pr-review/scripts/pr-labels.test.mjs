@@ -19,7 +19,10 @@ async function fixture(labels = ['status:open', 'manual', 'risk:low', 'review:hu
   const state = { comments: [], labels: new Set(labels), available: new Set(['risk:low', 'risk:medium', 'risk:high', 'review:human', 'review:blocked', 'review:stale']), base, baseRef: 'main', head, title: 'Title', body: 'Body', changedFiles: 1, issues: [], issueError: false, open: true, writes: [], fail: false, afterWrite: null };
   const request = async ({ path: url }) => {
     if (url === 'user') return { id: 42 };
-    if (url.includes('/comments?')) return state.comments;
+    if (url.includes('/comments?')) {
+      const page = Number(new URL('https://example.invalid/' + url).searchParams.get('page'));
+      return state.comments.slice((page - 1) * 100, page * 100);
+    }
     if (url === 'graphql') {
       if (state.issueError) throw new Error('unavailable');
       return { data: { repository: { pullRequest: { closingIssuesReferences: { totalCount: state.issues.length, nodes: state.issues, pageInfo: { hasNextPage: false } } } } } };
@@ -52,6 +55,44 @@ test('preview is read only and approved apply preserves unmanaged labels; retry 
   assert.deepEqual(await applyLabels(result.preview, result.approval, f), { status: 'success', applied: [] });
   assert.deepEqual(f.state.writes, []);
   assert.equal(f.state.comments.length, 1);
+});
+
+test('exactly 100 comments without evidence are repaired without label writes', async t => {
+  const f = await fixture(['review:blocked', 'risk:high']); t.after(f.close);
+  f.state.comments = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, user: { id: 42 }, body: 'ordinary' }));
+  const { preview, approval } = await previewLabels(report(), f);
+  assert.deepEqual(await applyLabels(preview, approval, f), { status: 'success', applied: [] });
+  assert.deepEqual(f.state.writes, []);
+  assert.equal(f.state.comments.length, 101);
+  assert.equal(labelsModule.judgeLabelEvidence({ head, base, baseRef: 'main', labels: [...f.state.labels], comments: f.state.comments, commentsComplete: true, trustedAuthorId: 42 }).status, 'determined');
+});
+
+test('latest valid evidence after 200 comments is not duplicated', async t => {
+  const f = await fixture(['review:blocked', 'risk:high']); t.after(f.close);
+  f.state.comments = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, user: { id: 42 }, body: 'ordinary' }));
+  await f.postComment({ body: '<!-- samsara-pr-labels:v1 ' + JSON.stringify({ head, base, baseRef: 'main', labels: ['review:blocked', 'risk:high'] }) + ' -->' });
+  const { preview, approval } = await previewLabels(report(), f);
+  assert.deepEqual(await applyLabels(preview, approval, f), { status: 'success', applied: [] });
+  assert.deepEqual(f.state.writes, []);
+  assert.equal(f.state.comments.length, 201);
+});
+
+test('fresh approval repairs failed evidence posting after label writes and 100 comments', async t => {
+  const f = await fixture(); t.after(f.close);
+  f.state.comments = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, user: { id: 42 }, body: 'ordinary' }));
+  const first = await previewLabels(report(), f);
+  const failed = await applyLabels(first.preview, first.approval, { ...f, postComment: async () => { throw new Error('timeout'); } });
+  assert.equal(failed.status, 'partial_failure');
+  assert.equal(failed.uncertain, true);
+  f.state.writes.length = 0;
+  const retry = await previewLabels(report(), f);
+  assert.deepEqual(retry.preview.add, []);
+  assert.deepEqual(retry.preview.remove, []);
+  await assert.rejects(applyLabels(retry.preview, 'invalid', f), /approval/);
+  assert.deepEqual(await applyLabels(retry.preview, retry.approval, f), { status: 'success', applied: [] });
+  assert.deepEqual(f.state.writes, []);
+  assert.equal(f.state.comments.length, 101);
+  assert.equal(labelsModule.judgeLabelEvidence({ head, base, baseRef: 'main', labels: [...f.state.labels], comments: f.state.comments, commentsComplete: true, trustedAuthorId: 42 }).status, 'determined');
 });
 
 test('deletion between comment pages cannot cause reuse of an older marker', async t => {
