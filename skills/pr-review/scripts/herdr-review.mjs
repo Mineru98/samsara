@@ -20,8 +20,11 @@ export function routingEnvironment() {
   return env;
 }
 
+// A new pane's shell rewrites variables such as _, PWD, OLDPWD and SHLVL, so only compare what decides where the CLI sends data and how it authenticates.
+const routed = name => /^(?:ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CODE_SKIP_|AWS_|GOOGLE_|VERTEX_REGION_)|^(?:CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CONFIG_DIR|CLOUD_ML_REGION|NODE_EXTRA_CA_CERTS|(?:HTTPS?|ALL|NO)_PROXY)$/i.test(name);
+
 export function routingFingerprint(key, env) {
-  return mac(key, JSON.stringify(Object.entries(env).filter(([name]) => name !== 'HERDR_PANE_ID' && name !== 'HERDR_TAB_ID').sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
+  return mac(key, JSON.stringify(Object.entries(env).filter(([name]) => routed(name)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
 }
 
 export function routingDescription(env) {

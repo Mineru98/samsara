@@ -301,7 +301,12 @@ export async function reviewPr(options, { request, run = createHerdrReview(), ap
       return reservation;
     }
     const execution = await run(instructions, options.runDirectory, routing);
-    if (execution.agentExited !== true) return { state: 'hold', reason: execution.reason === 'routing_environment_changed' ? execution.reason : 'agent_exit_unconfirmed' };
+    if (execution.agentExited !== true) {
+      if (execution.reason !== 'routing_environment_changed') return { state: 'hold', reason: 'agent_exit_unconfirmed' };
+      // The routing hold happens before any input is sent, so no reviewer ran and the empty result releases the reservation.
+      releaseShared = (await finishFallback(reviewRequest, reservation.token, { agentExited: true })).state === 'failed';
+      return { state: 'hold', reason: execution.reason };
+    }
     let result;
     if (execution.ok) {
       try { result = parseClaudeOutput(execution.stdout); } catch {}
