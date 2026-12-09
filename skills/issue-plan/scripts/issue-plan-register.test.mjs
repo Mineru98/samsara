@@ -1221,7 +1221,7 @@ for (const mode of ['저장 실패', '프로세스 중단']) test(`최종 라벨
   assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes('P01'));
 });
 
-test('최종 확인 전 무효화 저장 자체가 실패하면 이전 완료 상태가 남는다', (t) => {
+test('최종 확인 전 무효화 저장이 실패해도 오래된 완료 상태를 보고하지 않는다', (t) => {
   const f = registrationFixture(t);
   f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
   const state = registerAll(f);
@@ -1255,7 +1255,12 @@ test('최종 확인 전 무효화 저장 자체가 실패하면 이전 완료 �
   assert.ok(!issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
   const status = f.run('status');
   assert.equal(status.status, 0, output(status));
-  assert.match(status.stdout, /^PLAN_COMPLETE=1$/m, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  delete f.env.NODE_OPTIONS;
+  const recovered = f.run('register');
+  assert.equal(recovered.status, 0, output(recovered));
+  assert.ok(issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
 });
 
 test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
