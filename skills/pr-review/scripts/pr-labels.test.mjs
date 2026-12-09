@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { previewLabels, applyLabels } from './pr-labels.mjs';
+import * as labelsModule from './pr-labels.mjs';
 import { collectLinkedIssues } from './linked-issues.mjs';
 
 const base = 'a'.repeat(40), head = 'b'.repeat(40);
@@ -15,8 +16,10 @@ const report = () => ({ target: { repo: 'owner/repo', number: 12 }, base: { sha:
 
 async function fixture(labels = ['status:open', 'manual', 'risk:low', 'review:human']) {
   const lockRoot = await mkdtemp(path.join(os.tmpdir(), 'pr-labels-'));
-  const state = { labels: new Set(labels), available: new Set(['risk:low', 'risk:medium', 'risk:high', 'review:human', 'review:blocked', 'review:stale']), base, baseRef: 'main', head, title: 'Title', body: 'Body', changedFiles: 1, issues: [], issueError: false, open: true, writes: [], fail: false, afterWrite: null };
+  const state = { comments: [], labels: new Set(labels), available: new Set(['risk:low', 'risk:medium', 'risk:high', 'review:human', 'review:blocked', 'review:stale']), base, baseRef: 'main', head, title: 'Title', body: 'Body', changedFiles: 1, issues: [], issueError: false, open: true, writes: [], fail: false, afterWrite: null };
   const request = async ({ path: url }) => {
+    if (url === 'user') return { id: 42 };
+    if (url.includes('/comments?')) return state.comments;
     if (url === 'graphql') {
       if (state.issueError) throw new Error('unavailable');
       return { data: { repository: { pullRequest: { closingIssuesReferences: { totalCount: state.issues.length, nodes: state.issues, pageInfo: { hasNextPage: false } } } } } };
@@ -33,10 +36,11 @@ async function fixture(labels = ['status:open', 'manual', 'risk:low', 'review:hu
     if (action === 'add') state.labels.add(label); else state.labels.delete(label);
     if (state.afterWrite) await state.afterWrite();
   };
-  return { state, request, write, lockRoot, close: () => rm(lockRoot, { recursive: true, force: true }) };
+  const postComment = async ({ body }) => { state.comments.push({ id: state.comments.length + 1, user: { id: 42 }, body }); };
+  return { state, request, write, postComment, lockRoot, close: () => rm(lockRoot, { recursive: true, force: true }) };
 }
 
-test('preview is read only and approved apply preserves unmanaged labels; retry writes nothing', async t => {
+test('preview is read only and approved apply preserves unmanaged labels; retry does not rewrite labels', async t => {
   const f = await fixture(); t.after(f.close);
   const result = await previewLabels(report(), f);
   assert.deepEqual(result.preview.add, ['review:blocked', 'risk:high']);
@@ -47,6 +51,39 @@ test('preview is read only and approved apply preserves unmanaged labels; retry 
   f.state.writes.length = 0;
   assert.deepEqual(await applyLabels(result.preview, result.approval, f), { status: 'success', applied: [] });
   assert.deepEqual(f.state.writes, []);
+  assert.equal(f.state.comments.length, 1);
+});
+
+test('deletion between comment pages cannot cause reuse of an older marker', async t => {
+  const f = await fixture(['review:blocked', 'risk:high']); t.after(f.close);
+  const { preview, approval } = await previewLabels(report(), f);
+  const marker = '<!-- samsara-pr-labels:v1 ' + JSON.stringify({ head, base, baseRef: 'main', labels: ['review:blocked', 'risk:high'] }) + ' -->';
+  const comments = Array.from({ length: 101 }, (_, i) => ({ id: i + 1, user: { id: 42 }, body: i === 0 ? marker : i === 100 ? '<!-- samsara-pr-labels:v1 broken -->' : 'ordinary' }));
+  const request = async args => {
+    if (!args.path.includes('/comments?')) return f.request(args);
+    const page = Number(new URL('https://example.invalid/' + args.path).searchParams.get('page'));
+    const result = comments.slice((page - 1) * 100, page * 100);
+    if (page === 1) comments.shift();
+    return result;
+  };
+  let posts = 0;
+  const result = await applyLabels(preview, approval, { ...f, request, postComment: async () => { posts++; } });
+  assert.equal(result.status, 'failure');
+  assert.equal(posts, 0);
+  assert.deepEqual(f.state.writes, []);
+});
+
+test('malformed comment fields prevent any evidence write', async t => {
+  const f = await fixture(['review:blocked', 'risk:high']); t.after(f.close);
+  const { preview, approval } = await previewLabels(report(), f);
+  for (const comment of [{ id: null, user: { id: 42 }, body: 'x' }, { id: 1, user: null, body: 'x' }, { id: 1, user: { id: 42 }, body: null }]) {
+    f.state.comments = [comment];
+    let posts = 0;
+    const result = await applyLabels(preview, approval, { ...f, postComment: async () => { posts++; } });
+    assert.equal(result.status, 'failure');
+    assert.equal(posts, 0);
+    assert.deepEqual(f.state.writes, []);
+  }
 });
 
 test('a conflicting approval from the same baseline cannot overwrite the first result', async t => {
@@ -425,11 +462,14 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.CALL_LOG, JSON.stringify({args, envHost: process.env.GH_HOST}) + '\\n');
 let labels = JSON.parse(fs.readFileSync(process.env.STATE_FILE));
-const endpoint = args.find(arg => arg === 'graphql' || arg.startsWith('repos/'));
+const endpoint = args.find(arg => arg === 'graphql' || arg === 'user' || arg.startsWith('repos/'));
 let output;
-if (endpoint === 'graphql') output = {data:{repository:{pullRequest:{closingIssuesReferences:{totalCount:0,nodes:[],pageInfo:{hasNextPage:false}}}}}};
+if (endpoint === 'user') output = { id: 42 };
+else if (endpoint.includes('/comments?')) output = [];
+else if (endpoint === 'graphql') output = {data:{repository:{pullRequest:{closingIssuesReferences:{totalCount:0,nodes:[],pageInfo:{hasNextPage:false}}}}}};
 else if (endpoint.includes('/pulls/')) output = {number:12,state:'open',base:{sha:'${base}',ref:'main',repo:{full_name:'owner/repo'}},head:{sha:'${head}'},title:'Title',body:'Body',changed_files:1};
 else if (args.includes('DELETE')) { labels = labels.filter(label => label !== decodeURIComponent(endpoint.split('/').at(-1))); output = {}; }
+else if (args.includes('POST') && endpoint.endsWith('/comments')) output = {};
 else if (args.includes('POST')) { labels.push(args.find(arg => arg.startsWith('labels[]=')).slice(9)); output = {}; }
 else if (endpoint.includes('/issues/')) output = labels.map(name => ({name}));
 else output = {name:decodeURIComponent(endpoint.split('/').at(-1))};
@@ -458,6 +498,117 @@ process.stdout.write(JSON.stringify(output));
   assert.ok(calls.some(call => call.args.includes('DELETE')));
   assert.ok(calls.some(call => call.args.includes('POST') && !call.args.includes('graphql')));
   assert.ok(calls.every(call => call.args.includes('--hostname') && call.args[call.args.indexOf('--hostname') + 1] === 'github.com'));
+});
+
+test('consumer requires a trusted latest marker matching head and managed labels', () => {
+  const marker = '<!-- samsara-pr-labels:v1 {"head":"' + head + '","base":"' + base + '","baseRef":"main","labels":["review:blocked","risk:high"]} -->';
+  const comments = [{ id: 1, user: { id: 42 }, body: marker }];
+  const judge = labelsModule.judgeLabelEvidence;
+  assert.equal(judge({ head, base, baseRef: 'main', labels: ['risk:high', 'review:blocked', 'manual'], comments, commentsComplete: true, trustedAuthorId: 42 }).status, 'determined');
+  for (const change of [
+    { head: 'c'.repeat(40) }, { base: 'c'.repeat(40) }, { baseRef: 'release' }, { baseRef: undefined }, { labels: ['risk:high', 'review:human'] },
+    { comments: [] }, { trustedAuthorId: 43 }, { commentsComplete: false },
+    { comments: [...comments, { id: 2, user: { id: 42 }, body: '<!-- samsara-pr-labels:v1 broken -->' }] },
+  ]) assert.equal(judge({ head, base, baseRef: 'main', labels: ['risk:high', 'review:blocked'], comments, commentsComplete: true, trustedAuthorId: 42, ...change }).status, 'undetermined');
+});
+
+test('approval gates evidence and comment failure is uncertain', async t => {
+  const f = await fixture(); t.after(f.close);
+  const { preview, approval } = await previewLabels(report(), f);
+  assert.deepEqual(f.state.comments, []);
+  await assert.rejects(applyLabels(preview, 'invalid', f));
+  assert.deepEqual(f.state.comments, []);
+  assert.equal((await applyLabels(preview, approval, f)).status, 'success');
+  assert.equal(labelsModule.judgeLabelEvidence({ head, base, baseRef: 'main', labels: [...f.state.labels], comments: f.state.comments, commentsComplete: true, trustedAuthorId: 42 }).status, 'determined');
+  f.state.comments.length = 0;
+  const failed = await applyLabels(preview, approval, { ...f, postComment: async () => { throw Error('timeout'); } });
+  assert.equal(failed.status, 'partial_failure');
+  assert.equal(failed.uncertain, true);
+});
+
+test('delayed old evidence makes the consumer undecided', async t => {
+  const f = await fixture([]); t.after(f.close);
+  const other = await fixture(); t.after(other.close);
+  const old = await previewLabels(report(), f);
+  let release, entered;
+  const wait = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { entered = resolve; });
+  const running = applyLabels(old.preview, old.approval, { ...f, postComment: async item => { entered(); await wait; await f.postComment(item); } });
+  await started;
+  f.state.head = 'c'.repeat(40);
+  const newer = report(); newer.head.sha = f.state.head; newer.snapshot.head.sha = f.state.head;
+  const next = await previewLabels(newer, f);
+  assert.equal((await applyLabels(next.preview, next.approval, { ...f, lockRoot: other.lockRoot })).status, 'success');
+  release();
+  assert.equal((await running).status, 'stale');
+  assert.equal(labelsModule.judgeLabelEvidence({ head: f.state.head, base: f.state.base, baseRef: f.state.baseRef, labels: [...f.state.labels], comments: f.state.comments, commentsComplete: true, trustedAuthorId: 42 }).status, 'undetermined');
+});
+
+test('a delayed old HEAD write can leave labels beside a newer result', async t => {
+  const f = await fixture([]); t.after(f.close);
+  const other = await fixture(); t.after(other.close);
+  const old = await previewLabels(report(), f);
+  let release, entered;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { entered = resolve; });
+  const delayed = applyLabels(old.preview, old.approval, { ...f, write: async item => { entered(); await waiting; await f.write(item); } });
+  await started;
+  f.state.head = 'c'.repeat(40);
+  const newer = report(); newer.head.sha = f.state.head; newer.snapshot.head.sha = f.state.head;
+  newer.risk.level = 'medium'; newer.blocking.status = 'absent';
+  const next = await previewLabels(newer, f);
+  assert.equal((await applyLabels(next.preview, next.approval, { ...f, lockRoot: other.lockRoot })).status, 'success');
+  release();
+  assert.equal((await delayed).status, 'stale');
+  assert.deepEqual([...f.state.labels].sort(), ['review:blocked', 'review:human', 'risk:medium']);
+  assert.equal(labelsModule.judgeLabelEvidence({ head: f.state.head, base: f.state.base, baseRef: f.state.baseRef, labels: [...f.state.labels], comments: f.state.comments, commentsComplete: true, trustedAuthorId: 42 }).status, 'undetermined');
+});
+
+test('independent executors converge on the same approved goal', { timeout: 30000 }, async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pr-label-race-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const f = await fixture([]); t.after(f.close);
+  const result = await previewLabels(report(), f);
+  const input = path.join(dir, 'preview.json');
+  await writeFile(input, JSON.stringify(result));
+  await writeFile(path.join(dir, 'gh'), `#!/usr/bin/env node
+const fs = require('node:fs'), path = require('node:path');
+const dir = process.env.RACE_DIR, actor = process.env.ACTOR, args = process.argv.slice(2);
+const endpoint = args.find(x => x === 'graphql' || x === 'user' || x.startsWith('repos/'));
+const pause = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+const wait = file => { const end = Date.now() + 15000; while (!fs.existsSync(path.join(dir, file))) { if (Date.now() > end) throw Error('barrier timeout ' + file); pause(); } };
+let output;
+if (endpoint === 'user') output = { id: 42 };
+else if (endpoint.includes('/comments?')) output = [];
+else if (endpoint === 'graphql') output = {data:{repository:{pullRequest:{closingIssuesReferences:{totalCount:0,nodes:[],pageInfo:{hasNextPage:false}}}}}};
+else if (endpoint.includes('/pulls/')) output = {number:12,state:'open',base:{sha:'${base}',ref:'main',repo:{full_name:'owner/repo'}},head:{sha:'${head}'},title:'Title',body:'Body',changed_files:1};
+else if (args.includes('POST') && endpoint.endsWith('/comments')) output = {};
+else if (args.includes('POST')) {
+  const label = args.find(x => x.startsWith('labels[]=')).slice(9);
+  if (label === 'review:blocked') {
+    fs.writeFileSync(path.join(dir, 'entered-' + actor), '');
+    wait('entered-' + (actor === 'a' ? 'b' : 'a'));
+    if (actor === 'a') wait('finished-b');
+  }
+  fs.writeFileSync(path.join(dir, encodeURIComponent(label)), '');
+  if (label === 'risk:high' && actor === 'b') fs.writeFileSync(path.join(dir, 'finished-b'), '');
+  output = {};
+} else if (endpoint.includes('/issues/')) output = ['review:blocked','risk:high'].filter(x => fs.existsSync(path.join(dir, encodeURIComponent(x)))).map(name => ({name}));
+else output = {name:decodeURIComponent(endpoint.split('/').at(-1))};
+process.stdout.write(JSON.stringify(output));
+`);
+  await chmod(path.join(dir, 'gh'), 0o755);
+  const run = actor => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [new URL('./pr-labels.mjs', import.meta.url).pathname, 'apply', input, result.approval], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HOME: path.join(dir, actor), RACE_DIR: dir, ACTOR: actor } });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', data => { stdout += data; });
+    child.stderr.on('data', data => { stderr += data; });
+    child.on('error', reject);
+    child.on('close', code => { try { resolve({ code, result: JSON.parse(stdout), stderr }); } catch (error) { reject(error); } });
+  });
+  const results = await Promise.all([run('a'), run('b')]);
+  assert.deepEqual(results.map(x => x.result.status), ['success', 'success']);
+  assert.ok((await readFile(path.join(dir, 'risk%3Ahigh'))) !== undefined);
 });
 
 test('unexpected managed label causes conflict instead of overwriting', async t => {
