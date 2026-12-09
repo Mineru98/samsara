@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeDependencies, predecessorNumbers, successorNumbers, findRepoRoot, readIssueSettings, resolveSetting } from './issue-common.mjs';
+import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting } from './issue-common.mjs';
 import { run } from './issue-exec.mjs';
 import { withLocks, writeFileAtomic } from './issue-lock.mjs';
 
@@ -48,7 +48,7 @@ function ledger(ctx, repo) {
 function save(ctx, value) { writeFileAtomic(ledgerPath(ctx), `${JSON.stringify(value, null, 2)}\n`); }
 function status(ctx, data) {
   const missing = ctx.plan.issues.filter(i => !data.entries[i.key]?.number).map(i => i.key);
-  const unresolved = ctx.plan.issues.filter(i => !data.entries[i.key]?.bodyDone || data.entries[i.key].relationsPending).map(i => i.key);
+  const unresolved = ctx.plan.issues.filter(i => data.entries[i.key]?.number && (!data.entries[i.key].bodyDone || data.entries[i.key].relationsPending)).map(i => i.key);
   const pendingMilestone = ctx.plan.issues.filter(i => !data.entries[i.key]?.milestoneDone).map(i => i.key);
   const tracking = Boolean(ctx.plan.trackingIssue && !data.tracking?.number);
   console.log(`UNREGISTERED=${JSON.stringify(missing)}`);
@@ -174,14 +174,61 @@ function applyMilestone(ctx, repo, data, issue) {
   entry.milestoneDone = true;
   save(ctx, data);
 }
+function expectedRelations(ctx, issue) {
+  return {
+    '선행 이슈': issue.predecessors.map(keyOf),
+    '후행 이슈': ctx.plan.issues.filter(candidate => candidate.predecessors.includes(`{{${issue.key}}}`)).map(candidate => candidate.key),
+  };
+}
+function relationBodyErrors(ctx, data, issue, body) {
+  const errors = [];
+  const lines = body.split(/\r?\n/);
+  for (const [heading, keys] of Object.entries(expectedRelations(ctx, issue))) {
+    const starts = lines.flatMap((line, index) => new RegExp(`^\\s*##\\s+${heading}(?:\\s+#+)?\\s*$`).test(line) ? [index] : []);
+    if (starts.length !== 1 || lines[starts[0]].trimEnd() !== `## ${heading}`) { errors.push(`${heading} 구역 누락 또는 중복`); continue; }
+    const section = [];
+    for (const line of lines.slice(starts[0] + 1)) {
+      if (/^ {0,3}#{1,2}\s/.test(line)) break;
+      if (/\{\{/.test(line)) errors.push('자리표시자 잔존');
+      const text = line.trim();
+      if (/^[-*]\s/.test(text) || text === '없음' || /#\d|https?:\/\//.test(text)) section.push(text);
+    }
+    const targets = keys.map(key => data.entries[key]);
+    if (targets.some(target => !target?.number)) { errors.push(`${heading} 대상 미등록`); continue; }
+    if (!keys.length) {
+      if (section.length !== 1 || section[0] !== '없음') errors.push(`${heading} 관계 불일치`);
+      continue;
+    }
+    const unmatched = new Set(keys);
+    for (const line of section) {
+      const item = line.match(/^[-*]\s+(?:\[[ xX]\]\s+)?(.*)$/)?.[1];
+      const key = keys.find(k => {
+        const entry = data.entries[k];
+        const link = `[#${entry.number}](${entry.url})`;
+        if (item === link || item === `${link} ${ctx.plan.issues.find(issue => issue.key === k).title}`) return true;
+        if (!item?.startsWith(`${link} `)) return false;
+        return !/#\d|https?:\/\//.test(item.slice(link.length));
+      });
+      if (!key || !unmatched.delete(key)) errors.push(`${heading} 링크 또는 관계 불일치`);
+    }
+    if (unmatched.size) errors.push(`${heading} 관계 누락`);
+  }
+  return errors;
+}
 function applyBody(ctx, repo, data, issue) {
   const entry = data.entries[issue.key];
-  const desired = render(ctx, issue, data, entry.initialBody);
-  if (/\{\{[^}]+\}\}/.test(desired)) return;
+  entry.bodyDone = false;
+  save(ctx, data);
   const remote = view(repo, entry.number);
-  if (remote.body !== desired) {
-    if (remote.body !== entry.initialBody) throw new Error(`${issue.key}: 원격 본문이 변경되어 자동으로 덮어쓰지 않는다`);
-    gh(['issue', 'edit', String(entry.number), '--repo', repo, '--body-file', bodyFile(ctx, issue.key, desired)]);
+  const errors = relationBodyErrors(ctx, data, issue, relationMarkdown(remote.body));
+  if (errors.length) {
+    const keys = [...new Set(Object.values(expectedRelations(ctx, issue)).flat())];
+    const replacements = keys.map(key => {
+      const target = data.entries[key];
+      const title = ctx.plan.issues.find(item => item.key === key).title;
+      return target?.number ? `{{${key}}} → [#${target.number}](${target.url}) ${title}` : `{{${key}}} → 미등록`;
+    });
+    throw new Error(`${entry.url}: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (${errors.join(', ')}). 치환: ${replacements.join('; ') || '없음'}`);
   }
   entry.bodyDone = true;
   save(ctx, data);
@@ -294,7 +341,7 @@ function relationLinksMatch(body, heading, number, url) {
   if (start < 0) return false;
   const matches = [];
   for (const line of lines.slice(start + 1)) {
-    if (/^#{1,2}\s/.test(line)) break;
+    if (/^ {0,3}#{1,2}\s/.test(line)) break;
     const item = line.match(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?(.*)$/)?.[1];
     if (!item || !new RegExp(`^\\[?#${number}\\b`).test(item)) continue;
     matches.push(item);
@@ -309,10 +356,10 @@ function verify(ctx, repo, data) {
     const e = data.entries[issue.key];
     if (!e?.number) { errors.push(`${issue.key}: 미등록`); continue; }
     if (!e.bodyDone || !e.milestoneDone || e.relationsPending) errors.push(`${issue.key}: 본문, 마일스톤 또는 관계 후처리 미완료`);
-    try { remotes.set(issue.key, view(repo, e.number)); } catch (err) { errors.push(`${issue.key}: ${err.message}`); }
+    try { const remote = view(repo, e.number); remote.relationBody = relationMarkdown(remote.body); remotes.set(issue.key, remote); } catch (err) { errors.push(`${issue.key}: ${err.message}`); }
   }
   const graph = new Map(), byNumber = new Map();
-  for (const [key, remote] of remotes) { byNumber.set(remote.number, key); graph.set(remote.number, { status: 'open', predecessors: predecessorNumbers(remote.body) }); }
+  for (const [key, remote] of remotes) { byNumber.set(remote.number, key); graph.set(remote.number, { status: 'open', predecessors: predecessorNumbers(remote.relationBody) }); }
   const order = new Map(ctx.plan.milestones.map(m => [m.name, m.order]));
   const titles = new Set();
   for (const issue of ctx.plan.issues) {
@@ -328,20 +375,20 @@ function verify(ctx, repo, data) {
     const labels = r.labels.map(l => typeof l === 'string' ? l : l.name);
     for (const label of [issue.type, ctx.plan.version]) if (!labels.includes(label)) errors.push(`${issue.key}: 라벨 누락 ${label}`);
     if (r.milestone?.title !== issue.milestone) errors.push(`${issue.key}: 마일스톤 불일치`);
-    if (/\{\{[^}]+\}\}/.test(r.body)) errors.push(`${issue.key}: 자리표시자 잔존`);
+    for (const problem of relationBodyErrors(ctx, data, issue, r.relationBody)) errors.push(`${issue.key}: ${problem}`);
     const expected = issue.predecessors.map(token => data.entries[keyOf(token)]?.number).filter(Boolean).sort((a, b) => a - b);
-    const actual = predecessorNumbers(r.body).sort((a, b) => a - b);
+    const actual = predecessorNumbers(r.relationBody).sort((a, b) => a - b);
     if (JSON.stringify(expected) !== JSON.stringify(actual)) errors.push(`${issue.key}: 계획 선행 관계 불일치`);
     for (const p of actual) {
       const parent = remotes.get(byNumber.get(p));
-      if (!parent || !successorNumbers(parent.body).includes(r.number)) errors.push(`${issue.key}: 선후 관계 대칭 누락 #${p}`);
-      if (parent && !relationLinksMatch(r.body, '선행 이슈', p, parent.url)) errors.push(`${issue.key}: 선행 링크 불일치 #${p}`);
+      if (!parent || !successorNumbers(parent.relationBody).includes(r.number)) errors.push(`${issue.key}: 선후 관계 대칭 누락 #${p}`);
+      if (parent && !relationLinksMatch(r.relationBody, '선행 이슈', p, parent.url)) errors.push(`${issue.key}: 선행 링크 불일치 #${p}`);
       if (parent && order.get(parent.milestone?.title) > order.get(r.milestone?.title)) errors.push(`${issue.key}: 마일스톤 순서 위반`);
     }
-    for (const n of successorNumbers(r.body)) {
+    for (const n of successorNumbers(r.relationBody)) {
       const child = remotes.get(byNumber.get(n));
-      if (!child || !predecessorNumbers(child.body).includes(r.number)) errors.push(`${issue.key}: 선후 관계 대칭 누락 #${n}`);
-      if (child && !relationLinksMatch(r.body, '후행 이슈', n, child.url)) errors.push(`${issue.key}: 후행 링크 불일치 #${n}`);
+      if (!child || !predecessorNumbers(child.relationBody).includes(r.number)) errors.push(`${issue.key}: 선후 관계 대칭 누락 #${n}`);
+      if (child && !relationLinksMatch(r.relationBody, '후행 이슈', n, child.url)) errors.push(`${issue.key}: 후행 링크 불일치 #${n}`);
     }
   }
   if (analyzeDependencies(graph).cycles.length) errors.push('등록된 이슈의 선행 관계에 순환이 있다');
