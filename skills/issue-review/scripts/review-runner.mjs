@@ -3,9 +3,9 @@ import { randomBytes } from 'node:crypto';
 import { access, lstat, mkdir, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-function command(binary, args, timeout, json = true) {
+function command(binary, args, timeout, json = true, buffer = false) {
   return new Promise((resolve, reject) => {
-    const child = execFile(binary, args, { timeout, maxBuffer: 1024 * 1024 }, (error, stdout) => {
+    const child = execFile(binary, args, { timeout, maxBuffer: 1024 * 1024 + 1, ...(buffer ? { encoding: 'buffer' } : {}) }, (error, stdout) => {
       if (error) reject(error);
       else if (!json) resolve(stdout);
       else {
@@ -17,10 +17,17 @@ function command(binary, args, timeout, json = true) {
   });
 }
 
+const validSha = (value) => typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value);
+
 function validate(request) {
-  if (!request || typeof request !== 'object' || !Number.isSafeInteger(request.issue) || request.issue < 1 ||
+  const target = request?.target;
+  const validTarget = target === undefined
+    ? Number.isSafeInteger(request?.issue) && request.issue > 0
+    : target?.kind === 'pr' && validSha(target.headSha) && validSha(target.baseSha) &&
+      (request.issue === undefined || (Number.isSafeInteger(request.issue) && request.issue > 0));
+  if (!request || typeof request !== 'object' || !validTarget ||
       !/^[a-zA-Z0-9_-]{1,128}$/.test(request.runId ?? '') ||
-      !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(request.targetSha ?? '') ||
+      !validSha(request.targetSha) ||
       !['claude', 'codex', 'agy'].includes(request.host) ||
       typeof request.workspaceId !== 'string' || !request.workspaceId ||
       !path.isAbsolute(request.workspacePath ?? '') || !path.isAbsolute(request.resultPath ?? '') || request.input == null) {
@@ -52,13 +59,56 @@ function validResult(result, preview) {
     actual.length === expected.length && new Set(actual).size === actual.length && actual.every((file) => expected.includes(file));
 }
 
+async function validPrFindingLocations(result, request, workspace, timeoutMs) {
+  try {
+    const counts = new Map();
+    for (const finding of result.findings) {
+      if (!result.coverage.reviewed_paths.includes(finding.path) || !['base', 'head'].includes(finding.side)) return false;
+      const key = JSON.stringify([finding.side, finding.path]);
+      if (!counts.has(key)) {
+        const sha = finding.side === 'base' ? request.input.preview.merge_base : request.target.headSha;
+        const entry = await command('git', ['-C', workspace, '--literal-pathspecs', 'ls-tree', '-z', sha, '--', finding.path], timeoutMs, false);
+        const match = /^(100644|100755) blob ([a-f0-9]+)\t([^\0]+)\0$/.exec(entry);
+        if (!match || match[3] !== finding.path) return false;
+        const size = Number((await command('git', ['-C', workspace, 'cat-file', '-s', match[2]], timeoutMs, false)).trim());
+        if (!Number.isSafeInteger(size) || size > 1024 * 1024) return false;
+        const bytes = await command('git', ['-C', workspace, 'cat-file', 'blob', match[2]], timeoutMs, false, true);
+        if (bytes.includes(0)) return false;
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        counts.set(key, text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0);
+      }
+      if (finding.end_line > counts.get(key)) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
 async function targetMatches(request, workspace, timeoutMs) {
   if (request.input?.targetSha !== request.targetSha || request.input?.preview?.to !== request.targetSha) return false;
   const paths = [':/', ':(top,exclude).issue'];
   try {
-    const target = (await command('git', ['-C', workspace, 'rev-list', '-1', 'HEAD', '--', ...paths], timeoutMs, false)).trim();
-    const dirty = await command('git', ['-C', workspace, 'status', '--porcelain', '--untracked-files=all', '--', ...paths], timeoutMs, false);
-    return target === request.targetSha && !dirty.trim();
+    const bare = (await command('git', ['-C', workspace, 'rev-parse', '--is-bare-repository'], timeoutMs, false)).trim() === 'true';
+    if (!bare) {
+      const dirty = await command('git', ['-C', workspace, '-c', 'core.fsmonitor=false', 'status', '--porcelain', '--untracked-files=all', '--', ...paths], timeoutMs, false);
+      if (dirty.trim()) return false;
+    } else if (request.target === undefined) return false;
+    if (request.target === undefined) {
+      const target = (await command('git', ['-C', workspace, 'rev-list', '-1', 'HEAD', '--', ...paths], timeoutMs, false)).trim();
+      return target === request.targetSha;
+    }
+    const { headSha, baseSha } = request.target;
+    if (headSha !== request.targetSha) return false;
+    const head = (await command('git', ['-C', workspace, 'rev-parse', '--verify', 'HEAD^{commit}'], timeoutMs, false)).trim();
+    const mergeBase = (await command('git', ['-C', workspace, 'merge-base', baseSha, headSha], timeoutMs, false)).trim();
+    const preview = request.input.preview;
+    const files = preview?.reviewable_files;
+    if (head !== headSha || preview?.merge_base !== mergeBase || !Array.isArray(files) ||
+        !Number.isSafeInteger(preview.reviewable_count) || preview.reviewable_count !== files.length || files.length === 0) return false;
+    const names = files.map((file) => file?.path);
+    if (names.some((name) => typeof name !== 'string' || !name.trim()) || new Set(names).size !== names.length) return false;
+    const changed = await command('git', ['-C', workspace, 'diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', '--no-renames', mergeBase, headSha, '--'], timeoutMs, false);
+    const changedPaths = new Set(changed.split('\0').filter(Boolean));
+    return names.length === changedPaths.size && names.every((name) => changedPaths.has(name));
   } catch { return false; }
 }
 
@@ -87,6 +137,7 @@ export async function finishFallback(request, token, { timeoutMs = 10000, agentE
     if (result?.runId !== request.runId || result?.targetSha !== request.targetSha ||
         !validResult(result, request.input.preview)) failure = 'fallback_result_invalid';
     else if (!await targetMatches(request, workspace, timeoutMs)) failure = 'target_mismatch';
+    else if (request.target?.kind === 'pr' && !await validPrFindingLocations(result, request, workspace, timeoutMs)) failure = 'fallback_result_invalid';
     if (failure) {
       try { await rm(claim, { recursive: true }); }
       catch { return { state: 'hold', reason: 'claim_release_failed' }; }
