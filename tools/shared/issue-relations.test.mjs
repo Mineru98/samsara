@@ -67,6 +67,16 @@ test('#471 ready: 선행·관계가 없거나 모두 끝났으면 ready 이고 �
   assert.deepEqual(done.blockers, [{ number: 5, done: true }, { number: 6, done: true }]);
 });
 
+test('코드 예시가 아닌 실제 본문 선행만 착수를 차단한다', () => {
+  const example = '```md\n## 선행 이슈\n- #999\n## 후행 이슈\n- #998\n```\n\n';
+  const ready = evaluateGate(tracker({ 7: { body: example + pred(5) }, 5: { state: 'CLOSED' }, 999: {} }), 7);
+  assert.equal(ready.gate, 'ready');
+  assert.deepEqual(ready.blockers, [{ number: 5, done: true }]);
+  const blocked = evaluateGate(tracker({ 7: { body: example + pred(5) }, 5: {}, 999: {} }), 7);
+  assert.equal(blocked.gate, 'blocked');
+  assert.deepEqual(blocked.blockers, [{ number: 5, done: false }]);
+});
+
 test('#471 BLOCKED_BY: 본문에는 없고 Blocked by 에만 있는 끝나지 않은 선행도 막는다', () => {
   const r = evaluateGate(tracker({ 7: { body: '## 선행 이슈\n\n없음\n', blockedBy: list([node(5)]) }, 5: {} }), 7);
   assert.equal(r.gate, 'blocked');
