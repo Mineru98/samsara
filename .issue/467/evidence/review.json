@@ -4,25 +4,146 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "26c6ddb840223d703d965d2abd056986d63e93e8",
-  "reviewedSha": "bc5ab5ed2247bcbfbc3995504695fe25b7ce64fc",
+  "mergeBase": "ec650242f15978ab576e15bbed122a9f9274a274",
+  "reviewedSha": "6f1ff6e32db53980db37eb676648a062a16534f3",
   "coverage": {
-    "total_files": 14,
+    "total_files": 16,
     "reviewed_files": 11,
     "skipped_files": [
       {
         "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성된 폐쇄 계약 번들. 배포 검증에서 사본과 원본 일치를 확인했다."
+        "reason": "생성된 번들(해시 한 줄 변경). node scripts/build-phase-capability-bundle.mjs --check 로 3개 사본이 생성기와 일치함(147/147)을 확인해 리뷰에서 제외"
       },
       {
         "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성된 폐쇄 계약 번들. 배포 검증에서 사본과 원본 일치를 확인했다."
+        "reason": "생성된 번들(해시 한 줄 변경). node scripts/build-phase-capability-bundle.mjs --check 로 생성기와 일치함을 확인해 리뷰에서 제외"
       },
       {
         "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "생성된 폐쇄 계약 번들. 배포 검증에서 사본과 원본 일치를 확인했다."
+        "reason": "생성된 번들(해시 한 줄 변경). node scripts/build-phase-capability-bundle.mjs --check 로 생성기와 일치함을 확인해 리뷰에서 제외"
+      },
+      {
+        "path": "skills/issue-review/scripts/review-runner.mjs",
+        "reason": "tools/shared/review-runner.mjs 의 생성 사본. diff 로 바이트 동일함과 build-shared-modules --check 일치를 확인했고, 리뷰와 지적은 원본 tools/shared/review-runner.mjs 에서 수행"
+      },
+      {
+        "path": "skills/pr-review/scripts/review-runner.mjs",
+        "reason": "tools/shared/review-runner.mjs 의 생성 사본. cmp 로 바이트 동일함과 build-shared-modules --check 일치를 확인했고, 리뷰와 지적은 원본 tools/shared/review-runner.mjs 에서 수행"
       }
     ]
   },
-  "findings": []
+  "findings": [
+    {
+      "path": "skills/pr-review/scripts/herdr-review.mjs",
+      "start_line": 23,
+      "end_line": 25,
+      "category": "bug",
+      "severity": "high",
+      "content": "routingFingerprint 는 HERDR_PANE_ID·HERDR_TAB_ID 만 빼고 프로세스 환경 전체를 HMAC 으로 비교한다. 실제 herdr 경로는 121행의 셸 명령 문자열(`/usr/bin/env -u NODE_OPTIONS -u NODE_PATH node … --worker dir`)을 `herdr pane run` 으로 87행에서 만든 새 탭(`--cwd os.tmpdir()`)의 셸에서 실행한다. 이때 셸이 명령마다 다시 쓰는 `_`(bash·zsh 모두 `/usr/bin/env` 로 설정), zsh 의 OLDPWD, 새 pane 의 PWD, Claude Code 세션에만 있는 CLAUDECODE·CLAUDE_CODE_* 같은 변수가 부모와 반드시 달라진다. 그래서 129행에서 매번 routing_environment_changed 로 보류되고 herdr 경로로는 입력이 한 번도 전달되지 않는다. 또 pr-review.mjs 304행 때문에 공유 예약(~/.cache/samsara/pr-review/<hash>)과 bare 저장소의 .issue/review-runner/active 가 그대로 남아, 같은 PR 을 다시 실행하면 launch_conflict 가 된다. 확인 방법: 스크래치패드에 가짜 herdr 를 두었다. status 는 running, tab create 는 pane id 를 돌려주고, pane run 은 부모와 같은 env 로 `/bin/bash -c <command>`(cwd=tmpdir)를 실행한다. 부모 cwd 도 /tmp 로 맞춰 가장 유리한 조건에서 reviewPr 를 실행했는데 결과가 {state:hold, reason:routing_environment_changed} 였고, 공유 잠금 1개와 runner claim(fallback-token, request.json)이 남는 것을 재현했다. 같은 명령을 bash 로 실행하면 `_` 가, zsh 로 실행하면 `_`·OLDPWD 가 바뀌는 것도 따로 확인했다. 기존 테스트는 worker 를 셸 없이 spawn 하거나 dash 로 실행해 이 차이가 드러나지 않는다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 303,
+      "end_line": 304,
+      "category": "bug",
+      "severity": "medium",
+      "content": "herdr-review 가 아무 프로세스도 띄우지 않고 실패하는 경우가 있다. herdr 서버는 실행 중인데 HERDR_WORKSPACE_ID 가 없는 경우(herdr-review.mjs 82-83행 workspace_unknown), 81행 status_unknown, 108·129행 routing 불일치가 그렇다. 이때도 결과는 agentExited:false 로 돌아오고, 304행은 이를 종료 미확인과 같게 보고 releaseShared=false 인 채 반환한다. 그래서 실행된 리뷰어가 없는데도 공유 예약과 runner claim 이 영구히 남는다. 반환값에는 token 이 없다. CLI 의 finish 는 417행에서 항상 hold 를 돌려주고 discard-completed 는 ready 파일을 요구하므로, 지원되는 해제 경로가 없다. 결국 사용자가 캐시와 bare 저장소의 claim 디렉터리를 직접 지워야 한다. 확인 방법: PATH 앞에 status 에만 running 으로 답하는 가짜 herdr 를 두고 HERDR_WORKSPACE_ID 를 지운 채 reviewPr 를 두 번 실행했다. herdr 호출은 [status --json] 하나뿐이었다. 첫 실행은 hold/agent_exit_unconfirmed 였고 공유 잠금 1개와 runner claim 이 남았다. 두 번째 실행은 hold/launch_conflict 였다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 296,
+      "end_line": 296,
+      "category": "bug",
+      "severity": "medium",
+      "content": "capturePrSnapshot 은 연결 이슈 수집이 incomplete 여도 스냅샷을 complete 로 둔다(pr-snapshot.mjs 166행, fail 호출 없음). buildReport 345행은 이 상태를 누락 증거로 보고하도록 만들어져 있다. 그런데 296행에서 전송 직전에 부르는 checkPrSnapshot 은 checkLinked 기본값 true 로 연결 이슈를 다시 수집한다. pr-snapshot.mjs 109-115행에서 수집이 complete 가 아니면 status 가 unavailable 이 되고, 결과는 transmission_stale 보류다. 그래서 closingIssuesReferences 일부를 읽을 수 없는 PR(권한 없는 다른 저장소 이슈, GraphQL 오류 등)은 사용자가 SHA 를 승인한 뒤에도 항상 보류된다. 345행 경로에는 도달하지 못하고, 사유도 stale 로 잘못 표시된다. 확인 방법: graphql 이 errors 를 돌려주는 mock 으로 reviewPr 를 실행했다. snapshot.completeness=complete, linkedIssues.status=incomplete 인데 결과는 {hold, transmission_stale} 였고 run 은 0회 호출됐다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 183,
+      "end_line": 183,
+      "category": "bug",
+      "severity": "medium",
+      "content": "세 번째 비밀 패턴은 token|secret|password 등의 단어 뒤에 =/: 와 8자 이상 값이 오면 모두 비밀로 판정한다. 202행 inspect 는 diff 와 함께 base/head 전체 파일 내용(fileContexts)까지 검사한다. 그래서 `const token = randomBytes(32).toString('hex');`, `password: hashPassword(input.value),`, `const secret = process.env.APP_SECRET;` 같은 평범한 코드가 든 변경 파일 하나만 있어도 292행에서 전체 리뷰가 transmission_sensitive 로 보류된다. 이 PR 의 tools/shared/review-runner.mjs 210행(merge-base 사본에도 같은 줄이 있다)도 이 패턴에 걸린다. 따라서 이 스킬로는 이 PR 이나 review-runner 를 건드리는 PR 을 리뷰할 수 없다. 확인 방법: 위 세 줄을 각각 head 내용으로 둔 fixture 로 reviewPr 를 실행했다. 세 경우 모두 hold/transmission_sensitive(진단 위치 /payload/input/snapshot/diff, /payload/input/fileContexts/0/head)였고 run 은 0회였다. 같은 정규식을 이 PR 파일에 적용해 review-runner.mjs 세 사본의 210행이 매치되는 것도 확인했다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 309,
+      "end_line": 317,
+      "category": "bug",
+      "severity": "medium",
+      "content": "부모는 컨텍스트가 unavailable 인 경로(1MiB 초과, 57행 8MiB 예산 소진, 바이너리, 정책 제외)를 reviewed_paths 에서 빼 skipped 로 옮긴다. 하지만 그 경로의 findings 는 그대로 남긴다. 공용 runner 의 validPrFindingLocations(tools/shared/review-runner.mjs 66행)는 reviewed_paths 에 없는 경로의 지적이 하나만 있어도 결과 전체를 무효로 만든다. 크기 초과 파일도 diff 는 모델에 전송된다(277-282행은 .issue 구간만 제거한다). 그래서 리뷰어가 그 diff 에 지적 하나만 남겨도 다른 파일의 정상 지적까지 모두 버려지고 결과가 failed/fallback_result_invalid 가 된다. 확인 방법: head 파일이 1MiB 를 넘는 fixture 에서 같은 coverage 로 실행했다. 지적 0개일 때는 completed(completeness incomplete, reviewScope partial)였고, head 2행 지적 1개를 더하면 {failed, fallback_result_invalid} 가 됐다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 359,
+      "end_line": 376,
+      "category": "bug",
+      "severity": "medium",
+      "content": "연결 이슈 완료 기준 중 하나라도 status 가 met 이 아니면(unmet 포함) 361행에서 criteriaComplete=false 가 된다. 이 값이 376행 complete 계산에 들어가 completeness 가 incomplete 가 되고, 383행 때문에 risk 도 unknown 으로 바뀐다. SKILL.md 는 completeness 를 \"수집 및 리뷰 범위\"로 정의한다. 리뷰어가 근거를 들어 unmet 으로 판정한 것은 범위 누락이 아니라 리뷰 결론이다. 그런데도 기준 미충족을 찾아낸 전체·최신 리뷰가 미완료로 표시되고, 확정 위험은 사라져 observedRisk 에만 남는다. 확인 방법: buildReport 에 같은 스냅샷과 결과를 주고 criteria_evaluations 의 status 만 바꿔 실행했다. met 이면 complete, risk high, blocking none_identified 였고, unmet 이면 incomplete, risk unknown, blocking unknown 이었다. 기존 테스트는 unknown 과 met 만 다루고 unmet 은 다루지 않는다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 307,
+      "end_line": 321,
+      "category": "bug",
+      "severity": "low",
+      "content": "307행은 parseClaudeOutput 의 모든 예외를 삼키고, execution.ok=false 인 경우도 같은 경로로 보낸다. 그 결과 321행은 모든 실패를 failed/review_boundary_unverified 하나로 보고한다. 도구 사용(실제 경계 위반), CLI 비정상 종료(인증 실패, 프롬프트 길이 초과 등), 코드펜스로 감싼 JSON 처럼 형식만 어긋난 출력을 구분할 수 없다. 사용자는 이를 도구 경계 위반으로 오해하게 되고, 형식만 어긋난 리뷰 결과도 그대로 버려진다. 57행 fileContexts 예산이 8MiB 라 모델 컨텍스트를 넘는 입력도 이 사유로만 나타난다. 이 PR 은 base/head 파일 내용과 diff 를 합쳐 대략 1.1MB 이고, files[].patch 중복까지 더하면 약 1.6MB 다. 확인 방법: run mock 으로 세 경우를 넣었다. ```json 펜스로 감싼 정상 결과, is_error 결과와 ok:false, tool_use 이벤트다. 세 경우 모두 {failed, review_boundary_unverified} 였다."
+    },
+    {
+      "path": "skills/pr-review/scripts/linked-issues.mjs",
+      "start_line": 27,
+      "end_line": 36,
+      "category": "bug",
+      "severity": "low",
+      "content": "criteria() 는 하위 제목(### …)과 도입 문장까지 완료 기준 섹션에 넣는다. acceptanceItems 는 목록이 아닌 줄을 새 항목으로 만들거나 직전 항목 뒤에 붙인다. 그래서 도입 문장과 하위 제목이 기준 항목이 되거나 다른 항목에 섞인다. 모델은 이런 가짜 기준까지 met 으로 판정해야 하고, 그렇지 못하면 buildReport 가 incomplete 로 만든다. 확인 방법: acceptanceItems 에 \"## 완료 기준\\n다음을 모두 만족한다.\\n### 기능\\n- A 동작\\n- B 동작\\n### 테스트\\n- 단위 테스트 추가\" 를 넣었다. 결과는 [\"다음을 모두 만족한다.\\n### 기능\", \"- A 동작\", \"- B 동작\\n### 테스트\", \"- 단위 테스트 추가\"] 였다."
+    },
+    {
+      "path": "skills/pr-review/scripts/linked-issues.mjs",
+      "start_line": 73,
+      "end_line": 73,
+      "category": "bug",
+      "severity": "low",
+      "content": "연결 이슈 스냅샷에 updatedAt 을 저장하고, pr-snapshot.mjs 112행은 다시 수집한 결과 전체를 JSON 문자열로 비교한다. GitHub 이슈의 updatedAt 은 본문과 완료 기준이 그대로여도 댓글, 라벨, 담당자가 바뀌면 갱신된다. 그래서 승인 대기 중이나 리뷰 중에 연결 이슈에 댓글 하나만 달려도 stale 이 된다. 그러면 전송 전에는 pr-review.mjs 296행에서 transmission_stale 로 막히고, 확정 시에는 incomplete 와 risk unknown 이 된다. 이 저장소처럼 이슈에 증거 댓글을 남기는 워크플로에서는 자주 일어난다. 확인 방법: 코드를 읽었다. 기존 테스트(pr-review.test.mjs 1241-1245)도 updatedAt 만 바꿔 stale 이 되는 것을 보여 준다."
+    },
+    {
+      "path": "skills/pr-review/scripts/herdr-review.test.mjs",
+      "start_line": 207,
+      "end_line": 211,
+      "category": "test",
+      "severity": "low",
+      "content": "routing 관련 테스트는 worker 를 셸 없이 spawn(process.execPath, …, {env:{...process.env}})으로 띄운다. pr-review.test.mjs 487행 CLI 테스트의 가짜 herdr 도 cwd 변경 없이 dash(/bin/sh -c)로 실행한다. 실제 herdr pane 은 새 탭의 셸이 `_`·OLDPWD 같은 변수를 바꾸므로, 이 테스트로는 routingFingerprint 가 실제 pane 에서 항상 불일치하는 문제(herdr-review.mjs 23-25행 지적)를 잡을 수 없다. 확인 방법: 같은 worker 명령을 /bin/sh(dash), /bin/bash, zsh 로 실행해 부모와 환경을 비교했다. dash 는 차이가 없었고, bash 는 `_` 가, zsh 는 OLDPWD·`_` 가 달랐다."
+    },
+    {
+      "path": "skills/issue-review/scripts/review-runner.test.mjs",
+      "start_line": 418,
+      "end_line": 431,
+      "category": "test",
+      "severity": "low",
+      "content": "이 테스트는 bare 저장소에 diff.external 을 설정하고 마커 파일이 생기지 않았다고 단언한다. 하지만 runner 가 실행하는 git diff 는 --name-only 뿐이라 --no-ext-diff 가 없어도 외부 diff 는 실행되지 않는다. 따라서 418-421행 설정과 431행 단언은 지키는 동작이 없다. 확인 방법: 스크래치패드 저장소에 diff.external 을 설정했다. --no-ext-diff 없이 git diff --name-only 를 실행하면 마커가 생기지 않았고, 일반 git diff 를 실행했을 때만 마커가 생겼다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 391,
+      "end_line": 392,
+      "category": "style",
+      "severity": "low",
+      "content": "규칙 체크리스트의 중첩 삼항 금지에 어긋난다. 391행 blocking.status 와 392행 labelPreview.nextAction 이 중첩 삼항 한 줄에 판정 규칙을 담고 있어, 차단 여부와 다음 행동 판정의 우선순위를 읽기 어렵다. herdr-review.mjs 24행의 정렬 비교자도 같은 형태다. 확인 방법: 코드를 읽었다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-snapshot.mjs",
+      "start_line": 112,
+      "end_line": 115,
+      "category": "style",
+      "severity": "low",
+      "content": "112행 linkedIssuesFreshness 와 115행 최종 status 계산이 중첩 삼항이다. stale 이 unavailable 보다 우선하는 freshness 판정 순서가 식 안에 숨어 있어, 규칙 체크리스트의 중첩 삼항 금지에 어긋난다. 확인 방법: 코드를 읽었다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 3,
+      "end_line": 9,
+      "category": "style",
+      "severity": "low",
+      "content": "node:fs/promises 를 3행과 9행에서 두 번 import 한다(9행은 open 만 따로 가져온다). 규칙 체크리스트의 중복 코드 항목에 해당하며, 3행 import 하나로 합칠 수 있다. 확인 방법: 코드를 읽었다."
+    }
+  ]
 }
