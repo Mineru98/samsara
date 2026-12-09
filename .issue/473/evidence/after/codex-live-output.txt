@@ -1,0 +1,24 @@
+# 실제 Codex 설치본 검증 출력 발췌
+
+검증 대상의 hooks.json, start-gate.mjs, start-gate-patch.mjs는 원본 수정 파일, 독립 archive, 임시 설치본 사이에 각각 동일했다. 이후 원본 파일 해시도 동일한 것을 확인했다. 세 파일은 코드 커밋 3f97d100에 포함되어 있다.
+
+## gate 기록 전
+
+file= 'baseline\n'
+Codex 도구 라우터: Command blocked by PreToolUse hook. Hook은 gate 실행을 안내했다.
+임시 경로와 테스트 입력은 이 발췌에서 생략했다. 편집 시도 후 별도 파일 읽기에서 기존 내용이 유지됐다.
+
+## 합성 ready 기록 후
+
+file= 'updated\n'
+item.started file_change in_progress
+item.completed file_change completed
+임시 경로는 이 발췌에서 생략했다. 합성 ready는 실제 이슈 승인이나 gate 조회 결과가 아니다.
+
+## 조회와 한계
+
+git status 조회는 성공했다. 일반 파일 내용 조회 한 건은 PreToolUse hook에서 차단됐다. 설치본 hook에 합성 입력을 직접 전달했을 때 deny JSON이 관찰됐지만, 실제 Claude Code 호스트가 이 JSON을 수신했는지는 검증하지 않았다.
+
+첫 격리 시도는 /dev/null 읽기 전용 오류로 Git 조회에 실패해 gate 결과에서 제외했다. 수정된 격리 fixture에서 위 Codex gate 전후를 실행했다. 실행 중 원본 HEAD는 증거 기준 커밋에서 코드 커밋으로 바뀌었으나, 검증 대상 세 hook 파일의 시작·종료 원본 해시는 archive와 설치본에 각각 일치했다.
+
+원시 세션 로그와 인증 사본은 요청에 따라 삭제됐다. 이 문서는 실행 담당자가 이미 확인한 도구 출력에서 비밀과 임시 경로를 제거해 재구성한 발췌이며, 원시 로그가 보존됐다는 뜻이 아니다. 인증 사본과 임시 HOME이 있던 /var/tmp/gate491.mGiz4oCy가 없는 것을 별도로 확인했다.
