@@ -4,21 +4,45 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
-  "reviewedSha": "6f2facbc277368131c7779c3f16eadd4ab50e8d1",
+  "mergeBase": "1b63b6223e1b086db17e52b59ac07d7a1e079bfe",
+  "reviewedSha": "c1ca1c8e8c72547cf4eebd9a987d101bc8ef737d",
   "coverage": {
-    "total_files": 11,
-    "reviewed_files": 11,
+    "total_files": 21,
+    "reviewed_files": 21,
     "skipped_files": []
   },
   "findings": [
     {
       "path": "skills/issue-review/scripts/review-runner.mjs",
-      "start_line": 59,
-      "end_line": 61,
+      "start_line": 81,
+      "end_line": 85,
       "category": "bug",
       "severity": "medium",
-      "content": "finding의 path는 빈 문자열이 아닌지만, 위치는 양의 정수와 순서만 검사하므로 리뷰 대상에 없거나 존재하지 않는 파일과 실제 파일 길이를 벗어난 줄도 유효하다고 처리한다. record 역시 이 위치를 검증하지 않아 잘못된 finding이 review.json에 확정된다. 합성 저장소에서 대상 a.js가 한 줄뿐인데 missing.js의 999행을 가리키는 finding을 넣자 fallback이 completed를 반환하고 record도 STATUS=reviewed로 저장했다. 대상 커밋에서 finding 경로와 줄 범위가 실제 위치에 해당하는지 검증해야 한다. 삭제된 파일을 지적할 경우에는 해당 diff의 이전 버전 위치를 다룰 별도 규칙이 필요하다."
+      "content": "실행기가 예약한 결과 파일의 dev/ino는 기동 함수 내부에만 남고 finishFallback에서는 파일 유형과 권한만 확인한다. 리뷰어가 예약 파일을 삭제한 뒤 같은 경로에 mode 0600인 새 파일을 rename하는 경우에도 completed로 수락되어, 예약된 inode를 유지해야 하는 결과 소유권 계약을 검증하지 못한다. record 역시 inode를 비교하지 않는다."
+    },
+    {
+      "path": "skills/issue-review/scripts/review-runner.mjs",
+      "start_line": 128,
+      "end_line": 134,
+      "category": "bug",
+      "severity": "medium",
+      "content": "workspacePath가 실제 Git 워크트리 최상위인지 확인하지 않고 해당 경로 아래에 예약을 만든다. 호출자가 저장소 하위 디렉터리를 절대 workspacePath로 넘기면 예약이 하위 디렉터리의 .issue에 생긴다. 그 경로가 Git에서 무시되지 않으면 실행기가 자신의 예약을 미커밋 변경으로 감지해 hold 하고, 무시된다면 fallback 후 record가 Git 최상위 .issue에서 예약을 찾아 기록하지 못한다. 루트와 하위 경로의 예약이 분리되므로 상호 배제도 깨진다."
+    },
+    {
+      "path": "skills/issue-review/scripts/review-runner.mjs",
+      "start_line": 47,
+      "end_line": 52,
+      "category": "bug",
+      "severity": "medium",
+      "content": "findings의 path는 빈 문자열이 아닌지만 검사하며 대상 커밋에 해당 파일과 라인이 존재하는지 확인하지 않는다. 예를 들어 리뷰어가 존재하지 않는 경로에 high 지적을 반환해도 finishFallback과 record가 수락하여 잘못된 차단 지적이 review.json에 확정된다. review-runner.test.mjs의 164행도 한 줄짜리 source.js에 end_line 2를 유효한 입력으로 둔다."
+    },
+    {
+      "path": "skills/issue-review/scripts/review-no-tab.test.mjs",
+      "start_line": 20,
+      "end_line": 29,
+      "category": "test",
+      "severity": "medium",
+      "content": "가짜 herdr 경로와 secureStarter를 createReviewRunner 옵션으로 넘기지만 실제 구현은 timeoutMs만 읽고 두 옵션을 무시한다. 가짜 실행 파일을 PATH에 넣지도 않으므로 실행기가 실수로 PATH의 실제 herdr를 호출해도 이 marker와 launched 검사는 호출을 관찰하지 못한다. 따라서 호스트 탭을 열지 않는다는 핵심 회귀 검사가 잘못 통과할 수 있다."
     }
   ]
 }
