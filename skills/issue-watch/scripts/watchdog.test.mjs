@@ -589,6 +589,18 @@ for (const [reason, count, overrides, held] of [
   });
 }
 
+test('#524 성공 사이에 PR 조회 유예가 반복돼도 같은 상태를 재확인하면 정체로 깨운다', t => {
+  const ctx = setup({ ...DONE_BATCH, 'prs.txt': openPrs(1), 'r2/remaining': '100', 'r3/remaining': '100', 'r5/remaining': '100' });
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const r = run(ctx, base(ctx, ['--rounds', '6', '--stall', '2', '--wake-cooldown', '0']));
+  assert.equal(r.status, 0, r.stderr);
+  const status = r.stdout.split(/^=== /m).slice(1);
+  for (const n of [2, 3, 5]) assert.match(status[n - 1], /^정체 판정 보류/m);
+  const rounds = read(path.join(ctx.fix, 'calls.log')).split(/^herdr agent list\n/m).slice(1);
+  assert.deepEqual(rounds.flatMap((s, i) => /^herdr (agent prompt|tab create) /m.test(s) ? [i + 1] : []), [6]);
+  assert.match(rounds[5], /^herdr agent prompt orch-1 \[watchdog\] 진척 없음 0분 2초/m);
+});
+
 test('#524 열린 PR 1200개는 상세 조회를 시작하고 1201개는 지원 범위 초과로 보류한다', t => {
   const ctx = setup({ ...DONE_BATCH, 'prs.txt': openPrs(1200) });
   t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
