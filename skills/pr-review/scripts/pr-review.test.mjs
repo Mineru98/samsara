@@ -57,6 +57,8 @@ test('transmission default denial and exact hash approval', async t => {
   assert.equal(prompt, undefined);
   const allowed = await reviewPr(options('allowed'), { request: f.request, run, lockRoot, approveTransmission: async info => { manifest = info; return info.sha256; } });
   assert.equal(allowed.state, 'completed');
+  assert.equal(allowed.reviewScope, 'full');
+  assert.equal(JSON.parse(await readFile(allowed.reportPath)).reviewScope, 'full');
   assert.equal(await readFile(path.join(f.root, 'allowed', 'model-prompt.txt'), 'utf8'), prompt);
   assert.equal(createHash('sha256').update(prompt).digest('hex'), manifest.sha256);
   assert.equal(manifest.recipient, 'claude');
@@ -773,6 +775,8 @@ test('excludes issue evidence from transmission and marks partial coverage', asy
   assert.equal(sent.input.preview.reviewable_count, 1);
   assert.equal(sent.input.excludedFileCount, 1);
   const report = JSON.parse(await readFile(reviewed.reportPath));
+  assert.equal(report.reviewScope, 'partial');
+  assert.equal(reviewed.reviewScope, 'partial');
   assert.equal(report.completeness, 'incomplete');
   assert.deepEqual(report.coverage.skipped_files, [{ path: '.issue/467/evidence.txt', reason: 'excluded from transmission by policy' }]);
   assert.equal(report.risk.level, 'unknown');
@@ -1227,6 +1231,8 @@ test('criteria require individual evidence and linked issue changes make checks 
   const first = await reviewPr(options('missing-criteria'), { request, run, lockRoot: path.join(f.root, 'locks') });
   const report = JSON.parse(await readFile(first.reportPath));
   assert.equal(report.completeness, 'incomplete');
+  assert.equal(report.reviewScope, 'full');
+  assert.equal(first.reviewScope, 'full');
   assert.equal(report.blocking.status, 'unknown');
   assert.deepEqual(report.verification.criteriaEvaluations.map(item => item.status), ['unknown', 'unknown']);
   evaluation = [0, 1].map(index => ({ issue: 'owner/repo#25', index, status: 'met', evidence: `a.txt line ${index + 1}` }));
