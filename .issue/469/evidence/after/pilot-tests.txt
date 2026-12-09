@@ -1,0 +1,19 @@
+✔ preserves inline and subsequent findings until the next field (1830.99638ms)
+✔ preserves uppercase labels inside findings (1791.063394ms)
+✔ ignores quoted and fenced markers, retaining a real receipt (1854.855818ms)
+✔ rejects duplicate and invalid receipt fields rather than trusting them (1832.284606ms)
+✔ rejects malformed head and verdict without discarding valid fields (1810.457493ms)
+✔ preserves a BLOCK verdict (1867.808817ms)
+✔ reports unavailable head repository as unknown fork status (1795.01301ms)
+✔ withholds all output when findings contain a suspected secret (1780.222535ms)
+✔ checks output fields outside findings before writing JSON (1833.176976ms)
+✔ checks unescaped findings for quoted credential assignments (1841.149773ms)
+✔ does not echo a failing GitHub command output (58.501929ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18346.883635
