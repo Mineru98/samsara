@@ -104,7 +104,7 @@ def out(o):
     print(json.dumps(o)); sys.exit(0)
 def err(msg): sys.stderr.write(msg + "\\n"); sys.exit(1)
 def failed(key):
-    if has("fail-" + key): err("gh: HTTP 502 (stub)")
+    if has("fail-" + key): err("gh: HTTP %s (stub)" % (text("fail-" + key).strip() or "502"))
 def sha(s7): return (s7 + "0" * 40)[:40]
 
 def issue(n, state, closing=False, pr=False):
@@ -112,6 +112,7 @@ def issue(n, state, closing=False, pr=False):
          "body": text("issue-%s-body" % n), "labels": [{"name": "status:close"}] if closing else [],
          "sub_issues_summary": {"total": 0, "completed": 0, "percent_completed": 0},
          "issue_dependencies_summary": {"blocked_by": 0, "blocking": 0, "total_blocked_by": 0, "total_blocking": 0}}
+    if has("parent-" + n): o["parent_issue_url"] = "https://api.github.com/repos/o/r/issues/" + text("parent-" + n)
     if pr: o["pull_request"] = {"url": "https://api.github.com/repos/o/r/pulls/" + str(n)}
     return o
 
@@ -133,6 +134,13 @@ if m:
     if has("missing-issue-" + n): err("gh: Not Found (HTTP 404)")
     st = text("issue-%s-state" % n, "OPEN").strip()
     out(issue(n, st.split(":")[0], st.endswith(":closing")))
+
+m = re.fullmatch(r"issues/(\\d+)/parent", ep)
+if m:
+    n = m.group(1)
+    failed("parent-" + n)
+    p = text("parent-" + n)
+    out(issue(p, text("issue-%s-state" % p, "OPEN").strip()))
 
 prs = [l.split("\\t") for l in lines("prs.txt")]   # 번호 브랜치 oid7 초안 mergeable mergeStateStatus 체크집계
 def pr(p):
@@ -175,6 +183,7 @@ if ep == "actions/runs":
     out({"workflow_runs": [{"head_sha": sha(r[0]), "status": r[1], "conclusion": r[2] if len(r) > 2 else None} for r in (l.split() for l in lines("runs.txt"))]})
 
 if ep.startswith("releases/tags/"):
+    failed("release")
     if not has("release.txt"): err("gh: Not Found (HTTP 404)")
     tag, url = text("release.txt").split()
     out({"tag_name": tag, "html_url": url})
@@ -322,7 +331,7 @@ test('1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패
       '[착수 가능 / 선행 대기]', '[열린 PR]', '[최근 merge]', '[기준 브랜치]', '[워크트리]', '[릴리즈]']) {
       assert.ok(s.includes(h), `섹션 누락: ${h}\n${s}`);
     }
-    assert.match(s, /^진척 없음 0분 0초 · 상태 서명 [0-9a-f]{12}$/m);
+    assert.match(s, /^정체 판정 보류 · 상태 서명 [0-9a-f]{12}$/m);
     assert.match(s, /^조회 오류: 이슈 #858 상태, 이슈 #858 본문, 이슈 #858 관계 — 이번 회차는 진척·완료로 세지 않음$/m);
     assert.match(s, /orch-1 — 작업 중\(working\)/);
     assert.match(s, /issue-850 — 질문 대기\(blocked\)/);
@@ -409,7 +418,7 @@ test('조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는�
     const s = read(path.join(bad.state, 'status.txt'));
     assert.match(s, /^조회 오류: 최근 merge/m);
     assert.match(s, /#860/);
-    assert.doesNotMatch(s, /^진척 없음 0분 0초/m);
+    assert.match(s, /^정체 판정 보류/m);
   } finally {
     rmSync(ok.root, { recursive: true, force: true });
     rmSync(bad.root, { recursive: true, force: true });
@@ -490,7 +499,7 @@ test('정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스�
     run(spawnFail, base(spawnFail, [...fast, '--rounds', '2']));
     const sfLog = read(path.join(spawnFail.state, 'watchdog.log'));
     assert.match(sfLog, /교체 스폰 실패/);
-    assert.match(sfLog, /작업 중 — 방해하지 않음 orch-1/);
+    assert.match(read(path.join(spawnFail.state, 'status.txt')), /^정체 판정 보류/m);
     assert.equal(read(path.join(spawnFail.fix, 'calls.log')).match(/tab create/g).length, 1);
 
     run(herdrDown, base(herdrDown, [...fast, '--rounds', '1']));
@@ -601,6 +610,37 @@ test('#524 성공 사이에 PR 조회 유예가 반복돼도 같은 상태를 �
   assert.match(rounds[5], /^herdr agent prompt orch-1 \[watchdog\] 진척 없음 0분 2초/m);
 });
 
+test('#524 PR이 정상일 때 이슈·관계 조회 실패는 정체에서 빼고 회복 뒤 같은 상태에서만 깨운다', t => {
+  const ctx = setup({ ...DONE_BATCH, 'issues-label.txt': '850:OPEN', 'parent-850': '851', 'prs.txt': openPrs(1),
+    'r2/fail-issue-list': '429', 'r2/agents.json': agentsJson(null), 'r3/fail-parent-850': '403', 'r5/fail-issue-851': '502' });
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const r = run(ctx, base(ctx, ['--rounds', '6', '--stall', '2', '--wake-cooldown', '0']));
+  assert.equal(r.status, 0, r.stderr);
+  const status = r.stdout.split(/^=== /m).slice(1);
+  for (const [i, error] of [[1, 'version:9.9.9 이슈 목록'], [2, '이슈 #850 관계'], [4, '선행 이슈 #851 상태']]) {
+    assert.ok(status[i].includes(`조회 오류: ${error} —`), status[i]);
+    assert.match(status[i], /^    체크: 성공 1$/m);
+  }
+  const rounds = read(path.join(ctx.fix, 'calls.log')).split(/^herdr agent list\n/m).slice(1);
+  assert.deepEqual(rounds.flatMap((s, i) => /^herdr (agent prompt|tab create) /m.test(s) ? [i + 1] : []), [6]);
+  for (const i of [1, 2, 4]) assert.match(status[i], /^정체 판정 보류/m);
+  assert.match(status[3], /^진척 없음 0분 1초/m);
+  assert.match(rounds[5], /^herdr agent prompt orch-1 \[watchdog\] 진척 없음 0분 2초/m);
+});
+
+test('#524 릴리즈 조회 실패에는 깨우지 않지만 아직 발행하지 않은 태그는 정체 판정을 막지 않는다', t => {
+  const ctx = setup({ 'agents.json': agentsJson('idle'), 'r1/fail-release': '429' });
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const r = run(ctx, base(ctx, ['--rounds', '2', '--stall', '0', '--wake-cooldown', '0']));
+  assert.equal(r.status, 0, r.stderr);
+  const [limited, missing] = r.stdout.split(/^=== /m).slice(1);
+  assert.match(limited, /^정체 판정 보류/m);
+  assert.match(limited, /^조회 오류: 릴리즈 v9\.9\.9 —/m);
+  assert.doesNotMatch(limited, /깨움 orch-1|교체 오케스트레이터 스폰/);
+  assert.match(missing, /^조회 오류: 없음$/m);
+  assert.match(missing, /깨움 orch-1/);
+});
+
 test('#524 열린 PR 1200개는 상세 조회를 시작하고 1201개는 지원 범위 초과로 보류한다', t => {
   const ctx = setup({ ...DONE_BATCH, 'prs.txt': openPrs(1200) });
   t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
@@ -701,7 +741,7 @@ test('11 PR의 REST 호출 상한, 잔여량 유예, 실패 뒤 재조회와 완
     assert.doesNotMatch(status[5], /^진척 없음 0분 0초/m);
     assert.match(status[6], /^조회 오류: .*실패/m);
     assert.doesNotMatch(status[6].split('PR #901')[1].split('PR #902')[0], /성공 2|체크 없음/);
-    assert.doesNotMatch(status[6], /^진척 없음 0분 0초/m);
+    assert.match(status[6], /^정체 판정 보류/m);
     assert.match(status[7], /PR #901[^\n]*\n[^\n]*\n\s*체크: 실패 2/);
     assert.match(status[9], /^조회 오류: .*잔여량.*유예/m);
     assert.match(status[10], /^조회 오류: .*실패/m);
