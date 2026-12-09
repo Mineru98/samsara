@@ -817,6 +817,36 @@ test('수동 재개는 의존성 파서와 같은 관계 제목을 인식한다'
   }
 });
 
+test('코드 펜스의 관계 제목과 예시는 보존하고 실제 중복만 거부한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const original = issueFor(f, f.state(), 'P02').body;
+  for (const fence of ['```', '~~~', '````']) {
+    const example = `${fence}md\n## 선행 이슈\n- #999\n## 후행 이슈\n{{example}}\n${fence}\n`;
+    const edited = `${example}\n${original.replace('## 후행 이슈', `${example}\n## 후행 이슈`)}\n## 예시\n\n${example}`;
+    let state = f.state();
+    issueFor(f, state, 'P02').body = edited;
+    f.save(state);
+    const registered = f.run('register');
+    assert.equal(registered.status, 0, output(registered));
+    const verified = f.run('verify');
+    assert.equal(verified.status, 0, output(verified));
+    assert.equal(issueFor(f, f.state(), 'P02').body, edited);
+
+    state = f.state();
+    const duplicate = `${edited}\n  ## 선행 이슈\n\n없음\n`;
+    issueFor(f, state, 'P02').body = duplicate;
+    f.save(state);
+    const invalid = f.run('register');
+    assert.notEqual(invalid.status, 0, output(invalid));
+    assert.match(output(invalid), /선행 이슈 구역 누락 또는 중복/);
+    const failed = f.run('verify');
+    assert.notEqual(failed.status, 0, output(failed));
+    assert.match(output(failed), /선행 이슈 구역 누락 또는 중복/);
+    assert.equal(issueFor(f, f.state(), 'P02').body, duplicate);
+  }
+});
+
 test('들여쓴 중복 관계 제목은 등록과 검증에서 거부한다', (t) => {
   const f = registrationFixture(t);
   registerAll(f);
