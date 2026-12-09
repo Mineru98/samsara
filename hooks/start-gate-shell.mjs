@@ -19,7 +19,8 @@ function supportedSegment(words, cwd) {
   if (command === 'pwd') return args.length === 0;
   if (command === 'cd') return args.length <= 1;
   if (command === 'cat') return args.length > 0 && args.every(arg => !arg.startsWith('-'));
-  if (command === 'grep') return args.length >= 2 && args.every(arg => !arg.startsWith('-') || /^-[inrR]+$/.test(arg) || ['--', '--ignore-case', '--recursive', '--dereference-recursive', '--line-number'].includes(arg));
+  if (command === 'grep') return args.length >= 2 && args.every(arg => !arg.startsWith('-') || /^-[inrRvclLwxFEqosHhb]+$/.test(arg) || ['--', '--ignore-case', '--recursive', '--dereference-recursive', '--line-number', '--invert-match', '--count', '--files-with-matches', '--files-without-match', '--word-regexp', '--line-regexp', '--fixed-strings', '--extended-regexp', '--quiet', '--only-matching', '--no-messages', '--with-filename', '--no-filename', '--byte-offset'].includes(arg));
+  if (command === 'find') return (args.length === 1 || (args.length === 3 && ['-name', '-iname'].includes(args[1]))) && !!args[0] && !args[0].startsWith('-');
   if (command === 'ls') return args.every(arg => !arg.startsWith('-') || ['-l', '-a', '-A', '-h', '--'].includes(arg));
   if (command === 'printf') return args.length > 0 && !args[0].startsWith('-') && !args[0].replace(/%(?:s|%)/g, '').includes('%');
   if (command === 'echo') return true;
