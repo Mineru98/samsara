@@ -67,6 +67,32 @@ test('exactly 100 comments without evidence are repaired without label writes', 
   assert.equal(labelsModule.judgeLabelEvidence({ head, base, baseRef: 'main', labels: [...f.state.labels], comments: f.state.comments, commentsComplete: true, trustedAuthorId: 42 }).status, 'determined');
 });
 
+test('changes during comment pagination prevent evidence posting', async t => {
+  const cases = [
+    ['PR body', state => { state.body = 'Changed body'; }, 'stale'],
+    ['linked issue', state => { state.issues[0].body = '## 완료 기준\n- Changed'; }, 'stale'],
+    ['managed labels', state => { state.labels.add('risk:medium'); }, 'conflict'],
+  ];
+  for (const [name, change, status] of cases) await t.test(name, async t => {
+    const f = await fixture(['review:blocked', 'risk:high']); t.after(f.close);
+    f.state.issues = [{ number: 3, title: 'Issue', body: '## 완료 기준\n- Original', url: 'https://github.com/owner/repo/issues/3', updatedAt: '2026-01-01', repository: { nameWithOwner: 'owner/repo' } }];
+    const original = report();
+    original.snapshot.linkedIssues = await collectLinkedIssues(original.target, f.request);
+    f.state.comments = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, user: { id: 42 }, body: 'ordinary' }));
+    const { preview, approval } = await previewLabels(original, f);
+    let changed = false;
+    const request = async args => {
+      const result = await f.request(args);
+      if (!changed && args.path.includes('/comments?')) { changed = true; change(f.state); }
+      return result;
+    };
+    const result = await applyLabels(preview, approval, { ...f, request });
+    assert.equal(f.state.comments.length, 100);
+    assert.equal(result.status, status);
+    assert.deepEqual(f.state.writes, []);
+  });
+});
+
 test('latest valid evidence after 200 comments is not duplicated', async t => {
   const f = await fixture(['review:blocked', 'risk:high']); t.after(f.close);
   f.state.comments = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, user: { id: 42 }, body: 'ordinary' }));
