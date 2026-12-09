@@ -638,9 +638,17 @@ function registerAll(f) {
 
 test('등록 승인 전 dry-run은 본문 호환성을 검사하고 원격이나 ledger를 바꾸지 않는다', (t) => {
   const f = registrationFixture(t);
+  const plan = readFileSync(f.file);
+  const ignore = path.join(f.root, '.gitignore');
+  assert.equal(existsSync(ignore), false);
+  const lint = f.run('lint');
+  assert.equal(lint.status, 0, output(lint));
+  assert.equal(existsSync(ignore), false);
   const result = f.run('register', '--dry-run');
   assert.equal(result.status, 0, output(result));
   assert.match(result.stdout, /REGISTER_PREFLIGHT=ok/);
+  assert.equal(existsSync(ignore), false);
+  assert.deepEqual(readFileSync(f.file), plan);
   assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
   assert.equal(createCalls(f.state()).length, 0);
   assert.equal(f.state().milestones.length, 1);
