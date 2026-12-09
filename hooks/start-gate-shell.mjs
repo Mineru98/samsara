@@ -17,7 +17,9 @@ function supportedSegment(words, cwd) {
   if (words.some(word => word.dynamic)) return false;
   const [command, ...args] = words.map(word => word.text);
   if (command === 'pwd') return args.length === 0;
+  if (command === 'cd') return args.length <= 1;
   if (command === 'cat') return args.length > 0 && args.every(arg => !arg.startsWith('-'));
+  if (command === 'grep') return args.length >= 2 && args.every(arg => !arg.startsWith('-') || ['-n', '--'].includes(arg));
   if (command === 'ls') return args.every(arg => !arg.startsWith('-') || ['-l', '-a', '-A', '-h', '--'].includes(arg));
   if (command === 'printf') return args.length > 0 && !args[0].startsWith('-') && !args[0].replace(/%(?:s|%)/g, '').includes('%');
   if (command === 'echo') return true;
@@ -339,20 +341,25 @@ function classify(words, cwd, deadline) {
     }
     break;
   }
-  if (words[i]?.dynamic) return { action: { kind: 'managed-ambiguous', cwd }, changes: true };
+  if (words[i]?.dynamic) return { action: { kind: 'unresolved' }, changes: true };
   const executable = name(words[i]?.text ?? '');
   const args = words.slice(i + 1);
   const isStart = executable === 'issue-start' || executable === 'issue-start.mjs';
   const scriptIndex = executable === 'node' ? args.findIndex(w => name(w.text) === 'issue-start.mjs') : -1;
   if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.text === '--allow-pending-predecessors' && !w.dynamic)) return { action: { kind: 'override' }, changes: true };
-  if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.dynamic)) return { action: { kind: 'managed-ambiguous', cwd }, changes: true };
-  if (isStart || scriptIndex >= 0) return { action: null, changes: true };
+  if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.dynamic)) return { action: { kind: 'unresolved' }, changes: true };
+  if (isStart || scriptIndex >= 0) return supportedSegment(words, cwd)
+    ? { action: null, changes: true }
+    : { action: { kind: 'unresolved-managed', cwd }, changes: true };
   if (executable === 'cd' || executable === 'pushd' || executable === 'popd') return { cd: args, uncertain: true, action: null, changes: false };
   if (executable === 'wt' && args[0]?.text === 'switch') {
     const action = branchAction(cwd, args.slice(1), 'wt', deadline);
-    return { action: uncertain && action?.kind === 'create' ? { kind: 'ambiguous', cwd, candidate: 'create' } : action, changes: true };
+    return { action: uncertain && action?.kind === 'create' ? { ...action, kind: 'ambiguous', candidate: 'create' } : action, changes: true };
   }
-  if (executable !== 'git') return { action: null, changes: false };
+  if (executable !== 'git') {
+    if (!['pwd', 'cat', 'ls', 'printf', 'echo', ':', 'if', 'then', 'fi', 'time'].includes(executable) && !supportedSegment(words, cwd)) return { action: { kind: 'unresolved-managed', cwd }, changes: true };
+    return { action: null, changes: false };
+  }
   let j = 0, failed = false, dynamicDirectory = false;
   while (j < args.length && args[j].text.startsWith('-')) {
     const option = args[j++].text;
@@ -366,22 +373,38 @@ function classify(words, cwd, deadline) {
       if (!next) { failed = true; break; }
       cwd = next;
     } else if (option.startsWith('-C')) { failed = true; break; }
-    else if (['--git-dir', '--work-tree', '-c', '--config-env'].includes(option)) { uncertain = true; if (!args[j++]) failed = true; }
-    else if (/^(--git-dir|--work-tree|--config-env)=/.test(option)) uncertain = true;
+    else if (['--git-dir', '--work-tree', '-c', '--config-env'].includes(option)) {
+      uncertain = true;
+      const value = args[j++];
+      if (!value) failed = true;
+      else if (['--git-dir', '--work-tree'].includes(option) && value.dynamic) dynamicDirectory = true;
+    }
+    else if (/^(--git-dir|--work-tree|--config-env)=/.test(option)) {
+      uncertain = true;
+      if (/^--(?:git-dir|work-tree)=/.test(option) && args[j - 1].dynamic) dynamicDirectory = true;
+    }
     else { uncertain = true; }
   }
   if (failed) return { action: null, changes: false, unreachable: true };
-  if (args[j]?.dynamic) return { action: { kind: 'managed-ambiguous', cwd }, changes: true };
+  if (args[j]?.dynamic) return { action: { kind: 'unresolved' }, changes: true };
   const sub = args[j++]?.text;
+  if (sub && !gitCommands.has(sub) && sub !== 'add') return { action: { kind: 'unresolved-managed', cwd }, changes: true };
   let action = null, changes = !['status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help'].includes(sub);
   if (sub === 'commit' || (sub === 'merge' && args.slice(j).some(w => w.text === '--continue'))) action = { kind: 'commit', cwd };
   else if (['switch', 'checkout', 'branch'].includes(sub)) {
     action = branchAction(cwd, args.slice(j), sub, deadline);
-    changes = sub !== 'branch' || Boolean(action);
+    const target = args[j];
+    let plainSwitch = ['switch', 'checkout'].includes(sub) && args.length === j + 1 && target && !target.dynamic && !target.text.startsWith('-');
+    if (plainSwitch && sub === 'checkout') {
+      try { plainSwitch = !statSync(path.resolve(cwd, target.text), { throwIfNoEntry: false }); }
+      catch { return { action: { kind: 'unresolved' }, changes: true }; }
+    }
+    changes = Boolean(action) || (sub !== 'branch' && !plainSwitch);
   } else if (sub === 'worktree' && args[j]?.text === 'add') {
     action = branchAction(cwd, args.slice(j + 1), 'worktree', deadline); changes = true;
   }
-  if (uncertain && action && action.kind !== 'ambiguous') action = { kind: 'ambiguous', cwd, candidate: action.kind };
+  if (dynamicDirectory && (changes || ['branch', 'switch', 'checkout'].includes(sub))) action = { kind: 'unresolved' };
+  else if (uncertain && action && action.kind !== 'ambiguous') action = { ...action, kind: 'ambiguous', cwd, candidate: action.kind };
   return { action, changes };
 }
 
@@ -460,12 +483,13 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
     return action;
   }));
+  if (unsafeSyntax || tokens.some(token => token.op === '>')) actions.push({ kind: 'unresolved-managed', cwd });
   if (unsafe && allWords.some(word => /^(?:-C|--(?:chdir|git-dir|work-tree)(?:=|$))/.test(word.text))) {
     actions.push({ kind: 'ambiguous', cwd });
   }
   let current = cwd, uncertain = false, stateChanged = false;
   const inspected = new Set();
-  for (const segment of segments) {
+  for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
     const result = classify(segment.words, current, deadline);
     if (result.changes && !result.action && !result.unreachable && name(segment.words[0]?.text ?? '') !== 'node') {
@@ -474,8 +498,11 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
     if (result.cd) {
       const args = result.cd[0]?.text === '--' ? result.cd.slice(1) : result.cd;
       const target = args[0];
-      const allowed = args.length === 1 && !target.dynamic && (path.isAbsolute(target.text) || target.text.startsWith('./') || target.text.startsWith('../'));
+      const explicit = target && (path.isAbsolute(target.text) || target.text.startsWith('./') || target.text.startsWith('../'));
+      const bareCd = name(segment.words[0]?.text ?? '') === 'cd' && !process.env.CDPATH;
+      const allowed = args.length === 1 && !target.dynamic && (explicit || bareCd);
       const next = allowed ? directory(current, target.text) : null;
+      if (!next && segments.slice(index + 1).some(item => item.words.length)) actions.push({ kind: 'unresolved' });
       let logical = null;
       try { if (allowed) logical = realpathSync(path.resolve(current, target.text)); } catch {}
       uncertain = true;
@@ -487,7 +514,7 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500 } = {}
       && segment.words.some(word => ['cd', 'pushd', 'popd'].includes(name(word.text)))) uncertain = true;
     const found = result.nested ?? (result.action ? [result.action] : discoverCandidates(segment.words, current, deadline));
     for (let action of found) {
-      if (action.kind !== 'override' && (complex || uncertain || stateChanged) && action.kind !== 'ambiguous') action = { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
+      if (!['override', 'unresolved', 'unresolved-managed', 'ambiguous'].includes(action.kind) && (complex || uncertain || stateChanged)) action = { ...action, kind: 'ambiguous', candidate: action.kind };
       actions.push(action);
     }
     if (result.changes) stateChanged = true;

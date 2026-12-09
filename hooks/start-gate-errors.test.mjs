@@ -11,7 +11,7 @@ const hook = fileURLToPath(new URL('./start-gate.mjs', import.meta.url));
 test('예상하지 못한 hook 입력 오류는 민감한 입력 없이 진단한다', () => {
   const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: '{"sensitive-marker":' });
   assert.equal(result.status, 0);
-  assert.equal(result.stdout, '');
+  assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, 'deny');
   assert.match(result.stderr, /start-gate hook: inspection failed/);
   assert.doesNotMatch(result.stderr, /sensitive-marker/);
 });

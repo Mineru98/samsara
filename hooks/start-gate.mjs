@@ -164,8 +164,13 @@ function editTarget(target, cwd) {
 
 function shellAction(action) {
   if (action.kind === 'override') return deny('우회 확인을 보장할 수 없습니다. 사용자가 직접 터미널에서 실행하세요.');
+  if (action.kind === 'unresolved') return deny(uncertainMessage);
   let repo;
   try { repo = context(action.cwd); } catch { return deny(uncertainMessage); }
+  if (action.kind === 'unresolved-managed') {
+    if (repo?.managed) return deny(uncertainMessage);
+    return false;
+  }
   if (action.kind === 'patch-ambiguous') {
     if (!repo) return false;
     try { return repo.managed || (repo.root && parseIssueRef(currentRef(repo)).kind !== 'other') ? deny(uncertainMessage) : false; }
@@ -178,8 +183,10 @@ function shellAction(action) {
       try { return repo.root && parseIssueRef(currentRef(repo)).kind !== 'other' ? deny(uncertainMessage) : false; }
       catch { return deny(uncertainMessage); }
     }
-    try { return checkGate(repo, currentRef(repo)); }
-    catch { return deny(uncertainMessage); }
+    try {
+      if (action.candidate === 'create') return action.ref ? checkGate(repo, action.ref) : deny(uncertainMessage);
+      return checkGate(repo, currentRef(repo));
+    } catch { return deny(uncertainMessage); }
   }
   if (!repo?.managed) return false;
   try { return checkGate(repo, action.kind === 'create' ? action.ref : currentRef(repo)); }
@@ -189,18 +196,20 @@ function shellAction(action) {
 function check(input) {
   const tool = input.tool_name ?? input.toolName;
   const args = input.tool_input ?? input.toolInput ?? {};
-  if (['Bash', 'run_terminal_command'].includes(tool) && typeof args.command === 'string') {
+  if (['Bash', 'run_terminal_command'].includes(tool)) {
+    if (typeof input.cwd !== 'string' || typeof args.command !== 'string') { deny(uncertainMessage); return; }
     for (const action of shellActions(args.command, input.cwd, { deadline })) if (shellAction(action)) return;
   } else if (tool === 'apply_patch') {
     if (typeof input.cwd !== 'string') { deny(uncertainMessage); return; }
     const targets = patchTargets(args.command);
     if (!targets) { shellAction({ kind: 'patch-ambiguous', cwd: input.cwd }); return; }
     for (const target of targets) if (editTarget(target, input.cwd)) return;
-  } else if (typeof input.cwd === 'string' && ['Edit', 'Write', 'NotebookEdit'].includes(tool)) {
+  } else if (['Edit', 'Write', 'NotebookEdit'].includes(tool)) {
     const target = args.file_path ?? args.notebook_path;
-    if (typeof target === 'string') editTarget(target, input.cwd);
+    if (typeof input.cwd !== 'string' || typeof target !== 'string' || !target) { deny(uncertainMessage); return; }
+    editTarget(target, input.cwd);
   }
 }
 
 try { check(JSON.parse(readFileSync(0, 'utf8'))); }
-catch { console.error('start-gate hook: inspection failed'); }
+catch { console.error('start-gate hook: inspection failed'); deny(uncertainMessage); }
