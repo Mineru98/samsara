@@ -67,16 +67,31 @@ def pick(name):
 def has(name): return os.path.exists(pick(name))
 def text(name, default=""): return open(pick(name)).read() if has(name) else default
 def lines(name): return [l for l in text(name).splitlines() if l.strip()]
+def request():
+    with open(F + "/requests.log", "a") as log: print(text("round").strip(), ep, file=log)
+request()
 def out(o):
     # 실제 gh api --paginate 는 페이지마다 JSON 문서를 이어 붙여 출력한다. paginate 픽스처가 있으면 둘로 나눠 그렇게 낸다
     if "--paginate" in args and has("paginate"):
         key = next((k for k in ("check_runs", "statuses") if isinstance(o, dict) and k in o), None)
         items = o[key] if key else o
         if len(items) >= 2:
+            request()  # gh 한 번이 두 번째 HTTP 페이지도 읽는다
             half = len(items) // 2
             for part in (items[:half], items[half:]):
                 print(json.dumps({**o, key: part} if key else part))
             sys.exit(0)
+    if "--include" in args:
+        print("HTTP/2.0 200 OK")
+        print("X-Ratelimit-Remaining: " + text("remaining", "4500").strip())
+        key = next((k for k in ("check_runs", "statuses") if isinstance(o, dict) and k in o), None)
+        if key and has("paginate") and len(o[key]) >= 2:
+            half = len(o[key]) // 2
+            if params.get("page", "1") == "1":
+                print('Link: <https://api.github.com/next>; rel="next"')
+                o = {**o, key: o[key][:half]}
+            else: o = {**o, key: o[key][half:]}
+        print()
     print(json.dumps(o)); sys.exit(0)
 def err(msg): sys.stderr.write(msg + "\\n"); sys.exit(1)
 def failed(key):
@@ -111,15 +126,18 @@ if m:
     out(issue(n, st.split(":")[0], st.endswith(":closing")))
 
 prs = [l.split("\\t") for l in lines("prs.txt")]   # 번호 브랜치 oid7 초안 mergeable mergeStateStatus 체크집계
+def pr(p):
+    return {"number": int(p[0]), "state": "open", "head": {"ref": p[1], "sha": sha(p[2])}, "draft": p[3] == "true",
+            "updated_at": text("updated-" + p[0], "2026-12-01T00:00:00Z"), "base": {"ref": "main", "sha": sha("abcdef0")}}
 if ep == "pulls" and params.get("state") == "open":
     failed("pr-open")
-    out([{"number": int(p[0]), "head": {"ref": p[1], "sha": sha(p[2])}, "draft": p[3] == "true", "mergeable": None, "mergeable_state": None} for p in prs])
+    out([pr(p) for p in prs])
 
 m = re.fullmatch(r"pulls/(\\d+)", ep)
 if m:
     p = next(p for p in prs if p[0] == m.group(1))
-    out({"number": int(p[0]), "head": {"ref": p[1], "sha": sha(p[2])}, "draft": p[3] == "true",
-         "mergeable": {"MERGEABLE": True, "CONFLICTING": False}.get(p[4]), "mergeable_state": p[5].lower()})
+    failed("pr-" + p[0])
+    out({**pr(p), "mergeable": {"MERGEABLE": True, "CONFLICTING": False}.get(p[4]), "mergeable_state": p[5].lower()})
 
 m = re.fullmatch(r"commits/([0-9a-f]+)/(check-runs|status)", ep)
 if m:
@@ -516,6 +534,47 @@ test('값 옵션에 빈 문자열을 주면 값이 빠진 것으로 보고 원�
       assert.equal(r.stdout, '');
     }
     assert.equal(read(path.join(ctx.fix, 'calls.log')), '');
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+test('11 PR의 REST 호출 상한, 잔여량 유예, 실패 뒤 재조회와 완료를 회차별로 검증한다', (t) => {
+  const prs = Array.from({ length: 11 }, (_, i) =>
+    `${901 + i}\tfeat/${i}\t${(0xabc1234 + i).toString(16)}\tfalse\tMERGEABLE\tCLEAN\tSUCCESS:2`).join('\n');
+  // 짧은 SHA가 같은 새 커밋은 이전 성공 체크를 물려받으면 안 된다.
+  const changed = prs.replace('abc1234', 'abc1234f').replace('SUCCESS:2', 'FAILURE:2');
+  const ctx = setup({ ...DONE_BATCH, 'prs.txt': prs, paginate: '', 'r6/remaining': '2',
+    'r6/merged.txt': '#880 (2026-12-01 10:00)', 'r7/prs.txt': changed, 'r7/fail-pr-901': '',
+    'r8/prs.txt': changed, 'r9/prs.txt': '', 'r10/prs.txt': '', 'r10/remaining': '2',
+    'r11/fail-pr-open': '', 'r12/prs.txt': '', 'r13/prs.txt': '' });
+  try {
+    const r = run(ctx, base(ctx, ['--rounds', '13']));
+    assert.equal(r.status, 0, r.stderr);
+    const rounds = read(path.join(ctx.fix, 'calls.log')).split(/^herdr agent list\n/m).slice(1);
+    const requests = read(path.join(ctx.fix, 'requests.log')).trim().split('\n');
+    const perRound = rounds.map((_, i) => requests.filter(line => line.startsWith(`${i + 1} `)));
+    const counts = perRound.map(lines => lines.filter(line => / (pulls|commits)(\/|$)/.test(line)).length);
+    const totals = perRound.map(lines => lines.length);
+    t.diagnostic(`회차별 호출: PR [${counts.join(', ')}], 전체 [${totals.join(', ')}]`);
+    assert.ok(counts.every(n => n <= 14), `열린 PR·상세·체크·최근 merge 호출 상한 14회: ${counts}`);
+    assert.ok(totals.every(n => n <= 17), `이 배치의 이슈·기준 CI·릴리즈 조회까지 최대 17회: ${totals}`);
+    const status = r.stdout.split(/^=== /m).slice(1);
+    assert.match(status[0], /^조회 오류: .*유예.*진척·완료로 세지 않음/m);
+    assert.match(status[4], /^조회 오류: 없음$/m);
+    assert.equal((status[4].match(/체크: 성공 2/g) ?? []).length, 11);
+    assert.doesNotMatch(rounds[4], /\/pulls\/\d|\/commits\//, '변하지 않은 관측은 재사용한다');
+    assert.match(status[5], /^조회 오류: .*잔여량.*유예/m);
+    assert.doesNotMatch(rounds[5], /\/pulls\/\d|\/commits\//);
+    assert.doesNotMatch(status[5], /^진척 없음 0분 0초/m);
+    assert.match(status[6], /^조회 오류: .*실패/m);
+    assert.doesNotMatch(status[6].split('PR #901')[1].split('PR #902')[0], /성공 2|체크 없음/);
+    assert.doesNotMatch(status[6], /^진척 없음 0분 0초/m);
+    assert.match(status[7], /PR #901[^\n]*\n[^\n]*\n\s*체크: 실패 2/);
+    assert.match(status[9], /^조회 오류: .*잔여량.*유예/m);
+    assert.match(status[10], /^조회 오류: .*실패/m);
+    assert.equal(status.length, 13, '빈 목록이어도 유예·실패 회차는 빼고 정상 2회 연속에서만 종료한다');
+    assert.match(read(path.join(ctx.state, 'DONE')), /^DONE /);
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }

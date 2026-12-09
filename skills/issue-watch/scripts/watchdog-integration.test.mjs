@@ -118,9 +118,10 @@ if (a[0] === 'api') {
       ...(it.pull ? { pull_request: { url: 'https://api.github.com/repos/o/r/pulls/' + n } } : {}),
       // 실제 REST 응답은 부모가 없으면 parent_issue_url 키를 생략한다
       ...(rel.parent ? { parent_issue_url: 'https://api.github.com/repos/o/r/issues/' + rel.parent.number } : {}),
-      sub_issues_summary: { total: rel.subIssues?.totalCount ?? 0, completed: 0, percent_completed: 0 },
-      // relFails 는 Blocked by 조회가 실패하는 이슈라 요약이 그 조회를 가리켜야 한다
-      issue_dependencies_summary: { blocked_by: 0, blocking: 0, total_blocked_by: it.relFails ? 1 : rel.blockedBy?.totalCount ?? 0, total_blocking: rel.blocking?.totalCount ?? 0 },
+      ...(it.summaries ?? {
+        sub_issues_summary: { total: rel.subIssues?.totalCount ?? 0, completed: 0, percent_completed: 0 },
+        issue_dependencies_summary: { blocked_by: 0, blocking: 0, total_blocked_by: it.relFails ? 1 : rel.blockedBy?.totalCount ?? 0, total_blocking: rel.blocking?.totalCount ?? 0 },
+      }),
     };
   };
   let m;
@@ -129,6 +130,9 @@ if (a[0] === 'api') {
     const it = facts.issues[m[1]];
     if (!it) notFound();
     if (it.fails || it.bodyFails) process.exit(1);
+    if (a.includes('--include') && a.includes('--silent')) {
+      say('HTTP/1.1 200 OK\\r\\n' + (process.env.FIX_GHES_VERSION ? 'X-GitHub-Enterprise-Version: ' + process.env.FIX_GHES_VERSION + '\\r\\n' : ''));
+    }
     say(JSON.stringify(issue(m[1])));
   }
   if ((m = /^issues\\/(\\d+)\\/(parent|sub_issues|dependencies\\/blocked_by|dependencies\\/blocking)$/.exec(ep))) {
@@ -143,7 +147,7 @@ if (a[0] === 'api') {
     const [tag, html] = facts.release.split(' ');
     say(JSON.stringify({ tag_name: tag, html_url: html }));
   }
-  if (ep === 'pulls') say('[]');
+  if (ep === 'pulls') say(a.includes('--include') ? 'HTTP/2.0 200 OK\\nX-RateLimit-Remaining: 4500\\n\\n[]' : '[]');
   if (ep === 'actions/runs') say('{"workflow_runs":[]}');
   process.stderr.write('unexpected endpoint ' + ep + '\\n');
   process.exit(1);
@@ -271,6 +275,43 @@ test('#471 본문에는 없고 Blocked by 에만 있는 의존과 조상의 선�
   assert.match(s, /^ {4}#910 ← PARENT_BLOCKED$/m, '조상이 막혀 있으면 하위 이슈도 대기다');
   assert.match(s, /^ {2}판정 못 함: #930 \(본문·관계·선행 조회 실패\)$/m);
   assert.match(s, /^조회 오류: 이슈 #930 관계 — /m);
+});
+
+test('#519 관계 요약이 불완전하거나 하위 조회가 실패하면 해당 이슈의 판정을 보류한다', async (t) => {
+  const issues = {
+    940: { state: 'OPEN', summaries: { issue_dependencies_summary: { total_blocked_by: 1, total_blocking: 0 } } },
+    941: { state: 'OPEN', summaries: { sub_issues_summary: { total: 0 } } },
+    942: { state: 'OPEN', rel: { parent: { number: 943, state: 'OPEN' } } },
+    943: { state: 'OPEN', relFails: true },
+    944: { state: 'OPEN', rel: { subIssues: { totalCount: 1, nodes: [] } } },
+    945: { state: 'OPEN', summaries: { sub_issues_summary: { total: 0 }, issue_dependencies_summary: {} } },
+    946: { state: 'OPEN' },
+    947: { state: 'OPEN', summaries: {} },
+  };
+  const ctx = setup(t, { agents: [agent('orch-1')], issues, label: [940, 941, 942, 944, 945, 946, 947] });
+  assert.equal(await watch(ctx, ['--rounds', '1'], { env: { FIX_GHES_VERSION: '' } }), 0);
+  const status = ctx.status();
+  assert.match(status, /^ {2}착수 가능: #946$/m);
+  assert.match(status, /^ {2}판정 못 함: #940 #941 #942 #944 #945 #947 \(본문·관계·선행 조회 실패\)$/m);
+  assert.match(status, /^조회 오류: .*이슈 #943 관계.*이번 회차는 진척·완료로 세지 않음$/m);
+});
+
+test('#519 관계 미지원 GHES에서만 요약 없는 이슈를 본문 선행으로 판정한다', async (t) => {
+  const issues = {
+    950: { state: 'OPEN', summaries: {}, body: section('선행 이슈', [951]) },
+    951: { state: 'OPEN', summaries: {} },
+    952: { state: 'OPEN', summaries: { sub_issues_summary: { total: 0 } } },
+  };
+  const ctx = setup(t, { agents: [agent('orch-1')], issues, label: [950, 951, 952] });
+  assert.equal(await watch(ctx, ['--rounds', '1'], { env: { FIX_GHES_VERSION: '3.16.8' } }), 0);
+  assert.match(ctx.status(), /^ {2}착수 가능: #951$/m);
+  assert.match(ctx.status(), /^ {4}#950 ← #951$/m);
+  assert.match(ctx.status(), /^ {2}판정 못 함: #952 \(본문·관계·선행 조회 실패\)$/m);
+  assert.match(ctx.status(), /^조회 오류: 이슈 #952 관계 — /m);
+
+  assert.equal(await watch(ctx, ['--rounds', '1'], { env: { FIX_GHES_VERSION: '3.17.0' } }), 0);
+  assert.match(ctx.status(), /^ {2}착수 가능: 없음$/m);
+  assert.match(ctx.status(), /^ {2}판정 못 함: #950 #951 #952 \(본문·관계·선행 조회 실패\)$/m);
 });
 
 test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은 판정이다(목록 밖 언급·status:close·없는 번호·PR 번호·본문 조회 실패)', async (t) => {
