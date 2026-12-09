@@ -1,0 +1,933 @@
+{
+  "selected_by": "REST pulls state=all, sort=created, direction=desc, per_page=20, frozen numbers",
+  "collected_at": "2026-12-09T14:46:02.830Z",
+  "limitations": [
+    "Files are a path inventory, not a semantic review or verified diff.",
+    "PR files and comments are mutable API views; the endpoint does not pin the base or receipt contents.",
+    "Receipts are proxies, not human ground truth."
+  ],
+  "samples": [
+    {
+      "number": 524,
+      "head": "cadc1d6282074179b3bdb11de1c06a231591c69c",
+      "base": "7c3f91d885cc0cf4a9e45bd0800f9a6ca601866d",
+      "title": "fix(issue-watch): watchdog GitHub 조회를 GraphQL 대신 REST 로 전환",
+      "state": "open",
+      "fork": false,
+      "changed_files": [
+        ".issue/519/evidence/after/live-gh-calls-2pr.txt",
+        ".issue/519/evidence/after/live-gh-calls.txt",
+        ".issue/519/evidence/after/live-status.txt",
+        ".issue/519/evidence/after/test.txt",
+        ".issue/519/evidence/before/live-gh-calls.txt",
+        ".issue/519/evidence/before/live-status.txt",
+        ".issue/519/evidence/before/test.txt",
+        ".issue/519/evidence/comment.md",
+        ".issue/519/evidence/review.json",
+        "skills/issue-watch/SKILL.md",
+        "skills/issue-watch/scripts/watchdog-integration.test.mjs",
+        "skills/issue-watch/scripts/watchdog.sh",
+        "skills/issue-watch/scripts/watchdog.test.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/524#issuecomment-7542410810",
+        "head": "cadc1d6282074179b3bdb11de1c06a231591c69c",
+        "risk": "HIGH",
+        "verdict": "CHANGES_REQUIRED",
+        "findings": "- MAJOR / skills/issue-watch/scripts/watchdog.sh:261–290 / 관계 요약 중 하나라도 빠지면 다른 요약이 알려 주는 실제 관계도 조회하지 않고 relnone으로 처리합니다. 명시적으로 관계 미지원인 경우와 불완전한 응답을 구분하고, 확인할 수 없는 관계는 판정 보류로 남기세요. 일부 요약만 있는 응답과 하위 조회 실패를 회귀로 확인하세요.\n- MAJOR / skills/issue-watch/scripts/watchdog.sh:380–407 / 매 30초에 열린 PR별 REST를 세 번 호출합니다. 작성자 2 PR 회차가 29건이고, 같은 조건에 11 PR이면 회차당 약 56건(시간당 약 6,720건)입니다. REST 잔여량에 따른 유예나 결과 재사용을 적용하고, 11 PR 이상에서 조회 실패가 진행·완료 판정을 왜곡하지 않는지 확인하세요."
+      },
+      "receipt_count": 1,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 13
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 523,
+      "head": "a988879b1f14ae6ab45b7937ae0b6ccd78813e4c",
+      "base": "1cd26a209dc9cb880e296c9a1085c209f3817c54",
+      "title": "feat(pr-review): review open pull requests",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        "docs/platforms.md",
+        "scripts/build-shared-modules.mjs",
+        "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-review/scripts/review-runner.mjs",
+        "skills/issue-review/scripts/review-runner.test.mjs",
+        "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/pr-review/SKILL.md",
+        "skills/pr-review/scripts/herdr-review.mjs",
+        "skills/pr-review/scripts/herdr-review.test.mjs",
+        "skills/pr-review/scripts/linked-issues.mjs",
+        "skills/pr-review/scripts/linked-issues.test.mjs",
+        "skills/pr-review/scripts/pr-review.mjs",
+        "skills/pr-review/scripts/pr-review.test.mjs",
+        "skills/pr-review/scripts/pr-snapshot.mjs",
+        "skills/pr-review/scripts/pr-snapshot.test.mjs",
+        "skills/pr-review/scripts/review-runner.mjs",
+        "tools/shared/review-runner.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/523#issuecomment-7550983964",
+        "head": "a988879b1f14ae6ab45b7937ae0b6ccd78813e4c",
+        "risk": "HIGH",
+        "verdict": "PASS",
+        "findings": "- INFO / skills/pr-review/scripts/herdr-review.mjs:116–134,147–155,178–190 · pr-review.mjs:126–129 / 래퍼 불일치 시 미전달과 셸 변수 변동 허용을 별도 worker fixture에서 확인하는 회귀가 추가됐습니다. 승인 뒤 같은 경로의 파일 내용·설정이 바뀌는 상황까지 보장하지는 않습니다.\n- MINOR / skills/pr-review/SKILL.md:21,31–35 / 실행 전 bwrap 부재로 보류되는 경우와 시작 후 종료 확인이 불가능해 예약을 유지하는 경우의 설명이 다릅니다. 승인 화면에 bwrap 경로도 표시됨을 문서에 반영하고 직접 실행의 래퍼 변경 회귀를 별도로 보강하세요."
+      },
+      "receipt_count": 5,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "documentation",
+          "other"
+        ],
+        "docs_only": false,
+        "file_count": 18
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 522,
+      "head": "4208a08622a1725f06c7689633e050e57b830f37",
+      "base": "266c0b007f886fb6b0a25f91eea4761e63333231",
+      "title": "docs(platforms): Codex 착수 게이트 제한 명시",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        "README.md",
+        "docs/platforms.md"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/522#issuecomment-7543362604",
+        "head": "4208a08622a1725f06c7689633e050e57b830f37",
+        "risk": "LOW",
+        "verdict": "PASS",
+        "findings": "없음."
+      },
+      "receipt_count": 2,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "documentation"
+        ],
+        "docs_only": true,
+        "file_count": 2
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 521,
+      "head": "112f133888985cb83dfc69c82b97df177a9ecfa6",
+      "base": "b6f3138ed8837979999f4f1eee2d13bf82ae0881",
+      "title": "docs(gate): 저장소 식별 검토 결과 기록",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/493/evidence/after/summary.txt",
+        ".issue/493/evidence/before/summary.txt",
+        ".issue/493/evidence/comment.md",
+        ".issue/493/evidence/review.json",
+        "docs/architecture/0.4.6/gate-identity-review.md"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/521#issuecomment-7540987062",
+        "head": "112f133888985cb83dfc69c82b97df177a9ecfa6",
+        "risk": "LOW",
+        "verdict": "PASS",
+        "findings": "- INFO / docs/architecture/0.4.6/gate-identity-review.md, #518 / 기존 기록 호환성과 실제 보정의 검증은 별도입니다. 릴리스에서 현재 동작이 이미 보정된 것으로 표시하지 마세요."
+      },
+      "receipt_count": 1,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 5
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 520,
+      "head": "74ca9546d0005db79aa74d696563134d479d53b4",
+      "base": "490e67822069a9737f78e332ed8f0bd01a23f0a5",
+      "title": "test(hooks): 착수 게이트 셸 정책 검증",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/492/evidence/after/test-summary.txt",
+        ".issue/492/evidence/before/test-summary.txt",
+        ".issue/492/evidence/comment.md",
+        ".issue/492/evidence/review.json",
+        "docs/security.md",
+        "hooks/start-gate.test.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/520#issuecomment-7540890382",
+        "head": "74ca9546d0005db79aa74d696563134d479d53b4",
+        "risk": "LOW",
+        "verdict": "PASS",
+        "findings": "- INFO / docs/security.md, hooks/start-gate.test.mjs / 이 단위 검증은 실제 Codex 착수 게이트를 검증하지 않습니다. #516 후속과 0.4.6 지원 범위는 그대로 유지하세요."
+      },
+      "receipt_count": 1,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 6
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 513,
+      "head": "edd79c543ce053292fbe312c4e7ef5edaca95f22",
+      "base": "1b63b6223e1b086db17e52b59ac07d7a1e079bfe",
+      "title": "feat(review): add isolated herdr review runner",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/466/evidence/review.json",
+        "docs/platforms.md",
+        "skills/issue-create/scripts/issue-history.mjs",
+        "skills/issue-end/SKILL.md",
+        "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-end/references/evidence-recheck.md",
+        "skills/issue-end/scripts/issue-history.mjs",
+        "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-merge/scripts/issue-history.mjs",
+        "skills/issue-merge/scripts/issue-merge-guard.mjs",
+        "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+        "skills/issue-plan/scripts/issue-history.mjs",
+        "skills/issue-review/SKILL.md",
+        "skills/issue-review/scripts/issue-history.mjs",
+        "skills/issue-review/scripts/issue-review.mjs",
+        "skills/issue-review/scripts/issue-review.test.mjs",
+        "skills/issue-review/scripts/review-no-tab.test.mjs",
+        "skills/issue-review/scripts/review-regression.test.mjs",
+        "skills/issue-review/scripts/review-runner.mjs",
+        "skills/issue-review/scripts/review-runner.test.mjs",
+        "skills/issue-review/scripts/run-review.mjs",
+        "skills/issue-start/SKILL.md",
+        "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-start/scripts/issue-history.mjs",
+        "tools/issue-ontology/ontology.test.mjs",
+        "tools/shared/issue-history-review.test.mjs",
+        "tools/shared/issue-history.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/513#issuecomment-7537600880",
+        "head": "edd79c543ce053292fbe312c4e7ef5edaca95f22",
+        "risk": "HIGH",
+        "verdict": "PASS",
+        "findings": "- INFO / skills/issue-review/scripts/review-runner.mjs; tools/shared/issue-history.mjs; skills/issue-merge/scripts/issue-merge-guard.mjs / 공통 실행은 독립 서브에이전트 경로로만 이어지고 불완전 리뷰는 issue-end와 머지에서 보류됩니다. 이슈 식별자가 없는 기존 단계 API 직접 호출의 신뢰 계약은 바뀌지 않습니다. 인증 격리된 herdr 실행은 #514 범위입니다."
+      },
+      "receipt_count": 3,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 27
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 511,
+      "head": "768b9cd08ddfef78ee5fca6fd1aebf9bbe329fc3",
+      "base": "0d38e85c5792e8aac3567ce1d157838870545537",
+      "title": "docs(issue-464): 부분 검증 증거와 후속 정리",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/464/evidence/after/automated-tests.txt",
+        ".issue/464/evidence/after/fake-model-boundary/status.txt",
+        ".issue/464/evidence/after/legacy-direct/cleanup.txt",
+        ".issue/464/evidence/after/legacy-direct/method.txt",
+        ".issue/464/evidence/after/legacy-direct/result.json",
+        ".issue/464/evidence/after/legacy/notes.txt",
+        ".issue/464/evidence/after/legacy/reproduce.sh",
+        ".issue/464/evidence/after/legacy/run.txt",
+        ".issue/464/evidence/after/local-boundary/method.txt",
+        ".issue/464/evidence/after/local-boundary/probe.py",
+        ".issue/464/evidence/after/local-boundary/result.json",
+        ".issue/464/evidence/after/product-roles/preflight.txt",
+        ".issue/464/evidence/after/product-yamato/preflight.txt",
+        ".issue/464/evidence/after/remote-boundary/method.txt",
+        ".issue/464/evidence/after/remote-boundary/probe.py",
+        ".issue/464/evidence/after/remote-boundary/repeat.json",
+        ".issue/464/evidence/after/remote-boundary/result.json",
+        ".issue/464/evidence/after/resolver-boundary/method.txt",
+        ".issue/464/evidence/after/resolver-boundary/probe.py",
+        ".issue/464/evidence/after/resolver-boundary/result.json",
+        ".issue/464/evidence/after/roles-direct/case-1.json",
+        ".issue/464/evidence/after/roles-direct/case-2.json",
+        ".issue/464/evidence/after/roles-direct/case-3.json",
+        ".issue/464/evidence/after/roles-direct/case-4.json",
+        ".issue/464/evidence/after/roles-direct/case-5.json",
+        ".issue/464/evidence/after/roles-direct/case-6.json",
+        ".issue/464/evidence/after/roles-direct/method.txt",
+        ".issue/464/evidence/after/roles/method.txt",
+        ".issue/464/evidence/after/roles/results.jsonl",
+        ".issue/464/evidence/after/standalone-product/case-1-v2.json",
+        ".issue/464/evidence/after/standalone-product/case-1-v3.json",
+        ".issue/464/evidence/after/standalone-product/case-1.json",
+        ".issue/464/evidence/after/standalone-product/method.txt",
+        ".issue/464/evidence/after/summary.txt",
+        ".issue/464/evidence/before/environment.txt",
+        ".issue/464/evidence/comment.md",
+        ".issue/464/evidence/independent-direct-review.md",
+        ".issue/464/evidence/independent-evidence-review.md",
+        ".issue/464/evidence/review.json",
+        ".issue/464/evidence/secret-review.md"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/511#issuecomment-7535811766",
+        "head": "768b9cd08ddfef78ee5fca6fd1aebf9bbe329fc3",
+        "risk": "HIGH",
+        "verdict": "PASS",
+        "findings": "- INFO / .issue/464/evidence/secret-review.md / 작성자 검사에서 검토 범위 내 비밀값은 발견되지 않았습니다. 이력은 다시 쓰지 않아 예전 실행기의 과거 버전이 남고, 커밋 메타데이터와 GitHub 댓글·본문은 그 검사 범위 밖입니다. 유출이 없었다는 보증은 아닙니다.\n- INFO / .issue/464/evidence/comment.md / #509·#510의 실제 제품 호출은 미검증입니다. 이번 증거로 완료 처리하지 마세요."
+      },
+      "receipt_count": 2,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 40
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 507,
+      "head": "364e9e62c4090810833d3bfb328751932631d92c",
+      "base": "affadac722172501c8b7b03942220ebd5dff3130",
+      "title": "fix(issue-plan): preserve concurrent issue body edits",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/478/evidence/after/indented-heading-green.txt",
+        ".issue/478/evidence/after/template-example-green.txt",
+        ".issue/478/evidence/before/indented-heading-red.txt",
+        ".issue/478/evidence/before/template-example-red.txt",
+        ".issue/478/evidence/review.json",
+        "docs/operations.md",
+        "scripts/build-shared-modules.mjs",
+        "skills/issue-create/scripts/issue-common.mjs",
+        "skills/issue-create/scripts/issue-create.mjs",
+        "skills/issue-create/scripts/issue-create.test.mjs",
+        "skills/issue-create/scripts/issue-media.mjs",
+        "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-end/scripts/issue-common.mjs",
+        "skills/issue-end/scripts/issue-media.mjs",
+        "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-merge/scripts/issue-common.mjs",
+        "skills/issue-merge/scripts/issue-media.mjs",
+        "skills/issue-plan/SKILL.md",
+        "skills/issue-plan/references/plan-format.md",
+        "skills/issue-plan/scripts/issue-common.mjs",
+        "skills/issue-plan/scripts/issue-media.mjs",
+        "skills/issue-plan/scripts/issue-plan-register.mjs",
+        "skills/issue-plan/scripts/issue-plan-register.test.mjs",
+        "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-start/scripts/issue-common.mjs",
+        "skills/issue-start/scripts/issue-media.mjs",
+        "skills/issue-version/scripts/issue-media.mjs",
+        "tools/shared/issue-common.mjs",
+        "tools/shared/issue-media.mjs",
+        "tools/shared/issue-relations.test.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/507#issuecomment-7536298984",
+        "head": "364e9e62c4090810833d3bfb328751932631d92c",
+        "risk": "MID",
+        "verdict": "PASS",
+        "findings": "- INFO / tools/shared/issue-common.mjs; skills/issue-plan/scripts/issue-plan-register.mjs·issue-plan-register.test.mjs / 백틱·물결 펜스와 실제 중복 제목, 주석 안 가짜 펜스를 따로 검사합니다. 정리된 텍스트는 관계 판정에만 쓰고 기존 본문 예시를 지우지 않습니다."
+      },
+      "receipt_count": 3,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 30
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 505,
+      "head": "b0991f65f76af7205fd816cdf8c093a15f243bb3",
+      "base": "1b63b6223e1b086db17e52b59ac07d7a1e079bfe",
+      "title": "feat(issue-plan): resolve uncertain issue creation",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/489/evidence/after/sigterm-comparison.txt",
+        ".issue/489/evidence/comment.md",
+        ".issue/489/evidence/resolve-regression.txt",
+        ".issue/489/evidence/review.json",
+        "docs/operations.md",
+        "scripts/attribution.test.mjs",
+        "scripts/cli-usage.test.mjs",
+        "skills/issue-plan/references/plan-format.md",
+        "skills/issue-plan/scripts/issue-plan-register.mjs",
+        "skills/issue-plan/scripts/issue-plan-register.test.mjs",
+        "skills/issue-plan/scripts/issue-plan.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/505#issuecomment-7537711000",
+        "head": "b0991f65f76af7205fd816cdf8c093a15f243bb3",
+        "risk": "MID",
+        "verdict": "PASS",
+        "findings": "- INFO / skills/issue-plan/scripts/issue-plan-register.mjs; skills/issue-plan/references/plan-format.md / 후보의 상태·제목·저장소·기존 본문을 확인한 뒤 로컬 등록 기록을 바꿉니다. 관계 치환은 수동으로 남겨 main의 기존 편집 보호를 유지합니다."
+      },
+      "receipt_count": 4,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 11
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 503,
+      "head": "e840b846e3c47e184fc745bb97734cfce944d858",
+      "base": "26c6ddb840223d703d965d2abd056986d63e93e8",
+      "title": "fix(issue-plan): restore missing version labels",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/479/evidence/after/approval-preview.txt",
+        ".issue/479/evidence/after/full-tests-current.txt",
+        ".issue/479/evidence/after/full-tests.txt",
+        ".issue/479/evidence/after/intermediate-full-tests.txt",
+        ".issue/479/evidence/after/invalidation-full-tests.txt",
+        ".issue/479/evidence/after/lookup-failure.txt",
+        ".issue/479/evidence/after/main-26c6-regressions.txt",
+        ".issue/479/evidence/after/new-issues.txt",
+        ".issue/479/evidence/after/open-review-high.txt",
+        ".issue/479/evidence/after/review-regressions.txt",
+        ".issue/479/evidence/after/snapshot-regressions.txt",
+        ".issue/479/evidence/after/stale-approval-status.txt",
+        ".issue/479/evidence/after/write-race.txt",
+        ".issue/479/evidence/before/approval-preview-output.txt",
+        ".issue/479/evidence/before/approval-preview.txt",
+        ".issue/479/evidence/before/lookup-failure.txt",
+        ".issue/479/evidence/before/new-issues.txt",
+        ".issue/479/evidence/before/review-regressions.txt",
+        ".issue/479/evidence/before/snapshot-regressions.txt",
+        ".issue/479/evidence/before/stale-approval-status.txt",
+        ".issue/479/evidence/before/write-race.txt",
+        ".issue/479/evidence/comment.md",
+        ".issue/479/evidence/review-round-1.json",
+        ".issue/479/evidence/review-round-2.json",
+        ".issue/479/evidence/review-round-3.json",
+        ".issue/479/evidence/review-round-4.json",
+        ".issue/479/evidence/review-round-5.json",
+        ".issue/479/evidence/review-round-6.json",
+        ".issue/479/evidence/review-round-7.json",
+        ".issue/479/evidence/review.json",
+        "README.md",
+        "docs/operations.md",
+        "skills/issue-create/scripts/issue-create.mjs",
+        "skills/issue-create/scripts/issue-tracker.mjs",
+        "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-end/scripts/issue-tracker.mjs",
+        "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-merge/scripts/issue-tracker.mjs",
+        "skills/issue-plan/SKILL.md",
+        "skills/issue-plan/references/plan-format.md",
+        "skills/issue-plan/scripts/issue-plan-register.mjs",
+        "skills/issue-plan/scripts/issue-plan-register.test.mjs",
+        "skills/issue-plan/scripts/issue-plan.mjs",
+        "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-start/scripts/issue-tracker.mjs",
+        "tools/shared/issue-tracker.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/503#issuecomment-7538767095",
+        "head": "e840b846e3c47e184fc745bb97734cfce944d858",
+        "risk": "HIGH",
+        "verdict": "PASS",
+        "findings": "- INFO / skills/issue-plan/scripts/issue-plan-register.mjs; .issue/479/evidence/after/main-26c6-regressions.txt / 저장 실패·원격 조회 실패·일반 등록·채택 라벨 회귀를 포함한 작성자 통합 확인은 등록 103/103, 전체 1,738 통과·2건 건너뜀, 번들 일치입니다.\n- MINOR / docs/operations.md:69 / 기존 라벨 복구 안내가 승인된 재등록으로 복구할 수 있는 경우를 설명하지 않습니다. 별도 문서 보정이 적절합니다."
+      },
+      "receipt_count": 5,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 46
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 502,
+      "head": "37d836a5ba8e576215ba41707af02fce1f0ca07c",
+      "base": "077625a095e69828139c25bb00dc62f45eab0a9e",
+      "title": "fix(release): avoid test discovery for runner",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/477/evidence/after/repro.txt",
+        ".issue/477/evidence/before/repro.txt",
+        ".issue/477/evidence/comment.md",
+        ".issue/477/evidence/review.json",
+        "scripts/release-check-runner.mjs",
+        "scripts/release-check.sh",
+        "scripts/release-check.test.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/502#issuecomment-7526666004",
+        "head": "37d836a5ba8e576215ba41707af02fce1f0ca07c",
+        "risk": "MID",
+        "verdict": "PASS",
+        "findings": "- INFO / scripts/release-check.sh:46; scripts/release-check.test.mjs:29–37 / 기존 기본 탐색 회귀를 검증하며 GitHub rename은 내용 변경 0줄입니다."
+      },
+      "receipt_count": 1,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation",
+          "release-or-install"
+        ],
+        "docs_only": false,
+        "file_count": 7
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 501,
+      "head": "88ee10a90bfb61a98a118b8a2c3394ff6871fbdb",
+      "base": "a081ceecd88952c2eb19fa436385a9cfb12ad8c6",
+      "title": "fix(distribution): isolate linked worktree metadata",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/460/evidence/after/repro.txt",
+        ".issue/460/evidence/before/repro.txt",
+        ".issue/460/evidence/comment.md",
+        ".issue/460/evidence/review.json",
+        "scripts/verify-distribution.mjs",
+        "scripts/verify-distribution.test.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/501#issuecomment-7526610146",
+        "head": "88ee10a90bfb61a98a118b8a2c3394ff6871fbdb",
+        "risk": "MID",
+        "verdict": "PASS",
+        "findings": "- INFO / scripts/verify-distribution.mjs:400–415; scripts/verify-distribution.test.mjs:23–55 / HEAD·staged/unstaged 변경·작업 파일을 비교하고 보안 테스트가 실제 실행됐는지 확인합니다. 원본 워크트리의 쓰기 경로를 추가하지 않습니다."
+      },
+      "receipt_count": 1,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation",
+          "release-or-install"
+        ],
+        "docs_only": false,
+        "file_count": 6
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 500,
+      "head": "4ed8921de6e5a19768db5ee192a82a2eb6ad543b",
+      "base": "0d38e85c5792e8aac3567ce1d157838870545537",
+      "title": "fix(issue-plan): ignore drafts before creation",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/488/evidence/after/git-status.txt",
+        ".issue/488/evidence/comment.md",
+        ".issue/488/evidence/review.json",
+        "skills/gh-setup/scripts/issue-lock.mjs",
+        "skills/issue-create/scripts/issue-lock.mjs",
+        "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-end/scripts/issue-lock.mjs",
+        "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-merge/scripts/issue-lock.mjs",
+        "skills/issue-plan/SKILL.md",
+        "skills/issue-plan/scripts/issue-lock.mjs",
+        "skills/issue-plan/scripts/issue-plan-register.test.mjs",
+        "skills/issue-plan/scripts/issue-plan.test.mjs",
+        "skills/issue-plan/scripts/prepare-drafts.mjs",
+        "skills/issue-review/scripts/issue-lock.mjs",
+        "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-start/scripts/issue-lock.mjs",
+        "skills/issue-version/scripts/issue-lock.mjs",
+        "tools/shared/issue-lock.mjs",
+        "tools/shared/issue-lock.test.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/500#issuecomment-7534756248",
+        "head": "4ed8921de6e5a19768db5ee192a82a2eb6ad543b",
+        "risk": "HIGH",
+        "verdict": "PASS",
+        "findings": "- 없음(머지 차단 결함). PowerShell 검증은 미실행이므로 시행 범위를 확대해 주장하지 마세요."
+      },
+      "receipt_count": 3,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "git-or-worktree",
+          "documentation",
+          "other"
+        ],
+        "docs_only": false,
+        "file_count": 20
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 499,
+      "head": "eea5de1f132e03ae100595daf5c2524bde79f531",
+      "base": "9024f16985cb0a3baaf711c4b653a9d1b43ce8d9",
+      "title": "fix(issue-create): report verified relations only",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/490/evidence/after/cli-reproduction.txt",
+        ".issue/490/evidence/after/repro-1.txt",
+        ".issue/490/evidence/after/repro-2.txt",
+        ".issue/490/evidence/after/repro-3.txt",
+        ".issue/490/evidence/before/cli-reproduction.txt",
+        ".issue/490/evidence/before/repro-1.txt",
+        ".issue/490/evidence/before/repro-2.txt",
+        ".issue/490/evidence/before/repro-3.txt",
+        ".issue/490/evidence/comment.md",
+        ".issue/490/evidence/reproduce-cli.cjs",
+        ".issue/490/evidence/review.json",
+        "skills/issue-create/scripts/issue-create.mjs",
+        "skills/issue-create/scripts/issue-create.test.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/499#issuecomment-7526490377",
+        "head": "eea5de1f132e03ae100595daf5c2524bde79f531",
+        "risk": "MID",
+        "verdict": "PASS",
+        "findings": "- INFO / skills/issue-create/scripts/issue-create.mjs:721–733; issue-create.test.mjs:880–902 / 전체 성공·부분 성공·전체 실패에서 성공 로그와 GitHub 관계 상태를 대조하는 회귀 검증이 있습니다. 기존 관계 재등록 방지와 되읽기 실패 처리는 유지됩니다."
+      },
+      "receipt_count": 1,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 13
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 498,
+      "head": "002781e203ccf9b2f7952b865b4907dd1c446c47",
+      "base": "9024f16985cb0a3baaf711c4b653a9d1b43ce8d9",
+      "title": "docs(issue-plan): clarify readiness and dependency sources",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/487/evidence/after/document-baseline.txt",
+        ".issue/487/evidence/before/document-baseline.txt",
+        ".issue/487/evidence/comment.md",
+        ".issue/487/evidence/review.json",
+        "README.md",
+        "skills/issue-plan/SKILL.md",
+        "skills/issue-plan/references/plan-format.md"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/498#issuecomment-7526497923",
+        "head": "002781e203ccf9b2f7952b865b4907dd1c446c47",
+        "risk": "MID",
+        "verdict": "PASS",
+        "findings": "- INFO / skills/issue-plan/SKILL.md:8,23 / Ready와 실제 착수 허가를 구분하는 설명 및 명령은 ADR-020과 구현에 부합합니다. 차단 결함은 없습니다."
+      },
+      "receipt_count": 2,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 7
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 497,
+      "head": "da3e80ce6adae1d8d4fd68d8ae1ce04e66a1d840",
+      "base": "d9819645fe1c5de771067c386555c7328a5d43a0",
+      "title": "chore(release): bump version to v0.4.5",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".claude-plugin/marketplace.json",
+        ".claude-plugin/plugin.json",
+        ".codex-plugin/plugin.json",
+        "VERSION",
+        "docs/platforms.md",
+        "tools/issue-ontology/package-lock.json",
+        "tools/issue-ontology/package.json"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/497#issuecomment-7525539063",
+        "head": "da3e80ce6adae1d8d4fd68d8ae1ce04e66a1d840",
+        "risk": "LOW",
+        "verdict": "PASS",
+        "findings": "- INFO / VERSION; tools/issue-ontology/package-lock.json; docs/platforms.md:13 / 선언된 버전 소스와 lockfile의 두 항목이 일치합니다. 표는 새 코드 트리 검사 기록이며 PowerShell·실제 설치 등 미실행 범위를 유지합니다."
+      },
+      "receipt_count": 1,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 7
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 496,
+      "head": "a310dd0f7867e3ee5b5f6b2a6266ad9863de80c9",
+      "base": "192a2e25b42e9f430e9bcc4ebb556b7aae9b9338",
+      "title": "docs(platform): refresh Linux checks for v0.4.5",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        "docs/platforms.md"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/496#issuecomment-7524871619",
+        "head": "a310dd0f7867e3ee5b5f6b2a6266ad9863de80c9",
+        "risk": "LOW",
+        "verdict": "PASS",
+        "findings": "- INFO / docs/platforms.md:13 / 기록은 현재 main 기준이며 PowerShell 생략과 T40 미실행을 분명히 적었습니다. 이 결과는 실제 마켓플레이스 설치나 새 macOS·Windows 시험 완료를 뜻하지 않습니다."
+      },
+      "receipt_count": 1,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "documentation"
+        ],
+        "docs_only": true,
+        "file_count": 1
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 495,
+      "head": "acbcb23df026de44607d4de3b3c6a7af08f35263",
+      "base": "c60c637f410cae9324c9cd2ba4bd5a57cd04614d",
+      "title": "fix(issue-relations): normalize repository identity",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/494/evidence/after/regression.txt",
+        ".issue/494/evidence/after/verification.txt",
+        ".issue/494/evidence/before/regression.txt",
+        ".issue/494/evidence/comment.md",
+        ".issue/494/evidence/review.json",
+        "skills/issue-create/scripts/issue-create.test.mjs",
+        "skills/issue-create/scripts/issue-relations.mjs",
+        "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-end/scripts/issue-relations.mjs",
+        "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-merge/scripts/issue-relations.mjs",
+        "skills/issue-plan/scripts/issue-relations.mjs",
+        "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-start/scripts/issue-relations.mjs",
+        "tools/shared/issue-relations.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/495#issuecomment-7524090945",
+        "head": "acbcb23df026de44607d4de3b3c6a7af08f35263",
+        "risk": "HIGH",
+        "verdict": "PASS",
+        "findings": "- INFO / tools/shared/issue-relations.mjs:30, skills/issue-create/scripts/issue-create.test.mjs:965–994 / 같은 저장소의 Parent 및 선행 관계는 받아들이고, 실제 다른 저장소는 거부하는 테스트를 확인했습니다."
+      },
+      "receipt_count": 2,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 15
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 491,
+      "head": "045334744ccbbbc02a4ea8261ed9cd4154cbe6ed",
+      "base": "ce7ab47dfb7b2c7dfe77b2a67541cc77517772e7",
+      "title": "feat(hooks): 착수 게이트 우회 차단",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/473/evidence/after/authenticated-host-check.txt",
+        ".issue/473/evidence/after/authenticated-host-output.txt",
+        ".issue/473/evidence/after/codex-event-observed.json",
+        ".issue/473/evidence/after/codex-fix-verification.txt",
+        ".issue/473/evidence/after/codex-host-output.txt",
+        ".issue/473/evidence/after/codex-isolated-final.txt",
+        ".issue/473/evidence/after/codex-live-output.txt",
+        ".issue/473/evidence/after/distribution-isolated.json",
+        ".issue/473/evidence/after/distribution-wrapper-blocked.json",
+        ".issue/473/evidence/after/final-host-evidence.json",
+        ".issue/473/evidence/after/final-tests-output.txt",
+        ".issue/473/evidence/after/host-readonly-evidence.json",
+        ".issue/473/evidence/after/installed-host-check.txt",
+        ".issue/473/evidence/after/installed-host-output.txt",
+        ".issue/473/evidence/after/last-claude-attempt.json",
+        ".issue/473/evidence/after/last-claude-wrapper.txt",
+        ".issue/473/evidence/after/last-codex-attempt.json",
+        ".issue/473/evidence/after/last-codex-output.txt",
+        ".issue/473/evidence/after/merge-test-output.txt",
+        ".issue/473/evidence/after/merge-test-results.txt",
+        ".issue/473/evidence/after/review-first-pass.json",
+        ".issue/473/evidence/comment.md",
+        ".issue/473/evidence/review.json",
+        "agents/claude/yamato-merge-resolver.md",
+        "agents/yamato-merge-resolver.md",
+        "agents/yamato-merge-resolver.toml",
+        "docs/security.md",
+        "hooks/hooks.json",
+        "hooks/issue-create.mjs",
+        "hooks/issue-create.test.mjs",
+        "hooks/start-gate-codex.test.mjs",
+        "hooks/start-gate-errors.test.mjs",
+        "hooks/start-gate-fail-closed.test.mjs",
+        "hooks/start-gate-patch.mjs",
+        "hooks/start-gate-path.mjs",
+        "hooks/start-gate-policy.test.mjs",
+        "hooks/start-gate-review-regressions.test.mjs",
+        "hooks/start-gate-scope.test.mjs",
+        "hooks/start-gate-shell.mjs",
+        "hooks/start-gate.mjs",
+        "hooks/start-gate.test.mjs",
+        "scripts/build-shared-modules.mjs",
+        "skills/issue-create/scripts/issue-create.test.mjs",
+        "skills/issue-create/scripts/issue-gate-contract.mjs",
+        "skills/issue-create/scripts/issue-relations.mjs",
+        "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-end/scripts/issue-gate-contract.mjs",
+        "skills/issue-end/scripts/issue-relations.mjs",
+        "skills/issue-merge/agents/roles/yamato-merge-resolver.toml",
+        "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-merge/references/merge-plan.md",
+        "skills/issue-merge/scripts/issue-gate-contract.mjs",
+        "skills/issue-merge/scripts/issue-merge-resolve.test.mjs",
+        "skills/issue-merge/scripts/issue-merge.mjs",
+        "skills/issue-merge/scripts/issue-relations.mjs",
+        "skills/issue-merge/scripts/merge-conflict-evidence.mjs",
+        "skills/issue-merge/scripts/merge-conflict-evidence.test.mjs",
+        "skills/issue-plan/scripts/issue-gate-contract.mjs",
+        "skills/issue-plan/scripts/issue-relations.mjs",
+        "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-start/scripts/issue-gate-contract.mjs",
+        "skills/issue-start/scripts/issue-relations.mjs",
+        "skills/issue-start/scripts/issue-start.mjs",
+        "tools/shared/issue-gate-contract.mjs",
+        "tools/shared/issue-relations.mjs",
+        "tools/shared/issue-relations.test.mjs"
+      ],
+      "receipt": {
+        "url": "https://github.com/Mineru98/samsara/pull/491#issuecomment-7540156153",
+        "head": "045334744ccbbbc02a4ea8261ed9cd4154cbe6ed",
+        "risk": "HIGH",
+        "verdict": "PASS",
+        "findings": "- INFO / docs/security.md:9–12,38–44; #516 / Claude Code 확인과 Codex 미보장을 구분합니다. Codex가 정상 동작하거나 훅 결함이 확인됐다는 뜻은 아닙니다.\n- MINOR / README.md Codex 설치·갱신 안내 / 배포 안내와 플랫폼 표에서도 이 제한이 설치 안내에 가려지지 않도록 명시하세요."
+      },
+      "receipt_count": 7,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "release-or-install",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 66
+      },
+      "difference": "Receipt HEAD matches; path inventory does not independently assess risk, verdict or findings."
+    },
+    {
+      "number": 486,
+      "head": "b912913de71b7bb2aef60b9821bdea50a49c1ec1",
+      "base": "ff17a5ee15f0a91ac5cb8a6326503ab90257c8a3",
+      "title": "feat(issue-create): Parent·Blocked by·Blocking 등록 강제와 link 명령",
+      "state": "closed",
+      "fork": false,
+      "changed_files": [
+        ".issue/472/evidence/review.json",
+        "scripts/attribution.test.mjs",
+        "scripts/external-calls.test.mjs",
+        "skills/issue-create/SKILL.md",
+        "skills/issue-create/references/create-and-handoff.md",
+        "skills/issue-create/references/label-audit.md",
+        "skills/issue-create/references/split-requests.md",
+        "skills/issue-create/scripts/issue-body.mjs",
+        "skills/issue-create/scripts/issue-create.mjs",
+        "skills/issue-create/scripts/issue-create.test.mjs",
+        "skills/issue-create/scripts/issue-relations.mjs",
+        "skills/issue-create/scripts/issue-tracker.mjs",
+        "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-end/scripts/issue-relations.mjs",
+        "skills/issue-end/scripts/issue-tracker.mjs",
+        "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-merge/scripts/issue-relations.mjs",
+        "skills/issue-merge/scripts/issue-tracker.mjs",
+        "skills/issue-plan/scripts/issue-plan-register.mjs",
+        "skills/issue-plan/scripts/issue-plan-register.test.mjs",
+        "skills/issue-plan/scripts/issue-relations.mjs",
+        "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "skills/issue-start/scripts/issue-relations.mjs",
+        "skills/issue-start/scripts/issue-tracker.mjs",
+        "tools/shared/issue-relations.mjs",
+        "tools/shared/issue-tracker.mjs"
+      ],
+      "receipt": null,
+      "receipt_count": 0,
+      "local_observation": {
+        "basis": "REST changed-file paths only; not a code review",
+        "categories": [
+          "other",
+          "documentation"
+        ],
+        "docs_only": false,
+        "file_count": 26
+      },
+      "difference": "No receipt to compare."
+    }
+  ]
+}
