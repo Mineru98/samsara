@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { dependencyCheck, detectCurrentVersion, ensureVersionLabel, natureLabels, parseSemver, versionLabelFor } from './issue-create.mjs';
+import { declaredRelations, dependencyCheck, detectCurrentVersion, ensureVersionLabel, natureLabels, parseSemver, versionLabelFor } from './issue-create.mjs';
 import { bodyErrors } from './issue-body.mjs';
 
 const draft = ['## 배경', '기존 문제', '## 요구사항', '수정한다', '## 현재 동작 / 기대 동작', '오류 / 성공',
@@ -161,6 +161,11 @@ test('create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo �
   assert.equal(sh(repo, 'node', [...base, '--label', 'version:2.0.0', '--label', 'version:3.0.0']).code, 2);
   assert.equal(sh(repo, 'node', [...base, '--bump']).code, 2);
   assert.match(sh(repo, 'node', [...base, '--repo', 'other/proj', '--skip-body-validation', '대상 저장소 양식 확인 완료']).out, /^VERSION_LABEL=$/m);
+});
+
+test('생성할 관계는 주석 안 펜스 뒤의 실제 관계를 읽는다', () => {
+  const body = '<!--\n```\n-->\n## 선행 이슈\n- #5\n## 후행 이슈\n- #6\n';
+  assert.deepEqual(declaredRelations(body), { parent: null, blockedBy: [5], blocking: [6] });
 });
 
 test('dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다', () => {
