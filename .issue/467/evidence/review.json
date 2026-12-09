@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "ec650242f15978ab576e15bbed122a9f9274a274",
-  "reviewedSha": "af565966efc49b61b609f9d2456760d245565a76",
+  "reviewedSha": "b2d231bc75d506c7b344b0c504d2f6e460b3a92d",
   "coverage": {
     "total_files": 16,
     "reviewed_files": 16,
@@ -13,20 +13,20 @@
   },
   "findings": [
     {
-      "path": "skills/pr-review/scripts/pr-snapshot.mjs",
-      "start_line": 104,
-      "end_line": 106,
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 281,
+      "end_line": 285,
       "category": "bug",
       "severity": "medium",
-      "content": "base 브랜치를 동일한 커밋을 가리키는 다른 브랜치로 변경해도 SHA·본문·제목·파일 수만 비교하므로 current로 판정한다. 실제 checkPrSnapshot 재현에서 main을 release로 바꾸고 SHA를 유지하자 current가 반환됐다. 이 경우 보고서에는 이전 base.ref가 남아 다른 병합 대상에 대한 검토를 최신으로 제시하므로 base ref도 재검사해야 한다."
+      "content": "크기 제한으로 fileContexts에서 unavailable 처리한 파일도 snapshot.diff에는 그대로 포함되어 모델에 전송됩니다. 예를 들어 1 MiB를 넘는 신규 텍스트 파일과 작은 소스 파일이 함께 변경되면 큰 파일을 skipped로 처리하면서도 그 전체 추가 내용을 프롬프트에 실어 전송하므로 컨텍스트 한도나 IPC 크기 한도를 초과하여 나머지 파일의 부분 리뷰까지 실패할 수 있습니다. unavailable 경로의 diff도 모델 입력에서 제외해야 합니다."
     },
     {
-      "path": "skills/pr-review/scripts/linked-issues.mjs",
-      "start_line": 2,
-      "end_line": 9,
+      "path": "skills/pr-review/scripts/pr-review.mjs",
+      "start_line": 363,
+      "end_line": 369,
       "category": "bug",
       "severity": "medium",
-      "content": "완료 기준 제목을 정확히 일치하는 문자열로만 인식하므로 `## 1. 완료 기준`처럼 번호가 붙은 정상적인 Markdown 제목은 기준이 존재해도 missing으로 처리한다. collectLinkedIssues에 해당 제목과 체크리스트를 전달해 criteriaStatus가 missing인 것을 확인했다. 이 이슈가 연결된 PR은 기준 평가를 하지 못하고 전체 보고서가 incomplete와 위험도 unknown으로 남는다."
+      "content": "연결 이슈의 완료 기준을 근거와 함께 명확히 unmet으로 평가해도 criteriaComplete를 false로 바꾸므로, 모든 파일과 기준을 빠짐없이 검토한 최신 리뷰가 incomplete로 표시됩니다. 이어서 전체 위험도도 unknown으로 덮이고 다음 행동이 needs-evidence-or-review로 바뀌어, 검토 누락과 확인된 미충족 요구사항을 구분하지 못합니다. 평가 누락/unknown과 unmet 판정을 분리해야 합니다."
     }
   ]
 }
