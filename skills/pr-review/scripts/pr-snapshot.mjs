@@ -41,7 +41,7 @@ function statusOf(error) {
   return 'error';
 }
 
-function gitPath(path) {
+export function gitPath(path) {
   const bytes = Buffer.from(path);
   if (![...bytes].some(b => b < 32 || b >= 127 || b === 34 || b === 92)) return path;
   const escapes = { 7: '\\a', 8: '\\b', 9: '\\t', 10: '\\n', 11: '\\v', 12: '\\f', 13: '\\r', 34: '\\"', 92: '\\\\' };

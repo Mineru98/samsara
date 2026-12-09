@@ -75,7 +75,7 @@ risk는 지적의 severity 및 차단 여부와 독립해 인증, 데이터, 외
 
 ## 결과 확정
 
-`review` 명령은 프로세스 종료 후 결과 봉투와 대상, coverage를 검증하고 PR을 다시 조회한다. 성공하면 `report.json`에 판단 카드, 각 지적의 side를 포함한 전체 지적, coverage, 기준 규칙 해시, base/head와 merge-base, 위험, 차단 근거, 라벨 후보와 근거를 로컬로 저장하고 예약을 해제한다. `completeness`는 수집 및 리뷰 범위이며 검증 증거의 존재를 뜻하지 않는다. `verification.missing`을 별도로 확인한다. 본문이 없거나 실제 검증 증거가 확인되지 않으면 누락을 기록한다. stale 또는 unavailable은 최신 결과가 아니며 차단 없음으로 간주하지 않는다. 실패나 보류는 성공이나 건너뜀이 아니다.
+`review` 명령은 프로세스 종료 후 결과 봉투와 대상, coverage를 검증하고 PR을 다시 조회한다. 성공하면 `report.json`에 판단 카드, 각 지적의 side를 포함한 전체 지적, coverage, 기준 규칙 해시, base/head와 merge-base, 위험, 차단 근거, 라벨 후보와 근거를 로컬로 저장하고 예약을 해제한다. `reviewScope`는 보고서와 명령 출력에 표시되며 건너뛴 파일이 있으면 `partial`, 없으면 `full`이다. 제외 이유와 경로는 `coverage.skipped_files`에 기록한다. `completeness`는 수집 및 리뷰 범위이며 검증 증거의 존재를 뜻하지 않는다. `reviewScope`가 `full`이어도 `completeness`는 `incomplete`일 수 있다. `risk`는 전체 최신 리뷰를 기준으로 하며, `observedRisk`는 불완전하거나 오래된 리뷰에서도 리뷰어가 제시한 근거가 있는 위험 관찰값이다. `observedRisk`를 전체 PR의 확정 위험으로 해석하지 않는다. `verification.missing`을 별도로 확인한다. 본문이 없거나 실제 검증 증거가 확인되지 않으면 누락을 기록한다. stale 또는 unavailable은 최신 결과가 아니며 차단 없음으로 간주하지 않는다. 실패나 보류는 성공이나 건너뜀이 아니다.
 
 명령이 중단되거나 결과 저장 또는 예약 해제가 실패하면 예약을 보존한다. 공유 예약의 소유권이나 해제를 확인할 수 없으면 `pr_claim_release_failed`와 예약 경로를 반환한다. 실행 디렉터리의 `report.json`이 이미 존재할 수 있지만 예약 해제 성공으로 간주하지 않는다. 프로세스 종료를 확인하지 못한 상태에서 예약을 삭제하거나 다른 bare 저장소로 다시 실행하지 않는다. 결과를 다시 보여 주기 전에는 다음 명령으로 최신 여부를 다시 확인한다. `current`가 아니면 과거 결과로 표시하고 재리뷰한다.
 
