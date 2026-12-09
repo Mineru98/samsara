@@ -335,6 +335,40 @@ test('설계서 §6 공개 hook 입력 표', async t => {
       bash(command, expected);
     });
   }
+  for (const [name, command] of [
+    ['동적 명령어', '$COMMAND'],
+    ['ANSI-C 동적 명령어', "$'printf' safe"],
+    ['ANSI-C 16진수 동적 명령어', "$'\\x70rintf' safe"],
+    ['ANSI-C 8진수 동적 명령어', "$'\\160rintf' safe"],
+    ['ANSI-C 유니코드 동적 명령어', "$'\\u0070rintf' safe"],
+    ['동적 Git 하위 명령', 'git "$SUBCOMMAND"'],
+  ]) {
+    await t.test(`${name}은 위치와 gate 상태에 관계없이 거부`, () => {
+      clearRecord();
+      assert.equal(run('Bash', { command })?.permissionDecision, 'deny');
+      setRecord(ready);
+      assert.equal(run('Bash', { command })?.permissionDecision, 'deny');
+      git('symbolic-ref', 'HEAD', 'refs/heads/main');
+      try {
+        assert.equal(run('Bash', { command })?.permissionDecision, 'deny');
+        assert.equal(run('Bash', { command }, parent)?.permissionDecision, 'deny');
+      } finally {
+        git('symbolic-ref', 'HEAD', 'refs/heads/feat/42-test');
+      }
+    });
+  }
+  for (const [name, command] of [['eval', "eval 'printf hello'"], ['source', 'source ./script']]) {
+    await t.test(`${name}은 ready와 main에서 위임`, () => {
+      setRecord(ready);
+      assert.equal(run('Bash', { command })?.permissionDecision, undefined);
+      git('symbolic-ref', 'HEAD', 'refs/heads/main');
+      try {
+        assert.equal(run('Bash', { command })?.permissionDecision, undefined);
+      } finally {
+        git('symbolic-ref', 'HEAD', 'refs/heads/feat/42-test');
+      }
+    });
+  }
   await t.test('재해석되는 쓰기와 조회를 구분한다', () => {
     setRecord(ready);
     for (const command of ["bash -lc 'git commit -m test'", "cat <<EOF\n'$(git commit -m test)'\nEOF", 'printf x; . ./script', 'xargs -I{} git status', 'printf %s $(printf x)', 'cat <<< text']) bash(command, 'delegate');
