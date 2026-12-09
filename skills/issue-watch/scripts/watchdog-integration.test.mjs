@@ -105,6 +105,48 @@ if (cmd === 'issue view') {
   say(JSON.stringify({ number: Number(n), state: it.state, body: it.body ?? '', labels: labels.map((name) => ({ name })), url: 'https://github.com/o/r/' + (it.pull ? 'pull/' : 'issues/') + n }));
 }
 if (cmd === 'release view') { if (!facts.release) process.exit(1); say(facts.release); }
+if (a[0] === 'api') {
+  // watchdog 은 REST 만 쓴다. facts 와 같은 사실을 REST 응답 모양(소문자 state·html_url·관계 요약)으로 돌려준다.
+  const ep = a.find((x) => x.startsWith('repos/')).replace('repos/{owner}/{repo}/', '');
+  const notFound = () => { process.stderr.write('gh: Not Found (HTTP 404)\\n'); process.exit(1); };
+  const url = (n) => 'https://github.com/o/r/' + (facts.issues[n]?.pull ? 'pull/' : 'issues/') + n;
+  const node = (x) => ({ number: x.number, state: x.state.toLowerCase(), html_url: 'https://github.com/o/r/issues/' + x.number });
+  const issue = (n) => {
+    const it = facts.issues[n], rel = it.rel ?? {};
+    return {
+      number: Number(n), state: it.state.toLowerCase(), html_url: url(n), body: it.body ?? '', labels: (it.labels ?? []).map((name) => ({ name })),
+      ...(it.pull ? { pull_request: { url: 'https://api.github.com/repos/o/r/pulls/' + n } } : {}),
+      parent_issue_url: rel.parent ? 'https://api.github.com/repos/o/r/issues/' + rel.parent.number : null,
+      sub_issues_summary: { total: rel.subIssues?.totalCount ?? 0, completed: 0, percent_completed: 0 },
+      // relFails 는 Blocked by 조회가 실패하는 이슈라 요약이 그 조회를 가리켜야 한다
+      issue_dependencies_summary: { blocked_by: 0, blocking: 0, total_blocked_by: it.relFails ? 1 : rel.blockedBy?.totalCount ?? 0, total_blocking: rel.blocking?.totalCount ?? 0 },
+    };
+  };
+  let m;
+  if (ep === 'issues') say(JSON.stringify(facts.label.filter((n) => facts.issues[n].listed !== false).map(issue)));
+  if ((m = /^issues\\/(\\d+)$/.exec(ep))) {
+    const it = facts.issues[m[1]];
+    if (!it) notFound();
+    if (it.fails || it.bodyFails) process.exit(1);
+    say(JSON.stringify(issue(m[1])));
+  }
+  if ((m = /^issues\\/(\\d+)\\/(parent|sub_issues|dependencies\\/blocked_by|dependencies\\/blocking)$/.exec(ep))) {
+    const it = facts.issues[m[1]], rel = it.rel ?? {};
+    if (it.relFails) process.exit(1);
+    if (m[2] === 'parent') { if (!rel.parent) notFound(); say(JSON.stringify(node(rel.parent))); }
+    const list = { sub_issues: rel.subIssues, 'dependencies/blocked_by': rel.blockedBy, 'dependencies/blocking': rel.blocking }[m[2]];
+    say(JSON.stringify((list?.nodes ?? []).map(node)));
+  }
+  if (ep.startsWith('releases/tags/')) {
+    if (!facts.release) notFound();
+    const [tag, html] = facts.release.split(' ');
+    say(JSON.stringify({ tag_name: tag, html_url: html }));
+  }
+  if (ep === 'pulls') say('[]');
+  if (ep === 'actions/runs') say('{"workflow_runs":[]}');
+  process.stderr.write('unexpected endpoint ' + ep + '\\n');
+  process.exit(1);
+}
 process.exit(0);
 `;
 
@@ -241,11 +283,12 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
     856: { state: 'OPEN', labels: ['status:close'], body: section('선행 이슈', [860]) },
     880: { state: 'CLOSED', pull: true },
     860: { state: 'OPEN', body: '' },
-    870: { state: 'OPEN', bodyFails: true },
+    // #870 은 목록(REST 이슈 목록은 본문까지 준다)에 없는 추적 이슈라 따로 읽어야 하는데 읽지 못한다
+    870: { state: 'OPEN', bodyFails: true, listed: false },
   };
   const label = [850, 851, 853, 854, 855, 856, 860, 870];
   const ctx = setup(t, { agents: [agent('orch-1')], issues, label });
-  assert.equal(await watch(ctx, ['--rounds', '1']), 0);
+  assert.equal(await watch(ctx, ['--rounds', '1', '--issues', '870']), 0);
   const s = ctx.status();
   const deps = JSON.parse(spawnSync('node', [MERGE, 'deps', ...label.map(String)], { cwd: ctx.repo, env: ctx.env, encoding: 'utf8' }).stdout);
   const roots = new Set(label);
@@ -257,15 +300,15 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
   }
   assert.deepEqual(deps.blocked.map((b) => b.number), [851, 854, 855]);
   assert.match(s, new RegExp(`^ {2}판정 못 함: ${fmt(deps.unknown)} \\(본문·관계·선행 조회 실패\\)$`, 'm'));
-  assert.match(s, /^조회 오류: 이슈 #870 본문 — /m);
+  assert.match(s, /^조회 오류: 이슈 #870 상태, 이슈 #870 본문, 이슈 #870 관계 — /m);
   const judged = new Set([...deps.ready, ...deps.unknown, ...deps.blocked.map((b) => b.number)]);
   assert.deepEqual(label.filter((n) => !judged.has(n)), [853, 856], 'deps 는 status:close 이슈를 끝난 것으로 본다');
   assert.match(s, /^ {2}끝남\(닫는 중\): #853 #856 \(status:close, deps 판정\)$/m);
   assert.match(s, /^\[미해결 이슈\].*\n {2}#850 #851 #853 #854 #855 #856 #860 #870$/m, '닫히기 전에는 미해결로 남아 완료를 막는다');
-  const stateViews = readFileSync(path.join(ctx.dir, 'gh.calls'), 'utf8').split('\n')
-    .map((l) => /^issue view (\d+) --json state/.exec(l)?.[1]).filter(Boolean).map(Number);
-  assert.deepEqual(stateViews.filter((n) => label.includes(n)), [], '배치 이슈의 상태·라벨은 목록 조회 응답에서 받는다(이슈별 추가 조회 없음)');
-  assert.deepEqual([...new Set(stateViews)].sort((a, b) => a - b), [852, 880, 999], '상태를 따로 읽는 것은 배치 밖 선행뿐이다');
+  const fetched = readFileSync(path.join(ctx.dir, 'gh.calls'), 'utf8').split('\n')
+    .map((l) => /^api -X GET repos\/\{owner\}\/\{repo\}\/issues\/(\d+)$/.exec(l)?.[1]).filter(Boolean).map(Number);
+  assert.deepEqual(fetched.filter((n) => label.includes(n) && n !== 870), [], '배치 이슈의 상태·본문·라벨은 목록 조회 응답에서 받는다(이슈별 추가 조회 없음)');
+  assert.deepEqual([...fetched].sort((a, b) => a - b), [852, 870, 880, 999], '이슈를 따로 읽는 것은 목록에 없는 추적 이슈와 배치 밖 선행뿐이고, 같은 이슈를 두 번 읽지 않는다');
 });
 
 test('선행 이슈 상태를 읽지 못하면 조회 오류로 남기고 그 이슈를 착수 가능으로 세지 않는다', async (t) => {

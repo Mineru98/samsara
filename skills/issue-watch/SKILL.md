@@ -78,10 +78,12 @@ echo 860 >> .issue/watchdog/issues.txt   # 기본 state-dir 기준
 
 ## 점검 항목 [검증]
 
+GitHub 조회는 전부 REST(`gh api repos/{owner}/{repo}/...`)로 읽는다. GraphQL 한도가 소진돼도 조회가 이어지고, 조회 실패로 끝난 배치를 완료로 확정하지 못하거나 거짓 경보를 내는 일이 없다(#519). `gh issue`·`gh pr`·`gh run`·`gh release` 는 부르지 않는다.
+
 1. herdr 에이전트 상태 — `[에이전트]` 는 지정 workspace 의 에이전트만 보여 준다. 오케스트레이터는 herdr 전체에서 이름으로 찾는다. 다른 workspace 에 살아 있으면 `· 다른 workspace <id>` 를 붙이고 없음으로 보지 않는다.
-2. 배치 이슈 — 버전 라벨 이슈 + `--issues` 목록 + `<state-dir>/issues.txt`. 조회 실패한 이슈는 미해결로 남긴다. GitHub 에 없는 번호는 `없음(not found)` 으로 표시만 하고 미해결·완료 판정에서 뺀다.
-3. 선행 이슈 게이트 — `issue-merge deps` 와 같은 규칙이다. `## 선행 이슈` 섹션의 목록 줄(`- #852`, `- [ ] [#852](…)`)과 GitHub Blocked by 가 선행이다. 관계는 이슈 조회와 따로 `gh issue view --json url,parent,subIssues,blockedBy,blocking` 으로 읽는다. 선행이 모두 닫혔거나 `status:close` 라벨이고 sub-issue·조상 사유가 없으면 착수 가능, 아니면 선행 대기(`#900 ← #901`, 조상 사유는 `PARENT_BLOCKED` 처럼 코드로 적는다). 배치 밖 선행·조상은 상태·본문·관계를 읽어 넣고 다시 판정한다(최대 8회). 관계 필드가 없는 GHES 는 본문 선행만 본다. 본문·관계·선행을 읽지 못한 이슈는 `판정 못 함` 으로 따로 적는다. 미해결 이슈 자체에 `status:close` 라벨이 있으면 deps 가 끝난 것으로 판정해 `끝남(닫는 중)` 으로 적고, 닫히기 전까지는 미해결로 남긴다.
-4. 열린 PR · 체크 · merge 상태, 최근 merge 15개, 기준 브랜치 CI 최근 3개.
+2. 배치 이슈 — 버전 라벨 이슈(`issues?labels=` 응답에 섞인 PR 은 거른다) + `--issues` 목록 + `<state-dir>/issues.txt`. 조회 실패한 이슈는 미해결로 남긴다. GitHub 에 없는 번호는 `없음(not found)` 으로 표시만 하고 미해결·완료 판정에서 뺀다.
+3. 선행 이슈 게이트 — `issue-merge deps` 와 같은 규칙이다. `## 선행 이슈` 섹션의 목록 줄(`- #852`, `- [ ] [#852](…)`)과 GitHub Blocked by 가 선행이다. 관계는 이슈 응답의 요약(`parent_issue_url`·`sub_issues_summary`·`issue_dependencies_summary`)이 가리킬 때만 `issues/<번호>/parent`·`sub_issues`·`dependencies/blocked_by`·`dependencies/blocking` 으로 따로 읽는다. 선행이 모두 닫혔거나 `status:close` 라벨이고 sub-issue·조상 사유가 없으면 착수 가능, 아니면 선행 대기(`#900 ← #901`, 조상 사유는 `PARENT_BLOCKED` 처럼 코드로 적는다). 배치 밖 선행·조상은 상태·본문·관계를 읽어 넣고 다시 판정한다(최대 8회). 관계 필드가 없는 GHES 는 본문 선행만 본다. 본문·관계·선행을 읽지 못한 이슈는 `판정 못 함` 으로 따로 적는다. 미해결 이슈 자체에 `status:close` 라벨이 있으면 deps 가 끝난 것으로 판정해 `끝남(닫는 중)` 으로 적고, 닫히기 전까지는 미해결로 남긴다.
+4. 열린 PR · 체크 · merge 상태, 최근 merge 15개, 기준 브랜치 CI 최근 3개. PR 마다 `pulls/<번호>`(mergeable·mergeable_state)와 `commits/<sha>/check-runs`·`status` 를 읽으므로 PR 이 많을수록 회차당 호출 수가 늘어난다.
 5. 워크트리(메인 체크아웃 제외) · `origin/<base>` HEAD · 릴리즈 `vX.Y.Z`.
 6. merge 대기열 — `issue-merge schedule` 이 저장한 항목(PR, 이슈, 상태, claim, 판정, 보류 사유). 상태가 바뀌면 진척으로 센다. scheduler 파일을 읽지 못하면 조회 오류다.
 

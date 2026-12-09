@@ -43,30 +43,106 @@ print(json.dumps({"result":{"agent":a[0]}} if a else {"error":{"code":"agent_not
 esac
 `;
 
+// gh 는 REST(gh api)만 받는다. 다른 하위 명령(issue·pr·run·release 는 GraphQL)이 오면 unexpected.log 에 남기고 실패한다.
+// 픽스처 파일은 사람이 읽는 줄 형식이고, ghapi.py 가 이를 실제 REST 응답 모양(소문자 state·PR 섞인 이슈 목록·mergeable_state 등)으로 바꿔 돌려준다.
 const GH_STUB = `#!/usr/bin/env bash
-${STUB_COMMON}out() { failed "$1" && exit 1; f=$(pick "$2"); [ -e "$f" ] && cat "$f"; exit 0; }
-case "$1 $2" in
-  "issue list") out issue-list issues-label.txt;;
-  "issue view")
-    case "$*" in
-      *"--json body"*) out "issue-body-$3" "issue-$3-body";;
-      *blockedBy*) failed "rel-$3" && exit 1
-         f=$(pick "issue-$3-rel"); if [ -e "$f" ]; then cat "$f"
-         else printf '{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\n' "$3"; fi;;
-      *"state,url,labels,body"*) failed "issue-$3" && exit 1
-         [ -e "$(pick "missing-issue-$3")" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2; exit 1; }
-         f=$(pick "issue-$3-state"); s=OPEN; [ -e "$f" ] && s=$(cat "$f")
-         b=$(pick "issue-$3-body"); [ -e "$b" ] || b=/dev/null
-         python3 -c 'import json,sys; print(json.dumps({"state": sys.argv[1], "url": "https://github.com/o/r/issues/" + sys.argv[2], "labels": [], "body": open(sys.argv[3]).read()}))' "$s" "$3" "$b";;
-      *) failed "issue-$3" && exit 1
-         [ -e "$(pick "missing-issue-$3")" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2; exit 1; }
-         f=$(pick "issue-$3-state"); if [ -e "$f" ]; then cat "$f"; else echo OPEN; fi;;
-    esac;;
-  "pr list") case "$*" in *merged*) out pr-merged merged.txt;; *) out pr-open prs.txt;; esac;;
-  "run list") out run runs.txt;;
-  "release view") f=$(pick release.txt); [ -e "$f" ] || exit 1; cat "$f";;
-  *) :;;
-esac
+${STUB_COMMON}[ "$1" = api ] || { echo "$*" >> "$F/unexpected.log"; exit 1; }
+exec python3 "$F/ghapi.py" "$@"
+`;
+
+const GH_API_PY = `import json, os, re, sys
+F = os.environ["STUB_FIX"]
+args = sys.argv[1:]
+ep = next(a for a in args if a.startswith("repos/")).replace("repos/{owner}/{repo}/", "", 1)
+params = {}
+for i, a in enumerate(args):
+    if a in ("-f", "-F"):
+        k, _, v = args[i + 1].partition("=")
+        params[k] = v
+
+def pick(name):
+    r = open(F + "/round").read().strip() if os.path.exists(F + "/round") else "0"
+    p = F + "/r" + r + "/" + name
+    return p if os.path.exists(p) else F + "/" + name
+def has(name): return os.path.exists(pick(name))
+def text(name, default=""): return open(pick(name)).read() if has(name) else default
+def lines(name): return [l for l in text(name).splitlines() if l.strip()]
+def out(o): print(json.dumps(o)); sys.exit(0)
+def err(msg): sys.stderr.write(msg + "\\n"); sys.exit(1)
+def failed(key):
+    if has("fail-" + key): err("gh: HTTP 502 (stub)")
+def sha(s7): return (s7 + "0" * 40)[:40]
+
+def issue(n, state, closing=False, pr=False):
+    o = {"number": int(n), "state": state.lower(), "html_url": "https://github.com/o/r/%s/%s" % ("pull" if pr else "issues", n),
+         "body": text("issue-%s-body" % n), "labels": [{"name": "status:close"}] if closing else [],
+         "parent_issue_url": None, "sub_issues_summary": {"total": 0, "completed": 0, "percent_completed": 0},
+         "issue_dependencies_summary": {"blocked_by": 0, "blocking": 0, "total_blocked_by": 0, "total_blocking": 0}}
+    if pr: o["pull_request"] = {"url": "https://api.github.com/repos/o/r/pulls/" + str(n)}
+    return o
+
+if ep == "issues":
+    failed("issue-list")
+    items = {}
+    for l in lines("issues-label.txt"):
+        n, _, st = l.partition(":")
+        it = items.setdefault(n, {"state": "OPEN", "closing": False, "pr": False})
+        if st == "closing": it["closing"] = True
+        elif st == "PR": it["pr"] = True
+        else: it["state"] = st
+    out([issue(n, v["state"], v["closing"], v["pr"]) for n, v in items.items()])
+
+m = re.fullmatch(r"issues/(\\d+)", ep)
+if m:
+    n = m.group(1)
+    failed("issue-" + n)
+    if has("missing-issue-" + n): err("gh: Not Found (HTTP 404)")
+    st = text("issue-%s-state" % n, "OPEN").strip()
+    out(issue(n, st.split(":")[0], st.endswith(":closing")))
+
+prs = [l.split("\\t") for l in lines("prs.txt")]   # 번호 브랜치 oid7 초안 mergeable mergeStateStatus 체크집계
+if ep == "pulls" and params.get("state") == "open":
+    failed("pr-open")
+    out([{"number": int(p[0]), "head": {"ref": p[1], "sha": sha(p[2])}, "draft": p[3] == "true", "mergeable": None, "mergeable_state": None} for p in prs])
+
+m = re.fullmatch(r"pulls/(\\d+)", ep)
+if m:
+    p = next(p for p in prs if p[0] == m.group(1))
+    out({"number": int(p[0]), "head": {"ref": p[1], "sha": sha(p[2])}, "draft": p[3] == "true",
+         "mergeable": {"MERGEABLE": True, "CONFLICTING": False}.get(p[4]), "mergeable_state": p[5].lower()})
+
+m = re.fullmatch(r"commits/([0-9a-f]+)/(check-runs|status)", ep)
+if m:
+    p = next(p for p in prs if sha(p[2]) == m.group(1))
+    runs, statuses = [], []
+    for item in (p[6] if len(p) > 6 else "").split(","):
+        if not item: continue
+        k, _, c = item.partition(":")
+        for _ in range(int(c)):
+            if k in ("ERROR", "PENDING"): statuses.append({"state": k.lower()})
+            elif k in ("IN_PROGRESS", "QUEUED", "WAITING", "REQUESTED"): runs.append({"status": k.lower(), "conclusion": None})
+            else: runs.append({"status": "completed", "conclusion": k.lower()})
+    out({"total_count": len(runs), "check_runs": runs} if m.group(2) == "check-runs" else {"state": "pending", "statuses": statuses})
+
+if ep == "pulls" and params.get("state") == "closed":
+    failed("pr-merged")
+    merged = []
+    for l in lines("merged.txt"):   # "#899 (2026-11-30 10:00)"
+        d = re.fullmatch(r"#(\\d+) \\((\\S+) (\\S+)\\)", l.strip())
+        merged.append({"number": int(d.group(1)), "merged_at": "%sT%s:00Z" % (d.group(2), d.group(3))})
+    out(merged + [{"number": 1, "merged_at": None}])   # merge 하지 않고 닫은 PR 은 거른다
+
+if ep == "actions/runs":
+    failed("run")
+    out({"workflow_runs": [{"head_sha": sha(r[0]), "status": r[1], "conclusion": r[2] if len(r) > 2 else None} for r in (l.split() for l in lines("runs.txt"))]})
+
+if ep.startswith("releases/tags/"):
+    if not has("release.txt"): err("gh: Not Found (HTTP 404)")
+    tag, url = text("release.txt").split()
+    out({"tag_name": tag, "html_url": url})
+
+open(F + "/unexpected.log", "a").write("endpoint " + ep + "\\n")
+err("gh: unexpected endpoint " + ep)
 `;
 
 function git(cwd, ...args) {
@@ -93,6 +169,7 @@ function setup(files) {
   mkdirSync(fix);
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB);
   writeFileSync(path.join(bin, 'gh'), GH_STUB);
+  writeFileSync(path.join(fix, 'ghapi.py'), GH_API_PY);
   chmodSync(path.join(bin, 'herdr'), 0o755);
   chmodSync(path.join(bin, 'gh'), 0o755);
   git(root, 'init', '-q', '--bare', 'origin.git');
@@ -125,13 +202,21 @@ function within(promise, ms, what) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
+/** gh 는 REST(gh api)로만 불렸고, GraphQL 을 쓰는 issue·pr·run·release 하위 명령은 한 번도 불리지 않았다. */
+function assertRestOnly(ctx) {
+  const calls = read(path.join(ctx.fix, 'calls.log')).split('\n').filter((l) => l.startsWith('gh '));
+  assert.ok(calls.length > 0);
+  assert.deepEqual(calls.filter((l) => !l.startsWith('gh api -X GET repos/{owner}/{repo}/')), []);
+  assert.equal(read(path.join(ctx.fix, 'unexpected.log')), '');
+}
+
 const OPEN_BATCH = {
   'agents.json': agentsJson('working', [['issue-850', 'blocked']]),
-  'issues-label.txt': '850:OPEN\n852:CLOSED\n',
+  'issues-label.txt': '850:OPEN\n852:CLOSED\n950:PR\n',
   'issue-852-state': 'CLOSED\n',
   'issue-850-body': '## 배경\n\n#999 참고\n\n## 선행 이슈\n\n- #852\n- #853\n\n## 후행 이슈\n\n- #854\n',
   'prs.txt': '901\tfeat/850-x\tabc1234\tfalse\tMERGEABLE\tCLEAN\tFAILURE:1,IN_PROGRESS:1,SUCCESS:2\n',
-  'merged.txt': '#899 (2026-11-30 10:00)\n',
+  'merged.txt': '#899 (2026-11-30 10:00)\n#905 (2026-12-01 09:30)\n',
   'runs.txt': 'def5678 completed success\n',
   'fail-issue-858': '',
 };
@@ -142,6 +227,20 @@ const DONE_BATCH = {
   'issue-850-state': 'CLOSED\n',
   'release.txt': 'v9.9.9 https://example.test/releases/v9.9.9\n',
 };
+
+test('GraphQL 한도가 소진돼 gh issue·pr·run·release 가 모두 실패해도 REST 조회로 완료를 확정한다', () => {
+  // 가짜 gh 는 api 가 아닌 하위 명령을 실패시킨다. 예전 조회 방식이면 모든 조회가 실패해 완료 확정에 닿지 못한다
+  const ctx = setup(DONE_BATCH);
+  try {
+    const r = run(ctx, base(ctx, ['--issues', '850', '--rounds', '5']));
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(read(path.join(ctx.state, 'status.txt')), /^조회 오류: 없음$/m);
+    assert.match(read(path.join(ctx.state, 'DONE')), /^DONE .* v9\.9\.9 /);
+    assertRestOnly(ctx);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
 
 test('필수 인자가 빠지면 한국어 사용법을 내고 exit 2', () => {
   const ctx = setup({});
@@ -172,20 +271,24 @@ test('1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패
       assert.ok(s.includes(h), `섹션 누락: ${h}\n${s}`);
     }
     assert.match(s, /^진척 없음 0분 0초 · 상태 서명 [0-9a-f]{12}$/m);
-    assert.match(s, /^조회 오류: 이슈 #858 상태 — 이번 회차는 진척·완료로 세지 않음$/m);
+    assert.match(s, /^조회 오류: 이슈 #858 상태, 이슈 #858 본문, 이슈 #858 관계 — 이번 회차는 진척·완료로 세지 않음$/m);
     assert.match(s, /orch-1 — 작업 중\(working\)/);
     assert.match(s, /issue-850 — 질문 대기\(blocked\)/);
     assert.doesNotMatch(s, /other-ws/);
     assert.match(s, /#850 열림 · #852 닫힘 · #853 열림 · #858 조회 실패/);
     assert.match(s, /^ {2}#850 #853 #858$/m);
-    assert.match(s, /착수 가능: #853 #858/);
+    assert.doesNotMatch(s, /#950/, 'REST 이슈 목록에 섞인 PR 은 거른다');
+    assert.match(s, /착수 가능: #853$/m);
+    assert.match(s, /^ {2}판정 못 함: #858 \(본문·관계·선행 조회 실패\)$/m);
     assert.match(s, /^ {4}#850 ← #853$/m);
     assert.match(s, /PR #901 feat\/850-x \(abc1234\)/);
     assert.match(s, /merge: 충돌 없음 · 바로 merge 가능 \(MERGEABLE\/CLEAN\)/);
     assert.match(s, /체크: 실패 1 · 진행 중 1 · 성공 2/);
+    assert.match(s, /^ {2}#905 \(2026-12-01 09:30\) #899 \(2026-11-30 10:00\)$/m, 'merge 된 PR 만 번호 내림차순으로 보인다(merge 없이 닫힌 PR 은 거른다)');
     assert.match(s, /CI: def5678 완료\/성공/);
     assert.match(s, /v9\.9\.9 — 아직 없음/);
     assert.equal(existsSync(path.join(ctx.state, 'DONE')), false);
+    assertRestOnly(ctx);
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }
@@ -235,8 +338,8 @@ test('issues.txt 파싱: 쉼표·여러 줄·# 접두·--issues 중복은 합치
     const s = read(path.join(ctx.state, 'status.txt'));
     assert.match(s, /^ {2}#850 열림 · #860 열림 · #861 열림 · #862 열림 · #863 열림$/m);
     assert.match(s, /^조회 오류: 없음$/m);
-    const views = read(path.join(ctx.fix, 'calls.log')).match(/^gh issue view \d+ --json state/gm);
-    assert.equal(views.length, 5);
+    const views = read(path.join(ctx.fix, 'calls.log')).match(/^gh api -X GET repos\/\{owner\}\/\{repo\}\/issues\/\d+$/gm);
+    assert.equal(views.length, 5, '추적 이슈마다 한 번만 읽고, 선행 게이트가 같은 이슈를 다시 읽지 않는다');
   } finally {
     rmSync(ctx.root, { recursive: true, force: true });
   }
