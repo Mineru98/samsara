@@ -19,7 +19,7 @@
 
 Linux aarch64, Node.js 24.22.1, Codex 0.174.0, bubblewrap 0.9.0 환경에서 `bwrap` 사전 점검이 종료 0이었습니다. 이미지 변경이 없으므로 화면 캡처 대신 실행 기록을 남겼습니다.
 
-[실험 원본과 재현 방법](https://github.com/Mineru98/samsara/tree/chore/464-original-role-codex-sandbox/.issue/464/evidence). 재현 스크립트 일부는 실제 인증 복사와 모델 사용 또는 npm 네트워크 접속을 수반하므로 각 `method.txt`의 경고를 먼저 확인해야 합니다. 일부 스크립트는 실행 후 비식별화됐으며 수정본 전체를 재실행하지 않았습니다.
+[실험 기록과 한계](https://github.com/Mineru98/samsara/tree/chore/464-original-role-codex-sandbox/.issue/464/evidence)를 보존했습니다. 실제 인증 파일을 다루는 실행 스크립트와 해당 재현 절차는 제거했습니다. 일부 실행 스크립트는 기록 후 비식별화됐으며 수정본 전체를 재실행하지 않았습니다. 과거 결과는 재현 성공의 증거가 아닙니다.
 
 ## 리뷰
 

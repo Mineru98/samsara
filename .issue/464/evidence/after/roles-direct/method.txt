@@ -56,18 +56,15 @@ home, project, /run, and process entries under /proc are not mounted. A static
 /proc/self/exe symlink is present solely so Codex can find its executable.
 The environment is constructed explicitly rather than inherited.
 
-The probe copies the current Codex auth file into a private temporary home for
-server startup. Before turn/start, it deletes that copy, scans the remaining
-home files for long string values from the copied auth JSON, and overlays the
-Codex home with an empty read-only mount. A separate process checks that the
-auth file and process entries are absent, the mount is read-only, and an
-unprivileged process cannot remount it writable. The probe stops before the
-model request if any check fails. The service receives the synthetic task and
-public role instructions. Network access remains enabled. Codex internal
-sandboxing is disabled in favor of the outer bubblewrap namespace. The probe
-removes the temporary directory in finally and checks its absence with a
-separate process. No raw model output, raw protocol events, credential values,
-or temporary paths are saved.
+The experiment used a temporary copy of the Codex authentication file for
+server startup. It recorded pre-turn file-access checks and a separate-process
+check that the temporary directory was absent after cleanup. These checks do
+not prove that credentials were inaccessible through process memory, open file
+descriptors, transformed values, or files written later. The service received
+the synthetic task and public role instructions with network access enabled.
+Codex internal sandboxing was disabled in favor of the outer bubblewrap
+namespace. No raw model output, raw protocol events, credential values, or
+temporary paths were saved.
 
 Execution script history
 
@@ -76,28 +73,23 @@ acc26abe4e3f9da7c20cf1e6a23f055c1704c14a0a69f21c6d39454a452746a6. After
 those runs, one preflight predicate was changed to remove the real home path
 from the script. The old predicate checked that the particular real home was
 absent. The new predicate requires the synthetic home to be the sole entry
-under /home. No other script text changed. The published script SHA-256 is
+under /home. No other script text changed. The modified script SHA-256 was
 35e6e1f036ed93e3433c4f369e1f249c476e099f8aa714fc346335ddaecf8250.
-The published version was not rerun against the model service after this
+The modified version was not rerun against the model service after this
 change. The replacement predicate alone exited zero in a separate minimal
-bubblewrap namespace. This does not test the full published script. The
-original script is not retained because it contained the real home path.
+bubblewrap namespace. This did not test the full modified script. The
+original script was not retained because it contained the real home path.
+The modified script and reproduction instructions were also removed because
+the experiment handled a real authentication file.
 
 Environment
 
 The recorded probe ran on Linux aarch64 with Python 3.14.7, bubblewrap 0.9.0,
 and Codex 0.174.0. These are environment facts, not a reliability estimate.
 
-Reproduction
+Result interpretation
 
-From the repository root, with Python 3.11 or newer, bubblewrap, nsenter,
-setpriv, Codex 0.174.0, and an active Codex login, run one case at a time.
-Each run uses model service access and may consume account usage.
-
-    python3 -I .issue/464/evidence/after/roles-direct/probe.py --case 1
-
-Use case numbers 1 through 6. Output is one de-identified JSON object. Preserve
-existing case files; write any new results under new names. A true cleanup
-field refers to the separate-process absence check for that run, not to the
-original authentication file. Do not infer task correctness from keyword
-observations alone.
+A true cleanup field refers to the separate-process absence check for that
+run, not to the original authentication file. Keyword observations alone do
+not establish task correctness. The recorded results are historical
+observations, not a reproducible test.

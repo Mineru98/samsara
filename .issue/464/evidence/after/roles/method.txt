@@ -1,13 +1,8 @@
 #464 original-role direct-thread experiment
 
-Reproduce from this checkout, with Python 3.11+, Git, bubblewrap, Codex 0.174.0, and a working Codex login:
+The execution script and reproduction instructions were removed because the experiment handled a real authentication file. The script had been modified after the recorded run, including replacing the mounted home path with a generic path, and was not rerun. The recorded results remain historical observations and do not establish reproducibility.
 
-  python3 -I .issue/464/evidence/after/roles/run.py
-  python3 -I .issue/464/evidence/after/roles/run.py --case 1
-
-The script was modified after the recorded run, including replacing the mounted home path with a generic path, and has not been rerun. The recorded results cannot establish that this script version reproduces them.
-
-results.jsonl contains one allowlisted, de-identified result per case. Tasks and tokens are synthetic. The script does not save raw application-server events, raw model responses, temporary paths, or credentials. It copies the existing auth file to a mode-0600 temporary home and removes the temporary directory when the case ends. The model service sees the synthetic task and role instructions as needed to run it. The existing auth file and role definitions are not modified.
+results.jsonl contains one allowlisted, de-identified result per case. Tasks and tokens are synthetic. The script did not save raw application-server events, raw model responses, temporary paths, or credentials. It copied the existing auth file to a mode-0600 temporary home and removed the temporary directory when the case ended. The model service received the synthetic task and role instructions. The existing auth file and role definitions were not modified.
 
 Each case has a distinct temporary home and repository directory, and installs one complete skill copy. The source and copied role file SHA-256 values are recorded. The developer_instructions value is read from that copy as TOML and passed unchanged as the app-server thread/start developerInstructions field. Its hash is checked against the exact value sent. The original role model and reasoning effort are supplied to the thread/start request. The event aliases T and U represent one actual thread ID and turn ID; the harness checks the actual IDs before recording the aliases, but does not retain them. Accepted thread/start, accepted turn/start, completed agentMessage items, and turn/completed are protocol events, not assertions by the model.
 
