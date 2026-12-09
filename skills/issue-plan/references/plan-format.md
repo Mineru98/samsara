@@ -1,6 +1,6 @@
 # 계획 초안 형식
 
-`.issue/plan/<plan-id>/plan.json`과 같은 폴더의 직계 파일에 이슈 본문을 둔다. 등록 전 초안이며 등록 후 정본은 이슈 본문의 선행 섹션이다. JSON과 본문은 BOM 없는 UTF-8 일반 파일이다. 본문 symlink와 경로 별칭은 허용하지 않는다.
+`.issue/plan/<plan-id>/plan.json`과 같은 폴더의 직계 파일에 이슈 본문을 둔다. 등록 전 초안이다. 등록 후 `project`·`sync`는 이슈 본문의 선행 섹션을 기준으로 계산한다. 착수 게이트는 [ADR-020](../../../docs/architecture/0.4.0/adr/ADR-020-relationship-start-gate.md)에 따라 본문 선행과 GitHub Blocked by를 함께 보고 Parent·sub-issue도 확인한다. JSON과 본문은 BOM 없는 UTF-8 일반 파일이다. 본문 symlink와 경로 별칭은 허용하지 않는다.
 
 ```json
 {

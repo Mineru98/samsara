@@ -1,0 +1,25 @@
+TEMP_COPY=/tmp/issue-479-repro-eyRah6
+TEST=/tmp/issue-479-repro-eyRah6/skills/issue-plan/scripts/issue-plan-register.test.mjs
+FIRST_REGISTER_EXIT=1
+DENIED_LABEL_CREATE_CALLS=12
+FIRST_MISSING=["[Plugin] 기초","[Plugin] 확장","[Plugin] 별도 검증","[Plugin] 연결","[Plugin] 마무리","[Docs] fixture 계획 추적"]
+FIRST_STATUS=PLAN_COMPLETE=0
+FIRST_VERIFY_EXIT=1
+FIRST_VERIFY_DIAGNOSTICS=["ERROR=\"P04: 라벨 누락 version:1.2.3\"","ERROR=\"P02: 라벨 누락 version:1.2.3\"","ERROR=\"P05: 라벨 누락 version:1.2.3\"","ERROR=\"P01: 라벨 누락 version:1.2.3\"","ERROR=\"P03: 라벨 누락 version:1.2.3\"","ERROR=\"추적 이슈 라벨 누락 version:1.2.3\""]
+DENIED_RETRY_EXIT=1
+DENIED_RETRY_OUTPUT=["VERSION_LABEL_PENDING=[\"P04\",\"P02\",\"P05\",\"P01\",\"P03\",\"tracking\"]","PLAN_COMPLETE=0","ERROR=P01: 버전 라벨 확인 실패: HTTP 403: version label creation denied","ERROR=P02: 버전 라벨 확인 실패: HTTP 403: version label creation denied","ERROR=P05: 버전 라벨 확인 실패: HTTP 403: version label creation denied","ERROR=P03: 버전 라벨 확인 실패: HTTP 403: version label creation denied","ERROR=P04: 버전 라벨 확인 실패: HTTP 403: version label creation denied","ERROR=tracking: 버전 라벨 확인 실패: HTTP 403: version label creation denied"]
+RECOVERY_REGISTER_EXIT=0
+RECOVERY_MISSING=[]
+RECOVERY_VERIFY_EXIT=0
+RECOVERY_VERIFY_DIAGNOSTICS=[]
+FINAL_REGISTER_EXIT=0
+CREATE_COUNTS=6,6,6
+✔ issue-479 version label recovery for regular and tracking issues (7460.067819ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7493.41937

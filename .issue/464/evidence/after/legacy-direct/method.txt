@@ -1,0 +1,19 @@
+#464 Codex 0.130.0 resolver branch
+
+Environment
+Linux aarch64. The experiment installed the real @openai/codex@0.130.0 package from the public npm registry into an isolated temporary directory. It used a synthetic empty Git repository and an isolated Codex home. The original Codex authentication file was copied with mode 0600. The original file and product configuration were not modified. The script recorded allowlisted observations rather than raw Codex output.
+
+Catalog and execution boundaries
+The first catalog is the unmodified output of the real Codex debug models command with the temporary authentication copy present and no custom model catalog configured. The result does not establish whether the catalog was fetched from a server, whether authentication succeeded, or which source Codex used. The resolver requires visible sol and astra model slugs matching its own regular expressions. A zero match count describes this run, not all accounts or future catalogs.
+
+The second catalog is synthetic. The harness copies one real catalog entry and changes the two slugs to gpt-9-sol and gpt-9-astra. These are fixture identifiers, not claims that those models exist. The real resolver then invokes the actual 0.130.0 binary for sandbox --help and sandbox linux -c 'sandbox_mode="workspace-write"' -- true. The trace checks both the exact arguments and the binary exit status. The synthetic Git repository has no commit. A Git wrapper returns a synthetic HEAD only for rev-parse --verify HEAD so that the resolver can reach preflight. All other Git operations use the real Git executable. This is not an end-to-end test of a real merge or Git history.
+
+The codex wrapper blocks every exec invocation before it can run the binary and returns 125. The resolver subsequently exits 3 and reports ok=false and code=125. The 125 is the wrapper exit code, not a Codex exec exit code. No prompt, role instruction, or synthetic task is transmitted to a model by this run. The block is required because the experiment does not establish a boundary that prevents model tools from reading the temporary authentication file and actual project files. No authenticated model response or final resolver success is established.
+
+The resolver command and binary execute locally with network available. The authentication copy is available to Codex during catalog and sandbox commands. It is removed by the harness in a finally block and independently checked by the parent shell. The parent shell then removes the complete temporary directory and independently checks its absence. The shell's EXIT trap repeats the directory cleanup on ordinary errors. SIGKILL or machine failure cannot be handled by either process.
+
+Availability
+The execution script and reproduction instructions were removed because the experiment handled a real authentication file. The recorded results remain as historical observations, not a reproducible test.
+
+Unresolved
+The real catalog could not reach the legacy sandbox branch in this run because the resolver stopped at model ladder selection. A successful authenticated codex exec and resolver outcome remain unverified. The earlier offline run in after/legacy demonstrates an actual Codex exec that failed under forced network refusal. Its exit is independent of the wrapper exit in this run.

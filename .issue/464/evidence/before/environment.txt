@@ -1,0 +1,10 @@
+Baseline before source changes
+## chore/464-original-role-codex-sandbox
+?? .issue/464/
+22dc373b61b7b63b496ad441a756c33d67598f67
+Linux aarch64
+v24.22.1
+codex-cli 0.174.0
+bubblewrap 0.9.0
+bwrap_exit=0
+Prior evidence: .issue/456/evidence/after/roles-final-events.txt and resolver-commands.txt

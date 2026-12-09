@@ -1,0 +1,131 @@
+✔ 다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완성한다 (4338.641222ms)
+✔ 수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 완료로 표시하지 않는다 (5882.09665ms)
+✔ 수동 재개는 의존성 파서와 같은 관계 제목을 인식한다 (7875.638508ms)
+✔ 들여쓴 중복 관계 제목은 등록과 검증에서 거부한다 (12663.76705ms)
+ℹ   ## 선행 이슈
+verify exit=1
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ##  선행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ##  선행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ## 선행 이슈 ##
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 선행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ## 후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ   ##  후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ##  후행 이슈
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ ## 후행 이슈 ##
+verify exit=1
+ERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"
+ERROR="P02: 후행 이슈 구역 누락 또는 중복"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P02"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30817.217255

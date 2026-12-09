@@ -1,0 +1,13 @@
+Codex 0.130.0 legacy resolver investigation
+
+Reproduce on Linux with npm, Node.js, Git, Python 3 and strace installed:
+  bash .issue/464/evidence/after/legacy/reproduce.sh "$PWD"
+Run from the issue worktree root. npm downloads the real @openai/codex@0.130.0 package from the public npm registry into an isolated temporary directory. The script uses an empty home and passes no credentials. It removes its temporary files on exit. The saved run.txt is output from that script on Linux aarch64.
+
+The three resolver runs use the unmodified resolver and real CLI. strace follows execve and exit_group. It injects ECONNREFUSED into all connect calls to prevent network access by Codex. This injection deliberately affects network-dependent results, not the selection of the sandbox command.
+
+1. An isolated test config containing service_tier = "default" is rejected by Codex 0.130.0 while the resolver reads the model catalog. The resolver exits 2 before sandbox preflight. This is a reproduction of a configuration incompatibility, not a claim about any user's current config.
+2. An empty Codex home yields a real built-in catalog without a sol family model. The resolver exits 2 before sandbox preflight. No fixture is used in this run.
+3. The last run supplies a synthetic local catalog through Codex's model_catalog_json configuration. It copies an actual catalog entry and substitutes gpt-9-sol and gpt-9-astra solely to allow the resolver to pass its model-ladder gate. These are fixture names, not claims that such models exist or are available. The actual resolver invokes the real 0.130.0 binary with sandbox --help, then sandbox linux -c 'sandbox_mode="workspace-write"' -- true. Both exit 0. The actual resolver subsequently invokes codex exec with workspace-write; the binary exits 1 and the resolver exits 3 with ok=false and code=1. Network connection failures are injected, so this does not demonstrate authenticated model execution, a successful resolution, or sandbox write restrictions.
+
+Before the final network-blocked reproduction, two unauthenticated fixture experiments attempted to contact the default OpenAI endpoint and received HTTP 401. The resolver supplied its standard instructions and the fixed test prompt as input to Codex. No credential was copied or supplied. The user subsequently confirmed authorization of Codex model-service use for public role instructions and synthetic tasks. The HTTP responses do not prove what the remote service received or retained. The completed evidence run blocks all Codex connect calls.

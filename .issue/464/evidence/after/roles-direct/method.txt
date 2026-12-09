@@ -1,0 +1,95 @@
+#464 role child-event probe
+
+Scope and limitations
+
+The probe invokes an app-server parent and asks it to use the Codex fallback
+spawn_agent path with one unchanged public role's developer_instructions,
+model, and reasoning effort. It copies only the role TOML, not the complete
+skill or its source code. Therefore this is not a standalone skill installation
+or evidence that the product skill was discovered or executed. The parent is
+instructed to forward the exact role instructions. The recorded app-server
+events do not independently expose the child's complete input, so forwarding
+is not verified by the events.
+
+A subAgentActivity started item records a child thread and its model and
+reasoning effort. The probe retains only whether these match the role TOML.
+An agentMessage is labeled observed-child only when its actual thread ID equals
+a previously observed child ID. A completed subAgentActivity item is similarly
+compared against the observed child ID. IDs and raw messages are not retained.
+The result records only recognized verdicts and an allowlist of words. Missing
+or unknown verdicts are not task passes. Parent turn completion is not a child
+success by itself. A completed activity may omit model and effort, so false
+model and effort comparisons on that activity do not imply a model change.
+
+The Yamato product path is resolver run, not this spawn_agent fallback. This
+probe does not execute resolver run and does not count as Yamato evidence.
+A separately launched resolver Codex process would need authentication while
+its file tools remain unable to read it. That boundary was not demonstrated,
+so the product path was not run. Installing the entire skill would also expose
+more than the approved public role instructions and synthetic task. The
+older-Codex resolver branch is outside this probe.
+
+Recorded observations
+
+Each case file contains one recorded run. Each has a child started event,
+a message from the matching observed child thread, a matching child completed
+event, and a separate-process temporary-directory deletion check. The role
+TOML copy matches the source and the child start event matches its configured
+model and reasoning effort. This does not establish that the child received the
+full original instructions.
+
+Case 1 returned unknown rather than the requested backend classification.
+Case 2 returned yes. Case 3 returned incomplete. Case 4 returned confirmed
+from supplied facts even though the role's conflict-verification instructions
+require executing the comparison tests. This is not a validated test result.
+Case 5's child message included the observed terms unknown, hold, CI, and
+conflict. Case 6 included block and CI. These terms do not establish the
+quality or correctness of the complete child messages. The experiment is not
+a reliability estimate and does not prove the product skill path.
+
+Isolation and cleanup
+
+The only repository material copied into the model-visible namespace is the
+public role TOML. The working directory is synthetic. A minimal filesystem
+exposes selected system executables, libraries, and CA certificates. The real
+home, project, /run, and process entries under /proc are not mounted. A static
+/proc/self/exe symlink is present solely so Codex can find its executable.
+The environment is constructed explicitly rather than inherited.
+
+The experiment used a temporary copy of the Codex authentication file for
+server startup. It recorded pre-turn file-access checks and a separate-process
+check that the temporary directory was absent after cleanup. These checks do
+not prove that credentials were inaccessible through process memory, open file
+descriptors, transformed values, or files written later. The service received
+the synthetic task and public role instructions with network access enabled.
+Codex internal sandboxing was disabled in favor of the outer bubblewrap
+namespace. No raw model output, raw protocol events, credential values, or
+temporary paths were saved.
+
+Execution script history
+
+The six recorded case files were produced by the script whose SHA-256 was
+acc26abe4e3f9da7c20cf1e6a23f055c1704c14a0a69f21c6d39454a452746a6. After
+those runs, one preflight predicate was changed to remove the real home path
+from the script. The old predicate checked that the particular real home was
+absent. The new predicate requires the synthetic home to be the sole entry
+under /home. No other script text changed. The modified script SHA-256 was
+35e6e1f036ed93e3433c4f369e1f249c476e099f8aa714fc346335ddaecf8250.
+The modified version was not rerun against the model service after this
+change. The replacement predicate alone exited zero in a separate minimal
+bubblewrap namespace. This did not test the full modified script. The
+original script was not retained because it contained the real home path.
+The modified script and reproduction instructions were also removed because
+the experiment handled a real authentication file.
+
+Environment
+
+The recorded probe ran on Linux aarch64 with Python 3.14.7, bubblewrap 0.9.0,
+and Codex 0.174.0. These are environment facts, not a reliability estimate.
+
+Result interpretation
+
+A true cleanup field refers to the separate-process absence check for that
+run, not to the original authentication file. Keyword observations alone do
+not establish task correctness. The recorded results are historical
+observations, not a reproducible test.

@@ -729,7 +729,8 @@ export function linkRelations(tracker, number, want) {
   if (!after.relations) return { ok: false, linked: [], missing: describeRelations(todo), err: r.err ?? after.error ?? '관계 되읽기 실패' };
   const left = missingRelations(after.relations, want);
   const ok = !hasRelations(left);
-  return { ok, linked: describeRelations(todo), missing: describeRelations(left), err: ok ? null : r.err };
+  const missing = describeRelations(left);
+  return { ok, linked: describeRelations(todo).filter((relation) => !missing.includes(relation)), missing, err: ok ? null : r.err };
 }
 
 /** 관계 검사 결과를 출력하고, 막을 것이 있으면 exit 2. */
