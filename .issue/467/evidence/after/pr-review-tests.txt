@@ -1,0 +1,96 @@
+✔ collects GitHub closing links across pages with complete criteria and issue body (1.246281ms)
+✔ does not infer links from unconfirmed references in the PR body (0.243666ms)
+✔ empty linked issue list is a successful result (0.069937ms)
+✔ retains known links and marks inaccessible, invalid or incomplete pages (0.27165ms)
+✔ reports missing criteria and collection failures without calling them absent issues (0.541492ms)
+✔ previously reserved fork PR can finish with a local report without evidence invention (102.692002ms)
+✔ stale and unavailable rechecks cannot become current or no-blocker results (114.829176ms)
+✔ refuses worktrees, missing diff and wrong bare HEAD (69.208033ms)
+From /tmp/pr-review-5BNNrP/work
+ * branch            25ef3090911feea717abb10a4479501d5fb36db5 -> FETCH_HEAD
+✔ rename preview covers both old and new paths (523.853331ms)
+From /tmp/pr-review-59vqjL/work
+ * branch            32a01a14fe56a8d2f115bb046295c9e36876d41a -> FETCH_HEAD
+✔ reviews the file side of file and directory replacements without hiding unsupported objects (690.234525ms)
+From /tmp/pr-review-zkXwHD/work
+ * branch            d214ae07c7f199a87c9f005217ea7d9d31359695 -> FETCH_HEAD
+✔ reviews other files when symlinks and regular files replace each other (226.744204ms)
+From /tmp/pr-review-1wdLg4/work
+ * branch            d9cfd9b1ebfe5f63f370bb13a3a1c59b19580374 -> FETCH_HEAD
+✔ verifies final newline marker and changed content against Git objects without modifying the repository (148.751516ms)
+From /tmp/pr-review-rKiJ2b/work
+ * branch            77c2b6b6fe53c5862549bab103d274a68f45db40 -> FETCH_HEAD
+From /tmp/pr-review-rKiJ2b/work
+ * branch            a2a8daa8d6f0cec5f3e08cdb23ee72571d58201a -> FETCH_HEAD
+✔ accepts a complete mode-only diff and rejects a zero-line prefix hiding content changes (146.48646ms)
+✔ separates severity from blocking and preserves skipped coverage (0.298418ms)
+✔ CLI prepares before reservation and checks a read-only GitHub snapshot (683.720157ms)
+✔ standalone skill imports its vendored runner (92.449319ms)
+✔ requires independent blocker rationale and structured verification (0.514292ms)
+✔ requires review of failed or uncertain verification without losing its evidence (0.453075ms)
+✔ review uses a shared PR lock across bare repositories until the reviewer exits (171.171469ms)
+✔ review rejects unexpected tools, MCP servers and tool events without publishing a report (264.966894ms)
+✔ fixed reviewer input and report retain linked issue criteria and flag later edits (128.137784ms)
+✔ preparation does not reserve separate bare repositories (86.985216ms)
+✔ a runner reservation conflict releases only this PR claim and allows retry (234.317714ms)
+From /tmp/pr-review-a9HOhC/work
+ * branch            de69df9cd7fd3e5d673e8a83887a894f05568afe -> FETCH_HEAD
+✔ reviews issue evidence files as untrusted fixed Git content (159.599962ms)
+From /tmp/pr-review-7y7TUF/work
+ * branch            dd126928a884f1eec4155fe9e9cda42346958ded -> FETCH_HEAD
+✔ oversized fixed file context is forcibly skipped even if the reviewer claims coverage (207.796756ms)
+✔ PR findings must identify a real line in a reviewed fixed file (465.556254ms)
+✔ prelaunch exceptions do not leave the PR lock (133.919345ms)
+✔ prelaunch cleanup retains a claim with unknown ownership (70.166024ms)
+From /tmp/pr-review-Ooxvyp/work
+ * branch            8bf04eca18321ba7d0c6431da953649cb1f8035d -> FETCH_HEAD
+✔ checks each finding line against its selected fixed version (364.551945ms)
+From /tmp/pr-review-rLVb6v/work
+ * branch            cf3402170938a649cb38ded34c3e898869d797d3 -> FETCH_HEAD
+✔ base finding lines refer to merge-base, not the advanced base tip (212.531733ms)
+✔ does not report completion when PR lock ownership changes (147.372433ms)
+✔ reports lock filesystem failures without removing the claim (405.880097ms)
+From /tmp/pr-review-2DmGUn/work
+ * branch            066f92cdbcc4545a6b3d027c0593e7939cdaadcf -> FETCH_HEAD
+✔ reviews source while skipping a binary diff with fixed object verification (213.773614ms)
+✔ detached reviewer descendant retains the claim until it exits (1311.280305ms)
+✔ normal completion waits for an escaped descendant to finish (304.335271ms)
+✔ normal reviewer exit is confirmed after namespace closure (30.455595ms)
+✔ failed reviewer exit releases both reservations and permits retry (194.816198ms)
+✔ failed reviewer waits for detached descendant before confirming exit (296.172237ms)
+✔ failed reviewer with a closed input pipe still confirms exit (14.545256ms)
+✔ failed reviewer cannot release a changed fallback token (119.90014ms)
+✔ failed reviewer cannot release a changed shared owner (114.814872ms)
+✔ manual exit assertion cannot release an unproven reservation (117.562732ms)
+✔ missing namespace launcher cannot confirm reviewer exit (216.9829ms)
+✔ reviewer timeout does not hang on an inherited pipe (154.945079ms)
+✔ reviewer exit with a surviving process group remains unconfirmed (3005.171105ms)
+✔ reviewer timeout retains an unconfirmed exit (310.24048ms)
+✔ an actual timed-out reviewer retains both reservations (326.500197ms)
+✔ escaped live reviewer descendant retains both reservations (634.936808ms)
+✔ unconfirmed reviewer exit retains both reservations (136.710276ms)
+✔ criteria require individual evidence and linked issue changes make checks stale (225.068302ms)
+✔ captures issue-free fork PR without executing or checking out its content (1.57558ms)
+✔ marks an absent PR body without inventing verification evidence (0.218769ms)
+✔ validates numbers, repositories and URLs before invoking the API (0.300626ms)
+✔ detects a missing file page and preserves partial results (1.16804ms)
+✔ reads all pages when changed files exceed one page (0.433828ms)
+✔ detects incomplete and binary diffs (0.403971ms)
+✔ rejects ambiguous zero-line modified diff with header alone (0.168353ms)
+✔ rejects ambiguous zero-line modified diff with mode-only prefix (0.116385ms)
+✔ rejects ambiguous zero-line modified diff with mode and binary marker (0.147617ms)
+✔ does not certify text that could be missing an end-of-file marker (0.155505ms)
+✔ checks changed line counts for each file rather than only their sum (0.115665ms)
+✔ sums replacement sections per file and rejects missing, duplicated or miscounted sections (0.364178ms)
+✔ requires complete rename metadata even for a zero-line rename (0.439891ms)
+✔ distinguishes absent, failed and truncated base rules (0.285186ms)
+✔ distinguishes changed SHA from an unavailable recheck (0.172961ms)
+✔ marks file cap, duplicate pages and fetch errors incomplete (7.128755ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13653.103506

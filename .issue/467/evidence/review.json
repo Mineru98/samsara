@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "issue": 467,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "26c6ddb840223d703d965d2abd056986d63e93e8",
+  "reviewedSha": "bc5ab5ed2247bcbfbc3995504695fe25b7ce64fc",
+  "coverage": {
+    "total_files": 14,
+    "reviewed_files": 11,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 폐쇄 계약 번들. 배포 검증에서 사본과 원본 일치를 확인했다."
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 폐쇄 계약 번들. 배포 검증에서 사본과 원본 일치를 확인했다."
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 폐쇄 계약 번들. 배포 검증에서 사본과 원본 일치를 확인했다."
+      }
+    ]
+  },
+  "findings": []
+}

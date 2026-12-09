@@ -1,0 +1,35 @@
+api -X GET repos/{owner}/{repo}/issues -f labels=version:0.4.7 -f state=all -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/506/dependencies/blocked_by -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/514/dependencies/blocked_by -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/516/dependencies/blocked_by -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/518/dependencies/blocked_by -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/464
+api -X GET repos/{owner}/{repo}/issues/466
+api -X GET repos/{owner}/{repo}/issues/466/dependencies/blocking -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/473
+api -X GET repos/{owner}/{repo}/issues/473/dependencies/blocked_by -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/473/dependencies/blocking -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/479
+api -X GET repos/{owner}/{repo}/issues/479/dependencies/blocked_by -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/489
+api -X GET repos/{owner}/{repo}/issues/489/dependencies/blocked_by -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/489/dependencies/blocking -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/493
+api -X GET repos/{owner}/{repo}/issues/493/dependencies/blocked_by -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/issues/493/dependencies/blocking -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/pulls -f state=open -F per_page=100
+api -X GET repos/{owner}/{repo}/pulls/523
+api -X GET repos/{owner}/{repo}/commits/43594d3c2d3422c7ce12d76cfde0f1265f9337c5/check-runs -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/commits/43594d3c2d3422c7ce12d76cfde0f1265f9337c5/status -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/pulls/522
+api -X GET repos/{owner}/{repo}/commits/0517e419b2536d399e9eba02a6fb316f6787a7ba/check-runs -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/commits/0517e419b2536d399e9eba02a6fb316f6787a7ba/status -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/pulls/521
+api -X GET repos/{owner}/{repo}/commits/112f133888985cb83dfc69c82b97df177a9ecfa6/check-runs -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/commits/112f133888985cb83dfc69c82b97df177a9ecfa6/status -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/pulls/520
+api -X GET repos/{owner}/{repo}/commits/74ca9546d0005db79aa74d696563134d479d53b4/check-runs -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/commits/74ca9546d0005db79aa74d696563134d479d53b4/status -F per_page=100 --paginate
+api -X GET repos/{owner}/{repo}/pulls -f state=closed -f sort=updated -f direction=desc -F per_page=100
+api -X GET repos/{owner}/{repo}/actions/runs -f branch=main -F per_page=3
+api -X GET repos/{owner}/{repo}/releases/tags/v0.4.7
