@@ -124,9 +124,9 @@ export function runClaude(input, cwd, timeoutMs = 10 * 60 * 1000, binary = 'clau
   return new Promise(resolve => {
     if (process.platform !== 'linux') return resolve({ stdout: '', ok: false, agentExited: false });
     const child = spawn('bwrap', ['--unshare-pid', '--sync-fd', '3', '--dev-bind', '/', '/', '--', binary, '--print', '--bare', '--restricted', '--strict-mcp-config', '--disable-slash-commands', '--no-chrome', '--no-session-persistence', '--tools', '', '--output-format', 'stream-json', '--verbose'], { cwd, stdio: ['pipe', 'pipe', 'pipe', 'pipe'], detached: true });
-    let stdout = '', pending = '', overflow = false, failed = false, initialized = false, forced = false, namespaceClosed = false;
+    let stdout = '', pending = '', overflow = false, failed = false, initialized = false, forced = false, namespaceClosed = false, exitUncertain = false;
     child.stdio[3].on('end', () => { namespaceClosed = true; });
-    child.stdio[3].on('error', () => { failed = true; });
+    child.stdio[3].on('error', () => { failed = true; exitUncertain = true; });
     child.stdio[3].resume();
     const stop = () => {
       forced = true;
@@ -141,7 +141,7 @@ export function runClaude(input, cwd, timeoutMs = 10 * 60 * 1000, binary = 'clau
       child.stdin.destroy(); child.stdout.destroy(); child.stderr.destroy(); child.stdio[3].destroy(); child.unref();
       resolve({ stdout, ok: false, agentExited: false });
     }, timeoutMs);
-    child.on('error', () => { failed = true; });
+    child.on('error', () => { failed = true; exitUncertain = true; });
     child.stdin.on('error', () => { failed = true; });
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', chunk => {
@@ -164,8 +164,8 @@ export function runClaude(input, cwd, timeoutMs = 10 * 60 * 1000, binary = 'clau
     child.stderr.resume();
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      const agentExited = !forced && !failed && namespaceClosed && code === 0 && !signal;
-      resolve({ stdout, ok: agentExited && !overflow, agentExited });
+      const agentExited = !forced && !exitUncertain && namespaceClosed && code !== null && !signal;
+      resolve({ stdout, ok: agentExited && code === 0 && !failed && !overflow, agentExited });
     });
     child.stdin.end(input);
   });

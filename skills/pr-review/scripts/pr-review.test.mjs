@@ -730,6 +730,75 @@ test('normal reviewer exit is confirmed after namespace closure', async t => {
   assert.equal(outcome.agentExited, true);
 });
 
+test('failed reviewer exit releases both reservations and permits retry', async t => {
+  if (!requireNamespace(t)) return;
+  const f = await fixture(t);
+  const lockRoot = path.join(f.root, 'locks');
+  const options = name => ({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, name), host: 'claude' });
+  const run = (input, cwd) => runClaude(input, cwd, 5000, '/bin/false');
+  for (const name of ['failed-review', 'failed-retry']) {
+    const outcome = await reviewPr(options(name), { request: f.request, lockRoot, run });
+    assert.deepEqual(outcome, { state: 'failed', reason: 'review_boundary_unverified' });
+    assert.deepEqual(await readdir(lockRoot), []);
+    await assert.rejects(lstat(path.join(f.bare, '.issue', 'review-runner', 'active')), { code: 'ENOENT' });
+  }
+});
+
+test('failed reviewer waits for detached descendant before confirming exit', async t => {
+  if (!requireNamespace(t)) return;
+  const root = await mkdtemp(path.join(os.tmpdir(), 'review-failed-descendant-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const binary = path.join(root, 'claude');
+  const marker = path.join(root, 'finished');
+  const child = `setTimeout(() => require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'finished'), 250)`;
+  await writeFile(binary, `#!${process.execPath}\nconst c = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { detached: true, stdio: 'ignore' }); c.unref(); setTimeout(() => process.exit(1), 100);\n`, { mode: 0o755 });
+  const outcome = await runClaude('input', root, 5000, binary);
+  assert.equal(await readFile(marker, 'utf8'), 'finished');
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.agentExited, true);
+});
+
+test('failed reviewer with a closed input pipe still confirms exit', async t => {
+  if (!requireNamespace(t)) return;
+  const outcome = await runClaude('x'.repeat(1024 * 1024), os.tmpdir(), 5000, '/bin/false');
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.agentExited, true);
+});
+
+test('failed reviewer cannot release a changed fallback token', async t => {
+  if (!requireNamespace(t)) return;
+  const f = await fixture(t);
+  const lockRoot = path.join(f.root, 'locks');
+  const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'changed-token-failure'), host: 'claude' };
+  const tokenPath = path.join(f.bare, '.issue', 'review-runner', 'active', 'fallback-token');
+  const run = async (input, cwd) => {
+    const outcome = await runClaude(input, cwd, 5000, '/bin/false');
+    await writeFile(tokenPath, 'another token');
+    return outcome;
+  };
+  const outcome = await reviewPr(options, { request: f.request, lockRoot, run });
+  assert.deepEqual(outcome, { state: 'hold', reason: 'fallback_result_invalid' });
+  assert.equal(await readFile(tokenPath, 'utf8'), 'another token');
+  assert.equal((await readdir(lockRoot)).length, 1);
+});
+
+test('failed reviewer cannot release a changed shared owner', async t => {
+  if (!requireNamespace(t)) return;
+  const f = await fixture(t);
+  const lockRoot = path.join(f.root, 'locks');
+  const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'changed-owner-failure'), host: 'claude' };
+  const run = async (input, cwd) => {
+    const outcome = await runClaude(input, cwd, 5000, '/bin/false');
+    const [claim] = await readdir(lockRoot);
+    await writeFile(path.join(lockRoot, claim, 'owner.json'), 'another owner');
+    return outcome;
+  };
+  const outcome = await reviewPr(options, { request: f.request, lockRoot, run });
+  assert.equal(outcome.reason, 'pr_claim_release_failed');
+  const [claim] = await readdir(lockRoot);
+  assert.equal(await readFile(path.join(lockRoot, claim, 'owner.json'), 'utf8'), 'another owner');
+});
+
 test('manual exit assertion cannot release an unproven reservation', async t => {
   const f = await fixture(t);
   const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'manual-assertion'), host: 'claude' };
