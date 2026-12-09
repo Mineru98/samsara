@@ -1,0 +1,27 @@
+✖ 마일스톤 조회 중 라벨이 삭제되면 마일스톤 생성 전에 중단한다 (4973.431848ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5010.945098
+
+✖ failing tests:
+
+test at ../samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:856:1
+✖ 마일스톤 조회 중 라벨이 삭제되면 마일스톤 생성 전에 중단한다 (4973.431848ms)
+  AssertionError [ERR_ASSERTION]: [{"args":["issue","view","105","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","102","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","103","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","101","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","104","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["api","repos/fixture/example/milestones?state=all&per_page=100","--paginate","--slurp","--hostname","github.com"],"repositoryLocked":true},{"args":["api","repos/fixture/example/milestones","--hostname","github.com","-X","POST","-f","title=후반","-f","description=후반 작업"],"repositoryLocked":true},{"args":["issue","view","105","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","102","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","103","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","101","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","104","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","101","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","102","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","103","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","104","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true},{"args":["issue","view","105","--repo","github.com/fixture/example","--json","number,title,state,body,labels,milestone,url"],"repositoryLocked":true}]
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:867:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

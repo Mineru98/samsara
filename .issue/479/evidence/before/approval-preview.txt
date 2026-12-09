@@ -1,0 +1,11 @@
+이슈 #479 승인 미리보기 회귀 테스트의 수정 전 결과
+
+테스트 커밋: bb9ac7b4
+명령: node --test --test-name-pattern='재개 미리보기는|삭제된 저장소 라벨의 재개는' /home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs
+
+기록된 결과:
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+
+두 테스트 모두 VERSION_LABEL_PLAN의 예상 값 대신 null을 받아 실패했다. 수정 전 커밋을 임시 detached worktree에서 다시 실행한 전체 출력은 approval-preview-output.txt에 있다.

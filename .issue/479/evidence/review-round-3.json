@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 479,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "d92a796978478a4c3b64223c87648019e4c485e1",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 12,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 243,
+      "end_line": 249,
+      "category": "bug",
+      "severity": "medium",
+      "content": "이미 완료된 계획에서 미리보기 후 기존 이슈의 버전 라벨이 삭제되면 versionLabelPlan은 변경을 감지하지만 승인 비교에서 즉시 종료하므로 기존 ledger의 versionLabelDone=true가 그대로 남습니다. 이후 status는 VERSION_LABEL_PENDING=[]와 PLAN_COMPLETE=1을 출력하여 실제 복구가 필요한 실패를 완료로 잘못 표시합니다. 승인 불일치로 원격 쓰기를 막는 것은 유지하되, 감지된 라벨 미완료 상태가 status에도 반영되어야 합니다."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 479,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "374cba999591e1a635cee6bab77a208e655cef5b",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 12,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 227,
+      "end_line": 231,
+      "category": "bug",
+      "severity": "high",
+      "content": "재검사는 등록 시작 시 복사한 ctx.labelSnapshot만 보므로 이번 실행에서 새로 생성된 이슈의 버전 라벨 상태를 확인하지 않는다. 최초 이슈 생성과 마일스톤 부착이 끝난 뒤 다른 사용자가 그 이슈의 라벨을 제거해도 다음 이슈 생성 전에 checkLabelPlan은 변경을 감지하지 못한다. 이후 reconcileVersionLabel도 새 이슈를 승인 대상 검사에서 제외하므로 미리보기에 없던 복구까지 수행한다. 가짜 GitHub 재현에서 이후 이슈 네 개와 미승인 라벨 복구가 실행되고 register가 성공했다. 새로 생성한 이슈도 이후 쓰기 전 검사에 반영해 변경된 복구 범위에서 중단해야 한다."
+    },
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 324,
+      "end_line": 325,
+      "category": "bug",
+      "severity": "medium",
+      "content": "버전 라벨 생성이 승인된 최초 등록에서 create가 이슈 번호와 URL을 정상 반환한 직후 label list가 일시적으로 실패하면, 반환값을 파싱하여 ledger에 저장하기 전에 예외가 발생한다. ledger는 creating으로 남고 다음 register는 이미 생성된 이슈를 CREATE_UNCERTAIN으로 처리해 수동 조정 없이는 재개하지 못한다. 가짜 GitHub에서 이슈 #101 생성 성공 직후 조회에 HTTP 503을 주입해 확인했다. 추적 이슈의 동일한 순서인 358~359행에도 해당한다."
+    }
+  ]
+}

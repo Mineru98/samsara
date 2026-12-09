@@ -1,0 +1,11 @@
+이슈 #479 승인 미리보기 회귀 테스트의 수정 후 결과
+
+수정 커밋: 17cec753
+명령: node --test --test-name-pattern='등록 승인 전 dry-run|버전 라벨|누락 라벨|누락된 버전 라벨|재개 미리보기는|삭제된 저장소 라벨의 재개는' /home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs
+
+기록된 결과:
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+
+fake gh 테스트에서 dry-run과 승인 없는 재개의 원격 쓰기 0건 및 승인 후 라벨 복구를 확인했다. 전체 출력은 별도 파일로 저장하지 않았다.

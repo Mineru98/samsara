@@ -1,0 +1,35 @@
+RESULT 0 UNREGISTERED=[]
+UNRESOLVED=[]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+VERSION_LABEL_PENDING=[]
+PLAN_COMPLETE=1
+ 
+LABELS [[101,[{"name":"enhancement"},{"name":"status:open"}]],[102,[{"name":"enhancement"},{"name":"status:open"},{"name":"version:1.2.3"}]],[103,[{"name":"enhancement"},{"name":"status:open"},{"name":"version:1.2.3"}]],[104,[{"name":"enhancement"},{"name":"version:1.2.3"},{"name":"status:open"}]],[105,[{"name":"enhancement"},{"name":"version:1.2.3"},{"name":"status:open"}]]]
+✖ review regression transient create then remove first (5963.424803ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6020.323385
+
+✖ failing tests:
+
+test at ../../../../../tmp/issue-479-review-focused.test.mjs:1328:1
+✖ review regression transient create then remove first (5963.424803ms)
+  AssertionError [ERR_ASSERTION]: must not mark complete when earlier label disappears
+      at TestContext.<anonymous> (file:///tmp/issue-479-review-focused.test.mjs:1333:9)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
