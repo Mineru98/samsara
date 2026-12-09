@@ -1249,6 +1249,10 @@ test('criteria require individual evidence and linked issue changes make checks 
 test('approval displays routing without exposing endpoint credentials or environment secrets', async t => {
   const f = await fixture(t);
   const saved = {...process.env};
+  await writeFile(path.join(f.root, 'actual-cli'), '#!/bin/sh\nexit 0\n', {mode:0o755});
+  await symlink(path.join(f.root, 'actual-cli'), path.join(f.root, 'claude'));
+  process.env.PATH = `${f.root}:${saved.PATH}`;
+  process.env.CLAUDE_CONFIG_DIR = path.join(f.root, 'custom-config');
   process.env.ANTHROPIC_BASE_URL = 'https://user:SYNTHETIC_PASSWORD@example.invalid/private?token=SYNTHETIC_TOKEN';
   process.env.ANTHROPIC_API_KEY = 'SYNTHETIC_API_SECRET';
   let shown;
@@ -1258,6 +1262,9 @@ test('approval displays routing without exposing endpoint credentials or environ
     });
     assert.equal(out.reason, 'transmission_not_approved');
     assert.ok(shown.routing);
+    assert.equal(shown.routing.cli, path.join(f.root, 'actual-cli'));
+    assert.equal(shown.routing.home, process.env.HOME);
+    assert.equal(shown.routing.configDirectory, path.join(f.root, 'custom-config'));
     assert.match(JSON.stringify(shown.routing), /herdr/i);
     assert.match(JSON.stringify(shown.routing), /endpoint/i);
     const persisted = await readFile(path.join(f.root,'route','transmission.json'),'utf8');
@@ -1265,7 +1272,7 @@ test('approval displays routing without exposing endpoint credentials or environ
       assert.equal(JSON.stringify(shown).includes(value), false);
       assert.equal(persisted.includes(value), false);
     }
-  } finally { for (const key of ['ANTHROPIC_BASE_URL','ANTHROPIC_API_KEY']) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } }
+  } finally { for (const key of ['PATH','CLAUDE_CONFIG_DIR','ANTHROPIC_BASE_URL','ANTHROPIC_API_KEY']) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } }
 });
 
 test('approval identifies custom endpoint hosts without exposing URL components', async t => {
@@ -1314,6 +1321,29 @@ test('approval-time environment changes hold before invoking runner', async t =>
     assert.equal(out.reason, 'routing_environment_changed');
     assert.equal(called, false);
   } finally { if (previous === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = previous; }
+});
+
+test('approval-time CLI realpath and HOME changes hold before invoking runner', async t => {
+  const f = await fixture(t);
+  const saved = { PATH: process.env.PATH, HOME: process.env.HOME };
+  const first = path.join(f.root, 'first'), second = path.join(f.root, 'second');
+  await mkdir(first); await mkdir(second);
+  for (const dir of [first, second]) await writeFile(path.join(dir, 'claude'), '#!/bin/sh\nexit 0\n', {mode:0o755});
+  try {
+    for (const name of ['cli', 'home']) {
+      process.env.PATH = `${first}:${saved.PATH}`; process.env.HOME = saved.HOME;
+      let called = false;
+      const outcome = await guardedReviewPr({target:17,repo:'owner/repo',workspacePath:f.bare,runDirectory:path.join(f.root, `changed-${name}`),host:'claude'}, {
+        request:f.request, lockRoot:path.join(f.root,'locks'), approveTransmission:async manifest => {
+          if (name === 'cli') process.env.PATH = `${second}:${saved.PATH}`;
+          else process.env.HOME = second;
+          return manifest.sha256;
+        }, run:async () => { called = true; },
+      });
+      assert.equal(outcome.reason, 'routing_environment_changed', name);
+      assert.equal(called, false, name);
+    }
+  } finally { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 });
 
 test('a worker routing hold releases both locks and allows retry', async t => {
