@@ -22,8 +22,9 @@ export function parsePrTarget(input, repo) {
   return { repo, number };
 }
 
-export async function githubRequest({ path, accept = 'application/vnd.github+json', query, timeoutMs = 30000, binary = 'gh' }) {
+export async function githubRequest({ path, accept = 'application/vnd.github+json', query, timeoutMs = 30000, binary = 'gh', host }) {
   const args = query ? ['api', 'graphql', '--method', 'POST', '-f', `query=${query}`] : ['api', '--method', 'GET', '-H', `Accept: ${accept}`, path];
+  if (host) args.push('--hostname', host);
   const { stdout } = await execFileAsync(binary, args, { maxBuffer: 100 * 1024 * 1024, timeout: timeoutMs, killSignal: 'SIGKILL' });
   return accept === 'application/vnd.github.diff' ? stdout : JSON.parse(stdout);
 }
@@ -31,7 +32,7 @@ export async function githubRequest({ path, accept = 'application/vnd.github+jso
 function prPath({ repo, number }) { return `repos/${repo}/pulls/${number}`; }
 
 function validatePr(pr, target) {
-  if (!pr || pr.number !== target.number || pr.state !== 'open' || !shaPattern.test(pr.base?.sha ?? '') || !shaPattern.test(pr.head?.sha ?? '') || pr.base?.repo?.full_name?.toLowerCase() !== target.repo.toLowerCase() || !Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0 || (pr.body !== null && typeof pr.body !== 'string')) {
+  if (!pr || pr.number !== target.number || pr.state !== 'open' || !shaPattern.test(pr.base?.sha ?? '') || typeof pr.base?.ref !== 'string' || !pr.base.ref.trim() || !shaPattern.test(pr.head?.sha ?? '') || pr.base?.repo?.full_name?.toLowerCase() !== target.repo.toLowerCase() || !Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0 || (pr.body !== null && typeof pr.body !== 'string')) {
     throw new Error('Invalid or non-open PR metadata');
   }
 }
@@ -101,7 +102,8 @@ export async function checkPrSnapshot(snapshot, { request = githubRequest, check
   try {
     const pr = await request({ path: prPath(snapshot.target) });
     validatePr(pr, snapshot.target);
-    const baseChanged = pr.base.sha !== snapshot.base.sha;
+    if (typeof snapshot.base?.ref !== 'string' || !snapshot.base.ref.trim()) throw new Error('Snapshot base ref unavailable');
+    const baseChanged = pr.base.sha !== snapshot.base.sha || pr.base.ref !== snapshot.base.ref;
     const headChanged = pr.head.sha !== snapshot.head.sha;
     const metadataChanged = pr.body !== snapshot.body || pr.title !== snapshot.title || pr.changed_files !== snapshot.changedFiles;
     let linkedIssuesFreshness;
