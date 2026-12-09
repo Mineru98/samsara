@@ -31,7 +31,7 @@ function parseReceipt(comment) {
   const fields = new Map();
   let current = null;
   for (let i = 0; i < lines.length; i++) {
-    const match = visible[i] && lines[i].match(/^([A-Z_]+):[ \t]*(.*)$/);
+    const match = visible[i] && lines[i].match(/^(REVIEWER|HEAD|RISK|VERDICT|USER_APPROVAL|EVIDENCE|SUMMARY|FINDINGS|NEXT):[ \t]*(.*)$/);
     if (match) {
       current = match[1];
       const values = fields.get(current) ?? [];

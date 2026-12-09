@@ -47,6 +47,11 @@ test('preserves inline and subsequent findings until the next field', () => {
   assert.equal(sample.receipt.findings, '- first\n- second');
 });
 
+test('preserves uppercase labels inside findings', () => {
+  const sample = collect([comment(receipt('FINDINGS: first\nSECURITY: second finding\nthird finding\nNEXT: done'))]);
+  assert.equal(sample.receipt.findings, 'first\nSECURITY: second finding\nthird finding');
+});
+
 test('ignores quoted and fenced markers, retaining a real receipt', () => {
   const sample = collect([
     comment(receipt('FINDINGS: none'), 'https://example.test/real'),
