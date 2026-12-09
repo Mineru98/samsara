@@ -1,0 +1,39 @@
+issue list --label version:0.4.7 --state all --limit 200 --json number,state,labels --jq .[]|"\(.number):\(.state)", (select(any(.labels[]; .name == "status:close"))|"\(.number):closing")
+issue view 504 --json state,labels --jq .state + (if any(.labels[]; .name == "status:close") then ":closing" else "" end)
+issue view 519 --json state,labels --jq .state + (if any(.labels[]; .name == "status:close") then ":closing" else "" end)
+issue view 504 --json body --jq .body
+issue view 504 --json url,parent,subIssues,blockedBy,blocking
+issue view 506 --json body --jq .body
+issue view 506 --json url,parent,subIssues,blockedBy,blocking
+issue view 509 --json body --jq .body
+issue view 509 --json url,parent,subIssues,blockedBy,blocking
+issue view 510 --json body --jq .body
+issue view 510 --json url,parent,subIssues,blockedBy,blocking
+issue view 512 --json body --jq .body
+issue view 512 --json url,parent,subIssues,blockedBy,blocking
+issue view 514 --json body --jq .body
+issue view 514 --json url,parent,subIssues,blockedBy,blocking
+issue view 515 --json body --jq .body
+issue view 515 --json url,parent,subIssues,blockedBy,blocking
+issue view 516 --json body --jq .body
+issue view 516 --json url,parent,subIssues,blockedBy,blocking
+issue view 518 --json body --jq .body
+issue view 518 --json url,parent,subIssues,blockedBy,blocking
+issue view 519 --json body --jq .body
+issue view 519 --json url,parent,subIssues,blockedBy,blocking
+issue view 464 --json state,url,labels,body
+issue view 464 --json url,parent,subIssues,blockedBy,blocking
+issue view 466 --json state,url,labels,body
+issue view 466 --json url,parent,subIssues,blockedBy,blocking
+issue view 473 --json state,url,labels,body
+issue view 473 --json url,parent,subIssues,blockedBy,blocking
+issue view 479 --json state,url,labels,body
+issue view 479 --json url,parent,subIssues,blockedBy,blocking
+issue view 489 --json state,url,labels,body
+issue view 489 --json url,parent,subIssues,blockedBy,blocking
+issue view 493 --json state,url,labels,body
+issue view 493 --json url,parent,subIssues,blockedBy,blocking
+pr list --state open --limit 100 --json number,headRefName,headRefOid,isDraft,mergeable,mergeStateStatus,statusCheckRollup --jq .[]|[.number, .headRefName, .headRefOid[0:7], .isDraft, .mergeable, .mergeStateStatus, ([.statusCheckRollup[]?|(.conclusion // .status // .state)]|group_by(.)|map("\(.[0]):\(length)")|join(","))]|@tsv
+pr list --state merged --limit 15 --json number,mergedAt --jq .[]|"#\(.number) (\(.mergedAt[0:16]|sub("T";" ")))"
+run list --branch main --limit 3 --json status,conclusion,headSha --jq .[]|"\(.headSha[0:7]) \(.status) \(.conclusion)"
+release view v0.4.7 --json tagName,url --jq "\(.tagName) \(.url)"
