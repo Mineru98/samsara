@@ -42,14 +42,76 @@ function collect(comments, headRepo = { full_name: 'example/project' }) {
 
 const comment = (body, url = 'https://example.test/receipt') => ({ body, html_url: url });
 
-test('preserves inline and subsequent findings until the next field', () => {
-  const sample = collect([comment(receipt('FINDINGS: - first\n- second\nNEXT: done'))]);
-  assert.equal(sample.receipt.findings, '- first\n- second');
+test('classifies findings without saving free-form text', () => {
+  const body = receipt('FINDINGS: - MAJOR / docs/test.md:12–14 / private detail\n- MINOR / docs/test.md:20 / another detail\nNEXT: done');
+  const sample = collect([comment(body)]);
+  assert.deepEqual(sample.receipt.findings, { status: 'classified', items: [
+    { severity: 'MAJOR', locations: [{ path: 'docs/test.md', lines: '12-14' }] },
+    { severity: 'MINOR', locations: [{ path: 'docs/test.md', lines: '20' }] },
+  ] });
+  assert.equal(JSON.stringify(sample).includes('private detail'), false);
+  assert.equal(JSON.stringify(sample).includes('another detail'), false);
 });
 
-test('preserves uppercase labels inside findings', () => {
+test('marks unrecognized findings without saving their contents', () => {
   const sample = collect([comment(receipt('FINDINGS: first\nSECURITY: second finding\nthird finding\nNEXT: done'))]);
-  assert.equal(sample.receipt.findings, 'first\nSECURITY: second finding\nthird finding');
+  assert.deepEqual(sample.receipt.findings, { status: 'unclassified', items: [] });
+  assert.equal(JSON.stringify(sample).includes('second finding'), false);
+});
+
+test('marks mixed classified and unrecognized findings as partial', () => {
+  const sample = collect([comment(receipt('FINDINGS: - MAJOR / docs/test.md:12 / private detail\n- another finding with private detail'))]);
+  assert.deepEqual(sample.receipt.findings, { status: 'partial', items: [{ severity: 'MAJOR', locations: [{ path: 'docs/test.md', lines: '12' }] }] });
+  assert.equal(JSON.stringify(sample).includes('private detail'), false);
+});
+
+test('marks unbulleted text mixed with classified findings as partial', () => {
+  const sample = collect([comment(receipt('FINDINGS: - MAJOR / docs/test.md:12 / private detail\nanother finding with private detail'))]);
+  assert.deepEqual(sample.receipt.findings, { status: 'partial', items: [{ severity: 'MAJOR', locations: [{ path: 'docs/test.md', lines: '12' }] }] });
+  assert.equal(JSON.stringify(sample).includes('private detail'), false);
+});
+
+test('does not classify fenced, indented, or quoted examples as findings', () => {
+  const body = receipt('FINDINGS: - MINOR / docs/test.md:10 / actual detail\n```\n- MAJOR / docs/test.md:20 / fenced example\n```\n~~~\n- CRITICAL / docs/test.md:21 / tilde example\n~~~\n    - MAJOR / docs/test.md:22 / indented example\n> - INFO / docs/test.md:23 / quoted example\nNEXT: done');
+  const sample = collect([comment(body)]);
+  assert.deepEqual(sample.receipt.findings, { status: 'partial', items: [{ severity: 'MINOR', locations: [{ path: 'docs/test.md', lines: '10' }] }] });
+  for (const phrase of ['actual detail', 'fenced example', 'tilde example', 'indented example', 'quoted example']) {
+    assert.equal(JSON.stringify(sample).includes(phrase), false);
+  }
+});
+
+test('does not classify a fenced example inside a list', () => {
+  const sample = collect([comment(receipt('FINDINGS: - MINOR / docs/test.md:10 / actual detail\n- ```\n  - MAJOR / docs/test.md:20 / fenced example\n  ```\nNEXT: done'))]);
+  assert.deepEqual(sample.receipt.findings, { status: 'partial', items: [{ severity: 'MINOR', locations: [{ path: 'docs/test.md', lines: '10' }] }] });
+  assert.equal(JSON.stringify(sample).includes('fenced example'), false);
+});
+
+test('resumes findings and receipt fields after an indented list fence closes', () => {
+  const body = `${marker}\nHEAD: ${sha}\nRISK: LOW\nFINDINGS: - MINOR / docs/test.md:10 / actual detail\n10. \`\`\`\n    - MAJOR / docs/test.md:20 / fenced example\n    \`\`\`\n- INFO / docs/test.md:30 / another actual detail\nVERDICT: PASS`;
+  const sample = collect([comment(body)]);
+  assert.equal(sample.receipt.verdict, 'PASS');
+  assert.deepEqual(sample.receipt.findings, { status: 'partial', items: [
+    { severity: 'MINOR', locations: [{ path: 'docs/test.md', lines: '10' }] },
+    { severity: 'INFO', locations: [{ path: 'docs/test.md', lines: '30' }] },
+  ] });
+  assert.equal(JSON.stringify(sample).includes('fenced example'), false);
+});
+
+test('does not classify code indented with spaces and a tab', () => {
+  const sample = collect([comment(receipt('FINDINGS: - MINOR / docs/test.md:10 / actual detail\n \t- MAJOR / docs/test.md:20 / indented example\nNEXT: done'))]);
+  assert.deepEqual(sample.receipt.findings, { status: 'partial', items: [{ severity: 'MINOR', locations: [{ path: 'docs/test.md', lines: '10' }] }] });
+  assert.equal(JSON.stringify(sample).includes('indented example'), false);
+});
+
+test('does not treat arbitrary location text as a file path', () => {
+  const sample = collect([comment(receipt('FINDINGS: - INFO / docs/test.md private location / private detail'))]);
+  assert.deepEqual(sample.receipt.findings, { status: 'classified', items: [{ severity: 'INFO', locations: [] }] });
+  assert.equal(JSON.stringify(sample).includes('private location'), false);
+});
+
+test('distinguishes no findings from an unclassified finding', () => {
+  const sample = collect([comment(receipt('FINDINGS: 없음.'))]);
+  assert.deepEqual(sample.receipt.findings, { status: 'none', items: [] });
 });
 
 test('ignores quoted and fenced markers, retaining a real receipt', () => {
@@ -78,7 +140,7 @@ test('rejects malformed head and verdict without discarding valid fields', () =>
   assert.equal(sample.receipt.head, null);
   assert.equal(sample.receipt.risk, 'MID');
   assert.equal(sample.receipt.verdict, null);
-  assert.equal(sample.receipt.findings, '- first\n- second');
+  assert.deepEqual(sample.receipt.findings, { status: 'unclassified', items: [] });
   assert.match(sample.difference, /unknown/i);
 });
 
@@ -92,13 +154,12 @@ test('reports unavailable head repository as unknown fork status', () => {
   assert.equal(sample.fork, null);
 });
 
-test('withholds all output when findings contain a suspected secret', () => {
+test('discards suspected secrets in free-form findings', () => {
   const secret = ['ghp', 'A9'.repeat(18)].join('_');
   const result = runPilot([comment(receipt(`FINDINGS: first\n- ${secret}\nNEXT: done`))]);
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, '');
-  assert.match(result.stderr, /output withheld/i);
-  assert.equal(result.stderr.includes(secret), false);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.includes(secret), false);
+  assert.equal(JSON.parse(result.stdout).samples[0].receipt.findings.status, 'unclassified');
 });
 
 test('checks output fields outside findings before writing JSON', () => {
@@ -110,13 +171,11 @@ test('checks output fields outside findings before writing JSON', () => {
   assert.equal(result.stderr.includes(secret), false);
 });
 
-test('checks unescaped findings for quoted credential assignments', () => {
+test('discards quoted credential assignments in findings', () => {
   const secret = ['fixture', 'Q7'.repeat(8)].join('-');
   const result = runPilot([comment(receipt(`FINDINGS: password="${secret}"`))]);
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, '');
-  assert.match(result.stderr, /output withheld/i);
-  assert.equal(result.stderr.includes(secret), false);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.includes(secret), false);
 });
 
 test('does not echo a failing GitHub command output', () => {
