@@ -8,6 +8,60 @@ import { fileURLToPath } from 'node:url';
 
 const hook = fileURLToPath(new URL('./start-gate.mjs', import.meta.url));
 
+test('리터럴 쓰기 대상과 전환한 브랜치의 gate를 공개 hook에서 판정한다', async t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'start-gate-target-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = path.join(root, 'main');
+  const worktree = path.join(root, 'issue worktree');
+  const git = (...args) => {
+    const result = spawnSync('git', args, { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git('init', '-q', '-b', 'main', repo);
+  mkdirSync(path.join(repo, '.issue'));
+  writeFileSync(path.join(repo, 'tracked'), 'fixture');
+  git('-C', repo, 'add', 'tracked');
+  git('-C', repo, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'fixture');
+  git('-C', repo, 'branch', 'feat/42-test');
+  git('-C', repo, 'worktree', 'add', '-qb', 'feat/43-test', worktree);
+  const gates = path.join(repo, '.git', 'samsara', 'gates');
+  mkdirSync(gates, { recursive: true });
+  const setReady = (issue, ready) => {
+    const record = path.join(gates, `${issue}.json`);
+    if (ready) writeFileSync(record, JSON.stringify({ schemaVersion: 1, command: 'gate', issue, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' }));
+    else rmSync(record, { force: true });
+  };
+  const decide = (command, tool_name = 'Bash') => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name, tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecision : 'delegate';
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    await t.test(`${tool} 리터럴 리다이렉션 대상`, () => {
+      for (const ready of [false, true]) {
+        setReady(43, ready);
+        for (const op of ['>', '>>']) {
+          const command = `printf text ${op} "${worktree}/marker"`;
+          assert.equal(decide(command, tool), ready ? 'delegate' : 'deny', command);
+        }
+      }
+    });
+    await t.test(`${tool} 리터럴 브랜치 전환 후 쓰기`, () => {
+      for (const ready of [false, true]) {
+        setReady(42, ready);
+        for (const command of ['git switch feat/42-test && touch marker', 'git checkout feat/42-test; touch marker', 'git switch feat/42-test && printf text > "$TARGET"']) {
+          assert.equal(decide(command, tool), ready ? 'delegate' : 'deny', command);
+        }
+      }
+      setReady(42, false);
+      assert.equal(decide('git switch feat/42-test && git status', tool), 'delegate');
+    });
+    await t.test(`${tool} 정상 개발 명령`, () => {
+      for (const command of ['npm test', 'npm run build', 'printf text > output', 'printf text > "$TARGET"']) assert.equal(decide(command, tool), 'delegate', command);
+    });
+  }
+});
+
 test('셸 조회와 불확정 Git 대상의 공개 hook 판정', async t => {
   const root = mkdtempSync(path.join(tmpdir(), 'start-gate-review-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
