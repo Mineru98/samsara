@@ -202,6 +202,8 @@ test('a new pane shell environment does not block worker input while routing and
     [{ANTHROPIC_API_KEY:'synthetic-auth-change'}, false],
     [{HTTPS_PROXY:'http://synthetic.invalid:1'}, false],
     [{CLAUDE_CODE_USE_BEDROCK:'1'}, false],
+    [{OTEL_EXPORTER_OTLP_ENDPOINT:'http://synthetic.invalid:1'}, false],
+    [{NODE_TLS_REJECT_UNAUTHORIZED:'0'}, false],
     [{OLDPWD:'/synthetic', PWD:'/synthetic', SHLVL:'9', PS1:'$ ', SYNTHETIC_PANE_ONLY:'1', SYNTHETIC_PARENT_ONLY:undefined}, true],
   ]) {
     await rm(marker, {force:true});

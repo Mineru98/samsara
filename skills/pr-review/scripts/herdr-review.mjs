@@ -20,8 +20,8 @@ export function routingEnvironment() {
   return env;
 }
 
-// A new pane's shell rewrites variables such as _, PWD, OLDPWD and SHLVL, so only compare what decides where the CLI sends data and how it authenticates.
-const routed = name => /^(?:ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CODE_SKIP_|AWS_|GOOGLE_|VERTEX_REGION_)|^(?:CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CONFIG_DIR|CLOUD_ML_REGION|NODE_EXTRA_CA_CERTS|(?:HTTPS?|ALL|NO)_PROXY)$/i.test(name);
+// A new pane's shell rewrites variables such as _, PWD, OLDPWD and SHLVL, so only compare what decides where the CLI sends data, how it authenticates and which TLS peers it trusts.
+const routed = name => /^(?:ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CODE_SKIP_|CLAUDE_CODE_CLIENT_|AWS_|GOOGLE_|VERTEX_REGION_|OTEL_|SSL_CERT_)|^(?:CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_ENABLE_TELEMETRY|CLAUDE_CONFIG_DIR|CLOUD_ML_REGION|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED|(?:HTTPS?|ALL|NO)_PROXY)$/i.test(name);
 
 export function routingFingerprint(key, env) {
   return mac(key, JSON.stringify(Object.entries(env).filter(([name]) => routed(name)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
