@@ -199,8 +199,8 @@ test('실행별 record 는 부모 preview 와 커버리지를 대조한다', (t)
   assert.equal(f.run(['check', '--issue', '8', '--base', 'main']).status, 3);
 
   const legacy = f.run(['record', '--issue', '7', '--target', f.head, '--input', resultFile, '--base', 'main']);
-  assert.equal(legacy.status, 0, legacy.stderr);
-  assert.equal(JSON.parse(readFileSync(saved, 'utf8')).coverage.total_files, 0);
+  assert.equal(legacy.status, 2, legacy.stderr);
+  assert.equal(readFileSync(saved, 'utf8'), reviewed);
   const skipped = f.run(['skip', '--issue', '7', '--reason', '리뷰 대상 파일 0개', '--base', 'main']);
   assert.equal(skipped.status, 0, skipped.stderr);
   const check = f.run(['check', '--issue', '7', '--base', 'main']);
