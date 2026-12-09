@@ -102,6 +102,46 @@ test('transmission blocks detected secrets even with approval', async t => {
   assert.ok(outcome.diagnostics.length);
 });
 
+test('bearer credentials are blocked before approval across payload forms', async t => {
+  const credential = ['synthetic', 'credential', '123456789'].join('_');
+  const cases = [
+    ['header', `Authorization: Bearer ${credential}`],
+    ['case and whitespace', `authorization :  bEaReR\t${credential}`],
+    ['quoted header', JSON.stringify({ Authorization: `Bearer ${credential}` })],
+    ['header pair array in body', JSON.stringify(['Authorization', `Bearer ${credential}`])],
+    ['pretty printed header pair in body', JSON.stringify(['Authorization', `Bearer ${credential}`], null, 2)],
+    ['embedded CRLF header pair', `Example:\r\n${JSON.stringify(['Authorization', `Bearer ${credential}`], null, 2).replaceAll('\n', '\r\n')}\r\nEnd`],
+    ['header-like explanatory sentence', 'Authorization: Bearer ' + 'tokens are sent in headers.'],
+    ['double serialized object in body', JSON.stringify(JSON.stringify({ Authorization: `Bearer ${credential}` }))],
+    ['structured metadata', null],
+    ['structured header pair', null],
+  ];
+  for (const [name, body] of cases) await t.test(name, async t => {
+    const f = await fixture(t, body ?? 'safe body');
+    let approvals = 0, runs = 0;
+    const request = async input => input.path.includes('/files?') && body === null
+      ? [{ filename: 'a.txt', additions: 1, deletions: 1, headers: name === 'structured header pair' ? [['Authorization', `Bearer ${credential}`]] : { Authorization: `Bearer ${credential}` } }]
+      : f.request(input);
+    const outcome = await guardedReviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'bearer'), host: 'claude' }, {
+      request, lockRoot: path.join(f.root, 'locks'), approveTransmission: async m => { approvals++; return m.sha256; }, run: async () => { runs++; return { agentExited: true, ok: false }; },
+    });
+    assert.equal(outcome.reason, 'transmission_sensitive');
+    assert.equal(approvals, 0);
+    assert.equal(runs, 0);
+    assert.ok(outcome.diagnostics.length);
+    assert.equal(JSON.stringify(outcome).includes(credential), false);
+  });
+  for (const body of ['Bearer populations live in forests.', 'Authorization is required for access.', 'The word bearer appears in this document.', JSON.stringify(['Authorization', 'required']), JSON.stringify(['Owner', 'Bearer example']), JSON.stringify(JSON.stringify({ Authorization: 'required' }))]) await t.test(body, async t => {
+    const f = await fixture(t, body);
+    let approvals = 0;
+    const outcome = await guardedReviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'benign'), host: 'claude' }, {
+      request: f.request, lockRoot: path.join(f.root, 'locks'), approveTransmission: async () => { approvals++; return ''; },
+    });
+    assert.equal(outcome.reason, 'transmission_not_approved');
+    assert.equal(approvals, 1);
+  });
+});
+
 test('transmission blocks secrets in structured metadata', async t => {
   const f = await fixture(t);
   let called = false;
@@ -1138,6 +1178,42 @@ test('approval displays routing without exposing endpoint credentials or environ
       assert.equal(persisted.includes(value), false);
     }
   } finally { for (const key of ['ANTHROPIC_BASE_URL','ANTHROPIC_API_KEY']) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } }
+});
+
+test('approval identifies custom endpoint hosts without exposing URL components', async t => {
+  const f = await fixture(t);
+  const previous = process.env.ANTHROPIC_BASE_URL;
+  const privateParts = ['synthetic-user', 'synthetic-password', 'synthetic-path', 'synthetic-query'];
+  const cases = [
+    [`https://${privateParts[0]}:${privateParts[1]}@alpha.example:8443/${privateParts[2]}?x=${privateParts[3]}`, 'alpha.example:8443'],
+    ['https://beta.example', 'beta.example'],
+    ['http://[2001:db8::1]:8080/private', '[2001:db8::1]:8080'],
+    ['https://api.anthropic.com/v1', 'https://api.anthropic.com'],
+    ['not a url with synthetic-private-data', null],
+    ['file:///synthetic-private-data', null],
+    ['https://example.com:99999/synthetic-private-data', null],
+    ['https:synthetic-private-data', null],
+    ['https://[2001:db8::2]/private#synthetic-private-data', '[2001:db8::2]'],
+  ];
+  try {
+    for (const [index, [url, expected]] of cases.entries()) {
+      process.env.ANTHROPIC_BASE_URL = url;
+      let shown;
+      const runDirectory = path.join(f.root, `endpoint-${index}`);
+      const out = await guardedReviewPr({target:17,repo:'owner/repo',workspacePath:f.bare,runDirectory,host:'claude'}, {
+        request:f.request, lockRoot:path.join(f.root,'locks'), approveTransmission:async manifest => { shown = manifest; return ''; },
+      });
+      assert.equal(out.reason, 'transmission_not_approved');
+      const persisted = JSON.parse(await readFile(path.join(runDirectory, 'transmission.json'), 'utf8'));
+      assert.deepEqual(persisted.routing, shown.routing);
+      if (expected) assert.ok(shown.routing.endpoint.includes(expected), shown.routing.endpoint);
+      else assert.match(shown.routing.endpoint, /invalid|redacted/i);
+      for (const part of [...privateParts, 'synthetic-private-data', '/private']) {
+        assert.equal(JSON.stringify(shown.routing).includes(part), false);
+        assert.equal(JSON.stringify(persisted.routing).includes(part), false);
+      }
+    }
+  } finally { if (previous === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = previous; }
 });
 
 test('approval-time environment changes hold before invoking runner', async t => {

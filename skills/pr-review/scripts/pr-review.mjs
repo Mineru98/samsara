@@ -180,6 +180,7 @@ const secretPatterns = [
   /-----BEGIN (?:[A-Z ]*PRIVATE KEY|OPENSSH PRIVATE KEY)-----/,
   /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{20,})\b/,
   /\b(?:api[_-]?key|secret|password|passwd|token|access[_-]?token|auth[_-]?token)\b["']?\s*[=:]\s*["']?[^\s"',;}]{8,}/i,
+  /\bauthorization\b(?:\\*["']?[ \t]*[=:][ \t]*\\*["']?|\\*["']\s*,\s*\\*["'])[ \t]*bearer[ \t]+[a-z0-9._~+\/-]+=*/i,
 ];
 
 function transmissionManifest(prompt, input, baseSha, headSha, mergeBase) {
@@ -188,10 +189,12 @@ function transmissionManifest(prompt, input, baseSha, headSha, mergeBase) {
     if (typeof value === 'string') {
       items.push({ kind: 'field', path: location, sha256: digest(value) });
       if (secretPatterns.some(pattern => pattern.test(value))) diagnostics.push({ kind: 'detected_secret', path: location });
-    } else if (Array.isArray(value)) value.forEach((item, index) => inspect(item, `${location}/${index}`));
-    else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) {
+    } else if (Array.isArray(value)) {
+      if (value.length === 2 && typeof value[0] === 'string' && /^authorization$/i.test(value[0]) && typeof value[1] === 'string' && /^[ \t]*bearer[ \t]+[a-z0-9._~+\/-]+=*/i.test(value[1])) diagnostics.push({ kind: 'detected_secret', path: `${location}/1` });
+      value.forEach((item, index) => inspect(item, `${location}/${index}`));
+    } else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) {
       const next = `${location}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
-      if (/^(?:api[_-]?key|secret|password|passwd|token|access[_-]?token|auth[_-]?token)$/i.test(key) && typeof item === 'string' && item.length >= 8) diagnostics.push({ kind: 'detected_secret', path: next });
+      if (typeof item === 'string' && ((/^(?:api[_-]?key|secret|password|passwd|token|access[_-]?token|auth[_-]?token)$/i.test(key) && item.length >= 8) || (/^authorization$/i.test(key) && /^[ \t]*bearer[ \t]+[a-z0-9._~+\/-]+=*/i.test(item)))) diagnostics.push({ kind: 'detected_secret', path: next });
       inspect(item, next);
     }
   };

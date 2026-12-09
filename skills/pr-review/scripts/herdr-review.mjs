@@ -29,9 +29,10 @@ export function routingDescription(env) {
   let endpointDescription = 'not set in environment';
   if (endpoint) {
     try {
+      if (!/^https?:\/\//i.test(endpoint) || /[\s\\]/.test(endpoint)) throw new Error('invalid endpoint');
       const url = new URL(endpoint);
-      endpointDescription = url.protocol === 'https:' && url.hostname === 'api.anthropic.com' && !url.port
-        ? 'https://api.anthropic.com' : 'custom endpoint configured (redacted)';
+      if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error('invalid endpoint');
+      endpointDescription = `${url.protocol}//${url.host}`;
     } catch { endpointDescription = 'invalid or custom endpoint configured (redacted)'; }
   }
   return { path: 'Claude CLI via herdr worker, or direct fallback if herdr is unavailable', endpoint: endpointDescription,
