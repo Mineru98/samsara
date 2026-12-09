@@ -21,6 +21,8 @@
 - 이전 시도에서 Codex는 gate 기록 전 편집을 허용했습니다. 실제 입력을 관측한 뒤 수정하고 셸 정책까지 보정한 최종 설치본에서 gate 전 편집 거부와 합성 ready 후 편집 허용, 일반 파일 읽기와 git status를 확인했습니다. 별도 Claude Code 세션에서도 파일 읽기와 git status를 확인했습니다. 일부 다른 조회 형식은 차단됐습니다. 합성 기록은 실제 승인이 아닙니다. 인증 사본 삭제와 검증 한계는 `evidence/after/codex-fix-verification.txt`에 있습니다.
 - 최종 코드 커밋 `da48e892`의 전체 테스트는 SHELL 미설정 시 1960개 통과, 1개 실패, 2개 건너뜀이었습니다. `SHELL=/bin/bash` 대조는 1961개 통과, 0개 실패, 2개 건너뜀이었습니다. 실패와 건너뜀은 같은 증거 파일에 기록했습니다.
 
+- HEAD `d6b14f24`의 추가 Codex 격리 검증은 계정 조회 실패와 시간 초과로 hook 신뢰·호출 전에 종료됐습니다. 호출과 payload가 확인되지 않아 gate 동작은 미검증이며, Codex 착수 게이트는 0.4.6에서 보장하지 않습니다. 격리 조건과 삭제 확인은 `evidence/after/codex-isolated-final.txt`에 기록했습니다.
+
 ## 남은 이슈
 
 - 첫 정식 독립 리뷰에서 High 1건과 Medium 1건을 기록했습니다. 사용자의 후속 결정에 따라 셸 과잉 차단 범위를 수정했습니다. 마지막 재리뷰는 새 High 1건과 Medium 2건을 기록했고 검사 결과는 `REVIEW_STATE=failed`, `BLOCKING=1`입니다. 사용자 지시에 따라 지적을 남기고 추가 수정은 반복하지 않습니다. 첫 결과는 `evidence/after/review-first-pass.json`, 마지막 결과는 `evidence/review.json`입니다.
