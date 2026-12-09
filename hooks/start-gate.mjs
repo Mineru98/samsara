@@ -164,18 +164,9 @@ function editTarget(target, cwd) {
 
 function shellAction(action) {
   if (action.kind === 'override') return deny('우회 확인을 보장할 수 없습니다. 사용자가 직접 터미널에서 실행하세요.');
-  if (action.kind === 'unresolved') return deny(uncertainMessage);
+  if (['unresolved', 'unresolved-managed', 'patch-ambiguous'].includes(action.kind)) return deny(uncertainMessage);
   let repo;
   try { repo = context(action.cwd); } catch { return deny(uncertainMessage); }
-  if (action.kind === 'unresolved-managed') {
-    if (repo?.managed) return deny(uncertainMessage);
-    return false;
-  }
-  if (action.kind === 'patch-ambiguous') {
-    if (!repo) return false;
-    try { return repo.managed || (repo.root && parseIssueRef(currentRef(repo)).kind !== 'other') ? deny(uncertainMessage) : false; }
-    catch { return deny(uncertainMessage); }
-  }
   if (action.kind === 'ambiguous' || action.kind === 'managed-ambiguous') {
     if (!repo) return action.kind === 'ambiguous' ? deny(uncertainMessage) : false;
     if (!repo.managed) {

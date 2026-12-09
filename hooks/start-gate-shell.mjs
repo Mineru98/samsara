@@ -19,7 +19,7 @@ function supportedSegment(words, cwd) {
   if (command === 'pwd') return args.length === 0;
   if (command === 'cd') return args.length <= 1;
   if (command === 'cat') return args.length > 0 && args.every(arg => !arg.startsWith('-'));
-  if (command === 'grep') return args.length >= 2 && args.every(arg => !arg.startsWith('-') || ['-n', '--'].includes(arg));
+  if (command === 'grep') return args.length >= 2 && args.every(arg => !arg.startsWith('-') || /^-[inrR]+$/.test(arg) || ['--', '--ignore-case', '--recursive', '--dereference-recursive', '--line-number'].includes(arg));
   if (command === 'ls') return args.every(arg => !arg.startsWith('-') || ['-l', '-a', '-A', '-h', '--'].includes(arg));
   if (command === 'printf') return args.length > 0 && !args[0].startsWith('-') && !args[0].replace(/%(?:s|%)/g, '').includes('%');
   if (command === 'echo') return true;
@@ -388,7 +388,7 @@ function classify(words, cwd, deadline) {
   if (failed) return { action: null, changes: false, unreachable: true };
   if (args[j]?.dynamic) return { action: { kind: 'unresolved' }, changes: true };
   const sub = args[j++]?.text;
-  if (sub && !gitCommands.has(sub) && sub !== 'add') return { action: { kind: 'unresolved-managed', cwd }, changes: true };
+  if (sub && !gitCommands.has(sub) && sub !== 'add') return { action: { kind: dynamicDirectory ? 'unresolved' : 'unresolved-managed', cwd }, changes: true };
   let action = null, changes = !['status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help'].includes(sub);
   if (sub === 'commit' || (sub === 'merge' && args.slice(j).some(w => w.text === '--continue'))) action = { kind: 'commit', cwd };
   else if (['switch', 'checkout', 'branch'].includes(sub)) {
