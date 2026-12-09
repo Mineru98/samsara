@@ -10,6 +10,7 @@ import { findAttribution } from './issue-media.mjs';
 import { ciGate } from './issue-merge-ci.mjs';
 import { canonicalJsonBytes } from './issue-phase-contract.mjs';
 import { transition } from './issue-journal.mjs';
+import { createReviewRunner, finishFallback } from '../../issue-review/scripts/review-runner.mjs';
 
 /*
  * 이슈 #206. phase 를 거치지 않고 merge·close·cleanup 을 직접 불러도 승인 레코드와 최신 상태 재검증을
@@ -1204,6 +1205,58 @@ test('PR head 에 review.json 이 없거나 읽을 수 없으면 approve 가 기
     assert.equal(unknown.code, HELD);
     assert.equal(unknown.json.refused[0].refused, 'REVIEW_UNKNOWN');
     assert.equal(unknown.json.refused[0].review.reason, 'unreadable');
+  } finally {
+    w.done();
+  }
+});
+
+test('새 all-skipped 실행이 이전 성공을 덮어쓰면 merge 승인을 막는다', async () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    const target = w.git(w.wt, 'rev-list', '-1', 'HEAD', '--', ':/', ':(top,exclude).issue');
+    const preview = { to: target, merge_base: w.git(w.wt, 'merge-base', 'main', 'HEAD'), reviewable_count: 1, reviewable_files: [{ path: 'b.txt' }] };
+    const previewFile = path.join(w.tmp, 'preview.json');
+    writeFileSync(previewFile, JSON.stringify(preview));
+    const request = { issue: 7, runId: 'all-skipped', targetSha: target, host: 'agy', workspaceId: 'test', workspacePath: w.wt,
+      resultPath: path.join(w.tmp, 'result.json'), input: { targetSha: target, preview } };
+    const run = await createReviewRunner()(request);
+    assert.equal(run.state, 'fallback');
+    writeFileSync(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: target,
+      coverage: { total_files: 1, reviewed_files: 0, reviewed_paths: [], skipped_files: [{ path: 'b.txt', reason: 'skipped' }] }, findings: [] }));
+    assert.equal((await finishFallback(request, run.token, { agentExited: true })).state, 'completed');
+    const script = fileURLToPath(new URL('../../issue-review/scripts/issue-review.mjs', import.meta.url));
+    const record = spawnSync(process.execPath, [script, 'record', '--issue', '7', '--target', target, '--input', request.resultPath,
+      '--base', 'main', '--run-id', request.runId, '--preview', previewFile, '--token', run.token], { cwd: w.wt, env: w.env, encoding: 'utf8' });
+    assert.equal(record.status, 0, record.stderr);
+    assert.match(record.stdout, /STATUS=incomplete/);
+    const file = '.issue/7/evidence/review.json';
+    pushReviewChange(w, file, readFileSync(path.join(w.wt, file), 'utf8'), 'docs(issue-7): incomplete review');
+    const approval = w.approveMerge();
+    assert.equal(approval.code, HELD, approval.stdout + approval.stderr);
+    assert.equal(approval.json.refused[0].refused, 'REVIEW_INCOMPLETE');
+    assert.equal(approval.json.recorded, false);
+    const result = w.merge();
+    assert.deepEqual(mutations(result.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('전부 건너뛴 기존 reviewed 결과는 merge 승인을 막는다', () => {
+  const w = world();
+  try {
+    const file = path.join(w.wt, '.issue', '7', 'evidence', 'review.json');
+    const review = JSON.parse(readFileSync(file, 'utf8'));
+    review.coverage = { total_files: 1, reviewed_files: 0, skipped_files: [{ path: 'b.txt', reason: 'skip' }] };
+    pushReviewChange(w, '.issue/7/evidence/review.json', JSON.stringify(review), 'docs(issue-7): incomplete review');
+    const approval = w.approveMerge();
+    assert.equal(approval.code, HELD, approval.stdout + approval.stderr);
+    assert.equal(approval.json.refused[0].refused, 'REVIEW_INCOMPLETE');
+    assert.equal(approval.json.refused[0].review.state, 'incomplete');
+    assert.equal(approval.json.recorded, false);
+    const result = w.merge();
+    assert.deepEqual(mutations(result.calls), []);
   } finally {
     w.done();
   }

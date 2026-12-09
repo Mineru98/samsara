@@ -5,9 +5,11 @@ import { TextDecoder } from 'node:util';
 import { analyzeDependencies, readIssueSettings } from './issue-common.mjs';
 
 const USAGE = `사용법: node issue-plan.mjs <lint|register|status|verify|project|sync> <plan.json>
+       node issue-plan.mjs resolve <plan.json> <key|tracking> (--adopt <번호> | --discard)
 
   lint       등록 전 계획을 검사하고 wave와 재배정안을 출력한다
   register   승인된 계획을 등록하고 중단된 작업을 재개한다 (--dry-run: 사전 검사, --approve-label-plan <값>: 미리보기 승인)
+  resolve    생성 결과가 불확실한 항목을 채택하거나 폐기한다
   status     등록 및 치환 완료 여부를 출력한다
   verify     등록된 이슈를 읽어 계획과 대조한다
   project    GitHub 프로젝트를 설정한다 (--name <이름>, --dry-run)
@@ -17,15 +19,27 @@ function usageError(reason) { console.error(`✗ ${reason}\n\n${USAGE}`); proces
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
 if (!args.length) usageError('명령이 필요하다');
-if (!['lint', 'register', 'status', 'verify', 'project', 'sync'].includes(args[0])) usageError(`알 수 없는 명령: ${args[0]}`);
+if (!['lint', 'register', 'resolve', 'status', 'verify', 'project', 'sync'].includes(args[0])) usageError(`알 수 없는 명령: ${args[0]}`);
 if (!args[1] || args[1].startsWith('-')) usageError(`${args[0]} 에 계획 JSON 경로가 필요하다`);
-let dryRun = false, name, approvedLabelPlan;
-for (let i = 2; i < args.length; i++) {
+let dryRun = false, name, approvedLabelPlan, key, adopt, discard = false;
+let start = 2;
+if (args[0] === 'resolve') {
+  key = args[2];
+  if (!key || !/^(?:P(?:0[1-9]|[1-9][0-9])|tracking)$/.test(key)) usageError('resolve 에 올바른 key 또는 tracking 이 필요하다');
+  start = 3;
+}
+for (let i = start; i < args.length; i++) {
   if (args[i] === '--dry-run' && ['register', 'project', 'sync'].includes(args[0]) && !dryRun) dryRun = true;
   else if (args[i] === '--name' && args[0] === 'project' && name === undefined && args[i + 1] && !args[i + 1].startsWith('-')) name = args[++i];
   else if (args[i] === '--approve-label-plan' && args[0] === 'register' && approvedLabelPlan === undefined && args[i + 1] && !args[i + 1].startsWith('-')) approvedLabelPlan = args[++i];
+  else if (args[0] === 'resolve' && args[i] === '--discard' && !discard && adopt === undefined) discard = true;
+  else if (args[0] === 'resolve' && args[i] === '--adopt' && adopt === undefined && !discard) {
+    if (!/^[1-9][0-9]*$/.test(args[i + 1] ?? '') || !Number.isSafeInteger(Number(args[i + 1]))) usageError('--adopt 에 1 이상의 안전한 정수 번호가 필요하다');
+    adopt = Number(args[++i]);
+  }
   else usageError(`알 수 없거나 중복된 인자: ${args[i]}`);
 }
+if (args[0] === 'resolve' && !discard && adopt === undefined) usageError('--adopt 또는 --discard 가 필요하다');
 if (['project', 'sync'].includes(args[0])) {
   const { execute } = await import('./issue-plan-project.mjs');
   await execute(args[0], path.resolve(args[1]), { dryRun, name });
@@ -33,7 +47,7 @@ if (['project', 'sync'].includes(args[0])) {
 }
 if (args[0] !== 'lint') {
   const { execute } = await import('./issue-plan-register.mjs');
-  await execute(args[0], path.resolve(args[1]), { dryRun, approvedLabelPlan });
+  await execute(args[0], path.resolve(args[1]), { dryRun, approvedLabelPlan, key, adopt, discard });
   process.exit(process.exitCode ?? 0);
 }
 

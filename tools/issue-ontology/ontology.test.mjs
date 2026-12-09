@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -214,7 +214,7 @@ test('issue-end.pr phase runs the end guard before the PR handler', () => {
 function pluginCacheCopy() {
   const plugin = mkdtempSync(path.join(scratch, 'samsara-plugin-cache-'));
   const tracked = execFileSync('git', ['ls-files', '--', 'skills', 'tools'], { cwd: root, encoding: 'utf8' })
-    .split('\n').filter(Boolean);
+    .split('\n').filter((rel) => rel && existsSync(path.join(root, rel)));
   for (const rel of tracked) {
     mkdirSync(path.dirname(path.join(plugin, rel)), { recursive: true });
     cpSync(path.join(root, rel), path.join(plugin, rel));

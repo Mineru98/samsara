@@ -350,7 +350,7 @@ TodoWrite 로 아래 11개를 만든다. private 저장소에서는 7.5 단계�
 node <issue-review>/scripts/issue-review.mjs check --issue {issue_number}
 ```
 
-exit 0 이면 그대로 진행한다. exit 3(리뷰 없음) 또는 exit 4(리뷰 뒤에 코드가 바뀜)면 `issue-review` 스킬을 다시 돌린 뒤에 넘어간다.
+exit 0 이면 그대로 진행한다. exit 3(리뷰 없음, 읽기 실패 또는 검토한 파일 없음) 또는 exit 4(리뷰 뒤에 코드가 바뀜)면 `issue-review` 스킬을 다시 돌린 뒤에 넘어간다.
 세부는 `references/evidence-recheck.md` 의 `리뷰 결과 확인`.
 
 `issue-start` 가 만든 증거와 게시본을 **재확인**한다.

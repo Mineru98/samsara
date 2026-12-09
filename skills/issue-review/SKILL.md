@@ -1,13 +1,13 @@
 ---
 name: issue-review
-description: issue-start 8.5단계와 issue-end 2단계가 호출하는 내부 코드 리뷰 스킬입니다. ocr(open-code-review) delegation 모드로 리뷰 대상 파일과 규칙을 받아, 구현 세션과 분리된 서브에이전트가 작업 브랜치의 변경을 검토하고 결과를 `.issue/<번호>/evidence/review.json` 에 남깁니다. 사용자가 직접 부르지 않습니다.
+description: issue-start 8.5단계와 issue-end 2단계가 호출하는 내부 코드 리뷰 스킬입니다. ocr(open-code-review) delegation 모드로 리뷰 대상 파일과 규칙을 받아, 독립 서브에이전트가 작업 브랜치의 변경을 검토하고 결과를 `.issue/<번호>/evidence/review.json` 에 남깁니다. 사용자가 직접 부르지 않습니다.
 user-invocable: false
 ---
 
 <skill>
   <purpose>
     PR 을 만들기 전에 작업 브랜치의 코드 변경을 한 번 검토한다.
-    리뷰할 파일과 규칙은 `ocr` CLI 가 정하고, 검토는 구현 세션과 분리된 서브에이전트가 한다.
+    리뷰할 파일과 규칙은 `ocr` CLI 가 정한다. 검토는 구현 세션과 분리된 새 서브에이전트가 한다.
     결과에는 검토한 커밋을 함께 적어, 리뷰 뒤에 코드가 바뀌었는지 `issue-end` 가 기계적으로 확인할 수 있게 한다.
   </purpose>
 
@@ -23,10 +23,11 @@ user-invocable: false
   </preconditions>
 
   <hard-rules>
-    <rule>리뷰는 구현을 한 세션이 직접 하지 않는다. 반드시 새 서브에이전트를 띄워 맡긴다.</rule>
-    <rule>리뷰 서브에이전트는 코드를 고치지 않는다. findings 만 쓴다. 수정은 호출한 스킬이 한다.</rule>
-    <rule>`ocr delegate preview` 가 낸 리뷰 대상 파일은 전부 reviewed 또는 skipped(사유 포함)로 끝나야 한다. `record` 가 합계를 검사한다.</rule>
-    <rule>리뷰를 못 했으면 못 했다고 남긴다. `skip` 으로 사유를 기록하고, 없는 결과를 지어내지 않는다.</rule>
+    <rule>구현 세션은 직접 리뷰하지 않는다. `claude`, `codex`, `agy` 모두 공통 실행기를 먼저 호출하고 `fallback` 을 받았을 때만 독립 서브에이전트에 맡긴다.</rule>
+    <rule>리뷰어는 코드를 고치지 않는다. findings 만 쓴다. 수정은 호출한 스킬이 한다.</rule>
+    <rule>`hold`, 시간 초과, 실행 결과를 알 수 없는 경우에는 독립 리뷰를 추가로 실행하지 않고 보류한다. 에이전트 종료 확인 없이 리뷰를 완료하지 않는다.</rule>
+    <rule>`ocr delegate preview` 의 모든 대상은 중복 없이 reviewed 또는 skipped(사유 포함)로 보고해야 한다. `record` 는 경로와 개수를 검증하지만 실제 정독 여부는 증명하지 못한다.</rule>
+    <rule>리뷰를 건너뛰기로 확정한 경우에만 `skip` 으로 사유를 기록한다. 보류 상태를 건너뜀이나 완료로 기록하지 않고, 없는 결과를 지어내지 않는다.</rule>
     <rule>`ocr review`(native 모드)는 쓰지 않는다. 별도 API 키가 필요하고 이 스킬의 전제가 아니다.</rule>
     <rule>이슈 코멘트, push, PR 생성을 하지 않는다. 결과 파일을 남기고 호출자에게 돌아간다.</rule>
   </hard-rules>
@@ -70,54 +71,108 @@ OCR=1|0                   ocr CLI 설치 여부
 2. 이번만 건너뛰기        리뷰 없이 진행하고, 건너뛴 사실을 결과와 보고에 남깁니다
 ```
 
-건너뛰면 사유를 기록하고 5절로 간다.
+건너뛰면 사유를 기록하고 6절로 간다.
 
 ```bash
-node <issue-review>/scripts/issue-review.mjs skip --issue {issue_number} --reason "ocr 미설치"
+node <issue-review>/scripts/issue-review.mjs skip --issue {issue_number} --target <REVIEW_TARGET> --reason "ocr 미설치"
 ```
 
 ## 3. 리뷰 대상 파일
 
-```bash
-ocr delegate preview --format json --from origin/<BASE> --to <REVIEW_TARGET> --exclude '.issue/**'
-```
-
-`reviewable_files` 가 0개면(문서만 바뀐 이슈 등) 리뷰할 것이 없다. 건너뜀으로 기록하고 5절로 간다.
+부모는 실행별 비공개 디렉터리를 만들고 그 안에 preview JSON 을 저장한다. `<REVIEW_TARGET>` 은 1절의 전체 SHA 다.
 
 ```bash
-node <issue-review>/scripts/issue-review.mjs skip --issue {issue_number} --reason "리뷰 대상 파일 0개"
+ocr delegate preview --format json --from origin/<BASE> --to <REVIEW_TARGET> --exclude '.issue/**' > <절대-preview.json>
 ```
 
-`ocr` 이 `unknown flag: --format` 으로 실패하면 플래그를 빼고 텍스트 출력을 쓴다. 그 밖의 오류는 원문을 보고하고 `skip --reason "<오류 요약>"` 으로 남긴다.
+`reviewable_files` 가 0개면 리뷰를 실행하지 않는다. 원래 대상 SHA 를 넘겨 건너뜀을 기록하고 6절로 간다.
 
-## 4. 서브에이전트 리뷰
-
-**새 서브에이전트를 하나 띄운다.** 구현 대화의 맥락을 넘기지 않고 아래만 준다.
-
-```text
-- 워크트리 경로, MERGE_BASE, REVIEW_TARGET
-- 3절 preview 출력 (reviewable_files, excluded)
-- 이슈 요약과 완료 기준 (plan.md 1절)
-- findings 를 쓸 경로: .issue/{issue_number}/review-findings.json
-- 코드를 고치지 말 것, 리뷰 대상 파일을 하나도 빠뜨리지 말 것
+```bash
+node <issue-review>/scripts/issue-review.mjs skip --issue {issue_number} --target <REVIEW_TARGET> --reason "리뷰 대상 파일 0개"
 ```
 
-서브에이전트는 파일마다 아래를 수행한다.
+`ocr` 이 `unknown flag: --format` 으로 실패하면 플래그를 빼고 텍스트 출력을 확인한다. 대상이 0개임을 확인하면 위와 같이 건너뛴다. 대상이 있으면 `record --preview` 에 필요한 JSON 을 확보할 수 없으므로 보류하고 보고한다. 그 밖의 오류는 원문을 보고하고 `skip --target <REVIEW_TARGET> --reason "<오류 요약>"` 으로 남긴다.
+
+## 4. 리뷰 실행
+
+부모는 현재 호스트를 `claude`, `codex`, `agy` 중 하나로 지정한다. 공통 실행기는 모든 호스트에서 독립 서브에이전트 경로만 반환한다. herdr 탭을 만들거나 호스트 인증정보를 읽지 않는다. 독립 서브에이전트의 실행 환경과 인증은 호출 호스트가 관리한다. 실행기가 그 환경의 기밀성이나 격리를 보장하지는 않는다.
+
+부모는 실행마다 고유한 `runId` 를 정한다. 영문자, 숫자, `_`, `-` 만 사용하고 128자 이내로 만든다. 비공개 실행별 디렉터리에 아직 존재하지 않는 절대 `resultPath` 와 요청 JSON 을 준비한다. 다른 실행의 결과나 기존 파일을 재사용하지 않는다. 실행기는 독립 리뷰 전에 결과 파일을 `0600` 으로 독점 생성한다. 경로가 이미 있으면 `hold/result_exists` 로 거부한다.
+
+부모는 preview 의 모든 대상에 대해 아래 명령으로 OCR 규칙과 커밋된 diff 를 수집한다. 결과와 preview 전체, 워크트리 경로, `BASE`, `MERGE_BASE`, `REVIEW_TARGET`, 이슈 요약과 완료 기준을 공통 `input` 에 담는다. 규칙이나 diff 를 수집하지 못하면 보류한다. 독립 서브에이전트에 `input` 을 전달한다.
 
 ```bash
 ocr delegate rule --format json --from origin/<BASE> --to <REVIEW_TARGET> <path...>
 git --no-pager diff --no-ext-diff --no-textconv --no-color <MERGE_BASE>..<REVIEW_TARGET> -- "<path>"
-git --no-pager show --no-ext-diff --no-textconv --no-color "<REVIEW_TARGET>:<path>"    # 맥락이 필요할 때
 ```
 
-규칙 그룹을 체크리스트로 삼아 diff 를 검토하고, 지적마다 실제 코드에서 근거를 확인한다. 근거를 대지 못한 지적은 버린다.
-결과는 아래 형식의 JSON 으로 쓴다.
+공통 `input` 에는 모든 대상 파일을 검토하고, 규칙 그룹을 체크리스트로 사용하며, 지적의 근거를 실제 코드에서 확인하라는 지시를 포함한다. 근거 없는 지적을 버리고 코드를 수정하지 않는다. 필요한 커밋 파일의 맥락은 부모가 다음 명령으로 수집해 같은 입력에 넣는다.
+
+```bash
+git --no-pager show --no-ext-diff --no-textconv --no-color "<REVIEW_TARGET>:<path>"
+```
+
+공통 `input` 에 아래 결과의 `coverage` 와 `findings` 형식, 허용하는 severity 와 category 도 포함한다. `coverage.reviewed_paths` 는 검토했다고 보고하는 경로의 배열이다. `skipped_files` 의 각 항목에는 경로와 건너뛴 사유를 적는다. 두 목록은 서로 겹치거나 중복되어서는 안 되며 합집합이 preview 의 `reviewable_files` 전체와 정확히 같아야 한다. `reviewed_files` 는 `reviewed_paths` 의 길이와 같고 `total_files` 는 preview 대상 수와 같아야 한다.
+
+모든 호스트의 실행기 요청 JSON 은 다음 필드를 담는다. `issue` 는 호출자가 넘긴 양의 안전 정수 이슈 번호이며 기록할 때의 `--issue` 와 같아야 한다. 아래 `466` 은 예시이며 실제 번호로 바꾼다. `host` 는 판별한 `claude`, `codex`, `agy` 중 하나다. `input` 은 독립 서브에이전트에 전달할 리뷰 입력이다. `input.targetSha` 와 `input.preview.to` 는 최상위 `targetSha` 와 같은 전체 SHA 여야 한다. `preview` 는 3절에서 저장한 JSON 객체 전체다.
 
 ```json
 {
+  "issue": 466,
+  "runId": "review-unique-id",
+  "targetSha": "<REVIEW_TARGET 전체 SHA>",
+  "host": "claude",
+  "workspaceId": "<비어 있지 않은 실행 식별자>",
+  "workspacePath": "<워크트리 절대 경로>",
+  "resultPath": "<아직 존재하지 않는 결과 파일의 절대 경로>",
+  "input": {
+    "targetSha": "<REVIEW_TARGET 전체 SHA>",
+    "preview": {
+      "merge_base": "<MERGE_BASE 전체 SHA>",
+      "to": "<REVIEW_TARGET 전체 SHA>",
+      "reviewable_count": 3,
+      "reviewable_files": [
+        { "path": "src/orders.js" },
+        { "path": "src/cart.js" },
+        { "path": "dist/app.min.js" }
+      ]
+    },
+    "rules": "<대상별 OCR 규칙>",
+    "diffs": "<대상별 커밋 diff>",
+    "sources": "<필요한 대상 커밋 원본>",
+    "context": "<워크트리, BASE, MERGE_BASE, REVIEW_TARGET, 이슈 요약과 완료 기준>",
+    "instructions": "<리뷰 지시와 coverage, findings 형식>"
+  }
+}
+```
+
+요청을 절대 경로의 `request.json` 에 저장하고 모든 호스트에서 실행기를 호출한다. 예약이 끝날 때까지 요청 파일을 변경하거나 지우지 않는다. 정상 JSON 응답은 exit 0 이므로 종료 코드가 아니라 응답의 `state` 로 분기한다.
+
+```bash
+node <issue-review>/scripts/run-review.mjs <절대-request.json>
+```
+
+- `state` 가 `fallback` 이면 반환된 `token` 과 기존 `request.json` 을 예약 소유 증표로 비공개 보관한다. 구현 대화를 상속하지 않는 새 독립 서브에이전트 하나에 위와 동일한 `input` 을 전달한다. 별도로 원래 `runId`, `targetSha`, `resultPath` 를 전달한다. 실행기가 `resultPath` 를 빈 파일로 미리 만들고 권한을 `0600` 으로 설정한다. 서브에이전트는 리뷰 후 이 기존 파일에 아래 결과 봉투를 쓴다. 파일을 교체하거나 권한을 바꾸지 않는다. 부모는 서브에이전트의 종료를 확인한 뒤 아래 `finish-fallback` 을 실행한다.
+- `state` 가 `failed` 면 실행 종료가 확인됐지만 결과가 잘못됐거나 대상이 바뀐 것이다. 결과 오류의 `reason` 은 `fallback_result_invalid`, 대상 변경은 `target_mismatch` 다. 실행기는 소유한 예약을 해제한 뒤 반환한다. 이는 `check` 의 `REVIEW_STATE=failed` 가 뜻하는 차단 지적과 다르다. 사유를 보고하고 이 실행을 성공이나 건너뜀으로 기록하지 않는다. 원인을 해결한 뒤 1절부터 새 대상 SHA 와 preview 를 구하고 새 `runId`, `resultPath`, 요청으로 다시 리뷰한다.
+- `state` 가 `hold` 이거나 시간 초과, 명령 오류, 알 수 없는 출력이면 보류하고 이유를 호출자와 사용자에게 보고한다. 독립 리뷰가 진행 중일 수 있으므로 새 리뷰를 띄우지 않는다. 종료가 불명인 실행은 빈 결과 파일과 실행 예약이 남을 수 있고, 이때 레거시 `record` 와 `skip` 도 거부된다. 기동 전 `hold` 는 예약이 해제됐을 수도 있다. 예약 해제 실패는 `hold` 와 `claim_release_failed` 로 반환된다. 예약 파일을 직접 삭제하지 않는다.
+- 결과 파일이 없거나 읽을 수 없어도 실행 종료가 불명이라면 보류한다. 결과를 만들어 내지 않는다.
+
+```bash
+node <issue-review>/scripts/run-review.mjs finish-fallback <절대-request.json> <token> --agent-exited
+```
+
+`finish-fallback` 은 서브에이전트의 종료가 확인된 뒤에만 호출한다. `--agent-exited` 는 종료를 확인했다는 부모의 선언이다. `completed` 를 반환하고 `resultPath` 가 요청과 일치할 때 반환된 `token` 을 비공개 보관하고 5절로 간다. 예약은 아직 유지된다. 종료가 확인된 서브에이전트의 결과가 없거나 잘못됐거나 대상이 바뀌면 `failed` 와 `reason` 을 반환하고 예약을 해제한다. 위 `failed` 절차에 따라 새 preview 와 대상 SHA 로 다시 리뷰한다. 잘못된 token 이나 요청 불일치 등으로 예약 소유권을 확인하지 못하면 `hold` 다. 보류 사유를 사용자에게 보고하고 예약 파일을 직접 삭제하거나 새 리뷰를 띄우지 않는다. 명령 오류나 알 수 없는 출력도 보류한다.
+
+아래는 preview 대상이 `src/orders.js`, `src/cart.js`, `dist/app.min.js` 인 경우의 공통 결과 JSON 이다. 독립 서브에이전트가 이 형식을 사용한다.
+
+```json
+{
+  "runId": "review-unique-id",
+  "targetSha": "<REVIEW_TARGET 전체 SHA>",
   "coverage": {
     "total_files": 3,
     "reviewed_files": 2,
+    "reviewed_paths": ["src/orders.js", "src/cart.js"],
     "skipped_files": [{ "path": "dist/app.min.js", "reason": "생성 파일" }]
   },
   "findings": [
@@ -142,13 +197,27 @@ category   bug / security / performance / maintainability / test / style / docum
 
 ```bash
 node <issue-review>/scripts/issue-review.mjs record --issue {issue_number} \
-  --target <REVIEW_TARGET> --input .issue/{issue_number}/review-findings.json
+  --target <REVIEW_TARGET> --input <절대-resultPath> \
+  --run-id <runId> --preview <절대-preview.json> --token <completed에서 반환한 token>
 ```
 
-`--target` 에는 1절에서 받은 `REVIEW_TARGET` 을 그대로 넘긴다. 리뷰하는 사이에 코드 커밋이 끼었으면 exit 4 로 거부하므로 1절부터 다시 한다.
+부모가 실행한 `record` 는 실행 ID, 대상 SHA, preview, 결과 파일과 token 으로 예약 소유권을 검증한다. 대상 파일을 전부 건너뛰면 `status: incomplete` 로 기록하며 통과로 처리하지 않는다. 경로 목록은 리뷰어의 보고다. 목록 일치는 파일을 실제로 읽거나 충분히 정독했다는 기계적 증명이 아니다. `--target` 에는 1절에서 받은 `REVIEW_TARGET` 을 그대로 넘긴다. 기록이 성공하면 실행기가 소유한 예약을 해제한다. 실패 시 결과를 완료나 건너뜀으로 처리하지 않는다. 오류를 해결해 같은 소유권으로 재시도하거나 아래 절차에 따라 결과를 포기한다. 리뷰하는 사이에 코드 커밋이 끼어 exit 4 로 거부되면 결과를 포기하고 1절부터 다시 한다. 기록이나 예약 해제 결과가 불명확하면 새 리뷰를 띄우지 않고 보류한다.
 
-`.issue/{issue_number}/evidence/review.json` 이 생긴다. 증거 폴더에 있으므로 증거 커밋·미러에 함께 실린다.
-출력의 `BLOCKING=` 이 critical + high 개수다. exit 2 면 오류 줄을 본다. `--target 의 커밋을 … 찾지 못했다` 면 1절의 `REVIEW_TARGET` 을 다시 받아 넘기고, `--input 파일이 …` 면 경로를 확인한다. 그 밖은 입력 형식이나 커버리지 합이 틀린 것이니 서브에이전트에 고쳐 쓰게 한다.
+종료가 확인되어 `completed` 를 받은 결과를 기록하지 않고 포기할 때만 원래 요청과 `completed` 의 token 으로 예약을 해제한다.
+
+```bash
+node <issue-review>/scripts/run-review.mjs discard-completed <절대-request.json> <token>
+```
+
+`state` 가 `discarded` 인지 확인한다. `hold`, 명령 오류 또는 알 수 없는 출력이면 보류하고 예약 파일을 직접 삭제하지 않는다. 종료가 불명인 실행에는 이 명령을 쓰지 않는다. 기존 레거시 `record` 호출은 `--run-id` 없이 계속 지원되지만, 새 실행기 결과에 레거시 경로를 사용해 소유권 검증을 우회하지 않는다.
+
+`record` 가 성공하면 부모가 아래 `check` 를 실행한다. `check` 성공과 `REVIEW_STATE` 를 확인한 뒤에만 리뷰 결과를 판정한다. `REVIEW_STATE=incomplete` 면 `BLOCKING=0` 이어도 통과가 아니며 6절의 성공 경로로 가지 않는다.
+
+```bash
+node <issue-review>/scripts/issue-review.mjs check --issue {issue_number}
+```
+
+`.issue/{issue_number}/evidence/review.json` 이 생긴다. 증거 폴더에 있으므로 증거 커밋·미러에 함께 실린다. 출력의 `BLOCKING=` 이 critical + high 개수다. 검증이 실패하면 완료로 처리하지 않고 오류를 보고한다. 누락되거나 잘못된 결과를 고치려고 독립 리뷰를 중복 실행하지 않는다.
 
 ## 6. 호출자에게 돌려주기
 
@@ -180,7 +249,7 @@ exit 0   최신. STATUS=reviewed 또는 skipped (건너뛴 기록도 통과한�
          REVIEW_STATE=reviewed · failed(critical·high 가 남음) · skipped-with-reason 으로 셋을 구분해 보고한다
          HEAD_SHA 가 REVIEWED_SHA 와 달라도 정상이다. CHANGES= 가 그 사이 커밋 종류, INVALIDATES= 가 다시 볼 검증이다
          증거 커밋(evidence)·코드 충돌 없는 base merge(base)는 리뷰를 무효화하지 않는다
-exit 3   review.json 이 없다(REVIEW_STATE=missing)·읽지 못한다(unknown)  → 1절부터 실행
+exit 3   review.json 이 없다(REVIEW_STATE=missing)·읽지 못한다(unknown)·검토한 파일이 없다(incomplete)  → 1절부터 실행
 exit 4   리뷰 뒤에 코드가 바뀌었다(REVIEW_STATE=stale)    → 1절부터 다시 실행 (커밋되지 않은 코드 변경, 충돌을 손으로 해소한 merge 커밋도 exit 4. 먼저 커밋한다)
          HISTORY=appended   리뷰한 커밋 뒤에 커밋이 붙었다
          HISTORY=rewritten  rebase·amend 등으로 리뷰한 커밋이 조상이 아니다. REVALIDATE= 의 상태(review, evidence,

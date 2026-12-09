@@ -1,0 +1,27 @@
+최신 main 통합 트리 회귀 검증
+
+PR 측 부모: 71bab6e0e89842a41ab3bb81de827b108141f30d
+main 측 부모: 26c6ddb840223d703d965d2abd056986d63e93e8
+검증한 통합 코드 트리: 9834d6acfd5146d7a3ca9eb41295604a066368b2
+환경: Node.js v24.22.1, SHELL=/bin/bash
+등록 회귀 테스트는 실제 GitHub를 수정하지 않는 fake gh를 사용한다.
+
+명령: SHELL=/bin/bash node --test skills/issue-plan/scripts/issue-plan-register.test.mjs
+종료 코드: 0
+테스트 103, 통과 103, 실패 0, 건너뜀 0
+
+통과한 Dots NEXT 회귀:
+- 최종 확인 전 무효화 저장이 실패해도 오래된 완료 상태를 보고하지 않는다.
+- 완료 ledger 이후 원격 조회 실패는 status에서 미완료와 사유를 보고한다.
+- 다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완성한다.
+- 불확실한 이슈 채택 후 누락 버전 라벨은 미리보고 승인한 뒤 복구한다.
+
+명령: SHELL=/bin/bash git ls-files -z '*.test.mjs' | SHELL=/bin/bash xargs -0 node --test
+종료 코드: 0
+테스트 1740, 통과 1738, 실패 0, 건너뜀 2
+건너뛴 2건은 pwsh가 없어 실행되지 않았다.
+
+생성물 검사: sh scripts/check-shared.sh, node scripts/build-phase-capability-bundle.mjs --check
+공유 모듈 21개 원본과 88개 사본, skill agent 7개 사본, closure 139개, capability bundle 3개 사본 일치.
+
+통합 결과의 독립 정적 검토에서 새로 생긴 확정적 결함은 발견되지 않았다. 기존 docs/operations.md의 라벨 누락 안내는 실제 복구 동작과 맞지 않으며 이번 통합 전에 존재했다.
