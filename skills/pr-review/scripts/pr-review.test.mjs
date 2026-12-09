@@ -427,8 +427,23 @@ test('risk uses independent impact evidence and becomes unknown without complete
   for (const risk of [undefined, { level: 'high', basis: '' }, { level: 'critical', basis: 'impact' }]) {
     assert.equal(buildReport(snapshot, { ...output, risk }, { status: 'current' }).risk.level, 'unknown');
   }
-  assert.equal(buildReport(snapshot, output, { status: 'stale' }).risk.level, 'unknown');
-  assert.equal(buildReport(snapshot, { ...output, coverage: { ...coverage, reviewed_files: 0, reviewed_paths: [], skipped_files: [{ path: 'a', reason: 'unavailable' }] } }, { status: 'current' }).risk.level, 'unknown');
+  const stale = buildReport(snapshot, output, { status: 'stale' });
+  assert.equal(stale.risk.level, 'unknown');
+  assert.deepEqual(stale.observedRisk, output.risk);
+  assert.equal(stale.labelPreview.risk, 'unknown');
+  const incomplete = buildReport(snapshot, { ...output, coverage: { ...coverage, reviewed_files: 0, reviewed_paths: [], skipped_files: [{ path: 'a', reason: 'unavailable' }] } }, { status: 'current' });
+  assert.equal(incomplete.risk.level, 'unknown');
+  assert.deepEqual(incomplete.observedRisk, output.risk);
+  assert.equal(incomplete.labelPreview.risk, 'unknown');
+  assert.equal(incomplete.labelPreview.nextAction, 'needs-evidence-or-review');
+  assert.equal(buildReport(snapshot, { ...output, risk: undefined }, { status: 'current' }).observedRisk.level, 'unknown');
+  const unmetSnapshot = { ...snapshot, linkedIssues: { status: 'complete', issues: [{ repo: 'owner/repo', number: 1, criteriaStatus: 'available', acceptanceCriteria: ['## Acceptance criteria\n- verify access'] }] } };
+  const unmet = buildReport(unmetSnapshot, { ...output, assessment: { criteria_evaluations: [{ issue: 'owner/repo#1', index: 0, status: 'unmet', evidence: 'test failed' }] } }, { status: 'current' });
+  assert.equal(unmet.completeness, 'incomplete');
+  assert.equal(unmet.risk.level, 'unknown');
+  assert.equal(unmet.labelPreview.risk, 'unknown');
+  assert.equal(unmet.labelPreview.nextAction, 'needs-evidence-or-review');
+  assert.deepEqual(unmet.observedRisk, output.risk);
 });
 
 test('separates severity from blocking and preserves skipped coverage', () => {
@@ -735,7 +750,7 @@ test('a runner reservation conflict releases only this PR claim and allows retry
   assert.equal(calls, 1);
 });
 
-test('blocks sensitive issue evidence paths even with approval', async t => {
+test('excludes issue evidence from transmission and marks partial coverage', async t => {
   const f = await fixture(t);
   await mkdir(path.join(f.work, '.issue', '467'), { recursive: true });
   await writeFile(path.join(f.work, '.issue', '467', 'evidence.txt'), 'evidence\n');
@@ -745,17 +760,84 @@ test('blocks sensitive issue evidence paths even with approval', async t => {
   const diff = execFileSync('git', ['-C', f.work, 'diff', f.base, head], { encoding: 'utf8' });
   f.setMetadata({ changed_files: 2, head: { sha: head, repo: { full_name: 'fork/repo' } } });
   const request = async input => input.path.includes('/compare/') ? diff : input.path.includes('/files?') ? [{ filename: '.issue/467/evidence.txt', additions: 1, deletions: 0 }, { filename: 'a.txt', additions: 1, deletions: 1 }] : f.request(input);
-  let contexts;
+  let sent;
   const run = async prompt => {
-    const data = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
-    contexts = data.input.fileContexts;
-    const response = { runId: data.runId, targetSha: data.targetSha, coverage: { total_files: 2, reviewed_files: 2, reviewed_paths: ['.issue/467/evidence.txt', 'a.txt'], skipped_files: [] }, findings: [] };
+    assert.doesNotMatch(prompt, /\.issue\/467\/evidence\.txt|evidence\\n/);
+    sent = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
+    const response = result(sent, { risk: { level: 'high', basis: 'Changed behavior impacts authentication' } });
     return { agentExited: true, ok: true, stdout: [JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] }), JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(response) })].join('\n') };
   };
   const reviewed = await reviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'issue-review'), host: 'claude' }, { request, run, lockRoot: path.join(f.root, 'locks') });
+  assert.equal(reviewed.state, 'completed');
+  assert.match(sent.input.snapshot.diff, /a\.txt/);
+  assert.equal(sent.input.preview.reviewable_count, 1);
+  assert.equal(sent.input.excludedFileCount, 1);
+  const report = JSON.parse(await readFile(reviewed.reportPath));
+  assert.equal(report.completeness, 'incomplete');
+  assert.deepEqual(report.coverage.skipped_files, [{ path: '.issue/467/evidence.txt', reason: 'excluded from transmission by policy' }]);
+  assert.equal(report.risk.level, 'unknown');
+  assert.equal(report.observedRisk.level, 'high');
+});
+
+test('excludes both sides of a rename crossing the issue boundary', async t => {
+  const f = await fixture(t);
+  await mkdir(path.join(f.work, '.issue'), { recursive: true });
+  await writeFile(path.join(f.work, '.issue', 'evidence.txt'), 'private evidence marker\n');
+  git(f.work, 'add', '.issue'); git(f.work, 'commit', '-qm', 'base evidence');
+  const base = git(f.work, 'rev-parse', 'HEAD');
+  git(f.work, 'mv', '.issue/evidence.txt', 'public.txt');
+  await writeFile(path.join(f.work, 'a.txt'), 'changed\n');
+  git(f.work, 'add', '.'); git(f.work, 'commit', '-qm', 'rename evidence');
+  const head = git(f.work, 'rev-parse', 'HEAD');
+  git(f.bare, 'fetch', f.work, head); git(f.bare, 'update-ref', 'HEAD', head);
+  const diff = execFileSync('git', ['-C', f.work, 'diff', '-M', base, head], { encoding: 'utf8' });
+  f.setMetadata({ changed_files: 2, base: { sha: base, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
+  const request = async input => input.path.includes('/compare/') ? diff : input.path.includes('/files?') ? [{ filename: 'public.txt', previous_filename: '.issue/evidence.txt', additions: 0, deletions: 0 }, { filename: 'a.txt', additions: 1, deletions: 1 }] : f.request(input);
+  const run = async prompt => {
+    assert.doesNotMatch(prompt, /\.issue\/evidence|public\.txt|private evidence marker/);
+    const data = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
+    assert.equal(data.input.excludedFileCount, 2);
+    return { agentExited: true, ok: true, stdout: [JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] }), JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(result(data)) })].join('\n') };
+  };
+  const reviewed = await reviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'renamed'), host: 'claude' }, { request, run, lockRoot: path.join(f.root, 'locks') });
+  assert.equal(reviewed.state, 'completed');
+  const report = JSON.parse(await readFile(reviewed.reportPath));
+  assert.equal(report.completeness, 'incomplete');
+  assert.deepEqual(new Set(report.coverage.skipped_files.map(file => file.path)), new Set(['.issue/evidence.txt', 'public.txt']));
+});
+
+test('issue exclusion does not bypass sensitive source checks', async t => {
+  const f = await fixture(t);
+  await mkdir(path.join(f.work, '.issue', '467'), { recursive: true });
+  await writeFile(path.join(f.work, '.issue', '467', 'evidence.txt'), 'private evidence\n');
+  await writeFile(path.join(f.work, 'a.txt'), 'password = synthetic_private_value_123456\n');
+  git(f.work, 'add', '.'); git(f.work, 'commit', '-qm', 'evidence and secret');
+  const head = git(f.work, 'rev-parse', 'HEAD');
+  git(f.bare, 'fetch', f.work, head); git(f.bare, 'update-ref', 'HEAD', head);
+  const diff = execFileSync('git', ['-C', f.work, 'diff', f.base, head], { encoding: 'utf8' });
+  f.setMetadata({ changed_files: 2, head: { sha: head, repo: { full_name: 'fork/repo' } } });
+  const request = async input => input.path.includes('/compare/') ? diff : input.path.includes('/files?') ? [{ filename: '.issue/467/evidence.txt', additions: 1, deletions: 0 }, { filename: 'a.txt', additions: 1, deletions: 1 }] : f.request(input);
+  let approvals = 0, runs = 0;
+  const reviewed = await guardedReviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'secret-review'), host: 'claude' }, { request, lockRoot: path.join(f.root, 'locks'), approveTransmission: async () => { approvals++; }, run: async () => { runs++; } });
   assert.equal(reviewed.reason, 'transmission_sensitive');
-  assert.ok(reviewed.diagnostics.some(item => item.kind === 'sensitive_path' && item.path === '.issue/467/evidence.txt'));
-  assert.equal(contexts, undefined);
+  assert.equal(approvals, 0);
+  assert.equal(runs, 0);
+});
+
+test('issue-only changes do not launch a review', async t => {
+  const f = await fixture(t);
+  await mkdir(path.join(f.work, '.issue'), { recursive: true });
+  await writeFile(path.join(f.work, '.issue', 'evidence.txt'), 'private evidence\n');
+  git(f.work, 'add', '.issue'); git(f.work, 'commit', '-qm', 'evidence');
+  const head = git(f.work, 'rev-parse', 'HEAD');
+  git(f.bare, 'fetch', f.work, head); git(f.bare, 'update-ref', 'HEAD', head);
+  const diff = execFileSync('git', ['-C', f.work, 'diff', f.head, head], { encoding: 'utf8' });
+  f.setMetadata({ changed_files: 1, base: { sha: f.head, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
+  const request = async input => input.path.includes('/compare/') ? diff : input.path.includes('/files?') ? [{ filename: '.issue/evidence.txt', additions: 1, deletions: 0 }] : f.request(input);
+  let runs = 0;
+  const reviewed = await reviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'issue-only'), host: 'claude' }, { request, lockRoot: path.join(f.root, 'locks'), run: async () => { runs++; } });
+  assert.equal(reviewed.reason, 'no_reviewable_files');
+  assert.equal(runs, 0);
 });
 
 test('oversized fixed file context is forcibly skipped even if the reviewer claims coverage', async t => {
