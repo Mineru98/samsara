@@ -101,6 +101,15 @@ test('Codex apply_patch 공개 입력을 각 대상의 편집 정책으로 판�
     assert.equal(decide(patch('*** Add File: .git/samsara/gates/42.json')), 'deny');
     assert.equal(decide('*** Begin Patch\n*** Add File: src/empty\n\n'), 'deny');
   });
+  const unmanaged = path.join(root, 'unmanaged');
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', unmanaged]).status, 0);
+  for (const cwd of [root, unmanaged]) {
+    await t.test(`비관리 위치의 대상 불확정 패치는 거부한다 ${cwd}`, () => {
+      assert.equal(decide(patch(add(path.join(repo, 'src/new')), '*** Unknown File: target'), cwd), 'deny');
+      assert.equal(decide('*** Begin Patch\n*** Add File: ', cwd), 'deny');
+      assert.equal(decide(patch(add('outside')), cwd), 'delegate');
+    });
+  }
   await t.test('저장소 밖 대상은 위임한다', () => assert.equal(decide(patch(add(path.join(root, 'outside')))), 'delegate'));
   await t.test('저장소 밖의 Unicode 경로는 위임한다', () => {
     assert.equal(decide(patch(add('문서\uFEFF')), root), 'delegate');

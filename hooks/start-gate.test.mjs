@@ -345,12 +345,12 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     bash("printf %s $'\\547'", 'delegate');
     bash('printf %s $"$HOME"', 'delegate');
   });
-  await t.test('비관리 일반 저장소의 인용 이스케이프는 위임한다', () => {
+  await t.test('비관리 저장소에서도 재해석 명령은 거부한다', () => {
     const other = path.join(parent, 'unmanaged');
     assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', other]).status, 0);
     bash("printf %s $'\\547'", 'delegate', other);
-    bash("bash -lc 'printf x'", 'delegate', other);
-    bash('cat <<< text', 'delegate', other);
+    bash("bash -lc 'printf x'", 'deny', other);
+    bash('cat <<< text', 'deny', other);
   });
   await t.test('.issue 없는 이슈 브랜치에서도 인용 이스케이프를 거부한다', () => {
     const other = path.join(parent, 'issue-branch');
