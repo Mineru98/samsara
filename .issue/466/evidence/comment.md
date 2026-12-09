@@ -2,6 +2,7 @@
 
 - `issue-review`에서 herdr 리뷰 탭을 우선하고, 탭을 시작할 수 없을 때 독립 서브에이전트로 대체합니다.
 - 실행별 입력과 결과를 구분하고, 중복 실행과 검토 대상 변경을 확인한 뒤 기존 `review.json` 형식으로 기록합니다.
+- Codex의 지원 가능한 사용자 모델·provider 설정을 격리 탭에 반영하고, finding의 시작 줄·끝 줄·category를 필수 검증합니다.
 
 ## 변경 전후
 
@@ -18,13 +19,14 @@
 
 ## 검증
 
-- 동일한 `node --test skills/issue-review/scripts/issue-review.test.mjs`: 변경 전 20개, 변경 후 28개 통과
-- `sh scripts/release-check.sh`: 1,632건 중 1,630건 통과, 실패 0건, `pwsh` 미설치로 2건 건너뜀
-- 독립 코드 리뷰: critical 0건, high 0건, medium 2건, low 0건. 리뷰 대상 10개 파일을 모두 검토
+- 동일한 `node --test skills/issue-review/scripts/issue-review.test.mjs`: 변경 전 20개, 변경 후 29개 통과
+- Codex 설정과 finding 필드 검증은 합성 입력으로 실패를 재현한 뒤 수정 후 통과를 확인
+- `sh scripts/release-check.sh`: 1,668건 중 1,666건 통과, 실패 0건, `pwsh` 미설치로 2건 건너뜀
+- 독립 코드 리뷰: critical 0건, high 0건, medium 1건, low 0건. 리뷰 대상 11개 파일을 모두 검토
 - 실제 herdr의 별도 탭에서 모의 Claude·Codex와 Linux bwrap으로 결과 수집 및 소스 쓰기 차단 확인. 실제 모델 인증과 응답은 검증하지 않음
 - Linux에서 실행했으며 macOS·Windows와 실제 마켓플레이스 설치는 검증하지 않음
 
 ## 남은 이슈
 
-- Codex 리뷰 탭이 사용자 정의 provider와 모델 설정을 적용하지 않아 해당 설정에 의존하는 환경에서 실행이 실패할 수 있습니다.
-- 결과 검증이 지적의 위치와 category 누락을 허용하므로 불완전한 지적이 확정될 수 있습니다.
+- finding의 파일과 줄이 대상 커밋에 실제 존재하는지는 검증하지 않습니다. 삭제된 파일의 이전 버전 위치를 포함하는 별도 규칙이 필요합니다.
+- 지원하지 않는 Codex 설정, 공용 인증이 필요한 사용자 지정 endpoint 등은 탭 생성 전에 독립 리뷰로 fallback합니다. 전달된 비밀의 임의 변형까지 출력 검사로 완전히 탐지할 수는 없습니다.
