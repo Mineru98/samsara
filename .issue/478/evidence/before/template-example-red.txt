@@ -1,0 +1,40 @@
+RED_COMMIT=3242221b
+✖ 관계 밖 중괄호가 있어도 편집을 보존하며 재개하고 빠진 관계는 거부한다 (4043.207505ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4100.632353
+
+✖ failing tests:
+
+test at ../../../../../tmp/issue-478-red-l2P27B/skills/issue-plan/scripts/issue-plan-register.test.mjs:734:1
+✖ 관계 밖 중괄호가 있어도 편집을 보존하며 재개하고 빠진 관계는 거부한다 (4043.207505ms)
+  AssertionError [ERR_ASSERTION]: UNREGISTERED=[]
+  UNRESOLVED=["P01"]
+  MILESTONE_PENDING=[]
+  TRACKING_PENDING=0
+  PLAN_COMPLETE=0
+  
+  ERROR=P01: https://github.com/fixture/example/issues/101: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (자리표시자 잔존). 치환: {{P02}} → [#102](https://github.com/fixture/example/issues/102) [Plugin] 확장; {{P05}} → [#103](https://github.com/fixture/example/issues/103) [Plugin] 별도 검증
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///tmp/issue-478-red-l2P27B/skills/issue-plan/scripts/issue-plan-register.test.mjs:755:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+[exited with code 1]
