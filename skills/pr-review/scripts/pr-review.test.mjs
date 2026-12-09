@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, readFile, writeFile, rm, cp, readdir, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { prepareReview, finalizeReview, buildReport, reviewPr, runClaude } from './pr-review.mjs';
+import { prepareReview, finalizeReview, buildReport, reviewPr as guardedReviewPr, runClaude } from './pr-review.mjs';
 import { createReviewRunner } from './review-runner.mjs';
+import { createHerdrReview } from './herdr-review.mjs';
 
+const reviewPr = (options, dependencies = {}) => guardedReviewPr(options, { approveTransmission: async manifest => manifest.sha256, ...dependencies });
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }).trim();
 async function fixture(t, body = '## Verification\nPlan: run tests') {
   const root = await mkdtemp(path.join(os.tmpdir(), 'pr-review-'));
@@ -32,6 +35,84 @@ async function fixture(t, body = '## Verification\nPlan: run tests') {
   return { root, work, bare, base, head, request, setMetadata: data => { metadata = { ...metadata, ...data }; } };
 }
 const result = (request, extra = {}) => ({ runId: request.runId, targetSha: request.targetSha, coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.txt'], skipped_files: [] }, findings: [], ...extra });
+
+test('transmission default denial and exact hash approval', async t => {
+  const f = await fixture(t, 'synthetic-pr-body');
+  const options = name => ({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, name), host: 'claude' });
+  const lockRoot = path.join(f.root, 'transmission-locks');
+  let prompt, manifest;
+  const run = async input => {
+    prompt = input;
+    const payload = JSON.parse(input.slice(input.indexOf('\n') + 1));
+    return { ok: true, agentExited: true, stdout: [JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] }), JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(result(payload)) })].join('\n') };
+  };
+  const denied = await guardedReviewPr(options('denied'), { request: f.request, run, lockRoot });
+  assert.equal(denied.reason, 'transmission_not_approved');
+  assert.equal(prompt, undefined);
+  const missing = await reviewPr(options('missing-scope'), { request: f.request, run, lockRoot, approveTransmission: async () => '' });
+  assert.equal(missing.reason, 'transmission_not_approved');
+  assert.equal(prompt, undefined);
+  const changed = await reviewPr(options('changed-hash'), { request: f.request, run, lockRoot, approveTransmission: async info => '0'.repeat(64) });
+  assert.equal(changed.reason, 'transmission_not_approved');
+  assert.equal(prompt, undefined);
+  const allowed = await reviewPr(options('allowed'), { request: f.request, run, lockRoot, approveTransmission: async info => { manifest = info; return info.sha256; } });
+  assert.equal(allowed.state, 'completed');
+  assert.equal(await readFile(path.join(f.root, 'allowed', 'model-prompt.txt'), 'utf8'), prompt);
+  assert.equal(createHash('sha256').update(prompt).digest('hex'), manifest.sha256);
+  assert.equal(manifest.recipient, 'claude');
+  assert.equal(manifest.headSha, f.head);
+  assert.ok(manifest.items.some(item => item.kind === 'file' && item.path === 'a.txt' && item.sha256));
+  assert.ok(manifest.items.some(item => item.kind === 'diff' && item.sha256));
+  const sent = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
+  assert.equal(sent.input.snapshot.body, 'synthetic-pr-body');
+  assert.equal(sent.input.fileContexts[0].head, 'new\n');
+});
+
+test('transmission rejects edited prompt after approval', async t => {
+  const f = await fixture(t);
+  const runDirectory = path.join(f.root, 'edited');
+  let called = false;
+  const outcome = await guardedReviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory, host: 'claude' }, {
+    request: f.request, lockRoot: path.join(f.root, 'locks'),
+    approveTransmission: async manifest => { await writeFile(path.join(runDirectory, 'model-prompt.txt'), 'changed'); return manifest.sha256; },
+    run: async () => { called = true; },
+  });
+  assert.equal(outcome.reason, 'transmission_changed');
+  assert.equal(called, false);
+});
+
+test('transmission rejects PR changes while awaiting approval', async t => {
+  const f = await fixture(t);
+  let called = false;
+  const outcome = await guardedReviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'stale'), host: 'claude' }, {
+    request: f.request, lockRoot: path.join(f.root, 'locks'),
+    approveTransmission: async manifest => { f.setMetadata({ body: 'changed synthetic body' }); return manifest.sha256; },
+    run: async () => { called = true; },
+  });
+  assert.equal(outcome.reason, 'transmission_stale');
+  assert.equal(called, false);
+});
+
+test('transmission blocks detected secrets even with approval', async t => {
+  const f = await fixture(t, 'api_' + 'key = "' + 'synthetic_secret_value_1234567890"');
+  let called = false;
+  const outcome = await reviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'secret'), host: 'claude' }, { request: f.request, lockRoot: path.join(f.root, 'locks'), approveTransmission: async info => info.sha256, run: async () => { called = true; return { agentExited: true, ok: false }; } });
+  assert.equal(outcome.reason, 'transmission_sensitive');
+  assert.equal(called, false);
+  assert.ok(outcome.diagnostics.length);
+});
+
+test('transmission blocks secrets in structured metadata', async t => {
+  const f = await fixture(t);
+  let called = false;
+  const request = async input => input.path.includes('/files?') ? [{ filename: 'a.txt', additions: 1, deletions: 1, token: ['synthetic', 'private', 'marker'].join('_') }] : f.request(input);
+  const outcome = await guardedReviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'metadata-secret'), host: 'claude' }, {
+    request, lockRoot: path.join(f.root, 'locks'), approveTransmission: async manifest => manifest.sha256, run: async () => { called = true; },
+  });
+  assert.equal(outcome.reason, 'transmission_sensitive');
+  assert.equal(called, false);
+  assert.ok(outcome.diagnostics.some(item => item.path.endsWith('/token')));
+});
 
 async function legacyReservation(f, options, request = f.request) {
   const held = await prepareReview(options, { request });
@@ -78,7 +159,7 @@ test('stale and unavailable rechecks cannot become current or no-blocker results
   const done = await finalizeReview(launched.requestPath, launched.token, { agentExited: true, request: f.request });
   const report = JSON.parse(await readFile(done.reportPath));
   assert.equal(done.freshness, 'stale'); assert.equal(report.completeness, 'incomplete');
-  assert.deepEqual(report.findings, findings); assert.equal(report.blocking.status, 'unknown'); assert.equal(report.risk.level, 'medium');
+  assert.deepEqual(report.findings, findings); assert.equal(report.blocking.status, 'unknown'); assert.equal(report.risk.level, 'unknown');
   const offline = buildReport(req.input.snapshot, result(req), { status: 'unavailable' });
   assert.equal(offline.completeness, 'incomplete'); assert.equal(offline.blocking.status, 'unknown');
   assert.ok(offline.verification.missing.includes('No actual verification evidence identified'));
@@ -296,11 +377,25 @@ test('accepts a complete mode-only diff and rejects a zero-line prefix hiding co
   assert.ok(JSON.parse(await readFile(outcome.snapshotPath)).errors.some(error => error.part === 'diff'));
 });
 
+test('risk uses independent impact evidence and becomes unknown without complete current review', () => {
+  const snapshot = { target: {}, base: { sha: 'a' }, head: {}, title: 'x', bodyStatus: 'available', completeness: 'complete', errors: [], review: { content: 'rules' }, fileContexts: [{ path: 'a', status: 'available' }], linkedIssues: { status: 'complete', issues: [], errors: [] } };
+  const coverage = { total_files: 1, reviewed_files: 1, reviewed_paths: ['a'], skipped_files: [] };
+  const output = { coverage, findings: [], risk: { level: 'high', basis: 'Authentication changes affect account access' } };
+  assert.deepEqual(buildReport(snapshot, output, { status: 'current' }).risk, output.risk);
+  const severe = { ...output, findings: [{ severity: 'critical', content: 'typo' }], risk: { level: 'low', basis: 'Only a documentation typo changes' } };
+  assert.deepEqual(buildReport(snapshot, severe, { status: 'current' }).risk, severe.risk);
+  for (const risk of [undefined, { level: 'high', basis: '' }, { level: 'critical', basis: 'impact' }]) {
+    assert.equal(buildReport(snapshot, { ...output, risk }, { status: 'current' }).risk.level, 'unknown');
+  }
+  assert.equal(buildReport(snapshot, output, { status: 'stale' }).risk.level, 'unknown');
+  assert.equal(buildReport(snapshot, { ...output, coverage: { ...coverage, reviewed_files: 0, reviewed_paths: [], skipped_files: [{ path: 'a', reason: 'unavailable' }] } }, { status: 'current' }).risk.level, 'unknown');
+});
+
 test('separates severity from blocking and preserves skipped coverage', () => {
   const snapshot = { target: {}, base: { sha: 'a' }, head: {}, title: 'x', bodyStatus: 'available', completeness: 'complete', errors: [], review: { content: 'rules' }, fileContexts: [{ path: 'a', status: 'available' }], linkedIssues: { status: 'complete', scope: 'github_closing_references', issues: [], errors: [] } };
   const output = { coverage: { total_files: 2, reviewed_files: 1, reviewed_paths: ['a'], skipped_files: [{ path: 'b', reason: 'binary' }] }, findings: [{ severity: 'high', content: 'broken', blocking: { status: 'blocking', reason: 'broken functionality' } }], assessment: { executed_evidence: [{ source: 'CI', command: 'npm test', result: 'passed' }], planned_verification: [{ source: 'PR', plan: 'manual check' }] } };
   const report = buildReport(snapshot, output, { status: 'current' });
-  assert.equal(report.risk.level, 'high'); assert.equal(report.blocking.status, 'present');
+  assert.equal(report.risk.level, 'unknown'); assert.equal(report.blocking.status, 'present');
   assert.equal(report.completeness, 'incomplete'); assert.equal(report.coverage.skipped_files[0].path, 'b');
   assert.deepEqual(report.verification.executed, [{ source: 'CI', command: 'npm test', result: 'passed' }]); assert.deepEqual(report.verification.planned, [{ source: 'PR', plan: 'manual check' }]);
 });
@@ -325,14 +420,92 @@ test('CLI prepares before reservation and checks a read-only GitHub snapshot', a
   assert.equal(call('check', launch.snapshotPath).status, 'current');
   assert.equal(JSON.parse(await readFile(launch.snapshotPath)).head.sha, f.head);
   const claude = path.join(f.root, 'claude');
-  await writeFile(claude, `#!${process.execPath}\nconst fs = require('fs'); let s = ''; process.stdin.on('data', x => s += x); process.stdin.on('end', () => { fs.writeFileSync(process.env.CLAUDE_ARGS, JSON.stringify(process.argv.slice(2))); const d = JSON.parse(s.slice(s.indexOf('\\n') + 1)); const r = {runId:d.runId,targetSha:d.targetSha,coverage:{total_files:1,reviewed_files:1,reviewed_paths:['a.txt'],skipped_files:[]},findings:[]}; for (const x of [{type:'system',subtype:'init',tools:[],mcp_servers:[]},{type:'result',subtype:'success',is_error:false,result:JSON.stringify(r)}]) console.log(JSON.stringify(x)); });\n`, { mode: 0o755 });
+  await writeFile(claude, `#!${process.execPath}\nconst fs = require('fs'); let s = ''; process.stdin.on('data', x => s += x); process.stdin.on('end', () => { fs.writeFileSync(process.env.CLAUDE_ARGS, JSON.stringify(process.argv.slice(2))); fs.appendFileSync(process.env.CLAUDE_CALLS, 'call\\n'); const d = JSON.parse(s.slice(s.indexOf('\\n') + 1)); const r = {runId:d.runId,targetSha:d.targetSha,coverage:{total_files:1,reviewed_files:1,reviewed_paths:['a.txt'],skipped_files:[]},findings:[]}; for (const x of [{type:'system',subtype:'init',tools:[],mcp_servers:[]},{type:'result',subtype:'success',is_error:false,result:JSON.stringify(r)}]) console.log(JSON.stringify(x)); });\n`, { mode: 0o755 });
   env.HOME = f.root;
   env.CLAUDE_ARGS = path.join(f.root, 'args.json');
+  env.CLAUDE_CALLS = path.join(f.root, 'calls.log');
+  env.HERDR_WORKSPACE_ID = 'synthetic-workspace';
+  env.HERDR_LOG = path.join(f.root, 'herdr.log');
+  env.REVIEW_CLAIM = path.join(f.bare, '.issue', 'review-runner', 'active', 'request.json');
+  await writeFile(path.join(f.root, 'herdr'), `#!${process.execPath}\nconst fs = require('fs'), {spawn} = require('child_process'); const args = process.argv.slice(2); fs.appendFileSync(process.env.HERDR_LOG, JSON.stringify(args.slice(0,2))+'\\n'); if (!fs.existsSync(process.env.REVIEW_CLAIM)) process.exit(8); if (args[0] === 'status') console.log(JSON.stringify({server:{running:process.env.HERDR_MODE !== 'absent',compatible:true,endpoint_compatible:true}})); else if (args[0] === 'tab') console.log(JSON.stringify({result:{root_pane:{pane_id:'synthetic-pane'}}})); else if (args[0] === 'pane') { if (process.env.HERDR_MODE === 'uncertain') process.exit(1); const child = spawn('/bin/sh',['-c',args[3]],{detached:true,stdio:'ignore'}); child.unref(); } else process.exit(2);\n`, { mode: 0o755 });
   const reviewed = call('review', '#17', 'owner/repo', f.bare, path.join(f.root, 'cli-reviewed'));
-  assert.equal(reviewed.state, 'completed');
+  assert.equal(reviewed.reason, 'transmission_not_approved');
+  await assert.rejects(readFile(env.CLAUDE_ARGS), { code: 'ENOENT' });
+  await writeFile(path.join(f.root, 'bwrap'), '#!/bin/sh\nshift 7\nexec "$@"\n', { mode: 0o755 });
+  const interactive = async (interactiveDir, extraEnv = {}) => {
+  const command = [process.execPath, cli, 'review', '#17', 'owner/repo', f.bare, interactiveDir].map(value => `'${value.replaceAll("'", "'\\''")}'`).join(' ');
+  const child = spawn('script', ['-qec', command, '/dev/null'], { env: { ...env, ...extraEnv } });
+  let terminal = '', answered = false;
+  child.stdout.on('data', chunk => {
+    terminal += chunk;
+    const match = /"sha256":\s*"([a-f0-9]{64})"/.exec(terminal);
+    if (!answered && match && terminal.includes('Approve this exact payload')) { answered = true; child.stdin.write(`${match[1]}\n`); }
+  });
+  const code = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('CLI approval timed out')); }, 20000);
+    child.on('error', reject);
+    child.on('close', value => { clearTimeout(timer); resolve(value); });
+  });
+  assert.equal(code, 0, terminal);
+  assert.equal(answered, true, terminal);
+  return terminal;
+  };
+  assert.match(await interactive(path.join(f.root, 'cli-interactive')), /"state":"completed"/);
   const args = JSON.parse(await readFile(env.CLAUDE_ARGS));
   for (const flag of ['--bare', '--restricted', '--strict-mcp-config', '--disable-slash-commands', '--no-chrome', '--no-session-persistence', '--tools']) assert.ok(args.includes(flag));
   assert.equal(args[args.indexOf('--tools') + 1], '');
+  const events = async () => (await readFile(env.HERDR_LOG, 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(await events(), [['status', '--json'], ['tab', 'create'], ['pane', 'run']]);
+  assert.equal(await readFile(env.CLAUDE_CALLS, 'utf8'), 'call\n');
+  await rm(env.HERDR_LOG); await rm(env.CLAUDE_ARGS); await rm(env.CLAUDE_CALLS);
+  assert.match(await interactive(path.join(f.root, 'cli-fallback'), { HERDR_MODE: 'absent' }), /"state":"completed"/);
+  assert.deepEqual(await events(), [['status', '--json']]);
+  assert.ok(await readFile(env.CLAUDE_ARGS));
+  assert.equal(await readFile(env.CLAUDE_CALLS, 'utf8'), 'call\n');
+  await rm(env.HERDR_LOG); await rm(env.CLAUDE_ARGS); await rm(env.CLAUDE_CALLS);
+  assert.match(await interactive(path.join(f.root, 'cli-uncertain'), { HERDR_MODE: 'uncertain' }), /"reason":"agent_exit_unconfirmed"/);
+  assert.deepEqual(await events(), [['status', '--json'], ['tab', 'create'], ['pane', 'run']]);
+  await assert.rejects(readFile(env.CLAUDE_ARGS), { code: 'ENOENT' });
+  await assert.rejects(readFile(env.CLAUDE_CALLS), { code: 'ENOENT' });
+  assert.ok(await readFile(env.REVIEW_CLAIM));
+  assert.equal((await readdir(path.join(f.root, '.cache', 'samsara', 'pr-review'))).length, 1);
+});
+
+test('herdr and fallback cannot run before transmission approval or for sensitive data', async t => {
+  for (const available of [true, false]) {
+    for (const [body, approve, reason] of [['synthetic body', false, 'transmission_not_approved'], ['api_' + 'key = "' + 'synthetic_secret_value_1234567890"', true, 'transmission_sensitive']]) {
+      const f = await fixture(t, body);
+      let effects = 0;
+      const run = createHerdrReview({ transport: { available: async () => { effects++; return available; }, launch: async () => { effects++; } }, fallback: async () => { effects++; } });
+      const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'run'), host: 'claude' };
+      const outcome = await guardedReviewPr(options, { request: f.request, run, lockRoot: path.join(f.root, 'locks'), approveTransmission: approve ? async m => m.sha256 : undefined });
+      assert.equal(outcome.reason, reason);
+      assert.equal(effects, 0);
+    }
+  }
+});
+
+test('unavailable herdr falls back once while uncertain launch retains both claims', async t => {
+  for (const available of [false, true]) {
+    const f = await fixture(t);
+    let launches = 0, fallbacks = 0;
+    const run = createHerdrReview({ transport: { available: async () => available, launch: async () => { launches++; throw new Error('uncertain'); } }, fallback: async prompt => {
+      fallbacks++;
+      const data = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
+      return { agentExited: true, ok: true, stdout: [JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] }), JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(result(data)) })].join('\n') };
+    } });
+    const lockRoot = path.join(f.root, 'locks');
+    const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'run'), host: 'claude' };
+    const outcome = await reviewPr(options, { request: f.request, run, lockRoot });
+    assert.equal(outcome.state, available ? 'hold' : 'completed');
+    assert.equal(launches, available ? 1 : 0);
+    assert.equal(fallbacks, available ? 0 : 1);
+    if (available) {
+      assert.equal(outcome.reason, 'agent_exit_unconfirmed');
+      assert.equal((await readdir(lockRoot)).length, 1);
+      assert.ok(await readFile(path.join(f.bare, '.issue', 'review-runner', 'active', 'request.json')));
+    }
+  }
 });
 
 test('standalone skill imports its vendored runner', async t => {
@@ -354,7 +527,7 @@ test('requires independent blocker rationale and structured verification', () =>
     { severity: 'low', content: 'required fix', blocking: { status: 'blocking', reason: 'required policy' } },
   ];
   const report = buildReport(snapshot, { coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a'], skipped_files: [] }, findings, assessment: { executed_evidence: ['run tests', { source: 'CI', command: 'npm test', result: 'passed' }], planned_verification: [{ source: 'PR', plan: 'run tests' }] } }, { status: 'current' });
-  assert.equal(report.risk.level, 'high');
+  assert.equal(report.risk.level, 'unknown');
   assert.deepEqual(report.blocking.findings, [findings[1]]);
   assert.deepEqual(report.verification.executed, [{ source: 'CI', command: 'npm test', result: 'passed' }]);
   assert.deepEqual(report.verification.planned, [{ source: 'PR', plan: 'run tests' }]);
@@ -365,6 +538,28 @@ test('requires independent blocker rationale and structured verification', () =>
   const nonblocking = buildReport(snapshot, { coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a'], skipped_files: [] }, findings: [findings[0]], assessment: { executed_evidence: [{ source: 'CI', command: 'npm test', result: 'passed' }] } }, { status: 'current' });
   assert.equal(nonblocking.blocking.status, 'none_identified');
   assert.equal(nonblocking.labelPreview.nextAction, 'human-decision');
+});
+
+test('unknown blocking rationale remains unknown in a complete report', () => {
+  const snapshot = { target: {}, base: { sha: 'a' }, head: {}, title: 'x', bodyStatus: 'available', completeness: 'complete', errors: [], review: { content: 'rules' }, fileContexts: [{ path: 'a', status: 'available' }], linkedIssues: { status: 'complete', issues: [], errors: [] } };
+  const coverage = { total_files: 1, reviewed_files: 1, reviewed_paths: ['a'], skipped_files: [] };
+  const assessment = { executed_evidence: [{ source: 'CI', command: 'npm test', result: 'passed' }] };
+  for (const status of ['nonblocking', 'blocking']) {
+    for (const reason of ['unknown', ' UNKNOWN ', '', '   ']) {
+      const finding = { severity: 'low', content: 'needs review', blocking: { status, reason } };
+      const report = buildReport(snapshot, { coverage, findings: [finding], assessment }, { status: 'current' });
+      assert.equal(report.completeness, 'complete');
+      assert.equal(report.blocking.status, 'unknown');
+      assert.equal(report.labelPreview.nextAction, 'needs-evidence-or-review');
+      assert.deepEqual(report.findings, [finding]);
+    }
+  }
+  const blocker = { severity: 'high', content: 'broken', blocking: { status: 'blocking', reason: 'required fix' } };
+  const uncertain = { severity: 'low', content: 'needs review', blocking: { status: 'nonblocking', reason: 'unknown' } };
+  const report = buildReport(snapshot, { coverage, findings: [uncertain, blocker], assessment }, { status: 'current' });
+  assert.equal(report.blocking.status, 'present');
+  assert.deepEqual(report.blocking.findings, [blocker]);
+  assert.equal(report.labelPreview.nextAction, 'resolve-blockers');
 });
 
 test('requires review of failed or uncertain verification without losing its evidence', () => {
@@ -500,7 +695,7 @@ test('a runner reservation conflict releases only this PR claim and allows retry
   assert.equal(calls, 1);
 });
 
-test('reviews issue evidence files as untrusted fixed Git content', async t => {
+test('blocks sensitive issue evidence paths even with approval', async t => {
   const f = await fixture(t);
   await mkdir(path.join(f.work, '.issue', '467'), { recursive: true });
   await writeFile(path.join(f.work, '.issue', '467', 'evidence.txt'), 'evidence\n');
@@ -518,8 +713,9 @@ test('reviews issue evidence files as untrusted fixed Git content', async t => {
     return { agentExited: true, ok: true, stdout: [JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] }), JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(response) })].join('\n') };
   };
   const reviewed = await reviewPr({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'issue-review'), host: 'claude' }, { request, run, lockRoot: path.join(f.root, 'locks') });
-  assert.equal(reviewed.state, 'completed');
-  assert.equal(contexts.find(item => item.path === '.issue/467/evidence.txt').head, 'evidence\n');
+  assert.equal(reviewed.reason, 'transmission_sensitive');
+  assert.ok(reviewed.diagnostics.some(item => item.kind === 'sensitive_path' && item.path === '.issue/467/evidence.txt'));
+  assert.equal(contexts, undefined);
 });
 
 test('oversized fixed file context is forcibly skipped even if the reviewer claims coverage', async t => {
@@ -919,4 +1115,39 @@ test('criteria require individual evidence and linked issue changes make checks 
   const checked = await checkPrSnapshot(JSON.parse(await readFile(second.reportPath)).snapshot, { request });
   assert.equal(checked.status, 'stale');
   assert.equal(checked.linkedIssuesFreshness, 'stale');
+});
+
+
+test('approval displays routing without exposing endpoint credentials or environment secrets', async t => {
+  const f = await fixture(t);
+  const saved = {...process.env};
+  process.env.ANTHROPIC_BASE_URL = 'https://user:SYNTHETIC_PASSWORD@example.invalid/private?token=SYNTHETIC_TOKEN';
+  process.env.ANTHROPIC_API_KEY = 'SYNTHETIC_API_SECRET';
+  let shown;
+  try {
+    const out = await guardedReviewPr({target:17,repo:'owner/repo',workspacePath:f.bare,runDirectory:path.join(f.root,'route'),host:'claude'}, {
+      request:f.request, lockRoot:path.join(f.root,'locks'), approveTransmission:async manifest => { shown = manifest; return ''; },
+    });
+    assert.equal(out.reason, 'transmission_not_approved');
+    assert.ok(shown.routing);
+    assert.match(JSON.stringify(shown.routing), /herdr/i);
+    assert.match(JSON.stringify(shown.routing), /endpoint/i);
+    const persisted = await readFile(path.join(f.root,'route','transmission.json'),'utf8');
+    for (const value of ['SYNTHETIC_PASSWORD','SYNTHETIC_TOKEN','SYNTHETIC_API_SECRET']) {
+      assert.equal(JSON.stringify(shown).includes(value), false);
+      assert.equal(persisted.includes(value), false);
+    }
+  } finally { for (const key of ['ANTHROPIC_BASE_URL','ANTHROPIC_API_KEY']) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } }
+});
+
+test('approval-time environment changes hold before invoking runner', async t => {
+  const f = await fixture(t); let called = false;
+  const previous = process.env.SYNTHETIC_ROUTE;
+  try {
+    const out = await guardedReviewPr({target:17,repo:'owner/repo',workspacePath:f.bare,runDirectory:path.join(f.root,'route-change'),host:'claude'}, {
+      request:f.request, lockRoot:path.join(f.root,'locks'), approveTransmission:async m => { process.env.SYNTHETIC_ROUTE = 'changed'; return m.sha256; }, run:async () => { called = true; },
+    });
+    assert.equal(out.reason, 'routing_environment_changed');
+    assert.equal(called, false);
+  } finally { if (previous === undefined) delete process.env.SYNTHETIC_ROUTE; else process.env.SYNTHETIC_ROUTE = previous; }
 });
