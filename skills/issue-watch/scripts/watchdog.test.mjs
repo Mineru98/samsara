@@ -85,7 +85,12 @@ def out(o):
         print("HTTP/2.0 200 OK")
         print("X-Ratelimit-Remaining: " + text("remaining", "4500").strip())
         key = next((k for k in ("check_runs", "statuses") if isinstance(o, dict) and k in o), None)
-        if key and len(o[key]) > 100:
+        if ep == "pulls" and params.get("state") == "open":
+            page = int(params.get("page", "1"))
+            size = int(params["per_page"])
+            if page * size < len(o): print('Link: <https://api.github.com/next>; rel="next"')
+            o = o[(page-1)*size:page*size]
+        elif key and len(o[key]) > 100:
             page = int(params.get("page", "1"))
             if page * 100 < len(o[key]): print('Link: <https://api.github.com/next>; rel="next"')
             o = {**o, key: o[key][(page-1)*100:page*100]}
@@ -559,6 +564,52 @@ sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')`;
   assert.ok(calls.length > 0 && calls.length <= 13, `최근 merge 1회 제외, ${round}회차 ${calls.length}회`);
   return r;
 }
+
+const openPrs = n => Array.from({ length: n }, (_, i) =>
+  `${901 + i}\tfeat/${i}\t${(0xabc1234 + i).toString(16)}\tfalse\tMERGEABLE\tCLEAN\tSUCCESS:1`).join('\n');
+
+for (const [reason, count, overrides, held] of [
+  ['회차 호출 예산', 13, { 'r1/agents.json': agentsJson('idle', [['issue-850', 'blocked']]), 'r2/agents.json': agentsJson(null) }, [1, 2, 3]],
+  ['REST 잔여량 부족', 1, { 'r2/remaining': '100', 'r3/remaining': '99', 'r3/agents.json': agentsJson(null) }, [2, 3]],
+]) {
+  test(`#524 ${reason} 유예에는 깨우거나 교체하지 않고 회복 뒤 실제 정체만 깨운다`, t => {
+    const ctx = setup({ ...DONE_BATCH, 'prs.txt': openPrs(count), ...overrides });
+    t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+    const r = run(ctx, base(ctx, ['--rounds', '5', '--stall', '1', '--wake-cooldown', '0']));
+    assert.equal(r.status, 0, r.stderr);
+    const status = r.stdout.split(/^=== /m).slice(1);
+    for (const n of held) assert.match(status[n - 1], new RegExp(`조회 오류: .*${reason}.*유예`));
+    assert.match(status[3], /^조회 오류: 없음$/m);
+    assert.match(status[4], /^조회 오류: 없음$/m);
+    const rounds = read(path.join(ctx.fix, 'calls.log')).split(/^herdr agent list\n/m).slice(1);
+    assert.deepEqual(rounds.map(s => [...s.matchAll(/^herdr (agent prompt|tab create) /gm)].map(m => m[1])),
+      [[], [], [], [], ['agent prompt']]);
+    assert.match(rounds[4], /^herdr agent prompt orch-1 \[watchdog\] 진척 없음/m);
+    assert.equal(existsSync(path.join(ctx.state, 'DONE')), false);
+  });
+}
+
+test('#524 열린 PR 1200개는 상세 조회를 시작하고 1201개는 지원 범위 초과로 보류한다', t => {
+  const ctx = setup({ ...DONE_BATCH, 'prs.txt': openPrs(1200) });
+  t.after(() => rmSync(ctx.root, { recursive: true, force: true }));
+  const within = pollPrs(ctx, 1, 30);
+  assert.match(within.stderr, /회차 호출 예산 소진으로 유예/);
+  assert.equal(within.stdout.trimEnd().split('\n').length, 1200);
+  assert.match(read(path.join(ctx.fix, 'requests.log')), /^1 pulls\/\d+$/m);
+
+  writeFileSync(path.join(ctx.fix, 'prs.txt'), openPrs(1201));
+  writeFileSync(path.join(ctx.fix, 'round'), '0');
+  const r = run(ctx, base(ctx, ['--rounds', '2', '--stall', '0', '--wake-cooldown', '0']));
+  assert.equal(r.status, 0, r.stderr);
+  const status = r.stdout.split(/^=== /m).slice(1);
+  assert.equal(status.length, 2);
+  for (const s of status) {
+    assert.match(s, /^조회 오류: .*지원 범위 초과.*1200/m);
+    assert.match(s, /^\[열린 PR\]\n  확인 못 함$/m);
+  }
+  assert.doesNotMatch(read(path.join(ctx.fix, 'calls.log')), /^herdr (agent prompt|tab create) /m);
+  assert.equal(existsSync(path.join(ctx.state, 'DONE')), false);
+});
 
 for (const [n, step, checks, rounds] of [[17, 30, 1, 6], [11, 65, 1, 4], [1, 65, 1300, 3]]) {
   test(`모의 시계: ${n} PR/${step}초, 체크 ${checks}건을 예산 안에서 끝까지 조회한다`, (t) => {
