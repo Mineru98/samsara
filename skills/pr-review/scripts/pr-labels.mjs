@@ -157,9 +157,23 @@ export async function applyLabels(preview, approval, { request = githubRequest, 
     if (applied.length === 0) {
       const user = await request({ path: 'user' });
       if (!Number.isSafeInteger(user?.id) || user.id <= 0) throw new Error('Invalid authenticated user');
-      const comments = await request({ path: `repos/${target.repo}/issues/${target.number}/comments?per_page=100&page=1` });
-      if (!Array.isArray(comments) || comments.length >= 100 || comments.some(c => !validComment(c))) throw new Error('Cannot safely inspect comments');
-      evidenced = judgeLabelEvidence({ head: preview.head, base: preview.base, baseRef: preview.snapshot.base.ref, labels: sorted(goal), comments, commentsComplete: true, trustedAuthorId: user?.id }).status === 'determined';
+      let comments = [];
+      for (let pass = 0; pass < 2; pass++) {
+        const scanned = [];
+        for (let page = 1; ; page++) {
+          const items = await request({ path: `repos/${target.repo}/issues/${target.number}/comments?per_page=100&page=${page}` });
+          if (!Array.isArray(items) || items.length > 100 || items.some(c => !validComment(c))) throw new Error('Cannot safely inspect comments');
+          for (const item of items) {
+            if (scanned.length && item.id <= scanned.at(-1).id) throw new Error('Cannot safely inspect comments');
+            scanned.push({ id: item.id, user: { id: item.user.id }, body: item.body });
+          }
+          if (items.length < 100) break;
+        }
+        if (pass === 1 && canonical(scanned) !== canonical(comments)) throw new Error('Comments changed during inspection');
+        comments = scanned;
+        if (comments.length < 100) break;
+      }
+      evidenced = judgeLabelEvidence({ head: preview.head, base: preview.base, baseRef: preview.snapshot.base.ref, labels: sorted(goal), comments, commentsComplete: true, trustedAuthorId: user.id }).status === 'determined';
     }
     if (!evidenced) {
       attempted = true;
