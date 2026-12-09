@@ -114,7 +114,7 @@ export function gitFailure(r) {
 /** 로컬 저장소 식별자. linked worktree 는 같은 값, 다른 clone 은 다른 값이 나온다. */
 export function repoIdentity(cwd = process.cwd()) {
   const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' });
-  const out = (r.stdout || '').trim();
+  const out = (r.stdout || '').replace(/\n$/, '');
   if (r.status !== 0 || !out) throw new Error(`git 저장소가 아니다: ${cwd} (${gitFailure(r)})`);
   return fs.realpathSync(out);
 }
