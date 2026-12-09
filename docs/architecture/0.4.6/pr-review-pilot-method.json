@@ -1,0 +1,58 @@
+{
+  "issue": 469,
+  "scope": "#469는 2026-12-09에 최근 생성된 PR 20건으로 선정한 고정 표본의 공개 Dots Review Receipt를 대리 기준으로 쓰는 REST 읽기 전용 파일럿과 측정 방법·한계 기록까지 다룬다. 기존 합성 회귀 테스트를 포함하며 외부 모델 리뷰를 실행하지 않았다. #469는 #470 표시 기능의 선행 이슈에서 분리됐다.",
+  "samples": "pr-review-pilot-samples.json",
+  "reproduce": {
+    "collection": "node scripts/pr-review-pilot.mjs > /tmp/pr-review-pilot-samples.json",
+    "selection": "2026-12-09 조회 시 생성일 내림차순 상위 20건이라고 기록한 번호를 스크립트에 고정했다. 당시 선정 REST 응답 원본을 보존하지 않아 상위 20건 선정 자체는 사후 독립 검증할 수 없다. 각 PR의 head와 base를 수집 전후 재조회하고 파일 개수를 대조한다. PR이나 댓글이 바뀌거나 삭제되면 결과가 달라질 수 있다.",
+    "synthetic": "node --test scripts/pr-review-pilot.test.mjs skills/pr-review/scripts/*.test.mjs",
+    "network": "수집기는 gh api REST GET만 사용한다. 테스트는 합성 응답과 가짜 실행기를 사용하며 실제 모델을 호출하지 않는다.",
+    "secret_safety": "출력할 JSON과 각 문자열 원문을 저장소 commit-check의 내장 줄 단위 패턴으로 검사한다. 탐지하면 값을 출력하지 않고 전체 JSON을 보류한다. 패턴 밖의 비밀과 인코딩되거나 여러 줄로 나뉜 비밀은 탐지하지 못할 수 있다. 셸 출력 리디렉션은 탐지 전에 대상 파일을 비울 수 있으므로 새 임시 파일을 사용하고 성공 시에만 결과를 보관한다. 이미 기록된 표본과 Git 이력은 검사하거나 정리하지 않는다.",
+    "recheck": "2026-12-09T14:51:00Z에 수정된 수집기로 고정 번호 20건을 REST GET 재조회했다. 당시 저장된 표본 객체와 재수집 표본 객체의 모든 필드는 일치했다. 이는 당시 재조회 결과일 뿐 댓글 원문이나 표본 선정 원본의 존재를 증명하지 않는다."
+  },
+  "comparison": {
+    "reference": "같은 head의 GPT Dots Review Receipt. 사람 판단이나 정답이 아닌 대리 지표다.",
+    "observation": "영수증과 별도로 REST 파일 경로를 집계한 사실이다. 파일명 분류는 내용, 위험, 차단 여부, 지적의 타당성을 판정하지 않는다. 개별 경로, 영수증 댓글 링크, FINDINGS의 정규화된 분류와 차이는 표본 JSON에 보존한다. FINDINGS 자유형 원문은 저장하지 않는다. 분류는 null 또는 상태와 항목의 목록이며 항목에는 심각도와 변경 파일 목록에 포함된 위치만 남긴다. 인식한 인용문과 코드 블록은 분류 대상에서 제외한다. 완전한 Markdown 파서는 아니므로 다른 형식은 잘못 분류할 수 있다. 인식하지 못한 줄이 있으면 설명의 연속이어도 부분 분류로 표시하며, 형식이 다르면 위치가 비어 있을 수 있다. 분류되지 않은 내용은 복원할 수 없다.",
+    "limitations": [
+      "표본별 독립적인 코드 정독이나 위험·차단 판정은 하지 않았다. 사람 기준과 비교한 위험 과소 분류, 놓친 중요 이슈, 불필요한 사람 확인 요청과 판단 불일치는 측정하지 않았다.",
+      "사람의 독립 기준 분류와 실제 모델 리뷰 시간 및 사람 판단 시간의 비교는 측정하지 않았다. 실제 모델과 사람 기준 비교 측정은 후속 #526(0.4.7)에서 수행한다.",
+      "대리 지표 결과로 리뷰 정확도, 검토 시간 절감 또는 큐 확대 준비 완료를 선언하지 않는다. #470의 표시 기능은 이 결론을 전제하지 않는다.",
+      "PR 파일 목록은 고정 SHA를 인수로 받지 않는다. 수집 전후 base와 head가 같고 파일 수가 같아도 그 사이의 변경과 복구, diff의 누락이나 의미상 정확성을 증명하지 못한다.",
+      "영수증은 수정·삭제 가능한 댓글이며 마커와 필드만으로 작성자나 출처의 진위를 증명하지 못한다. HEAD가 일치하는 마지막 후보를 선택하고 없으면 가장 최근 후보를 저장한다. 현재 수집기는 인용문·코드 블록의 마커를 제외하며 중복되거나 형식이 잘못된 필드를 null로 표시한다. HEAD를 확인할 수 없으면 불일치와 구분한다.",
+      "최초 수집 당시의 표본은 수정 전 수집기의 결과다. 당시 수집기는 같은 줄 FINDINGS의 후속 줄 누락, 인용·코드 내 가짜 마커 및 중복·잘못된 필드를 허용했을 수 있다. 현재 표본은 같은 고정 번호를 다시 수집한 결과이며 과거 댓글의 정확한 내용을 복원하거나 검증하지 못한다.",
+      "최초 수집 표본에서 fork=true는 없었다. 당시 수집기는 저장소 정보를 확인하지 못한 경우도 fork=false가 아닌 true로 분류했으므로, 그 기록만으로 실제 fork가 없었다고 증명할 수 없다. 현재 수집기는 저장소 정보가 없으면 null을 기록한다. fork, 잘린 diff, SHA 변경은 합성 테스트로도 확인한다. 경로명에 git 또는 worktree가 있다는 분류는 원본 상태 손상 여부의 판정이 아니다.",
+      "연결 이슈와 base 규칙을 수집하지 않았다. 기존 pr-review 스냅샷은 열린 PR 및 GraphQL을 전제로 하므로 이 표본에 사용하지 않았다."
+    ]
+  },
+  "receipt_risk_reclassifications": [
+    {
+      "number": 498,
+      "head": "002781e203ccf9b2f7952b865b4907dd1c446c47",
+      "original": {"risk": "LOW", "verdict": "PASS", "url": "https://github.com/Mineru98/samsara/pull/498#issuecomment-7526433235"},
+      "revised": {"risk": "MID", "verdict": "PASS", "url": "https://github.com/Mineru98/samsara/pull/498#issuecomment-7526497923"},
+      "observation": "같은 head에서 스킬·references 문서에 적용되는 REVIEW.md의 최소 위험 등급을 반영해 LOW를 MID로 정정했다. 계산과 실행 권한이 바뀌지 않았다는 설명과 PASS는 유지됐다. 이 정정만으로 원래 판단이 실제 결함을 놓쳤다고 볼 수 없다."
+    },
+    {
+      "number": 495,
+      "head": "acbcb23df026de44607d4de3b3c6a7af08f35263",
+      "original": {"risk": "MID", "verdict": "PASS", "url": "https://github.com/Mineru98/samsara/pull/495#issuecomment-7515959916"},
+      "revised": {"risk": "HIGH", "verdict": "PASS", "url": "https://github.com/Mineru98/samsara/pull/495#issuecomment-7524090945"},
+      "observation": "같은 head에서 최신 main의 REVIEW.md가 공유 관계 모듈을 HIGH 경계로 명시한 것을 반영해 MID를 HIGH로 재분류했다. PASS는 유지됐다. 이 정정만으로 원래 판단이 실제 결함을 놓쳤다고 볼 수 없다."
+    }
+  ],
+  "synthetic_cases": [
+    {"case": "fork", "input": "fork head와 연결 이슈가 없는 합성 PR", "expected": "PR 코드를 checkout하거나 실행하지 않고 스냅샷을 수집", "observed": "해당 기존 테스트 통과", "test": "skills/pr-review/scripts/pr-snapshot.test.mjs: captures issue-free fork PR without executing or checking out its content"},
+    {"case": "잘린 diff", "input": "파일 목록과 불일치하는 누락 또는 잘린 합성 diff", "expected": "불완전으로 판정하고 준비를 보류", "observed": "관련 기존 테스트 통과", "test": "skills/pr-review/scripts/pr-snapshot.test.mjs: detects incomplete and binary diffs; skills/pr-review/scripts/pr-review.test.mjs: refuses worktrees, missing diff and wrong bare HEAD"},
+    {"case": "SHA 변경", "input": "합성 PR의 수집 후 head SHA 변경", "expected": "최신 아님으로 구분하고 미확인 조회와 혼동하지 않음", "observed": "해당 기존 테스트 통과", "test": "skills/pr-review/scripts/pr-snapshot.test.mjs: distinguishes changed SHA from an unavailable recheck"},
+    {"case": "Git 객체와 원본 상태", "input": "임시 Git 저장소의 고정 객체와 끝 줄바꿈이 잘린 합성 diff", "expected": "일치하지 않는 diff 보류 및 임시 bare 저장소 내용 보존", "observed": "해당 기존 테스트 통과. 활성 작업 워크트리에서 #460을 재현하지 않음", "test": "skills/pr-review/scripts/pr-review.test.mjs: verifies final newline marker and changed content against Git objects without modifying the repository"},
+    {"case": "전송 차단", "input": "합성 본문 비밀 값은 테스트 실행 시 문자열 조각으로 조합", "expected": "승인이 있어도 민감 값 탐지 시 모델 호출 보류", "observed": "해당 기존 테스트 통과. 실제 모델이나 외부 제공자는 호출하지 않음", "test": "skills/pr-review/scripts/pr-review.test.mjs: transmission blocks detected secrets even with approval"},
+    {"case": "승인 없는 전송", "input": "승인 없는 합성 PR", "expected": "모델 호출 전에 전송 보류", "observed": "해당 기존 테스트 통과", "test": "skills/pr-review/scripts/pr-review.test.mjs: transmission default denial and exact hash approval"}
+  ],
+  "test_run": {"command": "node --test skills/pr-review/scripts/*.test.mjs", "result": "127 passed, 0 failed, 0 skipped", "date": "2026-12-09", "caveat": "기존 합성 테스트 결과이며 실제 PR 모델 리뷰나 사람 평가 결과가 아니다."},
+  "git_state_proposal": {
+    "evidence": ["https://github.com/Mineru98/samsara/issues/460", "https://github.com/Mineru98/samsara/pull/501"],
+    "existing_regression": "scripts/verify-distribution.test.mjs의 linked worktree 테스트는 임시 원본의 HEAD, staged 및 unstaged diff와 파일을 검사 전후 비교한다.",
+    "candidate": "리뷰 회귀 테스트 후보로 linked worktree의 .git 파일을 복사한 임시 설치본에서 원본 Git 메타데이터를 참조하지 않는지 확인하고 원본 HEAD, 인덱스 및 작업 파일 불변을 검증한다. 기존 배포 테스트와 중복되지 않는 PR 리뷰 경계의 사례로 추가할지는 사람이 확인한다.",
+    "status": "제안만 기록. REVIEW.md 및 리뷰 규칙을 변경하지 않았다. 실제 활성 워크트리에서 원본 손상 재현을 실행하지 않았다."
+  }
+}
