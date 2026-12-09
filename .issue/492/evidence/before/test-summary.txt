@@ -1,0 +1,5 @@
+기준 커밋: 964a4f0ebc124d694fbe9395905666e01d1dd1ff
+명령: node --test hooks/start-gate.test.mjs
+결과: tests 291, pass 291, fail 0, skipped 0
+조건: issue-start environment 492 --check에서 BEFORE_GATE=ok 확인 후 실행
+원본 로그는 로컬 .issue/492/before-gated.log에 보관했다.
