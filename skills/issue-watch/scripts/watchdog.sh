@@ -394,6 +394,10 @@ check_prs() {
   local rc=0
   pr_error="" ci_empty="실행 기록 없음"
   prs=$(python3 "${SELF%/*}/watchdog-prs.py" "$T" "$FACTS.prs" 2>"$FACTS.prerr") || rc=$?
+  case "$rc" in
+    0) pr_paused=0;;
+    2|3) pr_paused=1;;
+  esac
   if [ "$rc" != 0 ]; then
     pr_error=$(<"$FACTS.prerr"); err+=("열린 PR ${pr_error:-조회 실패}")
     if [ "$rc" = 2 ]; then merged="조회 유예"; ci_empty="조회 유예"; ci=""; return; fi
@@ -444,7 +448,8 @@ write_status() {
   while read -r sha s c; do [ -n "$sha" ] && ci_line+="${ci_line:+ · }$sha $(ci_ko "$s" "$c")"; done <<<"$ci"
   {
     echo "=== $(date '+%F %T') · $LABEL 배치 감시"
-    echo "진척 없음 $(duration_ko "$idle_for") · 상태 서명 $sig"
+    if [ "$pr_paused" = 1 ]; then echo "정체 판정 보류 · 상태 서명 $sig"
+    else echo "진척 없음 $(duration_ko "$idle_for") · 상태 서명 $sig"; fi
     if [ ${#err[@]} -eq 0 ]; then echo "조회 오류: 없음"; else
       echo "조회 오류: $(printf '%s, ' "${err[@]}" | sed 's/, $//') — 이번 회차는 진척·완료로 세지 않음"; fi
     echo
@@ -623,9 +628,10 @@ if [ -n "${WATCHDOG_SPAWN_REASON:-}" ]; then spawn_now; exit $?; fi
 
 # ── 루프 ─────────────────────────────────────────────────────────────
 printf '{}\n' > "$FACTS.prs" || exit 1
-last_sig="" last_change=$(date +%s) last_wake=0 failed_wakes=0 done_streak=0 round=0
+last_sig="" now=$(date +%s) idle_for=0 pr_paused=0 last_wake=0 failed_wakes=0 done_streak=0 round=0
 
 while :; do
+  previous_poll=$now was_paused=$pr_paused
   now=$(date +%s); err=(); round=$((round + 1))
   check_agents
   check_issues
@@ -636,12 +642,15 @@ while :; do
 
   sig=$(printf '%s|%s|%s|%s|%s|%s|%s|%s' "$agents" "$open_issues" "$prs" "$merged" "$wts" "$main_head" "$rel" "$queue" | md5sum | cut -c1-12)
   # 조회 오류가 하나라도 있으면 서명이 바뀌어도 진척으로 세지 않는다
-  if [ ${#err[@]} -eq 0 ] && [ "$sig" != "$last_sig" ]; then last_sig=$sig; last_change=$now; failed_wakes=0; fi
-  idle_for=$((now - last_change))
+  if [ ${#err[@]} -eq 0 ] && [ "$sig" != "$last_sig" ]; then
+    last_sig=$sig; idle_for=0; failed_wakes=0
+  elif [ "$was_paused" = 0 ] && [ "$pr_paused" = 0 ]; then
+    idle_for=$((idle_for + now - previous_poll))
+  fi
 
   write_status
   check_completion
-  handle_stall
+  [ "$pr_paused" = 1 ] || handle_stall
 
   [ "$ROUNDS" -gt 0 ] && [ "$round" -ge "$ROUNDS" ] && exit 0
   sleep "$INTERVAL"

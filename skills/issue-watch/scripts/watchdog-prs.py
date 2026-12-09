@@ -1,4 +1,6 @@
-"""열린 PR 목록과 최근에 확인한 상세·체크 결과를 watchdog TSV로 출력한다."""
+"""열린 PR과 상세·체크 결과를 TSV로 출력한다.
+종료 코드: 0 확인, 1 조회 실패, 2 REST 제한으로 유예, 3 회차 예산 또는 목록 상한으로 유예.
+"""
 import json
 import subprocess
 import sys
@@ -9,6 +11,8 @@ from pathlib import Path
 
 # 최근 merge 목록 1건은 셸에서 따로 읽는다. PR 관련 총 상한은 회차당 14건이다.
 OPEN_REQUESTS = 13
+OPEN_LIST_PAGES = OPEN_REQUESTS - 1
+LIST_PAGE_SIZE = 100
 RESERVE = 100
 MAX_AGE = 120
 
@@ -50,6 +54,8 @@ class Budget:
             yield json.loads(body)
             if 'rel="next"' not in headers.get('Link', ''):
                 return
+            if endpoint == 'pulls' and page == OPEN_LIST_PAGES:
+                raise Deferred(f'목록 지원 범위 초과(최대 {OPEN_LIST_PAGES}페이지, {OPEN_LIST_PAGES * LIST_PAGE_SIZE}개)로 보류')
             page += 1
 
 
@@ -88,7 +94,7 @@ def details(api, p, entry):
 
 def poll(api, cache_path):
     cache = json.loads(cache_path.read_text())
-    prs = [p for page in api.pages('pulls', '-f', 'state=open', '-F', 'per_page=100') for p in items(page)]
+    prs = [p for page in api.pages('pulls', '-f', 'state=open', '-F', f'per_page={LIST_PAGE_SIZE}') for p in items(page)]
     now = time.monotonic()
     started = cache.get('started', now)
     previous = cache.get('prs', {})
@@ -105,6 +111,7 @@ def poll(api, cache_path):
             todo.append(p)
 
     errors = []
+    deferred = False
     # 아직 시도하지 않은 PR부터 본다. 실패하거나 페이지가 많은 PR이 다음 회차도 독점하지 않는다.
     for p in sorted(todo, key=lambda p: current[str(p['number'])]['at']):
         n = str(p['number'])
@@ -113,6 +120,7 @@ def poll(api, cache_path):
         try:
             details(api, p, current[n])
         except Deferred as e:
+            deferred = True
             if api.hold:
                 current[n].pop('scan', None)
             elif not errors:
@@ -128,9 +136,8 @@ def poll(api, cache_path):
         n = str(p['number'])
         row = current.get(n, {}).get('row', ['?', '?', '?'])
         print('\t'.join([n, p['head']['ref'], p['head']['sha'][:7], str(p['draft']).lower(), *row]))
-    if api.hold:
-        print(api.hold, file=sys.stderr)
-        return 2
+    if api.hold or deferred:
+        raise Deferred(api.hold or ', '.join(errors))
     if errors:
         print(', '.join(errors), file=sys.stderr)
         return 1
@@ -139,10 +146,11 @@ def poll(api, cache_path):
 
 if __name__ == '__main__':
     try:
-        sys.exit(poll(Budget(int(sys.argv[1])), Path(sys.argv[2])))
+        api = Budget(int(sys.argv[1]))
+        sys.exit(poll(api, Path(sys.argv[2])))
     except Deferred as e:
         print(e, file=sys.stderr)
-        sys.exit(2)
+        sys.exit(2 if api.hold else 3)
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         print('조회 실패', file=sys.stderr)
         sys.exit(1)
