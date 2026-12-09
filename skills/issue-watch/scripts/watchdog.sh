@@ -94,7 +94,7 @@ D=$(cd "$D" && pwd)
 LOG=$D/watchdog.log
 FACTS=$D/deps-facts.$$
 export ISSUE_DIR=$FACTS.issues
-trap 'rm -f "$FACTS.tsv" "$FACTS.json" "$FACTS.gherr" "$FACTS".rel.*; rm -rf "$ISSUE_DIR"' EXIT
+trap 'rm -f "$FACTS.tsv" "$FACTS.json" "$FACTS.gherr" "$FACTS.prs" "$FACTS.prerr" "$FACTS".rel.*; rm -rf "$ISSUE_DIR"' EXIT
 STATE=$D/status.txt
 TRACK=$D/issues.txt
 
@@ -260,36 +260,49 @@ print("MISSING" if it.get("pull_request") else it["state"].upper() + (":closing"
 # 본문·관계·선행 상태를 읽지 못하면 조회 오류다. 그 이슈는 착수 가능으로 세지 않는다.
 facts_row() { printf '%s\t%s\t%s\n' "$@" >> "$FACTS.tsv"; }
 
-# 관계를 한 번 읽어 rel(성공)이나 relerr(실패) 줄로 남긴다. 실패해도 계속한다.
 fetch_relations() {
+  read_relations "$1" || { err+=("이슈 #$1 관계"); facts_row relerr "$1" "관계 조회 실패"; }
+}
+
+read_relations() {
   local n=$1 want name rel args
   rm -f "$FACTS".rel.*
   want=$(issue_json "$n" && pyjson '
 it = d[0]
-if "sub_issues_summary" not in it or "issue_dependencies_summary" not in it: print("unsupported")
+if {"parent_issue_url", "sub_issues_summary", "issue_dependencies_summary"}.isdisjoint(it): print("no-fields")
 else:
-  dep = it["issue_dependencies_summary"] or {}
-  print(" ".join(k for k, on in (("parent", it.get("parent_issue_url")), ("sub_issues", (it["sub_issues_summary"] or {}).get("total")),
-    ("dependencies/blocked_by", dep.get("total_blocked_by")), ("dependencies/blocking", dep.get("total_blocking"))) if on))' <"$ISSUE_DIR/$n.json") \
-    || { err+=("이슈 #$n 관계"); facts_row relerr "$n" "관계 조회 실패"; return; }
-  # 관계 필드가 없는 GHES 는 gate 처럼 본문 선행만 본다(deps 가 경고로 다룬다). 조회 오류가 아니다.
-  if [ "$want" = unsupported ]; then facts_row relnone "$n" ""; return; fi
+  dep = it["issue_dependencies_summary"]
+  counts = {"sub_issues": it["sub_issues_summary"]["total"], "dependencies/blocked_by": dep["total_blocked_by"], "dependencies/blocking": dep["total_blocking"]}
+  if any(type(v) is not int or v < 0 for v in counts.values()): raise ValueError("관계 건수 오류")
+  print(" ".join((["parent"] if it.get("parent_issue_url") else []) + [k for k, v in counts.items() if v]))' <"$ISSUE_DIR/$n.json") || return 1
+  if [ "$want" = no-fields ]; then
+    # 필드 누락만으로는 미지원이 아니다. sub-issue 도 없는 GHES(<3.17)인지 한 회차에 한 번 확인한다.
+    if [ -z "$legacy_relations" ]; then
+      legacy_relations=no
+      if rest "repos/{owner}/{repo}/issues/$n" --include --silent | grep -Ei '^x-github-enterprise-version: (2\.[0-9]+|3\.([0-9]|1[0-6]))\.[0-9]+[[:space:]]*$' >/dev/null; then legacy_relations=yes; fi
+    fi
+    [ "$legacy_relations" = yes ] || return 1
+    facts_row relnone "$n" ""; return
+  fi
   for name in $want; do
     case $name in parent) args=();; *) args=(-F per_page=100 --paginate);; esac
-    rest "repos/{owner}/{repo}/issues/$n/$name" ${args[@]+"${args[@]}"} >"$FACTS.rel.${name//\//_}" \
-      || { err+=("이슈 #$n 관계"); facts_row relerr "$n" "관계 조회 실패"; return; }
+    rest "repos/{owner}/{repo}/issues/$n/$name" ${args[@]+"${args[@]}"} >"$FACTS.rel.${name//\//_}" || return 1
   done
   # deps --facts 가 받는 모양({url, parent, subIssues·blockedBy·blocking: {nodes, totalCount}})으로 조립한다.
   rel=$(REL="$FACTS.rel" pyjson '
 def node(x): return {"number": x["number"], "state": x["state"].upper(), "url": x.get("html_url")}
-def rows(name):
+def rows(name, expected):
   p = os.environ["REL"] + "." + name.replace("/", "_")
-  nodes = [node(x) for page in docs(open(p).read()) for x in page] if os.path.exists(p) else []
+  pages = docs(open(p).read()) if expected else []
+  if any(not isinstance(page, list) for page in pages): raise ValueError("관계 목록 오류")
+  nodes = [node(x) for page in pages for x in page]
+  if len(nodes) < expected: raise ValueError("관계 목록 일부 누락")
   return {"nodes": nodes, "totalCount": len(nodes)}
+it = d[0]; dep = it["issue_dependencies_summary"]
 p = os.environ["REL"] + ".parent"
-print(json.dumps({"url": d[0].get("html_url"), "parent": node(docs(open(p).read())[0]) if os.path.exists(p) else None,
-  "subIssues": rows("sub_issues"), "blockedBy": rows("dependencies/blocked_by"), "blocking": rows("dependencies/blocking")}))' <"$ISSUE_DIR/$n.json") \
-    || { err+=("이슈 #$n 관계"); facts_row relerr "$n" "관계 조회 실패"; return; }
+print(json.dumps({"url": it.get("html_url"), "parent": node(docs(open(p).read())[0]) if os.path.exists(p) else None,
+  "subIssues": rows("sub_issues", it["sub_issues_summary"]["total"]), "blockedBy": rows("dependencies/blocked_by", dep["total_blocked_by"]),
+  "blocking": rows("dependencies/blocking", dep["total_blocking"])}))' <"$ISSUE_DIR/$n.json") || return 1
   facts_row rel "$n" "$(printf '%s' "$rel" | base64 | tr -d '\n')"
 }
 
@@ -331,7 +344,7 @@ json.dump(facts, open(sys.argv[2], "w", encoding="utf-8"))
 }
 
 check_dependencies() {
-  local n p body rc out lines pass fetched_all=" " need
+  local n p body rc out lines pass fetched_all=" " need legacy_relations=""
   ready="" blocked="" unreadable="" finished=""
   [ -n "$open_issues" ] || return 0
   : > "$FACTS.tsv"
@@ -366,44 +379,25 @@ print(" ".join(map(str, sorted(want - done))))' <<<"$out") || { err+=("선행 �
 import json, os, sys
 d = json.load(sys.stdin); roots = set(map(int, os.environ["ROOTS"].split()))
 print(" ".join("#%d" % n for n in d["ready"] if n in roots))
-print(" ".join("#%d" % n for n in d["unknown"] if n in roots))
-judged = set(d["ready"]) | set(d["unknown"]) | set(d["missing"]) | set(d["notIssue"]) | {b["number"] for b in d["blocked"]}
+unreadable = set(d["unknown"]) | {u["number"] for u in d["unverified"]}
+print(" ".join("#%d" % n for n in sorted(roots & unreadable)))
+judged = set(d["ready"]) | unreadable | set(d["missing"]) | set(d["notIssue"]) | {b["number"] for b in d["blocked"]}
 print(" ".join("#%d" % n for n in sorted(roots - judged)))
 for b in d["blocked"]:
-  if b["number"] in roots: print("#%d ← %s" % (b["number"], " ".join(["#%d" % p for p in b["waitingOn"]] + b.get("external", []) + b.get("reasons", []))))
+  if b["number"] in roots and b["number"] not in unreadable: print("#%d ← %s" % (b["number"], " ".join(["#%d" % p for p in b["waitingOn"]] + b.get("external", []) + b.get("reasons", []))))
 ' <<<"$out") || { err+=("선행 이슈 판정"); return; }
   { read -r ready; read -r unreadable; read -r finished; blocked=$(cat); } <<<"$lines"
 }
 
 # ── 4) 열린 PR · 체크 · merge 상태, 최근 merge, 기준 브랜치 CI ─────────
-# 체크 집계 `STATE:개수,...`(STATE 순). check-runs 는 conclusion(없으면 status), 커밋 상태(status)는 state 를 대문자로 센다.
-pr_checks() {
-  local runs stats
-  runs=$(rest "repos/{owner}/{repo}/commits/$1/check-runs" -F per_page=100 --paginate \
-    | pyjson 'print("\n".join((c.get("conclusion") or c.get("status") or "").upper() for doc in d for c in doc["check_runs"]))') || return 1
-  stats=$(rest "repos/{owner}/{repo}/commits/$1/status" -F per_page=100 --paginate \
-    | pyjson 'print("\n".join(s["state"].upper() for doc in d for s in doc["statuses"]))') || return 1
-  printf '%s\n%s\n' "$runs" "$stats" | { grep -v '^$' || :; } | LC_ALL=C sort | uniq -c | awk '{printf "%s%s:%s", (n++ ? "," : ""), $2, $1}'
-}
-
-# 열린 PR 마다 `번호 브랜치 oid7 초안 mergeable mergeStateStatus 체크집계` 한 줄(탭 구분). 하나라도 못 읽으면 실패다.
-# 목록의 mergeable·mergeable_state 는 비어 있어 PR 단건을 읽는다.
-open_prs() {
-  local list n row checks
-  list=$(rest 'repos/{owner}/{repo}/pulls' -f state=open -F per_page=100 | pyjson 'print(" ".join(str(p["number"]) for p in d[0]))') || return 1
-  for n in $list; do
-    row=$(rest "repos/{owner}/{repo}/pulls/$n" | pyjson '
-p = d[0]
-mergeable = {True: "MERGEABLE", False: "CONFLICTING"}.get(p.get("mergeable"), "UNKNOWN")
-print("\t".join([str(p["number"]), p["head"]["ref"], p["head"]["sha"][:7], str(bool(p.get("draft"))).lower(), mergeable,
-  (p.get("mergeable_state") or "unknown").upper(), p["head"]["sha"]]))') || return 1
-    checks=$(pr_checks "${row##*$'\t'}") || return 1
-    printf '%s\t%s\n' "${row%$'\t'*}" "$checks"
-  done
-}
-
 check_prs() {
-  prs=$(open_prs) || { err+=("열린 PR"); prs=""; }
+  local rc=0
+  pr_error="" ci_empty="실행 기록 없음"
+  prs=$(python3 "${SELF%/*}/watchdog-prs.py" "$T" "$FACTS.prs" 2>"$FACTS.prerr") || rc=$?
+  if [ "$rc" != 0 ]; then
+    pr_error=$(<"$FACTS.prerr"); err+=("열린 PR ${pr_error:-조회 실패}")
+    if [ "$rc" = 2 ]; then merged="조회 유예"; ci_empty="조회 유예"; ci=""; return; fi
+  fi
   # 닫힌 PR 을 최근 갱신순으로 받아 merge 된 것(merged_at)만 번호 내림차순 15개
   merged=$(rest 'repos/{owner}/{repo}/pulls' -f state=closed -f sort=updated -f direction=desc -F per_page=100 \
     | pyjson 'print(" ".join("#%d (%s)" % (p["number"], p["merged_at"][:16].replace("T", " ")) for p in sorted((p for p in d[0] if p.get("merged_at")), key=lambda p: -p["number"])[:15]))') \
@@ -483,9 +477,12 @@ write_status() {
     if [ -n "$prs" ]; then
       while IFS=$'\t' read -r num head oid draft mg ms checks; do
         echo "  PR #$num $head ($oid)$([ "$draft" = true ] && echo " · 초안")"
+        if [ "$mg" = '?' ]; then echo "    merge·체크: 확인 못 함"; continue; fi
         echo "    merge: $(merge_ko "$mg" "$ms") ($mg/$ms)"
         echo "    체크: $(checks_ko "$checks")"
       done <<<"$prs"
+      echo "  상세·체크는 최근 120초 이내의 조회 결과"
+    elif [ -n "$pr_error" ]; then echo "  확인 못 함"
     else echo "  없음"; fi
     echo
     echo "[merge 대기열] issue-merge schedule 저장 상태"
@@ -495,7 +492,7 @@ write_status() {
     echo "  ${merged:-없음}"
     echo
     echo "[기준 브랜치]"
-    echo "  origin/$BASE ${main_head:-알 수 없음} · CI: ${ci_line:-실행 기록 없음}"
+    echo "  origin/$BASE ${main_head:-알 수 없음} · CI: ${ci_line:-$ci_empty}"
     echo
     echo "[워크트리]"
     if [ -n "$wts" ]; then indent "  " "$wts"; else echo "  없음"; fi
@@ -625,6 +622,7 @@ handle_stall() {
 if [ -n "${WATCHDOG_SPAWN_REASON:-}" ]; then spawn_now; exit $?; fi
 
 # ── 루프 ─────────────────────────────────────────────────────────────
+printf '{}\n' > "$FACTS.prs" || exit 1
 last_sig="" last_change=$(date +%s) last_wake=0 failed_wakes=0 done_streak=0 round=0
 
 while :; do
