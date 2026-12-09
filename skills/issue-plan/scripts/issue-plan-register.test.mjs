@@ -1263,6 +1263,53 @@ test('최종 확인 전 무효화 저장이 실패해도 오래된 완료 상태
   assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
 });
 
+for (const target of ['P01', 'tracking']) test(`완료 ledger 이후 ${target} 원격 라벨이 제거되면 status는 미완료다`, (t) => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f);
+  const issue = target === 'tracking' ? state.issues.find(item => item.title.startsWith('[Docs] ')) : issueFor(f, state, target);
+  issue.labels = issue.labels.filter(label => label.name !== f.plan.version); f.save(state);
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes(target), output(status));
+  assert.match(output(status), /라벨 누락/);
+});
+
+test('등록은 별도 라벨 확인 표식을 만들지 않고 원격 라벨을 복구한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  const issue = issueFor(f, state, 'P01');
+  issue.labels = issue.labels.filter(label => label.name !== f.plan.version); f.save(state);
+  const preview = f.raw('register', '--dry-run');
+  assert.equal(preview.status, 0, output(preview));
+  const preload = path.join(f.root, 'deny-label-marker.cjs');
+  writeFileSync(preload, `
+    const fs = require('node:fs');
+    const write = fs.writeFileSync;
+    fs.writeFileSync = function (file) {
+      if (String(file).endsWith('.label-check-pending')) throw new Error('marker creation denied');
+      return write.apply(this, arguments);
+    };
+  `);
+  f.env.NODE_OPTIONS = `--require=${preload}`;
+  const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
+  assert.equal(result.status, 0, output(result));
+  assert.ok(issueFor(f, f.state(), 'P01').labels.some(label => label.name === f.plan.version));
+  assert.match(f.run('status').stdout, /^PLAN_COMPLETE=1$/m);
+});
+
+test('완료 ledger 이후 원격 조회 실패는 status에서 미완료와 사유를 보고한다', (t) => {
+  const f = registrationFixture(t);
+  const state = registerAll(f);
+  state.failViewNumber = issueFor(f, state, 'P01').number; f.save(state);
+  const status = f.run('status');
+  assert.equal(status.status, 0, output(status));
+  assert.match(status.stdout, /^PLAN_COMPLETE=0$/m, output(status));
+  assert.ok(JSON.parse(/^VERSION_LABEL_PENDING=(.*)$/m.exec(status.stdout)[1]).includes('P01'), output(status));
+  assert.match(output(status), /조회 실패/);
+});
+
 test('버전 라벨 생성 권한이 없으면 등록 실패를 노출한다', (t) => {
   const f = registrationFixture(t, { denyVersion: true, versionExists: false });
   f.plan.trackingIssue = true;

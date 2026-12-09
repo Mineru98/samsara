@@ -26,7 +26,6 @@ function load(file) {
 }
 
 function ledgerPath(ctx) { return path.join(ctx.dir, 'ledger.json'); }
-function labelCheckPath(ctx) { return path.join(ctx.dir, '.label-check-pending'); }
 function ledger(ctx, repo) {
   const file = ledgerPath(ctx);
   if (!existsSync(file)) return { version: 1, planHash: ctx.hash, repo, entries: {}, tracking: null };
@@ -48,22 +47,40 @@ function ledger(ctx, repo) {
   return value;
 }
 function save(ctx, value) { writeFileAtomic(ledgerPath(ctx), `${JSON.stringify(value, null, 2)}\n`); }
-function status(ctx, data) {
+function status(ctx, data, repo) {
   const missing = ctx.plan.issues.filter(i => !data.entries[i.key]?.number).map(i => i.key);
   const unresolved = ctx.plan.issues.filter(i => !data.entries[i.key]?.bodyDone || data.entries[i.key].relationsPending).map(i => i.key);
   const pendingMilestone = ctx.plan.issues.filter(i => !data.entries[i.key]?.milestoneDone).map(i => i.key);
   const tracking = Boolean(ctx.plan.trackingIssue && !data.tracking?.number);
-  const pendingLabels = ctx.plan.issues.filter(i => data.entries[i.key]?.versionLabelDone !== true).map(i => i.key);
-  if (ctx.plan.trackingIssue && data.tracking?.versionLabelDone !== true) pendingLabels.push('tracking');
-  const labelCheckPending = existsSync(labelCheckPath(ctx));
-  console.log(`LABEL_CHECK_PENDING=${labelCheckPending ? 1 : 0}`);
+  const entries = [...ctx.plan.issues.map(i => [i.key, data.entries[i.key]]), ...(ctx.plan.trackingIssue ? [['tracking', data.tracking]] : [])];
+  const pendingLabels = entries.filter(([, entry]) => entry?.versionLabelDone !== true).map(([key]) => key);
+  const labelErrors = [];
+  if (!(missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length)) {
+    try {
+      repo ??= repository();
+      if (data.repo.toLowerCase() !== repo.toLowerCase()) throw new Error('ledger의 대상 저장소가 현재 저장소와 다르다');
+      for (const [key, entry] of entries) {
+        try {
+          if (!hasVersionLabel(view(repo, entry.number), ctx.plan.version)) throw new Error(`라벨 누락: ${ctx.plan.version}`);
+        } catch (error) {
+          pendingLabels.push(key);
+          labelErrors.push(`${key}: ${error.message}`);
+        }
+      }
+    } catch (error) {
+      pendingLabels.push(...entries.map(([key]) => key));
+      labelErrors.push(`원격 조회 실패: ${error.message}`);
+    }
+  }
   console.log(`UNREGISTERED=${JSON.stringify(missing)}`);
   console.log(`UNRESOLVED=${JSON.stringify(unresolved)}`);
   console.log(`MILESTONE_PENDING=${JSON.stringify(pendingMilestone)}`);
   console.log(`TRACKING_PENDING=${tracking ? 1 : 0}`);
   console.log(`VERSION_LABEL_PENDING=${JSON.stringify(pendingLabels)}`);
-  console.log(`PLAN_COMPLETE=${missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length || labelCheckPending ? 0 : 1}`);
-  return !(missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length || labelCheckPending);
+  for (const error of labelErrors) console.log(`ERROR=${JSON.stringify(error)}`);
+  const complete = !(missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length);
+  console.log(`PLAN_COMPLETE=${complete ? 1 : 0}`);
+  return complete;
 }
 function repository() {
   const result = run('git', ['remote', 'get-url', 'origin']);
@@ -263,7 +280,6 @@ function reconcileVersionLabel(ctx, repo, data, entry) {
   catch (error) { entry.versionLabelDone = false; throw error; }
 }
 function register(ctx, repo, data) {
-  writeFileSync(labelCheckPath(ctx), '', { flag: 'a', mode: 0o600 });
   preflight(ctx, repo, data);
   let labelPlan;
   try { labelPlan = versionLabelPlan(ctx, repo, data); }
@@ -397,9 +413,8 @@ function register(ctx, repo, data) {
     }
   }
   save(ctx, data);
-  if (!failures.length) rmSync(labelCheckPath(ctx));
   for (const failure of failures) console.error(`ERROR=${failure}`);
-  if (!status(ctx, data) || failures.length) process.exitCode = 1;
+  if (!status(ctx, data, repo) || failures.length) process.exitCode = 1;
 }
 function hasSource(body, source) {
   for (let index = body.indexOf(source); index !== -1; index = body.indexOf(source, index + 1)) {
