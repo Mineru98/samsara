@@ -174,6 +174,26 @@ test('distinguishes changed SHA from an unavailable recheck', async () => {
   assert.deepEqual(unavailable, { status: 'unavailable', error: 'offline' });
 });
 
+test('detects a base branch change with the same SHA', async () => {
+  const changed = metadata({ base: { ...metadata().base, ref: 'release' } });
+  const snapshot = await capturePrSnapshot(17, { repo: 'owner/repo', request: api({ last: changed }).request });
+  assert.equal(snapshot.base.ref, 'main');
+  assert.equal(snapshot.completeness, 'incomplete');
+  assert.equal(snapshot.freshness.status, 'stale');
+  assert.equal(snapshot.freshness.baseChanged, true);
+});
+
+test('missing base refs cannot establish freshness', async () => {
+  const snapshot = await capturePrSnapshot(17, { repo: 'owner/repo', request: api().request });
+  for (const ref of [undefined, null, '', '   ']) {
+    const old = structuredClone(snapshot); old.base.ref = ref;
+    assert.equal((await checkPrSnapshot(old, { request: async () => metadata(), checkLinked: false })).status, 'unavailable');
+    const response = metadata({ base: { ...metadata().base, ref } });
+    assert.equal((await checkPrSnapshot(snapshot, { request: async () => response, checkLinked: false })).status, 'unavailable');
+    await assert.rejects(capturePrSnapshot(17, { repo: 'owner/repo', request: api({ pr: response }).request }));
+  }
+});
+
 test('marks file cap, duplicate pages and fetch errors incomplete', async () => {
   const first = Array.from({ length: 100 }, (_, i) => ({ ...file, filename: `file-${i}` }));
   const duplicate = await capturePrSnapshot(17, { repo: 'owner/repo', request: api({ pr: metadata({ changed_files: 101 }), pages: [first, [first[0]]] }).request });

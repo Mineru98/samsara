@@ -224,7 +224,7 @@ test('rename preview covers both old and new paths', async t => {
   const head = git(f.work, 'rev-parse', 'HEAD');
   git(f.bare, 'fetch', f.work, head); git(f.bare, 'update-ref', 'HEAD', head);
   const diff = execFileSync('git', ['-C', f.work, 'diff', '-M', f.head, head], { encoding: 'utf8' });
-  const metadata = { number: 17, state: 'open', changed_files: 1, title: 'Rename', body: '', base: { sha: f.head, repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } };
+  const metadata = { number: 17, state: 'open', changed_files: 1, title: 'Rename', body: '', base: { sha: f.head, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } };
   const request = async ({ path: endpoint }) => {
     if (endpoint === 'graphql') return { data: { repository: { pullRequest: { closingIssuesReferences: { totalCount: 0, nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } } } };
     if (endpoint.endsWith('/pulls/17')) return metadata;
@@ -285,7 +285,7 @@ test('reviews the file side of file and directory replacements without hiding un
   git(f.bare, 'fetch', f.work, head); git(f.bare, 'update-ref', 'HEAD', head);
   const diff = execFileSync('git', ['-C', f.work, 'diff', '--no-renames', base, head], { encoding: 'utf8' });
   const paths = ['dirfile', 'dirfile/child', 'filedir', 'filedir/child', 'unsupported'];
-  f.setMetadata({ changed_files: paths.length, base: { sha: base, repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
+  f.setMetadata({ changed_files: paths.length, base: { sha: base, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
   const request = input => input.path.includes('/compare/') ? diff : input.path.includes('/files?') ? paths.map(filename => ({ filename, additions: ['dirfile', 'filedir/child', 'unsupported'].includes(filename) ? 1 : 0, deletions: ['dirfile/child', 'filedir'].includes(filename) ? 1 : 0 })) : f.request(input);
   const findings = [
     { path: 'filedir', side: 'base' }, { path: 'filedir/child', side: 'head' },
@@ -333,7 +333,7 @@ test('reviews other files when symlinks and regular files replace each other', a
   git(f.bare, 'fetch', f.work, head); git(f.bare, 'update-ref', 'HEAD', head);
   const diff = execFileSync('git', ['-C', f.work, 'diff', '-M', base, head], { encoding: 'utf8' });
   const paths = ['a.txt', 'file-to-link', 'link-to-file'];
-  f.setMetadata({ changed_files: 3, base: { sha: base, repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
+  f.setMetadata({ changed_files: 3, base: { sha: base, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
   const request = input => input.path.includes('/compare/') ? diff : input.path.includes('/files?') ? paths.map(filename => ({ filename, additions: 1, deletions: 1 })) : f.request(input);
   const finding = { path: 'a.txt', side: 'head', start_line: 1, end_line: 1, category: 'bug', severity: 'low', content: 'problem' };
   let contexts;
@@ -401,7 +401,7 @@ test('accepts a complete mode-only diff and rejects a zero-line prefix hiding co
   const modeHead = git(f.work, 'rev-parse', 'HEAD');
   git(f.bare, 'fetch', f.work, modeHead); git(f.bare, 'update-ref', 'HEAD', modeHead);
   const modeDiff = execFileSync('git', ['-C', f.work, 'diff', f.head, modeHead], { encoding: 'utf8' });
-  const metadata = head => ({ number: 17, state: 'open', changed_files: 1, title: 'Mode', body: '', base: { sha: f.head, repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
+  const metadata = head => ({ number: 17, state: 'open', changed_files: 1, title: 'Mode', body: '', base: { sha: f.head, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
   const request = head => async input => {
     if (input.path.endsWith('/pulls/17')) return metadata(head);
     if (input.path.includes('/files?')) return [{ filename: 'a.txt', additions: 0, deletions: 0 }];
@@ -854,7 +854,7 @@ test('oversized fixed file context is forcibly skipped even if the reviewer clai
   const head = git(f.work, 'rev-parse', 'HEAD');
   git(f.bare, 'fetch', f.work, head); git(f.bare, 'update-ref', 'HEAD', head);
   const diff = execFileSync('git', ['-C', f.work, 'diff', base, head], { encoding: 'utf8' });
-  f.setMetadata({ base: { sha: base, repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
+  f.setMetadata({ base: { sha: base, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
   const request = async input => input.path.includes('/compare/') ? diff : input.path.includes('/files?') ? [{ filename: 'a.txt', additions: 0, deletions: 0 }] : f.request(input);
   const run = async prompt => {
     const data = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
@@ -919,7 +919,7 @@ test('checks each finding line against its selected fixed version', async t => {
   const head = git(f.work, 'rev-parse', 'HEAD');
   git(f.bare, 'fetch', f.work, head); git(f.bare, 'update-ref', 'HEAD', head);
   const diff = execFileSync('git', ['-C', f.work, 'diff', base, head], { encoding: 'utf8' });
-  f.setMetadata({ base: { sha: base, repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
+  f.setMetadata({ base: { sha: base, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head, repo: { full_name: 'fork/repo' } } });
   const request = async input => input.path.includes('/compare/') ? diff : input.path.includes('/files?') ? [{ filename: 'a.txt', additions: 0, deletions: 3 }] : f.request(input);
   for (const [i, [side, line, expected]] of [['base', 4, 'completed'], ['head', 4, 'failed'], ['base', 5, 'failed'], ['head', 1, 'completed']].entries()) {
     const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, `deleted-${i}`), host: 'claude' };
@@ -937,7 +937,7 @@ test('base finding lines refer to merge-base, not the advanced base tip', async 
   git(f.work, 'commit', '-qam', 'advance base');
   const advancedBase = git(f.work, 'rev-parse', 'HEAD');
   git(f.bare, 'fetch', f.work, advancedBase);
-  f.setMetadata({ base: { sha: advancedBase, repo: { full_name: 'owner/repo' } } });
+  f.setMetadata({ base: { sha: advancedBase, ref: 'main', repo: { full_name: 'owner/repo' } } });
   for (const [i, [line, expected]] of [[1, 'completed'], [2, 'failed']].entries()) {
     const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, `merge-base-${i}`), host: 'claude' };
     const launched = await legacyReservation(f, options);
