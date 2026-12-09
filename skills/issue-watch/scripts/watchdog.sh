@@ -93,7 +93,8 @@ mkdir -p "$D" || exit 1
 D=$(cd "$D" && pwd)
 LOG=$D/watchdog.log
 FACTS=$D/deps-facts.$$
-trap 'rm -f "$FACTS.tsv" "$FACTS.json" "$FACTS.gherr"' EXIT
+export ISSUE_DIR=$FACTS.issues
+trap 'rm -f "$FACTS.tsv" "$FACTS.json" "$FACTS.gherr" "$FACTS.prs" "$FACTS.prerr" "$FACTS".rel.*; rm -rf "$ISSUE_DIR"' EXIT
 STATE=$D/status.txt
 TRACK=$D/issues.txt
 
@@ -103,6 +104,42 @@ fi
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
 q() { timeout "$T" "$@" 2>/dev/null; }
+
+# ── GitHub 조회는 REST(gh api)만 쓴다 — GraphQL 한도가 소진돼도 이어지게 한다(#519) ─────────
+# -X GET 이 없으면 gh 가 -f/-F 를 본문으로 보내 POST 가 된다. {owner}/{repo} 는 gh 가 현재 저장소로 채운다.
+rest() { timeout "$T" gh api -X GET "$@" 2>"$FACTS.gherr"; }
+pause_stall() { err+=("$1"); stall_paused=1; }
+
+# REST 응답은 페이지마다 JSON 문서가 이어 붙는다. 전부 읽어 d(문서 목록)로 두고 $1 을 실행한다.
+# 읽지 못하거나 식이 실패하면 exit 1. docs(문자열)은 같은 방식으로 다른 파일을 읽을 때 쓴다.
+pyjson() {
+  python3 -c '
+import json, os, sys
+def docs(s):
+  dec = json.JSONDecoder(); i = 0; out = []
+  while True:
+    while i < len(s) and s[i].isspace(): i += 1
+    if i >= len(s): return out
+    o, i = dec.raw_decode(s, i); out.append(o)
+try:
+  d = docs(sys.stdin.read())
+  if not d: raise ValueError("빈 응답")
+  exec(sys.argv[1])
+except Exception: sys.exit(1)
+' "$@"
+}
+
+# 이슈 하나를 한 회차에 한 번만 읽어 $ISSUE_DIR/<번호>.json 에 둔다(실패·없음도 기억한다). 0 읽음 · 4 없음(404·410) · 1 조회 실패
+issue_json() {
+  local f=$ISSUE_DIR/$1.json
+  [ -s "$f" ] && return 0
+  [ -e "$f.missing" ] && return 4
+  [ -e "$f.failed" ] && return 1
+  if rest "repos/{owner}/{repo}/issues/$1" >"$f.tmp"; then mv "$f.tmp" "$f"; return 0; fi
+  rm -f "$f.tmp"
+  if grep -Eq 'HTTP (404|410)' "$FACTS.gherr"; then : >"$f.missing"; return 4; fi
+  : >"$f.failed"; return 1
+}
 
 # ── 한국어 표기 ──────────────────────────────────────────────────────
 duration_ko() { printf '%d분 %d초' $(($1 / 60)) $(($1 % 60)); }
@@ -183,15 +220,30 @@ print("\n".join(lines))
 # ── 2) 배치 이슈 — 버전 라벨 + 추적 목록(--issues · issues.txt, 라벨이 바뀌어도 빠지지 않게) ─────
 # status:close 라벨은 같은 응답에서 함께 받아 `<번호>:closing` 줄로 남긴다. 끝났는지는 선행 게이트에서 deps 가 정한다.
 check_issues() {
-  local lab n s tracked
-  lab=$(q gh issue list --label "$LABEL" --state all --limit 200 --json number,state,labels \
-    --jq '.[]|"\(.number):\(.state)", (select(any(.labels[]; .name == "status:close"))|"\(.number):closing")') \
-    || err+=("$LABEL 이슈 목록")
+  local lab n s tracked rc
+  # REST 목록에는 PR 이 섞이고 state 가 소문자다. PR 은 거르고 state 는 대문자로 맞춘다.
+  # 응답의 이슈(본문·라벨·관계 요약 포함)는 이번 회차 캐시에 두어 선행 이슈 게이트가 다시 읽지 않게 한다.
+  rm -rf "$ISSUE_DIR"; mkdir -p "$ISSUE_DIR"
+  lab=$(rest 'repos/{owner}/{repo}/issues' -f labels="$LABEL" -f state=all -F per_page=100 --paginate \
+    | pyjson '
+for page in d:
+  for it in page:
+    if it.get("pull_request"): continue
+    open("%s/%d.json" % (os.environ["ISSUE_DIR"], it["number"]), "w").write(json.dumps(it))
+    print("%d:%s" % (it["number"], it["state"].upper()))
+    if any(l["name"] == "status:close" for l in it.get("labels") or []): print("%d:closing" % it["number"])
+') || pause_stall "$LABEL 이슈 목록"
   tracked=$( { printf '%s\n' ${INITIAL[@]+"${INITIAL[@]}"}; [ -f "$TRACK" ] && tr -s ', #\t' '\n' <"$TRACK"; } | grep -E '^[0-9]+$' | sort -un)
   init_states=()
   for n in $tracked; do
-    s=$(timeout "$T" gh issue view "$n" --json state,labels --jq '.state + (if any(.labels[]; .name == "status:close") then ":closing" else "" end)' 2>"$FACTS.gherr") \
-      || if grep -q 'Could not resolve to an issue' "$FACTS.gherr"; then s=MISSING; else err+=("이슈 #$n 상태"); s=ERR; fi
+    issue_json "$n"; rc=$?
+    case $rc in
+      0) s=$(pyjson 'it = d[0]
+print("MISSING" if it.get("pull_request") else it["state"].upper() + (":closing" if any(l["name"] == "status:close" for l in it.get("labels") or []) else ""))' <"$ISSUE_DIR/$n.json") \
+           || { pause_stall "이슈 #$n 상태"; s=ERR; };;
+      4) s=MISSING;;
+      *) pause_stall "이슈 #$n 상태"; s=ERR;;
+    esac
     [ "${s%:closing}" = "$s" ] || { lab+=$'\n'"$n:closing"; s=${s%:closing}; }
     init_states+=("$n:$s")
   done
@@ -201,25 +253,58 @@ check_issues() {
 }
 
 # ── 3) 선행 이슈 게이트 — issue-merge deps 가 판정한다(ADR-012·ADR-020, #221·#471) ─────────────
-# 미해결 이슈 본문과 GitHub Relationships(Blocked by·Parent·sub-issue), 그 선행·조상 이슈의 상태·라벨을 gh 로 읽어
+# 미해결 이슈 본문과 GitHub Relationships(Blocked by·Parent·sub-issue), 그 선행·조상 이슈의 상태·라벨을 REST 로 읽어
 # deps --facts 에 넘긴다. 본문 형식·끝난 이슈 규칙·관계 사유는 deps(= issue-start gate 와 같은 판정)의 것이다.
-# 관계는 이슈 조회와 따로 부른다(gh 2.94.0 미만에서 이슈 조회까지 깨지지 않게). 관계 조회 실패는 판정 못 함이다.
+# 관계는 이슈 응답의 요약(parent_issue_url·sub_issues_summary·issue_dependencies_summary)이 가리킬 때만 하위 조회로 읽는다.
+# 관계 조회 실패는 판정 못 함이다.
 # deps 가 facts 에 없어 판정하지 못한 번호(unknown·unverified)는 상태·본문·관계를 읽어 넣고 다시 판정한다(최대 8회).
 # 본문·관계·선행 상태를 읽지 못하면 조회 오류다. 그 이슈는 착수 가능으로 세지 않는다.
 facts_row() { printf '%s\t%s\t%s\n' "$@" >> "$FACTS.tsv"; }
 
-# 관계를 한 번 읽어 rel(성공)이나 relerr(실패) 줄로 남긴다. 실패해도 계속한다.
 fetch_relations() {
-  local n=$1 rel
-  if rel=$(timeout "$T" gh issue view "$n" --json url,parent,subIssues,blockedBy,blocking 2>"$FACTS.gherr"); then
-    facts_row rel "$n" "$(printf '%s' "$rel" | base64 | tr -d '\n')"
-  elif grep -Eq "doesn't exist on type|Cannot query field" "$FACTS.gherr"; then
-    # 관계 필드가 없는 GHES 는 gate 처럼 본문 선행만 본다(deps 가 경고로 다룬다). 조회 오류가 아니다.
-    facts_row relnone "$n" ""
-  else
-    if grep -q 'Unknown JSON field' "$FACTS.gherr"; then err+=("이슈 #$n 관계(gh 2.94.0 이상 필요)"); else err+=("이슈 #$n 관계"); fi
-    facts_row relerr "$n" "관계 조회 실패"
+  read_relations "$1" || { pause_stall "이슈 #$1 관계"; facts_row relerr "$1" "관계 조회 실패"; }
+}
+
+read_relations() {
+  local n=$1 want name rel args
+  rm -f "$FACTS".rel.*
+  want=$(issue_json "$n" && pyjson '
+it = d[0]
+if {"parent_issue_url", "sub_issues_summary", "issue_dependencies_summary"}.isdisjoint(it): print("no-fields")
+else:
+  dep = it["issue_dependencies_summary"]
+  counts = {"sub_issues": it["sub_issues_summary"]["total"], "dependencies/blocked_by": dep["total_blocked_by"], "dependencies/blocking": dep["total_blocking"]}
+  if any(type(v) is not int or v < 0 for v in counts.values()): raise ValueError("관계 건수 오류")
+  print(" ".join((["parent"] if it.get("parent_issue_url") else []) + [k for k, v in counts.items() if v]))' <"$ISSUE_DIR/$n.json") || return 1
+  if [ "$want" = no-fields ]; then
+    # 필드 누락만으로는 미지원이 아니다. sub-issue 도 없는 GHES(<3.17)인지 한 회차에 한 번 확인한다.
+    if [ -z "$legacy_relations" ]; then
+      legacy_relations=no
+      if rest "repos/{owner}/{repo}/issues/$n" --include --silent | grep -Ei '^x-github-enterprise-version: (2\.[0-9]+|3\.([0-9]|1[0-6]))\.[0-9]+[[:space:]]*$' >/dev/null; then legacy_relations=yes; fi
+    fi
+    [ "$legacy_relations" = yes ] || return 1
+    facts_row relnone "$n" ""; return
   fi
+  for name in $want; do
+    case $name in parent) args=();; *) args=(-F per_page=100 --paginate);; esac
+    rest "repos/{owner}/{repo}/issues/$n/$name" ${args[@]+"${args[@]}"} >"$FACTS.rel.${name//\//_}" || return 1
+  done
+  # deps --facts 가 받는 모양({url, parent, subIssues·blockedBy·blocking: {nodes, totalCount}})으로 조립한다.
+  rel=$(REL="$FACTS.rel" pyjson '
+def node(x): return {"number": x["number"], "state": x["state"].upper(), "url": x.get("html_url")}
+def rows(name, expected):
+  p = os.environ["REL"] + "." + name.replace("/", "_")
+  pages = docs(open(p).read()) if expected else []
+  if any(not isinstance(page, list) for page in pages): raise ValueError("관계 목록 오류")
+  nodes = [node(x) for page in pages for x in page]
+  if len(nodes) < expected: raise ValueError("관계 목록 일부 누락")
+  return {"nodes": nodes, "totalCount": len(nodes)}
+it = d[0]; dep = it["issue_dependencies_summary"]
+p = os.environ["REL"] + ".parent"
+print(json.dumps({"url": it.get("html_url"), "parent": node(docs(open(p).read())[0]) if os.path.exists(p) else None,
+  "subIssues": rows("sub_issues", it["sub_issues_summary"]["total"]), "blockedBy": rows("dependencies/blocked_by", dep["total_blocked_by"]),
+  "blocking": rows("dependencies/blocking", dep["total_blocking"])}))' <"$ISSUE_DIR/$n.json") || return 1
+  facts_row rel "$n" "$(printf '%s' "$rel" | base64 | tr -d '\n')"
 }
 
 run_deps() {
@@ -236,8 +321,8 @@ for line in open(sys.argv[1], encoding="utf-8"):
   elif kind == "issue":
     it = load(rest)
     if not isinstance(it, dict) or not isinstance(it.get("state"), str): facts[n] = {"error": "상태 응답이 JSON 이 아님"}
-    elif "/pull/" in (it.get("url") or ""): facts[n] = {"notIssue": True}
-    else: facts[n] = {"issue": {"number": int(n), "state": it["state"], "url": it.get("url"), "labels": it.get("labels") or [], "body": it.get("body") or ""}}
+    elif it.get("pull_request") or "/pull/" in (it.get("html_url") or ""): facts[n] = {"notIssue": True}
+    else: facts[n] = {"issue": {"number": int(n), "state": it["state"].upper(), "url": it.get("html_url"), "labels": it.get("labels") or [], "body": it.get("body") or ""}}
   elif kind == "closing" and "issue" in facts.get(n, {}): facts[n]["issue"]["labels"].append({"name": "status:close"})
   elif kind == "missing": facts[n] = {"missing": True}
   elif kind == "rel":
@@ -260,13 +345,13 @@ json.dump(facts, open(sys.argv[2], "w", encoding="utf-8"))
 }
 
 check_dependencies() {
-  local n p body it out lines pass fetched_all=" " need
+  local n p body rc out lines pass fetched_all=" " need legacy_relations=""
   ready="" blocked="" unreadable="" finished=""
   [ -n "$open_issues" ] || return 0
   : > "$FACTS.tsv"
   for n in $open_issues; do
-    if body=$(q gh issue view "$n" --json body --jq .body); then facts_row root "$n" "$(printf '%s' "$body" | base64 | tr -d '\n')"
-    else err+=("이슈 #$n 본문"); facts_row error "$n" "본문 조회 실패"; fi
+    if issue_json "$n" && body=$(pyjson 'sys.stdout.write(d[0].get("body") or "")' <"$ISSUE_DIR/$n.json"); then facts_row root "$n" "$(printf '%s' "$body" | base64 | tr -d '\n')"
+    else pause_stall "이슈 #$n 본문"; facts_row error "$n" "본문 조회 실패"; fi
     [[ " $closing " == *" $n "* ]] && facts_row closing "$n" ""
     fetch_relations "$n"
     fetched_all+="$n "
@@ -282,11 +367,12 @@ print(" ".join(map(str, sorted(want - done))))' <<<"$out") || { err+=("선행 �
     [ -n "$need" ] || break
     for p in $need; do
       fetched_all+="$p "
-      if it=$(timeout "$T" gh issue view "$p" --json state,url,labels,body 2>"$FACTS.gherr"); then
-        facts_row issue "$p" "$(printf '%s' "$it" | base64 | tr -d '\n')"
+      issue_json "$p"; rc=$?
+      if [ "$rc" = 0 ]; then
+        facts_row issue "$p" "$(base64 <"$ISSUE_DIR/$p.json" | tr -d '\n')"
         fetch_relations "$p"
-      elif grep -q 'Could not resolve to an issue' "$FACTS.gherr"; then facts_row missing "$p" ""
-      else err+=("선행 이슈 #$p 상태"); facts_row error "$p" "상태 조회 실패"; fi
+      elif [ "$rc" = 4 ]; then facts_row missing "$p" ""
+      else pause_stall "선행 이슈 #$p 상태"; facts_row error "$p" "상태 조회 실패"; fi
     done
     out=$(run_deps) || { err+=("선행 이슈 판정"); return; }
   done
@@ -294,26 +380,32 @@ print(" ".join(map(str, sorted(want - done))))' <<<"$out") || { err+=("선행 �
 import json, os, sys
 d = json.load(sys.stdin); roots = set(map(int, os.environ["ROOTS"].split()))
 print(" ".join("#%d" % n for n in d["ready"] if n in roots))
-print(" ".join("#%d" % n for n in d["unknown"] if n in roots))
-judged = set(d["ready"]) | set(d["unknown"]) | set(d["missing"]) | set(d["notIssue"]) | {b["number"] for b in d["blocked"]}
+unreadable = set(d["unknown"]) | {u["number"] for u in d["unverified"]}
+print(" ".join("#%d" % n for n in sorted(roots & unreadable)))
+judged = set(d["ready"]) | unreadable | set(d["missing"]) | set(d["notIssue"]) | {b["number"] for b in d["blocked"]}
 print(" ".join("#%d" % n for n in sorted(roots - judged)))
 for b in d["blocked"]:
-  if b["number"] in roots: print("#%d ← %s" % (b["number"], " ".join(["#%d" % p for p in b["waitingOn"]] + b.get("external", []) + b.get("reasons", []))))
+  if b["number"] in roots and b["number"] not in unreadable: print("#%d ← %s" % (b["number"], " ".join(["#%d" % p for p in b["waitingOn"]] + b.get("external", []) + b.get("reasons", []))))
 ' <<<"$out") || { err+=("선행 이슈 판정"); return; }
   { read -r ready; read -r unreadable; read -r finished; blocked=$(cat); } <<<"$lines"
 }
 
 # ── 4) 열린 PR · 체크 · merge 상태, 최근 merge, 기준 브랜치 CI ─────────
 check_prs() {
-  prs=$(q gh pr list --state open --limit 100 \
-    --json number,headRefName,headRefOid,isDraft,mergeable,mergeStateStatus,statusCheckRollup \
-    --jq '.[]|[.number, .headRefName, .headRefOid[0:7], .isDraft, .mergeable, .mergeStateStatus, ([.statusCheckRollup[]?|(.conclusion // .status // .state)]|group_by(.)|map("\(.[0]):\(length)")|join(","))]|@tsv') \
-    || err+=("열린 PR")
-  merged=$(q gh pr list --state merged --limit 15 --json number,mergedAt \
-    --jq '.[]|"#\(.number) (\(.mergedAt[0:16]|sub("T";" ")))"' | tr '\n' ' ') || err+=("최근 merge")
+  local rc=0
+  pr_error="" ci_empty="실행 기록 없음"
+  prs=$(python3 "${SELF%/*}/watchdog-prs.py" "$T" "$FACTS.prs" 2>"$FACTS.prerr") || rc=$?
+  if [ "$rc" != 0 ]; then
+    pr_error=$(<"$FACTS.prerr"); pause_stall "열린 PR ${pr_error:-조회 실패}"
+    if [ "$rc" = 2 ]; then merged="조회 유예"; ci_empty="조회 유예"; ci=""; return; fi
+  fi
+  # 닫힌 PR 을 최근 갱신순으로 받아 merge 된 것(merged_at)만 번호 내림차순 15개
+  merged=$(rest 'repos/{owner}/{repo}/pulls' -f state=closed -f sort=updated -f direction=desc -F per_page=100 \
+    | pyjson 'print(" ".join("#%d (%s)" % (p["number"], p["merged_at"][:16].replace("T", " ")) for p in sorted((p for p in d[0] if p.get("merged_at")), key=lambda p: -p["number"])[:15]))') \
+    || pause_stall "최근 merge"
   merged=${merged% }
-  ci=$(q gh run list --branch "$BASE" --limit 3 --json status,conclusion,headSha \
-    --jq '.[]|"\(.headSha[0:7]) \(.status) \(.conclusion)"') || ci=""
+  ci=$(rest 'repos/{owner}/{repo}/actions/runs' -f branch="$BASE" -F per_page=3 \
+    | pyjson 'for r in d[0]["workflow_runs"]: print(r["head_sha"][:7], r["status"], r.get("conclusion") or "")') || ci=""
 }
 
 # ── 5) 워크트리 · origin/<base> HEAD · 릴리즈 ─────────────────────────
@@ -322,7 +414,11 @@ check_repo() {
     | grep -vF "$REPO_DIR@")
   timeout "$T" git fetch -q origin "$BASE" 2>/dev/null || err+=("origin/$BASE 가져오기")
   main_head=$(git rev-parse --short "origin/$BASE" 2>/dev/null)
-  rel=$(q gh release view "v$VERSION" --json tagName,url --jq '"\(.tagName) \(.url)"') || rel=""
+  rel_empty="아직 없음"
+  rel=$(rest "repos/{owner}/{repo}/releases/tags/v$VERSION" | pyjson 'print(d[0]["tag_name"], d[0]["html_url"])') || {
+    rel=""
+    if ! grep -q 'HTTP 404' "$FACTS.gherr"; then rel_empty="조회 실패"; pause_stall "릴리즈 v$VERSION"; fi
+  }
 }
 
 # ── 6) merge 대기열 — issue-merge schedule 이 저장한 상태를 issue-start queue 로 읽는다(#215, #217) ──
@@ -353,7 +449,8 @@ write_status() {
   while read -r sha s c; do [ -n "$sha" ] && ci_line+="${ci_line:+ · }$sha $(ci_ko "$s" "$c")"; done <<<"$ci"
   {
     echo "=== $(date '+%F %T') · $LABEL 배치 감시"
-    echo "진척 없음 $(duration_ko "$idle_for") · 상태 서명 $sig"
+    if [ "$stall_paused" = 1 ]; then echo "정체 판정 보류 · 상태 서명 $sig"
+    else echo "진척 없음 $(duration_ko "$idle_for") · 상태 서명 $sig"; fi
     if [ ${#err[@]} -eq 0 ]; then echo "조회 오류: 없음"; else
       echo "조회 오류: $(printf '%s, ' "${err[@]}" | sed 's/, $//') — 이번 회차는 진척·완료로 세지 않음"; fi
     echo
@@ -386,9 +483,12 @@ write_status() {
     if [ -n "$prs" ]; then
       while IFS=$'\t' read -r num head oid draft mg ms checks; do
         echo "  PR #$num $head ($oid)$([ "$draft" = true ] && echo " · 초안")"
+        if [ "$mg" = '?' ]; then echo "    merge·체크: 확인 못 함"; continue; fi
         echo "    merge: $(merge_ko "$mg" "$ms") ($mg/$ms)"
         echo "    체크: $(checks_ko "$checks")"
       done <<<"$prs"
+      echo "  상세·체크는 여러 회차에 걸쳐 조회할 수 있으며, 전체 순회 시작 시 120초 지난 결과를 갱신"
+    elif [ -n "$pr_error" ]; then echo "  확인 못 함"
     else echo "  없음"; fi
     echo
     echo "[merge 대기열] issue-merge schedule 저장 상태"
@@ -398,13 +498,13 @@ write_status() {
     echo "  ${merged:-없음}"
     echo
     echo "[기준 브랜치]"
-    echo "  origin/$BASE ${main_head:-알 수 없음} · CI: ${ci_line:-실행 기록 없음}"
+    echo "  origin/$BASE ${main_head:-알 수 없음} · CI: ${ci_line:-$ci_empty}"
     echo
     echo "[워크트리]"
     if [ -n "$wts" ]; then indent "  " "$wts"; else echo "  없음"; fi
     echo
     echo "[릴리즈]"
-    echo "  v$VERSION — ${rel:-아직 없음}"
+    echo "  v$VERSION — ${rel:-$rel_empty}"
   } > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
   cat "$STATE"
 }
@@ -496,7 +596,9 @@ handle_stall() {
   [ -n "$pending" ] && [ $((now - last_wake)) -ge "$WAKE_COOLDOWN" ] || return 0
 
   if [ -z "$orch_status" ] && [ "$herdr_ok" = 1 ]; then reason="오케스트레이터 없음"
-  elif [ "$idle_for" -ge "$STALL_SEC" ]; then reason="진척 없음 $(duration_ko "$idle_for")"
+  elif [ "$idle_for" -ge "$STALL_SEC" ] &&
+       { [ "$was_paused" = 0 ] || [ "$previous_idle" -gt 0 ] || [ "$STALL_SEC" -eq 0 ]; }; then
+    reason="진척 없음 $(duration_ko "$idle_for")"
   elif [[ "$orch_status" =~ ^(idle|done)$ ]] && grep -qE ':(blocked|idle|done)$' <<<"$(grep -v "^$ORCH:" <<<"$agents")"; then
     reason="하위 에이전트 확인 필요"
   fi
@@ -528,10 +630,12 @@ handle_stall() {
 if [ -n "${WATCHDOG_SPAWN_REASON:-}" ]; then spawn_now; exit $?; fi
 
 # ── 루프 ─────────────────────────────────────────────────────────────
-last_sig="" last_change=$(date +%s) last_wake=0 failed_wakes=0 done_streak=0 round=0
+printf '{}\n' > "$FACTS.prs" || exit 1
+last_sig="" now=$(date +%s) idle_for=0 stall_paused=0 last_wake=0 failed_wakes=0 done_streak=0 round=0
 
 while :; do
-  now=$(date +%s); err=(); round=$((round + 1))
+  previous_poll=$now was_paused=$stall_paused previous_idle=$idle_for
+  now=$(date +%s); err=(); stall_paused=0; round=$((round + 1))
   check_agents
   check_issues
   check_dependencies
@@ -541,12 +645,17 @@ while :; do
 
   sig=$(printf '%s|%s|%s|%s|%s|%s|%s|%s' "$agents" "$open_issues" "$prs" "$merged" "$wts" "$main_head" "$rel" "$queue" | md5sum | cut -c1-12)
   # 조회 오류가 하나라도 있으면 서명이 바뀌어도 진척으로 세지 않는다
-  if [ ${#err[@]} -eq 0 ] && [ "$sig" != "$last_sig" ]; then last_sig=$sig; last_change=$now; failed_wakes=0; fi
-  idle_for=$((now - last_change))
+  if [ ${#err[@]} -eq 0 ] && [ "$sig" != "$last_sig" ]; then
+    last_sig=$sig; idle_for=0; failed_wakes=0
+  elif [ "$was_paused" = 0 ] && [ "$stall_paused" = 0 ]; then
+    idle_for=$((idle_for + now - previous_poll))
+  elif [ ${#err[@]} -eq 0 ]; then
+    idle_for=$((idle_for + 10#$INTERVAL))
+  fi
 
   write_status
   check_completion
-  handle_stall
+  [ "$stall_paused" = 1 ] || handle_stall
 
   [ "$ROUNDS" -gt 0 ] && [ "$round" -ge "$ROUNDS" ] && exit 0
   sleep "$INTERVAL"
