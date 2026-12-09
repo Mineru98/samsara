@@ -1,0 +1,47 @@
+✖ 들여쓴 일반 제목은 관계 구역의 경계다 (4335.348833ms)
+ℹ indent=1
+verify exit=1
+ERROR="P04: 자리표시자 잔존"
+VERIFY=failed
+
+register exit=1
+UNREGISTERED=[]
+UNRESOLVED=["P04"]
+MILESTONE_PENDING=[]
+TRACKING_PENDING=0
+PLAN_COMPLETE=0
+
+ERROR=P04: https://github.com/fixture/example/issues/105: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (자리표시자 잔존). 치환: {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결
+
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4388.683062
+
+✖ failing tests:
+
+test at ../samsara-issue-478/skills/issue-plan/scripts/issue-plan-register.test.mjs:763:1
+✖ 들여쓴 일반 제목은 관계 구역의 경계다 (4335.348833ms)
+  AssertionError [ERR_ASSERTION]: ERROR="P04: 자리표시자 잔존"
+  VERIFY=failed
+  
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-478/skills/issue-plan/scripts/issue-plan-register.test.mjs:775:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

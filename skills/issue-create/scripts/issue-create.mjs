@@ -44,7 +44,7 @@ import { redact } from './issue-redact.mjs';
 import {
   git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
   WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
-  predecessorNumbers, successorNumbers, dependencyGraph, analyzeDependencies, isIssueDone,
+  predecessorNumbers, successorNumbers, relationMarkdown, dependencyGraph, analyzeDependencies, isIssueDone,
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, resolveProviderConfig, setTrackerStatus } from './issue-tracker.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -525,7 +525,7 @@ export function dependencyCheck(tracker, body, self = 0) {
 }
 
 function relationshipBody(body) {
-  const { sections } = bodySections(String(body ?? ''));
+  const { sections } = bodySections(relationMarkdown(body));
   return ['선행 이슈', '후행 이슈']
     .filter(heading => sections.has(heading))
     .map(heading => [`## ${heading}`, ...sections.get(heading)].join('\n'))

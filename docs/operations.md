@@ -47,7 +47,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 | 출력 | 남은 일 |
 | --- | --- |
 | `UNREGISTERED` | 이슈를 아직 만들지 못한 key |
-| `UNRESOLVED` | 본문의 key 토큰을 이슈 링크로 바꾸지 못한 key |
+| `UNRESOLVED` | 등록된 이슈 중 본문 또는 관계 연결 처리가 끝나지 않은 key |
 | `MILESTONE_PENDING` | 마일스톤을 배정하지 못한 key |
 | `TRACKING_PENDING` | `1` 이면 추적 이슈가 없음 |
 | `VERSION_LABEL_PENDING` | 버전 라벨 확인이 미완료인 key |
@@ -57,7 +57,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 
 **등록을 시작한 뒤에는 `plan.json` 과 본문 초안을 고치지 않습니다.** `ledger.json` 에 두 내용의 해시가 있어 `register`·`status`·`verify`·`project`·`sync` 가 모두 멈춥니다.
 
-GitHub 이슈의 본문도 `PLAN_COMPLETE=1` 전에는 고치지 않습니다. 링크를 넣기 전의 본문이 바뀌면 `register` 가 덮지 않고 멈춰 등록이 끝나지 않습니다. 등록이 끝난 뒤의 본문·선행 관계 변경은 GitHub 이슈에서 하고, Projects 를 설정했다면 `sync` 로 반영합니다. 선행 관계를 바꾸면 `verify` 는 그때부터 계획과 다르다고 보고합니다.
+`register` 가 본문의 관계 링크를 수동으로 정리하라고 안내하면 GitHub 이슈의 최신 본문에서 안내된 토큰을 링크로 바꾸고 `register` 를 다시 실행합니다. 다른 편집은 그대로 보존합니다. GitHub의 [조건부 요청 지침](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate)은 별도 명시가 없는 PATCH 조건부 요청을 지원하지 않으며, [이슈 갱신 API](https://docs.github.com/en/rest/issues/issues#update-an-issue)에는 그런 예외가 없습니다. 등록이 끝난 뒤의 본문·선행 관계 변경은 GitHub 이슈에서 하고, Projects 를 설정했다면 `sync` 로 반영합니다. 선행 관계를 바꾸면 `verify` 는 그때부터 계획과 다르다고 보고합니다.
 
 **`CREATE_UNCERTAIN` 인 경우.** 이슈가 만들어졌는지 알 수 없는 상태입니다. `register` 는 다시 만들지 않고 제목 검색 결과만 보여 주며, 이 상태를 푸는 명령은 없습니다. GitHub 에서 이슈가 있는지 확인한 뒤 `ledger.json` 을 복사해 두고 해당 항목을 고칩니다.
 
@@ -75,7 +75,7 @@ GitHub 이슈의 본문도 `PLAN_COMPLETE=1` 전에는 고치지 않습니다. �
 | 값 | 쓰는 쪽 | 쓰기 전에 확인하는 것 |
 | --- | --- | --- |
 | 마일스톤 | `register` | 이슈에 다른 마일스톤이 있으면 덮지 않고 오류를 냅니다 |
-| 이슈 본문 | `register` | 처음 만든 본문에서 바뀌었으면 덮지 않고 오류를 냅니다 |
+| 이슈 본문 | 사람 | `register` 는 본문을 덮어쓰지 않고 관계 링크의 수동 정리와 재개를 안내합니다 |
 | 프로젝트의 Status·Wave | `project`·`sync` | 계산값과 다를 때만 씁니다. 웹에서 손으로 바꾼 값은 덮습니다 |
 | 프로젝트의 Area | 사람, 에이전트 세션 | 스크립트는 필드만 만들고 항목 값을 쓰지 않습니다 |
 

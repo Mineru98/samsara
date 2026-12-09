@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { predecessorNumbers, successorNumbers } from './issue-common.mjs';
 
 const script = fileURLToPath(new URL('./issue-plan.mjs', import.meta.url));
 
@@ -102,6 +103,13 @@ if (sub === 'issue view') {
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
   if (value('--json').includes('blockedBy')) return json({ url: issue.url, parent: null, subIssues: list(), blockedBy: list(issue.blockedBy), blocking: list(issue.blocking) });
+  if (state.raceEdit && !state.raceEdit.injected && issue.title === state.raceEdit.title && state.issues.length === 5) {
+    const snapshot = { ...issue };
+    issue.body += state.raceEdit.text;
+    state.raceEdit.injected = true;
+    save();
+    return json(snapshot);
+  }
   return json(issue);
 }
 if (sub === 'issue create') {
@@ -674,10 +682,25 @@ const titleFor = (f, key) => f.plan.issues.find((issue) => issue.key === key).ti
 const createCalls = (state) => state.calls.filter(({ args }) => args[0] === 'issue' && args[1] === 'create');
 const issueFor = (f, state, key) => state.issues.find((issue) => issue.title === titleFor(f, key));
 
+function resolveBodies(f) {
+  const state = f.state();
+  for (const remote of state.issues) {
+    remote.body = remote.body.replace(/\{\{(P\d\d)\}\}/g, (token, key) => {
+      const target = issueFor(f, state, key);
+      return target ? `[#${target.number}](${target.url}) ${target.title}` : token;
+    });
+  }
+  f.save(state);
+}
+
 function registerAll(f) {
   const lint = f.run('lint');
   assert.equal(lint.status, 0, output(lint));
-  const result = f.run('register');
+  let result = f.run('register');
+  if (result.status !== 0) {
+    resolveBodies(f);
+    result = f.run('register');
+  }
   assert.equal(result.status, 0, output(result));
   return f.state();
 }
@@ -704,7 +727,14 @@ test('다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완�
   const f = registrationFixture(t);
   const initial = f.run('status');
   assert.equal(initial.status, 0, output(initial)); assert.match(initial.stdout, /PLAN_COMPLETE=0/);
-  const state = registerAll(f);
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  assert.match(output(first), /치환/);
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  const state = f.state();
   const calls = createCalls(state);
   assert.equal(calls.length, 5);
   for (const [from, to] of [['P01', 'P02'], ['P02', 'P03'], ['P03', 'P04'], ['P01', 'P05']]) {
@@ -731,6 +761,321 @@ test('다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완�
   const again = f.run('register'); assert.equal(again.status, 0, output(again)); assert.equal(createCalls(f.state()).length, 5);
 });
 
+test('본문 조회 직후 다른 사용자가 편집한 내용은 등록 중 보존된다', (t) => {
+  const text = '\n다른 사용자의 원격 편집\n';
+  const f = registrationFixture(t, { raceEdit: { title: '[Plugin] 기초', text } });
+  const result = f.run('register');
+  const state = f.state();
+  assert.equal(state.raceEdit.injected, true, '본문 조회 직후 원격 편집이 주입되어야 한다');
+  assert.ok(issueFor(f, state, 'P01').body.includes(text), `원격 편집이 유실되었다. CLI 종료 상태: ${result.status}\n${output(result)}`);
+});
+
+test('수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 완료로 표시하지 않는다', (t) => {
+  const f = registrationFixture(t);
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  let state = f.state();
+  const a = issueFor(f, state, 'P01'), b = issueFor(f, state, 'P02');
+  assert.ok(output(first).includes(a.url));
+  assert.ok(output(first).includes(`{{P02}} → [#${b.number}](${b.url}) ${b.title}`));
+  a.body += '\n다른 사용자의 변경\n'; f.save(state);
+  resolveBodies(f);
+  state = f.state();
+  const remote = issueFor(f, state, 'P01');
+  const correct = remote.body;
+  remote.body = correct.replace(b.url, `https://github.com/wrong/repo/issues/${b.number}`);
+  f.save(state);
+  const bad = f.run('register');
+  assert.notEqual(bad.status, 0, output(bad));
+  assert.match(output(bad), /링크|관계/);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  for (const body of [
+    correct + '\n{{UNKNOWN}}\n',
+    correct.replace('## 선행 이슈\n', '## 선행 이슈\n\n{{UNKNOWN}}\n'),
+    correct.replace(`- [#${b.number}](${b.url}) ${b.title}`, `- #${b.number}`),
+    correct.replace(`- [#${b.number}](${b.url}) ${b.title}`, `- [#${b.number}](${b.url}) ${b.title}\n- [#${b.number}](${b.url}) ${b.title}`),
+    correct.replace(`- [#${b.number}](${b.url}) ${b.title}`, `- [#${b.number}](${b.url}) ${b.title} #999`),
+    correct.replace('## 선행 이슈', '## 삭제된 구역'),
+  ]) {
+    state = f.state(); issueFor(f, state, 'P01').body = body; f.save(state);
+    const invalid = f.run('register'); assert.notEqual(invalid.status, 0, output(invalid));
+    assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  }
+  state = f.state(); issueFor(f, state, 'P01').body = correct; f.save(state);
+  const done = f.run('register'); assert.equal(done.status, 0, output(done));
+  assert.ok(issueFor(f, f.state(), 'P01').body.includes('다른 사용자의 변경'));
+  assert.equal(f.run('verify').status, 0);
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+});
+
+test('관계 밖 중괄호가 있어도 편집을 보존하며 재개하고 빠진 관계는 거부한다', (t) => {
+  const f = registrationFixture(t);
+  assert.notEqual(f.run('register').status, 0);
+  resolveBodies(f);
+  let state = f.state();
+  const remote = issueFor(f, state, 'P01');
+  const target = issueFor(f, state, 'P02');
+  const link = `- [#${target.number}](${target.url}) ${target.title}`;
+  const edited = remote.body.replace('작업이 필요하다.', '사용자 편집과 템플릿 예시 {{P01}} 및 {{ 그대로 보존한다.')
+    + '\n## 추가 설명\n\n예시 {{UNKNOWN}} 보존\n';
+  assert.ok(edited.includes(link));
+  remote.body = edited.replace(link, '');
+  f.save(state);
+  const missing = f.run('register');
+  assert.notEqual(missing.status, 0, output(missing));
+  assert.match(output(missing), /관계 누락/);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  assert.equal(issueFor(f, f.state(), 'P01').body, edited.replace(link, ''));
+
+  state = f.state(); issueFor(f, state, 'P01').body = edited; f.save(state);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.match(resumed.stdout, /PLAN_COMPLETE=1/);
+  assert.equal(issueFor(f, f.state(), 'P01').body, edited);
+  const verified = f.run('verify');
+  assert.equal(verified.status, 0, output(verified));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+});
+
+test('들여쓴 일반 제목은 관계 구역의 경계다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const original = issueFor(f, f.state(), 'P04').body;
+  for (const spaces of [1, 2, 3]) for (const hashes of ['#', '##']) {
+    const state = f.state();
+    const edited = `${original}\n${' '.repeat(spaces)}${hashes} 추가 설명\n\n템플릿 예시 {{name}}\n`;
+    issueFor(f, state, 'P04').body = edited;
+    f.save(state);
+    const verified = f.run('verify');
+    const registered = f.run('register');
+    t.diagnostic(`indent=${spaces} heading=${hashes}\nverify exit=${verified.status}\n${output(verified)}register exit=${registered.status}\n${output(registered)}`);
+    assert.equal(verified.status, 0, output(verified));
+    assert.equal(registered.status, 0, output(registered));
+    assert.equal(issueFor(f, f.state(), 'P04').body, edited);
+  }
+  const state = f.state();
+  issueFor(f, state, 'P04').body = `${original}\n    ## 코드 예시\n\n템플릿 예시 {{name}}\n`;
+  f.save(state);
+  const verified = f.run('verify');
+  const registered = f.run('register');
+  assert.notEqual(verified.status, 0, output(verified));
+  assert.match(output(verified), /자리표시자 잔존/);
+  assert.notEqual(registered.status, 0, output(registered));
+  assert.match(output(registered), /자리표시자 잔존/);
+});
+
+test('수동 재개는 의존성 파서와 같은 관계 제목을 인식한다', (t) => {
+  const f = registrationFixture(t);
+  assert.notEqual(f.run('register').status, 0);
+  resolveBodies(f);
+  let state = f.state();
+  const correct = issueFor(f, state, 'P02').body;
+
+  for (const heading of ['선행 이슈', '후행 이슈']) {
+    for (const replacement of [`  ## ${heading}`, `##  ${heading}`, `##\t${heading}`, `##  ${heading}\n\n없음\n\n## ${heading}`, `  ## ${heading}\n\n없음\n\n## ${heading}`]) {
+      state = f.state();
+      issueFor(f, state, 'P02').body = correct.replace(`## ${heading}`, replacement);
+      f.save(state);
+      const invalid = f.run('register');
+      assert.notEqual(invalid.status, 0, output(invalid));
+      assert.match(invalid.stdout, /PLAN_COMPLETE=0/);
+      assert.match(output(invalid), new RegExp(`${heading} 구역 누락 또는 중복`));
+      assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P02.bodyDone, false);
+    }
+  }
+
+  for (const body of [correct, correct.replace('## 선행 이슈', '## 선행 이슈 ').replace('## 후행 이슈', '## 후행 이슈\t')]) {
+    state = f.state(); issueFor(f, state, 'P02').body = body; f.save(state);
+    const resumed = f.run('register');
+    assert.equal(resumed.status, 0, output(resumed));
+    assert.match(resumed.stdout, /PLAN_COMPLETE=1/);
+    const verified = f.run('verify');
+    assert.equal(verified.status, 0, output(verified));
+  }
+});
+
+test('코드 펜스의 관계 제목과 예시는 보존하고 실제 중복만 거부한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const original = issueFor(f, f.state(), 'P02').body;
+  for (const fence of ['```', '~~~', '````']) {
+    const example = `${fence}md\n## 선행 이슈\n- #999\n## 후행 이슈\n{{example}}\n${fence}\n`;
+    const edited = `${example}\n${original.replace('## 후행 이슈', `${example}\n## 후행 이슈`)}\n## 예시\n\n${example}`;
+    let state = f.state();
+    issueFor(f, state, 'P02').body = edited;
+    f.save(state);
+    const registered = f.run('register');
+    assert.equal(registered.status, 0, output(registered));
+    const verified = f.run('verify');
+    assert.equal(verified.status, 0, output(verified));
+    assert.equal(issueFor(f, f.state(), 'P02').body, edited);
+
+    state = f.state();
+    const duplicate = `${edited}\n  ## 선행 이슈\n\n없음\n`;
+    issueFor(f, state, 'P02').body = duplicate;
+    f.save(state);
+    const invalid = f.run('register');
+    assert.notEqual(invalid.status, 0, output(invalid));
+    assert.match(output(invalid), /선행 이슈 구역 누락 또는 중복/);
+    const failed = f.run('verify');
+    assert.notEqual(failed.status, 0, output(failed));
+    assert.match(output(failed), /선행 이슈 구역 누락 또는 중복/);
+    assert.equal(issueFor(f, f.state(), 'P02').body, duplicate);
+  }
+});
+
+test('펜스 예시는 공용 선후행 파서와 등록 검증에서 무시한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state();
+  const remote = issueFor(f, state, 'P02');
+  const before = predecessorNumbers(remote.body);
+  const after = successorNumbers(remote.body);
+  remote.body = `\`\`\`md\n## 선행 이슈\n- #999\n## 후행 이슈\n- #998\n\`\`\`\n\n${remote.body}`;
+  const edited = remote.body;
+  f.save(state);
+  assert.deepEqual(predecessorNumbers(edited), before);
+  assert.deepEqual(successorNumbers(edited), after);
+  assert.equal(f.run('register').status, 0);
+  assert.equal(f.run('verify').status, 0);
+});
+
+test('주석 안 펜스는 실제 중복 제목을 숨기지 않는다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state();
+  const remote = issueFor(f, state, 'P02');
+  remote.body += '\n## 별도 구역\n\n<!--\n```\n-->\n\n## 선행 이슈\n\n없음\n';
+  f.save(state);
+  const verified = f.run('verify');
+  assert.notEqual(verified.status, 0, output(verified));
+  assert.match(output(verified), /선행 이슈 구역 누락 또는 중복/);
+  const registered = f.run('register');
+  assert.notEqual(registered.status, 0, output(registered));
+  assert.match(output(registered), /선행 이슈 구역 누락 또는 중복/);
+});
+
+test('목록 안 들여쓴 펜스의 관계 제목을 무시한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state();
+  const remote = issueFor(f, state, 'P02');
+  const before = predecessorNumbers(remote.body);
+  remote.body = `- 예시\n\n    \`\`\`md\n    ## 선행 이슈\n    - #999\n    \`\`\`\n\n${remote.body}`;
+  const edited = remote.body;
+  f.save(state);
+  assert.deepEqual(predecessorNumbers(edited), before);
+  const registered = f.run('register');
+  assert.equal(registered.status, 0, output(registered));
+  const verified = f.run('verify');
+  assert.equal(verified.status, 0, output(verified));
+});
+
+test('들여쓴 일반 제목 뒤 번호는 관계에 속하지 않는다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state();
+  const remote = issueFor(f, state, 'P04');
+  const before = successorNumbers(remote.body);
+  remote.body += '\n  ## 추가 설명\n\n- #999\n';
+  const edited = remote.body;
+  f.save(state);
+  assert.deepEqual(successorNumbers(edited), before);
+  const registered = f.run('register');
+  assert.equal(registered.status, 0, output(registered));
+  const verified = f.run('verify');
+  assert.equal(verified.status, 0, output(verified));
+});
+
+test('들여쓴 중복 관계 제목은 등록과 검증에서 거부한다', (t) => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const original = issueFor(f, f.state(), 'P02').body;
+  for (const heading of ['선행 이슈', '후행 이슈']) {
+    for (const duplicate of [`  ## ${heading}`, `  ##  ${heading}`, `##  ${heading}`, `## ${heading} ##`]) {
+      const state = f.state();
+      const changed = `${original}\n## 별도 구역\n\n${duplicate}\n\n- #999\n`;
+      issueFor(f, state, 'P02').body = changed;
+      f.save(state);
+      const verified = f.run('verify');
+      const registered = f.run('register');
+      t.diagnostic(`${duplicate}\nverify exit=${verified.status}\n${output(verified)}register exit=${registered.status}\n${output(registered)}`);
+      assert.notEqual(verified.status, 0, output(verified));
+      assert.match(verified.stdout, /VERIFY=failed/);
+      assert.match(verified.stdout, new RegExp(`${heading} 구역 누락 또는 중복`));
+      assert.notEqual(registered.status, 0, output(registered));
+      assert.match(registered.stdout, /PLAN_COMPLETE=0/);
+      assert.match(output(registered), new RegExp(`${heading} 구역 누락 또는 중복`));
+      assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P02.bodyDone, false);
+      assert.equal(issueFor(f, f.state(), 'P02').body, changed);
+    }
+  }
+  const state = f.state();
+  issueFor(f, state, 'P02').body = original;
+  f.save(state);
+  assert.equal(f.run('register').status, 0);
+  assert.equal(f.run('verify').status, 0);
+});
+
+test('수동 재개는 중첩 JSON을 보존하고 미해결 관계 토큰은 거부한다', (t) => {
+  const f = registrationFixture(t);
+  const first = f.run('register');
+  assert.notEqual(first.status, 0, output(first));
+  resolveBodies(f);
+
+  let state = f.state();
+  const remote = issueFor(f, state, 'P01');
+  const body = remote.body.replace('작업이 필요하다.', '작업이 필요하다.\n\nJSON 예시: {"outer":{"inner":1}}');
+  remote.body = `${body}\n{{P02}}\n`;
+  f.save(state);
+  const unresolved = f.run('register');
+  assert.notEqual(unresolved.status, 0, output(unresolved));
+  assert.match(output(unresolved), /자리표시자 잔존/);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  assert.equal(issueFor(f, f.state(), 'P01').body, `${body}\n{{P02}}\n`);
+
+  state = f.state(); issueFor(f, state, 'P01').body = body; f.save(state);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.match(resumed.stdout, /PLAN_COMPLETE=1/);
+  assert.equal(issueFor(f, f.state(), 'P01').body, body);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, true);
+  const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+  assert.ok(!f.state().calls.some(({ args }) => args[0] === 'issue' && args[1] === 'edit' && args.includes('--body-file')));
+});
+
+test('URL이 포함된 제목의 수동 치환은 재개하되 추가 관계와 중복은 거부한다', (t) => {
+  const f = registrationFixture(t);
+  f.plan.issues.find(issue => issue.key === 'P01').title = '[Plugin] https://example.com 기초';
+  f.plan.issues.find(issue => issue.key === 'P02').title = '[Plugin] https://example.com 지원';
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const lint = f.run('lint'); assert.equal(lint.status, 0, output(lint));
+  const first = f.run('register'); assert.notEqual(first.status, 0, output(first));
+  let state = f.state();
+  const b = issueFor(f, state, 'P02');
+  assert.ok(output(first).includes(`{{P02}} → [#${b.number}](${b.url}) ${b.title}`));
+  resolveBodies(f);
+  state = f.state();
+  const correct = issueFor(f, state, 'P01').body;
+  const link = `- [#${b.number}](${b.url}) ${b.title}`;
+  assert.ok(correct.includes(link));
+  for (const extra of [' #999', ' https://example.org/extra', ` [#${b.number}](${b.url})`]) {
+    state = f.state(); issueFor(f, state, 'P01').body = correct.replace(link, link + extra); f.save(state);
+    const invalid = f.run('register'); assert.notEqual(invalid.status, 0, output(invalid));
+    assert.match(output(invalid), /^ERROR=P01:.*링크 또는 관계 불일치/m);
+    assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  }
+  state = f.state(); issueFor(f, state, 'P01').body = correct.replace(link, `${link}\n${link}`); f.save(state);
+  const duplicate = f.run('register'); assert.notEqual(duplicate.status, 0, output(duplicate));
+  assert.match(output(duplicate), /^ERROR=P01:.*링크 또는 관계 불일치/m);
+  assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P01.bodyDone, false);
+  state = f.state(); issueFor(f, state, 'P01').body = correct; f.save(state);
+  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
+  assert.match(resumed.stdout, /PLAN_COMPLETE=1/);
+  assert.equal(createCalls(f.state()).length, 5);
+  const verified = f.run('verify'); assert.equal(verified.status, 0, output(verified));
+});
+
 test('중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재개한다', (t) => {
   const f = registrationFixture(t, { failTitle: '[Plugin] 연결' });
   const first = f.run('register'); assert.notEqual(first.status, 0, output(first));
@@ -739,7 +1084,13 @@ test('중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재
   assert.equal(issueFor(f, partial, 'P03'), undefined); assert.equal(issueFor(f, partial, 'P04'), undefined);
   assert.match(output(first), /P03/); assert.match(output(first), /P04/);
   const status = f.run('status'); assert.equal(status.status, 0, output(status)); assert.match(status.stdout, /PLAN_COMPLETE=0/);
-  const second = f.run('register'); assert.equal(second.status, 0, output(second));
+  const missing = JSON.parse(/^UNREGISTERED=(.*)$/m.exec(status.stdout)[1]);
+  const unresolved = JSON.parse(/^UNRESOLVED=(.*)$/m.exec(status.stdout)[1]);
+  assert.ok(missing.includes('P03') && missing.includes('P04'));
+  assert.ok(!unresolved.includes('P03') && !unresolved.includes('P04'));
+  const second = f.run('register'); assert.notEqual(second.status, 0, output(second));
+  resolveBodies(f);
+  const resumed = f.run('register'); assert.equal(resumed.status, 0, output(resumed));
   const final = f.state(); assert.equal(final.issues.length, 5);
   for (const key of ['P01', 'P02', 'P05']) assert.equal(createCalls(final).filter(({ args }) => args.includes(titleFor(f, key))).length, 1, key);
   assert.match(f.run('status').stdout, /PLAN_COMPLETE=1/);
@@ -767,7 +1118,10 @@ test('관계 연결 실패 뒤 기존 이슈 번호로 재개하고 후행을 �
   delete remote.failLinkTitle;
   f.save(remote);
   const recovered = f.run('register');
-  assert.equal(recovered.status, 0, output(recovered));
+  assert.notEqual(recovered.status, 0, output(recovered));
+  resolveBodies(f);
+  const completed = f.run('register');
+  assert.equal(completed.status, 0, output(completed));
 
   const final = f.state();
   assert.equal(createCalls(final).filter(({ args }) => args.includes(created.title)).length, 1);
@@ -790,8 +1144,10 @@ test('같은 계획에서 이미 만든 이슈도 검색 후보이면 검토 없
   const target = { ...candidate, number: existing.number, status: 'open', outcome: '기초' };
   writeFileSync(path.join(f.dir, 'P02-duplicate-review.json'), JSON.stringify({ candidate, targets: [target] }));
   const resumed = f.run('register');
-  assert.equal(resumed.status, 0, output(resumed));
+  assert.notEqual(resumed.status, 0, output(resumed));
   assert.ok(issueFor(f, f.state(), 'P02'));
+  resolveBodies(f);
+  assert.equal(f.run('register').status, 0);
 });
 
 test('추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verify가 실패한다', (t) => {
@@ -801,9 +1157,7 @@ test('추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verif
   const preview = f.run('register', '--dry-run');
   assert.equal(preview.status, 0, output(preview));
   assert.match(preview.stdout, /TRACKING_DRAFT_BEGIN[\s\S]*P01[\s\S]*남은 결정 항목/);
-  const result = f.run('register');
-  assert.equal(result.status, 0, output(result));
-  const state = f.state();
+  const state = registerAll(f);
   const tracking = state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적');
   assert.ok(tracking);
   assert.match(tracking.body, /\| Wave \| 계획 키 \| 이슈 \|/);
@@ -860,8 +1214,13 @@ test('미리보기 승인 값이 없으면 중단하고 그대로 승인하면 �
   assert.match(output(legacy), /알 수 없거나 중복된 인자/);
   assert.equal(f.state().calls.length, legacyStart);
   const approved = f.raw('register', '--approve-label-plan', token);
-  assert.equal(approved.status, 0, output(approved));
+  assert.notEqual(approved.status, 0, output(approved));
+  assert.match(output(approved), /본문을 자동 갱신하지 않는다/);
   assert.equal(f.state().issues.length, f.plan.issues.length);
+  resolveBodies(f);
+  const resumed = f.run('register');
+  assert.equal(resumed.status, 0, output(resumed));
+  assert.match(output(resumed), /PLAN_COMPLETE=1/);
 });
 
 test('첫 등록 미리보기 뒤 저장소 라벨이 삭제되면 원격 쓰기 전에 중단한다', (t) => {
@@ -1425,6 +1784,7 @@ test('추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다'
   writeFileSync(f.file, JSON.stringify(f.plan));
   const first = f.run('register');
   assert.notEqual(first.status, 0, output(first));
+  resolveBodies(f);
   const second = f.run('register');
   assert.equal(second.status, 0, output(second));
   assert.equal(f.state().issues.filter(issue => issue.title === '[Docs] fixture 계획 추적').length, 1);
