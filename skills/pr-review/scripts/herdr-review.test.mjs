@@ -159,7 +159,7 @@ test('worker routing mismatch holds before any input and hides environment secre
   const transport = { available: async () => true, launch: async command => {
     seen.push(command);
     const workerDir = /--worker '([^']+)'$/.exec(command)[1];
-    const child = spawn(process.execPath, [new URL('./herdr-review.mjs', import.meta.url).pathname, '--worker', workerDir], {env:{...process.env, SYNTHETIC_ROUTE:secret}, stdio:['ignore','pipe','pipe']});
+    const child = spawn(process.execPath, [new URL('./herdr-review.mjs', import.meta.url).pathname, '--worker', workerDir], {env:{...process.env, ANTHROPIC_CUSTOM_HEADERS:secret}, stdio:['ignore','pipe','pipe']});
     child.stdout.on('data', x => seen.push(x.toString()));
     child.stderr.on('data', x => seen.push(x.toString()));
   }};
@@ -188,25 +188,25 @@ test('matching worker environment delivers input to the CLI', async t => {
   } finally { process.env.PATH = savedPath; if (savedMarker === undefined) delete process.env.SYNTHETIC_MARKER; else process.env.SYNTHETIC_MARKER = savedMarker; }
 });
 
-test('new pane identifiers do not block worker input while routing and authentication changes do', async t => {
+test('a new pane shell environment does not block worker input while routing and authentication changes do', async t => {
   const dir = await fixture(t, '');
   const marker = path.join(dir, 'received');
   await writeFile(path.join(dir, 'bwrap'), `#!${process.execPath}\nlet data=''; process.stdin.on('data', c => data += c); process.stdin.on('end', () => { require('fs').writeFileSync(process.env.SYNTHETIC_MARKER, JSON.stringify({input:data, pane:process.env.HERDR_PANE_ID, tab:process.env.HERDR_TAB_ID})); console.log(${JSON.stringify(init)}); console.log(${JSON.stringify(result)}); });\n`, {mode:0o755});
-  const original = { PATH: process.env.PATH, SYNTHETIC_MARKER: process.env.SYNTHETIC_MARKER, HERDR_PANE_ID: process.env.HERDR_PANE_ID, HERDR_TAB_ID: process.env.HERDR_TAB_ID };
+  const original = { PATH: process.env.PATH, SYNTHETIC_MARKER: process.env.SYNTHETIC_MARKER, HERDR_PANE_ID: process.env.HERDR_PANE_ID, HERDR_TAB_ID: process.env.HERDR_TAB_ID, SYNTHETIC_PARENT_ONLY: process.env.SYNTHETIC_PARENT_ONLY };
   process.env.PATH = `${dir}:${original.PATH}`; process.env.SYNTHETIC_MARKER = marker;
-  process.env.HERDR_PANE_ID = 'parent-pane'; process.env.HERDR_TAB_ID = 'parent-tab';
+  process.env.HERDR_PANE_ID = 'parent-pane'; process.env.HERDR_TAB_ID = 'parent-tab'; process.env.SYNTHETIC_PARENT_ONLY = '1';
   t.after(() => { for (const [key, value] of Object.entries(original)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
   for (const [extra, expected] of [
     [{}, true],
     [{ANTHROPIC_BASE_URL:'https://synthetic.invalid'}, false],
     [{ANTHROPIC_API_KEY:'synthetic-auth-change'}, false],
-    [{HERDR_WORKSPACE_ID:'synthetic-workspace-change'}, false],
-    [{HERDR_OTHER_ID:'synthetic-other-change'}, false],
+    [{HTTPS_PROXY:'http://synthetic.invalid:1'}, false],
+    [{CLAUDE_CODE_USE_BEDROCK:'1'}, false],
+    [{OLDPWD:'/synthetic', PWD:'/synthetic', SHLVL:'9', PS1:'$ ', SYNTHETIC_PANE_ONLY:'1', SYNTHETIC_PARENT_ONLY:undefined}, true],
   ]) {
     await rm(marker, {force:true});
     const transport = {available:async () => true, launch:async command => {
-      const workerDir = /--worker '([^']+)'$/.exec(command)[1];
-      const child = spawn(process.execPath, [new URL('./herdr-review.mjs', import.meta.url).pathname, '--worker', workerDir], {env:{...process.env, HERDR_PANE_ID:'child-pane', HERDR_TAB_ID:'child-tab', ...extra}, stdio:'ignore'});
+      const child = spawn('/bin/bash', ['-c', `: shell; ${command}`], {env:{...process.env, HERDR_PANE_ID:'child-pane', HERDR_TAB_ID:'child-tab', ...extra}, stdio:'ignore'});
       child.unref();
     }};
     const outcome = await createHerdrReview({transport, timeoutMs:5000})('SYNTHETIC_INPUT', dir);
@@ -222,11 +222,11 @@ test('new pane identifiers do not block worker input while routing and authentic
 
 test('fallback routing mismatch holds before calling CLI', async () => {
   let called = false;
-  const original = process.env.SYNTHETIC_ROUTE;
+  const original = process.env.ANTHROPIC_BASE_URL;
   try {
-    const run = createHerdrReview({transport:{available:async () => { process.env.SYNTHETIC_ROUTE = 'changed'; return false; }}, fallback:async () => {called = true;}});
+    const run = createHerdrReview({transport:{available:async () => { process.env.ANTHROPIC_BASE_URL = 'https://synthetic.invalid'; return false; }}, fallback:async () => {called = true;}});
     const outcome = await run('private', os.tmpdir());
     assert.equal(outcome.reason, 'routing_environment_changed');
     assert.equal(called, false);
-  } finally { if (original === undefined) delete process.env.SYNTHETIC_ROUTE; else process.env.SYNTHETIC_ROUTE = original; }
+  } finally { if (original === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = original; }
 });

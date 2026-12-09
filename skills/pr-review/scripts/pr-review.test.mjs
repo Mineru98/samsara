@@ -1306,12 +1306,26 @@ test('approval identifies custom endpoint hosts without exposing URL components'
 
 test('approval-time environment changes hold before invoking runner', async t => {
   const f = await fixture(t); let called = false;
-  const previous = process.env.SYNTHETIC_ROUTE;
+  const previous = process.env.ANTHROPIC_BASE_URL;
   try {
     const out = await guardedReviewPr({target:17,repo:'owner/repo',workspacePath:f.bare,runDirectory:path.join(f.root,'route-change'),host:'claude'}, {
-      request:f.request, lockRoot:path.join(f.root,'locks'), approveTransmission:async m => { process.env.SYNTHETIC_ROUTE = 'changed'; return m.sha256; }, run:async () => { called = true; },
+      request:f.request, lockRoot:path.join(f.root,'locks'), approveTransmission:async m => { process.env.ANTHROPIC_BASE_URL = 'https://synthetic.invalid'; return m.sha256; }, run:async () => { called = true; },
     });
     assert.equal(out.reason, 'routing_environment_changed');
     assert.equal(called, false);
-  } finally { if (previous === undefined) delete process.env.SYNTHETIC_ROUTE; else process.env.SYNTHETIC_ROUTE = previous; }
+  } finally { if (previous === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = previous; }
+});
+
+test('a worker routing hold releases both locks and allows retry', async t => {
+  const f = await fixture(t);
+  const options = name => ({ target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, name), host: 'claude' });
+  const lockRoot = path.join(f.root, 'locks');
+  const held = await reviewPr(options('routing-hold'), { request: f.request, lockRoot, run: async () => ({ stdout: '', ok: false, agentExited: false, reason: 'routing_environment_changed' }) });
+  assert.deepEqual(held, { state: 'hold', reason: 'routing_environment_changed' });
+  assert.deepEqual(await readdir(lockRoot), []);
+  const run = async prompt => {
+    const data = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
+    return { agentExited: true, ok: true, stdout: [JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] }), JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(result(data)) })].join('\n') };
+  };
+  assert.equal((await reviewPr(options('routing-retry'), { request: f.request, lockRoot, run })).state, 'completed');
 });
