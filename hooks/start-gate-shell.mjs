@@ -1,0 +1,537 @@
+import { realpathSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const harmlessAssignments = new Set(['LANG', 'LC_ALL', 'TZ', 'TERM', 'NO_COLOR']);
+const issueRef = value => /^[^/]+\/\d+-[^/]+$/.test(value);
+const assignment = value => /^[a-zA-Z_][a-zA-Z0-9_]*=/.test(value);
+const name = value => path.basename(value);
+const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
+const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command', 'builtin']);
+const gitCommands = new Set(['branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
+const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
+
+function supportedSegment(words, cwd) {
+  if (!words.length) return true;
+  if (words.some(word => word.dynamic)) return false;
+  const [command, ...args] = words.map(word => word.text);
+  if (command === 'pwd') return args.length === 0;
+  if (command === 'cd') return args.length <= 1;
+  if (command === 'cat') return args.length > 0 && args.every(arg => !arg.startsWith('-'));
+  if (command === 'grep') return args.length >= 2 && args.every(arg => !arg.startsWith('-') || /^-[inrRvclLwxFEqosHhb]+$/.test(arg) || ['--', '--ignore-case', '--recursive', '--dereference-recursive', '--line-number', '--invert-match', '--count', '--files-with-matches', '--files-without-match', '--word-regexp', '--line-regexp', '--fixed-strings', '--extended-regexp', '--quiet', '--only-matching', '--no-messages', '--with-filename', '--no-filename', '--byte-offset'].includes(arg));
+  if (command === 'find') return (args.length === 1 || (args.length === 3 && ['-name', '-iname'].includes(args[1]))) && !!args[0] && !args[0].startsWith('-');
+  if (command === 'ls') return args.every(arg => !arg.startsWith('-') || ['-l', '-a', '-A', '-h', '--'].includes(arg));
+  if (command === 'printf') return args.length > 0 && !args[0].startsWith('-') && !args[0].replace(/%(?:s|%)/g, '').includes('%');
+  if (command === 'echo') return true;
+  if (command === 'node') {
+    return args.length === 3 && path.resolve(cwd, args[0]) === issueStart && args[1] === 'gate' && /^\d+$/.test(args[2]);
+  }
+  if (command === 'wt') return args[0] === 'switch';
+  if (command !== 'git') return false;
+  let i = 0;
+  while (i < args.length && args[i].startsWith('-')) {
+    if (args[i] === '-C' && args[i + 1] !== undefined) i += 2;
+    else if (args[i] === '--no-pager') i++;
+    else return false;
+  }
+  if (args[i] === 'status' && args.length === i + 2 && args[i + 1] === '--short') return true;
+  if (['describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'rev-parse', 'show', 'show-ref', 'status', 'version'].includes(args[i]) && args.length !== i + 1) return false;
+  if (args[i] === 'branch' && args.slice(i + 1).some(arg => arg.startsWith('-') && !['--list', '-l', '--show-current'].includes(arg))) return false;
+  return gitCommands.has(args[i]);
+}
+
+function reinterpretedWords(words) {
+  const names = words.map(word => name(word.text));
+  if (names.some((word, index) => shells.has(word) || ['eval', 'source'].includes(word)
+    || (word === '.' && (words.slice(0, index).every(item => assignment(item.text)) || wrappers.has(names[index - 1]))))) return true;
+  return names.some((word, index) => wrappers.has(word) && words.slice(index + 1).some(next => {
+    const target = name(next.text);
+    return next.dynamic || shells.has(target) || target === 'git' || (word === 'env' && ['-S', '--split-string'].includes(next.text));
+  }));
+}
+
+function reinterpretedSyntax(input) {
+  let quote = '', escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (escaped) { escaped = false; continue; }
+    if (c === '\\' && quote !== "'") { escaped = true; continue; }
+    if (c === "'" && quote !== '"') { quote = quote ? '' : "'"; continue; }
+    if (c === '"' && quote !== "'") { quote = quote ? '' : '"'; continue; }
+    if (quote === "'") continue;
+    if (c === '`' || (c === '$' && input[i + 1] === '(')) return true;
+    if (!quote && ((c === '<' && ['<', '('].includes(input[i + 1])) || (c === '>' && input[i + 1] === '('))) return true;
+  }
+  return false;
+}
+
+function substitutions(input) {
+  let output = '', quote = '', escaped = false;
+  const nested = [];
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (escaped) { output += c; escaped = false; continue; }
+    if (quote === 'ansi') {
+      output += c;
+      if (c === '\\') escaped = true;
+      else if (c === "'") quote = '';
+      continue;
+    }
+    if (!quote && c === '$' && input[i + 1] === "'") { output += "$'"; i++; quote = 'ansi'; continue; }
+    if (c === '\\' && quote !== "'") { output += c; escaped = true; continue; }
+    if (c === "'" && quote !== '"') { quote = quote ? '' : "'"; output += c; continue; }
+    if (c === '"' && quote !== "'") { quote = quote ? '' : '"'; output += c; continue; }
+    if (!quote && c === '#' && (i === 0 || /[\s;|&()]/.test(input[i - 1]))) {
+      while (i < input.length && input[i] !== '\n') output += input[i++];
+      if (i < input.length) output += '\n';
+      continue;
+    }
+    if (quote !== "'" && (c === '`' || ((c === '$' || (!quote && (c === '<' || c === '>'))) && input[i + 1] === '('))) {
+      const backtick = c === '`';
+      const start = i + (backtick ? 1 : 2);
+      let depth = 1, innerQuote = '', skip = false, end = start;
+      for (; end < input.length; end++) {
+        const d = input[end];
+        if (skip) { skip = false; continue; }
+        if (d === '\\' && innerQuote !== "'") { skip = true; continue; }
+        if (d === "'" && innerQuote !== '"') { innerQuote = innerQuote ? '' : "'"; continue; }
+        if (d === '"' && innerQuote !== "'") { innerQuote = innerQuote ? '' : '"'; continue; }
+        if (backtick && d === '`' && innerQuote !== "'") break;
+        if (!backtick && !innerQuote && d === '(') depth++;
+        if (!backtick && !innerQuote && d === ')' && --depth === 0) break;
+      }
+      nested.push(input.slice(start, end));
+      output += '$DYNAMIC';
+      i = Math.min(end, input.length - 1);
+      continue;
+    }
+    output += c;
+  }
+  return { output, nested };
+}
+
+function unsafeQuoted(input) {
+  for (let i = 0; i < input.length - 1; i++) {
+    if (input[i] !== '$' || !["'", '"'].includes(input[i + 1])) continue;
+    const quote = input[i + 1];
+    for (let j = i + 2; j < input.length && input[j] !== quote; j++) {
+      if (quote === "'" && input[j] === '\\') return true;
+      if (quote === '"' && (input[j] === '$' || input[j] === '`')) return true;
+      if (quote === '"' && input[j] === '\\' && input[j + 1] === '"') j++;
+    }
+  }
+  return false;
+}
+
+function tokenize(input) {
+  const tokens = [];
+  let text = '', active = false, dynamic = false, quoted = false, quote = '', escaped = false;
+  const emit = () => {
+    if (active) tokens.push({ text, dynamic, quoted });
+    text = ''; active = false; dynamic = false; quoted = false;
+  };
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (escaped) { text += c; active = true; escaped = false; continue; }
+    if (quote === 'ansi') {
+      if (c === "'") quote = '';
+      else if (c === '\\') { dynamic = true; if (i + 1 < input.length) i++; }
+      else text += c;
+      continue;
+    }
+    if (!quote && c === '$' && (input[i + 1] === "'" || input[i + 1] === '"')) {
+      quote = input[++i] === "'" ? 'ansi' : '"'; quoted = true; active = true; dynamic = true; continue;
+    }
+    if (quote === "'") {
+      if (c === "'") quote = '';
+      else text += c;
+      continue;
+    }
+    if (c === '\\') {
+      if (quote === '"' && !'$`"\\\n'.includes(input[i + 1])) { text += c; continue; }
+      escaped = true; active = true; continue;
+    }
+    if (quote === '"') {
+      if (c === '"') quote = '';
+      else { text += c; if (c === '$' || c === '`') dynamic = true; }
+      continue;
+    }
+    if (c === "'" || c === '"') { quote = c; quoted = true; active = true; continue; }
+    if (c === '$' || c === '`' || c === '*' || c === '?' || c === '[' || c === '~') dynamic = true;
+    if (c === '#' && !active) { while (i + 1 < input.length && input[i + 1] !== '\n') i++; continue; }
+    if (' \t\r'.includes(c)) { emit(); continue; }
+    if (';\n&|<>(){}'.includes(c)) {
+      emit();
+      let op = c;
+      if ((c === '&' || c === '|') && input[i + 1] === c) op += input[++i];
+      tokens.push({ op });
+      continue;
+    }
+    active = true; text += c;
+  }
+  if (quote || escaped) dynamic = true;
+  emit();
+  return tokens;
+}
+
+function heredocs(input) {
+  const lines = input.split('\n'), pending = [], nested = [];
+  const output = [];
+  for (const line of lines) {
+    if (pending.length) {
+      const document = pending[0];
+      if ((document.stripTabs ? line.replace(/^\t+/, '') : line) === document.end) pending.shift();
+      else if (!document.quoted) nested.push(...substitutions(line).nested);
+      output.push('');
+      continue;
+    }
+    output.push(line);
+    const tokens = tokenize(line);
+    for (let i = 0; i < tokens.length - 2; i++) {
+      if (tokens[i].op !== '<' || tokens[i + 1].op !== '<' || tokens[i + 2].op) continue;
+      let delimiter = tokens[i + 2];
+      let stripTabs = false;
+      if (delimiter.text.startsWith('-')) { stripTabs = true; delimiter = { ...delimiter, text: delimiter.text.slice(1) }; }
+      if (delimiter.text) pending.push({ end: delimiter.text, quoted: delimiter.quoted, stripTabs });
+      i += 2;
+    }
+  }
+  return { output: output.join('\n'), nested };
+}
+
+function directory(cwd, value) {
+  try {
+    let target = path.isAbsolute(value) ? path.parse(value).root : realpathSync(cwd);
+    for (const part of value.split(path.sep)) {
+      if (!part || part === '.') continue;
+      target = realpathSync(path.join(target, part));
+      if (!statSync(target).isDirectory()) return null;
+    }
+    return target;
+  } catch { return null; }
+}
+
+function localBranch(cwd, ref, deadline) {
+  if (!ref || ref.startsWith('-')) return false;
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return null;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  const result = spawnSync('git', ['show-ref', '--verify', '--quiet', `refs/heads/${ref}`], {
+    cwd, env, stdio: 'ignore', timeout: Math.max(1, Math.min(1500, remaining)),
+  });
+  return result.status === 0 ? true : result.status === 1 ? false : null;
+}
+
+function worktreeGuessRemote(cwd, deadline) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) return null;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  const result = spawnSync('git', ['config', '--bool', '--get', 'worktree.guessRemote'], {
+    cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, Math.min(1500, remaining)),
+  });
+  if (result.status === 1) return false;
+  if (result.status !== 0) return null;
+  return result.stdout.trim() === 'true';
+}
+
+function branchAction(cwd, words, command, deadline) {
+  const tokens = [...words];
+  let options = true, unknown = false, createCount = 0, ref, refDynamic = false;
+  const positional = [];
+  const addRef = token => { createCount++; ref = token?.text; refDynamic = !token || token.dynamic; };
+  let detach = false, listing = false, deleting = false, rename = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i], value = token.text;
+    if (options && value === '--') { options = false; continue; }
+    if (options && value.startsWith('-') && value !== '-') {
+      if (command === 'branch' && ['--list', '-l', '--show-current'].includes(value)) { listing = true; continue; }
+      if (command === 'branch' && ['-d', '-D', '--delete'].includes(value)) { deleting = true; continue; }
+      if (command === 'branch' && ['-m', '-M', '--move', '-c', '-C', '--copy'].includes(value)) { rename = true; continue; }
+      if ((command === 'checkout' || command === 'worktree') && (value === '-b' || value === '-B')) { addRef(tokens[++i]); continue; }
+      if ((command === 'checkout' || command === 'worktree') && /^-[bB].+/.test(value)) { addRef({ text: value.slice(2), dynamic: token.dynamic }); continue; }
+      if (command === 'switch' && ['-c', '-C', '--create', '--force-create'].includes(value)) { addRef(tokens[++i]); continue; }
+      if (command === 'switch' && /^-[cC].+/.test(value)) { addRef({ text: value.slice(2), dynamic: token.dynamic }); continue; }
+      if (command === 'switch' && /^--(?:create|force-create)=/.test(value)) { addRef({ text: value.slice(value.indexOf('=') + 1), dynamic: token.dynamic }); continue; }
+      if (command === 'wt' && ['-c', '--create'].includes(value)) { createCount++; continue; }
+      if (command === 'wt' && ['--base', '-b', '--path', '--format'].includes(value)) { if (!tokens[++i]) unknown = true; continue; }
+      if (command === 'wt' && /^--(?:base|path|format)=/.test(value)) continue;
+      if (command === 'wt' && ['--no-cd', '--no-hooks'].includes(value)) continue;
+      if (['--detach', '-d'].includes(value) && command !== 'branch') { detach = true; continue; }
+      if (['--track', '--no-track'].includes(value) && ['branch', 'worktree'].includes(command)) continue;
+      if (['-f', '--force'].includes(value) && ['branch', 'worktree'].includes(command)) continue;
+      if (value === '--lock' && command === 'worktree') continue;
+      unknown = true;
+      continue;
+    }
+    positional.push(token);
+  }
+  if (listing || deleting || detach) return null;
+  if (command === 'branch' && !rename && positional.length === 0) return null;
+  if (command === 'branch') {
+    ref = (rename ? positional.at(-1) : positional[0])?.text;
+    refDynamic = (rename ? positional.at(-1) : positional[0])?.dynamic ?? true;
+    if (rename) unknown = true;
+    if (positional.length > 2) unknown = true;
+    createCount = 1;
+  }
+  if (command === 'wt' && createCount) {
+    ref = positional[0]?.text; refDynamic = positional[0]?.dynamic ?? true;
+    if (positional.length !== 1) unknown = true;
+  }
+  if (createCount) {
+    if (createCount !== 1 || !ref || refDynamic || unknown || (command === 'worktree' && positional.length !== 1 && positional.length !== 2) || (['switch', 'checkout'].includes(command) && positional.length > 1)) {
+      return { kind: 'ambiguous', cwd, candidate: 'create' };
+    }
+    return { kind: 'create', cwd, ref };
+  }
+  if (unknown && (positional.length || command === 'worktree')) return { kind: 'ambiguous', cwd, candidate: 'create' };
+  if (command === 'worktree') {
+    if (!positional.length) return null;
+    const item = positional[1] ?? positional[0];
+    const target = positional[1] ? item.text : path.basename(item.text.replace(/[\\/]+$/, ''));
+    if (item.dynamic) return { kind: 'ambiguous', cwd, candidate: 'create' };
+    if (!issueRef(target)) return null;
+    const exists = localBranch(cwd, target, deadline);
+    if (exists === true) return null;
+    if (!positional[1] && exists === false && worktreeGuessRemote(cwd, deadline) === false) return { kind: 'create', cwd, ref: target };
+    return { kind: 'ambiguous', cwd, candidate: 'create' };
+  }
+  if (command === 'checkout' || command === 'switch' || command === 'wt') {
+    if (!positional.length) return null;
+    const target = positional[0];
+    if (target.dynamic) return { kind: 'ambiguous', cwd, candidate: 'create' };
+    if (!issueRef(target.text)) return null;
+    if (localBranch(cwd, target.text, deadline) === true) return null;
+    if (command === 'checkout') {
+      try { if (statSync(path.resolve(cwd, target.text), { throwIfNoEntry: false })) return null; } catch {}
+    }
+    return { kind: 'ambiguous', cwd, candidate: 'create' };
+  }
+  return null;
+}
+
+function classify(words, cwd, deadline) {
+  if (!words.length) return { action: null, changes: false };
+  let i = 0, uncertain = false;
+  while (i < words.length) {
+    const word = words[i].text;
+    if (assignment(word)) { if (!harmlessAssignments.has(word.slice(0, word.indexOf('='))) || words[i].dynamic) uncertain = true; i++; continue; }
+    if (name(word) === 'sudo') {
+      uncertain = true; i++;
+      while (words[i]?.text.startsWith('-')) {
+        const option = words[i++].text;
+        if (['-u', '-g', '-h', '-p', '-C', '-D', '-R', '--user', '--group', '--host', '--chdir'].includes(option)) i++;
+        if (option === '--') break;
+      }
+      continue;
+    }
+    if (name(word) === 'env' || name(word) === 'command') {
+      const prefix = name(word); i++;
+      if (prefix === 'command' && ['-v', '-V'].includes(words[i]?.text)) return { action: null, changes: false };
+      if (words[i]?.text === '--') i++;
+      else if (words[i]?.text.startsWith('-')) {
+        uncertain = true;
+        while (words[i]?.text.startsWith('-')) {
+          const option = words[i++].text;
+          if (prefix === 'env' && ['-u', '--unset', '-C', '--chdir', '-S', '--split-string'].includes(option)) i++;
+          if (option === '--') break;
+        }
+      }
+      continue;
+    }
+    break;
+  }
+  if (words[i]?.dynamic) return { action: { kind: 'unresolved' }, changes: true };
+  const executable = name(words[i]?.text ?? '');
+  const args = words.slice(i + 1);
+  const isStart = executable === 'issue-start' || executable === 'issue-start.mjs';
+  const scriptIndex = executable === 'node' ? args.findIndex(w => name(w.text) === 'issue-start.mjs') : -1;
+  if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.text === '--allow-pending-predecessors' && !w.dynamic)) return { action: { kind: 'override' }, changes: true };
+  if ((isStart || scriptIndex >= 0) && (isStart ? args : args.slice(scriptIndex + 1)).some(w => w.dynamic)) return { action: { kind: 'unresolved' }, changes: true };
+  if (isStart || scriptIndex >= 0) return supportedSegment(words, cwd)
+    ? { action: null, changes: true }
+    : { action: { kind: 'unresolved-managed', cwd }, changes: true };
+  if (executable === 'cd' || executable === 'pushd' || executable === 'popd') return { cd: args, uncertain: true, action: null, changes: false };
+  if (executable === 'wt' && args[0]?.text === 'switch') {
+    const action = branchAction(cwd, args.slice(1), 'wt', deadline);
+    return { action: uncertain && action?.kind === 'create' ? { ...action, kind: 'ambiguous', candidate: 'create' } : action, changes: true };
+  }
+  if (executable !== 'git') {
+    if (!['pwd', 'cat', 'ls', 'printf', 'echo', ':', 'if', 'then', 'fi', 'time'].includes(executable) && !supportedSegment(words, cwd)) return { action: { kind: 'unresolved-managed', cwd }, changes: true };
+    return { action: null, changes: false };
+  }
+  let j = 0, failed = false, dynamicDirectory = false;
+  while (j < args.length && args[j].text.startsWith('-')) {
+    const option = args[j++].text;
+    if (option === '-C') {
+      uncertain = true;
+      const value = args[j++];
+      if (!value) { failed = true; break; }
+      if (value.dynamic) { uncertain = true; dynamicDirectory = true; continue; }
+      if (dynamicDirectory && !path.isAbsolute(value.text)) continue;
+      const next = directory(cwd, value.text);
+      if (!next) { failed = true; break; }
+      cwd = next;
+    } else if (option.startsWith('-C')) { failed = true; break; }
+    else if (['--git-dir', '--work-tree', '-c', '--config-env'].includes(option)) {
+      uncertain = true;
+      const value = args[j++];
+      if (!value) failed = true;
+      else if (['--git-dir', '--work-tree'].includes(option) && value.dynamic) dynamicDirectory = true;
+    }
+    else if (/^(--git-dir|--work-tree|--config-env)=/.test(option)) {
+      uncertain = true;
+      if (/^--(?:git-dir|work-tree)=/.test(option) && args[j - 1].dynamic) dynamicDirectory = true;
+    }
+    else { uncertain = true; }
+  }
+  if (failed) return { action: null, changes: false, unreachable: true };
+  if (args[j]?.dynamic) return { action: { kind: 'unresolved' }, changes: true };
+  const sub = args[j++]?.text;
+  if (sub && !gitCommands.has(sub) && sub !== 'add') return { action: { kind: dynamicDirectory ? 'unresolved' : 'unresolved-managed', cwd }, changes: true };
+  let action = null, switched = null, changes = !['status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help'].includes(sub);
+  if (sub === 'commit' || (sub === 'merge' && args.slice(j).some(w => w.text === '--continue'))) action = { kind: 'commit', cwd };
+  else if (['switch', 'checkout', 'branch'].includes(sub)) {
+    action = branchAction(cwd, args.slice(j), sub, deadline);
+    const target = args[j];
+    let plainSwitch = ['switch', 'checkout'].includes(sub) && args.length === j + 1 && target && !target.dynamic && !target.text.startsWith('-');
+    if (plainSwitch && sub === 'checkout') {
+      try { plainSwitch = !statSync(path.resolve(cwd, target.text), { throwIfNoEntry: false }); }
+      catch { return { action: { kind: 'unresolved' }, changes: true }; }
+    }
+    if (plainSwitch && !uncertain && localBranch(cwd, target.text, deadline) === true) switched = { cwd, ref: target.text };
+    changes = Boolean(action) || (sub !== 'branch' && !plainSwitch);
+  } else if (sub === 'worktree' && args[j]?.text === 'add') {
+    action = branchAction(cwd, args.slice(j + 1), 'worktree', deadline); changes = true;
+  }
+  if (dynamicDirectory && (changes || ['branch', 'switch', 'checkout'].includes(sub))) action = { kind: 'unresolved' };
+  else if (uncertain && action && action.kind !== 'ambiguous') action = { ...action, kind: 'ambiguous', cwd, candidate: action.kind };
+  return { action, changes, switched };
+}
+
+function discoverCandidates(words, cwd, deadline) {
+  const commands = new Set(['commit', 'merge', 'branch', 'switch', 'checkout', 'worktree', 'status', 'log', 'show', 'diff', 'rev-parse', 'show-ref', 'ls-files', 'grep', 'describe', 'version', 'help']);
+  if (['printf', 'echo', 'print'].includes(name(words[0]?.text ?? ''))) return [];
+  for (let i = 0; i < words.length; i++) {
+    const executable = name(words[i].text);
+    if (!['git', 'wt'].includes(executable)) continue;
+    const direct = classify(words.slice(i), cwd, deadline);
+    const found = direct.nested ?? (direct.action ? [direct.action] : []);
+    if (found.length) return found.map(action => action.kind === 'override' ? action : { ...action, kind: 'ambiguous', candidate: action.candidate ?? action.kind });
+    if (executable !== 'git' || direct.unreachable) continue;
+    const args = words.slice(i + 1);
+    const index = args.findIndex(word => commands.has(word.text));
+    if (index < 0) continue;
+    const sub = args[index].text;
+    const rest = args.slice(index + 1);
+    let candidate = null;
+    if (sub === 'commit' || (sub === 'merge' && rest.some(word => word.text === '--continue'))) candidate = 'commit';
+    else if (['branch', 'switch', 'checkout'].includes(sub)) candidate = branchAction(cwd, rest, sub, deadline)?.kind;
+    else if (sub === 'worktree' && rest[0]?.text === 'add') candidate = branchAction(cwd, rest.slice(1), 'worktree', deadline)?.kind;
+    if (candidate) return [{ kind: 'ambiguous', cwd, candidate }];
+  }
+  return [];
+}
+
+export function shellActions(command, cwd, { deadline = Date.now() + 3500, worktree = () => null } = {}) {
+  if (typeof command !== 'string') return [];
+  const override = '--allow-pending-predecessors';
+  if (command.includes(override)) return [{ kind: 'override' }];
+  let normalized = '', quote = '';
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i];
+    if (quote === 'ansi') {
+      normalized += c;
+      if (c === '\\' && i + 1 < command.length) normalized += command[++i];
+      else if (c === "'") quote = '';
+      continue;
+    }
+    if (!quote && c === '$' && command[i + 1] === "'") { normalized += "$'"; i++; quote = 'ansi'; continue; }
+    if (c === '\\' && quote !== "'") {
+      if (command[i + 1] === '\n') { i++; continue; }
+      normalized += c;
+      if (i + 1 < command.length && (quote !== '"' || '$`"\\'.includes(command[i + 1]))) normalized += command[++i];
+      continue;
+    }
+    if ((c === "'" && quote !== '"') || (c === '"' && quote !== "'")) quote = quote ? '' : c;
+    normalized += c;
+  }
+  if (normalized.includes(override) || tokenize(normalized).some(token => token.text?.includes(override) || (token.dynamic && token.text?.includes('--allow-pending-')))) return [{ kind: 'override' }];
+  if (typeof cwd !== 'string') return [];
+  const documents = heredocs(normalized);
+  const expanded = substitutions(documents.output);
+  expanded.nested.push(...documents.nested);
+  const tokens = tokenize(expanded.output);
+  const segments = [];
+  let words = [], targets = [], preceding = null, redirection = false, outputRedirect = false, unresolvedOutput = false, redirectTarget = '';
+  for (const token of tokens) {
+    if (!token.op) {
+      if (redirectTarget) {
+        if (redirectTarget === '>') {
+          if (token.dynamic) unresolvedOutput = true;
+          else targets.push(token.text);
+        }
+        redirectTarget = '';
+      } else words.push(token);
+      continue;
+    }
+    if (token.op === '<' || token.op === '>') { redirection = true; outputRedirect ||= token.op === '>'; redirectTarget = token.op; continue; }
+    if (redirectTarget === '>') unresolvedOutput = true;
+    segments.push({ words, targets, preceding, following: token.op, redirection, outputRedirect, unresolvedOutput });
+    words = []; targets = []; preceding = token.op; redirection = false; outputRedirect = false; unresolvedOutput = false; redirectTarget = '';
+  }
+  if (redirectTarget === '>') unresolvedOutput = true;
+  segments.push({ words, targets, preceding, following: null, redirection, outputRedirect, unresolvedOutput });
+  const unsafeSyntax = reinterpretedSyntax(normalized);
+  const allWords = tokenize(normalized).filter(token => !token.op);
+  const unsafe = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords)
+    || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
+    || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
+  const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline, worktree }).map(action => {
+    if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
+    return action;
+  }));
+  if (unsafeSyntax || tokens.some(token => token.op === '>')) actions.push({ kind: 'unresolved-managed', cwd });
+  if (unsafe && allWords.some(word => /^(?:-C|--(?:chdir|git-dir|work-tree)(?:=|$))/.test(word.text))) {
+    actions.push({ kind: 'ambiguous', cwd });
+  }
+  let current = cwd, uncertain = false, stateChanged = false;
+  const inspected = new Set(), switched = new Map();
+  for (const [index, segment] of segments.entries()) {
+    if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
+    const result = classify(segment.words, current, deadline);
+    const root = switched.size || result.switched ? worktree(current) : null;
+    const ref = switched.get(root);
+    if ((result.changes || segment.unresolvedOutput || (segment.outputRedirect && !segment.targets.length)) && ref) actions.push({ kind: 'create', cwd: current, ref });
+    for (const target of segment.targets) actions.push({ kind: 'target', cwd: current, target, switched: new Map(switched) });
+    if (result.switched && root) switched.set(root, result.switched.ref);
+    if (result.changes && !result.action && !result.unreachable && name(segment.words[0]?.text ?? '') !== 'node') {
+      actions.push({ kind: 'managed-ambiguous', cwd: current });
+    }
+    if (result.cd) {
+      const args = result.cd[0]?.text === '--' ? result.cd.slice(1) : result.cd;
+      const target = args[0];
+      const explicit = target && (path.isAbsolute(target.text) || target.text.startsWith('./') || target.text.startsWith('../'));
+      const bareCd = name(segment.words[0]?.text ?? '') === 'cd' && !process.env.CDPATH;
+      const allowed = args.length === 1 && !target.dynamic && (explicit || bareCd);
+      const next = allowed ? directory(current, target.text) : null;
+      if (!next && segments.slice(index + 1).some(item => item.words.length)) actions.push({ kind: 'unresolved' });
+      let logical = null;
+      try { if (allowed) logical = realpathSync(path.resolve(current, target.text)); } catch {}
+      uncertain = true;
+      if (next && next === logical) current = next;
+      continue;
+    }
+    const complex = segment.redirection || (segment.preceding && !['&&', ';', '\n'].includes(segment.preceding)) || (segment.following && !['&&', ';', '\n'].includes(segment.following));
+    if (!result.action && !result.nested && !['printf', 'echo', 'print'].includes(name(segment.words[0]?.text ?? ''))
+      && segment.words.some(word => ['cd', 'pushd', 'popd'].includes(name(word.text)))) uncertain = true;
+    const found = result.nested ?? (result.action ? [result.action] : discoverCandidates(segment.words, current, deadline));
+    for (let action of found) {
+      if (!['override', 'unresolved', 'unresolved-managed', 'ambiguous'].includes(action.kind) && (complex || uncertain || stateChanged)) action = { ...action, kind: 'ambiguous', candidate: action.kind };
+      actions.push(action);
+    }
+    if (result.changes) stateChanged = true;
+  }
+  return actions;
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 473,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "114c4061826ea4d1099c6b9ff4a5bee2b7554073",
+  "reviewedSha": "3f97d1002665b04d16c5aeff7aebbfc9263daa2a",
+  "coverage": {
+    "total_files": 35,
+    "reviewed_files": 35,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/start-gate.mjs",
+      "start_line": 170,
+      "end_line": 173,
+      "category": "bug",
+      "severity": "high",
+      "content": "셸 분류가 지원하지 않는 명령을 managed-ambiguous로 넘기면 이 분기는 현재 브랜치나 ready 기록을 확인하지 않고 관리 저장소 전체에서 거부한다. 따라서 main이나 gate가 준비된 이슈 브랜치에서도 node --test 같은 정상 검증 명령을 사용할 수 없어 정상 입력 회귀 방지 기준을 충족하지 못한다. 임시 main 저장소의 공개 hook 입력에서 실제 deny를 확인했다."
+    },
+    {
+      "path": "hooks/start-gate.mjs",
+      "start_line": 135,
+      "end_line": 140,
+      "category": "bug",
+      "severity": "medium",
+      "content": "경로 검사 중 Git 실행 실패 등 내부 오류가 발생하면 진단 후 허용하는 대신 오류를 숨기고 불확실성 거부를 반환한다. 셸 검사도 169행에서 같은 방식으로 처리한다. 입력을 해석할 수 없는 경우를 보수적으로 거부한다는 셸 정책과 별개로 내부 오류는 진단하고 허용해야 한다는 이슈 완료 기준에 어긋난다."
+    }
+  ]
+}

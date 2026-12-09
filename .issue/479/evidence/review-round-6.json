@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 479,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "786071d63fde1b7557f8c82e44eed5fb4e12519c",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 12,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 260,
+      "end_line": 264,
+      "category": "bug",
+      "severity": "high",
+      "content": "승인 계획을 확인한 뒤 milestones()의 원격 조회 중 기존 버전 라벨이 삭제되면 복구 범위가 바뀌어도 이를 다시 검사하기 전에 누락된 마일스톤을 POST로 생성한다. 재현 테스트에서 미리보기 후 삭제를 milestones GET에 주입하고 마일스톤을 하나 없애자 원격 POST가 실행된 뒤에야 라벨 승인 오류로 종료했다. 승인된 복구 범위와 실행 직전 상태가 다를 때 원격 쓰기 전에 중단해야 하는 조건을 위반한다."
+    },
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 55,
+      "end_line": 62,
+      "category": "bug",
+      "severity": "medium",
+      "content": "완료된 등록의 원격 이슈에서 버전 라벨이 나중에 삭제되어 verify가 라벨 누락과 VERIFY=failed를 보고해도 ledger의 versionLabelDone은 true로 남는다. 따라서 이어서 status를 호출하면 VERSION_LABEL_PENDING=[] 및 PLAN_COMPLETE=1을 출력한다. 기준 브랜치에도 원격 누락이 상태에 반영되지 않는 문제가 있었고, 이번 versionLabelDone 도입 후에도 재현된다. 라벨 검증 실패가 완료 판정에 반영되지 않아 복구가 필요한 계획을 완료로 표시한다."
+    }
+  ]
+}

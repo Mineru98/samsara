@@ -42,7 +42,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 
 ### 중단된 등록 이어 가기
 
-`issue-plan.mjs status <plan.json>` 은 원격을 읽지 않고 계획 폴더의 `ledger.json` 으로 남은 일을 보여 줍니다. 미완료여도 exit 0 이므로 `PLAN_COMPLETE` 로 판정합니다.
+`issue-plan.mjs status <plan.json>` 은 계획 폴더의 `ledger.json` 으로 남은 일을 보여 줍니다. ledger가 완료 상태이면 원격 이슈의 버전 라벨도 확인합니다. 라벨이 없거나 조회에 실패하면 사유와 함께 미완료로 표시합니다. 미완료여도 exit 0 이므로 `PLAN_COMPLETE` 로 판정합니다. 제목·본문·마일스톤 등 다른 원격 상태는 `verify` 로 확인합니다.
 
 | 출력 | 남은 일 |
 | --- | --- |
@@ -50,9 +50,10 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 | `UNRESOLVED` | 등록된 이슈 중 본문 또는 관계 연결 처리가 끝나지 않은 key |
 | `MILESTONE_PENDING` | 마일스톤을 배정하지 못한 key |
 | `TRACKING_PENDING` | `1` 이면 추적 이슈가 없음 |
+| `VERSION_LABEL_PENDING` | 버전 라벨 확인이 미완료인 key |
 | `PLAN_COMPLETE` | `1` 이면 남은 일이 없음 |
 
-`issue-plan.mjs register <plan.json>` 을 다시 실행하면 이미 만든 이슈는 다시 만들지 않습니다. 생성이 확실히 실패한 항목은 다시 시도하고, 선행이 아직 없는 항목은 보류합니다. 중복 후보 때문에 멈췄으면 [중복 검토 파일](../skills/issue-plan/references/plan-format.md#중복-검토)을 쓰고 승인받은 뒤 다시 실행합니다.
+재개할 때는 `issue-plan.mjs register <plan.json> --dry-run` 의 `VERSION_LABEL_PLAN` 을 확인하고 실행을 승인합니다. 출력된 `VERSION_LABEL_APPROVAL` 값을 `issue-plan.mjs register <plan.json> --approve-label-plan <값>` 에 전달합니다. 상태가 바뀌었다면 다시 미리보고 승인합니다. 이미 만든 이슈는 다시 만들지 않습니다. 생성이 확실히 실패한 항목은 다시 시도하고, 선행이 아직 없는 항목은 보류합니다. 중복 후보 때문에 멈췄으면 [중복 검토 파일](../skills/issue-plan/references/plan-format.md#중복-검토)을 쓰고 승인받은 뒤 다시 실행합니다.
 
 **등록을 시작한 뒤에는 `plan.json` 과 본문 초안을 고치지 않습니다.** `ledger.json` 에 두 내용의 해시가 있어 `register`·`status`·`verify`·`project`·`sync` 가 모두 멈춥니다.
 
@@ -63,7 +64,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 - 이슈가 있으면 `issue-plan.mjs resolve <plan.json> <key> --adopt <번호>` 로 채택합니다. 저장소 URL과 제목이 계획과 같고 다른 항목에 사용하지 않은 번호여야 합니다. 이슈 본문은 최초 전송 본문 또는 attribution 정리 결과와 같아야 합니다. 열린 이슈에는 유효한 `status:` 라벨이 하나 있어야 합니다. 누락되었다면 이슈 상태를 확인하고 적절한 라벨을 직접 추가한 뒤 채택을 재시도합니다. 조건이 맞지 않으면 로컬 기록을 바꾸지 않습니다.
 - 이슈가 실제로 생성되지 않았음을 확인했다면 `issue-plan.mjs resolve <plan.json> <key> --discard` 로 로컬 기록을 폐기합니다. 원격 이슈는 삭제하지 않으며 다음 등록에서 다시 생성하므로 확인하지 않고 폐기하면 중복될 수 있습니다.
 
-이후 `register`, `status`, `verify` 를 차례로 실행합니다. 채택한 일반 이슈는 최초 본문을 보존하며 관계 연결과 마일스톤·본문 처리를 다시 시도합니다. 원격 본문이 바뀌었다면 덮어쓰지 않고 중단합니다.
+이후 등록을 다시 미리보고 필요한 라벨 계획을 승인한 다음 `register`, `status`, `verify` 를 차례로 실행합니다. 채택한 일반 이슈는 최초 본문을 보존하며 관계 연결과 마일스톤·본문 처리를 다시 시도합니다. 원격 본문이 바뀌었다면 덮어쓰지 않고 중단합니다.
 
 **`verify` 가 라벨 누락을 보고하는 경우.** `version:*` 라벨을 만들지 못하면 이슈가 그 라벨 없이 만들어집니다. `register` 를 다시 실행해도 보강하지 않으므로 GitHub 에서 라벨을 붙이고 `issue-plan.mjs verify <plan.json>` 을 다시 실행합니다.
 

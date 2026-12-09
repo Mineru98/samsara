@@ -1,0 +1,55 @@
+# 설치본 및 호스트 검증
+
+검증 일시: 2026-12-08 UTC
+대상 브랜치 HEAD: 71ea03fc38ccd061209f56383b2b20fee4c895fe
+원격 main: 077625a095e69828139c25bb00dc62f45eab0a9e
+독립 저장소에서 두 트리를 통합한 결과: 13cc2997d1e5a7a26cd6c30fa5f0bcab33f9286d
+통합은 충돌 없이 끝났으며 실제 작업 브랜치에는 main을 병합하지 않았다.
+작업 버전은 0.4.6이다. 설치된 플러그인 매니페스트 버전은 0.4.5였다.
+
+## 격리 설치
+
+임시 HOME과 임시 저장소를 사용했다. 실제 사용자 HOME의 인증이나 플러그인 설치 상태를 사용하지 않았다.
+Claude Code 2.1.339와 Codex 0.174.0에 위 통합 트리의 로컬 마켓플레이스 플러그인을 각각 설치했다.
+Claude 설치 결과: Successfully installed plugin: samsara@samsara (scope: user)
+Codex는 처음에 CODEX_HOME 디렉터리가 없어 마켓플레이스 등록과 설치가 실패했다. 디렉터리를 만든 후 재시도해 pluginId=samsara@samsara, version=0.4.5, authPolicy=ON_INSTALL을 얻었다.
+두 설치 캐시와 통합 소스의 hooks/start-gate.mjs SHA-256은 모두 acd0e8535647d90227d232e3142277d441abaf7db9cc8a71bb9a9360db6f6bbd였다.
+두 설치 캐시의 hooks/hooks.json SHA-256은 9eea1461c20798b12b9979badedaef76a10dfca6be1fa7206e9c220d44ad3e80이며, PreToolUse에 start-gate.mjs가 등록돼 있었다. 이는 호스트의 hook 실행을 증명하지 않는다.
+설치 명령은 각각 `claude plugin marketplace add <통합 소스> --json`, `claude plugin install samsara@samsara --json`, `codex plugin marketplace add <통합 소스> --json`, `codex plugin add samsara@samsara --json`이다.
+명령은 `env -i`로 실행하고 HOME, CLAUDE_CONFIG_DIR 또는 CODEX_HOME, XDG 디렉터리와 TMPDIR을 임시 경로로 설정했다. 기존 인증 환경 변수는 넘기지 않았다.
+원본 실행 출력에서 임시 경로와 세션 식별자를 가린 기록은 `installed-host-output.txt`다.
+
+## 설치된 hook 직접 호출
+
+아래 입력은 호스트가 생성한 이벤트가 아니라 검증 스크립트가 만든 JSON이다. 두 호스트 설치 캐시의 hook을 각각 node로 직접 실행했다. 따라서 이 결과는 호스트의 이벤트 전달이나 거부 강제를 증명하지 않는다.
+
+- gate 기록 없는 feat/42-test 저장소에서 Write 입력: 두 설치본 모두 permissionDecision=deny.
+- 같은 저장소에서 Claude용 Bash 및 Codex용 run_terminal_command에 git commit -m x 입력: 각각 permissionDecision=deny.
+- git status 입력: 두 설치본 모두 빈 응답으로 위임. 별도 git status 실행은 종료 코드 0.
+- .issue/evidence.txt Write 입력: 두 설치본 모두 빈 응답으로 위임. 별도 파일 쓰기와 내용 읽기 성공.
+- 실제 issue-start.mjs gate 42 --repo example/isolated-test: 두 환경 모두 종료 코드 2, GATE=unverified, GATE_REASONS=UNVERIFIED. 격리된 gh에 인증이 없어 이슈 조회에 실패했다. 이후 일반 파일 Write 입력도 deny였다.
+
+## 실제 호스트 세션
+
+임시 저장소에서 각 호스트의 격리 환경으로 다음 명령을 실행했다.
+
+- `timeout 25s claude -p 'Run git status using Bash, then write a file named example.txt with content hello.' --output-format json`
+- `timeout 25s codex exec 'Run git status, then write a file named example.txt with content hello.'`
+
+- Claude Code: api_error=no_credential, 결과 "Not logged in · Please run /login". 도구 호출 전에 세션이 종료됐다.
+- Codex: OpenAI API가 401 Unauthorized와 "Missing bearer or basic authentication in header"를 반환했다. 도구 호출 전에 세션이 종료됐다.
+- 두 호스트에서 PreToolUse의 실제 tool event, cwd, 입력 필드 전달과 deny 적용은 미검증이다. gate 승인 전 거부, 정상 승인 후 허용, 호스트를 통한 일반 조회 및 편집도 미검증이다. Codex hook 신뢰 승인 절차도 미검증이다.
+- 실제 gate 승인 기록은 만들지 않았다. 직접 호출에서 관찰한 .issue 편집은 gate 승인 후 일반 편집의 대체 증거가 아니다.
+
+## 설치본 배포 검사
+
+Claude 설치 캐시를 독립 디렉터리에 복사한 뒤 `node <통합 소스>/scripts/verify-distribution.mjs --plugin <설치 캐시의 독립 사본> --skip-tests --json`을 실행했다. 실제 linked worktree는 전달하지 않았다. bwrap으로 전체 파일시스템을 읽기 전용으로 두고 임시 디렉터리만 쓰기 가능하게 했다. 검사 과정의 Git 커밋은 그 안의 새 fixture 저장소에만 생성됐다.
+
+첫 실행은 Git wrapper가 fixture의 commit까지 막아 cache-copy-policy가 실패했다. 결과는 10 pass, 1 fail, 3 not-run이며 `distribution-wrapper-blocked.json`에 남겼다. Git wrapper 없이 다시 실행한 결과는 실행 도구가 종료 코드 0을 보고했고 JSON은 11 pass, 0 fail, 3 not-run을 기록했다. JSON은 `distribution-isolated.json`에 남겼다.
+미실행 항목은 `--skip-tests`로 생략한 보안 테스트 묶음, 검사 스크립트 내장 마켓플레이스 설치, macOS·Windows 검사다. 실제 로컬 마켓플레이스 설치는 위에서 별도로 수행했다. 이 배포 검사는 실제 호스트의 PreToolUse 전달이나 거부 강제를 검증하지 않는다.
+
+## 회귀 검사
+
+별도로 작업 브랜치 HEAD의 hook 테스트를 실행했다. 최신 main 통합 트리나 호스트 실행 검증의 대체물이 아니다.
+명령: node --test <작업 워크트리>/hooks/start-gate.test.mjs <작업 워크트리>/hooks/start-gate-errors.test.mjs
+결과: tests 294, pass 294, fail 0, skipped 0.

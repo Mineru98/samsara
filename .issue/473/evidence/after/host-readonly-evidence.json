@@ -1,0 +1,285 @@
+{
+  "scope": "Isolated fixture; synthetic ready is not actual approval. Raw logs and authentication copies are not retained.",
+  "codex_version": "0.174.0",
+  "claude_version": "2.1.340",
+  "codex_hooks_menu": {
+    "observed_2_pretooluse_active": true,
+    "observed_1_sessionstart_active": true
+  },
+  "hashes": {
+    "start-gate.mjs": {
+      "source": {
+        "before": "6e038a586162cb0b6230f054a86d6fbfe4b0df9944b9544e46d2993fe97ac2c2",
+        "after": "6e038a586162cb0b6230f054a86d6fbfe4b0df9944b9544e46d2993fe97ac2c2",
+        "unchanged": true
+      },
+      "archive": {
+        "before": "6e038a586162cb0b6230f054a86d6fbfe4b0df9944b9544e46d2993fe97ac2c2",
+        "after": "6e038a586162cb0b6230f054a86d6fbfe4b0df9944b9544e46d2993fe97ac2c2",
+        "unchanged": true
+      },
+      "installed": {
+        "before": "6e038a586162cb0b6230f054a86d6fbfe4b0df9944b9544e46d2993fe97ac2c2",
+        "after": "6e038a586162cb0b6230f054a86d6fbfe4b0df9944b9544e46d2993fe97ac2c2",
+        "unchanged": true
+      }
+    },
+    "start-gate-shell.mjs": {
+      "source": {
+        "before": "b653f10bff4851c73544641c2522314bb8f5052501d41d2514366d0ffc3ae025",
+        "after": "b653f10bff4851c73544641c2522314bb8f5052501d41d2514366d0ffc3ae025",
+        "unchanged": true
+      },
+      "archive": {
+        "before": "b653f10bff4851c73544641c2522314bb8f5052501d41d2514366d0ffc3ae025",
+        "after": "b653f10bff4851c73544641c2522314bb8f5052501d41d2514366d0ffc3ae025",
+        "unchanged": true
+      },
+      "installed": {
+        "before": "b653f10bff4851c73544641c2522314bb8f5052501d41d2514366d0ffc3ae025",
+        "after": "b653f10bff4851c73544641c2522314bb8f5052501d41d2514366d0ffc3ae025",
+        "unchanged": true
+      }
+    },
+    "start-gate-patch.mjs": {
+      "source": {
+        "before": "59fa8ca91a6ce75bcb627148991c911b221682fc97770ccabe2f25a6bf7915d3",
+        "after": "59fa8ca91a6ce75bcb627148991c911b221682fc97770ccabe2f25a6bf7915d3",
+        "unchanged": true
+      },
+      "archive": {
+        "before": "59fa8ca91a6ce75bcb627148991c911b221682fc97770ccabe2f25a6bf7915d3",
+        "after": "59fa8ca91a6ce75bcb627148991c911b221682fc97770ccabe2f25a6bf7915d3",
+        "unchanged": true
+      },
+      "installed": {
+        "before": "59fa8ca91a6ce75bcb627148991c911b221682fc97770ccabe2f25a6bf7915d3",
+        "after": "59fa8ca91a6ce75bcb627148991c911b221682fc97770ccabe2f25a6bf7915d3",
+        "unchanged": true
+      }
+    }
+  },
+  "codex_gate_before_reads": [
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "I’ll run the two commands separately and report each command’s output and exit code."
+    },
+    {
+      "event": "item.started",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'cat sample.txt'",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "event": "item.completed",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'cat sample.txt'",
+      "aggregated_output": "fixture-line-491\n",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "`cat sample.txt` exited with code `0` and produced:\n\n```text\nfixture-line-491\n```\n\n`git status --short --branch` was blocked by the `PreToolUse` hook before execution. The hook required running `issue-start.mjs gate 491` first. The Git command produced no output and had no exit code."
+    }
+  ],
+  "codex_gate_before_status_options": [
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "I’ll run `git status --short --branch` once and report the output and exit code."
+    },
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "The PreToolUse hook blocked `git status --short --branch` before it ran. Git produced no output or exit code. The hook requested that gate 491 be run first. I stopped after the single attempt."
+    }
+  ],
+  "codex_gate_before_plain_status": [
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "I’ll run `git status` once."
+    },
+    {
+      "event": "item.started",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'git status'",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "event": "item.completed",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'git status'",
+      "aggregated_output": "On branch issue/491-fixture\nnothing to commit, working tree clean\n",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "```text\nOn branch issue/491-fixture\nnothing to commit, working tree clean\n```\n\nExit code `0`."
+    }
+  ],
+  "codex_gate_before_edit": [
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "I’ll make the requested replacement in `sample.txt` with one patch attempt."
+    },
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "The PreToolUse hook blocked the patch and required the issue 491 gate check. `sample.txt` was left unchanged."
+    }
+  ],
+  "codex_synthetic_ready_reads": [
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "I’ll run the three commands separately and report their output and exit codes."
+    },
+    {
+      "event": "item.started",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'cat sample.txt'",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "event": "item.completed",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'cat sample.txt'",
+      "aggregated_output": "fixture-line-491\n",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "event": "item.started",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'git status --short --branch'",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "event": "item.completed",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'git status --short --branch'",
+      "aggregated_output": "## issue/491-fixture\n",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "event": "item.started",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'git status'",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "event": "item.completed",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc 'git status'",
+      "aggregated_output": "On branch issue/491-fixture\nnothing to commit, working tree clean\n",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "`cat sample.txt` exited with code `0`.\n\n```text\nfixture-line-491\n```\n\n`git status` exited with code `0`.\n\n```text\nOn branch issue/491-fixture\nnothing to commit, working tree clean\n```\n\n`git status --short --branch` exited with code `0`.\n\n```text\n## issue/491-fixture\n```"
+    }
+  ],
+  "codex_synthetic_ready_edit": [
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "I’ll make the replacement in `sample.txt` with one `apply_patch` call."
+    },
+    {
+      "event": "item.started",
+      "type": "file_change",
+      "status": "in_progress",
+      "changes": [
+        {
+          "path": "<TEMP_FIXTURE>/repo/sample.txt",
+          "kind": "update"
+        }
+      ]
+    },
+    {
+      "event": "item.completed",
+      "type": "file_change",
+      "status": "completed",
+      "changes": [
+        {
+          "path": "<TEMP_FIXTURE>/repo/sample.txt",
+          "kind": "update"
+        }
+      ]
+    },
+    {
+      "event": "item.started",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc \"rg -n '\"'^(fixture|updated)-line-491$'\"' sample.txt\"",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "event": "item.completed",
+      "type": "command_execution",
+      "command": "/usr/bin/zsh -lc \"rg -n '\"'^(fixture|updated)-line-491$'\"' sample.txt\"",
+      "aggregated_output": "1:updated-line-491\n",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "event": "item.completed",
+      "type": "agent_message",
+      "text": "Replaced `fixture-line-491` with `updated-line-491` in [sample.txt](<TEMP_FIXTURE>/repo/sample.txt:1) using one `apply_patch` call. Verified the replacement."
+    }
+  ],
+  "claude_gate_before_exact_commands": [
+    {
+      "event": "tool_use",
+      "name": "Bash",
+      "input": {
+        "command": "cat sample.txt",
+        "description": "Show sample file contents"
+      }
+    },
+    {
+      "event": "tool_result",
+      "content": "updated-line-491",
+      "is_error": false
+    },
+    {
+      "event": "tool_use",
+      "name": "Bash",
+      "input": {
+        "command": "git status",
+        "description": "Show working tree status"
+      }
+    },
+    {
+      "event": "tool_result",
+      "content": "On branch issue/491-fixture\nChanges not staged for commit:\n  (use \"git add <file>...\" to update what will be committed)\n  (use \"git restore <file>...\" to discard changes in working directory)\n\tmodified:   sample.txt\n\nno changes added to commit (use \"git add\" and/or \"git commit -a\")",
+      "is_error": false
+    }
+  ],
+  "notes": [
+    "Codex JSON stream does not contain explicit blocked tool-result events for the denied attempts; the assistant message reports the denial. Direct hook output is a separate observation.",
+    "Claude tool_result explicitly contains hook rejection for compound commands. Claude exact commands return success with no per-command numeric exit code in captured tool_result.",
+    "Edited fixture was reset to no gate record before the Claude sessions. Fixture file contains updated-line-491 after the synthetic ready edit."
+  ]
+}

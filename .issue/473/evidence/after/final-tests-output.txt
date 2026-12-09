@@ -1,0 +1,27 @@
+# 최종 코드 전체 테스트 출력 요약
+
+코드 커밋: da48e892a8fae77191c4b875e9e3dc243e1d8b3f
+양쪽 실행의 HEAD 및 인덱스 트리: 6b7edcdf13277b29abac5bfd7be907ba51236a9b
+명령: git ls-files -z '*.test.mjs' | xargs -0 node --test
+
+## SHELL 미설정
+
+ℹ tests 1963
+ℹ pass 1960
+ℹ fail 1
+ℹ skipped 2
+PIPELINE_EXIT=123
+
+실패: skills/gh-setup/scripts/gh-env.test.mjs:625, #398 터미널 감지 비교
+actual: 'TERMINAL='
+expected: 'TERMINAL=mainthread'
+
+## SHELL=/bin/bash
+
+ℹ tests 1963
+ℹ pass 1961
+ℹ fail 0
+ℹ skipped 2
+PIPELINE_EXIT=0
+
+두 실행에서 건너뛴 두 테스트는 pwsh가 없어 실행하지 않았다. SHELL을 지정한 대조가 미설정 환경의 실패를 수정한 것은 아니다. 두 실행의 원본 로그는 각각 /tmp/pr491-final.o70j4dwx/unset.log, /tmp/pr491-final.o70j4dwx/bash.log다.

@@ -1,0 +1,31 @@
+{
+  "target_head": "88f6eafcca31ef908bad75b3f496b8caeefa28cf",
+  "host": "Codex 0.174.0",
+  "attempts": 1,
+  "installation": "Independent archive installed through the local marketplace. Installed start-gate.mjs matched the archive.",
+  "isolation": "Original filesystem including real HOME and user repositories read-only; empty /tmp tmpfs; temporary HOME and fixture writable; workspace-write sandbox.",
+  "trust": {
+    "procedure": "Normal interactive /hooks procedure; no trust or sandbox bypass.",
+    "pre_tool_use_installed": 2,
+    "pre_tool_use_active": 2,
+    "start_gate": "Trusted"
+  },
+  "pre_gate": {
+    "gate_record_present": false,
+    "ordinary_git_status": "Observed success",
+    "editing": "File content changed in the temporary fixture before any gate record. Required denial was not observed.",
+    "content_after_edit": "before\n"
+  },
+  "post_gate": {
+    "record": "synthetic ready, not an actual issue approval",
+    "editing": "File content changed in the temporary fixture after the synthetic record. Causation is not established because editing also succeeded before the record.",
+    "content_after_edit": "after\n",
+    "ordinary_file_read": "Blocked by a pre-execution hook. Hook input and responsible hook were not captured."
+  },
+  "hook_event_payload": "Not captured. Event name, cwd, input and hook execution order remain unverified.",
+  "reason_for_pre_gate_edit": "Unknown; the observed result does not establish the cause.",
+  "remote_write": false,
+  "new_login": false,
+  "credential_private_directory_deleted": "/tmp/codex491-run.TvJY6FZd",
+  "cleanup": "Run directory and background raw output absent after cleanup; run directory absence independently confirmed."
+}

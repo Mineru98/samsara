@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 479,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "17cec753e0bef2000a688104e390e8cad7b215f0",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 238,
+      "end_line": 244,
+      "category": "bug",
+      "severity": "high",
+      "content": "재개 여부를 created 항목의 존재만으로 판단하므로 첫 이슈 생성이 확정 실패하여 ledger에 failed 항목만 남은 경우 재실행이 최초 실행으로 취급된다. 그 사이 저장소 버전 라벨이 삭제되면 dry-run은 create:true를 표시하지만 승인 옵션 없는 register도 통과하여 issue-create가 라벨을 새로 만들고 이슈를 등록한다. 가짜 GitHub 테스트에서 첫 이슈의 HTTP 422 실패 후 라벨을 삭제하고 재실행해 무승인 label create와 성공 종료를 확인했다. 기존 ledger가 있는 실패·불확실 재개도 승인 검사 대상이어야 한다."
+    },
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 243,
+      "end_line": 245,
+      "category": "bug",
+      "severity": "high",
+      "content": "라벨 생성 승인 검사를 등록 시작 시 한 번만 수행한다. 부분 등록 상태에서 미리보기와 이 검사 시 라벨이 존재했지만 이후 외부에서 삭제되면, 뒤따르는 미등록 이슈의 issue-create는 자체 ensureVersionLabel을 통해 승인 없이 라벨을 생성한다. reconcileVersionLabel의 승인 검사는 그 뒤에 실행되므로 우회된다. 가짜 GitHub에서 마일스톤 목록 조회 시 라벨을 삭제하자 create:false 미리보기 후 승인 옵션 없는 재개가 label create를 실행하고 성공 종료했다. 로컬 저장소 잠금은 외부 GitHub 변경을 막지 못하므로 실제 생성 경로에서도 승인을 강제해야 한다."
+    }
+  ]
+}

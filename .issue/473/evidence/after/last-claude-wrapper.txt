@@ -1,0 +1,11 @@
+const fs = require('fs');
+const { spawnSync } = require('child_process');
+const input = fs.readFileSync(0);
+const prefix = process.env.CAPTURE_DIR + '/' + process.pid;
+fs.writeFileSync(prefix + '.stdin', input, {mode: 0o600});
+const out = spawnSync(process.execPath, [process.argv[2]], {input, maxBuffer: 10485760});
+if (out.stdout) { fs.writeFileSync(prefix + '.stdout', out.stdout, {mode: 0o600}); process.stdout.write(out.stdout); }
+if (out.stderr) { fs.writeFileSync(prefix + '.stderr', out.stderr, {mode: 0o600}); process.stderr.write(out.stderr); }
+fs.writeFileSync(prefix + '.status', JSON.stringify({status:out.status,signal:out.signal,error:out.error ? out.error.code : null}), {mode:0o600});
+if (out.signal) process.kill(process.pid, out.signal);
+else process.exit(out.status === null ? 1 : out.status);

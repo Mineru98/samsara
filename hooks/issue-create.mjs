@@ -1,10 +1,10 @@
 import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { findRepoRoot } from '../skills/issue-create/scripts/issue-common.mjs';
 import { resolveCreateMode } from '../skills/issue-create/scripts/issue-create.mjs';
 
-// Recognize simple commands and literal cd paths without executing shell input.
-function* creationDirectories(command, cwd) {
+export function* shellCommands(command, cwd) {
   const words = [];
   const heredocs = [];
   let heredoc;
@@ -34,7 +34,7 @@ function* creationDirectories(command, cwd) {
       continue;
     }
     const execute = operator === '&&' ? status !== false : operator === '||' ? status !== true : true;
-    if (execute && isCreate(words)) yield cwd;
+    if (execute && words.length) yield { cwd, words: [...words] };
     if (execute && words.length) {
       const { args, redirectOk } = commandArguments(words, cwd);
       if (redirectOk === false) {
@@ -82,7 +82,7 @@ function* creationDirectories(command, cwd) {
       heredocs.length = 0;
     }
   }
-  if ((operator !== '&&' || status !== false) && (operator !== '||' || status !== true) && isCreate(words)) yield cwd;
+  if ((operator !== '&&' || status !== false) && (operator !== '||' || status !== true) && words.length) yield { cwd, words: [...words] };
 }
 
 function commandArguments(words, cwd) {
@@ -122,7 +122,7 @@ function commandArguments(words, cwd) {
 
 function isCreate(words) {
   const offset = words[0] === 'command' ? 1 : 0;
-  return words[offset] === 'gh' && words[offset + 1] === 'issue' && words[offset + 2] === 'create';
+  return words[offset] === 'gh' && words[offset + 1] === 'issue' && ['create', 'new'].includes(words[offset + 2]);
 }
 
 function check(input) {
@@ -131,7 +131,8 @@ function check(input) {
   const command = (input.tool_input ?? input.toolInput)?.command;
   if (typeof command !== 'string') return;
   let deny = false;
-  for (const cwd of creationDirectories(command, input.cwd)) {
+  for (const { cwd, words } of shellCommands(command, input.cwd)) {
+    if (!isCreate(words)) continue;
     const root = findRepoRoot(cwd);
     if (!root || !statSync(path.join(root, '.issue'), { throwIfNoEntry: false })?.isDirectory()) continue;
     let settings;
@@ -159,8 +160,10 @@ function check(input) {
   } }));
 }
 
-try {
-  check(JSON.parse(readFileSync(0, 'utf8')));
-} catch (error) {
-  console.error(`issue-create hook: inspection failed (${error instanceof SyntaxError ? 'invalid JSON' : 'inspection error'})`);
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try {
+    check(JSON.parse(readFileSync(0, 'utf8')));
+  } catch (error) {
+    console.error(`issue-create hook: inspection failed (${error instanceof SyntaxError ? 'invalid JSON' : 'inspection error'})`);
+  }
 }

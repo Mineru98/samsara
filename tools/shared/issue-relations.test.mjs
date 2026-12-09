@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { analyzeDependencies, dependencyGraph, unblockedSuccessors } from './issue-common.mjs';
 import { evaluateGate, gateRecordPath, reasonCodes, writeGateRecord } from './issue-relations.mjs';
 
@@ -281,6 +282,100 @@ test('#471 gate 기록은 git common dir 의 samsara/gates/<n>.json 에 남는�
   assert.equal(saved.command, 'gate');
   assert.equal(saved.gate, 'ready');
   assert.deepEqual(reasonCodes(saved.bypassed), ['BLOCKED_BY']);
+});
+
+function gateFixture(t) {
+  const repo = realpathSync(mkdtempSync(path.join(tmpdir(), 'gate-writer-hook-')));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const init = spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo], { encoding: 'utf8' });
+  assert.equal(init.status, 0, init.stderr);
+  mkdirSync(path.join(repo, '.issue'));
+  const record = path.join(repo, '.git', 'samsara', 'gates', '42.json');
+  return { repo, record };
+}
+
+function hookDecision(repo) {
+  const hook = new globalThis.URL('../../hooks/start-gate.mjs', import.meta.url);
+  const result = spawnSync(process.execPath, [fileURLToPath(hook)], {
+    cwd: repo, encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name: 'Edit', tool_input: { file_path: path.join(repo, 'source.js') } }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  return result.stdout.trim() ? JSON.parse(result.stdout).hookSpecificOutput : null;
+}
+
+test('R3c 실제 작성기 기록을 hook이 읽고 이전 ready를 최신 판정으로 교체한다', async (t) => {
+  const cases = [
+    { name: '같은 저장소와 외부 blocker', spec: { 42: { blockedBy: list([node(5), node(9, 'OPEN', 'x/y')]) }, 5: {} }, gate: 'blocked', code: 'BLOCKED_BY', issues: ['#5', URL(9, 'x/y')] },
+    { name: '대상 닫힘', spec: { 42: { state: 'CLOSED' } }, gate: 'blocked', code: 'ISSUE_CLOSED', issues: [42] },
+    { name: '대상 조회 실패', spec: { 42: { lookupError: 'timeout' } }, gate: 'unverified', code: 'UNVERIFIED', issues: [42] },
+    { name: '조상 조회 실패', spec: { 42: { parent: 10 }, 10: { lookupError: 'timeout' } }, gate: 'unverified', code: 'UNVERIFIED', issues: [10], ancestor: true },
+    { name: 'GHES 경고', spec: { 42: { relations: { unsupported: true } } }, gate: 'ready', warning: true },
+    { name: 'Jira 대조', spec: { 42: { relations: { unsupported: true, provider: 'jira' } } }, provider: 'jira', gate: 'ready', warning: false },
+    { name: '정상 override', spec: { 42: { blockedBy: list([node(5)]) }, 5: {} }, gate: 'ready', bypass: true },
+  ];
+  for (const c of cases) await t.test(c.name, (t) => {
+    const { repo, record } = gateFixture(t);
+    assert.equal(writeGateRecord(repo, evaluateGate(tracker({ 42: {} }), 42), { command: 'gate' }), record);
+    assert.equal(JSON.parse(readFileSync(record, 'utf8')).gate, 'ready');
+    assert.equal(hookDecision(repo), null);
+    const result = evaluateGate(tracker(c.spec, { provider: c.provider }), 42, { allowPendingPredecessors: c.bypass });
+    assert.equal(writeGateRecord(repo, result, { command: 'gate' }), record);
+    const saved = JSON.parse(readFileSync(record, 'utf8'));
+    assert.equal(saved.issue, 42);
+    assert.equal(saved.gate, c.gate);
+    if (c.code) {
+      const reason = saved.reasons.find((r) => r.code === c.code);
+      assert.ok(reason);
+      assert.deepEqual(reason.issues, c.issues);
+      if (c.ancestor) assert.equal(reason.ancestor, true);
+    }
+    if (c.warning !== undefined) assert.equal(saved.warnings.length > 0, c.warning);
+    if (c.bypass) assert.deepEqual(reasonCodes(saved.bypassed), ['BLOCKED_BY']);
+    const decision = hookDecision(repo);
+    if (c.gate === 'ready') assert.equal(decision, null);
+    else {
+      assert.equal(decision?.permissionDecision, 'deny');
+      assert.match(decision.permissionDecisionReason, /gate\s+42\b/);
+    }
+  });
+});
+
+test('R3d 유효하지 않은 작성기 결과는 이전 ready 대신 유효한 unverified로 교체한다', (t) => {
+  const { repo, record } = gateFixture(t);
+  const ready = evaluateGate(tracker({ 42: {} }), 42);
+  assert.equal(writeGateRecord(repo, ready, { command: 'gate' }), record);
+  assert.equal(hookDecision(repo), null);
+  assert.equal(writeGateRecord(repo, { ...ready, warnings: [null] }, { command: 'gate' }), record);
+  const saved = JSON.parse(readFileSync(record, 'utf8'));
+  assert.equal(saved.issue, 42);
+  assert.equal(saved.gate, 'unverified');
+  assert.deepEqual(reasonCodes(saved.reasons), ['UNVERIFIED']);
+  assert.deepEqual(saved.reasons[0].issues, [42]);
+  assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
+});
+
+test('R3d 기록 교체 실패는 CLI 실패이며 ready 성공을 출력하지 않는다', (t) => {
+  const { repo, record } = gateFixture(t);
+  assert.equal(writeGateRecord(repo, evaluateGate(tracker({ 42: {} }), 42), { command: 'gate' }), record);
+  const old = readFileSync(record, 'utf8');
+  const bin = path.join(repo, 'bin');
+  mkdirSync(bin);
+  const gh = path.join(bin, 'gh');
+  writeFileSync(gh, `#!/usr/bin/env node\nconst relation = process.argv.includes('url,parent,subIssues,blockedBy,blocking');\nconst list = { nodes: [], totalCount: 0 };\nconsole.log(JSON.stringify(relation ? { url: 'https://github.com/o/r/issues/42', parent: null, subIssues: list, blockedBy: list, blocking: list } : { number: 42, state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/42' }));\n`);
+  chmodSync(gh, 0o755);
+  const inject = path.join(repo, 'fail-rename.cjs');
+  writeFileSync(inject, `const fs = require('node:fs'); const original = fs.renameSync; fs.renameSync = function(a,b) { if (b === process.env.TEST_GATE_RECORD) { fs.writeFileSync(process.env.TEST_GATE_MARKER, 'rename failed'); const e = new Error('injected rename failure'); e.code = 'EACCES'; throw e; } return original.apply(this, arguments); }; require('node:module').syncBuiltinESMExports();\n`);
+  const cli = new globalThis.URL('../../skills/issue-start/scripts/issue-start.mjs', import.meta.url);
+  const marker = path.join(repo, 'rename-failed');
+  const result = spawnSync(process.execPath, ['--require', inject, fileURLToPath(cli), 'gate', '42', '--repo', 'o/r'], {
+    cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: repo, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_GATE_RECORD: record, TEST_GATE_MARKER: marker },
+  });
+  assert.equal(readFileSync(marker, 'utf8'), 'rename failed');
+  assert.notEqual(result.status, 0, `stdout=${result.stdout} stderr=${result.stderr}`);
+  assert.doesNotMatch(result.stdout, /^GATE=ready$/m);
+  assert.match(result.stderr, /기록|record|write/i);
+  assert.equal(readFileSync(record, 'utf8'), old);
 });
 
 test('#471 조상만 확인하지 못한 열린 이슈는 그래프에서 unknown 이 아니라 open 이고 UNVERIFIED 사유로 ready 에서 빠진다', () => {

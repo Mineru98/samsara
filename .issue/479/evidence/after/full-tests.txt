@@ -1,0 +1,20 @@
+최종 전체 테스트
+
+코드 커밋: 0210715d6d2e2d23a2e13a0c9ae358c2c90afdce
+명령: git ls-files -z '*.test.mjs' | xargs -0 node --test
+종료 코드: 123 (xargs가 실패한 테스트 실행을 보고함)
+
+ℹ tests 1616
+ℹ suites 18
+ℹ pass 1613
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+
+실패: 실행 검사 뒤 새로 빠진 기존 이슈 라벨은 승인 없이 복구하지 않는다
+위치: skills/issue-plan/scripts/issue-plan-register.test.mjs:872
+기대: /복구 대상이 바뀌었다/
+실제: ✗ 라벨 계획이 승인된 미리보기와 다르다. 새 미리보기가 필요하다
+
+이 단언에서 테스트가 중단됐으므로 이 실행만으로 해당 테스트의 나머지 단언을 통과했다고 주장할 수 없다. 전체 테스트와 리뷰를 한 번 더 실행한 뒤 추가 반복 없이 결과를 보고하라는 사용자 지시에 따라 수정하거나 재실행하지 않았다.

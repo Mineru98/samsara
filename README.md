@@ -370,10 +370,11 @@ CLI="<플러그인 경로>/skills/issue-plan/scripts/issue-plan.mjs"
 
 # 검사: 순환, 없는 선행, 마일스톤 순서 등을 찾고 Wave 를 계산합니다
 node "$CLI" lint "$PLAN"
-# 승인 전 확인: 본문 검사와 중복 후보 검색. 원격에 쓰지 않습니다
+# 승인 전 확인: 본문, 중복 후보, VERSION_LABEL_PLAN을 확인합니다. 원격에 쓰지 않습니다
 node "$CLI" register "$PLAN" --dry-run
-# 등록: 분할안, 초안 전문, 등록 실행을 승인한 뒤
-node "$CLI" register "$PLAN"
+# 분할안, 초안 전문, 라벨 계획과 등록 실행을 승인한 뒤 출력된 VERSION_LABEL_APPROVAL 값을 사용합니다
+APPROVAL="<VERSION_LABEL_APPROVAL 값>"
+node "$CLI" register "$PLAN" --approve-label-plan "$APPROVAL"
 node "$CLI" status "$PLAN"    # PLAN_COMPLETE=1 이면 완료
 node "$CLI" verify "$PLAN"    # 실제 이슈와 계획을 대조
 # Projects 설정(선택): 이름과 실행을 승인한 뒤

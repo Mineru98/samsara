@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 479,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
+  "reviewedSha": "68708ef912c6fb455e6856433c20b976aedc26be",
+  "coverage": {
+    "total_files": 12,
+    "reviewed_files": 12,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 252,
+      "end_line": 255,
+      "category": "documentation",
+      "severity": "medium",
+      "content": "새 승인 인자를 필수화했지만 저장소의 README.md 367~377행은 여전히 dry-run 다음에 인자 없는 `register`를 실행하도록 안내하고, docs/operations.md 55행도 인자 없는 재실행을 지시합니다. 이 안내대로 최초 등록이나 재개를 하면 여기서 항상 승인 불일치로 중단됩니다. 두 사용자 안내에 VERSION_LABEL_PLAN 확인과 VERSION_LABEL_APPROVAL 전달 절차를 함께 반영해야 합니다."
+    }
+  ]
+}

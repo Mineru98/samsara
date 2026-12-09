@@ -1,0 +1,13 @@
+대상 병합 커밋: e2a0c8ab835bce69bd066bb5173872042ec4ce56
+대상 트리: d51a2298e4d9b41fa5628088cbb1adba3d959444
+부모: d424071b0bd86429510b24e82f7364fcb4097de4, 114c4061826ea4d1099c6b9ff4a5bee2b7554073
+
+독립 Git 저장소의 HEAD와 인덱스 트리가 대상 트리와 일치함을 확인했다. bwrap에서 실제 HOME과 저장소를 읽기 전용으로 두고 임시 저장소와 HOME을 사용했다.
+
+전체 테스트: git ls-files -z '*.test.mjs' | xargs -0 node --test
+결과: tests 1915, pass 1912, fail 1, skipped 2, cancelled 0. git 종료 0, xargs 종료 123, 래퍼 종료 1.
+건너뛴 두 테스트는 pwsh가 없어 실행하지 않았다.
+실패: skills/gh-setup/scripts/gh-env.test.mjs:625의 #398. 빈 터미널 환경에서 detect 결과가 Node `TERMINAL=mainthread`, Python `TERMINAL=`로 달랐다.
+같은 격리 환경의 단독 재실행에서도 같은 실패가 발생했다. `SHELL=/bin/bash`만 추가한 단독 대조는 통과했다. 이후 같은 트리와 격리 조건에서 `SHELL=/bin/bash`만 추가해 전체 테스트를 재실행했다. 결과는 tests 1915, pass 1913, fail 0, skipped 2, git 종료 0, xargs 종료 0, 래퍼 종료 0이다. 두 skip은 pwsh 부재 때문이다.
+
+이는 환경에 따른 차이를 보여 주며 SHELL이 없는 환경의 불일치가 해결됐다는 뜻은 아니다. 병합 전후 해당 테스트 파일은 바뀌지 않았다. 출력 발췌는 `merge-test-output.txt`에 있다.

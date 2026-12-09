@@ -41,6 +41,7 @@ import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRel
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
+import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { findAttribution } from './issue-media.mjs';
@@ -679,6 +680,9 @@ function cmdResolve(args) {
 
   if (args.abort) {
     const r = git(['merge', '--abort'], { cwd: wt });
+    if (r.code === 0) {
+      try { clearMergeConflictEvidence(wt); } catch { console.error('! 병합 충돌 증거를 정리하지 못했다.'); }
+    }
     console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : redact(r.err) }, null, 2));
     if (r.code !== 0) process.exitCode = 1;
     return;
@@ -743,9 +747,10 @@ function cmdResolve(args) {
     process.exit(1);
   }
 
+  try { clearMergeConflictEvidence(wt); } catch { fail('이전 병합 충돌 증거를 정리하지 못했다.'); }
   gitAdmin(wt, 'issue-merge resolve', () => git(['fetch', 'origin', base, '--prune'], { cwd: wt }));
   // zdiff3 는 마커에 공통 조상을 함께 찍는다. 조상이 없으면 어느 쪽이 무엇을 바꿨는지 알 수 없다.
-  const m = git(['-c', 'merge.conflictStyle=zdiff3', 'merge', '--no-edit', `origin/${base}`], { cwd: wt });
+  const m = git(['-c', 'merge.conflictStyle=zdiff3', 'merge', '--no-edit', '--no-rerere-autoupdate', `origin/${base}`], { cwd: wt });
   if (m.code === 0) {
     console.log(JSON.stringify({
       worktree: wt, branch, base, started: true, clean: true,
@@ -760,6 +765,7 @@ function cmdResolve(args) {
     git(['merge', '--abort'], { cwd: wt });
     fail(`merge 가 실패했지만 충돌 파일이 없다. 되돌렸다: ${m.err || m.out}`);
   }
+  try { recordMergeConflictEvidence(wt); } catch { fail('최초 병합 충돌 증거를 기록하지 못했다. 병합은 진행 중이다.'); }
   console.log(JSON.stringify({
     worktree: wt, branch, base, started: true, clean: false,
     conflicts: files, conflictCount: files.length,
@@ -788,6 +794,9 @@ function commitResolution(wt) {
   if (add.code !== 0) return `git add 실패: ${add.err}`;
   // merge 커밋은 고치지 않는다. 보정은 MERGE_MSG 가 없어 --no-edit 로는 메시지가 비므로 정해진 메시지를 쓴다.
   const c = git(['commit', ...(merging ? ['--no-edit'] : ['-m', REVISION_MESSAGE])], { cwd: wt });
+  if (c.code === 0 && merging) {
+    try { clearMergeConflictEvidence(wt); } catch { console.error('! 병합 충돌 증거를 정리하지 못했다.'); }
+  }
   return c.code !== 0 ? `커밋 실패: ${c.err || c.out}` : null;
 }
 

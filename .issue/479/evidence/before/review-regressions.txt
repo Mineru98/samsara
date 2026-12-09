@@ -1,0 +1,60 @@
+✖ 첫 이슈 생성 실패 후 재개는 삭제된 버전 라벨의 승인을 요구한다 (4834.901184ms)
+✖ 재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 무승인 생성하지 않는다 (4948.467004ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9835.064401
+
+✖ failing tests:
+
+test at ../samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:820:1
+✖ 첫 이슈 생성 실패 후 재개는 삭제된 버전 라벨의 승인을 요구한다 (4834.901184ms)
+  AssertionError [ERR_ASSERTION]: UNREGISTERED=[]
+  UNRESOLVED=[]
+  MILESTONE_PENDING=[]
+  TRACKING_PENDING=0
+  VERSION_LABEL_PENDING=[]
+  PLAN_COMPLETE=1
+  
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:832:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at ../samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:840:1
+✖ 재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 무승인 생성하지 않는다 (4948.467004ms)
+  AssertionError [ERR_ASSERTION]: UNREGISTERED=[]
+  UNRESOLVED=[]
+  MILESTONE_PENDING=[]
+  TRACKING_PENDING=0
+  VERSION_LABEL_PENDING=[]
+  PLAN_COMPLETE=1
+  
+  
+      at TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-479/skills/issue-plan/scripts/issue-plan-register.test.mjs:852:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 0,
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }

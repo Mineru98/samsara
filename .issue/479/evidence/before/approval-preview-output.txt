@@ -1,0 +1,98 @@
+✖ 재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 대상을 읽기 전용으로 표시한다 (3891.149232ms)
+✖ 삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 승인 전에 쓰지 않는다 (3830.167263ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7778.622375
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:771:1
+✖ 재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 대상을 읽기 전용으로 표시한다 (3891.149232ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + null
+  - {
+  -   create: false,
+  -   label: 'version:1.2.3',
+  -   repairs: [
+  -     {
+  -       key: 'P01',
+  -       number: 101
+  -     },
+  -     {
+  -       key: 'tracking',
+  -       number: 106
+  -     }
+  -   ]
+  - }
+  
+      at TestContext.<anonymous> (file:///tmp/issue-479-red-worktree-ZnkU3VK1/skills/issue-plan/scripts/issue-plan-register.test.mjs:783:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: { label: 'version:1.2.3', create: false, repairs: [ [Object], [Object] ] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:790:1
+✖ 삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 승인 전에 쓰지 않는다 (3830.167263ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + null
+  - {
+  -   create: true,
+  -   label: 'version:1.2.3',
+  -   repairs: [
+  -     {
+  -       key: 'P04',
+  -       number: 105
+  -     },
+  -     {
+  -       key: 'P02',
+  -       number: 102
+  -     },
+  -     {
+  -       key: 'P05',
+  -       number: 103
+  -     },
+  -     {
+  -       key: 'P01',
+  -       number: 101
+  -     },
+  -     {
+  -       key: 'P03',
+  -       number: 104
+  -     },
+  -     {
+  -       key: 'tracking',
+  -       number: 106
+  -     }
+  -   ]
+  - }
+  
+      at TestContext.<anonymous> (file:///tmp/issue-479-red-worktree-ZnkU3VK1/skills/issue-plan/scripts/issue-plan-register.test.mjs:797:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: { label: 'version:1.2.3', create: true, repairs: [ [Object], [Object], [Object], [Object], [Object], [Object] ] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
