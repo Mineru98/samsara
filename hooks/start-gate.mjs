@@ -141,10 +141,7 @@ function editTarget(target, cwd) {
   const repos = [cwdRepo, source, destination].filter(Boolean);
   const paths = [resolved.original, resolved.resolved, ...resolved.visited];
   if (repos.some(repo => paths.some(file => protectedTarget(file, repo)))) return deny(protectedMessage);
-  if (resolved.uncertain) {
-    if (repos.some(repo => repo.managed)) return deny(uncertainMessage);
-    return false;
-  }
+  if (resolved.uncertain) return deny(uncertainMessage);
   const targets = [...new Map([source, destination].filter(repo => repo && repo.managed).map(repo => [repo.root, repo])).values()];
   for (const repo of targets) {
     const issueDir = path.join(repo.root, '.issue');
