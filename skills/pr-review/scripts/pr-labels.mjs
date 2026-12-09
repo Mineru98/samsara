@@ -101,7 +101,9 @@ export async function applyLabels(preview, approval, { request = githubRequest, 
       return freshness.status === 'stale';
     };
     if (await stale()) return { status: 'stale', applied };
-    const conflict = () => [...managed].some(label => live.labels.has(label) !== before.has(label) && live.labels.has(label) !== goal.has(label));
+    const sameLabels = (left, right) => canonical(sorted(left)) === canonical(sorted(right));
+    const expected = new Set(sameLabels(live.labels, goal) ? goal : before);
+    const conflict = () => !sameLabels(live.labels, expected);
     if (conflict()) return { status: 'conflict', applied };
     for (const label of preview.add) {
       const item = await request({ path: `repos/${target.repo}/labels/${encodeURIComponent(label)}` });
@@ -116,6 +118,7 @@ export async function applyLabels(preview, approval, { request = githubRequest, 
         attempted = true;
         await write({ target, action, label });
         applied.push({ action, label });
+        if (action === 'add') expected.add(label); else expected.delete(label);
         live = await current(target, request);
         if (await stale()) return { status: 'stale', applied };
         if (conflict()) return { status: 'conflict', applied };

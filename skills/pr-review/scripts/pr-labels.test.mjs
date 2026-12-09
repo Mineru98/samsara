@@ -49,6 +49,19 @@ test('preview is read only and approved apply preserves unmanaged labels; retry 
   assert.deepEqual(f.state.writes, []);
 });
 
+test('a conflicting approval from the same baseline cannot overwrite the first result', async t => {
+  const f = await fixture(['risk:low']); t.after(f.close);
+  const incomplete = report(); incomplete.completeness = 'incomplete';
+  const first = await previewLabels(incomplete, f);
+  const second = await previewLabels(report(), f);
+  assert.equal((await applyLabels(first.preview, first.approval, f)).status, 'success');
+  assert.deepEqual([...f.state.labels], ['review:blocked']);
+  f.state.writes.length = 0;
+  assert.equal((await applyLabels(second.preview, second.approval, f)).status, 'conflict');
+  assert.deepEqual([...f.state.labels], ['review:blocked']);
+  assert.deepEqual(f.state.writes, []);
+});
+
 test('stale outranks blocked and clears risk, incomplete evidence also clears risk', async t => {
   const f = await fixture(); t.after(f.close);
   const staleReport = report(); staleReport.head.sha = 'c'.repeat(40); staleReport.snapshot.head.sha = staleReport.head.sha;
@@ -98,7 +111,11 @@ test('failed write reports uncertain partial failure and retries against current
   assert.equal(result.status, 'partial_failure');
   assert.equal(result.uncertain, true);
   assert.equal(result.applied.length, 1);
-  assert.equal((await applyLabels(preview, approval, f)).status, 'success');
+  f.state.writes.length = 0;
+  assert.equal((await applyLabels(preview, approval, f)).status, 'conflict');
+  assert.deepEqual(f.state.writes, []);
+  const retry = await previewLabels(report(), f);
+  assert.equal((await applyLabels(retry.preview, retry.approval, f)).status, 'success');
   assert.deepEqual([...f.state.labels].sort(), ['manual', 'review:blocked', 'risk:high', 'status:open']);
 });
 
@@ -108,8 +125,30 @@ test('a write that takes effect then errors is not reported as success', async t
   const write = async item => { await f.write(item); throw new Error('connection lost'); };
   const result = await applyLabels(preview, approval, { ...f, write });
   assert.deepEqual(result, { status: 'partial_failure', applied: [], uncertain: true });
-  assert.equal((await applyLabels(preview, approval, f)).status, 'success');
+  assert.equal((await applyLabels(preview, approval, f)).status, 'conflict');
+  const retry = await previewLabels(report(), f);
+  assert.equal((await applyLabels(retry.preview, retry.approval, f)).status, 'success');
   assert.deepEqual([...f.state.labels].sort(), ['manual', 'review:blocked', 'risk:high', 'status:open']);
+});
+
+test('retry uses the same approval only when labels remain at before or the complete goal', async t => {
+  const f = await fixture(); t.after(f.close);
+  const { preview, approval } = await previewLabels(report(), f);
+  f.state.fail = true;
+  assert.equal((await applyLabels(preview, approval, f)).status, 'partial_failure');
+  f.state.fail = false;
+  assert.equal((await applyLabels(preview, approval, f)).status, 'success');
+
+  const g = await fixture(); t.after(g.close);
+  const last = await previewLabels(report(), g);
+  const write = async item => {
+    await g.write(item);
+    if (g.state.writes.length === 4) throw new Error('connection lost');
+  };
+  assert.equal((await applyLabels(last.preview, last.approval, { ...g, write })).status, 'partial_failure');
+  g.state.writes.length = 0;
+  assert.deepEqual(await applyLabels(last.preview, last.approval, g), { status: 'success', applied: [] });
+  assert.deepEqual(g.state.writes, []);
 });
 
 test('base branch change with unchanged SHA makes the report stale', async t => {
@@ -267,6 +306,16 @@ test('concurrent managed label change stops subsequent writes', async t => {
   assert.equal(f.state.writes.length, 1);
 });
 
+test('a concurrent change to an approved target label stops further writes', async t => {
+  const f = await fixture(); t.after(f.close);
+  const { preview, approval } = await previewLabels(report(), f);
+  f.state.afterWrite = () => { f.state.labels.add('risk:high'); };
+  const result = await applyLabels(preview, approval, f);
+  assert.equal(result.status, 'conflict');
+  assert.equal(result.applied.length, 1);
+  assert.equal(f.state.writes.length, 1);
+});
+
 test('metadata and linked issue changes make preview stale even with unchanged SHAs', async t => {
   for (const change of [
     state => { state.title = 'New title'; },
@@ -355,21 +404,11 @@ test('missing repository label is detected before any removal', async t => {
   assert.deepEqual(f.state.writes, []);
 });
 
-test('labels already added after preview are validated before any removal', async t => {
+test('labels added after preview cause conflict before any removal', async t => {
   const f = await fixture(); t.after(f.close);
   const { preview, approval } = await previewLabels(report(), f);
   f.state.labels.add('risk:high');
-  f.state.available.delete('risk:high');
-  const request = async args => {
-    const result = await f.request(args);
-    if (args.path.endsWith('/labels/review%3Ablocked')) f.state.labels.delete('risk:high');
-    return result;
-  };
-  const write = async item => {
-    if (item.action === 'add' && !f.state.available.has(item.label)) throw new Error('label missing');
-    await f.write(item);
-  };
-  assert.equal((await applyLabels(preview, approval, { ...f, request, write })).status, 'failure');
+  assert.equal((await applyLabels(preview, approval, f)).status, 'conflict');
   assert.deepEqual(f.state.writes, []);
   assert.ok(f.state.labels.has('risk:low'));
 });
