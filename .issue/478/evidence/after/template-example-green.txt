@@ -1,0 +1,11 @@
+✔ 관계 밖 중괄호가 있어도 편집을 보존하며 재개하고 빠진 관계는 거부한다 (4366.29669ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4429.04775
+
+[exited with code 0]
