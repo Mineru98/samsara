@@ -1,0 +1,13 @@
+# 검증 조건과 범위
+
+- 환경: Linux, Node.js v24.22.1.
+- 변경 전 기준 커밋: 26c6ddb840223d703d965d2abd056986d63e93e8.
+- 변경 후 코드 리뷰 대상 커밋: bc5ab5ed2247bcbfbc3995504695fe25b7ce64fc.
+- 전후 기존 리뷰 명령: `node --test skills/issue-review/scripts/review-runner.test.mjs skills/issue-review/scripts/review-no-tab.test.mjs skills/issue-review/scripts/review-regression.test.mjs skills/issue-review/scripts/issue-review.test.mjs`.
+- 전후 명령은 동일하지만 후속 커밋에서 테스트가 추가돼 테스트 수는 각각 54개와 60개다. 성능 비교가 아니다.
+- 변경 후 신규 테스트: `node --test skills/pr-review/scripts/*.test.mjs`, 66개 통과.
+- 변경 후 공유 사본: `sh scripts/check-shared.sh` 출력 `shared modules: 22 sources, 90 copies match`, `skill agents: 7 copies match`.
+- 변경 후 배포 검사: `node scripts/verify-distribution.mjs`, 커밋된 HEAD 사본에 대해 12개 통과, 0개 실패, 2개 미실행.
+- 실제 마켓플레이스 설치, macOS·Windows, 실제 사용자 PR을 외부 모델에 전송하는 종단 간 검증은 미실행.
+- 합성 PR 실호출은 작업자 보고가 있으나 원본 출력을 증거에 보존하지 못했다.
+- OCR은 `skills/pr-review/SKILL.md`를 지원하지 않는 확장자로 제외했다. 이 파일은 필수 OCR 코드 리뷰 coverage에 포함되지 않는다.

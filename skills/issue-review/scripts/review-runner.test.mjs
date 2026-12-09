@@ -390,6 +390,126 @@ test('existing result is rejected before tab creation', async (t) => {
   assert.equal(await readFile(f.request.resultPath, 'utf8'), 'existing');
 });
 
+test('explicit PR target runs without an issue and finishes at the pinned head', async (t) => {
+  const f = await fixture(t);
+  const baseSha = f.request.targetSha;
+  await writeFile(path.join(f.request.workspacePath, 'source.js'), 'PR change');
+  await execFile('git', ['-C', f.request.workspacePath, 'commit', '-qam', 'PR change']);
+  const headSha = (await execFile('git', ['-C', f.request.workspacePath, 'rev-parse', 'HEAD'])).stdout.trim();
+  const { issue, ...request } = f.request;
+  Object.assign(request, { target: { kind: 'pr', headSha, baseSha }, targetSha: headSha });
+  request.input.targetSha = headSha;
+  Object.assign(request.input.preview, { to: headSha, merge_base: baseSha });
+  const owner = await createReviewRunner()(request);
+  assert.equal(owner.state, 'fallback');
+  await writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: headSha,
+    coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] }, findings: [] }));
+  assert.equal((await finishFallback(request, owner.token)).state, 'completed');
+});
+
+test('PR review can use a bare repository without checking out PR files', async (t) => {
+  const f = await fixture(t);
+  const baseSha = f.request.targetSha;
+  await writeFile(path.join(f.request.workspacePath, 'source.js'), 'PR change');
+  await execFile('git', ['-C', f.request.workspacePath, 'commit', '-qam', 'PR change']);
+  const headSha = (await execFile('git', ['-C', f.request.workspacePath, 'rev-parse', 'HEAD'])).stdout.trim();
+  const bare = path.join(f.root, 'trusted.git');
+  await execFile('git', ['clone', '--bare', '--quiet', f.request.workspacePath, bare]);
+  const marker = path.join(f.root, 'external-diff-ran');
+  const externalDiff = path.join(f.root, 'external-diff');
+  await writeFile(externalDiff, `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran');\n`, { mode: 0o755 });
+  await execFile('git', ['-C', bare, 'config', 'diff.external', externalDiff]);
+  const { issue, ...request } = f.request;
+  Object.assign(request, { workspacePath: bare, target: { kind: 'pr', headSha, baseSha }, targetSha: headSha });
+  request.input.targetSha = headSha;
+  Object.assign(request.input.preview, { to: headSha, merge_base: baseSha });
+  const owner = await createReviewRunner()(request);
+  assert.equal(owner.state, 'fallback');
+  await writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: headSha,
+    coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] }, findings: [] }));
+  assert.equal((await finishFallback(request, owner.token)).state, 'completed');
+  await assert.rejects(access(marker), { code: 'ENOENT' });
+});
+
+test('PR target rejects stale HEAD and invalid preview before starting', async (t) => {
+  for (const change of ['head', 'merge-base', 'preview-path', 'duplicate', 'count', 'empty']) {
+    const f = await fixture(t);
+    const baseSha = f.request.targetSha;
+    await writeFile(path.join(f.request.workspacePath, 'source.js'), 'PR change');
+    await execFile('git', ['-C', f.request.workspacePath, 'commit', '-qam', 'PR change']);
+    const headSha = (await execFile('git', ['-C', f.request.workspacePath, 'rev-parse', 'HEAD'])).stdout.trim();
+    const { issue, ...request } = f.request;
+    Object.assign(request, { target: { kind: 'pr', headSha, baseSha }, targetSha: headSha });
+    request.input.targetSha = headSha;
+    Object.assign(request.input.preview, { to: headSha, merge_base: baseSha });
+    if (change === 'head') await execFile('git', ['-C', request.workspacePath, 'commit', '--allow-empty', '-qm', 'new head']);
+    if (change === 'merge-base') request.input.preview.merge_base = headSha;
+    if (change === 'preview-path') request.input.preview.reviewable_files = [{ path: 'other.js' }];
+    if (change === 'duplicate') Object.assign(request.input.preview, { reviewable_count: 2, reviewable_files: [{ path: 'source.js' }, { path: 'source.js' }] });
+    if (change === 'count') request.input.preview.reviewable_count = 2;
+    if (change === 'empty') Object.assign(request.input.preview, { reviewable_count: 0, reviewable_files: [] });
+    assert.deepEqual(await createReviewRunner()(request), { state: 'hold', reason: 'target_mismatch' }, change);
+  }
+});
+
+test('PR preview must include every changed path', async (t) => {
+  const f = await fixture(t);
+  const baseSha = f.request.targetSha;
+  await writeFile(path.join(f.request.workspacePath, 'source.js'), 'PR change');
+  await writeFile(path.join(f.request.workspacePath, 'other.js'), 'new file');
+  await execFile('git', ['-C', f.request.workspacePath, 'add', '.']);
+  await execFile('git', ['-C', f.request.workspacePath, 'commit', '-qm', 'two files']);
+  const headSha = (await execFile('git', ['-C', f.request.workspacePath, 'rev-parse', 'HEAD'])).stdout.trim();
+  const { issue, ...request } = f.request;
+  Object.assign(request, { target: { kind: 'pr', headSha, baseSha }, targetSha: headSha });
+  request.input.targetSha = headSha;
+  Object.assign(request.input.preview, { to: headSha, merge_base: baseSha });
+  assert.deepEqual(await createReviewRunner()(request), { state: 'hold', reason: 'target_mismatch' });
+  Object.assign(request.input.preview, { reviewable_count: 2, reviewable_files: [{ path: 'source.js' }, { path: 'other.js' }] });
+  const owner = await createReviewRunner()(request);
+  assert.equal(owner.state, 'fallback');
+  await writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: headSha,
+    coverage: { total_files: 2, reviewed_files: 2, reviewed_paths: ['source.js', 'other.js'], skipped_files: [] }, findings: [] }));
+  assert.equal((await finishFallback(request, owner.token)).state, 'completed');
+});
+
+test('PR preview cannot omit changed issue evidence paths', async (t) => {
+  const f = await fixture(t);
+  const baseSha = f.request.targetSha;
+  await writeFile(path.join(f.request.workspacePath, 'source.js'), 'PR change');
+  await mkdir(path.join(f.request.workspacePath, '.issue'), { recursive: true });
+  await writeFile(path.join(f.request.workspacePath, '.issue', 'tracked'), 'changed');
+  await execFile('git', ['-C', f.request.workspacePath, 'add', '.']);
+  await execFile('git', ['-C', f.request.workspacePath, 'commit', '-qm', 'two files']);
+  const headSha = (await execFile('git', ['-C', f.request.workspacePath, 'rev-parse', 'HEAD'])).stdout.trim();
+  const { issue, ...request } = f.request;
+  Object.assign(request, { target: { kind: 'pr', headSha, baseSha }, targetSha: headSha });
+  request.input.targetSha = headSha;
+  Object.assign(request.input.preview, { to: headSha, merge_base: baseSha });
+  assert.deepEqual(await createReviewRunner()(request), { state: 'hold', reason: 'target_mismatch' });
+});
+
+test('PR target detects evidence-only HEAD changes before finishing', async (t) => {
+  const f = await fixture(t);
+  const baseSha = f.request.targetSha;
+  await writeFile(path.join(f.request.workspacePath, 'source.js'), 'PR change');
+  await execFile('git', ['-C', f.request.workspacePath, 'commit', '-qam', 'PR change']);
+  const headSha = (await execFile('git', ['-C', f.request.workspacePath, 'rev-parse', 'HEAD'])).stdout.trim();
+  const { issue, ...request } = f.request;
+  Object.assign(request, { target: { kind: 'pr', headSha, baseSha }, targetSha: headSha });
+  request.input.targetSha = headSha;
+  Object.assign(request.input.preview, { to: headSha, merge_base: baseSha });
+  const owner = await createReviewRunner()(request);
+  assert.equal(owner.state, 'fallback');
+  await mkdir(path.join(request.workspacePath, '.issue', 'evidence'), { recursive: true });
+  await writeFile(path.join(request.workspacePath, '.issue', 'evidence', 'note'), 'evidence');
+  await execFile('git', ['-C', request.workspacePath, 'add', '.issue/evidence/note']);
+  await execFile('git', ['-C', request.workspacePath, 'commit', '-qm', 'evidence']);
+  await writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: headSha,
+    coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] }, findings: [] }));
+  assert.deepEqual(await finishFallback(request, owner.token), { state: 'failed', reason: 'target_mismatch' });
+});
+
 test('rejects malformed requests before invoking Herdr', async (t) => {
   const f = await fixture(t);
   const run = createReviewRunner({ herdr: f.binary });
