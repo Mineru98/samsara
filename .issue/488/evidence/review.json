@@ -5,11 +5,56 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
-  "reviewedSha": "6e4a5ca06951bc4985ce6826584e8ff53c94debe",
+  "reviewedSha": "bb31bd2b5f9587fa74a1c1e952cdae08fb85dac4",
   "coverage": {
-    "total_files": 2,
-    "reviewed_files": 2,
-    "skipped_files": []
+    "total_files": 16,
+    "reviewed_files": 5,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs의 생성 사본이며 shared modules --check 일치"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs의 생성 사본이며 shared modules --check 일치"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 계약 번들이며 capability bundle --check 일치"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs의 생성 사본이며 shared modules --check 일치"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 계약 번들이며 capability bundle --check 일치"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs의 생성 사본이며 shared modules --check 일치"
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs의 생성 사본이며 shared modules --check 일치"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs의 생성 사본이며 shared modules --check 일치"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 계약 번들이며 capability bundle --check 일치"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs의 생성 사본이며 shared modules --check 일치"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-lock.mjs",
+        "reason": "tools/shared/issue-lock.mjs의 생성 사본이며 shared modules --check 일치"
+      }
+    ]
   },
   "findings": []
 }
