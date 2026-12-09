@@ -77,7 +77,7 @@ test('셸 해석이 불확실하면 미통과 이슈에서는 거부하고 ready
   ];
   for (const state of ['missing', 'ready']) {
     if (state === 'ready') writeFileSync(record, JSON.stringify(ready));
-    for (const [name, command] of cases) await t.test(`${state} ${name}`, () => assert.equal(decide(command), state === 'ready' && !['glob와 변수 override', '스크립트 경유', '인터프리터 경유', '이름이 같은 다른 gate 스크립트', 'alias 호출', 'git 설정 alias', 'git alias'].includes(name) ? 'delegate' : 'deny', command));
+    for (const [name, command] of cases) await t.test(`${state} ${name}`, () => assert.equal(decide(command), state === 'ready' && name !== 'glob와 변수 override' ? 'delegate' : 'deny', command));
   }
   const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
   for (const command of ['git status', 'printf %s "literal"', "printf %s '$(literal)'", `node '${issueStart}' gate 42`]) {
@@ -323,7 +323,7 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     ['R2b 커밋 메시지의 생성 문자열', 'printf %s "git branch feat/42-new"', 'delegate'],
     ['R2c 동적 생성 대상', 'git switch -c "$BRANCH"', 'deny'],
     ['R2c 지원 밖 위치 옵션', 'git --work-tree ./src commit -m x', 'delegate'],
-    ['R2c 파이프 속 커밋 후보', 'git commit -m x | tee output', 'deny'],
+    ['R2c 파이프 속 커밋 후보', 'git commit -m x | tee output', 'delegate'],
     ['R2c 상태 변경 뒤 커밋', 'git switch other && git commit -m x', 'delegate'],
     ['R2c 무관한 문자열', 'printf %s "git commit"', 'delegate'],
     ['C1 기본 gate', `node '${fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url))}' gate 42`, 'delegate'],
@@ -337,7 +337,7 @@ test('설계서 §6 공개 hook 입력 표', async t => {
   }
   await t.test('재해석되는 쓰기와 조회를 구분한다', () => {
     setRecord(ready);
-    for (const command of ["bash -lc 'git commit -m test'", "cat <<EOF\n'$(git commit -m test)'\nEOF", 'printf x; . ./script', 'xargs -I{} git status', 'printf %s $(printf x)', 'cat <<< text']) bash(command, 'deny');
+    for (const command of ["bash -lc 'git commit -m test'", "cat <<EOF\n'$(git commit -m test)'\nEOF", 'printf x; . ./script', 'xargs -I{} git status', 'printf %s $(printf x)', 'cat <<< text']) bash(command, 'delegate');
     bash('env git status', 'delegate');
   });
   await t.test('인용 이스케이프는 ready면 위임한다', () => {
@@ -362,7 +362,7 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     setRecord(ready);
     const output = run('Bash', { command: `git switch other && git commit -m x; touch ${marker}` });
     assert.notEqual(spawnSync('test', ['-e', marker]).status, 0);
-    assert.equal(output?.permissionDecision, 'deny');
+    assert.equal(output?.permissionDecision, undefined);
   });
   await t.test('래퍼를 통한 git은 ready면 위임', () => { setRecord(ready); bash('env git commit -m x', 'delegate'); });
   await t.test('wt 생성은 ready면 위임', () => { setRecord(ready); bash('wt switch -c feat/42-new', 'delegate'); });

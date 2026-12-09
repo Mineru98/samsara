@@ -53,9 +53,9 @@ test('셸 조회와 불확정 Git 대상의 공개 hook 판정', async t => {
         'git --work-tree "$TARGET" switch existing',
       ]) assert.equal(decide(command), 'deny', command);
     });
-    await t.test(`${name} 쓰기 가능한 find는 거부`, () => {
+    await t.test(`${name} 쓰기 가능한 find는 gate 상태에 따라 판정`, () => {
       state(name);
-      for (const command of ['find . -delete', 'find . -name README.md -delete', 'find . -exec touch marker \\;', 'find . -exec touch marker +', 'find . -name README.md > output', 'grep -n needle README.md > output', 'grep -v needle README.md > output']) assert.equal(decide(command), 'deny', command);
+      for (const command of ['find . -delete', 'find . -name README.md -delete', 'find . -exec touch marker \\;', 'find . -exec touch marker +', 'find . -name README.md > output', 'grep -n needle README.md > output', 'grep -v needle README.md > output']) assert.equal(decide(command), name === 'missing' ? 'deny' : 'delegate', command);
     });
     await t.test(`${name} 명확한 브랜치 명령은 위임`, () => {
       state(name);

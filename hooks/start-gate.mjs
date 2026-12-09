@@ -161,13 +161,13 @@ function editTarget(target, cwd) {
 
 function shellAction(action) {
   if (action.kind === 'override') return deny('우회 확인을 보장할 수 없습니다. 사용자가 직접 터미널에서 실행하세요.');
-  if (['unresolved', 'unresolved-managed', 'patch-ambiguous'].includes(action.kind)) return deny(uncertainMessage);
+  if (['unresolved', 'patch-ambiguous'].includes(action.kind)) return deny(uncertainMessage);
   let repo;
   try { repo = context(action.cwd); } catch { return deny(uncertainMessage); }
-  if (action.kind === 'ambiguous' || action.kind === 'managed-ambiguous') {
-    if (!repo) return action.kind === 'ambiguous' ? deny(uncertainMessage) : false;
+  if (['ambiguous', 'managed-ambiguous', 'unresolved-managed'].includes(action.kind)) {
+    if (!repo) return action.kind !== 'managed-ambiguous' ? deny(uncertainMessage) : false;
     if (!repo.managed) {
-      if (action.kind === 'ambiguous') return deny(uncertainMessage);
+      if (action.kind !== 'managed-ambiguous') return deny(uncertainMessage);
       try { return repo.root && parseIssueRef(currentRef(repo)).kind !== 'other' ? deny(uncertainMessage) : false; }
       catch { return deny(uncertainMessage); }
     }

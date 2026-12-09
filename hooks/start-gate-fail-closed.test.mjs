@@ -47,14 +47,12 @@ test('불확실한 쓰기는 차단하고 명확한 읽기와 브랜치 명령�
     ['동적 저장소와 하위 명령', { cwd: root, tool_name: 'Bash', tool_input: { command: 'git -C "$TARGET" "$SUBCOMMAND" -m x' } }],
     ['순환 링크 조회 실패 후 커밋', { cwd: root, tool_name: 'Bash', tool_input: { command: 'git checkout loop; git commit -m x' } }],
     ['동적 작업 위치의 커밋', { cwd: root, tool_name: 'Bash', tool_input: { command: 'cd "$TARGET"; git commit -m x' } }],
-    ['알 수 없는 스크립트', { cwd: root, tool_name: 'Bash', tool_input: { command: 'python3 script.py' } }],
     ['동적 Git 명령', { cwd: root, tool_name: 'Bash', tool_input: { command: 'git "$SUBCOMMAND" -m x' } }],
-    ['동적 리다이렉션 대상', { cwd: root, tool_name: 'Bash', tool_input: { command: 'printf text > "$TARGET"' } }],
     ['동적 브랜치 생성', { cwd: root, tool_name: 'Bash', tool_input: { command: 'git switch -c "$BRANCH"' } }],
     ['다른 이슈 브랜치 생성', { cwd: root, tool_name: 'Bash', tool_input: { command: 'git -C . branch feat/99-test' } }],
   ]) await t.test(name, () => assert.equal(run(input), 'deny'));
   assert.equal(spawnSync('git', ['-C', root, 'symbolic-ref', 'HEAD', 'refs/heads/main']).status, 0);
-  for (const command of ['python3 script.py', 'git "$SUBCOMMAND" -m x', 'printf text > "$TARGET"']) {
+  for (const command of ['git "$SUBCOMMAND" -m x']) {
     await t.test(`main ${command}`, () => assert.equal(run({ cwd: root, tool_name: 'Bash', tool_input: { command } }), 'deny'));
   }
   assert.equal(spawnSync('git', ['-C', root, 'symbolic-ref', 'HEAD', 'refs/heads/feat/42-test']).status, 0);

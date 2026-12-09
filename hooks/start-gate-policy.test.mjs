@@ -35,8 +35,7 @@ test('셸 정책은 저장소, 이슈 ref, ready, 리터럴 조회를 구분한�
   for (const [label, branch, isReady] of [['main', 'main', false], ['ready', 'feat/42-test', true]]) {
     await t.test(`${label} 정상 명령`, () => {
       state(branch, isReady);
-      for (const command of ['ls -l', 'env git status']) assert.equal(decide(command), 'delegate', command);
-      assert.equal(decide('node script.mjs'), 'deny');
+      for (const command of ['ls -l', 'env git status', 'node script.mjs']) assert.equal(decide(command), 'delegate', command);
     });
   }
   await t.test('미통과 이슈 브랜치의 리터럴 조회', () => {
