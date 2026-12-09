@@ -91,6 +91,32 @@ test('여러 줄 인라인 코드의 주석 표시는 실제 선행을 숨기지
   }
 });
 
+test('이스케이프된 백틱 뒤 실제 주석의 선행 예시는 착수 게이트를 우회하지 못한다', () => {
+  for (const count of [1, 3]) {
+    const body = `Use ${'\\'.repeat(count)}\` character <!-- example\nexample \\\`\n## 선행 이슈\n- #999\n-->\n${pred(5)}`;
+    const result = evaluateGate(tracker({ 7: { body }, 5: {}, 999: { state: 'CLOSED' } }), 7);
+    assert.equal(result.gate, 'blocked', `${count} backslashes`);
+    assert.deepEqual(result.blockers, [{ number: 5, done: false }]);
+  }
+});
+
+test('짝수 백슬래시 뒤 인라인 코드의 주석 표시는 실제 주석이 아니다', () => {
+  for (const count of [0, 2, 4]) {
+    const body = `Use ${'\\'.repeat(count)}\` character <!-- example\nexample \\\`\n\n${pred(5)}`;
+    const result = evaluateGate(tracker({ 7: { body }, 5: {} }), 7);
+    assert.equal(result.gate, 'blocked', `${count} backslashes`);
+    assert.deepEqual(result.blockers, [{ number: 5, done: false }]);
+  }
+});
+
+test('이스케이프된 백틱 뒤에도 유효한 인라인 코드는 주석 표기를 보호한다', () => {
+  for (const example of ['\\` literal `<!-- code`', '\\` literal ``<!-- ` code``', '\\```<!-- ` code``']) {
+    const result = evaluateGate(tracker({ 7: { body: `${example}\n\n${pred(5)}` }, 5: {} }), 7);
+    assert.equal(result.gate, 'blocked', example);
+    assert.deepEqual(result.blockers, [{ number: 5, done: false }]);
+  }
+});
+
 test('인라인 코드 뒤의 실제 주석은 선행 예시를 숨긴다', () => {
   for (const example of ['예시 `first\n<!-- code\nlast` <!--', '예시 `first\n<!-- code\n    last`\n<!--']) {
     const body = `${example}\n## 선행 이슈\n- #999\n-->\n\n${pred(5)}`;

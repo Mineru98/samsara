@@ -412,7 +412,7 @@ export function* markdownLines(markdown, { hideComments = false } = {}) {
           }
           if (INDENTED_CODE_RE.test(content)) break;
           const start = line.indexOf('<!--', position);
-          const tick = line.indexOf('`', position);
+          let tick = line.indexOf('`', position);
           const following = [line.slice(position)];
           if (tick >= 0 && (start < 0 || tick < start)) {
             for (let next = index + 1; next < lines.length && lines[next].trim(); next++) {
@@ -420,15 +420,25 @@ export function* markdownLines(markdown, { hideComments = false } = {}) {
               following.push(lines[next]);
             }
           }
-          const span = tick >= 0 && (start < 0 || tick < start)
-            ? /(`+)(?!`)([\s\S]*?)\1(?!`)/.exec(following.join('\n')) : null;
-          if (span && span.index < line.length - position && (start < 0 || span.index < start - position)) {
-            const parts = following.join('\n').slice(0, span.index + span[0].length).split('\n');
+          const text = following.join('\n');
+          let span = null;
+          while (tick >= 0 && (start < 0 || tick < start)) {
+            let slash = tick;
+            while (slash > 0 && line[slash - 1] === '\\') slash--;
+            if ((tick - slash) % 2 === 0) {
+              span = /^(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/.exec(text.slice(tick - position));
+              if (span) break;
+              tick += line.slice(tick).match(/^`+/)[0].length;
+            } else tick++;
+            tick = line.indexOf('`', tick);
+          }
+          if (span) {
+            const parts = text.slice(0, tick - position + span[0].length).split('\n');
             if (parts.length > 1) {
               inlineEnd = { index: index + parts.length - 1, position: parts.at(-1).length };
               break;
             }
-            const end = position + span.index + span[0].length;
+            const end = tick + span[0].length;
             visible += line.slice(position, end);
             position = end;
             continue;
