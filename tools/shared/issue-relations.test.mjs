@@ -68,7 +68,7 @@ test('#471 ready: 선행·관계가 없거나 모두 끝났으면 ready 이고 �
 });
 
 test('코드 안 주석 시작 예시는 뒤의 실제 선행을 숨기지 않는다', () => {
-  for (const example of ['예시 `<!--`', '    <!--']) {
+  for (const example of ['예시 `<!--`', '    <!--', '> ```\n> code\n<!--\n```\n-->']) {
     const result = evaluateGate(tracker({ 7: { body: `${example}\n\n${pred(5)}` }, 5: {} }), 7);
     assert.equal(result.gate, 'blocked', example);
     assert.deepEqual(result.blockers, [{ number: 5, done: false }]);
