@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 468,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "13f5e52ef2678cdcf2fefdcc38cb0ec84220db81",
+  "reviewedSha": "6d5e1547e8573cc56b5962f32c1f5f3e6c29bd37",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/pr-review/scripts/pr-labels.mjs",
+      "start_line": 86,
+      "end_line": 92,
+      "category": "bug",
+      "severity": "high",
+      "content": "잠금이 로컬 HOME의 디렉터리에만 존재하므로 다른 머신이나 사용자 계정에서 같은 PR에 동시에 적용하면 서로 배제되지 않는다. 동일한 빈 라벨 상태에서 서로 다른 승인 두 개를 독립 lockRoot로 동시에 적용하고 첫 쓰기를 동기화하면 두 요청 모두 conflict를 반환하지만 PR에는 review:blocked와 review:human이 함께 남는다. 충돌 감지는 이미 발생한 쓰기를 되돌리지 않으므로 축별 최대 하나라는 요구사항을 위반한다. 테스트는 같은 lockRoot를 공유하는 프로세스만 검증한다."
+    },
+    {
+      "path": "skills/pr-review/scripts/pr-labels.mjs",
+      "start_line": 90,
+      "end_line": 92,
+      "category": "bug",
+      "severity": "medium",
+      "content": "프로세스가 잠금 디렉터리를 만든 뒤 SIGKILL이나 시스템 종료로 중단되면 finally가 실행되지 않고 디렉터리가 남는다. 같은 PR의 이후 적용은 소유 프로세스나 만료 여부를 확인하지 않고 항상 busy를 반환하므로 부분 쓰기 뒤 새 미리보기를 만들어도 복구할 수 없다. 잠금 경로에 남은 디렉터리를 만들고 applyLabels를 호출하여 busy가 반환되는 것을 확인했다."
+    }
+  ]
+}
