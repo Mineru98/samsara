@@ -5,20 +5,28 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "22dc373b61b7b63b496ad441a756c33d67598f67",
-  "reviewedSha": "0d2f1b4f2c30714a17799f0e1f28917b7d8f5cf4",
+  "reviewedSha": "3dbcc0bcbd2098ea4b4d10cd24bd206eeea0a925",
   "coverage": {
-    "total_files": 4,
-    "reviewed_files": 4,
-    "skipped_files": []
+    "total_files": 10,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 계약 파일. build-phase-capability-bundle.mjs --check로 생성 원본과 세 사본의 일치를 확인했다."
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 계약 파일. build-phase-capability-bundle.mjs --check로 생성 원본과 세 사본의 일치를 확인했다."
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성 계약 파일. build-phase-capability-bundle.mjs --check로 생성 원본과 세 사본의 일치를 확인했다."
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-media.mjs",
+        "reason": "생성된 공유 모듈 사본. 대상 커밋의 tools/shared/issue-media.mjs와 바이트 단위 일치를 확인했다."
+      }
+    ]
   },
-  "findings": [
-    {
-      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
-      "start_line": 392,
-      "end_line": 393,
-      "category": "bug",
-      "severity": "medium",
-      "content": "이슈가 원격에는 생성됐으나 생성 응답이 불확실하면 issue-create는 번호를 얻지 못해 status:open 설정 전에 종료한다. resolve --adopt와 이후 register는 관계·마일스톤·본문만 복구하고 상태 라벨은 복구하지 않으므로, 등록과 verify가 성공해도 해당 작업 이슈에 status:open이 없다. 이 상태에서 프로젝트 설정 또는 sync는 issue-plan-project.mjs의 desiredIssues에서 등록된 열린 이슈의 상태 라벨 누락을 오류로 판정해 중단된다. 추적 이슈 채택도 같은 생성 후처리를 건너뛴다. 기존 채택 테스트는 상태 라벨이나 프로젝트 동기화를 확인하지 않는다."
-    }
-  ]
+  "findings": []
 }

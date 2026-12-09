@@ -1,24 +1,31 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
+import { validFindingLocation } from './review-runner.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
-  node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--base <branch>]
-  node issue-review.mjs skip   --issue <n> --reason <사유> [--base <branch>]
+  node issue-review.mjs record --issue <n> --target <sha> --input <findings.json> [--run-id <id> --preview <preview.json> --token <token>] [--base <branch>]
+  node issue-review.mjs skip   --issue <n> --reason <사유> [--target <sha>] [--base <branch>]
   node issue-review.mjs check  --issue <n> [--base <branch>]
 
 target  리뷰 대상 커밋·기준 브랜치·ocr 설치 여부를 출력한다.
 record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.json 으로 확정한다.
         --target 은 리뷰한 커밋(target 의 REVIEW_TARGET)이다. 그 뒤에 코드가 바뀌었으면 exit 4
+        --run-id 를 넘기면 부모가 생성한 OCR preview 와 실행기의 소유 token 을 --preview, --token 으로 함께 넘긴다.
+        실행별 결과는 검증과 기록이 끝날 때까지 예약을 유지하며, 기록이 성공하면 예약을 해제한다.
+        입력은 {runId, targetSha, coverage, findings} 봉투다. coverage.reviewed_paths 는 리뷰했다고 보고한 경로 배열이다.
+        실행 ID, 전체 대상 SHA, preview.to·merge_base 와 커버리지가 일치해야 한다.
 skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
+        --target 을 넘기면 현재 대상과 다를 때 exit 4 로 기록을 거부한다.
 check   review.json 이 현재 코드에 대한 것인지 확인한다.
         exit 0 최신 / exit 3 없음·손상 / exit 4 리뷰 뒤에 코드가 바뀜(미커밋 변경 포함)
-        REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · stale · missing · unknown 이다.
+        REVIEW_STATE= 는 reviewed · failed(critical·high 남음) · skipped-with-reason · incomplete · stale · missing · unknown 이다.
         CHANGES= 는 리뷰한 커밋 뒤에 붙은 변경 유형(code, evidence, base, conflict-resolution),
         INVALIDATES= 는 그 변경으로 다시 검증할 상태다. 증거·base 변경만 있으면 리뷰는 유효하다
         exit 4 의 HISTORY= 는 리뷰한 커밋과 지금의 관계다. appended 는 커밋이 뒤에 붙었고,
@@ -51,7 +58,7 @@ function parseArgs(argv) {
   const opts = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (!['--issue', '--input', '--reason', '--base', '--target'].includes(arg)) usageError(`알 수 없는 인자: ${arg}`);
+    if (!['--issue', '--input', '--reason', '--base', '--target', '--run-id', '--preview', '--token'].includes(arg)) usageError(`알 수 없는 인자: ${arg}`);
     const value = argv[i + 1];
     if (value === undefined || value === '' || (value.startsWith('--') && arg !== '--reason')) usageError(`${arg} 에 값이 필요하다`);
     opts[arg.slice(2)] = value;
@@ -117,8 +124,24 @@ function scope(explicitBase) {
 function write(issue, body) {
   const file = reviewFile(issue);
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ schemaVersion: 1, issue: Number(issue), mode: 'delegate', ...body }, null, 2)}\n`);
+  const temporary = path.join(path.dirname(file), `.review-${randomBytes(16).toString('hex')}.tmp`);
+  const fd = openSync(temporary, 'wx', 0o600);
+  try {
+    try {
+      writeFileSync(fd, `${JSON.stringify({ schemaVersion: 1, issue: Number(issue), mode: 'delegate', ...body }, null, 2)}\n`);
+    } finally { closeSync(fd); }
+    renameSync(temporary, file);
+  } finally { rmSync(temporary, { force: true }); }
   return file;
+}
+
+function writeLegacy(issue, review) {
+  requireIssue(issue);
+  const claim = path.join(git(['rev-parse', '--show-toplevel']), '.issue', 'review-runner', 'active');
+  mkdirSync(path.dirname(claim), { recursive: true, mode: 0o700 });
+  try { mkdirSync(claim, { mode: 0o700 }); } catch { fail('리뷰 실행 예약이 있어 기록할 수 없다'); }
+  try { return write(issue, review); }
+  finally { rmSync(claim, { recursive: true }); }
 }
 
 function countBySeverity(findings) {
@@ -146,6 +169,8 @@ function cmdTarget(opts) {
 function cmdRecord(opts) {
   if (!opts.input) usageError('--input <findings.json> 이 필요하다');
   if (!opts.target) usageError('--target <리뷰한 커밋> 이 필요하다. target 의 REVIEW_TARGET 을 넘긴다');
+  if (opts['run-id'] !== undefined && !opts.preview) usageError('--run-id 에는 부모가 생성한 --preview <preview.json> 이 필요하다');
+  if (opts.preview !== undefined && opts['run-id'] === undefined) usageError('--preview 에는 --run-id 가 필요하다');
   const current = reviewTarget();
   const reviewed = git(['rev-parse', '--verify', '--quiet', `${opts.target}^{commit}`], { allowFail: true });
   if (!reviewed) fail(`--target 의 커밋을 이 저장소에서 찾지 못했다: ${opts.target}. target 의 REVIEW_TARGET 값을 그대로 넘긴다`);
@@ -164,6 +189,23 @@ function cmdRecord(opts) {
   } catch {
     fail(`--input 파일이 JSON 이 아니다: ${opts.input}. 서브에이전트가 낸 findings JSON 을 그대로 저장했는지 확인한다`);
   }
+  if (opts['run-id'] !== undefined) {
+    if (!opts['run-id'].trim() || input?.runId !== opts['run-id']) fail('결과의 runId 가 --run-id 와 일치하지 않는다');
+    if (input?.targetSha !== reviewed) fail('결과의 targetSha 가 리뷰 대상 커밋과 일치하지 않는다');
+    if (!Array.isArray(input?.findings) || !Array.isArray(input?.coverage?.skipped_files)
+      || !Array.isArray(input?.coverage?.reviewed_paths)) {
+      fail('실행별 결과에 coverage.reviewed_paths, coverage.skipped_files 와 findings 배열이 필요하다');
+    }
+    const nonempty = (value) => typeof value === 'string' && value.trim().length > 0;
+    if (input.coverage.reviewed_paths.some((file) => !nonempty(file))
+      || input.coverage.skipped_files.some((f) => !nonempty(f?.path) || !nonempty(f?.reason))
+      || input.findings.some((f) => !nonempty(f?.path) || !nonempty(f?.content))) {
+      fail('실행별 결과의 path, reason, content 는 빈 값이 아닌 문자열이어야 한다');
+    }
+    if (input.findings.some((finding) => !validFindingLocation(finding))) {
+      fail('실행별 finding 의 start_line 과 end_line 은 순서에 맞는 양의 안전한 정수여야 하며 category 는 허용된 값이어야 한다');
+    }
+  }
   const coverage = input?.coverage ?? {};
   const skippedFiles = coverage.skipped_files ?? [];
   const isCount = (value) => Number.isInteger(value) && value >= 0;
@@ -174,6 +216,35 @@ function cmdRecord(opts) {
     fail(`커버리지가 맞지 않는다: reviewed ${coverage.reviewed_files} + skipped ${skippedFiles.length} ≠ total ${coverage.total_files}`);
   }
   if (skippedFiles.some((f) => !f?.path || !f?.reason)) fail('skipped_files 항목마다 path 와 reason 이 필요하다');
+  let preview;
+  if (opts['run-id'] !== undefined) {
+    try {
+      preview = JSON.parse(readFileSync(opts.preview, 'utf8'));
+    } catch {
+      fail(`--preview 파일을 읽거나 JSON 으로 해석하지 못했다: ${opts.preview}`);
+    }
+    if (preview?.to !== reviewed) fail('--preview 의 to 가 리뷰 대상 전체 커밋 SHA 와 일치하지 않는다');
+    if (!isCount(preview?.reviewable_count) || !Array.isArray(preview?.reviewable_files)
+      || preview.reviewable_files.length !== preview.reviewable_count
+      || preview.reviewable_files.some((file) => typeof file?.path !== 'string' || !file.path.trim())) {
+      fail('--preview 의 reviewable_count 와 reviewable_files 형식이 맞지 않는다');
+    }
+    if (preview.reviewable_count === 0) fail('리뷰 대상 파일이 0개다. record 대신 skip 으로 사유를 기록한다');
+    const paths = new Set(preview.reviewable_files.map((file) => file.path));
+    if (paths.size !== preview.reviewable_count) fail('--preview 의 reviewable_files 경로가 중복된다');
+    if (coverage.total_files !== preview.reviewable_count) fail('커버리지 total_files 가 --preview 의 reviewable_count 와 일치하지 않는다');
+    const reviewedPaths = new Set(coverage.reviewed_paths);
+    if (reviewedPaths.size !== coverage.reviewed_paths.length || reviewedPaths.size !== coverage.reviewed_files
+      || [...reviewedPaths].some((file) => !paths.has(file))) {
+      fail('reviewed_paths 경로가 중복되거나 reviewed_files 또는 --preview 의 reviewable_files 와 맞지 않는다');
+    }
+    const skippedPaths = new Set(skippedFiles.map((file) => file.path));
+    if (skippedPaths.size !== skippedFiles.length || [...skippedPaths].some((file) => !paths.has(file) || reviewedPaths.has(file))) {
+      fail('skipped_files 경로가 중복되거나 reviewed_paths 와 겹치거나 --preview 의 reviewable_files 에 없다');
+    }
+    if (reviewedPaths.size + skippedPaths.size !== paths.size) fail('reviewed_paths 와 skipped_files 가 --preview 의 reviewable_files 를 모두 포함해야 한다');
+  }
+  if (coverage.total_files === 0) fail('리뷰 대상 파일이 0개다. record 대신 skip 으로 사유를 기록한다');
   const findings = input.findings ?? [];
   if (!Array.isArray(findings)) fail('findings 는 배열이어야 한다');
   for (const finding of findings) {
@@ -181,18 +252,56 @@ function cmdRecord(opts) {
     if (!SEVERITIES.includes(finding.severity)) fail(`severity 는 ${SEVERITIES.join(' / ')} 중 하나여야 한다: ${finding.path}`);
   }
   const review = {
-    status: 'reviewed',
+    status: coverage.reviewed_files === 0 ? 'incomplete' : 'reviewed',
     ...scope(opts.base),
     coverage: { total_files: coverage.total_files, reviewed_files: coverage.reviewed_files, skipped_files: skippedFiles },
     findings,
   };
-  printSummary(review, write(opts.issue, review));
+  if (opts['run-id'] !== undefined) {
+    if (review.reviewedSha !== reviewed) {
+      fail(`리뷰한 커밋(${opts.target}) 뒤에 코드가 바뀌었다(현재 ${review.reviewedSha}). 다시 리뷰한다`, 4);
+    }
+    if (preview.merge_base !== review.mergeBase) fail('--preview 의 merge_base 가 기록할 리뷰 범위와 일치하지 않는다');
+  }
+  if (opts['run-id'] !== undefined) {
+    const claim = path.join(git(['rev-parse', '--show-toplevel']), '.issue', 'review-runner', 'active');
+    const lock = path.join(claim, 'finishing');
+    try { mkdirSync(lock); } catch { fail('실행 예약을 잠그지 못했다'); }
+    let committed = false;
+    try {
+      const request = JSON.parse(readFileSync(path.join(claim, 'request.json'), 'utf8'));
+      const token = readFileSync(path.join(claim, 'fallback-token'), 'utf8');
+      const resultFile = lstatSync(opts.input);
+      if (!resultFile.isFile() || (resultFile.mode & 0o777) !== 0o600 ||
+          !opts.token || opts.token !== token || !existsSync(path.join(claim, 'ready')) ||
+          request.issue !== Number(opts.issue) || request.runId !== opts['run-id'] || request.targetSha !== reviewed ||
+          realpathSync(opts.input) !== realpathSync(request.resultPath) ||
+          JSON.stringify(request.input?.preview) !== JSON.stringify(preview)) {
+        throw new Error('실행 예약이나 결과가 일치하지 않는다');
+      }
+      if (reviewTarget() !== reviewed || uncommittedCode().length) throw new Error('리뷰 뒤 코드가 바뀌었다');
+      const file = write(opts.issue, review);
+      committed = true;
+      rmSync(claim, { recursive: true });
+      printSummary(review, file);
+    } catch (error) {
+      if (!committed) rmSync(lock, { recursive: true, force: true });
+      fail(`실행 결과를 확정하지 못했다: ${error.message}`);
+    }
+  } else {
+    printSummary(review, writeLegacy(opts.issue, review));
+  }
 }
 
 function cmdSkip(opts) {
   if (!opts.reason?.trim()) usageError('--reason <사유> 가 필요하다');
+  const reviewed = opts.target === undefined ? null : git(['rev-parse', '--verify', '--quiet', `${opts.target}^{commit}`], { allowFail: true });
+  if (opts.target !== undefined && !reviewed) fail(`--target 의 커밋을 이 저장소에서 찾지 못했다: ${opts.target}. target 의 REVIEW_TARGET 값을 그대로 넘긴다`);
   const review = { status: 'skipped', skipReason: opts.reason.trim().replace(/\s+/g, ' '), ...scope(opts.base), findings: [] };
-  printSummary(review, write(opts.issue, review));
+  if (reviewed !== null && reviewed !== review.reviewedSha) {
+    fail(`리뷰한 커밋(${opts.target}) 뒤에 코드가 바뀌었다(현재 ${review.reviewedSha}). 다시 리뷰한다`, 4);
+  }
+  printSummary(review, writeLegacy(opts.issue, review));
 }
 
 function cmdCheck(opts) {
@@ -208,6 +317,11 @@ function cmdCheck(opts) {
   const verdict = reviewState(process.cwd(), existsSync(file) ? readFileSync(file, 'utf8') : null, {
     head, baseRef, dirty: dirty.length > 0,
   });
+  if (verdict.state === 'incomplete') {
+    console.log('REVIEW_STATE=incomplete');
+    console.log('STATUS=incomplete');
+    fail('리뷰 대상 파일을 전부 건너뛰어 결과가 불완전하다', 3);
+  }
   console.log(`REVIEW_STATE=${verdict.state}`);
   if (verdict.state === 'missing') {
     console.log('STATUS=missing');

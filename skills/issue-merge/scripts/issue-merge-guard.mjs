@@ -99,6 +99,7 @@ const HINT = {
   JOURNAL_UNREADABLE: 'Journal 에 읽지 못한 기록이 있어 이번 merge 뒤 통합 검증 실패가 있었는지 판정할 수 없다. unreadable 의 파일을 확인하고, 통합 검증을 통과했으면 close --issue <n> --integration passed 로 닫는다.',
   MERGE_NOT_OBSERVED: 'PR 이 merge 된 것을 확인하지 못했다. merge 결과를 확인한 뒤 다시 실행한다.',
   PR_STATE_UNAVAILABLE: 'PR 상태를 조회하지 못했다. 모르는 상태를 통과로 보지 않는다.',
+  REVIEW_INCOMPLETE: '검토한 파일이 없는 review.json 이다. issue-review 를 다시 돌려 올린 뒤 다시 승인받는다.',
   REVIEW_MISSING: 'PR head 에 이 이슈의 review.json 이 없다. issue-review 를 돌려 증거 커밋으로 올린 뒤 다시 승인받는다.',
   REVIEW_STALE: '리뷰한 커밋 뒤에 리뷰하지 않은 코드 변경이 있다(review.changes). issue-review 를 다시 돌려 올린 뒤 다시 승인받는다. critic 이 승인한 충돌 해소 merge 커밋은 여기에 들지 않지만, 그 conflict-push 승인이 만료(12시간)됐거나 다른 clone 에서 기록됐으면 리뷰를 다시 돌려야 한다. merge 커밋 뒤 critic 요구로 만든 보정 커밋은 코드 변경이라 리뷰를 다시 돌린다.',
   REVIEW_UNKNOWN: 'review.json 을 읽지 못했거나 리뷰한 커밋을 찾지 못했다. 모르는 리뷰를 통과로 보지 않는다.',
@@ -331,7 +332,7 @@ function criticReviewed(root, branch, commit) {
     && t.expectedMergeHead === mergeHead && t.expectedDiffDigest === digest && t.critic === 'proceed') || 'other-content').target);
 }
 
-const REVIEW_HOLD = { stale: 'REVIEW_STALE', missing: 'REVIEW_MISSING', unknown: 'REVIEW_UNKNOWN' };
+const REVIEW_HOLD = { stale: 'REVIEW_STALE', missing: 'REVIEW_MISSING', unknown: 'REVIEW_UNKNOWN', incomplete: 'REVIEW_INCOMPLETE' };
 
 /**
  * PR head 커밋에 실린 review.json 이 그 head 의 코드에 유효한지(ADR-009, R-11). issue-review check 와 같은 판정이다.
