@@ -1,0 +1,165 @@
+✔ authenticated worker returns real runClaude completion without exposing input (64.384845ms)
+✔ worker rejects tool events via existing runClaude (81.531609ms)
+✔ old herdr rejects --json before launch and falls back, while unrelated failures hold (145.075842ms)
+✔ fallback only when unavailable before launch (1.061749ms)
+✔ unknown launch outcome holds without fallback or resubmission (1.237638ms)
+✔ unauthenticated socket cannot receive the input (1.867224ms)
+✔ preflight error holds without launching or falling back (0.599219ms)
+✔ common runner reservation blocks another caller and survives an unknown launch (157.971003ms)
+✔ duplicate request while launch is pending is held (204.598729ms)
+✔ worker routing mismatch holds before any input and hides environment secrets (24.594381ms)
+✔ matching worker environment delivers input to the CLI (55.793703ms)
+▶ a new pane shell environment does not block worker input while routing and authentication changes do
+  ✔ matching (53.424684ms)
+  ✔ endpoint (27.44705ms)
+  ✔ authentication (31.866685ms)
+  ✔ proxy (39.641696ms)
+  ✔ provider (27.92542ms)
+  ✔ telemetry (40.925638ms)
+  ✔ TLS (27.441866ms)
+  ✔ different CLI realpath (24.430941ms)
+  ✔ different wrapper realpath (26.896199ms)
+  ✔ different HOME (41.619032ms)
+  ✔ different CLI config (26.434853ms)
+  ✔ different shell variables and PATH with same CLI (75.002028ms)
+✔ a new pane shell environment does not block worker input while routing and authentication changes do (448.610481ms)
+✔ worker routing hold permits a later matching retry (104.969185ms)
+✔ fallback holds on CLI realpath or HOME change before calling CLI (4.011346ms)
+✔ fallback routing mismatch holds before calling CLI (0.813236ms)
+✔ collects GitHub closing links across pages with complete criteria and issue body (1.221478ms)
+✔ does not infer links from unconfirmed references in the PR body (0.234433ms)
+✔ empty linked issue list is a successful result (0.069665ms)
+✔ retains known links and marks inaccessible, invalid or incomplete pages (0.270849ms)
+✔ reports missing criteria and collection failures without calling them absent issues (0.574259ms)
+✔ transmission default denial and exact hash approval (299.3291ms)
+✔ transmission rejects edited prompt after approval (91.017234ms)
+✔ transmission rejects PR changes while awaiting approval (92.340313ms)
+✔ transmission blocks detected secrets even with approval (90.449504ms)
+▶ bearer credentials are blocked before approval across payload forms
+  ✔ header (89.311947ms)
+  ✔ case and whitespace (100.400284ms)
+  ✔ quoted header (94.242976ms)
+  ✔ header pair array in body (83.026112ms)
+  ✔ pretty printed header pair in body (86.591983ms)
+  ✔ embedded CRLF header pair (87.036865ms)
+  ✔ header-like explanatory sentence (81.078471ms)
+  ✔ double serialized object in body (79.603152ms)
+  ✔ structured metadata (84.108068ms)
+  ✔ structured header pair (86.95424ms)
+  ✔ Bearer populations live in forests. (91.662006ms)
+  ✔ Authorization is required for access. (93.172109ms)
+  ✔ The word bearer appears in this document. (87.278707ms)
+  ✔ ["Authorization","required"] (75.697247ms)
+  ✔ ["Owner","Bearer example"] (80.374643ms)
+  ✔ "{\"Authorization\":\"required\"}" (73.812583ms)
+✔ bearer credentials are blocked before approval across payload forms (1377.214462ms)
+✔ transmission blocks secrets in structured metadata (90.28448ms)
+✔ previously reserved fork PR can finish with a local report without evidence invention (120.10122ms)
+✔ stale and unavailable rechecks cannot become current or no-blocker results (131.41983ms)
+✔ refuses worktrees, missing diff and wrong bare HEAD (77.876153ms)
+From /tmp/pr-review-wf0k4k/work
+ * branch            04b045e8ed493949d7b4563597209b91485135b2 -> FETCH_HEAD
+✔ rename preview covers both old and new paths (549.273025ms)
+From /tmp/pr-review-ZipyAz/work
+ * branch            581a44a5842117f3fd574c47de3d0cfff330d23f -> FETCH_HEAD
+✔ reviews the file side of file and directory replacements without hiding unsupported objects (696.211006ms)
+From /tmp/pr-review-lFAynq/work
+ * branch            45847afa0c8637a82df68f082b3dfa52fe098181 -> FETCH_HEAD
+✔ reviews other files when symlinks and regular files replace each other (219.786014ms)
+From /tmp/pr-review-C2AjiO/work
+ * branch            6f9c909e7d9ea0bcc9c6322006cdac948007a31d -> FETCH_HEAD
+✔ verifies final newline marker and changed content against Git objects without modifying the repository (154.951727ms)
+From /tmp/pr-review-8ydh1i/work
+ * branch            f1a427dc368feb454f770151e6e52f5bde2a35c2 -> FETCH_HEAD
+From /tmp/pr-review-8ydh1i/work
+ * branch            41644ac2b831fe807298060aaaf704e7369e35fe -> FETCH_HEAD
+✔ accepts a complete mode-only diff and rejects a zero-line prefix hiding content changes (147.402509ms)
+✔ risk uses independent impact evidence and becomes unknown without complete current review (0.459042ms)
+✔ separates severity from blocking and preserves skipped coverage (0.113632ms)
+✔ CLI prepares before reservation and checks a read-only GitHub snapshot (1870.374891ms)
+✔ herdr and fallback cannot run before transmission approval or for sensitive data (398.614474ms)
+✔ unavailable herdr falls back once while uncertain launch retains both claims (269.047883ms)
+✔ standalone skill imports its vendored runner (80.12858ms)
+✔ requires independent blocker rationale and structured verification (0.280225ms)
+✔ unknown blocking rationale remains unknown in a complete report (0.144992ms)
+✔ requires review of failed or uncertain verification without losing its evidence (0.164049ms)
+✔ review uses a shared PR lock across bare repositories until the reviewer exits (174.531703ms)
+✔ review rejects unexpected tools, MCP servers and tool events without publishing a report (268.975547ms)
+✔ fixed reviewer input and report retain linked issue criteria and flag later edits (140.829969ms)
+✔ preparation does not reserve separate bare repositories (91.130293ms)
+✔ a runner reservation conflict releases only this PR claim and allows retry (256.040226ms)
+From /tmp/pr-review-Ha1ahB/work
+ * branch            f83b24afcae11d5f1b9973a1539a76ee666681a5 -> FETCH_HEAD
+✔ excludes issue evidence from transmission and marks partial coverage (173.264434ms)
+From /tmp/pr-review-4HuD8O/work
+ * branch            b25641fd96e81462b55172fcc6ce2d8dbf7bc871 -> FETCH_HEAD
+✔ excludes both sides of a rename crossing the issue boundary (184.552965ms)
+From /tmp/pr-review-c8MfaV/work
+ * branch            4bdf165dcd7d9210dcdbb41fbafc71b060e0a719 -> FETCH_HEAD
+✔ issue exclusion does not bypass sensitive source checks (137.800101ms)
+From /tmp/pr-review-1UMBLj/work
+ * branch            6059252d5cd99cb76bc0bd439cee1daf22d140e6 -> FETCH_HEAD
+✔ issue-only changes do not launch a review (120.679833ms)
+From /tmp/pr-review-S4VWUl/work
+ * branch            ada11d4057b786f6f0417dc80398ff8acaafab0c -> FETCH_HEAD
+✔ oversized fixed file context is forcibly skipped even if the reviewer claims coverage (205.825123ms)
+✔ PR findings must identify a real line in a reviewed fixed file (505.649993ms)
+✔ prelaunch exceptions do not leave the PR lock (153.180858ms)
+✔ prelaunch cleanup retains a claim with unknown ownership (91.044229ms)
+From /tmp/pr-review-NlhhYg/work
+ * branch            bb1147c4a5f73866f9c751e386434babc338ee2b -> FETCH_HEAD
+✔ checks each finding line against its selected fixed version (405.062058ms)
+From /tmp/pr-review-giGmvw/work
+ * branch            9fe398bec6288bfe7eb7e38b376a0df8867f7961 -> FETCH_HEAD
+✔ base finding lines refer to merge-base, not the advanced base tip (224.448102ms)
+✔ does not report completion when PR lock ownership changes (118.996193ms)
+✔ reports lock filesystem failures without removing the claim (418.499191ms)
+From /tmp/pr-review-o8Er1z/work
+ * branch            cac93b4d45cb7985dfe31afdab6aa65dceea5954 -> FETCH_HEAD
+✔ reviews source while skipping a binary diff with fixed object verification (200.969599ms)
+✔ detached reviewer descendant retains the claim until it exits (1312.604823ms)
+✔ normal completion waits for an escaped descendant to finish (296.674139ms)
+✔ normal reviewer exit is confirmed after namespace closure (31.349564ms)
+✔ failed reviewer exit releases both reservations and permits retry (218.543727ms)
+✔ failed reviewer waits for detached descendant before confirming exit (309.153346ms)
+✔ failed reviewer with a closed input pipe still confirms exit (15.491797ms)
+✔ failed reviewer cannot release a changed fallback token (126.976359ms)
+✔ failed reviewer cannot release a changed shared owner (135.862558ms)
+✔ manual exit assertion cannot release an unproven reservation (148.162437ms)
+✔ missing namespace launcher cannot confirm reviewer exit (181.390617ms)
+✔ reviewer timeout does not hang on an inherited pipe (153.023738ms)
+✔ reviewer exit with a surviving process group remains unconfirmed (3003.1837ms)
+✔ reviewer timeout retains an unconfirmed exit (308.444402ms)
+✔ an actual timed-out reviewer retains both reservations (328.526237ms)
+✔ escaped live reviewer descendant retains both reservations (639.915598ms)
+✔ unconfirmed reviewer exit retains both reservations (125.465138ms)
+✔ criteria require individual evidence and linked issue changes make checks stale (236.384978ms)
+✔ approval displays routing without exposing endpoint credentials or environment secrets (89.498209ms)
+✔ approval identifies custom endpoint hosts without exposing URL components (543.771809ms)
+✔ approval-time environment changes hold before invoking runner (113.209914ms)
+✔ approval-time CLI realpath and HOME changes hold before invoking runner (145.629692ms)
+✔ a worker routing hold releases both locks and allows retry (219.326902ms)
+✔ captures issue-free fork PR without executing or checking out its content (3.814928ms)
+✔ marks an absent PR body without inventing verification evidence (0.510435ms)
+✔ validates numbers, repositories and URLs before invoking the API (0.859332ms)
+✔ detects a missing file page and preserves partial results (1.968265ms)
+✔ reads all pages when changed files exceed one page (1.0173ms)
+✔ detects incomplete and binary diffs (1.111701ms)
+✔ rejects ambiguous zero-line modified diff with header alone (0.443506ms)
+✔ rejects ambiguous zero-line modified diff with mode-only prefix (0.308785ms)
+✔ rejects ambiguous zero-line modified diff with mode and binary marker (0.352881ms)
+✔ does not certify text that could be missing an end-of-file marker (0.434417ms)
+✔ checks changed line counts for each file rather than only their sum (0.404146ms)
+✔ sums replacement sections per file and rejects missing, duplicated or miscounted sections (1.146021ms)
+✔ requires complete rename metadata even for a zero-line rename (1.175957ms)
+✔ distinguishes absent, failed and truncated base rules (0.852804ms)
+✔ distinguishes changed SHA from an unavailable recheck (0.556787ms)
+✔ marks file cap, duplicate pages and fetch errors incomplete (11.679844ms)
+ℹ tests 127
+ℹ suites 0
+ℹ pass 127
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19371.926125
