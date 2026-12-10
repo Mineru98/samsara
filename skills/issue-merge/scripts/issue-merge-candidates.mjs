@@ -55,18 +55,23 @@ function ghJson(args, cwd, valid) {
 const ghList = (args, cwd, valid) => ghJson(args, cwd, (list) => Array.isArray(list)
   && list.every((item) => item && typeof item === 'object' && valid(item)));
 
-/**
- * 판정할 PR 들의 merge 상태·check·파일. GitHub 는 push·base 이동 뒤 mergeable 을 늦게 다시 계산한다.
- * UNKNOWN 인 PR 만 모아 다시 묻고, 기다림은 회차마다 한 번이라 PR 수와 관계없이 최대 (UNKNOWN_RETRIES-1)×UNKNOWN_WAIT_MS 다.
- */
-function prDetails(root, numbers) {
+function snapshotChanges(pr, detail) {
+  const moved = SNAPSHOT_FIELDS.filter((key) => detail[key] !== pr[key]);
+  if (detail.state !== 'OPEN') moved.push(`state=${detail.state}`);
+  return moved;
+}
+
+function prDetails(root, prs) {
   const details = new Map();
-  let pending = numbers;
+  let pending = prs;
   for (let attempt = 1; ; attempt += 1) {
-    for (const n of pending) {
-      details.set(n, ghJson(['pr', 'view', String(n), '--json', PR_DETAIL_FIELDS], root, (d) => named(d?.files, 'path')));
+    for (const { number } of pending) {
+      details.set(number, ghJson(['pr', 'view', String(number), '--json', PR_DETAIL_FIELDS], root, (d) => named(d?.files, 'path')));
     }
-    pending = pending.filter((n) => details.get(n).mergeable === 'UNKNOWN');
+    pending = pending.filter((pr) => {
+      const detail = details.get(pr.number);
+      return detail.mergeable === 'UNKNOWN' && snapshotChanges(pr, detail).length === 0;
+    });
     if (!pending.length || attempt === UNKNOWN_RETRIES) return details;
     sleep(UNKNOWN_WAIT_MS);
   }
@@ -127,7 +132,7 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
   const details = prDetails(root, prs.filter((pr) => {
     const n = issueNo(pr.headRefName);
     return n !== null && owned.includes(n) && pr.baseRefName === base && issues.get(n)?.state === 'OPEN';
-  }).map((pr) => pr.number));
+  }));
   const worktrees = worktreesByBranch(root);
   let noCiValue;
   // merge.noCi 는 check 0개 PR 이 있을 때만 읽는다. 읽지 못하면 판정하지 않고 멈춘다.
@@ -158,8 +163,7 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
     if (pr.isDraft) hold.push('draft PR');
     const detail = details.get(pr.number) ?? null;
     if (detail) {
-      const moved = SNAPSHOT_FIELDS.filter((k) => detail[k] !== pr[k]);
-      if (detail.state !== 'OPEN') moved.push(`state=${detail.state}`);
+      const moved = snapshotChanges(pr, detail);
       if (moved.length) hold.push(`목록 조회 뒤 PR 이 바뀜(${moved.join(',')}) — 다시 조회`);
       if (detail.mergeable !== 'MERGEABLE') hold.push(`mergeable=${detail.mergeable}`);
       if (!CLEAN_STATES.includes(detail.mergeStateStatus)) hold.push(`mergeState=${detail.mergeStateStatus}`);
@@ -171,6 +175,7 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
       else if (statusLabel(n) !== 'status:review') hold.push(`이슈 상태 ${statusLabel(n)} (status:review 아님)`);
       if (detail && !detail.files.some((f) => f.path.startsWith(`.issue/${n}/evidence/`))) hold.push('PR 에 증거 파일 없음');
     }
+    if (!detail && !exclude.length) hold.push('PR 상세를 읽지 않음');
     if (worktrees === null) {
       hold.push('워크트리 목록을 조회하지 못함(미push 커밋·저장 안 된 변경 확인 불가)');
     } else if (worktrees.has(pr.headRefName)) {

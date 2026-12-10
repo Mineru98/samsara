@@ -329,6 +329,21 @@ test('gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T
   }
 });
 
+test('#504 번호 없는 브랜치·미소유 이슈·다른 base·닫힌 이슈는 PR 상세를 읽지 않고 제외한다', changed, (t) => {
+  const w = world();
+  t.after(w.cleanup);
+  w.addPr(101, 'chore/docs');
+  w.addPr(102, 'feat/2-other'); w.addIssue(2);
+  w.addPr(103, 'feat/3-base', { baseRefName: 'dev' }); w.addIssue(3);
+  w.addPr(104, 'feat/4-closed'); w.addIssue(4, ['status:review'], 'CLOSED');
+  w.state.fail['pr view detail'] = 'unexpected PR detail request';
+  w.save();
+  const r = candidates(w, ['--owned', '3', '4']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.rows.map(({ pr, verdict }) => [pr, verdict]),
+    [[101, 'EXCLUDE'], [102, 'EXCLUDE'], [103, 'EXCLUDE'], [104, 'EXCLUDE']]);
+});
+
 test('#504 mergeable 이 UNKNOWN 인 PR 이 여럿이어도 그 PR 만 다시 묻고 기다림은 회차마다 한 번이다', changed, (t) => {
   const w = world({ branches: ['feat/1-a', 'feat/2-b', 'feat/3-c'] });
   t.after(w.cleanup);
@@ -355,12 +370,15 @@ test('#504 목록과 상세 조회 사이에 PR head·base·draft·상태가 바
     w.addPr(100 + n, `feat/${n}-${'abcde'[n - 1]}`);
   }
   w.state.detailMoved = { 101: { headRefOid: 'b'.repeat(40) }, 102: { baseRefName: 'other' }, 103: { isDraft: true }, 104: { state: 'CLOSED' } };
+  w.state.unknownOnce = [101, 102, 103, 104];
   w.save();
   const r = candidates(w, ['--owned', '1', '2', '3', '4', '5']);
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(r.json.rows.map((x) => [x.pr, x.verdict]), [[101, 'HOLD'], [102, 'HOLD'], [103, 'HOLD'], [104, 'HOLD'], [105, 'MERGE']]);
   for (const row of r.json.rows.slice(0, 4)) assert.match(row.reasons.join(' / '), /다시 조회/);
   assert.deepEqual(r.json.merge_issues, [5]);
+  const views = readFileSync(path.join(w.tmp, 'gh.json.views'), 'utf8').trim().split('\n').sort();
+  assert.deepEqual(views, ['101', '102', '103', '104', '105'], '스냅샷이 바뀌면 UNKNOWN 이어도 같은 회차에 다시 묻지 않는다');
   const s = w.schedule(['--owned', '1', '2', '3', '4', '5']);
   assert.equal(s.code, 0, s.stderr);
   assert.equal(w.entry(s.json, 101).status, 'waiting', '바뀐 PR 의 목록 head 로 merge 를 준비하지 않는다');

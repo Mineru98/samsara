@@ -27,6 +27,8 @@
  * 의존성 없음. Node 18+, curl.
  */
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -73,8 +75,7 @@ function jsonOut(r) {
 
 /**
  * GitHub 가 GraphQL 요청(gh issue view·edit·comment)을 rate limit 으로 거부했다. 동시 배치에서 잔량이 남아도 큰 쿼리가 거부된다(#504).
- * 오류 문구로는 원격 쓰기가 안 됐다고 단정할 수 없다. 라벨처럼 다시 해도 같은 쓰기만 그대로 REST 로 보내고,
- * 코멘트는 게시 여부를 REST 로 확인한 뒤에만 보낸다. 다른 실패는 REST 로 넘기지 않는다.
+ * 오류 문구로는 원격 쓰기가 안 됐다고 단정할 수 없다. 라벨처럼 반복해도 같은 결과인 쓰기만 REST 로 다시 보낸다.
  */
 const graphqlRejected = (r) => r.code !== 0 && /API rate limit (already )?exceeded|secondary rate limit/i.test(r.err ?? '');
 
@@ -99,8 +100,6 @@ function remoteRepoSpec(root) {
   const m = /^(?:[a-z][a-z+.-]*:\/\/)?(?:[^@/]+@)?([^/:]+)(?::\d+)?[:/]([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(url);
   return m ? `${m[1]}/${m[2]}/${m[3]}` : null;
 }
-
-const squashText = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
 
 /** 같은 보호를 두 출처에서 읽었을 때. 하나라도 켜져 있으면 enabled, 둘 다 없음이 확인돼야 none 이다. */
 const anyEnabled = (...states) => {
@@ -313,7 +312,8 @@ function githubTracker(root, cfg) {
     const t = issueRepoTarget(root, cfg.repo);
     const host = t?.host ? ['--hostname', t.host] : [];
     const found = t && ghJson(['api', ...host, `repos/${t.nwo}`], opts);
-    target = found && String(found.full_name).toLowerCase() === t.nwo.toLowerCase() ? { host, issues: `repos/${t.nwo}/issues` } : null;
+    target = found && String(found.full_name).toLowerCase() === t.nwo.toLowerCase()
+      ? { host, repo: t.host ? `${t.host}/${t.nwo}` : t.nwo, issues: `repos/${t.nwo}/issues` } : null;
     return target;
   };
   const rest = (t, method, endpoint, ...fields) => run('gh', ['api', ...t.host, '-X', method, `${t.issues}/${endpoint}`, ...fields], opts);
@@ -361,16 +361,16 @@ function githubTracker(root, cfg) {
     return { code: 0, err: '' };
   };
 
-  /**
-   * 코멘트는 다시 보내면 중복된다. 이번 시도 무렵(since) 뒤에 같은 본문이 있으면 보내지 않고, 확인하지 못하면 보내지 않고 실패한다.
-   * since 앞의 같은 본문은 앞 회차 코멘트라 이번 게시로 치지 않는다.
-   */
-  const restComment = (t, number, bodyFile, since) => {
+  const viewerId = (t) => {
+    const id = ghJson(['api', ...t.host, 'user'], opts)?.id;
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+  const findPostedAttempt = (t, number, marker, author, since) => {
+    if (viewerId(t) !== author) return null;
     const pages = restJson(t, `${number}/comments?since=${since}`, '--paginate', '--slurp');
-    if (!Array.isArray(pages)) return { code: 1, err: '코멘트 게시 여부를 확인하지 못함(모호한 실패) — 이슈를 확인한 뒤 다시 실행한다' };
-    const body = squashText(readFileSync(bodyFile, 'utf8'));
-    if (pages.flat().some((c) => squashText(c?.body) === body)) return { code: 0, err: '' };
-    return rest(t, 'POST', `${number}/comments`, '-F', `body=@${bodyFile}`);
+    if (!Array.isArray(pages) || !pages.every((page) => Array.isArray(page) && page.every((c) => typeof c?.body === 'string'))) return null;
+    const matches = pages.flat().filter((c) => c.body.trimEnd().endsWith(`\n${marker}`));
+    return matches.length === 1 && matches[0].user?.id === author ? matches[0] : null;
   };
 
   /** gh 이슈 JSON 을 정규화 모양으로. 번호나 라벨 이름이 없는 응답은 조회 실패(null)로 본다. */
@@ -519,12 +519,26 @@ function githubTracker(root, cfg) {
       return { ok: r.code === 0, err: r.err };
     },
 
-    issueComment(number, bodyFile) {
-      // 로컬과 GitHub 시계 차이를 넉넉히 덮는다
+    issueComment(number, bodyFile, { markAttempt = false } = {}) {
+      const t = markAttempt && restTarget();
+      const author = t && viewerId(t);
+      if (markAttempt && !author) return { ok: false, err: '대상 저장소 또는 작성자를 확인하지 못해 게시하지 않음' };
+      const marker = markAttempt ? `<!-- samsara-comment-attempt:${randomUUID()} -->` : null;
       const since = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-      const r = ghOrRest(['issue', 'comment', String(number), '--body-file', bodyFile],
-        (t) => restComment(t, number, bodyFile, since));
-      return { ok: r.code === 0, err: r.err };
+      let input;
+      if (marker) {
+        try {
+          input = `${readFileSync(path.resolve(root, bodyFile), 'utf8')}\n\n${marker}\n`;
+        } catch (err) {
+          return { ok: false, err: err.message };
+        }
+      }
+      const args = ['issue', 'comment', String(number), '--body-file', marker ? '-' : bodyFile];
+      const r = run('gh', t ? [...args, '--repo', t.repo] : repoArgs(args), { ...opts, input });
+      if (!marker && r.code === 0) return { ok: true, err: r.err };
+      const posted = marker && findPostedAttempt(t, number, marker, author, since);
+      if (posted) return { ok: true, url: posted.html_url, err: '' };
+      return { ok: false, uncertain: true, err: `코멘트 게시 여부가 모호해 재전송하지 않음. 이슈를 확인한다.\n${r.err}` };
     },
 
     issueClose(number) {
@@ -1050,4 +1064,16 @@ export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
     images,
     others,
   };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [command, number, bodyFile, ...extra] = process.argv.slice(2);
+  if (command !== 'report-comment' || !/^[1-9]\d*$/.test(number ?? '') || !bodyFile || extra.length) {
+    fail('사용법: issue-tracker.mjs report-comment <이슈 번호> <본문 파일>');
+  }
+  const tracker = createTracker(process.cwd(), { persist: false });
+  if (tracker.provider !== 'github') fail('report-comment는 GitHub 이슈용이다. 설정된 트래커가 달라 게시하지 않음');
+  const result = tracker.issueComment(number, bodyFile, { markAttempt: true });
+  if (!result.ok) fail(result.err);
+  if (result.url) console.log(result.url);
 }

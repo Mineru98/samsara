@@ -11,7 +11,9 @@ baseBranch        origin/HEAD 로 판별한 기본 브랜치
 onBaseBranch      지금 main/master 위에 있는지
 issue             브랜치명에서 추론한 이슈 번호
 issueState/Title  gh 로 확인한 실제 이슈
-openPr            이 브랜치로 이미 열린 PR
+prRepo            PR 조회와 생성에 쓸 HOST/OWNER/REPO
+openPr            일치하는 열린 PR. null이면 openPrError와 함께 판정한다
+openPrError       null이면 조회 성공. 문자열이면 PR을 확인하지 못한 이유
 isPrivate         true 면 raw URL 이 <img> 로 렌더링되지 않는다 → 7.5단계 필요
 dirty             커밋되지 않은 변경 개수
 upstream/ahead    push 필요 여부
@@ -24,6 +26,8 @@ pureTree          이전 실행이 남긴 pure-tree 경로 (있으면 정리 대
 worktrees         저장소의 모든 워크트리 — 10단계 선택지에 쓴다
 ```
 
+자동 단계 입력에는 같은 조회의 `openPr`와 `openPrError`가 모두 필요하다. `openPr`가 있으면 `{number, url, headSha: headRefOid}`로 변환한다. 없으면 `null`을 보낸다. `openPrError`는 그대로 전달한다. 오류가 있으면 `issue-end.pr`는 `pr-lookup-unconfirmed`로 멈추고 아무 효과도 제안하지 않는다. 재개 전에 같은 대상의 PR을 다시 조회한다.
+
 ## 분기표
 
 ```text
@@ -34,7 +38,8 @@ worktrees         저장소의 모든 워크트리 — 10단계 선택지에 쓴
 워크트리 아님(메인 체크아웃)             AskUserQuestion: 이대로 진행 / 중단하고 워크트리로 이동
 onBaseBranch = true                      AskUserQuestion: 기본 브랜치에 직접 커밋됨을 설명에 명시
 이슈는 있으나 현재 브랜치와 무관해 보임   AskUserQuestion: 그 이슈에 붙임 / 다른 번호 / 이슈 없이
-openPr 존재                              AskUserQuestion: 기존 PR 에 코멘트 / 본문 갱신 / 그대로 둠
+openPrError ≠ null                       PR 단계 중단. 같은 대상의 조회가 성공하기 전에는 생성·재사용하지 않음
+openPrError = null + openPr 존재          AskUserQuestion: 기존 PR 에 코멘트 / 본문 갱신 / 그대로 둠
 dirty > 0                                AskUserQuestion: 변경 목록을 보여주고 커밋 / 그대로 진행
 ghAuth = false                           `gh-setup` 스킬로 설치·로그인을 제안
 evidenceComplete = false                 pure-tree 로 before 재캡처 (evidence-recheck.md)

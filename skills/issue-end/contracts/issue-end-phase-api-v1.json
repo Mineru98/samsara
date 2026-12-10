@@ -74,6 +74,12 @@
       "phaseId": "issue-end.pr"
     }
   ],
+  "prLookupInput": {
+    "phaseIds": ["issue-end.context", "issue-end.pr"],
+    "required": ["openPr", "openPrError"],
+    "openPrError": { "type": ["null", "string"], "minLength": 1 },
+    "onLookupError": { "phaseId": "issue-end.pr", "reason": "pr-lookup-unconfirmed", "proposedEffect": null }
+  },
   "idempotency": {
     "publishedEvidenceSuppresses": [
       "branch-push"
