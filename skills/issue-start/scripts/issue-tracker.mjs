@@ -129,7 +129,7 @@ export const gitHost = {
     if (!identity) return 'PR 저장소 확인 실패';
     const web = (id) => new URL(id.includes('://') ? id : `https://${id}`);
     const { host, pathname } = web(identity);
-    const localRef = new RegExp(`(?<![\\w./-])(?:#${number}\\b|(_{1,2})#${number}\\1(?!\\w))`);
+    const localRef = new RegExp(`(?<![\\w./-])#${number}\\b`);
     const jira = trackerId?.startsWith('jira:') && web(trackerId.slice(5));
     const github = trackerId?.startsWith('github:') && web(trackerId.slice(7));
     const jiraKey = jira && `${jira.pathname.split('/').pop()}-${number}`;
@@ -138,6 +138,7 @@ export const gitHost = {
     const matchesText = (text) => {
       let linked = false;
       const plain = text.replace(/\[[^\]\n]*\]\((https?:\/\/[^)\s]+)\)/gi, ' $1 ')
+        .replace(/(?<![\w./-])(\*{1,2}|_{1,2})(https?:\/\/[^\s<>\])]+?|(?:[\w.-]+\/[\w.-]+)?#\d+)\1(?![\w/-])/gi, '$2')
         .replace(/https?:\/\/[^\s<>\])]+/gi, (value) => {
           const address = value.replace(/[.,;:!?]+$/, '');
           if (URL.canParse(address)) {
@@ -148,7 +149,7 @@ export const gitHost = {
         });
       return linked || (jiraKey && new RegExp(`\\b${jiraKey}\\b`, 'i').test(plain))
         || (github && github.host === host && [...plain.matchAll(qualifiedRef)].some(([, slug]) => `/${slug}`.toLowerCase() === github.pathname.toLowerCase()))
-        || (trackerId === `github:${identity}` && localRef.test(plain));
+        || (github?.host === host && github.pathname.toLowerCase() === pathname.toLowerCase() && localRef.test(plain));
     };
     for (let page = 1; ; page++) {
       const pulls = run('gh', ['api', '--hostname', host, `repos${pathname}/pulls?state=open&per_page=100&page=${page}`,

@@ -115,6 +115,10 @@ case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}
     ['Related to #7', 'github:github.com/example/repo', '열린 PR #31'],
     ['Related to **#7**', 'github:github.com/example/repo', '열린 PR #31'],
     ['Related to _#7_', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Refs _example/repo#7_', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Refs __example/repo_#7__', 'github:github.com/example/repo_', '열린 PR #31'],
+    ['Refs **https://github.com/example/repo/issues/7**', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Refs _https://github.com/other/repo/issues/7_', 'github:github.com/example/repo', 'null'],
     ['Related to __#7__', 'github:github.com/example/repo', '열린 PR #31'],
     ['Related to example/repo_#7', 'github:github.com/example/repo_', '열린 PR #31'],
     ['Related to example/repo_#7_', 'github:github.com/example/repo', 'null'],
@@ -138,6 +142,12 @@ case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}
   assert.equal(check('jira:https://jira.example/DEV'), 'null');
   reply('Refs DEV-7');
   assert.equal(check('jira:https://jira.example/DEV'), '열린 PR #31');
+  f.git(f.repo, 'remote', 'set-url', 'origin', 'git@ghe.example:example/repo.git');
+  f.git(f.repo, 'config', '--add', `url.${f.origin}.insteadOf`, 'git@ghe.example:example/repo.git');
+  reply('Refs #7');
+  assert.equal(check('github:https://ghe.example/example/repo'), '열린 PR #31');
+  assert.equal(check('github:https://ghe.example:8443/example/repo'), 'null');
+  assert.equal(check('github:https://other.example/example/repo'), 'null');
   f.git(f.repo, 'remote', 'set-url', 'origin', 'https://ghe.example:8443/example/repo.git');
   f.git(f.repo, 'config', '--add', `url.${f.origin}.insteadOf`, 'https://ghe.example:8443/example/repo.git');
   writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh
