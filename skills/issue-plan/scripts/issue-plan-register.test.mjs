@@ -55,7 +55,7 @@ if (sub === 'auth status') {
 }
 if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
 if (sub === 'label list') {
-  if (state.failStatusLookup && args.includes('status:open')) fail('HTTP 503: status lookup unavailable');
+  if (state.statusLookupError && args.includes('status:open') && (!state.concurrentStatusLabel || state.statusLabel)) fail(state.statusLookupError);
   if (state.failNextLabelList) { delete state.failNextLabelList; save(); fail('HTTP 503: label list unavailable'); }
   return json(['enhancement', ...(state.statusLabel ? [state.statusLabel] : []), ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
 }
@@ -2375,10 +2375,13 @@ test('재개 중 다른 대소문자로 최초 상태 라벨이 생성되면 기
   assert.deepEqual(readFileSync(ledger), before);
 });
 
-test('최초 상태 라벨 조회가 실패하면 라벨과 이슈를 만들지 않는다', t => {
-  const f = registrationFixture(t, { failStatusLookup: true });
+for (const concurrent of [false, true]) test(`최초 상태 라벨 ${concurrent ? '중복 응답 뒤 ' : ''}조회 실패 원인을 보이고 이슈를 만들지 않는다`, t => {
+  const f = registrationFixture(t, { statusLabel: null, concurrentStatusLabel: concurrent ? 'status:open' : null,
+    statusLookupError: 'HTTP 503: status lookup unavailable TOKEN=private-example' });
   const result = f.run('register'); assert.notEqual(result.status, 0, output(result));
-  assert.match(output(result), /status:open 라벨 조회 실패/);
+  assert.match(result.stderr, /status:open 라벨 조회 실패: .*HTTP 503: status lookup unavailable/);
+  assert.doesNotMatch(output(result), /private-example/);
   assert.equal(createCalls(f.state()).length, 0);
-  assert.ok(!f.state().calls.some(({ args }) => args.slice(0, 3).join(' ') === 'label create status:open'));
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
+  assert.equal(f.state().calls.some(({ args }) => args.slice(0, 3).join(' ') === 'label create status:open'), concurrent);
 });

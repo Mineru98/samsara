@@ -472,12 +472,12 @@ export function ensureVersionLabel(tracker, name) {
 function ensureInitialStatusLabel(tracker) {
   const label = 'status:open';
   const exists = () => {
-    const found = tracker.labelList(label);
-    if (!found) {
-      console.error(`✗ ${label} 라벨 조회 실패. 저장소 접근 권한과 연결 상태를 확인한다.`);
+    const { labels, error } = tracker.labelListResult(label);
+    if (error) {
+      console.error(`✗ ${label} 라벨 조회 실패: ${error}`);
       process.exit(2);
     }
-    return found.some(item => item.name === label);
+    return labels.some(item => item.name === label);
   };
   if (exists()) return;
   const { created, err } = tracker.labelCreate(label, STATUS_LABELS[label]);

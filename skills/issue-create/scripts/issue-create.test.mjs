@@ -745,7 +745,10 @@ const get = (n) => state.issues[n];
 if (args[0] === 'browse') { console.log('https://github.com/local/proj/settings'); process.exit(0); }
 if (args[0] === 'auth') process.exit(0);
 const sub = args.slice(0, 2).join(' ');
-if (sub === 'label list') { console.log(JSON.stringify(state.statusLabel ? [{ name: state.statusLabel }] : [])); process.exit(0); }
+if (sub === 'label list') {
+  if (state.lookupError && (!state.concurrentStatusLabel || state.statusLabel)) { console.error(state.lookupError); process.exit(1); }
+  console.log(JSON.stringify(state.statusLabel ? [{ name: state.statusLabel }] : [])); process.exit(0);
+}
 if (sub === 'label create' && args[2] === 'status:open') {
   if (state.denyStatus) { console.error('HTTP 403: status label creation denied'); process.exit(1); }
   if (state.concurrentStatusLabel) { state.statusLabel = state.concurrentStatusLabel; save(); }
@@ -823,6 +826,8 @@ const withDeps = (pre, post) => draft
 const created = (calls) => calls.filter((args) => args[0] === 'issue' && args[1] === 'create').length;
 
 for (const [scenario, labels, error] of [
+  ['조회 권한 없음', { lookupError: 'HTTP 403: label read denied TOKEN=private-example' }, /status:open 라벨 조회 실패: .*HTTP 403: label read denied/],
+  ['중복 응답 뒤 조회 실패', { concurrentStatusLabel: 'status:open', lookupError: 'context deadline exceeded TOKEN=private-example' }, /status:open 라벨 조회 실패: .*context deadline exceeded/],
   ['생성 권한 없음', { denyStatus: true }, /HTTP 403: status label creation denied/],
   ['다른 대소문자의 기존 라벨', { statusLabel: 'Status:Open' }, /status:open/],
   ['다른 대소문자의 동시 생성', { concurrentStatusLabel: 'Status:Open' }, /status:open/],
@@ -836,6 +841,7 @@ for (const [scenario, labels, error] of [
   if (error) {
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, error);
+    assert.doesNotMatch(result.stdout + result.stderr, /private-example/);
     assert.deepEqual(requests, []);
   } else {
     assert.equal(result.status, 0, result.stderr);
