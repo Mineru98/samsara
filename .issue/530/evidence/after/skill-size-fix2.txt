@@ -1,0 +1,15 @@
+HEAD=d9e56941235e410315f93bffa50b9b151b069ef7 (origin/main c893d35 병합 + d9e5694)
+main SKILL.md body bytes 21945
+HEAD SKILL.md body bytes 21347
+$ node --test scripts/skill-size.test.mjs
+✔ SKILL.md 본문은 agy 로더 상한(24,000 B)보다 2,000 B 낮은 예산 안에 있다 (4.061097ms)
+✔ SKILL.md 가 가리키는 references/*.md 는 (다른 스킬을 가리키면 그 스킬에) 모두 있다 (3.96257ms)
+✔ 교차 스킬 참조 판정 예시 (0.375355ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 60.386968
