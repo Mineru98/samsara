@@ -1,4 +1,4 @@
-"""Classify a visible Herdr ANSI snapshot: sent text, paste chip, or unconfirmed."""
+"""Classify a visible Herdr ANSI snapshot before sending input."""
 
 import re
 import sys
@@ -27,36 +27,34 @@ def codex_band(lines, plain):
     return marker, end - 1
 
 
-def editor_rows(screen, agent):
-    lines = screen.splitlines()
-    plain = [SGR.sub('', line) for line in lines]
+def editor(lines, plain, agent):
     band = codex_band(lines, plain) if agent == 'codex' else None
     if band:
         start, bottom = band
         rows = [row.rstrip(' ') for row in plain[start:bottom]]
         if any(row and not row.startswith('  ') for row in rows[1:]):
-            return []
+            return None
     else:
         bounds = [i for i, line in enumerate(plain) if RULE.fullmatch(line.strip())]
         if len(bounds) < 2:
-            return []
+            return None
         top, bottom = bounds[-2:]
         if any(line.strip() and not line.startswith('  ') for line in plain[bottom + 1:]):
-            return []
+            return None
         start = top + 1
         rows = plain[start:bottom]
     lines = lines[start:bottom]
     if not lines:
-        return []
+        return None
     for line in lines:
         for params in SGR.findall(line):
             # RGB colors contain a 2 of their own, not the dim style of a suggestion.
             styles = re.sub(r'(?:^|;)(?:38|48);(?:2;\d+;\d+;\d+|5;\d+)(?=;|$)', '', params)
             if '2' in styles.split(';'):
-                return []
+                return None
     marker = '›' if agent == 'codex' else '❯'
     prompt = re.fullmatch(marker + r'[  ](.*)', rows[0])
-    return [prompt[1], *rows[1:]] if prompt else []
+    return (start, bottom, [prompt[1], *rows[1:]]) if prompt else None
 
 
 def matches(rows, sent):
@@ -71,11 +69,31 @@ def matches(rows, sent):
     return len(sent) in offsets
 
 
-rows = editor_rows(sys.stdin.read(), sys.argv[2])
-chip = re.compile(r'\[Pasted (?:text|Content)\b[^\]]*\]')
-if rows and chip.fullmatch(rows[0].strip()):
-    print('pasted')
-elif matches(rows, sys.argv[1]) and not any(chip.fullmatch(row.strip()) for row in rows[1:]):
-    print('match')
-else:
-    print('unknown')
+def classify(screen, sent, agent):
+    lines = screen.splitlines()
+    plain = [SGR.sub('', line) for line in lines]
+    visible = '\n'.join(plain)
+    if not visible.strip():
+        return 'SCREEN_UNREADABLE'
+
+    draft = editor(lines, plain, agent) if agent in ('claude', 'codex') else None
+    state = 'unknown'
+    if draft:
+        start, bottom, rows = draft
+        chip = re.compile(r'\[Pasted (?:text|Content)\b[^\]]*\]')
+        if chip.fullmatch(rows[0].strip()):
+            state = 'pasted'
+        elif matches(rows, sent) and not any(chip.fullmatch(row.strip()) for row in rows[1:]):
+            state = 'match'
+            visible = '\n'.join(plain[:start] + plain[bottom:])
+
+    if re.search(r'one you trust|I trust this folder|trust the contents of this directory', visible, re.I):
+        return 'TRUST_PROMPT'
+    if re.search(r'hooks? needs? review', visible, re.I):
+        return 'HOOKS_REVIEW'
+    if re.search(r'update available', visible, re.I) and re.search(r'update now|skip until next version', visible, re.I):
+        return 'UPDATE_PROMPT'
+    return state
+
+
+print(classify(sys.stdin.read(), sys.argv[1], sys.argv[2]))

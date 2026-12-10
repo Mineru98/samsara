@@ -106,6 +106,7 @@ working (exit 0)                       착수 완료. 아래 watch 연동으로 
 TRUST_PROMPT · UPDATE_PROMPT ·         tab 화면이 첫 프롬프트를 막았다. 그 화면에 답하지 않는다.
 HOOKS_REVIEW · BLOCKED (exit 2)        출력 줄을 그대로 보고하고 AskUserQuestion 으로 묻는다
 NOT_STARTED:<상태> (exit 3)            프롬프트는 갔지만 working 이 되지 않았다. 위와 같이 묻는다
+SCREEN_UNREADABLE (exit 3)             입력 직전 화면을 읽지 못했다. 키를 더 보내지 않고 화면과 작업 기록을 확인한다
 PASTED · SEND_FAILED ·                 첫 프롬프트의 제출을 확인하지 못했다. 직접 Enter 를 보내지 않는다.
 STATUS_UNKNOWN (exit 3)                위와 같이 묻는다
 ALREADY_RUNNING:<agent>@<pane> ·       이 이슈에 이미 agent 가 붙어 있거나(herdr-orch 가 먼저 열었다) 지금 띄우는 중이다.

@@ -4,17 +4,18 @@
 #   LAUNCH defaults to "cc --mode=dev --model=opus"
 #   (ORCH=codex: "cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"); merge tabs pass merge-launch.sh output.
 # prints: <agent-name> <tab_id> <pane_id> <status>
-#   exit 0  working        the agent started, including a late working after a wait failure; no retry Enter in that case
+#   exit 0  working        working after submission (plain or slash), even after a failed wait; no retry Enter once working
 #   exit 2  TRUST_PROMPT   folder trust screen is up; the prompt was not (or may not have been) taken
 #   exit 2  HOOKS_REVIEW   codex "hooks need review" screen is up
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
-#   exit 2  BLOCKED        Herdr blocked the prompt, or the agent was blocked before slash input or a retry Enter
+#   exit 2  BLOCKED        agent_blocked on a plain prompt, or blocked before slash text, its first Enter, or either path's retry Enter
 #   exit 2  (no stdout) ✗ <cause> and usage on stderr  bad arguments; herdr is not called
 #   exit 3  NOT_STARTED:<status>  start not confirmed; one retry only if the editor still holds the prompt (unknown on lookup failure)
 #   exit 3  PASTED               the slash prompt was folded into [Pasted ...] in the input box; it was not submitted
+#   exit 3  SCREEN_UNREADABLE    failed or blank pane read before the first prompt, first slash Enter or retry Enter; no further input
 #   exit 3  SEND_FAILED          prompt or Enter delivery failed, or slash text could not be confirmed; do not retry
 #   exit 3  ALREADY_WORKING      working before slash text or its first Enter; that input was not sent
-#   exit 3  STATUS_UNKNOWN       missing, unrecognized or unreadable status before slash input or either path's retry; no input sent
+#   exit 3  STATUS_UNKNOWN       missing, unrecognized or unreadable status before slash text, its first Enter, or either path's retry Enter
 #   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
 #   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
@@ -77,10 +78,16 @@ for _ in $(seq 1 30); do
 done
 herdr agent rename "$P" "$NAME" >/dev/null
 gate() {
-  local v; v=$(herdr pane read "$P" --source visible --lines 60 2>/dev/null || true)
-  if grep -Eqi 'one you trust|I trust this folder|trust the contents of this directory' <<<"$v"; then echo "$NAME $T $P TRUST_PROMPT"; exit 2; fi
-  if grep -Eqi 'hooks? needs? review' <<<"$v"; then echo "$NAME $T $P HOOKS_REVIEW"; exit 2; fi
-  if grep -Eqi 'update available' <<<"$v" && grep -Eqi 'update now|skip until next version' <<<"$v"; then echo "$NAME $T $P UPDATE_PROMPT"; exit 2; fi
+  local agent=
+  if [ "$1" = editor ]; then
+    agent=$(herdr pane get "$P" | j 'd["result"]["pane"]["agent"] if d["result"]["pane"]["scroll"]["offset_from_bottom"] == 0 else ""') || agent=
+  fi
+  screen_state=$(herdr pane read "$P" --source visible --lines 60 --format ansi 2>/dev/null |
+    python3 -I "$(dirname "$0")/prompt-input.py" "$SEND" "$agent") || screen_state=SCREEN_UNREADABLE
+  case $screen_state in
+    TRUST_PROMPT|HOOKS_REVIEW|UPDATE_PROMPT) echo "$NAME $T $P $screen_state"; exit 2;;
+    SCREEN_UNREADABLE) [ "$1" = diagnostic ] || { echo "$NAME $T $P $screen_state"; exit 3; };;
+  esac
 }
 # pane send-text and send-keys type into any screen, so right before each input allow only idle or done,
 # the states the startup wait above treats as ready for a prompt; "ready resend" reports a late working as started
@@ -93,19 +100,14 @@ ready() {
     *) echo "$NAME $T $P STATUS_UNKNOWN"; exit 3;;
   esac
 }
-input_state() {
-  local agent; agent=$(herdr pane get "$P" | j 'd["result"]["pane"]["agent"] if d["result"]["pane"]["scroll"]["offset_from_bottom"] == 0 else ""') || return 1
-  case "$agent" in claude|codex) ;; *) return 1;; esac
-  herdr pane read "$P" --source visible --lines 60 --format ansi | python3 -I "$(dirname "$0")/prompt-input.py" "$SEND" "$agent"
-}
 send_enter() {
-  herdr agent send-keys "$NAME" enter >/dev/null || { gate; echo "$NAME $T $P SEND_FAILED"; exit 3; }
+  herdr agent send-keys "$NAME" enter >/dev/null || { gate diagnostic; echo "$NAME $T $P SEND_FAILED"; exit 3; }
 }
 submit() {
   local e
   if [ "${SEND:0:1}" != / ]; then
     if ! e=$(herdr agent prompt "$NAME" "$SEND" 2>&1 >/dev/null); then
-      gate
+      gate diagnostic
       if [ "$(j 'd["error"]["code"]' <<<"$e" || true)" = agent_blocked ]; then echo "$NAME $T $P BLOCKED"; exit 2; fi
       echo "$NAME $T $P SEND_FAILED"; exit 3
     fi
@@ -116,8 +118,8 @@ submit() {
   if ! e=$(herdr pane wait-output "$P" --source visible --lines 60 --regex '\[Pasted (text|Content)' --timeout 1500 2>&1 >/dev/null); then
     grep -qF '"code":"timeout"' <<<"$e" || { echo "$NAME $T $P SEND_FAILED"; exit 3; }
   fi
-  local input; input=$(input_state) || input=unknown
-  case $input in
+  gate editor
+  case $screen_state in
     match) ;;
     pasted) echo "$NAME $T $P PASTED"; exit 3;;
     *) echo "$NAME $T $P SEND_FAILED"; exit 3;;
@@ -126,17 +128,16 @@ submit() {
   send_enter
 }
 wait_working() { herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; }
-gate
+gate initial
 submit
 if wait_working; then echo "$NAME $T $P working"; exit 0; fi
-gate
 # Enter dropped during startup: the prompt sits in the input box and the agent is not working
-input=$(input_state) || input=unknown
-if [ "$input" = match ]; then
+gate editor
+if [ "$screen_state" = match ]; then
   ready resend
   send_enter
   if wait_working; then echo "$NAME $T $P working"; exit 0; fi
-  gate
+  gate diagnostic
 fi
 st=$(herdr agent get "$NAME" 2>/dev/null | j 'd["result"]["agent"]["agent_status"] or "unknown"') || st=unknown
 if [ "$st" = working ]; then echo "$NAME $T $P working"; exit 0; fi

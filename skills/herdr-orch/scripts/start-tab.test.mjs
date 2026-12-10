@@ -22,6 +22,19 @@ case "$1 $2" in
     if [ -e "$STUB_FIX/pasted" ] || grep -Eq '\\[Pasted (text|Content)' "$STUB_FIX/sent.txt"; then exit 0; fi
     echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;; esac;;
   "pane read")
+    phase=initial
+    if [ -e "$STUB_FIX/attempted" ]; then phase=retry; elif [ -e "$STUB_FIX/sent.txt" ]; then phase=first-enter; fi
+    fault="$STUB_FIX/read-$phase"
+    if [ -f "$fault" ]; then
+      mode=$(cat "$fault"); rm "$fault"
+      case "$mode" in
+        error) trap 'exit 1' EXIT;;
+        empty) exit 0;;
+        blank) printf ' \\t\\n'; exit 0;;
+        ansi-blank) printf '\\033[2m \\t\\033[0m\\n'; exit 0;;
+        *) printf '%s\\n' "$mode";;
+      esac
+    fi
     if [ -f "$STUB_FIX/codex-screen" ]; then cat "$STUB_FIX/codex-screen"; exit; fi
     text=$(cat "$STUB_FIX/sent.txt" 2>/dev/null)
     if [ -e "$STUB_FIX/attempted" ]; then
@@ -242,6 +255,66 @@ const statuses = (before, afterText = before, afterSubmit = afterText) => (_, ro
   }
 };
 const enters = (r) => r.calls.split('\n').filter((line) => line === 'herdr agent send-keys issue-901 enter').length;
+
+for (const status of ['idle', 'done']) {
+  for (const fault of ['error', 'empty', 'blank']) {
+    for (const [prompt, phase, expectedInputs] of [
+      ['/issue-start', 'initial', []], ['$issue-start', 'initial', []],
+      ['/issue-start', 'first-enter', ['pane send-text']],
+      ['/issue-start', 'retry', ['pane send-text', 'agent send-keys']],
+      ['$issue-start', 'retry', ['agent prompt']],
+    ]) {
+      test(`pane read ${fault} / ${status} / ${prompt} ${phase} 에서 다음 입력을 보류한다`, (t) => {
+        const r = run(t, [], 'issue-901', {
+          prompt, marks: ['drop-first'], setup(repo, root) {
+            statuses(status)(repo, root);
+            writeFileSync(path.join(root, `read-${phase}`), fault);
+          },
+        });
+        const inputs = [...r.calls.matchAll(/^herdr (agent prompt|pane send-text|agent send-keys) /gm)].map((m) => m[1]);
+        assert.deepEqual(inputs, expectedInputs);
+        assert.equal(r.status, 3, r.stderr);
+        assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW SCREEN_UNREADABLE');
+      });
+    }
+  }
+}
+
+for (const [notice, result] of [
+  ['I trust this folder', 'TRUST_PROMPT'],
+  ['Hooks need review', 'HOOKS_REVIEW'],
+  ['Update available\nSkip until next version', 'UPDATE_PROMPT'],
+]) {
+  test(`pane read 첫 Enter 직전에 ${result} 화면이 뜨면 원문이 남아 있어도 제출하지 않는다`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      setup: (_, root) => writeFileSync(path.join(root, 'read-first-enter'), notice),
+    });
+    assert.equal(r.sent, '/issue-start');
+    assert.equal(enters(r), 0);
+    assert.equal(r.stdout.trim(), `issue-901 w9:tNEW w9:pNEW ${result}`);
+    assert.equal(r.status, 2, r.stderr);
+  });
+}
+
+test('pane read 재전송 직전에 색상 코드와 공백만 있으면 이후 working 으로 바꾸지 않는다', (t) => {
+  const r = run(t, [], 'issue-901', {
+    prompt: '$issue-start', marks: ['drop-first'], setup(repo, root) {
+      statuses('idle', 'idle', 'working')(repo, root);
+      writeFileSync(path.join(root, 'read-retry'), 'ansi-blank');
+    },
+  });
+  assert.equal(r.sent, '$issue-start');
+  assert.equal(enters(r), 0);
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW SCREEN_UNREADABLE');
+  assert.equal(r.status, 3, r.stderr);
+});
+
+test('pane read 첫 Enter 직전에 보낸 명령만 보호화면 문구를 인용하면 제출한다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901 Hooks need review 문구 수정' });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW working');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(enters(r), 1);
+});
 
 for (const marker of ['[Pasted text #1]', '[Pasted Content 12 chars]']) {
   for (const [screen, status, result] of [[[], 0, 'working'], [['pasted'], 3, 'PASTED'], [['unframed'], 3, 'SEND_FAILED']]) {
