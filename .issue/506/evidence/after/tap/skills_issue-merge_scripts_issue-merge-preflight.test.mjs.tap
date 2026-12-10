@@ -2,31 +2,31 @@ TAP version 13
 # Subtest: T22 실제 텍스트 충돌은 confirmed 로 보고된다
 ok 1 - T22 실제 텍스트 충돌은 confirmed 로 보고된다
   ---
-  duration_ms: 178.462257
+  duration_ms: 171.528873
   type: 'test'
   ...
 # Subtest: T23 같은 파일을 건드렸지만 merge 가 깨끗하면 confirmed 가 아니다
 ok 2 - T23 같은 파일을 건드렸지만 merge 가 깨끗하면 confirmed 가 아니다
   ---
-  duration_ms: 198.592976
+  duration_ms: 186.03017
   type: 'test'
   ...
 # Subtest: T24 누적 시뮬레이션에서만 나는 충돌이 보고에 반영된다
 ok 3 - T24 누적 시뮬레이션에서만 나는 충돌이 보고에 반영된다
   ---
-  duration_ms: 385.609494
+  duration_ms: 394.323432
   type: 'test'
   ...
 # Subtest: 충돌·겹침이 없어도 분석하지 않은 의미·검증 단계는 unknown 이다
 ok 4 - 충돌·겹침이 없어도 분석하지 않은 의미·검증 단계는 unknown 이다
   ---
-  duration_ms: 187.191864
+  duration_ms: 194.867157
   type: 'test'
   ...
 # Subtest: 두 브랜치를 비교하지 못하면 Git 충돌 단계는 none-detected 가 아니라 unknown 이다
 ok 5 - 두 브랜치를 비교하지 못하면 Git 충돌 단계는 none-detected 가 아니라 unknown 이다
   ---
-  duration_ms: 228.839774
+  duration_ms: 220.978227
   type: 'test'
   ...
 1..5
@@ -37,4 +37,4 @@ ok 5 - 두 브랜치를 비교하지 못하면 Git 충돌 단계는 none-detecte
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1239.305769
+# duration_ms 1223.206037

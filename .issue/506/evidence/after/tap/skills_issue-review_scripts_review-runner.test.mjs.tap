@@ -2,145 +2,145 @@ TAP version 13
 # Subtest: fallback excludes a second parent until the owner finishes
 ok 1 - fallback excludes a second parent until the owner finishes
   ---
-  duration_ms: 90.961191
+  duration_ms: 82.141425
   type: 'test'
   ...
 # Subtest: only the owner can release a finished fallback with missing or malformed output
 ok 2 - only the owner can release a finished fallback with missing or malformed output
   ---
-  duration_ms: 180.544675
+  duration_ms: 169.542431
   type: 'test'
   ...
 # Subtest: agy uses the same exclusive fallback without querying Herdr
 ok 3 - agy uses the same exclusive fallback without querying Herdr
   ---
-  duration_ms: 57.718704
+  duration_ms: 42.549865
   type: 'test'
   ...
 # Subtest: CLI preserves the fallback claim until finish-fallback succeeds
 ok 4 - CLI preserves the fallback claim until finish-fallback succeeds
   ---
-  duration_ms: 170.125291
+  duration_ms: 178.6714
   type: 'test'
   ...
 # Subtest: CLI reports failed results with exit zero and releases the finished reservation
 ok 5 - CLI reports failed results with exit zero and releases the finished reservation
   ---
-  duration_ms: 159.550449
+  duration_ms: 166.923713
   type: 'test'
   ...
 # Subtest: fallback rejects source changes during review and accepts evidence-only commits
 ok 6 - fallback rejects source changes during review and accepts evidence-only commits
   ---
-  duration_ms: 218.334009
+  duration_ms: 218.265695
   type: 'test'
   ...
 # Subtest: fallback reviewers reject unrecordable findings and accept all record severities
 ok 7 - fallback reviewers reject unrecordable findings and accept all record severities
   ---
-  duration_ms: 1310.029061
+  duration_ms: 1094.35769
   type: 'test'
   ...
 # Subtest: issue target fallback rejects findings outside the files at the target commit
 ok 8 - issue target fallback rejects findings outside the files at the target commit
   ---
-  duration_ms: 188.530106
+  duration_ms: 149.071362
   type: 'test'
   ...
 # Subtest: different target, preview, or uncommitted source cannot start a review
 ok 9 - different target, preview, or uncommitted source cannot start a review
   ---
-  duration_ms: 66.03057
+  duration_ms: 72.290975
   type: 'test'
   ...
 # Subtest: ownership continues through record and stale owners cannot overwrite later evidence
 ok 10 - ownership continues through record and stale owners cannot overwrite later evidence
   ---
-  duration_ms: 525.066998
+  duration_ms: 506.327212
   type: 'test'
   ...
 # Subtest: completed owner can discard after failed record without modifying evidence
 ok 11 - completed owner can discard after failed record without modifying evidence
   ---
-  duration_ms: 196.384497
+  duration_ms: 148.868079
   type: 'test'
   ...
 # Subtest: fallback rejects a result that is no longer private
 ok 12 - fallback rejects a result that is no longer private
   ---
-  duration_ms: 40.382152
+  duration_ms: 41.691183
   type: 'test'
   ...
 # Subtest: fallback refuses an existing result even if its envelope matches
 ok 13 - fallback refuses an existing result even if its envelope matches
   ---
-  duration_ms: 29.322492
+  duration_ms: 33.000155
   type: 'test'
   ...
 # Subtest: active ownership excludes legacy writes and binds the issue
 ok 14 - active ownership excludes legacy writes and binds the issue
   ---
-  duration_ms: 314.288674
+  duration_ms: 343.672189
   type: 'test'
   ...
 # Subtest: a runner cannot start while a legacy record or skip is writing
 ok 15 - a runner cannot start while a legacy record or skip is writing
   ---
-  duration_ms: 201.863143
+  duration_ms: 210.148638
   type: 'test'
   ...
 # Subtest: completed result cannot be recorded for another issue
 ok 16 - completed result cannot be recorded for another issue
   ---
-  duration_ms: 99.924932
+  duration_ms: 123.468843
   type: 'test'
   ...
 # Subtest: existing result is rejected before tab creation
 ok 17 - existing result is rejected before tab creation
   ---
-  duration_ms: 37.084401
+  duration_ms: 32.147649
   type: 'test'
   ...
 # Subtest: explicit PR target runs without an issue and finishes at the pinned head
 ok 18 - explicit PR target runs without an issue and finishes at the pinned head
   ---
-  duration_ms: 62.567922
+  duration_ms: 71.454165
   type: 'test'
   ...
 # Subtest: PR review can use a bare repository without checking out PR files
 ok 19 - PR review can use a bare repository without checking out PR files
   ---
-  duration_ms: 82.664925
+  duration_ms: 80.318299
   type: 'test'
   ...
 # Subtest: PR target rejects stale HEAD and invalid preview before starting
 ok 20 - PR target rejects stale HEAD and invalid preview before starting
   ---
-  duration_ms: 256.244544
+  duration_ms: 236.104616
   type: 'test'
   ...
 # Subtest: PR preview must include every changed path
 ok 21 - PR preview must include every changed path
   ---
-  duration_ms: 85.079358
+  duration_ms: 95.614186
   type: 'test'
   ...
 # Subtest: PR preview cannot omit changed issue evidence paths
 ok 22 - PR preview cannot omit changed issue evidence paths
   ---
-  duration_ms: 47.264776
+  duration_ms: 54.009133
   type: 'test'
   ...
 # Subtest: PR target detects evidence-only HEAD changes before finishing
 ok 23 - PR target detects evidence-only HEAD changes before finishing
   ---
-  duration_ms: 87.756368
+  duration_ms: 89.856888
   type: 'test'
   ...
 # Subtest: rejects malformed requests before invoking Herdr
 ok 24 - rejects malformed requests before invoking Herdr
   ---
-  duration_ms: 23.643316
+  duration_ms: 21.943436
   type: 'test'
   ...
 1..24
@@ -151,4 +151,4 @@ ok 24 - rejects malformed requests before invoking Herdr
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 4599.597182
+# duration_ms 4307.617667

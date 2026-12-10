@@ -2,193 +2,193 @@ TAP version 13
 # Subtest: record 뒤 check 는 통과하고 blocking 개수를 알린다
 ok 1 - record 뒤 check 는 통과하고 blocking 개수를 알린다
   ---
-  duration_ms: 121.980317
+  duration_ms: 155.29546
   type: 'test'
   ...
 # Subtest: 실행별 결과를 검증해 기존 review.json 으로 확정하고 check 한다
 ok 2 - 실행별 결과를 검증해 기존 review.json 으로 확정하고 check 한다
   ---
-  duration_ms: 249.281456
+  duration_ms: 243.692994
   type: 'test'
   ...
 # Subtest: 실행별 record 는 유효하지 않은 finding 위치와 분류를 거부하고 기존 리뷰를 보존한다
 ok 3 - 실행별 record 는 유효하지 않은 finding 위치와 분류를 거부하고 기존 리뷰를 보존한다
   ---
-  duration_ms: 961.526151
+  duration_ms: 841.154877
   type: 'test'
   ...
 # Subtest: 실행별 record 는 대상 커밋에 없는 파일과 범위 밖 줄을 거부하고 기존 리뷰를 보존한다
 ok 4 - 실행별 record 는 대상 커밋에 없는 파일과 범위 밖 줄을 거부하고 기존 리뷰를 보존한다
   ---
-  duration_ms: 439.353012
+  duration_ms: 405.59736
   type: 'test'
   ...
 # Subtest: 실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 검증한다
 ok 5 - 실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 검증한다
   ---
-  duration_ms: 347.115621
+  duration_ms: 346.213153
   type: 'test'
   ...
 # Subtest: 실행별 record 는 디렉터리로 바뀐 파일의 지적을 merge-base 위치로 검증한다
 ok 6 - 실행별 record 는 디렉터리로 바뀐 파일의 지적을 merge-base 위치로 검증한다
   ---
-  duration_ms: 297.830064
+  duration_ms: 280.99755
   type: 'test'
   ...
 # Subtest: 다른 실행이나 대상, 없거나 손상된 결과는 기존 기록을 덮어쓰지 않는다
 ok 7 - 다른 실행이나 대상, 없거나 손상된 결과는 기존 기록을 덮어쓰지 않는다
   ---
-  duration_ms: 577.617522
+  duration_ms: 578.504092
   type: 'test'
   ...
 # Subtest: 실행별 record 는 부모 preview 와 커버리지를 대조한다
 ok 8 - 실행별 record 는 부모 preview 와 커버리지를 대조한다
   ---
-  duration_ms: 929.219159
+  duration_ms: 1013.062674
   type: 'test'
   ...
 # Subtest: 실행별 경로는 preview 를 중복이나 누락 없이 분할해야 하며 실패 시 기존 기록을 보존한다
 ok 9 - 실행별 경로는 preview 를 중복이나 누락 없이 분할해야 하며 실패 시 기존 기록을 보존한다
   ---
-  duration_ms: 655.227837
+  duration_ms: 651.361294
   type: 'test'
   ...
 # Subtest: 부분 diff preview 의 merge_base 가 기록 범위와 다르면 기존 리뷰를 보존한다
 ok 10 - 부분 diff preview 의 merge_base 가 기록 범위와 다르면 기존 리뷰를 보존한다
   ---
-  duration_ms: 405.889597
+  duration_ms: 375.44387
   type: 'test'
   ...
 # Subtest: 실행별 record 는 다른 커밋 또는 잘못된 to 의 preview 로 기존 리뷰를 덮지 않는다
 ok 11 - 실행별 record 는 다른 커밋 또는 잘못된 to 의 preview 로 기존 리뷰를 덮지 않는다
   ---
-  duration_ms: 365.363955
+  duration_ms: 404.095942
   type: 'test'
   ...
 # Subtest: skip 의 target 뒤 코드 커밋은 기존 리뷰를 덮지 않으며 증거 커밋은 허용한다
 ok 12 - skip 의 target 뒤 코드 커밋은 기존 리뷰를 덮지 않으며 증거 커밋은 허용한다
   ---
-  duration_ms: 293.010174
+  duration_ms: 313.647827
   type: 'test'
   ...
 # Subtest: 실행별 결과의 대상 이후 코드 커밋이 있으면 기록하지 않는다
 ok 13 - 실행별 결과의 대상 이후 코드 커밋이 있으면 기록하지 않는다
   ---
-  duration_ms: 125.436933
+  duration_ms: 117.302233
   type: 'test'
   ...
 # Subtest: 증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다
 ok 14 - 증거 커밋(.issue 만 변경)은 리뷰를 낡게 만들지 않는다
   ---
-  duration_ms: 126.979024
+  duration_ms: 161.923996
   type: 'test'
   ...
 # Subtest: 하위 디렉터리에서 실행해도 그 밖의 코드 커밋을 잡는다
 ok 15 - 하위 디렉터리에서 실행해도 그 밖의 코드 커밋을 잡는다
   ---
-  duration_ms: 211.872749
+  duration_ms: 228.211239
   type: 'test'
   ...
 # Subtest: target 뒤에 커밋이 끼면 record 가 exit 4 로 거부한다
 ok 16 - target 뒤에 커밋이 끼면 record 가 exit 4 로 거부한다
   ---
-  duration_ms: 100.4082
+  duration_ms: 73.748354
   type: 'test'
   ...
 # Subtest: 커밋되지 않은 코드 변경이 있으면 check 가 exit 4 다
 ok 17 - 커밋되지 않은 코드 변경이 있으면 check 가 exit 4 다
   ---
-  duration_ms: 137.533929
+  duration_ms: 116.19182
   type: 'test'
   ...
 # Subtest: 형식이 맞지 않는 review.json 은 check 가 exit 3 이다
 ok 18 - 형식이 맞지 않는 review.json 은 check 가 exit 3 이다
   ---
-  duration_ms: 136.069342
+  duration_ms: 104.574005
   type: 'test'
   ...
 # Subtest: 리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다
 ok 19 - 리뷰 뒤 코드 커밋이 쌓이면 check 가 exit 4 로 막는다
   ---
-  duration_ms: 157.379058
+  duration_ms: 152.6252
   type: 'test'
   ...
 # Subtest: 리뷰 뒤 amend·rebase 는 history rewrite 로 알리고 재검증 대상을 낸다
 ok 20 - 리뷰 뒤 amend·rebase 는 history rewrite 로 알리고 재검증 대상을 낸다
   ---
-  duration_ms: 219.849732
+  duration_ms: 199.484476
   type: 'test'
   ...
 # Subtest: 리뷰 결과가 없으면 check 가 exit 3 이다
 ok 21 - 리뷰 결과가 없으면 check 가 exit 3 이다
   ---
-  duration_ms: 67.966663
+  duration_ms: 72.873704
   type: 'test'
   ...
 # Subtest: ocr 이 없으면 target 이 OCR=0 을 내고 skip 기록은 check 를 통과한다
 ok 22 - ocr 이 없으면 target 이 OCR=0 을 내고 skip 기록은 check 를 통과한다
   ---
-  duration_ms: 160.424663
+  duration_ms: 173.795891
   type: 'test'
   ...
 # Subtest: 커버리지 합이 맞지 않는 입력은 record 가 거부한다
 ok 23 - 커버리지 합이 맞지 않는 입력은 record 가 거부한다
   ---
-  duration_ms: 62.221568
+  duration_ms: 78.29415
   type: 'test'
   ...
 # Subtest: T18 리뷰 뒤 코드 커밋은 stale 이고 무효화된 검증을 알린다
 ok 24 - T18 리뷰 뒤 코드 커밋은 stale 이고 무효화된 검증을 알린다
   ---
-  duration_ms: 135.691004
+  duration_ms: 131.144264
   type: 'test'
   ...
 # Subtest: T44 T45 증거 전용 커밋 뒤 리뷰는 유효하고 HEAD 와 리뷰 대상이 다른 것이 정상으로 보고된다
 ok 25 - T44 T45 증거 전용 커밋 뒤 리뷰는 유효하고 HEAD 와 리뷰 대상이 다른 것이 정상으로 보고된다
   ---
-  duration_ms: 141.395139
+  duration_ms: 151.998808
   type: 'test'
   ...
 # Subtest: T68 skip 기록은 통과시키되 skipped-with-reason 으로 구분한다
 ok 26 - T68 skip 기록은 통과시키되 skipped-with-reason 으로 구분한다
   ---
-  duration_ms: 141.281763
+  duration_ms: 158.997448
   type: 'test'
   ...
 # Subtest: critical·high 지적이 남은 리뷰는 failed 로 구분하되 기존처럼 막지 않는다
 ok 27 - critical·high 지적이 남은 리뷰는 failed 로 구분하되 기존처럼 막지 않는다
   ---
-  duration_ms: 138.086525
+  duration_ms: 115.848903
   type: 'test'
   ...
 # Subtest: 없는 review.json 은 missing, 읽을 수 없는 review.json 은 unknown 이다
 ok 28 - 없는 review.json 은 missing, 읽을 수 없는 review.json 은 unknown 이다
   ---
-  duration_ms: 144.802476
+  duration_ms: 131.578908
   type: 'test'
   ...
 # Subtest: 기존 버전이 쓴 review.json 을 그대로 읽는다
 ok 29 - 기존 버전이 쓴 review.json 을 그대로 읽는다
   ---
-  duration_ms: 85.76173
+  duration_ms: 92.463497
   type: 'test'
   ...
 # Subtest: base 를 충돌 없이 합친 merge 커밋은 리뷰를 무효화하지 않고, 손으로 해소한 merge 커밋은 무효화한다
 ok 30 - base 를 충돌 없이 합친 merge 커밋은 리뷰를 무효화하지 않고, 손으로 해소한 merge 커밋은 무효화한다
   ---
-  duration_ms: 305.935976
+  duration_ms: 244.488896
   type: 'test'
   ...
 # Subtest: 저장소 설정 파일이 손상돼도 check 는 exit 0·3·4 계약을 지킨다
 ok 31 - 저장소 설정 파일이 손상돼도 check 는 exit 0·3·4 계약을 지킨다
   ---
-  duration_ms: 120.018672
+  duration_ms: 138.038118
   type: 'test'
   ...
 # Subtest: base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merge 커밋은 base 변경이다
 ok 32 - base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merge 커밋은 base 변경이다
   ---
-  duration_ms: 214.676159
+  duration_ms: 226.153677
   type: 'test'
   ...
 1..32
@@ -199,4 +199,4 @@ ok 32 - base 를 합칠 때 증거(.issue)에서만 난 충돌을 해소한 merg
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 8639.385386
+# duration_ms 8541.513757
