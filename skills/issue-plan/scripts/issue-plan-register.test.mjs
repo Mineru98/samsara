@@ -2343,6 +2343,7 @@ test('최초 상태 라벨 준비는 중복만 허용하고 다른 실패 원인
   const f = registrationFixture(t, { hideStatus: true, denyStatus: true });
   const rejected = f.run('register'); assert.notEqual(rejected.status, 0, output(rejected));
   assert.match(output(rejected), /HTTP 403: status label creation denied/); assert.equal(createCalls(f.state()).length, 0);
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
   const state = f.state(); state.denyStatus = false; f.save(state);
   registerAll(f); assert.ok(createCalls(f.state()).every(call => call.args.includes('status:open')));
 });

@@ -161,7 +161,7 @@ function bodyFile(ctx, key, text) {
   return file;
 }
 function argsFor(repo, issue, plan, body, review) {
-  return ['create', '--repo', repo, '--title', issue.title, '--body-file', body, '--duplicate-review-file', review, '--label', issue.type, '--label', plan.version, '--no-parent'];
+  return ['create', '--repo', repo, '--title', issue.title, '--body-file', body, '--duplicate-review-file', review, '--label', issue.type, '--label', plan.version, '--label', 'status:open', '--no-status', '--no-parent'];
 }
 function render(ctx, issue, data, body = ctx.bodies[issue.key]) {
   return body.replace(/\{\{(P\d\d)\}\}/g, (token, key) => {
@@ -285,7 +285,7 @@ function trackingBody(ctx, data) {
 function hasVersionLabel(remote, label) {
   return remote.labels.some(item => (typeof item === 'string' ? item : item?.name) === label);
 }
-function listVersionLabels(repo, label) {
+function listRepositoryLabels(repo, label) {
   const labels = json(['label', 'list', '--repo', repo, '--search', label, '--limit', '1000', '--json', 'name,description']);
   if (!Array.isArray(labels) || labels.some(item => typeof item?.name !== 'string')) throw new Error('저장소 라벨 목록이 불완전하다');
   return labels;
@@ -305,7 +305,7 @@ function versionLabelPlan(ctx, repo, data) {
     if (!hasVersionLabel(remote, label)) repairs.push({ key, number: entry.number });
   }
   const needed = repairs.length > 0 || entries.some(([, entry]) => !entry?.number);
-  const create = needed && !listVersionLabels(repo, label).some(item => item.name === label);
+  const create = needed && !listRepositoryLabels(repo, label).some(item => item.name === label);
   return { label, create, repairs };
 }
 function labelApproval(ctx, repo, plan) {
@@ -327,7 +327,7 @@ function reconcileVersionLabel(ctx, repo, data, entry) {
   const hasLabel = remote => hasVersionLabel(remote, label);
   if (!hasLabel(view(repo, entry.number))) {
     if (ctx.originalNumbers.has(entry.number) && !ctx.approvedRepairs.has(entry.number)) throw new Error(`복구 대상이 바뀌었다: #${entry.number}. 새 미리보기가 필요하다`);
-    const listLabels = () => listVersionLabels(repo, label);
+    const listLabels = () => listRepositoryLabels(repo, label);
     if (!listLabels().some(item => item.name === label)) {
       if (!ctx.approvedCreate) throw new Error(`버전 라벨 생성 승인 필요: ${label}. 새 미리보기가 필요하다`);
       checkLabelPlan(ctx, repo);
@@ -363,6 +363,18 @@ function register(ctx, repo, data) {
     for (const { key } of labelPlan.repairs) (key === 'tracking' ? data.tracking : data.entries[key]).versionLabelDone = false;
     if (labelPlan.repairs.length) save(ctx, data);
     throw new Error('라벨 계획이 승인된 미리보기와 다르다. 새 --dry-run 미리보기를 승인한다');
+  }
+  const pending = [...ctx.plan.issues.map(issue => data.entries[issue.key]), ...(ctx.plan.trackingIssue ? [data.tracking] : [])];
+  if (pending.some(entry => !entry || entry.state === 'failed')) {
+    const label = 'status:open';
+    let labels;
+    try { labels = listRepositoryLabels(repo, label); }
+    catch (error) { throw new Error(`${label} 라벨 조회 실패: ${error.message}`); }
+    if (!labels.some(item => item.name === label)) {
+      const { color, description } = STATUS_LABELS[label];
+      try { gh(['label', 'create', label, '--repo', repo, '--color', color, '--description', description]); }
+      catch (error) { if (!/already exists/i.test(error.message)) throw error; }
+    }
   }
   ctx.approvedCreate = labelPlan.create;
   ctx.labelSnapshot = structuredClone(data);
@@ -432,7 +444,7 @@ function register(ctx, repo, data) {
       save(ctx, data);
       ctx.labelSnapshot.entries[key] = entry;
       ctx.originalNumbers.add(entry.number);
-      if (ctx.expectedLabelPlan.create && listVersionLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
+      if (ctx.expectedLabelPlan.create && listRepositoryLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
       if (relationsPending) throw new Error(`#${number} 관계 연결 미완료. register를 다시 실행해 기존 이슈에 연결한다.`);
       applyMilestone(ctx, repo, data, issue);
     } catch (e) { propagateLabelPlanChange(e); failures.push(`${key}: ${e.message}`); }
@@ -464,7 +476,7 @@ function register(ctx, repo, data) {
         data.tracking = { state: 'created', number, url }; save(ctx, data);
         ctx.labelSnapshot.tracking = data.tracking;
         ctx.originalNumbers.add(number);
-        if (ctx.expectedLabelPlan.create && listVersionLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
+        if (ctx.expectedLabelPlan.create && listRepositoryLabels(repo, ctx.plan.version).some(item => item.name === ctx.plan.version)) ctx.expectedLabelPlan.create = false;
       } catch (e) { propagateLabelPlanChange(e); failures.push(`tracking: ${e.message}`); }
     }
   }
