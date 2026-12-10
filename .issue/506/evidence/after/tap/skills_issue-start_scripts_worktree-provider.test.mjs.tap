@@ -2,355 +2,355 @@ TAP version 13
 # Subtest: detect·capabilities·healthCheck 는 구조화된 결과를 돌려준다
 ok 1 - detect·capabilities·healthCheck 는 구조화된 결과를 돌려준다
   ---
-  duration_ms: 67.215304
+  duration_ms: 64.95781
   type: 'test'
   ...
 # Subtest: planWorktree 와 dry-run 계획의 경로·브랜치·생성 모드가 실제 생성 결과와 같다
 ok 2 - planWorktree 와 dry-run 계획의 경로·브랜치·생성 모드가 실제 생성 결과와 같다
   ---
-  duration_ms: 115.420097
+  duration_ms: 102.930217
   type: 'test'
   ...
 # Subtest: native 는 branch.autoSetupMerge=true 일 때 Git 기본 upstream 동작을 따른다
 ok 3 - native 는 branch.autoSetupMerge=true 일 때 Git 기본 upstream 동작을 따른다
   ---
-  duration_ms: 122.871543
+  duration_ms: 112.992398
   type: 'test'
   ...
 # Subtest: native 는 branch.autoSetupMerge=false 일 때 Git 기본 upstream 동작을 따른다
 ok 4 - native 는 branch.autoSetupMerge=false 일 때 Git 기본 upstream 동작을 따른다
   ---
-  duration_ms: 115.687554
+  duration_ms: 109.188308
   type: 'test'
   ...
 # Subtest: native 는 branch.autoSetupMerge=yes 일 때 Git 기본 upstream 동작을 따른다
 ok 5 - native 는 branch.autoSetupMerge=yes 일 때 Git 기본 upstream 동작을 따른다
   ---
-  duration_ms: 111.693694
+  duration_ms: 114.579114
   type: 'test'
   ...
 # Subtest: native 는 branch.autoSetupMerge= 일 때 Git 기본 upstream 동작을 따른다
 ok 6 - native 는 branch.autoSetupMerge= 일 때 Git 기본 upstream 동작을 따른다
   ---
-  duration_ms: 112.090686
+  duration_ms: 115.094301
   type: 'test'
   ...
 # Subtest: native 는 branch.autoSetupMerge=00 일 때 Git 기본 upstream 동작을 따른다
 ok 7 - native 는 branch.autoSetupMerge=00 일 때 Git 기본 upstream 동작을 따른다
   ---
-  duration_ms: 116.688706
+  duration_ms: 114.921852
   type: 'test'
   ...
 # Subtest: native 는 branch.autoSetupMerge=always 일 때 Git 기본 upstream 동작을 따른다
 ok 8 - native 는 branch.autoSetupMerge=always 일 때 Git 기본 upstream 동작을 따른다
   ---
-  duration_ms: 105.186121
+  duration_ms: 101.692944
   type: 'test'
   ...
 # Subtest: native 는 branch.autoSetupMerge=simple 일 때 Git 기본 upstream 동작을 따른다
 ok 9 - native 는 branch.autoSetupMerge=simple 일 때 Git 기본 upstream 동작을 따른다
   ---
-  duration_ms: 100.096564
+  duration_ms: 107.209879
   type: 'test'
   ...
 # Subtest: native 는 branch.autoSetupMerge=inherit 일 때 Git 기본 upstream 동작을 따른다
 ok 10 - native 는 branch.autoSetupMerge=inherit 일 때 Git 기본 upstream 동작을 따른다
   ---
-  duration_ms: 108.475036
+  duration_ms: 107.448744
   type: 'test'
   ...
 # Subtest: native 신규 생성은 체크아웃 훅에서 일반 Git 생성과 같은 upstream 을 제공한다
 ok 11 - native 신규 생성은 체크아웃 훅에서 일반 Git 생성과 같은 upstream 을 제공한다
   ---
-  duration_ms: 106.011657
+  duration_ms: 123.205669
   type: 'test'
   ...
 # Subtest: 체크아웃 훅 자체가 실패하면 native 는 복구가 필요한 실패를 반환한다
 ok 12 - 체크아웃 훅 자체가 실패하면 native 는 복구가 필요한 실패를 반환한다
   ---
-  duration_ms: 93.395743
+  duration_ms: 99.162111
   type: 'test'
   ...
 # Subtest: 기존 워크트리·로컬 브랜치·원격 브랜치·신규 생성을 결과에서 구분한다
 ok 13 - 기존 워크트리·로컬 브랜치·원격 브랜치·신규 생성을 결과에서 구분한다
   ---
-  duration_ms: 152.825937
+  duration_ms: 162.247108
   type: 'test'
   ...
 # Subtest: 원격 브랜치를 쓰면 추적 브랜치를 만든다
 ok 14 - 원격 브랜치를 쓰면 추적 브랜치를 만든다
   ---
-  duration_ms: 137.017876
+  duration_ms: 139.716919
   type: 'test'
   ...
 # Subtest: postcondition 을 확인하지 못하면 성공으로 처리하지 않는다
 ok 15 - postcondition 을 확인하지 못하면 성공으로 처리하지 않는다
   ---
-  duration_ms: 57.906705
+  duration_ms: 63.576616
   type: 'test'
   ...
 # Subtest: 실패는 예외 대신 errorCode 로 알리고 beforeCreate 는 만들기 직전에 한 번 불린다
 ok 16 - 실패는 예외 대신 errorCode 로 알리고 beforeCreate 는 만들기 직전에 한 번 불린다
   ---
-  duration_ms: 157.982261
+  duration_ms: 142.111048
   type: 'test'
   ...
 # Subtest: 원격에 닿지 않으면 로컬 브랜치만 경고와 함께 만들고 나머지 모드는 FETCH_FAILED 다
 ok 17 - 원격에 닿지 않으면 로컬 브랜치만 경고와 함께 만들고 나머지 모드는 FETCH_FAILED 다
   ---
-  duration_ms: 97.118946
+  duration_ms: 111.51298
   type: 'test'
   ...
 # Subtest: inspect 와 planRemove 는 dirty·주 체크아웃·브랜치 불일치를 막는다
 ok 18 - inspect 와 planRemove 는 dirty·주 체크아웃·브랜치 불일치를 막는다
   ---
-  duration_ms: 171.580769
+  duration_ms: 192.542661
   type: 'test'
   ...
 # Subtest: planRemove 는 gitignore 된 .issue/ 자료가 남은 워크트리를 지우지 않는다
 ok 19 - planRemove 는 gitignore 된 .issue/ 자료가 남은 워크트리를 지우지 않는다
   ---
-  duration_ms: 119.21282
+  duration_ms: 119.967198
   type: 'test'
   ...
 # Subtest: remove 는 깨끗한 워크트리를 지우고 브랜치는 preserveBranch 에 따른다
 ok 20 - remove 는 깨끗한 워크트리를 지우고 브랜치는 preserveBranch 에 따른다
   ---
-  duration_ms: 277.690076
+  duration_ms: 256.411487
   type: 'test'
   ...
 # Subtest: T37 planRemove 는 symlink 경로와 등록되지 않은 경로를 지우지 않는다
 ok 21 - T37 planRemove 는 symlink 경로와 등록되지 않은 경로를 지우지 않는다
   ---
-  duration_ms: 112.624079
+  duration_ms: 103.579053
   type: 'test'
   ...
 # Subtest: isWithin 은 문자열 prefix 가 아니라 경로 구간으로 포함을 본다
 ok 22 - isWithin 은 문자열 prefix 가 아니라 경로 구간으로 포함을 본다
   ---
-  duration_ms: 0.190193
+  duration_ms: 0.26749
   type: 'test'
   ...
 # Subtest: planRemove 는 기대 HEAD 불일치·잠금·중첩 워크트리를 막는다
 ok 23 - planRemove 는 기대 HEAD 불일치·잠금·중첩 워크트리를 막는다
   ---
-  duration_ms: 233.905782
+  duration_ms: 214.677295
   type: 'test'
   ...
 # Subtest: T08 force 는 계획한 미커밋 상태만 버리고, 계획 뒤 상태가 바뀌면 PLAN_STALE 로 멈춘다
 ok 24 - T08 force 는 계획한 미커밋 상태만 버리고, 계획 뒤 상태가 바뀌면 PLAN_STALE 로 멈춘다
   ---
-  duration_ms: 301.92784
+  duration_ms: 282.46258
   type: 'test'
   ...
 # Subtest: remove 가 중간에 실패해 일부만 지웠으면 recoveryRequired 로 알린다
 ok 25 - remove 가 중간에 실패해 일부만 지웠으면 recoveryRequired 로 알린다
   ---
-  duration_ms: 155.017796
+  duration_ms: 157.37797
   type: 'test'
   ...
 # Subtest: 충돌이 남은 워크트리도 계획할 수 있고 승인된 force 로 지운다
 ok 26 - 충돌이 남은 워크트리도 계획할 수 있고 승인된 force 로 지운다
   ---
-  duration_ms: 184.995038
+  duration_ms: 167.965115
   type: 'test'
   ...
 # Subtest: discardIssueData 는 .issue/ 차단만 풀고 지워질 ignored 파일을 보고한다
 ok 27 - discardIssueData 는 .issue/ 차단만 풀고 지워질 ignored 파일을 보고한다
   ---
-  duration_ms: 160.611193
+  duration_ms: 155.659941
   type: 'test'
   ...
 # Subtest: parseWorktreeList 는 -z 출력을 경로의 개행까지 그대로 읽는다
 ok 28 - parseWorktreeList 는 -z 출력을 경로의 개행까지 그대로 읽는다
   ---
-  duration_ms: 0.27048
+  duration_ms: 0.134609
   type: 'test'
   ...
 # Subtest: Worktrunk 미설치면 PROVIDER_UNAVAILABLE 을 구조화 결과로 돌려주고 모든 항목을 지원하지 않는다
 ok 29 - Worktrunk 미설치면 PROVIDER_UNAVAILABLE 을 구조화 결과로 돌려주고 모든 항목을 지원하지 않는다
   ---
-  duration_ms: 3.077139
+  duration_ms: 1.462922
   type: 'test'
   ...
 # Subtest: Worktrunk 가 최소 지원 버전보다 낮으면 PROVIDER_VERSION_UNSUPPORTED 다
 ok 30 - Worktrunk 가 최소 지원 버전보다 낮으면 PROVIDER_VERSION_UNSUPPORTED 다
   ---
-  duration_ms: 2.875154
+  duration_ms: 2.076638
   type: 'test'
   ...
 # Subtest: 실측한 지원 버전이면 ok 이고 실측 결과대로 항목을 돌려준다
 ok 31 - 실측한 지원 버전이면 ok 이고 실측 결과대로 항목을 돌려준다
   ---
-  duration_ms: 3.138163
+  duration_ms: 1.515179
   type: 'test'
   ...
 # Subtest: 실측 범위보다 새 버전은 동작하되 항목을 unknown 으로 두고 지원으로 치지 않는다
 ok 32 - 실측 범위보다 새 버전은 동작하되 항목을 unknown 으로 두고 지원으로 치지 않는다
   ---
-  duration_ms: 2.524146
+  duration_ms: 2.156495
   type: 'test'
   ...
 # Subtest: 같은 이름의 다른 프로그램은 Worktrunk 로 보지 않는다
 ok 33 - 같은 이름의 다른 프로그램은 Worktrunk 로 보지 않는다
   ---
-  duration_ms: 3.107059
+  duration_ms: 3.440488
   type: 'test'
   ...
 # Subtest: T46: list JSON 은 스키마 2 envelope 만 정상으로 받는다
 ok 34 - T46: list JSON 은 스키마 2 envelope 만 정상으로 받는다
   ---
-  duration_ms: 0.522864
+  duration_ms: 0.245362
   type: 'test'
   ...
 # Subtest: native 모드는 Worktrunk 를 찾지 않는다
 ok 35 - native 모드는 Worktrunk 를 찾지 않는다
   ---
-  duration_ms: 0.997505
+  duration_ms: 0.428579
   type: 'test'
   ...
 # Subtest: worktrunk 모드는 필요한 기능을 확인하지 못하면 native 로 대체하지 않고 held 다
 ok 36 - worktrunk 모드는 필요한 기능을 확인하지 못하면 native 로 대체하지 않고 held 다
   ---
-  duration_ms: 8.243639
+  duration_ms: 9.346689
   type: 'test'
   ...
 # Subtest: auto 모드는 실행 전 판정이 실패하면 native 로 대체하고 사유를 남긴다
 ok 37 - auto 모드는 실행 전 판정이 실패하면 native 로 대체하고 사유를 남긴다
   ---
-  duration_ms: 4.818804
+  duration_ms: 4.115565
   type: 'test'
   ...
 # Subtest: \#438 미설정(implicit auto)은 wt 가 없거나 Worktrunk 가 아니면 조용히 native, --version 이 실패하면 사유를 남기고 대체한다
 ok 38 - \#438 미설정(implicit auto)은 wt 가 없거나 Worktrunk 가 아니면 조용히 native, --version 이 실패하면 사유를 남기고 대체한다
   ---
-  duration_ms: 13.538172
+  duration_ms: 15.032424
   type: 'test'
   ...
 # Subtest: T02·T03·T47 [native] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
 ok 39 - T02·T03·T47 [native] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
   ---
-  duration_ms: 351.586219
+  duration_ms: 344.094415
   type: 'test'
   ...
 # Subtest: [native] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)
 ok 40 - [native] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)
   ---
-  duration_ms: 184.243501
+  duration_ms: 169.324853
   type: 'test'
   ...
 # Subtest: [native] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다
 ok 41 - [native] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다
   ---
-  duration_ms: 159.684312
+  duration_ms: 186.066088
   type: 'test'
   ...
 # Subtest: T65 [native] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
 ok 42 - T65 [native] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
   ---
-  duration_ms: 113.661121
+  duration_ms: 116.96345
   type: 'test'
   ...
 # Subtest: T02·T03·T47 [worktrunk(scripted)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
 ok 43 - T02·T03·T47 [worktrunk(scripted)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
   ---
-  duration_ms: 575.608717
+  duration_ms: 524.208813
   type: 'test'
   ...
 # Subtest: [worktrunk(scripted)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)
 ok 44 - [worktrunk(scripted)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)
   ---
-  duration_ms: 261.316384
+  duration_ms: 264.153365
   type: 'test'
   ...
 # Subtest: [worktrunk(scripted)] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다
 ok 45 - [worktrunk(scripted)] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다
   ---
-  duration_ms: 208.782723
+  duration_ms: 183.038787
   type: 'test'
   ...
 # Subtest: T65 [worktrunk(scripted)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
 ok 46 - T65 [worktrunk(scripted)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
   ---
-  duration_ms: 156.285415
+  duration_ms: 139.70044
   type: 'test'
   ...
 # Subtest: T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
 ok 47 - T02·T03·T47 [worktrunk(real)] 생성·재사용·조회·브랜치 보존 제거가 같은 계약을 만족한다
   ---
-  duration_ms: 589.681819
+  duration_ms: 601.716054
   type: 'test'
   ...
 # Subtest: [worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)
 ok 48 - [worktrunk(real)] 생성·조회·제거가 저장소의 worktrunk.* 설정을 바꾸지 않는다(설계 14.5)
   ---
-  duration_ms: 320.347604
+  duration_ms: 332.52003
   type: 'test'
   ...
 # Subtest: [worktrunk(real)] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다
 ok 49 - [worktrunk(real)] discardIssueData 면 issue-start 의 .issue/ 사본이 있는 워크트리도 브랜치를 남기고 지운다
   ---
-  duration_ms: 263.120643
+  duration_ms: 276.017367
   type: 'test'
   ...
 # Subtest: T65 [worktrunk(real)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
 ok 50 - T65 [worktrunk(real)] 받아온 뒤 원격이 움직여도 다른 base 에서 성공으로 만들지 않는다
   ---
-  duration_ms: 143.689292
+  duration_ms: 135.074968
   type: 'test'
   ...
 # Subtest: T64 신규 브랜치의 upstream 은 Provider 마다 다르다: native 는 기준 원격 브랜치, Worktrunk 는 없음
 ok 51 - T64 신규 브랜치의 upstream 은 Provider 마다 다르다: native 는 기준 원격 브랜치, Worktrunk 는 없음
   ---
-  duration_ms: 235.714012
+  duration_ms: 229.671654
   type: 'test'
   ...
 # Subtest: T07·T38 실행 중 실패는 성공으로 보지 않고 native 로 다시 만들지 않는다
 ok 52 - T07·T38 실행 중 실패는 성공으로 보지 않고 native 로 다시 만들지 않는다
   ---
-  duration_ms: 1492.064334
+  duration_ms: 1498.718185
   type: 'test'
   ...
 # Subtest: T47 Worktrunk 가 브랜치를 지웠다고 알리면 제거를 성공으로 보지 않는다
 ok 53 - T47 Worktrunk 가 브랜치를 지웠다고 알리면 제거를 성공으로 보지 않는다
   ---
-  duration_ms: 213.754522
+  duration_ms: 258.866736
   type: 'test'
   ...
 # Subtest: T47 wt 가 브랜치를 건드리지 않았다고 알려도 제거 뒤 브랜치가 없으면 성공이 아니다
 ok 54 - T47 wt 가 브랜치를 건드리지 않았다고 알려도 제거 뒤 브랜치가 없으면 성공이 아니다
   ---
-  duration_ms: 204.717762
+  duration_ms: 183.072084
   type: 'test'
   ...
 # Subtest: T47 제거가 실패하며 워크트리는 남기고 브랜치만 지웠으면 preserveBranch 와 무관하게 복구 대상이다
 ok 55 - T47 제거가 실패하며 워크트리는 남기고 브랜치만 지웠으면 preserveBranch 와 무관하게 복구 대상이다
   ---
-  duration_ms: 373.85519
+  duration_ms: 368.303414
   type: 'test'
   ...
 # Subtest: T47 제거가 시간 초과면 상태가 그대로 보여도 복구 대상이고 브랜치는 남는다
 ok 56 - T47 제거가 시간 초과면 상태가 그대로 보여도 복구 대상이고 브랜치는 남는다
   ---
-  duration_ms: 1149.435374
+  duration_ms: 1159.417467
   type: 'test'
   ...
 # Subtest: T15·T62 wt 호출은 격리 설정·hook 억제·SAMSARA 경로·브랜치 보존을 강제하고 일괄 승인을 쓰지 않는다
 ok 57 - T15·T62 wt 호출은 격리 설정·hook 억제·SAMSARA 경로·브랜치 보존을 강제하고 일괄 승인을 쓰지 않는다
   ---
-  duration_ms: 228.497336
+  duration_ms: 231.770708
   type: 'test'
   ...
 # Subtest: T15·T62 [real] 사용자·저장소 Worktrunk 설정과 hook 이 경로·hook·브랜치 정책을 바꾸지 못한다
 ok 58 - T15·T62 [real] 사용자·저장소 Worktrunk 설정과 hook 이 경로·hook·브랜치 정책을 바꾸지 못한다
   ---
-  duration_ms: 449.17505
+  duration_ms: 432.694132
   type: 'test'
   ...
 # Subtest: T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다
 ok 59 - T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다
   ---
-  duration_ms: 147.119602
+  duration_ms: 137.649049
   type: 'test'
   ...
 1..59
@@ -361,4 +361,4 @@ ok 59 - T38·T46 [real] wt list 를 native 와 같은 항목으로 읽는다
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 11546.847714
+# duration_ms 11433.321964

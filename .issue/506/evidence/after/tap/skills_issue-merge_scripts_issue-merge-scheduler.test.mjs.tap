@@ -2,247 +2,247 @@ TAP version 13
 # Subtest: claim reports the repository, actual owned batch and caller correlation
 ok 1 - claim reports the repository, actual owned batch and caller correlation
   ---
-  duration_ms: 145.678696
+  duration_ms: 138.083643
   type: 'test'
   ...
 # Subtest: display rejects actual scheduler claims from another repo, batch, base or correlation
 ok 2 - display rejects actual scheduler claims from another repo, batch, base or correlation
   ---
-  duration_ms: 2113.752568
+  duration_ms: 2011.293785
   type: 'test'
   ...
 # Subtest: claim 응답은 명시적 owned 와 각 PR 의 base 를 참고 표시용으로 함께 낸다
 ok 3 - claim 응답은 명시적 owned 와 각 PR 의 base 를 참고 표시용으로 함께 낸다
   ---
-  duration_ms: 469.084529
+  duration_ms: 417.744615
   type: 'test'
   ...
 # Subtest: 같은 입력이면 MERGE·HOLD·EXCLUDE 판정과 사유가 merge-candidates.py 와 같다
 ok 4 - 같은 입력이면 MERGE·HOLD·EXCLUDE 판정과 사유가 merge-candidates.py 와 같다
   ---
-  duration_ms: 1058.624748
+  duration_ms: 994.296543
   type: 'test'
   ...
 # Subtest: gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T59)
 ok 5 - gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T59)
   ---
-  duration_ms: 230.890995
+  duration_ms: 230.593142
   type: 'test'
   ...
 # Subtest: git 조회가 실패하면 로컬 검사를 건너뛰지 않고 HOLD 다(R-03)
 ok 6 - git 조회가 실패하면 로컬 검사를 건너뛰지 않고 HOLD 다(R-03)
   ---
-  duration_ms: 411.145039
+  duration_ms: 367.622026
   type: 'test'
   ...
 # Subtest: check 0개는 ciGate 와 merge.noCi 로 판정한다(R-04)
 ok 7 - check 0개는 ciGate 와 merge.noCi 로 판정한다(R-04)
   ---
-  duration_ms: 449.544561
+  duration_ms: 468.909629
   type: 'test'
   ...
 # Subtest: 같은 scheduler 를 동시에 두 번 돌려도 같은 PR 은 한 번만 merge 단계로 간다(T25)
 ok 8 - 같은 scheduler 를 동시에 두 번 돌려도 같은 PR 은 한 번만 merge 단계로 간다(T25)
   ---
-  duration_ms: 586.162949
+  duration_ms: 521.699869
   type: 'test'
   ...
 # Subtest: merging 중 죽은 merge 는 실제 PR 상태를 보고 이어간다: 열려 있으면 재시도(T26)
 ok 9 - merging 중 죽은 merge 는 실제 PR 상태를 보고 이어간다: 열려 있으면 재시도(T26)
   ---
-  duration_ms: 1776.517993
+  duration_ms: 1680.390193
   type: 'test'
   ...
 # Subtest: merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying 으로 이어 close 를 남긴다(T26, T55)
 ok 10 - merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying 으로 이어 close 를 남긴다(T26, T55)
   ---
-  duration_ms: 1415.176166
+  duration_ms: 1348.530315
   type: 'test'
   ...
 # Subtest: 죽은 merge·close 를 이어 completed 가 되면 그 실행들의 Journal 기록도 끝난 상태로 닫힌다(T26)
 ok 11 - 죽은 merge·close 를 이어 completed 가 되면 그 실행들의 Journal 기록도 끝난 상태로 닫힌다(T26)
   ---
-  duration_ms: 1129.48887
+  duration_ms: 980.941664
   type: 'test'
   ...
 # Subtest: 완료된 항목이어도 이슈 lock 을 쥔 close 실행의 기록은 그 실행이 끝날 때까지 건드리지 않는다
 ok 12 - 완료된 항목이어도 이슈 lock 을 쥔 close 실행의 기록은 그 실행이 끝날 때까지 건드리지 않는다
   ---
-  duration_ms: 1022.864888
+  duration_ms: 1023.35123
   type: 'test'
   ...
 # Subtest: 대기 중 PR 에 새 commit 이 오면 재평가하고 이전 head 의 승인을 쓰지 않는다
 ok 13 - 대기 중 PR 에 새 commit 이 오면 재평가하고 이전 head 의 승인을 쓰지 않는다
   ---
-  duration_ms: 944.083828
+  duration_ms: 878.648904
   type: 'test'
   ...
 # Subtest: HOLD 는 사유와 함께 유지되고 MERGE 판정이 와도 새 commit 전까지 풀리지 않는다
 ok 14 - HOLD 는 사유와 함께 유지되고 MERGE 판정이 와도 새 commit 전까지 풀리지 않는다
   ---
-  duration_ms: 811.062701
+  duration_ms: 790.235992
   type: 'test'
   ...
 # Subtest: 재시도는 상한을 넘으면 failed 로 멈추고 새 commit 이 와야 다시 판정한다
 ok 15 - 재시도는 상한을 넘으면 failed 로 멈추고 새 commit 이 와야 다시 판정한다
   ---
-  duration_ms: 1488.86463
+  duration_ms: 1534.882561
   type: 'test'
   ...
 # Subtest: 선행 이슈를 반영해 순서를 정하고 묶음 밖 선행이 열려 있으면 blocked 다
 ok 16 - 선행 이슈를 반영해 순서를 정하고 묶음 밖 선행이 열려 있으면 blocked 다
   ---
-  duration_ms: 715.077031
+  duration_ms: 757.167464
   type: 'test'
   ...
 # Subtest: scheduler 의 gh 조회 실패는 오류로 끝나고 저장된 상태를 바꾸지 않는다(T59)
 ok 17 - scheduler 의 gh 조회 실패는 오류로 끝나고 저장된 상태를 바꾸지 않는다(T59)
   ---
-  duration_ms: 296.468951
+  duration_ms: 292.037438
   type: 'test'
   ...
 # Subtest: scheduler 밖에서 merge·close 된 PR 은 원격 상태를 따라 completed 가 된다
 ok 18 - scheduler 밖에서 merge·close 된 PR 은 원격 상태를 따라 completed 가 된다
   ---
-  duration_ms: 377.337247
+  duration_ms: 317.845602
   type: 'test'
   ...
 # Subtest: scheduler 밖 PR 상태 조회가 실패하면 상태를 추측하지 않고 오류로 남긴다
 ok 19 - scheduler 밖 PR 상태 조회가 실패하면 상태를 추측하지 않고 오류로 남긴다
   ---
-  duration_ms: 410.028089
+  duration_ms: 398.129552
   type: 'test'
   ...
 # Subtest: 같은 묶음의 선행 이슈가 보류되면 후행 이슈도 넘기지 않는다
 ok 20 - 같은 묶음의 선행 이슈가 보류되면 후행 이슈도 넘기지 않는다
   ---
-  duration_ms: 657.886343
+  duration_ms: 650.401396
   type: 'test'
   ...
 # Subtest: recovery-required 라도 원격에서 merge 됐으면 verifying 으로 이어간다
 ok 21 - recovery-required 라도 원격에서 merge 됐으면 verifying 으로 이어간다
   ---
-  duration_ms: 712.347745
+  duration_ms: 697.338638
   type: 'test'
   ...
 # Subtest: merging 중 새 commit 이 오면 끊긴 merge 를 정리한 뒤 새 head 로 다시 판정한다
 ok 22 - merging 중 새 commit 이 오면 끊긴 merge 를 정리한 뒤 새 head 로 다시 판정한다
   ---
-  duration_ms: 2288.867372
+  duration_ms: 2205.143516
   type: 'test'
   ...
 # Subtest: 같은 base 의 다른 오케스트레이터가 맡은 항목은 취소·대기·release 하지 않는다
 ok 23 - 같은 base 의 다른 오케스트레이터가 맡은 항목은 취소·대기·release 하지 않는다
   ---
-  duration_ms: 784.638935
+  duration_ms: 810.495984
   type: 'test'
   ...
 # Subtest: 실패한 merge 뒤 release 는 한 번만 세고 상한에 닿으면 failed, 닫히면 cancelled 다
 ok 24 - 실패한 merge 뒤 release 는 한 번만 세고 상한에 닿으면 failed, 닫히면 cancelled 다
   ---
-  duration_ms: 2543.366431
+  duration_ms: 2545.170341
   type: 'test'
   ...
 # Subtest: 조회 실패가 있으면 --claim 해도 넘기지 않는다
 ok 25 - 조회 실패가 있으면 --claim 해도 넘기지 않는다
   ---
-  duration_ms: 586.431153
+  duration_ms: 564.824136
   type: 'test'
   ...
 # Subtest: --live·--owned 에 숫자가 아닌 값이 오면 조용히 무시하지 않고 실패한다
 ok 26 - --live·--owned 에 숫자가 아닌 값이 오면 조용히 무시하지 않고 실패한다
   ---
-  duration_ms: 108.495048
+  duration_ms: 104.340951
   type: 'test'
   ...
 # Subtest: 실행 중에 죽은 merge 를 release 하면 한 번만 센다
 ok 27 - 실행 중에 죽은 merge 를 release 하면 한 번만 센다
   ---
-  duration_ms: 581.457105
+  duration_ms: 584.953224
   type: 'test'
   ...
 # Subtest: recovery-required 에서 재시도 상한에 닿아도 sync 가 멈추지 않고 failed 가 된다
 ok 28 - recovery-required 에서 재시도 상한에 닿아도 sync 가 멈추지 않고 failed 가 된다
   ---
-  duration_ms: 1561.646161
+  duration_ms: 1492.268788
   type: 'test'
   ...
 # Subtest: merge tab 이 살아 있는 동안 merge 가 한 번 실패해도 같은 PR 을 다시 넘기지 않는다
 ok 29 - merge tab 이 살아 있는 동안 merge 가 한 번 실패해도 같은 PR 을 다시 넘기지 않는다
   ---
-  duration_ms: 859.100165
+  duration_ms: 941.302469
   type: 'test'
   ...
 # Subtest: recovery 를 기다리는 merge 의 PR 조회가 실패하면 상태를 바꾸지 않고 오류로 남긴다
 ok 30 - recovery 를 기다리는 merge 의 PR 조회가 실패하면 상태를 바꾸지 않고 오류로 남긴다
   ---
-  duration_ms: 517.157867
+  duration_ms: 544.864939
   type: 'test'
   ...
 # Subtest: claim 된 항목이 복구·취소를 거치면 claim 이 풀려 다시 판정되고 빠져나온다
 ok 31 - claim 된 항목이 복구·취소를 거치면 claim 이 풀려 다시 판정되고 빠져나온다
   ---
-  duration_ms: 1504.325426
+  duration_ms: 1473.179743
   type: 'test'
   ...
 # Subtest: 지난 회차의 close 기록은 새로 merge 된 PR 을 완료로 만들지 않는다
 ok 32 - 지난 회차의 close 기록은 새로 merge 된 PR 을 완료로 만들지 않는다
   ---
-  duration_ms: 543.859179
+  duration_ms: 514.360906
   type: 'test'
   ...
 # Subtest: release 는 merge 가 아직 도는 항목을 busy 로 알리고, 끝난 뒤에는 되돌린다
 ok 33 - release 는 merge 가 아직 도는 항목을 busy 로 알리고, 끝난 뒤에는 되돌린다
   ---
-  duration_ms: 1489.360695
+  duration_ms: 1481.591895
   type: 'test'
   ...
 # Subtest: merge 기록 없이 원격에서 merge 된 PR 은 지난 close 기록이 아니라 실제 이슈 상태로 완료를 판정한다
 ok 34 - merge 기록 없이 원격에서 merge 된 PR 은 지난 close 기록이 아니라 실제 이슈 상태로 완료를 판정한다
   ---
-  duration_ms: 602.631961
+  duration_ms: 570.928835
   type: 'test'
   ...
 # Subtest: T32 merge 뒤 통합 검증 실패를 기록하면 verifying 에서 recovery-required 로 가고, 재실행은 close 를 내지 않고 그 상태에서 이어진다
 ok 35 - T32 merge 뒤 통합 검증 실패를 기록하면 verifying 에서 recovery-required 로 가고, 재실행은 close 를 내지 않고 그 상태에서 이어진다
   ---
-  duration_ms: 1175.135634
+  duration_ms: 1157.68446
   type: 'test'
   ...
 # Subtest: T32 Journal 정리로 merge 기록만 지워져도 scheduler 는 남은 통합 실패 기록으로 recovery-required 를 유지한다
 ok 36 - T32 Journal 정리로 merge 기록만 지워져도 scheduler 는 남은 통합 실패 기록으로 recovery-required 를 유지한다
   ---
-  duration_ms: 747.240429
+  duration_ms: 822.750264
   type: 'test'
   ...
 # Subtest: \#355 저장 파일에 허용되지 않는 status 가 있으면 schedule·mark 가 TypeError 대신 SCHEDULER_CORRUPT 로 멈추고 overview 도 같은 판정이다
 ok 37 - \#355 저장 파일에 허용되지 않는 status 가 있으면 schedule·mark 가 TypeError 대신 SCHEDULER_CORRUPT 로 멈추고 overview 도 같은 판정이다
   ---
-  duration_ms: 1591.547806
+  duration_ms: 1515.191091
   type: 'test'
   ...
 # Subtest: \#355 손상 scheduler 파일은 schedule·mark 와 queue·doctor·overview 가 모두 SCHEDULER_CORRUPT 로 보고 저장 파일을 바꾸지 않는다
 ok 38 - \#355 손상 scheduler 파일은 schedule·mark 와 queue·doctor·overview 가 모두 SCHEDULER_CORRUPT 로 보고 저장 파일을 바꾸지 않는다
   ---
-  duration_ms: 12020.826058
+  duration_ms: 12092.65309
   type: 'test'
   ...
 # Subtest: \#355 손상 사유는 없는 필드를 undefined 대신 "없음" 과 허용값·필요한 모양으로 알린다
 ok 39 - \#355 손상 사유는 없는 필드를 undefined 대신 "없음" 과 허용값·필요한 모양으로 알린다
   ---
-  duration_ms: 1.083522
+  duration_ms: 0.751477
   type: 'test'
   ...
 # Subtest: \#355 값이 없을(undefined·null) 때 scheduler 사유 문구는 undefined·null 대신 "없음" 을 쓴다
 ok 40 - \#355 값이 없을(undefined·null) 때 scheduler 사유 문구는 undefined·null 대신 "없음" 을 쓴다
   ---
-  duration_ms: 627.287561
+  duration_ms: 483.696479
   type: 'test'
   ...
 # Subtest: \#355 공유 판정의 SCHEDULER_STATUSES 는 scheduler 전이표의 상태와 같다
 ok 41 - \#355 공유 판정의 SCHEDULER_STATUSES 는 scheduler 전이표의 상태와 같다
   ---
-  duration_ms: 15.581227
+  duration_ms: 7.108749
   type: 'test'
   ...
 1..41
@@ -253,4 +253,4 @@ ok 41 - \#355 공유 판정의 SCHEDULER_STATUSES 는 scheduler 전이표의 상
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 47428.321165
+# duration_ms 46458.978944

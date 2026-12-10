@@ -1,4 +1,4 @@
-file:///home/mineru/Documents/Github/samsara-issue-518/tools/shared/issue-relations.test.mjs:9
+file://<repo>/tools/shared/issue-relations.test.mjs:9
 import { codeIdentity, issueTrackerId } from './issue-gate-contract.mjs';
          ^^^^^^^^^^^^
 SyntaxError: The requested module './issue-gate-contract.mjs' does not provide an export named 'codeIdentity'
