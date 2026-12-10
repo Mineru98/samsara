@@ -1,0 +1,36 @@
+# #518 리뷰 2차 보정 (Dots MAJOR 2건) RED → GREEN
+# 명령: node --test tools/shared/issue-relations.test.mjs
+
+## RED (테스트만 바꾼 상태, 구현 전 HEAD fa96d6a)
+ℹ tests 62
+ℹ pass 43
+ℹ fail 19
+# 실패 19건에는 targetGate 반환 형태 변경({gate, record} → 판정)을 쓰는 기존 R3c·R3d·#471 테스트가 포함된다. 아래는 #518 리뷰 지적과 직접 관련된 실패다.
+✖ #518 다른 대상의 판정은 fetch·worktree 착수도 막고, 같은 대상이면 통과한다
+✖ #518 식별은 기본 포트만 생략과 같게 보고, 전송 방식과 경로 대소문자는 github.com 에서만 무시한다
+✖ #518 hook 은 현재 저장소·트래커와 일치하는 ready 기록만 적용한다
+✖ #518 현재 대상에 적용할 수 없는 판정은 ready 가 아니라 UNVERIFIED 사유가 붙고, 그 사유는 넘길 수 없다
+✖ #518 schemaVersion 1 기록은 재판정 전까지 막히고 CLI 재판정이 현재 대상 기록으로 교체한다
+✖ #518 트래커 식별은 실제 조회한 이슈 URL 에서 얻고 번호가 다르면 확인 실패다
+
+### 재현: 다른 대상(--repo x/y)의 fetch 가 종료 코드 0으로 착수하고, gate 도 종료 코드 0(기록만 생략)
+  AssertionError [ERR_ASSERTION]: fetch 다른 대상: stdout=✓ 이슈 #42 수집 완료 — undefined
+    라벨: (없음) / 상태: OPEN
+  AssertionError [ERR_ASSERTION]: ! 조회한 트래커(github:github.com/x/y)가 현재 저장소·트래커(github:github.com/o/r)와 달라 ready 기록을 남기지 않았다. 이 판정으로는 편집이 허용되지 않는다.
+
+## GREEN (구현 후 0418f28)
+ℹ tests 62
+ℹ pass 62
+ℹ fail 0
+✔ #518 연결된 워크트리는 같은 대상의 판정을 공유한다
+✔ #518 다른 대상의 판정은 fetch·worktree 착수도 막고, 같은 대상이면 통과한다
+✔ #518 식별은 기본 포트만 생략과 같게 보고, 전송 방식과 경로 대소문자는 github.com 에서만 무시한다
+✔ #518 hook 은 현재 저장소·트래커와 일치하는 ready 기록만 적용한다
+✔ #518 현재 대상에 적용할 수 없는 판정은 ready 가 아니라 UNVERIFIED 사유가 붙고, 그 사유는 넘길 수 없다
+✔ #518 schemaVersion 1 기록은 재판정 전까지 막히고 CLI 재판정이 현재 대상 기록으로 교체한다
+✔ #518 트래커 식별은 실제 조회한 이슈 URL 에서 얻고 번호가 다르면 확인 실패다
+✔ #518 코드 저장소 식별은 지원 URL 형식을 같은 값으로 정규화하고 인증 정보를 남기지 않는다
+
+## 전체 회귀 (merge f60fbb8 + fixture 보정 05781c7, node scripts/platform-table.mjs)
+기준 커밋 `05781c7`(main `efded12` 에 이 브랜치를 얹은 커밋), 코드 트리 `d6bb9cf951d6`. 전체 `*.test.mjs` 92개 파일 2577건 중 2575 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건
+# merge 직후 1회차는 실패 88건: 착수 fixture 8개 파일이 origin 을 로컬 bare 경로로 둬 판정 대상을 식별할 수 없었다(의도한 차단). fixture 를 https origin + url.<bare>.insteadOf 로 바꾼 뒤 위 결과.
