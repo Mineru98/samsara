@@ -291,8 +291,8 @@ test('#471 gate 기록은 git common dir 의 samsara/gates/<n>.json 에 남는�
   assert.deepEqual(reasonCodes(saved.bypassed), ['BLOCKED_BY']);
 });
 
-function gateFixture(t) {
-  const repo = realpathSync(mkdtempSync(path.join(tmpdir(), 'gate-writer-hook-')));
+function gateFixture(t, prefix = 'gate-writer-hook-') {
+  const repo = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   const init = spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo], { encoding: 'utf8' });
   assert.equal(init.status, 0, init.stderr);
@@ -393,7 +393,7 @@ test('R3d 기록 교체 실패는 CLI 실패이며 ready 성공을 출력하지 
   assert.notEqual(result.status, 0, `stdout=${result.stdout} stderr=${result.stderr}`);
   assert.doesNotMatch(result.stdout, /^GATE=ready$/m);
   assert.match(result.stderr, /^GATE_RECORDED=false$/m);
-  assert.match(result.stderr, /기록|record|write/i);
+  assert.match(result.stderr.replace(/^GATE_RECORDED=.*$/gm, ''), /기록 쓰기에 실패/);
   assert.equal(readFileSync(record, 'utf8'), old);
 });
 
@@ -590,6 +590,59 @@ test('#542 origin 조회가 지연되면 hook이 제한 안에 편집을 거부�
   assert.match(decision.permissionDecisionReason, /gate\s+42\b/);
 });
 
+test('#542 앞선 Git 조회 뒤 origin에는 공통 마감까지 남은 시간만 준다', (t) => {
+  const { repo, home } = gateFixture(t);
+  assert.equal(gateCli(repo, home)().status, 0);
+  const bin = path.join(home, 'bin');
+  writeFileSync(path.join(bin, 'git'), `#!/bin/sh
+if [ "$1" = branch ]; then touch branch-read; fi
+if [ "$1" = config ]; then sleep 0.3; fi
+PATH="$TEST_GIT_PATH" exec git "$@"
+`, { mode: 0o755 });
+  const env = { TEST_GIT_PATH: process.env.PATH, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  assert.equal(hookDecision(repo, home, repo, env), null);
+  rmSync(path.join(repo, 'branch-read'));
+  writeFileSync(path.join(repo, 'git-clock.cjs'), "const fs = require('node:fs');\nDate.now = () => fs.existsSync('branch-read') ? 3900 : 0;\n");
+  const decision = hookDecision(repo, home, repo, { ...env, NODE_OPTIONS: '--require ./git-clock.cjs' });
+  assert.equal(decision?.permissionDecision, 'deny');
+  assert.match(decision.permissionDecisionReason, /gate\s+42\b/);
+});
+
+test('#542 줄바꿈이 있는 주 checkout에서도 gate CLI와 hook은 저장소 provider를 쓴다', {
+  skip: process.platform === 'win32' && 'Windows 파일 이름에는 줄바꿈을 쓸 수 없다',
+}, (t) => {
+  const { repo, record, home } = gateFixture(t, 'gate-writer-\nhook-');
+  writeFileSync(path.join(home, '.issue', 'settings.json'), '{"provider":{"type":"jira"}}');
+  useProvider(repo, 'github');
+  const result = gateCli(repo, home)();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(record, 'utf8')).target, TARGET);
+  assert.equal(hookDecision(repo, home), null);
+});
+
+test('#542 bare 주 저장소의 samsara 설정이 연결 worktree의 hook에서도 사용자 설정보다 우선한다', (t) => {
+  const { repo, home } = gateFixture(t);
+  const bare = path.join(home, 'main.git');
+  const linked = path.join(home, 'linked');
+  const git = (...args) => {
+    const r = spawnSync('git', args, { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  git('-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+  git('clone', '-q', '--bare', repo, bare);
+  git('-C', bare, 'remote', 'set-url', 'origin', 'https://github.com/o/r.git');
+  git('-C', bare, 'worktree', 'add', '-q', linked, 'feat/42-test');
+  mkdirSync(path.join(linked, '.issue'));
+  useProvider(home, 'jira');
+  mkdirSync(path.join(bare, 'samsara'));
+  writeFileSync(path.join(bare, 'samsara', 'settings.json'), '{"provider":{"type":"github"}}');
+  const result = gateCli(linked, home)();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(hookDecision(linked, home), null);
+  rmSync(path.join(bare, 'samsara', 'settings.json'));
+  assert.equal(hookDecision(linked, home)?.permissionDecision, 'deny');
+});
+
 test('#518 연결된 워크트리는 같은 대상의 판정을 공유한다', (t) => {
   const { repo, home } = gateFixture(t);
   const sh = (...args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
@@ -617,7 +670,7 @@ test('#518 다른 대상의 판정은 fetch·worktree 착수도 막고, 같은 �
   }
 });
 
-/** 실제 gate CLI. 가짜 gh 는 --repo 로 받은 저장소(기본 o/r)의 열린 이슈로 답한다. */
+/** 가짜 gh는 --repo(기본 o/r)의 이슈를 반환한다. o/archived에서만 닫힌 이슈다. */
 function gateCli(cwd, home) {
   const bin = path.join(home, 'bin');
   mkdirSync(bin, { recursive: true });

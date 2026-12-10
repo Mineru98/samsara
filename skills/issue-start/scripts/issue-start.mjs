@@ -444,7 +444,8 @@ function cmdWorktree(number, root, opts) {
   const reentry = plan.creationMode === 'existing-worktree'
     || ((opts.recover || opts.dismiss?.length > 0)
       && pendingOperations(root, { operationType: 'worktree-create', issueId: number }).pending.length > 0);
-  if (!reentry) checkPredecessors(root, number, opts);
+  if (reentry) console.error('GATE_RECORDED=false');
+  else checkPredecessors(root, number, opts);
   // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
   // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.

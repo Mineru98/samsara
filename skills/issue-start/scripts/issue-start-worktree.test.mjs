@@ -685,8 +685,10 @@ test('#294 기존 워크트리를 재사용할 때 dry-run 의 세 키는 실제
   assert.equal(plan.code, 0, plan.err);
   const real = f.run('worktree', '7', '--slug', 'demo', '--path', other, '--no-status');
   assert.equal(real.code, 0, real.err);
-  assert.deepEqual(keys(plan.out), keys(real.out));
-  assert.equal(keys(plan.out).WORKTREE_PATH, keys(first.out).WORKTREE_PATH);
+  for (const result of [plan, real]) {
+    assert.deepEqual(result.err.match(/^GATE_RECORDED=.*$/gm), ['GATE_RECORDED=false']);
+    assert.deepEqual(keys(result.out), keys(first.out));
+  }
 });
 
 test('#294 재사용 복사는 폴더 심볼릭 링크와 폴더·파일 이름 충돌에서 멈추지 않는다', (t) => {
