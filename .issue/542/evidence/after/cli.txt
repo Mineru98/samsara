@@ -1,0 +1,46 @@
+base=git version 2.43.0
+source=c36efdff
+fixture=o/r#42 open; x/y#42 open; o/archived#42 closed (local tracker fixture)
+$ issue-start fetch 42 --dry-run
+stderr: GATE_RECORDED=false
+exit=0
+record.gate=absent
+$ issue-start gate 42
+stdout: GATE=ready
+stdout: GATE_REASONS=
+stderr: GATE_RECORDED=true
+exit=0
+record.gate=ready
+hook(Edit)=no objection
+$ issue-start gate 42 --repo x/y
+stdout: GATE=unverified
+stdout: GATE_REASONS=UNVERIFIED
+stderr: GATE_RECORDED=true
+exit=2
+record.gate=unverified
+hook(Edit)=deny
+$ issue-start fetch 42 --no-status --repo x/y
+stderr: GATE_RECORDED=true
+stderr: GATE=unverified
+stderr: GATE_REASONS=UNVERIFIED
+exit=2
+record.gate=unverified
+$ issue-start worktree 42 --no-status --layout sibling --repo x/y
+stderr: GATE_RECORDED=true
+exit=2
+record.gate=unverified
+worktrees=1
+$ issue-start gate 42
+stdout: GATE=ready
+stdout: GATE_REASONS=
+stderr: GATE_RECORDED=true
+exit=0
+record.gate=ready
+hook(Edit)=no objection
+$ issue-start gate 42 --repo o/archived
+stdout: GATE=blocked
+stdout: GATE_REASONS=ISSUE_CLOSED,UNVERIFIED
+stderr: GATE_RECORDED=true
+exit=2
+record.gate=blocked
+hook(Edit)=deny

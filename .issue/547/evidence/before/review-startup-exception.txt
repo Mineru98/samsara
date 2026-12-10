@@ -1,0 +1,19 @@
+#547 첫 리뷰 high | RED | 09d82826 | Node.js v24.22.1
+격리한 저장소의 유일한 테스트를 시작할 때 throw new Error('review fixture: test startup failed')를 실행했다. 후속 검사 네 개는 성공 대역이다.
+원본 TAP의 예외 메시지 뒤에는 12줄이 더 있었다. 마지막 5줄과 릴리즈 출력에는 예외 메시지가 없었다.
+
+원본 TAP 발췌:
+Error: review fixture: test startup failed
+
+릴리즈 출력 발췌:
+sample.test.mjs tests= pass= fail= skipped= todo= exit=1 reason=missing-tap-summary
+    Node.js v24.22.1
+RELEASE_CHECK=fail sample.test.mjs
+셸 종료값: 1
+
+별도로 TAP 디렉터리를 지정하지 않고 같은 예외를 일으킨 표적 회귀 결과:
+not ok 1 - missing TAP summary: startup exception is reported as a release failure
+# tests 1
+# pass 0
+# fail 1
+테스트 종료값: 1
