@@ -35,6 +35,17 @@ check   review.json 이 현재 코드에 대한 것인지 확인한다.
 exit 2 는 인자·입력 오류다.`;
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low'];
+const LOCATION_ERRORS = {
+  invalid_path: '저장소 기준의 파일 경로가 아니다',
+  missing_file: '대상 커밋과 merge-base에 파일이 없다',
+  line_out_of_range: '파일의 줄 범위를 벗어났다',
+  not_regular_file: '심볼릭 링크 등 일반 파일이 아닌 경로다',
+  file_too_large: '파일이 1 MiB를 초과한다',
+  binary_file: '바이너리 파일이다',
+  invalid_utf8: 'UTF-8 텍스트 파일이 아니다',
+  git_lookup_failed: 'Git 조회 실패. 저장소를 확인한 뒤 다시 시도한다',
+  git_timeout: 'Git 조회 시간 초과. 다시 시도한다',
+};
 
 function fail(message, code = 2) {
   console.error(`✗ ${redact(message)}`);
@@ -265,8 +276,11 @@ function cmdRecord(opts) {
   }
   if (opts['run-id'] !== undefined) {
     const workspace = git(['rev-parse', '--show-toplevel']);
-    return validFindingLocations(findings, { workspace, head: reviewed, base: preview.merge_base }).then((valid) => {
-      if (!valid) fail('실행별 finding 의 경로와 줄 범위가 리뷰 대상 커밋의 파일과 맞지 않는다. 삭제된 파일은 merge-base 의 파일 기준이다');
+    return validFindingLocations(findings, { workspace, head: reviewed, base: preview.merge_base }).then((location) => {
+      if (!location.ok) {
+        const finding = findings[location.index];
+        fail(`finding #${location.index + 1} ${JSON.stringify(finding.path)}:${finding.start_line}-${finding.end_line}: ${LOCATION_ERRORS[location.reason]}`);
+      }
       const claim = path.join(workspace, '.issue', 'review-runner', 'active');
       const lock = path.join(claim, 'finishing');
       try { mkdirSync(lock); } catch { fail('실행 예약을 잠그지 못했다'); }
