@@ -1,3 +1,12 @@
-ℹ tests 145
-ℹ pass 145
+# 8069ea7 (Dots 보정 반영) 기준, 2026-12-10
+$ node --test skills/herdr-orch/scripts/*.test.mjs
+ℹ tests 151
+ℹ pass 151
 ℹ fail 0
+
+$ node --test $(git ls-files '*.test.mjs' | grep -v issue-plan-register)
+ℹ tests 2393
+ℹ pass 2390
+ℹ fail 1   scripts/external-calls.test.mjs "inventory 는 인증 뒤 … prError·issueError 로 남긴다"
+           이 브랜치가 건드리지 않은 파일이다. 단독 재실행 2회 모두 통과(동시 실행 부하로 인한 실패로 판단)
+skills/issue-plan/scripts/issue-plan-register.test.mjs 는 전체 실행에서 600초 넘게 끝나지 않아 제외했다(이 브랜치와 무관한 파일)

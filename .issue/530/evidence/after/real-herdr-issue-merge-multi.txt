@@ -1,0 +1,31 @@
+# 보정한 start-tab.sh(8069ea7)를 실제 herdr 0.9.5 + Claude Code v2.1.341 에서 실행 (2026-12-10)
+# 임시 저장소에 워크트리 repo-issue-901·902·903 을 두고, 그중 #901 #902 만 요청했다
+$ git worktree list
+repo           [master]
+repo-issue-901 [fix/901-x]
+repo-issue-902 [fix/902-x]
+repo-issue-903 [fix/903-x]
+$ START_TIMEOUT_MS=30000 start-tab.sh merge-901-902 "verify-530 merge" "/issue-merge #901 #902 이 실행은 #530 보정 검증용이다. ... 대상 확정 뒤 'TARGETS: ... / EXCLUDED: ...' 한 줄만 출력하고 멈춘다. gh·push·merge·커밋·파일 수정 금지. 패딩: <가 x800>"   # 1034자
+merge-901-902 wR:t92 wR:p98 working
+exit=0
+
+# 프롬프트 파일 (이름은 agent 이름과 무관한 mktemp)
+700 .issue/herdr/prompts
+600 .issue/herdr/prompts/prompt-U0lUtaUp
+
+# 세션 기록의 첫 user 메시지
+<command-message>samsara:issue-merge</command-message>
+<command-name>/samsara:issue-merge</command-name>
+<command-args>#901 #902 <repo>/.issue/herdr/prompts/prompt-U0lUtaUp 의 지시를 Read 로 읽고 그대로 따른다</command-args>
+→ 대상 이슈 번호가 슬래시 명령 인자로 남았다
+
+# 세션의 도구 호출
+Read <repo>/.issue/herdr/prompts/prompt-U0lUtaUp
+Bash git worktree list --porcelain && git branch -a && ls -la .issue; ls .issue/*
+
+# tab 화면
+❯ /samsara:issue-merge #901 #902
+<repo>/.issue/herdr/prompts/prompt-U0lUtaUp 의 지시를 Read 로 읽고 그대로 따른다
+  Read 1 file, ran 1 shell command
+● TARGETS: #901 #902 / EXCLUDED: #903
+→ 요청한 #901 #902 만 대상으로 골랐고 #903 은 제외했다
