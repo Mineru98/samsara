@@ -31,8 +31,8 @@ else if (mode === 'label-no-name' && sub === 'label list') process.stdout.write(
 else if (mode === 'noauth') { process.stderr.write('HTTP 401: Bad credentials\\n'); process.exit(4); }
 else if (mode === 'null') process.stdout.write('null\\n');
 else if (mode === 'emptyobj') process.stdout.write('{}\\n');
-else if (mode === 'no-files' && sub === 'pr list') process.stdout.write(JSON.stringify([{ number: 1, headRefName: 'fix/1-x', baseRefName: 'main' }]) + '\\n');
-else if (mode === 'no-path' && sub === 'pr list') process.stdout.write(JSON.stringify([{ number: 1, headRefName: 'fix/1-x', baseRefName: 'main', files: [{}] }]) + '\\n');
+else if ((mode === 'no-files' || mode === 'no-path') && sub === 'pr list') process.stdout.write(JSON.stringify([{ number: 1, headRefName: 'fix/1-x', baseRefName: 'main' }]) + '\\n');
+else if (mode === 'no-path' && sub === 'pr view') process.stdout.write(JSON.stringify({ mergeable: 'MERGEABLE', files: [{}] }) + '\\n');
 else if (mode === 'no-body' && sub === 'issue view') process.stdout.write(JSON.stringify({ number: 5, title: 't', state: 'OPEN', labels: [], url: 'https://github.com/o/r/issues/5' }) + '\\n');
 else if (sub === 'issue view' && mode !== 'emptyarr' && mode !== 'no-body') process.stdout.write(JSON.stringify({ number: 7, title: 't', state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' }) + '\\n');
 else process.stdout.write('[]\\n');
@@ -83,7 +83,7 @@ test('labels 는 gh 실패·응답 없음·이상한 JSON 을 라벨 없음과 �
 test('candidates 는 응답 없는 gh 와 목록이 아닌 응답에서 스택 없이 GH_QUERY_FAILED 로 멈춘다', (t) => {
   const cli = world(t);
   for (const mode of ['hang', 'null', 'emptyobj', 'no-files', 'no-path']) {
-    const r = cli(MERGE, ['candidates', '--base', 'main'], mode);
+    const r = cli(MERGE, ['candidates', '--base', 'main', '--owned', '1'], mode);
     assert.equal(r.code, 2, `${mode}: ${r.err}`);
     assert.match(r.err, /GH_QUERY_FAILED/, mode);
     assert.doesNotMatch(r.err, STACK, mode);
