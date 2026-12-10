@@ -35,59 +35,85 @@ function validate(request) {
   }
 }
 
-export function validFindingLocation(finding) {
-  return Number.isSafeInteger(finding?.start_line) && finding.start_line > 0 &&
-    Number.isSafeInteger(finding?.end_line) && finding.end_line >= finding.start_line &&
-    ['bug', 'security', 'performance', 'maintainability', 'test', 'style', 'documentation', 'other'].includes(finding?.category);
+export function findingLocationError(finding) {
+  if (!Number.isSafeInteger(finding?.start_line) || finding.start_line < 1) return 'invalid_start_line';
+  if (!Number.isSafeInteger(finding.end_line) || finding.end_line < 1) return 'invalid_end_line';
+  if (finding.end_line < finding.start_line) return 'reversed_line_range';
+  if (!['bug', 'security', 'performance', 'maintainability', 'test', 'style', 'documentation', 'other'].includes(finding.category)) return 'invalid_category';
+  return null;
 }
 
-function validResult(result, preview) {
+export function validFindingLocation(finding) {
+  return findingLocationError(finding) === null;
+}
+
+export const SEVERITIES = Object.freeze(['critical', 'high', 'medium', 'low']);
+const nonempty = (value) => typeof value === 'string' && value.trim().length > 0;
+
+function validResultEnvelope(result, preview) {
   const files = preview?.reviewable_files;
   const coverage = result?.coverage;
   if (!Array.isArray(files) || !Number.isSafeInteger(preview.reviewable_count) || preview.reviewable_count !== files.length ||
       !Array.isArray(coverage?.reviewed_paths) || !Array.isArray(coverage?.skipped_files) || !Array.isArray(result?.findings)) return false;
-  const validPath = (value) => typeof value === 'string' && value.trim().length > 0;
   const expected = files.map((file) => file?.path);
   const reviewed = coverage.reviewed_paths;
   const skipped = coverage.skipped_files;
   const actual = [...reviewed, ...skipped.map((file) => file?.path)];
-  return expected.length > 0 && expected.every(validPath) && new Set(expected).size === expected.length &&
-    result.findings.every((finding) => validPath(finding?.path) && validPath(finding?.content) &&
-      ['critical', 'high', 'medium', 'low'].includes(finding?.severity) && validFindingLocation(finding)) &&
-    reviewed.every(validPath) && skipped.every((file) => validPath(file?.path) && validPath(file?.reason)) &&
+  return expected.length > 0 && expected.every(nonempty) && new Set(expected).size === expected.length &&
+    reviewed.every(nonempty) && skipped.every((file) => nonempty(file?.path) && nonempty(file?.reason)) &&
     coverage.total_files === expected.length && coverage.reviewed_files === reviewed.length &&
     actual.length === expected.length && new Set(actual).size === actual.length && actual.every((file) => expected.includes(file));
 }
 
 async function lineCount(workspace, sha, file, timeoutMs) {
+  if (file.includes('\0') || file.split('/').some((part) => !part || part === '.' || part === '..')) return { reason: 'invalid_path' };
   const entry = await command('git', ['-C', workspace, '--literal-pathspecs', 'ls-tree', '-z', sha, '--', file], timeoutMs, false);
-  if (!entry || /^040000 tree [a-f0-9]+\t([^\0]+)\0$/.exec(entry)?.[1] === file) return null;
+  if (!entry || /^040000 tree [a-f0-9]+\t([^\0]+)\0$/.exec(entry)?.[1] === file) return { reason: 'missing_file' };
   const match = /^(100644|100755) blob ([a-f0-9]+)\t([^\0]+)\0$/.exec(entry);
-  if (!match || match[3] !== file) throw new Error('not_a_text_file');
+  if (!match || match[3] !== file) return { reason: 'not_regular_file' };
   const size = Number((await command('git', ['-C', workspace, 'cat-file', '-s', match[2]], timeoutMs, false)).trim());
-  if (!Number.isSafeInteger(size) || size > 1024 * 1024) throw new Error('file_too_large');
+  if (!Number.isSafeInteger(size)) return { reason: 'git_lookup_failed' };
+  if (size > 1024 * 1024) return { reason: 'file_too_large' };
   const bytes = await command('git', ['-C', workspace, 'cat-file', 'blob', match[2]], timeoutMs, false, true);
-  if (bytes.includes(0)) throw new Error('binary_file');
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  return text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0;
+  if (bytes.includes(0)) return { reason: 'binary_file' };
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { return { reason: 'invalid_utf8' }; }
+  return { lines: text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0 };
 }
 
-export async function validFindingLocations(findings, { workspace, head, base, sided }, timeoutMs = 10000) {
-  try {
-    const counts = new Map();
-    const count = async (sha, file) => {
-      const key = JSON.stringify([sha, file]);
-      if (!counts.has(key)) counts.set(key, await lineCount(workspace, sha, file, timeoutMs));
-      return counts.get(key);
-    };
-    for (const finding of findings) {
-      if (sided && !['base', 'head'].includes(finding.side)) return false;
-      const lines = sided ? await count(finding.side === 'base' ? base : head, finding.path)
-        : await count(head, finding.path) ?? await count(base, finding.path);
-      if (lines === null || finding.end_line > lines) return false;
-    }
-    return true;
-  } catch { return false; }
+export function isGitLookupFailure(reason) {
+  return reason === 'git_lookup_failed' || reason === 'git_timeout';
+}
+
+export function validateResultFindings(result, scope, timeoutMs) {
+  return validFindingLocations(result.findings, scope, timeoutMs, (finding) => {
+    if (!nonempty(finding?.path)) return 'invalid_path';
+    if (!nonempty(finding.content)) return 'invalid_content';
+    if (!SEVERITIES.includes(finding.severity)) return 'invalid_severity';
+    if (scope.sided && !result.coverage.reviewed_paths.includes(finding.path)) return 'unreviewed_path';
+    return findingLocationError(finding);
+  });
+}
+
+export async function validFindingLocations(findings, { workspace, head, base, sided }, timeoutMs = 10000, checkFields) {
+  const counts = new Map();
+  const count = async (sha, file) => {
+    const key = JSON.stringify([sha, file]);
+    if (!counts.has(key)) counts.set(key, await lineCount(workspace, sha, file, timeoutMs)
+      .catch((error) => ({ reason: error.killed && error.signal === 'SIGTERM' ? 'git_timeout' : 'git_lookup_failed' })));
+    return counts.get(key);
+  };
+  for (const [index, finding] of findings.entries()) {
+    const reason = checkFields?.(finding);
+    if (reason) return { ok: false, index, reason };
+    if (sided && !['base', 'head'].includes(finding.side)) return { ok: false, index, reason: 'invalid_side' };
+    let result = await count(sided && finding.side === 'base' ? base : head, finding.path);
+    if (!sided && result.reason === 'missing_file') result = await count(base, finding.path);
+    if (result.reason) return { ok: false, index, reason: result.reason };
+    if (finding.end_line > result.lines) return { ok: false, index, reason: 'line_out_of_range' };
+  }
+  return { ok: true };
 }
 
 async function targetMatches(request, workspace, timeoutMs) {
@@ -142,16 +168,22 @@ export async function finishFallback(request, token, { timeoutMs = 10000, agentE
     } catch {}
     let failure;
     if (result?.runId !== request.runId || result?.targetSha !== request.targetSha ||
-        !validResult(result, request.input.preview)) failure = 'fallback_result_invalid';
-    else if (!await targetMatches(request, workspace, timeoutMs)) failure = 'target_mismatch';
-    else if ((request.target?.kind === 'pr' && !result.findings.every((finding) => result.coverage.reviewed_paths.includes(finding.path))) ||
-        !await validFindingLocations(result.findings, { workspace, head: request.targetSha, base: request.input.preview.merge_base,
-          sided: request.target?.kind === 'pr' }, timeoutMs)) failure = 'fallback_result_invalid';
+        !validResultEnvelope(result, request.input.preview)) failure = { reason: 'fallback_result_invalid' };
+    else if (!await targetMatches(request, workspace, timeoutMs)) failure = { reason: 'target_mismatch' };
+    else {
+      const location = await validateResultFindings(result, { workspace, head: request.targetSha,
+        base: request.input.preview.merge_base, sided: request.target?.kind === 'pr' }, timeoutMs);
+      if (!location.ok) {
+        failure = isGitLookupFailure(location.reason)
+          ? { reason: location.reason }
+          : { reason: 'fallback_result_invalid', findingNumber: location.index + 1, locationReason: location.reason };
+      }
+    }
     if (failure) {
       try { await rm(claim, { recursive: true }); }
       catch { return { state: 'hold', reason: 'claim_release_failed' }; }
       removed = true;
-      return { state: 'failed', reason: failure };
+      return { state: 'failed', ...failure };
     }
     await writeFile(path.join(claim, 'ready'), '', { flag: 'wx', mode: 0o600 });
     return { state: 'completed', resultPath: request.resultPath, token };

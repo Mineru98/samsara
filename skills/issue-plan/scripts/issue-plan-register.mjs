@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting } from './issue-common.mjs';
+import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting, STATUS_LABELS } from './issue-common.mjs';
 import { run } from './issue-exec.mjs';
 import { withLocks, writeFileAtomic } from './issue-lock.mjs';
 
@@ -115,10 +115,13 @@ function view(repo, n) {
   if (!value || value.number !== n || typeof value.body !== 'string' || !Array.isArray(value.labels)) throw new Error(`#${n}: 이슈 응답이 불완전하다`);
   return value;
 }
+function statusLabels(issue) {
+  return issue.labels.map(label => typeof label === 'string' ? label : label?.name).filter(name => typeof name === 'string' && /^status:/i.test(name));
+}
 function validStatus(issue) {
   if (issue.state === 'CLOSED') return true;
-  const labels = issue.labels.map(label => typeof label === 'string' ? label : label?.name).filter(name => typeof name === 'string' && /^status:/i.test(name));
-  return issue.state === 'OPEN' && labels.length === 1 && ['status:open', 'status:plan', 'status:in-process', 'status:review', 'status:close'].includes(labels[0]);
+  const labels = statusLabels(issue);
+  return issue.state === 'OPEN' && labels.length === 1 && Object.hasOwn(STATUS_LABELS, labels[0]);
 }
 function create(args) {
   return spawnSync(process.execPath, [createCli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -577,15 +580,21 @@ function resolve(ctx, repo, data, { key, adopt, discard }) {
     const remote = view(repo, adopt);
     const title = issue?.title ?? `[Docs] ${path.basename(ctx.dir)} 계획 추적`;
     if (remote.title !== title || typeof remote.url !== 'string' || remote.url.toLowerCase() !== `https://${repo}/issues/${adopt}`.toLowerCase()) throw new Error(`${key}: 원격 이슈의 제목 또는 저장소 URL이 다르다`);
-    if (!validStatus(remote)) throw new Error(`${key}: 상태 라벨 누락, 중복 또는 알 수 없는 값. 원격 상태를 확인하고 수정한 뒤 다시 채택한다`);
+    const missingStatus = remote.state === 'OPEN' && statusLabels(remote).length === 0;
+    if (!missingStatus && !validStatus(remote)) throw new Error(`${key}: 상태 라벨 중복 또는 알 수 없는 값. 원격 상태를 확인하고 수정한 뒤 다시 채택한다`);
+    let adopted;
     if (key === 'tracking') {
       if (remote.body !== matchingInitialBody(ctx, trackingBody(ctx, data), remote.body)) throw new Error(`${key}: 원격 본문이 최초 본문과 다르다. 확인 후 다시 채택한다`);
-      data.tracking = { state: 'created', number: adopt, url: remote.url };
+      adopted = { state: 'created', number: adopt, url: remote.url };
     } else {
       const initialBody = matchingInitialBody(ctx, entry.initialBody, remote.body);
       if (remote.body !== initialBody) throw new Error(`${key}: 원격 본문이 최초 본문과 다르다. 확인 후 다시 채택한다`);
-      data.entries[key] = { state: 'created', number: adopt, url: remote.url, initialBody, milestoneDone: false, bodyDone: false, relationsPending: true };
+      adopted = { state: 'created', number: adopt, url: remote.url, initialBody, milestoneDone: false, bodyDone: false, relationsPending: true };
     }
+    // 생성 응답을 잃으면 issue-create가 status:open을 붙이기 전에 끝난다. GitHub 라벨 편집은 조건부가 아니라 다른 작업자의 상태와 구분할 수 없으므로 원격에 쓰지 않는다.
+    if (missingStatus) throw new Error(`#${adopt}: 상태 라벨이 없어 채택하지 않았다. 다른 작업자가 상태를 정했는지 확인하고, 없으면 \`gh issue edit ${adopt} --repo ${repo} --add-label status:open\`으로 수동 복구한 뒤 다시 채택한다`);
+    if (key === 'tracking') data.tracking = adopted;
+    else data.entries[key] = adopted;
   }
   save(ctx, data);
   console.log(`RESOLVED=${key}`);
