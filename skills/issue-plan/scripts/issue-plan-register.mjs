@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting, STATUS_LABELS, ensureInitialStatusLabel } from './issue-common.mjs';
 import { run } from './issue-exec.mjs';
+import { redact } from './issue-redact.mjs';
 import { withLocks, writeFileAtomic } from './issue-lock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -297,7 +298,11 @@ class InvalidRegistrationStatus extends Error {}
 function missingStatusMessage(repo, number) {
   return `#${number}: 상태 라벨이 없다. 저장소에 status:open 라벨이 없으면 \`gh label create status:open --repo ${repo} --color ${STATUS_LABELS['status:open'].color}\`으로 복원한다. 다른 작업자가 상태를 정했는지 확인하고, 없으면 \`gh issue edit ${number} --repo ${repo} --add-label status:open\`으로 수동 복구한 뒤 다시 시도한다`;
 }
-function versionLabelPlan(ctx, repo, data) {
+function needsInitialStatusLabel(ctx, data) {
+  const pending = entry => !entry || entry.state === 'failed';
+  return ctx.plan.issues.some(issue => pending(data.entries[issue.key])) || (ctx.plan.trackingIssue && pending(data.tracking));
+}
+function registrationLabelPlan(ctx, repo, data) {
   const label = ctx.plan.version;
   const entries = [...ctx.plan.issues.map(issue => [issue.key, data.entries[issue.key]]), ...(ctx.plan.trackingIssue ? [['tracking', data.tracking]] : [])];
   const repairs = [];
@@ -309,7 +314,13 @@ function versionLabelPlan(ctx, repo, data) {
   }
   const needed = repairs.length > 0 || entries.some(([, entry]) => !entry?.number);
   const create = needed && !listRepositoryLabels(repo, label).some(item => item.name === label);
-  return { label, create, repairs };
+  let createInitialStatusLabel = null;
+  if (needsInitialStatusLabel(ctx, data)) {
+    const initial = 'status:open';
+    try { if (!listRepositoryLabels(repo, initial).some(item => item.name === initial)) createInitialStatusLabel = initial; }
+    catch (error) { throw new InvalidRegistrationStatus(`${initial} 라벨 조회 실패: ${redact(error.message)}`); }
+  }
+  return { label, create, repairs, createInitialStatusLabel };
 }
 function labelApproval(ctx, repo, plan) {
   return digest(JSON.stringify([ctx.hash, repo.toLowerCase(), plan]));
@@ -317,7 +328,7 @@ function labelApproval(ctx, repo, plan) {
 class LabelPlanChanged extends Error {}
 function checkLabelPlan(ctx, repo) {
   let current;
-  try { current = versionLabelPlan(ctx, repo, ctx.labelSnapshot); }
+  try { current = registrationLabelPlan(ctx, repo, ctx.labelSnapshot); }
   catch (error) { throw new LabelPlanChanged(error.message); }
   if (JSON.stringify(current) !== JSON.stringify(ctx.expectedLabelPlan)) throw new LabelPlanChanged('라벨 계획이 승인된 미리보기와 다르다. 새 미리보기가 필요하다');
 }
@@ -353,7 +364,7 @@ function reconcileVersionLabel(ctx, repo, data, entry) {
 function register(ctx, repo, data) {
   preflight(ctx, repo, data);
   let labelPlan;
-  try { labelPlan = versionLabelPlan(ctx, repo, data); }
+  try { labelPlan = registrationLabelPlan(ctx, repo, data); }
   catch (error) {
     if (error instanceof InvalidRegistrationStatus) throw error;
     for (const entry of [...Object.values(data.entries), data.tracking]) {
@@ -367,12 +378,15 @@ function register(ctx, repo, data) {
     if (labelPlan.repairs.length) save(ctx, data);
     throw new Error('라벨 계획이 승인된 미리보기와 다르다. 새 --dry-run 미리보기를 승인한다');
   }
-  const pending = [...ctx.plan.issues.map(issue => data.entries[issue.key]), ...(ctx.plan.trackingIssue ? [data.tracking] : [])];
-  if (pending.some(entry => !entry || entry.state === 'failed')) {
+  if (needsInitialStatusLabel(ctx, data)) {
     ensureInitialStatusLabel(
       label => listRepositoryLabels(repo, label),
-      (label, { color, description }) => gh(['label', 'create', label, '--repo', repo, '--color', color, '--description', description]),
+      (label, { color, description }) => {
+        if (labelPlan.createInitialStatusLabel !== label) throw new Error(`${label} 생성은 승인되지 않았다. 새 --dry-run 미리보기를 승인한다`);
+        gh(['label', 'create', label, '--repo', repo, '--color', color, '--description', description]);
+      },
     );
+    labelPlan.createInitialStatusLabel = null;
   }
   ctx.approvedCreate = labelPlan.create;
   ctx.labelSnapshot = structuredClone(data);
@@ -633,7 +647,7 @@ export async function execute(command, file, { dryRun = false, approvedLabelPlan
     ctx.temp = temp;
     if (dryRun) {
       const data = ledger(ctx, repo);
-      const labelPlan = versionLabelPlan(ctx, repo, data);
+      const labelPlan = registrationLabelPlan(ctx, repo, data);
       console.log(`VERSION_LABEL_PLAN=${JSON.stringify(labelPlan)}`);
       preflight(ctx, repo, data);
       for (const issue of ctx.plan.issues) if (!data.entries[issue.key]?.number) console.log(`DUPLICATES=${JSON.stringify({ key: issue.key, candidates: search(repo, issue.title) })}`);

@@ -57,7 +57,11 @@ if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
 if (sub === 'label list') {
   if (state.statusLookupError && args.includes('status:open') && (!state.concurrentStatusLabel || state.statusLabel)) fail(state.statusLookupError);
   if (state.failNextLabelList) { delete state.failNextLabelList; save(); fail('HTTP 503: label list unavailable'); }
-  return json(['enhancement', ...(state.statusLabel ? [state.statusLabel] : []), ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
+  const labels = ['enhancement', ...(state.statusLabel ? [state.statusLabel] : []), ...(state.versionExists === false ? [] : ['version:1.2.3'])];
+  if (state.removeStatusAfterLookup && args.includes('status:open')) {
+    state.statusLabel = null; delete state.removeStatusAfterLookup; save();
+  }
+  return json(labels.map((name) => ({ name, description: '' })));
 }
 if (sub === 'label create') {
   if (args[2] === 'status:open') {
@@ -1314,6 +1318,39 @@ test('첫 등록 미리보기 뒤 저장소 라벨이 삭제되면 원격 쓰기
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
 });
 
+for (const duringCheck of [false, true]) test(`최초 상태 라벨이 ${duringCheck ? '승인 확인 직후' : '미리보기 뒤'} 삭제되면 새 승인 없이 생성하지 않는다`, t => {
+  const f = registrationFixture(t, duringCheck ? { failTitle: '[Plugin] 기초' } : {});
+  const ledger = path.join(f.dir, 'ledger.json');
+  if (duringCheck) assert.notEqual(f.run('register').status, 0);
+  const original = duringCheck ? readFileSync(ledger) : null;
+  const preview = f.raw('register', '--dry-run');
+  const token = approvalToken(preview);
+  const state = f.state();
+  if (duringCheck) state.removeStatusAfterLookup = true;
+  else state.statusLabel = null;
+  f.save(state);
+  const result = f.raw('register', '--approve-label-plan', token);
+  const after = f.state();
+  assert.deepEqual(remoteWrites(after.calls.slice(state.calls.length)).map(call => call.args.slice(0, 3)), []);
+  assert.equal(after.statusLabel, null);
+  if (original) assert.deepEqual(readFileSync(ledger), original);
+  else assert.equal(existsSync(ledger), false);
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(result.stderr, /미리보기/);
+  const refreshed = f.raw('register', '--dry-run');
+  const newToken = approvalToken(refreshed);
+  assert.notEqual(newToken, token);
+  const plan = r => JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(r.stdout)[1]);
+  assert.equal(plan(preview).createInitialStatusLabel, null);
+  assert.equal(plan(refreshed).createInitialStatusLabel, 'status:open');
+  if (!duringCheck) {
+    const approved = f.raw('register', '--approve-label-plan', newToken);
+    assert.match(output(approved), /본문을 자동 갱신하지 않는다/);
+    assert.equal(f.state().statusLabel, 'status:open');
+    assert.equal(createCalls(f.state()).length, f.plan.issues.length);
+  }
+});
+
 test('재개 미리보기 뒤 복구 대상이 바뀌면 원격 쓰기 전에 중단한다', (t) => {
   const f = registrationFixture(t);
   const state = registerAll(f);
@@ -1406,7 +1443,7 @@ test('재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 �
   const preview = f.run('register', '--dry-run');
   assert.equal(preview.status, 0, output(preview));
   const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
-  assert.deepEqual(plan, { label: f.plan.version, create: false, repairs: [{ key: 'P01', number: targets[0].number }, { key: 'tracking', number: targets[1].number }] });
+  assert.deepEqual(plan, { createInitialStatusLabel: null, label: f.plan.version, create: false, repairs: [{ key: 'P01', number: targets[0].number }, { key: 'tracking', number: targets[1].number }] });
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
   const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
   assert.equal(result.status, 0, output(result));
@@ -1479,7 +1516,7 @@ test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 �
   const preview = f.run('register', '--dry-run');
   assert.equal(preview.status, 0, output(preview));
   const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
-  assert.deepEqual(plan, { label: f.plan.version, create: true, repairs: [...f.plan.issues.map(issue => ({ key: issue.key, number: issueFor(f, state, issue.key).number })), { key: 'tracking', number: state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적').number }] });
+  assert.deepEqual(plan, { createInitialStatusLabel: null, label: f.plan.version, create: true, repairs: [...f.plan.issues.map(issue => ({ key: issue.key, number: issueFor(f, state, issue.key).number })), { key: 'tracking', number: state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적').number }] });
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
   const start = f.state().calls.length;
   const denied = f.raw('register');
