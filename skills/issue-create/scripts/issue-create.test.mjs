@@ -841,7 +841,7 @@ test('GitHub 라벨 인자의 큰따옴표는 쓰기 전에 거부하고 일반 
     assert.match(result.stderr, /큰따옴표/);
   }
   assert.deepEqual(gh.calls().filter(args => ['create', 'edit'].includes(args[1])), []);
-  const accepted = gh.exec([...create, '--label', 'bug,help wanted', '--label', "team's task", '--label', 'bug']);
+  const accepted = gh.exec([...create, '--label', 'bug,help wanted', '--label', "team's task", '--label', 'bug', '--label', 'status:review']);
   assert.equal(accepted.status, 0, accepted.stderr);
   const request = gh.calls().find(args => args[0] === 'issue' && args[1] === 'create');
   assert.deepEqual(request.flatMap((arg, i) => arg === '--label' ? [request[i + 1]] : []), ['bug', 'help wanted', "team's task", 'status:open']);
