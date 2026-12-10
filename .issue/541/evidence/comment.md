@@ -5,9 +5,5 @@
 ## 검증
 
 - Git과 CLI 동작을 검증한 변경으로 화면 캡처는 없습니다. 수정 전 실패는 `before/red.tap`, 미러 보호 결과는 `after/guards.txt`에 남겼습니다.
-- 전체 테스트 2,582건 중 2,580건 통과, 실패 0건. `pwsh` 부재로 2건을 건너뛰었습니다. `sh scripts/release-check.sh` 결과는 `RELEASE_CHECK=pass`입니다.
-- 최종 정식 리뷰 `092bc2b9`: 24개 파일 검토, 모든 심각도 지적 0건. 기존 지적 5건의 비차단 근거는 `reassessment.md`에 기록했습니다.
-
-## 남은 이슈
-
-없음.
+- `a8067760`에서 `sh scripts/release-check.sh`를 실행했습니다. 전체 2,600건 중 2,598건 통과, 실패 0건, `pwsh` 부재로 2건을 건너뛰었습니다. 결과는 `RELEASE_CHECK=pass`입니다.
+- PR #554 보정의 RED와 GREEN, 실제 훅 응답, 조회 실패 재현 방법은 [중복 착수 보류 후 훅 판정](after/duplicate-gate.md)에 기록했습니다. `review.json`은 보정 전 리뷰 기록이며 새 HEAD의 승인이 아닙니다.
