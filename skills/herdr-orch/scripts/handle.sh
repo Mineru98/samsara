@@ -86,7 +86,18 @@ for a in "$@"; do
     bad=$(batch_mismatch "$a" "$scr")
     if [ -z "$bad" ]; then
       herdr agent send-keys "$a" enter >/dev/null; echo "AUTO $s issue-merge 전부 승인 (MERGE-BATCH 의 PR 전부 head·MERGEABLE CLEAN·preflight/CI/critic·통합 테스트 통과)"
-    else echo "NEEDS $s 일괄 승인 기준 불일치: $bad"; fi
+      echo "참고: 아래는 merge tab 가시 화면이며 리뷰 내용은 재검증되지 않았다. 화면 밖 내용은 포함되지 않는다. 목록이 없거나 잘렸으면 확인 불가다."
+      shown "$scr" | tr -d '\000-\010\013\014\016-\037\177'
+      printf '\n'
+    else
+      echo "NEEDS $s 일괄 승인 기준 불일치: $bad"
+      echo "참고: 아래는 merge tab 가시 화면이며 리뷰 내용은 재검증되지 않았다. 화면 밖 내용은 포함되지 않는다. 목록이 없거나 잘렸으면 확인 불가다."
+      shown "$scr" | tr -d '\000-\010\013\014\016-\037\177'
+    fi
+  elif echo "$scr" | grep -q "issue-merge 6단계"; then
+    echo "NEEDS $s $st"
+    echo "참고: 아래는 merge tab 가시 화면이며 리뷰 내용은 재검증되지 않았다. 화면 밖 내용은 포함되지 않는다. 목록이 없거나 잘렸으면 확인 불가다."
+    shown "$scr" | tr -d '\000-\010\013\014\016-\037\177'
   else
     echo "NEEDS $s $st"; echo "$scr" | grep -v "^\s*$" | tail -22
   fi

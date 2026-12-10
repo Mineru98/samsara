@@ -115,6 +115,21 @@ test('merge-launch.sh 는 올바른 인자에 지금처럼 LADDER·RUNG·LAUNCH 
   const r = run(t, 'merge-launch.sh', ['1', '850', '852']);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^LADDER=(cx|cc)\nRUNG=1\/\d\nCODEX_REMAINING=\S+\nLAUNCH=\S.*\nPROMPT=.*#850 #852/);
+  assert.match(r.stdout, /PROMPT=.*herdr 배치 참고 리뷰 표.*verify-and-close\.md/);
+});
+
+test('merge-launch 는 claim 응답 경로를 참고 전용으로 전달한다', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'claim-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const claim = path.join(dir, 'claim.json');
+  const expected = path.join(dir, 'expected.json');
+  writeFileSync(claim, '{}');
+  writeFileSync(expected, '{}');
+  const r = run(t, 'merge-launch.sh', ['1', '850'], { env: { REVIEW_CLAIM_FILE: claim, REVIEW_EXPECTED_FILE: expected } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(`schedule --claim 응답 파일은 ${claim}`));
+  assert.ok(r.stdout.includes(`독립 기대 배치 파일은 ${expected}`));
+  assert.match(r.stdout, /참고 표시 전용이며 merge 대상을 추가하지 않는다/);
 });
 
 // [받은 값, 가린 뒤 보여야 할 값, 드러나면 안 되는 비밀]

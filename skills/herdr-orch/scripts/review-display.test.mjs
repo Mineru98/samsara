@@ -1,0 +1,397 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, readFileSync, cpSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const script = join(dirname(fileURLToPath(import.meta.url)), 'review-display.mjs');
+const head = 'a'.repeat(40), base = 'b'.repeat(40);
+const evidence = (label, changes = {}) => ({ id: 10, user: { id: 42 }, body: `<!-- samsara-pr-labels:v1 ${JSON.stringify({ head, base, baseRef: 'main', labels: [label], ...changes })} -->` });
+
+function run(prs, fixtures, trustedAuthorId = 42, scriptPath = script, extra = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'review-display-'));
+  const input = join(dir, 'batch.json'), log = join(dir, 'calls');
+  const { expected, claimFile, trustRepo = 'owner/repo', envRepo, linked = false, omitTrust = false, setupTrust = false, ...batchExtra } = extra;
+  writeFileSync(input, JSON.stringify({ repo: 'owner/repo', prs, trustedAuthorId, ...batchExtra }));
+  spawnSync('git', ['init', '-q', dir]);
+  assert.equal(spawnSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/owner/repo.git']).status, 0);
+  let cwd = dir;
+  if (linked) {
+    spawnSync('git', ['-C', dir, '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial']);
+    cwd = `${dir}-worktree`;
+    const added = spawnSync('git', ['-C', dir, 'worktree', 'add', '-qb', 'linked', cwd]);
+    assert.equal(added.status, 0, String(added.stderr));
+  }
+  mkdirSync(join(dir, '.issue'));
+  if (!omitTrust) writeFileSync(join(dir, '.issue', 'review-trust.json'), JSON.stringify({ repo: trustRepo, trustedAuthorId }));
+  const expectedPath = join(dir, 'expected.json'), claimPath = join(dir, 'claim.json');
+  if (expected) writeFileSync(expectedPath, JSON.stringify(expected));
+  if (claimFile) writeFileSync(claimPath, JSON.stringify(claimFile));
+  writeFileSync(join(dir, 'fixtures.json'), JSON.stringify(fixtures));
+  writeFileSync(join(dir, 'gh'), `#!/usr/bin/env node\nconst fs=require('fs');\nfs.appendFileSync(process.env.CALLS,JSON.stringify(process.argv.slice(2))+'\\n');\nconst fixture=JSON.parse(fs.readFileSync(process.env.FIXTURES));\nlet v=fixture[process.argv[3]];\nif(v&&v.__sequence) { const count=fs.readFileSync(process.env.CALLS,'utf8').trim().split('\\n').map(JSON.parse).filter(a=>a[1]===process.argv[3]).length; v=v.__sequence[Math.min(count-1,v.__sequence.length-1)]; }\nif(v===undefined||v==='FAIL') process.exit(1);\nconst next=v&&v.__next;\nconst link=next?'Link: <'+(typeof next==='string'?next:'https://api.github.com/'+process.argv[3].replace('&page=1','&page=2'))+'>; rel="next"\\r\\n':'';\nconst data=next?v.data:v;\nprocess.stdout.write((process.argv.includes('--include')?'HTTP/2 200 OK\\r\\n'+link+'\\r\\n':'')+JSON.stringify(data));\n`, { mode: 0o755 });
+  const env = { ...process.env, GH_REPO: envRepo ?? '', PATH: `${dir}:${process.env.PATH}`, FIXTURES: join(dir, 'fixtures.json'), CALLS: log };
+  if (setupTrust) {
+    writeFileSync(join(dir, '.gitignore'), '.issue/\n');
+    const setup = spawnSync(process.execPath, [join(dirname(script), 'review-trust.mjs'), 'owner/repo', 'selected-user'], { cwd, encoding: 'utf8', env });
+    assert.equal(setup.status, 0, setup.stderr);
+  }
+  const result = spawnSync(process.execPath, [scriptPath, input, ...(expected && claimFile ? [expectedPath, claimPath] : [])], { cwd, encoding: 'utf8', env });
+  return { ...result, calls: (() => { try { return readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse); } catch { return []; } })() };
+}
+function fixture(number, label, comment = evidence(label)) {
+  const prefix = `repos/owner/repo/`;
+  return {
+    [`${prefix}pulls/${number}`]: { number, base: { sha: base, ref: 'main', repo: { full_name: 'owner/repo' } }, head: { sha: head } },
+    [`${prefix}issues/${number}/labels?per_page=100&page=1`]: [{ name: label }, { name: 'other' }],
+    [`${prefix}issues/${number}/comments?per_page=100&page=1`]: [comment],
+  };
+}
+
+test('verified independent batch context admits only unambiguous same-base owned PRs', () => {
+  const expected = { repo: 'owner/repo', base: 'main', owned: [101, 102, 103], correlationId: 'batch-123' };
+  const claimFile = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId, rows: [
+    { kind: 'pr', issue: 101, pr: 1, baseRef: 'main', verdict: 'MERGE' },
+    { kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD' },
+    { kind: 'pr', issue: 102, pr: 8, baseRef: 'other', verdict: 'EXCLUDE' },
+    { kind: 'pr', issue: 103, pr: 3, baseRef: 'main', verdict: 'HOLD' },
+    { kind: 'pr', issue: 103, pr: 4, baseRef: 'main', verdict: 'HOLD' },
+  ], entries: [{ issue: 101, pr: 1, status: 'analyzing' }, { issue: 102, pr: 2, status: 'waiting' }, { issue: 103, pr: 3, status: 'waiting' }, { issue: 103, pr: 4, status: 'waiting' }] };
+  const r = run([1], { ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human') }, 42, script, { expected, claimFile });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).map(row => row.number), [2, 1]);
+  assert.ok(r.calls.every(args => !/\/(pulls|issues)\/(3|4|8)(?:[/?]|$)/.test(args[1])));
+  assert.match(r.stderr, /미확인/);
+});
+
+test('mismatched claim context never fetches additional PRs', () => {
+  const expected = { repo: 'owner/repo', base: 'main', owned: [101, 102], correlationId: 'batch-123' };
+  const valid = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId, rows: [
+    { kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD' },
+  ], entries: [{ issue: 102, pr: 2, status: 'waiting' }] };
+  for (const change of [{ repo: 'other/repo' }, { base: 'other' }, { reviewOwned: [101, 103] }, { correlationId: 'different' }]) {
+    const r = run([1], fixture(1, 'review:human'), 42, script, { expected, claimFile: { ...valid, ...change } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).map(row => row.number), [1]);
+    assert.ok(r.calls.every(args => !/\/(pulls|issues)\/2(?:[/?]|$)/.test(args[1])));
+  }
+});
+
+test('missing trust configuration cannot be replaced by the batch input', () => {
+  const r = run([1], fixture(1, 'review:human'), 42, script, { omitTrust: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout)[0].judgment.status, 'undetermined');
+});
+
+test('explicitly configured account enables the existing review display', () => {
+  const fixtures = { ...fixture(1, 'review:human'), 'repos/{owner}/{repo}': { full_name: 'owner/repo' }, 'users/selected-user': { login: 'selected-user', id: 42 } };
+  const before = run([1], fixtures, 42, script, { omitTrust: true });
+  const after = run([1], fixtures, 42, script, { omitTrust: true, setupTrust: true, envRepo: 'github.com/owner/repo' });
+  assert.equal(JSON.parse(before.stdout)[0].judgment.status, 'undetermined');
+  assert.equal(after.status, 0, after.stderr);
+  assert.equal(JSON.parse(after.stdout)[0].judgment.status, 'determined');
+  assert.match(JSON.parse(after.stdout)[0].reason, /review:human/);
+});
+
+test('trust configuration is not shared with a different repository', () => {
+  const r = run([1], fixture(1, 'review:human'), 42, script, { trustRepo: 'other/repo' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout)[0].judgment.status, 'undetermined');
+});
+
+test('a supplemental PR whose live base changed is undetermined', () => {
+  const expected = { repo: 'owner/repo', base: 'main', owned: [101, 102], correlationId: 'batch-123' };
+  const claimFile = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId, rows: [{ kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD' }], entries: [{ issue: 102, pr: 2, status: 'waiting' }] };
+  const fixtures = { ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human') };
+  fixtures['repos/owner/repo/pulls/2'].base.ref = 'other';
+  const r = run([1], fixtures, 42, script, { expected, claimFile });
+  assert.equal(r.status, 0, r.stderr);
+  const row = JSON.parse(r.stdout).find(value => value.number === 2);
+  assert.equal(row.judgment.status, 'undetermined');
+  assert.match(row.reason, /base 변경/);
+});
+
+test('linked worktrees use the trust setting in the main checkout', () => {
+  const r = run([1], fixture(1, 'review:human'), 42, script, { linked: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout)[0].judgment.status, 'determined');
+});
+
+test('both GitHub GH_REPO forms authorize only independently verified batch PRs', () => {
+  const expected = { repo: 'owner/repo', base: 'main', owned: [101, 102], correlationId: 'batch-123' };
+  const claimFile = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId, rows: [
+    { kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD' },
+    { kind: 'pr', issue: 103, pr: 3, baseRef: 'main', verdict: 'HOLD' },
+  ], entries: [{ issue: 102, pr: 2, status: 'waiting' }, { issue: 103, pr: 3, status: 'waiting' }] };
+  for (const envRepo of ['owner/repo', 'github.com/owner/repo']) {
+    const r = run([1], { ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human') }, 42, script, { expected, claimFile, envRepo });
+    assert.equal(r.status, 0, r.stderr);
+    const rows = JSON.parse(r.stdout);
+    assert.deepEqual(rows.map(row => row.number), [2, 1], envRepo);
+    assert.ok(rows.every(row => row.judgment.status === 'determined'), envRepo);
+    assert.ok(r.calls.some(args => /\/pulls\/2$/.test(args[1])), envRepo);
+    assert.ok(r.calls.every(args => !/\/(pulls|issues)\/3(?:[/?]|$)/.test(args[1])), envRepo);
+  }
+});
+
+test('GH_REPO override cannot inherit trust or authorize additional requests', () => {
+  const expected = { repo: 'owner/repo', base: 'main', owned: [101, 102], correlationId: 'batch-123' };
+  const claimFile = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId, rows: [{ kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD' }], entries: [{ issue: 102, pr: 2, status: 'waiting' }] };
+  for (const envRepo of ['other/repo', 'github.com/other/repo', 'github.example/owner/repo', 'github.com/']) {
+    const r = run([1], fixture(1, 'review:human'), 42, script, { expected, claimFile, envRepo });
+    assert.equal(r.status, 0, r.stderr);
+    const rows = JSON.parse(r.stdout);
+    assert.deepEqual(rows.map(row => row.number), [1], envRepo);
+    assert.equal(rows[0].judgment.status, 'undetermined', envRepo);
+    assert.ok(r.calls.every(args => !/\/(pulls|issues)\/2(?:[/?]|$)/.test(args[1])), envRepo);
+  }
+});
+
+test('unverifiable claim never causes requests for PRs outside the approval table', () => {
+  const claim = { base: 'main', reviewOwned: [101, 102], claimed: [101], rows: [
+    { kind: 'pr', issue: 101, pr: 1, baseRef: 'main', verdict: 'MERGE' },
+    { kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD' },
+  ], entries: [{ issue: 101, pr: 1, status: 'analyzing' }, { issue: 102, pr: 2, status: 'waiting' }] };
+  const r = run([1], { ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human') }, 42, script, { claim });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).map(x => x.number), [1]);
+  assert.ok(r.calls.every(args => !/\/(pulls|issues)\/2(?:[/?]|$)/.test(args[1])));
+  assert.match(r.stderr, /승인표 밖.*미확인/);
+});
+
+test('claim rows cannot expand the approval table even when internally consistent', () => {
+  const claim = {
+    base: 'main', reviewOwned: [101, 102, 103, 104, 105, 106], claimed: [101, 106],
+    rows: [
+      { kind: 'pr', issue: 101, pr: 1, baseRef: 'main', verdict: 'MERGE', reasons: [] },
+      { kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD', reasons: ['draft PR'] },
+      { kind: 'pr', issue: 103, pr: 3, baseRef: 'main', verdict: 'HOLD', reasons: ['check 미통과'] },
+      { kind: 'pr', issue: 104, pr: 4, baseRef: 'other', verdict: 'HOLD', reasons: ['draft PR'] },
+      { kind: 'pr', issue: 999, pr: 5, baseRef: 'main', verdict: 'HOLD', reasons: ['draft PR'] },
+      { kind: 'pr', issue: 105, pr: 7, baseRef: 'main', verdict: 'HOLD', reasons: [] },
+      { kind: 'pr', issue: 105, pr: 8, baseRef: 'main', verdict: 'HOLD', reasons: [] },
+      { kind: 'pr', issue: 106, pr: 6, baseRef: 'main', verdict: 'MERGE', reasons: [] },
+    ],
+    entries: [
+      { issue: 101, pr: 1, status: 'analyzing' },
+      { issue: 102, pr: 2, status: 'waiting', holdReason: '수동 보류' },
+      { issue: 103, pr: 3, status: 'blocked', statusReason: '선행 이슈 미완료' },
+      { issue: 104, pr: 4, status: 'waiting' },
+      { issue: 105, pr: 7, status: 'waiting' },
+      { issue: 105, pr: 8, status: 'waiting' },
+      { issue: 106, pr: 6, status: 'analyzing' },
+    ],
+  };
+  const r = run([1], { ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human'), ...fixture(3, 'review:stale'), ...fixture(6, 'review:blocked') }, 42, script, { claim });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.map(x => x.number), [1]);
+  assert.match(r.stderr, /승인표 밖.*미확인/);
+  assert.ok(r.calls.every(args => args[0] === 'api' && /repos\/owner\/repo\/(pulls|issues)\/1(?:[/?]|$)/.test(args[1])));
+});
+
+test('an off-base claim row cannot hide an approval-table PR for the same issue', () => {
+  const claim = { base: 'main', reviewOwned: [101], claimed: [101], rows: [
+    { kind: 'pr', issue: 101, pr: 1, baseRef: 'main', verdict: 'MERGE' },
+    { kind: 'pr', issue: 101, pr: 2, baseRef: 'other', verdict: 'EXCLUDE' },
+  ], entries: [{ issue: 101, pr: 1, status: 'analyzing' }] };
+  const r = run([1], { ...fixture(1, 'review:human'), ...fixture(2, 'review:human') }, 42, script, { claim });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).map(x => x.number), [1]);
+  assert.ok(r.calls.every(args => !/\/(pulls|issues)\/2(?:[/?]|$)/.test(args[1])));
+  assert.match(r.stderr, /승인표 밖.*미확인/);
+});
+
+test('post-claim exclusion cannot establish independent batch membership', () => {
+  const claim = { base: 'main', reviewOwned: [101, 102], claimed: [101, 102], rows: [
+    { kind: 'pr', issue: 101, pr: 1, baseRef: 'main', verdict: 'MERGE', reasons: [] },
+    { kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'MERGE', reasons: [] },
+  ], entries: [ { issue: 101, pr: 1, status: 'analyzing' }, { issue: 102, pr: 2, status: 'analyzing' } ] };
+  const r = run([1], { ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human') }, 42, script, { claim, inventoryExclusions: [{ pr: 2, reason: 'CI 실패 기록' }] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).map(x => x.number), [1]);
+  assert.ok(r.calls.every(args => !/\/(pulls|issues)\/2(?:[/?]|$)/.test(args[1])));
+  assert.match(r.stderr, /승인표 밖.*미확인/);
+});
+
+test('a supplemental PR is not fetched even to determine its current base', () => {
+  const claim = { base: 'main', reviewOwned: [101, 102], claimed: [101], rows: [
+    { kind: 'pr', issue: 101, pr: 1, baseRef: 'main', verdict: 'MERGE', reasons: [] },
+    { kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD', reasons: ['draft PR'] },
+  ], entries: [ { issue: 101, pr: 1, status: 'analyzing' }, { issue: 102, pr: 2, status: 'waiting' } ] };
+  const data = { ...fixture(1, 'review:human'), ...fixture(2, 'review:human') };
+  data['repos/owner/repo/pulls/2'].base.ref = 'other';
+  const r = run([1], data, 42, script, { claim });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).map(x => x.number), [1]);
+  assert.match(r.stderr, /승인표 밖.*미확인/);
+  assert.ok(r.calls.every(args => !/\/(pulls|issues)\/2(?:[/?]|$)/.test(args[1])));
+});
+
+test('batch display prioritizes only determined human reviews without looking outside the batch', () => {
+  const r = run([1, 2, 3, 4], { user: { id: 42 }, ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human'), ...fixture(3, 'review:stale'), ...fixture(4, 'review:human', evidence('review:human', { head: 'c'.repeat(40) })) });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.map(x => x.number), [2, 1, 3, 4]);
+  assert.deepEqual(out.map(x => x.judgment.status), ['determined', 'determined', 'determined', 'undetermined']);
+  assert.match(out[1].reason, /blocked.*상세 사유 확인 불가/i);
+  assert.match(out[2].reason, /stale/i);
+  assert.match(out[3].reason, /미판정/);
+  assert.deepEqual(out[0].labels, ['review:human', 'other']);
+  assert.equal(out[0].commentsComplete, true);
+  assert.equal(out[0].trustedAuthorId, 42);
+  assert.ok(r.calls.every(args => args[0] === 'api' && (args[1] === 'user' || /repos\/owner\/repo\/(pulls|issues)\/[1-4](?:[/?]|$)/.test(args[1]))));
+});
+
+test('independently trusted author may differ from the authenticated viewer', () => {
+  const r = run([1, 2], { user: { id: 99 }, ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human') });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.map(x => x.number), [2, 1]);
+  assert.deepEqual(out.map(x => x.judgment.status), ['determined', 'determined']);
+  assert.equal(out[0].trustedAuthorId, 42);
+  assert.ok(r.calls.every(args => args[1] !== 'user'));
+});
+
+test('incomplete pagination never establishes priority', () => {
+  const many = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, user: { id: 2 }, body: '' }));
+  const data = { ...fixture(1, 'review:human') };
+  data['repos/owner/repo/issues/1/comments?per_page=100&page=1'] = many;
+  const r = run([1], data);
+  assert.equal(r.status, 0, r.stderr);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.judgment.status, 'undetermined');
+  assert.equal(row.commentsComplete, false);
+  assert.match(row.reason, /댓글/);
+});
+
+test('omitting the independently trusted account never trusts the authenticated user', () => {
+  const r = run([1], { user: { id: 42 }, ...fixture(1, 'review:human') }, null);
+  assert.equal(r.status, 0, r.stderr);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.trustedAuthorId, null);
+  assert.equal(row.judgment.status, 'undetermined');
+  assert.match(row.reason, /신뢰/);
+});
+
+test('invalid external trusted IDs remain undetermined', () => {
+  for (const id of [0, -1, 1.5, '42', Number.MAX_SAFE_INTEGER + 1]) {
+    const r = run([1], fixture(1, 'review:human'), id);
+    assert.equal(r.status, 0, r.stderr);
+    const [row] = JSON.parse(r.stdout);
+    assert.equal(row.trustedAuthorId, null);
+    assert.equal(row.judgment.status, 'undetermined');
+  }
+});
+
+test('a trusted stale marker and an untrusted or superseded marker cannot create human priority', () => {
+  const wrongAuthor = { ...evidence('review:human'), user: { id: 99 } };
+  const data = { user: { id: 42 }, ...fixture(1, 'review:human', wrongAuthor), ...fixture(2, 'review:stale'), ...fixture(3, 'review:human') };
+  data['repos/owner/repo/issues/3/comments?per_page=100&page=1'] = [evidence('review:human'), { id: 11, user: { id: 42 }, body: '<!-- samsara-pr-labels:broken -->' }];
+  const r = run([1, 2, 3], data);
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.map(x => x.judgment.status), ['undetermined', 'determined', 'undetermined']);
+  assert.match(out[1].reason, /stale/);
+});
+
+test('multi-page comments and labels are complete only after the last page', () => {
+  const data = { user: { id: 42 }, ...fixture(1, 'review:human') };
+  data['repos/owner/repo/issues/1/comments?per_page=100&page=1'] = { __next: true, data: Array.from({ length: 100 }, (_, i) => ({ id: i + 1, user: { id: 7 }, body: '' })) };
+  data['repos/owner/repo/issues/1/comments?per_page=100&page=2'] = [{ ...evidence('review:human'), id: 101 }];
+  data['repos/owner/repo/issues/1/labels?per_page=100&page=1'] = { __next: true, data: Array.from({ length: 100 }, (_, i) => ({ name: `label-${i}` })) };
+  data['repos/owner/repo/issues/1/labels?per_page=100&page=2'] = [{ name: 'review:human' }];
+  const r = run([1], data);
+  assert.equal(r.status, 0, r.stderr);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.commentsComplete, true);
+  assert.equal(row.comments.length, 101);
+  assert.equal(row.labels.length, 101);
+  assert.equal(row.judgment.status, 'determined');
+});
+
+test('a short page with a next link is not mistaken for a complete comment list', () => {
+  const data = { user: { id: 42 }, ...fixture(1, 'review:human') };
+  data['repos/owner/repo/issues/1/comments?per_page=100&page=1'] = { __next: true, data: [evidence('review:human')] };
+  data['repos/owner/repo/issues/1/comments?per_page=100&page=2'] = [{ id: 11, user: { id: 42 }, body: '<!-- samsara-pr-labels:broken -->' }];
+  const r = run([1], data);
+  assert.equal(r.status, 0, r.stderr);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.commentsComplete, true);
+  assert.equal(row.comments.length, 2);
+  assert.equal(row.judgment.status, 'undetermined');
+  assert.ok(r.calls.some(args => args[1] === 'repos/owner/repo/issues/1/comments?per_page=100&page=2'));
+});
+
+test('a next link that skips a page cannot hide a newer marker', () => {
+  const data = fixture(1, 'review:human');
+  const endpoint = 'repos/owner/repo/issues/1/comments';
+  data[`${endpoint}?per_page=100&page=1`] = { __next: `https://api.github.com/${endpoint}?per_page=100&page=3`, data: [evidence('review:human')] };
+  data[`${endpoint}?per_page=100&page=2`] = [];
+  data[`${endpoint}?per_page=100&page=3`] = [{ id: 11, user: { id: 42 }, body: '<!-- samsara-pr-labels:broken -->' }];
+  const r = run([1], data);
+  assert.equal(r.status, 0, r.stderr);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.judgment.status, 'undetermined');
+  assert.equal(row.commentsComplete, false);
+  assert.match(row.reason, /댓글 조회 불완전/);
+  assert.ok(r.calls.every(args => !args[1].includes('page=3')));
+});
+
+test('next links cannot leave the API host or change the comment target or query', () => {
+  const endpoint = 'repos/owner/repo/issues/1/comments';
+  for (const url of [
+    `https://example.com/${endpoint}?per_page=100&page=2`,
+    `http://api.github.com/${endpoint}?per_page=100&page=2`,
+    'https://api.github.com/repos/other/repo/issues/1/comments?per_page=100&page=2',
+    `https://api.github.com/${endpoint}?per_page=100&page=2&page=3`,
+    `https://api.github.com/${endpoint}?per_page=100&page=2&since=2020`,
+  ]) {
+    const data = fixture(1, 'review:human');
+    data[`${endpoint}?per_page=100&page=1`] = { __next: url, data: [evidence('review:human')] };
+    data[`${endpoint}?per_page=100&page=2`] = [];
+    const r = run([1], data);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout)[0].judgment.status, 'undetermined', url);
+    assert.ok(r.calls.every(args => args[1] !== `${endpoint}?per_page=100&page=2`), url);
+  }
+});
+
+test('a head change during collection invalidates the evidence', () => {
+  const data = { user: { id: 42 }, ...fixture(1, 'review:human') };
+  const key = 'repos/owner/repo/pulls/1';
+  data[key] = { __sequence: [data[key], { ...data[key], head: { sha: 'c'.repeat(40) } }] };
+  const r = run([1], data);
+  assert.equal(r.status, 0, r.stderr);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.judgment.status, 'undetermined');
+  assert.match(row.reason, /변경/);
+});
+
+test('installed sibling skills reuse the judge, while a missing judge fails closed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'review-install-'));
+  const target = join(dir, 'herdr-orch', 'scripts');
+  mkdirSync(target, { recursive: true });
+  cpSync(script, join(target, 'review-display.mjs'));
+  cpSync(join(dirname(script), '../../issue-merge'), join(dir, 'issue-merge'), { recursive: true });
+  const fixtureData = { user: { id: 42 }, ...fixture(1, 'review:human') };
+  const without = run([1], fixtureData, 42, join(target, 'review-display.mjs'));
+  assert.equal(JSON.parse(without.stdout)[0].judgment.status, 'undetermined');
+  cpSync(join(dirname(script), '../../pr-review'), join(dir, 'pr-review'), { recursive: true });
+  const withJudge = run([1], fixtureData, 42, join(target, 'review-display.mjs'));
+  assert.equal(withJudge.status, 0, withJudge.stderr);
+  assert.equal(JSON.parse(withJudge.stdout)[0].judgment.status, 'determined');
+});
+
+test('failed PR or label fetch remains undetermined and preserves all batch records', () => {
+  const data = { user: { id: 42 }, ...fixture(1, 'review:human'), ...fixture(2, 'review:human') };
+  data['repos/owner/repo/pulls/1'] = 'FAIL';
+  data['repos/owner/repo/issues/2/labels?per_page=100&page=1'] = 'FAIL';
+  const r = run([1, 2], data);
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.map(x => x.judgment.status), ['undetermined', 'undetermined']);
+  assert.match(out[0].reason, /조회/);
+  assert.match(out[1].reason, /라벨/);
+});

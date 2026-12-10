@@ -33,5 +33,14 @@ else
   L=cc; LIST=("${CC[@]}"); PROMPT="/issue-merge $ISSUES"
 fi
 if [ "$RUNG" -gt "${#LIST[@]}" ]; then echo "EXHAUSTED=1 LADDER=$L CODEX_REMAINING=$REM"; exit 0; fi
+PROMPT="$PROMPT — herdr 배치 참고 리뷰 표는 issue-merge references/verify-and-close.md의 herdr 배치 참고 표시 절차를 따른다."
+if [ -n "${REVIEW_CLAIM_FILE:-}" ] && [ -n "${REVIEW_EXPECTED_FILE:-}" ]; then
+  for file in "$REVIEW_CLAIM_FILE" "$REVIEW_EXPECTED_FILE"; do
+    [[ $file =~ ^/[A-Za-z0-9_./-]+$ ]] && [ -f "$file" ] && [ -r "$file" ] || usage "참고 파일은 읽을 수 있는 절대 경로여야 한다"
+  done
+  PROMPT="$PROMPT schedule --claim 응답 파일은 $REVIEW_CLAIM_FILE 이고 독립 기대 배치 파일은 $REVIEW_EXPECTED_FILE 이다. 두 파일은 참고 표시 전용이며 merge 대상을 추가하지 않는다."
+else
+  PROMPT="$PROMPT claim 응답이 전달되지 않아 승인표 밖 배치 PR 범위는 미확인이다."
+fi
 echo "LADDER=$L"; echo "RUNG=$RUNG/${#LIST[@]}"; echo "CODEX_REMAINING=$REM"
 echo "LAUNCH=${LIST[$((RUNG-1))]}"; echo "PROMPT=$PROMPT"
