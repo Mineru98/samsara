@@ -193,7 +193,7 @@ severity   critical / high / medium / low
 category   bug / security / performance / maintainability / test / style / documentation / other
 ```
 
-finding 의 `path` 와 `start_line`~`end_line` 은 리뷰 대상 커밋(`REVIEW_TARGET`)에 있는 텍스트 파일과 그 줄 범위를 가리킨다. 대상 커밋에서 삭제된 파일은 `merge_base` 의 파일과 줄을 가리킨다. `finish-fallback`과 `--run-id`를 지정한 실행별 `record`는 없는 파일이나 범위를 벗어난 줄을 거부하고 기존 `review.json`을 덮어쓰지 않는다. `--run-id` 없이 호출하는 레거시 `record`는 이 위치 검증을 하지 않는다.
+finding 의 `path` 와 `start_line`~`end_line` 은 리뷰 대상 커밋(`REVIEW_TARGET`)에 있는 텍스트 파일과 그 줄 범위를 가리킨다. 대상 커밋에서 삭제된 파일은 `merge_base` 의 파일과 줄을 가리킨다. `finish-fallback`과 `--run-id`를 지정한 실행별 `record`는 없는 파일이나 범위를 벗어난 줄을 거부하며, 이때는 기존 `review.json`을 보존한다. `--run-id` 없이 호출하는 레거시 `record`는 이 위치 검증을 하지 않는다.
 
 ## 5. 결과 확정
 
