@@ -75,8 +75,7 @@ async function additional(batch, expectedPath, claimPath) {
       if (batch.prs.includes(row.pr) || !['MERGE', 'HOLD'].includes(row.verdict)) continue;
       const entries = claim.entries.filter(entry => entry.issue === row.issue && entry.pr === row.pr);
       if (entries.length !== 1 || !['waiting', 'blocked', 'ready', 'analyzing', 'preflight', 'resolving', 'reviewing', 'awaiting-approval', 'failed', 'recovery-required'].includes(entries[0].status)) continue;
-      const details = [entries[0].holdReason, entries[0].statusReason, ...(Array.isArray(row.reasons) ? row.reasons : [])].filter(value => typeof value === 'string' && value.trim()).map(value => value.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 300));
-      result.push({ number: row.pr, expectedBase: expected.base, batchReason: `배치 이슈 #${row.issue} ${entries[0].status}${details.length ? `: ${details.join(' / ')}` : ''}` });
+      result.push({ number: row.pr, expectedBase: expected.base, batchIssue: row.issue, batchReason: entries[0].status });
     }
     return result;
   } catch {
@@ -101,9 +100,9 @@ async function main() {
   const rows = [];
   const extra = process.argv.length === 5 ? await additional(batch, process.argv[3], process.argv[4]) : [];
   if (process.argv.length === 3) process.stderr.write('승인표 밖 배치 PR 범위 미확인: 독립 배치 정보 없음\n');
-  for (const { number, batchReason, expectedBase } of [...batch.prs.map(number => ({ number, batchReason: '승인표 대상' })), ...extra]) {
+  for (const { number, batchIssue, batchReason, expectedBase } of [...batch.prs.map(number => ({ number, batchIssue: null, batchReason: 'approval-table' })), ...extra]) {
     const prefix = `repos/${batch.repo}`;
-    const row = { number, batchReason, head: null, base: null, baseRef: null, labels: null, comments: [], commentsComplete: false, trustedAuthorId, judgment: { status: 'undetermined' }, reason: '' };
+    const row = { number, batchIssue, batchReason, head: null, base: null, baseRef: null, labels: null, comments: [], commentsComplete: false, trustedAuthorId, judgment: { status: 'undetermined' }, reason: '' };
     const failures = [];
     try {
       Object.assign(row, await snapshot(batch.repo, number));
@@ -136,7 +135,7 @@ async function main() {
     rows.push(row);
   }
   rows.sort((a, b) => Number(b.judgment.status === 'determined' && b.judgment.labels.includes('review:human')) - Number(a.judgment.status === 'determined' && a.judgment.labels.includes('review:human')));
-  process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(rows.map(({ number, batchIssue, batchReason, judgment, reason }) => ({ number, batchIssue, batchReason, judgment, reason })), null, 2)}\n`);
 }
 
 main().catch(error => { process.stderr.write(`${error.message}\n`); process.exitCode = 1; });
