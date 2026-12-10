@@ -1,0 +1,6 @@
+RESULT bwrap not found: state=hold reason=routing_environment_unavailable prLocks=0 runnerReservation=none
+RESULT real bwrap fails to set up: state=failed reason=review_boundary_unverified prLocks=0 runnerReservation=none
+RESULT exit not confirmed after start: state=hold reason=agent_exit_unconfirmed prLocks=1 runnerReservation=kept
+tests 1
+pass 1
+fail 0
