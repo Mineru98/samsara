@@ -2329,6 +2329,22 @@ test('본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 �
   assert.match(output(result), /본문|섹션|body/i); assert.equal(createCalls(f.state()).length, 0);
 });
 
+test('후행 이슈의 type에 두 번째 상태 라벨이 있으면 첫 원격 쓰기와 ledger 생성 전에 등록을 막는다', t => {
+  const f = registrationFixture(t);
+  f.plan.issues.find(issue => issue.key === 'P02').type = 'enhancement,status:review';
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const preview = f.raw('register', '--dry-run');
+  const registration = f.run('register');
+  const state = f.state();
+  assert.equal(createCalls(state).length, 0);
+  assert.deepEqual(remoteWrites(state.calls), []);
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
+  for (const result of [preview, registration]) {
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(result.stderr, /P02.*type.*성격 라벨/);
+  }
+});
+
 test('완료 ledger의 열린 이슈에 유효한 상태 라벨이 없으면 status는 읽기 전용으로 미완료를 보고한다', t => {
   const f = registrationFixture(t);
   f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
