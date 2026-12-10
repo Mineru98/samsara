@@ -67,8 +67,8 @@ import {
   collectImageReferences, downloadImageReference, findAttribution, validateEvidenceReport,
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
-import { evaluateGate, reasonCodes, reportGate, targetGate, writeGateRecord } from './issue-relations.mjs';
-import { GATE_RECORD_VERSION, validateGateRecord } from './issue-gate-contract.mjs';
+import { evaluateGate, gateRecordPath, reasonCodes, reportGate, targetGate, writeGateRecord } from './issue-relations.mjs';
+import { GATE_REASON_CODES, GATE_RECORD_VERSION, parseGateRecord, validateGateRecord } from './issue-gate-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
@@ -118,7 +118,8 @@ fetch:
 
 gate:
   본문 선행 ∪ Blocked by · Parent · sub-issue 로 착수 가능 여부를 실시간 판정한다.
-  GATE=ready|blocked|unverified, GATE_REASONS=BLOCKED_BY,HAS_OPEN_SUB_ISSUES,PARENT_BLOCKED,PARENT_CLOSED,ISSUE_CLOSED,UNVERIFIED
+  중복 착수가 보류된 기록이 있으면 ready로 바꾸기 전에 원격 브랜치와 열린 PR을 다시 확인한다.
+  GATE=ready|blocked|unverified, GATE_REASONS=${GATE_REASON_CODES.join(',')}
   ready 가 아니면 exit 2. 결과는 <git-common-dir>/samsara/gates/<번호>.json 에 남는다 (fetch·worktree 도 같다).
 
 worktree options:
@@ -170,25 +171,36 @@ export function downloadImage(url, dir, index, auth) {
   return downloadImageReference(url, dir, index, auth);
 }
 
-/**
- * 착수 게이트를 실시간으로 판정하고 <git-common-dir>/samsara/gates/<n>.json 에 남긴다. dry-run 은 남기지 않는다.
- * 사람이 읽을 사유는 stderr 로 낸다. 반환은 evaluateGate 결과다.
- */
+const DUPLICATE_HOLD = 'DUPLICATE_START_HOLD';
+
+function duplicateStartPending(root, number) {
+  const file = gateRecordPath(root, number);
+  if (!file || !lstatSync(file, { throwIfNoEntry: false })?.isFile()) return false;
+  const record = parseGateRecord(readFileSync(file, 'utf8'), number);
+  return record?.reasons.some(({ code, detail }) => code === DUPLICATE_HOLD
+    || (code === 'UNVERIFIED' && detail.startsWith(`${DUPLICATE_HOLD}=`)));
+}
+
 function runGate(root, tracker, number, { allowPendingPredecessors = false, dryRun = false, command, issue, branch } = {}) {
   const result = targetGate(evaluateGate(tracker, number, { allowPendingPredecessors, issue }), gateTarget(root));
-  const hold = result.gate === 'ready' && command !== 'gate'
+  const pending = (command === 'gate' || result.gate !== 'ready') && duplicateStartPending(root, number);
+  const hold = result.gate === 'ready' && (command !== 'gate' || pending)
     && gitHost.duplicateStart(root, number, detectRemote(root), branch ?? currentBranch(root), result.target.tracker);
+  const diagnostic = hold && `${DUPLICATE_HOLD}=${hold.detail}`;
+  if (hold) {
+    result.gate = hold.code === 'UNVERIFIED' ? 'unverified' : 'blocked';
+    result.reasons.push({ code: hold.code, detail: hold.code === 'UNVERIFIED' ? diagnostic : hold.detail, issues: [number] });
+  } else if (pending && result.gate !== 'ready') {
+    result.reasons.push({ code: 'UNVERIFIED', detail: `${DUPLICATE_HOLD}=관계 판정 후 중복 착수 재확인 필요`, issues: [number] });
+  }
   if (!dryRun) {
-    const decision = hold
-      ? { ...result, gate: 'blocked', reasons: [{ code: 'DUPLICATE_START_HOLD', detail: hold, issues: [number] }] }
-      : result;
-    const valid = validateGateRecord({ ...decision, schemaVersion: GATE_RECORD_VERSION, command }, number);
-    if (!writeGateRecord(root, decision, { command })) fail('착수 게이트 기록 쓰기에 실패했다.');
+    const valid = validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
+    if (!writeGateRecord(root, result, { command })) fail('착수 게이트 기록 쓰기에 실패했다.');
     if (!valid) fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');
   }
   reportGate(result);
-  if (hold) {
-    console.error(`DUPLICATE_START_HOLD=${hold}`);
+  if (hold && command !== 'gate') {
+    console.error(diagnostic);
     process.exit(10);
   }
   return result;
@@ -236,6 +248,7 @@ function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessor
     fail(`이슈 ${tracker.displayKey(number)} 를 읽지 못했다. 번호와 트래커 설정을 확인한다.`);
   }
 
+  if (dryRun) return;
   const dir = issueDir(root, number);
   const imagesDir = path.join(dir, 'images');
   mkdirSync(imagesDir, { recursive: true });
@@ -1382,7 +1395,7 @@ function main() {
   switch (mode) {
     case 'fetch': {
       setTerminalTitle(`#${number}`);
-      const tracker = createTracker(root, { repo: opts.repo });
+      const tracker = createTracker(root, { repo: opts.repo, persist: !opts.dryRun });
       const auth = tracker.auth();
       if (!auth.ok) {
         console.error(`✗ ${tracker.provider} 인증 실패: ${auth.detail}`);

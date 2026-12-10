@@ -117,16 +117,18 @@ export const gitHost = {
   },
 
   duplicateStart(root, number, remote, current, trackerId) {
+    const duplicate = (detail) => ({ code: 'DUPLICATE_START_HOLD', detail });
+    const unverified = (detail) => ({ code: 'UNVERIFIED', detail });
     const url = git(['config', '--get', `remote.${remote}.url`], { cwd: root });
     const heads = git(['ls-remote', '--heads', remote], { cwd: root });
-    if (heads.code !== 0) return '원격 브랜치 조회 실패';
+    if (heads.code !== 0) return unverified('원격 브랜치 조회 실패');
     const matchesBranch = (name) => name && name !== `evidence/issue-${number}` && name !== `issue-mirror/${number}`
       && Number(name.match(/(?:^|[/_])(?:issue-)?(\d{1,6})(?=$|[-_/])/)?.[1]) === Number(number);
     const branches = heads.out.split('\n').map((line) => line.split('\trefs/heads/')[1]);
     const other = branches.find((branch) => branch !== current && matchesBranch(branch));
-    if (other) return `원격 브랜치 ${other}`;
+    if (other) return duplicate(`원격 브랜치 ${other}`);
     const identity = codeIdentity(url.out);
-    if (!identity) return 'PR 저장소 확인 실패';
+    if (!identity) return unverified('PR 저장소 확인 실패');
     const web = (id) => new URL(id.includes('://') ? id : `https://${id}`);
     const repository = web(identity);
     const { pathname } = repository;
@@ -156,11 +158,11 @@ export const gitHost = {
     for (let page = 1; ; page++) {
       const pulls = run('gh', ['api', '--hostname', host, `repos${pathname}/pulls?state=open&per_page=100&page=${page}`,
         '--jq', '.[] | [.number, .head.ref, .title, .body] | @json'], { cwd: root });
-      if (pulls.code !== 0) return '열린 PR 조회 실패';
+      if (pulls.code !== 0) return unverified('열린 PR 조회 실패');
       const lines = pulls.out.split('\n').filter(Boolean);
       for (const line of lines) {
         const [pr, branch, title, body] = JSON.parse(line);
-        if (matchesBranch(branch) || matchesText(title || '') || matchesText(body || '')) return `열린 PR #${pr}`;
+        if (matchesBranch(branch) || matchesText(title || '') || matchesText(body || '')) return duplicate(`열린 PR #${pr}`);
       }
       if (lines.length < 100) {
         if ((!lines.length && page === 1) || github?.host !== host) return null;
@@ -170,8 +172,8 @@ export const gitHost = {
     const [owner, repo] = github.pathname.slice(1).split('/');
     const query = `query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){repository(owner:$owner,name:$repo){issue(number:$number){closedByPullRequestsReferences(first:100,after:$endCursor){nodes{number repository{nameWithOwner}} pageInfo{hasNextPage endCursor}}}}}`;
     const linked = run('gh', ['api', '--hostname', host, 'graphql', '--paginate', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `repo=${repo}`, '-F', `number=${number}`, '--jq', `.data.repository.issue.closedByPullRequestsReferences.nodes[] | select((.repository.nameWithOwner | ascii_downcase) == ${JSON.stringify(pathname.slice(1).toLowerCase())}) | .number`], { cwd: root });
-    if (linked.code !== 0) return '연결된 PR 조회 실패';
-    return linked.out.trim() ? `열린 PR #${linked.out.trim().split('\n')[0]}` : null;
+    if (linked.code !== 0) return unverified('연결된 PR 조회 실패');
+    return linked.out.trim() ? duplicate(`열린 PR #${linked.out.trim().split('\n')[0]}`) : null;
   },
 
   /** 브랜치의 PR. { pr: PR | null(없음), error: null | 'TIMEOUT' | 'QUERY_FAILED' }. 조회 실패를 "PR 없음"과 섞지 않는다. */

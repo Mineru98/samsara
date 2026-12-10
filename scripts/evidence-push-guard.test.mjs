@@ -71,7 +71,7 @@ test('중복 착수는 다른 원격 브랜치와 브랜치 이름에 번호가 
   const f = fixture(t);
   const module = path.join(path.dirname(START), 'issue-tracker.mjs');
   const check = (tracker = 'github:github.com/example/repo', number = 7) => {
-    const code = `import { gitHost } from ${JSON.stringify(module)}; console.log(gitHost.duplicateStart(process.cwd(), ${number}, 'origin', 'fix/7-current', ${JSON.stringify(tracker)}));`;
+    const code = `import { gitHost } from ${JSON.stringify(module)}; console.log(gitHost.duplicateStart(process.cwd(), ${number}, 'origin', 'fix/7-current', ${JSON.stringify(tracker)})?.detail ?? null);`;
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: f.repo, env: f.env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout.trim();
