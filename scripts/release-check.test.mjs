@@ -51,6 +51,8 @@ for (const [name, stop, expectedExit, diagnostic] of [
   ['signal', "process.kill(process.pid, 'SIGTERM')", 143, /signal=SIGTERM\b/],
   ['nonzero exit', "console.error('fixture: interrupted before TAP'); process.exit(7)", 7, /fixture: interrupted before TAP/],
   ['startup exception', "throw new Error('review fixture: test startup failed')", 1, /^ *Error: review fixture: test startup failed$/m],
+  ['abort', 'AbortSignal.abort().throwIfAborted()', 1, /^ *DOMException \[AbortError\]: This operation was aborted$/m],
+  ['timeout', "throw new DOMException('test startup deadline expired', 'TimeoutError')", 1, /^ *DOMException \[TimeoutError\]: test startup deadline expired$/m],
   ['zero exit', 'process.exit(0)', 0],
   ['partial summary', "console.log('# tests 1'); process.exit(0)", 0],
 ]) {

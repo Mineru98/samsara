@@ -59,7 +59,7 @@ for f in $(git ls-files '*.test.mjs' | sort); do
     failed="$failed $f"
     grep -E '^ *not ok' "$tap" | head -5 | sed 's/^/    /'
     if [ -n "$reason" ]; then
-      awk '/^[[:alnum:]_]*Error( \[[^]]+\])?:/ { line = NR; message = $0 }
+      awk '/^[[:alnum:]_]+( \[[^]]+\])?:([[:space:]]|$)/ { line = NR; message = $0 }
            END { if (line && line <= NR - 5) print "    " message }' "$tap"
       tail -n 5 "$tap" | sed 's/^/    /'
     fi
