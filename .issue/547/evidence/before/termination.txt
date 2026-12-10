@@ -1,3 +1,3 @@
-fixture: test worker sends SIGTERM to its own node --test parent
-runner exit=1
-TAP version 13
+#547 변경 전 통제 실험 | 워커가 부모 프로세스에 종료 신호를 보낸 경우
+
+테스트 워커가 부모 테스트 프로세스에 SIGTERM을 보냈다. 러너 종료값은 1이었고 TAP 집계는 없었다. SIGTERM은 실험에서 보낸 신호이며, 종료값 1로 #515의 원인을 추정할 수는 없다.
