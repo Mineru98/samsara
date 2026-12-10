@@ -23,7 +23,7 @@ case "$1 $2" in
   "agent get") [ -e "$STUB_FIX/get-fails" ] && exit 1
     st=$(head -n 1 "$STUB_FIX/status" 2>/dev/null) || st=
     [ "$(wc -l 2>/dev/null < "$STUB_FIX/status" || echo 0)" -gt 1 ] && { tail -n +2 "$STUB_FIX/status" > "$STUB_FIX/status.n"; mv "$STUB_FIX/status.n" "$STUB_FIX/status"; }
-    echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"\${st:-idle}\\"}}}";;
+    case $st in "{"*) echo "$st";; *) echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"\${st:-idle}\\"}}}";; esac;;
   "agent prompt") printf '%s' "$4" > "$STUB_FIX/sent.txt"; [ -e "$STUB_FIX/wait-fails" ] && exit 1; :;;
   "agent wait") [ -e "$STUB_FIX/wait-fails" ] && exit 1; :;;
   *) :;;
@@ -214,6 +214,48 @@ for (const [what, opts, expected, sent] of [
     assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
   });
 }
+
+const raw = (status) => `{"result":{"agent":${JSON.stringify(status === undefined ? {} : { agent_status: status })}}}`;
+
+for (const [what, status, expected] of [
+  ['null', null, ['STATUS_UNKNOWN', 3]],
+  ['빈 문자열', '', ['STATUS_UNKNOWN', 3]],
+  ['필드 없음', undefined, ['STATUS_UNKNOWN', 3]],
+  ["알 수 없는 값 'weird'", 'weird', ['STATUS_UNKNOWN', 3]],
+  ['working', 'working', ['STATUS_UNKNOWN', 3]],
+  ['blocked', 'blocked', ['BLOCKED', 2]],
+]) {
+  test(`슬래시 프롬프트 입력 직전 agent_status 가 ${what} 이면 입력·Enter 를 보내지 않는다 (#530)`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: statuses(raw(status)) });
+    assert.equal(r.stdout.trim(), `issue-901 w9:tNEW w9:pNEW ${expected[0]}`);
+    assert.equal(r.status, expected[1], r.stderr);
+    assert.doesNotMatch(r.calls, /pane send-text|send-keys issue-901 enter/);
+  });
+}
+
+test('슬래시 프롬프트 입력 뒤 제출 직전 agent_status 가 알 수 없는 값이면 Enter 를 보내지 않고 STATUS_UNKNOWN 으로 exit 3 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: statuses('idle', raw('weird')) });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW STATUS_UNKNOWN');
+  assert.equal(r.status, 3, r.stderr);
+  assert.match(r.calls, /pane send-text/);
+  assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+});
+
+for (const status of [null, '']) {
+  test(`Enter 재전송 직전 agent_status 가 ${JSON.stringify(status)} 이면 다시 보내지 않고 STATUS_UNKNOWN 으로 exit 3 (#530)`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '$issue-start #901', marks: ['wait-fails'], setup: statuses(raw(status)) });
+    assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW STATUS_UNKNOWN');
+    assert.equal(r.status, 3, r.stderr);
+    assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+  });
+}
+
+test('done 상태에서는 슬래시 프롬프트를 입력하고 제출한다 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: statuses('done', 'done') });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW working');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.calls, /send-keys issue-901 enter/);
+});
 
 test('Enter 재전송 직전에 blocked 로 바뀌면 다시 보내지 않고 BLOCKED 로 exit 2 (#530)', (t) => {
   const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: ['wait-fails'], setup: statuses('idle', 'idle', 'blocked') });
