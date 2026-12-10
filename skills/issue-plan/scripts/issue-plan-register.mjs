@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting, STATUS_LABELS, ensureInitialStatusLabel } from './issue-common.mjs';
 import { run } from './issue-exec.mjs';
+import { planTypeError } from './issue-plan-type.mjs';
 import { redact } from './issue-redact.mjs';
 import { withLocks, writeFileAtomic } from './issue-lock.mjs';
 
@@ -164,7 +165,8 @@ function bodyFile(ctx, key, text) {
   return file;
 }
 function argsFor(repo, issue, plan, body, review) {
-  if (/[,"]/.test(issue.type)) throw new Error(`${issue.key}.type: 쉼표와 큰따옴표 없이 성격 라벨 하나만 지정한다`);
+  const typeError = planTypeError(issue.type);
+  if (typeError) throw new Error(`${issue.key}.type: ${typeError}`);
   return ['create', '--repo', repo, '--title', issue.title, '--body-file', body, '--duplicate-review-file', review, '--label', issue.type, '--label', plan.version, '--label', 'status:open', '--no-status', '--no-parent'];
 }
 function render(ctx, issue, data, body = ctx.bodies[issue.key]) {

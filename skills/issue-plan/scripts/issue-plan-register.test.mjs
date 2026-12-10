@@ -2370,6 +2370,11 @@ for (const type of ['enhancement,status:review', '"status:review"']) test(`후�
   const f = registrationFixture(t);
   f.plan.issues.find(issue => issue.key === 'P02').type = type;
   writeFileSync(f.file, JSON.stringify(f.plan));
+  const lint = f.raw('lint');
+  assert.equal(lint.status, 2, output(lint));
+  assert.match(lint.stdout, /^RESULT="invalid"$/m);
+  const diagnostic = JSON.parse(/^ERROR=(.*)$/m.exec(lint.stdout)[1]);
+  assert.match(diagnostic, /P02\.type:.*쉼표.*큰따옴표.*성격 라벨/);
   const preview = f.raw('register', '--dry-run');
   const registration = f.run('register');
   const state = f.state();
@@ -2378,7 +2383,7 @@ for (const type of ['enhancement,status:review', '"status:review"']) test(`후�
   assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
   for (const result of [preview, registration]) {
     assert.notEqual(result.status, 0, output(result));
-    assert.match(result.stderr, /P02.*type.*성격 라벨/);
+    assert.ok(result.stderr.includes(diagnostic), result.stderr);
   }
 });
 

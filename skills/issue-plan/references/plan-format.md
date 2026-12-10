@@ -57,7 +57,7 @@
 - `version`은 `version:X.Y.Z`이며 각 숫자는 0 또는 선행 0 없는 ASCII 십진수다.
 - `milestones`는 하나 이상의 `{name, description, order}`다. 이름은 고유하며 순서는 고유한 양의 안전 정수다. 비어 있는 마일스톤은 허용하지 않는다.
 - `issues`는 하나 이상의 `{key, title, type, milestone, predecessors, body}`다. `key`는 고유한 `P01`~`P99`이며 `body`는 정확히 `<key>.md`다.
-- 제목은 `[FE]`, `[BE]`, `[Agent]`, `[MCP]`, `[Plugin]`, `[Infra]`, `[Docs]` 태그와 공백 한 칸, 내용으로 쓴다. 분리 불가 예외는 중복 없는 태그를 이어 쓴다. 제목은 고유해야 한다. `type`은 `status:` 또는 `version:`으로 시작하지 않는 성격 라벨이다.
+- 제목은 `[FE]`, `[BE]`, `[Agent]`, `[MCP]`, `[Plugin]`, `[Infra]`, `[Docs]` 태그와 공백 한 칸, 내용으로 쓴다. 분리 불가 예외는 중복 없는 태그를 이어 쓴다. 제목은 고유해야 한다. `type`에는 성격 라벨 하나만 지정한다. 쉼표나 큰따옴표를 넣거나 `status:` 또는 `version:`으로 시작할 수 없다.
 - `milestone`은 정의된 이름과 정확히 같아야 한다. `predecessors`는 중복 없는 `{{Pnn}}` 배열이며 없으면 `[]`다.
 - `sources`는 문서 경로 문자열 배열이며 `trackingIssue`는 boolean이다. 둘 다 생략할 수 있다.
 
