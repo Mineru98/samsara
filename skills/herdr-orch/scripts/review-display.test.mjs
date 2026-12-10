@@ -254,6 +254,92 @@ test('independently trusted author may differ from the authenticated viewer', ()
   assert.ok(r.calls.every(args => args[1] !== 'user'));
 });
 
+test('failed and recovery-required owned PRs appear with reasons without fetching outsiders', () => {
+  const expected = { repo: 'owner/repo', base: 'main', owned: [101, 102, 103], correlationId: 'batch-123' };
+  const claimFile = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId, rows: [
+    { kind: 'pr', issue: 102, pr: 2, baseRef: 'main', verdict: 'HOLD', reasons: ['checks failed'] },
+    { kind: 'pr', issue: 103, pr: 3, baseRef: 'main', verdict: 'HOLD' },
+    { kind: 'pr', issue: 104, pr: 4, baseRef: 'main', verdict: 'HOLD' },
+    { kind: 'pr', issue: 102, pr: 5, baseRef: 'other', verdict: 'HOLD' },
+  ], entries: [
+    { issue: 102, pr: 2, status: 'failed', statusReason: 'retry limit' },
+    { issue: 103, pr: 3, status: 'recovery-required', holdReason: 'manual recovery' },
+    { issue: 104, pr: 4, status: 'failed' },
+    { issue: 102, pr: 5, status: 'failed' },
+  ] };
+  const r = run([1], { ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human'), ...fixture(3, 'review:blocked') }, 42, script, { expected, claimFile });
+  assert.equal(r.status, 0, r.stderr);
+  const rows = JSON.parse(r.stdout);
+  assert.deepEqual(rows.map(row => row.number), [2, 1, 3]);
+  assert.match(rows[0].batchReason, /failed.*retry limit.*checks failed/);
+  assert.match(rows[2].batchReason, /recovery-required.*manual recovery/);
+  assert.ok(r.calls.every(args => args[0] === 'api' && /repos\/owner\/repo\/(pulls|issues)\/[123](?:[/?]|$)/.test(args[1])));
+});
+
+test('full final pages are judged after a stable empty continuation', () => {
+  for (const size of [100, 200]) {
+    const data = fixture(1, 'review:human');
+    for (const kind of ['comments', 'labels']) {
+      const endpoint = `repos/owner/repo/issues/1/${kind}`;
+      const items = kind === 'comments'
+        ? Array.from({ length: size }, (_, i) => i === size - 1 ? { ...evidence('review:human'), id: i + 1 } : { id: i + 1, user: { id: 7 }, body: '' })
+        : Array.from({ length: size }, (_, i) => ({ name: i === size - 1 ? 'review:human' : `label-${i}` }));
+      for (let page = 1; page <= size / 100; page++) {
+        const pageItems = items.slice((page - 1) * 100, page * 100);
+        data[`${endpoint}?per_page=100&page=${page}`] = page < size / 100 ? { __next: `https://api.github.com/${endpoint}?per_page=100&page=${page + 1}`, data: pageItems } : pageItems;
+      }
+      data[`${endpoint}?per_page=100&page=${size / 100 + 1}`] = [];
+    }
+    const r = run([1], data);
+    assert.equal(r.status, 0, r.stderr);
+    const [row] = JSON.parse(r.stdout);
+    assert.equal(row.judgment.status, 'determined', String(size));
+    assert.match(row.reason, /review:human/);
+  }
+});
+
+test('a missing next link cannot hide a populated continuation', () => {
+  for (const kind of ['comments', 'labels']) {
+    const data = fixture(1, 'review:human');
+    const endpoint = `repos/owner/repo/issues/1/${kind}`;
+    data[`${endpoint}?per_page=100&page=1`] = kind === 'comments' ? Array.from({ length: 100 }, (_, i) => ({ id: i + 1, user: { id: 7 }, body: '' })) : Array.from({ length: 100 }, (_, i) => ({ name: `label-${i}` }));
+    data[`${endpoint}?per_page=100&page=2`] = kind === 'comments' ? [{ ...evidence('review:human'), id: 101 }] : [{ name: 'review:human' }];
+    const r = run([1], data);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout)[0].judgment.status, 'undetermined', kind);
+  }
+});
+
+test('full page data changing between scans remains undetermined', () => {
+  const data = fixture(1, 'review:human');
+  const endpoint = 'repos/owner/repo/issues/1/comments';
+  const items = Array.from({ length: 100 }, (_, i) => i === 99 ? { ...evidence('review:human'), id: 100 } : { id: i + 1, user: { id: 7 }, body: '' });
+  data[`${endpoint}?per_page=100&page=1`] = { __sequence: [items, items.map((item, i) => i === 0 ? { ...item, body: 'changed' } : item)] };
+  data[`${endpoint}?per_page=100&page=2`] = [];
+  const r = run([1], data);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout)[0].judgment.status, 'undetermined');
+  assert.match(JSON.parse(r.stdout)[0].reason, /댓글 조회 불완전/);
+});
+
+test('an empty continuation with a next link or changing contents remains undetermined', () => {
+  const endpoint = 'repos/owner/repo/issues/1/labels';
+  for (const continuation of [
+    { __next: `https://api.github.com/${endpoint}?per_page=100&page=3`, data: [] },
+    { __sequence: [[], [{ name: 'new-label' }]] },
+  ]) {
+    const data = fixture(1, 'review:human');
+    data[`${endpoint}?per_page=100&page=1`] = Array.from({ length: 100 }, (_, i) => ({ name: i === 99 ? 'review:human' : `label-${i}` }));
+    data[`${endpoint}?per_page=100&page=2`] = continuation;
+    const r = run([1], data);
+    assert.equal(r.status, 0, r.stderr);
+    const [row] = JSON.parse(r.stdout);
+    assert.equal(row.judgment.status, 'undetermined');
+    assert.match(row.reason, /라벨 조회 불완전/);
+    assert.ok(r.calls.every(args => !args[1].includes('page=3')));
+  }
+});
+
 test('incomplete pagination never establishes priority', () => {
   const many = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, user: { id: 2 }, body: '' }));
   const data = { ...fixture(1, 'review:human') };

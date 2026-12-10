@@ -34,8 +34,12 @@ async function pages(endpoint, valid) {
       if (!Array.isArray(items) || items.length > 100 || !items.every(valid)) throw new Error('invalid page');
       all.push(...items);
       if (!next) {
-        if (items.length === 100) throw new Error('incomplete pages');
-        return { all, page };
+        if (items.length === 100) {
+          const continuation = await request(`${endpoint}?per_page=100&page=${page + 1}`, true);
+          if (!Array.isArray(continuation.items) || continuation.items.length !== 0 || continuation.next) throw new Error('incomplete pages');
+          return { all, page, probed: true };
+        }
+        return { all, page, probed: false };
       }
       const url = new URL(next);
       if (url.protocol !== 'https:' || url.host !== 'api.github.com' || url.username || url.password || url.hash || url.pathname !== `/${endpoint}` || [...url.searchParams.keys()].length !== 2 || url.searchParams.getAll('per_page').length !== 1 || url.searchParams.get('per_page') !== '100' || url.searchParams.getAll('page').length !== 1 || url.searchParams.get('page') !== String(page + 1)) throw new Error('invalid next page');
@@ -43,7 +47,7 @@ async function pages(endpoint, valid) {
     throw new Error('incomplete pages');
   };
   const first = await scan();
-  if (first.page > 1 && JSON.stringify(first) !== JSON.stringify(await scan())) throw new Error('pages changed');
+  if ((first.page > 1 || first.probed) && JSON.stringify(first) !== JSON.stringify(await scan())) throw new Error('pages changed');
   return first.all;
 }
 
@@ -70,7 +74,7 @@ async function additional(batch, expectedPath, claimPath) {
       }
       if (batch.prs.includes(row.pr) || !['MERGE', 'HOLD'].includes(row.verdict)) continue;
       const entries = claim.entries.filter(entry => entry.issue === row.issue && entry.pr === row.pr);
-      if (entries.length !== 1 || !['waiting', 'blocked', 'ready', 'analyzing', 'preflight', 'resolving', 'reviewing', 'awaiting-approval'].includes(entries[0].status)) continue;
+      if (entries.length !== 1 || !['waiting', 'blocked', 'ready', 'analyzing', 'preflight', 'resolving', 'reviewing', 'awaiting-approval', 'failed', 'recovery-required'].includes(entries[0].status)) continue;
       const details = [entries[0].holdReason, entries[0].statusReason, ...(Array.isArray(row.reasons) ? row.reasons : [])].filter(value => typeof value === 'string' && value.trim()).map(value => value.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 300));
       result.push({ number: row.pr, expectedBase: expected.base, batchReason: `배치 이슈 #${row.issue} ${entries[0].status}${details.length ? `: ${details.join(' / ')}` : ''}` });
     }
