@@ -129,7 +129,7 @@ export const gitHost = {
     if (!identity) return 'PR 저장소 확인 실패';
     const web = (id) => new URL(id.includes('://') ? id : `https://${id}`);
     const { host, pathname } = web(identity);
-    const localRef = new RegExp(`(?<![\\w./-])#${number}\\b`);
+    const localRef = new RegExp(`(?<![\\w./-])(?:#${number}\\b|(_{1,2})#${number}\\1(?!\\w))`);
     const jira = trackerId?.startsWith('jira:') && web(trackerId.slice(5));
     const github = trackerId?.startsWith('github:') && web(trackerId.slice(7));
     const jiraKey = jira && `${jira.pathname.split('/').pop()}-${number}`;
