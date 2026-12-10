@@ -195,8 +195,8 @@ function cmdGate(number, root, opts) {
   if (result.gate !== 'ready') process.exit(2);
 }
 
-function checkDuplicateStart(root, number) {
-  const reason = gitHost.duplicateStart(root, Number(number), detectRemote(root), currentBranch(root));
+function checkDuplicateStart(root, number, branch = currentBranch(root)) {
+  const reason = gitHost.duplicateStart(root, Number(number), detectRemote(root), branch);
   if (reason) {
     console.error(`DUPLICATE_START_HOLD=${reason}`);
     process.exit(10);
@@ -450,7 +450,7 @@ function cmdWorktree(number, root, opts) {
       && pendingOperations(root, { operationType: 'worktree-create', issueId: number }).pending.length > 0);
   if (!reentry) {
     checkPredecessors(root, number, opts);
-    checkDuplicateStart(root, number);
+    checkDuplicateStart(root, number, branch);
   }
   // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
   // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.

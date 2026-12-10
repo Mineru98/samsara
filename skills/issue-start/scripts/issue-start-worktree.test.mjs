@@ -47,6 +47,7 @@ function gateGhPath(basePath = process.env.PATH) {
   const real = spawnSync('sh', ['-c', 'command -v gh'], { encoding: 'utf8', env: { ...process.env, PATH: basePath } }).stdout.trim();
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
+    '[ "$1 $2" = "api --hostname" ] && exit 0',
     'if [ "$1 $2" = "issue view" ]; then',
     '  case "$*" in',
     '    *blockedBy*) printf \'{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n\' "$3" ;;',
@@ -243,14 +244,14 @@ test('#350 원격 브랜치를 재사용해도 원격에 없는 기준이면 dry
   assert.equal(f.run('worktree', '7', '--slug', 'demo', '--base', 'nope', '--no-status').code, 1);
 });
 
-test('#350 원격에 닿지 않으면 dry-run 은 새 브랜치 계획에 원격 미확인을 알린다', (t) => {
+test('#350 원격에 닿지 않으면 중복 착수 판정을 보류한다', (t) => {
   const f = fixture(t);
   f.g('config', '--unset', `url.${f.origin}.insteadOf`);
   f.g('config', `url.${path.join(f.dir, 'missing.git')}.insteadOf`, 'https://github.com/o/r.git');
   const dry = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
-  assert.equal(dry.code, 0, dry.err);
-  assert.match(dry.err, /원격 미확인/);
-  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 1);
+  assert.equal(dry.code, 10, dry.err);
+  assert.match(dry.err, /DUPLICATE_START_HOLD/);
+  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 10);
 });
 
 test('#350 영문·숫자가 없는 slug 는 issue-<n> 으로 대신해 브랜치와 children 경로가 - 로 끝나지 않는다', (t) => {
@@ -294,6 +295,7 @@ function fakeGh(t, issues) {
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
     '[ "$1 $2" = "auth status" ] && exit 0',
+    '[ "$1 $2" = "api --hostname" ] && exit 0',
     `if [ "$1 $2" = "issue view" ]; then case "$*" in *blockedBy*) f="${bin}/$3.rel.json";; *) f="${bin}/$3.json";; esac; [ -e "$f" ] && exec cat "$f"; fi`,
     'exit 1',
   ].join('\n'), { mode: 0o755 });
@@ -591,23 +593,22 @@ test('#286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 �
   assert.equal(readFileSync(path.join(dest, 'issue.json'), 'utf8'), 'edited in worktree\n');
 });
 
-test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다', (t) => {
+test('#286 원격에 닿지 않으면 로컬 브랜치도 신규 워크트리에 연결하지 않는다', (t) => {
   const f = fixture(t);
   f.g('branch', BRANCH, 'main');
   f.g('config', '--unset', `url.${f.origin}.insteadOf`);
   f.g('config', `url.${path.join(f.dir, 'missing.git')}.insteadOf`, 'https://github.com/o/r.git');
 
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
-  assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /git fetch origin main --prune 실패/);
-  const wt = keys(r.out).WORKTREE_PATH;
-  assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
+  assert.equal(r.code, 10, r.err);
+  assert.match(r.err, /DUPLICATE_START_HOLD/);
+  assert.equal(keys(r.out).WORKTREE_PATH, undefined);
 
   mkdirSync(path.join(f.repo, '.issue/8'), { recursive: true });
   writeFileSync(path.join(f.repo, '.issue/8/issue.json'), JSON.stringify({ number: 8, labels: [{ name: 'bug' }], body: '' }));
   const fresh = f.run('worktree', '8', '--slug', 'other', '--branch', 'fix/8-other', '--no-status');
-  assert.equal(fresh.code, 1, fresh.out);
-  assert.match(fresh.err, /git fetch origin main --prune 실패/);
+  assert.equal(fresh.code, 10, fresh.out);
+  assert.match(fresh.err, /DUPLICATE_START_HOLD/);
   assert.notEqual(sh(f.repo, 'git', ['show-ref', '--verify', '--quiet', 'refs/heads/fix/8-other']).code, 0);
 });
 
