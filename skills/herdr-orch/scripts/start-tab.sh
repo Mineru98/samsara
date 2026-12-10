@@ -10,6 +10,7 @@
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
 #   exit 2  (no stdout) ✗ <cause> and usage on stderr  bad arguments; herdr is not called
 #   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working (<status> is unknown when the lookup fails)
+#   exit 3  PASTED               the slash prompt was folded into [Pasted ...] in the input box; it was not submitted
 #   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
 #   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
@@ -19,6 +20,8 @@
 #   so herdr-orch and issue-create launching the same issue at once start it only once.
 #   The script never answers these screens itself; see SKILL.md step 1.
 #   If the prompt text is left in the input box (Enter was dropped), it sends enter once and checks again.
+#   A slash prompt over 700 chars keeps only "/<command> <file> ..." and moves the rest to .issue/herdr/prompts/<agent-name>.md:
+#   Claude Code folds input over 800 chars into [Pasted text #N] and runs it as plain text, not as the command (#530).
 #   START_TIMEOUT_MS: how long to wait for working after the prompt (default 15000).
 set -euo pipefail
 usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: [ORCH=codex] [LAUNCH=\"<cmd>\"] start-tab.sh <agent-name> <tab-label> <prompt>" "  작업 하나에 herdr tab 을 열고 cc(또는 cx)를 띄워 첫 프롬프트를 보낸다." >&2; exit 2; }
@@ -70,11 +73,24 @@ gate() {
   if grep -Eqi 'update available' <<<"$v" && grep -Eqi 'update now|skip until next version' <<<"$v"; then echo "$NAME $T $P UPDATE_PROMPT"; exit 2; fi
 }
 TO=${START_TIMEOUT_MS:-15000}
+SEND=$PROMPT
+if [ "${PROMPT:0:1}" = / ] && [ ${#PROMPT} -gt 700 ]; then
+  CMD=${PROMPT%%[[:space:]]*} BODY=${PROMPT#*[[:space:]]}
+  F="$PWD/.issue/herdr/prompts/$NAME.md"
+  mkdir -p "${F%/*}" && printf '%s\n' "$BODY" > "$F" || fail "첫 프롬프트 본문을 파일에 쓰지 못했다: $F"
+  SEND="$CMD $F 의 지시를 Read 로 읽고 그대로 따른다"
+fi
+submit() {
+  [ "${SEND:0:1}" = / ] || { herdr agent prompt "$NAME" "$SEND" --wait --until working --timeout "$TO" >/dev/null 2>&1; return; }
+  herdr pane send-text "$P" "$SEND" >/dev/null
+  if herdr pane wait-output "$P" --source visible --lines 60 --regex '\[Pasted (text|Content)' --timeout 1500 >/dev/null 2>&1; then echo "$NAME $T $P PASTED"; exit 3; fi
+  herdr agent send-keys "$NAME" enter >/dev/null && herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1
+}
 gate
-if herdr agent prompt "$NAME" "$PROMPT" --wait --until working --timeout "$TO" >/dev/null 2>&1; then echo "$NAME $T $P working"; exit 0; fi
+if submit; then echo "$NAME $T $P working"; exit 0; fi
 gate
 # Enter dropped during startup: the prompt sits in the input box and the agent is not working
-if herdr pane read "$P" --source visible --lines 60 2>/dev/null | grep -qF -- "${PROMPT%%$'\n'*}"; then
+if herdr pane read "$P" --source visible --lines 60 2>/dev/null | grep -qF -- "${SEND%%$'\n'*}"; then
   herdr agent send-keys "$NAME" enter >/dev/null
   if herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; then echo "$NAME $T $P working"; exit 0; fi
   gate

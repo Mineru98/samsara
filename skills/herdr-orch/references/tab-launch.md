@@ -25,7 +25,13 @@ herdr pane run "$P" "cc --mode=dev --model=opus"
 # pane get 의 agent=claude, agent_status=idle|done|blocked 가 될 때까지 2초 간격 확인 (보통 2~5초)
 herdr agent rename "$P" issue-<N>
 herdr pane read "$P" --source visible --lines 60   # 신뢰·hooks·업데이트 화면이면 보내지 않고 멈춘다
-herdr agent prompt issue-<N> "/issue-start #<N>" --wait --until working --timeout 15000
+# `/` 로 시작하고 700자를 넘는 프롬프트는 명령 뒤 본문을 .issue/herdr/prompts/<agent>.md 에 쓰고
+# "/<명령> <그 파일 절대경로> 의 지시를 Read 로 읽고 그대로 따른다" 만 보낸다
+herdr pane send-text "$P" "/issue-start #<N>"
+herdr pane wait-output "$P" --source visible --lines 60 --regex '\[Pasted (text|Content)' --timeout 1500   # 맞으면 제출하지 않고 PASTED
+herdr agent send-keys issue-<N> enter
+herdr agent wait issue-<N> --until working --timeout 15000
+# `/` 로 시작하지 않는 프롬프트는 agent prompt <agent> "<프롬프트>" --wait --until working --timeout 15000 으로 한 번에 보낸다
 # 성공하면 착수된 것. 실패하면 화면을 다시 읽어 신뢰·hooks·업데이트 화면인지 가린다
 # 입력창에 프롬프트 글자만 남아 있으면 Enter 가 빠진 것이다: agent send-keys enter → agent wait --until working (1회)
 ```
@@ -41,6 +47,7 @@ herdr agent prompt issue-<N> "/issue-start #<N>" --wait --until working --timeou
 | `HOOKS_REVIEW` | 2 | codex "hooks need review" 화면이 떠 있다. 6 통합의 "cx tab 동작" 항목대로 처리한다 |
 | `UPDATE_PROMPT` | 2 | codex "Update available" 화면이 떠 있다. 아래 "업데이트 화면 처리" 를 따른다 |
 | `NOT_STARTED:<status>` | 3 | 프롬프트를 보냈지만 Enter 재전송(1회) 뒤에도 `working` 이 되지 않았다. 화면을 읽어 원인을 가린다. agent 상태 조회에 실패하면 `<status>` 는 `unknown` 이다 |
+| `PASTED` | 3 | 슬래시 프롬프트가 입력창에서 `[Pasted text #N]` 으로 접혔다. 제출하지 않았고 접힌 입력이 입력창에 남아 있다. 그대로 제출하면 슬래시 명령이 아니라 일반 텍스트로 처리된다. tab 을 `herdr tab close <tab_id>` 로 닫고, 프롬프트를 줄이거나 화면을 확인한 뒤 다시 연다 |
 | `ALREADY_RUNNING:<agent>@<pane>,…` | 4 | 같은 이슈에 같은 역할의 agent 가 이미 붙어 있다. tab 을 만들지 않았다. 그 agent 를 감시·대리하고 새로 띄우지 않는다. 오케스트레이터가 일부러 다시 여는 경우(exit 2·3 뒤 재기동)면 그 tab 을 먼저 닫고 다시 실행한다 |
 | `AGENT_LOOKUP_FAILED` | 4 | herdr agent 목록을 조회하지 못했다. tab 을 만들지 않았다. `herdr status` 를 확인한 뒤 다시 연다 |
 | `LAUNCH_IN_PROGRESS` | 4 | 같은 agent 이름을 다른 실행(issue-create 의 herdr 착수 등)이 지금 띄우는 중이다. tab 을 만들지 않았다. 다음 감시 주기에 `agents --issue <N>` 로 붙은 agent 를 확인하고, 없을 때만 다시 연다 |
@@ -49,6 +56,7 @@ herdr agent prompt issue-<N> "/issue-start #<N>" --wait --until working --timeou
 - tab 을 만들기 전에 `issue-start.mjs agents --for <agent 이름> --json` 으로 겹치는 agent 를 찾는다(issue-start `references/observe.md`). 이 확인부터 agent 이름 붙이기까지는 `issue-start.mjs agent-launch <agent 이름>` 이 쥔 그 이름의 lock 안에서 한다(#257). issue-create 의 herdr 착수와 이 오케스트레이터가 같은 이슈를 동시에 열어도 하나만 뜬다. 같은 이름이거나, 같은 이슈에 같은 역할(착수끼리, merge 끼리)로 붙은 agent 다. 그 이슈 워크트리 안에서 도는 이름 없는 agent 도 착수와 겹친다. 착수 tab 이 남아 있어도 merge tab 은 열린다.
 - 배치 상태는 `issue-start.mjs doctor`(중단된 작업·남은 lock·라벨 state 불일치)와 `operations`·`locks`·`queue`·`agents` 로 본다. 읽기 전용이고 승인 근거가 아니다.
 - 입력창에 프롬프트 글자만 남고 `working` 이 아니면(기동 중 Enter 누락) 스크립트가 `enter` 를 한 번 더 보내고 다시 확인한다. 그래서 `NOT_STARTED` 는 재전송까지 실패한 경우다.
+- 긴 슬래시 프롬프트(#530): Claude Code 는 입력 전체가 800자를 넘으면 입력창에서 `[Pasted text #N]` 으로 접고, 접힌 채 제출되면 슬래시 명령을 실행하지 않고 일반 프롬프트로 처리한다. 세션 기록의 첫 user 메시지가 `<command-name>` 이 아니라 `<pasted_content>` 가 되고 agent 는 그대로 `working` 이 된다. 실측(herdr 0.9.5, Claude Code v2.1.341): 764자는 그대로, 804자부터 접혔다. 한글도 바이트가 아니라 글자 수로 센다. 짧은 여러 줄 입력은 줄 수만으로는 접히지 않았다. 그래서 `start-tab.sh` 는 `/` 로 시작하고 700자를 넘는 프롬프트의 본문을 `$PWD/.issue/herdr/prompts/<agent>.md` 에 쓰고 짧은 명령만 보낸다(실측: 936자 `/mstack:mineru-mode …` 가 `<command-name>` 으로 기록되고 스킬이 로드됐다). 슬래시 프롬프트는 제출 전에 입력창의 `[Pasted` 표시를 확인하고, 보이면 `PASTED` 로 멈춘다. 제출 뒤 화면에는 펼친 본문이 보여 제출 뒤에는 구분할 수 없다.
 - `working` 판정 대기는 기본 15초다. 실측에서 착수는 2~10초 안에 끝났고, 15초를 넘기면 화면이 프롬프트를 삼킨 경우였다. 느린 모델·기기에서는 `START_TIMEOUT_MS=<ms>` 로 늘린다(예: `START_TIMEOUT_MS=30000 scripts/start-tab.sh …`). Enter 재전송 뒤 대기에도 같은 값을 쓴다.
 - exit 2 는 화면이 프롬프트를 삼켰거나 삼킬 수 있다는 뜻이다. 화면을 처리한 뒤 첫 프롬프트를 다시 보낸다(아래 신뢰 화면 처리 4·5와 같은 순서).
 

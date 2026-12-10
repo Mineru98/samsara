@@ -14,11 +14,13 @@ case "$1 $2" in
   "agent list") [ -e "$STUB_FIX/list-fails" ] && exit 1; cat "$STUB_FIX/agents.json";;
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
+  "pane send-text") printf '%s' "$4" > "$STUB_FIX/sent.txt";;
+  "pane wait-output") case "$*" in *Pasted*) [ -e "$STUB_FIX/pasted" ];; esac;;
   *) :;;
 esac
 `;
 
-function run(t, agents, name, { listFails = false, worktree = null } = {}) {
+function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', pasted = false } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'start-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
@@ -27,18 +29,20 @@ function run(t, agents, name, { listFails = false, worktree = null } = {}) {
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB, { mode: 0o755 });
   writeFileSync(path.join(root, 'agents.json'), JSON.stringify({ result: { agents } }).replaceAll(REPO, repo));
   if (listFails) writeFileSync(path.join(root, 'list-fails'), '');
+  if (pasted) writeFileSync(path.join(root, 'pasted'), '');
   spawnSync('git', ['init', '-q', repo]);
   if (worktree) {
     spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
     spawnSync('git', ['worktree', 'add', '-q', '-b', `fix/${worktree}-x`, path.join(root, `repo-issue-${worktree}`)], { cwd: repo });
   }
-  const r = spawnSync('bash', [SCRIPT, name, `${name} label`, '/issue-start'], {
+  const r = spawnSync('bash', [SCRIPT, name, `${name} label`, prompt], {
     cwd: repo,
     encoding: 'utf8',
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, HERDR_WORKSPACE_ID: 'w9', START_TIMEOUT_MS: '100' },
   });
   const calls = existsSync(path.join(root, 'calls.log')) ? readFileSync(path.join(root, 'calls.log'), 'utf8') : '';
-  return { ...r, calls, tabCreates: calls.split('\n').filter((line) => line.startsWith('herdr tab create')).length };
+  const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
+  return { ...r, calls, repo, sent: read(path.join(root, 'sent.txt')), promptFile: read(path.join(repo, '.issue/herdr/prompts', `${name}.md`)), tabCreates: calls.split('\n').filter((line) => line.startsWith('herdr tab create')).length };
 }
 
 const REPO = '<repo>';
@@ -92,6 +96,31 @@ test('이슈 워크트리 안에서 도는 이름 없는 agent 와 겹치면 그
   assert.equal(r.tabCreates, 0);
 });
 
+test('700자를 넘는 슬래시 프롬프트는 본문을 파일로 옮기고 짧은 슬래시 명령만 보낸다 (#530)', (t) => {
+  const body = `목표: ${'가'.repeat(900)}\n둘째 줄`;
+  const r = run(t, [], 'merge-901', { prompt: `/mineru-mode ${body}` });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'merge-901 w9:tNEW w9:pNEW working');
+  const file = path.join(r.repo, '.issue/herdr/prompts/merge-901.md');
+  assert.equal(r.promptFile, `${body}\n`);
+  assert.equal(r.sent, `/mineru-mode ${file} 의 지시를 Read 로 읽고 그대로 따른다`);
+  assert.ok(r.sent.length <= 700);
+});
+
+test('짧은 슬래시 프롬프트는 파일 없이 그대로 보낸다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.sent, '/issue-start #901');
+  assert.equal(r.promptFile, null);
+});
+
+test('슬래시 프롬프트가 입력창에서 [Pasted ...] 로 접히면 제출하지 않고 PASTED 로 exit 3', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', pasted: true });
+  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW PASTED');
+  assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+});
+
 /*
  * #257. herdr-orch tab 시작과 issue-create 의 herdr 착수는 같은 start-tab.sh 를 지난다. 확인과 tab 생성은 agent 이름의 lock 안에서 한다.
  * 이 stub 은 tab 생성에 시간이 걸리고, pane 에서 띄운 agent 가 rename 뒤에 목록에 보인다. 상태 쓰기는 mkdir 로 직렬화한다.
@@ -107,6 +136,7 @@ case "$1 $2" in
   "tab create") sleep 1; echo "{\\"result\\":{\\"tab\\":{\\"tab_id\\":\\"t$$\\"},\\"root_pane\\":{\\"pane_id\\":\\"p$$\\"}}}";;
   "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
   "agent rename") locked name_pane "$3" "$4";;
+  "pane wait-output") exit 1;;
   *) :;;
 esac
 `;
