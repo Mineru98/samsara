@@ -1,35 +1,41 @@
 ## 작업 요약
 
-`skills/pr-review/SKILL.md` 의 bwrap 보류 설명을 실제 코드 동작에 맞췄습니다. 실행 전 부재는 예약을 해제하고, 시작 후 종료 확인 실패는 예약을 유지합니다. 승인 화면의 bwrap 실경로 표시도 적었습니다. 직접 실행(fallback) 경로에서 bwrap 실경로가 바뀌면 입력 전에 보류하는지 확인하는 회귀 테스트를 추가했습니다.
+`pr-review` 문서가 `bwrap` 보류와 예약 상태를 실제 동작대로 설명합니다. 직접 실행 경로에서 `bwrap` 실경로가 바뀌면 입력 전에 보류되는 회귀 테스트를 추가했습니다.
 
-## 변경 전후
+## 문서에 적은 동작과 실제 결과
 
-화면 변경이 없는 문서·테스트 변경이라 캡처 대신 코드 대조와 테스트 출력을 증거로 남깁니다.
+`reviewPr` 를 직접 실행 경로로 끝까지 돌린 결과입니다([원본](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/after/doc-claims.txt), [스크립트](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/doc-claims.sh)).
 
-| 경우 | 전 (SKILL.md) | 후 (SKILL.md) | 코드 근거 |
+| 경우 | 결과 | PR 공유 예약 | 실행기 예약 |
 | --- | --- | --- | --- |
-| 승인 전 bwrap·CLI·HOME 미확인 | "사용할 수 없으면 예약을 유지하고 보류한다" | `routing_environment_unavailable` 로 보류하고 예약을 해제한다 | `pr-review.mjs:288` 반환 시 `releaseShared` 초기값 `true` 라 `finally` 가 공유 예약 해제 |
-| 승인 뒤 입력 전 비교 대상 불일치 | 비교 대상에 bwrap 없음 | CLI와 `bwrap`의 실경로를 비교, `routing_environment_changed` 로 보류·예약 해제 시도 | `herdr-review.mjs:41`, `:116–134`, `pr-review.mjs:309–311` |
-| 시작 후 시간 초과·종료 확인 실패 | 예약 유지·보류 (그대로) | 그대로 | `pr-review.mjs:301`, `:309` |
-| 승인 화면 표시 | CLI 실경로, `HOME`, 설정 디렉터리 | CLI와 `bwrap`의 실경로, `HOME`, 설정 디렉터리 | `herdr-review.mjs:57` `routingDescription().wrapper`, `pr-review.test.mjs` 의 승인 화면 테스트가 이미 확인 |
+| `bwrap` 을 찾지 못함 | `hold` / `routing_environment_unavailable` | 없음 | 없음 |
+| 실제 `bwrap` 이 격리 준비에 실패 | `failed` / `review_boundary_unverified` | 해제 | 해제 |
+| 시작 후 종료를 확인하지 못함 | `hold` / `agent_exit_unconfirmed` | 유지 | 유지 |
 
-- 전: [before/herdr-review-test.txt](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/before/herdr-review-test.txt) — 직접 실행 경로 테스트는 CLI·HOME 두 경우만 검사
-- 후: [after/herdr-review-test.txt](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/after/herdr-review-test.txt) — `cli`·`wrapper`·`home` 세 경우, 27/27 통과
-- RED: [after/red-mutation.txt](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/after/red-mutation.txt) — 직접 실행 재확인에서 래퍼를 승인 시점 값으로 고정한 임시 변이에서 `wrapper` 경우만 실패(`routing_environment_changed` 기대, `undefined` 실제). 변이는 되돌렸습니다.
+수정 전 문서는 `bwrap` 을 사용할 수 없으면 예약을 유지한다고 적었는데, 위의 처음 두 경우와 달랐습니다. 승인 화면과 `transmission.json` 에 `bwrap` 실경로가 표시된다는 설명도 추가했습니다.
+
+## 회귀 테스트
+
+직접 실행 경로의 지문 비교가 `bwrap` 변경을 무시하도록 임시 사본에 결함을 넣고 확인했습니다([스크립트](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/mutation-check.sh)).
+
+| 시점 | `herdr-review.test.mjs` | 결과 |
+| --- | --- | --- |
+| 전 | 27개 통과 | 결함을 잡지 못함 ([원본](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/before/mutation.txt)) |
+| 후 | 26개 통과, 1개 실패 | `wrapper` 경우가 결함을 잡음 ([원본](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/after/mutation.txt)) |
 
 ## 변경 파일
 
-- `skills/pr-review/SKILL.md` — bwrap 보류 두 경우와 승인 화면 bwrap 실경로 표시 (+2 −2)
-- `skills/pr-review/scripts/herdr-review.test.mjs` — fallback 라우팅 테스트에 `wrapper` 경우 추가, fixture 에 bwrap shim 을 둬 호스트 설치와 무관하게 동작 (+7 −2)
+- `skills/pr-review/SKILL.md`: 예약 설명 정정, `bwrap` 경로 표시 추가
+- `skills/pr-review/scripts/herdr-review.test.mjs`: 기존 직접 실행 테스트에 `wrapper` 경우 추가
 
 ## 검증
 
-- `node --test skills/pr-review/scripts/herdr-review.test.mjs` — 27 통과, 0 실패
-- `sh scripts/release-check.sh` — TOTAL 2,543 · 통과 2,541 · 실패 0 · 생략 2, check-shared·capability-bundle·platform-table·verify-distribution 모두 exit 0, `RELEASE_CHECK=pass` ([after/release-check.txt](https://github.com/Mineru98/samsara/blob/main/.issue/525/evidence/after/release-check.txt))
-- `scripts/skill-size.test.mjs` 본문 예산 22,000 B 안(21,999 B). main 이 21,966 B 라 새 문장을 붙이지 않고 기존 문장을 고쳤습니다.
-- 코드 리뷰(issue-review, 독립 서브에이전트): critical 0 · high 0 · medium 0 · low 1
+- `node --test skills/pr-review/scripts/*.test.mjs scripts/skill-size.test.mjs`: 182개 통과, 실패 0개, 건너뜀 0개
+- `SKILL.md` 본문은 예산 22,000 B 안입니다.
+- 코드 리뷰: `ea5d2b3` 대상, critical 0 / high 0 / medium 0 / low 0
 
 ## 남은 이슈
 
-- low (리뷰, 이번 변경 전부터 있음): 옆 테스트 `fallback routing mismatch holds before calling CLI` 가 호스트의 `claude`·`bwrap` 설치에 기대고, `routing_environment_unavailable` 을 직접 확인하는 테스트가 없음 → [#540](https://github.com/Mineru98/samsara/issues/540) (version:0.4.8)
-- macOS·Windows 는 검증하지 않았습니다(이 기계는 Linux). 실제 외부 모델 전송은 하지 않았습니다.
+- `routing_environment_unavailable` 은 자동 테스트가 없고, 위 스크립트로만 확인했습니다.
+
+화면 변경이 없어 스크린샷은 없습니다.

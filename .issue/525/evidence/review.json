@@ -5,20 +5,11 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "56910a5eb31f19acd7ca223271ed6200b9f8b1b8",
-  "reviewedSha": "301bfa7503e7c2681d6ede9321fcebbf786c869f",
+  "reviewedSha": "ea5d2b3c56e7b42b2293b3f0554db90d5e90550a",
   "coverage": {
     "total_files": 1,
     "reviewed_files": 1,
     "skipped_files": []
   },
-  "findings": [
-    {
-      "path": "skills/pr-review/scripts/herdr-review.test.mjs",
-      "start_line": 291,
-      "end_line": 300,
-      "category": "test",
-      "severity": "low",
-      "content": "Pre-existing (unchanged since merge-base 56910a5e, where it sits at line 286), not introduced by this change, non-blocking. 'fallback routing mismatch holds before calling CLI' runs with cwd os.tmpdir() and the host PATH, so it depends on a host `claude` and `bwrap`. Without them, herdr-review.mjs:120 returns reason 'routing_environment_changed' before transport.available() runs, and the test passes without exercising the fallback recheck at herdr-review.mjs:130. Verified: on a scratch copy with the line-130 recheck deleted, the test fails with the host PATH but passes with PATH=/nonexistent. The changed sibling test fixed this same dependency by adding `dir/bwrap` and using `dir` as cwd. Applying the same fixture here (fixture(t,'') plus a bwrap shim, run with PATH=dir:...) would make the test environment-independent."
-    }
-  ]
+  "findings": []
 }
