@@ -1,0 +1,10 @@
+HEAD=d9e56941235e410315f93bffa50b9b151b069ef7 (origin/main c893d35 병합 트리)
+$ node --test scripts/*.test.mjs skills/*/scripts/*.test.mjs
+ℹ tests 1753
+ℹ suites 0
+ℹ pass 1751
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 1462301.025532
