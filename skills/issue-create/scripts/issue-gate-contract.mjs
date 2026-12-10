@@ -1,7 +1,7 @@
 export const GATE_REASON_CODES = [
-  'BLOCKED_BY', 'HAS_OPEN_SUB_ISSUES', 'PARENT_BLOCKED', 'PARENT_CLOSED', 'ISSUE_CLOSED', 'UNVERIFIED',
+  'BLOCKED_BY', 'HAS_OPEN_SUB_ISSUES', 'PARENT_BLOCKED', 'PARENT_CLOSED', 'ISSUE_CLOSED', 'UNVERIFIED', 'DUPLICATE_START_HOLD',
 ];
-export const UNBYPASSABLE = new Set(['PARENT_CLOSED', 'ISSUE_CLOSED']);
+export const UNBYPASSABLE = new Set(['PARENT_CLOSED', 'ISSUE_CLOSED', 'DUPLICATE_START_HOLD']);
 
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 const targetNumber = (n) => positive(n) && n <= 999999;
@@ -119,7 +119,7 @@ function validReason(reason, issue, bypassed) {
       && ((/^#[0-9]+$/.test(entry) && positive(Number(entry.slice(1)))) || httpUrl(entry)));
   }
   if (!reason.issues.every(positive)) return false;
-  if (reason.code === 'ISSUE_CLOSED') return reason.issues.length === 1 && reason.issues[0] === issue;
+  if (reason.code === 'ISSUE_CLOSED' || reason.code === 'DUPLICATE_START_HOLD') return reason.issues.length === 1 && reason.issues[0] === issue;
   if (reason.code === 'PARENT_BLOCKED' || reason.code === 'PARENT_CLOSED') return reason.issues.length === 1;
   return true;
 }
