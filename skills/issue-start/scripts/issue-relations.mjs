@@ -17,7 +17,9 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, isIssueDone, predecessorNumbers } from './issue-common.mjs';
-import { GATE_REASON_CODES, UNBYPASSABLE, validateGateRecord } from './issue-gate-contract.mjs';
+import {
+  GATE_REASON_CODES, GATE_RECORD_VERSION, UNBYPASSABLE, issueTrackerId, sameTarget, validateGateRecord,
+} from './issue-gate-contract.mjs';
 
 export { GATE_REASON_CODES, UNBYPASSABLE };
 /** GitHub 의 sub-issue 중첩 한도(8단)보다 넉넉하게 잡은 조상 순회 한도. 넘으면 UNVERIFIED 다. */
@@ -253,7 +255,22 @@ export function evaluateGate(tracker, number, { allowPendingPredecessors = false
   let gate = 'ready';
   if (reasons.some((r) => r.code !== 'UNVERIFIED')) gate = 'blocked';
   else if (reasons.length) gate = 'unverified';
-  return { issue: n, gate, reasons, bypassed, warnings, blockers, checkedAt: new Date().toISOString() };
+  const queried = found.issue ? issueTrackerId(t.provider, found.issue.url, n) : null;
+  return { issue: n, gate, reasons, bypassed, warnings, blockers, checkedAt: new Date().toISOString(), queried };
+}
+
+/**
+ * evaluateGate 결과를 현재 저장소·트래커(expected, gateTarget)에 적용할 판정으로 바꾼다(#518).
+ * 조회한 대상이 현재와 같다고 확인되지 않으면 UNVERIFIED 사유를 붙여 ready 가 되지 않게 한다.
+ * 이 사유는 선행 우회(bypassed)로 넘길 수 없다. 반환값은 그대로 기록하고 CLI·hook 이 같은 판정을 쓴다.
+ */
+export function targetGate(result, expected) {
+  const { queried = null, ...rest } = result;
+  const target = { code: expected?.code ?? null, tracker: queried };
+  if (sameTarget(target, expected)) return { ...rest, target };
+  const reasons = [...rest.reasons, reason('UNVERIFIED',
+    `#${rest.issue} 판정 대상 확인 실패: 조회한 트래커 ${queried ?? '확인 불가'}, 현재 저장소·트래커 ${expected?.tracker ?? '확인 불가'}`, [rest.issue])];
+  return { ...rest, gate: reasons.some((r) => r.code !== 'UNVERIFIED') ? 'blocked' : 'unverified', reasons, target };
 }
 
 /** 사유 코드를 중복 없이 순서대로. */
@@ -268,13 +285,13 @@ export function gateRecordPath(root, number) {
 
 /** gate 결과를 임시 파일에 쓴 뒤 원자적으로 교체한다. 실패하면 null. */
 export function writeGateRecord(root, result, { command } = {}) {
-  const record = { ...result, schemaVersion: 1, command };
+  const record = { ...result, schemaVersion: GATE_RECORD_VERSION, command };
   const valid = validateGateRecord(record, result.issue);
   const saved = valid ? record : {
-    schemaVersion: 1, command: ['gate', 'fetch', 'worktree'].includes(command) ? command : 'gate',
+    schemaVersion: GATE_RECORD_VERSION, command: ['gate', 'fetch', 'worktree'].includes(command) ? command : 'gate',
     issue: result.issue, gate: 'unverified',
     reasons: [reason('UNVERIFIED', '게이트 기록 계약 검증 실패', [result.issue])],
-    bypassed: [], warnings: [], blockers: [], checkedAt: new Date().toISOString(),
+    bypassed: [], warnings: [], blockers: [], checkedAt: new Date().toISOString(), target: { code: null, tracker: null },
   };
   if (!valid) console.error('✗ 게이트 기록 계약 검증 실패. unverified 기록으로 교체한다.');
   if (!validateGateRecord(saved, result.issue)) return null;

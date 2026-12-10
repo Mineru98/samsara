@@ -92,6 +92,9 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
 
     git(tmp, 'init', '-q', '--bare', '-b', 'main', origin);
     git(tmp, 'clone', '-q', origin, repo);
+    // gate 기록은 origin 설정값을 판정 대상으로 본다(#518). 가짜 gh 의 acme/demo 로 적고 실제 전송은 로컬 bare 로 보낸다.
+    git(repo, 'remote', 'set-url', 'origin', 'https://github.com/acme/demo.git');
+    git(repo, 'config', `url.${origin}.insteadOf`, 'https://github.com/acme/demo.git');
     writeFileSync(path.join(repo, 'a.txt'), 'base\n');
     git(repo, 'add', '.');
     git(repo, 'commit', '-qm', 'base');
