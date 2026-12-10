@@ -284,7 +284,7 @@ test('record names the failing finding and fallback reports a Git failure withou
   const blob = path.join(cwd, '.git', 'objects', oid.slice(0, 2), oid.slice(2));
   const unavailable = path.join(root, 'unavailable-blob');
   await rename(blob, unavailable);
-  await assert.rejects(record(), { code: 2, stderr: /finding #1.*source\.js.*Git 조회 실패/ });
+  await assert.rejects(record(), { code: 3, stdout: 'REVIEW_RECORD_ERROR=git_lookup_failed\n', stderr: /finding #1.*source\.js.*Git 조회 실패/ });
   assert.deepEqual(await finishFallback(request, owner.token), { state: 'failed', reason: 'git_lookup_failed' });
   await assert.rejects(access(path.join(cwd, '.issue/review-runner/active')), { code: 'ENOENT' });
 });
