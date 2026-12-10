@@ -202,21 +202,22 @@ for (const route of ['fallback']) {
   });
 }
 
-test('issue target fallback rejects findings outside the files at the target commit', async (t) => {
-  for (const [finding, state] of [
-    [{ path: 'missing.js', start_line: 1, end_line: 1 }, 'failed'],
-    [{ path: 'source.js', start_line: 1, end_line: 2 }, 'failed'],
-    [{ path: 'source.js', start_line: 1, end_line: 1 }, 'completed'],
-  ]) {
-    const f = await fixture(t);
-    const request = { ...f.request, host: 'agy' };
+test('finish-fallback CLI reports the first invalid location and releases the reservation', async (t) => {
+  const good = { path: 'source.js', start_line: 1, end_line: 1, category: 'bug', severity: 'low', content: 'problem' };
+  for (const [change, reason] of [[{ end_line: 2 }, 'line_out_of_range'], [{ path: 'missing.js' }, 'missing_file']]) {
+    const { request, root } = await fixture(t);
     request.input.preview.merge_base = request.targetSha;
-    const owner = await createReviewRunner()(request);
+    const requestPath = path.join(root, 'request.json');
+    await writeFile(requestPath, JSON.stringify(request));
+    const cli = fileURLToPath(new URL('./run-review.mjs', import.meta.url));
+    const owner = JSON.parse((await execFile(process.execPath, [cli, requestPath])).stdout);
     assert.equal(owner.state, 'fallback');
     await writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: request.targetSha,
       coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] },
-      findings: [{ ...finding, category: 'bug', severity: 'low', content: 'problem' }] }));
-    assert.equal((await finishFallback(request, owner.token)).state, state, JSON.stringify(finding));
+      findings: [good, { ...good, ...change }, { ...good, end_line: 3 }] }));
+    const { stdout } = await execFile(process.execPath, [cli, 'finish-fallback', requestPath, owner.token, '--agent-exited']);
+    assert.deepEqual(JSON.parse(stdout), { state: 'failed', reason: 'fallback_result_invalid', findingNumber: 2, locationReason: reason });
+    await assert.rejects(access(path.join(request.workspacePath, '.issue/review-runner/active')), { code: 'ENOENT' });
   }
 });
 
@@ -268,6 +269,8 @@ test('record names the failing finding and fallback reports a Git failure withou
   const good = { path: 'source.js', start_line: 1, end_line: 1, severity: 'low', category: 'bug', content: 'problem' };
   const save = (findings) => writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: request.targetSha,
     coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] }, findings }));
+  await save([good, { ...good, start_line: 2 }, { ...good, category: 'unknown' }]);
+  await assert.rejects(record(), { code: 2, stderr: /^(?![\s\S]*category).*finding #2.*source\.js.*end_line.*start_line/u });
   await save([good, { ...good, end_line: 2 }]);
   await assert.rejects(record(), { code: 2, stderr: /finding #2.*source\.js.*1-2.*줄 범위/ });
   await save([good]);

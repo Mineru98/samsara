@@ -6,7 +6,7 @@ import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
-import { validFindingLocation, validFindingLocations } from './review-runner.mjs';
+import { findingLocationError, validFindingLocations } from './review-runner.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
@@ -36,6 +36,10 @@ exit 2 는 인자·입력 오류다.`;
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low'];
 const LOCATION_ERRORS = {
+  invalid_start_line: 'start_line은 양의 안전한 정수여야 한다',
+  invalid_end_line: 'end_line은 양의 안전한 정수여야 한다',
+  reversed_line_range: 'end_line이 start_line보다 작다',
+  invalid_category: '허용되지 않은 category다',
   invalid_path: '저장소 기준의 파일 경로가 아니다',
   missing_file: '대상 커밋과 merge-base에 파일이 없다',
   line_out_of_range: '파일의 줄 범위를 벗어났다',
@@ -213,8 +217,9 @@ function cmdRecord(opts) {
       || input.findings.some((f) => !nonempty(f?.path) || !nonempty(f?.content))) {
       fail('실행별 결과의 path, reason, content 는 빈 값이 아닌 문자열이어야 한다');
     }
-    if (input.findings.some((finding) => !validFindingLocation(finding))) {
-      fail('실행별 finding 의 start_line 과 end_line 은 순서에 맞는 양의 안전한 정수여야 하며 category 는 허용된 값이어야 한다');
+    for (const [index, finding] of input.findings.entries()) {
+      const reason = findingLocationError(finding);
+      if (reason) fail(`finding #${index + 1} ${JSON.stringify(finding.path)}: ${LOCATION_ERRORS[reason]}`);
     }
   }
   const coverage = input?.coverage ?? {};

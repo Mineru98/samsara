@@ -35,10 +35,16 @@ function validate(request) {
   }
 }
 
+export function findingLocationError(finding) {
+  if (!Number.isSafeInteger(finding?.start_line) || finding.start_line < 1) return 'invalid_start_line';
+  if (!Number.isSafeInteger(finding.end_line) || finding.end_line < 1) return 'invalid_end_line';
+  if (finding.end_line < finding.start_line) return 'reversed_line_range';
+  if (!['bug', 'security', 'performance', 'maintainability', 'test', 'style', 'documentation', 'other'].includes(finding.category)) return 'invalid_category';
+  return null;
+}
+
 export function validFindingLocation(finding) {
-  return Number.isSafeInteger(finding?.start_line) && finding.start_line > 0 &&
-    Number.isSafeInteger(finding?.end_line) && finding.end_line >= finding.start_line &&
-    ['bug', 'security', 'performance', 'maintainability', 'test', 'style', 'documentation', 'other'].includes(finding?.category);
+  return findingLocationError(finding) === null;
 }
 
 function validResult(result, preview) {
@@ -146,20 +152,24 @@ export async function finishFallback(request, token, { timeoutMs = 10000, agentE
     } catch {}
     let failure;
     if (result?.runId !== request.runId || result?.targetSha !== request.targetSha ||
-        !validResult(result, request.input.preview)) failure = 'fallback_result_invalid';
-    else if (!await targetMatches(request, workspace, timeoutMs)) failure = 'target_mismatch';
+        !validResult(result, request.input.preview)) failure = { reason: 'fallback_result_invalid' };
+    else if (!await targetMatches(request, workspace, timeoutMs)) failure = { reason: 'target_mismatch' };
     else if (request.target?.kind === 'pr' && !result.findings.every((finding) => result.coverage.reviewed_paths.includes(finding.path))) {
-      failure = 'fallback_result_invalid';
+      failure = { reason: 'fallback_result_invalid' };
     } else {
       const location = await validFindingLocations(result.findings, { workspace, head: request.targetSha,
         base: request.input.preview.merge_base, sided: request.target?.kind === 'pr' }, timeoutMs);
-      if (!location.ok) failure = ['git_lookup_failed', 'git_timeout'].includes(location.reason) ? location.reason : 'fallback_result_invalid';
+      if (!location.ok) {
+        failure = ['git_lookup_failed', 'git_timeout'].includes(location.reason)
+          ? { reason: location.reason }
+          : { reason: 'fallback_result_invalid', findingNumber: location.index + 1, locationReason: location.reason };
+      }
     }
     if (failure) {
       try { await rm(claim, { recursive: true }); }
       catch { return { state: 'hold', reason: 'claim_release_failed' }; }
       removed = true;
-      return { state: 'failed', reason: failure };
+      return { state: 'failed', ...failure };
     }
     await writeFile(path.join(claim, 'ready'), '', { flag: 'wx', mode: 0o600 });
     return { state: 'completed', resultPath: request.resultPath, token };
