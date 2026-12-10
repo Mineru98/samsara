@@ -1,24 +1,10 @@
-검증한 구현 HEAD: 59f7a839ddfb6290b8aea217e5898eb601cb61cc
-명령: sh scripts/release-check.sh
-고정 HEAD에서 연속 실행한 로그 중 두 테스트 파일과 전체 집계, 종료 판정을 발췌했다. 부하는 각 실행 시작 시점의 1분·5분·15분 평균이다. #515와 같은 부하를 재현했다는 뜻은 아니다.
+#547 과거 전체 검사 | 구현 커밋 59f7a839
 
-run-1.log SHA-256: af505fe1cfb1a40c0d305813d7836f689cc5877179a94233355f310b62a81c8c
-load average: 10.54, 13.86, 18.41
-scripts/release-check.test.mjs tests=18 pass=18 fail=0 skipped=0 todo=0 exit=0
-skills/issue-plan/scripts/issue-plan-register.test.mjs tests=103 pass=103 fail=0 skipped=0 todo=0 exit=0
-TOTAL tests=2555 pass=2553 fail=0 skipped=2 todo=0
-RELEASE_CHECK=pass
+같은 커밋에서 release-check를 세 번 연속 실행해 모두 통과했다. 매회 총 2,555건 중 2,553건 통과, 실패 0건, 건너뜀 2건이었다. release-check 회귀 테스트 18건과 issue-plan-register 테스트 103건은 매회 모두 통과했다.
 
-run-2.log SHA-256: 5791c3fc3cbada173f44672ff49db4e8fcb752597f38504c83659c3977a6ef2b
-load average: 14.05, 15.13, 16.85
-scripts/release-check.test.mjs tests=18 pass=18 fail=0 skipped=0 todo=0 exit=0
-skills/issue-plan/scripts/issue-plan-register.test.mjs tests=103 pass=103 fail=0 skipped=0 todo=0 exit=0
-TOTAL tests=2555 pass=2553 fail=0 skipped=2 todo=0
-RELEASE_CHECK=pass
+실행별 시작 시점의 평균 부하 (1분 / 5분 / 15분)
+1회: 10.54 / 13.86 / 18.41
+2회: 14.05 / 15.13 / 16.85
+3회: 22.51 / 18.62 / 17.05
 
-run-3.log SHA-256: 689a06c7b2f1be2753fe5db17f26dc1b187410e3c35c083316cbb8e5361f7747
-load average: 22.51, 18.62, 17.05
-scripts/release-check.test.mjs tests=18 pass=18 fail=0 skipped=0 todo=0 exit=0
-skills/issue-plan/scripts/issue-plan-register.test.mjs tests=103 pass=103 fail=0 skipped=0 todo=0 exit=0
-TOTAL tests=2555 pass=2553 fail=0 skipped=2 todo=0
-RELEASE_CHECK=pass
+이 값은 각 실행의 시작 시점만 설명한다. #515의 부하를 재현했거나 실패 원인을 해소했다는 증거가 아니다. 현재 보정에 대한 실행 결과는 포함하지 않는다.
