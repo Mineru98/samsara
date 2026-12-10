@@ -1,0 +1,18 @@
+HEAD=21af377e32c5b16d26698048b3a49c57fdb65d30 (origin/main 484d6be 병합 트리)
+$ node --test scripts/*.test.mjs skills/*/scripts/*.test.mjs
+exit=1
+ℹ tests 1758
+ℹ suites 0
+ℹ pass 1750
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 1336407.187668
+✖ issue-create가 없는 독립 설치에서 이전 ledger의 정리된 본문만 채택한다 (24796.168286ms)
+✖ Project 권한이 없으면 쓰기 전에 중단하고 갱신 명령을 안내한다 (46582.998733ms)
+✖ sync는 사용자가 바꾼 보기 설정을 보존하며 상태를 갱신한다 (52457.191814ms)
+✖ 계획 밖 선행의 누락된 선행 구역은 빈 관계로 처리한다 (26636.046828ms)
+✖ 공개 CLI는 프로젝트를 생성하고 재실행 쓰기 없이 이슈 상태와 Wave를 동기화한다 (45727.398861ms)
+✖ 새 프로젝트 dry-run은 Status 옵션 변경 계획을 표시한다 (58240.400044ms)
+위 6건은 모두 skills/issue-plan/scripts/issue-plan-register.test.mjs 의 gh stub 0.5초 TIMEOUT 이다. 이 브랜치는 skills/issue-plan 을 건드리지 않는다. 단독 재실행 103/103 통과: plan-register-rerun-fix3.txt

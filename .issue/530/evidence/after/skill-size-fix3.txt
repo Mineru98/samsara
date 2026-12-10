@@ -1,0 +1,13 @@
+HEAD=21af377e32c5b16d26698048b3a49c57fdb65d30
+SKILL.md bytes 21881
+$ node --test scripts/skill-size.test.mjs
+✔ SKILL.md 본문은 agy 로더 상한(24,000 B)보다 2,000 B 낮은 예산 안에 있다 (2.149567ms)
+✔ SKILL.md 가 가리키는 references/*.md 는 (다른 스킬을 가리키면 그 스킬에) 모두 있다 (2.160264ms)
+✔ 교차 스킬 참조 판정 예시 (0.167836ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+$ node --test skills/herdr-orch/scripts/start-tab.test.mjs skills/herdr-orch/scripts/herdr-lookup.test.mjs
+ℹ tests 32
+ℹ pass 32
+ℹ fail 0

@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "c893d3596e198a96d6bf8aa83ccbbdc02be70c4b",
-  "reviewedSha": "d9e56941235e410315f93bffa50b9b151b069ef7",
+  "mergeBase": "484d6be8e8d45e497a4c12f962111e0ac2128403",
+  "reviewedSha": "21af377e32c5b16d26698048b3a49c57fdb65d30",
   "coverage": {
     "total_files": 3,
     "reviewed_files": 3,
@@ -14,35 +14,35 @@
   "findings": [
     {
       "path": "skills/herdr-orch/scripts/start-tab.sh",
-      "start_line": 89,
-      "end_line": 95,
-      "category": "bug",
-      "severity": "medium",
-      "content": "슬래시 프롬프트 경로가 `herdr agent prompt` 를 `pane send-text` + `agent send-keys enter` 로 바꾸면서 blocked agent 보호가 빠졌다. herdr 0.9.5 의 `agent prompt --help` 는 agent 가 이미 blocked 면 입력을 보내기 전에 agent_blocked 로 거절한다고 적고 있고, 79행 기동 대기 루프는 `blocked` 에서도 빠져나온다. 이전 코드는 이때 아무 입력 없이 NOT_STARTED:blocked 로 끝났다. 지금은 gate 가 아는 세 화면(신뢰·hooks·업데이트) 밖의 대화상자가 떠 있으면 send-text 로 글자를 넣고, `[Pasted` 가 없으니 1.5초 timeout 뒤 `agent send-keys enter` 로 커서가 놓인 선택지를 고른다. send-keys 는 blocked agent 에도 들어간다(tab-launch.md '질문 대리 키 조작' 이 blocked 질문에 이 방식으로 답한다). 22행 'The script never answers these screens itself' 와 어긋나고, 기본 착수 프롬프트 `/issue-start #N` 이 모두 이 경로를 탄다. send-text 전에 `herdr agent get` 상태(또는 루프의 `$s`)가 blocked 면 보내지 않고 실패로 돌려 NOT_STARTED:blocked 로 끝내고, stub 의 pane get 이 blocked 일 때 send-text·send-keys 호출이 없음을 확인하는 테스트를 더한다."
-    },
-    {
-      "path": "skills/herdr-orch/scripts/start-tab.sh",
-      "start_line": 67,
-      "end_line": 67,
+      "start_line": 69,
+      "end_line": 69,
       "category": "bug",
       "severity": "low",
-      "content": "오래된 프롬프트 파일 정리(`find ... -delete`)가 `set -euo pipefail` 아래에서 실패하면 기동 전체가 exit 1 로 끝난다. 정리는 agent 이름별 lock 안에서 돌기 때문에 이름이 다른 긴 프롬프트 기동 둘이 같은 오래된 파일을 동시에 지울 수 있다. 진 쪽 GNU find 는 'No such file or directory' 를 내고 exit 1 이다(GNU findutils 4.10.0 에서 find -delete 두 개를 같은 파일들에 동시에 돌려 진 쪽 rc=1 을 재현). 그러면 tab 을 만들기 전에, 19행 문서가 약속한 `✗ <원인>` 줄 없이 find 의 원시 오류만 남기고 멈춘다. 정리는 부수 작업이니 `-ignore_readdir_race` 를 붙이거나 `2>/dev/null || true` 로 정리 실패가 기동을 막지 않게 한다."
+      "content": "이전 라운드의 low 지적이 21af377 에도 그대로 남아 있다. set -euo pipefail 아래의 `find ... -mtime +7 -delete` 는 이름이 다른 긴 프롬프트 기동 둘이 같은 오래된 파일을 함께 지우면 진 쪽이 'No such file or directory' 로 exit 1 이고, 스크립트는 ✗ 한 줄 없이 exit 1 로 끝난다. tab 도 만들지 않는다. 실측: GNU findutils 4.10.0 에서 9일 된 파일 3000개에 find -delete 두 개를 동시에 돌리니 10회 중 10회 한쪽이 0 이 아닌 코드로 끝났다. 정리는 부수 작업이니 `2>/dev/null || true` 로 기동을 막지 않게 한다."
     },
     {
       "path": "skills/herdr-orch/scripts/start-tab.sh",
-      "start_line": 67,
-      "end_line": 67,
+      "start_line": 26,
+      "end_line": 27,
       "category": "documentation",
       "severity": "low",
-      "content": "25행 주석('files older than 7 days')과 references/tab-launch.md('7일 넘은')는 7일이 지나면 지운다고 하지만, `-mtime +7` 은 경과 일수의 소수점을 버린 값이 7보다 클 때, 즉 만 8일 이상일 때만 맞는다. GNU find 4.10.0 에서 7일 12시간 된 파일은 남고 8일 된 파일만 지워졌다. start-tab.test.mjs 153행 테스트도 8일 전 파일만 써서 이 경계를 고정하지 않는다. 7일을 의도했다면 `-mmin +10080` 으로 바꾸고, 아니면 문서를 '8일' 로 고친다."
+      "content": "이전 라운드의 low 지적이 그대로 남아 있다. 27행 주석과 tab-launch.md 64행은 '7일 넘은' 파일을 지운다고 하지만 69행 `-mtime +7` 은 만 8일 이상만 지운다. 실측: GNU find 4.10.0 에서 mtime 을 epoch 로 정한 7일 12시간 파일은 남고 8일 1시간 파일만 지워졌다. 7일이 의도면 `-mmin +10080` 을 쓰고, 아니면 문서를 8일로 고친다. start-tab.test.mjs 168행은 8일 전 파일만 써서 이 경계를 고정하지 않는다."
     },
     {
       "path": "skills/herdr-orch/scripts/start-tab.test.mjs",
-      "start_line": 105,
-      "end_line": 193,
+      "start_line": 204,
+      "end_line": 208,
       "category": "test",
       "severity": "low",
-      "content": "이번 변경으로 submit() 이 프롬프트가 `/` 로 시작하는지에 따라 두 경로로 갈렸는데(start-tab.sh 61·90행), `/` 로 시작하지 않는 프롬프트가 `herdr agent prompt` 로 가고 send-text·`[Pasted` 확인·파일 분리를 타지 않는다는 결정적 테스트가 없다. run() 의 기본 프롬프트가 '/issue-start' 라 기존·신규 테스트가 전부 슬래시 경로만 지난다. 비슬래시 `$issue-start` 는 LIVE 테스트에만 나오는데, 233행 테스트는 두 실행 중 어느 쪽이 lock 을 잡을지 정해져 있지 않고 244행 테스트는 tab 생성 전에 exit 4 로 끝난다. 그래서 `/` 조건이 깨져도(예: codex 의 700자 넘는 `$issue-merge` 프롬프트를 파일로 옮기거나 send-text 로 보냄) 실패하는 테스트가 없다. '$issue-start #901' 과 700자 넘는 비슬래시 프롬프트로, calls 에 `agent prompt` 가 있고 `pane send-text` 가 없으며 prompts 디렉터리가 비어 있음을 확인하는 테스트를 더한다."
+      "content": "새로 찾은 빈틈이다. 상태 조회 실패 경우는 206행의 get-fails 표시 하나뿐이다. 이 표시는 모든 agent get 을 실패시키므로 첫 지점(start-tab.sh 99행, send-text 전)의 STATUS_UNKNOWN 만 확인한다. 이번 보정의 요구는 send-text·Enter·Enter 재전송 세 지점 모두 STATUS_UNKNOWN 으로 멈추는 것이다. 실측: start-tab.sh 103행(Enter 직전) 또는 111행(재전송 직전)의 unblocked 를 '조회 실패면 차단 아님으로 보고 Enter 를 보내는' 검사로 바꾼 사본 각각에서 start-tab.test.mjs 와 herdr-lookup.test.mjs 32개가 모두 통과했다. 두 지점에서 조회가 실패하면 send-text 로 넣은 글자가 이미 입력창에 있으니 Enter 가 새면 손해가 크다. 고칠 방향: 'send-text 뒤에는 agent get 이 실패', '첫 send-keys enter 뒤에는 agent get 이 실패' 처럼 사건에 묶인 표시를 stub 에 두고, STATUS_UNKNOWN·exit 3·Enter 횟수를 단언하는 경우 둘을 표에 더한다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.test.mjs",
+      "start_line": 23,
+      "end_line": 26,
+      "category": "test",
+      "severity": "low",
+      "content": "이전 라운드의 low 지적이 그대로 남아 있다. agent get stub 은 호출마다 status 파일의 첫 줄을 꺼내는 큐라서, 207행 표 항목('idle','blocked')과 218행 테스트('idle','idle','blocked')가 상태 조회 호출 횟수에 묶인다. 실측: 21af377 사본의 gate() 에 결과를 버리는 `herdr agent get` 한 번을 더하면(관찰 가능한 동작은 같다) 이 두 테스트가 실패한다. '입력 뒤 blocked' 는 pane send-text 가, '재전송 직전 blocked' 는 첫 send-keys enter 가 표시 파일을 남기고, agent get 이 그 파일을 보고 blocked 를 돌려주게 하면 사건에 묶인 행동 테스트가 된다. 새 225행 테스트는 status 한 줄만 써서 큐를 소비하지 않으니 이 문제가 없다."
     }
   ]
 }
