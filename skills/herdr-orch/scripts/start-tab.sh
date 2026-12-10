@@ -8,11 +8,11 @@
 #   exit 2  TRUST_PROMPT   folder trust screen is up; the prompt was not (or may not have been) taken
 #   exit 2  HOOKS_REVIEW   codex "hooks need review" screen is up
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
-#   exit 2  BLOCKED        blocked before slash text, its first Enter, or either path's retry Enter; that input was not sent
+#   exit 2  BLOCKED        Herdr blocked the prompt, or the agent was blocked before slash input or a retry Enter
 #   exit 2  (no stdout) ✗ <cause> and usage on stderr  bad arguments; herdr is not called
 #   exit 3  NOT_STARTED:<status>  start not confirmed; one retry only if the editor still holds the prompt (unknown on lookup failure)
 #   exit 3  PASTED               the slash prompt was folded into [Pasted ...] in the input box; it was not submitted
-#   exit 3  SEND_FAILED          could not send or confirm the slash prompt in the editor; Enter was not sent
+#   exit 3  SEND_FAILED          prompt or Enter delivery failed, or slash text could not be confirmed; do not retry
 #   exit 3  ALREADY_WORKING      working before slash text or its first Enter; that input was not sent
 #   exit 3  STATUS_UNKNOWN       missing, unrecognized or unreadable status before slash input or either path's retry; no input sent
 #   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
@@ -25,7 +25,7 @@
 #   The script never answers these screens itself; see SKILL.md step 1.
 #   If the prompt text is left in the input box (Enter was dropped), it sends enter once and checks again.
 #   A slash prompt over 700 chars keeps "/<command> [#N ...] <file> ..." and moves the rest to a new 0600 file
-#   .issue/herdr/prompts/prompt-<random> (exclusive creation; files older than 7 days are removed on the next long launch):
+#   .issue/herdr/prompts/prompt-<random> (exclusive creation; files at least 8 days old are removed on the next long launch):
 #   Claude Code folds input over 800 chars into [Pasted text #N] and runs it as plain text, not as the command (#530).
 #   START_TIMEOUT_MS: how long to wait for working after the prompt (default 15000).
 set -euo pipefail
@@ -94,13 +94,23 @@ ready() {
   esac
 }
 input_state() {
-  local offset; offset=$(herdr pane get "$P" | j 'd["result"]["pane"]["scroll"]["offset_from_bottom"]') || return 1
-  [ "$offset" = 0 ] || return 1
-  herdr pane read "$P" --source visible --lines 60 --format ansi | python3 -I "$(dirname "$0")/prompt-input.py" "$SEND"
+  local agent; agent=$(herdr pane get "$P" | j 'd["result"]["pane"]["agent"] if d["result"]["pane"]["scroll"]["offset_from_bottom"] == 0 else ""') || return 1
+  case "$agent" in claude|codex) ;; *) return 1;; esac
+  herdr pane read "$P" --source visible --lines 60 --format ansi | python3 -I "$(dirname "$0")/prompt-input.py" "$SEND" "$agent"
+}
+send_enter() {
+  herdr agent send-keys "$NAME" enter >/dev/null || { gate; echo "$NAME $T $P SEND_FAILED"; exit 3; }
 }
 submit() {
-  [ "${SEND:0:1}" = / ] || { herdr agent prompt "$NAME" "$SEND" --wait --until working --timeout "$TO" >/dev/null 2>&1; return; }
   local e
+  if [ "${SEND:0:1}" != / ]; then
+    if ! e=$(herdr agent prompt "$NAME" "$SEND" 2>&1 >/dev/null); then
+      gate
+      if [ "$(j 'd["error"]["code"]' <<<"$e" || true)" = agent_blocked ]; then echo "$NAME $T $P BLOCKED"; exit 2; fi
+      echo "$NAME $T $P SEND_FAILED"; exit 3
+    fi
+    return 0
+  fi
   ready
   herdr pane send-text "$P" "$SEND" >/dev/null || { echo "$NAME $T $P SEND_FAILED"; exit 3; }
   if ! e=$(herdr pane wait-output "$P" --source visible --lines 60 --regex '\[Pasted (text|Content)' --timeout 1500 2>&1 >/dev/null); then
@@ -113,17 +123,19 @@ submit() {
     *) echo "$NAME $T $P SEND_FAILED"; exit 3;;
   esac
   ready
-  herdr agent send-keys "$NAME" enter >/dev/null && herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1
+  send_enter
 }
+wait_working() { herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; }
 gate
-if submit; then echo "$NAME $T $P working"; exit 0; fi
+submit
+if wait_working; then echo "$NAME $T $P working"; exit 0; fi
 gate
 # Enter dropped during startup: the prompt sits in the input box and the agent is not working
 input=$(input_state) || input=unknown
 if [ "$input" = match ]; then
   ready resend
-  herdr agent send-keys "$NAME" enter >/dev/null
-  if herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; then echo "$NAME $T $P working"; exit 0; fi
+  send_enter
+  if wait_working; then echo "$NAME $T $P working"; exit 0; fi
   gate
 fi
 st=$(herdr agent get "$NAME" 2>/dev/null | j 'd["result"]["agent"]["agent_status"] or "unknown"') || st=unknown

@@ -59,7 +59,7 @@ ORCH=codex scripts/start-tab.sh issue-<N> "#<N> start[6.1 terra]: <짧은 제목
 
 `ORCH=codex` 일 때 `start-tab.sh` 의 기본 실행 명령은 `cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high` 다. 다른 모델로 띄울 때만 `LAUNCH="<명령>"` 을 앞에 붙인다.
 
-- 출력 상태·exit, 이름 lock, 첫 프롬프트 재시도는 `references/tab-launch.md` 를 따른다. `$issue-start` 도 입력창에서 보낸 원문을 확인한 경우에만 스크립트가 Enter 를 한 번 더 보낸다. 출력 기록은 제출 근거가 아니다. 시작 여부가 불분명하면 tab 을 닫거나 직접 재제출하지 않는다.
+- 출력 상태·exit, 이름 lock, 첫 프롬프트 재시도는 `references/tab-launch.md` 를 따른다. `$issue-start` 제출은 성공하고 `working` 대기만 실패했을 때, 입력창에 원문이 남아 있어야 Enter 를 한 번 더 보낸다. 구분선이 없는 화면에서는 `›` 입력란의 배경과 하단 상태줄로 입력창을 식별한다. 출력 기록에 남은 `›` 줄만으로는 제출하지 않는다. 시작 여부가 불분명하면 tab 을 닫거나 직접 재제출하지 않는다.
 - `working` 판정 대기는 기본 15초이고 `START_TIMEOUT_MS=<ms>` 로 바꾼다. 근거는 `references/tab-launch.md`.
 - `UPDATE_PROMPT` 면 codex "Update available" 화면이 떠 있는 것이다. 업데이트는 스크립트도 오케스트레이터도 스스로 고르지 않는다.
   3 질문 대리처럼 `[#<N> tab 질문 대리] codex <현재> → <새 버전> 업데이트 화면입니다. 어떻게 할까요?` 를 일반 메시지로 묻고(선택지 `건너뛰기 (권장)` / `이 버전은 건너뛰기` / `업데이트`) 턴을 끝낸다.

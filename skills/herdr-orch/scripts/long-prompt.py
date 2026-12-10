@@ -10,15 +10,17 @@ import time
 
 def split_targets(prompt, agent):
     command, rest = re.fullmatch(r'(\S+)(.*)', prompt, re.S).groups()
-    kind = command.removeprefix('/').removeprefix('samsara:')
+    kind = re.sub(r'^/(?:samsara:)?', '', command)
     targets = [command]
     if kind in ('issue-start', 'issue-end', 'issue-review', 'issue-merge'):
-        while (m := re.match(r'\s*(#?[0-9]+)(?=$|\s|,(?:\s|#?[0-9]|$))', rest)):
+        while (m := re.match(r'[ \t]*(#?[0-9]+)(?=$|\s|,(?:\s|#?[0-9]|$))', rest)):
             token = m[1]
             if not token.startswith('#') and kind != 'issue-merge' and agent != 'issue-' + token:
                 break
             targets.append(token)
-            rest = rest[m.end():].removeprefix(',')
+            rest = rest[m.end():]
+            if rest.startswith(','):
+                rest = rest[1:]
             if kind != 'issue-merge':
                 break
     body = re.sub(r'^[ \t]*(?:\r?\n)?', '', rest, count=1)

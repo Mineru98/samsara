@@ -14,15 +14,16 @@ case "$1 $2" in
   "agent list") [ -e "$STUB_FIX/list-fails" ] && exit 1; cat "$STUB_FIX/agents.json";;
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "pane get") scroll=0; [ -e "$STUB_FIX/scrolled" ] && [ -e "$STUB_FIX/attempted" ] && scroll=4
-    printf '{"result":{"pane":{"agent":"claude","agent_status":"idle","scroll":{"offset_from_bottom":%d}}}}\\n' "$scroll";;
+    kind=claude; [ -f "$STUB_FIX/codex-screen" ] && kind=codex
+    printf '{"result":{"pane":{"agent":"%s","agent_status":"idle","scroll":{"offset_from_bottom":%d}}}}\\n' "$kind" "$scroll";;
   "pane send-text") [ -e "$STUB_FIX/send-fails" ] && exit 1; printf '%s' "$4" > "$STUB_FIX/sent.txt";;
   "pane wait-output") case "$*" in *Pasted*)
     [ -e "$STUB_FIX/observe-fails" ] && { echo '{"error":{"code":"pane_not_found","message":"pane not found"}}' >&2; exit 1; }
     if [ -e "$STUB_FIX/pasted" ] || grep -Eq '\\[Pasted (text|Content)' "$STUB_FIX/sent.txt"; then exit 0; fi
     echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;; esac;;
   "pane read")
-    text=$(cat "$STUB_FIX/sent.txt" 2>/dev/null); prefix=❯
-    [ -e "$STUB_FIX/agent-prompt" ] && prefix=›
+    if [ -f "$STUB_FIX/codex-screen" ]; then cat "$STUB_FIX/codex-screen"; exit; fi
+    text=$(cat "$STUB_FIX/sent.txt" 2>/dev/null)
     if [ -e "$STUB_FIX/attempted" ]; then
       if [ -e "$STUB_FIX/output-only" ]; then printf '❯ %s\\n● Done\\n' "$text"; text=; fi
       if [ -e "$STUB_FIX/wrong-tail" ]; then text="$text changed"; fi
@@ -30,7 +31,7 @@ case "$1 $2" in
     fi
     if [ -e "$STUB_FIX/pasted" ]; then printf '❯ %s\\n● 이전 출력\\n' "$text"; text='[Pasted text #1]'; fi
     [ -e "$STUB_FIX/unframed" ] && { printf '❯ %s\\n' "$text"; exit; }
-    printf '──────────────────────────────────\\n%s ' "$prefix"
+    printf '──────────────────────────────────\\n❯ '
     if [ -e "$STUB_FIX/wrap" ]; then printf '%s' "\${text/prompt-/pro$'\\n  'mpt-}"; else printf '%s' "$text"; fi
     printf '\\n──────────────────────────────────\\n  ? for shortcuts\\n';;
   "agent get") [ -e "$STUB_FIX/get-fails" ] && exit 1
@@ -39,8 +40,10 @@ case "$1 $2" in
     st=$(cat "$STUB_FIX/$state" 2>/dev/null) || st=idle
     [ "$st" = lookup-failed ] && exit 1
     case $st in "{"*) echo "$st";; *) echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"$st\\"}}}";; esac;;
-  "agent send-keys") touch "$STUB_FIX/attempted";;
-  "agent prompt") printf '%s' "$4" > "$STUB_FIX/sent.txt"; touch "$STUB_FIX/attempted" "$STUB_FIX/agent-prompt"; [ -e "$STUB_FIX/wait-fails" ] && exit 1; if [ -e "$STUB_FIX/drop-first" ]; then rm "$STUB_FIX/drop-first"; exit 1; fi; :;;
+  "agent send-keys") touch "$STUB_FIX/attempted"; [ ! -e "$STUB_FIX/keys-fail" ];;
+  "agent prompt") touch "$STUB_FIX/attempted"
+    if [ -f "$STUB_FIX/refusal" ]; then cat "$STUB_FIX/refusal" >&2; exit 1; fi
+    printf '%s' "$4" > "$STUB_FIX/sent.txt";;
   "agent wait") [ -e "$STUB_FIX/wait-fails" ] && exit 1; if [ -e "$STUB_FIX/drop-first" ]; then rm "$STUB_FIX/drop-first"; exit 1; fi; :;;
   *) :;;
 esac
@@ -273,6 +276,8 @@ for (const [marks, result, count] of [
 
 for (const [command, args, expectedArgs, body] of [
   ['/issue-merge', '530 531', '530 531', '설명\n둘째 줄'],
+  ['/issue-merge', '#530', '#530', '3 단계로 검토'],
+  ['/samsara:issue-merge', '#530,', '#530', '#531 다음 회차'],
   ['/samsara:issue-merge', '#530,#531, #532', '#530 #531 #532', '설명\n  들여쓰기'],
   ['/issue-start', '3 단계로', '', '3 단계로'],
   ['/issue-start', '901', '901', '  들여쓴 첫 줄\n\n둘째 문단'],
@@ -311,6 +316,77 @@ for (const [marks, result, count] of [[[], 'working', 1], [['output-only'], 'NOT
     assert.equal(enters(r), count);
   });
 }
+
+// Codex 0.175.0, Herdr 0.9.3 `pane read --source visible --format ansi`, 79 columns.
+const reset = '\x1b[0m';
+const paint = '\x1b[38;5;231m\x1b[48;5;237m';
+const codexPadding = reset + paint + ' '.repeat(79) + reset;
+const codexEditor = [
+  codexPadding,
+  reset + '\x1b[1m' + paint + '›' + reset + paint + ' $issue-start #901'.padEnd(78) + reset,
+  reset + paint + '  Review the change'.padEnd(79) + reset,
+  codexPadding,
+].join('\n');
+const codexFooter = '  \x1b[38;5;223mgpt-5.3-codex default\x1b[38;5;248m · \x1b[38;5;151m/tmp/repo' + reset;
+for (const [name, editor, result, count] of [
+  ['현재 입력', codexEditor, 'working', 1],
+  ['출력에만 원문', codexEditor.replace('$issue-start #901', 'Another draft'), 'NOT_STARTED:idle', 0],
+  ['현재 입력은 빈 칸', codexEditor.replace('$issue-start #901', '').replace('Review the change', ''), 'NOT_STARTED:idle', 0],
+  ['흐린 제안', codexEditor.replace('$issue-start', '\x1b[2m$issue-start'), 'NOT_STARTED:idle', 0],
+  ['상태줄이 없는 출력', '', 'NOT_STARTED:idle', 0],
+]) {
+  test(`Codex 구분선 없는 입력창 복구 / ${name}`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      prompt: '$issue-start #901\nReview the change', marks: ['drop-first'],
+      setup(_, root) {
+        writeFileSync(path.join(root, 'codex-screen'), [codexEditor, '• Previous response', editor, editor && codexFooter].join('\n'));
+      },
+    });
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.status, count ? 0 : 3, r.stderr);
+    assert.equal(enters(r), count);
+  });
+}
+
+for (const [name, editor, result] of [
+  ['구분선 없는 입력', codexEditor.replace('$issue', '/issue'), 'working'],
+  ['구분선 있는 입력', '──────────\n› /issue-start #901\n  Review the change\n──────────', 'working'],
+  ['기록에만 슬래시 명령', codexEditor, 'SEND_FAILED'],
+]) {
+  test(`Codex 첫 Enter / ${name}`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      prompt: '/issue-start #901\nReview the change', setup(_, root) {
+        writeFileSync(path.join(root, 'codex-screen'), [codexEditor.replace('$issue', '/issue'), '• Previous response', editor, codexFooter].join('\n'));
+      },
+    });
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.status, result === 'working' ? 0 : 3, r.stderr);
+    assert.equal(enters(r), result === 'working' ? 1 : 0);
+  });
+}
+
+for (const [code, result, exit] of [['agent_blocked', 'BLOCKED', 2], ['agent_not_found', 'SEND_FAILED', 3]]) {
+  test(`agent prompt 전송 거부 ${code} 뒤 다른 작업이 working 이어도 재시도하지 않는다`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      prompt: '$issue-start #901', setup(repo, root) {
+        statuses('idle', 'idle', 'working')(repo, root);
+        writeFileSync(path.join(root, 'refusal'), JSON.stringify({ error: { code }, id: 'cli:agent:prompt' }));
+      },
+    });
+    assert.equal(r.status, exit, r.stderr);
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.sent, null);
+    assert.doesNotMatch(r.calls, /agent wait |agent send-keys/);
+  });
+}
+
+test('슬래시 첫 Enter 전송 실패 뒤 working 은 해당 명령의 착수가 아니다', (t) => {
+  const r = run(t, [], 'issue-901', { marks: ['keys-fail'], setup: statuses('idle', 'idle', 'working') });
+  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.stdout.trim().split(' ').at(-1), 'SEND_FAILED');
+  assert.equal(enters(r), 1);
+  assert.doesNotMatch(r.calls, /agent wait /);
+});
 
 for (const n of [700, 701]) {
   test(`${n}자 슬래시 명령 파일 분리 경계`, (t) => {

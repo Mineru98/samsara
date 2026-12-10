@@ -57,10 +57,10 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 | `TRUST_PROMPT` | 2 | 1 "폴더 신뢰 화면 처리". 질문 제목은 `[#<N> #<M> tab 질문 대리]` |
 | `HOOKS_REVIEW` | 2 | 아래 "cx tab 동작" 의 hooks 항목 |
 | `UPDATE_PROMPT` | 2 | 1 "codex 업데이트 화면 처리" (실측: astra low·medium tab 에서 첫 프롬프트를 두 번 삼켰다) |
-| `BLOCKED` | 2 | 슬래시 입력·첫 Enter 또는 어느 경로든 재전송 직전에 `blocked` 라 보내지 않았다. `references/tab-launch.md` 의 `BLOCKED` 처리 |
+| `BLOCKED` | 2 | Herdr 가 일반 프롬프트를 차단했거나 슬래시 입력·첫 Enter 또는 재전송 직전에 `blocked` 라 보내지 않았다. `references/tab-launch.md` 의 `BLOCKED` 처리 |
 | `NOT_STARTED:<status>` | 3 | 입력창 일치를 확인하지 못했거나 재전송 뒤에도 착수를 확인하지 못했다. 이미 시작했는지 불분명하면 재제출하거나 닫지 않는다. `agent read <agent> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다. 다시 열 때는 실패한 tab 을 `herdr tab close <tab_id>` 로 먼저 닫는다(그 agent 이름이 남아 있으면 `start-tab.sh` 가 `ALREADY_RUNNING` 으로 막는다). 같은 단계로 한 번 다시 열어도 같으면 사다리 다음 단계로 올리지 말고 묻는다(모델 문제가 아니다) |
 | `PASTED` | 3 | 슬래시 프롬프트가 붙여넣기로 접혀 제출하지 않았다. `references/tab-launch.md` 의 `PASTED` 처리 |
-| `SEND_FAILED` | 3 | 슬래시 프롬프트 입력 전송이나 입력창 확인이 실패해 Enter 를 보내지 않았다. `references/tab-launch.md` 의 `SEND_FAILED` 처리 |
+| `SEND_FAILED` | 3 | 프롬프트나 Enter 전송에 실패했거나 슬래시 입력을 확인하지 못했다. 다시 보내지 않는다. `references/tab-launch.md` 의 `SEND_FAILED` 처리 |
 | `ALREADY_WORKING` | 3 | 슬래시 명령 전송이나 첫 Enter 전에 이미 작업 중이다. 재제출하거나 tab 을 닫지 말고 작업을 확인한다 |
 | `STATUS_UNKNOWN` | 3 | 슬래시 입력 또는 어느 경로든 Enter 재전송 직전에 상태를 확인할 수 없었다. 입력을 보내지 말고 화면과 상태를 확인한다 |
 
