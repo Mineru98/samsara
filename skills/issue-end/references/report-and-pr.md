@@ -316,7 +316,16 @@ gh issue view 59 --json comments \
 | 내가 단 리포트 코멘트가 이미 있다 | `gh issue comment 59 --edit-last --body-file .issue/59/evidence/comment.md` |
 | 없다 | `gh issue comment 59 --body-file .issue/59/evidence/comment.md` |
 
-`gh issue comment` 가 `API rate limit` 으로 거부되면(GraphQL) 새 코멘트는 `gh api -X POST 'repos/{owner}/{repo}/issues/59/comments' -F body=@.issue/59/evidence/comment.md`, 마지막 코멘트 갱신은 `gh api -X PATCH 'repos/{owner}/{repo}/issues/comments/<코멘트 id>' -F body=@.issue/59/evidence/comment.md` 로 같은 본문을 보낸다. 다른 오류는 이미 게시됐을 수 있어 확인한 뒤에만 다시 보낸다.
+`gh issue comment` 가 실패하면 오류 문구가 무엇이든 코멘트가 이미 게시됐을 수 있다. 다시 보내기 전에 같은 본문이 있는지 REST 로 본다.
+
+```bash
+gh api 'repos/{owner}/{repo}/issues/59/comments' --paginate --jq '.[] | [.id, .user.login, .created_at] | @tsv'
+```
+
+- 같은 본문이 있으면 다시 보내지 않는다.
+- 없고 원래 오류가 `API rate limit` 거부(GraphQL)였으면 REST 로 한 번 보낸다. 새 코멘트는 `gh api -X POST 'repos/{owner}/{repo}/issues/59/comments' -F body=@.issue/59/evidence/comment.md`, 마지막 코멘트 갱신은 `gh api -X PATCH 'repos/{owner}/{repo}/issues/comments/<코멘트 id>' -F body=@.issue/59/evidence/comment.md` 다.
+- 확인 조회가 실패하거나, REST 쓰기가 실패하거나, rate limit 이 아닌 오류였으면 다시 보내지 않는다. 모호한 실패로 멈추고 사용자에게 알린다.
+- `gh issue` 에 `-R HOST/OWNER/REPO` 를 줬으면 REST 도 `gh api --hostname HOST 'repos/OWNER/REPO/…'` 로 같은 대상에 보낸다. `-R` 없이 github.com 이 아닌 저장소면 `--hostname` 을 붙인다.
 
 **같은 내용을 새 코멘트로 또 달지 않는다.** `issue-start` → `issue-end` 를 이어서 돌리면 거의 항상 이미 있는 상태이고, 중복 코멘트는 이슈를 읽기 어렵게 만든다.
 
@@ -390,7 +399,17 @@ node <skill>/scripts/issue-end.mjs pr-body-check --issue 59 \
   --body-file .issue/59/evidence/pr-body.md
 ```
 
-`gh pr create` 가 `API rate limit` 으로 거부되면(GraphQL) PR 이 만들어지지 않은 것이다. `pr-body-check` 를 통과한 같은 본문으로 REST 를 부른다. 다른 오류는 PR 이 생겼을 수 있어 `gh api 'repos/{owner}/{repo}/pulls?head={owner}:<브랜치>'` 로 확인한 뒤에만 다시 보낸다.
+`gh pr create` 가 실패하면 오류 문구가 무엇이든 PR 이 이미 만들어졌을 수 있다. 다시 보내기 전에 이 브랜치의 PR 을 REST 로 찾는다.
+
+```bash
+gh api "repos/{owner}/{repo}/pulls?state=all&head={owner}:$(git branch --show-current)" \
+  --jq '.[] | [.number, .state, .html_url] | @tsv'
+```
+
+- PR 이 나오면 새로 만들지 않고 그 PR 을 쓴다.
+- 없고 원래 오류가 `API rate limit` 거부(GraphQL)였으면 `pr-body-check` 를 통과한 같은 본문으로 REST 를 한 번 부른다.
+- 확인 조회가 실패하거나, REST 생성이 실패하거나, rate limit 이 아닌 오류였으면 다시 보내지 않는다. 모호한 실패로 멈추고 같은 조회 결과와 함께 사용자에게 알린다.
+- `-R`·호스트 규칙은 코멘트와 같다.
 
 ```bash
 gh api -X POST 'repos/{owner}/{repo}/pulls' -f base="$BASE" -f head="$(git branch --show-current)" \

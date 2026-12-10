@@ -17,7 +17,9 @@ import { readWorktreeList } from './issue-lock.mjs';
 
 // 열린 PR 전부에 files·checks 를 한 쿼리로 물으면 동시 배치에서 GraphQL 이 거부한다(#504). 목록은 가볍게, 상세는 판정할 PR 만 읽는다.
 const PR_LIST_FIELDS = 'number,title,headRefName,headRefOid,baseRefName,isDraft';
-const PR_DETAIL_FIELDS = 'mergeable,mergeStateStatus,statusCheckRollup,files';
+// 상세는 목록과 다른 시점이라 같은 PR·head·base·열림·non-draft 인지 다시 받아 목록과 맞춘다
+const PR_DETAIL_FIELDS = 'number,state,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files';
+const SNAPSHOT_FIELDS = ['number', 'headRefName', 'headRefOid', 'baseRefName', 'isDraft'];
 const PASSING_CHECK = ['SUCCESS', 'NEUTRAL', 'SKIPPED'];
 const CLEAN_STATES = ['CLEAN', 'HAS_HOOKS', 'UNSTABLE'];
 const UNKNOWN_RETRIES = 7;
@@ -156,6 +158,9 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
     if (pr.isDraft) hold.push('draft PR');
     const detail = details.get(pr.number) ?? null;
     if (detail) {
+      const moved = SNAPSHOT_FIELDS.filter((k) => detail[k] !== pr[k]);
+      if (detail.state !== 'OPEN') moved.push(`state=${detail.state}`);
+      if (moved.length) hold.push(`목록 조회 뒤 PR 이 바뀜(${moved.join(',')}) — 다시 조회`);
       if (detail.mergeable !== 'MERGEABLE') hold.push(`mergeable=${detail.mergeable}`);
       if (!CLEAN_STATES.includes(detail.mergeStateStatus)) hold.push(`mergeState=${detail.mergeStateStatus}`);
       const ci = ciReason(detail.statusCheckRollup ?? [], noCi);

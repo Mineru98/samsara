@@ -46,7 +46,9 @@ switch (cmd) {
       if (s.unknownOnce.includes(n) && !seen.includes(n)) p.mergeable = 'UNKNOWN';
     }
     out({ ...p, number: n, state: s.prState[n] ?? 'OPEN', headRefName: p.headRefName, headRefOid: p.headRefOid,
-      baseRefName: p.baseRefName, baseRefOid: s.baseOid, body: '', mergeCommit: null });
+      baseRefName: p.baseRefName, baseRefOid: s.baseOid, body: '', mergeCommit: null,
+      // detailMoved 의 PR 은 목록을 읽은 뒤 바뀐 것처럼 상세 조회에서만 다른 값을 돌려준다
+      ...(failKey === 'pr view detail' ? s.detailMoved?.[n] : {}) });
     break;
   }
   case 'pr checks': process.stderr.write("no checks reported on the branch\\n"); process.exit(1);
@@ -343,6 +345,25 @@ test('#504 mergeable 이 UNKNOWN 인 PR 이 여럿이어도 그 PR 만 다시 �
   assert.deepEqual(r.json.rows.map((x) => [x.pr, x.verdict]), [[101, 'MERGE'], [102, 'MERGE'], [103, 'MERGE']]);
   assert.deepEqual(readFileSync(path.join(w.tmp, 'gh.json.views'), 'utf8').split('\n').filter(Boolean).map(Number), [101, 102, 103, 101, 102]);
   assert.ok(elapsed < 9000, `UNKNOWN PR 두 개가 5초씩 따로 기다리지 않는다: ${elapsed}ms`);
+});
+
+test('#504 목록과 상세 조회 사이에 PR head·base·draft·상태가 바뀌면 MERGE 가 아니라 다시 조회할 HOLD 다', changed, (t) => {
+  const w = world({ branches: ['feat/1-a', 'feat/2-b', 'feat/3-c', 'feat/4-d', 'feat/5-e'] });
+  t.after(w.cleanup);
+  for (const n of [1, 2, 3, 4, 5]) {
+    w.addIssue(n);
+    w.addPr(100 + n, `feat/${n}-${'abcde'[n - 1]}`);
+  }
+  w.state.detailMoved = { 101: { headRefOid: 'b'.repeat(40) }, 102: { baseRefName: 'other' }, 103: { isDraft: true }, 104: { state: 'CLOSED' } };
+  w.save();
+  const r = candidates(w, ['--owned', '1', '2', '3', '4', '5']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.rows.map((x) => [x.pr, x.verdict]), [[101, 'HOLD'], [102, 'HOLD'], [103, 'HOLD'], [104, 'HOLD'], [105, 'MERGE']]);
+  for (const row of r.json.rows.slice(0, 4)) assert.match(row.reasons.join(' / '), /다시 조회/);
+  assert.deepEqual(r.json.merge_issues, [5]);
+  const s = w.schedule(['--owned', '1', '2', '3', '4', '5']);
+  assert.equal(s.code, 0, s.stderr);
+  assert.equal(w.entry(s.json, 101).status, 'waiting', '바뀐 PR 의 목록 head 로 merge 를 준비하지 않는다');
 });
 
 test('git 조회가 실패하면 로컬 검사를 건너뛰지 않고 HOLD 다(R-03)', changed, (t) => {
