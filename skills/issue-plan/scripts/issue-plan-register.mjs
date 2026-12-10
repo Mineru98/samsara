@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting, STATUS_LABELS } from './issue-common.mjs';
+import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting, STATUS_LABELS, ensureInitialStatusLabel } from './issue-common.mjs';
 import { run } from './issue-exec.mjs';
 import { withLocks, writeFileAtomic } from './issue-lock.mjs';
 
@@ -66,7 +66,9 @@ function status(ctx, data, repo) {
       if (data.repo.toLowerCase() !== repo.toLowerCase()) throw new Error('ledger의 대상 저장소가 현재 저장소와 다르다');
       for (const [key, entry] of entries) {
         try {
-          if (!hasVersionLabel(view(repo, entry.number), ctx.plan.version)) throw new Error(`라벨 누락: ${ctx.plan.version}`);
+          const remote = view(repo, entry.number);
+          if (!validStatus(remote)) labelErrors.push(`${key}: #${entry.number}: 상태 라벨 누락, 중복 또는 알 수 없는 값`);
+          if (!hasVersionLabel(remote, ctx.plan.version)) throw new Error(`라벨 누락: ${ctx.plan.version}`);
         } catch (error) {
           pendingLabels.push(key);
           labelErrors.push(`${key}: ${error.message}`);
@@ -83,7 +85,7 @@ function status(ctx, data, repo) {
   console.log(`TRACKING_PENDING=${tracking ? 1 : 0}`);
   console.log(`VERSION_LABEL_PENDING=${JSON.stringify(pendingLabels)}`);
   for (const error of labelErrors) console.log(`ERROR=${JSON.stringify(error)}`);
-  const complete = !(missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length);
+  const complete = !(missing.length || unresolved.length || pendingMilestone.length || tracking || pendingLabels.length || labelErrors.length);
   console.log(`PLAN_COMPLETE=${complete ? 1 : 0}`);
   return complete;
 }
@@ -366,19 +368,10 @@ function register(ctx, repo, data) {
   }
   const pending = [...ctx.plan.issues.map(issue => data.entries[issue.key]), ...(ctx.plan.trackingIssue ? [data.tracking] : [])];
   if (pending.some(entry => !entry || entry.state === 'failed')) {
-    const label = 'status:open';
-    const exists = () => {
-      try { return listRepositoryLabels(repo, label).some(item => item.name === label); }
-      catch (error) { throw new Error(`${label} 라벨 조회 실패: ${error.message}`); }
-    };
-    if (!exists()) {
-      const { color, description } = STATUS_LABELS[label];
-      try { gh(['label', 'create', label, '--repo', repo, '--color', color, '--description', description]); }
-      catch (error) {
-        if (!/already exists/i.test(error.message)) throw error;
-        if (!exists()) throw new Error(`중복 응답 뒤 정확한 이름의 ${label} 라벨을 찾지 못했다. 저장소 라벨의 대소문자를 확인한다.`);
-      }
-    }
+    ensureInitialStatusLabel(
+      label => listRepositoryLabels(repo, label),
+      (label, { color, description }) => gh(['label', 'create', label, '--repo', repo, '--color', color, '--description', description]),
+    );
   }
   ctx.approvedCreate = labelPlan.create;
   ctx.labelSnapshot = structuredClone(data);

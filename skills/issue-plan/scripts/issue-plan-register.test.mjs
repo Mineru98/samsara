@@ -2329,6 +2329,30 @@ test('본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 �
   assert.match(output(result), /본문|섹션|body/i); assert.equal(createCalls(f.state()).length, 0);
 });
 
+test('완료 ledger의 열린 이슈에 유효한 상태 라벨이 없으면 status는 읽기 전용으로 미완료를 보고한다', t => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f), ledger = path.join(f.dir, 'ledger.json'), before = readFileSync(ledger);
+  const issue = issueFor(f, state, 'P01');
+  const tracking = state.issues.find(item => item.title.startsWith('[Docs] '));
+  issue.labels = issue.labels.filter(label => label.name !== 'status:open');
+  tracking.labels.find(label => label.name === 'status:open').name = 'Status:Open';
+  f.save(state);
+  const invalid = f.run('status');
+  assert.equal(invalid.status, 0, output(invalid));
+  assert.match(invalid.stdout, /^PLAN_COMPLETE=0$/m);
+  for (const key of ['P01', 'tracking']) assert.match(invalid.stdout, new RegExp(`^ERROR=.*${key}:.*상태 라벨`, 'm'));
+  assert.match(invalid.stdout, /^VERSION_LABEL_PENDING=\[\]$/m);
+  assert.deepEqual(remoteWrites(f.state().calls.slice(state.calls.length)), []);
+  assert.deepEqual(readFileSync(ledger), before);
+
+  issue.labels.push({ name: 'status:review' }); tracking.state = 'CLOSED'; f.save(state);
+  const recovered = f.run('status');
+  assert.equal(recovered.status, 0, output(recovered));
+  assert.match(recovered.stdout, /^PLAN_COMPLETE=1$/m);
+  assert.deepEqual(readFileSync(ledger), before);
+});
+
 test('정상 등록은 생성 요청에 상태를 싣고 기존 이슈의 누락은 원격 쓰기 없이 보고한다', t => {
   const f = registrationFixture(t);
   registerAll(f);

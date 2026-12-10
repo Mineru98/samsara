@@ -539,6 +539,20 @@ export function isStatusLabel(name) {
   return /^status:/i.test(String(name ?? ''));
 }
 
+export function ensureInitialStatusLabel(listLabels, createLabel) {
+  const label = 'status:open';
+  const exists = () => {
+    try { return listLabels(label).some(item => item.name === label); }
+    catch (error) { throw new Error(`${label} 라벨 조회 실패: ${redact(error.message)}`); }
+  };
+  if (exists()) return;
+  try { createLabel(label, STATUS_LABELS[label]); }
+  catch (error) {
+    if (!/already exists/i.test(error.message)) throw new Error(`${label} 라벨 생성 실패: ${redact(error.message)}`);
+    if (!exists()) throw new Error(`중복 응답 뒤 정확한 이름의 ${label} 라벨을 찾지 못했다. 저장소 라벨의 대소문자를 확인한다.`);
+  }
+}
+
 /** status 를 걸러낸 성격 라벨만 남긴다. */
 export function typeLabels(labels = []) {
   return labels.filter((l) => !isStatusLabel(l));

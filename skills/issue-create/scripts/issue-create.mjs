@@ -43,7 +43,7 @@ import { bodyErrors, bodySections } from './issue-body.mjs';
 import { redact } from './issue-redact.mjs';
 import {
   git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
-  WORKSPACE_DIR, STATUS_ORDER, STATUS_LABELS, typeLabels, isStatusLabel,
+  WORKSPACE_DIR, STATUS_ORDER, ensureInitialStatusLabel, typeLabels, isStatusLabel,
   predecessorNumbers, successorNumbers, relationMarkdown, dependencyGraph, analyzeDependencies, isIssueDone,
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, resolveProviderConfig, setTrackerStatus } from './issue-tracker.mjs';
@@ -468,28 +468,6 @@ export function ensureVersionLabel(tracker, name) {
 }
 
 /* ----------------------------------------------------------------- create */
-
-function ensureInitialStatusLabel(tracker) {
-  const label = 'status:open';
-  const exists = () => {
-    const { labels, error } = tracker.labelListResult(label);
-    if (error) {
-      console.error(`✗ ${label} 라벨 조회 실패: ${error}`);
-      process.exit(2);
-    }
-    return labels.some(item => item.name === label);
-  };
-  if (exists()) return;
-  const { created, err } = tracker.labelCreate(label, STATUS_LABELS[label]);
-  if (created) return;
-  if (/already exists/i.test(err ?? '')) {
-    if (exists()) return;
-    console.error(`✗ 중복 응답 뒤 정확한 이름의 ${label} 라벨을 찾지 못했다. 저장소 라벨의 대소문자를 확인한다.`);
-  } else {
-    console.error(`✗ ${label} 라벨 생성 실패: ${redact(err || '알 수 없는 오류')}`);
-  }
-  process.exit(2);
-}
 
 function reviewDuplicates(file) {
   const source = path.resolve(file);
@@ -973,7 +951,21 @@ function cmdCreate(root, opts, tracker) {
     process.exit(2);
   }
 
-  if (initialStatus) ensureInitialStatusLabel(tracker);
+  if (initialStatus) {
+    try {
+      ensureInitialStatusLabel(label => {
+        const { labels, error } = tracker.labelListResult(label);
+        if (error) throw new Error(error);
+        return labels;
+      }, (label, spec) => {
+        const { created, err } = tracker.labelCreate(label, spec);
+        if (!created) throw new Error(err || '알 수 없는 오류');
+      });
+    } catch (error) {
+      console.error(`✗ ${error.message}`);
+      process.exit(2);
+    }
+  }
   const attachedVersions = versionLabels.filter((label) => {
     if (opts.requireExistingVersionLabel) {
       if ((tracker.labelList(label) ?? []).some(item => item.name === label)) return true;
