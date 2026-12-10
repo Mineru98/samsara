@@ -175,6 +175,37 @@ test('실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 �
   assert.equal(f.run(['check', '--issue', '7']).status, 0);
 });
 
+test('실행별 record 는 디렉터리로 바뀐 파일의 지적을 merge-base 위치로 검증한다', (t) => {
+  const f = fixture(t);
+  f.git('checkout', '-q', 'main');
+  f.commit('lib.js', '1\n2\n3\n', 'add lib');
+  f.git('checkout', '-q', 'feat/7-x');
+  f.git('merge', '-q', '--no-edit', 'main');
+  const mergeBase = f.git('rev-parse', 'main');
+  f.git('rm', '-q', 'lib.js');
+  const head = f.commit('lib.js/index.js', '1\n', 'split lib');
+  writeFileSync(f.preview, JSON.stringify({ merge_base: mergeBase, to: head, reviewable_count: 2, reviewable_files: [
+    { path: 'lib.js', status: 'deleted', insertions: 0, deletions: 3 },
+    { path: 'lib.js/index.js', status: 'added', insertions: 1, deletions: 0 }] }));
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const file = path.join(f.inputs, 'result.json');
+  const good = { path: 'lib.js', content: 'removed guard', severity: 'medium', start_line: 2, end_line: 3, category: 'bug' };
+  const body = { runId: 'run-1', targetSha: head,
+    coverage: { total_files: 2, reviewed_files: 2, reviewed_paths: ['lib.js', 'lib.js/index.js'], skipped_files: [] }, findings: [good] };
+  writeFileSync(file, JSON.stringify(body));
+  const token = f.reserve(file, head);
+  const run = () => f.run(['record', '--issue', '7', '--target', head, '--input', file,
+    '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main']);
+  writeFileSync(file, JSON.stringify({ ...body, findings: [{ ...good, end_line: 4 }] }));
+  const out = run();
+  assert.equal(out.status, 2, out.stderr);
+  assert.equal(existsSync(saved), false);
+  writeFileSync(file, JSON.stringify(body));
+  const ok = run();
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).findings, [good]);
+});
+
 test('다른 실행이나 대상, 없거나 손상된 결과는 기존 기록을 덮어쓰지 않는다', (t) => {
   const f = fixture(t);
   assert.equal(f.record([]).status, 0);

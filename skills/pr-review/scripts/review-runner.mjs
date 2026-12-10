@@ -61,7 +61,7 @@ function validResult(result, preview) {
 
 async function lineCount(workspace, sha, file, timeoutMs) {
   const entry = await command('git', ['-C', workspace, '--literal-pathspecs', 'ls-tree', '-z', sha, '--', file], timeoutMs, false);
-  if (!entry) return null;
+  if (!entry || /^040000 tree [a-f0-9]+\t([^\0]+)\0$/.exec(entry)?.[1] === file) return null;
   const match = /^(100644|100755) blob ([a-f0-9]+)\t([^\0]+)\0$/.exec(entry);
   if (!match || match[3] !== file) throw new Error('not_a_text_file');
   const size = Number((await command('git', ['-C', workspace, 'cat-file', '-s', match[2]], timeoutMs, false)).trim());
