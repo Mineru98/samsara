@@ -128,7 +128,9 @@ export const gitHost = {
     const identity = codeIdentity(url.out);
     if (!identity) return 'PR 저장소 확인 실패';
     const web = (id) => new URL(id.includes('://') ? id : `https://${id}`);
-    const { host, pathname } = web(identity);
+    const repository = web(identity);
+    const { pathname } = repository;
+    const host = /^(?:ssh|git):\/\//i.test(url.out.trim()) ? repository.hostname : repository.host;
     const localRef = new RegExp(`(?<![\\w./-])#${number}\\b`);
     const jira = trackerId?.startsWith('jira:') && web(trackerId.slice(5));
     const github = trackerId?.startsWith('github:') && web(trackerId.slice(7));
@@ -138,7 +140,7 @@ export const gitHost = {
     const matchesText = (text) => {
       let linked = false;
       const plain = text.replace(/\[[^\]\n]*\]\((https?:\/\/[^)\s]+)\)/gi, ' $1 ')
-        .replace(/(?<![\w./-])(\*{1,2}|_{1,2})(https?:\/\/[^\s<>\])]+?|(?:[\w.-]+\/[\w.-]+)?#\d+)\1(?![\w/-])/gi, '$2')
+        .replace(/(?<![\w./-])(\*{1,2}|_{1,2})(?!\s)(.+?)(?<!\s)\1(?![\w/#-])/g, '$2')
         .replace(/https?:\/\/[^\s<>\])]+/gi, (value) => {
           const address = value.replace(/[.,;:!?]+$/, '');
           if (URL.canParse(address)) {

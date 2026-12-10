@@ -70,8 +70,8 @@ const MIRRORS = [
 test('중복 착수는 다른 원격 브랜치와 브랜치 이름에 번호가 없는 열린 PR을 찾는다', (t) => {
   const f = fixture(t);
   const module = path.join(path.dirname(START), 'issue-tracker.mjs');
-  const check = (tracker = 'github:github.com/example/repo') => {
-    const code = `import { gitHost } from ${JSON.stringify(module)}; console.log(gitHost.duplicateStart(process.cwd(), 7, 'origin', 'fix/7-current', ${JSON.stringify(tracker)}));`;
+  const check = (tracker = 'github:github.com/example/repo', number = 7) => {
+    const code = `import { gitHost } from ${JSON.stringify(module)}; console.log(gitHost.duplicateStart(process.cwd(), ${number}, 'origin', 'fix/7-current', ${JSON.stringify(tracker)}));`;
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: f.repo, env: f.env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout.trim();
@@ -122,6 +122,8 @@ case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}
     ['Related to __#7__', 'github:github.com/example/repo', '열린 PR #31'],
     ['Related to example/repo_#7', 'github:github.com/example/repo_', '열린 PR #31'],
     ['Related to example/repo_#7_', 'github:github.com/example/repo', 'null'],
+    ['Related: https://github.com/example/repo/issues/6,#7', 'github:github.com/example/repo', 'null'],
+    ['Related: https://github.com/example/repo/issues/6, #7', 'github:github.com/example/repo', '열린 PR #31'],
     ['Related to #6,#7', 'github:github.com/example/repo', '열린 PR #31'],
     ['Related to **example/other#7**,#70', 'github:github.com/example/repo', 'null'],
     ['Related to #7', 'github:github.com/example/other', 'null'],
@@ -137,6 +139,8 @@ case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}
     reply(body);
     assert.equal(check(tracker), expected, body);
   }
+  reply('Related: _#7 and #8_');
+  assert.deepEqual([check(), check(undefined, 8)], ['열린 PR #31', '열린 PR #31']);
   f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/fix/82-backport-7');
   reply('Refs #7');
   assert.equal(check('jira:https://jira.example/DEV'), 'null');
@@ -148,6 +152,13 @@ case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}
   assert.equal(check('github:https://ghe.example/example/repo'), '열린 PR #31');
   assert.equal(check('github:https://ghe.example:8443/example/repo'), 'null');
   assert.equal(check('github:https://other.example/example/repo'), 'null');
+  const ssh = 'ssh://git@ghe.example:2222/example/repo.git';
+  f.git(f.repo, 'remote', 'set-url', 'origin', ssh);
+  f.git(f.repo, 'config', '--add', `url.${f.origin}.insteadOf`, ssh);
+  writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh
+case "$*" in *'--hostname ghe.example '*) exit 0;; *) exit 1;; esac
+`);
+  assert.equal(check('github:https://ghe.example/example/repo'), 'null');
   f.git(f.repo, 'remote', 'set-url', 'origin', 'https://ghe.example:8443/example/repo.git');
   f.git(f.repo, 'config', '--add', `url.${f.origin}.insteadOf`, 'https://ghe.example:8443/example/repo.git');
   writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh
