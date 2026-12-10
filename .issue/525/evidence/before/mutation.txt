@@ -1,0 +1,7 @@
+56910a5eb31f19acd7ca223271ed6200b9f8b1b8
+mutant applied to direct execution path
+MUTANT SURVIVED
+# tests 27
+# pass 27
+# fail 0
+# skipped 0
