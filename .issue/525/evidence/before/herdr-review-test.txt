@@ -1,0 +1,21 @@
+# HEAD 56910a5eb31f19acd7ca223271ed6200b9f8b1b8
+$ node --test skills/pr-review/scripts/herdr-review.test.mjs
+✔ authenticated worker returns real runClaude completion without exposing input (113.981206ms)
+✔ worker rejects tool events via existing runClaude (97.500212ms)
+✔ old herdr rejects --json before launch and falls back, while unrelated failures hold (224.504174ms)
+✔ fallback only when unavailable before launch (1.687303ms)
+✔ unknown launch outcome holds without fallback or resubmission (2.374665ms)
+✔ unauthenticated socket cannot receive the input (6.179144ms)
+✔ preflight error holds without launching or falling back (1.686743ms)
+✔ common runner reservation blocks another caller and survives an unknown launch (197.154848ms)
+✔ duplicate request while launch is pending is held (208.395597ms)
+✔ worker routing mismatch holds before any input and hides environment secrets (80.577632ms)
+✔ matching worker environment delivers input to the CLI (90.653705ms)
+✔ a new pane shell environment does not block worker input while routing and authentication changes do (668.287427ms)
+✔ worker routing hold permits a later matching retry (135.846076ms)
+✔ fallback holds on CLI realpath or HOME change before calling CLI (30.72769ms)
+✔ fallback routing mismatch holds before calling CLI (2.0106ms)
+ℹ tests 27
+ℹ pass 27
+ℹ fail 0
+ℹ skipped 0

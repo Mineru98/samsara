@@ -1,0 +1,21 @@
+# RED: 직접 실행 경로 재계산에서 래퍼를 승인 시점 값으로 고정한 임시 변이
+@@ -127,7 +127,7 @@ export function createHerdrReview({ transport = defaultTransport(), fallback, ti
+       if (!await transport.available()) {
+         const direct = fallback ?? (await import('./pr-review.mjs')).runClaude;
+         const env = routingEnvironment();
+-        if (!matches(routingFingerprint(routing.key, env, cwd), fingerprint)) {
++        if (!matches(routingFingerprint(routing.key, env, cwd, undefined, wrapper), fingerprint)) {
+           confirmed = true;
+           return { ...held(), reason: 'routing_environment_changed' };
+         }
+$ node --test --test-name-pattern='fallback holds' skills/pr-review/scripts/herdr-review.test.mjs
+✖ fallback holds on CLI realpath, wrapper realpath or HOME change before calling CLI (15.519234ms)
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+✖ failing tests:
+✖ fallback holds on CLI realpath, wrapper realpath or HOME change before calling CLI (15.519234ms)
+  AssertionError [ERR_ASSERTION]: wrapper
+  + actual - expected
+    actual: undefined,
+    expected: 'routing_environment_changed',
