@@ -43,7 +43,7 @@ import { bodyErrors, bodySections } from './issue-body.mjs';
 import { redact } from './issue-redact.mjs';
 import {
   git, repoRoot, findRepoRoot, issueDir, ensureIgnoreBlock, parseIssueNumber, resolveSettingOrInvalid,
-  WORKSPACE_DIR, STATUS_ORDER, typeLabels, isStatusLabel,
+  WORKSPACE_DIR, STATUS_ORDER, STATUS_LABELS, typeLabels, isStatusLabel,
   predecessorNumbers, successorNumbers, relationMarkdown, dependencyGraph, analyzeDependencies, isIssueDone,
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, resolveProviderConfig, setTrackerStatus } from './issue-tracker.mjs';
@@ -115,7 +115,7 @@ create options:
                        연결에 실패하면 RELATIONS=incomplete 와 exit 3 — link 로 다시 채운다
   --label <name>       라벨 (필수, 여러 번 지정 가능, 저장소에 있는 것만. version:X.Y.Z 는 없으면 만든다)
   --no-label           성격 라벨 없이 만든다. 의도적으로 규칙을 벗어날 때만 쓴다
-  --no-status          생성 후 status:open 자동 부착을 생략한다
+  --no-status          생성 시 status:open 자동 부착을 생략한다
   --bump <단계>        대상 버전 라벨의 단계 (patch 기본 | minor | major). major 는 사용자가 명시했을 때만
   --require-existing-version-label  버전 라벨이 없거나 조회할 수 없으면 생성하지 않고 중단한다
   --no-version         대상 버전 라벨(version:X.Y.Z) 자동 부착을 생략한다
@@ -927,7 +927,9 @@ function cmdCreate(root, opts, tracker) {
   const versionLabels = explicitVersions.length
     ? explicitVersions
     : current ? [versionLabelFor(current.version, opts.bump ?? 'patch')] : [];
-  const labels = opts.labels.filter((label) => !isVersionLabel(label));
+  const initialStatus = linkable && !opts.noStatus;
+  const labels = opts.labels.filter((label) => !isVersionLabel(label) && !(initialStatus && isStatusLabel(label)));
+  if (initialStatus) labels.push('status:open');
 
   if (opts.dryRun) {
     const args = ['issue', 'create', '--title', opts.title, '--body-file', bodyPath];
@@ -949,6 +951,13 @@ function cmdCreate(root, opts, tracker) {
     process.exit(2);
   }
 
+  if (initialStatus && !(tracker.labelList('status:open') ?? []).some(label => label.name === 'status:open')) {
+    const result = tracker.labelCreate('status:open', STATUS_LABELS['status:open']);
+    if (!result.created && !/already exists/i.test(result.err ?? '')) {
+      console.error(`✗ status:open 라벨 생성 실패: ${redact(result.err || '알 수 없는 오류')}`);
+      process.exit(2);
+    }
+  }
   const attachedVersions = versionLabels.filter((label) => {
     if (opts.requireExistingVersionLabel) {
       if ((tracker.labelList(label) ?? []).some(item => item.name === label)) return true;
@@ -998,7 +1007,7 @@ function cmdCreate(root, opts, tracker) {
 
   // 경고만 하지 않고 직접 등록한다. 사용자가 손댈 일을 남기지 않는다.
   if (ensureIgnoreBlock(root)) console.log(`  .gitignore 에 ${WORKSPACE_DIR} 블록을 추가했다.`);
-  if (!opts.noStatus) {
+  if (!linkable && !opts.noStatus) {
     const status = setTrackerStatus(tracker, number, 'open', { quiet: true });
     if (!status.ok) console.warn(`  ! status:open 전환을 건너뛴다: ${status.err ?? '알 수 없는 오류'}`);
   }

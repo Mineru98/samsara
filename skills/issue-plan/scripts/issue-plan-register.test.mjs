@@ -56,9 +56,10 @@ if (sub === 'auth status') {
 if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
 if (sub === 'label list') {
   if (state.failNextLabelList) { delete state.failNextLabelList; save(); fail('HTTP 503: label list unavailable'); }
-  return json(['enhancement', 'status:open', ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
+  return json(['enhancement', ...(state.hideStatus ? [] : ['status:open']), ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
 }
 if (sub === 'label create') {
+  if (args[2] === 'status:open') fail(state.denyStatus ? 'HTTP 403: status label creation denied' : 'label already exists');
   if (args[2] === 'version:1.2.3' && state.denyVersion) fail('HTTP 403: version label creation denied');
   if (args[2] === 'version:1.2.3') { state.versionExists = true; save(); }
   process.exit(0);
@@ -133,7 +134,7 @@ if (sub === 'issue create') {
     state.uncertain = true; save(); setTimeout(() => {}, 60000); return;
   }
   if (state.malformedTitle === title) {
-    if (!state.malformedMissingStatus) { issue.labels.push({ name: 'status:open' }); save(); }
+    if (state.malformedMissingStatus) { issue.labels = issue.labels.filter(label => label.name !== 'status:open'); save(); }
     process.stdout.write('invalid response\n'); return;
   }
   process.stdout.write(issue.url + '\n'); return;
@@ -2320,4 +2321,26 @@ test('본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 �
   const lint = f.run('lint'); assert.equal(lint.status, 0, output(lint));
   const result = f.run('register'); assert.notEqual(result.status, 0, output(result));
   assert.match(output(result), /본문|섹션|body/i); assert.equal(createCalls(f.state()).length, 0);
+});
+
+test('정상 등록은 생성 요청에 상태를 싣고 기존 이슈의 누락은 원격 쓰기 없이 보고한다', t => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state(); assert.ok(createCalls(state).every(call => call.args.includes('status:open')));
+  const remote = issueFor(f, state, 'P01'); remote.labels = remote.labels.filter(label => label.name !== 'status:open'); f.save(state);
+  const ledger = path.join(f.dir, 'ledger.json'), before = readFileSync(ledger);
+  const result = f.run('register'); assert.notEqual(result.status, 0, output(result));
+  assert.ok(output(result).includes(`gh issue edit ${remote.number}`), output(result));
+  assert.deepEqual(readFileSync(ledger), before); assert.deepEqual(remoteWrites(f.state().calls.slice(state.calls.length)), []);
+  const repaired = f.state(); repaired.authStatus = "  - Token scopes: 'repo', 'project'"; issueFor(f, repaired, 'P01').labels.push({ name: 'status:review' }); f.save(repaired);
+  for (const args of [['register'], ['project', '--name', '계획'], ['sync']]) { const r = f.run(...args); assert.equal(r.status, 0, output(r)); }
+  assert.deepEqual(statusOf(f, 'P01'), ['status:review']);
+});
+
+test('최초 상태 라벨 준비는 중복만 허용하고 다른 실패 원인은 생성 전에 보고한다', t => {
+  const f = registrationFixture(t, { hideStatus: true, denyStatus: true });
+  const rejected = f.run('register'); assert.notEqual(rejected.status, 0, output(rejected));
+  assert.match(output(rejected), /HTTP 403: status label creation denied/); assert.equal(createCalls(f.state()).length, 0);
+  const state = f.state(); state.denyStatus = false; f.save(state);
+  registerAll(f); assert.ok(createCalls(f.state()).every(call => call.args.includes('status:open')));
 });

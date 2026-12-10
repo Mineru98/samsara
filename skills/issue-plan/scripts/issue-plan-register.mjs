@@ -290,10 +290,20 @@ function listVersionLabels(repo, label) {
   if (!Array.isArray(labels) || labels.some(item => typeof item?.name !== 'string')) throw new Error('저장소 라벨 목록이 불완전하다');
   return labels;
 }
+class InvalidRegistrationStatus extends Error {}
+function missingStatusMessage(repo, number) {
+  return `#${number}: 상태 라벨이 없다. 다른 작업자가 상태를 정했는지 확인하고, 없으면 \`gh issue edit ${number} --repo ${repo} --add-label status:open\`으로 수동 복구한 뒤 다시 시도한다`;
+}
 function versionLabelPlan(ctx, repo, data) {
   const label = ctx.plan.version;
   const entries = [...ctx.plan.issues.map(issue => [issue.key, data.entries[issue.key]]), ...(ctx.plan.trackingIssue ? [['tracking', data.tracking]] : [])];
-  const repairs = entries.filter(([, entry]) => entry?.state === 'created' && !hasVersionLabel(view(repo, entry.number), label)).map(([key, entry]) => ({ key, number: entry.number }));
+  const repairs = [];
+  for (const [key, entry] of entries) {
+    if (entry?.state !== 'created') continue;
+    const remote = view(repo, entry.number);
+    if (!validStatus(remote)) throw new InvalidRegistrationStatus(statusLabels(remote).length ? `#${entry.number}: 상태 라벨 중복 또는 알 수 없는 값` : missingStatusMessage(repo, entry.number));
+    if (!hasVersionLabel(remote, label)) repairs.push({ key, number: entry.number });
+  }
   const needed = repairs.length > 0 || entries.some(([, entry]) => !entry?.number);
   const create = needed && !listVersionLabels(repo, label).some(item => item.name === label);
   return { label, create, repairs };
@@ -342,6 +352,7 @@ function register(ctx, repo, data) {
   let labelPlan;
   try { labelPlan = versionLabelPlan(ctx, repo, data); }
   catch (error) {
+    if (error instanceof InvalidRegistrationStatus) throw error;
     for (const entry of [...Object.values(data.entries), data.tracking]) {
       if (entry?.state === 'created') entry.versionLabelDone = false;
     }
@@ -591,8 +602,7 @@ function resolve(ctx, repo, data, { key, adopt, discard }) {
       if (remote.body !== initialBody) throw new Error(`${key}: 원격 본문이 최초 본문과 다르다. 확인 후 다시 채택한다`);
       adopted = { state: 'created', number: adopt, url: remote.url, initialBody, milestoneDone: false, bodyDone: false, relationsPending: true };
     }
-    // 생성 응답을 잃으면 issue-create가 status:open을 붙이기 전에 끝난다. GitHub 라벨 편집은 조건부가 아니라 다른 작업자의 상태와 구분할 수 없으므로 원격에 쓰지 않는다.
-    if (missingStatus) throw new Error(`#${adopt}: 상태 라벨이 없어 채택하지 않았다. 다른 작업자가 상태를 정했는지 확인하고, 없으면 \`gh issue edit ${adopt} --repo ${repo} --add-label status:open\`으로 수동 복구한 뒤 다시 채택한다`);
+    if (missingStatus) throw new Error(missingStatusMessage(repo, adopt));
     if (key === 'tracking') data.tracking = adopted;
     else data.entries[key] = adopted;
   }
