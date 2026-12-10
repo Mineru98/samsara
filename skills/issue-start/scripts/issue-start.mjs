@@ -175,11 +175,8 @@ export function downloadImage(url, dir, index, auth) {
  * 사람이 읽을 사유는 stderr 로 낸다. 반환은 evaluateGate 결과다.
  */
 function runGate(root, tracker, number, { allowPendingPredecessors = false, dryRun = false, command, issue } = {}) {
-  const expected = gateTarget(root);
-  const { gate: result, record } = targetGate(evaluateGate(tracker, number, { allowPendingPredecessors, issue }), expected);
-  if (!dryRun && !record) {
-    console.error(`! 조회한 트래커(${result.target.tracker ?? '확인 불가'})가 현재 저장소·트래커(${expected.tracker ?? '확인 불가'})와 달라 ready 기록을 남기지 않았다. 이 판정으로는 편집이 허용되지 않는다.`);
-  } else if (!dryRun) {
+  const result = targetGate(evaluateGate(tracker, number, { allowPendingPredecessors, issue }), gateTarget(root));
+  if (!dryRun) {
     const valid = validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
     if (!writeGateRecord(root, result, { command })) fail('착수 게이트 기록 쓰기에 실패했다.');
     if (!valid) fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');

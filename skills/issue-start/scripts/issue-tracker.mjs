@@ -806,8 +806,10 @@ export function gateTarget(root) {
   const code = origin.code === 0 ? codeIdentity(origin.out) : null;
   const cfg = resolveProviderConfig(undefined, { root, persist: false });
   if (cfg.type === 'jira') return { code, tracker: jiraTrackerId(cfg.jira.baseUrl, cfg.jira.projectKey) };
+  const server = code?.split('/').slice(0, -2).join('/');
   const repo = cfg.github.repo && code
-    ? codeIdentity(`https://${String(cfg.github.repo).split('/').length === 2 ? `${code.split('/')[0]}/` : ''}${cfg.github.repo}`) : code;
+    ? codeIdentity(String(cfg.github.repo).split('/').length === 2
+      ? `${server.includes('://') ? server : `https://${server}`}/${cfg.github.repo}` : `https://${cfg.github.repo}`) : code;
   return { code, tracker: code && repo === code ? `github:${code}` : null };
 }
 

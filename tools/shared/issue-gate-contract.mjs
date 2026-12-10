@@ -33,13 +33,17 @@ export const GATE_RECORD_VERSION = 2;
 const segment = (part) => /^[A-Za-z0-9._-]+$/.test(part) && !/^\.+$/.test(part);
 
 const DEFAULT_PORTS = { 'https:': '443', 'http:': '80', 'ssh:': '22', 'git:': '9418' };
-/** 저장소 경로의 대소문자를 무시한다고 확실한 호스트. 그 밖에는 경로를 원문 그대로 비교한다. */
-const CASE_INSENSITIVE_PATH_HOSTS = new Set(['github.com']);
+/**
+ * 전송 방식(https·http·ssh·git)과 경로 대소문자가 달라도 같은 저장소라고 확인된 호스트.
+ * 그 밖의 호스트는 전송 방식마다 다른 서비스일 수 있어 `scheme://` 를 남기고 경로도 원문 그대로 비교한다.
+ */
+const EQUIVALENT_TRANSPORT_HOSTS = new Set(['github.com']);
 
 /**
- * origin URL 을 `host[:port]/owner/repo` 로 정규화한다. https·http·ssh·git URL 과 `user@host:path` 형식만 받고
+ * origin URL 을 저장소 식별자로 정규화한다. https·http·ssh·git URL 과 `user@host:path`(ssh) 형식만 받고
  * 인증 정보와 `.git` 은 버린다. 호스트는 소문자, 기본 포트는 생략과 같게, 비기본 포트는 남긴다.
- * 경로는 CASE_INSENSITIVE_PATH_HOSTS 에서만 소문자로 바꾼다. 로컬 경로처럼 대상을 알 수 없으면 null.
+ * EQUIVALENT_TRANSPORT_HOSTS 는 `host[:port]/owner/repo` 를 소문자로, 나머지는 `scheme://host[:port]/owner/repo` 다.
+ * 로컬 경로처럼 대상을 알 수 없으면 null.
  */
 export function codeIdentity(remote) {
   if (typeof remote !== 'string') return null;
@@ -47,6 +51,7 @@ export function codeIdentity(remote) {
   let host;
   let port = '';
   let pathname;
+  let scheme = 'ssh';
   if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(value)) {
     let url;
     try { url = new URL(value); } catch { return null; }
@@ -54,6 +59,7 @@ export function codeIdentity(remote) {
     host = url.hostname;
     if (url.port !== DEFAULT_PORTS[url.protocol]) port = url.port;
     pathname = url.pathname;
+    scheme = url.protocol.slice(0, -1);
   } else {
     const match = /^(?:[^@/\s]+@)?([^/:\s]{2,}):(\S+)$/.exec(value);
     if (!match) return null;
@@ -63,7 +69,7 @@ export function codeIdentity(remote) {
   if (!host || parts.length < 2 || !parts.every(segment)) return null;
   host = host.toLowerCase();
   const id = [port ? `${host}:${port}` : host, ...parts].join('/');
-  return CASE_INSENSITIVE_PATH_HOSTS.has(host) ? id.toLowerCase() : id;
+  return EQUIVALENT_TRANSPORT_HOSTS.has(host) ? id.toLowerCase() : `${scheme}://${id}`;
 }
 
 /** Jira 사용자 설정의 트래커 식별. `jira:<host><path>/<PROJECT>`. */

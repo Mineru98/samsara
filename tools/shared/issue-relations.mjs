@@ -260,14 +260,17 @@ export function evaluateGate(tracker, number, { allowPendingPredecessors = false
 }
 
 /**
- * evaluateGate 결과에 판정 대상(target)을 붙인다. expected 는 현재 저장소·트래커(gateTarget).
- * record 는 기록해도 되는지다(#518). ready 는 대상이 현재와 같을 때만 기록해 다른 대상의 판정이 현재 판정을 대신하지 않게 한다.
- * ready 가 아닌 판정은 대상이 달라도 기록한다. 이전 ready 를 남기지 않아야 hook 이 막는다.
+ * evaluateGate 결과를 현재 저장소·트래커(expected, gateTarget)에 적용할 판정으로 바꾼다(#518).
+ * 조회한 대상이 현재와 같다고 확인되지 않으면 UNVERIFIED 사유를 붙여 ready 가 되지 않게 한다.
+ * 이 사유는 선행 우회(bypassed)로 넘길 수 없다. 반환값은 그대로 기록하고 CLI·hook 이 같은 판정을 쓴다.
  */
 export function targetGate(result, expected) {
   const { queried = null, ...rest } = result;
-  const gate = { ...rest, target: { code: expected?.code ?? null, tracker: queried } };
-  return { gate, record: gate.gate !== 'ready' || sameTarget(gate.target, expected) };
+  const target = { code: expected?.code ?? null, tracker: queried };
+  if (sameTarget(target, expected)) return { ...rest, target };
+  const reasons = [...rest.reasons, reason('UNVERIFIED',
+    `#${rest.issue} 판정 대상 확인 실패: 조회한 트래커 ${queried ?? '확인 불가'}, 현재 저장소·트래커 ${expected?.tracker ?? '확인 불가'}`, [rest.issue])];
+  return { ...rest, gate: reasons.some((r) => r.code !== 'UNVERIFIED') ? 'blocked' : 'unverified', reasons, target };
 }
 
 /** 사유 코드를 중복 없이 순서대로. */

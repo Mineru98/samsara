@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { analyzeDependencies, dependencyGraph, unblockedSuccessors } from './issue-common.mjs';
-import { codeIdentity, issueTrackerId } from './issue-gate-contract.mjs';
+import { codeIdentity, issueTrackerId, validateGateRecord } from './issue-gate-contract.mjs';
 import { evaluateGate, gateRecordPath, reasonCodes, targetGate, writeGateRecord } from './issue-relations.mjs';
 
 const URL = (n, repo = 'o/r') => `https://github.com/${repo}/issues/${n}`;
@@ -60,8 +60,8 @@ function tracker(spec, { provider = 'github' } = {}) {
 /** 가짜 트래커가 답하는 o/r 저장소와 같은 현재 대상. */
 const TARGET = { code: 'github.com/o/r', tracker: 'github:github.com/o/r' };
 const JIRA_TARGET = { code: 'github.com/o/r', tracker: 'jira:acme.atlassian.net/ACME' };
-const SELF_HOSTED = { code: 'git.example:8443/Team/App', tracker: 'github:git.example:8443/Team/App' };
-const bound = (result, expected = TARGET) => targetGate(result, expected).gate;
+const SELF_HOSTED = { code: 'https://git.example:8443/Team/App', tracker: 'github:https://git.example:8443/Team/App' };
+const bound = (result, expected = TARGET) => targetGate(result, expected);
 
 const pred = (...ns) => `## 선행 이슈\n\n${ns.map((n) => `- [ ] [#${n}](${URL(n)})`).join('\n')}\n`;
 const codes = (r) => reasonCodes(r.reasons);
@@ -416,22 +416,28 @@ test('#518 코드 저장소 식별은 지원 URL 형식을 같은 값으로 정�
   }
 });
 
-test('#518 식별은 기본 포트만 생략과 같게 보고, 경로 대소문자는 github.com 에서만 무시한다', () => {
+test('#518 식별은 기본 포트만 생략과 같게 보고, 전송 방식과 경로 대소문자는 github.com 에서만 무시한다', () => {
   for (const [a, b] of [
     ['https://ghe.example/o/r.git', 'https://ghe.example:443/o/r'],
     ['ssh://git@ghe.example:22/o/r.git', 'git@ghe.example:o/r.git'],
-    ['ssh://git@GHE.example/o/r.git', 'https://ghe.example/o/r'],
-    ['git://ghe.example:9418/o/r.git', 'http://ghe.example:80/o/r'],
+    ['git://ghe.example:9418/o/r.git', 'git://ghe.example/o/r'],
     ['https://github.com/O/R.git', 'git@github.com:o/r.git'],
+    ['ssh://git@github.com/o/r.git', 'http://github.com/o/r'],
   ]) assert.equal(codeIdentity(a), codeIdentity(b), `${a} = ${b}`);
   for (const [a, b] of [
     ['https://ghe.example/o/r.git', 'https://ghe.example:8443/o/r.git'],
     ['https://ghe.example:8443/o/r.git', 'https://ghe.example:9443/o/r.git'],
     ['ssh://git@ghe.example:2222/o/r.git', 'git@ghe.example:o/r.git'],
     ['https://git.example/Team/App.git', 'https://git.example/team/app.git'],
+    // 자체 호스팅은 전송 방식마다 다른 서비스일 수 있어 합치지 않는다(동등성 미확인).
+    ['ssh://git@GHE.example/o/r.git', 'https://ghe.example/o/r'],
+    ['git@ghe.example:o/r.git', 'https://ghe.example/o/r'],
+    ['git://ghe.example/o/r.git', 'http://ghe.example/o/r'],
+    ['http://ghe.example/o/r.git', 'https://ghe.example/o/r'],
   ]) assert.notEqual(codeIdentity(a), codeIdentity(b), `${a} != ${b}`);
-  assert.equal(codeIdentity('https://GIT.example:8443/Team/App.git'), 'git.example:8443/Team/App');
-  assert.equal(issueTrackerId('github', 'https://ghe.example:8443/Team/App/issues/42', 42), 'github:ghe.example:8443/Team/App');
+  assert.equal(codeIdentity('https://GIT.example:8443/Team/App.git'), 'https://git.example:8443/Team/App');
+  assert.equal(codeIdentity('git@GHE.example:Team/App.git'), 'ssh://ghe.example/Team/App');
+  assert.equal(issueTrackerId('github', 'https://ghe.example:8443/Team/App/issues/42', 42), 'github:https://ghe.example:8443/Team/App');
   assert.notEqual(issueTrackerId('github', 'https://ghe.example:8443/o/r/issues/42', 42), issueTrackerId('github', 'https://ghe.example/o/r/issues/42', 42));
   assert.equal(issueTrackerId('github', 'https://GitHub.com/O/R/issues/42', 42), 'github:github.com/o/r');
 });
@@ -440,26 +446,33 @@ test('#518 트래커 식별은 실제 조회한 이슈 URL 에서 얻고 번호�
   assert.equal(issueTrackerId('github', 'https://github.com/O/R/issues/42', 42), 'github:github.com/o/r');
   assert.equal(issueTrackerId('github', 'https://github.com/o/r/issues/43', 42), null);
   assert.equal(issueTrackerId('github', 'https://github.com/o/r/pull/42', 42), null);
-  assert.equal(issueTrackerId('github', 'https://ghe.example:8443/o/r/issues/42', 42), 'github:ghe.example:8443/o/r');
+  assert.equal(issueTrackerId('github', 'https://ghe.example:8443/o/r/issues/42', 42), 'github:https://ghe.example:8443/o/r');
   assert.equal(issueTrackerId('jira', 'https://acme.atlassian.net/browse/acme-42', 42), 'jira:acme.atlassian.net/ACME');
   assert.equal(issueTrackerId('jira', 'https://github.com/o/r/issues/42', 42), null);
 });
 
-test('#518 다른 대상의 ready 는 기록하지 않고, ready 가 아닌 판정은 대상이 달라도 기록해 이전 ready 를 무효로 만든다', () => {
+test('#518 현재 대상에 적용할 수 없는 판정은 ready 가 아니라 UNVERIFIED 사유가 붙고, 그 사유는 넘길 수 없다', () => {
   const app = { code: 'github.com/acme/app', tracker: 'github:github.com/acme/app' };
   const other = targetGate(evaluateGate(tracker({ 42: {} }), 42), app);
-  assert.equal(other.record, false);
-  assert.equal(targetGate(evaluateGate(tracker({ 42: { state: 'CLOSED' } }), 42), app).record, true);
-  assert.deepEqual(other.gate.target, { code: 'github.com/acme/app', tracker: 'github:github.com/o/r' });
-  assert.equal(targetGate(evaluateGate(tracker({ 42: {} }), 42), TARGET).record, true);
-  // 조회 실패는 대상을 모르지만 ready 를 unverified 로 교체해야 하므로 기록한다.
+  assert.equal(other.gate, 'unverified');
+  assert.deepEqual(reasonCodes(other.reasons), ['UNVERIFIED']);
+  assert.deepEqual(other.reasons[0].issues, [42]);
+  assert.deepEqual(other.target, { code: 'github.com/acme/app', tracker: 'github:github.com/o/r' });
+  const closed = targetGate(evaluateGate(tracker({ 42: { state: 'CLOSED' } }), 42), app);
+  assert.equal(closed.gate, 'blocked');
+  assert.deepEqual(reasonCodes(closed.reasons), ['ISSUE_CLOSED', 'UNVERIFIED']);
+  const same = targetGate(evaluateGate(tracker({ 42: {} }), 42), TARGET);
+  assert.equal(same.gate, 'ready');
+  assert.deepEqual(same.reasons, []);
   const failed = targetGate(evaluateGate(tracker({ 42: { lookupError: 'timeout' } }), 42), TARGET);
-  assert.equal(failed.record, true);
-  assert.equal(failed.gate.gate, 'unverified');
-  // 조회 실패를 넘겨 ready 가 되어도 대상을 모르므로 기록하지 않는다.
+  assert.equal(failed.gate, 'unverified');
   const bypassed = targetGate(evaluateGate(tracker({ 42: { lookupError: 'timeout' } }), 42, { allowPendingPredecessors: true }), TARGET);
-  assert.equal(bypassed.gate.gate, 'ready');
-  assert.equal(bypassed.record, false);
+  assert.equal(bypassed.gate, 'unverified', '선행 우회로도 대상 확인 실패는 넘기지 못한다');
+  assert.deepEqual(reasonCodes(bypassed.bypassed), ['UNVERIFIED']);
+  assert.equal(targetGate(evaluateGate(tracker({ 42: {} }), 42), { code: null, tracker: null }).gate, 'unverified');
+  for (const gate of [other, closed, same, failed, bypassed]) {
+    assert.equal(validateGateRecord({ ...gate, schemaVersion: 2, command: 'gate' }, 42), true, gate.gate);
+  }
 });
 
 test('#518 hook 은 현재 저장소·트래커와 일치하는 ready 기록만 적용한다', async (t) => {
@@ -489,6 +502,8 @@ test('#518 hook 은 현재 저장소·트래커와 일치하는 ready 기록만 
     { name: 'origin 이 비기본 포트의 다른 서비스', target: TARGET, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://github.com:8443/o/r.git']) },
     { name: '자체 호스팅 포트까지 같은 저장소', target: SELF_HOSTED, decision: null, setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://git.example:8443/Team/App.git']) },
     { name: '자체 호스팅 포트가 다른 서비스', target: SELF_HOSTED, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://git.example/Team/App.git']) },
+    { name: '자체 호스팅 ssh origin 은 https 이슈 판정과 합치지 않는다', target: SELF_HOSTED, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'git@git.example:Team/App.git']) },
+    { name: '자체 호스팅 provider.github.repo 가 같은 저장소', target: SELF_HOSTED, decision: null, setup: (repo, home) => { spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://git.example:8443/Team/App.git']); writeFileSync(path.join(home, '.issue', 'settings.json'), '{"provider":{"github":{"repo":"Team/App"}}}\n'); } },
     { name: '자체 호스팅 경로 대소문자가 다른 저장소', target: SELF_HOSTED, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://git.example:8443/team/app.git']) },
     { name: 'provider.github.repo 가 같은 저장소', target: TARGET, decision: null, setup: (repo, home) => writeFileSync(path.join(home, '.issue', 'settings.json'), '{"provider":{"github":{"repo":"O/R"}}}\n') },
   ];
@@ -512,9 +527,11 @@ test('#518 schemaVersion 1 기록은 재판정 전까지 막히고 CLI 재판정
   assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
   const cli = gateCli(repo, home);
   const other = cli('x/y');
-  assert.equal(other.status, 0, other.stderr);
-  assert.match(other.stderr, /기록을 남기지 않았다/);
-  assert.equal(JSON.parse(readFileSync(record, 'utf8')).schemaVersion, 1, '다른 대상 판정은 기록을 바꾸지 않는다');
+  assert.equal(other.status, 2, other.stderr);
+  assert.match(other.stdout, /^GATE=unverified$/m);
+  assert.match(other.stdout, /^GATE_REASONS=UNVERIFIED$/m);
+  const saved = JSON.parse(readFileSync(record, 'utf8'));
+  assert.equal(saved.gate, 'unverified', '다른 대상 판정은 ready 가 아니라 unverified 로 기록한다');
   assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
   const same = cli();
   assert.equal(same.status, 0, same.stderr);
@@ -534,6 +551,19 @@ test('#518 연결된 워크트리는 같은 대상의 판정을 공유한다', (
   assert.equal(hookDecision(repo, home), null);
 });
 
+test('#518 다른 대상의 판정은 fetch·worktree 착수도 막고, 같은 대상이면 통과한다', (t) => {
+  const { repo, home } = gateFixture(t);
+  assert.equal(spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init']).status, 0);
+  const run = startCli(repo, home);
+  for (const args of [['fetch', '42', '--dry-run'], ['worktree', '42', '--dry-run', '--layout', 'sibling']]) {
+    const other = run([...args, '--repo', 'x/y']);
+    assert.equal(other.status, 2, `${args[0]} 다른 대상: stdout=${other.stdout} stderr=${other.stderr}`);
+    assert.match(`${other.stdout}${other.stderr}`, /GATE=unverified/);
+    const same = run(args);
+    assert.equal(same.status, 0, `${args[0]} 같은 대상: stdout=${same.stdout} stderr=${same.stderr}`);
+  }
+});
+
 /** 실제 gate CLI. 가짜 gh 는 --repo 로 받은 저장소(기본 o/r)의 열린 이슈로 답한다. */
 function gateCli(cwd, home) {
   const bin = path.join(home, 'bin');
@@ -550,8 +580,16 @@ console.log(JSON.stringify(args.includes('url,parent,subIssues,blockedBy,blockin
   : { number: 42, state: 'OPEN', body: '', labels: [], url }));
 `);
   chmodSync(gh, 0o755);
+  const run = startCli(cwd, home);
+  return (repo) => run(['gate', '42', ...(repo ? ['--repo', repo] : [])]);
+}
+
+/** 가짜 gh 를 PATH 앞에 둔 issue-start.mjs. gateCli 가 gh 를 먼저 만든다. */
+function startCli(cwd, home) {
+  if (!existsSync(path.join(home, 'bin', 'gh'))) gateCli(cwd, home);
   const cli = fileURLToPath(new globalThis.URL('../../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
-  return (repo) => spawnSync(process.execPath, [cli, 'gate', '42', ...(repo ? ['--repo', repo] : [])], {
+  const bin = path.join(home, 'bin');
+  return (args) => spawnSync(process.execPath, [cli, ...args], {
     cwd, encoding: 'utf8', env: { ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
   });
 }
