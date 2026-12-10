@@ -186,18 +186,22 @@ test('#504 auto PR refuses input missing the lookup result', (t) => {
   assert.match(result.stderr, /openPrError/);
 });
 
-for (const [label, origin, host] of [
+for (const [label, origin, host, env] of [
   ['HTTPS', 'https://github.com/o/r.git', 'github.com'],
+  ['HTTPS with GH_REPO=o/r', 'https://github.com/o/r.git', 'github.com', { GH_REPO: 'o/r' }],
   ['SSH enterprise', 'git@code.example.test:o/r.git', 'code.example.test'],
+  ['SSH enterprise with GH_REPO=o/r', 'git@code.example.test:o/r.git', 'code.example.test', { GH_HOST: 'code.example.test', GH_REPO: 'o/r' }],
 ]) {
   test(`#504 auto PR reuses an open PR from the ${label} origin when repo view fails`, (t) => {
     const w = world(t, [{ number: 41, state: 'OPEN', url: `https://${host}/o/r/pull/41` }]);
     git(w.repo, 'remote', 'add', 'origin', origin);
+    Object.assign(w.env, env);
     Object.assign(w.state, { repoViewFailed: true, host, knownHosts: [host] });
     w.save();
     const ctx = w.context();
     assert.equal(ctx.prRepo, `${host}/o/r`);
     assert.equal(ctx.openPrError, null);
+    assert.ok(w.calls().some((argv) => argv.includes('repos/o/r/pulls') && argv.includes('GET') && argv.includes(host)));
     assert.equal(w.phasePr(prInput(w, ctx, { statusReview: true })).data.adoptedPr.number, 41);
     w.state.prs = [];
     w.save();
@@ -211,6 +215,12 @@ for (const [label, configure] of [
   ['unknown host', (w) => git(w.repo, 'remote', 'set-url', 'origin', 'https://unknown.example.test/o/r.git')],
   ['ambiguous remotes', (w) => git(w.repo, 'remote', 'add', 'upstream', 'https://github.com/other/r.git')],
   ['different GH_REPO', (w) => { w.env.GH_REPO = 'github.com/other/r'; }],
+  ['GH_REPO=other/r', (w) => { w.env.GH_REPO = 'other/r'; }],
+  ['GH_REPO=o/r on an enterprise origin without GH_HOST', (w) => {
+    git(w.repo, 'remote', 'set-url', 'origin', 'https://code.example.test/o/r.git');
+    w.state.knownHosts = ['code.example.test'];
+    w.env.GH_REPO = 'o/r';
+  }],
   ['different push URL', (w) => git(w.repo, 'remote', 'set-url', '--push', 'origin', 'git@github.com:other/r.git')],
 ]) {
   test(`#504 auto PR holds without a pulls GET for ${label} when repo view fails`, (t) => {

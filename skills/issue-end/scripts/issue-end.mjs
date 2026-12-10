@@ -149,7 +149,7 @@ function originPrTarget(root) {
   const host = target.split('/')[0];
   if (GH_HOST && GH_HOST.toLowerCase() !== host.toLowerCase()) return null;
   if (GH_REPO) {
-    const selected = GH_HOST && GH_REPO.split('/').length === 2 ? `${GH_HOST}/${GH_REPO}` : GH_REPO;
+    const selected = GH_REPO.split('/').length === 2 ? `${GH_HOST || 'github.com'}/${GH_REPO}` : GH_REPO;
     return selected.toLowerCase() === target.toLowerCase() ? target : null;
   }
   if (!GH_HOST && host.toLowerCase() !== 'github.com') {
