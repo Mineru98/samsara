@@ -245,7 +245,7 @@ node <skill>/scripts/issue-start.mjs report-check {issue_number} \
   && gh issue comment {issue_number} --body-file .issue/{issue_number}/evidence/comment.md
 ```
 
-`gh issue comment` 는 GraphQL 을 쓴다. 실패하면 오류 문구가 무엇이든 이미 게시됐을 수 있다. `gh api 'repos/{owner}/{repo}/issues/{issue_number}/comments' --paginate` 로 같은 본문이 있는지 먼저 본다. 없고 원래 오류가 `API rate limit` 거부였을 때만 같은 본문을 REST 로 한 번 올린다. 확인 조회나 REST 게시가 실패하면 다시 보내지 않고 모호한 실패로 멈춘다. `-R HOST/OWNER/REPO` 를 썼으면 `gh api --hostname HOST 'repos/OWNER/REPO/…'` 로 같은 대상에 보낸다.
+`gh issue comment` 는 GraphQL 을 쓴다. 실패하면 오류 문구가 무엇이든 이미 게시됐을 수 있다. 게시를 시도한 시각 몇 분 전부터의 코멘트를 `gh api 'repos/{owner}/{repo}/issues/{issue_number}/comments?since=<ISO 시각>' --paginate --jq '.[].body'` 로 읽어 같은 본문이 있는지 먼저 본다. 없고 원래 오류가 `API rate limit` 거부였을 때만 같은 본문을 REST 로 한 번 올린다. 확인 조회나 REST 게시가 실패하면 다시 보내지 않고 모호한 실패로 멈춘다. `-R HOST/OWNER/REPO` 를 썼으면 `gh api --hostname HOST 'repos/OWNER/REPO/…'` 로 같은 대상에 보낸다.
 
 ```bash
 gh api -X POST 'repos/{owner}/{repo}/issues/{issue_number}/comments' -F body=@.issue/{issue_number}/evidence/comment.md

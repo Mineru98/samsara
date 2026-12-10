@@ -361,9 +361,12 @@ function githubTracker(root, cfg) {
     return { code: 0, err: '' };
   };
 
-  /** 코멘트는 다시 보내면 중복된다. 같은 본문이 이미 있으면 보내지 않고, 확인하지 못하면 보내지 않고 실패한다. */
-  const restComment = (t, number, bodyFile) => {
-    const pages = restJson(t, `${number}/comments`, '--paginate', '--slurp');
+  /**
+   * 코멘트는 다시 보내면 중복된다. 이번 시도 무렵(since) 뒤에 같은 본문이 있으면 보내지 않고, 확인하지 못하면 보내지 않고 실패한다.
+   * since 앞의 같은 본문은 앞 회차 코멘트라 이번 게시로 치지 않는다.
+   */
+  const restComment = (t, number, bodyFile, since) => {
+    const pages = restJson(t, `${number}/comments?since=${since}`, '--paginate', '--slurp');
     if (!Array.isArray(pages)) return { code: 1, err: '코멘트 게시 여부를 확인하지 못함(모호한 실패) — 이슈를 확인한 뒤 다시 실행한다' };
     const body = squashText(readFileSync(bodyFile, 'utf8'));
     if (pages.flat().some((c) => squashText(c?.body) === body)) return { code: 0, err: '' };
@@ -517,8 +520,10 @@ function githubTracker(root, cfg) {
     },
 
     issueComment(number, bodyFile) {
+      // 로컬과 GitHub 시계 차이를 넉넉히 덮는다
+      const since = new Date(Date.now() - 5 * 60 * 1000).toISOString();
       const r = ghOrRest(['issue', 'comment', String(number), '--body-file', bodyFile],
-        (t) => restComment(t, number, bodyFile));
+        (t) => restComment(t, number, bodyFile, since));
       return { ok: r.code === 0, err: r.err };
     },
 

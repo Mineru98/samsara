@@ -23,7 +23,7 @@ if [ "$host" != "$WANT_HOST" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1
 case "$*" in
   "repos/o/n") echo "{\\"full_name\\":\\"$REPO_NAME\\"}";;
   "repos/o/n/issues/5") echo '{"number":5,"title":"t","state":"open","body":"b","labels":[{"name":"status:in-process"}],"assignees":[{"login":"a"}],"milestone":null,"html_url":"https://github.com/o/n/issues/5","created_at":"c","updated_at":"u"}';;
-  "repos/o/n/issues/5/comments --paginate --slurp")
+  "repos/o/n/issues/5/comments --paginate --slurp"|"repos/o/n/issues/5/comments?since="*" --paginate --slurp")
     if [ -n "$COMMENTS_ERR" ]; then echo "$COMMENTS_ERR" >&2; exit 1; fi
     printf "%s\\n" "$COMMENTS";;
   "-X POST repos/o/n/issues/5/comments "*)
@@ -158,6 +158,17 @@ test('부분 완료: 거부로 보고된 GraphQL 코멘트가 실제로 게시�
   const { dir, tracker, writes } = fakeGh(t, RATE_LIMITED, { env: { COMMENTS: posted } });
   assert.equal(tracker.issueComment(5, bodyFile(dir)).ok, true);
   assert.deepEqual(writes(), []);
+});
+
+test('게시 여부 확인은 이번 시도 무렵(since) 뒤의 코멘트만 본다 — 앞 회차의 같은 본문 때문에 건너뛰지 않는다', (t) => {
+  const { dir, tracker, calls, writes } = fakeGh(t, RATE_LIMITED);
+  const before = Date.now();
+  assert.equal(tracker.issueComment(5, bodyFile(dir)).ok, true);
+  const lookup = calls().find((c) => c.includes('/comments?since='));
+  assert.ok(lookup, `since 없이 전체 이력을 봤다: ${calls().join(' | ')}`);
+  const since = Date.parse(/since=(\S+)/.exec(lookup)[1]);
+  assert.ok(since <= before && since >= before - 10 * 60 * 1000, `since=${new Date(since).toISOString()}`);
+  assert.equal(writes().length, 1);
 });
 
 test('게시 여부를 확인하지 못하면 코멘트를 보내지 않고 모호한 실패로 멈춘다', (t) => {

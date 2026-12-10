@@ -316,10 +316,11 @@ gh issue view 59 --json comments \
 | 내가 단 리포트 코멘트가 이미 있다 | `gh issue comment 59 --edit-last --body-file .issue/59/evidence/comment.md` |
 | 없다 | `gh issue comment 59 --body-file .issue/59/evidence/comment.md` |
 
-`gh issue comment` 가 실패하면 오류 문구가 무엇이든 코멘트가 이미 게시됐을 수 있다. 다시 보내기 전에 같은 본문이 있는지 REST 로 본다.
+`gh issue comment` 가 실패하면 오류 문구가 무엇이든 코멘트가 이미 게시됐을 수 있다. 다시 보내기 전에 게시를 시도한 시각 무렵(`since`, 시계 차이를 덮게 몇 분 앞) 뒤의 코멘트에 같은 본문이 있는지 REST 로 본다. 그보다 앞의 같은 본문은 지난 회차 코멘트다.
 
 ```bash
-gh api 'repos/{owner}/{repo}/issues/59/comments' --paginate --jq '.[] | [.id, .user.login, .created_at] | @tsv'
+gh api 'repos/{owner}/{repo}/issues/59/comments?since=<시도 몇 분 전 ISO 시각>' --paginate \
+  --jq '.[] | {id, user: .user.login, created_at, body}'
 ```
 
 - 같은 본문이 있으면 다시 보내지 않는다.
