@@ -799,14 +799,16 @@ function jiraTracker(cfg) {
 /**
  * 현재 저장소·트래커의 gate 판정 대상. 기록 작성(runGate)과 start-gate hook 이 같은 값으로 대조한다(#518).
  * code 는 origin 설정값, tracker 는 GitHub 면 같은 저장소, Jira 면 사용자 설정의 서버·프로젝트다.
- * 코드 저장소와 다른 GitHub 이슈 저장소는 신뢰할 연결 설정이 없어 대상으로 인정하지 않는다. 설정은 읽기만 한다.
+ * provider.github.repo 가 코드 저장소와 다르면 신뢰할 연결 설정이 없어 tracker 를 null 로 둔다(#536). 설정은 읽기만 한다.
  */
 export function gateTarget(root) {
   const origin = git(['config', '--get', 'remote.origin.url'], { cwd: root });
   const code = origin.code === 0 ? codeIdentity(origin.out) : null;
   const cfg = resolveProviderConfig(undefined, { root, persist: false });
-  const tracker = cfg.type === 'jira' ? jiraTrackerId(cfg.jira.baseUrl, cfg.jira.projectKey) : code && `github:${code}`;
-  return { code, tracker: tracker ?? null };
+  if (cfg.type === 'jira') return { code, tracker: jiraTrackerId(cfg.jira.baseUrl, cfg.jira.projectKey) };
+  const repo = cfg.github.repo && code
+    ? codeIdentity(`https://${String(cfg.github.repo).split('/').length === 2 ? `${code.split('/')[0]}/` : ''}${cfg.github.repo}`) : code;
+  return { code, tracker: code && repo === code ? `github:${code}` : null };
 }
 
 /* ------------------------------------------------------------- 팩토리 */

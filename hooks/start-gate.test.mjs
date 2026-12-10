@@ -6,6 +6,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// hook 은 사용자 설정(~/.issue/settings.json)의 provider 를 읽는다(#518). 개발자 설정과 무관하게 기본값(GitHub)으로 판정한다.
+const testHome = mkdtempSync(path.join(tmpdir(), 'start-gate-home-'));
+process.env.HOME = testHome;
+process.on('exit', () => rmSync(testHome, { recursive: true, force: true }));
+
 const hook = fileURLToPath(new URL('./start-gate.mjs', import.meta.url));
 
 test('공개 입력 계약은 리뷰에서 발견된 우회와 정상 대조를 구분한다', async t => {

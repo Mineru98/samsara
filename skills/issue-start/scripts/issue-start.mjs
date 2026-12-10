@@ -178,7 +178,7 @@ function runGate(root, tracker, number, { allowPendingPredecessors = false, dryR
   const expected = gateTarget(root);
   const { gate: result, record } = targetGate(evaluateGate(tracker, number, { allowPendingPredecessors, issue }), expected);
   if (!dryRun && !record) {
-    console.error(`! 조회한 트래커(${result.target.tracker ?? '확인 불가'})가 현재 저장소·트래커(${expected.tracker ?? '확인 불가'})와 달라 gate 기록을 남기지 않았다. 이 판정으로는 편집이 허용되지 않는다.`);
+    console.error(`! 조회한 트래커(${result.target.tracker ?? '확인 불가'})가 현재 저장소·트래커(${expected.tracker ?? '확인 불가'})와 달라 ready 기록을 남기지 않았다. 이 판정으로는 편집이 허용되지 않는다.`);
   } else if (!dryRun) {
     const valid = validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
     if (!writeGateRecord(root, result, { command })) fail('착수 게이트 기록 쓰기에 실패했다.');

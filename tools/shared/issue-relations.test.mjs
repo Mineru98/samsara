@@ -419,13 +419,16 @@ test('#518 트래커 식별은 실제 조회한 이슈 URL 에서 얻고 번호�
   assert.equal(issueTrackerId('github', 'https://github.com/O/R/issues/42', 42), 'github:github.com/o/r');
   assert.equal(issueTrackerId('github', 'https://github.com/o/r/issues/43', 42), null);
   assert.equal(issueTrackerId('github', 'https://github.com/o/r/pull/42', 42), null);
+  assert.equal(issueTrackerId('github', 'https://ghe.example:8443/o/r/issues/42', 42), `github:${codeIdentity('https://ghe.example:8443/o/r.git')}`);
   assert.equal(issueTrackerId('jira', 'https://acme.atlassian.net/browse/acme-42', 42), 'jira:acme.atlassian.net/ACME');
   assert.equal(issueTrackerId('jira', 'https://github.com/o/r/issues/42', 42), null);
 });
 
-test('#518 다른 대상의 판정은 기록되지 않고 ready 여도 현재 대상과 다르면 쓰지 않는다', () => {
-  const other = targetGate(evaluateGate(tracker({ 42: {} }), 42), { code: 'github.com/acme/app', tracker: 'github:github.com/acme/app' });
+test('#518 다른 대상의 ready 는 기록하지 않고, ready 가 아닌 판정은 대상이 달라도 기록해 이전 ready 를 무효로 만든다', () => {
+  const app = { code: 'github.com/acme/app', tracker: 'github:github.com/acme/app' };
+  const other = targetGate(evaluateGate(tracker({ 42: {} }), 42), app);
   assert.equal(other.record, false);
+  assert.equal(targetGate(evaluateGate(tracker({ 42: { state: 'CLOSED' } }), 42), app).record, true);
   assert.deepEqual(other.gate.target, { code: 'github.com/acme/app', tracker: 'github:github.com/o/r' });
   assert.equal(targetGate(evaluateGate(tracker({ 42: {} }), 42), TARGET).record, true);
   // 조회 실패는 대상을 모르지만 ready 를 unverified 로 교체해야 하므로 기록한다.
@@ -460,6 +463,8 @@ test('#518 hook 은 현재 저장소·트래커와 일치하는 ready 기록만 
     { name: 'Jira 설정과 일치', target: JIRA_TARGET, decision: null, setup: (repo, home) => useProvider(home, 'jira') },
     { name: 'Jira 프로젝트를 바꿈', target: JIRA_TARGET, decision: 'deny', setup: (repo, home) => useProvider(home, 'jira', 'OTHER') },
     { name: 'Jira 에서 GitHub 로 되돌림', target: JIRA_TARGET, decision: 'deny', setup: (repo, home) => useProvider(home, 'github') },
+    { name: 'provider.github.repo 가 다른 저장소', target: TARGET, decision: 'deny', setup: (repo, home) => writeFileSync(path.join(home, '.issue', 'settings.json'), '{"provider":{"github":{"repo":"x/y"}}}\n') },
+    { name: 'provider.github.repo 가 같은 저장소', target: TARGET, decision: null, setup: (repo, home) => writeFileSync(path.join(home, '.issue', 'settings.json'), '{"provider":{"github":{"repo":"O/R"}}}\n') },
   ];
   for (const c of cases) await t.test(c.name, (t) => {
     const { repo, record, home } = gateFixture(t);

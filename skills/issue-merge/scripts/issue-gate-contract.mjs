@@ -69,14 +69,13 @@ export function jiraTrackerId(baseUrl, projectKey) {
 export function issueTrackerId(provider, issueUrl, number) {
   if (!httpUrl(issueUrl)) return null;
   const url = new URL(issueUrl);
-  const host = url.host.toLowerCase();
   if (provider === 'jira') {
     const match = /^(.*)\/browse\/([A-Za-z][A-Za-z0-9_]*)-([0-9]+)\/?$/.exec(url.pathname);
-    return match && Number(match[3]) === number ? `jira:${host}${match[1]}/${match[2].toUpperCase()}` : null;
+    return match && Number(match[3]) === number ? `jira:${url.host.toLowerCase()}${match[1]}/${match[2].toUpperCase()}` : null;
   }
   const match = provider === 'github' && /^\/([^/]+)\/([^/]+)\/issues\/([0-9]+)\/?$/.exec(url.pathname);
-  return match && segment(match[1]) && segment(match[2]) && Number(match[3]) === number
-    ? `github:${host}/${match[1].toLowerCase()}/${match[2].toLowerCase()}` : null;
+  const code = match && Number(match[3]) === number ? codeIdentity(`https://${url.hostname}/${match[1]}/${match[2]}`) : null;
+  return code && `github:${code}`;
 }
 
 /** 기록의 대상이 현재 대상과 같다. 어느 쪽이든 모르면 같지 않다. */
