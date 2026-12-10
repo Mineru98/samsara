@@ -59,13 +59,51 @@ function fixture(t) {
     try { json = JSON.parse(r.stdout); } catch { /* 사람용 출력 */ }
     return { ...r, json };
   };
-  return { tmp, origin, repo, git, head, evidence, cli };
+  return { tmp, bin, origin, repo, git, head, evidence, cli, env };
 }
 
 const MIRRORS = [
   ['issue-end mirror', (f) => f.cli(END, 'mirror', '--issue', '7', '--push')],
   ['issue-start evidence-mirror', (f) => f.cli(START, 'evidence-mirror', '7', '--push')],
 ];
+
+test('중복 착수는 다른 원격 브랜치와 브랜치 이름에 번호가 없는 열린 PR을 찾는다', (t) => {
+  const f = fixture(t);
+  const module = path.join(path.dirname(START), 'issue-tracker.mjs');
+  const check = () => {
+    const code = `import { gitHost } from ${JSON.stringify(module)}; console.log(gitHost.duplicateStart(process.cwd(), 7, 'origin', 'fix/7-current'));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: f.repo, env: f.env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/fix/70-other', 'HEAD:refs/heads/fix/7-current');
+  assert.equal(check(), 'null');
+  f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/fix/7-existing');
+  assert.equal(check(), '원격 브랜치 fix/7-existing');
+  f.git(f.repo, 'remote', 'set-url', 'origin', 'https://github.com/example/repo.git');
+  f.git(f.repo, 'config', `url.${f.origin}.insteadOf`, 'https://github.com/example/repo.git');
+  f.git(f.repo, 'push', 'origin', ':refs/heads/fix/7-existing');
+  writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' '[31,"fix/other","change","Refs #7"]'\n`);
+  assert.equal(check(), '열린 PR #31');
+});
+
+test('다른 작업 브랜치는 이미 미러된 같은 이슈 증거를 바꿀 수 없다', (t) => {
+  const f = fixture(t);
+  f.git(f.repo, 'switch', '-c', 'fix/7-first');
+  f.evidence('note.txt', 'first');
+  const mirror = () => f.cli(START, 'evidence-mirror', '7', '--push');
+  assert.equal(mirror().status, 0);
+  f.evidence('note.txt', 'same branch update');
+  assert.equal(mirror().status, 0);
+  const before = f.head('main');
+  f.git(f.repo, 'switch', '-c', 'fix/7-second');
+  f.evidence('note.txt', 'second');
+  const held = mirror();
+  assert.equal(held.status, 3, held.stderr);
+  assert.equal(held.json.holdCode, 'EVIDENCE_OWNER_CONFLICT');
+  assert.equal(f.head('main'), before);
+  assert.equal(f.head('evidence/issue-7'), null);
+});
 
 for (const [name, mirror] of MIRRORS) {
   test(`${name} --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다`, (t) => {
@@ -133,7 +171,7 @@ for (const [name, mirror] of MIRRORS) {
     f.evidence('trace.zip', Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0x41]));
     const evidencePath = '.issue/7/evidence/after/trace.zip';
     f.git(f.repo, 'add', '-f', evidencePath);
-    f.git(f.repo, 'commit', '-q', '-m', 'existing evidence on main');
+    f.git(f.repo, 'commit', '-q', '-m', 'existing evidence on main', '-m', 'Evidence-Branch: main');
     f.git(f.repo, 'push', '-q', 'origin', 'main');
     const beforeMain = f.head('main');
     const updateHook = path.join(f.origin, 'hooks/update');

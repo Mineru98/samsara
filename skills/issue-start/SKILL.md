@@ -214,6 +214,8 @@ TodoWrite 로 아래 14개를 만든다. **단계가 끝날 때마다 즉시 완
 node <skill>/scripts/issue-start.mjs fetch {issue_number}
 ```
 
+`fetch` 또는 `worktree`가 `DUPLICATE_START_HOLD`로 멈추면 새 작업을 만들지 않는다. AskUserQuestion으로 기존 PR·브랜치에서 이어갈지, 착수를 중단할지 묻는다. 조회 실패면 연결을 확인하고 다시 실행한다.
+
 세부는 `references/issue-collection.md`.
 
 상태 라벨·게이트: `references/operations.md`.
@@ -329,6 +331,8 @@ node <skill>/scripts/issue-start.mjs report-check {issue_number} \
 **`report-check` 가 실패하면(exit ≠ 0) 게시하지 않는다.** 두 명령을 `&&` 로 묶어 실패가 게시로 새지 않게 한다.
 `branch-push` 가 exit 3 이면 원격 history 를 다시 써야 하는 상태라 push 하지 않았다. 직접 force push 하지 말고 `references/evidence-capture.md` 의 5절을 따른다.
 `branch-push` 는 원격의 실제 기본 브랜치(`git ls-remote --symref origin HEAD`)나 기준 브랜치에서 부르면 push 하지 않고 exit 1(`errorCode: BASE_BRANCH`)로 끝난다. `--base` 로 다른 값을 줘도 원격 기본 브랜치는 막는다. 원격 기본 브랜치를 판별하지 못하면 exit 1(`BASE_BRANCH_UNKNOWN`)로 push 하지 않는다. 이슈 워크트리의 작업 브랜치에서 다시 실행한다. 기준 브랜치는 읽기만 하고 `.issue/settings.json` 에 기록하지 않는다. 출력의 `remoteShaBefore` 는 push 전 원격 head, 성공 출력의 `remoteShaAfter` 는 push 뒤 원격 head 다.
+`EVIDENCE_OWNER_CONFLICT`이면 기존 증거의 작업 브랜치가 다르거나 소유 기록이 없다. 덮어쓰지 않고 기존 증거를 확인한다.
+
 `evidence-mirror --push` 는 push 전에 미러 커밋을 commit-check 와 같은 규칙으로 검사한다. secret 으로 보이는 내용이나 민감 파일명이 있거나 검사를 끝내지 못하면 push 하지 않고 exit 3(`holdCode: SUSPECTED_SECRET`)으로 끝난다. `secrets.findings` 의 파일에서 값을 지우거나 파일을 증거에서 뺀 뒤 다시 실행한다. 내용을 읽지 못한 파일은 확장자와 파일 시그니처가 모두 맞는 이미지(webp·png·jpg·gif)만 허용하고(gitleaks 로 검사할 때도 같다), 그 밖의 바이너리·압축 파일이 있으면 exit 3(`holdCode: UNSCANNED_FILE`, 목록은 `unscanned`)으로 push 하지 않는다. 검사를 건너뛰는 옵션은 없다.
 exit 5 면 `errors` 대로 `comment.md` 를 고쳐 다시 검사하고, exit 6 이면 아래 수동 업로드 절차를 따른다.
 

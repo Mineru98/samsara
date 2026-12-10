@@ -33,7 +33,7 @@ import process from 'node:process';
 import {
   git, run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
   resolveSetting, warnRepoOnlyKeys,
-  isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
+  inferIssue, isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
 } from './issue-common.mjs';
 import { codeIdentity, jiraTrackerId } from './issue-gate-contract.mjs';
 import { curlConfig } from './issue-media.mjs';
@@ -114,6 +114,28 @@ export const gitHost = {
     const j = ghJson(['repo', 'view', '--json', 'nameWithOwner,isPrivate,defaultBranchRef'], opts);
     if (j) return j;
     return repoSlugFromRemote(root);
+  },
+
+  duplicateStart(root, number, remote, current) {
+    const url = git(['config', '--get', `remote.${remote}.url`], { cwd: root });
+    if (url.code !== 0) return null;
+    const heads = git(['ls-remote', '--heads', remote], { cwd: root });
+    if (heads.code !== 0) return '원격 브랜치 조회 실패';
+    const branches = heads.out.split('\n').map((line) => line.split('\trefs/heads/')[1]);
+    const other = branches.find((branch) => branch !== current && Number(inferIssue(branch)) === number);
+    if (other) return `원격 브랜치 ${other}`;
+    const identity = codeIdentity(url.out);
+    if (!identity) return null;
+    const { hostname, pathname } = new URL(identity.includes('://') ? identity : `https://${identity}`);
+    const pulls = run('gh', ['api', '--hostname', hostname, '--paginate', `repos${pathname}/pulls?state=open&per_page=100`,
+      '--jq', '.[] | [.number, .head.ref, .title, .body] | @json'], { cwd: root });
+    if (pulls.code !== 0) return '열린 PR 조회 실패';
+    const reference = new RegExp(`(?:^|\\s)(?:refs?\\s+|close[sd]?\\s+|fix(?:es|ed)?\\s+|resolve[sd]?\\s+)#${number}(?![0-9])`, 'i');
+    for (const line of pulls.out.split('\n').filter(Boolean)) {
+      const [pr, branch, title, body] = JSON.parse(line);
+      if (Number(inferIssue(branch)) === number || reference.test(`${title}\n${body}`)) return `열린 PR #${pr}`;
+    }
+    return null;
   },
 
   /** 브랜치의 PR. { pr: PR | null(없음), error: null | 'TIMEOUT' | 'QUERY_FAILED' }. 조회 실패를 "PR 없음"과 섞지 않는다. */
