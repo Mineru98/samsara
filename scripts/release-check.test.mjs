@@ -45,6 +45,29 @@ test('relative TAP output is resolved from the invocation directory and TODO is 
   assert.ok(existsSync(join(subdir, 'tap-output/sample.test.mjs.tap')));
   assert.deepEqual(readdirSync(join(cdpath, 'tap-output')), []);
   assert.match(result.stdout, /TOTAL tests=1 pass=0 fail=0 skipped=0 todo=1/);
+  assert.doesNotMatch(result.stdout, /TAP version 13|ok 1 - later/);
+});
+
+test('missing TAP summary prints the entire V8 fatal diagnostic exactly once', t => {
+  const dir = fixture(t);
+  const tap = [
+    'TAP version 13',
+    'ok 1 - optional # SKIP',
+    'not ok 2 - earlier failure',
+    '',
+    'FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory',
+    '----- Native stack trace -----',
+    '',
+    ' 1: 0xe00000 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]',
+    ' 2: 0x1200000 [node]',
+    '14: 0x1800000 [node]',
+    '# release-check-runner: signal=SIGABRT',
+    '',
+  ].join('\n');
+  writeFileSync(join(dir, 'scripts/release-check-runner.mjs'), `process.stderr.write(${JSON.stringify(tap)}); process.exitCode = 134;\n`);
+  const result = run(dir);
+  assert.ok(result.stdout.includes(`exit=134 reason=missing-tap-summary\n${tap}TOTAL tests=0 pass=0 fail=0 skipped=0 todo=0\n`), result.stdout);
+  assert.equal(result.status, 1);
 });
 
 for (const [name, stop, expectedExit, diagnostic] of [

@@ -57,14 +57,15 @@ for f in $(git ls-files '*.test.mjs' | sort); do
   echo "$f tests=$t pass=$p fail=$x skipped=$s todo=$d exit=$ec${reason:+ reason=$reason}"
   if [ "$ec" != 0 ] || [ -n "$reason" ]; then
     failed="$failed $f"
-    grep -E '^ *not ok' "$tap" | head -5 | sed 's/^/    /'
-    if [ -n "$reason" ]; then
-      awk '/^[[:alnum:]_]+( \[[^]]+\])?:([[:space:]]|$)/ { line = NR; message = $0 }
-           END { if (line && line <= NR - 5) print "    " message }' "$tap"
-      tail -n 5 "$tap" | sed 's/^/    /'
-    fi
   fi
-  grep -E "# SKIP" "$tap" | sed 's/^ */    skip: /'
+  if [ -n "$reason" ]; then
+    cat "$tap"
+  else
+    if [ "$ec" != 0 ]; then
+      grep -E '^ *not ok' "$tap" | head -5 | sed 's/^/    /'
+    fi
+    grep -E "# SKIP" "$tap" | sed 's/^ */    skip: /'
+  fi
   total=$((total+${t:-0})); pass=$((pass+${p:-0})); fail=$((fail+${x:-0})); skip=$((skip+${s:-0})); todo=$((todo+${d:-0}))
 done
 echo "TOTAL tests=$total pass=$pass fail=$fail skipped=$skip todo=$todo"
