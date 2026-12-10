@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoSettingsLocation } from '../../issue-merge/scripts/issue-settings.mjs';
+import { repoSettingsLocation } from './issue-settings.mjs';
 
 try {
   const [repo, login] = process.argv.slice(2);

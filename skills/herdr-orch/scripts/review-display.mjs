@@ -90,10 +90,10 @@ async function main() {
   const batch = JSON.parse(await readFile(process.argv[2], 'utf8'));
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(batch.repo ?? '') || batch.repo.split('/').some(part => part === '.' || part === '..') || !Array.isArray(batch.prs) || batch.prs.some(n => !Number.isSafeInteger(n) || n <= 0) || new Set(batch.prs).size !== batch.prs.length) throw new Error('Invalid batch');
   let judge;
-  try { ({ judgeLabelEvidence: judge } = await import('../../pr-review/scripts/pr-labels.mjs')); } catch {}
+  try { ({ judgeLabelEvidence: judge } = await import('./review-label-evidence.mjs')); } catch {}
   let trustedAuthorId = null;
   try {
-    const { repoSettingsLocation } = await import('../../issue-merge/scripts/issue-settings.mjs');
+    const { repoSettingsLocation } = await import('./issue-settings.mjs');
     const { checkout } = repoSettingsLocation(process.cwd());
     const trust = JSON.parse(await readFile(join(checkout, '.issue', 'review-trust.json'), 'utf8'));
     if (trust.repo === batch.repo && (!process.env.GH_REPO || ghRepo === batch.repo) && positive(trust.trustedAuthorId)) trustedAuthorId = trust.trustedAuthorId;

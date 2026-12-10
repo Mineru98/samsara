@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, cpSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, cpSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +34,7 @@ function run(prs, fixtures, trustedAuthorId = 42, scriptPath = script, extra = {
   const env = { ...process.env, GH_REPO: envRepo ?? '', PATH: `${dir}:${process.env.PATH}`, FIXTURES: join(dir, 'fixtures.json'), CALLS: log };
   if (setupTrust) {
     writeFileSync(join(dir, '.gitignore'), '.issue/\n');
-    const setup = spawnSync(process.execPath, [join(dirname(script), 'review-trust.mjs'), 'owner/repo', 'selected-user'], { cwd, encoding: 'utf8', env });
+    const setup = spawnSync(process.execPath, [join(dirname(scriptPath), 'review-trust.mjs'), 'owner/repo', 'selected-user'], { cwd, encoding: 'utf8', env });
     assert.equal(setup.status, 0, setup.stderr);
   }
   const result = spawnSync(process.execPath, [scriptPath, input, ...(expected && claimFile ? [expectedPath, claimPath] : [])], { cwd, encoding: 'utf8', env });
@@ -455,19 +455,23 @@ test('a head change during collection invalidates the evidence', () => {
   assert.match(row.reason, /변경/);
 });
 
-test('installed sibling skills reuse the judge, while a missing judge fails closed', () => {
+test('standalone installation configures trust and judges current evidence, but not stale evidence', t => {
   const dir = mkdtempSync(join(tmpdir(), 'review-install-'));
-  const target = join(dir, 'herdr-orch', 'scripts');
-  mkdirSync(target, { recursive: true });
-  cpSync(script, join(target, 'review-display.mjs'));
-  cpSync(join(dirname(script), '../../issue-merge'), join(dir, 'issue-merge'), { recursive: true });
-  const fixtureData = { user: { id: 42 }, ...fixture(1, 'review:human') };
-  const without = run([1], fixtureData, 42, join(target, 'review-display.mjs'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const skill = join(dir, 'herdr-orch');
+  cpSync(join(dirname(script), '..'), skill, { recursive: true });
+  const installed = join(skill, 'scripts', 'review-display.mjs');
+  const fixtures = { ...fixture(1, 'review:blocked'), ...fixture(2, 'review:human'), ...fixture(3, 'review:human', evidence('review:human', { head: 'c'.repeat(40) })), 'repos/{owner}/{repo}': { full_name: 'owner/repo' }, 'users/selected-user': { login: 'selected-user', id: 42 } };
+  const result = run([1, 2, 3], fixtures, 42, installed, { omitTrust: true, setupTrust: true, linked: true });
+  assert.equal(result.status, 0, result.stderr);
+  const rows = JSON.parse(result.stdout);
+  assert.deepEqual(rows.map(row => row.number), [2, 1, 3]);
+  assert.deepEqual(rows.map(row => row.judgment.status), ['determined', 'determined', 'undetermined']);
+  assert.match(rows[0].reason, /review:human/);
+  rmSync(join(skill, 'scripts', 'review-label-evidence.mjs'));
+  const without = run([2], fixtures, 42, installed);
+  assert.equal(without.status, 0, without.stderr);
   assert.equal(JSON.parse(without.stdout)[0].judgment.status, 'undetermined');
-  cpSync(join(dirname(script), '../../pr-review'), join(dir, 'pr-review'), { recursive: true });
-  const withJudge = run([1], fixtureData, 42, join(target, 'review-display.mjs'));
-  assert.equal(withJudge.status, 0, withJudge.stderr);
-  assert.equal(JSON.parse(withJudge.stdout)[0].judgment.status, 'determined');
 });
 
 test('failed PR or label fetch remains undetermined and preserves all batch records', () => {
