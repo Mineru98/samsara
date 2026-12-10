@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 504,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "56910a5eb31f19acd7ca223271ed6200b9f8b1b8",
+  "reviewedSha": "3c906ce77f6e339247df968fffb5da6698687d26",
+  "coverage": {
+    "total_files": 15,
+    "reviewed_files": 15,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-candidates.mjs",
+      "start_line": 124,
+      "end_line": 128,
+      "category": "test",
+      "severity": "low",
+      "content": "2회차 지적대로 상세 조회 필터에 이슈가 OPEN 인지 보는 조건이 들어갔다(127행). 그런데 이 필터를 지키는 테스트가 없다. 측정해 보니 127행 조건을 `return true` 로 바꿔 열린 PR 전부의 상세(GraphQL `gh pr view`)를 읽게 해도 issue-merge-scheduler.test.mjs 와 scripts/external-calls.test.mjs 의 52건이 모두 통과했다. `&& issues.get(n)?.state === 'OPEN'` 만 지워도 결과가 같다. candidates 를 부르는 다른 테스트 파일 6개에서도 새로 실패한 테스트는 없었다. 원인은 parity world 의 제외 PR(102·103·104·111)이 기본값 상세를 가진다는 데 있다. 그래서 상세를 읽어도 사유가 바뀌지 않는다. 따라서 #504 의 핵심인 '상세는 판정할 PR 만 읽는다' 가 되돌아가도 테스트가 잡지 못한다. 고치는 방법은 테스트 case 하나다. 번호 없는 브랜치, 맡지 않은 이슈, 다른 base, 닫힌 이슈의 PR 만 있는 world 에 fail['pr view detail'] 을 건다. 그리고 candidates 가 exit 0 과 EXCLUDE 를 내는지 확인한다. 동작 결함이 아니라 머지를 막을 사유는 아니다."
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
-import { validFindingLocation } from './review-runner.mjs';
+import { validFindingLocation, validFindingLocations } from './review-runner.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
@@ -264,33 +264,36 @@ function cmdRecord(opts) {
     if (preview.merge_base !== review.mergeBase) fail('--preview 의 merge_base 가 기록할 리뷰 범위와 일치하지 않는다');
   }
   if (opts['run-id'] !== undefined) {
-    const claim = path.join(git(['rev-parse', '--show-toplevel']), '.issue', 'review-runner', 'active');
-    const lock = path.join(claim, 'finishing');
-    try { mkdirSync(lock); } catch { fail('실행 예약을 잠그지 못했다'); }
-    let committed = false;
-    try {
-      const request = JSON.parse(readFileSync(path.join(claim, 'request.json'), 'utf8'));
-      const token = readFileSync(path.join(claim, 'fallback-token'), 'utf8');
-      const resultFile = lstatSync(opts.input);
-      if (!resultFile.isFile() || (resultFile.mode & 0o777) !== 0o600 ||
-          !opts.token || opts.token !== token || !existsSync(path.join(claim, 'ready')) ||
-          request.issue !== Number(opts.issue) || request.runId !== opts['run-id'] || request.targetSha !== reviewed ||
-          realpathSync(opts.input) !== realpathSync(request.resultPath) ||
-          JSON.stringify(request.input?.preview) !== JSON.stringify(preview)) {
-        throw new Error('실행 예약이나 결과가 일치하지 않는다');
+    const workspace = git(['rev-parse', '--show-toplevel']);
+    return validFindingLocations(findings, { workspace, head: reviewed, base: preview.merge_base }).then((valid) => {
+      if (!valid) fail('실행별 finding 의 경로와 줄 범위가 리뷰 대상 커밋의 파일과 맞지 않는다. 삭제된 파일은 merge-base 의 파일 기준이다');
+      const claim = path.join(workspace, '.issue', 'review-runner', 'active');
+      const lock = path.join(claim, 'finishing');
+      try { mkdirSync(lock); } catch { fail('실행 예약을 잠그지 못했다'); }
+      let committed = false;
+      try {
+        const request = JSON.parse(readFileSync(path.join(claim, 'request.json'), 'utf8'));
+        const token = readFileSync(path.join(claim, 'fallback-token'), 'utf8');
+        const resultFile = lstatSync(opts.input);
+        if (!resultFile.isFile() || (resultFile.mode & 0o777) !== 0o600 ||
+            !opts.token || opts.token !== token || !existsSync(path.join(claim, 'ready')) ||
+            request.issue !== Number(opts.issue) || request.runId !== opts['run-id'] || request.targetSha !== reviewed ||
+            realpathSync(opts.input) !== realpathSync(request.resultPath) ||
+            JSON.stringify(request.input?.preview) !== JSON.stringify(preview)) {
+          throw new Error('실행 예약이나 결과가 일치하지 않는다');
+        }
+        if (reviewTarget() !== reviewed || uncommittedCode().length) throw new Error('리뷰 뒤 코드가 바뀌었다');
+        const file = write(opts.issue, review);
+        committed = true;
+        rmSync(claim, { recursive: true });
+        printSummary(review, file);
+      } catch (error) {
+        if (!committed) rmSync(lock, { recursive: true, force: true });
+        fail(`실행 결과를 확정하지 못했다: ${error.message}`);
       }
-      if (reviewTarget() !== reviewed || uncommittedCode().length) throw new Error('리뷰 뒤 코드가 바뀌었다');
-      const file = write(opts.issue, review);
-      committed = true;
-      rmSync(claim, { recursive: true });
-      printSummary(review, file);
-    } catch (error) {
-      if (!committed) rmSync(lock, { recursive: true, force: true });
-      fail(`실행 결과를 확정하지 못했다: ${error.message}`);
-    }
-  } else {
-    printSummary(review, writeLegacy(opts.issue, review));
+    });
   }
+  printSummary(review, writeLegacy(opts.issue, review));
 }
 
 function cmdSkip(opts) {
