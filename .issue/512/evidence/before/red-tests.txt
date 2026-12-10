@@ -1,0 +1,11 @@
+# RED: 56910a5eb31f19acd7ca223271ed6200b9f8b1b8 + 새 테스트, 구현 전
+✖ 실행별 record 는 대상 커밋에 없는 파일과 범위 밖 줄을 거부하고 기존 리뷰를 보존한다 (280.152486ms)
+✖ 실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 검증한다 (212.467957ms)
+✖ issue target fallback rejects findings outside the files at the target commit (48.988064ms)
+ℹ tests 55
+ℹ pass 52
+ℹ fail 3
+✖ failing tests:
+✖ 실행별 record 는 대상 커밋에 없는 파일과 범위 밖 줄을 거부하고 기존 리뷰를 보존한다 (280.152486ms)
+✖ 실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 검증한다 (212.467957ms)
+✖ issue target fallback rejects findings outside the files at the target commit (48.988064ms)
