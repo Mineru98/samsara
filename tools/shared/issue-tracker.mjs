@@ -59,7 +59,10 @@ export function providerType(settings, opts) {
 /* ------------------------------------------------------------------ gitHost */
 
 function ghJson(args, opts = {}) {
-  const r = run('gh', args, opts);
+  return jsonOut(run('gh', args, opts));
+}
+
+function jsonOut(r) {
   if (r.code !== 0) return null;
   try {
     return JSON.parse(r.out);
@@ -67,6 +70,12 @@ function ghJson(args, opts = {}) {
     return null;
   }
 }
+
+/**
+ * GitHub 가 GraphQL 요청(gh issue view·edit·comment)을 rate limit 으로 거부했다. 동시 배치에서 잔량이 남아도 큰 쿼리가 거부된다(#504).
+ * 처리되지 않은 요청이라 같은 쓰기를 REST 로 다시 보내도 중복되지 않는다. 다른 실패는 처리됐을 수 있어 다시 보내지 않는다.
+ */
+const graphqlRejected = (r) => r.code !== 0 && /API rate limit (already )?exceeded|secondary rate limit/i.test(r.err ?? '');
 
 /** 같은 보호를 두 출처에서 읽었을 때. 하나라도 켜져 있으면 enabled, 둘 다 없음이 확인돼야 none 이다. */
 const anyEnabled = (...states) => {
@@ -272,6 +281,45 @@ export function validRelations(r) {
 function githubTracker(root, cfg) {
   const repoArgs = (base) => (cfg.repo ? [...base, '--repo', cfg.repo] : base);
   const opts = { cwd: root };
+  const issuesPath = `repos/${cfg.repo ?? '{owner}/{repo}'}/issues`;
+  const rest = (method, endpoint, ...fields) => run('gh', ['api', '-X', method, `${issuesPath}/${endpoint}`, ...fields], opts);
+  /** gh 하위 명령을 돌리고, GraphQL 이 rate limit 으로 거부하면 같은 일을 REST 로 한다. */
+  const ghOrRest = (args, viaRest) => {
+    const r = run('gh', repoArgs(args), opts);
+    return graphqlRejected(r) ? viaRest() : r;
+  };
+
+  /** REST 이슈와 코멘트를 gh issue view --json 모양으로. 하나라도 읽지 못하면 null 이다. */
+  const restIssue = (number) => {
+    const issue = ghJson(['api', `${issuesPath}/${number}`], opts);
+    const pages = ghJson(['api', `${issuesPath}/${number}/comments`, '--paginate', '--slurp'], opts);
+    if (!issue || !Array.isArray(pages)) return null;
+    return {
+      number: issue.number,
+      title: issue.title,
+      state: String(issue.state).toUpperCase(),
+      body: issue.body ?? '',
+      labels: (issue.labels ?? []).map((l) => ({ name: l.name })),
+      assignees: (issue.assignees ?? []).map((a) => ({ login: a.login })),
+      milestone: issue.milestone ? { title: issue.milestone.title } : null,
+      comments: pages.flat().map((c) => ({ author: { login: c.user?.login }, body: c.body, createdAt: c.created_at })),
+      url: issue.html_url,
+      createdAt: issue.created_at,
+      updatedAt: issue.updated_at,
+    };
+  };
+
+  const restLabels = (number, add, remove) => {
+    if (add.length) {
+      const r = rest('POST', `${number}/labels`, ...add.flatMap((l) => ['-f', `labels[]=${l}`]));
+      if (r.code !== 0) return r;
+    }
+    for (const l of remove) {
+      const r = rest('DELETE', `${number}/labels/${encodeURIComponent(l)}`);
+      if (r.code !== 0) return r;
+    }
+    return { code: 0, err: '' };
+  };
 
   /** gh 이슈 JSON 을 정규화 모양으로. 번호나 라벨 이름이 없는 응답은 조회 실패(null)로 본다. */
   const normalize = (it) => (Number.isInteger(it?.number)
@@ -332,7 +380,8 @@ function githubTracker(root, cfg) {
         'number', 'title', 'state', 'body', 'labels', 'assignees',
         'milestone', 'comments', 'url', 'createdAt', 'updatedAt',
       ].join(',');
-      const issue = normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
+      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', fields]), opts);
+      const issue = normalize(graphqlRejected(r) ? restIssue(number) : jsonOut(r));
       return typeof issue?.state === 'string' ? issue : null;
     },
 
@@ -402,29 +451,24 @@ function githubTracker(root, cfg) {
     },
 
     issueAddLabels(number, labels) {
-      const args = repoArgs(['issue', 'edit', String(number)]);
-      for (const l of labels) args.push('--add-label', l);
-      const r = run('gh', args, opts);
-      return { ok: r.code === 0, err: r.err };
+      return this.issueUpdateLabels(number, { add: labels });
     },
 
     issueRemoveLabels(number, labels) {
-      const args = repoArgs(['issue', 'edit', String(number)]);
-      for (const l of labels) args.push('--remove-label', l);
-      const r = run('gh', args, opts);
-      return { ok: r.code === 0, err: r.err };
+      return this.issueUpdateLabels(number, { remove: labels });
     },
 
     issueUpdateLabels(number, { add = [], remove = [] }) {
-      const args = repoArgs(['issue', 'edit', String(number)]);
+      const args = ['issue', 'edit', String(number)];
       for (const label of add) args.push('--add-label', label);
       for (const label of remove) args.push('--remove-label', label);
-      const r = run('gh', args, opts);
+      const r = ghOrRest(args, () => restLabels(number, add, remove));
       return { ok: r.code === 0, err: r.err };
     },
 
     issueComment(number, bodyFile) {
-      const r = run('gh', repoArgs(['issue', 'comment', String(number), '--body-file', bodyFile]), opts);
+      const r = ghOrRest(['issue', 'comment', String(number), '--body-file', bodyFile],
+        () => rest('POST', `${number}/comments`, '-F', `body=@${bodyFile}`));
       return { ok: r.code === 0, err: r.err };
     },
 

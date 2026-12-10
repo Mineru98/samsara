@@ -245,6 +245,12 @@ node <skill>/scripts/issue-start.mjs report-check {issue_number} \
   && gh issue comment {issue_number} --body-file .issue/{issue_number}/evidence/comment.md
 ```
 
+`gh issue comment` 는 GraphQL 을 쓴다. 동시 배치에서 `API rate limit` 으로 거부되면 요청이 처리되지 않은 것이라 같은 본문을 REST 로 올린다. 다른 오류는 이미 게시됐을 수 있으니 이슈를 확인한 뒤에만 다시 보낸다.
+
+```bash
+gh api -X POST 'repos/{owner}/{repo}/issues/{issue_number}/comments' -F body=@.issue/{issue_number}/evidence/comment.md
+```
+
 ```text
 exit 5   리포트를 고친다 — errors 를 보고 comment.md 를 수정해 다시 검사
 exit 6   사람이 이미지를 올려야 한다 — 수동 업로드 뒤 다시 검사

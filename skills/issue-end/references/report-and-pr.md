@@ -316,6 +316,8 @@ gh issue view 59 --json comments \
 | 내가 단 리포트 코멘트가 이미 있다 | `gh issue comment 59 --edit-last --body-file .issue/59/evidence/comment.md` |
 | 없다 | `gh issue comment 59 --body-file .issue/59/evidence/comment.md` |
 
+`gh issue comment` 가 `API rate limit` 으로 거부되면(GraphQL) 새 코멘트는 `gh api -X POST 'repos/{owner}/{repo}/issues/59/comments' -F body=@.issue/59/evidence/comment.md`, 마지막 코멘트 갱신은 `gh api -X PATCH 'repos/{owner}/{repo}/issues/comments/<코멘트 id>' -F body=@.issue/59/evidence/comment.md` 로 같은 본문을 보낸다. 다른 오류는 이미 게시됐을 수 있어 확인한 뒤에만 다시 보낸다.
+
 **같은 내용을 새 코멘트로 또 달지 않는다.** `issue-start` → `issue-end` 를 이어서 돌리면 거의 항상 이미 있는 상태이고, 중복 코멘트는 이슈를 읽기 어렵게 만든다.
 
 - 인라인 문자열(`--body "..."`)로 넘기지 않는다. 줄바꿈과 마크다운이 깨진다.
@@ -386,6 +388,13 @@ node <skill>/scripts/issue-end.mjs pr-body-check --issue 59 \
   && gh pr create --base "$BASE" --head "$(git branch --show-current)" \
   --title "<type>(<scope>): <한 줄 요약>" \
   --body-file .issue/59/evidence/pr-body.md
+```
+
+`gh pr create` 가 `API rate limit` 으로 거부되면(GraphQL) PR 이 만들어지지 않은 것이다. `pr-body-check` 를 통과한 같은 본문으로 REST 를 부른다. 다른 오류는 PR 이 생겼을 수 있어 `gh api 'repos/{owner}/{repo}/pulls?head={owner}:<브랜치>'` 로 확인한 뒤에만 다시 보낸다.
+
+```bash
+gh api -X POST 'repos/{owner}/{repo}/pulls' -f base="$BASE" -f head="$(git branch --show-current)" \
+  -f title="<type>(<scope>): <한 줄 요약>" -F body=@.issue/59/evidence/pr-body.md
 ```
 
 **Claude Code attribution 줄을 넣지 않는다.** `comment.md`, `pr-body.md`, 커밋 메시지에 아래 형태의 줄이 들어가면 안 된다.

@@ -24,16 +24,21 @@ const argv = process.argv.slice(2);
 if (process.env.REVIEW_CALLS && argv[0] === 'api') fs.appendFileSync(process.env.REVIEW_CALLS, argv[1] + '\\n');
 const cmd = argv.slice(0, 2).join(' ');
 const out = (v) => process.stdout.write(JSON.stringify(v) + '\\n');
-if (s.fail[cmd]) { process.stderr.write(s.fail[cmd]); process.exit(1); }
+// candidates 의 PR 상세 조회(files 포함)는 'pr view detail' 로 따로 실패시킨다. 'pr view' 는 merge 상태 조회만 실패한다.
+const failKey = cmd === 'pr view' && argv.join(' ').includes('files') ? 'pr view detail' : cmd;
+if (s.fail[failKey]) { process.stderr.write(s.fail[failKey]); process.exit(1); }
 const n = Number(argv[2]);
 switch (cmd) {
   case 'api repos/{owner}/{repo}': out({ full_name: process.env.GH_REPO || 'owner/repo' }); break;
-  case 'pr list': out(s.prs.filter((p) => (s.prState[p.number] ?? 'OPEN') === 'OPEN')); break;
+  case 'pr list':
+    // 동시 배치의 GitHub 처럼 무거운 필드를 든 목록 조회는 거부한다(#504)
+    if (/files|statusCheckRollup|mergeable/.test(argv.join(' '))) { process.stderr.write('GraphQL: API rate limit already exceeded for user ID 1.'); process.exit(1); }
+    out(s.prs.filter((p) => (s.prState[p.number] ?? 'OPEN') === 'OPEN')); break;
   case 'issue list': out(s.issues); break;
   case 'pr view': {
     const p = s.prs.find((x) => x.number === n);
     if (!p) process.exit(1);
-    out({ number: n, state: s.prState[n] ?? 'OPEN', headRefName: p.headRefName, headRefOid: p.headRefOid,
+    out({ ...p, number: n, state: s.prState[n] ?? 'OPEN', headRefName: p.headRefName, headRefOid: p.headRefOid,
       baseRefName: p.baseRefName, baseRefOid: s.baseOid, body: '', mergeCommit: null });
     break;
   }
@@ -305,7 +310,7 @@ test('gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T
   t.after(w.cleanup);
   w.addIssue(1);
   w.addPr(101, 'feat/1-a');
-  for (const cmd of ['pr list', 'issue list']) {
+  for (const cmd of ['pr list', 'pr view detail', 'issue list']) {
     w.state.fail = { [cmd]: 'HTTP 502' };
     w.save();
     const r = candidates(w, ['--owned', '1']);
