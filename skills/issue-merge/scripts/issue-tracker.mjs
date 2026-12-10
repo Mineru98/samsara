@@ -129,7 +129,7 @@ export const gitHost = {
     if (!identity) return 'PR 저장소 확인 실패';
     const web = (id) => new URL(id.includes('://') ? id : `https://${id}`);
     const { host, pathname } = web(identity);
-    const localRef = new RegExp(`(?:^|\\s)(?:refs?\\s+|close[sd]?\\s+|fix(?:es|ed)?\\s+|resolve[sd]?\\s+|관련 이슈\\s*:\\s*\\[?)#${number}\\b`, 'i');
+    const localRef = new RegExp(`(?:^|\\s)(?:(?:refs?|close[sd]?|fix(?:es|ed)?|resolve[sd]?):?\\s+|관련 이슈\\s*:\\s*\\[?)#${number}\\b`, 'i');
     const jira = trackerId?.startsWith('jira:') && web(trackerId.slice(5));
     const github = trackerId?.startsWith('github:') && web(trackerId.slice(7));
     const jiraKey = jira && `${jira.pathname.split('/').pop()}-${number}`;
@@ -139,8 +139,9 @@ export const gitHost = {
       let linked = false;
       const plain = text.replace(/\[[^\]\n]*\]\((https?:\/\/[^)\s]+)\)/gi, ' $1 ')
         .replace(/https?:\/\/[^\s<>\])]+/gi, (value) => {
-          if (URL.canParse(value)) {
-            const link = new URL(value);
+          const address = value.replace(/[.,;:!?]+$/, '');
+          if (URL.canParse(address)) {
+            const link = new URL(address);
             if (link.host === (github || jira)?.host && link.pathname.replace(/\/$/, '').toLowerCase() === issuePath.toLowerCase()) linked = true;
           }
           return ' ';
@@ -158,8 +159,16 @@ export const gitHost = {
         const [pr, branch, title, body] = JSON.parse(line);
         if (matchesBranch(branch) || matchesText(`${title}\n${body}`)) return `열린 PR #${pr}`;
       }
-      if (lines.length < 100) return null;
+      if (lines.length < 100) {
+        if ((!lines.length && page === 1) || github?.host !== host) return null;
+        break;
+      }
     }
+    const [owner, repo] = github.pathname.slice(1).split('/');
+    const query = `query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){repository(owner:$owner,name:$repo){issue(number:$number){closedByPullRequestsReferences(first:100,after:$endCursor){nodes{number repository{nameWithOwner}} pageInfo{hasNextPage endCursor}}}}}`;
+    const linked = run('gh', ['api', '--hostname', host, 'graphql', '--paginate', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `repo=${repo}`, '-F', `number=${number}`, '--jq', `.data.repository.issue.closedByPullRequestsReferences.nodes[] | select((.repository.nameWithOwner | ascii_downcase) == ${JSON.stringify(pathname.slice(1).toLowerCase())}) | .number`], { cwd: root });
+    if (linked.code !== 0) return '연결된 PR 조회 실패';
+    return linked.out.trim() ? `열린 PR #${linked.out.trim().split('\n')[0]}` : null;
   },
 
   /** 브랜치의 PR. { pr: PR | null(없음), error: null | 'TIMEOUT' | 'QUERY_FAILED' }. 조회 실패를 "PR 없음"과 섞지 않는다. */

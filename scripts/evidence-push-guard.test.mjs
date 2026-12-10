@@ -85,11 +85,17 @@ test('중복 착수는 다른 원격 브랜치와 브랜치 이름에 번호가 
   f.git(f.repo, 'push', 'origin', ':refs/heads/fix/issue-7-existing', 'HEAD:refs/heads/evidence/issue-7');
   writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' '[31,"fix/other","change","Refs #7"]'\n`);
   assert.equal(check(), '열린 PR #31');
-  const reply = (body) => writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify([31, 'fix/other', 'change', body])}'\n`);
+  const reply = (body, linked = '') => writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh
+case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}';; *) printf '%s\\n' '${JSON.stringify([31, 'fix/other', 'change', body])}';; esac
+`);
+  reply('설명', '31');
+  assert.equal(check(), '열린 PR #31');
   reply('관련 이슈: [#7 설명](https://github.com/example/repo/issues/7)');
   assert.equal(check(), '열린 PR #31');
   assert.equal(check('github:github.com/example/other'), 'null');
   for (const [body, tracker, expected] of [
+    ['Fixes: #7', 'github:github.com/example/repo', '열린 PR #31'],
+    ['See https://github.com/example/repo/issues/7.', 'github:github.com/example/repo', '열린 PR #31'],
     ['Fixes example/repo#7', 'github:github.com/example/repo', '열린 PR #31'],
     ['Fixes example/other#7', 'github:github.com/example/other', '열린 PR #31'],
     ['관련 이슈: [#7 설명](https://github.com/other/repo/issues/7)', 'github:github.com/example/repo', 'null'],
