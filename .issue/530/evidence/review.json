@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "issue": 530,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0df084d4d059628c4e52ec16030c4374edb308c4",
+  "reviewedSha": "8eeebe199cee1bcb0d1186e91d8aa45215f05fa5",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 77,
+      "end_line": 81,
+      "category": "bug",
+      "severity": "medium",
+      "content": "긴 슬래시 프롬프트는 첫 공백에서 잘린다. CMD=${PROMPT%%[[:space:]]*} 라서 명령 이름만 남고 그 뒤의 인자(`/issue-merge #1 #2 …` 의 이슈 번호, `/issue-start #901 …` 의 번호)도 모두 파일로 옮겨진다. 슬래시 명령은 이슈 번호 대신 `<abs path> 의 지시를 Read 로 읽고 그대로 따른다` 를 인자로 받는다. 인자를 구조적으로 읽는 명령(위치 인자 / $ARGUMENTS 치환, 번호를 파싱하는 issue-* 스킬)은 첫 줄에서 대상을 잃는다. 이것이 동작하는지는 모델이 파일을 읽느냐에 달려 있다. 인자로 보이는 앞쪽 토큰(예: `#N`)은 SEND 에 남기거나, 이 제약을 문서에 적는 편이 낫다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 77,
+      "end_line": 81,
+      "category": "bug",
+      "severity": "low",
+      "content": "경계 조건이 빠졌다. 공백 없이 700자를 넘는 슬래시 프롬프트에서는 `${PROMPT%%[[:space:]]*}` 와 `${PROMPT#*[[:space:]]}` 가 둘 다 원문 전체를 돌려준다. 그러면 SEND 는 '원문 + 경로 + 안내문' 이 되어 원래보다 길어지고, 반드시 [Pasted] 로 접혀 PASTED 로 끝난다. 다시 쓴 SEND 가 접히는 기준(실측 800자) 아래인지도 검사하지 않는다. CMD 와 $PWD 가 길면 다시 쓴 SEND 자체가 접힐 수 있다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 79,
+      "end_line": 80,
+      "category": "security",
+      "severity": "low",
+      "content": "NAME(agent 이름)은 '-' 로 시작하지 않는지만 검사한 채 파일 경로에 그대로 들어간다: F=\"$PWD/.issue/herdr/prompts/$NAME.md\". 그 다음 `mkdir -p \"${F%/*}\"` 가 실행된다. 이름에 '/' 나 '..' 가 있으면 의도한 폴더 밖에 디렉터리를 만들고 파일을 쓰거나 덮어쓴다(예: `../../x`). 파일 경로에 쓰기 전에 이름을 [A-Za-z0-9._-] 로 제한하는 편이 낫다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 85,
+      "end_line": 87,
+      "category": "bug",
+      "severity": "low",
+      "content": "submit 은 `if submit; then` 조건 안에서 불린다. 그래서 `set -e` 가 꺼져 있고, `herdr pane send-text` 가 실패해도 아무도 감지하지 않는다. 함수는 계속 진행해 wait-output 을 기다리고 빈 입력창에 enter 를 보낸다. 결과는 원인이 드러나지 않는 NOT_STARTED 다. wait-output 도 timeout 과 herdr 오류(pane 없음 등)를 가리지 않고 모두 '접히지 않음' 으로 본 뒤 제출한다. send-text 실패는 `|| return 1` 이나 fail 로 원인을 알리는 편이 낫다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 93,
+      "end_line": 93,
+      "category": "bug",
+      "severity": "low",
+      "content": "Enter 누락 재전송 판정은 화면에서 SEND 의 첫 줄 전체를 `grep -F` 로 찾는다. 긴 프롬프트에서 다시 쓴 SEND 는 '/cmd + 절대 경로 + 한국어 안내문' 이라 보통 pane 폭보다 길다. 입력창에서 줄이 바뀌면 한 줄 문자열로 일치하지 않는다. 그러면 enter 재전송 복구가 일어나지 않고 NOT_STARTED 로 끝난다. 앞부분 일부(예: CMD 와 경로 앞쪽)로 찾는 편이 안전하다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.test.mjs",
+      "start_line": 99,
+      "end_line": 121,
+      "category": "test",
+      "severity": "low",
+      "content": "새 테스트는 정상 경로만 확인한다. (1) `assert.ok(r.sent.length <= 700)` 은 경로가 짧은 임시 폴더라 늘 참이다. 실제 위험인 '다시 쓴 SEND 가 800자 기준 아래인가' 를 지키지 못한다. (2) 700/701자 경계와 공백 없는 긴 슬래시 프롬프트 경우가 없다. (3) 긴 프롬프트 테스트는 제출이 `agent prompt` 가 아니라 send-text 와 `send-keys enter` 로 갔는지 calls 를 확인하지 않는다. (4) PASTED 테스트는 짧은 프롬프트만 다룬다. 슬래시 경로에서 Enter 누락 재전송(93행, SEND 로 grep)도 검증하지 않는다."
+    }
+  ]
+}
