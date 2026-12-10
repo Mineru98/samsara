@@ -2,67 +2,67 @@ TAP version 13
 # Subtest: critic PASS push proposes the unforced push without approval as a remote effect
 ok 1 - critic PASS push proposes the unforced push without approval as a remote effect
   ---
-  duration_ms: 40.81231
+  duration_ms: 36.35796
   type: 'test'
   ...
 # Subtest: push stays approval-required when any auto condition is missing
 ok 2 - push stays approval-required when any auto condition is missing
   ---
-  duration_ms: 379.688748
+  duration_ms: 329.911801
   type: 'test'
   ...
 # Subtest: critic block or revise still holds before any push effect
 ok 3 - critic block or revise still holds before any push effect
   ---
-  duration_ms: 72.292852
+  duration_ms: 75.645969
   type: 'test'
   ...
 # Subtest: explicit push approval keeps the approval-required effect
 ok 4 - explicit push approval keeps the approval-required effect
   ---
-  duration_ms: 34.578235
+  duration_ms: 32.69954
   type: 'test'
   ...
 # Subtest: dry-run auto cleanup proposes removal without approval and completes once removed
 ok 5 - dry-run auto cleanup proposes removal without approval and completes once removed
   ---
-  duration_ms: 88.96118
+  duration_ms: 126.1958
   type: 'test'
   ...
 # Subtest: cleanup stays approval-required without dry-run auto or with autoProceed off
 ok 6 - cleanup stays approval-required without dry-run auto or with autoProceed off
   ---
-  duration_ms: 174.677244
+  duration_ms: 171.604946
   type: 'test'
   ...
 # Subtest: auto cleanup does not bypass the closed-issue gate
 ok 7 - auto cleanup does not bypass the closed-issue gate
   ---
-  duration_ms: 39.392223
+  duration_ms: 60.556317
   type: 'test'
   ...
 # Subtest: a dry-run verdict for another worktree never auto-cleans the target
 ok 8 - a dry-run verdict for another worktree never auto-cleans the target
   ---
-  duration_ms: 70.276356
+  duration_ms: 55.3052
   type: 'test'
   ...
 # Subtest: a removed worktree completes only on a dry-run verdict for that same worktree
 ok 9 - a removed worktree completes only on a dry-run verdict for that same worktree
   ---
-  duration_ms: 99.916126
+  duration_ms: 82.76644
   type: 'test'
   ...
 # Subtest: a dry-run verdict taken at another HEAD never auto-cleans the target
 ok 10 - a dry-run verdict taken at another HEAD never auto-cleans the target
   ---
-  duration_ms: 48.303137
+  duration_ms: 66.501055
   type: 'test'
   ...
 # Subtest: a bare boolean cleanupAuto is rejected as an invalid request
 ok 11 - a bare boolean cleanupAuto is rejected as an invalid request
   ---
-  duration_ms: 38.411614
+  duration_ms: 35.284323
   type: 'test'
   ...
 1..11
@@ -73,4 +73,4 @@ ok 11 - a bare boolean cleanupAuto is rejected as an invalid request
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1182.643742
+# duration_ms 1142.00058

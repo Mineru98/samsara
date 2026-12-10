@@ -2,109 +2,109 @@ TAP version 13
 # Subtest: issue-end mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다
 ok 1 - issue-end mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다
   ---
-  duration_ms: 173.557391
+  duration_ms: 185.565873
   type: 'test'
   ...
 # Subtest: issue-end mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다
 ok 2 - issue-end mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다
   ---
-  duration_ms: 466.721251
+  duration_ms: 411.283464
   type: 'test'
   ...
 # Subtest: issue-end mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
 ok 3 - issue-end mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
   ---
-  duration_ms: 215.303246
+  duration_ms: 205.778998
   type: 'test'
   ...
 # Subtest: issue-end mirror --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다
 ok 4 - issue-end mirror --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다
   ---
-  duration_ms: 308.104721
+  duration_ms: 283.986364
   type: 'test'
   ...
 # Subtest: issue-start evidence-mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다
 ok 5 - issue-start evidence-mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다
   ---
-  duration_ms: 199.531116
+  duration_ms: 186.743447
   type: 'test'
   ...
 # Subtest: issue-start evidence-mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다
 ok 6 - issue-start evidence-mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다
   ---
-  duration_ms: 483.481422
+  duration_ms: 427.556934
   type: 'test'
   ...
 # Subtest: issue-start evidence-mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
 ok 7 - issue-start evidence-mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
   ---
-  duration_ms: 171.974691
+  duration_ms: 208.35432
   type: 'test'
   ...
 # Subtest: issue-start evidence-mirror --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다
 ok 8 - issue-start evidence-mirror --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다
   ---
-  duration_ms: 276.584188
+  duration_ms: 290.435695
   type: 'test'
   ...
 # Subtest: issue-end branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다)
 ok 9 - issue-end branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다)
   ---
-  duration_ms: 173.353309
+  duration_ms: 169.453069
   type: 'test'
   ...
 # Subtest: issue-end branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다
 ok 10 - issue-end branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다
   ---
-  duration_ms: 133.193673
+  duration_ms: 129.193799
   type: 'test'
   ...
 # Subtest: issue-end branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다
 ok 11 - issue-end branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다
   ---
-  duration_ms: 87.609214
+  duration_ms: 87.121725
   type: 'test'
   ...
 # Subtest: issue-end branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다
 ok 12 - issue-end branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다
   ---
-  duration_ms: 97.765655
+  duration_ms: 106.998415
   type: 'test'
   ...
 # Subtest: issue-end branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다
 ok 13 - issue-end branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다
   ---
-  duration_ms: 192.738842
+  duration_ms: 156.35819
   type: 'test'
   ...
 # Subtest: issue-start branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다)
 ok 14 - issue-start branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다)
   ---
-  duration_ms: 168.373849
+  duration_ms: 152.078803
   type: 'test'
   ...
 # Subtest: issue-start branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다
 ok 15 - issue-start branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다
   ---
-  duration_ms: 117.934234
+  duration_ms: 131.612623
   type: 'test'
   ...
 # Subtest: issue-start branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다
 ok 16 - issue-start branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다
   ---
-  duration_ms: 107.004075
+  duration_ms: 107.097009
   type: 'test'
   ...
 # Subtest: issue-start branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다
 ok 17 - issue-start branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다
   ---
-  duration_ms: 137.095446
+  duration_ms: 102.012051
   type: 'test'
   ...
 # Subtest: issue-start branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다
 ok 18 - issue-start branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다
   ---
-  duration_ms: 164.251051
+  duration_ms: 172.048133
   type: 'test'
   ...
 1..18
@@ -115,4 +115,4 @@ ok 18 - issue-start branch-push 는 작업 브랜치를 올리고 push 전후 �
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 3733.324586
+# duration_ms 3561.919001

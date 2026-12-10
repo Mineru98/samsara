@@ -2,504 +2,504 @@ TAP version 13
 # Subtest: transmission default denial and exact hash approval
 ok 1 - transmission default denial and exact hash approval
   ---
-  duration_ms: 278.891834
+  duration_ms: 280.621917
   type: 'test'
   ...
 # Subtest: transmission rejects edited prompt after approval
 ok 2 - transmission rejects edited prompt after approval
   ---
-  duration_ms: 82.683851
+  duration_ms: 94.42167
   type: 'test'
   ...
 # Subtest: transmission rejects PR changes while awaiting approval
 ok 3 - transmission rejects PR changes while awaiting approval
   ---
-  duration_ms: 86.571761
+  duration_ms: 99.055598
   type: 'test'
   ...
 # Subtest: transmission blocks detected secrets even with approval
 ok 4 - transmission blocks detected secrets even with approval
   ---
-  duration_ms: 87.541377
+  duration_ms: 84.558499
   type: 'test'
   ...
 # Subtest: bearer credentials are blocked before approval across payload forms
     # Subtest: header
     ok 1 - header
       ---
-      duration_ms: 99.413777
+      duration_ms: 97.049725
       type: 'test'
       ...
     # Subtest: case and whitespace
     ok 2 - case and whitespace
       ---
-      duration_ms: 80.453545
+      duration_ms: 92.628663
       type: 'test'
       ...
     # Subtest: quoted header
     ok 3 - quoted header
       ---
-      duration_ms: 82.685467
+      duration_ms: 101.985414
       type: 'test'
       ...
     # Subtest: header pair array in body
     ok 4 - header pair array in body
       ---
-      duration_ms: 94.332203
+      duration_ms: 92.148099
       type: 'test'
       ...
     # Subtest: pretty printed header pair in body
     ok 5 - pretty printed header pair in body
       ---
-      duration_ms: 80.688361
+      duration_ms: 86.76391
       type: 'test'
       ...
     # Subtest: embedded CRLF header pair
     ok 6 - embedded CRLF header pair
       ---
-      duration_ms: 85.593296
+      duration_ms: 93.267613
       type: 'test'
       ...
     # Subtest: header-like explanatory sentence
     ok 7 - header-like explanatory sentence
       ---
-      duration_ms: 96.242813
+      duration_ms: 91.333356
       type: 'test'
       ...
     # Subtest: double serialized object in body
     ok 8 - double serialized object in body
       ---
-      duration_ms: 91.99876
+      duration_ms: 89.189978
       type: 'test'
       ...
     # Subtest: structured metadata
     ok 9 - structured metadata
       ---
-      duration_ms: 106.357019
+      duration_ms: 104.174665
       type: 'test'
       ...
     # Subtest: structured header pair
     ok 10 - structured header pair
       ---
-      duration_ms: 96.219629
+      duration_ms: 95.85885
       type: 'test'
       ...
     # Subtest: Bearer populations live in forests.
     ok 11 - Bearer populations live in forests.
       ---
-      duration_ms: 97.091022
+      duration_ms: 87.089802
       type: 'test'
       ...
     # Subtest: Authorization is required for access.
     ok 12 - Authorization is required for access.
       ---
-      duration_ms: 100.143234
+      duration_ms: 92.631239
       type: 'test'
       ...
     # Subtest: The word bearer appears in this document.
     ok 13 - The word bearer appears in this document.
       ---
-      duration_ms: 92.429608
+      duration_ms: 94.325318
       type: 'test'
       ...
     # Subtest: ["Authorization","required"]
     ok 14 - ["Authorization","required"]
       ---
-      duration_ms: 89.903301
+      duration_ms: 96.083141
       type: 'test'
       ...
     # Subtest: ["Owner","Bearer example"]
     ok 15 - ["Owner","Bearer example"]
       ---
-      duration_ms: 83.99083
+      duration_ms: 97.978597
       type: 'test'
       ...
     # Subtest: "{\\"Authorization\\":\\"required\\"}"
     ok 16 - "{\\"Authorization\\":\\"required\\"}"
       ---
-      duration_ms: 99.647618
+      duration_ms: 86.192834
       type: 'test'
       ...
     1..16
 ok 5 - bearer credentials are blocked before approval across payload forms
   ---
-  duration_ms: 1479.808581
+  duration_ms: 1501.620027
   type: 'test'
   ...
 # Subtest: transmission blocks secrets in structured metadata
 ok 6 - transmission blocks secrets in structured metadata
   ---
-  duration_ms: 88.169555
+  duration_ms: 85.75891
   type: 'test'
   ...
 # Subtest: previously reserved fork PR can finish with a local report without evidence invention
 ok 7 - previously reserved fork PR can finish with a local report without evidence invention
   ---
-  duration_ms: 118.844827
+  duration_ms: 113.054546
   type: 'test'
   ...
 # Subtest: stale and unavailable rechecks cannot become current or no-blocker results
 ok 8 - stale and unavailable rechecks cannot become current or no-blocker results
   ---
-  duration_ms: 129.941658
+  duration_ms: 130.108897
   type: 'test'
   ...
 # Subtest: refuses worktrees, missing diff and wrong bare HEAD
 ok 9 - refuses worktrees, missing diff and wrong bare HEAD
   ---
-  duration_ms: 67.965897
+  duration_ms: 68.788576
   type: 'test'
   ...
-# From /tmp/pr-review-MybE2i/work
-#  * branch            f84256fa2bcebdbd8d5041d9df9a5553dbfe8017 -> FETCH_HEAD
+# From <tmp>/pr-review-Ep0sYM/work
+#  * branch            5a4d9fa6f403d1b18d82eb2e494aaef638ba286c -> FETCH_HEAD
 # Subtest: rename preview covers both old and new paths
 ok 10 - rename preview covers both old and new paths
   ---
-  duration_ms: 539.418399
+  duration_ms: 536.682509
   type: 'test'
   ...
-# From /tmp/pr-review-al8qJ0/work
-#  * branch            b20910522b3f771af55db705132e2818f46dba31 -> FETCH_HEAD
+# From <tmp>/pr-review-PbSs4f/work
+#  * branch            e40e942a2610c3c19e0c062e08a906fa6038fd09 -> FETCH_HEAD
 # Subtest: reviews the file side of file and directory replacements without hiding unsupported objects
 ok 11 - reviews the file side of file and directory replacements without hiding unsupported objects
   ---
-  duration_ms: 741.498729
+  duration_ms: 702.925454
   type: 'test'
   ...
-# From /tmp/pr-review-zylsKw/work
-#  * branch            43630679b4973a1a1657888793b7b9e9a62b0ef4 -> FETCH_HEAD
+# From <tmp>/pr-review-9uciAj/work
+#  * branch            76c4e386fae4366c4d85fe53d6e4a6c6e63debe0 -> FETCH_HEAD
 # Subtest: reviews other files when symlinks and regular files replace each other
 ok 12 - reviews other files when symlinks and regular files replace each other
   ---
-  duration_ms: 222.400674
+  duration_ms: 236.971696
   type: 'test'
   ...
-# From /tmp/pr-review-cY2lvB/work
-#  * branch            d8a8d3e9f1fcd610fd0a5445fbf34851219bc0f7 -> FETCH_HEAD
+# From <tmp>/pr-review-eA5Adx/work
+#  * branch            5f110785135554b988502c0752ec7055a86ccff8 -> FETCH_HEAD
 # Subtest: verifies final newline marker and changed content against Git objects without modifying the repository
 ok 13 - verifies final newline marker and changed content against Git objects without modifying the repository
   ---
-  duration_ms: 142.511915
+  duration_ms: 160.700721
   type: 'test'
   ...
-# From /tmp/pr-review-QTmQxs/work
-#  * branch            d496be2b20198cf3932eb76ba9a5128bec15afd8 -> FETCH_HEAD
-# From /tmp/pr-review-QTmQxs/work
-#  * branch            bf9ea9b609aa5f75635a6e44aba02eec6621a9a7 -> FETCH_HEAD
+# From <tmp>/pr-review-yxrXLX/work
+#  * branch            c76e5a47d0596edcb987d5c4c4ca3c03e8e1dd22 -> FETCH_HEAD
+# From <tmp>/pr-review-yxrXLX/work
+#  * branch            902b9d16fff303e1918ed1b4ac570b4bbad1c7ff -> FETCH_HEAD
 # Subtest: accepts a complete mode-only diff and rejects a zero-line prefix hiding content changes
 ok 14 - accepts a complete mode-only diff and rejects a zero-line prefix hiding content changes
   ---
-  duration_ms: 127.142182
+  duration_ms: 150.747471
   type: 'test'
   ...
 # Subtest: risk uses independent impact evidence and becomes unknown without complete current review
 ok 15 - risk uses independent impact evidence and becomes unknown without complete current review
   ---
-  duration_ms: 0.869137
+  duration_ms: 0.552613
   type: 'test'
   ...
 # Subtest: separates severity from blocking and preserves skipped coverage
 ok 16 - separates severity from blocking and preserves skipped coverage
   ---
-  duration_ms: 0.23808
+  duration_ms: 0.113425
   type: 'test'
   ...
 # Subtest: CLI prepares before reservation and checks a read-only GitHub snapshot
 ok 17 - CLI prepares before reservation and checks a read-only GitHub snapshot
   ---
-  duration_ms: 1742.750301
+  duration_ms: 1881.47097
   type: 'test'
   ...
 # Subtest: herdr and fallback cannot run before transmission approval or for sensitive data
 ok 18 - herdr and fallback cannot run before transmission approval or for sensitive data
   ---
-  duration_ms: 386.1279
+  duration_ms: 384.55194
   type: 'test'
   ...
 # Subtest: unavailable herdr falls back once while uncertain launch retains both claims
 ok 19 - unavailable herdr falls back once while uncertain launch retains both claims
   ---
-  duration_ms: 254.977807
+  duration_ms: 258.197218
   type: 'test'
   ...
 # Subtest: standalone skill imports its vendored runner
 ok 20 - standalone skill imports its vendored runner
   ---
-  duration_ms: 78.723016
+  duration_ms: 83.787422
   type: 'test'
   ...
 # Subtest: requires independent blocker rationale and structured verification
 ok 21 - requires independent blocker rationale and structured verification
   ---
-  duration_ms: 0.647649
+  duration_ms: 0.535429
   type: 'test'
   ...
 # Subtest: unknown blocking rationale remains unknown in a complete report
 ok 22 - unknown blocking rationale remains unknown in a complete report
   ---
-  duration_ms: 0.435025
+  duration_ms: 0.371315
   type: 'test'
   ...
 # Subtest: requires review of failed or uncertain verification without losing its evidence
 ok 23 - requires review of failed or uncertain verification without losing its evidence
   ---
-  duration_ms: 0.562992
+  duration_ms: 0.441363
   type: 'test'
   ...
 # Subtest: review uses a shared PR lock across bare repositories until the reviewer exits
 ok 24 - review uses a shared PR lock across bare repositories until the reviewer exits
   ---
-  duration_ms: 164.2586
+  duration_ms: 169.188648
   type: 'test'
   ...
 # Subtest: review rejects unexpected tools, MCP servers and tool events without publishing a report
 ok 25 - review rejects unexpected tools, MCP servers and tool events without publishing a report
   ---
-  duration_ms: 261.739097
+  duration_ms: 271.568498
   type: 'test'
   ...
 # Subtest: fixed reviewer input and report retain linked issue criteria and flag later edits
 ok 26 - fixed reviewer input and report retain linked issue criteria and flag later edits
   ---
-  duration_ms: 140.200025
+  duration_ms: 133.446925
   type: 'test'
   ...
 # Subtest: preparation does not reserve separate bare repositories
 ok 27 - preparation does not reserve separate bare repositories
   ---
-  duration_ms: 92.984858
+  duration_ms: 99.9037
   type: 'test'
   ...
 # Subtest: a runner reservation conflict releases only this PR claim and allows retry
 ok 28 - a runner reservation conflict releases only this PR claim and allows retry
   ---
-  duration_ms: 243.726722
+  duration_ms: 238.869552
   type: 'test'
   ...
-# From /tmp/pr-review-IfUQIS/work
-#  * branch            16d1833274f6f9d298f4e30bf1bab1d1b71755ab -> FETCH_HEAD
+# From <tmp>/pr-review-MbbhS7/work
+#  * branch            a987f040677b807cf5c878b891b322f0c86cfe76 -> FETCH_HEAD
 # Subtest: excludes issue evidence from transmission and marks partial coverage
 ok 29 - excludes issue evidence from transmission and marks partial coverage
   ---
-  duration_ms: 167.4771
+  duration_ms: 161.578681
   type: 'test'
   ...
-# From /tmp/pr-review-J0tcYg/work
-#  * branch            5e672633b32002ed45268c3708d43ce3a141bd26 -> FETCH_HEAD
+# From <tmp>/pr-review-OAXMIi/work
+#  * branch            2d309e8fcda55dc6e43ef72579c6ec9f08495c88 -> FETCH_HEAD
 # Subtest: excludes both sides of a rename crossing the issue boundary
 ok 30 - excludes both sides of a rename crossing the issue boundary
   ---
-  duration_ms: 195.103793
+  duration_ms: 176.320917
   type: 'test'
   ...
-# From /tmp/pr-review-i92sne/work
-#  * branch            191a14d644d962bce9d4b698a100cab2cc84de47 -> FETCH_HEAD
+# From <tmp>/pr-review-bD2Zi6/work
+#  * branch            7fc16426ce2cf9b4bf51484585f8c0467680fbbf -> FETCH_HEAD
 # Subtest: issue exclusion does not bypass sensitive source checks
 ok 31 - issue exclusion does not bypass sensitive source checks
   ---
-  duration_ms: 129.367018
+  duration_ms: 138.815051
   type: 'test'
   ...
-# From /tmp/pr-review-ZMnMlM/work
-#  * branch            dd8779807915298a47ca99122582aa41d24ee306 -> FETCH_HEAD
+# From <tmp>/pr-review-OSCpug/work
+#  * branch            0b163a54e1017ee3387b089f124c9e86a71dc03d -> FETCH_HEAD
 # Subtest: issue-only changes do not launch a review
 ok 32 - issue-only changes do not launch a review
   ---
-  duration_ms: 113.312262
+  duration_ms: 108.668158
   type: 'test'
   ...
-# From /tmp/pr-review-c6etdq/work
-#  * branch            671f40d79eaea484f75ee60a74db80d7f3252e23 -> FETCH_HEAD
+# From <tmp>/pr-review-qGscIj/work
+#  * branch            8186d7bc7ec5bdba76284a2191965c15ebbe615e -> FETCH_HEAD
 # Subtest: oversized fixed file context is forcibly skipped even if the reviewer claims coverage
 ok 33 - oversized fixed file context is forcibly skipped even if the reviewer claims coverage
   ---
-  duration_ms: 189.803627
+  duration_ms: 202.785634
   type: 'test'
   ...
 # Subtest: PR findings must identify a real line in a reviewed fixed file
 ok 34 - PR findings must identify a real line in a reviewed fixed file
   ---
-  duration_ms: 475.804324
+  duration_ms: 506.209583
   type: 'test'
   ...
 # Subtest: prelaunch exceptions do not leave the PR lock
 ok 35 - prelaunch exceptions do not leave the PR lock
   ---
-  duration_ms: 138.08007
+  duration_ms: 132.751416
   type: 'test'
   ...
 # Subtest: prelaunch cleanup retains a claim with unknown ownership
 ok 36 - prelaunch cleanup retains a claim with unknown ownership
   ---
-  duration_ms: 73.922273
+  duration_ms: 75.761066
   type: 'test'
   ...
-# From /tmp/pr-review-kmtmXb/work
-#  * branch            96a14e1b0a60e8d53b40b91067b13240b0acacc4 -> FETCH_HEAD
+# From <tmp>/pr-review-weSNYt/work
+#  * branch            ff2028509714420e953c22781717e0bfafb84403 -> FETCH_HEAD
 # Subtest: checks each finding line against its selected fixed version
 ok 37 - checks each finding line against its selected fixed version
   ---
-  duration_ms: 398.208079
+  duration_ms: 397.021613
   type: 'test'
   ...
-# From /tmp/pr-review-w9uQU7/work
-#  * branch            395254dcb56220b4f0ae612de2e088a43eb9e06b -> FETCH_HEAD
+# From <tmp>/pr-review-9whQrA/work
+#  * branch            75d5051ca2a0957e07497c72772f8a20edf3860e -> FETCH_HEAD
 # Subtest: base finding lines refer to merge-base, not the advanced base tip
 ok 38 - base finding lines refer to merge-base, not the advanced base tip
   ---
-  duration_ms: 243.427042
+  duration_ms: 234.999024
   type: 'test'
   ...
 # Subtest: does not report completion when PR lock ownership changes
 ok 39 - does not report completion when PR lock ownership changes
   ---
-  duration_ms: 131.590014
+  duration_ms: 138.87742
   type: 'test'
   ...
 # Subtest: reports lock filesystem failures without removing the claim
 ok 40 - reports lock filesystem failures without removing the claim
   ---
-  duration_ms: 422.836305
+  duration_ms: 401.580723
   type: 'test'
   ...
-# From /tmp/pr-review-vvlFaa/work
-#  * branch            4f4dc7d650fae015fafeabeb54e60a96d08cac6a -> FETCH_HEAD
+# From <tmp>/pr-review-eQb8VN/work
+#  * branch            ce573cdedffe6a7275173a009ded4abf7e01e079 -> FETCH_HEAD
 # Subtest: reviews source while skipping a binary diff with fixed object verification
 ok 41 - reviews source while skipping a binary diff with fixed object verification
   ---
-  duration_ms: 215.388205
+  duration_ms: 210.35365
   type: 'test'
   ...
 # Subtest: detached reviewer descendant retains the claim until it exits
 ok 42 - detached reviewer descendant retains the claim until it exits
   ---
-  duration_ms: 1314.413216
+  duration_ms: 1314.515587
   type: 'test'
   ...
 # Subtest: normal completion waits for an escaped descendant to finish
 ok 43 - normal completion waits for an escaped descendant to finish
   ---
-  duration_ms: 317.315622
+  duration_ms: 308.548761
   type: 'test'
   ...
 # Subtest: normal reviewer exit is confirmed after namespace closure
 ok 44 - normal reviewer exit is confirmed after namespace closure
   ---
-  duration_ms: 40.354998
+  duration_ms: 41.678701
   type: 'test'
   ...
 # Subtest: failed reviewer exit releases both reservations and permits retry
 ok 45 - failed reviewer exit releases both reservations and permits retry
   ---
-  duration_ms: 225.635404
+  duration_ms: 225.695778
   type: 'test'
   ...
 # Subtest: failed reviewer waits for detached descendant before confirming exit
 ok 46 - failed reviewer waits for detached descendant before confirming exit
   ---
-  duration_ms: 311.472223
+  duration_ms: 303.634927
   type: 'test'
   ...
 # Subtest: failed reviewer with a closed input pipe still confirms exit
 ok 47 - failed reviewer with a closed input pipe still confirms exit
   ---
-  duration_ms: 18.227464
+  duration_ms: 18.020807
   type: 'test'
   ...
 # Subtest: failed reviewer cannot release a changed fallback token
 ok 48 - failed reviewer cannot release a changed fallback token
   ---
-  duration_ms: 151.184889
+  duration_ms: 139.522465
   type: 'test'
   ...
 # Subtest: failed reviewer cannot release a changed shared owner
 ok 49 - failed reviewer cannot release a changed shared owner
   ---
-  duration_ms: 137.546151
+  duration_ms: 137.715826
   type: 'test'
   ...
 # Subtest: manual exit assertion cannot release an unproven reservation
 ok 50 - manual exit assertion cannot release an unproven reservation
   ---
-  duration_ms: 150.628521
+  duration_ms: 126.620389
   type: 'test'
   ...
 # Subtest: missing namespace launcher cannot confirm reviewer exit
 ok 51 - missing namespace launcher cannot confirm reviewer exit
   ---
-  duration_ms: 179.244943
+  duration_ms: 196.348477
   type: 'test'
   ...
 # Subtest: reviewer timeout does not hang on an inherited pipe
 ok 52 - reviewer timeout does not hang on an inherited pipe
   ---
-  duration_ms: 154.200813
+  duration_ms: 153.162339
   type: 'test'
   ...
 # Subtest: reviewer exit with a surviving process group remains unconfirmed
 ok 53 - reviewer exit with a surviving process group remains unconfirmed
   ---
-  duration_ms: 3003.906721
+  duration_ms: 3003.299769
   type: 'test'
   ...
 # Subtest: reviewer timeout retains an unconfirmed exit
 ok 54 - reviewer timeout retains an unconfirmed exit
   ---
-  duration_ms: 309.691456
+  duration_ms: 308.611658
   type: 'test'
   ...
 # Subtest: an actual timed-out reviewer retains both reservations
 ok 55 - an actual timed-out reviewer retains both reservations
   ---
-  duration_ms: 309.466847
+  duration_ms: 322.834545
   type: 'test'
   ...
 # Subtest: escaped live reviewer descendant retains both reservations
 ok 56 - escaped live reviewer descendant retains both reservations
   ---
-  duration_ms: 640.760765
+  duration_ms: 629.061831
   type: 'test'
   ...
 # Subtest: unconfirmed reviewer exit retains both reservations
 ok 57 - unconfirmed reviewer exit retains both reservations
   ---
-  duration_ms: 127.493419
+  duration_ms: 131.446669
   type: 'test'
   ...
 # Subtest: criteria require individual evidence and linked issue changes make checks stale
 ok 58 - criteria require individual evidence and linked issue changes make checks stale
   ---
-  duration_ms: 218.013301
+  duration_ms: 233.436532
   type: 'test'
   ...
 # Subtest: approval displays routing without exposing endpoint credentials or environment secrets
 ok 59 - approval displays routing without exposing endpoint credentials or environment secrets
   ---
-  duration_ms: 98.19554
+  duration_ms: 99.680947
   type: 'test'
   ...
 # Subtest: approval identifies custom endpoint hosts without exposing URL components
 ok 60 - approval identifies custom endpoint hosts without exposing URL components
   ---
-  duration_ms: 547.248177
+  duration_ms: 499.534602
   type: 'test'
   ...
 # Subtest: approval-time environment changes hold before invoking runner
 ok 61 - approval-time environment changes hold before invoking runner
   ---
-  duration_ms: 100.934824
+  duration_ms: 97.766195
   type: 'test'
   ...
 # Subtest: approval-time CLI realpath and HOME changes hold before invoking runner
 ok 62 - approval-time CLI realpath and HOME changes hold before invoking runner
   ---
-  duration_ms: 167.497249
+  duration_ms: 155.287813
   type: 'test'
   ...
 # Subtest: a worker routing hold releases both locks and allows retry
 ok 63 - a worker routing hold releases both locks and allows retry
   ---
-  duration_ms: 221.09281
+  duration_ms: 222.343751
   type: 'test'
   ...
 1..63
@@ -510,4 +510,4 @@ ok 63 - a worker routing hold releases both locks and allows retry
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 19266.11298
+# duration_ms 19398.419541

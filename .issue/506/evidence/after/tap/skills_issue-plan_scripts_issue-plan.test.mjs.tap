@@ -2,437 +2,437 @@ TAP version 13
 # Subtest: 초안 준비는 추적 중인 .gitignore를 바꾸지 않는다
 ok 1 - 초안 준비는 추적 중인 .gitignore를 바꾸지 않는다
   ---
-  duration_ms: 104.052816
+  duration_ms: 119.938106
   type: 'test'
   ...
 # Subtest: 하위 디렉터리에서 시작해도 루트의 초안을 검사하고 저장한다
 ok 2 - 하위 디렉터리에서 시작해도 루트의 초안을 검사하고 저장한다
   ---
-  duration_ms: 71.790161
+  duration_ms: 84.164148
   type: 'test'
   ...
 # Subtest: 저장소 경로 끝의 공백을 보존하고 초안을 제외한다
 ok 3 - 저장소 경로 끝의 공백을 보존하고 초안을 제외한다
   ---
-  duration_ms: 57.024954
+  duration_ms: 55.199238
   type: 'test'
   ...
 # Subtest: 별도 Git 디렉터리 이름 끝의 공백을 보존하고 초안을 제외한다
 ok 4 - 별도 Git 디렉터리 이름 끝의 공백을 보존하고 초안을 제외한다
   ---
-  duration_ms: 71.430913
+  duration_ms: 62.827525
   type: 'test'
   ...
 # Subtest: 연결된 워크트리의 준비는 공통 Git 제외 파일에 적용된다
 ok 5 - 연결된 워크트리의 준비는 공통 Git 제외 파일에 적용된다
   ---
-  duration_ms: 83.017222
+  duration_ms: 92.666986
   type: 'test'
   ...
 # Subtest: 이미 추적 중인 초안이 있으면 작성 전에 중단한다
 ok 6 - 이미 추적 중인 초안이 있으면 작성 전에 중단한다
   ---
-  duration_ms: 65.195358
+  duration_ms: 53.610569
   type: 'test'
   ...
 # Subtest: ignore 검사 오류와 명시적 예외는 기존 exclude를 보존한다
 ok 7 - ignore 검사 오류와 명시적 예외는 기존 exclude를 보존한다
   ---
-  duration_ms: 143.112114
+  duration_ms: 146.152674
   type: 'test'
   ...
 # Subtest: 후속 중복 검토 파일의 명시적 예외는 설정 변경 없이 중단한다
 ok 8 - 후속 중복 검토 파일의 명시적 예외는 설정 변경 없이 중단한다
   ---
-  duration_ms: 114.113524
+  duration_ms: 111.991545
   type: 'test'
   ...
 # Subtest: 지정한 다른 본문 키의 중복 검토 예외도 중단한다
 ok 9 - 지정한 다른 본문 키의 중복 검토 예외도 중단한다
   ---
-  duration_ms: 37.532594
+  duration_ms: 47.173572
   type: 'test'
   ...
 # Subtest: 지정하지 않은 본문은 검사하거나 exclude를 쓰지 않는다
 ok 10 - 지정하지 않은 본문은 검사하거나 exclude를 쓰지 않는다
   ---
-  duration_ms: 45.695413
+  duration_ms: 53.799403
   type: 'test'
   ...
 # Subtest: 추적 중인 후속 중복 검토 파일은 설정 변경 없이 중단한다
 ok 11 - 추적 중인 후속 중복 검토 파일은 설정 변경 없이 중단한다
   ---
-  duration_ms: 47.048374
+  duration_ms: 61.207464
   type: 'test'
   ...
 # Subtest: 후속 중복 검토 예외도 Git의 마지막 규칙 우선순위를 따른다
 ok 12 - 후속 중복 검토 예외도 Git의 마지막 규칙 우선순위를 따른다
   ---
-  duration_ms: 62.520989
+  duration_ms: 66.008511
   type: 'test'
   ...
 # Subtest: 후속 중복 검토 파일도 실제 Git에서 숨겨진다
 ok 13 - 후속 중복 검토 파일도 실제 Git에서 숨겨진다
   ---
-  duration_ms: 94.870476
+  duration_ms: 90.348727
   type: 'test'
   ...
 # Subtest: 계획 폴더 안의 명시적 파일 예외는 exclude 변경 없이 중단한다
 ok 14 - 계획 폴더 안의 명시적 파일 예외는 exclude 변경 없이 중단한다
   ---
-  duration_ms: 67.710784
+  duration_ms: 43.134786
   type: 'test'
   ...
 # Subtest: 계획 폴더의 무시 예외가 있어도 초안과 중첩 파일을 보호한다
 ok 15 - 계획 폴더의 무시 예외가 있어도 초안과 중첩 파일을 보호한다
   ---
-  duration_ms: 166.031037
+  duration_ms: 172.198456
   type: 'test'
   ...
 # Subtest: 잠금 획득 전 ignore 규칙이 바뀌면 다시 검사하고 exclude를 보존한다
 ok 16 - 잠금 획득 전 ignore 규칙이 바뀌면 다시 검사하고 exclude를 보존한다
   ---
-  duration_ms: 77.682692
+  duration_ms: 55.22879
   type: 'test'
   ...
 # Subtest: 잠금 안 재검사에서 중복 검토 예외 또는 Git 오류가 발생하면 exclude를 보존한다
 ok 17 - 잠금 안 재검사에서 중복 검토 예외 또는 Git 오류가 발생하면 exclude를 보존한다
   ---
-  duration_ms: 120.115272
+  duration_ms: 138.068752
   type: 'test'
   ...
 # Subtest: 기존 계획 ID와 ignore 특수 문자를 해당 계획에만 적용한다
 ok 18 - 기존 계획 ID와 ignore 특수 문자를 해당 계획에만 적용한다
   ---
-  duration_ms: 195.659964
+  duration_ms: 203.787804
   type: 'test'
   ...
 # Subtest: 기존 ignore 규칙이 초안을 가리면 공용 exclude를 바꾸지 않는다
 ok 19 - 기존 ignore 규칙이 초안을 가리면 공용 exclude를 바꾸지 않는다
   ---
-  duration_ms: 47.851942
+  duration_ms: 57.997213
   type: 'test'
   ...
 # Subtest: 이미 제외된 초안은 git-admin 잠금을 만들지 않는다
 ok 20 - 이미 제외된 초안은 git-admin 잠금을 만들지 않는다
   ---
-  duration_ms: 46.769286
+  duration_ms: 42.627311
   type: 'test'
   ...
 # Subtest: 이미 제외된 초안은 임시 디렉터리와 git-admin 잠금 없이 준비한다
 ok 21 - 이미 제외된 초안은 임시 디렉터리와 git-admin 잠금 없이 준비한다
   ---
-  duration_ms: 57.823019
+  duration_ms: 42.897521
   type: 'test'
   ...
 # Subtest: 추적 초안 검사는 임시 디렉터리 없이 추적 오류를 보고한다
 ok 22 - 추적 초안 검사는 임시 디렉터리 없이 추적 오류를 보고한다
   ---
-  duration_ms: 60.840812
+  duration_ms: 40.690463
   type: 'test'
   ...
 # Subtest: 동시 준비는 각 계획의 공용 제외 규칙을 보존한다
 ok 23 - 동시 준비는 각 계획의 공용 제외 규칙을 보존한다
   ---
-  duration_ms: 179.441813
+  duration_ms: 105.920216
   type: 'test'
   ...
 # Subtest: 정상 다이아몬드와 길이가 다른 분기는 최장 선행 wave를 결정적으로 계산한다
 ok 24 - 정상 다이아몬드와 길이가 다른 분기는 최장 선행 wave를 결정적으로 계산한다
   ---
-  duration_ms: 137.855217
+  duration_ms: 155.589632
   type: 'test'
   ...
 # Subtest: 세 관계 출처의 단독·누락 조합은 빠진 구역을 각각 보고한다
     # Subtest: 출처 1
     ok 1 - 출처 1
       ---
-      duration_ms: 31.11843
+      duration_ms: 45.675272
       type: 'test'
       ...
     # Subtest: 출처 2
     ok 2 - 출처 2
       ---
-      duration_ms: 57.252443
+      duration_ms: 53.186053
       type: 'test'
       ...
     # Subtest: 출처 3
     ok 3 - 출처 3
       ---
-      duration_ms: 48.546567
+      duration_ms: 53.40116
       type: 'test'
       ...
     # Subtest: 출처 4
     ok 4 - 출처 4
       ---
-      duration_ms: 37.919586
+      duration_ms: 31.233265
       type: 'test'
       ...
     # Subtest: 출처 5
     ok 5 - 출처 5
       ---
-      duration_ms: 47.39423
+      duration_ms: 44.695616
       type: 'test'
       ...
     # Subtest: 출처 6
     ok 6 - 출처 6
       ---
-      duration_ms: 31.741694
+      duration_ms: 50.549247
       type: 'test'
       ...
     1..6
 ok 25 - 세 관계 출처의 단독·누락 조합은 빠진 구역을 각각 보고한다
   ---
-  duration_ms: 254.986711
+  duration_ms: 279.688652
   type: 'test'
   ...
 # Subtest: JSON 판정 불가에도 두 본문의 불일치를 보고한다
 ok 26 - JSON 판정 불가에도 두 본문의 불일치를 보고한다
   ---
-  duration_ms: 53.798569
+  duration_ms: 43.650951
   type: 'test'
   ...
 # Subtest: 빈 마일스톤, 중복 제목, 성격 라벨과 독립 필드 오류를 모은다
 ok 27 - 빈 마일스톤, 중복 제목, 성격 라벨과 독립 필드 오류를 모은다
   ---
-  duration_ms: 52.075848
+  duration_ms: 47.265541
   type: 'test'
   ...
 # Subtest: 대칭인 순환과 자기 순환은 제안과 wave를 내지 않는다
 ok 28 - 대칭인 순환과 자기 순환은 제안과 wave를 내지 않는다
   ---
-  duration_ms: 57.358011
+  duration_ms: 43.649367
   type: 'test'
   ...
 # Subtest: 대칭인 역전의 재배정은 연쇄 선행까지 전파한다
 ok 29 - 대칭인 역전의 재배정은 연쇄 선행까지 전파한다
   ---
-  duration_ms: 57.586171
+  duration_ms: 33.023631
   type: 'test'
   ...
 # Subtest: 제목과 목록의 Markdown 변형 및 허용되지 않은 블록을 거부한다
     # Subtest: 닫는 제목
     ok 1 - 닫는 제목
       ---
-      duration_ms: 42.498244
+      duration_ms: 48.411935
       type: 'test'
       ...
     # Subtest: setext
     ok 2 - setext
       ---
-      duration_ms: 32.260287
+      duration_ms: 30.866798
       type: 'test'
       ...
     # Subtest: 별표
     ok 3 - 별표
       ---
-      duration_ms: 48.429895
+      duration_ms: 31.355074
       type: 'test'
       ...
     # Subtest: 번호
     ok 4 - 번호
       ---
-      duration_ms: 52.879913
+      duration_ms: 49.40679
       type: 'test'
       ...
     # Subtest: 들여쓰기
     ok 5 - 들여쓰기
       ---
-      duration_ms: 44.066981
+      duration_ms: 52.586017
       type: 'test'
       ...
     # Subtest: 펜스
     ok 6 - 펜스
       ---
-      duration_ms: 52.633161
+      duration_ms: 32.915327
       type: 'test'
       ...
     # Subtest: 주석
     ok 7 - 주석
       ---
-      duration_ms: 52.490057
+      duration_ms: 52.550112
       type: 'test'
       ...
     # Subtest: 알 수 없는 HTML
     ok 8 - 알 수 없는 HTML
       ---
-      duration_ms: 56.745435
+      duration_ms: 43.32882
       type: 'test'
       ...
     # Subtest: 중복 구역
     ok 9 - 중복 구역
       ---
-      duration_ms: 30.616238
+      duration_ms: 30.43793
       type: 'test'
       ...
     # Subtest: 후행 자기 참조
     ok 10 - 후행 자기 참조
       ---
-      duration_ms: 52.625497
+      duration_ms: 43.853689
       type: 'test'
       ...
     1..10
 ok 30 - 제목과 목록의 Markdown 변형 및 허용되지 않은 블록을 거부한다
   ---
-  duration_ms: 466.861821
+  duration_ms: 417.128087
   type: 'test'
   ...
 # Subtest: 허용 HTML, URL, 인라인 코드 및 관계가 아닌 자연어를 받아들인다
 ok 31 - 허용 HTML, URL, 인라인 코드 및 관계가 아닌 자연어를 받아들인다
   ---
-  duration_ms: 33.558688
+  duration_ms: 43.764888
   type: 'test'
   ...
 # Subtest: 정규 치환 관계는 등록 후 공용 파서에서 같은 방향으로 읽힌다
 ok 32 - 정규 치환 관계는 등록 후 공용 파서에서 같은 방향으로 읽힌다
   ---
-  duration_ms: 1.236721
+  duration_ms: 1.084265
   type: 'test'
   ...
 # Subtest: 본문 경로, 파일 누락, 잘못된 JSON 및 설정을 실패 처리한다
 ok 33 - 본문 경로, 파일 누락, 잘못된 JSON 및 설정을 실패 처리한다
   ---
-  duration_ms: 89.373706
+  duration_ms: 121.52428
   type: 'test'
   ...
 # Subtest: Jira 설정은 읽기 전용으로 거부하고 도움말과 인자 오류를 처리한다
 ok 34 - Jira 설정은 읽기 전용으로 거부하고 도움말과 인자 오류를 처리한다
   ---
-  duration_ms: 198.891343
+  duration_ms: 196.92426
   type: 'test'
   ...
 # Subtest: JSON 필드의 전체 문자열과 안전 정수 및 닫힌 스키마를 검사한다
     # Subtest: 버전 줄바꿈
     ok 1 - 버전 줄바꿈
       ---
-      duration_ms: 55.97881
+      duration_ms: 45.771305
       type: 'test'
       ...
     # Subtest: 버전 선행 0
     ok 2 - 버전 선행 0
       ---
-      duration_ms: 47.263814
+      duration_ms: 42.759216
       type: 'test'
       ...
     # Subtest: key 줄바꿈
     ok 3 - key 줄바꿈
       ---
-      duration_ms: 58.512396
+      duration_ms: 58.369136
       type: 'test'
       ...
     # Subtest: 토큰 줄바꿈
     ok 4 - 토큰 줄바꿈
       ---
-      duration_ms: 33.23392
+      duration_ms: 29.718981
       type: 'test'
       ...
     # Subtest: 순서 안전 정수
     ok 5 - 순서 안전 정수
       ---
-      duration_ms: 35.921841
+      duration_ms: 32.635132
       type: 'test'
       ...
     # Subtest: 성격 라벨 version
     ok 6 - 성격 라벨 version
       ---
-      duration_ms: 32.84008
+      duration_ms: 33.79271
       type: 'test'
       ...
     # Subtest: 마일스톤 미등록 필드
     ok 7 - 마일스톤 미등록 필드
       ---
-      duration_ms: 34.099168
+      duration_ms: 51.639704
       type: 'test'
       ...
     # Subtest: 유니코드 공백
     ok 8 - 유니코드 공백
       ---
-      duration_ms: 34.012176
+      duration_ms: 52.504832
       type: 'test'
       ...
     1..8
 ok 35 - JSON 필드의 전체 문자열과 안전 정수 및 닫힌 스키마를 검사한다
   ---
-  duration_ms: 334.233294
+  duration_ms: 348.455363
   type: 'test'
   ...
 # Subtest: 닫힌 인라인과 제목 문법의 경계를 검사한다
     # Subtest: 코드의 각괄호
     ok 1 - 코드의 각괄호
       ---
-      duration_ms: 32.6628
+      duration_ms: 51.757769
       type: 'test'
       ...
     # Subtest: 행을 가로지르는 관계 이름
     ok 2 - 행을 가로지르는 관계 이름
       ---
-      duration_ms: 32.995728
+      duration_ms: 29.306497
       type: 'test'
       ...
     # Subtest: 목록 안 HTML
     ok 3 - 목록 안 HTML
       ---
-      duration_ms: 55.435707
+      duration_ms: 57.367288
       type: 'test'
       ...
     # Subtest: 여러 HTML 요소
     ok 4 - 여러 HTML 요소
       ---
-      duration_ms: 32.123663
+      duration_ms: 55.279207
       type: 'test'
       ...
     # Subtest: 잘못된 HTML 속성
     ok 5 - 잘못된 HTML 속성
       ---
-      duration_ms: 32.106959
+      duration_ms: 43.588678
       type: 'test'
       ...
     # Subtest: 이스케이프 URL
     ok 6 - 이스케이프 URL
       ---
-      duration_ms: 32.0768
+      duration_ms: 45.162771
       type: 'test'
       ...
     # Subtest: URL 사용자 정보
     ok 7 - URL 사용자 정보
       ---
-      duration_ms: 32.795568
+      duration_ms: 35.006576
       type: 'test'
       ...
     # Subtest: PR 경로
     ok 8 - PR 경로
       ---
-      duration_ms: 34.90184
+      duration_ms: 33.476436
       type: 'test'
       ...
     # Subtest: 중첩 목록
     ok 9 - 중첩 목록
       ---
-      duration_ms: 32.730912
+      duration_ms: 31.580596
       type: 'test'
       ...
     # Subtest: 구분선
     ok 10 - 구분선
       ---
-      duration_ms: 48.895304
+      duration_ms: 54.323567
       type: 'test'
       ...
     # Subtest: 괄호 없는 마크업
     ok 11 - 괄호 없는 마크업
       ---
-      duration_ms: 32.391967
+      duration_ms: 42.593327
       type: 'test'
       ...
     1..11
 ok 36 - 닫힌 인라인과 제목 문법의 경계를 검사한다
   ---
-  duration_ms: 455.466058
+  duration_ms: 511.284734
   type: 'test'
   ...
 # Subtest: 계획 폴더는 기존 이슈 증거 및 작업 파일 탐색에 섞이지 않는다
 ok 37 - 계획 폴더는 기존 이슈 증거 및 작업 파일 탐색에 섞이지 않는다
   ---
-  duration_ms: 0.880609
+  duration_ms: 0.791639
   type: 'test'
   ...
 1..37
@@ -443,4 +443,4 @@ ok 37 - 계획 폴더는 기존 이슈 증거 및 작업 파일 탐색에 섞이
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 4291.556686
+# duration_ms 4256.785378

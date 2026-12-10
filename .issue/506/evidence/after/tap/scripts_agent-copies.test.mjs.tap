@@ -9,121 +9,121 @@ TAP version 13
 # Subtest: 스킬 역할 사본의 누락과 드리프트를 검사하고 원본에서 복구한다
 ok 1 - 스킬 역할 사본의 누락과 드리프트를 검사하고 원본에서 복구한다
   ---
-  duration_ms: 4.277535
+  duration_ms: 10.060149
   type: 'test'
   ...
 # Subtest: 빈 홈의 단독 스킬 설치에서 역할 지침과 모델을 찾는다
 ok 2 - 빈 홈의 단독 스킬 설치에서 역할 지침과 모델을 찾는다
   ---
-  duration_ms: 25.442313
+  duration_ms: 42.522858
   type: 'test'
   ...
 # Subtest: shikamaru-merge-analyst 의 Claude·Codex 사본이 같은 지시를 쓴다
 ok 3 - shikamaru-merge-analyst 의 Claude·Codex 사본이 같은 지시를 쓴다
   ---
-  duration_ms: 0.362386
+  duration_ms: 0.398289
   type: 'test'
   ...
 # Subtest: yamato-merge-resolver 의 Claude·Codex 사본이 같은 지시를 쓴다
 ok 4 - yamato-merge-resolver 의 Claude·Codex 사본이 같은 지시를 쓴다
   ---
-  duration_ms: 0.138305
+  duration_ms: 0.13768
   type: 'test'
   ...
 # Subtest: itachi-merge-critic 의 Claude·Codex 사본이 같은 지시를 쓴다
 ok 5 - itachi-merge-critic 의 Claude·Codex 사본이 같은 지시를 쓴다
   ---
-  duration_ms: 0.09632
+  duration_ms: 0.095457
   type: 'test'
   ...
 # Subtest: neji-verifier 의 Claude·Codex 사본이 같은 지시를 쓴다
 ok 6 - neji-verifier 의 Claude·Codex 사본이 같은 지시를 쓴다
   ---
-  duration_ms: 0.099153
+  duration_ms: 0.101824
   type: 'test'
   ...
 # Subtest: shikamaru-merge-analyst 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다
 ok 7 - shikamaru-merge-analyst 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다
   ---
-  duration_ms: 0.21269
+  duration_ms: 0.241408
   type: 'test'
   ...
 # Subtest: yamato-merge-resolver 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다
 ok 8 - yamato-merge-resolver 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다
   ---
-  duration_ms: 0.135009
+  duration_ms: 0.139328
   type: 'test'
   ...
 # Subtest: itachi-merge-critic 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다
 ok 9 - itachi-merge-critic 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다
   ---
-  duration_ms: 0.082113
+  duration_ms: 0.082576
   type: 'test'
   ...
 # Subtest: neji-verifier 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다
 ok 10 - neji-verifier 의 agy 사본은 Claude 사본에서 model 줄만 뺀 것이다
   ---
-  duration_ms: 0.113569
+  duration_ms: 0.12
   type: 'test'
   ...
 # Subtest: Claude 매니페스트는 agents/claude 사본만 가리킨다
 ok 11 - Claude 매니페스트는 agents/claude 사본만 가리킨다
   ---
-  duration_ms: 0.457491
+  duration_ms: 0.522882
   type: 'test'
   ...
 # Subtest: shikamaru 출력이 설계 18.5 conflict report 필드를 싣는다
 ok 12 - shikamaru 출력이 설계 18.5 conflict report 필드를 싣는다
   ---
-  duration_ms: 0.217362
+  duration_ms: 0.220656
   type: 'test'
   ...
 # Subtest: merge 에이전트의 추정 위험은 preflight 보고와 같은 항목 모양을 쓴다
 ok 13 - merge 에이전트의 추정 위험은 preflight 보고와 같은 항목 모양을 쓴다
   ---
-  duration_ms: 0.305506
+  duration_ms: 0.268465
   type: 'test'
   ...
 # Subtest: neji 충돌 검증(md)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다
 ok 14 - neji 충돌 검증(md)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다
   ---
-  duration_ms: 0.325859
+  duration_ms: 0.322752
   type: 'test'
   ...
 # Subtest: neji 충돌 검증(toml)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다
 ok 15 - neji 충돌 검증(toml)은 merge 전에 이미 실패하던 검사를 confirmed 로 세지 않는다
   ---
-  duration_ms: 0.156113
+  duration_ms: 0.236353
   type: 'test'
   ...
 # Subtest: 검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다
 ok 16 - 검사 실패의 confirmed 판정은 neji 표 한 곳을 따른다
   ---
-  duration_ms: 0.196146
+  duration_ms: 0.203216
   type: 'test'
   ...
 # Subtest: neji-verifier uses its assigned model and effort
 ok 17 - neji-verifier uses its assigned model and effort
   ---
-  duration_ms: 0.088752
+  duration_ms: 0.090961
   type: 'test'
   ...
 # Subtest: shikamaru-merge-analyst uses its assigned model and effort
 ok 18 - shikamaru-merge-analyst uses its assigned model and effort
   ---
-  duration_ms: 0.096001
+  duration_ms: 0.096048
   type: 'test'
   ...
 # Subtest: itachi-merge-critic uses its assigned model and effort
 ok 19 - itachi-merge-critic uses its assigned model and effort
   ---
-  duration_ms: 0.071745
+  duration_ms: 0.05712
   type: 'test'
   ...
 # Subtest: yamato-merge-resolver uses its assigned model and effort
 ok 20 - yamato-merge-resolver uses its assigned model and effort
   ---
-  duration_ms: 0.101393
+  duration_ms: 0.114528
   type: 'test'
   ...
 1..20
@@ -134,4 +134,4 @@ ok 20 - yamato-merge-resolver uses its assigned model and effort
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 68.455475
+# duration_ms 108.966711

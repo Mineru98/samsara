@@ -2,61 +2,61 @@ TAP version 13
 # Subtest: end-tab.sh 는 없는 agent 에 키를 보내지 않고 ✗ 한 줄로 멈춘다
 ok 1 - end-tab.sh 는 없는 agent 에 키를 보내지 않고 ✗ 한 줄로 멈춘다
   ---
-  duration_ms: 26.636324
+  duration_ms: 21.355327
   type: 'test'
   ...
 # Subtest: start-finish.sh 는 없는 agent 에 키를 보내지 않고 ✗ 한 줄로 멈춘다
 ok 2 - start-finish.sh 는 없는 agent 에 키를 보내지 않고 ✗ 한 줄로 멈춘다
   ---
-  duration_ms: 33.922479
+  duration_ms: 44.709541
   type: 'test'
   ...
 # Subtest: start-tab.sh 는 agent 상태 조회가 실패해도 NOT_STARTED 값을 비우지 않는다
 ok 3 - start-tab.sh 는 agent 상태 조회가 실패해도 NOT_STARTED 값을 비우지 않는다
   ---
-  duration_ms: 319.791764
+  duration_ms: 280.322517
   type: 'test'
   ...
 # Subtest: end-tab.sh 는 agent read 가 실패하면 키를 보내지 않고 원인을 ✗ 한 줄로 알린다
 ok 4 - end-tab.sh 는 agent read 가 실패하면 키를 보내지 않고 원인을 ✗ 한 줄로 알린다
   ---
-  duration_ms: 65.506053
+  duration_ms: 65.851954
   type: 'test'
   ...
 # Subtest: watch.sh --interval abc 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
 ok 5 - watch.sh --interval abc 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
   ---
-  duration_ms: 17.810925
+  duration_ms: 19.210357
   type: 'test'
   ...
 # Subtest: watch.sh --interval 15x 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
 ok 6 - watch.sh --interval 15x 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
   ---
-  duration_ms: 19.288843
+  duration_ms: 18.866691
   type: 'test'
   ...
 # Subtest: watch.sh --interval -1 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
 ok 7 - watch.sh --interval -1 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
   ---
-  duration_ms: 16.044837
+  duration_ms: 17.490077
   type: 'test'
   ...
 # Subtest: watch.sh --interval 0 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
 ok 8 - watch.sh --interval 0 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
   ---
-  duration_ms: 19.599524
+  duration_ms: 20.026297
   type: 'test'
   ...
 # Subtest: watch.sh --interval 18446744073709551617 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
 ok 9 - watch.sh --interval 18446744073709551617 은 herdr 를 부르지 않고 받은 값과 사용법을 내고 exit 2 다
   ---
-  duration_ms: 17.926202
+  duration_ms: 14.292511
   type: 'test'
   ...
 # Subtest: watch-tab.sh 와 watchdog.sh 는 X.Y.Z 가 아닌 버전을 받은 값과 함께 거부하고 감시를 열지 않는다
 ok 10 - watch-tab.sh 와 watchdog.sh 는 X.Y.Z 가 아닌 버전을 받은 값과 함께 거부하고 감시를 열지 않는다
   ---
-  duration_ms: 37.905334
+  duration_ms: 38.959484
   type: 'test'
   ...
 1..10
@@ -67,4 +67,4 @@ ok 10 - watch-tab.sh 와 watchdog.sh 는 X.Y.Z 가 아닌 버전을 받은 값�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 625.940959
+# duration_ms 589.814523
