@@ -15,7 +15,6 @@ case "$1 $2" in
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
   "agent prompt"|"agent wait") exit 1;;
-  "pane wait-output") echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;;
   *) :;;
 esac
 `;
@@ -49,7 +48,7 @@ for (const [script, args] of [['end-tab.sh', ['gone-agent']], ['start-finish.sh'
 }
 
 test('start-tab.sh 는 agent 상태 조회가 실패해도 NOT_STARTED 값을 비우지 않는다', (t) => {
-  const r = run(t, 'start-tab.sh', ['issue-909', 'issue-909 label', '/issue-start']);
+  const r = run(t, 'start-tab.sh', ['issue-909', 'issue-909 label', '$issue-start']);
   assert.equal(r.status, 3, r.stderr);
   assert.equal(r.stdout.trim(), 'issue-909 w9:tNEW w9:pNEW NOT_STARTED:unknown');
   assert.doesNotMatch(r.stderr, /Traceback/);

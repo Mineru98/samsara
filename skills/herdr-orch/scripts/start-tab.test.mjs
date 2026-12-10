@@ -24,6 +24,7 @@ case "$1 $2" in
     st=$(head -n 1 "$STUB_FIX/status" 2>/dev/null) || st=
     [ "$(wc -l 2>/dev/null < "$STUB_FIX/status" || echo 0)" -gt 1 ] && { tail -n +2 "$STUB_FIX/status" > "$STUB_FIX/status.n"; mv "$STUB_FIX/status.n" "$STUB_FIX/status"; }
     echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"\${st:-idle}\\"}}}";;
+  "agent prompt") printf '%s' "$4" > "$STUB_FIX/sent.txt"; [ -e "$STUB_FIX/wait-fails" ] && exit 1; :;;
   "agent wait") [ -e "$STUB_FIX/wait-fails" ] && exit 1; :;;
   *) :;;
 esac
@@ -219,6 +220,14 @@ test('Enter 재전송 직전에 blocked 로 바뀌면 다시 보내지 않고 BL
   assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW BLOCKED');
   assert.equal(r.status, 2, r.stderr);
   assert.equal(r.calls.split('\n').filter((l) => l === 'herdr agent send-keys issue-901 enter').length, 1);
+});
+
+test('일반 프롬프트는 agent prompt 로 보내고, Enter 재전송 직전에 blocked 면 보내지 않고 BLOCKED 로 exit 2', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '$issue-start #901', marks: ['wait-fails'], setup: statuses('blocked') });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW BLOCKED');
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.calls, /agent prompt issue-901 \$issue-start #901/);
+  assert.doesNotMatch(r.calls, /pane send-text|send-keys issue-901 enter/);
 });
 
 /*

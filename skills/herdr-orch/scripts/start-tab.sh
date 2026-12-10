@@ -8,7 +8,7 @@
 #   exit 2  TRUST_PROMPT   folder trust screen is up; the prompt was not (or may not have been) taken
 #   exit 2  HOOKS_REVIEW   codex "hooks need review" screen is up
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
-#   exit 2  BLOCKED        the agent was blocked right before a slash prompt send or Enter; that input was not sent
+#   exit 2  BLOCKED        the agent was blocked right before a slash prompt send or an Enter; that input was not sent
 #   exit 2  (no stdout) ✗ <cause> and usage on stderr  bad arguments; herdr is not called
 #   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working (<status> is unknown when the lookup fails)
 #   exit 3  PASTED               the slash prompt was folded into [Pasted ...] in the input box; it was not submitted
@@ -108,7 +108,7 @@ if submit; then echo "$NAME $T $P working"; exit 0; fi
 gate
 # Enter dropped during startup: the prompt sits in the input box and the agent is not working
 if herdr pane read "$P" --source visible --lines 60 2>/dev/null | grep -qF -- "${SEND%%$'\n'*}"; then
-  [ "${SEND:0:1}" != / ] || unblocked
+  unblocked
   herdr agent send-keys "$NAME" enter >/dev/null
   if herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; then echo "$NAME $T $P working"; exit 0; fi
   gate
