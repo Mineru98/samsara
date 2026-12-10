@@ -4,21 +4,82 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "56910a5eb31f19acd7ca223271ed6200b9f8b1b8",
-  "reviewedSha": "3c906ce77f6e339247df968fffb5da6698687d26",
+  "mergeBase": "7e1eb6ae2f45b3397ec70ed594fa28a0de33da43",
+  "reviewedSha": "c7f165eb3d62dde91bc369b09c5f96125668f85b",
   "coverage": {
     "total_files": 15,
-    "reviewed_files": 15,
-    "skipped_files": []
+    "reviewed_files": 8,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 의 생성 사본. REVIEW_TARGET 에서 원본과 blob 13f3ee5f 로 같고, node scripts/build-shared-modules.mjs --check 가 exit 0 이다(24 sources, 100 copies match). 원본에서 리뷰했다."
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 의 생성 사본. REVIEW_TARGET 에서 원본과 blob 13f3ee5f 로 같고, node scripts/build-shared-modules.mjs --check 가 exit 0 이다(24 sources, 100 copies match). 원본에서 리뷰했다."
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 의 생성 사본. REVIEW_TARGET 에서 원본과 blob 13f3ee5f 로 같고, node scripts/build-shared-modules.mjs --check 가 exit 0 이다(24 sources, 100 copies match). 원본에서 리뷰했다."
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "tools/shared/issue-tracker.mjs 의 생성 사본. REVIEW_TARGET 에서 원본과 blob 13f3ee5f 로 같고, node scripts/build-shared-modules.mjs --check 가 exit 0 이다(24 sources, 100 copies match). 원본에서 리뷰했다."
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. 세 skill 의 사본이 REVIEW_TARGET 에서 blob 45c4159b 로 같고, node scripts/build-phase-capability-bundle.mjs --check 가 exit 0 이다(closure 152/152). 바뀐 것은 closure 해시 값뿐이고 JSON 키는 그대로다."
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. 세 skill 의 사본이 REVIEW_TARGET 에서 blob 45c4159b 로 같고, node scripts/build-phase-capability-bundle.mjs --check 가 exit 0 이다(closure 152/152). 바뀐 것은 closure 해시 값뿐이고 JSON 키는 그대로다."
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성물. 세 skill 의 사본이 REVIEW_TARGET 에서 blob 45c4159b 로 같고, node scripts/build-phase-capability-bundle.mjs --check 가 exit 0 이다(closure 152/152). 바뀐 것은 closure 해시 값뿐이고 JSON 키는 그대로다."
+      }
+    ]
   },
   "findings": [
     {
       "path": "skills/issue-merge/scripts/issue-merge-candidates.mjs",
-      "start_line": 124,
-      "end_line": 128,
+      "start_line": 126,
+      "end_line": 130,
       "category": "test",
       "severity": "low",
-      "content": "2회차 지적대로 상세 조회 필터에 이슈가 OPEN 인지 보는 조건이 들어갔다(127행). 그런데 이 필터를 지키는 테스트가 없다. 측정해 보니 127행 조건을 `return true` 로 바꿔 열린 PR 전부의 상세(GraphQL `gh pr view`)를 읽게 해도 issue-merge-scheduler.test.mjs 와 scripts/external-calls.test.mjs 의 52건이 모두 통과했다. `&& issues.get(n)?.state === 'OPEN'` 만 지워도 결과가 같다. candidates 를 부르는 다른 테스트 파일 6개에서도 새로 실패한 테스트는 없었다. 원인은 parity world 의 제외 PR(102·103·104·111)이 기본값 상세를 가진다는 데 있다. 그래서 상세를 읽어도 사유가 바뀌지 않는다. 따라서 #504 의 핵심인 '상세는 판정할 PR 만 읽는다' 가 되돌아가도 테스트가 잡지 못한다. 고치는 방법은 테스트 case 하나다. 번호 없는 브랜치, 맡지 않은 이슈, 다른 base, 닫힌 이슈의 PR 만 있는 world 에 fail['pr view detail'] 을 건다. 그리고 candidates 가 exit 0 과 EXCLUDE 를 내는지 확인한다. 동작 결함이 아니라 머지를 막을 사유는 아니다."
+      "content": "상세 조회 대상 필터(129행)를 지키는 테스트가 아직 없다. 필터는 이슈 번호가 있고, 맡은 이슈이고, base 가 같고, 이슈가 OPEN 인 PR 만 고른다. REVIEW_TARGET 을 scratch 에 clone 하고 129행을 `return true;` 로 바꿨다. 그러면 열린 PR 전부에 files·statusCheckRollup 을 든 `gh pr view` 를 보낸다. 그래도 issue-merge-scheduler.test.mjs 와 scripts/external-calls.test.mjs 의 53건이 모두 통과했다(fail 0, skip 0). 가짜 gh 가 제외될 PR 에도 정상 상세를 돌려주기 때문이다. 그래서 #504 의 '상세는 판정할 PR 만 읽는다' 가 되돌아가도 테스트가 잡지 못한다. case 하나로 막는다. 번호 없는 브랜치, 맡지 않은 이슈, 다른 base, 닫힌 이슈의 PR 만 있는 world 에 fail['pr view detail'] 을 걸고, candidates 가 exit 0 과 EXCLUDE 를 내는지 본다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-candidates.mjs",
+      "start_line": 62,
+      "end_line": 73,
+      "category": "performance",
+      "severity": "low",
+      "content": "prDetails 는 mergeable==='UNKNOWN' 인 PR 을 모두 다시 묻는다(69행). 상세가 이미 목록과 어긋난 PR 도 여기에 들어간다. head·base·draft 가 바뀌었거나 state 가 OPEN 이 아닌 PR 은 163행에서 어차피 '목록 조회 뒤 PR 이 바뀜' HOLD 다. 그런데 UNKNOWN 이면 7회 시도가 끝날 때까지 다시 묻고 기다린다. 59행 주석대로 GitHub 는 push 직후 UNKNOWN 을 준다. 그래서 목록 조회와 상세 조회 사이에 push 가 들어오면 정확히 이 경우가 된다. 측정: scratch clone 에서 detailMoved={101:{headRefOid:'b'×40, mergeable:'UNKNOWN'}} 인 PR 하나로 candidates 를 돌렸다. 30247ms 뒤에야 HOLD 가 나왔다(UNKNOWN_WAIT_MS×6). 판정은 맞지만 schedule 회차가 그만큼 늦어진다. pending 에서 SNAPSHOT_FIELDS 가 목록과 다르거나 state!=='OPEN' 인 PR 을 빼면 된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-candidates.mjs",
+      "start_line": 159,
+      "end_line": 172,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "상세가 없는 PR 은 mergeable·mergeState·CI·증거 파일 검사를 모두 조용히 건너뛴다. 160행 `if (detail)` 과 172행 `detail &&` 때문이다. exclude 가 비면 이 PR 은 MERGE 가 될 수 있다(181-183행). 지금 이 경로에 닿지 않는 것은 129행 필터가 154-157행과 170행의 제외 조건을 그대로 한 번 더 적었기 때문뿐이다. 두 조건이 어긋나면 상세 없이 MERGE 가 나온다. 예를 들어 닫힌 이슈 제외를 HOLD 로 바꾸면서 필터는 그대로 두는 경우다. 이는 '#504 MERGE 후보는 목록과 상세가 같은 스냅샷' 이라는 요구와 어긋난다. scratch 에서 필터를 `return false;` 로 바꾸면 6건이 실패해서 전부 어긋나는 경우는 잡힌다. 일부만 어긋나는 경우는 아무 테스트도 지키지 않는다. 고치는 방법은 둘이다. exclude 가 비었는데 상세가 없으면 HOLD('PR 상세를 읽지 않음')로 둬서 fail-closed 로 만든다. 또는 필터와 제외 판정이 같은 술어 하나를 쓰게 한다."
+    },
+    {
+      "path": "tools/shared/issue-tracker-rest-fallback.test.mjs",
+      "start_line": 90,
+      "end_line": 117,
+      "category": "test",
+      "severity": "low",
+      "content": "REST 대상 해석의 두 경로를 지키는 테스트가 여전히 없다. 하나는 remote 가 여럿이고 gh-resolved=base 가 있는 경우다(issue-tracker.mjs 93-95행). fork clone 이나 gh repo set-default 뒤에 흔한 상태다. 다른 하나는 'secondary rate limit' 문구 감지다(79행). 테스트 파일 어디에도 gh-resolved 와 secondary 가 나오지 않는다(git grep). 그래서 94-95행의 resolved 분기는 테스트에서 한 번도 실행되지 않는다. 지금 테스트는 단일 remote(90-101행)와 기본 저장소가 정해지지 않은 다중 remote(103-117행)만 본다. 이 분기의 정규식이나 filter 가 깨지면 REST 대체가 잘못된 저장소로 가거나 아예 꺼진다. 그래도 테스트는 통과한다. origin·upstream 에 upstream.gh-resolved=base 를 둔 case 와 secondary rate limit 문구 case 를 더한다."
+    },
+    {
+      "path": "skills/issue-end/references/report-and-pr.md",
+      "start_line": 403,
+      "end_line": 410,
+      "category": "documentation",
+      "severity": "low",
+      "content": "PR 생성 실패 뒤의 확인 조회는 `pulls?state=all&head=...` 다. 그리고 'PR 이 나오면 새로 만들지 않고 그 PR 을 쓴다' 고만 한다. 같은 브랜치로 예전에 만들었다가 닫혔거나 merge 된 PR 이 있으면 문제가 된다. 이번 시도가 PR 을 만들지 못했어도 그 지난 PR 을 '이미 만들어진 PR' 로 쓰고 새 PR 을 만들지 않는다. 같은 diff 의 코멘트 확인은 이번 회차에 이 문제를 since 로 좁혀 고쳤다(319행, issue-tracker.mjs restComment). PR 쪽은 같은 문제가 남았다. 방금 만든 PR 은 열려 있으니 state=open 으로 찾거나, 닫힌 PR 만 나오면 새로 만든다고 적는다. 이 파일은 ocr 리뷰 대상에서 제외된 .md 지만 같은 diff 에 든 변경이다."
     }
   ]
 }
