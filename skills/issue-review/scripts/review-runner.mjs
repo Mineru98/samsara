@@ -214,7 +214,7 @@ export async function discardCompleted(request, token) {
   finally { if (!removed) await rm(lock, { recursive: true, force: true }); }
 }
 
-export function createReviewRunner({ timeoutMs = 10000 } = {}) {
+export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new TypeError('invalid timeout');
   return async function runReview(request) {
     validate(request);
@@ -262,6 +262,14 @@ export function createReviewRunner({ timeoutMs = 10000 } = {}) {
       return release('hold', error.code === 'EEXIST' ? 'result_exists' : 'result_create_failed');
     }
     if (!await targetMatches(request, workspace, timeoutMs)) return release('hold', 'target_mismatch');
-    return { state: 'fallback', reason: 'independent_review', token };
+    if (!isolatedTab) return { state: 'fallback', reason: 'independent_review', token };
+    let tab;
+    try { tab = await isolatedTab(request); } catch {}
+    if (tab?.state === 'not_started') return release('hold', 'isolated_tab_unavailable');
+    if (tab?.state !== 'exited') return { state: 'hold', reason: 'agent_exit_unconfirmed' };
+    if (!tab.output) return release('failed', 'isolated_tab_failed');
+    try { await writeFile(request.resultPath, tab.output); }
+    catch { return release('failed', 'result_write_failed'); }
+    return finishFallback(request, token, { timeoutMs, agentExited: true });
   };
 }
