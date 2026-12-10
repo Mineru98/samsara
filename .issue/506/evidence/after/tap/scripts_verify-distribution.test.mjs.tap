@@ -2,43 +2,43 @@ TAP version 13
 # Subtest: 저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다
 ok 1 - 저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다
   ---
-  duration_ms: 5344.474843
+  duration_ms: 7108.158134
   type: 'test'
   ...
 # Subtest: linked worktree 검사에서 원본 Git 상태와 파일을 보존하고 보안 테스트를 실행한다
 ok 2 - linked worktree 검사에서 원본 Git 상태와 파일을 보존하고 보안 테스트를 실행한다
   ---
-  duration_ms: 7464.496352
+  duration_ms: 8895.141649
   type: 'test'
   ...
 # Subtest: 버전 불일치, 스킬 밖 import, 로드 중 예외, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다
 ok 3 - 버전 불일치, 스킬 밖 import, 로드 중 예외, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다
   ---
-  duration_ms: 5550.688016
+  duration_ms: 5996.466173
   type: 'test'
   ...
 # Subtest: 설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-policy 가 실패한다(T49)
 ok 4 - 설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-policy 가 실패한다(T49)
   ---
-  duration_ms: 10940.955103
+  duration_ms: 12060.046491
   type: 'test'
   ...
 # Subtest: tree-entries 는 symlink 를 대상과 상관없이 모두, 특수 파일도 실패로 보고 일반 파일·폴더만 있으면 통과한다
 ok 5 - tree-entries 는 symlink 를 대상과 상관없이 모두, 특수 파일도 실패로 보고 일반 파일·폴더만 있으면 통과한다
   ---
-  duration_ms: 6.736173
+  duration_ms: 8.529863
   type: 'test'
   ...
 # Subtest: 설치본의 VERSION 이 작성자 없는 FIFO 여도 검사는 멈추지 않고 tree-entries 실패로 끝나며 나머지는 not-run 이다
 ok 6 - 설치본의 VERSION 이 작성자 없는 FIFO 여도 검사는 멈추지 않고 tree-entries 실패로 끝나며 나머지는 not-run 이다
   ---
-  duration_ms: 218.332716
+  duration_ms: 313.073263
   type: 'test'
   ...
 # Subtest: 읽을 수 없는 일반 파일과 폴더는 tree-entries 에서 실패하고 나머지는 not-run 이다
 ok 7 - 읽을 수 없는 일반 파일과 폴더는 tree-entries 에서 실패하고 나머지는 not-run 이다
   ---
-  duration_ms: 0.820902
+  duration_ms: 0.90594
   type: 'test'
   ...
 1..7
@@ -49,4 +49,4 @@ ok 7 - 읽을 수 없는 일반 파일과 폴더는 tree-entries 에서 실패�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 29569.117043
+# duration_ms 34439.055551

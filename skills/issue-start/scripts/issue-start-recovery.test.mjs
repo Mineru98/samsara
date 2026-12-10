@@ -90,7 +90,9 @@ function fixture(t, { ignoreCommitted = true } = {}) {
   writeFileSync(path.join(repo, 'a.txt'), 'a\n');
   g('add', '-A'); g('commit', '-qm', 'init');
   if (!ignoreCommitted) writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
-  g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
+  // gate 기록은 origin 설정값을 판정 대상으로 본다(#518). 가짜 gh 의 o/r 로 적고 실제 전송은 로컬 bare 로 보낸다.
+  g('remote', 'add', 'origin', 'https://github.com/o/r.git');
+  g('config', `url.${path.join(dir, 'origin.git')}.insteadOf`, 'https://github.com/o/r.git');
   g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin'); g('remote', 'set-head', 'origin', 'main');
   mkdirSync(path.join(repo, '.issue/129'), { recursive: true });
   writeFileSync(path.join(repo, '.issue/129/issue.json'), JSON.stringify({ number: 129, labels: [{ name: 'bug' }], body: '본문\n' }));

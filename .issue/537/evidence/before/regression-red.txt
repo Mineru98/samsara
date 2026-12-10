@@ -1,0 +1,9 @@
+not ok 1 - finding locations prefer the target line count when both commits contain the path
+    Expected values to be strictly deep-equal:
+not ok 2 - finding locations distinguish absent and unsupported files at the failing index
+not ok 3 - record names the failing finding; a failed Git lookup can be retried with the same result
+    Expected values to be strictly deep-equal:
+not ok 4 - finding locations distinguish Git timeout from a missing path
+    Expected values to be strictly deep-equal:
+# pass 0
+# fail 4
