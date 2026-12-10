@@ -1059,11 +1059,12 @@ export function writeProjectSettings(root, patch, { ensureIgnored = true } = {})
  * settings 를 넘기면 파일을 읽지 않고 그 객체 하나를 사용자 설정으로 본다.
  * persist 면 legacy 사용자 설정을 ~/.issue 로 옮긴 뒤 읽는다(readIssueSettings 와 같다).
  */
-export function resolveSetting(key, { root, override, settings, persist = false } = {}) {
+export function resolveSetting(key, { root, projectFile, override, settings, persist = false } = {}) {
   if (override != null) return resolveSettingValue(key, { override });
   const user = settings ?? readIssueSettings({ persist });
+  if (!settings && root) projectFile ??= projectSettingsPath(root);
   const sources = settings ? [{ source: 'user', file: 'settings', settings }] : [
-    ...(root ? [{ source: 'repo', file: projectSettingsPath(root), settings: readProjectSettings(root) }] : []),
+    ...(projectFile ? [{ source: 'repo', file: projectFile, settings: readSettingsFile(projectFile) }] : []),
     {
       source: 'user',
       file: !existsSync(SETTINGS_PATH) && existsSync(LEGACY_SETTINGS_PATH) ? LEGACY_SETTINGS_PATH : SETTINGS_PATH,
@@ -1101,18 +1102,19 @@ const warnedRepoOnly = new Set();
  * 사용자 설정에서만 읽는 하위 키(접속 설정)가 저장소 설정에 있으면 반영되지 않는다고 알린다.
  * 저장소 설정을 읽지 못하면 조용히 넘어간다. 그 오류는 같은 파일을 읽는 type 해석이 알린다.
  */
-export function warnRepoOnlyKeys(root, section, keys) {
-  if (!root) return;
+export function warnRepoOnlyKeys(root, section, keys, projectFile) {
+  if (!root && !projectFile) return;
   let repo;
   try {
-    repo = readProjectSettings(root)[section];
+    projectFile ??= projectSettingsPath(root);
+    repo = readSettingsFile(projectFile)[section];
   } catch {
     return;
   }
   const found = keys.filter((k) => repo?.[k] != null).map((k) => `${section}.${k}`);
   if (!found.length) return;
   // overview 처럼 한 명령이 트래커를 여러 번 만들어도 같은 경고는 한 번만 낸다.
-  const message = `! ${projectSettingsPath(root)} 의 ${found.join(', ')} 는 읽지 않는다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둔다.`;
+  const message = `! ${projectFile} 의 ${found.join(', ')} 는 읽지 않는다. 접속 설정은 사용자 설정(${SETTINGS_PATH})에 둔다.`;
   if (warnedRepoOnly.has(message)) return;
   warnedRepoOnly.add(message);
   console.error(message);

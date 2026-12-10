@@ -310,10 +310,10 @@ function useProvider(home, type, projectKey = 'ACME') {
   writeFileSync(path.join(home, '.issue', 'settings.json'), `${JSON.stringify({ provider })}\n`);
 }
 
-function hookDecision(repo, home = path.join(repo, '.git', 'test-home'), cwd = repo) {
+function hookDecision(repo, home = path.join(repo, '.git', 'test-home'), cwd = repo, env = {}) {
   const hook = new globalThis.URL('../../hooks/start-gate.mjs', import.meta.url);
   const result = spawnSync(process.execPath, [fileURLToPath(hook)], {
-    cwd, encoding: 'utf8', env: { ...process.env, HOME: home },
+    cwd, encoding: 'utf8', timeout: 4800, env: { ...process.env, HOME: home, ...env },
     input: JSON.stringify({ cwd, tool_name: 'Edit', tool_input: { file_path: path.join(cwd, 'source.js') } }),
   });
   assert.equal(result.status, 0, result.stderr);
@@ -392,6 +392,7 @@ test('R3d 기록 교체 실패는 CLI 실패이며 ready 성공을 출력하지 
   assert.equal(readFileSync(marker, 'utf8'), 'rename failed');
   assert.notEqual(result.status, 0, `stdout=${result.stdout} stderr=${result.stderr}`);
   assert.doesNotMatch(result.stdout, /^GATE=ready$/m);
+  assert.match(result.stderr, /^GATE_RECORDED=false$/m);
   assert.match(result.stderr, /기록|record|write/i);
   assert.equal(readFileSync(record, 'utf8'), old);
 });
@@ -554,6 +555,41 @@ test('#518 schemaVersion 1 기록은 재판정 전까지 막히고 CLI 재판정
   assert.equal(hookDecision(repo), null);
 });
 
+test('#542 다른 대상의 blocked CLI 판정이 현재 ready 기록을 교체하면 hook이 편집을 거부한다', (t) => {
+  const { repo, home, record } = gateFixture(t);
+  const gate = gateCli(repo, home);
+  const ready = gate();
+  assert.equal(ready.status, 0, ready.stderr);
+  assert.equal(hookDecision(repo), null);
+  const blocked = gate('o/archived');
+  assert.equal(blocked.status, 2, blocked.stderr);
+  assert.match(blocked.stdout, /^GATE=blocked$/m);
+  const saved = JSON.parse(readFileSync(record, 'utf8'));
+  assert.equal(saved.gate, 'blocked');
+  assert.deepEqual(saved.target, { code: TARGET.code, tracker: 'github:github.com/o/archived' });
+  assert.deepEqual(reasonCodes(saved.reasons), ['ISSUE_CLOSED', 'UNVERIFIED']);
+  assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
+  for (const result of [ready, blocked]) assert.match(result.stderr, /^GATE_RECORDED=true$/m);
+});
+
+test('#542 hook의 대상 조회는 상속된 Git 환경을 사용하지 않는다', (t) => {
+  const { repo, home } = gateFixture(t);
+  assert.equal(gateCli(repo, home)().status, 0);
+  const trace = path.join(home, 'git.trace');
+  assert.equal(hookDecision(repo, home, repo, { GIT_TRACE: trace }), null);
+  assert.equal(existsSync(trace), false);
+});
+
+test('#542 origin 조회가 지연되면 hook이 제한 안에 편집을 거부한다', (t) => {
+  const { repo, home } = gateFixture(t);
+  assert.equal(gateCli(repo, home)().status, 0);
+  const bin = path.join(home, 'bin');
+  writeFileSync(path.join(bin, 'git'), '#!/bin/sh\nif [ "$1" = config ]; then exec sleep 8; fi\nPATH="$TEST_GIT_PATH" exec git "$@"\n', { mode: 0o755 });
+  const decision = hookDecision(repo, home, repo, { TEST_GIT_PATH: process.env.PATH, PATH: `${bin}${path.delimiter}${process.env.PATH}` });
+  assert.equal(decision?.permissionDecision, 'deny');
+  assert.match(decision.permissionDecisionReason, /gate\s+42\b/);
+});
+
 test('#518 연결된 워크트리는 같은 대상의 판정을 공유한다', (t) => {
   const { repo, home } = gateFixture(t);
   const sh = (...args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
@@ -576,6 +612,8 @@ test('#518 다른 대상의 판정은 fetch·worktree 착수도 막고, 같은 �
     assert.match(`${other.stdout}${other.stderr}`, /GATE=unverified/);
     const same = run(args);
     assert.equal(same.status, 0, `${args[0]} 같은 대상: stdout=${same.stdout} stderr=${same.stderr}`);
+    for (const result of [same, other]) assert.match(result.stderr, /^GATE_RECORDED=false$/m);
+    assert.equal(existsSync(path.join(repo, '.git', 'samsara', 'gates', '42.json')), false);
   }
 });
 
@@ -592,7 +630,7 @@ const list = { nodes: [], totalCount: 0 };
 if (args[0] === 'auth') process.exit(0);
 console.log(JSON.stringify(args.includes('url,parent,subIssues,blockedBy,blocking')
   ? { url, parent: null, subIssues: list, blockedBy: list, blocking: list }
-  : { number: 42, state: 'OPEN', body: '', labels: [], url }));
+  : { number: 42, state: repo === 'o/archived' ? 'CLOSED' : 'OPEN', body: '', labels: [], url }));
 `);
   chmodSync(gh, 0o755);
   const run = startCli(cwd, home);

@@ -119,7 +119,7 @@ fetch:
 gate:
   본문 선행 ∪ Blocked by · Parent · sub-issue 로 착수 가능 여부를 실시간 판정한다.
   GATE=ready|blocked|unverified, GATE_REASONS=BLOCKED_BY,HAS_OPEN_SUB_ISSUES,PARENT_BLOCKED,PARENT_CLOSED,ISSUE_CLOSED,UNVERIFIED
-  ready 가 아니면 exit 2. 결과는 <git-common-dir>/samsara/gates/<번호>.json 에 남는다 (fetch·worktree 도 같다).
+  ready 가 아니면 exit 2. stderr 의 GATE_RECORDED=true 는 <git-common-dir>/samsara/gates/<번호>.json 에 기록했다는 뜻이다 (fetch·worktree 도 같다).
 
 worktree options:
   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
@@ -175,11 +175,16 @@ export function downloadImage(url, dir, index, auth) {
  * 사람이 읽을 사유는 stderr 로 낸다. 반환은 evaluateGate 결과다.
  */
 function runGate(root, tracker, number, { allowPendingPredecessors = false, dryRun = false, command, issue } = {}) {
-  const result = targetGate(evaluateGate(tracker, number, { allowPendingPredecessors, issue }), gateTarget(root));
+  const gate = evaluateGate(tracker, number, { allowPendingPredecessors, issue });
+  const origin = git(['config', '--get', 'remote.origin.url'], { cwd: root });
+  const result = targetGate(gate, gateTarget(origin.code === 0 ? origin.out : null, { root }));
+  const record = !dryRun && writeGateRecord(root, result, { command });
+  console.error(`GATE_RECORDED=${Boolean(record)}`);
   if (!dryRun) {
-    const valid = validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
-    if (!writeGateRecord(root, result, { command })) fail('착수 게이트 기록 쓰기에 실패했다.');
-    if (!valid) fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');
+    if (!record) fail('착수 게이트 기록 쓰기에 실패했다.');
+    if (!validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number)) {
+      fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');
+    }
   }
   reportGate(result);
   return result;
