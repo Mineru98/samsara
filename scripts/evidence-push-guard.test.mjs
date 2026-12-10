@@ -94,6 +94,17 @@ case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}
   writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh\ncase "$*" in *graphql*) exit 0;; esac\nprintf '%s\\n' '[31,"fix/other","Implement #7: restore session",""]'\n`);
   assert.equal(check(), '열린 PR #31');
   assert.equal(check('github:github.com/example/other'), 'null');
+  reply('설명');
+  f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/issue-mirror/7', 'HEAD:refs/heads/fix/070-restore');
+  assert.equal(check(), 'null');
+  for (const branch of ['issue-mirror/7-collect', 'fix/007-restore']) {
+    f.git(f.repo, 'push', 'origin', `HEAD:refs/heads/${branch}`);
+    assert.equal(check(), `원격 브랜치 ${branch}`);
+    f.git(f.repo, 'push', 'origin', `:refs/heads/${branch}`);
+  }
+  writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh\ncase "$*" in *graphql*) exit 0;; esac\nprintf '%s\\n' '[31,"fix/other","Restore session (example/repo#7)",""]'\n`);
+  assert.equal(check(), '열린 PR #31');
+  assert.equal(check('github:github.com/other/repo'), 'null');
   reply('설명', '31');
   assert.equal(check(), '열린 PR #31');
   reply('관련 이슈: [#7 설명](https://github.com/example/repo/issues/7)');

@@ -120,8 +120,8 @@ export const gitHost = {
     const url = git(['config', '--get', `remote.${remote}.url`], { cwd: root });
     const heads = git(['ls-remote', '--heads', remote], { cwd: root });
     if (heads.code !== 0) return '원격 브랜치 조회 실패';
-    const matchesBranch = (name) => name && name !== `evidence/issue-${number}` && !/^issue-mirror\//.test(name)
-      && name.match(/(?:^|[/_])(?:issue-)?(\d+)(?=$|[-_/])/)?.[1] === String(number);
+    const matchesBranch = (name) => name && name !== `evidence/issue-${number}` && name !== `issue-mirror/${number}`
+      && Number(name.match(/(?:^|[/_])(?:issue-)?(\d{1,6})(?=$|[-_/])/)?.[1]) === Number(number);
     const branches = heads.out.split('\n').map((line) => line.split('\trefs/heads/')[1]);
     const other = branches.find((branch) => branch !== current && matchesBranch(branch));
     if (other) return `원격 브랜치 ${other}`;
@@ -134,7 +134,7 @@ export const gitHost = {
     const github = trackerId?.startsWith('github:') && web(trackerId.slice(7));
     const jiraKey = jira && `${jira.pathname.split('/').pop()}-${number}`;
     const issuePath = github ? `${github.pathname}/issues/${number}` : jira && `${jira.pathname.slice(0, jira.pathname.lastIndexOf('/'))}/browse/${jiraKey}`;
-    const qualifiedRef = new RegExp(`(?:^|\\s)([\\w.-]+/[\\w.-]+)#${number}\\b`, 'gi');
+    const qualifiedRef = new RegExp(`(?<![\\w./-])([\\w.-]+/[\\w.-]+)#${number}\\b`, 'gi');
     const titleRef = new RegExp(`(?:^|[\\s(\\[])#${number}\\b`);
     const matchesText = (text, isTitle = false) => {
       let linked = false;
