@@ -1,0 +1,15 @@
+base=git version 2.43.0
+source=7ba0b88f
+$ issue-start fetch 42 --dry-run
+exit=0
+record.gate=absent
+$ issue-start gate 42
+GATE=ready
+GATE_REASONS=
+exit=0
+record.gate=ready
+$ issue-start gate 42 --repo x/y
+GATE=unverified
+GATE_REASONS=UNVERIFIED
+exit=2
+record.gate=unverified
