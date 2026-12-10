@@ -59,25 +59,32 @@ function validResult(result, preview) {
     actual.length === expected.length && new Set(actual).size === actual.length && actual.every((file) => expected.includes(file));
 }
 
-async function validPrFindingLocations(result, request, workspace, timeoutMs) {
+async function lineCount(workspace, sha, file, timeoutMs) {
+  const entry = await command('git', ['-C', workspace, '--literal-pathspecs', 'ls-tree', '-z', sha, '--', file], timeoutMs, false);
+  if (!entry) return null;
+  const match = /^(100644|100755) blob ([a-f0-9]+)\t([^\0]+)\0$/.exec(entry);
+  if (!match || match[3] !== file) throw new Error('not_a_text_file');
+  const size = Number((await command('git', ['-C', workspace, 'cat-file', '-s', match[2]], timeoutMs, false)).trim());
+  if (!Number.isSafeInteger(size) || size > 1024 * 1024) throw new Error('file_too_large');
+  const bytes = await command('git', ['-C', workspace, 'cat-file', 'blob', match[2]], timeoutMs, false, true);
+  if (bytes.includes(0)) throw new Error('binary_file');
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  return text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0;
+}
+
+export async function validFindingLocations(findings, { workspace, head, base, sided }, timeoutMs = 10000) {
   try {
     const counts = new Map();
-    for (const finding of result.findings) {
-      if (!result.coverage.reviewed_paths.includes(finding.path) || !['base', 'head'].includes(finding.side)) return false;
-      const key = JSON.stringify([finding.side, finding.path]);
-      if (!counts.has(key)) {
-        const sha = finding.side === 'base' ? request.input.preview.merge_base : request.target.headSha;
-        const entry = await command('git', ['-C', workspace, '--literal-pathspecs', 'ls-tree', '-z', sha, '--', finding.path], timeoutMs, false);
-        const match = /^(100644|100755) blob ([a-f0-9]+)\t([^\0]+)\0$/.exec(entry);
-        if (!match || match[3] !== finding.path) return false;
-        const size = Number((await command('git', ['-C', workspace, 'cat-file', '-s', match[2]], timeoutMs, false)).trim());
-        if (!Number.isSafeInteger(size) || size > 1024 * 1024) return false;
-        const bytes = await command('git', ['-C', workspace, 'cat-file', 'blob', match[2]], timeoutMs, false, true);
-        if (bytes.includes(0)) return false;
-        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-        counts.set(key, text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0);
-      }
-      if (finding.end_line > counts.get(key)) return false;
+    const count = async (sha, file) => {
+      const key = JSON.stringify([sha, file]);
+      if (!counts.has(key)) counts.set(key, await lineCount(workspace, sha, file, timeoutMs));
+      return counts.get(key);
+    };
+    for (const finding of findings) {
+      if (sided && !['base', 'head'].includes(finding.side)) return false;
+      const lines = sided ? await count(finding.side === 'base' ? base : head, finding.path)
+        : await count(head, finding.path) ?? await count(base, finding.path);
+      if (lines === null || finding.end_line > lines) return false;
     }
     return true;
   } catch { return false; }
@@ -137,7 +144,9 @@ export async function finishFallback(request, token, { timeoutMs = 10000, agentE
     if (result?.runId !== request.runId || result?.targetSha !== request.targetSha ||
         !validResult(result, request.input.preview)) failure = 'fallback_result_invalid';
     else if (!await targetMatches(request, workspace, timeoutMs)) failure = 'target_mismatch';
-    else if (request.target?.kind === 'pr' && !await validPrFindingLocations(result, request, workspace, timeoutMs)) failure = 'fallback_result_invalid';
+    else if ((request.target?.kind === 'pr' && !result.findings.every((finding) => result.coverage.reviewed_paths.includes(finding.path))) ||
+        !await validFindingLocations(result.findings, { workspace, head: request.targetSha, base: request.input.preview.merge_base,
+          sided: request.target?.kind === 'pr' }, timeoutMs)) failure = 'fallback_result_invalid';
     if (failure) {
       try { await rm(claim, { recursive: true }); }
       catch { return { state: 'hold', reason: 'claim_release_failed' }; }
