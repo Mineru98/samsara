@@ -95,6 +95,10 @@ agent 여러 개를 한 번에 넘길 수 있다. 하나라도 이벤트가 나�
 - 답 넣은 직후 `agent wait` 는 아직 `blocked` 로 읽혀 바로 반환된다. `pane wait-output --match "User answered"` 로 반영을 확인한 뒤 기다린다.
 - 대기 중인 tab 은 'Compacted while idle' 뒤 입력창 제안 문구(예: "e2e 없이 진행해줘")가 제출된 것처럼 진행될 수 있다(실측: #107). 외부 준비물을 기다리는 tab 은 오래 열어 두지 말고, 진행 범위를 정해 끝내거나 닫는다.
 
+## start-finish.sh 가 하는 일
+
+다음 행동은 "검토 승인하고 PR" 또는 "바로 issue-end" 줄을 고르고, "검토 후 issue-end" 는 지나친다. 다른 세션의 `issue-sync` stash 가 있으면 멈추고(exit 2) 기다린다(실측: #96).
+
 ## 선택지 밖 지시·기준 브랜치·zsh
 
 선택지에 없는 지시를 넣을 때는 `Type something.` 줄로 커서를 옮기고 `herdr pane send-text <pane> "<지시>"` → 화면에 입력된 것을 확인 → `enter` (실측: #88 main revert + dev 재미러 지시).

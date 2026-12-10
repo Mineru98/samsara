@@ -102,7 +102,7 @@ scripts/watch.sh --interval 15 issue-<N> [issue-<M> ...]   # run_in_background
 | issue-end 11 다음 행동 | 여기서 종료 → tab 닫기 | 4 참조 |
 | issue-merge 3 후보 확정 · 6 PR merge · 7 정리 | 6 참조 | 6 참조 |
 
-issue-start 마지막 화면(메인 최신화 + 다음 행동)은 `scripts/start-finish.sh <agent> <메인 경로>` 로 한 번에 답한다. 다음 행동은 "검토 승인하고 PR" 또는 "바로 issue-end" 줄을 고르고, "검토 후 issue-end" 는 지나친다. 다른 세션의 `issue-sync` stash 가 있으면 멈추고(exit 2) 기다린다(실측: #96).
+issue-start 마지막 화면(메인 최신화 + 다음 행동)은 `scripts/start-finish.sh <agent> <메인 경로>` 로 한 번에 답한다. 동작은 `references/tab-launch.md` 의 `start-finish.sh 가 하는 일`.
 
 설계 범위·해석을 정하는 질문(issue-start 4단계 등), 원격 브랜치에 push·revert 하는 선택은 자동 응답하지 않고 사용자에게 묻는다.
 
@@ -159,17 +159,13 @@ merge 를 띄울지는 오케스트레이터가 스크립트의 `action` 으로 
 **merge tab 을 열기 전에 `references/merge-ops.md` 를 처음부터 끝까지 읽는다.** 신뢰 계정 준비와 사다리 명령(`codex-usage.py`·`merge-launch.sh`·`LAUNCH=… start-tab.sh`), 기동 결과 처리, `schedule release`·`mark` 가 거기 있다.
 읽지 못하면(파일 없음·읽기 실패·내용이 잘림) merge tab 을 열지 않고 판정표와 함께 사용자에게 알린다. 아래 승인·중단 조건은 이 본문에 있으며 reference 없이 완화하지 않는다.
 
-| 출력 상태 | exit | 처리 |
-| --- | --- | --- |
-| `NOT_STARTED:<status>` | 3 | Enter 재전송까지 실패했다. `agent read <agent> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다. 다시 열 때는 실패한 tab 을 `herdr tab close <tab_id>` 로 먼저 닫는다(그 agent 이름이 남아 있으면 `start-tab.sh` 가 `ALREADY_RUNNING` 으로 막는다). 같은 단계로 한 번 다시 열어도 같으면 사다리 다음 단계로 올리지 말고 묻는다(모델 문제가 아니다) |
-| `PASTED` | 3 | 슬래시 프롬프트가 입력창에서 붙여넣기로 접혀 제출하지 않았다. 사다리를 올리지 않고 tab 을 닫은 뒤 `references/tab-launch.md` 의 `PASTED` 처리대로 다시 연다 |
-| `SEND_FAILED` | 3 | 슬래시 프롬프트 입력 전송이나 입력창 확인이 실패해 Enter 를 보내지 않았다. 사다리를 올리지 않고 `references/tab-launch.md` 의 `SEND_FAILED` 처리를 따른다 |
+merge tab 기동 결과가 `working`(exit 0)이 아니면 사다리를 올리지 않고 `references/merge-ops.md` 의 기동 결과 표대로 처리한다. 같은 단계로 한 번 다시 열어도 `NOT_STARTED` 면 사용자에게 화면을 보여 주고 묻는다.
+
 - 다음 단계로 올라가는 조건: 비판 검토 block 이 세 번째 나옴, 또는 tab 이 충돌을 해소하지 못하고 멈춤(같은 오류 반복·스스로 중단 제안). 이때 지금 tab 에는 "중단"(아무것도 merge 안 됨)을 넣고 닫은 뒤, 같은 이슈 묶음으로 다음 단계 tab 을 연다. `.issue/merge/<묶음>/` 의 plan·review 는 그대로 두어 다음 단계가 이어 받게 한다.
 - codex(cx) tab 의 차이 중 승인·질문 관련 항목(나머지는 `references/merge-ops.md`):
   - issue-merge 의 "CI 통과" 조건을 문자 그대로 읽어 CI 가 없는 저장소의 PR 을 전부 보류한다. 그래서 cx 의 첫 프롬프트에 "CI 없음 = 검사 없음, 증거·base-tree 통합 테스트가 게이트" 를 붙인다(`merge-launch.sh` 가 붙인다). 이미 보류로 끝났으면 같은 내용을 `agent prompt` 로 보내 이어가게 한다.
   - `~/.codex/hooks.json` 이 바뀌면 codex 가 시작할 때 "hooks need review" 화면을 띄워 첫 프롬프트를 삼킨다. 상태는 `done` 으로 읽힌다. hook 신뢰는 사용자에게 묻고(실측: 사용자가 trust all 선택 → `t`), `esc` 로 닫은 뒤 첫 프롬프트를 다시 보낸다. `start-tab.sh` 는 이 화면을 `HOOKS_REVIEW`(exit 2)로 알리고 선택하지 않는다.
 - 사다리를 건너뛰는 경우: 모델 문제가 아니라 설치 플러그인 문제(예: codex 쪽 0.3.6 issue-merge 의 계약 해시 불일치로 실행 거부)로 cx tab 이 시작조차 못 하면, cx 다음 단계도 같은 플러그인이라 같은 결과다. 사용자에게 묻고 cc 사다리(별도 설치본)로 넘긴다(실측: #65 #69 #97 회차).
-- merge tab 을 손으로 열 때도 `LAUNCH` 를 반드시 넘긴다. 빠뜨리면 `start-tab.sh` 기본값(`cc --mode=dev --model=opus`, effort medium)으로 뜬다(실측: 한 번 빠뜨려 다시 띄움).
 - `EXHAUSTED=1` 이면 더 올리지 않고 사용자에게 상황을 보고하고 묻는다.
 
 ### merge tab 진행
