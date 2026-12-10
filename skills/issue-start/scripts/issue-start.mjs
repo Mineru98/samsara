@@ -393,7 +393,7 @@ function checkPredecessors(root, number, opts) {
   const what = gate.gate === 'blocked' ? '착수 게이트가 막혀' : '착수 게이트를 확인하지 못해';
   console.error(`✗ ${what} 워크트리를 만들지 않았다. (GATE=${gate.gate} GATE_REASONS=${reasonCodes(gate.reasons).join(',')})\n`
     + '  다음 행동: 선행·조상 이슈를 닫거나 status:close 로 옮기고, 조회 실패면 트래커 인증·네트워크·gh 버전(2.94.0 이상)을 확인한 뒤 다시 실행한다.'
-    + ' 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다(닫힌 이슈·조상은 넘길 수 없다).');
+    + ' 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다(닫힌 이슈·조상·판정 대상 확인 실패는 넘길 수 없다).');
   process.exit(2);
 }
 
