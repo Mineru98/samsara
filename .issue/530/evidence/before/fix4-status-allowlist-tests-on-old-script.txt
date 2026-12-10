@@ -1,0 +1,14 @@
+수정 전 스크립트(51764b6)에 4차 회귀(798ce12 시점 7건)를 붙여 실행. 068f996 의 재전송 working 회귀는 51764b6 에서는 exit 0 이라 통과하던 동작을 지키는 테스트다.
+수정 전 스크립트(51764b6 start-tab.sh)에 새 회귀 테스트를 붙여 실행
+$ node --test skills/herdr-orch/scripts/start-tab.test.mjs
+✖ Enter 재전송 직전 agent_status 가 null 이면 다시 보내지 않고 STATUS_UNKNOWN 으로 exit 3 (#530) (533.777417ms)
+✖ Enter 재전송 직전 agent_status 가 "" 이면 다시 보내지 않고 STATUS_UNKNOWN 으로 exit 3 (#530) (625.20993ms)
+✖ failing tests:
+✖ 슬래시 프롬프트 입력 뒤 제출 직전 agent_status 가 알 수 없는 값이면 Enter 를 보내지 않고 STATUS_UNKNOWN 으로 exit 3 (#530) (503.192933ms)
+✖ 슬래시 프롬프트 입력 직전 agent_status 가 null 이면 입력·Enter 를 보내지 않는다 (#530) (642.989068ms)
+✖ 슬래시 프롬프트 입력 직전 agent_status 가 working 이면 입력·Enter 를 보내지 않는다 (#530) (797.294657ms)
+✖ 슬래시 프롬프트 입력 직전 agent_status 가 빈 문자열 이면 입력·Enter 를 보내지 않는다 (#530) (708.836113ms)
+✖ 슬래시 프롬프트 입력 직전 agent_status 가 알 수 없는 값 'weird' 이면 입력·Enter 를 보내지 않는다 (#530) (655.332962ms)
+ℹ fail 7
+ℹ pass 25
+ℹ tests 32
