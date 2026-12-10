@@ -1,12 +1,12 @@
-# after — release-check (커밋 c7f165eb, origin/main 7e1eb6ae merge 포함). 로컬 경로는 ~ 로 치환
-# commit c7f165eb3d62dde91bc369b09c5f96125668f85b 2026-12-10T13:15:31Z Linux aarch64 node v24.22.1 git 2.43.0 wt=~/.local/bin/wt pwsh=missing
+# after — release-check (커밋 289e1afa, origin/main be66b09f(#538 포함) merge 뒤 단독 실행). 로컬 경로는 ~ 로 치환
+# commit 289e1afa9071c02baf8eeb3939697d08d9c44ff8 2026-12-10T14:17:58Z Linux aarch64 node v24.22.1 git 2.43.0 wt=~/.local/bin/wt pwsh=missing
 scripts/build-phase-capability-bundle.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
 scripts/check-shared.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
 scripts/platform-table.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
 scripts/verify-distribution.test.mjs tests=7 pass=7 fail=0 skipped=0 todo=0 exit=0
 skills/issue-merge/scripts/issue-merge-scheduler.test.mjs tests=43 pass=43 fail=0 skipped=0 todo=0 exit=0
 tools/shared/issue-tracker-rest-fallback.test.mjs tests=14 pass=14 fail=0 skipped=0 todo=0 exit=0
-TOTAL tests=2560 pass=2558 fail=0 skipped=2 todo=0
+TOTAL tests=2564 pass=2562 fail=0 skipped=2 todo=0
 check-shared exit=0
 capability-bundle exit=0
 platform-table exit=0
