@@ -1,0 +1,8 @@
+HEAD=21af377e32c5b16d26698048b3a49c57fdb65d30 단독 재실행
+$ node --test skills/issue-plan/scripts/issue-plan-register.test.mjs
+ℹ tests 103
+ℹ pass 103
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 794833.221537
+변경 파일과의 관계: 0개 (issue-plan 은 이 브랜치가 건드리지 않음)
