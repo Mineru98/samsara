@@ -57,10 +57,15 @@ if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
 if (sub === 'label list') {
   if (state.failStatusLookup && args.includes('status:open')) fail('HTTP 503: status lookup unavailable');
   if (state.failNextLabelList) { delete state.failNextLabelList; save(); fail('HTTP 503: label list unavailable'); }
-  return json(['enhancement', ...(state.hideStatus ? [] : ['status:open']), ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
+  return json(['enhancement', ...(state.statusLabel ? [state.statusLabel] : []), ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
 }
 if (sub === 'label create') {
-  if (args[2] === 'status:open') fail(state.denyStatus ? 'HTTP 403: status label creation denied' : 'label already exists');
+  if (args[2] === 'status:open') {
+    if (state.denyStatus) fail('HTTP 403: status label creation denied');
+    if (state.concurrentStatusLabel) { state.statusLabel = state.concurrentStatusLabel; save(); }
+    if (state.statusLabel) fail('label already exists');
+    state.statusLabel = args[2]; save();
+  }
   if (args[2] === 'version:1.2.3' && state.denyVersion) fail('HTTP 403: version label creation denied');
   if (args[2] === 'version:1.2.3') { state.versionExists = true; save(); }
   process.exit(0);
@@ -282,7 +287,7 @@ function registrationFixture(t, options = {}) {
   const stateFile = path.join(root, 'remote.json');
   const save = (state) => writeFileSync(stateFile, JSON.stringify(state));
   const state = () => JSON.parse(readFileSync(stateFile, 'utf8'));
-  save({ issues: [], calls: [], milestones: [{ number: 1, title: '기반', description: '기반 작업', state: 'open' }], ...options });
+  save({ issues: [], calls: [], statusLabel: 'status:open', milestones: [{ number: 1, title: '기반', description: '기반 작업', state: 'open' }], ...options });
   const env = { ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_GH_STATE: stateFile, SAMSARA_GH_TIMEOUT_MS: '500' };
   delete env.GH_TOKEN; delete env.GITHUB_TOKEN;
   const raw = (command, ...args) => spawnSync(process.execPath, [script, command, file, ...args], { cwd: root, encoding: 'utf8', env, timeout: 30000 });
@@ -2340,12 +2345,34 @@ test('정상 등록은 생성 요청에 상태를 싣고 기존 이슈의 누락
 });
 
 test('최초 상태 라벨 준비는 중복만 허용하고 다른 실패 원인은 생성 전에 보고한다', t => {
-  const f = registrationFixture(t, { hideStatus: true, denyStatus: true });
+  const f = registrationFixture(t, { statusLabel: null, denyStatus: true });
   const rejected = f.run('register'); assert.notEqual(rejected.status, 0, output(rejected));
   assert.match(output(rejected), /HTTP 403: status label creation denied/); assert.equal(createCalls(f.state()).length, 0);
   assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
-  const state = f.state(); state.denyStatus = false; f.save(state);
+  const state = f.state(); state.denyStatus = false; state.concurrentStatusLabel = 'status:open'; f.save(state);
   registerAll(f); assert.ok(createCalls(f.state()).every(call => call.args.includes('status:open')));
+  assert.equal(f.state().statusLabel, 'status:open');
+});
+
+test('최초 상태 라벨의 대소문자가 다르면 이슈나 ledger를 만들지 않는다', t => {
+  const f = registrationFixture(t, { statusLabel: 'Status:Open' });
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /status:open/);
+  assert.equal(createCalls(f.state()).length, 0);
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
+});
+
+test('재개 중 다른 대소문자로 최초 상태 라벨이 생성되면 기존 ledger를 보존한다', t => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 기초' });
+  assert.notEqual(f.run('register').status, 0);
+  const ledger = path.join(f.dir, 'ledger.json'), before = readFileSync(ledger);
+  const state = f.state(); state.statusLabel = null; state.concurrentStatusLabel = 'Status:Open'; f.save(state);
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /status:open/);
+  assert.equal(createCalls(f.state()).length, createCalls(state).length);
+  assert.deepEqual(readFileSync(ledger), before);
 });
 
 test('최초 상태 라벨 조회가 실패하면 라벨과 이슈를 만들지 않는다', t => {

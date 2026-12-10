@@ -367,13 +367,17 @@ function register(ctx, repo, data) {
   const pending = [...ctx.plan.issues.map(issue => data.entries[issue.key]), ...(ctx.plan.trackingIssue ? [data.tracking] : [])];
   if (pending.some(entry => !entry || entry.state === 'failed')) {
     const label = 'status:open';
-    let labels;
-    try { labels = listRepositoryLabels(repo, label); }
-    catch (error) { throw new Error(`${label} 라벨 조회 실패: ${error.message}`); }
-    if (!labels.some(item => item.name === label)) {
+    const exists = () => {
+      try { return listRepositoryLabels(repo, label).some(item => item.name === label); }
+      catch (error) { throw new Error(`${label} 라벨 조회 실패: ${error.message}`); }
+    };
+    if (!exists()) {
       const { color, description } = STATUS_LABELS[label];
       try { gh(['label', 'create', label, '--repo', repo, '--color', color, '--description', description]); }
-      catch (error) { if (!/already exists/i.test(error.message)) throw error; }
+      catch (error) {
+        if (!/already exists/i.test(error.message)) throw error;
+        if (!exists()) throw new Error(`중복 응답 뒤 정확한 이름의 ${label} 라벨을 찾지 못했다. 저장소 라벨의 대소문자를 확인한다.`);
+      }
     }
   }
   ctx.approvedCreate = labelPlan.create;

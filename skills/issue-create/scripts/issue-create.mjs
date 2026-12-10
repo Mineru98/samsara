@@ -469,6 +469,28 @@ export function ensureVersionLabel(tracker, name) {
 
 /* ----------------------------------------------------------------- create */
 
+function ensureInitialStatusLabel(tracker) {
+  const label = 'status:open';
+  const exists = () => {
+    const found = tracker.labelList(label);
+    if (!found) {
+      console.error(`✗ ${label} 라벨 조회 실패. 저장소 접근 권한과 연결 상태를 확인한다.`);
+      process.exit(2);
+    }
+    return found.some(item => item.name === label);
+  };
+  if (exists()) return;
+  const { created, err } = tracker.labelCreate(label, STATUS_LABELS[label]);
+  if (created) return;
+  if (/already exists/i.test(err ?? '')) {
+    if (exists()) return;
+    console.error(`✗ 중복 응답 뒤 정확한 이름의 ${label} 라벨을 찾지 못했다. 저장소 라벨의 대소문자를 확인한다.`);
+  } else {
+    console.error(`✗ ${label} 라벨 생성 실패: ${redact(err || '알 수 없는 오류')}`);
+  }
+  process.exit(2);
+}
+
 function reviewDuplicates(file) {
   const source = path.resolve(file);
   if (!existsSync(source)) throw new Error(`중복 검토 파일이 없다: ${source}`);
@@ -951,20 +973,7 @@ function cmdCreate(root, opts, tracker) {
     process.exit(2);
   }
 
-  if (initialStatus) {
-    const found = tracker.labelList('status:open');
-    if (!found) {
-      console.error('✗ status:open 라벨 조회 실패. 저장소 접근 권한과 연결 상태를 확인한다.');
-      process.exit(2);
-    }
-    if (!found.some(label => label.name === 'status:open')) {
-      const result = tracker.labelCreate('status:open', STATUS_LABELS['status:open']);
-      if (!result.created && !/already exists/i.test(result.err ?? '')) {
-        console.error(`✗ status:open 라벨 생성 실패: ${redact(result.err || '알 수 없는 오류')}`);
-        process.exit(2);
-      }
-    }
-  }
+  if (initialStatus) ensureInitialStatusLabel(tracker);
   const attachedVersions = versionLabels.filter((label) => {
     if (opts.requireExistingVersionLabel) {
       if ((tracker.labelList(label) ?? []).some(item => item.name === label)) return true;
