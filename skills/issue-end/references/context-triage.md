@@ -26,7 +26,15 @@ pureTree          이전 실행이 남긴 pure-tree 경로 (있으면 정리 대
 worktrees         저장소의 모든 워크트리 — 10단계 선택지에 쓴다
 ```
 
-자동 단계 입력에는 같은 조회의 `openPr`와 `openPrError`가 모두 필요하다. `openPr`가 있으면 `{number, url, headSha: headRefOid}`로 변환한다. 없으면 `null`을 보낸다. `openPrError`는 그대로 전달한다. 오류가 있으면 `issue-end.pr`는 `pr-lookup-unconfirmed`로 멈추고 아무 효과도 제안하지 않는다. 재개 전에 같은 대상의 PR을 다시 조회한다.
+`issue-end.context`와 `issue-end.pr`의 v1 입력에서 `openPr`는 필수다. 열린 PR이 있으면 `{number, url, headSha: headRefOid}`로 변환하고, 없으면 `null`을 보낸다. `openPrError`는 같은 조회에서 받은 값을 그대로 전달한다.
+
+| `openPrError` 입력 | 단계 응답 |
+| --- | --- |
+| 필드 생략 (구형 v1) | 두 단계 모두 `pr-lookup-input-missing`으로 보류한다. `data.missingField`는 `openPrError`다. |
+| 비어 있지 않은 오류 문자열 | `issue-end.context`는 오류를 전달한다. `issue-end.pr`는 `pr-lookup-unconfirmed`로 보류하고 `data.openPrError`에 원래 오류를 담는다. |
+| `null` | 조회 성공이다. `openPr`로 PR 재사용 또는 생성 승인 여부를 판단한다. |
+
+두 조회 관련 보류는 모두 `proposedEffect: null`과 종료 코드 3을 반환한다. 재개하려면 같은 대상의 PR을 다시 조회해 두 필드를 전달한다. 빠진 필드를 `null`로 채우지 않는다.
 
 ## 분기표
 

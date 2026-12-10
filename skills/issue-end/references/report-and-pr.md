@@ -395,7 +395,7 @@ node <skill>/scripts/issue-end.mjs commit-check --issue {n} --base "$BASE"
 
 `gh repo view`가 실패하면 `context`는 origin의 fetch·push URL이 같은 호스트·저장소를 가리키고 `gh`의 대상과 일치할 때만 그 호스트에 REST GET을 보낸다. 로컬 경로, 모호한 remote, 다른 저장소를 지정한 `GH_REPO`는 PR 대상의 근거로 쓰지 않는다.
 
-`context`의 `openPrError`가 있으면 대상 미확인, 조회 실패 또는 후보 불일치다. PR을 만들거나 재사용하지 않고 멈춘다. `openPr`가 있으면 새로 만들지 않고 그 PR에 코멘트할지 AskUserQuestion으로 묻는다.
+`context` 출력에 `openPrError`가 없으면 최신 `context`로 같은 대상을 다시 조회한다. 오류 문자열이면 대상 미확인, 조회 실패 또는 후보 불일치다. 두 경우 모두 PR을 만들거나 재사용하지 않는다. `openPrError`가 `null`이고 `openPr`가 있으면 새로 만들지 않고 그 PR에 코멘트할지 AskUserQuestion으로 묻는다.
 
 ```text
 질문: issue-end 10단계(PR 생성)입니다. 이 브랜치로 이미 열린 PR #<n> 이 있습니다. 어떻게 할까요?

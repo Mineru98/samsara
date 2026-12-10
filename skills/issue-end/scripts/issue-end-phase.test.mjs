@@ -155,11 +155,24 @@ for (const [label, candidates] of [
   });
 }
 
+function assertHeld(result, data) {
+  assert.equal(result.status, 3, result.stderr);
+  const envelope = JSON.parse(result.stdout);
+  assert.deepEqual(envelope.handback, { disposition: 'held', resume: 'same', retry: 'reconcile' });
+  assert.deepEqual(envelope.data, data);
+  assert.equal(envelope.proposedEffect, null);
+}
+
 function assertLookupHeld(w, ctx, patch) {
-  const result = w.phasePr(prInput(w, ctx, patch));
-  assert.equal(result.handback.disposition, 'held');
-  assert.equal(result.data.reason, 'pr-lookup-unconfirmed');
-  assert.equal(result.proposedEffect, null);
+  assertHeld(w.phase(prInput(w, ctx, patch)), { reason: 'pr-lookup-unconfirmed', openPrError: ctx.openPrError });
+}
+
+function assertNoRemoteWrites(w) {
+  const unexpected = w.calls().filter((argv) => {
+    if (argv[0] === 'api') return argv[argv.indexOf('-X') + 1] !== 'GET';
+    return !['auth status', 'repo view', 'issue view', 'pr list'].includes(argv.slice(0, 2).join(' '));
+  });
+  assert.deepEqual(unexpected, []);
 }
 
 test('#504 auto PR holds a failed pulls GET before or after approval', (t) => {
@@ -167,6 +180,7 @@ test('#504 auto PR holds a failed pulls GET before or after approval', (t) => {
   w.state.pullsFailed = true;
   w.save();
   const ctx = w.context();
+  assert.ok(w.calls().some((argv) => argv.includes('repos/o/r/pulls') && argv.includes('GET')));
   assert.ok(ctx.openPrError);
   const contextPhase = w.phase({ branch: ctx.branch, dirty: false, expectedHeadSha: w.head, headSha: w.head,
     isLinkedWorktree: true, issue: Number(ctx.issue), openPr: ctx.openPr, openPrError: ctx.openPrError }, 'issue-end.context');
@@ -174,17 +188,35 @@ test('#504 auto PR holds a failed pulls GET before or after approval', (t) => {
   const observed = JSON.parse(contextPhase.stdout).data;
   assert.equal(observed.openPrError, ctx.openPrError);
   for (const prCreateApproved of [false, true]) assertLookupHeld(w, observed, { prCreateApproved });
+  assertNoRemoteWrites(w);
 });
 
-test('#504 auto PR refuses input missing the lookup result', (t) => {
-  const w = world(t);
-  const input = prInput(w, w.context());
-  delete input.openPrError;
-  const result = w.phase(input);
-  assert.equal(result.status, 2);
-  assert.equal(result.stdout, '');
-  assert.match(result.stderr, /openPrError/);
-});
+for (const [phaseId, fields] of [
+  ['issue-end.context', { branch: 'fix/7-pr-once', dirty: false, isLinkedWorktree: true, issue: 7 }],
+  ['issue-end.pr', { branchPushed: true, prCreateApproved: false, reviewApproved: true, statusReview: true }],
+]) {
+  test(`#504 ${phaseId} holds legacy v1 input missing openPrError`, (t) => {
+    const w = world(t);
+    for (const openPr of [null, { headSha: w.head, number: 41, url: 'https://github.com/o/r/pull/41' }]) {
+      const input = { ...fields, expectedHeadSha: w.head, headSha: w.head, openPr };
+      assertHeld(w.phase(input, phaseId), { reason: 'pr-lookup-input-missing', missingField: 'openPrError' });
+    }
+    assertNoRemoteWrites(w);
+  });
+
+  test(`#504 ${phaseId} rejects malformed v1 lookup input`, (t) => {
+    const w = world(t);
+    for (const lookup of [
+      { openPrError: null }, { openPr: null, typo: true },
+      { openPr: null, openPrError: '' }, { openPr: null, openPrError: false },
+    ]) {
+      const result = w.phase({ ...fields, expectedHeadSha: w.head, headSha: w.head, ...lookup }, phaseId);
+      assert.equal(result.status, 2);
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, /PHASE_REQUEST_INVALID/);
+    }
+  });
+}
 
 for (const [label, origin, host, env] of [
   ['HTTPS', 'https://github.com/o/r.git', 'github.com'],

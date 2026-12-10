@@ -581,20 +581,18 @@ const localEffect = (type, effectRequest) => ({
 
 function phaseContext(request) {
   const input = request.input;
-  requireExactKeys(input, [
-    'branch', 'dirty', 'expectedHeadSha', 'headSha', 'isLinkedWorktree', 'issue', 'openPr', 'openPrError',
-  ], 'input');
+  validatePrLookup(input, ['branch', 'dirty', 'expectedHeadSha', 'headSha', 'isLinkedWorktree', 'issue']);
   requireString(input.branch, 'input.branch');
   requireBoolean(input.dirty, 'input.dirty');
   requireString(input.expectedHeadSha, 'input.expectedHeadSha', /^[0-9a-f]{40}$/);
   requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
   requireBoolean(input.isLinkedWorktree, 'input.isLinkedWorktree');
   if (!Number.isSafeInteger(input.issue) || input.issue < 1) throw new Error('input.issue 가 잘못됐다');
-  validatePrLookup(input);
   const observedFacts = [
     { kind: 'head-sha', value: input.headSha },
     { kind: 'issue', value: input.issue },
   ];
+  if (input.openPrError === undefined) return held(request, MISSING_PR_LOOKUP, null, observedFacts);
   if (!input.isLinkedWorktree) {
     return held(request, { reason: 'linked-worktree-required' }, null, observedFacts);
   }
@@ -755,8 +753,12 @@ function phaseReviewApproval(request) {
   return completed(request, { reportDigest: input.reportDigest, reviewApproved: true });
 }
 
-function validatePrLookup({ openPr, openPrError }) {
-  if (openPrError !== null) requireString(openPrError, 'input.openPrError');
+const MISSING_PR_LOOKUP = { reason: 'pr-lookup-input-missing', missingField: 'openPrError' };
+
+function validatePrLookup({ openPrError, ...requiredInput }, phaseKeys) {
+  requireExactKeys(requiredInput, [...phaseKeys, 'openPr'], 'input');
+  if (openPrError !== undefined && openPrError !== null) requireString(openPrError, 'input.openPrError');
+  const { openPr } = requiredInput;
   requireNullableRecord(openPr, 'input.openPr', ['headSha', 'number', 'url']);
   if (openPr === null) return;
   requireString(openPr.headSha, 'input.openPr.headSha', /^[0-9a-f]{40}$/);
@@ -768,17 +770,16 @@ function validatePrLookup({ openPr, openPrError }) {
 
 function phasePr(request) {
   const input = request.input;
-  requireExactKeys(input, [
-    'branchPushed', 'expectedHeadSha', 'headSha', 'openPr', 'openPrError', 'prCreateApproved',
-    'reviewApproved', 'statusReview',
-  ], 'input');
+  validatePrLookup(input, [
+    'branchPushed', 'expectedHeadSha', 'headSha', 'prCreateApproved', 'reviewApproved', 'statusReview',
+  ]);
   requireBoolean(input.branchPushed, 'input.branchPushed');
   requireString(input.expectedHeadSha, 'input.expectedHeadSha', /^[0-9a-f]{40}$/);
   requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
-  validatePrLookup(input);
   requireBoolean(input.prCreateApproved, 'input.prCreateApproved');
   requireBoolean(input.reviewApproved, 'input.reviewApproved');
   requireBoolean(input.statusReview, 'input.statusReview');
+  if (input.openPrError === undefined) return held(request, MISSING_PR_LOOKUP);
   if (input.openPrError !== null) {
     return held(request, { reason: 'pr-lookup-unconfirmed', openPrError: input.openPrError });
   }
