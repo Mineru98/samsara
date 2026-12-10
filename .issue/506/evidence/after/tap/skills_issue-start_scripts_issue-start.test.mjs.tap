@@ -2,55 +2,55 @@ TAP version 13
 # Subtest: 자동 종료 문구를 찾는다
 ok 1 - 자동 종료 문구를 찾는다
   ---
-  duration_ms: 0.834041
+  duration_ms: 1.063241
   type: 'test'
   ...
 # Subtest: 관련 이슈 언급은 자동 종료 문구가 아니다
 ok 2 - 관련 이슈 언급은 자동 종료 문구가 아니다
   ---
-  duration_ms: 0.721144
+  duration_ms: 0.5537
   type: 'test'
   ...
 # Subtest: 증거 텍스트 파일 링크만 있는 리포트는 통과한다
 ok 3 - 증거 텍스트 파일 링크만 있는 리포트는 통과한다
   ---
-  duration_ms: 1.236558
+  duration_ms: 1.257445
   type: 'test'
   ...
 # Subtest: 깨진 이미지 링크는 여전히 실패한다
 ok 4 - 깨진 이미지 링크는 여전히 실패한다
   ---
-  duration_ms: 0.635383
+  duration_ms: 0.639506
   type: 'test'
   ...
 # Subtest: 정상 이미지와 user-attachments 는 통과한다
 ok 5 - 정상 이미지와 user-attachments 는 통과한다
   ---
-  duration_ms: 0.128305
+  duration_ms: 0.134109
   type: 'test'
   ...
 # Subtest: 증거 목록은 숨김 파일과 세션 json 만 제외하고 기존 증거 형식은 남긴다
 ok 6 - 증거 목록은 숨김 파일과 세션 json 만 제외하고 기존 증거 형식은 남긴다
   ---
-  duration_ms: 2.838368
+  duration_ms: 2.291439
   type: 'test'
   ...
 # Subtest: \#354 증거 폴더 바로 아래 pr-body.md 는 작업 파일이라 증거 목록에 없다
 ok 7 - \#354 증거 폴더 바로 아래 pr-body.md 는 작업 파일이라 증거 목록에 없다
   ---
-  duration_ms: 0.441621
+  duration_ms: 1.080873
   type: 'test'
   ...
 # Subtest: 증거 스테이징은 파일 단위로 넣고 사라진 추적 증거는 삭제로 스테이징한다
 ok 8 - 증거 스테이징은 파일 단위로 넣고 사라진 추적 증거는 삭제로 스테이징한다
   ---
-  duration_ms: 54.010011
+  duration_ms: 37.522132
   type: 'test'
   ...
 # Subtest: 이미지 증거 판별은 이미지 확장자만 true 다
 ok 9 - 이미지 증거 판별은 이미지 확장자만 true 다
   ---
-  duration_ms: 0.17357
+  duration_ms: 0.321913
   type: 'test'
   ...
 1..9
@@ -61,4 +61,4 @@ ok 9 - 이미지 증거 판별은 이미지 확장자만 true 다
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 125.557114
+# duration_ms 137.710528

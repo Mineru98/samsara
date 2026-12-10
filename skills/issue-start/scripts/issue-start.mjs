@@ -60,15 +60,15 @@ import {
   readIssueSettings, getDefaultBaseBranch, setDefaultBaseBranch, projectSettingsPath, resolveSetting, SETTINGS_PATH, WORKSPACE_DIR, LEGACY_WORKSPACE_DIR, LEGACY_EVIDENCE_DIR, WORKTREE_LAYOUTS, STATUS_ORDER,
 } from './issue-common.mjs';
 import {
-  createTracker, evidenceUrls, gitHost, reportStatusFailure, setTrackerStatus,
+  createTracker, evidenceUrls, gateTarget, gitHost, reportStatusFailure, setTrackerStatus,
 } from './issue-tracker.mjs';
 import { publishDocumentation } from './issue-docs.mjs';
 import {
   collectImageReferences, downloadImageReference, findAttribution, validateEvidenceReport,
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
-import { evaluateGate, reasonCodes, reportGate, writeGateRecord } from './issue-relations.mjs';
-import { validateGateRecord } from './issue-gate-contract.mjs';
+import { evaluateGate, reasonCodes, reportGate, targetGate, writeGateRecord } from './issue-relations.mjs';
+import { GATE_RECORD_VERSION, validateGateRecord } from './issue-gate-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
@@ -175,9 +175,9 @@ export function downloadImage(url, dir, index, auth) {
  * 사람이 읽을 사유는 stderr 로 낸다. 반환은 evaluateGate 결과다.
  */
 function runGate(root, tracker, number, { allowPendingPredecessors = false, dryRun = false, command, issue } = {}) {
-  const result = evaluateGate(tracker, number, { allowPendingPredecessors, issue });
+  const result = targetGate(evaluateGate(tracker, number, { allowPendingPredecessors, issue }), gateTarget(root));
   if (!dryRun) {
-    const valid = validateGateRecord({ ...result, schemaVersion: 1, command }, number);
+    const valid = validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
     if (!writeGateRecord(root, result, { command })) fail('착수 게이트 기록 쓰기에 실패했다.');
     if (!valid) fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');
   }
@@ -393,7 +393,7 @@ function checkPredecessors(root, number, opts) {
   const what = gate.gate === 'blocked' ? '착수 게이트가 막혀' : '착수 게이트를 확인하지 못해';
   console.error(`✗ ${what} 워크트리를 만들지 않았다. (GATE=${gate.gate} GATE_REASONS=${reasonCodes(gate.reasons).join(',')})\n`
     + '  다음 행동: 선행·조상 이슈를 닫거나 status:close 로 옮기고, 조회 실패면 트래커 인증·네트워크·gh 버전(2.94.0 이상)을 확인한 뒤 다시 실행한다.'
-    + ' 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다(닫힌 이슈·조상은 넘길 수 없다).');
+    + ' 병행 착수가 맞으면 --allow-pending-predecessors 를 붙인다(닫힌 이슈·조상·판정 대상 확인 실패는 넘길 수 없다).');
   process.exit(2);
 }
 

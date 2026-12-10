@@ -6,6 +6,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// hook 은 사용자 설정(~/.issue/settings.json)의 provider 를 읽는다(#518). 개발자 설정과 무관하게 기본값(GitHub)으로 판정한다.
+const testHome = mkdtempSync(path.join(tmpdir(), 'start-gate-home-'));
+process.env.HOME = testHome;
+process.on('exit', () => rmSync(testHome, { recursive: true, force: true }));
+
 const hook = fileURLToPath(new URL('./start-gate.mjs', import.meta.url));
 
 test('비관리 cwd에서도 불확실한 편집은 거부하고 명확한 편집은 위임한다', t => {
@@ -28,12 +33,13 @@ test('불확실한 쓰기는 차단하고 명확한 읽기와 브랜치 명령�
   const root = mkdtempSync(path.join(tmpdir(), 'start-gate-closed-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', root]).status, 0);
+  assert.equal(spawnSync('git', ['-C', root, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(root, '.issue'));
   mkdirSync(path.join(root, 'src'));
   symlinkSync('loop', path.join(root, 'loop'));
   const gates = path.join(root, '.git', 'samsara', 'gates');
   mkdirSync(gates, { recursive: true });
-  writeFileSync(path.join(gates, '42.json'), JSON.stringify({ schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' }));
+  writeFileSync(path.join(gates, '42.json'), JSON.stringify({ schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } }));
   const run = input => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify(input) });
     assert.equal(result.status, 0, result.stderr);
