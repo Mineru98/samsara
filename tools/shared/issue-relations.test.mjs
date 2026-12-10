@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { analyzeDependencies, dependencyGraph, unblockedSuccessors } from './issue-common.mjs';
-import { codeIdentity, issueTrackerId, validateGateRecord } from './issue-gate-contract.mjs';
+import { codeIdentity, issueTrackerId, jiraTrackerId, validateGateRecord } from './issue-gate-contract.mjs';
 import { evaluateGate, gateRecordPath, reasonCodes, targetGate, writeGateRecord } from './issue-relations.mjs';
 
 const URL = (n, repo = 'o/r') => `https://github.com/${repo}/issues/${n}`;
@@ -59,7 +59,7 @@ function tracker(spec, { provider = 'github' } = {}) {
 
 /** 가짜 트래커가 답하는 o/r 저장소와 같은 현재 대상. */
 const TARGET = { code: 'github.com/o/r', tracker: 'github:github.com/o/r' };
-const JIRA_TARGET = { code: 'github.com/o/r', tracker: 'jira:acme.atlassian.net/ACME' };
+const JIRA_TARGET = { code: 'github.com/o/r', tracker: 'jira:https://acme.atlassian.net/ACME' };
 const SELF_HOSTED = { code: 'https://git.example:8443/Team/App', tracker: 'github:https://git.example:8443/Team/App' };
 const bound = (result, expected = TARGET) => targetGate(result, expected);
 
@@ -447,8 +447,23 @@ test('#518 트래커 식별은 실제 조회한 이슈 URL 에서 얻고 번호�
   assert.equal(issueTrackerId('github', 'https://github.com/o/r/issues/43', 42), null);
   assert.equal(issueTrackerId('github', 'https://github.com/o/r/pull/42', 42), null);
   assert.equal(issueTrackerId('github', 'https://ghe.example:8443/o/r/issues/42', 42), 'github:https://ghe.example:8443/o/r');
-  assert.equal(issueTrackerId('jira', 'https://acme.atlassian.net/browse/acme-42', 42), 'jira:acme.atlassian.net/ACME');
+  assert.equal(issueTrackerId('jira', 'https://acme.atlassian.net/browse/acme-42', 42), 'jira:https://acme.atlassian.net/ACME');
   assert.equal(issueTrackerId('jira', 'https://github.com/o/r/issues/42', 42), null);
+});
+
+test('#518 Jira 트래커 식별은 설정과 조회 결과 모두 전송 방식과 포트를 보존해, 같다고 증명되지 않은 서버를 합치지 않는다', () => {
+  const https = jiraTrackerId('https://acme.example/jira/', 'acme');
+  assert.equal(https, 'jira:https://acme.example/jira/ACME');
+  assert.equal(issueTrackerId('jira', 'https://acme.example/jira/browse/ACME-42', 42), https, '같은 서버·프로젝트는 같은 트래커');
+  assert.equal(jiraTrackerId('https://ACME.example:443/jira', 'ACME'), https, '기본 포트는 생략과 같다');
+  assert.notEqual(jiraTrackerId('http://acme.example/jira', 'ACME'), https);
+  assert.notEqual(issueTrackerId('jira', 'http://acme.example/jira/browse/ACME-42', 42), https);
+  assert.notEqual(jiraTrackerId('https://acme.example:8443/jira', 'ACME'), https);
+  assert.notEqual(issueTrackerId('jira', 'https://acme.example:8443/jira/browse/ACME-42', 42), https);
+  const expected = { code: 'github.com/o/r', tracker: jiraTrackerId('http://acme.atlassian.net', 'ACME') };
+  const queried = targetGate(evaluateGate(tracker({ 42: {} }, { provider: 'jira' }), 42), expected);
+  assert.equal(queried.gate, 'unverified', 'https 로 조회한 판정을 http 설정 대상에 재사용하지 않는다');
+  assert.equal(targetGate(evaluateGate(tracker({ 42: {} }, { provider: 'jira' }), 42), JIRA_TARGET).gate, 'ready');
 });
 
 test('#518 현재 대상에 적용할 수 없는 판정은 ready 가 아니라 UNVERIFIED 사유가 붙고, 그 사유는 넘길 수 없다', () => {

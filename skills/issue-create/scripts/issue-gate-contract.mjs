@@ -72,12 +72,19 @@ export function codeIdentity(remote) {
   return EQUIVALENT_TRANSPORT_HOSTS.has(host) ? id.toLowerCase() : `${scheme}://${id}`;
 }
 
-/** Jira 사용자 설정의 트래커 식별. `jira:<host><path>/<PROJECT>`. */
+/**
+ * Jira 서버·프로젝트 식별 `jira:<scheme>://<host>[:port]<path>/<PROJECT>`. 설정과 조회 결과가 같은 규칙을 쓴다.
+ * 전송 방식이 달라도 같은 서비스라고 확인된 Jira 호스트가 없어 codeIdentity 의 다른 호스트처럼 scheme 과 경로를 남긴다.
+ * 호스트 소문자화와 기본 포트 생략은 URL 이 한다.
+ */
+const jiraId = (url, path, key) => `jira:${url.protocol}//${url.host}${path}/${key.toUpperCase()}`;
+
+/** Jira 사용자 설정의 트래커 식별. */
 export function jiraTrackerId(baseUrl, projectKey) {
   const key = String(projectKey ?? '').toUpperCase();
   if (!httpUrl(baseUrl) || !/^[A-Z][A-Z0-9_]*$/.test(key)) return null;
   const url = new URL(baseUrl);
-  return `jira:${url.host.toLowerCase()}${url.pathname.replace(/\/+$/, '')}/${key}`;
+  return jiraId(url, url.pathname.replace(/\/+$/, ''), key);
 }
 
 /** 실제로 조회한 이슈 URL 의 트래커 식별. 형식이 다르거나 번호가 다르면 null. */
@@ -86,7 +93,7 @@ export function issueTrackerId(provider, issueUrl, number) {
   const url = new URL(issueUrl);
   if (provider === 'jira') {
     const match = /^(.*)\/browse\/([A-Za-z][A-Za-z0-9_]*)-([0-9]+)\/?$/.exec(url.pathname);
-    return match && Number(match[3]) === number ? `jira:${url.host.toLowerCase()}${match[1]}/${match[2].toUpperCase()}` : null;
+    return match && Number(match[3]) === number ? jiraId(url, match[1], match[2]) : null;
   }
   const match = provider === 'github' && /^\/([^/]+)\/([^/]+)\/issues\/([0-9]+)\/?$/.exec(url.pathname);
   const code = match && Number(match[3]) === number ? codeIdentity(`${url.protocol}//${url.host}/${match[1]}/${match[2]}`) : null;
