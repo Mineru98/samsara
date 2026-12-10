@@ -32,6 +32,7 @@ else if (mode === 'noauth') { process.stderr.write('HTTP 401: Bad credentials\\n
 else if (mode === 'null') process.stdout.write('null\\n');
 else if (mode === 'emptyobj') process.stdout.write('{}\\n');
 else if ((mode === 'no-files' || mode === 'no-path') && sub === 'pr list') process.stdout.write(JSON.stringify([{ number: 1, headRefName: 'fix/1-x', baseRefName: 'main' }]) + '\\n');
+else if ((mode === 'no-files' || mode === 'no-path') && sub === 'issue list') process.stdout.write(JSON.stringify([{ number: 1, state: 'OPEN', labels: [] }]) + '\\n');
 else if (mode === 'no-path' && sub === 'pr view') process.stdout.write(JSON.stringify({ mergeable: 'MERGEABLE', files: [{}] }) + '\\n');
 else if (mode === 'no-body' && sub === 'issue view') process.stdout.write(JSON.stringify({ number: 5, title: 't', state: 'OPEN', labels: [], url: 'https://github.com/o/r/issues/5' }) + '\\n');
 else if (sub === 'issue view' && mode !== 'emptyarr' && mode !== 'no-body') process.stdout.write(JSON.stringify({ number: 7, title: 't', state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' }) + '\\n');

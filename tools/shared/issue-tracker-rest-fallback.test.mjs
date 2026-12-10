@@ -16,6 +16,7 @@ case "$1" in
     *"issues/5/comments --paginate"*) echo '[[{"user":{"login":"u"},"body":"hi","created_at":"2026-12-10T00:00:00Z"}]]';;
     *"issues/5/comments"*) echo '{"id":1}';;
     *"labels/gone"*) echo "gh: Label does not exist (HTTP 404)" >&2; exit 1;;
+    *"labels/locked"*) echo "gh: Resource not accessible by integration (HTTP 403)" >&2; exit 1;;
     *"issues/5/labels"*) echo '[]';;
     *"issues/5") echo '{"number":5,"title":"t","state":"open","body":"b","labels":[{"name":"status:in-process"}],"assignees":[{"login":"a"}],"milestone":null,"html_url":"https://github.com/o/n/issues/5","created_at":"c","updated_at":"u"}';;
     *) exit 1;;
@@ -53,6 +54,7 @@ test('GraphQL 이 rate limit 으로 거부하면 상태 라벨 전환은 REST �
 test('REST 라벨 제거는 이미 없는 라벨을 지운 것으로 본다(다시 실행해도 같은 결과)', (t) => {
   const { tracker } = fakeGh(t, RATE_LIMITED);
   assert.equal(tracker.issueUpdateLabels(5, { add: ['status:review'], remove: ['gone'] }).ok, true);
+  assert.equal(tracker.issueUpdateLabels(5, { remove: ['locked'] }).ok, false, '404 가 아닌 제거 실패는 실패로 남는다');
 });
 
 test('GraphQL 이 rate limit 으로 거부하면 이슈 조회는 REST 응답을 gh 와 같은 모양으로 돌려준다', (t) => {

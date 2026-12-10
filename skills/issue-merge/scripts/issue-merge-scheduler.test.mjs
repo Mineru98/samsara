@@ -38,11 +38,12 @@ switch (cmd) {
   case 'pr view': {
     const p = s.prs.find((x) => x.number === n);
     if (!p) process.exit(1);
-    // unknownOnce 의 PR 은 첫 상세 조회에서만 mergeable=UNKNOWN 이다(GitHub 가 아직 계산 중). 조회 횟수를 남긴다
-    if (failKey === 'pr view detail') {
-      s.detailViews = [...(s.detailViews ?? []), n];
-      if ((s.unknownOnce ?? []).includes(n) && s.detailViews.filter((x) => x === n).length === 1) p.mergeable = 'UNKNOWN';
-      fs.writeFileSync(process.env.GH_STATE, JSON.stringify({ ...s, prs: s.prs.map((x) => (x.number === n ? { ...x, mergeable: 'MERGEABLE' } : x)) }));
+    // unknownOnce 의 PR 은 첫 상세 조회에서만 mergeable=UNKNOWN 이다(GitHub 가 아직 계산 중). 조회 순서는 따로 덧붙여 남긴다
+    if (s.unknownOnce && failKey === 'pr view detail') {
+      const log = process.env.GH_STATE + '.views';
+      const seen = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\\n').filter(Boolean).map(Number) : [];
+      fs.appendFileSync(log, n + '\\n');
+      if (s.unknownOnce.includes(n) && !seen.includes(n)) p.mergeable = 'UNKNOWN';
     }
     out({ ...p, number: n, state: s.prState[n] ?? 'OPEN', headRefName: p.headRefName, headRefOid: p.headRefOid,
       baseRefName: p.baseRefName, baseRefOid: s.baseOid, body: '', mergeCommit: null });
@@ -340,7 +341,7 @@ test('#504 mergeable 이 UNKNOWN 인 PR 이 여럿이어도 그 PR 만 다시 �
   const elapsed = Date.now() - started;
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(r.json.rows.map((x) => [x.pr, x.verdict]), [[101, 'MERGE'], [102, 'MERGE'], [103, 'MERGE']]);
-  assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh.json'), 'utf8')).detailViews, [101, 102, 103, 101, 102]);
+  assert.deepEqual(readFileSync(path.join(w.tmp, 'gh.json.views'), 'utf8').split('\n').filter(Boolean).map(Number), [101, 102, 103, 101, 102]);
   assert.ok(elapsed < 9000, `UNKNOWN PR 두 개가 5초씩 따로 기다리지 않는다: ${elapsed}ms`);
 });
 

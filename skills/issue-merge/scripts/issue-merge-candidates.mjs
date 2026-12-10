@@ -119,13 +119,13 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 /** 분류만 한다. gh 조회가 실패하면 CandidatesError 를 던진다. */
 export function classifyCandidates(root, { base, live = [], owned = [], merging = false, skill = '/issue-merge' }) {
   const prs = ghList(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_LIST_FIELDS], root, (pr) => typeof pr.headRefName === 'string');
-  // 이슈 번호가 없거나, 맡지 않았거나, base 가 다른 PR 은 제외가 정해져 상세를 읽지 않는다
-  const details = prDetails(root, prs.filter((pr) => {
-    const n = issueNo(pr.headRefName);
-    return n !== null && owned.includes(n) && pr.baseRefName === base;
-  }).map((pr) => pr.number));
   const issues = new Map(ghList(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root, (issue) => named(issue.labels, 'name'))
     .map((i) => [i.number, i]));
+  // 이슈 번호가 없거나, 맡지 않았거나, base 가 다르거나, 이슈가 열려 있지 않은 PR 은 제외가 정해져 상세를 읽지 않는다
+  const details = prDetails(root, prs.filter((pr) => {
+    const n = issueNo(pr.headRefName);
+    return n !== null && owned.includes(n) && pr.baseRefName === base && issues.get(n)?.state === 'OPEN';
+  }).map((pr) => pr.number));
   const worktrees = worktreesByBranch(root);
   let noCiValue;
   // merge.noCi 는 check 0개 PR 이 있을 때만 읽는다. 읽지 못하면 판정하지 않고 멈춘다.
