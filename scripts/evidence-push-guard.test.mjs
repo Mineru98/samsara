@@ -113,6 +113,9 @@ case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}
   for (const [body, tracker, expected] of [
     ['This change addresses #7.', 'github:github.com/example/repo', '열린 PR #31'],
     ['Related to #7', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Related to **#7**', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Related to #6,#7', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Related to **example/other#7**,#70', 'github:github.com/example/repo', 'null'],
     ['Related to #7', 'github:github.com/example/other', 'null'],
     ['This change addresses #70.', 'github:github.com/example/repo', 'null'],
     ['Fixes: #7', 'github:github.com/example/repo', '열린 PR #31'],
