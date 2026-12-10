@@ -281,6 +281,7 @@ for (const command of ['fetch', 'worktree']) {
       }
       assert.deepEqual(decisions(), ['deny', 'deny']);
       assert.equal(JSON.parse(record()).gate, gate);
+      f.g('switch', '-c', 'fix/7-existing');
       const retry = f.run('gate', '7', '--allow-pending-predecessors');
       assert.equal(retry.code, 2, retry.out);
       assert.equal(keys(retry.out).GATE, gate);
@@ -306,6 +307,23 @@ test('#554 관계 gate는 기존 PR이 있어도 재진입을 허용하고, 착�
   const cleared = gate();
   assert.equal(cleared.code, 0, cleared.err);
   assert.deepEqual(keys(cleared.out), { GATE: 'ready', GATE_REASONS: '' });
+});
+
+test('#554 PR 조회와 관계 보류가 해소되면 gate는 생성하려던 원격 브랜치를 중복으로 보지 않는다', (t) => {
+  const gh = fakeGh(t, { 7: { number: 7, state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' } });
+  const f = fixture(t, { env: gh });
+  f.gitIn(f.origin, 'branch', BRANCH, 'main');
+  f.env.FAKE_GH_PULL_STATUS = '1';
+  const held = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(held.code, 10, held.err);
+  assert.match(held.err, /DUPLICATE_START_HOLD=열린 PR 조회 실패/);
+  gh.setRelations(7, { subIssues: { nodes: [{ number: 8, state: 'OPEN' }], totalCount: 1 } });
+  assert.match(f.run('gate', '7').out, /HAS_OPEN_SUB_ISSUES/);
+  gh.setRelations(7, NO_RELATIONS);
+  delete f.env.FAKE_GH_PULL_STATUS;
+  const cleared = f.run('gate', '7');
+  assert.equal(cleared.code, 0, cleared.err);
+  assert.equal(keys(cleared.out).GATE, 'ready');
 });
 
 test('#554 보류를 해소한 fetch --dry-run은 판정과 이슈 파일을 쓰지 않는다', (t) => {
