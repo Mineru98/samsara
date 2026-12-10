@@ -6,7 +6,7 @@ import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
-import { SEVERITIES, validateResultFindings } from './review-runner.mjs';
+import { isGitLookupFailure, SEVERITIES, validateResultFindings } from './review-runner.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
@@ -21,6 +21,8 @@ record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.j
         실행별 결과는 검증과 기록이 끝날 때까지 예약을 유지하며, 기록이 성공하면 예약을 해제한다.
         입력은 {runId, targetSha, coverage, findings} 봉투다. coverage.reviewed_paths 는 리뷰했다고 보고한 경로 배열이다.
         실행 ID, 전체 대상 SHA, preview.to·merge_base 와 커버리지가 일치해야 한다.
+        실행별 finding 검증 실패는 stdout 에 REVIEW_RECORD_ERROR=<사유> 를 출력한다.
+        git_lookup_failed · git_timeout 은 exit 3, 잘못된 finding 은 exit 2 다.
 skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
         --target 을 넘기면 현재 대상과 다를 때 exit 4 로 기록을 거부한다.
 check   review.json 이 현재 코드에 대한 것인지 확인한다.
@@ -283,7 +285,8 @@ function cmdRecord(opts) {
         const file = typeof finding?.path === 'string' ? ` ${JSON.stringify(finding.path)}` : '';
         const range = file && Number.isSafeInteger(finding.start_line) && Number.isSafeInteger(finding.end_line)
           ? `:${finding.start_line}-${finding.end_line}` : '';
-        fail(`finding #${location.index + 1}${file}${range}: ${FINDING_ERRORS[location.reason]}`);
+        console.log(`REVIEW_RECORD_ERROR=${location.reason}`);
+        fail(`finding #${location.index + 1}${file}${range}: ${FINDING_ERRORS[location.reason]}`, isGitLookupFailure(location.reason) ? 3 : 2);
       }
       const claim = path.join(workspace, '.issue', 'review-runner', 'active');
       const lock = path.join(claim, 'finishing');

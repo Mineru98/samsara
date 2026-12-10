@@ -82,6 +82,10 @@ async function lineCount(workspace, sha, file, timeoutMs) {
   return { lines: text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0 };
 }
 
+export function isGitLookupFailure(reason) {
+  return reason === 'git_lookup_failed' || reason === 'git_timeout';
+}
+
 export function validateResultFindings(result, scope, timeoutMs) {
   return validFindingLocations(result.findings, scope, timeoutMs, (finding) => {
     if (!nonempty(finding?.path)) return 'invalid_path';
@@ -170,7 +174,7 @@ export async function finishFallback(request, token, { timeoutMs = 10000, agentE
       const location = await validateResultFindings(result, { workspace, head: request.targetSha,
         base: request.input.preview.merge_base, sided: request.target?.kind === 'pr' }, timeoutMs);
       if (!location.ok) {
-        failure = ['git_lookup_failed', 'git_timeout'].includes(location.reason)
+        failure = isGitLookupFailure(location.reason)
           ? { reason: location.reason }
           : { reason: 'fallback_result_invalid', findingNumber: location.index + 1, locationReason: location.reason };
       }

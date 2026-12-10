@@ -210,6 +210,11 @@ node <issue-review>/scripts/issue-review.mjs record --issue {issue_number} \
 
 부모가 실행한 `record` 는 실행 ID, 대상 SHA, preview, 결과 파일과 token 으로 예약 소유권을 검증한다. 대상 파일을 전부 건너뛰면 `status: incomplete` 로 기록하며 통과로 처리하지 않는다. 경로 목록은 리뷰어의 보고다. 목록 일치는 파일을 실제로 읽거나 충분히 정독했다는 기계적 증명이 아니다. `--target` 에는 1절에서 받은 `REVIEW_TARGET` 을 그대로 넘긴다. 기록이 성공하면 실행기가 소유한 예약을 해제한다. 실패 시 결과를 완료나 건너뜀으로 처리하지 않는다. 오류를 해결해 같은 소유권으로 재시도하거나 아래 절차에 따라 결과를 포기한다. 리뷰하는 사이에 코드 커밋이 끼어 exit 4 로 거부되면 결과를 포기하고 1절부터 다시 한다. 기록이나 예약 해제 결과가 불명확하면 새 리뷰를 띄우지 않고 보류한다.
 
+`record --run-id` 가 finding 검증에 실패하면 stdout에 `REVIEW_RECORD_ERROR=<사유>`를, stderr에 첫 실패 finding의 번호와 설명을 출력한다. 기존 `review.json`과 실행 예약은 그대로 둔다.
+
+- exit 3: `git_lookup_failed`는 파일을 조회하지 못한 경우이고 `git_timeout`은 조회 시간이 초과된 경우다. finding을 수정하지 말고 Git 상태를 확인한 뒤 같은 결과와 token으로 재시도한다.
+- exit 2: `missing_file`, `line_out_of_range` 등은 finding 입력 오류다. 해당 finding을 확인한다. 인자나 결과 봉투 오류도 exit 2이지만 이 경우에는 `REVIEW_RECORD_ERROR`를 출력하지 않는다.
+
 종료가 확인되어 `completed` 를 받은 결과를 기록하지 않고 포기할 때만 원래 요청과 `completed` 의 token 으로 예약을 해제한다.
 
 ```bash
