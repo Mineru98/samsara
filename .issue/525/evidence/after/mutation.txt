@@ -1,0 +1,8 @@
+mutant applied to direct execution path
+MUTANT KILLED
+not ok 14 - fallback holds on CLI or wrapper realpath or HOME change before calling CLI
+# tests 27
+# pass 26
+# fail 1
+# skipped 0
+    wrapper

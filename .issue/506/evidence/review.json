@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 506,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "56910a5eb31f19acd7ca223271ed6200b9f8b1b8",
+  "reviewedSha": "c22e8c79ae08e0a1bf1d25fdca06069b38f4cb7e",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.mjs",
+      "start_line": 121,
+      "end_line": 125,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "이번 변경은 `STATUS_LABELS`를 import해 597행에서 복구할 라벨의 색과 설명에 쓴다. 그런데 `validStatus`는 허용 상태 목록을 124행에 문자열 배열로 따로 적어 둔다. 지금은 두 목록이 같지만(open, plan, in-process, review, close), 상태가 추가되거나 이름이 바뀌면 복구에 쓰는 정의와 채택·verify 검증 목록이 어긋난다. 그러면 복구한 라벨을 검증이 거부하거나 그 반대가 된다. `Object.hasOwn(STATUS_LABELS, labels[0])`처럼 같은 출처를 쓰면 중복이 사라진다."
+    },
+    {
+      "path": "skills/issue-plan/scripts/issue-plan-register.test.mjs",
+      "start_line": 1978,
+      "end_line": 1996,
+      "category": "test",
+      "severity": "low",
+      "content": "복구 테스트(1978행, 2172행)가 쓰는 fake gh의 `label create`(61-65행)는 `status:open`에 항상 exit 0을 돌려준다. 같은 fake의 `label list`(57-60행)는 이 라벨이 이미 있다고 응답하므로 두 응답이 서로 어긋난다. 실제 GitHub는 이미 있는 라벨 생성을 'already exists'로 거부한다. 운영에서는 issue-create가 이 라벨을 먼저 만들어 두므로 거의 항상 이 실패 경로를 탄다. 즉 생성 실패를 무시하고 편집으로 넘어가는 경로(597-598행)가 테스트되지 않는다. 597행의 `run`을 예외를 던지는 `gh`로 바꾸는 회귀가 들어가도 테스트는 통과하지만 실제 채택은 깨진다. fake의 `issue edit`도 `status:open` 라벨이 저장소에 있는지 보지 않는다. `issue edit` 실패나 사후 `validStatus` 확인(599행) 실패 때 ledger 바이트가 그대로이고 재실행하면 수렴하는지 보는 테스트도 없다."
+    }
+  ]
+}

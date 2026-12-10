@@ -1,0 +1,7 @@
+FAIL: 낡은 문장(재실행이 보강하지 않음)
+FAIL: '--dry-run' 없음
+FAIL: 'VERSION_LABEL_PLAN' 없음
+FAIL: 'repairs' 없음
+FAIL: '--approve-label-plan' 없음
+FAIL: '직전' 없음
+FAIL: 'status' 없음
