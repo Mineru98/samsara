@@ -329,6 +329,14 @@ test('herdr-orch 와 issue-create 가 같은 이슈를 동시에 착수해도 ta
   assert.deepEqual(results, ['0 working', '4 LAUNCH_IN_PROGRESS']);
 });
 
+test('tab-launch.md 는 첫 프롬프트의 기동·재시도에 start-tab.sh 만 안내한다', () => {
+  const doc = readFileSync(new URL('../references/tab-launch.md', import.meta.url), 'utf8');
+  const launch = doc.split('## pane 옮기기')[0]; // 이후의 키 조작은 기동이 아니라 사용자 답변 대리다.
+  assert.match(launch, /^scripts\/start-tab\.sh issue-<N> "#<N> start: <짧은 제목>" "\/issue-start #<N>"$/m);
+  assert.doesNotMatch(launch, /\btab create\b|\bpane (?:run|send-text) ["$<]|\bagent prompt ["$<\w]|\bagent send-keys \S+ enter\b/);
+  assert.match(launch, /-mtime \+7[^\n]*만 8일 이상/);
+});
+
 test('issue-create 의 herdr 착수 명령(next-actions.md)도 이미 붙은 agent 가 있으면 tab 을 만들지 않는다', async (t) => {
   const doc = readFileSync(fileURLToPath(new URL('../../issue-create/references/next-actions.md', import.meta.url)), 'utf8');
   assert.match(doc, /^S=<skill>\/\.\.\/herdr-orch\/scripts\/start-tab\.sh$/m, 'issue-create 는 start-tab.sh 로 착수한다');

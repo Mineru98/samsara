@@ -12,31 +12,15 @@ scripts/watch-tab.sh <X.Y.Z> orch-<XYZ> <처음 배치 이슈 N,M,...>   # → S
 - `EXISTS` 면 이미 떠 있는 감시 tab 을 그대로 쓴다. 새로 만들지 않는다.
 - 오케스트레이터 이름은 버전에서 만든다(예: 0.3.13 → `orch-0313`). watchdog 이 띄운 교체 오케스트레이터도 같은 이름을 받으므로 감시 대상이 끊기지 않는다.
 
-스크립트가 하는 일(수동 절차):
+## 첫 프롬프트 기동·재시도
 
-## start-tab.sh 가 하는 일(수동 절차)
+수동으로 착수할 때도 작업 저장소 루트에서 `start-tab.sh` 에 원래 프롬프트 전체를 넘긴다(`scripts/` 는 이 스킬 폴더 기준). 예를 들어 이슈 착수는 다음과 같다.
 
 ```bash
-R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" \
-      --label "#<N> start: <짧은 제목>" --no-focus)
-P=<R 의 .result.root_pane.pane_id>
-herdr pane rename "$P" "#<N> start: <짧은 제목>"
-herdr pane run "$P" "cc --mode=dev --model=opus"
-# pane get 의 agent=claude, agent_status=idle|done|blocked 가 될 때까지 2초 간격 확인 (보통 2~5초)
-herdr agent rename "$P" issue-<N>
-herdr pane read "$P" --source visible --lines 60   # 신뢰·hooks·업데이트 화면이면 보내지 않고 멈춘다
-# `/` 로 시작하고 700자를 넘는 프롬프트는 명령과 바로 뒤의 이슈 번호(#N …)를 남기고 나머지를 새 파일
-# .issue/herdr/prompts/prompt-XXXXXXXX 에 쓴 뒤 "/<명령> #N … <그 파일 절대경로> 의 지시를 Read 로 읽고 그대로 따른다" 만 보낸다
-herdr pane send-text "$P" "/issue-start #<N>"
-herdr pane wait-output "$P" --source visible --lines 60 --regex '\[Pasted (text|Content)' --timeout 1500   # 맞으면 제출하지 않고 PASTED, timeout 이 아닌 오류면 SEND_FAILED
-herdr agent send-keys issue-<N> enter
-herdr agent wait issue-<N> --until working --timeout 15000
-# `/` 로 시작하지 않는 프롬프트는 agent prompt <agent> "<프롬프트>" --wait --until working --timeout 15000 으로 한 번에 보낸다
-# 성공하면 착수된 것. 실패하면 화면을 다시 읽어 신뢰·hooks·업데이트 화면인지 가린다
-# 입력창에 프롬프트 글자만 남아 있으면 Enter 가 빠진 것이다: agent send-keys enter → agent wait --until working (1회)
+scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
 ```
 
-출력의 마지막 칸과 exit 로 결과를 가린다.
+출력의 마지막 칸과 exit 로 결과를 가린다. `working` 이면 다시 보내지 않는다. 재기동이 필요하면 화면과 상태를 확인하고 실패한 tab 만 `herdr tab close <tab_id>` 로 닫은 뒤, 처음과 같은 환경(`ORCH`·`LAUNCH`)과 인자로 `start-tab.sh` 를 다시 실행한다. 기존 pane 에 첫 프롬프트나 제출용 Enter 를 직접 보내지 않는다. 그래야 재시도에도 중복 기동 방지, 긴 입력 분리, 차단 상태와 붙여넣기 표시 검사가 적용된다.
 
 ## 출력 상태·exit 표
 
@@ -61,21 +45,21 @@ herdr agent wait issue-<N> --until working --timeout 15000
 - 입력창에 프롬프트 글자만 남고 `working` 이 아니면(기동 중 Enter 누락) 스크립트가 `enter` 를 한 번 더 보내고 다시 확인한다. 그래서 `NOT_STARTED` 는 재전송까지 실패한 경우다.
 - 차단 상태 보호: 일반 프롬프트의 `herdr agent prompt` 는 `blocked` agent 에 보내지 않는다. 슬래시 프롬프트가 쓰는 `pane send-text`·`agent send-keys` 는 상태를 보지 않으므로, 스크립트가 입력 전송·Enter 직전마다 `herdr agent get` 으로 상태를 읽는다. Enter 재전송은 일반 프롬프트에서도 `agent send-keys` 를 쓰므로 그 직전에도 읽는다. 입력은 `idle`·`done` 일 때만 보낸다. 기동 대기가 첫 프롬프트를 받을 수 있다고 보는 상태가 이 둘이다. Enter 재전송 직전에 `working` 이면 첫 Enter 가 늦게 반영된 것이므로 다시 보내지 않고 `working` 으로 끝낸다. `blocked` 면 `BLOCKED`, 그 밖의 값이거나 조회에 실패하면 `STATUS_UNKNOWN` 으로 멈추고 그 입력을 보내지 않는다. 사용자 응답이 필요한 화면에 글자나 Enter 가 들어가지 않게 하기 위해서다.
 - 긴 슬래시 프롬프트(#530): Claude Code 는 입력 전체가 800자를 넘으면 입력창에서 `[Pasted text #N]` 으로 접고, 접힌 채 제출되면 슬래시 명령을 실행하지 않고 일반 프롬프트로 처리한다. 세션 기록의 첫 user 메시지가 `<command-name>` 이 아니라 `<pasted_content>` 가 되고 agent 는 그대로 `working` 이 된다. 실측(herdr 0.9.5, Claude Code v2.1.341): 764자는 그대로, 804자부터 접혔다. 한글도 바이트가 아니라 글자 수로 센다. 짧은 여러 줄 입력은 줄 수만으로는 접히지 않았다. 그래서 `start-tab.sh` 는 `/` 로 시작하고 700자를 넘는 프롬프트를 나눈다. 명령과 바로 뒤에 이어지는 이슈 번호(`#530 #531`, `530`)는 슬래시 명령 인자로 그대로 보내고, 나머지 설명만 파일로 옮긴다. 대상 선택을 파일을 읽는 모델에 맡기지 않기 위해서다(`/issue-merge #530 #531 <파일> …`). 실측: 936자 `/mstack:mineru-mode …` 가 `<command-name>` 으로 기록되고 스킬이 로드됐다.
-- 프롬프트 파일 경계: 파일 이름은 agent 이름과 무관하게 `mktemp` 로 `$PWD/.issue/herdr/prompts/prompt-XXXXXXXX` 를 새로 만든다. 같은 이름의 기존 파일이나 링크를 따라 덮어쓰지 않는다. 디렉터리는 `700`, 파일은 `600` 이다. `.issue/herdr/prompts` 가 링크 등으로 저장소 밖을 가리키면 파일을 쓰지 않고 tab 도 만들지 않은 채 exit 1 로 멈춘다. `.issue/**` 는 git 이 무시한다. 정리: 다음 긴 프롬프트 기동 때 7일 넘은 `prompt-*` 파일을 지운다. agent 가 재개·압축 뒤 다시 읽을 수 있어서 기동 직후에는 지우지 않는다. 슬래시 프롬프트는 제출 전에 입력창의 `[Pasted` 표시를 확인하고, 보이면 `PASTED` 로 멈춘다. 제출 뒤 화면에는 펼친 본문이 보여 제출 뒤에는 구분할 수 없다.
+- 프롬프트 파일 경계: 파일 이름은 agent 이름과 무관하게 `mktemp` 로 `$PWD/.issue/herdr/prompts/prompt-XXXXXXXX` 를 새로 만든다. 같은 이름의 기존 파일이나 링크를 따라 덮어쓰지 않는다. 디렉터리는 `700`, 파일은 `600` 이다. `.issue/herdr/prompts` 가 링크 등으로 저장소 밖을 가리키면 파일을 쓰지 않고 tab 도 만들지 않은 채 exit 1 로 멈춘다. `.issue/**` 는 git 이 무시한다. 정리: 다음 긴 프롬프트 기동 때 `-mtime +7` 에 해당하는 파일, 즉 마지막 수정 후 만 8일 이상 지난 `prompt-*` 파일을 지운다. agent 가 재개·압축 뒤 다시 읽을 수 있어서 기동 직후에는 지우지 않는다. 슬래시 프롬프트는 제출 전에 입력창의 `[Pasted` 표시를 확인하고, 보이면 `PASTED` 로 멈춘다. 제출 뒤 화면에는 펼친 본문이 보여 제출 뒤에는 구분할 수 없다.
 - `working` 판정 대기는 기본 15초다. 실측에서 착수는 2~10초 안에 끝났고, 15초를 넘기면 화면이 프롬프트를 삼킨 경우였다. 느린 모델·기기에서는 `START_TIMEOUT_MS=<ms>` 로 늘린다(예: `START_TIMEOUT_MS=30000 scripts/start-tab.sh …`). Enter 재전송 뒤 대기에도 같은 값을 쓴다.
-- exit 2 는 화면이 프롬프트를 삼켰거나 삼킬 수 있다는 뜻이다. 화면을 처리한 뒤 첫 프롬프트를 다시 보낸다(아래 신뢰 화면 처리 4·5와 같은 순서).
+- exit 2 에서는 표의 상태에 맞게 화면부터 처리한다. `BLOCKED` 를 신뢰·hooks·업데이트 승인으로 간주하지 않는다. 첫 프롬프트가 시작되지 않았으면 위의 `start-tab.sh` 재시도 절차를 따른다.
 
 ## 폴더 신뢰 화면 — 2~5 키 조작
 
-2. 선택한다. 커서 기본값은 `No, exit` 다. `agent send-keys issue-<N> down` 뒤 화면을 다시 읽어 `❯ Yes, I trust this folder` 를 확인하고 `enter`.
-3. `agent wait issue-<N> --until idle --timeout 20000` 으로 기동을 기다린다.
-4. 첫 프롬프트를 다시 보낸다: `agent prompt issue-<N> "<첫 프롬프트>" --wait --until working --timeout 15000`.
-5. 4 가 실패하고 입력창(`❯ <첫 프롬프트>`)에 글자만 남아 있으면 기동 중에 Enter 가 빠진 것이다. `agent send-keys issue-<N> enter` 뒤 `agent wait issue-<N> --until working --timeout 10000` (실측: 이 경우로 한 번 걸렸다). `start-tab.sh` 는 처음 보낼 때 이 확인을 스스로 한다.
+2. SKILL.md 1단계에서 신뢰하기로 한 경우에만 선택한다. 커서 기본값은 `No, exit` 다. `agent send-keys issue-<N> down` 뒤 화면을 다시 읽어 `❯ Yes, I trust this folder` 를 확인하고 `enter`.
+3. 화면을 다시 읽어 신뢰 화면이 닫혔는지 확인한다.
+4. 이미 `working` 이면 그대로 감시한다. 상태가 불분명하면 입력을 보내거나 tab 을 닫지 않는다.
+5. 첫 프롬프트가 시작되지 않았으면 위의 `start-tab.sh` 재시도 절차를 따른다.
 
 ## codex 업데이트 화면 — 2~3 키 조작
 
 2. 건너뛰기면 화면을 읽어 커서(`›`)를 해당 선택지로 옮기고 `enter`. 키마다 화면을 다시 읽어 확인한다.
-3. `agent wait <agent> --until idle --until done --timeout 20000` 뒤 첫 프롬프트를 다시 보낸다(신뢰 화면 처리 4·5).
+3. 화면이 닫혔는지 확인하고 신뢰 화면 처리 4·5와 같이 상태를 판별한다. 재기동은 `start-tab.sh` 로만 한다. 건너뛰기 화면이 다시 나타나면 반복해서 tab 을 열지 말고 사용자에게 알린다.
 
 ## pane 옮기기
 
