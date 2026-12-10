@@ -1,0 +1,11 @@
+Command: sh scripts/release-check.sh .issue/470/release-tap-final
+Tested code commit: 8c87585f0f871034cc32d93e92f535e5f5f75422
+TOTAL tests=2539 pass=2537 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=0
+verify-distribution exit=0
+RELEASE_CHECK=pass
+Skipped: PowerShell unavailable (2 tests); macOS and Windows execution not run on Linux.
+
+Previous platform attempt: one SIGINT test failed; exact assertion unavailable. The same test passed alone and the full platform rerun passed.
