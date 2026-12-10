@@ -88,6 +88,12 @@ test('중복 착수는 다른 원격 브랜치와 브랜치 이름에 번호가 
   const reply = (body, linked = '') => writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh
 case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}';; *) printf '%s\\n' '${JSON.stringify([31, 'fix/other', 'change', body])}';; esac
 `);
+  f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/evidence/7-collect-artifacts');
+  assert.equal(check(), '원격 브랜치 evidence/7-collect-artifacts');
+  f.git(f.repo, 'push', 'origin', ':refs/heads/evidence/7-collect-artifacts');
+  writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh\ncase "$*" in *graphql*) exit 0;; esac\nprintf '%s\\n' '[31,"fix/other","Implement #7: restore session",""]'\n`);
+  assert.equal(check(), '열린 PR #31');
+  assert.equal(check('github:github.com/example/other'), 'null');
   reply('설명', '31');
   assert.equal(check(), '열린 PR #31');
   reply('관련 이슈: [#7 설명](https://github.com/example/repo/issues/7)');

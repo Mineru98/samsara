@@ -120,7 +120,7 @@ export const gitHost = {
     const url = git(['config', '--get', `remote.${remote}.url`], { cwd: root });
     const heads = git(['ls-remote', '--heads', remote], { cwd: root });
     if (heads.code !== 0) return '원격 브랜치 조회 실패';
-    const matchesBranch = (name) => name && !/^(?:evidence|issue-mirror)\//.test(name)
+    const matchesBranch = (name) => name && name !== `evidence/issue-${number}` && !/^issue-mirror\//.test(name)
       && name.match(/(?:^|[/_])(?:issue-)?(\d+)(?=$|[-_/])/)?.[1] === String(number);
     const branches = heads.out.split('\n').map((line) => line.split('\trefs/heads/')[1]);
     const other = branches.find((branch) => branch !== current && matchesBranch(branch));
@@ -135,7 +135,8 @@ export const gitHost = {
     const jiraKey = jira && `${jira.pathname.split('/').pop()}-${number}`;
     const issuePath = github ? `${github.pathname}/issues/${number}` : jira && `${jira.pathname.slice(0, jira.pathname.lastIndexOf('/'))}/browse/${jiraKey}`;
     const qualifiedRef = new RegExp(`(?:^|\\s)([\\w.-]+/[\\w.-]+)#${number}\\b`, 'gi');
-    const matchesText = (text) => {
+    const titleRef = new RegExp(`(?:^|[\\s(\\[])#${number}\\b`);
+    const matchesText = (text, isTitle = false) => {
       let linked = false;
       const plain = text.replace(/\[[^\]\n]*\]\((https?:\/\/[^)\s]+)\)/gi, ' $1 ')
         .replace(/https?:\/\/[^\s<>\])]+/gi, (value) => {
@@ -148,7 +149,7 @@ export const gitHost = {
         });
       return linked || (jiraKey && new RegExp(`\\b${jiraKey}\\b`, 'i').test(plain))
         || (github && github.host === host && [...plain.matchAll(qualifiedRef)].some(([, slug]) => `/${slug}`.toLowerCase() === github.pathname.toLowerCase()))
-        || (trackerId === `github:${identity}` && localRef.test(plain));
+        || (trackerId === `github:${identity}` && (localRef.test(plain) || (isTitle && titleRef.test(plain))));
     };
     for (let page = 1; ; page++) {
       const pulls = run('gh', ['api', '--hostname', host, `repos${pathname}/pulls?state=open&per_page=100&page=${page}`,
@@ -157,7 +158,7 @@ export const gitHost = {
       const lines = pulls.out.split('\n').filter(Boolean);
       for (const line of lines) {
         const [pr, branch, title, body] = JSON.parse(line);
-        if (matchesBranch(branch) || matchesText(`${title}\n${body}`)) return `열린 PR #${pr}`;
+        if (matchesBranch(branch) || matchesText(title || '', true) || matchesText(body || '')) return `열린 PR #${pr}`;
       }
       if (lines.length < 100) {
         if ((!lines.length && page === 1) || github?.host !== host) return null;
