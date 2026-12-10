@@ -571,6 +571,7 @@ test('#518 다른 대상의 판정은 fetch·worktree 착수도 막고, 같은 �
   assert.equal(spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init']).status, 0);
   const origin = path.join(home, 'origin.git');
   assert.equal(spawnSync('git', ['init', '--bare', origin]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'push', origin, 'HEAD:refs/heads/main']).status, 0);
   assert.equal(spawnSync('git', ['-C', repo, 'config', `url.${origin}.insteadOf`, 'https://github.com/o/r.git']).status, 0);
   const run = startCli(repo, home);
   for (const args of [['fetch', '42', '--dry-run'], ['worktree', '42', '--dry-run', '--layout', 'sibling']]) {
