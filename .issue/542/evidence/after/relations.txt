@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: \#542 다른 대상의 blocked CLI 판정이 현재 ready 기록을 교체하면 hook이 편집을 거부한다
+ok 1 - \#542 다른 대상의 blocked CLI 판정이 현재 ready 기록을 교체하면 hook이 편집을 거부한다
+  ---
+  duration_ms: 330.116187
+  type: 'test'
+  ...
+# Subtest: \#542 hook의 대상 조회는 상속된 Git 환경을 사용하지 않는다
+ok 2 - \#542 hook의 대상 조회는 상속된 Git 환경을 사용하지 않는다
+  ---
+  duration_ms: 185.966779
+  type: 'test'
+  ...
+# Subtest: \#542 origin 조회가 지연되면 hook이 제한 안에 편집을 거부한다
+ok 3 - \#542 origin 조회가 지연되면 hook이 제한 안에 편집을 거부한다
+  ---
+  duration_ms: 832.400744
+  type: 'test'
+  ...
+# Subtest: \#542 앞선 Git 조회 뒤 origin에는 공통 마감까지 남은 시간만 준다
+ok 4 - \#542 앞선 Git 조회 뒤 origin에는 공통 마감까지 남은 시간만 준다
+  ---
+  duration_ms: 607.084401
+  type: 'test'
+  ...
+# Subtest: \#542 줄바꿈이 있는 주 checkout에서도 gate CLI와 hook은 저장소 provider를 쓴다
+ok 5 - \#542 줄바꿈이 있는 주 checkout에서도 gate CLI와 hook은 저장소 provider를 쓴다
+  ---
+  duration_ms: 195.038373
+  type: 'test'
+  ...
+# Subtest: \#542 bare 주 저장소의 samsara 설정이 연결 worktree의 hook에서도 사용자 설정보다 우선한다
+ok 6 - \#542 bare 주 저장소의 samsara 설정이 연결 worktree의 hook에서도 사용자 설정보다 우선한다
+  ---
+  duration_ms: 313.853127
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2533.091083
