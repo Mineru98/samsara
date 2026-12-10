@@ -70,20 +70,35 @@ const MIRRORS = [
 test('중복 착수는 다른 원격 브랜치와 브랜치 이름에 번호가 없는 열린 PR을 찾는다', (t) => {
   const f = fixture(t);
   const module = path.join(path.dirname(START), 'issue-tracker.mjs');
-  const check = () => {
-    const code = `import { gitHost } from ${JSON.stringify(module)}; console.log(gitHost.duplicateStart(process.cwd(), 7, 'origin', 'fix/7-current'));`;
+  const check = (tracker = 'github:github.com/example/repo') => {
+    const code = `import { gitHost } from ${JSON.stringify(module)}; console.log(gitHost.duplicateStart(process.cwd(), 7, 'origin', 'fix/7-current', ${JSON.stringify(tracker)}));`;
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: f.repo, env: f.env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout.trim();
   };
   f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/fix/70-other', 'HEAD:refs/heads/fix/7-current');
-  assert.equal(check(), 'null');
-  f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/fix/7-existing');
-  assert.equal(check(), '원격 브랜치 fix/7-existing');
+  assert.equal(check(), 'PR 저장소 확인 실패');
+  f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/fix/issue-7-existing');
+  assert.equal(check(), '원격 브랜치 fix/issue-7-existing');
   f.git(f.repo, 'remote', 'set-url', 'origin', 'https://github.com/example/repo.git');
   f.git(f.repo, 'config', `url.${f.origin}.insteadOf`, 'https://github.com/example/repo.git');
-  f.git(f.repo, 'push', 'origin', ':refs/heads/fix/7-existing');
+  f.git(f.repo, 'push', 'origin', ':refs/heads/fix/issue-7-existing', 'HEAD:refs/heads/evidence/issue-7');
   writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' '[31,"fix/other","change","Refs #7"]'\n`);
+  assert.equal(check(), '열린 PR #31');
+  const reply = (body) => writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify([31, 'fix/other', 'change', body])}'\n`);
+  reply('관련 이슈: [#7 설명](https://github.com/example/repo/issues/7)');
+  assert.equal(check(), '열린 PR #31');
+  assert.equal(check('github:github.com/example/other'), 'null');
+  reply('Refs #7');
+  assert.equal(check('jira:https://jira.example/DEV'), 'null');
+  reply('Refs DEV-7');
+  assert.equal(check('jira:https://jira.example/DEV'), '열린 PR #31');
+  f.git(f.repo, 'remote', 'set-url', 'origin', 'https://ghe.example:8443/example/repo.git');
+  f.git(f.repo, 'config', '--add', `url.${f.origin}.insteadOf`, 'https://ghe.example:8443/example/repo.git');
+  writeFileSync(path.join(f.bin, 'gh'), `#!/bin/sh
+case "$*" in *--paginate*) exit 1;; esac
+case "$*" in *'--hostname ghe.example:8443 '*'page=1'*) printf '%s\\n' '[31,"fix/7-pr","",""]';; *) exit 1;; esac
+`);
   assert.equal(check(), '열린 PR #31');
 });
 
@@ -104,6 +119,24 @@ test('다른 작업 브랜치는 이미 미러된 같은 이슈 증거를 바꿀
   assert.equal(f.head('main'), before);
   assert.equal(f.head('evidence/issue-7'), null);
 });
+
+for (const ref of ['main', 'evidence/issue-7']) {
+  test(`소유 기록이 없거나 다른 ${ref} 증거를 보존한다`, (t) => {
+    const f = fixture(t);
+    f.evidence('note.txt', 'published');
+    f.git(f.repo, 'add', '-f', '.issue/7/evidence');
+    const trailer = ref === 'main' ? [] : ['-m', 'Evidence-Branch: fix/7-other'];
+    f.git(f.repo, 'commit', '-m', 'published', ...trailer);
+    f.git(f.repo, 'push', 'origin', `HEAD:refs/heads/${ref}`);
+    writeFileSync(path.join(f.origin, 'hooks/update'), '#!/bin/sh\n[ "$1" != refs/heads/main ]\n', { mode: 0o755 });
+    const before = [f.head('main'), f.head('evidence/issue-7')];
+    f.evidence('note.txt', 'replacement');
+    const held = f.cli(START, 'evidence-mirror', '7', '--push');
+    assert.equal(held.status, 3, held.stderr);
+    assert.equal(held.json.holdCode, 'EVIDENCE_OWNER_CONFLICT');
+    assert.deepEqual([f.head('main'), f.head('evidence/issue-7')], before);
+  });
+}
 
 for (const [name, mirror] of MIRRORS) {
   test(`${name} --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다`, (t) => {

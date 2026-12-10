@@ -195,8 +195,8 @@ function cmdGate(number, root, opts) {
   if (result.gate !== 'ready') process.exit(2);
 }
 
-function checkDuplicateStart(root, number, branch = currentBranch(root)) {
-  const reason = gitHost.duplicateStart(root, Number(number), detectRemote(root), branch);
+function checkDuplicateStart(root, number, trackerId, branch = currentBranch(root)) {
+  const reason = gitHost.duplicateStart(root, Number(number), detectRemote(root), branch, trackerId);
   if (reason) {
     console.error(`DUPLICATE_START_HOLD=${reason}`);
     process.exit(10);
@@ -228,6 +228,7 @@ function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessor
       console.error('✗ start 온톨로지 guard 실패: ' + guard.error);
       process.exit(2);
     }
+    checkDuplicateStart(root, number, gate.target.tracker);
   }
   if (!issue) {
     runGate(root, { provider: tracker.provider, issueLookup: () => ({ error: '이슈 조회 실패' }) }, number,
@@ -235,7 +236,6 @@ function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessor
     fail(`이슈 ${tracker.displayKey(number)} 를 읽지 못했다. 번호와 트래커 설정을 확인한다.`);
   }
 
-  checkDuplicateStart(root, number);
   const dir = issueDir(root, number);
   const imagesDir = path.join(dir, 'images');
   mkdirSync(imagesDir, { recursive: true });
@@ -398,7 +398,7 @@ function checkPredecessors(root, number, opts) {
   const gate = runGate(root, tracker, number, {
     allowPendingPredecessors: opts.allowPendingPredecessors, dryRun: opts.dryRun, command: 'worktree',
   });
-  if (gate.gate === 'ready') return;
+  if (gate.gate === 'ready') return gate.target.tracker;
   const what = gate.gate === 'blocked' ? '착수 게이트가 막혀' : '착수 게이트를 확인하지 못해';
   console.error(`✗ ${what} 워크트리를 만들지 않았다. (GATE=${gate.gate} GATE_REASONS=${reasonCodes(gate.reasons).join(',')})\n`
     + '  다음 행동: 선행·조상 이슈를 닫거나 status:close 로 옮기고, 조회 실패면 트래커 인증·네트워크·gh 버전(2.94.0 이상)을 확인한 뒤 다시 실행한다.'
@@ -449,8 +449,8 @@ function cmdWorktree(number, root, opts) {
     || ((opts.recover || opts.dismiss?.length > 0)
       && pendingOperations(root, { operationType: 'worktree-create', issueId: number }).pending.length > 0);
   if (!reentry) {
-    checkPredecessors(root, number, opts);
-    checkDuplicateStart(root, number, branch);
+    const trackerId = checkPredecessors(root, number, opts);
+    checkDuplicateStart(root, number, trackerId, branch);
   }
   // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
   // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.

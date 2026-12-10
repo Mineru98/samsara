@@ -33,7 +33,7 @@ import process from 'node:process';
 import {
   git, run, fail, detectBase, listEvidence, isImageEvidence, evidenceRel, repoSlugFromRemote, readIssueSettings,
   resolveSetting, warnRepoOnlyKeys,
-  inferIssue, isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
+  isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
 } from './issue-common.mjs';
 import { codeIdentity, jiraTrackerId } from './issue-gate-contract.mjs';
 import { curlConfig } from './issue-media.mjs';
@@ -116,26 +116,36 @@ export const gitHost = {
     return repoSlugFromRemote(root);
   },
 
-  duplicateStart(root, number, remote, current) {
+  duplicateStart(root, number, remote, current, trackerId) {
     const url = git(['config', '--get', `remote.${remote}.url`], { cwd: root });
-    if (url.code !== 0) return null;
     const heads = git(['ls-remote', '--heads', remote], { cwd: root });
     if (heads.code !== 0) return '원격 브랜치 조회 실패';
+    const issueNumber = new RegExp(`(?:^|[-_/])${number}(?=$|[-_/])`);
+    const matchesBranch = (name) => name && !/^(?:evidence|issue-mirror)\//.test(name) && issueNumber.test(name);
     const branches = heads.out.split('\n').map((line) => line.split('\trefs/heads/')[1]);
-    const other = branches.find((branch) => branch !== current && Number(inferIssue(branch)) === number);
+    const other = branches.find((branch) => branch !== current && matchesBranch(branch));
     if (other) return `원격 브랜치 ${other}`;
     const identity = codeIdentity(url.out);
-    if (!identity) return null;
-    const { hostname, pathname } = new URL(identity.includes('://') ? identity : `https://${identity}`);
-    const pulls = run('gh', ['api', '--hostname', hostname, '--paginate', `repos${pathname}/pulls?state=open&per_page=100`,
-      '--jq', '.[] | [.number, .head.ref, .title, .body] | @json'], { cwd: root });
-    if (pulls.code !== 0) return '열린 PR 조회 실패';
-    const reference = new RegExp(`(?:^|\\s)(?:refs?\\s+|close[sd]?\\s+|fix(?:es|ed)?\\s+|resolve[sd]?\\s+)#${number}(?![0-9])`, 'i');
-    for (const line of pulls.out.split('\n').filter(Boolean)) {
-      const [pr, branch, title, body] = JSON.parse(line);
-      if (Number(inferIssue(branch)) === number || reference.test(`${title}\n${body}`)) return `열린 PR #${pr}`;
+    if (!identity) return 'PR 저장소 확인 실패';
+    const web = (id) => new URL(id.includes('://') ? id : `https://${id}`);
+    const { host, pathname } = web(identity);
+    const localRef = new RegExp(`(?:^|\\s)(?:refs?\\s+|close[sd]?\\s+|fix(?:es|ed)?\\s+|resolve[sd]?\\s+|관련 이슈\\s*:\\s*\\[?)#${number}\\b`, 'i');
+    const jira = trackerId?.startsWith('jira:') && new RegExp(`\\b${trackerId.split('/').pop()}-${number}\\b`, 'i');
+    const github = trackerId?.startsWith('github:') && web(trackerId.slice(7));
+    const issueLink = github && new RegExp(`https?://${`${github.host}${github.pathname}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/issues/${number}(?=$|[\\s/#?)>\\]])`, 'i');
+    for (let page = 1; ; page++) {
+      const pulls = run('gh', ['api', '--hostname', host, `repos${pathname}/pulls?state=open&per_page=100&page=${page}`,
+        '--jq', '.[] | [.number, .head.ref, .title, .body] | @json'], { cwd: root });
+      if (pulls.code !== 0) return '열린 PR 조회 실패';
+      const lines = pulls.out.split('\n').filter(Boolean);
+      for (const line of lines) {
+        const [pr, branch, title, body] = JSON.parse(line);
+        const text = `${title}\n${body}`;
+        if (matchesBranch(branch) || jira && jira.test(text) || issueLink && issueLink.test(text)
+          || trackerId === `github:${identity}` && localRef.test(text)) return `열린 PR #${pr}`;
+      }
+      if (lines.length < 100) return null;
     }
-    return null;
   },
 
   /** 브랜치의 PR. { pr: PR | null(없음), error: null | 'TIMEOUT' | 'QUERY_FAILED' }. 조회 실패를 "PR 없음"과 섞지 않는다. */
