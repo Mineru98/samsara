@@ -2,79 +2,79 @@ TAP version 13
 # Subtest: 서로를 선행으로 적은 이슈 묶음은 순환으로 보고되고 순서를 내지 않는다(T29)
 ok 1 - 서로를 선행으로 적은 이슈 묶음은 순환으로 보고되고 순서를 내지 않는다(T29)
   ---
-  duration_ms: 4.570548
+  duration_ms: 4.379387
   type: 'test'
   ...
 # Subtest: 자기 자신을 선행으로 적어도 순환이다
 ok 2 - 자기 자신을 선행으로 적어도 순환이다
   ---
-  duration_ms: 0.330186
+  duration_ms: 0.326722
   type: 'test'
   ...
 # Subtest: 없는 번호를 선행으로 적으면 missing 이고 후행을 막는다
 ok 3 - 없는 번호를 선행으로 적으면 missing 이고 후행을 막는다
   ---
-  duration_ms: 0.496438
+  duration_ms: 0.485795
   type: 'test'
   ...
 # Subtest: PR 번호를 선행으로 적으면 missing 과 구분된 notIssue 로 보고되고, 완료로 보지 않아 후행을 막는다(\#281)
 ok 4 - PR 번호를 선행으로 적으면 missing 과 구분된 notIssue 로 보고되고, 완료로 보지 않아 후행을 막는다(\#281)
   ---
-  duration_ms: 0.413672
+  duration_ms: 0.405763
   type: 'test'
   ...
 # Subtest: 조회에 실패한 이슈는 완료로 보지 않고 unknown 으로 남겨 후행을 막는다
 ok 5 - 조회에 실패한 이슈는 완료로 보지 않고 unknown 으로 남겨 후행을 막는다
   ---
-  duration_ms: 0.441735
+  duration_ms: 0.405523
   type: 'test'
   ...
 # Subtest: 선행이 모두 닫혔거나 status:close 면 ready 다
 ok 6 - 선행이 모두 닫혔거나 status:close 면 ready 다
   ---
-  duration_ms: 0.394056
+  duration_ms: 0.379923
   type: 'test'
   ...
 # Subtest: 위상 정렬은 모든 선행을 후행보다 앞에 두고, 동률은 번호 순이다
 ok 7 - 위상 정렬은 모든 선행을 후행보다 앞에 두고, 동률은 번호 순이다
   ---
-  duration_ms: 0.768625
+  duration_ms: 0.771973
   type: 'test'
   ...
 # Subtest: 같은 이슈는 한 번만 조회한다
 ok 8 - 같은 이슈는 한 번만 조회한다
   ---
-  duration_ms: 0.360185
+  duration_ms: 0.381474
   type: 'test'
   ...
 # Subtest: 끝난 이슈의 선행은 따라가지 않아 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않는다
 ok 9 - 끝난 이슈의 선행은 따라가지 않아 지난 기록의 순환·빠진 번호가 지금 순서를 막지 않는다
   ---
-  duration_ms: 0.841007
+  duration_ms: 0.891653
   type: 'test'
   ...
 # Subtest: deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 아니면 order 를 낸다
 ok 10 - deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 아니면 order 를 낸다
   ---
-  duration_ms: 1662.575019
+  duration_ms: 1530.281442
   type: 'test'
   ...
 # Subtest: deps --facts 는 이미 조회한 issueLookup 결과로 트래커 경로와 같은 판정을 낸다. 파일에 없는 번호는 조회 실패다(\#257)
 ok 11 - deps --facts 는 이미 조회한 issueLookup 결과로 트래커 경로와 같은 판정을 낸다. 파일에 없는 번호는 조회 실패다(\#257)
   ---
-  duration_ms: 224.006059
+  duration_ms: 176.765641
   type: 'test'
   ...
 # Subtest: \#471 deps --facts 는 facts 에 없는 중간 부모를 모른다고 보고(unverified), 채우면 하위 이슈끼리 의존을 상속하지 않는다
 ok 12 - \#471 deps --facts 는 facts 에 없는 중간 부모를 모른다고 보고(unverified), 채우면 하위 이슈끼리 의존을 상속하지 않는다
   ---
-  duration_ms: 101.771763
+  duration_ms: 93.527325
   type: 'test'
   ...
 # Subtest: \#471 deps --facts 는 모양이 틀린 relations 를 예외 없이 판정 못 함으로 본다
 ok 13 - \#471 deps --facts 는 모양이 틀린 relations 를 예외 없이 판정 못 함으로 본다
   ---
-  duration_ms: 41.052935
+  duration_ms: 40.49516
   type: 'test'
   ...
 1..13
@@ -85,4 +85,4 @@ ok 13 - \#471 deps --facts 는 모양이 틀린 relations 를 예외 없이 판�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2104.156828
+# duration_ms 1921.27089

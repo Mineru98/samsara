@@ -1,0 +1,60 @@
+✖ 채택 중 다른 클라이언트가 상태 라벨을 붙이면(view) 중복을 남기지 않고 ledger를 확정하지 않는다 (4638.198338ms)
+✖ 채택 중 다른 클라이언트가 상태 라벨을 붙이면(edit) 중복을 남기지 않고 ledger를 확정하지 않는다 (4336.904487ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9055.956571
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:2008:36
+✖ 채택 중 다른 클라이언트가 상태 라벨을 붙이면(view) 중복을 남기지 않고 ledger를 확정하지 않는다 (4638.198338ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'status:review',
+  +   'status:open'
+    ]
+  
+      at TestContext.<anonymous> (file://<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2016:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'status:review', 'status:open' ],
+    expected: [ 'status:review' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:2008:36
+✖ 채택 중 다른 클라이언트가 상태 라벨을 붙이면(edit) 중복을 남기지 않고 ledger를 확정하지 않는다 (4336.904487ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      'status:review',
+  +   'status:open'
+    ]
+  
+      at TestContext.<anonymous> (file://<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2016:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'status:review', 'status:open' ],
+    expected: [ 'status:review' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

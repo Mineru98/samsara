@@ -2,122 +2,122 @@ TAP version 13
 # Subtest: 비관리 cwd에서도 불확실한 편집은 거부하고 명확한 편집은 위임한다
 ok 1 - 비관리 cwd에서도 불확실한 편집은 거부하고 명확한 편집은 위임한다
   ---
-  duration_ms: 78.953583
+  duration_ms: 67.246624
   type: 'test'
   ...
 # Subtest: 불확실한 쓰기는 차단하고 명확한 읽기와 브랜치 명령은 위임한다
     # Subtest: 작업 디렉터리 없는 편집
     ok 1 - 작업 디렉터리 없는 편집
       ---
-      duration_ms: 26.799844
+      duration_ms: 25.349179
       type: 'test'
       ...
     # Subtest: 대상 없는 편집
     ok 2 - 대상 없는 편집
       ---
-      duration_ms: 33.77359
+      duration_ms: 26.19392
       type: 'test'
       ...
     # Subtest: 작업 디렉터리 없는 셸
     ok 3 - 작업 디렉터리 없는 셸
       ---
-      duration_ms: 27.045765
+      duration_ms: 40.868544
       type: 'test'
       ...
     # Subtest: 동적 저장소의 커밋
     ok 4 - 동적 저장소의 커밋
       ---
-      duration_ms: 61.895186
+      duration_ms: 67.192416
       type: 'test'
       ...
     # Subtest: 동적 저장소와 하위 명령
     ok 5 - 동적 저장소와 하위 명령
       ---
-      duration_ms: 53.032898
+      duration_ms: 44.838022
       type: 'test'
       ...
     # Subtest: 순환 링크 조회 실패 후 커밋
     ok 6 - 순환 링크 조회 실패 후 커밋
       ---
-      duration_ms: 39.230318
+      duration_ms: 25.403196
       type: 'test'
       ...
     # Subtest: 동적 작업 위치의 커밋
     ok 7 - 동적 작업 위치의 커밋
       ---
-      duration_ms: 37.277008
+      duration_ms: 54.723132
       type: 'test'
       ...
     # Subtest: 동적 Git 명령
     ok 8 - 동적 Git 명령
       ---
-      duration_ms: 45.972559
+      duration_ms: 53.833927
       type: 'test'
       ...
     # Subtest: 동적 브랜치 생성
     ok 9 - 동적 브랜치 생성
       ---
-      duration_ms: 58.761532
+      duration_ms: 53.9574
       type: 'test'
       ...
     # Subtest: 다른 이슈 브랜치 생성
     ok 10 - 다른 이슈 브랜치 생성
       ---
-      duration_ms: 38.549785
+      duration_ms: 55.599889
       type: 'test'
       ...
     # Subtest: main git "$SUBCOMMAND" -m x
     ok 11 - main git "$SUBCOMMAND" -m x
       ---
-      duration_ms: 41.782272
+      duration_ms: 59.940457
       type: 'test'
       ...
     # Subtest: git status
     ok 12 - git status
       ---
-      duration_ms: 24.886901
+      duration_ms: 26.312225
       type: 'test'
       ...
     # Subtest: git branch --list
     ok 13 - git branch --list
       ---
-      duration_ms: 46.31309
+      duration_ms: 26.68429
       type: 'test'
       ...
     # Subtest: git checkout main
     ok 14 - git checkout main
       ---
-      duration_ms: 30.941666
+      duration_ms: 33.470887
       type: 'test'
       ...
     # Subtest: git switch main
     ok 15 - git switch main
       ---
-      duration_ms: 49.425352
+      duration_ms: 54.868525
       type: 'test'
       ...
     # Subtest: git branch normal
     ok 16 - git branch normal
       ---
-      duration_ms: 37.769891
+      duration_ms: 39.433128
       type: 'test'
       ...
     # Subtest: cd
     ok 17 - cd
       ---
-      duration_ms: 45.364058
+      duration_ms: 25.375819
       type: 'test'
       ...
     # Subtest: cd src
     ok 18 - cd src
       ---
-      duration_ms: 42.415445
+      duration_ms: 42.571673
       type: 'test'
       ...
     1..18
 ok 2 - 불확실한 쓰기는 차단하고 명확한 읽기와 브랜치 명령은 위임한다
   ---
-  duration_ms: 757.404908
+  duration_ms: 775.238039
   type: 'test'
   ...
 1..2
@@ -128,4 +128,4 @@ ok 2 - 불확실한 쓰기는 차단하고 명확한 읽기와 브랜치 명령�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 891.16929
+# duration_ms 901.589467
