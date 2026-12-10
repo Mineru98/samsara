@@ -103,7 +103,7 @@ if (sub === 'issue view') {
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
   if (value('--json').includes('blockedBy')) return json({ url: issue.url, parent: null, subIssues: list(), blockedBy: list(issue.blockedBy), blocking: list(issue.blocking) });
-  if (state.concurrentStatus?.on === 'view' && state.concurrentStatus.number === issue.number) {
+  if (state.concurrentStatus?.number === issue.number) {
     const snapshot = JSON.parse(JSON.stringify(issue));
     issue.labels.push({ name: state.concurrentStatus.label });
     delete state.concurrentStatus; save();
@@ -150,10 +150,6 @@ if (sub === 'issue edit') {
       issue.labels = issue.labels.filter(label => label.name !== 'version:1.2.3');
       delete state.removeLabelAfterMilestone;
     }
-  }
-  if (state.concurrentStatus?.on === 'edit' && state.concurrentStatus.number === issue.number && values('--add-label').length) {
-    issue.labels.push({ name: state.concurrentStatus.label });
-    delete state.concurrentStatus;
   }
   for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
   for (const name of values('--remove-label')) issue.labels = issue.labels.filter((label) => label.name !== name);
@@ -1985,15 +1981,26 @@ test('불확실한 본문 불일치는 ledger를 보존하며 원상 복구 후 
   assert.equal(createCalls(f.state()).filter(call => call.args.includes(remote.title)).length, 1);
 });
 
-test('상태 라벨이 없는 불확실 이슈는 채택할 때 status:open을 복구하고 Projects까지 진행한다', (t) => {
+const remoteWrites = (calls) => calls.filter(({ args, graphql }) => ['label create', 'label edit', 'label delete', 'issue edit'].includes(args.slice(0, 2).join(' ')) || /^mutation\b/.test(graphql?.query || ''));
+const statusOf = (f, key) => issueFor(f, f.state(), key).labels.map(label => label.name).filter(name => name.startsWith('status:'));
+
+test('상태 라벨이 없는 불확실 이슈는 원격 쓰기 없이 채택을 멈추고 status:open 수동 복구를 안내한다', (t) => {
   const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결', malformedMissingStatus: true });
   assert.notEqual(f.run('register').status, 0);
   const state = f.state(), remote = issueFor(f, state, 'P03');
   assert.ok(!remote.labels.some(label => label.name.startsWith('status:')));
   state.authStatus = "  - Token scopes: 'repo', 'project'"; f.save(state);
+  const ledgerFile = path.join(f.dir, 'ledger.json'), originalLedger = readFileSync(ledgerFile), before = state.calls.length;
+  const rejected = f.run('resolve', 'P03', '--adopt', String(remote.number));
+  assert.notEqual(rejected.status, 0, output(rejected));
+  assert.ok(output(rejected).includes(`gh issue edit ${remote.number} --repo github.com/fixture/example --add-label status:open`), output(rejected));
+  assert.deepEqual(remoteWrites(f.state().calls.slice(before)), []);
+  assert.deepEqual(readFileSync(ledgerFile), originalLedger);
+  assert.deepEqual(statusOf(f, 'P03'), []);
+  const manual = f.state(); issueFor(f, manual, 'P03').labels.push({ name: 'status:open' }); f.save(manual);
   const adopted = f.run('resolve', 'P03', '--adopt', String(remote.number));
   assert.equal(adopted.status, 0, output(adopted));
-  assert.deepEqual(issueFor(f, f.state(), 'P03').labels.map(label => label.name).filter(name => name.startsWith('status:')), ['status:open']);
+  assert.deepEqual(statusOf(f, 'P03'), ['status:open']);
   assert.equal(JSON.parse(readFileSync(path.join(f.dir, 'ledger.json'), 'utf8')).entries.P03.number, remote.number);
   const registered = resumeAfterManualRelations(f); assert.equal(registered.status, 0, output(registered));
   const broken = f.state(); issueFor(f, broken, 'P03').labels = issueFor(f, broken, 'P03').labels.filter(label => label.name !== 'status:open'); f.save(broken);
@@ -2005,20 +2012,21 @@ test('상태 라벨이 없는 불확실 이슈는 채택할 때 status:open을 �
   assert.equal(createCalls(f.state()).filter(call => call.args.includes(remote.title)).length, 1);
 });
 
-for (const on of ['view', 'edit']) test(`채택 중 다른 클라이언트가 상태 라벨을 붙이면(${on}) 중복을 남기지 않고 ledger를 확정하지 않는다`, (t) => {
+test('채택 중 다른 작업자가 상태 라벨을 붙여도 그 라벨을 건드리지 않고 ledger를 확정하지 않는다', (t) => {
   const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결', malformedMissingStatus: true });
   assert.notEqual(f.run('register').status, 0);
   const ledgerFile = path.join(f.dir, 'ledger.json'), originalLedger = readFileSync(ledgerFile);
-  const state = f.state(), remote = issueFor(f, state, 'P03');
-  state.concurrentStatus = { on, number: remote.number, label: 'status:review' }; f.save(state);
+  const state = f.state(), remote = issueFor(f, state, 'P03'), before = state.calls.length;
+  state.concurrentStatus = { number: remote.number, label: 'status:review' }; f.save(state);
   const rejected = f.run('resolve', 'P03', '--adopt', String(remote.number));
   assert.notEqual(rejected.status, 0, output(rejected));
-  assert.deepEqual(issueFor(f, f.state(), 'P03').labels.map(label => label.name).filter(name => name.startsWith('status:')), ['status:review']);
+  assert.deepEqual(remoteWrites(f.state().calls.slice(before)), []);
+  assert.deepEqual(statusOf(f, 'P03'), ['status:review']);
   assert.deepEqual(readFileSync(ledgerFile), originalLedger);
   assert.match(output(rejected), /수동/);
   const adopted = f.run('resolve', 'P03', '--adopt', String(remote.number));
   assert.equal(adopted.status, 0, output(adopted));
-  assert.deepEqual(issueFor(f, f.state(), 'P03').labels.map(label => label.name).filter(name => name.startsWith('status:')), ['status:review']);
+  assert.deepEqual(statusOf(f, 'P03'), ['status:review']);
 });
 
 test('채택은 유효한 현재 상태를 보존하고 중복 또는 알 수 없는 상태를 거부한다', (t) => {
@@ -2195,7 +2203,7 @@ test('잘못된 채택과 CLI 인자는 ledger 바이트를 바꾸지 않는다'
   assert.deepEqual(readFileSync(ledgerFile), original);
 });
 
-test('불확실한 추적 이슈의 본문이 맞지 않으면 기록과 상태 라벨을 그대로 두고 채택할 때 복구한다', (t) => {
+test('불확실한 추적 이슈는 본문이 맞지 않거나 상태 라벨이 없으면 원격과 기록을 그대로 두고 수동 복구 뒤 채택한다', (t) => {
   const f = registrationFixture(t, { malformedTitle: '[Docs] fixture 계획 추적', malformedMissingStatus: true });
   f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
   assert.notEqual(f.run('register').status, 0);
@@ -2208,6 +2216,13 @@ test('불확실한 추적 이슈의 본문이 맞지 않으면 기록과 상태 
   assert.deepEqual(readFileSync(ledgerFile), originalLedger);
   assert.deepEqual(statusLabels(), []);
   remote.body = originalBody; f.save(state);
+  const before = f.state().calls.length;
+  result = f.run('resolve', 'tracking', '--adopt', String(remote.number));
+  assert.notEqual(result.status, 0, output(result)); assert.match(output(result), /--add-label status:open/);
+  assert.deepEqual(remoteWrites(f.state().calls.slice(before)), []);
+  assert.deepEqual(readFileSync(ledgerFile), originalLedger);
+  assert.deepEqual(statusLabels(), []);
+  remote.labels.push({ name: 'status:open' }); f.save(state);
   result = f.run('resolve', 'tracking', '--adopt', String(remote.number)); assert.equal(result.status, 0, output(result));
   assert.deepEqual(statusLabels(), ['status:open']);
   result = resumeAfterManualRelations(f); assert.equal(result.status, 0, output(result));

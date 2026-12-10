@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting, STATUS_LABELS } from './issue-common.mjs';
+import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting } from './issue-common.mjs';
 import { run } from './issue-exec.mjs';
 import { withLocks, writeFileAtomic } from './issue-lock.mjs';
 
@@ -591,22 +591,8 @@ function resolve(ctx, repo, data, { key, adopt, discard }) {
       if (remote.body !== initialBody) throw new Error(`${key}: 원격 본문이 최초 본문과 다르다. 확인 후 다시 채택한다`);
       adopted = { state: 'created', number: adopt, url: remote.url, initialBody, milestoneDone: false, bodyDone: false, relationsPending: true };
     }
-    if (missingStatus) {
-      // 생성 응답을 잃으면 issue-create가 status:open을 붙이기 전에 끝난다. 라벨이 이미 있으면 GitHub가 생성을 거절하고 편집은 그대로 성공한다.
-      // 로컬 락은 다른 클라이언트의 라벨 변경을 막지 못한다. 쓰기 직전에 다시 보고, 쓰기 뒤 중복이면 자기 라벨만 되돌린다.
-      const label = 'status:open';
-      const current = view(repo, adopt);
-      if (current.state !== 'OPEN' || statusLabels(current).length) throw new Error(`#${adopt}: 채택하는 동안 원격 상태가 바뀌어 ${label}을 붙이지 않았다. 원격 상태를 수동으로 확인한 뒤 다시 채택한다`);
-      run('gh', ['label', 'create', label, '--repo', repo, '--color', STATUS_LABELS[label].color, '--description', STATUS_LABELS[label].description]);
-      gh(['issue', 'edit', String(adopt), '--repo', repo, '--add-label', label]);
-      const after = view(repo, adopt);
-      if (statusLabels(after).length > 1) {
-        const reverted = run('gh', ['issue', 'edit', String(adopt), '--repo', repo, '--remove-label', label]).code === 0;
-        throw new Error(`#${adopt}: ${label}을 붙이는 동안 다른 상태 라벨이 붙었다(${statusLabels(after).join(', ')}). ${reverted ? `방금 붙인 ${label}을 되돌렸다` : `${label} 되돌리기에 실패했다`}. 상태 라벨을 수동으로 하나만 남긴 뒤 다시 채택한다`);
-      }
-      if (!validStatus(after)) throw new Error(`#${adopt}: ${label} 복구를 확인하지 못했다. 원격 상태를 확인한 뒤 다시 채택한다`);
-      console.log(`STATUS_LABEL_RESTORED=#${adopt} ${label}`);
-    }
+    // 생성 응답을 잃으면 issue-create가 status:open을 붙이기 전에 끝난다. GitHub 라벨 편집은 조건부가 아니라 다른 작업자의 상태와 구분할 수 없으므로 원격에 쓰지 않는다.
+    if (missingStatus) throw new Error(`#${adopt}: 상태 라벨이 없어 채택하지 않았다. 다른 작업자가 상태를 정했는지 확인하고, 없으면 \`gh issue edit ${adopt} --repo ${repo} --add-label status:open\`으로 수동 복구한 뒤 다시 채택한다`);
     if (key === 'tracking') data.tracking = adopted;
     else data.entries[key] = adopted;
   }
