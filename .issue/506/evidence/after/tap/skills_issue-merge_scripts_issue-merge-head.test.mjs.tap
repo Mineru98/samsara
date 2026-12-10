@@ -2,49 +2,49 @@ TAP version 13
 # Subtest: merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다
 ok 1 - merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다
   ---
-  duration_ms: 365.637126
+  duration_ms: 350.020442
   type: 'test'
   ...
 # Subtest: PR head 가 검사한 head 와 다르면 gh merge 를 부르지 않고 head-changed 로 실패한다
 ok 2 - PR head 가 검사한 head 와 다르면 gh merge 를 부르지 않고 head-changed 로 실패한다
   ---
-  duration_ms: 227.648561
+  duration_ms: 259.417813
   type: 'test'
   ...
 # Subtest: 승인한 head 가 rebase·amend 로 바뀌면 rewrite 로 알리고 재검증 대상을 낸다
 ok 3 - 승인한 head 가 rebase·amend 로 바뀌면 rewrite 로 알리고 재검증 대상을 낸다
   ---
-  duration_ms: 416.225647
+  duration_ms: 428.281456
   type: 'test'
   ...
 # Subtest: PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다
 ok 4 - PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다
   ---
-  duration_ms: 393.283921
+  duration_ms: 423.586894
   type: 'test'
   ...
 # Subtest: gh 의 Head branch was modified 는 approval 이 아니라 head-changed 다
 ok 5 - gh 의 Head branch was modified 는 approval 이 아니라 head-changed 다
   ---
-  duration_ms: 302.426606
+  duration_ms: 288.9358
   type: 'test'
   ...
 # Subtest: gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다
 ok 6 - gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다
   ---
-  duration_ms: 266.656186
+  duration_ms: 242.717777
   type: 'test'
   ...
 # Subtest: 리뷰 승인 부족은 여전히 approval 이다
 ok 7 - 리뷰 승인 부족은 여전히 approval 이다
   ---
-  duration_ms: 312.529287
+  duration_ms: 313.946258
   type: 'test'
   ...
 # Subtest: --head 없이는 merge 하지 않는다
 ok 8 - --head 없이는 merge 하지 않는다
   ---
-  duration_ms: 197.77648
+  duration_ms: 218.763264
   type: 'test'
   ...
 1..8
@@ -55,4 +55,4 @@ ok 8 - --head 없이는 merge 하지 않는다
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2522.791653
+# duration_ms 2582.113569

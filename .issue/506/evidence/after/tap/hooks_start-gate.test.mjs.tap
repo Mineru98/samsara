@@ -3,1801 +3,1801 @@ TAP version 13
     # Subtest: R1a 끊어진 링크는 issue 예외가 아니다
     ok 1 - R1a 끊어진 링크는 issue 예외가 아니다
       ---
-      duration_ms: 113.210033
+      duration_ms: 133.065176
       type: 'test'
       ...
     # Subtest: R2a env git commit -m x
     ok 2 - R2a env git commit -m x
       ---
-      duration_ms: 44.895507
+      duration_ms: 60.37052
       type: 'test'
       ...
     # Subtest: R2a wt switch -c feat/42-new
     ok 3 - R2a wt switch -c feat/42-new
       ---
-      duration_ms: 60.920321
+      duration_ms: 57.871397
       type: 'test'
       ...
     # Subtest: R2a 출력 문자열은 위임한다
     ok 4 - R2a 출력 문자열은 위임한다
       ---
-      duration_ms: 27.697539
+      duration_ms: 26.316223
       type: 'test'
       ...
     # Subtest: R3a 손상된 warning은 ready가 아니다
     ok 5 - R3a 손상된 warning은 ready가 아니다
       ---
-      duration_ms: 41.91819
+      duration_ms: 38.746443
       type: 'test'
       ...
     # Subtest: R3a 손상된 blocker은 ready가 아니다
     ok 6 - R3a 손상된 blocker은 ready가 아니다
       ---
-      duration_ms: 41.552685
+      duration_ms: 43.244907
       type: 'test'
       ...
     # Subtest: R3a 손상된 reason은 ready가 아니다
     ok 7 - R3a 손상된 reason은 ready가 아니다
       ---
-      duration_ms: 57.366298
+      duration_ms: 42.169155
       type: 'test'
       ...
     # Subtest: R5 선행 0은 정식 번호 기록을 읽는다
     ok 8 - R5 선행 0은 정식 번호 기록을 읽는다
       ---
-      duration_ms: 58.124811
+      duration_ms: 62.263813
       type: 'test'
       ...
     1..8
 ok 1 - 공개 입력 계약은 리뷰에서 발견된 우회와 정상 대조를 구분한다
   ---
-  duration_ms: 454.252854
+  duration_ms: 473.912875
   type: 'test'
   ...
 # Subtest: 셸 해석이 불확실하면 미통과 이슈에서는 거부하고 ready에서는 위임한다
     # Subtest: missing glob와 변수 override
     ok 1 - missing glob와 변수 override
       ---
-      duration_ms: 25.231054
+      duration_ms: 24.539331
       type: 'test'
       ...
     # Subtest: missing 변수 인자
     ok 2 - missing 변수 인자
       ---
-      duration_ms: 40.109626
+      duration_ms: 41.876993
       type: 'test'
       ...
     # Subtest: missing glob 인자
     ok 3 - missing glob 인자
       ---
-      duration_ms: 43.605473
+      duration_ms: 42.257732
       type: 'test'
       ...
     # Subtest: missing ANSI-C 인용
     ok 4 - missing ANSI-C 인용
       ---
-      duration_ms: 58.7175
+      duration_ms: 58.378777
       type: 'test'
       ...
     # Subtest: missing locale 인용
     ok 5 - missing locale 인용
       ---
-      duration_ms: 56.870137
+      duration_ms: 57.276993
       type: 'test'
       ...
     # Subtest: missing 스크립트 경유
     ok 6 - missing 스크립트 경유
       ---
-      duration_ms: 56.558265
+      duration_ms: 62.466823
       type: 'test'
       ...
     # Subtest: missing 인터프리터 경유
     ok 7 - missing 인터프리터 경유
       ---
-      duration_ms: 62.65578
+      duration_ms: 41.762048
       type: 'test'
       ...
     # Subtest: missing 이름이 같은 다른 gate 스크립트
     ok 8 - missing 이름이 같은 다른 gate 스크립트
       ---
-      duration_ms: 41.597709
+      duration_ms: 41.996546
       type: 'test'
       ...
     # Subtest: missing alias 호출
     ok 9 - missing alias 호출
       ---
-      duration_ms: 60.576721
+      duration_ms: 39.307406
       type: 'test'
       ...
     # Subtest: missing git 설정 alias
     ok 10 - missing git 설정 alias
       ---
-      duration_ms: 53.545363
+      duration_ms: 40.637624
       type: 'test'
       ...
     # Subtest: missing git alias
     ok 11 - missing git alias
       ---
-      duration_ms: 54.168949
+      duration_ms: 56.221338
       type: 'test'
       ...
     # Subtest: missing 대입
     ok 12 - missing 대입
       ---
-      duration_ms: 58.292717
+      duration_ms: 40.603671
       type: 'test'
       ...
     # Subtest: missing 하위 셸
     ok 13 - missing 하위 셸
       ---
-      duration_ms: 43.947026
+      duration_ms: 58.192792
       type: 'test'
       ...
     # Subtest: ready glob와 변수 override
     ok 14 - ready glob와 변수 override
       ---
-      duration_ms: 26.187889
+      duration_ms: 42.160915
       type: 'test'
       ...
     # Subtest: ready 변수 인자
     ok 15 - ready 변수 인자
       ---
-      duration_ms: 44.081314
+      duration_ms: 54.230379
       type: 'test'
       ...
     # Subtest: ready glob 인자
     ok 16 - ready glob 인자
       ---
-      duration_ms: 54.970406
+      duration_ms: 45.304874
       type: 'test'
       ...
     # Subtest: ready ANSI-C 인용
     ok 17 - ready ANSI-C 인용
       ---
-      duration_ms: 37.017636
+      duration_ms: 64.197012
       type: 'test'
       ...
     # Subtest: ready locale 인용
     ok 18 - ready locale 인용
       ---
-      duration_ms: 61.30845
+      duration_ms: 40.885977
       type: 'test'
       ...
     # Subtest: ready 스크립트 경유
     ok 19 - ready 스크립트 경유
       ---
-      duration_ms: 41.052876
+      duration_ms: 55.812534
       type: 'test'
       ...
     # Subtest: ready 인터프리터 경유
     ok 20 - ready 인터프리터 경유
       ---
-      duration_ms: 44.576819
+      duration_ms: 42.660439
       type: 'test'
       ...
     # Subtest: ready 이름이 같은 다른 gate 스크립트
     ok 21 - ready 이름이 같은 다른 gate 스크립트
       ---
-      duration_ms: 42.799904
+      duration_ms: 57.871621
       type: 'test'
       ...
     # Subtest: ready alias 호출
     ok 22 - ready alias 호출
       ---
-      duration_ms: 60.256672
+      duration_ms: 45.107385
       type: 'test'
       ...
     # Subtest: ready git 설정 alias
     ok 23 - ready git 설정 alias
       ---
-      duration_ms: 53.94538
+      duration_ms: 44.848215
       type: 'test'
       ...
     # Subtest: ready git alias
     ok 24 - ready git alias
       ---
-      duration_ms: 46.93804
+      duration_ms: 42.497957
       type: 'test'
       ...
     # Subtest: ready 대입
     ok 25 - ready 대입
       ---
-      duration_ms: 51.327503
+      duration_ms: 42.372405
       type: 'test'
       ...
     # Subtest: ready 하위 셸
     ok 26 - ready 하위 셸
       ---
-      duration_ms: 57.563083
+      duration_ms: 41.317709
       type: 'test'
       ...
     # Subtest: 정적 명령 git status
     ok 27 - 정적 명령 git status
       ---
-      duration_ms: 38.721064
+      duration_ms: 26.053166
       type: 'test'
       ...
     # Subtest: 정적 명령 printf %s "literal"
     ok 28 - 정적 명령 printf %s "literal"
       ---
-      duration_ms: 26.67845
+      duration_ms: 27.993004
       type: 'test'
       ...
     # Subtest: 정적 명령 printf %s '$(literal)'
     ok 29 - 정적 명령 printf %s '$(literal)'
       ---
-      duration_ms: 40.190939
+      duration_ms: 41.462877
       type: 'test'
       ...
-    # Subtest: 정적 명령 node '<repo>/skills/issue-start/scripts/issue-start.mjs' gate 42
-    ok 30 - 정적 명령 node '<repo>/skills/issue-start/scripts/issue-start.mjs' gate 42
+    # Subtest: 정적 명령 node '/home/mineru/Documents/Github/samsara-issue-506/skills/issue-start/scripts/issue-start.mjs' gate 42
+    ok 30 - 정적 명령 node '/home/mineru/Documents/Github/samsara-issue-506/skills/issue-start/scripts/issue-start.mjs' gate 42
       ---
-      duration_ms: 23.952845
+      duration_ms: 25.884348
       type: 'test'
       ...
     1..30
 ok 2 - 셸 해석이 불확실하면 미통과 이슈에서는 거부하고 ready에서는 위임한다
   ---
-  duration_ms: 1418.157547
+  duration_ms: 1357.133369
   type: 'test'
   ...
 # Subtest: 게이트 기록 없는 이슈 브랜치의 편집을 거부한다
 ok 3 - 게이트 기록 없는 이슈 브랜치의 편집을 거부한다
   ---
-  duration_ms: 49.813101
+  duration_ms: 58.890396
   type: 'test'
   ...
 # Subtest: 셸에서 gate 기록 없이 이슈 브랜치를 생성하거나 커밋하면 거부한다
 ok 4 - 셸에서 gate 기록 없이 이슈 브랜치를 생성하거나 커밋하면 거부한다
   ---
-  duration_ms: 618.539526
+  duration_ms: 585.269029
   type: 'test'
   ...
 # Subtest: gate 기록 손상은 거부하고 유효한 ready는 허용한다
 ok 5 - gate 기록 손상은 거부하고 유효한 ready는 허용한다
   ---
-  duration_ms: 175.740953
+  duration_ms: 180.203312
   type: 'test'
   ...
 # Subtest: 관리되지 않는 저장소와 .issue 파일은 허용하고 gate 직접 수정은 거부한다
 ok 6 - 관리되지 않는 저장소와 .issue 파일은 허용하고 gate 직접 수정은 거부한다
   ---
-  duration_ms: 159.804637
+  duration_ms: 149.036045
   type: 'test'
   ...
 # Subtest: 다른 cwd와 symlink를 통한 gate 직접 수정과 .issue 우회를 막는다
 ok 7 - 다른 cwd와 symlink를 통한 gate 직접 수정과 .issue 우회를 막는다
   ---
-  duration_ms: 100.465885
+  duration_ms: 130.396117
   type: 'test'
   ...
 # Subtest: 별도 Git 디렉터리를 쓰는 저장소도 관리 대상으로 판정한다
 ok 8 - 별도 Git 디렉터리를 쓰는 저장소도 관리 대상으로 판정한다
   ---
-  duration_ms: 43.742866
+  duration_ms: 43.464556
   type: 'test'
   ...
 # Subtest: 진행 중 merge의 충돌 해소는 허용하고 우회 옵션은 거부한다
 ok 9 - 진행 중 merge의 충돌 해소는 허용하고 우회 옵션은 거부한다
   ---
-  duration_ms: 309.307671
+  duration_ms: 285.37723
   type: 'test'
   ...
 # Subtest: 설계서 §6 공개 hook 입력 표
     # Subtest: R1a 링크 바깥의 없는 대상
     ok 1 - R1a 링크 바깥의 없는 대상
       ---
-      duration_ms: 46.399575
+      duration_ms: 73.839338
       type: 'test'
       ...
     # Subtest: R1a 실제 신규 증거
     ok 2 - R1a 실제 신규 증거
       ---
-      duration_ms: 62.191493
+      duration_ms: 62.623304
       type: 'test'
       ...
     # Subtest: R1b 유사 접두사
     ok 3 - R1b 유사 접두사
       ---
-      duration_ms: 49.111724
+      duration_ms: 49.805946
       type: 'test'
       ...
     # Subtest: R1c 상대 경로
     ok 4 - R1c 상대 경로
       ---
-      duration_ms: 56.954411
+      duration_ms: 72.44312
       type: 'test'
       ...
     # Subtest: R1c 링크 뒤 상위 경로
     ok 5 - R1c 링크 뒤 상위 경로
       ---
-      duration_ms: 63.084071
+      duration_ms: 61.767378
       type: 'test'
       ...
     # Subtest: R1c 순환 링크
     ok 6 - R1c 순환 링크
       ---
-      duration_ms: 43.099858
+      duration_ms: 59.844996
       type: 'test'
       ...
     # Subtest: R1c 원본과 대상 모두 저장소 밖이면 위임
     ok 7 - R1c 원본과 대상 모두 저장소 밖이면 위임
       ---
-      duration_ms: 41.837583
+      duration_ms: 43.09153
       type: 'test'
       ...
     # Subtest: R1b Edit 42.json 기록 직접 수정 금지
     ok 8 - R1b Edit 42.json 기록 직접 수정 금지
       ---
-      duration_ms: 60.329923
+      duration_ms: 56.825917
       type: 'test'
       ...
     # Subtest: R1b Edit new.json 기록 직접 수정 금지
     ok 9 - R1b Edit new.json 기록 직접 수정 금지
       ---
-      duration_ms: 65.369004
+      duration_ms: 44.430564
       type: 'test'
       ...
     # Subtest: R1b Write 42.json 기록 직접 수정 금지
     ok 10 - R1b Write 42.json 기록 직접 수정 금지
       ---
-      duration_ms: 48.242188
+      duration_ms: 43.777647
       type: 'test'
       ...
     # Subtest: R1b Write new.json 기록 직접 수정 금지
     ok 11 - R1b Write new.json 기록 직접 수정 금지
       ---
-      duration_ms: 61.953477
+      duration_ms: 41.058779
       type: 'test'
       ...
     # Subtest: R1b NotebookEdit 42.json 기록 직접 수정 금지
     ok 12 - R1b NotebookEdit 42.json 기록 직접 수정 금지
       ---
-      duration_ms: 49.019117
+      duration_ms: 63.362222
       type: 'test'
       ...
     # Subtest: R1b NotebookEdit new.json 기록 직접 수정 금지
     ok 13 - R1b NotebookEdit new.json 기록 직접 수정 금지
       ---
-      duration_ms: 63.063928
+      duration_ms: 47.357481
       type: 'test'
       ...
     # Subtest: 로그인 하위 셸
     ok 14 - 로그인 하위 셸
       ---
-      duration_ms: 55.480713
+      duration_ms: 41.785008
       type: 'test'
       ...
     # Subtest: 비인용 heredoc 치환
     ok 15 - 비인용 heredoc 치환
       ---
-      duration_ms: 57.236285
+      duration_ms: 41.814032
       type: 'test'
       ...
     # Subtest: 셸 스크립트 파일
     ok 16 - 셸 스크립트 파일
       ---
-      duration_ms: 36.499638
+      duration_ms: 45.434539
       type: 'test'
       ...
     # Subtest: 셸 표준 입력
     ok 17 - 셸 표준 입력
       ---
-      duration_ms: 40.234716
+      duration_ms: 57.120272
       type: 'test'
       ...
     # Subtest: 대화형 셸 명령
     ok 18 - 대화형 셸 명령
       ---
-      duration_ms: 43.721427
+      duration_ms: 41.426557
       type: 'test'
       ...
     # Subtest: fish 스크립트
     ok 19 - fish 스크립트
       ---
-      duration_ms: 34.843506
+      duration_ms: 41.693999
       type: 'test'
       ...
     # Subtest: eval 재해석
     ok 20 - eval 재해석
       ---
-      duration_ms: 36.343525
+      duration_ms: 53.885736
       type: 'test'
       ...
     # Subtest: source 스크립트
     ok 21 - source 스크립트
       ---
-      duration_ms: 55.834762
+      duration_ms: 56.657533
       type: 'test'
       ...
     # Subtest: 점 명령 스크립트
     ok 22 - 점 명령 스크립트
       ---
-      duration_ms: 62.227782
+      duration_ms: 47.192679
       type: 'test'
       ...
     # Subtest: exec 셸
     ok 23 - exec 셸
       ---
-      duration_ms: 37.770455
+      duration_ms: 59.416305
       type: 'test'
       ...
     # Subtest: xargs git
     ok 24 - xargs git
       ---
-      duration_ms: 51.162705
+      duration_ms: 57.960166
       type: 'test'
       ...
     # Subtest: nohup 셸
     ok 25 - nohup 셸
       ---
-      duration_ms: 45.830311
+      duration_ms: 56.87843
       type: 'test'
       ...
     # Subtest: timeout git
     ok 26 - timeout git
       ---
-      duration_ms: 59.842401
+      duration_ms: 38.287031
       type: 'test'
       ...
     # Subtest: builtin git
     ok 27 - builtin git
       ---
-      duration_ms: 62.305911
+      duration_ms: 61.22259
       type: 'test'
       ...
     # Subtest: env git 조회
     ok 28 - env git 조회
       ---
-      duration_ms: 59.273377
+      duration_ms: 58.691147
       type: 'test'
       ...
     # Subtest: command git 조회
     ok 29 - command git 조회
       ---
-      duration_ms: 37.328967
+      duration_ms: 42.130595
       type: 'test'
       ...
     # Subtest: here-string
     ok 30 - here-string
       ---
-      duration_ms: 60.197507
+      duration_ms: 37.804947
       type: 'test'
       ...
     # Subtest: 탭 제거 heredoc
     ok 31 - 탭 제거 heredoc
       ---
-      duration_ms: 37.661256
+      duration_ms: 38.655066
       type: 'test'
       ...
     # Subtest: 비인용 명령 치환
     ok 32 - 비인용 명령 치환
       ---
-      duration_ms: 58.903057
+      duration_ms: 55.005152
       type: 'test'
       ...
     # Subtest: 큰따옴표 명령 치환
     ok 33 - 큰따옴표 명령 치환
       ---
-      duration_ms: 56.423388
+      duration_ms: 61.720945
       type: 'test'
       ...
     # Subtest: 백틱 치환
     ok 34 - 백틱 치환
       ---
-      duration_ms: 54.959225
+      duration_ms: 58.511898
       type: 'test'
       ...
     # Subtest: 프로세스 입력 치환
     ok 35 - 프로세스 입력 치환
       ---
-      duration_ms: 42.695425
+      duration_ms: 57.304593
       type: 'test'
       ...
     # Subtest: 프로세스 출력 치환
     ok 36 - 프로세스 출력 치환
       ---
-      duration_ms: 41.068318
+      duration_ms: 39.863459
       type: 'test'
       ...
     # Subtest: 단일 인용 리터럴 치환
     ok 37 - 단일 인용 리터럴 치환
       ---
-      duration_ms: 39.944621
+      duration_ms: 40.963578
       type: 'test'
       ...
     # Subtest: 래퍼 일반 명령
     ok 38 - 래퍼 일반 명령
       ---
-      duration_ms: 37.563415
+      duration_ms: 41.901377
       type: 'test'
       ...
     # Subtest: ANSI-C 명령어
     ok 39 - ANSI-C 명령어
       ---
-      duration_ms: 38.464409
+      duration_ms: 61.806306
       type: 'test'
       ...
     # Subtest: ANSI-C 16진수 명령어
     ok 40 - ANSI-C 16진수 명령어
       ---
-      duration_ms: 58.612929
+      duration_ms: 41.156491
       type: 'test'
       ...
     # Subtest: ANSI-C 8진수 명령어
     ok 41 - ANSI-C 8진수 명령어
       ---
-      duration_ms: 62.679383
+      duration_ms: 40.16786
       type: 'test'
       ...
     # Subtest: ANSI-C 8진수 우회 옵션
     ok 42 - ANSI-C 8진수 우회 옵션
       ---
-      duration_ms: 41.064142
+      duration_ms: 27.592361
       type: 'test'
       ...
     # Subtest: ANSI-C 16진수 출력도 거부
     ok 43 - ANSI-C 16진수 출력도 거부
       ---
-      duration_ms: 55.823275
+      duration_ms: 60.564873
       type: 'test'
       ...
     # Subtest: ANSI-C 유니코드 출력도 거부
     ok 44 - ANSI-C 유니코드 출력도 거부
       ---
-      duration_ms: 61.997783
+      duration_ms: 37.197231
       type: 'test'
       ...
     # Subtest: ANSI-C NUL 출력도 거부
     ok 45 - ANSI-C NUL 출력도 거부
       ---
-      duration_ms: 49.962463
+      duration_ms: 40.06906
       type: 'test'
       ...
     # Subtest: ANSI-C 제어 문자 출력도 거부
     ok 46 - ANSI-C 제어 문자 출력도 거부
       ---
-      duration_ms: 51.372418
+      duration_ms: 58.887805
       type: 'test'
       ...
     # Subtest: locale 인용 확장 거부
     ok 47 - locale 인용 확장 거부
       ---
-      duration_ms: 45.641064
+      duration_ms: 40.853193
       type: 'test'
       ...
     # Subtest: locale 인용 명령 치환 거부
     ok 48 - locale 인용 명령 치환 거부
       ---
-      duration_ms: 40.367294
+      duration_ms: 38.686058
       type: 'test'
       ...
     # Subtest: ANSI-C 이스케이프 없는 출력
     ok 49 - ANSI-C 이스케이프 없는 출력
       ---
-      duration_ms: 60.344276
+      duration_ms: 42.239555
       type: 'test'
       ...
     # Subtest: locale 인용 출력
     ok 50 - locale 인용 출력
       ---
-      duration_ms: 51.108755
+      duration_ms: 42.998217
       type: 'test'
       ...
     # Subtest: 인접 인용 명령어
     ok 51 - 인접 인용 명령어
       ---
-      duration_ms: 60.328852
+      duration_ms: 57.66194
       type: 'test'
       ...
     # Subtest: 큰따옴표 명령어
     ok 52 - 큰따옴표 명령어
       ---
-      duration_ms: 56.101836
+      duration_ms: 58.471786
       type: 'test'
       ...
     # Subtest: 동적 명령어
     ok 53 - 동적 명령어
       ---
-      duration_ms: 43.920709
+      duration_ms: 60.954284
       type: 'test'
       ...
     # Subtest: 동적 Git 하위 명령
     ok 54 - 동적 Git 하위 명령
       ---
-      duration_ms: 45.054007
+      duration_ms: 41.579551
       type: 'test'
       ...
     # Subtest: ANSI-C 우회 옵션
     ok 55 - ANSI-C 우회 옵션
       ---
-      duration_ms: 45.830696
+      duration_ms: 44.620804
       type: 'test'
       ...
     # Subtest: 정상 조회
     ok 56 - 정상 조회
       ---
-      duration_ms: 37.67044
+      duration_ms: 40.977434
       type: 'test'
       ...
     # Subtest: R2a env 직접 커밋
     ok 57 - R2a env 직접 커밋
       ---
-      duration_ms: 44.867287
+      duration_ms: 39.75541
       type: 'test'
       ...
     # Subtest: R2a 대입과 command 직접 커밋
     ok 58 - R2a 대입과 command 직접 커밋
       ---
-      duration_ms: 40.056989
+      duration_ms: 56.841566
       type: 'test'
       ...
     # Subtest: R2a sudo 직접 커밋
     ok 59 - R2a sudo 직접 커밋
       ---
-      duration_ms: 62.436152
+      duration_ms: 42.841463
       type: 'test'
       ...
     # Subtest: R2a wt 짧은 생성
     ok 60 - R2a wt 짧은 생성
       ---
-      duration_ms: 39.023211
+      duration_ms: 37.949621
       type: 'test'
       ...
     # Subtest: R2a wt 옵션 값 뒤 생성
     ok 61 - R2a wt 옵션 값 뒤 생성
       ---
-      duration_ms: 56.783501
+      duration_ms: 39.011276
       type: 'test'
       ...
     # Subtest: R2b checkout 붙은 옵션
     ok 62 - R2b checkout 붙은 옵션
       ---
-      duration_ms: 46.217865
+      duration_ms: 50.554592
       type: 'test'
       ...
     # Subtest: R2b switch 긴 옵션
     ok 63 - R2b switch 긴 옵션
       ---
-      duration_ms: 37.638745
+      duration_ms: 36.105287
       type: 'test'
       ...
     # Subtest: R2b worktree 붙은 옵션
     ok 64 - R2b worktree 붙은 옵션
       ---
-      duration_ms: 39.697708
+      duration_ms: 41.50971
       type: 'test'
       ...
     # Subtest: R2b branch 추적 옵션
     ok 65 - R2b branch 추적 옵션
       ---
-      duration_ms: 57.960079
+      duration_ms: 40.70276
       type: 'test'
       ...
     # Subtest: R2b 빈 -C와 연쇄
     ok 66 - R2b 빈 -C와 연쇄
       ---
-      duration_ms: 55.952972
+      duration_ms: 40.371862
       type: 'test'
       ...
     # Subtest: R2b 리터럴 cd
     ok 67 - R2b 리터럴 cd
       ---
-      duration_ms: 42.519746
+      duration_ms: 54.029225
       type: 'test'
       ...
     # Subtest: R2b 지원 밖 붙은 전역 -C
     ok 68 - R2b 지원 밖 붙은 전역 -C
       ---
-      duration_ms: 62.91937
+      duration_ms: 40.417158
       type: 'test'
       ...
     # Subtest: R2b 실패한 중간 -C
     ok 69 - R2b 실패한 중간 -C
       ---
-      duration_ms: 34.832291
+      duration_ms: 41.43075
       type: 'test'
       ...
     # Subtest: R2b 브랜치 조회 필터
     ok 70 - R2b 브랜치 조회 필터
       ---
-      duration_ms: 46.916411
+      duration_ms: 41.44531
       type: 'test'
       ...
     # Subtest: R2b 커밋 메시지의 생성 문자열
     ok 71 - R2b 커밋 메시지의 생성 문자열
       ---
-      duration_ms: 25.543378
+      duration_ms: 25.245704
       type: 'test'
       ...
     # Subtest: R2c 동적 생성 대상
     ok 72 - R2c 동적 생성 대상
       ---
-      duration_ms: 59.381459
+      duration_ms: 40.957322
       type: 'test'
       ...
     # Subtest: R2c 지원 밖 위치 옵션
     ok 73 - R2c 지원 밖 위치 옵션
       ---
-      duration_ms: 45.270648
+      duration_ms: 45.915502
       type: 'test'
       ...
     # Subtest: R2c 파이프 속 커밋 후보
     ok 74 - R2c 파이프 속 커밋 후보
       ---
-      duration_ms: 47.528956
+      duration_ms: 65.512669
       type: 'test'
       ...
     # Subtest: R2c 상태 변경 뒤 커밋
     ok 75 - R2c 상태 변경 뒤 커밋
       ---
-      duration_ms: 48.041053
+      duration_ms: 45.626652
       type: 'test'
       ...
     # Subtest: R2c 무관한 문자열
     ok 76 - R2c 무관한 문자열
       ---
-      duration_ms: 26.346067
+      duration_ms: 40.247781
       type: 'test'
       ...
     # Subtest: C1 기본 gate
     ok 77 - C1 기본 gate
       ---
-      duration_ms: 26.084883
+      duration_ms: 23.771357
       type: 'test'
       ...
     # Subtest: 동적 명령어은 위치와 gate 상태에 관계없이 거부
     ok 78 - 동적 명령어은 위치와 gate 상태에 관계없이 거부
       ---
-      duration_ms: 197.202302
+      duration_ms: 180.44333
       type: 'test'
       ...
     # Subtest: ANSI-C 동적 명령어은 위치와 gate 상태에 관계없이 거부
     ok 79 - ANSI-C 동적 명령어은 위치와 gate 상태에 관계없이 거부
       ---
-      duration_ms: 216.466179
+      duration_ms: 177.941023
       type: 'test'
       ...
     # Subtest: ANSI-C 16진수 동적 명령어은 위치와 gate 상태에 관계없이 거부
     ok 80 - ANSI-C 16진수 동적 명령어은 위치와 gate 상태에 관계없이 거부
       ---
-      duration_ms: 203.041834
+      duration_ms: 217.291918
       type: 'test'
       ...
     # Subtest: ANSI-C 8진수 동적 명령어은 위치와 gate 상태에 관계없이 거부
     ok 81 - ANSI-C 8진수 동적 명령어은 위치와 gate 상태에 관계없이 거부
       ---
-      duration_ms: 215.641892
+      duration_ms: 183.837082
       type: 'test'
       ...
     # Subtest: ANSI-C 유니코드 동적 명령어은 위치와 gate 상태에 관계없이 거부
     ok 82 - ANSI-C 유니코드 동적 명령어은 위치와 gate 상태에 관계없이 거부
       ---
-      duration_ms: 212.044062
+      duration_ms: 206.444591
       type: 'test'
       ...
     # Subtest: 동적 Git 하위 명령은 위치와 gate 상태에 관계없이 거부
     ok 83 - 동적 Git 하위 명령은 위치와 gate 상태에 관계없이 거부
       ---
-      duration_ms: 162.577309
+      duration_ms: 211.474868
       type: 'test'
       ...
     # Subtest: eval은 ready와 main에서 위임
     ok 84 - eval은 ready와 main에서 위임
       ---
-      duration_ms: 87.309194
+      duration_ms: 107.731969
       type: 'test'
       ...
     # Subtest: source은 ready와 main에서 위임
     ok 85 - source은 ready와 main에서 위임
       ---
-      duration_ms: 89.931967
+      duration_ms: 111.419339
       type: 'test'
       ...
     # Subtest: 재해석되는 쓰기와 조회를 구분한다
     ok 86 - 재해석되는 쓰기와 조회를 구분한다
       ---
-      duration_ms: 365.540268
+      duration_ms: 339.858266
       type: 'test'
       ...
     # Subtest: 인용 이스케이프는 ready면 위임한다
     ok 87 - 인용 이스케이프는 ready면 위임한다
       ---
-      duration_ms: 111.386522
+      duration_ms: 102.44649
       type: 'test'
       ...
     # Subtest: 비관리 저장소에서도 재해석 명령은 거부한다
     ok 88 - 비관리 저장소에서도 재해석 명령은 거부한다
       ---
-      duration_ms: 143.643674
+      duration_ms: 165.833943
       type: 'test'
       ...
     # Subtest: .issue 없는 이슈 브랜치에서도 인용 이스케이프를 거부한다
     ok 89 - .issue 없는 이슈 브랜치에서도 인용 이스케이프를 거부한다
       ---
-      duration_ms: 59.41794
+      duration_ms: 57.241537
       type: 'test'
       ...
     # Subtest: R2c hook은 검사할 셸 명령을 실행하지 않는다
     ok 90 - R2c hook은 검사할 셸 명령을 실행하지 않는다
       ---
-      duration_ms: 75.905621
+      duration_ms: 63.944642
       type: 'test'
       ...
     # Subtest: 래퍼를 통한 git은 ready면 위임
     ok 91 - 래퍼를 통한 git은 ready면 위임
       ---
-      duration_ms: 43.465525
+      duration_ms: 44.087664
       type: 'test'
       ...
     # Subtest: wt 생성은 ready면 위임
     ok 92 - wt 생성은 ready면 위임
       ---
-      duration_ms: 59.213316
+      duration_ms: 59.128303
       type: 'test'
       ...
     # Subtest: C1 override default
     ok 93 - C1 override default
       ---
-      duration_ms: 24.302191
+      duration_ms: 39.743745
       type: 'test'
       ...
     # Subtest: C1 override bypassPermissions
     ok 94 - C1 override bypassPermissions
       ---
-      duration_ms: 27.933142
+      duration_ms: 27.016917
       type: 'test'
       ...
     # Subtest: C1 관리 범위 밖에서도 override 거부
     ok 95 - C1 관리 범위 밖에서도 override 거부
       ---
-      duration_ms: 39.956382
+      duration_ms: 25.721627
       type: 'test'
       ...
     # Subtest: R3a 잘린 JSON
     ok 96 - R3a 잘린 JSON
       ---
-      duration_ms: 64.772399
+      duration_ms: 69.216824
       type: 'test'
       ...
     # Subtest: R3a 중복 키
     ok 97 - R3a 중복 키
       ---
-      duration_ms: 70.232458
+      duration_ms: 68.616067
       type: 'test'
       ...
     # Subtest: R3a 다른 이슈
     ok 98 - R3a 다른 이슈
       ---
-      duration_ms: 70.169769
+      duration_ms: 58.029703
       type: 'test'
       ...
     # Subtest: R3a null 경고
     ok 99 - R3a null 경고
       ---
-      duration_ms: 71.792317
+      duration_ms: 68.715124
       type: 'test'
       ...
     # Subtest: R3a null blocker
     ok 100 - R3a null blocker
       ---
-      duration_ms: 70.868204
+      duration_ms: 47.367641
       type: 'test'
       ...
     # Subtest: R3a 잘못된 blocker
     ok 101 - R3a 잘못된 blocker
       ---
-      duration_ms: 48.40664
+      duration_ms: 54.040426
       type: 'test'
       ...
     # Subtest: R3a 정규화되지 않은 시각
     ok 102 - R3a 정규화되지 않은 시각
       ---
-      duration_ms: 55.299453
+      duration_ms: 56.291385
       type: 'test'
       ...
     # Subtest: R3a 알 수 없는 필드
     ok 103 - R3a 알 수 없는 필드
       ---
-      duration_ms: 49.465874
+      duration_ms: 62.179573
       type: 'test'
       ...
     # Subtest: R3b 알 수 없는 사유
     ok 104 - R3b 알 수 없는 사유
       ---
-      duration_ms: 67.606598
+      duration_ms: 48.481681
       type: 'test'
       ...
     # Subtest: R3b 닫힌 이슈 우회
     ok 105 - R3b 닫힌 이슈 우회
       ---
-      duration_ms: 71.518605
+      duration_ms: 71.366487
       type: 'test'
       ...
     # Subtest: R3b ready와 남은 사유 불일치
     ok 106 - R3b ready와 남은 사유 불일치
       ---
-      duration_ms: 49.0348
+      duration_ms: 50.030573
       type: 'test'
       ...
     # Subtest: R3b blocked
     ok 107 - R3b blocked
       ---
-      duration_ms: 65.316145
+      duration_ms: 73.300613
       type: 'test'
       ...
     # Subtest: R3b unverified
     ok 108 - R3b unverified
       ---
-      duration_ms: 55.367149
+      duration_ms: 54.575453
       type: 'test'
       ...
     # Subtest: R3b 유효한 우회 ready
     ok 109 - R3b 유효한 우회 ready
       ---
-      duration_ms: 74.430611
+      duration_ms: 76.08817
       type: 'test'
       ...
     # Subtest: R3b 빈 ready
     ok 110 - R3b 빈 ready
       ---
-      duration_ms: 66.441523
+      duration_ms: 49.517528
       type: 'test'
       ...
     # Subtest: R3a symlink 기록 거부
     ok 111 - R3a symlink 기록 거부
       ---
-      duration_ms: 64.570944
+      duration_ms: 69.100519
       type: 'test'
       ...
     # Subtest: R1c linked worktree 대상의 이슈 번호를 검사한다
     ok 112 - R1c linked worktree 대상의 이슈 번호를 검사한다
       ---
-      duration_ms: 139.890372
+      duration_ms: 134.68674
       type: 'test'
       ...
     # Subtest: R5 정식 번호 기록으로 편집과 커밋 위임
     ok 113 - R5 정식 번호 기록으로 편집과 커밋 위임
       ---
-      duration_ms: 136.974799
+      duration_ms: 97.485702
       type: 'test'
       ...
     # Subtest: R5 무효한 이슈 번호 feat/0-test
     ok 114 - R5 무효한 이슈 번호 feat/0-test
       ---
-      duration_ms: 38.610028
+      duration_ms: 42.06421
       type: 'test'
       ...
     # Subtest: R5 무효한 이슈 번호 feat/1234567-test
     ok 115 - R5 무효한 이슈 번호 feat/1234567-test
       ---
-      duration_ms: 37.767803
+      duration_ms: 43.792751
       type: 'test'
       ...
     # Subtest: R5 선행 0 파일만 있으면 거부하고 정식 번호 안내
     ok 116 - R5 선행 0 파일만 있으면 거부하고 정식 번호 안내
       ---
-      duration_ms: 76.825817
+      duration_ms: 63.261501
       type: 'test'
       ...
     1..116
 ok 10 - 설계서 §6 공개 hook 입력 표
   ---
-  duration_ms: 7570.87003
+  duration_ms: 7381.478715
   type: 'test'
   ...
 # Subtest: R2 불확실한 셸 후보는 확인된 ready 상태에 따라 판정한다
     # Subtest: if 커밋 (missing)
     ok 1 - if 커밋 (missing)
       ---
-      duration_ms: 60.380408
+      duration_ms: 61.709969
       type: 'test'
       ...
     # Subtest: if 커밋 (ready)
     ok 2 - if 커밋 (ready)
       ---
-      duration_ms: 61.462555
+      duration_ms: 42.756535
       type: 'test'
       ...
     # Subtest: time 커밋 (missing)
     ok 3 - time 커밋 (missing)
       ---
-      duration_ms: 59.43527
+      duration_ms: 60.172422
       type: 'test'
       ...
     # Subtest: time 커밋 (ready)
     ok 4 - time 커밋 (ready)
       ---
-      duration_ms: 62.937069
+      duration_ms: 55.824918
       type: 'test'
       ...
     # Subtest: time 병합 계속 (missing)
     ok 5 - time 병합 계속 (missing)
       ---
-      duration_ms: 58.202548
+      duration_ms: 65.767247
       type: 'test'
       ...
     # Subtest: time 병합 계속 (ready)
     ok 6 - time 병합 계속 (ready)
       ---
-      duration_ms: 39.969743
+      duration_ms: 58.146135
       type: 'test'
       ...
     # Subtest: pushd 커밋 (missing)
     ok 7 - pushd 커밋 (missing)
       ---
-      duration_ms: 46.456908
+      duration_ms: 46.278321
       type: 'test'
       ...
     # Subtest: pushd 커밋 (ready)
     ok 8 - pushd 커밋 (ready)
       ---
-      duration_ms: 62.846973
+      duration_ms: 44.762502
       type: 'test'
       ...
     # Subtest: 관리 저장소에서 pushd 커밋 (missing)
     ok 9 - 관리 저장소에서 pushd 커밋 (missing)
       ---
-      duration_ms: 54.810205
+      duration_ms: 57.801125
       type: 'test'
       ...
     # Subtest: 관리 저장소에서 pushd 커밋 (ready)
     ok 10 - 관리 저장소에서 pushd 커밋 (ready)
       ---
-      duration_ms: 54.018379
+      duration_ms: 53.332997
       type: 'test'
       ...
     # Subtest: 서브셸 커밋 (missing)
     ok 11 - 서브셸 커밋 (missing)
       ---
-      duration_ms: 54.523501
+      duration_ms: 43.152362
       type: 'test'
       ...
     # Subtest: 서브셸 커밋 (ready)
     ok 12 - 서브셸 커밋 (ready)
       ---
-      duration_ms: 60.849577
+      duration_ms: 65.855855
       type: 'test'
       ...
     # Subtest: 외부에서 cd 성공 뒤 커밋 (missing)
     ok 13 - 외부에서 cd 성공 뒤 커밋 (missing)
       ---
-      duration_ms: 40.517313
+      duration_ms: 37.141391
       type: 'test'
       ...
     # Subtest: 외부에서 cd 성공 뒤 커밋 (ready)
     ok 14 - 외부에서 cd 성공 뒤 커밋 (ready)
       ---
-      duration_ms: 57.22509
+      duration_ms: 39.627328
       type: 'test'
       ...
     # Subtest: 관리 저장소에서 cd 성공 뒤 커밋 (missing)
     ok 15 - 관리 저장소에서 cd 성공 뒤 커밋 (missing)
       ---
-      duration_ms: 53.531788
+      duration_ms: 42.706935
       type: 'test'
       ...
     # Subtest: 관리 저장소에서 cd 성공 뒤 커밋 (ready)
     ok 16 - 관리 저장소에서 cd 성공 뒤 커밋 (ready)
       ---
-      duration_ms: 59.334407
+      duration_ms: 57.195808
       type: 'test'
       ...
     # Subtest: 외부에서 git -C 커밋 (missing)
     ok 17 - 외부에서 git -C 커밋 (missing)
       ---
-      duration_ms: 41.969412
+      duration_ms: 61.600497
       type: 'test'
       ...
     # Subtest: 외부에서 git -C 커밋 (ready)
     ok 18 - 외부에서 git -C 커밋 (ready)
       ---
-      duration_ms: 41.343091
+      duration_ms: 61.345678
       type: 'test'
       ...
     # Subtest: 관리 저장소에서 git -C 커밋 (missing)
     ok 19 - 관리 저장소에서 git -C 커밋 (missing)
       ---
-      duration_ms: 54.487853
+      duration_ms: 60.651033
       type: 'test'
       ...
     # Subtest: 관리 저장소에서 git -C 커밋 (ready)
     ok 20 - 관리 저장소에서 git -C 커밋 (ready)
       ---
-      duration_ms: 54.921102
+      duration_ms: 63.8328
       type: 'test'
       ...
     # Subtest: 외부에서 cd 세미콜론 (missing)
     ok 21 - 외부에서 cd 세미콜론 (missing)
       ---
-      duration_ms: 38.492109
+      duration_ms: 38.699594
       type: 'test'
       ...
     # Subtest: 외부에서 cd 세미콜론 (ready)
     ok 22 - 외부에서 cd 세미콜론 (ready)
       ---
-      duration_ms: 57.027074
+      duration_ms: 60.106198
       type: 'test'
       ...
     # Subtest: 외부에서 cd 줄바꿈 (missing)
     ok 23 - 외부에서 cd 줄바꿈 (missing)
       ---
-      duration_ms: 40.19248
+      duration_ms: 57.49733
       type: 'test'
       ...
     # Subtest: 외부에서 cd 줄바꿈 (ready)
     ok 24 - 외부에서 cd 줄바꿈 (ready)
       ---
-      duration_ms: 44.342728
+      duration_ms: 52.476814
       type: 'test'
       ...
     # Subtest: 외부에서 env -C (missing)
     ok 25 - 외부에서 env -C (missing)
       ---
-      duration_ms: 42.791461
+      duration_ms: 44.596885
       type: 'test'
       ...
     # Subtest: 외부에서 env -C (ready)
     ok 26 - 외부에서 env -C (ready)
       ---
-      duration_ms: 48.815745
+      duration_ms: 52.358797
       type: 'test'
       ...
     # Subtest: 외부에서 env -C git 조회 (missing)
     ok 27 - 외부에서 env -C git 조회 (missing)
       ---
-      duration_ms: 33.05381
+      duration_ms: 47.493418
       type: 'test'
       ...
     # Subtest: 외부에서 env -C git 조회 (ready)
     ok 28 - 외부에서 env -C git 조회 (ready)
       ---
-      duration_ms: 33.916004
+      duration_ms: 47.82206
       type: 'test'
       ...
     # Subtest: 외부에서 래퍼 git -C 조회 (missing)
     ok 29 - 외부에서 래퍼 git -C 조회 (missing)
       ---
-      duration_ms: 45.673131
+      duration_ms: 45.959295
       type: 'test'
       ...
     # Subtest: 외부에서 래퍼 git -C 조회 (ready)
     ok 30 - 외부에서 래퍼 git -C 조회 (ready)
       ---
-      duration_ms: 34.676469
+      duration_ms: 30.228317
       type: 'test'
       ...
     # Subtest: 외부에서 git --git-dir (missing)
     ok 31 - 외부에서 git --git-dir (missing)
       ---
-      duration_ms: 30.940014
+      duration_ms: 50.677568
       type: 'test'
       ...
     # Subtest: 외부에서 git --git-dir (ready)
     ok 32 - 외부에서 git --git-dir (ready)
       ---
-      duration_ms: 31.547807
+      duration_ms: 47.151848
       type: 'test'
       ...
     # Subtest: git --work-tree (missing)
     ok 33 - git --work-tree (missing)
       ---
-      duration_ms: 39.936768
+      duration_ms: 39.183949
       type: 'test'
       ...
     # Subtest: git --work-tree (ready)
     ok 34 - git --work-tree (ready)
       ---
-      duration_ms: 63.336623
+      duration_ms: 56.179561
       type: 'test'
       ...
     # Subtest: 외부에서 git --git-dir 및 --work-tree (missing)
     ok 35 - 외부에서 git --git-dir 및 --work-tree (missing)
       ---
-      duration_ms: 32.269185
+      duration_ms: 46.98047
       type: 'test'
       ...
     # Subtest: 외부에서 git --git-dir 및 --work-tree (ready)
     ok 36 - 외부에서 git --git-dir 및 --work-tree (ready)
       ---
-      duration_ms: 45.793996
+      duration_ms: 31.978121
       type: 'test'
       ...
     # Subtest: if worktree add (missing)
     ok 37 - if worktree add (missing)
       ---
-      duration_ms: 46.390189
+      duration_ms: 51.833161
       type: 'test'
       ...
     # Subtest: if worktree add (ready)
     ok 38 - if worktree add (ready)
       ---
-      duration_ms: 61.344075
+      duration_ms: 54.057498
       type: 'test'
       ...
     # Subtest: time checkout -b (missing)
     ok 39 - time checkout -b (missing)
       ---
-      duration_ms: 54.863998
+      duration_ms: 60.593705
       type: 'test'
       ...
     # Subtest: time checkout -b (ready)
     ok 40 - time checkout -b (ready)
       ---
-      duration_ms: 56.403922
+      duration_ms: 43.082474
       type: 'test'
       ...
     # Subtest: 서브셸 switch -c (missing)
     ok 41 - 서브셸 switch -c (missing)
       ---
-      duration_ms: 41.711444
+      duration_ms: 52.66192
       type: 'test'
       ...
     # Subtest: 서브셸 switch -c (ready)
     ok 42 - 서브셸 switch -c (ready)
       ---
-      duration_ms: 55.294383
+      duration_ms: 53.238003
       type: 'test'
       ...
     # Subtest: if branch (missing)
     ok 43 - if branch (missing)
       ---
-      duration_ms: 40.881363
+      duration_ms: 52.734064
       type: 'test'
       ...
     # Subtest: if branch (ready)
     ok 44 - if branch (ready)
       ---
-      duration_ms: 41.324627
+      duration_ms: 51.440342
       type: 'test'
       ...
     # Subtest: time wt switch -c (missing)
     ok 45 - time wt switch -c (missing)
       ---
-      duration_ms: 41.251619
+      duration_ms: 59.790579
       type: 'test'
       ...
     # Subtest: time wt switch -c (ready)
     ok 46 - time wt switch -c (ready)
       ---
-      duration_ms: 43.600856
+      duration_ms: 39.187805
       type: 'test'
       ...
     # Subtest: 서브셸 wt switch --create (missing)
     ok 47 - 서브셸 wt switch --create (missing)
       ---
-      duration_ms: 61.820285
+      duration_ms: 46.487555
       type: 'test'
       ...
     # Subtest: 서브셸 wt switch --create (ready)
     ok 48 - 서브셸 wt switch --create (ready)
       ---
-      duration_ms: 39.935056
+      duration_ms: 55.294898
       type: 'test'
       ...
     # Subtest: 외부에서 cd 뒤 branch 생성 (missing)
     ok 49 - 외부에서 cd 뒤 branch 생성 (missing)
       ---
-      duration_ms: 52.976139
+      duration_ms: 53.318853
       type: 'test'
       ...
     # Subtest: 외부에서 cd 뒤 branch 생성 (ready)
     ok 50 - 외부에서 cd 뒤 branch 생성 (ready)
       ---
-      duration_ms: 55.106927
+      duration_ms: 60.456872
       type: 'test'
       ...
     # Subtest: 외부에서 env -C 뒤 switch 생성 (missing)
     ok 51 - 외부에서 env -C 뒤 switch 생성 (missing)
       ---
-      duration_ms: 45.301196
+      duration_ms: 35.791205
       type: 'test'
       ...
     # Subtest: 외부에서 env -C 뒤 switch 생성 (ready)
     ok 52 - 외부에서 env -C 뒤 switch 생성 (ready)
       ---
-      duration_ms: 51.711688
+      duration_ms: 45.557772
       type: 'test'
       ...
     # Subtest: 외부에서 git 위치 옵션 뒤 worktree 생성 (missing)
     ok 53 - 외부에서 git 위치 옵션 뒤 worktree 생성 (missing)
       ---
-      duration_ms: 29.027931
+      duration_ms: 46.527875
       type: 'test'
       ...
     # Subtest: 외부에서 git 위치 옵션 뒤 worktree 생성 (ready)
     ok 54 - 외부에서 git 위치 옵션 뒤 worktree 생성 (ready)
       ---
-      duration_ms: 32.884754
+      duration_ms: 46.568563
       type: 'test'
       ...
     # Subtest: 지원 직접 커밋 (missing)
     ok 55 - 지원 직접 커밋 (missing)
       ---
-      duration_ms: 59.693096
+      duration_ms: 43.354283
       type: 'test'
       ...
     # Subtest: 지원 직접 커밋 (ready)
     ok 56 - 지원 직접 커밋 (ready)
       ---
-      duration_ms: 41.143683
+      duration_ms: 54.244539
       type: 'test'
       ...
     # Subtest: 지원 직접 병합 계속 (missing)
     ok 57 - 지원 직접 병합 계속 (missing)
       ---
-      duration_ms: 52.346553
+      duration_ms: 40.064259
       type: 'test'
       ...
     # Subtest: 지원 직접 병합 계속 (ready)
     ok 58 - 지원 직접 병합 계속 (ready)
       ---
-      duration_ms: 58.281207
+      duration_ms: 52.6308
       type: 'test'
       ...
     # Subtest: 지원 worktree add (missing)
     ok 59 - 지원 worktree add (missing)
       ---
-      duration_ms: 57.447892
+      duration_ms: 37.602993
       type: 'test'
       ...
     # Subtest: 지원 worktree add (ready)
     ok 60 - 지원 worktree add (ready)
       ---
-      duration_ms: 51.073751
+      duration_ms: 56.729229
       type: 'test'
       ...
     # Subtest: 지원 checkout -b (missing)
     ok 61 - 지원 checkout -b (missing)
       ---
-      duration_ms: 40.251874
+      duration_ms: 39.412079
       type: 'test'
       ...
     # Subtest: 지원 checkout -b (ready)
     ok 62 - 지원 checkout -b (ready)
       ---
-      duration_ms: 39.419424
+      duration_ms: 59.937988
       type: 'test'
       ...
     # Subtest: 지원 switch -c (missing)
     ok 63 - 지원 switch -c (missing)
       ---
-      duration_ms: 38.663599
+      duration_ms: 55.033473
       type: 'test'
       ...
     # Subtest: 지원 switch -c (ready)
     ok 64 - 지원 switch -c (ready)
       ---
-      duration_ms: 37.136011
+      duration_ms: 53.588934
       type: 'test'
       ...
     # Subtest: 지원 branch (missing)
     ok 65 - 지원 branch (missing)
       ---
-      duration_ms: 53.668252
+      duration_ms: 57.97303
       type: 'test'
       ...
     # Subtest: 지원 branch (ready)
     ok 66 - 지원 branch (ready)
       ---
-      duration_ms: 36.336409
+      duration_ms: 56.421626
       type: 'test'
       ...
     # Subtest: 지원 wt switch -c (missing)
     ok 67 - 지원 wt switch -c (missing)
       ---
-      duration_ms: 56.984083
+      duration_ms: 38.938587
       type: 'test'
       ...
     # Subtest: 지원 wt switch -c (ready)
     ok 68 - 지원 wt switch -c (ready)
       ---
-      duration_ms: 36.697226
+      duration_ms: 39.557024
       type: 'test'
       ...
     # Subtest: 지원 wt switch --create (missing)
     ok 69 - 지원 wt switch --create (missing)
       ---
-      duration_ms: 40.967491
+      duration_ms: 38.675321
       type: 'test'
       ...
     # Subtest: 지원 wt switch --create (ready)
     ok 70 - 지원 wt switch --create (ready)
       ---
-      duration_ms: 50.717734
+      duration_ms: 50.042845
       type: 'test'
       ...
     # Subtest: 안전 대조 출력 문자열
     ok 71 - 안전 대조 출력 문자열
       ---
-      duration_ms: 41.934805
+      duration_ms: 28.643553
       type: 'test'
       ...
     # Subtest: 안전 대조 조회 필터
     ok 72 - 안전 대조 조회 필터
       ---
-      duration_ms: 26.269253
+      duration_ms: 45.313082
       type: 'test'
       ...
     # Subtest: 안전 대조 관리 범위 밖 조회
     ok 73 - 안전 대조 관리 범위 밖 조회
       ---
-      duration_ms: 26.159509
+      duration_ms: 25.771867
       type: 'test'
       ...
     # Subtest: 안전 대조 관리 범위 밖 커밋
     ok 74 - 안전 대조 관리 범위 밖 커밋
       ---
-      duration_ms: 30.234653
+      duration_ms: 34.071048
       type: 'test'
       ...
     # Subtest: hook은 후보 명령을 실행하지 않는다
     ok 75 - hook은 후보 명령을 실행하지 않는다
       ---
-      duration_ms: 62.597823
+      duration_ms: 46.804645
       type: 'test'
       ...
     1..75
 ok 11 - R2 불확실한 셸 후보는 확인된 ready 상태에 따라 판정한다
   ---
-  duration_ms: 3548.076196
+  duration_ms: 3708.284099
   type: 'test'
   ...
 # Subtest: 독립 재리뷰 셸 줄 연속과 override 공개 입력
     # Subtest: 줄 연속 git 뒤 줄 연속 missing
     ok 1 - 줄 연속 git 뒤 줄 연속 missing
       ---
-      duration_ms: 56.423267
+      duration_ms: 38.898091
       type: 'test'
       ...
     # Subtest: 줄 연속 git 뒤 줄 연속 ready
     ok 2 - 줄 연속 git 뒤 줄 연속 ready
       ---
-      duration_ms: 40.839155
+      duration_ms: 56.05188
       type: 'test'
       ...
     # Subtest: 줄 연속 git 단어 중간 줄 연속 missing
     ok 3 - 줄 연속 git 단어 중간 줄 연속 missing
       ---
-      duration_ms: 39.352336
+      duration_ms: 58.934189
       type: 'test'
       ...
     # Subtest: 줄 연속 git 단어 중간 줄 연속 ready
     ok 4 - 줄 연속 git 단어 중간 줄 연속 ready
       ---
-      duration_ms: 54.181406
+      duration_ms: 58.124279
       type: 'test'
       ...
     # Subtest: 줄 연속 commit 단어 중간 줄 연속 missing
     ok 5 - 줄 연속 commit 단어 중간 줄 연속 missing
       ---
-      duration_ms: 54.330831
+      duration_ms: 57.190416
       type: 'test'
       ...
     # Subtest: 줄 연속 commit 단어 중간 줄 연속 ready
     ok 6 - 줄 연속 commit 단어 중간 줄 연속 ready
       ---
-      duration_ms: 41.545269
+      duration_ms: 40.129604
       type: 'test'
       ...
     # Subtest: 줄 연속 branch 단어 중간 줄 연속 missing
     ok 7 - 줄 연속 branch 단어 중간 줄 연속 missing
       ---
-      duration_ms: 37.072972
+      duration_ms: 38.580329
       type: 'test'
       ...
     # Subtest: 줄 연속 branch 단어 중간 줄 연속 ready
     ok 8 - 줄 연속 branch 단어 중간 줄 연속 ready
       ---
-      duration_ms: 53.766398
+      duration_ms: 38.966012
       type: 'test'
       ...
     # Subtest: override 직접 issue-start missing
     ok 9 - override 직접 issue-start missing
       ---
-      duration_ms: 22.75331
+      duration_ms: 41.15894
       type: 'test'
       ...
     # Subtest: override 직접 issue-start ready
     ok 10 - override 직접 issue-start ready
       ---
-      duration_ms: 25.701045
+      duration_ms: 25.486825
       type: 'test'
       ...
     # Subtest: override if 접두사 missing
     ok 11 - override if 접두사 missing
       ---
-      duration_ms: 25.129715
+      duration_ms: 26.128542
       type: 'test'
       ...
     # Subtest: override if 접두사 ready
     ok 12 - override if 접두사 ready
       ---
-      duration_ms: 40.977027
+      duration_ms: 27.721082
       type: 'test'
       ...
     # Subtest: override time 접두사 missing
     ok 13 - override time 접두사 missing
       ---
-      duration_ms: 37.741789
+      duration_ms: 44.078129
       type: 'test'
       ...
     # Subtest: override time 접두사 ready
     ok 14 - override time 접두사 ready
       ---
-      duration_ms: 40.018209
+      duration_ms: 40.49231
       type: 'test'
       ...
     # Subtest: override exec 접두사 missing
     ok 15 - override exec 접두사 missing
       ---
-      duration_ms: 25.215604
+      duration_ms: 25.188072
       type: 'test'
       ...
     # Subtest: override exec 접두사 ready
     ok 16 - override exec 접두사 ready
       ---
-      duration_ms: 25.888405
+      duration_ms: 42.314741
       type: 'test'
       ...
     # Subtest: override 다른 명령의 인자 missing
     ok 17 - override 다른 명령의 인자 missing
       ---
-      duration_ms: 25.607172
+      duration_ms: 41.241597
       type: 'test'
       ...
     # Subtest: override 다른 명령의 인자 ready
     ok 18 - override 다른 명령의 인자 ready
       ---
-      duration_ms: 41.806533
+      duration_ms: 44.687606
       type: 'test'
       ...
     # Subtest: override 인용된 출력 문자열 missing
     ok 19 - override 인용된 출력 문자열 missing
       ---
-      duration_ms: 24.23581
+      duration_ms: 25.262792
       type: 'test'
       ...
     # Subtest: override 인용된 출력 문자열 ready
     ok 20 - override 인용된 출력 문자열 ready
       ---
-      duration_ms: 23.992737
+      duration_ms: 41.099227
       type: 'test'
       ...
     # Subtest: override 다른 문장 missing
     ok 21 - override 다른 문장 missing
       ---
-      duration_ms: 42.735143
+      duration_ms: 43.70355
       type: 'test'
       ...
     # Subtest: override 다른 문장 ready
     ok 22 - override 다른 문장 ready
       ---
-      duration_ms: 28.202186
+      duration_ms: 29.839801
       type: 'test'
       ...
     # Subtest: override 관리 범위 밖에서도 거부
     ok 23 - override 관리 범위 밖에서도 거부
       ---
-      duration_ms: 44.256554
+      duration_ms: 43.423532
       type: 'test'
       ...
     # Subtest: override default cwd 있음
     ok 24 - override default cwd 있음
       ---
-      duration_ms: 27.800808
+      duration_ms: 42.509109
       type: 'test'
       ...
     # Subtest: override default cwd 없음
     ok 25 - override default cwd 없음
       ---
-      duration_ms: 25.532452
+      duration_ms: 24.288129
       type: 'test'
       ...
     # Subtest: override acceptEdits cwd 있음
     ok 26 - override acceptEdits cwd 있음
       ---
-      duration_ms: 27.344984
+      duration_ms: 25.710091
       type: 'test'
       ...
     # Subtest: override acceptEdits cwd 없음
     ok 27 - override acceptEdits cwd 없음
       ---
-      duration_ms: 25.531764
+      duration_ms: 43.177146
       type: 'test'
       ...
     # Subtest: override bypassPermissions cwd 있음
     ok 28 - override bypassPermissions cwd 있음
       ---
-      duration_ms: 41.202116
+      duration_ms: 45.353211
       type: 'test'
       ...
     # Subtest: override bypassPermissions cwd 없음
     ok 29 - override bypassPermissions cwd 없음
       ---
-      duration_ms: 41.762501
+      duration_ms: 43.14529
       type: 'test'
       ...
     # Subtest: 무관한 명령 위임 missing printf %s hello
     ok 30 - 무관한 명령 위임 missing printf %s hello
       ---
-      duration_ms: 27.741065
+      duration_ms: 43.47014
       type: 'test'
       ...
     # Subtest: 무관한 명령 위임 missing git status
     ok 31 - 무관한 명령 위임 missing git status
       ---
-      duration_ms: 27.497064
+      duration_ms: 44.411732
       type: 'test'
       ...
-    # Subtest: 무관한 명령 위임 missing node '<repo>/skills/issue-start/scripts/issue-start.mjs' gate 42
-    ok 32 - 무관한 명령 위임 missing node '<repo>/skills/issue-start/scripts/issue-start.mjs' gate 42
+    # Subtest: 무관한 명령 위임 missing node '/home/mineru/Documents/Github/samsara-issue-506/skills/issue-start/scripts/issue-start.mjs' gate 42
+    ok 32 - 무관한 명령 위임 missing node '/home/mineru/Documents/Github/samsara-issue-506/skills/issue-start/scripts/issue-start.mjs' gate 42
       ---
-      duration_ms: 40.753571
+      duration_ms: 25.29308
       type: 'test'
       ...
     # Subtest: 무관한 명령 위임 ready printf %s hello
     ok 33 - 무관한 명령 위임 ready printf %s hello
       ---
-      duration_ms: 42.864455
+      duration_ms: 41.45659
       type: 'test'
       ...
     # Subtest: 무관한 명령 위임 ready git status
     ok 34 - 무관한 명령 위임 ready git status
       ---
-      duration_ms: 25.877076
+      duration_ms: 42.958953
       type: 'test'
       ...
-    # Subtest: 무관한 명령 위임 ready node '<repo>/skills/issue-start/scripts/issue-start.mjs' gate 42
-    ok 35 - 무관한 명령 위임 ready node '<repo>/skills/issue-start/scripts/issue-start.mjs' gate 42
+    # Subtest: 무관한 명령 위임 ready node '/home/mineru/Documents/Github/samsara-issue-506/skills/issue-start/scripts/issue-start.mjs' gate 42
+    ok 35 - 무관한 명령 위임 ready node '/home/mineru/Documents/Github/samsara-issue-506/skills/issue-start/scripts/issue-start.mjs' gate 42
       ---
-      duration_ms: 38.860239
+      duration_ms: 26.273023
       type: 'test'
       ...
     1..35
 ok 12 - 독립 재리뷰 셸 줄 연속과 override 공개 입력
   ---
-  duration_ms: 1255.425902
+  duration_ms: 1385.931609
   type: 'test'
   ...
 # Subtest: R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다
     # Subtest: R4a 미해소 충돌은 위임
     ok 1 - R4a 미해소 충돌은 위임
       ---
-      duration_ms: 49.77639
+      duration_ms: 57.309298
       type: 'test'
       ...
     # Subtest: R4a 자동 병합 파일은 거부
     ok 2 - R4a 자동 병합 파일은 거부
       ---
-      duration_ms: 65.113734
+      duration_ms: 72.383455
       type: 'test'
       ...
     # Subtest: R4a 충돌 밖 호출부는 거부
     ok 3 - R4a 충돌 밖 호출부는 거부
       ---
-      duration_ms: 55.891875
+      duration_ms: 68.015375
       type: 'test'
       ...
     # Subtest: R4a 직접 병합 커밋은 거부
     ok 4 - R4a 직접 병합 커밋은 거부
       ---
-      duration_ms: 36.63102
+      duration_ms: 37.182207
       type: 'test'
       ...
     # Subtest: R4c 최초 충돌 기록 없는 stage 후 재편집은 거부
     ok 5 - R4c 최초 충돌 기록 없는 stage 후 재편집은 거부
       ---
-      duration_ms: 69.860975
+      duration_ms: 72.005036
       type: 'test'
       ...
     # Subtest: R4c 병합 중단 뒤 편집은 거부
     ok 6 - R4c 병합 중단 뒤 편집은 거부
       ---
-      duration_ms: 43.692298
+      duration_ms: 43.137722
       type: 'test'
       ...
     # Subtest: R4c 병합 중단 뒤 ready 기록이 있으면 편집 위임
     ok 7 - R4c 병합 중단 뒤 ready 기록이 있으면 편집 위임
       ---
-      duration_ms: 38.531039
+      duration_ms: 50.108013
       type: 'test'
       ...
     1..7
 ok 13 - R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다
   ---
-  duration_ms: 401.200984
+  duration_ms: 444.367843
   type: 'test'
   ...
 # Subtest: R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에만 적용된다
     # Subtest: R4b 특수 경로 stage 후 재편집 "space name"
     ok 1 - R4b 특수 경로 stage 후 재편집 "space name"
       ---
-      duration_ms: 506.295423
+      duration_ms: 488.172994
       type: 'test'
       ...
     # Subtest: R4b 특수 경로 stage 후 재편집 "tab\\tname"
     ok 2 - R4b 특수 경로 stage 후 재편집 "tab\\tname"
       ---
-      duration_ms: 480.67344
+      duration_ms: 508.414948
       type: 'test'
       ...
     # Subtest: R4b 특수 경로 stage 후 재편집 "line\\nname"
     ok 3 - R4b 특수 경로 stage 후 재편집 "line\\nname"
       ---
-      duration_ms: 477.384714
+      duration_ms: 440.487318
       type: 'test'
       ...
     # Subtest: R4b 최초 충돌 경로라도 stage 삭제는 거부
     ok 4 - R4b 최초 충돌 경로라도 stage 삭제는 거부
       ---
-      duration_ms: 286.624547
+      duration_ms: 282.702362
       type: 'test'
       ...
     # Subtest: R4c missing 기록으로 stage 후 재편집 거부
     ok 5 - R4c missing 기록으로 stage 후 재편집 거부
       ---
-      duration_ms: 254.186128
+      duration_ms: 264.257539
       type: 'test'
       ...
     # Subtest: R4c malformed 기록으로 stage 후 재편집 거부
     ok 6 - R4c malformed 기록으로 stage 후 재편집 거부
       ---
-      duration_ms: 306.478716
+      duration_ms: 271.046885
       type: 'test'
       ...
     # Subtest: R4c 같은 OID의 새 병합에는 이전 기록을 쓰지 않는다
     ok 7 - R4c 같은 OID의 새 병합에는 이전 기록을 쓰지 않는다
       ---
-      duration_ms: 328.105643
+      duration_ms: 310.331251
       type: 'test'
       ...
     # Subtest: R4c 다른 linked worktree에는 기록을 복사해도 위임하지 않는다
     ok 8 - R4c 다른 linked worktree에는 기록을 복사해도 위임하지 않는다
       ---
-      duration_ms: 312.047164
+      duration_ms: 318.860113
       type: 'test'
       ...
     # Subtest: R4c HEAD OID 불일치 기록은 거부
     ok 9 - R4c HEAD OID 불일치 기록은 거부
       ---
-      duration_ms: 371.723178
+      duration_ms: 344.371291
       type: 'test'
       ...
     # Subtest: R4c MERGE_HEAD OID 불일치 기록은 거부
     ok 10 - R4c MERGE_HEAD OID 불일치 기록은 거부
       ---
-      duration_ms: 334.19406
+      duration_ms: 337.995628
       type: 'test'
       ...
     # Subtest: R4c 브랜치가 달라지면 기록이 있어도 거부
     ok 11 - R4c 브랜치가 달라지면 기록이 있어도 거부
       ---
-      duration_ms: 287.524541
+      duration_ms: 293.107606
       type: 'test'
       ...
     # Subtest: R4c rebase 중에는 이전 병합 기록으로 위임하지 않는다
     ok 12 - R4c rebase 중에는 이전 병합 기록으로 위임하지 않는다
       ---
-      duration_ms: 264.884477
+      duration_ms: 278.723389
       type: 'test'
       ...
     # Subtest: R4c 수동 병합 종료 뒤에는 일반 gate가 필요하다
     ok 13 - R4c 수동 병합 종료 뒤에는 일반 gate가 필요하다
       ---
-      duration_ms: 263.061609
+      duration_ms: 308.02413
       type: 'test'
       ...
     # Subtest: R4b rerere 자동 해소는 운영자가 stage하기 전까지 미해소다
     ok 14 - R4b rerere 자동 해소는 운영자가 stage하기 전까지 미해소다
       ---
-      duration_ms: 338.619676
+      duration_ms: 350.456695
       type: 'test'
       ...
     1..14
 ok 14 - R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에만 적용된다
   ---
-  duration_ms: 4814.114616
+  duration_ms: 4799.010821
   type: 'test'
   ...
 1..14
@@ -1808,4 +1808,4 @@ ok 14 - R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 20999.861278
+# duration_ms 21078.414345

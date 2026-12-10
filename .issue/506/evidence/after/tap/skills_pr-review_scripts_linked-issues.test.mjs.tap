@@ -2,31 +2,31 @@ TAP version 13
 # Subtest: collects GitHub closing links across pages with complete criteria and issue body
 ok 1 - collects GitHub closing links across pages with complete criteria and issue body
   ---
-  duration_ms: 1.287835
+  duration_ms: 1.322258
   type: 'test'
   ...
 # Subtest: does not infer links from unconfirmed references in the PR body
 ok 2 - does not infer links from unconfirmed references in the PR body
   ---
-  duration_ms: 0.24213
+  duration_ms: 0.29056
   type: 'test'
   ...
 # Subtest: empty linked issue list is a successful result
 ok 3 - empty linked issue list is a successful result
   ---
-  duration_ms: 0.073536
+  duration_ms: 0.079856
   type: 'test'
   ...
 # Subtest: retains known links and marks inaccessible, invalid or incomplete pages
 ok 4 - retains known links and marks inaccessible, invalid or incomplete pages
   ---
-  duration_ms: 0.299042
+  duration_ms: 0.302112
   type: 'test'
   ...
 # Subtest: reports missing criteria and collection failures without calling them absent issues
 ok 5 - reports missing criteria and collection failures without calling them absent issues
   ---
-  duration_ms: 0.535045
+  duration_ms: 0.580785
   type: 'test'
   ...
 1..5
@@ -37,4 +37,4 @@ ok 5 - reports missing criteria and collection failures without calling them abs
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 57.859076
+# duration_ms 46.6047

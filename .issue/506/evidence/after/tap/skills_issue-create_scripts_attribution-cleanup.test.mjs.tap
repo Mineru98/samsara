@@ -2,43 +2,43 @@ TAP version 13
 # Subtest: PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾고 종류 칸을 맞춘다
 ok 1 - PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾고 종류 칸을 맞춘다
   ---
-  duration_ms: 196.783523
+  duration_ms: 175.258548
   type: 'test'
   ...
 # Subtest: 리뷰는 PR 수와 무관하게 GraphQL 로 받고, 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다
 ok 2 - 리뷰는 PR 수와 무관하게 GraphQL 로 받고, 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다
   ---
-  duration_ms: 224.240528
+  duration_ms: 227.495766
   type: 'test'
   ...
 # Subtest: --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다
 ok 3 - --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다
   ---
-  duration_ms: 287.408417
+  duration_ms: 284.453521
   type: 'test'
   ...
 # Subtest: --repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 gh 를 부르지 않는다
 ok 4 - --repo 값이 없거나 -- 로 시작하면 사용법 오류로 끝나고 gh 를 부르지 않는다
   ---
-  duration_ms: 174.752303
+  duration_ms: 135.841339
   type: 'test'
   ...
 # Subtest: GraphQL 리뷰 응답의 PR 항목에 number·reviews 가 없으면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다
 ok 5 - GraphQL 리뷰 응답의 PR 항목에 number·reviews 가 없으면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다
   ---
-  duration_ms: 841.879068
+  duration_ms: 832.886519
   type: 'test'
   ...
 # Subtest: GraphQL 리뷰 응답 줄이 객체가 아니면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다
 ok 6 - GraphQL 리뷰 응답 줄이 객체가 아니면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다
   ---
-  duration_ms: 263.142518
+  duration_ms: 241.279993
   type: 'test'
   ...
 # Subtest: id 가 없거나 잘못된 리뷰는 attribution 줄이 있어도 건너뛰고 사유를 알리며 그 리뷰로는 쓰지 않는다
 ok 7 - id 가 없거나 잘못된 리뷰는 attribution 줄이 있어도 건너뛰고 사유를 알리며 그 리뷰로는 쓰지 않는다
   ---
-  duration_ms: 209.481072
+  duration_ms: 219.362651
   type: 'test'
   ...
 1..7
@@ -49,4 +49,4 @@ ok 7 - id 가 없거나 잘못된 리뷰는 attribution 줄이 있어도 건너�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2252.094572
+# duration_ms 2155.692707

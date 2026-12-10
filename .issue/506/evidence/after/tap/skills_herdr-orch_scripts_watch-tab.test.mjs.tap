@@ -2,37 +2,37 @@ TAP version 13
 # Subtest: starts one watchdog tab with the batch arguments and exits the shell after it
 ok 1 - starts one watchdog tab with the batch arguments and exits the shell after it
   ---
-  duration_ms: 76.738813
+  duration_ms: 79.379249
   type: 'test'
   ...
 # Subtest: reuses an open watchdog tab for the same version instead of opening another
 ok 2 - reuses an open watchdog tab for the same version instead of opening another
   ---
-  duration_ms: 21.369746
+  duration_ms: 32.660329
   type: 'test'
   ...
 # Subtest: a watchdog tab for another version does not block a new batch
 ok 3 - a watchdog tab for another version does not block a new batch
   ---
-  duration_ms: 100.352379
+  duration_ms: 84.67139
   type: 'test'
   ...
 # Subtest: closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS
 ok 4 - closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS
   ---
-  duration_ms: 93.061577
+  duration_ms: 81.067181
   type: 'test'
   ...
 # Subtest: closes the new tab when the create response has no pane id
 ok 5 - closes the new tab when the create response has no pane id
   ---
-  duration_ms: 87.481968
+  duration_ms: 69.719254
   type: 'test'
   ...
 # Subtest: missing arguments print usage and exit 2
 ok 6 - missing arguments print usage and exit 2
   ---
-  duration_ms: 12.930139
+  duration_ms: 13.070037
   type: 'test'
   ...
 1..6
@@ -43,4 +43,4 @@ ok 6 - missing arguments print usage and exit 2
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 435.039185
+# duration_ms 410.863499

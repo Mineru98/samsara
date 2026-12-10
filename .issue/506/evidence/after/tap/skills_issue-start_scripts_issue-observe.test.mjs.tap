@@ -2,205 +2,205 @@ TAP version 13
 # Subtest: 중단된 워크트리 생성을 operations·doctor 가 복구 명령과 함께 보여 주고, 안내대로 하면 끝난다
 ok 1 - 중단된 워크트리 생성을 operations·doctor 가 복구 명령과 함께 보여 주고, 안내대로 하면 끝난다
   ---
-  duration_ms: 1744.674996
+  duration_ms: 1120.311969
   type: 'test'
   ...
 # Subtest: 살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 없는 lock 을 구분한다
 ok 2 - 살아 있는 소유자의 lock 과 회수 가능한 lock, 확인할 수 없는 lock 을 구분한다
   ---
-  duration_ms: 798.623483
+  duration_ms: 470.984191
   type: 'test'
   ...
 # Subtest: lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock 디렉터리나 파일을 거부한다
 ok 3 - lock 조회는 누락된 디렉터리를 만들지 않고 symlink 된 lock 디렉터리나 파일을 거부한다
   ---
-  duration_ms: 418.676701
+  duration_ms: 322.640682
   type: 'test'
   ...
 # Subtest: ~/.issue 가 링크 루프면 operations·locks 는 LOCK_UNSAFE_PATH 한 줄로 끝나고 doctor 는 [error] 진단과 조치를 낸다
 ok 4 - ~/.issue 가 링크 루프면 operations·locks 는 LOCK_UNSAFE_PATH 한 줄로 끝나고 doctor 는 [error] 진단과 조치를 낸다
   ---
-  duration_ms: 359.885225
+  duration_ms: 210.780826
   type: 'test'
   ...
 # Subtest: 저장소 .git/samsara 가 링크 루프면 doctor 는 ELOOP 대신 journal·locks 를 [error] 진단과 조치로 내고 exit 0 이다
 ok 5 - 저장소 .git/samsara 가 링크 루프면 doctor 는 ELOOP 대신 journal·locks 를 [error] 진단과 조치로 내고 exit 0 이다
   ---
-  duration_ms: 300.885729
+  duration_ms: 209.638122
   type: 'test'
   ...
 # Subtest: ~/.issue 가 파일이면 operations·locks 는 사유와 조치가 있는 LOCK_UNSAFE_PATH 한 줄이고 doctor 는 [error] 로 진단한다
 ok 6 - ~/.issue 가 파일이면 operations·locks 는 사유와 조치가 있는 LOCK_UNSAFE_PATH 한 줄이고 doctor 는 [error] 로 진단한다
   ---
-  duration_ms: 454.424341
+  duration_ms: 292.909337
   type: 'test'
   ...
 # Subtest: ~/.issue 나 ~/.issue/locks 에 쓸 수 없으면 doctor 만 [error] 로 진단하고 조회 명령은 그대로 읽는다
 ok 7 - ~/.issue 나 ~/.issue/locks 에 쓸 수 없으면 doctor 만 [error] 로 진단하고 조회 명령은 그대로 읽는다
   ---
-  duration_ms: 448.528612
+  duration_ms: 269.640765
   type: 'test'
   ...
 # Subtest: ~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 수 없어도 Node 원문 없이 doctor 는 [error] 진단과 exit 0 이다
 ok 8 - ~/.issue 가 대상 없는 symlink 거나 lock·Journal 폴더를 읽을 수 없어도 Node 원문 없이 doctor 는 [error] 진단과 exit 0 이다
   ---
-  duration_ms: 1256.457581
+  duration_ms: 838.25524
   type: 'test'
   ...
 # Subtest: 읽기 전용 파일 시스템(EROFS)이어도 doctor 는 원문 대신 lock·Journal 을 [error] 진단으로 낸다
 ok 9 - 읽기 전용 파일 시스템(EROFS)이어도 doctor 는 원문 대신 lock·Journal 을 [error] 진단으로 낸다
   ---
-  duration_ms: 294.3411
+  duration_ms: 210.252172
   type: 'test'
   ...
 # Subtest: ~/.issue 만 링크 루프여도 doctor 는 저장소 lock 을 계속 읽어 진행 중인 작업을 RECOVERY_REQUIRED 로 보고하지 않는다
 ok 10 - ~/.issue 만 링크 루프여도 doctor 는 저장소 lock 을 계속 읽어 진행 중인 작업을 RECOVERY_REQUIRED 로 보고하지 않는다
   ---
-  duration_ms: 532.268711
+  duration_ms: 373.352347
   type: 'test'
   ...
 # Subtest: 저장소 lock 파일이나 lock 폴더가 symlink 여도 doctor 는 그 경로만 LOCK_UNSAFE_PATH 진단으로 남기고 나머지를 진단한다
 ok 11 - 저장소 lock 파일이나 lock 폴더가 symlink 여도 doctor 는 그 경로만 LOCK_UNSAFE_PATH 진단으로 남기고 나머지를 진단한다
   ---
-  duration_ms: 494.521537
+  duration_ms: 340.437528
   type: 'test'
   ...
 # Subtest: agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다
 ok 12 - agents, doctor, operations, worktrees 와 생성 복구의 외부 오류에서 토큰을 가린다
   ---
-  duration_ms: 1521.091191
+  duration_ms: 1019.017594
   type: 'test'
   ...
 # Subtest: 진행 중인 작업은 active 로 보이고 복구 안내를 내지 않는다
 ok 13 - 진행 중인 작업은 active 로 보이고 복구 안내를 내지 않는다
   ---
-  duration_ms: 561.941677
+  duration_ms: 382.951987
   type: 'test'
   ...
 # Subtest: 각 명령의 --json 출력이 references/observe.md 의 구조와 같다
 ok 14 - 각 명령의 --json 출력이 references/observe.md 의 구조와 같다
   ---
-  duration_ms: 1589.447949
+  duration_ms: 1123.590078
   type: 'test'
   ...
 # Subtest: 조회 전후로 저장소·index·Journal·lock·scheduler 가 그대로다
 ok 15 - 조회 전후로 저장소·index·Journal·lock·scheduler 가 그대로다
   ---
-  duration_ms: 3942.51416
+  duration_ms: 2527.929014
   type: 'test'
   ...
 # Subtest: doctor 는 열린 이슈의 status:close 라벨을 잡고, 트래커 조회 실패는 확인 못 함으로 낸다
 ok 16 - doctor 는 열린 이슈의 status:close 라벨을 잡고, 트래커 조회 실패는 확인 못 함으로 낸다
   ---
-  duration_ms: 483.006484
+  duration_ms: 344.21733
   type: 'test'
   ...
 # Subtest: scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 queue·doctor 가 보여 준다
 ok 17 - scheduler 의 복구 대기·상한 초과·읽을 수 없는 파일을 queue·doctor 가 보여 준다
   ---
-  duration_ms: 305.831037
+  duration_ms: 174.094762
   type: 'test'
   ...
 # Subtest: 중단된 정리에서 워크트리가 사라져도 브랜치를 포함한 복구 명령을 안내한다
 ok 18 - 중단된 정리에서 워크트리가 사라져도 브랜치를 포함한 복구 명령을 안내한다
   ---
-  duration_ms: 184.261841
+  duration_ms: 142.327207
   type: 'test'
   ...
 # Subtest: agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 이슈·같은 역할만 겹친다고 본다
 ok 19 - agents 는 이슈·워크트리 대응을 보여 주고 --for 는 같은 이슈·같은 역할만 겹친다고 본다
   ---
-  duration_ms: 1604.694578
+  duration_ms: 1033.410026
   type: 'test'
   ...
 # Subtest: 이슈를 모르는 작업은 워크트리 lock 을 쥔 프로세스가 살아 있으면 진행 중이다
 ok 20 - 이슈를 모르는 작업은 워크트리 lock 을 쥔 프로세스가 살아 있으면 진행 중이다
   ---
-  duration_ms: 342.447867
+  duration_ms: 253.3055
   type: 'test'
   ...
 # Subtest: lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock 이 아니라 대기로 보인다
 ok 21 - lock 을 기다리는 대기자의 pending 기록은 사용 중인 lock 이 아니라 대기로 보인다
   ---
-  duration_ms: 734.179903
+  duration_ms: 450.559911
   type: 'test'
   ...
 # Subtest: overview 는 선행 관계가 있는 묶음의 의존 그래프와 이슈별 상태를 함께 낸다
 ok 22 - overview 는 선행 관계가 있는 묶음의 의존 그래프와 이슈별 상태를 함께 낸다
   ---
-  duration_ms: 1325.524419
+  duration_ms: 937.546581
   type: 'test'
   ...
 # Subtest: \#471 overview 는 본문에는 없고 Blocked by 에만 있는 선행도 간선으로 보고 ready 에서 뺀다(gate 와 같은 판정)
 ok 23 - \#471 overview 는 본문에는 없고 Blocked by 에만 있는 선행도 간선으로 보고 ready 에서 뺀다(gate 와 같은 판정)
   ---
-  duration_ms: 199.375422
+  duration_ms: 157.749619
   type: 'test'
   ...
 # Subtest: overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다
 ok 24 - overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다
   ---
-  duration_ms: 1157.477769
+  duration_ms: 729.535671
   type: 'test'
   ...
 # Subtest: overview 는 손상된 review.json·scheduler 이력에서도 멈추지 않는다
 ok 25 - overview 는 손상된 review.json·scheduler 이력에서도 멈추지 않는다
   ---
-  duration_ms: 1010.030296
+  duration_ms: 717.54725
   type: 'test'
   ...
 # Subtest: overview 의 --json 출력이 references/observe.md 의 구조와 같다
 ok 26 - overview 의 --json 출력이 references/observe.md 의 구조와 같다
   ---
-  duration_ms: 940.876621
+  duration_ms: 641.722357
   type: 'test'
   ...
 # Subtest: \#355 손상·무효 설정은 doctor 가 settings [error] 와 조치로 알린다
 ok 27 - \#355 손상·무효 설정은 doctor 가 settings [error] 와 조치로 알린다
   ---
-  duration_ms: 1021.640441
+  duration_ms: 641.205461
   type: 'test'
   ...
 # Subtest: \#355 타입이 틀린 설정에 든 credential 값은 doctor 텍스트·JSON 출력에 남지 않는다
 ok 28 - \#355 타입이 틀린 설정에 든 credential 값은 doctor 텍스트·JSON 출력에 남지 않는다
   ---
-  duration_ms: 674.265923
+  duration_ms: 606.181569
   type: 'test'
   ...
 # Subtest: \#355 손상 scheduler 파일만 있으면 queue 가 "기록이 없다"를 함께 내지 않고 doctor 요약이 손상 수를 센다
 ok 29 - \#355 손상 scheduler 파일만 있으면 queue 가 "기록이 없다"를 함께 내지 않고 doctor 요약이 손상 수를 센다
   ---
-  duration_ms: 214.421323
+  duration_ms: 152.713857
   type: 'test'
   ...
 # Subtest: \#355 허용값 밖 status 항목은 손상으로 보고하고 나머지 항목과 overview 는 그대로 보여 준다
 ok 30 - \#355 허용값 밖 status 항목은 손상으로 보고하고 나머지 항목과 overview 는 그대로 보여 준다
   ---
-  duration_ms: 467.962987
+  duration_ms: 386.811047
   type: 'test'
   ...
 # Subtest: \#355 Journal 디렉터리가 dangling symlink 면 operations 는 exit 1 이고 doctor 는 [error] 진단으로 내며 코드를 한 번만 적는다
 ok 31 - \#355 Journal 디렉터리가 dangling symlink 면 operations 는 exit 1 이고 doctor 는 [error] 진단으로 내며 코드를 한 번만 적는다
   ---
-  duration_ms: 265.986342
+  duration_ms: 206.266196
   type: 'test'
   ...
 # Subtest: \#355 읽을 권한이 없는 Journal 파일은 읽지 못한 파일로 세고 나머지 기록을 보인다
 ok 32 - \#355 읽을 권한이 없는 Journal 파일은 읽지 못한 파일로 세고 나머지 기록을 보인다
   ---
-  duration_ms: 326.489354
+  duration_ms: 298.601806
   type: 'test'
   ...
 # Subtest: \#355 doctor(비오프라인 포함)는 사용자 설정을 쓰지 않는다: 내용·mtime 이 그대로다
 ok 33 - \#355 doctor(비오프라인 포함)는 사용자 설정을 쓰지 않는다: 내용·mtime 이 그대로다
   ---
-  duration_ms: 538.213695
+  duration_ms: 399.50368
   type: 'test'
   ...
 # Subtest: \#355 legacy 설정만 있으면 doctor 는 옮기지 않고 "이전 필요" 로 보고한다
 ok 34 - \#355 legacy 설정만 있으면 doctor 는 옮기지 않고 "이전 필요" 로 보고한다
   ---
-  duration_ms: 428.523701
+  duration_ms: 207.742917
   type: 'test'
   ...
 1..34
@@ -211,4 +211,4 @@ ok 34 - \#355 legacy 설정만 있으면 doctor 는 옮기지 않고 "이전 필
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 27000.757329
+# duration_ms 18255.494139

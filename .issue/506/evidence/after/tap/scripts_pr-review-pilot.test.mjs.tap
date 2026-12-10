@@ -2,115 +2,115 @@ TAP version 13
 # Subtest: classifies findings without saving free-form text
 ok 1 - classifies findings without saving free-form text
   ---
-  duration_ms: 1872.516969
+  duration_ms: 1840.720894
   type: 'test'
   ...
 # Subtest: marks unrecognized findings without saving their contents
 ok 2 - marks unrecognized findings without saving their contents
   ---
-  duration_ms: 1812.604337
+  duration_ms: 1855.588788
   type: 'test'
   ...
 # Subtest: marks mixed classified and unrecognized findings as partial
 ok 3 - marks mixed classified and unrecognized findings as partial
   ---
-  duration_ms: 1871.788959
+  duration_ms: 1885.939851
   type: 'test'
   ...
 # Subtest: marks unbulleted text mixed with classified findings as partial
 ok 4 - marks unbulleted text mixed with classified findings as partial
   ---
-  duration_ms: 1818.430042
+  duration_ms: 1829.408246
   type: 'test'
   ...
 # Subtest: does not classify fenced, indented, or quoted examples as findings
 ok 5 - does not classify fenced, indented, or quoted examples as findings
   ---
-  duration_ms: 1946.040887
+  duration_ms: 1845.485722
   type: 'test'
   ...
 # Subtest: does not classify a fenced example inside a list
 ok 6 - does not classify a fenced example inside a list
   ---
-  duration_ms: 1753.600879
+  duration_ms: 1825.410803
   type: 'test'
   ...
 # Subtest: resumes findings and receipt fields after an indented list fence closes
 ok 7 - resumes findings and receipt fields after an indented list fence closes
   ---
-  duration_ms: 1858.630182
+  duration_ms: 1953.631991
   type: 'test'
   ...
 # Subtest: does not classify code indented with spaces and a tab
 ok 8 - does not classify code indented with spaces and a tab
   ---
-  duration_ms: 1844.781885
+  duration_ms: 1898.668745
   type: 'test'
   ...
 # Subtest: does not treat arbitrary location text as a file path
 ok 9 - does not treat arbitrary location text as a file path
   ---
-  duration_ms: 1803.967274
+  duration_ms: 1928.523434
   type: 'test'
   ...
 # Subtest: distinguishes no findings from an unclassified finding
 ok 10 - distinguishes no findings from an unclassified finding
   ---
-  duration_ms: 1950.168064
+  duration_ms: 1895.851798
   type: 'test'
   ...
 # Subtest: ignores quoted and fenced markers, retaining a real receipt
 ok 11 - ignores quoted and fenced markers, retaining a real receipt
   ---
-  duration_ms: 1863.321797
+  duration_ms: 1763.763448
   type: 'test'
   ...
 # Subtest: rejects duplicate and invalid receipt fields rather than trusting them
 ok 12 - rejects duplicate and invalid receipt fields rather than trusting them
   ---
-  duration_ms: 1805.972137
+  duration_ms: 1794.951496
   type: 'test'
   ...
 # Subtest: rejects malformed head and verdict without discarding valid fields
 ok 13 - rejects malformed head and verdict without discarding valid fields
   ---
-  duration_ms: 1730.115355
+  duration_ms: 1900.556658
   type: 'test'
   ...
 # Subtest: preserves a BLOCK verdict
 ok 14 - preserves a BLOCK verdict
   ---
-  duration_ms: 1807.640017
+  duration_ms: 2024.239506
   type: 'test'
   ...
 # Subtest: reports unavailable head repository as unknown fork status
 ok 15 - reports unavailable head repository as unknown fork status
   ---
-  duration_ms: 1750.728144
+  duration_ms: 1853.366503
   type: 'test'
   ...
 # Subtest: discards suspected secrets in free-form findings
 ok 16 - discards suspected secrets in free-form findings
   ---
-  duration_ms: 1766.629926
+  duration_ms: 1894.252738
   type: 'test'
   ...
 # Subtest: checks output fields outside findings before writing JSON
 ok 17 - checks output fields outside findings before writing JSON
   ---
-  duration_ms: 1902.36844
+  duration_ms: 1924.319936
   type: 'test'
   ...
 # Subtest: discards quoted credential assignments in findings
 ok 18 - discards quoted credential assignments in findings
   ---
-  duration_ms: 1811.227569
+  duration_ms: 1741.246519
   type: 'test'
   ...
 # Subtest: does not echo a failing GitHub command output
 ok 19 - does not echo a failing GitHub command output
   ---
-  duration_ms: 55.452239
+  duration_ms: 75.571366
   type: 'test'
   ...
 1..19
@@ -121,4 +121,4 @@ ok 19 - does not echo a failing GitHub command output
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 33069.268137
+# duration_ms 33786.381289

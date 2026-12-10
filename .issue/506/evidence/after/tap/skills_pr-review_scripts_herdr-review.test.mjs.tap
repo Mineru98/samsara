@@ -2,164 +2,164 @@ TAP version 13
 # Subtest: authenticated worker returns real runClaude completion without exposing input
 ok 1 - authenticated worker returns real runClaude completion without exposing input
   ---
-  duration_ms: 74.26531
+  duration_ms: 66.18047
   type: 'test'
   ...
 # Subtest: worker rejects tool events via existing runClaude
 ok 2 - worker rejects tool events via existing runClaude
   ---
-  duration_ms: 49.698656
+  duration_ms: 62.320528
   type: 'test'
   ...
 # Subtest: old herdr rejects --json before launch and falls back, while unrelated failures hold
 ok 3 - old herdr rejects --json before launch and falls back, while unrelated failures hold
   ---
-  duration_ms: 201.974394
+  duration_ms: 152.190084
   type: 'test'
   ...
 # Subtest: fallback only when unavailable before launch
 ok 4 - fallback only when unavailable before launch
   ---
-  duration_ms: 1.039033
+  duration_ms: 2.378851
   type: 'test'
   ...
 # Subtest: unknown launch outcome holds without fallback or resubmission
 ok 5 - unknown launch outcome holds without fallback or resubmission
   ---
-  duration_ms: 1.302347
+  duration_ms: 3.155764
   type: 'test'
   ...
 # Subtest: unauthenticated socket cannot receive the input
 ok 6 - unauthenticated socket cannot receive the input
   ---
-  duration_ms: 1.800991
+  duration_ms: 4.826822
   type: 'test'
   ...
 # Subtest: preflight error holds without launching or falling back
 ok 7 - preflight error holds without launching or falling back
   ---
-  duration_ms: 0.617285
+  duration_ms: 1.656978
   type: 'test'
   ...
 # Subtest: common runner reservation blocks another caller and survives an unknown launch
 ok 8 - common runner reservation blocks another caller and survives an unknown launch
   ---
-  duration_ms: 163.780202
+  duration_ms: 171.376157
   type: 'test'
   ...
 # Subtest: duplicate request while launch is pending is held
 ok 9 - duplicate request while launch is pending is held
   ---
-  duration_ms: 204.439423
+  duration_ms: 204.072967
   type: 'test'
   ...
 # Subtest: worker routing mismatch holds before any input and hides environment secrets
 ok 10 - worker routing mismatch holds before any input and hides environment secrets
   ---
-  duration_ms: 26.472798
+  duration_ms: 24.542896
   type: 'test'
   ...
 # Subtest: matching worker environment delivers input to the CLI
 ok 11 - matching worker environment delivers input to the CLI
   ---
-  duration_ms: 56.859435
+  duration_ms: 57.305994
   type: 'test'
   ...
 # Subtest: a new pane shell environment does not block worker input while routing and authentication changes do
     # Subtest: matching
     ok 1 - matching
       ---
-      duration_ms: 66.908016
+      duration_ms: 78.659125
       type: 'test'
       ...
     # Subtest: endpoint
     ok 2 - endpoint
       ---
-      duration_ms: 22.792415
+      duration_ms: 42.626999
       type: 'test'
       ...
     # Subtest: authentication
     ok 3 - authentication
       ---
-      duration_ms: 23.136017
+      duration_ms: 23.998079
       type: 'test'
       ...
     # Subtest: proxy
     ok 4 - proxy
       ---
-      duration_ms: 37.965998
+      duration_ms: 36.594255
       type: 'test'
       ...
     # Subtest: provider
     ok 5 - provider
       ---
-      duration_ms: 25.719783
+      duration_ms: 23.830559
       type: 'test'
       ...
     # Subtest: telemetry
     ok 6 - telemetry
       ---
-      duration_ms: 41.712653
+      duration_ms: 44.748458
       type: 'test'
       ...
     # Subtest: TLS
     ok 7 - TLS
       ---
-      duration_ms: 24.568254
+      duration_ms: 41.401862
       type: 'test'
       ...
     # Subtest: different CLI realpath
     ok 8 - different CLI realpath
       ---
-      duration_ms: 41.646733
+      duration_ms: 39.953331
       type: 'test'
       ...
     # Subtest: different wrapper realpath
     ok 9 - different wrapper realpath
       ---
-      duration_ms: 27.034482
+      duration_ms: 24.82064
       type: 'test'
       ...
     # Subtest: different HOME
     ok 10 - different HOME
       ---
-      duration_ms: 39.929134
+      duration_ms: 27.886724
       type: 'test'
       ...
     # Subtest: different CLI config
     ok 11 - different CLI config
       ---
-      duration_ms: 41.56686
+      duration_ms: 27.205587
       type: 'test'
       ...
     # Subtest: different shell variables and PATH with same CLI
     ok 12 - different shell variables and PATH with same CLI
       ---
-      duration_ms: 57.712611
+      duration_ms: 58.347804
       type: 'test'
       ...
     1..12
 ok 12 - a new pane shell environment does not block worker input while routing and authentication changes do
   ---
-  duration_ms: 455.137457
+  duration_ms: 475.048406
   type: 'test'
   ...
 # Subtest: worker routing hold permits a later matching retry
 ok 13 - worker routing hold permits a later matching retry
   ---
-  duration_ms: 93.293005
+  duration_ms: 94.082569
   type: 'test'
   ...
 # Subtest: fallback holds on CLI realpath or HOME change before calling CLI
 ok 14 - fallback holds on CLI realpath or HOME change before calling CLI
   ---
-  duration_ms: 3.813264
+  duration_ms: 8.003723
   type: 'test'
   ...
 # Subtest: fallback routing mismatch holds before calling CLI
 ok 15 - fallback routing mismatch holds before calling CLI
   ---
-  duration_ms: 0.76575
+  duration_ms: 1.874242
   type: 'test'
   ...
 1..15
@@ -170,4 +170,4 @@ ok 15 - fallback routing mismatch holds before calling CLI
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1378.881045
+# duration_ms 1387.833342

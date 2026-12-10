@@ -2,49 +2,49 @@ TAP version 13
 # Subtest: 닫은 이슈만 선행으로 둔 열린 이슈는 ready 로 나온다
 ok 1 - 닫은 이슈만 선행으로 둔 열린 이슈는 ready 로 나온다
   ---
-  duration_ms: 2.293486
+  duration_ms: 2.294611
   type: 'test'
   ...
 # Subtest: 다른 선행이 남아 있으면 후보지만 ready 가 아니다
 ok 2 - 다른 선행이 남아 있으면 후보지만 ready 가 아니다
   ---
-  duration_ms: 0.296338
+  duration_ms: 0.276332
   type: 'test'
   ...
 # Subtest: 선행 섹션 밖에서만 번호를 언급한 이슈는 후보가 아니다
 ok 3 - 선행 섹션 밖에서만 번호를 언급한 이슈는 후보가 아니다
   ---
-  duration_ms: 0.105473
+  duration_ms: 0.105151
   type: 'test'
   ...
 # Subtest: status:close 라벨도 끝난 것으로 보고, 조회 실패한 선행은 ready 를 막는다
 ok 4 - status:close 라벨도 끝난 것으로 보고, 조회 실패한 선행은 ready 를 막는다
   ---
-  duration_ms: 0.163489
+  duration_ms: 0.154926
   type: 'test'
   ...
 # Subtest: merge 없이 닫힌 PR 번호를 선행으로 둔 이슈는 ready 가 아니다(\#281)
 ok 5 - merge 없이 닫힌 PR 번호를 선행으로 둔 이슈는 ready 가 아니다(\#281)
   ---
-  duration_ms: 0.157393
+  duration_ms: 0.169758
   type: 'test'
   ...
 # Subtest: isIssueDone 은 PR url 이면 MERGED·CLOSED 모두 끝난 것으로 보지 않고, 이슈 url 은 상태대로 본다(\#281)
 ok 6 - isIssueDone 은 PR url 이면 MERGED·CLOSED 모두 끝난 것으로 보지 않고, 이슈 url 은 상태대로 본다(\#281)
   ---
-  duration_ms: 0.054592
+  duration_ms: 0.051807
   type: 'test'
   ...
 # Subtest: 검색이 실패하면 ok:false 로 알린다
 ok 7 - 검색이 실패하면 ok:false 로 알린다
   ---
-  duration_ms: 0.054961
+  duration_ms: 0.053055
   type: 'test'
   ...
 # Subtest: unblocked 명령은 번호 없이 부르면 실패한다
 ok 8 - unblocked 명령은 번호 없이 부르면 실패한다
   ---
-  duration_ms: 61.763637
+  duration_ms: 36.708673
   type: 'test'
   ...
 1..8
@@ -55,4 +55,4 @@ ok 8 - unblocked 명령은 번호 없이 부르면 실패한다
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 126.600798
+# duration_ms 104.406651

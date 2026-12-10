@@ -2,85 +2,85 @@ TAP version 13
 # Subtest: dry-run 은 기본 브랜치가 기록되지 않은 저장소에서 파일·ref·홈 설정을 바꾸지 않는다
 ok 1 - dry-run 은 기본 브랜치가 기록되지 않은 저장소에서 파일·ref·홈 설정을 바꾸지 않는다
   ---
-  duration_ms: 268.251625
+  duration_ms: 266.657746
   type: 'test'
   ...
 # Subtest: dry-run 은 children 배치이고 .gitignore 에 .issue 블록이 없는 저장소에서 파일·ref·홈 설정을 바꾸지 않는다
 ok 2 - dry-run 은 children 배치이고 .gitignore 에 .issue 블록이 없는 저장소에서 파일·ref·홈 설정을 바꾸지 않는다
   ---
-  duration_ms: 273.303908
+  duration_ms: 296.246038
   type: 'test'
   ...
 # Subtest: dry-run 은 legacy 설정만 있는 홈 디렉터리에서 파일·ref·홈 설정을 바꾸지 않는다
 ok 3 - dry-run 은 legacy 설정만 있는 홈 디렉터리에서 파일·ref·홈 설정을 바꾸지 않는다
   ---
-  duration_ms: 268.638749
+  duration_ms: 293.175443
   type: 'test'
   ...
 # Subtest: 블록 없는 children 배치에서 하위 .gitignore negation 이 있으면 dry-run 도 실제 실행처럼 실패한다
 ok 4 - 블록 없는 children 배치에서 하위 .gitignore negation 이 있으면 dry-run 도 실제 실행처럼 실패한다
   ---
-  duration_ms: 275.530199
+  duration_ms: 243.422595
   type: 'test'
   ...
 # Subtest: 루트 .gitignore 가 심볼릭 링크면 dry-run 은 링크 대상을 고치지 않고 실제 실행과 같은 판정을 낸다
 ok 5 - 루트 .gitignore 가 심볼릭 링크면 dry-run 은 링크 대상을 고치지 않고 실제 실행과 같은 판정을 낸다
   ---
-  duration_ms: 261.399266
+  duration_ms: 249.588343
   type: 'test'
   ...
 # Subtest: 경로상의 하위 .gitignore 가 디렉터리면 dry-run 도 실제 실행처럼 성공한다
 ok 6 - 경로상의 하위 .gitignore 가 디렉터리면 dry-run 도 실제 실행처럼 성공한다
   ---
-  duration_ms: 434.385848
+  duration_ms: 442.354761
   type: 'test'
   ...
 # Subtest: 워크트리 경로에 디렉터리가 있으면 dry-run 도 실제 실행처럼 PATH_EXISTS 로 실패한다
 ok 7 - 워크트리 경로에 디렉터리가 있으면 dry-run 도 실제 실행처럼 PATH_EXISTS 로 실패한다
   ---
-  duration_ms: 337.014467
+  duration_ms: 310.03504
   type: 'test'
   ...
 # Subtest: 워크트리 경로에 깨진 심볼릭 링크가 있으면 dry-run 도 실제 실행처럼 PATH_EXISTS 로 실패한다
 ok 8 - 워크트리 경로에 깨진 심볼릭 링크가 있으면 dry-run 도 실제 실행처럼 PATH_EXISTS 로 실패한다
   ---
-  duration_ms: 311.263886
+  duration_ms: 348.743755
   type: 'test'
   ...
 # Subtest: 블록 없는 children 경로를 일반 파일이 차지하면 dry-run 도 PATH_EXISTS 로 실패한다
 ok 9 - 블록 없는 children 경로를 일반 파일이 차지하면 dry-run 도 PATH_EXISTS 로 실패한다
   ---
-  duration_ms: 674.221816
+  duration_ms: 639.932849
   type: 'test'
   ...
 # Subtest: .issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다
 ok 10 - .issue 가 저장소 밖을 가리키는 심볼릭 링크면 dry-run 도 실제 실행처럼 실패한다
   ---
-  duration_ms: 221.425863
+  duration_ms: 242.135492
   type: 'test'
   ...
 # Subtest: 실제 실행은 기본 브랜치를 .issue/settings.json 에 기록한다
 ok 11 - 실제 실행은 기본 브랜치를 .issue/settings.json 에 기록한다
   ---
-  duration_ms: 348.68202
+  duration_ms: 332.575441
   type: 'test'
   ...
 # Subtest: 실제 실행은 children 배치에서 .gitignore 에 .issue 블록을 추가한다
 ok 12 - 실제 실행은 children 배치에서 .gitignore 에 .issue 블록을 추가한다
   ---
-  duration_ms: 294.248914
+  duration_ms: 305.570832
   type: 'test'
   ...
 # Subtest: 실제 실행은 legacy 홈 설정을 ~/.issue 로 옮긴다
 ok 13 - 실제 실행은 legacy 홈 설정을 ~/.issue 로 옮긴다
   ---
-  duration_ms: 325.826086
+  duration_ms: 312.174709
   type: 'test'
   ...
 # Subtest: dry-run 이 알려 준 경로·브랜치로 실제 실행이 워크트리를 만든다
 ok 14 - dry-run 이 알려 준 경로·브랜치로 실제 실행이 워크트리를 만든다
   ---
-  duration_ms: 463.877117
+  duration_ms: 432.193574
   type: 'test'
   ...
 1..14
@@ -91,4 +91,4 @@ ok 14 - dry-run 이 알려 준 경로·브랜치로 실제 실행이 워크트�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 4813.982978
+# duration_ms 4787.06297
