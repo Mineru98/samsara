@@ -103,6 +103,12 @@ if (sub === 'issue view') {
   const issue = state.issues.find((item) => item.number === Number(args[2]));
   if (!issue) fail('GraphQL: Could not resolve to an issue or pull request');
   if (value('--json').includes('blockedBy')) return json({ url: issue.url, parent: null, subIssues: list(), blockedBy: list(issue.blockedBy), blocking: list(issue.blocking) });
+  if (state.concurrentStatus?.on === 'view' && state.concurrentStatus.number === issue.number) {
+    const snapshot = JSON.parse(JSON.stringify(issue));
+    issue.labels.push({ name: state.concurrentStatus.label });
+    delete state.concurrentStatus; save();
+    return json(snapshot);
+  }
   if (state.raceEdit && !state.raceEdit.injected && issue.title === state.raceEdit.title && state.issues.length === 5) {
     const snapshot = { ...issue };
     issue.body += state.raceEdit.text;
@@ -144,6 +150,10 @@ if (sub === 'issue edit') {
       issue.labels = issue.labels.filter(label => label.name !== 'version:1.2.3');
       delete state.removeLabelAfterMilestone;
     }
+  }
+  if (state.concurrentStatus?.on === 'edit' && state.concurrentStatus.number === issue.number && values('--add-label').length) {
+    issue.labels.push({ name: state.concurrentStatus.label });
+    delete state.concurrentStatus;
   }
   for (const name of values('--add-label')) if (!issue.labels.some((label) => label.name === name)) issue.labels.push({ name });
   for (const name of values('--remove-label')) issue.labels = issue.labels.filter((label) => label.name !== name);
@@ -1993,6 +2003,22 @@ test('상태 라벨이 없는 불확실 이슈는 채택할 때 status:open을 �
   const project = f.run('project', '--name', '계획'); assert.equal(project.status, 0, output(project));
   const sync = f.run('sync'); assert.equal(sync.status, 0, output(sync));
   assert.equal(createCalls(f.state()).filter(call => call.args.includes(remote.title)).length, 1);
+});
+
+for (const on of ['view', 'edit']) test(`채택 중 다른 클라이언트가 상태 라벨을 붙이면(${on}) 중복을 남기지 않고 ledger를 확정하지 않는다`, (t) => {
+  const f = registrationFixture(t, { malformedTitle: '[Plugin] 연결', malformedMissingStatus: true });
+  assert.notEqual(f.run('register').status, 0);
+  const ledgerFile = path.join(f.dir, 'ledger.json'), originalLedger = readFileSync(ledgerFile);
+  const state = f.state(), remote = issueFor(f, state, 'P03');
+  state.concurrentStatus = { on, number: remote.number, label: 'status:review' }; f.save(state);
+  const rejected = f.run('resolve', 'P03', '--adopt', String(remote.number));
+  assert.notEqual(rejected.status, 0, output(rejected));
+  assert.deepEqual(issueFor(f, f.state(), 'P03').labels.map(label => label.name).filter(name => name.startsWith('status:')), ['status:review']);
+  assert.deepEqual(readFileSync(ledgerFile), originalLedger);
+  assert.match(output(rejected), /수동/);
+  const adopted = f.run('resolve', 'P03', '--adopt', String(remote.number));
+  assert.equal(adopted.status, 0, output(adopted));
+  assert.deepEqual(issueFor(f, f.state(), 'P03').labels.map(label => label.name).filter(name => name.startsWith('status:')), ['status:review']);
 });
 
 test('채택은 유효한 현재 상태를 보존하고 중복 또는 알 수 없는 상태를 거부한다', (t) => {
