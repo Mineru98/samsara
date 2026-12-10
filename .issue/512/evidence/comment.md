@@ -1,7 +1,7 @@
 ## 작업 요약
 
 - 실행별 리뷰 결과의 finding 경로와 줄 범위를 리뷰 대상 커밋의 실제 파일과 대조합니다.
-- 대상 커밋에서 삭제된 파일을 지적하면 merge-base 의 파일과 줄로 검증합니다.
+- 대상 커밋에서 삭제된 파일을 지적하면 merge-base 의 파일과 줄로 검증합니다. 같은 경로가 디렉터리로 바뀐 경우(파일→디렉터리 분리)도 삭제로 봅니다.
 - 검증에 실패한 결과는 `finish-fallback` 에서 `failed` 가 되고, `record` 는 exit 2 로 끝나 기존 `review.json` 을 덮어쓰지 않습니다.
 
 ## 변경 전후
@@ -24,7 +24,8 @@
 - RED: 새 테스트 3건이 구현 전에 실패(`before/red-tests.txt`, 55건 중 52 통과·3 실패)
 - GREEN: 같은 명령 55건 모두 통과(`after/tests.txt`). 변경 전 기준선은 52건 모두 통과(`before/tests.txt`)
 - `node --test skills/issue-review/scripts/*.test.mjs skills/pr-review/scripts/*.test.mjs`: 242건 모두 통과
-- `sh scripts/release-check.sh`: `RELEASE_CHECK=pass`. 전체 `*.test.mjs` 2,546건 중 2,544건 통과, 실패 0건, `pwsh` 미설치로 2건 건너뜀. verify-distribution pass 12, fail 0, not-run 2(T40)
+- 리뷰 보정(파일→디렉터리 전환): 회귀 테스트가 수정 전 `fallback_result_invalid` 로 실패하고, 수정 후 issue-review 테스트 56건 모두 통과
+- `sh scripts/release-check.sh` @ `01ea4a5`(origin/main `10e55c0` merge 후): `RELEASE_CHECK=pass`. 전체 `*.test.mjs` 2,547건 중 2,545건 통과, 실패 0건, `pwsh` 미설치로 2건 건너뜀. verify-distribution pass 12, fail 0, not-run 2(T40)(`after/release-check.txt`)
 - 독립 코드 리뷰: critical 0건, high 0건, medium 0건, low 2건. 대상 9개 파일 중 `.mjs` 6개를 검토하고 생성 bundle JSON 3개는 생성기 `--check` 통과로 갈음
 - 이 리뷰 결과도 새 위치 검증을 통과해 기록됐습니다.
 - Linux에서 실행했으며 macOS·Windows는 검증하지 않음
