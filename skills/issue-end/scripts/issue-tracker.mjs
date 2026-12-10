@@ -316,7 +316,8 @@ function githubTracker(root, cfg) {
     }
     for (const l of remove) {
       const r = rest('DELETE', `${number}/labels/${encodeURIComponent(l)}`);
-      if (r.code !== 0) return r;
+      // 이미 없는 라벨은 지운 것과 같다. gh issue edit 도 성공으로 본다
+      if (r.code !== 0 && !/HTTP 404/.test(r.err ?? '')) return r;
     }
     return { code: 0, err: '' };
   };

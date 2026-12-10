@@ -53,11 +53,19 @@ function ghJson(args, cwd, valid) {
 const ghList = (args, cwd, valid) => ghJson(args, cwd, (list) => Array.isArray(list)
   && list.every((item) => item && typeof item === 'object' && valid(item)));
 
-/** 판정할 PR 의 merge 상태·check·파일. GitHub 는 push·base 이동 뒤 mergeable 을 늦게 다시 계산한다. UNKNOWN 이면 다시 묻는다. */
-function prDetail(root, number) {
+/**
+ * 판정할 PR 들의 merge 상태·check·파일. GitHub 는 push·base 이동 뒤 mergeable 을 늦게 다시 계산한다.
+ * UNKNOWN 인 PR 만 모아 다시 묻고, 기다림은 회차마다 한 번이라 PR 수와 관계없이 최대 (UNKNOWN_RETRIES-1)×UNKNOWN_WAIT_MS 다.
+ */
+function prDetails(root, numbers) {
+  const details = new Map();
+  let pending = numbers;
   for (let attempt = 1; ; attempt += 1) {
-    const detail = ghJson(['pr', 'view', String(number), '--json', PR_DETAIL_FIELDS], root, (d) => named(d?.files, 'path'));
-    if (detail.mergeable !== 'UNKNOWN' || attempt === UNKNOWN_RETRIES) return detail;
+    for (const n of pending) {
+      details.set(n, ghJson(['pr', 'view', String(n), '--json', PR_DETAIL_FIELDS], root, (d) => named(d?.files, 'path')));
+    }
+    pending = pending.filter((n) => details.get(n).mergeable === 'UNKNOWN');
+    if (!pending.length || attempt === UNKNOWN_RETRIES) return details;
     sleep(UNKNOWN_WAIT_MS);
   }
 }
@@ -111,6 +119,11 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 /** 분류만 한다. gh 조회가 실패하면 CandidatesError 를 던진다. */
 export function classifyCandidates(root, { base, live = [], owned = [], merging = false, skill = '/issue-merge' }) {
   const prs = ghList(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_LIST_FIELDS], root, (pr) => typeof pr.headRefName === 'string');
+  // 이슈 번호가 없거나, 맡지 않았거나, base 가 다른 PR 은 제외가 정해져 상세를 읽지 않는다
+  const details = prDetails(root, prs.filter((pr) => {
+    const n = issueNo(pr.headRefName);
+    return n !== null && owned.includes(n) && pr.baseRefName === base;
+  }).map((pr) => pr.number));
   const issues = new Map(ghList(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root, (issue) => named(issue.labels, 'name'))
     .map((i) => [i.number, i]));
   const worktrees = worktreesByBranch(root);
@@ -141,8 +154,7 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
     if (live.includes(n)) hold.push('tab 이 아직 작업 중');
     if (pr.baseRefName !== base) exclude.push(`base 가 ${pr.baseRefName}`);
     if (pr.isDraft) hold.push('draft PR');
-    // 제외가 이미 정해진 PR 은 상세를 읽지 않는다. 판정에 쓰이지 않는 무거운 조회다.
-    const detail = exclude.length ? null : prDetail(root, pr.number);
+    const detail = details.get(pr.number) ?? null;
     if (detail) {
       if (detail.mergeable !== 'MERGEABLE') hold.push(`mergeable=${detail.mergeable}`);
       if (!CLEAN_STATES.includes(detail.mergeStateStatus)) hold.push(`mergeState=${detail.mergeStateStatus}`);

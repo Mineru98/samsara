@@ -38,6 +38,12 @@ switch (cmd) {
   case 'pr view': {
     const p = s.prs.find((x) => x.number === n);
     if (!p) process.exit(1);
+    // unknownOnce 의 PR 은 첫 상세 조회에서만 mergeable=UNKNOWN 이다(GitHub 가 아직 계산 중). 조회 횟수를 남긴다
+    if (failKey === 'pr view detail') {
+      s.detailViews = [...(s.detailViews ?? []), n];
+      if ((s.unknownOnce ?? []).includes(n) && s.detailViews.filter((x) => x === n).length === 1) p.mergeable = 'UNKNOWN';
+      fs.writeFileSync(process.env.GH_STATE, JSON.stringify({ ...s, prs: s.prs.map((x) => (x.number === n ? { ...x, mergeable: 'MERGEABLE' } : x)) }));
+    }
     out({ ...p, number: n, state: s.prState[n] ?? 'OPEN', headRefName: p.headRefName, headRefOid: p.headRefOid,
       baseRefName: p.baseRefName, baseRefOid: s.baseOid, body: '', mergeCommit: null });
     break;
@@ -318,6 +324,24 @@ test('gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T
     assert.match(r.stderr, /GH_QUERY_FAILED: gh .*HTTP 502/);
     assert.equal(r.json, null);
   }
+});
+
+test('#504 mergeable 이 UNKNOWN 인 PR 이 여럿이어도 그 PR 만 다시 묻고 기다림은 회차마다 한 번이다', changed, (t) => {
+  const w = world({ branches: ['feat/1-a', 'feat/2-b', 'feat/3-c'] });
+  t.after(w.cleanup);
+  for (const n of [1, 2, 3]) w.addIssue(n);
+  w.addPr(101, 'feat/1-a');
+  w.addPr(102, 'feat/2-b');
+  w.addPr(103, 'feat/3-c');
+  w.state.unknownOnce = [101, 102];
+  w.save();
+  const started = Date.now();
+  const r = candidates(w, ['--owned', '1', '2', '3']);
+  const elapsed = Date.now() - started;
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.rows.map((x) => [x.pr, x.verdict]), [[101, 'MERGE'], [102, 'MERGE'], [103, 'MERGE']]);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh.json'), 'utf8')).detailViews, [101, 102, 103, 101, 102]);
+  assert.ok(elapsed < 9000, `UNKNOWN PR 두 개가 5초씩 따로 기다리지 않는다: ${elapsed}ms`);
 });
 
 test('git 조회가 실패하면 로컬 검사를 건너뛰지 않고 HOLD 다(R-03)', changed, (t) => {

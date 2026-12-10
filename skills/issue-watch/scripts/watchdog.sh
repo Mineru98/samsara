@@ -224,7 +224,7 @@ check_issues() {
   # REST 목록에는 PR 이 섞이고 state 가 소문자다. PR 은 거르고 state 는 대문자로 맞춘다.
   # 응답의 이슈(본문·라벨·관계 요약 포함)는 이번 회차 캐시에 두어 선행 이슈 게이트가 다시 읽지 않게 한다.
   rm -rf "$ISSUE_DIR"; mkdir -p "$ISSUE_DIR"
-  issues_unknown=""
+  issue_list_failed=""
   lab=$(rest 'repos/{owner}/{repo}/issues' -f labels="$LABEL" -f state=all -F per_page=100 --paginate \
     | pyjson '
 for page in d:
@@ -233,7 +233,7 @@ for page in d:
     open("%s/%d.json" % (os.environ["ISSUE_DIR"], it["number"]), "w").write(json.dumps(it))
     print("%d:%s" % (it["number"], it["state"].upper()))
     if any(l["name"] == "status:close" for l in it.get("labels") or []): print("%d:closing" % it["number"])
-') || { pause_stall "$LABEL 이슈 목록"; issues_unknown=1; }
+') || { pause_stall "$LABEL 이슈 목록"; issue_list_failed=1; }
   tracked=$( { printf '%s\n' ${INITIAL[@]+"${INITIAL[@]}"}; [ -f "$TRACK" ] && tr -s ', #\t' '\n' <"$TRACK"; } | grep -E '^[0-9]+$' | sort -un)
   init_states=()
   for n in $tracked; do
@@ -352,7 +352,7 @@ check_dependencies() {
   local n p body rc out lines pass fetched_all=" " need legacy_relations=""
   ready="" blocked="" unreadable="" finished=""
   # 이슈 목록을 읽지 못한 회차는 미해결이 빠졌을 수 있어 착수 가능을 계산하지 않는다
-  [ -n "$open_issues" ] && [ -z "$issues_unknown" ] || return 0
+  [ -n "$open_issues" ] && [ -z "$issue_list_failed" ] || return 0
   : > "$FACTS.tsv"
   for n in $open_issues; do
     if issue_json "$n" && body=$(pyjson 'sys.stdout.write(d[0].get("body") or "")' <"$ISSUE_DIR/$n.json"); then facts_row root "$n" "$(printf '%s' "$body" | base64 | tr -d '\n')"
@@ -476,12 +476,12 @@ write_status() {
     echo "  ${init_line:-지정 안 함}"
     echo
     echo "[미해결 이슈] $LABEL + 추적 이슈"
-    if [ -n "$issues_unknown" ]; then echo "  알 수 없음 ($LABEL 이슈 목록 조회 실패)"
+    if [ -n "$issue_list_failed" ]; then echo "  알 수 없음 ($LABEL 이슈 목록 조회 실패)"
     elif [ -n "$open_issues" ]; then echo "  #${open_issues// / #}"; else echo "  없음"; fi
     [ -z "$unknown_issues" ] || echo "  확인 못 함: #${unknown_issues// / #} (조회 실패 — 미해결로 세지 않음)"
     echo
     echo "[착수 가능 / 선행 대기]"
-    if [ -n "$issues_unknown" ]; then echo "  착수 가능: 알 수 없음 (이슈 목록 조회 실패)"; else
+    if [ -n "$issue_list_failed" ]; then echo "  착수 가능: 알 수 없음 (이슈 목록 조회 실패)"; else
       echo "  착수 가능: ${ready:-없음}"
       if [ -n "$blocked" ]; then echo "  선행 대기:"; indent "    " "$blocked"; else echo "  선행 대기: 없음"; fi
       [ -z "$unreadable" ] || echo "  판정 못 함: $unreadable (본문·관계·선행 조회 실패)"

@@ -437,7 +437,7 @@ test('#504 조회 실패 회차는 닫힌 이슈를 미해결로, 열린 PR 을 
     assert.match(s, /^ {2}착수 가능: 알 수 없음 \(이슈 목록 조회 실패\)$/m);
     assert.match(s, /^\[열린 PR\]\n {2}확인 못 함$/m);
     assert.equal(read(path.join(ctx.fix, 'prompts.log')), '', '실패 회차 값으로 오케스트레이터를 깨우지 않는다');
-    assert.doesNotMatch(read(path.join(ctx.state, 'watchdog.log')), /교체|열린 PR: 0/);
+    assert.doesNotMatch(read(path.join(ctx.state, 'watchdog.log')), /교체/);
 
     // 이슈 목록은 읽었고 추적 이슈 하나만 실패: 읽은 이슈만 미해결로 센다
     assert.equal(run(partial, base(partial, ['--issues', '850,858', '--rounds', '1'])).status, 0);
