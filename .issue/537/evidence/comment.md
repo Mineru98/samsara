@@ -27,6 +27,12 @@
 
 증거는 `.issue/537/evidence/`에 있습니다. `before/locations.txt`와 `after/locations.txt`는 네 입력의 실제 반환값을 비교합니다. `before/regression-red.txt`와 `after/regression-green.txt`는 회귀 테스트 결과를, `review.json`은 최종 독립 리뷰 결과를 담고 있습니다.
 
-## 남은 이슈
+## PR #551 보정 검증
+
+`before/record-contract.txt`와 `after/record-contract.txt`는 실제 CLI에서 같은 세 입력을 실행한 결과입니다. 수정 전에는 모두 exit 2였고 stdout이 비었습니다. 수정 후에는 없는 파일은 exit 2, Git 장애는 exit 3이며 stdout의 `REVIEW_RECORD_ERROR`로 조회 실패와 시간 초과를 구분합니다. 같은 token으로 재시도해 성공했습니다. 통합 커밋 `f0d11473`의 독립 검토에서는 MAJOR와 과거 LOW가 모두 해소됐습니다.
+
+`dc966895`에서 `sh scripts/release-check.sh`가 통과했습니다. 전체 2,586건 중 2,584건 통과, 실패 0건이며 `pwsh`가 없어 2건을 건너뛰었습니다. 공유 모듈·계약 사본·플랫폼 표·배포 검사도 모두 통과했습니다.
+
+## 이전 검증 기록
 
 남은 리뷰 지적은 없습니다. `85f029ee`에서 `sh scripts/release-check.sh`가 통과했습니다. 전체 2,551건 중 2,549건 통과, 실패 0건이며 `pwsh`가 없어 2건을 건너뛰었습니다. 공유 모듈, capability bundle, 플랫폼 표 및 배포 검사도 통과했습니다.
