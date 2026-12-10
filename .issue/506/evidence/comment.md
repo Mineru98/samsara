@@ -20,19 +20,18 @@ GitHub 라벨 편집은 조건부 변경이 아니어서, 자동으로 붙였다
 
 ## 변경 파일
 
-- `skills/issue-plan/scripts/issue-plan-register.mjs` — `resolve` 채택에서 상태 라벨 0개인 열린 이슈는 원격 쓰기 없이 중단하고 `status:open` 수동 복구 명령을 안내, ledger 미확정
+- `skills/issue-plan/scripts/issue-plan-register.mjs` — `resolve` 채택에서 상태 라벨 0개인 열린 이슈는 원격 쓰기 없이 중단하고 `status:open` 수동 복구 명령을 안내, ledger 미확정. 허용 상태 목록은 `STATUS_LABELS` 에서 읽음(리뷰 low)
 - `skills/issue-plan/scripts/issue-plan-register.test.mjs` — 원격 쓰기 0건·ledger 바이트 불변·안내 문구, 수동 부착 뒤 재개, 다른 작업자 상태 보존 검증
 - `skills/issue-plan/references/plan-format.md` — 수동 복구 절차와 자동으로 쓰지 않는 이유
-- `docs/platforms.md` — 생성기(`node scripts/platform-table.mjs`)로 저장소 검사 행 재측정
+- `docs/platforms.md` — main 과의 충돌을 main 쪽으로 받은 뒤 생성기(`node scripts/platform-table.mjs`)로 통합 트리 기준 재측정
 
 ## 검증
 
 - `node --test skills/issue-plan/scripts/issue-plan-register.test.mjs` 104/104 통과. 새 테스트 2건은 자동 복구 코드(`1bb70d4`)에서 실패했습니다(RED).
-- `sh scripts/release-check.sh` — `RELEASE_CHECK=pass` (`dfeec62`, main `be66b09` merge 뒤, 2548건 중 2546 통과·실패 0·skip 2, `verify-distribution` pass 12·fail 0·not-run 2). 첫 실행에 통과했습니다. 원본: [release-check.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/506/evidence/after/release-check.txt)
+- `sh scripts/release-check.sh` — `RELEASE_CHECK=pass` (`9257461`, #546·#543 이 들어온 main `7ba0b88` merge 뒤, 2579건 중 2577 통과·실패 0·skip 2, `verify-distribution` pass 12·fail 0·not-run 2). 첫 실행에 통과했습니다. 원본: [release-check.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/506/evidence/after/release-check.txt)
 - 증거의 로컬 경로는 `<repo>`·`<home>`·`<tmp>` 토큰으로 바꿨습니다.
-- 코드 리뷰(issue-review, 별도 에이전트, `c22e8c7` 기준): critical 0 / high 0 / medium 0 / low 2. 동시 상태 변경 보정(`bf71744`)과 이번 수동 복구 전환(`024d263`)은 그 뒤 PR 리뷰 지적으로 들어간 변경입니다.
+- 코드 리뷰(issue-review, 별도 에이전트, `c22e8c7` 기준): critical 0 / high 0 / medium 0 / low 2. 두 low 모두 이 PR 에서 정리했습니다. 허용 상태 목록 중복은 `bd5ce54` 에서 `STATUS_LABELS` 로 합쳤고, fake `gh` 의 `label create` "already exists" 경로 미검증은 그 라벨 생성 코드를 `024d263` 에서 지워 해당 경로가 없어졌습니다. 동시 상태 변경 보정(`bf71744`)과 수동 복구 전환(`024d263`)은 PR 리뷰 지적으로 들어간 변경입니다.
 
 ## 남은 이슈
 
-- low: `validStatus` 의 허용 상태 목록이 `STATUS_LABELS` 와 따로 있습니다.
-- 정상 생성 경로에서 `status:open` 전환 실패가 경고로만 남는 경우는 범위 밖입니다. 위 low, 라벨 생성 실패 원인 보고와 함께 0.4.8 후속 이슈 [#539](https://github.com/Mineru98/samsara/issues/539) 로 넘겼습니다.
+- 리뷰 지적은 남아 있지 않습니다. 정상 생성 경로에서 `status:open` 전환 실패가 경고로만 남는 경우와 라벨 생성 실패 원인 보고는 이 이슈 범위 밖이라 0.4.8 후속 이슈 [#539](https://github.com/Mineru98/samsara/issues/539) 에 둡니다.

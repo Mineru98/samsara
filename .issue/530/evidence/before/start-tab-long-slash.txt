@@ -3,7 +3,7 @@ issue-901 w9:tNEW w9:pNEW working
 exit=0
 --- herdr 호출 기록
 herdr agent list
-herdr tab create --workspace w9 --cwd /tmp/claude-1000/s/826756783294/scratchpad/ev/repo --label label --no-focus
+herdr tab create --workspace w9 --cwd <검증용 저장소> --label label --no-focus
 herdr pane rename w9:pNEW label
 herdr pane run w9:pNEW cc --mode=dev --model=opus
 herdr pane get w9:pNEW
