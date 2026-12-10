@@ -1,0 +1,23 @@
+#547 첫 리뷰 high | GREEN | 09d82826 + 작업 트리 수정 | Node.js v24.22.1
+수정 전과 같은 시작 예외를 사용했다. TAP 디렉터리를 지정하지 않아도 예외 메시지가 릴리즈 출력에 한 번 남았다. 기존 마지막 5줄과 실패 종료값은 달라지지 않았다.
+
+릴리즈 출력 발췌:
+sample.test.mjs tests= pass= fail= skipped= todo= exit=1 reason=missing-tap-summary
+    Error: review fixture: test startup failed
+    Node.js v24.22.1
+RELEASE_CHECK=fail sample.test.mjs
+셸 종료값: 1 (의도한 실패)
+
+같은 표적 회귀 결과:
+ok 1 - missing TAP summary: startup exception is reported as a release failure
+# tests 1
+# pass 1
+# fail 0
+테스트 종료값: 0
+
+변경한 회귀 테스트 파일만 실행한 결과:
+# tests 15
+# pass 15
+# fail 0
+# skipped 0
+테스트 종료값: 0
