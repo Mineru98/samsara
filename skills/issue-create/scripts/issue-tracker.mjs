@@ -120,8 +120,8 @@ export const gitHost = {
     const url = git(['config', '--get', `remote.${remote}.url`], { cwd: root });
     const heads = git(['ls-remote', '--heads', remote], { cwd: root });
     if (heads.code !== 0) return '원격 브랜치 조회 실패';
-    const issueNumber = new RegExp(`(?:^|[-_/])${number}(?=$|[-_/])`);
-    const matchesBranch = (name) => name && !/^(?:evidence|issue-mirror)\//.test(name) && issueNumber.test(name);
+    const matchesBranch = (name) => name && !/^(?:evidence|issue-mirror)\//.test(name)
+      && name.match(/(?:^|[/_])(?:issue-)?(\d+)(?=$|[-_/])/)?.[1] === String(number);
     const branches = heads.out.split('\n').map((line) => line.split('\trefs/heads/')[1]);
     const other = branches.find((branch) => branch !== current && matchesBranch(branch));
     if (other) return `원격 브랜치 ${other}`;
@@ -130,9 +130,25 @@ export const gitHost = {
     const web = (id) => new URL(id.includes('://') ? id : `https://${id}`);
     const { host, pathname } = web(identity);
     const localRef = new RegExp(`(?:^|\\s)(?:refs?\\s+|close[sd]?\\s+|fix(?:es|ed)?\\s+|resolve[sd]?\\s+|관련 이슈\\s*:\\s*\\[?)#${number}\\b`, 'i');
-    const jira = trackerId?.startsWith('jira:') && new RegExp(`\\b${trackerId.split('/').pop()}-${number}\\b`, 'i');
+    const jira = trackerId?.startsWith('jira:') && web(trackerId.slice(5));
     const github = trackerId?.startsWith('github:') && web(trackerId.slice(7));
-    const issueLink = github && new RegExp(`https?://${`${github.host}${github.pathname}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/issues/${number}(?=$|[\\s/#?)>\\]])`, 'i');
+    const jiraKey = jira && `${jira.pathname.split('/').pop()}-${number}`;
+    const issuePath = github ? `${github.pathname}/issues/${number}` : jira && `${jira.pathname.slice(0, jira.pathname.lastIndexOf('/'))}/browse/${jiraKey}`;
+    const qualifiedRef = new RegExp(`(?:^|\\s)([\\w.-]+/[\\w.-]+)#${number}\\b`, 'gi');
+    const matchesText = (text) => {
+      let linked = false;
+      const plain = text.replace(/\[[^\]\n]*\]\((https?:\/\/[^)\s]+)\)/gi, ' $1 ')
+        .replace(/https?:\/\/[^\s<>\])]+/gi, (value) => {
+          if (URL.canParse(value)) {
+            const link = new URL(value);
+            if (link.host === (github || jira)?.host && link.pathname.replace(/\/$/, '').toLowerCase() === issuePath.toLowerCase()) linked = true;
+          }
+          return ' ';
+        });
+      return linked || (jiraKey && new RegExp(`\\b${jiraKey}\\b`, 'i').test(plain))
+        || (github && github.host === host && [...plain.matchAll(qualifiedRef)].some(([, slug]) => `/${slug}`.toLowerCase() === github.pathname.toLowerCase()))
+        || (trackerId === `github:${identity}` && localRef.test(plain));
+    };
     for (let page = 1; ; page++) {
       const pulls = run('gh', ['api', '--hostname', host, `repos${pathname}/pulls?state=open&per_page=100&page=${page}`,
         '--jq', '.[] | [.number, .head.ref, .title, .body] | @json'], { cwd: root });
@@ -140,9 +156,7 @@ export const gitHost = {
       const lines = pulls.out.split('\n').filter(Boolean);
       for (const line of lines) {
         const [pr, branch, title, body] = JSON.parse(line);
-        const text = `${title}\n${body}`;
-        if (matchesBranch(branch) || jira && jira.test(text) || issueLink && issueLink.test(text)
-          || trackerId === `github:${identity}` && localRef.test(text)) return `열린 PR #${pr}`;
+        if (matchesBranch(branch) || matchesText(`${title}\n${body}`)) return `열린 PR #${pr}`;
       }
       if (lines.length < 100) return null;
     }

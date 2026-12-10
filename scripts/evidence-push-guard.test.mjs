@@ -89,6 +89,17 @@ test('중복 착수는 다른 원격 브랜치와 브랜치 이름에 번호가 
   reply('관련 이슈: [#7 설명](https://github.com/example/repo/issues/7)');
   assert.equal(check(), '열린 PR #31');
   assert.equal(check('github:github.com/example/other'), 'null');
+  for (const [body, tracker, expected] of [
+    ['Fixes example/repo#7', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Fixes example/other#7', 'github:github.com/example/other', '열린 PR #31'],
+    ['관련 이슈: [#7 설명](https://github.com/other/repo/issues/7)', 'github:github.com/example/repo', 'null'],
+    ['[DEV-7](https://other.example/browse/DEV-7)', 'jira:https://jira.example/DEV', 'null'],
+    ['https://jira.example/browse/DEV-7', 'jira:https://jira.example/DEV', '열린 PR #31'],
+  ]) {
+    reply(body);
+    assert.equal(check(tracker), expected, body);
+  }
+  f.git(f.repo, 'push', 'origin', 'HEAD:refs/heads/fix/82-backport-7');
   reply('Refs #7');
   assert.equal(check('jira:https://jira.example/DEV'), 'null');
   reply('Refs DEV-7');
