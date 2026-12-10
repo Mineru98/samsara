@@ -57,7 +57,7 @@ HAS_OPEN_SUB_ISSUES  열린 sub-issue 가 남은 상위 이슈
 PARENT_BLOCKED       조상 이슈가 BLOCKED_BY (그 조상의 하위 이슈끼리 건 의존은 상속하지 않는다)
 PARENT_CLOSED        조상 이슈가 닫혔다            — 넘길 수 없다
 ISSUE_CLOSED         이 이슈가 닫혔다              — 넘길 수 없다
-UNVERIFIED           조회 실패 · 목록 잘림 · gh 2.94.0 미만
+UNVERIFIED           조회 실패 · 목록 잘림 · gh 2.94.0 미만 · 판정 대상(origin·트래커)이 현재와 다르거나 확인 불가(이것은 넘길 수 없다)
 ```
 
 막히면 사유를 보고하고 AskUserQuestion 으로 묻는다(선행을 먼저 끝내기 / 병행 착수 / 중단). 병행 착수를 고르면 `fetch`·`worktree` 에 `--allow-pending-predecessors` 를 붙인다. 넘긴 사유는 `<git-common-dir>/samsara/gates/<n>.json` 의 `bypassed` 에 남는다. 관계 필드가 없는 GHES 는 본문 선행만 판정하고 경고한다. Jira 는 본문 선행만 본다.
