@@ -4,16 +4,17 @@
 #   LAUNCH defaults to "cc --mode=dev --model=opus"
 #   (ORCH=codex: "cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"); merge tabs pass merge-launch.sh output.
 # prints: <agent-name> <tab_id> <pane_id> <status>
-#   exit 0  working        first prompt was submitted and the agent started
+#   exit 0  working        the agent started, including a late working after a wait failure; no retry Enter in that case
 #   exit 2  TRUST_PROMPT   folder trust screen is up; the prompt was not (or may not have been) taken
 #   exit 2  HOOKS_REVIEW   codex "hooks need review" screen is up
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
-#   exit 2  BLOCKED        the agent was blocked right before a slash prompt send or an Enter; that input was not sent
+#   exit 2  BLOCKED        blocked before slash text, its first Enter, or either path's retry Enter; that input was not sent
 #   exit 2  (no stdout) ✗ <cause> and usage on stderr  bad arguments; herdr is not called
-#   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working (<status> is unknown when the lookup fails)
+#   exit 3  NOT_STARTED:<status>  start not confirmed; one retry only if the editor still holds the prompt (unknown on lookup failure)
 #   exit 3  PASTED               the slash prompt was folded into [Pasted ...] in the input box; it was not submitted
-#   exit 3  SEND_FAILED          sending the slash prompt or reading the input box failed; Enter was not sent
-#   exit 3  STATUS_UNKNOWN       right before a slash prompt send or an Enter the agent status was not idle or done (or the lookup failed); that input was not sent
+#   exit 3  SEND_FAILED          could not send or confirm the slash prompt in the editor; Enter was not sent
+#   exit 3  ALREADY_WORKING      working before slash text or its first Enter; that input was not sent
+#   exit 3  STATUS_UNKNOWN       missing, unrecognized or unreadable status before slash input or either path's retry; no input sent
 #   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
 #   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
@@ -24,7 +25,7 @@
 #   The script never answers these screens itself; see SKILL.md step 1.
 #   If the prompt text is left in the input box (Enter was dropped), it sends enter once and checks again.
 #   A slash prompt over 700 chars keeps "/<command> [#N ...] <file> ..." and moves the rest to a new 0600 file
-#   .issue/herdr/prompts/prompt-XXXXXXXX (mktemp; files older than 7 days there are deleted on the next long launch):
+#   .issue/herdr/prompts/prompt-<random> (exclusive creation; files older than 7 days are removed on the next long launch):
 #   Claude Code folds input over 800 chars into [Pasted text #N] and runs it as plain text, not as the command (#530).
 #   START_TIMEOUT_MS: how long to wait for working after the prompt (default 15000).
 set -euo pipefail
@@ -61,14 +62,7 @@ esac
 TO=${START_TIMEOUT_MS:-15000}
 SEND=$PROMPT
 if [ "${PROMPT:0:1}" = / ] && [ ${#PROMPT} -gt 700 ]; then
-  HEAD=${PROMPT%%[[:space:]]*} BODY=${PROMPT#"${PROMPT%%[[:space:]]*}"}
-  while [[ $BODY =~ ^[[:space:]]+(#?[0-9]+)([[:space:]].*)?$ ]]; do HEAD+=" ${BASH_REMATCH[1]}"; BODY=${BASH_REMATCH[2]}; done
-  BODY=${BODY#"${BODY%%[![:space:]]*}"}
-  DIR=$PWD/.issue/herdr/prompts
-  mkdir -p -m 700 "$DIR" && [ "$(cd -P "$DIR" && pwd)" = "$(pwd -P)/.issue/herdr/prompts" ] || fail "첫 프롬프트 파일 디렉터리가 저장소 안의 $DIR 이 아니다"
-  find "$DIR" -maxdepth 1 -type f -name 'prompt-*' -mtime +7 -delete
-  F=$(mktemp "$DIR/prompt-XXXXXXXX") && printf '%s\n' "$BODY" > "$F" || fail "첫 프롬프트 본문을 파일에 쓰지 못했다: $DIR"
-  SEND="$HEAD $F 의 지시를 Read 로 읽고 그대로 따른다"
+  SEND=$(python3 -I "$(dirname "$0")/long-prompt.py" "$PROMPT" "$NAME")
 fi
 R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다: $LABEL"
 T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다: $LABEL"
@@ -94,18 +88,30 @@ ready() {
   local st; st=$(herdr agent get "$NAME" 2>/dev/null | j 'd["result"]["agent"]["agent_status"]') || st=
   case "$st" in
     idle|done) ;;
-    working) [ "${1:-}" = resend ] || { echo "$NAME $T $P STATUS_UNKNOWN"; exit 3; }; echo "$NAME $T $P working"; exit 0;;
+    working) [ "${1:-}" = resend ] || { echo "$NAME $T $P ALREADY_WORKING"; exit 3; }; echo "$NAME $T $P working"; exit 0;;
     blocked) echo "$NAME $T $P BLOCKED"; exit 2;;
     *) echo "$NAME $T $P STATUS_UNKNOWN"; exit 3;;
   esac
+}
+input_state() {
+  local offset; offset=$(herdr pane get "$P" | j 'd["result"]["pane"]["scroll"]["offset_from_bottom"]') || return 1
+  [ "$offset" = 0 ] || return 1
+  herdr pane read "$P" --source visible --lines 60 --format ansi | python3 -I "$(dirname "$0")/prompt-input.py" "$SEND"
 }
 submit() {
   [ "${SEND:0:1}" = / ] || { herdr agent prompt "$NAME" "$SEND" --wait --until working --timeout "$TO" >/dev/null 2>&1; return; }
   local e
   ready
   herdr pane send-text "$P" "$SEND" >/dev/null || { echo "$NAME $T $P SEND_FAILED"; exit 3; }
-  if e=$(herdr pane wait-output "$P" --source visible --lines 60 --regex '\[Pasted (text|Content)' --timeout 1500 2>&1 >/dev/null); then echo "$NAME $T $P PASTED"; exit 3; fi
-  grep -qF '"code":"timeout"' <<<"$e" || { echo "$NAME $T $P SEND_FAILED"; exit 3; }
+  if ! e=$(herdr pane wait-output "$P" --source visible --lines 60 --regex '\[Pasted (text|Content)' --timeout 1500 2>&1 >/dev/null); then
+    grep -qF '"code":"timeout"' <<<"$e" || { echo "$NAME $T $P SEND_FAILED"; exit 3; }
+  fi
+  local input; input=$(input_state) || input=unknown
+  case $input in
+    match) ;;
+    pasted) echo "$NAME $T $P PASTED"; exit 3;;
+    *) echo "$NAME $T $P SEND_FAILED"; exit 3;;
+  esac
   ready
   herdr agent send-keys "$NAME" enter >/dev/null && herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1
 }
@@ -113,11 +119,13 @@ gate
 if submit; then echo "$NAME $T $P working"; exit 0; fi
 gate
 # Enter dropped during startup: the prompt sits in the input box and the agent is not working
-if herdr pane read "$P" --source visible --lines 60 2>/dev/null | grep -qF -- "${SEND%%$'\n'*}"; then
+input=$(input_state) || input=unknown
+if [ "$input" = match ]; then
   ready resend
   herdr agent send-keys "$NAME" enter >/dev/null
   if herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; then echo "$NAME $T $P working"; exit 0; fi
   gate
 fi
-st=$(herdr agent get "$NAME" 2>/dev/null | j 'd["result"]["agent"]["agent_status"]') || st=unknown
+st=$(herdr agent get "$NAME" 2>/dev/null | j 'd["result"]["agent"]["agent_status"] or "unknown"') || st=unknown
+if [ "$st" = working ]; then echo "$NAME $T $P working"; exit 0; fi
 echo "$NAME $T $P NOT_STARTED:$st"; exit 3

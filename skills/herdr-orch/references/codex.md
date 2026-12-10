@@ -59,28 +59,11 @@ ORCH=codex scripts/start-tab.sh issue-<N> "#<N> start[6.1 terra]: <짧은 제목
 
 `ORCH=codex` 일 때 `start-tab.sh` 의 기본 실행 명령은 `cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high` 다. 다른 모델로 띄울 때만 `LAUNCH="<명령>"` 을 앞에 붙인다.
 
-스크립트가 하는 일(수동 절차):
-
-```bash
-R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" \
-      --label "#<N> start[6.1 terra]: <짧은 제목>" --no-focus)
-P=<R 의 .result.root_pane.pane_id>
-herdr pane rename "$P" "#<N> start[6.1 terra]: <짧은 제목>"
-herdr pane run "$P" "cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"
-# pane get 의 agent=codex, agent_status=idle|done|blocked 가 될 때까지 2초 간격 확인
-herdr agent rename "$P" issue-<N>
-herdr pane read "$P" --source visible --lines 60   # 신뢰·hooks·업데이트 화면이면 보내지 않고 멈춘다
-herdr agent prompt issue-<N> '$issue-start #<N>' --wait --until working --timeout 15000
-# 성공하면 착수된 것. 실패하면 화면을 다시 읽어 신뢰·hooks·업데이트 화면인지 가린다
-# 입력창에 프롬프트 글자만 남아 있으면 Enter 가 빠진 것이다: agent send-keys enter → agent wait --until working (1회)
-```
-
-- 출력 상태와 exit 는 `references/tab-launch.md` 의 1단계 표와 같다: `working`(0), `TRUST_PROMPT`(2), `HOOKS_REVIEW`(2), `UPDATE_PROMPT`(2), `BLOCKED`(2), `NOT_STARTED:<status>`(3), `PASTED`(3), `SEND_FAILED`(3), `STATUS_UNKNOWN`(3), `ALREADY_RUNNING:<agent>@<pane>`(4, 같은 이슈에 같은 역할의 agent 가 이미 있어 tab 을 만들지 않음), `AGENT_LOOKUP_FAILED`(4), `LAUNCH_IN_PROGRESS`(4, 같은 이름을 다른 실행이 띄우는 중), `LAUNCH_LOCK_FAILED`(4, agent lock·기록 오류). 확인과 생성은 `issue-start.mjs agent-launch` 가 쥔 agent 이름 lock 안에서 한다(#257).
-- 입력창에 프롬프트 글자만 남고 `working` 이 아니면 스크립트가 `enter` 를 한 번 더 보내고 다시 확인한다. `NOT_STARTED` 는 재전송까지 실패한 경우다.
+- 출력 상태·exit, 이름 lock, 첫 프롬프트 재시도는 `references/tab-launch.md` 를 따른다. `$issue-start` 도 입력창에서 보낸 원문을 확인한 경우에만 스크립트가 Enter 를 한 번 더 보낸다. 출력 기록은 제출 근거가 아니다. 시작 여부가 불분명하면 tab 을 닫거나 직접 재제출하지 않는다.
 - `working` 판정 대기는 기본 15초이고 `START_TIMEOUT_MS=<ms>` 로 바꾼다. 근거는 `references/tab-launch.md`.
 - `UPDATE_PROMPT` 면 codex "Update available" 화면이 떠 있는 것이다. 업데이트는 스크립트도 오케스트레이터도 스스로 고르지 않는다.
   3 질문 대리처럼 `[#<N> tab 질문 대리] codex <현재> → <새 버전> 업데이트 화면입니다. 어떻게 할까요?` 를 일반 메시지로 묻고(선택지 `건너뛰기 (권장)` / `이 버전은 건너뛰기` / `업데이트`) 턴을 끝낸다.
-  건너뛰기면 화면을 읽어 커서(`›`)를 해당 선택지로 옮겨 `enter` 한 뒤 첫 프롬프트를 다시 보낸다. 업데이트면 tab 을 닫고 사용자가 업데이트한 뒤 다시 연다. [미검증: 실제 codex 화면으로 감지, fake 화면으로만 확인]
+  건너뛰기면 화면을 읽어 커서(`›`)를 해당 선택지로 옮겨 `enter` 한다. 업데이트 화면이 닫히면 `references/tab-launch.md` 의 재기동 조건을 확인한다. 업데이트면 tab 을 닫고 사용자가 업데이트한 뒤 다시 연다. [미검증: 실제 codex 화면으로 감지, fake 화면으로만 확인]
 - `HOOKS_REVIEW` 면 "hooks need review" 화면이 떠 있는 것이다. 6 통합의 "cx tab 동작" 항목대로 처리한 뒤 첫 프롬프트를 다시 보낸다. [미검증: cx 화면 문구로 감지 실측 전]
 - `TRUST_PROMPT` 면 SKILL.md 1단계 "폴더 신뢰 화면 처리"(키 조작은 `references/tab-launch.md`) 순서를 따른다. codex 신뢰 화면은 선택지 문구가 다르므로 화면을 읽어 고른다. [미검증: cx]
   신뢰 여부를 물을 때는 `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?`(merge tab 은 `[#<N> #<M> tab 질문 대리]`)를 일반 메시지로 적고 턴을 끝낸다.
@@ -207,14 +190,14 @@ ORCH=codex scripts/merge-launch.sh <단계> <N> <M>...  # RUNG · LAUNCH · PROM
 LAUNCH="<LAUNCH>" scripts/start-tab.sh merge-<N>-<M> "#<N> #<M> merge[<단계 모델>]: …" '<PROMPT>'   # PROMPT 는 작은따옴표로 감싼다(`$issue` 가 변수로 풀리지 않게)
 ```
 
-merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린다. `working`(0) 이 아니면 감시기를 띄우지 않고 아래대로 처리한 뒤 첫 프롬프트(`PROMPT`)를 다시 보낸다.
+merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린다. `working`(0) 이 아니면 감시기를 띄우지 않고 아래 표를 따른다. 나머지 상태와 재기동 조건은 `references/tab-launch.md` 를 따른다.
 
 | 출력 상태 | exit | 처리 |
 | --- | --- | --- |
 | `TRUST_PROMPT` | 2 | 1 의 `TRUST_PROMPT` 항목. 질문 제목은 `[#<N> #<M> tab 질문 대리]` |
 | `HOOKS_REVIEW` | 2 | 아래 "cx tab 동작" 의 hooks 항목 |
 | `UPDATE_PROMPT` | 2 | 1 의 `UPDATE_PROMPT` 항목 (실측: astra low·medium tab 에서 첫 프롬프트를 두 번 삼켰다) |
-| `NOT_STARTED:<status>` | 3 | Enter 재전송까지 실패했다. `agent read <agent> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다. 다시 열 때는 실패한 tab 을 `herdr tab close <tab_id>` 로 먼저 닫는다(그 agent 이름이 남아 있으면 `start-tab.sh` 가 `ALREADY_RUNNING` 으로 막는다). 같은 단계로 한 번 다시 열어도 같으면 사다리 다음 단계로 올리지 말고 묻는다(모델 문제가 아니다) |
+| `NOT_STARTED:<status>` | 3 | 입력창 일치를 확인하지 못했거나 재전송 뒤에도 착수를 확인하지 못했다. 이미 시작했는지 불분명하면 재제출하거나 닫지 않는다. `agent read <agent> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다. 다시 열 때는 실패한 tab 을 `herdr tab close <tab_id>` 로 먼저 닫는다(그 agent 이름이 남아 있으면 `start-tab.sh` 가 `ALREADY_RUNNING` 으로 막는다). 같은 단계로 한 번 다시 열어도 같으면 사다리 다음 단계로 올리지 말고 묻는다(모델 문제가 아니다) |
 
 | 사다리 (앞에서부터) | 첫 프롬프트 |
 | --- | --- |
@@ -230,7 +213,7 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
   - (merge tab 만) issue-merge 의 "CI 통과" 조건을 문자 그대로 읽어 CI 가 없는 저장소의 PR 을 전부 보류한다. 그래서 cx 의 첫 프롬프트에 "CI 없음 = 검사 없음, 증거·base-tree 통합 테스트가 게이트" 를 붙인다(`merge-launch.sh` 가 붙인다). 이미 보류로 끝났으면 같은 내용을 `agent prompt` 로 보내 이어가게 한다.
   - 질문은 AskUserQuestion 화면이 아니라 일반 텍스트로 묻고, 입력을 기다리는 동안 상태가 `blocked` 가 아니라 `done`/`idle` 이다. 감시기는 `done` 에서도 멈추므로 화면을 읽어 질문인지 완료인지 가린다. 답은 `agent prompt <agent> "<답>"` 으로 보낸다.
   - `agent prompt` 직후 잠깐 `done` 으로 읽힌다. 감시기를 다시 띄우기 전에 `agent wait <agent> --until working --timeout 15000` 으로 작업 시작을 확인한다.
-  - `~/.codex/hooks.json` 이 바뀌면 codex 가 시작할 때 "hooks need review" 화면을 띄워 첫 프롬프트를 삼킨다. 상태는 `done` 으로 읽힌다. hook 신뢰는 사용자에게 묻고(실측: 사용자가 trust all 선택 → `t`), `esc` 로 닫은 뒤 첫 프롬프트를 다시 보낸다. `start-tab.sh` 는 이 화면을 `HOOKS_REVIEW`(exit 2)로 알리고 선택하지 않는다.
+  - `~/.codex/hooks.json` 이 바뀌면 codex 가 시작할 때 "hooks need review" 화면을 띄워 첫 프롬프트를 삼킨다. 상태는 `done` 으로 읽힌다. hook 신뢰는 사용자에게 묻고(실측: 사용자가 trust all 선택 → `t`), `esc` 로 닫은 뒤 첫 프롬프트가 시작되지 않았다고 확인한 경우에만 `start-tab.sh` 로 재기동한다. `start-tab.sh` 는 이 화면을 `HOOKS_REVIEW`(exit 2)로 알리고 선택하지 않는다.
   - 사다리 단계를 올릴 때 이전 단계가 남긴 `.issue/merge/<묶음>/` 계획·의미 충돌 목록·사용자 결정(예: S3)을 첫 프롬프트에 요약해 넘긴다.
 - `EXHAUSTED=1` 이면 더 올리지 않고 사용자에게 상황을 보고하고 묻는다.
 - tab 이름에 단계 모델을 넣는다. 예: `#64 #66 merge[6.1 sol medium]: …`.

@@ -26,15 +26,16 @@ scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
 
 | 출력 상태 | exit | 뜻 |
 | --- | --- | --- |
-| `working` | 0 | 첫 프롬프트가 들어가 착수됐다 |
+| `working` | 0 | 첫 프롬프트가 들어가 착수됐다. 슬래시·일반 프롬프트 모두 재전송 직전에 `working` 이면 Enter 를 더 보내지 않는다 |
 | `TRUST_PROMPT` | 2 | 폴더 신뢰 화면("Is this a project you created or one you trust?")이 떠 있다. 프롬프트는 보내지 않았거나 화면이 삼켰다 |
 | `HOOKS_REVIEW` | 2 | codex "hooks need review" 화면이 떠 있다. 6 통합의 "cx tab 동작" 항목대로 처리한다 |
 | `UPDATE_PROMPT` | 2 | codex "Update available" 화면이 떠 있다. 아래 "업데이트 화면 처리" 를 따른다 |
 | `BLOCKED` | 2 | 슬래시 프롬프트의 입력 전송·Enter 직전이나 Enter 재전송 직전에 agent 가 `blocked` 였다. 그 입력은 보내지 않았다. Enter 직전에 멈췄으면 보낸 명령 글자가 입력창에 남아 있으니, 첫 프롬프트를 다시 보내야 하면 tab 을 `herdr tab close <tab_id>` 로 닫고 다시 연다. 사용자 응답을 기다리는 화면이므로 답하지 않는다. `herdr pane read <pane> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다 |
-| `NOT_STARTED:<status>` | 3 | 프롬프트를 보냈지만 Enter 재전송(1회) 뒤에도 `working` 이 되지 않았다. 화면을 읽어 원인을 가린다. agent 상태 조회에 실패하면 `<status>` 는 `unknown` 이다 |
-| `PASTED` | 3 | 슬래시 프롬프트가 입력창에서 `[Pasted text #N]` 으로 접혔다. 제출하지 않았고 접힌 입력이 입력창에 남아 있다. 그대로 제출하면 슬래시 명령이 아니라 일반 텍스트로 처리된다. tab 을 `herdr tab close <tab_id>` 로 닫고, 프롬프트를 줄이거나 화면을 확인한 뒤 다시 연다 |
-| `SEND_FAILED` | 3 | 슬래시 프롬프트의 `pane send-text` 가 실패했거나, 입력창의 `[Pasted` 확인이 timeout 이 아닌 오류로 끝났다(herdr 는 둘 다 exit 1 이고 stderr 의 `"code":"timeout"` 으로만 갈린다). Enter 를 보내지 않았다. 입력창 상태를 모르니 `herdr pane read <pane> --source visible` 로 화면을 확인하고, tab 을 닫은 뒤 다시 연다 |
-| `STATUS_UNKNOWN` | 3 | 슬래시 프롬프트의 입력 전송·Enter·Enter 재전송 직전에 `herdr agent get` 으로 읽은 agent 상태가 `idle`·`done`·`blocked` 가 아니었거나(`null`·빈 값·필드 없음·`working`·알 수 없는 값) 조회에 실패했다. 그 입력은 보내지 않았다. 화면을 확인할 수 없으므로 `SEND_FAILED` 와 같이 처리한다 |
+| `NOT_STARTED:<status>` | 3 | 입력창에 원문이 남았다고 확인하지 못했거나 Enter 재전송 1회 뒤에도 착수를 확인하지 못했다. 상태 조회 실패는 `unknown` 이다. 화면과 작업 기록을 확인한다. 시작 여부가 불분명하면 tab 을 닫거나 다시 제출하지 않는다 |
+| `PASTED` | 3 | 입력창에 원문 대신 접힌 붙여넣기 표지가 있다. Enter 를 보내지 않았다. 접힌 채 제출하면 일반 텍스트로 실행될 수 있다 |
+| `SEND_FAILED` | 3 | 슬래시 입력 전송·관찰에 실패했거나 입력창과 원문이 일치하는지 확인하지 못했다. Enter 를 보내지 않았다. 화면을 직접 확인한다 |
+| `ALREADY_WORKING` | 3 | 슬래시 입력 전송 또는 첫 Enter 전에 이미 `working` 이었다. 해당 입력을 보내지 않았다. 다른 작업일 수 있으니 tab 을 닫거나 다시 제출하지 않는다 |
+| `STATUS_UNKNOWN` | 3 | 슬래시 입력 전송·첫 Enter 또는 양쪽 경로의 재전송 직전에 상태가 없거나 알 수 없는 값이거나 조회에 실패했다. 해당 입력을 보내지 않았다. 화면과 상태를 확인한다 |
 | `ALREADY_RUNNING:<agent>@<pane>,…` | 4 | 같은 이슈에 같은 역할의 agent 가 이미 붙어 있다. tab 을 만들지 않았다. 그 agent 를 감시·대리하고 새로 띄우지 않는다. 오케스트레이터가 일부러 다시 여는 경우(exit 2·3 뒤 재기동)면 그 tab 을 먼저 닫고 다시 실행한다 |
 | `AGENT_LOOKUP_FAILED` | 4 | herdr agent 목록을 조회하지 못했다. tab 을 만들지 않았다. `herdr status` 를 확인한 뒤 다시 연다 |
 | `LAUNCH_IN_PROGRESS` | 4 | 같은 agent 이름을 다른 실행(issue-create 의 herdr 착수 등)이 지금 띄우는 중이다. tab 을 만들지 않았다. 다음 감시 주기에 `agents --issue <N>` 로 붙은 agent 를 확인하고, 없을 때만 다시 연다 |
@@ -42,10 +43,11 @@ scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
 
 - tab 을 만들기 전에 `issue-start.mjs agents --for <agent 이름> --json` 으로 겹치는 agent 를 찾는다(issue-start `references/observe.md`). 이 확인부터 agent 이름 붙이기까지는 `issue-start.mjs agent-launch <agent 이름>` 이 쥔 그 이름의 lock 안에서 한다(#257). issue-create 의 herdr 착수와 이 오케스트레이터가 같은 이슈를 동시에 열어도 하나만 뜬다. 같은 이름이거나, 같은 이슈에 같은 역할(착수끼리, merge 끼리)로 붙은 agent 다. 그 이슈 워크트리 안에서 도는 이름 없는 agent 도 착수와 겹친다. 착수 tab 이 남아 있어도 merge tab 은 열린다.
 - 배치 상태는 `issue-start.mjs doctor`(중단된 작업·남은 lock·라벨 state 불일치)와 `operations`·`locks`·`queue`·`agents` 로 본다. 읽기 전용이고 승인 근거가 아니다.
-- 입력창에 프롬프트 글자만 남고 `working` 이 아니면(기동 중 Enter 누락) 스크립트가 `enter` 를 한 번 더 보내고 다시 확인한다. 그래서 `NOT_STARTED` 는 재전송까지 실패한 경우다.
-- 차단 상태 보호: 일반 프롬프트의 `herdr agent prompt` 는 `blocked` agent 에 보내지 않는다. 슬래시 프롬프트가 쓰는 `pane send-text`·`agent send-keys` 는 상태를 보지 않으므로, 스크립트가 입력 전송·Enter 직전마다 `herdr agent get` 으로 상태를 읽는다. Enter 재전송은 일반 프롬프트에서도 `agent send-keys` 를 쓰므로 그 직전에도 읽는다. 입력은 `idle`·`done` 일 때만 보낸다. 기동 대기가 첫 프롬프트를 받을 수 있다고 보는 상태가 이 둘이다. Enter 재전송 직전에 `working` 이면 첫 Enter 가 늦게 반영된 것이므로 다시 보내지 않고 `working` 으로 끝낸다. `blocked` 면 `BLOCKED`, 그 밖의 값이거나 조회에 실패하면 `STATUS_UNKNOWN` 으로 멈추고 그 입력을 보내지 않는다. 사용자 응답이 필요한 화면에 글자나 Enter 가 들어가지 않게 하기 위해서다.
-- 긴 슬래시 프롬프트(#530): Claude Code 는 입력 전체가 800자를 넘으면 입력창에서 `[Pasted text #N]` 으로 접고, 접힌 채 제출되면 슬래시 명령을 실행하지 않고 일반 프롬프트로 처리한다. 세션 기록의 첫 user 메시지가 `<command-name>` 이 아니라 `<pasted_content>` 가 되고 agent 는 그대로 `working` 이 된다. 실측(herdr 0.9.5, Claude Code v2.1.341): 764자는 그대로, 804자부터 접혔다. 한글도 바이트가 아니라 글자 수로 센다. 짧은 여러 줄 입력은 줄 수만으로는 접히지 않았다. 그래서 `start-tab.sh` 는 `/` 로 시작하고 700자를 넘는 프롬프트를 나눈다. 명령과 바로 뒤에 이어지는 이슈 번호(`#530 #531`, `530`)는 슬래시 명령 인자로 그대로 보내고, 나머지 설명만 파일로 옮긴다. 대상 선택을 파일을 읽는 모델에 맡기지 않기 위해서다(`/issue-merge #530 #531 <파일> …`). 실측: 936자 `/mstack:mineru-mode …` 가 `<command-name>` 으로 기록되고 스킬이 로드됐다.
-- 프롬프트 파일 경계: 파일 이름은 agent 이름과 무관하게 `mktemp` 로 `$PWD/.issue/herdr/prompts/prompt-XXXXXXXX` 를 새로 만든다. 같은 이름의 기존 파일이나 링크를 따라 덮어쓰지 않는다. 디렉터리는 `700`, 파일은 `600` 이다. `.issue/herdr/prompts` 가 링크 등으로 저장소 밖을 가리키면 파일을 쓰지 않고 tab 도 만들지 않은 채 exit 1 로 멈춘다. `.issue/**` 는 git 이 무시한다. 정리: 다음 긴 프롬프트 기동 때 `-mtime +7` 에 해당하는 파일, 즉 마지막 수정 후 만 8일 이상 지난 `prompt-*` 파일을 지운다. agent 가 재개·압축 뒤 다시 읽을 수 있어서 기동 직후에는 지우지 않는다. 슬래시 프롬프트는 제출 전에 입력창의 `[Pasted` 표시를 확인하고, 보이면 `PASTED` 로 멈춘다. 제출 뒤 화면에는 펼친 본문이 보여 제출 뒤에는 구분할 수 없다.
+- 첫 제출 뒤 `working` 대기가 실패하면 현재 입력창의 내용 전체를 보낸 텍스트와 비교한다. 화면 폭 때문에 파일 경로나 문장이 접혀도 비교한다. 출력에 남은 명령, 흐리게 표시된 제안, 입력창의 일부만 일치하는 화면은 재전송 근거가 아니다. 원문이 입력창에 남았고 상태가 `idle`·`done` 일 때만 Enter 를 한 번 더 보낸다. 직접 Enter 를 보태지 않는다.
+- 일반 프롬프트는 `herdr agent prompt` 의 차단 보호를 쓴다. 슬래시 입력 전송·첫 Enter 와 두 경로의 재전송은 각각 직전에 상태를 조회한다. `blocked` 이거나 상태가 불분명하면 입력하지 않는다. `working` 의 처리는 위 표처럼 첫 제출 전과 재전송 전이 다르다.
+- 긴 슬래시 프롬프트(#530): Claude Code 는 입력 전체가 800자를 넘으면 입력창에서 `[Pasted text #N]` 으로 접고, 접힌 채 제출되면 슬래시 명령을 실행하지 않고 일반 프롬프트로 처리한다. 세션 기록의 첫 user 메시지가 `<command-name>` 이 아니라 `<pasted_content>` 가 되고 agent 는 그대로 `working` 이 된다. 실측(herdr 0.9.5, Claude Code v2.1.341): 764자는 그대로, 804자부터 접혔다. 한글도 바이트가 아니라 글자 수로 센다. 짧은 여러 줄 입력은 줄 수만으로는 접히지 않았다. 그래서 `/` 로 시작하고 700자를 넘는 첫 프롬프트만 파일로 나눈다. `/issue-merge` 는 바로 뒤의 `#530 #531`, `530 531`, `#530,#531` 처럼 공백·쉼표로 구분한 대상을 명령에 남긴다. `/issue-start`·`/issue-end`·`/issue-review` 는 `#N` 하나를 남긴다. 이 세 명령의 맨 숫자 `N` 은 agent 이름이 `issue-N` 일 때만 대상으로 해석한다. `samsara:` 접두사도 같은 규칙을 따른다. 다른 명령의 숫자와 나머지 설명은 파일에 둔다. 명령·대상·파일 경로만으로도 700자를 넘으면 전송하지 않고 tab 생성 전에 exit 1 로 멈춘다. 실측: 936자 `/mstack:mineru-mode …` 가 `<command-name>` 으로 기록되고 스킬이 로드됐다.
+- 파일은 `$PWD/.issue/herdr/prompts/prompt-<난수>` 에 새로 만든다. 각 상위 디렉터리를 링크를 따르지 않고 연 뒤 다음 디렉터리를 만든다. 기존 파일은 덮어쓰지 않는다. `prompts` 는 `700`, 파일은 `600` 이다. 다음 긴 기동에서 마지막 수정 후 만 8일 이상 지난 일반 `prompt-*` 파일만 지운다. 다른 기동이 먼저 지운 파일은 건너뛴다.
+- 슬래시 명령의 첫 Enter 전에는 실제 입력창을 확인한다. 원문에 `[Pasted text` 나 `[Pasted Content` 가 글자로 들어 있어도 전체 입력이 일치하면 제출한다. 입력 대신 접힌 표지만 있으면 `PASTED` 다. 본문 한 줄이 표지 하나로만 보이는 등 글자와 접힌 입력을 구분할 수 없으면 `SEND_FAILED` 로 멈춘다.
 - `working` 판정 대기는 기본 15초다. 실측에서 착수는 2~10초 안에 끝났고, 15초를 넘기면 화면이 프롬프트를 삼킨 경우였다. 느린 모델·기기에서는 `START_TIMEOUT_MS=<ms>` 로 늘린다(예: `START_TIMEOUT_MS=30000 scripts/start-tab.sh …`). Enter 재전송 뒤 대기에도 같은 값을 쓴다.
 - exit 2 에서는 표의 상태에 맞게 화면부터 처리한다. `BLOCKED` 를 신뢰·hooks·업데이트 승인으로 간주하지 않는다. 첫 프롬프트가 시작되지 않았으면 위의 `start-tab.sh` 재시도 절차를 따른다.
 

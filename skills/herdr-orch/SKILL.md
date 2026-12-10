@@ -43,7 +43,7 @@ scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
 ```
 
 
-**첫 tab 을 열기 전에 `references/tab-launch.md` 를 읽는다** — 출력 상태·exit 표(`working`·`TRUST_PROMPT`·`HOOKS_REVIEW`·`UPDATE_PROMPT`·`BLOCKED`·`NOT_STARTED`·`PASTED`·`SEND_FAILED`·`STATUS_UNKNOWN`·`ALREADY_RUNNING`·`AGENT_LOOKUP_FAILED`·`LAUNCH_IN_PROGRESS`·`LAUNCH_LOCK_FAILED`), lock(#257), 수동 절차, 대기·Enter 재전송, 긴 슬래시 프롬프트의 파일 경유(#530).
+**첫 tab 을 열기 전에 `references/tab-launch.md` 를 읽는다** — 출력 상태·exit 표(`working`·`TRUST_PROMPT`·`HOOKS_REVIEW`·`UPDATE_PROMPT`·`BLOCKED`·`NOT_STARTED`·`PASTED`·`SEND_FAILED`·`ALREADY_WORKING`·`STATUS_UNKNOWN`·`ALREADY_RUNNING`·`AGENT_LOOKUP_FAILED`·`LAUNCH_IN_PROGRESS`·`LAUNCH_LOCK_FAILED`), lock(#257), 수동 절차, 대기·Enter 재전송, 긴 슬래시 프롬프트의 파일 경유(#530).
 읽지 못하면 출력이 `working`(exit 0)일 때만 진행한다. 그 밖의 출력이면 키를 보내지 않고, tab 을 새로 열지 않고, 화면을 보여 주며 사용자에게 묻는다.
 
 
@@ -164,7 +164,7 @@ merge tab 기동 결과가 `working`(exit 0)이 아니면 사다리를 올리지
 - 다음 단계로 올라가는 조건: 비판 검토 block 이 세 번째 나옴, 또는 tab 이 충돌을 해소하지 못하고 멈춤(같은 오류 반복·스스로 중단 제안). 이때 지금 tab 에는 "중단"(아무것도 merge 안 됨)을 넣고 닫은 뒤, 같은 이슈 묶음으로 다음 단계 tab 을 연다. `.issue/merge/<묶음>/` 의 plan·review 는 그대로 두어 다음 단계가 이어 받게 한다.
 - codex(cx) tab 의 차이 중 승인·질문 관련 항목(나머지는 `references/merge-ops.md`):
   - issue-merge 의 "CI 통과" 조건을 문자 그대로 읽어 CI 가 없는 저장소의 PR 을 전부 보류한다. 그래서 cx 의 첫 프롬프트에 "CI 없음 = 검사 없음, 증거·base-tree 통합 테스트가 게이트" 를 붙인다(`merge-launch.sh` 가 붙인다). 이미 보류로 끝났으면 같은 내용을 `agent prompt` 로 보내 이어가게 한다.
-  - `~/.codex/hooks.json` 이 바뀌면 codex 가 시작할 때 "hooks need review" 화면을 띄워 첫 프롬프트를 삼킨다. 상태는 `done` 으로 읽힌다. hook 신뢰는 사용자에게 묻고(실측: 사용자가 trust all 선택 → `t`), `esc` 로 닫은 뒤 첫 프롬프트를 다시 보낸다. `start-tab.sh` 는 이 화면을 `HOOKS_REVIEW`(exit 2)로 알리고 선택하지 않는다.
+  - `~/.codex/hooks.json` 이 바뀌면 codex 가 시작할 때 "hooks need review" 화면을 띄워 첫 프롬프트를 삼킨다. 상태는 `done` 으로 읽힌다. hook 신뢰는 사용자에게 묻고(실측: 사용자가 trust all 선택 → `t`), `esc` 로 닫은 뒤 `references/tab-launch.md` 의 재기동 조건을 확인한다. `start-tab.sh` 는 이 화면을 `HOOKS_REVIEW`(exit 2)로 알리고 선택하지 않는다.
 - 사다리를 건너뛰는 경우: 모델 문제가 아니라 설치 플러그인 문제(예: codex 쪽 0.3.6 issue-merge 의 계약 해시 불일치로 실행 거부)로 cx tab 이 시작조차 못 하면, cx 다음 단계도 같은 플러그인이라 같은 결과다. 사용자에게 묻고 cc 사다리(별도 설치본)로 넘긴다(실측: #65 #69 #97 회차).
 - `EXHAUSTED=1` 이면 더 올리지 않고 사용자에게 상황을 보고하고 묻는다.
 
