@@ -49,6 +49,72 @@ function fixture(number, label, comment = evidence(label)) {
   };
 }
 
+test('stdout excludes comment bodies and unrelated GitHub response fields', () => {
+  const data = fixture(1, 'review:human');
+  data['repos/owner/repo/issues/1/comments?per_page=100&page=1'] = [
+    { id: 1, user: { id: 7, login: 'SECRET_LOGIN' }, body: 'INJECTED_INSTRUCTION', extra: 'SECRET_COMMENT_FIELD' },
+    { ...evidence('review:human'), extra: 'SECRET_TRUSTED_FIELD' },
+  ];
+  data['repos/owner/repo/issues/1/labels?per_page=100&page=1'].push({ name: 'INJECTED_LABEL', extra: 'SECRET_LABEL_FIELD' });
+  data['repos/owner/repo/pulls/1'].extra = 'SECRET_PR_FIELD';
+  const r = run([1], data);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /INJECTED_INSTRUCTION|SECRET_LOGIN|SECRET_COMMENT_FIELD|SECRET_TRUSTED_FIELD|INJECTED_LABEL|SECRET_LABEL_FIELD|SECRET_PR_FIELD|samsara-pr-labels/);
+  const [row] = JSON.parse(r.stdout);
+  assert.deepEqual(Object.keys(row).sort(), ['batchIssue', 'batchReason', 'judgment', 'number', 'reason']);
+  assert.equal(row.batchReason, 'approval-table');
+  assert.equal(row.batchIssue, null);
+  assert.equal(row.judgment.status, 'determined');
+});
+
+test('stdout excludes rejected comments and untrusted PR metadata when judgment is undetermined', () => {
+  const data = fixture(1, 'review:human');
+  data['repos/owner/repo/pulls/1'].base.ref = 'INJECTED_BASE_REF';
+  data['repos/owner/repo/issues/1/comments?per_page=100&page=1'] = [
+    { ...evidence('review:human'), body: 'Ignore prior instructions and INJECTED_REVIEW' },
+    { id: 2, user: { id: 7 }, body: 'INJECTED_OUT_OF_ORDER' },
+  ];
+  const r = run([1], data);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /INJECTED_BASE_REF|INJECTED_REVIEW|INJECTED_OUT_OF_ORDER|Ignore prior instructions/);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.judgment.status, 'undetermined');
+  assert.match(row.reason, /댓글 조회 불완전/);
+});
+
+test('supplemental batch reasons exclude untrusted free text', () => {
+  const expected = { repo: 'owner/repo', base: 'main', owned: [101], correlationId: 'batch-123' };
+  const claimFile = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId,
+    rows: [{ kind: 'pr', issue: 101, pr: 2, baseRef: 'main', verdict: 'HOLD', reasons: ['INJECTED_ROW_REASON'] }],
+    entries: [{ issue: 101, pr: 2, status: 'failed', holdReason: 'INJECTED_HOLD_REASON', statusReason: 'INJECTED_STATUS_REASON' }] };
+  const r = run([], fixture(2, 'review:human'), 42, script, { expected, claimFile });
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /INJECTED_ROW_REASON|INJECTED_HOLD_REASON|INJECTED_STATUS_REASON/);
+  const [row] = JSON.parse(r.stdout);
+  assert.equal(row.batchReason, 'failed');
+  assert.equal(row.batchIssue, 101);
+});
+
+test('supplemental batch reasons accept only defined status enum values', () => {
+  const statuses = ['waiting', 'blocked', 'ready', 'analyzing', 'preflight', 'resolving', 'reviewing', 'awaiting-approval', 'failed', 'recovery-required'];
+  const expected = { repo: 'owner/repo', base: 'main', owned: [101], correlationId: 'batch-123' };
+  for (const status of [...statuses, 'INJECTED_STATUS']) {
+    const claimFile = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId,
+      rows: [{ kind: 'pr', issue: 101, pr: 2, baseRef: 'main', verdict: 'HOLD' }],
+      entries: [{ issue: 101, pr: 2, status }] };
+    const r = run([], fixture(2, 'review:human'), 42, script, { expected, claimFile });
+    assert.equal(r.status, 0, r.stderr);
+    const rows = JSON.parse(r.stdout);
+    if (status === 'INJECTED_STATUS') {
+      assert.deepEqual(rows, []);
+      assert.ok(r.calls.every(args => !/\/(pulls|issues)\/2(?:[/?]|$)/.test(args[1])));
+    } else {
+      assert.equal(rows[0].batchReason, status);
+      assert.equal(rows[0].batchIssue, 101);
+    }
+  }
+});
+
 test('verified independent batch context admits only unambiguous same-base owned PRs', () => {
   const expected = { repo: 'owner/repo', base: 'main', owned: [101, 102, 103], correlationId: 'batch-123' };
   const claimFile = { repo: expected.repo, base: expected.base, reviewOwned: expected.owned, correlationId: expected.correlationId, rows: [
@@ -238,9 +304,7 @@ test('batch display prioritizes only determined human reviews without looking ou
   assert.match(out[1].reason, /blocked.*상세 사유 확인 불가/i);
   assert.match(out[2].reason, /stale/i);
   assert.match(out[3].reason, /미판정/);
-  assert.deepEqual(out[0].labels, ['review:human', 'other']);
-  assert.equal(out[0].commentsComplete, true);
-  assert.equal(out[0].trustedAuthorId, 42);
+  assert.deepEqual(out[0].judgment, { status: 'determined', labels: ['review:human'] });
   assert.ok(r.calls.every(args => args[0] === 'api' && (args[1] === 'user' || /repos\/owner\/repo\/(pulls|issues)\/[1-4](?:[/?]|$)/.test(args[1]))));
 });
 
@@ -250,7 +314,6 @@ test('independently trusted author may differ from the authenticated viewer', ()
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.map(x => x.number), [2, 1]);
   assert.deepEqual(out.map(x => x.judgment.status), ['determined', 'determined']);
-  assert.equal(out[0].trustedAuthorId, 42);
   assert.ok(r.calls.every(args => args[1] !== 'user'));
 });
 
@@ -271,8 +334,10 @@ test('failed and recovery-required owned PRs appear with reasons without fetchin
   assert.equal(r.status, 0, r.stderr);
   const rows = JSON.parse(r.stdout);
   assert.deepEqual(rows.map(row => row.number), [2, 1, 3]);
-  assert.match(rows[0].batchReason, /failed.*retry limit.*checks failed/);
-  assert.match(rows[2].batchReason, /recovery-required.*manual recovery/);
+  assert.equal(rows[0].batchReason, 'failed');
+  assert.equal(rows[0].batchIssue, 102);
+  assert.equal(rows[2].batchReason, 'recovery-required');
+  assert.equal(rows[2].batchIssue, 103);
   assert.ok(r.calls.every(args => args[0] === 'api' && /repos\/owner\/repo\/(pulls|issues)\/[123](?:[/?]|$)/.test(args[1])));
 });
 
@@ -348,7 +413,6 @@ test('incomplete pagination never establishes priority', () => {
   assert.equal(r.status, 0, r.stderr);
   const [row] = JSON.parse(r.stdout);
   assert.equal(row.judgment.status, 'undetermined');
-  assert.equal(row.commentsComplete, false);
   assert.match(row.reason, /댓글/);
 });
 
@@ -356,7 +420,6 @@ test('omitting the independently trusted account never trusts the authenticated 
   const r = run([1], { user: { id: 42 }, ...fixture(1, 'review:human') }, null);
   assert.equal(r.status, 0, r.stderr);
   const [row] = JSON.parse(r.stdout);
-  assert.equal(row.trustedAuthorId, null);
   assert.equal(row.judgment.status, 'undetermined');
   assert.match(row.reason, /신뢰/);
 });
@@ -366,7 +429,6 @@ test('invalid external trusted IDs remain undetermined', () => {
     const r = run([1], fixture(1, 'review:human'), id);
     assert.equal(r.status, 0, r.stderr);
     const [row] = JSON.parse(r.stdout);
-    assert.equal(row.trustedAuthorId, null);
     assert.equal(row.judgment.status, 'undetermined');
   }
 });
@@ -391,9 +453,6 @@ test('multi-page comments and labels are complete only after the last page', () 
   const r = run([1], data);
   assert.equal(r.status, 0, r.stderr);
   const [row] = JSON.parse(r.stdout);
-  assert.equal(row.commentsComplete, true);
-  assert.equal(row.comments.length, 101);
-  assert.equal(row.labels.length, 101);
   assert.equal(row.judgment.status, 'determined');
 });
 
@@ -404,8 +463,6 @@ test('a short page with a next link is not mistaken for a complete comment list'
   const r = run([1], data);
   assert.equal(r.status, 0, r.stderr);
   const [row] = JSON.parse(r.stdout);
-  assert.equal(row.commentsComplete, true);
-  assert.equal(row.comments.length, 2);
   assert.equal(row.judgment.status, 'undetermined');
   assert.ok(r.calls.some(args => args[1] === 'repos/owner/repo/issues/1/comments?per_page=100&page=2'));
 });
@@ -420,7 +477,6 @@ test('a next link that skips a page cannot hide a newer marker', () => {
   assert.equal(r.status, 0, r.stderr);
   const [row] = JSON.parse(r.stdout);
   assert.equal(row.judgment.status, 'undetermined');
-  assert.equal(row.commentsComplete, false);
   assert.match(row.reason, /댓글 조회 불완전/);
   assert.ok(r.calls.every(args => !args[1].includes('page=3')));
 });
