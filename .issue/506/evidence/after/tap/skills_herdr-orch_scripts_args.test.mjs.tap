@@ -1,0 +1,442 @@
+TAP version 13
+# Subtest: watch-tab.sh 0.4.0 orch abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 1 - watch-tab.sh 0.4.0 orch abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 16.167434
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 orch 0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 2 - watch-tab.sh 0.4.0 orch 0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 13.961469
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 orch 850,abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 3 - watch-tab.sh 0.4.0 orch 850,abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 14.976965
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 orch -1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 4 - watch-tab.sh 0.4.0 orch -1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 13.637748
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 orch \#0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 5 - watch-tab.sh 0.4.0 orch \#0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 16.151483
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 orch , 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 6 - watch-tab.sh 0.4.0 orch , 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 12.579661
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 orch '' 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 7 - watch-tab.sh 0.4.0 orch '' 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 5.42005
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 8 - watch-tab.sh 0.4.0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 10.638986
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 orch 850 x 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 9 - watch-tab.sh 0.4.0 orch 850 x 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 14.855881
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 0.4.0 '' 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 10 - watch-tab.sh 0.4.0 '' 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 13.904862
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh abc 1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 11 - merge-launch.sh abc 1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 12.026473
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh 0 1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 12 - merge-launch.sh 0 1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 14.647901
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh 1 abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 13 - merge-launch.sh 1 abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 12.745865
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh 1 0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 14 - merge-launch.sh 1 0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 13.993933
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh 2 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 15 - merge-launch.sh 2 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 12.279587
+  type: 'test'
+  ...
+# Subtest: start-tab.sh abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 16 - start-tab.sh abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 11.373337
+  type: 'test'
+  ...
+# Subtest: start-tab.sh 0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 17 - start-tab.sh 0 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 14.702572
+  type: 'test'
+  ...
+# Subtest: start-tab.sh -x label prompt 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 18 - start-tab.sh -x label prompt 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 16.010862
+  type: 'test'
+  ...
+# Subtest: start-tab.sh '' label prompt 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 19 - start-tab.sh '' label prompt 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 5.500289
+  type: 'test'
+  ...
+# Subtest: start-finish.sh abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 20 - start-finish.sh abc 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 11.851726
+  type: 'test'
+  ...
+# Subtest: start-finish.sh a /없는경로 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 21 - start-finish.sh a /없는경로 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 11.760976
+  type: 'test'
+  ...
+# Subtest: start-finish.sh -x / 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 22 - start-finish.sh -x / 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 12.11596
+  type: 'test'
+  ...
+# Subtest: watch.sh --interval 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 23 - watch.sh --interval 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 5.241542
+  type: 'test'
+  ...
+# Subtest: watch.sh --interval '' a1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 24 - watch.sh --interval '' a1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 4.638597
+  type: 'test'
+  ...
+# Subtest: watch.sh --bogus a1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 25 - watch.sh --bogus a1 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 12.356274
+  type: 'test'
+  ...
+# Subtest: watch.sh --interval 5 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 26 - watch.sh --interval 5 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 3.965556
+  type: 'test'
+  ...
+# Subtest: end-tab.sh -x 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 27 - end-tab.sh -x 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 11.680002
+  type: 'test'
+  ...
+# Subtest: end-tab.sh --bogus 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 28 - end-tab.sh --bogus 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 11.41028
+  type: 'test'
+  ...
+# Subtest: end-tab.sh a b 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 29 - end-tab.sh a b 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 14.445537
+  type: 'test'
+  ...
+# Subtest: end-tab.sh '' 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 30 - end-tab.sh '' 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 4.348187
+  type: 'test'
+  ...
+# Subtest: handle.sh -x 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 31 - handle.sh -x 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 11.462759
+  type: 'test'
+  ...
+# Subtest: handle.sh a1 --bogus 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+ok 32 - handle.sh a1 --bogus 는 ✗ 원인·빈 줄·사용법을 내고 herdr 를 부르지 않고 exit 2 다
+  ---
+  duration_ms: 12.915269
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh (인자 없음) 은 사용법만 내고 exit 2 다
+ok 33 - merge-launch.sh (인자 없음) 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.967565
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh --help 은 사용법만 내고 exit 2 다
+ok 34 - merge-launch.sh --help 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.753058
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh -h 은 사용법만 내고 exit 2 다
+ok 35 - merge-launch.sh -h 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.56751
+  type: 'test'
+  ...
+# Subtest: start-tab.sh (인자 없음) 은 사용법만 내고 exit 2 다
+ok 36 - start-tab.sh (인자 없음) 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 3.620012
+  type: 'test'
+  ...
+# Subtest: start-tab.sh --help 은 사용법만 내고 exit 2 다
+ok 37 - start-tab.sh --help 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 3.703818
+  type: 'test'
+  ...
+# Subtest: start-tab.sh -h 은 사용법만 내고 exit 2 다
+ok 38 - start-tab.sh -h 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.818752
+  type: 'test'
+  ...
+# Subtest: start-finish.sh (인자 없음) 은 사용법만 내고 exit 2 다
+ok 39 - start-finish.sh (인자 없음) 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 5.496129
+  type: 'test'
+  ...
+# Subtest: start-finish.sh --help 은 사용법만 내고 exit 2 다
+ok 40 - start-finish.sh --help 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.895182
+  type: 'test'
+  ...
+# Subtest: start-finish.sh -h 은 사용법만 내고 exit 2 다
+ok 41 - start-finish.sh -h 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.816033
+  type: 'test'
+  ...
+# Subtest: end-tab.sh (인자 없음) 은 사용법만 내고 exit 2 다
+ok 42 - end-tab.sh (인자 없음) 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 5.215927
+  type: 'test'
+  ...
+# Subtest: end-tab.sh --help 은 사용법만 내고 exit 2 다
+ok 43 - end-tab.sh --help 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 5.1726
+  type: 'test'
+  ...
+# Subtest: end-tab.sh -h 은 사용법만 내고 exit 2 다
+ok 44 - end-tab.sh -h 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 3.780793
+  type: 'test'
+  ...
+# Subtest: handle.sh (인자 없음) 은 사용법만 내고 exit 2 다
+ok 45 - handle.sh (인자 없음) 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 3.177846
+  type: 'test'
+  ...
+# Subtest: handle.sh --help 은 사용법만 내고 exit 2 다
+ok 46 - handle.sh --help 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.376027
+  type: 'test'
+  ...
+# Subtest: handle.sh -h 은 사용법만 내고 exit 2 다
+ok 47 - handle.sh -h 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 3.342819
+  type: 'test'
+  ...
+# Subtest: watch.sh (인자 없음) 은 사용법만 내고 exit 2 다
+ok 48 - watch.sh (인자 없음) 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.128209
+  type: 'test'
+  ...
+# Subtest: watch.sh --help 은 사용법만 내고 exit 2 다
+ok 49 - watch.sh --help 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.012259
+  type: 'test'
+  ...
+# Subtest: watch.sh -h 은 사용법만 내고 exit 2 다
+ok 50 - watch.sh -h 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.500936
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh (인자 없음) 은 사용법만 내고 exit 2 다
+ok 51 - watch-tab.sh (인자 없음) 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 3.747193
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh --help 은 사용법만 내고 exit 2 다
+ok 52 - watch-tab.sh --help 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 5.528352
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh -h 은 사용법만 내고 exit 2 다
+ok 53 - watch-tab.sh -h 은 사용법만 내고 exit 2 다
+  ---
+  duration_ms: 4.269101
+  type: 'test'
+  ...
+# Subtest: watch-tab.sh 는 \# 붙은 번호도 받아 watchdog 을 연다
+ok 54 - watch-tab.sh 는 \# 붙은 번호도 받아 watchdog 을 연다
+  ---
+  duration_ms: 85.712162
+  type: 'test'
+  ...
+# Subtest: merge-launch.sh 는 올바른 인자에 지금처럼 LADDER·RUNG·LAUNCH 를 낸다
+ok 55 - merge-launch.sh 는 올바른 인자에 지금처럼 LADDER·RUNG·LAUNCH 를 낸다
+  ---
+  duration_ms: 32.852456
+  type: 'test'
+  ...
+# Subtest: merge-launch 는 claim 응답 경로를 참고 전용으로 전달한다
+ok 56 - merge-launch 는 claim 응답 경로를 참고 전용으로 전달한다
+  ---
+  duration_ms: 34.727724
+  type: 'test'
+  ...
+# Subtest: 받은 값 ghp_QAsecretTOKEN0123456… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 57 - 받은 값 ghp_QAsecretTOKEN0123456… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 159.786885
+  type: 'test'
+  ...
+# Subtest: 받은 값 GITHUB_TOKEN=supersecret… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 58 - 받은 값 GITHUB_TOKEN=supersecret… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 174.723663
+  type: 'test'
+  ...
+# Subtest: 받은 값 github_pat_11AAAAAAA0abc… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 59 - 받은 값 github_pat_11AAAAAAA0abc… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 170.31031
+  type: 'test'
+  ...
+# Subtest: 받은 값 sk-QAexploreSECRET012345… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 60 - 받은 값 sk-QAexploreSECRET012345… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 167.71613
+  type: 'test'
+  ...
+# Subtest: 받은 값 token=abcd1234efgh5678… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 61 - 받은 값 token=abcd1234efgh5678… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 169.415018
+  type: 'test'
+  ...
+# Subtest: 받은 값 AKIAABCDEFGHIJKLMNOP… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 62 - 받은 값 AKIAABCDEFGHIJKLMNOP… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 167.685234
+  type: 'test'
+  ...
+# Subtest: 받은 값 xoxb-1234567890-abcdefgh… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 63 - 받은 값 xoxb-1234567890-abcdefgh… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 159.835564
+  type: 'test'
+  ...
+# Subtest: 받은 값 Bearer abcdefghijklmnop1… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 64 - 받은 값 Bearer abcdefghijklmnop1… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 140.365424
+  type: 'test'
+  ...
+# Subtest: 받은 값 https://qa:hunter2secret… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 65 - 받은 값 https://qa:hunter2secret… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 166.025344
+  type: 'test'
+  ...
+# Subtest: 받은 값 key: -----BEGIN RSA PRIV… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 66 - 받은 값 key: -----BEGIN RSA PRIV… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 147.977936
+  type: 'test'
+  ...
+# Subtest: 받은 값 eyJhbGciOiJIUzI1NiJ9.eyJ… 은 어느 스크립트의 원인 줄에서도 가려진다
+ok 67 - 받은 값 eyJhbGciOiJIUzI1NiJ9.eyJ… 은 어느 스크립트의 원인 줄에서도 가려진다
+  ---
+  duration_ms: 158.41784
+  type: 'test'
+  ...
+# Subtest: 여러 줄 PEM 개인 키는 BEGIN 부터 END 까지 통째로 가리고 뒤의 문장은 남긴다
+ok 68 - 여러 줄 PEM 개인 키는 BEGIN 부터 END 까지 통째로 가리고 뒤의 문장은 남긴다
+  ---
+  duration_ms: 16.282889
+  type: 'test'
+  ...
+# Subtest: end-tab.sh 는 herdr agent read 가 낸 오류 문장의 토큰도 가린다
+ok 69 - end-tab.sh 는 herdr agent read 가 낸 오류 문장의 토큰도 가린다
+  ---
+  duration_ms: 73.304024
+  type: 'test'
+  ...
+# Subtest: 이름이 민감한 환경변수의 값은 어디에 섞여도 가리고, 작성자 이름 같은 값은 그대로 둔다
+ok 70 - 이름이 민감한 환경변수의 값은 어디에 섞여도 가리고, 작성자 이름 같은 값은 그대로 둔다
+  ---
+  duration_ms: 12.595965
+  type: 'test'
+  ...
+# Subtest: handle.sh·end-tab.sh·watch.sh 는 평범한 agent 이름을 그대로 되돌려 보인다
+ok 71 - handle.sh·end-tab.sh·watch.sh 는 평범한 agent 이름을 그대로 되돌려 보인다
+  ---
+  duration_ms: 91.985673
+  type: 'test'
+  ...
+# Subtest: handle.sh·watch.sh 는 agent 이름으로 받은 토큰을 출력 줄에서 가린다
+ok 72 - handle.sh·watch.sh 는 agent 이름으로 받은 토큰을 출력 줄에서 가린다
+  ---
+  duration_ms: 67.727913
+  type: 'test'
+  ...
+1..72
+# tests 72
+# suites 0
+# pass 72
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2712.757055
