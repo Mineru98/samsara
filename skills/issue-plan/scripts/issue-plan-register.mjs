@@ -164,7 +164,7 @@ function bodyFile(ctx, key, text) {
   return file;
 }
 function argsFor(repo, issue, plan, body, review) {
-  if (issue.type.includes(',')) throw new Error(`${issue.key}.type: 쉼표 없이 성격 라벨 하나만 지정한다`);
+  if (/[,"]/.test(issue.type)) throw new Error(`${issue.key}.type: 쉼표와 큰따옴표 없이 성격 라벨 하나만 지정한다`);
   return ['create', '--repo', repo, '--title', issue.title, '--body-file', body, '--duplicate-review-file', review, '--label', issue.type, '--label', plan.version, '--label', 'status:open', '--no-status', '--no-parent'];
 }
 function render(ctx, issue, data, body = ctx.bodies[issue.key]) {

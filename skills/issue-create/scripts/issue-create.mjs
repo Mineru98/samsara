@@ -1145,6 +1145,10 @@ function main() {
     return;
   }
   const provider = resolveProviderConfig(undefined, { root });
+  if (provider.type === 'github' && ['create', 'label'].includes(mode) && [...opts.labels, ...opts.removeLabels].some(label => label.includes('"'))) {
+    console.error('✗ GitHub 라벨 값에 큰따옴표 문자를 넣을 수 없다.');
+    process.exit(2);
+  }
   if (mode === 'create' && provider.type === 'github') {
     const configuredRepo = provider.github.repo;
     if (configuredRepo != null && typeof configuredRepo !== 'string') {

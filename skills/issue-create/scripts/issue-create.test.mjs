@@ -825,6 +825,28 @@ const withDeps = (pre, post) => draft
   .replace('## 후행 이슈\n없음', `## 후행 이슈\n${post.length ? post.map((n) => `- [ ] #${n}`).join('\n') : '없음'}`);
 const created = (calls) => calls.filter((args) => args[0] === 'issue' && args[1] === 'create').length;
 
+test('GitHub 라벨 인자의 큰따옴표는 쓰기 전에 거부하고 일반 라벨은 그대로 보낸다', t => {
+  const gh = relationsRepo(t, {}, { statusLabel: 'status:open' });
+  writeFileSync(path.join(gh.repo, 'body.md'), draft);
+  const create = ['create', '--title', 'test', '--body-file', 'body.md', '--no-parent', '--no-version', '--skip-duplicate-review'];
+  for (const args of [
+    [...create, '--label', 'bug', '--label', '"status:review"'],
+    [...create, '--label', 'bug,"status:review"', '--no-status'],
+    [...create, '--label', '"status:review"', '--dry-run'],
+    ['label', '123', '--label', '"status:review"'],
+    ['label', '123', '--remove-label', '"status:review"'],
+  ]) {
+    const result = gh.exec(args);
+    assert.equal(result.status, 2, result.stdout + result.stderr);
+    assert.match(result.stderr, /큰따옴표/);
+  }
+  assert.deepEqual(gh.calls().filter(args => ['create', 'edit'].includes(args[1])), []);
+  const accepted = gh.exec([...create, '--label', 'bug,help wanted', '--label', "team's task", '--label', 'bug']);
+  assert.equal(accepted.status, 0, accepted.stderr);
+  const request = gh.calls().find(args => args[0] === 'issue' && args[1] === 'create');
+  assert.deepEqual(request.flatMap((arg, i) => arg === '--label' ? [request[i + 1]] : []), ['bug', 'help wanted', "team's task", 'status:open']);
+});
+
 for (const [scenario, labels, error] of [
   ['조회 권한 없음', { lookupError: 'HTTP 403: label read denied TOKEN=private-example' }, /status:open 라벨 조회 실패: .*HTTP 403: label read denied/],
   ['중복 응답 뒤 조회 실패', { concurrentStatusLabel: 'status:open', lookupError: 'context deadline exceeded TOKEN=private-example' }, /status:open 라벨 조회 실패: .*context deadline exceeded/],

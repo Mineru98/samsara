@@ -2366,9 +2366,9 @@ test('본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 �
   assert.match(output(result), /본문|섹션|body/i); assert.equal(createCalls(f.state()).length, 0);
 });
 
-test('후행 이슈의 type에 두 번째 상태 라벨이 있으면 첫 원격 쓰기와 ledger 생성 전에 등록을 막는다', t => {
+for (const type of ['enhancement,status:review', '"status:review"']) test(`후행 이슈의 type이 ${type}이면 첫 원격 쓰기와 ledger 생성 전에 등록을 막는다`, t => {
   const f = registrationFixture(t);
-  f.plan.issues.find(issue => issue.key === 'P02').type = 'enhancement,status:review';
+  f.plan.issues.find(issue => issue.key === 'P02').type = type;
   writeFileSync(f.file, JSON.stringify(f.plan));
   const preview = f.raw('register', '--dry-run');
   const registration = f.run('register');
