@@ -58,7 +58,11 @@ for f in $(git ls-files '*.test.mjs' | sort); do
   if [ "$ec" != 0 ] || [ -n "$reason" ]; then
     failed="$failed $f"
     grep -E '^ *not ok' "$tap" | head -5 | sed 's/^/    /'
-    if [ -n "$reason" ]; then tail -n 5 "$tap" | sed 's/^/    /'; fi
+    if [ -n "$reason" ]; then
+      awk '/^[[:alnum:]_]*Error( \[[^]]+\])?:/ { line = NR; message = $0 }
+           END { if (line && line <= NR - 5) print "    " message }' "$tap"
+      tail -n 5 "$tap" | sed 's/^/    /'
+    fi
   fi
   grep -E "# SKIP" "$tap" | sed 's/^ */    skip: /'
   total=$((total+${t:-0})); pass=$((pass+${p:-0})); fail=$((fail+${x:-0})); skip=$((skip+${s:-0})); todo=$((todo+${d:-0}))
