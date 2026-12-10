@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile as execFileCallback } from 'node:child_process';
-import { access, chmod, mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdtemp, mkdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { createReviewRunner, finishFallback as finish } from './review-runner.mjs';
+import { createReviewRunner, finishFallback as finish, validFindingLocations } from './review-runner.mjs';
 
 const finishFallback = (request, token) => finish(request, token, { agentExited: true });
 const execFile = promisify(execFileCallback);
@@ -202,22 +202,102 @@ for (const route of ['fallback']) {
   });
 }
 
-test('issue target fallback rejects findings outside the files at the target commit', async (t) => {
-  for (const [finding, state] of [
-    [{ path: 'missing.js', start_line: 1, end_line: 1 }, 'failed'],
-    [{ path: 'source.js', start_line: 1, end_line: 2 }, 'failed'],
-    [{ path: 'source.js', start_line: 1, end_line: 1 }, 'completed'],
+test('finish-fallback CLI reports the first invalid location and releases the reservation', async (t) => {
+  const good = { path: 'source.js', start_line: 1, end_line: 1, category: 'bug', severity: 'low', content: 'problem' };
+  for (const [change, reason] of [
+    [{ start_line: 2 }, 'reversed_line_range'], [{ end_line: 2 }, 'line_out_of_range'], [{ path: 'missing.js' }, 'missing_file'],
   ]) {
-    const f = await fixture(t);
-    const request = { ...f.request, host: 'agy' };
+    const { request, root } = await fixture(t);
     request.input.preview.merge_base = request.targetSha;
-    const owner = await createReviewRunner()(request);
+    const requestPath = path.join(root, 'request.json');
+    await writeFile(requestPath, JSON.stringify(request));
+    const cli = fileURLToPath(new URL('./run-review.mjs', import.meta.url));
+    const owner = JSON.parse((await execFile(process.execPath, [cli, requestPath])).stdout);
     assert.equal(owner.state, 'fallback');
     await writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: request.targetSha,
       coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] },
-      findings: [{ ...finding, category: 'bug', severity: 'low', content: 'problem' }] }));
-    assert.equal((await finishFallback(request, owner.token)).state, state, JSON.stringify(finding));
+      findings: [good, { ...good, ...change }, { ...good, start_line: 2 }, { ...good, severity: 'urgent' }] }));
+    const { stdout } = await execFile(process.execPath, [cli, 'finish-fallback', requestPath, owner.token, '--agent-exited']);
+    assert.deepEqual(JSON.parse(stdout), { state: 'failed', reason: 'fallback_result_invalid', findingNumber: 2, locationReason: reason });
+    await assert.rejects(access(path.join(request.workspacePath, '.issue/review-runner/active')), { code: 'ENOENT' });
   }
+});
+
+test('finding locations prefer the target line count when both commits contain the path', async (t) => {
+  const { request } = await fixture(t);
+  const workspace = request.workspacePath;
+  const git = (...args) => execFile('git', ['-C', workspace, ...args]);
+  await writeFile(path.join(workspace, 'source.js'), 'one\ntwo\nthree\n');
+  await git('commit', '-qam', 'grow file');
+  const longer = (await git('rev-parse', 'HEAD')).stdout.trim();
+  const findings = [{ path: 'source.js', start_line: 3, end_line: 3 }];
+  assert.deepEqual(await validFindingLocations(findings, { workspace, head: longer, base: request.targetSha }), { ok: true });
+  await writeFile(path.join(workspace, 'source.js'), 'one\n');
+  await git('commit', '-qam', 'shorten file');
+  const head = (await git('rev-parse', 'HEAD')).stdout.trim();
+  assert.deepEqual(await validFindingLocations(findings, { workspace, head, base: longer }),
+    { ok: false, index: 0, reason: 'line_out_of_range' });
+});
+
+test('finding locations distinguish absent and unsupported files at the failing index', async (t) => {
+  const { request } = await fixture(t);
+  const workspace = request.workspacePath;
+  await symlink('source.js', path.join(workspace, 'link'));
+  await writeFile(path.join(workspace, 'binary'), Buffer.from([0]));
+  await writeFile(path.join(workspace, 'large'), Buffer.alloc(1024 * 1024 + 1, 'a'));
+  await writeFile(path.join(workspace, 'invalid'), Buffer.from([0xff]));
+  await execFile('git', ['-C', workspace, 'add', '.']);
+  await execFile('git', ['-C', workspace, 'commit', '-qm', 'unsupported files']);
+  const head = (await execFile('git', ['-C', workspace, 'rev-parse', 'HEAD'])).stdout.trim();
+  const good = { path: 'source.js', start_line: 1, end_line: 1 };
+  for (const [file, reason] of [['../absent', 'invalid_path'], ['absent', 'missing_file'], ['link', 'not_regular_file'], ['binary', 'binary_file'],
+    ['large', 'file_too_large'], ['invalid', 'invalid_utf8']]) {
+    assert.deepEqual(await validFindingLocations([good, { ...good, path: file }], { workspace, head, base: request.targetSha }),
+      { ok: false, index: 1, reason }, file);
+  }
+});
+
+test('record names the failing finding and fallback reports a Git failure without blaming the result', async (t) => {
+  const { request, root } = await fixture(t);
+  const cwd = request.workspacePath;
+  request.input.preview.merge_base = request.targetSha;
+  const preview = path.join(root, 'preview.json');
+  await writeFile(preview, JSON.stringify(request.input.preview));
+  const owner = await createReviewRunner()(request);
+  assert.equal(owner.state, 'fallback');
+  const cli = fileURLToPath(new URL('./issue-review.mjs', import.meta.url));
+  const record = () => execFile(process.execPath, [cli, 'record', '--base', request.targetSha, '--issue', '7',
+    '--target', request.targetSha, '--input', request.resultPath, '--run-id', request.runId, '--preview', preview, '--token', owner.token], { cwd });
+  const good = { path: 'source.js', start_line: 1, end_line: 1, severity: 'low', category: 'bug', content: 'problem' };
+  const save = (findings) => writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: request.targetSha,
+    coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] }, findings }));
+  await save([good, { ...good, start_line: 2 }, { ...good, category: 'unknown' }]);
+  await assert.rejects(record(), { code: 2, stderr: /^(?![\s\S]*category).*finding #2.*source\.js.*end_line.*start_line/u });
+  for (const later of [{ start_line: 2 }, { content: ' ' }, { path: null }, { severity: 'urgent' }]) {
+    await save([{ ...good, end_line: 3 }, { ...good, ...later }]);
+    await assert.rejects(record(), { code: 2, stderr: /finding #1.*source\.js.*1-3.*줄 범위/ });
+  }
+  await save([good, { ...good, end_line: 2 }]);
+  await assert.rejects(record(), { code: 2, stderr: /finding #2.*source\.js.*1-2.*줄 범위/ });
+  await save([good]);
+  const oid = (await execFile('git', ['rev-parse', 'HEAD:source.js'], { cwd })).stdout.trim();
+  const blob = path.join(cwd, '.git', 'objects', oid.slice(0, 2), oid.slice(2));
+  const unavailable = path.join(root, 'unavailable-blob');
+  await rename(blob, unavailable);
+  await assert.rejects(record(), { code: 3, stdout: 'REVIEW_RECORD_ERROR=git_lookup_failed\n', stderr: /finding #1.*source\.js.*Git 조회 실패/ });
+  assert.deepEqual(await finishFallback(request, owner.token), { state: 'failed', reason: 'git_lookup_failed' });
+  await assert.rejects(access(path.join(cwd, '.issue/review-runner/active')), { code: 'ENOENT' });
+});
+
+test('finding locations distinguish Git timeout from a missing path', async (t) => {
+  const { root, request } = await fixture(t);
+  await writeFile(path.join(root, 'git'), `#!${process.execPath}\nsetInterval(() => {}, 1000);\n`, { mode: 0o755 });
+  const probe = `import { validFindingLocations } from ${JSON.stringify(moduleUrl)};
+    console.log(JSON.stringify(await validFindingLocations([{ path: 'source.js', start_line: 1, end_line: 1 }],
+      { workspace: '.', head: 'HEAD', base: 'HEAD' }, 100)));`;
+  const { stdout } = await execFile(process.execPath, ['--input-type=module', '-e', probe], { cwd: request.workspacePath,
+    env: { ...process.env, PATH: [root, process.env.PATH].join(path.delimiter) } });
+  assert.deepEqual(JSON.parse(stdout), { ok: false, index: 0, reason: 'git_timeout' });
 });
 
 test('different target, preview, or uncommitted source cannot start a review', async (t) => {
