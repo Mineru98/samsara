@@ -2,25 +2,25 @@ TAP version 13
 # Subtest: wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run 이며 29.5 조건과 median·p95·실패율을 남긴다
 ok 1 - wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run 이며 29.5 조건과 median·p95·실패율을 남긴다
   ---
-  duration_ms: 8360.632644
+  duration_ms: 8085.584635
   type: 'test'
   ...
 # Subtest: 파일시스템 조회 실패와 stat 의 / 출력은 결과에 unknown 으로 남는다
 ok 2 - 파일시스템 조회 실패와 stat 의 / 출력은 결과에 unknown 으로 남는다
   ---
-  duration_ms: 4482.793972
+  duration_ms: 4245.663115
   type: 'test'
   ...
 # Subtest: 판정은 시도가 모자라면 내지 않고, 실패율을 먼저 보고, p95 가 상대 median 보다 작을 때만 빠르다고 본다
 ok 3 - 판정은 시도가 모자라면 내지 않고, 실패율을 먼저 보고, p95 가 상대 median 보다 작을 때만 빠르다고 본다
   ---
-  duration_ms: 0.42037
+  duration_ms: 0.207506
   type: 'test'
   ...
 # Subtest: median 과 nearest-rank p95
 ok 4 - median 과 nearest-rank p95
   ---
-  duration_ms: 0.246482
+  duration_ms: 0.107904
   type: 'test'
   ...
 1..4
@@ -31,4 +31,4 @@ ok 4 - median 과 nearest-rank p95
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 12924.443404
+# duration_ms 12402.940113
