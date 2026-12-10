@@ -8,10 +8,12 @@
 #   exit 2  TRUST_PROMPT   folder trust screen is up; the prompt was not (or may not have been) taken
 #   exit 2  HOOKS_REVIEW   codex "hooks need review" screen is up
 #   exit 2  UPDATE_PROMPT  codex "Update available" screen is up
+#   exit 2  BLOCKED        the agent was blocked right before a slash prompt send or Enter; that input was not sent
 #   exit 2  (no stdout) ✗ <cause> and usage on stderr  bad arguments; herdr is not called
 #   exit 3  NOT_STARTED:<status>  prompt sent but the agent never reached working (<status> is unknown when the lookup fails)
 #   exit 3  PASTED               the slash prompt was folded into [Pasted ...] in the input box; it was not submitted
 #   exit 3  SEND_FAILED          sending the slash prompt or reading the input box failed; Enter was not sent
+#   exit 3  STATUS_UNKNOWN       the agent status lookup failed right before a slash prompt send or Enter; that input was not sent
 #   exit 4  ALREADY_RUNNING:<agent>@<pane>,...  an agent is already on the same issue in the same role; nothing created
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
 #   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
@@ -86,12 +88,19 @@ gate() {
   if grep -Eqi 'hooks? needs? review' <<<"$v"; then echo "$NAME $T $P HOOKS_REVIEW"; exit 2; fi
   if grep -Eqi 'update available' <<<"$v" && grep -Eqi 'update now|skip until next version' <<<"$v"; then echo "$NAME $T $P UPDATE_PROMPT"; exit 2; fi
 }
+# herdr agent prompt refuses a blocked agent; pane send-text and send-keys do not, so check right before each
+unblocked() {
+  local st; st=$(herdr agent get "$NAME" 2>/dev/null | j 'd["result"]["agent"]["agent_status"]') || { echo "$NAME $T $P STATUS_UNKNOWN"; exit 3; }
+  [ "$st" != blocked ] || { echo "$NAME $T $P BLOCKED"; exit 2; }
+}
 submit() {
   [ "${SEND:0:1}" = / ] || { herdr agent prompt "$NAME" "$SEND" --wait --until working --timeout "$TO" >/dev/null 2>&1; return; }
   local e
+  unblocked
   herdr pane send-text "$P" "$SEND" >/dev/null || { echo "$NAME $T $P SEND_FAILED"; exit 3; }
   if e=$(herdr pane wait-output "$P" --source visible --lines 60 --regex '\[Pasted (text|Content)' --timeout 1500 2>&1 >/dev/null); then echo "$NAME $T $P PASTED"; exit 3; fi
   grep -qF '"code":"timeout"' <<<"$e" || { echo "$NAME $T $P SEND_FAILED"; exit 3; }
+  unblocked
   herdr agent send-keys "$NAME" enter >/dev/null && herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1
 }
 gate
@@ -99,6 +108,7 @@ if submit; then echo "$NAME $T $P working"; exit 0; fi
 gate
 # Enter dropped during startup: the prompt sits in the input box and the agent is not working
 if herdr pane read "$P" --source visible --lines 60 2>/dev/null | grep -qF -- "${SEND%%$'\n'*}"; then
+  [ "${SEND:0:1}" != / ] || unblocked
   herdr agent send-keys "$NAME" enter >/dev/null
   if herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; then echo "$NAME $T $P working"; exit 0; fi
   gate

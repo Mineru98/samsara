@@ -43,7 +43,7 @@ scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
 ```
 
 
-**첫 tab 을 열기 전에 `references/tab-launch.md` 를 읽는다** — 출력 상태·exit 표(`working`·`TRUST_PROMPT`·`HOOKS_REVIEW`·`UPDATE_PROMPT`·`NOT_STARTED`·`PASTED`·`SEND_FAILED`·`ALREADY_RUNNING`·`AGENT_LOOKUP_FAILED`·`LAUNCH_IN_PROGRESS`·`LAUNCH_LOCK_FAILED`), lock(#257), 수동 절차, 대기·Enter 재전송, 긴 슬래시 프롬프트의 파일 경유(#530).
+**첫 tab 을 열기 전에 `references/tab-launch.md` 를 읽는다** — 출력 상태·exit 표(`working`·`TRUST_PROMPT`·`HOOKS_REVIEW`·`UPDATE_PROMPT`·`BLOCKED`·`NOT_STARTED`·`PASTED`·`SEND_FAILED`·`STATUS_UNKNOWN`·`ALREADY_RUNNING`·`AGENT_LOOKUP_FAILED`·`LAUNCH_IN_PROGRESS`·`LAUNCH_LOCK_FAILED`), lock(#257), 수동 절차, 대기·Enter 재전송, 긴 슬래시 프롬프트의 파일 경유(#530).
 읽지 못하면 출력이 `working`(exit 0)일 때만 진행한다. 그 밖의 출력이면 키를 보내지 않고, tab 을 새로 열지 않고, 화면을 보여 주며 사용자에게 묻는다.
 
 

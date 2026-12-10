@@ -19,6 +19,12 @@ case "$1 $2" in
     [ -e "$STUB_FIX/pasted" ] && exit 0
     [ -e "$STUB_FIX/observe-fails" ] && { echo '{"error":{"code":"pane_not_found","message":"pane not found"}}' >&2; exit 1; }
     echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;; esac;;
+  "pane read") cat "$STUB_FIX/sent.txt" 2>/dev/null;;
+  "agent get") [ -e "$STUB_FIX/get-fails" ] && exit 1
+    st=$(head -n 1 "$STUB_FIX/status" 2>/dev/null) || st=
+    [ "$(wc -l 2>/dev/null < "$STUB_FIX/status" || echo 0)" -gt 1 ] && { tail -n +2 "$STUB_FIX/status" > "$STUB_FIX/status.n"; mv "$STUB_FIX/status.n" "$STUB_FIX/status"; }
+    echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"\${st:-idle}\\"}}}";;
+  "agent wait") [ -e "$STUB_FIX/wait-fails" ] && exit 1; :;;
   *) :;;
 esac
 `;
@@ -192,6 +198,29 @@ for (const [mark, what] of [['send-fails', '입력 전송'], ['observe-fails', '
   });
 }
 
+const statuses = (...lines) => (repo, root) => writeFileSync(path.join(root, 'status'), `${lines.join('\n')}\n`);
+
+for (const [what, opts, expected, sent] of [
+  ['처음부터 blocked 면', { setup: statuses('blocked') }, ['BLOCKED', 2], false],
+  ['상태 조회에 실패하면', { marks: ['get-fails'] }, ['STATUS_UNKNOWN', 3], false],
+  ['입력 뒤 제출 직전에 blocked 로 바뀌면', { setup: statuses('idle', 'blocked') }, ['BLOCKED', 2], true],
+]) {
+  test(`슬래시 프롬프트는 agent 가 ${what} 거기서 멈추고 Enter 를 보내지 않는다 (#530)`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', ...opts });
+    assert.equal(r.stdout.trim(), `issue-901 w9:tNEW w9:pNEW ${expected[0]}`);
+    assert.equal(r.status, expected[1], r.stderr);
+    assert.equal(/pane send-text/.test(r.calls), sent);
+    assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+  });
+}
+
+test('Enter 재전송 직전에 blocked 로 바뀌면 다시 보내지 않고 BLOCKED 로 exit 2 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: ['wait-fails'], setup: statuses('idle', 'idle', 'blocked') });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW BLOCKED');
+  assert.equal(r.status, 2, r.stderr);
+  assert.equal(r.calls.split('\n').filter((l) => l === 'herdr agent send-keys issue-901 enter').length, 1);
+});
+
 /*
  * #257. herdr-orch tab 시작과 issue-create 의 herdr 착수는 같은 start-tab.sh 를 지난다. 확인과 tab 생성은 agent 이름의 lock 안에서 한다.
  * 이 stub 은 tab 생성에 시간이 걸리고, pane 에서 띄운 agent 가 rename 뒤에 목록에 보인다. 상태 쓰기는 mkdir 로 직렬화한다.
@@ -206,6 +235,7 @@ case "$1 $2" in
   "agent list") locked agents;;
   "tab create") sleep 1; echo "{\\"result\\":{\\"tab\\":{\\"tab_id\\":\\"t$$\\"},\\"root_pane\\":{\\"pane_id\\":\\"p$$\\"}}}";;
   "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
+  "agent get") echo '{"result":{"agent":{"agent_status":"idle"}}}';;
   "agent rename") locked name_pane "$3" "$4";;
   "pane wait-output") echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;;
   *) :;;
