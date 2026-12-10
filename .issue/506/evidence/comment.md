@@ -14,7 +14,7 @@
 | 유효한 현재 상태 보존, 중복·알 수 없는 상태 거부 | 통과 | 통과 | 통과 |
 | 추적 이슈 본문 불일치 시 기록·상태 라벨 유지, 일치하면 채택하며 복구 | 채택 거부를 기대하는 이전 테스트 통과 | **실패** | **통과** |
 
-원본: `.issue/506/evidence/before/status-adopt.tap`, `.issue/506/evidence/red/status-adopt.tap`, `.issue/506/evidence/after/status-adopt.tap`
+원본: [before/status-adopt.tap](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/506/evidence/before/status-adopt.tap), [red/status-adopt.tap](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/506/evidence/red/status-adopt.tap), [after/status-adopt.tap](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/506/evidence/after/status-adopt.tap)
 
 ## 변경 파일
 
@@ -26,7 +26,7 @@
 ## 검증
 
 - `node --test skills/issue-plan/scripts/issue-plan-register.test.mjs` 103/103 통과 (`sh scripts/release-check.sh` 안에서 실행)
-- `sh scripts/release-check.sh` — `RELEASE_CHECK=pass` (`c22e8c7`, 전체 테스트 실패 0, `verify-distribution` pass 12·fail 0·not-run 2). 첫 실행은 `platform-table` 코드 트리 해시 불일치만 실패해 생성기(`node scripts/platform-table.mjs`)로 `docs/platforms.md` 를 재측정했습니다. 두 번째 실행은 이번 변경과 무관한 `watchdog.test.mjs` 가 5번째 테스트 뒤 끊겼고, 단독 재실행 28/28 통과 뒤 세 번째 전체 실행에서 통과했습니다. 원본: `.issue/506/evidence/after/release-check.txt`
+- `sh scripts/release-check.sh` — `RELEASE_CHECK=pass` (`c22e8c7`, 전체 테스트 실패 0, `verify-distribution` pass 12·fail 0·not-run 2). 첫 실행은 `platform-table` 코드 트리 해시 불일치만 실패해 생성기(`node scripts/platform-table.mjs`)로 `docs/platforms.md` 를 재측정했습니다. 두 번째 실행은 이번 변경과 무관한 `watchdog.test.mjs` 가 5번째 테스트 뒤 끊겼고, 단독 재실행 28/28 통과 뒤 세 번째 전체 실행에서 통과했습니다. 원본: [release-check.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/506/evidence/after/release-check.txt)
 - 코드 리뷰(issue-review, 별도 에이전트, `c22e8c7` 기준): critical 0 / high 0 / medium 0 / low 2. 첫 리뷰(`7c9b1ec`)의 low 1건(라벨 생성 결과 미확인)은 `issue-create` 의 상태 전환과 같은 방식이고 실제 누락이면 이어지는 편집이 실패해 기록이 그대로 남으므로 재리뷰에서 빠졌습니다.
 
 ## 남은 이슈
