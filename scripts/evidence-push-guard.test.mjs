@@ -111,6 +111,10 @@ case "$*" in *graphql*closedByPullRequestsReferences*) printf '%s\\n' '${linked}
   assert.equal(check(), '열린 PR #31');
   assert.equal(check('github:github.com/example/other'), 'null');
   for (const [body, tracker, expected] of [
+    ['This change addresses #7.', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Related to #7', 'github:github.com/example/repo', '열린 PR #31'],
+    ['Related to #7', 'github:github.com/example/other', 'null'],
+    ['This change addresses #70.', 'github:github.com/example/repo', 'null'],
     ['Fixes: #7', 'github:github.com/example/repo', '열린 PR #31'],
     ['See https://github.com/example/repo/issues/7.', 'github:github.com/example/repo', '열린 PR #31'],
     ['Fixes example/repo#7', 'github:github.com/example/repo', '열린 PR #31'],
