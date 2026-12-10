@@ -108,11 +108,17 @@ export function sameTarget(target, expected) {
 
 const identity = (value) => value === null || (typeof value === 'string' && /^\S{1,512}$/.test(value));
 
+export function isDuplicateStartReason({ code, detail }) {
+  return code === 'DUPLICATE_START_HOLD' || (code === 'UNVERIFIED' && detail.startsWith('DUPLICATE_START_HOLD='));
+}
+
 function validReason(reason, issue, bypassed) {
-  if (!objectWithKeys(reason, ['code', 'detail', 'issues'], ['ancestor'])
+  if (!objectWithKeys(reason, ['code', 'detail', 'issues'], ['ancestor', 'requestedBranch'])
     || !GATE_REASON_CODES.includes(reason.code) || (bypassed && UNBYPASSABLE.has(reason.code))
     || typeof reason.detail !== 'string' || !reason.detail.trim()
     || !Array.isArray(reason.issues) || reason.issues.length === 0) return false;
+  if (Object.hasOwn(reason, 'requestedBranch') && (bypassed || !isDuplicateStartReason(reason)
+    || (reason.requestedBranch !== null && (typeof reason.requestedBranch !== 'string' || !reason.requestedBranch.length)))) return false;
   if (Object.hasOwn(reason, 'ancestor') && (reason.code !== 'UNVERIFIED' || reason.ancestor !== true)) return false;
   if (reason.code === 'BLOCKED_BY') {
     return reason.issues.every((entry) => typeof entry === 'string'

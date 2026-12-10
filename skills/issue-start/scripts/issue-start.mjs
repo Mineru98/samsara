@@ -68,7 +68,7 @@ import {
 } from './issue-media.mjs';
 import { runIssueStartPhase } from './issue-start-phase.mjs';
 import { evaluateGate, gateRecordPath, reasonCodes, reportGate, targetGate, writeGateRecord } from './issue-relations.mjs';
-import { GATE_REASON_CODES, GATE_RECORD_VERSION, parseGateRecord, validateGateRecord } from './issue-gate-contract.mjs';
+import { GATE_REASON_CODES, GATE_RECORD_VERSION, isDuplicateStartReason, parseGateRecord, validateGateRecord } from './issue-gate-contract.mjs';
 import { gateAction } from './issue-ontology.mjs';
 import { affectedPaths, runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { providerFor, selectProvider } from './worktree-provider.mjs';
@@ -173,25 +173,25 @@ export function downloadImage(url, dir, index, auth) {
 
 const DUPLICATE_HOLD = 'DUPLICATE_START_HOLD';
 
-function duplicateStartPending(root, number) {
+function pendingDuplicateStart(root, number) {
   const file = gateRecordPath(root, number);
-  if (!file || !lstatSync(file, { throwIfNoEntry: false })?.isFile()) return false;
+  if (!file || !lstatSync(file, { throwIfNoEntry: false })?.isFile()) return;
   const record = parseGateRecord(readFileSync(file, 'utf8'), number);
-  return record?.reasons.some(({ code, detail }) => code === DUPLICATE_HOLD
-    || (code === 'UNVERIFIED' && detail.startsWith(`${DUPLICATE_HOLD}=`)));
+  return record?.reasons.find(isDuplicateStartReason);
 }
 
 function runGate(root, tracker, number, { allowPendingPredecessors = false, dryRun = false, command, issue, branch } = {}) {
   const result = targetGate(evaluateGate(tracker, number, { allowPendingPredecessors, issue }), gateTarget(root));
-  const pending = (command === 'gate' || result.gate !== 'ready') && duplicateStartPending(root, number);
+  const pending = (command === 'gate' || result.gate !== 'ready') && pendingDuplicateStart(root, number);
+  const requestedBranch = command === 'gate' ? pending?.requestedBranch ?? null : branch ?? currentBranch(root);
   const hold = result.gate === 'ready' && (command !== 'gate' || pending)
-    && gitHost.duplicateStart(root, number, detectRemote(root), branch ?? currentBranch(root), result.target.tracker);
+    && gitHost.duplicateStart(root, number, detectRemote(root), requestedBranch, result.target.tracker);
   const diagnostic = hold && `${DUPLICATE_HOLD}=${hold.detail}`;
   if (hold) {
     result.gate = hold.code === 'UNVERIFIED' ? 'unverified' : 'blocked';
-    result.reasons.push({ code: hold.code, detail: hold.code === 'UNVERIFIED' ? diagnostic : hold.detail, issues: [number] });
+    result.reasons.push({ code: hold.code, detail: hold.code === 'UNVERIFIED' ? diagnostic : hold.detail, issues: [number], requestedBranch });
   } else if (pending && result.gate !== 'ready') {
-    result.reasons.push({ code: 'UNVERIFIED', detail: `${DUPLICATE_HOLD}=관계 판정 후 중복 착수 재확인 필요`, issues: [number] });
+    result.reasons.push({ code: 'UNVERIFIED', detail: `${DUPLICATE_HOLD}=관계 판정 후 중복 착수 재확인 필요`, issues: [number], requestedBranch: pending.requestedBranch ?? null });
   }
   if (!dryRun) {
     const valid = validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
