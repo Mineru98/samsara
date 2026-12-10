@@ -12,11 +12,12 @@ test('공개 입력 계약은 리뷰에서 발견된 우회와 정상 대조를 
   const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-contract-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(repo, '.issue'));
   const gates = path.join(repo, '.git', 'samsara', 'gates');
   mkdirSync(gates, { recursive: true });
   const record = path.join(gates, '42.json');
-  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const ready = { schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } };
   const run = (tool_name, tool_input) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name, tool_input }) });
     assert.equal(result.status, 0, result.stderr);
@@ -50,11 +51,12 @@ test('셸 해석이 불확실하면 미통과 이슈에서는 거부하고 ready
   const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-allowlist-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(repo, '.issue'));
   const gates = path.join(repo, '.git', 'samsara', 'gates');
   mkdirSync(gates, { recursive: true });
   const record = path.join(gates, '42.json');
-  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const ready = { schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } };
   const decide = command => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name: 'Bash', tool_input: { command } }) });
     assert.equal(result.status, 0, result.stderr);
@@ -118,6 +120,7 @@ test('gate 기록 손상은 거부하고 유효한 ready는 허용한다', t => 
   const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-record-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(repo, '.issue'));
   const dir = path.join(repo, '.git', 'samsara', 'gates');
   mkdirSync(dir, { recursive: true });
@@ -129,7 +132,7 @@ test('gate 기록 손상은 거부하고 유효한 ready는 허용한다', t => 
     writeFileSync(record, invalid);
     assert.equal(JSON.parse(run()).hookSpecificOutput.permissionDecision, 'deny');
   }
-  writeFileSync(record, JSON.stringify({ schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' }));
+  writeFileSync(record, JSON.stringify({ schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } }));
   assert.equal(run(), '');
 });
 
@@ -214,13 +217,14 @@ test('설계서 §6 공개 hook 입력 표', async t => {
     return result.stdout.trim();
   };
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(repo, '.issue'));
   mkdirSync(path.join(repo, 'src', 'sub'), { recursive: true });
   mkdirSync(path.join(repo, '.issue-other'));
   const gates = path.join(repo, '.git', 'samsara', 'gates');
   mkdirSync(gates, { recursive: true });
   const record = path.join(gates, '42.json');
-  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const ready = { schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } };
   const run = (tool_name, tool_input, cwd = repo, extra = {}) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input, ...extra }) });
     assert.equal(result.status, 0, result.stderr);
@@ -486,12 +490,13 @@ test('R2 불확실한 셸 후보는 확인된 ready 상태에 따라 판정한�
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const repo = path.join(parent, 'repo');
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(repo, '.issue'));
   mkdirSync(path.join(repo, 'src'));
   const gates = path.join(repo, '.git', 'samsara', 'gates');
   mkdirSync(gates, { recursive: true });
   const record = path.join(gates, '42.json');
-  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const ready = { schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } };
   const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
   const run = (cwd, command) => {
     const result = spawnSync(process.execPath, [hook], {
@@ -585,11 +590,12 @@ test('독립 재리뷰 셸 줄 연속과 override 공개 입력', async t => {
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const repo = path.join(parent, 'repo');
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(repo, '.issue'));
   const gates = path.join(repo, '.git', 'samsara', 'gates');
   mkdirSync(gates, { recursive: true });
   const record = path.join(gates, '42.json');
-  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const ready = { schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } };
   const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
   const run = (command, cwd = repo, extra = {}) => {
     const result = spawnSync(process.execPath, [hook], {
@@ -656,6 +662,7 @@ test('R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다', async 
   const repo = mkdtempSync(path.join(tmpdir(), 'start-gate-conflict-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   const git = (...args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
   for (const args of [['config', 'user.name', 'test'], ['config', 'user.email', 'test@example.invalid']]) assert.equal(git(...args).status, 0);
   mkdirSync(path.join(repo, '.issue'));
@@ -692,7 +699,7 @@ test('R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다', async 
   await t.test('R4c 병합 중단 뒤 ready 기록이 있으면 편집 위임', () => {
     const gates = path.join(repo, '.git', 'samsara', 'gates');
     mkdirSync(gates, { recursive: true });
-    writeFileSync(path.join(gates, '42.json'), JSON.stringify({ schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' }));
+    writeFileSync(path.join(gates, '42.json'), JSON.stringify({ schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } }));
     assert.notEqual(edit('conflict'), 'deny');
   });
 });
@@ -712,6 +719,8 @@ test('R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에
     };
     assert.equal(spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin]).status, 0);
     assert.equal(spawnSync('git', ['clone', '-q', origin, root]).status, 0);
+    git(root, 'remote', 'set-url', 'origin', 'https://github.com/o/r.git');
+    git(root, 'config', `url.${origin}.insteadOf`, 'https://github.com/o/r.git');
     git(root, 'config', 'user.name', 'test');
     git(root, 'config', 'user.email', 'test@example.invalid');
     for (const file of [...conflicts, 'automatic']) writeFileSync(path.join(root, file), 'base\n');

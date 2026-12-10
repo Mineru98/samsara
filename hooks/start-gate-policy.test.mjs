@@ -17,11 +17,12 @@ test('셸 정책은 저장소, 이슈 ref, ready, 리터럴 조회를 구분한�
     assert.equal(result.status, 0, result.stderr);
   };
   git('init', '-q', '-b', 'main', repo);
+  git('-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git');
   mkdirSync(path.join(repo, '.issue'));
   writeFileSync(path.join(repo, 'example.txt'), 'example\n');
   const record = path.join(repo, '.git', 'samsara', 'gates', '42.json');
   mkdirSync(path.dirname(record), { recursive: true });
-  const ready = { schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' };
+  const ready = { schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } };
   const decide = (command, tool = 'Bash') => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name: tool, tool_input: { command } }) });
     assert.equal(result.status, 0, result.stderr);

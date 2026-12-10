@@ -27,6 +27,66 @@ function httpUrl(value) {
   }
 }
 
+/** gate 기록 형식. 2 부터 판정 대상(target)을 담는다. 그 전 기록은 대상을 몰라 재판정한다(#518). */
+export const GATE_RECORD_VERSION = 2;
+
+const segment = (part) => /^[A-Za-z0-9._-]+$/.test(part) && !/^\.+$/.test(part);
+
+/**
+ * origin URL 을 `host/owner/repo` 소문자로 정규화한다. https·http·ssh·git URL 과 `user@host:path` 형식만 받고
+ * 인증 정보와 포트·`.git` 은 버린다. 로컬 경로처럼 대상을 알 수 없으면 null.
+ */
+export function codeIdentity(remote) {
+  if (typeof remote !== 'string') return null;
+  const value = remote.trim();
+  let host;
+  let pathname;
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(value)) {
+    let url;
+    try { url = new URL(value); } catch { return null; }
+    if (!['https:', 'http:', 'ssh:', 'git:'].includes(url.protocol)) return null;
+    host = url.hostname;
+    pathname = url.pathname;
+  } else {
+    const match = /^(?:[^@/\s]+@)?([^/:\s]{2,}):(\S+)$/.exec(value);
+    if (!match) return null;
+    [, host, pathname] = match;
+  }
+  const parts = pathname.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '').split('/');
+  if (!host || parts.length < 2 || !parts.every(segment)) return null;
+  return [host, ...parts].join('/').toLowerCase();
+}
+
+/** Jira 사용자 설정의 트래커 식별. `jira:<host><path>/<PROJECT>`. */
+export function jiraTrackerId(baseUrl, projectKey) {
+  const key = String(projectKey ?? '').toUpperCase();
+  if (!httpUrl(baseUrl) || !/^[A-Z][A-Z0-9_]*$/.test(key)) return null;
+  const url = new URL(baseUrl);
+  return `jira:${url.host.toLowerCase()}${url.pathname.replace(/\/+$/, '')}/${key}`;
+}
+
+/** 실제로 조회한 이슈 URL 의 트래커 식별. 형식이 다르거나 번호가 다르면 null. */
+export function issueTrackerId(provider, issueUrl, number) {
+  if (!httpUrl(issueUrl)) return null;
+  const url = new URL(issueUrl);
+  const host = url.host.toLowerCase();
+  if (provider === 'jira') {
+    const match = /^(.*)\/browse\/([A-Za-z][A-Za-z0-9_]*)-([0-9]+)\/?$/.exec(url.pathname);
+    return match && Number(match[3]) === number ? `jira:${host}${match[1]}/${match[2].toUpperCase()}` : null;
+  }
+  const match = provider === 'github' && /^\/([^/]+)\/([^/]+)\/issues\/([0-9]+)\/?$/.exec(url.pathname);
+  return match && segment(match[1]) && segment(match[2]) && Number(match[3]) === number
+    ? `github:${host}/${match[1].toLowerCase()}/${match[2].toLowerCase()}` : null;
+}
+
+/** 기록의 대상이 현재 대상과 같다. 어느 쪽이든 모르면 같지 않다. */
+export function sameTarget(target, expected) {
+  return typeof target?.code === 'string' && typeof target.tracker === 'string'
+    && target.code === expected?.code && target.tracker === expected.tracker;
+}
+
+const identity = (value) => value === null || (typeof value === 'string' && /^\S{1,512}$/.test(value));
+
 function validReason(reason, issue, bypassed) {
   if (!objectWithKeys(reason, ['code', 'detail', 'issues'], ['ancestor'])
     || !GATE_REASON_CODES.includes(reason.code) || (bypassed && UNBYPASSABLE.has(reason.code))
@@ -52,8 +112,10 @@ function validBlocker(blocker) {
 
 export function validateGateRecord(value, issue) {
   if (!targetNumber(issue) || !objectWithKeys(value, [
-    'schemaVersion', 'command', 'issue', 'gate', 'reasons', 'bypassed', 'warnings', 'blockers', 'checkedAt',
-  ]) || value.schemaVersion !== 1 || !['gate', 'fetch', 'worktree'].includes(value.command)
+    'schemaVersion', 'command', 'issue', 'gate', 'reasons', 'bypassed', 'warnings', 'blockers', 'checkedAt', 'target',
+  ]) || value.schemaVersion !== GATE_RECORD_VERSION
+    || !objectWithKeys(value.target, ['code', 'tracker']) || !identity(value.target.code) || !identity(value.target.tracker)
+    || !['gate', 'fetch', 'worktree'].includes(value.command)
     || value.issue !== issue || !['ready', 'blocked', 'unverified'].includes(value.gate)
     || !Array.isArray(value.reasons) || !value.reasons.every((r) => validReason(r, issue, false))
     || !Array.isArray(value.bypassed) || !value.bypassed.every((r) => validReason(r, issue, true))
@@ -65,6 +127,7 @@ export function validateGateRecord(value, issue) {
   const expected = value.reasons.some((r) => r.code !== 'UNVERIFIED') ? 'blocked'
     : value.reasons.length ? 'unverified' : 'ready';
   if (value.gate !== expected) return false;
+  if (value.gate === 'ready' && (value.target.code === null || value.target.tracker === null)) return false;
   const all = [...value.reasons, ...value.bypassed];
   if (value.blockers.some((b) => b.done === false) !== all.some((r) => r.code === 'BLOCKED_BY')) return false;
   return !value.blockers.some((b) => b.done === null)

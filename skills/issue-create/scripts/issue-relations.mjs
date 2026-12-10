@@ -17,7 +17,9 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, isIssueDone, predecessorNumbers } from './issue-common.mjs';
-import { GATE_REASON_CODES, UNBYPASSABLE, validateGateRecord } from './issue-gate-contract.mjs';
+import {
+  GATE_REASON_CODES, GATE_RECORD_VERSION, UNBYPASSABLE, issueTrackerId, sameTarget, validateGateRecord,
+} from './issue-gate-contract.mjs';
 
 export { GATE_REASON_CODES, UNBYPASSABLE };
 /** GitHub 의 sub-issue 중첩 한도(8단)보다 넉넉하게 잡은 조상 순회 한도. 넘으면 UNVERIFIED 다. */
@@ -253,7 +255,20 @@ export function evaluateGate(tracker, number, { allowPendingPredecessors = false
   let gate = 'ready';
   if (reasons.some((r) => r.code !== 'UNVERIFIED')) gate = 'blocked';
   else if (reasons.length) gate = 'unverified';
-  return { issue: n, gate, reasons, bypassed, warnings, blockers, checkedAt: new Date().toISOString() };
+  const queried = found.issue ? issueTrackerId(t.provider, found.issue.url, n) : null;
+  return { issue: n, gate, reasons, bypassed, warnings, blockers, checkedAt: new Date().toISOString(), queried };
+}
+
+/**
+ * evaluateGate 결과에 판정 대상(target)을 붙인다. expected 는 현재 저장소·트래커(gateTarget).
+ * record 는 기록해도 되는지다. 대상이 현재와 같은 판정만 기록하고, 다른 대상의 판정은 현재 저장소의 기록을 바꾸지 않는다(#518).
+ * 조회에 실패해 트래커를 모르는 판정은 ready 가 아니면 이전 ready 를 교체하도록 기록한다.
+ * 조회 실패를 넘겨 ready 가 된 판정은 대상을 확인하지 못했으므로 기록하지 않는다.
+ */
+export function targetGate(result, expected) {
+  const { queried = null, ...rest } = result;
+  const gate = { ...rest, target: { code: expected?.code ?? null, tracker: queried } };
+  return { gate, record: sameTarget(gate.target, expected) || (queried === null && gate.gate !== 'ready') };
 }
 
 /** 사유 코드를 중복 없이 순서대로. */
@@ -268,13 +283,13 @@ export function gateRecordPath(root, number) {
 
 /** gate 결과를 임시 파일에 쓴 뒤 원자적으로 교체한다. 실패하면 null. */
 export function writeGateRecord(root, result, { command } = {}) {
-  const record = { ...result, schemaVersion: 1, command };
+  const record = { ...result, schemaVersion: GATE_RECORD_VERSION, command };
   const valid = validateGateRecord(record, result.issue);
   const saved = valid ? record : {
-    schemaVersion: 1, command: ['gate', 'fetch', 'worktree'].includes(command) ? command : 'gate',
+    schemaVersion: GATE_RECORD_VERSION, command: ['gate', 'fetch', 'worktree'].includes(command) ? command : 'gate',
     issue: result.issue, gate: 'unverified',
     reasons: [reason('UNVERIFIED', '게이트 기록 계약 검증 실패', [result.issue])],
-    bypassed: [], warnings: [], blockers: [], checkedAt: new Date().toISOString(),
+    bypassed: [], warnings: [], blockers: [], checkedAt: new Date().toISOString(), target: { code: null, tracker: null },
   };
   if (!valid) console.error('✗ 게이트 기록 계약 검증 실패. unverified 기록으로 교체한다.');
   if (!validateGateRecord(saved, result.issue)) return null;

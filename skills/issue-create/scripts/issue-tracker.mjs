@@ -35,6 +35,7 @@ import {
   resolveSetting, warnRepoOnlyKeys,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
 } from './issue-common.mjs';
+import { codeIdentity, jiraTrackerId } from './issue-gate-contract.mjs';
 import { curlConfig } from './issue-media.mjs';
 import { redact } from './issue-redact.mjs';
 
@@ -793,6 +794,19 @@ function jiraTracker(cfg) {
       } : null;
     },
   };
+}
+
+/**
+ * 현재 저장소·트래커의 gate 판정 대상. 기록 작성(runGate)과 start-gate hook 이 같은 값으로 대조한다(#518).
+ * code 는 origin 설정값, tracker 는 GitHub 면 같은 저장소, Jira 면 사용자 설정의 서버·프로젝트다.
+ * 코드 저장소와 다른 GitHub 이슈 저장소는 신뢰할 연결 설정이 없어 대상으로 인정하지 않는다. 설정은 읽기만 한다.
+ */
+export function gateTarget(root) {
+  const origin = git(['config', '--get', 'remote.origin.url'], { cwd: root });
+  const code = origin.code === 0 ? codeIdentity(origin.out) : null;
+  const cfg = resolveProviderConfig(undefined, { root, persist: false });
+  const tracker = cfg.type === 'jira' ? jiraTrackerId(cfg.jira.baseUrl, cfg.jira.projectKey) : code && `github:${code}`;
+  return { code, tracker: tracker ?? null };
 }
 
 /* ------------------------------------------------------------- 팩토리 */

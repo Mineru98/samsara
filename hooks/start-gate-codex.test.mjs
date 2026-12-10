@@ -28,6 +28,7 @@ test('Codex apply_patch 공개 입력을 각 대상의 편집 정책으로 판�
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = path.join(root, 'repo');
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(repo, '.issue'));
   mkdirSync(path.join(repo, 'src'));
   symlinkSync('../src', path.join(repo, '.issue', 'link'));
@@ -84,7 +85,7 @@ test('Codex apply_patch 공개 입력을 각 대상의 편집 정책으로 판�
   ];
   for (const [name, command, expected] of cases) await t.test(name, () => assert.equal(decide(command), expected));
   await t.test('ready 후 일반 대상은 위임하고 보호 대상은 거부한다', () => {
-    writeFileSync(record, JSON.stringify({ schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z' }));
+    writeFileSync(record, JSON.stringify({ schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [], checkedAt: '2026-01-01T00:00:00.000Z', target: { code: 'github.com/o/r', tracker: 'github:github.com/o/r' } }));
     assert.equal(decide(patch(update('probe.txt'))), 'delegate');
     assert.equal(decide(patch(move('.issue/old', '.git/samsara/gates/42.json'))), 'deny');
     assert.equal(decide('*** Begin Patch\n*** Update File: .issue/a'), 'deny');

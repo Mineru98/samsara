@@ -6,7 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { analyzeDependencies, dependencyGraph, unblockedSuccessors } from './issue-common.mjs';
-import { evaluateGate, gateRecordPath, reasonCodes, writeGateRecord } from './issue-relations.mjs';
+import { codeIdentity, issueTrackerId } from './issue-gate-contract.mjs';
+import { evaluateGate, gateRecordPath, reasonCodes, targetGate, writeGateRecord } from './issue-relations.mjs';
 
 const URL = (n, repo = 'o/r') => `https://github.com/${repo}/issues/${n}`;
 const node = (n, state = 'OPEN', repo) => ({ number: n, state, url: URL(n, repo), title: `t${n}` });
@@ -34,7 +35,7 @@ function tracker(spec, { provider = 'github' } = {}) {
       if (it.lookupError) return { error: it.lookupError };
       return {
         issue: {
-          number: n, state: stateOf(n), url: URL(n), body: it.body ?? '',
+          number: n, state: stateOf(n), url: provider === 'jira' ? `https://acme.atlassian.net/browse/ACME-${n}` : URL(n), body: it.body ?? '',
           labels: (it.labels ?? []).map((name) => ({ name })),
         },
       };
@@ -55,6 +56,11 @@ function tracker(spec, { provider = 'github' } = {}) {
     },
   };
 }
+
+/** 가짜 트래커가 답하는 o/r 저장소와 같은 현재 대상. */
+const TARGET = { code: 'github.com/o/r', tracker: 'github:github.com/o/r' };
+const JIRA_TARGET = { code: 'github.com/o/r', tracker: 'jira:acme.atlassian.net/ACME' };
+const bound = (result, expected = TARGET) => targetGate(result, expected).gate;
 
 const pred = (...ns) => `## 선행 이슈\n\n${ns.map((n) => `- [ ] [#${n}](${URL(n)})`).join('\n')}\n`;
 const codes = (r) => reasonCodes(r.reasons);
@@ -275,7 +281,7 @@ test('#471 gate 기록은 git common dir 의 samsara/gates/<n>.json 에 남는�
   sh('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
   sh('worktree', 'add', '-q', '-b', 'w', path.join(dir, 'wt'));
   const result = evaluateGate(tracker({ 7: { blockedBy: list([node(5)]) }, 5: {} }), 7, { allowPendingPredecessors: true });
-  const file = writeGateRecord(path.join(dir, 'wt'), result, { command: 'gate' });
+  const file = writeGateRecord(path.join(dir, 'wt'), bound(result), { command: 'gate' });
   assert.equal(file, path.join(dir, '.git', 'samsara', 'gates', '7.json'));
   assert.equal(gateRecordPath(dir, 7), file);
   const saved = JSON.parse(readFileSync(file, 'utf8'));
@@ -289,15 +295,25 @@ function gateFixture(t) {
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   const init = spawnSync('git', ['init', '-q', '-b', 'feat/42-test', repo], { encoding: 'utf8' });
   assert.equal(init.status, 0, init.stderr);
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']).status, 0);
   mkdirSync(path.join(repo, '.issue'));
+  const home = path.join(repo, '.git', 'test-home');
+  mkdirSync(path.join(home, '.issue'), { recursive: true });
   const record = path.join(repo, '.git', 'samsara', 'gates', '42.json');
-  return { repo, record };
+  return { repo, record, home };
 }
 
-function hookDecision(repo) {
+/** 사용자 설정(가짜 HOME)의 provider. jira 는 acme.atlassian.net 의 projectKey 다. */
+function useProvider(home, type, projectKey = 'ACME') {
+  const provider = type === 'jira' ? { type, jira: { baseUrl: 'https://acme.atlassian.net/', projectKey } } : { type };
+  writeFileSync(path.join(home, '.issue', 'settings.json'), `${JSON.stringify({ provider })}\n`);
+}
+
+function hookDecision(repo, home = path.join(repo, '.git', 'test-home'), cwd = repo) {
   const hook = new globalThis.URL('../../hooks/start-gate.mjs', import.meta.url);
   const result = spawnSync(process.execPath, [fileURLToPath(hook)], {
-    cwd: repo, encoding: 'utf8', input: JSON.stringify({ cwd: repo, tool_name: 'Edit', tool_input: { file_path: path.join(repo, 'source.js') } }),
+    cwd, encoding: 'utf8', env: { ...process.env, HOME: home },
+    input: JSON.stringify({ cwd, tool_name: 'Edit', tool_input: { file_path: path.join(cwd, 'source.js') } }),
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, '');
@@ -316,11 +332,12 @@ test('R3c 실제 작성기 기록을 hook이 읽고 이전 ready를 최신 판�
   ];
   for (const c of cases) await t.test(c.name, (t) => {
     const { repo, record } = gateFixture(t);
-    assert.equal(writeGateRecord(repo, evaluateGate(tracker({ 42: {} }), 42), { command: 'gate' }), record);
+    assert.equal(writeGateRecord(repo, bound(evaluateGate(tracker({ 42: {} }), 42)), { command: 'gate' }), record);
     assert.equal(JSON.parse(readFileSync(record, 'utf8')).gate, 'ready');
     assert.equal(hookDecision(repo), null);
+    if (c.provider === 'jira') useProvider(path.join(repo, '.git', 'test-home'), 'jira');
     const result = evaluateGate(tracker(c.spec, { provider: c.provider }), 42, { allowPendingPredecessors: c.bypass });
-    assert.equal(writeGateRecord(repo, result, { command: 'gate' }), record);
+    assert.equal(writeGateRecord(repo, bound(result, c.provider === 'jira' ? JIRA_TARGET : TARGET), { command: 'gate' }), record);
     const saved = JSON.parse(readFileSync(record, 'utf8'));
     assert.equal(saved.issue, 42);
     assert.equal(saved.gate, c.gate);
@@ -343,7 +360,7 @@ test('R3c 실제 작성기 기록을 hook이 읽고 이전 ready를 최신 판�
 
 test('R3d 유효하지 않은 작성기 결과는 이전 ready 대신 유효한 unverified로 교체한다', (t) => {
   const { repo, record } = gateFixture(t);
-  const ready = evaluateGate(tracker({ 42: {} }), 42);
+  const ready = bound(evaluateGate(tracker({ 42: {} }), 42));
   assert.equal(writeGateRecord(repo, ready, { command: 'gate' }), record);
   assert.equal(hookDecision(repo), null);
   assert.equal(writeGateRecord(repo, { ...ready, warnings: [null] }, { command: 'gate' }), record);
@@ -357,7 +374,7 @@ test('R3d 유효하지 않은 작성기 결과는 이전 ready 대신 유효한 
 
 test('R3d 기록 교체 실패는 CLI 실패이며 ready 성공을 출력하지 않는다', (t) => {
   const { repo, record } = gateFixture(t);
-  assert.equal(writeGateRecord(repo, evaluateGate(tracker({ 42: {} }), 42), { command: 'gate' }), record);
+  assert.equal(writeGateRecord(repo, bound(evaluateGate(tracker({ 42: {} }), 42)), { command: 'gate' }), record);
   const old = readFileSync(record, 'utf8');
   const bin = path.join(repo, 'bin');
   mkdirSync(bin);
@@ -387,3 +404,123 @@ test('#471 조상만 확인하지 못한 열린 이슈는 그래프에서 unknow
   assert.deepEqual(deps.unverified, [{ number: 40, issues: [41] }]);
   assert.equal(evaluateGate(tracker({ 40: { parent: 41 }, 41: { lookupError: 'timeout' } }), 40).gate, 'unverified');
 });
+
+test('#518 코드 저장소 식별은 지원 URL 형식을 같은 값으로 정규화하고 인증 정보를 남기지 않는다', () => {
+  for (const url of [
+    'https://github.com/O/R.git', 'https://token@github.com/o/r', 'http://github.com/o/r/', 'ssh://git@github.com:22/o/r.git',
+    'git@github.com:o/r.git', 'git://github.com/o/r.git',
+  ]) assert.equal(codeIdentity(url), 'github.com/o/r', url);
+  for (const url of ['', '/tmp/origin.git', 'file:///tmp/origin.git', 'C:/work/origin.git', 'https://github.com/o', 'https://github.com/o/../r', null]) {
+    assert.equal(codeIdentity(url), null, String(url));
+  }
+});
+
+test('#518 트래커 식별은 실제 조회한 이슈 URL 에서 얻고 번호가 다르면 확인 실패다', () => {
+  assert.equal(issueTrackerId('github', 'https://github.com/O/R/issues/42', 42), 'github:github.com/o/r');
+  assert.equal(issueTrackerId('github', 'https://github.com/o/r/issues/43', 42), null);
+  assert.equal(issueTrackerId('github', 'https://github.com/o/r/pull/42', 42), null);
+  assert.equal(issueTrackerId('jira', 'https://acme.atlassian.net/browse/acme-42', 42), 'jira:acme.atlassian.net/ACME');
+  assert.equal(issueTrackerId('jira', 'https://github.com/o/r/issues/42', 42), null);
+});
+
+test('#518 다른 대상의 판정은 기록되지 않고 ready 여도 현재 대상과 다르면 쓰지 않는다', () => {
+  const other = targetGate(evaluateGate(tracker({ 42: {} }), 42), { code: 'github.com/acme/app', tracker: 'github:github.com/acme/app' });
+  assert.equal(other.record, false);
+  assert.deepEqual(other.gate.target, { code: 'github.com/acme/app', tracker: 'github:github.com/o/r' });
+  assert.equal(targetGate(evaluateGate(tracker({ 42: {} }), 42), TARGET).record, true);
+  // 조회 실패는 대상을 모르지만 ready 를 unverified 로 교체해야 하므로 기록한다.
+  const failed = targetGate(evaluateGate(tracker({ 42: { lookupError: 'timeout' } }), 42), TARGET);
+  assert.equal(failed.record, true);
+  assert.equal(failed.gate.gate, 'unverified');
+  // 조회 실패를 넘겨 ready 가 되어도 대상을 모르므로 기록하지 않는다.
+  const bypassed = targetGate(evaluateGate(tracker({ 42: { lookupError: 'timeout' } }), 42, { allowPendingPredecessors: true }), TARGET);
+  assert.equal(bypassed.gate.gate, 'ready');
+  assert.equal(bypassed.record, false);
+});
+
+test('#518 hook 은 현재 저장소·트래커와 일치하는 ready 기록만 적용한다', async (t) => {
+  const write = (record, target) => {
+    mkdirSync(path.dirname(record), { recursive: true });
+    writeFileSync(record, JSON.stringify({
+      schemaVersion: 2, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [],
+      checkedAt: '2026-01-01T00:00:00.000Z', target,
+    }));
+  };
+  const cases = [
+    { name: '일치', target: TARGET, decision: null },
+    { name: '다른 GitHub 저장소의 판정', target: { code: 'github.com/o/r', tracker: 'github:github.com/x/y' }, decision: 'deny' },
+    { name: '다른 코드 저장소의 판정', target: { code: 'github.com/x/y', tracker: 'github:github.com/x/y' }, decision: 'deny' },
+    { name: '식별자 없는 기록', target: undefined, decision: 'deny' },
+    { name: '대상을 모르는 ready', target: { code: null, tracker: null }, decision: 'deny' },
+    { name: 'origin 을 ssh 형식으로 바꿔도 같은 저장소', target: TARGET, decision: null, setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'git@github.com:O/R.git']) },
+    { name: 'origin 이 다른 저장소로 바뀜', target: TARGET, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://github.com/x/y.git']) },
+    { name: 'origin 없음(식별 실패)', target: TARGET, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'remove', 'origin']) },
+    { name: 'origin 이 로컬 경로(식별 실패)', target: TARGET, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', '/tmp/origin.git']) },
+    { name: 'provider 를 jira 로 바꿈', target: TARGET, decision: 'deny', setup: (repo, home) => useProvider(home, 'jira') },
+    { name: 'Jira 설정과 일치', target: JIRA_TARGET, decision: null, setup: (repo, home) => useProvider(home, 'jira') },
+    { name: 'Jira 프로젝트를 바꿈', target: JIRA_TARGET, decision: 'deny', setup: (repo, home) => useProvider(home, 'jira', 'OTHER') },
+    { name: 'Jira 에서 GitHub 로 되돌림', target: JIRA_TARGET, decision: 'deny', setup: (repo, home) => useProvider(home, 'github') },
+  ];
+  for (const c of cases) await t.test(c.name, (t) => {
+    const { repo, record, home } = gateFixture(t);
+    write(record, c.target);
+    c.setup?.(repo, home);
+    const decision = hookDecision(repo);
+    assert.equal(decision?.permissionDecision ?? null, c.decision);
+    if (c.decision) assert.match(decision.permissionDecisionReason, /gate\s+42\b/);
+  });
+});
+
+test('#518 schemaVersion 1 기록은 재판정 전까지 막히고 CLI 재판정이 현재 대상 기록으로 교체한다', (t) => {
+  const { repo, record, home } = gateFixture(t);
+  mkdirSync(path.dirname(record), { recursive: true });
+  writeFileSync(record, JSON.stringify({
+    schemaVersion: 1, command: 'gate', issue: 42, gate: 'ready', reasons: [], bypassed: [], warnings: [], blockers: [],
+    checkedAt: '2026-01-01T00:00:00.000Z',
+  }));
+  assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
+  const cli = gateCli(repo, home);
+  const other = cli('x/y');
+  assert.equal(other.status, 0, other.stderr);
+  assert.match(other.stderr, /기록을 남기지 않았다/);
+  assert.equal(JSON.parse(readFileSync(record, 'utf8')).schemaVersion, 1, '다른 대상 판정은 기록을 바꾸지 않는다');
+  assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
+  const same = cli();
+  assert.equal(same.status, 0, same.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(record, 'utf8')).target, TARGET);
+  assert.equal(hookDecision(repo), null);
+});
+
+test('#518 연결된 워크트리는 같은 대상의 판정을 공유한다', (t) => {
+  const { repo, home } = gateFixture(t);
+  const sh = (...args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+  assert.equal(sh('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init').status, 0);
+  const linked = path.join(repo, '.git', 'linked');
+  assert.equal(sh('worktree', 'add', '-q', '-b', 'fix/42-linked', linked).status, 0);
+  assert.equal(hookDecision(repo, home, linked)?.permissionDecision, 'deny');
+  assert.equal(gateCli(linked, home)().status, 0);
+  assert.equal(hookDecision(repo, home, linked), null);
+  assert.equal(hookDecision(repo, home), null);
+});
+
+/** 실제 gate CLI. 가짜 gh 는 --repo 로 받은 저장소(기본 o/r)의 열린 이슈로 답한다. */
+function gateCli(cwd, home) {
+  const bin = path.join(home, 'bin');
+  mkdirSync(bin, { recursive: true });
+  const gh = path.join(bin, 'gh');
+  writeFileSync(gh, `#!/usr/bin/env node
+const args = process.argv.slice(2);
+const repo = args.includes('--repo') ? args[args.indexOf('--repo') + 1] : 'o/r';
+const url = 'https://github.com/' + repo + '/issues/42';
+const list = { nodes: [], totalCount: 0 };
+if (args[0] === 'auth') process.exit(0);
+console.log(JSON.stringify(args.includes('url,parent,subIssues,blockedBy,blocking')
+  ? { url, parent: null, subIssues: list, blockedBy: list, blocking: list }
+  : { number: 42, state: 'OPEN', body: '', labels: [], url }));
+`);
+  chmodSync(gh, 0o755);
+  const cli = fileURLToPath(new globalThis.URL('../../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
+  return (repo) => spawnSync(process.execPath, [cli, 'gate', '42', ...(repo ? ['--repo', repo] : [])], {
+    cwd, encoding: 'utf8', env: { ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  });
+}

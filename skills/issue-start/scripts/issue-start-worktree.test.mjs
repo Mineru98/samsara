@@ -99,7 +99,9 @@ function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {})
   writeFileSync(path.join(repo, '.gitignore'), `${IGNORE_BLOCK.join('\n')}\n`);
   writeFileSync(path.join(repo, 'README.md'), 'x\n');
   g('add', '-A'); g('commit', '-m', 'init');
-  g('remote', 'add', 'origin', origin);
+  // gate 기록은 origin 설정값을 판정 대상으로 본다(#518). 가짜 gh 의 o/r 로 적고 실제 전송은 로컬 bare 로 보낸다.
+  g('remote', 'add', 'origin', 'https://github.com/o/r.git');
+  g('config', `url.${origin}.insteadOf`, 'https://github.com/o/r.git');
   g('push', 'origin', 'main'); g('fetch', 'origin'); g('remote', 'set-head', 'origin', 'main');
 
   mkdirSync(path.join(repo, '.issue/7'), { recursive: true });
