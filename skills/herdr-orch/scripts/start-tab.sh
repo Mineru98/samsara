@@ -89,11 +89,12 @@ gate() {
   if grep -Eqi 'update available' <<<"$v" && grep -Eqi 'update now|skip until next version' <<<"$v"; then echo "$NAME $T $P UPDATE_PROMPT"; exit 2; fi
 }
 # pane send-text and send-keys type into any screen, so right before each input allow only idle or done,
-# the states the startup wait above treats as ready for a prompt
+# the states the startup wait above treats as ready for a prompt; "ready resend" reports a late working as started
 ready() {
   local st; st=$(herdr agent get "$NAME" 2>/dev/null | j 'd["result"]["agent"]["agent_status"]') || st=
   case "$st" in
     idle|done) ;;
+    working) [ "${1:-}" = resend ] || { echo "$NAME $T $P STATUS_UNKNOWN"; exit 3; }; echo "$NAME $T $P working"; exit 0;;
     blocked) echo "$NAME $T $P BLOCKED"; exit 2;;
     *) echo "$NAME $T $P STATUS_UNKNOWN"; exit 3;;
   esac
@@ -113,7 +114,7 @@ if submit; then echo "$NAME $T $P working"; exit 0; fi
 gate
 # Enter dropped during startup: the prompt sits in the input box and the agent is not working
 if herdr pane read "$P" --source visible --lines 60 2>/dev/null | grep -qF -- "${SEND%%$'\n'*}"; then
-  ready
+  ready resend
   herdr agent send-keys "$NAME" enter >/dev/null
   if herdr agent wait "$NAME" --until working --timeout "$TO" >/dev/null 2>&1; then echo "$NAME $T $P working"; exit 0; fi
   gate

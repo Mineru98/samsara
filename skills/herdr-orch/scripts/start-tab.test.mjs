@@ -250,6 +250,13 @@ for (const status of [null, '']) {
   });
 }
 
+test('첫 Enter 뒤 대기가 끝난 다음 working 이 되면 Enter 를 다시 보내지 않고 working 으로 exit 0 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: ['wait-fails'], setup: statuses('idle', 'idle', 'working') });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW working');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.calls.split('\n').filter((l) => l === 'herdr agent send-keys issue-901 enter').length, 1);
+});
+
 test('done 상태에서는 슬래시 프롬프트를 입력하고 제출한다 (#530)', (t) => {
   const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: statuses('done', 'done') });
   assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW working');
