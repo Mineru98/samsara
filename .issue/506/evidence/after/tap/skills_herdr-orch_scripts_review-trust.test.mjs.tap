@@ -2,55 +2,55 @@ TAP version 13
 # Subtest: explicit selection creates an ignored repository-local trust file
 ok 1 - explicit selection creates an ignored repository-local trust file
   ---
-  duration_ms: 110.879572
+  duration_ms: 91.106731
   type: 'test'
   ...
 # Subtest: no explicit selection, different repository, or unverifiable account never creates trust
 ok 2 - no explicit selection, different repository, or unverifiable account never creates trust
   ---
-  duration_ms: 303.502541
+  duration_ms: 344.22064
   type: 'test'
   ...
 # Subtest: GH_REPO accepts either GitHub repository form without overwriting trust
 ok 3 - GH_REPO accepts either GitHub repository form without overwriting trust
   ---
-  duration_ms: 407.08575
+  duration_ms: 348.361957
   type: 'test'
   ...
 # Subtest: GH_REPO rejects another host or repository before any request
 ok 4 - GH_REPO rejects another host or repository before any request
   ---
-  duration_ms: 181.734803
+  duration_ms: 150.521368
   type: 'test'
   ...
 # Subtest: GH_REPO cannot redirect the main checkout trust to another repository or host
 ok 5 - GH_REPO cannot redirect the main checkout trust to another repository or host
   ---
-  duration_ms: 105.513711
+  duration_ms: 92.91706
   type: 'test'
   ...
 # Subtest: main checkout origin must be a matching GitHub remote
 ok 6 - main checkout origin must be a matching GitHub remote
   ---
-  duration_ms: 311.376703
+  duration_ms: 280.117986
   type: 'test'
   ...
 # Subtest: an existing trust file is never overwritten, even if invalid
 ok 7 - an existing trust file is never overwritten, even if invalid
   ---
-  duration_ms: 187.789822
+  duration_ms: 199.491686
   type: 'test'
   ...
 # Subtest: a linked worktree writes to the main checkout
 ok 8 - a linked worktree writes to the main checkout
   ---
-  duration_ms: 125.603413
+  duration_ms: 126.666349
   type: 'test'
   ...
 # Subtest: an unignored trust file is never created
 ok 9 - an unignored trust file is never created
   ---
-  duration_ms: 78.335544
+  duration_ms: 97.884811
   type: 'test'
   ...
 1..9
@@ -61,4 +61,4 @@ ok 9 - an unignored trust file is never created
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1872.872292
+# duration_ms 1789.49434

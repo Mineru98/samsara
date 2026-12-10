@@ -2,145 +2,145 @@ TAP version 13
 # Subtest: resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다
 ok 1 - resolve 는 충돌 종류를 stage 로 구분하고 공통 조상과 반대편 커밋을 보여 준다
   ---
-  duration_ms: 238.705807
+  duration_ms: 242.573634
   type: 'test'
   ...
 # Subtest: --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다
 ok 2 - --continue 는 삭제형 충돌이 남아 있으면 커밋하지 않는다
   ---
-  duration_ms: 403.495961
+  duration_ms: 437.536132
   type: 'test'
   ...
 # Subtest: --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다
 ok 3 - --continue 는 추적 중인 파일의 수정을 담고 검사 산출물은 커밋하지 않는다
   ---
-  duration_ms: 629.844003
+  duration_ms: 592.796563
   type: 'test'
   ...
 # Subtest: --continue 는 git add 한 파일에 공통 조상·구분·끝 마커가 남아 있으면 커밋하지 않는다
 ok 4 - --continue 는 git add 한 파일에 공통 조상·구분·끝 마커가 남아 있으면 커밋하지 않는다
   ---
-  duration_ms: 745.288213
+  duration_ms: 741.965344
   type: 'test'
   ...
 # Subtest: --continue 는 양쪽 원본에 원래 있던 마커 모양 줄을 남은 충돌로 보지 않는다
 ok 5 - --continue 는 양쪽 원본에 원래 있던 마커 모양 줄을 남은 충돌로 보지 않는다
   ---
-  duration_ms: 356.829953
+  duration_ms: 373.790921
   type: 'test'
   ...
 # Subtest: --continue 는 양쪽이 서로 다른 곳에 새로 넣은 마커 모양 예시도 남은 충돌로 보지 않는다
 ok 6 - --continue 는 양쪽이 서로 다른 곳에 새로 넣은 마커 모양 예시도 남은 충돌로 보지 않는다
   ---
-  duration_ms: 352.375313
+  duration_ms: 349.60291
   type: 'test'
   ...
 # Subtest: --continue 는 양쪽이 똑같이 넣은 예시가 있어도 git add 한 파일의 남은 충돌 마커를 거부한다
 ok 7 - --continue 는 양쪽이 똑같이 넣은 예시가 있어도 git add 한 파일의 남은 충돌 마커를 거부한다
   ---
-  duration_ms: 330.49814
+  duration_ms: 349.325406
   type: 'test'
   ...
 # Subtest: --continue 는 git add 한 1MB 초과 충돌 파일에 남은 마커도 거부한다
 ok 8 - --continue 는 git add 한 1MB 초과 충돌 파일에 남은 마커도 거부한다
   ---
-  duration_ms: 432.837485
+  duration_ms: 451.376091
   type: 'test'
   ...
 # Subtest: --continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한 파일의 남은 마커를 거부한다
 ok 9 - --continue 는 diff 설정이나 정렬에 흔들리지 않고 git add 한 파일의 남은 마커를 거부한다
   ---
-  duration_ms: 1446.017927
+  duration_ms: 1423.435145
   type: 'test'
   ...
 # Subtest: --continue 는 충돌 없이 합쳐진 파일과 마커 길이가 아닌 밑줄을 남은 충돌로 보지 않는다
 ok 10 - --continue 는 충돌 없이 합쳐진 파일과 마커 길이가 아닌 밑줄을 남은 충돌로 보지 않는다
   ---
-  duration_ms: 342.78489
+  duration_ms: 315.961633
   type: 'test'
   ...
 # Subtest: --continue 는 한쪽이 지운 예시를 다른 쪽에서 고쳐 남긴 해소를 막지 않는다
 ok 11 - --continue 는 한쪽이 지운 예시를 다른 쪽에서 고쳐 남긴 해소를 막지 않는다
   ---
-  duration_ms: 379.096792
+  duration_ms: 400.242744
   type: 'test'
   ...
 # Subtest: --continue 는 core.commentChar 를 바꾼 저장소에서도 git add 한 충돌 파일의 남은 마커를 거부한다
 ok 12 - --continue 는 core.commentChar 를 바꾼 저장소에서도 git add 한 충돌 파일의 남은 마커를 거부한다
   ---
-  duration_ms: 356.30254
+  duration_ms: 367.095066
   type: 'test'
   ...
 # Subtest: --continue 는 이름 변경 충돌을 git add 한 파일의 남은 마커도 거부한다
 ok 13 - --continue 는 이름 변경 충돌을 git add 한 파일의 남은 마커도 거부한다
   ---
-  duration_ms: 340.633079
+  duration_ms: 354.598226
   type: 'test'
   ...
 # Subtest: --continue 는 이름 변경 충돌에서 반대쪽이 넣은 마커 모양 제목 밑줄을 남은 마커로 보지 않는다
 ok 14 - --continue 는 이름 변경 충돌에서 반대쪽이 넣은 마커 모양 제목 밑줄을 남은 마커로 보지 않는다
   ---
-  duration_ms: 386.848342
+  duration_ms: 345.985202
   type: 'test'
   ...
 # Subtest: --continue 는 git 이 충돌 없이 합친 1MB 초과 파일 때문에 막히지 않는다
 ok 15 - --continue 는 git 이 충돌 없이 합친 1MB 초과 파일 때문에 막히지 않는다
   ---
-  duration_ms: 444.489608
+  duration_ms: 415.94844
   type: 'test'
   ...
 # Subtest: git 사용자 정보가 없으면 resolve 는 merge 를 시작하지 않고 그 원인을 먼저 알린다
 ok 16 - git 사용자 정보가 없으면 resolve 는 merge 를 시작하지 않고 그 원인을 먼저 알린다
   ---
-  duration_ms: 178.573804
+  duration_ms: 179.66056
   type: 'test'
   ...
 # Subtest: resolve 는 최초 충돌 경로와 병합 식별자를 워크트리별 증거에 보존한다
 ok 17 - resolve 는 최초 충돌 경로와 병합 식별자를 워크트리별 증거에 보존한다
   ---
-  duration_ms: 263.91677
+  duration_ms: 312.436256
   type: 'test'
   ...
 # Subtest: rerere.autoupdate 가 켜져도 resolver 는 저장된 해소를 stage 하지 않는다
 ok 18 - rerere.autoupdate 가 켜져도 resolver 는 저장된 해소를 stage 하지 않는다
   ---
-  duration_ms: 256.963572
+  duration_ms: 241.649208
   type: 'test'
   ...
 # Subtest: 외부 병합에 재접속해도 이미 stage 된 경로의 최초 충돌 증거를 만들어 내지 않는다
 ok 19 - 외부 병합에 재접속해도 이미 stage 된 경로의 최초 충돌 증거를 만들어 내지 않는다
   ---
-  duration_ms: 156.874752
+  duration_ms: 186.648777
   type: 'test'
   ...
 # Subtest: 새 관리 병합은 이전 증거를 사용하지 않는다
 ok 20 - 새 관리 병합은 이전 증거를 사용하지 않는다
   ---
-  duration_ms: 208.253566
+  duration_ms: 198.760975
   type: 'test'
   ...
 # Subtest: resolve --abort 는 병합 증거를 정리한다
 ok 21 - resolve --abort 는 병합 증거를 정리한다
   ---
-  duration_ms: 276.193293
+  duration_ms: 289.080203
   type: 'test'
   ...
 # Subtest: 같은 부모의 새 병합에도 이전과 다른 인스턴스의 증거를 기록한다
 ok 22 - 같은 부모의 새 병합에도 이전과 다른 인스턴스의 증거를 기록한다
   ---
-  duration_ms: 413.58223
+  duration_ms: 411.731236
   type: 'test'
   ...
 # Subtest: resolve --continue 성공은 최초 충돌 증거를 정리한다
 ok 23 - resolve --continue 성공은 최초 충돌 증거를 정리한다
   ---
-  duration_ms: 372.383766
+  duration_ms: 428.135203
   type: 'test'
   ...
 # Subtest: 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다
 ok 24 - 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커밋하지 않는다
   ---
-  duration_ms: 305.609895
+  duration_ms: 303.698306
   type: 'test'
   ...
 1..24
@@ -151,4 +151,4 @@ ok 24 - 이름 변경 충돌은 한쪽에만 있는 경로로 분류하고 커�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 9691.430174
+# duration_ms 9774.541411

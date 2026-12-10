@@ -4,7 +4,7 @@ not ok 1 - 상태 라벨이 없는 불확실 이슈는 채택할 때 status:open
   ---
   duration_ms: 4576.777456
   type: 'test'
-  location: '/home/mineru/Documents/Github/samsara-issue-506/skills/issue-plan/scripts/issue-plan-register.test.mjs:1978:1'
+  location: '<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:1978:1'
   failureType: 'testCodeFailure'
   error: |-
     
@@ -19,7 +19,7 @@ not ok 1 - 상태 라벨이 없는 불확실 이슈는 채택할 때 status:open
   actual: 2
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-506/skills/issue-plan/scripts/issue-plan-register.test.mjs:1985:10)
+    TestContext.<anonymous> (file://<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:1985:10)
     Test.runInAsyncScope (node:async_hooks:227:14)
     Test.run (node:internal/test_runner/test:1402:25)
     Test.start (node:internal/test_runner/test:1262:17)
@@ -36,7 +36,7 @@ not ok 3 - 불확실한 추적 이슈의 본문이 맞지 않으면 기록과 �
   ---
   duration_ms: 6930.126799
   type: 'test'
-  location: '/home/mineru/Documents/Github/samsara-issue-506/skills/issue-plan/scripts/issue-plan-register.test.mjs:2172:1'
+  location: '<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2172:1'
   failureType: 'testCodeFailure'
   error: |-
     The input did not match the regular expression /원격 본문/. Input:
@@ -52,7 +52,7 @@ not ok 3 - 불확실한 추적 이슈의 본문이 맞지 않으면 기록과 �
     
   operator: 'match'
   stack: |-
-    TestContext.<anonymous> (file:///home/mineru/Documents/Github/samsara-issue-506/skills/issue-plan/scripts/issue-plan-register.test.mjs:2181:61)
+    TestContext.<anonymous> (file://<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2181:61)
     Test.runInAsyncScope (node:async_hooks:227:14)
     Test.run (node:internal/test_runner/test:1402:25)
     Test.processPendingSubtests (node:internal/test_runner/test:974:18)

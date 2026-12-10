@@ -3,194 +3,194 @@ TAP version 13
 # Subtest: \#471 ready: 선행·관계가 없거나 모두 끝났으면 ready 이고 사유가 없다
 ok 1 - \#471 ready: 선행·관계가 없거나 모두 끝났으면 ready 이고 사유가 없다
   ---
-  duration_ms: 2.243907
+  duration_ms: 2.306387
   type: 'test'
   ...
 # Subtest: 코드 안 주석 시작 예시는 뒤의 실제 선행을 숨기지 않는다
 ok 2 - 코드 안 주석 시작 예시는 뒤의 실제 선행을 숨기지 않는다
   ---
-  duration_ms: 0.383665
+  duration_ms: 0.395699
   type: 'test'
   ...
 # Subtest: 펜스 시작 줄의 주석 표시는 실제 선행을 숨기지 않는다
 ok 3 - 펜스 시작 줄의 주석 표시는 실제 선행을 숨기지 않는다
   ---
-  duration_ms: 0.190352
+  duration_ms: 0.177506
   type: 'test'
   ...
 # Subtest: 여러 줄 인라인 코드의 주석 표시는 실제 선행을 숨기지 않는다
 ok 4 - 여러 줄 인라인 코드의 주석 표시는 실제 선행을 숨기지 않는다
   ---
-  duration_ms: 0.325665
+  duration_ms: 0.323523
   type: 'test'
   ...
 # Subtest: 이스케이프된 백틱 뒤 실제 주석의 선행 예시는 착수 게이트를 우회하지 못한다
 ok 5 - 이스케이프된 백틱 뒤 실제 주석의 선행 예시는 착수 게이트를 우회하지 못한다
   ---
-  duration_ms: 0.222992
+  duration_ms: 0.23101
   type: 'test'
   ...
 # Subtest: 짝수 백슬래시 뒤 인라인 코드의 주석 표시는 실제 주석이 아니다
 ok 6 - 짝수 백슬래시 뒤 인라인 코드의 주석 표시는 실제 주석이 아니다
   ---
-  duration_ms: 0.15624
+  duration_ms: 0.162017
   type: 'test'
   ...
 # Subtest: 이스케이프된 백틱 뒤에도 유효한 인라인 코드는 주석 표기를 보호한다
 ok 7 - 이스케이프된 백틱 뒤에도 유효한 인라인 코드는 주석 표기를 보호한다
   ---
-  duration_ms: 0.155968
+  duration_ms: 0.168897
   type: 'test'
   ...
 # Subtest: 인라인 코드 뒤의 실제 주석은 선행 예시를 숨긴다
 ok 8 - 인라인 코드 뒤의 실제 주석은 선행 예시를 숨긴다
   ---
-  duration_ms: 0.538833
+  duration_ms: 0.567749
   type: 'test'
   ...
 # Subtest: 코드 예시가 아닌 실제 본문 선행만 착수를 차단한다
 ok 9 - 코드 예시가 아닌 실제 본문 선행만 착수를 차단한다
   ---
-  duration_ms: 0.131072
+  duration_ms: 0.142641
   type: 'test'
   ...
 # Subtest: \#471 BLOCKED_BY: 본문에는 없고 Blocked by 에만 있는 끝나지 않은 선행도 막는다
 ok 10 - \#471 BLOCKED_BY: 본문에는 없고 Blocked by 에만 있는 끝나지 않은 선행도 막는다
   ---
-  duration_ms: 0.181473
+  duration_ms: 0.187297
   type: 'test'
   ...
 # Subtest: \#471 BLOCKED_BY: 본문 선행과 Blocked by 는 합집합이고, 다른 저장소 blocker 는 닫혀야 끝남이다
 ok 11 - \#471 BLOCKED_BY: 본문 선행과 Blocked by 는 합집합이고, 다른 저장소 blocker 는 닫혀야 끝남이다
   ---
-  duration_ms: 0.169392
+  duration_ms: 0.170562
   type: 'test'
   ...
 # Subtest: \#471 HAS_OPEN_SUB_ISSUES: 열린 sub-issue 가 남은 상위 이슈는 막고, 모두 닫히면 ready 다
 ok 12 - \#471 HAS_OPEN_SUB_ISSUES: 열린 sub-issue 가 남은 상위 이슈는 막고, 모두 닫히면 ready 다
   ---
-  duration_ms: 0.155904
+  duration_ms: 0.132929
   type: 'test'
   ...
 # Subtest: \#471 PARENT_BLOCKED: 조상 이슈가 끝나지 않은 선행을 기다리면 하위 이슈도 막는다(조부모까지)
 ok 13 - \#471 PARENT_BLOCKED: 조상 이슈가 끝나지 않은 선행을 기다리면 하위 이슈도 막는다(조부모까지)
   ---
-  duration_ms: 0.193841
+  duration_ms: 0.204498
   type: 'test'
   ...
 # Subtest: \#471 PARENT_BLOCKED: 조상의 하위 이슈끼리 건 의존은 상속하지 않아 교착이 생기지 않는다
 ok 14 - \#471 PARENT_BLOCKED: 조상의 하위 이슈끼리 건 의존은 상속하지 않아 교착이 생기지 않는다
   ---
-  duration_ms: 0.140848
+  duration_ms: 0.181681
   type: 'test'
   ...
 # Subtest: \#471 PARENT_CLOSED: 조상이 닫혔으면 막고, --allow-pending-predecessors 로도 넘길 수 없다
 ok 15 - \#471 PARENT_CLOSED: 조상이 닫혔으면 막고, --allow-pending-predecessors 로도 넘길 수 없다
   ---
-  duration_ms: 0.121088
+  duration_ms: 0.127057
   type: 'test'
   ...
 # Subtest: \#471 UNVERIFIED: 관계 조회 실패·gh 2.94.0 미만·목록 잘림·선행 조회 실패는 통과가 아니다
 ok 16 - \#471 UNVERIFIED: 관계 조회 실패·gh 2.94.0 미만·목록 잘림·선행 조회 실패는 통과가 아니다
   ---
-  duration_ms: 0.197136
+  duration_ms: 0.228322
   type: 'test'
   ...
 # Subtest: \#471 --allow-pending-predecessors 는 닫힘이 아닌 사유를 넘기고, 넘긴 사유를 결과에 남긴다
 ok 17 - \#471 --allow-pending-predecessors 는 닫힘이 아닌 사유를 넘기고, 넘긴 사유를 결과에 남긴다
   ---
-  duration_ms: 0.065568
+  duration_ms: 0.065472
   type: 'test'
   ...
 # Subtest: \#471 관계 필드가 없는 서버(GHES)는 본문 선행만 판정하고 경고하며, Jira 는 경고 없이 지금과 같다
 ok 18 - \#471 관계 필드가 없는 서버(GHES)는 본문 선행만 판정하고 경고하며, Jira 는 경고 없이 지금과 같다
   ---
-  duration_ms: 0.206369
+  duration_ms: 0.108273
   type: 'test'
   ...
 # Subtest: \#471 의존 그래프(deps·scheduler·overview)는 Blocked by 를 간선으로 합치고 gate 와 같은 사유로 ready 에서 뺀다
 ok 19 - \#471 의존 그래프(deps·scheduler·overview)는 Blocked by 를 간선으로 합치고 gate 와 같은 사유로 ready 에서 뺀다
   ---
-  duration_ms: 0.508816
+  duration_ms: 0.527557
   type: 'test'
   ...
 # Subtest: \#471 unblocked 는 닫은 이슈의 blocking 목록도 후보로 보고 gate 로 ready 를 판정한다
 ok 20 - \#471 unblocked 는 닫은 이슈의 blocking 목록도 후보로 보고 gate 로 ready 를 판정한다
   ---
-  duration_ms: 0.203905
+  duration_ms: 0.199682
   type: 'test'
   ...
 # Subtest: \#471 gate 기록은 git common dir 의 samsara/gates/<n>.json 에 남는다(워크트리에서도 같은 곳)
 ok 21 - \#471 gate 기록은 git common dir 의 samsara/gates/<n>.json 에 남는다(워크트리에서도 같은 곳)
   ---
-  duration_ms: 30.191674
+  duration_ms: 24.443133
   type: 'test'
   ...
 # Subtest: R3c 실제 작성기 기록을 hook이 읽고 이전 ready를 최신 판정으로 교체한다
     # Subtest: 같은 저장소와 외부 blocker
     ok 1 - 같은 저장소와 외부 blocker
       ---
-      duration_ms: 105.513188
+      duration_ms: 109.983514
       type: 'test'
       ...
     # Subtest: 대상 닫힘
     ok 2 - 대상 닫힘
       ---
-      duration_ms: 125.729393
+      duration_ms: 87.263596
       type: 'test'
       ...
     # Subtest: 대상 조회 실패
     ok 3 - 대상 조회 실패
       ---
-      duration_ms: 110.570587
+      duration_ms: 104.713118
       type: 'test'
       ...
     # Subtest: 조상 조회 실패
     ok 4 - 조상 조회 실패
       ---
-      duration_ms: 111.542173
+      duration_ms: 104.737311
       type: 'test'
       ...
     # Subtest: GHES 경고
     ok 5 - GHES 경고
       ---
-      duration_ms: 88.860269
+      duration_ms: 104.824207
       type: 'test'
       ...
     # Subtest: Jira 대조
     ok 6 - Jira 대조
       ---
-      duration_ms: 85.749449
+      duration_ms: 92.057716
       type: 'test'
       ...
     # Subtest: 정상 override
     ok 7 - 정상 override
       ---
-      duration_ms: 103.150258
+      duration_ms: 113.756826
       type: 'test'
       ...
     1..7
 ok 22 - R3c 실제 작성기 기록을 hook이 읽고 이전 ready를 최신 판정으로 교체한다
   ---
-  duration_ms: 732.513528
+  duration_ms: 718.452571
   type: 'test'
   ...
 # Subtest: R3d 유효하지 않은 작성기 결과는 이전 ready 대신 유효한 unverified로 교체한다
 ok 23 - R3d 유효하지 않은 작성기 결과는 이전 ready 대신 유효한 unverified로 교체한다
   ---
-  duration_ms: 104.761492
+  duration_ms: 90.517607
   type: 'test'
   ...
 # Subtest: R3d 기록 교체 실패는 CLI 실패이며 ready 성공을 출력하지 않는다
 ok 24 - R3d 기록 교체 실패는 CLI 실패이며 ready 성공을 출력하지 않는다
   ---
-  duration_ms: 110.663612
+  duration_ms: 93.345792
   type: 'test'
   ...
 # Subtest: \#471 조상만 확인하지 못한 열린 이슈는 그래프에서 unknown 이 아니라 open 이고 UNVERIFIED 사유로 ready 에서 빠진다
 ok 25 - \#471 조상만 확인하지 못한 열린 이슈는 그래프에서 unknown 이 아니라 open 이고 UNVERIFIED 사유로 ready 에서 빠진다
   ---
-  duration_ms: 0.393664
+  duration_ms: 0.237794
   type: 'test'
   ...
 1..25
@@ -201,4 +201,4 @@ ok 25 - \#471 조상만 확인하지 못한 열린 이슈는 그래프에서 unk
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1038.126215
+# duration_ms 995.711153

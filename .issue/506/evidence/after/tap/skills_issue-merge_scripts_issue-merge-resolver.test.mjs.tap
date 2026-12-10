@@ -2,325 +2,325 @@ TAP version 13
 # Subtest: 단독 설치 사본을 마지막 후보로 읽고 기존 홈 후보를 우선한다
 ok 1 - 단독 설치 사본을 마지막 후보로 읽고 기존 홈 후보를 우선한다
   ---
-  duration_ms: 165.040096
+  duration_ms: 195.770286
   type: 'test'
   ...
 # Subtest: 둘 다 설치돼 있고 설정이 없으면 codex 를 고른다
 ok 2 - 둘 다 설치돼 있고 설정이 없으면 codex 를 고른다
   ---
-  duration_ms: 36.717671
+  duration_ms: 63.22977
   type: 'test'
   ...
 # Subtest: --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다
 ok 3 - --set 으로 고른 계열이 설정에 저장되고 다음부터 묻지 않는다
   ---
-  duration_ms: 102.160251
+  duration_ms: 77.817277
   type: 'test'
   ...
 # Subtest: 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다
 ok 4 - 하나만 설치돼 있으면 묻지 않고 그것으로 진행한다
   ---
-  duration_ms: 80.990592
+  duration_ms: 114.537423
   type: 'test'
   ...
 # Subtest: 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다
 ok 5 - 설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행하고 경고한다
   ---
-  duration_ms: 64.652799
+  duration_ms: 71.356152
   type: 'test'
   ...
 # Subtest: 저장소 설정의 실행 계열이 사용자 설정보다 먼저다
 ok 6 - 저장소 설정의 실행 계열이 사용자 설정보다 먼저다
   ---
-  duration_ms: 56.94208
+  duration_ms: 65.503671
   type: 'test'
   ...
 # Subtest: 허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 codex 를 고른다
 ok 7 - 허용되지 않는 실행 계열은 경고하고 설정이 없는 것처럼 codex 를 고른다
   ---
-  duration_ms: 61.253441
+  duration_ms: 36.035534
   type: 'test'
   ...
 # Subtest: 둘 다 없으면 실패한다
 ok 8 - 둘 다 없으면 실패한다
   ---
-  duration_ms: 36.759159
+  duration_ms: 50.599121
   type: 'test'
   ...
 # Subtest: codex 사다리는 계열별 최신 버전으로 해석된다
 ok 9 - codex 사다리는 계열별 최신 버전으로 해석된다
   ---
-  duration_ms: 87.173991
+  duration_ms: 83.766559
   type: 'test'
   ...
 # Subtest: 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다
 ok 10 - 더 높은 버전이 카탈로그에 나오면 자동으로 올라가고 숨김 모델은 건너뛴다
   ---
-  duration_ms: 67.853744
+  duration_ms: 75.543744
   type: 'test'
   ...
 # Subtest: claude 사다리는 별칭 그대로 opus high → fable high
 ok 11 - claude 사다리는 별칭 그대로 opus high → fable high
   ---
-  duration_ms: 53.622304
+  duration_ms: 36.226719
   type: 'test'
   ...
 # Subtest: 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다
 ok 12 - 카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패한다
   ---
-  duration_ms: 54.804895
+  duration_ms: 54.798697
   type: 'test'
   ...
 # Subtest: run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다
 ok 13 - run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다
   ---
-  duration_ms: 133.149079
+  duration_ms: 157.049346
   type: 'test'
   ...
 # Subtest: run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다
 ok 14 - run 은 claude 에 모델 별칭·effort 를 넘기고 출력을 --out 에 남긴다
   ---
-  duration_ms: 89.456709
+  duration_ms: 96.20655
   type: 'test'
   ...
 # Subtest: 사다리 밖 단계는 거부한다
 ok 15 - 사다리 밖 단계는 거부한다
   ---
-  duration_ms: 37.164609
+  duration_ms: 47.30931
   type: 'test'
   ...
 # Subtest: --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다
 ok 16 - --dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다
   ---
-  duration_ms: 57.097327
+  duration_ms: 74.812012
   type: 'test'
   ...
 # Subtest: 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다
 ok 17 - 링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다
   ---
-  duration_ms: 90.217725
+  duration_ms: 84.369923
   type: 'test'
   ...
 # Subtest: 요약은 지침만 가리고 200자 넘는 경로는 그대로 보여준다
 ok 18 - 요약은 지침만 가리고 200자 넘는 경로는 그대로 보여준다
   ---
-  duration_ms: 115.8022
+  duration_ms: 96.973867
   type: 'test'
   ...
 # Subtest: 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다
 ok 19 - 워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다
   ---
-  duration_ms: 89.693988
+  duration_ms: 61.229614
   type: 'test'
   ...
 # Subtest: Codex 격리 실행이 불가능하면 모델을 실행하지 않고 원인을 보고한다
 ok 20 - Codex 격리 실행이 불가능하면 모델을 실행하지 않고 원인을 보고한다
   ---
-  duration_ms: 128.422912
+  duration_ms: 124.702569
   type: 'test'
   ...
 # Subtest: Codex modern 샌드박스에서 실제 명령을 점검한 뒤 모델을 실행한다
 ok 21 - Codex modern 샌드박스에서 실제 명령을 점검한 뒤 모델을 실행한다
   ---
-  duration_ms: 160.63753
+  duration_ms: 171.950295
   type: 'test'
   ...
 # Subtest: Codex legacy 샌드박스에서 실제 명령을 점검한 뒤 모델을 실행한다
 ok 22 - Codex legacy 샌드박스에서 실제 명령을 점검한 뒤 모델을 실행한다
   ---
-  duration_ms: 136.785062
+  duration_ms: 141.415465
   type: 'test'
   ...
 # Subtest: CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다
 ok 23 - CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다
   ---
-  duration_ms: 104.95559
+  duration_ms: 110.851034
   type: 'test'
   ...
 # Subtest: merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다
 ok 24 - merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다
   ---
-  duration_ms: 220.953837
+  duration_ms: 195.923394
   type: 'test'
   ...
 # Subtest: resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다
 ok 25 - resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다
   ---
-  duration_ms: 194.637905
+  duration_ms: 246.409955
   type: 'test'
   ...
 # Subtest: 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다
 ok 26 - 마커만 걷어낸 정상 해소는 가드에 걸리지 않는다
   ---
-  duration_ms: 178.066738
+  duration_ms: 205.519433
   type: 'test'
   ...
 # Subtest: agy 호스트에서 codex, claude, agy 순으로 선택한다
 ok 27 - agy 호스트에서 codex, claude, agy 순으로 선택한다
   ---
-  duration_ms: 131.537206
+  duration_ms: 166.34668
   type: 'test'
   ...
 # Subtest: agy 사다리는 지정된 모델 한 단계다
 ok 28 - agy 사다리는 지정된 모델 한 단계다
   ---
-  duration_ms: 51.448867
+  duration_ms: 50.450768
   type: 'test'
   ...
 # Subtest: agy 충돌 해소는 제한 권한으로 모델을 지정한다
 ok 29 - agy 충돌 해소는 제한 권한으로 모델을 지정한다
   ---
-  duration_ms: 113.977782
+  duration_ms: 129.698743
   type: 'test'
   ...
 # Subtest: agy 모델을 사용할 수 없으면 다른 모델로 바꾸지 않고 오류를 보고한다
 ok 30 - agy 모델을 사용할 수 없으면 다른 모델로 바꾸지 않고 오류를 보고한다
   ---
-  duration_ms: 86.311976
+  duration_ms: 95.087185
   type: 'test'
   ...
 # Subtest: agy가 충돌 해소 중 커밋하면 실패로 판정한다
 ok 31 - agy가 충돌 해소 중 커밋하면 실패로 판정한다
   ---
-  duration_ms: 134.359485
+  duration_ms: 164.220077
   type: 'test'
   ...
 # Subtest: 설정된 agy를 포함해 실행 가능한 CLI가 없으면 실패한다
 ok 32 - 설정된 agy를 포함해 실행 가능한 CLI가 없으면 실패한다
   ---
-  duration_ms: 37.360577
+  duration_ms: 66.54539
   type: 'test'
   ...
 # Subtest: agy가 권한 거부로 응답 없이 성공 종료해도 실패로 판정한다
 ok 33 - agy가 권한 거부로 응답 없이 성공 종료해도 실패로 판정한다
   ---
-  duration_ms: 112.832155
+  duration_ms: 79.941867
   type: 'test'
   ...
 # Subtest: agy 도구가 거부된 뒤 응답을 반환해도 실패로 판정한다
 ok 34 - agy 도구가 거부된 뒤 응답을 반환해도 실패로 판정한다
   ---
-  duration_ms: 99.958021
+  duration_ms: 79.458887
   type: 'test'
   ...
 # Subtest: 검사는 agy 권한에 넣지 않고 호출자가 실행해 결과를 합친다
 ok 35 - 검사는 agy 권한에 넣지 않고 호출자가 실행해 결과를 합친다
   ---
-  duration_ms: 110.649435
+  duration_ms: 140.789768
   type: 'test'
   ...
 # Subtest: 검사 목록에서 복합 명령은 CLI를 호출하기 전에 거부한다
 ok 36 - 검사 목록에서 복합 명령은 CLI를 호출하기 전에 거부한다
   ---
-  duration_ms: 37.45216
+  duration_ms: 47.239391
   type: 'test'
   ...
 # Subtest: agy 최종 결과의 denied_actions는 응답이 있어도 실패다
 ok 37 - agy 최종 결과의 denied_actions는 응답이 있어도 실패다
   ---
-  duration_ms: 112.185572
+  duration_ms: 85.280441
   type: 'test'
   ...
 # Subtest: agy 공백 응답은 실패다
 ok 38 - agy 공백 응답은 실패다
   ---
-  duration_ms: 105.203465
+  duration_ms: 86.655521
   type: 'test'
   ...
 # Subtest: 기본 충돌의 공통 조상을 제공하면서 편집된 파일을 보존한다
 ok 39 - 기본 충돌의 공통 조상을 제공하면서 편집된 파일을 보존한다
   ---
-  duration_ms: 122.361825
+  duration_ms: 155.776733
   type: 'test'
   ...
 # Subtest: 기준선 대비 새 검사 실패는 confirmed와 escalate로 남긴다
 ok 40 - 기준선 대비 새 검사 실패는 confirmed와 escalate로 남긴다
   ---
-  duration_ms: 117.611574
+  duration_ms: 118.368871
   type: 'test'
   ...
 # Subtest: 호출자가 검사를 주지 않았으면 agy가 주장한 검사 결과를 채택하지 않는다
 ok 41 - 호출자가 검사를 주지 않았으면 agy가 주장한 검사 결과를 채택하지 않는다
   ---
-  duration_ms: 84.100283
+  duration_ms: 90.843466
   type: 'test'
   ...
 # Subtest: 대용량 공통 조상은 AGY 표준입력에 빠짐없이 전달된다
 ok 42 - 대용량 공통 조상은 AGY 표준입력에 빠짐없이 전달된다
   ---
-  duration_ms: 210.960207
+  duration_ms: 214.6412
   type: 'test'
   ...
 # Subtest: agy 실행 전에 공통 조상을 거부한다 — NUL 바이너리
 ok 43 - agy 실행 전에 공통 조상을 거부한다 — NUL 바이너리
   ---
-  duration_ms: 91.751567
+  duration_ms: 124.605499
   type: 'test'
   ...
 # Subtest: agy 실행 전에 공통 조상을 거부한다 — 잘못된 UTF-8
 ok 44 - agy 실행 전에 공통 조상을 거부한다 — 잘못된 UTF-8
   ---
-  duration_ms: 113.722433
+  duration_ms: 125.33544
   type: 'test'
   ...
 # Subtest: agy 실행 전에 공통 조상을 거부한다 — 크기 초과
 ok 45 - agy 실행 전에 공통 조상을 거부한다 — 크기 초과
   ---
-  duration_ms: 261.743699
+  duration_ms: 292.681599
   type: 'test'
   ...
 # Subtest: 여러 공통 조상의 크기 합계도 제한한다
 ok 46 - 여러 공통 조상의 크기 합계도 제한한다
   ---
-  duration_ms: 216.083864
+  duration_ms: 239.289341
   type: 'test'
   ...
 # Subtest: 공통 조상 읽기 실패 시 agy를 실행하지 않는다
 ok 47 - 공통 조상 읽기 실패 시 agy를 실행하지 않는다
   ---
-  duration_ms: 184.225205
+  duration_ms: 200.149005
   type: 'test'
   ...
 # Subtest: 검사 결과를 파일별로 보존한다 — 경로가 나온 새 실패
 ok 48 - 검사 결과를 파일별로 보존한다 — 경로가 나온 새 실패
   ---
-  duration_ms: 96.533982
+  duration_ms: 118.694697
   type: 'test'
   ...
 # Subtest: 검사 결과를 파일별로 보존한다 — 범위 불명 새 실패
 ok 49 - 검사 결과를 파일별로 보존한다 — 범위 불명 새 실패
   ---
-  duration_ms: 137.489614
+  duration_ms: 110.985981
   type: 'test'
   ...
 # Subtest: 검사 결과를 파일별로 보존한다 — 기준선 없는 실패
 ok 50 - 검사 결과를 파일별로 보존한다 — 기준선 없는 실패
   ---
-  duration_ms: 121.792384
+  duration_ms: 136.044622
   type: 'test'
   ...
 # Subtest: 검사 결과를 파일별로 보존한다 — 기존 실패
 ok 51 - 검사 결과를 파일별로 보존한다 — 기존 실패
   ---
-  duration_ms: 121.468934
+  duration_ms: 141.77715
   type: 'test'
   ...
 # Subtest: 검사 결과를 파일별로 보존한다 — 브랜치 실패
 ok 52 - 검사 결과를 파일별로 보존한다 — 브랜치 실패
   ---
-  duration_ms: 134.459658
+  duration_ms: 116.575693
   type: 'test'
   ...
 # Subtest: 파일 성공 로그 뒤 다른 경로에서 전체 검사가 실패해도 범위 불명으로 보류한다
 ok 53 - 파일 성공 로그 뒤 다른 경로에서 전체 검사가 실패해도 범위 불명으로 보류한다
   ---
-  duration_ms: 117.480111
+  duration_ms: 133.860353
   type: 'test'
   ...
 # Subtest: agy 결과의 구조가 잘못됐으면 검사를 실행하지 않고 실패한다
 ok 54 - agy 결과의 구조가 잘못됐으면 검사를 실행하지 않고 실패한다
   ---
-  duration_ms: 82.995121
+  duration_ms: 120.40898
   type: 'test'
   ...
 1..54
@@ -331,4 +331,4 @@ ok 54 - agy 결과의 구조가 잘못됐으면 검사를 실행하지 않고 �
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 6052.425616
+# duration_ms 6462.083027

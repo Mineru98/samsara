@@ -2,121 +2,121 @@ TAP version 13
 # Subtest: T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 1/5)
 ok 1 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 1/5)
   ---
-  duration_ms: 2571.576083
+  duration_ms: 2662.489539
   type: 'test'
   ...
 # Subtest: T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 2/5)
 ok 2 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 2/5)
   ---
-  duration_ms: 2657.242501
+  duration_ms: 2661.105603
   type: 'test'
   ...
 # Subtest: T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 3/5)
 ok 3 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 3/5)
   ---
-  duration_ms: 2547.786709
+  duration_ms: 2636.962033
   type: 'test'
   ...
 # Subtest: T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 4/5)
 ok 4 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 4/5)
   ---
-  duration_ms: 2653.354433
+  duration_ms: 2555.591805
   type: 'test'
   ...
 # Subtest: T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 5/5)
 ok 5 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 5/5)
   ---
-  duration_ms: 2747.436336
+  duration_ms: 2505.537885
   type: 'test'
   ...
 # Subtest: T05 [worktrunk(real)] 서로 다른 10개 이슈를 병렬로 만들고 정리한다
 ok 6 - T05 [worktrunk(real)] 서로 다른 10개 이슈를 병렬로 만들고 정리한다
   ---
-  duration_ms: 4521.026253
+  duration_ms: 4306.686924
   type: 'test'
   ...
 # Subtest: T04 같은 이슈를 8번 동시에 요청해도 워크트리와 브랜치는 하나다
 ok 7 - T04 같은 이슈를 8번 동시에 요청해도 워크트리와 브랜치는 하나다
   ---
-  duration_ms: 500.853653
+  duration_ms: 549.446612
   type: 'test'
   ...
 # Subtest: T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다
 ok 8 - T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다
   ---
-  duration_ms: 1653.341244
+  duration_ms: 1536.300749
   type: 'test'
   ...
 # Subtest: cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다
 ok 9 - cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다
   ---
-  duration_ms: 2095.236854
+  duration_ms: 2184.898257
   type: 'test'
   ...
 # Subtest: T08·T33 병렬 생성·정리는 다른 에이전트 워크트리, 메인 체크아웃, 정리 대상의 미커밋 변경을 건드리지 않는다
 ok 10 - T08·T33 병렬 생성·정리는 다른 에이전트 워크트리, 메인 체크아웃, 정리 대상의 미커밋 변경을 건드리지 않는다
   ---
-  duration_ms: 1314.379193
+  duration_ms: 1359.270457
   type: 'test'
   ...
 # Subtest: \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 1/5)
 ok 11 - \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 1/5)
   ---
-  duration_ms: 2595.73437
+  duration_ms: 2594.081117
   type: 'test'
   ...
 # Subtest: \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 2/5)
 ok 12 - \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 2/5)
   ---
-  duration_ms: 2631.333132
+  duration_ms: 2441.317906
   type: 'test'
   ...
 # Subtest: \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 3/5)
 ok 13 - \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 3/5)
   ---
-  duration_ms: 2447.859348
+  duration_ms: 2584.557904
   type: 'test'
   ...
 # Subtest: \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 4/5)
 ok 14 - \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 4/5)
   ---
-  duration_ms: 2682.680298
+  duration_ms: 2433.323472
   type: 'test'
   ...
 # Subtest: \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 5/5)
 ok 15 - \#320 증거 미러·sync-base·임시 워크트리·fetch·push 를 워크트리 생성·정리와 동시에 돌린다 (라운드 5/5)
   ---
-  duration_ms: 2541.388303
+  duration_ms: 2669.263264
   type: 'test'
   ...
 # Subtest: \#320 네트워크 push 는 git-admin lock 밖에서 하고, 원격 추적 ref 와 upstream 은 맞춘다
 ok 16 - \#320 네트워크 push 는 git-admin lock 밖에서 하고, 원격 추적 ref 와 upstream 은 맞춘다
   ---
-  duration_ms: 1353.588749
+  duration_ms: 1371.637985
   type: 'test'
   ...
 # Subtest: \#320 sync-base 는 받아오기에 실패하면 낡은 origin/<base> 로 rebase 하지 않고 error 로 알린다
 ok 17 - \#320 sync-base 는 받아오기에 실패하면 낡은 origin/<base> 로 rebase 하지 않고 error 로 알린다
   ---
-  duration_ms: 125.563182
+  duration_ms: 156.176064
   type: 'test'
   ...
 # Subtest: \#320 push 는 원격 이름 push 처럼 모든 pushurl 로 보내고, pre-push 훅에 원격 이름·URL 과 같은 입력을 넘긴다
 ok 18 - \#320 push 는 원격 이름 push 처럼 모든 pushurl 로 보내고, pre-push 훅에 원격 이름·URL 과 같은 입력을 넘긴다
   ---
-  duration_ms: 637.096055
+  duration_ms: 665.56645
   type: 'test'
   ...
 # Subtest: \#320 push 와 추적 ref 갱신 사이에 lock 밖 쓰기가 추적 ref 를 옮기면 덮지 않고 trackingError 로 알린다
 ok 19 - \#320 push 와 추적 ref 갱신 사이에 lock 밖 쓰기가 추적 ref 를 옮기면 덮지 않고 trackingError 로 알린다
   ---
-  duration_ms: 284.351445
+  duration_ms: 218.398499
   type: 'test'
   ...
 # Subtest: \#320 다른 fetch 가 추적 ref 를 이미 push 한 값으로 맞췄으면 비교 갱신 실패를 알리지 않는다
 ok 20 - \#320 다른 fetch 가 추적 ref 를 이미 push 한 값으로 맞췄으면 비교 갱신 실패를 알리지 않는다
   ---
-  duration_ms: 229.30542
+  duration_ms: 228.884882
   type: 'test'
   ...
 1..20
@@ -127,4 +127,4 @@ ok 20 - \#320 다른 fetch 가 추적 ref 를 이미 push 한 값으로 맞췄�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 38852.749132
+# duration_ms 38374.43864

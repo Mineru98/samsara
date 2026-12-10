@@ -2,242 +2,242 @@ TAP version 13
 # Subtest: Codex 공백 규칙으로 일반 Unicode 경로를 비교한다
 ok 1 - Codex 공백 규칙으로 일반 Unicode 경로를 비교한다
   ---
-  duration_ms: 1.507435
+  duration_ms: 2.86538
   type: 'test'
   ...
 # Subtest: Codex apply_patch 공개 입력을 각 대상의 편집 정책으로 판정한다
     # Subtest: 실제 관측 이벤트의 tool name이 matcher에 포함된다
     ok 1 - 실제 관측 이벤트의 tool name이 matcher에 포함된다
       ---
-      duration_ms: 0.217249
+      duration_ms: 0.403424
       type: 'test'
       ...
     # Subtest: 관측된 update
     ok 2 - 관측된 update
       ---
-      duration_ms: 61.014077
+      duration_ms: 58.108028
       type: 'test'
       ...
     # Subtest: 추가
     ok 3 - 추가
       ---
-      duration_ms: 73.309958
+      duration_ms: 66.830443
       type: 'test'
       ...
     # Subtest: 삭제
     ok 4 - 삭제
       ---
-      duration_ms: 48.612466
+      duration_ms: 49.716607
       type: 'test'
       ...
     # Subtest: issue 증거
     ok 5 - issue 증거
       ---
-      duration_ms: 64.765352
+      duration_ms: 49.641456
       type: 'test'
       ...
     # Subtest: 일반 Unicode 경로
     ok 6 - 일반 Unicode 경로
       ---
-      duration_ms: 68.742868
+      duration_ms: 49.192671
       type: 'test'
       ...
     # Subtest: Unicode 형식 문자가 끝에 있는 경로
     ok 7 - Unicode 형식 문자가 끝에 있는 경로
       ---
-      duration_ms: 61.236878
+      duration_ms: 63.852311
       type: 'test'
       ...
     # Subtest: Unicode 제어 공백이 끝에 있는 경로
     ok 8 - Unicode 제어 공백이 끝에 있는 경로
       ---
-      duration_ms: 71.086598
+      duration_ms: 65.060856
       type: 'test'
       ...
     # Subtest: Unicode 형식 문자가 끝에 있는 이동 경로
     ok 9 - Unicode 형식 문자가 끝에 있는 이동 경로
       ---
-      duration_ms: 52.220428
+      duration_ms: 57.837757
       type: 'test'
       ...
     # Subtest: Unicode 형식 문자가 있는 본문
     ok 10 - Unicode 형식 문자가 있는 본문
       ---
-      duration_ms: 60.682138
+      duration_ms: 45.605017
       type: 'test'
       ...
     # Subtest: Unicode 제어 공백이 있는 본문
     ok 11 - Unicode 제어 공백이 있는 본문
       ---
-      duration_ms: 67.618733
+      duration_ms: 62.076835
       type: 'test'
       ...
     # Subtest: issue 빈 파일 추가
     ok 12 - issue 빈 파일 추가
       ---
-      duration_ms: 45.905982
+      duration_ms: 49.665711
       type: 'test'
       ...
     # Subtest: 빈 파일 뒤 issue 파일
     ok 13 - 빈 파일 뒤 issue 파일
       ---
-      duration_ms: 66.767238
+      duration_ms: 74.755928
       type: 'test'
       ...
     # Subtest: 빈 파일 뒤 보호 대상
     ok 14 - 빈 파일 뒤 보호 대상
       ---
-      duration_ms: 69.261368
+      duration_ms: 57.314156
       type: 'test'
       ...
     # Subtest: issue 패치 끝 여러 줄바꿈
     ok 15 - issue 패치 끝 여러 줄바꿈
       ---
-      duration_ms: 63.571999
+      duration_ms: 57.037947
       type: 'test'
       ...
     # Subtest: 보호 대상 빈 파일 추가
     ok 16 - 보호 대상 빈 파일 추가
       ---
-      duration_ms: 46.852469
+      duration_ms: 43.025077
       type: 'test'
       ...
     # Subtest: 종료 표식 없는 패치 끝 여러 줄바꿈
     ok 17 - 종료 표식 없는 패치 끝 여러 줄바꿈
       ---
-      duration_ms: 23.989663
+      duration_ms: 41.344371
       type: 'test'
       ...
     # Subtest: issue 경유 symlink
     ok 18 - issue 경유 symlink
       ---
-      duration_ms: 64.337541
+      duration_ms: 78.608622
       type: 'test'
       ...
     # Subtest: 헤더 끝 공백과 symlink
     ok 19 - 헤더 끝 공백과 symlink
       ---
-      duration_ms: 54.086618
+      duration_ms: 52.105188
       type: 'test'
       ...
     # Subtest: CRLF 패치
     ok 20 - CRLF 패치
       ---
-      duration_ms: 60.026469
+      duration_ms: 57.091211
       type: 'test'
       ...
     # Subtest: 환경 식별자가 있는 issue 증거
     ok 21 - 환경 식별자가 있는 issue 증거
       ---
-      duration_ms: 62.464679
+      duration_ms: 63.585142
       type: 'test'
       ...
     # Subtest: 내용 없는 변경
     ok 22 - 내용 없는 변경
       ---
-      duration_ms: 43.686846
+      duration_ms: 43.730695
       type: 'test'
       ...
     # Subtest: 이동 출발
     ok 23 - 이동 출발
       ---
-      duration_ms: 63.541151
+      duration_ms: 46.564475
       type: 'test'
       ...
     # Subtest: 이동 도착
     ok 24 - 이동 도착
       ---
-      duration_ms: 76.497101
+      duration_ms: 88.385343
       type: 'test'
       ...
     # Subtest: 여러 파일 혼합
     ok 25 - 여러 파일 혼합
       ---
-      duration_ms: 64.989482
+      duration_ms: 84.715065
       type: 'test'
       ...
     # Subtest: issue 파일 여러 개
     ok 26 - issue 파일 여러 개
       ---
-      duration_ms: 72.533633
+      duration_ms: 64.964777
       type: 'test'
       ...
     # Subtest: 보호 기록
     ok 27 - 보호 기록
       ---
-      duration_ms: 47.682716
+      duration_ms: 57.582749
       type: 'test'
       ...
     # Subtest: 불완전 패치
     ok 28 - 불완전 패치
       ---
-      duration_ms: 42.911048
+      duration_ms: 44.29052
       type: 'test'
       ...
     # Subtest: 알 수 없는 헤더
     ok 29 - 알 수 없는 헤더
       ---
-      duration_ms: 38.343128
+      duration_ms: 42.752949
       type: 'test'
       ...
     # Subtest: 경로 없는 헤더
     ok 30 - 경로 없는 헤더
       ---
-      duration_ms: 40.766601
+      duration_ms: 42.648645
       type: 'test'
       ...
     # Subtest: ready 후 일반 대상은 위임하고 보호 대상은 거부한다
     ok 31 - ready 후 일반 대상은 위임하고 보호 대상은 거부한다
       ---
-      duration_ms: 488.277076
+      duration_ms: 482.427788
       type: 'test'
       ...
     # Subtest: ready 후 일반 대상 빈 파일 추가
     ok 32 - ready 후 일반 대상 빈 파일 추가
       ---
-      duration_ms: 69.747484
+      duration_ms: 50.719522
       type: 'test'
       ...
     # Subtest: ready 후 일반 대상 패치 끝 여러 줄바꿈
     ok 33 - ready 후 일반 대상 패치 끝 여러 줄바꿈
       ---
-      duration_ms: 42.072098
+      duration_ms: 58.551167
       type: 'test'
       ...
     # Subtest: ready 후 보호 대상 빈 파일과 미완성 패치는 거부한다
     ok 34 - ready 후 보호 대상 빈 파일과 미완성 패치는 거부한다
       ---
-      duration_ms: 63.859809
+      duration_ms: 104.332106
       type: 'test'
       ...
-    # Subtest: 비관리 위치의 대상 불확정 패치는 거부한다 /tmp/start-gate-codex-cGNdQU
-    ok 35 - 비관리 위치의 대상 불확정 패치는 거부한다 /tmp/start-gate-codex-cGNdQU
+    # Subtest: 비관리 위치의 대상 불확정 패치는 거부한다 <tmp>/start-gate-codex-XFqYBq
+    ok 35 - 비관리 위치의 대상 불확정 패치는 거부한다 <tmp>/start-gate-codex-XFqYBq
       ---
-      duration_ms: 115.122807
+      duration_ms: 108.484929
       type: 'test'
       ...
-    # Subtest: 비관리 위치의 대상 불확정 패치는 거부한다 /tmp/start-gate-codex-cGNdQU/unmanaged
-    ok 36 - 비관리 위치의 대상 불확정 패치는 거부한다 /tmp/start-gate-codex-cGNdQU/unmanaged
+    # Subtest: 비관리 위치의 대상 불확정 패치는 거부한다 <tmp>/start-gate-codex-XFqYBq/unmanaged
+    ok 36 - 비관리 위치의 대상 불확정 패치는 거부한다 <tmp>/start-gate-codex-XFqYBq/unmanaged
       ---
-      duration_ms: 86.620039
+      duration_ms: 125.177708
       type: 'test'
       ...
     # Subtest: 저장소 밖 대상은 위임한다
     ok 37 - 저장소 밖 대상은 위임한다
       ---
-      duration_ms: 43.916288
+      duration_ms: 40.483682
       type: 'test'
       ...
     # Subtest: 저장소 밖의 Unicode 경로는 위임한다
     ok 38 - 저장소 밖의 Unicode 경로는 위임한다
       ---
-      duration_ms: 95.092533
+      duration_ms: 92.624247
       type: 'test'
       ...
     1..38
 ok 2 - Codex apply_patch 공개 입력을 각 대상의 편집 정책으로 판정한다
   ---
-  duration_ms: 2695.833265
+  duration_ms: 2742.43836
   type: 'test'
   ...
 1..2
@@ -248,4 +248,4 @@ ok 2 - Codex apply_patch 공개 입력을 각 대상의 편집 정책으로 판�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2743.61851
+# duration_ms 2809.161282
