@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting } from './issue-common.mjs';
+import { analyzeDependencies, predecessorNumbers, successorNumbers, relationMarkdown, findRepoRoot, readIssueSettings, resolveSetting, STATUS_LABELS } from './issue-common.mjs';
 import { run } from './issue-exec.mjs';
 import { withLocks, writeFileAtomic } from './issue-lock.mjs';
 
@@ -121,7 +121,7 @@ function statusLabels(issue) {
 function validStatus(issue) {
   if (issue.state === 'CLOSED') return true;
   const labels = statusLabels(issue);
-  return issue.state === 'OPEN' && labels.length === 1 && ['status:open', 'status:plan', 'status:in-process', 'status:review', 'status:close'].includes(labels[0]);
+  return issue.state === 'OPEN' && labels.length === 1 && Object.hasOwn(STATUS_LABELS, labels[0]);
 }
 function create(args) {
   return spawnSync(process.execPath, [createCli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
