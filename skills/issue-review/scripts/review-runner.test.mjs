@@ -204,7 +204,9 @@ for (const route of ['fallback']) {
 
 test('finish-fallback CLI reports the first invalid location and releases the reservation', async (t) => {
   const good = { path: 'source.js', start_line: 1, end_line: 1, category: 'bug', severity: 'low', content: 'problem' };
-  for (const [change, reason] of [[{ end_line: 2 }, 'line_out_of_range'], [{ path: 'missing.js' }, 'missing_file']]) {
+  for (const [change, reason] of [
+    [{ start_line: 2 }, 'reversed_line_range'], [{ end_line: 2 }, 'line_out_of_range'], [{ path: 'missing.js' }, 'missing_file'],
+  ]) {
     const { request, root } = await fixture(t);
     request.input.preview.merge_base = request.targetSha;
     const requestPath = path.join(root, 'request.json');
@@ -214,7 +216,7 @@ test('finish-fallback CLI reports the first invalid location and releases the re
     assert.equal(owner.state, 'fallback');
     await writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: request.targetSha,
       coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] },
-      findings: [good, { ...good, ...change }, { ...good, end_line: 3 }] }));
+      findings: [good, { ...good, ...change }, { ...good, start_line: 2 }, { ...good, severity: 'urgent' }] }));
     const { stdout } = await execFile(process.execPath, [cli, 'finish-fallback', requestPath, owner.token, '--agent-exited']);
     assert.deepEqual(JSON.parse(stdout), { state: 'failed', reason: 'fallback_result_invalid', findingNumber: 2, locationReason: reason });
     await assert.rejects(access(path.join(request.workspacePath, '.issue/review-runner/active')), { code: 'ENOENT' });
@@ -271,6 +273,10 @@ test('record names the failing finding and fallback reports a Git failure withou
     coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] }, findings }));
   await save([good, { ...good, start_line: 2 }, { ...good, category: 'unknown' }]);
   await assert.rejects(record(), { code: 2, stderr: /^(?![\s\S]*category).*finding #2.*source\.js.*end_line.*start_line/u });
+  for (const later of [{ start_line: 2 }, { content: ' ' }, { path: null }, { severity: 'urgent' }]) {
+    await save([{ ...good, end_line: 3 }, { ...good, ...later }]);
+    await assert.rejects(record(), { code: 2, stderr: /finding #1.*source\.js.*1-3.*줄 범위/ });
+  }
   await save([good, { ...good, end_line: 2 }]);
   await assert.rejects(record(), { code: 2, stderr: /finding #2.*source\.js.*1-2.*줄 범위/ });
   await save([good]);

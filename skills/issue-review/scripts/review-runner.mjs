@@ -47,20 +47,20 @@ export function validFindingLocation(finding) {
   return findingLocationError(finding) === null;
 }
 
-function validResult(result, preview) {
+export const SEVERITIES = Object.freeze(['critical', 'high', 'medium', 'low']);
+const nonempty = (value) => typeof value === 'string' && value.trim().length > 0;
+
+function validResultEnvelope(result, preview) {
   const files = preview?.reviewable_files;
   const coverage = result?.coverage;
   if (!Array.isArray(files) || !Number.isSafeInteger(preview.reviewable_count) || preview.reviewable_count !== files.length ||
       !Array.isArray(coverage?.reviewed_paths) || !Array.isArray(coverage?.skipped_files) || !Array.isArray(result?.findings)) return false;
-  const validPath = (value) => typeof value === 'string' && value.trim().length > 0;
   const expected = files.map((file) => file?.path);
   const reviewed = coverage.reviewed_paths;
   const skipped = coverage.skipped_files;
   const actual = [...reviewed, ...skipped.map((file) => file?.path)];
-  return expected.length > 0 && expected.every(validPath) && new Set(expected).size === expected.length &&
-    result.findings.every((finding) => validPath(finding?.path) && validPath(finding?.content) &&
-      ['critical', 'high', 'medium', 'low'].includes(finding?.severity) && validFindingLocation(finding)) &&
-    reviewed.every(validPath) && skipped.every((file) => validPath(file?.path) && validPath(file?.reason)) &&
+  return expected.length > 0 && expected.every(nonempty) && new Set(expected).size === expected.length &&
+    reviewed.every(nonempty) && skipped.every((file) => nonempty(file?.path) && nonempty(file?.reason)) &&
     coverage.total_files === expected.length && coverage.reviewed_files === reviewed.length &&
     actual.length === expected.length && new Set(actual).size === actual.length && actual.every((file) => expected.includes(file));
 }
@@ -82,7 +82,17 @@ async function lineCount(workspace, sha, file, timeoutMs) {
   return { lines: text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0 };
 }
 
-export async function validFindingLocations(findings, { workspace, head, base, sided }, timeoutMs = 10000) {
+export function validateResultFindings(result, scope, timeoutMs) {
+  return validFindingLocations(result.findings, scope, timeoutMs, (finding) => {
+    if (!nonempty(finding?.path)) return 'invalid_path';
+    if (!nonempty(finding.content)) return 'invalid_content';
+    if (!SEVERITIES.includes(finding.severity)) return 'invalid_severity';
+    if (scope.sided && !result.coverage.reviewed_paths.includes(finding.path)) return 'unreviewed_path';
+    return findingLocationError(finding);
+  });
+}
+
+export async function validFindingLocations(findings, { workspace, head, base, sided }, timeoutMs = 10000, checkFields) {
   const counts = new Map();
   const count = async (sha, file) => {
     const key = JSON.stringify([sha, file]);
@@ -91,6 +101,8 @@ export async function validFindingLocations(findings, { workspace, head, base, s
     return counts.get(key);
   };
   for (const [index, finding] of findings.entries()) {
+    const reason = checkFields?.(finding);
+    if (reason) return { ok: false, index, reason };
     if (sided && !['base', 'head'].includes(finding.side)) return { ok: false, index, reason: 'invalid_side' };
     let result = await count(sided && finding.side === 'base' ? base : head, finding.path);
     if (!sided && result.reason === 'missing_file') result = await count(base, finding.path);
@@ -152,12 +164,10 @@ export async function finishFallback(request, token, { timeoutMs = 10000, agentE
     } catch {}
     let failure;
     if (result?.runId !== request.runId || result?.targetSha !== request.targetSha ||
-        !validResult(result, request.input.preview)) failure = { reason: 'fallback_result_invalid' };
+        !validResultEnvelope(result, request.input.preview)) failure = { reason: 'fallback_result_invalid' };
     else if (!await targetMatches(request, workspace, timeoutMs)) failure = { reason: 'target_mismatch' };
-    else if (request.target?.kind === 'pr' && !result.findings.every((finding) => result.coverage.reviewed_paths.includes(finding.path))) {
-      failure = { reason: 'fallback_result_invalid' };
-    } else {
-      const location = await validFindingLocations(result.findings, { workspace, head: request.targetSha,
+    else {
+      const location = await validateResultFindings(result, { workspace, head: request.targetSha,
         base: request.input.preview.merge_base, sided: request.target?.kind === 'pr' }, timeoutMs);
       if (!location.ok) {
         failure = ['git_lookup_failed', 'git_timeout'].includes(location.reason)

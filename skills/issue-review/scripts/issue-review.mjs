@@ -6,7 +6,7 @@ import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
-import { findingLocationError, validFindingLocations } from './review-runner.mjs';
+import { SEVERITIES, validateResultFindings } from './review-runner.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
@@ -34,8 +34,9 @@ check   review.json 이 현재 코드에 대한 것인지 확인한다.
 
 exit 2 는 인자·입력 오류다.`;
 
-const SEVERITIES = ['critical', 'high', 'medium', 'low'];
-const LOCATION_ERRORS = {
+const FINDING_ERRORS = {
+  invalid_content: 'content는 빈 값이 아닌 문자열이어야 한다',
+  invalid_severity: `severity 는 ${SEVERITIES.join(' / ')} 중 하나여야 한다`,
   invalid_start_line: 'start_line은 양의 안전한 정수여야 한다',
   invalid_end_line: 'end_line은 양의 안전한 정수여야 한다',
   reversed_line_range: 'end_line이 start_line보다 작다',
@@ -213,13 +214,8 @@ function cmdRecord(opts) {
     }
     const nonempty = (value) => typeof value === 'string' && value.trim().length > 0;
     if (input.coverage.reviewed_paths.some((file) => !nonempty(file))
-      || input.coverage.skipped_files.some((f) => !nonempty(f?.path) || !nonempty(f?.reason))
-      || input.findings.some((f) => !nonempty(f?.path) || !nonempty(f?.content))) {
-      fail('실행별 결과의 path, reason, content 는 빈 값이 아닌 문자열이어야 한다');
-    }
-    for (const [index, finding] of input.findings.entries()) {
-      const reason = findingLocationError(finding);
-      if (reason) fail(`finding #${index + 1} ${JSON.stringify(finding.path)}: ${LOCATION_ERRORS[reason]}`);
+      || input.coverage.skipped_files.some((f) => !nonempty(f?.path) || !nonempty(f?.reason))) {
+      fail('실행별 커버리지의 path 와 reason 은 빈 값이 아닌 문자열이어야 한다');
     }
   }
   const coverage = input?.coverage ?? {};
@@ -263,9 +259,11 @@ function cmdRecord(opts) {
   if (coverage.total_files === 0) fail('리뷰 대상 파일이 0개다. record 대신 skip 으로 사유를 기록한다');
   const findings = input.findings ?? [];
   if (!Array.isArray(findings)) fail('findings 는 배열이어야 한다');
-  for (const finding of findings) {
-    if (!finding?.path || !finding?.content) fail('finding 마다 path 와 content 가 필요하다');
-    if (!SEVERITIES.includes(finding.severity)) fail(`severity 는 ${SEVERITIES.join(' / ')} 중 하나여야 한다: ${finding.path}`);
+  if (opts['run-id'] === undefined) {
+    for (const finding of findings) {
+      if (!finding?.path || !finding?.content) fail('finding 마다 path 와 content 가 필요하다');
+      if (!SEVERITIES.includes(finding.severity)) fail(`severity 는 ${SEVERITIES.join(' / ')} 중 하나여야 한다: ${finding.path}`);
+    }
   }
   const review = {
     status: coverage.reviewed_files === 0 ? 'incomplete' : 'reviewed',
@@ -278,13 +276,14 @@ function cmdRecord(opts) {
       fail(`리뷰한 커밋(${opts.target}) 뒤에 코드가 바뀌었다(현재 ${review.reviewedSha}). 다시 리뷰한다`, 4);
     }
     if (preview.merge_base !== review.mergeBase) fail('--preview 의 merge_base 가 기록할 리뷰 범위와 일치하지 않는다');
-  }
-  if (opts['run-id'] !== undefined) {
     const workspace = git(['rev-parse', '--show-toplevel']);
-    return validFindingLocations(findings, { workspace, head: reviewed, base: preview.merge_base }).then((location) => {
+    return validateResultFindings(input, { workspace, head: reviewed, base: preview.merge_base }).then((location) => {
       if (!location.ok) {
         const finding = findings[location.index];
-        fail(`finding #${location.index + 1} ${JSON.stringify(finding.path)}:${finding.start_line}-${finding.end_line}: ${LOCATION_ERRORS[location.reason]}`);
+        const file = typeof finding?.path === 'string' ? ` ${JSON.stringify(finding.path)}` : '';
+        const range = file && Number.isSafeInteger(finding.start_line) && Number.isSafeInteger(finding.end_line)
+          ? `:${finding.start_line}-${finding.end_line}` : '';
+        fail(`finding #${location.index + 1}${file}${range}: ${FINDING_ERRORS[location.reason]}`);
       }
       const claim = path.join(workspace, '.issue', 'review-runner', 'active');
       const lock = path.join(claim, 'finishing');
