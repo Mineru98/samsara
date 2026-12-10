@@ -99,7 +99,9 @@ function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {})
   writeFileSync(path.join(repo, '.gitignore'), `${IGNORE_BLOCK.join('\n')}\n`);
   writeFileSync(path.join(repo, 'README.md'), 'x\n');
   g('add', '-A'); g('commit', '-m', 'init');
-  g('remote', 'add', 'origin', origin);
+  // gate 기록은 origin 설정값을 판정 대상으로 본다(#518). 가짜 gh 의 o/r 로 적고 실제 전송은 로컬 bare 로 보낸다.
+  g('remote', 'add', 'origin', 'https://github.com/o/r.git');
+  g('config', `url.${origin}.insteadOf`, 'https://github.com/o/r.git');
   g('push', 'origin', 'main'); g('fetch', 'origin'); g('remote', 'set-head', 'origin', 'main');
 
   mkdirSync(path.join(repo, '.issue/7'), { recursive: true });
@@ -243,7 +245,8 @@ test('#350 원격 브랜치를 재사용해도 원격에 없는 기준이면 dry
 
 test('#350 원격에 닿지 않으면 dry-run 은 새 브랜치 계획에 원격 미확인을 알린다', (t) => {
   const f = fixture(t);
-  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  f.g('config', '--unset', `url.${f.origin}.insteadOf`);
+  f.g('config', `url.${path.join(f.dir, 'missing.git')}.insteadOf`, 'https://github.com/o/r.git');
   const dry = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
   assert.equal(dry.code, 0, dry.err);
   assert.match(dry.err, /원격 미확인/);
@@ -297,7 +300,7 @@ function fakeGh(t, issues) {
   return { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, setRelations };
 }
 
-test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 병행 착수 옵션이면 만든다', (t) => {
+test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 판정 대상을 모르므로 병행 착수 옵션으로도 넘기지 못한다(#518)', (t) => {
   const f = fixture(t, { env: fakeGh(t, {}) });
   rmSync(path.join(f.repo, '.issue/7/issue.json'));
   for (const extra of [['--dry-run'], []]) {
@@ -307,13 +310,19 @@ test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행�
     assert.match(r.err, /다음 행동: .*--allow-pending-predecessors/);
   }
   assert.equal(f.worktreeCount(), 1);
-  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
-  assert.equal(f.worktreeCount(), 2);
+  const bypass = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors');
+  assert.equal(bypass.code, 2, bypass.out);
+  assert.match(bypass.err, /판정 대상 확인 실패/);
+  assert.equal(f.worktreeCount(), 1);
 });
 
 test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 재사용, 끝나지 않은 기록의 --recover)는 선행을 다시 막지 않는다', (t) => {
   const url = (n) => `https://github.com/o/r/issues/${n}`;
-  const env = fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } });
+  const pending = '## 선행 이슈\n\n- #5\n';
+  const env = fakeGh(t, {
+    5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) },
+    7: { number: 7, title: 't', state: 'OPEN', body: pending, labels: [], url: url(7) },
+  });
   const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const bin = env.PATH.split(path.delimiter)[0];
   // 브랜치 생성 직후 부모(issue-start)를 SIGKILL 해 끝나지 않은 생성 기록을 남긴다.
@@ -326,7 +335,6 @@ test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 �
     'fi',
     `exec "${realGit}" "$@"`,
   ].join('\n'), { mode: 0o755 });
-  const pending = '## 선행 이슈\n\n- #5\n';
   const seed = (f) => writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({ number: 7, labels: [{ name: 'bug' }], body: pending }));
 
   const f = fixture(t, { env });
@@ -586,7 +594,8 @@ test('#286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 �
 test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다', (t) => {
   const f = fixture(t);
   f.g('branch', BRANCH, 'main');
-  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  f.g('config', '--unset', `url.${f.origin}.insteadOf`);
+  f.g('config', `url.${path.join(f.dir, 'missing.git')}.insteadOf`, 'https://github.com/o/r.git');
 
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(r.code, 0, r.err);
