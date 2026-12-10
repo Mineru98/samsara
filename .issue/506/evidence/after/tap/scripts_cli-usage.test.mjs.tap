@@ -2,145 +2,145 @@ TAP version 13
 # Subtest: Node CLI 는 --help·-h 를 stdout·exit 0 으로, 인자 없음·모르는 명령을 원인 한 줄·사용법·exit 2 로 낸다
 ok 1 - Node CLI 는 --help·-h 를 stdout·exit 0 으로, 인자 없음·모르는 명령을 원인 한 줄·사용법·exit 2 로 낸다
   ---
-  duration_ms: 1667.467636
+  duration_ms: 1651.444074
   type: 'test'
   ...
 # Subtest: usage 에 overview·phase 가 있고 overview 의 숫자 아닌 인자는 번호 오류다
 ok 2 - usage 에 overview·phase 가 있고 overview 의 숫자 아닌 인자는 번호 오류다
   ---
-  duration_ms: 527.649036
+  duration_ms: 607.86315
   type: 'test'
   ...
 # Subtest: issue-start phase --request 와 --help 를 함께 주면 요청을 처리하지 않고 사용법을 낸다
 ok 3 - issue-start phase --request 와 --help 를 함께 주면 요청을 처리하지 않고 사용법을 낸다
   ---
-  duration_ms: 37.195415
+  duration_ms: 54.952459
   type: 'test'
   ...
 # Subtest: 상태 인자가 없거나 틀리면 undefined 대신 가능한 값을 알린다
 ok 4 - 상태 인자가 없거나 틀리면 undefined 대신 가능한 값을 알린다
   ---
-  duration_ms: 479.99328
+  duration_ms: 612.269129
   type: 'test'
   ...
 # Subtest: 스킬 CLI 는 명령마다 받지 않는 옵션을 이름과 받는 옵션으로 알리고 아무것도 하지 않은 채 exit 2 로 끝낸다
 ok 5 - 스킬 CLI 는 명령마다 받지 않는 옵션을 이름과 받는 옵션으로 알리고 아무것도 하지 않은 채 exit 2 로 끝낸다
   ---
-  duration_ms: 757.045118
+  duration_ms: 840.942028
   type: 'test'
   ...
 # Subtest: 잘못된 값·읽지 못한 파일·빠진 값은 받은 값을 담은 원인과 exit 2 로 알리고 USAGE 라벨을 쓰지 않는다
 ok 6 - 잘못된 값·읽지 못한 파일·빠진 값은 받은 값을 담은 원인과 exit 2 로 알리고 USAGE 라벨을 쓰지 않는다
   ---
-  duration_ms: 657.900924
+  duration_ms: 731.141043
   type: 'test'
   ...
 # Subtest: 값 옵션 뒤에 값이 없으면 다음 옵션을 값으로 삼키지 않고 원인·사용법·exit 2 로 멈추며 브랜치·gh 를 건드리지 않는다
 ok 7 - 값 옵션 뒤에 값이 없으면 다음 옵션을 값으로 삼키지 않고 원인·사용법·exit 2 로 멈추며 브랜치·gh 를 건드리지 않는다
   ---
-  duration_ms: 634.207679
+  duration_ms: 740.663982
   type: 'test'
   ...
 # Subtest: 빈 문자열 값은 값이 빠진 것으로 보고 기본값으로 진행하지 않으며, 잘못된 브랜치 이름은 받은 값과 exit 2 로 거부한다
 ok 8 - 빈 문자열 값은 값이 빠진 것으로 보고 기본값으로 진행하지 않으며, 잘못된 브랜치 이름은 받은 값과 exit 2 로 거부한다
   ---
-  duration_ms: 462.751469
+  duration_ms: 598.696106
   type: 'test'
   ...
 # Subtest: 번호·실행 계열·대기 시간 값이 틀리면 외부 호출 전에 받은 값을 담은 원인과 exit 2 로 알린다
 ok 9 - 번호·실행 계열·대기 시간 값이 틀리면 외부 호출 전에 받은 값을 담은 원인과 exit 2 로 알린다
   ---
-  duration_ms: 678.660406
+  duration_ms: 760.657594
   type: 'test'
   ...
 # Subtest: issue-version set·bump·issue-review record·phase 의 인자 오류는 받은 값과 사용법 블록을 낸다
 ok 10 - issue-version set·bump·issue-review record·phase 의 인자 오류는 받은 값과 사용법 블록을 낸다
   ---
-  duration_ms: 264.731564
+  duration_ms: 261.968883
   type: 'test'
   ...
 # Subtest: observe 명령의 잘못된 요청은 gh 를 부르지 않고 원인·사용법 블록·exit 2 로, --json 은 JSON 계약대로 낸다
 ok 11 - observe 명령의 잘못된 요청은 gh 를 부르지 않고 원인·사용법 블록·exit 2 로, --json 은 JSON 계약대로 낸다
   ---
-  duration_ms: 680.892965
+  duration_ms: 790.243562
   type: 'test'
   ...
 # Subtest: 모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼키지 않고, 허용 밖 값은 받은 값과 함께 사용법·exit 2 로 거부한다
 ok 12 - 모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼키지 않고, 허용 밖 값은 받은 값과 함께 사용법·exit 2 로 거부한다
   ---
-  duration_ms: 1200.911055
+  duration_ms: 1189.931858
   type: 'test'
   ...
 # Subtest: 상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr 에 gh 가 낸 원인과 다음 행동을 낸다
 ok 13 - 상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr 에 gh 가 낸 원인과 다음 행동을 낸다
   ---
-  duration_ms: 268.551478
+  duration_ms: 259.544349
   type: 'test'
   ...
 # Subtest: 상태 전환 실패 원인은 gh 오류에 섞인 토큰을 가린다 (이슈 편집 실패·라벨 읽기 실패)
 ok 14 - 상태 전환 실패 원인은 gh 오류에 섞인 토큰을 가린다 (이슈 편집 실패·라벨 읽기 실패)
   ---
-  duration_ms: 464.293112
+  duration_ms: 620.104943
   type: 'test'
   ...
 # Subtest: 받은 값을 되돌려 보여 주는 인자 오류는 토큰 모양 값을 가린다
 ok 15 - 받은 값을 되돌려 보여 주는 인자 오류는 토큰 모양 값을 가린다
   ---
-  duration_ms: 1074.935883
+  duration_ms: 1121.913151
   type: 'test'
   ...
 # Subtest: 스킬 스크립트는 ERROR: 접두어로 출력하지 않는다
 ok 16 - 스킬 스크립트는 ERROR: 접두어로 출력하지 않는다
   ---
-  duration_ms: 7.645426
+  duration_ms: 6.625965
   type: 'test'
   ...
 # Subtest: herdr-orch 스크립트는 인자 없음·--help 에 한국어 사용법과 exit 2 를 내고 herdr 를 부르지 않는다
 ok 17 - herdr-orch 스크립트는 인자 없음·--help 에 한국어 사용법과 exit 2 를 내고 herdr 를 부르지 않는다
   ---
-  duration_ms: 49.857738
+  duration_ms: 60.266998
   type: 'test'
   ...
 # Subtest: gh-env 는 허용값 밖 --os 와 빈 배열 값을 거부하고 비배열 키는 바꿀 곳을 알린다
 ok 18 - gh-env 는 허용값 밖 --os 와 빈 배열 값을 거부하고 비배열 키는 바꿀 곳을 알린다
   ---
-  duration_ms: 394.561785
+  duration_ms: 423.090237
   type: 'test'
   ...
 # Subtest: issue-review record 는 없는 커밋·없는 입력·깨진 JSON 을 원인대로 알린다
 ok 19 - issue-review record 는 없는 커밋·없는 입력·깨진 JSON 을 원인대로 알린다
   ---
-  duration_ms: 123.548211
+  duration_ms: 148.180255
   type: 'test'
   ...
 # Subtest: scripts/ 유지보수 CLI 는 --help·-h 를 무작업 stdout·exit 0 으로, 모르는 옵션을 원인·사용법·exit 2 로 낸다
 ok 20 - scripts/ 유지보수 CLI 는 --help·-h 를 무작업 stdout·exit 0 으로, 모르는 옵션을 원인·사용법·exit 2 로 낸다
   ---
-  duration_ms: 549.002746
+  duration_ms: 604.275967
   type: 'test'
   ...
 # Subtest: 저장소 밖 platform-table 과 없는 wt 를 받은 probe-worktrunk 는 스택 없이 한 줄로 알린다
 ok 21 - 저장소 밖 platform-table 과 없는 wt 를 받은 probe-worktrunk 는 스택 없이 한 줄로 알린다
   ---
-  duration_ms: 104.481078
+  duration_ms: 109.064397
   type: 'test'
   ...
 # Subtest: phase 요청 오류는 코드는 영어 그대로, 원인은 받은 값을 담은 한국어로 낸다
 ok 22 - phase 요청 오류는 코드는 영어 그대로, 원인은 받은 값을 담은 한국어로 낸다
   ---
-  duration_ms: 145.519301
+  duration_ms: 169.224719
   type: 'test'
   ...
 # Subtest: phase 요청 파일을 읽지 못하거나 값이 빠지면 Node 원문·undefined 없이 한국어 원인과 exit 2 로 알린다
 ok 23 - phase 요청 파일을 읽지 못하거나 값이 빠지면 Node 원문·undefined 없이 한국어 원인과 exit 2 로 알린다
   ---
-  duration_ms: 437.97249
+  duration_ms: 543.642467
   type: 'test'
   ...
 # Subtest: capture 는 모르는 옵션·값 없는 옵션·앞선 --box 없는 --box-label 을 사용법과 exit 2 로 알린다
 ok 24 - capture 는 모르는 옵션·값 없는 옵션·앞선 --box 없는 --box-label 을 사용법과 exit 2 로 알린다
   ---
-  duration_ms: 263.23109
+  duration_ms: 316.554265
   type: 'test'
   ...
 1..24
@@ -151,4 +151,4 @@ ok 24 - capture 는 모르는 옵션·값 없는 옵션·앞선 --box 없는 --b
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 11989.589423
+# duration_ms 13264.788566
