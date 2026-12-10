@@ -1,0 +1,36 @@
+# #518 리뷰 3차 보정 (Dots MAJOR: Jira 트래커 식별의 전송 방식) RED → GREEN
+# 명령: node --test tools/shared/issue-relations.test.mjs
+
+## 결함 재현 (구현 전 HEAD 4295ccc)
+# jiraTrackerId('http://acme.example/jira','ACME') 와 issueTrackerId('jira','https://acme.example/jira/browse/ACME-42',42)
+4295ccc7 {"httpConfig":"jira:acme.example/jira/ACME","httpsQueried":"jira:acme.example/jira/ACME","mergedHttpHttps":true,"port8443":"jira:acme.example:8443/jira/ACME","defaultPortSame":true}
+# http 설정과 https 로 조회한 결과가 같은 트래커로 합쳐져, 같다고 증명되지 않은 서비스의 판정을 재사용할 수 있었다.
+
+## RED (테스트만 바꾼 상태, 구현 전 HEAD 4295ccc)
+ℹ tests 63
+ℹ pass 57
+ℹ fail 6
+✖ #518 Jira 트래커 식별은 설정과 조회 결과 모두 전송 방식과 포트를 보존해, 같다고 증명되지 않은 서버를 합치지 않는다
+    actual: 'jira:acme.example/jira/ACME'
+    expected: 'jira:https://acme.example/jira/ACME'
+✖ #518 트래커 식별은 실제 조회한 이슈 URL 에서 얻고 번호가 다르면 확인 실패다
+    actual: 'jira:acme.atlassian.net/ACME'
+    expected: 'jira:https://acme.atlassian.net/ACME'
+✖ #518 hook 은 현재 저장소·트래커와 일치하는 ready 기록만 적용한다 (하위: Jira 설정과 일치)
+✖ R3c 실제 작성기 기록을 hook이 읽고 이전 ready를 최신 판정으로 교체한다 (하위: Jira 대조)
+# 나머지 2건은 같은 Jira 대상 기대값(scheme 포함)을 쓰는 hook·작성기 케이스다.
+
+## GREEN (구현 후 b9d3830)
+ℹ tests 63
+ℹ pass 63
+ℹ fail 0
+b9d38303 {"httpConfig":"jira:http://acme.example/jira/ACME","httpsQueried":"jira:https://acme.example/jira/ACME","mergedHttpHttps":false,"port8443":"jira:https://acme.example:8443/jira/ACME","defaultPortSame":true}
+# 합성 대상 분리: http/https Jira 분리, 비기본 포트 분리, 기본 포트(443)는 생략과 같음, 같은 서버·프로젝트는 같은 트래커,
+# http 설정 대상에 https 로 조회한 판정은 targetGate 에서 unverified.
+
+## 같은 계열 식별 경로 점검
+# codeIdentity(origin), issueTrackerId('github'), gateTarget(provider.github.repo), hooks/start-gate.mjs(sameTarget·gateTarget)는
+# 이미 github.com 외에는 scheme://host[:port] 를 보존한다. 남은 비일관은 Jira 두 함수뿐이었고 둘 다 jiraId 로 통일했다.
+
+## 전체 회귀 (merge 775c9e6, origin/main 99b1c30 반영, node scripts/platform-table.mjs)
+기준 커밋 `775c9e6`, 코드 트리 `6adae2847808`. 전체 `*.test.mjs` 92개 파일 2578건 중 2576 통과, 실패 0, skip 2(pwsh 없음). verify-distribution pass 12, fail 0, not-run 2(T40).
