@@ -1,0 +1,2 @@
+# before — 56910a5e 순수 상태 (대상 테스트 기준선)
+tests 72 / pass 72 / fail 0
