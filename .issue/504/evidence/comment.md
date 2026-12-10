@@ -18,19 +18,20 @@
 | 대상 테스트 파일(scheduler·watchdog·tracker-redact) | 72/72 통과 | 통과 (새 테스트 포함) |
 | 거부를 흉내 낸 새 테스트 | 실패(RED) | 통과 |
 | 리뷰 3회차 합성 테스트(스냅샷 불일치 1, REST 대상·404 5, 부분 완료·모호 실패·since 3) | 9건 실패(RED) | 통과 |
-| 전체 `sh scripts/release-check.sh` (c7f165eb, 최신 main merge 포함) | 미측정 (기준선은 대상 테스트만) | 2,560 중 2,558 통과, 실패 0, skip 2 (pwsh 없음) |
+| 전체 `sh scripts/release-check.sh` (289e1afa, 최신 main merge 포함) | 미측정 (기준선은 대상 테스트만) | 2,564 중 2,562 통과, 실패 0, skip 2 (pwsh 없음) |
 
 - check-shared, capability-bundle, platform-table, verify-distribution 은 모두 exit 0 입니다.
 - 원본 출력은 `.issue/504/evidence/` 의 `before-baseline.txt`, `red-green.txt`, `after-release-check.txt` 에 있습니다.
-- 코드 리뷰는 별도 서브에이전트가 했습니다. 3회 리뷰 뒤 외부 리뷰의 MAJOR 4건을 고쳤고, 그 변경을 다시 2회 리뷰했습니다. 첫 재리뷰가 짚은 코멘트 확인 범위(전체 이력을 봄)와 문서의 jq 를 고쳤습니다. 최종 결과는 c7f165eb 기준 critical 0, high 0, medium 0, low 5 입니다(`review.json`).
+- 코드 리뷰는 별도 서브에이전트가 했습니다. 3회 리뷰 뒤 외부 리뷰의 MAJOR 4건을 고쳤고, 그 변경을 다시 2회 리뷰했습니다. 첫 재리뷰가 짚은 코멘트 확인 범위(전체 이력을 봄)와 문서의 jq 를 고쳤습니다. 최종 결과는 main(#538) 병합 뒤 289e1afa 기준 critical 0, high 0, medium 0, low 6 입니다(`review.json`).
 - 작업 중에도 실제로 graphql 잔량 3,907 인 상태에서 `gh issue list` 가 같은 오류로 거부되는 것을 봤습니다. 그래서 후속 이슈 #535 등록은 REST 로 했습니다.
 
 ## 남은 이슈
 
-- 리뷰 low 5건(c7f165eb). 모두 merge 를 막지 않습니다.
+- 리뷰 low 6건(289e1afa). 모두 merge 를 막지 않습니다.
   - candidates 의 상세 조회 필터를 지키는 테스트가 없습니다. 이미 [#535](https://github.com/Mineru98/samsara/issues/535) 완료 기준에 있습니다.
   - 목록과 어긋나 HOLD 가 정해진 PR 도 mergeable 이 UNKNOWN 이면 끝까지 다시 묻습니다(측정 약 30초).
   - 상세가 없는 PR 은 mergeable·CI·증거 검사를 건너뜁니다. 지금은 상세 조회 필터가 같은 제외 조건을 갖고 있어 MERGE 가 되지 않습니다.
-  - REST 대상의 `gh-resolved=base` 분기와 `secondary rate limit` 문구 판정에 테스트가 없습니다.
+  - REST 대상의 `gh-resolved=base`·`GH_REPO` 분기와 `secondary rate limit` 문구 판정에 테스트가 없습니다.
   - `report-and-pr.md` 의 PR 확인 조회가 `state=all` 이라 같은 브랜치의 지난 PR 이 있으면 그 PR 을 이번 PR 로 볼 수 있습니다.
+  - `skills/issue-watch/SKILL.md` 는 아직 조회 실패 이슈를 미해결로 남긴다고 적혀 있습니다. 바뀐 `확인 못 함`·`알 수 없음` 표시 설명이 없습니다.
 - `issue-start overview` 의 PR 목록, candidates 의 이슈 목록, 착수 게이트의 `gh issue view` 는 아직 GraphQL 만 씁니다. 범위 밖이라 [#535](https://github.com/Mineru98/samsara/issues/535) (version:0.4.8) 로 넘겼습니다.
