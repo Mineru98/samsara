@@ -32,20 +32,27 @@ export const GATE_RECORD_VERSION = 2;
 
 const segment = (part) => /^[A-Za-z0-9._-]+$/.test(part) && !/^\.+$/.test(part);
 
+const DEFAULT_PORTS = { 'https:': '443', 'http:': '80', 'ssh:': '22', 'git:': '9418' };
+/** 저장소 경로의 대소문자를 무시한다고 확실한 호스트. 그 밖에는 경로를 원문 그대로 비교한다. */
+const CASE_INSENSITIVE_PATH_HOSTS = new Set(['github.com']);
+
 /**
- * origin URL 을 `host/owner/repo` 소문자로 정규화한다. https·http·ssh·git URL 과 `user@host:path` 형식만 받고
- * 인증 정보와 포트·`.git` 은 버린다. 로컬 경로처럼 대상을 알 수 없으면 null.
+ * origin URL 을 `host[:port]/owner/repo` 로 정규화한다. https·http·ssh·git URL 과 `user@host:path` 형식만 받고
+ * 인증 정보와 `.git` 은 버린다. 호스트는 소문자, 기본 포트는 생략과 같게, 비기본 포트는 남긴다.
+ * 경로는 CASE_INSENSITIVE_PATH_HOSTS 에서만 소문자로 바꾼다. 로컬 경로처럼 대상을 알 수 없으면 null.
  */
 export function codeIdentity(remote) {
   if (typeof remote !== 'string') return null;
   const value = remote.trim();
   let host;
+  let port = '';
   let pathname;
   if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(value)) {
     let url;
     try { url = new URL(value); } catch { return null; }
-    if (!['https:', 'http:', 'ssh:', 'git:'].includes(url.protocol)) return null;
+    if (!Object.hasOwn(DEFAULT_PORTS, url.protocol)) return null;
     host = url.hostname;
+    if (url.port !== DEFAULT_PORTS[url.protocol]) port = url.port;
     pathname = url.pathname;
   } else {
     const match = /^(?:[^@/\s]+@)?([^/:\s]{2,}):(\S+)$/.exec(value);
@@ -54,7 +61,9 @@ export function codeIdentity(remote) {
   }
   const parts = pathname.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '').split('/');
   if (!host || parts.length < 2 || !parts.every(segment)) return null;
-  return [host, ...parts].join('/').toLowerCase();
+  host = host.toLowerCase();
+  const id = [port ? `${host}:${port}` : host, ...parts].join('/');
+  return CASE_INSENSITIVE_PATH_HOSTS.has(host) ? id.toLowerCase() : id;
 }
 
 /** Jira 사용자 설정의 트래커 식별. `jira:<host><path>/<PROJECT>`. */
@@ -74,7 +83,7 @@ export function issueTrackerId(provider, issueUrl, number) {
     return match && Number(match[3]) === number ? `jira:${url.host.toLowerCase()}${match[1]}/${match[2].toUpperCase()}` : null;
   }
   const match = provider === 'github' && /^\/([^/]+)\/([^/]+)\/issues\/([0-9]+)\/?$/.exec(url.pathname);
-  const code = match && Number(match[3]) === number ? codeIdentity(`https://${url.hostname}/${match[1]}/${match[2]}`) : null;
+  const code = match && Number(match[3]) === number ? codeIdentity(`${url.protocol}//${url.host}/${match[1]}/${match[2]}`) : null;
   return code && `github:${code}`;
 }
 

@@ -60,6 +60,7 @@ function tracker(spec, { provider = 'github' } = {}) {
 /** 가짜 트래커가 답하는 o/r 저장소와 같은 현재 대상. */
 const TARGET = { code: 'github.com/o/r', tracker: 'github:github.com/o/r' };
 const JIRA_TARGET = { code: 'github.com/o/r', tracker: 'jira:acme.atlassian.net/ACME' };
+const SELF_HOSTED = { code: 'git.example:8443/Team/App', tracker: 'github:git.example:8443/Team/App' };
 const bound = (result, expected = TARGET) => targetGate(result, expected).gate;
 
 const pred = (...ns) => `## 선행 이슈\n\n${ns.map((n) => `- [ ] [#${n}](${URL(n)})`).join('\n')}\n`;
@@ -415,11 +416,31 @@ test('#518 코드 저장소 식별은 지원 URL 형식을 같은 값으로 정�
   }
 });
 
+test('#518 식별은 기본 포트만 생략과 같게 보고, 경로 대소문자는 github.com 에서만 무시한다', () => {
+  for (const [a, b] of [
+    ['https://ghe.example/o/r.git', 'https://ghe.example:443/o/r'],
+    ['ssh://git@ghe.example:22/o/r.git', 'git@ghe.example:o/r.git'],
+    ['ssh://git@GHE.example/o/r.git', 'https://ghe.example/o/r'],
+    ['git://ghe.example:9418/o/r.git', 'http://ghe.example:80/o/r'],
+    ['https://github.com/O/R.git', 'git@github.com:o/r.git'],
+  ]) assert.equal(codeIdentity(a), codeIdentity(b), `${a} = ${b}`);
+  for (const [a, b] of [
+    ['https://ghe.example/o/r.git', 'https://ghe.example:8443/o/r.git'],
+    ['https://ghe.example:8443/o/r.git', 'https://ghe.example:9443/o/r.git'],
+    ['ssh://git@ghe.example:2222/o/r.git', 'git@ghe.example:o/r.git'],
+    ['https://git.example/Team/App.git', 'https://git.example/team/app.git'],
+  ]) assert.notEqual(codeIdentity(a), codeIdentity(b), `${a} != ${b}`);
+  assert.equal(codeIdentity('https://GIT.example:8443/Team/App.git'), 'git.example:8443/Team/App');
+  assert.equal(issueTrackerId('github', 'https://ghe.example:8443/Team/App/issues/42', 42), 'github:ghe.example:8443/Team/App');
+  assert.notEqual(issueTrackerId('github', 'https://ghe.example:8443/o/r/issues/42', 42), issueTrackerId('github', 'https://ghe.example/o/r/issues/42', 42));
+  assert.equal(issueTrackerId('github', 'https://GitHub.com/O/R/issues/42', 42), 'github:github.com/o/r');
+});
+
 test('#518 트래커 식별은 실제 조회한 이슈 URL 에서 얻고 번호가 다르면 확인 실패다', () => {
   assert.equal(issueTrackerId('github', 'https://github.com/O/R/issues/42', 42), 'github:github.com/o/r');
   assert.equal(issueTrackerId('github', 'https://github.com/o/r/issues/43', 42), null);
   assert.equal(issueTrackerId('github', 'https://github.com/o/r/pull/42', 42), null);
-  assert.equal(issueTrackerId('github', 'https://ghe.example:8443/o/r/issues/42', 42), `github:${codeIdentity('https://ghe.example:8443/o/r.git')}`);
+  assert.equal(issueTrackerId('github', 'https://ghe.example:8443/o/r/issues/42', 42), 'github:ghe.example:8443/o/r');
   assert.equal(issueTrackerId('jira', 'https://acme.atlassian.net/browse/acme-42', 42), 'jira:acme.atlassian.net/ACME');
   assert.equal(issueTrackerId('jira', 'https://github.com/o/r/issues/42', 42), null);
 });
@@ -464,6 +485,11 @@ test('#518 hook 은 현재 저장소·트래커와 일치하는 ready 기록만 
     { name: 'Jira 프로젝트를 바꿈', target: JIRA_TARGET, decision: 'deny', setup: (repo, home) => useProvider(home, 'jira', 'OTHER') },
     { name: 'Jira 에서 GitHub 로 되돌림', target: JIRA_TARGET, decision: 'deny', setup: (repo, home) => useProvider(home, 'github') },
     { name: 'provider.github.repo 가 다른 저장소', target: TARGET, decision: 'deny', setup: (repo, home) => writeFileSync(path.join(home, '.issue', 'settings.json'), '{"provider":{"github":{"repo":"x/y"}}}\n') },
+    { name: 'origin 에 기본 포트를 적어도 같은 저장소', target: TARGET, decision: null, setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://github.com:443/O/R.git']) },
+    { name: 'origin 이 비기본 포트의 다른 서비스', target: TARGET, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://github.com:8443/o/r.git']) },
+    { name: '자체 호스팅 포트까지 같은 저장소', target: SELF_HOSTED, decision: null, setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://git.example:8443/Team/App.git']) },
+    { name: '자체 호스팅 포트가 다른 서비스', target: SELF_HOSTED, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://git.example/Team/App.git']) },
+    { name: '자체 호스팅 경로 대소문자가 다른 저장소', target: SELF_HOSTED, decision: 'deny', setup: (repo) => spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'https://git.example:8443/team/app.git']) },
     { name: 'provider.github.repo 가 같은 저장소', target: TARGET, decision: null, setup: (repo, home) => writeFileSync(path.join(home, '.issue', 'settings.json'), '{"provider":{"github":{"repo":"O/R"}}}\n') },
   ];
   for (const c of cases) await t.test(c.name, (t) => {
