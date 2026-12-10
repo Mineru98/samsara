@@ -60,6 +60,9 @@ for f in $(git ls-files '*.test.mjs' | sort); do
   fi
   if [ -n "$reason" ]; then
     cat "$tap"
+    if [ -s "$tap" ] && [ "$(tail -c 1 "$tap" | wc -l)" -eq 0 ]; then
+      printf '\n'
+    fi
   else
     if [ "$ec" != 0 ]; then
       grep -E '^ *not ok' "$tap" | head -5 | sed 's/^/    /'

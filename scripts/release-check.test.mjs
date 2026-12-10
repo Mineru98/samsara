@@ -63,6 +63,7 @@ test('missing TAP summary prints the entire V8 fatal diagnostic exactly once', t
     '14: 0x1800000 [node]',
     '# release-check-runner: signal=SIGABRT',
     '',
+    '',
   ].join('\n');
   writeFileSync(join(dir, 'scripts/release-check-runner.mjs'), `process.stderr.write(${JSON.stringify(tap)}); process.exitCode = 134;\n`);
   const result = run(dir);
@@ -72,11 +73,11 @@ test('missing TAP summary prints the entire V8 fatal diagnostic exactly once', t
 
 for (const [name, stop, expectedExit, diagnostic] of [
   ['signal', "process.kill(process.pid, 'SIGTERM')", 143, /signal=SIGTERM\b/],
-  ['nonzero exit', "console.error('fixture: interrupted before TAP'); process.exit(7)", 7, /fixture: interrupted before TAP/],
+  ['nonzero exit without final newline', "process.stderr.write('fixture: interrupted before TAP'); process.exit(7)", 7, /^fixture: interrupted before TAP\nTOTAL tests=0 pass=0 fail=0 skipped=0 todo=0$/m],
   ['startup exception', "throw new Error('review fixture: test startup failed')", 1, /^ *Error: review fixture: test startup failed$/m],
   ['abort', 'AbortSignal.abort().throwIfAborted()', 1, /^ *DOMException \[AbortError\]: This operation was aborted$/m],
   ['timeout', "throw new DOMException('test startup deadline expired', 'TimeoutError')", 1, /^ *DOMException \[TimeoutError\]: test startup deadline expired$/m],
-  ['zero exit', 'process.exit(0)', 0],
+  ['zero exit', 'process.exit(0)', 0, /reason=missing-tap-summary\nTOTAL tests=/],
   ['partial summary', "console.log('# tests 1'); process.exit(0)", 0],
 ]) {
   test(`missing TAP summary: ${name} is reported as a release failure`, {
