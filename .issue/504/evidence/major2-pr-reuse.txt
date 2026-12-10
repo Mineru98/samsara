@@ -1,0 +1,61 @@
+PR #545 MAJOR2 | issue-end PR reuse
+Baseline: df5ce3404f70
+Fixture: local gh double, real issue-end CLI. The API returns the supplied rows even when query filters disagree.
+Command: node --test --test-reporter=spec '--test-name-pattern=#504 PR reuse' skills/issue-end/scripts/issue-end-phase.test.mjs
+
+RED: baseline implementation with the regression tests
+✖ #504 PR reuse rejects closed (215.596909ms)
+✖ #504 PR reuse rejects wrong base (259.734404ms)
+✖ #504 PR reuse rejects multiple pages (266.688554ms)
+✖ #504 PR reuse rejects wrong base repository (236.239305ms)
+✖ #504 PR reuse rejects fork with same branch (257.131867ms)
+✖ #504 PR reuse rejects wrong head (219.390337ms)
+ℹ tests 6
+ℹ pass 0
+ℹ fail 6
+exit 1
+Observed: expected null, got PR #42 for multiple candidates and PR #41 in each other case.
+
+GREEN: working tree; same command. Each case also checks pr-recover exits 3 with no URL.
+✔ #504 PR reuse rejects closed (295.507975ms)
+✔ #504 PR reuse rejects wrong base (267.38603ms)
+✔ #504 PR reuse rejects multiple pages (297.714485ms)
+✔ #504 PR reuse rejects wrong base repository (547.912005ms)
+✔ #504 PR reuse rejects fork with same branch (298.957506ms)
+✔ #504 PR reuse rejects wrong head (332.604465ms)
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+exit 0
+
+Automatic path: context -> issue-end.context -> issue-end.pr
+Command: node --test --test-reporter=spec '--test-name-pattern=#504 auto PR' skills/issue-end/scripts/issue-end-phase.test.mjs
+Fixture: real CLI and temporary Git repositories; fake gh logs every invocation. The CLI subprocess cannot fetch HTTPS or SSH remotes. No GitHub PR or REST write.
+
+RED: uncommitted MAJOR2 implementation before the automatic-path fix (not bare df5ce340).
+ℹ tests 8
+ℹ pass 0
+ℹ fail 8
+exit 1
+Failed pulls GET, with no prior creation approval:
+  + 'pr-create-approval-required'
+  - 'pr-lookup-unconfirmed'
+repo view failed with a valid HTTPS origin:
+  + null
+  - 'github.com/o/r'
+The enterprise SSH origin likewise returned null. A phase request without the lookup result exited 3 with a proposal instead of rejecting the request.
+
+GREEN: same command, with an additional unknown-host case.
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+exit 0
+A failed GET survives the context handoff. Before and after create approval the PR phase is held, with proposedEffect=null. Omitting openPrError exits 2 with no envelope. The six conflicting candidate tests above now check the automatic phase as well as pr-recover.
+A trusted HTTPS or enterprise SSH origin reuses PR #41 after repo view fails. Only a successful empty lookup can propose first-time creation. A local path, unknown host, ambiguous remotes, conflicting GH_REPO, or mismatched push URL produces no pulls GET and no proposal.
+
+Final command: node --test --test-reporter=spec skills/issue-end/scripts/issue-end-phase.test.mjs tools/issue-ontology/ontology.test.mjs
+ℹ tests 34
+ℹ pass 34
+ℹ fail 0
+ℹ skipped 0
+exit 0

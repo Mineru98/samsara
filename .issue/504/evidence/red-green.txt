@@ -69,3 +69,51 @@ tools/shared/issue-tracker-rest-fallback.test.mjs (gh issue view·edit·comment 
 ✔ 게시 여부 확인은 이번 시도 무렵(since) 뒤의 코멘트만 본다 — 앞 회차의 같은 본문 때문에 건너뛰지 않는다
 ℹ pass 14
 ℹ fail 0
+
+# PR #545 low: candidates 3건과 watchdog 가이드 1건
+기준 소스 df5ce340. 테스트의 gh 는 stub 이며 GitHub 에 요청하지 않았다. 변이는 Node 모듈을 읽을 때만 적용했다.
+
+1. 상세 조회 대상 필터
+   RED (기준 소스의 필터를 return true 로 바꾼 변이): 네 PR 모두 제외 대상이고 stub 은 상세 요청을 거부한다.
+   ✗ GH_QUERY_FAILED: gh pr view: unexpected PR detail request
+   2 !== 0
+   GREEN (변이 없음): candidates exit 0, PR 101~104 모두 EXCLUDE. 번호 없는 브랜치, 미소유 이슈, 다른 base, 닫힌 이슈를 각각 넣었다. 상세 호출은 없었다.
+
+2. 목록·상세가 어긋난 UNKNOWN
+   RED (변이 없는 기준 소스): #101~104 의 head SHA·base·draft·열림 상태 중 하나를 각각 바꾸고 첫 상세만 UNKNOWN 으로 주었다. 실제 상세 호출 순서는 101 102 103 104 105 101 102 103 104. 예상은 각 PR 한 번이라 단언이 실패했다.
+   GREEN: #101~104 는 첫 조회에서 HOLD, #105 는 MERGE. 상세 호출은 각 PR 한 번. 목록과 같은 UNKNOWN 이 나중에 풀리는 기존 사례도 통과했다.
+
+3. 제외 대상이 아닌 PR 의 상세 누락
+   결함 주입: scheduler 테스트의 world 에 열린 status:review 이슈 #1 과 준비된 PR #101 하나를 두고 prDetails 의 초기 pending 만 [] 로 바꿨다. 동일한 candidates --base main --owned 1 로 판정했다.
+   RED (기준 소스): {"pr":101,"verdict":"MERGE","reasons":[]}
+   GREEN: {"pr":101,"verdict":"HOLD","reasons":["PR 상세를 읽지 않음"]}, merge_issues=[]
+
+4. watchdog 출력 가이드
+   RED: skills/issue-watch/SKILL.md 와 docs/architecture/0.4.0/21-watch-integration.md 모두 상태 조회 실패를 미해결로 설명했다. 가이드 예시는 상태 조회에 실패한 #858 을 착수 가능에도 넣었다.
+   GREEN: 두 문서에서 옛 설명을 제거하고 개별 상태 조회 실패(확인 못 함)와 버전 라벨 목록 조회 실패(미해결·착수 가능 모두 알 수 없음)를 구분했다. #858 은 예시의 미해결·착수 가능 번호에서 빠졌다.
+
+재실행 (저장소 루트)
+  node --test --test-name-pattern='#504' skills/issue-merge/scripts/issue-merge-scheduler.test.mjs
+  ℹ pass 3, fail 0, skipped 0
+  node --test skills/issue-merge/scripts/issue-merge-scheduler.test.mjs scripts/external-calls.test.mjs
+  ℹ pass 54, fail 0, skipped 0
+  node --test skills/issue-watch/scripts/watchdog.test.mjs skills/issue-watch/scripts/watchdog-integration.test.mjs
+  ℹ pass 45, fail 0, skipped 0
+
+# PR #545 최종 검토: GH_REPO=o/r 의 기본 호스트
+기준 b92b7e50, Node v24.22.1. 실제 issue-end CLI와 임시 Git 저장소를 사용했다. gh는 로컬 대역이며 GitHub에는 요청하지 않았다.
+재현 조건: gh repo view 실패, origin fetch/push 모두 https://github.com/o/r.git, GH_HOST 미설정, GH_REPO=o/r.
+
+  node --test --test-reporter=spec '--test-name-pattern=GH_REPO=' skills/issue-end/scripts/issue-end-phase.test.mjs
+  RED (기준 소스 + 새 테스트): pass 3, fail 1, exit 1. 위 조건에서만 ctx.prRepo 단언이 실패했다.
+    + null
+    - 'github.com/o/r'
+  GREEN (같은 명령): pass 4, fail 0, exit 0. github.com의 repos/o/r/pulls에 GET을 보내고 기존 PR #41을 채택했다.
+  GH_REPO=other/r이거나 GH_HOST 없이 enterprise origin에 GH_REPO=o/r을 지정하면 pulls GET 없이 HOLD했다.
+  GH_HOST에 해당 enterprise 호스트를 명시하면 같은 o/r에서 PR #41을 채택했다.
+
+  node --test --test-reporter=spec skills/issue-end/scripts/issue-end-phase.test.mjs
+  ℹ tests 24
+  ℹ pass 24
+  ℹ fail 0
+  ℹ skipped 0
