@@ -4,109 +4,109 @@ TAP version 13
 # Subtest: historyRelation 은 추가 커밋과 rebase·amend 를 구분한다
 ok 1 - historyRelation 은 추가 커밋과 rebase·amend 를 구분한다
   ---
-  duration_ms: 105.891093
+  duration_ms: 125.341113
   type: 'test'
   ...
 # Subtest: historyRelation 은 찾을 수 없는 커밋과 SHA 가 아닌 값을 unknown 으로 둔다
 ok 2 - historyRelation 은 찾을 수 없는 커밋과 SHA 가 아닌 값을 unknown 으로 둔다
   ---
-  duration_ms: 48.704935
+  duration_ms: 126.480542
   type: 'test'
   ...
 # Subtest: remoteBranchHead 는 원격을 직접 읽고 없는 브랜치는 null 이다
 ok 3 - remoteBranchHead 는 원격을 직접 읽고 없는 브랜치는 null 이다
   ---
-  duration_ms: 81.399736
+  duration_ms: 103.606465
   type: 'test'
   ...
 # Subtest: branch push 는 새 브랜치와 추가 커밋을 force 없이 올리고 upstream 을 건다
 ok 4 - branch push 는 새 브랜치와 추가 커밋을 force 없이 올리고 upstream 을 건다
   ---
-  duration_ms: 187.195707
+  duration_ms: 266.34713
   type: 'test'
   ...
 # Subtest: 기본 브랜치에서는 branch push 하지 않고 CLI 가 0 아닌 exit 로 끝난다
 ok 5 - 기본 브랜치에서는 branch push 하지 않고 CLI 가 0 아닌 exit 로 끝난다
   ---
-  duration_ms: 119.720003
+  duration_ms: 117.907205
   type: 'test'
   ...
 # Subtest: T31: amend 뒤 branch push 는 held 로 멈추고 원격 history 를 바꾸지 않는다
 ok 6 - T31: amend 뒤 branch push 는 held 로 멈추고 원격 history 를 바꾸지 않는다
   ---
-  duration_ms: 157.997966
+  duration_ms: 172.953246
   type: 'test'
   ...
 # Subtest: 다른 작업자가 올린 커밋을 덮어쓰게 되는 push 도 held 다
 ok 7 - 다른 작업자가 올린 커밋을 덮어쓰게 되는 push 도 held 다
   ---
-  duration_ms: 202.676379
+  duration_ms: 249.221675
   type: 'test'
   ...
 # Subtest: 원격이 앞서 있기만 하면 force 명령 없이 REMOTE_AHEAD 로 멈춘다
 ok 8 - 원격이 앞서 있기만 하면 force 명령 없이 REMOTE_AHEAD 로 멈춘다
   ---
-  duration_ms: 178.94551
+  duration_ms: 263.323416
   type: 'test'
   ...
 # Subtest: branch-push CLI 는 held 를 exit 3, push 성공을 exit 0 으로 낸다
 ok 9 - branch-push CLI 는 held 를 exit 3, push 성공을 exit 0 으로 낸다
   ---
-  duration_ms: 184.511327
+  duration_ms: 224.32534
   type: 'test'
   ...
 # Subtest: lease push 는 직접 확인한 원격 SHA 와 다르면 덮어쓰지 않는다
 ok 10 - lease push 는 직접 확인한 원격 SHA 와 다르면 덮어쓰지 않는다
   ---
-  duration_ms: 178.883189
+  duration_ms: 172.112351
   type: 'test'
   ...
 # Subtest: 증거 미러는 base 에 올라가면 evidence 브랜치를 건드리지 않는다
 ok 11 - 증거 미러는 base 에 올라가면 evidence 브랜치를 건드리지 않는다
   ---
-  duration_ms: 192.082749
+  duration_ms: 200.693399
   type: 'test'
   ...
 # Subtest: 증거 브랜치 폴백은 기대 SHA lease 로 push 하고 이전 증거 커밋을 지우지 않는다
 ok 12 - 증거 브랜치 폴백은 기대 SHA lease 로 push 하고 이전 증거 커밋을 지우지 않는다
   ---
-  duration_ms: 396.357063
+  duration_ms: 480.844468
   type: 'test'
   ...
 # Subtest: 증거 미러는 secret 이 든 증거를 push 하지 않고 SUSPECTED_SECRET 로 보류한다
 ok 13 - 증거 미러는 secret 이 든 증거를 push 하지 않고 SUSPECTED_SECRET 로 보류한다
   ---
-  duration_ms: 322.460924
+  duration_ms: 344.782947
   type: 'test'
   ...
 # Subtest: 증거 미러 push 는 secret 검사 없이 부르면 실패한다
 ok 14 - 증거 미러 push 는 secret 검사 없이 부르면 실패한다
   ---
-  duration_ms: 94.747057
+  duration_ms: 110.596469
   type: 'test'
   ...
 # Subtest: \#213 변경 유형별 무효화 표는 설계 17.3 대로 다시 검증할 상태를 낸다
 ok 15 - \#213 변경 유형별 무효화 표는 설계 17.3 대로 다시 검증할 상태를 낸다
   ---
-  duration_ms: 0.199538
+  duration_ms: 0.168478
   type: 'test'
   ...
 # Subtest: \#213 base 가 아닌 브랜치를 합친 merge 커밋은 충돌이 없어도 코드 변경이다
 ok 16 - \#213 base 가 아닌 브랜치를 합친 merge 커밋은 충돌이 없어도 코드 변경이다
   ---
-  duration_ms: 76.924169
+  duration_ms: 86.9224
   type: 'test'
   ...
 # Subtest: \#213 표식이 남지 않는 코드 충돌(modify/delete, 바이너리)을 해소한 base merge 는 base 가 아니라 충돌 해소다
 ok 17 - \#213 표식이 남지 않는 코드 충돌(modify/delete, 바이너리)을 해소한 base merge 는 base 가 아니라 충돌 해소다
   ---
-  duration_ms: 219.980604
+  duration_ms: 221.868168
   type: 'test'
   ...
 # Subtest: \#213 base merge 충돌 판정은 실행 위치와 경로 인용(core.quotePath)에 따라 바뀌지 않는다
 ok 18 - \#213 base merge 충돌 판정은 실행 위치와 경로 인용(core.quotePath)에 따라 바뀌지 않는다
   ---
-  duration_ms: 274.941874
+  duration_ms: 293.321077
   type: 'test'
   ...
 1..18
@@ -117,4 +117,4 @@ ok 18 - \#213 base merge 충돌 판정은 실행 위치와 경로 인용(core.qu
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 3074.596479
+# duration_ms 3630.745797

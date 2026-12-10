@@ -2,303 +2,303 @@ TAP version 13
 # Subtest: preview is read only and approved apply preserves unmanaged labels; retry does not rewrite labels
 ok 1 - preview is read only and approved apply preserves unmanaged labels; retry does not rewrite labels
   ---
-  duration_ms: 11.238085
+  duration_ms: 14.759167
   type: 'test'
   ...
 # Subtest: exactly 100 comments without evidence are repaired without label writes
 ok 2 - exactly 100 comments without evidence are repaired without label writes
   ---
-  duration_ms: 2.136518
+  duration_ms: 3.823518
   type: 'test'
   ...
 # Subtest: changes during comment pagination prevent evidence posting
     # Subtest: PR body
     ok 1 - PR body
       ---
-      duration_ms: 1.408687
+      duration_ms: 3.403843
       type: 'test'
       ...
     # Subtest: linked issue
     ok 2 - linked issue
       ---
-      duration_ms: 0.813656
+      duration_ms: 1.755097
       type: 'test'
       ...
     # Subtest: managed labels
     ok 3 - managed labels
       ---
-      duration_ms: 0.920122
+      duration_ms: 0.845573
       type: 'test'
       ...
     1..3
 ok 3 - changes during comment pagination prevent evidence posting
   ---
-  duration_ms: 3.572534
+  duration_ms: 6.782584
   type: 'test'
   ...
 # Subtest: latest valid evidence after 200 comments is not duplicated
 ok 4 - latest valid evidence after 200 comments is not duplicated
   ---
-  duration_ms: 1.474367
+  duration_ms: 0.914052
   type: 'test'
   ...
 # Subtest: fresh approval repairs failed evidence posting after label writes and 100 comments
 ok 5 - fresh approval repairs failed evidence posting after label writes and 100 comments
   ---
-  duration_ms: 1.258189
+  duration_ms: 1.808025
   type: 'test'
   ...
 # Subtest: deletion between comment pages cannot cause reuse of an older marker
 ok 6 - deletion between comment pages cannot cause reuse of an older marker
   ---
-  duration_ms: 0.719576
+  duration_ms: 0.694727
   type: 'test'
   ...
 # Subtest: malformed comment fields prevent any evidence write
 ok 7 - malformed comment fields prevent any evidence write
   ---
-  duration_ms: 0.991867
+  duration_ms: 0.840293
   type: 'test'
   ...
 # Subtest: a conflicting approval from the same baseline cannot overwrite the first result
 ok 8 - a conflicting approval from the same baseline cannot overwrite the first result
   ---
-  duration_ms: 0.840025
+  duration_ms: 0.671783
   type: 'test'
   ...
 # Subtest: stale outranks blocked and clears risk, incomplete evidence also clears risk
 ok 9 - stale outranks blocked and clears risk, incomplete evidence also clears risk
   ---
-  duration_ms: 1.253037
+  duration_ms: 0.384155
   type: 'test'
   ...
 # Subtest: approval binds every preview field and stale SHA prevents writes
 ok 10 - approval binds every preview field and stale SHA prevents writes
   ---
-  duration_ms: 1.346542
+  duration_ms: 1.171456
   type: 'test'
   ...
 # Subtest: failed write reports uncertain partial failure and retries against current labels
 ok 11 - failed write reports uncertain partial failure and retries against current labels
   ---
-  duration_ms: 0.830552
+  duration_ms: 0.854805
   type: 'test'
   ...
 # Subtest: a write that takes effect then errors is not reported as success
 ok 12 - a write that takes effect then errors is not reported as success
   ---
-  duration_ms: 0.741496
+  duration_ms: 1.119345
   type: 'test'
   ...
 # Subtest: retry uses the same approval only when labels remain at before or the complete goal
 ok 13 - retry uses the same approval only when labels remain at before or the complete goal
   ---
-  duration_ms: 1.177021
+  duration_ms: 1.384958
   type: 'test'
   ...
 # Subtest: base branch change with unchanged SHA makes the report stale
 ok 14 - base branch change with unchanged SHA makes the report stale
   ---
-  duration_ms: 0.243074
+  duration_ms: 0.29502
   type: 'test'
   ...
 # Subtest: individually current report and preview snapshots cannot hide different reviewed data
     # Subtest: base ref
     ok 1 - base ref
       ---
-      duration_ms: 1.071467
+      duration_ms: 1.088194
       type: 'test'
       ...
     # Subtest: base ref with unavailable report freshness
     ok 2 - base ref with unavailable report freshness
       ---
-      duration_ms: 0.52103
+      duration_ms: 0.695863
       type: 'test'
       ...
     # Subtest: base SHA
     ok 3 - base SHA
       ---
-      duration_ms: 0.432229
+      duration_ms: 0.472649
       type: 'test'
       ...
     # Subtest: head SHA
     ok 4 - head SHA
       ---
-      duration_ms: 0.625783
+      duration_ms: 0.732454
       type: 'test'
       ...
     # Subtest: title
     ok 5 - title
       ---
-      duration_ms: 0.900937
+      duration_ms: 0.995459
       type: 'test'
       ...
     # Subtest: body
     ok 6 - body
       ---
-      duration_ms: 1.662882
+      duration_ms: 2.077925
       type: 'test'
       ...
     # Subtest: changed files
     ok 7 - changed files
       ---
-      duration_ms: 1.197756
+      duration_ms: 0.727782
       type: 'test'
       ...
     # Subtest: linked issues
     ok 8 - linked issues
       ---
-      duration_ms: 1.14654
+      duration_ms: 0.669287
       type: 'test'
       ...
     1..8
 ok 15 - individually current report and preview snapshots cannot hide different reviewed data
   ---
-  duration_ms: 8.256758
+  duration_ms: 8.096774
   type: 'test'
   ...
 # Subtest: base branch change after approval blocks writes and after a write stops further writes
 ok 16 - base branch change after approval blocks writes and after a write stops further writes
   ---
-  duration_ms: 0.989466
+  duration_ms: 0.704439
   type: 'test'
   ...
 # Subtest: missing or inconsistent base refs fail closed and old previews cannot be approved
 ok 17 - missing or inconsistent base refs fail closed and old previews cannot be approved
   ---
-  duration_ms: 0.669671
+  duration_ms: 0.550745
   type: 'test'
   ...
 # Subtest: missing live base ref after approval or a write fails closed
 ok 18 - missing live base ref after approval or a write fails closed
   ---
-  duration_ms: 0.649222
+  duration_ms: 0.535689
   type: 'test'
   ...
 # Subtest: head changes after a write return stale, not success
 ok 19 - head changes after a write return stale, not success
   ---
-  duration_ms: 0.443397
+  duration_ms: 0.330747
   type: 'test'
   ...
 # Subtest: simultaneous apply requests do not interleave
 ok 20 - simultaneous apply requests do not interleave
   ---
-  duration_ms: 1.224012
+  duration_ms: 1.713114
   type: 'test'
   ...
 # Subtest: independent processes share the same PR lock
 ok 21 - independent processes share the same PR lock
   ---
-  duration_ms: 46.435955
+  duration_ms: 29.529695
   type: 'test'
   ...
 # Subtest: concurrent managed label change stops subsequent writes
 ok 22 - concurrent managed label change stops subsequent writes
   ---
-  duration_ms: 0.664423
+  duration_ms: 1.036226
   type: 'test'
   ...
 # Subtest: a concurrent change to an approved target label stops further writes
 ok 23 - a concurrent change to an approved target label stops further writes
   ---
-  duration_ms: 0.476149
+  duration_ms: 1.355503
   type: 'test'
   ...
 # Subtest: metadata and linked issue changes make preview stale even with unchanged SHAs
 ok 24 - metadata and linked issue changes make preview stale even with unchanged SHAs
   ---
-  duration_ms: 0.963418
+  duration_ms: 1.707978
   type: 'test'
   ...
 # Subtest: metadata and linked issue changes after approval stop writes
 ok 25 - metadata and linked issue changes after approval stop writes
   ---
-  duration_ms: 1.146764
+  duration_ms: 2.300802
   type: 'test'
   ...
 # Subtest: edited acceptance criteria make the report stale before preview and after approval
 ok 26 - edited acceptance criteria make the report stale before preview and after approval
   ---
-  duration_ms: 0.734344
+  duration_ms: 1.592939
   type: 'test'
   ...
 # Subtest: metadata change after a write stops further writes
 ok 27 - metadata change after a write stops further writes
   ---
-  duration_ms: 1.139068
+  duration_ms: 1.926039
   type: 'test'
   ...
 # Subtest: unavailable linked issues are not classified stale and block writes
 ok 28 - unavailable linked issues are not classified stale and block writes
   ---
-  duration_ms: 0.565174
+  duration_ms: 1.24408
   type: 'test'
   ...
 # Subtest: unavailable recheck after a write reports partial failure
 ok 29 - unavailable recheck after a write reports partial failure
   ---
-  duration_ms: 0.471093
+  duration_ms: 1.120305
   type: 'test'
   ...
 # Subtest: confirmed stale outranks unavailable report freshness
 ok 30 - confirmed stale outranks unavailable report freshness
   ---
-  duration_ms: 0.430709
+  duration_ms: 0.845093
   type: 'test'
   ...
 # Subtest: missing repository label is detected before any removal
 ok 31 - missing repository label is detected before any removal
   ---
-  duration_ms: 0.437029
+  duration_ms: 1.08717
   type: 'test'
   ...
 # Subtest: labels added after preview cause conflict before any removal
 ok 32 - labels added after preview cause conflict before any removal
   ---
-  duration_ms: 0.522293
+  duration_ms: 1.242656
   type: 'test'
   ...
 # Subtest: preview and apply pin all gh requests to github.com despite GH_HOST changes
 ok 33 - preview and apply pin all gh requests to github.com despite GH_HOST changes
   ---
-  duration_ms: 1280.772699
+  duration_ms: 1383.265084
   type: 'test'
   ...
 # Subtest: consumer requires a trusted latest marker matching head and managed labels
 ok 34 - consumer requires a trusted latest marker matching head and managed labels
   ---
-  duration_ms: 0.308483
+  duration_ms: 0.564648
   type: 'test'
   ...
 # Subtest: approval gates evidence and comment failure is uncertain
 ok 35 - approval gates evidence and comment failure is uncertain
   ---
-  duration_ms: 2.018149
+  duration_ms: 3.552306
   type: 'test'
   ...
 # Subtest: delayed old evidence makes the consumer undecided
 ok 36 - delayed old evidence makes the consumer undecided
   ---
-  duration_ms: 1.133275
+  duration_ms: 2.296658
   type: 'test'
   ...
 # Subtest: a delayed old HEAD write can leave labels beside a newer result
 ok 37 - a delayed old HEAD write can leave labels beside a newer result
   ---
-  duration_ms: 0.95593
+  duration_ms: 1.863528
   type: 'test'
   ...
 # Subtest: independent executors converge on the same approved goal
 ok 38 - independent executors converge on the same approved goal
   ---
-  duration_ms: 815.886932
+  duration_ms: 859.448558
   type: 'test'
   ...
 # Subtest: unexpected managed label causes conflict instead of overwriting
 ok 39 - unexpected managed label causes conflict instead of overwriting
   ---
-  duration_ms: 2.080822
+  duration_ms: 1.318575
   type: 'test'
   ...
 1..39
@@ -309,4 +309,4 @@ ok 39 - unexpected managed label causes conflict instead of overwriting
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2264.377071
+# duration_ms 2410.439439
