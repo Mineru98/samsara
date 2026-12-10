@@ -1,0 +1,25 @@
+file:///home/mineru/Documents/Github/samsara-issue-518/tools/shared/issue-relations.test.mjs:9
+import { codeIdentity, issueTrackerId } from './issue-gate-contract.mjs';
+         ^^^^^^^^^^^^
+SyntaxError: The requested module './issue-gate-contract.mjs' does not provide an export named 'codeIdentity'
+    at #asyncInstantiate (node:internal/modules/esm/module_job:455:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:553:5)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.22.1
+✖ tools/shared/issue-relations.test.mjs (52.955529ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 57.208904
+
+✖ failing tests:
+
+test at tools/shared/issue-relations.test.mjs:1:1
+✖ tools/shared/issue-relations.test.mjs (52.955529ms)
+  'test failed'

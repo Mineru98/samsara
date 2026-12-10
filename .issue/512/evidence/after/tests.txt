@@ -1,0 +1,7 @@
+# after: 66454c827928befb6840369507920e0033977d45
+✔ 실행별 record 는 대상 커밋에 없는 파일과 범위 밖 줄을 거부하고 기존 리뷰를 보존한다 (593.037943ms)
+✔ 실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 검증한다 (413.910614ms)
+✔ issue target fallback rejects findings outside the files at the target commit (179.989429ms)
+ℹ tests 55
+ℹ pass 55
+ℹ fail 0
