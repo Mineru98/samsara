@@ -2,31 +2,31 @@ TAP version 13
 # Subtest: 이름이 민감한 환경변수 값은 가리고 작성자 정보는 남긴다
 ok 1 - 이름이 민감한 환경변수 값은 가리고 작성자 정보는 남긴다
   ---
-  duration_ms: 0.968215
+  duration_ms: 0.930858
   type: 'test'
   ...
 # Subtest: 넘긴 env 의 값도 가리고, 한 값을 품은 더 긴 값은 통째로 가린다
 ok 2 - 넘긴 env 의 값도 가리고, 한 값을 품은 더 긴 값은 통째로 가린다
   ---
-  duration_ms: 0.19157
+  duration_ms: 0.177186
   type: 'test'
   ...
 # Subtest: 알려진 토큰 형식과 URL 자격 증명은 환경변수와 무관하게 가린다
 ok 3 - 알려진 토큰 형식과 URL 자격 증명은 환경변수와 무관하게 가린다
   ---
-  duration_ms: 0.143057
+  duration_ms: 0.136129
   type: 'test'
   ...
 # Subtest: 객체와 배열 안의 문자열도 같은 규칙으로 가린다
 ok 4 - 객체와 배열 안의 문자열도 같은 규칙으로 가린다
   ---
-  duration_ms: 0.468259
+  duration_ms: 0.475973
   type: 'test'
   ...
 # Subtest: 이름이 민감한 NAME=값 은 환경에 없어도 값만 가리고, 민감하지 않은 이름과 짧은 값은 남긴다
 ok 5 - 이름이 민감한 NAME=값 은 환경에 없어도 값만 가리고, 민감하지 않은 이름과 짧은 값은 남긴다
   ---
-  duration_ms: 0.130289
+  duration_ms: 0.131633
   type: 'test'
   ...
 1..5
@@ -37,4 +37,4 @@ ok 5 - 이름이 민감한 NAME=값 은 환경에 없어도 값만 가리고, �
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 37.594852
+# duration_ms 37.323694

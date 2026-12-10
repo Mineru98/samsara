@@ -2,37 +2,37 @@ TAP version 13
 # Subtest: 이슈 본문과 라벨에서 Status와 Wave를 재계산한다
 ok 1 - 이슈 본문과 라벨에서 Status와 Wave를 재계산한다
   ---
-  duration_ms: 2.447423
+  duration_ms: 2.416336
   type: 'test'
   ...
 # Subtest: 닫힌 이슈는 상태 라벨이 없어도 Done이다
 ok 2 - 닫힌 이슈는 상태 라벨이 없어도 Done이다
   ---
-  duration_ms: 0.145793
+  duration_ms: 0.142849
   type: 'test'
   ...
 # Subtest: 다른 저장소 링크를 같은 번호의 로컬 이슈로 취급하지 않는다
 ok 3 - 다른 저장소 링크를 같은 번호의 로컬 이슈로 취급하지 않는다
   ---
-  duration_ms: 0.319602
+  duration_ms: 0.298562
   type: 'test'
   ...
 # Subtest: 누락, 중복 또는 순환된 관계와 불명확한 라벨은 중단한다
 ok 4 - 누락, 중복 또는 순환된 관계와 불명확한 라벨은 중단한다
   ---
-  duration_ms: 0.264497
+  duration_ms: 0.262994
   type: 'test'
   ...
 # Subtest: 기본 Status 옵션 ID를 보존하고 누락된 옵션만 추가한다
 ok 5 - 기본 Status 옵션 ID를 보존하고 누락된 옵션만 추가한다
   ---
-  duration_ms: 0.196545
+  duration_ms: 0.200034
   type: 'test'
   ...
 # Subtest: 알 수 없는 옵션, 중복 또는 Todo와 Backlog가 함께 있으면 중단한다
 ok 6 - 알 수 없는 옵션, 중복 또는 Todo와 Backlog가 함께 있으면 중단한다
   ---
-  duration_ms: 0.089217
+  duration_ms: 0.090016
   type: 'test'
   ...
 1..6
@@ -43,4 +43,4 @@ ok 6 - 알 수 없는 옵션, 중복 또는 Todo와 Backlog가 함께 있으면 
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 52.940514
+# duration_ms 45.159965

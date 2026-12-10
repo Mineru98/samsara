@@ -3,61 +3,61 @@ TAP version 13
     # Subtest: main 정상 명령
     ok 1 - main 정상 명령
       ---
-      duration_ms: 125.788402
+      duration_ms: 142.584544
       type: 'test'
       ...
     # Subtest: ready 정상 명령
     ok 2 - ready 정상 명령
       ---
-      duration_ms: 152.532196
+      duration_ms: 148.278567
       type: 'test'
       ...
     # Subtest: 미통과 이슈 브랜치의 리터럴 조회
     ok 3 - 미통과 이슈 브랜치의 리터럴 조회
       ---
-      duration_ms: 127.520059
+      duration_ms: 137.642672
       type: 'test'
       ...
     # Subtest: 미통과 이슈 브랜치 조회 Bash git status --short
     ok 4 - 미통과 이슈 브랜치 조회 Bash git status --short
       ---
-      duration_ms: 27.96305
+      duration_ms: 44.519511
       type: 'test'
       ...
     # Subtest: 미통과 이슈 브랜치 조회 run_terminal_command git status --short
     ok 5 - 미통과 이슈 브랜치 조회 run_terminal_command git status --short
       ---
-      duration_ms: 26.910995
+      duration_ms: 33.41859
       type: 'test'
       ...
     # Subtest: 미통과 이슈 브랜치 조회 Bash cat example.txt
     ok 6 - 미통과 이슈 브랜치 조회 Bash cat example.txt
       ---
-      duration_ms: 31.047034
+      duration_ms: 40.194986
       type: 'test'
       ...
     # Subtest: 미통과 이슈 브랜치 조회 run_terminal_command cat example.txt
     ok 7 - 미통과 이슈 브랜치 조회 run_terminal_command cat example.txt
       ---
-      duration_ms: 45.60865
+      duration_ms: 28.826095
       type: 'test'
       ...
     # Subtest: 미통과 이슈 브랜치의 불확실한 동작과 부작용은 거부
     ok 8 - 미통과 이슈 브랜치의 불확실한 동작과 부작용은 거부
       ---
-      duration_ms: 634.549142
+      duration_ms: 660.877354
       type: 'test'
       ...
     # Subtest: 명시적 우회는 모든 상태에서 거부
     ok 9 - 명시적 우회는 모든 상태에서 거부
       ---
-      duration_ms: 83.338057
+      duration_ms: 100.917725
       type: 'test'
       ...
     1..9
 ok 1 - 셸 정책은 저장소, 이슈 ref, ready, 리터럴 조회를 구분한다
   ---
-  duration_ms: 1263.221723
+  duration_ms: 1347.516814
   type: 'test'
   ...
 1..1
@@ -68,4 +68,4 @@ ok 1 - 셸 정책은 저장소, 이슈 ref, ready, 리터럴 조회를 구분한
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1295.678798
+# duration_ms 1393.827344

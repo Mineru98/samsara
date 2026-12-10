@@ -2,61 +2,61 @@ TAP version 13
 # Subtest: default test discovery runs actual tests without executing the release helper
 ok 1 - default test discovery runs actual tests without executing the release helper
   ---
-  duration_ms: 86.708811
+  duration_ms: 90.478665
   type: 'test'
   ...
 # Subtest: relative TAP output is resolved from the invocation directory and TODO is counted
 ok 2 - relative TAP output is resolved from the invocation directory and TODO is counted
   ---
-  duration_ms: 204.833005
+  duration_ms: 199.896465
   type: 'test'
   ...
 # Subtest: relative TAP output follows symlinks and preserves directory names
 ok 3 - relative TAP output follows symlinks and preserves directory names
   ---
-  duration_ms: 202.760689
+  duration_ms: 191.31204
   type: 'test'
   ...
 # Subtest: relative TMPDIR is resolved and cleaned up when invoked from a subdirectory
 ok 4 - relative TMPDIR is resolved and cleaned up when invoked from a subdirectory
   ---
-  duration_ms: 209.553945
+  duration_ms: 183.730101
   type: 'test'
   ...
 # Subtest: fails outside a git repository
 ok 5 - fails outside a git repository
   ---
-  duration_ms: 11.104241
+  duration_ms: 13.719403
   type: 'test'
   ...
 # Subtest: interrupt removes the temporary TAP directory
 ok 6 - interrupt removes the temporary TAP directory
   ---
-  duration_ms: 30.694164
+  duration_ms: 28.135675
   type: 'test'
   ...
 # Subtest: direct SIGINT stops the running test and removes temporary TAP output
 ok 7 - direct SIGINT stops the running test and removes temporary TAP output
   ---
-  duration_ms: 119.12932
+  duration_ms: 121.22623
   type: 'test'
   ...
 # Subtest: direct SIGTERM stops the running test and removes temporary TAP output
 ok 8 - direct SIGTERM stops the running test and removes temporary TAP output
   ---
-  duration_ms: 123.086192
+  duration_ms: 118.899078
   type: 'test'
   ...
 # Subtest: reports untracked test files instead of silently omitting them
 ok 9 - reports untracked test files instead of silently omitting them
   ---
-  duration_ms: 18.993008
+  duration_ms: 12.564467
   type: 'test'
   ...
 # Subtest: fails when the tracked tree contains a symlink
 ok 10 - fails when the tracked tree contains a symlink
   ---
-  duration_ms: 19.694003
+  duration_ms: 17.403812
   type: 'test'
   ...
 1..10
@@ -67,4 +67,4 @@ ok 10 - fails when the tracked tree contains a symlink
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2514.6543
+# duration_ms 2487.86329

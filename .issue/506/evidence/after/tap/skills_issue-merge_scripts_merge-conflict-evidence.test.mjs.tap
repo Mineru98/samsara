@@ -2,13 +2,13 @@ TAP version 13
 # Subtest: hook evidence ignores inherited Git repository and index overrides
 ok 1 - hook evidence ignores inherited Git repository and index overrides
   ---
-  duration_ms: 124.767677
+  duration_ms: 124.016892
   type: 'test'
   ...
 # Subtest: resolver evidence continues to use the Git index selected by its environment
 ok 2 - resolver evidence continues to use the Git index selected by its environment
   ---
-  duration_ms: 93.054706
+  duration_ms: 92.487866
   type: 'test'
   ...
 1..2
@@ -19,4 +19,4 @@ ok 2 - resolver evidence continues to use the Git index selected by its environm
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 266.994617
+# duration_ms 271.908697

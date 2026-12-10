@@ -3,403 +3,403 @@ TAP version 13
     # Subtest: main Bash node script.mjs
     ok 1 - main Bash node script.mjs
       ---
-      duration_ms: 45.823517
+      duration_ms: 60.910947
       type: 'test'
       ...
     # Subtest: main Bash python3 script.py
     ok 2 - main Bash python3 script.py
       ---
-      duration_ms: 41.117715
+      duration_ms: 57.763087
       type: 'test'
       ...
     # Subtest: main Bash npm test
     ok 3 - main Bash npm test
       ---
-      duration_ms: 64.784229
+      duration_ms: 39.190452
       type: 'test'
       ...
     # Subtest: main Bash git add file
     ok 4 - main Bash git add file
       ---
-      duration_ms: 59.739273
+      duration_ms: 50.540239
       type: 'test'
       ...
     # Subtest: main Bash printf text > output
     ok 5 - main Bash printf text > output
       ---
-      duration_ms: 65.70841
+      duration_ms: 56.868329
       type: 'test'
       ...
     # Subtest: main Bash printf text > "$TARGET"
     ok 6 - main Bash printf text > "$TARGET"
       ---
-      duration_ms: 53.383574
+      duration_ms: 38.767137
       type: 'test'
       ...
     # Subtest: main Bash find . -delete
     ok 7 - main Bash find . -delete
       ---
-      duration_ms: 57.329596
+      duration_ms: 60.546305
       type: 'test'
       ...
     # Subtest: main Bash 읽기 git status --short
     ok 8 - main Bash 읽기 git status --short
       ---
-      duration_ms: 28.125691
+      duration_ms: 25.418904
       type: 'test'
       ...
     # Subtest: main Bash 읽기 cat README.md
     ok 9 - main Bash 읽기 cat README.md
       ---
-      duration_ms: 25.689197
+      duration_ms: 25.656922
       type: 'test'
       ...
     # Subtest: main Bash 읽기 grep -n needle README.md
     ok 10 - main Bash 읽기 grep -n needle README.md
       ---
-      duration_ms: 25.670718
+      duration_ms: 24.305393
       type: 'test'
       ...
     # Subtest: main Bash 읽기 find . -name README.md
     ok 11 - main Bash 읽기 find . -name README.md
       ---
-      duration_ms: 44.294708
+      duration_ms: 41.36205
       type: 'test'
       ...
     # Subtest: main run_terminal_command node script.mjs
     ok 12 - main run_terminal_command node script.mjs
       ---
-      duration_ms: 52.075279
+      duration_ms: 50.71264
       type: 'test'
       ...
     # Subtest: main run_terminal_command python3 script.py
     ok 13 - main run_terminal_command python3 script.py
       ---
-      duration_ms: 58.514195
+      duration_ms: 40.20673
       type: 'test'
       ...
     # Subtest: main run_terminal_command npm test
     ok 14 - main run_terminal_command npm test
       ---
-      duration_ms: 43.994147
+      duration_ms: 55.618257
       type: 'test'
       ...
     # Subtest: main run_terminal_command git add file
     ok 15 - main run_terminal_command git add file
       ---
-      duration_ms: 57.747183
+      duration_ms: 37.08111
       type: 'test'
       ...
     # Subtest: main run_terminal_command printf text > output
     ok 16 - main run_terminal_command printf text > output
       ---
-      duration_ms: 52.440625
+      duration_ms: 56.225301
       type: 'test'
       ...
     # Subtest: main run_terminal_command printf text > "$TARGET"
     ok 17 - main run_terminal_command printf text > "$TARGET"
       ---
-      duration_ms: 58.597059
+      duration_ms: 54.730811
       type: 'test'
       ...
     # Subtest: main run_terminal_command find . -delete
     ok 18 - main run_terminal_command find . -delete
       ---
-      duration_ms: 55.120368
+      duration_ms: 38.089532
       type: 'test'
       ...
     # Subtest: main run_terminal_command 읽기 git status --short
     ok 19 - main run_terminal_command 읽기 git status --short
       ---
-      duration_ms: 42.723515
+      duration_ms: 46.206915
       type: 'test'
       ...
     # Subtest: main run_terminal_command 읽기 cat README.md
     ok 20 - main run_terminal_command 읽기 cat README.md
       ---
-      duration_ms: 26.434434
+      duration_ms: 47.006647
       type: 'test'
       ...
     # Subtest: main run_terminal_command 읽기 grep -n needle README.md
     ok 21 - main run_terminal_command 읽기 grep -n needle README.md
       ---
-      duration_ms: 48.834589
+      duration_ms: 40.725149
       type: 'test'
       ...
     # Subtest: main run_terminal_command 읽기 find . -name README.md
     ok 22 - main run_terminal_command 읽기 find . -name README.md
       ---
-      duration_ms: 41.175699
+      duration_ms: 42.437657
       type: 'test'
       ...
     # Subtest: ready Bash node script.mjs
     ok 23 - ready Bash node script.mjs
       ---
-      duration_ms: 52.140944
+      duration_ms: 42.022391
       type: 'test'
       ...
     # Subtest: ready Bash python3 script.py
     ok 24 - ready Bash python3 script.py
       ---
-      duration_ms: 55.406081
+      duration_ms: 59.651019
       type: 'test'
       ...
     # Subtest: ready Bash npm test
     ok 25 - ready Bash npm test
       ---
-      duration_ms: 59.599736
+      duration_ms: 39.410598
       type: 'test'
       ...
     # Subtest: ready Bash git add file
     ok 26 - ready Bash git add file
       ---
-      duration_ms: 41.87647
+      duration_ms: 40.437212
       type: 'test'
       ...
     # Subtest: ready Bash printf text > output
     ok 27 - ready Bash printf text > output
       ---
-      duration_ms: 62.934843
+      duration_ms: 42.639178
       type: 'test'
       ...
     # Subtest: ready Bash printf text > "$TARGET"
     ok 28 - ready Bash printf text > "$TARGET"
       ---
-      duration_ms: 59.857354
+      duration_ms: 39.063523
       type: 'test'
       ...
     # Subtest: ready Bash find . -delete
     ok 29 - ready Bash find . -delete
       ---
-      duration_ms: 45.585323
+      duration_ms: 44.110324
       type: 'test'
       ...
     # Subtest: ready Bash 읽기 git status --short
     ok 30 - ready Bash 읽기 git status --short
       ---
-      duration_ms: 39.945197
+      duration_ms: 24.542771
       type: 'test'
       ...
     # Subtest: ready Bash 읽기 cat README.md
     ok 31 - ready Bash 읽기 cat README.md
       ---
-      duration_ms: 25.08625
+      duration_ms: 29.583428
       type: 'test'
       ...
     # Subtest: ready Bash 읽기 grep -n needle README.md
     ok 32 - ready Bash 읽기 grep -n needle README.md
       ---
-      duration_ms: 32.339026
+      duration_ms: 39.966857
       type: 'test'
       ...
     # Subtest: ready Bash 읽기 find . -name README.md
     ok 33 - ready Bash 읽기 find . -name README.md
       ---
-      duration_ms: 24.841225
+      duration_ms: 27.687447
       type: 'test'
       ...
     # Subtest: ready run_terminal_command node script.mjs
     ok 34 - ready run_terminal_command node script.mjs
       ---
-      duration_ms: 56.600327
+      duration_ms: 47.906782
       type: 'test'
       ...
     # Subtest: ready run_terminal_command python3 script.py
     ok 35 - ready run_terminal_command python3 script.py
       ---
-      duration_ms: 44.131667
+      duration_ms: 59.987885
       type: 'test'
       ...
     # Subtest: ready run_terminal_command npm test
     ok 36 - ready run_terminal_command npm test
       ---
-      duration_ms: 42.631163
+      duration_ms: 59.369097
       type: 'test'
       ...
     # Subtest: ready run_terminal_command git add file
     ok 37 - ready run_terminal_command git add file
       ---
-      duration_ms: 66.585392
+      duration_ms: 56.936425
       type: 'test'
       ...
     # Subtest: ready run_terminal_command printf text > output
     ok 38 - ready run_terminal_command printf text > output
       ---
-      duration_ms: 50.553207
+      duration_ms: 48.042127
       type: 'test'
       ...
     # Subtest: ready run_terminal_command printf text > "$TARGET"
     ok 39 - ready run_terminal_command printf text > "$TARGET"
       ---
-      duration_ms: 40.239486
+      duration_ms: 51.228243
       type: 'test'
       ...
     # Subtest: ready run_terminal_command find . -delete
     ok 40 - ready run_terminal_command find . -delete
       ---
-      duration_ms: 47.288021
+      duration_ms: 63.343715
       type: 'test'
       ...
     # Subtest: ready run_terminal_command 읽기 git status --short
     ok 41 - ready run_terminal_command 읽기 git status --short
       ---
-      duration_ms: 44.296708
+      duration_ms: 26.979427
       type: 'test'
       ...
     # Subtest: ready run_terminal_command 읽기 cat README.md
     ok 42 - ready run_terminal_command 읽기 cat README.md
       ---
-      duration_ms: 26.849348
+      duration_ms: 42.856924
       type: 'test'
       ...
     # Subtest: ready run_terminal_command 읽기 grep -n needle README.md
     ok 43 - ready run_terminal_command 읽기 grep -n needle README.md
       ---
-      duration_ms: 28.903727
+      duration_ms: 24.248241
       type: 'test'
       ...
     # Subtest: ready run_terminal_command 읽기 find . -name README.md
     ok 44 - ready run_terminal_command 읽기 find . -name README.md
       ---
-      duration_ms: 45.68534
+      duration_ms: 41.801765
       type: 'test'
       ...
     # Subtest: missing Bash node script.mjs
     ok 45 - missing Bash node script.mjs
       ---
-      duration_ms: 42.157608
+      duration_ms: 42.418201
       type: 'test'
       ...
     # Subtest: missing Bash python3 script.py
     ok 46 - missing Bash python3 script.py
       ---
-      duration_ms: 38.958919
+      duration_ms: 57.682511
       type: 'test'
       ...
     # Subtest: missing Bash npm test
     ok 47 - missing Bash npm test
       ---
-      duration_ms: 54.512525
+      duration_ms: 56.581991
       type: 'test'
       ...
     # Subtest: missing Bash git add file
     ok 48 - missing Bash git add file
       ---
-      duration_ms: 59.025702
+      duration_ms: 62.399533
       type: 'test'
       ...
     # Subtest: missing Bash printf text > output
     ok 49 - missing Bash printf text > output
       ---
-      duration_ms: 46.143486
+      duration_ms: 57.782799
       type: 'test'
       ...
     # Subtest: missing Bash printf text > "$TARGET"
     ok 50 - missing Bash printf text > "$TARGET"
       ---
-      duration_ms: 36.309368
+      duration_ms: 38.594591
       type: 'test'
       ...
     # Subtest: missing Bash find . -delete
     ok 51 - missing Bash find . -delete
       ---
-      duration_ms: 38.09389
+      duration_ms: 38.654208
       type: 'test'
       ...
     # Subtest: missing Bash 읽기 git status --short
     ok 52 - missing Bash 읽기 git status --short
       ---
-      duration_ms: 27.378679
+      duration_ms: 24.621155
       type: 'test'
       ...
     # Subtest: missing Bash 읽기 cat README.md
     ok 53 - missing Bash 읽기 cat README.md
       ---
-      duration_ms: 39.487546
+      duration_ms: 24.422705
       type: 'test'
       ...
     # Subtest: missing Bash 읽기 grep -n needle README.md
     ok 54 - missing Bash 읽기 grep -n needle README.md
       ---
-      duration_ms: 24.893833
+      duration_ms: 24.306465
       type: 'test'
       ...
     # Subtest: missing Bash 읽기 find . -name README.md
     ok 55 - missing Bash 읽기 find . -name README.md
       ---
-      duration_ms: 29.566627
+      duration_ms: 43.439167
       type: 'test'
       ...
     # Subtest: missing run_terminal_command node script.mjs
     ok 56 - missing run_terminal_command node script.mjs
       ---
-      duration_ms: 36.576298
+      duration_ms: 61.590489
       type: 'test'
       ...
     # Subtest: missing run_terminal_command python3 script.py
     ok 57 - missing run_terminal_command python3 script.py
       ---
-      duration_ms: 34.300253
+      duration_ms: 39.033106
       type: 'test'
       ...
     # Subtest: missing run_terminal_command npm test
     ok 58 - missing run_terminal_command npm test
       ---
-      duration_ms: 57.932512
+      duration_ms: 35.6839
       type: 'test'
       ...
     # Subtest: missing run_terminal_command git add file
     ok 59 - missing run_terminal_command git add file
       ---
-      duration_ms: 42.018104
+      duration_ms: 36.199552
       type: 'test'
       ...
     # Subtest: missing run_terminal_command printf text > output
     ok 60 - missing run_terminal_command printf text > output
       ---
-      duration_ms: 43.314639
+      duration_ms: 39.432021
       type: 'test'
       ...
     # Subtest: missing run_terminal_command printf text > "$TARGET"
     ok 61 - missing run_terminal_command printf text > "$TARGET"
       ---
-      duration_ms: 41.145571
+      duration_ms: 62.867985
       type: 'test'
       ...
     # Subtest: missing run_terminal_command find . -delete
     ok 62 - missing run_terminal_command find . -delete
       ---
-      duration_ms: 58.253554
+      duration_ms: 39.092547
       type: 'test'
       ...
     # Subtest: missing run_terminal_command 읽기 git status --short
     ok 63 - missing run_terminal_command 읽기 git status --short
       ---
-      duration_ms: 25.73075
+      duration_ms: 40.881391
       type: 'test'
       ...
     # Subtest: missing run_terminal_command 읽기 cat README.md
     ok 64 - missing run_terminal_command 읽기 cat README.md
       ---
-      duration_ms: 41.805943
+      duration_ms: 24.20816
       type: 'test'
       ...
     # Subtest: missing run_terminal_command 읽기 grep -n needle README.md
     ok 65 - missing run_terminal_command 읽기 grep -n needle README.md
       ---
-      duration_ms: 26.913669
+      duration_ms: 25.452617
       type: 'test'
       ...
     # Subtest: missing run_terminal_command 읽기 find . -name README.md
     ok 66 - missing run_terminal_command 읽기 find . -name README.md
       ---
-      duration_ms: 27.516792
+      duration_ms: 43.398688
       type: 'test'
       ...
     1..66
 ok 1 - 공개 훅은 현재 이슈의 gate 상태에 따라 대상 불확정 동작을 판정한다
   ---
-  duration_ms: 2938.967592
+  duration_ms: 2888.485522
   type: 'test'
   ...
 1..1
@@ -410,4 +410,4 @@ ok 1 - 공개 훅은 현재 이슈의 gate 상태에 따라 대상 불확정 동
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2978.032895
+# duration_ms 2961.898345
